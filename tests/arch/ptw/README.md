@@ -205,7 +205,16 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
   源位）、`ENV_TLB_INVALIDATE`（改过 L1 的 U 位后丢掉旧转换）、`ENV_COPY_OCTAS=0`
   （不把 body 拷到 U 页），见 `common/env-README.md`。
 - `R/W/X` 与 HSJU 正交；`J` 位按用户 2026-11-22 裁定不测。
-- **RTL 侧只出 hmon**（`m16-testcases-024`）：`check_ptw_rtl.py` 收
+## 板级（`board_cfx_run.py`，`m22-testcases-006`）
+
+`tests/ee-vast/ptw_vast.S` + `check_ptw_vast.py` 是 cfx4 的**板级**探针
+（`arch-ptw-vast-001`）：页表由 `cfx_pmem` DMA 播到 PA `0x1_0000`/`0x2_0000`，
+PTBR 存字节地址，PTE 经恒等超页的 VA 别名读写；槽覆盖 TLB 缺失/填充/命中、
+VA→PA、A/D 回写、`PTWFAULT`、`ptw_enable=0` 的 `CFXMEM` 与 PTBR 对齐遮蔽。
+板上与 chipyard 仿真跑同一份槽体（`TBOARD` 只换收尾）。详见
+`tests/ee-vast/README.md` 的「Board probes」。
+
+**RTL 侧只出 hmon**（`m16-testcases-024`）：`check_ptw_rtl.py` 收
   `--mode hmon|smon|umon`（与 `check_cache_rtl.py`/`check_hart_rtl.py` 同接口），
   允许集从 `modes.yaml` 现场取；cfx4 在 Vast 上没有 `<mode>` 行（U/S ⇒
   `CFXPERM`，`expected-divergences.yaml` 的 `DIV-09`）⇒ smon/umon 返回 77

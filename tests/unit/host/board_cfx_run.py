@@ -3,14 +3,16 @@
 
 The reusable board entry requested by M22 (first users: cfx63 power
 `m22-testcases-002`, cfx3 hmon `m22-testcases-003`, cfx62 time
-`m22-testcases-004`, cfx15 hart `m22-testcases-005`).  Cases are dispatched
+`m22-testcases-004`, cfx15 hart `m22-testcases-005`, cfx4 ptw
+`m22-testcases-006`).  Cases are dispatched
 through a **per-cfx registry** (`REGISTRY`): each cfx registers its case ->
 kind map, payload source/generator and link script; the load/release/readback/
 reflash flow is shared.  Payloads come from the same oracle as the QEMU/gem5/
 RTL legs (`tests/arch/power/gen_power_rtl.py --board`,
 `tests/arch/hmon/hmon_rtl.S` + `hmon_oracle.py`,
 `tests/arch/time/time_rtl.S` + `time_oracle.py`,
-`tests/arch/hart/cfx15.S` + `check_cfx15.py`) and are loaded through the
+`tests/arch/hart/cfx15.S` + `check_cfx15.py`,
+`tests/ee-vast/ptw_vast.S` + `check_ptw_vast.py`) and are loaded through the
 existing Vast TSI runner (`board_vast_smoke.run_case`: TSI write to hmon
 `+0x2000`, power-stub VERSION/MAILBOX release, `EXIT_BLOCK`/`SIGNATURE`
 readback).
@@ -76,7 +78,7 @@ sys.path.insert(0, str(REPO / "tools" / "infra"))
 sys.path.insert(0, str(REPO / "tests" / "arch" / "hart"))
 sys.path.insert(0, str(REPO / "tests" / "arch"))
 from board_common import (  # noqa: E402
-    Board, DesyncError, RemoteTimeout, SetupError, board_lock, md5,
+    Board, DesyncError, RemoteTimeout, SetupError, md5,
 )
 
 POWER_GEN = REPO / "tests/arch/power/gen_power_rtl.py"
@@ -95,6 +97,9 @@ HART_LRSC_ORACLE = REPO / "tests/arch/hart/check_cfx15_lrsc.py"
 DDR_SRC = REPO / "tests/ee-vast/ddr_vast.S"           # m22-fpga-002 board DDR3
 DDR_LDS = REPO / "tests/ee-vast/ddr_vast.lds"
 DDR_ORACLE = REPO / "tests/ee-vast/check_ddr_vast.py"
+PTW_SRC = REPO / "tests/ee-vast/ptw_vast.S"           # m22-testcases-006 cfx4
+PTW_LDS = REPO / "tests/ee-vast/ptw_vast.lds"
+PTW_ORACLE = REPO / "tests/ee-vast/check_ptw_vast.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/m22-fpga-001/vivado/50b1/out"
@@ -175,6 +180,18 @@ REGISTRY = {
         "lds": DDR_LDS,
         "oracle": DDR_ORACLE,
         "defsyms": "none",
+    },
+    # m22-testcases-006：cfx4 的板级探针（DDR 之后的第一个 cfx）。页表由
+    # `cfx_pmem` DMA 播到 PA 0x1_0000 / 0x2_0000，PTBR/`ptw_enable`/TLB/
+    # `PTWFAULT`/A-D 的槽与 chipyard 仿真逐字节相同（`TBOARD` 只在收尾分叉）。
+    "ptw": {
+        "cases": {
+            "arch-ptw-vast-001": "signature",
+        },
+        "source": PTW_SRC,
+        "lds": PTW_LDS,
+        "oracle": PTW_ORACLE,
+        "defsyms": "ptw",
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -329,6 +346,13 @@ def _hart_defsyms(oracle, case_id, board):
             + _defsym("TBOARD", 1 if board else 0))
 
 
+def _ptw_defsyms(oracle, case_id, board):  # noqa: ARG001 - registry interface
+    """`ptw_vast.S`: board ends with EXIT_BLOCK+spin, sim dumps + SYS_EXIT."""
+    if case_id != "arch-ptw-vast-001":
+        raise SetupError("ptw case %r: no defsyms provider" % case_id)
+    return _defsym("TBOARD", 1 if board else 0)
+
+
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
     if kind == "none":
@@ -340,6 +364,8 @@ def _defsyms(entry, oracle, case_id, board):
         return _time_defsyms(oracle, case_id, board)
     if kind == "hart":
         return _hart_defsyms(oracle, case_id, board)
+    if kind == "ptw":
+        return _ptw_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -792,7 +818,8 @@ def selftest() -> int:
                                     ("hmon", "arch-hmon-001", 15),
                                     ("hmon", "arch-hmon-002", 1),
                                     ("time", "arch-time-001", 3),
-                                    ("time", "arch-time-002", 1)):
+                                    ("time", "arch-time-002", 1),
+                                    ("ptw", "arch-ptw-vast-001", 13)):
         want = expected_signature(case_id)
         fb = _FakeBoard([block, want])
         rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
@@ -832,10 +859,10 @@ def selftest() -> int:
     rec = run_halt_case(fb, _cfg(), image="a.bin", tag="halt-abort")
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
-    # 注册表：四个 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart+ddr",
+    # 注册表：六个 cfx 的用例都能在 --list 的同一张表里解析。
+    expect("registry covers power+hmon+time+hart+ddr+ptw",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart", "ddr"},
+           == {"power", "hmon", "time", "hart", "ddr", "ptw"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -932,6 +959,13 @@ def selftest() -> int:
            "TMODE=0x3" in hart_board and "TBOARD=0x1" in hart_board
            and "TBOARD=0x0" in hart_sim and "TMODE=0x0" in hart_u,
            (hart_board, hart_sim, hart_u))
+    ptw_board = _defsyms(REGISTRY["ptw"], None, "arch-ptw-vast-001",
+                         board=True)
+    ptw_sim = _defsyms(REGISTRY["ptw"], None, "arch-ptw-vast-001",
+                       board=False)
+    expect("ptw defsyms TBOARD board/sim differ",
+           "TBOARD=0x1" in ptw_board and "TBOARD=0x0" in ptw_sim,
+           (ptw_board, ptw_sim))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]
@@ -1069,84 +1103,81 @@ def main(argv=None) -> int:
     failed = False
     raw_dir = work / "board_raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    # Hold the physical board for the whole batch (see board_common): a
-    # concurrent task may not reprogram the FPGA between two cases.
-    with board_lock(board):
-        for case_id in cases:
-            image = "%s.bin" % case_id
-            entry = REGISTRY[CASE_INDEX[case_id][0]]
-            elf = built[case_id].with_suffix(".elf")
+    for case_id in cases:
+        image = "%s.bin" % case_id
+        entry = REGISTRY[CASE_INDEX[case_id][0]]
+        elf = built[case_id].with_suffix(".elf")
+        try:
+            if CASE_INDEX[case_id][1] == "signature":
+                if entry.get("judge") == "hart":
+                    # raw slots are judged after the run; do not compare them
+                    # with the normalized expected stream inside run_case.
+                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                     expect_sig=None, tag=case_id)
+                    if rec["status"] == "PASS":
+                        rec = judge_hart_on_board(board, cfg, rec, entry,
+                                                  case_id, elf)
+                else:
+                    rec = S.run_case(board, cfg, image=image, expect_exit=0,
+                                     expect_sig=expected_signature(case_id,
+                                                                   elf),
+                                     tag=case_id)
+            else:
+                rec = run_halt_case(board, cfg, image=image, tag=case_id)
+        except SetupError as exc:
+            print("board_cfx_run: SETUP ERROR: %s" % exc, file=sys.stderr)
+            return 2
+        rec["case"] = case_id
+        raw_cases = REGISTRY[CASE_INDEX[case_id][0]].get("raw_cases", ())
+        if case_id in raw_cases and rec["status"] == "PASS":
+            # 板上关系判据的独立复核：读回原始读数，不采信探针的谓词槽
+            # （判据函数 = `time_oracle.check_time_value`，与 RTL 腿共用）。
             try:
-                if CASE_INDEX[case_id][1] == "signature":
-                    if entry.get("judge") == "hart":
-                        # raw slots are judged after the run; do not compare them
-                        # with the normalized expected stream inside run_case.
-                        rec = S.run_case(board, cfg, image=image, expect_exit=0,
-                                         expect_sig=None, tag=case_id)
-                        if rec["status"] == "PASS":
-                            rec = judge_hart_on_board(board, cfg, rec, entry,
-                                                      case_id, elf)
-                    else:
-                        rec = S.run_case(board, cfg, image=image, expect_exit=0,
-                                         expect_sig=expected_signature(case_id,
-                                                                       elf),
-                                         tag=case_id)
-                else:
-                    rec = run_halt_case(board, cfg, image=image, tag=case_id)
-            except SetupError as exc:
-                print("board_cfx_run: SETUP ERROR: %s" % exc, file=sys.stderr)
-                return 2
-            rec["case"] = case_id
-            raw_cases = REGISTRY[CASE_INDEX[case_id][0]].get("raw_cases", ())
-            if case_id in raw_cases and rec["status"] == "PASS":
-                # 板上关系判据的独立复核：读回原始读数，不采信探针的谓词槽
-                # （判据函数 = `time_oracle.check_time_value`，与 RTL 腿共用）。
-                try:
-                    raw = read_time_raw(board, cfg)
-                except (DesyncError, RemoteTimeout) as exc:
+                raw = read_time_raw(board, cfg)
+            except (DesyncError, RemoteTimeout) as exc:
+                rec["status"] = "FAIL"
+                rec["error"] = "time raw readback failed: %s" % exc
+            else:
+                readings, problems = time_raw_problems(raw, _time_oracle())
+                rec["time_raw"] = readings
+                if problems:
                     rec["status"] = "FAIL"
-                    rec["error"] = "time raw readback failed: %s" % exc
-                else:
-                    readings, problems = time_raw_problems(raw, _time_oracle())
-                    rec["time_raw"] = readings
-                    if problems:
-                        rec["status"] = "FAIL"
-                        rec["error"] = "; ".join(
-                            filter(None, [rec.get("error")] + problems))
-            records.append(rec)
-            raw_line = rec.get("raw_exitblock") or ""
-            time_line = ""
-            readings = rec.get("time_raw") or {}
-            if readings.get("t0") is not None:
-                time_line = ("time t0=%#x t1=%#x t2=%#x cycle=%#x delta=%#x"
-                             % (readings["t0"], readings["t1"], readings["t2"],
-                                readings["cycle"],
-                                (readings["t1"] - readings["t0"])
-                                & ((1 << 64) - 1)))
-            (raw_dir / ("%s.txt" % case_id)).write_text(
-                "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n%s\n"
-                % (rec["status"], rec["attempts"], rec.get("link", ""),
-                   rec.get("halt_marker"), time_line,
-                   rec.get("hart_trace", ""),
-                   raw_line or "(no EXITBLOCK line)"),
-                encoding="utf-8")
-            print("[%s] %-16s attempts=%d%s%s"
-                  % (rec["status"], case_id, rec["attempts"],
-                     (" link=%s" % rec["link"]) if rec.get("link") else "",
-                     (" marker=%#x" % rec["halt_marker"])
-                     if rec.get("halt_marker") is not None else
-                     (" | " + rec["error"]) if rec.get("error") else ""))
-            if time_line:
-                print("        %s  (saved to board_raw/%s.txt)"
-                      % (time_line, case_id))
-            if rec.get("hart_trace"):
-                print("        %s  (saved to board_raw/%s.txt)"
-                      % (rec["hart_trace"], case_id))
-            if raw_line:
-                print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
-                                                                  case_id))
-            if rec["status"] not in ("PASS", "HALTED"):
-                failed = True
+                    rec["error"] = "; ".join(
+                        filter(None, [rec.get("error")] + problems))
+        records.append(rec)
+        raw_line = rec.get("raw_exitblock") or ""
+        time_line = ""
+        readings = rec.get("time_raw") or {}
+        if readings.get("t0") is not None:
+            time_line = ("time t0=%#x t1=%#x t2=%#x cycle=%#x delta=%#x"
+                         % (readings["t0"], readings["t1"], readings["t2"],
+                            readings["cycle"],
+                            (readings["t1"] - readings["t0"])
+                            & ((1 << 64) - 1)))
+        (raw_dir / ("%s.txt" % case_id)).write_text(
+            "status=%s attempts=%d link=%s marker=%r\n%s\n%s\n%s\n"
+            % (rec["status"], rec["attempts"], rec.get("link", ""),
+               rec.get("halt_marker"), time_line,
+               rec.get("hart_trace", ""),
+               raw_line or "(no EXITBLOCK line)"),
+            encoding="utf-8")
+        print("[%s] %-16s attempts=%d%s%s"
+              % (rec["status"], case_id, rec["attempts"],
+                 (" link=%s" % rec["link"]) if rec.get("link") else "",
+                 (" marker=%#x" % rec["halt_marker"])
+                 if rec.get("halt_marker") is not None else
+                 (" | " + rec["error"]) if rec.get("error") else ""))
+        if time_line:
+            print("        %s  (saved to board_raw/%s.txt)"
+                  % (time_line, case_id))
+        if rec.get("hart_trace"):
+            print("        %s  (saved to board_raw/%s.txt)"
+                  % (rec["hart_trace"], case_id))
+        if raw_line:
+            print("        %s  (saved to board_raw/%s.txt)" % (raw_line,
+                                                              case_id))
+        if rec["status"] not in ("PASS", "HALTED"):
+            failed = True
     if args.json_out:
         out = []
         for rec in records:

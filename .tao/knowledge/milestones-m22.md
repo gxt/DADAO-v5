@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-testcases-006 | 2026-12-11 14:30 | 8–16 h | cfx4 ptw：PTBR/TLB/页表步进/A-D/PTWFAULT 对账 + RTL 用例 + 板上 DMA 播种页表 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-006 | 2026-12-11 16:21 | cfx4 ptw：RTL 22 case 两平台、板上 32 槽签名 256B 逐字节 + DMA 播种页表 + TLB/A-D/PTWFAULT |
 | m22-fpga-003 | 2026-12-11 16:05 | wuqing 上板 + tests/inst：板上 275/275、01 册 38/38；板锁下沉 |
 | m22-fpga-002 | 2026-12-11 14:07 | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |
 | m22-gem5-002 | 2026-12-11 13:40 | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
