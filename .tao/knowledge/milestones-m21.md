@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-testcases-008 | 6–8 h | fuzz 规则派生 + 生成器骨架（263 id/18 规则） |
 | m21-testcases-009 | 6–8 h | fuzz 固定槽位布局 + `swym 0` 收缩 + 清单 |
 | m21-testcases-010 | 4–6 h | fuzz IDL 腿 + 逐指令差分（trace 对齐/定位） |
 | m21-testcases-011 | 4–6 h | fuzz QEMU 腿 + IDL↔QEMU 驱动 |
@@ -37,6 +36,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-008 | 2026-12-11 21:18 | 6–8 h | fuzz 规则派生 + 生成器骨架（263 id/18 规则） |
 | m21-chipyard-034 | 2026-12-11 19:05 | 6–10 h | wuqing RAS 读口收敛（借 wuming topReg/prevTop）：不动拍数 |
 
 ## 已验证
