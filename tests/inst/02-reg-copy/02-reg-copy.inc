@@ -62,7 +62,10 @@
 	.endif
 	set.rd	\dst, \dstinit
 	set.rd	\tc, \tcval
+	@@ 赋值源可为 rd0（硬连零）：写 rd0 会触发 ILLI（dst_rd0），故跳过装载
+	.ifnc	\td, rd0
 	set.rd	\td, \tdval
+	.endif
 	\mnem	{\cond}?, \dst, \tc, \td
 	__CHECK_RD \pt, \dst, \exp
 .endm
@@ -76,7 +79,10 @@
 	set.rd	\b, \bval
 	.endif
 	set.rd	\dst, \dstinit
+	@@ 赋值源可为 rd0（硬连零）：写 rd0 会触发 ILLI（dst_rd0），故跳过装载
+	.ifnc	\d, rd0
 	set.rd	\d, \dval
+	.endif
 	\mnem	{\a, \b}?, \dst, \d
 	__CHECK_RD \pt, \dst, \exp
 .endm

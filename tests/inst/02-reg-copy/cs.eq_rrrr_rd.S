@@ -72,10 +72,16 @@
 	@@ 两源同寄存器同值（rd1 == rd1）：比较 0 次即相等 ⇒ 成立 ⇒ 目的 = 赋值源 rd5
 	TEST_CS2          16, cs.eq, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB
 
+	@@ ---- rd0 作源（比较操作数 B / 赋值源 D）----
+	@@ B = rd0（硬连零）、A 非零 ⇒ 不相等 ⇒ 目的保持初值（测 B 读出 0）
+	TEST_CS2          17, cs.eq, rd1, 0x2A, rd0, 0, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111
+	@@ A = B 非零、D = rd0（硬连零）⇒ 相等 ⇒ 目的被写 0（测 D 读出 0）
+	TEST_CS2          18, cs.eq, rd1, 0x2A, rd2, 0x2A, rd3, 0x1111111111111111, rd0, 0, 0x0000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rdHC = rd0 ⇒ ILLI（dst_rd0；汇编器对 cs.* 放行该编码）
-	TEST_FAULT_CS2        17, cs.eq, rd0, ILLI, rd1, rd2, rd4
+	TEST_FAULT_CS2        19, cs.eq, rd0, ILLI, rd1, rd2, rd4
 
 	__TEST_SECTIONS

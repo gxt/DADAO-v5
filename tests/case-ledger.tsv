@@ -1175,7 +1175,9 @@ asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          11, cs.eq, rd1, 0x2
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          12, cs.eq, rd1, 0x7FFFFFFFFFFFFFFF, rd2, 0xFFFFFFFFFFFFFFFF, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          13, cs.eq, rd1, 1, rd2, 1, rd3, 0x1111111111111111, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          16, cs.eq, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
-asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_FAULT_CS2        17, cs.eq, rd0, ILLI, rd1, rd2, rd4	1
+asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          17, cs.eq, rd1, 0x2A, rd0, 0, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111	1
+asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_CS2          18, cs.eq, rd1, 0x2A, rd2, 0x2A, rd3, 0x1111111111111111, rd0, 0, 0x0000000000000000	1
+asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	TEST_FAULT_CS2        19, cs.eq, rd0, ILLI, rd1, rd2, rd4	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD          2, rd7, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD          3, rd3, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	__CHECK_RD         14, rd3, 0x000000000000BBBB	1
@@ -1192,7 +1194,8 @@ asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          11, cs.n, rd1, 0, rd
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          12, cs.n, rd1, -1, rd2, 0x1111111111111111, rd3, 0x5555555555555555, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          13, cs.n, rd1, -1, rd2, 0xBBBBBBBBBBBBBBBB, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          16, cs.n, rd1, -1, rd2, 0x1111111111111111, rd3, 0xDDDDDDDDDDDDDDDD, rd3, 0xDDDDDDDDDDDDDDDD, 0xDDDDDDDDDDDDDDDD	1
-asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_FAULT_CS         17, cs.n, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_CS1          17, cs.n, rd1, 1, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd0, 0, 0x0000000000000000	1
+asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	TEST_FAULT_CS         18, cs.n, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.n_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1
@@ -1225,7 +1228,9 @@ asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          11, cs.ne, rd1, 0x2
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          12, cs.ne, rd1, 0x7FFFFFFFFFFFFFFF, rd2, 0xFFFFFFFFFFFFFFFF, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          13, cs.ne, rd1, 1, rd2, 1, rd3, 0x1111111111111111, rd5, 0x5555555555555555, 0x1111111111111111	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          16, cs.ne, rd1, 0x2A, rd1, 0x2A, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0x1111111111111111	1
-asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_FAULT_CS2        17, cs.ne, rd0, ILLI, rd1, rd2, rd4	1
+asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          17, cs.ne, rd1, 0x2A, rd0, 0, rd3, 0x1111111111111111, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
+asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_CS2          18, cs.ne, rd1, 0x2A, rd2, 0x63, rd3, 0x1111111111111111, rd0, 0, 0x0000000000000000	1
+asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	TEST_FAULT_CS2        19, cs.ne, rd0, ILLI, rd1, rd2, rd4	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD          2, rd7, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD          3, rd3, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	__CHECK_RD         14, rd3, 0x000000000000BBBB	1
@@ -1242,7 +1247,8 @@ asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          11, cs.p, rd1, 0, rd
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          12, cs.p, rd1, 1, rd2, 0x1111111111111111, rd3, 0x5555555555555555, rd5, 0x5555555555555555, 0x5555555555555555	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          13, cs.p, rd1, 1, rd2, 0xBBBBBBBBBBBBBBBB, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          16, cs.p, rd1, 1, rd2, 0x1111111111111111, rd3, 0xCCCCCCCCCCCCCCCC, rd3, 0xCCCCCCCCCCCCCCCC, 0xCCCCCCCCCCCCCCCC	1
-asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_FAULT_CS         17, cs.p, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_CS1          17, cs.p, rd1, 0, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd0, 0, 0x0000000000000000	1
+asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	TEST_FAULT_CS         18, cs.p, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.p_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1
@@ -1276,7 +1282,8 @@ asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          11, cs.z, rd1, 0, rd
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          12, cs.z, rd1, -1, rd2, 0xAAAAAAAAAAAAAAAA, rd3, 0xAAAAAAAAAAAAAAAA, rd5, 0xBBBBBBBBBBBBBBBB, 0xBBBBBBBBBBBBBBBB	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          13, cs.z, rd1, 0, rd2, 0x1111111111111111, rd3, 0xFFFFFFFFFFFFFFFF, rd5, 0xBBBBBBBBBBBBBBBB, 0xFFFFFFFFFFFFFFFF	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          16, cs.z, rd1, 0, rd2, 0x1111111111111111, rd3, 0xEEEEEEEEEEEEEEEE, rd3, 0xEEEEEEEEEEEEEEEE, 0xEEEEEEEEEEEEEEEE	1
-asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_FAULT_CS         17, cs.z, rd0, ILLI, rd1, rd3, rd4	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_CS1          17, cs.z, rd1, 1, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd0, 0, 0x0000000000000000	1
+asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	TEST_FAULT_CS         18, cs.z, rd0, ILLI, rd1, rd3, rd4	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD          2, rd6, 0x2222222222222222	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD          3, rd2, 0xAAAAAAAAAAAAAAAA	1
 asm	tests/inst/02-reg-copy/cs.z_rrrr_rd.S	__CHECK_RD         14, rd2, 0x000000000000BBBB	1

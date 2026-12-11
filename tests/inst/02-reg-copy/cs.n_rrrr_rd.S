@@ -72,10 +72,14 @@
 	@@ 两源同寄存器同值（rd3 == rd3）：条件为负 ⇒ 取 rdHC ⇒ 目的 = 0xDDDD...
 	TEST_CS1          16, cs.n, rd1, -1, rd2, 0x1111111111111111, rd3, 0xDDDDDDDDDDDDDDDD, rd3, 0xDDDDDDDDDDDDDDDD, 0xDDDDDDDDDDDDDDDD
 
+	@@ ---- rd0 作源（不成立侧 rdHD）----
+	@@ 条件非负（不成立）、rdHD = rd0（硬连零）⇒ 目的被写 0（测 rdHD 读出 0）
+	TEST_CS1          17, cs.n, rd1, 1, rd2, 0x1111111111111111, rd3, 0xAAAAAAAAAAAAAAAA, rd0, 0, 0x0000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	@@ 目的 rd0 ⇒ ILLI（dst_rd0；汇编器对 cs.* 放行该编码）
-	TEST_FAULT_CS         17, cs.n, rd0, ILLI, rd1, rd3, rd4
+	TEST_FAULT_CS         18, cs.n, rd0, ILLI, rd1, rd3, rd4
 
 	__TEST_SECTIONS

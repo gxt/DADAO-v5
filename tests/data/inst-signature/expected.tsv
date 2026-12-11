@@ -973,6 +973,8 @@ tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	13	value	0x5555555555555555	0x55555555555
 tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	14	value	0x000000000000bbbb	0x000000000000BBBB	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S:62
 tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	15	value	0x000000000000002a	0x2A	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S:69
 tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	16	value	0xbbbbbbbbbbbbbbbb	0xBBBBBBBBBBBBBBBB	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S:73
+tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	17	value	0x1111111111111111	0x1111111111111111	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S:77
+tests/inst/02-reg-copy/cs.eq_rrrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.eq_rrrr_rd.S:79
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	1	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:13
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:20
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	3	value	0xaaaaaaaaaaaaaaaa	0xAAAAAAAAAAAAAAAA	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:30
@@ -989,6 +991,7 @@ tests/inst/02-reg-copy/cs.n_rrrr_rd.S	13	value	0xaaaaaaaaaaaaaaaa	0xAAAAAAAAAAAA
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	14	value	0x000000000000bbbb	0x000000000000BBBB	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:61
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	15	value	0xffffffffffffffff	0xFFFFFFFFFFFFFFFF	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:69
 tests/inst/02-reg-copy/cs.n_rrrr_rd.S	16	value	0xdddddddddddddddd	0xDDDDDDDDDDDDDDDD	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:73
+tests/inst/02-reg-copy/cs.n_rrrr_rd.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.n_rrrr_rd.S:77
 tests/inst/02-reg-copy/cs.n_rrrr_rf.S	1	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.n_rrrr_rf.S:13
 tests/inst/02-reg-copy/cs.n_rrrr_rf.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.n_rrrr_rf.S:20
 tests/inst/02-reg-copy/cs.n_rrrr_rf.S	3	value	0x8000000000000000	0x8000000000000000	tests/inst/02-reg-copy/cs.n_rrrr_rf.S:31
@@ -1020,6 +1023,8 @@ tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	13	value	0x1111111111111111	0x11111111111
 tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	14	value	0x000000000000bbbb	0x000000000000BBBB	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S:62
 tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	15	value	0x000000000000002b	0x2B	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S:69
 tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	16	value	0x1111111111111111	0x1111111111111111	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S:73
+tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	17	value	0xbbbbbbbbbbbbbbbb	0xBBBBBBBBBBBBBBBB	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S:77
+tests/inst/02-reg-copy/cs.ne_rrrr_rd.S	18	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.ne_rrrr_rd.S:79
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	1	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:13
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:20
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	3	value	0xaaaaaaaaaaaaaaaa	0xAAAAAAAAAAAAAAAA	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:30
@@ -1036,6 +1041,7 @@ tests/inst/02-reg-copy/cs.p_rrrr_rd.S	13	value	0xaaaaaaaaaaaaaaaa	0xAAAAAAAAAAAA
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	14	value	0x000000000000bbbb	0x000000000000BBBB	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:60
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	15	value	0x0000000000000007	0x0000000000000007	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:68
 tests/inst/02-reg-copy/cs.p_rrrr_rd.S	16	value	0xcccccccccccccccc	0xCCCCCCCCCCCCCCCC	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:72
+tests/inst/02-reg-copy/cs.p_rrrr_rd.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.p_rrrr_rd.S:76
 tests/inst/02-reg-copy/cs.p_rrrr_rf.S	1	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.p_rrrr_rf.S:13
 tests/inst/02-reg-copy/cs.p_rrrr_rf.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.p_rrrr_rf.S:20
 tests/inst/02-reg-copy/cs.p_rrrr_rf.S	3	value	0x8000000000000000	0x8000000000000000	tests/inst/02-reg-copy/cs.p_rrrr_rf.S:31
@@ -1068,6 +1074,7 @@ tests/inst/02-reg-copy/cs.z_rrrr_rd.S	13	value	0xffffffffffffffff	0xFFFFFFFFFFFF
 tests/inst/02-reg-copy/cs.z_rrrr_rd.S	14	value	0x000000000000bbbb	0x000000000000BBBB	tests/inst/02-reg-copy/cs.z_rrrr_rd.S:60
 tests/inst/02-reg-copy/cs.z_rrrr_rd.S	15	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.z_rrrr_rd.S:68
 tests/inst/02-reg-copy/cs.z_rrrr_rd.S	16	value	0xeeeeeeeeeeeeeeee	0xEEEEEEEEEEEEEEEE	tests/inst/02-reg-copy/cs.z_rrrr_rd.S:72
+tests/inst/02-reg-copy/cs.z_rrrr_rd.S	17	value	0x0000000000000000	0x0000000000000000	tests/inst/02-reg-copy/cs.z_rrrr_rd.S:76
 tests/inst/02-reg-copy/cs.z_rrrr_rf.S	1	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.z_rrrr_rf.S:13
 tests/inst/02-reg-copy/cs.z_rrrr_rf.S	2	value	0x2222222222222222	0x2222222222222222	tests/inst/02-reg-copy/cs.z_rrrr_rf.S:20
 tests/inst/02-reg-copy/cs.z_rrrr_rf.S	3	value	0x8000000000000000	0x8000000000000000	tests/inst/02-reg-copy/cs.z_rrrr_rf.S:31
