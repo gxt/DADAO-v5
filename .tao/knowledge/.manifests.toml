@@ -24,6 +24,9 @@ owner = "m22-session"
 [files."milestones-m23.md"]
 owner = "m23-session"
 
+[files."milestones-m24.md"]
+owner = "main-session"
+
 [files."mirrors.md"]
 owner = "infra"
 
