@@ -99,7 +99,7 @@ READER_ENTRIES = [
     # guarded binary, so it cannot be a read-guard entry any more.
     "tools/qemu/k0_boot_probe.py",
     # ISS-left-016: the kernel suite reads the shared linux build tree.
-    "tools/linux/suite/run_suite.py",
+    "kernel/tools/linux/suite/run_suite.py",
 ]
 
 # ISS-462: entries that write the shared linux build tree and are reachable
@@ -107,8 +107,8 @@ READER_ENTRIES = [
 # self-register and derive the component from the actual build root, or a
 # direct call silently collides with a concurrent writer.
 WRITER_ENTRIES = [
-    "tools/linux/make_defconfig.py",
-    "tools/linux/make_vmlinux.py",
+    "kernel/tools/linux/make_defconfig.py",
+    "kernel/tools/linux/make_vmlinux.py",
     "userland/images/minifs/make_initramfs.py",
 ]
 
@@ -243,7 +243,7 @@ def static_checks(rep: Report) -> None:
     # ISS-m20-087: the kernel suite builds its own vmlinux *after* start(), so
     # the read-guard baseline must be refreshed between that build and the boot;
     # otherwise every rebuild round reports "binary replaced".
-    suite = _read(REPO / "tools/linux/suite/run_suite.py").splitlines()
+    suite = _read(REPO / "kernel/tools/linux/suite/run_suite.py").splitlines()
     # Match by call, not by an exact argument list: the kernel build and the
     # boot call both gained keyword/variadic arguments (external initrd,
     # OOM-panic tuple) and a literal single-line match would silently go stale.

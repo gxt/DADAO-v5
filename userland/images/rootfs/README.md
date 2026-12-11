@@ -104,7 +104,7 @@ boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
    `proc/sys/dev`、`/tmp`/`/var` tmpfs（**纯 shell 内建，不 fork**），任一缺失/类型不符
    即具名报错退出；全部成立后 `exec /bin/sh`。
 3. `build_boot_kernel.py` 把该 cpio 作为 `CONFIG_INITRAMFS_SOURCE` 嵌入 vmlinux；
-   defconfig/config slice 复用 K6 交付集（`tools/linux/boot_busybox.py` 的 pins）。
+   defconfig/config slice 复用 K6 交付集（`kernel/tools/linux/boot_busybox.py` 的 pins）。
 
 **为什么挂载在 switch_root 之前**：本内核在「已切换根之后、PID 1 派生过子进程再
 exec 新镜像」时触发 `PTWFAULT(ip=0)`（`m23-userland-003` 最小化隔离：切换根后
@@ -139,7 +139,7 @@ exec 新镜像」时触发 `PTWFAULT(ip=0)`（`m23-userland-003` 最小化隔离
 
 ## 关键口径
 
-- **不编内核**（`BR2_LINUX_KERNEL` off）：内核来自 `components/linux`，本目录只提供
+- **不编内核**（`BR2_LINUX_KERNEL` off）：内核来自 `kernel/linux`，本目录只提供
   启动镜像；`build_boot_kernel.py` 用**私有** build 目录，共享 `.work/build/linux`
   仍归 Linux 门控。
 - **只改 `userland/`**：不碰内核/QEMU/gem5/spec/契约。

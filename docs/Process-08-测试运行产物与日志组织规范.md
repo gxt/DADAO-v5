@@ -96,7 +96,7 @@
 
 ### 1.10 长仿真心跳 JSONL（`m20-infra-037`，用户 2026-11-29 裁定 A+C）
 
-**只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`tools/linux/suite/run_suite.py`、`tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tools/testcases/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tests/arch/run_arch.py`、`tests/ee-tiny/run_inst_tiny.py`。
+**只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`kernel/tools/linux/suite/run_suite.py`、`kernel/tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tools/testcases/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tests/arch/run_arch.py`、`tests/ee-tiny/run_inst_tiny.py`。
 
 - **落点/命名**：每批运行目录下 `<TASK-ID>-heartbeat.jsonl`（`<TASK-ID>` 取 `$DADAO_TASK_ID`，缺省为入口名 `suite` / `amb-soak` / `gem5-fs` / `gem5-se`）；与逐例完成行同目录、逐行即写即 flush，不写 guest stdout/console、不写共享源树/安装根。gem5 SE 写 `--outdir`（`m5.options.outdir`；`$GEM5_HEARTBEAT_DIR` 可覆盖）下的同名文件；`run_suite` 另写 `console-<N>.live.log`（boot 期间增量刷新的 guest 控制台副本，心跳 `semiout_mtime` 即取此文件 mtime）。
 - **统一格式（每行一个 JSON 对象）**：

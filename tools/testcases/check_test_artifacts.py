@@ -158,15 +158,15 @@ def check_build_cache(problems: list[str]) -> None:
 
 
 def check_suite_root(problems: list[str]) -> None:
-    from tools.linux.suite import suite_paths  # noqa: E402
+    from kernel.tools.linux.suite import suite_paths  # noqa: E402
     resolved = suite_paths.suite_root().resolve()
     want = (TEST_ROOT / "linux-suite").resolve()
     if resolved != want:
         problems.append(
-            f"tools/linux/suite/suite_paths.py: suite_root()={resolved} !="
+            f"kernel/tools/linux/suite/suite_paths.py: suite_root()={resolved} !="
             f" 期望 {want}")
         return
-    print(f"  [PASS] tools/linux/suite/suite_paths.py: suite_root() -> "
+    print(f"  [PASS] kernel/tools/linux/suite/suite_paths.py: suite_root() -> "
           f"{resolved}")
 
 

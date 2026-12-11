@@ -50,7 +50,7 @@ sys.path.insert(0, str(REPO))
 
 from tools.infra import paths as install_paths  # noqa: E402
 from userland.busybox import build as bb  # noqa: E402
-from tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 EXTERNAL = REPO / "userland" / "buildroot" / "external"
 TOOLCHAIN_TEMPLATE = REPO / "userland" / "buildroot" / "toolchain" / "cc-wrapper.sh.in"

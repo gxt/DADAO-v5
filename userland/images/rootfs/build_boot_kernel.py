@@ -7,7 +7,7 @@ built by ``make_boot_initramfs.py`` is embedded in the kernel image
 ``switch_root``s into the EROFS rootfs.  The kernel itself is unmodified: this
 script only supplies the configuration slice an image needs.
 
-The slice is the K6 delivery slice from ``tools/linux/boot_busybox.py`` (every
+The slice is the K6 delivery slice from ``kernel/tools/linux/boot_busybox.py`` (every
 ``CONFIG_DADAO_*`` probe/boundary symbol off, ``CONFIG_DADAO_K6_SHELL=y``) plus
 this image's initramfs, so a symbol cannot be inherited from a previous build.
 
@@ -41,8 +41,8 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from tools.infra import paths as install_paths  # noqa: E402
-from tools.linux import boot_busybox as delivery  # noqa: E402
-from tools.linux import config_pins  # noqa: E402
+from kernel.tools.linux import boot_busybox as delivery  # noqa: E402
+from kernel.tools.linux import config_pins  # noqa: E402
 
 #: Symbols the boot path requires on top of the delivery slice.  Checked in the
 #: produced .config, so a defconfig regression fails the build instead of the
@@ -128,7 +128,7 @@ def main() -> int:
             "CONFIG_DADAO_K6_SHELL=y",
             f'CONFIG_INITRAMFS_SOURCE="{cpio}"',
         ]
-        cmd = [sys.executable, str(_REPO / "tools" / "linux" / "make_defconfig.py"),
+        cmd = [sys.executable, str(_REPO / "kernel" / "tools" / "linux" / "make_defconfig.py"),
                "--jobs", str(args.jobs)]
         for line in extra:
             cmd += ["--extra-config", line]
@@ -144,7 +144,7 @@ def main() -> int:
                              "boot initramfs")
 
         _run("vmlinux", [sys.executable,
-                         str(_REPO / "tools" / "linux" / "make_vmlinux.py"),
+                         str(_REPO / "kernel" / "tools" / "linux" / "make_vmlinux.py"),
                          "--jobs", str(args.jobs)], env)
 
         vmlinux = build / "vmlinux"

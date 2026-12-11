@@ -123,7 +123,7 @@ url = "https://ghfast.top/https://github.com/ucb-bar/chipyard"
 # History: up to M13 it was a *reference input* only (ADR-0025 D2: no kernel
 # target) and therefore carried no patch set (`patchless`).  M14 flips the
 # component to a patched one: the baseline below is unchanged, `patchless` is
-# gone, and the port lands as a tree-shaped patch set under components/linux/.
+# gone, and the port lands as a tree-shaped patch set under kernel/linux/.
 # The patch set is deliberately **empty** at first (legal first state,
 # docs/Process-01 §2: empty `series` + `patches/.gitkeep` only); m14-linux-002
 # adds the first patches.  Same transition as musl / libc-test.
@@ -151,8 +151,8 @@ shallow_ref = "v7.2.10"
 # The two fields below replace the former `patchless` flag (m14-linux-001,
 # 2026-11-13).  `patches/.gitkeep` is the only file under patches/ until the
 # first patch lands: the empty patch set is a legal first state.
-patch_dir = "components/linux/patches"
-patch_series = "components/linux/series"
+patch_dir = "kernel/linux/patches"
+patch_series = "kernel/linux/series"
 role = "Linux kernel port target (arch/dadao) + syscall numbering-table reference"
 
 # Primary mirror = TUNA (user ruling 2026-10-14: TUNA 主). It is listed as an
@@ -327,8 +327,8 @@ repository = "https://github.com/linux-test-project/ltp.git"
 commit = "2279d708c817db657611a30c427c7d06c4360049"
 shallow = true
 shallow_ref = "20260930"
-patch_dir = "components/ltp/patches"
-patch_series = "components/ltp/series"
+patch_dir = "kernel/ltp/patches"
+patch_series = "kernel/ltp/series"
 role = "Linux system-call test corpus (M18 suite: syscall/ABI breadth on DADAO)"
 
 # libc-test -- the musl/Linux user-space *conformance test suite* feeding M8

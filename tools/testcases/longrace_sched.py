@@ -333,7 +333,7 @@ def required_products(items: list["Item"]) -> list[str]:
                 req.add(".dadao/dadao-unknown-elf/lib/libc.a")
             if "run_picolibc_tests_tiny" in text:
                 req.add(".dadao/dadao-unknown-elf/lib/libc.a")
-            if "tools/linux/suite/run_suite.py" in text:
+            if "kernel/tools/linux/suite/run_suite.py" in text:
                 req.add(".longrace/build/linux/vmlinux")
                 req.add(".dadao/cross-toolchain/bin/clang")
             if "gem5" in text:
@@ -2688,7 +2688,7 @@ PREFLIGHT_GROUPS = [
      "desc": "vast × qemu-system × Linux ltp case=ltp-clock-gettime01"
              "（首轮无数据；ltp 套件字母序第一例）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
-             " tools/linux/suite/run_suite.py --suite ltp"
+             " kernel/tools/linux/suite/run_suite.py --suite ltp"
              " --task-id m20-infra-046 --initrd-mode external --skip-checks"
              " --only ltp-clock-gettime01"
              " --json-out .longrace/logs/preflight/10-linux-qemu.json")},
@@ -2696,7 +2696,7 @@ PREFLIGHT_GROUPS = [
      "desc": "vast × gem5-fs × Linux ltp case=ltp-clock-gettime01"
              "（同 10；Linux 栈按 Linux 组 1800 s）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
-             " tools/linux/suite/run_suite.py --suite ltp --platform gem5"
+             " kernel/tools/linux/suite/run_suite.py --suite ltp --platform gem5"
              " --task-id m20-infra-046 --initrd-mode external --skip-checks"
              " --only ltp-clock-gettime01"
              " --json-out .longrace/logs/preflight/11-linux-gem5.json")},

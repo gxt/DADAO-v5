@@ -33,7 +33,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from tools.infra import paths as install_paths  # noqa: E402
-from tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux import paths as linux_paths  # noqa: E402
 from tools.qemu import k0_boot_probe as k0  # noqa: E402
 
 #: The semihosting console: host stdio, exactly like `boot_busybox.py`.

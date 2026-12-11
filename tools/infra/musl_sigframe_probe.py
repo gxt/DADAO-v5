@@ -30,7 +30,7 @@ Facts judged (each from a `SIGFRAME <key>=<value>` line; a missing line FAILs):
 The user program is compiled and linked here (musl's own flags from
 userland/images/minifs/make_initramfs.py); the kernel is configured with
 CONFIG_INITRAMFS_SOURCE pointing at the probe image and built through
-tools/linux/make_vmlinux.py.
+kernel/tools/linux/make_vmlinux.py.
 
 Exit status: 0 = every check held; 1 = at least one FAIL; 2 = an input could
 not be derived (toolchain, musl build, kernel tree, QEMU, bootrom).
@@ -47,9 +47,9 @@ _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from tools.linux import make_defconfig as defconfig          # noqa: E402
-from tools.linux import make_vmlinux as make_vmlinux         # noqa: E402
-from tools.linux import paths as linux_paths                 # noqa: E402
+from kernel.tools.linux import make_defconfig as defconfig          # noqa: E402
+from kernel.tools.linux import make_vmlinux as make_vmlinux         # noqa: E402
+from kernel.tools.linux import paths as linux_paths                 # noqa: E402
 from tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 TARGET = "dadao-unknown-elf"
@@ -160,7 +160,7 @@ def configure(cpio: Path) -> None:
     config = Path(linux_paths.linux_build_dir()) / ".config"
     if not config.is_file():
         proc = subprocess.run([sys.executable,
-                               str(_REPO / "tools" / "linux" / "make_defconfig.py")],
+                               str(_REPO / "kernel" / "tools" / "linux" / "make_defconfig.py")],
                               capture_output=True, text=True)
         if proc.returncode != 0:
             print((proc.stdout or "")[-2000:], file=sys.stderr)
@@ -179,7 +179,7 @@ def configure(cpio: Path) -> None:
 
 
 def build_kernel() -> Path:
-    cmd = [sys.executable, str(_REPO / "tools" / "linux" / "make_vmlinux.py"),
+    cmd = [sys.executable, str(_REPO / "kernel" / "tools" / "linux" / "make_vmlinux.py"),
            f"--jobs={JOBS}", "--skip-code-range"]
     proc = subprocess.run(cmd, cwd=str(_REPO), capture_output=True, text=True,
                           timeout=TIMEOUT_BUILD)

@@ -43,7 +43,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux import paths as linux_paths  # noqa: E402
 from userland.images.minifs import make_initramfs as minifs  # noqa: E402
 
 #: The boot initramfs only needs enough applets to mount the rootfs and hand

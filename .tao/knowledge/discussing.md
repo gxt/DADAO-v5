@@ -89,7 +89,7 @@
 - B：只加门控，存量不动。
 - C：连 changelog/tests 也清（不建议，切断审计链）。
 
-**注意**：`tests/**` 的多数是审计数据（如 `tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
+**注意**：`tests/**` 的多数是审计数据（如 `kernel/tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
 
 ## M23（userland）
 

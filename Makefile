@@ -1196,7 +1196,7 @@ _locked-build-musl-shared:
 
 # ── Linux 内核（M14；目标名与脚本路径由 m14-linux-001 一次声明）─────────────────
 # 本块只声明目标，脚本随各任务落地（m14-linux-002..006 / m14-infra-00x）；以后
-# 加目标才改这里。路径解析唯一来源 = tools/linux/paths.py（脚本不得各自拼路径）。
+# 加目标才改这里。路径解析唯一来源 = kernel/tools/linux/paths.py（脚本不得各自拼路径）。
 # 写者（defconfig/vmlinux/initramfs/semihosting-smoke）与会**增量构建**的
 # check-linux-k0 / check-linux-k1 / check-linux-k2 / check-linux-k5 / check-linux-k6 列入 $(GATE_LOCKED_TARGETS)
 # （docs/Process-07 §2）；三个只读门控（check-linux-toolchain /
@@ -1223,10 +1223,10 @@ _locked-build-musl-shared:
 # check-linux-k2 的 QEMU/构建/回归超时用 K2G_{QEMU,BUILD,REGRESS}_TIMEOUT 调（同上判 FAIL）。
 # check-linux-k5 的 QEMU/构建超时用 K5G_{QEMU,BUILD}_TIMEOUT 调（同上判 FAIL）。
 _locked-linux-defconfig:
-	@JOBS=$(JOBS) $(PYTHON) tools/linux/make_defconfig.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tools/linux/make_defconfig.py
 
 _locked-linux-vmlinux:
-	@JOBS=$(JOBS) $(PYTHON) tools/linux/make_vmlinux.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tools/linux/make_vmlinux.py
 
 _locked-linux-initramfs:
 	@JOBS=$(JOBS) $(PYTHON) userland/images/minifs/make_initramfs.py
@@ -1237,7 +1237,7 @@ _locked-linux-initramfs:
 # 退出码。**不占 gate.lock**：它不写共享安装根，只增量构建本树 .work 产物
 # （与门控并行时把 DADAO_LINUX_SOURCE/DADAO_LINUX_BUILD 指到私有树）。
 linux-shell:
-	@$(PYTHON) tools/linux/boot_busybox.py $(LINUX_SHELL_ARGS)
+	@$(PYTHON) kernel/tools/linux/boot_busybox.py $(LINUX_SHELL_ARGS)
 
 # build-busybox（m14-linux-030）：K6 的静态 musl busybox（最小 applet 集，真源
 # = userland/busybox/config.min）。前置：install-host 工具链 + build-musl 的
@@ -1247,33 +1247,33 @@ _locked-build-busybox:
 	@$(call guard_private_source_root,build-busybox)JOBS=$(JOBS) $(PYTHON) userland/busybox/build.py --jobs $(JOBS)
 
 _locked-check-linux-k0:
-	@export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer; JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k0.py
+	@export DADAO_SHARED_SOURCE_OWNER=gate-sole-writer; JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k0.py
 
 _locked-check-linux-k1:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k1.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k1.py
 
 _locked-check-linux-k2:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k2.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k2.py
 
 _locked-check-linux-k5:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k5.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k5.py
 
 _locked-check-linux-k6:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/check_k6.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k6.py
 
 _locked-check-linux-switch-last:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case S2 --no-inject
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/k4_switch_probe.py --case S2 --no-inject
 
 # L2 (not L1): m20-linux-014's RA0 end phase in the same switch image.  The
 # probe expects the test-only depth-64 overflow to end the boot as RASOF.
 _locked-check-linux-ra0:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/k4_switch_probe.py --case RA0 --no-inject
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/k4_switch_probe.py --case RA0 --no-inject
 
 # L2 (not L1): m20-linux-015's initial stack top + 64 KiB MemRAS, judged on a
 # K6-style image (`CONFIG_DADAO_MEMRAS_SELFTEST=y`).  It builds its own image,
 # so it stays off the L1 path like the other end-to-end Linux gates.
 _locked-check-linux-memras:
-	@JOBS=$(JOBS) $(PYTHON) tests/unit/linux/memras_probe.py
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/memras_probe.py
 
 # ── userland 端到端（M23；m23-integ-001）────────────────────────────────────
 # 按需模块门控（L2 候选，**不进 L1**）：同一 Buildroot target + sd.img 跑
@@ -1287,17 +1287,17 @@ check-userland:
 	@$(PYTHON) userland/tests/check_userland.py $(CHECK_USERLAND_ARGS)
 
 check-linux-toolchain:
-	@$(PYTHON) tests/unit/linux/check_toolchain.py
+	@$(PYTHON) kernel/tests/unit/linux/check_toolchain.py
 
 check-linux-boot-contract:
-	@$(PYTHON) tests/unit/linux/check_boot_contract.py
+	@$(PYTHON) kernel/tests/unit/linux/check_boot_contract.py
 
 # CONFIG_DADAO_* 钉子全集（ISS-470；F30/F41 两次复发）：每个切片脚本的模块级
 # CONFIG_PINS 键集合必须 == Kconfig 真源全集，且切片由 config_pins.config_lines()
 # 派生（无手写字面量），int 钉 "n" 须依赖确实不满足；Kconfig 解析不到符号 ⇒ 红
 # （fail-closed）。`--self-test` 6 类注入。只读静态（不建、不跑）⇒ L1。
 check-config-pins:
-	@$(PYTHON) tests/unit/linux/check_config_pins.py
+	@$(PYTHON) kernel/tests/unit/linux/check_config_pins.py
 
 docker-image:
 	docker build -t $(DOCKER_TAG) containers/dev

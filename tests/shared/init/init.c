@@ -152,7 +152,7 @@ static unsigned long init_format_banner(char *buf, unsigned long pid)
  *     `[sp_top - 64 KiB, sp_top)`, and leaves argv/env untouched;
  *   - after it returns, RACNT/MRPTR are back where they started.
  *
- * The line it prints is judged by `tests/unit/linux/memras_probe.py`.  Running
+ * The line it prints is judged by `kernel/tests/unit/linux/memras_probe.py`.  Running
  * init normally (`/init`, or `init.musl` without the argument) is unchanged.
  */
 #define MEMRAS_SIZE	0x10000UL

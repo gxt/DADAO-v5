@@ -473,9 +473,9 @@ def build_kernel(cpio: Path, *, log_dir: Path | None = None) -> Path:
     Config = the locked arch defconfig + the K6 probe pins + ``K6_SHELL`` (the
     boot continues to the initramfs ``/init``) + ``CONFIG_INITRAMFS_SOURCE``.
     """
-    from tools.linux import make_defconfig as defconfig
-    from tools.linux import config_pins
-    from tests.unit.linux import check_k6 as k6
+    from kernel.tools.linux import make_defconfig as defconfig
+    from kernel.tools.linux import config_pins
+    from kernel.tests.unit.linux import check_k6 as k6
     log_dir = log_dir or (RUN_ROOT / "log")
     KERNEL_BUILD.mkdir(parents=True, exist_ok=True)
     prev = os.environ.get("DADAO_LINUX_BUILD")

@@ -8,7 +8,7 @@
  * loop cannot arm a per-case alarm portably, cannot kill a wedged child's
  * process group, and would interleave its own diagnostics with the case
  * output.  This is the same model as the kselftest suite supervisor
- * (tools/linux/suite/suite_init.c), with the three differences this task
+ * (kernel/tools/linux/suite/suite_init.c), with the three differences this task
  * needs:
  *
  *   1. the plan format carries a per-case working directory (dynamic-runtime

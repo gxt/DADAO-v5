@@ -9,8 +9,8 @@ Why (m20-infra-022, user 2026-12-02):
   stable anchor instead.
 
 Scope / exemptions:
-  The scan surface is fixed to ``components/``, ``tests/``, ``tools/`` and
-  ``docs/``.  Normative sources (``spec/``, ``contracts/``, ``idl/``,
+  The scan surface is fixed to ``components/``, ``kernel/``, ``tests/``,
+  ``tools/`` and ``docs/``.  Normative sources (``spec/``, ``contracts/``, ``idl/``,
   ``.tao/contracts/``), decisions (``.tao/adr/``), task books
   (``.tao/tasks/``) and any ``archive/`` directory are not in that surface (or
   are skipped as history), so no exemption table is needed for them.
@@ -53,7 +53,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-SCAN_ROOTS = ("components", "tests", "tools", "docs")
+SCAN_ROOTS = ("components", "kernel", "tests", "tools", "docs")
 
 # Any directory component named this is exempt (archives are history).
 EXEMPT_SEGMENTS = ("archive",)
@@ -86,7 +86,7 @@ GENERATED_PREFIXES = ("tests/data/",)
 GENERATED_FILES = ("components/gem5/decode-assertions.tsv",)
 # Machine inputs kept verbatim (not comments; e.g. the toolchain matrix's
 # workaround text carries a spec reference for humans, but is data).
-MACHINE_FILES = ("tools/linux/toolchain_matrix.json",)
+MACHINE_FILES = ("kernel/tools/linux/toolchain_matrix.json",)
 
 # Generated / generator-input docs: exempt from the numeric-ref check because
 # they are produced (or consumed) by a generator and must not be hand-edited.

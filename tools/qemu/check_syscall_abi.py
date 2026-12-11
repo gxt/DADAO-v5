@@ -71,7 +71,7 @@ MUSL_PATCHES = ROOT / "components" / "musl" / "patches"
 GEM5 = ROOT / ".work" / "source" / "gem5"
 GEM5_PATCHES = ROOT / "components" / "gem5" / "patches"
 LINUX = ROOT / ".work" / "source" / "linux"
-LINUX_PATCHES = ROOT / "components" / "linux" / "patches"
+LINUX_PATCHES = ROOT / "kernel" / "linux" / "patches"
 
 ABIS = {"common", "64", "riscv", "rlimit", "memfd_secret"}
 

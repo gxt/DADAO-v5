@@ -1007,7 +1007,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # tree (`.work/build/linux`) => "linux"; a private `DADAO_LINUX_BUILD` root
     # => component_of() is None => register nothing, so a private build runs in
     # parallel with the shared writer/reader instead of faking a conflict.  The
-    # import is lazy (no writer_guard -> tools.linux dependency; `--help` /
+    # import is lazy (no writer_guard -> kernel.tools.linux dependency; `--help` /
     # `--self-test` stay standalone) and any failure keeps the shared component
     # (fail closed, never silently unguarded).  An empty list registers nothing:
     # `begin` is skipped and the registry is not touched at all, the command
@@ -1016,10 +1016,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         try:
             if str(_REPO) not in sys.path:
                 sys.path.insert(0, str(_REPO))
-            from tools.linux import paths as linux_paths  # noqa: WPS433
+            from kernel.tools.linux import paths as linux_paths  # noqa: WPS433
 
             derived = component_of(linux_paths.linux_build_dir())
-        except (Exception, SystemExit) as exc:   # no tools.linux / manifest unusable
+        except (Exception, SystemExit) as exc:   # no kernel.tools.linux / manifest unusable
             _say(f"WARNING: cannot derive the linux build root ({exc}); keeping "
                  f"the shared 'linux' component (fail closed)")
             derived = "linux"

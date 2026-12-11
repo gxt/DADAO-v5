@@ -74,7 +74,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]  # userland/images/minifs/<this
 sys.path.insert(0, str(_REPO_ROOT))
 
 from tools.infra import writer_guard  # noqa: E402
-from tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 # m14-testcases-006 移动后 `tests/linux/init` → `tests/shared/init`（m14-linux-016
 # 顺带修正：这里仍是旧路径，K0 门控的 initramfs 增量构建因此报 rc=1）。

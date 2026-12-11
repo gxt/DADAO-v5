@@ -74,7 +74,7 @@ FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 # (`tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
 from tools.infra import build_musl  # noqa: E402
-from tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 TOOLCHAIN_BIN = build_musl.TOOLCHAIN_BIN
 MUSL_SRC = build_musl.MUSL_SRC

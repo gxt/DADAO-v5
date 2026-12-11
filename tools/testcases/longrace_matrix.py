@@ -336,7 +336,7 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
     # and the writer guard refuses the siblings (measured: rc=75), which is a
     # different red than the case's own verdict.
     base = (f"DADAO_LINUX_BUILD=.longrace/build/linux "
-            f"python3 tools/linux/suite/run_suite.py --suite {suite}"
+            f"python3 kernel/tools/linux/suite/run_suite.py --suite {suite}"
             f" --task-id m20-infra-042 --initrd-mode external --reuse-kernel"
             f" --skip-checks --json-out {wd}.json")
     return _mk("vast", engine, suite, base,
@@ -498,10 +498,10 @@ PREBUILD_COMPONENTS = (
      "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux m20-infra-042 && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 tools/linux/make_defconfig.py && "
+             "python3 kernel/tools/linux/make_defconfig.py && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 tools/linux/make_vmlinux.py && "
+             "python3 kernel/tools/linux/make_vmlinux.py && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 userland/images/minifs/make_initramfs.py"),
@@ -557,14 +557,14 @@ PREBUILD_SUITES = (
     {"name": "linux-kselftest", "kind": "suite", "schema": "suite",
      "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 tools/linux/suite/run_suite.py --suite kselftest"
+             "python3 kernel/tools/linux/suite/run_suite.py --suite kselftest"
              " --task-id m20-infra-042 --initrd-mode external"
              " --only mm-map-fixed-noreplace --skip-checks"),
      "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},
     {"name": "linux-ltp", "kind": "suite", "schema": "suite",
      "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 tools/linux/suite/run_suite.py --suite ltp"
+             "python3 kernel/tools/linux/suite/run_suite.py --suite ltp"
              " --task-id m20-infra-042 --initrd-mode external"
              " --only ltp-fcntl01 --skip-checks"),
      "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},

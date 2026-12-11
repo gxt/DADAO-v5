@@ -63,7 +63,7 @@ for _p in (_REPO, _REPO / "tools" / "testcases" / "lib"):
         sys.path.insert(0, str(_p))
 
 from tools.infra import paths as install_paths          # noqa: E402
-from tools.linux import paths as linux_paths           # noqa: E402
+from kernel.tools.linux import paths as linux_paths           # noqa: E402
 import gem5_se_engine as se                              # noqa: E402
 
 DEFAULT_BUILD = _REPO / ".work" / "build" / "rootfs"
