@@ -257,15 +257,11 @@ def bootrom_table(path: Path) -> dict:
     for name in STAGE_NAMES:
         seg = segs[name]
         off, size = seg["offset"], seg["size"]
-        # m22-testcases-001: segments are flat and 8-byte-aligned at the
-        # start, but a segment's *size* may be unaligned (e.g. Vast power is
-        # 156 B) and the next segment starts at the next 8-byte boundary, so
-        # `off == end` is not required -- only non-overlap and start alignment.
-        if off % 8 or off < end:
+        if off % 8 or size % 8 or off != end:
             raise SystemExit(
-                f"check_k1: {path}: {name} offset not 8-byte aligned or "
-                f"overlaps the previous segment (offset={off:#x}, "
-                f"size={size:#x}, previous end={end:#x})")
+                f"check_k1: {path}: {name} offset/size not 8-byte aligned or "
+                f"not contiguous (offset={off:#x}, size={size:#x}, expected "
+                f"{end:#x})")
         if off + size > len(img):
             raise SystemExit(f"check_k1: {path}: {name} runs past the image")
         entries.append({"type": name, "offset": off, "size": size,

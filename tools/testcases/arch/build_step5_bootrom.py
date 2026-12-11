@@ -280,7 +280,8 @@ def layout(power_src, power_lds, hmon_src, hmon_lds, smon_src, smon_lds,
                                       PROFILE.power_origin)
 
     return {
-        "power": {"bin": power_bin, "offset": 0, "size": len(power_bin)},
+        # spec/Kaiwu §6.1: 段尾按 8 字节补零，layout 的 size 是补齐后的长度
+        "power": {"bin": power_bin, "offset": 0, "size": align8(len(power_bin))},
         "hmon": {"bin": hmon_bin, "offset": hmon_off, "size": hmon_size,
                  "entry": hmon_entry},
         "smon": {"bin": smon_bin, "offset": smon_off, "size": smon_size,
