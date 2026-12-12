@@ -30,7 +30,7 @@
 | `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
 | `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
 | 每源中断 pending/mask/ack、monitor 异步掩码、`cfx_hart` 异步帧 | `GewuFile` | `contract-see`「统一异步中断（测试机约定，hart-first）」「cfx_hart（cfxha 15，单 hart）」 |
-| 全局时间计数器与 `cycle` 读数 | `GewuTime` + `GewuFile` | `spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
+| 时间基状态与接口（tick 源未定）、`cycle` 读数 | `GewuTime` + `GewuFile` | `spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
 | UART32/UART33 寄存器面与中断面 | `GewuFile` + `GewuUart`（预留） | `spec/DADAO-12`「cfx_uart - uart」；`contract-see`「统一异步中断（测试机约定，hart-first）」 |
 
 ### 1.3 不归 Gewu
@@ -111,7 +111,7 @@
 
 **状态机**：`sIdle`、`sL1Req`、`sL1Wait`、`sLeafL1`、`sL2Req`、`sL2Wait`、`sLeafL2`、`sDone`、`sFault`；超页在 `sLeafL1` 结束。
 **MCP 预算**：最多 2 次 PTE 读；每次为一次 cache 往返（命中 2–3 拍，miss 另加内存延迟）；不设固定总拍数，`done` 为唯一完成判据。
-**参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries=0`（默认）、`paRamBase/paRamSize/romBase/romSize`。
+**参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存，规模/组织由实现定，参数按 profile 生效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
 
 ### 2.5 `GewuTlbCmd`
 
@@ -137,7 +137,7 @@
 **端口**：核侧 `req`（`va`/`isFetch`/`isWrite`）、`resp`（`pa`/`fault`/`detail`/`info`）、`cmd`/`cmdDone`；内存侧 `mem.req`/`mem.resp`（连接 `GewuCache` 的 `ptw` 端口）。
 **状态机**：无自有状态；仲裁优先级为 walker > A/D 回写 > 维护命令。
 **MCP 预算**：查表 1 拍（命中）或走查完成（miss）；维护命令按 `GewuTlbCmd`。
-**参数**：`maxOutstandingWalks`、`pteCacheEntries`、I/D 请求者数。
+**参数**：`maxOutstandingWalks`、`pteCacheEntries`（按机型，见 2.4）、I/D 请求者数。
 
 ### 2.7 `GewuCache`
 
@@ -201,7 +201,7 @@
 
 ### 2.11 `GewuTime`
 
-**职责**：全局时间计数器，`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 的**单一来源**；`time_freq` 为计数频率（Hz）。无中断、无 compare。
+**职责**：时间基的状态与接口：`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 的读数来源候选。tick 上游未定（核 `cycles` 或专用计数器，见第 10 节）；本模块只拥有时间状态与读数接口，`time_freq` 为计数频率（Hz）。无中断、无 compare。
 
 **端口**：`tick`（in，1 拍或外部计数器使能）、`freq`（in，64）、`timeValue`（out，64）、`enable`（in）、`reset`（in）。
 **状态机**：无；自由运行计数器。
@@ -246,19 +246,21 @@
 | --- | --- | --- | --- |
 | 发射/顺序 | 顺序、单发射 | 顺序、五级流水、单发射 | 乱序、多发射 |
 | 分支预测 | 无 | 初版无（参数可开） | 有 |
-| 取指缓冲 | 1 项 fetch-word（默认）；2 项双缓冲为稳态 1 选项 | F1/F2 + IBuf | 多队列 + 推测 |
+| 取指缓冲 | 0 项（无缓冲、每指令直接取指；已定） | F1/F2 + IBuf | 多队列 + 推测 |
 | `tlbRequesters` | 1 | 2（I/D 各一） | 多（I/D + 预取） |
 | TLB 查表 | 每访问一次、阻塞 | 每拍查表 | 每拍多查 |
 | `walkBlocking` | true（核停在 `sXlate`） | false（walk 与执行重叠） | false |
 | `maxOutstandingWalks` | 1 | 2 | 多 |
-| `pteCacheEntries` | 0 | 0（预留） | PTE 级 MSHR |
+| `pteCacheEntries` | 按机型（见下：Tiny 无、Vast 有） | 按机型（同左） | 按机型（同左） |
 | cache `maxOutstandingMiss` | 1 | 2 | 多（MSHR） |
 | `maxOutstandingLoads` | 1 | 2 | 多 |
 | `speculative` | false | false | true |
 | 冲刷 | redirect 清空取指 | redirect 清空流水 | redirect + 推测回滚 |
 | TLB 写口 | 单写 | 单写/双写参数 | 多写 |
 
-**参数名**（目标）：`ooo`、`speculative`、`branchPredictor`、`fetchQueueDepth`、`tlbRequesters`、`walkBlocking`、`maxOutstandingWalks`、`pteCacheEntries`、`pteMshr`、`maxOutstandingLoads`、`maxOutstandingMiss`。wuming 的取值即本册其余各节的默认值；wuqing/wuxing 只填参数，不改 `Gewu` 语义。
+**`pteCacheEntries` 按机型，不按核**：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存（规模/组织由实现定，参数按 profile 生效）；wuming/wuqing/wuxing 的核类型不改变该事实。
+
+**参数名**（目标）：`ooo`、`speculative`、`branchPredictor`、`fetchQueueDepth`、`tlbRequesters`、`walkBlocking`、`maxOutstandingWalks`、`pteCacheEntries`、`pteMshr`、`maxOutstandingLoads`、`maxOutstandingMiss`。wuming 的取值即本册其余各节的默认值（`pteCacheEntries` 按机型，见上）；wuqing/wuxing 只填参数，不改 `Gewu` 语义。
 
 ## 4. wuming 取指方案对比
 
@@ -268,13 +270,13 @@
 - **执行** = 简单指令的执行/写回目标 **1 拍**（去时序切段后；见第 7 节）。
 - **单条延迟** = 冷启动首条从开始取指到写回完成；**稳态吞吐** = 顺序流中相邻指令进入 EXEC 的平均拍差。
 - **无重叠假设**：无预取/无缓冲时，取指拍与执行拍不重叠，按 `fetch → exec` 串行计数；只有 2 项双缓冲/8-beat 才把下一字的取指与当前字的执行重叠。
-- 8-beat 队列删除后，默认方案不含预取；分支/redirect 后首条按冷启动计。
+- 已定选 0 项直接取指：每条指令各自取指，不含缓冲与预取；分支/redirect 后首条按冷启动计。
 
 ### 4.2 四类方案（单条延迟 / 稳态 / 资源 / 分支代价）
 
 | 方案 | Tiny 单条 / 稳态 | Vast 单条 / 稳态 | 资源 | 分支/redirect 后首条 |
 | --- | --- | --- | --- | --- |
-| 0 项：直接取指（每指令一次） | 2 / 2 | 3 / 3 | 无额外寄存器；取指端口每指令一次 | 恒付 `F_w`+执行：Tiny 2 / Vast 3 |
+| **0 项：直接取指（每指令一次，已定）** | 2 / 2 | 3 / 3 | 无额外寄存器；取指端口每指令一次 | 恒付 `F_w`+执行：Tiny 2 / Vast 3 |
 | 1 项 fetch-word，**无预取** | 2 / **1.5** | 3 / **2** | ≈64 FF + valid/tag 比较 + 1 个 2:1 旁路 | 目标同字：1；否则 Tiny 2 / Vast 3 |
 | 2 项双缓冲（浅缓冲，非队列） | 2 / **1** | 3 / **1** | 2×64 FF + 当前/下一字有效位 + 预取状态 | 目标在两字内：1；否则清两字并付 Tiny 2 / Vast 3 |
 | 8-beat 队列（对照） | 首条付一次需求取指 / **1** | 同 / **1** | 8×(beat+data+desc) + 预取状态 | 同 beat 2；跨 beat 9（历史实测，+7） |
@@ -288,38 +290,38 @@
 
 ### 4.3 分支/redirect 后首条
 
-- **0 项**：每条都重取，分支首条恒为 Tiny 2 / Vast 3。
+- **0 项（已定）**：每条都重取，分支首条恒为 Tiny 2 / Vast 3。
 - **1 项无预取**：目标落在当前 fetch-word（同 8 B）⇒ 首条执行 1 拍；否则付一个 `F_w`：Tiny 2 / Vast 3。
 - **2 项双缓冲**：目标落在当前字或已预取的下一字 ⇒ 首条 1 拍；否则清两个字并付 `F_w`：Tiny 2 / Vast 3。
 - **8-beat 队列**：同 beat 目标 2 拍、跨 beat 目标 9 拍（历史实测），且队列本身是复杂度来源。
 
-### 4.4 数据与推荐
+### 4.4 数据与结论
 
-- **默认推荐 1 项 fetch-word（无预取）**：结构最简的缓冲形态，避免每条重取同一个字；代价是 Tiny **1.5** / Vast **2** 拍/条，不是稳态 1。适合「功能划分清晰优先于拍数」的目标。
-- **若目标明确是稳态 1 条/拍**：推荐 **2 项双缓冲**，不恢复 8-beat。2 项只比 1 项多一个 64 FF 字和一组预取有效位，仍是浅缓冲、不是队列；8-beat 的稳态收益与 2 项相同，却多出队列/预取记账与分支跨 beat +7。
-- **0 项直接取指**只在「连缓冲都不要」时选：Tiny 2 / Vast 3 拍/条。
+- **已定选 0 项直接取指**：无缓冲、每指令直接取指；Tiny **2** / Vast **3** 拍/条，单条与稳态同值（取指与执行不重叠）。
+- 1 项无预取、2 项双缓冲、8-beat 队列只作对照，不选；其拍数、资源与分支代价见 4.2/4.3 表。
 - 所有数字都是**设计值**，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；频率不由此表反推（见第 12 节）。
 
 ## 5. 寄存器端口面
 
 ### 5.1 逐族最大读/写数
 
-| 寄存器组 | 最大读 | 最大写 | 来源族 |
+| 寄存器组 | 同拍最大读 | 同拍最大写 | 来源族 |
 | --- | --- | --- | --- |
-| `rd` | 3 | 2 | `cs.n/z/p`/`cs.eq/ne` 读 3 个 `rd`；`rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`）同拍写 2 个 `rd` |
+| `rd` | 2 | 1 | `cs.n/z/p` 两次单读（条件 → 被选源）；`cs.eq/ne` 同拍读两个条件、再读源；`rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`）两个目的各写一次 |
 | `rb` | 2 | 1 | 双目地址/基址 + 目的基址 |
-| `rf` | 3 | 1 | `ftfma`/`fofma` 三源；FP 双目 + 目的 |
+| `rf` | 2 | 1 | `ftfma`/`fofma` 三源分两次读；FP 双目 + 目的 |
 | `ra` | 1 | 1 | `ret`/`call` 的操作数读 + RAS 写；MemRAS 的读写走访存 |
 
-`ldm`/`stm` 与 `ra2rd`/`rd2ra` 的「多写」是**逐拍多目标**（每拍写 1 个寄存器），不是同拍多写口；只有 `rrrr` 需要同拍第二个 `rd` 写口。
+`cs.n/z/p` 没有同拍两读需求：先读条件寄存器，再读被选源，两次单读共 2 拍。`cs.eq/ne` 先同拍读两个条件，再读源：源与已读条件重合时不再读，1 拍完成；否则 2 拍。`rrrr` 的两个目的通常有一个是 `rd0`（写丢弃），1 拍完成；只有两个目的都非 `rd0` 时才用第二个写拍。
+
+`ldm`/`stm` 与 `ra2rd`/`rd2ra` 的「多写」是**逐拍多目标**（每拍写 1 个寄存器），不是同拍多写口；`rrrr` 的第二个非 `rd0` 目的同样用第二个写拍，不增加写口。
 
 ### 5.2 端口方案评估
 
-- **`rd` 3R2W（推荐）**：3 读覆盖 `cs.*`，2 写覆盖 `rrrr`；`cs.*`/`rrrr` 不再多拍。成本增量：第三读口是一个 64:1 × 64 位读 mux（比写口大得多，须综合实测）；第二写口按结构推算约 191 LUT（63 译码 + 64 CE-OR + 64 位 D 2:1），**是结构推算，不是综合实测**，由后续任务落地后复测资源/时序。
-- **`rf` 3R1W（推荐）**：3 读覆盖 FMA 三源；FMA 本来就是多周期单元，第三读口与 FMA 延迟同量级，低频率下可接受；若资源吃紧，退回 2R1W + FMA 多一拍读第三源。
+- **`rd` 2R1W（已定）**：同拍 2 读覆盖 `cs.eq/ne` 的两个条件；`cs.n/z/p` 用两次单读（条件、源）共 2 拍；`rrrr` 两个目的各写一次，通常一个为 `rd0` ⇒ 1 拍，两个都非 `rd0` ⇒ 2 拍。无额外读口与写口。
+- **`rf` 2R1W（已定）**：`ftfma`/`fofma` 三源分两次读，执行多 1 拍；FMA 属多周期单元，这一拍并入其 MCP。
 - **`rb` 2R1W**：与现状一致，足够。
 - **`ra` 1R1W**：RAS 的 top/prev-top/oldest 已由 `WumingRas` 影子寄存器承担，操作数读口 1 个足够；`ra2rd`/`rd2ra` 逐拍写 1 个。
-- **「2R1W + 多拍」对照**：`cs.*` +1 拍、`rrrr` +1 拍；省下第三读口与第二写口。若频率优先且能接受简单指令多拍，这是保守方案；本册按「功能清晰、低频优先」推荐 3R2W / 3R1W，并要求实测复核。
 
 ### 5.3 `rd0`/`rb0`/`rf0`/`ra0` 特例
 
@@ -327,7 +329,7 @@
 - **`rb0`** = 当前 IP：每拍由核的组合 IP 驱动；写丢弃。**probe 事实**：虚拟第 0 行是真正的寄存器堆时序项（`rb0` 路径 slack 最小 +1.184 ns，且不在 top-100 的其他写口族里），不是写口扇出。
 - **`rf0`** = FCSR：读返回 FCSR 字，写转成 FCSR 写掩码；虚拟第 0 行路径 slack +6.236 ns，宜给专用寄存器或寄存 D 输入。
 - **`ra0`** = RACNT/MRPTR：由 `WumingRas` 持有，不在 `ra` 数组第 0 行。
-- **probe 结论**（写口 CE 扇出，50 MHz routed checkpoint）：`rd`/`rb`/`ra` 各 63 个 CE 网、单网最大 65；`rf` 504 个网、单网最大 9；写口最小余量 +7.3 ns；regfile 端点不在 top-100；索引网 `wbRdIdx` 65 / `wbRbIdx` 64 / `wbRfIdx` 190 / `ras/wbRaEn` 65。⇒ 写口不热，第二写口可加；**真正热点是虚拟第 0 行**。第二写口 <200 LUT 属结构推算，须由落地任务实测。
+- **probe 结论**（写口 CE 扇出，50 MHz routed checkpoint）：`rd`/`rb`/`ra` 各 63 个 CE 网、单网最大 65；`rf` 504 个网、单网最大 9；写口最小余量 +7.3 ns；regfile 端点不在 top-100；索引网 `wbRdIdx` 65 / `wbRbIdx` 64 / `wbRfIdx` 190 / `ras/wbRaEn` 65。⇒ 写口不热；**真正热点是虚拟第 0 行**。
 
 ## 6. 访存与 `MemUnit`
 
@@ -348,7 +350,7 @@
 
 ### 6.2 语义
 
-- **阻塞式**：核发出 `req` 后在 `resp` 到达前不推进该访存；`ld/st` 的等待是显式 MCP，不混入「简单指令」拍数。这对应 wuming 的单访问、无流水形态；wuqing 用 `maxOutstandingLoads` 参数化。
+- **stall 到 `resp`（已定）**：核发出 `req` 后 stall，直到 `resp` 到达才推进该访存；`ld/st` 的等待是显式 MCP，不混入「简单指令」拍数。这对应 wuming 的单访问、无流水形态；wuqing 用 `maxOutstandingLoads` 参数化。
 - **异常/越界**：发请求前做地址类判定（核内窗口、`ptw_enable`、PTE 权限）；不合法直接 `exc`，不产生总线请求。总线 `error` 在 `resp` 拍转成访存异常（`CFXMEM` 或对应 cause）。
 - **完成判据**：`resp.valid`；`gnt` 只表示接收，不表示完成。
 - **Tiny/Vast 同构**：`MemUnit` 内部按地址窗口选择 SRAM 或 `GewuCache`；核不感知 cache 的 `pre/pa` 时序补丁。
@@ -366,28 +368,27 @@
 
 ## 7. 简单指令定义与拍数表
 
-**定义**：简单指令 = 取指 + 执行/写回，**不含**访存、乘除、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 fetch-word 方案。
+**定义**：简单指令 = 取指 + 执行/写回，**不含**访存、乘除、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 0 项直接取指。
 
-| 指令族 | 取指（Tiny/Vast） | 执行 | 单条延迟 Tiny/Vast | 稳态 Tiny/Vast（1 项无预取） | 稳态（2 项/8-beat） | 备注 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 算术/逻辑/比较（`orrr`/`orri`/`add.si`/`set.*`/`ext.*`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 3R2W 下无额外拍 |
-| 移位/轮转/位操作（`shl`/`shr`/`rol`/`rev`/`ctlz`/`ctpop`/`cttz`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 替代旧 4 拍 |
-| `cs.n/z/p`、`cs.eq/ne` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 3 个 `rd` 读；2R1W 时执行 2 拍 |
-| `rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 2 个 `rd` 写；2R1W 时执行 2 拍 |
-| 条件分支 `br.*` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2**¹ | 1¹ | 跳转后首条另付目标取指（第 4.3 节） |
-| `jump` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2**¹ | 1¹ | 目标同字时不另付 |
-| `fence` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 无写回 |
-| `swym N` | 1 / 2 | 1+N | 2+N / 3+N | — | — | 执行期不取中断 |
-| `call`/`ret`（RegRAS） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | MemRAS 归访存，不在此表 |
-| `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 1 / 2 | 1+N | 2+N / 3+N | — | — | 逐拍写 1 个 |
-| 乘/除/余 | 不在此表 | 多周期 MCP | — | — | — | `mul`/`div`/`rem` 走 `start`/`done` |
-| FP 加减乘/FMA/转换/慢路径 | 不在此表 | 多周期 MCP | — | — | — | 保留内部结构，用 `start`/`done` 包住 |
-| `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | — | — | 见第 6 节 |
-| `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | — | — | 走 `GewuFile` 事件 |
+| 指令族 | 取指（Tiny/Vast） | 执行 | 单条 = 稳态 Tiny/Vast（0 项） | 备注 |
+| --- | --- | --- | --- | --- |
+| 算术/逻辑/比较（`orrr`/`orri`/`add.si`/`set.*`/`ext.*`） | 1 / 2 | 1 | 2 / 3 | — |
+| 移位/轮转/位操作（`shl`/`shr`/`rol`/`rev`/`ctlz`/`ctpop`/`cttz`） | 1 / 2 | 1 | 2 / 3 | 替代旧 4 拍 |
+| `cs.n/z/p` | 1 / 2 | 2 | 3 / 4 | 先读条件、再读被选源（两次单读） |
+| `cs.eq/ne` | 1 / 2 | 1 或 2 | 2–3 / 3–4 | 同拍读两个条件再读源；源与条件重合时 1 拍 |
+| `rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`） | 1 / 2 | 1 或 2 | 2–3 / 3–4 | 两个目的都非 `rd0` 时写多一拍（通常一个为 `rd0`） |
+| 条件分支 `br.*` | 1 / 2 | 1 | 2 / 3 | 跳转目标按 0 项直接取指（第 4.3 节） |
+| `jump` | 1 / 2 | 1 | 2 / 3 | 目标按 0 项直接取指（第 4.3 节） |
+| `fence` | 1 / 2 | 1 | 2 / 3 | 无写回 |
+| `swym N` | 1 / 2 | 1+N | 2+N / 3+N | 执行期不取中断 |
+| `call`/`ret`（RegRAS） | 1 / 2 | 1 | 2 / 3 | MemRAS 归访存，不在此表 |
+| `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 1 / 2 | 1+N | 2+N / 3+N | 逐拍写 1 个 |
+| 乘/除/余 | 不在此表 | 多周期 MCP | — | `mul`/`div`/`rem` 走 `start`/`done` |
+| FP 加减乘/FMA/转换/慢路径 | 不在此表 | 多周期 MCP | — | `ftfma`/`fofma` 三源在 2R1W 下读第三源多一拍 |
+| `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | 见第 6 节 |
+| `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | 走 `GewuFile` 事件 |
 
-> ¹ 分支/`jump` 的稳态不含目标重取的额外 `F_w`；目标不在当前/预取字时按第 4.3 节另付。
->
-> 稳态列按第 4 节四类方案：**1 项无预取**为 Tiny 1.5 / Vast 2；**2 项双缓冲**与 **8-beat** 为 1；**0 项直接取指**为 Tiny 2 / Vast 3。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；`cs.*`/`rrrr` 若端口退回 2R1W，执行各 +1 拍。
+> 单条 = 稳态 = 0 项直接取指（Tiny 2 / Vast 3）。`cs.n/z/p` 执行 2 拍；`cs.eq/ne` 与 `rrrr` 执行 1 或 2 拍（按第 5 节情形）；`ftfma`/`fofma` 在 2R1W 下多 1 拍。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填。
 
 ## 8. flush/冲刷术语
 
@@ -416,8 +417,11 @@
 
 - **中断收敛**：TIMER（源 cfxha 15）、PMEM_DMA（32）、BLK（33）、UART（61）各自有 `cg16 rc16` mask / `rc17` pending / `rc18` ack；monitor 的 `cg15 rc2` 是运行模式掩码；所有源合并为**一次** `cfx_hart` 异步进入。核只看到一根线：`intr.valid`/`intr.vector`/`intr.ack`，不接每个外设的独立中断。
 - **判定**：逐源 `(pending & ~源mask) != 0` 且当前运行模式 ≤ `cfx_hart cg15 rc14` 且当前 monitor `cg15 rc2[源cfxha] == 0`（timer 另需 `ENABLE=1`）；同一指令边界多源合并为一帧（`contract-see`「统一异步中断（测试机约定，hart-first）」）。
-- **时间基**：`GewuTime` 是唯一计数器；`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 读同一个值。仿真用 cycle，FPGA 用计数器，二者由参数选择；测试机 1 count = 1 ns，`time_freq` 以 Hz 表示。
-- **不再由核提供**：`GewuTime` 迁移后，核的 `cycles` 只作仿真 trace 观测点，不再驱动 `cfx_time`/`cycle`。
+- **时间基（未定）**：`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 的读数来源尚未裁定，两种方案：
+  - **核 `cycles`**（现实现）：核内计数直接驱动两个读数；仿真与 FPGA 同源，Gewu 不持有计数状态。
+  - **`GewuTime` 专用计数器**：Gewu 拥有时间状态与接口，tick 源参数化（simulation cycle / FPGA counter / external tick）；核 `cycles` 只作 trace 观测点。
+- **两种方案的影响**：核 `cycles` 方案改动最小、无跨模块 tick 路由，但时间状态留在核内、与「机器状态归 Gewu」的目标不一致；`GewuTime` 方案把时间状态集中到 Gewu，需确定 tick 上游与复位行为，并新增核到 Gewu 的 tick 端口。`ADR-0069` D3 已写「时间基状态与接口（`GewuTime`，tick 源参数化）」，未指定 tick 上游。
+- **口径**：测试机 1 count = 1 ns，`time_freq` 以 Hz 表示；两种方案都不改变该口径。
 
 ## 11. 搬运清单与 RTL 对账
 
@@ -429,7 +433,7 @@
 | `WumingTlb` + `WumingTlbRules`（`WumingTlb.scala`） | `GewuTlb` + `GewuTlbRules` | I/D 两实例参数化；规则单副本 |
 | `WumingCache`（`WumingCache.scala`） | `GewuCache` + `GewuCacheFill`/`GewuCacheWriteback`/`GewuCacheMaint` | 阵列/填充/回写/维护分开 |
 | `WumingPmemDma`（`WumingPmem.scala`） | `GewuPmem` | 字节搬运引擎随物理主口一起迁 |
-| `WumingCore.cycles` 时基 | `GewuTime` | `cfx_time`/`cfx_hart cycle` 单一来源 |
+| `WumingCore.cycles` 时基 | `GewuTime`（tick 源未定） | 时间基迁移点；来源见第 10 节 |
 | `WumingCore.CacheMaint` | `GewuCacheMaint` | 维护序列从核内移出 |
 | `WumingCore.pmemDma` 接线 | `GewuPmem` | 核只留寄存器事件 |
 | `WumingCache.sHitWr` 与 `hitWr*` | 删除 | 命中写回寄存级不再需要；命中拍数由 `GewuCache` 参数固定 |
@@ -443,7 +447,7 @@
 - 8-beat 取指队列（`fetchDepth = 8` 及其 `qBeat`/`qData`/`qDesc`/预取状态）。
 - `WumingCache` 的 `sHitWr` 状态与 `hitWrWay`/`hitWrBeat`/`hitWrData` 寄存器。
 - `WumingCache` 的 `pre`/`pa` 输入、`preAbort`/`preCancel` 输出与 `sPreWaitPa` 状态。
-- `WumingCore` 内联的 `pmemDma` 引擎与 `cycles` 时基接线。
+- `WumingCore` 内联的 `pmemDma` 引擎；`cycles` 时基接线是否移除随第 10 节时间源裁定。
 
 ### 11.3 RTL 现状对账（机器可读）
 
@@ -471,12 +475,12 @@
 | 提前查表补丁 | `preAbort` / `preCancel` / `sPreWaitPa` | WumingCache.scala |
 | TLB A/D 回写在 PTW | `sEvGet` / `sEvPut` | WumingPtw.scala |
 
-对照结论：现状的 TLB/cache 阵列与维护、DMA 引擎、时间基都在核内；本册的目标归属是把这些机器状态搬进 Gewu，核只保留程序可见状态与执行时序。
+对照结论：现状的 TLB/cache 阵列与维护、DMA 引擎、时间基都在核内；本册的目标归属是把前述机器状态搬进 Gewu（时间基来源待定，见第 10 节），核只保留程序可见状态与执行时序。
 
 ## 12. 评测与定频方法
 
 1. **指令级 trace**：在 RTL 打开每指令 `exec ip=… inst=… cycle=…` 观测点；取相邻两条 `exec` 的 `cycle=` 差，归给前一条；另记录「取指开始 → 写回完成」的整条拍数。Tiny/Vast 分开；每类至少 5 个操作数样本，取与取指无关的最小值（stall 只会让差值变大）。
-2. **取指/执行分列**：trace 同时记录 fetch-word 命中/未命中与 `MemUnit` 的 `req`→`resp` 拍数，避免把访存等待算进执行。
+2. **取指/执行分列**：trace 同时记录取指与执行分拍（0 项无 fetch-word）与 `MemUnit` 的 `req`→`resp` 拍数，避免把访存等待算进执行。
 3. **综合 Fmax**：标准流实现后取 WNS；`Fmax_raw = 1/(period − WNS)`；同时报留 10–20% 余量的建议值与关键路径族。资源记录 LUT/FF/BRAM/DSP。
 4. **频率决策**：20/40/50 MHz 只作候选；先测简单指令延迟与 Fmax，再由用户据报告定频。**不以预设频率反推拍数**。
 5. **对照**：与重整前逐族对比，说明增减来自取指方案、端口面还是去时序切段；旧表不得静默沿用。
@@ -490,7 +494,7 @@
 5. `GewuTlb`/`GewuWalker`/`GewuTlbCmd`：匹配、走查、A/D、维护命令
 6. `GewuCache`/`GewuLlc`：VIPT 结构、填充/回写、维护
 7. `GewuPmem`/`GewuBlk`/`GewuUart`：物理主口、DMA 一致性、外设寄存器面
-8. `GewuTime`：单一时间源与 `cycle`/`time_value` 口径
+8. `GewuTime`：时间源未定（核 `cycles` / 专用计数器）与 `cycle`/`time_value` 口径
 9. 三核参数面：wuming/wuqing/wuxing 的能力位
 10. wuming 重整：取指、寄存器端口、访存 MCP、简单指令拍数
 11. 维护命令与流水冲刷：术语、范围、失败语义
@@ -499,23 +503,23 @@
 
 ## 14. 待裁定
 
-共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。
+共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。其中已定 5 项、待定 2 项。
 
-1. **8-beat 删除后的取指**：0 项直接（Tiny 2 / Vast 3 拍/条）、1 项无预取（1.5 / 2）、2 项双缓冲（稳态 1）、8-beat（稳态 1、分支跨 beat +7）。默认 1 项（结构最简）；若目标稳态 1，默认 2 项而非 8-beat；待用户确认。
-2. **寄存器端口面**：`rd` 3R2W、`rf` 3R1W（推荐）还是 2R1W + 多拍？含 `rd` 第二写口的资源/时序实测；见第 5.2 节。
-3. **访存完成语义**：核 stall 阻塞到 `resp`（推荐，无流水最简单）还是把等待暴露为可调度事件（wuqing 的 `maxOutstandingLoads`）？
-4. **时间基来源**：Gewu 全局计数器（推荐）还是核 cycle 输入？仿真 cycle / FPGA 计数器如何切换？
-5. **本期范围**：`GewuUart`/`GewuBlk`/`GewuLlc` 只定义端口与参数（推荐），还是要求实现？
-6. **ADR 修订方式**：就地改 `ADR-0069` D3 并保留修订记录（推荐），还是新立 ADR？
-7. **增补：`PTE` 缓存**：wuming 默认 0 项；wuqing/wuxing 的 PTE 级 MSHR 是否本期只留参数（见第 2.4/3 节）。
+1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；Tiny 2 / Vast 3 拍/条，单条与稳态同值。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
+2. **寄存器端口面（已定）**：`rd`/`rf` 均 2R1W；`cs.n/z/p` 两次单读共 2 拍，`cs.eq/ne` 源与条件重合时 1 拍、否则 2 拍，`rrrr` 两个目的都非 `rd0` 时多一拍，`ftfma`/`fofma` 三源读多一拍；见第 5 节。
+3. **访存完成语义（已定）**：核 stall 到 `resp`；wuqing 用 `maxOutstandingLoads` 参数化。
+4. **时间基来源（待定）**：核 `cycles`（现实现）还是 `GewuTime` 专用计数器（tick 源参数化）？两种方案的影响见第 10 节；仿真 cycle / FPGA 计数器切换随方案定。
+5. **本期范围（已定）**：`GewuUart`/`GewuBlk`/`GewuLlc` 只定义端口与参数，不实现数据面。
+6. **ADR 修订方式（已定）**：就地修订 `ADR-0069` D3 并保留修订记录。
+7. **增补：`PTE` 缓存（待定）**：口径按机型而非按核——Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存（规模/组织由实现定，参数按 profile 生效）；wuming/wuqing/wuxing 的核类型不改变该事实。本期是否只留参数待定。
 
-## 附录 A：`ADR-0069` D3 措辞修订草案（待确认，不置 Accepted）
+## 附录 A：`ADR-0069` D3 措辞修订（已就地修订）
 
-> 以下只写草案文本与待确认项；不改 `ADR-0069` 文件、不改 D4/D5/D7、不置 Accepted。
+> 以下为修订文本与确认项；D3 已就地修订，D4/D5/D7 不变、不新增 ADR。
 
-**D3（修订草案）Gewu 功能边界**：
+**D3（修订）Gewu 功能边界**：
 
-> **Gewu = cfx 寄存器堆 + 机器状态 + 判权/帧/`escape`/`power`/`hmon` + `redirect` 请求**，**非流水级**。机器状态包括：TLB 条目与维护（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`）、I/D cache 阵列与维护（`GewuCache`）、系统 LLC 的维护/统计端口（`GewuLlc`，无架构 cfx）、`cfx_pmem`/`cfx_blk` 的 DMA 引擎与物理主口（`GewuPmem`/`GewuBlk`）、全局时间计数器（`GewuTime`）、外设寄存器面与中断面（`GewuUart`、`GewuBlk`）。
+> **Gewu = cfx 寄存器堆 + 机器状态 + 判权/帧/`escape`/`power`/`hmon` + `redirect` 请求**，**非流水级**。机器状态包括：TLB 条目与维护（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`）、I/D cache 阵列与维护（`GewuCache`）、系统 LLC 的维护/统计端口（`GewuLlc`，无架构 cfx）、`cfx_pmem`/`cfx_blk` 的 DMA 引擎与物理主口（`GewuPmem`/`GewuBlk`）、时间基状态与接口（`GewuTime`，tick 源参数化）、外设寄存器面与中断面（`GewuUart`、`GewuBlk`）。
 >
 > **核 = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + FCSR + 冒险/冲刷**；译码留在核内；Gewu 不驱 PC/flush（D4 不变）；核只向 Gewu 发查表/访问/维护事件，接收命中/完成/异常/重定向请求。
 >
@@ -527,6 +531,6 @@
 2. `GewuCache` 的命中拍数允许回到 2–3 拍（不再追提前查表的 −2 拍）？
 3. 维护命令仍保持「写指令同步完成」，Gewu 内部多拍但不向软件暴露 busy/done？
 4. `GewuPmem`/`GewuBlk` 的物理主口不参与 cache 一致性，软件 `clean`/`invalidate` 责任写入规格？
-5. `GewuTime` 采用 Gewu 全局计数器、核 `cycles` 只作 trace 观测点？
+5. 时间基：tick 源未定（核 `cycles` 或专用计数器）；Gewu 只拥有时间状态与接口？
 6. `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口/参数，不实现数据面？
 7. 修订就地写入 `ADR-0069` D3（保留修订记录），还是新立 ADR？
