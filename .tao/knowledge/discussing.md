@@ -100,8 +100,6 @@
 - **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
 - **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
 
-## M23（userland）
-
 ### 写口“动态索引”造成的 CE 扇出（wuqing 与 wuming 同源，待处理）
 
 - **现象**：把寄存器数组写成 `Vec(4)(Vec(64))` / `Vec(64)` 后用 `arr(grp)(idx) := data` 写，综合会把 `grp`+`idx` 的译码扇到**全部** bit 的 CE；一条指令只写一个 bank/一项，但物理上索引网仍跨整张表，route 占 85–95%，成为 100 MHz 关键路径。
