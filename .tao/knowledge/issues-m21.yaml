@@ -209,3 +209,13 @@
     正常；组件补丁自述 pending-store overlay 只覆盖 FS，SE 侧未做。与 `ISS-m21-001`（FS 读方向）
     同源、但 SE 读方向此前无 issue（`ISS-m21-016` 只记 SE 写方向）。跟进：待立组件任务（不阻断
     fuzz，腿暂用 timing）。
+
+- id: ISS-m21-022
+  scope:
+  - chipyard
+  milestone: M21
+  status: open
+  title: >-
+    【P3】`m21-chipyard-044` 把 MDU 杀停边界改到 WB 后新增的 `pushKilled` 入队门
+    **无测试覆盖**（删门后同一 pipe 脚本仍 176/0）；按期序论证必要但缺定向用例
+    （浅算单元恰在 `wbRedirect` 当拍 `*Done` ⇒ 断言不写回）。跟进：并入 037 或单立小件。
