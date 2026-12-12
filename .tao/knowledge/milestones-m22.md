@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
 | m22-chipyard-009 | 16–24 h | Gewu 外设：pmem DMA/time 迁移、中断收敛、uart/blk/llc 端口预留 |
 | m22-chipyard-010 | 24–32 h | wuming 重整 A：取指 0 项、rd/rf 2R1W、访存 MemUnit MCP、Tiny/Vast 同构 |
 | m22-chipyard-011 | 32–48 h | wuming 重整 B：回退 M21 时序切段，简单指令执行 1 拍，乘除/FP 走 MCP |
@@ -42,6 +41,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-008 | 2026-12-13 01:52 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
 
 ## 已验证
 
