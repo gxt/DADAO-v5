@@ -1,9 +1,9 @@
 diff --git a/examples/dadao/boardsupport.c b/examples/dadao/boardsupport.c
 new file mode 100644
-index 0000000..6feb3b6
+index 0000000..74e401b
 --- /dev/null
 +++ b/examples/dadao/boardsupport.c
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,58 @@
 +/* Copyright (C) 2019 Clemson University
 +   Copyright (C) 2026 DADAO-v5
 +
@@ -13,7 +13,7 @@ index 0000000..6feb3b6
 +
 +   SPDX-License-Identifier: GPL-3.0-or-later */
 +
-+/* DADAO board support for Embench-iot (DADAO-v5 task TESTCASES-039t).
++/* DADAO board support for Embench-iot.
 + *
 + * The framework requires exactly these three functions (support/support.h):
 + *
@@ -21,21 +21,18 @@ index 0000000..6feb3b6
 + *   start_trigger()     timing window starts
 + *   stop_trigger()      timing window ends
 + *
-+ * No timing device is required to establish *correctness*; each trigger emits a
-+ * short marker through the semihosting SYS_WRITE0 (0x04) service
-+ * (contract-semihosting.md) so that a run's console output proves the three
-+ * hooks were actually invoked by support/main.c.  The marker is inert with
-+ * respect to the benchmark result (main returns !correct; the exit code is the
-+ * guest process status, contract-semihosting.md).
++ * Each of the three hooks writes a marker through the semihosting SYS_WRITE0
++ * (0x04) service (contract-semihosting.md).  Markers do not affect the
++ * benchmark result: main returns !correct, and the exit code is the guest
++ * process status (contract-semihosting.md).
 + */
 +
 +#include <support.h>
 +
 +/* Semihosting SYS_WRITE0: rd16 = 0x04, rb16 = NUL-terminated string pointer;
 + * `trap cfx_hmon, 0x3FF00` (immu18[17:8] == 0x3FF, i.e. 0x3FF00-0x3FFFF) is
-+ * the semihosting tag (contract-semihosting.md).  The service writes its
-+ * (unused) return value to rd8, so rd8 is declared as an output to keep the
-+ * compiler honest. */
++ * the semihosting tag (contract-semihosting.md).  The service returns in rd8;
++ * rd8 is declared as an output so the compiler sees the register as written. */
 +static void
 +dadao_semihost_write0 (const char *s)
 +{
