@@ -43,7 +43,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m23-hdl-001 | 4–8 h | components/ 改名 hdl/ 并迁 chipyard 测试/脚本（fpga 待裁定；须等 m21-044/m22-005 合入） |
+| m23-hdl-001 | 4–8 h | components→hdl，迁 chipyard 测试/脚本；fpga→board-genesys2/fesvr；须等 m21-044/m22-005 合入 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 

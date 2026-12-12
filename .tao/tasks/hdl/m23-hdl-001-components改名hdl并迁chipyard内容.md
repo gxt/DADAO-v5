@@ -25,6 +25,7 @@
 
 1. `git mv components hdl`（保留 `hdl/chipyard/**` 与 `hdl/.manifests.toml` 历史）；`manifests/dir-guard-roots.toml` 的 `"components"` → `"hdl"`。
 2. `manifests/components.lock.toml` 的 chipyard `patch_dir`/`patch_series` → `hdl/chipyard/...`；相关注释同步。
+2b. `git mv fpga/genesys2 hdl/board-genesys2`、`git mv fpga/fesvr hdl/fesvr`，删除空 `fpga/`；`fpga/README.md` 合并进 `hdl/README.md`（不保留 `fpga` 子目录名）；更新全部 `fpga/...` 引用。
 3. `git mv tools/chipyard hdl/tools/chipyard`；`git mv tools/testcases/lib/chipyard_engine.py hdl/tools/lib/chipyard_engine.py`（或 `hdl/tools/chipyard/engine.py`，取一处并在 README 写死），更新全部消费者：
    - `tests/arch/**`（`run_arch.py`、`common/platform.py`、`*_rtl.py` 等）；
    - `tests/ee-{tiny,user,vast,system}`（这些目录**不移动**，只改 import/路径）；
@@ -34,11 +35,12 @@
 5. 门控与文档：`tools/infra/check_component_changelog.py` 扫描面 `components` → `hdl`；`check_comment_refs.py` 的 `SCAN_ROOTS` 加 `hdl`、去 `components`；`check_dirs.py`/`check_root_entries` 相关；`Makefile`（chipyard 构建/门控/IDL 四方差/longrace 成员）、`docs/Process-07`、`docs/repository-layout.md`、`README.md`、`.tao/knowledge/MEMORY.md`。
 6. 行为不变：补丁内容、门控判据、脚本逻辑除路径/导入外不变。
 
-## fpga 待裁定（建议迁入 `hdl/fpga/`）
+## fpga 处置（用户 2026-12-12 裁定：迁入，但扁平化）
 
-- 支持：`fpga/genesys2` 是 RTL 顶层/约束/综合脚本，`fpga/fesvr` 是 Verilator/RTL 仿真的 host 前端，同属「硬件描述/仿真」层；与 chipyard 共用一个工具链（riscv-tools、verilator）。
-- 反对：`fpga/` 是**板级实现**（Vivado/上板流程），与 chipyard 补丁树职责不同；迁入后 `hdl/` 同时含「模拟器补丁」与「板级流程」，边界变宽。
-- 若用户判「迁入」：`git mv fpga hdl/fpga`，同步 `docs/Process-07`/`fpga/README.md` 自指路径与 Makefile/脚本中的 `fpga/...` 引用（约 10 处）。
+- `fpga/genesys2/` → `hdl/board-genesys2/`（**改名**，明确“板级”层级）；
+- `fpga/fesvr/` → `hdl/fesvr/`（保留上游名 fesvr：Verilator/RTL 仿真的 host 前端）；
+- **不保留 `fpga/` 这一层目录名**；`fpga/README.md` 内容合并进 `hdl/README.md`（层级总览 + 板级/前端说明），原文件删除；
+- 同步 13 处 `fpga/...` 引用（`tools/host/README.md`、`docs/Process-07`、Makefile/脚本、`hdl/board-genesys2/*` 自指等）；`grep -rn "fpga/"`（活文件）应为 0（历史任务书/ADR/archive 豁免）。
 
 ## 验收标准（逐条贴真实 rc/输出）
 
