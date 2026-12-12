@@ -1,4 +1,4 @@
-@@ ddr_vast.S — Kaiwu-Vast FPGA DDR3/MIG self-check (m22-fpga-002)
+@@ ddr_vast.S — Kaiwu-Vast FPGA DDR3/MIG self-check
 @@
 @@ Purpose: prove that PA `[0, 1 GiB)` on the Genesys2 board is real DDR3
 @@ behind the MIG, and that `cfx_pmem`'s DMA reaches it.

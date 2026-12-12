@@ -58,7 +58,7 @@
 	@@ [15] （YAML semantic 并入）0x0F0F0F0F… >> 2 = 0x03C3C3C3（正数 ⇒ 高位补 0）
 	TEST_AR_ORRI       15, shr.st, rd5, 0x0000000000000000, rd6, 0x0F0F0F0F0F0F0F0F, 2, 0x0000000003C3C3C3
 
-	@@ [16] 迁移（m13-testcases-045）：0x92345678 >> immu6=0 —— 符号来自低字 bit31
+	@@ [16] 迁移：0x92345678 >> immu6=0 —— 符号来自低字 bit31
 	@@   手算：低字原样 0x92345678；[63:32] = sign(bit31=1) = 0xFFFFFFFF ⇒ 0xFFFFFFFF92345678
 	TEST_AR_ORRI       16, shr.st, rd5, 0x0000000000000000, rd6, 0x0000000092345678, 0, 0xFFFFFFFF92345678
 

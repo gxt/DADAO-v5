@@ -36,7 +36,7 @@
 	__CHECK_MEM 15, TEST_DATA, 0x070, 0x00A5A5A55A5A5A5A
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST    16, st.b,    rd5,   rb6,   MSTORE + 0x1C7,   0x000,    0x000000000000007F, 0xC0DE00000000007F
 	TEST_ST    17, st.b,    rd5,   rb6,   MSTORE + 0x1CF,   0x000,    0x0000000000000080, 0xC0DE000000000080

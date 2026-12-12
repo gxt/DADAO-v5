@@ -1,7 +1,6 @@
 # `tests/arch/cache/` — cfx5（cache）arch 探针
 
-本目录按 `m16-testcases-006` 的落点放 cfx5 用例。`m16-chipyard-016` 只接寄存器面；
-`m16-chipyard-017` 把 `cache_ctrl` 接到 I/D 阵列，本目录随之增加维护命令载体。
+本目录放 cfx5 用例：RTL 目前只接寄存器面；`cache_ctrl` 接入 I/D 阵列后，本目录再增加维护命令载体。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -39,7 +38,7 @@ python3 tests/arch/cache/check_cfx5_maint.py \
 其它 cfx（0/2/4/15/32/62）在 RTL 侧的 arch 用例接入情况以 `tests/arch/README.md` 为准。等 chipyard arch 载体落地后，再把
 本文件按 `kind: asm` 或 `kind: driver` 登记进索引。
 
-## 三方 cfx5 用例（`m16-testcases-009`）
+## 三方 cfx5 用例
 
 寄存器面/维护命令通过 `run_arch.py --cfx 5` 在 QEMU / gem5 / RTL 上跑**同一组
 case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache` /
@@ -58,7 +57,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 | `cache_oracle.py` | 唯一期望源：契约/opcode 现场解析 + 四条 case 的槽序/期望 + RTL 地址/PTE include |
 | `check_cache.py` | QEMU/gem5 驱动（env 镜像、`-d cpu` 模式观测、签名流逐槽） |
 | `cache_rtl.S` / `cache_rtl.lds` | RTL 承载（`CCASE=1..3` × `TMODE=3/2/0`；页面/控制字来自 `cache_rtl_tables.inc`） |
-| `check_cache_rtl.py` | RTL 驱动（同一槽序 + `+verbose` 模式观测 + 缓存日志断言）；`arch-cache-001/002` 的 hmon/smon/umon 三种模式都跑（`m16-chipyard-027` 起 cfx5 开 `commonRows`），只有 `arch-cache-004` 记 GAP |
+| `check_cache_rtl.py` | RTL 驱动（同一槽序 + `+verbose` 模式观测 + 缓存日志断言）；`arch-cache-001/002` 的 hmon/smon/umon 三种模式都跑（cfx5 开 `commonRows`），只有 `arch-cache-004` 记 GAP |
 | `expected.yaml` | 签名流登记（与 `cache_oracle` 双向核对） |
 | `rtl-coverage.yaml` | RTL 覆盖/缺口（`arch-cache-004` = `cache-model=off` 无 RTL 开关 ⇒ gap） |
 
@@ -84,7 +83,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
   与 `cg3 rc12 = 0x8`，再经 `cfx_hmon` 的 `<mode>` 行降模式；`inner_cfx_code`
   保持 hmon，两轴判权不因降模式被放宽。
 - I 侧 `clean` 是 no-op（CACHE-19）在**签名槽层面不可判**：QEMU 的 D 写回会经 RAM
-  写自动失效 TB（`m16-qemu-003` 新发现①），「D clean 后未发 I 命令仍取到新码」在
+  写自动失效 TB（新发现①），「D clean 后未发 I 命令仍取到新码」在
   QEMU 上恒成立。该点由 RTL 承载的缓存日志独立断言（`icache` 不得出现 `op=clean`），
   差别登记在 `tests/arch/expected-divergences.yaml`（DIV-15）。
 - **DMA 直读**：本目录的 D 侧可见性用「`invalidate`/`flush` 后重新填充读回内存」观察
@@ -95,7 +94,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
   的用例做一次 `D|flush|all`（`ENV_CFX_ACCESS_5` 门控），否则 `cache-model=on`
   时 user 取指读真实内存会看到未写回的 0 字（QEMU/gem5 的取指不经影子 cache）。
 
-## `arch-cache-003/004` 槽序与来源（`m20-testcases-041`）
+## `arch-cache-003/004` 槽序与来源
 
 两条 case 的期望值**未改**：它们本来就从契约派生，`cache_oracle.py` 的现场派生
 不变。错的是 QEMU/gem5 载体 `cache.body.S` 的 `REC_CAUSE`——它按旧口径读

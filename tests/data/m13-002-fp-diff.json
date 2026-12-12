@@ -1,6 +1,6 @@
 {
  "schema": "fp-three-platform-diff/1",
- "task": "m13-integ-002",
+ "task": "fp-diff",
  "scope": "scope:fp instruction semantics, qemu system vs gem5 FS vs chipyard; same ELF per image, per-point 8-byte result records and rf0[4:0] flag assertions",
  "count_criteria": {
   "scope_fp": 66,

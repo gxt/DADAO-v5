@@ -2,7 +2,7 @@
 @@ 语义：`lr` 从 [rbHD] 读到 rdHC 并置保留标记；`sc` 命中标记 ⇒ 写入 rdHC 且 rdHB=0（成功）， 未命中 ⇒ **不写**且 rdHB=1（失败）；成败都清本 hart 全部标记。 * 清标记的事件只有三种：本 hart 另一条 `lr`、另一 hart 对**同一精确地址+相同宽度**的 store、异常/中断进入。**同 hart 同址同宽的普通 `st` 不清标记**（故本文件用它改内存）。 * 保留粒度 = 精确地址 + 访问宽度；`.o` 宽度 8 B、地址须 8 B 自然对齐。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值一律经普通 `st.o` 给（不用 lr/sc 造初值）；"抢走保留标记"用本 hart 第二条 `lr`（`spec/SimRISC-12` 的第一条清标记事件）⇒ 单 hart 可构造、可重复。
-@@ ① **多 hart 争用**：Tiny 单 hart，无法构造"另一 hart 对同址同宽 store 清标记"； ② **内存序强度**（`an`/`ar`/`nr` 的重排约束）：单 hart 顺序执行不可观测； ③ **`sc` 偶发失败**：spec 允许 spurious failure，但无"让它偶发失败"的可控手段； ④ **异常/中断进入清标记**：与 `m13-testcases-037` 同因（三平台实测分歧，不进正式向量）。 以上与前述同线（`tests/inst/MIGRATION.md`）。
+@@ ① **多 hart 争用**：Tiny 单 hart，无法构造"另一 hart 对同址同宽 store 清标记"； ② **内存序强度**（`an`/`ar`/`nr` 的重排约束）：单 hart 顺序执行不可观测； ③ **`sc` 偶发失败**：spec 允许 spurious failure，但无"让它偶发失败"的可控手段； ④ **异常/中断进入清标记**：与同因（三平台实测分歧，不进正式向量）。 以上与前述同线（`tests/inst/MIGRATION.md`）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

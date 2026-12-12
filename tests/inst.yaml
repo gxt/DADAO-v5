@@ -13,7 +13,7 @@
 #
 # 载体：`tests/inst/<册>/<id>.S`（执行型，L2 `check-inst-asm` 逐镜像执行）。
 #   `<册>/*.c|*.ll` 手工探针（`check-{rnd,minmax,fma,clmul}-probe` 的 C/LL 载体）
-#   已**全部退役**（`m13-testcases-044`/`m13-testcases-050`/`m15-testcases-008`），
+# 已**全部退役**，
 #   不再有任何探针目录与探针门控目标。
 #   `inst/00-isa-design/*.S` 里的**非 opcode 身份**载体（文件名不是 id）都在
 #   `check_tests_index.NON_ID_CARRIERS` 与 `validate_vectors.NON_ID_CARRIERS`

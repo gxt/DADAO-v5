@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`check_cfx15_xcut.py` — `tests/arch/hart/cfx15_xcut.S` 的独立判据
-（`m20-testcases-025`，S2 异步跨切面）。
+（S2 异步跨切面）。
 
 期望值**现场**从真源派生，不从平台输出反推；真源解析复用 `check_cfx15.facts()`
 （`spec/DADAO-12`、`contract-see`、

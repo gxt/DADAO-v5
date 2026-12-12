@@ -1,5 +1,4 @@
 # tests/arch/power/expected.yaml — `cfx_power`（cfx63）基础用例的签名流登记
-# （`m16-testcases-016`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/power/power_vast.py` 的
 # 派生函数（`contract-see` / `DADAO-12` / `spec/Kaiwu` / `machine.yaml`），

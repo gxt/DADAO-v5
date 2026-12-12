@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/common/check_mode_env.py` — `arch-umon-011` 驱动（m16-testcases-015）。
+"""`tests/arch/common/check_mode_env.py` — `arch-umon-011` 驱动。
 
 代表用例：**cfx_umon 寄存器面**（body `umon/umon_mode_regs.body.S`）在
 hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次。
@@ -15,7 +15,7 @@ hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次�
       槽 1 `cg15 rc2` 异步来源掩码初值全 1（`contract-see`，D4）
       槽 2 `cfx_id`（cg4 rc0）= cfx_umon 的 cfxha（`DADAO-12`）
       槽 3 第二个暂存寄存器 cg6.rc1 写后回读（暂存寄存器至少 2）
-            —— 槽 2/3 与交付方式无关（m16-testcases-017 起替换原入口 trap 现场）
+            —— 槽 2/3 与交付方式无关（替换原入口 trap 现场）
       槽 4..7 cg7 space[0] = 0（`cfx0` 没有内部空间：`spec/Kaiwu`、`DADAO-12`）
   * 退出码 0（`SYS_EXIT(0)`）；环境自己的 fail-closed 退出码（`0xE0`/`0xE1`）
     不是 PASS。
@@ -90,7 +90,7 @@ class SetupError(RuntimeError):
 
 # 用例在 `tests/arch/modes.yaml` 声明的 `cfx_access`（cfxha 列表），由
 # `--cfx-access` 传入；驱动逐 cfx 产 `--defsym ENV_CFX_ACCESS_<cfxha>=1`
-# 交给环境做权限准备（m16-testcases-017）。
+# 交给环境做权限准备。
 CFX_ACCESS = []
 
 
@@ -143,7 +143,7 @@ def cfx_umon_code(root: Path) -> int:
 def expected_signature(root: Path) -> list:
     """8 槽期望值（每槽来源见模块 docstring）。
 
-    m16-testcases-017：槽 2/3 换成**与交付方式无关**的观测量（cfx_id 与第二个
+槽 2/3 换成**与交付方式无关**的观测量（cfx_id 与第二个
     暂存寄存器写后回读）；原来的 `excp_prev_run_mode`/`excp_cause_id` 读的是
     「入口 trap」现场，而交付已改为 hmon 直接跳转（没有 trap）。
     """
@@ -166,7 +166,7 @@ def expected_signature(root: Path) -> list:
         _sys.path.insert(0, str(_ARCH))
     from common import sram as _sram
     # 槽 4..7：cfx0 没有内部空间（spec/Kaiwu）；QEMU 与 gem5 的 cfx0
-    # cg6 都读 0（m20-gem5-011 按同一口径修 gem5）。
+    # cg6 都读 0（按同一口径修 gem5）。
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
             SCRATCH_PATTERN2, 0, 0, 0, 0]  # cfx0 cg6 全 0（无内部空间）
 
@@ -206,7 +206,7 @@ def assemble_env(mode, tools, work, octas=None):
     if mode == "umon":
         # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12）：env 进入时已在
         # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
-        # ⇒ PTWFAULT（m20-testcases-032）。
+        # ⇒ PTWFAULT。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
                 "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
                 "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0,
@@ -483,7 +483,7 @@ def main() -> int:
     ap.add_argument("--bootrom", default=None,
                     help="Vast step5 BootROM（缺省 = 安装根的 bootrom/step5）")
     ap.add_argument("--cache-model", default="off", choices=("on", "off"),
-                    help="`-machine kaiwu-vast,cache-model=`（m16-qemu-001）：on 时 "
+                    help="`-machine kaiwu-vast,cache-model=`：on 时 "
                          "cfx5 的 cache_exist 读回 0b11（contract-cache CACHE-07）；"
                          "缺省 off 与旧命令行一致")
     ap.add_argument("--selfcheck", action="store_true")

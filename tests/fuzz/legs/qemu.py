@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU 腿：随机镜像 → QEMU 逐指令 trace，并与 IDL 参考执行器两方差分
-（`m21-testcases-011`）。
+"""QEMU 腿：随机镜像 → QEMU 逐指令 trace，并与 IDL 参考执行器两方差分。
 
 口径（真源 `idl/docs/trace-format.md` §2–§5）：
 

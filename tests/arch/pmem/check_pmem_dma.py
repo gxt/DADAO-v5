@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/pmem/check_pmem_dma.py` — cfx32 DMA 完成中断 + 同界多源的
-QEMU/gem5 驱动（`m16-testcases-014`）。
+QEMU/gem5 驱动。
 
 载体：`tests/arch/pmem/pmem_dma.S`（与 RTL 承载**同一份** case 源）。QEMU/gem5
 用 flat bin 从 `ENTRY=0x0010_0000` 装入；RTL 用 `pmem_dma.lds` 的
@@ -195,7 +195,7 @@ def run_case(case_id, mode, args, tools, work):
     except oracle_.OracleError as exc:
         problems.append("签名流: %s" % exc)
     if got is not None:
-        # `m20-qemu-011`: bounded-poll markers are a distinct, actionable
+        # bounded-poll markers are a distinct, actionable
         # failure (the loop exhausted POLL_LIMIT=65536 iterations).
         for marker, name in oracle.poll_fail_markers(got):
             problems.append("bounded poll limit hit: %s (0x%08x)"

@@ -42,7 +42,7 @@
 	TEST_LDM        11, ldm.ut, {rd20:rd22}, rb3, MDATA_T + 0x058, rd19, 0x000, MDUMP + 0x068, 2, 0x8000001680000017, 0x8000001800000000
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LDM  12, ldm.ut,  {rd5:rd5}, rb3, TEST_DATA + 0x028, rd19, 0x000, MDUMP + 0x1C0, 1, 0x7FFFFFFF00000000
 	TEST_LDM  13, ldm.ut,  {rd5:rd5}, rb3, TEST_DATA + 0x020, rd19, 0x000, MDUMP + 0x1C8, 1, 0x8000000000000000
@@ -79,7 +79,7 @@ __rb0p:
 	rd2rd	{rd21:rd21}, {rd5:rd5}
 	__CHECK_RD 17, rd21, 0x00000000FFFFFFFF	@@ 全 1（正偏移 ⇒ 数据区）
 
-	@@ ==== m17-testcases-002：immu6=63（最大合法个数）整组装入 + 回写 ====
+	@@ ==== ：immu6=63（最大合法个数）整组装入 + 回写 ====
 	@@   MUNI 是 64 个数据单元同值 0x0F1E2D3C4B5A6978（数据单元内四字节互不相同）⇒ 32 位元素在
 	@@   0x0F1E2D3C / 0x4B5A6978 间交替；MSTORE 是保持区模式，回写后逐个数据单元比「源字节 + 未覆盖字节」。
 	@@   索引用 rd0（rd1..rd63 全在传送范围 ⇒ 用 rd19 会 ILLI）。

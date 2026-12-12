@@ -1,11 +1,11 @@
-# m13-integ-003: 整数与访存三平台逐例差分（qemu / gem5 / chipyard）
+# int-diff: 整数与访存三平台逐例差分（qemu / gem5 / chipyard）
 
 > 由 `tools/testcases/parity/int_diff.py` 从已入库输入确定性重建；不写生成时刻、不写运行期路径。
 
 ## 0. 口径与分母（现场统计）
 
 - `tests/inst` 的 `.S` 载体**总数 265**（现场枚举，不写死）
-- 排除 FP：**66** 条 `scope: fp` 载体（`contracts/opcodes.yaml`；其中 52 条在 `07-floating-point`，其余散落在 01/02/03 册）——归 `m13-integ-002`
+- 排除 FP：**66** 条 `scope: fp` 载体（`contracts/opcodes.yaml`；其中 52 条在 `07-floating-point`，其余散落在 01/02/03 册）——归 `fp-diff`
 - 排除 cfx：**5** 条（册 `11-cfx`）——归 CFX 专项
 - 非 id 载体：**1** 条：`undi_reserved`（保留编码 ⇒ UNDI；以自身文件头的 spec 出处计）
 - 本报告分母：**194** 个载体（其中 193 个有 opcode id）/ **629** 个镜像（链例 193，故障例 436）
@@ -246,13 +246,13 @@
 
 - 覆盖缺口（非语义类）：**0**
 - 未在三平台跑的 id：**0**
-  - (none) — 本任务范围内全部载体都是单 hart 可执行例（chipyard `WumingTinyConfig` 单 hart）；多 hart 原子语义无观测载体，记 GAP 不造用例（`m13-chipyard-002` GAP 同口径）
+  - (none) — 本任务范围内全部载体都是单 hart 可执行例（chipyard `WumingTinyConfig` 单 hart）；多 hart 原子语义无观测载体，记 GAP 不造用例（`chipyard-gap` GAP 同口径）
 
 ## 4. 已知项（单列，不混入平台差异）
 
 - `ISS-357`（open）：SE dual-fd output capture loses fd1/fd2 order（not applicable: this differential uses a single semihosting output channel and compares bytes only）
-- `ISS-373`（open）：shared install root may diverge from the build tree (m13-qemu-014: installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree（run identity: the engine fingerprint below is the binary actually executed (the build tree), not the installed root）
-- `m13-testcases-037`（tracked）：sc/sys reservation granularity (exact address + width) formal vectors are a separate task; do not mix them into this count（vector surface: this report covers the .S carriers present in the input commit; sc reservation-granularity vectors land afterwards and require regeneration）
+- `ISS-373`（open）：shared install root may diverge from the build tree (installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree（run identity: the engine fingerprint below is the binary actually executed (the build tree), not the installed root）
+- `reservation-vectors`（tracked）：sc/sys reservation granularity (exact address + width) formal vectors are a separate task; do not mix them into this count（vector surface: this report covers the .S carriers present in the input commit; sc reservation-granularity vectors land afterwards and require regeneration）
 
 ## 5. 输入与可重算
 

@@ -1,8 +1,8 @@
-@@ tests/arch/common/env-hmon/env.S — hmon（hypv）运行模式环境（m16-testcases-015/017）
+@@ tests/arch/common/env-hmon/env.S — hmon（hypv）运行模式环境
 @@
 @@ 进入：step5 BootROM 的 hmon 阶段已 `jump` 到 profile ENTRY，交付时
 @@ `inner_cfx_code` = cfx_hmon（源 cfx = 3）、`inner_run_mode` = hypv
-@@ （`m16-testcases-017`），本环境就是该 ENTRY 处的第一段代码，因此**无需再
+@@ 本环境就是该 ENTRY 处的第一段代码，因此**无需再
 @@ 进入**：设栈 + 权限准备后直接跳到 body（仍为 cfx_hmon / hypv，监视器 =
 @@ cfx_hmon）。
 @@

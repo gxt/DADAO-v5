@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""gen_ptw_sig_tables.py — `ptw_sig.S` 的几何与期望值（`m16-chipyard-018`）。
+"""gen_ptw_sig_tables.py — `ptw_sig.S` 的几何与期望值。
 
 **单一真源**：本文件同时给出
 
   * 汇编包含文件（`--emit inc`）里的符号（地址/PTE/数据 magic/命令编码）；
   * 宿主判据（`check_ptw_rtl.py`）使用的**签名槽期望**；
-  * `--selfcheck`：与 `tests/arch/ptw/expected.yaml`（`m16-testcases-010` 的
+  * `--selfcheck`：与 `tests/arch/ptw/expected.yaml`（的
     QEMU/gem5 期望，单一真源）逐槽比对，缺项/漂移即 FAIL。
 
 判据来源（不写魔数）：
@@ -41,7 +41,7 @@ if str(HERE) not in sys.path:
 import ptw_geometry  # noqa: E402 (页表几何：从 spec 派生)
 
 # 页表几何（超页/小页存在位与尺寸）与缺失类细节位名取自 spec；本文件不写
-# `0xFE`/`VA[28:26]` 魔数（`m20-testcases-022`）。
+# `0xFE`/`VA[28:26]` 魔数。
 GEO = ptw_geometry.parse(_REPO)
 
 
@@ -77,7 +77,7 @@ RESERVED_CFX = (6 << 42) | 0x40
 HSJU_ALL = 0xD
 
 # ---------------------------------------------------------------------------
-# 015：内存窗口页内的 ILLI（`m20-testcases-023`）
+# 015：内存窗口页内的 ILLI
 #
 # 场景（判据全部现场派生，不从 RTL 观测反推）：
 #
@@ -159,7 +159,7 @@ def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
 # ---------------------------------------------------------------------------
-# 超页 / 小页缺失（`m20-testcases-022`，`cg8 rc4` bit1–3/5–7）
+# 超页 / 小页缺失（`cg8 rc4` bit1–3/5–7）
 #
 # 与 QEMU 载体（`ptw_carrier_tlb.py`）同一组值、同一几何来源（`ptw_geometry`）：
 #   * `SS_L1` = 1 / `SS_FRAG` = 1：超页用例换 L1[1]（VA 512 MiB–1 GiB），片段取
@@ -197,7 +197,7 @@ PT_L2B = 0x3FF6_0000         # L1B 的 L2（L1B[0] → L2B[0] = DB 叶 PTE）
 L1B_INIT = {0x0000: pte_table(PT_L2B)}
 L2B_INIT = {0x0000: PTE_DB_A0D0}
 
-# 022/023 的帧记录页（`m20-testcases-024`）：VA 0x2_0000（L2[2]）→ PA 0x2700_0000，
+# 022/023 的帧记录页：VA 0x2_0000（L2[2]）→ PA 0x2700_0000，
 # 与 QEMU/gem5 载体同址；记录区在页内偏移 0x000–0x3FF。
 FRAME_PA = 0x2700_0000
 FRAME_REC_VA = 0x2_0000
@@ -217,7 +217,7 @@ L2_INIT = {
     11: {0: PTE_DA_A0D0},
     12: {0: PTE_DA_A0D0},
     13: {},                                           # cfx 空间旁路：空表 + 保留 cfx
-    # 015（`m20-testcases-023`）：stub 走 L1[0x1001] 的超页，L2 不参与
+    # 015：stub 走 L1[0x1001] 的超页，L2 不参与
     15: {},
     # 016/017/019/020：超页用例不动 L2；018/021 需要 L2[0] 的 GPF 缺页
     16: {0: PTE_DA_A0D0},
@@ -226,7 +226,7 @@ L2_INIT = {
     19: {0: PTE_DA_A0D0},
     20: {0: PTE_DA_A0D0},
     21: {0: PTE_DA_GPF_MISS},
-    # 022/023（`m20-testcases-024`）：页 0 映射（VA0 = DA）；页 1 保持未映射
+    # 022/023：页 0 映射（VA0 = DA）；页 1 保持未映射
     # （外层 PTWFAULT 用 VA1）；页 2 映射帧记录页 FRAME_REC → FRAME_PA。
     22: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
     23: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
@@ -481,7 +481,7 @@ def emit_inc() -> str:
     ]
     out += [
         "",
-        "@@ 015（`m20-testcases-023`）：stub 页（镜像装到 PA RAM、超页映射）的 VA；",
+        "@@ 015：stub 页（镜像装到 PA RAM、超页映射）的 VA；",
         "@@ `ILLI_TRAP_WORD` = `trap cfx%d, 0` 的 32 位编码（`contracts/opcodes.yaml`）"
         % ILLI_TRAP_HA,
         _equ("STUB_VA", STUB_VA),
@@ -519,7 +519,7 @@ def emit_inc() -> str:
         out.append(".endif")
         # `.org` 是绝对的；不同 case 的段只保留一个（.if 选择），故可重复。
     # 首行 L2[0..7] 显式定义到 0x40：RTL 的 PA RAM 上电不保证为 0，未写到的 L2 槽
-    # 会读到随机 PTE（`m17-chipyard-001`：case 010 的 L2[1] 曾读成 H=1/R=0 ⇒
+    # 会读到随机 PTE（case 010 的 L2[1] 曾读成 H=1/R=0 ⇒
     # NRPERM）。`.org` 只能前进，故在 case 表项之后补零到 0x40。
     out.append(".org 0x38")
     out.append(".dd.o64 0")
@@ -589,7 +589,7 @@ def selfcheck() -> int:
     if extra:
         problems.append("expected.yaml 还有已接线签名未在本生成器登记: %r" % extra)
 
-    # --- 几何与覆盖（`m20-testcases-022`）----------------------------------
+    # --- 几何与覆盖----------------------------------
     # ① 本文件的 PTE 位域常量必须是 spec 派生的那组值；
     for what, derived, used in (("页表 PPN 掩码", GEO.ppn_mask(), PPN_MASK),
                                 ("超页 PPN 掩码", GEO.super_ppn_mask(),
@@ -616,7 +616,7 @@ def selfcheck() -> int:
         problems.append("ptw_sig.S 的 PTW_CASE 块 %r ≠ 生成器页表 case %r"
                         % (asm_cases, list(CASES)))
 
-    # --- 015：stub 页与 ILLI 触发（`m20-testcases-023`）---------------------
+    # --- 015：stub 页与 ILLI 触发---------------------
     # ④ stub 页必须是 64 KiB 页对齐、落在 `L1[0x1001]` 的 512 MiB 超页里、且
     #    不与数据页/页表/签名区重叠；VA 的 L1 索引必须正好是 `0x1001`。
     page_size = 1 << GEO.page_shift

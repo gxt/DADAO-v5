@@ -1,6 +1,6 @@
 /*
  * tests/arch/time/time_rtl.lds — cfx_time RTL 探针（chipyard WumingVastConfig）
- * 的链接布局（m16-chipyard-023）。
+ * 的链接布局。
  *
  * 与 `tests/arch/hart/cfx15.lds` 同型，固定地址 + `+loadmem` 只装 PT_LOAD 段：
  *

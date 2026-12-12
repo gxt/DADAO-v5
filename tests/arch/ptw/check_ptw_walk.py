@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_ptw_walk -- `tests/arch/ptw/ptw_walk.S` 的独立判据（`m16-chipyard-007`）。
+"""check_ptw_walk -- `tests/arch/ptw/ptw_walk.S` 的独立判据。
 
 探针把每个检查点 / 故障帧的 8 字节实测值写进结果缓冲（`__REC`）。本脚本**不保存
 期望常量**，而是现场：

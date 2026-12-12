@@ -1,4 +1,4 @@
-@@ board_rearm_probe.S — m19-chipyard-025 offline re-arm probe (unit asset).
+@@ board_rearm_probe.S — offline re-arm probe (unit asset).
 @@
 @@ One board-form Tiny program: writes EXIT_BLOCK (spec/Kaiwu §5.5/§6.2.1),
 @@ reports SYS_EXIT through the shared tohost client, and then takes the new
@@ -14,7 +14,7 @@
 @@
 @@ `-defsym LEAK_CALLS=<n>` (default 0) emits n `call` instructions whose return
 @@ entries are never popped before SYS_EXIT.  Each release therefore leaks n
-@@ RegRAS entries: the m19-chipyard-035 chain regression uses this to prove that
+@@ RegRAS entries: the chain regression uses this to prove that
 @@ RACNT accumulates across rearm and that the power stub resets it on the next
 @@ release (without the reset the core hits RASOF at release 64/n + 1).
 

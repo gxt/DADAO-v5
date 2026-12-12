@@ -1,5 +1,5 @@
 /*
- * cfx15.lds — `tests/arch/hart/cfx15.S` 的链接布局（`m16-chipyard-021`）。
+ * cfx15.lds — `tests/arch/hart/cfx15.S` 的链接布局。
  *
  *   ENTRY + 0x0000  .text   探针代码（≤ 16 KiB；H 态 → hmon SRAM `+0x2000`）
  *   ENTRY + 0x4000  .data   phase / sig_bytes

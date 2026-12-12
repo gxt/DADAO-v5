@@ -1,6 +1,6 @@
 {
  "schema": "int-three-platform-diff/1",
- "task": "m13-integ-003",
+ "task": "int-diff",
  "scope": "non-cfx, non-fp tests/inst .S carriers (integer / memory / control flow / bit ops / atomics / misc); same ELF per image on chipyard Tiny, qemu system and gem5 FS; per-checkpoint 8-byte result records and fault exit codes",
  "engines": {
   "qemu": "725c5da788cf4ca7ceba569221f9f1f6",
@@ -108,332 +108,332 @@
     {
      "id": "cs.n_rrrr_rf",
      "book": "02-reg-copy",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "cs.p_rrrr_rf",
      "book": "02-reg-copy",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "cs.z_rrrr_rf",
      "book": "02-reg-copy",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2io_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2it_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2uo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fo2ut_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "foadd_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "focls_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fodiv_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fofma_rrrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fomax_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fomin_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fomul_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "foqcmp_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "forem_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fornd_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "foroot_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fosclb_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "foscmp_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fosgnj_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fosgnn_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "fosub_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2io_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2it_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2uo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ft2ut_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftadd_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftcls_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftdiv_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftfma_rrrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftmax_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftmin_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftmul_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftqcmp_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftrem_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftrnd_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftroot_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftsclb_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftscmp_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftsgnj_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftsgnn_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ftsub_orrr_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "io2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "io2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "it2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "it2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ld.o_rrii_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ld.t_rrii_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ldm.o_rrri_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ldm.t_rrri_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "rd2rf_orri_rf",
      "book": "02-reg-copy",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "rf2rd_orri_rf",
      "book": "02-reg-copy",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "set.w_rwii_rf",
      "book": "03-wyde-imm",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "st.o_rrii_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "st.t_rrii_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "stm.o_rrri_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "stm.t_rrri_rf",
      "book": "01-load-store",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "uo2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "uo2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ut2fo_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     },
     {
      "id": "ut2ft_orri_rf",
      "book": "07-floating-point",
-     "reason": "contracts/opcodes.yaml scope: fp（归 m13-integ-002）"
+     "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
     }
    ],
    "cfx": [
@@ -23878,9 +23878,9 @@
   "ISS-373": {
    "status": "open",
    "applicability": "run identity: the engine fingerprint below is the binary actually executed (the build tree), not the installed root",
-   "note": "shared install root may diverge from the build tree (m13-qemu-014: installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree"
+   "note": "shared install root may diverge from the build tree (installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree"
   },
-  "m13-testcases-037": {
+  "reservation-vectors": {
    "status": "tracked",
    "applicability": "vector surface: this report covers the .S carriers present in the input commit; sc reservation-granularity vectors land afterwards and require regeneration",
    "note": "sc/sys reservation granularity (exact address + width) formal vectors are a separate task; do not mix them into this count"

@@ -5,7 +5,7 @@
 **期望值内联**，宏层 `tests/inst/macros/inst_test.inc`（`TEST_LD` / `TEST_ST` /
 `TEST_FAULT` / `__CHECK_RD`；失败 ⇒ `SYS_EXIT(检查点号)`）。
 
-一个 `.S` 产出**一个镜像**（`m15-testcases-007` 起；`CASE_N=0`）：
+一个 `.S` 产出**一个镜像**（`CASE_N=0`）：
   全部非故障用例顺序执行、逐检查点把实测 8 字节写进结果缓冲，随后**进入故障链**——
   每个故障例依次执行其触发指令，hmon 落点（`.faultpad` 的 `__pad`）核对 `cause_id`
   低 16 位 one-hot 后跳下一例，最后一例落到收尾（签名流 dump + `SYS_EXIT(0)`）；
@@ -22,7 +22,7 @@
   * chipyard `WumingTinyConfig`（Verilator harness，`+loadmem=<elf>`）
   * QEMU system `kaiwu-tiny`（`-bios <bootrom> -kernel <elf>`）
   * gem5 FS `tiny`（`configs/dadao/fs.py --bootrom <bootrom> --kernel <elf>
-    --semihost on`；`m16-gem5-011` 起 `--semihost` 默认 `off`，必须显式开）
+    --semihost on`； `--semihost` 默认 `off`，必须显式开）
 
 判据里没有任何「写死的用例数/字节数」：检查点数由 `.S` 现场统计，字节数由检查点数
 派生，三方比较用 `cmp` 语义（全字节）。
@@ -37,7 +37,7 @@
 
 `--books-root`（`make check-inst-asm` 用）：扫描该根的**全部子目录**，凡含 `.S` 的册
 即为载体目录。**全部册共用同一份布局** `tests/ee-tiny/tests_inst_tiny.lds`
-（`m15-testcases-006`；册目录内不再有 `.lds`），`--lds` 只用于覆盖它。
+（册目录内不再有 `.lds`），`--lds` 只用于覆盖它。
 `--vectors` 可重复（单/多目录），与 `--books-root` 可叠加。
 
 退出码：0 = 全部一致；1 = 有失败；2 = setup 错（缺工具/缺 BootROM/0 载体/
@@ -75,7 +75,7 @@ FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
               "MALIGN": 0xFC, "IALIGN": 0xFD,
               # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`spec/Kaiwu`）
               "UNDI": 0xF9, "RASOF": 0xFA, "RASUF": 0xFB}
-# ⚠ `m15-testcases-007` 起故障例链式合并进同一镜像，本文件**不再**按它判退出码
+# ⚠ 故障例链式合并进同一镜像，本文件**不再**按它判退出码
 # （失败 = 点号，见 `__EXIT \pt`）。保留为**monitor 段编码表**：三方差分工具
 # （`tools/testcases/parity/fp_diff.py` 等）仍按它解读历史/单例记录。
 
@@ -84,7 +84,7 @@ FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
 # `TEST_MOV1`/`TEST_CS*`（02-reg-copy）/`TEST_WI*`（03-wyde-imm）/`TEST_AR*`
 # （04-arith-logic-octa 算术/逻辑族）同理，多条 `__VERIFY_*` 断言共用一个点号）
 #
-# `__PT_*`（m15-testcases-004 整例宏化）：**一整条用例 = 一行宏调用**，点号是该行的
+# `__PT_*`（整例宏化）：**一整条用例 = 一行宏调用**，点号是该行的
 # **第一个实参**（`__PT_SC_LD\t7, sc.b.ar, …`）。宏体（`.macro`..`.endm`）由
 # `iter_code_lines` 跳过，故宏内的 `__CHECK_*` 不进计数；「一行 = 一个检查点」由
 # `check_inst_macro_scope` 的 S6/S7/S8 静态判据保证（宏体恰 1 处断言、点号引用 `\pt`、
@@ -139,7 +139,7 @@ FAULT_AR_RE = re.compile(r"^[ \t]*TEST_FAULT_(?:DUAL|ALU3|ALU_ORRI|ALU_SI|ALU_CM
 FAULT_FP_RE = re.compile(r"^[ \t]*TEST_FAULT_FP\s+(\d+),\s*"
                          r"(CFXMEM|CFXREG|ILLI|MALIGN|IALIGN)\b")
 END_RE = re.compile(r"^[ \t]*__TEST_END\b")
-# `.S` 内可以定义**文件专用宏**（m15-testcases-002：宏作用域下沉），宏体里出现的
+# `.S` 内可以定义**文件专用宏**（宏作用域下沉），宏体里出现的
 # `__CHECK_*`/`TEST_*` 行**不是**用例行 ⇒ 扫描（本文件与 `check_case_ledger`）一律
 # 跳过 `.macro`..`.endm` 之间的行，否则检查点数/用例身份会被宏体污染。
 MACRO_START_RE = re.compile(r"^\s*\.macro\b")
@@ -168,7 +168,7 @@ def default_work_dir() -> Path:
     """Per-run build directory under ``harness/inst-asm``.
 
     The two concurrent suites used to share ``harness/inst-asm`` and overwrite
-    each other's images/logs, which surfaced as false reds (``m13-testcases-021``:
+    each other's images/logs, which surfaced as false reds (``:
     20 fault cases read back ``rc=<checkpoint>`` while the same arguments on an
     idle machine were all green).  The tag is the task id when one is exported
     (``DADAO_TASK_ID``, set by task worktrees), otherwise this process's pid, so
@@ -314,12 +314,12 @@ def check_variant(task, cfg) -> dict:
         ldir.mkdir(parents=True, exist_ok=True)
         log = ldir / (stem + "." + plat + ".log")
         out = outdir / (stem + "." + plat + ".out")
-        # Per-case wall (m20-infra-018): L3 reports the longest single case and
+        # Per-case wall: L3 reports the longest single case and
         # the cases cut by the hard timeout; rc == -2 is the timeout convention
         # of tools/testcases/run_group.py.
         started = time.time()
         # `ISS-m20-005` 兜底：chipyard 在并发下偶发 rc==0 + 0/短签名流
-        # （RTL dump flush 真因由 m20-chipyard-014 修）。只对这一已知形态做
+        # （RTL dump flush 真因由修）。只对这一已知形态做
         # 有界重试；每次尝试写独立 phase 目录（attempt_0..attempt_3），保留
         # 各自日志与签名流，最后采用的那次再落回规范路径。
         attempts = []
@@ -441,7 +441,7 @@ def main() -> int:
                     help="只跑这些 id（可重复；默认全部）")
     ap.add_argument("--platforms", default="chipyard,qemu,gem5")
     ap.add_argument("--chain-only", action="store_true",
-                    help="历史开关：`m15-testcases-007` 起每 `.S` 只有一个镜像（链例 + "
+                    help="历史开关：每 `.S` 只有一个镜像（链例 + "
                          "故障链），本开关已无效果，保留仅为 CLI 兼容")
     ap.add_argument("--qemu", default=None)
     ap.add_argument("--gem5", default=str(_REPO / DEFAULT_GEM5))
@@ -538,7 +538,7 @@ def main() -> int:
     # 去重（`--vectors` 与 `--books-root` 可能指到同一册；否则镜像会被跑两遍）
     seen = set()
     dirs = [d for d in dirs if not (d in seen or seen.add(d))]
-    # 链接布局：**单一默认 + `--lds` 覆盖**（m15-testcases-006；册目录内不再有 `.lds`，
+    # 链接布局：**单一默认 + `--lds` 覆盖**（册目录内不再有 `.lds`，
     # 也**不**再按册自动挑选——布局是全局单点，避免「某册悄悄换布局」）。
     lds = Path(args.lds) if args.lds else Path(_REPO / DEFAULT_LDS)
     if not lds.exists():
@@ -597,7 +597,7 @@ def main() -> int:
             print("run_asm_suite: ERROR: %s 检查点号不是 1..N 连续（失败点号 ≠ 用例序号）"
                   % src.name, file=sys.stderr)
             return 2
-        # 每 `.S` 恰一个镜像（链例 + 故障链；`m15-testcases-007`）
+        # 每 `.S` 恰一个镜像（链例 + 故障链）
         tasks.append((src, lds_of[src], info["checks"]))
 
     print("run_asm_suite: %d 个 id / %d 个镜像（每 .S 一个）/ 平台 %s / jobs=%d"

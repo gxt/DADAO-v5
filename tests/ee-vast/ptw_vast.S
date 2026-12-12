@@ -1,4 +1,4 @@
-@@ ptw_vast.S — cfx4 (PTW/TLB) board probe for Kaiwu-Vast (m22-testcases-006)
+@@ ptw_vast.S — cfx4 (PTW/TLB) board probe for Kaiwu-Vast
 @@
 @@ Purpose: drive the real `cfx_ptw` on the Genesys2 board (DDR PA behind the
 @@ MIG) and prove the DADAO-12 §4.5 / §2.2 behaviour byte for byte against the
@@ -17,7 +17,7 @@
 @@   * PTBR stores the **byte address** with [15:0] forced 0; PTBR = 0 walks a
 @@     zero L1 entry and faults (it is not a silent pass-through).
 @@
-@@ Bootstrap (same as `tests/ee-vast/ddr_vast.S`, `m22-fpga-002`): the body is
+@@ Bootstrap (same as `tests/ee-vast/ddr_vast.S`): the body is
 @@ delivered as cfx_power/hypv with translation off, so physical memory can only
 @@ be reached through the PTW.  The page tables therefore cannot be `+loadmem`ed
 @@ (the board has no loadmem): build L1/L2 in the `cfx_pmem` SRAM and DMA them to

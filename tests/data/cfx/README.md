@@ -1,10 +1,10 @@
 # cfx 寄存器覆盖矩阵（M20 三方一致性口径）
 
-本目录是 `m20-integ-001` 的交付数据：只从 `spec/DADAO-12`（0.8.1）、
+本目录是 `cfx-data` 的交付数据：只从 `spec/DADAO-12`（0.8.1）、
 `.tao/contracts/contract-see.md`、`spec/Kaiwu-测试机运行环境.md` 与
 `contracts/`（`cfx-aliases.txt` / `machine.yaml` / `exec-envs.yaml`）派生，
-**不读引擎实现**，也不运行引擎。`m20-integ-002` 用它逐行核对 QEMU / gem5 / RTL。
-`cfx_blk`（cfxha 33）的行由 `m23-testcases-001` 按 `DADAO-12 §4.12`（0.8.5-rc）补入。
+**不读引擎实现**，也不运行引擎。`cfx-oracle` 用它逐行核对 QEMU / gem5 / RTL。
+`cfx_blk`（cfxha 33）的行由 `cfx-blk` 按 `DADAO-12 §4.12`（0.8.5-rc）补入。
 
 术语：`bank` = 寄存器组（本矩阵不涉及寄存器组，全部为 cfx 寄存器）。
 
@@ -15,7 +15,7 @@
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、34–60）。
 - 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）；其中 `profile-ranges` 把 `spec/Kaiwu §3` 与 `contract-see §3` 的 Tiny/Vast 实现范围**分别**与本表 `tiny/vast=implemented` 双向比对——两文档各自少、多、解析失败均红，不取并集（并集会掩盖「单文档缺失、另一文档补偿」的漂移）。
-- `three-way-report.md`：`m20-integ-002` 初版、`m20-integ-005` 随 Vast 新几何
+- `three-way-report.md`：`cfx-oracle` 初版、`cfx-vast-geometry` 随 Vast 新几何
   复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
   复位项的逐类依据）。
 
@@ -59,7 +59,7 @@
 
 **N 可配 2..16 ⇒ 分界随 N 移动**：`N>2` 时 `rc48–61` 中落入 `rc=64−N…63` 的槽
 变为 scratch（合法实现，访问不再 `CFXREG`）；`N=16` 时整个 `rc48–63` 都是 scratch。
-因此本表是**缺省 N=2 的视图，不代表任意 N**；`m20-integ-002` 实测时应先读
+因此本表是**缺省 N=2 的视图，不代表任意 N**；`cfx-oracle` 实测时应先读
 `cg7 rc6` 得到 N，再按上式计算窗口，窗口外的 `rc48–61` 才期望 `CFXREG`。
 检查器的 `scratch-window` 断言把这一分界冻结为 N=2 视图（改分界即失败），
 避免把矩阵当作与 N 无关。
@@ -123,7 +123,7 @@
   不改变寄存器面）；`cfx_power_ctrl` 是唯一显式未实现的寄存器（`Kaiwu §3`）。
 - **Vast**：11 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
   裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）。`cfx33 blk`
-  由 `m23-testcases-002` 翻为 `implemented`（QEMU/gem5 已实现）；`cfx1` 的
+  由「未实现」翻为 `implemented`（QEMU/gem5 已实现）；`cfx1` 的
   `arch` 仍为 `implemented`（`DADAO-12` 定义了该 cfx），但当前三平台均不实现，
   属“spec 定义、无测试机实现”的显式状态。
 - **QEMU user**：全部不适用（`machine#user` / `exec-envs#user`）。

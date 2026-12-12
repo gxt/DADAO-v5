@@ -2,12 +2,12 @@
 @@ 语义：semihosting 通路（`trap cfx_hmon, 0x3FFxx`）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ semihosting 控制台与签名流在四方实现里是**同一 chardev**（QEMU `-semihosting-config chardev=semi`、gem5 `--console-out`、chipyard `+semiout`）， 非空 SYS_WRITE0 输出会前插到签名流、破坏「长度 = 8 × 槽数」的判据 ⇒ 本文件的 WRITE0 用 NUL 字符串（输出 0 字节）；输出腿由 host 侧「流仍恰为 5×8 = 40 B」判。
-@@ 非 `cfx_hmon`（如 cfx0）落在 0x3FF00–0x3FFFF 时 `contract-semihosting §1` 判「非 semihosting ⇒ 一般 trap（Tiny：cfx0 未实现 ⇒ ILLI）」；`m19-integ-005` 已把 IDL/QEMU/gem5/chipyard 四处统一为 `cfxha==3 && immu18[17:8]==0x3FF`，反向槽（故障例 6）走 ILLI 落点、与正向 1–5 槽分开。
+@@ 非 `cfx_hmon`（如 cfx0）落在 0x3FF00–0x3FFFF 时 `contract-semihosting §1` 判「非 semihosting ⇒ 一般 trap（Tiny：cfx0 未实现 ⇒ ILLI）」； 已把 IDL/QEMU/gem5/chipyard 四处统一为 `cfxha==3 && immu18[17:8]==0x3FF`，反向槽（故障例 6）走 ILLI 落点、与正向 1–5 槽分开。
 @@ 交付形态（`contract-semihosting §1/§4`）：chipyard 仿真与 FPGA 走同一条真实路径
 @@ （`trap` → cfx_hmon 向量 → hmon 固件 tohost 应答），QEMU/gem5 在模拟器内直接应答。
 @@ 调用点因此永远发原始 `trap`；帧断言按**运行期**区分：hmon 路径把
 @@ `cause_id`/`cause_info` 写成 CFXTRAP + 指令编码，模拟器直接应答时帧保持哨兵
-@@ `SEMI_FRAME_SENT`（`DADAO_SEMIHOST_VIA_HMON` 编译开关已删除，m19-chipyard-030）。
+@@ `SEMI_FRAME_SENT`（`DADAO_SEMIHOST_VIA_HMON` 编译开关已删除）。
 
 	.include "tests/inst/macros/inst_test.inc"
 

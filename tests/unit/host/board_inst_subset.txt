@@ -1,4 +1,4 @@
-# board_inst_run subset for m19-fpga-007 (one `.S` per line, `#` comments).
+# board_inst_run subset for (one `.S` per line, `#` comments).
 # Coverage: load/store, ldm/stm, cs, mul/clmul, branch (br/ret), FP
 # (ftadd/ftdiv), exception (ILLI/UNDI), fence/swym, lr/sc.
 #

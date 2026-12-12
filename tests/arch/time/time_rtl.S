@@ -1,4 +1,4 @@
-@@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 62）RTL 探针（m16-chipyard-023）
+@@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 62）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
 @@ `spec/DADAO-12` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
@@ -36,7 +36,7 @@
 @@ `tests/arch/time/time_oracle.py`（现场从 `spec/` + `.tao/contracts/` 派生）。
 @@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx62、无 S/U 模式）。
 @@
-@@ 板级复用（`m22-testcases-004`）：`--defsym TBOARD=1` 把收尾换成板上形态
+@@ 板级复用：`--defsym TBOARD=1` 把收尾换成板上形态
 @@ （写 `EXIT_BLOCK` 后自锁），槽体与判据不变；`TCASE=1` 另把两次
 @@ `time_value` 与 `cfx_hart cycle` 的**原始读数**写到 `SIG_BUF+0x400`
 @@ （签名区 `+0x1000..+0x17FF` 内、槽流之后），供宿主独立复核关系判据
@@ -52,7 +52,7 @@
 	.equ	SIG_N,   16			@@ 签名区容量（槽数 ≤ 16）
 	.equ	EXITB,   0x0fff00000030
 	@@ RTL 的 hmon 是**共享的 Tiny 保存-跳转处理器**（`make build-bootrom` 的
-	@@ `--hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf`，`m16-chipyard-025`）：它的
+	@@ `--hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf`，）：它的
 	@@ cause_id 槽 = 数据页 `+0x00`、回落点 = `+0x18`（`machine-tiny.inc` 的
 	@@ `HMON_DATA_BASE`/`HMON_FRAME_*`；`spec/Kaiwu`）。**不能用** QEMU/gem5 的
 	@@ `FAULT_RECORD` —— RTL 本体开着 PTW，`0x7ffc_0000` 不在固件建的页表里（实测

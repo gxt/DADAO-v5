@@ -1,4 +1,4 @@
-@@ cfx5_regs.S — `cfx_cache`（cfx5）**寄存器面**探针（`m16-chipyard-016`）
+@@ cfx5_regs.S — `cfx_cache`（cfx5）**寄存器面**探针
 @@
 @@ 目的：只覆盖 `contract-cache` 的寄存器文件语义，不测 I/D 阵列、不测维护
 @@ 命令对阵列的效果（那是下一件任务）。所有实测值经 `__REC` 写进结果缓冲，由
@@ -30,7 +30,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ Vast 64 KiB mode SRAM 布局：覆盖 `inst_test.inc` 的 Tiny
 	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
 	.set	TEST_BUF,   0x0fff00001000
 	.set	TEST_EXITB, 0x0fff00000030

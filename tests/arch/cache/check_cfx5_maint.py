@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`check_cfx5_maint.py` — cfx5 维护命令 RTL 探针判据（`m16-chipyard-017`）。
+"""`check_cfx5_maint.py` — cfx5 维护命令 RTL 探针判据。
 
 判据由两层组成：
 

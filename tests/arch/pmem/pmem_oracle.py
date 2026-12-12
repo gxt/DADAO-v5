@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`pmem_oracle.py` — `tests/arch/pmem/pmem_dma.S` 的独立判据
-（`m16-testcases-014`：cfx32 DMA 完成中断 + 同界多源；`m18-testcases-004` 改到 R3）。
+（cfx32 DMA 完成中断 + 同界多源；改到 R3）。
 
 期望值**现场**从真源派生，不从实现观测值反推：
 
@@ -17,7 +17,7 @@
   * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
   * `cause_ip`：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
-`pmem.S`（RTL 寄存器面探针，`m16-chipyard-022`）的 `facts()` 已是本节
+`pmem.S`（RTL 寄存器面探针）的 `facts` 已是本节
 真源的唯一解析实现；本文件复用它的解析与编码，只定义本 case 的槽序/期望
 （`expected()`）与逐槽比对（`check()`）。
 
@@ -54,7 +54,7 @@ DMA3 = 3
 CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon")}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
 
-# 有界轮询失败标记（`m20-qemu-011`；探针的轮询宏超 `POLL_LIMIT = 65536`
+# 有界轮询失败标记（探针的轮询宏超 `POLL_LIMIT = 65536`
 # 次后各写唯一标记并走 `fail_exit`）。正常路径不会产生这些槽；出现即
 # 明确的「轮询上界耗尽」失败（而不是笼统的 extra-slot）。
 POLL_FAIL_MARKERS = {
@@ -270,7 +270,7 @@ def self_test(root, mode, syms):
 
 
 def self_test_slots(exp):
-    """控制流 + 逐槽变异 + 截断/多槽；`m20-testcases-025` 的跨切面 oracle 复用。"""
+    """控制流 + 逐槽变异 + 截断/多槽；跨切面 oracle 复用。"""
     ctl = []
     for _, v in exp:
         if isinstance(v, tuple):

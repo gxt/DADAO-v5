@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """system_lib.py — shared plumbing for the qemu-system DADAO Linux rounds.
 
-``m20-testcases-039`` runs the corpora that already have a qemu-user driver
+`` runs the corpora that already have a qemu-user driver
 (libc-test, Embench-IoT) on the **system** path: build the case ELFs with the
 existing user-mode driver, put them in a test initramfs, boot the private
 kernel image once, and read the per-case verdicts back from the guest
@@ -44,7 +44,7 @@ for _sub in (("tools", "infra"), ("tools", "testcases"), ("tools", "linux")):
 #: 039 evidence script keeps working unchanged.
 RUN_ROOT = Path(os.environ.get("M20_SYSTEM_RUN")
                 or os.environ.get("M20_039_RUN")
-                or "/tmp/opencode/m20-testcases-039/system").resolve()
+                or "/tmp/opencode/ee-system").resolve()
 KERNEL_BUILD = RUN_ROOT / "kbuild"
 
 JOBS = int(os.environ.get("JOBS") or max(1, (os.cpu_count() or 4) * 3 // 4))
@@ -412,7 +412,7 @@ def add_case(entries: list[Entry], guest_id: str, elf: Path,
 def add_tree(entries: list[Entry], guest_dir: str, host_dir: Path) -> int:
     """Copy one prepared run directory into the image, byte for byte.
 
-    ``m20-testcases-040``'s prepared run tree is produced by the user driver's
+    ``'s prepared run tree is produced by the user driver's
     own case preparation (unit copy + ``llvm_test_data`` + source glue +
     generated inputs), so the guest sees exactly the inputs the qemu-user run
     saw.  Symlinks are preserved as symlinks; nothing is regenerated here.
@@ -594,7 +594,7 @@ def boot_round(kernel: Path, tag: str, *, hard_timeout: float,
             if chunk:
                 # A fatal kernel die means the boot cannot make progress; kill
                 # it immediately instead of waiting for the no-progress
-                # deadline (m20-testcases-040 sees this on compute-heavy
+                # deadline (sees this on compute-heavy
                 # cases, so the no-progress wait per event is pure overhead).
                 # ``carry`` keeps a marker split across two 0.5 s reads.
                 scan = carry + chunk

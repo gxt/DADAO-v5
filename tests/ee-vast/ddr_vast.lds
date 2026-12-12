@@ -1,5 +1,5 @@
 /*
- * ddr_vast.lds — link layout for `tests/ee-vast/ddr_vast.S` (m22-fpga-002).
+ * ddr_vast.lds — link layout for `tests/ee-vast/ddr_vast.S`.
  *
  * Same board delivery as `tests/unit/host/vast_smoke_app.S`: the flat image is
  * loaded at the hmon code window (`base + 0x2000`, `spec/Kaiwu` Vast 64 KiB

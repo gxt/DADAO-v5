@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ptw_geometry — 从 `spec/DADAO-12` 现场派生页表几何与缺失类位名（m20-testcases-022）。
+"""ptw_geometry — 从 `spec/DADAO-12` 现场派生页表几何与缺失类位名。
 
 **为什么单独一份**：`arch-ptw-016`–`021` 需要**超页**（512 MiB / 64 MiB 小页）与
 **普通页小页**（64 KiB / 8 KiB 小页）的几何：选哪一位 SPF/GPF、选哪个 VA 片段、

@@ -1,4 +1,4 @@
-/* Minimal freestanding <assert.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <assert.h> for the DADAO Embench port.
  *
  * Embench does not use the standard assert() (it uses the `assert_beebs` macro
  * from support/beebsc.h); this header only has to exist because some sources

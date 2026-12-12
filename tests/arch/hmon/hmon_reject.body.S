@@ -1,4 +1,4 @@
-@@ tests/arch/hmon/hmon_reject.body.S — `arch-hmon-002` 的测试 body（m22-testcases-003）
+@@ tests/arch/hmon/hmon_reject.body.S — `arch-hmon-002` 的测试 body
 @@
 @@ **只跑 hmon（hypv）**：本 case 逐条触发同步异常（`CFXREG`），而 step5 链在
 @@ supv/user 下没有同步异常处理程序 ⇒ 只能在 hypv 跑；排除原因见

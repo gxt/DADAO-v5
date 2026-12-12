@@ -51,7 +51,7 @@
 	@@ 两源同名（rf9 = rf6 + rf6）
 	TEST_FP3	18, fo, foadd, rf9, rf6, 0x3FF8000000000000, rf6, 0x3FF8000000000000, 0, 0x4008000000000000, 0x00
 
-	@@ ---- 边界补齐（m20-testcases-010；次正规 / NaN canonical 化 / 溢出剩余象限，`SimRISC-07/`）----
+	@@ ---- 边界补齐（次正规 / NaN canonical 化 / 溢出剩余象限，`SimRISC-07/`）----
 	@@ 负号 qNaN（含 payload）+ 1.0 ⇒ canonical 正 qNaN，不置标志（payload/符号归零）
 	TEST_FP3	19, fo, foadd, rf5, rf6, 0xFFF8000000000123, rf7, 0x3FF0000000000000, 0, 0x7FF8000000000000, 0x00
 	@@ 最小次正规 + 最小次正规 = 2^-1073（精确次正规输出）⇒ 不置 UF/NX

@@ -30,7 +30,7 @@
 	TEST_ST_RF        14, st.t,   rf2,   rb6,   TEST_DATA,          0x060,    0xDEADBEEFCAFEF00D, 0xCAFEF00D76543210
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST_RF  15, st.t,    rf5,   rb6,   MSTORE + 0x1C4,   0x000,    0x000000007FFFFFFF, 0xC0DE00007FFFFFFF
 	TEST_ST_RF  16, st.t,    rf5,   rb6,   MSTORE + 0x1CC,   0x000,    0x0000000080000000, 0xC0DE000080000000

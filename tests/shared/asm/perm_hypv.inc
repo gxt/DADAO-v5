@@ -1,11 +1,11 @@
-@@ tests/shared/asm/perm_hypv.inc — hypv 两轴放行（`m17-chipyard-001`，`DIV-07` 关闭）
+@@ tests/shared/asm/perm_hypv.inc — hypv 两轴放行（`DIV-07` 关闭）
 @@
 @@ 背景：RTL 的固定 BootROM（`spec/Kaiwu`）把 `+loadmem` 的测试体以
 @@ **cfx_power(63) / hypv** 交付；`DIV-07` 关闭后 hypv 行也判权，目标 cfx 的
 @@ hypv 源掩码复位只允许源 `cfx_hmon`(3)（`spec/DADAO-13` 的 `…F7`）⇒ 测试体
 @@ 对任何其它 cfx 的 `cfx2rd`/`cfx2rc`/`trap` 都会被拒（`CFXPERM`）。
 @@
-@@ 测试侧准备 = **在 monitor 里放行**（`m16-testcases-017` 的 env 权限准备同一思路，
+@@ 测试侧准备 = **在 monitor 里放行**（的 env 权限准备同一思路，
 @@ 只是 body 从 cfx_power 起步）：测试体把 `cfx_hmon` 的 hypv 向量暂指向本文件的
 @@ 放行块、`switch_run_mode` 写 hypv，再 `trap cfx_hmon`；放行块以 **cfx_hmon**
 @@ 运行（源 cfx = 3 ⇒ 所有 cfx 的复位掩码都允许），把目标 cfx 的 hypv 四类掩码

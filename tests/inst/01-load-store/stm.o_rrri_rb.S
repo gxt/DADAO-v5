@@ -57,7 +57,7 @@
 	TEST_STM        17, stm.o, rb, {rb40:rb40}, rb4, MSTORE, rd19, 0x0F0, MDATA_O + 0x058, 0x0102030405060713
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_STM  18, stm.o,   rb, {rb5:rb5}, rb4, MSTORE, rd19, 0x1C0, TEST_DATA + 0x028, 0x7FFFFFFFFFFFFFFF
 	TEST_STM  19, stm.o,   rb, {rb5:rb5}, rb4, MSTORE, rd19, 0x1C8, TEST_DATA + 0x020, 0x8000000000000000

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Oracle for `arch-ddr-001` (m22-fpga-002 board DDR3/MIG self-check).
+"""Oracle for `arch-ddr-001` (board DDR3/MIG self-check).
 
 The expected signature is a fixed, spec-derived slot stream (see the header of
 `tests/ee-vast/ddr_vast.S`): the payload runs on the real board, so there is no

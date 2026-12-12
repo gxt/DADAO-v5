@@ -1,9 +1,8 @@
 # tests/arch/ptw — cfx4（TLB/PTW）用例与 RTL 承载
 
-本目录是 cfx4 的 arch scope：22 条 `arch-ptw-*`（`m16-testcases-010` 的 14 条 +
-`m20-testcases-022` 的超页/小页缺失 6 条 + `m20-testcases-024` 的 monitor
-连续/嵌套进入 2 条；QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载
-（`m16-chipyard-018`）。
+本目录是 cfx4 的 arch scope：22 条 `arch-ptw-*`（14 条 +
+超页/小页缺失 6 条 + monitor
+连续/嵌套进入 2 条；QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载。
 
 ## 文件
 
@@ -14,9 +13,9 @@
 | `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12` 现场派生（`--selfcheck`） |
 | `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..23` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
 | `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 22 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
-| `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（`m16-chipyard-006`；由原 `tools/chipyard/ptw/` 迁入） |
-| `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（`m16-chipyard-007`；由原 `tools/chipyard/ptw/` 迁入） |
-| `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（`m16-chipyard-008`；由原 `tools/chipyard/tlb/` 迁入） |
+| `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（由原 `tools/chipyard/ptw/` 迁入） |
+| `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（由原 `tools/chipyard/ptw/` 迁入） |
+| `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（由原 `tools/chipyard/tlb/` 迁入） |
 
 命名按 `tests/arch/README.md`：`ptw_` 前缀、`check_*`/`gen_*`、`.S`/`.lds`；
 **不建** `data/` 子目录。
@@ -50,7 +49,7 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 **015**、016–021 与 **022/023**）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
 `run_arch` 只对清单登记过的 gap 放行。
 
-**超页/小页缺失（`m20-testcases-022`）**：`arch-ptw-016`–`021` 逐位补齐
+**超页/小页缺失**：`arch-ptw-016`–`021` 逐位补齐
 `cfx_ptw cg8 rc4` 的 bit1–3/5–7（`MISSDSP`/`MISSDSPF`/`MISSDGPF` 数据，
 `MISSISP`/`MISSISPF`/`MISSIGPF` 取指）。触发条件取自 `spec/DADAO-12`
 第 2/3/5 级；要清的 SPF/GPF 位与 VA 片段由 `ptw_geometry.py` 按
@@ -59,22 +58,22 @@ bit9，证明「按 VA 选位」而不只是最低位）。RTL 侧同一组 case
 的 `PTW_CASE=16..21`，逐个断言 `excp_cause_id = PTWFAULT`、`cg8 rc4` 恰好一位、
 `cause_info` = 访问 VA。
 
-**013 从 gap 提升为 signature**（`m16-testcases-019`）：`m16-chipyard-022` 补齐
+**013 从 gap 提升为 signature**：补齐
 RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表清零仍能
 写/读 cfx_pmem SRAM；保留 cfx 的普通 ld ⇒ `CFXMEM`，`cause_info` = 访问地址），
 签名流 3 槽 `[写后回读, cause_id, cause_info]`，与 QEMU/gem5 同一组值。
 
-**RTL PTW cause 回归（`m16-testcases-022` / 0.8.1）**：`m17-chipyard-001` 把 RTL 的
+**RTL PTW cause 回归（0.8.1）**：把 RTL 的
 `excp_cause_id` 对齐 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 16 位 one-hot 细节
 （旧的高位位图 DGPTRAP/ADWBFAIL 等已删除；`CFXMEM`/`CFXPERM` 置位时 `[63:32]` 全 0）
 后，RTL 承载的 case 全部转绿：`009/011/013` 由 known-red 变 `PASS`（rc=0），
 `002/006/007` 不回归；`014` 已随后续裁定删除（用户 2026-11-25，`DIV-04`），
-`015` 的 gap 由 `m20-testcases-023` 关闭（见下）。`arch-ptw-013` 的签名槽 0
+`015` 的 gap 关闭（见下）。`arch-ptw-013` 的签名槽 0
 （cfx_pmem 写后回读）原先在 `SIGUPD` 前被 `INVAL_ALL` 覆写的 `rd6`
-（`CTL_INVALID_ALL`）覆盖，记成命令字而非回读值；`m16-testcases-019` 把 `SIGUPD`
+（`CTL_INVALID_ALL`）覆盖，记成命令字而非回读值；把 `SIGUPD`
 移到回读断言之后（槽序不变），与 `expected.yaml` 的 M1 逐字节一致。
 
-**015 关 gap（`m20-testcases-023`）**：RTL 承载补 `PTW_CASE=15`，判据现场派生、
+**015 关 gap**：RTL 承载补 `PTW_CASE=15`，判据现场派生、
 **不从 RTL 观测反推**——`ILLI` 的 `cause_info` = 触发指令的 32 位编码
 （`contract-see` 的 `1 << 8` 行 = `spec/DADAO-12`），触发方式取
 的「`trap` 到 reserved `cfxha` ⇒ `ILLI`」（`cfxha` 取 reserved 集合最小值：spec 的
@@ -84,14 +83,14 @@ RAM 的 `.ptstub` 段（`0x2e00_0000`），经 `L1[0x1001]` 的 512 MiB 超页�
 **取指**执行（`VA[47:42] = 0`、`ptw_enable = 1`）。guest 断言：`ptw_enable = 1`、
 `cause_id = ILLI`、`cause_info` = 该 `trap` 编码（非 0、非访存地址）、`cause_ip` =
 窗口内指令地址；**对比面**在同一次运行里对同一站点做 reserved cfx 的普通 `ld` ⇒
-`CFXMEM` + `cause_info` = 访存地址、`cause_ip` = 该 `ld` 的指令地址（不是 EA；
-），把「指令编码 vs 访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（`m20-spec-005`：
+`CFXMEM` + `cause_info` = 访存地址、`cause_ip` = 该 `ld` 的指令地址（不是 EA），
+把「指令编码 vs 访存地址」两种 info 语义区分开。**QEMU/gem5 的 015 用同一组触发方式**（
 `ptw_carrier_tlb.py` 的 stub 首指令 = reserved cfxha 的 `trap`；同一窗口页内
 reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到 BootROM ⇒ `ILLI`」
 载体：BootROM 属 `cfx_power` 核内地址空间，只读区 store 按 `spec/DADAO-12`
 报 `CFXMEM`（rev. 2026-12-01），QEMU/gem5/RTL 三方一致。
 
-## 盘点：位图 / 矩阵 / A/D / 替换 / 取指 / 越界（`m20-testcases-023`，只核不造）
+## 盘点：位图 / 矩阵 / A/D / 替换 / 取指 / 越界（只核不造）
 
 机器可读真源 = `expected.yaml`（QEMU/gem5 期望）+ `rtl-coverage.yaml`（RTL 承载）；
 本节只做索引与结论，不新建用例。
@@ -154,7 +153,7 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 （`contract-see`「`PTWFAULT` 与 `PTWACCERR` 不互换」+ bit15），按
 用户 2026-11-25 裁定不做用例（`DIV-04`）⇒ moot。
 
-**monitor 异常帧的连续/嵌套进入（`m20-testcases-024`）**：`arch-ptw-022`（连续
+**monitor 异常帧的连续/嵌套进入**：`arch-ptw-022`（连续
 两次进入：`MALIGN` 后 `ILLI`）与 `arch-ptw-023`（嵌套：外层 `PTWFAULT`，处理程序
 内再触发 `CFXTRAP`）逐帧断言 `cg4 rc0`–`rc5`（prev run mode / prev cfx code /
 cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出口意图），
@@ -164,7 +163,7 @@ cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出�
 S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。022 的两次进入用 `MALIGN` +
 `ILLI`；`CFXMEM` 的 `cause_ip` 由 015(b) 的对比面单独断言。
 
-## H/S/U（J 不测；`m16-testcases-019`）
+## H/S/U（J 不测）
 
 20 条 case（001–013、015–021）在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的
 `modes: [hmon, smon, umon]`）；022/023 见上（只 hmon，`reasons` 逐模式登记）。镜像由「**step5 64 KiB BootROM**（`--bootrom`；power→hmon→
@@ -174,7 +173,7 @@ PTW on）+ `-kernel` 原始镜像」组成：镜像头是载体生成的拷贝 s
 进入/退出、异常向量、签名输出与 cfx 权限准备全部来自共享环境，不在本目录重写。
 env/body 落 `sram.entry("hmon")`（`base + 0x2000`；`+0x1000` body、`+0x4000`
 envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 BootROM**
-（`m20-testcases-031`）；015 的 store 目标仍是只读的 step5 BootROM。`arch-ptw-007`
+其中 015 的 store 目标仍是只读的 step5 BootROM。`arch-ptw-007`
 的 PTWACCERR 子项与 `arch-ptw-014` 已删除（用户 2026-11-25：页表必须放内存、
 不构建 PTWACCERR 用例，`DIV-04`）。
 
@@ -192,12 +191,12 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
   smon/umon 下**同步故障处理程序**在**当前模式
   监视器**（cfx_smon/cfx_umon）名下、**触发模式**里运行（读自身 `cg5`、`escape`
   回原指令之后），所以还要声明 `smon`/`umon`（写它们的异常向量、读它们的帧）。
-  `m20-testcases-034` 收口（原 `m20-testcases-031` 待裁定）：body 从 cfx3
+   收口（原待裁定）：body 从 cfx3
   （hmon SRAM）取指在 user/supv 下走 **self 绕过**（`trap cfx_hmon` 后当前 cfx
   仍是 3）；同步异常进入 cfx_umon/cfx_smon 后当前 cfx 变成 0/2，故障处理程序
   的取指与读 cfx_hmon 现场要按 cfx_hmon 对应模式行判权 ⇒ 由
   `common/env-{smon,umon}/env.S` 在 hmon 阶段放开该行的
-  `cfxmem`/`cfxreg`/`cfxexe` 源位（`m20-testcases-044` 把原来只在本载体
+  `cfxmem`/`cfxreg`/`cfxexe` 源位（把原来只在本载体
   `_mode_prelude` 里的放行下沉到公共 env）。**umon 不把 body 拷到 U 页**（`ENV_COPY_OCTAS=0`，
   body 留在 hmon SRAM）：009/013 要求代码不依赖 PTW；同时把 L1[1..3] 恒等超页
   的 HSJU 改成 `0xF`（数据页/页表/EXIT_BLOCK 都在 L1[1]）。
@@ -205,7 +204,7 @@ envtail、`+0x5000` envperm，止于 STACK `+0xC000` 之前），**不再内嵌 
   源位）、`ENV_TLB_INVALIDATE`（改过 L1 的 U 位后丢掉旧转换）、`ENV_COPY_OCTAS=0`
   （不把 body 拷到 U 页），见 `common/env-README.md`。
 - `R/W/X` 与 HSJU 正交；`J` 位按用户 2026-11-22 裁定不测。
-## 板级（`board_cfx_run.py`，`m22-testcases-006`）
+## 板级（`board_cfx_run.py`）
 
 `tests/ee-vast/ptw_vast.S` + `check_ptw_vast.py` 是 cfx4 的**板级**探针
 （`arch-ptw-vast-001`）：页表由 `cfx_pmem` DMA 播到 PA `0x1_0000`/`0x2_0000`，
@@ -214,7 +213,7 @@ VA→PA、A/D 回写、`PTWFAULT`、`ptw_enable=0` 的 `CFXMEM` 与 PTBR 对齐�
 板上与 chipyard 仿真跑同一份槽体（`TBOARD` 只换收尾）。详见
 `tests/ee-vast/README.md` 的「Board probes」。
 
-**RTL 侧只出 hmon**（`m16-testcases-024`）：`check_ptw_rtl.py` 收
+**RTL 侧只出 hmon**：`check_ptw_rtl.py` 收
   `--mode hmon|smon|umon`（与 `check_cache_rtl.py`/`check_hart_rtl.py` 同接口），
   允许集从 `modes.yaml` 现场取；cfx4 在 Vast 上没有 `<mode>` 行（U/S ⇒
   `CFXPERM`，`expected-divergences.yaml` 的 `DIV-09`）⇒ smon/umon 返回 77

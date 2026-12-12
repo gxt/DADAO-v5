@@ -12,7 +12,7 @@
  * the embench-iot component patch set) emits its markers through the
  * *semihosting* ``SYS_WRITE0`` service.  That service does not exist in user
  * mode (``qemu-dadao`` exposes only the ``umon`` syscall table, see
- * TESTCASES-046t "已核事实"), so a hosted variant is needed.  This file is the
+ * "已核事实"), so a hosted variant is needed. This file is the
  * hosted variant: the same three hooks, each writing a short marker through
  * musl's ``write(2)``.
  *
@@ -23,7 +23,7 @@
  *
  * This file is *not* part of the patched upstream tree: the patch set lives in
  * ``tests/tset/embench/patches/`` and ``.work/source/embench-iot/`` stays
- * untouched (TESTCASES-046t hard constraints).
+ * untouched (hard constraints).
  */
 
 #include <unistd.h>

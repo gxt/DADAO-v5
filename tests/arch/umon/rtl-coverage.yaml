@@ -1,5 +1,4 @@
 # tests/arch/umon/rtl-coverage.yaml — cfx0 在 RTL 承载上的覆盖/缺口登记
-# （m20-testcases-029）。
 schema: 1
 cases:
   arch-umon-011:

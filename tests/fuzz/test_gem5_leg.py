@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/fuzz/legs/gem5.py` 的自检（`m21-testcases-014`）。
+"""`tests/fuzz/legs/gem5.py` 的自检。
 
 运行：``python3 tests/fuzz/test_gem5_leg.py -v``
 

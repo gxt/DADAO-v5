@@ -51,7 +51,7 @@
 	@@ 两源同名（rf9 = rf6 + rf6）
 	TEST_FP3	18, ft, ftadd, rf9, rf6, 0x000000003FC00000, rf6, 0x000000003FC00000, 0, 0x0000000040400000, 0x00
 
-	@@ ---- 边界补齐（m20-testcases-009；NaN 优先 / 次正规 / 溢出四象限，`SimRISC-07/`）----
+	@@ ---- 边界补齐（NaN 优先 / 次正规 / 溢出四象限，`SimRISC-07/`）----
 	@@ qNaN + sNaN ⇒ canonical qNaN + NV（sNaN 优先置 NV，qNaN 不掩盖）
 	TEST_FP3	19, ft, ftadd, rf5, rf6, 0x000000007FC00000, rf7, 0x000000007F800001, 0, 0x000000007FC00000, 0x01
 	@@ 负号 qNaN（含 payload）+ 1.0 ⇒ canonical 正 qNaN，不置标志（payload/符号归零）

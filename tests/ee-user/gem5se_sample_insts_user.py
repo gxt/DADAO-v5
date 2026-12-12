@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m13-testcases-003: 120 s gem5 SE instruction-count sampling of long-tail cases.
+"""120 s gem5 SE instruction-count sampling of long-tail cases.
 
 For every case of a case list (the ``run_engine_ratio.py --case-list`` shape)
 this tool builds the *same* guest ELF with the case's own suite driver and runs
@@ -65,7 +65,7 @@ import time
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-TASK = "m13-testcases-003"
+TASK = "longtail-sample"
 
 SUITES = ("libc-test", "llvm-ts")
 

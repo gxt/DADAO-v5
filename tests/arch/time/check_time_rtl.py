@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/time/check_time_rtl.py` — `cfx_time`（cfxha 62）的 RTL 承载
-（`m16-chipyard-023`）。
+"""`tests/arch/time/check_time_rtl.py` — `cfx_time`（cfxha 62）的 RTL 承载。
 
 与 QEMU/gem5 驱动（`check_time.py`）**共用同一份**槽序与期望
 （`tests/arch/time/time_oracle.py`）：同一 case、同一 8 字节签名流、逐槽相同。
@@ -180,7 +179,7 @@ def check(case_id, mode, args) -> int:
     labels = oracle.slot_labels(case_id)
 
     work = (Path(args.work_dir) if args.work_dir else
-            _REPO / ".work" / "evidence" / "m16-chipyard-023" / "work" / "rtl"
+            _REPO / ".work" / "evidence" / "time-rtl" / "work" / "rtl"
             / ("%s_%s" % (case_id, mode))).resolve()
     work.mkdir(parents=True, exist_ok=True)
     elf = assemble(t, case_id, mode, work)
@@ -339,7 +338,7 @@ def self_test() -> int:
              "ok=1 mode=2 data=0x0000000000001234 wdata=0x0 cycle= 1781\n"
              "WumingCore: cfx2 ip=0xffffff002190 ha=15 cg= 8 rc= 4 write=0 "
              "ok=1 mode=2 data=0x0000000000001300 wdata=0x0 cycle= 1790\n")
-    tmp = _REPO / ".work" / "evidence" / "m16-chipyard-023" / "work" \
+    tmp = _REPO / ".work" / "evidence" / "time-rtl" / "work" \
         / "rtl" / "selftest-trace.log"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(synth, encoding="utf-8")

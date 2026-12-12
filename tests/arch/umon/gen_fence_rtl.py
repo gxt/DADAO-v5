@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/umon/gen_fence_rtl.py` — 由 fence 探针表生成 RTL（chipyard
-`WumingVastConfig`）的 `.S` 探针（`m16-testcases-012`）。
+`WumingVastConfig`）的 `.S` 探针。
 
 **单一真源**：探针表、fence 编码与期望值都在 `umon_fence.py`（QEMU/gem5 同一份），
 本生成器只把同一张表落成 RTL 可装配的汇编文本，**不新增第二条判据**。
@@ -56,14 +56,14 @@ def render(case_id: str) -> str:
     probes = carrier.case_probes(case_id)
     want = carrier.expected_values(probes, carrier.illi_cause())
     lines = [
-        "@@ 自动生成（tests/arch/umon/gen_fence_rtl.py；m16-testcases-012）——禁止手改。",
+        "@@ 自动生成（tests/arch/umon/gen_fence_rtl.py）——禁止手改。",
         "@@ 源：tests/arch/umon/umon_fence.py 的探针表（与 QEMU/gem5 同一份）。",
         "@@ case %s：%d 个 probe，期望 %s" % (
             case_id, len(probes),
             ", ".join("%s=%#x" % (p[0], w) for p, w in zip(probes, want))),
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",
-        "\t@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 Tiny 固定地址。",
+        "\t@@ Vast 64 KiB mode SRAM 布局：覆盖 Tiny 固定地址。",
         "\t.set\tTEST_BUF,   0x0fff00001000",
         "\t.set\tTEST_EXITB, 0x0fff00000030",
         "\t.set\tTEST_PAD,   0x0fff00006000",

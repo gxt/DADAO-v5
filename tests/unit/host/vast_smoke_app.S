@@ -1,4 +1,4 @@
-@@ vast_smoke_app.S — minimal Kaiwu-Vast FPGA platform smoke payload (m22-fpga-001).
+@@ vast_smoke_app.S — minimal Kaiwu-Vast FPGA platform smoke payload.
 @@
 @@ Purpose: prove the *platform* (TSI load -> release -> result readback), not
 @@ any cfx semantics.  The flat image is loaded at hmon `base + 0x2000`

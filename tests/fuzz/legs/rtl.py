@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """RTL 腿：随机镜像 → chipyard Verilator 逐指令 trace，并与 IDL 参考执行器
-两方差分（`m21-testcases-015`）。
+两方差分。
 
 口径（真源 `idl/docs/trace-format.md` §1–§5）：
 
-* **观测面直接复用** `m21-chipyard-025` 的 RTL producer（`WumingTinyTraceConfig`
+* **观测面直接复用** 的 RTL producer（`WumingTinyTraceConfig`
   的 `+trace-field=1` 输出 `WumingCore: trace-wr/trace-retire`）：字段投影、
   同值不列、`rb0`/`rd0` 排除、RA 全视图按值差、终止 semihosting exit 丢弃都在
   RTL 补丁里；本文件只做「装配、跑、落盘、按 `contracts/opcodes.yaml` 离线译
   `id`/`mn`、窗口过滤、两方差分」的适配，**不重写 trace 生成**；
 * **镜像与装载**复用 `inst_sweep.assemble`（与 IDL/QEMU 腿同一装配链）与
-  harness 的 `+loadmem=`（`m12-chipyard-003` 的 TileLink 装载器，按 SoC 窗口表
+  harness 的 `+loadmem=`（chipyard 的 TileLink 装载器，按 SoC 窗口表
   校验段与入口）；同一仿真器二进制跑完全部例子（不逐例重建），每例一个独立
   工作目录与子进程；
-* **比较窗口**：与 `m21-chipyard-025/031` 同一「应用窗口」口径——只比
+* **比较窗口**：与 chipyard 同一「应用窗口」口径——只比
   `[entry, entry+image_window)` 内的记录（BootROM/hmon handler 记录不属于功能
   证据）；窗口内按顺序逐条比 `pc/insn/id/mn/dst/val/exc`（`seq` 是窗口内
   1-based 序号，两侧同规则重编号）；
@@ -167,7 +167,7 @@ def classify_known_diff(diff: dict, baseline_records) -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# trace 日志 → `idl/docs/trace-format.md` 记录（025 producer 的解释器）
+# trace 日志 → `idl/docs/trace-format.md` 记录（producer 的解释器）
 # ---------------------------------------------------------------------------
 def _ordered(writes) -> tuple[list[str], list[str]]:
     """`dst`/`val` 按契约顺序：rd, rb, rf, ra；组内下标升序。"""
@@ -182,7 +182,7 @@ def _ordered(writes) -> tuple[list[str], list[str]]:
 
 
 def _arch_writes(exc, op_id, dst, val):
-    """故障的多元素访存指令的写回集合不是架构量（与 025 的投影同口径）。
+    """故障的多元素访存指令的写回集合不是架构量（与 producer 的投影同口径）。
 
     `ldm.*`/`stm.*` 可能在故障前已提交部分元素（`spec/DADAO-12 §3.6` 允许），
     逐元素值是实现数据；RTL 侧把这些记录的 `dst`/`val` 投影为空，`pc/insn/exc`
@@ -196,7 +196,7 @@ def _arch_writes(exc, op_id, dst, val):
 def parse_log(log_path) -> list[dict]:
     """RTL 仿真日志 → 全量逐指令记录（未过滤窗口；`seq` 从 1 起）。
 
-    025 producer 是顺序单写回点：一条指令的 `trace-wr` 行排在其 `trace-retire`
+    producer 是顺序单写回点：一条指令的 `trace-wr` 行排在其 `trace-retire`
     行之前；挂起的写若与退 retiring 指令的 `pc`/`insn` 不符即硬失败（不静默
     错配）。`id`/`mn` 由 `contracts/opcodes.yaml` 离线译码（T2）。
     """
@@ -290,8 +290,8 @@ def observe(elf, outdir, stem, sim, run_no=0, timeout=DEFAULT_TIMEOUT,
            "+semiout=" + str(console.resolve()),
            "+max-cycles=%d" % max_cycles,
            "+trace-field=1",
-           # chipyard 的 `PRINTF_COND_` 由 `+verbose` 打开；025 producer 的
-           # trace 行同样受它门控（与 m21-chipyard-031 的跑法一致）。
+           # chipyard 的 `PRINTF_COND_` 由 `+verbose` 打开；producer 的
+           # trace 行同样受它门控（与此前跑法一致）。
            "+verbose",
            "+permissive-off", "none"]
     with log.open("wb") as stream:

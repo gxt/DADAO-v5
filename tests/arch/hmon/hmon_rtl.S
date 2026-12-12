@@ -1,4 +1,4 @@
-@@ tests/arch/hmon/hmon_rtl.S — `cfx_hmon`（cfxha 3）RTL 探针（m22-testcases-003）
+@@ tests/arch/hmon/hmon_rtl.S — `cfx_hmon`（cfxha 3）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
 @@ `spec/DADAO-12` §3.4–§3.8 / §4.4 的 `cfx_hmon`：寄存器面、hypv 向量、

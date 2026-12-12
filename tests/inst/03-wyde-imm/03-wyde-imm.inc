@@ -1,4 +1,4 @@
-@@ tests/inst/03-wyde-imm/03-wyde-imm.inc — **03-wyde-imm 册专用**宏层（m15-testcases-002 下沉）
+@@ tests/inst/03-wyde-imm/03-wyde-imm.inc — **03-wyde-imm 册专用**宏层
 @@
 @@ 口径：本文件只放**本册**用的宏；跨册宏在 `tests/inst/macros/inst_test.inc`，
 @@ 单文件宏直接写在该 `.S` 内（门控 `check-inst-macro-scope` 机械判）。

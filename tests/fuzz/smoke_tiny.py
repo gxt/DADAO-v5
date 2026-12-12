@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """冒烟：10 个固定布局镜像在 QEMU 上跑完并给出**可复现**退出码
-（`m21-testcases-009` 验收 1）。
+（验收 1）。
 
 每个例子的镜像 = `manifest.py` 从种子派生的 prologue + 主体 + epilogue：
 prologue 置寄存器/预填数据区，主体是 256 个安全槽，epilogue 写结果缓冲 +

@@ -1,6 +1,6 @@
 /*
  * pmem_dma.lds — `tests/arch/pmem/pmem_dma.S` 的 RTL 链接布局
- * （`m16-testcases-014`，chipyard `WumingVastConfig`）。
+ * （chipyard `WumingVastConfig`）。
  *
  * 与 `tests/arch/hart/cfx15.lds` 同型（固定 BootROM 跳到 cfx63 SRAM 的
  * `0xffff_ff00_2000`（`spec/Kaiwu` 新几何），`+loadmem` 只装 PT_LOAD 段）：

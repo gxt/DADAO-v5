@@ -1,4 +1,4 @@
-@@ tests/arch/time/time_reject.body.S — `arch-time-002` 的测试 body（m16-chipyard-023）
+@@ tests/arch/time/time_reject.body.S — `arch-time-002` 的测试 body
 @@
 @@ **只跑 hmon（hypv）**：本 case 逐条触发同步异常（`CFXREG`），而 step5 链在
 @@ supv/user 下没有同步异常处理程序（`tests/arch/common/env-README.md`

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/hart/check_hart_rtl.py` — `cfx_hart` RTL 承载
-（`m16-testcases-013`；`run_arch.py` 的 chipyard 后端按
+（`run_arch.py` 的 chipyard 后端按
 `check_<cfx_dir>_rtl.py` 发现）。
 
 载体：`tests/arch/hart/cfx15.S` + `cfx15.lds`（`WumingVastConfig`，
@@ -254,7 +254,7 @@ def main():
     if args.work_dir:
         # 调用方管理的目录：不清理（只清本脚本 mkdtemp 自建的目录）。
         # 仿真器以 work 为 cwd 启动 ⇒ 相对 --work-dir 会把 `+loadmem` 的
-        # ELF 路径再拼一层，仿真器找不到镜像、秒退 rc=1（m20-infra-020：
+        # ELF 路径再拼一层，仿真器找不到镜像、秒退 rc=1（
         # 串行测量的相对 work-dir 就这样把 hart 两例测成 2–7 s）。统一绝对。
         work = Path(args.work_dir).resolve()
         work.mkdir(parents=True, exist_ok=True)

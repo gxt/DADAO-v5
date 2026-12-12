@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_ptw_walk_tables.py -- page tables for `ptw_walk.S` (m16-chipyard-007).
+"""gen_ptw_walk_tables.py -- page tables for `ptw_walk.S`.
 
 Single source of truth for the probe's page-table geometry: the VAs, the PTEs
 and the expected PTE values after each A/D step are computed here and emitted as

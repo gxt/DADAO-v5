@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""m13-testcases: long-tail engine time ratio (gem5 SE vs qemu-user).
+"""Long-tail engine time ratio (gem5 SE vs qemu-user).
 
 Takes the still-blocked cases of a recorded baseline and measures, per case,
 the wall clock of the *same* built ELF on both engines:
 
-* ``--selection recheck`` (default, m13-testcases-001): the 1200 s recheck of
-  GEM5-021t, field ``timeout_recheck.<suite>.still_blocked``;
-* ``--selection timeout-inventory`` (m13-testcases-002): the dynamic baseline
-  timeout list of TESTCASES-104t,
-  field ``timeout_inventory[<suite>].cases[].case``.
+* ``--selection recheck`` (default): the 1200 s recheck of the recorded
+  baseline, field ``timeout_recheck.<suite>.still_blocked``;
+* ``--selection timeout-inventory``: the dynamic baseline timeout list of the
+  recorded baseline, field ``timeout_inventory[<suite>].cases[].case``.
 
 Both link modes are first-class: ``--link-mode static`` (default, the N=1
 lineage) or ``--link-mode dynamic`` (ET_EXEC + PT_INTERP through the guest
@@ -51,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import glob
 import hashlib
 import json
 import os
@@ -62,6 +62,15 @@ import sys
 
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def _data_file(pattern: str) -> str:
+    hits = sorted(glob.glob(os.path.join(REPO_ROOT, "tests", "data", pattern)))
+    if len(hits) != 1:
+        raise SystemExit(
+            f"expected exactly one data file matching {pattern!r}, got {hits}")
+    return os.path.relpath(hits[0], REPO_ROOT)
+
 
 SUITES = ("libc-test", "llvm-ts", "embench")
 
@@ -76,13 +85,13 @@ DRIVERS = {
 ENGINES = ("qemu", "gem5-se")
 ENGINE_LABEL = {"qemu": "qemu", "gem5-se": "gem5"}
 
-DEFAULT_CASE_LIST = "tests/data/GEM5-021t-baseline-summary.json"
+DEFAULT_CASE_LIST = _data_file("*-baseline-summary.json")
 DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_SE_CONFIG = ".work/source/gem5/configs/dadao/se.py"
 DEFAULT_MUSL = ".work/source/musl"
 DEFAULT_QEMU = ".dadao/cross-toolchain/bin/qemu-dadao"
 
-TASK = "m13-testcases-001"
+TASK = "longtail-ratio"
 
 SELECTION_FIELDS = ("recheck", "timeout-inventory")
 LINK_MODES = ("static", "dynamic")
@@ -186,8 +195,8 @@ def load_selection(path: str, suites, field="recheck"):
     """``{suite: [case ids]}`` of the recorded selection.
 
     ``field="recheck"`` reads ``timeout_recheck.<suite>.still_blocked`` (the
-    1200 s recheck of GEM5-021t, static lineage).  ``field="timeout-inventory"``
-    reads ``timeout_inventory`` (the TESTCASES-104t dynamic baseline): a list
+    1200 s recheck of, static lineage). ``field="timeout-inventory"``
+    reads ``timeout_inventory`` (the dynamic baseline): a list
     of ``{suite, budget_seconds, timeout_cases, cases: [{case, ...}]}``.
     A missing/empty field for a requested suite is an error: the selection is
     never guessed or widened to "all timeout cases".
@@ -241,7 +250,7 @@ def record_link_mode(path: str):
 def link_mode_conflict(record_mode, requested):
     """Error text when the case list is a different link mode, else ``None``.
 
-    GEM5-021t (static lineage) carries no ``link_mode``; TESTCASES-104t dynamic
+     (static lineage) carries no ``link_mode``; dynamic
     carries ``"dynamic"``.  Measuring a record under the wrong link mode would
     silently join times of two different builds (same case id), so the conflict
     is fatal before a driver starts.
@@ -509,7 +518,7 @@ def gem5_banner(work_dir: str):
 
     ``gem5.opt --version`` is not a supported flag (it prints usage), so the
     engine identity comes from the per-case banner the SE run writes into
-    ``sim.log`` (the same source GEM5-021t used).  Returns ``(None, None)``
+    ``sim.log`` (the same source used). Returns ``(None, None)``
     when no log is present (e.g. an aggregate-only run of a deleted tree).
     """
     version = compiled = None
@@ -580,13 +589,13 @@ def build_report(args, selection, rows, missing, summary, repeat, prints):
         for row in rows)
     if args.selection == "timeout-inventory":
         scope = (f"{args.link_mode} long-tail: the cases that timed out at the "
-                 f"TESTCASES-104t dynamic baseline "
+                 f"dynamic baseline "
                  f"(timeout_inventory.<suite>.cases), re-run with the "
                  f"per-case budget below on gem5 SE and qemu-user; times "
                  f"measured by the tset drivers' own run_seconds")
     else:
         scope = ("static long-tail: the cases that still timed out at the "
-                 "GEM5-021t 1200 s recheck, re-run with the per-case budget "
+                 "1200 s recheck, re-run with the per-case budget "
                  "below on gem5 SE and qemu-user; times measured by the tset "
                  "drivers' own run_seconds")
     return dict(
@@ -861,7 +870,7 @@ def self_test(tmpdir):
     check("sanitize drops temp dir",
           "in /x: boom", sanitize("/tmp/opencode/t1/in /x: boom"))
 
-    # dynamic selection (TESTCASES-104t timeout_inventory) + link-mode guard.
+    # dynamic selection (timeout_inventory) + link-mode guard.
     dyn_path = os.path.join(tmpdir, "dynamic-summary.json")
     with open(dyn_path, "w") as fh:
         json.dump(dict(link_mode="dynamic", timeout_inventory=[
@@ -977,13 +986,13 @@ def self_test(tmpdir):
         argparse.Namespace(case_list=dyn_path, jobs=48, repeats=1,
                            only=None, link_mode="dynamic",
                            selection="timeout-inventory",
-                           task_id="m13-testcases-002"),
+                           task_id="longtail-dynamic"),
         dyn_sel, rows, missing, ratio_summary(rows),
         repeatability(rows, 5.0), report["fingerprint"])
-    check("dynamic report task", "m13-testcases-002", dyn_report["task"])
+    check("dynamic report task", "longtail-dynamic", dyn_report["task"])
     check("dynamic report link mode", "dynamic", dyn_report["link_mode"])
     check("dynamic scope names baseline", True,
-          "TESTCASES-104t" in dyn_report["scope"])
+          "dynamic baseline" in dyn_report["scope"])
     check("dynamic selection field", True,
           dyn_report["selection"]["field"].startswith("timeout_inventory"))
     check("dynamic markdown title", True,
@@ -1013,12 +1022,12 @@ def main() -> int:
                          "toolchain must pass the repository that has one")
     ap.add_argument("--case-list", default=DEFAULT_CASE_LIST,
                     help="baseline summary JSON carrying the selection "
-                         "(GEM5-021t static recheck or TESTCASES-104t dynamic "
+                         "(static recheck or dynamic "
                          "timeout inventory)")
     ap.add_argument("--selection", choices=SELECTION_FIELDS,
                     default="recheck",
                     help="which selection field of --case-list to read "
-                         "(default: recheck = GEM5-021t 1200 s still_blocked)")
+                         "(default: recheck = 1200 s still_blocked)")
     ap.add_argument("--link-mode", choices=LINK_MODES, default="static",
                     help="link mode handed to every tset driver (default: "
                          "static; dynamic = ET_EXEC + PT_INTERP via the guest "

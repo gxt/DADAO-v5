@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""llvm-test-suite user-mode runner (TESTCASES-048t; static round first).
+"""llvm-test-suite user-mode runner (static round first).
 
-Drives the manifest-locked ``llvm-test-suite`` corpus (``LLVM-093t``; lock
+Drives the manifest-locked ``llvm-test-suite`` corpus (``; lock
 ``2919e551...``, ``patchless`` -> the source tree is read-only) through the
 **user-mode** (``qemu-dadao``) flow, one link mode per round
 (``--link-mode static|dynamic``, no default: the two rounds are separate runs
@@ -57,13 +57,12 @@ Per-case pipeline::
     qemu-dadao -L <guest-root> <p>.elf <upstream RUN_OPTIONS>
 
 The compiler-rt builtins archive is the one clang's own driver would use
-(``clang -target dadao-unknown-elf -print-libgcc-file-name``; installed by
-INFRA-088t) and is linked in both rounds: complex-arithmetic programs emit
+(``clang -target dadao-unknown-elf -print-libgcc-file-name``; installed by the toolchain) and is linked in both rounds: complex-arithmetic programs emit
 ``__muldc3``/``__divdc3`` calls (mandel, RSBench) that neither musl nor the
 programs provide.  libc and builtins are wrapped in one lld ``--start-group``
 because they reference each other.
 
-Test glue (TESTCASES-080t, extended by TESTCASES-078t): *declared, per-case,
+Test glue (extended by): *declared, per-case,
 auditable* adaptations that live in ``toolchain/tests/tset/llvm-ts/patches/glue/`` and are
 applied to the per-case run copy only -- the corpus stays ``patchless`` and the
 target's semantics (byte order, ABI) are never changed.  Nothing is relaxed: the
@@ -76,7 +75,7 @@ oracle comparison stays byte-exact / md5-exact.
   reach ``ft.c:86``'s ``srandom``).  C does not specify that generator, so their
   output is libc-defined; upstream's references pin glibc's.  A host ``-O2``
   build of the unmodified corpus reproduces both references byte for byte
-  (``.work/log/testcases/TESTCASES-080t-host-*.log``), i.e. the oracle is not
+  (``.work/log/testcases/llvm-ts-host-*.log``), i.e. the oracle is not
   stale -- musl's ``random`` is simply a different generator.  The glue
   translation unit ``glibc_prng.c`` implements glibc's exact algorithm
   (degree-31 TYPE_3 additive feedback, Schrage seeding, the 310-value warm-up,
@@ -95,7 +94,7 @@ oracle comparison stays byte-exact / md5-exact.
   read-back verified), and the driver then re-reads the converted file and
   checks every word's indices against the bounds declared in the case's own
   sources -- so the 65536-word stream is proven in range, not assumed.
-* ``CASE_SOURCE_PATCHES`` (TESTCASES-078t) -- ``SPASS`` and ``lemon`` contain
+* ``CASE_SOURCE_PATCHES`` -- ``SPASS`` and ``lemon`` contain
   real C undefined behaviour that x86-64/riscv64 hide but the bank-separated
   ABI exposes (calling ``symbol_Equal(int,int)`` through a
   ``BOOL(*)(POINTER,POINTER)`` pointer; calling a pointer-parameter function
@@ -111,8 +110,8 @@ oracle comparison stays byte-exact / md5-exact.
   independently: a host ``gcc`` build of the *unmodified* corpus gives SPASS
   ``b0b56c51...`` (``SPASS.reference_output.small``) and lemon
   ``8c485439...`` (``lemon.reference_output``), and so does the fixed build --
-  the proof is in the TESTCASES-078t evidence run, including the finding that
-  the ``74365d61...`` hash recorded in TESTCASES-069t is the same build run with
+  the proof is in the evidence run, including the finding that
+  the ``74365d61...`` hash recorded is the same build run with
   an extra ``-DocProof`` argument that upstream's RUN_OPTIONS does not pass.
 
 The dynamic round compiles with ``-fPIC`` (documented deviation from "same
@@ -123,12 +122,12 @@ data object (``stdout``/``stderr`` -- every program that prints) needs an
 The image stays a non-PIE ``ET_EXEC`` (no ``-pie``); the flag only changes how
 the data address is formed.  The static command line stays byte-identical, and
 every compile command is recorded in the JSON, so the split is auditable.
-Same finding as TESTCASES-047t / TESTCASES-049t (candidate (2)).
+Same finding as the earlier dynamic-round pilot (candidate (2)).
 
 The static link line names ``libc.a`` **explicitly**: ``-L <musl>/lib -lc``
 would pick ``libc.so`` from the same directory (no ``PT_INTERP``, but
-``PT_DYNAMIC`` present) and ``qemu-user`` then segfaults (TESTCASES-046t /
-QEMU-062t).  Base address: no ``-T``/linker script is passed, so
+``PT_DYNAMIC`` present) and ``qemu-user`` then segfaults.
+Base address: no ``-T``/linker script is passed, so
 lld's default base is used; ``tests/ee-tiny/tests_freestanding_tiny.lds`` (``RAM ORIGIN =
 the old high RAM base``) cannot be loaded by ``qemu-user`` on this 47-bit host VA.
 Every image's minimum ``PT_LOAD`` and its ``PT_INTERP`` are read back from the
@@ -158,7 +157,7 @@ the program directory with a small, documented evaluator:
 * a construct the evaluator cannot parse makes the case **blocked**
   (``upstream CMake configuration not derivable``), never a silent
   guess-and-run;
-* include paths (TESTCASES-050t): the ``-I`` set is the one upstream declares
+* include paths: the ``-I`` set is the one upstream declares
   on the unit's CMakeLists chain (``include_directories`` /
   ``target_include_directories``), with ``${CMAKE_CURRENT_SOURCE_DIR}``
   expanded and relative entries resolved against the declaring directory.  A
@@ -197,7 +196,7 @@ QEMU or anything in this repository:
 * a reference file is upstream's whole output *document*: the program's
   interleaved stdout+stderr plus a bare ``exit N\\n`` tail that
   ``RunSafely.sh:257`` appends (no separator -- a binary program's last byte
-  is glued to ``exit``).  The comparison is **per channel** (TESTCASES-006):
+  is glued to ``exit``). The comparison is **per channel**:
   ``ref_split.py`` partitions that one document once, from the program's own
   ``fprintf(stderr, ...)`` format strings, into ``.ref.stdout`` /
   ``.ref.stderr`` under ``toolchain/tests/tset/llvm-ts/refs/`` (indexed with the
@@ -245,22 +244,21 @@ Classification (counted live, never hard-coded)
                     scan hit in the case's *own* sources **and** that exact
                     diagnostic.  Expected 0 here: the suite's C programs do not
                     use TLS.
-                  *  (upstream references that encode glibc
+                  * Exclusion class (upstream references that encode glibc
                     semantics) -- admission is **per case, never per class**:
-                    ``ISS265_ADMISSION`` is a closed table, **empty** since
-                    TESTCASES-081t (ClamAV now reaches its reference through
-                    the declared ``CASE_STDIO_GLUE``), and a row's live check
+                    ``ISS265_ADMISSION`` is a closed table, **empty**: ClamAV now reaches its reference through
+                    the declared ``CASE_STDIO_GLUE``, and a row's live check
                     would have to hold: same size and same line multiset (only
                     order differs).  ``obsequi``/``ft`` (musl-vs-glibc
-                    PRNG) were removed from this table in TESTCASES-080t: their
+                    PRNG) were removed from this table: their
                     references are now reachable through the declared
                     ``CASE_PRNG_GLUE`` (see "Test glue" above), so a mismatch
                     there must stay ``fail``.
-                  *  (8b10b) was removed in TESTCASES-080t: the
+                  * the 8b10b case was removed: the
                     declared ``CASE_LE32_INPUTS`` endianness glue makes the
                     case reach its own reference, so no SIGSEGV row is needed.
                   No other cause is admitted (the older "sole basis ="
-                  wording is superseded by INFRA-087t's per-case-evidence
+                  wording is superseded by the per-case-evidence
                   rule; a row whose evidence does not hold leaves the case
                   ``fail``, so the round stays red).
 * ``blocked``     a build/run gap prevents the case from reaching its own
@@ -273,7 +271,7 @@ Classification (counted live, never hard-coded)
                   ``qemu-user`` re-raises the *target* signal as a host signal
                   (``dump_core_and_abort`` -> ``die_with_signal``), so
                   ``returncode < 0`` alone cannot tell a guest fault from an
-                  emulator fault (QEMU-075t).  A host-signal death is therefore
+                  emulator fault. A host-signal death is therefore
  re-probed with -strace``: a ``--- SIGxxx {si_signo=...,
  si_code=..., si_addr=...} --- delivery line and no
                   ``QEMU internal`` means the guest ran to its own signal
@@ -289,16 +287,16 @@ Classification (counted live, never hard-coded)
   without the ``linux`` predefine),
   ``MultiSource/Benchmarks/MiBench/office-ispell`` (BSD ``<sgtty.h>``, absent
   from musl and from the corpus) -- both are missing *platform APIs*, not
-  missing include paths (TESTCASES-050t items 1/4) --,
+  missing include paths (items 1/4) --,
   ``MultiSource/Benchmarks/Prolangs-C/archie-client`` and
-  ``.../plot2fig`` (TESTCASES-081t: upstream's own CMakeLists wraps both
+  ``.../plot2fig`` (: upstream's own CMakeLists wraps both
   targets in ``check_function_exists(re_comp HAVE_RE_COMP)``; musl has no
   BSD ``re_comp``/``re_exec``, so upstream's configuration does not build
   them for this libc), the three ``MultiSource/Benchmarks/MallocBench``
   directories upstream never adds -- ``gawk``/``make``/``p2c``
   (``MallocBench/CMakeLists.txt:1-4`` builds only ``espresso``/``gs``/
   ``cfrac``; user ruling 2026-10-27 option 1) --, and
-  ``SingleSource/Benchmarks/Misc/aarch64-init-cpu-features`` (TESTCASES-077t:
+  ``SingleSource/Benchmarks/Misc/aarch64-init-cpu-features`` (:
   upstream builds it only under ``if(ARCH STREQUAL "AArch64")`` and only after
   ``check_symbol_exists(__init_cpu_features)``; the unit calls that AArch64
   libc entry point and reads ``__aarch64_cpu_features``).  Excluded cases are
@@ -306,18 +304,18 @@ Classification (counted live, never hard-coded)
   pass; a registry entry that no longer matches a discovered unit fails the
   census audit.  B/C are reported as counts and are **not** passes.
 
-Per-case run timeouts (TESTCASES-050t item 2) are the ``CASE_TIMEOUTS`` table:
+Per-case run timeouts (item 2) are the ``CASE_TIMEOUTS`` table:
 values measured on this host (``run_seconds`` in the JSON) plus a 120 s
 margin, rounded up to the next minute, applied in addition to ``--timeout``
 (effective timeout = ``max``).  ``DEFAULT_TIMEOUT`` stays at the baseline
 300 s; it is not raised globally because only a handful of programs need more,
 and every other case would then be able to burn that budget before a hang is
 reported.  ``unix-smail`` is not in the table because it completes: measured
-0.11 s in both link modes (TESTCASES-054t), far below the 300 s baseline.
-``mafft``'s row was re-measured in TESTCASES-077t (the 1620 s value from
-TESTCASES-050t no longer held: the case timed out in the 2026-10-27 full run).
+0.11 s in both link modes, far below the 300 s baseline.
+``mafft``'s row was re-measured (the 1620 s value from
+ no longer held: the case timed out in the full run).
 
-Per-case compile-line additions (TESTCASES-077t item 2) are the ``CASE_CFLAGS``
+Per-case compile-line additions (item 2) are the ``CASE_CFLAGS``
 table: the few C89-era units whose dialect upstream itself declares (or whose
 code predates C99) are compiled in that dialect (``-std=gnu90`` / ``-std=gnu89``)
 instead of clang's default gnu17, where their K&R definitions and implicit
@@ -370,10 +368,10 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import paths as _paths  # noqa: E402
 import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402
-import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
-import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
-import gem5se_ref_split_user as ref_split  # noqa: E402  (per-channel reference split, TESTCASES-006)
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared fpcmp cache)
+import proc_reap # noqa: E402 (reap qemu on external signals)
+import gem5_se_engine # noqa: E402 (second engine, driver layer)
+import gem5se_ref_split_user as ref_split # noqa: E402 (per-channel reference split)
+import suite_build_cache # noqa: E402 (shared fpcmp cache)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -383,20 +381,20 @@ DEFAULT_QEMU = os.path.join(TOOLCHAIN_BIN, "qemu-dadao")
 DEFAULT_SRC = ".work/source/llvm-test-suite"
 DEFAULT_MUSL = ".work/source/musl"
 DEFAULT_WORK_DIR = str(_paths.test_artifacts_dir() / "llvm-ts-user")
-# Baseline budget (the value TESTCASES-048t's full runs used).  It is *not*
+# Baseline budget (the value 's full runs used). It is *not*
 # raised globally: only the few genuinely slow programs need more, and a global
 # raise would let every other case burn that time before a hang is reported.
 # The genuinely slow programs get their own measured budgets in
 # ``CASE_TIMEOUTS`` instead.  ``unix-smail`` is not one of them: it completes in
-# 0.11 s in both link modes (TESTCASES-054t), well inside this baseline.
+# 0.11 s in both link modes, well inside this baseline.
 DEFAULT_TIMEOUT = 300
 DEFAULT_JOBS = 4
 DEFAULT_GEM5_TIMEOUT = 120
 BUILD_TIMEOUT = 300
 
-# Per-case run timeouts (TESTCASES-050t, re-measured in TESTCASES-054t): six
+# Per-case run timeouts (re-measured in): six
 # programs need more than the default on this host; their 300 s truncation in
-# TESTCASES-048t was a timeout *setting*, not a property of the program.
+# was a timeout *setting*, not a property of the program.
 # Formula (documented, not guessed):
 #
 #     value = ceil((measured run_seconds + 120 s margin) / 60) * 60
@@ -404,8 +402,7 @@ BUILD_TIMEOUT = 300
 # with ``run_seconds`` measured at jobs=1 on this host (recorded per case in
 # the run JSON and in CASE_TIMEOUT_BASIS below).  ``--timeout`` stays a floor:
 # the effective timeout is ``max(--timeout, table value)``.  ``unix-smail`` is
-# deliberately absent because it completes in 0.11 s (both link modes,
-# TESTCASES-054t), far below the 300 s baseline, so it needs no entry.
+# deliberately absent because it completes in 0.11 s (both link modes), far below the 300 s baseline, so it needs no entry.
 CASE_TIMEOUTS = {
     "MultiSource/Applications/lemon": 480,      # 331.43 -> 451.43 -> 480
     "MultiSource/Applications/lua": 1320,       # 1141.74/1167.14 -> 1320
@@ -424,16 +421,16 @@ CASE_TIMEOUT_BASIS = {
     "MultiSource/Applications/lua":
         "measured complete run 1141.74 s (static) / 1167.14 s (dynamic) at "
         "jobs=1 + 120 s margin -> 1287.14 s, rounded up to 60 s -> 1320 s "
-        "(TESTCASES-054t; both rounds PASS with the md5 oracle)",
+        "(both rounds PASS with the md5 oracle)",
     "MultiSource/Benchmarks/DOE-ProxyApps-C/SimpleMOC":
         "measured complete run 349.54 s + 120 s margin, rounded up to 60 s "
         "-> 480 s",
     "MultiSource/Benchmarks/DOE-ProxyApps-C/XSBench":
         "measured complete run 533.44 s (static) / 541.58 s (dynamic) at "
         "jobs=1 + 120 s margin -> 661.58 s, rounded up to 60 s -> 720 s "
-        "(TESTCASES-054t; both rounds PASS, stdout byte-exact)",
+        "(both rounds PASS, stdout byte-exact)",
     "MultiSource/Benchmarks/mafft":
-        "re-measured 2026-10-27 (TESTCASES-077t): the TESTCASES-050t value of "
+        "re-measured 2026-10-27: the earlier value of "
         "1452.82 s no longer held -- that full run truncated the case at "
         "1620 s.  Complete runs measured now: 1587.7 s (isolated, jobs=1, "
         "static) and 1604.3 s (dynamic, same round as the gate); "
@@ -471,7 +468,7 @@ BASE_CFLAGS = ("-O2", "-DNDEBUG", "-w")
 # knob; it changes the workload size, never the program's own verdict.
 SMALL_PROBLEM_CFLAGS = ("-DSMALL_PROBLEM_SIZE",)
 
-# Per-case compile-line additions (TESTCASES-077t item 2).  Minimal and per
+# Per-case compile-line additions (item 2). Minimal and per
 # case, never global: every other case keeps a byte-identical compile command
 # (the full run's per-case ``compile`` lines are recorded in the JSON, so the
 # split is auditable).  Only the *dialect* a case was written in is restored;
@@ -531,11 +528,11 @@ TLS_RE = re.compile(r"__thread|_Thread_local|\bthread_local\b")
 # no class-wide escape hatch exists.  ``kind`` selects the check:
 #   interleave -- same bytes and same line multiset, only the line order differs
 #                 (upstream compares one interleaved stdout+stderr stream).
-# TESTCASES-080t removed the two ``prng`` rows (obsequi, ft): their references
+# removed the two ``prng`` rows (obsequi, ft): their references
 # are now reachable through ``CASE_PRNG_GLUE`` below, so a mismatch there is a
 # real ``fail`` again and the ``prng`` evidence machinery was deleted with them.
 ISS265_ID = "per-case admission"
-# TESTCASES-081t emptied the table: ClamAV was its last row and now reaches
+# emptied the table: ClamAV was its last row and now reaches
 # its reference through ``CASE_STDIO_GLUE`` (glibc's 4096-byte stdout buffer),
 # so the interleaving no longer differs and a mismatch there must stay
 # ``fail``.  The per-case admission machinery stays in place (closed table,
@@ -546,11 +543,11 @@ KNOWN_FAIL_BASES = {
     ISS246_ID: "live TLS declaration scan hit in the case's own sources + "
                "clang thread-local-storage diagnostic",
     ISS265_ID: "per-case admission table ISS265_ADMISSION (empty as of "
-               "TESTCASES-081t: ClamAV now passes via CASE_STDIO_GLUE)",
+               "ClamAV now passes via CASE_STDIO_GLUE)",
 }
 
 # ---------------------------------------------------------------------------
-# Test glue (TESTCASES-080t): declared, per-case, auditable adaptations applied
+# Test glue: declared, per-case, auditable adaptations applied
 # to the per-case run copy / link line only.  The corpus stays ``patchless``
 # and the target's own semantics (byte order, ABI) are not changed; every
 # comparison stays byte-exact / md5-exact.
@@ -576,7 +573,7 @@ CASE_PRNG_GLUE = {
 }
 
 # Cases whose own source contains undefined behaviour that the bank-separated
-# ABI exposes but x86-64/riscv64 hide (TESTCASES-078t, user ruling 2026-10-27:
+# ABI exposes but x86-64/riscv64 hide (user ruling:
 # "A: test-glue patch").  The patch is applied to the per-case run copy only;
 # the corpus stays ``patchless`` and every other compile line stays
 # byte-identical.  ``files`` are the unit-relative paths the patch must change:
@@ -615,7 +612,7 @@ CASE_SOURCE_PATCHES = {
 
 # Cases whose upstream reference was produced with glibc's stdio buffering and
 # whose *only* difference is where the buffered stdout text lands relative to
-# stderr (TESTCASES-081t).  ``puts`` writes to stdout; musl gives stdio a
+# stderr. ``puts`` writes to stdout; musl gives stdio a
 # 1024-byte buffer (BUFSIZ), glibc gives the redirected file a buffer of the
 # file's ``st_blksize`` (4096 here), so musl flushes the first stdout block
 # *before* the stderr database-age warnings while glibc flushes it at exit --
@@ -675,7 +672,7 @@ UPSTREAM_SMALL_PRUNE = {
 POLYBENCH_TEMPLATE = "SingleSource/Benchmarks/Polybench/utilities/template-for-new-benchmark"
 
 # Declared structural exclusions inside the enumerated scope-A set
-# (TESTCASES-050t item 4).  Only causes that cannot be fixed on the driver
+# (item 4). Only causes that cannot be fixed on the driver
 # side belong here -- a missing *path* is a driver bug (see the include
 # mechanism below), a missing *platform API* is not.  Each entry needs a
 # reason that names the corpus source and the platform fact; the corpus and
@@ -699,7 +696,7 @@ STRUCTURAL_EXCLUSIONS = {
         "*platform API*, not a missing include path: no -I can supply it.  "
         "The case is excluded with this reason; no shim header is added "
         "(corpus is patchless, task book forbids a fake header).",
-    # TESTCASES-081t: both Prolangs-C units are guarded by upstream's own
+    # both Prolangs-C units are guarded by upstream's own
     # ``check_function_exists(re_comp)`` -- the BSD regex entry points are not
     # a platform API this libc provides, so upstream's configuration does not
     # build these targets here (the reason is the CMake source line, not a
@@ -728,7 +725,7 @@ STRUCTURAL_EXCLUSIONS = {
         "libc.  The driver's program-directory enumeration still counts it, "
         "which is why the link reported ``undefined symbol: re_comp``.  "
         "Excluded with this CMake evidence; no stub is invented.",
-    # TESTCASES-081t (user ruling 2026-10-27, option 1): gawk/make/p2c are
+    # (user ruling, option 1): gawk/make/p2c are
     # program directories the locked corpus never adds to the build.  Upstream's
     # own MallocBench/CMakeLists.txt builds exactly espresso (1), gs (2) and
     # cfrac (3-5); there is no add_subdirectory(gawk|make|p2c) anywhere in the
@@ -767,7 +764,7 @@ STRUCTURAL_EXCLUSIONS = {
         "gdb stack and a 300 s timeout reproduce it).  Excluded with the "
         "upstream CMake source as evidence; no config file or code patch is "
         "invented.",
-    # TESTCASES-077t item 1: the corpus' *architecture-specific* unit.  Not a
+    # item 1: the corpus' *architecture-specific* unit. Not a
     # DADAO semantic result -- upstream itself does not build this file for any
     # other architecture.
     "SingleSource/Benchmarks/Misc/aarch64-init-cpu-features":
@@ -791,7 +788,7 @@ STRUCTURAL_EXCLUSIONS = {
         "upstream reference output is not a verdict for this target.",
 }
 
-# Dynamic round only (TESTCASES-049t, candidate (2), the same finding
+# Dynamic round only (candidate (2), the same finding
 # tests/ee-user/run_libc_test_user.py records): a user TU that takes the
 # address of a libc.so data object (``stdout``/``stderr``/``environ`` -- every
 # program that prints) otherwise needs an ``R_DADAO_COPY`` copy relocation,
@@ -822,7 +819,7 @@ CASE_PREPARE = {
     # (moments-input400000.txt, regexmatch-input2000.txt, wc-input3000.txt ...).
     # Without it alltests.lua aborts at bench/moments.lua with
     # "input/moments-input400000.txt: No such file or directory" -- an
-    # upstream-build artefact, not a program result (TESTCASES-050t).
+    # upstream-build artefact, not a program result.
     "MultiSource/Applications/lua": (
         ["sh", "generate_inputs.sh"],
         "upstream's lua_input custom command runs generate_inputs.sh in the "
@@ -852,7 +849,7 @@ CASE_NOTES = {
         "``check_function_exists(re_comp HAVE_RE_COMP)`` and :15 "
         "``if(HAVE_RE_COMP)`` around llvm_multisource(archie) + "
         "target_include_directories(); musl provides no re_comp/re_exec, so "
-        "upstream does not build it for this libc (TESTCASES-081t: recorded as "
+        "upstream does not build it for this libc (recorded as "
         "a declared exclusion, see STRUCTURAL_EXCLUSIONS).",
     "SingleSource/Benchmarks/Misc/aarch64-init-cpu-features":
         "AArch64-only test: it calls __init_cpu_features and reads "
@@ -861,7 +858,7 @@ CASE_NOTES = {
         "check_symbol_exists(__init_cpu_features) succeeds.  Not buildable "
         "for dadao-unknown-elf.",
     "MultiSource/Applications/ClamAV":
-        "TESTCASES-081t: the reference's first line order is glibc stdio "
+        "The reference's first line order is glibc stdio "
         "buffering, not program behaviour.  cli_dbgmsg -> puts() (stdout, "
         "libclamav_others.c:112-116) while the database-age warnings go to "
         "stderr; glibc buffers the redirected stdout at the file's "
@@ -879,7 +876,7 @@ CASE_NOTES = {
 # or corpus-level undefined behaviour that only manifests on this ABI; the
 # per-case reason carries the attribution.
 PLATFORM_GAP_SIGNATURES = {
-    # TESTCASES-078t removed lemon's row: its root cause (the missing
+    # removed lemon's row: its root cause (the missing
     # Configtable_clear prototype) is now fixed by the declared
     # ``CASE_SOURCE_PATCHES`` source glue, so the "Error while running on:"
     # signature can no longer legitimately appear -- if it does, the case must
@@ -888,12 +885,12 @@ PLATFORM_GAP_SIGNATURES = {
 
 # Cases whose host-signal death is a known qemu defect (reason pointer).  A
 # forwarded guest fault is *not* one of these: it is classified ``fail`` by the
-# ``-strace`` probe in ``guest_signal_probe`` (QEMU-075t criterion).
+# ``-strace`` probe in ``guest_signal_probe`` (criterion).
 QEMU_SIGNAL_ISSUES = {
 }
 
 # Attributions for guest faults, documentation only -- the class is decided by
-# the forwarded-signal probe.  Each entry records what TESTCASES-069t determined
+# the forwarded-signal probe. Each entry records what determined
 # (the gdb/-strace/disassembly evidence is in .work/log/testcases).
 GUEST_FAULT_NOTES = {
     "MultiSource/Applications/SPASS":
@@ -908,7 +905,7 @@ GUEST_FAULT_NOTES = {
         "x86-64, where ints and pointers share one register file, completes; "
         "both -O0 and -O2 DADAO builds diverge identically).  Same class as "
         "the lemon undefined-behaviour class; guest SIGSEGV at list_Top(NULL) is the symptom, not "
-        "the cause.  TESTCASES-078t fixes this UB through the declared "
+        "the cause.  The declared "
         "``CASE_SOURCE_PATCHES`` glue (``cnf.c`` comparator wrapper); a guest "
         "fault seen from now on is a different defect.",
     "MultiSource/Benchmarks/MiBench/consumer-typeset":
@@ -1058,7 +1055,7 @@ def run_channels(cmd, outdir, timeout=None, cwd=None, stdin_path=None):
 
     The two channels are never merged: ``stdout.out`` and ``stderr.out`` are
     compared against the matching reference channels byte for byte
-    (TESTCASES-006).  Mixing them with ``2>&1`` would make the verdict depend
+    . Mixing them with ``2>&1`` would make the verdict depend
     on libc buffering order, which is not ISA behaviour.
 
     Returns (rc, stdout_bytes, stderr_bytes, timed_out); rc is None on
@@ -1647,7 +1644,7 @@ class Case:
         self.run_timeout = None  # effective run timeout used for this case
         self.guest_signal = ""   # e.g. "SIGSEGV" when qemu forwarded one
         self.guest_signal_detail = ""  # the -strace delivery line
-        # GEM5-021t: engine + the capability gap of a BLOCKED SE result.
+        # engine + the capability gap of a BLOCKED SE result.
         self.engine = ""
         self.gap = None
         self.sim_log = ""
@@ -1810,7 +1807,7 @@ def discover(suite_root: str):
 
     cases.sort(key=lambda c: c.cid)
 
-    # Declared structural exclusions (TESTCASES-050t item 4): removed from the
+    # Declared structural exclusions (item 4): removed from the
     # executed set, counted live, and every declared id must still reproduce --
     # a registry entry that no longer matches a discovered unit is a FAIL, not
     # a silent no-op.
@@ -1984,7 +1981,7 @@ def _split_index():
 
 
 def load_split(case: Case):
-    """Attach the committed per-channel reference (TESTCASES-006).
+    """Attach the committed per-channel reference.
 
     Upstream ships one interleaved stream; ``ref_split.py`` partitions it once
     into ``.ref.stdout`` / ``.ref.stderr`` from the program's own stderr
@@ -2152,10 +2149,10 @@ def platform_gap_reason(case: Case, docs):
 
 # ``-strace`` prints this from print_taken_signal for a *guest* signal
 # delivery (the dashes are qemu's own markers); a host-side crash prints
-# "QEMU internal SIGxxx" instead (QEMU-075t).  ``si_code`` is a symbolic name
+# "QEMU internal SIGxxx" instead. ``si_code`` is a symbolic name
 # when qemu knows it (SEGV_MAPERR/...) and a number otherwise, so it is kept
 # verbatim rather than parsed.  ``si_addr`` is 0x... for an address fault and
-# the literal ``NULL`` for a null-pointer fault (TESTCASES-081t: gawk's own
+# the literal ``NULL`` for a null-pointer fault (: gawk's own
 # SIGSEGV handler dies on a guest NULL dereference and re-raises SIGIOT, so
 # the delivery line is --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR,
 # si_addr=NULL} ---; the old pattern only accepted ``0x...`` and filed a
@@ -2184,7 +2181,7 @@ def signal_delivery_hit(text):
 
 
 def signal_delivery_selfcheck():
-    """Reachable checks for the guest-signal criterion (TESTCASES-081t).
+    """Reachable checks for the guest-signal criterion.
 
     The classification rule is: a ``--- SIG...`` delivery line in the
     ``-strace`` log *and* no ``QEMU internal`` marker means the guest reached
@@ -2254,7 +2251,7 @@ def guest_signal_probe(case: Case):
     qemu-user re-raises the target signal as a host signal
     (linux-user/signal.c: ``dump_core_and_abort`` -> ``die_with_signal``), so
     ``rc < 0`` alone cannot tell a guest fault from an emulator fault
-    (QEMU-075t).  ``-strace`` (LOG_STRACE) prints
+    . ``-strace`` (LOG_STRACE) prints
     ``--- SIGxxx {si_signo=..., si_code=..., si_addr=...} ---`` from
     ``print_taken_signal`` for a guest signal delivery, while an emulator
     fault prints ``QEMU internal SIGxxx``.
@@ -2341,7 +2338,7 @@ def _build_and_run(case: Case, cfg, work_dir):
         case.reason = f"work-tree setup failed: {exc}"
         return case
 
-    # Test glue (TESTCASES-078t): declared per-case source patches applied to
+    # Test glue: declared per-case source patches applied to
     # the run copy only.  The corpus stays patchless; the patched run copy is
     # what gets compiled, and a patch that fails or changes nothing makes the
     # case ``blocked`` (a harness gap, not a program verdict).
@@ -2394,7 +2391,7 @@ def _build_and_run(case: Case, cfg, work_dir):
             except OSError:
                 pass
 
-    # Test glue (TESTCASES-080t), part 1: declared per-case input rewrite on the
+    # Test glue, part 1: declared per-case input rewrite on the
     # run copy (the corpus stays patchless).  The script is a pure word-wise
     # byte swap and verifies its own read-back; the driver then re-reads the
     # converted file and proves every word's table index is inside the bounds
@@ -2446,7 +2443,7 @@ def _build_and_run(case: Case, cfg, work_dir):
         case.notes.append(f"run inputs generated: {' '.join(command)} ({why})")
 
     if cfg.get("snapshot_runs"):
-        # Execution-backend hand-off (m20-testcases-040): record the exact
+        # Execution-backend hand-off: record the exact
         # pre-run input tree.  This happens before the program runs, so the
         # snapshot cannot contain files the case itself produced.
         snap = os.path.join(cfg["snapshot_runs"], cfg["mode"], _slug(case.cid))
@@ -2474,7 +2471,7 @@ def _build_and_run(case: Case, cfg, work_dir):
         compile_src = src
         rel = os.path.relpath(src, case.unit_dir).replace(os.sep, "/")
         if rel in patched_files:
-            # TESTCASES-078t: compile the patched run copy, not the corpus.
+            # compile the patched run copy, not the corpus.
             compile_src = os.path.join(run_dir, rel)
         cmd = [cfg["clang"]] + flags + ["-c", compile_src, "-o", obj]
         case.compile_cmds.append(cmd)
@@ -2504,7 +2501,7 @@ def _build_and_run(case: Case, cfg, work_dir):
             return case
         objs.append(obj)
 
-    # Test glue (TESTCASES-080t), part 2: the ``random``/``srandom`` glue
+    # Test glue, part 2: the ``random``/``srandom`` glue
     # object is compiled with the case's own compile line and placed ahead of
     # the program objects and of the libc group, so its strong definitions are
     # seen before ``libc.a`` is scanned and musl's ``random.o`` is never pulled
@@ -2593,22 +2590,22 @@ def _build_and_run(case: Case, cfg, work_dir):
 
     stdin_path = (os.path.join(run_dir, case.stdin_name)
                   if case.stdin_name else None)
-    # Per-case timeout table (TESTCASES-050t): five programs are genuinely slow
-    # and were truncated at 300 s in TESTCASES-048t; their measured durations
+    # Per-case timeout table: five programs are genuinely slow
+    # and were truncated at 300 s; their measured durations
     # widen the budget for those cases only.  ``--timeout`` remains a floor.
     case.run_timeout = max(cfg["timeout"], CASE_TIMEOUTS.get(case.cid, 0))
     case.engine = cfg["engine"]
     if cfg["engine"] == "gem5-se":
-        # GEM5-021t: same image, same argv/stdin/cwd through the SE path.  The
+        # same image, same argv/stdin/cwd through the SE path. The
         # guest's fd 1/2 are separate host files there and stay separate
-        # (TESTCASES-006): each one is compared against its own reference
+        #: each one is compared against its own reference
         # channel, never merged into one document.
         # A dynamic round also hands the loader the guest root (`--interp-dir`
-        # + `/lib` and `/bin` redirects; GEM5-027t / m20-testcases-069): the
+        # + `/lib` and `/bin` redirects; / ): the
         # cwd and every other absolute path stay on the host exactly as on
         # the qemu path.
         case.run_timeout = cfg["gem5_timeout"]
-        # m20-testcases-069: static runs need the /bin redirect too.
+        # static runs need the /bin redirect too.
         loader = (gem5_se_engine.loader_args(cfg["guest_root"])
                   if cfg["mode"] == "dynamic"
                   else gem5_se_engine.static_loader_args(cfg["guest_root"]))
@@ -2673,7 +2670,7 @@ def _build_and_run(case: Case, cfg, work_dir):
                 f"forwarded the target signal and then re-raised it as host "
                 f"signal {-rc}, so rc<0 is not an emulator fault -- the "
                 f"'-strace' log {info['log']} carries the '--- SIG' delivery "
-                f"line and no 'QEMU internal' (QEMU-075t criterion).  Guest "
+                f"line and no 'QEMU internal' (host-signal criterion).  Guest "
                 f"signal verdict => fail, not blocked")
             note = GUEST_FAULT_NOTES.get(case.cid)
             if note:
@@ -2716,7 +2713,7 @@ def _build_and_run(case: Case, cfg, work_dir):
     if case.oracle_kind == "md5":
         return compare_md5_oracle(case, rc)
 
-    # Per-channel reference (TESTCASES-006).  Upstream ships one interleaved
+    # Per-channel reference. Upstream ships one interleaved
     # document; its two channels were partitioned once by ref_split.py and are
     # compared separately here: stdout against ``.ref.stdout``, stderr against
     # ``.ref.stderr``, each byte-exact, plus the exit code.  The two channels
@@ -2967,7 +2964,7 @@ def b10b_converted_index_check(case: Case):
     """Re-read the converted run input and prove every index is in range.
 
     Returns (ok, evidence).  This is the positive counterpart of the
-    evidence TESTCASES-080t removed: the file is now big-endian on disk, so a
+    evidence removed: the file is now big-endian on disk, so a
     big-endian decode gives exactly the words the corpus author wrote, and each
     word's ``index5``/``index3`` must stay inside the bounds the case's own
     sources declare.  ``fread`` stopping at 2000 words does not shrink the
@@ -3233,7 +3230,7 @@ def emit_round(cfg, cases, results, counts, audit, census, args, excluded,
          f"(per-case set + source in the JSON)")
     emit(f"  oracle: upstream reference, precedence "
          f".small > .big-endian > default; compared per channel "
-         f"(TESTCASES-006).  forms: channels="
+         f"forms: channels="
          f"{oracle_counts['stdout']} md5(one-channel hash)="
          f"{oracle_counts['md5']} raw={oracle_counts['raw']} "
          f"none(exit-only)={oracle_counts['none']} "
@@ -3341,7 +3338,7 @@ def write_artifacts(cfg, cases, results, counts, audit, census, args,
                                     if cfg["engine"] == "gem5-se" else None),
                   criterion=("per-channel: stdout==ref.stdout and "
                              "stderr==ref.stderr, each byte-exact, plus exit "
-                             "(TESTCASES-006)"),
+                             ""),
                   suite=cfg["src"],
                   seed=dict(target=TARGET, base="lld default",
                             musl_headers=list(MUSL_USER_INCLUDE_DIRS),
@@ -3375,7 +3372,7 @@ def write_artifacts(cfg, cases, results, counts, audit, census, args,
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="llvm-test-suite user-mode suite (TESTCASES-048t)")
+        description="llvm-test-suite user-mode suite")
     ap.add_argument("--link-mode", choices=("static", "dynamic", "both"),
                     required=False,
                     help="one link mode per round (no default); 'both' runs "
@@ -3394,7 +3391,7 @@ def main() -> int:
                     help="parallel cases (default 4; never all cores)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
                     help="run engine: qemu-user (default) or gem5 syscall "
-                         "emulation (GEM5-021t; static ET_EXEC, or a dynamic "
+                         "emulation (static ET_EXEC, or a dynamic "
                          "ET_EXEC+PT_INTERP run through the guest root).  The "
                          "corpus, build line and reference oracle do not change")
     ap.add_argument("--gem5", default=None,
@@ -3433,7 +3430,7 @@ def main() -> int:
                          "(<stem>-static.json / <stem>-dynamic.json).  Each "
                          "round also creates "
                          "<work-dir>/<UTC>-llvm-ts-user-<mode>/ with "
-                         "run.json/run.log/meta.json (INFRA-093t)")
+                         "run.json/run.log/meta.json")
     ap.add_argument("--report-out", default=None,
                     help="human-readable report (default: same path as "
                          "--json-out with a .log extension)")
@@ -3478,7 +3475,7 @@ def main() -> int:
     if not args.json_out:
         sys.stderr.write("ERROR: --json-out is required for a run\n")
         return 2
-    # TESTCASES-085t: reap own-session qemu children when an external
+    # reap own-session qemu children when an external
     # SIGTERM/SIGINT/SIGHUP kills this runner (must precede any spawn).
     proc_reap.install()
     # docs/Process-08: a subset run (--only/--limit) must never land in
@@ -3540,7 +3537,7 @@ def main() -> int:
         for d in MUSL_USER_INCLUDE_DIRS:
             if not os.path.isdir(os.path.join(musl, d)):
                 raise SetupError(f"musl include dir not found: {musl}/{d}")
-        # TESTCASES-080t test glue (declared per case, applied to the run copy
+        # test glue (declared per case, applied to the run copy
         # / link line only): missing glue is a setup error, never a silent
         # fallback to musl's own PRNG or to the unconverted input.
         for name in sorted({row["source"] for row in CASE_PRNG_GLUE.values()}
@@ -3553,7 +3550,7 @@ def main() -> int:
             require_file(os.path.join(GLUE_DIR, entry["patch"]),
                          "test glue source patch")
         # compiler-rt builtins: the same archive clang's driver would add
-        # (INFRA-088t's installed toolchain), queried rather than guessed.
+        # ('s installed toolchain), queried rather than guessed.
         b_rc, b_out, b_err, b_timed = run_bytes(
             [cfg["clang"], "-target", TARGET, "-print-libgcc-file-name"],
             timeout=60)
@@ -3677,7 +3674,7 @@ def main() -> int:
                                    "libc.a" if mode == "static"
                                    else "libc.so")
         cfg["crt1"] = os.path.join(musl, "lib", "crt1.o")
-        # m20-testcases-069: the SE guest root carries DADAO /bin tools in
+        # the SE guest root carries DADAO /bin tools in
         # both link modes -- the corpus execve()s /bin/sh and /bin/echo, and
         # gem5 SE cannot load the host's x86 binaries those names resolve to.
         guest_root = os.path.join(work_dir, mode, "root")
@@ -3695,7 +3692,7 @@ def main() -> int:
                             os.path.join(guest_root, "lib",
                                          "ld-musl-dadao.so.1"))
         cfg["guest_root"] = guest_root
-        # INFRA-093t: each round (and therefore each mode) owns its directory;
+        # each round (and therefore each mode) owns its directory;
         # the timestamp is taken before the round starts.
         round_started = _run_artifacts.iso_utc()
         run_dir = _run_artifacts.create_run_dir(

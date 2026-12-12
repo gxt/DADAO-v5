@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""随机差分批跑驱动（`m21-testcases-010` 起；`m21-testcases-011` 接入 QEMU 腿；
-`m21-testcases-014` 接入 gem5 SE 腿；`m21-testcases-015` 接入 RTL 腿）。
+"""随机差分批跑驱动（IDL / QEMU / gem5 SE / RTL 四条腿）。
 
 命令面：
 

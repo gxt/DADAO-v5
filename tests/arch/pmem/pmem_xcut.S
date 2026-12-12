@@ -1,4 +1,4 @@
-@@ pmem_xcut.S — `cfx_pmem`（cfxha 32）异步**跨切面**探针（`m20-testcases-025`，S2）
+@@ pmem_xcut.S — `cfx_pmem`（cfxha 32）异步**跨切面**探针（S2）
 @@
 @@ 目的：补 `arch-pmem-001/002` 的单源矩阵**之外**的跨切面语义
 @@ （`spec/DADAO-12`）：
@@ -115,7 +115,7 @@ __spin_\@:
 	br.nz	{\rd}?, [rb0, __spin_\@]
 .endm
 
-@@ 有界轮询（`m20-qemu-011`）：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
+@@ 有界轮询：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
 @@ （测试机 1 count = 1 ns），超 `POLL_LIMIT` 次写 0xBAD00006 走 `fail_exit`。
 .equ	POLL_LIMIT, 65536
 

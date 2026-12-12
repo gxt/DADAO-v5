@@ -1,5 +1,5 @@
 /*
- * ptw_sig.lds — `tests/arch/ptw/ptw_sig.S` 的链接布局（`m16-chipyard-018`）。
+ * ptw_sig.lds — `tests/arch/ptw/ptw_sig.S` 的链接布局。
  *
  * 两套地址：
  *   * 探针代码在 Vast H 态 hmon mode-SRAM 的**固定应用入口**
@@ -46,7 +46,7 @@ SECTIONS
   . = 0x3ff20000;
   .ptl2 : { *(.ptl2) } : ptl2
 
-  /* 015（`m20-testcases-023`）：内存窗口页内的 ILLI 用 stub —— 镜像装到 PA RAM
+  /* 015：内存窗口页内的 ILLI 用 stub —— 镜像装到 PA RAM
    * （`+loadmem` 的 PA 窗口），经 `L1[0x1003]` 的 512 MiB 超页映射成 VA 后取指。
    * 与页表段同一手法：VMA = PA（stub 不引用自身绝对地址）。 */
   . = 0x2e000000;

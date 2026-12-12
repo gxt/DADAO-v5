@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """arch-ptw-001…013 / 015 / 016…021 — TLB / page-table-walk probes
-(`contract-tlb`, K3; superpage/fragment faults `m20-testcases-022`).
+(`contract-tlb`, K3；superpage/fragment faults).
 
-本文件是 `tests/arch/ptw/` 的**载体/生成器**（`m16-testcases-010` 由
+本文件是 `tests/arch/ptw/` 的**载体/生成器**（由
 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、20 个 case、
-每个检查一个 `-kernel` 原始镜像（`m20-testcases-031`：env/body 落 hmon mode
+每个检查一个 `-kernel` 原始镜像（env/body 落 hmon mode
 SRAM，不再内嵌 BootROM）。期望清单在 `tests/arch/ptw/expected.yaml`；
 `check_tlb.py` 是 `run_arch.py` 的驱动入口（`kind: driver`）。
 
@@ -29,7 +29,7 @@ QEMU implementation (AGENTS.md "Independent oracle"):
     `.tao/contracts/contract-tlb.md` TLB-05…TLB-43 and
     `spec/DADAO-12`.
 
-Carrier (`m20-testcases-031`): one driver, one raw `-kernel` image per check.
+Carrier: one driver, one raw `-kernel` image per check.
 The image is loaded at the profile entry (PA `0x10_0000`) by the stock 64 KiB
 step5 BootROM (`--bootrom`); a generated copy stub then relocates the shared
 env + this check's body into **hmon mode SRAM** (`cfx3`, `base + 0x2000`) and
@@ -133,7 +133,7 @@ def _timeout():
     return runlimit.timeout(TIMEOUT)
 
 
-# 签名流（m16-testcases-002）：观测点实际值的**唯一载体**（README「观测通道」）。
+# 签名流：观测点实际值的**唯一载体**（README「观测通道」）。
 # 缓冲区在 step5 的 L1[1] 恒等超页内（0x2000_0000–0x3FFF_FFFF）⇒ 换 PTBR 前/
 # 恢复后都可读写；预填数 > 每镜像观测点数，删一条观测 ⇒ 槽保持 0xdeadbeef。
 SIG_BUF = 0x3000_0000
@@ -146,7 +146,7 @@ ROM_BASE = P.ROM_BASE
 ENV_STACK = 0x0C00_0000
 
 # 该用例在目标模式下需要访问的 cfx（`modes.yaml` 的 `cfx_access`，由驱动传入
-# `--cfx-access`；缺省为空 = 不声明、不做权限准备，与 `m16-testcases-017` 前
+# `--cfx-access`；缺省为空 = 不声明、不做权限准备，与前
 # 的 hmon 形态一致，hmon 下默认掩码本就允许源 cfx_hmon）。
 CFX_ACCESS = []
 
@@ -253,7 +253,7 @@ def sub_one_hot(name):
 # (0x2000_0000…0x3FFF_FFFF) keeps the identity mapping used for data pages,
 # page tables and `exit_block` (so `exit_seq` always has a mapping).
 #
-# `m20-testcases-031`: the live L1 is the one the stock step5 firmware
+# the live L1 is the one the stock step5 firmware
 # installs at PA 0 (`cfx2rc cfx_ptw, cg9, rc0, rd0` in
 # `firmware/vast/hmon_vast.S`), not the carrier's own 0x3FF0_0000 table.
 PT_L1 = 0                        # step5 hmon PTBR (PA 0; hmon_vast.S)
@@ -311,7 +311,7 @@ RD_CID, RD_INFO, RD_IP, RD_BASE, RD_FAULTS = 10, 11, 12, 13, 14
 HAND_OFF = 0x2000                # handler slot, body-relative
 
 # ---------------------------------------------------------------------------
-# Run modes (`m16-testcases-019`; `tests/arch/modes.yaml` 的允许集由 run_arch 判)
+# Run modes (`tests/arch/modes.yaml` 的允许集由 run_arch 判)
 #
 # hmon/smon/umon = hypv/supv/user 的当前模式监视器。进入/退出/权限准备**不**
 # 在本文件重写：镜像里放的是共享 `tests/arch/common/env-{hmon,smon,umon}/env.S`
@@ -319,7 +319,7 @@ HAND_OFF = 0x2000                # handler slot, body-relative
 # 负责「固件段（power→hmon→PTW on）+ 本 case 的 body」。
 #
 # 为什么 body/env 在 hmon mode SRAM 而不在 RAM（与 cache/time/hart/pmem 的 asm
-# body 不同，也与 `m20-testcases-031` 前把 body 放进自建 4 MiB ROM 不同）：
+# body 不同，也与以往把 body 放进自建 4 MiB ROM 不同）：
 # 本载体的检查会在体内关 PTW（009）或换一张全零页表（013），body 若在 PA RAM，
 # 取指会依赖 PTW ⇒ 自毙。hmon mode SRAM（cfx3 核内空间）经 `taddr` 直取，不依赖
 # 页表，与旧 ROM 承载同一语义面；015 的判据仍是**只读 BootROM**上的 store 触发
@@ -354,7 +354,7 @@ ENV_LDS = os.path.join(os.path.dirname(os.path.dirname(
 # body/handler 区 = [0x1000, 0x4000)，即 body 主体 ≤ 0x2000 B、handler ≤ 0x1000 B。
 #
 # 落点 = hmon mode SRAM 代码窗起点（几何唯一来源 `common/sram.py`；
-# `m20-spec-003`：`base + 0x2000`，窗口止于 STACK `+0xC000`）。总长
+# `base + 0x2000`，窗口止于 STACK `+0xC000`）。总长
 # `ENV_PERM_OFF + .envperm` < 0x7000，不压 SIGNATURE(`+0x1000`)/STACK(`+0xC000`)。
 ENV_BASE = sram.entry("hmon")            # 0x0fff_0000_2000
 ENV_BODY_OFF = 0x1000
@@ -517,7 +517,7 @@ def toolchain(bin_dir=None, bootrom=None):
     for path in (ENV_LDS, os.path.join(ENV_INC, "cfx_perm.inc")):
         if not os.path.isfile(path):
             raise SetupError("缺件 %s（common/env 环境）" % path)
-    # Vast step5 BootROM（64 KiB 规范固件；`m20-testcases-028`）：power→hmon
+    # Vast step5 BootROM（64 KiB 规范固件）：power→hmon
     # 已建恒等页表并开 PTW，hmon 阶段跳到 profile ENTRY（PA 0x10_0000）。
     rom = os.path.abspath(str(bootrom)) if bootrom else str(DEFAULT_BOOTROM)
     if not os.path.isfile(rom):
@@ -565,7 +565,7 @@ def assemble_env(mode, tools, work, sig_slots, octas=None):
             allow -= 1 << 64
         cmd += ["--defsym", "ENV_PERM_ALLOW=%d" % allow]
     if mode == "umon":
-        # 本载体与 cache/time 不同：**body 不拷到 U 页**（`m20-testcases-034`）。
+        # 本载体与 cache/time 不同：**body 不拷到 U 页**。
         # 用例会换 PTBR / 清整张 L1 / `ptw_enable=0`，代码与签名区若依赖 PTW
         # 就自毙（009/013 明确要求不依赖）。body 留在 hmon SRAM，user 下以
         # `trap cfx_hmon` 进入 ⇒ 当前 cfx 仍是 cfx_hmon(3)，取指 self 绕过；
@@ -658,7 +658,7 @@ def _mode_prelude():
       env-umon 自己改成 U 允许。
     * **cfx_hmon 掩码**：不在这里做——同步异常进入 cfx_smon/cfx_umon 后 body 与
       故障处理程序的取指/读写要按 cfx_hmon 的对应模式行判权，放行统一由
-      `common/env-{smon,umon}/env.S` 在 hmon 阶段完成（`m20-testcases-044`）。
+      `common/env-{smon,umon}/env.S` 在 hmon 阶段完成。
     """
     seq = []
     if MODE == "umon":
@@ -1598,11 +1598,11 @@ def _c013(no, cid):
 
 # -- 015: ILLI at an IP inside the memory window ---------------------------
 # 判据（`spec/DADAO-12`、`contract-see`、`contracts/opcodes.yaml`、
-# ）：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
+# 015：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
 # `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
 # `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
 # `CFXMEM`、`cause_info` = 访存地址（对比面）。与 `ptw_sig.S` 的 `PTW_CASE=15`
-# 同一组触发方式（`m20-testcases-023`）。
+# 同一组触发方式。
 VA_P = 5 << 29                   # L1[5]: VA[47:42] == 0, PTW-mapped
 L2P = 0x3FF5_0000                # L2 for L1[5] (64 KiB aligned, in RAM)
 STUB_PA = 0x2E00_0000            # 64 KiB RAM page holding the stub
@@ -1664,7 +1664,7 @@ def _c015(no, cid):
 
 
 # ---------------------------------------------------------------------------
-# 超页 / 小页缺失路径（`m20-testcases-022`，`cg8 rc4` bit1–3/5–7）
+# 超页 / 小页缺失路径（`cg8 rc4` bit1–3/5–7）
 #
 # 四类触发条件（`spec/DADAO-12` 二级/三级/四级/五级；数值全部由
 # `ptw_geometry` 从同节解析）各给「数据」「取指」两条：
@@ -1771,7 +1771,7 @@ def _c021(no, cid):
 
 
 # ---------------------------------------------------------------------------
-# 022/023：monitor 异常帧的连续进入与嵌套进入（`m20-testcases-024`）
+# 022/023：monitor 异常帧的连续进入与嵌套进入
 #
 # 判据来源（不按平台输出反推）：
 #   * `spec/DADAO-12` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
@@ -2072,7 +2072,7 @@ def decode_fail(check, rc):
 def run_image(image, qemu, tools, timeout):
     """Run one raw `-kernel` image under the step5 BootROM; return (rc, reason, blob).
 
-    Loading model (`m20-testcases-031`): `-machine kaiwu-vast,bootrom-image=
+    Loading model: `-machine kaiwu-vast,bootrom-image=
     <step5>` + `-kernel <raw>` (the same route `check_mode_env`/`check_cache`
     use).  The BootROM runs power→hmon and jumps to the raw image at PA
     `0x10_0000`, whose copy stub relocates env/body into hmon mode SRAM.
@@ -2206,7 +2206,7 @@ def selfcheck():
                      os.path.join(ENV_INC, "cfx_perm.inc")):
             if not os.path.isfile(path):
                 problems.append("缺 env 件（%s）: %s" % (mode, path))
-    # `m20-testcases-031`：env/body 落 hmon mode SRAM（几何唯一来源 sram.py），
+    # env/body 落 hmon mode SRAM（几何唯一来源 sram.py），
     # 四段总长止于 STACK（+0xC000）之前；落点/窗口漂了就红。
     if ENV_BASE != sram.entry("hmon"):
         problems.append("ENV_BASE %#x ≠ sram.entry(hmon) %#x"
@@ -2299,7 +2299,7 @@ def selfcheck():
                 problems.append("[%s] %s: checks differ (driver %r vs yaml %r)"
                                 % (mode, cid, got, want))
             # 签名流期望：yaml 只是登记（数值真源仍是驱动里的合约派生值），
-            # 双向核对 ⇒ 驱动接线与清单不许漂移（m16-testcases-002）。
+            # 双向核对 ⇒ 驱动接线与清单不许漂移。
             sig_decl = {item.get("label"): [int(v)
                                             for v in item.get("signature") or []]
                         for item in items}

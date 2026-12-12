@@ -1,4 +1,4 @@
-@@ probe_kernel.S — Kaiwu-Vast K1 minimal kernel probe (m14-qemu-001)
+@@ probe_kernel.S — Kaiwu-Vast K1 minimal kernel probe
 @@
 @@ This is NOT Linux: it is the smallest possible kernel-shaped payload that
 @@ proves the K1 handover (spec/Kaiwu) on QEMU.  It is entered by

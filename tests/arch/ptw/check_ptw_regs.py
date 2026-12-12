@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_ptw_regs — `tests/arch/ptw/ptw_regs.S` 的独立判据（`m16-chipyard-006`）。
+"""check_ptw_regs — `tests/arch/ptw/ptw_regs.S` 的独立判据。
 
 探针把 23 个 8 字节实测值（13 个寄存器/路由检查点 + 4 个故障用例 ×
 {cause_id, cause_info}，其中 2 个 PTW 故障另加 `cfx_ptw cg8 rc4`）写进结果缓冲。

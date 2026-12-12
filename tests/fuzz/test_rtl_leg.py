@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/fuzz/legs/rtl.py` 的自检（`m21-testcases-015`）。
+"""`tests/fuzz/legs/rtl.py` 的自检。
 
 运行：``python3 tests/fuzz/test_rtl_leg.py -v``
 
@@ -7,7 +7,7 @@
 * **known-diff 判据**：RTL 侧 semihosting 调用指令的 `exc`（CFXTRAP 对象）只允许
   精确命中一条窄登记；cause/ip/info/cfx/服务号/字段/序号任一不符都必须**不**命中
   （否则登记会变成静默豁免的垃圾桶）；`rd8` 差异继续复用 QEMU/gem5 登记。
-* **025 producer 解释器**：`trace-wr`→`trace-retire` 归属、`exc` 对象、挂起写
+* **producer 解释器**：`trace-wr`→`trace-retire` 归属、`exc` 对象、挂起写
   错配硬失败、无 retire 硬失败、`ldm/stm` 故障记录投影。
 * **按应用窗口过滤/重编号**：BootROM 与 hmon handler 记录被筛掉、`seq` 连续。
 """

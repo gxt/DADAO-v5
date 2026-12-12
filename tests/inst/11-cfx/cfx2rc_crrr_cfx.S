@@ -2,7 +2,7 @@
 @@ 语义：cfx_<cfxHA>_cgHB_rcHC ← rdHD（rd 寄存器组 → cfx 寄存器；`spec/SimRISC-11`） 写不存在/只读的 cg·rc ⇒ CFXREG；reserved cfxha ⇒ ILLI；rd0 作源 ⇒ 写入 0 （rd0 恒读出 0，见 `spec/SimRISC-00`）；Tiny 上 `switch_run_mode` 写入被忽略、 `excp_vector` 写入忽略低 2 位（`spec/Kaiwu`、`spec/DADAO-13`）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 写入的读回用 `cfx2rd`（该 id 由同册独立文件单独覆盖，不借被测的写通路自证）； 期望值按 `spec/DADAO-12`、`spec/DADAO-13` 与 `spec/Kaiwu` 内联
-@@ cg0–cg2、cg4 入口记录、cg5 rc4+、cg6 空间描述、 cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`）在 chipyard RTL 与 IDL 模型上 未实现 ⇒ 三平台不一致，待 chipyard / `m18-idl-002` 补齐；cg0–cg3 rc4 已被 删除（保留 ⇒ CFXREG），本文件不再覆盖该 rc
+@@ cg0–cg2、cg4 入口记录、cg5 rc4+、cg6 空间描述、 cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`）在 chipyard RTL 与 IDL 模型上未实现 ⇒ 三平台不一致，待 chipyard / 补齐；cg0–cg3 rc4 已被删除（保留 ⇒ CFXREG），本文件不再覆盖该 rc
 
 	.include "tests/inst/macros/inst_test.inc"
 

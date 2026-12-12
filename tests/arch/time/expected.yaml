@@ -1,5 +1,4 @@
 # tests/arch/time/expected.yaml — `cfx_time`（cfxha 62）用例的签名流登记
-# （`m16-chipyard-023`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/time/time_oracle.py` 的
 # 现场派生（`spec/DADAO-12` / `contract-see`）；本文件的

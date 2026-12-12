@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""libc-test user-mode suite runner (TESTCASES-047t; static round first).
+"""libc-test user-mode suite runner (static round first).
 
-Drives the manifest-locked ``libc-test`` corpus (``TESTCASES-044t``) through the
+Drives the manifest-locked ``libc-test`` corpus (``) through the
 **user-mode** (``qemu-dadao``) flow, one link mode per invocation
 (``--link-mode static|dynamic``, no default: the two rounds are separate runs by
 design, static first).
@@ -48,7 +48,7 @@ Pipeline per case::
            <builtins archive> -dynamic-linker /lib/ld-musl-dadao.so.1
     qemu-dadao -L <guest-root> <case>.elf
 
-``-fPIC`` is a **dynamic-round compile flag only** (TESTCASES-049t /
+``-fPIC`` is a **dynamic-round compile flag only**
 candidate (2)): a user TU that takes the *address* of a libc.so data object
 (``environ``, ``signgam``, ``stdin``/``stdout``) otherwise needs an
 ``R_DADAO_COPY`` copy relocation, which lld refuses by design (contract-dynlink).  The image stays a non-PIE ``ET_EXEC`` (no ``-pie``);
@@ -66,11 +66,11 @@ the scripted base is rejected.
 Static link modality: <musl>/lib/libc.a`` is named explicitly. ``-L
 <musl>/lib -lc`` would pick ``libc.so`` from the same directory (no
 ``PT_INTERP``, ``PT_DYNAMIC`` present) and ``qemu-user`` then segfaults --
-same finding as TESTCASES-046t / QEMU-062t.
+same finding as.
 
-TESTCASES-050t item 3: the static line also carries the compiler-rt builtins
+ item 3: the static line also carries the compiler-rt builtins
 archive that clang's own driver would use (``clang -target
-dadao-unknown-elf -print-libgcc-file-name``, installed by INFRA-088t), inside
+dadao-unknown-elf -print-libgcc-file-name``, installed), inside
 the same ``--start-group`` as ``libc.a``: ``functional/tgmath`` emits
 ``__muldc3``/``__divdc3`` complex-arithmetic helpers that neither musl nor the
 program provides.  Both link lines carry that archive: with ``long double`` =
@@ -127,8 +127,8 @@ Classification (counted live, never hard-coded)
 * ``blocked``     a build/run gap prevents the case from reaching its own
                   verdict: compile/link failure, missing symbol, unloadable
                   image, host-signal kill of qemu, timeout, or a declared
-                  **library capability gap** (``GAP_SIGNATURES``).  The
-                  pre-INFRA-095t blanket rule "thread-dependent case => no
+                  **library capability gap** (``GAP_SIGNATURES``).  The old
+                  blanket rule "thread-dependent case => no
                   ``__clone`` => blocked" is gone: thread cases are
                   judged on their actual result, and the ``__clone`` signature
                   survives only as a precise regression check.
@@ -167,9 +167,9 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import paths as _paths  # noqa: E402
 import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402
-import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
-import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared harness cache)
+import proc_reap # noqa: E402 (reap qemu on external signals)
+import gem5_se_engine # noqa: E402 (second engine, driver layer)
+import suite_build_cache # noqa: E402 (shared harness cache)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -183,14 +183,14 @@ DEFAULT_TIMEOUT = 60
 DEFAULT_GEM5_TIMEOUT = 120
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
 
-# qemu-user guest address-space reservation (TESTCASES-068t).
+# qemu-user guest address-space reservation.
 # Without ``-R`` qemu-user places guest memory into the *host* address space,
 # so a case that fills its own VA -- ``setenv-oom`` / ``pthread_create-oom``
 # call setrlimit(RLIMIT_AS) and then allocate until ENOMEM -- exhausts the host,
 # qemu's own ``g_malloc`` fails and the process dies on a host SIGTRAP before
 # the case reaches a verdict.  ``-R 4G`` reserves 4 GiB of guest VA, so guest
 # exhaustion stays inside the reservation and the case reports its own t_status
-# (limit shape measured by QEMU-075t, both link modes).
+# (limit shape measured by, both link modes).
 DEFAULT_RESERVED_VA = "4G"
 RESERVED_VA_NONE = "none"
 RESERVED_VA_RE = re.compile(r"^[1-9][0-9]*[KMGTP]?$", re.IGNORECASE)
@@ -233,7 +233,7 @@ PER_CASE_CFLAGS = {
     "musl/pleval.c": ("-w", "-Wno-error=parentheses"),
 }
 
-# Dynamic round only (TESTCASES-049t, candidate (2)): the user TU is
+# Dynamic round only (candidate (2)): the user TU is
 # compiled position-independent.  Without it a data reference such as
 # ``environ`` (functional/env), ``signgam`` (math/lgamma*) or ``stdin``/
 # ``stdout`` (regression/fflush-exit, fgetwc-buffering, rewind-clear-error,
@@ -250,7 +250,7 @@ DYNAMIC_USER_CFLAGS = ("-fPIC",)
 EXPECTED_GUEST_EXIT = 0
 
 # ---------------------------------------------------------------------------
-# known-fail admission: a per-case evidence table (INFRA-087t).
+# known-fail admission: a per-case evidence table.
 #
 # The rule stays "no unattributed known-fail" ; it is no longer
 # hard-bound to a single issue.  Each admitted cause names the evidence that
@@ -268,7 +268,7 @@ EXPECTED_GUEST_EXIT = 0
 #            as a byte-granular bump allocator, so an 8-byte store can be
 #            4 mod 8 and the target raises MALIGN.  qemu-user dies on host
 #            SIGBUS before the verdict (blocked); gem5 SE delivers the guest
-#            SIGBUS/BUS_ADRALN (m21-gem5-013), which is a *guest* signal death.
+# SIGBUS/BUS_ADRALN, which is a *guest* signal death.
 # ---------------------------------------------------------------------------
 ISS246_ID = "compile-time TLS gap"
 ISS246_PATTERNS = (
@@ -293,7 +293,7 @@ ISS251_DIAGNOSTIC = '"%s": for "683078400"'
 # an 8-byte store can be 4 mod 8 and the target raises MALIGN.  qemu-user's
 # alignment check raises SIGBUS on the *host* (the case never reaches its
 # verdict, ``blocked``); gem5 SE delivers the fault to the *guest* as
-# SIGBUS/BUS_ADRALN (m21-gem5-013), whose default action terminates the guest
+# SIGBUS/BUS_ADRALN, whose default action terminates the guest
 # with the Linux status 128+7 (``fail`` before this basis is applied).  Both
 # engine observations, plus the corpus property, are the admitted evidence --
 # never a blanket "any signal" rule.
@@ -323,7 +323,7 @@ KNOWN_FAIL_BASES = {
                 "(8-byte store can be 4 mod 8)"),
 }
 
-# m20-testcases-072: two gem5 SE blocked rows that are *engine* gaps, not
+# two gem5 SE blocked rows that are *engine* gaps, not
 # corpus failures.  The corpus cases pass under qemu-user; the gem5 SE syscall
 # table has no implementation for the service they reach, so the guest stops
 # before its own ``t_status`` verdict.  Declared here with the live evidence
@@ -337,14 +337,14 @@ GEM5_SE_SYSCALL_CASES = {
 GEM5_SE_SYSCALL_RE = re.compile(
     r"DADAO SE: syscall (\d+) \((\w+)\) not implemented")
 
-# m20-testcases-072: ``api/main`` is the corpus' POSIX type-conformance
+# ``api/main`` is the corpus' POSIX type-conformance
 # executable.  It no longer compiles because the DADAO port deliberately
-# deviates from POSIX here (m20-infra-028 D01/D02): ``ucontext_t.uc_mcontext``
+# deviates from POSIX here (D01/D02): ``ucontext_t.uc_mcontext``
 # is the kernel-shaped ``struct sigcontext`` (2080 B) while ``mcontext_t``
 # remains the 2048 B register image, so libc-test's ``F(mcontext_t,
 # uc_mcontext)`` cannot type-check.  Not a toolchain/corpus bug and not
 # fixable by a local patch: the conflict is the documented ABI.
-ABI_UCONTEXT_ID = "ucontext.uc_mcontext ABI deviation (m20-infra-028)"
+ABI_UCONTEXT_ID = "ucontext.uc_mcontext ABI deviation"
 ABI_UCONTEXT_CASE = "api/main"
 ABI_UCONTEXT_DIAGNOSTIC = "incompatible pointer types initializing 'mcontext_t *'"
 ABI_UCONTEXT_HEADER = os.path.join("arch", "dadao", "bits", "signal.h")
@@ -362,26 +362,26 @@ TLS_RE = re.compile(r"__thread|_Thread_local|\bthread_local\b")
 # `blocked` with the pointer below -- never as `pass`, never as `known-fail`.
 # These are precise signatures on purpose: there is no blanket
 # "this case uses threads" demotion any more -- that belonged to the
-# pre-INFRA-095t single-thread port and hid the real root cause of every
+# earlier single-thread port and hid the real root cause of every
 # failing thread case once `__clone` existed.
 GAP_SIGNATURES = (
-    # Regression check for the pre-INFRA-095t state: should the arch __clone
+    # Regression check for the earlier single-thread state: should the arch __clone
     # ever disappear (generic src/thread/clone.c traps), pthread_create
     # translates the failure to EAGAIN and the case cannot reach a verdict.
     (re.compile(r"pthread_create\(.*failed: Resource temporarily unavailable"),
      "pthread_create -> EAGAIN: musl port has no __clone "
-     "(src/thread/clone.c; src/thread/dadao/clone.s missing; INFRA-082t "
-     "single-thread boundary; regression check after INFRA-095t)"),
+     "(src/thread/clone.c; src/thread/dadao/clone.s missing; "
+     "single-thread boundary)"),
     (re.compile(r"thrd_create\(.*failed: Resource temporarily unavailable"),
      "thrd_create -> EAGAIN: musl port has no __clone "
-     "(INFRA-082t boundary; regression check after INFRA-095t)"),
+     "(__clone boundary)"),
     (re.compile(r"posix_spawnp?\(.*(?:failed, got 38|errno = 38)"),
      "posix_spawn -> ENOSYS: musl's posix_spawn calls __clone() "
      "(src/process/posix_spawn.c:198), which the port answers -ENOSYS "
-     "(src/thread/clone.c; INFRA-082t boundary; regression check)"),
+     "(src/thread/clone.c; __clone boundary)"),
     (re.compile(r"popen\(.*failed \(errno = 38\)"),
      "popen -> ENOSYS: musl's popen uses posix_spawn -> __clone(), answered "
-     "-ENOSYS by the port (src/thread/clone.c; INFRA-082t; regression check)"),
+     "-ENOSYS by the port (src/thread/clone.c; __clone boundary)"),
 )
 
 # Root-cause notes for non-pass cases (documentation only -- they never change
@@ -424,7 +424,7 @@ CASE_NOTES = {
         "/* Glibc */ heading).  musl is kept as upstream; the corpus is "
         "read-only (patchless).",
     "functional/tgmath":
-        "root cause (TESTCASES-047t static round, fixed by TESTCASES-050t): "
+        "root cause: "
         "the static link line carried no compiler-rt builtins, so __muldc3 "
         "(complex multiply helper) was undefined.  The static line now links "
         "``clang -print-libgcc-file-name``'s archive inside the same "
@@ -443,7 +443,7 @@ CASE_NOTES = {
         "so an 8-byte block can land 4 mod 8; DADAO requires natural alignment "
         "for an 8-byte access (contracts/legality_rules.yaml MALIGN).  "
         "qemu-user's alignment check dies on host SIGBUS before the verdict; "
-        "gem5 SE delivers the fault to the guest as SIGBUS 7 (m21-gem5-013), "
+        "gem5 SE delivers the fault to the guest as SIGBUS 7, "
         "which terminates it before the case's own t_status.",
     "regression/setenv-oom":
         "root cause: the case sets "
@@ -482,8 +482,8 @@ STRUCTURAL_EXCLUSIONS = {
         "dynamic loader.  The dynamic round builds its DSO helper and runs it.",
 }
 
-# Dynamic-round reasons for the same four entries (empty since LLVM-117t): the
-# entries above are *ordinary* dynamic-round cases now.  LLVM-117t landed the
+# Dynamic-round reasons for the same four entries (empty since): the
+# entries above are *ordinary* dynamic-round cases now. landed the
 # dynamic TLS support they need (global-dynamic __tls_get_addr calls + the
 # R_DADAO_TLS_DTPMOD/DTPREL slots) and the driver builds their per-case DSO
 # helpers (HELPER_DSOS).  The table is kept (empty) as the documented place for
@@ -502,7 +502,7 @@ EXTRA_CASE_SOURCES = {
 }
 
 # Per-case DSO helpers, exactly as upstream's <case>.mk declares them
-# (LLVM-117t).  Only the dynamic round builds them: the static round has no
+#. Only the dynamic round builds them: the static round has no
 # dynamic loader, so every case in this table stays structurally excluded there
 # (STRUCTURAL_EXCLUSIONS) and the TU is linked as a plain object instead where
 # upstream does that (`functional/tls_align` -> EXTRA_CASE_SOURCES above).
@@ -572,7 +572,7 @@ API_TU_GAPS = {
 # range would claim CFX6..CFX14/CFX16..CFX31/CFX34..CFX60 faults the ISA
 # cannot deliver -- and 0x8D (cfxHA 13, reserved) is also the Linux
 # 128+SIGPIPE status the SE engines use for an uncaught guest signal
-# (ISS-m21-008 / m21-testcases-003).  Signal deaths are recognised from
+# (ISS-m21-008). Signal deaths are recognised from
 # the simulator log first (see ``guest_signal_death``), so a real CFX
 # status still keeps its name.
 _OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
@@ -780,7 +780,7 @@ def iss251_evidence(case, musl_root: str):
 def iss255_guest_sigbus(case):
     """True when gem5 SE ended the guest with the MALIGN SIGBUS (7).
 
-    m21-gem5-013 makes the SE platform deliver a misaligned data access to
+     makes the SE platform deliver a misaligned data access to
     the guest as SIGBUS/BUS_ADRALN (the kernel's MALIGN mapping) instead of
     aborting the simulator host.  The guest's default action terminates it
     with the Linux/QEMU status ``128+7`` and the simulator log names the
@@ -800,8 +800,7 @@ def iss255_evidence(case, musl_root: str):
     1. the case is exactly ``regression/flockfile-list``;
     2. the run died on the alignment fault before the corpus verdict --
        qemu-user's alignment check raises host SIGBUS (7); gem5 SE either
-       aborts the host without a guest status (``non-guest simulation end``,
-       m20-testcases-072) or, since m21-gem5-013, delivers the fault to the
+       aborts the host without a guest status (``non-guest simulation end``) or, since the guest-signal change, delivers the fault to the
        guest as SIGBUS (7) and the guest's default action terminates it;
     3. the corpus source carries the byte-granular interpose allocator: a bump
        pointer over ``static unsigned char buf[1<<20]`` with no rounding to the
@@ -882,7 +881,7 @@ def abi_ucontext_evidence(case, musl_root: str):
     Facts: the case is ``api/main``, the first diagnostic is the
     ``mcontext_t *`` / ``struct sigcontext *`` type conflict, and the live
     musl header really declares ``uc_mcontext`` as ``struct sigcontext``
-    (m20-infra-028 D01/D02).  That is the documented deviation, not a
+    (D01/D02). That is the documented deviation, not a
     toolchain or corpus bug.
     """
     if case.cid != ABI_UCONTEXT_CASE:
@@ -900,7 +899,7 @@ def abi_ucontext_evidence(case, musl_root: str):
     return True, (f"musl {ABI_UCONTEXT_HEADER} declares "
                   f"'{ABI_UCONTEXT_DECL}' while libc-test's api/signal.c "
                   f"conformance check assigns it to 'mcontext_t *' "
-                  f"(m20-infra-028 kernel-shaped ucontext; deliberate ABI "
+                  f"(kernel-shaped ucontext; deliberate ABI "
                   f"deviation, not a build bug)")
 
 
@@ -915,10 +914,10 @@ def attribute_known_fail_bases(case, musl_root: str):
     ``ISS255_ID`` admits both a **blocked** and a **fail** row: qemu-user
     dies on host SIGBUS before ``regression/flockfile-list`` can report a
     verdict (blocked), while gem5 SE delivers the same alignment fault to the
-    guest as SIGBUS 7 after m21-gem5-013 (a guest signal death, i.e. fail).
+    guest as SIGBUS 7 after (a guest signal death, i.e. fail).
     In both cases the traceability requirement is met by the basis itself
     (exact case + termination on the alignment fault + corpus allocator).
-    ``m20-testcases-072`` adds two more blocked bases of the same shape: the
+    `` adds two more blocked bases of the same shape: the
     gem5 SE syscall-table gap and the documented ``ucontext`` ABI deviation
     behind ``api/main``'s compile error.  Every other blocked row stays blocked.
     """
@@ -971,7 +970,7 @@ class Case:
         self.notes = []
         self.known_fail_basis = ""           #/, else ""
         self.known_fail_evidence = ""        # live evidence for that basis
-        # GEM5-021t: engine that produced this observation and, for gem5 SE,
+        # engine that produced this observation and, for gem5 SE,
         # the capability gap that stopped a BLOCKED case (None when the guest
         # really reached its own verdict).
         self.engine = ""
@@ -1009,7 +1008,7 @@ def discover(src_root: str, dynamic: bool = False):
 
     ``dynamic`` drops the entries that the dynamic round can now build: their
     STRUCTURAL_EXCLUSION reason is precisely "a static image has no dynamic
-    loader", which does not hold there (LLVM-117t landed the dynamic TLS the
+    loader", which does not hold there (landed the dynamic TLS the
     DSO helpers need and HELPER_DSOS builds them).  The static round keeps
     every entry, so its command line and verdicts are unchanged.
     """
@@ -1149,7 +1148,7 @@ def build_common_lib(cfg, work_dir):
     src_common = os.path.join(cfg["src"], "src", "common")
     outdir = os.path.join(work_dir, "common")
     # No rmtree: the caller points ``work_dir`` at a private temp dir (cache
-    # build) or the cache entry itself is never rebuilt in place (m20-infra-050).
+    # build) or the cache entry itself is never rebuilt in place.
     os.makedirs(outdir, exist_ok=True)
     objs = []
     for path in sorted(glob.glob(os.path.join(src_common, "*.c"))):
@@ -1191,7 +1190,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         incs += ["-I", api_inc]
     incs += ["-I", os.path.join(cfg["src"], "src", "common")]
     extra = list(API_CFLAGS) if case.cid.startswith("api/") else []
-    # Dynamic-round-only PIC compile (TESTCASES-049t); static stays as before.
+    # Dynamic-round-only PIC compile; static stays as before.
     mode_cflags = list(DYNAMIC_USER_CFLAGS) if cfg["mode"] == "dynamic" else []
 
     objs = []
@@ -1235,7 +1234,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
                 return case
         objs.append(obj)
 
-    # Per-case DSO helpers (LLVM-117t): upstream's .mk builds these as shared
+    # Per-case DSO helpers: upstream's.mk builds these as shared
     # objects for the dynamic round.  They are compiled with the same user
     # include set and -fPIC, and linked with the same lld.  A helper that fails
     # to build blocks the case (never a silent exclusion).
@@ -1278,7 +1277,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         # libc.a and the compiler-rt builtins reference each other (libc's
         # long-double helpers call builtins, and tgmath's complex arithmetic
         # emits __muldc3/__divdc3), so they are one lld --start-group.
-        # TESTCASES-050t item 3.
+        # item 3.
         link = ([cfg["ldlld"], "-o", elf] + common
                 + ["--start-group", cfg["libc"], cfg["builtins"],
                    "--end-group"])
@@ -1288,9 +1287,9 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
         # (src/common/mtest.c) emit TF libcalls, and libc.so hides its own
         # compiler-rt members (--exclude-libs=ALL, upstream musl policy) --
         # they cannot resolve user references.  In a normal build the driver
-        # links builtins itself (INFRA-088t); this driver calls ld.lld
+        # links builtins itself; this driver calls ld.lld
         # directly, so it appends the archive explicitly (same archive as the
-        # static line, TESTCASES-050t item 3).
+        # static line, item 3).
         linked_dso = (os.path.join(outdir, DYNAMIC_LINK_DSOS[case.cid])
                       if case.cid in DYNAMIC_LINK_DSOS else None)
         link = ([cfg["ldlld"], "-o", elf] + common
@@ -1342,7 +1341,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
     # cwd exactly as on the qemu/static paths.
     run_cwd = outdir if (cfg["mode"] == "dynamic" and helper_paths) else None
 
-    # GEM5-021t: the engine is a driver-level choice; the corpus, the build
+    # the engine is a driver-level choice; the corpus, the build
     # line and the expected exit value are unchanged.  gem5 SE runs the same
     # image through `configs/dadao/se.py --binary`.
     if cfg["engine"] == "gem5-se":
@@ -1358,7 +1357,7 @@ def build_and_run(case, cfg, work_dir, api_inc=None):
     case.run_cmd = cmd
     started = time.monotonic()
     rc, stdout, stderr, timed = run(cmd, timeout=cfg["timeout"], cwd=run_cwd)
-    # m20-infra-060: the per-case artifact must carry the same wall clock the
+    # the per-case artifact must carry the same wall clock the
     # gem5 path reports; without this every qemu-user libc row was wall_s=0.0.
     case.seconds = round(time.monotonic() - started, 3)
     case.stdout = stdout
@@ -1462,8 +1461,8 @@ def attribute_guest_exit(case, rc, stdout, stderr):
 #: fork children alive at once while it waits for the last RT signal, and the
 #: SE atomic default of 64 thread contexts turns the 65th fork(2) into EAGAIN
 #: (ISS-m20-380).  ``pthread_cond-smasher`` starts its worker threads at phase
-#: 0 and blocks forever when timing has only one ThreadContext (m20-testcases-
-#: 065: default timing --num-threads=1, 64 makes it pass); declaring it here
+#: 0 and blocks forever when timing has only one ThreadContext (default
+#: timing --num-threads=1, 64 makes it pass); declaring it here
 #: keeps the blast radius to this case instead of widening every timing run.
 GEM5_SE_SIM_ARGS = {
     "regression/raise-race": ("--num-threads", "128"),
@@ -1472,16 +1471,16 @@ GEM5_SE_SIM_ARGS = {
 
 
 def run_gem5_se_case(case, cfg, outdir, run_cwd=None):
-    """Run one libc-test ELF on gem5 SE and classify it (GEM5-021t).
+    """Run one libc-test ELF on gem5 SE and classify it.
 
     A platform gap (loader/ELF gate, unimplemented syscall, timeout, non-guest
     simulation end) is ``blocked`` with its evidence -- never a ``pass`` and
     never a ``fail`` of the case's own verdict.  A real guest exit is judged by
     the same ``t_status`` oracle as the QEMU round.  A dynamic round hands the
-    loader the guest root (``--interp-dir`` + ``--redirect``; GEM5-027t).
+    loader the guest root (``--interp-dir`` + ``--redirect``).
     """
     case.engine = "gem5-se"
-    # m20-testcases-069: static runs need the /bin redirect too (the corpus
+    # static runs need the /bin redirect too (the corpus
     # execve()s /bin/sh|/bin/echo); dynamic adds the interpreter and /lib.
     loader = (gem5_se_engine.loader_args(cfg["guest_root"])
               if cfg["mode"] == "dynamic"
@@ -1502,7 +1501,7 @@ def run_gem5_se_case(case, cfg, outdir, run_cwd=None):
     if res["status"] == "BLOCKED":
         case.klass = "blocked"
         case.reason = res["reason"]
-        # m20-testcases-072: keep the platform's own reason when the process
+        # keep the platform's own reason when the process
         # produced no diagnostic text, so a registered basis can re-check it
         # (ISS255 now also covers gem5's `non-guest simulation end`, which has
         # no stdout/stderr line of its own; the same for the SE syscall fatal,
@@ -1520,8 +1519,8 @@ def attribute_port_gaps(case, mode):
     Documentation only: the note tables below, plus the precise
     ``GAP_SIGNATURES`` rule that ``classify_case`` already applied.  A `pass`
     and an attributed `known-fail` are never touched, and a `fail` is never
-    demoted -- the pre-INFRA-095t ``uses_thread -> blocked`` fallback was
-    removed by TESTCASES-052t-rerun: threads exist since the musl
+    demoted -- the old ``uses_thread -> blocked`` fallback was
+    removed by the rerun: threads exist since the musl
     ``__clone`` landed, so a failing thread case is a real failure, not a case
     that "cannot reach its verdict".  Demoting it would hide the root cause
     behind a stale "no __clone" sentence.
@@ -1529,7 +1528,7 @@ def attribute_port_gaps(case, mode):
     A ``pass`` carries no note at all: these tables document why a case did
     *not* pass.  Appending unconditionally was how's stale
     ``functional/setjmp`` sentence ("sigsetjmp is not implemented") kept
-    printing after INFRA-089t made that case pass.
+    printing after made that case pass.
     """
     if case.klass == "pass":
         return
@@ -1541,7 +1540,7 @@ def attribute_port_gaps(case, mode):
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="libc-test user-mode suite (TESTCASES-047t)")
+        description="libc-test user-mode suite")
     ap.add_argument("--link-mode", choices=("static", "dynamic"),
                     required=False,
                     help="exactly one link mode per invocation (no default)")
@@ -1568,7 +1567,7 @@ def main() -> int:
                          "run (longrace scheduling)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
                     help="run engine: qemu-user (default) or gem5 syscall "
-                         "emulation (GEM5-021t; static ET_EXEC, or a dynamic "
+                         "emulation (static ET_EXEC, or a dynamic "
                          "ET_EXEC+PT_INTERP run through the guest root).  The "
                          "corpus, build line and expected value do not change")
     ap.add_argument("--gem5", default=None,
@@ -1589,7 +1588,7 @@ def main() -> int:
                          "relative paths "
                          "resolve against the caller's CWD).  The driver also "
                          "creates <work-dir>/<UTC>-libc-test-user-<mode>/ with "
-                         "run.json/run.log/meta.json (INFRA-093t)")
+                         "run.json/run.log/meta.json")
     ap.add_argument("--report-out", default=None,
                     help="human-readable report (default: same path as "
                          "--json-out with a .log extension)")
@@ -1625,7 +1624,7 @@ def main() -> int:
     if not args.json_out:
         sys.stderr.write("ERROR: --json-out is required for a run\n")
         return 2
-    # TESTCASES-085t: reap children when an external signal kills the runner
+    # reap children when an external signal kills the runner
     # (must precede any spawn).
     proc_reap.install()
     jobs = args.jobs
@@ -1711,9 +1710,9 @@ def main() -> int:
         if not os.path.isfile(os.path.join(musl, "lib", "libc.a")):
             raise SetupError("static musl libc.a missing (build-musl)")
 
-        # compiler-rt builtins for BOTH link lines (TESTCASES-050t item 3,
+        # compiler-rt builtins for BOTH link lines (item 3,
         # binary128): the archive clang's own driver would use,
-        # queried rather than guessed (INFRA-088t installs it).  The static
+        # queried rather than guessed (installs it). The static
         # round groups it with libc.a so tgmath's __muldc3/__divdc3 resolve;
         # with `long double` = binary128 the harness (src/common/mtest.c) and
         # user TUs emit TF libcalls, and libc.so hides its own compiler-rt
@@ -1736,7 +1735,7 @@ def main() -> int:
                    cfg["libc"]], label="run_libc_test_user_suite")
 
         os.makedirs(work_dir, exist_ok=True)
-        # m20-infra-050: the harness (libtest.a + generated options.h) is built
+        # the harness (libtest.a + generated options.h) is built
         # once per (source manifest, compiler, options) on the node and reused
         # read-only by every per-case item; concurrent misses serialise on a
         # flock inside suite_build_cache.  The generated api include dir rides
@@ -1783,7 +1782,7 @@ def main() -> int:
         if not cases:
             raise SetupError(f"no cases discovered under {src_root}")
 
-        # m20-testcases-069: the SE guest root carries DADAO /bin tools in
+        # the SE guest root carries DADAO /bin tools in
         # both link modes -- the corpus execve()s /bin/sh and /bin/echo, and
         # gem5 SE cannot load the host's x86 binaries those names resolve to.
         guest_root = os.path.join(work_dir, mode, "root")
@@ -1804,7 +1803,7 @@ def main() -> int:
         sys.stderr.write(f"ERROR: {exc}\n")
         return 2
 
-    # INFRA-093t: one directory per invocation; never a shared fixed path.
+    # one directory per invocation; never a shared fixed path.
     run_dir = _run_artifacts.create_run_dir(work_dir, "libc-test-user", mode)
 
     lines = []

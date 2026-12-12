@@ -1,4 +1,4 @@
-@@ m5_perm_unimpl_cfxreg.S — M5 L3 execution vector: unimplemented cfx => CFXREG (TESTCASES-033t).
+@@ m5_perm_unimpl_cfxreg.S — M5 L3 execution vector: unimplemented cfx => CFXREG.
 @@
 @@ Capability / permission counter-example: accessing an allocated-but-unimplemented
 @@ core function extension must fail with CFXREG (not ILLI). contract-see.md:
@@ -9,7 +9,6 @@
 @@ CFXREG.  The fault is delivered to the current-mode monitor (cfx_hmon),
 @@ recorded in the profile fault-record slot, and the vector resumes after the
 @@ faulting instruction; it reads the recorded cause from that slot
-@@ (TESTCASES-092t).
 @@
 @@ Expected: cause = CFXREG (0x4); host $? = 0x22 (SYS_EXIT pass token).
 

@@ -1,7 +1,7 @@
 # tests/data/cost-model.yaml -- S1 measured single-case cost table + applicability
 #
 # Produced/refreshed by `tools/testcases/s1_measure.py` from live runs.  The
-# numbers below are the medians recorded by `m20-infra-014` (2026-11-30,
+# numbers below are the medians recorded by `cost-baseline` (2026-11-30,
 # tao-clab, 48 jobs, inst corpus 274 images / arch corpus 45 cases); the
 # provenance block is rewritten by the measurement driver, never hand-edited.
 #
@@ -11,7 +11,7 @@
 # main machine; L3 scales by the weighted-LPT host weight.
 schema: cost-model/1
 provenance:
-  source: m20-infra-014
+  source: cost-baseline
   measured_on: tao-clab
   jobs: 48
   date: 2026-11-30
@@ -51,14 +51,14 @@ applicability:
      reason: "WumingTinyConfig has the inst corpus load geometry"}
   - {corpus: inst, engine: chipyard, variant: vast, applies: false,
      reason: "Vast harness rejects the image at +loadmem (e_entry is not a fixed entry of this machine)",
-     basis: "m20-infra-014 measured; tests/arch corpus is Vast-only"}
+     basis: "cost-baseline measured; tests/arch corpus is Vast-only"}
   - {corpus: arch, engine: qemu, variant: system, applies: true,
      reason: "arch cases are machine=vast / platforms=system; qemu-system kaiwu-vast"}
   - {corpus: arch, engine: qemu, variant: user, applies: false,
      reason: "arch cases are bare-metal Vast images; user mode is not a carrier",
      basis: "tests/arch.yaml: platforms=[system]"}
   - {corpus: arch, engine: gem5, variant: fs-atomic, applies: true,
-     reason: "gem5 FS driver carrier via qemu_gem5_shim (m16-testcases-010)"}
+     reason: "gem5 FS driver carrier via qemu_gem5_shim (qemu-gem5-shim)"}
   - {corpus: arch, engine: gem5, variant: fs-timing, applies: true,
      reason: "same carrier, --cpu-type timing"}
   - {corpus: arch, engine: gem5, variant: se-atomic, applies: false,
@@ -67,7 +67,7 @@ applicability:
      reason: "same as se-atomic", basis: "tests/arch/common/platform.py"}
   - {corpus: arch, engine: chipyard, variant: tiny, applies: false,
      reason: "Tiny harness rejects the arch image at +loadmem (fixed-entry geometry mismatch)",
-     basis: "m20-infra-014 measured; tests/inst corpus is Tiny-only"}
+     basis: "cost-baseline measured; tests/inst corpus is Tiny-only"}
   - {corpus: arch, engine: chipyard, variant: vast, applies: true,
      reason: "WumingVastConfig is the arch corpus carrier"}
 

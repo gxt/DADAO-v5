@@ -1,5 +1,5 @@
-/* tests_freestanding_tiny.lds — Kaiwu-Tiny contract application ELF (m13-qemu-002;
- * M19 Tiny geometry m19-testcases-002).
+/* tests_freestanding_tiny.lds — Kaiwu-Tiny contract application ELF
+ * M19 Tiny geometry ).
  *
  * Spec: spec/Kaiwu"装载语义 — Kaiwu-Tiny" (0.4.7-rc): the crt is linked
  * together with the test program, the whole application lives in SRAM, and the
@@ -24,7 +24,7 @@
  * its consumers — static-musl smoke, picolibc smoke, ELF e2e — were verified
  * against this script.)
  *
- * Dynamic heap (m19-testcases-018, user ruling 2026-12-04 = plan B):
+ * Dynamic heap (user ruling = B):
  *   __heap_start  = __end                    (grows up from the image tail)
  *   STACK_BASE    = MAIN_SRAM_BASE + 0x39000 (24 KiB stack: 0x39000..0x3F000)
  *   GUARD         = MAIN_SRAM_BASE + 0x38000 (4 KiB unmapped-at-runtime hole)

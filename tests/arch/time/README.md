@@ -57,7 +57,7 @@ python3 tests/arch/time/check_time_rtl.py --only arch-time-001 --mode smon
 **注意**：`TCASE`/`TMODE` 是 `llvm-mc` 的 `--defsym`（**汇编期**）；传给 `ld.lld`
 的 `--defsym` 对本探针无效（`.if` 已在汇编期求值）。
 
-## 板级（`board_cfx_run.py`，`m22-testcases-004`）
+## 板级（`board_cfx_run.py`）
 
 两条 case 都登记在 `tests/unit/host/board_cfx_run.py` 的 `REGISTRY["time"]`，
 用**同一份** `time_rtl.S`（`--defsym TBOARD=1`）在 `fire`（Kaiwu-Vast FPGA）上跑：

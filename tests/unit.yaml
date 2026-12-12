@@ -9,7 +9,7 @@
 #              代表集——lit 全量档 MC-gen、M6 执行向量（手工）、gem5 FS 用例）
 #   requires   依赖项列表（可为空）：toolchain / qemu / lli / picolibc / gem5-fs
 #
-# 门控：make check-tests-index（L1，静态）；`TESTCASES-074t` 首次填入实际 case。
+# 门控：make check-tests-index（L1，静态）； 首次填入实际 case。
 # 本清单逐文件一条（lit MC/CodeGen 用例、codegen 程序、ir-lli 清单、picolibc 套件入口）；
 # 条数由 `check-tests-index` 现场统计。
 - id: unit-llvm-001

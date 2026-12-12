@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/time/time_oracle.py` — `cfx_time`（cfxha 62）arch 用例的**唯一**
-期望值来源（`m16-chipyard-023`）。
+期望值来源。
 
 两条 case 共用本文件，三个平台（QEMU / gem5 / RTL）共用同一份槽序与期望：
 

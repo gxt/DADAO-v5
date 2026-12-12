@@ -1,8 +1,8 @@
 # tests/arch/ptw/rtl-coverage.yaml — cfx4 的 RTL（chipyard `WumingVastConfig`）
-# 覆盖清单（`m16-chipyard-018`）
+# 覆盖清单
 #
-# 目的：把 `m16-testcases-010` 的 14 条、`m20-testcases-022` 的 6 条与
-# `m20-testcases-024` 的 2 条 `arch-ptw-*` 与 RTL 承载**机械**对起来，
+# 目的：把 14 条、6 条与
+# 2 条 `arch-ptw-*` 与 RTL 承载**机械**对起来，
 # 让「没跑」不能冒充「通过」。每条的 `status`：
 #
 #   signature  RTL 产出与 QEMU/gem5 同一组签名槽（逐槽比较；登记差异见
@@ -81,14 +81,14 @@ cases:
   arch-ptw-013:
     status: signature
     rtl_case: 13
-    note: "cfx 空间旁路：PTE 全零时 cfx_pmem SRAM 写/读回 + 保留 cfx ⇒ CFXMEM（3 槽与 QEMU/gem5 相同；`m16-chipyard-022` 补齐 SRAM 窗口后由 `m16-testcases-019` 从 gap 提升）"
+    note: "cfx 空间旁路：PTE 全零时 cfx_pmem SRAM 写/读回 + 保留 cfx ⇒ CFXMEM（3 槽与 QEMU/gem5 相同；SRAM 窗口后由从 gap 提升）"
 
   arch-ptw-015:
     status: guest
     rtl_case: 15
     note: "IP 在内存窗口页（VA[47:42]=0、ptw_enable=1）内的 ILLI（reserved cfxha 的 trap）⇒ cause_info = 触发指令的 32 位编码（非 0、非访存地址）+ cause_ip = 窗口内指令地址；同站点 reserved cfx 的普通 ld ⇒ CFXMEM、cause_info = 访存地址（对比面）"
 
-  # 超页 / 小页缺失（m20-testcases-022）：`ptw_sig.S` 的 PTW_CASE 16–21，
+  # 超页 / 小页缺失：`ptw_sig.S` 的 PTW_CASE 16–21，
   # 判据 = guest 内断言（cause = PTWFAULT + `cfx_ptw cg8 rc4` 恰好一位 + cause_info）。
   arch-ptw-016:
     status: guest

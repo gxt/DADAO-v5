@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_tiny_power_handshake -- m19-fpga-005 unit mock for the Tiny release handshake.
+"""check_tiny_power_handshake -- unit mock for the Tiny release handshake.
 
 Runs the *real* `firmware/tiny/cfx_power_tiny.S` + `cfx_hmon_tiny.S` firmware
 (the 8 KiB BootROM built by `firmware/build/build_tiny_bootrom.py`) on the

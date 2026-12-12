@@ -1,4 +1,4 @@
-@@ cfx15_xcut.S — `cfx_hart`（cfxha 15）异步**跨切面**探针（`m20-testcases-025`，S2）
+@@ cfx15_xcut.S — `cfx_hart`（cfxha 15）异步**跨切面**探针（S2）
 @@
 @@ 目的：补 `arch-hart-001/002` 的单源矩阵**之外**的三条跨切面语义
 @@ （`spec/DADAO-12`）：

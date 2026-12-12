@@ -7,12 +7,11 @@ scope。本文件只定义统一入口与 fail-closed 约定：
   * `qemu`：已实现。`kind: driver` 调 scope 内驱动（`--only/--qemu/--work-dir/
     --signature-out`），`kind: asm` 转调既有 `tools/testcases/arch/run_m5_e2e.py`
     （迁移期保持门控不变）。
-  * `gem5`：**已实现 driver 承载**（`m16-testcases-010`）。同一 scope 内驱动经
+  * `gem5`：**已实现 driver 承载**。同一 scope 内驱动经
     `tools/testcases/parity/qemu_gem5_shim.py` 跑（`-machine kaiwu-vast`、
     `--profile vast`；shim 支持 `cache-model=on` → `--caches`，当前 ptw 载体不依赖
     cache）；`kind: asm` 仍未接，显式抛 `PlatformError`（不静默跳过）。
-  * `chipyard`：**cfx4（`m16-chipyard-018`）、cfx62（`m16-chipyard-023`）、
-    cfx15（`m16-testcases-013`）与 cfx32（`m16-testcases-014`）已接**：
+  * `chipyard`：**cfx4/cfx62/cfx15/cfx32 已接**：
     `kind: driver` 且本
     cfx 目录有 `check_<cfx>_rtl.py` 时调 RTL 承载（`--only/--sim/--work-dir/
     --signature-out`）；驱动返回 77 = `rtl-coverage.yaml` 里登记的 `gap`
@@ -42,8 +41,8 @@ BACKENDS = ("qemu", "gem5", "chipyard")
 
 # fail-closed 开关：未实现的后端不得假绿。`--self-test` 会探测这两个开关，
 # 若被改成 True 而实际没有载体，自检必须失败（证据脚本的注入点）。
-# gem5 的 driver 承载由 `m16-testcases-010` 接入（qemu_gem5_shim）；asm 载体仍未接，
-# 由 `_run_gem5` 显式抛 PlatformError。RTL 由 `m16-chipyard-018` 接入（cfx4）。
+# gem5 的 driver 承载接入（qemu_gem5_shim）；asm 载体仍未接，
+# 由 `_run_gem5` 显式抛 PlatformError。RTL 接入（cfx4）。
 GEM5_IMPLEMENTED = True
 CHIPYARD_IMPLEMENTED = True
 GAP_RC = 77
@@ -71,13 +70,13 @@ def ensure_implemented(platform: str) -> None:
         if not GEM5_IMPLEMENTED:
             raise PlatformError(
                 "gem5: Vast arch 载体未实现（缺 Vast FS 用例与 cfx 探针；"
-                "m16-gem5-020 之后接入）。不得静默跳过或降级。")
+                "尚未接入）。不得静默跳过或降级。")
         return
     if platform == "chipyard":
         if not CHIPYARD_IMPLEMENTED:
             raise PlatformError(
                 "chipyard: Vast arch 载体未实现（RTL cfx4 PTW/TLB 由 "
-                "m16-chipyard-018 接入；cfx5 只有阵列，由 m16-chipyard-016；"
+                "cfx4 PTW/TLB 已接入；cfx5 只有阵列；"
                 "cfx0/2 仍缺）。不得静默跳过或降级。")
         return
     raise PlatformError("未知载体 %r（允许 %s）" % (platform, list(BACKENDS)))
@@ -91,11 +90,11 @@ def self_test_fail_closed() -> list:
     problems = []
     if not implemented("gem5"):
         problems.append("gem5: GEM5_IMPLEMENTED=False，但 cfx4 driver 承载应由 "
-                        "qemu_gem5_shim 提供（m16-testcases-010）")
+                        "qemu_gem5_shim 提供")
     # chipyard：cfx4/cfx62 已接；没有 RTL 承载的 cfx 必须显式 PlatformError。
     if not implemented("chipyard"):
         problems.append("chipyard: CHIPYARD_IMPLEMENTED=False，但 cfx4 RTL 承载"
-                        "应由 check_ptw_rtl.py 提供（m16-chipyard-018）")
+                        "应由 check_ptw_rtl.py 提供")
     arch_root = str(Path(__file__).resolve().parents[1])
     ctx = type("Ctx", (), {"arch_root": arch_root})()
     for cid, cfx_dir in (("arch-ptw-002", "ptw"), ("arch-hart-001", "hart")):
@@ -290,12 +289,12 @@ def _gem5_env(ctx, case_id) -> dict:
 def _run_driver(case, ctx, platform, engine, extra_env=None) -> dict:
     """driver 型 case：调 scope 内驱动，产物与签名流按平台分目录。
 
-    运行模式（m16-testcases-015）：只有**声明了多个允许模式**的 driver 才收
+    运行模式：只有**声明了多个允许模式**的 driver 才收
     `--mode`，这样既有单模式驱动（如 ptw 的 `check_tlb.py`）的命令行不变；
     单模式用例仍按 `hmon` 语义运行。
 
-    env 载体（`m16-testcases-017`）另收三件，门槛 = **声明了 `cfx_access` 或
-    多模式**（`m16-chipyard-023`：单模式的 `arch-time-002` 也要做权限准备）：
+    env 载体另收三件，门槛 = **声明了 `cfx_access` 或
+    多模式**（单模式的 `arch-time-002` 也要做权限准备）：
       * `--cfx-access <cfxha,...>`：`modes.yaml` 的 `cfx_access` 声明，驱动据此
         逐 cfx 传 `--defsym ENV_CFX_ACCESS_<cfxha>=1` 给环境做权限准备；
       * `--bootrom <path>`：本驱动用显式 BootROM（`run_arch --bootrom`），保证
@@ -358,10 +357,10 @@ def _chipyard_short_stream(result) -> bool:
 
 
 def _run_chipyard(case, ctx) -> dict:
-    """RTL 承载：同一 case id、同一签名流契约（`m16-chipyard-018`）。
+    """RTL 承载：同一 case id、同一签名流契约。
 
     并发下 chipyard 偶发 rc==0 + 0/短签名流（`ISS-m20-005`；根因由
-    `m20-chipyard-014` 修）：这里只对该已知形态做至多 `SIG_RETRY_LIMIT` 次
+     修）：这里只对该已知形态做至多 `SIG_RETRY_LIMIT` 次
     重试，每次尝试落独立 `attempt_N/`（`run.log` + `signature.bin`），采用
     的那次再落回 `case_dir` 规范路径。
     """
@@ -394,7 +393,6 @@ def _run_chipyard(case, ctx) -> dict:
         # 运行模式（与 qemu/gem5 同一门槛）：只有**声明了多个允许模式**的 driver 才收
         # `--mode`，单模式 RTL 承载的命令行因此不变。cfx4 的 RTL 承载收 `--mode` 但
         # 只出 hmon（`DIV-09` ⇒ smon/umon 记 GAP），见 `check_ptw_rtl.py`
-        # （`m16-testcases-024`）。
         modes = case.get("modes") or ["hmon"]
         if len(modes) > 1:
             cmd += ["--mode", getattr(ctx, "mode", "hmon")]
@@ -555,7 +553,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     # whole group (ISS-465/ISS-m20-050).  The mechanism -- setsid, SIGTERM ->
     # kill-after -> SIGKILL, `/proc` survivor re-scan -- lives in
     # `tools/testcases/run_group.py`; a bare subprocess.run() timeout used to
-    # leave the chipyard binary alive after the gate moved on (m20-infra-018
+    # leave the chipyard binary alive after the gate moved on
     # measurement leaked power-001/002 for 40+ minutes).
     t0 = time.time()   # 本次调用的起点；承载 `run_*.json` 必须晚于它（复核 F1）
     res = run_group.run(cmd, timeout=ctx.timeout, log=log, env=env)

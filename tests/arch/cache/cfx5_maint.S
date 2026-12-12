@@ -1,4 +1,4 @@
-@@ cfx5_maint.S — `cfx_cache`（cfx5）**维护命令** RTL 探针（`m16-chipyard-017`）
+@@ cfx5_maint.S — `cfx_cache`（cfx5）**维护命令** RTL 探针
 @@
 @@ 目的：在 `WumingVastConfig` 上覆盖 `contract-cache` 的命令语义：
 @@ 操作（clean/invalidate/flush）、范围（all/PA 单行/PA 区间）、选择（I/D）、
@@ -11,7 +11,7 @@
 @@   * **取指端口**（D 侧写回/丢弃的真值）：把代码行经 D 路径改掉，再用
 @@     `I|invalidate` 丢掉 I 行后跳过去 —— 取指只能从内存重填，执行到的立即数
 @@     就是内存内容（D 侧 invalidate 未写回 ⇒ 旧值；clean/flush 已写回 ⇒ 新值）。
-@@     这与 `m16-chipyard-009` 的「写回时机以取指端口为独立观测量」同法；
+@@ 这与「写回时机以取指端口为独立观测量」同法；
 @@   * **缓存日志**（`WumingCache[dcache]` / `[icache]`）：miss/fill-done/cmd
 @@     事件由判据脚本逐条比对（flush 后必须重新缺失、invalidate 不得出现 wb）。
 @@

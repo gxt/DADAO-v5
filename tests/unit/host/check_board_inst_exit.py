@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_board_inst_exit -- m19-fpga-005 guest-runtime smoke on a real `tests/inst` image.
+"""check_board_inst_exit -- guest-runtime smoke on a real `tests/inst` image.
 
 Builds the same `tests/inst` source twice:
 

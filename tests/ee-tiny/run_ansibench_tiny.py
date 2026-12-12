@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""run_ansibench_tiny.py — ansibench 四件在 Kaiwu-Tiny 上的 picolibc 实际应用验证
-（m15-testcases-023）。
+"""run_ansibench_tiny.py — ansibench 四件在 Kaiwu-Tiny 上的 picolibc 实际应用验证。
 
 背景
 ----
@@ -45,17 +44,17 @@ Tiny 装载窗口 image_window（0x3_2000 = 200 KiB）」的四个基准作为 p
   的算法 CRC、dhrystone 的 should-be 行），**不跨平台比较秒值**、也不把短跑一律
   判 PASS。功能判据之外的计时数字只记录。
 
-clock 口径（已由 m15-infra-010 闭合）
+clock 口径（已由闭合）
 -----------------------------------------------------------------
 picolibc 的 ``clock`` 经 ``times`` 返回 SYS_ELAPSED 的 tick；``times``
-现在按 ``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放（m15-infra-010），所以
+现在按 ``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放，所以
 ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday`` 一致。修前它曾大 1000×
 （当时基线日志 raw≈94.7 s vs wall≈0.095 s，仅作历史对照，不作断言）。
 
 * clock 一致性的**判定**由 picolibc 驱动
   ``tests/ee-tiny/run_picolibc_clock_probe.py`` 承担（同一段忙等里比较
   ``clock/CLOCKS_PER_SEC`` 与 ``gettimeofday``，要求 ≤5%）。本驱动
-  不做该比较（``m16-testcases-011``：探针与 ansibench 四件无依赖）；
+  不做该比较（探针与 ansibench 四件无依赖）；
 * 基准自身依赖 clock 的输出（CoreMark iterations/sec、Dhrystone 速率、
   Linpack 的 Time(s)/KFLOPS、Whetstone Duration）**只记录、不断言**；
 * 本驱动不再用任何 clock shim：linpack 的 ``while (linpack < 10.)``
@@ -96,7 +95,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tests" / "shared"))
 import machine_profile  # noqa: E402
 import signature  # noqa: E402
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared crt0 prelude)
+import suite_build_cache # noqa: E402 (shared crt0 prelude)
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
@@ -347,7 +346,7 @@ def _build_prelude_into(out_dir: Path) -> None:
 
 
 def build_prelude(out_dir: Path) -> list[Path]:
-    """crt0 prelude from the node-wide build cache (m20-infra-050).
+    """crt0 prelude from the node-wide build cache.
 
     It depends only on the stub + the installed crt0 + llvm-mc/objcopy, not on
     the case, so per-item assembly was duplicate work.

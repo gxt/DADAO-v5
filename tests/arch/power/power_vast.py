@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/power/power_vast.py` — `cfx_power`（cfx63）寄存器面 + power→hmon
-移交的基础验证载体（`m16-testcases-016`）。
+移交的基础验证载体。
 
 两条 case（`arch-power-001` 寄存器面/移交，三模式；`arch-power-002` 属性拒绝面，
 只 hmon），由 `tests/arch/power/check_power.py` 按 `run_arch.py` 的 driver 契约
@@ -45,7 +45,7 @@ cfx_hmon`），收尾回 hypv。
 `arch-power-001`（39 槽）：移交 4 槽（`prev_cfx` = 63、`prev_mode` = hypv、
 `cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口的归一化标志）；`cg6`
 块 0 四字段 + 块 1 四字段 + 块 2–15 的 `desc` + 块 15 的 `start/size/attr`（25 槽）；`cg7`/`cg6`
-配置面 7 槽；`cfx_power_ctrl`（`cg8 rc1`，WO）**写 0 被接受** 1 槽（`m16-chipyard-031`，
+配置面 7 槽；`cfx_power_ctrl`（`cg8 rc1`，WO）**写 0 被接受** 1 槽
 原因槽仍 0）；收尾在 hypv 做 `cg5 rc1` 的 RW 回读（写哨兵、还原 cfxha，2 槽）。
 
 `arch-power-002`（3 槽，只 hmon）：`cg7` 写 ⇒ `CFXREG`、`cfx_power_ctrl` 读 ⇒
@@ -59,7 +59,7 @@ cfx_hmon`），收尾回 hypv。
 ## 未覆盖项（显式登记，见 `tests/arch/README.md`）
 
   * `cfx_power_ctrl` 的**写侧**：写 0 被接受已进 `arch-power-001` 的三方签名槽
-    （QEMU `m16-qemu-006`、gem5 `m16-gem5-025`、RTL `m16-chipyard-031`）；bit0/1/2
+    （QEMU、gem5、RTL）；bit0/1/2
     的副作用（结束仿真，复位约定为「结束 + harness 重启」）只由 RTL 写侧探针
     断言，不进签名流；
   * `cfx_power` 的 `cg7 rc1`（`version`）是 HW 值，spec 不规定、测试机约定
@@ -191,7 +191,7 @@ def space_bits() -> dict:
     text = _read(_REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     start = text.find("### 3.7 cg6")
     # The section ends at the next top-level chapter ("## 4. …").  Do not key on
-    # a following sub-section number: `m18-spec-004` deleted(cg9 moved to
+    # a following sub-section number: deleted(cg9 moved to
     #which broke a "### 3.9" end marker while itself is unchanged.
     end = -1
     if start >= 0:
@@ -391,7 +391,7 @@ def slot_table(case_id):
     if case_id == "arch-power-001":
         out = [
             # 移交帧（power -> hmon）：进入 body 时仍在 hmon/hypv，
-            # `cfx_hmon cg4` 保留 power 段那次 `trap` 的现场（：rc4 =
+            # `cfx_hmon cg4` 保留 power 段那次 `trap` 的现场（rc4 =
             # cause id、rc3 = cause ip），`cg5` 是出口意图。必须在
             # 降模式**之前**读（降模式自身的 `trap cfx_hmon` 会重写该帧）。
             ("pre", "hmon_prev_cfx", ("reg", hmon, 5, 1, power)),

@@ -1,5 +1,5 @@
 /*
- * semihost_tohost_probe.lds — 单元探针的最小 Tiny 布局（m19-fpga-005）。
+ * semihost_tohost_probe.lds — 单元探针的最小 Tiny 布局。
  * 单 PT_LOAD、RWX，入口 = 固定应用入口 0xffff_ff00_2000（spec/Kaiwu §6.2）。
  */
 

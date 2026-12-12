@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`check_cfx15_lrsc.py` — `tests/arch/hart/cfx15_lrsc.S` 的独立判据
-（`m20-testcases-026`，S3：`lr` 后异步中断进入 ⇒ `sc` 必败不写内存）。
+（S3：`lr` 后异步中断进入 ⇒ `sc` 必败不写内存）。
 
 期望值**现场**从真源派生，不从平台输出反推：
 

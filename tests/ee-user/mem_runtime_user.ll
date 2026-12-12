@@ -1,6 +1,6 @@
 ;
 ; dadao_mem_runtime.ll — minimal freestanding mem* runtime for the M6 CodeGen
-; E2E gate (LLVM-064t, INTEG-023k §A #3: no libc).
+; E2E gate (§A #3: no libc).
 ;
 ; The DADAO backend leaves an out-of-line `llvm.memcpy`/`memset`/`memmove`
 ; (i.e. one larger than MaxStoresPerMem* = 16 store slots) as a plain libcall

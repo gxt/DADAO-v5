@@ -1,5 +1,5 @@
 /*
- * hmon.lds — m14-qemu-001 K1 boot hmon
+ * hmon.lds — K1 boot hmon
  * hmon SRAM: 0x0fff_0000_0000, 64 KiB; e_entry is the hmon H-mode vector.
  */
 

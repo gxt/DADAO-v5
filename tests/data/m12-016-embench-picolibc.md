@@ -1,4 +1,4 @@
-# m12-chipyard-016 报告：embench / picolibc-full 在 chipyard Tiny 上
+# embench-picolibc 报告：embench / picolibc-full 在 chipyard Tiny 上
 
 > 生成自运行期证据（`--json` / `--json-out`），可重跑复核；本页数字全部现场统计，未写死。
 
@@ -30,8 +30,8 @@
 
 - **汇总：PASS 36 / timeout(12h) 2 / fail 0**（现场统计）
 - **timeout 2 例**（`timeout(<预算>)` = 预算耗尽、guest 无判决 ⇒ **不参与逐例状态一致比较、不计入 chipyard 独有失败**）：
-  - `embench/depthconv-O0`：`timeout(12h)`，预算 43200s，墙钟 43200.01s，分片 `m12-chipyard-016-embench-o0night.log`
-  - `embench/matmult-int-O0`：`timeout(12h)`，预算 43200s，墙钟 43200.01s，分片 `m12-chipyard-016-embench-o0night.log`
+  - `embench/depthconv-O0`：`timeout(12h)`，预算 43200s，墙钟 43200.01s，分片 `embench-picolibc-embench-o0night.log`
+  - `embench/matmult-int-O0`：`timeout(12h)`，预算 43200s，墙钟 43200.01s，分片 `embench-picolibc-embench-o0night.log`
 - 例数：38；三 marker 齐全 1
 - 周期：min 6959558 / max 117335858 / sum 1318013194（`+max-cycles` 预算 2000000000，无一触顶）
 - **`-O0` 12 h 夜跑窗口**（用户 2026-11-14 裁定）：`server208`、jobs=18、`--timeout 43200`；窗口已结束，仍未给判决的 `-O0` 例记 `timeout(12h)`（不是 `blocked`）。

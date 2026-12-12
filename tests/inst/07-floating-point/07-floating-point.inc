@@ -1,4 +1,4 @@
-@@ tests/inst/07-floating-point/07-floating-point.inc — **07-floating-point 册专用**宏层（m15-testcases-002 下沉）
+@@ tests/inst/07-floating-point/07-floating-point.inc — **07-floating-point 册专用**宏层
 @@
 @@ 口径：本文件只放**本册**用的宏；跨册宏在 `tests/inst/macros/inst_test.inc`，
 @@ 单文件宏直接写在该 `.S` 内（门控 `check-inst-macro-scope` 机械判）。
@@ -200,7 +200,7 @@ __fpchk_\@:
 @@   TEST_FPCLS_ENC1(pt, 助记符, 编码字, 目的, 源值, 期望) / TEST_FPCLS_RF0(pt, 助记符, 期望)
 @@   TEST_FPCLS1_IDX（目的 rd40 / 源 rf40 同号）/ TEST_FPCLS_TOP4（{rd60:rd63} ← {rf60:rf63}）
 @@ 四、块复制（orri 块，目的 rf ← 源 rf）：`TEST_FPCOPY*` 一族无使用者，已在
-@@   `m15-testcases-002` 死宏清理中删除；同组块复制的唯一载体见 `02-reg-copy/rf2rf_orri_rf.S`。
+@@ 死宏清理中删除；同组块复制的唯一载体见 `02-reg-copy/rf2rf_orri_rf.S`。
 @@ 五、块级合法性（`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/`dst_*0`/
 @@   `encode_sbz`/`encode_onehot`）用 `TEST_FAULT_FP`（原始编码字）覆盖。
 @@ ---------------------------------------------------------------------------

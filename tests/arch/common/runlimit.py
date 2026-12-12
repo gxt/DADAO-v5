@@ -14,14 +14,14 @@
     （默认 128 MiB）实时监视，超限立刻终止进程 ⇒ 判据在写满磁盘**之前**
     结束，不是等进程自己停；子进程另设 `RLIMIT_FSIZE`（= `ulimit -f`，略高于
     轮询上限）作内核硬上限：**证据脚本被外部强杀、模拟器成孤儿时仍被截住**
-    （`m16-testcases-021` 并入）；
+    （并入）；
   * **进程组**：执行/组杀/遗留子进程校验统一委托 `tools/testcases/run_group.py`
     （`setsid` + SIGTERM → kill-after → SIGKILL + `/proc` 回扫，`ISS-465` /
     `ISS-m20-050`）；`-d`/`-D` 调试 dump 缺窗口（`-dfilter` /
     `--debug-start`+`--debug-end`）⇒ `RunLimitError`，不静默放行；
   * **失败即截断**：超时/超限/非零退出后把 dump 截断到头部 `HEAD_BYTES`
     （保留最小失败现场），通过时保留完整 dump 作证据；
-  * **RSS 上限**（`m20-infra-039`）：`qemu-system-dadao` 的 `VmRSS` 按轮询
+  * **RSS 上限**：`qemu-system-dadao` 的 `VmRSS` 按轮询
     监视，超过 `DADAO_QEMU_RSS_LIMIT_MB`（默认 16384 MiB；`0`/负值禁用）即
     先落 `smaps_rollup`/`status` 现场、再组杀，`rc = -4`（`res.rss_capped`）；
     dump 旁自动生成 `<dump>.rss-limit.smaps.txt`（`smaps_out` 可覆盖）。

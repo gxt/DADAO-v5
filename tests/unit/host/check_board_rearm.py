@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_board_rearm -- m19-chipyard-025 offline multi-release proof.
+"""check_board_rearm -- offline multi-release proof.
 
 Runs the **real BootROM firmware** (`cfx_power_tiny.S` + `cfx_hmon_tiny.S`)
 and the **real board guest runtime** (`board_rearm_probe.S`, which uses the
@@ -19,7 +19,7 @@ the board:
   5. reachable FAIL: if the guest never returns to `power_wait` (halt), the
      session above cannot run a second case (the model reports it);
   6. 40-release chain with a probe that leaks 3 call frames per release
-     (m19-chipyard-035): without a RAS reset the 22nd release dies in a RASOF
+     : without a RAS reset the 22nd release dies in a RASOF
      fault loop (RACNT reaches 63); with the reset every release starts at
      RACNT = 0 and all 40 complete.
 
@@ -343,7 +343,7 @@ def main() -> int:
     check("no-revoke: guest is parked in power_wait, not halted",
           not halted and returned_ip == power_wait, "power_wait", returned_ip)
 
-    # 3. 40-release chain, 3 leaked call frames per release (m19-chipyard-035):
+    # 3. 40-release chain, 3 leaked call frames per release:
     # the power stub must start every release with a clean RegRAS.
     probe_leak = work / "probe_leak.elf"
     assemble(mc, ld, probe_src, probe_lds, probe_leak,

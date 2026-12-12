@@ -1,4 +1,4 @@
-@@ ptw_tlb.S — DADAO I/D TLB 探针（`m16-chipyard-008`）
+@@ ptw_tlb.S — DADAO I/D TLB 探针
 @@
 @@ 目的：在 `WumingVastConfig` 上覆盖「一级 I/D TLB」的语义面；页表几何、PTE
 @@ 值、数据 magic 与所有期望值都由 `tests/arch/ptw/gen_ptw_tlb_tables.py`
@@ -48,7 +48,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ Vast 64 KiB mode SRAM 布局：覆盖 `inst_test.inc` 的 Tiny
 	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
 	.set	TEST_BUF,   0x0fff00001000
 	.set	TEST_EXITB, 0x0fff00000030

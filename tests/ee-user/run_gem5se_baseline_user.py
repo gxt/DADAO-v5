@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gem5 SE tset baseline (GEM5-021t).
+"""gem5 SE tset baseline.
 
 Runs the three tset suites (libc-test, llvm-ts, embench) in **one** link
 mode (``--link-mode static|dynamic``, default ``static``) on both engines --
@@ -64,7 +64,7 @@ SUITES = ("libc-test", "llvm-ts", "embench")
 
 # Per-suite gem5 SE budget (seconds).  The SE clock runs far slower than
 # qemu-user, so a single 120 s budget turned pure computation into
-# "blocked" (GEM5-021t); the budget is a measurement setting, not a capability.
+# "blocked"; the budget is a measurement setting, not a capability.
 # `--gem5-timeout` (global) / `--gem5-timeout-by-suite` override these.
 DEFAULT_GEM5_TIMEOUT = {
     "libc-test": 300,
@@ -476,7 +476,7 @@ def build_summary(suites, gap_list, args, stamp, recheck=None, build=None,
     uniform = len(set(timeouts.values())) == 1
     mode = getattr(args, "link_mode", "static")
     return dict(
-        task="GEM5-021t",
+        task="baseline-1200s",
         generated_utc=stamp,
         link_mode=mode,
         scope=(("dynamic link mode (ET_EXEC + PT_INTERP through the guest "
@@ -488,9 +488,9 @@ def build_summary(suites, gap_list, args, stamp, recheck=None, build=None,
             qemu="qemu-user (qemu-dadao, same guest ELF)",
             gem5_se=(
                 "gem5 syscall emulation: component build's gem5.opt + "
-                "configs/dadao/se.py --binary <elf> (GEM5-014t"
+                "configs/dadao/se.py --binary <elf> ("
                 + ("; dynamic ET_EXEC+PT_INTERP via --interp-dir/--redirect "
-                   "(GEM5-027t/028t))" if mode == "dynamic" else ")")),
+                   "dynamic loader))" if mode == "dynamic" else ")")),
         ),
         jobs=args.jobs,
         # `gem5_timeout_seconds` keeps the old uniform-budget shape (an int)
@@ -527,7 +527,7 @@ def markdown(summary):
         lines.append(text)
 
     mode = summary.get("link_mode", "static")
-    out(f"# GEM5-021t gem5 SE tset 基线（{mode}）")
+    out(f"# gem5 SE tset 基线（{mode}）")
     out()
     out(f"生成：{summary['generated_utc']}（计数全部由本脚本从两份驱动 JSON 现场统计）")
     out()
@@ -802,7 +802,7 @@ def self_test(work_dir):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="gem5 SE tset baseline (GEM5-021t)")
+    ap = argparse.ArgumentParser(description="gem5 SE tset baseline")
     ap.add_argument("--work-dir", required=True,
                     help="runtime directory for per-case artifacts/JSONs")
     ap.add_argument("--json-out", required=True,
@@ -910,9 +910,9 @@ def main() -> int:
     # overwrites it.
     suffix = "" if args.link_mode == "static" else f"-{args.link_mode}"
     summary_json = os.path.join(
-        summary_dir, f"GEM5-021t-baseline{suffix}-summary.json")
+        summary_dir, f"gem5se-baseline{suffix}-summary.json")
     summary_md = os.path.join(
-        summary_dir, f"GEM5-021t-baseline{suffix}-summary.md")
+        summary_dir, f"gem5se-baseline{suffix}-summary.md")
     with open(summary_json, "w") as fh:
         json.dump(summary, fh, indent=2)
     with open(summary_md, "w") as fh:

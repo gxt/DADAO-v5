@@ -52,7 +52,7 @@
 	__CHECK_RD        15, rd63, 0x0F1E2D3C4B5A6978
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LDM  16, ldm.o,   {rd5:rd5}, rb3, TEST_DATA + 0x028, rd19, 0x000, MDUMP + 0x1C0, 1, 0x7FFFFFFFFFFFFFFF
 	TEST_LDM  17, ldm.o,   {rd5:rd5}, rb3, TEST_DATA + 0x020, rd19, 0x000, MDUMP + 0x1C8, 1, 0x8000000000000000
@@ -106,7 +106,7 @@ __rb0p:
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
 	@@ 基址字在 Tiny MemRAS 区（`spec/Kaiwu` +0x3F000..+0x40000）、镜像不装载：
 	@@ 触发前先写入已知值 0x0F1E2D3C4B5A6978（rd5 预置 0），使四侧读同一值
-	@@ ⇒ 部分写回 dst=['rd5']、val=已知值 可比（m21-testcases-002）
+	@@ ⇒ 部分写回 dst=['rd5']、val=已知值可比
 	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000, rd5, 0x0F1E2D3C4B5A6978
 	@@ 保留 cfx 地址空间（addr[47:42]=6）的普通访存 ⇒ CFXMEM
 	TEST_FAULT_M        28, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x180000000000, rd19, 0x000

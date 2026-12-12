@@ -1,5 +1,4 @@
 # tests/arch/hmon/rtl-coverage.yaml — cfx3 hmon 在 RTL 承载上的覆盖/缺口登记
-# （m22-testcases-003）。
 #
 # `verdict: gap` 的条目不参与逐槽比较（`run_arch.py` 记 GAP，退出码 77，不是
 # PASS）。每条 gap 必须写 `reason` 与 `close_when`。

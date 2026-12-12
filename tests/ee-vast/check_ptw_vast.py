@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Oracle for `arch-ptw-vast-001` (m22-testcases-006, cfx4 PTW board probe).
+"""Oracle for `arch-ptw-vast-001` (cfx4 PTW board probe).
 
 The board payload (`tests/ee-vast/ptw_vast.S`) runs on the real Genesys2
 board with the page tables DMA-seeded into DDR PA; the same body runs in the

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/hmon/check_hmon.py` — `cfx_hmon`（cfxha 3）QEMU/gem5 驱动
-（`m22-testcases-003`）。
+"""`tests/arch/hmon/check_hmon.py` — `cfx_hmon`（cfxha 3）QEMU/gem5 驱动。
 
 两条 case 共用本驱动，与 RTL 承载（`check_hmon_rtl.py`）共用**同一份**槽序与
 期望（`tests/arch/hmon/hmon_oracle.py`）：
@@ -11,7 +10,7 @@
 
 ## 载体
 
-Env 机制（`m16-testcases-015`/`017`）：运行模式由
+Env 机制：运行模式由
 `tests/arch/common/env-hmon/env.S` 负责（栈、权限准备、签名输出、退出），
 body 只写「测什么」（`hmon.body.S` / `hmon_reject.body.S`）。镜像布局与
 `.envperm` 权限准备段的构造同 `tests/arch/common/check_mode_env.py`。

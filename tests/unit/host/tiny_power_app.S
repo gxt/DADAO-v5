@@ -1,4 +1,4 @@
-@@ tiny_power_app.S — 放核握手探针的最小应用（m19-fpga-005 单元 mock）。
+@@ tiny_power_app.S — 放核握手探针的最小应用（单元 mock）。
 @@ 只做 SYS_EXIT(0)；与仿真默认路径相同（trap/DPI），用来证明
 @@ 「power 握手满足后确实到达 ENTRY 并执行应用」。
 

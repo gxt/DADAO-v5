@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """`tests/arch/umon/check_fence_rtl.py` — fence 用例的 **RTL（chipyard
-`WumingVastConfig`）承载**（`m16-testcases-012`，按需跑）。
+`WumingVastConfig`）承载**（按需跑）。
 
 为什么不在 `run_arch.py` 里：`common/platform.py` 的 chipyard 后端仍是
-**fail-closed**（RTL 后端接入由 `m16-chipyard-018`/`check-arch-vast` 承担）；
+**fail-closed**（RTL 后端接入由 `check-arch-vast` 承担）；
 本文件是同一用例的**按需第三方证据**：探针由 `gen_fence_rtl.py` 从
 `umon_fence.py` 的**同一张探针表**生成，签名流与 QEMU/gem5 逐槽同源比对。
 

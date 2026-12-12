@@ -20,9 +20,9 @@
 @@     客户端正文只用 `rd4`/`rd5`/`rd6` + `rb4`/`rb5`/`rb6`（工作寄存器）与
 @@     `rb7`（返回点）；调用点桩保存/恢复这 7 个寄存器（`rd8` 是返回值，不保存）。
 @@     这是与仿真 `trap` 路径的**严格等价**要求（trap 不碰任何寄存器）：板上
-@@     semihosting 是库函数，不得让调用方看到寄存器差（`m19-fpga-009` 暴露）。
+@@ semihosting 是库函数，不得让调用方看到寄存器差（暴露）。
 @@
-@@ **进入方式不依赖 RAS，且调用点必须保持 1 条指令**（`ISS-549` + `m19-testcases-016`）：
+@@ **进入方式不依赖 RAS，且调用点必须保持 1 条指令**（`ISS-549`）：
 @@   * 板上 `call` 会在 RASOF 故障链把 RegRAS 打满（`RACNT == 63`、`MRPTR == 0`）后
 @@     再触发一次 RASOF ⇒ 客户端永远进不去；
 @@   * 同时，`tests/inst` 的 IP 派生用例（`aip.si`/`rb2rb rb0`）要求**板级镜像与
@@ -281,7 +281,7 @@ __semi_poll:
 	.size	__semi_tohost, . - __semi_tohost
 
 @@ 终端出口桩（`SEMI_TOHOST_EXIT` 的唯一入口）：保存/恢复调用方寄存器。
-@@ M19 多放核（m19-chipyard-025 / spec §5.5）：SYS_EXIT 已完成（EXIT_BLOCK 与
+@@ M19 多放核（spec §5.5）：SYS_EXIT 已完成（EXIT_BLOCK 与
 @@ 控制台在请求内落定、宿主已应答），**回放核轮询**等下一例而非永久停机；
 @@ 经复位向量重入 power stub（表只读，重新校验无副作用）。
 @@ 与每调用点桩共用 `.Lsemi_scratch`（单请求在途，不可重入）。

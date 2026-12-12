@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`pmem_xcut_oracle.py` — `tests/arch/pmem/pmem_xcut.S` 的独立判据
-（`m20-testcases-025`，S2 异步跨切面）。
+（S2 异步跨切面）。
 
 期望值**现场**从真源派生，不从平台输出反推；真源解析复用 `pmem_oracle`
 （其 `facts()` 再复用 `check_pmem` 的 spec/contract 解析），本文件只补本 case

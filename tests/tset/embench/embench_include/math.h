@@ -1,4 +1,4 @@
-/* Minimal freestanding <math.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <math.h> for the DADAO Embench port.
  *
  * Only `sqrt` (double) is referenced by the benchmark set (wikisort).  The
  * implementation is in tests/tset/embench/embench_runtime.c (no libm).

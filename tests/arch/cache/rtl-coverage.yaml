@@ -1,5 +1,4 @@
 # tests/arch/cache/rtl-coverage.yaml — cfx5 在 RTL 承载上的覆盖/缺口登记
-# （m16-testcases-009）。
 #
 # `verdict: gap` 的条目不参与逐槽比较（`run_arch.py` 记 GAP，退出码 77，不是
 # PASS）。每条 gap 必须写 `reason` 与 `close_when`。
@@ -24,7 +23,7 @@ cases:
     close_when: >-
       RTL 暴露可切换的 cache-model（或在测试机层面提供等价的 off 变体）并接入
       `check_cache_rtl.py`
-  # `arch-cache-001/002` 的 smon/umon 在 `m16-chipyard-027` 起由 RTL 承载：
+  # `arch-cache-001/002` 的 smon/umon 由 RTL 承载：
   # cfx5 开 `commonRows`（cg0-cg3 模式行 + `cg3 rc12` deleg + cg4/cg5/cg6），
   # `cache_rtl.S` 在 hypv 打开目标 cfx5 的 supv/user 行与 deleg 后经
   # `cfx_hmon` 降模式（DIV-16 已删除）。

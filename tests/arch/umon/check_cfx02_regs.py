@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/umon/check_cfx02_regs.py` — cfx0/cfx2 寄存器面 + 两轴权限
-RTL 探针判据（`m16-chipyard-019`，布局按 `ADR-0065`/`ADR-0066` 重派生）。
+RTL 探针判据（布局按 `ADR-0065`/`ADR-0066` 重派生）。
 
 判据**不保存**寄存器复位值/位域/cfx 编号：每次运行现场从
 
@@ -42,7 +42,7 @@ import sys
 PATTERN64 = 0x123456789ABCDEF0
 VECTOR_WRITE = 0x123456789ABCDEFF
 VECTOR_READ = 0x000056789ABCDEFC  # VA 48; [63:48] do not exist and read 0
-                                 # (m19-chipyard-050: narrow RW fields truncate)
+                                 # (narrow RW fields truncate)
 SCRATCH1 = 0x0F1E2D3C4B5A6978
 ONES64 = 0xFFFFFFFFFFFFFFFF
 

@@ -9,7 +9,7 @@
 #              [1/3] 由 `run_arch --level smoke --platforms qemu` 现场派生）
 #   requires   依赖项列表（可为空）
 #   kind       可选：asm | driver（缺省 asm）；driver = `file` 是 scope 内驱动
-#   smoke_platforms  可选：qemu|gem5|chipyard 的非空无重复子集（m20-testcases-056）。
+# smoke_platforms 可选：qemu|gem5|chipyard 的非空无重复子集。
 #              `level: smoke` 条目**必填且须含 qemu**（QEMU 代表集由 level 派生）；
 #              `level: full` 条目登记 gem5/chipyard 代表例时填，**不得含 qemu**。
 #              `check-arch-smoke-gem5/-chipyard` 按本字段现场派生各自代表集
@@ -114,12 +114,12 @@
   - qemu
   requires:
   - bootrom
-# cfx4 ptw/tlb（m16-testcases-010）：15 条 `arch-ptw-*`，载体/驱动/期望都在
+# cfx4 ptw/tlb：15 条 `arch-ptw-*`，载体/驱动/期望都在
 # `tests/arch/ptw/`。每条 = 一个 scope 内驱动 `arch/ptw/check_tlb.py`，由
 # `run_arch.py --cfx 4 --platforms qemu,gem5` 调起；`--only <id>` 选定 case。
 # 判据来源与检查点映射见 `tests/arch/ptw/expected.yaml` 与
 # `tests/arch/vast-arch-inventory.md` 的 cfx4 行。016–021 为超页/小页缺失
-# （`m20-testcases-022`，同一载体与同一驱动）。
+# （同一载体与同一驱动）。
 - id: arch-ptw-001
   file: arch/ptw/check_tlb.py
   kind: driver
@@ -239,7 +239,7 @@
   level: full
   requires:
   - qemu
-# cfx4 超页 / 小页缺失（m20-testcases-022）：`cg8 rc4` 的 bit1–3/5–7 各一条
+# cfx4 超页 / 小页缺失：`cg8 rc4` 的 bit1–3/5–7 各一条
 # （`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`）；载体与上面
 # 15 条同一份 `ptw_carrier_tlb.py`，几何由 `ptw_geometry.py` 从 spec 现场派生。
 - id: arch-ptw-016
@@ -291,7 +291,7 @@
   requires:
   - qemu
 
-# monitor 异常帧：连续进入 / 嵌套进入（m20-testcases-024，S1「连续/嵌套进入」缺口）。
+# monitor 异常帧：连续进入 / 嵌套进入（S1「连续/嵌套进入」缺口）。
 # 同一驱动（check_tlb.py → ptw_carrier_tlb.py 的 case 22/23），判据见
 # tests/arch/ptw/expected.yaml 的 arch-ptw-022/023。
 - id: arch-ptw-022
@@ -311,7 +311,7 @@
   requires:
   - qemu
 
-# 运行模式环境代表用例（m16-testcases-015）：同一份 body
+# 运行模式环境代表用例：同一份 body
 # （`tests/arch/umon/umon_mode_regs.body.S`）在 hmon/smon/umon 三种模式下各跑一次；
 # 驱动 `arch/common/check_mode_env.py` 现场派生期望签名，并从 QEMU `-d cpu` 的
 # `MODE:` 核对 body 实际运行模式（不由 body 自述）。运行模式允许集与被排除
@@ -329,7 +329,7 @@
   - bootrom
   - semihosting
 
-# fence 基础验证（m16-testcases-012）：放行面/保留面各一条 driver 用例；
+# fence 基础验证：放行面/保留面各一条 driver 用例；
 # 载体 `arch/umon/umon_fence.py`（4 MiB BootROM 镜像，QEMU 与 gem5 同一份字节），
 # 驱动 `arch/umon/check_fence.py`。放行面在 hmon/smon/umon 三模式各跑一次；
 # 保留面只在 hmon（`tests/arch/modes.yaml` 写明排除原因）。登记 `level: full`，
@@ -351,7 +351,7 @@
   requires:
   - qemu
 
-# cfx63 power 基础用例（m16-testcases-016）：载体 `arch/power/power_vast.py`
+# cfx63 power 基础用例：载体 `arch/power/power_vast.py`
 # （4 MiB BootROM：power→hmon→body，QEMU 与 gem5 同一份字节）。001 = 寄存器面
 # （cg7 BootROM 块）+ power→hmon 移交，三模式各跑一次；002 = 属性拒绝面
 # （cg7 写 / power ctrl 读 / 未定义 rc 读 ⇒ CFXREG），只 hmon
@@ -374,7 +374,7 @@
   requires:
   - qemu
 
-# cfx_hmon 基础用例（m22-testcases-003）：载体 `arch/hmon/check_hmon.py`，
+# cfx_hmon 基础用例：载体 `arch/hmon/check_hmon.py`，
 # body 走 env 机制（`arch/hmon/hmon{,_reject}.body.S` + `common/env-hmon`），
 # QEMU 与 gem5 同一份源码；RTL 承载 `arch/hmon/check_hmon_rtl.py`（同一 case、
 # 同一槽序与 `hmon_oracle.py` 期望）。001 = cfx_hmon 寄存器面 / hypv 向量 /
@@ -397,7 +397,7 @@
   requires:
   - qemu
 
-# cfx_time 基础用例（m16-chipyard-023）：载体 `arch/time/check_time.py`，
+# cfx_time 基础用例：载体 `arch/time/check_time.py`，
 # body 走 env 机制（`arch/time/time{,_reject}.body.S` + `common/env-{hmon,smon,umon}`），
 # QEMU 与 gem5 同一份源码；RTL 承载 `arch/time/check_time_rtl.py`（同一 case、
 # 同一槽序，由 `check-arch-vast` 按需跑三方）。001 = 只读时间面（7 槽，三模式各
@@ -423,7 +423,7 @@
   requires:
   - qemu
 
-# cfx5 cache 三方用例（m16-testcases-009）：载体 `arch/cache/check_cache.py`，
+# cfx5 cache 三方用例：载体 `arch/cache/check_cache.py`，
 # body 走 env 机制（`arch/cache/cache.body.S` + `common/env-{hmon,smon,umon}`），
 # QEMU 与 gem5 同一份源码；RTL 承载 `arch/cache/check_cache_rtl.py`（同一 case、
 # 同一槽序）。001 = 寄存器面 + D 单行 + I 侧取指重取 + enable 门控（18 槽，三
@@ -465,7 +465,7 @@
   level: full
   requires:
   - qemu
-# cfx_hart（cfxha 15）TIMER 异步捕获（m16-testcases-013，R2）。
+# cfx_hart（cfxha 15）TIMER 异步捕获（R2）。
 # 载体 `arch/hart/cfx15.S` 与 RTL 共用同一份 case 源；QEMU 用 flat bin（ENTRY
 # 0x0010_0000），RTL 用 cfx15.lds。001 = hmon/hypv 寄存器面 + 捕获/覆盖/escape/
 # jump 精确点 + `cg9 rc6` 写/进入模式（89 槽）；002 = 同一捕获流程在 smon/supv 与 umon/user（40 槽）。
@@ -487,7 +487,7 @@
   level: full
   requires:
   - qemu
-# S2 异步跨切面（m20-testcases-025）：进入-ack-返回跨模式（user → cfx_hart/supv →
+# S2 异步跨切面：进入-ack-返回跨模式（user → cfx_hart/supv →
 # user，handler 不写 cg5 rc0–rc3、直接用硬件捕获的出口意图）、精确点/不重放
 # （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc3 双掩码、
 # pending 只由源 cg16 rc18 W1C 清。载体 `arch/hart/cfx15_xcut.S`，判据
@@ -502,16 +502,16 @@
   - gem5
   requires:
   - qemu
-# S3 `lr`→异步中断进入→`sc`（m20-testcases-026）：`lr` 置保留标记后，TIMER
+# S3 `lr`→异步中断进入→`sc`：`lr` 置保留标记后，TIMER
 # 异步中断在 lr→sc 之间进入 cfx_hart/supv（清标记），handler 只 ack +
 # 硬件出口意图 escape；`sc` 必败（rdHB=1）且不写内存。断言 excp_async_num +1、
 # 返回点 = 提交后 rb0（entry_point 只执行一次，不重放）、目标单元保持初值。
 # 载体 `arch/hart/cfx15_lrsc.S`，判据 `arch/hart/check_cfx15_lrsc.py`（25 槽）；
 # 只出 user（UMON）实例；同步四路径已由 `tests/inst/12-misc/sc.b.nn_orrr_rd.S`
 # 点 22–25 覆盖，本件不重复。
-# gem5 / chipyard 的 smoke 异步中断代表例（`m20-testcases-060`）：两个平台的 smoke
+# gem5 / chipyard 的 smoke 异步中断代表例：两个平台的 smoke
 # 此前都缺异步中断面（QEMU 由 `arch-hart-001` 覆盖），本件以 `lr`→进入→`sc` 补上。
-# `arch-hart-003` 的 gem5 精确点失败已由 `m20-gem5-020` 定位并修复（载体重试窗口
+# `arch-hart-003` 的 gem5 精确点失败已定位并修复（载体重试窗口
 # 64→4096，覆盖 timing 的 timed-fetch 节奏），003 亦加回 gem5 代表集：两件语义面
 # 不同（003 跨模式进入-ack-返回/精确点，004 lr→进入→sc），timing 实测各 <1 s，
 # 故并存而不二选一。
@@ -527,12 +527,12 @@
   requires:
   - qemu
 
-# cfx_pmem（cfxha 32）DMA 完成中断 + 同界多源（m16-testcases-014）。
+# cfx_pmem（cfxha 32）DMA 完成中断 + 同界多源。
 # 载体 `arch/pmem/pmem_dma.S` 与 RTL 共用同一份 case 源；QEMU/gem5 用 flat bin
 # （ENTRY 0x0010_0000），RTL 用 pmem_dma.lds。001 = hmon/hypv（48 槽：DMA/一致性/
 # 捕获/多源/覆盖/escape）；002 = 同一 DMA 完成投递在 smon/supv 与 umon/user（10 槽）。
 # 只碰三承载都实现的 cg15 + cfx_hart cg9 + monitor 掩码 + cfx_cache cg8；寄存器面
-# （cg8/12/13/14）三承载已同口径（`m16-qemu-006`/`m16-gem5-025`/`m16-chipyard-022`），
+# （cg8/12/13/14）三承载已同口径，
 # 逐槽证据留在 RTL 探针 `pmem.S`（`DIV-06` 已删除）。
 - id: arch-pmem-001
   file: arch/pmem/check_pmem_dma.py
@@ -552,7 +552,7 @@
   level: full
   requires:
   - qemu
-# S2 异步跨切面（m20-testcases-025）：TIMER + PMEM_DMA 同界多源跨源一次捕获
+# S2 异步跨切面：TIMER + PMEM_DMA 同界多源跨源一次捕获
 # （位图并集、excp_async_num 只 +1）、两源 cg16 rc16 mask 与 umon cg15 rc3
 # 双掩码、pending 跨模式不迁移/进入不清/ack 才清、纯硬件出口意图返回 user。
 # 载体 `arch/pmem/pmem_xcut.S`，判据 `arch/pmem/pmem_xcut_oracle.py`（26 槽）。

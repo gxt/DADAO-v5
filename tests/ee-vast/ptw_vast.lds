@@ -1,6 +1,5 @@
 /*
  * ptw_vast.lds — link layout for `tests/ee-vast/ptw_vast.S`
- * (m22-testcases-006).
  *
  * Board delivery as cfx_power/hypv: the flat image is loaded at the hmon code
  * window (`base + 0x2000`, `spec/Kaiwu` Vast 64 KiB mode-SRAM layout) and every

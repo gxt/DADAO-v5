@@ -1,4 +1,4 @@
-@@ tests/arch/umon/umon_mode_regs.body.S — `arch-umon-011` 的测试 body（m16-testcases-015）
+@@ tests/arch/umon/umon_mode_regs.body.S — `arch-umon-011` 的测试 body
 @@
 @@ **代表迁移**：本文件只放「测什么」，运行模式环境在
 @@ `tests/arch/common/env-{hmon,smon,umon}/env.S`（进入模式、栈、异常向量、退出、
@@ -16,7 +16,7 @@
 @@   槽 2 `cfx_umon.cg4.rc0` cfx_id（= cfxha，`DADAO-12` 通用寄存器 +
 @@         cfxha 表：cfx_umon = 0）——与交付方式（是否经 trap 进入）无关
 @@   槽 3 `cfx_umon.cg6.rc1` 第二个暂存寄存器写后回读（暂存寄存器至少 2）
-@@         —— m16-testcases-017 起替换原来读入口 trap 现场的两槽（交付改为
+@@ —— 替换原来读入口 trap 现场的两槽（交付改为
 @@         hmon 直接跳转后没有 trap，那两个值是交付相关量）
 @@   槽 4..7 `cfx_umon.cg7.rc0..3` space[0] 的 desc/start/size/attr
 @@         （`cfx0` 没有内部空间 ⇒ 全 0；`spec/Kaiwu`、`DADAO-12`）

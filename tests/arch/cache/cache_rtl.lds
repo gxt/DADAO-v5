@@ -1,6 +1,6 @@
 /*
  * tests/arch/cache/cache_rtl.lds — cfx5 RTL 承载（chipyard WumingVastConfig）
- * 的链接布局（m16-testcases-009）。
+ * 的链接布局。
  *
  *   ENTRY + 0x0000  .text     探针主体（H 态 → hmon SRAM `+0x2000`，16 KiB 子窗口）
  *   SIGNATURE      签名区（hmon SRAM `+0x1000`，运行期写，不进镜像；SIG_BUF）

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/cache/check_cfx5_regs.py` — cfx5 寄存器面 RTL 探针判据
-（`m16-chipyard-016`）。
+"""`tests/arch/cache/check_cfx5_regs.py` — cfx5 寄存器面 RTL 探针判据。
 
 判据**不保存**存在值/位域/指令编码常量：每次运行现场从
 

@@ -5,7 +5,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 （对应 `contracts/opcodes.yaml` 的 `id`，**唯一**）。
 `format` 保留为普通字段，不入主键。
 
-> **本表是 `TESTCASES-002t` 冻结的「覆盖要求矩阵」**：`✓` = 该身份须有该类
+> **本表是冻结的「覆盖要求矩阵」**：`✓` = 该身份须有该类
 > active case；`—` = 该类不适用；`deferred <reason>` = 该类暂缓（须记原因）。
 > `file` 列 = **载体** `<册>/<id>.S`（汇编套件；**唯一**载体模型，YAML 载体已全退役）。
 > 覆盖判据：`.S` 载体由 L2 `check-inst-asm` **逐镜像执行**（`tools/testcases/inst/
@@ -70,7 +70,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 | `mul.so_rrrr_rd` | `rrrr` | `04-arith-logic-octa/mul.so_rrrr_rd.S` | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `add.si_riii_rd` | `riii` | `04-arith-logic-octa/add.si_riii_rd.S` | ✓ | ✓ | ✓ | ✓ | — |  |
 | `add.si_riii_rb` | `riii` | `05-arith-addr/add.si_riii_rb.S` | ✓ | ✓ | ✓ | ✓ | — |  |
-| `aip.si_riii_rb` | `riii` | `05-arith-addr/aip.si_riii_rb.S` | ✓ | ✓ | ✓ | ✓ | — | IP 相对寻址（含修订注记；指令名 `rela.si` → `aip.si`）；手写向量：L1 编码往返（`ha`/`imms18` 正负各 ≥1，SPEC-145t）+ 目的 `rb0` ⇒ ILLI；汇编层操作数按**字节**（`imms30` = `imms18` << 12）；semantic/boundary **QEMU-061t 落地**（执行层：`rbHA = IP + (sext18(imms18) << 12)`，`IP` = 自身地址，期望值 host 侧独立派生） |
+| `aip.si_riii_rb` | `riii` | `05-arith-addr/aip.si_riii_rb.S` | ✓ | ✓ | ✓ | ✓ | — | IP 相对寻址（含修订注记；指令名 `rela.si` → `aip.si`）；手写向量：L1 编码往返（`ha`/`imms18` 正负各 ≥1）+ 目的 `rb0` ⇒ ILLI；汇编层操作数按**字节**（`imms30` = `imms18` << 12）；semantic/boundary ** 落地**（执行层：`rbHA = IP + (sext18(imms18) << 12)`，`IP` = 自身地址，期望值 host 侧独立派生） |
 | `cmp.ui_rrii_rd` | `rrii` | `04-arith-logic-octa/cmp.ui_rrii_rd.S` | ✓ | ✓ | ✓ | — | — |  |
 | `cmp.si_rrii_rd` | `rrii` | `04-arith-logic-octa/cmp.si_rrii_rd.S` | ✓ | ✓ | ✓ | — | — |  |
 | `cs.n_rrrr_rd` | `rrrr` | `02-reg-copy/cs.n_rrrr_rd.S` | ✓ | ✓ | ✓ | — | — | overlap ✓（条件↔源别名，spec 读后写序确定）；dest↔条件 快照仍 deferred C-27 |
@@ -92,7 +92,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 | `br.nz_riii_rb` | `riii` | `06-control-flow/br.nz_riii_rb.S` | ✓ | — | ✓ | ✓ | — | 同上 |
 | `call_iiii_ra` | `iiii` | `06-control-flow/call_iiii_ra.S` | ✓ | ✓ | ✓ | — | — |  |
 | `call_rrii_ra` | `rrii` | `06-control-flow/call_rrii_ra.S` | ✓ | ✓ | ✓ | — | — |  |
-| `ret_riii_ra` | `riii` | `06-control-flow/ret_riii_ra.S` | — | ✓ | ✓ | — | — | encoding 豁免：返回目标依赖 harness 布局、单指令不可构造（非恒 fault，见 `TESTCASES-006t`）；semantic 5 条已由 `TESTCASES-063t` 恢复 `active`（harness `build_ret_binary` 用向量自身 RA + 在 `expected_pc` 处放 landing pad；不再合成 call 覆盖 ra63） |
+| `ret_riii_ra` | `riii` | `06-control-flow/ret_riii_ra.S` | — | ✓ | ✓ | — | — | encoding 豁免：返回目标依赖 harness 布局、单指令不可构造（非恒 fault，见）；semantic 5 条已恢复 `active`（harness `build_ret_binary` 用向量自身 RA + 在 `expected_pc` 处放 landing pad；不再合成 call 覆盖 ra63） |
 | `swym_oiii_imm` | `oiii` | `12-misc/swym_oiii_imm.S` | ✓ | ✓ | ✓ | ✓ | — | legality `encode_sbz`：`immu18[17:12] != 0` ⇒ ILLI（4 例：H=0x1/0x20/0x3F/0x20+合法低位）；N = 0/1/42/7/4095；时延 1+N 属实现时序，见 gem5/chipyard 引擎 trace |
 | `and.o_orrr_rd` | `orrr` | `04-arith-logic-octa/and.o_orrr_rd.S` | ✓ | ✓ | ✓ | — | — |  |
 | `or.o_orrr_rd` | `orrr` | `04-arith-logic-octa/or.o_orrr_rd.S` | ✓ | ✓ | ✓ | — | — |  |
@@ -177,10 +177,10 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 | `div.sb_orrr_rd` | `orrr` | `10-arith-logic-byte/div.sb_orrr_rd.S` | ✓ | ✓ | ✓ | ✓ | — |  |
 | `rem.ub_orrr_rd` | `orrr` | `10-arith-logic-byte/rem.ub_orrr_rd.S` | ✓ | ✓ | ✓ | ✓ | — |  |
 | `rem.sb_orrr_rd` | `orrr` | `10-arith-logic-byte/rem.sb_orrr_rd.S` | ✓ | ✓ | ✓ | ✓ | — |  |
-| `cfx2rc_crrr_cfx` | `crrr` | — | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | 特权 cfx；SPEC-115t re-scope excluded→m1（已实现，MC 可汇编），向量待 TESTCASES-033t |
-| `cfx2rd_crrr_cfx` | `crrr` | — | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | 同上 |
-| `escape_ciii_cfx` | `ciii` | `11-cfx/escape_ciii_cfx.S` | deferred TESTCASES-033t | ✓ | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | 位宽：汇编 `imms20` 合法 `{0, 4, 8}`（`8` = `cg9` 现场、偏移 0）⇔ 编码 `imms18 ∈ {0, 1, 2}`（bit1 = 帧选择位：0 = `cg5`、1 = `cg9`）；legality = `imms18[17:2]` SBZ 非零、`imms18 = 3` ⇒ ILLI（`SPEC-180t` 的 0/+4 集已由 扩展为帧选择口径）；合法偏移的执行期覆盖见 `min_rom_probe_integ044t.py` escape_return 与 `tests/arch/umon/m5_trap_escape.s` |
-| `trap_ciii_cfx` | `ciii` | — | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | deferred TESTCASES-033t | 同上 |
+| `cfx2rc_crrr_cfx` | `crrr` | — | deferred | deferred | deferred | deferred | deferred | 特权 cfx； re-scope excluded→m1（已实现，MC 可汇编），向量|
+| `cfx2rd_crrr_cfx` | `crrr` | — | deferred | deferred | deferred | deferred | deferred | 同上 |
+| `escape_ciii_cfx` | `ciii` | `11-cfx/escape_ciii_cfx.S` | deferred | ✓ | deferred | deferred | deferred | 位宽：汇编 `imms20` 合法 `{0, 4, 8}`（`8` = `cg9` 现场、偏移 0）⇔ 编码 `imms18 ∈ {0, 1, 2}`（bit1 = 帧选择位：0 = `cg5`、1 = `cg9`）；legality = `imms18[17:2]` SBZ 非零、`imms18 = 3` ⇒ ILLI（0/+4 集已由扩展为帧选择口径）；合法偏移的执行期覆盖见 `min_rom_probe_integ044t.py` escape_return 与 `tests/arch/umon/m5_trap_escape.s` |
+| `trap_ciii_cfx` | `ciii` | — | deferred | deferred | deferred | deferred | deferred | 同上 |
 
 > 保留 cfxha（6–14、16–31、35–61）的普通 `ld/st` ⇒ `CFXMEM` 的覆盖位于 4 个访存 id 的 `.S` 故障例（`ld.ub_rrii_rd`/`ld.o_rrii_rd`/`st.b_rrii_rd`/`st.o_rrii_rd`，原 `base/reserved.yaml` 的 6 条 legality 例，已随 YAML 退役迁入；`check-inst-asm` 执行），不改变本矩阵行集与门控载体集。
 
@@ -222,7 +222,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 ## `.S` 载体覆盖（L2 `check-inst-asm`）
 
 `tests/inst/<册>/*.S` 是**执行型**载体：**镜像 = 每 `.S` 一个**（链例 + 该文件的全部
-故障例顺序跑，`m15-testcases-007`），`run_inst_tiny.py` 对每个镜像比**结果字节流**
+故障例顺序跑，），`run_inst_tiny.py` 对每个镜像比**结果字节流**
 （`8 × 检查点数`，逐字节）；故障例不符表现为该镜像退出码 ≠ 0（`0xF0|异常位索引`
 或 `SYS_EXIT(点号)`）。`-defsym CASE_N=<点号>` = **调试用单例模式**（只比退出码，
 不进 `check-inst-asm`）。`make check-inst-asm`（L2，单平台 QEMU `kaiwu-tiny`）跑本表
@@ -263,7 +263,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 
 ## 门控覆盖（L2/L3）
 
-> **YAML 全退役（`m13-testcases-043`）后本表作废**：原表登记的是 YAML 载体册与
+> **YAML 全退役后本表作废**：原表登记的是 YAML 载体册与
 > `check-inst`/`check-inst-smoke` 的载体集，两者均已退役。现行口径：
 >
 > - **L2** = `make check-inst-asm`：`tests/inst/` 下**全部含 `.S` 的子目录**（现场派生），

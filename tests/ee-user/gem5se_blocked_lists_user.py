@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""m13-testcases-003: case lists of the 3600 s long tail (static / dynamic).
+"""case lists of the 3600 s long tail (static / dynamic).
 
 The long tail is *defined by the archived results*, one row per case:
 
-* ``static``  -- ``m13-001-static-3600s-full.json``  (m13-testcases-001)
-* ``dynamic`` -- ``m13-002-dynamic-3600s-full.json`` (m13-testcases-002)
+* ``static`` -- ``m13-001-static-3600s-full.json``
+* ``dynamic`` -- ``m13-002-dynamic-3600s-full.json``
 
 A case is in the list exactly when its own row says ``gem5_klass == "blocked"``
 -- the recorded "still timed out at 3600 s" outcome.  Nothing here re-derives a
@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import glob
 import importlib.util
 import json
 import os
@@ -42,14 +43,23 @@ import sys
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
+
+def _data_file(pattern: str) -> str:
+    hits = sorted(glob.glob(os.path.join(REPO_ROOT, "tests", "data", pattern)))
+    if len(hits) != 1:
+        raise SystemExit(
+            f"expected exactly one data file matching {pattern!r}, got {hits}")
+    return os.path.relpath(hits[0], REPO_ROOT)
+
+
 SUITES = ("libc-test", "llvm-ts")
 
 DEFAULT_REFS = {
-    "static": "tests/data/m13-001-static-3600s-full.json",
-    "dynamic": "tests/data/m13-002-dynamic-3600s-full.json",
+    "static": _data_file("*-static-3600s-full.json"),
+    "dynamic": _data_file("*-dynamic-3600s-full.json"),
 }
 
-TASK = "m13-testcases-003"
+TASK = "longtail-lists"
 
 
 def abspath(path: str) -> str:
@@ -75,7 +85,7 @@ def load_blocked(path: str):
     """``(link_mode, rows)`` of the blocked rows of one archived result.
 
     ``link_mode`` comes from the record itself; the m13-001 record predates the
-    field and is a static run (its selection is the GEM5-021t static recheck),
+    field and is a static run (its selection is the static recheck),
     which is stated here once instead of being guessed per row.  A record
     without rows is an error: an empty list would silently shrink the work.
     """

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""run_embench_tiny.py -- Embench-IoT end-to-end gate (INTEG-025t, M6).
+"""run_embench_tiny.py -- Embench-IoT end-to-end gate (M6).
 
 Compiles every Embench-IoT benchmark from ``<embench-src>/src/*/`` with the
 DADAO cross toolchain at each requested optimisation level, links it against
 the frozen M6 runtime (crt0 + freestanding mem/str runtime + Embench board
 shim) and runs it under **QEMU** (default) or the **chipyard Tiny Verilator
-harness** (``--engine chipyard``, m12-chipyard-016), judging the **guest
+harness** (``--engine chipyard``), judging the **guest
 process exit code**.  The build pipeline is identical for both engines; only
 the "run an already-built ELF" step differs (``tools/testcases/lib/
 chipyard_engine.py``).
@@ -86,8 +86,8 @@ import shutil
 import subprocess
 import sys
 
-# 本文件在 `tests/ee-tiny/run_embench_tiny.py`（m15-testcases-011 从 `tools/testcases/tset/embench/`
-# 迁入；TESTCASES-076t 曾从集成驱动目录迁入）⇒ 仓库根在 2 层之上。
+# 本文件在 `tests/ee-tiny/run_embench_tiny.py`（从 `tools/testcases/tset/embench/`
+# 迁入； 曾从集成驱动目录迁入）⇒ 仓库根在 2 层之上。
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 )
@@ -98,10 +98,10 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
-import case_ids  # noqa: E402  (m20-infra-060: canonical embench case id)
+import case_ids # noqa: E402 (canonical embench case id)
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared support/runtime)
+import suite_build_cache # noqa: E402 (shared support/runtime)
 
 _TARGET_BIN = str(_dadao_paths.host_toolchain_bin())
 
@@ -113,7 +113,7 @@ DEFAULT_QEMU = os.path.join(_TARGET_BIN, "qemu-system-dadao")
 DEFAULT_EMBENCH_SRC = ".work/source/embench-iot"
 DEFAULT_INCLUDE = "tests/tset/embench/embench_include"
 DEFAULT_RUNTIME = "tests/tset/embench/embench_runtime.c"
-# 资产归属（m15-testcases-011/012）：`mem_runtime_user.ll`/`crt0_user.s` 在
+# 资产归属：`mem_runtime_user.ll`/`crt0_user.s` 在
 # `tests/ee-user/`；Tiny 的 lds 在 `tests/ee-tiny/`。
 DEFAULT_MEM_RUNTIME = "tests/ee-user/mem_runtime_user.ll"
 DEFAULT_CRT0 = "tests/ee-tiny/crt0_tiny_freestanding.S"
@@ -127,7 +127,7 @@ DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "m6-embench")
 DEFAULT_OPTS = "O0,O2"
 DEFAULT_TIMEOUT = 60
 DEFAULT_ENGINE = "qemu"
-# Chipyard Tiny (m12-chipyard-016): the Verilator harness runs the same ELF via
+# Chipyard Tiny: the Verilator harness runs the same ELF via
 # `+loadmem=`; the runner only swaps the run step.
 MARKERS = ("[board:init]", "[board:start]", "[board:stop]")
 
@@ -239,7 +239,7 @@ def _select_only(raw: str, benchmarks: list[str],
 
     A token is either a bare benchmark name (the historical sharding form) or
     the canonical case id printed by ``--list-cases`` / found in ``cases.tsv``
-    (``embench/<bench>-<opt>``, m20-infra-060).  A canonical id whose opt is
+    (``embench/<bench>-<opt>``). A canonical id whose opt is
     not among the requested levels fails closed: ``--only`` cannot pick a
     level, so silently running every requested level would run more than the
     selected case.
@@ -363,7 +363,7 @@ def _build_shared(opt, tools, outdir):
     """Build support + freestanding/mem runtime + crt0 into ``outdir``.
 
     These objects depend on the optimisation level but not on the benchmark,
-    so the per-item rebuild was pure waste (m20-infra-050).  ``outdir`` is the
+    so the per-item rebuild was pure waste. ``outdir`` is the
     cache builder's private temp directory.
     """
     out = str(outdir)
@@ -496,7 +496,7 @@ def build_and_run(bench, opt, tools, work_dir, timeout, verbose=False):
 def _run_chipyard(res, elf, outdir, tools, timeout, verbose=False):
     """Run one built ELF on the chipyard Tiny harness and judge it.
 
-    Fail-closed (m12-chipyard-016): a ``+max-cycles`` trip or a simulator binary
+    Fail-closed: a ``+max-cycles`` trip or a simulator binary
     whose md5 changed during the run is a FAIL; a case that exits 0 without the
     board shim's markers is a FAIL; anything the platform stopped before the
     guest's own verdict is not a pass.
@@ -715,7 +715,7 @@ def run_suite(benchmarks, opts, tools, work_dir, timeout, verbose=False,
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Embench E2E gate (INTEG-025t)")
+    ap = argparse.ArgumentParser(description="Embench E2E gate")
     ap.add_argument("--clang", default=os.environ.get("CLANG", DEFAULT_CLANG))
     ap.add_argument("--llc", default=os.environ.get("LLC", DEFAULT_LLC))
     ap.add_argument("--llvm-mc", dest="llvm_mc",
@@ -740,7 +740,7 @@ def main():
     ap.add_argument("--engine", default=os.environ.get("DADAO_TEST_ENGINE")
                     or DEFAULT_ENGINE, choices=("qemu", "chipyard"),
                     help="run engine: qemu (kaiwu-tiny) or chipyard (Verilator "
-                         "Tiny harness; m12-chipyard-016)")
+                         "Tiny harness)")
     ap.add_argument("--chipyard", default=None,
                     help="simulator-chipyard harness binary (engine chipyard)")
     ap.add_argument("--max-cycles", dest="max_cycles", type=int,
@@ -760,11 +760,11 @@ def main():
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument("--json-out", default=None,
                     help="optional: write one JSON record per (bench, opt) "
-                         "(GEM5-017t)")
+                         "")
     ap.add_argument("--jsonl-out", dest="jsonl_out", default=None,
                     help="optional: append one JSON line per completed case, "
                          "flushed immediately (fields = --json-out cases[] + "
-                         "ts; m16-testcases-001)")
+                         "ts)")
     ap.add_argument("--inject", action="store_true",
                     help="counter-example self-test: re-judge one PASSing case "
                          "against a wrong expected value and require FAIL")
@@ -897,7 +897,7 @@ def main():
     # a progress board can read done/total while the batch is still starting.
     sys.stdout.flush()
 
-    # Incremental visibility (m16-testcases-001): open the sink *before* the
+    # Incremental visibility: open the sink *before* the
     # first case so an unwritable path fails now, not after hours of work.
     sink = None
     if args.jsonl_out:

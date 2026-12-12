@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """`tests/arch/ptw/check_ptw_rtl.py` — cfx4 的 RTL（chipyard
-`WumingVastConfig`）承载驱动（`m16-chipyard-018`，`kind: driver`）。
+`WumingVastConfig`）承载驱动（`kind: driver`）。
 
 **同一 case id、同一期望**：本文件按 `tests/arch/ptw/rtl-coverage.yaml` 把
-`m16-testcases-010` 的 14 条与 `m20-testcases-022` 的 6 条 `arch-ptw-*`
+14 条与 6 条 `arch-ptw-*`
 映射到 RTL 承载：
 
   * `signature`（002/006/007/013）：跑 `ptw_sig.S` 的同一 case，签名流与
@@ -29,7 +29,7 @@
 退出码：0 通过；1 判据失败；2 用法/缺件/配置错误；77 已登记的 RTL 缺口
 （`rtl-coverage.yaml` 的 `gap`，或 `--mode` 不在 RTL 支持集）。
 
-运行模式（`m16-testcases-024`）：与 `check_cache_rtl.py`/`check_hart_rtl.py`
+运行模式：与 `check_cache_rtl.py`/`check_hart_rtl.py`
 同接口收 `--mode hmon|smon|umon`，允许集从 `tests/arch/modes.yaml` 现场取。
 cfx4 在 Vast 上没有 `<mode>` 行（U/S 访问 fail-closed ⇒ `CFXPERM`，
 `expected-divergences.yaml` 的 `DIV-09`）⇒ 本承载只出 hmon 镜像；
@@ -374,7 +374,7 @@ def selfcheck() -> int:
             print("  DECL  %-22s %-9s %s" % (cid, e["status"], e["reason"]))
 
     # 5) 运行模式：允许集取 modes.yaml；RTL 不出的模式必须由 DIV-09 显式登记
-    #    （`m16-testcases-024`）——不允许「RTL 只 hmon」而 modes.yaml 沉默。
+    # ——不允许「RTL 只 hmon」而 modes.yaml 沉默。
     mode_before = len(problems)
     excluded = set()
     for cid in sorted(table):

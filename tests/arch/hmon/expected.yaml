@@ -1,5 +1,4 @@
 # tests/arch/hmon/expected.yaml — `cfx_hmon`（cfxha 3）用例的签名流登记
-# （`m22-testcases-003`）。
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/hmon/hmon_oracle.py` 的
 # 现场派生（`spec/DADAO-12` §3.4–§3.8/§4.4、`spec/Kaiwu`、`contract-see`）；

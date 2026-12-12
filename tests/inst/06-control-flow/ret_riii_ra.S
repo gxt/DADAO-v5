@@ -6,7 +6,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ MemRAS 下溢（D4b）：ra0 = {RACNT = 0, MRPTR = MEMRAS}、MemRAS[MRPTR] 的递归计数 = 0
 .macro TEST_FAULT_RASUF_MEM pt, inst:vararg
 	__FAULT_BODY_BEGIN \pt

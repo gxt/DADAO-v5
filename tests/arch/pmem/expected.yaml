@@ -1,5 +1,4 @@
 # tests/arch/pmem/expected.yaml — cfx32（cfx_pmem）DMA 完成中断用例的签名流登记
-# （`m16-testcases-014`）。
 #
 # **登记，不是判据**：原始签名流（含本平台 ELF 地址）由 `pmem_oracle.py` 现场判
 # （`spec/DADAO-12`、`contract-see` 与
@@ -7,7 +6,7 @@
 # 在通过本平台 oracle 后写**归一化**签名：每槽 1 = 该槽通过。QEMU 的
 # `cause_ip`（0x0010_00xx）与 RTL 的（0xffff_ff01_01xx）不同，不能直接逐槽比；
 # 归一化后 `run_arch.py` 的三方（QEMU+gem5+RTL）逐槽比较才有意义（gem5 的
-# R2 异步面由 `m16-gem5-026` 补齐）。
+# R2 异步面补齐）。
 #
 # 判据来源：
 #   * `cfx_pmem`（cfxha 32）的 cg15 / SRAM / ERR_CODE：`DADAO-12`、
@@ -21,7 +20,7 @@
 #   * 同步 cause 位号：`contract-see`。
 #
 # 寄存器面（`cg8 pmem_exist` / `cg12/13/14`）不在本 case：三承载都已在
-# `m16-qemu-006` / `m16-gem5-025` / `m16-chipyard-022` 实现同一口径，寄存器面
+# / / 实现同一口径，寄存器面
 # 的逐槽证据由 RTL 探针 `pmem.S` 提供（`DIV-06` 已随 gem5 补齐删除）。
 schema: 1
 cases:
@@ -46,7 +45,7 @@ cases:
           （src_frame=1<<32、pending 进入不清/ack 才清、excp_async_num=1）
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 
-  # S2 异步跨切面（m20-testcases-025）：同界多源跨源（TIMER 15 + PMEM_DMA 32
+  # S2 异步跨切面：同界多源跨源（TIMER 15 + PMEM_DMA 32
   # 一次捕获、src_frame 位并集、excp_async_num 只 +1）、两源 cg16 rc16 mask
   # 与 umon cg15 rc2 双掩码、pending 跨模式不迁移/进入不清/ack 才清、
   # 纯硬件出口意图 escape 回 user（cg15 rc3 = 提交后的 rb0，不重放）。

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/pmem/check_pmem_rtl.py` — cfx32 DMA 完成中断 + 同界多源的 RTL 承载
-（`m16-testcases-014`；`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py`
+（`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py`
 发现）。
 
 载体：`tests/arch/pmem/pmem_dma.S` + `pmem_dma.lds`（`WumingVastConfig`，

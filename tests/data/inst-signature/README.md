@@ -1,11 +1,11 @@
-# inst-signature — `tests/inst` 签名区「槽 → 期望值」表（m17-testcases-001）
+# inst-signature — `tests/inst` 签名区「槽 → 期望值」表（inst-signature-data）
 
 本目录是 **L2 `check-idl`** 的入库期望数据：把 `tests/inst/**/*.S` 里每个
 检查点的**内联期望常量**（以及 `WDATA` 数据区的独立 oracle）派生为
 「镜像 × 槽 → 期望值」，供各方签名流**逐槽**比对（每方都对本表比对），失败时能报
 「槽 N 期望 0x… 实际 0x…（来源 `.S:行`）」。
 
-> 原独立门控 `make check-inst-sig` 已退役（`m17-testcases-003`，`check-idl` 是其超集）；
+> 原独立门控 `make check-inst-sig` 已退役（由 `check-idl` 取代）；
 > **生成用 `make inst-signature-data`，执行判据见 `check-idl`**。
 
 ## 文件

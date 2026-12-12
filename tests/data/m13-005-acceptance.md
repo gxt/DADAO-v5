@@ -1,4 +1,4 @@
-# m13-integ-005: M13 收口（差异归因 + 矩阵冻结）
+# acceptance: M13 收口（差异归因 + 矩阵冻结）
 
 > 由 `tools/testcases/parity/acceptance_report.py` 从两平台逐例生成器的同一批输入确定性重建；不写生成时刻、不写运行期路径。
 
@@ -84,7 +84,7 @@
 
 | 项 | 旧版（002/003 已验收） | 冻结版（本报告现场重算） | 成因 |
 | --- | --- | --- | --- |
-| scope:fp 条数 | 66 | 65 | `ft2ft`/`fo2fo` 退役、`rf2rf` 新增（`m13-spec-010`） |
+| scope:fp 条数 | 66 | 65 | `ft2ft`/`fo2fo` 退役、`rf2rf` 新增（`opcode-book`） |
 | FP 镜像 | 232 | 227 | 随 ↑ 的载体面变化 |
 | FP 覆盖缺口（not_indexed） | 4 | 0 | 4 条 rf 访存载体现已在 `tests/inst.yaml` 登记（现场核对） |
 | FP 矩阵空白格 | 11 | 10 | 新增/更新载体补了 1 个「舍入档 × 标志」组合 |
@@ -103,20 +103,20 @@
   - 依据：`spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体
   - 本矩阵不覆盖：单 hart 机型，多 hart 原子语义无观测载体（记 GAP，不造用例）
 - `ISS-433`（implementation）：`trap cfx_power` 的语义：chipyard 报 ILLI，qemu/gem5 进 power 向量——是 RTL 缺实现还是 spec 未明
-  - 依据：`m13-testcases-027` 实测；属 cfx 面（册 `11-cfx`）
+  - 依据：`cfx-vectors` 实测；属 cfx 面（册 `11-cfx`）
   - 本矩阵不覆盖：cfx 面不属本差分（册 `11-cfx` 的载体归 CFX 专项）
 
 ## 7. 前序任务位置
 
-- `m13-integ-002`（FP 语义）：recomputed —— FP 段由 `fp_diff.py` 在同一批输入上重算；差异数即本报告的 fp 段
-- `m13-integ-003`（整数/访存）：recomputed —— 整数段由 `int_diff.py` 在同一批输入上重算；差异数即本报告的 int 段
-- `m13-integ-004`（riscv-tests）：retired —— 移植语料已由 `m13-testcases-045` 退役删除（不归档、不溯源）：任务书结论 = 35/35 `AGREE_PASS`、`DIFF=0`，本轮不再重跑
+- `fp-diff`（FP 语义）：recomputed —— FP 段由 `fp_diff.py` 在同一批输入上重算；差异数即本报告的 fp 段
+- `int-diff`（整数/访存）：recomputed —— 整数段由 `int_diff.py` 在同一批输入上重算；差异数即本报告的 int 段
+- `riscv-tests`（riscv-tests）：retired —— 移植语料已由 `riscv-tests-corpus` 退役删除（不归档、不溯源）：任务书结论 = 35/35 `AGREE_PASS`、`DIFF=0`，本轮不再重跑
 
 ## 8. 已知项（单列）
 
-- `ISS-357`（closed (M13: m13-testcases-006)；整数段/FP 段）：SE dual-fd output capture loses fd1/fd2 order（not applicable: this differential uses a single semihosting output channel and compares bytes only）
-- `ISS-373`（open；整数段）：shared install root may diverge from the build tree (m13-qemu-014: installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree（run identity: the engine fingerprint below is the binary actually executed (the build tree), not the installed root）
-- `m13-testcases-037`（landed；整数段）：sc/sys reservation granularity (exact address + width) formal vectors; the unobservable reservation paths are not written as expectations anywhere（vector surface: the sc reservation-granularity vectors are part of the input commit (m13-testcases-037 verified); reservation paths that the carrier framework cannot observe stay GAP and are tracked in issues.yaml (ISS-440 / ISS-443)）
+- `ISS-357`（closed；整数段/FP 段）：SE dual-fd output capture loses fd1/fd2 order（not applicable: this differential uses a single semihosting output channel and compares bytes only）
+- `ISS-373`（open；整数段）：shared install root may diverge from the build tree (installed-root qemu is still the pre-fix build); a differential must pin the executed binary instead of assuming they agree（run identity: the engine fingerprint below is the binary actually executed (the build tree), not the installed root）
+- `reservation-vectors`（landed；整数段）：sc/sys reservation granularity (exact address + width) formal vectors; the unobservable reservation paths are not written as expectations anywhere（vector surface: the sc reservation-granularity vectors are part of the input commit (reservation-vectors verified); reservation paths that the carrier framework cannot observe stay GAP and are tracked in issues.yaml (ISS-440 / ISS-443)）
 - `picolibc_math`（blocked (B7 closed)；FP 段）：picolibc math_test gap stays in its own matrix（not in scope: separate picolibc suite, excluded by task）
 
 ## 9. 判据

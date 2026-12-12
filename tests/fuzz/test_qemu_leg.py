@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/fuzz/legs/qemu.py` 的自检（`m21-testcases-011`）。
+"""`tests/fuzz/legs/qemu.py` 的自检。
 
 运行：``python3 tests/fuzz/test_qemu_leg.py -v``
 

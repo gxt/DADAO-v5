@@ -5,7 +5,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ ra 源（rd → ra 用 orri 复制；基址寄存器不得与源同名）
 .macro TEST_ST_RA pt, mnem, src, base, baseval, off, srcval, unit
 	set.rd	rd20, \srcval
@@ -46,7 +46,7 @@
 	__CHECK_MEM 15, TEST_DATA, 0x070, 0x0000000000000000
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST_RA  16, st.o,    ra5,   rb6,   MSTORE + 0x1C0,   0x000,    0x7FFFFFFFFFFFFFFF, 0x7FFFFFFFFFFFFFFF
 	TEST_ST_RA  17, st.o,    ra5,   rb6,   MSTORE + 0x1C8,   0x000,    0x8000000000000000, 0x8000000000000000

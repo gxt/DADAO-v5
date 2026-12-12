@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_ptw_tlb -- `tests/arch/ptw/ptw_tlb.S` 的独立判据（`m16-chipyard-008`）。
+"""check_ptw_tlb -- `tests/arch/ptw/ptw_tlb.S` 的独立判据。
 
 判据不保存期望常量：页表几何、PTE 值与数据 magic 全部从
 `tests/arch/ptw/gen_ptw_tlb_tables.py` 现场取；cause 大类与高位位图位号从

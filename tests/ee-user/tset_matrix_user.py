@@ -4,14 +4,14 @@
 This is the G3  aggregation step.  It does **not** run a
 guest: the per-case evidence already lives in the two committed tset baselines
 
-    * static  -- ``tests/data/GEM5-021t-baseline-summary.json``
-    * dynamic -- ``tests/data/TESTCASES-104t-dynamic-summary.json``
+    * static  -- the committed static baseline summary under ``tests/data/``
+    * dynamic -- the committed dynamic baseline summary under ``tests/data/``
 
 and this script only *recomputes* every count from the per-case rows, joins the
 two link modes, and forces an attribution on every non-``pass`` row:
 
 * ``timeout``        -- budget expiry, never a capability gap, attributed to
-                        the per-suite budget (``TESTCASES-103t``);
+                        the per-suite budget (``);
 * ``blocked``        -- real capability gap; the evidence text must resolve to
                         an owner (``implementation`` / ``environment``), else the
                         report fails;
@@ -55,6 +55,7 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime
+import glob
 import hashlib
 import importlib.util
 import json
@@ -65,14 +66,21 @@ import sys
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
+
+def _data_file(pattern: str) -> str:
+    hits = sorted(glob.glob(os.path.join(REPO_ROOT, "tests", "data", pattern)))
+    if len(hits) != 1:
+        raise SystemExit(
+            f"expected exactly one data file matching {pattern!r}, got {hits}")
+    return os.path.relpath(hits[0], REPO_ROOT)
+
+
 SUITES = ("libc-test", "llvm-ts", "embench")
 TRACKS = ("static", "dynamic")
 
 DEFAULT_SOURCE = {
-    "static": os.path.join("tests", "data",
-                           "GEM5-021t-baseline-summary.json"),
-    "dynamic": os.path.join("tests", "data",
-                            "TESTCASES-104t-dynamic-summary.json"),
+    "static": _data_file("*-baseline-summary.json"),
+    "dynamic": _data_file("*-dynamic-summary.json"),
 }
 
 PASS = "pass"
@@ -594,7 +602,7 @@ def _counts_line(track, suite):
 
 def build_report(tracks, attributions, cross_rows, source_paths, errors):
     report = dict(
-        task="INTEG-059t",
+        task="se-tset-parity",
         generated_utc=datetime.datetime.now(datetime.timezone.utc)
         .strftime("%Y-%m-%dT%H:%M:%SZ"),
         scope="libc-test / llvm-ts / embench, static + dynamic, gem5 SE vs "
@@ -668,7 +676,7 @@ def build_report(tracks, attributions, cross_rows, source_paths, errors):
             note="SE output capture loses the fd1/fd2 write order; recorded "
                  "as fail, never as a capability gap"),
         ISS_343=dict(
-            status="closed (QEMU-084t)", scope="qemu", cases=[],
+            status="closed", scope="qemu", cases=[],
             note="rlimit no-op: no tset case in the non-pass lists is "
                  "attributed to it; not rewritten as pass"),
         environment_gap=dict(
@@ -827,7 +835,7 @@ def render_markdown(report):
                 + " (all output-order cases, see above)")
     add("")
     add("The retest is a separate budget experiment; it does not change the "
-        "main counts above (`TESTCASES-103t`).")
+        "main counts above.")
     add("")
     add("## New findings (no ledger id yet)")
     add("")
@@ -934,7 +942,7 @@ def render_matrix_section(report):
 
 # Legacy carry path: picolibc rows copied verbatim from the previous accepted
 # snapshot.  Kept for snapshots whose B7 registration is still pending (the
-# ruling is ``GEM5-033t``; live regeneration uses ``picolibc_json`` below).
+# ruling is ``; live regeneration uses ``picolibc_json`` below).
 CARRY_NOTE = (
     "> The current engine build reports `math_test` as 0 errors / exit 0",
     "> on gem5 (reproduced twice: see the SE parity report).  That",
@@ -1022,8 +1030,7 @@ def picolibc_block_from_json(path):
              "run JSON, never typed by hand.",
              ">",
              "> `picolibc/math_test` is PASS on both engines (gem5 guest: "
-             f"`{m.group(0)}`). The B7 difference was fixed by `INTEG-058t`, "
-             "located by `GEM5-032t`, and deregistered by `GEM5-033t`.",
+             f"`{m.group(0)}`). The B7 difference was fixed and deregistered.",
              "",
              "| profile | scope | total | agree_pass | agree_fail | "
              "gem5_only_fail | qemu_only_fail | diff | deferred | "
@@ -1037,7 +1044,7 @@ def picolibc_block_from_json(path):
     block += detail
     block += ["",
               "`picolibc/math_test` is PASS on both engines; the B7 "
-              "registration is removed (`GEM5-033t`)."]
+              "registration is removed."]
     return block
 
 
@@ -1092,7 +1099,7 @@ def compose_snapshot(fs_md_path, carry_from, section_text, picolibc_json=None):
         block += detail_rows
         block += ["",
                   "`picolibc/math_test` stays `BLOCKED` (`B7` numeric difference, "
-                  "`GEM5-015t` leftover 1) and is never written as PASS in this "
+                  "leftover 1) and is never written as PASS in this "
                   "snapshot."]
     return "\n".join(fs_lines) + "\n\n" + "\n".join(block) + "\n\n" \
         + section_text.rstrip("\n") + "\n"
@@ -1238,7 +1245,7 @@ def self_test(source_paths):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="SE tset bidirectional parity report (INTEG-059t)")
+        description="SE tset bidirectional parity report")
     ap.add_argument("--static-json", default=DEFAULT_SOURCE["static"])
     ap.add_argument("--dynamic-json", default=DEFAULT_SOURCE["dynamic"])
     ap.add_argument("--json-out", default=None)

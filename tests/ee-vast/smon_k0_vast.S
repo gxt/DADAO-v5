@@ -6,7 +6,7 @@
 @@ cfx_smon.hypv_switch_run_mode = supv (2).  smon therefore runs in supv
 @@ (cfxcode 2) and hands the kernel over in the same mode.
 @@
-@@ What it does (task m14-qemu-001, spec):
+@@ What it does (spec):
 @@   1. check the trap cause / boot magic (else semihosting exit 0xB8);
 @@   2. DMA-read the host-written boot info (PA 0x1_0000, 0x60 bytes) into the
 @@      cfx_pmem staging page and validate it read-only; a bad field exits with

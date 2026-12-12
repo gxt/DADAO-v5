@@ -6,7 +6,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/03-wyde-imm/03-wyde-imm.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 .macro TEST_WI_RF pt, mnem, dst, wp, imm, init, exp
 	set.rd	rd20, \init
 	rd2rf	{\dst:\dst}, {rd20:rd20}

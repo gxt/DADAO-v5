@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/hmon/check_hmon_rtl.py` — `cfx_hmon`（cfxha 3）的 RTL 承载
-（`m22-testcases-003`）。
+"""`tests/arch/hmon/check_hmon_rtl.py` — `cfx_hmon`（cfxha 3）的 RTL 承载。
 
 与 QEMU/gem5 驱动（`check_hmon.py`）**共用同一份**槽序与期望
 （`tests/arch/hmon/hmon_oracle.py`）：同一 case、同一 8 字节签名流、逐槽相同。
@@ -209,7 +208,7 @@ def check(case_id, args) -> int:
     labels = oracle.slot_labels(case_id)
 
     work = (Path(args.work_dir) if args.work_dir else
-            _REPO / ".work" / "evidence" / "m22-testcases-003" / "work" / "rtl"
+            _REPO / ".work" / "evidence" / "hmon-rtl" / "work" / "rtl"
             / case_id).resolve()
     work.mkdir(parents=True, exist_ok=True)
     elf = assemble(t, case_id, work)
@@ -344,7 +343,7 @@ def self_test() -> int:
             "WumingCore: cfx2 ip=0x%x ha=3 cg= 4 rc= 5 write=0 ok=1 "
             "mode=3 data=0x%016x wdata=0x0 cycle= 5" % (fault_ip + 16, info),
         ]
-        tmp = (_REPO / ".work" / "evidence" / "m22-testcases-003" / "work"
+        tmp = (_REPO / ".work" / "evidence" / "hmon-rtl" / "work"
                / "rtl" / "selftest-trace.log")
         tmp.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text("\n".join(synth) + "\n", encoding="utf-8")

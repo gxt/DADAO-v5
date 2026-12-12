@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/fuzz/coverage.py` 的自检（`m21-testcases-013`）。
+"""`tests/fuzz/coverage.py` 的自检。
 
 运行：``python3 tests/fuzz/test_coverage.py -v``
 

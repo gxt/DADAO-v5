@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/run_arch.py` — Vast arch scope 的唯一驱动（m16-testcases-006）。
+"""`tests/arch/run_arch.py` — Vast arch scope 的唯一驱动。
 
 范围与判据见 `tests/arch/PLAN.md` / `tests/arch/README.md`：
   * **只测 Kaiwu-Vast**（`system`；cfx 0/2/3/4/5/15/32/62/63）；
@@ -7,7 +7,7 @@
     （记 SKIP 并非零退出，禁止静默降级为「其余平台通过」）；
   * 只给**一个** `--platforms` ⇒ 单平台模式：结果只对照各 case 的
     `expected.yaml`，不做跨平台一致性比较（不把未跑的腿当「不一致」）；
-  * `chipyard` 的 cfx4 由 `check_ptw_rtl.py` 接（`m16-chipyard-018`）；
+  * `chipyard` 的 cfx4 由 `check_ptw_rtl.py` 接；
     `rtl-coverage.yaml` 登记的 `gap` 记 `GAP`（退出码 77，不是 PASS）；
   * 用例/脚本/数据都在 `tests/arch/` 内；签名机制真源在 `tests/shared/`。
 
@@ -54,7 +54,7 @@ PLATFORMS = arch_platform.BACKENDS
 CACHE_MODELS = ("on", "off")
 KINDS = ("asm", "driver")
 LEVELS = ("smoke", "full", "all")
-# 运行模式（m16-testcases-015）：hmon/smon/umon = hypv/supv/user 的当前模式监视器。
+# 运行模式：hmon/smon/umon = hypv/supv/user 的当前模式监视器。
 MODES = ("hmon", "smon", "umon")
 DEFAULT_MODE = "hmon"
 
@@ -137,7 +137,7 @@ def load_modes(path, case_ids):
     ConfigError，不做「缺省按 hmon」之外的静默补全（`modes` 缺省语义只对旧用例
     成立，这里要求每条 arch 用例都显式登记）。
 
-    `cfx_access`（m16-testcases-017）：该用例在目标模式下需要访问的 cfx 列表
+    `cfx_access`：该用例在目标模式下需要访问的 cfx 列表
     （取 `DIR_CFX` 的名字，如 `cache`/`ptw`）。环境据此在降模式前打开目标 cfx 的
     `<mode>` 行来源掩码（`DADAO-12`）；声明本身不放宽默认掩码。非法/重复/
     空列表 ⇒ ConfigError，不静默忽略。
@@ -145,7 +145,7 @@ def load_modes(path, case_ids):
     只有 hmon 的用例同样**可以**声明：环境的权限准备在 hypv 跑，而 hypv 行在
     QEMU/gem5 上是被强制的 —— 若 body 要访问一个**非自身**的 cfx（hmon 用例的
     常见形态），不打开它就会被环境自己的「未声明 cfx 收窄」封死（`CFXPERM`，
-    `m16-chipyard-023` 实测 0xE2）。声明的作用因此与允许集无关。
+     实测 0xE2）。声明的作用因此与允许集无关。
     """
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -258,7 +258,7 @@ def _perm_sources():
     """三个 env 必须都 include 单一宏块（`common/env/cfx_perm.inc`），不得再内联。
 
     宏块曾因 `llvm-mc` 不搜索源文件目录而在 smon/umon 各复制一份；现在驱动给
-    llvm-mc 传了 env 目录的 `-I`（`m16-testcases-017`）⇒ 只留一份，这里机械
+    llvm-mc 传了 env 目录的 `-I`⇒ 只留一份，这里机械
     检查没有回退成多份（判据：include 行在、宏定义行不在）。
     """
     problems = []
@@ -537,8 +537,8 @@ def run(args) -> int:
     failures = []
     # 平台超时：成功路径 <1 s，失败路径由 timeout 兜底；RTL 实测成功 ~80 s，
     # 默认 600 s（8x+）。gem5 的 cache 例在并行负载下实测 10.33–10.56 s，
-    # 10 s 会被误判 rc=-2（m20-testcases-065），故与 RTL 同口径给 60 s
-    # （60x 余量）；`--timeout` 仍可统一覆盖（m20-qemu-011 用户裁定）。
+    # 10 s 会被误判 rc=-2，故与 RTL 同口径给 60 s
+    # （60x 余量）；`--timeout` 仍可统一覆盖。
     platform_timeout = {"qemu": 10, "gem5": 60, "chipyard": 600}
     for platform in platforms:
         ctx.timeout = (args.timeout if args.timeout is not None
@@ -590,7 +590,7 @@ def run(args) -> int:
     cross = {}
     for case_id, per in sorted(by_case.items()):
         if single_platform:
-            # 显式单平台模式（`m16-testcases-024`）：结果已在后端按
+            # 显式单平台模式：结果已在后端按
             # expected.yaml / 驱动自检判过；这里只记「仅本平台」，
             # 不把未跑的腿当「跨平台不一致」。
             only = platforms[0]
@@ -888,8 +888,7 @@ def main(argv=None) -> int:
                          "WumingVastConfig）")
     ap.add_argument("--timeout", type=int, default=None,
                     help="所有平台统一超时（秒）；缺省按平台：qemu 10s、gem5 "
-                         "60s、chipyard 600s（m20-qemu-011 用户裁定 "
-                         "2026-12-05；gem5 10s→60s 见 m20-infra-062）")
+                         "60s、chipyard 600s")
     ap.add_argument("--self-test", action="store_true",
                     help="不启动模拟器：索引/期望/驱动自检/后端 fail-closed")
     ap.add_argument("--list", action="store_true", help="打印计划表，不执行")

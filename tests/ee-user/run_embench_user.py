@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embench-IoT user-mode suite runner (TESTCASES-046t, static round first).
+"""Embench-IoT user-mode suite runner (static round first).
 
 Drives every Embench-IoT benchmark from ``<embench-src>/src/*/`` at each
 requested optimisation level through the **user-mode** (``qemu-dadao``) flow,
@@ -108,10 +108,10 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import paths as _paths  # noqa: E402
 import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402
-import proc_reap  # noqa: E402  (TESTCASES-085t: reap qemu on external signals)
-import gem5_se_engine  # noqa: E402  (GEM5-021t: second engine, driver layer)
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared support objects)
-import case_ids  # noqa: E402  (m20-infra-060: canonical embench case id)
+import proc_reap # noqa: E402 (reap qemu on external signals)
+import gem5_se_engine # noqa: E402 (second engine, driver layer)
+import suite_build_cache # noqa: E402 (shared support objects)
+import case_ids # noqa: E402 (canonical embench case id)
 
 TOOLCHAIN_BIN = str(_paths.host_toolchain_bin())
 
@@ -325,7 +325,7 @@ def select_pairs(benchmarks: list[str], opts: list[str],
     """(benchmark, opt) pairs selected by ``--filter``.
 
     The regex is matched against the bare benchmark name (historical form) and
-    against the canonical case id ``embench/<bench>-<opt>`` (m20-infra-060), so
+    against the canonical case id ``embench/<bench>-<opt>``, so
     the id printed by ``--list-cases`` (and found in ``cases.tsv``) selects
     exactly that case.
     """
@@ -354,7 +354,7 @@ class Case:
         self.markers = []
         self.link_cmd = []
         self.outdir = ""
-        # GEM5-021t: engine + the capability gap of a BLOCKED SE result.
+        # engine + the capability gap of a BLOCKED SE result.
         self.engine = ""
         self.run_cmd = []
         self.gap = None
@@ -410,7 +410,7 @@ def _shared_cflags(cfg, opt):
 
 
 def _build_shared(cfg, opt, outdir):
-    """support/main.c + beebsc.c + the hosted board shim (m20-infra-050).
+    """support/main.c + beebsc.c + the hosted board shim.
 
     None of these depend on the benchmark; they were rebuilt for every case.
     """
@@ -536,7 +536,7 @@ def build_and_run(bench, opt, cfg, work_dir):
                       "link line is an archive, not libc.so)")
         return res
 
-    # GEM5-021t: the engine is a driver-level choice; the corpus, build line
+    # the engine is a driver-level choice; the corpus, build line
     # and expected value (verify_benchmark + the three board markers) remain.
     if cfg["engine"] == "gem5-se":
         return run_gem5_se_case(res, cfg, outdir)
@@ -549,7 +549,7 @@ def build_and_run(bench, opt, cfg, work_dir):
     res.run_cmd = cmd
     started = time.monotonic()
     rc, stdout, stderr, timed = run(cmd, timeout=cfg["timeout"])
-    # m20-infra-060: report the real wall clock on the qemu path too; the gem5
+    # report the real wall clock on the qemu path too; the gem5
     # path already carries it (``out["seconds"]``).
     res.seconds = round(time.monotonic() - started, 3)
     res.markers = [m.decode() for m in BOARD_MARKERS if m in stdout.encode()]
@@ -590,13 +590,13 @@ def build_and_run(bench, opt, cfg, work_dir):
 
 
 def run_gem5_se_case(res, cfg, outdir):
-    """Run one benchmark ELF on gem5 SE (GEM5-021t).
+    """Run one benchmark ELF on gem5 SE.
 
     ``pass`` keeps the benchmark's own oracle: exit 0 **and** the three board
     markers.  A platform gap (loader/ELF gate, unimplemented syscall, timeout,
     non-guest simulation end) is ``blocked`` with its evidence; a real non-zero
     guest exit is the benchmark's own ``fail``.  A dynamic round hands the
-    loader the guest root (``--interp-dir`` + ``--redirect``; GEM5-027t).
+    loader the guest root (``--interp-dir`` + ``--redirect``).
     """
     res.engine = "gem5-se"
     loader = (gem5_se_engine.loader_args(cfg["guest_root"])
@@ -636,7 +636,7 @@ def run_gem5_se_case(res, cfg, outdir):
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Embench-IoT user-mode suite (TESTCASES-046t)")
+        description="Embench-IoT user-mode suite")
     ap.add_argument("--link-mode", choices=("static", "dynamic"),
                     required=False,
                     help="exactly one link mode per invocation (no default)")
@@ -669,7 +669,7 @@ def main() -> int:
                     help="per-case timeout in seconds (124/timeout => blocked)")
     ap.add_argument("--engine", choices=gem5_se_engine.ENGINES, default="qemu",
                     help="run engine: qemu-user (default) or gem5 syscall "
-                         "emulation (GEM5-021t; static ET_EXEC, or a dynamic "
+                         "emulation (static ET_EXEC, or a dynamic "
                          "ET_EXEC+PT_INTERP run through the guest root)")
     ap.add_argument("--gem5", default=None,
                     help="gem5.opt binary (default: $GEM5_SE_BIN or the "
@@ -686,7 +686,7 @@ def main() -> int:
                          "relative paths "
                          "resolve against the caller's CWD).  The driver also "
                          "creates <work-dir>/<UTC>-embench-user-<mode>/ with "
-                         "run.json/run.log/meta.json (INFRA-093t)")
+                         "run.json/run.log/meta.json")
     ap.add_argument("--report-out", default=None,
                     help="human-readable report (default: same path as "
                          "--json-out with a .log extension)")
@@ -728,7 +728,7 @@ def main() -> int:
     if not args.json_out:
         sys.stderr.write("ERROR: --json-out is required for a run\n")
         return 2
-    # TESTCASES-085t: reap children when an external signal kills the runner
+    # reap children when an external signal kills the runner
     # (must precede any spawn).
     proc_reap.install()
     jobs = args.jobs
@@ -834,7 +834,7 @@ def main() -> int:
         sys.stderr.write(f"ERROR: {exc}\n")
         return 2
 
-    # INFRA-093t: one directory per invocation; never a shared fixed path.
+    # one directory per invocation; never a shared fixed path.
     run_dir = _run_artifacts.create_run_dir(work_dir, "embench-user", mode)
 
     lines = []

@@ -1,4 +1,4 @@
-@@ tests/inst/01-load-store/01-load-store.inc — **01-load-store 册专用**宏层（m15-testcases-002 下沉）
+@@ tests/inst/01-load-store/01-load-store.inc — **01-load-store 册专用**宏层
 @@
 @@ 口径：本文件只放**本册**用的宏；跨册宏在 `tests/inst/macros/inst_test.inc`，
 @@ 单文件宏直接写在该 `.S` 内（门控 `check-inst-macro-scope` 机械判）。
@@ -225,7 +225,7 @@ __mal_keepmem_\pt:
 .endm
 @@ 多元素（rrri）故障例：只比异常码（多元素指令允许部分元素已生效，用户 2026-11-13 裁定）
 @@   TEST_FAULT_M(pt, 助记符, 组, 故障名, 基址, 基址值, 偏移寄存器, 偏移值)
-@@   可选尾参 initreg, initval（m21-testcases-002）：触发前先把 initval 写进
+@@ 可选尾参 initreg, initval：触发前先把 initval 写进
 @@   基址字 [base+off]，再把 initreg 置 0 ⇒ 目的寄存器经 `ldm` 写回成 initval 时
 @@   值必变化（写回集合可观测）。用于基址落在未初始化区（Tiny MemRAS）的
 @@   `ldm` 部分生效例，使四侧读到同一已知值；不传尾参时行为完全不变。

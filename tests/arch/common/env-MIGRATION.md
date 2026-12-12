@@ -1,4 +1,4 @@
-# `tests/arch` 运行模式迁移清单（`m16-testcases-015`）
+# `tests/arch` 运行模式迁移清单
 
 本任务只迁移 **1 条代表用例**（`arch-umon-011`，cfx_umon 寄存器面）为
 「body + `common/env-{hmon,smon,umon}`」。下表是仍需逐件迁移的用例与其阻塞点；
@@ -7,7 +7,7 @@
 
 ## 已迁移
 
-- `common/env-{smon,umon}` 的向量/故障现场寄存器 — `m20-testcases-032`：按 0.8.1
+- `common/env-{smon,umon}` 的向量/故障现场寄存器 — ：按 0.8.1
   现场寄存器重排，`rc8`/`rc10`→`rc14`/`rc15`（`<mode>_switch_run_mode` /
   `<mode>_excp_vector`），故障现场读 `cg5`→`cg4`（`excp_cause_ip`/`excp_cause_id`）；
   出处 `spec/DADAO-12`（0.8.0 迁移记正文）。
@@ -16,7 +16,7 @@
   传 `ENV_TLB_INVALIDATE=1`（`spec/DADAO-12`：改 PTE 后软件须失效 TLB）。
 - `arch-umon-011` — body `tests/arch/umon/umon_mode_regs.body.S`；hmon/smon/umon
   三模式均通过，签名逐槽一致（驱动 `tests/arch/common/check_mode_env.py`）。
-- `arch-ptw-001`…`013`、`015`（cfx4）— `m16-testcases-019`：载体 `ptw_carrier_tlb.py`
+- `arch-ptw-001`…`013`、`015`（cfx4）— ：载体 `ptw_carrier_tlb.py`
   用共享 `common/env-{hmon,smon,umon}` 进入/退出（`--mode`），`modes.yaml`
   三条模式全开；body 留在载体自己的 ROM（015 需要只读内存窗口；007/014 已按
   用户 2026-11-25 裁定删除，载体不再有只读页表），
@@ -42,16 +42,16 @@
 
 ### `tests/arch/cache/` — `cfx5_regs.S`（未登记 `tests/arch.yaml`）
 
-`cfx5` 寄存器面探针（`m16-chipyard-016`），当前只在 chipyard/RTL 上跑。
+`cfx5` 寄存器面探针，当前只在 chipyard/RTL 上跑。
 
-- 阻塞点（`m16-testcases-017` 之前）：`cfx_cache` 的寄存器访问只能从 `cfx_hmon`
+- 阻塞点（之前）：`cfx_cache` 的寄存器访问只能从 `cfx_hmon`
   源通过；旧交付链的 body 属于 `cfx_umon`（cfx0），对 `cfx_cache` 的 `cfxreg`
   被缺省掩码拒绝，且无法先写其掩码（同一权限）。该阻塞点已由 017 改为
   cfx_hmon 源解决（见下）。
-- `m16-testcases-017` 已把交付源 cfx 改成 **cfx_hmon(3)**（BootROM 的 hmon 阶段
+- 已把交付源 cfx 改成 **cfx_hmon(3)**（BootROM 的 hmon 阶段
   直接 `jump` 到 ENTRY），并把「按 `cfx_access` 声明打开目标 cfx 掩码 / `deleg`、
   收窄未声明 cfx、退出还原 + 回读校验」做进三份环境。cfx5 的三模式准入依赖
-  `m16-qemu-005`（cfx5 改为通用 `cg0`–`cg7`）：该任务之后 `cfx_access: [cache]`
+  （cfx5 改为通用 `cg0`–`cg7`）：该任务之后 `cfx_access: [cache]`
   在 **hmon/smon/umon** 都能访问（证据脚本已实测三模式签名一致）。
   **（open）**：共享 `.work/source/qemu` 仍旧态（qemu 段 8 条 ⑥⑨ 未清）、构建树已是新态，但
   **安装根**仍是 qemu-005 之前的旧态（待 `make install-host`）⇒ 证据脚本取「最新

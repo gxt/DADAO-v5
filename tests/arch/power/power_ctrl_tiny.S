@@ -1,5 +1,5 @@
 @@ tests/arch/power/power_ctrl_tiny.S — `cfx_power ctrl`（`cg8 rc1`，WO）在
-@@ Kaiwu-Tiny 上的 profile 门控探针（`m16-chipyard-031`）。
+@@ Kaiwu-Tiny 上的 profile 门控探针。
 @@
 @@ `spec/Kaiwu` 明写 Kaiwu-Tiny **未实现** `cfx_power_ctrl` ⇒ 访问 `CFXREG`
 @@ （显式失败，不设静默成功的桩）。RTL 的写侧只在 `useVM`（Kaiwu-Vast）打开；

@@ -4,7 +4,7 @@
 `board_inst_run.py` (tests/inst `.S` carriers), `board_app_run.py` (arbitrary
 Tiny programs, flat images), `board_cfx_run.py` and `board_vast_smoke.py` all
 go through this module.  They must execute a case the same way
-(m19-chipyard-025 multi-release flow), and they share one physical board:
+(multi-release flow), and they share one physical board:
 `Board.lock()` is a process/kernel `flock` that serializes every task's
 JTAG/UART session (including the bitstream identity between cases).
 
@@ -114,7 +114,7 @@ class RemoteTimeout(RuntimeError):
     ``stdout``/``stderr`` are the bytes captured before the timeout killed the
     host process (or the remote ``timeout`` fired).  They are kept so a TIMEOUT
     still leaves the partial console / diagnostic on disk for the next
-    investigation instead of throwing it away (m19-chipyard-035).
+    investigation instead of throwing it away.
     """
 
     def __init__(self, message: str, stdout: bytes = b"",
@@ -135,7 +135,7 @@ class BoardLockTimeout(SetupError):
 # must own the JTAG/UART (bitstream + TSI transactions) exclusively for its
 # batch; otherwise a concurrent task can reprogram the FPGA between two cases
 # and the next case silently reads the other task's bitstream (observed
-# 2026-12-11 with m22-testcases-006).  The lock is a kernel `flock` on
+# with ). The lock is a kernel `flock` on
 # `<repo>/.dadao/board.lock`; `.dadao` is a symlink to the main worktree in
 # every task worktree, so all tasks contend on the same inode.
 #
@@ -237,7 +237,7 @@ class Board:
         self.lock_timeout = lock_timeout
         self.lock_path = os.path.realpath(str(lock_path))
         self._lock = _lock_for(self.lock_path, lock_timeout)
-        # Multi-release session state (m19-chipyard-025): True once the current
+        # Multi-release session state: True once the current
         # bitstream has been programmed and the hart is sitting in power_wait.
         # Cleared by a timeout/desync so the next attempt re-programs.
         self.programmed = False
@@ -259,7 +259,7 @@ class Board:
         try:
             # `stdin=DEVNULL`: ssh must never consume the caller's stdin (a
             # `while read case; do runner; done < list` loop would otherwise
-            # lose all but the first case, m19-chipyard-025 B-phase).
+            # lose all but the first case, B-phase).
             return subprocess.run(["ssh", self.remote, full],
                                   stdin=subprocess.DEVNULL,
                                   capture_output=True, timeout=timeout or self.timeout)
@@ -284,7 +284,7 @@ class Board:
         If ssh itself outlives the remote ``timeout`` budget (a guest that
         wedged the UART can keep the channel open), that is still a *guest*
         timeout -- the module docstring's "live link timeout" -- not a setup
-        error that must abort the whole batch (m19-fpga-014 test-raise:
+        error that must abort the whole batch (test-raise:
         ``timeout 120s`` fired but ssh hung, and the batch stopped at case
         37).  The caller then drains/probes and re-programs the next case.
         """
@@ -309,7 +309,7 @@ class Board:
         # `shlex.quote("~/x")` would stop the remote shell from expanding the
         # tilde; build the same `$HOME` form `_cd` uses.  Run **without** the
         # `cd` prefix: the directory does not exist yet, so `cd <dir> && ...`
-        # would fail before mkdir could create it (m19-fpga-016).
+        # would fail before mkdir could create it.
         if self.dir == "~":
             cmd = 'mkdir -p "$HOME"'
         elif self.dir.startswith("~/"):
@@ -550,7 +550,7 @@ def _run_loaded_case(board, cfg, *, image: str, tag: str,
 
     for attempt in range(1, cfg["max_reburn"] + 1):
         try:
-            # One bitstream per session (m19-chipyard-025): program + settle
+            # One bitstream per session: program + settle
             # only when no live release is available; every following case
             # just revokes and re-releases the same bitstream.
             fresh = not getattr(board, "programmed", False)

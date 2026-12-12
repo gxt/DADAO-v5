@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DADAO 随机指令流生成器的**规则派生层**（`m21-testcases-008`）。
+"""DADAO 随机指令流生成器的**规则派生层**。
 
 设计口径（见 `.tao/knowledge/m21-random-diff-research.md` §2.4/§4）：
 

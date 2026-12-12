@@ -6,7 +6,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ 内存实测 vs **运行期派生**的期望（RB 银行，如 `aip.si`/`rb2rb` 取出的 IP）：
 @@   期望先 `rb2rd` 搬到 rd22 再比 —— 探针不借被测的 `st` 指令，也不要求链接期常量
 @@   （`st.o rb0` 的期望值随链接布局变化，见 `tests/inst/MIGRATION.md`）。
@@ -82,7 +82,7 @@ __rb0_abs_ck:
 	__CHECK_MEM        17, TEST_DATA, 0x090, (ENTRY + 0x1800)
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST_RB  18, st.o,    rb5,   rb6,   MSTORE + 0x1C0,   0x000,    0x7FFFFFFFFFFFFFFF, 0x7FFFFFFFFFFFFFFF
 	TEST_ST_RB  19, st.o,    rb5,   rb6,   MSTORE + 0x1C8,   0x000,    0x8000000000000000, 0x8000000000000000

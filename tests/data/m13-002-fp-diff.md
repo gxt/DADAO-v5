@@ -1,4 +1,4 @@
-# m13-integ-002: 浮点指令三平台逐例差分（qemu / gem5 / chipyard）
+# fp-diff: 浮点指令三平台逐例差分（qemu / gem5 / chipyard）
 
 > 由 `tools/testcases/parity/fp_diff.py` 从已入库输入确定性重建；不写生成时刻、不写运行期路径。
 

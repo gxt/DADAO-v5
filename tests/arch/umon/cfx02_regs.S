@@ -1,9 +1,9 @@
 @@ cfx02_regs.S — `cfx_umon`（cfx0）/`cfx_smon`（cfx2）**寄存器面 + 两轴权限**
-@@ RTL 探针（`m16-chipyard-019`；布局按 `ADR-0065`/`ADR-0066` 重派生，
+@@ RTL 探针（布局按 `ADR-0065`/`ADR-0066` 重派生，
 @@ ISS-m20-301）
 @@
 @@ 目的：只覆盖 `DADAO-12` §3.4–§3.8 的寄存器文件语义与 `cfxreg` 轴的权限
-@@ 判定，不测 U/S 模式进入路由（`m16-chipyard-020`）、不测异步中断、不测
+@@ 判定，不测 U/S 模式进入路由、不测异步中断、不测
 @@ cfx0/cfx2 的内部空间访问。所有实测值经 `__REC` 写进结果缓冲，由
 @@ `check_cfx02_regs.py` 从 `spec/` 与 `.tao/contracts/` 现场派生的期望逐条
 @@ 比对；本文件只按规范字段摆放地址/数据，不当判据。
@@ -25,7 +25,7 @@
 @@ 探针覆盖；其**强制判定**（CFXPERM）不在本任务启用：Vast 的 BootROM 以
 @@ `cfx_power` 交付本体，探针先一次性 `trap cfx_hmon` 进入 hmon（源 63 被 hmon
 @@ 复位 mask 允许），此后源 cfx = 3 被 `cfx0`/`cfx2` 的复位 mask 允许；判定随
-@@ `m16-chipyard-020` 的 U/S 进入链落地（见任务书「遗留问题」）。
+@@ 的 U/S 进入链落地（见任务书「遗留问题」）。
 @@
 @@ 故障观察：固件 hmon 把 `excp_cause_id`/`excp_cause_info` 存在
 @@ hmon 数据页 +0x00/+0x10，并从 +0x18 取回落点（`machine-tiny.inc` 的

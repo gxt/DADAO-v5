@@ -36,7 +36,7 @@
 	__CHECK_MEM 15, TEST_DATA, 0x070, 0x0000A5A55A5A5A5A
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST    16, st.w,    rd5,   rb6,   MSTORE + 0x1C6,   0x000,    0x0000000000007FFF, 0xC0DE000000007FFF
 	TEST_ST    17, st.w,    rd5,   rb6,   MSTORE + 0x1CE,   0x000,    0x0000000000008000, 0xC0DE000000008000
@@ -76,7 +76,7 @@ __rb0p:
 __rb0p_ck:
 	__CHECK_MEM 21, (ENTRY + 0x2188), 0, 0x0000000000001111
 
-	@@ ==== m20-testcases-011 追补：st.* 写后读 + 大端字节序（零区 0x0C8，本镜像专用）====
+	@@ ==== 追补：st.* 写后读 + 大端字节序（零区 0x0C8，本镜像专用）====
 	@@   st.w 写 0xBEEF ⇒ 最低地址字节 = 最高有效字节：+0x0C8=0xBE、+0x0C9=0xEF；
 	@@   再以 ld.sw 读同一 2 字节 = 0xFFFF…BEEF（ld.sw 的符号扩展）。
 	TEST_ST    22, st.w,    rd5,   rb6,   TEST_DATA,          0x0C8,    0x000000000000BEEF, 0xBEEF000000000000

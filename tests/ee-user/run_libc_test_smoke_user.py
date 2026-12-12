@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""libc-test 用户态 smoke 代表集（L2；TESTCASES-075t）。
+"""libc-test 用户态 smoke 代表集（L2）。
 
 `check-tset-libc-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07`）：
 

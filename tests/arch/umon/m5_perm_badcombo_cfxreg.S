@@ -1,4 +1,4 @@
-@@ m5_perm_badcombo_cfxreg.S — M5 L3 execution vector: out-of-range cfx register combo => CFXREG (TESTCASES-033t).
+@@ m5_perm_badcombo_cfxreg.S — M5 L3 execution vector: out-of-range cfx register combo => CFXREG.
 @@
 @@ Capability / permission counter-example: reading a non-existent / over-count
 @@ cfx register combination must fail with CFXREG. contract-see.md (SimRISC-11
@@ -8,10 +8,10 @@
 @@ window is only rc63/rc62; asking for `cfx_umon.cg7.rc61` is outside the
 @@ register file, so `cfx2rd` raises CFXREG.
 @@
-@@ DADAO-12 / QEMU-083t: the fault is delivered to the *current-mode
+@@ DADAO-12: the fault is delivered to the *current-mode
 @@ monitor* (the body runs in hypv, so cfx_hmon), not to the accessed cfx.
 @@ hmon records the cause in the profile fault-record slot and resumes after
-@@ the faulting instruction; this vector reads that slot (TESTCASES-092t).
+@@ the faulting instruction; this vector reads that slot.
 @@ The old body-installed cfx_umon hypv stub is gone: passing must not depend
 @@ on that workaround.
 @@

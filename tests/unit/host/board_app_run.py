@@ -539,7 +539,7 @@ def selftest() -> int:
 
     # 10. manifest parser: TAB fields, relative paths, `-` console, sig range
     import tempfile
-    tmp_root = Path("/tmp/opencode/m19-fpga-011")
+    tmp_root = Path("/tmp/opencode/fpga-board")
     tmp_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tmp_root) as td:
         root = Path(td)
@@ -604,7 +604,7 @@ def selftest() -> int:
            captured == [("mkdir -p /srv/fpga/case", False)], captured)
 
     # 12. make_dir on a *nonexistent* dir: real shell, no board.  A fake `ssh`
-    # shim in PATH runs the remote command locally, so before the m19-fpga-016
+    # shim in PATH runs the remote command locally, so before the
     # fix the `cd <dir> && mkdir` prefix fails => SetupError (reachable FAIL).
     with tempfile.TemporaryDirectory(dir=tmp_root) as td:
         shim = Path(td) / "ssh"
@@ -716,7 +716,7 @@ def main() -> int:
     ap.add_argument("--vivado-lab", default=DEFAULT_VIVADO_LAB)
     ap.add_argument("--host", default=str(DEFAULT_HOST),
                     help="local dadao_tsi_host binary to stage")
-    ap.add_argument("--work", default="/tmp/opencode/m19-fpga-011/build")
+    ap.add_argument("--work", default="/tmp/opencode/fpga-board/build")
     ap.add_argument("--max-reburn", type=int, default=3)
     ap.add_argument("--settle-timeout-ms", type=int, default=120000,
                     help="poll-read deadline after a bitstream program")

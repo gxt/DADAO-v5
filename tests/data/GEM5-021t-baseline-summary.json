@@ -1,10 +1,10 @@
 {
-  "task": "GEM5-021t",
+  "task": "baseline-1200s",
   "generated_utc": "2026-11-09T00:30:55Z",
   "scope": "static link mode only (ADR-0048 D4 static first); dynamic linking/TLS/threads are outside this round",
   "engines": {
     "qemu": "qemu-user (qemu-dadao, same static ELF)",
-    "gem5_se": "gem5 syscall emulation: component build's gem5.opt + configs/dadao/se.py --binary <elf> (GEM5-014t)"
+    "gem5_se": "gem5 syscall emulation: component build's gem5.opt + configs/dadao/se.py --binary <elf> (gem5-se)"
   },
   "jobs": 24,
   "gem5_timeout_seconds": {

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""picolibc self-test harness for the DADAO-v5 ``dadao-unknown-elf`` target
-(TESTCASES-042t).
+"""picolibc self-test harness for the DADAO-v5 ``dadao-unknown-elf`` target.
 
 Drives the *picolibc upstream self-tests* (the tests picolibc's own Meson build
 registers) through the project's compile/link/run flow and reports a
@@ -103,7 +102,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# `tests/ee-tiny/run_picolibc_tests_tiny.py`（m15-testcases-011 从 `tools/testcases/` 迁入）
+# `tests/ee-tiny/run_picolibc_tests_tiny.py`（从 `tools/testcases/` 迁入）
 # ⇒ 仓库根在 2 层之上；驱动仍复用 `tools/{infra,testcases/lib}` 的共享件。
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
@@ -112,7 +111,7 @@ import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
-import suite_build_cache  # noqa: E402  (m20-infra-050: shared crt0 prelude)
+import suite_build_cache # noqa: E402 (shared crt0 prelude)
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
@@ -138,7 +137,7 @@ TINY_BOOTROM = paths.test_artifacts_dir() / "bootrom" / "tiny" / "bootrom_tiny.b
 DEFAULT_TIMEOUT = 60
 DEFAULT_JOBS = int(os.environ.get("JOBS") or max(1, (os.cpu_count() or 1) * 3 // 4))
 DEFAULT_ENGINE = "qemu"
-# Chipyard Tiny (m12-chipyard-016): the Verilator harness runs the same ELF.
+# Chipyard Tiny: the Verilator harness runs the same ELF.
 CHIPYARD_SIM = chipyard_engine.default_sim(REPO_ROOT)
 DEFAULT_MAX_CYCLES = 2_000_000_000
 # The Verilator harness runs ~10-50x slower than qemu TCG: scale the per-test
@@ -213,12 +212,12 @@ SHOULD_FAIL = {
 # silently succeed (a contract-conformant explicit failure).  These are
 # capability gaps, not test failures.
 #
-# Empty since INFRA-068t: `test-setjmp` is no longer a stub -- setjmp/longjmp
+# Empty since: `test-setjmp` is no longer a stub -- setjmp/longjmp
 # are a real implementation, so the test must be judged on its own exit status
 # (a regression that aborts must show up as `fail`, not be masked as `blocked`).
 UNSUPPORTED_TESTS = {}
 
-# Task-declared out-of-scope categories (INTEG-033k §排除项) plus tests whose
+# Task-declared out-of-scope categories (§排除项) plus tests whose
 # image structurally exceeds the target's RAM.  Name -> reason.
 EXCLUDED = {
     "test-thread-safety": "thread-safety annotations require a threading host runtime (task exclusion: threads)",
@@ -226,7 +225,7 @@ EXCLUDED = {
     "test-tls-no-flash": "thread-local storage is a threading feature (task exclusion: threads)",
     "semihost-system": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
     "semihost-system-failure": "SYS_SYSTEM executes a host command (hosted/pk-like; task exclusion)",
-    #/ m20-testcases-019: structural, not a backend gap.  The
+    #: structural, not a backend gap. The
     # single Meson image is ~1.5 MiB of `.text`+`.rodata`; Kaiwu-Tiny has
     # 244 KiB of main SRAM (picolibc_noflash.ld `ram` LENGTH 0x3d000), so it
     # cannot be loaded at all.  Upstream `-Dsplit-large-tests=true` splits
@@ -240,7 +239,7 @@ EXCLUDED = {
                  "un-runnable on this target",
 }
 
-# m20-testcases-072: the same structural class for the upstream test-math
+# the same structural class for the upstream test-math
 # vector tests.  With ``-D_TEST_LONG_DOUBLE`` (picolibc's default
 # ``test-long-double=true``) one translation unit carries the f32/f64/binary128
 # vector tables; the numbers below are the ``ld.lld`` region-'ram' overflow
@@ -267,7 +266,7 @@ for _test, _overflow in _TINY_RAM_OVERFLOW.items():
         "picolibc_noflash.ld) - structural, no link flag shrinks it"
         % _overflow)
 
-# m20-llvm-012: these three used to fail *before* the linker because the
+# these three used to fail *before* the linker because the
 # DADAO backend had no f128 CEIL/NEARBYINT/FMIN/FMAX/MODF libcalls.  With that
 # gap fixed they reach ld.lld and turn out to be structurally too large for
 # Kaiwu-Tiny as well; the numbers are the qemu-engine link overflow measured
@@ -284,7 +283,7 @@ _TINY_F128_FIXED_OVERFLOW = {
     "test-ceil": 1945320,
     "test-long-double": 1336536,
     "test-math-funcs": 712,
-    # m20-llvm-012 follow-up (2026-12-10): same class, reached the linker
+    # follow-up: same class, reached the linker
     # only after the f128 libcalls existed (ld.lld: .bss/.heap overflowed by
     # 1947456 B, .rodata overlaps .stack).
     "test-floor": 1947456,
@@ -357,7 +356,7 @@ def meson_lock(exclusive: bool = True):
     The Meson tree (``TEST_BUILD``) is shared by every per-case item on a node
     (the tests themselves build into their own ``--work-dir``).  Meson fails
     immediately with ``Some other Meson process is already using this build
-    directory`` when two items configure concurrently (m20-infra-052: picolibc
+    directory`` when two items configure concurrently (: picolibc
     135/235 ``meson setup failed rc=1``).  Configure holds an exclusive lock,
     inventory readers a shared one, so a read never overlaps a reconfigure.
     The kernel releases the lock if a driver dies.
@@ -445,7 +444,7 @@ _BUILTINS_ARCHIVE: Path | None = None
 def builtins_archive() -> Path:
     """The independent DADAO compiler-rt builtins archive.
 
-    ``libc.a`` no longer vendors ``__muldc3``/``__mulsc3`` (INFRA-079t), and
+    ``libc.a`` no longer vendors ``__muldc3``/``__mulsc3``, and
     this harness links with ``ld.lld`` directly instead of the clang driver, so
     the archive has to be named explicitly.  The path is asked from the driver
     (single source of truth, no hard-coded resource-dir layout).
@@ -482,7 +481,7 @@ def link_target(name, objs, prelude, defsyms, out_dir):
 def run_qemu(elf, argv=None, timeout=DEFAULT_TIMEOUT, cwd=None):
     """Run one ELF under qemu-system-dadao (``cwd`` = the case directory).
 
-    m20-testcases-072: semihosting ``target=native`` resolves host paths
+semihosting ``target=native`` resolves host paths
     against the *driver's* working directory.  Tests that create files
     (``test-stat``/``test-dirent``/... ``fopen(TEST_FILE_NAME, "w")``) therefore
     wrote into whatever directory the caller happened to use; when that was
@@ -530,7 +529,7 @@ def input_fingerprint(engine, sim_md5, guard=None):
 
     inputs = {
         "engine": engine,
-        # m20-testcases-072: the harness itself decides every verdict (link
+        # the harness itself decides every verdict (link
         # order, argv, cwd, fault/should-fail classification) and the Meson
         # inventory decides what/with which flags is built, so both are part of
         # the reuse key.  Without them a verdict written before a harness fix
@@ -614,7 +613,7 @@ def claim_case(out_dir, name, fingerprint, force=False):
         fd = os.open(str(claim), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
         # A claim written by a process that has since died is stale: before
-        # m20-testcases-072 it was only cleared by ``--force``, so one crashed
+        # it was only cleared by ``--force``, so one crashed
         # worker left the case "in flight" for every later round (the longrace
         # 2026-12-08 round reported five qemu picolibc cases as ``skipped``
         # from 2026-12-07 claims whose PIDs were long gone).  Take over a dead
@@ -786,7 +785,7 @@ def classify_status(name, actual_rc, out, should_fail=False, expected_rc=None):
         msg = out.strip().splitlines()[0] if out.strip() else "no message"
         return "excluded", f"picolibc self-skip (exit 77; Meson SKIP convention): {msg}"
     if should_fail:
-        # m20-testcases-072: a ``tests_should_fail`` case may terminate
+        # a ``tests_should_fail`` case may terminate
         # through a fatal signal rather than a plain exit --
         # ``test-abort-failure`` calls abort(), which ends the guest on
         # SIGABRT (observed rc=134 = 128+6; there is no "monitor CFX6":
@@ -933,7 +932,7 @@ def _build_prelude_into(outdir, variant, env):
 
 
 def build_prelude(out_dir, variant, env):
-    """Return the crt0 prelude from the node-wide build cache (m20-infra-050).
+    """Return the crt0 prelude from the node-wide build cache.
 
     The same two objects are needed by every per-case item; building them per
     item made 20 concurrent drivers assemble the same crt0 20 times.
@@ -966,7 +965,7 @@ def main() -> int:
     ap.add_argument("--engine", default=os.environ.get("DADAO_TEST_ENGINE")
                     or DEFAULT_ENGINE, choices=("qemu", "chipyard"),
                     help="run engine: qemu (kaiwu-tiny) or chipyard (Verilator "
-                         "Tiny harness; m12-chipyard-016)")
+                         "Tiny harness)")
     ap.add_argument("--chipyard", default=None,
                     help="simulator-chipyard harness binary (engine chipyard)")
     ap.add_argument("--max-cycles", dest="max_cycles", type=int,
@@ -1076,7 +1075,7 @@ def main() -> int:
 
     # The chipyard engine starts the simulator with cwd=<case dir>; a relative
     # --work-dir would make every +loadmem/+semiout path relative to that dir
-    # and unopenable (m20-infra-058: 140 picolibc cases blocked).  Resolve once
+    # and unopenable (140 picolibc cases blocked). Resolve once
     # here so the ELF, the per-case dirs and _elf_running's argv needle all
     # carry the same absolute path.
     out_dir = Path(os.path.abspath(args.work_dir))
@@ -1193,7 +1192,7 @@ def main() -> int:
         return 1
     if not guard_ok:
         return 1
-    # Anti-false-green (m12-chipyard-016): the whole batch must have run against
+    # Anti-false-green: the whole batch must have run against
     # one simulator binary.
     if args.engine == "chipyard":
         md5_end = chipyard_engine.md5_of(sim)

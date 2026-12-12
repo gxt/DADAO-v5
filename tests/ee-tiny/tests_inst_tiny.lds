@@ -1,6 +1,6 @@
 /*
  * inst-tiny.lds — `tests/inst/**\/*.S`（**全部册**：`00-isa-design` + `01`–`12`）统一的链接布局
- * （`m15-testcases-006`：原 `01-load-store/inst-tiny.lds`(0x1E00 窗口) 与
+ * （原 `01-load-store/inst-tiny.lds`(0x1E00 窗口) 与
  *   `07-floating-point/inst-tiny-fp.lds`(0x4000 窗口) 两份布局合并为这一份）。
  *
  * 固定地址（与 `tests/inst/macros/inst_test.inc` 顶部 `.equ` 逐项对应；
@@ -10,12 +10,11 @@
  *   ENTRY + 0x4000  .faultpad       故障落点 `__pad`（≤ 0x200）
  *   ENTRY + 0x4200  （TEST_FAULTV，落点段之后，无独立段：+0 one-hot、+8 失败码）
  *   ENTRY + 0x4300  .faulttab       后继表（点号 × 8 B + 表尾哨兵，≤ 0x480；
- *                                   `m15-testcases-007`）
  *   ENTRY + 0x5000  .testdata       数据块：0x800 负偏移区 + 单元素 24 个数据单元模式 +
  *                                   多元素区（MDATA_B/W/T/O、MUNI、MDUMP、MSTORE）
  *                                   （TEST_DATA = +0x5800；恒 0x2000 B）
  *
- * 结果缓冲与 SYS_EXIT 参数块**不在镜像窗口内**（`m19-testcases-002`，spec/Kaiwu
+ * 结果缓冲与 SYS_EXIT 参数块**不在镜像窗口内**（spec/Kaiwu
  *的固定主 SRAM 布局）：结果缓冲 = `SIGNATURE`（`MAIN_SRAM_BASE + 0x1000`，
  * 0x800）、SYS_EXIT 参数块 = `EXIT_BLOCK`（`+0x0030`，16 B），二者都在运行期写、
  * 不进镜像。旧布局的 `ENTRY+0x7000`/`ENTRY+0x7800` 已删除。

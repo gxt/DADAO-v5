@@ -2,7 +2,7 @@
 @@ 语义：唯一操作数是 `cfxHA`，`imms18` 必须为 0（SBZ；非 0 ⇒ ILLI）；`cfxha` reserved ⇒ ILLI；`cfxha != inner_cfx_code` ⇒ 当前 cfx 的 CFXESC；返回的四元组取自 当前 cfx 的 `cg5` **出口意图** `rc0`–`rc3`（run mode / cfx code / ip / intr mask）； 目标模式（`rc0`）不得高于当前模式、目标 cfx（`rc1`）必须已实现、目标模式必须有 monitor，否则在切换任何状态前报当前 cfx 的 CFXESC；`escape_num` 每次 +1； `rc2` **整字**写入目标模式 monitor 的 `cg15 rc2`（与切模式/切 cfx/跳转原子）。 不设“帧有效位”：`cg4 rc4`（cause id）为 0 也可返回。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 应用运行在 cfx_power(63)/hypv（`spec/Kaiwu` 启动链），自建 hmon 入口 （`cfx_hmon cg3 rc15`）与 cfx_power 入口（`cfx_power cg3 rc15`）分别接管同步 trap 与 CFXESC；handler 把 `cg4 rc0`–`rc5` 与 `cg5 rc0`–`rc3` 记到 RAM 槽（SSCR/PSCR）， 落点逐项核。期望值全部由 `spec/DADAO-12` 与编码定义内联派生。
-@@ ①（已闭合，保留说明）`m20-chipyard-003` 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc2` 与 `cg7 rc5`（escape_num）计数行，`m20-chipyard-006` 再修正入口 mask 快照按 当前运行模式 monitor 的 `cg15 rc2` 取真实值 ⇒ 点 4/10/11/17/23/28/12/18 全部回到规范值，`DIV-18` 删除。本文件仍保留受控能力探测（`PB_CAP15`、 `__CHECK_RD_OR_CAUSE*`）：缺该行的平台按 CFXREG 记签名、有能力平台 （IDL/QEMU/gem5/Vast，含现行 Tiny）按规范值逐条真查，运行时自适应。 ② 升权与“目标模式无 monitor”（如 jail→jmon 不存在）在 Tiny 不可构造 （Tiny 恒 hypv、无 jail），由 `tests/arch/hart/cfx15.S`（Vast/supv）承接； ③ 异步进入的写入集合需 cfx_hart，Tiny 不实现该 cfx ⇒ 同由 `cfx15.S` 承接。
+@@ ①（已闭合，保留说明） 已实现 Tiny 的 `cfx0`–`cfx3 cg15 rc2` 与 `cg7 rc5`（escape_num）计数行， 再修正入口 mask 快照按当前运行模式 monitor 的 `cg15 rc2` 取真实值 ⇒ 点 4/10/11/17/23/28/12/18 全部回到规范值，`DIV-18` 删除。本文件仍保留受控能力探测（`PB_CAP15`、 `__CHECK_RD_OR_CAUSE*`）：缺该行的平台按 CFXREG 记签名、有能力平台 （IDL/QEMU/gem5/Vast，含现行 Tiny）按规范值逐条真查，运行时自适应。 ② 升权与“目标模式无 monitor”（如 jail→jmon 不存在）在 Tiny 不可构造 （Tiny 恒 hypv、无 jail），由 `tests/arch/hart/cfx15.S`（Vast/supv）承接； ③ 异步进入的写入集合需 cfx_hart，Tiny 不实现该 cfx ⇒ 同由 `cfx15.S` 承接。
 
 	.include "tests/inst/macros/inst_test.inc"
 

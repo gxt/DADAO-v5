@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/umon/umon_fence.py` — `fence cfxHA, immu18` 基础验证载体
-（`m16-testcases-012`）。
+"""`tests/arch/umon/umon_fence.py` — `fence cfxHA, immu18` 基础验证载体。
 
 一个载体、两个 case（`arch-umon-012` 放行面 / `arch-umon-013` 保留面），
 由 `tests/arch/umon/check_fence.py` 按 `run_arch.py` 的 driver 契约调起。

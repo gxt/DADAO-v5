@@ -1,9 +1,9 @@
-# cfx/cg/rc 三方一致性实测报告（m20-integ-002 初版；m20-integ-005 新几何复核）
+# cfx/cg/rc 三方一致性实测报告（cfx-oracle 初版；cfx-vast-geometry 新几何复核）
 
-> **口径变更（m20-integ-010）**：探针改为「每 cfxha 一组 + 按 action 派生槽位 +
+> **口径变更（cfx-probe-redesign）**：探针改为「每 cfxha 一组 + 按 action 派生槽位 +
 > 每子批 ≤240 槽 + reserved 不占槽 + 三腿签名统一落 `SIGNATURE`(base+0x1000)」。
-> 本文的**分组/槽数/行数**是 m20-integ-005 状态的快照，尚未按新口径重生成；
-> 新口径的现场统计以 `m20-integ-010` 的运行期证据与 `run_probe` 报告为准。
+> 本文的**分组/槽数/行数**是 cfx-vast-geometry 状态的快照，尚未按新口径重生成；
+> 新口径的现场统计以 `cfx-probe-redesign` 的运行期证据与 `run_probe` 报告为准。
 
 期望源：`tests/data/cfx/cfx-register-matrix.tsv`（md5 `fd54f3a580ae0dcd97a79f7af8ff51dd`）。探针由 `tools/testcases/integ/cfx3/gen_probe.py`从矩阵生成，同一份源在 QEMU / gem5 / chipyard 上运行。
 
@@ -33,11 +33,11 @@
 
 ## 结论
 
-753 行矩阵 + 5 个 reserved cfxha 代表在三引擎/两机型上均有实测结果，逐行一致（0 条差异）。m20-integ-002 登记的 4 类「一方有、另一方无」跨引擎缺口均已在后续任务关闭，本报告不再保留已关闭条目：
+753 行矩阵 + 5 个 reserved cfxha 代表在三引擎/两机型上均有实测结果，逐行一致（0 条差异）。cfx-oracle 登记的 4 类「一方有、另一方无」跨引擎缺口均已在后续任务关闭，本报告不再保留已关闭条目：
 
 1. **Vast cfx1 `jmon`**：2026-11-29 用户裁定 Vast 不实现 cfx1，矩阵/适用性已改 `not-applicable`。
-2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 与 RTL Tiny cfx3/cfx63 的 mode rows**：已随 `m20-chipyard-003` 打开 `commonRows`，`ISS-m20-018` 关闭。
-3. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/`excp_vector`**：已由 `m20-gem5-006` 关闭。
+2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 与 RTL Tiny cfx3/cfx63 的 mode rows**：已随 `rtl-commonrows` 打开 `commonRows`，`ISS-m20-018` 关闭。
+3. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/`excp_vector`**：已由 `gem5-cfx3` 关闭。
 
 ## 差异清单
 
@@ -50,7 +50,7 @@ WO 读、HW 写等矩阵未规定结果面的字段：三方观测一致（或�
 ## 口径与不适用范围
 
 - 采样：每个矩阵行取其 cg 端点 × rc 端点（区间取首尾；数组取首尾元素）；行级判定 = 全部采样点一致。
-- 探针载体（m20-integ-005 随 Vast 新几何）：QEMU/gem5 的 Vast 内核 flat bin 落 PA `0x10_0000`，签名/退出块在 `0x3FF8_0000` 起；chipyard Vast 用 hmon SRAM 窗口（入口 `0x0FFF_0000_2000`、签名在窗口尾部 `0x0FFF_0000_C000`），并加载 `POWER_RTL_BODY=1` 的 `bootrom_vast.bin`；Tiny 仍为 `MAIN_SRAM_BASE+0x2000`。
+- 探针载体（随 Vast 新几何）：QEMU/gem5 的 Vast 内核 flat bin 落 PA `0x10_0000`，签名/退出块在 `0x3FF8_0000` 起；chipyard Vast 用 hmon SRAM 窗口（入口 `0x0FFF_0000_2000`、签名在窗口尾部 `0x0FFF_0000_C000`），并加载 `POWER_RTL_BODY=1` 的 `bootrom_vast.bin`；Tiny 仍为 `MAIN_SRAM_BASE+0x2000`。
 - `reserved` 槽（定义 cfx 内未定义 cg/rc）期望读写均 `CFXREG`；reserved cfxha（6/16/33/35/60 代表）期望 `ILLI`。
 - `Tiny` 非适用 cfx 的矩阵状态为 `not-applicable`，探针仍实测其访问效果（期望 `CFXREG`），不是跳过。
 - `qemu_user` 无 cfx 寄存器面，无法运行 system 探针；按矩阵 `machine#user`/`exec-envs#user` 依据记 not-applicable。

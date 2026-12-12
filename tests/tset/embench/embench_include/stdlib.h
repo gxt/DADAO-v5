@@ -1,4 +1,4 @@
-/* Minimal freestanding <stdlib.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <stdlib.h> for the DADAO Embench port.
  *
  * Embench-iot uses no libc allocator (BEEBS ships its own bump allocator in
  * support/beebsc.c) and no rand/atoi.  The only symbol actually referenced is

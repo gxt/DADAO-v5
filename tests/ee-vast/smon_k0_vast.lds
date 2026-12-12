@@ -1,5 +1,5 @@
 /*
- * smon.lds — m14-qemu-001 K1 smon firmware
+ * smon.lds — K1 smon firmware
  * smon SRAM: 0x0bff_0000_0000, 64 KiB; e_entry is the smon S-mode vector.
  */
 

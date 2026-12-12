@@ -1,4 +1,4 @@
-@@ ptw_regs.S — `cfx_ptw` 寄存器面 + 地址路由探针（`m16-chipyard-006`）
+@@ ptw_regs.S — `cfx_ptw` 寄存器面 + 地址路由探针
 @@
 @@ 目的：用**可失败**的访客侧断言覆盖「Kaiwu-Vast 的地基」两条语义，且判据的
 @@ 位号不写死在本文件里：
@@ -42,7 +42,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ Vast 64 KiB mode SRAM 布局：覆盖 `inst_test.inc` 的 Tiny
 	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
 	.set	TEST_BUF,   0x0fff00001000
 	.set	TEST_EXITB, 0x0fff00000030

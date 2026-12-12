@@ -1,10 +1,10 @@
-@@ m5_perm_mask_cfxperm.S — M5 L3 execution vector: cfx cfxtrap mask forbidden => CFXPERM (TESTCASES-033t).
+@@ m5_perm_mask_cfxperm.S — M5 L3 execution vector: cfx cfxtrap mask forbidden => CFXPERM.
 @@
 @@ Capability / permission counter-example: a general `trap` to a *legal but
 @@ denied* cfx raises CFXPERM. DADAO-12 (cfxtrap source mask, 1 = masked);
 @@ DADAO-12 / (permission denial => CFXPERM, current-mode monitor).
 @@
-@@ m16-testcases-017 (用户 2026-11-23)：执行环境起点改为 **cfx_hmon（源 cfx 3）**
+@@ (用户)：执行环境起点改为 **cfx_hmon（源 cfx 3）**
 @@ 且 J 模式不纳入 M16 ⇒ 本向量不再拿 `cfx_jmon` 当反例（它的缺省掩码对源 cfx3
 @@ 是允许的），改为**自己把 `cfx_smon`（cfxha 2）hypv 行的 `cfxtrap` 源掩码
 @@ bit3（源 cfx_hmon）置 1**，再 `trap cfx_smon, 0` ⇒ CFXPERM。
@@ -12,7 +12,7 @@
 @@
 @@ The body runs in hypv, so CFXPERM is delivered to hypv's current-mode monitor
 @@ (cfx_hmon), which records the cause in the profile fault-record slot and
-@@ resumes after the faulting instruction (TESTCASES-092t); the vector
+@@ resumes after the faulting instruction; the vector
 @@ then reads that slot.
 @@
 @@ Expected: the whole 64-bit `excp_cause_id` == CFXPERM (0x80) — the flat

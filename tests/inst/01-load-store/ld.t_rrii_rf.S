@@ -5,7 +5,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ rf 目的，只比低 32 位（ld.t 存单精：高 32 位保持原值，见 `spec/SimRISC-01` 注；本宏只验低 32 位）
 .macro TEST_LD_RF_LO32 pt, mnem, dst, base, baseval, off, exp
 	set.rb \base, \baseval
@@ -19,7 +19,7 @@
 __ck_\@:
 .endm
 
-@@ rf 目的，比**完整 64 位**（m15-testcases-017）：`ld.t` 只写目的寄存器低 32 位、
+@@ rf 目的，比**完整 64 位**：`ld.t` 只写目的寄存器低 32 位、
 @@   高 32 位保持原值（`spec/SimRISC-01` 写入宽度注；`spec/SimRISC-00`）⇒
 @@   先用 `ld.o` 把目的装成**高位已知非零**的 8 字节数据单元（`\preoff`），再执行 `ld.t`（`\off`），
 @@   `rf2rd` 读回完整 64 位。期望 = 预置数据单元的高半 + 该偏移处的字（两半都是数据区字面量，
@@ -67,7 +67,7 @@ __ck_\@:
 	__CHECK_RD 15, rd21, 0x0000000000112233
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	@@   `ld.t`/`ldm.t` 只写低 32 位 ⇒ 目的先清 0（高 32 位保持 0）
 	set.fo	rf5, 0x0000000000000000
@@ -107,7 +107,7 @@ __rb0p_ck:
 	rf2rd	{rd21:rd21}, {rf5:rf5}
 	__CHECK_RD 21, rd21, 0x000000007FFFFFFF	@@ 正向极大
 
-	@@ ==== m15-testcases-017：窄写补测（高 32 位保持，`spec/SimRISC-01` 注）====
+	@@ ==== ：窄写补测（高 32 位保持，`spec/SimRISC-01` 注）====
 	@@ 构造：`ld.o` 先把目的 rf 装成高位已知非零的 8 字节数据单元，再 `ld.t`；`rf2rd` 比完整 64 位。
 	@@ 期望两半都取自 TEST_DATA 字面量（高半 = 预置数据单元高 32、低半 = 装入处的大端字）：
 	@@   +0x078 = 0xDEADBEEFCAFEF00D、+0x070 = 0xA5A5A5A55A5A5A5A；+0x008 字 = 0x00112233、+0x018 字 = 0xFFEEDDCC

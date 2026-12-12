@@ -63,7 +63,7 @@
 	@@ 两源同名 ⇒ 1
 	TEST_AR_ORRR        15, div.uo, rd9, 0x0000000000000000, rd11, 0x0000000000003039, rd11, 0x0000000000003039, 0x0000000000000001
 
-	@@ ==== m20-testcases-011 追补：无符号视角（同一位型与 div.so 对照）====
+	@@ ==== 追补：无符号视角（同一位型与 div.so 对照）====
 	@@ 0xFFFF…F9 按无符号 = 2^64−7，除以 2 = 0x7FFF…FC（div.so 同操作数为 -3）。
 	TEST_AR_ORRR        16, div.uo, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFF9, rd7, 0x0000000000000002, 0x7FFFFFFFFFFFFFFC
 

@@ -1,11 +1,11 @@
 {
-  "task": "GEM5-021t",
+  "task": "baseline-1200s",
   "generated_utc": "2026-11-09T03:16:31Z",
   "link_mode": "dynamic",
   "scope": "dynamic link mode (ET_EXEC + PT_INTERP through the guest root; ADR-0048 D4 static first, dynamic fills in the same cases)",
   "engines": {
     "qemu": "qemu-user (qemu-dadao, same guest ELF)",
-    "gem5_se": "gem5 syscall emulation: component build's gem5.opt + configs/dadao/se.py --binary <elf> (GEM5-014t; dynamic ET_EXEC+PT_INTERP via --interp-dir/--redirect (GEM5-027t/028t))"
+    "gem5_se": "gem5 syscall emulation: component build's gem5.opt + configs/dadao/se.py --binary <elf> (gem5-se; dynamic ET_EXEC+PT_INTERP via --interp-dir/--redirect (dynamic-loader/028t))"
   },
   "jobs": 32,
   "gem5_timeout_seconds": {
@@ -749,7 +749,7 @@
           "qemu_exit": 0,
           "gem5_exit": null,
           "gem5_capability": "simulator/loader",
-          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_reason": "exit 0 (case's own t_status == 0)"
         },
         {
@@ -939,7 +939,7 @@
           "qemu_exit": 0,
           "gem5_exit": null,
           "gem5_capability": "simulator/loader",
-          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_reason": "exit 0 (case's own t_status == 0)"
         },
         {
@@ -1159,7 +1159,7 @@
           "qemu_exit": 0,
           "gem5_exit": null,
           "gem5_capability": "dynamic loader (ldso)",
-          "gem5_reason": "ldso aborted before the program's own verdict: Error loading shared library tls_align_dso.so: No such file or directory (needed by .work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/functional/tls_align/functional_tls_align.elf)",
+          "gem5_reason": "ldso aborted before the program's own verdict: Error loading shared library tls_align_dso.so: No such file or directory (needed by .work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/functional/tls_align/functional_tls_align.elf)",
           "qemu_reason": "exit 0 (case's own t_status == 0)"
         },
         {
@@ -1239,7 +1239,7 @@
           "qemu_exit": 0,
           "gem5_exit": null,
           "gem5_capability": "simulator/loader",
-          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_reason": "exit 0 (case's own t_status == 0)"
         },
         {
@@ -3289,7 +3289,7 @@
           "qemu_exit": 0,
           "gem5_exit": null,
           "gem5_capability": "simulator/loader",
-          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "gem5_reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file .work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_reason": "exit 0 (case's own t_status == 0)"
         },
         {
@@ -7323,25 +7323,25 @@
         {
           "suite": "libc-test",
           "case": "functional/popen",
-          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/TESTCASES-104t/.work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/dynamic-baseline/.work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_status": "pass"
         },
         {
           "suite": "libc-test",
           "case": "functional/spawn",
-          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/TESTCASES-104t/.work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/dynamic-baseline/.work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_status": "pass"
         },
         {
           "suite": "libc-test",
           "case": "functional/vfork",
-          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/TESTCASES-104t/.work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/dynamic-baseline/.work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_status": "pass"
         },
         {
           "suite": "libc-test",
           "case": "regression/execle-env",
-          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/TESTCASES-104t/.work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/dynamic-baseline/.work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_status": "pass"
         },
         {
@@ -7383,7 +7383,7 @@
         {
           "suite": "llvm-ts",
           "case": "MultiSource/Benchmarks/Prolangs-C/unix-smail",
-          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/TESTCASES-104t/.work/build/104t-gem5-dyn/rest/drv-llvm-ts-gem5-se/dynamic/root/lib64/ld-linux-x86-64.so.2.",
+          "reason": "src/base/loader/image_file_data.cc:105: fatal: fatal condition fd < 0 occurred: Failed to open file /tmp/opencode/dynamic-baseline/.work/build/104t-gem5-dyn/rest/drv-llvm-ts-gem5-se/dynamic/root/lib64/ld-linux-x86-64.so.2.",
           "qemu_status": "pass"
         },
         {
@@ -7441,7 +7441,7 @@
         {
           "suite": "libc-test",
           "case": "functional/tls_align",
-          "reason": "ldso aborted before the program's own verdict: Error loading shared library tls_align_dso.so: No such file or directory (needed by /tmp/opencode/TESTCASES-104t/.work/evidence/TESTCASES-104t/runtime/full/drv-gem5/dynamic/functional/tls_align/functional_tls_align.elf)",
+          "reason": "ldso aborted before the program's own verdict: Error loading shared library tls_align_dso.so: No such file or directory (needed by /tmp/opencode/dynamic-baseline/.work/evidence/dynamic-baseline/runtime/full/drv-gem5/dynamic/functional/tls_align/functional_tls_align.elf)",
           "qemu_status": "pass"
         }
       ]

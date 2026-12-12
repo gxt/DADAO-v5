@@ -140,7 +140,7 @@ static unsigned long init_format_banner(char *buf, unsigned long pid)
 
 #ifndef HOST_TEST
 /*
- * m20-linux-015: the user half of the MemRAS probe.
+ * the user half of the MemRAS probe.
  *
  * Invoked as `/init.musl memras-test` from a shell so the kernel's real
  * `execve` -> `setup_arg_pages()` -> `start_thread()` path built this stack.

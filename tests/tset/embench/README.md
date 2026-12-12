@@ -8,23 +8,23 @@
 - `embench_runtime.c` — 最小运行时（`str*` / `ctype` / `sqrt` / `abort`，不引 libc）。
 - `embench_include/` — freestanding 头（`assert.h` / `stdio.h` / …）。
 
-`TESTCASES-075t` 从旧共享区迁入；迁移期符号链接已在 `TESTCASES-076t`（P6）删除。`tests/ee-user/mem_runtime_user.ll` 是**共享**运行时，未随本
+ 从旧共享区迁入；迁移期符号链接已在 （P6）删除。`tests/ee-user/mem_runtime_user.ll` 是**共享**运行时，未随本
 套件移动。
 
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；
   规范见 `docs/Process-01-组件补丁组织与构建编排.md`；上位决策：``、``。
-- 上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（：上游
+- 上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（上游
   `embench/embench-iot`，精确 commit）；`make fetch` + `make apply-series` 在
   `.work/source/embench-iot` 建档。
-- 现行补丁（`INFRA-051t` + `TESTCASES-039t`，`QEMU-076t` 重写）：**DADAO 板级接入** ——
+- 现行补丁（+ ， 重写）：**DADAO 板级接入** ——
   `examples/dadao/{README.md,boardsupport.c,boardsupport.h}`（board shim 3 函数）+
   `src/md5sum/md5.c`（大端适配）。
 - 校验：`make check`（含 `check-patch-tree` + `check-index-blobs`）、`make check-component-changelog`。
 
 本目录的 `embench_*.c` / `embench_include/` 是**套件 glue**，不入上游树、不进补丁集；
-补丁只改上游语料。补丁集由 `INFRA-125t` 归位到本目录（上游 commit 不变）。
+补丁只改上游语料。补丁集归位到本目录（上游 commit 不变）。
 
 ## 入口
 
@@ -34,7 +34,7 @@
 | 驱动（按需） | `python3 tests/ee-user/run_embench_user.py --link-mode static --json-out /tmp/.../embench.json` |
 
 - 驱动实现：`tests/ee-user/run_embench_user.py`
-  （`m15-testcases-012` 从 `tools/testcases/tset/embench/` 迁入；`tools/testcases/run_embench_user_suite.py`
+  （从 `tools/testcases/tset/embench/` 迁入；`tools/testcases/run_embench_user_suite.py`
   仍是等价薄 wrapper）。
 - 运行目录 / 三件套：`<test-artifacts>/embench-user/<UTC>-embench-user-<档>/`
   （`docs/Process-08`；目录名**未改**）。

@@ -126,7 +126,7 @@ def main() -> int:
     ap.add_argument("--bootrom",
                     default=str(REPO / ".dadao/tests/bootrom/step5/bootrom_vast_fpga.bin"))
     ap.add_argument("--image",
-                    default=str(REPO / ".work/evidence/m22-fpga-001/board/vast_smoke_app.bin"))
+                    default=str(REPO / ".work/evidence/fpga/board/vast_smoke_app.bin"))
     ap.add_argument("--hmon-off", type=lambda x: int(x, 0), default=HMON_OFF)
     ap.add_argument("--hmon-size", type=int, default=HMON_SIZE)
     args = ap.parse_args()

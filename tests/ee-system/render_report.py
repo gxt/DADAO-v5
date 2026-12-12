@@ -272,7 +272,7 @@ def main() -> int:
         "```",
         "",
         "产物（镜像、内核、console、逐例 JSON）在 `M20_039_RUN`（默认 "
-        "`/tmp/opencode/m20-testcases-039/system`）下。",
+        "`/tmp/opencode/ee-system`）下。",
         "",
     ]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

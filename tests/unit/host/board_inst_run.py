@@ -6,16 +6,15 @@ For every given `.S`:
   1. build two ELFs from the same source:
        * default image  -> semihosting `trap` path (the *sim oracle*, QEMU);
        * `-defsym DADAO_SEMIHOST_TOHOST=1`
-         -> board image (path A for signature/exit, m19-fpga-005; the case
-         body still fires the raw `trap` and the hmon frame is asserted,
-         m19-chipyard-030);
+         -> board image (path A for signature/exit; the case
+         body still fires the raw `trap` and the hmon frame is asserted).
   2. capture the oracle signature stream by running the default image on
      `qemu-system-dadao -M kaiwu-tiny` (the same oracle as L2 `check-inst-asm`);
      its length is `8 * <checkpoints>` derived from the `.S` by
      `tests/ee-tiny/run_inst_tiny.py:scan_source` (no hard-coded counts);
-  3. on the board (burner host, `m19-fpga-006` flow): program the bitstream +
+  3. on the board (burner host, flow): program the bitstream +
      settle-probe **once**, then `--load=<bin>@0x2000` for the first case and
-     `--rearm --load=...` for every following case (m19-chipyard-025), capturing
+     `--rearm --load=...` for every following case, capturing
      guest exit + console; only a TIMEOUT/DESYNC re-programs (<= max-reburn);
   4. a **separate** `--read=0x1000@<8*checks>` invocation fetches the SRAM
      signature (load and read must not share one invocation);
@@ -91,7 +90,7 @@ def build_image(toolbin: Path, src: Path, lds: Path, outdir: Path, stem: str,
         # Board = FPGA delivery form (contract-semihosting §1): a semihosting
         # `trap` enters the hmon vector instead of being short-circuited.
         # TOHOST supplies the guest-side signature/exit client; the case body
-        # always fires a raw `trap` (m19-chipyard-030 removed the form switch).
+        # always fires a raw `trap` (removed the form switch).
         cmd += ["-defsym", "DADAO_SEMIHOST_TOHOST=1"]
     cmd += [str(src), "-o", str(obj)]
     for step in (cmd,
@@ -287,7 +286,7 @@ def main() -> int:
     ap.add_argument("--llvm-mc-dir", default=None, help="override tool bin directory")
     ap.add_argument("--lds", default=str(DEFAULT_LDS))
     ap.add_argument("--bootrom", default=None)
-    ap.add_argument("--work", default="/tmp/opencode/m19-fpga-007/build")
+    ap.add_argument("--work", default="/tmp/opencode/fpga-build")
     ap.add_argument("--max-reburn", type=int, default=3)
     ap.add_argument("--settle-timeout-ms", type=int, default=120000,
                     help="poll-read deadline after a bitstream program")

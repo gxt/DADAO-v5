@@ -1,4 +1,4 @@
-@@ escape_escalation.S — RTL `escape cfxHA` 判据探针（`m18-chipyard-002`）
+@@ escape_escalation.S — RTL `escape cfxHA` 判据探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL** 上覆盖 `escape` 的三条退出前判据
 @@ （`spec/DADAO-12`，R3）：

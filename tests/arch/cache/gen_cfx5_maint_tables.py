@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`gen_cfx5_maint_tables.py` — `cfx5_maint.S` 的几何/页表/期望值单一真源
-（`m16-chipyard-017`）。
+"""`gen_cfx5_maint_tables.py` — `cfx5_maint.S` 的几何/页表/期望值单一真源。
 
 探针与判据不各存一份常量：本模块
 

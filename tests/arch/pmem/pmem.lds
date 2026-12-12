@@ -1,5 +1,5 @@
 /*
- * pmem.lds — `tests/arch/pmem/pmem.S` 的链接布局（`m16-chipyard-022`）。
+ * pmem.lds — `tests/arch/pmem/pmem.S` 的链接布局。
  *
  *   ENTRY          .text   探针代码（≤ 16 KiB；H 态 → hmon SRAM `+0x2000`）
  *   ENTRY + 0x4000 .data   phase / sig_bytes

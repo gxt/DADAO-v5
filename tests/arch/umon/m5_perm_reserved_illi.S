@@ -1,4 +1,4 @@
-@@ m5_perm_reserved_illi.S — M5 L3 execution vector: reserved cfxha => ILLI (TESTCASES-033t).
+@@ m5_perm_reserved_illi.S — M5 L3 execution vector: reserved cfxha => ILLI.
 @@
 @@ Capability / permission counter-example: a general `trap` whose cfxha is a
 @@ reserved code (6-14, 16-31, 33-60) must fail with ILLI, redirected to the current-mode
@@ -6,7 +6,7 @@
 @@ DADAO-12; SimRISC-11 指令域与执行条件). cfxha 7 is reserved (contract-cfx-aliases
 @@ lists only umon/jmon/smon/hmon/ptw/cache/hart/pmem/time/uart/power).
 @@
-@@ TESTCASES-092t: the test body runs in hypv, whose current-mode
+@@ the test body runs in hypv, whose current-mode
 @@ monitor is cfx_hmon.  The fault is delivered to hmon, which records the cause
 @@ in the profile's fault-record slot (FAULT_RECORD: +0 cause id, +8 cause ip;
 @@ both are VAs under the identity page table, so the body can `ld.o` them) and

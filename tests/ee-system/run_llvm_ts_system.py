@@ -21,7 +21,7 @@ suite view.  The only new layer is the execution backend:
          channels, fpcmp with the recorded options, MD5 for hash references,
          or exit-only for cases with no upstream reference.
 
-Layering (m20-testcases-040): the tier is derived live from the qemu-user
+Layering: the tier is derived live from the qemu-user
 ``run_seconds`` measured in this run — ``SingleSource/Benchmarks`` is all
 ``default``; ``MultiSource`` is ``default`` under 60 s and ``night`` at or
 above 60 s.  Nothing is a hand-written case list.

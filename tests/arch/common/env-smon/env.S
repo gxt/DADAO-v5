@@ -1,6 +1,6 @@
-@@ tests/arch/common/env-smon/env.S — smon（supv）运行模式环境（m16-testcases-015/017）
+@@ tests/arch/common/env-smon/env.S — smon（supv）运行模式环境
 @@
-@@ 进入：镜像由 step5 BootROM 的 hmon 阶段**直接跳转**交付（m16-testcases-017），
+@@ 进入：镜像由 step5 BootROM 的 hmon 阶段**直接跳转**交付，
 @@ 故环境在 ENTRY 处就以 **cfx_hmon（源 cfx = 3）**、hypv 运行；cfx_hmon 的 hypv
 @@ 向量仍是固件入口 ⇒ body 的同步异常仍由 `hmon_fault` 记录并按 policy 恢复。
 @@
@@ -22,7 +22,7 @@
 @@ cfx 的 **supv 行**四类来源掩码与 `cg_reg_deleg`；未声明的 arch cfx 一律
 @@ **收窄**（未声明访问 ⇒ `CFXPERM`）。回读不符 ⇒ `0xE2` fail-closed。
 @@
-@@ 故障处理程序取指（`m20-testcases-044`）：body/故障处理程序住在 cfx_hmon
+@@ 故障处理程序取指：body/故障处理程序住在 cfx_hmon
 @@ SRAM 时（ptw 载体两者都在；其它载体至少有 env 的 fail-closed 处理程序），
 @@ 同步异常进入 cfx_smon（或 body 显式 `trap cfx_umon` 的回落）后当前 cfx 变
 @@ 2/0，对 cfx_hmon 的取指/常量读（以及读它的 cg4 现场）要按 cfx_hmon 的

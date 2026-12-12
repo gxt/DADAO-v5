@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""run_picolibc_clock_probe.py — picolibc ``clock`` 一致性探针（m16-testcases-011）。
+"""run_picolibc_clock_probe.py — picolibc ``clock`` 一致性探针。
 
 板级限制（ISS-m19-002 已关闭，2026-12-04）：FPGA 上 tohost 经 UART，
 semihosting 每次请求约 144 ms，`5%` 一致性判据**只适用于仿真**；板级
-结果按 KNOWN-DIFF 记录（见 m19-fpga-013），不计入板级通过率。
+结果按 KNOWN-DIFF 记录，不计入板级通过率。
 
 背景
 ----
@@ -13,12 +13,12 @@ semihosting 每次请求约 144 ms，`5%` 一致性判据**只适用于仿真**�
 的单位），且 ``times()/sysconf(_SC_CLK_TCK)`` 与墙钟秒数一致（ISS-506：
 修前 ``sysconf`` 返回 ``SYS_TICKFREQ``=1e9，``times()`` 已是 1e6 单位，
 二者差 1000×）。picolibc 的 ``clock`` 经 ``times`` 返回 ``SYS_ELAPSED``
-的 tick；``times`` 自 ``m15-infra-010`` 起按
+的 tick；``times`` 自 `` 起按
 ``sys_semihost_tickfreq/CLOCKS_PER_SEC`` 缩放（已闭合），所以二者
 一致。修前 ``clock`` 曾大 1000×（当时基线 raw≈94.7 s vs wall≈0.095 s，仅作
 历史对照，不作断言）。
 
-本探针与 ansibench 四件**无依赖**（``m16-testcases-011`` 归位前它被塞在
+本探针与 ansibench 四件**无依赖**（`` 归位前它被塞在
 ``run_ansibench_tiny.py`` 的 ``probe`` 子用例里）：ansibench 驱动的计时数字只
 记录不断言，本驱动才是 clock 口径的唯一判定方。
 

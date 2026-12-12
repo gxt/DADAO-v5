@@ -1,4 +1,4 @@
-/* Minimal freestanding <string.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <string.h> for the DADAO Embench port.
  *
  * No libc: this header only declares the small subset of <string.h> used by
  * Embench-iot.  The implementations live in tests/shared/runtime/dadao_mem_runtime.ll

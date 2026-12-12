@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""llvm-test-suite 用户态 smoke 代表集（L2；TESTCASES-075t）。
+"""llvm-test-suite 用户态 smoke 代表集（L2）。
 
 `check-tset-llvm-smoke` 的载体。代表集**机械派生**，无手工清单（`Process-07`）：
 
@@ -34,7 +34,7 @@ REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DRIVER = os.path.join(HERE, "run_llvm_ts_user.py")
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases"))
-# HERE 最后插入 ⇒ 优先于旧路径薄 wrapper（同名模块，TESTCASES-075t）
+# HERE 最后插入 ⇒ 优先于旧路径薄 wrapper（同名模块）
 sys.path.insert(0, HERE)
 
 import run_llvm_ts_user as driver  # noqa: E402

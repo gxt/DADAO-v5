@@ -1,4 +1,4 @@
-/* Minimal freestanding <ctype.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <ctype.h> for the DADAO Embench port.
  *
  * Declares the subset of <ctype.h> used by Embench-iot; implementations are in
  * tests/tset/embench/embench_runtime.c (no libc, no locale table).

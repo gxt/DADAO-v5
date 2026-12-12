@@ -1,5 +1,5 @@
 /* embench_runtime.c — minimal freestanding runtime gap for the DADAO Embench
- * port (TESTCASES-039t).
+ * port.
  *
  * Embench-iot is built freestanding, with no libc.  The `mem*` primitives are
  * already provided out-of-line by tests/shared/runtime/dadao_mem_runtime.ll (reused,

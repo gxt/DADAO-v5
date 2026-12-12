@@ -1,5 +1,5 @@
 @@ semihost_tohost_probe.S — `tests/shared/asm/semihost_tohost.inc` 的执行探针
-@@ （m19-fpga-005 单元级 mock；不是产品镜像）。
+@@ （单元级 mock；不是产品镜像）。
 @@
 @@ 用 `-defsym PROBE_BAD=1` 选择「SRAM 白名单拒绝」用例：把 SYS_WRITE0 的字符串
 @@ 指针设成 `0x1000`（主 SRAM 之外），客户端必须返回 -1 且**不写 tohost**；

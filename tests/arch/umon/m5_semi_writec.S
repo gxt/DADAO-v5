@@ -1,4 +1,4 @@
-@@ m5_semi_writec.S — M5 L3 execution vector: semihosting SYS_WRITEC (TESTCASES-033t).
+@@ m5_semi_writec.S — M5 L3 execution vector: semihosting SYS_WRITEC.
 @@
 @@ Capability: semihosting "console" service SYS_WRITEC (0x03) writes the single
 @@ character at the argument pointer (rb16) to the semihosting console
@@ -8,7 +8,7 @@
 @@
 @@ Loaded as a flat bin at the profile ENTRY by `-kernel`
 @@ (path B) and entered in user mode by the SEE bootrom
-@@ (QEMU-047t / Machine-01). Expected values are derived on the host from the
+@@ (Machine-01). Expected values are derived on the host from the
 @@ contract (see tools/testcases/validate_m5_vectors.py); they are never taken
 @@ from QEMU output.
 @@

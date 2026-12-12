@@ -1,4 +1,4 @@
-/* Dynamic-loader probe (TESTCASES-046t dynamic round, follow-up).
+/* Dynamic-loader probe (dynamic round, follow-up).
  *
  * Prints the auxv entries the loader must supply for a dynamically linked
  * DADAO executable (contract-dynlink.md) and the /proc/self/maps line

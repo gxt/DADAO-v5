@@ -1,6 +1,6 @@
 @@ minimal_crt0.s — minimal freestanding startup stub (CodeGen/ELF E2E).
 @@
-@@ Responsibilities (TESTCASES-091t; user ruling 2026-11-02):
+@@ Responsibilities (user ruling):
 @@   1. set SP = __stack_top (linker script / raw driver defines it);
 @@   2. clear BSS [__bss_start, __bss_end) itself -- loaders do NOT zero it;
 @@   3. call @main; the returned value becomes the SYS_EXIT status;

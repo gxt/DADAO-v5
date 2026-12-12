@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """`tests/arch/ptw/check_tlb.py` — arch ptw 的 scope 内驱动入口（kind: driver）。
 
-判据与载体都在本目录：`ptw_carrier_tlb.py`（`m14-testcases-005` 的 14 条
-`arch-ptw-*`、contract-tlb；`m16-testcases-010` 由
+判据与载体都在本目录：`ptw_carrier_tlb.py`（14 条
+`arch-ptw-*`、contract-tlb；由
 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入）。本文件只把
 「用例 id → `--only`」、引擎路径、运行期工作目录与签名流产物路径接到
 `tests/arch/run_arch.py` 的驱动契约：
@@ -51,7 +51,7 @@ def main() -> int:
                     help="运行期工作目录（缺省 = 探针默认）")
     ap.add_argument("--signature-out", default=None,
                     help="签名流文件（缺省 = 工作目录/signature.out）")
-    # 运行模式 / env 载体参数（`m16-testcases-019`）：mode 决定用哪份
+    # 运行模式 / env 载体参数：mode 决定用哪份
     # `common/env-*`；`cfx-access` 交给环境的权限准备；其余由载体显式接受。
     ap.add_argument("--mode", default=None)
     ap.add_argument("--cfx-access", default=None)

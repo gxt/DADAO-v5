@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/cache/cache_oracle.py` — cfx5（`cfx_cache`）三方 arch 用例的唯一
-期望值来源（`m16-testcases-009`）。
+期望值来源。
 
 四条 case 共用本文件，QEMU / gem5 / RTL 三个承载共用同一份槽序与期望：
 

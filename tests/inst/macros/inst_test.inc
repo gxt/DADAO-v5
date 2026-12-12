@@ -1,4 +1,4 @@
-@@ tests/inst/macros/inst_test.inc — **跨册**共享宏层（m15-testcases-002 分层）
+@@ tests/inst/macros/inst_test.inc — **跨册**共享宏层
 @@
 @@ **宏作用域三层规则**（门控 `check-inst-macro-scope`（L1）机械判，任一违反即红）：
 @@ 1. **跨册**（≥2 个册用到）⇒ 本文件；
@@ -13,11 +13,11 @@
 @@ **期望值内联**。用例失败 ⇒ `SYS_EXIT(检查点号)`：guest FAIL 段 `0x01`–`0x7F`，
 @@ 值 = 失败点序号（`spec/Kaiwu`）；机器异常例 ⇒ `SYS_EXIT(0xF0|异常位索引)`，
 @@ 即 Tiny（运行模式恒 `hypv`）的 monitor 段编码：CFXMEM `0xF1`、CFXREG `0xF2`、
-@@ ILLI `0xF8`、MALIGN `0xFC`、IALIGN `0xFD`（`m15-testcases-007` 起故障例链式合并：
+@@ ILLI `0xF8`、MALIGN `0xFC`、IALIGN `0xFD`（故障例链式合并：
 @@ 异常码本身由落点按**期望 one-hot** 核对，成败由「匹配则跳下一例 / 不匹配则
 @@ `SYS_EXIT(点号)`」表达，另有一例一 `__EXIT(点号)` 兜住「异常没发生」）。
 @@
-@@ **镜像 = 每 `.S` 一个**（`m15-testcases-007`；故障例链式合并在同一镜像内跑）：
+@@ **镜像 = 每 `.S` 一个**（故障例链式合并在同一镜像内跑）：
 @@ 由汇编符号 `CASE_N` 选择两种入口（`llvm-mc -defsym CASE_N=<n>`）：
 @@
 @@ CASE_N = 0（缺省）= **完整镜像**（门控口径）：encoding / legality（非故障）/
@@ -49,7 +49,7 @@
 @@ `：数据页 `0x0C00`–`0x0CFF`；power 写默认值 `trap+4`，**框架可覆盖**）。
 @@ 故障例在触发前把落点 `TEST_PAD` 写进 `HMON_FRAME_RETURN`，于是三方走同一个
 @@ 硬件入口（向量 → 异常帧 → 固件 hmon → `escape`），测试不再自带处理器。
-@@ `m12-chipyard-028` 起三方 BootROM 固件同版（已修）。
+@@ 三方 BootROM 固件同版（已修）。
 @@
 @@ 保留寄存器（用例不得占用）：rb3=数据基址、rb30=结果缓冲写指针、
 @@ rd20/rd21/rb21=期望/实测/临时、rd22/rd23=临时与退出码、
@@ -59,7 +59,7 @@
 @@ rd24/rb24=控制流（06）用例的「跳转标记 / 落点 IP」与 RAS 实测临时。
 @@
 @@ 固定地址（Tiny；`.lds` 的 ASSERT 与本节 `.equ` 共同钉住）——全部册（00 + 01–12）**同一份**布局
-@@ `tests/ee-tiny/tests_inst_tiny.lds`（`m15-testcases-006` 统一，见该文件头）：
+@@ `tests/ee-tiny/tests_inst_tiny.lds`（见该文件头）：
 @@ ENTRY = MAIN_SRAM_BASE + 0x2000（`0xffff_ff00_2000`；spec/Kaiwu ，
 @@ `kernel_reserved = 0`；image_window = 0x2_0000 覆盖 ENTRY..+0x21FFF）
 @@ ENTRY+0x0000 .. +0x4000 .text 链例 + 故障例体 + 收尾代码（16 KiB 窗口）
@@ -72,7 +72,7 @@
 @@ ≤127 槽 × 8 B = 1016 B；`SIG_DUMP` 参数块在尾部 +0x7F8）
 @@ EXIT_BLOCK = MAIN_SRAM_BASE+0x0030（16 B） SYS_EXIT 参数块（TEST_EXITB；运行期写，不进镜像）
 @@
-@@ `m19-testcases-002`：结果缓冲从 `ENTRY+0x7000` 迁到固定签名区 `SIGNATURE`，
+@@ 结果缓冲从 `ENTRY+0x7000` 迁到固定签名区 `SIGNATURE`，
 @@ SYS_EXIT 参数块从 `ENTRY+0x7800` 迁到全局 `EXIT_BLOCK`（`+0x0030`），
 @@ `ENTRY` 由 `0xffff_ff01_0100` 改为 `0xffff_ff00_2000`。
 @@
@@ -82,7 +82,7 @@
 @@ **只比异常大类**（落点核 one-hot；不对目的寄存器/目标内存做哨兵断言）；
 @@ `.S` 注释一律写「允许部分生效」，不得写「不写任何元素 / 第一个数据单元之前」之类断言。
 @@ **单元素 `ld`/`st` 仍须精确**（`012` 的 `TEST_FAULT` 路径不变，不动）。
-@@ 另：中途访存 `denied` 不可构造（F-c；`m12-chipyard-008` 已定其语义为 `CFXMEM`）。
+@@ 另：中途访存 `denied` 不可构造（F-c；已定其语义为 `CFXMEM`）。
 @@
 @@ 寄存器复制 / 条件赋值（02-reg-copy，`spec/SimRISC-02`）的实测通路：
 @@ 目的在 rd ⇒ `__CHECK_RD` 直接比；目的在 rb/ra/rf ⇒ 同组 `st.o` 落到 SCRATCH
@@ -118,7 +118,7 @@
 	.include "tests/shared/asm/machine-tiny.inc"
 
 	@@ 机器几何一律取 `machine-tiny.inc`（生成物）里的符号，本节只补本宏层的布局。
-	@@ 布局单一（`m15-testcases-006`）：全部册共用 `tests/ee-tiny/tests_inst_tiny.lds`，
+	@@ 布局单一：全部册共用 `tests/ee-tiny/tests_inst_tiny.lds`，
 	@@ `.text` 窗口 16 KiB（原 01 册 0x1E00 / 07 册 0x4000 两份布局合并为一份）。
 	.equ TEST_PAD,    ENTRY + 0x4000
 	.equ TEST_DATA,   ENTRY + 0x5800
@@ -161,7 +161,7 @@
 @@ 产码；未定义时该文件不产生任何字节 ⇒ 仿真镜像逐字节不变。
 	.include "tests/shared/asm/semihost_tohost.inc"
 
-@@ 签名流机制（写槽 / 整段 dump）由共享层提供（`m16-testcases-002`）：
+@@ 签名流机制（写槽 / 整段 dump）由共享层提供：
 @@ `SIGUPD` = 本文件旧 `__REC` 的写入口，`SIG_DUMP` = 收尾的批量打印；
 @@ 两种入口的签名输出字节相同 ⇒ 现有镜像的签名流不变。`tests/arch` 与 host 侧
 @@ （`tools/testcases/lib/signature.py`）复用同一槽宽/哨兵口径。
@@ -182,15 +182,15 @@
 @@ 立即数 → 寄存器**一律用规范伪指令**（`spec/Toolchain-01`）：
 @@ `set.rd rd, imm64`（1–4 条）/ `set.rb rb, imm64`（`set.zw`-rb + `or.w`-rb）/
 @@ `set.fo rf, imm64`（`rd2rf rf, rd0` + 非零 wyde 的 `set.w`，整 64 位）。
-@@ **不另造装载宏**：测试层与规范单一真源（`m15-testcases-006`）。`set.ft rf, imm32`
+@@ **不另造装载宏**：测试层与规范单一真源。`set.ft rf, imm32`
 @@ 是**窄写**（只写低 32、高 32 保持）⇒ **只用于被测指令本身的窄写场景**，不得当装载器。
 
 @@ SYS_EXIT(code)（参数块 {ADP_Stopped_ApplicationExit, code}，`contract-semihosting` /）
-@@ **诊断构建开关**（`m17-testcases-001`）：`llvm-mc --defsym SIG_CONTINUE=1` 时本宏
+@@ **诊断构建开关**：`llvm-mc --defsym SIG_CONTINUE=1` 时本宏
 @@ 的**非 0 退出**不产码 ⇒ 判红点继续跑到收尾，host 侧仍能拿到完整签名流做
 @@ 「槽 N 期望/实际」诊断（`make check-inst-sig` 只在正常镜像失败时另编一份诊断
 @@ 镜像）；`SYS_EXIT(0)` 仍照常退出。未定义 `SIG_CONTINUE` 时展开与旧版逐字节相同
-@@ （M16 周期基线不变；`m17-testcases-001` 全量 272 镜像 `.text` md5 对账）。
+@@ （M16 周期基线不变；全量 272 镜像 `.text` md5 对账）。
 .macro __EXIT code
 	.ifndef	SIG_CONTINUE
 	.set	__exit_now, 1
@@ -554,7 +554,7 @@ _start:
 	set.rb rb27, WSCRATCH
 .endm
 
-@@ 链例收尾 = **进入故障链**（`m15-testcases-007`）：跳到第一例体；落点按
+@@ 链例收尾 = **进入故障链**：跳到第一例体；落点按
 @@ `.faulttab` 逐例跳下去，最后一例由「下一槽 = 0」跳到 `__TEST_SECTIONS` 的
 @@ 收尾代码（打印链例缓冲 + PASS）。无故障例的 `.S` 里 `__fault_chain` 就定在
 @@ 收尾代码处 ⇒ 本跳转直接落到「打印 + 退出」。
@@ -613,7 +613,7 @@ __fault_finish:
 	.if __NCHECK > 0
 	@@ 收尾整段 dump 一律先用 `SIG_DUMP` 的一次 block `SYS_WRITE`：console
 	@@ 字节与逐字节流完全相同，但把 `8*__NCHECK` 次 semihosting 请求降为 1 次
-	@@ （m20-chipyard-020：trap→hmon→tohost 单形态下逐字节 dump 是 inst 例
+	@@ （trap→hmon→tohost 单形态下逐字节 dump 是 inst 例
 	@@ 2.6–3.8× 的瓶颈）。块写未生效的宿主（如 gem5 未打开 handle 1）由
 	@@ `SIG_DUMP` 内部回退 `SIG_DUMP_CHARS`，字节流不变。
 .ifdef	DADAO_SEMIHOST_TOHOST

@@ -35,7 +35,7 @@
 	__CHECK_RD 15, rd2, 0x0000000000112233
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LD    16, ld.st,   rd5,   rb6,   TEST_DATA,          0x028,    0x000000007FFFFFFF
 	TEST_LD    17, ld.st,   rd5,   rb6,   TEST_DATA,          0x020,    0xFFFFFFFF80000000
@@ -70,7 +70,7 @@ __rb0p_ck:
 	rd2rd	{rd21:rd21}, {rd5:rd5}
 	__CHECK_RD 21, rd21, 0x000000007FFFFFFF	@@ 正向极大
 
-	@@ ==== m20-testcases-011 追补：大端跨宽度（同一数据单元 0x0102030405060708）====
+	@@ ==== 追补：大端跨宽度（同一数据单元 0x0102030405060708）====
 	@@   最低地址 4 字节是最高有效 4 字节 ⇒ ld.st = 0x0000000001020304（符号位为 0）。
 	TEST_LD    22, ld.st,   rd5,   rb6,   TEST_DATA,          0x068,    0x0000000001020304
 	__TEST_END

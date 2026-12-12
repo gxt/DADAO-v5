@@ -1,4 +1,4 @@
-@@ tests/arch/hmon/hmon.body.S — `arch-hmon-001` 的测试 body（cfx_hmon，m22-testcases-003）
+@@ tests/arch/hmon/hmon.body.S — `arch-hmon-001` 的测试 body（cfx_hmon）
 @@
 @@ **只放「测什么」**：运行模式环境（进入 hmon/hypv、栈、签名输出、退出）在
 @@ `tests/arch/common/env-hmon/env.S`。本 case 只跑 hmon（hypv），QEMU 与 RTL

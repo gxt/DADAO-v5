@@ -5,7 +5,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ ra 目的
 .macro TEST_LD_RA pt, mnem, dst, base, baseval, off, exp
 	set.rb \base, \baseval
@@ -130,7 +130,7 @@ __r4_land:
 	rd2ra	{ra0}, {rd0}                 @@ 复位 RA 状态（RACNT = 0、MRPTR = 0）
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LD_RA  23, ld.o,    ra5,   rb6,   TEST_DATA,          0x028,    0x7FFFFFFFFFFFFFFF
 	TEST_LD_RA  24, ld.o,    ra5,   rb6,   TEST_DATA,          0x020,    0x8000000000000000

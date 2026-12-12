@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_pmem.py — `tests/arch/pmem/pmem.S` 的独立判据（`m16-chipyard-022`）。
+"""check_pmem.py — `tests/arch/pmem/pmem.S` 的独立判据。
 
 期望值**现场**从真源派生，不从 RTL 观测值反推：
 

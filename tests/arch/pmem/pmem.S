@@ -1,4 +1,4 @@
-@@ pmem.S — `cfx_pmem`（cfxha 32）RTL 探针（`m16-chipyard-022`）
+@@ pmem.S — `cfx_pmem`（cfxha 32）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
 @@ `spec/DADAO-12` 的 cfx_pmem 寄存器面、DMA 与 `PMEM_DMA` 完成投递：
@@ -21,7 +21,7 @@
 @@
 @@ S/U 变体的 DMA 在 hypv 里先启动（长传输），进入 U/S 后完成 ⇒ 完成事件落在
 @@ 目标运行模式；U/S 体只写自己的掩码行并观察 `cfx_hart cg15`（两轴判权下 U/S
-@@ 不能访问非 monitor 的 cfx_pmem，这是既有 `m16-chipyard-020` 口径）。
+@@ 不能访问非 monitor 的 cfx_pmem，这是既有口径）。
 @@
 @@ 期望值见 `check_pmem.py`（现场从 `spec/DADAO-12`、
 @@ `spec/Kaiwu`、`.tao/adr/adr-0064-*.md`、`contract-see` 与
@@ -129,7 +129,7 @@
 	PMW	3, \flags
 .endm
 
-@@ 有界轮询（`m20-qemu-011`）：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
+@@ 有界轮询：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
 @@ （测试机 1 count = 1 ns），超 `POLL_LIMIT` 次写唯一失败标记走 `fail_exit`。
 @@ 标记：POLL_BUSY 0xBAD00004 / POLL_PENDING 0xBAD00005 / POLL_UNION 0xBAD00006。
 .equ	POLL_LIMIT, 65536

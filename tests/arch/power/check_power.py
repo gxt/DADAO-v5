@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/power/check_power.py` — `cfx_power`（cfx63）用例的驱动入口
-（`m16-testcases-016`，`kind: driver`）。
+（`kind: driver`）。
 
 判据与载体都在 `power_vast.py`（探针表、合约派生、镜像构造、自检）；本文件只
 把 `run_arch.py` 的 driver 契约接到载体的命令行：

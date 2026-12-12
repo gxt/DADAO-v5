@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/hart/check_escape_rtl.py` — RTL `escape` 判据探针
-（`m18-chipyard-002`）。
+"""`tests/arch/hart/check_escape_rtl.py` — RTL `escape` 判据探针。
 
 载体：`tests/arch/hart/escape_escalation.S` + `cfx15.lds`
 （`WumingVastConfig`，`+loadmem` 到 `0xffffff002000`）。探针以 `SYS_EXIT 0`

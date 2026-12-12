@@ -1,6 +1,6 @@
 # `tests/arch/common/` — 运行模式环境（hmon / smon / umon）
 
-本目录把「测试 body」与「运行模式环境」分开（`m16-testcases-015`）：body 只写
+本目录把「测试 body」与「运行模式环境」分开：body 只写
 **测什么**，环境负责**进入哪种运行模式、栈、异常向量、签名区与退出**。
 
 ```text
@@ -46,7 +46,7 @@ common/
 `tests/arch/modes.yaml` 的允许集决定能否在该模式下运行（不允许 ⇒ 显式 `N/A` +
 `reasons` 原因；全部被排除 ⇒ 退出 2，fail-closed）。
 
-## 执行环境起点：cfx_hmon 源（`m16-testcases-017`）
+## 执行环境起点：cfx_hmon 源
 
 step5 BootROM 的 hmon 阶段在本任务后**直接 `jump` 到镜像 ENTRY**（不再把 ENTRY
 写进 `cfx_umon` 的 hypv 向量再 `trap`）⇒ 镜像的 `inner_cfx_code` = **cfx_hmon
@@ -98,7 +98,7 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
 `ENV_PERM_RESTORE_PREP <row>, <deleg>`）。`run_arch --self-test` 机械校验
 「三份 env 都 include、无人再内联」。
 
-### 故障处理程序取指（S/U，`m20-testcases-044`）
+### 故障处理程序取指（S/U）
 
 `cfx_access` 打开的是**目标 cfx** 的掩码；body 与故障处理程序本身住在
 **cfx_hmon**（源 cfx 3）时是另一件事：同步异常进入 cfx_smon/cfx_umon 后
@@ -119,7 +119,7 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
 `ENV_HMON_SRC_OPEN` / `ENV_SMON_HV_MASK` 的清位去掉 ⇒ 对应故障例
 `CFXPERM`/死循环红。
 
-## 按需开关（缺省不变；`m16-testcases-019`）
+## 按需开关（缺省不变）
 
 有的载体不能把 body 放在 `ENTRY + 0x1000` 的 RAM 镜像里（cfx4 的 `tests/arch/ptw/`
 需要运行期只读的页表/内存窗口，故 body 留在载体自己的 4 MiB ROM；镜像 = 载体
@@ -137,7 +137,7 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
 
 ## 已知语义边界（实测登记，不静默降级）
 
-- **`cfx_cache`（cfx5）的三模式准入依赖 `m16-qemu-005`**：该任务前 cfx5 只实现
+- **`cfx_cache`（cfx5）的三模式准入依赖 **：该任务前 cfx5 只实现
   `cg8` 寄存器面（`cg0`–`cg7` 一律 `CFXREG`）⇒ 掩码/`deleg` 写不进、supv 恒拒。
   qemu-005 之后 cfx5 走通用 `cg0`–`cg7`，`cfx_access: [cache]` 即可在
   **hmon/smon/umon** 三模式访问（证据脚本已实测三模式签名一致）。
@@ -170,7 +170,7 @@ python3 tests/arch/run_arch.py --case arch-umon-011 --mode umon --platforms qemu
 - 8 槽签名逐槽比对（暂存寄存器回读、`global_cfx_intr_mask` 初值、`cfx0` 的
   `cg7` 空空间描述；另外两槽（`excp_prev_run_mode`/`excp_cause_id`）原本读的
   是**入口 trap** 的现场，交付改为「hmon 直接跳转」后恒为 0/0
-  —— `m16-testcases-017` 待裁定项，见该任务书）；
+  —— 待裁定项，见该任务书）；
 - 退出码 `0`；环境的 fail-closed 退出码（`0xE0` user 故障 / `0xE1` supv
   显式 trap 回流）不是 PASS。
 
@@ -194,7 +194,7 @@ python3 tests/arch/run_arch.py --case arch-umon-011 --mode umon --platforms qemu
 - **代表用例只接 QEMU 承载**：`check_mode_env.py` 需要 `-kernel` flat bin +
   `-d cpu` 的 `MODE:` 观测；gem5 shim / chipyard 由驱动显式失败（run_arch 记
   FAIL，不静默跑成别的语义）。
-- **cfx4 的 body 在 ROM**（`m16-testcases-019`）：env 只负责进入/退出与权限
+- **cfx4 的 body 在 ROM**：env 只负责进入/退出与权限
   准备，body 由载体的固件段交付；因此 smon/umon 的「body 必须落在 L1[3] 且
   ≤ 0x1000 窗口」与「umon 要拷贝」两条限制对它不适用（ROM 取指走 cfx 空间，
   `cfx_power` 的 `<mode>_cfxexe` 要声明）。

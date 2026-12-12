@@ -1,10 +1,10 @@
 # tests/arch/ptw/expected.yaml — `arch-ptw-001`…`arch-ptw-013`、`arch-ptw-015`、
 #   `arch-ptw-016`…`arch-ptw-021`（TLB/PTW 探针清单；`arch-ptw-014` 已随
-#   PTWACCERR 用例删除，用户 2026-11-25；016–021 = 超页/小页缺失，m20-testcases-022；
-#   022/023 = monitor 帧的连续/嵌套进入，m20-testcases-024）
+# PTWACCERR 用例删除（用户裁定）；016–021 = 超页/小页缺失；
+# 022/023 = monitor 帧的连续/嵌套进入）
 #
 # 载体：`tests/arch/ptw/ptw_carrier_tlb.py`（一个驱动、22 个 case、一 ROM 一检查；
-#   `m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入），
+# 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入），
 #   由 `tests/arch/run_arch.py --cfx 4` 经 `check_tlb.py` 逐条调用（`--only <case>`）。
 #   本文件不是第二套判据：**位号与 cause 值由驱动现场从合约解析**（见下「来源」列），
 #   本文件只登记「每条 case 期望的大类 + 子原因符号 + info 语义 + 来源 §」，并由
@@ -24,10 +24,10 @@
 # checks[].subcause = `contract-see` 的 `cg8 rc4` 细节位符号名（`null` = 无细节）；
 # checks[].info = `cause_info` 语义（`address` = 访存地址；`pte_pa` = PTE 物理地址；
 #   `inst` = 触发指令编码；`none` = 无异常）。
-# checks[].signature = 已接线检查的签名流期望（每观测点一个值，16 进制；`m16-testcases-002`）。
+# checks[].signature = 已接线检查的签名流期望（每观测点一个值，16 进制）。
 #   数值真源仍是驱动里由合约派生的值，本清单只登记并由 `--selfcheck` 双向核对。
 #   同一 case 由多个检查组成时，驱动按 checks 顺序把各检查的流**聚合**成一个
-#   产物；`run_arch.py` 按本清单顺序逐槽比较（`m16-testcases-010`）。未写
+# 产物；`run_arch.py` 按本清单顺序逐槽比较。未写
 #   `signature:` 的检查仍由 guest 内断言判（rc=0），跨平台比较按 0 槽空流登记。
 
 schema: 1
@@ -50,9 +50,9 @@ cases:
     cause: none
     subcause: null
     info: none
-    # 签名流（m16-testcases-002）：[填充读到的值, 命中读到的值, 被改写后的叶 PTE]
+    # 签名流：[填充读到的值, 命中读到的值, 被改写后的叶 PTE]
     # 叶 PTE 的 HSJU = H|S|U（0xD，J 不测）：同一页在三种运行模式下都允许，
-    # 所以签名流与运行模式无关（m16-testcases-019）。
+    # 所以签名流与运行模式无关。
     signature: [0x1122334455667788, 0x1122334455667788, 0xd00000002100ffe1]
     source: [contract-tlb §11 ②, TLB-07]
 
@@ -298,7 +298,7 @@ cases:
     cause: none
     subcause: null
     info: none
-    # 签名流（m16-testcases-019）：[旁路窗口写后回读]；与 RTL 承载同一值
+    # 签名流：[旁路窗口写后回读]；与 RTL 承载同一值
     signature: [0x1122334455667788]
     source: [contract-tlb §11 ⑫, TLB-40, TLB-41]
   - label: reserved_cfx_ptw_on
@@ -329,7 +329,7 @@ cases:
     info: address
     source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.1, §5.2, contracts/opcodes.yaml]
 
-# 超页 / 小页缺失（m20-testcases-022）：`spec/DADAO-12` 优先级第 2/3/5 级的
+# 超页 / 小页缺失：`spec/DADAO-12` 优先级第 2/3/5 级的
 # 四类触发条件各补「数据」「取指」一条；`page_miss`（MISSDGP/MISSIGP）由 010 覆盖。
 # 细节位名清单按 `MISS{I,D}` 前缀分取指/数据（`ptw_geometry` 现场解析），
 # 本清单只登记符号名；`cause` 恒 `PTWFAULT`（`1<<15`），`info` = 访问 VA。
@@ -393,7 +393,7 @@ cases:
     info: address
     source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
 
-# monitor 异常帧：连续进入 / 嵌套进入（`m20-testcases-024`；S1「连续/嵌套进入」缺口）
+# monitor 异常帧：连续进入 / 嵌套进入（S1「连续/嵌套进入」缺口）
 # 判据来源：`spec/DADAO-12`（第 3/4 步的计数与 cg4/cg5）、（escape
 # 取 cg5 rc3、cg7 rc5 递增）、「异常嵌套由软件解决」（硬件单帧、软件快照）。
 # 每个 case 有多种进入原因，`checks[].cause` 记**第一次进入**的原因（判据本身在

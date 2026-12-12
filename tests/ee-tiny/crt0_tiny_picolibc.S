@@ -1,5 +1,4 @@
 @@ tests_picolibc_crt0.S — stack-setup wrapper for the picolibc self-test harness
-@@ (TESTCASES-042t).
 @@
 @@ QEMU's kaiwu-tiny "path A" (ELF over -kernel, sim/qemu/patches/hw/dadao/
 @@ dadao-machine.c.patch) jumps to e_entry with PC = e_entry and leaves the
@@ -16,7 +15,7 @@
 @@                       single guard canary, then call picolibc `_picolibc_start`
 @@   __start (picolibc): init .data/.bss, run constructors, call main, exit()
 @@
-@@ The canary (m19-testcases-018, plan B): one 8 B word at `__guard_canary`
+@@ The canary (B): one 8 B word at `__guard_canary`
 @@ (STACK_BASE = 0xffff_ff03_9000; STACK_BASE-8 is the unmapped guard
 @@ hole, so the address is derived as __heap_end + 4 KiB) is written here
 @@ once at startup and
@@ -89,7 +88,7 @@ _exit:
 	set.zw	rd16, wp0, 0x18
 	trap	cfx_hmon, 0x3FF00
 .ifdef	DADAO_SEMIHOST_TOHOST
-	@@ M19 多放核（m19-chipyard-025 / spec §5.5）：FPGA 形态下 hmon 转发完
+	@@ M19 多放核（spec §5.5）：FPGA 形态下 hmon 转发完
 	@@ SYS_EXIT（EXIT_BLOCK/控制台已落定、宿主已应答）后 escape 回 trap+4；
 	@@ 此处回放核轮询等下一例，不再永久停机。仿真（未定义 TOHOST）保持停机。
 	set.rb	rb3, POWER_REARM_MAGIC

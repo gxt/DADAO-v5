@@ -1,5 +1,5 @@
 /*
- * probe_kernel.lds — m14-qemu-001 K1 minimal kernel probe
+ * probe_kernel.lds — K1 minimal kernel probe
  *
  * One PT_LOAD at the kernel image region base (VA
  * 0x0200_0010_0000), 64 KiB aligned.  The loader re-writes p_paddr to

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/time/check_time.py` — `cfx_time`（cfxha 62）QEMU/gem5 驱动
-（`m16-chipyard-023`）。
+"""`tests/arch/time/check_time.py` — `cfx_time`（cfxha 62）QEMU/gem5 驱动。
 
 两条 case 共用本驱动，与 RTL 承载（`check_time_rtl.py`）共用**同一份**槽序与
 期望（`tests/arch/time/time_oracle.py`）：
@@ -10,7 +9,7 @@
 
 ## 载体
 
-Env 机制（`m16-testcases-015`/`017`）：运行模式由
+Env 机制：运行模式由
 `tests/arch/common/env-{hmon,smon,umon}/env.S` 负责（进入模式、栈、异常向量、
 签名输出、退出），body 只写「测什么」（`time.body.S` / `time_reject.body.S`）。
 镜像布局与 `.envperm` 权限准备段的构造同 `tests/arch/common/check_mode_env.py`
@@ -152,7 +151,7 @@ def assemble_env(mode, tools, work, octas=None):
     if mode == "umon":
         # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12）：env 进入时已在
         # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
-        # ⇒ PTWFAULT（m20-testcases-032）。
+        # ⇒ PTWFAULT。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % sram.U_BODY,
                 "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
                 "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0,
@@ -387,7 +386,7 @@ def selfcheck() -> int:
     except oracle.OracleError as exc:
         problems.append(str(exc))
     else:
-        # 编号钉死 62（`spec/DADAO-12 §1` cfxha 表；`m22-testcases-004` 的 G7
+        # 编号钉死 62（`spec/DADAO-12 §1` cfxha 表； 的 G7
         # 订正）：spec 与别名表任一漂回 34 都在这里判红。
         if f["time"] != 62:
             problems.append("cfx_time 的 cfxha 派生为 %d ≠ 62"

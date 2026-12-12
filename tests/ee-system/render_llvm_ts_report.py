@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""render_llvm_ts_report.py — build the m20-testcases-040 report from JSONs.
+"""render_llvm_ts_report.py — build the report from JSONs.
 
 Every number comes from the runtime JSON written by
 ``tests/ee-system/run_llvm_ts_system.py`` (and, for the A/B consistency rows,

@@ -63,7 +63,7 @@
 	@@ 两源同名 ⇒ 1
 	TEST_AR_ORRR        15, div.so, rd9, 0x0000000000000000, rd11, 0xFFFFFFFFFFFFCFC7, rd11, 0xFFFFFFFFFFFFCFC7, 0x0000000000000001
 
-	@@ ==== m20-testcases-011 追补：商余关系（a = q×b + r；r 符号 = 被除数符号）====
+	@@ ==== 追补：商余关系（a = q×b + r；r 符号 = 被除数符号）====
 	@@ a=-100、b=7：q=-14、r=-2；q×b+r = -98+(-2) = -100。
 	TEST_AR_DIVREM_REL  16, div.so, rem.so, 0xFFFFFFFFFFFFFF9C, 0x0000000000000007, 0xFFFFFFFFFFFFFFF2, 0xFFFFFFFFFFFFFFFE
 

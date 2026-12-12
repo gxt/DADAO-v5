@@ -1,5 +1,5 @@
 /*
- * mode_entry.lds — `tests/arch/umon/mode_entry.S` 的链接布局（`m16-chipyard-020`）。
+ * mode_entry.lds — `tests/arch/umon/mode_entry.S` 的链接布局。
  *
  * 与 019 的 `cfx02_regs.lds` 同一套地址：探针从 H 态 hmon SRAM 入口
  * `ENTRY = 0x0fff_0000_2000` 开始（`spec/Kaiwu`：mode SRAM `+0x2000`），

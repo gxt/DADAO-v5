@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/fuzz/shrink.py` 的自检 + 收缩验收演示（`m21-testcases-009`）。
+"""`tests/fuzz/shrink.py` 的自检 + 收缩验收演示。
 
 运行：``python3 tests/fuzz/test_shrink.py -v``
 

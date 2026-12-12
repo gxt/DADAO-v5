@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_cfx15.py — `tests/arch/hart/cfx15.S` 的独立判据
-（`m16-chipyard-021` 起，`m18-testcases-004` 改到 R3）。
+（改到 R3）。
 
 0.8.2（`spec/DADAO-12`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
 （每次进入整体覆盖，无 `frame_valid`）；`cg5 rc0`–`rc3` 是出口意图，异步返回与
@@ -167,7 +167,7 @@ def facts(root):
     if re.search(r"^\|\s*8\s*\|\s*2\s*\|[^\n]*读\s*0", spec, re.M):
         raise OracleError("spec: cg8 rc2 must not read 0")
     # rc0-rc5 are written by hardware only; a software write is ignored without
-    # an exception (m18-spec-008).
+    # an exception.
     for name, (_rc, _access, cell) in (
             (n, v) for n, v in rows.items() if v[0] <= 5):
         if "软件只读" not in cell and "软件写忽略" not in cell:
@@ -474,7 +474,7 @@ def expected(root, mode, syms):
             ("masked timer src_frame = capture buffer (0)", 0),
         ]
         rc14_mode = [
-            # m18-spec-009: rc14 is a run-mode upper bound.  rc14=0 while in
+            # rc14 is a run-mode upper bound. rc14=0 while in
             # supv (2) must NOT enter; pending and cg15 rc5 are kept.
             ("async rc14=0 from supv: pending kept (cg15 rc5)", src_bit),
             ("async rc14=0 from supv: src_frame kept (no overwrite)", src_bit),
@@ -560,7 +560,7 @@ def self_test(root, mode, syms):
 
 
 def self_test_slots(exp):
-    """控制流 + 逐槽变异 + 截断/多槽；`m20-testcases-025` 的跨切面 oracle 复用。"""
+    """控制流 + 逐槽变异 + 截断/多槽；跨切面 oracle 复用。"""
     # Numeric slots are materialised for the control run; predicates use the
     # values the probe is expected to observe.
     ctl = []

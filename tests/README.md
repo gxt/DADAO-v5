@@ -9,27 +9,27 @@
 
 ## 0. 四 scope 骨架（P1–P6 全部落地；`tests/scripts`/`tests/qemu`/`tools/integ` 已删）
 
-`Process-09` 的四分法骨架（P1，`TESTCASES-071t`）与六期迁移已**全部落地**：
+`Process-09` 的四分法骨架（P1）与六期迁移已**全部落地**：
 
-- **P2 inst**（`TESTCASES-072t`）：`tests/vectors/*` + 顶层
+- **P2 inst**：`tests/vectors/*` + 顶层
   `atomics/clmul/fma/minmax/roundint` 探针 → `tests/inst/<ext>/`；inst harness →
   `tools/testcases/{lib,inst}/`。
-- **P3 arch**（`TESTCASES-073t`）：`toolchain/tests/unit/llvm/codegen/m5` → `tests/arch/umon/`；
+- **P3 arch**：`toolchain/tests/unit/llvm/codegen/m5` → `tests/arch/umon/`；
   min-ROM 探针 `min_rom_probe_*` → `tools/testcases/arch/`；bootrom 三件 →
   `tests/shared/bootrom/`。
-- **P4 unit**（`TESTCASES-074t`）：`toolchain/tests/unit/llvm/{lit,codegen,ir-lli}`；picolibc 自测入口 →
+- **P4 unit**：`toolchain/tests/unit/llvm/{lit,codegen,ir-lli}`；picolibc 自测入口 →
   `toolchain/tests/unit/picolibc/`（仍只在 picolibc 构建下跑）；门控 `check-unit`。
-- **P5 tset**（`TESTCASES-075t`）：三个 user-mode 套件驱动 →
+- **P5 tset**：三个 user-mode 套件驱动 →
   `tools/testcases/tset/{libc-test,llvm-ts,embench}/`；Embench 套件独有 glue →
   `tests/tset/embench/`；门控 `check-tset-{libc,llvm,embench}-smoke`。
-- **P6 收口**（`TESTCASES-076t`）：删旧入口三目录与旧 Make 目标名；共享 glue →
+- **P6 收口**：删旧入口三目录与旧 Make 目标名；共享 glue →
   `tests/shared/{crt0,linker,runtime}/`；集成驱动 → `tools/testcases/{unit,tset}/` +
   `tools/infra/`；门控重写（L2/L3）+ `longrace` / `clean-tests` / `test-repro`。
-  原顶层 `e2e/` 于 P6 未动；`TESTCASES-084t` 已归 `toolchain/tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
+  原顶层 `e2e/` 于 P6 未动；该目录已归 `toolchain/tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
 - **执行环境资产（2026-11-17）**：按执行环境重新归口——Tiny 专属脚本/固件/lds →
-  `tests/ee-tiny/`（`m15-testcases-011`）；qemu-user / gem5 SE 的脚本、crt0、runtime、
-  lds → `tests/ee-user/`（`m15-testcases-012`）；Vast 的 step5 BootROM 固件与
-  `kaiwu-vast.lds` → `tests/ee-vast/`（`m15-testcases-013`，平铺不建子目录）。测试集目录（`tset/`、
+  `tests/ee-tiny/`；qemu-user / gem5 SE 的脚本、crt0、runtime、
+  lds → `tests/ee-user/`；Vast 的 step5 BootROM 固件与
+  `kaiwu-vast.lds` → `tests/ee-vast/`（平铺不建子目录）。测试集目录（`tset/`、
   `inst/`、`unit/`、`arch/`）不动。
 
 | scope | 测什么 | 执行环境字段 | 目录 |
@@ -40,7 +40,7 @@
 | `tset` | 外部套件在成品系统上跑：libc-test/llvm-ts/Embench | `platforms`：`user` | `tests/tset/` |
 
 > `tests/data/` **不是 scope**：只放被代码消费的入库数据（语义矩阵、长尾基线 summary、
-> 冻结的三平台报告），不成册、无 `*.yaml` 索引（`m15-infra-004`）。
+> 冻结的三平台报告），不成册、无 `*.yaml` 索引。
 
 - **`profiles` 语义**（2026-12-04 用户裁定，真源 = `contracts/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny
   裸机/内核（不得与 `user` 组合）；`vast` = Vast 裸机（无需内核）；`vast` + `user` = 在 Vast 上先起内核
@@ -74,12 +74,12 @@
 | `toolchain/tests/tset/libc-test/` | T | libc-test 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-libc-smoke` |
 | `toolchain/tests/tset/llvm-ts/` | T | llvm-test-suite 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-llvm-smoke` |
 | `tset/embench/` | T | Embench 套件说明 + 套件独有 glue（runtime/boardsupport/头） | `make check-tset-embench-smoke` |
-| `toolchain/tests/unit/llvm/e2e/lit/*.test` | U | 工具链端到端 smoke/FP/clmul/weak/CM（14）；`TESTCASES-084t` 由顶层 `e2e/` 归入 | `make check-lit` |
+| `toolchain/tests/unit/llvm/e2e/lit/*.test` | U | 工具链端到端 smoke/FP/clmul/weak/CM（14）；由顶层 `e2e/` 归入 | `make check-lit` |
 | `toolchain/tests/unit/llvm/e2e/*.c|*.s|*.lds` | U | 上述 `.test` 的源（9 个已无 runner，见 `INVENTORY`） | 经 `.test` |
-| `ee-tiny/` | S 载体 | Kaiwu-Tiny 执行环境资产（平铺，`m15-testcases-011`；`m15-testcases-015` 补齐）：5 个驱动（`run_inst_tiny.py` / `run_picolibc_tests_tiny.py` / `run_embench_tiny.py` / `run_ansibench_tiny.py` / `run_picolibc_clock_probe.py`）+ Tiny bootrom/lds/公共宏（`cfx_power_tiny/cfx_hmon_tiny.{S,lds}`、`crt0_tiny_freestanding.S`、`tests_freestanding_tiny.lds`） | `make build-bootrom`；`check-inst-asm` / `check-picolibc-tests` / `test-m6` |
-| `ee-user/` | T 执行环境 | qemu-user / gem5 SE 资产平铺（`m15-testcases-012`）：12 个脚本（三套件全量驱动 + 代表集 + gem5 SE 基线/池 + `tset_matrix_user`）与 `crt0_user.s`/`mem_runtime_user.ll`/`dyn_probe_user.c`/`dyn_user.lds` | `make check-tset-{libc,llvm,embench}-{smoke,full}`、`test-codegen`/`test-elf`/lit/e2e、`test-m6` |
-| `ee-vast/` | S 载体 | Vast 执行环境资产平铺（`m15-testcases-013`；`m15-testcases-015` 补 K1 boot 链）：step5 BootROM 固件 7 件（`power_vast/hmon_vast/smon_vast.{S,lds}` + `README.md`）+ `kernel_vast.lds` + K1 boot 链固件（`hmon_k0_vast`/`smon_k0_vast`/`probe_kernel_k0_vast` 的 `.S`/`.lds`） | `make build-bootrom` → `check-arch{,-smoke}`；`check-interface` / `run_parity`（vast）；`check-linux-k0{,-k1}` / `k0_boot_probe`（K1 链） |
-| `ee-system/` | S 执行环境 | qemu-system + DADAO Linux 资产（`m20-testcases-039`）：guest 监督器 `system_init.c` + 公共层 `system_lib.py` + 三套件驱动（`run_libc_test_system.py` / `run_embench_system.py` / `run_ansibench_linux.py`）；枚举与编译复用 `ee-user/`、`ee-tiny/` 驱动。`m20-testcases-040` 增补 llvm-test-suite 后端（`run_llvm_ts_system.py`）：import `ee-user/run_llvm_ts_user.py` 的枚举/RUN_OPTIONS/oracle，guest 捕获两通道 SHA-256 + md5，按 user-mode 实测耗时分 `default`/`night` | 手工 `run.sh`（不新增 make 门控）；报告见 `docs/TestReports/` |
+| `ee-tiny/` | S 载体 | Kaiwu-Tiny 执行环境资产（平铺；补齐）：5 个驱动（`run_inst_tiny.py` / `run_picolibc_tests_tiny.py` / `run_embench_tiny.py` / `run_ansibench_tiny.py` / `run_picolibc_clock_probe.py`）+ Tiny bootrom/lds/公共宏（`cfx_power_tiny/cfx_hmon_tiny.{S,lds}`、`crt0_tiny_freestanding.S`、`tests_freestanding_tiny.lds`） | `make build-bootrom`；`check-inst-asm` / `check-picolibc-tests` / `test-m6` |
+| `ee-user/` | T 执行环境 | qemu-user / gem5 SE 资产平铺：12 个脚本（三套件全量驱动 + 代表集 + gem5 SE 基线/池 + `tset_matrix_user`）与 `crt0_user.s`/`mem_runtime_user.ll`/`dyn_probe_user.c`/`dyn_user.lds` | `make check-tset-{libc,llvm,embench}-{smoke,full}`、`test-codegen`/`test-elf`/lit/e2e、`test-m6` |
+| `ee-vast/` | S 载体 | Vast 执行环境资产平铺（补 K1 boot 链）：step5 BootROM 固件 7 件（`power_vast/hmon_vast/smon_vast.{S,lds}` + `README.md`）+ `kernel_vast.lds` + K1 boot 链固件（`hmon_k0_vast`/`smon_k0_vast`/`probe_kernel_k0_vast` 的 `.S`/`.lds`） | `make build-bootrom` → `check-arch{,-smoke}`；`check-interface` / `run_parity`（vast）；`check-linux-k0{,-k1}` / `k0_boot_probe`（K1 链） |
+| `ee-system/` | S 执行环境 | qemu-system + DADAO Linux 资产：guest 监督器 `system_init.c` + 公共层 `system_lib.py` + 三套件驱动（`run_libc_test_system.py` / `run_embench_system.py` / `run_ansibench_linux.py`）；枚举与编译复用 `ee-user/`、`ee-tiny/` 驱动。增补 llvm-test-suite 后端（`run_llvm_ts_system.py`）：import `ee-user/run_llvm_ts_user.py` 的枚举/RUN_OPTIONS/oracle，guest 捕获两通道 SHA-256 + md5，按 user-mode 实测耗时分 `default`/`night` | 手工 `run.sh`（不新增 make 门控）；报告见 `docs/TestReports/` |
 | `case-ledger.tsv` | — | 逐条身份清单（1,962 行含表头；生成物） | `make check-case-ledger`（L1） |
 
 ---
@@ -118,7 +118,7 @@ make test-repro  SCOPE=unit               # 两次生产 + 构建产物逐字节
 （旧目标名 `check-qemu-{smoke,semantics}` / `test-semihost` / `check-{libc-test,llvm-ts,embench}-smoke`
 已在 P6 删除。）
 
-**L3 报告**（`TESTCASES-083t`）：`make check-full` 逐成员执行并写只读报告
+**L3 报告**：`make check-full` 逐成员执行并写只读报告
 `.dadao/tests/l3/<YYYYMMDDTHHMMSSZ>/`——`manifest.tsv`（`scope<TAB>suite<TAB>rc<TAB>log`，
 逐成员一行）、`meta.json`（command / 起止 UTC / commit / 工具链摘要）、`run.log`
 （汇总 + `[exit marker] rc=N`），与回归运行报告同格式（`tools/testcases/report_io.py`）。
@@ -165,11 +165,11 @@ make check-lit-full                 # 生成档全量（L3）
 
 > 四类 C/IR 探针目标 `check-{rnd,minmax,fma,clmul}-probe` **已全部退役**，仓库内无任何
 > 探针目录/驱动/oracle：
-> - `rnd`/`minmax`/`fma`：`m13-testcases-044`（能力由 `toolchain/tests/unit/llvm` 的 lit/e2e +
+> - `rnd`/`minmax`/`fma`：能力由 `toolchain/tests/unit/llvm` 的 lit/e2e +
 >   picolibc 承担，缺口已按抽样规则补进对应 `.S`）；
-> - `atomics`（五探针）：`m13-testcases-050`（用户裁定 A）——编译器语义层改由
+> - `atomics`（五探针）：用户裁定 A ——编译器语义层改由
 >   `toolchain/tests/unit/llvm/e2e/atomics_e2e.c`（`make check-lit`，QEMU 真跑）承担；争用/内存序记 GAP；
-> - `clmul`（C/IR 四文件 + 驱动/oracle）：`m15-testcases-008`——ISA 语义由
+> - `clmul`（C/IR 四文件 + 驱动/oracle）：ISA 语义由
 >   `inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（`check-inst-asm`）承担，编译器侧由
 >   `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/clmul.ll` + `toolchain/tests/unit/llvm/e2e/lit/clmul_builtin.test`
 >   （`make check-lit`）承担；**丢掉**的运行期覆盖：i128 composite、GHASH、CRC-32C
@@ -224,7 +224,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 **已知缺口**（详见 `INVENTORY`）：`fp` 66 个身份无向量（语义靠 lit + 4 个 probe）；`m1` 4 个 cfx 身份 deferred；`rev`/`bitcnt` 476 例不在门控。
 
-> `TESTCASES-072t` 只搬家/接线：向量、探针、harness 内容未改（生成器 `ctrl-jump/call/ret`、`ctrl-br`、`mem`、`isa`、`misc`、`bitcnt`、`rev` 的 `--check` 逐字节一致，由 `make check-generator-sync`（L2）与 `make check-rev-vectors`（L1）守护；`case-ledger` 仅路径前缀变化）。
+> 该轮只搬家/接线：向量、探针、harness 内容未改（生成器 `ctrl-jump/call/ret`、`ctrl-br`、`mem`、`isa`、`misc`、`bitcnt`、`rev` 的 `--check` 逐字节一致，由 `make check-generator-sync`（L2）与 `make check-rev-vectors`（L1）守护；`case-ledger` 仅路径前缀变化）。
 
 ---
 

@@ -1,12 +1,12 @@
 @@ tests_embench_crt0.S — minimal freestanding startup stub（Tiny embench；复制自 tests/ee-user/crt0_user.s）
 @@
-@@ Responsibilities (TESTCASES-091t; user ruling 2026-11-02):
+@@ Responsibilities (user ruling):
 @@   1. set SP = __stack_top (linker script / raw driver defines it);
 @@   2. clear BSS [__bss_start, __bss_end) itself -- loaders do NOT zero it;
 @@   2b. plant the single guard canary word at __guard_canary
 @@      (STACK_BASE = 0xffff_ff03_9000; STACK_BASE-8 is unmapped guard):
 @@      one store per case
-@@      (m19-testcases-018; the 4 KiB guard hole is NOT filled -- user
+@@ (the 4 KiB guard hole is NOT filled -- user
 @@      2026-12-04: 1024 extra accesses per case is unacceptable);
 @@   3. call @main; the returned value becomes the SYS_EXIT status;
 @@   4. read the canary once; a change means stack underflow or a heap
@@ -101,7 +101,7 @@ guard_check_done:
 	set.zw	rd16, wp0, 0x0018
 .ifdef	DADAO_SEMIHOST_TOHOST
 	SEMI_TOHOST
-	@@ M19 多放核（m19-chipyard-025 / spec §5.5）：EXIT_BLOCK 与控制台已在
+	@@ M19 多放核（spec §5.5）：EXIT_BLOCK 与控制台已在
 	@@ SYS_EXIT 请求内落定、宿主已应答（客户端返回前清 fromhost）⇒ 回放核
 	@@ 轮询等待下一例，不再永久停机。经复位向量重入 power stub（表只读，
 	@@ 重新校验无副作用），rb3 = POWER_REARM_MAGIC 让 power 走「撤销边沿」段。

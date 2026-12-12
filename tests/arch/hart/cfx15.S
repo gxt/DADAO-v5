@@ -1,6 +1,6 @@
-@@ cfx15.S — `cfx_hart`（cfxha 15）RTL 探针（`m16-chipyard-021` 起，`m18-testcases-004` 改到 R3，
-@@ `m18-testcases-005` 改到 `DADAO-12` 0.8.1-rc；
-@@ `m20-testcases-027` 迁到 `DADAO-12` 0.8.2）
+@@ cfx15.S — `cfx_hart`（cfxha 15）RTL 探针（改到 R3，
+@@ 改到 `DADAO-12` 0.8.1-rc；
+@@ 迁到 `DADAO-12` 0.8.2）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
 @@ `spec/DADAO-12` 的 cfx_hart（**`cg15` 入口记录/捕获缓冲；`cg5 rc0`–`rc3` 出口意图**）：
@@ -54,7 +54,7 @@
 @@ rb20 = hmon SRAM 基址（仅 H 的寄存器面探针使用）。
 @@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx15、无 U/S 模式）。
 @@
-@@ 板级复用（`m22-testcases-005`）：`--defsym TBOARD=1` 把收尾换成板上形态
+@@ 板级复用：`--defsym TBOARD=1` 把收尾换成板上形态
 @@ （写 `EXIT_BLOCK` 后自锁），槽体/异步进入-ack-escape 流程与仿真同一份；
 @@ 签名由探针直接写 `SIG_BUF`，宿主在 `board_cfx_run.py` 里用同一 oracle
 @@ 复核后再与仿真归一化签名逐字节比较。
@@ -160,7 +160,7 @@ __spin_\@:
 	br.nz	{\rd}?, [rb0, __spin_\@]
 .endm
 
-@@ 板级收尾（`m22-testcases-005`，`board_cfx_run.py` 复用同一槽体）：提交
+@@ 板级收尾（`board_cfx_run.py` 复用同一槽体）：提交
 @@ `EXIT_BLOCK` 后自锁；Vast FPGA 路径没有 semihosting，签名已在 `SIG_BUF`。
 .macro BOARD_EXIT code
 	set.rb	rb16, EXITB
@@ -386,7 +386,7 @@ h_body:
 	WCFX_IMM   cfx_hart, cg15, rc14, 3
 	cfx2rd	cfx_hart, cg15, rc14, rd5
 	REC	rd5
-	@@ H 体在 hypv 下取异步进入，须把运行模式上限抬到 hypv（m18-spec-009：
+	@@ H 体在 hypv 下取异步进入，须把运行模式上限抬到 hypv（
 	@@ 当前模式 ≤ cg15 rc14 才进入）；handler 首帧读出 rc14 后恢复 2，
 	@@ 后续阶段在 supv 下按默认上限进入。写后读回 3。
 	WCFX_IMM   cfx_hart, cg15, rc14, 3
@@ -777,7 +777,7 @@ jump_fail:
 
 .if TMODE == 3
 @@ ---------------------------------------------------------------------------
-@@ 异步进入的运行模式上限 = `cg15 rc14`（`m18-spec-006/009`）
+@@ 异步进入的运行模式上限 = `cg15 rc14`（009`）
 @@ 在 supv 下：rc14=0（低于当前模式）⇒ **不进入**，pending 与 `cg15 rc5`
 @@ 保留；把 rc14 抬到 2 后同一边界进入 supv（prev 证明），再重复一次。
 @@ timer 到期落在 BURN 内，本组不判投递边界地址。

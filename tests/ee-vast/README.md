@@ -1,6 +1,6 @@
-# step5 BootROM firmware (m20; flat layout m22-testcases-001)
+# step5 BootROM firmware (m20；flat layout)
 
-> `m23-firmware-001` moved the step5 `power`/`hmon`/`smon` firmware sources and
+> moved the step5 `power`/`hmon`/`smon` firmware sources and
 > link scripts to `firmware/vast/`; the K1-only `*_k0_vast` carriers and the
 > board probes below stay here as execution-environment assets.
 
@@ -11,7 +11,7 @@ is the image start (offset 0).  The step5 **test** path does not enter `smon`
 (`power → hmon → smon → kernel`, `sim/tools/qemu/k0_boot_probe.py`) does
 (`spec/Kaiwu`).
 
-m22-testcases-001 removed the段表（index table）.  The image is a plain
+ removed the段表（index table）. The image is a plain
 concatenation of **flat segments** (spec/Kaiwu §6.1):
 
 ```text
@@ -55,9 +55,9 @@ These are absolute-address payloads loaded by `tests/unit/host/board_cfx_run.py`
 at `hmon + 0x2000`; physical memory is only reachable through the PTW, so any
 PA the probe needs is seeded with the `cfx_pmem` DMA before `ptw_enable = 1`.
 
-- `ddr_vast.S` + `check_ddr_vast.py` (`arch-ddr-001`, `m22-fpga-002`) — DDR3/MIG
+- `ddr_vast.S` + `check_ddr_vast.py` (`arch-ddr-001`) — DDR3/MIG
   pattern checks and `cfx_pmem` DMA in both directions.
-- `ptw_vast.S` + `check_ptw_vast.py` (`arch-ptw-vast-001`, `m22-testcases-006`)
+- `ptw_vast.S` + `check_ptw_vast.py` (`arch-ptw-vast-001`)
   — cfx4: page-table DMA seed, PTBR, TLB miss/fill/hit, VA→PA, A/D writeback,
   `PTWFAULT`, `ptw_enable = 0` ⇒ `CFXMEM`, PTBR alignment.  PTE reads/edits go
   through the identity-superpage VA alias (the PTW shares the cache port, so a

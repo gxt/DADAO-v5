@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""trap-mode 批跑驱动（`m21-testcases-012`）：异常定向触发的 IDL↔QEMU 差分 +
+"""trap-mode 批跑驱动：异常定向触发的 IDL↔QEMU 差分 +
 覆盖报表。
 
 一条 trap 例 = 固定布局镜像（`layout.py`）+ 随机安全填充（`manifest.py`）+

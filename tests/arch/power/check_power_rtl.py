@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """`tests/arch/power/check_power_rtl.py` — cfx_power 用例的 **RTL（chipyard
-`WumingVastConfig`）承载**（`m16-testcases-016`，按需跑）。
+`WumingVastConfig`）承载**（按需跑）。
 
 为什么不在 `run_arch.py` 里：`common/platform.py` 的 chipyard 后端仍是
-**fail-closed**（RTL 后端接入由 `m16-chipyard-018`/`check-arch-vast` 承担）；
+**fail-closed**（RTL 后端接入由 `check-arch-vast` 承担）；
 本文件是同一用例的**按需第三方证据**：探针由 `gen_power_rtl.py` 从
 `power_vast.py` 的**同一张探针表**生成，签名流与 QEMU/gem5 逐槽同源比对。
 
@@ -11,7 +11,7 @@ RTL 侧的差异（`gen_power_rtl.py` 文件头）：故障走固件 hmon
 （hmon 数据页 `+0x00` / `+0x18`，`HMON_FRAME_*`），测试体固定交付为
 `cfx_power`（cfx63）/hypv（无 U/S 进入链）⇒ `arch-power-001` 只跑一次。
 
-`--write-side`（`m16-chipyard-031`）跑 `cfx_power ctrl` 的写侧：写 0 被接受 +
+`--write-side`跑 `cfx_power ctrl` 的写侧：写 0 被接受 +
 读 ⇒ `CFXREG`，以及 bit0/1/2 ⇒ 结束仿真（复位 = 结束 + harness 重启）。
 
 用法：
@@ -215,7 +215,7 @@ def selfcheck() -> int:
         if "__EXIT\t126" not in text:
             problems.append("%s: 缺 fail-closed 退出（__EXIT 126）" % case_id)
 
-        # 板级载荷（`m22-testcases-002`）：同一槽表、**无 semihosting** 的收尾
+        # 板级载荷：同一槽表、**无 semihosting** 的收尾
         # （写 EXIT_BLOCK 后自锁）；semihost 变体只用于上板前仿真预演。
         board = gen.render_board(case_id)
         if board.count("__REC") != len(table):
@@ -233,7 +233,7 @@ def selfcheck() -> int:
             print("  PASS  %s: 板级载荷 %d 槽（EXIT_BLOCK 收尾，无 semihosting）"
                   % (case_id, len(table)))
 
-    # 写侧探针（`m16-chipyard-031`）：写 0 两槽 / 每个动作一槽，目标固定
+    # 写侧探针：写 0 两槽 / 每个动作一槽，目标固定
     # `cfx_power cg8 rc1`，且都带 fail-closed 的 `__EXIT 126`。
     target = "cfx_power, cg8, rc1"
     write0 = gen.render_write0()
@@ -405,7 +405,7 @@ def run_case(case_id: str, sim: Path, work: Path, timeout: int,
 
 def run_write_probes(sim: Path, work: Path, timeout: int,
                      bin_dir: Path = None) -> int:
-    """`cfx_power ctrl` 写侧探针（`m16-chipyard-031`）。
+    """`cfx_power ctrl` 写侧探针。
 
     1. `write0`：写 0 被接受（原因槽 = 0）+ 读同一寄存器 ⇒ `CFXREG`（两槽，
        与 QEMU/gem5 的 `power_ctrl_write0_ok` 槽同场景）；
@@ -422,7 +422,7 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
     power = carrier.cfx_codes()["power"]
     problems = []
     print("=" * 72)
-    print("check_power_rtl --write-side（cfx_power ctrl 写侧；m16-chipyard-031）")
+    print("check_power_rtl --write-side（cfx_power ctrl 写侧）")
     print("=" * 72)
     if not sim.is_file():
         raise SetupError("缺 RTL 仿真器: %s（--sim 或 chipyard Vast 构建）" % sim)
@@ -522,7 +522,7 @@ def main(argv=None) -> int:
                     help="跑未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63）")
     ap.add_argument("--write-side", action="store_true",
                     help="跑 cfx_power ctrl 写侧探针（写 0 接受 + bit0/1/2 "
-                         "结束仿真；m16-chipyard-031）")
+                         "结束仿真）")
     ap.add_argument("--selfcheck", action="store_true")
     # `run_arch --platforms chipyard` 的 driver 承载固定传 `--signature-out`，
     # 多模式用例再传 `--mode`（`tests/arch/common/platform.py:210/224`）。本载体

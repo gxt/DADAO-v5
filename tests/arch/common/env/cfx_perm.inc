@@ -1,4 +1,4 @@
-@@ tests/arch/common/env/cfx_perm.inc — cfx 访问权限准备 / 收窄（m16-testcases-017）
+@@ tests/arch/common/env/cfx_perm.inc — cfx 访问权限准备 / 收窄
 @@
 @@ 由 `common/env-{hmon,smon,umon}/env.S` 各自 `.include` 一次；驱动给 llvm-mc 传
 @@ `-I tests/arch/common/env`（llvm-mc **不搜索源文件所在目录**）。
@@ -33,7 +33,7 @@
 @@ 交付契约（驱动侧）：声明了 cfx<N> ⇒ `--defsym ENV_CFX_ACCESS_<N>=1`。
 
 	@@ 打开时清哪些源位：缺省只清 cfx_hmon(3)。`ENV_PERM_ALLOW` 可由驱动覆写
-	@@ （`m16-testcases-019`：cfx4 载体的同步故障处理程序在**当前模式监视器**
+	@@ （cfx4 载体的同步故障处理程序在**当前模式监视器**
 	@@ 名下运行 ⇒ 它对声明的 cfx 的访问源是 cfx_smon(2)/cfx_umon(0)，也要允许）。
 	.ifndef	ENV_PERM_ALLOW
 	.equ	ENV_PERM_ALLOW, 0xFFFFFFFFFFFFFFF7	@@ 打开：只清源 cfx（cfx_hmon）位
@@ -124,7 +124,7 @@ __perm_ok_\@:
 	.endif
 	@@ 固定 40 B/cfx（rc0–rc3 @0/8/16/24、deleg @32、8 B 余量）：`deleg` 分支
 	@@ 也走同一步长 —— 否则下一 cfx 的 rc0 会覆盖上一 cfx 的 deleg 原值
-	@@ （`m16-chipyard-023` 用两个声明 cfx 时实测：cfx_hart 的 deleg 槽被
+	@@ （用两个声明 cfx 时实测：cfx_hart 的 deleg 槽被
 	@@ cfx_time 的 supv_cfxtrap 原值 0x…F7 覆盖，还原回读判红）。
 	add.si	rb7, 8
 	add.si	rb7, 32
@@ -248,7 +248,7 @@ __perm_ok_\@:
 @@
 @@ `ENV_PERM_SKIP_NARROW_<ha>`：目标平台**未实现**该 cfx 时由驱动传入 —— 未实现
 @@ cfx 的任一访问本身已 `CFXREG`（fail-closed），再写它的掩码只会让准备段自己
-@@ 吃到 `CFXREG`（m16-chipyard-023：gem5 的 `kCfxhaMap` 无 cfx5）。
+@@ 吃到 `CFXREG`（gem5 的 `kCfxhaMap` 无 cfx5）。
 .macro	ENV_PERM_NARROW_ALL row
 	set.rb	rb7, ENV_PERM_NARROW_SAVE
 	.ifndef	ENV_CFX_ACCESS_0

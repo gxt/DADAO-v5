@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/cache/check_cache.py` — cfx5（`cfx_cache`）QEMU/gem5 驱动
-（`m16-testcases-009`）。
+"""`tests/arch/cache/check_cache.py` — cfx5（`cfx_cache`）QEMU/gem5 驱动。
 
 四条 case 共用本驱动，与 RTL 承载（`check_cache_rtl.py`）共用**同一份**槽序与
 期望（`tests/arch/cache/cache_oracle.py`）：
@@ -14,7 +13,7 @@
 
 ## 载体
 
-Env 机制（`m16-testcases-015`/`017`）：运行模式由
+Env 机制：运行模式由
 `tests/arch/common/env-{hmon,smon,umon}/env.S` 负责（进入模式、栈、异常向量、
 签名输出、退出），body 只写「测什么」（`cache.body.S`，汇编期 `CACHE_CASE`
 选 case）。镜像布局与 `.envperm` 权限准备段的构造同
@@ -29,7 +28,7 @@ Env 机制（`m16-testcases-015`/`017`）：运行模式由
      值）；长度不符、任一槽不等 ⇒ 非零。
 
 I 侧「`clean` 是 no-op」在三方逐槽里不可判：QEMU 的写回会经 RAM 写自动使 TB
-失效（`m16-qemu-003` 新发现①），因此「D clean 后未发 I 命令仍取到新码」在
+失效（新发现①），因此「D clean 后未发 I 命令仍取到新码」在
 QEMU 上恒成立。该点的独立判据由 RTL 承载的缓存日志承担（`icache` 不得出现
 `op=clean` 命令、`flush` 后必须重缺失），`check_cache_rtl.py` 与
 `expected-divergences.yaml` 的登记。
@@ -162,7 +161,7 @@ def assemble_env(mode, tools, work, octas=None):
     if mode == "umon":
         # 改过 L1[0] 的 U 位后必须失效 TLB（DADAO-12）：env 进入时已在
         # hypv 按旧 HSJU=0xC 填过该超页条目，否则 user 首取指命中旧条目
-        # ⇒ PTWFAULT（m20-testcases-032）。
+        # ⇒ PTWFAULT。
         cmd += ["--defsym", "ENV_UENTRY=%#x" % UBODY,
                 "--defsym", "ENV_UTAIL=%#x" % sram.U_BODY_TAIL,
                 "--defsym", "ENV_UPAGE_PTE_PA=%#x" % 0,

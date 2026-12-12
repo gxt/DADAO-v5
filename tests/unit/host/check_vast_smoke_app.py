@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_vast_smoke_app -- offline check of the m22-fpga-001 smoke payload.
+"""check_vast_smoke_app -- offline check of the smoke payload.
 
 Builds `tests/unit/host/vast_smoke_app.S`, then:
 
@@ -78,7 +78,7 @@ def main() -> int:
     ap.add_argument("--work", default=None)
     args = ap.parse_args()
     work = Path(args.work) if args.work else Path(
-        f"/tmp/opencode/m22-fpga-001/vast-smoke-{__import__('os').getpid()}")
+        f"/tmp/opencode/vast-smoke-{__import__('os').getpid()}")
     work.mkdir(parents=True, exist_ok=True)
 
     built = build(Path(args.llvm_mc), Path(args.ld), Path(args.objcopy), work)

@@ -1,4 +1,4 @@
-@@ tests/arch/cache/cache_rtl.S — cfx5（`cfx_cache`）RTL 承载（`m16-testcases-009`）
+@@ tests/arch/cache/cache_rtl.S — cfx5（`cfx_cache`）RTL 承载
 @@
 @@ 与 QEMU/gem5 的 body（`cache.body.S`）**同一组槽序与期望**
 @@ （`cache_oracle.py`）：寄存器面、D 侧单行/范围/all、I 侧取指重取、使能门控、

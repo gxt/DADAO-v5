@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`tests/arch/common/signature.py` — arch scope 的签名流薄壳。
 
-**真源只有一份**：`tests/shared/signature.py`（`m16-testcases-005` 迁入）。
+**真源只有一份**：`tests/shared/signature.py`（迁入）。
 本文件不复制解析/比对实现，只做三件事：
   1. 按文件路径加载真源并重导出 `parse` / `compare` / `unwritten` / `Emitter`
      及槽宽常量（`SLOT` / `UNWRITTEN` / `MAX_SLOTS`）；
@@ -21,8 +21,7 @@ from pathlib import Path
 _SHARED = Path(__file__).resolve().parents[2] / "shared" / "signature.py"
 if not _SHARED.is_file():
     raise ImportError(
-        "tests/arch/common/signature.py: 缺件 %s（签名机制真源；"
-        "m16-testcases-005 应先落地）" % _SHARED)
+        "tests/arch/common/signature.py: 缺件 %s（签名机制真源）" % _SHARED)
 
 _spec = importlib.util.spec_from_file_location("_dadao_shared_signature", _SHARED)
 if _spec is None or _spec.loader is None:  # pragma: no cover - 环境异常

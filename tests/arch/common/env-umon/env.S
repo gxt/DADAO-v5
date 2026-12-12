@@ -1,6 +1,6 @@
-@@ tests/arch/common/env-umon/env.S — umon（user）运行模式环境（m16-testcases-015/017）
+@@ tests/arch/common/env-umon/env.S — umon（user）运行模式环境
 @@
-@@ 进入：镜像由 step5 BootROM 的 hmon 阶段**直接跳转**交付（m16-testcases-017），
+@@ 进入：镜像由 step5 BootROM 的 hmon 阶段**直接跳转**交付，
 @@ 故环境在 ENTRY 处就以 **cfx_hmon（源 cfx = 3）**、hypv 运行。
 @@
 @@ 页权限（为什么本环境要改页表）：step5 BootROM 的 hmon 阶段建立的页表
@@ -24,7 +24,7 @@
 @@ `CFXPERM`）。`cg_reg_deleg` 只约束 supv，且 user 下访问 cg3 按寄存器组合规则
 @@ 报 `CFXREG` ⇒ `<deleg>` 传 0（不产码）。
 @@
-@@ 故障处理程序取指（`m20-testcases-044`）：body/故障处理程序住在 cfx_hmon
+@@ 故障处理程序取指：body/故障处理程序住在 cfx_hmon
 @@ SRAM 时（ptw 载体两者都在；其它载体至少有 env 的 fail-closed 处理程序），
 @@ 同步异常进入 cfx_umon 后当前 cfx 变 0，取指/读常量要按 cfx_hmon 的
 @@ user/hypv 行判权 ⇒ 降模式前按模式清源 cfx 位（`_start` 的
@@ -67,7 +67,7 @@
 	.endif
 	.equ	ENV_UPAGE_PTE, 0xF00000000000FFEF
 	@@ L1[0] 的 U 位写进哪张表：缺省 PA 0（step5 固件 PTBR=0 的表）；
-	@@ 表在别处时由驱动传（`m16-testcases-019`：cfx4 载体的 L1 在 0x3ff0_0000）。
+	@@ 表在别处时由驱动传（cfx4 载体的 L1 在 0x3ff0_0000）。
 	.ifndef	ENV_UPAGE_PTE_PA
 	.equ	ENV_UPAGE_PTE_PA, 0x0
 	.endif
@@ -123,7 +123,7 @@ _start:
 	@@ 改过页表项 ⇒ 丢掉旧转换：hypv 阶段的访存可能已经按旧 HSJU（0xC）填过该页
 	@@ 的条目，user 下命中会按条目里的 HSJU 判 ⇒ `[32] NUPERM`。缺省不做（本环境
 	@@ 的原始假设是「user 之前没人访问过该页」）；镜像在 hypv 阶段访问过该超页
-	@@ 时由驱动传 `ENV_TLB_INVALIDATE=1`（`m16-testcases-019` 的 cfx4 载体）。
+	@@ 时由驱动传 `ENV_TLB_INVALIDATE=1`（cfx4 载体）。
 	.ifdef	ENV_TLB_INVALIDATE
 	set.rd	rd6, 2			@@ op=invalid、scope=all、ASID_ANY=1
 	cfx2rc	cfx_ptw, cg12, rc0, rd6
@@ -131,7 +131,7 @@ _start:
 
 	@@ 把 body + .envtail 拷进 U 页（源 = 紧随 env 之后的镜像区间）。
 	@@ `ENV_COPY_OCTAS = 0` 表示 body 已在 U 可达处（cfx4 载体的 body 在 ROM，
-	@@ `m16-testcases-019`）⇒ 跳过拷贝（原循环是 do-while，0 会下溢成死循环）。
+	@@ ⇒ 跳过拷贝（原循环是 do-while，0 会下溢成死循环）。
 	set.rb	rb4, ENV_BODY_SRC
 	set.rb	rb5, ENV_UCOPY
 	set.rd	rd6, ENV_COPY_OCTAS

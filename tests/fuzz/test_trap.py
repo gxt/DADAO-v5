@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""trap-mode 生成/口径的自检（`m21-testcases-012`）。
+"""trap-mode 生成/口径的自检。
 
 运行：``python3 tests/fuzz/test_trap.py -v``
 

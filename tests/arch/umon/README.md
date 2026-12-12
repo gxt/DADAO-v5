@@ -6,8 +6,8 @@ directories (LLVM IR `*.ll` linked to an executable) these vectors exercise the
 *system* instructions (`trap`, `escape`, `cfx2rd`, `cfx2rc`) and semihosting,
 which have no high-level IR form.
 
-> `TESTCASES-073t`（2026-10-27）从工具链层 `toolchain/tests/unit/llvm/codegen/m5/` 迁入（P3 arch 迁移）；
-> 迁入后曾在该位置保留**符号链接**占位（已由 `TESTCASES-076t` 删除）。
+> 从工具链层 `toolchain/tests/unit/llvm/codegen/m5/` 迁入（P3 arch 迁移）；
+> 迁入后曾在该位置保留**符号链接**占位（已由删除）。
 > cfx 归属：Vast only。power → hmon（页表/PTW）→ 测试本体在 **hypv** 运行（用户 2026-11-02 裁定）。Tiny 不跑 arch。
 
 ## Pipeline
@@ -50,7 +50,7 @@ python3 tools/testcases/arch/run_m5_e2e.py --inject   # counter-example self-tes
 The full vector ↔ capability ↔ expected-value table and the exact qemu command
 line are in `toolchain/tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
 
-## `cfx02_regs` — cfx0/cfx2 寄存器面 RTL 探针（`m16-chipyard-019`）
+## `cfx02_regs` — cfx0/cfx2 寄存器面 RTL 探针
 
 `cfx02_regs.S` / `cfx02_regs.lds` / `check_cfx02_regs.py` 是 **Kaiwu-Vast RTL
 （chipyard `WumingVastConfig`）** 的寄存器面探针：cfx0（umon）与 cfx2（smon）的
@@ -59,7 +59,7 @@ line are in `toolchain/tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
 `.tao/contracts/contract-see.md` 派生，模板与 `cache/cfx5_regs.*` 相同。
 
 **运行模式（显式排除 smon/umon）**：本探针当前只跑 **hmon（hypv）**。原因：
-chipyard 的 BootROM 链以 `cfx_power`（cfx63）运行测试体，`m16-chipyard-020` 的
+chipyard 的 BootROM 链以 `cfx_power`（cfx63）运行测试体， 的
 U/S 模式进入路由（以及打开 `cfx0`/`cfx2` 的 `<mode>_cfx*` 掩码的环境准备）尚未
 合入；`smon`（supv）/`umon`（user）在本 RTL 上不可进入，故不声明这两个模式。
 020 合入后须用 `tests/arch/common/env-{smon,umon}` 的三模式载体补跑。
@@ -73,7 +73,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
 且探针依赖 chipyard 的 `+loadmem`/hmon 返回槽固件；若登记会让 qemu/gem5 后端
 产生不可执行的 case。运行方式见任务书的运行期证据脚本。
 
-## `mode_entry` — U/S/H 模式进入路由 RTL 探针（`m16-chipyard-020`）
+## `mode_entry` — U/S/H 模式进入路由 RTL 探针
 
 `mode_entry.S` / `mode_entry.lds` / `check_mode_entry.py` 是 **Kaiwu-Vast RTL
 （chipyard `WumingVastConfig`）** 的运行模式进入主控制流探针（`DADAO-12`）：
@@ -87,7 +87,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
   `cg_reg_deleg`，拒绝 ⇒ `CFXPERM` + `[39] NCFXPERM`；
 - **异步不在本探针**：起异步统一投 `cfx_hart`（位图 = 源 cfxha、
   掩码在当前运行模式 monitor 的 `cg8 rc1`），由 `tests/arch/hart/cfx15.S` 按
-  H/S/U 三模式覆盖（`m16-chipyard-024`）；020 的 monitor-first 异步段已删除，
+  H/S/U 三模式覆盖；020 的 monitor-first 异步段已删除，
   `DIV-10` 条目随之删除。
 
 **一份 case、三个镜像**：`--defsym TMODE={0,2,3}` 在链接期选择 umon/smon/hmon，

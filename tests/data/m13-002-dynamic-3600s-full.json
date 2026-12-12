@@ -1,10 +1,10 @@
 {
-  "task": "m13-testcases-001",
+  "task": "longtail-3600s",
   "generated_utc": "2026-11-09T19:41:41Z",
   "link_mode": "dynamic",
-  "scope": "dynamic long-tail: the cases that timed out at the TESTCASES-104t dynamic baseline (timeout_inventory.<suite>.cases), re-run with the per-case budget below on gem5 SE and qemu-user; times measured by the tset drivers' own run_seconds",
+  "scope": "dynamic long-tail: the cases that timed out at the dynamic baseline (timeout_inventory.<suite>.cases), re-run with the per-case budget below on gem5 SE and qemu-user; times measured by the tset drivers' own run_seconds",
   "selection": {
-    "source": "TESTCASES-104t-dynamic-summary.json",
+    "source": "dynamic baseline summary",
     "field": "timeout_inventory.<suite>.cases[].case",
     "total": 93,
     "by_suite": {

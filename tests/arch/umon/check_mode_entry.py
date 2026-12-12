@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_mode_entry.py — `tests/arch/umon/mode_entry.S` 的独立判据（m16-chipyard-020）。
+"""check_mode_entry.py — `tests/arch/umon/mode_entry.S` 的独立判据。
 
 判据（期望值）全部**现场**从规范/合约派生，不从 RTL 或被测镜像反推：
 

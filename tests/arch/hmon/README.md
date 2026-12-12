@@ -1,6 +1,6 @@
 # tests/arch/hmon — `cfx3`（cfx_hmon）arch 用例
 
-`m22-testcases-003` 新增。只测 **Kaiwu-Vast**（arch scope 固定），运行模式只
+ 新增。只测 **Kaiwu-Vast**（arch scope 固定），运行模式只
 `hmon`（hypv；排除原因见 `../modes.yaml`）。
 
 | case | 槽数 | 内容 | 载体 |

@@ -3,7 +3,7 @@
 @@ Linked at HMON_BASE (0x0fff_0000_0000, 64 KiB) and entered by
 @@ `trap cfx_hmon, 0x30001` from the reused step5 power stage.
 @@
-@@ K1 differs from the step5 hmon on purpose (task m14-qemu-001):
+@@ K1 differs from the step5 hmon on purpose:
 @@   * it does NOT build a page table and does NOT write PA 0 — the first page
 @@     table belongs to smon alone (`PTBR = 0` is smon's write);
 @@   * it does NOT touch the boot info page — the host loader writes it and
@@ -96,7 +96,7 @@ hmon_copy_smon:
 	cfx2rc	cfx_smon, cg3, rc14, rd6		@@ hypv_switch_run_mode（原 rc8）
 
 	@@ --- 5. hand every cfx's supv permissions to smon (hmon itself excluded) ---
-	@@ User ruling 2026-11-17 (m14-testcases-006): hmon hands *every* cfx
+	@@ Rule: hmon hands *every* cfx
 	@@ over to smon, except hmon itself.  smon runs in supv with cfxcode 2,
 	@@ so for a target cfx C != cfx_hmon the firmware opens all four
 	@@ synchronous source masks of C's supv row (DADAO-12):
@@ -163,7 +163,7 @@ hmon_copy_smon:
 	@@ no supv row can be configured.  Linux keeps only the UART32/33
 	@@ constants (`asm/uart.h`) and does not touch cfx_uart at boot.
 	@@ cfx_hmon (3) is excluded on purpose (see above), and so is the jail
-	@@ monitor (cfx1): m18-qemu-007 removed that monitor, so opening its row
+	@@ monitor (cfx1): removed that monitor, so opening its row
 	@@ would only hand the kernel a source that can never be entered.  A
 	@@ platform that implements more must extend this list.
 	.ifndef	OPEN_SUPV_ALL
@@ -171,7 +171,7 @@ hmon_copy_smon:
 	.endif
 	.if OPEN_SUPV_ALL
 	OPEN_SUPV_REGS cfx_umon
-	@@ K2 (m14-linux-007): the kernel reads cfx_time (freq/value) and programs
+	@@ K2: the kernel reads cfx_time (freq/value) and programs
 	@@ the cfx_hart timer (cmp/ctrl).  K2_TIME_PERM=0 closes exactly these two
 	@@ so the K2 gate can show the same firmware-sourced permission.
 	.ifndef	K2_TIME_PERM
@@ -181,7 +181,7 @@ hmon_copy_smon:
 	OPEN_SUPV_REGS cfx_hart
 	OPEN_SUPV_REGS cfx_time
 	.endif
-	@@ M23 (m23-testcases-003): the kernel's block driver (m23-linux-001) reads
+	@@ M23: the kernel's block driver reads
 	@@ cfx_blk (`spec/DADAO-12 §4.12`); hand its supv row to smon as well.
 	OPEN_SUPV_REGS cfx_blk
 	OPEN_SUPV_REGS cfx_power

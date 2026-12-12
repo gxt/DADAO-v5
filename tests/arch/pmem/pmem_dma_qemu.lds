@@ -1,6 +1,5 @@
 /*
  * pmem_dma_qemu.lds — `pmem_dma.S` 的 QEMU/gem5（kaiwu-vast）链接布局
- * （`m16-testcases-014`）。
  *
  * QEMU `-kernel` 的 flat bin 从 `ENTRY = 0x0010_0000` 装入 PA RAM；同一份
  * `pmem_dma.S` 用 `--defsym ENTRY/SIG_BUF/EXITB` 覆盖 RTL 的 SRAM 地址：

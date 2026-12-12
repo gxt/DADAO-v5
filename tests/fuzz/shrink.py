@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`swym 0` 槽替换 + 标准 delta-debugging 收缩（`m21-testcases-009`）。
+"""`swym 0` 槽替换 + 标准 delta-debugging 收缩。
 
 收缩语义（调研 §5.2）：把第 *i* 条指令**替换为 `swym 0`**（不是删除）——
 所有后续槽地址不变、绝对数据地址不变、分支相对位移不变，因此无需重链接。

@@ -1,4 +1,4 @@
-@@ tests/shared/asm/signature.inc — 签名流（signature）机制（m16-testcases-002）
+@@ tests/shared/asm/signature.inc — 签名流（signature）机制
 @@
 @@ 用途：把测试的**观测点实际值**写成一段固定宽度（8 字节/槽）的大端字节流，收尾时
 @@ 整段输出给 host；host 侧用 `tools/testcases/lib/signature.py` 解析、按槽比对。
@@ -20,10 +20,10 @@
 @@ 收尾输出两条路（`SIG_DUMP` 优先块写、失败回退）：
 @@   1. `SYS_WRITE`（handle 1）一次块写整段——参数块 `{1, buf, 8*n}`；
 @@   2. 返回 `rd8`（未写字节数）非 0 ⇒ `SYS_WRITEC` 逐字节回退（既有镜像行为不变）。
-@@      **句柄语义**：chipyard 预置 handle 1；QEMU（`m20-qemu-005` 起）把**未打开**的 handle 1/2
+@@ **句柄语义**：chipyard 预置 handle 1；QEMU把**未打开**的 handle 1/2
 @@      直接映射 semihosting console；gem5 仍只在宿主先 `SYS_OPEN(":tt", w)` 后有效，未打开
 @@      时返回「未写」⇒ 自动回退。回退与块写 host 收到的字节流一致。
-@@      `SIG_DUMP_CHARS` 只是本文件的逐字节回退（不再有直接调用点；`m20-chipyard-020`
+@@ `SIG_DUMP_CHARS` 只是本文件的逐字节回退（不再有直接调用点；
 @@      起 inst/arch 收尾一律先走 `SIG_DUMP` 一次块写）。
 
 	.equ	SIG_SLOT,      8
@@ -60,7 +60,7 @@
 .endm
 
 @@ 逐字节输出 `count` 个槽（SYS_WRITEC；`contract-semihosting`）。
-@@   只作 `SIG_DUMP` 的块写失败回退（`m20-chipyard-020` 起无直接调用点）。
+@@ 只作 `SIG_DUMP` 的块写失败回退（无直接调用点）。
 @@   `count == 0` 直接不产码：循环是 do-while（先发一字节再减一），零长进循环会
 @@   把 `rd17` 减成负数并永久循环 ⇒ 在宏内判掉（任意调用点都安全）。
 .macro SIG_DUMP_CHARS buf, count

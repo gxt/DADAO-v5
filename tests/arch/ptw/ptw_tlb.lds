@@ -1,5 +1,5 @@
 /*
- * ptw_tlb.lds — `tests/arch/ptw/ptw_tlb.S` 的链接布局（`m16-chipyard-008`）。
+ * ptw_tlb.lds — `tests/arch/ptw/ptw_tlb.S` 的链接布局。
  *
  * 两套地址：
  *   * 探针自身在核内 SRAM（`0x0fff00002000`，`addr[47:42] ≠ 0`，不经翻译）；

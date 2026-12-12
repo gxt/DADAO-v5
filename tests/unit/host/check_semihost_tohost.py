@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_semihost_tohost -- m19-fpga-005 unit mock for the board semihosting client.
+"""check_semihost_tohost -- unit mock for the board semihosting client.
 
 The guest runtime under test is the real assembly in
 `tests/shared/asm/semihost_tohost.inc`, linked into

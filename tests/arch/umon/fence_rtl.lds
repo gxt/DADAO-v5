@@ -1,6 +1,6 @@
 /*
  * tests/arch/umon/fence_rtl.lds — fence RTL 探针（chipyard WumingVastConfig）的
- * 链接布局（m16-testcases-012）。
+ * 链接布局。
  *
  * 与 `tests/inst` / `tests/arch/umon/cfx02_regs.lds` 同一套固定地址：
  * `tests/inst/macros/inst_test.inc` 的 `ENTRY` / `TEST_BUF` / `TEST_EXITB`

@@ -1,6 +1,6 @@
 # Test Vector Schema（**历史**：YAML 载体已全退役）
 
-> **历史状态（`m13-testcases-043`，2026-11-14）**：`tests/inst/**/*.yaml` 已全部删除，
+> **历史状态**：`tests/inst/**/*.yaml` 已全部删除，
 > 现行载体是 `tests/inst/<册>/<id>.S`（一行一用例、期望内联；命中判据见
 > `tests/inst/MIGRATION.md` 与 `tests/README.md`）。本册**保留**两个用途：
 > ① 记录当时的字段/类别词表（`class` ∈ encoding/legality/semantic/boundary/overlap、
@@ -39,7 +39,7 @@
 | `status` | string | 可选，默认 `active` | `active` / `deferred` |
 | `deferred_reason` | string | `status=deferred` 时必填（非空） | 暂缓原因（如 `"C-27"`） |
 | `notes` | string | 可选 | 人类可读备注（如 `shamt = rd<k>`、PC 地址来源） |
-| `sequence` | list of string | 可选 | 多条原始编码字，按序连发（QEMU-067t）。用于单条指令无法表达其语义的场景——`sc` 只有在同址 `lr` 之后才可能成功，「失败清保留」需要 `lr → 失败的 sc → sc`。缺省（不写该字段）时 harness 走原单字路径，生成二进制与旧行为**逐字节一致**。当前由 `tests/inst/atomics/*.yaml` 使用 |
+| `sequence` | list of string | 可选 | 多条原始编码字，按序连发。用于单条指令无法表达其语义的场景——`sc` 只有在同址 `lr` 之后才可能成功，「失败清保留」需要 `lr → 失败的 sc → sc`。缺省（不写该字段）时 harness 走原单字路径，生成二进制与旧行为**逐字节一致**。当前由 `tests/inst/atomics/*.yaml` 使用 |
 | `profiles` | list of string | 可选 | 仅当 case 语义只对一个 profile 成立时使用（`[tiny]` / `[vast]`）；禁止拆成两份 case。validator 对不适用 profile 跳过几何解析/越界断言 |
 
 ### `encoding` 子结构
@@ -53,7 +53,7 @@
 
 保留编码（QFC 主表 / MISC 子表空白单元格）**无** `id` 身份
 （`contracts/opcodes.yaml` 只含已定义编码），故无法满足检查 7/8。
-方案 A（`TESTCASES-008t`，已裁定）以 `encoding.reserved: true` 显式标记。
+方案 A（已裁定）以 `encoding.reserved: true` 显式标记。
 
 ```yaml
 - class: legality
@@ -140,7 +140,7 @@
   notes: ""
 ```
 
-### 机器几何、token 与 `profiles`（TESTCASES-091t）
+### 机器几何、token 与 `profiles`
 
 - 几何真源：`contracts/machine.yaml`（几何/能力）+ `contracts/exec-envs.yaml`
   （执行环境）+ `tests/ee-{tiny,vast}/runtime.yaml`（测试侧运行布局）。
@@ -159,7 +159,7 @@
 - 非 RAM 地址（ROM `0xffff_ffff_0000`–`0xffff_ffff_ffff`）须显式引用设计决策章节。
   （旧 exit-port MMIO 停机端口已随 C1 step2 删除；停机协议为 semihosting `SYS_EXIT`。）
 
-#### 复合计数 token `<count>:@TOKEN`（TESTCASES-092t）
+#### 复合计数 token `<count>:@TOKEN`
 
 - 语法：`"<count>:@TOKEN[+0x…|-0x…]"`，`count` 为十进制或 `0x…`，范围 `0..0xFFFF`；
   解析结果 = `(count << 48) | addr`，要求 `addr < 2^48`。例：`"1:@ENTRY+0x4"`（返回地址）、
@@ -180,7 +180,7 @@
   `(imm<<2)`，PC 效果可计算、非自由变量。
 - 规则：
   - `class: semantic` / `boundary` / `overlap` 且指令改变 PC（`br.*` taken、`jump`、
-    `call`、`ret`）时**应**给出 `expected_pc`；该**存在性**要求由 `TESTCASES-005t`
+    `call`、`ret`）时**应**给出 `expected_pc`；该**存在性**要求
     （`ctrl-br`）/`006t`（`ctrl-jump`/`ctrl-call`/`ctrl-ret`）随数据一并强制。
   - `expected_pc` 出现（非 null）时须为 48-bit 有效地址。
   - `class: legality` / `encoding` **不得**带非 null `expected_pc`（与 `expected_state` 同规则）。
@@ -208,7 +208,7 @@
 
 **例外（理由不同，不得混同）**：`ret-riii` 亦无 `encoding` case，但**并非**恒 fault
 ——`ret` 的返回目标依赖 harness 布局、单指令不可构造。其理由与处置见
-`TESTCASES-006t`；inventory 显式记 `—` 并注明理由。
+；inventory 显式记 `—` 并注明理由。
 
 ### `status=deferred` 规则
 
@@ -256,7 +256,7 @@ tests/inst/base/（及其它 YAML 载体目录）
 
 `.S` 载体的一个文件 = 一个 ELF（镜像 = 每 `.S` 一个：链例 + 该文件的全部故障例顺序跑），期望值内联在用例行里，
 判据见 `tests/inst/macros/inst_test.inc` 与 `tests/ee-tiny/run_inst_tiny.py`
-（L2 `make check-inst-asm`）。`base/mem-{rd,rb,ra}.yaml` 已于 `m13-testcases-030` 退役
+（L2 `make check-inst-asm`）。`base/mem-{rd,rb,ra}.yaml` 已退役
 （访存 id 全部由 `01-load-store/<id>.S` 承载），YAML 文件级 schema 不再适用于它们。
 
 ## 校验

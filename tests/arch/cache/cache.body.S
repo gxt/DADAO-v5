@@ -1,9 +1,7 @@
 @@ tests/arch/cache/cache.body.S — cfx5（`cfx_cache`）三方 arch 用例的测试 body
-@@ （`m16-testcases-009`）。
 @@
 @@ **只放「测什么」**：运行模式环境（进入 hmon/smon/umon、栈、异常向量、签名
-@@ 输出、退出）在 `tests/arch/common/env-{hmon,smon,umon}/env.S`（m16-testcases-
-@@ 015/017）。QEMU/gem5 两个承载跑同一份 body；RTL 承载是 `cache_rtl.S`（同一组
+@@ 输出、退出）在 `tests/arch/common/env-{hmon,smon,umon}/env.S`。QEMU/gem5 两个承载跑同一份 body；RTL 承载是 `cache_rtl.S`（同一组
 @@ 槽序与期望，见 `cache_oracle.py`）。
 @@
 @@ 汇编期 `--defsym CACHE_CASE` 选 case（1/2/3/4），一份源出四个镜像：

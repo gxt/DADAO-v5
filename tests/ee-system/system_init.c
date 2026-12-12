@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * system_init.c — PID 1 of the DADAO Linux test image (m20-testcases-039).
+ * system_init.c — PID 1 of the DADAO Linux test image.
  *
  * Why a supervisor instead of the K6 shell: the qemu-system rounds must run
  * every case in its **own** process with its **own** wall-clock timeout, and
@@ -38,7 +38,7 @@
  * of hanging until its watchdog.
  *
  * `/caps` (optional) enables per-case output capture for suites whose oracle
- * is the program's stdout/stderr (llvm-test-suite, m20-testcases-040):
+ * is the program's stdout/stderr (llvm-test-suite):
  *
  *   <id> <stdin-path|-|> <dump-0|1>
  *
@@ -46,7 +46,7 @@
  * the named file (or /dev/null), and the END line carries sizes, SHA-256 of
  * both channels and MD5 of the non-empty channel plus RunSafely's `exit N\n`
  * tail (the same document upstream's HASH_PROGRAM_OUTPUT pins).  Without
- * `/caps` the supervisor keeps the m20-testcases-039 behaviour exactly: the
+ * `/caps` the supervisor keeps the behaviour exactly: the
  * child inherits the console and no extra fields are printed.
  *
  * Exit status: the supervisor exits 0 on a complete run; the host judges the

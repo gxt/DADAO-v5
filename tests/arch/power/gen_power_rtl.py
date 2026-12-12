@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/power/gen_power_rtl.py` — 由 cfx_power 探针表生成 RTL（chipyard
-`WumingVastConfig`）的 `.S` 探针（`m16-testcases-016`）。
+`WumingVastConfig`）的 `.S` 探针。
 
 **单一真源**：探针表、寄存器编码、期望值都在 `power_vast.py`（QEMU/gem5 同一
 份，含 `tools/chipyard/excp/prevcfx.S` 的检查点思路）；本生成器只把同一张表落成
@@ -18,7 +18,7 @@ RTL 与 QEMU/gem5 的差异只有「故障观察通道」与「运行模式」�
 用法：
   gen_power_rtl.py --only arch-power-001 --out PATH
   gen_power_rtl.py --only arch-power-001            # 打到 stdout
-  gen_power_rtl.py --only write0                    # 写侧：写 0 接受（m16-chipyard-031）
+  gen_power_rtl.py --only write0 # 写侧：写 0 接受
   gen_power_rtl.py --only poweroff|hard-reset|soft-reset  # 写侧：写位 ⇒ 结束仿真
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
 CARRIER = _HERE.with_name("power_vast.py")
 
 # `cfx_power cg8 rc1`（`DADAO-12`，WO）的 bit0/1/2 写侧探针
-# （`m16-chipyard-031`）：(名字, 写入值, RTL `io.power.action` 编码)。
+# ：(名字, 写入值, RTL `io.power.action` 编码)。
 # 动作编码是本实现**文档化的内部约定**（`GewuFile` 的 `power` 端口注释：
 # 0 = POWEROFF、1 = HARD_RESET、2 = SOFT_RESET，bit0 优先，与 QEMU/gem5 同序），
 # 只用于核对 `+verbose` 的 `WumingCore: power ... action=` 行，不是 spec 派生值。
@@ -60,7 +60,7 @@ def _rtl_vast_layout() -> list:
     （`RAM_BASE = 0xffffff_0000_0000`，Tiny 的 RAM 别名）；但 RTL 把测试体交付
     在核内 SRAM（`0x0fff_0000_2000`，`addr[47:42] ≠ 0` 不经翻译），Vast 的
     签名区/退出块因此必须落在 `HMON_BASE + 0x1000` / `+0x30`——与
-    `cache_rtl.S` / `cfx5_regs.S` 同一份布局（`m20-spec-003`）。不覆盖的话，
+    `cache_rtl.S` / `cfx5_regs.S` 同一份布局。不覆盖的话，
     每次 `__REC` 都写到 `0xffffff_xxx`（cfx 内部空间）⇒ CFXMEM，固件 hmon
     把 IP 弹回同一故障点 ⇒ 死循环到 host 超时（RTL 实测：140k cycle / 60 s
     仍在 exception 循环，`sim.log` 无签名）。
@@ -90,7 +90,7 @@ def render(case_id: str) -> str:
     table = carrier.slot_table(case_id)
     values = carrier.expected_values(case_id)
     lines = [
-        "@@ 自动生成（tests/arch/power/gen_power_rtl.py；m16-testcases-016）"
+        "@@ 自动生成（tests/arch/power/gen_power_rtl.py）"
         "——禁止手改。",
         "@@ 源：tests/arch/power/power_vast.py 的探针表（与 QEMU/gem5 同一份）。",
         "@@ case %s：%d 个槽，期望 %s" % (
@@ -134,7 +134,7 @@ def render_diagnose() -> str:
     name = {codes["power"]: "cfx_power", codes["hmon"]: "cfx_hmon"}
     lines = [
         "@@ 自动生成（tests/arch/power/gen_power_rtl.py --diagnose；"
-        "m16-testcases-016）——禁止手改。",
+        "——禁止手改。",
         "@@ 诊断用，不参与签名判据：每探针两槽（cause, 读回值）。",
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",
@@ -172,7 +172,7 @@ def render_diagnose() -> str:
 
 
 # ---------------------------------------------------------------------------
-# 写侧探针（`m16-chipyard-031`）：`cfx_power cg8 rc1`（WO，`DADAO-12`）
+# 写侧探针：`cfx_power cg8 rc1`（WO，`DADAO-12`）
 #
 # 与 QEMU/gem5 的同一场景（`power_vast.py` 的 `wr_ok` 槽 = 写 0 被接受；
 # `poweroff.S` 式的「写位 ⇒ 结束仿真」）：bit0/1/2 在测试机上的约定是
@@ -181,7 +181,7 @@ def render_diagnose() -> str:
 # ---------------------------------------------------------------------------
 def _probe_head(reason: str) -> list:
     return [
-        "@@ 自动生成（tests/arch/power/gen_power_rtl.py；m16-chipyard-031）"
+        "@@ 自动生成（tests/arch/power/gen_power_rtl.py）"
         "——禁止手改。",
         "@@ %s" % reason,
         "",
@@ -263,7 +263,7 @@ def render_power_action(name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 板级载荷（`m22-testcases-002`）：同一张探针表 → hmon `+0x2000` 的 ELF
+# 板级载荷：同一张探针表 → hmon `+0x2000` 的 ELF
 #
 # 板级没有仿真器的 semihosting 宿主：结果提交走 `spec/Kaiwu` 的
 # `EXIT_BLOCK`（hmon `+0x30`：+0 reason `0x20026`、+8 code），签名区仍是
@@ -286,7 +286,7 @@ BOARD_HALT_OFF = 0x0BF8                # hmon SRAM 代码窗口尾部（数据�
 def _board_head(case_note: str) -> list:
     return [
         "@@ 自动生成（tests/arch/power/gen_power_rtl.py --board；"
-        "m22-testcases-002）——禁止手改。",
+        "——禁止手改。",
         "@@ %s" % case_note,
         "",
         "\t.include \"tests/inst/macros/inst_test.inc\"",

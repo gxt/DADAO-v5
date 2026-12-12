@@ -6,7 +6,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/04-arith-logic-octa/04-arith-logic-octa.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 .macro TEST_AR_SI pt, mnem, dst, init, imm, exp
 	set.rd	\dst, \init
 	\mnem	\dst, \imm

@@ -1,6 +1,5 @@
 /*
  * cfx15_qemu.lds — `cfx15.S` 的 QEMU（kaiwu-vast）链接布局
- * （`m16-testcases-013`）。
  *
  * QEMU `-kernel` 的 flat bin 从 `ENTRY = 0x0010_0000` 装入 PA RAM；同一份
  * `cfx15.S` 用 `--defsym ENTRY/SIG_BUF/EXITB` 覆盖 RTL 的内部 SRAM 地址：

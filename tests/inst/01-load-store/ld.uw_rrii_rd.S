@@ -35,7 +35,7 @@
 	__CHECK_RD 15, rd2, 0x0000000000000011
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LD    16, ld.uw,   rd5,   rb6,   TEST_DATA,          0x028,    0x0000000000007FFF
 	TEST_LD    17, ld.uw,   rd5,   rb6,   TEST_DATA,          0x020,    0x0000000000008000

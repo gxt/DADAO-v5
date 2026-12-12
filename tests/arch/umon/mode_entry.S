@@ -1,4 +1,4 @@
-@@ mode_entry.S — cfx0/cfx2/cfx3 运行模式进入路由 RTL 探针（`m16-chipyard-020`）
+@@ mode_entry.S — cfx0/cfx2/cfx3 运行模式进入路由 RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证 `DADAO-12`
 @@ 运行模式进入主控制流：

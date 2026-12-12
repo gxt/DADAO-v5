@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """board_cfx_run -- run one Gewu cfx case on the real Kaiwu-Vast FPGA board.
 
-The reusable board entry requested by M22 (first users: cfx63 power
-`m22-testcases-002`, cfx3 hmon `m22-testcases-003`, cfx62 time
-`m22-testcases-004`, cfx15 hart `m22-testcases-005`, cfx4 ptw
-`m22-testcases-006`).  Cases are dispatched
+The reusable board entry requested by M22 (first users: cfx63 power,
+cfx3 hmon, cfx62 time, cfx15 hart, cfx4 ptw). Cases are dispatched
 through a **per-cfx registry** (`REGISTRY`): each cfx registers its case ->
 kind map, payload source/generator and link script; the load/release/readback/
 reflash flow is shared.  Payloads come from the same oracle as the QEMU/gem5/
@@ -49,7 +47,7 @@ Case kinds:
   **last** and recover by re-programming (``--max-reburn`` <= 3, Process-07
   §5d).
 
-Board directory (Process-07 §5d): ``~/fpga/m22-testcases-005-<attempt>-<date>/``
+Board directory (Process-07 §5d): ``~/fpga/<task>-<attempt>-<date>/``
 with only the bitstream, `program.tcl`, `dadao_tsi_host`, the per-case flat
 payloads and a README carrying every md5.  Existing attempt directories are
 never overwritten.
@@ -94,17 +92,17 @@ HART_LRSC_SRC = REPO / "tests/arch/hart/cfx15_lrsc.S"  # 004（U 模式，lr→�
 HART_LDS = REPO / "tests/arch/hart/cfx15.lds"
 HART_ORACLE = REPO / "tests/arch/hart/check_cfx15.py"
 HART_LRSC_ORACLE = REPO / "tests/arch/hart/check_cfx15_lrsc.py"
-DDR_SRC = REPO / "tests/ee-vast/ddr_vast.S"           # m22-fpga-002 board DDR3
+DDR_SRC = REPO / "tests/ee-vast/ddr_vast.S" # board DDR3
 DDR_LDS = REPO / "tests/ee-vast/ddr_vast.lds"
 DDR_ORACLE = REPO / "tests/ee-vast/check_ddr_vast.py"
-PTW_SRC = REPO / "tests/ee-vast/ptw_vast.S"           # m22-testcases-006 cfx4
+PTW_SRC = REPO / "tests/ee-vast/ptw_vast.S" # cfx4
 PTW_LDS = REPO / "tests/ee-vast/ptw_vast.lds"
 PTW_ORACLE = REPO / "tests/ee-vast/check_ptw_vast.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
-DEFAULT_BIT = (REPO / ".work/evidence/m22-fpga-001/vivado/50b1/out"
+DEFAULT_BIT = (REPO / ".work/evidence/fpga/vivado/50b1/out"
                / "top_genesys2_vast_50mhz.bit")
-TASK = "m22-testcases-005"
+TASK = "board-cfx"
 EXIT_BLOCK_OFF = 0x30
 SIGNATURE_OFF = 0x1000
 TIME_RAW_OFF = SIGNATURE_OFF + 0x400     # t0/t1/t2/cycle，槽流之后
@@ -169,7 +167,7 @@ REGISTRY = {
         "judge": "hart",
         "defsyms": "hart",
     },
-    # m22-fpga-002：不是某一个 cfx 的语义用例，而是板级 DDR3/MIG 自检——
+    # 不是某一个 cfx 的语义用例，而是板级 DDR3/MIG 自检——
     # PA 三段 pattern 读写、`cfx_pmem` DMA 双向（PA=DDR）、DMA 目标越过
     # 1 GiB 的 `PA_FAULT` 拒绝、CPU 直写 1 GiB 的 `CFXMEM` 拒绝。
     "ddr": {
@@ -181,7 +179,7 @@ REGISTRY = {
         "oracle": DDR_ORACLE,
         "defsyms": "none",
     },
-    # m22-testcases-006：cfx4 的板级探针（DDR 之后的第一个 cfx）。页表由
+    # cfx4 的板级探针（DDR 之后的第一个 cfx）。页表由
     # `cfx_pmem` DMA 播到 PA 0x1_0000 / 0x2_0000，PTBR/`ptw_enable`/TLB/
     # `PTWFAULT`/A-D 的槽与 chipyard 仿真逐字节相同（`TBOARD` 只在收尾分叉）。
     "ptw": {

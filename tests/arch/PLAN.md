@@ -1,6 +1,6 @@
 # `tests/arch` 落点方案（Vast arch scope）
 
-> 任务：`m16-testcases-004`（盘点与方案；不建 `run_arch.py` 实现、不写新用例、不跑仿真）。
+> 任务：（盘点与方案；不建 `run_arch.py` 实现、不写新用例、不跑仿真）。
 > 上位裁定：`.tao/knowledge/discussing.md`「M16 三方差分（Vast arch）批次裁定」（用户 2026-11-22）。
 > 盘点证据：`tests/arch/vast-arch-inventory.md`（9 cfx × 3 平台 = 27 格）。
 > 本文件只定**落点与接口**；具体实现按批次 2 起拆任务。
@@ -95,14 +95,14 @@ python3 tests/arch/run_arch.py \
 
 | 来源（现状） | 去向 | 说明 |
 |---|---|---|
-| `tools/chipyard/ptw/`（寄存器面载体 + checker） | `tests/arch/ptw/`（`ptw_regs.S` / `ptw_regs.lds` / `check_ptw_regs.py`） | cfx4 寄存器面 carrier + 判据（已完成：`m16-chipyard-018`） |
-| `tools/chipyard/ptw/`（两级步查载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_walk.S` / `ptw_walk.lds` / `gen_ptw_walk_tables.py` / `check_ptw_walk.py`） | 两级步查/A-D（已完成：`m16-chipyard-018`） |
-| `tools/chipyard/tlb/`（I/D TLB 载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_tlb.S` / `ptw_tlb.lds` / `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py`） | I/D TLB 同属 cfx4（已完成：`m16-chipyard-018`，与 ptw 同目录、不建 `data/`） |
+| `tools/chipyard/ptw/`（寄存器面载体 + checker） | `tests/arch/ptw/`（`ptw_regs.S` / `ptw_regs.lds` / `check_ptw_regs.py`） | cfx4 寄存器面 carrier + 判据（已完成） |
+| `tools/chipyard/ptw/`（两级步查载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_walk.S` / `ptw_walk.lds` / `gen_ptw_walk_tables.py` / `check_ptw_walk.py`） | 两级步查/A-D（已完成） |
+| `tools/chipyard/tlb/`（I/D TLB 载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_tlb.S` / `ptw_tlb.lds` / `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py`） | I/D TLB 同属 cfx4（已完成，与 ptw 同目录、不建 `data/`） |
 | `tools/chipyard/dcache/vastdcache.S`、`gen_vastdcache_tables.py`、`check_vastdcache.py` | `tests/arch/cache/dcache/` | cfx5 阵列面 |
 | `tools/chipyard/icache/vasticache.S`、`gen_vasticache_tables.py`、`check_vasticache.py` | `tests/arch/cache/icache/` | cfx5 阵列面 |
 | `tools/chipyard/excp/causeid.S`、`check_causeid.py` | `tests/arch/hmon/` | cfx3 异常帧全宽 |
 | `tools/chipyard/excp/prevcfx.S`、`check_prevcfx.py` | `tests/arch/power/` | cfx63→cfx3 移交 |
-| `tools/testcases/arch/min_rom_probe_tlb.py` | `tests/arch/ptw/ptw_carrier_tlb.py` + `check_tlb.py` | 15 条 `arch-ptw-*` driver（`m16-testcases-010` 已完成迁移） |
+| `tools/testcases/arch/min_rom_probe_tlb.py` | `tests/arch/ptw/ptw_carrier_tlb.py` + `check_tlb.py` | 15 条 `arch-ptw-*` driver（已完成迁移） |
 | `tools/testcases/arch/min_rom_probe_integ039t.py`、`integ040t.py` | `tests/arch/ptw/` | 页表/TLB 场景 |
 | `tools/testcases/arch/min_rom_probe_integ042t.py`、`integ047t.py` | `tests/arch/pmem/` | SRAM/DMA |
 | `tools/testcases/arch/min_rom_probe_integ050t.py` | `tests/arch/time/` | cfx62 + cfx15 计数 |
@@ -114,20 +114,20 @@ python3 tests/arch/run_arch.py \
 | `tools/testcases/arch/run_m5_e2e.py` + `tests/arch/umon/*` | `tests/arch/run_arch.py --cfx 0` | 向量执行并入统一驱动 |
 | `tools/testcases/arch/min_rom_probe_integ007t.py` | `sim/tests/unit/gem5/` | Tiny hmon，随「Tiny hmon 迁出 arch」迁出 |
 | `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `sim/tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
-| 原 Tiny hmon driver（`m16-testcases-006`） | `sim/tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
+| 原 Tiny hmon driver | `sim/tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
 - **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
 - `firmware/build/build_step5_bootrom.py`（原 `tools/testcases/arch/`）、
   `node_probe_prelude.py`、`gen_machine_inc.py` → `tests/arch/common/`（arch 专用构建）；
-  Tiny/Vast 固件源与两个 bootrom 构建器已由 `m23-firmware-001` 统一放到仓库根 `firmware/`。
-- 迁移顺序：先「与 m16-testcases-005 的接口」签名（005），再 cfx4（ptw/tlb）→ cfx5（cache）→ 其余 cfx；
+  Tiny/Vast 固件源与两个 bootrom 构建器已统一放到仓库根 `firmware/`。
+- 迁移顺序：先定签名接口，再 cfx4（ptw/tlb）→ cfx5（cache）→ 其余 cfx；
   **每步只搬文件 + 改路径，不改判据**；`check-arch`/`check-arch-smoke` 在迁移完成前保持现状。
 
-## 6. 与 `m16-testcases-005` 的接口
+## 6. 签名接口
 
 - 签名机制唯一真源：汇编侧 `tests/shared/asm/signature.inc`、host 侧
-  `tests/shared/signature.py`（`m16-testcases-005` 迁入）。
+  `tests/shared/signature.py`（迁入）。
 - arch **不复制解析器**：`tests/arch/common/signature.py` 只做薄壳——
   1. 重导出 `parse` / `compare` / `unwritten` / `Emitter` 等公共 API（真源 `tests/shared/signature.py`）；
   2. 固定 arch 的槽宽（8 字节）与 `0xdeadbeef` 未写哨兵；
@@ -137,7 +137,7 @@ python3 tests/arch/run_arch.py \
 
 ## 7. Tiny hmon 迁出 arch（方案，不执行）
 
-> **注（`m22-testcases-003`）**：Tiny hmon 已迁至 `sim/tests/unit/gem5/tiny_hmon/`；
+> **注**：Tiny hmon 已迁至 `sim/tests/unit/gem5/tiny_hmon/`；
 > `arch-hmon-001/002` 现由**Vast cfx3** 用例使用（`tests/arch/hmon/`），与本节
 > 的历史条目无关。
 
@@ -158,7 +158,7 @@ python3 tests/arch/run_arch.py \
   5. `tests/case-ledger.tsv`（生成物，按 `check-case-ledger` 重新生成）；
   6. `docs/Process-07-门控分层规范.md` 的读方护栏清单（`sim/tests/unit/gem5/check_tiny_hmon`
      路径改为 `sim/tests/unit/gem5/check_tiny_hmon.py`）；
-  7. `firmware/build/build_tiny_bootrom.py` 的落点（`m23-firmware-001` 定为
+  7. `firmware/build/build_tiny_bootrom.py` 的落点（定为
      `firmware/build/`）与 `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
 - **不动**：`firmware/tiny/cfx_hmon_tiny.S`（Tiny BootROM 共享最小编码，现属固件）；
   `docs/TestReports/M13-*`（历史报告，路径保持原样）。
@@ -195,7 +195,7 @@ python3 tests/arch/run_arch.py \
   并在「源码目录」末追加三条：
 
   ```text
-  - **scope 专用脚本/数据随 scope**（2026-11-22，`m16-testcases-004`）：arch 的驱动
+  - **scope 专用脚本/数据随 scope**：arch 的驱动
     `tests/arch/run_arch.py`、共享薄壳 `tests/arch/common/`、盘点/矩阵 `tests/arch/`
     都在 `tests/arch/` 内；`tools/testcases/arch/` 只保留跨 scope 共享部分，arch 专属探针
     按 `tests/arch/PLAN.md` 的迁移清单**待迁**（迁移完成前门控不变）。
@@ -234,7 +234,7 @@ python3 tests/arch/run_arch.py \
   并追加一条字段规则：
 
   ```text
-  - **驱动型 case 与 `machine` 字段**（2026-11-22，`m16-testcases-004`）：`kind: asm|driver`
+  - **驱动型 case 与 `machine` 字段**：`kind: asm|driver`
     （缺省 `asm`）；`driver` 的 `file` 指向 scope 内驱动（arch = `tests/arch/<cfx>/check_*.py`），
     由 `run_arch.py` 调起。`machine: vast` 固定机型；`platforms` 仍是 `system|user|hw`
     运行模式，不由机型推导。
@@ -257,13 +257,13 @@ python3 tests/arch/run_arch.py \
   脚本随 scope**（`tests/<scope>/`）。`tools/` 只放跨 scope 共享，`tests/` 放用例、
   scope 专用驱动与 `shared/`：
   ...
-    arch/         # 【待迁】arch 专属探针原址；迁往 tests/arch/<cfx>/（m16-testcases-004 清单）
+    arch/ # 【待迁】arch 专属探针原址；迁往 tests/arch/<cfx>/（清单）
   ```
 
   并追加一条：
 
   ```text
-  - **scope 专用脚本随 scope**（2026-11-22，`m16-testcases-004`）：只服务一个 scope 的
+  - **scope 专用脚本随 scope**：只服务一个 scope 的
     驱动/生成器/判据放该 scope 内（arch → `tests/arch/<cfx>/`、`tests/arch/run_arch.py`、
     `tests/arch/common/`）；`tools/testcases/` 保留被 ≥2 scope 复用的 `lib/` 与跨 scope
     套件驱动。判据：**第二个 scope 也开始用**才上移 `tools/`。
@@ -300,7 +300,7 @@ python3 tests/arch/run_arch.py \
 ## 9. 实施分期（供后续任务）
 
 1. **批次 1（本任务）**：盘点矩阵 + 本方案 + Process-09 正文。
-2. **签名（005）**：`tests/shared/signature.py` + `signature.inc`；arch 薄壳。
+2. **签名接口**：`tests/shared/signature.py` + `signature.inc`；arch 薄壳。
 3. **cfx4/cfx5 载体**：迁 `tools/chipyard/{ptw,tlb,dcache,icache}` 与 `min_rom_probe_tlb.py`；
    建 `tests/arch/run_arch.py`（先只支持 `--cfx 4/5`）。
 4. **共享 cfx**：umon/smon/hmon/power（现有 QEMU 探针迁移），再 hart/pmem/time。
@@ -312,17 +312,16 @@ python3 tests/arch/run_arch.py \
 - **`platforms` 语义**：`[system]` 与 `--platforms qemu,gem5,chipyard` 两套词汇并存；
   是否把承载（engine）提升为索引字段（`engines:`）待用户裁定。
 - **gem5 载体缺口**：gem5 现无任何 Vast cfx 用例（Tiny hmon 除外），三方差分前需先建
-  gem5 FS 最小载体（`m16-gem5-020` 之后）。
-- **RTL 缺口**：cfx0/2/15/32/62 在 chipyard 完全缺；cfx5 只有阵列、无命令面
-  （`m16-chipyard-016`）。
-- **Task 010/011 边界**：`m16-chipyard-010` 的 I-Cache 与 `m16-chipyard-016` 的 cfx5
+  gem5 FS 最小载体。
+- **RTL 缺口**：cfx0/2/15/32/62 在 chipyard 完全缺；cfx5 只有阵列、无命令面。
+- **I-Cache / cfx5 边界**：I-Cache 与 cfx5
   命令面可能同文件冲突，实施时串行。
 
-## 11. 三平台 smoke 代表集（`m20-testcases-056`；用户 2026-11-22 选 A）
+## 11. 三平台 smoke 代表集（用户选 A）
 
 `level: smoke` 的语义收窄为 **QEMU 段代表集**（`check-arch-smoke` [1/3] 由
 `run_arch.py --level smoke --platforms qemu` 现场派生）；gem5 / chipyard 各自
-代表集由 `tests/arch.yaml` 的可选字段 `smoke_platforms` 表达（`m20-testcases-057`
+代表集由 `tests/arch.yaml` 的可选字段 `smoke_platforms` 表达
 的 `profiles: [vast]` 新 schema 保持不变，本字段是额外的承载代表集），按需目标：
 
 - `make check-arch-smoke-gem5`：`smoke_platforms` 含 `gem5` 的条目，按
@@ -341,7 +340,7 @@ python3 tests/arch/run_arch.py \
   `arch-hart-004`（`lr`→进入→`sc`，25 槽），均只出 umon。异步中断面是三方承载
   最易分叉的语义面，此前 gem5/RTL smoke 均缺（QEMU 由 `arch-hart-001` 的 TIMER
   异步进入/escape 覆盖）；003 在 gem5 timing 的 `0xBAD00002` 已由
-  `m20-gem5-020` 定位为载体重试窗口不足（gem5 timing 取指 16 cycle/指令，
+   定位为载体重试窗口不足（gem5 timing 取指 16 cycle/指令，
   读 cycle→jump 目标约 80 cycle）并修至 4096，003/004 语义面不同、timing 实测
   各 <1 s，故并存。cfx5 cache 由 QEMU smoke + `check-arch` 全量兜底。
 - **chipyard**（含 `chipyard`）：保留 cfx4 PTW（clean A/D 回写签名）+ 异步中断
@@ -355,5 +354,5 @@ python3 tests/arch/run_arch.py \
 - **RTL 前置**：共享 sim 的 TLROM 必须与 canonical `bootrom_vast.bin` 在有效
   窗口内一致（`bootrom_guard`，`ISS-429`）。固件/环境批改动后须回灌
   `components/chipyard` 的 `bootrom.vast.hex.patch` 并重建共享 Vast sim
-  （流程见 `m20-chipyard-015`）；未重建时按需目标会 fail-closed，可用私有树按
+  （流程见）；未重建时按需目标会 fail-closed，可用私有树按
   当前 canonical hex 重建的 sim 作证据（`CHIPYARD_SIM=` 覆盖）。

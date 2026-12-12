@@ -1,9 +1,9 @@
 {
-  "task": "m13-testcases-001",
+  "task": "longtail-3600s",
   "generated_utc": "2026-11-09T19:07:04Z",
-  "scope": "static long-tail: the cases that still timed out at the GEM5-021t 1200 s recheck, re-run with the per-case budget below on gem5 SE and qemu-user; times measured by the tset drivers' own run_seconds",
+  "scope": "static long-tail: the cases that still timed out at the 1200 s recheck, re-run with the per-case budget below on gem5 SE and qemu-user; times measured by the tset drivers' own run_seconds",
   "selection": {
-    "source": "GEM5-021t-baseline-summary.json",
+    "source": "static baseline summary",
     "field": "timeout_recheck.<suite>.still_blocked",
     "total": 72,
     "by_suite": {

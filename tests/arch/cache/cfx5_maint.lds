@@ -1,5 +1,5 @@
 /*
- * cfx5_maint.lds — `tests/arch/cache/cfx5_maint.S` 的链接布局（`m16-chipyard-017`）。
+ * cfx5_maint.lds — `tests/arch/cache/cfx5_maint.S` 的链接布局。
  *
  * 两套地址：
  *   * 探针自身在核内 SRAM（`ENTRY` 起，`addr[47:42] ≠ 0`：不经翻译、不进

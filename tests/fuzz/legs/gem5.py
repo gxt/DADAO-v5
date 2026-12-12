@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""gem5 SE 腿：随机镜像 → gem5 SE 逐指令 trace，并与 IDL 参考执行器两方差分
-（`m21-testcases-014`）。
+"""gem5 SE 腿：随机镜像 → gem5 SE 逐指令 trace，并与 IDL 参考执行器两方差分。
 
 口径（真源 `idl/docs/trace-format.md` §2–§5）：
 
-* **观测面直接复用** `m21-gem5-003` 的 producer（`configs/dadao/se.py
+* **观测面直接复用** 的 producer（`configs/dadao/se.py
   --trace-field`）：`pc/insn/id/mn/dst/val/exc` 的投影、Minor 退休序缓冲、终止
   semihosting 记录丢弃都在组件补丁里，本文件只做「装配、跑、落盘、取签名/退出码/
   入口态」的适配，**不重写 trace 生成**；

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_ptw_tlb_tables.py -- page tables and constants for `ptw_tlb.S` (m16-chipyard-008).
+"""gen_ptw_tlb_tables.py -- page tables and constants for `ptw_tlb.S`.
 
 Single source of truth for the TLB probe's geometry: VAs, PTEs, the PTE words
 written at run time, the data magics and every expected post-operation PTE

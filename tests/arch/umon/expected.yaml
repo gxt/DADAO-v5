@@ -1,5 +1,5 @@
 # tests/arch/umon/expected.yaml
-# TESTCASES-033t: M5 L3 (execution) vectors -- SEE / semihosting, cfx-level
+# M5 L3 (execution) vectors -- SEE / semihosting, cfx-level
 # permission counter-examples, and general trap + escape.
 #
 # This is the **independent M5 manifest**.  Like toolchain/tests/unit/llvm/codegen/m4/ it is
@@ -7,7 +7,7 @@
 # and the M4 driver (tools/testcases/unit/run_elf_e2e.py) never pick these programs up
 # (they read only their own manifests and do not recurse).  The arch driver is
 # tools/testcases/arch/run_m5_e2e.py (gated by `make check-arch-smoke`; the old
-# name `make test-semihost` is an alias).  Moved here by TESTCASES-073t.
+# name `make test-semihost` is an alias). Moved here.
 # NOTE: comments only -- expectations below are unchanged.
 #
 # Load model (user decision 2026-10-08, M5 scope simplified):
@@ -38,7 +38,7 @@ conventions:
   reset_pc: "0xffff_ffff_0000 (cfx_power_hypv_excp_vector; DADAO-12 §2.1)"
   semihosting: "trap cfx_hmon, 0x3FF00 (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF)); rd16=service, rb16=argument block, rd8=return (contract-semihosting.md §1/§2)"
   permission: "cfx-level (ILLI / CFXREG / CFXPERM); NUPERM/NJPERM/NSPERM/NHPERM are the PTBR layer and not in M5 (ADR-0020 D9 / ADR-0045 / contract-see.md §3)"
-  observe: "permission causes go to the current-mode monitor (hypv => cfx_hmon): hmon records cause id + cause ip in the profile fault-record slot (FAULT_RECORD) and resumes after the faulting instruction; vectors read that slot, or (CFXTRAP, whose frame is the accessed cfx) install that cfx's local hypv stub first (TESTCASES-092t §3/§4; DADAO-12 §5.2)"
+  observe: "permission causes go to the current-mode monitor (hypv => cfx_hmon): hmon records cause id + cause ip in the profile fault-record slot (FAULT_RECORD) and resumes after the faulting instruction; vectors read that slot, or (CFXTRAP, whose frame is the accessed cfx) install that cfx's local hypv stub first (§3/§4；DADAO-12 §5.2)"
   exit: "SYS_EXIT (0x18) / SYS_EXIT_EXTENDED (0x20); host $? = guest exit code (contract-semihosting.md §5)"
   oracle: "host-side derivation from contracts/ + the vector's @m5 header; never llvm-mc / QEMU"
 
@@ -119,7 +119,7 @@ programs:
       cfx_hmon; hmon records the cause in the profile fault-record slot
       (FAULT_RECORD, tests/ee-vast/runtime.yaml: +0 cause id, +8
       cause ip; VA=PA identity) and resumes after the faulting instruction
-      (TESTCASES-092t §3/§4).  The vector `ld.o`-reads that slot and requires
+      (§3/§4). The vector `ld.o`-reads that slot and requires
       ILLI (1<<8); pass token 0x20, mismatch token 0x71.
 
   - name: m5_perm_mask_cfxperm
@@ -130,14 +130,14 @@ programs:
     coverage: [perm.cfxperm.mask, adr0020.d9]
     derivation: >-
       Delivery source cfx = cfx_hmon (3) and J mode is out of M16 scope
-      (m16-testcases-017, user 2026-11-23), so the counter-example masks its own
+      (user), so the counter-example masks its own
       target: the vector first sets bit3 (source cfx_hmon) of cfx_smon's
       (cfxha 2) hypv-row cfxtrap source mask (that write is legal — cfx_smon's
       hypv-row cfxreg mask bit3 is 0; mask 1 = masked, DADAO-12 §3 /
       ADR-0045 D6), then `trap cfx_smon, 0`.  The machine raises CFXPERM into
       the monitor of the current run mode (hypv => cfx_hmon).  hmon records the
       cause in the fault-record slot and resumes after the faulting instruction
-      (TESTCASES-092t §3/§4); the vector requires the whole 64-bit cause ==
+      (§3/§4); the vector requires the whole 64-bit cause ==
       CFXPERM (1<<7) — the encoding is a flat bitmap, so `[39]` is deleted and
       nothing is masked (contract-see §6.1/§6.1.1; ADR-0062 D1/D3) — and that
       `excp_cause_info` == `excp_cause_ip` (the triggering instruction address,
@@ -157,7 +157,7 @@ programs:
       ADR-0020 D9), so access raises CFXREG
       (contract-see.md §3 / DADAO-22 §3).  The CFXREG is delivered to the
       current-mode monitor (cfx_hmon), which records it in the fault-record
-      slot and resumes after the faulting instruction (TESTCASES-092t §3/§4).
+      slot and resumes after the faulting instruction (§3/§4).
       The vector requires the recorded cause == CFXREG (1<<2); pass token
       0x22, mismatch token 0x71.
 
@@ -174,10 +174,10 @@ programs:
       fault is delivered to the current-mode monitor, not to the accessed cfx:
       the body runs in hypv, so cfx_hmon records the cause id + cause ip in the
       profile fault-record slot and resumes after the faulting instruction
-      (TESTCASES-092t §3/§4).  The vector reads the recorded cause from that
+      (§3/§4). The vector reads the recorded cause from that
       slot and requires CFXREG (1<<2); pass token 0x23, mismatch token 0x71.
       It installs no local cfx_umon hypv stub, so passing does not depend on
-      the pre-QEMU-083t workaround for ISS-342.
+      the historical workaround for ISS-342.
 
   - name: m5_trap_escape
     sources: [m5_trap_escape.S]
@@ -191,12 +191,12 @@ programs:
       profile ENTRY; the body therefore points it at a local one-word stub
       `escape cfx_umon, [excp_cause_ip, 4]` first (`cfx2rc cfx_umon, cg3, rc15`;
       cfx_hmon's vector is CFXPERM-denied from hypv) and the stub returns
-      (DADAO-12 §5 / contract-see.md §4; TESTCASES-092t §4).  The vector
+      (DADAO-12 §5 / contract-see.md §4；§4). The vector
       requires cause_id == CFXTRAP (1<<0) and escape_num (cfx_umon cg7 rc5) == 1
       (the escape really ran); pass token 0x30, mismatch token 0x72.
 
 # ---------------------------------------------------------------------------
-# `fence cfxHA, immu18` 基础验证（m16-testcases-012）
+# `fence cfxHA, immu18` 基础验证
 #
 # 载体/驱动：`umon_fence.py` / `check_fence.py`；判据现场从
 # `contracts/opcodes.yaml`（fence 合法性/编码）、`spec/SimRISC-11`（hb SBZ、

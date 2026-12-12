@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/hmon/hmon_oracle.py` — `cfx_hmon`（cfxha 3）arch 用例的**唯一**
-期望值来源（`m22-testcases-003`）。
+期望值来源。
 
 两条 case 共用本文件，QEMU 与 RTL（chipyard）两个承载共用同一份槽序与期望：
 

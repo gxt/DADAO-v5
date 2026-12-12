@@ -1,8 +1,8 @@
 @@ cfx15_lrsc.S — `lr` 后 **异步中断进入** 清除保留标记 ⇒ `sc` 必败且不写内存
-@@ （`m20-testcases-026`，S3；`spec/SimRISC-12`「保留机制」+ `spec/DADAO-12`）
+@@ （S3；`spec/SimRISC-12`「保留机制」+ `spec/DADAO-12`）
 @@
 @@ 目的：补同步四路径（`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 点 22–25 的
-@@ MALIGN/CFXMEM/ILLI/trap，`m16-testcases-003`）**之外**的异步进入路径：
+@@ MALIGN/CFXMEM/ILLI/trap）**之外**的异步进入路径：
 @@
 @@   1) **中断进入是清除事件**：`lr` 置保留标记后，`cfx_hart` TIMER 异步中断
 @@      在 lr→sc 之间进入（supv 单向量）⇒ 本 hart 全部保留标记被清；handler

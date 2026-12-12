@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """board_vast_smoke -- one-shot Kaiwu-Vast FPGA platform smoke test.
 
-M22 (`m22-fpga-001`) uses this to prove that the **platform** works on the
+M22 uses this to prove that the **platform** works on the
 Genesys2 board: TSI loads a minimal ELF into the hmon 64 KiB SRAM, the Vast
 power stub's `VERSION`/`MAILBOX` handshake releases the core, the payload
 writes a signature and an `EXIT_BLOCK`, and the host reads both back.

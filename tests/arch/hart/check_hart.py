@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/hart/check_hart.py` — `cfx_hart`（cfxha 15）QEMU/gem5 驱动
-（`m16-testcases-013`）。
+"""`tests/arch/hart/check_hart.py` — `cfx_hart`（cfxha 15）QEMU/gem5 驱动。
 
 载体：`tests/arch/hart/cfx15.S`（与 RTL 承载**同一份** case 源）。QEMU 用
 flat bin 从 `ENTRY=0x0010_0000` 装入；RTL 用 `cfx15.lds` 的

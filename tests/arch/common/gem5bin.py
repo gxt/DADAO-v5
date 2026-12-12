@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/common/gem5bin.py` — 仿真器二进制的最小可信校验
-（`m16-testcases-024`，承接 `m16-testcases-023` 的 reviewer finding②）。
+（承接的 reviewer finding②）。
 
 只靠 `[ -x PATH ]` 拦不住「可执行位在、内容被并发构建截断」的半成品：
 2026-11-25 22:57，共享的 `.work/source/gem5/build/DADAO/gem5.opt` 被别的会话

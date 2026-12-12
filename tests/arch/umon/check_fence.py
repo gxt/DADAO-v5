@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`tests/arch/umon/check_fence.py` — `fence cfxHA, immu18` 基础验证的驱动入口
-（`m16-testcases-012`，`kind: driver`）。
+（`kind: driver`）。
 
 判据与载体都在 `umon_fence.py`（探针表、合约派生、镜像构造、自检）；本文件只把
 `run_arch.py` 的 driver 契约接到载体的命令行：

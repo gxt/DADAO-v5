@@ -4,9 +4,9 @@
 Uses only the ``mock:<file>`` transport (a 256 KiB flat image), so it needs no
 board and no simulator.  The test plays the guest: it writes the tohost
 request (and the parameter block) into the image, waits for fromhost, then
-reads the result word -- the exact protocol frozen by m19-spec-005.
+reads the result word -- the exact protocol frozen.
 
-Covered acceptance items (task m19-infra-003):
+Covered acceptance items:
   2. big-endian decode works and the same logical little-endian request does
      not trigger a service (contrast; no coincidence).
   3. SYS_WRITE0 byte-exact output (non-ASCII + NUL terminator), SYS_WRITE
@@ -444,7 +444,7 @@ def case_handshake(host: Path, work: Path, big: bool) -> None:
 
 
 def case_uart_desync(host: Path, work: Path, big: bool) -> None:
-    """m19-chipyard-022: transport failures are DESYNC (rc=4), never retried."""
+    """transport failures are DESYNC (rc=4), never retried."""
     del big, work
     import pty
     import select
@@ -744,7 +744,7 @@ def case_rearm(host: Path, work: Path, big: bool) -> None:
 
 
 def case_exit_block_missing(host: Path, work: Path, big: bool) -> None:
-    # m19-fpga-014: a direct sys_semihost_exit bypasses the crt0 `_exit`
+    # a direct sys_semihost_exit bypasses the crt0 `_exit`
     # override, so EXIT_BLOCK stays 0/0.  The re-arm cleared it, so 0/0 cannot
     # be a stale result: the host accepts the request and commits it.  A
     # non-zero mismatched block must still be rejected (stale/corrupt commit).
@@ -976,7 +976,7 @@ def main() -> int:
     parser.add_argument("--host-bin", default=None,
                         help="prebuilt dadao_tsi_host (default: build it)")
     parser.add_argument("--work-dir", default=None,
-                        help="scratch directory (default: /tmp/opencode/m19-infra-003)")
+                        help="scratch directory (default: /tmp/opencode/dadao-tsi-host)")
     parser.add_argument("--only", default=None,
                         help="comma-separated case ids: " + ",".join(CASES))
     parser.add_argument("--target-endian", choices=("big", "little"),
@@ -987,7 +987,7 @@ def main() -> int:
     host = resolve_host(args)
     big = args.target_endian == "big"
     work = Path(args.work_dir) if args.work_dir else Path(
-        f"/tmp/opencode/m19-infra-003/check-{os.getpid()}")
+        f"/tmp/opencode/dadao-tsi-host/check-{os.getpid()}")
     work.mkdir(parents=True, exist_ok=True)
 
     selected = list(CASES) if not args.only else [

@@ -1,6 +1,6 @@
-@@ ptw_sig.S — cfx4 的 RTL 签名承载（`m16-chipyard-018`）
+@@ ptw_sig.S — cfx4 的 RTL 签名承载
 @@
-@@ 目的：把 `m16-testcases-010` 的 14 条与 `m20-testcases-022` 的 6 条
+@@ 目的：把 14 条与 6 条
 @@ `arch-ptw-*` 中的 cfx4 语义搬到
 @@ `WumingVastConfig` 上跑，并与 QEMU/gem5 的**同一组**数据地址/PTE 值对齐
 @@ ⇒ 已接线签名流（`arch-ptw-002/006/007`）可以逐字节比较。
@@ -26,7 +26,7 @@
 @@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..21，编号 = case 号
 @@ 001–013 / 015 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
 @@
-@@ 015（`m20-testcases-023`）：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
+@@ 015：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
 @@ 地址）。stub 由镜像装到 PA `STUB_PA`（`.ptstub` 段，`+loadmem` 的 PA 窗口），
 @@ 经 `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
@@ -34,7 +34,7 @@
 @@ 现场派生（`ILLI_TRAP_WORD`）。同一次运行还对同一站点做对比面：reserved cfx 的
 @@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址。
 @@
-@@ 016–021 = 超页 / 小页缺失（`m20-testcases-022`）：`spec/DADAO-12` 的
+@@ 016–021 = 超页 / 小页缺失：`spec/DADAO-12` 的
 @@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
 @@ 由 `ptw_geometry` 从 spec 派生、经生成器落到 `PTW_*`/`PTE_*` 符号。
 @@
@@ -54,7 +54,7 @@
 
 	.include "tests/inst/macros/inst_test.inc"
 
-	@@ Vast 64 KiB mode SRAM 布局（m20-spec-003）：覆盖 `inst_test.inc` 的 Tiny
+	@@ Vast 64 KiB mode SRAM 布局：覆盖 `inst_test.inc` 的 Tiny
 	@@ 固定地址（`ENTRY`/`TEST_BUF`/`TEST_EXITB` 来自 machine-tiny.inc）。
 	.set	TEST_BUF,   0x0fff00001000
 	.set	TEST_EXITB, 0x0fff00000030
@@ -136,12 +136,12 @@
 	ld.o	\rd, [rb20, HMON_FRAME_CAUSE_IP]
 .endm
 
-@@ PTW 细节位（`cfx_ptw cg8 rc4`；`m20-testcases-022`）
+@@ PTW 细节位（`cfx_ptw cg8 rc4`）
 .macro	READ_DETAIL rd
 	cfx2rd	cfx_ptw, cg8, rc4, \rd
 .endm
 
-@@ 022/023（`m20-testcases-024`）：把当前同步帧（`cg4 rc0`–`rc5` +
+@@ 022/023：把当前同步帧（`cg4 rc0`–`rc5` +
 @@ `cg5 rc0`–`rc3`）抄到 `[rb]`。`DADAO-12`；嵌套时这是软件
 @@ 快照（「异常嵌套由软件解决」——硬件只有单帧）。
 .macro	FRAME_SAVE rb

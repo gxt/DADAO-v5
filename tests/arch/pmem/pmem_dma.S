@@ -1,4 +1,4 @@
-@@ pmem_dma.S — `cfx_pmem`（cfxha 32）DMA 完成中断 + 同界多源（`m16-testcases-014`）
+@@ pmem_dma.S — `cfx_pmem`（cfxha 32）DMA 完成中断 + 同界多源
 @@
 @@ 目的：在 **Kaiwu-Vast** 的三承载（QEMU / gem5 / chipyard `WumingVastConfig`）上
 @@ 验证 `spec/DADAO-12`（DMA 与 D-cache 的一致性 = 软件负责）与
@@ -26,8 +26,8 @@
 @@     掩码行；投递目标都是 `cfx_hart` 的 supv 单向量。
 @@
 @@ 为什么不含 cfx_pmem 的 cg8/cg12/13/14 寄存器面：这些槽是三承载都已实现
-@@ 的寄存器面（QEMU `m16-qemu-006`、gem5 `m16-gem5-025`、RTL
-@@ `m16-chipyard-022`），但另由 RTL 探针 `pmem.S` 逐槽覆盖；本文件只碰
+@@ 的寄存器面（QEMU、gem5、RTL
+@@ 但另由 RTL 探针 `pmem.S` 逐槽覆盖；本文件只碰
 @@ cg15 + `cfx_hart cg15` + monitor 掩码 + `cfx_cache cg8`，故可逐槽比较。
 @@
 @@ 期望值见 `pmem_oracle.py`（现场从 `spec/DADAO-12`、
@@ -149,7 +149,7 @@
 	PMW	3, \flags
 .endm
 
-@@ 有界轮询（`m20-qemu-011`）：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
+@@ 有界轮询：每次迭代 `swym 4095` = 4096 拍 = 4096 ns
 @@ （测试机 1 count = 1 ns），超 `POLL_LIMIT` 次写唯一失败标记走 `fail_exit`。
 @@ 标记：POLL_BUSY 0xBAD00004 / POLL_PENDING 0xBAD00005 / POLL_UNION 0xBAD00006。
 .equ	POLL_LIMIT, 65536
@@ -439,7 +439,7 @@ h_body:
 	@@ =====================================================================
 	@@ 捕获：屏蔽期只置 pending（bit32），放行后同一界投递
 	@@ =====================================================================
-	@@ H 体在 hypv 下取异步进入 ⇒ 运行模式上限抬到 hypv（m18-spec-009）；
+	@@ H 体在 hypv 下取异步进入 ⇒ 运行模式上限抬到 hypv；
 	@@ handler 首帧 ack 后恢复默认 2，后续阶段在 supv 下进入。
 	WCFX_IMM cfx_hart, cg15, rc14, 3
 	WCFX_IMM cfx_hmon, cg15, rc2, MASK_ALL

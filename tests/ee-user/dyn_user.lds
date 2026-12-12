@@ -1,4 +1,4 @@
-/* dadao-dyn.lds — DADAO dynamic-object (ET_DYN) link script — LLVM-094t 阶段 B。
+/* dadao-dyn.lds — DADAO dynamic-object (ET_DYN) link script — 。
  *
  * 用途：把 PIC 目标文件链接成 **ET_DYN**（`-shared` 共享库 / `-pie` 动态可执行），
  * 供「能产出 + 静态可核」的阶段 B 判据使用（运行 = P3）。
@@ -21,7 +21,7 @@
  * （实测：漏列 `.dynsym` 等合成段会让 `PT_INTERP.p_filesz` 被撑大）。
  *
  * 边界：本脚本只解决「小模块」的可及性；**通用**解法是 的两段式路径
- * （`ABS48` 序列 + `ldm.o_rrri_rb`，归 LLVM-094t 阶段 C）。
+ * （`ABS48` 序列 + `ldm.o_rrri_rb`，归阶段 C）。
  */
 PHDRS
 {

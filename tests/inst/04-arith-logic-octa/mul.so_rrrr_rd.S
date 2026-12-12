@@ -62,7 +62,7 @@
 	@@ 两源同名：x * x
 	TEST_AR_DUAL        14, mul.so, rd10, rd11, 0x0000000000000000, 0x0000000000000000, rd13, 0xFFFFFFFFFFFFFFFF, rd13, 0xFFFFFFFFFFFFFFFF, 0x0000000000000000, 0x0000000000000001
 
-	@@ [15] 迁移（m13-testcases-045）：乘数位型压力 —— 0xAAAA..AB（负、奇）× 0x2FE7D（小乘数）
+	@@ [15] 迁移：乘数位型压力 —— 0xAAAA..AB（负、奇）× 0x2FE7D（小乘数）
 	@@   手算：a = −((2^64−1)/3) = −0x5555555555555555；b = 0x2FE7D = 3 × 0xFF7F
 	@@   ⇒ |积| = 0xFF7F × (2^64−1) = 0xFF7E_FFFFFFFFFFFF0081（80 位，正）
 	@@   取 128 位补码 ⇒ 积 = 0xFFFFFFFFFFFF0081_000000000000FF7F（高半全 1 段 + 0x0081）

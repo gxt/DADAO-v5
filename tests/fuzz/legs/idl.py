@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IDL 腿：随机镜像 → 逐指令 trace（`m21-testcases-010`）。
+"""IDL 腿：随机镜像 → 逐指令 trace。
 
 语义 golden 是 `idl/tools/idl_exec.py` 派生的执行器；本文件**只做适配**，
 不重写执行器/译码器/寄存器口径：
@@ -339,7 +339,7 @@ def _shrink(words, workdir, bootrom, toolchain, entry, second_leg) -> dict:
     """把主体槽收缩到仍与 `second_leg` 发散的 1-minimal 集合（接点实现）。
 
     `second_leg(words) -> records`：第二方腿的同一镜像重跑入口（如
-    `m21-testcases-011` 的 QEMU 腿）。本件不触发该路径。
+     的 QEMU 腿）。本件不触发该路径。
     """
     from shrink import shrink
 

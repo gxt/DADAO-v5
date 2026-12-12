@@ -1,8 +1,8 @@
-@@ tests/arch/time/time.body.S — `arch-time-001` 的测试 body（cfx_time，m16-chipyard-023）
+@@ tests/arch/time/time.body.S — `arch-time-001` 的测试 body（cfx_time）
 @@
 @@ **只放「测什么」**：运行模式环境（进入 hmon/smon/umon、栈、异常向量、签名
-@@ 输出、退出）在 `tests/arch/common/env-{hmon,smon,umon}/env.S`（m16-testcases-015/
-@@ 017），同一份 body 在三种模式下各跑一次，签名流三模式逐槽相同。
+@@ 输出、退出）在 `tests/arch/common/env-{hmon,smon,umon}/env.S`
+@@ 同一份 body 在三种模式下各跑一次，签名流三模式逐槽相同。
 @@
 @@ 观测面（`DADAO-12`：`cfx_time` 是 per-system 全局时间计数器，只读、
 @@ **没有中断**）：

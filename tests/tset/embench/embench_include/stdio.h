@@ -1,4 +1,4 @@
-/* Minimal freestanding <stdio.h> for the DADAO Embench port (TESTCASES-039t).
+/* Minimal freestanding <stdio.h> for the DADAO Embench port.
  *
  * No stdio is available (freestanding).  Every printf/puts call in Embench-iot
  * is inside a debug macro (DEBUG/ROUNDS/DO_TRACING/SLRE_DEBUG) that the default

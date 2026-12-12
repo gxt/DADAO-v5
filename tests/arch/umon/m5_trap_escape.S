@@ -1,4 +1,4 @@
-@@ m5_trap_escape.S — M5 L3 execution vector: general trap enters the vector, escape returns (TESTCASES-033t).
+@@ m5_trap_escape.S — M5 L3 execution vector: general trap enters the vector, escape returns.
 @@
 @@ Capability: a general (non-semihosting) `trap cfx_umon, immu18` with
 @@ immu18 < 0x3FF00 records cause CFXTRAP (1<<0) and enters the target cfx
@@ -6,7 +6,7 @@
 @@ `escape cfx_umon` after writing `cg5 rc3` = cause ip + 4 (DADAO-12;
 @@ DADAO-22).
 @@
-@@ TESTCASES-092t: the body runs in hypv and the earlier boot stage (hmon)
+@@ the body runs in hypv and the earlier boot stage (hmon)
 @@ points cfx_umon's hypv vector at the profile ENTRY, i.e. at the body itself —
 @@ a trap into that vector would restart the body (self-loop).  The body
 @@ therefore installs its own vector first: `cfx2rc cfx_umon, cg3, rc15, <stub>`.

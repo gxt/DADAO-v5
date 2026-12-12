@@ -30,7 +30,7 @@
 	TEST_ST_RF        14, st.o,   rf2,   rb6,   TEST_DATA,          0x060,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_ST_RF  15, st.o,    rf5,   rb6,   MSTORE + 0x1C0,   0x000,    0x7FFFFFFFFFFFFFFF, 0x7FFFFFFFFFFFFFFF
 	TEST_ST_RF  16, st.o,    rf5,   rb6,   MSTORE + 0x1C8,   0x000,    0x8000000000000000, 0x8000000000000000
@@ -68,7 +68,7 @@ __rb0p:
 __rb0p_ck:
 	__CHECK_MEM 20, (ENTRY + 0x2188), 0, 0x1111111111111111
 
-	@@ ==== m17-testcases-004：rf0 作源（`spec/SimRISC-00` 位域独立派生期望）====
+	@@ ==== ：rf0 作源（`spec/SimRISC-00` 位域独立派生期望）====
 	@@ `set.w rf0, wp0/wp2` 只写 [4:0] 异常状态 / [33:32] 舍入模式；其余位（只读 qNaN 与 SBZ）保持。
 	@@ 期望 = [63:51]0b0111111111111 | [50:34]0 | [33:32]00 | [31:22]0b0111111111 | [21:0]0
 	@@      = 0x7FF8_0000_7FC0_0000（任务书原文 0x7FF8_00FF_C000_0000 在 [39:32] 置 1，

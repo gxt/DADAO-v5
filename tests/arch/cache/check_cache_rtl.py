@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`tests/arch/cache/check_cache_rtl.py` — cfx5 的 RTL 承载（`m16-testcases-009`）。
+"""`tests/arch/cache/check_cache_rtl.py` — cfx5 的 RTL 承载。
 
 与 QEMU/gem5 驱动（`check_cache.py`）**共用同一份**槽序与期望
 （`tests/arch/cache/cache_oracle.py`）：同一 case、同一 8 字节签名流、逐槽相同。
@@ -469,7 +469,7 @@ def selfcheck() -> int:
         gaps = {(c.get("case"), c.get("mode") or "hmon")
                 for c in (coverage.get("cases") or [])
                 if c.get("verdict") == "gap"}
-        # cfx5 的 common face 已在 RTL 落地（`m16-chipyard-027`）：只剩
+        # cfx5 的 common face 已在 RTL 落地：只剩
         # `cache-model=off` 这一机器维度没有 RTL 开关。
         want_gaps = {("arch-cache-004", "hmon")}
         missing = sorted(want_gaps - gaps)

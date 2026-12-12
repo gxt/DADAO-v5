@@ -5,7 +5,7 @@
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
-@@ ---- 文件专用宏（m15-testcases-002 下沉；只被本文件使用）----
+@@ ---- 文件专用宏（只被本文件使用）----
 @@ rb 目的（实测经 rb2rd 搬到 rd21）
 .macro TEST_LD_RB pt, mnem, dst, base, baseval, off, exp
 	set.rb \base, \baseval
@@ -49,7 +49,7 @@ __ck_\@:
 	__CHECK_RD 15, rd21, 0x0011223344556677
 
 
-	@@ ==== m15-testcases-010 追补：boundary 极值 + rb0 作基址三档 ====
+	@@ ==== 追补：boundary 极值 + rb0 作基址三档 ====
 	@@ ---- boundary：宽度极值（正向极大 / 负向极小 / 全 1；取自 TEST_DATA 现有 8 字节数据单元）----
 	TEST_LD_RB  16, ld.o,    rb5,   rb6,   TEST_DATA,          0x028,    0x7FFFFFFFFFFFFFFF
 	TEST_LD_RB  17, ld.o,    rb5,   rb6,   TEST_DATA,          0x020,    0x8000000000000000

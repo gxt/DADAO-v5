@@ -63,7 +63,7 @@
 	@@ 两源同名 ⇒ 0
 	TEST_AR_ORRR        15, rem.so, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0xFFFFFFFFFFFFCFC7, rd11, 0xFFFFFFFFFFFFCFC7, 0x0000000000000000
 
-	@@ ==== m20-testcases-011 追补：定值表剩余分支 + 余数符号 ====
+	@@ ==== 追补：定值表剩余分支 + 余数符号 ====
 	@@ 同一位型的 .so/.uo 对照：-7 rem 2 ⇒ -1（余数符号 = 被除数）；rem.uo 同操作数 ⇒ 1。
 	TEST_AR_ORRR        16, rem.so, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFF9, rd7, 0x0000000000000002, 0xFFFFFFFFFFFFFFFF
 
