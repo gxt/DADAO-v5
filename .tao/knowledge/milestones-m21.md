@@ -32,12 +32,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-043 | 2026-12-12 17:57 | 4–6 h | wuqing config 拆到独立 `WuqingConfigs.scala`（隔离 M22 Vast 改动） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-043 | 2026-12-12 18:28 | wuqing config 拆到 WuqingConfigs；DadaoConfigs 去 79 行 |
 | m21-chipyard-039 | 2026-12-12 17:55 | 合法性/FP 译码上移：100M −2.705→−1.734；dst0 族 98→0 |
 | m21-chipyard-038 | 2026-12-12 10:15 | mdu/fpSlow CE 锥：100M −3.729→−2.705；47→0 |
 | m21-chipyard-036 | 2026-12-12 05:46 | ID 第二拍：275 全 +1；WNS −3.729；g6 消失、新 worst mdu/fpSlow |
