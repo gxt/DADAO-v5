@@ -42,6 +42,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-gem5-001 | 2026-12-12 22:38 | 4–8 h | DadaoNodeTlb 替换改 PLRU：普通页 PLRU/超页 PseudoLRU、无效优先，与 Rocket/RTL 同构 |
 | m22-chipyard-007 | 2026-12-12 22:05 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 
 ## 已验证
