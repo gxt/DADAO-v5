@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent, spec-derived reference model for the 55 B7 floating-point ids.
 
-This module is the differential oracle for `exec/b7.cc` (GEM5-012t).  It is
+This module is the differential oracle for `exec/b7.cc`.  It is
 independent of the gem5 C++ implementation: values are exact `Fraction`s and
 every rounding is an explicit integer decision derived from
 
@@ -759,7 +759,7 @@ def model(vec):
         dst0 = fields[dst_field.name]
         src0 = fields[src_fields[0].name]
         # Both remaining convert_ff ids change format (ft<->fo); the
-        # same-format bit copies (ft2ft/fo2fo) were retired by m13-spec-010 --
+        # same-format bit copies (ft2ft/fo2fo) were retired --
         # the rf-group block copy is `rf2rf` in B5.
         code = fields[imm_field.name]
         m = 0 if code == 0 else conv_mode(code, mode)
@@ -1443,7 +1443,7 @@ def edge_vectors():
             rf = {3: value, 2: 0xAAAA000000000000}
             add(inst_id, f"{pos}", {"rfhb": 2, "rfhc": 3, "immu6": 2}, rf)
     # ---- convert_ff: payload, overflow, underflow ------------------------
-    # m13-spec-010: only the format-changing pairs remain (the same-format
+    # Only the format-changing pairs remain (the same-format
     # copies ft2ft/fo2fo are gone; the rf block copy is `rf2rf` in B5).
     for src, dst in (("ft", "fo"), ("fo", "ft")):
         inst_id = f"{src}2{dst}_orri_rf"

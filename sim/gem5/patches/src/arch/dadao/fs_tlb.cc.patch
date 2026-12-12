@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/fs_tlb.cc b/src/arch/dadao/fs_tlb.cc
 new file mode 100644
-index 0000000..c364830
+index 0000000..fb5f01f
 --- /dev/null
 +++ b/src/arch/dadao/fs_tlb.cc
 @@ -0,0 +1,121 @@
@@ -105,7 +105,7 @@ index 0000000..c364830
 +    // map has no walk, so the translation completes inline.  This is the
 +    // entry point a future Tiny PTW would make asynchronous: charge the walk
 +    // and call `finish` from a scheduled event instead of inline
-+    // (m16-gem5-015; the walk cost must then come from the RTL).
++    // (the walk cost must then come from the RTL).
 +    translation->finish(translate(req, tc, mode), req, tc, mode);
 +}
 +

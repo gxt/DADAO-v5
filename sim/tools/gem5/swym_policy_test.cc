@@ -1,5 +1,5 @@
 /*
- * Standalone policy harness for ``swym N`` (m19-gem5-001).
+ * Standalone policy harness for ``swym N``.
  *
  * Compiled by ``sim/tools/gem5/check_swym.py`` together with the generated cycle
  * table and ``arch/dadao/wuming_latency.hh``; no gem5 headers and no gem5

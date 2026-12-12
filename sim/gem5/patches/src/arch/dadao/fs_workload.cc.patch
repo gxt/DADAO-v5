@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/fs_workload.cc b/src/arch/dadao/fs_workload.cc
 new file mode 100644
-index 0000000..1a0e394
+index 0000000..9f485c2
 --- /dev/null
 +++ b/src/arch/dadao/fs_workload.cc
 @@ -0,0 +1,612 @@
@@ -281,7 +281,7 @@ index 0000000..1a0e394
 +FsWorkload::nodeLoadable(Addr addr, Addr len) const
 +{
 +    // Vast test carriers are placed by run mode in umon/smon/hmon SRAM
-+    // (spec/Kaiwu §1.1 test convention, m20-spec-003); the host loader may
++    // (spec/Kaiwu test convention); the host loader may
 +    // install them there as well as in PA RAM.  The other cfx SRAMs belong to
 +    // their cfx and are never loader windows.
 +    return inRange(p_ram_base, p_ram_size, addr, len) ||

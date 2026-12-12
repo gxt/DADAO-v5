@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..1a7c4ed
+index 0000000..2381f8e
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,607 @@
+@@ -0,0 +1,606 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -425,7 +425,7 @@ index 0000000..1a7c4ed
 +    if (cfxha != 0 && nodePermDenied(s, cfxha, fetch ? 3 : 1))
 +        return std::make_shared<NodePermFault>(va, faultPc);
 +
-+    // Core-internal SRAM (spec/Kaiwu, m20-spec-003): one window per
++    // Core-internal SRAM (spec/Kaiwu): one window per
 +    // implemented cfx at internal offset 0x3ff_0000_0000.  Checked before the
 +    // memory window so that cfx0's umon window (addr[47:42] == 0) wins over
 +    // the page-table walk.  A cfx whose SRAM window this is not (or an address
@@ -585,8 +585,7 @@ index 0000000..1a7c4ed
 +{
 +    // Timed access (instruction fetch under a TimingSimpleCPU).  The TLB
 +    // lookup and, on a miss, the two-level walk run inline: the walk costs
-+    // **0 cycles** (m16-gem5-015 declares that explicitly in
-+    // configs/dadao/fs.py, --cpu-type timing).  This call is the insert point
++    // **0 cycles** (configs/dadao/fs.py, --cpu-type timing).  This call is the insert point
 +    // for a walk latency: schedule `translation->finish(...)` after the walk
 +    // cost instead of calling it inline, with the cost taken from the RTL.
 +    translation->finish(translate(req, tc, mode, true), req, tc, mode);

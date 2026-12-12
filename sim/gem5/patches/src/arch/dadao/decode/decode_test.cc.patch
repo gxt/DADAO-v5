@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/decode/decode_test.cc b/src/arch/dadao/decode/decode_test.cc
 new file mode 100644
-index 0000000..e263fee
+index 0000000..fe448e6
 --- /dev/null
 +++ b/src/arch/dadao/decode/decode_test.cc
 @@ -0,0 +1,467 @@
@@ -12,18 +12,18 @@ index 0000000..e263fee
 + *
 + * Covers:
 + *   * 264 positive rows  -- one per contracts/opcodes.yaml entry (the
-+ *     GEM5-002t semantic matrix), asserting id/format/field/opcode/sub-table/
++ *     semantic matrix), asserting id/format/field/opcode/sub-table/
 + *     batch plus the extracted field values and the legality/rule metadata;
 + *   * all unused opcode bytes and all reserved sub-table slots -> ILLI;
 + *   * identity regressions (same-encoding-different-meaning, new, deleted,
-+ *     mnemonic-only-same) from GEM5-002t;
-+ *   * static legality cases (GEM5-005t) -- `sc` destination rd0 => ILLI while
++ *     mnemonic-only-same) from the semantic matrix;
++ *   * static legality cases -- `sc` destination rd0 => ILLI while
 + *     the rdHC source reading rd0 stays legal, the scaleB exponent rdHD=0
-+ *     is legal, and `swym` immu18[17:12] != 0 => ILLI (m19-gem5-001).
++ *     is legal, and `swym` immu18[17:12] != 0 => ILLI.
 + *     B0 only publishes the legality data; B1-B6 raise the fault,
 + *     so this harness evaluates the published expressions against the decoded
 + *     fields instead of expecting decodeWord() to reject the word;
-+ *   * the retired scaleB `rfhd`/`rf` third operand (SPEC-181t F5.2 C1) must
++ *   * the retired scaleB `rfhd`/`rf` third operand (contract-fp) must
 + *     not reappear in the table;
 + *   * table integrity (unique ids, unique mask/value, batch boundary counts).
 + */
@@ -84,7 +84,7 @@ index 0000000..e263fee
 +    const char *reason;
 +};
 +
-+// GEM5-005t: one static-legality probe over the published legality data.
++// one static-legality probe over the published legality data.
 +struct LegalityCase
 +{
 +    const char *id;
@@ -93,7 +93,7 @@ index 0000000..e263fee
 +    const char *reason;
 +};
 +
-+// GEM5-005t: negative guard for a retired field name/bank pair.
++// negative guard for a retired field name/bank pair.
 +struct LegacyFieldCase
 +{
 +    const char *id;
@@ -250,7 +250,7 @@ index 0000000..e263fee
 +//   * "<field> != <bank>0" (e.g. "rdhb != rd0") -- a register field must not
 +//     name the zero register;
 +//   * "<field>[hi:lo] == 0" (e.g. "immu18[17:12] == 0") -- an SBZ bit slice
-+//     of a field must be zero (encode_sbz; m19-gem5-001 swym).
++//     of a field must be zero (encode_sbz; e.g. swym immu18[17:12]).
 +// Anything else is reported as Unsupported so a new rule shape cannot pass
 +// silently.  B0 publishes legality as data (B1-B6 raise the fault), so this is
 +// where the data itself is exercised.

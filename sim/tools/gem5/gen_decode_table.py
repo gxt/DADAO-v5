@@ -4,7 +4,7 @@
 Spec-first: the decode table is derived from ``contracts/opcodes.yaml`` (the
 machine-readable projection of ``.tao/contracts/contract-isa.md`` /
 ``contract-fp.md``); the assertions are derived from
-``tests/data/GEM5-002t-semantic-matrix.tsv`` (GEM5-002t snapshot).
+``tests/data`` (the frozen semantic-matrix snapshot).
 The two inputs are cross-checked row by row, so a drift in either side fails
 the generator instead of silently producing a table that disagrees with the
 matrix.
@@ -27,16 +27,16 @@ Outputs (all generated, never hand-edited):
 ``--check`` re-generates everything in memory and compares it byte for byte
 with the files on disk (drift gate used by ``make check-gem5-decode``).
 
-GEM5-005t adds the SPEC-181t data to the same corpus: the ``ftsclb``/
-``fosclb`` third operand is ``rdhd`` (rd bank), 12 ``sc.*`` rows keep
-``rdhb != rd0`` with the ``dst_rd0`` rule, plus generated legality cases and a
-negative guard for the retired ``rfhd`` spelling.  The curated guards make a
-contract regression fail here instead of silently emitting a stale table.
+The corpus also carries the ``ftsclb``/``fosclb`` third operand ``rdhd``
+(rd bank), the 12 ``sc.*`` rows' ``rdhb != rd0`` ``dst_rd0`` rule, generated
+legality cases and a negative guard for the retired ``rfhd`` spelling.  The
+curated guards make a contract regression fail here instead of silently
+emitting a stale table.
 
 B0 scope: decode/format/field/opcode/sub-table dispatch only.  Execution
 semantics (B1-B7) are not part of this table; the batch column only fixes the
-B1-B7 boundary counts (38/8/42/63/28/30/55), frozen from the GEM5-002t
-figures (that report is no longer in the tree).
+B1-B7 boundary counts (38/8/42/63/28/30/55), frozen from the historical
+matrix figures (that report is no longer in the tree).
 """
 from __future__ import annotations
 
@@ -52,7 +52,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
-MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
+# The snapshot under tests/data keeps its historical file name; resolve it
+# by pattern so no task id is repeated in code.
+MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "contracts/opcodes.yaml"
 ASSERT_TSV = ROOT / "sim/gem5/decode-assertions.tsv"
 NEGATIVE_TSV = ROOT / "sim/gem5/decode-negative.tsv"
@@ -61,8 +63,8 @@ BATCH_COUNTS = {"B1": 38, "B2": 8, "B3": 42, "B4": 63,
                 "B5": 29, "B6": 30, "B7": 53}
 BATCH_NAMES = ["B1", "B2", "B3", "B4", "B5", "B6", "B7"]
 
-# m13-spec-010: `ft2ft`/`fo2fo` retired, `rf2rf` added (263 ids).  The
-# GEM5-002t matrix was frozen before that change, so:
+# `ft2ft`/`fo2fo` retired, `rf2rf` added (263 ids).  The semantic matrix was
+# frozen before that change, so:
 #   * MATRIX_RETIRED_IDS are still in the matrix and must NOT be in the
 #     contracts any more (a resurrection fails here);
 #   * MATRIX_ABSENT_CONTRACT_REF names the ids the matrix does not know yet,
@@ -75,8 +77,7 @@ MATRIX_ABSENT_CONTRACT_REF = {
     "rf2rf_orri_rf": "contract-fp §12",
 }
 
-# SPEC-181t regression nets (user ruling 2026-11-01, SPEC-181t 已确认口径
-# F5.2/F8.2):
+# Contract regression nets (F5.2/F8.2):
 #   * F5.2 C1: ``ftsclb``/``fosclb`` third operand is ``rdHD`` (64-bit signed
 #     integer exponent, ``rd0`` == exponent 0), same ``orrr`` encoding; the old
 #     ``rfHD`` (rf bank) reading is invalid.
@@ -94,7 +95,7 @@ SC_RD0_IDS = (
 SC_RD0_DST = "rdhb"
 SC_RD0_SRC = "rdhc"
 
-# m13-spec-010: the rf-group block copy `rf2rf` may not write into rf0 (the
+# The rf-group block copy `rf2rf` may not write into rf0 (the
 # destination *range* contains rf0 iff the start is rf0), while reading rf0 as
 # a source stays legal.  Curated so a contract regression fails the generator.
 RF2RF_ID = "rf2rf_orri_rf"
@@ -212,8 +213,8 @@ def batch_of(row: dict, entry_id: str) -> str:
     """Map a matrix row to the B1-B7 implementation batch.
 
     The grouping is the one that reproduces the report's exact boundary
-    counts: B1 38 / B2 8 / B3 42 / B4 63 / B5 29 / B6 30 / B7 53 (m13-spec-010
-    moved `rf2rf` into B5 and retired two B7 ids; any other mapping changes the
+    counts: B1 38 / B2 8 / B3 42 / B4 63 / B5 29 / B6 30 / B7 53 (`rf2rf`
+    moved into B5 and two B7 ids retired; any other mapping changes the
     counts and fails the generator).
     """
     ref = row["contract_ref"]
@@ -396,7 +397,7 @@ def build_maps(entries: list[Entry]) -> tuple[dict[int, int], dict[int, int],
 
 
 def validate_spec181t(entries: list[Entry]) -> None:
-    """Curated SPEC-181t guards: the contracts must not regress.
+    """Curated fp/isa guards: the contracts must not regress.
 
     * ``ftsclb``/``fosclb`` third operand is ``rdhd`` in the ``rd`` bank
       (``orrr`` ``[5:0]``), not the old ``rfhd`` in the ``rf`` bank; the
@@ -413,19 +414,19 @@ def validate_spec181t(entries: list[Entry]) -> None:
         missing = sorted(set(SC_RD0_IDS) - contract_sc)
         extra = sorted(contract_sc - set(SC_RD0_IDS))
         fail(f"sc id set changed (missing {missing}, unexpected {extra}); "
-             "SPEC-181t F8.2 expects 12 sc.* rows")
+             "expected 12 sc.* rows")
 
     for entry_id in SCALE_RD_EXPONENT_IDS:
         entry = by_id.get(entry_id)
         if entry is None:
             fail(f"{entry_id}: missing from contracts/opcodes.yaml "
-                 "(SPEC-181t F5.2 C1)")
+                 "(F5.2 C1)")
         if len(entry.fields) != 3:
             fail(f"{entry_id}: {len(entry.fields)} fields, expected 3")
         third = entry.fields[2]
         if (third.name, third.bank) != ("rdhd", "rd"):
             fail(f"{entry_id}: third operand is {third.name}/{third.bank}, "
-                 "expected rdhd/rd (SPEC-181t F5.2 C1: rfHD -> rdHD)")
+                 "expected rdhd/rd (rfHD -> rdHD)")
         if (third.hi, third.lo, third.role) != (5, 0, "src"):
             fail(f"{entry_id}: third operand bits/role "
                  f"[{third.hi}:{third.lo}]/{third.role}, expected [5:0]/src")
@@ -436,10 +437,10 @@ def validate_spec181t(entries: list[Entry]) -> None:
         entry = by_id.get(entry_id)
         if entry is None:
             fail(f"{entry_id}: missing from contracts/opcodes.yaml "
-                 "(SPEC-181t F8.2)")
+                 "(F8.2)")
         if "dst_rd0" not in entry.rules:
             fail(f"{entry_id}: dst_rd0 rule reference missing "
-                 "(SPEC-181t F8.2: sc rdHB=rd0 => ILLI)")
+                 "(F8.2: sc rdHB=rd0 => ILLI)")
         if f"{SC_RD0_DST} != rd0" not in entry.legality:
             fail(f"{entry_id}: legality lacks '{SC_RD0_DST} != rd0' "
                  f"(got {list(entry.legality)})")
@@ -457,7 +458,7 @@ def validate_spec181t(entries: list[Entry]) -> None:
 
 
 def validate_rf2rf(entries: list[Entry]) -> None:
-    """Curated m13-spec-010 guard: the rf-group block copy must stay in place.
+    """Curated guard: the rf-group block copy must stay in place.
 
     ``rf2rf`` replaced the retired ``ft2ft``/``fo2fo``: orri/``rf`` with
     ``immu6`` as the element count, ``dst_rf0`` + ``mreg_*`` rule references and
@@ -468,7 +469,7 @@ def validate_rf2rf(entries: list[Entry]) -> None:
     entry = by_id.get(RF2RF_ID)
     if entry is None:
         fail(f"{RF2RF_ID}: missing from contracts/opcodes.yaml "
-             "(m13-spec-010 rf-group block copy)")
+             "(rf-group block copy)")
     if (entry.fmt, entry.ha) != ("orri", 0x3C):
         fail(f"{RF2RF_ID}: format/ha {entry.fmt}/0x{entry.ha:02x}, "
              "expected orri/0x3c (OPC-octa opx 111-100)")
@@ -490,8 +491,8 @@ def validate_rf2rf(entries: list[Entry]) -> None:
 def legality_cases(entries: list[Entry]) -> list[tuple[str, int, bool, str]]:
     """(id, inst, expect_illegal, reason) cases for the static legality data.
 
-    GEM5-005t scope: the 12 ``sc.*`` destination-rd0 rule plus the scaleB
-    exponent operand; m19-gem5-001 adds ``swym``'s immu18[17:12] SBZ rule.
+    Scope: the 12 ``sc.*`` destination-rd0 rule, the scaleB exponent operand,
+    and ``swym``'s immu18[17:12] SBZ rule.
     B0 still does not raise ILLI (B1-B6 execute), so these
     cases assert the legality metadata that those batches enforce.  ``rf2rf``
     is not listed here: its five legality expressions are asserted verbatim by
@@ -512,7 +513,7 @@ def legality_cases(entries: list[Entry]) -> list[tuple[str, int, bool, str]]:
                       "scaleB exponent rdHD=rd0 means exponent 0 (legal)"))
         cases.append((entry_id, entry.inst_with({"rfhb": 0}), True,
                       "scaleB dst rfHB=rf0 => ILLI (dst_rf0)"))
-    # m19-gem5-001: swym N = immu18[11:0]; immu18[17:12] is SBZ
+    # swym N = immu18[11:0]; immu18[17:12] is SBZ
     # (encode_sbz, SimRISC-12). N at its 12-bit maximum stays legal.
     swym = by_id["swym_oiii_imm"]
     cases.append(("swym_oiii_imm", swym.inst_with({"immu18": 0xFFF}), False,
@@ -527,7 +528,7 @@ def legacy_field_cases() -> list[tuple[str, int, str, str, str]]:
     legacy_name, legacy_bank = LEGACY_SCALE_THIRD
     return [
         (entry_id, 2, legacy_name, legacy_bank,
-         "SPEC-181t F5.2 C1: scaleB third operand is rdHD, not rfHD")
+         "scaleB third operand is rdHD, not rfHD")
         for entry_id in SCALE_RD_EXPONENT_IDS
     ]
 
@@ -565,7 +566,7 @@ def gen_cfx_alloc(entries: list[Entry]) -> str:
     codes, expr = cfx_allocated_codes(entries)
     lines = [
         # Provenance text must stay byte-identical to the generated C++ embedded
-        # in sim/gem5/patches (frozen by m23-sim-001), so it keeps the
+        # in sim/gem5/patches, so it keeps the
         # pre-migration script path.
         "// Generated by tools/gem5/gen_decode_table.py -- do not edit.",
         "// Source: .tao/contracts/contract-cfx-aliases.md §1"
@@ -601,7 +602,7 @@ def gen_decode_table(entries: list[Entry], coarse: dict[int, int],
     lines = [
         "// Generated by tools/gem5/gen_decode_table.py -- do not edit.",
         f"// Source: contracts/opcodes.yaml ({len(entries)} entries) "
-        "+ GEM5-002t matrix.",
+        "+ semantic matrix.",
         "// Included inside namespace gem5::DadaoISA::decode.",
         "namespace table {",
         "",
@@ -716,7 +717,7 @@ def gen_assertions(entries: list[Entry]) -> str:
     lines.append("inline constexpr size_t kRowAssertCount = "
                  "sizeof(kRowAsserts) / sizeof(kRowAsserts[0]);")
     lines.append("")
-    lines.append("// GEM5-005t: static legality cases (B0 publishes the data; "
+    lines.append("// static legality cases (B0 publishes the data; "
                  "B1-B6 raise the fault).")
     lines.append("inline constexpr LegalityCase kLegalityCases[] = {")
     for entry_id, inst, expect_illegal, reason in legality_cases(entries):
@@ -727,8 +728,7 @@ def gen_assertions(entries: list[Entry]) -> str:
     lines.append("inline constexpr size_t kLegalityCaseCount = "
                  "sizeof(kLegalityCases) / sizeof(kLegalityCases[0]);")
     lines.append("")
-    lines.append("// GEM5-005t: negative guard for the retired scaleB rf third "
-                 "operand (SPEC-181t F5.2 C1).")
+    lines.append("// negative guard for the retired scaleB rf third operand.")
     lines.append("inline constexpr LegacyFieldCase kLegacyFieldCases[] = {")
     for entry_id, index, name, bank, reason in legacy_field_cases():
         lines.append(
@@ -756,7 +756,7 @@ def gen_negative(entries: list[Entry], coarse: dict[int, int],
 
     # Every empty sub-table slot is an illegal encoding.  The old 0.4.1
     # op-level table would happily decode several of these; this is the
-    # coarse-mask regression guard (GEM5-002t F4).
+    # coarse-mask regression guard.
     for top in sorted(sub_slot):
         table = subtable[sub_slot[top]]
         for ha in range(64):
@@ -768,7 +768,7 @@ def gen_negative(entries: list[Entry], coarse: dict[int, int],
                          "reason": f"opcode 0x{top:02x} sub-table 0x{ha:02x} "
                                    "is reserved"})
 
-    # Explicit identity/encoding regressions from GEM5-002t + deletions.
+    # Explicit identity/encoding regressions + deletions.
     by_id = {entry.id: entry for entry in entries}
     curate = [
         ("0x5e000000", "ftfma_rrrr_rf",
@@ -801,9 +801,9 @@ def gen_negative(entries: list[Entry], coarse: dict[int, int],
         ("0x440c0000", "ftrnd_orri_rf", "ftrnd is new (roundint family)"),
         ("0x442c0000", "fornd_orri_rf", "fornd is new (roundint family)"),
         ("0x44080000", None,
-         "ft2ft was deleted by m13-spec-010; 0x44/0x02 is a reserved slot"),
+         "ft2ft was deleted; 0x44/0x02 is a reserved slot"),
         ("0x44280000", None,
-         "fo2fo was deleted by m13-spec-010; 0x44/0x0A is a reserved slot"),
+         "fo2fo was deleted; 0x44/0x0A is a reserved slot"),
     ]
     for inst, expected, reason in curate:
         if expected is not None:
@@ -878,8 +878,7 @@ def outputs(source: Path) -> dict[Path, str]:
     for entry in entries:
         counts[entry.batch] += 1
     if counts != BATCH_COUNTS:
-        fail(f"batch counts {counts} != {BATCH_COUNTS} (GEM5-002t §5, "
-             "remapped by m13-spec-010)")
+        fail(f"batch counts {counts} != {BATCH_COUNTS}")
     if sum(counts.values()) != len(entries):
         fail(f"batch counts do not sum to {len(entries)}")
 

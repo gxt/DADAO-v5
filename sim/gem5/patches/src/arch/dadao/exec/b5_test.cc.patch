@@ -1,11 +1,11 @@
 diff --git a/src/arch/dadao/exec/b5_test.cc b/src/arch/dadao/exec/b5_test.cc
 new file mode 100644
-index 0000000..03dd3c5
+index 0000000..28303ed
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5_test.cc
 @@ -0,0 +1,2210 @@
 +/*
-+ * DADAO gem5 B5 execution assertions (GEM5-010t).
++ * DADAO gem5 B5 execution assertions.
 + *
 + * Standalone C++17 harness (no gem5 headers): compiled by
 + * `tools/gem5/check_b5.py` against
@@ -1143,7 +1143,7 @@ index 0000000..03dd3c5
 +    }
 +    checkCopyOverlap("rd2rd_orri_rd", "rdhb", "rdhc", G_RD);
 +    checkCopyOverlap("rb2rb_orri_rb", "rbhb", "rbhc", G_RB);
-+    // m13-spec-010: the rf-group block copy forbids *any* overlap, complete
++    // the rf-group block copy forbids *any* overlap, complete
 +    // coincidence included (contract-fp).
 +    checkCopyOverlap("rf2rf_orri_rf", "rfhb", "rfhc", G_RF);
 +
@@ -1205,7 +1205,7 @@ index 0000000..03dd3c5
 +              "rf2rd rf0 reads the full 64-bit FCSR word");
 +    }
 +
-+    // rf2rf (m13-spec-010): rf-group block copy, full 64 bits per element,
++    // rf2rf: rf-group block copy, full 64 bits per element,
 +    // no conversion, no rounding, no flag update (contract-fp).
 +    {
 +        MockContext ctx;

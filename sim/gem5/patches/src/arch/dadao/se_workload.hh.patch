@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.hh b/src/arch/dadao/se_workload.hh
 new file mode 100644
-index 0000000..bb0abfb
+index 0000000..d821329
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.hh
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,65 @@
 +// DADAO syscall-emulation workload: the SE "OS" object.
 +//
 +// It owns the loader hook (an ET_EXEC DADAO object becomes a DADAO Process)
@@ -39,11 +39,10 @@ index 0000000..bb0abfb
 +    ByteOrder byteOrder() const override { return ByteOrder::big; }
 +
 +    /** Semihosting responder for a bare-metal Tiny/Kaiwu image loaded by
-+     *  SE (m16-gem5-007).  `NULL` -- the default -- keeps every existing SE
++     *  SE.  `NULL` -- the default -- keeps every existing SE
 +     *  run byte-identical: a `trap` with the semihosting tag then reaches the
 +     *  execution core and panics there, exactly as before.  Kaiwu-Tiny
-+     *  applications reach the host only through semihosting (spec/Kaiwu
-+     * ), so a same-ELF comparison against the chipyard harness needs it. */
++     *  applications reach the host only through semihosting (spec/Kaiwu), so a same-ELF comparison against the chipyard harness needs it. */
 +    SimObject *getSemihosting() const override { return semihosting; }
 +
 +    /** Entry point of `trap cfx0, 0` (umon, SBI_UMON_SYSCALL). */

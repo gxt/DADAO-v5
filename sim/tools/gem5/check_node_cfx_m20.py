@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`sim/tools/gem5/check_node_cfx_m20.py` — node cfx register face / PTW / UART
-acceptance probe for the 0.8.1 SEE migration (m20-gem5-005).
+acceptance probe for the 0.8.1 SEE migration.
 
 Criterion source (independent oracle, never a gem5 observation):
 
@@ -12,8 +12,8 @@ Criterion source (independent oracle, never a gem5 observation):
     16-bit one-hot detail in `cfx_ptw cg8 rc4` (`MISSDGP` = bit4);
   * //: `cfx_time` = 62, `cfx_uart` = 61 (UART32/UART33 at
     `cg32`/`cg33`, source bits 32/33), `cfx_power` = 63;
-  * : cfxha 33 is `cfx_blk` (implemented by `m23-gem5-002`; its own register
-    face is covered by `check_cfx_blk_m23gem5002.py`), so this 0.8.1 register
+  * : cfxha 33 is `cfx_blk` (its own register face is covered by
+    `check_cfx_blk_m23gem5002.py`), so this 0.8.1 register
     probe does not assert an unimplemented-cfx path for it; 34 is reserved ⇒
     `ILLI`.
 

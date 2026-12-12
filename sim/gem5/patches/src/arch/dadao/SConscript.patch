@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/SConscript b/src/arch/dadao/SConscript
 new file mode 100644
-index 0000000..9d5fe64
+index 0000000..60b622c
 --- /dev/null
 +++ b/src/arch/dadao/SConscript
 @@ -0,0 +1,94 @@
@@ -41,38 +41,38 @@ index 0000000..9d5fe64
 +Source('exec/b7.cc', tags=['dadao isa'])
 +Source('exec/fp_soft.cc', tags=['dadao isa'])
 +# Unified batch dispatcher (plain C++; shared by inst.cc and the
-+# GEM5-013t convergence harness exec/converge_test.cc, which is compiled
++# convergence harness exec/converge_test.cc, which is compiled
 +# by tools/gem5/check_converge.py and is not part of the build).
 +Source('exec/dispatch.cc', tags=['dadao isa'])
-+# Syscall-emulation platform (GEM5-014t): host-page-table process, the minimal
++# Syscall-emulation platform: host-page-table process, the minimal
 +# syscall surface and the SE TLB/MMU/interrupt objects.  The FS memory model is
 +# intentionally absent.
 +Source('process.cc', tags=['dadao isa'])
 +Source('se_workload.cc', tags=['dadao isa'])
 +Source('tlb.cc', tags=['dadao isa'])
-+# FS Kaiwu-Tiny platform (GEM5-015t): BootROM/SRAM workload, identity
++# FS Kaiwu-Tiny platform: BootROM/SRAM workload, identity
 +# segment-checking TLB/MMU, machine-fault -> exit code and semihosting.  These
 +# are separate objects from the SE files above; SE behaviour is unchanged.
 +Source('fs_machine.cc', tags=['dadao isa'])
 +Source('fs_tlb.cc', tags=['dadao isa'])
 +Source('fs_workload.cc', tags=['dadao isa'])
 +Source('semihosting.cc', tags=['dadao isa'])
-+# FS Kaiwu-Node platform (GEM5-016t): cfx register file/monitor, PTW/TLB
++# FS Kaiwu-Node platform: cfx register file/monitor, PTW/TLB
 +# and the address-routing walk.  Separate sources; SE and Tiny stay untouched.
 +Source('node_cfx.cc', tags=['dadao isa'])
 +Source('node_tlb.cc', tags=['dadao isa'])
 +# Tiny cfx_power/cfx3 hmon model (M13 preamble): separate from the Vast
 +# (Node) register file; SE and Vast behaviour is unchanged.
 +Source('tiny_cfx.cc', tags=['dadao isa'])
-+# wuming per-instruction cycle table (M16, m16-gem5-002): generated from
++# wuming per-instruction cycle table (M16): generated from
 +# docs/core-wuming-cycle-model.md by tools/gem5/gen_wuming_cycles.py -- never
-+# edited by hand.  It only carries data; nothing calls it until the hook lands
-+# in m16-gem5-003, so the default (zero extra latency) behaviour is unchanged.
++# edited by hand.  It only carries data; nothing calls it until the hook lands,
++# so the default (zero extra latency) behaviour is unchanged.
 +Source('wuming_cycles.cc', tags=['dadao isa'])
 +
 +# Two-phase data-path trace (M21): initiateAcc/completeAcc destination values.
-+# Off unless --debug-flags=DadaoTwoPhase; used by the m21-gem5-001 evidence to
-+# dump the destination register on both sides of the split access.
++# Off unless --debug-flags=DadaoTwoPhase; dumps the destination register on
++# both sides of the split access.
 +DebugFlag('DadaoTwoPhase')
 +
 +SimObject('DadaoDecoder.py', sim_objects=['DadaoDecoder'], tags=['dadao isa'])

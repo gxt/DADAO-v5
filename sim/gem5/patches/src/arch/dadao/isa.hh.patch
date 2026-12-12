@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..beb42c3
+index 0000000..3f3c16a
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
 @@ -0,0 +1,343 @@
@@ -94,7 +94,7 @@ index 0000000..beb42c3
 +    void serialize(CheckpointOut &cp) const override;
 +    void unserialize(CheckpointIn &cp) override;
 +
-+    /** cfx_cache (cfx5) maintenance targets (m16-gem5-021).
++    /** cfx_cache (cfx5) maintenance targets.
 +     *
 +     *  The tag stores of the classic L1 I/D caches this hart drives, or
 +     *  nullptr when `cache-model` is off (fs.py wires them only together
@@ -102,7 +102,7 @@ index 0000000..beb42c3
 +     *  are the line directory that `all`/`PA 区间` maintenance selects from.
 +     *  A null store means there is nothing to maintain: cfx5 still exists
 +     *  and its registers stay accessible, but a command has no effect
-+     *  (CACHE-27 `cache-model` dimension; m16-gem5-023). */
++     *  (CACHE-27 `cache-model` dimension). */
 +    BaseTags *cfxItags() const { return cfxITagsStore; }
 +    BaseTags *cfxDtags() const { return cfxDTagsStore; }
 +
@@ -140,7 +140,7 @@ index 0000000..beb42c3
 +     *  the terminating semihosting exit both producers drop). */
 +    void fieldTraceAbort() { fieldTrace.suppress = true; }
 +    /** Stop producing records after the terminating semihosting exit: both
-+     *  reference producers end at that instruction (m21-chipyard-025 D3), and
++     *  reference producers end at that instruction, and
 +     *  gem5 may still execute one trailing word before the exit event wins. */
 +    void fieldTraceStop() { fieldTraceStopped = true; fieldTrace.suppress = true; }
 +    /** Tiny cfx instructions (`trap`/`escape`/...) enter the monitor without
@@ -155,7 +155,7 @@ index 0000000..beb42c3
 +    void resetThread() override;
 +
 +    // LR/SC reservation (B6): one slot per hart, keyed by the exact address and
-+    // the access width (contract-isa, SPEC-181t F8.1). No checkpoint
++    // the access width (contract-isa). No checkpoint
 +    // state: after a restore an sc simply fails (spurious failure is allowed).
 +    void setReservation(Addr addr, unsigned width);
 +    bool hasReservation(Addr addr, unsigned width) const;
@@ -174,11 +174,11 @@ index 0000000..beb42c3
 +    /** Per-thread "a queued signal is not blocked" hint.  The SE instruction
 +     *  loop tests it once per instruction, so a thread that is cancelled
 +     *  while spinning in user code (no syscall in sight) still takes the
-+     *  signal (GEM5-026t, musl's asynchronous cancellation). */
++     *  signal (musl's asynchronous cancellation). */
 +    bool hasPendingSignal() const { return pendingSignal; }
 +    void setPendingSignal(bool pending) { pendingSignal = pending; }
 +
-+    /** Guest data-memory accesses retired by the exec cores (m16-gem5-006).
++    /** Guest data-memory accesses retired by the exec cores.
 +     *
 +     *  Counted on every CPU model, so an Atomic-vs-Timing run of the same
 +     *  corpus must report the same numbers: the two models differ in the
@@ -191,7 +191,7 @@ index 0000000..beb42c3
 +            dataMemReads++;
 +    }
 +
-+    /** Address of the instruction entering `execute()` (m16-gem5-018).
++    /** Address of the instruction entering `execute()`.
 +     *
 +     *  The latency hook runs from `advanceInst()`, after `advancePC()`, so the
 +     *  thread's pc state no longer names the executed instruction.  A block
@@ -202,7 +202,7 @@ index 0000000..beb42c3
 +
 +    /** Two-phase data access switch (M21).  Off by default: the
 +     *  TimingSimpleCPU keeps the functional data path + cycle-table figures
-+     *  (the m16-gem5-006/012/018 baseline).  On: single ld/st and the
++     *  (the baseline).  On: single ld/st and the
 +     *  ldm/stm microops issue real memory packets and the cycle hook zeroes
 +     *  the C/D memory rows (the memory system accounts for them). */
 +    bool twoPhaseEnabled() const { return twoPhase; }
@@ -225,7 +225,7 @@ index 0000000..beb42c3
 +    void setMacroAborted(bool aborted) { microAborted = aborted; }
 +
 +  private:
-+    /** Guest data-memory accesses retired by the exec cores (m16-gem5-006). */
++    /** Guest data-memory accesses retired by the exec cores. */
 +    statistics::Scalar dataMemReads;
 +    statistics::Scalar dataMemWrites;
 +
@@ -265,17 +265,17 @@ index 0000000..beb42c3
 +
 +  private:
 +
-+    /** Optional gem5 TimingExpr for the B1/B2 multiplier latency (m16-gem5-004;
++    /** Optional gem5 TimingExpr for the B1/B2 multiplier latency;
 +     *  NULL keeps the generated table default). */
 +    TimingExpr *wumingMulExpr = nullptr;
 +
-+    /** MRPTR of the previous completed instruction (m16-gem5-004 RAS kind:
++    /** MRPTR of the previous completed instruction (RAS kind:
 +     *  a call that pushed to MemRAS lowers MRPTR, a ret that popped from it
 +     *  raises MRPTR; unchanged MRPTR means the RegRAS path). */
 +    mutable uint64_t wumingLastMrptr = 0;
 +    mutable bool wumingRasSeen = false;
 +
-+    /** Address of the instruction that entered `execute()` (m16-gem5-018). */
++    /** Address of the instruction that entered `execute()`. */
 +    Addr wumingInstAddr = 0;
 +
 +    /** Harts that currently hold a reservation (store-side invalidation). */
@@ -283,7 +283,7 @@ index 0000000..beb42c3
 +
 +    bool pendingSignal = false;
 +
-+    /** cfx_cache (cfx5) maintenance targets; null = no L1 wired (m16-gem5-021). */
++    /** cfx_cache (cfx5) maintenance targets; null = no L1 wired. */
 +    BaseTags *cfxITagsStore = nullptr;
 +    BaseTags *cfxDTagsStore = nullptr;
 +

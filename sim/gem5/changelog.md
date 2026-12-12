@@ -563,3 +563,10 @@
   - 摘要：**验证**：三方差分探针（qemu-user / gem5-SE / 宿主 x86-64，含 errno 与返回值）逐行一致：`setreuid(-1,-1)`/`setre*(ruid,-1)`/`setre*(ruid,ruid)`=0、`setre*(0,0)`=`EPERM`、`setfsuid/setfsgid` 返回旧 id（1000）且 adopt 0 不变、`getresuid/getresgid` 值正确、坏槽 `EFAULT`（槽 0 仍写入）、身份前后不变；qemu-only 整缓冲探针（64 KiB 页尾 + 下一页 unmap）gem5 与 qemu 逐行同（`n` 成功、`n+1` 与 65536 ⇒ `EFAULT`、缓冲未写），注入（`SysSetreuid` 回 fatal + 去掉整缓冲校验）⇒ 探针/缓冲双双红、qemu 仍绿；注入（`setfsuid` 返回 0）⇒ 值行红；`cp`+md5 还原重建 ⇒ 回绿。busybox `sh -c 'echo hi'`/`echo hi` 与 qemu 逐字节同；libc-test `functional/{popen,spawn,fcntl}` qemu 3/3 + gem5-SE 3/3。
   - 执行者：engineer
 
+
+## M24
+
+- **2026-12-12 `m24-gem5-001`**
+  - 摘要：**补丁集与工具脚本清任务号 + 注释瘦身（行为不变）**。私有树 58 份补丁（120 份中）删除任务号引用并按注释判据删辩解/历史叙述；`tools/gem5/` 脚本（生成器、检查器、探针、`build_gem5.py`）同口径清理；`gen_decode_table.py` 重导出 `decode_table/assertions/negative.inc` 与两份 tsv（仅注释/原因文本变化，断言计数 263/391/30/2 不变）。`build_gem5.py` 构建日志改名 `check-gem5-build.log`。`sim/gem5/README.md` 与差异盘点文档同步去任务号。
+  - 摘要：**验证**：私有树 `build_gem5.py --jobs 32` rc=0、`install-host` rc=0；`check-patch-tree`（私有源根）120 patch / 0 problem；SE 最小冒烟（hello：stdout 逐字节、rc=7）与 FS `check_tiny_hmon`（304 checks / 64 records）与改动前逐项一致；`gen_decode_table --check` 与 decode 断言 263/263+391/391+30/30+2/2。
+  - 执行者：engineer

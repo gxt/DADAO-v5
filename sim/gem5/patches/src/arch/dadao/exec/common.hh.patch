@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/common.hh b/src/arch/dadao/exec/common.hh
 new file mode 100644
-index 0000000..473988b
+index 0000000..9123075
 --- /dev/null
 +++ b/src/arch/dadao/exec/common.hh
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,236 @@
 +// DADAO gem5 execution core: shared register access for the B1-B7 batches.
 +//
 +// Plain C++ (no gem5 headers), like the B0 decode core, so the same code is
@@ -41,8 +41,7 @@ index 0000000..473988b
 + * RasOverflow/RasUnderflow are the B5 RAS faults (contract-isa); they are
 + * precise and only the B5 call/ret core can return them.
 + *
-+ * CfxReg/CfxEsc are the B6 runtime faults (contract-isa, spec/SimRISC-11
-+ * ): a missing cfx register combination or a rejected escape frame. They
++ * CfxReg/CfxEsc are the B6 runtime faults (contract-isa, spec/SimRISC-11): a missing cfx register combination or a rejected escape frame. They
 + * are appended after the existing values so no earlier enumerator changes.
 + *
 + * NotB7 is the B7 batch marker, appended last for the same reason.

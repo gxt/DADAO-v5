@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gem5 FS probe for m23-gem5-002: cfx_blk (cfxha 33) block device.
+"""gem5 FS probe: cfx_blk (cfxha 33) block device.
 
 Criterion source (expectations derived from the documents, never from the gem5
 implementation):
@@ -125,7 +125,7 @@ def main() -> int:
         return 1
 
     work_root = Path(args.work_dir) if args.work_dir else \
-        Path(tempfile.mkdtemp(prefix="m23-gem5-002-"))
+        Path(tempfile.mkdtemp(prefix="gem5-cfx-blk-"))
 
     bad = 0
     for item in selected:
@@ -133,7 +133,7 @@ def main() -> int:
         print("%s %s: %s" % ("[PASS]" if ok else "[FAIL]", item[0], msg))
         if not ok:
             bad += 1
-    print("m23-gem5-002 gem5 probe: %d/%d passed"
+    print("gem5 cfx_blk probe: %d/%d passed"
           % (len(selected) - bad, len(selected)))
     return 0 if bad == 0 else 1
 

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Refresh the stale notes of the GEM5-002t semantic matrix (GEM5-013t).
+"""Refresh the stale notes of the semantic matrix.
 
-The matrix (``tests/data/GEM5-002t-semantic-matrix.tsv``) is the
+The matrix under ``tests/data`` is the
 2026-11-01 baseline snapshot; four cell families were written before the later
 contract closures and still carry "open point" wording.  This tool rewrites
 *only* those cells, using the already-effective contracts -- it adds no new
 semantics and never touches ``spec/``, ``contracts/`` or any ``tests/`` asset
 other than this data file (the matrix itself lives under ``tests/data/``):
 
-* ``g1_note`` for the 12 ``lr.*`` rows (SPEC-182t F1: ``hb`` is SBZ, plus the
+* ``g1_note`` for the 12 ``lr.*`` rows (``hb`` is SBZ, plus the
   F8.1 reservation granularity);
-* ``g1_note`` for the 12 ``sc.*`` rows (SPEC-181t: ``sc`` destination
+* ``g1_note`` for the 12 ``sc.*`` rows (``sc`` destination
   ``rdhb == rd0`` is ILLI, plus the F8.1 reservation granularity);
-* ``g1_note`` for the 8 ``convert_f2i`` rows (SPEC-181t F5.3: finite inexact
+* ``g1_note`` for the 8 ``convert_f2i`` rows (finite inexact
   raises NX);
-* g1_note for the 12 contract-fp arithmetic rows (SPEC-181t F5.1
+* g1_note for the 12 contract-fp arithmetic rows (F5.1
   ``rem`` and F5.2 C1 ``sclb`` third source ``rdHD``);
 * ``exceptions`` of the 12 ``sc.*`` rows (append the missing ILLI rule);
 * ``semantics``/``operands`` of ``ftsclb``/``fosclb`` (``rfHD`` -> ``rdHD``,
@@ -41,7 +41,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
+# The snapshot under tests/data keeps its historical file name; resolve it
+# by pattern so no task id is repeated in code.
+MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "contracts/opcodes.yaml"
 
 TARGET_COLUMNS = ("g1_note", "exceptions", "semantics", "operands")
@@ -51,14 +53,14 @@ OLD_F2I = "spec 未明（contract-fp §16 开放点）"
 OLD_ARITH = "rem/sclb 边界 spec 未给逐位细则"
 
 LR_NOTE = ("lr 的 hb(rdHB) 为 SBZ 固定零字段，hb!=rd0 ⇒ ILLI（encode_sbz，"
-           "SPEC-182t）；数据目的为 rdHC；保留标记粒度=精确地址+访问宽度，"
+           "lr-reservation）；数据目的为 rdHC；保留标记粒度=精确地址+访问宽度，"
            "异常/中断进入、另一条 lr、同地址同宽度 store 清标记"
            "（contract-isa §14.2）")
-SC_NOTE = ("sc 目的 rdhb==rd0 ⇒ ILLI（dst_rd0，SPEC-181t）；保留标记粒度="
+SC_NOTE = ("sc 目的 rdhb==rd0 ⇒ ILLI（dst_rd0，sc-reservation）；保留标记粒度="
            "精确地址+访问宽度，异常/中断进入清标记，sc 执行后清全部标记；"
            "可伪失败，软件重试（contract-isa §14.2）")
 F2I_NOTE = ("饱和值按目标宽度符号性取；有限 inexact ⇒ NX（contract-fp §3，"
-            "SPEC-181t F5.3）")
+            "sc-reservation F5.3）")
 ARITH_NOTE = ("IEEE 语义按 contract-fp §5：rem 精确且不置 NX/OF/UF；sclb 第三源 "
               "rdHD 为 rd 组有符号 64 位指数；边界未明处按 IEEE 754-2019（§16）")
 SC_ILLI_SUFFIX = "；sc 目的 rdhb == rd0 → ILLI"

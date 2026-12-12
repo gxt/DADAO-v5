@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_tlb.hh b/src/arch/dadao/node_tlb.hh
 new file mode 100644
-index 0000000..59d8943
+index 0000000..5f3ff0f
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.hh
 @@ -0,0 +1,90 @@
@@ -60,7 +60,7 @@ index 0000000..59d8943
 +    const Addr ramBase;
 +    const Addr ramSize;
 +
-+    /** One core-internal SRAM window (spec/Kaiwu, m20-spec-003). Every
++    /** One core-internal SRAM window (spec/Kaiwu). Every
 +     *  implemented cfx owns one window at internal offset
 +     *  `NodeSramCfxOffset`; `cfxha` 0 (umon) is carved out of the memory
 +     *  window's VA range and wins over the page-table walk, the same reading

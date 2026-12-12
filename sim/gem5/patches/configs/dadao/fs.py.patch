@@ -1,11 +1,11 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..d137cfb
+index 0000000..d7da562
 --- /dev/null
 +++ b/configs/dadao/fs.py
 @@ -0,0 +1,643 @@
 +#!/usr/bin/env python3
-+# DADAO FS configuration (GEM5-015t Tiny, GEM5-016t Vast).
++# DADAO FS configuration (Tiny, Vast).
 +#
 +# The profile selects the machine geometry; every constant below is the single
 +# source passed to the workload, the TLB and the memories, and
@@ -17,7 +17,7 @@ index 0000000..d137cfb
 +#   vast: 64 KiB BootROM + 1 GiB PA RAM + ten core-internal SRAMs
 +#         (umon/smon/hmon 64 KiB, ptw/cache/hart/pmem/uart/time/power 8 KiB),
 +#         PTW identity map, cfx register file/monitor, cfx_pmem DMA,
-+#         cfx_time/cfx_hart (spec/Kaiwu, m20-spec-003).
++#         cfx_time/cfx_hart (spec/Kaiwu).
 +#
 +# `--cpu-type` selects the CPU model (same names as gem5's own
 +# configs/example/*.py):
@@ -30,11 +30,11 @@ index 0000000..d137cfb
 +#                     the same timed memory system (Tiny profile only; the
 +#                     Vast MMU/PTW pair has no Minor wiring yet, ADR-0068 D4).
 +#
-+# Timing-mode limits, stated rather than implied (m16-gem5-015):
++# Timing-mode limits, stated rather than implied:
 +#
 +# 1. **Data accesses are functional.**  The DADAO exec cores read memory
 +#    synchronously inside execute(), so a timed data access would need a
-+#    two-phase execute model (m16-gem5-006 待裁定 1).  The access translates
++#    two-phase execute model.  The access translates
 +#    through the guest TLB -- the same segment/PTW checks and the same
 +#    CFXMEM/CFXPERM/PTW faults the atomic path produces -- and then moves the
 +#    bytes functionally (src/arch/dadao/inst.cc, |functionalFsAccess|); the
@@ -50,7 +50,7 @@ index 0000000..d137cfb
 +# Memory-system latencies in timing mode are *not* written here: they are read
 +# from the ``memory_system:`` block of the generated cycle table
 +# (contracts/wuming-cycles.yaml, parsed out of
-+# docs/core-wuming-cycle-model.md); `make check-wuming-cycles` fails as soon as
++# docs/core-wuming-cycle-model.md); `gen_wuming_cycles.py --check` fails as soon as
 +# that block drifts, so a hand-copied latency cannot come back unnoticed.
 +
 +import argparse
@@ -63,7 +63,7 @@ index 0000000..d137cfb
 +from m5.objects.DadaoFsCPU import DadaoFsMinorCPU
 +
 +_HERE = os.path.dirname(os.path.abspath(__file__))
-+# m16-gem5-017: the SE timing config is `se.py --cpu-type timing`; the class
++# The SE timing config is `se.py --cpu-type timing`; the class
 +# and the cycle-table reader live there.
 +from se import DadaoTimingSimpleCPU, read_memory_system
 +
@@ -79,8 +79,8 @@ index 0000000..d137cfb
 +CYCLE_NS = 1.0
 +
 +# L1 geometry of the classic caches (`--caches`): one private I and D cache,
-+# 8 ways x 128 sets x 64 B = 64 KiB each, the RTL geometry
-+# (m16-gem5-020).  `cache-model=off` (the default) adds none of this: the
++# 8 ways x 128 sets x 64 B = 64 KiB each, the RTL geometry.
++# `cache-model=off` (the default) adds none of this: the
 +# memory system stays exactly as before.
 +L1_SIZE = "64KiB"
 +L1_ASSOC = 8
@@ -89,7 +89,7 @@ index 0000000..d137cfb
 +
 +class DadaoL1Cache(Cache):
 +    """Timing-neutral classic L1 (tag/data/response latency only; the cache
-+    serves the arch coverage, not the cycle criterion -- m16-gem5-020)."""
++    serves the arch coverage, not the cycle criterion)."""
 +
 +    tag_latency = 2
 +    data_latency = 2
@@ -107,7 +107,7 @@ index 0000000..d137cfb
 +    pass
 +
 +
-+# Core-internal SRAM windows of Kaiwu-Vast (spec/Kaiwu, m20-spec-003):
++# Core-internal SRAM windows of Kaiwu-Vast (spec/Kaiwu):
 +# one window per implemented cfx at internal offset 0x3ff_0000_0000.  The
 +# umon window (cfxha 0) is carved out of the memory window's VA range.
 +SRAM_KEYS = ("umon", "smon", "hmon", "ptw", "cache", "hart", "pmem", "uart",
@@ -305,8 +305,8 @@ index 0000000..d137cfb
 +        ] + [
 +            ("exit_block", g["exit_block"]),
 +        ]
-+    # GEM5-015t tiny keys, plus the M13 hmon SRAM geometry and the M19
-+    # fixed SRAM map (spec/Kaiwu).
++    # Tiny keys, plus the hmon SRAM geometry and the fixed SRAM map
++    # (spec/Kaiwu).
 +    return [
 +        ("bootrom_base", g["bootrom_base"]),
 +        ("bootrom_size", g["bootrom_size"]),
@@ -429,7 +429,7 @@ index 0000000..d137cfb
 +
 +    The numbers come from the generated cycle table, never from a literal in
 +    this file (a hand-copied latency is a drift source; the table is gated by
-+    `make check-wuming-cycles`).
++    `gen_wuming_cycles.py --check`).
 +    """
 +    mem_cycles = args.mem_latency
 +    xbar_cycles = args.xbar_latency
@@ -533,7 +533,7 @@ index 0000000..d137cfb
 +        # cfx_cache (cfx5) maintains exactly the two L1s built above; with no
 +        # cache wired the ISA sees no tag store, cache_exist reads 0 and a
 +        # legal command has no effect -- cfx5 itself stays implemented
-+        # (m16-gem5-021, CACHE-27 `cache-model` dimension / m16-gem5-023).
++        # (CACHE-27 `cache-model` dimension).
 +        # Set before m5.instantiate(), like the wuming switch below
 +        # (createThreads() is what builds `cpu.isa`).
 +        for isa in system.cpu.isa:
@@ -578,10 +578,10 @@ index 0000000..d137cfb
 +        return 2
 +    if args.cpu_type == "minor" and args.wuming_cycles:
 +        # The per-instruction cycle hook is TimingSimpleCPU's advanceInst; Minor
-+        # does not run it, and its cycle layering is m21-gem5-004.
++        # does not run it.
 +        print("gem5 FS: error: --wuming-cycles has no effect with "
 +              "--cpu-type minor (the hook is TimingSimpleCPU's advanceInst; "
-+              "Minor cycle layering is m21-gem5-004)", file=sys.stderr)
++              "Minor has no cycle layering)", file=sys.stderr)
 +        return 2
 +
 +    if args.dump_geometry:

@@ -1,11 +1,11 @@
 diff --git a/src/arch/dadao/exec/b3_test.cc b/src/arch/dadao/exec/b3_test.cc
 new file mode 100644
-index 0000000..bfb9234
+index 0000000..1e5f385
 --- /dev/null
 +++ b/src/arch/dadao/exec/b3_test.cc
 @@ -0,0 +1,2089 @@
 +/*
-+ * DADAO gem5 B3 execution assertions (GEM5-008t).
++ * DADAO gem5 B3 execution assertions.
 + *
 + * Standalone C++17 harness (no gem5 headers): compiled by
 + * `tools/gem5/check_b3.py` against

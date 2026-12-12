@@ -1,11 +1,11 @@
 diff --git a/src/arch/dadao/exec/b6_test.cc b/src/arch/dadao/exec/b6_test.cc
 new file mode 100644
-index 0000000..f916dc0
+index 0000000..f271ce7
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6_test.cc
 @@ -0,0 +1,1967 @@
 +/*
-+ * DADAO gem5 B6 execution assertions (GEM5-011t).
++ * DADAO gem5 B6 execution assertions.
 + *
 + * Standalone C++17 harness (no gem5 headers): compiled by
 + * `tools/gem5/check_b6.py` against

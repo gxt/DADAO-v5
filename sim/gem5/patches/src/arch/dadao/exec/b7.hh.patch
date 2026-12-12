@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b7.hh b/src/arch/dadao/exec/b7.hh
 new file mode 100644
-index 0000000..d36d4cb
+index 0000000..43da9ea
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7.hh
 @@ -0,0 +1,157 @@
@@ -11,7 +11,7 @@ index 0000000..d36d4cb
 +// adapter (inst.cc).
 +//
 +// Source of truth: the 53 B7 ids of contracts/opcodes.yaml, the same-id rows of
-+// the GEM5-002t semantic matrix, spec/SimRISC-07 (all sections + appendix B),
++// the semantic matrix, spec/SimRISC-07, contract-isa and contract-fp.
 +// spec/SimRISC-00 (rf/FCSR), spec/SimRISC-02 (cs.*-rf) and
 +// contract-fp. Every other decoded instruction reports
 +// NotB7; a batch-7 id that the table cannot execute aborts (never a silent
@@ -69,7 +69,7 @@ index 0000000..d36d4cb
 +    LegalDstRf0 = 1u << 0,   // dst_rf0: floating destination rf0 => ILLI
 +    LegalDstRd0 = 1u << 1,   // dst_rd0: integer destination rd0 => ILLI
 +    LegalCount = 1u << 2,    // mreg_zero + mreg_range_overflow (block forms)
-+    /** mreg_range_overlap.  No B7 row carries it after m13-spec-010 (the rf
++    /** mreg_range_overlap.  No B7 row carries it (the rf
 +     * block copy that did is `rf2rf` in B5); the bit stays so a contract row
 +     * that regains the rule still gets the check. */
 +    LegalOverlap = 1u << 3,

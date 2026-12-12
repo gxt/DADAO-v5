@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/faults.hh b/src/arch/dadao/faults.hh
 new file mode 100644
-index 0000000..ed6208f
+index 0000000..be7aa21
 --- /dev/null
 +++ b/src/arch/dadao/faults.hh
 @@ -0,0 +1,122 @@
@@ -38,14 +38,14 @@ index 0000000..ed6208f
 +
 +    FaultName name() const override { return "Illegal instruction"; }
 +
-+    /** Field-trace projection (m21-gem5-003): the encoding is cause_info. */
++    /** Field-trace projection: the encoding is cause_info. */
 +    ExtMachInst machInstValue() const { return machInst; }
 +
 +    void
 +    invoke(ThreadContext *tc, const StaticInstPtr &inst) override
 +    {
 +        // FS machine: map to the frozen guest exit code.  SE keeps panicking
-+        // (GEM5-014t behaviour, deliberately unchanged).
++        // (behaviour, deliberately unchanged).
 +        if (isFsMachine(tc)) {
 +            machineFaultAt(FaultILLI, tc->pcState().instAddr(),
 +                           machInst)->invoke(tc, inst);
@@ -77,7 +77,7 @@ index 0000000..ed6208f
 +
 +    FaultName name() const override { return "Misaligned memory access"; }
 +
-+    /** Field-trace projection (m21-gem5-003): cause_info = the address. */
++    /** Field-trace projection: cause_info = the address. */
 +    ExtMachInst machInstValue() const { return machInst; }
 +    uint64_t addressValue() const { return address; }
 +

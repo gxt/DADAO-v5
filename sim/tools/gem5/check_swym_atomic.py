@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""``swym N`` cycle-count and interrupt-atomicity probe (m19-gem5-001).
+"""``swym N`` cycle-count and interrupt-atomicity probe.
 
 Runs one Vast FS BootROM image on gem5 ``--cpu-type timing --wuming-cycles``
 and reports through the semihosting exit code (0 = pass).

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/tlb.hh b/src/arch/dadao/tlb.hh
 new file mode 100644
-index 0000000..221c208
+index 0000000..e2c64e8
 --- /dev/null
 +++ b/src/arch/dadao/tlb.hh
 @@ -0,0 +1,110 @@
@@ -10,7 +10,7 @@ index 0000000..221c208
 +// fill: translation is exactly "ask Process::pTable".  The FS page-table
 +// machinery (ADR-0039) is deliberately absent from this file.
 +//
-+// GEM5-030t adds the one thing a Linux page table also carries: per-page
++// A Linux page table also carries per-page
 +// read/write/execute permission.  The host page table has none, so the
 +// shadow is kept in DadaoISA::Process and consulted here before translating.
 +#ifndef __ARCH_DADAO_TLB_HH__
@@ -28,7 +28,7 @@ index 0000000..221c208
 +namespace DadaoISA
 +{
 +
-+/** Guest-visible access-permission fault (GEM5-030t).
++/** Guest-visible access-permission fault.
 + *
 + * Returned instead of a page-table fault when the shadow protection denies the
 + * access.  It must not go through Process::fixupFault(): the page may well be

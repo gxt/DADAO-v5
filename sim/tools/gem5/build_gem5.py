@@ -144,7 +144,7 @@ def main() -> int:
         return 1
     if not (source / "build_opts/DADAO").exists():
         print(f"build-gem5: {source}/build_opts/DADAO is missing; "
-              "the GEM5-004t patch series is not applied", file=sys.stderr)
+              "the DADAO patch series is not applied", file=sys.stderr)
         return 1
 
     scons = args.scons
@@ -159,7 +159,7 @@ def main() -> int:
 
     log_dir = ROOT / ".work/log/gem5"
     log_dir.mkdir(parents=True, exist_ok=True)
-    log = log_dir / "GEM5-004t-build.log"
+    log = log_dir / "check-gem5-build.log"
     # Run *inside* the source tree: gem5 computes its build directory from
     # os.getcwd(), and `scons -C` is not equivalent here (it leaves the
     # target path anchored at the launch directory).

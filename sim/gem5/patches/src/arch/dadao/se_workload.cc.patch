@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..8bb6eaa
+index 0000000..c47722a
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8677 @@
+@@ -0,0 +1,8676 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -69,7 +69,7 @@ index 0000000..8bb6eaa
 +// Linux/RISC-V syscall numbers used by the G1 static-musl startup path
 +// (contract-syscall: numbers live in rd15; values from the locked
 +// upstream table, contract-syscall). The table is extended only with
-+// the numbers the static tset actually reaches (GEM5-023t), never with a
++// the numbers the static tset actually reaches, never with a
 +// "whole syscall table".
 +constexpr uint64_t SysDup = 23;
 +constexpr uint64_t SysDup3 = 24;
@@ -102,7 +102,7 @@ index 0000000..8bb6eaa
 +constexpr uint64_t SysNanosleep = 101;
 +constexpr uint64_t SysClockGettime = 113;
 +constexpr uint64_t SysClockGetres = 114;
-+// Signals (GEM5-024t).
++// Signals.
 +constexpr uint64_t SysKill = 129;
 +constexpr uint64_t SysTkill = 130;
 +constexpr uint64_t SysTgkill = 131;
@@ -111,7 +111,7 @@ index 0000000..8bb6eaa
 +constexpr uint64_t SysRtSigprocmask = 135;
 +constexpr uint64_t SysRtSigpending = 136;
 +constexpr uint64_t SysRtSigreturn = 139;
-+// Process information / resource limits (GEM5-024t).
++// Process information / resource limits.
 +constexpr uint64_t SysGetcwd = 17;
 +constexpr uint64_t SysUname = 160;
 +constexpr uint64_t SysGetrlimit = 163;
@@ -125,7 +125,7 @@ index 0000000..8bb6eaa
 +constexpr uint64_t SysGetegid = 177;
 +constexpr uint64_t SysGettid = 178;
 +constexpr uint64_t SysSysinfo = 179;
-+// Credentials (GEM5-029t/030t).  The numbers are the locked asm-generic rows
++// Credentials.  The numbers are the locked asm-generic rows
 +// (musl arch/dadao/bits/syscall.h.in and qemu linux-user/dadao/syscall.tbl).
 +constexpr uint64_t SysSetregid = 143;
 +constexpr uint64_t SysSetgid = 144;
@@ -146,20 +146,20 @@ index 0000000..8bb6eaa
 +constexpr uint64_t SysMprotect = 226;
 +constexpr uint64_t SysPrlimit64 = 261;
 +constexpr uint64_t SysFaccessat2 = 439;
-+// chmod family (GEM5-031t).  The locked asm-generic table has no chmod(2)
++// chmod family.  The locked asm-generic table has no chmod(2)
 +// number (musl's chmod() is fchmodat(AT_FDCWD, ...)), so these three -- the
 +// same set QEMU's dadao syscall.tbl carries -- are the whole guest surface.
 +constexpr uint64_t SysFchmod = 52;
 +constexpr uint64_t SysFchmodat = 53;
 +constexpr uint64_t SysFchmodat2 = 452;
-+// Flush family (GEM5-026t).  The locked asm-generic table numbers them
++// Flush family.  The locked asm-generic table numbers them
 +// 81/82/83/267 -- the same rows QEMU's dadao syscall.tbl carries.  (x86-64
 +// uses 162/74/75/306; those numbers are not guest ABI here.)
 +constexpr uint64_t SysSync = 81;
 +constexpr uint64_t SysFsync = 82;
 +constexpr uint64_t SysFdatasync = 83;
 +constexpr uint64_t SysSyncfs = 267;
-+// IPC / socket / multi-process (GEM5-025t); numbers from the same locked
++// IPC / socket / multi-process; numbers from the same locked
 +// asm-generic table (musl arch/dadao/bits/syscall.h.in).
 +constexpr uint64_t SysPipe2 = 59;
 +constexpr uint64_t SysSocket = 198;
@@ -187,7 +187,7 @@ index 0000000..8bb6eaa
 +constexpr uint64_t SysPpoll = 73;
 +
 +// clone(2) flags (asm-generic uapi linux/sched.h).  CLONE_THREAD is explicitly
-+// *not* implemented: it is the real-thread surface of GEM5-026t, and leaving
++// *not* implemented: it is the real-thread surface, and leaving
 +// the guest threads/futex blocked bucket untouched is the intended boundary.
 +constexpr uint64_t CloneVm = 0x00000100;
 +constexpr uint64_t CloneFs = 0x00000200;
@@ -272,7 +272,7 @@ index 0000000..8bb6eaa
 +// calls syscall(__NR_time) directly still gets Linux semantics.
 +constexpr uint64_t SysTimeLegacy = 1062;
 +
-+// SysV IPC (m20-infra-024): the numbers come from the same locked asm-generic
++// SysV IPC: the numbers come from the same locked asm-generic
 +// table as musl and QEMU (msgget 186 ... shmdt 197).  The SE layer keeps the
 +// objects (queues, semaphore sets, shared segments) in this simulator process,
 +// with the guest ABI's big-endian structs, so the host kernel's x86 SysV IPC
@@ -380,7 +380,7 @@ index 0000000..8bb6eaa
 +constexpr size_t GuestDirent64Reclen = 16;
 +constexpr size_t GuestDirent64Type = 18;
 +
-+// --- Signals (GEM5-024t) -------------------------------------------------
++// --- Signals -------------------------------------------------
 +//
 +// The numbers, flags and dispositions are the Linux/asm-generic ones musl's
 +// DADAO port uses (arch/dadao/bits/signal.h); the frame layout is the one that
@@ -1017,7 +1017,7 @@ index 0000000..8bb6eaa
 +    return -EMFILE;
 +}
 +
-+// --- Pipes (GEM5-025t) ---------------------------------------------------
++// --- Pipes ---------------------------------------------------
 +//
 +// A pipe is a guest kernel object, not a host file descriptor: both ends are
 +// in the guest fd table and the buffer lives in the simulator.  Keeping the
@@ -1091,7 +1091,7 @@ index 0000000..8bb6eaa
 +    return pipe != nullptr;
 +}
 +
-+// --- Sockets (GEM5-025t) -------------------------------------------------
++// --- Sockets -------------------------------------------------
 +//
 +// Only the families the static corpus reaches are forwarded to the host: the
 +// AF_UNIX probe musl's nscd lookup opens and the AF_INET loopback traffic of
@@ -1425,7 +1425,7 @@ index 0000000..8bb6eaa
 +
 +/** Simulated time in nanoseconds.
 + *
-+ * GEM5-019t fixes the target-tick convention at 1e9 ticks/s (1 tick = 1 ns)
++ * The target-tick convention is 1e9 ticks/s (1 tick = 1 ns)
 + * and derives it from gem5's own clock, never from the 1 ps default.  The SE
 + * monotonic/CPU clocks use the same derivation, so the two engines agree on
 + * the unit even though their absolute values are not comparable.
@@ -2675,8 +2675,8 @@ index 0000000..8bb6eaa
 +      case CLOCK_MONOTONIC:
 +      case CLOCK_PROCESS_CPUTIME_ID:
 +      case CLOCK_THREAD_CPUTIME_ID: {
-+        // Simulated nanoseconds, derived from curTick() at the GEM5-019t
-+        // 1e9-ticks/s baseline.  SE is single-threaded, so thread CPU time
++        // Simulated nanoseconds, derived from curTick() at the 1e9-ticks/s
++        // baseline.  SE is single-threaded, so thread CPU time
 +        // and process CPU time are the same simulated-time counter.
 +        const uint64_t elapsed = simulatedNanoseconds();
 +        sec = elapsed / 1000000000ULL;
@@ -2769,7 +2769,7 @@ index 0000000..8bb6eaa
 +    return static_cast<Tick>(ticks == 0 ? 1 : ticks);
 +}
 +
-+/** One thread asleep in nanosleep(2) (GEM5-029t).
++/** One thread asleep in nanosleep(2).
 + *
 + * SE has no host-side clock to sleep on: the wait is a gem5 event at the
 + * deadline in *guest* time, so the simulator advances its own clock the same
@@ -3702,7 +3702,7 @@ index 0000000..8bb6eaa
 +    const std::shared_ptr<MemState> mem_state = process->memState;
 +    const Addr old_brk = mem_state->getBrkPoint();
 +    // The interpreter (PT_INTERP) sits at the top of the mmap window but is
-+    // not a VMA, so the heap must stop below it as well (GEM5-028t).
++    // not a VMA, so the heap must stop below it as well.
 +    const Addr heap_limit =
 +        std::min<Addr>(mem_state->getStackMin(), mmapCeiling(process));
 +
@@ -3907,7 +3907,7 @@ index 0000000..8bb6eaa
 +    if (length > max_addr - hint)
 +        return static_cast<RegVal>(-ENOMEM);
 +
-+    // Guest address-space limits (GEM5-030t).  QEMU's target_mmap() checks
++    // Guest address-space limits.  QEMU's target_mmap() checks
 +    // these before touching the address space; MAP_GROWSDOWN is the
 +    // stack-shaped mapping and is charged to RLIMIT_STACK instead of the
 +    // private-writable RLIMIT_DATA branch.
@@ -3957,7 +3957,7 @@ index 0000000..8bb6eaa
 +
 +        // The segment congruence rule the 64 KiB guest page imposes on a
 +        // DSO is a property of the file ldso maps, checked before the VMA
-+        // is built (GEM5-028t; requirement: never silently misplace).
++        // is built (never silently misplaced).
 +        checkMappedElfSegments(sim_fd, region_name);
 +
 +        // offset page alignment was checked above.  Linux does not bound
@@ -4034,7 +4034,7 @@ index 0000000..8bb6eaa
 +    // unmapRegion() also flushes the TLB and deallocates the pages, so a
 +    // later access faults.  The protection shadow must forget the range too:
 +    // otherwise RLIMIT_AS/DATA keep counting unmapped pages and a later
-+    // access could be checked against a stale permission (GEM5-030t).
++    // access could be checked against a stale permission.
 +    process->memState->unmapRegion(start, mapped);
 +    process->clearProtection(start, start + mapped);
 +
@@ -4170,7 +4170,7 @@ index 0000000..8bb6eaa
 + *
 + * SE keeps the guest-visible page protection in DadaoISA::Process (the host
 + * page table has none); arch/dadao/tlb.cc enforces it and raises SIGSEGV on a
-+ * denied CPU access (GEM5-030t).  A hole inside the range is accepted and
++ * denied CPU access.  A hole inside the range is accepted and
 + * left alone, which is what QEMU's page_set_flags() over the reserved guest
 + * VA does (Linux would return ENOMEM; the QEMU user-mode answer is the SE
 + * reference, ADR-0048 D1).
@@ -4781,7 +4781,7 @@ index 0000000..8bb6eaa
 +    return 0;
 +}
 +
-+// --- Threads, futexes and the robust list (GEM5-026t) ---------------------
++// --- Threads, futexes and the robust list ---------------------
 +//
 +// A thread is a second ThreadContext of the *same* Process: the address space,
 +// the fd table and the signal dispositions are shared, while the stack pointer,
@@ -4897,7 +4897,7 @@ index 0000000..8bb6eaa
 +    expired = (remaining == 0);
 +    if (expired)
 +        return 0;
-+    // 1 tick == 1 ns at the GEM5-019t 1e9-ticks/s baseline; derive it from the
++    // 1 tick == 1 ns at the 1e9-ticks/s baseline; derive it from the
 +    // engine clock so a different sim frequency still means the same time.
 +    const unsigned __int128 ticks =
 +        remaining * static_cast<unsigned __int128>(sim_clock::Frequency) /
@@ -5478,7 +5478,7 @@ index 0000000..8bb6eaa
 +            return static_cast<RegVal>(-EINVAL);
 +        // Raising the *hard* limit needs CAP_SYS_RESOURCE (kernel do_prlimit);
 +        // SE has no privilege model, so like an unprivileged process it
-+        // refuses.  (QEMU-084t chose not to enforce this; Linux is the
++        // refuses.  (chose not to enforce this; Linux is the
 +        // reference here and the difference is recorded.)
 +        if (max > process->limits[resource].max)
 +            return static_cast<RegVal>(-EPERM);
@@ -5491,7 +5491,7 @@ index 0000000..8bb6eaa
 +        uint64_t cur = process->limits[resource].cur;
 +        uint64_t max = process->limits[resource].max;
 +        // An RLIMIT_STACK the guest never set reads back as the main-stack
-+        // region the loader mapped -- QEMU-084t's guest_rlimit_get() rule.
++        // region the loader mapped -- the guest_rlimit_get() rule.
 +        // Reporting RLIM_INFINITY would claim head-room the guest has not.
 +        if (resource == static_cast<int>(DadaoISA::RlimitStack) &&
 +            !process->limitsSet[resource]) {
@@ -5565,7 +5565,7 @@ index 0000000..8bb6eaa
 +    return 0;
 +}
 +
-+// --- Credentials (GEM5-029t) ---------------------------------------------
++// --- Credentials ---------------------------------------------
 +//
 +// qemu-user is the semantic oracle for the SE workload: its setuid/setgid/
 +// setres* arms are get_errno(::setuid(...)) and friends (linux-user/syscall.c),
@@ -5794,7 +5794,7 @@ index 0000000..8bb6eaa
 +    }
 +};
 +
-+// --- Pipes, sockets and multiple processes (GEM5-025t) -------------------
++// --- Pipes, sockets and multiple processes -------------------
 +//
 +// One gem5 Process object per guest process and one ThreadContext per
 +// runnable process; the CPU interleaves them the way a kernel interleaves
@@ -7069,7 +7069,7 @@ index 0000000..8bb6eaa
 +DadaoLoader dadaoLoader;
 +
 +
-+// --- SysV IPC objects (m20-infra-024) --------------------------------------
++// --- SysV IPC objects --------------------------------------
 +//
 +// The kernel keeps the asm-generic `ipc64_perm`: `mode` is a 32-bit
 +// `__kernel_mode_t` at offset 20, `seq` a 16-bit field at 24, and the natural
@@ -7402,8 +7402,8 @@ index 0000000..8bb6eaa
 +        return 0;
 +      }
 +      default:
-+        fatal("DADAO SE: msgctl command %d not implemented (GAP, "
-+              "m20-infra-024)", cmd & 0xff);
++        fatal("DADAO SE: msgctl command %d not implemented (GAP)",
++              cmd & 0xff);
 +    }
 +}
 +
@@ -7512,8 +7512,8 @@ index 0000000..8bb6eaa
 +        return 0;
 +      }
 +      default:
-+        fatal("DADAO SE: semctl command %d not implemented (GAP, "
-+              "m20-infra-024)", command);
++        fatal("DADAO SE: semctl command %d not implemented (GAP)",
++              command);
 +    }
 +}
 +
@@ -7539,8 +7539,7 @@ index 0000000..8bb6eaa
 +        if (semnum >= next.size())
 +            return static_cast<RegVal>(-EFBIG);
 +        if (flags & 0x1000)   // SEM_UNDO
-+            fatal("DADAO SE: SysV IPC SEM_UNDO is not modelled (GAP, "
-+                  "m20-infra-024)");
++            fatal("DADAO SE: SysV IPC SEM_UNDO is not modelled (GAP)");
 +        if (delta > 0) {
 +            if (next[semnum] + delta > 32767)
 +                return static_cast<RegVal>(-ERANGE);
@@ -7552,14 +7551,14 @@ index 0000000..8bb6eaa
 +                return static_cast<RegVal>(-EAGAIN);
 +            } else {
 +                fatal("DADAO SE: SysV IPC blocking semop is not modelled "
-+                      "(GAP, m20-infra-024)");
++                      "(GAP)");
 +            }
 +        } else {
 +            if (next[semnum] != 0) {
 +                if (flags & IpcNowait)
 +                    return static_cast<RegVal>(-EAGAIN);
 +                fatal("DADAO SE: SysV IPC blocking semop (wait-for-zero) "
-+                      "is not modelled (GAP, m20-infra-024)");
++                      "is not modelled (GAP)");
 +            }
 +        }
 +    }
@@ -7647,8 +7646,8 @@ index 0000000..8bb6eaa
 +        return 0;
 +      }
 +      default:
-+        fatal("DADAO SE: shmctl command %d not implemented (GAP, "
-+              "m20-infra-024)", cmd & 0xff);
++        fatal("DADAO SE: shmctl command %d not implemented (GAP)",
++              cmd & 0xff);
 +    }
 +}
 +
@@ -7783,11 +7782,11 @@ index 0000000..8bb6eaa
 +    // pipeline (Minor) has executed the guest stores that set a syscall's
 +    // buffers up -- musl zeroes the struct right before statfs -- but a
 +    // queued store writes back *after* the functional access and undoes it
-+    // (statvfs read f_bsize/f_blocks as 0, m21-gem5-012), and a functional
++    // (statvfs read f_bsize/f_blocks as 0), and a functional
 +    // read would miss the data just stored.  Re-execute the trap until this
 +    // thread has no store left in flight, so the functional path sees
 +    // program order; the same visibility gap the FS semihosting overlay
-+    // closes in the other direction (m21-gem5-010).
++    // closes in the other direction.
 +    if (auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
 +        minor != nullptr &&
 +        minor->hasPendingStores(static_cast<ThreadID>(tc->threadId()))) {
@@ -7843,7 +7842,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Threads and futexes (GEM5-026t).  futex's mask is 0x19: the address
++      // Threads and futexes.  futex's mask is 0x19: the address
 +      // arguments occupy slots 0, 3 and 4 (uaddr, timeout, uaddr2), the three
 +      // integers slots 1, 2 and 5 (op, val, val3).
 +      case SysFutex: {
@@ -7893,7 +7892,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Signals (GEM5-024t).  Argument banks follow contract-syscall and
++      // Signals.  Argument banks follow contract-syscall and
 +      // musl's __dadao_argmask (arch/dadao/syscall_arch.h).
 +      case SysKill: {
 +        result = doKill(tc, process, static_cast<int>(args[0]),
@@ -7943,7 +7942,7 @@ index 0000000..8bb6eaa
 +        return;
 +      }
 +
-+      // Process information (GEM5-024t).  Identity matches the host (the
++      // Process information.  Identity matches the host (the
 +      // same owner the stat* layer reports, so libc-test's st_uid==geteuid()
 +      // holds); pid/ppid are the SE process's own ids.
 +      case SysGetcwd: {
@@ -8002,7 +8001,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Credentials (GEM5-029t).  The identity is the host's (the getuid
++      // Credentials.  The identity is the host's (the getuid
 +      // family above); qemu-user forwards the set side to the host syscalls,
 +      // so SE does the same and the guest sees qemu's answers (EPERM for an
 +      // id the simulator does not own, EINVAL for an invalid id).
@@ -8071,7 +8070,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Resource limits (GEM5-024t).  getrlimit/setrlimit are the legacy
++      // Resource limits.  getrlimit/setrlimit are the legacy
 +      // entries; musl's getrlimit()/setrlimit() route through prlimit64(2).
 +      case SysGetrlimit:
 +      case SysSetrlimit: {
@@ -8135,7 +8134,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // File descriptor and file I/O surface (GEM5-023t).  Argument banks:
++      // File descriptor and file I/O surface.  Argument banks:
 +      // scalars in rd16.. and pointers in rb16.. (contract-syscall).
 +      case SysDup: {
 +        result = doDup(process, static_cast<int>(args[0]));
@@ -8279,7 +8278,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // chmod family (GEM5-031t).  The legacy fchmodat has no flags argument,
++      // chmod family.  The legacy fchmodat has no flags argument,
 +      // so slot 3 belongs to fchmodat2 alone.
 +      case SysFchmod: {
 +        const int fd = static_cast<int>(args[0]);
@@ -8347,8 +8346,8 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Clock surface (GEM5-023t): the monotonic/CPU clocks are simulated
-+      // time at the GEM5-019t 1e9-ticks/s baseline; REALTIME/gettimeofday/
++      // Clock surface: the monotonic/CPU clocks are simulated
++      // time at the 1e9-ticks/s baseline; REALTIME/gettimeofday/
 +      // time stay host-backed like QEMU user mode so file timestamps compare
 +      // correctly.
 +      case SysClockGettime: {
@@ -8472,7 +8471,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // IPC (GEM5-025t): pipes are guest objects (DadaoPipeFDEntry), sockets are
++      // IPC: pipes are guest objects (DadaoPipeFDEntry), sockets are
 +      // forwarded to the host for the three families the corpus uses.
 +      case SysPipe2: {
 +        const Addr fildes = args[0];
@@ -8568,7 +8567,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // SysV IPC (m20-infra-024).  The objects live in this simulator
++      // SysV IPC.  The objects live in this simulator
 +      // process with the guest's big-endian asm-generic layout; blocking
 +      // message/semaphore waits and live multi-process segment sharing are
 +      // explicit GAP fatals (not silent EAGAIN/ENOSYS).
@@ -8630,7 +8629,7 @@ index 0000000..8bb6eaa
 +        break;
 +      }
 +
-+      // Process creation / exec (GEM5-025t).  musl's fork()/vfork() and
++      // Process creation / exec.  musl's fork()/vfork() and
 +      // posix_spawn() all arrive at clone(2); CLONE_THREAD stays unimplemented.
 +      case SysClone: {
 +        result = doClone(tc, process, args[0], args[1], args[2], args[3],

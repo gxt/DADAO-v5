@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b3.cc b/src/arch/dadao/exec/b3.cc
 new file mode 100644
-index 0000000..e6f7836
+index 0000000..1f6878e
 --- /dev/null
 +++ b/src/arch/dadao/exec/b3.cc
 @@ -0,0 +1,631 @@
@@ -9,7 +9,7 @@ index 0000000..e6f7836
 +// The 42 B3 ids are dispatched through the table below (no mnemonic guessing:
 +// `sub.o` has three ids in three formats, `cmp.uo` two, and shl/rol/shr/ext
 +// each have an orrr and an orri id).  The id set must equal the batch_of() set
-+// of the GEM5-002t matrix.
++// of the semantic matrix.
 +#include "arch/dadao/exec/b3.hh"
 +
 +#include <cstddef>
@@ -456,7 +456,7 @@ index 0000000..e6f7836
 +            return Fault::Illegal;
 +        // 64-bit shifts have no reachable shamt > N: orrr is mod 64 and orri
 +        // is a 6-bit field, so the contract's "shamt > N => ILLI" clause is
-+        // unreachable here and no synthetic ILLI is raised (GEM5-008t #2).
++        // unreachable here and no synthetic ILLI is raised (#2).
 +        const unsigned shamt = static_cast<unsigned>(shiftAmount(inst, ctx));
 +        const uint64_t value = ctx.readInt(Bank::Rd, src);
 +        uint64_t result;

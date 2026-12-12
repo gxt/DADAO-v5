@@ -388,5 +388,5 @@ identity-regression	0x47880000	swym_oiii_imm	Decoded	swym moved from 0x77 to 0x4
 identity-regression	0x56000000	clmul.o_rrrr_rd	Decoded	clmul.o is new in M9
 identity-regression	0x440c0000	ftrnd_orri_rf	Decoded	ftrnd is new (roundint family)
 identity-regression	0x442c0000	fornd_orri_rf	Decoded	fornd is new (roundint family)
-identity-regression	0x44080000	—	Illegal	ft2ft was deleted by m13-spec-010; 0x44/0x02 is a reserved slot
-identity-regression	0x44280000	—	Illegal	fo2fo was deleted by m13-spec-010; 0x44/0x0A is a reserved slot
+identity-regression	0x44080000	—	Illegal	ft2ft was deleted; 0x44/0x02 is a reserved slot
+identity-regression	0x44280000	—	Illegal	fo2fo was deleted; 0x44/0x0A is a reserved slot

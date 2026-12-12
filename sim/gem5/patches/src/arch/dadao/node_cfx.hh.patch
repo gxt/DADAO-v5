@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..e65f5ba
+index 0000000..6ebf431
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,614 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
@@ -48,7 +48,7 @@ index 0000000..e65f5ba
 +    /** cfx_cache (cfx5).  It has the generic cg0-cg7 rows in NodeState::cfx
 +     *  (trap vector, frame, both-axis masks; contract-see), plus its cg8
 +     *  register face (contract-cache CACHE-03/04).  The I/D state it maintains
-+     *  lives in the classic L1 caches, not in NodeState (m16-gem5-021/024). */
++     *  lives in the classic L1 caches, not in NodeState. */
 +    CfxhaCache = 5,
 +    CfxhaHart = 15,
 +    CfxhaPmem = 32,
@@ -56,7 +56,7 @@ index 0000000..e65f5ba
 +     *  generic cg0-cg7 rows and adds cg8 (INFO/geometry), cg15 (command/DMA/
 +     *  status) and cg16 (completion interrupt).  The backend is a host file
 +     *  (`--sd-image`); data moves through `system->physProxy` under a
-+     *  `NodeBlkEvent` (m23-gem5-002). */
++     *  `NodeBlkEvent`. */
 +    CfxhaBlk = 33,
 +    CfxhaUart = 61,
 +    CfxhaTime = 62,
@@ -64,8 +64,7 @@ index 0000000..e65f5ba
 +};
 +
 +/** Number of cfx rows in NodeState::cfx / kCfxhaMap (one per implemented
-+ *  cfxha; cfx_cache included since m16-gem5-024, cfx_blk since m23-gem5-002,
-+ *  cfx1 absent on Vast). */
++ *  cfxha; cfx_cache and cfx_blk included, cfx1 absent on Vast). */
 +inline constexpr int NodeNumCfx = 11;
 +
 +/** Exception causes (spec/DADAO-12; one-hot). */
@@ -154,7 +153,7 @@ index 0000000..e65f5ba
 + *  rc4 (the pre-`ADR-0061` `cfx_intr_mask`) is **not defined** any more:
 + *  async source masks live in `cg15 rc2` of cfx0-cfx3, so rc4 keeps no state
 + *  and an access raises CFXREG (spec/DADAO-12, ADR-0064 D6). `rc14`/`rc15`
-+ *  are the switch/vector slots (m18-spec-007); `rc8`/`rc10` and `rc9`/`rc11`
++ *  are the switch/vector slots; `rc8`/`rc10` and `rc9`/`rc11`
 + *  are reserved holes. */
 +struct NodeCfxMode
 +{
@@ -352,7 +351,7 @@ index 0000000..e65f5ba
 + *  `cache-model` settings (CACHE-27 `cache-model` dimension): `exist` is
 + *  `0b11` when the classic L1s are wired in (`cache-model=on`) and 0 when
 + *  they are not (`cache-model=off`), where the registers stay accessible but
-+ *  a command has no effect (m16-gem5-023). */
++ *  a command has no effect. */
 +struct NodeCacheState
 +{
 +    /** `cfx_cache_exist`: bit0 = I cache, bit1 = D cache (CACHE-06). */
@@ -488,7 +487,7 @@ index 0000000..e65f5ba
 +    uint64_t asyncSrcFrame = 0;       /* cg15 rc4 (HW/RO)    */
 +    /* cg15 rc14 `async_switch_run_mode`: RW, reset 2 (supv); it is both the
 +     * target run mode and the run-mode upper bound of an async entry
-+     * (spec/DADAO-12, m18-spec-006/009). */
++     * (spec/DADAO-12). */
 +    uint64_t asyncSwitchRunMode = NodeSupv;
 +    uint64_t asyncExcpVector = 0;     /* cg15 rc15 (48 bits) */
 +
@@ -501,7 +500,7 @@ index 0000000..e65f5ba
 +
 +    Event *dmaEvent = nullptr;
 +    Event *timerEvent = nullptr;
-+    /** cfx_blk transfer-completion event (m23-gem5-002). */
++    /** cfx_blk transfer-completion event. */
 +    Event *blkEvent = nullptr;
 +
 +    /** Word of the instruction currently executing.  `ILLI`/`UNDI`/`CFXREG`/
@@ -529,8 +528,8 @@ index 0000000..e65f5ba
 +/** Apply the Node reset values (spec/DADAO-12, DADAO-13).
 + *  `cacheExist` is the cfx_cache_exist value of this hart (bit0 I, bit1 D);
 + *  it is `0b11` exactly when the classic L1 caches are wired in
-+ *  (m16-gem5-021) and 0 otherwise -- cfx5 is implemented either way, only
-+ *  its effect differs (m16-gem5-023) -- and it becomes the reset value of
++ *  0 otherwise -- cfx5 is implemented either way, only
++ *  its effect differs -- and it becomes the reset value of
 + *  cache_enable. */
 +void nodeResetState(NodeState &s, ThreadContext *tc, Addr romBase,
 +                    Addr romSize, Addr ramBase, Addr ramSize, Addr pmemBase,

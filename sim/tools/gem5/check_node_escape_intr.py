@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`sim/tools/gem5/check_node_escape_intr.py` — `nodeEscape` 不得改写异步来源掩码
-（ISS-472 / m20-gem5-001）。
+（ISS-472）。
 
 判据（Independent oracle，来自 `spec/DADAO-12 (三)/` 的 0.8.0-rc
 口径与 `contract-see `）：
@@ -11,11 +11,11 @@
   * 因此"同步异常 → `escape`"前后，monitor 的异步来源掩码
     （`cfx0`–`cfx3 cg15 rc2`，`DADAO-12 §4.1–§4.4`）必须逐位不变。
 
-ISS-472 描述的 2026-11-25 前实现（m16-gem5-026 之前）在 `nodeEscape` 无条件写
+ISS-472 描述的 2026-11-25 前实现在 `nodeEscape` 无条件写
 `s.cfx[savedIntrMonitor].globalCfxIntrMask`（旧口径）。本探针的同步
 帧属于当前 monitor `cfx3`：本 ROM 的 power→hmon `trap cfx3` 已把
 `savedIntrMonitor` 置 3、`savedGlobalIntrMask` 置 cfx3 的复位掩码（全 1），故
-026 前的实现会把 `cfx3 cg15 rc2` 写成全 1（ISS-472 报告的“写旧值/0”同源）。
+旧实现会把 `cfx3 cg15 rc2` 写成全 1（ISS-472 报告的“写旧值/0”同源）。
 探针同时观测 `cfx0`（另一 monitor），把“改写限于帧 monitor”也钉住。
 
 探针形态（复用 `tools/testcases/arch/node_probe_prelude.py` 的 Vast ROM 装配）：

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/fs_machine.hh b/src/arch/dadao/fs_machine.hh
 new file mode 100644
-index 0000000..2e6ff9f
+index 0000000..06a65a6
 --- /dev/null
 +++ b/src/arch/dadao/fs_machine.hh
 @@ -0,0 +1,162 @@
@@ -134,7 +134,7 @@ index 0000000..2e6ff9f
 +    void invoke(ThreadContext *tc, const StaticInstPtr &inst) override;
 +
 +    uint8_t causeIndex() const { return cause; }
-+    /** Field-trace projection (m21-gem5-003): the architectural frame fields
++    /** Field-trace projection: the architectural frame fields
 +     *  the exception carries into the monitor. */
 +    int targetCfxhaValue() const { return targetCfxha; }
 +    Addr causeIpValue() const { return causeIp; }

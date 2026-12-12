@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/process.cc b/src/arch/dadao/process.cc
 new file mode 100644
-index 0000000..c5f3719
+index 0000000..9bac08e
 --- /dev/null
 +++ b/src/arch/dadao/process.cc
 @@ -0,0 +1,826 @@
@@ -184,7 +184,7 @@ index 0000000..c5f3719
 +             "DADAO SE: reserved e_flags[31:8] must be zero (0x%08x)",
 +             elf->elfFlags());
 +
-+    // PT_INTERP (GEM5-027t): gem5::Process::init() carves the interpreter's
++    // PT_INTERP: gem5::Process::init() carves the interpreter's
 +    // footprint out of the top of the mmap window, applies the load bias and
 +    // writes interpImage in initState(); getStartPC() then starts the guest at
 +    // the interpreter's entry and AT_BASE tells the loader where its own
@@ -291,7 +291,7 @@ index 0000000..c5f3719
 +
 +    // The PT_LOAD view is authoritative; also register any image section it
 +    // did not cover (the legacy loader view), so the accounting sees every
-+    // loaded page.  Such pages keep the pre-GEM5-030t RWX behaviour.
++    // loaded page.  Such pages keep the default RWX behaviour.
 +    for (const auto &seg : image.segments()) {
 +        if (seg.size == 0)
 +            continue;
@@ -329,8 +329,8 @@ index 0000000..c5f3719
 +
 +    // The loaded image has no per-segment permission information in gem5's
 +    // MemoryImage; read the ELF program headers instead (PT_LOAD p_flags) so
-+    // a write to .text or an execute of .data faults as it does under QEMU
-+    // (GEM5-030t).  The table lives in the image, which initState() above has
++    // a write to .text or an execute of .data faults as it does under QEMU.
++    // The table lives in the image, which initState() above has
 +    // just written.
 +    auto *elfObject = dynamic_cast<loader::ElfObject *>(objFile);
 +    fatal_if(elfObject == nullptr, "DADAO SE: object file is not an ELF file");
@@ -504,7 +504,7 @@ index 0000000..c5f3719
 +    memState->setStackMin(roundDown(sp, pageSize));
 +}
 +
-+// --- SE page protection (GEM5-030t) -------------------------------------
++// --- SE page protection -------------------------------------
 +
 +void
 +DadaoISA::Process::setProtection(Addr start, Addr end, uint8_t prot,

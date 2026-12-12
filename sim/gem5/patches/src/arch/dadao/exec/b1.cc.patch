@@ -1,13 +1,13 @@
 diff --git a/src/arch/dadao/exec/b1.cc b/src/arch/dadao/exec/b1.cc
 new file mode 100644
-index 0000000..769e45f
+index 0000000..34d45f5
 --- /dev/null
 +++ b/src/arch/dadao/exec/b1.cc
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,413 @@
 +// DADAO gem5 B1 execution core -- implementation.
 +//
 +// The 38 B1 ids are dispatched through the table below (no mnemonic guessing:
-+// the id set must equal the batch_of() set of the GEM5-002t matrix).
++// the id set must equal the batch_of() set of the semantic matrix).
 +#include "arch/dadao/exec/b1.hh"
 +
 +#include <cstddef>
@@ -172,8 +172,7 @@ index 0000000..769e45f
 +        return;
 +      case Target::Rf:
 +        if (width == 4) {
-+            // ld.t / ldm.t: [31:0] replaced, [63:32] preserved (contract-fp
-+            // ), which also covers rf0 (FCSR high half untouched).
++            // ld.t / ldm.t: [31:0] replaced, [63:32] preserved (contract-fp), which also covers rf0 (FCSR high half untouched).
 +            ctx.writeFloatLow32(idx, static_cast<uint32_t>(raw));
 +        } else if (idx == 0) {
 +            ctx.writeFcsr(raw);

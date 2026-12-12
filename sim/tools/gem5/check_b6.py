@@ -7,11 +7,11 @@ core (the harness needs the contract-driven decode table).
 
 The B6 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the GEM5-002t matrix, so a batch boundary change can
+`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The per-id rule_refs/legality/format and the contract-wide
 rule counts (encode_cfx_reserved 5, encode_sbz 15, dst_rd0 12) are validated
 against the contract.  The 12 `lr.*` rows are additionally cross-checked against
-the semantic matrix (`exceptions` must mention hb + ILLI): SPEC-182t F1 is
+the semantic matrix (`exceptions` must mention hb + ILLI): the rule is
 closed in the contract (`rdhb == rd0` + `encode_sbz`), and this script fails on
 any silent drift back to an empty legality.
 """
@@ -30,7 +30,9 @@ sys.path.insert(0, str(ROOT))
 from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
 B6_ID = re.compile(r"^\[PASS\] b6-id (\S+)$", re.MULTILINE)
-MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
+# The snapshot under tests/data keeps its historical file name; resolve it
+# by pattern so no task id is repeated in code.
+MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 
 # contracts/opcodes.yaml rule_refs for the 30 B6 rows, by id.  Written out one
 # id at a time: batch membership is never guessed from a mnemonic, and the
@@ -43,7 +45,7 @@ _RULE_SC = ("dst_rd0",)
 
 EXPECTED_RULES = {
     # system / cfx (contract-isa)
-    # m19-spec-001: swym immu18[17:12] is SBZ => encode_sbz.
+    # swym immu18[17:12] is SBZ => encode_sbz.
     "swym_oiii_imm": _RULE_SBZ,
     "trap_ciii_cfx": _RULE_CFX,
     "escape_ciii_cfx": _RULE_CFX_SBZ,
@@ -51,7 +53,7 @@ EXPECTED_RULES = {
     "cfx2rc_crrr_cfx": _RULE_CFX,
     # fence (contract-isa , ADR-0044)
     "fence_ciii_cfx": _RULE_CFX_SBZ,
-    # lr.<width>.<order> (contract-isa , SPEC-182t F1 closed)
+    # lr.<width>.<order> (contract-isa)
     "lr.o.nn_orrr_rd": _RULE_LR,
     "lr.t.nn_orrr_rd": _RULE_LR,
     "lr.w.nn_orrr_rd": _RULE_LR,
@@ -85,7 +87,7 @@ _SBZ_IMMU18_HIGH = "immu18[17:12] == 0"
 EXPECTED_LEGALITY = {
     "swym_oiii_imm": (_SBZ_IMMU18_HIGH,),
     "trap_ciii_cfx": (_CFX,),
-    # m18-spec-007: `escape cfxHA` has no frame selector any more; imms18 is
+    # `escape cfxHA` has no frame selector; imms18 is
     # entirely SBZ (non-zero => ILLI).
     "escape_ciii_cfx": ("imms18 == 0", _CFX),
     "cfx2rd_crrr_cfx": (_CFX,),
@@ -109,8 +111,8 @@ for _id in EXPECTED_RULES:
     else:
         EXPECTED_FORMATS[_id] = "ciii"
 
-# Contract-wide rule_refs counts over the 30 B6 rows (SPEC-182t F1: the 12 lr
-# rows added encode_sbz; m19-spec-001 adds swym, so the count is 15).
+# Contract-wide rule_refs counts over the 30 B6 rows (the 12 lr rows carry
+# encode_sbz; swym adds one more, so the count is 15).
 EXPECTED_RULE_COUNTS = {
     "encode_cfx_reserved": 5,
     "encode_sbz": 15,
@@ -182,14 +184,14 @@ def contract_rule_errors(entries) -> list[str]:
         if entry_id not in EXPECTED_RULES:
             errors.append(f"{entry_id}: unexpected live B6 id")
 
-    # SPEC-182t F1 closure: every lr row carries the hb SBZ legality.
+    # Every lr row carries the hb SBZ legality.
     lr_ids = [i for i in EXPECTED_RULES if i.startswith("lr.")]
     closed = sum(1 for i in lr_ids
                  if by_id.get(i) is not None
                  and by_id[i].legality == ("rdhb == rd0",))
     if closed != 12:
         errors.append(f"lr legality closure: {closed}/12 rows are "
-                      "'rdhb == rd0' (SPEC-182t F1 drift)")
+                      "'rdhb == rd0' (drift)")
 
     counts = {rule: 0 for rule in EXPECTED_RULE_COUNTS}
     for entry in entries:
@@ -312,7 +314,7 @@ def main() -> int:
     print("check-gem5-b6: rule_refs " +
           " ".join(f"{rule}={live_counts[rule]}"
                    for rule in EXPECTED_RULE_COUNTS))
-    print("check-gem5-b6: lr legality = rdhb == rd0 (12/12, SPEC-182t F1 "
+    print("check-gem5-b6: lr legality = rdhb == rd0 (12/12, "
           "closed)")
     if not ok:
         return 1

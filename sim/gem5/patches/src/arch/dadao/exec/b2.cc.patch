@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b2.cc b/src/arch/dadao/exec/b2.cc
 new file mode 100644
-index 0000000..2086509
+index 0000000..96ede71
 --- /dev/null
 +++ b/src/arch/dadao/exec/b2.cc
 @@ -0,0 +1,200 @@
@@ -8,7 +8,7 @@ index 0000000..2086509
 +//
 +// The 8 B2 ids are dispatched through the table below (no mnemonic guessing:
 +// `or.w` and `set.zw` each have an RD and an RB id).  The id set must equal
-+// the batch_of() set of the GEM5-002t matrix.
++// the batch_of() set of the semantic matrix.
 +#include "arch/dadao/exec/b2.hh"
 +
 +#include <cstddef>

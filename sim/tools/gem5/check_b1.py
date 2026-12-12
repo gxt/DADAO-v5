@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B1 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the GEM5-002t matrix, so a batch boundary change can
+`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.
 """
 from __future__ import annotations

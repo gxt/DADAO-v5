@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/decode/decode_negative.inc b/src/arch/dadao/decode/decode_negative.inc
 new file mode 100644
-index 0000000..4d7e6c5
+index 0000000..01d2824
 --- /dev/null
 +++ b/src/arch/dadao/decode/decode_negative.inc
 @@ -0,0 +1,397 @@
@@ -397,7 +397,7 @@ index 0000000..4d7e6c5
 +    {0x56000000u, "clmul.o_rrrr_rd", true, "clmul.o is new in M9"},
 +    {0x440c0000u, "ftrnd_orri_rf", true, "ftrnd is new (roundint family)"},
 +    {0x442c0000u, "fornd_orri_rf", true, "fornd is new (roundint family)"},
-+    {0x44080000u, nullptr, false, "ft2ft was deleted by m13-spec-010; 0x44/0x02 is a reserved slot"},
-+    {0x44280000u, nullptr, false, "fo2fo was deleted by m13-spec-010; 0x44/0x0A is a reserved slot"},
++    {0x44080000u, nullptr, false, "ft2ft was deleted; 0x44/0x02 is a reserved slot"},
++    {0x44280000u, nullptr, false, "fo2fo was deleted; 0x44/0x0A is a reserved slot"},
 +};
 +inline constexpr size_t kNegativeCaseCount = sizeof(kNegativeCases) / sizeof(kNegativeCases[0]);

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/wuming_latency.hh b/src/arch/dadao/wuming_latency.hh
 new file mode 100644
-index 0000000..693100d
+index 0000000..868dd9d
 --- /dev/null
 +++ b/src/arch/dadao/wuming_latency.hh
-@@ -0,0 +1,317 @@
+@@ -0,0 +1,292 @@
 +// Wuming per-instruction latency policy (M16).
 +//
 +// The table itself (``wuming_cycles.hh``) is generated from
@@ -11,31 +11,6 @@ index 0000000..693100d
 +// one row into gem5's extra execution latency.  It is plain C++ so the
 +// standalone policy harness can exercise all 264 rows (and every endpoint of
 +// the parameterised classes) without gem5 headers.
-+//
-+// Milestones:
-+//   m16-gem5-003  fixed-figure classes (A / A2 / B4 / G4)
-+//   m16-gem5-004  width/mode classes: B1/B2 (mul-config, overridable with a
-+//                 gem5 TimingExpr), B3 (radix-4 widths), B5 (FP div/root and
-+//                 the exponent-difference remainder), ``swym N``, the RAS kind
-+//                 of call/ret, and the trap/escape ranges
-+//   m16-gem5-005  block transfer (D / D')
-+//   m16-gem5-006  single-access memory (C: `ld`/`st`); the E class
-+//                 (lr/sc) keeps its one-cycle placeholder
-+//   m16-gem5-008  provenance gate: provisional rows (推断 / 未测 / 待实测)
-+//                 never drive the model -- every leaf returns 0 for them
-+//   m16-gem5-012  the C rows carry the measured single value (`ld` 9 / `st` 10)
-+//                 and are charged straight from ``row.cycles``; `stm` adds the
-+// measured per-instruction constant (``nBase`` = 1), `ldm`
-+//                 has none
-+//   m16-gem5-018  the D beats are counted from the group's start address
-+//                 (``ceil((addr%8 + N*w)/8)``), so an off-phase `ldm`/`stm`
-+//                 pays the extra bus beat the chipyard core shows
-+//   m19-gem5-001  ``swym N`` total = 1 + N with N = immu18[11:0] (12 bits, no
-+//                 cap); the figure comes from the ISA contract, not from the
-+//                 generated row (see |swymCycles|)
-+//   m19-gem5-005  the total became 2 + N (the M19 decode stage costs one cycle
-+//                 on top of ``1 + N``); still produced here, still not from the
-+//                 generated row
 +//
 +// Every other figure used here comes from a field of the generated row; there
 +// is no hand-copied cycle count in this file.
@@ -71,11 +46,11 @@ index 0000000..693100d
 +
 +/** Rows of the single-access memory class (C: ``ld.*`` / ``st.*``).
 + *
-+ *  The C rows are a single measured value per form since m16-gem5-012 (`ld` 9 /
++ *  The C rows are a single measured value per form (`ld` 9 /
 + *  `st` 10), so they take the ``kStaticClassMask`` path and this predicate no
 + *  longer selects a model -- it only tells the ISA hook whether a documented
-+ *  *range* row is a memory range.  m16-gem5-006 measured what the
-+ *  TimingSimpleCPU can actually do: the DADAO exec cores read memory in the
++ *  *range* row is a memory range.  The TimingSimpleCPU can only complete a
++ *  timed access asynchronously: the DADAO exec cores read memory in the
 + *  middle of ``execute()`` (one-shot, synchronous), while a timed access can
 + *  only complete asynchronously through ``initiateAcc``/``completeAcc``, so
 + *  the data path stays functional (|inst.cc|) and the round trip is charged
@@ -125,7 +100,7 @@ index 0000000..693100d
 +    /** Start effective address of a *memory* block transfer (D), i.e. the
 +     *  address of its first element.  The bus counts the 8-byte beats from
 +     *  that address, so a group that does not start on an 8-byte boundary
-+     *  needs one more beat (m16-gem5-018). The register copy (D′) has no
++     *  needs one more beat. The register copy (D′) has no
 +     *  memory beats and leaves this at 0. */
 +    uint64_t addr = 0;
 +};
@@ -163,18 +138,18 @@ index 0000000..693100d
 + *  The beats are counted from the **start address of the group**, not from an
 + *  aligned boundary: an N-element group of width w starting at phase
 + *  ``p = addr % 8`` occupies ``ceil((p + N*w)/8)`` beats (chipyard
-+ *  measurement m16-chipyard-004).  A partial group still pays a whole beat
++ *  measurement).  A partial group still pays a whole beat
 + *  (``ldm.ub`` N=9 ⇒ 2), and an off-phase group pays one more: ``ldm.ub`` N=8
 + *  at ``p=2`` needs 2 beats, i.e. 8 + 2*8 = 24 cycles, where the 8-byte-phase
 + *  point is 16.  ``p = 0`` reproduces every measured figure exactly -- they
 + *  were all taken at an 8-byte phase.
 + *
 + *  As with the register copy, this is the timing an N-micro-op expansion would
-+ *  produce; m16-gem5-005 does not create real gem5 micro-ops (that would need
++ *  produce; this policy does not create real gem5 micro-ops (that would need
 + *  the fetch/decode path and would change nothing but the accounting).
 + *
-+ *  Scope split with m16-gem5-006: that task models the single-element `ld`/`st`
-+ *  round trip in the memory system, i.e. the C class.  The element/beat cost of
++ *  The single-element `ld`/`st` round trip is modelled by the memory system
++ *  (the C class).  The element/beat cost of
 + *  the multi-element forms stays here, so the two do not double count. */
 +inline unsigned
 +multiElementCycles(const CycleRow &row, unsigned elements, uint64_t addr)
@@ -231,7 +206,7 @@ index 0000000..693100d
 +{
 +    if (provisional(row))
 +        return 0;
-+    // Block transfers (m16-gem5-005) are keyed on the class, because the doc
++    // Block transfers are keyed on the class, because the doc
 +    // labels the D rows either by element count (`ldm.ub`/`ldm.o`) or by the
 +    // class-level «beats × 3–4» roll-up; both take the same solved model.  The
 +    // test is a bit test, so a row that ever gains a second class keeps the
@@ -264,7 +239,7 @@ index 0000000..693100d
 +            return row.rangeLo > 0 ? cycles : 0;
 +        }
 +        // The C class used to be evaluated here as the block model at one
-+        // element; its rows are single measured values since m16-gem5-012
++        // element; its rows are single measured values
 +        // (`ld` 9 / `st` 10) and take |staticCycles| instead.  Any other
 +        // documented range is not a model this policy owns.
 +        return 0;
@@ -280,7 +255,7 @@ index 0000000..693100d
 + *  0 <= N <= 4095, longest 4097 cycles).  ``docs/core-wuming-cycle-model.md
 + *  「逐册 / 逐族」`` (R10) fixes the M19 figure: the ``1 + N`` of ``spec/SimRISC-12「空转指令」`` /
 + *  ``.tao/contracts/contract-isa「空转指令 swym（oiii 格式）」`` plus one decode-stage cycle, measured
-+ *  2 / 3 / 4097 for N = 0 / 1 / 4095 (m19-gem5-005).  The high 6 bits are SBZ
++ *  2 / 3 / 4097 for N = 0 / 1 / 4095.  The high 6 bits are SBZ
 + *  and B6 already rejected them as ILLI, so the mask here only keeps a
 + *  malformed hint from widening the figure.  The generated row is the cycle
 + *  model's dynamic ``N`` row (``cycles = -1``, ``dynamic = "N"``; the table
@@ -302,7 +277,7 @@ index 0000000..693100d
 +    return total > 1 ? total - 1 : 0;
 +}
 +
-+/** Extra cycles for a fixed-figure row (kept for the m16-gem5-003 callers). */
++/** Extra cycles for a fixed-figure row. */
 +inline unsigned
 +extraExecCycles(const CycleRow *row)
 +{

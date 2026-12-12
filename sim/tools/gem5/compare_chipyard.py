@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""compare_chipyard.py -- 「chipyard 实测 vs gem5 模型」对策脚手架（m16-gem5-007）.
+"""compare_chipyard.py -- 「chipyard 实测 vs gem5 模型」对策脚手架.
 
 把**同一个 ELF** 在两个引擎上跑一遍，并把差异归因到周期模型的**类（族）**：
 
@@ -81,7 +81,7 @@ MARKERS = (b"[board:init]", b"[board:start]", b"[board:stop]")
 # The harness counts `+max-cycles` in *harness* clocks, and the core's own
 # cycle counter (the one in the `exec`/`SYS_EXIT` lines) advances one per two
 # harness clocks: measured live -- a run that trips at harness clock N has its
-# last core cycle at N/2 (m16-gem5-007; e.g. +max-cycles=1200000 trips with the
+# last core cycle at N/2 (e.g. +max-cycles=1200000 trips with the
 # last `exec` at core cycle 599607).  The option is therefore a *core* cycle
 # budget and the plusarg gets HARNESS_CLOCKS times that.
 HARNESS_CLOCKS = 2
@@ -228,8 +228,8 @@ def model_total_cycles(entry, ctx):
     """
     if is_provisional(entry):
         return 0
-    # m19-gem5-005: swym total = 2 + N, N = immu18[11:0] (12 bits, no cap).
-    # As before m19, a caller that cannot observe the immediate counts N = 0.
+    # swym total = 2 + N, N = immu18[11:0] (12 bits, no cap).
+    # A caller that cannot observe the immediate counts N = 0.
     if entry["mnemonic"] == "swym":
         return 2 + ((ctx.get("immu18") or 0) & 0xFFF)
     klasses = entry["klass"]
@@ -278,7 +278,7 @@ def model_total_cycles(entry, ctx):
             rng = entry.get("range") or [0, 0]
             cyc = rng[0] + off
             return min(cyc, rng[1])
-        # C rows carry a single measured value since m16-gem5-012 and are read
+        # C rows carry a single measured value and are read
         # from `value` above; any other documented range is not modelled here.
         return 0
     if dyn == "exponent-diff":
@@ -980,11 +980,11 @@ def render_report(rep):
       f"{sum(len(c['checks']) for c in cases)} 条检查，{len(fails)} 条 FAIL）")
     w("")
 
-    w("## 5. 已知口径偏差（引用，属 `m16-chipyard-001` 回填项）")
+    w("## 5. 已知口径偏差（引用，chipyard 实测回填项）")
     w("")
     w("- `rd2rd` 类实测 `1+N`（文档 §3 02 行写的 `1+N` 与该实测一致）；")
     w("- `ra2rd`/`rd2ra` 实测 `1+N`，而文档该行仍标「未测」⇒ 模型按 provenance 规则计 0；")
-    w("- `stm` 的每指令 +1 已进模型（`n_base`：`stm.o` N=8 = 73、`stm.b` = 17；`m16-gem5-012`），`ldm` 无常数项。")
+    w("- `stm` 的每指令 +1 已进模型（`n_base`：`stm.o` N=8 = 73、`stm.b` = 17），`ldm` 无常数项。")
     w("")
     w("前两条不是本任务的修改项：本报告的 chipyard 列按**实测**呈现、gem5 列按**生成表**")
     w("呈现，因此它们只会以 `D′` 行的差值形式出现，不做任何修补。")

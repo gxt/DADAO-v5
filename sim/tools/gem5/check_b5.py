@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B5 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the GEM5-002t matrix, so a batch boundary change can
+`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The per-id rule_refs and the contract-wide rule counts
 (dst_rd0 9, dst_rf0 1, dst_rb0 2, dst_rd0_nonzero 1, mreg_zero 9,
 mreg_range_overflow 9, mreg_range_overlap 3) are validated against the
@@ -46,7 +46,7 @@ EXPECTED_RULES = {
     "rb2rd_orri_rb": _RD0 + _MZ,
     "rd2rf_orri_rf": _MZ,
     "rf2rd_orri_rf": _RD0 + _MZ,
-    # m13-spec-010: rf-group block copy.  Destination range may not contain
+    # The rf-group block copy's destination range may not contain
     # rf0 (dst_rf0) while the source may be rf0, and any overlap is illegal.
     "rf2rf_orri_rf": ("dst_rf0",) + _MZ + ("mreg_range_overlap",),
     # conditional assignment
@@ -106,8 +106,8 @@ EXPECTED_FORMATS = {
     "ret_riii_ra": "riii",
 }
 
-# Contract-wide rule_refs counts over the 29 B5 rows (m13-spec-010 adds
-# rf2rf: dst_rf0 + mreg_zero + mreg_range_overflow + mreg_range_overlap).
+# Contract-wide rule_refs counts over the 29 B5 rows (rf2rf adds
+# dst_rf0 + mreg_zero + mreg_range_overflow + mreg_range_overlap).
 EXPECTED_RULE_COUNTS = {
     "dst_rd0": 9,
     "dst_rf0": 1,

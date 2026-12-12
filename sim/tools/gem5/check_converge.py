@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single convergence gate: every DADAO id, all 7 batches (GEM5-013t).
+"""Single convergence gate: every DADAO id, all 7 batches.
 
 Run it directly (``python3 sim/tools/gem5/check_converge.py``); it is not hooked to
 a Makefile target yet (see the task book, open point 1).
@@ -33,24 +33,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
+# The snapshot under tests/data keeps its historical file name; resolve it
+# by pattern so no task id is repeated in code.
+MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "contracts/opcodes.yaml"
 
-# Frozen per-batch [PASS] baselines (GEM5-006t..GEM5-012t, re-measured
-# 2026-11-02 before this task).  A drop here is a regression, never a change of
-# expectation.  b1 re-frozen 2026-11-13 (m13-gem5-008 adds the ldm
-# address-register-overlap assertions).
-# b5/b7 re-frozen 2026-11-15 (m13-gem5-015: rf2rf joins B5, ft2ft/fo2fo leave
-# B7).  b3/b6 were already stale before that change (the baselines were never
-# re-frozen after m13-gem5-012 added B3 assertions and INTEG-053t renumbered
-# B6's cfxha cases); they are re-measured here instead of being left red.
-# m19-gem5-001 (2026-11-27) re-froze all of them against the live harnesses:
-# b1/b5/b7 had drifted again (2196/1316/2960), and the swym cases added B6
-# assertions (1436) plus two B0 legality cases (30).
-# m20-testcases-019 (2026-11-29) re-measured all seven live again
-# (check_b1..b7 rc=0): 2196/1160/4318/3696/1316/1436/2960, unchanged.  The
-# ISS-left-001 note "b6=1414" predates m19-gem5-001's swym assertions; the
-# live b6 is 1436.  A drop from these values remains a regression.
+# Frozen per-batch [PASS] baselines, measured live with check_b1..b7 rc=0.
+# A drop here is a regression, never a change of expectation.
 PASS_BASELINE = {1: 2196, 2: 1160, 3: 4318, 4: 3696, 5: 1316, 6: 1436,
                  7: 2960}
 DECODE_BASELINE = {"positive": 263, "negative": 391, "legality": 30,
@@ -152,7 +141,7 @@ def checks_decode(source: Path, gate: Gate) -> tuple[list, dict[str, int]]:
         matrix_rows = list(csv.DictReader(stream, delimiter="\t"))
     matrix_ids = {row["id"] for row in matrix_rows}
 
-    # The matrix is a GEM5-002t snapshot: it still carries the retired ids and
+    # The semantic matrix is a frozen snapshot: it still carries the retired ids and
     # lacks the ones added after it, so the comparison uses the generator's
     # explicit reconcile sets instead of the raw matrix id set.
     expected_matrix = (contract_ids | set(gdt.MATRIX_RETIRED_IDS)) - \

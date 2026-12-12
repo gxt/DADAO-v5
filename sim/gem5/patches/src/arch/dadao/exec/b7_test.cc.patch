@@ -1,11 +1,11 @@
 diff --git a/src/arch/dadao/exec/b7_test.cc b/src/arch/dadao/exec/b7_test.cc
 new file mode 100644
-index 0000000..f4157be
+index 0000000..fffe53f
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7_test.cc
-@@ -0,0 +1,2298 @@
+@@ -0,0 +1,2296 @@
 +/*
-+ * DADAO gem5 B7 execution assertions (GEM5-012t).
++ * DADAO gem5 B7 execution assertions.
 + *
 + * Standalone C++17 harness (no gem5 headers): compiled by
 + * `tools/gem5/check_b7.py` against
@@ -820,8 +820,7 @@ index 0000000..f4157be
 +        }
 +        if (spec.legal & exec::LegalCount) {
 +            // The only remaining block shape is classify (rd dst, rf src);
-+            // the pure rf copies moved to the rf2rf block copy in B5
-+            // (m13-spec-010).
++            // the pure rf copies moved to the rf2rf block copy in B5.
 +            const bool dstIsRf = spec.dst == exec::Target::Rf;
 +            const bool srcIsRf = spec.src == exec::Target::Rf;
 +            WordSpec w = base;
@@ -1300,7 +1299,7 @@ index 0000000..f4157be
 +    check(ctx.rf[2] == kFoQNaN && flagsOf(ctx) == kFlagNV,
 +          "ft2fo sNaN => canonical fo qNaN + NV (actual 0x%016" PRIx64
 +          " flags 0x%" PRIx64 ")", ctx.rf[2], flagsOf(ctx));
-+    // m13-spec-010: the same-format copies ft2ft/fo2fo were retired; the
++    // the same-format copies ft2ft/fo2fo were retired; the
 +    // rf-group block copy that replaces them is `rf2rf` (B5), covered by
 +    // exec/b5_test.cc.  Nothing here may decode them any more.
 +    // fo2ft: a NaN result is canonical (sign 0, payload 0); a signed qNaN
@@ -1328,8 +1327,7 @@ index 0000000..f4157be
 +    (void)runWord(ctx, "fo2ft_orri_rf", w);
 +    check(ft(ctx, 2) == kFtInf && flagsOf(ctx) == (kFlagOF | kFlagNX),
 +          "fo2ft overflow => +Inf + OF|NX");
-+    // fo2ft overflow, all 18 cells of spec/SimRISC-07 (IEEE 754-2019
-+    // ): the shape of a finite result follows the rounding direction, so
++    // fo2ft overflow, all 18 cells of spec/SimRISC-07 (IEEE 754-2019): the shape of a finite result follows the rounding direction, so
 +    // it is ±Inf only for RNE/RNA, RUP+ and RDN-; RTZ, RUP- and RDN+ give the
 +    // largest finite ft value.  Every cell sets OF|NX and never UF.  The
 +    // dynamic code 0x20 takes its direction from rf0[33:32] (00 RNE, 01 RTZ,

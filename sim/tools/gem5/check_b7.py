@@ -5,18 +5,18 @@ The harness is plain C++17 (no gem5 dependencies), so the B7 semantics can be
 checked without a full gem5 build.  It is compiled together with the B0 decode
 core and the pure-integer FP library (exec/fp_soft.cc + exec/b7.cc).
 
-What this gate verifies (GEM5-012t acceptance):
+What this gate verifies:
 
 1. the harness self assertions (one [PASS]/[FAIL] per check) all pass;
 2. the B7 id set printed by the harness (an explicit list, one id per line) is
    *equal* to the live `batch_of()` set derived from contracts/opcodes.yaml +
-   the GEM5-002t matrix (two-way difference, never a one-way subset);
+   the semantic matrix (two-way difference, never a one-way subset);
 3. per id: contract_ref, spec_cite, format, rule_refs and legality strings
    against a built-in expectation table (53 rows -- no weak assertions);
 4. contract-wide rule counts (dst_rf0 39 / mreg_zero 2 /
    mreg_range_overflow 2 / dst_rd0 14 / encode_fp_root_n 2 /
    encode_onehot 17 / encode_sbz 3) and "no B7 row has empty legality";
-5. the same-id rows of the GEM5-002t matrix agree on contract_ref/spec_cite;
+5. the same-id rows of the semantic matrix agree on contract_ref/spec_cite;
 6. bit-exact differential against sim/tools/gem5/b7_ref.py: >= 2000 vectors (per
    family >= the task's minimum), comparing the destination register values and
    the new FCSR word bit for bit;
@@ -25,7 +25,7 @@ What this gate verifies (GEM5-012t acceptance):
    used read-only -- independent of the implementation above;
 8. re-derivation of the read-only `tests/inst/07-floating-point/*.S` carriers.
    **The former assets `tests/inst/{fma,minmax,roundint}/` and
-   `tests/inst/fp/scaleb.yaml` were retired (m13-testcases-043/044); their
+   `tests/inst/fp/scaleb.yaml` were retired; their
    criteria moved to the `.S` carriers.**  Each carrier must exist, its case
    numbers must be 1..N with no gap, and every semantic expectation is
    recomputed by the model -- deleting or editing a carrier turns this gate
@@ -34,8 +34,8 @@ What this gate verifies (GEM5-012t acceptance):
    `rdHD` operand.
 
 Provenance note (f2i NX): ``convert_f2i`` signals NX for a finite inexact
-conversion per contract-fp (SPEC-181t F5.3). The g1_note of the
-GEM5-002t matrix still says "f2i NX 未明" because it was written before that
+conversion per contract-fp. The g1_note of the semantic matrix still says
+"f2i NX 未明" because it was written before that
 closure; the contract wins and the matrix file is not modified here.
 """
 from __future__ import annotations
@@ -50,7 +50,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MATRIX = ROOT / "tests/data/GEM5-002t-semantic-matrix.tsv"
+# The snapshot under tests/data keeps its historical file name; resolve it
+# by pattern so no task id is repeated in code.
+MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 INST_FP = ROOT / "tests/inst/07-floating-point"
 HARNESS_ID = re.compile(r"^\[PASS\] b7-id (\S+)$", re.MULTILINE)
 
@@ -195,7 +197,7 @@ EXPECTED = {
                       ("rfhb != rf0",)),
 }
 
-# Contract-wide rule_refs counts over the 53 B7 rows.  m13-spec-010 retired the
+# Contract-wide rule_refs counts over the 53 B7 rows.  The
 # same-format bit copies ft2ft/fo2fo, so the B7 batch has no mreg_range_overlap
 # row any more (dst_rf0 41->39, mreg_zero 4->2, mreg_range_overflow 4->2).
 EXPECTED_RULE_COUNTS = {
@@ -327,7 +329,7 @@ def _carrier_args(line: str, macro: str) -> list[str]:
 
 
 # (file, semantic macro, format, model).  The former YAML/dir assets are gone
-# (m13-testcases-043/044); the `.S` carries both the case points and the
+# assets were retired; the `.S` carries both the case points and the
 # inline expectation, so a deleted/edited carrier is a reachable failure.
 CARRIERS = (
     ("ftfma_rrrr_rf.S", "TEST_FP4", "ft", "fma"),

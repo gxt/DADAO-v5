@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/dispatch.hh b/src/arch/dadao/exec/dispatch.hh
 new file mode 100644
-index 0000000..e86d376
+index 0000000..b461a58
 --- /dev/null
 +++ b/src/arch/dadao/exec/dispatch.hh
 @@ -0,0 +1,41 @@
@@ -9,7 +9,7 @@ index 0000000..e86d376
 +// Plain C++ (no gem5 headers), so the *same* function is driven by the gem5
 +// adapter (inst.cc) and by the standalone convergence harness
 +// (exec/converge_test.cc, tools/gem5/check_converge.py).  Keeping one copy is
-+// the point of GEM5-013t: the harness then proves the boundary behaviour of the
++// the harness proves the boundary behaviour of the
 +// exact code gem5 links, not a re-statement of it.
 +#ifndef __ARCH_DADAO_EXEC_DISPATCH_HH__
 +#define __ARCH_DADAO_EXEC_DISPATCH_HH__

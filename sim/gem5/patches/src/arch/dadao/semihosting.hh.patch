@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..6597495
+index 0000000..efdd7f3
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
 @@ -0,0 +1,350 @@
@@ -104,8 +104,8 @@ index 0000000..6597495
 +    // rd8 value for services with no defined return value (SYS_WRITEC,
 +    // SYS_WRITE0).  spec / contract-semihosting only say "no return";
 +    // 0xdeadbeef is QEMU's "no defined return value" marker
-+    // (semihosting/arm-compat-semi.c `common_semi_dead_cb`, QEMU-055t
-+    // archive) and is what 046t's svc_writec/svc_write0 observe in rd8.  It is
++    // (semihosting/arm-compat-semi.c `common_semi_dead_cb`) and is what the
++    // svc_writec/svc_write0 probes observe in rd8.  It is
 +    // an engine-parity convention here, not a spec assertion.
 +    static constexpr uint64_t noReturnMark = 0xdeadbeef;
 +
@@ -246,7 +246,7 @@ index 0000000..6597495
 +
 +    // SYS_WRITE: an unopened standard output handle 1/2 falls through to the
 +    // DADAO console sink (the SYS_WRITEC / SYS_WRITE0 sink), mirroring the
-+    // m20-qemu-005 lookup fallback; a handle the guest opened always wins.
++    // the lookup fallback of the QEMU backend; a handle the guest opened wins.
 +    RetErrno callDadaoWrite(ThreadContext *tc, Handle handle, Addr addr,
 +                            size_t size);
 +

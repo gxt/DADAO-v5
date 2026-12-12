@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..1b30701
+index 0000000..aff28d8
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1872 @@
+@@ -0,0 +1,1871 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -50,7 +50,7 @@ index 0000000..1b30701
 +namespace exec = DadaoISA::exec;
 +
 +/** Close the pending field-trace record with the architectural exception
-+ *  object of `fault` (m21-gem5-003).  FS faults carry their cfx/cause/ip/info
++ *  object of `fault`.  FS faults carry their cfx/cause/ip/info
 + *  in MachineFault; the two B1 fault wrappers are mapped to the same frame
 + *  values their invoke() will publish.  A re-executed syscall owns no retired
 + *  record, so it tombstones the pending sequence number instead. */
@@ -280,7 +280,7 @@ index 0000000..1b30701
 + * escapeFrom() reports CFXESC and non-syscall traps panic.  The one modelled
 + * trap is the SE syscall entry (`trap cfx0, 0`), which hands control to the
 + * workload's syscall dispatcher.  The reservation is held by the per-thread
-+ * ISA object, single slot, exact address + width (SPEC-181t F8.1); no
++ * ISA object, single slot, exact address + width (F8.1); no
 + * checkpoint state.
 + */
 +/** A guest store by `tc` clears every *other* hart's LR/SC reservation for
@@ -478,7 +478,7 @@ index 0000000..1b30701
 +            // [33:32] and the accrued flags [4:0] (spec/SimRISC-00).
 +            // A low-32 write does not reach [33:32] at all, so only [4:0]
 +            // can change here; the read-only qNaN [31:22] and the SBZ
-+            // [21:5] stay (m13-gem5-013).
++            // [21:5] stay.
 +            constexpr uint64_t lowMask = 0x1F;
 +            tc->setReg(floatReg(idx),
 +                       (old & ~lowMask) | (uint64_t(val) & lowMask));
@@ -528,8 +528,7 @@ index 0000000..1b30701
 +    /** The architectural current cfx (`inner_cfx_code`) of the running FS
 +     *  machine, or -1 when neither the Tiny nor the Node cfx model is active.
 +     *
-+     *  A fault whose destination is the *current* cfx (CFXESC, DADAO-12
-+     * ) must be addressed to this number; the machine's fault
++     *  A fault whose destination is the *current* cfx (CFXESC, DADAO-12) must be addressed to this number; the machine's fault
 +     *  fallback cannot derive it from the run mode. */
 +    int
 +    currentCfx() const
@@ -560,8 +559,8 @@ index 0000000..1b30701
 +     *  table, same lazy allocation, same guest faults, same memory); the
 +     *  access is simply not *timed*: the ld/st round trip is accounted for by
 +     *  the wuming cycle model (wuming_latency.hh) instead of by the memory
-+     *  system.  m16-gem5-006 records that split; m20-gem5-025 fixed the SE
-+     *  side to translate with the atomic path's guest semantics.
++     *  system.  The SE
++     *  side translates with the atomic path's guest semantics.
 +     *
 +     *  This is the *synchronous legacy* selector only.  The two-phase
 +     *  decision for B1 ld/st and the ldm/stm microops is twoPhaseActive()
@@ -598,7 +597,7 @@ index 0000000..1b30701
 +     *  translates through the guest MMU here and reports the fault exactly
 +     *  like `readMem`/`writeMem` does in atomic mode.  Only the *timing* is
 +     *  absent: the ld/st round trip is charged by the wuming cycle model
-+     *  (m16-gem5-006 待裁定 1, carried into FS by m16-gem5-015).
++     *  (the FS two-phase access remains open).
 +     *
 +     *  One translation is enough: a DADAO element access is at most 8 bytes
 +     *  and naturally aligned (an unaligned one has already raised Malign), so
@@ -839,7 +838,7 @@ index 0000000..1b30701
 +    ordering(uint8_t cfxha, uint8_t pred, uint8_t succ) override
 +    {
 +        // No cfx resource-domain model in G1; this hook is the insertion point
-+        // (the GEM5-002t matrix marks it as such).  The barrier strength is
++        // (the semantic matrix marks it as such).  The barrier strength is
 +        // therefore not observable in this component (open question 4).
 +        (void)cfxha;
 +        (void)pred;
@@ -1055,7 +1054,7 @@ index 0000000..1b30701
 +        // load/store statistics and route the TimingSimpleCPU through
 +        // initiateAcc().  They do **not** gate the classic caches: with
 +        // AtomicSimpleCPU the data packet is sent by ExecContext::readMem/
-+        // writeMem regardless (measured in m16-gem5-020, see the task book).
++        // writeMem regardless (measured).
 +        // `ret` joins the memory class only so the D4b MemRAS read is ordered
 +        // through a real load on Minor/O3 (see isRetWord); its opClass stays
 +        // IntAluOp and AtomicSimpleCPU still executes it inline.
@@ -1163,7 +1162,7 @@ index 0000000..1b30701
 +    // The latency hook runs from advanceInst(), after advancePC(); record the
 +    // address of *this* instruction while it is still the pc state.  A block
 +    // transfer may take `rb0` (= current IP) as its base, which no register
-+    // read can recover after the pc has advanced (m16-gem5-018).
++    // read can recover after the pc has advanced.
 +    if (isa != nullptr)
 +        isa->noteWumingInstAddr(tc->pcState().instAddr());
 +    if (isa != nullptr && isa->nodeState().active) {
@@ -1185,7 +1184,7 @@ index 0000000..1b30701
 +        }
 +    }
 +
-+    // Asynchronous signal delivery (GEM5-026t): a queued, unblocked signal is
++    // Asynchronous signal delivery: a queued, unblocked signal is
 +    // taken at an instruction boundary, so a thread that never issues a
 +    // syscall -- musl's asynchronously cancelled spinner -- still sees it.
 +    // The interrupted instruction is re-executed after the handler returns
@@ -1543,7 +1542,7 @@ index 0000000..1b30701
 +    // every other access uses.  Without this they reach the backing store
 +    // functionally while an older store is still live in the Minor store
 +    // buffer, and a following load forwards that stale copy over the SC's
-+    // write (m21-gem5-011; the in-guest `ld.o` after `sc` read the value the
++    // write (the in-guest `ld.o` after `sc` read the value the
 +    // initialising store wrote, not the fetched value).
 +    if (twoPhaseActive(tc) && isAtomicWord(decoded)) {
 +        auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
@@ -1568,7 +1567,7 @@ index 0000000..1b30701
 +
 +    // Two-phase only for a real B1 access under the switch (or under a
 +    // Minor/O3 timing CPU).  With the switch off the data side stays
-+    // functional (the M16 baseline, m16-gem5-006/015).  The remaining B6 ids
++    // functional (the M16 baseline).  The remaining B6 ids
 +    // (nothing here is LR/SC) keep the synchronous path.
 +    if (!twoPhaseActive(tc) || memSpec == nullptr) {
 +        const Fault fault = execute(xc, traceData);
@@ -1719,7 +1718,7 @@ index 0000000..1b30701
 +    // other cfxha in the window is an ordinary trap (Tiny -> ILLI, Vast ->
 +    // that cfx's vector).
 +    //
-+    // m16-gem5-007: the responder is resolved through the workload, so an SE
++    // the responder is resolved through the workload, so an SE
 +    // run can carry one as well (DadaoSEWorkload.semihosting; NULL by
 +    // default).  With no responder the SE path falls through unchanged and the
 +    // trap reaches the execution core, which panics as before.
@@ -1747,7 +1746,7 @@ index 0000000..1b30701
 +                // The terminating semihosting exit is the pre-execution end
 +                // point of both reference producers (IDL pops it, QEMU has
 +                // no post-state); drop the record so the app trace ends on
-+                // the same instruction (m21-chipyard-025 D3).
++                // the same instruction.
 +                if (isa != nullptr && isa->fieldTracing() &&
 +                    ((op & 0xff) == 0x18 || (op & 0xff) == 0x20))
 +                    isa->fieldTraceStop();
@@ -1811,8 +1810,8 @@ index 0000000..1b30701
 +    // Node: trap/escape/cfx2rd/cfx2rc are serviced by the platform model
 +    // directly.  The B6 core rejects reserved cfxha statically (ILLI) and
 +    // unimplemented registers (CFXREG); spec/DADAO-12 routes those to the
-+    // current-mode monitor instead of terminating the machine (QEMU-080t
-+    // helper_cfx_trap/escape/cfx2rd/cfx2rc), so the Node path must run the
++    // current-mode monitor instead of terminating the machine
++    // (helper_cfx_trap/escape/cfx2rd/cfx2rc), so the Node path must run the
 +    // full permission/exception-entry flow here.
 +    if (isa != nullptr && isa->nodeState().active) {
 +        const std::string_view id(decoded.entry->id);

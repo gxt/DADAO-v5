@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..76a2f66
+index 0000000..88210a9
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
 @@ -0,0 +1,800 @@
@@ -60,7 +60,7 @@ index 0000000..76a2f66
 +// cfx_cache (5) is appended last in kCfxhaMap and is not part of the dump.
 +constexpr int kTraceCfxha[9] = {0, 2, 3, 4, 15, 32, 61, 62, 63};
 +
-+/** Runtime inputs of one dynamic cycle row (m16-gem5-004).  False means the
++/** Runtime inputs of one dynamic cycle row.  False means the
 + *  class has no executable model in this milestone (memory ranges); the hook
 + *  then keeps the one-cycle placeholder instead of guessing. */
 +bool
@@ -83,7 +83,7 @@ index 0000000..76a2f66
 +            return inst.fieldValue("imms18", state.imms18);
 +        // C class (one `ld`/`st`): the model evaluates the document's solved
 +        // element+beat model at one element, which needs no runtime input
-+        // (m16-gem5-006; see wuming_latency.hh |dynamicCycles|).
++        // (see wuming_latency.hh |dynamicCycles|).
 +        return wuming::memoryRow(row);
 +    }
 +    if (dyn == "exponent-diff") {
@@ -114,7 +114,7 @@ index 0000000..76a2f66
 +        if ((row.classMask & wuming::kDClassMask) == 0)
 +            return true; // D′ register copy: instruction-side only, no beats
 +        // D memory forms: the bus beats are counted from the group's start
-+        // address (m16-gem5-018), so the policy needs the EA.  It is the same
++        // address, so the policy needs the EA.  It is the same
 +        // EA the exec core forms -- rb[rbhb] + rd[rdhc] (SimRISC-01) -
 +        // and both registers still hold their pre-instruction values here:
 +        // `ldm` rejects a destination block that overlaps its address
@@ -384,7 +384,7 @@ index 0000000..76a2f66
 +        total = 0;
 +    } else if (dyn == "mul-config" && wumingMulExpr != nullptr) {
 +        // B1/B2 latency is a hardware configuration (R2): evaluate the gem5
-+        // TimingExpr the platform attached (m16-gem5-004 uses a literal 1/2/3).
++        // TimingExpr the platform attached (uses a literal 1/2/3).
 +        StaticInstPtr self(const_cast<StaticInst *>(inst));
 +        TimingExprEvalContext context(self, tc, nullptr);
 +        total = static_cast<unsigned>(wumingMulExpr->eval(context));
@@ -747,8 +747,8 @@ index 0000000..76a2f66
 +             "DADAO ISA: resetThread() is only valid for the FS machine");
 +
 +    // Reset values frozen by spec/Kaiwu: PC = rb0 = reset vector,
-+    // every other GPR/RA is zero, rf0 is the FCSR reset constant (GEM5-014t
-+    // ) and rf1-rf63 are zero. The platform never pre-sets SP.
++    // every other GPR/RA is zero, rf0 is the FCSR reset constant and
++    // rf1-rf63 are zero. The platform never pre-sets SP.
 +    for (const auto &id : intRegClass)
 +        tc->setReg(id, RegVal(0));
 +    for (const auto &id : floatRegClass)
@@ -765,7 +765,7 @@ index 0000000..76a2f66
 +        // cfx_cache (cfx5) reports the classic L1 caches: bit0 = I, bit1 = D
 +        // (contract CACHE-06).  fs.py sets the tag stores only with --caches,
 +        // so `cache-model=off` makes cache_exist read 0 while cfx5 itself
-+        // stays implemented (CACHE-27 `cache-model` dimension; m16-gem5-023).
++        // stays implemented (CACHE-27 `cache-model` dimension).
 +        const uint8_t cacheExist = (cfxITagsStore != nullptr ? 0x1 : 0x0) |
 +                                   (cfxDTagsStore != nullptr ? 0x2 : 0x0);
 +        nodeResetState(node, tc, fs->romBase(), fs->romSize(), fs->ramBase(),

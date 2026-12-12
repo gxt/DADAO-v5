@@ -28,8 +28,8 @@ Cases (one BootROM image each, semihosting exit code 0 = pass):
 The probe uses the shared Vast prelude (``node_probe_prelude.py``); gem5 FS is
 driven through the QEMU-compatibility shim, so the loader/BootROM path is the
 same one the arch tests use.  A source injection that puts ``cfx_hart cg8 rc2``
-back to "reads 0" makes the ``ro`` case exit non-zero (the m20-spec-010
-evidence ``run.sh`` exercises it).
+back to "reads 0" makes the ``ro`` case exit non-zero (the evidence
+``run.sh`` exercises it).
 
 Usage:
   check_node_cfx_adr0065.py [--gem5 PATH] [--gem5-config PATH]

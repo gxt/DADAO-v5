@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b5.hh b/src/arch/dadao/exec/b5.hh
 new file mode 100644
-index 0000000..feb703b
+index 0000000..7db08d4
 --- /dev/null
 +++ b/src/arch/dadao/exec/b5.hh
 @@ -0,0 +1,143 @@
@@ -12,7 +12,7 @@ index 0000000..feb703b
 +// adapter (inst.cc).
 +//
 +// Source of truth: the B5 ids in contracts/opcodes.yaml, the same-id rows of
-+// the GEM5-002t semantic matrix, spec/SimRISC-02 (block assignment),
++// the semantic matrix, spec/SimRISC-02 (block assignment),
 +// spec/SimRISC-06 (control flow), spec/SimRISC-00 (RAS),
 +// contract-isa and contract-fp. Only the 29 B5 ids are
 +// implemented; every other decoded instruction reports NotB5.

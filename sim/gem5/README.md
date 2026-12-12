@@ -6,9 +6,9 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 
 ## 与其它 ISA 的差异盘点（参考）
 
-`gem5-diff-vs-other-isas.md`：`m16-gem5-019` 只读盘点的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比，**覆盖 `--cpu-type {atomic,timing}` × `--profile {tiny,vast}` 四组**。**只读分析的结论汇总，不是实现判据**（判据在 `spec/` 与 `.tao/contracts/`）。
+`gem5-diff-vs-other-isas.md`：只读盘点的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比，**覆盖 `--cpu-type {atomic,timing}` × `--profile {tiny,vast}` 四组**。**只读分析的结论汇总，不是实现判据**（判据在 `spec/` 与 `.tao/contracts/`）。
 
-## 当前状态（GEM5-004t / B0 + GEM5-005t + GEM5-006t / B1 + GEM5-007t / B2 + GEM5-008t / B3 + GEM5-009t / B4 + GEM5-010t / B5 + GEM5-011t / B6 + GEM5-012t / B7）
+## 当前状态（B0–B7 全部落地）
 
 - **解码核心**：`src/arch/dadao/**` 骨架 + 契约驱动的解码表
   （格式/字段/opcode/6 位子表分派/助记符/非法与保留编码；
@@ -86,8 +86,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   ② `ft2it`/`ft2ut` 等 32 位 f2i 结果按 SimRISC 约定**符号/零扩展**到 64 位 rd
   （与 SimRISC-08 的 `.st`/`.ut` 一致）；③ signaling compare 的 unordered 置
   NV（用户 2026-11-02 裁定 3）。
-  （`rootn(±0,2) = +0` 原为此列第 2 项，`m13-spec-007` 后已由 spec 明文规定；
-  compare 的 unordered 结果同理由 `m15-gem5-001` 起由 spec 规定为 canonical
+  （`rootn(±0,2) = +0` 原为此列第 2 项，已由 spec 明文规定；
+  compare 的 unordered 结果同理由 spec 规定为 canonical
   qNaN —— 二者都已不再是模型选择。）
 - **B0–B7 全覆盖**：263 条全部有执行核；`inst.cc` 的 `batch<1 || batch>7`
   仅作防御分支（返回 `UnimplementedInstruction`），未匹配/保留编码仍返回
@@ -114,14 +114,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `Fraction` 精确模型）做 **3946 条**位级差分（目标寄存器 + 新 FCSR 逐位相等，
   `oracle mismatch=0`；fma/minmax/roundint 另与 `tests/inst` 的 oracle 三方交叉）
   （均不进 gem5 二进制，不改 `tests/**`）。
-- **GEM5-005t 增量**：`ftsclb`/`fosclb` 第三操作数 `rfhd/rf` → `rdhd/rd`
-  （同 `orrr` 编码，SPEC-181t F5.2 C1；旧 rf 写法为负例守护）；12 条 `sc.*`
+- **静态合法性增量**：`ftsclb`/`fosclb` 第三操作数 `rfhd/rf` → `rdhd/rd`
+  （同 `orrr` 编码；旧 rf 写法为负例守护）；12 条 `sc.*`
   的 `rdhb != rd0`（`dst_rd0`）合法性数据 + 28 条合法性断言（sc 目的 rd0
   ⇒ ILLI、`rdhc=rd0` 仍合法、scaleB 指数 `rdhd=0` 合法）。
-- **B1–B7 边界**（GEM5-002t-REPORT，m13-spec-010 后重算）：38 / 8 / 42 / 63 /
+- **B1–B7 边界**（重算）：38 / 8 / 42 / 63 /
   29 / 30 / 53。
 
-## SE 平台（GEM5-014t）
+## SE 平台
 
 - **构成**：`DadaoAtomicSimpleCPU`（`BaseAtomicSimpleCPU` + `DadaoISA`/
   `DadaoDecoder`/`DadaoMMU`/`DadaoInterrupts`）、`DadaoMMU`/`DadaoTlb`
@@ -135,7 +135,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   返回 `-ENOTTY`）+ 下列 guest 内存管理、文件 I/O、时钟、信号、资源限制、
   进程信息；其余号与未建模的 ioctl request 一律 `fatal` **带号与 pc**
   （不静默）。
-- **动态链接装载器（GEM5-027t）**：`ET_EXEC` + `PT_INTERP` 放行——解释器由
+- **动态链接装载器**：`ET_EXEC` + `PT_INTERP` 放行——解释器由
   gem5 既有 `ElfObject`/`Process::updateBias`/`interpImage` 装到 mmap 窗口
   顶（`getStartPC()` = 解释器入口）；解释器须 DADAO/大端/**`ET_DYN`**（静态
   `ET_EXEC` 解释器明确 `fatal`，不静默进入 VA 0 fault），主程序 `ET_DYN`/PIE
@@ -151,9 +151,9 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   等价 QEMU `-L` 的 guest 根）。`Process::init()` 在 SE 配置里按线程上下文重复
   调用，而基类 `updateBias()` 不幂等（会把解释器按 8 GiB × 次数上移），故
   DADAO 侧只应用一次。**边界**：本轮只保证 ldso 启动并越过 `_dlstart_c` 的
-  `AT_BASE` 分支；其它 DSO 的文件映射 `mmap` 见下条（GEM5-028t），解释器页
+  `AT_BASE` 分支；其它 DSO 的文件映射 `mmap` 见下条，解释器页
   亦未进权限影子（同上）。
-- **文件映射 `mmap` 与 ldso 装载（GEM5-028t）**：非匿名 `mmap` 经
+- **文件映射 `mmap` 与 ldso 装载**：非匿名 `mmap` 经
   `FileFDEntry` 取宿主 fd，交 `MemState::mapRegion(..., sim_fd, offset)`
   由 VMA 建宿主文件映射、首触页时拷贝；宿主映射在 `mapRegion` 时即建立，
   **guest `close(fd)` 后映射仍有效**。校验：`offset` 必须 64 KiB 页对齐
@@ -168,14 +168,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `min(stackMin, 解释器基址)`（`mmapCeiling()`）；本棵 gem5 的
   `ElfObject::mapSize()` 恒为 0，故解释器基址实测 = `MmapWindowEnd`（8 GiB），
   窗口约束对现有产物是强校验（越过 8 GiB 的 `brk`/`MAP_FIXED` 被拒），
-  解释器区间无需占位 VMA。`mprotect` 沿用 GEM5-030t 的真实按页权限
+  解释器区间无需占位 VMA。`mprotect` 沿用真实按页权限
   （RELRO 的只读保护生效），未新增建模；**已知限制**：`MAP_SHARED` 只读语义
-  保留，写回文件不建模（VMA 是宿主 `MAP_PRIVATE` 拷贝，与 GEM5-023t 的文件
+  保留，写回文件不建模（VMA 是宿主 `MAP_PRIVATE` 拷贝，与文件
   I/O 同口径）。
-- **guest 内存管理（GEM5-022t / GEM5-030t）**：`brk`(214，Linux 语义：`brk(0)` 查询、
+- **guest 内存管理**：`brk`(214，Linux 语义：`brk(0)` 查询、
   失败返回旧 brk；堆不吞映像、不越过 mmap 窗口)、`mmap`(222，**匿名与
   文件** `MAP_PRIVATE`/`MAP_SHARED` 与 `MAP_FIXED`/`MAP_FIXED_NOREPLACE`/
-  `MAP_GROWSDOWN`；文件映射见下条 GEM5-028t)、`munmap`(215)、`mremap`(216，原地伸缩 / `MREMAP_MAYMOVE` /
+  `MAP_GROWSDOWN`；文件映射见下条)、`munmap`(215)、`mremap`(216，原地伸缩 / `MREMAP_MAYMOVE` /
   `MREMAP_FIXED`)、`mprotect`(226，**真实按页权限**，`PROT_GROWSDOWN` 按内核
   `mm/mprotect.c`：请求区间与 VMA 重叠时从 `vma->vm_start` 生效（起点在 VMA
   内部或之下但仍有重叠都返回 0），无重叠 `ENOMEM`，非 `MAP_GROWSDOWN`
@@ -194,7 +194,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   越限投递 guest `SIGSEGV` 而不是模拟器 abort。系统调用的功能拷贝不做权限
   检查（缓冲区复制走 `SETranslatingPortProxy`，失败仍是 `EFAULT`）。**已知限制**：
   `mprotect` 对地址空洞按 QEMU user 口径返回 0 且不建映射（内核会 `ENOMEM`）。
-- **参数 bank 与路径解析（INTEG-060t）**：SE 侧的 `dadaoArgmask()` 与 musl
+- **参数 bank 与路径解析**：SE 侧的 `dadaoArgmask()` 与 musl
   `arch/dadao/syscall_arch.h:__dadao_argmask()`、QEMU
   `linux-user/dadao/cpu_loop.c:dadao_argmask()` 逐项相同（L1 门控
   `check-syscall-abi` 三方比对，含 mask `0x00` 行；另有两个 musl 无此名的
@@ -212,7 +212,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   完成。探针 `tools/testcases/se/check_se_path_resolution.py` 与宿主 Linux
   逐项对照（绝对+dirfd、相对+dirfd+redirect、`..`、空路径/`AT_EMPTY_PATH`、
   `/` 与非 `/` 结尾）。
-- **文件 I/O（GEM5-023t）**：`openat`/`close`/`read`/`readv`/`pread64`/
+- **文件 I/O**：`openat`/`close`/`read`/`readv`/`pread64`/
   `lseek`/`fstat`/`newfstatat`/`getdents64`/`dup`/`dup3`/`fcntl`
   （`F_GETFD`/`F_SETFD`/`F_GETFL`/`F_SETFL`/`F_DUPFD`/`F_DUPFD_CLOEXEC`/
   `F_GETLK`/`F_SETLK`/`F_SETLKW`）/`statfs`/`faccessat`（含 `faccessat2`）/`utimensat`（`pathname == NULL`
@@ -233,7 +233,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   宿主成立）；`faccessat`/`faccessat2` 支持 `AT_EMPTY_PATH`（空路径按 fd
   操作、`AT_FDCWD` 取工作目录、pipe fd 按 0600 inode 判定；无该标志的空
   路径 `ENOENT`，未知位 `EINVAL`，其余转发宿主 `faccessat2`）。**输出捕获口径
-  （m13-testcases-006 / m20-gem5-004）**：guest fd1/fd2 分别落两个宿主文件
+  **：guest fd1/fd2 分别落两个宿主文件
   （`--guest-stdout`/`--guest-stderr`），每次 `write`/`writev` 逐次透传、两路
   不合并；判据按 `docs/Process-09` **分通道逐字节**比对（stdout 对
   stdout、stderr 对 stderr，各自独立），上游单流参考由拆分器按源码的 stderr
@@ -241,7 +241,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   内容」是旧驱动把两路按 stdout 在前拼接、而单流参考按 stderr 在前（上游
   `RunSafely.sh` 单流 + stderr 无缓冲/glibc stdout 全缓冲），属捕获模型差异，
   非 FP/格式化/截断：两例两路逐字节一致（311+40 B、82292+40 B）。
-- **文件权限（GEM5-031t，ISS-346）**：`fchmod`(52)/`fchmodat`(53)/
+- **文件权限（ISS-346）**：`fchmod`(52)/`fchmodat`(53)/
   `fchmodat2`(452)。锁定号表里**没有** `chmod(2)` 号——musl 的 `chmod()` 就是
   `fchmodat(AT_FDCWD, path, mode)`，QEMU 的 dadao 号表同样只有这三个——故三个
   入口即 guest 全部 chmod 面。SE 无自有权限模型，改的是宿主文件（与 QEMU
@@ -261,17 +261,17 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `fchmodat(bad_dirfd, 绝对路径)` 宿主 glibc 判 `EBADF`、内核忽略 dirfd（gem5
   按内核）；② `fchmod(O_PATH fd)` 内核 `EBADF`，musl 的 `/proc/self/fd/<fd>`
   回退在 QEMU（guest fd == 宿主 fd）下成功、gem5 下仍失败。
-- **时钟（GEM5-023t）**：`clock_gettime`（`CLOCK_REALTIME` 宿主时钟；
+- **时钟**：`clock_gettime`（`CLOCK_REALTIME` 宿主时钟；
   `CLOCK_MONOTONIC`/`CLOCK_PROCESS_CPUTIME_ID`/`CLOCK_THREAD_CPUTIME_ID`
   为 `floor(curTick × 1e9 / sim_clock::Frequency)` 的模拟纳秒，与
-  `GEM5-019t` 的 1e9 ticks/s 口径同源）、`clock_getres`（1 ns）、
+  1e9 ticks/s 口径同源）、`clock_getres`（1 ns）、
   `gettimeofday`/`time`（宿主，同 QEMU user 的透传口径，使宿主文件时间戳
   可比）、`nanosleep`（Linux 语义：请求按 `EINVAL` 规则校验、零请求立即
   返回、`rem == NULL` 合法；睡眠本身是**事件队列上的 guest 时间推进**——
   挂起调用线程、到点由事件写 `rd8 = 0` 并激活，被信号打断则由该信号的
   投递路径取消事件、回写剩余时间并返回 `EINTR`，不阻塞宿主线程）。
   未知 clock id 返回 `-EINVAL`。
-- **信号与进程信息（GEM5-024t）**：`rt_sigaction`(134)/
+- **信号与进程信息**：`rt_sigaction`(134)/
   `rt_sigprocmask`(135)/`rt_sigpending`(136)/`rt_sigreturn`(139)/
   `sigaltstack`(132)/`kill`(129)/`tkill`(130)/`tgkill`(131) 的单进程自投递面：
   屏蔽/挂起/解除后投递、`SIG_IGN`、默认动作（`SIGCHLD`/`SIGURG`/`SIGWINCH`/
@@ -295,10 +295,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `SS_FLAG_BITS` 口径，交付时置 `sas_ss_reset`、sigreturn 从帧恢复），
   其它未知位才 `EINVAL`；`SIGSTOP`/`SIGTSTP` 等 stop 系按终止处理（无作业控制）；
   `rt_sigsuspend` 未实现（显式 `fatal`）；访问权限违例已按 guest `SIGSEGV`
-  投递（GEM5-030t，`si_code=SEGV_ACCERR`）；无映射的页错误仍是
+  投递（`si_code=SEGV_ACCERR`）；无映射的页错误仍是
   simulator/loader 的 panic（SE 平台既有行为，guest 空指针即此）；RAS 不在信号
   帧内（同 QEMU linux-user 口径）。
-- **资源限制（GEM5-024t / GEM5-030t）**：`prlimit64`(261)（musl 的 `getrlimit`/
+- **资源限制**：`prlimit64`(261)（musl 的 `getrlimit`/
   `setrlimit` 也走它；旧号 163/164 同样实现）。16 个 `RLIMIT_*` 按进程保存，
   初值 `RLIM_INFINITY`；`RLIMIT_NOFILE` 初值 = guest fd 表大小 1024，并在 fd
   分配（`dup`/`dup3`/`openat`/`fcntl(F_DUPFD)`）处强制（超限 `EMFILE`，
@@ -310,19 +310,19 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （软限 0 时按硬限）；`RLIMIT_STACK` 未设时读回主栈映射区间
   `MAX(--max-stack, 32 页)`（默认 8 MiB，与 QEMU 相同），设置后限制
   `MAP_GROWSDOWN` 映射的申请与向下增长。**与 QEMU user 的已知差异**（按 Linux
-  口径实现，双引擎探针里标 `local:`）：升硬限 SE 返回 `EPERM`（QEMU-084t
+  口径实现，双引擎探针里标 `local:`）：升硬限 SE 返回 `EPERM`（QEMU
   不做特权检查）；`mprotect(PROT_GROWSDOWN)` SE 按内核 `mm/mprotect.c` 实施
   （内部/之下但重叠 ⇒ 从 `vma->vm_start`、0；无重叠 ⇒ `ENOMEM`；非
   `MAP_GROWSDOWN` ⇒ `EINVAL`），QEMU user 对该 target 恒返回 `EINVAL`；
   `MAP_GROWSDOWN` 的运行时向下增长 SE 按 Linux 实现（QEMU user 交给宿主
   `mmap`，不按 guest `RLIMIT_STACK` 记账）；`mremap` 增长处的 `RLIMIT_AS`
-  **已对齐（QEMU-085t）**：SE 按 Linux `may_expand_vm` 检查（4 MiB→100 MiB
-  增长为 `ENOMEM`），QEMU 自 QEMU-085t 起在 `target_mremap` 的增长（含
+  **已对齐**：SE 按 Linux `may_expand_vm` 检查（4 MiB→100 MiB
+  增长为 `ENOMEM`），QEMU 在 `target_mremap` 的增长（含
   `MREMAP_FIXED` 目标）上按 guest `RLIMIT_AS` 记账；双引擎探针 43 条断言
-  逐行一致。对齐之前 QEMU-084t 只覆盖 `target_mmap` 的 `mmap` 路径、
+  逐行一致。对齐之前 QEMU 只覆盖 `target_mmap` 的 `mmap` 路径、
   `mremap` 增长漏检（该历史差异留此备查）。
   这些差异未触达当前静态语料（基线无新增 `gem5_only_fail`）。
-- **IPC 与多进程（GEM5-025t）**：`pipe2`(59)、`socket`(198)/`socketpair`(199)/
+- **IPC 与多进程**：`pipe2`(59)、`socket`(198)/`socketpair`(199)/
   `bind`(200)/`listen`(201)/`accept`(202)/`accept4`(242)/`connect`(203)/
   `getsockname`(204)/`getpeername`(205)/`sendto`(206)/`recvfrom`(207)/
   `setsockopt`(208)/`getsockopt`(209)/`shutdown`(210)、`chdir`(49)、
@@ -352,7 +352,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     `FD_CLOEXEC` 关 fd。`wait4` 返回原始 wait status（`WIFEXITED`/
     `WEXITSTATUS`/`WIFSIGNALED`/`WTERMSIG`）、支持 `WNOHANG` 与 `ECHILD`。
     最后一个进程退出才结束仿真，退出码取主进程状态（同单进程口径）。
-  - **已知限制**：① `CLONE_THREAD`（真线程）由 `GEM5-026t` 接续实现，
+  - **已知限制**：① `CLONE_THREAD`（真线程）由接续实现，
     见下一节；② `execve` 只接受 DADAO
     `ET_EXEC`，宿主可执行/其它架构返回 `ENOEXEC`（不崩、不静默）——因此
     需要 guest 根里 DADAO `/bin/sh`、`echo` 的 `functional/popen`/
@@ -363,7 +363,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     「重新执行」处理（近似 ERESTARTSYS），不是精确的 `EINTR`；
     ⑤ `RLIMIT_NPROC`/`RLIMIT_SIGPENDING` 不强制。
   - **已知限制**：socket fd 上的 `read`/`write` 仍走宿主阻塞调用（语料只用
-    `sendto`/`recvfrom`/`accept`，未触发）。**Linux 语义对齐（GEM5-029t）**：
+    `sendto`/`recvfrom`/`accept`，未触发）。**Linux 语义对齐**：
     `wait4` 在「目标不是子进程」时按 Linux 返回 `ECHILD`（存在其它存活子进程
     也不阻塞）；被 `wait4` 回收的 pid 从 `System::PIDs` 释放并按
     `alloc_pid` 规则复用（fork/wait 循环不再无界增长）；`execve` 先用
@@ -376,7 +376,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     之所以通过，是把宿主 x86-64 二进制交给宿主内核执行，属**非同架构
     baseline**，不能据此判 gem5 能力不足。
 
-- **线程、futex 与 TLS（GEM5-026t）**：`clone`(220) 的 `CLONE_THREAD` 面
+- **线程、futex 与 TLS**：`clone`(220) 的 `CLONE_THREAD` 面
   （`CLONE_VM|CLONE_SIGHAND` 必须置位、私有栈必须给、`CLONE_SETTLS`）、
   `futex`(98)、`set_robust_list`(99)/`get_robust_list`(100)，以及
   `set_tid_address`/`gettid`/`tkill`/`tgkill` 的每线程口径。
@@ -394,7 +394,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     `FUTEX_LOCK_PI`/`UNLOCK_PI`/`TRYLOCK_PI` 按 futex 字里的 owner tid +
     `FUTEX_OWNER_DIED` 建模（SE 无优先级，PI 只做所有权移交；musl 的
     userspace trylock 由 `OWNER_DIED` 位得到 `EOWNERDEAD`）。
-    三处 Linux 细节（`m20-gem5-002` / ISS-345）：`UNLOCK_PI` 先校验调用者
+    三处 Linux 细节（ISS-345）：`UNLOCK_PI` 先校验调用者
     是否为 owner（`word & FUTEX_TID_MASK != tid` ⇒ `EPERM`，用户字不动）；
     `REQUEUE`/`CMP_REQUEUE` 的返回值是**唤醒数 + 改挂数**之和，负数
     `nr_wake`/`nr_requeue`（第 4 槽按 u32 截断后最高位为 1，与内核 `int`
@@ -444,14 +444,13 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   退出为 125。
 - **已知限制**：无 gdb/checkpoint/多核/cache 模型/`atomic|timing` 之外的
   CPU；SEE 异常帧仍 panic。
-- **页大小对照**：`qemu-dadao` 的 4 KiB 页是 QEMU 侧缺陷，已由 `QEMU-081t`
-  改为 `TARGET_PAGE_BITS=16`；本任务现场 `pagesz` 在 gem5 与 qemu 两侧均
+- **页大小对照**：`qemu-dadao` 的 4 KiB 页是 QEMU 侧缺陷，已由 QEMU 改为 `TARGET_PAGE_BITS=16`；本任务现场 `pagesz` 在 gem5 与 qemu 两侧均
   `$?==0`（65536）。
 
-## SE Timing 平台（m16-gem5-006，m16-gem5-017 并入 `se.py`）
+## SE Timing 平台（并入 `se.py`）
 
 - **入口**：`configs/dadao/se.py --cpu-type timing`（与上游
-  `configs/deprecated/example/se.py --cpu-type` 同构（本版 gem5 的 `configs/example/{se,fs}.py` 已是 29 行 `fatal` 存根，真身迁到 `configs/deprecated/example/`；据 `m16-gem5-019` 盘点）；脚本按**模式**命名，CPU 类型是参数）。
+  `configs/deprecated/example/se.py --cpu-type` 同构（本版 gem5 的 `configs/example/{se,fs}.py` 已是 29 行 `fatal` 存根，真身迁到 `configs/deprecated/example/`）；脚本按**模式**命名，CPU 类型是参数）。
   `--cpu-type atomic`（默认）就是上面的 SE 参考配置，行为逐字节不变。
 - **构成**：`DadaoTimingSimpleCPU`（`BaseTimingSimpleCPU` + `DadaoCPU`，
   `mmu = DadaoMMU()`）→ `NoncoherentXBar` → 单个 `SimpleMemory`，1 GHz。
@@ -469,14 +468,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `--mem-base`（Tiny SRAM 窗口；默认 0）、`--semihost {off,on}`（默认 off）+
   `--semihost-argv`/`--console-out`、`--wuming-cycles`。
   `--num-threads` 默认 64（atomic/timing 相同；fork(2)/clone(2) 的子进程需要空闲
-  ThreadContext，m20-gem5-023 起 timing 不再用 1）。
+  ThreadContext，timing 不再用 1）。
 - **退出因**：guest 退出（`exiting with last active thread context`）与
   semihosting `SYS_EXIT`（`semi:<ADP code>`）按 guest 码退出，其余 125。
-- **命名迁移（m16-gem5-017，用户 2026-11-19 裁定）**：原先独立成文件的 SE
-  timing 配置（`m16-gem5-006` 新建、文件名编码了 CPU 类型）已全部并入
+- **命名迁移（用户 2026-11-19 裁定）**：原先独立成文件的 SE
+  timing 配置（文件名曾编码了 CPU 类型）已全部并入
   `se.py` 的 timing 分支并删除；同一 ELF 在新旧入口下逐指令拍数逐项一致。
 
-## FS 平台（GEM5-015t，Kaiwu-Tiny）
+## FS 平台（Kaiwu-Tiny）
 
 - **构成**：`DadaoFsAtomicSimpleCPU`（`DadaoAtomicSimpleCPU` 的 Python
   子类，`mmu = DadaoFsMMU()`）、`DadaoFsTlb`（identity 翻译 + ROM/SRAM 段
@@ -485,7 +484,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `DadaoSemihosting`（v5 25 服务、`rd16`/`rb16`/`rd8`、大端 64 位）、
   `configs/dadao/fs.py`。**无** cache/PTW/PTBR/cfx/user/hmon/smon/设备/GDB/
   checkpoint/多核。
-- **`--cpu-type {atomic,timing}`**（m16-gem5-015，默认 `atomic` 保持原状）：
+- **`--cpu-type {atomic,timing}`**（默认 `atomic` 保持原状）：
   `timing` 用 `se.py --cpu-type timing` 的 `DadaoTimingSimpleCPU`（MMU 换成本 profile 的），
   挂 `NoncoherentXBar` + 每段一个 `SimpleMemory`，**取指**走真实内存系统；
   数据侧仍是 functional（执行核在 `execute()` 中同步取数），ld/st 由周期模型
@@ -525,7 +524,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **已知限制**：无 cfx/PTW/user/hmon/smon/中断/设备/时序；不支持
   checkpoint/GDB/多核；`SYS_GET_CMDLINE` 来自 `--semihost-argv`。
 
-## FS 平台（GEM5-016t，Kaiwu-Vast）
+## FS 平台（Kaiwu-Vast）
 
 - **构成**：`DadaoNodeAtomicSimpleCPU`（`DadaoAtomicSimpleCPU` 的 Python
   子类，`mmu = DadaoNodeMMU()`）、`DadaoNodeTlb`（guest TLB + 两级页表步进 +
@@ -535,7 +534,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
   命名」）。**无** cache/设备/GDB/checkpoint/多核；`mem_mode=atomic`。
 - **几何**（`--dump-geometry`，与 `contracts/machine.yaml` `vast` 逐项一致；
-  用户 2026-11-29 裁定，`m20-spec-003`）：
+  用户 2026-11-29 裁定）：
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
   `0xffff_ffff_0000`（= 起始）；PA RAM `[0, 1 GiB)`；十个核内 SRAM
   （内部偏移均为 `0x3ff_0000_0000`）：umon `0x03ff_0000_0000` /
@@ -581,7 +580,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   窗口 `rc=64-N..63`，复位 N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与
   `switch_run_mode`/`excp_vector`/mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为
   reserved，访问 ⇒ `CFXREG`）。
-  **`cfx5`（cache）在 cfxha 表内（`m16-gem5-024`）**：通用 cg0–cg7 行加
+  **`cfx5`（cache）在 cfxha 表内**：通用 cg0–cg7 行加
   `cg8` 的五个 cache 寄存器（`contract-cache` CACHE-03/04）；复位 mask 按
   ADR-0045 D4 **只允许 hmon**，smon/umon 使用须由固件打开对应 mode 行 +
   `cg3 rc12` 委托。保留 cfxha ⇒ `ILLI`；CFXPERM/CFXREG 均进当前模式 monitor
@@ -589,12 +588,12 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   （power ctrl，WO）
   按 power ctrl 落副作用：bit0/1/2 ⇒ `exitSimLoopNow` 结束仿真（cause
   `DADAO_POWER_{POWEROFF,HARD_RESET,SOFT_RESET}`、退出码 0），写 0 无动作，
-  读 ⇒ `CFXREG`（`m16-gem5-025`）；gem5 FS 无重启设施，复位约定为「结束 +
+  读 ⇒ `CFXREG`；gem5 FS 无重启设施，复位约定为「结束 +
   harness 重启」。
-- **cfx_pmem（cfx32）寄存器面（`m16-gem5-025`）**：`cg8 rc0 pmem_exist`
+- **cfx_pmem（cfx32）寄存器面**：`cg8 rc0 pmem_exist`
   （RO，本测试机约定 64 个 PM 区域全存在 ⇒ 全 1）、`cg12/13/14 rc0–63`
   （start/size/attr，RW，复位 0）；其余 rc（含 `cg8` 其它 rc、`cg12/13/14` 的
-  rc≥64）⇒ `CFXREG`。与 QEMU（`m16-qemu-006`）/RTL（`m16-chipyard-022`）同口径。
+  rc≥64）⇒ `CFXREG`。与 QEMU/RTL 同口径。
 - **cfx_pmem DMA**：cg15 rc0–rc4（`src`/`dst`/`size`/`ctrl`/`status`），
   DIR 0=CFX→PA / 1=PA→CFX，BUSY 期间写被忽略、DONE/ERROR W1C；
   ERR_CODE 一组一热 `status[15:3]`（SIZE/CFX_RANGE/PA_RANGE/PA_FAULT）；
@@ -605,7 +604,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `cg16 rc18` 只清中断 pending，`dma_status` 的 DONE/ERROR/ERR_CODE 仍由自身
   W1C 清（ADR-0064 D1/D3）。完成事件在 START 后 1 µs（`AtomicSimpleCPU`
   指令边界可观测 BUSY）。**hmon 的页表模板必须经 DMA 写到 PA 0**，平台不代写。
-- **时间/中断（`m16-gem5-026` + `m18-gem5-004/005`）**：`cfx_time` 1 GHz、
+- **时间/中断**：`cfx_time` 1 GHz、
   64 位，`= (curTick-reset)/1000` ns；`cfx_hart` rc2 `cycle` 同源、rc3
   `insn` 每指令递增。TIMER 在 `cfx_hart cg16`：`rc0` ctrl（仅 bit0
   ENABLE）、`rc1` cmp（只 re-arm，不清 pending）、`rc16/17/18` mask /
@@ -628,7 +627,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   不接 UART 设备（`spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
-- **cfx_blk（cfx33，`m23-gem5-002`）**：`cg8 rc0`–`rc5`（exist / 扇区大小 /
+- **cfx_blk（cfx33）**：`cg8 rc0`–`rc5`（exist / 扇区大小 /
   总扇区 lo+hi / flags / max transfer，RO，`INFO` 刷新）、`cg15 rc0`–`rc7`
   （LBA lo+hi、count、DMA lo+hi（56 位 PA、8 字节对齐）、cmd（opcode[2:0] +
   START bit7 自清）、status（BUSY RO / DONE W1C / ERROR W1C）、err_code
@@ -643,7 +642,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   cfxha 33）。后端 = `configs/dadao/fs.py --sd-image <raw>`（默认空 = 无介质：
   `exist=0`、`INFO` 完成 `total=0`、removable=1，命令按判序报错）；实现见
   `src/arch/dadao/node_cfx.cc` 的 `nodeBlkAttach`/`nodeBlkComplete`。
-- **K0 boot info（m20-gem5-017）**：Node profile 装载了 `--kernel` 后（无内核的
+- **K0 boot info**：Node profile 装载了 `--kernel` 后（无内核的
   BootROM-only 运行不写，同 qemu），工作负载在
   PA `0x1_0000`（VA `0x0200_0001_0000`）写 `contract-linux-boot §4` 的固定
   0x60 B boot info（15 字段全大端，与 qemu `dadao_k0_write_boot_info`
@@ -660,7 +659,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `--dump-geometry`、semihosting 选项同 Tiny。
 - **profile 命名**：profile 概念 `Node` → `Vast`（用户裁定 2026-11-08；
   `spec/Kaiwu` 同版改名）。过渡别名（`--profile node`）已在
-  `m12-integ-001` 移除：`--profile` 只接受 `tiny`/`vast`，旧名按 argparse
+  已移除：`--profile` 只接受 `tiny`/`vast`，旧名按 argparse
   invalid choice（rc=2）拒绝，不再映射。C++ 侧机器 id
   （`fs_workload.cc` 的 `profile` 取值、`NodeState`/`node_*` 源文件名）
   不在本次改名范围，Python profile 名由 `fs.py` 映射到该内部 id。
@@ -669,7 +668,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
   冲突见 `ISS-340`）；picolibc 不跑（Vast profile）。
 
-## semihosting 调用机制与安全边界（m16-gem5-011）
+## semihosting 调用机制与安全边界
 
 > 语义真源是 `contract-semihosting`；本节只说明 gem5 侧「guest 怎么调到宿主」。
 
@@ -686,13 +685,13 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `SYS_SYNCCACHE (0x19)` = 25，号值取 Arm Semihosting；适配器
   `src/arch/dadao/semihosting.{hh,cc}` 只提供 `State`（`rd16`/`rb16` 映射）与
   `Result`（`rd8` 写出）两件东西——寄存器映射、大端打包、取参数块，服务语义
-  全在共享层。取参数块的 proxy 按工作负载选（`m20-gem5-016`）：FS
+  全在共享层。取参数块的 proxy 按工作负载选：FS
   （`DadaoISA::FsWorkload`）用 `System::physProxy` **PA 直通**（`contract-semihosting`
   §2：指针一律 PA、不经页表），SE 用 `TranslatingPortProxy`（其 guest 传 VA）；
   `--dump-semihost-services` 打印实际表。
 - **标准输出句柄**：`SYS_WRITE` 对**未打开**的 handle 1/2（stdout/stderr）回退到
-  `SYS_WRITEC`/`SYS_WRITE0` 同一个 `--console-out` sink（`m20-gem5-018`，与
-  `m20-qemu-005` 同口径）；这是**查找回退、不占号位**——guest 打开过的句柄
+  `SYS_WRITEC`/`SYS_WRITE0` 同一个 `--console-out` sink（与
+  QEMU 同口径）；这是**查找回退、不占号位**——guest 打开过的句柄
   （如 `SYS_OPEN(":tt")`）优先，`SYS_OPEN` 首个句柄仍从 1 分配，handle 0 与
   其它未打开句柄仍是 `EBADF`。
 - **宿主边界**：console（`SYS_WRITEC`/`SYS_WRITE0`）→ **宿主 stdout**
@@ -715,12 +714,12 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），
   清单见 `series`；规范 `docs/Process-01-组件补丁组织与构建编排.md`。
 - 规模（2026-11-25 现场统计，`series` 行数 = 磁盘补丁数）：**106 份**；
-  相对 GEM5-015t 后新增 8（Node 的 `node_{cfx,tlb,mmu}` + 3 个 Python
+  相对 Tiny 后新增 8（Node 的 `node_{cfx,tlb,mmu}` + 3 个 Python
   子类/别名），修改 `configs/dadao/fs.py`、`DadaoFsWorkload.py`、`SConscript`、
   `fs_machine.{hh,cc}`、`fs_workload.{hh,cc}`、`inst.cc`、`isa.{hh,cc}`。
 - 解码表由 `sim/tools/gem5/gen_decode_table.py` 从 `contracts/opcodes.yaml` +
-  `GEM5-002t` 矩阵生成；`--check` 为漂移门控（不手工编辑 `.inc`）。
-  生成器内置 SPEC-181t 守护：scaleB 第三操作数必须是 `rdhd/rd`（旧 `rfhd/rf`
+  语义矩阵生成；`--check` 为漂移门控（不手工编辑 `.inc`）。
+  生成器内置守护：scaleB 第三操作数必须是 `rdhd/rd`（旧 `rfhd/rf`
   直接拒绝），12 条 `sc.*` 必须保留 `dst_rd0` + `rdhb != rd0`。
 
 ## 构建 / 校验
@@ -737,7 +736,7 @@ python3 sim/tools/gem5/check_b6.py --source .work/source/gem5   # B6 执行断�
 python3 sim/tools/gem5/check_b7.py --source .work/source/gem5   # B7 执行断言 + 3946 条 oracle 差分
 python3 sim/tools/gem5/check_node_escape_intr.py --platforms gem5,qemu --selfcheck
                                              # 同步异常帧 escape 不改写 monitor cg15 rc3
-                                             # （m20-gem5-001 待迁移；当前探针仍写 reserved 的 cg8 rc1，KNOWN-RED）
+                                             # （待迁移；当前探针仍写 reserved 的 cg8 rc1，KNOWN-RED）
 make check-patch-tree
 ```
 

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.cc b/src/arch/dadao/exec/b6.cc
 new file mode 100644
-index 0000000..c6ffa8d
+index 0000000..b6367a8
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.cc
 @@ -0,0 +1,428 @@
@@ -9,7 +9,7 @@ index 0000000..c6ffa8d
 +// The 30 B6 ids are dispatched through the table below, by `entry->id` (never
 +// by mnemonic): lr/sc share the orrr format and 12 rows each, so width and
 +// memory order come only from the id.  The id set must equal the batch_of()
-+// B6 set of the GEM5-002t matrix.
++// B6 set of the semantic matrix.
 +//
 +// contract-isa, spec/SimRISC-11,
 +// spec/SimRISC-12. Static legality is checked before any register,
@@ -359,7 +359,7 @@ index 0000000..c6ffa8d
 +        // No architectural side effect.  N = immu18[11:0] is the delay
 +        // parameter (total 2 + N cycles, ISA-timing side); immu18[17:12] is
 +        // SBZ and a non-zero value is a static ILLI before any side effect
-+        // (encode_sbz, spec/SimRISC-12, m19-spec-001).
++        // (encode_sbz, spec/SimRISC-12).
 +        const uint64_t immu18 = field(inst, spec->immField);
 +        if ((immu18 & 0x3F000u) != 0)
 +            return Fault::Illegal;

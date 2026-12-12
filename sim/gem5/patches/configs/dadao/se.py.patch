@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..96d403f
+index 0000000..f0906de
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,472 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
@@ -12,7 +12,7 @@ index 0000000..96d403f
 +#
 +#   --cpu-type atomic   AtomicSimpleCPU + SystemXBar (the reference; default)
 +#   --cpu-type timing   TimingSimpleCPU behind a NoncoherentXBar and one flat
-+#                       SimpleMemory (m16-gem5-006); --wuming-cycles turns the
++#                       SimpleMemory; --wuming-cycles turns the
 +#                       per-instruction cycle model on
 +#   --cpu-type minor    gem5's in-order MinorCPU pipeline (DadaoMinorCPU) over
 +#                       the same timed memory system; the two-phase data path
@@ -27,11 +27,11 @@ index 0000000..96d403f
 +# here: they are read from the ``memory_system:`` block of the generated cycle
 +# table (contracts/wuming-cycles.yaml), which
 +# tools/gem5/gen_wuming_cycles.py parses out of
-+# docs/core-wuming-cycle-model.md.  ``make check-wuming-cycles`` fails as soon
++# docs/core-wuming-cycle-model.md.  ``gen_wuming_cycles.py --check`` fails as soon
 +# as that block drifts from the document, so a hand-copied latency cannot come
 +# back unnoticed.
 +#
-+# Scope note (m16-gem5-006): the DADAO exec cores read memory synchronously in
++# Scope note: the DADAO exec cores read memory synchronously in
 +# the middle of execute(), which a timed access cannot provide; the data path
 +# therefore reaches the same memory through a functional access
 +# (src/arch/dadao/inst.cc) and the ld/st round trip is charged by the wuming
@@ -170,13 +170,12 @@ index 0000000..96d403f
 +    parser.add_argument("--num-threads", type=int, default=None,
 +                        help="thread contexts: one is the initial process and "
 +                             "one is needed for every live thread (clone "
-+                             "CLONE_THREAD) or fork(2)/clone(2) child "
-+                             "(GEM5-025t/GEM5-026t).  The corpus reaches 11 "
++                             "CLONE_THREAD) or fork(2)/clone(2) child.  "
++                             "The corpus reaches 11 "
 +                             "live threads (pthread_cond-smasher) and ~100 "
 +                             "short-lived fork children (raise-race), so the "
 +                             "default is 64 for both --cpu-type atomic and "
-+                             "--cpu-type timing (before m20-gem5-023 the "
-+                             "timing model used 1 as a workaround)")
++                             "--cpu-type timing")
 +    # --- timing-only options ------------------------------------------------
 +    parser.add_argument("--cycle-table", default=None,
 +                        help="[timing] generated cycle table that carries the "
@@ -320,7 +319,7 @@ index 0000000..96d403f
 +    system.mem_ranges = [mem_range]
 +    system.cache_line_size = 64
 +    # More than one thread context is what makes fork(2)/clone(2) possible: the
-+    # child runs on a free context of the same CPU (GEM5-025t).
++    # child runs on a free context of the same CPU.
 +    system.multi_thread = args.num_threads > 1
 +
 +    # The CPU is a ClockedObject, so the system needs a clock domain.
@@ -354,7 +353,7 @@ index 0000000..96d403f
 +    else:
 +        system.workload = DadaoSEWorkload()
 +
-+    # Dynamic executables (ET_EXEC + PT_INTERP, GEM5-027t): the interpreter is
++    # Dynamic executables (ET_EXEC + PT_INTERP): the interpreter is
 +    # opened on the host while the Process is constructed (ElfObject parses
 +    # PT_INTERP in its constructor), so the prefix must be installed first.
 +    if args.interp_dir:
@@ -390,8 +389,7 @@ index 0000000..96d403f
 +    else:
 +        system.cpu = DadaoAtomicSimpleCPU(numThreads=args.num_threads)
 +    # SE associates one Process with each thread context.  They all start on
-+    # the initial process; fork(2)/clone(2) moves a free context to the child
-+    # (GEM5-025t).
++    # the initial process; fork(2)/clone(2) moves a free context to the child.
 +    system.cpu.workload = [process] * args.num_threads
 +    system.cpu.createInterruptController()
 +    system.cpu.icache_port = system.membus.cpu_side_ports
@@ -425,7 +423,7 @@ index 0000000..96d403f
 +    chunk = 16_000_000_000 if timed and args.sim_chunk_ticks is None \
 +        else (args.sim_chunk_ticks or 0)
 +    if timed and chunk > 0:
-+        # Chunked simulate (m20-infra-037): every chunk boundary prints a
++        # Chunked simulate: every chunk boundary prints a
 +        # heartbeat JSONL line to stderr.  The five fields are the format fixed
 +        # by docs/Process-08; `cycles_or_utime` is m5.curTick() (simulated
 +        # cycles).  Guest stdout/console and the exit cause are untouched.
@@ -461,7 +459,7 @@ index 0000000..96d403f
 +    # output, so it goes to stderr.
 +    print(f"GEM5_EXIT_CAUSE={cause}", file=sys.stderr)
 +    # A semihosting SYS_EXIT ends the simulation with `semi:<ADP code>`; the
-+    # guest's own exit code is the event's code (m16-gem5-007).
++    # guest's own exit code is the event's code.
 +    guest_exit = cause == EXIT_CAUSE or (
 +        timed and cause.startswith("semi:"))
 +    if not guest_exit:

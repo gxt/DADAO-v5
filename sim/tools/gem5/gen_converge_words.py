@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one legal instruction word per DADAO id (GEM5-013t).
+"""Generate one legal instruction word per DADAO id.
 
 Inputs (read-only, contract-side only):
 
@@ -210,7 +210,7 @@ def main() -> int:
                              ROOT / "sim/tools/gem5/gen_decode_table.py")
     gdt = gen_decode
     # Owner batch comes from the generator itself (it already reconciles the
-    # contracts with the GEM5-002t matrix snapshot), so an id added after the
+    # contracts with the semantic matrix snapshot), so an id added after the
     # snapshot still gets its batch instead of being reported unsolved.
     batch_by_id = {entry.id: entry.batch for entry in gdt.load_entries()}
 

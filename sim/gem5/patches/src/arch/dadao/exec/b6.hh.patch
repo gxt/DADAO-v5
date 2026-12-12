@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/exec/b6.hh b/src/arch/dadao/exec/b6.hh
 new file mode 100644
-index 0000000..3b24604
+index 0000000..1f509be
 --- /dev/null
 +++ b/src/arch/dadao/exec/b6.hh
 @@ -0,0 +1,149 @@
@@ -11,13 +11,13 @@ index 0000000..3b24604
 +// adapter (inst.cc).
 +//
 +// Source of truth: the B6 ids in contracts/opcodes.yaml, the same-id rows of
-+// the GEM5-002t semantic matrix, spec/SimRISC-11 (cfx system
++// the semantic matrix, spec/SimRISC-11 (cfx system
 +// instructions + fence), spec/SimRISC-12 (LR/SC + swym), contract-isa
 +// and ADR-0034/ADR-0044. Only the 30 B6 ids are
 +// implemented; every other decoded instruction reports NotB6.
 +//
 +// The reservation is the architectural one of contract-isa: one slot per
-+// hart, keyed by the *exact* address and the access width (SPEC-181t F8.1).
++// hart, keyed by the *exact* address and the access width (contract-isa).
 +// The core does not model cfx registers, the SEE frame, privileges or
 +// cross-hart snooping; those are platform hooks on B6Context.
 +#ifndef __ARCH_DADAO_EXEC_B6_HH__

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/inst.hh b/src/arch/dadao/inst.hh
 new file mode 100644
-index 0000000..486c4cd
+index 0000000..6d43b9b
 --- /dev/null
 +++ b/src/arch/dadao/inst.hh
 @@ -0,0 +1,172 @@
@@ -120,7 +120,7 @@ index 0000000..486c4cd
 +    /** TimingSimpleCPU/Minor run a memory reference through initiateAcc() and
 +     *  completeAcc().  With the two-phase switch off (default) the data side
 +     *  stays functional and the whole instruction completes in execute()
-+     *  (m16-gem5-006/015).  With it on, initiateAcc sends the packet and the
++     *  With it on, initiateAcc sends the packet and the
 +     *  destination register is written only in completeAcc(). */
 +    Fault initiateAcc(ExecContext *xc,
 +                      trace::InstRecord *traceData) const override;

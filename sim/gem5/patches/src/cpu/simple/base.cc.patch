@@ -1,5 +1,5 @@
 diff --git a/src/cpu/simple/base.cc b/src/cpu/simple/base.cc
-index e2ea96a..6acbcef 100644
+index e2ea96a..8515eb5 100644
 --- a/src/cpu/simple/base.cc
 +++ b/src/cpu/simple/base.cc
 @@ -139,9 +139,22 @@ BaseSimpleCPU::swapActiveThread()
@@ -18,7 +18,7 @@ index e2ea96a..6acbcef 100644
 +                // `ldm`/`stm` are macroops, so an SE fork(2) child that starts
 +                // while the parent is in a `ldm` prologue used to run the
 +                // parent's microop -- a misaligned effective address and a
-+                // guest SIGBUS (m20-gem5-028).  Dropping the cached pointer is
++                // guest SIGBUS.  Dropping the cached pointer is
 +                // lossless: the resuming thread re-decodes the macroop from its
 +                // own PC, and UPCState carries the element index (microPC).
 +                if (nextThread != curThread)
