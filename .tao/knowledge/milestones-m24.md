@@ -22,13 +22,13 @@
 | m24-infra-004 | 4–6 h | musl/picolibc/toolchain 其余 652 处清理（补丁重导出） |
 | m24-linux-001 | 3–5 h | Linux 内核 238 处任务号清理 + 注释瘦身（补丁重导出） |
 | m24-chipyard-001 | 6–10 h | chipyard 477 处任务号清理 + 注释瘦身（补丁重导出） |
-| m24-infra-010 | 6–10 h | manifests 数据迁移：根/一级 .manifests.toml，删 manifests 与二层清单 |
 | m24-infra-005 | 1–2 h | 总验收：任务号门控并入 L1 + 全量门控 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m24-infra-010 | 2026-12-12 22:24 | 6–10 h | manifests 数据迁移：根/一级 .manifests.toml，删 manifests 与二层清单 |
 
 ## 已验证
 
