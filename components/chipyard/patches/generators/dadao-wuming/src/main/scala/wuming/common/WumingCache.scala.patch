@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
 new file mode 100644
-index 0000000..cac34fb
+index 0000000..0ee3626
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
-@@ -0,0 +1,833 @@
+@@ -0,0 +1,871 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" first-level cache, **one class for both sides**
@@ -174,6 +174,14 @@ index 0000000..cac34fb
 +    /** Core data path (translated physical address). */
 +    val core = new Bundle {
 +      val req = Flipped(Decoupled(new WumingCacheRequest))
++      /** Early read lookup (VPO index) issued while the TLB resolves the PA. */
++      val pre = Flipped(Decoupled(UInt(64.W)))
++      /** Physical address for an in-flight `pre` lookup. */
++      val pa = Input(Valid(UInt(64.W)))
++      /** Abandon an in-flight `pre` (the PTW needs the cache / access fault). */
++      val preAbort = Output(Bool())
++      /** The core gives up on its `pre` (redirect/fault). */
++      val preCancel = Input(Bool())
 +      val resp = Valid(new WumingCacheResponse)
 +    }
 +    /** Page-table walker port: PTE reads and A/D read-modify-writes. */
@@ -241,6 +249,7 @@ index 0000000..cac34fb
 +  // ---- request context ---------------------------------------------------
 +  private val reqAddr = RegInit(0.U(64.W))
 +  private val reqVAddr = RegInit(0.U(64.W))
++  private val preVAddr = RegInit(0.U(64.W))
 +  private val reqWrite = RegInit(false.B)
 +  private val reqWdata = RegInit(0.U(64.W))
 +  private val reqMask = RegInit(0.U(8.W))
@@ -363,7 +372,7 @@ index 0000000..cac34fb
 +  }
 +
 +  // ---- FSM ---------------------------------------------------------------
-+  private val sIdle :: sLook :: sHitWr :: sEvictReq :: sEvictWait :: sFillReq :: sFillWait :: sWtPut :: sWtWait :: sCmdLook :: sCmdDecide :: sCmdWbReq :: sCmdWbWait :: sScanRead :: sScanDecide :: sScanWbReq :: sScanWbWait :: Nil = Enum(17)
++  private val sIdle :: sLook :: sHitWr :: sEvictReq :: sEvictWait :: sFillReq :: sFillWait :: sWtPut :: sWtWait :: sCmdLook :: sCmdDecide :: sCmdWbReq :: sCmdWbWait :: sScanRead :: sScanDecide :: sScanWbReq :: sScanWbWait :: sPreWaitPa :: Nil = Enum(18)
 +  private val state = RegInit(sIdle)
 +
 +  doneReg := false.B
@@ -371,11 +380,17 @@ index 0000000..cac34fb
 +
 +  private val idle = state === sIdle
 +  private val takeCmd = idle && io.cmd.valid
++  // The PTW must win the D-cache port: taking a speculative `pre` first lets
++  // `sPreWaitPa` block the page-table walk itself (the walker needs this
++  // cache), which starves the first data load that misses the D-TLB.
 +  private val takePtw = idle && !takeCmd && io.ptw.req.valid
-+  private val takeCore = idle && !takeCmd && !takePtw && io.core.req.valid
++  private val takePre = idle && !takeCmd && !takePtw && io.core.pre.valid
++  private val takeCore = idle && !takeCmd && !takePtw && !takePre && io.core.req.valid
 +  io.cmd.ready := idle
++  io.core.pre.ready := idle && !takeCmd && !takePtw
 +  io.ptw.req.ready := idle && !takeCmd
-+  io.core.req.ready := idle && !takeCmd && !takePtw
++  io.core.req.ready := idle && !takeCmd && !takePtw && !takePre
++  io.core.preAbort := state === sPreWaitPa && io.ptw.req.valid
 +
 +  private val takeBits = Mux(takePtw, io.ptw.req.bits, io.core.req.bits)
 +  when(takePtw || takeCore) {
@@ -390,6 +405,29 @@ index 0000000..cac34fb
 +    readSet := indexOf(takeBits.vaddr)
 +    readEn := true.B
 +    state := sLook
++  }
++
++  // Early lookup: read the line at the VPO index while the walker resolves
++  // the PA.  The read result is held by the RAM output until the PA arrives;
++  // a PTW request aborts it (the walker needs this D-cache port).
++  when(takePre) {
++    preVAddr := io.core.pre.bits
++    readSet := indexOf(io.core.pre.bits)
++    readEn := true.B
++    state := sPreWaitPa
++  }
++  when(state === sPreWaitPa) {
++    when(io.core.preCancel || io.core.preAbort) {
++      state := sIdle
++    }.elsewhen(io.core.pa.valid) {
++      reqAddr := io.core.pa.bits
++      reqVAddr := preVAddr
++      reqWrite := false.B
++      reqPtw := false.B
++      reqWdata := 0.U
++      reqMask := 0.U
++      state := sLook
++    }
 +  }
 +
 +  // ---- command acceptance ------------------------------------------------

@@ -45,12 +45,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-004 | 2026-12-12 08:29 | 8–16 h | VIPT 请求提前到 sXlate 与 TLB 并行：改 cache 协议、去 store 额外拍、时延证据 + 重综合/板上 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-004 | 2026-12-12 19:35 | VIPT 请求与 TLB 并行（−2 拍）+ PTW 仲裁修复（cfx4 22/22）；50M WNS +0.150、板上 cfx5/ptw PASS |
 | m22-chipyard-003 | 2026-12-11 23:28 | cfx5 前置：L1 16 KiB/VPO、LLC 256 KiB、单写口 lineStore；50M WNS +0.120、板上 cache_exist=0x3 |
 | m22-testcases-006 | 2026-12-11 16:21 | cfx4 ptw：RTL 22 case 两平台、板上 32 槽签名 256B 逐字节 + DMA 播种页表 + TLB/A-D/PTWFAULT |
 | m22-fpga-002 | 2026-12-11 14:07 | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |

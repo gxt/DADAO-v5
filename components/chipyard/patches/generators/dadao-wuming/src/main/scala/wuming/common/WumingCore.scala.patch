@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..e7585b3
+index 0000000..39bc88c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3696 @@
+@@ -0,0 +1,3764 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -1446,6 +1446,17 @@ index 0000000..e7585b3
 +  private val dataReqReady: Bool =
 +    if (dcOn) Mux(memCacheRoute, dcache.get.io.core.req.ready, io.dmem.a.ready)
 +    else io.dmem.a.ready
++  /** Early VPO lookup for a translated load, issued while `sXlate` waits for
++    * the walker.  Stores keep the `sMreq` path (their beat is packed there). */
++  private val preIssuedD = if (dcOn) Some(RegInit(false.B)) else None
++  /** After a `preAbort` the PTW is using the D-cache: do not start another
++    * speculative lookup until this translation finishes, or the two would
++    * ping-pong and starve the walker. */
++  private val preBlockedD = if (dcOn) Some(RegInit(false.B)) else None
++  private val dcPreValid: Bool =
++    if (dcOn) state === sXlate && (vx.get.kind === 1.U || vx.get.kind === 2.U) &&
++      !memStore && !preIssuedD.get && !preBlockedD.get
++    else false.B
 +  if (dcOn) {
 +    val dc = dcache.get
 +    dc.io.core.req.valid := directValid && memCacheRoute
@@ -1455,6 +1466,22 @@ index 0000000..e7585b3
 +    dc.io.core.req.bits.write := memStore
 +    dc.io.core.req.bits.wdata := memData
 +    dc.io.core.req.bits.wmask := memMask
++    dc.io.core.pre.valid := dcPreValid
++    dc.io.core.pre.bits := memBeat
++    // Default: the PA arrives later (sXlate PTW response).  The state machine
++    // overrides `pa.valid` / `preCancel` on the response/fault path.
++    dc.io.core.pa.valid := false.B
++    dc.io.core.pa.bits := 0.U
++    dc.io.core.preCancel := false.B
++    when(dcPreValid && dc.io.core.pre.ready) { preIssuedD.get := true.B }
++    when(dc.io.core.preAbort) {
++      preIssuedD.get := false.B
++      preBlockedD.get := true.B
++    }
++    when(state =/= sXlate) {
++      preIssuedD.get := false.B
++      preBlockedD.get := false.B
++    }
 +    // The cache's TileLink master (fills, dirty write-backs) owns the port;
 +    // a core-internal request drives it directly.  The cache is idle whenever
 +    // the core is not waiting on it (requests are serialised).
@@ -2005,6 +2032,7 @@ index 0000000..e7585b3
 +  // The cache owns the fetch TileLink master; the core's demand beat becomes a
 +  // cache request.  Prefetch stays switched off on a translating machine (a
 +  // speculative walk could fault), so one request is outstanding at a time.
++  private val preIssuedI = if (params.useVM) Some(RegInit(false.B)) else None
 +  private val icache = if (params.useVM) Some(Module(new WumingCache(
 +    WumingCacheParams(writeBack = false, withDirty = false, readOnly = true,
 +      label = "icache"),
@@ -2027,6 +2055,23 @@ index 0000000..e7585b3
 +    ic.io.core.req.bits.write := false.B
 +    ic.io.core.req.bits.wdata := 0.U
 +    ic.io.core.req.bits.wmask := 0.U
++    // Early VPO lookup while the fetch's page walk runs; the PA tag comes when
++    // the walker answers (`sXlate`).
++    val icPreValid = state === sFreq && vastFetchNow && !vx.get.fetchDone &&
++      ptwEnable && !intrFreqTake && !preIssuedI.get
++    ic.io.core.pre.valid := icPreValid
++    ic.io.core.pre.bits := fetchAddr
++    ic.io.core.pa.valid := false.B
++    ic.io.core.pa.bits := 0.U
++    ic.io.core.preCancel := false.B
++    when(icPreValid && ic.io.core.pre.ready) {
++      preIssuedI.get := true.B
++      demandBeat := ip(addrBits - 1, 3)
++      fetchRouteReg.get := true.B
++      vx.get.fetchDone := false.B
++    }
++    when(ic.io.core.preAbort || ic.io.core.preCancel) { preIssuedI.get := false.B }
++    when(state =/= sXlate && state =/= sFreq) { preIssuedI.get := false.B }
 +    // The instruction cache has no second requester; its maintenance port is
 +    // the other half of the `cfx5` sequencer (`m16-chipyard-017`).
 +    ic.io.ptw.req.valid := false.B
@@ -3200,6 +3245,8 @@ index 0000000..e7585b3
 +        }.elsewhen(ptw.get.io.resp.valid) {
 +          val r = ptw.get.io.resp.bits
 +          when(r.fault) {
++            if (dcOn) { dcache.get.io.core.preCancel := true.B }
++            if (params.useVM) { icache.get.io.core.preCancel := true.B }
 +            // A walker fault with detail 0 is the non-PTW class (a page-table
 +            // page outside the backed windows): plain CFXMEM (`DADAO-12`
 +            //).  Every real PTW fault carries one 16-bit detail bit.
@@ -3209,20 +3256,36 @@ index 0000000..e7585b3
 +              enterPtwFault(ip, r.info, r.detail)
 +            }
 +          }.elsewhen(vx.get.kind === 0.U) {
-+            // Fetch: the walk's answer is the physical beat, and `sFreq`
-+            // issues the request from it (`fetchDone` skips a second walk).
++            // Fetch: the walk's answer is the physical beat.  If the VPO
++            // lookup was pre-issued, the I-cache compares the PA tag next
++            // cycle and answers directly; otherwise `sFreq` issues the
++            // request from the PA (`fetchDone` skips a second walk).
 +            vx.get.fetchPa := r.pa
-+            vx.get.fetchDone := true.B
-+            state := sFreq
++            when(icache.get.io.core.preAbort) { preIssuedI.get := false.B }
++            when(preIssuedI.get && !icache.get.io.core.preAbort) {
++              icache.get.io.core.pa.valid := true.B
++              icache.get.io.core.pa.bits := r.pa
++              state := sFwait
++            }.otherwise {
++              vx.get.fetchDone := true.B
++              state := sFreq
++            }
 +          }.otherwise {
 +            val paBeat = Cat(r.pa(63, 3), 0.U(3.W))
 +            when(Mux(vx.get.write, !paDataPutLegal(paBeat), !paDataGetLegal(paBeat))) {
 +              // The page maps to physical memory this machine does not back:
 +              // a storage fault, plain `CFXMEM` (`ADR-0062` D3).
++              if (dcOn) { dcache.get.io.core.preCancel := true.B }
 +              enterMemFault(vx.get.va)
 +            }.otherwise {
 +              vx.get.memPaBeat := paBeat
-+              state := sMreq
++              when(!memStore && preIssuedD.get && !dcache.get.io.core.preAbort) {
++                dcache.get.io.core.pa.valid := true.B
++                dcache.get.io.core.pa.bits := paBeat
++                state := sMwait
++              }.otherwise {
++                state := sMreq
++              }
 +            }
 +          }
 +        }
@@ -3389,7 +3452,12 @@ index 0000000..e7585b3
 +    qDesc(freeTail)(1) := WumingOpndDesc(decOdd.io.dec)
 +  }
 +  // A demand fetch re-bases the stream on the current instruction's beat.
-+  when(state === sFreq && fetchFire) {
++  // The early I-cache lookup (`pre.fire`) is a demand fetch too: it must
++  // re-base `nextBeat` exactly like `fetchFire`, or the later push fails the
++  // `pushBeat === nextBeat` assertion.
++  private val fetchPreFire: Bool =
++    if (params.useVM) icache.get.io.core.pre.fire else false.B
++  when(state === sFreq && (fetchFire || fetchPreFire)) {
 +    val ipBeat = ip(addrBits - 1, 3)
 +    nextBeatLow := ipBeat(nbLowBits - 1, 0)
 +    nextBeatHigh := ipBeat(beatBits - 1, nbLowBits)

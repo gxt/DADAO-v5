@@ -511,6 +511,10 @@
   - 摘要：**D-cache 恢复 + `lineStore` 可综合化 + 16 KiB/VIPT 缩容**。`WumingCache` 的 `lineStore` 由「`sLook` 命中写 + `sFillWait` 填充写」两写口改为**单写口**（命中写进独立 `sHitWr` 寄存阶段、只写 one-hot beat，填充写整行；两状态互斥），读仍是 1 拍同步读；生成物从 `split_lineStore_*`（R0 + W0/W1）变为 1R1W，Vivado 不再报 RAM-template 错误。`WumingCacheParams` 默认改为 **32 组 × 8 路 × 64 B = 16 KiB/侧**；组索引取 **VPO（VA 页内偏移）**、tag 仍取 PA，`WumingCacheRequest` 新增 `vaddr`（核 D/I 请求带 VA，PTW `vaddr = aPa`），维护命令仍按 PA。Vast 的 LLC 缩为 **256 KiB**（`ctrlAddr = None` 保留）。删除 `withDcache` 与 D-cache 旁路块，`dcOn = useVM`；`WumingVastFPGAConfig` 与仿真 profile 同构，`cfx_cache_exist = 0b11`。`Tiny`/`TinyFPGA` 生成物逐字节不变。
   - 执行者：engineer
 
+- **2026-12-12 `m22-chipyard-004`**
+  - 摘要：**VIPT 请求与 TLB 并行（cfx5 时延）**。`WumingCache` 新增 early-lookup 协议：`io.core.pre`（VA/VPO 读）+ `io.core.pa`（PA 到齐）+ `preAbort/preCancel`；缓存先在 `sPreWaitPa` 按 VPO 读 `lineStore`，PA 到齐后进入既有 `sLook` 用 PA tag 比较，命中直接响应、缺失走原 fill。D 侧在 `sXlate` 对翻译 load 提前发 pre（store 保持 `sMreq` 打包），PTW 需要该 D-cache 端口时 abort pre 并回退；I 侧在 `sFreq` 对翻译取指提前发 pre，PA 到齐后直接 `sFwait`，并对 `nextBeat` 做与 `fetchFire` 相同的 rebase。`sHitWr` 保留（单写口 RAM 命中写仍需寄存一拍）。16 KiB/侧、LLC 256 KiB、tag PA、`cache_exist=0b11` 不变。trace：同一翻译 load 命中从 store 锚点起 190→188 拍（−2 拍）。PTW 与 core 共用 D-cache 端口：`takePtw` 优先于 `takePre`，`preAbort` 后 `preBlockedD` 保持到离开 `sXlate`，修复首次数据 load 的 D-TLB 走查饿死（cfx4 22/22 PASS）。50 MHz 标准流 WNS +0.150 / TNS 0 / 0 failing；交付 bit 8,989,544 B；板上 cfx5 与 arch-ptw-vast-001 PASS。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**
