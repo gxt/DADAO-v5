@@ -32,12 +32,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-037 | 2026-12-12 22:52 | 4–8 h | wuqing WB 入队 A/B（044 后新 worst `wbq→pushEntry` 13.149） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-037 | 2026-12-13 02:42 | WB 入队 A/B：Explore +0.808 ns；剩余 2.1 ns 属结构 |
 | m21-chipyard-044 | 2026-12-12 22:48 | kill 改 WB 边界 + ipPlus4：p1 锥切除；candidate WNS −2.960 |
 | m21-chipyard-043 | 2026-12-12 18:28 | wuqing config 拆到 WuqingConfigs；DadaoConfigs 去 79 行 |
 | m21-chipyard-039 | 2026-12-12 17:55 | 合法性/FP 译码上移：100M −2.705→−1.734；dst0 族 98→0 |

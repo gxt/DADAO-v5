@@ -304,6 +304,8 @@
 
 - **canonical（master `b2dea79d4`，044 合入后，2026-12-13）**：从 master 补丁集重建 `WuqingTinyFPGAConfig`，server208 同 flow 100 MHz ⇒ **WNS −1.614 / TNS −4843.060 / failing 10944**、`Design State: Routed`。044 的 candidate −2.960 属单次放置响应（039 candidate 为 −1.734），官方口径取本条；后续任务以 `canonical` 为比较基线。
 
+**WB 入队锥与放置 A/B（`wbq/entries_* → mem/pushEntry_data`）**：044 之后 100 MHz 的 **AltSpread candidate 臂** worst 是 `wbq/entries_2_grp_reg[1]/C → mem/pushEntry_data_reg[4]/D` **13.149 ns / 30 级**（logic 2.711 / route 10.438 = 79.4%；canonical 同族 worst 11.638 ns）。路径形状：`wbq` 条目 → MEM `pushEntry.data` 选择（160/103 脚的 `_wb_io_rfGrp` / `res_redirectAtWb` 选择网）→ MEM `auxIdx` → **RAS 63:1 条目读出**（MUXF7/F8 + CARRY4 链）→ ID `auxData` 转发 mux → 回 MEM `pushEntry.data`，物理跨度 41×152 个 slice（X58–99、Y46–198，纵跨约 3 个时钟区）。同载荷（318 文件逐字节相同）两臂：A `AltSpreadLogic_high` / `Default` ⇒ 13.149 ns / 30 级、post-place 12.458 ns / 29 级、WNS −2.960 / TNS −14939.604；B `Explore` / `Default` ⇒ **12.112 ns / 28 级**、post-place 11.630 ns、WNS **−2.152 / −5028.091**。B 把该锥压到 35×80 个 slice（Y198–278），`res_redirectAtWb` 网 0.649→0.124 ns ⇒ **放置解释约 1 ns**；但紧凑放置后仍有 28 级、route 9.53 ns、160+ 脚级（`_wb_io_rfGrp` 161→163）/ 129 脚的 mux 选择网不变 ⇒ 剩余 2.1 ns 来自**结构**（mux 链深度 + 选择网扇出），须在 RTL 侧切（ID `auxData` / RAS 读口寄存、`pushEntry.data` 选择按源拆分，或 `wbSecondCycle` 改拍数）。
+
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
 > **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 的脚本逐行比对；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（脚本显式 SKIP 并打印原因）。
