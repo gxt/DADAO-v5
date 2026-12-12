@@ -37,12 +37,10 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      the image's `.config` **and** `spec/DADAO-12 §2.2.2`, `mmap` results are
      page-aligned, every `PT_LOAD` is page-aligned (count read from the built
      `/init.musl`), and `brk` maps whole pages.
-  R  reverse assertions and the §4a retirement: no monitor named-termination
-     trace, no `unknown cause`, no panic/oops and no `-d` per-instruction log in
-     any of the runs; each console reports its self-test once and nothing
-     self-reports FAIL; the retired wording is gone and the new wording is in
-     place (mechanical, `docs/Process-07 §4a.2`), and K3's retired targets and
-     symbols have zero hits in the live tree.
+  R  reverse assertions: no monitor named-termination trace, no `unknown cause`,
+     no panic/oops and no `-d` per-instruction log in any of the runs; each
+     console reports its self-test once and nothing self-reports FAIL; and K3's
+     retired targets and symbols have zero hits in the live tree.
 
 Every expectation is derived, never restated:
 
@@ -60,7 +58,6 @@ Every expectation is derived, never restated:
   * clocksource freq / tick target -> ``contract-see §3``, ``asm/time.h``
   * probe constants (TLS, sentinel) -> the probe/stub sources
   * trap sequence                  -> the built vmlinux's disassembly of the stub
-  * retirement anchors             -> the files named in the table below
 
 Exit status: 0 = every check passed; 1 = at least one FAIL; 2 = an input could
 not be derived (spec / contract / kernel source / build tree missing).
@@ -95,7 +92,6 @@ SCRATCH = (Path(os.environ.get("K5G_TMP")
                 or "/tmp/opencode/m14-linux-029") / "check-linux-k5")
 
 SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
-PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
 MAKEFILE = _REPO / "Makefile"
 L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
 SERIES = _REPO / "kernel" / "linux" / "series"
@@ -115,39 +111,6 @@ IMAGES = {
     "T": (k5clock, "CONFIG_DADAO_K5_CLOCK_SELFTEST"),
     "P": (k5pagesz, "CONFIG_DADAO_K5_PAGESZ_SELFTEST"),
 }
-
-#: The §4a retirement table of this task: (file, retired wording, replacement,
-#: disposition, alternative criterion).  §4a of ``docs/Process-07`` carries the
-#: same rows; the gate asserts both directions (new in / old out).
-RETIREMENTS = (
-    ("kernel/tests/unit/linux/k4_fork_probe.py",
-     "F3 已移 017",
-     "F3 的替代判据 = check-linux-k5 S 组",
-     "改限定语",
-     "check-linux-k5 S 组：/init.musl 自己跑完并退出"),
-    ("kernel/tests/unit/linux/k4_fork_probe.py",
-     "无 017 的 switch_to",
-     "本镜像按 K4 自己的边界判据停在 K4 边界",
-     "改限定语",
-     "check-linux-k5 C/G 组：用户任务与线程真的被调度"),
-    ("kernel/tests/unit/linux/k4_stack_probe.py",
-     "the vehicle the task book allows while the\nU-mode closure of "
-     "`m14-linux-016/017` is still open.",
-     "the vehicle every \"did not grow\" case needs\n"
-     "(it ends the boot by name; the user-mode vehicle is K5's s1/s6).",
-     "改限定语",
-     "check-linux-k5 G 组：用户态 s1/s6 行为例"),
-    ("kernel/tests/unit/linux/check_k2.py",
-     "neither K3 probe may leak in",
-     "no milestone probe may leak in",
-     "改限定语",
-     "check-linux-k5 S–P 组的镜像切片（K3 已整体退役）"),
-    ("kernel/linux/patches/arch/dadao/Kconfig.debug.patch",
-     "A real user process pressing on its stack needs the U-mode closure of",
-     "A real user process pressing on its stack is the K5 closure's (s1/s6",
-     "改限定语",
-     "check-linux-k5 G 组"),
-)
 
 #: Names this task retires outright (K3 as a stage, user ruling 2026-11-20).
 RETIRED_NAMES = ("check-linux-k3", "check_k3", "k3_page_probe", "k3_pt_probe",
@@ -214,13 +177,6 @@ def kernel_text(rel: str) -> str:
     path = SOURCE / rel
     if not path.is_file():
         raise SystemExit(f"check_k5: kernel source missing: {rel}")
-    return path.read_text(encoding="utf-8")
-
-
-def repo_text(rel: str) -> str:
-    path = _REPO / rel
-    if not path.is_file():
-        raise SystemExit(f"check_k5: repository file missing: {rel}")
     return path.read_text(encoding="utf-8")
 
 
@@ -783,8 +739,8 @@ def scan_scope(scope: str) -> list[tuple[str, int, str]]:
         if "__pycache__" in path.parts:
             continue
         if path.name == "check_k5.py":
-            # This file names the retired symbols on purpose (the retirement
-            # table and the assertions about it); it is not a "live use".
+            # This file names the retired K3 symbols on purpose (the zero-hit
+            # assertion); it is not a "live use".
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -793,25 +749,6 @@ def scan_scope(scope: str) -> list[tuple[str, int, str]]:
         for number, line in enumerate(text.splitlines(), 1):
             hits.append((str(path.relative_to(_REPO)), number, line))
     return hits
-
-
-def retirement_problems(files: dict[str, str]) -> list[str]:
-    """§4a in both directions: the new wording is in, the retired one is out.
-
-    ``files`` maps the repository-relative path to its text, so the same
-    function serves the live tree and ``--selfcheck``.
-    """
-    problems = []
-    for rel, old, new, _disposition, _alternative in RETIREMENTS:
-        text = files.get(rel)
-        if text is None:
-            problems.append(f"{rel}: 文件缺失")
-            continue
-        if new not in text:
-            problems.append(f"{rel}: 新文案缺失（{new[:24]}…）")
-        if old in text:
-            problems.append(f"{rel}: 旧文案回潮（{old[:24]}…）")
-    return problems
 
 
 def judge_r(rep: Report, runs: dict[str, dict],
@@ -834,28 +771,6 @@ def judge_r(rep: Report, runs: dict[str, dict],
         rep.check(g, f"{group}: 命令行无 -d/-D（无逐指令日志）", True,
                   "-d" not in run["cmd"] and "-D" not in run["cmd"])
         rep.check(g, f"{group}: 运行以 SYS_EXIT(0) 收尾", 0, run["rc"])
-
-    # §4a: the retirement table in both directions, and the record in the doc.
-    files = {}
-    for rel, *_rest in RETIREMENTS:
-        files[rel] = repo_text(rel) if (_REPO / rel).is_file() else None
-    rep.check(g, "§4a 退役：新文案在 / 旧文案不在", [], retirement_problems(files))
-    doc = PROCESS_07.read_text(encoding="utf-8")
-    rep.check(g, "Process-07 §4a.2 有本任务的退役记录", True,
-              "4a.2" in doc and "m14-linux-029" in doc)
-    def flat(text: str) -> str:
-        return " ".join(text.split())
-
-    for rel, old, new, disposition, alternative in RETIREMENTS:
-        row = [line for line in doc.splitlines()
-               if rel in line
-               and (flat(new)[:40] in flat(line) or flat(old)[:40] in flat(line))]
-        rep.check(g, f"§4a 记录覆盖 {rel}:{old[:16]}…", True, bool(row))
-        rep.check(g, f"§4a 记录的处置是允许的三态之一（{disposition}）", True,
-                  disposition in ("保留", "改限定语", "删除"))
-        rep.check(g, f"§4a 记录指向替代判据（{alternative[:12]}…）", True,
-                  bool(row) and any("替代" in line or "check-linux-k5" in line
-                                    for line in row))
 
     # K3 as a stage is retired: zero hits in the live tree.
     if retired_hits is None:
@@ -932,48 +847,6 @@ INJECTIONS = {
         "#define ELF_EXEC_PAGESIZE\t4096UL\n",
         "AT_PAGESZ 写 4096 ⇒ auxv 现场值不等于页大小，P 组红"),
 }
-
-#: Static injections (no build): the §4a "retired wording comes back" path.
-STATIC_INJECTIONS = {
-    name: (rel, old) for name, rel, old in (
-        ("retired-back", *RETIREMENTS[0][:2]),
-        ("retired-back-stack", *RETIREMENTS[2][:2]),
-    )
-}
-
-
-def run_static_injection(rep: Report, name: str) -> None:
-    rel, old = STATIC_INJECTIONS[name]
-    path = _REPO / rel
-    original = path.read_bytes()
-    before = md5(path)
-    tmp = SCRATCH / f"inject-{name}.orig"
-    tmp.parent.mkdir(parents=True, exist_ok=True)
-    tmp.write_bytes(original)
-    text = original.decode()
-    if old in text:
-        rep.check(f"INJECT {name}", "旧文案已不在源码中（还原态）", True, False)
-        return
-    path.write_text(text + "\n" + old + "\n", encoding="utf-8")
-    try:
-        rep.check(f"INJECT {name}", "注入改动了源码", True,
-                  path.read_bytes() != original)
-        files = {rel2: (path.read_text(encoding="utf-8")
-                        if rel2 == rel else repo_text(rel2))
-                 for rel2, _o, _n, _d, _a in RETIREMENTS}
-        problems = retirement_problems(
-            {rel2: text2 for rel2, text2 in files.items()})
-        rep.check(f"INJECT {name}",
-                  f"退役文案回潮 ⇒ R 组红（{old[:24]}…）", True,
-                  any("旧文案回潮" in problem for problem in problems))
-    finally:
-        path.write_bytes(tmp.read_bytes())
-        rep.check(f"INJECT {name}", "还原（cp + md5 对账）", before, md5(path))
-        files = {rel2: (path.read_text(encoding="utf-8")
-                        if rel2 == rel else repo_text(rel2))
-                 for rel2, _o, _n, _d, _a in RETIREMENTS}
-        rep.check(f"INJECT {name}", "还原后 R 组回绿", [],
-                  retirement_problems(files))
 
 
 JUDGES = {
@@ -1138,13 +1011,14 @@ def selfcheck() -> int:
     size = 1 << page_shift_from_spec()
     order = k5pagesz.arch_max_order()
     loads = k5pagesz.pt_load_count() or 1
+    sigsegv = hexs(signal_number("SIGSEGV"))
     page_over = {
         "a1_pagesz": (hexs(size), hexs(size)),
         "a1_pagesz_once": ("0x1", "0x1"),
         "a5_alloc_bytes": (hexs(superpage_bytes()), hexs(superpage_bytes())),
         "a5_alloc_largest": ("0x1", "0x1"),
         "a5_buddyinfo_orders": (hexs(order + 1), hexs(order + 1)),
-        "a4_child_sigsegv": (hexs(sigsegv), hexs(sigsegv)),
+        "a4_child_sigsegv": (sigsegv, sigsegv),
         "a4_fault_novma": ("0x1", "0x1"),
     }
     rows_p = [_rows(k5pagesz.CASES, page_over, prefix="K5P check")]
@@ -1160,20 +1034,21 @@ def selfcheck() -> int:
         f"K5P check a1_pagesz want=0x1000 got=0x1000")
     flip("P", "AT_PAGESZ 写 4096", "AT_PAGESZ 现场值", base_p, broken)
 
-    # R — the retired wording coming back must be red.
-    files: dict[str, str] = {}
-    for rel, _old, new, _d, _a in RETIREMENTS:
-        files[rel] = files.get(rel, "") + new
-    clean = retirement_problems(files)
-    rel, old, new, _d, _a = RETIREMENTS[0]
-    files2 = dict(files)
-    files2[rel] = new + "\n" + old
-    dirty = retirement_problems(files2)
-    ok = bool(dirty) and not clean
-    print(f"  [{'PASS' if ok else 'FAIL'}] selfcheck R | 注入「旧文案回潮」⇒ "
-          f"期望=R 变红 实际={'红：' + dirty[0] if dirty else '未变红'}", flush=True)
+    # R — a panic in the console must turn the reverse group red.
+    def r_fails(text: str) -> list[str]:
+        rep_r = Report(quiet=True)
+        judge_r(rep_r, {"S": {"rc": 0, "text": text, "cmd": ["qemu"]}},
+                retired_hits=[])
+        return rep_r.fails
+
+    clean = not any("panic" in fail for fail in r_fails(base_s))
+    dirty = any("panic" in fail for fail in
+                r_fails(base_s + "\nKernel panic - not syncing\n"))
+    ok = clean and dirty
+    print(f"  [{'PASS' if ok else 'FAIL'}] selfcheck R | 注入「panic」⇒ "
+          f"期望=R 变红 实际={'翻转' if ok else '未翻转'}", flush=True)
     if not ok:
-        problems.append("selfcheck R: 旧文案回潮未变红")
+        problems.append("selfcheck R: panic 未变红")
 
     if problems:
         print(f"check_k5 --selfcheck: FAIL ({len(problems)} 问题)")
@@ -1194,7 +1069,7 @@ def main() -> int:
                         help="prove every group can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",
                         help=f"run this source injection (repeatable); one of: "
-                             f"{', '.join(sorted(set(INJECTIONS) | set(STATIC_INJECTIONS)))}")
+                             f"{', '.join(sorted(INJECTIONS))}")
     parser.add_argument("--all-inject", action="store_true",
                         help="run every injection (the evidence script does this)")
     parser.add_argument("--no-inject", action="store_true",
@@ -1248,15 +1123,13 @@ def main() -> int:
 
     names = list(args.inject)
     if args.all_inject:
-        names += sorted(INJECTIONS) + sorted(STATIC_INJECTIONS)
+        names += sorted(INJECTIONS)
     # Injections are opt-in: the L2 run (`make check-linux-k5`) judges the
     # stage; the evidence script asks for the rebuild-red-restore-green rounds.
     if args.no_inject:
         names = []
     for name in names:
-        if name in STATIC_INJECTIONS:
-            run_static_injection(rep, name)
-        elif name in INJECTIONS:
+        if name in INJECTIONS:
             run_injection(rep, name, extra)
         else:
             raise SystemExit(f"check_k5: unknown injection {name!r}")

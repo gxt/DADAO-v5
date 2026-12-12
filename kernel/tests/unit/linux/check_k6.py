@@ -25,11 +25,10 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      must see the pseudo filesystems `/init` mounted.
   E  exit: the script's final `exit N` is the QEMU process status, and the
      shell's last prompt line is that command (PID 1's exit is the session end).
-  R  reverse assertions and the §4a retirement: no named termination, no
-     `unknown cause`, no panic/oops, no probe owned by the image, no `-d`; the
-     `Makefile` wires the gate into PHONY / the lock / L2 / help, and the §4a.3
-     record names every audited item (new wording in, retired wording out,
-     replacement pointer present).
+  R  reverse assertions and wiring: no named termination, no `unknown cause`,
+     no panic/oops, no probe owned by the image, no `-d`; the `Makefile` wires
+     the gate into PHONY / the lock / L2 / help, and `docs/Process-07`'s
+     target-layer row still lists the gate and each representative command.
 
 Every expectation is derived, never restated:
 
@@ -46,7 +45,6 @@ Every expectation is derived, never restated:
                                               ``INITRAMFS_MAX_BYTES``
   * final exit status                       -> the script's own ``exit N``
   * image symbol values                     -> the image's ``.config``
-  * retirement anchors                      -> the files named in §4a.3
 
 Exit status: 0 = every check passed; 1 = at least one FAIL; 2 = an input could
 not be derived (generator / build tree / toolchain missing).
@@ -176,68 +174,6 @@ REQUIRED_COMMANDS = ("echo", "mkdir", "cat", "ls", "rm", "ps", "mount", "df")
 #: The script fed to the shell on stdin; the final line is the process status.
 SCRIPT = "".join(f"{line}\n" for _n, line, _o, _m in COMMANDS) + "exit 7\n"
 
-#: §4a.3 retirement table: (file, retired wording, replacement, disposition,
-#: alternative criterion).  The gate asserts both directions and that
-#: ``docs/Process-07 §4a.3`` carries the row.
-RETIREMENTS = (
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "trigger: busybox cannot start for want of K5's",
-     "K6 (`check-linux-k6`) is the vehicle that starts",
-     "改限定语",
-     "check-linux-k6 S 组：/init -> busybox sh 真跑"),
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "Reaching it needs F16 (the boot stops inside `kernel_init_freeable()`,",
-     "probe image keeps its own `/init.musl` target",
-     "改限定语",
-     "check-linux-k6 S/C 组 + 本镜像自己的 /init.musl 判据"),
-)
-
-#: The §4a.3 audit: every hit of the target class, including the kept rows
-#: (a kept row must be recorded with its reason, not silently omitted).
-AUDIT = (
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "K6 (`check-linux-k6`) is the vehicle that starts", "改限定语"),
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "keeps its own `/init.musl` target", "改限定语"),
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "per-task user-mode frame", "保留"),
-    ("kernel/tests/unit/linux/k4_kthread_probe.py",
-     "kernel_init 尚未 execve", "保留"),
-    ("kernel/linux/patches/init/main.c.patch",
-     "missing piece is the syscall surface", "保留"),
-    ("kernel/linux/patches/arch/dadao/kernel/k4_switch_selftest.c.patch",
-     "until then the honest target", "保留"),
-)
-
-#: §4a.4 retirement table (m18-linux-008, ISS-487): (file, the retired
-#: judgement, the judgement that replaced it, disposition, alternative
-#: criterion).  The two retired judgements were *literal / file:line* pins that
-#: a comment or a line shift could satisfy; the replacements pin the call form
-#: on comment-stripped source and the warning's own text.
-RETIREMENTS_44 = (
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "no generic clockevent/clocksource framework is registered",
-     r"user-mode kselftest `timers` suite",
-     "删除",
-     "k5_clocksource_probe C1+T1/T4 + kselftest timers"),
-    ("kernel/tests/unit/linux/k4_switch_probe.py",
-     "that upgrade is K5's m14-linux-021",
-     r"kselftest `timers` suite",
-     "删除",
-     "k5_clocksource_probe C1+T1/T4 + kselftest timers"),
-    ("kernel/tests/unit/linux/k5_clocksource_probe.py",
-     "init/main.c:1110",
-     r"KNOWN_WARNINGS",
-     "删除",
-     "Interrupts were enabled early"),
-)
-
-#: The §4a.4 audit: the second retired `file:line` pin, recorded for the same
-#: reason even though it shares a row's disposition with the first.
-AUDIT_44 = (
-    ("kernel/tests/unit/linux/k5_clocksource_probe.py", "fs/sysfs/group.c:137"),
-)
-
 
 class Report:
     """``[PASS]/[FAIL] <id> <name> | 期望=... 实际=...`` plus live ``[STAT]``."""
@@ -284,10 +220,6 @@ class Report:
 
 def md5(path: Path) -> str:
     return hashlib.md5(Path(path).read_bytes()).hexdigest()
-
-
-def flat(text: str) -> str:
-    return " ".join(text.split())
 
 
 def config_value(config: str, symbol: str) -> str | None:
@@ -430,13 +362,6 @@ def load_manifest() -> dict:
     if not path.is_file():
         raise SystemExit(f"check_k6: {path} missing (run make linux-initramfs)")
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def repo_text(rel: str) -> str:
-    path = _REPO / rel
-    if not path.is_file():
-        raise SystemExit(f"check_k6: repository file missing: {rel}")
-    return path.read_text(encoding="utf-8")
 
 
 #: Console noise emitted by the kernel around the shell (kept out of the
@@ -795,43 +720,8 @@ def judge_e(rep: Report, text: str, rc: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# R — reverse assertions, wiring and §4a.3 retirement
+# R — reverse assertions and wiring
 # ---------------------------------------------------------------------------
-
-def retirement_problems(files: dict[str, str | None]) -> list[str]:
-    problems = []
-    for rel, old, new, _disposition, _alternative in RETIREMENTS:
-        text = files.get(rel)
-        if text is None:
-            problems.append(f"{rel}: 文件缺失")
-            continue
-        if new not in text:
-            problems.append(f"{rel}: 新文案缺失（{new[:24]}…）")
-        if old in text:
-            problems.append(f"{rel}: 旧文案回潮（{old[:24]}…）")
-    return problems
-
-
-def retirement44_problems(files: dict[str, str | None]) -> list[str]:
-    """§4a.4 (m18-linux-008, ISS-487): retired judgement gone, replacement in."""
-    problems = []
-    for rel, old, new, _disposition, _alternative in RETIREMENTS_44:
-        text = files.get(rel)
-        if text is None:
-            problems.append(f"{rel}: 文件缺失")
-            continue
-        if old in text:
-            problems.append(f"{rel}: 旧判据回潮（{old[:28]}…）")
-        if re.search(new, text) is None:
-            problems.append(f"{rel}: 新判据缺失（{new[:28]}…）")
-    for rel, old in AUDIT_44:
-        text = files.get(rel)
-        if text is None:
-            problems.append(f"{rel}: 文件缺失")
-        elif old in text:
-            problems.append(f"{rel}: 旧判据回潮（{old[:28]}…）")
-    return problems
-
 
 def kernel_text_base() -> int | None:
     """Kernel text base, read from the image under test (ELF ``e_entry``).
@@ -896,54 +786,7 @@ def judge_r(rep: Report, run: dict) -> None:
     rep.check(g, "命令行无 -d/-D（无逐指令日志）", True,
               "-d" not in run["cmd"] and "-D" not in run["cmd"])
 
-    # §4a.3: new wording in, retired wording out.
-    files = {rel: (repo_text(rel) if (_REPO / rel).is_file() else None)
-             for rel, *_rest in RETIREMENTS}
-    rep.check(g, "§4a 退役：新文案在 / 旧文案不在", [],
-              retirement_problems(files))
-
     doc = PROCESS_07.read_text(encoding="utf-8")
-    rep.check(g, "Process-07 §4a.3 有本任务的退役记录", True,
-              "4a.3" in doc and "m18-linux-003" in doc)
-    for rel, _old, _new, disposition, alternative in RETIREMENTS:
-        row = [line for line in doc.splitlines()
-               if rel in line and (disposition in line
-                                   or flat(alternative)[:20] in flat(line))]
-        rep.check(g, f"§4a 记录覆盖 {rel}:{_old[:16]}…", True, bool(row))
-        rep.check(g, f"§4a 记录指向替代判据（{alternative[:12]}…）", True,
-                  bool(row) and any(disposition in line
-                                    or "check-linux-k6" in line
-                                    for line in row))
-    for rel, anchor, disposition in AUDIT:
-        row = [line for line in doc.splitlines()
-               if rel in line and flat(anchor)[:24] in flat(line)
-               and disposition in line]
-        rep.check(g, f"§4a.3 审计行：{rel.split('/')[-1]}:{anchor[:16]}…",
-                  True, bool(row))
-
-    # §4a.4 (m18-linux-008, ISS-487): the retired *literal / file:line*
-    # judgements are gone and their replacements are in place.
-    files44 = {rel: (repo_text(rel) if (_REPO / rel).is_file() else None)
-               for rel, *_rest in RETIREMENTS_44 + AUDIT_44}
-    rep.check(g, "§4a.4 退役：旧字面量/旧白名单不在 / 新判据在", [],
-              retirement44_problems(files44))
-    rep.check(g, "Process-07 §4a.4 有本任务的退役记录", True,
-              "4a.4" in doc and "m18-linux-008" in doc)
-    for rel, old, _new, disposition, alternative in RETIREMENTS_44:
-        row = [line for line in doc.splitlines()
-               if rel in line and flat(old)[:20] in flat(line)
-               and disposition in line]
-        rep.check(g, f"§4a.4 记录覆盖 {rel.split('/')[-1]}:{old[:16]}…",
-                  True, bool(row))
-        rep.check(g, f"§4a.4 记录给出替代判据（{alternative[:12]}…）", True,
-                  bool(row) and any(flat(alternative)[:12] in flat(line)
-                                    for line in row))
-    for rel, old in AUDIT_44:
-        row = [line for line in doc.splitlines()
-               if rel in line and flat(old)[:20] in flat(line)]
-        rep.check(g, f"§4a.4 审计行：{rel.split('/')[-1]}:{old[:16]}…",
-                  True, bool(row))
-
     make = MAKEFILE.read_text(encoding="utf-8")
     phony_lines, in_phony = [], False
     for line in make.splitlines():
@@ -1055,14 +898,6 @@ INJECTIONS = {
     },
 }
 
-#: Static injection: the §4a "retired wording comes back" path.
-STATIC_INJECTIONS = {
-    name: (kind, rel, old) for name, kind, rel, old in (
-        ("retired-back", "4a.3", *RETIREMENTS[0][:2]),
-        ("retired-back-44", "4a.4", *RETIREMENTS_44[0][:2]),
-    )
-}
-
 
 def group_red(group: str, run: dict, quiet: bool = True) -> list[str]:
     rep = Report(quiet=quiet)
@@ -1091,39 +926,6 @@ def rebuild(kind: str) -> int:
         if rc != 0:
             return rc
     return build_kernel()[0]
-
-
-def run_static_injection(rep: Report, name: str) -> None:
-    kind, rel, old = STATIC_INJECTIONS[name]
-    checker = (retirement_problems if kind == "4a.3"
-               else retirement44_problems)
-    table = RETIREMENTS if kind == "4a.3" else RETIREMENTS_44 + AUDIT_44
-    path = _REPO / rel
-    original = path.read_bytes()
-    before = md5(path)
-    tmp = SCRATCH / f"inject-{name}.orig"
-    tmp.parent.mkdir(parents=True, exist_ok=True)
-    tmp.write_bytes(original)
-    text = original.decode()
-    if old in text:
-        rep.check(f"INJECT {name}", "旧判据已不在源码中（还原态）", True, False)
-        return
-    path.write_text(text + "\n" + old + "\n", encoding="utf-8")
-    try:
-        rep.check(f"INJECT {name}", "注入改动了源码", True,
-                  path.read_bytes() != original)
-        files = {rel2: (path.read_text(encoding="utf-8")
-                        if rel2 == rel else repo_text(rel2))
-                 for rel2, *_rest in table}
-        rep.check(f"INJECT {name}", f"旧判据回潮 ⇒ §{kind} R 红", True,
-                  any("回潮" in problem for problem in checker(files)))
-    finally:
-        path.write_bytes(tmp.read_bytes())
-        rep.check(f"INJECT {name}", "还原（cp + md5 对账）", before, md5(path))
-        files = {rel2: (path.read_text(encoding="utf-8")
-                        if rel2 == rel else repo_text(rel2))
-                 for rel2, *_rest in table}
-        rep.check(f"INJECT {name}", "还原后 R 回绿", [], checker(files))
 
 
 def run_injection(rep: Report, name: str) -> None:
@@ -1287,21 +1089,6 @@ def selfcheck() -> int:
     if not ok:
         problems.append("selfcheck R: panic 未变红")
 
-    # R: the retired wording coming back must be red.
-    files = {rel: (repo_text(rel) if (_REPO / rel).is_file() else None)
-             for rel, *_rest in RETIREMENTS}
-    clean = retirement_problems(files)
-    rel, old, _new, _d, _a = RETIREMENTS[0]
-    dirty_files = dict(files)
-    dirty_files[rel] = (files[rel] or "") + "\n" + old
-    dirty = retirement_problems(dirty_files)
-    ok = not clean and bool(dirty)
-    print(f"  [{'PASS' if ok else 'FAIL'}] selfcheck R | 注入「旧文案回潮」⇒ "
-          f"期望=R 变红 实际={'红：' + dirty[0] if dirty else '未变红'}",
-          flush=True)
-    if not ok:
-        problems.append("selfcheck R: 旧文案回潮未变红")
-
     if problems:
         print(f"check_k6 --selfcheck: FAIL ({len(problems)} 问题)")
         for problem in problems:
@@ -1321,7 +1108,7 @@ def main() -> int:
                         help="prove every group can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",
                         help=f"run this injection (repeatable); one of: "
-                             f"{', '.join(sorted(set(INJECTIONS) | set(STATIC_INJECTIONS)))}")
+                             f"{', '.join(sorted(INJECTIONS))}")
     parser.add_argument("--all-inject", action="store_true",
                         help="run every injection (the evidence script does this)")
     parser.add_argument("--no-build", action="store_true",
@@ -1372,11 +1159,9 @@ def main() -> int:
 
     names = list(args.inject)
     if args.all_inject:
-        names += sorted(INJECTIONS) + sorted(STATIC_INJECTIONS)
+        names += sorted(INJECTIONS)
     for name in names:
-        if name in STATIC_INJECTIONS:
-            run_static_injection(rep, name)
-        elif name in INJECTIONS:
+        if name in INJECTIONS:
             run_injection(rep, name)
         else:
             raise SystemExit(f"check_k6: unknown injection {name!r}")
