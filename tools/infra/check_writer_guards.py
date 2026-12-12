@@ -90,14 +90,14 @@ READER_ENTRIES = [
     "tools/testcases/l3_run.py",
     "tools/testcases/longrace.py",
     "tests/ee-user/run_ansibench_user.py",
-    "tests/unit/gem5/check_tiny_hmon.py",
+    "sim/tests/unit/gem5/check_tiny_hmon.py",
     "tests/ee-tiny/run_picolibc_tests_tiny.py",
-    "tools/qemu/user_mode_smoke.py",
+    "sim/tools/qemu/user_mode_smoke.py",
     # m20-chipyard-018 (fd56e7ac9) retired the YAML execution path of
-    # `tools/qemu/semantics_gate.py`: it now only reaches `--form-check`
-    # (static reads of `components/qemu/patches` + `tools/**` text), never a
+    # `sim/tools/qemu/semantics_gate.py`: it now only reaches `--form-check`
+    # (static reads of `sim/qemu/patches` + `tools/**` text), never a
     # guarded binary, so it cannot be a read-guard entry any more.
-    "tools/qemu/k0_boot_probe.py",
+    "sim/tools/qemu/k0_boot_probe.py",
     # ISS-left-016: the kernel suite reads the shared linux build tree.
     "kernel/tools/linux/suite/run_suite.py",
 ]

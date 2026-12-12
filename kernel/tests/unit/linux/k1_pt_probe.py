@@ -95,7 +95,7 @@ from kernel.tests.unit.linux import k1_boot_probe as k1     # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402  (config slice)
 from kernel.tools.linux import make_vmlinux as vmlinux  # noqa: E402
 from kernel.tools.linux import paths as _paths          # noqa: E402
-from tools.qemu import k0_boot_probe as k0        # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0        # noqa: E402
 
 import yaml                                        # noqa: E402
 

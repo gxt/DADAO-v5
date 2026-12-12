@@ -79,7 +79,7 @@ WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ051t")
 TIMEOUT = 120
 
 CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
-PATCH_DIR = os.path.join(_REPO, "components", "qemu", "patches", "target", "dadao")
+PATCH_DIR = os.path.join(_REPO, "sim", "qemu", "patches", "target", "dadao")
 PATCH_FILES = ("cpu.h.patch", "cpu.c.patch", "helper.c.patch")
 
 # TESTCASES-094t : the body runs at RESET_PC + 0x1000 after the shared

@@ -39,7 +39,8 @@
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
 | 任务文件 | `.tao/tasks/<module>/` |
 | 技术规范（上游 + v5 自定；索引 / 分册清单） | `spec/` + `spec/README.md` |
-| 工具链层（LLVM/musl/picolibc 的补丁树、测试与脚本） | `toolchain/README.md`（`m23-toolchain-001` 起；`components/` 只留 chipyard/gem5/qemu/linux/ltp） |
+| 工具链层（LLVM/musl/picolibc 的补丁树、测试与脚本） | `toolchain/README.md`（`m23-toolchain-001` 起） |
+| 仿真器层（QEMU/gem5 的补丁树、测试与脚本） | `sim/README.md`（`m23-sim-001` 起；`components/` 只留 chipyard） |
 | 工程流程规范 + 仓库级索引 | `docs/Process-0x` + `docs/README.md` |
 | DDLN 讲义（篇目索引） | `docs/DDLN/README.md`（**讲义，不是实现判据**；`DD-*` 是唯一真源，直接编辑） |
 | 合约（归一化叙述 / 机器可读数据） | `.tao/contracts/contract-*.md` / `contracts/` |

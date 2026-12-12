@@ -8,7 +8,7 @@
 implementing the chain **power → hmon → test body (hypv)**.  The reset vector
 is the image start (offset 0).  The step5 **test** path does not enter `smon`
 (user ruling 2026-11-02); the **K1 kernel boot chain**
-(`power → hmon → smon → kernel`, `tools/qemu/k0_boot_probe.py`) does
+(`power → hmon → smon → kernel`, `sim/tools/qemu/k0_boot_probe.py`) does
 (`spec/Kaiwu`).
 
 m22-testcases-001 removed the段表（index table）.  The image is a plain

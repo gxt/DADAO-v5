@@ -62,7 +62,7 @@ from kernel.tools.linux import config_pins as pins                    # noqa: E4
 from kernel.tools.linux import make_defconfig as defconfig            # noqa: E402
 from userland.images.minifs import make_initramfs as newc                 # noqa: E402
 from kernel.tools.linux import paths as linux_paths                   # noqa: E402
-from tools.qemu import k0_boot_probe as k0                     # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0                     # noqa: E402
 
 TARGET = "dadao-unknown-elf"
 JOBS = os.environ.get("JOBS", "32")

@@ -565,21 +565,21 @@ _locked-build-qemu-reconfig: manifest-check
 
 # build-gem5 (GEM5-004t): compile the DADAO arch skeleton with gem5's own
 # SCons build (build_opts/DADAO).  Missing SCons => rc=2 (BLOCKED), never a
-# fake PASS.  See tools/gem5/build_gem5.py.
+# fake PASS.  See sim/tools/gem5/build_gem5.py.
 _locked-build-gem5: manifest-check
 	@$(call component-enabled,gem5) || { \
 	  echo "build-gem5: component 'gem5' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
 	  exit 1; \
 	}
-	@$(PYTHON) tools/gem5/build_gem5.py --source $(GEM5_SRC) \
+	@$(PYTHON) sim/tools/gem5/build_gem5.py --source $(GEM5_SRC) \
 	  --build $(GEM5_BUILD) --jobs $(JOBS) --scons "$(GEM5_SCONS)"
 
 # check-gem5-decode (GEM5-004t): regenerate/compare the contract-driven decode
 # table, then compile and run the 264-row assertion harness.  Standalone
 # (opt-in) L1-style check; it does not require a gem5 build.
 _locked-check-gem5-decode:
-	@$(PYTHON) tools/gem5/gen_decode_table.py --check --source $(GEM5_SRC)
-	@$(PYTHON) tools/gem5/check_decode.py --source $(GEM5_SRC) \
+	@$(PYTHON) sim/tools/gem5/gen_decode_table.py --check --source $(GEM5_SRC)
+	@$(PYTHON) sim/tools/gem5/check_decode.py --source $(GEM5_SRC) \
 	  --out $(GEM5_BUILD)/dadao-decode-test
 
 # check-wuming-cycles (m16-gem5-002): re-parse docs/core-wuming-cycle-model.md
@@ -590,7 +590,7 @@ _locked-check-gem5-decode:
 # src/arch/dadao/wuming_cycles.{hh,cc}) are a byte-identical fresh parse.
 # Read-only and build-free, so it stays outside $(GATE_LOCKED_TARGETS).
 check-wuming-cycles:
-	@$(PYTHON) tools/gem5/gen_wuming_cycles.py --check --source $(GEM5_SRC)
+	@$(PYTHON) sim/tools/gem5/gen_wuming_cycles.py --check --source $(GEM5_SRC)
 
 # check-chipyard-decode (m20-chipyard-018, ISS-448): derive the WumingDecoder
 # sub-table bitmaps from contracts/opcodes.yaml and compare them with the RTL
@@ -603,17 +603,17 @@ check-chipyard-decode:
 # go through the CPU data port when a cache model is present, symmetric with
 # readPte; the physProxy fallback stays for cache-model=off.  Build-free.
 check-pte-writeback:
-	@$(PYTHON) tools/gem5/check_pte_writeback.py --source $(GEM5_SRC)
+	@$(PYTHON) sim/tools/gem5/check_pte_writeback.py --source $(GEM5_SRC)
 
 # check-tiny-hmon (m19-gem5-003): the Tiny cfx_power + cfx3 hmon unit case on
 # the gem5 FS profile.  It builds the 8 KiB BootROM and the SRAM-only app with
 # the host toolchain, runs gem5, and compares against expected.yaml.  The
 # driver exits 2 when gem5/config/toolchain are missing (no fake PASS); this
-# is an on-demand case, not a member of L1/L2/L3 (see tests/unit/gem5/README.md).
+# is an on-demand case, not a member of L1/L2/L3 (see sim/tests/unit/gem5/README.md).
 # It writes $(TEST_ARTIFACTS_DIR)/tiny-hmon, so it is serialized by gate.lock
 # like every other target that writes the shared artifacts root.
 _locked-check-tiny-hmon:
-	@$(PYTHON) tests/unit/gem5/check_tiny_hmon.py \
+	@$(PYTHON) sim/tests/unit/gem5/check_tiny_hmon.py \
 	  --gem5 $(GEM5_SRC)/build/DADAO/gem5.opt \
 	  --config $(GEM5_SRC)/configs/dadao/fs.py \
 	  --toolchain-bin $(HOST_TOOLCHAIN_BIN) \
@@ -1689,11 +1689,12 @@ check-contracts-dir:
 	@$(PYTHON) tools/infra/check_contracts_dir.py
 
 # 组件 changelog 形态门控 (INFRA-084t, L1 成员): `components/*/changelog.md` +
-# `toolchain/*/changelog.md`（工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
+# `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
+# （工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
 # + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
 # 「列表式（无表格）+ 按里程碑分节」形态（体例真源 docs/Process-01 §10）——① 无表格分隔行
 # ② 条目 `- **<日期> …**` ③ 条目紧接 `  - 摘要：` 缩进行 ④ `## M<k>` 节序严格递增
-# ⑤ 覆盖五处扫描面（glob 现场派生；空集 vacuous FAIL；两个套件根里带 `series` 的 tset
+# ⑤ 覆盖六处扫描面（glob 现场派生；空集 vacuous FAIL；两个套件根里带 `series` 的 tset
 # 套件缺 changelog 即 FAIL）。**只做形态断言**，不做内容校验；计数现场统计、不写死。
 # 可达 FAIL 见 `--self-test`。
 # syscall 参数银行三载体一致性 (ISS-249, L1): musl __dadao_argmask / 可取消 asm 派发 /
@@ -1701,7 +1702,7 @@ check-contracts-dir:
 # 有 .work/source 时读工作树，否则退回工具链层的补丁树（toolchain/musl/patches；
 # m23-toolchain-001）——新克隆也能跑。
 check-syscall-abi:
-	@$(PYTHON) tools/qemu/check_syscall_abi.py
+	@$(PYTHON) sim/tools/qemu/check_syscall_abi.py
 
 # musl 产物新鲜度 (ISS-258): 安装根 libc.so 必须由当前 musl 源 + 工具链构建
 # （build_musl.py 成功构建后在 obj/ 落 toolchain/source 戳记；源 digest 变即
@@ -2316,12 +2317,12 @@ check-inst-macro-scope:
 # decodetree 可复现性 (ISS-058, L1): build-qemu recipe 必须固定 PYTHONHASHSEED=0；
 # .work/source/qemu 在盘时实跑 decodetree 两种 seed，确认「敏感 ⇒ 已固定」。
 check-decodetree-repro:
-	@$(PYTHON) tools/qemu/check_decodetree_repro.py
+	@$(PYTHON) sim/tools/qemu/check_decodetree_repro.py
 
 # QEMU 形态哨兵 (ISS-225, L1): dadao-v5 的 umon syscall 接管实现符号 0 命中
 # （helper.c.patch 必须存在且被扫描）。无需 qemu 二进制。
 check-qemu-forms:
-	@$(PYTHON) tools/qemu/semantics_gate.py --form-check
+	@$(PYTHON) sim/tools/qemu/semantics_gate.py --form-check
 
 # Scope partition gate (SPEC-086t/089t; INFRA-102t 去计数): scope ∈
 # {m1,fp,excluded,m3,m8,m9}；并集==全量、两两不交、每 scope 非空、
@@ -2343,7 +2344,7 @@ check-fp-contract:
 # inst 语义执行：**只**由 L2 `check-inst-asm`（`.S` 载体全量、单平台 QEMU）承担。
 # `check-inst`（L3，Vast 全量 + Tiny 子集）与 `check-inst-smoke`（L2 代表集）曾以
 # `tests/inst/**/*.yaml` 为载体；YAML 于 `m13-testcases-043` 全退役（用户 2026-11-14
-# 裁定「Vast 明确放弃 ISA 级执行覆盖」）⇒ 两个目标删除，`tools/qemu/semantics_gate.py`
+# 裁定「Vast 明确放弃 ISA 级执行覆盖」）⇒ 两个目标删除，`sim/tools/qemu/semantics_gate.py`
 # 的向量执行模式标历史（仅保留 `--form-check`，由 L1 `check-qemu-forms` 使用）。
 # Vast 的 ISA 语义由 `spec/` + M13 三平台差分矩阵承担（docs/Process-07 §1）。
 

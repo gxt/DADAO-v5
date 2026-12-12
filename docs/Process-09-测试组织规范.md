@@ -136,7 +136,7 @@ tests/
   按 `tests/arch/PLAN.md` 的迁移清单**待迁**（迁移完成前门控不变）。
 - `tests/arch/` 下的盘点/矩阵文件（如 `vast-arch-inventory.md`、`expected-divergences.yaml`）
   是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进「根级索引」的 case 清单。
-- `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`tests/unit/gem5/`，
+- `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`sim/tests/unit/gem5/`，
   见 `tests/arch/PLAN.md`）。
 
 ---

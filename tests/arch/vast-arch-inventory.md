@@ -11,7 +11,7 @@
 > 「缺」的判定依据写在格内（全树 grep 0 命中、cfx 不在实现集合、或契约存在但无对应行）。
 >
 > **迁移后注（`m16-testcases-006`，2026-11-22）**：Tiny 的 `tests/arch/hmon/` 与
-> `tools/gem5/check_tiny_hmon.py` 已迁到 `tests/unit/gem5/`；本文是盘点基线快照，
+> Tiny hmon driver 已迁到 `sim/tests/unit/gem5/`；本文是盘点基线快照，
 > 下方「现有测试载体/门控」中的旧路径**保持原样**（不改写历史证据）。Vast 侧无变化。
 
 ## 结论摘要
@@ -30,18 +30,18 @@
 
 ### cfx0 umon — QEMU
 
-- **寄存器面**：有。cfx0 在 Vast 实现掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`），通用寄存器行由 `cfx_reg_ptr` 解析：cg0–cg2 模式行、cg4 id/version/计数、cg5 异常帧、cg6 scratch、cg15 rc3 本模式异步来源掩码（`cfx_<mode>_async_intr_mask`，复位全 1；旧 `cg8 rc1` 归 reserved ⇒ `CFXREG`）。
-- **命令与副作用**：有。`trap`/`escape`/`cfx2rd`/`cfx2rc` 的通用路径（`components/qemu/patches/target/dadao/helper.c.patch:2814`、`components/qemu/patches/target/dadao/helper.c.patch:2872`、`components/qemu/patches/target/dadao/helper.c.patch:2936`、`components/qemu/patches/target/dadao/helper.c.patch:3035`）；U-mode 同步异常目标 = cfx0（`components/qemu/patches/target/dadao/helper.c.patch:343`，`U->0`）。
-- **异常与子原因**：有。大类编码 `components/qemu/patches/target/dadao/cpu.h.patch:299`；两轴权限拒绝 `CFXPERM`（`components/qemu/patches/target/dadao/helper.c.patch:63`）；未实现/保留寄存器 ⇒ `CFXREG`（`components/qemu/patches/target/dadao/helper.c.patch:2955`）。
+- **寄存器面**：有。cfx0 在 Vast 实现掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`），通用寄存器行由 `cfx_reg_ptr` 解析：cg0–cg2 模式行、cg4 id/version/计数、cg5 异常帧、cg6 scratch、cg15 rc3 本模式异步来源掩码（`cfx_<mode>_async_intr_mask`，复位全 1；旧 `cg8 rc1` 归 reserved ⇒ `CFXREG`）。
+- **命令与副作用**：有。`trap`/`escape`/`cfx2rd`/`cfx2rc` 的通用路径（`sim/qemu/patches/target/dadao/helper.c.patch:2814`、`sim/qemu/patches/target/dadao/helper.c.patch:2872`、`sim/qemu/patches/target/dadao/helper.c.patch:2936`、`sim/qemu/patches/target/dadao/helper.c.patch:3035`）；U-mode 同步异常目标 = cfx0（`sim/qemu/patches/target/dadao/helper.c.patch:343`，`U->0`）。
+- **异常与子原因**：有。大类编码 `sim/qemu/patches/target/dadao/cpu.h.patch:299`；两轴权限拒绝 `CFXPERM`（`sim/qemu/patches/target/dadao/helper.c.patch:63`）；未实现/保留寄存器 ⇒ `CFXREG`（`sim/qemu/patches/target/dadao/helper.c.patch:2955`）。
 - **现有测试载体**：QEMU bootrom 探针。`tests/arch.yaml:14` 起 10 条 `arch-umon-*`，载体 `tests/arch/umon/*.s`，由 `tools/testcases/arch/run_m5_e2e.py` 配 step5 BootROM 执行（`Makefile:1717`）。
 - **现有门控**：`check-arch-smoke`（L2，`Makefile:1708` 的目标，`Makefile:1717` 调 `tools/testcases/arch/run_m5_e2e.py`）。
 
 ### cfx0 umon — gem5
 
-- **寄存器面**：有。cfx0 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），行结构 `NodeCfxRegs`（`components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:124`），通用解析 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:483`。
-- **命令与副作用**：有。`nodeTrap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:929`）、`nodeEscape`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:968`）、`nodeCfxRead/Write`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1009`/`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077`）、异常进入 `nodeCfxEnter`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`）。
-- **异常与子原因**：有。cause 常量（`components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55`），结构校验 `checkCauseId`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319`）。
-- **现有测试载体**：无。`tools/gem5/` 只有 Tiny 的 `tools/gem5/check_tiny_hmon.py`，无 Vast 的 umon 用例；`components/gem5/patches/configs/dadao/fs.py.patch` 只提供 `--profile vast` 装载（`components/gem5/patches/configs/dadao/fs.py.patch:118`）。
+- **寄存器面**：有。cfx0 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），行结构 `NodeCfxRegs`（`sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:124`），通用解析 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:483`。
+- **命令与副作用**：有。`nodeTrap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:929`）、`nodeEscape`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:968`）、`nodeCfxRead/Write`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1009`/`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077`）、异常进入 `nodeCfxEnter`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`）。
+- **异常与子原因**：有。cause 常量（`sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55`），结构校验 `checkCauseId`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319`）。
+- **现有测试载体**：无。`sim/tests/unit/gem5/` 只有 Tiny 的 `sim/tests/unit/gem5/check_tiny_hmon.py`，无 Vast 的 umon 用例；`sim/gem5/patches/configs/dadao/fs.py.patch` 只提供 `--profile vast` 装载（`sim/gem5/patches/configs/dadao/fs.py.patch:118`）。
 - **现有门控**：无。
 
 ### cfx0 umon — RTL
@@ -58,17 +58,17 @@
 
 ### cfx2 smon — QEMU
 
-- **寄存器面**：有。cfx2 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行同 cfx0（`components/qemu/patches/target/dadao/helper.c.patch:1996`）；cg7 的 smon 空间块（`components/qemu/patches/target/dadao/helper.c.patch:1971`）；smon SRAM 64 KiB（`components/qemu/patches/hw/dadao/dadao-machine.c.patch:1155`）。
-- **命令与副作用**：有。S-mode 中断源轴读 cfx_smon `cg2 rc4`（`components/qemu/patches/target/dadao/helper.c.patch:2139`）；S-mode 同步异常目标 = cfx2（`components/qemu/patches/target/dadao/helper.c.patch:343`，`S->2`）。
-- **异常与子原因**：有。与 cfx0 同一通用 cause 表（`components/qemu/patches/target/dadao/cpu.h.patch:299`）与两轴权限（`components/qemu/patches/target/dadao/helper.c.patch:63`）。
+- **寄存器面**：有。cfx2 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行同 cfx0（`sim/qemu/patches/target/dadao/helper.c.patch:1996`）；cg7 的 smon 空间块（`sim/qemu/patches/target/dadao/helper.c.patch:1971`）；smon SRAM 64 KiB（`sim/qemu/patches/hw/dadao/dadao-machine.c.patch:1155`）。
+- **命令与副作用**：有。S-mode 中断源轴读 cfx_smon `cg2 rc4`（`sim/qemu/patches/target/dadao/helper.c.patch:2139`）；S-mode 同步异常目标 = cfx2（`sim/qemu/patches/target/dadao/helper.c.patch:343`，`S->2`）。
+- **异常与子原因**：有。与 cfx0 同一通用 cause 表（`sim/qemu/patches/target/dadao/cpu.h.patch:299`）与两轴权限（`sim/qemu/patches/target/dadao/helper.c.patch:63`）。
 - **现有测试载体**：QEMU bootrom 探针。step5 BootROM 编入 smon 固件（`Makefile:828`），`tools/testcases/arch/min_rom_probe_integ046t.py:391` 经 `cfx2rd` 校验 smon 的向量/切换值（明示「smon is reserved, never entered」）。
 - **现有门控**：`check-arch`（L3，`integ046t` 在 `ARCH_CFX_PROBES`，`Makefile:1706`、`Makefile:1733`）。
 
 ### cfx2 smon — gem5
 
-- **寄存器面**：有。cfx2 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），通用解析 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:483`，cg7 smon 块 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`；smon 64 KiB 区间（`components/gem5/patches/configs/dadao/fs.py.patch:103`）。
-- **命令与副作用**：有。异常进入/寄存器读写同 cfx0（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`、`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1009`、`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077`）；无 smon 专属命令。
-- **异常与子原因**：有。`components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` 的 cause 常量；`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验。
+- **寄存器面**：有。cfx2 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），通用解析 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:483`，cg7 smon 块 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`；smon 64 KiB 区间（`sim/gem5/patches/configs/dadao/fs.py.patch:103`）。
+- **命令与副作用**：有。异常进入/寄存器读写同 cfx0（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`、`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1009`、`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077`）；无 smon 专属命令。
+- **异常与子原因**：有。`sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` 的 cause 常量；`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验。
 - **现有测试载体**：无（Vast cfx2 无用例；Tiny `check_tiny_hmon` 不覆盖 smon）。
 - **现有门控**：无。
 
@@ -86,19 +86,19 @@
 
 ### cfx3 hmon — QEMU
 
-- **寄存器面**：有。cfx3 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行 + cg7 hmon 空间块（`components/qemu/patches/target/dadao/helper.c.patch:1972`）；hmon SRAM 64 KiB（`components/qemu/patches/hw/dadao/dadao-machine.c.patch:1135`）；H-mode 目标 = cfx3（`components/qemu/patches/target/dadao/helper.c.patch:343`）。
-- **命令与副作用**：有。`trap` 移交/`escape` 返回与帧块异步（`components/qemu/patches/target/dadao/helper.c.patch:2814`、`components/qemu/patches/target/dadao/helper.c.patch:2872`、`components/qemu/patches/target/dadao/helper.c.patch:2254`）；异常进入 `cfx_enter` 保存 prev-mode/prev-cfx（`components/qemu/patches/target/dadao/helper.c.patch:2123`）。
-- **异常与子原因**：有。全部同步大类（`components/qemu/patches/target/dadao/cpu.h.patch:299`）+ `CFXMEM`/`CFXPERM` 子原因（`components/qemu/patches/target/dadao/helper.c.patch:570`、`components/qemu/patches/target/dadao/helper.c.patch:792`）。
+- **寄存器面**：有。cfx3 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行 + cg7 hmon 空间块（`sim/qemu/patches/target/dadao/helper.c.patch:1972`）；hmon SRAM 64 KiB（`sim/qemu/patches/hw/dadao/dadao-machine.c.patch:1135`）；H-mode 目标 = cfx3（`sim/qemu/patches/target/dadao/helper.c.patch:343`）。
+- **命令与副作用**：有。`trap` 移交/`escape` 返回与帧块异步（`sim/qemu/patches/target/dadao/helper.c.patch:2814`、`sim/qemu/patches/target/dadao/helper.c.patch:2872`、`sim/qemu/patches/target/dadao/helper.c.patch:2254`）；异常进入 `cfx_enter` 保存 prev-mode/prev-cfx（`sim/qemu/patches/target/dadao/helper.c.patch:2123`）。
+- **异常与子原因**：有。全部同步大类（`sim/qemu/patches/target/dadao/cpu.h.patch:299`）+ `CFXMEM`/`CFXPERM` 子原因（`sim/qemu/patches/target/dadao/helper.c.patch:570`、`sim/qemu/patches/target/dadao/helper.c.patch:792`）。
 - **现有测试载体**：QEMU bootrom 探针。`tools/testcases/arch/min_rom_probe_integ046t.py:7` 覆盖 power→hmon→测试体链与 hmon 帧；`tests/arch/hmon/tiny_hmon_min.S` 走 Tiny 的 `integ007t`（不在 Vast 范围）。
 - **现有门控**：`check-arch`（L3，`integ046t`/`integ007t` 均在 `ARCH_CFX_PROBES`，`Makefile:1706`）。
 
 ### cfx3 hmon — gem5
 
-- **寄存器面**：有。cfx3 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），cg7 hmon 块 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`，hmon 区间 `components/gem5/patches/configs/dadao/fs.py.patch:102`。
-- **命令与副作用**：有。`nodeCfxEnter`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`）、`nodeTrap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:929`）、`nodeEscape`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:968`）、帧屏蔽异步（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:283`）。
-- **异常与子原因**：有。`components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` cause 常量；`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验；`CFXMEM` 子原因在 TLB 侧（`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:151`）。
-- **现有测试载体**：gem5 FS，但**仅 Tiny**：`tools/gem5/check_tiny_hmon.py:1`（Tiny 两件装载 + hmon）；Vast 无 hmon 用例。
-- **现有门控**：手工脚本（`python3 tools/gem5/check_tiny_hmon.py`；`Makefile` 无该目标）。Vast 侧无。
+- **寄存器面**：有。cfx3 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`），cg7 hmon 块 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`，hmon 区间 `sim/gem5/patches/configs/dadao/fs.py.patch:102`。
+- **命令与副作用**：有。`nodeCfxEnter`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:308`）、`nodeTrap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:929`）、`nodeEscape`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:968`）、帧屏蔽异步（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:283`）。
+- **异常与子原因**：有。`sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` cause 常量；`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验；`CFXMEM` 子原因在 TLB 侧（`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:151`）。
+- **现有测试载体**：gem5 FS，但**仅 Tiny**：`sim/tests/unit/gem5/check_tiny_hmon.py:1`（Tiny 两件装载 + hmon）；Vast 无 hmon 用例。
+- **现有门控**：手工脚本（`python3 sim/tests/unit/gem5/check_tiny_hmon.py`；`Makefile` 无该目标）。Vast 侧无。
 
 ### cfx3 hmon — RTL
 
@@ -132,18 +132,18 @@
 
 ### cfx4 ptw — QEMU
 
-- **寄存器面**：有。cfx4 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；ptw enable（`cg8 rc8`）、PTW 故障细节（`cg8 rc4`，16 位 one-hot）、`cg9 rc0` PTBR、`cg12 rc0..3` TLB 控制/ASID/始/长（`components/qemu/patches/target/dadao/helper.c.patch:2048`）。
-- **命令与副作用**：有。`tlb_control` 写即执行（`components/qemu/patches/target/dadao/helper.c.patch:707`、`components/qemu/patches/target/dadao/helper.c.patch:3125`）；两级步查 `dadao_ptw_walk`（`components/qemu/patches/target/dadao/helper.c.patch:771`）；TLB 命中/填充（`components/qemu/patches/target/dadao/helper.c.patch:536`、`components/qemu/patches/target/dadao/helper.c.patch:633`）。
-- **异常与子原因**（0.8.1 口径）：有。PTW 缺失/小页缺失/权限拒绝/PTE 回写失败统一为同步 cause `PTWFAULT`（`1<<15`），细节写 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`MISSIGP/MISSISP/MISSIGPF/MISSISPF/MISSDGP/MISSDSP/MISSDGPF/MISSDSPF/NUPERM/NJPERM/NSPERM/NHPERM/NRPERM/NWPERM/NXPERM/PTWACCERR`），父 `CFXPERM`/`CFXMEM` = 0，`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址）；`CFXPERM` 只表示 cfx 来源掩码拒绝、`CFXMEM` 只表示非 PTW 核内访存（`components/qemu/patches/target/dadao/helper.c.patch` 的 `dadao_sync_cause`/`dadao_tlb_check`/`dadao_ptw_walk`、`components/qemu/patches/target/dadao/cpu.h.patch`）。
+- **寄存器面**：有。cfx4 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；ptw enable（`cg8 rc8`）、PTW 故障细节（`cg8 rc4`，16 位 one-hot）、`cg9 rc0` PTBR、`cg12 rc0..3` TLB 控制/ASID/始/长（`sim/qemu/patches/target/dadao/helper.c.patch:2048`）。
+- **命令与副作用**：有。`tlb_control` 写即执行（`sim/qemu/patches/target/dadao/helper.c.patch:707`、`sim/qemu/patches/target/dadao/helper.c.patch:3125`）；两级步查 `dadao_ptw_walk`（`sim/qemu/patches/target/dadao/helper.c.patch:771`）；TLB 命中/填充（`sim/qemu/patches/target/dadao/helper.c.patch:536`、`sim/qemu/patches/target/dadao/helper.c.patch:633`）。
+- **异常与子原因**（0.8.1 口径）：有。PTW 缺失/小页缺失/权限拒绝/PTE 回写失败统一为同步 cause `PTWFAULT`（`1<<15`），细节写 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`MISSIGP/MISSISP/MISSIGPF/MISSISPF/MISSDGP/MISSDSP/MISSDGPF/MISSDSPF/NUPERM/NJPERM/NSPERM/NHPERM/NRPERM/NWPERM/NXPERM/PTWACCERR`），父 `CFXPERM`/`CFXMEM` = 0，`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址）；`CFXPERM` 只表示 cfx 来源掩码拒绝、`CFXMEM` 只表示非 PTW 核内访存（`sim/qemu/patches/target/dadao/helper.c.patch` 的 `dadao_sync_cause`/`dadao_tlb_check`/`dadao_ptw_walk`、`sim/qemu/patches/target/dadao/cpu.h.patch`）。
 - **现有测试载体**：QEMU bootrom 探针。`tests/arch/ptw/ptw_carrier_tlb.py:1`（14 条 `arch-ptw-001..013`/`015`，期望清单 `tests/arch/ptw/expected.yaml:1`，驱动 `tests/arch/ptw/check_tlb.py`）；`m16-testcases-010` 由 `tools/testcases/arch/min_rom_probe_tlb.py` 迁入。另有 `tools/testcases/arch/min_rom_probe_integ039t.py`、`tools/testcases/arch/min_rom_probe_integ040t.py`（RAM/页表场景，未迁）。
 - **检查点 → `contract-tlb` 条款**：`001` 填充/命中（TLB-08/10）；`002` 命中不重读 PTE（TLB-07）；`003` invalid+VA（TLB-23）；`004` range/size=0/保留 scope/scope=all（TLB-22/23/24）；`005` ASID_ANY/G（TLB-05/25/26）；`006` clean A/D 回写/保留（TLB-14/15/17）；`007` flush 回写+删除（TLB-17/15）；`008` 写 PTBR/ASID/`ptw_enable` 不隐含失效（TLB-29）；`009` `ptw_enable=0` bypass（TLB-41/43）；`010` 未映射 `PTWFAULT` + `MISSDGP`/`MISSIGP`（TLB-35）；`011` 权限子原因（TLB-32/34）；`012` 改 PTE 需显式失效（TLB-07/18）；`013` `VA[47:42]≠0` bypass（TLB-40/41）；`015` 内存窗口 ILLI `cause_info`（设计决策 + 契约条款）。**`PTWACCERR`（原 ADWBFAIL）不做用例**（用户 2026-11-25 裁定：页表必须放内存 + 不构建 ADWBFAIL 用例；`DIV-04`）。
 - **现有门控**：`check-arch`（L3；`integr039t`/`integr040t` 在 `ARCH_CFX_PROBES`；`tests/arch/ptw/ptw_carrier_tlb.py` 由 `ARCH_PTW_CARRIER` 单独调起）。
 
 ### cfx4 ptw — gem5
 
-- **寄存器面**：有。cfx4 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；ptw 行解析 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:526`（enable/PTBR/TLB 控制）。
-- **命令与副作用**：有。TLB 维护与步查在 `components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:127`（PTE 回写）与 `components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:146`（缺页子原因）+ `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1080` 一带的 `tlbControl` 执行。
-- **异常与子原因**：有。`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:151`（IGPTRAP/DGPTRAP/ISPFTRAP/DSPFTRAP）、`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:167`（NU/NH PERM）、`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:262`（NX/NW/NR）、`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:308`（ADWBFAIL）、`components/gem5/patches/src/arch/dadao/node_tlb.cc.patch:378`（NONPTW）。
+- **寄存器面**：有。cfx4 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；ptw 行解析 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:526`（enable/PTBR/TLB 控制）。
+- **命令与副作用**：有。TLB 维护与步查在 `sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:127`（PTE 回写）与 `sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:146`（缺页子原因）+ `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1080` 一带的 `tlbControl` 执行。
+- **异常与子原因**：有。`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:151`（IGPTRAP/DGPTRAP/ISPFTRAP/DSPFTRAP）、`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:167`（NU/NH PERM）、`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:262`（NX/NW/NR）、`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:308`（ADWBFAIL）、`sim/gem5/patches/src/arch/dadao/node_tlb.cc.patch:378`（NONPTW）。
 - **现有测试载体**：`tests/arch/ptw/check_tlb.py` 经 `tools/testcases/parity/qemu_gem5_shim.py`（`-machine kaiwu-vast`）跑 14 条 `arch-ptw-*`（`m16-testcases-010`；QEMU 与 gem5 逐条通过，已接线签名流逐槽相同）。
 - **现有门控**：无（`run_arch.py` 按需跑，不进 L2/L3）。
 
@@ -164,7 +164,7 @@
 
 ### cfx5 cache — QEMU
 
-- **寄存器面**：缺。cfx5 不在 Vast 实现掩码（`components/qemu/patches/target/dadao/cpu.c.patch:55` 只有 0/1/2/3/4/15/32/34/63），访问按未实现 cfx 报 `CFXREG`（`components/qemu/patches/target/dadao/helper.c.patch:2955`）；现场 `grep -rn "cfx_cache\|cache-model" components/qemu/patches` = 0 命中。
+- **寄存器面**：缺。cfx5 不在 Vast 实现掩码（`sim/qemu/patches/target/dadao/cpu.c.patch:55` 只有 0/1/2/3/4/15/32/34/63），访问按未实现 cfx 报 `CFXREG`（`sim/qemu/patches/target/dadao/helper.c.patch:2955`）；现场 `grep -rn "cfx_cache\|cache-model" sim/qemu/patches` = 0 命中。
 - **命令与副作用**：缺。无 cache 模型、无 cfx5 clean/invalidate 命令；同样 0 命中（arch 规定 `-machine kaiwu-vast,cache-model=on` 属 `m16-qemu-001`）。
 - **异常与子原因**：缺。除「cfx5 寄存器访问 ⇒ CFXREG」外，无 cfx5 自身 cause/子原因。
 - **现有测试载体**：无。
@@ -172,8 +172,8 @@
 
 ### cfx5 cache — gem5
 
-- **寄存器面**：缺。`kCfxhaMap` 无 5（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；现场 `grep -rn "cfx_cache\|CfxhaCache\|cache-model" components/gem5/patches` = 0 命中。
-- **命令与副作用**：缺。FS 配置明写 `no caches`（`components/gem5/patches/configs/dadao/fs.py.patch:23`），未接 `--caches`，也无 `IsLoad/IsStore/IsAtomic`（现场 grep 0 命中）。
+- **寄存器面**：缺。`kCfxhaMap` 无 5（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；现场 `grep -rn "cfx_cache\|CfxhaCache\|cache-model" sim/gem5/patches` = 0 命中。
+- **命令与副作用**：缺。FS 配置明写 `no caches`（`sim/gem5/patches/configs/dadao/fs.py.patch:23`），未接 `--caches`，也无 `IsLoad/IsStore/IsAtomic`（现场 grep 0 命中）。
 - **异常与子原因**：缺。无 cfx5 专属 cause；cache 相关访存异常仍走 cfx4/cfx3。
 - **现有测试载体**：无。
 - **现有门控**：无。
@@ -246,7 +246,7 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx15 hart — QEMU
 
-- **寄存器面**：有。cfx15 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；`cg8 rc0/2/3` = hart_id/cycle/insn，`cg8 rc4/rc5` 归 reserved ⇒ `CFXREG`；`cg15` 为异步入口记录/捕获缓冲（`rc0`–`rc2` prev run mode / prev cfx / prev ip、`rc3` prev intr mask、`rc4` `async_src_frame`、`rc5` 原始 pending 汇总，均 HW/RO 且软件写忽略）+ `rc14` switch（复位 2，同时是异步进入的运行模式上限：仅当前模式 ≤ 该值才进入）、`rc15` vector（低 2 位写忽略），`rc6`–`rc13` ⇒ `CFXREG`，`cg9` 归 reserved ⇒ `CFXREG`；`cg16` 为定时器源接口：`rc0` ctrl（仅 bit0 ENABLE）、`rc1` cmp、`rc16` mask（复位全 1）、`rc17` pending（RO）、`rc18` ack（W1C）（`m18-qemu-009`；`dadao_hart_async_reg_read`/`_write`、`dadao_hart_timer_reg_read`/`_write`）。
+- **寄存器面**：有。cfx15 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；`cg8 rc0/2/3` = hart_id/cycle/insn，`cg8 rc4/rc5` 归 reserved ⇒ `CFXREG`；`cg15` 为异步入口记录/捕获缓冲（`rc0`–`rc2` prev run mode / prev cfx / prev ip、`rc3` prev intr mask、`rc4` `async_src_frame`、`rc5` 原始 pending 汇总，均 HW/RO 且软件写忽略）+ `rc14` switch（复位 2，同时是异步进入的运行模式上限：仅当前模式 ≤ 该值才进入）、`rc15` vector（低 2 位写忽略），`rc6`–`rc13` ⇒ `CFXREG`，`cg9` 归 reserved ⇒ `CFXREG`；`cg16` 为定时器源接口：`rc0` ctrl（仅 bit0 ENABLE）、`rc1` cmp、`rc16` mask（复位全 1）、`rc17` pending（RO）、`rc18` ack（W1C）（`m18-qemu-009`；`dadao_hart_async_reg_read`/`_write`、`dadao_hart_timer_reg_read`/`_write`）。
 - **命令与副作用**：有。单 hart 一次性定时器：`cg16 rc0/rc1` 写、arming（`dadao_hart_timer_reg_write`/`dadao_hart_timer_arm`）；到期置 `cg16 rc17` bit0（ack 才清、进入不清）；hart-first 下 TIMER/PMEM_DMA 的源 pending 各归源 `cg16`，来源 mask 在**当前运行模式 monitor** 的 `cg15 rc3`（复位全 1），投递目标固定 `cfx_hart` 的 `cg15 rc15` 向量 / `cg15 rc14` 模式；同一指令边界把所有 `pending & ~源mask` 且 monitor 放行的源合并成一次捕获（`cg15 rc4` `async_src_frame` 位图并集，`excp_async_num` 每次进入 +1）。
 - **异常与子原因**：有。异步源**不占 `excp_cause_id`**、无 `cause_info`，源身份 = 源 cfxha（TIMER 15、PMEM_DMA 32）；异步进入只写 `cg15 rc0`–`rc4` 与 **hart 自己的 `cg5 rc8`–`rc11`**（出口意图），**不写** hart `cg5 rc0`–`rc3`；`cg15` 是**进入瞬间的捕获缓冲**：每次进入整体覆盖，无 `frame_valid`、无软件清 `src_frame`、无「帧活动期」门控；异步返回走 `escape cfx_hart`（同步/异步共用出口：跳 `cg5 rc10`、切 `rc8`/`rc9`、`rc11` 整字恢复目标模式 monitor `cg15 rc3`），`escape` 的 `imms18` 必须 0（非 0 ⇒ `ILLI`），目标升权/未实现 cfx/无 monitor ⇒ `CFXESC`（`m18-qemu-008`/`m18-qemu-009`）。
 - **现有测试载体**：QEMU 单元探针。`tools/testcases/arch/min_rom_probe_m18qemu009.py:1`（20 例 / 164 断言：cg15/cg16 布局与 reserved、timer 事件/ack/使能即检、mask 门控、进入不清 pending、双源合并、DMA ack 只清 pending、escape rc11 → monitor `cg15 rc3`、`cg15 rc14` 进入上限（默认 2 时 `hypv` 不进入且 pending 保留、回到 `supv` 进入；`rc14=3` 时 `hypv` 进入并 `escape` 返回）；cfx1（jmon）未实现时 `trap cfx1`/寄存器访问 ⇒ `CFXREG`；`--self-test` 逐断言可达 FAIL）；`tools/testcases/arch/min_rom_probe_m18qemu008.py:1`（cg5 入口记录/出口意图、cg0–cg3 rc14/rc15、`escape` 四类拒绝；`m18-testcases-005` 已迁到 0.8.1-rc）；`tests/arch/hart/cfx15.S` + `check_cfx15.py` 的静态布局解析已同步 0.8.1-rc，已由 `m18-testcases-005` 迁到 0.8.1-rc 并在 QEMU 逐槽 PASS。
@@ -256,7 +256,7 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 > `m18-gem5-004` 落 **R3 出口帧**，`m18-gem5-005` 迁到 **0.8.1-rc 源接口**（`cfx_hart cg15` 捕获、monitor `cg15 rc3` 掩码、`cg16` mask/pending/ack、`escape cfxHA`；`DIV-16` 已关闭）。
 
-- **寄存器面**：有。cfx15 在 `kCfxhaMap`；`hartRegRead`（cg8 rc0/2/3；rc1/rc4/rc5 归 reserved ⇒ `CFXREG`）、`hartAsyncRegRead`/`hartAsyncRegWrite`（`cg15 rc0`–`rc5` 入口记录/汇总 HW/RO、`rc6`–`rc13` ⇒ `CFXREG`、`rc14` RW 复位 2、`rc15` RW 48 位低 2 位忽略）与 `hartTimerRegRead`/`hartTimerRegWrite`（`cg16 rc0` ctrl 仅 ENABLE、`rc1` cmp、`rc16` mask、`rc17` pending RO、`rc18` ack W1C）——`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch`。
+- **寄存器面**：有。cfx15 在 `kCfxhaMap`；`hartRegRead`（cg8 rc0/2/3；rc1/rc4/rc5 归 reserved ⇒ `CFXREG`）、`hartAsyncRegRead`/`hartAsyncRegWrite`（`cg15 rc0`–`rc5` 入口记录/汇总 HW/RO、`rc6`–`rc13` ⇒ `CFXREG`、`rc14` RW 复位 2、`rc15` RW 48 位低 2 位忽略）与 `hartTimerRegRead`/`hartTimerRegWrite`（`cg16 rc0` ctrl 仅 ENABLE、`rc1` cmp、`rc16` mask、`rc17` pending RO、`rc18` ack W1C）——`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch`。
 - **命令与副作用**：有。定时器事件 `NodeTimerEvent`/`nodeTimerExpire` 置 `cfx_hart cg16 rc17` bit0（边沿一次、ack 才清、进入不清；写 cmp 只 re-arm；ENABLE 0→1 即使能即检）；`nodeDeliverAsync` 在事件/放行写之后的指令边界按源 `cg16 rc16` mask、**当前运行模式 monitor** 的 `cg15 rc3` 与运行模式上限 `cg15 rc14` 求值，`pending & ~源mask` **一次性**进一次捕获（`cg15 rc0`–`rc4`：prev mode/cfx/ip/mask + 源位图；`rc5` = 源 pending 实时汇总、进入不清；`excp_async_num` 每次 +1），**每次进入整体覆盖** `cg15`（无 `frame_valid`），入口 = `cg15 rc15` 的 supv 单向量、`rc14` 进入模式/上限、`cause_ip` = 提交后的 `rb0`。
 - **异常与子原因**：有。异步源**不占 `excp_cause_id`**（源身份 = 源 cfxha 15），无 `cause_info`；`cg5 rc0`–`rc5` 入口记录/原因字段 HW/RO（写 ⇒ `CFXREG`）、`rc8`–`rc11` 出口意图（进入复制、`rc11` 复位全 1）；`cg0`–`cg3` 的 switch/vector 在 `rc14`/`rc15`，旧 `rc8`/`rc10` ⇒ `CFXREG`；异步进入只写 hart `cg5 rc8`–`rc11`、不写 `rc0`–`rc3`；`escape cfxHA`（`imms18` 非 0 ⇒ `ILLI`）按当前 cfx 的 `rc8`–`rc11` 返回：`cfxha` 不符/升权/目标未实现/无 monitor ⇒ `CFXESC`，`rc11` 整字写目标 monitor `cg15 rc3`。
 - **现有测试载体**：`arch-hart-001/002`（`tests/arch/hart/check_hart.py`，QEMU/gem5 与 RTL 共用同一 `cfx15.S`）；三方逐槽。
@@ -279,7 +279,7 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx32 pmem — QEMU
 
-- **寄存器面**：有。cfx32 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；64 KiB SRAM 窗口（`components/qemu/patches/target/dadao/helper.c.patch:1058`；宿主侧映射 `components/qemu/patches/hw/dadao/dadao-machine.c.patch:1119`）；`cg15 rc0..4` DMA 引擎寄存器（`components/qemu/patches/target/dadao/helper.c.patch`）、`cg16 rc16/17/18` 中断面（mask/pending/ack；`m18-qemu-009`）；cg7 pmem 块。
+- **寄存器面**：有。cfx32 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；64 KiB SRAM 窗口（`sim/qemu/patches/target/dadao/helper.c.patch:1058`；宿主侧映射 `sim/qemu/patches/hw/dadao/dadao-machine.c.patch:1119`）；`cg15 rc0..4` DMA 引擎寄存器（`sim/qemu/patches/target/dadao/helper.c.patch`）、`cg16 rc16/17/18` 中断面（mask/pending/ack；`m18-qemu-009`）；cg7 pmem 块。
 - **命令与副作用**：有。`cg15 rc3` 写 START 触发 DMA，1 ms 虚拟时间完成；BUSY 期间写 rc0..3 被忽略；`dma_ctrl` bit2 及以下保留（读 0/写忽略，删除 `IRQ_EN`）；完成（`DONE` 或 `ERROR`）置 `cg16 rc17` bit0（`DONE|ERROR` 合并、ack 前多次完成不计数）；`cg16 rc18` W1C 只清中断 pending，`dma_status` 的 `DONE/ERROR/ERR_CODE` 仍由自身 W1C 清。
 - **异常与子原因**：有。`PMEM_DMA` 源身份 = 源 cfxha 32（不占 `excp_cause_id`）；PA/尺寸/CFX 越界错误码。
 - **现有测试载体**：QEMU 单元探针 `tools/testcases/arch/min_rom_probe_m18qemu009.py:1`（cg16 布局、ack vs status、双源合并）；`tools/testcases/arch/min_rom_probe_integ042t.py` 的寄存器槽位已迁到 0.8.1-rc（异步返回路径 KNOWN-RED）；`integ047t` 不受寄存器搬迁影响；**arch 用例** `arch-pmem-001/002`（`tests/arch/pmem/check_pmem_dma.py`，静态布局与运行时槽位均已按 `m18-testcases-005` 迁到 0.8.1-rc 并在 QEMU 三模式 PASS）。
@@ -287,8 +287,8 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx32 pmem — gem5
 
-- **寄存器面**：有。cfx32 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；`dmaRegRead`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:556`）、`dmaRegWrite`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:624`）；pmem 64 KiB 区间（`components/gem5/patches/configs/dadao/fs.py.patch:104`）。
-- **命令与副作用**：有。DMA 事件 `NodeDmaEvent`/`nodeDmaComplete`；完成（`DONE` 或 `ERROR`，含 START 判定错误）置 `cfx_pmem cg16 rc17` bit0（ack 前多次完成合并为一位），只有 `cg16 rc18` W1C 才清；`dma_ctrl` bit2 为保留（读 0/写忽略）——`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch`。
+- **寄存器面**：有。cfx32 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；`dmaRegRead`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:556`）、`dmaRegWrite`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:624`）；pmem 64 KiB 区间（`sim/gem5/patches/configs/dadao/fs.py.patch:104`）。
+- **命令与副作用**：有。DMA 事件 `NodeDmaEvent`/`nodeDmaComplete`；完成（`DONE` 或 `ERROR`，含 START 判定错误）置 `cfx_pmem cg16 rc17` bit0（ack 前多次完成合并为一位），只有 `cg16 rc18` W1C 才清；`dma_ctrl` bit2 为保留（读 0/写忽略）——`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch`。
 - **异常与子原因**：有。`PMEM_DMA` 源身份 = 源 cfxha 32（无 cause id）；异步进入写 `cfx_hart cg15` 的捕获缓冲（`m18-gem5-005` 起），可与 TIMER(15) 同界并入一次捕获；`cg16 rc18` 只清中断 pending，`dma_status` 仍由自身 W1C 清。
 - **现有测试载体**：`arch-pmem-001/002`（`tests/arch/pmem/check_pmem_dma.py` 经 shim）；三方逐槽。
 - **现有门控**：`run_arch --cfx 32 --platforms qemu,gem5,chipyard`。
@@ -307,17 +307,17 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx34 time — QEMU
 
-- **寄存器面**：有。cfx34 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；`cg10 rc0` = 频率、`rc1` = 64 位时间值（`components/qemu/patches/target/dadao/helper.c.patch:2531`）。
-- **命令与副作用**：有。时间值取自 `QEMU_CLOCK_VIRTUAL`，epoch = 复位时刻（`components/qemu/patches/target/dadao/helper.c.patch:2524`）；`cg10` 只读，写报 `CFXREG`（`components/qemu/patches/target/dadao/helper.c.patch:3079`）。
-- **异常与子原因**：有（仅 CFXREG）。无 cfx34 自身 cause/子原因；非法写走通用 CFXREG（`components/qemu/patches/target/dadao/helper.c.patch:3079`）。
+- **寄存器面**：有。cfx34 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；`cg10 rc0` = 频率、`rc1` = 64 位时间值（`sim/qemu/patches/target/dadao/helper.c.patch:2531`）。
+- **命令与副作用**：有。时间值取自 `QEMU_CLOCK_VIRTUAL`，epoch = 复位时刻（`sim/qemu/patches/target/dadao/helper.c.patch:2524`）；`cg10` 只读，写报 `CFXREG`（`sim/qemu/patches/target/dadao/helper.c.patch:3079`）。
+- **异常与子原因**：有（仅 CFXREG）。无 cfx34 自身 cause/子原因；非法写走通用 CFXREG（`sim/qemu/patches/target/dadao/helper.c.patch:3079`）。
 - **现有测试载体**：QEMU bootrom 探针。`tools/testcases/arch/min_rom_probe_integ050t.py:1`（cfx_time 1 GHz/64 位）。
 - **现有门控**：`check-arch`（L3，`integ050t` 在 `ARCH_CFX_PROBES`，`Makefile:1706`）。
 
 ### cfx34 time — gem5
 
-- **寄存器面**：有。cfx34 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；`timeRegRead`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:729`，rc0=freq、rc2=time value）。
-- **命令与副作用**：有。`nodeTimeValue` 取 `curTick()` 并换算纳秒（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:177`）；cfx34 只读。
-- **异常与子原因**：有（仅 CFXREG）。非法写走通用寄存器判定（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077` 起的 `nodeCfxWrite`）。
+- **寄存器面**：有。cfx34 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；`timeRegRead`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:729`，rc0=freq、rc2=time value）。
+- **命令与副作用**：有。`nodeTimeValue` 取 `curTick()` 并换算纳秒（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:177`）；cfx34 只读。
+- **异常与子原因**：有（仅 CFXREG）。非法写走通用寄存器判定（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:1077` 起的 `nodeCfxWrite`）。
 - **现有测试载体**：无（Vast cfx34 无 gem5 用例）。
 - **现有门控**：无。
 
@@ -335,17 +335,17 @@ RTL（`m16-chipyard-016/017`）均已实现 cfx5；`run_arch.py --cfx 5` 的三�
 
 ### cfx63 power — QEMU
 
-- **寄存器面**：有。cfx63 在 Vast 掩码内（`components/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行 + cg7 BootROM 块（`components/qemu/patches/target/dadao/helper.c.patch:1978`）；复位 `inner_cfx_code = 63`（`components/qemu/patches/target/dadao/cpu.c.patch:286`）。
-- **命令与副作用**：有。复位向量/BootROM 装载（`components/qemu/patches/target/dadao/cpu.h.patch:227` 的 Vast 几何），`trap cfx_hmon` 移交属固件（`firmware/vast/power_vast.S:1`）。
-- **异常与子原因**：有。cfx63 作为普通 cfx 参与通用 cause/两轴权限（`components/qemu/patches/target/dadao/cpu.h.patch:299`、`components/qemu/patches/target/dadao/helper.c.patch:63`）。
+- **寄存器面**：有。cfx63 在 Vast 掩码内（`sim/qemu/patches/target/dadao/cpu.c.patch:55`）；通用行 + cg7 BootROM 块（`sim/qemu/patches/target/dadao/helper.c.patch:1978`）；复位 `inner_cfx_code = 63`（`sim/qemu/patches/target/dadao/cpu.c.patch:286`）。
+- **命令与副作用**：有。复位向量/BootROM 装载（`sim/qemu/patches/target/dadao/cpu.h.patch:227` 的 Vast 几何），`trap cfx_hmon` 移交属固件（`firmware/vast/power_vast.S:1`）。
+- **异常与子原因**：有。cfx63 作为普通 cfx 参与通用 cause/两轴权限（`sim/qemu/patches/target/dadao/cpu.h.patch:299`、`sim/qemu/patches/target/dadao/helper.c.patch:63`）。
 - **现有测试载体**：QEMU bootrom 探针。`tools/testcases/arch/min_rom_probe_integ046t.py:1`（step5 启动链 power→hmon）；镜像源 `firmware/vast/power_vast.S:1`。
 - **现有门控**：`check-arch`（L3，`integ046t`/`integ049t` 在 `ARCH_CFX_PROBES`，`Makefile:1706`；`check-arch-smoke` 也用同一 BootROM，`Makefile:1717`）。
 
 ### cfx63 power — gem5
 
-- **寄存器面**：有。cfx63 在 `kCfxhaMap`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；复位 `s.cfxCode = CfxhaPower`（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:197`）；cg7 BootROM 块（`components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`）。
-- **命令与副作用**：有。Vast BootROM 区间 4 MiB（`components/gem5/patches/configs/dadao/fs.py.patch:92`），复位/装载由 FS 配置驱动。
-- **异常与子原因**：有。`components/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` cause 常量与 `components/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验。
+- **寄存器面**：有。cfx63 在 `kCfxhaMap`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:33`）；复位 `s.cfxCode = CfxhaPower`（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:197`）；cg7 BootROM 块（`sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:457`）。
+- **命令与副作用**：有。Vast BootROM 区间 4 MiB（`sim/gem5/patches/configs/dadao/fs.py.patch:92`），复位/装载由 FS 配置驱动。
+- **异常与子原因**：有。`sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:55` cause 常量与 `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:319` 结构校验。
 - **现有测试载体**：无（Vast cfx63 无 gem5 用例；Tiny `check_tiny_hmon` 覆盖 power→hmon，但不在 Vast 范围）。
 - **现有门控**：无（Vast）。
 

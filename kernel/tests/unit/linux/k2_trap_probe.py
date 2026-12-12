@@ -83,7 +83,7 @@ from kernel.tests.unit.linux import k1_boot_probe as k1boot        # noqa: E402 
 from kernel.tools.linux import make_defconfig as defconfig   # noqa: E402  (config slice)
 from kernel.tools.linux import make_vmlinux as vmlinux       # noqa: E402  (build driver)
 from kernel.tools.linux import paths as linux_paths          # noqa: E402
-from tools.qemu import k0_boot_probe as k0            # noqa: E402  (firmware, run)
+from sim.tools.qemu import k0_boot_probe as k0            # noqa: E402  (firmware, run)
 
 PROFILE = "vast"
 

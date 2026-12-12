@@ -17,7 +17,7 @@ Expectations are derived live — this file restates none of them:
 
   * boot info field values, the kernel window, the VA/PA bias, the page and
     superpage sizes, the incoming PTBR and ``ptw_enable`` ->
-    ``contracts/linux-boot.yaml`` (through ``tools/qemu/k0_boot_probe``);
+    ``contracts/linux-boot.yaml`` (through ``sim/tools/qemu/k0_boot_probe``);
   * the reset vector / bootrom / hmon / smon windows -> the machine profile
     (``contracts/machine.yaml`` + ``tests/ee-vast/runtime.yaml`` via
     ``machine_profile``);
@@ -122,7 +122,7 @@ from kernel.tools.linux import make_vmlinux as vmlinux   # noqa: E402  (build dr
 from kernel.tools.linux import paths as linux_paths      # noqa: E402
 # `.ascii` oracle helper（原裸机 semihosting 冒烟退役后抽到本目录）。
 from kernel.tests.unit.linux.asm_strings import ascii_payloads  # noqa: E402
-from tools.qemu import k0_boot_probe as k0         # noqa: E402  (contract, firmware)
+from sim.tools.qemu import k0_boot_probe as k0         # noqa: E402  (contract, firmware)
 
 sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
 import machine_profile                             # noqa: E402

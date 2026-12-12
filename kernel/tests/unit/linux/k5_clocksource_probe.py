@@ -55,7 +55,7 @@ from kernel.tools.linux import config_pins                  # noqa: E402  (pins)
 from kernel.tests.unit.linux import k1_boot_probe as k1boot      # noqa: E402  (symbols)
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402  (config slice)
 from kernel.tools.linux import paths as linux_paths         # noqa: E402
-from tools.qemu import k0_boot_probe as k0           # noqa: E402  (firmware, qemu)
+from sim.tools.qemu import k0_boot_probe as k0           # noqa: E402  (firmware, qemu)
 
 PROFILE = "vast"
 

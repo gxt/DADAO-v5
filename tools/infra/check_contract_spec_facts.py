@@ -104,7 +104,7 @@ SELF_REL = "tools/infra/check_contract_spec_facts.py"
 # 合入后若命不中，门控打印 STALE 告警（提醒删行），但不判红。
 CODE_EXEMPTIONS = (
     {
-        "path": "components/gem5/patches/src/arch/dadao/exec/b6.cc.patch",
+        "path": "sim/gem5/patches/src/arch/dadao/exec/b6.cc.patch",
         "issue": "ISS-m20-048",
         "task": "m20-gem5-009",
         "reason": "写者独占：m20-gem5-009 正把 cfxReserved 改为从生成表派生",

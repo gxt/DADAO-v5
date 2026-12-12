@@ -4,7 +4,7 @@
 > **真源关系**：指令**语义**以 `spec/SimRISC-0x` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 为准；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数。
 > **状态**：**规格稿（M21，`m21-chipyard-024`）**。wuqing 尚无 RTL（`core-implementation-tiers.md §2`）；本册的 RTL 参数名是**待实现的 `dadao-wuqing` generator 参数名**，不是既有代码。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；首期只面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）。
-> **门控**：§7 的同源表由 `run.sh`（运行期证据目录内）对照 `contracts/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、`.tao/adr/adr-0069-*.md` 与 `components/gem5/patches/src/arch/dadao/DadaoCPU.py.patch` 现场校核；§3 的差异清单逐条校核语义来源文件存在性。
+> **门控**：§7 的同源表由 `run.sh`（运行期证据目录内）对照 `contracts/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、`.tao/adr/adr-0069-*.md` 与 `sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch` 现场校核；§3 的差异清单逐条校核语义来源文件存在性。
 
 ## 1. 总览
 
@@ -306,13 +306,13 @@
 ### 7.1 门控与一致性口径
 
 - **门控行**：S1–S4、S8–S18。脚本逐行取 `共享值` 与本行 `校验源` 的**现场解析值**比对，双侧打印（期望 / 实际 / 退出码）。
-- **同源链闭合**：Minor 侧的访存参数**不手抄**——`configs/dadao/se.py` 从 `contracts/wuming-cycles.yaml` 的 `memory_system` 块读 `mem_latency`/`xbar_latency`/`beat_bytes`（`components/gem5/patches/configs/dadao/se.py.patch`），wuqing 侧取同块的值 ⇒ S8–S11 的两侧由同一份数据驱动，不存在第二份常量。
+- **同源链闭合**：Minor 侧的访存参数**不手抄**——`configs/dadao/se.py` 从 `contracts/wuming-cycles.yaml` 的 `memory_system` 块读 `mem_latency`/`xbar_latency`/`beat_bytes`（`sim/gem5/patches/configs/dadao/se.py.patch`），wuqing 侧取同块的值 ⇒ S8–S11 的两侧由同一份数据驱动，不存在第二份常量。
 - **`load` 口径差**：Minor 的 C/D/E 表值必须为 **0**（`ADR-0068` D5①），wuqing 的 `ldLatency` 是流水线标定上界 ⇒ S12 只约束 wuqing 一侧；Minor 侧的「表值 0」由 `docs/gem5-minor-cycle-layering.md` 单独断言（脚本检查该册的 `minor` 行确为 0）。
 - **不设阈值**：同源只保证「参数同值」，不承诺逐拍相等（`ADR-0068` D7）；比值报告不设阈值。
 
 ### 7.2 未对齐项（登记，不在本件修）
 
-> **S2 已对齐（`m21-gem5-015`）**：`DadaoMinorCPU` 把 `decodeInputWidth`/`executeInputWidth`/`executeIssueLimit`/`executeCommitLimit` 显式设 1（`components/gem5/patches/src/arch/dadao/DadaoCPU.py.patch`）；同源断言 = 该任务证据脚本比对补丁文本 + Minor 现场 `m5out/config.ini` 四值（回改上游默认 2 ⇒ FAIL）。取指宽度不动：`fetch1LineWidth` 计字节（S11），不是每拍指令数。
+> **S2 已对齐（`m21-gem5-015`）**：`DadaoMinorCPU` 把 `decodeInputWidth`/`executeInputWidth`/`executeIssueLimit`/`executeCommitLimit` 显式设 1（`sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch`）；同源断言 = 该任务证据脚本比对补丁文本 + Minor 现场 `m5out/config.ini` 四值（回改上游默认 2 ⇒ FAIL）。取指宽度不动：`fetch1LineWidth` 计字节（S11），不是每拍指令数。
 - **S5/S6/S7（旁路与分支惩罚）**：Minor 无独立参数可逐项对应（其前推/惩罚由 Minor 结构决定，`decodeToExecuteForwardDelay`/`executeBranchDelay` 亦为上游默认）⇒ 本册只作设计口径，**不设门控**；Minor 侧若要强制同口径，需在后续任务里显式设定并补断言。
 - **S1（计数基准不同，非同值项）**：Minor 侧「5 段」= fetch1/fetch2/decode/execute/lsq+commit（功能段）；wuqing 侧「7 级」= F1/F2/IBuf/ID/EX/MEM/WB（级寄存器点）——两者**不是同一个计数**（§3.1 已注明「五级指功能段、7 指级寄存器点」），S1 只作结构对应、**不门控等价**。
 - **S13–S17（Minor 侧是分层册 T1 口径）**：Minor 侧的「非访存表值」来自 `docs/gem5-minor-cycle-layering.md` 的**分层册 T1 口径**——`extraExecLatency` 唯一调用点是 `src/cpu/simple/timing.cc`，`src/cpu/minor/**` 无调用点；`ADR-0068` **D5②（非访存表值在 Minor 流水线的映射）未定** ⇒ S13–S17 的 Minor 侧值是「待 D5② 拍板的标定目标」，不构成逐拍等价断言。
@@ -326,7 +326,7 @@
 
 ## 9. 未决项与后续任务
 
-1. **S2 对齐（已完成，`m21-gem5-015`）**：Minor 侧宽度参数设 1（`components/gem5/patches/**`），同源断言见 §7.2。
+1. **S2 对齐（已完成，`m21-gem5-015`）**：Minor 侧宽度参数设 1（`sim/gem5/patches/**`），同源断言见 §7.2。
 2. **wuqing RTL 落地（已完成，`m21-chipyard-027`–`031`）**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化。
 3. **逐指令周期标定（已完成，`m21-chipyard-032`）**：275 镜像 × trace producer 实测 S12–S18；结果与 >2× 登记见 §6.3。**S13–S17 参数不回改**：实测与参数的差是写回队列的结构偏置（+2 / +1）与 `beats = N`（窄元素不打包），不是 wuming 值错 ⇒ 同源表与本册 §1.3 不变（T2 结论），无 S13–S17 连带。
 4. **ID 第二拍（已完成，`m21-chipyard-036`）**：`idSecondCycle` 实现为 ID1（译码）/ID2（读口+前推+scoreboard）两级，默认在 Tiny 配置启用；100 MHz WNS −3.729、ID 原 `ibuf→srcA` 锥消失（切开后两段各 ~11.4 ns）；WB 第二拍（`wbSecondCycle`）仍是占位，待 WB 侧实测再定。

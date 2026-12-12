@@ -517,7 +517,7 @@ def build_kernel(cpio: Path, *, log_dir: Path | None = None) -> Path:
 
 
 def build_bootrom() -> Path:
-    from tools.qemu import k0_boot_probe as k0
+    from sim.tools.qemu import k0_boot_probe as k0
     path = RUN_ROOT / "bootrom" / "bootrom_k6g.bin"
     if path.is_file():
         return path

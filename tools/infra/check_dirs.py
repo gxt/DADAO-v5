@@ -7,7 +7,7 @@ Checks (all fail-closed):
      all values are relative paths, and child dirs are under ``sdk_dir``.
   2. Scans version-controlled scripts/build files for the symlink prefix
      ``/home/ubuntu/tao`` (must use real path or relative path instead).
-  3. ``tools/gem5/b7_ref.py`` loads its spec-exact primitives by **file path**
+  3. ``sim/tools/gem5/b7_ref.py`` loads its spec-exact primitives by **file path**
      (``tools/testcases/lib/fp_spec_*.py``); a stale path or a deleted module
      only blows up at run time, and ``check_b7.py`` is not in any make gate.
      Static assertion: every declared ``_load()`` target exists, imports, and
@@ -43,6 +43,7 @@ CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
 SCAN_GLOBS = [
     "Makefile",
     "tools/**/*.py",
+    "sim/**/*.py",
     "tests/**/*.py",
     "toolchain/**/*.py",
     "manifests/*.toml",
@@ -143,9 +144,9 @@ def check_symlink_prefix(errors: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Static import targets of tools/gem5/b7_ref.py (m13-testcases-046)
+# Static import targets of sim/tools/gem5/b7_ref.py (m13-testcases-046)
 # ---------------------------------------------------------------------------
-B7_REF = ROOT / "tools/gem5/b7_ref.py"
+B7_REF = ROOT / "sim/tools/gem5/b7_ref.py"
 B7_REF_MODULES = {
     "fp_spec_arith": ("classify", "encode", "floor_log2", "fma_expect"),
     "fp_spec_minmax": ("expect",),

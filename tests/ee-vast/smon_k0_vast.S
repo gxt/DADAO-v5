@@ -38,7 +38,7 @@
 @@ host-written page survives the handover (probe: tail non-zero count == 0).
 @@
 @@ Failure codes (task; identical in this source and
-@@ tools/qemu/k0_boot_probe.py):
+@@ sim/tools/qemu/k0_boot_probe.py):
 @@   0xB8 trap cause / boot magic mismatch (step5 value, unchanged)
 @@   0xC1 boot info magic or version mismatch
 @@   0xC2 boot info size < 0x60

@@ -66,7 +66,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
 for _sub in (("tools", "testcases", "lib"), ("tools", "testcases"),
-             ("tools", "qemu"), ("tools", "testcases", "arch"),
+             ("sim", "tools", "qemu"), ("tools", "testcases", "arch"),
              ("tools", "infra"), ("tests", "ee-tiny")):
     _p = os.path.join(_REPO_ROOT, *_sub)
     if _p not in sys.path:
@@ -95,7 +95,7 @@ def _is_machine_fault(rc):
     return 0x80 <= rc <= 0xFF
 
 # gem5-side defects found by parity runs (QEMU passes, gem5 does not).  The fix
-# belongs to components/gem5; register BLOCKED with a root cause and a separate
+# belongs to sim/gem5; register BLOCKED with a root cause and a separate
 # gem5 task, never count as PASS.  `raw_status` keeps the raw gem5 verdict for
 # audit.  The list is empty now that GEM5-018t fixed the semihosting defects;
 # the mechanism is kept for future gem5-side defects (a registry entry whose

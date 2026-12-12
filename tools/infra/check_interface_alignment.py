@@ -301,7 +301,7 @@ def check_elf_fields():
 def check_adr_alignment():
     cat = "2.ADR"
 
-    patches_dir = os.path.join(REPO_ROOT, "components", "qemu", "patches")
+    patches_dir = os.path.join(REPO_ROOT, "sim", "qemu", "patches")
     patch_content = ""
     for pf in iter_patch_files(patches_dir):
         with open(pf, encoding="utf-8") as f:
@@ -773,7 +773,7 @@ def check_opcodes_cross():
 
     # --- 真跨模块交叉：QEMU trans_* ↔ opcodes.yaml ---
     # 调用 check_qemu_trans.py --strict
-    rc, out = run_tool("tools/qemu/check_qemu_trans.py", ["--strict"])
+    rc, out = run_tool("sim/tools/qemu/check_qemu_trans.py", ["--strict"])
     if rc == 0:
         record(cat, "QEMU trans ↔ opcodes.yaml", "PASS", out.split("\n")[-1])
     elif rc < 0:
@@ -834,9 +834,9 @@ def check_opcodes_cross():
                    f"M1 format 族缺少 lit 覆盖: {sorted(missing)}")
 
     # --- QEMU trans_* 定义数（跨载体推导：应等于 opcodes.yaml 条目数） ---
-    # Source: components/qemu/patches/*.patch 中 trans_* 函数定义数
+    # Source: sim/qemu/patches/*.patch 中 trans_* 函数定义数
     # 期望值 = total（从契约 opcodes.yaml 推导），不硬编码
-    qemu_patches_dir = os.path.join(REPO_ROOT, "components", "qemu", "patches")
+    qemu_patches_dir = os.path.join(REPO_ROOT, "sim", "qemu", "patches")
     trans_defs = set()
     for pf in iter_patch_files(qemu_patches_dir):
         with open(pf, encoding="utf-8") as f:

@@ -2,7 +2,8 @@
 # Replay a component's master patch set into the SHARED source tree.
 #
 # This is the merge action's tool (main session), not a task tool:
-#   merge components/<c>/patches -> tools/infra/replay_source.sh <component>
+#   merge the component patch tree (components/<c>/patches or sim/<c>/patches)
+#     -> tools/infra/replay_source.sh <component>
 # so that ".work/source/<c> == master patch set" remains an invariant
 # (m20-infra-003, user ruling 2026-11-28).
 #

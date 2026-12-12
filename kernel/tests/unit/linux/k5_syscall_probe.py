@@ -58,7 +58,7 @@ from kernel.tools.linux import config_pins                          # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig          # noqa: E402
 from kernel.tools.linux import make_vmlinux as make_vmlinux         # noqa: E402
 from kernel.tools.linux import paths as linux_paths                 # noqa: E402
-from tools.qemu import k0_boot_probe as k0                   # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K5_TMP")
                 or os.environ.get("DADAO_TMP")
@@ -198,7 +198,7 @@ def musl_argmask() -> dict[str, int]:
     """`musl arch/dadao/syscall_arch.h:__dadao_argmask()`: name -> mask.
 
     The kernel's own table is a copy of this fact (and
-    `tools/qemu/check_syscall_abi.py` compares all carriers); the probe reads it
+    `sim/tools/qemu/check_syscall_abi.py` compares all carriers); the probe reads it
     here to state the two rows the review named as live expectations.
     """
     patch = _REPO / "toolchain" / "musl" / "patches" / "arch" / "dadao" / \

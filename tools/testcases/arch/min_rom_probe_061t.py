@@ -16,7 +16,7 @@ QEMU implementation):
     `rela.si` -> `aip.si`; `IP` = current instruction address, not "next").
   - contracts/opcodes.yaml (`aip.si_riii_rb`: op=0x5A, mask=0xFF000000,
     rbha[23:18], imms18[17:0] signed).
-  - components/qemu patches (cpu.h): DADAO_ROM_BASE = 0xffff_ffff_0000,
+  - sim/qemu patches (cpu.h): DADAO_ROM_BASE = 0xffff_ffff_0000,
     DADAO_RESET_PC = DADAO_ROM_BASE => the program below executes from ROM_BASE,
     so the i-th word of the program sits at ROM_BASE + 4*i.
 

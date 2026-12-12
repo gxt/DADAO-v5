@@ -23,9 +23,10 @@
      必须等于所在索引的 scope。
   5. `file` 是 `tests/` 下的相对路径、位于 `<scope>/` 下、且实际存在（且为文件）。
      `m23-toolchain-001` 起允许**第二棵测试树**：同一相对路径在
-     `toolchain/tests/` 下解析也算命中（工具链层测试随该任务迁出 `tests/`）。
-     两棵树同时命中 ⇒ FAIL（歧义：注册项必须唯一落点）；都不命中 ⇒ FAIL。
-     两棵树对同一 `<scope>/` 路径的**内容归属**由文件系统决定，门控打印实际
+     `toolchain/tests/` 下解析也算命中（工具链层测试随该任务迁出 `tests/`）；
+     `m23-sim-001` 起再允许 **`sim/tests/`**（仿真器层单元测试迁出）。
+     三棵树同时命中 ⇒ FAIL（歧义：注册项必须唯一落点）；都不命中 ⇒ FAIL。
+     各棵树对同一 `<scope>/` 路径的**内容归属**由文件系统决定，门控打印实际
      落点计数，不做目录通配豁免。
   6. `profiles`（inst/arch）非空、无重复、取值 ⊆ {tiny,vast,user}；`user` 隐含
      `vast`（只有 user 没有 vast ⇒ FAIL）；`tiny` 与 `user` 不得共存；arch 条目
@@ -72,10 +73,10 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS_REL = "tests"
-# 测试资产的两棵树（`m23-toolchain-001`）：顶层 `tests/` + 工具链层
-# `toolchain/tests/`。索引条目的 `file` 是**相对该 scope 的**路径，先在第一棵
-# 树解析，未命中再在第二棵解析；两棵同时命中 = 歧义 ⇒ FAIL。
-TEST_TREE_BASES = ("tests", "toolchain/tests")
+# 测试资产的三棵树（`m23-toolchain-001` / `m23-sim-001`）：顶层 `tests/` +
+# 工具链层 `toolchain/tests/` + 仿真器层 `sim/tests/`。索引条目的 `file` 是
+# **相对该 scope 的**路径，依次在三棵树解析；多棵同时命中 = 歧义 ⇒ FAIL。
+TEST_TREE_BASES = ("tests", "toolchain/tests", "sim/tests")
 SCOPES = ("inst", "arch", "unit", "tset")
 # Process-09：unit/tset 仍用 `platforms`；inst/arch 改用 per-case `profiles`
 # （`m20-testcases-057`，语义真源 = `contracts/exec-envs.yaml`，只读）。
@@ -665,7 +666,7 @@ def _check_entry(
                     + " 或 ".join(f"{b}/{rel}" for b in TEST_TREE_BASES))
             elif len(found) > 1:
                 errors.append(
-                    f"{where}: `file`=`{rel}` 在两棵测试树同时存在（歧义，注册项必须"
+                    f"{where}: `file`=`{rel}` 在多棵测试树同时存在（歧义，注册项必须"
                     f"唯一落点）: " + ", ".join(b for b, _ in found))
             else:
                 base_rel, target = found[0]
@@ -859,7 +860,7 @@ def audit(root: Path, registry: dict[str, str] | None = None) -> int:
           f"合法 scope 索引 {len(counts)}/{len(SCOPES)}")
     print("  条目计数（现场派生）: " + " / ".join(
         f"{s}={counts.get(s, 0)}" for s in SCOPES) + f" / total={total}")
-    print("  file 落点（两棵测试树，现场派生）: " + " / ".join(
+    print("  file 落点（三棵测试树，现场派生）: " + " / ".join(
         f"{b}={resolved.get(b, 0)}" for b in TEST_TREE_BASES))
 
     errors.extend(check_carrier_bijection(root, indexed_files))
@@ -961,9 +962,12 @@ def _write_tree(
     for scope, text in indexes.items():
         (root / TESTS_REL / f"{scope}.yaml").write_text(text, encoding="utf-8")
     for rel, text in (extra_files or {}).items():
-        # 以 `toolchain/tests/` 开头的键写到第二棵测试树（相对仓库根）。
-        path = (root / rel) if rel.startswith("toolchain/tests/") \
-            else (root / TESTS_REL / rel)
+        # 以 `toolchain/tests/` 或 `sim/tests/` 开头的键写到对应测试树
+        # （相对仓库根）；其余写到顶层 `tests/`。
+        if rel.startswith(("toolchain/tests/", "sim/tests/")):
+            path = root / rel
+        else:
+            path = root / TESTS_REL / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     _write_profile_lds(root)
@@ -1123,6 +1127,9 @@ def self_test() -> int:
             "unit/gem5/check_tiny_hmon.py", "unit/llvm/e2e/x.c")
         case("干净基线·file 落在 toolchain/tests", second, None,
              extra_files={"toolchain/tests/unit/llvm/e2e/x.c": "/* demo */\n"},
+             expect_rc=0)
+        case("干净基线·file 落在 sim/tests", second, None,
+             extra_files={"sim/tests/unit/llvm/e2e/x.c": "/* demo */\n"},
              expect_rc=0)
         case("注入·file 两棵测试树同时存在（歧义）", second, "歧义",
              extra_files={"toolchain/tests/unit/llvm/e2e/x.c": "/* demo */\n",

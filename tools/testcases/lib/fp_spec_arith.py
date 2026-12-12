@@ -3,7 +3,7 @@
 
 本模块是 **spec 精确算术**（`spec/SimRISC-07`），**不是测试判据**。测试判据一律是
 `.S` 内联期望（`tests/inst/07-floating-point/*.S`）。这里只提供「按 spec 精确算一个
-结果」的原语，供 `tools/gem5/b7_ref.py` 复用 bit 级编解码，并作为 B7 三实现互证
+结果」的原语，供 `sim/tools/gem5/b7_ref.py` 复用 bit 级编解码，并作为 B7 三实现互证
 （`b7_ref` 自身实现 / 本模块 / 本模块 `--selftest` 的 host-float 复算）中的一路。
 
 （溯源：原为 `TESTCASES-058t` 的独立探针 oracle；该探针已由 `m13-testcases-044` 退役，

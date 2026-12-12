@@ -306,8 +306,8 @@ make check-arch         # L3：与 check-arch-smoke 同一套检查（用户 202
 
 ## Tiny hmon 已迁出
 
-`arch-hmon-001` 与 `tests/arch/hmon/` 已迁到 `tests/unit/gem5/tiny_hmon/`
-（驱动 `tests/unit/gem5/check_tiny_hmon.py`；`m16-testcases-006`）。Tiny hmon 的
+`arch-hmon-001` 与 `tests/arch/hmon/` 已迁到 `sim/tests/unit/gem5/tiny_hmon/`
+（驱动 `sim/tests/unit/gem5/check_tiny_hmon.py`；`m16-testcases-006`）。Tiny hmon 的
 **QEMU 同契约探针** `tools/testcases/arch/min_rom_probe_integ007t.py` 仍保留在
 `ARCH_CFX_PROBES` 变量内，但该变量**不再被 `check-arch` 调用**——待 cfx4 迁移任务处理。
 

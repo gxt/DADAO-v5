@@ -2,7 +2,8 @@
 #
 # 字段（五必需 + 可选 `kind: asm|driver`）：
 #   id         unit-<module>-nnn（如 unit-llvm-001；四份索引内全局唯一）
-#   file       tests/unit/ 下的相对路径（必须存在；可为 `.py` 驱动）
+#   file       unit/ 下的相对路径（必须存在；可为 `.py` 驱动；`sim/tests/` 与
+#              `toolchain/tests/` 是本索引的另外两棵测试树）
 #   platforms  非空列表；unit: host | toolchain | system（system = gem5 裸机 FS）
 #   level      smoke | full（smoke = 由 L2 `check-unit` 覆盖；full = 不在 L2
 #              代表集——lit 全量档 MC-gen、M6 执行向量（手工）、gem5 FS 用例）

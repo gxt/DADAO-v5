@@ -50,7 +50,7 @@ if str(_REPO) not in sys.path:
 from kernel.tools.linux import config_pins                    # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig   # noqa: E402
 from kernel.tools.linux import paths as linux_paths          # noqa: E402
-from tools.qemu import k0_boot_probe as k0            # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0            # noqa: E402
 
 JOBS = os.environ.get("JOBS", "32")
 TIMEOUT_BUILD = int(os.environ.get("M18SE_BUILD_TIMEOUT", "600"))

@@ -3,7 +3,7 @@
 
 Both Vast platforms boot the same products: this image's ``vmlinux`` (the boot
 initramfs is embedded), the BootROM built from ``tests/ee-vast`` through the
-shared ``tools.qemu.k0_boot_probe`` builder, and ``sd.img`` attached to
+shared ``sim.tools.qemu.k0_boot_probe`` builder, and ``sd.img`` attached to
 ``cfx_blk`` (QEMU: ``-machine kaiwu-vast,...,blk-drive=blk0`` +
 ``-drive if=none,...``; gem5: ``configs/dadao/fs.py --sd-image``).
 
@@ -34,7 +34,7 @@ if str(_REPO) not in sys.path:
 
 from tools.infra import paths as install_paths  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
-from tools.qemu import k0_boot_probe as k0  # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0  # noqa: E402
 
 #: The semihosting console: host stdio, exactly like `boot_busybox.py`.
 CONSOLE_ARGS = ["-display", "none", "-serial", "none",

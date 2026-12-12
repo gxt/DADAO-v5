@@ -4,7 +4,7 @@
 本模块是 **spec 精确算术**（`spec/SimRISC-07 `），**不是测试判据**。测试判据一律
 是 `.S` 内联期望（`tests/inst/07-floating-point/ft{min,max}_orrr_rf.S`、
 `fo{min,max}_orrr_rf.S`）。本模块只按 spec 精确算一个结果，并在 `--selftest` 里用
-host float 独立复算；`tools/gem5/b7_ref.py` 拿它做三实现互证中的一路。
+host float 独立复算；`sim/tools/gem5/b7_ref.py` 拿它做三实现互证中的一路。
 
 （溯源：原为 `TESTCASES-059t` 的独立探针 oracle；该探针已由 `m13-testcases-044`
 退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）

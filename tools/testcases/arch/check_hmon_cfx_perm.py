@@ -11,7 +11,7 @@ from silently disappearing again:
   1. **source**: exactly one `OPEN_SUPV_REGS cfx_blk` inside the
      `.if OPEN_SUPV_ALL` block, after `cfx_time` and before `cfx_power`;
   2. **final firmware**: build the K0/K6 BootROM through the shared builder
-     (`tools/qemu/k0_boot_probe.py::build_firmware`), export the hmon flat
+     (`sim/tools/qemu/k0_boot_probe.py::build_firmware`), export the hmon flat
      segment and assert its disassembly carries the `cfx_blk` references the
      `OPEN_SUPV_REGS` macro expands to (macro body, live-derived);
   3. **negative variant**: the same build with `--hmon-defsym OPEN_SUPV_ALL=0`
@@ -37,7 +37,7 @@ import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
-for _sub in (("tools", "qemu"), ("tools", "infra"), ("tools", "testcases", "lib")):
+for _sub in (("sim", "tools", "qemu"), ("tools", "infra"), ("tools", "testcases", "lib")):
     _p = _REPO.joinpath(*_sub)
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))

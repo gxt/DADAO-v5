@@ -85,7 +85,7 @@ from kernel.tests.unit.linux import k5_pagesz_probe as k5pagesz      # noqa: E40
 from kernel.tests.unit.linux import k5_syscall_probe as k5sys        # noqa: E402
 from kernel.tools.linux import config_pins as pins                   # noqa: E402
 from kernel.tools.linux import paths as linux_paths                  # noqa: E402
-from tools.qemu import k0_boot_probe as k0                    # noqa: E402  (firmware, qemu)
+from sim.tools.qemu import k0_boot_probe as k0                    # noqa: E402  (firmware, qemu)
 
 TIMEOUT_QEMU = int(os.environ.get("K5G_QEMU_TIMEOUT", "300"))
 JOBS = os.environ.get("JOBS", "32")

@@ -11,7 +11,7 @@ Image (all paths from ``kernel/tools/linux/paths.py`` — never a literal host p
   * busybox   ``userland/busybox/build.py``  product under the Linux build root
   * initramfs ``make_initramfs.py``     ``initramfs/initramfs.cpio`` (+``/init``)
   * kernel    ``make_defconfig.py``     K6 slice then ``make_vmlinux.py``
-  * firmware  ``tools.qemu.k0_boot_probe`` (``load_contract`` + ``build_firmware``)
+  * firmware  ``sim.tools.qemu.k0_boot_probe`` (``load_contract`` + ``build_firmware``)
 
 The K6 slice is the one ``check_k6.py`` builds: every ``CONFIG_DADAO_*`` symbol
 of ``arch/dadao/Kconfig.debug`` off (ints ``0``), ``CONFIG_DADAO_K6_SHELL=y``,
@@ -56,7 +56,7 @@ from kernel.tools.linux import config_pins as pins              # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig      # noqa: E402
 from userland.images.minifs import make_initramfs as initramfs      # noqa: E402
 from kernel.tools.linux import paths as linux_paths             # noqa: E402
-from tools.qemu import k0_boot_probe as k0               # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0               # noqa: E402
 from tools.testcases import rss_guard                    # noqa: E402
 
 SOURCE = linux_paths.linux_source_dir()

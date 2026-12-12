@@ -57,7 +57,7 @@ from kernel.tools.linux.suite import make_image              # noqa: E402
 from kernel.tools.linux.suite import suite_cases             # noqa: E402
 from kernel.tools.linux.suite import suite_checks            # noqa: E402
 from kernel.tools.linux.suite import suite_paths             # noqa: E402
-from tools.qemu import k0_boot_probe as k0           # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0           # noqa: E402
 from tools.testcases import rss_guard                # noqa: E402
 
 JOBS = os.environ.get("JOBS", "32")

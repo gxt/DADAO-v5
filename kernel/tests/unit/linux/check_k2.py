@@ -80,7 +80,7 @@ from kernel.tests.unit.linux import k1_boot_probe as k1boot     # noqa: E402  (s
 from kernel.tests.unit.linux import k2_trap_probe as k2trap     # noqa: E402  (§7.1 parsers)
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402  (config slice)
 from kernel.tools.linux import paths as linux_paths        # noqa: E402
-from tools.qemu import k0_boot_probe as k0          # noqa: E402  (contract, ROM)
+from sim.tools.qemu import k0_boot_probe as k0          # noqa: E402  (contract, ROM)
 
 PROFILE = k1gate.PROFILE
 

@@ -645,7 +645,7 @@ def build_report(tracks, attributions, cross_rows, source_paths, errors):
         report["new_findings"].append(dict(
             title="gem5 SE loader rejects a byte-aligned .bss sub-segment",
             owner="implementation",
-            scope="components/gem5 (`src/arch/dadao/process.cc` PT_LOAD "
+            scope="sim/gem5 (`src/arch/dadao/process.cc` PT_LOAD "
                   "walk: `(seg.base & 3) != 0`)",
             cases=sorted(f"{e['mode']}:{e['suite']}:{e['case']}"
                          for e in align),

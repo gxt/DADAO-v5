@@ -243,7 +243,7 @@ QEMU 实跑 3/3 通过。文件名**不是** opcode id ⇒ 在 `check_tests_inde
 |---|---|
 | `check-inst`（L3，Vast 全量 + Tiny 子集） | **删除**。Vast 的 ISA 级执行覆盖**明确放弃**（用户裁定）；Vast 的 ISA 语义由 `spec/` + M13 三平台差分矩阵承担 |
 | `check-inst-smoke`（L2，YAML 代表集） | **删除**（与 `check-inst` 同语料；`.S` 全量已由 L2 `check-inst-asm` 覆盖） |
-| `tools/qemu/semantics_gate.py` | YAML 执行模式**退役**（不带 `--form-check` 调用 ⇒ rc=2 显式失败）；只保留 `--form-check`（L1 `check-qemu-forms`） |
+| `sim/tools/qemu/semantics_gate.py` | YAML 执行模式**退役**（不带 `--form-check` 调用 ⇒ rc=2 显式失败）；只保留 `--form-check`（L1 `check-qemu-forms`） |
 | `validate_vectors` | 只留 `.S` 分支（载体结构 + inventory 同步 + 覆盖率声明）；YAML 逐 case 校验删除 |
 | **两条 br 守卫** | **直接退役**（用户裁定）：`expected_pc` 必须存在、`br.*` 必须 taken+not-taken 双路径。**改由执行证据承担**：`.S` 的 `__LAND_IP` 查目标 IP（现场 **71** 处 / 16 个载体 ≫ 原 YAML **34** 条 non-null `expected_pc`）+ 三平台跑批 |
 | 6 个 YAML 生成器 | **删除**（唯一产物已删）⇒ `check-generator-sync`（L2）与 `check-rev-vectors`（L1）两个目标同步退役 |

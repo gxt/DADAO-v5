@@ -475,11 +475,11 @@ PREBUILD_COMPONENTS = (
                    f"{PRIVATE}/build/qemu/qemu-dadao"]},
     {"name": "gem5", "kind": "component", "private": True,
      "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
-             "python3 tools/gem5/build_gem5.py --source "
+             "python3 sim/tools/gem5/build_gem5.py --source "
              + PRIVATE + "/source/gem5 --build " + PRIVATE
              + "/build/gem5 --jobs 32"),
      "cmd_fast": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
-                  "python3 tools/gem5/build_gem5.py --source "
+                  "python3 sim/tools/gem5/build_gem5.py --source "
                   + PRIVATE + "/source/gem5 --build " + PRIVATE
                   + "/build/gem5 --jobs 32 --variant fast"),
      "artifacts": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.opt"],

@@ -296,7 +296,7 @@ bash tools/testcases/parity/engine_parity_run.sh                 # A–F
 `raw_status`（引擎真实状态）供审计：
 
 - `KNOWN_GEM5_BLOCKED`：**gem5 侧缺陷**登记表（QEMU 通过、gem5 不通过；修复属
-  `components/gem5`）。现为**空表**（既有 semihosting 缺陷已由 `GEM5-018t` 全数
+  `sim/gem5`）。现为**空表**（既有 semihosting 缺陷已由 `GEM5-018t` 全数
   修复）；后续若发现 gem5 侧缺陷仍登记于此，逐条记 `BLOCKED` + 「另立 gem5
   任务」，`raw_status` 保留；若某条后来变成 PASS，判据会报 stale（必须删登记）。
 

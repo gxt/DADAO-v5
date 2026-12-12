@@ -54,7 +54,7 @@ from kernel.tools.linux import config_pins                          # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig          # noqa: E402
 from kernel.tools.linux import make_vmlinux as make_vmlinux         # noqa: E402
 from kernel.tools.linux import paths as linux_paths                 # noqa: E402
-from tools.qemu import k0_boot_probe as k0                   # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("M45_TMP")
                 or os.environ.get("DADAO_TMP")

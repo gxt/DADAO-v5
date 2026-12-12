@@ -18,7 +18,7 @@
 @@   rd30        self-check failure mask (bit n-1 = check n failed; 0 = pass)
 @@
 @@ Self-check: every expectation is a --defsym value derived by
-@@ tools/qemu/k0_boot_probe.py from contracts/linux-boot.yaml plus the actual
+@@ sim/tools/qemu/k0_boot_probe.py from contracts/linux-boot.yaml plus the actual
 @@ image size, so the guest oracle never restates the implementation.
 @@ Exit: semihosting SYS_EXIT (service 0x18, block in RAM).  Code 0 = all
 @@ checks pass; 0xD0 | n = the first failing check (n as in README.md; for

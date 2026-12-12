@@ -3,7 +3,7 @@
 
 - **生成时间**：2026-11-13（本地 `Asia/Shanghai`）
 - **口径依据**：用户 2026-11-12 裁定「浮点差分一律以 IEEE 754-2019 裁决；`SimRISC` 与各模拟器须据此修订」（`.tao/knowledge/MEMORY.md`「DADAO 反套用清单」末条）
-- **数据来源**：`contracts/fp_semantics.yaml`（`scope: fp`，现场统计 66 条）、`spec/SimRISC-07` 附录 A（现场解析 52 行）、三实现已应用补丁树（chipyard `WumingFP.scala`、QEMU `trans_fp.c.inc`/`helper.c`、gem5 `fp_soft.cc`/`b7.cc`）、gem5 B7 探针（`tools/gem5/check_b7.py --vectors`）
+- **数据来源**：`contracts/fp_semantics.yaml`（`scope: fp`，现场统计 66 条）、`spec/SimRISC-07` 附录 A（现场解析 52 行）、三实现已应用补丁树（chipyard `WumingFP.scala`、QEMU `trans_fp.c.inc`/`helper.c`、gem5 `fp_soft.cc`/`b7.cc`）、gem5 B7 探针（`sim/tools/gem5/check_b7.py --vectors`）
 - **机器指纹**：主控机 AMD EPYC 7773X；chipyard 补丁集 = `m12-chipyard-027` 后、QEMU = `m13-qemu-008` 后、gem5 = `m13-gem5-009` 后
 - **复现**：`python3 tools/spec/check_fp_ieee_audit.py [--raw <运行期路径>]`；一键证据 = 运行期证据脚本（`run.sh`，含注入反例自检）
 - **证据强度**：gem5 = 运行期实测（探针逐例打印 FCSR/结果）；QEMU / chipyard = 静态读码（无 FP 三平台运行时差分：`m13-integ-002` 暂未进行）
@@ -51,12 +51,12 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 ### 文档级发现（F1–F3，不改语义）
 
 - **F1**：`spec/SimRISC-07「合法性」`（比较族）与 `contract-fp「compare」` 缺 `NV` 条款（与 D1 同源，随 D1 一并补）。
-- **F2**：`contracts/fp_semantics.yaml` 注释写 `cs_rf（5）`，实际 3 条（`cs.n/z/p_rrrr_rf`）；`components/qemu/.../trans_fp.c.inc.patch` 头注释写「60 scope:fp」与「cs_rf (5): cs.n/z/p/eq/ne」，实际 66 / 3。计数注释漂移，随相关任务顺手修。
+- **F2**：`contracts/fp_semantics.yaml` 注释写 `cs_rf（5）`，实际 3 条（`cs.n/z/p_rrrr_rf`）；`sim/qemu/.../trans_fp.c.inc.patch` 头注释写「60 scope:fp」与「cs_rf (5): cs.n/z/p/eq/ne」，实际 66 / 3。计数注释漂移，随相关任务顺手修。
 - **F3**：`WumingFP.scala` 的 `WumingFpScale` 注释把 scaleB 记为「IEEE 754-2019 的推荐函数表」，实为 **scaleB 条款**（IEEE 9.2 是推荐函数表，`rootn` 在那里）。
 
 ## 3. 行为模式（表 A/B 的「行为」列引用）
 
-> 三引擎的族级实现位置：chipyard `components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala.patch`；QEMU `components/qemu/patches/target/dadao/insn_trans/trans_fp.c.inc.patch` + `.../helper.c.patch`；gem5 `components/gem5/patches/src/arch/dadao/exec/{fp_soft.cc,b7.cc}.patch`。
+> 三引擎的族级实现位置：chipyard `components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala.patch`；QEMU `sim/qemu/patches/target/dadao/insn_trans/trans_fp.c.inc.patch` + `.../helper.c.patch`；gem5 `sim/gem5/patches/src/arch/dadao/exec/{fp_soft.cc,b7.cc}.patch`。
 
 | 模式 | 语义与三实现现状 |
 | --- | --- |

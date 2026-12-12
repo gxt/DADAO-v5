@@ -4,13 +4,9 @@ recursive = false
 
 subdirs = [
     "chipyard",
-    "gem5",
-    "qemu",
 ]
 
 [subdir_owners]
 chipyard = "chipyard"
-gem5 = "gem5"
-qemu = "qemu"
 
 [files.".gitkeep"]

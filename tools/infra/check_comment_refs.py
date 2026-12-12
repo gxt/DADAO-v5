@@ -9,8 +9,9 @@ Why (m20-infra-022, user 2026-12-02):
   stable anchor instead.
 
 Scope / exemptions:
-  The scan surface is fixed to ``components/``, ``kernel/``, ``tests/``,
-  ``tools/`` and ``docs/``.  Normative sources (``spec/``, ``contracts/``, ``idl/``,
+  The scan surface is fixed to ``components/``, ``sim/``, ``kernel/``,
+  ``tests/``, ``tools/``, ``docs/`` and ``toolchain/``.  Normative sources
+  (``spec/``, ``contracts/``, ``idl/``,
   ``.tao/contracts/``), decisions (``.tao/adr/``), task books
   (``.tao/tasks/``) and any ``archive/`` directory are not in that surface (or
   are skipped as history), so no exemption table is needed for them.
@@ -18,7 +19,7 @@ Scope / exemptions:
   Generated / generator-input docs are exempt as well: a ``docs/`` file whose
   first five lines carry the ``现场生成，勿手改`` marker, or that is listed in
   ``EXEMPT_DOCS`` (the cycle model is parsed by
-  ``tools/gem5/gen_wuming_cycles.py``: any edit invalidates
+  ``sim/tools/gem5/gen_wuming_cycles.py``: any edit invalidates
   ``contracts/wuming-cycles.yaml`` and the generated C++).  Such docs must be
   changed through their generator, never by hand; they are generated data and
   are outside phase B's hand-edit scope.
@@ -53,10 +54,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# 目录归位后的扫描面：内核层（m23-kernel-001）与工具链层（m23-toolchain-001）
-# 各自从 components/tests/tools 迁出，扫描面必须跟着走，否则同一批文件悄悄离开
-# 门控（静默缩小扫描面）。
-SCAN_ROOTS = ("components", "kernel", "tests", "tools", "docs", "toolchain")
+# 目录归位后的扫描面：仿真器层（QEMU/gem5，`m23-sim-001`）、内核层
+# （`m23-kernel-001`）与工具链层（`m23-toolchain-001`）各自从
+# components/tests/tools 迁出，扫描面必须跟着走，否则同一批文件悄悄离开门控
+# （静默缩小扫描面）。
+SCAN_ROOTS = ("components", "sim", "kernel", "tests", "tools", "docs", "toolchain")
 
 # Any directory component named this is exempt (archives are history).
 EXEMPT_SEGMENTS = ("archive",)
@@ -86,7 +88,7 @@ NORMATIVE_ROOTS = ("spec", ".tao/contracts", "contracts", "idl", ".tao/adr", ".t
 
 # Generated/machine data kept as-is (phase B never hand-edits these).
 GENERATED_PREFIXES = ("tests/data/",)
-GENERATED_FILES = ("components/gem5/decode-assertions.tsv",)
+GENERATED_FILES = ("sim/gem5/decode-assertions.tsv",)
 # Machine inputs kept verbatim (not comments; e.g. the toolchain matrix's
 # workaround text carries a spec reference for humans, but is data).
 MACHINE_FILES = ("kernel/tools/linux/toolchain_matrix.json",)
@@ -344,6 +346,8 @@ def self_test() -> int:
         _write(root, "tests/b.S", f"# {SIGN}2.2\n")
         _write(root, "tools/c.py", "# no numeric ref here\n")
         _write(root, "toolchain/e.py", "# toolchain tree, no numeric ref\n")
+        _write(root, "sim/gem5/z.py", "# simulator tree, no numeric ref\n")
+        _write(root, "kernel/k.py", "# kernel tree, no numeric ref\n")
         _write(root, "docs/d.md", f"see {SIGN}3\n")
         # The next two trees are outside the fixed scan surface (not evidence);
         # docs/archive exercises the archive-segment exemption.
@@ -372,6 +376,11 @@ def self_test() -> int:
         _write(root, "toolchain/g.py", f"# see {SIGN}7.2\n")
         ok &= _one(root, 1)
         _write(root, "toolchain/g.py", "# title only\n")
+        ok &= _one(root, 0)
+        print(f"self-test: sim/ is inside the scan surface (inject {SIGN}7.3 -> 1)")
+        _write(root, "sim/gem5/h.py", f"# see {SIGN}7.3\n")
+        ok &= _one(root, 1)
+        _write(root, "sim/gem5/h.py", "# title only\n")
         ok &= _one(root, 0)
         print(f"self-test: re-inject {SIGN}5.4 -> FAIL (1)")
         _write(root, "components/a.py", f"# see {SIGN}5.4 again\n")

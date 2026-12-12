@@ -12,10 +12,10 @@
   ③ 每条条目**紧接着**一条**缩进行**（摘要，形如 `  - 摘要：`）；
   ④ 存在 `^## M\\d+` 节、且**节序严格递增**（至少 1 节）；
   ⑤ **覆盖扫描面**（现场 glob 派生）：`components/*/changelog.md` +
-     `kernel/*/changelog.md` + `userland/*/changelog.md` +
-     `tests/tset/*/changelog.md` + `toolchain/*/changelog.md` +
-     `toolchain/tests/tset/*/changelog.md`
-     （工具链层两层，`m23-toolchain-001`）；命中文件集为空 ⇒
+     `sim/*/changelog.md` + `kernel/*/changelog.md` +
+     `userland/*/changelog.md` + `tests/tset/*/changelog.md` +
+     `toolchain/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`
+     （仿真器层 `sim/`，`m23-sim-001`；工具链层两层，`m23-toolchain-001`）；命中文件集为空 ⇒
      **vacuous FAIL**；且**带补丁集的 tset 套件**（`tests/tset/<suite>/series`
      或 `toolchain/tests/tset/<suite>/series` 存在）必须有 `<suite>/changelog.md`
      （删掉即 FAIL，防「扫描面缩小 ⇒ 静默变绿」）。
@@ -41,12 +41,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TMP_BASE = Path("/tmp/opencode/check-component-changelog")
 
-# 扫描面（五处）：组件 changelog 在 components/ 下；镜像层自有组件（busybox、
-# Buildroot，ADR-0071 D2/D3）的 changelog 随补丁树落在 userland/ 下；测试集补丁集
-# 的 changelog 随套件落在 tests/tset/ 下（`INFRA-125t` 起）；工具链层
-# （llvm-project/musl/picolibc）随 `m23-toolchain-001` 迁到 toolchain/，其测试集
-# 补丁集再下一层（`toolchain/tests/tset/<suite>/`）。
-SURFACES = ("components", "kernel", "userland", "tests/tset", "toolchain",
+# 扫描面（六处）：组件 changelog 在 components/ 下；仿真器层（QEMU/gem5）随
+# `m23-sim-001` 迁到 sim/；镜像层自有组件（busybox、Buildroot，ADR-0071 D2/D3）
+# 的 changelog 随补丁树落在 userland/ 下；测试集补丁集的 changelog 随套件落在
+# tests/tset/ 下（`INFRA-125t` 起）；工具链层（llvm-project/musl/picolibc）随
+# `m23-toolchain-001` 迁到 toolchain/，其测试集补丁集再下一层。
+SURFACES = ("components", "sim", "kernel", "userland", "tests/tset", "toolchain",
             "toolchain/tests/tset")
 # 带补丁集（`series` 标记）的测试集根：两处（tests/ 与 toolchain/ 各一）。
 PATCHSET_SUITE_ROOTS = ("tests/tset", "toolchain/tests/tset")
@@ -132,7 +132,7 @@ def check_tree(root: Path) -> tuple[bool, list[str]]:
     else:
         lines.append(
             f"  [PASS] ⑤ 覆盖检查: {len(files)} 个 changelog.md"
-            "（components/* + userland/* + tests/tset/* + toolchain/* + "
+            "（components/* + sim/* + userland/* + tests/tset/* + toolchain/* + "
             "toolchain/tests/tset/*，现场 glob 派生）"
         )
     total = 0
@@ -185,6 +185,7 @@ def self_test() -> int:
     ts_rel = "tests/tset/embench/changelog.md"
     tc_rel = "toolchain/tests/tset/libc-test/changelog.md"
     ul_rel = "userland/busybox/changelog.md"
+    sim_rel = "sim/qemu/changelog.md"
     rc_all = 0
 
     ok, out = check_tree(tmp)
@@ -257,6 +258,8 @@ def self_test() -> int:
                inj_sep, rel_path=ts_rel)
     run_inject("①c userland changelog 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行",
                inj_sep, rel_path=ul_rel)
+    run_inject("①e sim changelog 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行",
+               inj_sep, rel_path=sim_rel)
     run_inject("①d toolchain/tests/tset changelog 插表格分隔行 ⇒ ① FAIL",
                "① 无表格分隔行", inj_sep, rel_path=tc_rel)
     run_inject("⑤ 扫描面为空（空树）⇒ ⑤ vacuous FAIL", "⑤ 覆盖检查", None, root=empty)

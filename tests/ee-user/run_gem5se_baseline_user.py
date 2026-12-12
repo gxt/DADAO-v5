@@ -149,7 +149,7 @@ def component_lock_commit(name: str):
     return None
 
 
-def series_patches(path="components/gem5/series"):
+def series_patches(path="sim/gem5/series"):
     try:
         with open(os.path.join(REPO_ROOT, path)) as fh:
             return sum(1 for line in fh if line.strip()
@@ -656,7 +656,7 @@ def markdown(summary):
     out()
     build = summary.get("build") or {}
     out(f"- gem5 组件锁定 commit：`{build.get('component_lock_commit')}`")
-    out(f"- 分支补丁集：`components/gem5/series` {build.get('series_patches')} 条")
+    out(f"- 分支补丁集：`sim/gem5/series` {build.get('series_patches')} 条")
     out(f"- 快照引擎：gem5 `{build.get('gem5_version')}`，编译于 "
         f"`{build.get('gem5_compiled')}`（banner 取自运行期 sim 日志）")
     if build.get("gem5_opt_sha256"):

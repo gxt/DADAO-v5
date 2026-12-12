@@ -2,7 +2,7 @@
 
 # M17 — wuming 时序：chipyard 实测 vs gem5 模型
 
-> 本文件由 `tools/gem5/compare_chipyard.py report` 生成，**禁手改**：表里每个数字
+> 本文件由 `sim/tools/gem5/compare_chipyard.py report` 生成，**禁手改**：表里每个数字
 > 都来自同一次运行的两个引擎原始输出，改数据就重跑。
 
 - 生成时间：2026-11-15 02:36:15（UTC）；ELF 优化级 `-O2`，同一文件双跑
@@ -182,7 +182,7 @@
 ## 6. 复现
 
 ```
-python3 tools/gem5/compare_chipyard.py all \
+python3 sim/tools/gem5/compare_chipyard.py all \
     --only ud,aha-mont64,depthconv --opt O2 \
     --work-dir <运行期目录> --jobs 3 --max-cycles 60000000 \
     --md docs/TestReports/M17-wuming-timing.md

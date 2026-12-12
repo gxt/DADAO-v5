@@ -100,7 +100,7 @@
 - **状态目录覆盖（`DADAO_WRITER_STATE_DIR` / `--state-dir`）不得静默**：该钩子（门控自测必须）会把 registry 指向别处、从而使读方护栏可能失效 ⇒ **生效即告警**：stderr 打 `WARNING: writer-state-dir overridden via …; the writer registry (and therefore the read guard) may be bypassed`，并追加到 `<state>/state-dir-override.log`（时间/pid/来源/argv/cwd）。只用于自测/诊断，不得用于验收/证据运行。
 - **基线 md5 须在干净树取**（`ISS-451`）：QEMU `scripts/qemu-version.sh` 用 `git describe --dirty`，源树脏时版本串带 `-dirty`，同一源码重编得到不同二进制 md5 ⇒ 以 md5 作基线/还原证据前必须确认源树干净，否则会出现假差异。
 - **与 `gate.lock` 的关系**：**不改变**其语义（嵌套放行、等待上界、rc 75/69 均不变）；写者登记**叠加在锁内**，读方护栏独立于锁（直接调用的跑批入口不取锁）。
-- **覆盖边界**：读方护栏覆盖已接线的跑批/证据入口（`tools/testcases/**` 的 suite/probe 驱动与 `picolibc_tests.py`、`tests/unit/gem5/check_tiny_hmon`、`tools/qemu/{k0_boot_probe,user_mode_smoke}`（`semantics_gate` 自 `m20-chipyard-018` 起只做 `--form-check` 静态读，已不在清单）、`l3_run`/`longrace`）；**逐任务一次性探针**（`tools/testcases/arch/min_rom_probe_*.py`）与 **lit 本身**（`check-lit`/`check-lit-full` 的 RUN 行直接调 `llvm-mc`/`qemu-system-dadao`）**未接线** —— 前者靠任务书 md5 断言，后者是门控目标、由 `gate.lock` 串行化（直接手工跑 lit 时不在保护范围内）。新增跑批入口须接线并登记进 `READER_ENTRIES`（`S1` 会红）。
+- **覆盖边界**：读方护栏覆盖已接线的跑批/证据入口（`tools/testcases/**` 的 suite/probe 驱动与 `picolibc_tests.py`、`sim/tests/unit/gem5/check_tiny_hmon`、`sim/tools/qemu/{k0_boot_probe,user_mode_smoke}`（`semantics_gate` 自 `m20-chipyard-018` 起只做 `--form-check` 静态读，已不在清单）、`l3_run`/`longrace`）；**逐任务一次性探针**（`tools/testcases/arch/min_rom_probe_*.py`）与 **lit 本身**（`check-lit`/`check-lit-full` 的 RUN 行直接调 `llvm-mc`/`qemu-system-dadao`）**未接线** —— 前者靠任务书 md5 断言，后者是门控目标、由 `gate.lock` 串行化（直接手工跑 lit 时不在保护范围内）。新增跑批入口须接线并登记进 `READER_ENTRIES`（`S1` 会红）。
 - **门控（L1）**：`make check-writer-guards`（`tools/infra/check_writer_guards.py`）在临时树里用 stub 二进制跑四类真实验（写者活跃 ⇒ **真实**跑批入口拒绝且不执行二进制；跑批中替换 ⇒ FAIL；stale 可清理且不拦读方；正常路径/嵌套不误伤），外加接线断言（读入口仍调 guard；`WRITER_TARGET_COMPONENTS` 覆盖所有 `build-*`/`install-*` 门控目标且组件名真实存在；`make` 真把写者目标展开成 `writer_guard.py run`；linux 构建树入口自登记且组件从 build root 派生（S5）；`run` 路径按实际 build root 收窄 `linux`（S6）；本目标在 L1 里）。归 **L1**（不跑被测语义、只读静态 + stub 自测，秒级；「新检查进哪一层的归属规则」判据 1）。
 
 ### 2.2 跑批进度可见性（用户 2026-11-15）
@@ -299,7 +299,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 
 | 门控 | 层级 | 扫描面 | 防新增 | 防修改 | 判据出处 | 缺口 |
 |---|---|---|---|---|---|---|
-| `check-wuming-cycles` | 按需（独立，不入 L1） | `docs/core-wuming-cycle-model.md` + `contracts/wuming-cycles.yaml` + gem5 源 `wuming_cycles.{hh,cc}` | 覆盖（264 id 全覆盖） | 逐字节（重新解析比对） | `tools/gem5/gen_wuming_cycles.py:22-24` | 不入 L1，仅按需；周期文档非只读锁 |
+| `check-wuming-cycles` | 按需（独立，不入 L1） | `docs/core-wuming-cycle-model.md` + `contracts/wuming-cycles.yaml` + gem5 源 `wuming_cycles.{hh,cc}` | 覆盖（264 id 全覆盖） | 逐字节（重新解析比对） | `sim/tools/gem5/gen_wuming_cycles.py:22-24` | 不入 L1，仅按需；周期文档非只读锁 |
 | `check-linux-toolchain` | L1 | `kernel/tools/linux/toolchain_matrix.json` + 能力探针 | 覆盖（矩阵行集合==覆盖表） | 一致性（declared==measured==实测） | `kernel/tests/unit/linux/check_toolchain.py`（矩阵行集合断言） | 无白名单 |
 | `check-linux-boot-contract` | L1 | `spec/Kaiwu「`Kaiwu-Vast` 内核装载与启动 ABI」` ↔ `contract-linux-boot` ↔ `contracts/linux-boot.yaml` | — | 一致性（三方逐字段） | `kernel/tests/unit/linux/check_boot_contract.py` | 无 |
 | `check-config-pins` | L1 | `kernel/linux/patches/arch/dadao/Kconfig.debug.patch` + `kernel/tools/linux/*.py` | 覆盖（每个切片脚本的 `CONFIG_PINS` 键集合 == Kconfig 全集；调 `apply_config_lines` 的脚本必须有该字典） | 一致性（键集合 / int 的 `depends on` 可见性 / `IMAGE_CONFIG`·`IMAGE_ON` 期望表 == 钉子 / 无写死切片） | `kernel/tests/unit/linux/check_config_pins.py`（`run_checks`/`audit_scripts`） | 只扫 `kernel/tools/linux/`；不核内核侧 Kconfig 语义、不跑构建 |
@@ -331,7 +331,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-idl` | L2 | `idl/data/idl_exec_cases.toml` 主清单镜像 + `tests/inst/**` 现场派生集 | —（主清单须 == 现场派生 − `07-floating-point` − `pending`） | 一致性（IDL/QEMU 签名槽流逐槽 + 退出码；每方再对 `tests/data/inst-signature/expected.tsv` 逐槽） | `idl/tools/idl_four_way.py` | 默认两方（`--platforms qemu`）；全四方是 longrace 成员 `check-idl-full` |
 | `check-idl-full` | **longrace**（`longrace` 成员；**不入** L1/L2/L3） | 同 `check-idl` 的主清单 + 现场派生集 | —（同 `check-idl`；缺主清单/派生不一致 ⇒ rc=2） | 一致性（IDL/QEMU/gem5/chipyard 四方签名槽流逐槽 + 退出码；每方再对 `expected.tsv` 逐槽） | `idl/tools/idl_four_way.py --platforms qemu,gem5,chipyard` | 缺任一引擎/固件 ⇒ rc=2（不静默跳过）；只读产物 ⇒ 不在 `GATE_LOCKED_TARGETS`；源 = `m17-idl-014` |
 | `check-contracts-dir` | L1 | `.tao/contracts/` + `contracts/` 顶层 | 白名单（glob + 显式名） | — | `tools/infra/check_contracts_dir.py:41-50` | **子目录不限** |
-| `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `tools/qemu/check_syscall_abi.py:6-40` | 无 |
+| `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `sim/tools/qemu/check_syscall_abi.py:6-40` | 无 |
 | `check-musl-freshness` | L1 | musl 构建树 + 安装根 | — | sha256 锁 + 戳记（源/toolchain/builtins） | `toolchain/tools/infra/check_musl_freshness.py:16-36,160` | 无 |
 | `check-builtins-freshness` | L1 | compiler-rt 归档三副本 + sidecar | — | sha256 锁 + 逐成员 `.c.o` | `tools/infra/check_builtins_freshness.py:27-48` | 无 |
 | `check-install-tools` | 按需（install-host 收尾） | 安装根 `HOST_LLVM_TOOLS` + symlinks | — | sha256（`--sha`，默认 size+version） | `tools/infra/check_install_tools.py:21-43` | 默认只比 size，`--sha` 按需 |
@@ -363,8 +363,8 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-case-ledger` | L1 | `tests/case-ledger.tsv` | —（删除哨兵） | 逐字节（身份清单） | `tools/infra/check_case_ledger.py:13-27,137-165` | 无 |
 | `check-tests-index` | L1 | `tests/*.yaml` + 载体 | 白名单（scope 合法 / 载体↔索引双向 / YAML 残留禁止 / 非 id 逐文件登记） | — | `tools/testcases/check_tests_index.py:7-35,421-494` | 无 |
 | `check-inst-macro-scope` | L1 | `tests/inst/**` | 白名单（宏三层作用域 / 死宏 0） | — | `tools/testcases/check_inst_macro_scope.py:7-38` | 无 |
-| `check-decodetree-repro` | L1 | `Makefile` build-qemu recipe + decodetree 两 seed | — | 一致性（PYTHONHASHSEED 可复现） | `tools/qemu/check_decodetree_repro.py:2-19` | 无 |
-| `check-qemu-forms` | L1 | `components/qemu/patches` `helper.c.patch` | — | 一致性（符号 0 命中哨兵） | `tools/qemu/semantics_gate.py:28-34` | 无 |
+| `check-decodetree-repro` | L1 | `Makefile` build-qemu recipe + decodetree 两 seed | — | 一致性（PYTHONHASHSEED 可复现） | `sim/tools/qemu/check_decodetree_repro.py:2-19` | 无 |
+| `check-qemu-forms` | L1 | `sim/qemu/patches` `helper.c.patch` | — | 一致性（符号 0 命中哨兵） | `sim/tools/qemu/semantics_gate.py:28-34` | 无 |
 | `check-scope` | L1 | `opcodes.yaml` scope 分区 | — | 一致性（分区不变量） | `tools/spec/check_scope.py:6-19` | 无 |
 | `check-rule-refs` | L1 | `opcodes.yaml` ↔ `legality_rules.yaml` | — | 一致性（双向 + 豁免文件） | `tools/spec/check_rule_refs.py:4-17` | 无 |
 | `check-opcodes-repro` | L1 | `contracts/opcodes.yaml` ↔ `tools/spec/generate_opcodes.py` 现场渲染 | — | 逐字节（重生成比对；`opcodes.yaml` 单一写者 = 生成器） | `tools/spec/generate_opcodes.py:1021-1058`（`render`/`main --check`） | 只防 yaml 手改/漏重跑，不判表本身的语义正确性（那由 `validate-encoding`/`check-fp-contract` 等承担） |

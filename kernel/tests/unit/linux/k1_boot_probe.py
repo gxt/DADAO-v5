@@ -78,7 +78,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from kernel.tools.linux import paths as _paths     # noqa: E402
-from tools.qemu import k0_boot_probe as k0  # noqa: E402
+from sim.tools.qemu import k0_boot_probe as k0  # noqa: E402
 
 TIMEOUT = int(os.environ.get("K1_BOOT_TIMEOUT", "120"))
 

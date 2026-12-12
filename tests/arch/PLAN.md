@@ -112,9 +112,9 @@ python3 tests/arch/run_arch.py \
 | `tools/testcases/arch/min_rom_probe_integ048t.py` | `tests/arch/hmon/` | cg_reg_deleg |
 | `tools/testcases/arch/min_rom_probe_integ049t.py` | `tests/arch/power/` | cg7 空间描述 |
 | `tools/testcases/arch/run_m5_e2e.py` + `tests/arch/umon/*` | `tests/arch/run_arch.py --cfx 0` | 向量执行并入统一驱动 |
-| `tools/testcases/arch/min_rom_probe_integ007t.py` | `tests/unit/gem5/` | Tiny hmon，随「Tiny hmon 迁出 arch」迁出 |
-| `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
-| `tools/gem5/check_tiny_hmon.py` | `tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
+| `tools/testcases/arch/min_rom_probe_integ007t.py` | `sim/tests/unit/gem5/` | Tiny hmon，随「Tiny hmon 迁出 arch」迁出 |
+| `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `sim/tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
+| 原 Tiny hmon driver（`m16-testcases-006`） | `sim/tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
 - **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
@@ -137,16 +137,16 @@ python3 tests/arch/run_arch.py \
 
 ## 7. Tiny hmon 迁出 arch（方案，不执行）
 
-> **注（`m22-testcases-003`）**：Tiny hmon 已迁至 `tests/unit/gem5/tiny_hmon/`；
+> **注（`m22-testcases-003`）**：Tiny hmon 已迁至 `sim/tests/unit/gem5/tiny_hmon/`；
 > `arch-hmon-001/002` 现由**Vast cfx3** 用例使用（`tests/arch/hmon/`），与本节
 > 的历史条目无关。
 
 现状冲突：`tests/arch.yaml` 的 `arch-hmon-001`（`tests/arch/hmon/tiny_hmon.S`）跑 gem5
 **Tiny FS**，与 arch 只 Vast 冲突。
 
-- **落点**：`tests/unit/gem5/tiny_hmon/`（用例、`.lds`、`expected.yaml`、README），
-  driver `tests/unit/gem5/check_tiny_hmon.py`，QEMU 同契约探针
-  `tests/unit/gem5/min_rom_probe_integ007t.py`。
+- **落点**：`sim/tests/unit/gem5/tiny_hmon/`（用例、`.lds`、`expected.yaml`、README），
+  driver `sim/tests/unit/gem5/check_tiny_hmon.py`，QEMU 同契约探针
+  `tools/testcases/arch/min_rom_probe_integ007t.py`。
 - **索引**：从 `tests/arch.yaml` 删除 `arch-hmon-001`；在 `tests/unit.yaml` 增
   `unit-gem5-hmon-001`（`file: unit/gem5/tiny_hmon/tiny_hmon.S`、`kind: asm`、
   `machine: tiny`、`platforms: [system]`、`level: full`、`requires: [gem5-fs, toolchain]`）。
@@ -156,8 +156,8 @@ python3 tests/arch/run_arch.py \
   3. `tests/unit/README.md`（当前不存在：新建或在 `tests/unit/` 现有说明中补 gem5 Tiny 小节）；
   4. `tests/INVENTORY.md`（arch/unit 文件计数与目录说明）；
   5. `tests/case-ledger.tsv`（生成物，按 `check-case-ledger` 重新生成）；
-  6. `docs/Process-07-门控分层规范.md` 的读方护栏清单（`tools/gem5/check_tiny_hmon`
-     路径改为 `tests/unit/gem5/check_tiny_hmon.py`）；
+  6. `docs/Process-07-门控分层规范.md` 的读方护栏清单（`sim/tests/unit/gem5/check_tiny_hmon`
+     路径改为 `sim/tests/unit/gem5/check_tiny_hmon.py`）；
   7. `firmware/build/build_tiny_bootrom.py` 的落点（`m23-firmware-001` 定为
      `firmware/build/`）与 `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
 - **不动**：`firmware/tiny/cfx_hmon_tiny.S`（Tiny BootROM 共享最小编码，现属固件）；
@@ -201,7 +201,7 @@ python3 tests/arch/run_arch.py \
     按 `tests/arch/PLAN.md` 的迁移清单**待迁**（迁移完成前门控不变）。
   - `tests/arch/` 下的盘点/矩阵文件（如 `vast-arch-inventory.md`、`expected-divergences.yaml`）
     是 scope 内的入库数据，与 `tests/data/` 同性质：不被 `tests/arch.yaml` 当载体、不进「迁移清单」的 case 清单。
-  - `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`tests/unit/gem5/`，
+  - `tests/arch` **只测 Kaiwu-Vast**；Tiny 的 hmon 用例移出 arch（`sim/tests/unit/gem5/`，
     见 `tests/arch/PLAN.md`）。
   ```
 

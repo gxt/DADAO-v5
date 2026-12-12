@@ -45,7 +45,7 @@
 	.endif
 
 @@ ISS-left-011: default-off stage marker; the K1 gate assembles this source
-@@ with HMON_MARK=1 (see tools/qemu/k0_boot_probe.build_firmware).
+@@ with HMON_MARK=1 (see sim/tools/qemu/k0_boot_probe.build_firmware).
 	.ifndef	HMON_MARK
 	.equ	HMON_MARK, 0
 	.endif
