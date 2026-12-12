@@ -1,12 +1,12 @@
-# busybox 1.38.0 —— DADAO 全 applet config（m20-infra-010）
+# busybox 1.38.0 —— DADAO 全 applet config
 #
 # 用法（`userland/busybox/build.py` 唯一消费者）：以 `make defconfig` 为
 # **基线**，再把本文件逐条覆盖进 `.config`，最后 `make silentoldconfig` 让
 # Kconfig 解析 `select`/依赖，并**再断言**每个符号仍为请求值（依赖不满足时
 # busybox 会把它悄悄关掉，必须显式失败）。
 #
-# 口径（M20 `ISS-left-028` 用户裁定「能开的 applet 全开、做比较完整的文件
-# 系统」）：基线 defconfig 的全部 applet + 逐条补开的 applet 全在下面列出；
+# 口径（M20 `ISS-left-028`：「能开的 applet 全开、做比较完整的文件系统」）：
+# 基线 defconfig 的全部 applet + 逐条补开的 applet 全在下面列出；
 # 总量由 `applets.txt` 现场派生，本文不写死。**唯一例外**（见文末）：`tc`
 # 依赖已从锁定内核 uapi 移除的 CBQ 常量；SELinux applet 需要 libselinux；
 # 行编辑与作业控制按下方理由关闭。
@@ -20,9 +20,8 @@
 # 关闭项的理由：行编辑（FEATURE_EDITING/TAB_COMPLETION）需要终端 ioctl 的
 # 完整交互语义，M20 目标不含交互体验；作业控制（ASH_JOB_CONTROL/HUSH_JOB）
 # 保持关闭——`shell/ash.c.patch` 只恢复 shell 的 SIGCHLD 处理函数
-# （m20-linux-011：`wait` 内建需要它唤醒 sigsuspend），不等于开启 job
-# control；PAM 无依赖库。`kill` applet 保留，shell 向子进程投递信号仍走
-# 外部 `/bin/kill`。
+# （`wait` 内建需要它唤醒 sigsuspend），不等于开启 job control；PAM 无
+# 依赖库。`kill` applet 保留，shell 向子进程投递信号仍走外部 `/bin/kill`。
 
 # 静态链接（busybox 自己会加 -static；交叉链接行由构建脚本的 CC wrapper 补 crt/libc）
 CONFIG_STATIC=y

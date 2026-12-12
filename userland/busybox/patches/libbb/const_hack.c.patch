@@ -1,5 +1,5 @@
 diff --git a/libbb/const_hack.c b/libbb/const_hack.c
-index 1d17548..c1842e9 100644
+index 1d17548..7d770ae 100644
 --- a/libbb/const_hack.c
 +++ b/libbb/const_hack.c
 @@ -16,7 +16,11 @@ static ALWAYS_INLINE void* not_const_pp(const void *p)

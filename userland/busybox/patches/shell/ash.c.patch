@@ -1,5 +1,5 @@
 diff --git a/shell/ash.c b/shell/ash.c
-index fb887f3..cf1db11 100644
+index fb887f3..675995f 100644
 --- a/shell/ash.c
 +++ b/shell/ash.c
 @@ -14848,6 +14848,13 @@ init(void)
@@ -7,8 +7,8 @@ index fb887f3..cf1db11 100644
  
  	sigmode[SIGCHLD - 1] = S_DFL; /* ensure we install handler even if it is SIG_IGNed */
 +	/*
-+	 * m20-linux-011 (ISS-m20-512): the DADAO signal-frame round trip is
-+	 * available now (K5 signals, m14-linux-027), so the shell keeps its
++	 * ISS-m20-512: the DADAO signal-frame round trip is available (K5
++	 * signals), so the shell keeps its
 +	 * SIGCHLD handler.  The `wait` builtin for a background job is
 +	 * WNOHANG + sigsuspend (waitproc() below) and *requires* the handler
 +	 * to wake it; SIG_DFL is ignored by the kernel and slept for ever.

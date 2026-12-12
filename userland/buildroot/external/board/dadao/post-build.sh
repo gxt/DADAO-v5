@@ -1,5 +1,5 @@
 #!/bin/sh
-# DADAO rootfs post-build (m23-userland-002, ADR-0071 D4).
+# DADAO rootfs post-build (ADR-0071 D4).
 #
 # Buildroot's musl external-toolchain logic copies libc.so to the target but
 # does not create the dynamic-loader name: for musl the interpreter recorded
@@ -16,7 +16,7 @@ fi
 
 ln -sfn libc.so "$TARGET_DIR/lib/ld-musl-dadao.so.1"
 
-# /init (m23-userland-003): shipped by the board overlay; the boot initramfs
+# /init: shipped by the board overlay; the boot initramfs
 # mounts /proc, /sys, /dev and the tmpfs overlays on the read-only erofs root
 # and /init verifies them before exec'ing the shell.  A missing or
 # non-executable /init would be discovered only at boot (kernel panic), so the

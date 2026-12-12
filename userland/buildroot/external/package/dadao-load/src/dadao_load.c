@@ -1,4 +1,4 @@
-/* Self-built C load (m23-userland-002, ADR-0071 D5).
+/* Self-built C load (ADR-0071 D5).
  *
  * FNV-1a over 0..999; the expected value is computed independently of the
  * toolchain (Python, same 64-bit arithmetic) and is part of the contract this

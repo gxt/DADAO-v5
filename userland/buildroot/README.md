@@ -32,20 +32,20 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     的版本守卫只覆盖自家 GCC；打开后 toolchain-wrapper 会加
     `-fdebug-prefix-map=<output>=buildroot` 并把 `__FILE__`/`__BASE_FILE__`
     置空（无 `BR2_TOOLCHAIN_GCC_AT_LEAST_8`），从而去掉 object 里的绝对构建
-    路径（`m23-userland-004` 的 `--check-repro`）。
+    路径（`build.sh --check-repro`）。
   - `arch/Config.in.patch`：增加 DADAO 架构（`BR2_dadao`：64 位、大端、
     `BR2_READELF_ARCH_NAME="DADAO"`；上游 2025.02 无该架构）。该符号无 prompt，
-    Kconfig 从 arch 默认值重算，defconfig 不能覆盖（`m23-llvm-001`）。
+    Kconfig 从 arch 默认值重算，defconfig 不能覆盖。
   - `support/gnuconfig/config.sub.patch`：`config.sub` 认 `dadao` CPU。
     上游 2024-01-01 版对 `dadao-unknown-linux-musl` 直接报
     `machine 'dadao-unknown' not recognized`；Buildroot 用这份 `config.sub`
     覆盖每个 autotools 包（`CONFIG_UPDATE`）与 perl 源树，所有交叉 configure
-    都经过它，故必须在此补（`m23-userland-005`）。
+    都经过它，故必须在此补。
   - `package/libtirpc/0003-src-Makefile.in-allow-undefined-version-symbols.patch`：
     共享库链接加 `-Wl,--undefined-version`。Buildroot 用 `--disable-gssapi`
     构建，但版本脚本仍列出 GSS/crypt 符号；GNU ld 默认容忍未使用的版本项，
     ld.lld 直接报 `version script assignment of ... failed: symbol not defined`
-    （lmbench 在 musl 下依赖 libtirpc；`m23-userland-004`）。
+    （lmbench 在 musl 下依赖 libtirpc）。
   - `package/libtirpc/libtirpc.mk.patch`：为 staging 额外构建静态
     `libtirpc.a`（target 安装后删掉）。DADAO 的 busybox 是 `CONFIG_STATIC=y`，
     而 Buildroot 只要选中 libtirpc 就把 `pkg-config --libs libtirpc` 传给
@@ -55,11 +55,10 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     （默认 n）。开时安装上游 Perl 结果解析脚本与 `coremark-pro.sh`（有认证
     分数）；关时只装 benchmark 二进制 + `coremark-pro-sh-run.in` 生成的最小
     sh 驱动（逐 workload 跑一次、按退出码报 PASS/FAIL）。benchmark 本体不需
-    perl，关掉后 target 不含 `/usr/bin/perl`（`m23-userland-008`，rootfs
-    71 MB→实测值见该任务）。`.mk` 还把
-    `usr/share/coremark-pro/logs/*.size.log` 里的 `$(TARGET_DIR)/` 前缀
-    去掉：这些日志由 `size $(TARGET_DIR)/usr/bin/<mark>` 生成，绝对构建
-    路径会进入目标（`m23-userland-004` 的 `--check-repro`）。
+    perl，关掉后 target 不含 `/usr/bin/perl`（rootfs 体积见现行镜像 manifest）。
+    `.mk` 还把 `usr/share/coremark-pro/logs/*.size.log` 里的
+    `$(TARGET_DIR)/` 前缀去掉：这些日志由 `size $(TARGET_DIR)/usr/bin/<mark>`
+    生成，绝对构建路径会进入目标（`build.sh --check-repro`）。
   - `package/file/{file.mk,0002-…}.patch` / `package/xz/{xz.mk,0002-…}.patch`：
     `FILE_AUTORECONF`/`XZ_AUTORECONF` 置 `NO`，直接改 `src/**/Makefile.in`：
     可执行文件绕过 libtool、直接 `-L.../.libs -lmagic`/`-llzma` 链接。否则
@@ -83,28 +82,26 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
     `config.guess/config.sub`，但 `*_AUTORECONF = YES` 的包（tar 等）会在
     configure 前被 autoreconf 用**宿主 automake** 的版本覆盖，宿主版本不认
     `dadao` ⇒ `config.sub dadao-buildroot-linux-musl failed`。追加后 autoreconf
-    完再拷一次 Buildroot 的 gnuconfig（含 dadao）即可（`m23-userland-004`）。
+    完再拷一次 Buildroot 的 gnuconfig（含 dadao）即可。
   - `package/python3/{Config.in,python3.mk}.patch`：新增
     `BR2_PACKAGE_PYTHON3_CTYPES`（默认 y，选中 `libffi`）。上游把
     `select BR2_PACKAGE_LIBFFI` 写死，而 libffi 按 `configure.host` 的架构表
     逐架构种后端，**无 DADAO 后端**（`src/` 下没有该目录，`configure` 直接
     `libffi has not been ported to …`）。关掉该选项时 python3 不带 `ctypes`
-    构建（`py_cv_module__ctypes=n/a`），其余模块不受影响（`m23-userland-005`）。
-    `m23-userland-007` 撤掉 `-fno-builtin-log2`/`-Wl,--threads=1`（LLVM 已补
-    LOG2/LOG10 libcall、lld 已修并行重定位堆损坏）；两个规避已无必要，继续
-    保留会掩盖后端缺口的回归。
+    构建（`py_cv_module__ctypes=n/a`），其余模块不受影响。python3 不再带
+    `-fno-builtin-log2`/`-Wl,--threads=1`（LLVM 已补 LOG2/LOG10 libcall、
+    lld 已修并行重定位堆损坏）；保留规避会掩盖后端缺口的回归。
   - `package/perl/perl.mk.patch`：目标侧 `-Dccflags="… -DNO_LOCALE"`。musl 的
     `setlocale(LC_ALL,"")` 返回只列值的组合串（`C.UTF-8;C;C;C;C;C`），perl 5.40
     按 glibc 的 `LC_CTYPE=…;…` 解析，启动即 panic（`needs an '=' to split
-    name=value`）；目标无 locale 数据，故按 perl 的 `NO_LOCALE` 开关构建
-    （`m23-userland-005`）。`m23-userland-004` 追加
-    `PERL_FIX_REPRODUCIBLE_PATHS`（仅 `BR2_REPRODUCIBLE=y`）：把
+    name=value`）；目标无 locale 数据，故按 perl 的 `NO_LOCALE` 开关构建。
+    `perl.mk` 还追加 `PERL_FIX_REPRODUCIBLE_PATHS`（仅 `BR2_REPRODUCIBLE=y`）：把
     `Config.pm`/`Config_heavy.pl` 里的 `$(BASE_DIR)` 映射为 `buildroot`
     （与 toolchain wrapper 对 object 的映射同一 token），并把 `perlbug`
     的 `patchlevel_date` 固定为 0；否则两棵干净树的 host 路径/mtime
     会让 `--check-repro` 报差异。
 
-**结论（perl / python3，`m23-userland-005`）**：两者都能由本仓 clang +
+**结论（perl / python3）**：两者都能由本仓 clang +
 musl sysroot 交叉构建并在 `qemu-dadao`（linux-user）下跑通——`perl -e 'print
 6*7,"\n"'` 与 `python3 -c 'print(6*7)'` 均输出 `42`、rc=0；perl 走 perl-cross
 （`--target-tools-prefix`），python3 用 `host-python3` 作构建期解释器，均不需要
@@ -116,10 +113,9 @@ musl sysroot 交叉构建并在 `qemu-dadao`（linux-user）下跑通——`perl
   `C.UTF-8;C;C;C;C;C` 这类「只列值」的组合串，perl 5.40 按 glibc 的
   `LC_CTYPE=…;…` 解析并 panic（`needs an '=' to split name=value`）。
 
-`m23-userland-007` 已撤掉 python3 的两个工具链规避：`m23-llvm-002`/`004`/`005`
-补齐 `LOG2`/`LOG10` 的 f32/f64/f128 libcall、`m23-llvm-003` 修好 lld 并行
-重定位堆损坏后，无 `-fno-builtin-log2`、无 `-Wl,--threads=1` 的 python3 仍能
-编译、链接并运行 `42`。剩下的 `ctypes`（libffi 无 DADAO 后端）与 perl 的
+python3 的两个工具链规避已撤掉：LLVM 补齐 `LOG2`/`LOG10` 的 f32/f64/f128
+libcall、lld 修好并行重定位堆损坏后，无 `-fno-builtin-log2`、无
+`-Wl,--threads=1` 的 python3 仍能编译、链接并运行 `42`。剩下的 `ctypes`（libffi 无 DADAO 后端）与 perl 的
 `NO_LOCALE`（musl `LC_ALL` 组合串 vs perl 解析）仍是工具链/上游缺口，不是
 本组建树的缺陷。
 
@@ -141,5 +137,5 @@ musl sysroot 交叉构建并在 `qemu-dadao`（linux-user）下跑通——`perl
   `userland/images/rootfs/README.md`。wrapper 同时接受 Buildroot
   toolchain-wrapper 的分离式 `--sysroot <path>`（两参数）并把 staging sysroot
   的 `usr/lib` 纳入链接搜索——目标包（readline→ncurses 等）的库装在 staging，
-  只搜外部工具链自带 sysroot 会报 `unable to find library`（`m23-userland-004`）。
+  只搜外部工具链自带 sysroot 会报 `unable to find library`。
 - **不编内核**（`BR2_LINUX_KERNEL` off）。

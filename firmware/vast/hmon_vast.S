@@ -1,4 +1,4 @@
-@@ hmon.S — Kaiwu-Vast hmon stage (TESTCASES-091t; fault policy 092t).
+@@ hmon.S — Kaiwu-Vast hmon stage.
 @@
 @@ Linked at HMON_BASE + 0x2000 (0x0fff_0000_2000; 64 KiB mode SRAM code
 @@ window) and entered by `trap cfx_hmon, <boot_magic>` from the Vast power
@@ -7,11 +7,11 @@
 @@ template and the SYS_EXIT block) sits at +0xBE00 so it never clobbers the
 @@ header/DUMP/SIGNATURE regions.
 @@
-@@ Vast (user ruling 2026-11-02): hmon drives cfx_pmem, installs a first-level
-@@ page table with four 512 MiB superpages covering PA [0, 2 GiB) (SPF=0xFF),
-@@ enables PTW, then jumps to the profile ENTRY **still as cfx_hmon** (source
-@@ cfx = 3; `m16-testcases-017` 执行环境起点)：不再把 ENTRY 写到 cfx_umon 的
-@@ hypv 向量再 `trap`（那样 body 的源 cfx 会是 cfx0）。cfx_hmon 的 hypv 向量
+@@ hmon drives cfx_pmem, installs a first-level page table with four 512 MiB
+@@ superpages covering PA [0, 2 GiB) (SPF=0xFF), enables PTW, then jumps to the
+@@ profile ENTRY **still as cfx_hmon** (source cfx = 3；执行环境起点)：不再把
+@@ ENTRY 写到 cfx_umon 的 hypv 向量再 `trap`（那样 body 的源 cfx 会是 cfx0）。
+@@ cfx_hmon 的 hypv 向量
 @@ 保持本固件入口，故 body 的同步异常仍由 `hmon_fault` 处理。smon 保留，本阶段
 @@ 不使用。
 @@
@@ -22,7 +22,7 @@
 @@ PTBR = 0 (PA 0) and ptw_enable = 1.  The table template lives in hmon SRAM
 @@ and is copied to PA 0 through cfx_pmem DMA (PTW is off until the copy is done).
 @@
-@@ --- Fault policy (TESTCASES-092t) -------------------------------------
+@@ --- Fault policy -------------------------------------------------------
 @@ Entry split (cfx_hmon cg4 rc4 = cause id, cg4 rc5 = boot magic):
 @@   cause == CFXTRAP (1<<0) && magic == 0x30001 => power hand-off, unchanged;
 @@   cause == CFXTRAP && magic != 0x30001      => hmon_exit_b7 (firmware error);
@@ -32,7 +32,7 @@
 @@       read the cause instead of relying on cross-cfx register reads;
 @@     * HMON_FAULT_POLICY=0 (resume, bootrom_step5.bin): software writes
 @@       `cg5 rc3` = prev ip + 4 and `escape cfx_hmon` returns through it
-@@       (m18-spec-007 /R3: imms18 is SBZ, no +4 offset);
+@@       (imms18 is SBZ, no +4 offset);
 @@     * HMON_FAULT_POLICY=1 (exit, bootrom_step5_inst.bin): exit code =
 @@       monitor segment 0xC0 | (run_mode << 4) | cause_bit_index
 @@       (spec/Kaiwu) so the inst harness observes the machine fault
@@ -112,14 +112,14 @@ hmon_dma_poll:
 	@@ --- 5. hand-off to the test image: still cfx_hmon (source cfx = 3), hypv ---
 	@@   `jump` 而不是 `trap cfx_umon`：power 阶段的 `trap cfx_hmon` 已把
 	@@   `inner_cfx_code` 置为 3，跳转不改 cfx/ha ⇒ 测试镜像以 **cfx_hmon** 运行
-	@@   （m16-testcases-017 的执行环境起点）。cfx_hmon 的 hypv 向量保持本固件
+	@@   （执行环境起点）。cfx_hmon 的 hypv 向量保持本固件
 	@@   入口 ⇒ body 的同步异常仍走 `hmon_fault`（FAULT_RECORD + `escape` 回
 	@@   `cg5 rc2`；返回点由 cg5 rc2 承载，imms18 = 0。
 	set.rb	rb2, ENTRY
 	jump	[rb2, rd0, 0]
 	swym	0
 
-@@ --- 7. synchronous machine fault in the test body (TESTCASES-092t) ---
+@@ --- 7. synchronous machine fault in the test body ---
 @@   rd6 still holds the cause id read at entry.  Record it, then follow the
 @@   build-selected policy.  (A fault raised inside hmon's own boot init would
 @@   recurse here; boot init is expected not to fault -- it enables PTW below.)

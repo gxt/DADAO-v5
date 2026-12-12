@@ -1,8 +1,8 @@
 /*
- * smon.lds — INTEG-046t step5 smon carrier
- * smon SRAM: 0x0bff_0000_0000, 64 KiB.  m20-testcases-028 places the carrier in
- * the code window at `base + 0x2000` (spec/Kaiwu Vast 64 KiB mode SRAM
- * layout); e_entry is the smon S-mode vector.
+ * smon.lds — step5 smon carrier
+ * smon SRAM: 0x0bff_0000_0000, 64 KiB.  The carrier sits in the code window at
+ * `base + 0x2000` (spec/Kaiwu Vast 64 KiB mode SRAM layout); e_entry is the
+ * smon S-mode vector.
  *
  * Layout: +0x1000 SIGNATURE, +0x2000..+0xBFFF code, +0xC000..+0xFFFF stack
  * (SP = base + 0x10000).  The carrier's scratch data lives at +0xBE00, so the

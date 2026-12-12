@@ -71,8 +71,8 @@ EROFS_UUID = "dad0dad0-0000-4000-8000-000000000000"
 #: the mkfs default and the smallest unit the image needs.
 EROFS_BLOCK_BYTES = 4096
 
-#: Paths the image must contain (m23-userland-003 acceptance): the shell, the
-#: dynamic loader named by PT_INTERP, and the rootfs /init.
+#: Paths the image must contain: the shell, the dynamic loader named by
+#: PT_INTERP, and the rootfs /init.
 REQUIRED_PATHS = ("bin/busybox", "lib/ld-musl-dadao.so.1", "init")
 
 #: Buildroot's output/target sentinel; never part of a generated filesystem.

@@ -6,9 +6,9 @@
 # interpreter is /lib/ld-musl-dadao.so.1 (supplied by the target post-build
 # step from the external toolchain's libc.so).
 #
-# `-fPIC -no-pie` (M23 end-to-end, m23-integ-001): the same binaries must run
+# `-fPIC -no-pie` (M23 end-to-end): the same binaries must run
 # under both user-mode engines.  gem5 SE loads only ET_EXEC (a PIE/ET_DYN main
-# program is refused, GEM5-014t §4), while a non-PIC program that addresses a
+# program is refused), while a non-PIC program that addresses a
 # libc.so data object (stdout/stderr) needs an R_DADAO_COPY copy relocation,
 # which lld refuses by design (contract-dynlink).  -fPIC forms the data address
 # through the GOT and `-no-pie` keeps the image a dynamic ET_EXEC

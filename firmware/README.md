@@ -1,8 +1,7 @@
 # firmware — Kaiwu BootROM 固件与构建器
 
 本目录是 **BootROM 固件（被测产品代码）** 的唯一真源，与 `tests/ee-*`
-（执行环境 / 测试资产）分开。`m23-firmware-001` 从 `tests/ee-tiny/`、
-`tests/ee-vast/`、`tools/testcases/{arch,lib}/` 迁入，历史由 `git mv` 保留。
+（执行环境 / 测试资产）分开。
 
 ## 布局
 

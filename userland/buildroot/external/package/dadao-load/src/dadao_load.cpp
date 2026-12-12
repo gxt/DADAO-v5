@@ -1,4 +1,4 @@
-/* Self-built C++ load (m23-userland-002, ADR-0071 D5).
+/* Self-built C++ load (ADR-0071 D5).
  *
  * Deliberately uses no C++ standard library: the DADAO toolchain is
  * clang + musl and carries no libstdc++/libc++, so this program only

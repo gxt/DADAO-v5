@@ -1,3 +1,3 @@
-# DADAO rootfs profile (m23-userland-002)
+# DADAO rootfs profile
 export PATH=/sbin:/usr/sbin:/bin:/usr/bin
 export PS1='dadao:\w # '

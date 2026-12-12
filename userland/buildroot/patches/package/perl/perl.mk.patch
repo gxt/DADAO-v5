@@ -1,5 +1,5 @@
 diff --git a/package/perl/perl.mk b/package/perl/perl.mk
-index b4b2f521..c9fb02e0 100644
+index b4b2f521..e102a887 100644
 --- a/package/perl/perl.mk
 +++ b/package/perl/perl.mk
 @@ -54,6 +54,37 @@ ifeq ($(BR2_PACKAGE_GDBM),y)
@@ -14,12 +14,12 @@ index b4b2f521..c9fb02e0 100644
 +# (checked: LC_ALL=C or PERL_SKIP_LOCALE_INIT=1 make it run; the target has no
 +# locale data anyway -- musl only ships C/C.UTF-8).  Build with perl's
 +# documented NO_LOCALE switch (perl.h); re-enable once perl's LC_ALL
-+# parser accepts musl's format (or musl returns names=values).  See the
-+# task's follow-ups.  NO_LOCALE goes into ccflags (perl-cross refuses an
++# parser accepts musl's format (or musl returns names=values).  NO_LOCALE
++# goes into ccflags (perl-cross refuses an
 +# -A append once ccflags is set with -D); HAS_NEWLOCALE/HAS_USELOCALE alone
 +# would still turn USE_LOCALE on, so it has to be the compiler define.
 +
-+# m23-userland-004: reproducible builds across the two clean trees used by
++# Reproducible builds across the two clean trees used by
 +# `build.sh --check-repro`.  perl embeds absolute build-host paths in
 +# Config.pm/Config_heavy.pl (ar/cc/cpp/config_args point at $(BASE_DIR)) and
 +# stamps the build time into usr/bin/perlbug (patchlevel.h mtime).  Map the

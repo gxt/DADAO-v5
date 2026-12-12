@@ -10,12 +10,12 @@
 include $(sort $(wildcard $(BR2_EXTERNAL_DADAO_PATH)/package/*/*.mk))
 
 ################################################################################
-# coremark: user-mode link flags (M23 end-to-end, m23-integ-001)
+# coremark: user-mode link flags (M23 end-to-end)
 #
 # Buildroot's coremark recipe passes TARGET_CFLAGS as PORT_CFLAGS for both the
 # compile and the link, so the two flags below reach the final ld.lld call.  The
 # task's load set must run on both user-mode engines: gem5 SE refuses an ET_DYN
-# main program (only ET_EXEC, GEM5-014t §4), and a non-PIC program that prints
+# main program (only ET_EXEC), and a non-PIC program that prints
 # needs an R_DADAO_COPY copy relocation, which lld refuses by design
 # (contract-dynlink).  -fPIC forms the data address through the GOT and
 # `-no-pie` keeps the image a dynamic ET_EXEC with

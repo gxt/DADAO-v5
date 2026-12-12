@@ -5,17 +5,17 @@ Deliverables (all under `paths.linux_initramfs_dir()`, a disposable runtime
 directory; the *record* is the manifest, never a host path):
 
   init              `/init` shell script (mode 0755) that hands PID 1 to
-                    busybox's `sh` applet (K6; m14-linux-031)
+                    busybox's `sh` applet (K6)
   init.musl         the K0 self-written static musl init ELF (mode 0755); it
                     stays in the image (not as `/init`) so the K0/K1-K4
                     user-program evidence keeps a shipped artefact
   initramfs.cpio    `newc` archive, entries in the order below
-  manifest.json     per-entry sha256/size + the syscall number set (read by
-                    `m14-infra-003`; paths inside are bare names relative to
-                    the manifest's own directory)
+  manifest.json     per-entry sha256/size + the syscall number set; paths
+                    inside are bare names relative to the manifest's own
+                    directory
 
-Image layout (`.tao/tasks/linux/m14-linux-031`; lexicographic entry order;
-pseudo-filesystem mount points added by `m20-infra-011`):
+Image layout (lexicographic entry order; pseudo-filesystem mount points
+shipped as directories):
 
   .  bin/  bin/busybox  bin/{cat,cp,df,echo,false,grep,kill,ls,mkdir,mount,mv,ps,rm,sh}
   dev/  dev/console (c 240 0, the semihosting console)
@@ -76,8 +76,8 @@ sys.path.insert(0, str(_REPO_ROOT))
 from tools.infra import writer_guard  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
-# m14-testcases-006 移动后 `tests/linux/init` → `tests/shared/init`（m14-linux-016
-# 顺带修正：这里仍是旧路径，K0 门控的 initramfs 增量构建因此报 rc=1）。
+# `tests/linux/init` 迁到 `tests/shared/init`：这里若仍指旧路径，K0 门控的
+# initramfs 增量构建会报 rc=1。
 INIT_SOURCE = _REPO_ROOT / "tests" / "shared" / "init" / "init.c"
 TARGET = "dadao-unknown-elf"
 
@@ -91,8 +91,8 @@ SYSCALL_NAMES = ("write", "getpid", "brk", "exit_group")
 #: dependency (open/mmap/execve/stdio/malloc …) and must fail loudly.
 ALLOWED_IMPORTS = {"_Exit", "___errno_location", "getpid", "syscall", "write"}
 
-#: applet links the K6 image ships next to `/bin/busybox` (task book
-#: `m14-linux-031` §目标 1).  Each one is a relative symlink `-> busybox`;
+#: applet links the K6 image ships next to `/bin/busybox`.  Each one is a
+#: relative symlink `-> busybox`;
 #: their presence in the built busybox is re-checked against `applets.txt`
 #: (the build product of `userland/busybox/build.py`) so a shrunken
 #: `config.min` fails here instead of shipping a dangling link.
@@ -100,14 +100,14 @@ APPLETS = ("cat", "cp", "df", "echo", "false", "grep", "kill", "ls",
            "mkdir", "mount", "mv", "ps", "rm", "sh")
 BUSYBOX_LINK = "busybox"
 
-#: `/dev/console` (K6, m18-linux-001): the semihosting console char device
-#: registered by `arch/dadao/kernel/semihost_tty.c` at major 240, minor 0.
+#: `/dev/console` (K6): the semihosting console char device registered by
+#: `arch/dadao/kernel/semihost_tty.c` at major 240, minor 0.
 CONSOLE_DEVICE = ("dev/console", 240, 0)
 
-#: Pseudo-filesystem mount points shipped as directories (m20-infra-011).  The
-#: first four lines of `/init` mount them; `/dev` may already be mounted by the
-#: kernel (`CONFIG_DEVTMPFS_MOUNT=y`, m20-infra-010), so `/init` only mounts it
-#: when `/proc/mounts` does not show a devtmpfs there.
+#: Pseudo-filesystem mount points shipped as directories.  The first four lines
+#: of `/init` mount them; `/dev` may already be mounted by the kernel
+#: (`CONFIG_DEVTMPFS_MOUNT=y`), so `/init` only mounts it when `/proc/mounts`
+#: does not show a devtmpfs there.
 PSEUDO_DIRS = ("dev", "proc", "sys", "tmp")
 
 #: `/init` payload: a script, not a symlink (see the module docstring).
@@ -119,8 +119,7 @@ PSEUDO_DIRS = ("dev", "proc", "sys", "tmp")
 #: K6 console.  `/tmp` is a tmpfs with a hard 16 MiB cap (shell scratch only).
 INIT_SCRIPT = (
     b"#!/bin/sh\n"
-    b"# DADAO initramfs /init (m14-linux-031; K6 console m18-linux-001;\n"
-    b"# pseudo filesystems m20-infra-011): the kernel execs this file via\n"
+    b"# DADAO initramfs /init: the kernel execs this file via\n"
     b"# binfmt_script; mount /proc /sys /tmp (and /dev when the kernel has not\n"
     b"# already auto-mounted devtmpfs), then hand PID 1 to busybox's `sh`.\n"
     b"export PATH=/bin\n"
@@ -131,16 +130,15 @@ INIT_SCRIPT = (
     b"mount -t tmpfs -o size=16m tmpfs /tmp || { echo \"DADAO initramfs: mount /tmp failed (rc=$?)\" >&2; exit 1; }\n"
     b"grep -q ' /dev devtmpfs ' /proc/mounts || { mount -t devtmpfs devtmpfs /dev || { echo \"DADAO initramfs: mount /dev failed (rc=$?)\" >&2; exit 1; }; }\n"
     b"# Expand every busybox applet into /bin as symlinks so the shell works\n"
-    b"# without the user running `busybox --install` by hand (user 2026-12-05).\n"
+    b"# without running `busybox --install` by hand.\n"
     b"busybox --install -s /bin 2>/dev/null || true\n"
     b"echo \"DADAO initramfs: /init -> busybox sh\"\n"
     b"exec /bin/sh\n"
 )
 
-#: Hard cap on the built cpio image (m20-infra-011; user 2026-11-30 replaced the
-#: K6 delivery image with a fuller filesystem but required it stay "small").
-#: 4 MiB leaves ~2x headroom over the 2,120,888 B measured by `m20-infra-010`
-#: (busybox 2,099,576 B dominates); the gate re-checks the same constant.
+#: Hard cap on the built cpio image.  4 MiB leaves ~2x headroom over the
+#: measured 2,120,888 B (busybox 2,099,576 B dominates); the K6 gate re-checks
+#: the same constant.
 INITRAMFS_MAX_BYTES = 4 * 1024 * 1024
 
 #: the K0 self-written init ELF keeps its own name in the image.
@@ -305,7 +303,7 @@ def build_init(outdir: Path) -> tuple[Path, Path]:
     musl = _musl_dir()
     outdir.mkdir(parents=True, exist_ok=True)
     obj = outdir / "init.o"
-    # `init` itself is the `/init` script now (m14-linux-031); the K0 ELF keeps
+    # `init` itself is the `/init` script now; the K0 ELF keeps
     # its own name in the image so nothing that referenced it goes dangling.
     elf = outdir / MUSL_INIT_NAME
 
@@ -352,9 +350,9 @@ def check_elf(elf: Path, syscalls: dict[str, int]) -> None:
     e_type, e_machine = field("Type:"), field("Machine:")
     if not e_type.startswith("EXEC"):
         raise CheckError(f"init is not ET_EXEC (Type: {e_type})")
-    # m23-llvm-001 made llvm-readelf print the friendly name "DADAO"; older
-    # readelf printed the numeric shorthand "da0".  Accept both (the value is
-    # only a display form of e_machine 0x0da0).
+    # llvm-readelf prints the friendly name "DADAO" where older versions printed
+    # the numeric shorthand "da0".  Accept both (the value is only a display
+    # form of e_machine 0x0da0).
     if e_machine not in ("da0", "DADAO"):
         raise CheckError(f"init is not EM_DADAO (Machine: {e_machine})")
     if "INTERP" in segs:
@@ -598,7 +596,7 @@ def main() -> int:
         if len(cpio) > INITRAMFS_MAX_BYTES:
             raise CheckError(
                 f"initramfs {len(cpio)} B exceeds the {INITRAMFS_MAX_BYTES} B "
-                f"(4 MiB) cap set by m20-infra-011")
+                f"(4 MiB) cap")
         entries = verify_archive(cpio, elf_bytes, busybox_bytes)
 
         init_path = outdir / "init"

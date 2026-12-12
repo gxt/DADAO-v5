@@ -1,4 +1,4 @@
-# DADAO Vast fstab (m23-userland-002).
+# DADAO Vast fstab.
 # /proc is mounted by busybox's inittab; /sys and the tmpfs overlays are here.
 proc      /proc     proc     defaults              0 0
 sysfs     /sys      sysfs    defaults              0 0

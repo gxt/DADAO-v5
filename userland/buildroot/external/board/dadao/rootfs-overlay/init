@@ -1,16 +1,16 @@
 #!/bin/sh
-# DADAO rootfs /init (m23-userland-003).
+# DADAO rootfs /init.
 #
 # The boot initramfs (userland/images/rootfs/make_boot_initramfs.py) mounts the
 # read-only EROFS image from /dev/dadao-blk0, mounts proc/sys/dev and the tmpfs
 # overlays for /tmp and /var on the new root, and switch_roots into it.  This
 # script is then PID 1 on the erofs root.
 #
-# Why it checks instead of mounting: this kernel faults (PTWFAULT, ip=0) when
+# It checks instead of mounting: this kernel faults (PTWFAULT, ip=0) when
 # PID 1 execs a new image in the switched root after it has spawned a child
-# process (m23-userland-003 isolated: mount-then-exec, and any external command
-# then exec, both fault; the same commands before switch_root, and a child
-# exec'ing after them, are fine).  The checks below therefore use shell
+# process (mount-then-exec, and any external command then exec, both fault; the
+# same commands before switch_root, and a child exec'ing after them, are fine).
+# The checks below therefore use shell
 # builtins only (read/case, no fork), so the final `exec /bin/sh` is the same
 # crash-free path as a bare exec.  The contract still belongs to this /init:
 # every required mount is verified by type (root also by the `ro` option) and a

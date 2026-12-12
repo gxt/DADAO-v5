@@ -1,17 +1,17 @@
-@@ smon.S — DADAO-v5 step5 smon stage (INTEG-046t)
+@@ smon.S — DADAO-v5 step5 smon stage
 @@
 @@ Linked at the smon SRAM code window 0x0bff_0000_2000 (64 KiB mode SRAM;
 @@ spec/Kaiwu: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
 @@ +0xC000..+0xFFFF with SP = base+0x10000) and entered by
 @@ `trap cfx_smon, <boot_magic>` from hmon.  This carrier is kept buildable but
-@@ is not entered by the step5 test path (user ruling 2026-11-02).  It:
+@@ is not entered by the step5 test path.  It:
 @@   1. checks the trap cause (CFXTRAP + boot magic 0x30001), else exits 0xB8;
 @@   2. builds the first page table in cfx_pmem SRAM (four PTEs at offset 0)
 @@      and copies it to PA 0 with the cg15 DMA: PTBR=0, four 512 MiB
 @@      superpages at L1 index 0-3 mapping VA [0, 2 GiB) -> PA [0, 2 GiB)
-@@NOTE: the clear/copy still spans the pre-M20 64 KiB
-@@      pmem SRAM; the M20 geometry shrinks pmem SRAM to 8 KiB, so the K0/smon
-@@      route needs a chunked rewrite (out of this task's step5 scope);
+@@ NOTE: the clear/copy still spans the pre-M20 64 KiB pmem SRAM; the M20
+@@      geometry shrinks pmem SRAM to 8 KiB, so the K0/smon route needs a
+@@      chunked rewrite;
 @@   3. enables PTW and checks VA->PA in both data directions with DMA;
 @@   4. writes the three chain markers and the poison words into registers
 @@      rd5-rd14 for the `-d cpu` dump, then SYS_EXIT(0).
@@ -66,7 +66,8 @@ smon_clear:
 
 	@@ --- 2a2. scratch read of the power segment (sanity: readable) ---
 	@@ Source cfx2/supv; requires cfx_power.supv.cfxmem bit2 = 0 (hmon).
-	@@ The image has no table any more (spec/Kaiwu §6.1), so only the power
+	@@ The image has no table any more (spec/Kaiwu「BootROM 镜像的段拼接与
+	@@ 构建期段常量」), so only the power
 	@@ reset word is read and kept as a deterministic observation slot.
 	@@ rd20 is cleared first so a rejected read fails visibly, and it is read
 	@@ after the SRAM clear because the clear loop uses rd8-rd63 as zeros.

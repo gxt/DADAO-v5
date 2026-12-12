@@ -1,8 +1,7 @@
 @@ cfx_hmon_tiny.S — Kaiwu-Tiny cfx3 hmon handler：最小「保存-跳转」算法
 @@ （由 cfx_power_tiny 装入 hmon SRAM；两者共同构成最初可用的执行环境）
-@@ （m13-integ-007；M19 数据槽迁到 spec 的 0x0C00 页：m19-testcases-005）
 @@
-@@ m19-chipyard-024（用户 2026-12-04 裁定 A）：板上 FPGA 配置关闭译码短路，
+@@ 板上 FPGA 配置关闭译码短路，
 @@ `trap cfx_hmon, immu18[17:8]==0x3FF` 作为普通 `CFXTRAP` 进入本向量。
 @@ 本 handler 在保存现场后判 `cause_id == 1<<0 (CFXTRAP)` 且
 @@ `cause_info[17:8] == 0x3FF`：是 ⇒ 复用 `tests/shared/asm/semihost_tohost.inc`
@@ -10,7 +9,7 @@
 @@ `rd8`），然后 `escape` 回 **`trap+4`**；否 ⇒ 原正常 trap 流程逐字不变。
 @@ 仿真配置仍走译码短路，不到这里，因此该分支在仿真中是死代码。
 @@
-@@ 位置：BootROM 镜像偏移 0x0800–0x13FF（上限 3 KiB；m19-testcases-005）；
+@@ 位置：BootROM 镜像偏移 0x0800–0x13FF（上限 3 KiB）；
 @@ 链接在 hmon SRAM 起始 0x0fff_0000_0000。段首即 hmon 入口 = 异常向量初值
 @@ （DADAO-13），入口是一条跳往处理体的 `jump`（见下「代码布局」）。
 @@
@@ -34,7 +33,7 @@
 @@ 数据页在代码区之外：BootROM 表项 size = 代码长度，power 只复制代码区
 @@ （≤ 0x0C00），数据页保持 hmon SRAM 初值 0。
 @@
-@@ 为什么需要第二个基址寄存器（`rb63`）：
+@@ 第二个基址寄存器（`rb63`）的硬件约束：
 @@   `ld.o`/`st.o` 的基址只能取 RB 组、立即数是有符号 12 位（`imms12`，
 @@   spec/SimRISC-01），而 `rb0` 读出即当前 IP ⇒ 单条 `rb0` 相对访存最多到
 @@   `IP + 0x7FF`。数据页在 `0x0C00`，入口 `IP = 0x0000` ⇒ **rb0 一条指令到不了
@@ -42,7 +41,7 @@
 @@   偏移是小立即数；`rb63` 的原值也必须保存（应用经 hmon 处理异常后 `rb63`
 @@   必须完好）。
 @@
-@@ 代码布局（为什么处理体从 0x500 开始）：
+@@ 代码布局（处理体从 0x500 开始）：
 @@   `rb63` 的原值只能存进数据页，而写数据页又先要有基址寄存器 —— 引导必须
 @@   用一条 `rb0` 相对存（`st.o rb63, [rb0, imm]`）。这条指令的地址 =
 @@   `IP + imm`，故 `IP ≥ 0x0C00 − 0x7FF = 0x401` 才够得到数据页。处理体放在
@@ -60,7 +59,7 @@
 @@   否则（正常 trap）：读 cg15 rc2（进入后 monitor 异步掩码，全 1）存 +0x30；
 @@   从 +0x18 取返回地址写入 **`cg5 rc3`**（出口意图 escape ip）；
 @@   从 +0x20/+0x28 恢复 rd63/rb63（`rb63` 最后恢复，之后不再用基址）；
-@@   `escape cfx_hmon`（m18-spec-007 /R3：只提供 cfxHA，返回点取 `cg5 rc2`）。
+@@   `escape cfx_hmon`（只提供 cfxHA，返回点取 `cg5 rc2`）。
 @@ 退出码与旧的分派策略都不在这里——它们是测试框架（应用）的职责。
 
 	.include "tests/shared/asm/machine-tiny.inc"
@@ -81,12 +80,12 @@
 	.equ	HMON_SLOT_RD7,        0x60
 	.equ	HMON_SLOT_RB17,       0x68
 	.equ	HMON_SLOT_RD8,        0x70	@@ tag 判定临时；正常 trap 恢复
-	.equ	HMON_SLOT_REARM,      0x78	@@ m19-chipyard-036 rearm 自复位请求（power 写 1）
+	.equ	HMON_SLOT_REARM,      0x78	@@ rearm 自复位请求（power 写 1）
 	.equ	HMON_BODY,            0x500	@@ 处理体起始（见「代码布局」）
 
-	@@ 板上 semihosting 客户端（方案 A，M19）：复用共享实现的 tohost 协议。
+	@@ 板上 semihosting 客户端：复用共享实现的 tohost 协议。
 	.equ	DADAO_SEMIHOST_TOHOST, 1
-	@@ m20-chipyard-021：转发器必须把 0x16/0x30 的参数当作**指针**放进
+	@@ 转发器必须把 0x16/0x30 的参数当作**指针**放进
 	@@ 参数块 word1（contract-semihosting「调用约定」/「服务表」：SYS_HEAPINFO/SYS_ELAPSED
 	@@ 的 rb16 是调用方输出块地址，不是块内容），否则宿主按 ABI 把
 	@@ word1 当指针写回，会写到 guest 的无关内存（实测：写坏 .rodata 里
@@ -110,13 +109,13 @@ hmon_body:
 	st.o	rd63, [rb63, HMON_SLOT_RD63]	@@ 0xC20 存 rd63 原值
 	st.o	rd8, [rb63, HMON_SLOT_RD8]	@@ 0xC70 存 rd8 原值（tag 判定会用它）
 
-	@@ ---- m19-chipyard-036：rearm 复位态（hmon 自复位）------------------------
+	@@ ---- rearm 复位态（hmon 自复位）------------------------
 	@@ power 在 rearm 分支把数据页 +0x78 置 1；这里把 hmon 自己的 cfx 控制/权限/
 	@@ 向量/异步掩码写回复位值。必须在分派前做：上一例可能把 hmon 的 cfxtrap/
 	@@ cfxreg 掩码置位，power 侧写会被拒；而 hmon 访问自身 cfx 绕过 cfx 轴。
 	@@ 只写本 profile 实现且 RW 的行（cg3 rc0-3/rc12/rc14/rc15、cg15 rc2）；
 	@@ cg7 计数器（trap/sync/async/escape_num）与 cg4 入口记录是只读/HW 写，
-	@@ 软件无法复位，测试按入口基线取值（见任务书「复位态定义」）。
+	@@ 软件无法复位，测试按入口基线取值。
 	ld.o	rd63, [rb63, HMON_SLOT_REARM]
 	set.zw	rd8, wp0, 0x0001
 	cmp.uo	rd8, rd63, rd8
@@ -143,7 +142,7 @@ hmon_cfx_rearm_done:
 	cfx2rd	cfx_hmon, cg4, rc5, rd63	@@ cause_info（rc5）
 	st.o	rd63, [rb63, HMON_SLOT_CAUSE_INFO]	@@ 0xC10
 
-	@@ ---- FPGA semihosting 分支（m19-chipyard-024）----------------------
+	@@ ---- FPGA semihosting 分支 ----------------------
 	@@ 只有 CFXTRAP（cause_id == 1<<0）且 immu18[17:8] == 0x3FF 才转发；
 	@@ 其余 trap / ILLI / CFXREG 等仍走原正常路径。
 	ld.o	rd63, [rb63, HMON_SLOT_CAUSE_ID]

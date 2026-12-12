@@ -1,5 +1,5 @@
 diff --git a/package/file/file.mk b/package/file/file.mk
-index a33b306c..744d856f 100644
+index a33b306c..1aba5e2a 100644
 --- a/package/file/file.mk
 +++ b/package/file/file.mk
 @@ -10,9 +10,14 @@ FILE_LICENSE = BSD-2-Clause, BSD-3-Clause (vasprintf.c)
@@ -7,12 +7,12 @@ index a33b306c..744d856f 100644
  FILE_CPE_ID_VALID = YES
  
 -FILE_AUTORECONF = YES
-+# m23-userland-004: src/Makefile.in is patched by 0002-... to link the
++# src/Makefile.in is patched by 0002-... to link the
 +# binary without a libtool build rpath; do not regenerate it.
 +FILE_AUTORECONF = NO
  
  FILE_DEPENDENCIES = host-file
-+# m23-userland-004: libtool records the build-tree rpath in file; after
++# libtool records the build-tree rpath in file; after
 +# target-finalize patchelf empties it but keeps a fixed-length "X" pad
 +# whose size is the build path length, so two clean trees differ.
  FILE_CONF_ENV = ac_cv_prog_cc_c99='-std=gnu99'
@@ -25,7 +25,7 @@ index a33b306c..744d856f 100644
 +ifeq ($(BR2_PACKAGE_ZSTD),y)
 +# file's configure auto-detects libzstd; without an explicit dependency
 +# the parallel build order decides whether it lands in staging first
-+# (m23-userland-004 reproduced two different libmagic.so builds).
++# (two clean trees can produce different libmagic.so builds).
 +FILE_DEPENDENCIES += zstd
 +endif
 +

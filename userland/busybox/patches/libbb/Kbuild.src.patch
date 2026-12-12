@@ -1,5 +1,5 @@
 diff --git a/libbb/Kbuild.src b/libbb/Kbuild.src
-index cb8d2c2..4c57ed2 100644
+index cb8d2c2..f5afd50 100644
 --- a/libbb/Kbuild.src
 +++ b/libbb/Kbuild.src
 @@ -57,11 +57,18 @@ lib-y += login.o

@@ -1,6 +1,5 @@
 /*
- * cfx_hmon_tiny.lds — Kaiwu-Tiny 最小 cfx_hmon 段（m12-chipyard-007；
- * M19 数据页迁移见 m19-testcases-005）
+ * cfx_hmon_tiny.lds — Kaiwu-Tiny 最小 cfx_hmon 段
  *
  * 规范：spec/Kaiwu「镜像布局」。hmon 段链接在 hmon SRAM 起始
  * 0x0fff_0000_0000（镜像偏移 0x0800），段首即 hmon 入口 = 异常向量初值
@@ -21,7 +20,7 @@ SECTIONS
 {
   . = ORIGIN(HMON);
 
-  /* m19-chipyard-024: three fixed parts inside the 3 KiB code region:
+  /* three fixed parts inside the 3 KiB code region:
    *   0x000  entry jump (the hmon vector entry point)
    *   0x100  tohost forwarding client (`semihost_tohost.inc`)
    *   0x500  handler body (bootstrap must sit at 0x500 for the rb0-relative

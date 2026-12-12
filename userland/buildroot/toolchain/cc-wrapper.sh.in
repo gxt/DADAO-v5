@@ -53,7 +53,7 @@ args=()
 # preprocessor" check runs `$CPP conftest.c > conftest.out` and requires stdout
 # to be the preprocessed source.  Without this the wrapper would see a plain
 # compile+link invocation (no -c/-E) and clang would fail with "undefined
-# symbol: main" (m23-userland-005: python3's configure died there).
+# symbol: main" (python3's configure died there).
 me=${0##*/}
 case "$me" in
     *-cpp|cpp) preprocess=1 ;;
@@ -90,7 +90,7 @@ fi
 if [ "$link" = 1 ] && [ "$nostdlib" = 0 ]; then
     # Buildroot's staging sysroot keeps the external toolchain's libc in lib/
     # and every package's libraries in usr/lib; both must be searched
-    # (m23-userland-004: readline links -lncurses from usr/lib).
+    # (readline links -lncurses from usr/lib).
     if [ "$shared" = 1 ]; then
         extra+=(-L"$sysroot/lib" -L"$sysroot/usr/lib" -L"$SYSROOT/lib" -L"$SYSROOT/usr/lib" -lc)
     elif [ "$static" = 1 ]; then

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the DADAO rootfs *boot* initramfs (`/init` = mount erofs, switch_root).
 
-Why this exists (m23-userland-003): the DADAO kernel has no `root=` command
-line -- the boot ABI carries no command line at all.  A rootfs that lives on a
-block device therefore needs a tiny initramfs whose `/init` mounts the read-only
+The DADAO kernel has no `root=` command line -- the boot ABI carries no
+command line at all.  A rootfs that lives on a block device therefore needs a
+tiny initramfs whose `/init` mounts the read-only
 EROFS image from `/dev/dadao-blk0`, mounts proc/sys/dev and the /tmp, /var tmpfs
 overlays on that image, and hands PID 1 to the image's own `/init`
 (`userland/buildroot/external/board/dadao/rootfs-overlay/init`, which checks the
@@ -60,15 +60,14 @@ BOOT_INITRAMFS_MAX_BYTES = 4 * 1024 * 1024
 #: The pseudo filesystems and the tmpfs overlays are mounted on the *new root*
 #: here, before switch_root.  They are not mounted by the rootfs /init after the
 #: switch because this kernel faults (PTWFAULT, ip=0) when PID 1 execs a new
-#: image after a mount on the already-switched root (isolated by
-#: m23-userland-003: mount then exec in the switched root fails, the same
-#: sequence before switch_root works, and a child process exec'ing after the
-#: mount also works).  The rootfs /init still checks every mount by type and
+#: image after a mount on the already-switched root (mount then exec in the
+#: switched root fails; the same sequence before switch_root works, and a child
+#: process exec'ing after the mount also works).  The rootfs /init still checks every mount by type and
 #: fails loudly if one is missing, so the contract stays with the image.
 INIT_SCRIPT = (
     b"#!/bin/sh\n"
-    b"# DADAO boot initramfs /init (m23-userland-003): mount the read-only\n"
-    b"# EROFS rootfs from the cfx_blk block device, mount the pseudo filesystems\n"
+    b"# DADAO boot initramfs /init: mount the read-only EROFS rootfs from the\n"
+    b"# cfx_blk block device, mount the pseudo filesystems\n"
     b"# and tmpfs overlays on it, then hand over to the rootfs /init.\n"
     b"export PATH=/bin\n"
     b"\n"

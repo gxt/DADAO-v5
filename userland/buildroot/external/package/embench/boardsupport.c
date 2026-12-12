@@ -1,5 +1,5 @@
-/* Linux board support for the Embench support/main.c harness
- * (m23-userland-002).  The harness only requires the three hooks; the
+/* Linux board support for the Embench support/main.c harness.
+ * The harness only requires the three hooks; the
  * markers make a run self-describing on the console.  Correctness is decided
  * by the benchmark's own verify_benchmark(): main() returns !correct.
  */

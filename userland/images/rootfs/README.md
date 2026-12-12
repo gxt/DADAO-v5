@@ -1,7 +1,7 @@
 # rootfs（Buildroot target → 只读 EROFS 镜像）
 
 M23 的 **rootfs**：Buildroot 产出 `output/target`（`ADR-0071` D4），本目录把它打成
-**只读 EROFS 块设备镜像**，并定义 Vast 启动链与 SD 原始布局（`m23-userland-003`）。
+**只读 EROFS 块设备镜像**，并定义 Vast 启动链与 SD 原始布局。
 
 ```
 output/target ──mkfs.erofs──> rootfs.erofs ──offset 0 + 零尾──> sd.img
@@ -15,17 +15,16 @@ vmlinux（内嵌 boot initramfs：/init 挂 /dev/dadao-blk0、switch_root）┘
 
 | 文件 | 职责 |
 | --- | --- |
-| `build_rootfs.py` / `make_manifest.py` | Buildroot 外部树构建入口 + 逐文件 sha256（`m23-userland-002` 建立，`m23-userland-003` 只补 dl 镜像回退） |
-| `make_image.py` | `target` → `rootfs.erofs` + `sd.img` + `manifest.json`（本任务新增） |
-| `make_boot_initramfs.py` | boot initramfs：`/init` 挂 erofs 并 `switch_root`（本任务新增） |
+| `build_rootfs.py` / `make_manifest.py` | Buildroot 外部树构建入口 + 逐文件 sha256（含 dl 镜像回退） |
+| `make_image.py` | `target` → `rootfs.erofs` + `sd.img` + `manifest.json` |
+| `make_boot_initramfs.py` | boot initramfs：`/init` 挂 erofs 并 `switch_root` |
 | `build_boot_kernel.py` | 把 boot initramfs 嵌入 vmlinux（私有 build 目录，不碰共享内核树） |
 | `boot.py` | QEMU / gem5 FS Vast 启动同一套产物并给 shell 喂脚本 |
 | `build.sh` | 一条命令：target → 镜像（可选 `--kernel`、`--check-repro`） |
 
 ## target 软件集
 
-`userland/buildroot/external/configs/dadao_vast_defconfig` 决定 target 内容
-（`m23-userland-004`）：
+`userland/buildroot/external/configs/dadao_vast_defconfig` 决定 target 内容：
 
 - **构建工具**：busybox（init/switch_root/基础 applet 仍是默认）、`make`、
   `bash`、coreutils、util-linux、file、which、tar、gzip、xz、zstd。
@@ -52,7 +51,7 @@ python3 userland/images/rootfs/boot.py --engine qemu \
     --command 'mount; touch /tmp/x && echo tmp-ok; exit 0'
 ```
 
-**产物与构建树分离**（`m23-userland-006`）：五个最终产物——`rootfs.erofs`、
+**产物与构建树分离**：五个最终产物——`rootfs.erofs`、
 `sd.img`、`manifest.json`（镜像）、`initramfs.cpio`、`vmlinux`——默认写到
 `images_dir`（`manifests/install-dirs.lock.toml` 的 `.dadao/images`，经
 `tools/infra/paths.py` 解析，构建脚本不硬编码），可用 `build.sh --out DIR` 覆盖。
@@ -74,11 +73,10 @@ boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
 - 偏移/大小/两个 SHA-256 都写进 `manifest.json` 的 `image` 段；`dd` 取出
   `[0, erofs_bytes)` 必须与 `rootfs.erofs` 逐字节相同（构建入口自己回读断言，证据脚本
   再独立 `cmp` 一次）。
-- **为什么偏移 0**：首期只有一个只读文件系统，不需要引导区；少一层 `losetup` 少一个
-  失败点。**未来对齐点**：M22 重定后 SD 物理通道不在其范围（`.tao/knowledge/MEMORY.md`），
-  本任务只定义形态——若以后要加分区表/FAT 引导区，把 EROFS 起点移到 `EROFS_OFFSET`，
-  同时让 boot initramfs 用 `losetup -o <offset>`（内核 `CONFIG_BLK_DEV_LOOP=y`）挂载，
-  README/manifest 的布局字段随之更新。
+- **偏移 0**：当前只有一个只读文件系统，不设分区表/FAT/引导区。若要加分区表或 FAT
+  引导区，把 EROFS 起点移到 `EROFS_OFFSET`，boot initramfs 改用
+  `losetup -o <offset>`（内核 `CONFIG_BLK_DEV_LOOP=y`）挂载，README/manifest 的布局
+  字段随之更新。
 
 ## erofs 工具来源与确定性
 
@@ -95,7 +93,7 @@ boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
 
 1. `make_boot_initramfs.py` 生成 boot initramfs（复用 minifs 的 `newc` 写入器与静态
    busybox，但**不是** minifs 镜像）：`/init` 挂 `proc/sys/dev`，等
-   `/dev/dadao-blk0`（`m23-linux-001` 的 cfx_blk 驱动），以只读方式挂 erofs 到
+   `/dev/dadao-blk0`（cfx_blk 驱动），以只读方式挂 erofs 到
    `/newroot`，把 `proc/sys/dev` 与 `/tmp`、`/var` 的 tmpfs **挂到 `/newroot` 上**，
    校验 `/newroot/init` 后 `exec switch_root /newroot /init`；任一步失败打印步骤并
    `exit 1`（内核 panic 可见，不会伪装成启动成功）。
@@ -106,14 +104,13 @@ boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
 3. `build_boot_kernel.py` 把该 cpio 作为 `CONFIG_INITRAMFS_SOURCE` 嵌入 vmlinux；
    defconfig/config slice 复用 K6 交付集（`kernel/tools/linux/boot_busybox.py` 的 pins）。
 
-**为什么挂载在 switch_root 之前**：本内核在「已切换根之后、PID 1 派生过子进程再
-exec 新镜像」时触发 `PTWFAULT(ip=0)`（`m23-userland-003` 最小化隔离：切换根后
-`mount` 再 exec、或先跑任一外部命令再 exec 都崩；同样的命令放在 switch_root 之前、
-或由子进程 exec，均正常）。因此挂载放在 boot initramfs 里、在新根上完成，rootfs
-`/init` 只用内建命令校验后 exec，避开该内核缺陷。这是**内核侧待修缺陷**，已登记在
-本任务「遗留问题」，不是 rootfs 设计选择。
+**挂载必须在 switch_root 之前**：本内核在「已切换根之后、PID 1 派生过子进程再
+exec 新镜像」时触发 `PTWFAULT(ip=0)`（切换根后 `mount` 再 exec、或先跑任一外部
+命令再 exec 都崩；同样的命令放在 switch_root 之前、或由子进程 exec，均正常）。
+因此挂载放在 boot initramfs 里、在新根上完成，rootfs `/init` 只用内建命令校验后
+exec，避开该内核缺陷。这是**内核侧待修缺陷**，不是 rootfs 设计选择。
 
-## 已知限制（本任务绕行，须另立任务）
+## 已知限制（绕行，待内核/固件侧修复）
 
 - **内核（exec-after-mount）**：见上；最小复现是 rootfs `/init` 里
   `mount -t proc proc /proc` 后 `exec /bin/echo` ⇒ `PTWFAULT(ip=0)`，同一序列放在
@@ -122,12 +119,12 @@ exec 新镜像」时触发 `PTWFAULT(ip=0)`（`m23-userland-003` 最小化隔离
   `unserved PTW detail=0x1 (MISSIGP)`；对 2 MiB `/bin/busybox` 做 `sha256sum` 必现，
   QEMU 无此问题。故 gem5 证据只用一次 `mount` + shell 内建（挂载/只读/可写/扇区）；
   镜像内容 sha256 由 QEMU 与宿主 manifest 覆盖。
-- **BootROM（`tests/` 侧）**：`m22-testcases-001`（`d5f5a22a8`）重写
-  `tests/ee-vast/hmon_k0_vast.S` 时丢了 `OPEN_SUPV_REGS cfx_blk`，内核首次访问
+- **BootROM（`tests/` 侧）**：`tests/ee-vast/hmon_k0_vast.S` 重写时丢了
+  `OPEN_SUPV_REGS cfx_blk`，内核首次访问
   cfx_blk 即 `CFXPERM`；证据在运行期注入该行（`boot.py --hmon-src`，不改 `tests/`），
   需另立任务补回。
 
-## overlay 选择（本任务内定）
+## overlay 选择
 
 `/tmp`、`/var` 用**两个独立 tmpfs 挂载**，不用 overlayfs 的 upper/work 层：
 

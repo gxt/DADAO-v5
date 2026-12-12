@@ -1,17 +1,18 @@
 @@ power.S — DADAO-v5 step5 BootROM power stage + shared boot helpers
 @@
-@@ m22-testcases-001: Kaiwu-Vast power stage.  The 64 KiB BootROM starts at
+@@ Kaiwu-Vast power stage.  The 64 KiB BootROM starts at
 @@ RESET_PC (0xffff_ffff_0000 = BOOTROM_BASE); the power flat segment is image
 @@ offset 0 (reset vector at 0) and is the only code the CPU runs at reset
 @@ (cfx_power / cfxha 63 / hypv).  It:
 @@
 @@   * copies the hmon flat segment from BootROM to hmon SRAM using the
 @@     build-time constants HMON_OFF / HMON_SIZE / HMON_TARGET
-@@     (`--defsym`, spec/Kaiwu §6.1) — no image table, no ELF parsing;
+@@     (`--defsym`, spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」) — no
+@@     image table, no ELF parsing;
 @@   * programs hmon's H-mode vector/switch mode and traps into it; parks on
 @@     return (poison + self loop).
 @@
-@@ m16-chipyard-025: the RTL (chipyard) test path boots the fixed step5 chain
+@@ The RTL (chipyard) test path boots the fixed step5 chain
 @@ with this same source assembled once more with -defsym POWER_RTL_BODY=1.
 @@ That variant additionally copies the smon flat segment (SMON_* constants)
 @@ into smon SRAM and points the hmon save-and-jump return slot at the
@@ -24,8 +25,8 @@
 	.equ	POWER_RTL_BODY, 0
 	.endif
 
-@@ m22-fpga-001: the FPGA board has no simulator loader, so the power stage
-@@ owns the Tiny release handshake (`spec/Kaiwu §6.2.1`): wait for the hmon
+@@ The FPGA board has no simulator loader, so the power stage owns the Tiny
+@@ release handshake (spec/Kaiwu「主 SRAM 布局与放核握手」): wait for the hmon
 @@ mode-SRAM `VERSION == 1` and `MAILBOX == 0xDADA_0000_0000_ADAD` before
 @@ copying the hmon flat segment over them.  QEMU/gem5 and the chipyard
 @@ simulation image keep POWER_FPGA_RELEASE = 0 and stay byte-identical.
@@ -33,8 +34,9 @@
 	.equ	POWER_FPGA_RELEASE, 0
 	.endif
 
-@@ Build-time segment constants (spec/Kaiwu §6.1).  The builder injects the
-@@ computed values; the defaults keep a standalone assemble/link buildable.
+@@ Build-time segment constants (spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」).
+@@ The builder injects the computed values; the defaults keep a standalone
+@@ assemble/link buildable.
 	.ifndef	HMON_OFF
 	.equ	HMON_OFF, 0
 	.endif

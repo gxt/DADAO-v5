@@ -1,5 +1,5 @@
 diff --git a/package/coremark-pro/coremark-pro.mk b/package/coremark-pro/coremark-pro.mk
-index 6a850885..8f29c7d7 100644
+index 6a850885..c3fd795e 100644
 --- a/package/coremark-pro/coremark-pro.mk
 +++ b/package/coremark-pro/coremark-pro.mk
 @@ -8,7 +8,10 @@ COREMARK_PRO_VERSION = 1.1.2743
@@ -17,7 +17,7 @@ index 6a850885..8f29c7d7 100644
  COREMARK_PRO_MARKS = cjpeg-rose7-preset core linear_alg-mid-100x100-sp loops-all-mid-10k-sp nnet_test parser-125k radix2-big-64k sha-test zip-test
  COREMARK_PRO_SCRIPTS = results_parser.pl cert_median.pl cert_mark.pl headings.txt
  
-+# The Perl result parsers are optional (m23-userland-008): they pull the whole
++# The Perl result parsers are optional: they pull the whole
 +# target Perl interpreter into the image, while the benchmark binaries are
 +# self-checking.  Without them a small shell runner reports the per-workload
 +# exit status instead of a certified score.
@@ -49,7 +49,7 @@ index 6a850885..8f29c7d7 100644
 +	$(Q)chmod 0755 $(TARGET_DIR)/usr/bin/coremark-pro.sh
 +endef
 +
-+# m23-userland-004: the install recipe runs `size $(TARGET_DIR)/usr/bin/<m>`
++# The install recipe runs `size $(TARGET_DIR)/usr/bin/<m>`
 +# and stores its output, so the absolute host build path ends up in the
 +# shipped .size.log files.  Strip the $(TARGET_DIR) prefix so the logs are
 +# relocatable and identical across clean trees.

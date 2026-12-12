@@ -1,5 +1,5 @@
 diff --git a/package/pkg-autotools.mk b/package/pkg-autotools.mk
-index bb65d639..42ecf507 100644
+index bb65d639..fb4d9020 100644
 --- a/package/pkg-autotools.mk
 +++ b/package/pkg-autotools.mk
 @@ -243,6 +243,11 @@ else
@@ -9,7 +9,7 @@ index bb65d639..42ecf507 100644
 +# autoreconf installs the host automake's config.guess/config.sub into
 +# the package tree, overwriting the ones UPDATE_CONFIG_HOOK (POST_PATCH)
 +# just refreshed.  Re-run it after autoreconf so a target that the host
-+# automake does not know (dadao) still configures (m23-userland-004).
++# automake does not know (dadao) still configures.
 +$(2)_PRE_CONFIGURE_HOOKS += UPDATE_CONFIG_HOOK
  # default values are not evaluated yet, so don't rely on this defaulting to YES
  ifneq ($$($(2)_LIBTOOL_PATCH),NO)

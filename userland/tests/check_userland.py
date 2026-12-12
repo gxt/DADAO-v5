@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M23 userland end-to-end gate (``make check-userland``; ``m23-integ-001``).
+"""M23 userland end-to-end gate (``make check-userland``).
 
 One Buildroot ``output/target`` and one ``sd.img`` are exercised on the two
 user-mode engines and the two Vast engines, and the content record is
@@ -69,7 +69,7 @@ import gem5_se_engine as se                              # noqa: E402
 DEFAULT_BUILD = _REPO / ".work" / "build" / "rootfs"
 DEFAULT_IMAGES = install_paths.images_dir()
 DEFAULT_WORK = Path(os.environ.get("CHECK_USERLAND_TMP",
-                                   "/tmp/opencode/m23-integ-001/check-userland"))
+                                   "/tmp/opencode/check-userland"))
 
 ELF_MACHINE_DADAO = 0xDA0
 ELF_ET_EXEC = 2
@@ -244,7 +244,7 @@ def vast_script(cases: list[tuple[str, str]], sha_files: list[str],
     """Guest script: mount + builtin probes + the external loads.
 
     Only ``mount`` and each load are external execs.  gem5 FS trips
-    PTWFAULT/MISSIGP after ~2 applet execs (m23-userland-003), so the tmp and
+    PTWFAULT/MISSIGP after ~2 applet execs, so the tmp and
     root probes are shell builtins (redirection + ``read``) and every gem5
     boot carries a single load.
     """
@@ -292,8 +292,8 @@ def run_vast_parallel(engine: str, kernel: Path, sd: Path,
                       root_outdir: Path) -> dict[str, dict]:
     """Boot one gem5 FS VM per script concurrently (each VM gets one load).
 
-    gem5 FS hits PTWFAULT/MISSIGP after ~2 external execs (the kernel/FS defect
-    recorded by m23-userland-003), so a single boot cannot run the whole load
+    gem5 FS hits PTWFAULT/MISSIGP after ~2 external execs (the kernel/FS defect),
+    so a single boot cannot run the whole load
     set.  Separate concurrent boots keep the same per-boot guarantee while the
     gate stays bounded (one boot wall time instead of N).
     """
@@ -696,8 +696,8 @@ def main() -> int:
 
     # ── 5. Vast gem5 ───────────────────────────────────────────────────────
     if "vast-gem5" in engines:
-        # gem5 FS trips PTWFAULT/MISSIGP after ~2 external execs
-        # (m23-userland-003).  Each boot therefore carries mount + exactly one
+        # gem5 FS trips PTWFAULT/MISSIGP after ~2 external execs.
+        # Each boot therefore carries mount + exactly one
         # load, and the per-load boots run concurrently.  coremark is excluded
         # from FS by cost (its 200-iteration SE run already takes ~67 s; FS is
         # several times slower) and is covered on the other three engines --

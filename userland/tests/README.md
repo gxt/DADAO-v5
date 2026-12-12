@@ -1,4 +1,4 @@
-# userland 端到端门控（M23，`m23-integ-001`）
+# userland 端到端门控（M23）
 
 `make check-userland` 用**同一份** Buildroot `output/target` 与 `sd.img`，把 M23
 rootfs 负载分别放到两个 user 模式引擎和两个 Vast 引擎上跑，并做 manifest 对账：
@@ -38,7 +38,7 @@ python3 userland/tests/check_userland.py --build-dir <dir> --work <dir>
 不满足 L1「仓库完整性 + 组件可用性」的秒级判据（`docs/Process-07`）。L2/L3
 归并留给里程碑收尾时由主会话决定；本目录只保证 `make check-userland` 可独立调。
 
-## 已知平台限制（本门控绕行，不在本任务修）
+## 已知平台限制（门控绕行）
 
 - **内核 exec-after-mount**：`switch_root` 后 PID 1 派生过子进程再 exec 新镜像会
   `PTWFAULT(ip=0)`；rootfs `/init` 用内建命令校验后单次 exec `/bin/sh`，负载由

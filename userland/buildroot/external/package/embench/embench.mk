@@ -7,7 +7,7 @@
 # units directly.  DADAO_EMBENCH_SRC must point at the locked embench-iot
 # checkout (the build entry passes it from the manifest-resolved source tree).
 #
-# `-fPIC -no-pie` (M23 end-to-end, m23-integ-001): the benchmark must run under
+# `-fPIC -no-pie` (M23 end-to-end): the benchmark must run under
 # both user-mode engines; gem5 SE refuses an ET_DYN main program, and a non-PIC
 # program that prints needs an R_DADAO_COPY copy relocation (refused by lld,
 # contract-dynlink).  -fPIC + no PIE keeps a dynamic ET_EXEC with

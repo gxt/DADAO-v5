@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""build-busybox (m14-linux-030 / m20-infra-010): static musl busybox 1.38.0.
+"""build-busybox: static musl busybox 1.38.0.
 
-DADAO's Linux image ships a *static* busybox (no ldso, ADR-0052 as revised
-2026-11-17).  K6 started with a minimal applet set; M20 (``ISS-left-028``, user
-ruling 2026-11-30: "能开的 applet 全开") builds a full user land.  This script
+DADAO's Linux image ships a *static* busybox (no ldso, ADR-0052).  K6 started
+with a minimal applet set; M20 (``ISS-left-028``: 「能开的 applet 全开」)
+builds a full user land.  This script
 is the one build entry point (``make build-busybox``); the config's *source of
 truth* is ``userland/busybox/config.min`` (ADR-0071 D3: busybox is part
 of the image assembly layer, so its patch tree + config live under userland/).
@@ -48,7 +48,7 @@ Prerequisites (missing ones are hard errors, never silent fallbacks)
   for the applets that include ``<linux/...>``/``<mtd/...>``.
 
 Runtime checks (``busybox --version`` / ``--list`` under ``qemu-dadao``) are
-*not* done here: the task evidence runs them (``m20-infra-010``).
+*not* done here; the userland gate runs them.
 """
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 # Single source of truth for the toolchain bin/ and the musl build tree
 # (`toolchain/tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
-from tools.infra import build_musl  # noqa: E402
+from toolchain.tools.infra import build_musl  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 TOOLCHAIN_BIN = build_musl.TOOLCHAIN_BIN
@@ -87,9 +87,9 @@ LINUX_SRC = linux_paths.linux_source_dir()
 MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/include", "include")
 
 # Absent-by-design: no PAM; no line editing (interactive termios semantics are
-# out of M20 scope); no job control.  ash still installs its SIGCHLD handler
-# (m20-linux-011): the `wait` builtin uses waitpid(WNOHANG) + sigsuspend for a
-# background job and cannot be woken by a SIG_DFL-ignored SIGCHLD.
+# out of M20 scope); no job control.  ash still installs its SIGCHLD handler:
+# the `wait` builtin uses waitpid(WNOHANG) + sigsuspend for a background job and
+# cannot be woken by a SIG_DFL-ignored SIGCHLD.
 FORBIDDEN = ("CONFIG_PAM", "CONFIG_FEATURE_EDITING", "CONFIG_FEATURE_TAB_COMPLETION",
              "CONFIG_ASH_JOB_CONTROL", "CONFIG_HUSH_JOB")
 
@@ -517,8 +517,7 @@ def elf_program_header_types(path: Path) -> tuple[int, int, int, int, set[int]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Build the static musl busybox for dadao-unknown-elf "
-                    "(m14-linux-030).")
+        description="Build the static musl busybox for dadao-unknown-elf.")
     parser.add_argument("--jobs", type=int,
                         default=int(os.environ.get("JOBS") or 32),
                         help="parallel make jobs (default: $JOBS or 32)")
@@ -622,8 +621,8 @@ def main() -> int:
         digest = hashlib.sha256(product.read_bytes()).hexdigest()
         if hashlib.sha256(artefact.read_bytes()).hexdigest() != digest:
             raise SetupError(f"copy to {product} does not match the build product")
-        # Downstream K6 tasks (initramfs applet links, m14-linux-031) read these
-        # two product-side copies instead of the throw-away source tree.
+        # The initramfs applet-link step reads these two product-side copies
+        # instead of the throw-away source tree.
         shutil.copy2(src / ".config", build / ".config")
         applets = applet_names(src / "include" / "applet_tables.h")
         (build / "applets.txt").write_text("".join(f"{name}\n" for name in applets),

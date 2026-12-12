@@ -1,7 +1,7 @@
 /*
  * power.lds — step5 BootROM power flat segment
  *
- * m22-testcases-001: Vast 64 KiB BootROM (contracts/machine.yaml).  The power
+ * Vast 64 KiB BootROM (contracts/machine.yaml).  The power
  * stage starts the image (offset 0) and is linked at the reset vector
  * (RESET_PC = 0xffff_ffff_0000 = BOOTROM_BASE).  The image builder places the
  * hmon/smon flat segments at the next 8-byte aligned offsets after this
