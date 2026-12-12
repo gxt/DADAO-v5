@@ -1,6 +1,6 @@
 diff --git a/target/dadao/insn_trans/trans_shift.c.inc b/target/dadao/insn_trans/trans_shift.c.inc
 new file mode 100644
-index 0000000..e8e1dbe
+index 0000000..dc1529c
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_shift.c.inc
 @@ -0,0 +1,599 @@
@@ -116,7 +116,7 @@ index 0000000..e8e1dbe
 +    /* Extract 32-bit source */
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFFFFFULL);
 +    tcg_gen_shr_i64(val, val, shamt);
-+    /* SPEC-069t: zero-extend to64 bits (value semantics) */
++    /* zero-extend to64 bits (value semantics) */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -136,7 +136,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_ext32s_i64(val, rdhc);
 +    tcg_gen_sar_i64(val, val, shamt);
-+    /* SPEC-069t: sign-extend result to64 bits (value semantics)
++    /* sign-extend result to64 bits (value semantics)
 +     * shr.st: arithmetic right shift of sign-extended32-bit value already produces
 +     * correct64-bit sign-extended result */
 +    store_rd(a->hb, val);
@@ -158,7 +158,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFFFFFULL);
 +    tcg_gen_shl_i64(val, val, shamt);
 +    tcg_gen_andi_i64(val, val, 0xFFFFFFFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits (value semantics) */
++    /* zero-extend to64 bits (value semantics) */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -179,7 +179,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFFFFFULL);
 +    tcg_gen_shri_i64(val, val, a->hd);
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -199,7 +199,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_ext32s_i64(val, rdhc);
 +    tcg_gen_sari_i64(val, val, a->hd);
-+    /* SPEC-069t: sign-extend to64 bits */
++    /* sign-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -220,7 +220,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFFFFFULL);
 +    tcg_gen_shli_i64(val, val, a->hd);
 +    tcg_gen_andi_i64(val, val, 0xFFFFFFFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -237,7 +237,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFULL);
 +    tcg_gen_shr_i64(val, val, shamt);
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -254,7 +254,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_shli_i64(val, rdhc, 48);
 +    tcg_gen_sari_i64(val, val, 48); /* sign-extend from 16 */
 +    tcg_gen_sar_i64(val, val, shamt);
-+    /* SPEC-069t: sign-extend to64 bits */
++    /* sign-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -271,7 +271,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFULL);
 +    tcg_gen_shl_i64(val, val, shamt);
 +    tcg_gen_andi_i64(val, val, 0xFFFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -286,7 +286,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFULL);
 +    tcg_gen_shri_i64(val, val, a->hd);
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -301,7 +301,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_shli_i64(val, rdhc, 48);
 +    tcg_gen_sari_i64(val, val, 48);
 +    tcg_gen_sari_i64(val, val, a->hd);
-+    /* SPEC-069t: sign-extend to64 bits */
++    /* sign-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -316,7 +316,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFFFULL);
 +    tcg_gen_shli_i64(val, val, a->hd);
 +    tcg_gen_andi_i64(val, val, 0xFFFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -333,7 +333,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_andi_i64(val, rdhc, 0xFFULL);
 +    tcg_gen_shr_i64(val, val, shamt);
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -350,7 +350,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_shli_i64(val, rdhc, 56);
 +    tcg_gen_sari_i64(val, val, 56);
 +    tcg_gen_sar_i64(val, val, shamt);
-+    /* SPEC-069t: sign-extend to64 bits */
++    /* sign-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -367,7 +367,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFULL);
 +    tcg_gen_shl_i64(val, val, shamt);
 +    tcg_gen_andi_i64(val, val, 0xFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -382,7 +382,7 @@ index 0000000..e8e1dbe
 +    TCGv_i64 val = tcg_temp_new_i64();
 +    tcg_gen_andi_i64(val, rdhc, 0xFFULL);
 +    tcg_gen_shri_i64(val, val, a->hd);
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -397,7 +397,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_shli_i64(val, rdhc, 56);
 +    tcg_gen_sari_i64(val, val, 56);
 +    tcg_gen_sari_i64(val, val, a->hd);
-+    /* SPEC-069t: sign-extend to64 bits */
++    /* sign-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}
@@ -412,7 +412,7 @@ index 0000000..e8e1dbe
 +    tcg_gen_andi_i64(val, rdhc, 0xFFULL);
 +    tcg_gen_shli_i64(val, val, a->hd);
 +    tcg_gen_andi_i64(val, val, 0xFFULL);  /* truncate to N+1 bits */
-+    /* SPEC-069t: zero-extend to64 bits */
++    /* zero-extend to64 bits */
 +    store_rd(a->hb, val);
 +    return true;
 +}

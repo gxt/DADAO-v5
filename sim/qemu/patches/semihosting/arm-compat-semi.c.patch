@@ -1,17 +1,17 @@
 diff --git a/semihosting/arm-compat-semi.c b/semihosting/arm-compat-semi.c
-index 5e5f181..4b24da4 100644
+index 5e5f181..0004d94 100644
 --- a/semihosting/arm-compat-semi.c
 +++ b/semihosting/arm-compat-semi.c
 @@ -106,6 +106,8 @@ static int gdb_open_modeflags[12] = {
   */
  static GuestFD console_in_gf;
  static GuestFD console_out_gf;
-+/* Unopened standard handle 2 writes to the host's stderr (m20-integ-014). */
++/* Unopened standard handle 2 writes to the host's stderr. */
 +static GuestFD stderr_out_gf;
  
  #ifndef CONFIG_USER_ONLY
  
-@@ -216,8 +218,61 @@ static LayoutInfo common_semi_find_bases(CPUState *cs)
+@@ -216,8 +218,60 @@ static LayoutInfo common_semi_find_bases(CPUState *cs)
  static uint64_t syscall_err;
  
  #include "semihosting/uaccess.h"
@@ -51,8 +51,7 @@ index 5e5f181..4b24da4 100644
 + * same address space as semihosting pointers.
 + *
 + * DADAO is the case where it is not: semihosting pointers are **physical
-+ * addresses** (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」, user ruling
-+ * 2026-11-15) while the stack pointer is a VA once the kernel runs on the
++ * addresses** (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」) while the stack pointer is a VA once the kernel runs on the
 + * page table (contract/linux-boot.yml), so `SP - 1` names a VA that the
 + * responder then reads as a PA — an address outside RAM, hence EFAULT.
 + * `target/dadao/common-semi-target.c` therefore provides a strong definition
@@ -73,23 +72,19 @@ index 5e5f181..4b24da4 100644
  static inline uint32_t get_swi_errno(CPUState *cs)
  {
  #ifdef CONFIG_USER_ONLY
-@@ -242,6 +297,59 @@ static void common_semi_cb(CPUState *cs, uint64_t ret, int err)
+@@ -242,6 +296,55 @@ static void common_semi_cb(CPUState *cs, uint64_t ret, int err)
      common_semi_set_ret(cs, ret);
  }
  
 +/*
-+ * Standard output handles (m20-qemu-005, m20-integ-014 ruling B).
++ * Standard output handles (ruling B).
 + *
 + * The v5 test machine reads handle 1 as stdout (console) and handle 2 as
 + * stderr (host stderr), the same three-standard-handle model the chipyard
 + * RTL responder implements (WumingSemi.cc `init_gfiles()`: handle 2 is a
 + * FILE* on the host's stderr) and the one POSIX-style guests assume when
 + * they write to "fd 1"/"fd 2" without a prior SYS_OPEN.
-+ * contract-semihosting §3 now fixes that sink split explicitly (user ruling
-+ * 2026-12-04, variant B).  Before m20-qemu-005 QEMU's arm-compatible
-+ * semihosting left those handles unallocated, so such a write failed with
-+ * EBADF and the bytes were dropped (the cfx probe had to fall back to one
-+ * SYS_WRITEC per byte).
++ * contract-semihosting §3 fixes that sink split explicitly.
 + *
 + * This is a *lookup* fallback, not a reservation: the guest file-descriptor
 + * table keeps allocating from 1 (SYS_OPEN's first handle is still 1, matching
@@ -133,7 +128,7 @@ index 5e5f181..4b24da4 100644
  /*
   * Use 0xdeadbeef as the return value when there isn't a defined
   * return value for the call.
-@@ -297,12 +405,13 @@ static void common_semi_seek_cb(CPUState *cs, uint64_t ret, int err)
+@@ -297,12 +400,13 @@ static void common_semi_seek_cb(CPUState *cs, uint64_t ret, int err)
   * Return an address in target memory of 64 bytes where the remote
   * gdb should write its stat struct. (The format of this structure
   * is defined by GDB's remote protocol and is not target-specific.)
@@ -151,7 +146,7 @@ index 5e5f181..4b24da4 100644
  }
  
  static void
-@@ -310,8 +419,9 @@ common_semi_flen_fstat_cb(CPUState *cs, uint64_t ret, int err)
+@@ -310,8 +414,9 @@ common_semi_flen_fstat_cb(CPUState *cs, uint64_t ret, int err)
  {
      if (!err) {
          /* The size is always stored in big-endian order, extract the value. */
@@ -163,7 +158,7 @@ index 5e5f181..4b24da4 100644
                                  offsetof(struct gdb_stat, gdb_st_size),
                                  &size, 8, 0)) {
              ret = -1, err = EFAULT;
-@@ -328,8 +438,9 @@ common_semi_readc_cb(CPUState *cs, uint64_t ret, int err)
+@@ -328,8 +433,9 @@ common_semi_readc_cb(CPUState *cs, uint64_t ret, int err)
      if (!err) {
          CPUArchState *env G_GNUC_UNUSED = cpu_env(cs);
          uint8_t ch;
@@ -174,7 +169,7 @@ index 5e5f181..4b24da4 100644
              ret = -1, err = EFAULT;
          } else {
              ret = ch;
-@@ -362,6 +473,12 @@ bool semihosting_arm_compatible(void)
+@@ -362,6 +468,12 @@ bool semihosting_arm_compatible(void)
  
  void semihosting_arm_compatible_init(void)
  {
@@ -187,7 +182,7 @@ index 5e5f181..4b24da4 100644
      /* For ARM-compat, the console is in a separate namespace. */
      if (use_gdb_syscalls()) {
          console_in_gf.type = GuestFDGDB;
-@@ -404,7 +521,23 @@ void do_common_semihosting(CPUState *cs)
+@@ -404,7 +516,23 @@ void do_common_semihosting(CPUState *cs)
          GET_ARG(0);
          GET_ARG(1);
          GET_ARG(2);
@@ -212,7 +207,7 @@ index 5e5f181..4b24da4 100644
          if (!s) {
              goto do_fault;
          }
-@@ -453,7 +586,12 @@ void do_common_semihosting(CPUState *cs)
+@@ -453,7 +581,12 @@ void do_common_semihosting(CPUState *cs)
  
      case TARGET_SYS_CLOSE:
          GET_ARG(0);
@@ -226,7 +221,7 @@ index 5e5f181..4b24da4 100644
          break;
  
      case TARGET_SYS_WRITEC:
-@@ -467,7 +605,11 @@ void do_common_semihosting(CPUState *cs)
+@@ -467,7 +600,11 @@ void do_common_semihosting(CPUState *cs)
  
      case TARGET_SYS_WRITE0:
          {
@@ -239,7 +234,7 @@ index 5e5f181..4b24da4 100644
              if (len < 0) {
                  common_semi_dead_cb(cs, -1, EFAULT);
              } else {
-@@ -481,7 +623,16 @@ void do_common_semihosting(CPUState *cs)
+@@ -481,7 +618,16 @@ void do_common_semihosting(CPUState *cs)
          GET_ARG(0);
          GET_ARG(1);
          GET_ARG(2);
@@ -257,7 +252,7 @@ index 5e5f181..4b24da4 100644
          break;
  
      case TARGET_SYS_READ:
-@@ -492,9 +643,16 @@ void do_common_semihosting(CPUState *cs)
+@@ -492,9 +638,16 @@ void do_common_semihosting(CPUState *cs)
          break;
  
      case TARGET_SYS_READC:
@@ -276,7 +271,7 @@ index 5e5f181..4b24da4 100644
  
      case TARGET_SYS_ISERROR:
      {
-@@ -506,7 +664,34 @@ void do_common_semihosting(CPUState *cs)
+@@ -506,7 +659,34 @@ void do_common_semihosting(CPUState *cs)
      }
      case TARGET_SYS_ISTTY:
          GET_ARG(0);
@@ -284,7 +279,7 @@ index 5e5f181..4b24da4 100644
 +        /*
 +         * Standard handles 0/1/2 the guest has not opened report the real
 +         * isatty of the console sink, not a constant (contract-semihosting
-+         * §3, user ruling 2026-12-03).  The sink split of m20-integ-014
++         * §3).  The sink split
 +         * (handle 2 -> host stderr) does not change SYS_ISTTY: this answer
 +         * describes the console chardev for both unopened 1 and 2.  A handle
 +         * the guest opened always wins: common_semi_std_out() only matches
@@ -312,7 +307,7 @@ index 5e5f181..4b24da4 100644
          break;
  
      case TARGET_SYS_SEEK:
-@@ -516,10 +701,25 @@ void do_common_semihosting(CPUState *cs)
+@@ -516,10 +696,25 @@ void do_common_semihosting(CPUState *cs)
          break;
  
      case TARGET_SYS_FLEN:

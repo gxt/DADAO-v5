@@ -1,6 +1,6 @@
 diff --git a/target/dadao/insn_trans/trans_ctrl.c.inc b/target/dadao/insn_trans/trans_ctrl.c.inc
 new file mode 100644
-index 0000000..37352e6
+index 0000000..9ca54ff
 --- /dev/null
 +++ b/target/dadao/insn_trans/trans_ctrl.c.inc
 @@ -0,0 +1,582 @@
@@ -380,7 +380,7 @@ index 0000000..37352e6
 +    return true;
 +}
 +
-+/* ── cfx/trap/escape (QEMU-044t): route into the SEE exception flow and the
++/* ── cfx/trap/escape: route into the SEE exception flow and the
 + * cfx register file (see helper.c helper_cfx_trap/escape/cfx2rd/cfx2rc).
 + * trap/escape/cfx2rd/cfx2rc now execute; the removed cfxld/cfxst leave their
 + * two opcodes blank (reserved => UNDI, SimRISC-00).  These helpers always set

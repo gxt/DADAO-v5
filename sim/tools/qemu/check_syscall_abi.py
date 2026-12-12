@@ -17,7 +17,7 @@ The facts, each derived from a different artefact:
    * gem5 ``src/arch/dadao/se_workload.cc:dadaoArgmask`` (the SE path),
    * musl ``src/thread/dadao/syscall_cp.s`` (the cancellable path),
    * the **kernel** ``arch/dadao/kernel/syscall_argmask.c`` (the guest-side
-     entry, ``m14-linux-023``): the generic ``SYSCALL_DEFINE`` chain hands the
+     entry): the generic ``SYSCALL_DEFINE`` chain hands the
      body its arguments positionally, so the entry rebuilds each one from the
      bank this table names.
 
@@ -31,7 +31,7 @@ The facts, each derived from a different artefact:
    ``case Sys*`` in ``SEWorkload::syscall`` must resolve to a table row, and no
    arm may read a bank directly: the only ``tc->getReg(rd(15))`` allowed is the
    syscall number itself.  A hand-written bank choice is exactly the defect
-   GEM5-023t's fcntl arm hit.
+   the fcntl arm hit.
 4. **table completeness** -- every syscall name this libc can issue (the SYS_*
    names in musl's sources ∩ the names the port's ``bits/syscall.h.in``
    defines ∩ the locked number table) must have an entry.  An absent number
@@ -394,7 +394,7 @@ def main() -> int:
           extra_names)
 
     # 3c. the kernel carrier -- the same table, read by the SYSCALL_DEFINE
-    # entry wrappers (m14-linux-023, user ruling C′).  It is the guest's own
+    # entry wrappers (ruling C′).  It is the guest's own
     # side, so a row edited here alone must fail exactly like one edited in
     # musl or on the host side.
     kern_text, kern_origin = source(KERNEL_TABLE)

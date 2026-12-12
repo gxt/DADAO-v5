@@ -1,5 +1,5 @@
 diff --git a/linux-user/syscall.c b/linux-user/syscall.c
-index cfa68df..7a5ee24 100644
+index cfa68df..74ebbc5 100644
 --- a/linux-user/syscall.c
 +++ b/linux-user/syscall.c
 @@ -1767,7 +1767,10 @@ static inline abi_long host_to_target_sockaddr(abi_ulong target_addr,
@@ -20,7 +20,7 @@ index cfa68df..7a5ee24 100644
      host_ip->cgid = tswap32(target_ip->cgid);
 -#if defined(TARGET_ALPHA) || defined(TARGET_MIPS) || defined(TARGET_PPC)
 +    /*
-+     * DADAO (m20-infra-024) keeps the asm-generic ipc64_perm: mode is a
++     * DADAO  keeps the asm-generic ipc64_perm: mode is a
 +     * 32-bit __kernel_mode_t, not the 16-bit field of the old big-endian
 +     * ports; a 16-bit conversion would keep the wrong half.
 +     */
@@ -97,7 +97,7 @@ index cfa68df..7a5ee24 100644
  }
  
 +/*
-+ * QEMU-066t (ISS-296): PI futexes keep the *owner TID* in the futex word.
++ * PI futexes keep the *owner TID* in the futex word (ISS-296).
 + *
 + * qemu-user hands the guest address (and only that address) to the host kernel,
 + * which reads and writes the word in HOST byte order.  On a big-endian target
@@ -204,8 +204,8 @@ index cfa68df..7a5ee24 100644
 -             * track the guest allocations in QEMU and apply the limits ourselves.
 -             * For now, just tell the guest the call succeeded but don't actually
 -             * limit anything.
-+             * crash or hang or die if its allocations fail.  QEMU-084t
-+             * (ISS-343) therefore keeps the guest's value and enforces it in
++             * crash or hang or die if its allocations fail.
++             * The guest's value is therefore kept and enforced in
 +             * target_mmap()/do_brk() -- for DADAO only, which is the single
 +             * target this tree ships; other targets keep the historical no-op.
               */
@@ -250,7 +250,7 @@ index cfa68df..7a5ee24 100644
  #ifdef TARGET_NR_set_robust_list
 +#if defined(TARGET_DADAO)
 +    /*
-+     * QEMU-066t (ISS-297): registration/query consistency only.
++     * Registration/query consistency only (ISS-297).
 +     *
 +     * The kernel uses this list to walk the *guest* list on thread death; a
 +     * host kernel cannot do that (guest pointers are not host pointers), and it
@@ -320,7 +320,7 @@ index cfa68df..7a5ee24 100644
 +        uint64_t guest_cur, guest_max;
 +
 +        /*
-+         * QEMU-084t (ISS-343): the three memory limits are kept by the
++         * The three memory limits are kept by the
 +         * emulator and enforced in target_mmap()/do_brk(), so the guest gets
 +         * back what it set instead of RLIM_INFINITY.  Only "self" is
 +         * implemented (pid 0, getpid() or gettid()): qemu-user has no

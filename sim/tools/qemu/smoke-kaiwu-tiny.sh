@@ -1,6 +1,6 @@
 #!/bin/bash
 # Minimal load-rule smoke test for the DADAO Kaiwu-Tiny machine
-# (m19-qemu-001; spec/Kaiwu: 8 KiB BootROM + 256 KiB SRAM).
+# (spec/Kaiwu: 8 KiB BootROM + 256 KiB SRAM).
 #
 # Verifies:
 #   * qemu-system-dadao exists and -M ? shows kaiwu-tiny / kaiwu-vast;
@@ -17,7 +17,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 QEMU_BIN="${SCRIPT_DIR}/../../.work/build/qemu/qemu-system-dadao"
-TMPDIR=$(mktemp -d /tmp/opencode/m19-qemu-001-smoke.XXXXXX)
+TMPDIR=$(mktemp -d /tmp/opencode/qemu-tiny-smoke.XXXXXX)
 trap "rm -rf $TMPDIR" EXIT
 
 pass=0

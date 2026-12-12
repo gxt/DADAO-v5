@@ -1,6 +1,6 @@
 diff --git a/linux-user/dadao/cpu_loop.c b/linux-user/dadao/cpu_loop.c
 new file mode 100644
-index 0000000..e7bd275
+index 0000000..a5ec5c8
 --- /dev/null
 +++ b/linux-user/dadao/cpu_loop.c
 @@ -0,0 +1,547 @@
@@ -16,7 +16,7 @@ index 0000000..e7bd275
 + *   * arguments: routed BY TYPE into rd16+ (data) / rb16+ (address) with the
 + *     two banks counted independently (contract-syscall.md「参数与返回」);
 + *   * result: rd8; an error is a NEGATIVE rd8 (-errno), never rd1
-+ *     (contract-syscall.md「errno 约定（**已裁定**）」, user ruling 2026-10-14);
++ *     (contract-syscall.md「errno 约定（**已裁定**）」);
 + *   * the callee resumes at the instruction after the trap;
 + *   * an unknown number reaches do_syscall() and comes back as -ENOSYS -- it is
 + *     never silently "successful".

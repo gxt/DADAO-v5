@@ -1,14 +1,14 @@
 diff --git a/linux-user/dadao/signal.c b/linux-user/dadao/signal.c
 new file mode 100644
-index 0000000..904337c
+index 0000000..15a044e
 --- /dev/null
 +++ b/linux-user/dadao/signal.c
 @@ -0,0 +1,279 @@
 +/*
 + * DADAO signal frames for linux-user.
 + *
-+ * The frame layout is the one the kernel uapi froze (m14-linux-046) and musl
-+ * reads (m14-infra-005), not a provisional shape:
++ * The frame layout is the one the kernel uapi froze and musl
++ * reads, not a provisional shape:
 + *
 + *     user_regs_struct         2048 B, four 64-slot register groups:
 + *         rd  offset    0   [0] = status (software container, not a register)
@@ -58,7 +58,7 @@ index 0000000..904337c
 +};
 +
 +/*
-+ * QEMU-066t (ISS-298): `uc_mcontext` must sit at the *guest's* offset.  musl's
++ * `uc_mcontext` must sit at the *guest's* offset (ISS-298).  musl's
 + * arch/dadao/bits/signal.h declares
 + *
 + *     ucontext_t = { unsigned long uc_flags; ucontext_t *uc_link;
@@ -195,7 +195,7 @@ index 0000000..904337c
 +    /*
 +     * Entering a signal handler is "exception/interrupt entry" for LR/SC
 +     * purposes (SimRISC-11): the reservation is gone, so an `sc` after
-+     * the handler returns can never succeed (QEMU-067t).
++     * the handler returns can never succeed.
 +     */
 +    env->lock_valid = 0;
 +

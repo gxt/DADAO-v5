@@ -1,9 +1,9 @@
 diff --git a/hw/dadao/dadao-machine.c b/hw/dadao/dadao-machine.c
 new file mode 100644
-index 0000000..610ada7
+index 0000000..309cc07
 --- /dev/null
 +++ b/hw/dadao/dadao-machine.c
-@@ -0,0 +1,1746 @@
+@@ -0,0 +1,1745 @@
 +/*
 + * DADAO Kaiwu bare-metal test machines for QEMU
 + *
@@ -24,7 +24,7 @@ index 0000000..610ada7
 + * Machine types (M12; spec/Kaiwu「内存映射与复位」): `kaiwu-tiny` and `kaiwu-vast` each
 + * fix their profile at the machine type; there is no runtime `profile=`
 + * selector and no compatibility machine-name alias.
-+ * `vast` is Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003):
++ * `vast` is Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」):
 + *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, RO+X)
 + *   reset vec:  0xffff_ffff_0000 (= ROM base; the reset vector is its start)
 + *   PA RAM:     0 .. 1 GiB (RWX; reached through the PTW identity map)
@@ -32,7 +32,7 @@ index 0000000..610ada7
 + *               power 8 KiB each, all at (cfxha << 42) | 0x3ff_0000_0000
 + *   full cfx/PTW register file; `-bios` keeps the 64 KiB reset window;
 + *   `bootrom-image` takes exactly 64 KiB.
-+ * `tiny` is Kaiwu-Tiny (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m19-spec-002):
++ * `tiny` is Kaiwu-Tiny (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」):
 + *   Boot ROM:   0xffff_ffff_0000 .. 0xffff_ffff_1fff (8 KiB, RO+X)
 + *   SRAM:       0xffff_ff00_0000 .. 0xffff_ff03_ffff (256 KiB, RWX) with the
 + *               fixed layout of spec/Kaiwu「核内地址空间划分（测试机约定）」/「Kaiwu-Tiny 的主 SRAM 布局与放核握手」: header
@@ -46,7 +46,7 @@ index 0000000..610ada7
 + *               ELF PT_LOAD is SRAM-only (e_entry must be 0xffff_ff00_2000).
 + *   cfx_power (cfx63) + cfx3 hmon only; no PTW / smon / pmem / PA-0 alias.
 + *
-+ * Loading paths per ADR-0004 D2.2/D2.3 (rev. 2026-10-06, SPEC-107t) and
++ * Loading paths per ADR-0004 D2.2/D2.3 and
 + * contract-elf.md「段对齐与 VA=PA」/「端到端 artifact pipeline」 -- two paths coexist, selected by the kernel's ELF
 + * magic (0x7f 'E' 'L' 'F'):
 + *
@@ -59,9 +59,8 @@ index 0000000..610ada7
 + *                   profile's mapped regions; contract-elf.md
 + *                  「e_flags 对象/ABI 格式版本字段」/「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」).  Vast's loadable set is the three
 + *                   64 KiB mode-SRAM windows (entry = base + 0x2000) plus
-+ *                   PA RAM (m20-spec-003); the BootROM and the seven 8 KiB
-+ *                   cfx SRAMs are read-only for the host loader
-+ *                   (user decision D, 2026-10-09).
++ *                   PA RAM; the BootROM and the seven 8 KiB
++ *                   cfx SRAMs are read-only for the host loader.
 + *                   Tiny does not use this path: it requires the fixed
 + *                   BootROM firmware and loads the application into SRAM.
 + *                   The segment placement (VA=PA, .bss zero-fill) and the
@@ -112,7 +111,7 @@ index 0000000..610ada7
 +#include "qom/object.h"
 +#include "target/dadao/cpu.h"
 +
-+/* Shadow D-cache proxy ops (target/dadao/helper.c; m16-qemu-002). */
++/* Shadow D-cache proxy ops (target/dadao/helper.c). */
 +extern const MemoryRegionOps dadao_dcache_ops;
 +
 +/* ---------------------------------------------------------------------------
@@ -125,8 +124,8 @@ index 0000000..610ada7
 + * load_elf() API) rather than re-implemented here.  The ELF header rules
 + * (e_type == ET_EXEC, e_flags version 1 / reserved bits zero) and the segment
 + * consistency/range rules (p_filesz <= p_memsz, p_vaddr == p_paddr, segment
-+ * interval inside RAM -- RAM-only, a ROM-window segment is a load error; user
-+ * decision D, 2026-10-09) that the upstream loader does not enforce
++ * interval inside RAM -- RAM-only, a ROM-window segment is a load error)
++ * that the upstream loader does not enforce
 + * -- contract-elf.md「e_flags 对象/ABI 格式版本字段」/「VA=PA（freestanding 无 MMU）」/「ELF 路径（M4 起新增）」 -- are checked here before the load.
 + * ------------------------------------------------------------------------- */
 +
@@ -140,8 +139,8 @@ index 0000000..610ada7
 +#define DADAO_EFLAGS_VERSION_1      0x00000001u
 +
 +/*
-+ * Host-loader window tables (contract-elf.md「段对齐与 VA=PA」/「ELF 路径（M4 起新增）」; spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」;
-+ * m20-spec-003).  The table mirrors the RTL loader (`WumingLoadMem`):
++ * Host-loader window tables (contract-elf.md「段对齐与 VA=PA」/「ELF 路径（M4 起新增）」; spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」).
++ * The table mirrors the RTL loader (`WumingLoadMem`):
 + *
 + *   loadable windows  - a PT_LOAD segment must fall entirely inside ONE of
 + *                       them, and `e_entry` must be one window's `entry`.
@@ -294,7 +293,7 @@ index 0000000..610ada7
 +}
 +
 +/*
-+ * Path selector (ADR-0004 D2.3, SPEC-107t): read only the leading magic so a
++ * Path selector (ADR-0004 D2.3): read only the leading magic so a
 + * large raw-bin kernel is not slurped into host memory just to classify it.
 + * Returns false when the file is unreadable or is not an ELF.
 + */
@@ -394,7 +393,7 @@ index 0000000..610ada7
 + * (p_vaddr == p_paddr), and the segment interval [p_vaddr, p_vaddr + p_memsz)
 + * fitting inside RAM with no arithmetic overflow.  An ELF loaded over -kernel
 + * is a RAM image, so a segment in the boot ROM window is a load-stage error
-+ * too (user decision D, 2026-10-09).  A violation is a load-stage error
++ * too.  A violation is a load-stage error
 + * (non-zero process exit), a different layer from guest faults (ADR-0004
 + * D4/D5).  The check is read-only and leaves the actual placement to the
 + * upstream loader.  A malformed file (short header, program header table out
@@ -496,7 +495,7 @@ index 0000000..610ada7
 +            uint64_t wend = wbase + wins[r].size;
 +
 +            /* The whole segment must fit inside ONE window (no straddling,
-+             * m20-spec-003: the RTL loader enforces the same rule). */
++             * the RTL loader enforces the same rule). */
 +            if (p_vaddr >= wbase && end <= wend) {
 +                mapped = true;
 +                break;
@@ -580,14 +579,14 @@ index 0000000..610ada7
 +    close(fd);
 +}
 +
-+/* cfx5 cache model (`-machine kaiwu-vast,cache-model=off|on`; m16-qemu-001).
++/* cfx5 cache model (`-machine kaiwu-vast,cache-model=off|on`).
 + * The model decides whether the cache has *effects*, never whether cfx5
-+ * exists (user ruling 2026-11-22: a Linux kernel runs its cache maintenance
++ * exists (a Linux kernel runs its cache maintenance
 + * unconditionally).  OFF is the historical direct-map test machine
 + * (Linux/K0/inst unchanged): `cache_exist` reads 0, every maintenance
 + * command completes as a no-op, and no shadow proxy is built.  ON reports I
 + * and D (`cache_exist` = 0b11) for the arch test scope and installs the
-+ * shadow D-cache data path over the RAM window (m16-qemu-002; the cfx5
++ * shadow D-cache data path over the RAM window (the cfx5
 + * maintenance commands themselves are wired in a later task).
 + * The enum is zero-initialised like every other QOM field, so OFF is the
 + * default. */
@@ -604,7 +603,7 @@ index 0000000..610ada7
 +    /* cfx5 cache model; only Kaiwu-Vast accepts ON (CACHE-27/28). */
 +    DadaoCacheModel cache_model;
 +    /* cfx_blk backend: the id of a `-drive if=none,...` BlockBackend
-+     * (DADAO-12 §4.12; m23-qemu-001).  Empty/NULL => no backend. */
++     * (DADAO-12 §4.12).  Empty/NULL => no backend. */
 +    char *blk_drive;
 +} DadaoMachineState;
 +
@@ -788,7 +787,7 @@ index 0000000..610ada7
 +}
 +
 +/* Load an ELF -kernel and return its e_entry.  The entry must be one of the
-+ * profile's loadable-window entries (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003: on
++ * profile's loadable-window entries (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」: on
 + * Vast the mode-SRAM entries `base + 0x2000`; on Tiny the fixed application
 + * entry).  A different e_entry is a load-stage error, never silently
 + * overridden. */
@@ -815,7 +814,7 @@ index 0000000..610ada7
 +        error_report("dadao: ELF kernel '%s': e_entry %#" PRIx64 " is not a "
 +                     "loadable-window entry (accepted: the 64 KiB mode-SRAM "
 +                     "entries umon %#" PRIx64 ", smon %#" PRIx64 ", hmon %#"
-+                     PRIx64 "; m20-spec-003)",
++                     PRIx64 ")",
 +                     filename, entry,
 +                     (uint64_t)(DADAO_SRAM_BASE(DADAO_CFXHA_UMON) +
 +                                DADAO_SRAM_ENTRY_OFFSET),
@@ -836,12 +835,12 @@ index 0000000..610ada7
 +    ssize_t bios_size;
 +
 +    /* Size first, so the diagnostic names the image's real size: a 4 MiB
-+     * Kaiwu-Vast image from the pre-m20-spec-003 geometry must be rejected
++     * Kaiwu-Vast image from the earlier geometry must be rejected
 +     * with the expected 64 KiB spelled out, not with a loader error. */
 +    if (file_size >= 0 && (uint64_t)file_size != prof->rom_size) {
 +        error_report("dadao: bootrom-image '%s' is %" PRId64 " bytes; the "
 +                     "Kaiwu-%s BootROM is exactly %" PRIu64 " bytes (64 KiB "
-+                     "for Kaiwu-Vast, 8 KiB for Kaiwu-Tiny; m20-spec-003)",
++                     "for Kaiwu-Vast, 8 KiB for Kaiwu-Tiny)",
 +                     filename, file_size,
 +                     prof == &dadao_profile_vast ? "Vast" : "Tiny",
 +                     prof->rom_size);
@@ -930,7 +929,7 @@ index 0000000..610ada7
 +    dadao_wr_be32(p + 4, (uint32_t)v);
 +}
 +
-+/* Host loader -> cfx_power release handshake (spec/Kaiwu §6.2.1, m19-qemu-003).
++/* Host loader -> cfx_power release handshake (spec/Kaiwu §6.2.1).
 + * The payload is already loaded when this runs; write VERSION = 1 first, then
 + * commit MAILBOX (low half 0x0000ADAD at +0x104, high half 0xDADA0000 at
 + * +0x100 -- the spec's payload -> VERSION -> low -> high order).  power polls
@@ -1021,7 +1020,7 @@ index 0000000..610ada7
 +
 +/* True when [base, end) intersects the「Kaiwu-Vast 内核装载与启动 ABI」 forbidden windows: the boot
 + * reservation, the BootROM and every core-internal SRAM (the loader must not
-+ * preload any of them; spec/Kaiwu「内核装载」 /「核内地址空间划分（测试机约定）」, m20-spec-003). */
++ * preload any of them; spec/Kaiwu「内核装载」 /「核内地址空间划分（测试机约定）」). */
 +static bool dadao_k0_forbidden_overlap(uint64_t base, uint64_t end,
 +                                       const DadaoProfile *prof,
 +                                       const char **what)
@@ -1231,7 +1230,7 @@ index 0000000..610ada7
 +}
 +
 +/*
-+ * initramfs (spec/Kaiwu「initramfs」, user ruling 2026-12-04): a cpio newc
++ * initramfs (spec/Kaiwu「initramfs」): a cpio newc
 + * archive of at most 64 MiB, placed verbatim at PA 0x400_0000 (the PA of
 + * initramfs_base VA 0x0200_0400_0000) and reported through boot info +0x30.
 + * The byte count itself has no further meaning: the loader only rejects an
@@ -1457,11 +1456,11 @@ index 0000000..610ada7
 +    }
 +
 +    /* Create the CPU and pin its profile before realize: reset derives PC and
-+     * geometry from env->prof (spec/Kaiwu「内存映射与复位」; QEMU-079t). */
++     * geometry from env->prof (spec/Kaiwu「内存映射与复位」). */
 +    cpu = DADAO_CPU(qdev_new(DADAO_CPU_TYPE_NAME("any")));
 +    cpu->env.prof = prof;
-+    /* cfx5 register face is a runtime capability of this machine instance
-+     * (m16-qemu-001); the CPU reset derives cache_enable from it. */
++    /* cfx5 register face is a runtime capability of this machine instance;
++     * the CPU reset derives cache_enable from it. */
 +    cpu->env.cache_model_on = (ms->cache_model == DADAO_CACHE_MODEL_ON);
 +    /* cfx_blk backend (DADAO-12 §4.12): a BlockBackend created by
 +     * `-drive if=none,...` and named here.  An unknown id is a start-up
@@ -1502,13 +1501,13 @@ index 0000000..610ada7
 +    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
 +     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The Tiny main SRAM is one
 +     * contiguous window with no address decode; guard_lo is reserved but maps
-+     * like the rest of RAM (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」, m19-spec-009). */
++     * like the rest of RAM (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」). */
 +    ram = g_new(MemoryRegion, 1);
 +    memory_region_init_ram(ram, NULL, "dadao-ram", prof->ram_size,
 +                           &error_fatal);
 +    memory_region_add_subregion(system_memory, prof->ram_base, ram);
 +
-+    /* Shadow D-cache (m16-qemu-002; contract-cache CACHE-05/27/30).  With
++    /* Shadow D-cache (contract-cache CACHE-05/27/30).  With
 +     * cache-model=on the guest's data accesses are redirected by tlb_fill to
 +     * this proxy window, which models an 8-way x 128-set x 64 B write-back
 +     * cache over the RAM window.  The proxy sits at a host address outside the
@@ -1539,13 +1538,13 @@ index 0000000..610ada7
 +    }
 +
 +    /* BootROM: Vast 64 KiB at 0xffff_ffff_0000, Tiny 8 KiB at the same base
-+     * (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m20-spec-003). */
++     * (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」). */
 +    rom = g_new(MemoryRegion, 1);
 +    memory_region_init_rom(rom, NULL, "dadao-rom", prof->rom_size,
 +                           &error_fatal);
 +    memory_region_add_subregion(system_memory, prof->rom_base, rom);
 +
-+    /* Core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003): one RAM region per
++    /* Core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」): one RAM region per
 +     * `DadaoProfile.sram` entry, at a host address outside the 56-bit guest
 +     * PA space, so a guest PA can never alias it.  The CPU reaches each window
 +     * through tlb_fill and the owning cfx's internal address; the host loader
@@ -1696,10 +1695,10 @@ index 0000000..610ada7
 +    object_class_property_set_description(oc, "bootrom-image",
 +        "BootROM image loaded at the profile ROM base (exact ROM size)");
 +
-+    /* cfx5 cache model property (m16-qemu-001; contract-cache CACHE-27):
++    /* cfx5 cache model property (contract-cache CACHE-27):
 +     * a machine property so every existing command line keeps working.
 +     * Default off; "on" is Kaiwu-Vast only and installs the cfx5 register
-+     * face plus the shadow D-cache data path (m16-qemu-002). */
++     * face plus the shadow D-cache data path. */
 +    object_class_property_add_str(oc, "cache-model",
 +                                  dadao_machine_get_cache_model,
 +                                  dadao_machine_set_cache_model);
@@ -1708,7 +1707,7 @@ index 0000000..610ada7
 +        "direct RAM) or 'on' (Kaiwu-Vast I+D, cache_exist 0b11, shadow "
 +        "write-back D-cache)");
 +
-+    /* cfx_blk backend property (DADAO-12 §4.12; m23-qemu-001): the id of a
++    /* cfx_blk backend property (DADAO-12 §4.12): the id of a
 +     * `-drive if=none,...` backend, Kaiwu-Vast only. */
 +    object_class_property_add_str(oc, "blk-drive",
 +                                  dadao_machine_get_blk_drive,

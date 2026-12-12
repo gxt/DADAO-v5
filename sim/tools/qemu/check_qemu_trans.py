@@ -130,7 +130,7 @@ def run(yaml_path, src_dir, strict=False) -> int:
 # ---------------------------------------------------------------------------
 def self_test() -> int:
     repo = REPO_ROOT
-    tmp_root = os.path.join(tempfile.gettempdir(), "opencode", "INFRA-102t")
+    tmp_root = os.path.join(tempfile.gettempdir(), "opencode", "qemu-trans-check")
     os.makedirs(tmp_root, exist_ok=True)
     tmpdir = tempfile.mkdtemp(prefix="check-qemu-trans-", dir=tmp_root)
     try:

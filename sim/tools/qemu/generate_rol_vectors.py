@@ -9,7 +9,7 @@ Source of truth (Spec-first, no QEMU/LLVM reverse-engineering):
 
 The expected value is derived from the rotate definition itself:
     rol(x, n, W) = ((x << (n mod W)) | (x >> (W - (n mod W)))) & (2**W - 1)
-and stored zero-extended to 64 bits (SPEC-069t value semantics).
+and stored zero-extended to 64 bits (value semantics).
 
 `rol` identities are `scope: m9`, so they cannot live under
 `tests/inst/base/` (validate_vectors.py requires `tests/inst/base/*.yaml`

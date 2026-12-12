@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k0_boot_probe.py — Kaiwu-Vast K1 boot probe (m14-qemu-001).
+"""k0_boot_probe.py — Kaiwu-Vast K1 boot probe.
 
 Builds the K1 firmware (`tests/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`: boot hmon + smon) on top of
 the reused step5 power stage, builds the minimal raw/ELF probe kernel, runs it
@@ -66,7 +66,7 @@ SMON_S = os.path.join(K0_DIR, "smon_k0_vast.S")
 
 DEFAULT_QEMU = str(_paths.host_toolchain_bin() / "qemu-system-dadao")
 TOOLCHAIN = _paths.host_toolchain_bin()
-TMP_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/m14-qemu-001"
+TMP_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/qemu-k0-boot-probe"
 WORK = os.path.join(TMP_ROOT, "k0_boot_probe")
 TIMEOUT = 120
 
@@ -226,7 +226,7 @@ def build_firmware(out_dir, neg_case=0, *, hmon_src=None, power_defs=(),
                    hmon_defs=(), smon_defs=(), name=None):
     """Assemble power (step5) + k0 hmon/smon and pack the flat BootROM.
 
-    ``m22-testcases-001``: the image is power+hmon+smon flat segments; the
+    The image is power+hmon+smon flat segments; the
     builder injects the computed ``*_OFF``/``*_SIZE`` constants with
     ``--defsym`` (spec/Kaiwu §6.1).  The keyword arguments remain the K1 hook
     for variant builds (``BOOTINFO_MAGIC``/``POWER_MARK``/``SMON_NEG_CASE``).
@@ -484,7 +484,7 @@ def check_positive(tag, rc, blocks, err, bootrom, kernel_size):
     expect("%s: CFXCODE (smon)" % tag, 2, last.get("cfxcode", -1))
     expect("%s: PTBR" % tag, 0, last.get("ptbr", -1))
     expect("%s: PTW_ENABLE" % tag, 1, last.get("ptw", -1))
-    # ADR-0061 (m18-qemu-005): the async mask is one per-hart value dumped as
+    # ADR-0061: the async mask is one per-hart value dumped as
     # GIM; the old per-mode `INTRMASK` dump line was removed, so GIM is the
     # single source for this assertion.
     expect("%s: CFX02 GIM (async mask)" % tag, ABI["async_mask"],
@@ -712,7 +712,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--qemu", default=DEFAULT_QEMU)
     ap.add_argument("--kernel", default=None,
-                    help="optional integration input (m14-linux-002 vmlinux)")
+                    help="optional integration input (vmlinux)")
     ap.add_argument("--inject", action="store_true",
                     help="run the two source injections after the normal run")
     ap.add_argument("--jobs", type=int, default=32)

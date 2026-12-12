@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""QEMU-062t user-mode smoke test: static AND dynamic musl programs under qemu-dadao.
+"""User-mode smoke test: static AND dynamic musl programs under qemu-dadao.
 
 What this tool does
 -------------------
 1. links a small set of guest programs against the P1/P2 musl products
    (``lib/crt1.o`` + ``lib/libc.a`` for the static line, ``lib/libc.so`` with an
    explicit ``-dynamic-linker /lib/ld-musl-dadao.so.1`` for the dynamic line);
-2. runs them under ``qemu-dadao`` (the linux-user target added by QEMU-062t);
+2. runs them under ``qemu-dadao`` (the linux-user target);
 3. checks stdout, exit status, syscall-contract observations and the dynamic
    loader's auxv against values derived **independently** of the emulator.
 
@@ -57,7 +57,7 @@ MUSL = ROOT / ".work" / "source" / "musl"
 QEMU_BUILD = ROOT / ".work" / "build" / "qemu"
 sys.path.insert(0, str(ROOT / "tools" / "infra"))
 import writer_guard  # noqa: E402
-DEFAULT_WORK = Path("/tmp/opencode/QEMU-062t/smoke")
+DEFAULT_WORK = Path("/tmp/opencode/qemu-user-mode-smoke")
 
 TARGET = "dadao-unknown-elf"
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
@@ -218,7 +218,7 @@ int main(void)
 }
 """
 
-# QEMU-084t (ISS-343): the guest-visible RLIMIT_AS / RLIMIT_DATA / RLIMIT_STACK
+# The guest-visible RLIMIT_AS / RLIMIT_DATA / RLIMIT_STACK
 # must be the values the guest set, and once a limit is in force the guest's
 # own mapping calls must fail with ENOMEM exactly where the kernel's
 # may_expand_vm() would say no.  The expected values below come from the
@@ -232,7 +232,7 @@ int main(void)
 #
 # Not probed: brk().  The DADAO musl port's public brk() returns -ENOMEM
 # unconditionally and its syscall(SYS_brk, ...) wrapper mis-passes the
-# argument (TESTCASES-099t diagnosis), so neither can judge rlimit
+# argument (diagnosis), so neither can judge rlimit
 # accounting; do_brk() grows the heap through target_mmap(), i.e. the same
 # path the RW mmap below exercises.
 RLIMIT_C = r"""
@@ -906,7 +906,7 @@ def main() -> int:
     c.add("static ioctl(arg in rb16): r/errno", f"r=-1 errno={enotty}",
           r.stdout.strip().decode())
 
-    # QEMU-084t (ISS-343): guest RLIMIT_AS/DATA must be reported back and
+    # Guest RLIMIT_AS/DATA must be reported back and
     # enforced on the guest's own mmap calls.
     check_guest_rlimit(c, "static rlimit", qemu, cases["rlimit"])
 

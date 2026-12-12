@@ -13,7 +13,7 @@ decodetree 格式说明：
 每条 pattern 的 mask/value 直接取自 opcodes.yaml，不自行推断。
 
 产物路径约定：
-  默认输出到 /tmp/opencode/QEMU-004t/（与全局临时目录约定一致）。
+  默认输出到 /tmp/opencode/qemu-decodetree/（与全局临时目录约定一致）。
   不得将产物默认写入仓库根目录；需要入库时用 --out-decode/--out-stubs
   显式指定目标路径。
 
@@ -35,7 +35,7 @@ except ImportError:
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 DEFAULT_YAML = os.path.join(REPO_ROOT, "contracts", "opcodes.yaml")
-DEFAULT_OUT_DIR = "/tmp/opencode/QEMU-004t"
+DEFAULT_OUT_DIR = "/tmp/opencode/qemu-decodetree"
 
 
 def load_opcodes(path):
@@ -102,7 +102,7 @@ def generate_decode_file(records, out_path):
     lines = []
     lines.append("# DADAO instruction decoding")
     lines.append("# Auto-generated from contracts/opcodes.yaml")
-    # 计数从记录数派生（曾写死 256，随 opcodes.yaml 增删而漂移；QEMU-061t 订正）
+    # 计数从记录数派生（曾写死 256，随 opcodes.yaml 增删而漂移）
     lines.append(f"# {len(records)} patterns; blank cells trigger UNDI")
     lines.append("")
     lines.append("# Field declarations")

@@ -1,6 +1,6 @@
 diff --git a/target/dadao/helper.h b/target/dadao/helper.h
 new file mode 100644
-index 0000000..ba926f5
+index 0000000..b52e0a3
 --- /dev/null
 +++ b/target/dadao/helper.h
 @@ -0,0 +1,54 @@
@@ -29,29 +29,29 @@ index 0000000..ba926f5
 +DEF_HELPER_3(ra_store, void, env, i64, i64)
 +DEF_HELPER_2(ras_push, void, env, i64)
 +DEF_HELPER_1(ras_pop, void, env)
-+/* QEMU-036t: FP conversion family (upstream softfloat). `kind` selects the
++/* FP conversion family (upstream softfloat). `kind` selects the
 + * concrete source/destination format; see trans_fp.c.inc. */
 +DEF_HELPER_3(fp_cvt_ff, i64, env, i64, i32)
 +DEF_HELPER_3(fp_cvt_f2i, i64, env, i64, i32)
 +DEF_HELPER_3(fp_cvt_i2f, i64, env, i64, i32)
-+/* QEMU-037t: FP arithmetic (S2D1) + root (S1D1) families. `kind`/`isdbl`
++/* FP arithmetic (S2D1) + root (S1D1) families. `kind`/`isdbl`
 + * select the operation and format; see trans_fp.c.inc. */
 +DEF_HELPER_4(fp_arith, i64, env, i64, i64, i32)
 +DEF_HELPER_3(fp_root, i64, env, i64, i32)
-+/* QEMU-072t: roundToIntegral six modes (static codes / dynamic rf0). */
++/* roundToIntegral six modes (static codes / dynamic rf0). */
 +DEF_HELPER_4(fp_round_to_int, i64, env, i64, i32, i32)
-+/* QEMU-071t: minimumNumber/maximumNumber; isdbl selects ft/fo, ismax 0/1
++/* minimumNumber/maximumNumber; isdbl selects ft/fo, ismax 0/1
 + * selects min/max; see trans_fp.c.inc. */
 +DEF_HELPER_5(fp_minmax, i64, env, i64, i64, i32, i32)
-+/* QEMU-070t: fused multiply-add (single rounding); isdbl selects ft/fo.
++/* fused multiply-add (single rounding); isdbl selects ft/fo.
 + * flags are the FCSR-derived rounding mode/status inside the helper. */
 +DEF_HELPER_5(fp_muladd, i64, env, i64, i64, i64, i32)
 +
-+/* QEMU-044t: SEE/HEE run mode + cfx register file + exception flow.
++/* SEE/HEE run mode + cfx register file + exception flow.
 + * trap/escape/cfx2rd/cfx2rc decode routes into these helpers, which run the
 + * DADAO-12「异常进入与异常退出」 exception-entry / exception-exit flow and the cfx register
 + * access rules.  `pc` is the address of the instruction (translate-time). */
-+/* m20-qemu-011: swym N total latency = 1 + N cycles, modelled as N + 1 ns of
++/* swym N total latency = 1 + N cycles, modelled as N + 1 ns of
 + * QEMU_CLOCK_VIRTUAL (see helper.c). */
 +DEF_HELPER_2(swym_delay, void, env, i32)
 +DEF_HELPER_4(cfx_trap, void, env, i32, i32, i64)

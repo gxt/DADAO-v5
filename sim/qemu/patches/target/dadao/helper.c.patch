@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..7de868a
+index 0000000..bc7d735
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4817 @@
+@@ -0,0 +1,4814 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -242,7 +242,7 @@ index 0000000..7de868a
 +        return false;
 +    }
 +    {
-+        /* Core-internal SRAM vectors (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003): a cfx
++        /* Core-internal SRAM vectors (spec/Kaiwu「核内地址空间划分（测试机约定）」): a cfx
 +         * whose SRAM holds its exception vector is reachable when the vector
 +         * lies inside that SRAM.  Checked before the memory-window rule so the
 +         * cfx0 (umon) SRAM carve-out counts as an internal address. */
@@ -410,7 +410,7 @@ index 0000000..7de868a
 +
 +#define DADAO_SIZE_MASK(log2)    ((1ULL << (log2)) - 1)
 +
-+/* ── shadow D-cache data path (m16-qemu-002; contract-cache CACHE-05/27/30) ──
++/* ── shadow D-cache data path (contract-cache CACHE-05/27/30) ──
 + *
 + * `-machine kaiwu-vast,cache-model=on` makes the machine map a proxy
 + * MemoryRegion over the RAM window at DADAO_DCACHE_HOST_BASE and have
@@ -876,7 +876,7 @@ index 0000000..7de868a
 + * operand (scope=reserved, range with size=0) yields CFXREG.
 + *
 + * A denied A/D write-back is entry-granular and stops the command
-+ * (contract-tlb TLB-37, ADR-0041 D3.2 as ruled 2026-11-16): entries already
++ * (contract-tlb TLB-37, ADR-0041 D3.2): entries already
 + * processed keep their result, the failing entry keeps its state (no write,
 + * no delete) and every entry after it is left untouched.  One command reports
 + * at most one failure — the PTWACCERR detail bit, cause_info = that PTE's
@@ -1128,7 +1128,7 @@ index 0000000..7de868a
 +        return false;
 +    }
 +
-+    /* Core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003): every implemented
++    /* Core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」): every implemented
 +     * cfx owns at most one SRAM at internal offset 0x3ff_0000_0000 of its own
 +     * window (DADAO-12「核内地址空间」, ADR-0043 D4/D5).  The test machine backs each
 +     * with a host RAM region outside the 56-bit PA space, so a guest PA can
@@ -1137,7 +1137,7 @@ index 0000000..7de868a
 +     * This test runs BEFORE the memory-window branch: cfx0 (umon) has no
 +     * separate segment code (addr[47:42] == 0 IS the memory window), so its
 +     * 64 KiB SRAM at 0x03ff_0000_0000 can only exist as a carve-out of that
-+     * VA range.  The platform address map (m20-spec-003; the same address as
++     * VA range.  The platform address map (the same address as
 +     * the RTL banked scratchpad) makes the SRAM win over translation for
 +     * [0x3ff_0000_0000, +64 KiB).  An address outside an SRAM but inside a
 +     * cfx segment that carries nothing else is an illegal internal-space
@@ -1284,7 +1284,7 @@ index 0000000..7de868a
 +    /* RAM (profile geometry): Vast 1 GiB at PA 0, Tiny 256 KiB at
 +     * 0xffff_ff00_0000 (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The Tiny main SRAM is a
 +     * contiguous window with no address decode, so guard_lo is ordinary RAM
-+     * (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」, m19-spec-009). */
++     * (spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」). */
 +    if (addr >= prof->ram_base && addr < prof->ram_base + prof->ram_size) {
 +        prot = PAGE_READ | PAGE_WRITE | PAGE_EXEC;
 +        paddr = addr;
@@ -1343,7 +1343,7 @@ index 0000000..7de868a
 +    return false;
 +
 +map:
-+    /* Shadow D-cache (m16-qemu-002): a guest *data* access whose PA falls in
++    /* Shadow D-cache: a guest *data* access whose PA falls in
 +     * the RAM window is routed to the proxy MemoryRegion, so the softmmu slow
 +     * path reaches the cache model.  Fetches keep the raw RAM PA (the I side
 +     * is not modelled here), and with cache-model=off (dcache == NULL) the
@@ -1582,7 +1582,7 @@ index 0000000..7de868a
 +    env->ras_tmp = mem_lo;
 +}
 +
-+/* ── FP softfloat conversion family (QEMU-036t) ──────────────────────── */
++/* ── FP softfloat conversion family ─────────────────────────── */
 +/*
 + * First use of the upstream softfloat in the DADAO target.  A local
 + * float_status is built from the FCSR on every call (no CPUArchState field
@@ -1822,7 +1822,7 @@ index 0000000..7de868a
 +    return res;
 +}
 +
-+/* ── FP softfloat arithmetic + root family (QEMU-037t) ───────────────── */
++/* ── FP softfloat arithmetic + root family ──────────────────── */
 +/*
 + * S2D1 (addition/subtraction/multiplication/division/remainder/scaleB) and
 + * S1D1 (square root) reused from the upstream softfloat.
@@ -1839,7 +1839,7 @@ index 0000000..7de868a
 + */
 +
 +/* scaleB's exponent is rdHD, a signed 64-bit integer (SimRISC-07「S2D1」;
-+ * SPEC-181t F5.2 C1).  scalbn() takes an int; clamp out-of-range exponents so
++ * F5.2 C1).  scalbn() takes an int; clamp out-of-range exponents so
 + * that a huge positive one overflows to ±Inf (OF) and a huge negative one
 + * underflows toward zero (UF/NX), per IEEE 754 scaleB. */
 +static int fp_scaleb_exp(uint64_t raw)
@@ -1940,7 +1940,7 @@ index 0000000..7de868a
 +    return res;
 +}
 +
-+/* ── roundToIntegral 六档 (QEMU-072t) ────────────────────────────────── */
++/* ── roundToIntegral 六档 ──────────────────────────────────── */
 +/*
 + * ftrnd/fornd: immu6 is a one-hot *rounding code*, not a register count
 + * (SimRISC-07 §取整（roundToIntegral）, contract-fp.md「roundint（取整：roundToIntegral 六档）」):
@@ -1999,7 +1999,7 @@ index 0000000..7de868a
 +    return res;
 +}
 +
-+/* minimumNumber/maximumNumber (QEMU-071t, IEEE 754-2019「minimumNumber/maximumNumber」 strict form).
++/* minimumNumber/maximumNumber (IEEE 754-2019「minimumNumber/maximumNumber」 strict form).
 + *   source: spec/SimRISC-07「最小最大值（minimumNumber / maximumNumber）」, contract-fp.md「minmax（最小/最大值：minimumNumber / maximumNumber）」
 + * The whole boundary behaviour lives in upstream softfloat's
 + * float{32,64}_{min,maximum}_number(): ordered comparison with −0 < +0, the
@@ -2030,7 +2030,7 @@ index 0000000..7de868a
 +    return res;
 +}
 +
-+/* fusedMultiplyAdd (QEMU-070t, IEEE 754-2019 fusedMultiplyAdd).
++/* fusedMultiplyAdd (IEEE 754-2019 fusedMultiplyAdd).
 + *   source: spec/SimRISC-07 §融合乘加（fusedMultiplyAdd）,
 + *           contract-fp.md「fma（融合乘加：fusedMultiplyAdd）」
 + * Single rounding is delegated to upstream softfloat's float{32,64}_muladd()
@@ -2061,7 +2061,7 @@ index 0000000..7de868a
 +}
 +
 +/* ===================================================================
-+ * SEE/HEE run mode + cfx register file + exception flow (QEMU-044t)
++ * SEE/HEE run mode + cfx register file + exception flow
 + *
 + * Sources (spec-first):
 + *   spec/DADAO-12-SEE-主管系统运行环境.md「运行模式与核芯功能扩展」 (run modes / cfxha table),
@@ -2075,10 +2075,10 @@ index 0000000..7de868a
 + * Test-machine scope (ADR-0020 D9, Machine-01「cfx 与权限」): cfx0/2/3/63 are fully
 + * implemented, plus cfx4/ptw's Step 1 register subset (PTBR + ptw_enable,
 + * ADR-0039), cfx32/pmem's SRAM+DMA (ADR-0042), cfx15/cfx62
-+ * (single-hart timer + global time, INTEG-050t), cfx61/uart's register face
-+ * (DADAO-12「cfx_uart - uart」; m20-qemu-001) and cfx5/cache (contract-cache).  cfx1
++ * (single-hart timer + global time), cfx61/uart's register face
++ * (DADAO-12「cfx_uart - uart」) and cfx5/cache (contract-cache).  cfx1
 + * (jmon) is allocated by DADAO-12「运行模式与核芯功能扩展」 but is not implemented here (no design
-+ * face, no RTL cfx1; user ruling 2026-11-25): its trap and register accesses
++ * face, no RTL cfx1): its trap and register accesses
 + * are CFXREG like any other allocated-but-unimplemented cfx.
 + * =================================================================== */
 +
@@ -2094,7 +2094,7 @@ index 0000000..7de868a
 +    int i;
 +
 +    /* cfx_cache (cfx5) exists on a cache-capable core in *both* cache
-+     * models (user ruling 2026-11-22: the model decides whether the cache
++     * models (the model decides whether the cache
 +     * has effects, never whether cfx5 exists -- a Linux kernel runs its
 +     * maintenance unconditionally).  It is not in `cfx_impl_mask` because
 +     * that mask is also the "allocated-but-unimplemented => CFXREG / plain
@@ -2318,7 +2318,7 @@ index 0000000..7de868a
 +    case 15:
 +        /* cfx0-cfx3 only: cg15 rc2 async_intr_mask (ADR-0065 D4).  cg15 rc3
 +         * is reserved: any access (read or write) => CFXREG (spec/DADAO-12
-+         *「cfx_umon - user monitor」-「cfx_hmon - hypervisor monitor」; m20-spec-010).  cfx_hart's cg15 is the async entry
++         *「cfx_umon - user monitor」-「cfx_hmon - hypervisor monitor」).  cfx_hart's cg15 is the async entry
 +         * record and is dispatched earlier; cfx_pmem's cg15 is the DMA engine
 +         * face and is dispatched earlier. */
 +        if (ci >= 0 && dadao_cfxha_map[ci] < 4 && rc == 2) {
@@ -3287,7 +3287,7 @@ index 0000000..7de868a
 +#endif /* !CONFIG_USER_ONLY */
 +
 +/* ===================================================================
-+ * swym N (spec/SimRISC-12 §2「空转指令」; m20-qemu-011)
++ * swym N (spec/SimRISC-12 §2「空转指令」)
 + *
 + * Total architectural latency is 1 + N cycles; the test machine maps one
 + * cycle to one nanosecond of QEMU_CLOCK_VIRTUAL (see dadao_time_now_ns()
@@ -3336,7 +3336,7 @@ index 0000000..7de868a
 +
 +/* ===================================================================
 + * cfx_time (cfxha 62) + single-hart cfx_hart timer (cfxha 15)
-+ * (spec/DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; contract-see「cfx 与权限」; INTEG-050t/INTEG-051t)
++ * (spec/DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; contract-see「cfx 与权限」)
 + *
 + * cfx_time_value and cfx_hart_cycle are derived from QEMU_CLOCK_VIRTUAL
 + * (test-machine model: 1 count = 1 ns, epoch = reset time_base_ns).  cfx_hart
@@ -3396,13 +3396,12 @@ index 0000000..7de868a
 +        *val = env->hart_insn;
 +        return true;
 +    default:                            /* rc2 and rc6+: reserved (any access
-+                                         * => CFXREG; spec/DADAO-12「cfx_hart - hart management」,
-+                                         * m20-spec-010) */
++                                         * => CFXREG; spec/DADAO-12「cfx_hart - hart management」) */
 +        return false;
 +    }
 +}
 +
-+/* ── cfx_uart register face (DADAO-12「cfx_uart - uart」; m20-qemu-001) ─────────────
++/* ── cfx_uart register face (DADAO-12「cfx_uart - uart」) ─────────────
 + * Exactly two instances: cg32/cg33 register groups (protocol-defined plain
 + * RW words) and cg16 bits 32/33 as their interrupt sub-events.  cg8 rc1
 + * `uart_exist` is hardware-set (both instances), everything else is reserved
@@ -3487,7 +3486,7 @@ index 0000000..7de868a
 +    return false;
 +}
 +
-+/* ── cfx_cache register face (contract-cache「归属与寄存器面」/「存在与使能」; m16-qemu-001) ──────
++/* ── cfx_cache register face (contract-cache「归属与寄存器面」/「存在与使能」) ──────
 + * Register numbers and bit positions come from contract-cache, never from
 + * this implementation:
 + *   cg8 rc0  cache_exist      RO   bit0 = I, bit1 = D (CACHE-03/06)
@@ -3499,7 +3498,7 @@ index 0000000..7de868a
 + * rows are contract-required for every cfx (contract-see「cfx 与权限」) and are served
 + * by the generic cfx_reg_ptr path; cfx5 does not special-case them.
 + *
-+ * `cache-model` only decides *effects* (user ruling 2026-11-22): with `on`
++ * `cache-model` only decides *effects*: with `on`
 + * the machine reports I+D (`cache_exist` = 0b11, CACHE-27) and with `off` it
 + * reports no cache (`cache_exist` = 0) -- but the register face answers in
 + * both settings, and a legal `cache_ctrl` write is accepted and completes
@@ -3525,16 +3524,16 @@ index 0000000..7de868a
 +#define DADAO_CACHE_SEL_D             0x1   /* bit14 */
 +#define DADAO_CACHE_SEL_I             0x2   /* bit15 */
 +
-+/* ── cache_ctrl maintenance effects (m16-qemu-003) ──────────────────────
++/* ── cache_ctrl maintenance effects ──────────────────────
 + *
-+ * The D side is the shadow array from m16-qemu-002: a line is written back
++ * The D side is the shadow array: a line is written back
 + * with address_space_write() to its real PA, which is also the channel the
 + * cfx_pmem DMA uses, so a later DMA read observes exactly what the contract
 + * promises (CACHE-20/CACHE-30).  Only lines of the shadow's RAM window can
 + * exist, which is what makes MMIO/uncacheable PAs a natural no-op
 + * (CACHE-22): such a PA never has a line to match.
 + *
-+ * The I side keeps no array (m16-qemu-002「trap/escape 与异常进入/退出」: instruction fetch is not
++ * The I side keeps no array (「trap/escape 与异常进入/退出」: instruction fetch is not
 + * redirected).  Its only modelled state is QEMU's translated-code cache, so
 + * `invalidate`/`flush` drop the translations covering the selected PA range
 + * -- the same effect ARM's `IC IVAU` asks of `tb_invalidate_phys_range()` --
@@ -4148,7 +4147,7 @@ index 0000000..7de868a
 +/* trap cfxha, immu18 : general trap (not the semihosting entry) ->「异常进入与异常退出」 flow.
 + * Semihosting (`cfxha == 3` and immu18[17:8] == 0x3FF, i.e. 0x3FF00-0x3FFFF;
 + * contract-semihosting §1) is handled by the decode-layer short-circuit
-+ * (trans_trap_ciii_cfx -> DADAO_EXCP_SEMIHOST, QEMU-046t/ADR-0038 D4) and
++ * (trans_trap_ciii_cfx -> DADAO_EXCP_SEMIHOST, ADR-0038 D4) and
 + * therefore never reaches this helper; the check below is a defensive explicit
 + * failure only.  Every other cfxha in the window is an ordinary trap. */
 +void helper_cfx_trap(CPUDADAOState *env, uint32_t cfxha, uint32_t immu18,
@@ -4293,8 +4292,8 @@ index 0000000..7de868a
 +}
 +
 +/*
-+ * cfx_power_ctrl (cg8 rc1, cfx_power) write side (DADAO-12;
-+ * m16-qemu-006).  The register is WO: the write is always accepted (reads are
++ * cfx_power_ctrl (cg8 rc1, cfx_power) write side (DADAO-12).
++ * The register is WO: the write is always accepted (reads are
 + * CFXREG), and the defined action bits are latched into QEMU's run state:
 + * bit0 = power off, bit1 = hard reset, bit2 = soft reset.  QEMU models one
 + * guest reset, so hard and soft reset both request it; a write of 0 is the
@@ -4354,8 +4353,7 @@ index 0000000..7de868a
 +        cfx_raise_perm(env, pc);
 +        return;
 +    }
-+    /* cfx_pmem descriptor face: cg8 rc0 / cg12/13/14 (DADAO-12「cfx_time - 全局时间计数器」;
-+     * m16-qemu-006). */
++    /* cfx_pmem descriptor face: cg8 rc0 / cg12/13/14 (DADAO-12「cfx_time - 全局时间计数器」). */
 +    if (dadao_cfxha_map[ci] == DADAO_CFXHA_PMEM &&
 +        (cg == 8 || cg == 12 || cg == 13 || cg == 14)) {
 +        uint64_t v;
@@ -4425,7 +4423,7 @@ index 0000000..7de868a
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx_time cg10 (DADAO-12「cfx_uart - uart」; INTEG-050t). */
++    /* cfx_time cg10 (DADAO-12「cfx_uart - uart」). */
 +    if (cg == 10 && dadao_cfxha_map[ci] == DADAO_CFXHA_TIME) {
 +        uint64_t v;
 +
@@ -4440,7 +4438,7 @@ index 0000000..7de868a
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx_hart cg8 (DADAO-12「cfx_hart - hart management」; INTEG-050t). */
++    /* cfx_hart cg8 (DADAO-12「cfx_hart - hart management」). */
 +    if (cg == 8 && dadao_cfxha_map[ci] == DADAO_CFXHA_HART) {
 +        uint64_t v;
 +
@@ -4455,7 +4453,7 @@ index 0000000..7de868a
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx_cache cg8 register face (contract-cache「归属与寄存器面」/「存在与使能」; m16-qemu-001). */
++    /* cfx_cache cg8 register face (contract-cache「归属与寄存器面」/「存在与使能」). */
 +    if (cg == 8 && dadao_cfxha_map[ci] == DADAO_CFXHA_CACHE) {
 +        uint64_t v;
 +
@@ -4502,8 +4500,7 @@ index 0000000..7de868a
 +        return;
 +    }
 +    /* cfx0-cfx3 cg15 rc3 is reserved: reads and writes both take CFXREG
-+     * through the generic resolver below (spec/DADAO-12「cfx_umon - user monitor」-「cfx_hmon - hypervisor monitor」;
-+     * m20-spec-010). */
++     * through the generic resolver below (spec/DADAO-12「cfx_umon - user monitor」-「cfx_hmon - hypervisor monitor」). */
 +    if (cg == 6) {                       /* cg6 internal space description
 +                                          * (read-only, DADAO-12「cg6 - 内部空间描述寄存器」) */
 +        if (rd != 0) {
@@ -4574,8 +4571,8 @@ index 0000000..7de868a
 +        cfx_raise_perm(env, pc);
 +        return;
 +    }
-+    /* cfx_pmem descriptor face: cg8 rc0 / cg12/13/14 (DADAO-12「cfx_time - 全局时间计数器」;
-+     * m16-qemu-006).  cg8 rc0 is RO; a write there stays CFXREG. */
++    /* cfx_pmem descriptor face: cg8 rc0 / cg12/13/14 (DADAO-12「cfx_time - 全局时间计数器」).
++     * cg8 rc0 is RO; a write there stays CFXREG. */
 +    if (dadao_cfxha_map[ci] == DADAO_CFXHA_PMEM &&
 +        (cg == 8 || cg == 12 || cg == 13 || cg == 14)) {
 +        uint64_t v = (rd == 0) ? 0 : env->rd[rd];
@@ -4589,7 +4586,7 @@ index 0000000..7de868a
 +        return;
 +    }
 +    /* cfx_power_ctrl (cg8 rc1): WO, write accepted, read stays CFXREG
-+     * (DADAO-12; m16-qemu-006).  Kaiwu-Tiny does not implement the
++     * (DADAO-12).  Kaiwu-Tiny does not implement the
 +     * register (spec/Kaiwu「cfx 与权限」) => fall through to the generic path (CFXREG). */
 +    if (cg == 8 && dadao_cfxha_map[ci] == DADAO_CFXHA_POWER && rc == 1 &&
 +        DADAO_PROFILE(env)->power_ctrl) {
@@ -4643,7 +4640,7 @@ index 0000000..7de868a
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx_time cg10 is RO (DADAO-12「cfx_uart - uart」; INTEG-050t). */
++    /* cfx_time cg10 is RO (DADAO-12「cfx_uart - uart」). */
 +    if (cg == 10 && dadao_cfxha_map[ci] == DADAO_CFXHA_TIME) {
 +        cfx_raise(env, DADAO_CAUSE_CFXREG, env->inner_run_mode, pc, info);
 +        return;
@@ -4672,7 +4669,7 @@ index 0000000..7de868a
 +        env->rb[0] = pc + 4;
 +        return;
 +    }
-+    /* cfx_cache cg8 register face (contract-cache「归属与寄存器面」/「存在与使能」; m16-qemu-001). */
++    /* cfx_cache cg8 register face (contract-cache「归属与寄存器面」/「存在与使能」). */
 +    if (cg == 8 && dadao_cfxha_map[ci] == DADAO_CFXHA_CACHE) {
 +        uint64_t v = (rd == 0) ? 0 : env->rd[rd];
 +
@@ -4815,7 +4812,7 @@ index 0000000..7de868a
 +#ifndef CONFIG_USER_ONLY
 +    /* A write to a mask / pending register may unblock a
 +     * pending async source; re-kick here so the generic write path covers
-+     * every such register (INTEG-051t). */
++     * every such register. */
 +    dadao_async_kick(env);
 +#endif
 +    env->pc = pc + 4;

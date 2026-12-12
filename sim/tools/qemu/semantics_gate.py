@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
 """L3 语义门控 `check-inst`（旧名 `check-qemu-semantics` = 别名）的载体派生 + 执行。
 
-载体范围（`ISS-235` 处置「甲」= 扩至全量；`TESTCASES-072t` 起载体根 = `tests/inst/`）：
+载体范围（`ISS-235` 处置「甲」= 扩至全量；载体根 = `tests/inst/`）：
   - `tests/inst/base/*.yaml` **现场清单全量**（册名/册数一律现场派生，
     `Makefile` 与本脚本**均不写死册名/册数**）；
-  - 非 `base/` 的既有载体目录：`tests/inst/rol/*.yaml`（`QEMU-064t`：`rol.*`
+  - 非 `base/` 的既有载体目录：`tests/inst/rol/*.yaml`（`rol.*`
     scope = m9，故不在 `base/`）与 `tests/inst/atomics/*.yaml`
-    （`QEMU-067t`：`fence`/`lr`/`sc` 已实现原子语义，非 M1 身份）与
-    `tests/inst/fp/*.yaml`（`TESTCASES-090t`：`ftsclb`/`fosclb` 为 scope fp，
-    非 M1 身份）。`clmul` 的 YAML 载体（`QEMU-068t`）曾同列此集：其载体已随
-    `m13-testcases-043` 全量退役、C/IR 探针与目录由 `m15-testcases-008` 删除
-    ⇒ **现场已无该目录**（本段只是退役模式的历史说明）。
+    （`fence`/`lr`/`sc` 已实现原子语义，非 M1 身份）与
+    `tests/inst/fp/*.yaml`（`ftsclb`/`fosclb` 为 scope fp，
+    非 M1 身份）。`clmul` 的 YAML 载体已全量退役、C/IR 探针与目录已删除
+    ⇒ **现场已无该目录**。
   - **不在**本门控：`tests/inst/rev/`、`tests/inst/bitcnt/`（M8 scope，
     2 册；见 `tests/inst/inventory.md`「非 M1 向量」）。
 
 结构性断言（fail-closed，禁静默跳过）：
-  - 每个载体目录（`base`/`rol`/`atomics`/`clmul`/`fp`；`clmul` 目录已随
-    `m15-testcases-008` 删除）非空 —— 0 册 ⇒ FAIL；
+  - 每个载体目录（`base`/`rol`/`atomics`/`clmul`/`fp`；`clmul` 目录已删除）非空 —— 0 册 ⇒ FAIL；
   - `git` 索引登记的载体册须全部在盘 —— 缺册 ⇒ FAIL（真源 = git 索引，
     故不写死册名/册数；无 git 工作树时打印 SKIP 提示后跳过该项）；
   - 载体 `basename` 唯一 —— 重名会被 gate 目录的 symlink 互相覆盖 ⇒ FAIL；
@@ -29,8 +27,7 @@
   - `sim/qemu/patches/target/dadao/helper.c.patch` 必须存在且可读
     （「文件被引用」断言；缺文件 ⇒ FAIL，不得静默跳过）；
   - 该补丁与 `sim/qemu/patches/**`、`tools/**` 中**不得**出现
-    `dadao-v5` 的 umon syscall 接管实现符号（用户 2026-10-15 已裁定
-    「不在 dadao-v5 上实现另一套 syscall 模拟」⇒ 需要形态哨兵）。
+    `dadao-v5` 的 umon syscall 接管实现符号（已裁定「不在 dadao-v5 上实现另一套 syscall 模拟」⇒ 需要形态哨兵）。
     符号名在代码中以拼接构造，避免本文件自身命中被扫。
 
 日志自证（`ISS-236`）：默认档打印载体清单 + 载体数 + 用例总数 + 逐册用例数
@@ -41,7 +38,7 @@ Usage:
     python3 sim/tools/qemu/semantics_gate.py --gate-dir DIR [--vectors DIR]
         [--qemu BIN] [--bootrom BIN] [--jobs N]
 
-**历史状态（`m13-testcases-043`，用户 2026-11-14 裁定）**：本脚本的 YAML 向量派生与
+**历史状态**：本脚本的 YAML 向量派生与
 执行模式（原 L3 `make check-inst` / L2 `make check-inst-smoke`）**已退役** —— 载体
 `tests/inst/**/*.yaml` 全部删除，`check-inst`/`check-inst-smoke` 两个 Makefile 目标同步
 删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `spec/` + M13 三平台差分
@@ -62,14 +59,14 @@ import yaml
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_SCRIPT_DIR)))
-# harness / 冒烟驱动在 `tools/testcases/{lib,inst}`（TESTCASES-072t）。
+# harness / 冒烟驱动在 `tools/testcases/{lib,inst}`。
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "testcases", "lib"))
-sys.path.insert(0, os.path.join(_REPO_ROOT, "tests", "ee-tiny"))   # m15-testcases-011
+sys.path.insert(0, os.path.join(_REPO_ROOT, "tests", "ee-tiny"))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "infra"))
 import writer_guard  # noqa: E402
 
 # 载体目录（相对 --vectors）。`base` = 全量现场派生；其余为非 base 载体。
-# `fp`（TESTCASES-090t）：`ftsclb`/`fosclb` 属 scope fp，validator 的 M1 身份
+# `fp`：`ftsclb`/`fosclb` 属 scope fp，validator 的 M1 身份
 # 约束使其不能进 `base/`，故单列载体目录（同 rol/atomics/clmul 口径）。
 CARRIER_DIRS = ("base", "rol", "atomics", "clmul", "fp")
 
@@ -77,7 +74,7 @@ CARRIER_DIRS = ("base", "rol", "atomics", "clmul", "fp")
 # `ISS-235` 登记时的 L3 现场 total（当时的 3 册载体集）。本轮打印与它的差值；
 # 判据不看绝对值，改由「运行 total == 现场派生总数」+「全绿」保证。
 ISS235_BASELINE_TOTAL = 161
-# 改造前（INFRA-097t 之前）已在载体集内的册（仅用于逐册「新增 +N」标注）。
+# 改造前已在载体集内的册（仅用于逐册「新增 +N」标注）。
 PREVIOUS_CARRIERS = (
     "reg-shift-extend.yaml",
     "reg-compare.yaml",
@@ -91,8 +88,8 @@ PREVIOUS_CARRIERS = (
 # 向量侧对暂缓用例标 `status: deferred`（含 deferred_reason 指针 + 原期望存
 # notes）；门控在此**再登记一遍**，实际 deferred 集合 != 本表 ⇒ FAIL
 # （多一条 = 偷偷豁免；少一条 = 白挂 deferred）。
-# `ISS-098` 的 6 条（ctrl-call[5] + ctrl-ret[0,1,2,3,8]）已由 TESTCASES-063t
-# 修复 harness 后全部还原 `active`，故本表不再登记它们。
+# `ISS-098` 的 6 条（ctrl-call[5] + ctrl-ret[0,1,2,3,8]）已在 harness
+# 修复后全部还原 `active`，故本表不再登记它们。
 KNOWN_DEFERRED = {
     # 既有 deferred（非本任务新增）：cs.* overlap 快照 C-27，inventory 已声明
     ("reg-cond-assign.yaml", 15): "C-27: overlap 快照 deferred（inventory 既有声明）",
@@ -104,7 +101,7 @@ KNOWN_DEFERRED = {
 
 
 # ── ISS-225：dadao-v5 服务撤回后的形态哨兵 ──────────────────────────────────
-# 用户 2026-10-15 裁定「我不需要在 dadao-v5 上实现另外一套 syscall 的模拟」。
+# 规则：dadao-v5 不实现第二套 syscall 模拟。
 # 符号名以拼接构造：本文件自身不会命中被扫文本（同时保证 grep 静态搜索为 0）。
 _UMON_FORBIDDEN = (
     "umon" + "_serve_syscall",
@@ -114,7 +111,7 @@ _UMON_FORBIDDEN = (
     "umon" + "_host_",
     "umon" + "_set_",
 )
-# `toolchain/tools` = 随 `m23-toolchain-001` 从 `tools/` 迁出的同一批脚本。
+# `toolchain/tools` = 从 `tools/` 迁出的同一批脚本。
 _UMON_SCAN_DIRS = ("sim/qemu/patches", "tools", "toolchain/tools")
 _UMON_TEXT_SUFFIXES = {".patch", ".py", ".sh", ".c", ".h", ".inc"}
 # 必须存在的「被引用」文件（形态断言的落点）。
@@ -320,7 +317,7 @@ def check_inventory_coverage(vectors: str, carriers: list, errs: list) -> str:
         if "/" in name and name not in live_paths:
             _fail(errs, f"门控覆盖表 L3 路径与现场不符: {name}")
 
-    # L2：代表集载体随 `check-inst-smoke` 退役（m13-testcases-043）⇒ 本列只登记历史
+    # L2：代表集载体随 `check-inst-smoke` 退役 ⇒ 本列只登记历史
     # 口径、不再与现场比对（`.S` 载体由 L2 `check-inst-asm` 全量执行）。
     ok = len(errs) == n_errs0
     return (f"OK（L2 {len(l2_declared)} 册 / L3 {len(live_paths)} 册）"
@@ -339,7 +336,7 @@ _HARNESS_STATUS = {
 
 def write_case_json(path: str, profile_name: str, carriers: list,
                     records: list) -> None:
-    """Write the per-case records (GEM5-017t parity input).
+    """Write the per-case records (parity input).
 
     case_id is frozen by the task book : inst/<relpath>#<ordinal>:<id>
     where ``ordinal`` is the 1-based position in the carrier file.
@@ -407,15 +404,15 @@ def main() -> int:
                     help="只跑结构断言/派生（不执行用例；供证据脚本注入用）")
     ap.add_argument("--only-profile-cases", action="store_true",
                     help="只运行显式写了 profiles: 且包含当前 profile 的用例"
-                         "（Tiny 子集段；TESTCASES-092t §1）")
+                         "（Tiny 子集段）")
     ap.add_argument("--form-check", action="store_true",
                     help="只跑形态断言（ISS-225；无需 qemu 二进制，供 L1 门控用）")
     ap.add_argument("--profile", default=None,
                     choices=("tiny", "vast"),
                     help="机器 profile（缺省读 DADAO_TEST_PROFILE，再缺省 tiny；"
-                         "GEM5-017t 供 parity 显式选择）")
+                         "供 parity 显式选择）")
     ap.add_argument("--json-out", default=None,
-                    help="可选：把逐用例记录写到该 JSON 文件（GEM5-017t parity）")
+                    help="可选：把逐用例记录写到该 JSON 文件（parity）")
     writer_guard.add_arguments(ap)
     args = ap.parse_args()
 
@@ -435,7 +432,7 @@ def main() -> int:
         print("check-qemu-forms: " + ("PASS" if not form_errs else "FAIL (rc=1)"))
         return 0 if not form_errs else 1
     errs.extend(form_errs)
-    print("semantics_gate: ERROR: YAML 向量执行模式已退役（m13-testcases-043）——"
+    print("semantics_gate: ERROR: YAML 向量执行模式已退役——"
           "载体 `tests/inst/**/*.yaml` 已删除，`check-inst`/`check-inst-smoke` 目标已删；"
           "inst 执行覆盖改由 L2 `make check-inst-asm`（`.S` 载体）承担。"
           "本脚本只保留 `--form-check`（L1 `check-qemu-forms`）。",

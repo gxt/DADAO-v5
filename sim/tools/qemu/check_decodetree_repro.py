@@ -142,7 +142,7 @@ def run(makefile_path: Path = MAKEFILE) -> int:
     for msg in bad:
         print(f"[FAIL] {msg}", file=sys.stderr)
 
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "qemu-decodetree-repro"
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="decodetree-repro-", dir=tmp_root))
     try:
@@ -165,7 +165,7 @@ def run(makefile_path: Path = MAKEFILE) -> int:
 
 def self_test() -> int:
     base = MAKEFILE.read_text(encoding="utf-8")
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "qemu-decodetree-repro"
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="decodetree-form-", dir=tmp_root))
     try:

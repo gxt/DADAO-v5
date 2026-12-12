@@ -1,11 +1,11 @@
 diff --git a/linux-user/dadao/target_signal.h b/linux-user/dadao/target_signal.h
 new file mode 100644
-index 0000000..c824782
+index 0000000..fd1b266
 --- /dev/null
 +++ b/linux-user/dadao/target_signal.h
 @@ -0,0 +1,44 @@
 +/*
-+ * DADAO signal definitions for linux-user (P3; D16/D19 in m20-infra-027).
++ * DADAO signal definitions for linux-user (P3; D16/D19).
 + *
 + * The numbers and SA_* flags are the standard Linux values shared by the
 + * 64-bit musl ports (mirrors musl arch/dadao/bits/signal.h).

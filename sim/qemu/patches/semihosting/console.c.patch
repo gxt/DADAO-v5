@@ -1,5 +1,5 @@
 diff --git a/semihosting/console.c b/semihosting/console.c
-index 91e5d50..87c2f06 100644
+index 91e5d50..12d6318 100644
 --- a/semihosting/console.c
 +++ b/semihosting/console.c
 @@ -24,6 +24,10 @@
@@ -29,7 +29,7 @@ index 91e5d50..87c2f06 100644
 +        /*
 +         * One waiter per CPU.  A spurious wake (timer/interrupt) may re-enter
 +         * here before console_read() drains the list, and a duplicate entry
-+         * would leak one list node per wake (m20-qemu-010).
++         * would leak one list node per wake.
 +         */
 +        if (!g_slist_find(c->sleeping_cpus, cs)) {
 +            c->sleeping_cpus = g_slist_prepend(c->sleeping_cpus, cs);

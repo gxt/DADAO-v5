@@ -1,6 +1,6 @@
 diff --git a/target/dadao/cpu.c b/target/dadao/cpu.c
 new file mode 100644
-index 0000000..22d8b19
+index 0000000..fe1a95d
 --- /dev/null
 +++ b/target/dadao/cpu.c
 @@ -0,0 +1,770 @@
@@ -36,9 +36,9 @@ index 0000000..22d8b19
 +#include "accel/tcg/cpu-loop.h"
 +
 +/* ===================================================================
-+ * Machine profiles (spec/Kaiwu「内存映射与复位」; QEMU-079t/080t)
++ * Machine profiles (spec/Kaiwu「内存映射与复位」)
 + *
-+ * `vast` is Kaiwu-Vast (m20-spec-003): 64 KiB BootROM at 0xffff_ffff_0000
++ * `vast` is Kaiwu-Vast: 64 KiB BootROM at 0xffff_ffff_0000
 + * (reset at its start), 1 GiB PA RAM at PA 0 (reached through the PTW identity
 + * map), the ten core-internal SRAMs (umon/smon/hmon 64 KiB + ptw/cache/hart/
 + * pmem/uart/time/power 8 KiB, spec/Kaiwu「核内地址空间划分（测试机约定）」), full cfx register file + PTW,
@@ -55,7 +55,7 @@ index 0000000..22d8b19
 +/* Implemented cfx masks (spec/Kaiwu「cfx 与权限」).  Bit N => cfxN exists.
 + * cfx1 (jmon) is allocated by DADAO-12「运行模式与核芯功能扩展」 but deliberately not implemented:
 + * it has no cg/rc face, no jail-mode semantics and no SBI entry in the
-+ * design, and the RTL has no cfx1 (user ruling 2026-11-25).  Leaving the bit
++ * design, and the RTL has no cfx1.  Leaving the bit
 + * clear gives the regular rule: trap/register access to cfx1 => CFXREG. */
 +#define DADAO_CFX_IMPL_VAST  ((1ULL << 0) | (1ULL << 2) | \
 +                              (1ULL << 3) | (1ULL << 4) | (1ULL << 15) | \
@@ -63,12 +63,12 @@ index 0000000..22d8b19
 +                              (1ULL << 62) | (1ULL << 63))
 +#define DADAO_CFX_IMPL_TINY  ((1ULL << 3) | (1ULL << 63))
 +
-+/* SRAM windows (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003).  The umon entry backs the
++/* SRAM windows (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The umon entry backs the
 + * memory-window reserved region at 0x03ff_0000_0000 (cfx0 has no 42-bit
 + * internal space; its cg6 is all zero).  The other two 64 KiB mode SRAMs are
 + * host-loader windows; the 8 KiB cfx SRAMs hold exception vectors (pmem is
 + * DMA staging, R|W without X:).  Kaiwu-Tiny keeps its single 8 KiB
-+ * hmon SRAM (m19-spec-002). */
++ * hmon SRAM. */
 +static const DadaoSram dadao_vast_sram[] = {
 +    { .cfxha = DADAO_CFXHA_UMON,  .loadable = true,  .executable = true,
 +      .size = 64 * 1024 },
@@ -185,7 +185,7 @@ index 0000000..22d8b19
 +     * with real work (include/accel/tcg/cpu-ops.h).  Returning true
 +     * unconditionally un-halted the vCPU on every pass and re-executed the
 +     * parked SYS_READC forever, growing the semihosting waiter list without
-+     * bound (m20-qemu-010: ~100 MB/s of 128 MB glibc heaps -> oom-killer).
++     * bound (~100 MB/s of 128 MB glibc heaps -> oom-killer).
 +     */
 +    return cpu_test_interrupt(cs, CPU_INTERRUPT_HARD);
 +}
@@ -253,7 +253,7 @@ index 0000000..22d8b19
 +    memset(env->ra, 0, sizeof(env->ra));
 +    env->ras_base = 0;
 +
-+    /* No reservation is held at reset (QEMU-067t). */
++    /* No reservation is held at reset. */
 +    env->lock_addr = 0;
 +    env->lock_val = 0;
 +    env->lock_width = 0;
@@ -311,7 +311,7 @@ index 0000000..22d8b19
 +
 +    /* rb0 = reset vector = cfx_power_hypv_excp_vector = boot ROM base
 +     * (profile-dependent: both profiles reset to 0xffff_ffff_0000, but the
-+     * value now comes from the selected machine profile, QEMU-079t). */
++     * value now comes from the selected machine profile). */
 +    {
 +        const DadaoProfile *prof = DADAO_PROFILE(env);
 +
@@ -338,7 +338,7 @@ index 0000000..22d8b19
 +
 +    /* ra0-ra63 all zero (RegRAS empty at reset) */
 +
-+    /* ── SEE/HEE reset state (QEMU-044t) ──
++    /* ── SEE/HEE reset state ──
 +     * Reset boots in hypv at cfx_power (DADAO-12「核内地址空间」: reset vector is
 +     * cfx_power_hypv_excp_vector).  There is no independent cfx-mask layer
 +     * (DADAO-12「异常进入流程」).  Register reset values follow
@@ -377,8 +377,8 @@ index 0000000..22d8b19
 +                 * (2^42 - 64 KiB, the Tiny BootROM start for cfx63). */
 +                uint64_t vec_off = 0x3FFFFFF0000ULL;   /* 2^42 - 64 KiB */
 +
-+                /* Every cfx with an internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」,
-+                 * m20-spec-003) vectors to that SRAM's start.  cfx_power is
++                /* Every cfx with an internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」)
++                 * vectors to that SRAM's start.  cfx_power is
 +                 * the exception: its vector is the BootROM reset vector (the
 +                 * last 64 KiB / the profile ROM base), not the 8 KiB power
 +                 * SRAM (chipyard 待裁定 2 / spec). */
@@ -440,7 +440,7 @@ index 0000000..22d8b19
 +     * machine and survives reset. */
 +    dadao_blk_reset(env);
 +
-+    /* cfx_cache register face (contract-cache CACHE-07; m16-qemu-001):
++    /* cfx_cache register face (contract-cache CACHE-07):
 +     * cache_enable resets to the cache_exist value -- 0b11 with
 +     * `cache-model=on`, 0 with `off` (where cfx5 still answers, but every
 +     * command is a no-op).  There is no storage for the write-only
@@ -548,7 +548,7 @@ index 0000000..22d8b19
 +    }
 +    qemu_fprintf(f, "\n");
 +
-+    /* ── SEE/HEE state (QEMU-044t) ── */
++    /* ── SEE/HEE state ── */
 +    qemu_fprintf(f, "MODE: %u\n", env->inner_run_mode);
 +    qemu_fprintf(f, "CFXCODE: %u\n", env->inner_cfx_code);
 +    qemu_fprintf(f, "PTBR: %016" PRIx64 " PTW_ENABLE: %u\n",
@@ -602,7 +602,7 @@ index 0000000..22d8b19
 +#include "exec/target_page.h"
 +
 +/*
-+ * Debug/semihosting address translation (QEMU-046t).
++ * Debug/semihosting address translation.
 + *
 + * The semihosting responder reads and writes guest memory through
 + * cpu_memory_rw_debug(); without a translation hook that helper would call a
@@ -633,7 +633,7 @@ index 0000000..22d8b19
 +         * with the shadow D-cache, exactly like a real debug access would be
 +         * (a guest store may still be a dirty line only).  The RAM half is
 +         * therefore redirected to the proxy window; the ROM half and the
-+         * cache-model=off case keep the raw PA (m16-qemu-002). */
++         * cache-model=off case keep the raw PA. */
 +        if (addr < prof->ram_base + prof->ram_size) {
 +            result->physaddr = dadao_dcache_redirect(env, addr);
 +        } else {
@@ -646,7 +646,7 @@ index 0000000..22d8b19
 +    }
 +    /* Core-internal SRAM lives outside the 56-bit PA space, but semihosting
 +     * runs in every boot stage and reads its argument block through this hook
-+     * (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003; cfx0's window is carved out of the
++     * (spec/Kaiwu「核内地址空间划分（测试机约定）」, cfx0's window is carved out of the
 +     * memory-window VA range, see dadao_cpu_tlb_fill). */
 +    {
 +        unsigned cfxha = DADAO_ADDR_CFXHA(addr & DADAO_ADDR_MASK);

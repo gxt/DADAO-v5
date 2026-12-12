@@ -1,5 +1,5 @@
 diff --git a/linux-user/syscall_defs.h b/linux-user/syscall_defs.h
-index e28853c..a3beb29 100644
+index e28853c..2977269 100644
 --- a/linux-user/syscall_defs.h
 +++ b/linux-user/syscall_defs.h
 @@ -73,7 +73,7 @@
@@ -18,7 +18,7 @@ index e28853c..a3beb29 100644
 +#elif defined(TARGET_DADAO)
 +
 +/*
-+ * DADAO `struct stat` (ABI 0.9.5, m20-infra-026).
++ * DADAO `struct stat` (ABI 0.9.5).
 + *
 + * The kernel object is arch/dadao/include/uapi/asm/stat.h: the asm-generic
 + * 64-bit ordering with st_nlink and st_blksize widened to 64 bits (the other

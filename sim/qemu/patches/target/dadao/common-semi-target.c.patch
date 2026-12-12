@@ -1,12 +1,12 @@
 diff --git a/target/dadao/common-semi-target.c b/target/dadao/common-semi-target.c
 new file mode 100644
-index 0000000..543dac7
+index 0000000..a0a84bc
 --- /dev/null
 +++ b/target/dadao/common-semi-target.c
 @@ -0,0 +1,200 @@
 +/*
 + * Target-specific parts of semihosting/arm-compat-semi.c for the DADAO
-+ * test machine (QEMU-046t).
++ * test machine.
 + *
 + * Spec sources (spec-first):
 + *   spec/Machine-01-测试机运行环境.md「调用约定（传参/返回寄存器）」/「返回机制」 (semihosting calling
@@ -33,7 +33,7 @@ index 0000000..543dac7
 + * is reused unmodified (ADR-0020 D5).
 + *
 + * Semihosting pointer arguments are **physical addresses** (spec/Kaiwu
-+ *「调用约定（传参/返回寄存器）」 / contract-semihosting「调用约定」, user ruling 2026-11-15), so this file also
++ *「调用约定（传参/返回寄存器）」 / contract-semihosting「调用约定」), so this file also
 + * overrides the shared string hook `common_semi_strlen()` with a PA walk; the
 + * rest of the shared layer already reads pointers through the PA path
 + * (`semihosting/uaccess.h` -> `cpu_memory_rw_debug()`).  The same rule reaches
@@ -58,7 +58,7 @@ index 0000000..543dac7
 +/*
 + * Semihosting string arguments are **physical addresses**
 + * (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」: "参数块指针与 SYS_WRITEC /
-+ * SYS_WRITE0 的指针都是物理地址，不经页表翻译"; user ruling 2026-11-15).
++ * SYS_WRITE0 的指针都是物理地址，不经页表翻译").
 + *
 + * The shared layer's default hook measures a string by walking it through the
 + * current MMU context (`uaccess_strlen_user` -> `probe_access_flags`), which is
@@ -121,7 +121,7 @@ index 0000000..543dac7
 + * holds only while the machine runs on raw physical addresses; from the moment
 + * a page table is live (contract/linux-boot.yml「Kaiwu-Vast 内核装载与启动 ABI」: PTW on, VA = PA + 2 TiB)
 + * `rb1` is a **VA** while every semihosting pointer is a **PA**
-+ * (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」, user ruling 2026-11-15).  The
++ * (spec/Kaiwu「调用约定（传参/返回寄存器）」, contract-semihosting「调用约定」).  The
 + * responder then reads `VA - 1` as a PA: the address is 2 TiB beyond RAM, the
 + * read fails and SYS_READC returns EFAULT instead of a character (SYS_FLEN's
 + * gdb_stat block likewise).  The slot itself is the right place — it is the

@@ -1,9 +1,9 @@
 diff --git a/target/dadao/cpu.h b/target/dadao/cpu.h
 new file mode 100644
-index 0000000..5e4a0a0
+index 0000000..ecf3405
 --- /dev/null
 +++ b/target/dadao/cpu.h
-@@ -0,0 +1,1045 @@
+@@ -0,0 +1,1042 @@
 +/*
 + * DADAO CPU header for QEMU
 + *
@@ -111,7 +111,7 @@ index 0000000..5e4a0a0
 +_Static_assert(DADAO_EXIT_MONITOR(2, 1) == 0xE1, "monitor: supv CFXMEM");
 +
 +/* Memory map constants (canonical = Kaiwu-Vast; spec/Kaiwu「核内地址空间划分（测试机约定）」,
-+ * ADR-0043 D1/D2; QEMU-080t).  These canonical macros are consumed by
++ * ADR-0043 D1/D2).  These canonical macros are consumed by
 + * `check-interface` and by the cfx_pmem DMA physical-range check; every other
 + * runtime decision goes through the selected DadaoProfile.
 + *
@@ -119,7 +119,7 @@ index 0000000..5e4a0a0
 + * it only through the PTW (VA=PA identity in the first page table), so the
 + * canonical base is 0 (= the unmapped-alias constant below).  The single
 + * non-volatile BootROM is 64 KiB at 0xffff_ffff_0000..0xffff_ffff_ffff; the
-+ * reset vector is its start (0xffff_ffff_0000; m20-spec-003). */
++ * reset vector is its start (0xffff_ffff_0000). */
 +#define DADAO_RAM_BASE      0x000000000000ULL
 +#define DADAO_RAM_SIZE      (1024ULL * 1024 * 1024)  /* 1 GiB; 64-bit product */
 +#define DADAO_ROM_BASE      0xFFFFFFFF0000ULL
@@ -147,7 +147,7 @@ index 0000000..5e4a0a0
 +#define DADAO_ADDR_CFXHA(a) (((uint64_t)(a) >> DADAO_CFXHA_SHIFT) & DADAO_CFXHA_MASK)
 +
 +/* ===================================================================
-+ * Runtime machine profiles (spec/Kaiwu「内存映射与复位」, ADR-0043; QEMU-079t/080t)
++ * Runtime machine profiles (spec/Kaiwu「内存映射与复位」, ADR-0043)
 + *
 + * The machine type selects its geometry / capability set from a DadaoProfile,
 + * so the Tiny (8 KiB BootROM + 256 KiB SRAM, no cfx) and Vast (64 KiB BootROM
@@ -161,7 +161,7 @@ index 0000000..5e4a0a0
 + * Selection: `-machine kaiwu-tiny` / `-machine kaiwu-vast` (M12) fixes the
 + * profile; there is no runtime `profile=` selector or machine-name alias.
 + * =================================================================== */
-+/* One core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003).  It lives at
++/* One core-internal SRAM (spec/Kaiwu「核内地址空间划分（测试机约定）」).  It lives at
 + * internal address `(cfxha << 42) | DADAO_SRAM_CFX_OFFSET`; the test machine
 + * backs it with a RAM MemoryRegion at a host address outside the 56-bit guest
 + * PA space so a guest PA can never alias it.
@@ -218,8 +218,8 @@ index 0000000..5e4a0a0
 +    bool power_ctrl;
 +    bool ram_alias;             /* add a PA-0 alias for the first page table */
 +    /* Core-internal SRAM set: at most one SRAM per implemented cfx, at
-+     * internal offset 0x3ff_0000_0000 of that cfx (spec/Kaiwu「核内地址空间划分（测试机约定）」,
-+     * m20-spec-003).  Every consumer (tlb_fill routing, machine regions, the
++     * internal offset 0x3ff_0000_0000 of that cfx (spec/Kaiwu「核内地址空间划分（测试机约定）」)
++     * Every consumer (tlb_fill routing, machine regions, the
 +     * host-loader window/read-only tables, cg6) iterates this list; a cfx
 +     * without an entry has no internal space. */
 +    const struct DadaoSram *sram;
@@ -233,7 +233,7 @@ index 0000000..5e4a0a0
 +     * (spec/Kaiwu「cfx 与权限」 Tiny bullet), Vast keeps CFXREG. */
 +    bool unimpl_cfx_trap_illi;
 +    bool ptw_supported;         /* cfx4 PTW/TLB (memory window can translate) */
-+    /* cfx5 (cfx_cache) register face.  User ruling 2026-11-22: the cache
++    /* cfx5 (cfx_cache) register face.  The cache
 +     * *model* decides whether the cache has effects, never whether cfx5
 +     * exists -- a Linux kernel runs its cache maintenance unconditionally.
 +     * Vast therefore always exposes cfx5 (off/no-op or on/effective); Tiny
@@ -270,7 +270,7 @@ index 0000000..5e4a0a0
 +    return dadao_sram_find(prof, cfxha) != NULL;
 +}
 +
-+/* Kaiwu-Tiny geometry (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」, m19-spec-002).  Address high 6
++/* Kaiwu-Tiny geometry (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」).  Address high 6
 + * bits are always 0x3F; the SRAM is the only writable memory and the BootROM
 + * is 8 KiB, starting at its own reset vector. */
 +#define DADAO_TINY_RAM_BASE        0xFFFFFF000000ULL
@@ -316,8 +316,7 @@ index 0000000..5e4a0a0
 +_Static_assert(DADAO_TINY_MEMRAS_OFF + DADAO_TINY_MEMRAS_SIZE ==
 +               DADAO_TINY_RAM_SIZE, "Tiny MemRAS ends at RAM end");
 +
-+/* Kaiwu-Vast geometry (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」; m20-spec-003, user ruling
-+ * 2026-11-29): 64 KiB BootROM whose reset vector is its start, 1 GiB PA RAM at
++/* Kaiwu-Vast geometry (spec/Kaiwu「核内地址空间划分（测试机约定）」/「加载与 bootrom」): 64 KiB BootROM whose reset vector is its start, 1 GiB PA RAM at
 + * PA 0 reached through the PTW identity map, and the legacy test body at
 + * RAM + 1 MiB.  The raw -kernel image has no reserved prefix
 + * (kernel_base == entry). */
@@ -362,12 +361,12 @@ index 0000000..5e4a0a0
 +#define DADAO_CFXHA_MEM     0
 +
 +/* Reset values (per ADR-0004 D2).  The canonical value is the Vast reset
-+ * vector = its BootROM start (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003). */
++ * vector = its BootROM start (spec/Kaiwu「核内地址空间划分（测试机约定）」). */
 +#define DADAO_RESET_PC      0xFFFFFFFF0000ULL
 +#define DADAO_RESET_RF0     0x7FF800007FC00000ULL
 +
 +/* ===================================================================
-+ * SEE/HEE run mode + cfx register file (QEMU-044t)
++ * SEE/HEE run mode + cfx register file
 + * Spec sources: spec/DADAO-12「运行模式与核芯功能扩展」/「共有寄存器设计规范」/「专有寄存器设计规范」 ("共有/专有寄存器"),「异常进入与异常退出」 (异常进入/退出
 + * 流程), spec/DADAO-13「cg3 - hypv mode 寄存器」 (cg3/hypv), spec/SimRISC-11 §特权指令.  See also
 + * .tao/contracts/contract-see.md「运行模式」/「cfx 与权限」/「trap/escape 与异常进入/退出」 and spec/Machine-01-测试机运行环境.md.
@@ -384,20 +383,19 @@ index 0000000..5e4a0a0
 +/* Test-machine implemented cfx set: umon/smon/hmon/power (ADR-0020 D9,
 + * Machine-01「cfx 与权限」) plus cfx4/ptw's PTW/TLB register subset (ADR-0039,
 + * ADR-0041), cfx32/pmem's 8 KiB SRAM + cg15 DMA (ADR-0042 Step 4),
-+ * cfx15/cfx62 (single-hart timer + global time, INTEG-050t), cfx61/uart's
-+ * register face (DADAO-12「cfx_uart - uart」; m20-qemu-001) and cfx5/cache
-+ * (contract-cache CACHE-27; m16-qemu-001/003).
++ * cfx15/cfx62 (single-hart timer + global time), cfx61/uart's
++ * register face (DADAO-12「cfx_uart - uart」) and cfx5/cache
++ * (contract-cache CACHE-27;/003).
 + * cfx1 (jmon) is allocated by DADAO-12「运行模式与核芯功能扩展」 but deliberately not implemented:
 + * no cg/rc face, no jail-mode semantics, no SBI entry, and no cfx1 in the
-+ * RTL (user ruling 2026-11-25).  Its trap and register accesses therefore
++ * RTL.  Its trap and register accesses therefore
 + * follow the ordinary "allocated-but-unimplemented" rule (=> CFXREG); it
 + * must never fall through to another monitor.  Every other cfxha either is
 + * reserved (6-14, 16-31, 35-60 => ILLI) or allocated-but-unimplemented here
 + * (=> CFXREG). */
 +/* cfx_cache (cfx5) has a row for both cache models on a cache-capable core
-+ * and answers with `cache_exist` = 0 while `cache-model=off` (user ruling
-+ * 2026-11-22: the model decides whether the cache has *effects*, never
-+ * whether cfx5 exists; contract-cache CACHE-27; m16-qemu-001/003). */
++ * and answers with `cache_exist` = 0 while `cache-model=off` (the model decides whether the cache has *effects*, never
++ * whether cfx5 exists; contract-cache CACHE-27). */
 +#define DADAO_NUM_CFX 11
 +extern const int dadao_cfxha_map[DADAO_NUM_CFX]; /* defined in helper.c */
 +
@@ -460,7 +458,7 @@ index 0000000..5e4a0a0
 +#define DADAO_CFXHA_UART       61  /* cfx61 / uart (DADAO-12「cfx_uart - uart」) */
 +#define DADAO_CFXHA_TIME       62  /* cfx62 / time (DADAO-12「cfx_time - 全局时间计数器」) */
 +
-+/* ── cfx_uart register face (DADAO-12「cfx_uart - uart」; m20-qemu-001) ──────────────
++/* ── cfx_uart register face (DADAO-12「cfx_uart - uart」) ──────────────
 + * Exactly two instances, addressed by their cg number (32/33) and by the
 + * cg16 sub-event bit of the same number: UART32/UART33.  The register
 + * contents follow the platform protocol; the model keeps them as plain
@@ -481,7 +479,7 @@ index 0000000..5e4a0a0
 +                                  (1ULL << DADAO_CACHE_BIT_D))   /* 0b11 */
 +#define DADAO_CACHE_PA_MASK      ((1ULL << 56) - 1)   /* PA[55:0] (CACHE-18) */
 +
-+/* ── shadow D-cache geometry and storage (m16-qemu-002) ───────────────────
++/* ── shadow D-cache geometry and storage ───────────────────
 + * The test machine's `cache-model=on` models the Wuming RTL D-cache:
 + * 8 ways x 128 sets x 64 B = 64 KiB, write-back with write-allocate.  The
 + * contract leaves the organization to the implementation (CACHE-05) and only
@@ -518,7 +516,7 @@ index 0000000..5e4a0a0
 +    uint64_t pa_base;            /* RAM base the window covers */
 +    uint64_t size;               /* window size (profile RAM size) */
 +    /* Observability for the arch probes: one count per line access.  Printed
-+     * once at process exit when the shadow is on (m16-qemu-002 evidence). */
++     * once at process exit when the shadow is on. */
 +    uint64_t read_hit;
 +    uint64_t read_miss;
 +    uint64_t write_hit;
@@ -526,7 +524,7 @@ index 0000000..5e4a0a0
 +    uint64_t writeback;          /* dirty lines written back on eviction */
 +} DadaoDCache;
 +
-+/* ── cfx_hart timer + cfx_time (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; INTEG-050t) ─────────
++/* ── cfx_hart timer + cfx_time (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」) ─────────
 + * Single hart only: the timer is one-shot, deadline in the cfx_time domain
 + * (1 count = 1 ns on the test machine).  TIMER is an asynchronous source whose
 + * identity is the source cfxha 15 (this cfx; DADAO-12「异步中断进入与退出」, ADR-0061 D2), not an
@@ -539,7 +537,7 @@ index 0000000..5e4a0a0
 +
 +/* ── cfx_pmem SRAM + DMA (DADAO-12「核内地址空间」/「cfx_time - 全局时间计数器」; ADR-0042 D3/D4/D6/D7) ─────
 + * The cfx_pmem SRAM lives at internal offset 0x3ff_0000_0000 of cfx_pmem and
-+ * is 8 KiB on Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」, m20-spec-003).  The test machine
++ * is 8 KiB on Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」).  The test machine
 + * backs it with a RAM MemoryRegion mapped at a host address *outside* the
 + * 56-bit guest PA space, so a guest PA can never alias it; the CPU reaches it
 + * through tlb_fill (DADAO_SRAM_HOST_BASE(32) + offset) and the DMA through the
@@ -552,13 +550,13 @@ index 0000000..5e4a0a0
 +#define DADAO_PMEM_SRAM_CFX_OFFSET DADAO_SRAM_CFX_OFFSET
 +#define DADAO_PMEM_SRAM_HOST_BASE  DADAO_SRAM_HOST_BASE(DADAO_CFXHA_PMEM)
 +
-+/* ── monitor SRAM (ADR-0043 D4/D5; m20-spec-003) ────────────────────────
++/* ── monitor SRAM (ADR-0043 D4/D5) ────────────────────────
 + * Each monitor owns an SRAM at internal offset 0x3ff_0000_0000 of its own cfx
 + * (hmon = cfx3 at 0x0fff_0000_0000, smon = cfx2 at 0x0bff_0000_0000).  Like
 + * the cfx_pmem SRAM they are backed by RAM regions at host addresses outside
 + * the 56-bit guest PA space; tlb_fill routes the cfx-internal window, an
 + * offset beyond the monitor's SRAM is CFXMEM.  Size per profile: cfx3 hmon is
-+ * 8 KiB on Kaiwu-Tiny and 64 KiB on Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」, m19-spec-002);
++ * 8 KiB on Kaiwu-Tiny and 64 KiB on Kaiwu-Vast (spec/Kaiwu「核内地址空间划分（测试机约定）」);
 + * cfx2 smon is Vast-only and 64 KiB.  The full per-cfx SRAM set (umon/smon/
 + * hmon + the seven 8 KiB cfx SRAMs) is `DadaoProfile.sram`. */
 +#define DADAO_MON_SRAM_SIZE        (64 * 1024)
@@ -732,7 +730,7 @@ index 0000000..5e4a0a0
 +     * delivery policy, not frame state: every entry saves the pre-entry value
 +     * in the entry record / exit intent and then masks the post-entry mode's
 +     * row; escape restores it from cg5 rc2 (DADAO-12「指令行为说明」/「异常退出流程」).  cg15 rc3 is
-+     * reserved: any access (read or write) => CFXREG (m20-spec-010). */
++     * reserved: any access (read or write) => CFXREG. */
 +    uint64_t async_intr_mask;
 +    DadaoHartAsync async;       /* cg15 (cfx_hart only; ADR-0065 D6) */
 +    /* cg4 rc0-rc3: entry record, HW wrote / SW read-only (write => CFXREG). */
@@ -774,7 +772,7 @@ index 0000000..5e4a0a0
 +    uint64_t ras_tmp;   /* Temp storage for ras_pop return value (hidden) */
 +    uint64_t pc;        /* Program counter (alias for rb0 read) */
 +
-+    /* ── LR/SC reservation (QEMU-067t; SimRISC-12「原子指令」, ADR-0034 D6) ──
++    /* ── LR/SC reservation (SimRISC-12「原子指令」, ADR-0034 D6) ──
 +     * Per guest thread ("hart").  Key = the exact address observed by `lr`
 +     * plus the access width (1/2/4/8 bytes): `sc` succeeds only while the
 +     * reservation is still held and both keys match.  The memory value is
@@ -792,12 +790,12 @@ index 0000000..5e4a0a0
 +    uint32_t lock_width;  /* access width in bytes: 1/2/4/8 (iff valid) */
 +    uint32_t lock_valid;  /* reservation held */
 +
-+    /* ── SEE/HEE state (QEMU-044t) ── */
++    /* ── SEE/HEE state ── */
 +    uint8_t  inner_run_mode;             /* 0..3 (DADAO-12「运行模式与核芯功能扩展」) */
 +    uint8_t  inner_cfx_code;             /* current cfxha 0..63 */
 +    DADAOCfxRegs cfx[DADAO_NUM_CFX];     /* implemented cfx {0,2,3,4,5,15,32,33,61,62,63} */
 +
-+    /* Runtime machine profile (QEMU-079t; spec/Kaiwu「内存映射与复位」).  Set by the
++    /* Runtime machine profile (spec/Kaiwu「内存映射与复位」).  Set by the
 +     * machine before qdev_realize() so reset can derive PC/geometry from it;
 +     * NULL means the Vast profile (safe default for the linux-user build and
 +     * for a CPU created without a machine). */
@@ -867,7 +865,7 @@ index 0000000..5e4a0a0
 +    uint64_t pmem_dma_len;       /* latched byte count */
 +    QEMUTimer *pmem_dma_timer;
 +
-+    /* ── cfx_blk block device (DADAO-12 §4.12; m23-qemu-001) ──
++    /* ── cfx_blk block device (DADAO-12 §4.12) ──
 +     * The backend is a QEMU BlockBackend selected by the machine property
 +     * `blk-drive`; NULL means the device exists but has no medium
 +     * (cg8 rc0 exist = 0; INFO completes with total = 0, so READ/WRITE report
@@ -896,7 +894,7 @@ index 0000000..5e4a0a0
 +    uint64_t blk_lat_len;
 +    QEMUTimer *blk_timer;
 +
-+    /* ── cfx_time + cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; INTEG-050t) ──
++    /* ── cfx_time + cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」) ──
 +     * Single hart: time_base_ns is the reset epoch of the virtual clock and
 +     * cfx_time_value/cycle read (now - base).  `hart_insn` counts instructions
 +     * in dadao_tr_insn_start() (translate.c).  The timer is one-shot; cg16
@@ -910,7 +908,7 @@ index 0000000..5e4a0a0
 +    uint64_t hart_timer_pending; /* cg16 rc17: bit0 = cmp expiry, ack-only */
 +    QEMUTimer *hart_timer;
 +
-+    /* ── cfx_uart register face (DADAO-12「cfx_uart - uart」; m20-qemu-001) ──
++    /* ── cfx_uart register face (DADAO-12「cfx_uart - uart」) ──
 +     * Two instances only: cg32/cg33 register groups and cg16 bits 32/33 as
 +     * their interrupt sub-events.  The register contents are protocol data
 +     * (platform-defined), so they are plain 64-bit RW storage; cg16 rc16
@@ -920,7 +918,7 @@ index 0000000..5e4a0a0
 +    uint64_t uart_irq_mask;      /* cg16 rc16: bits 32/33, reset all-1 */
 +    uint64_t uart_irq_pending;   /* cg16 rc17: bits 32/33, ack-only */
 +
-+    /* ── cfx_cache register face (contract-cache「归属与寄存器面」/「存在与使能」; m16-qemu-001) ──
++    /* ── cfx_cache register face (contract-cache「归属与寄存器面」/「存在与使能」) ──
 +     * Software-visible registers only: the shadow D-cache data path and the
 +     * maintenance effects are a later task, so `cache_ctrl` commands validate
 +     * their encoding and complete synchronously without touching memory.
@@ -932,13 +930,13 @@ index 0000000..5e4a0a0
 +    uint64_t cache_enable;     /* cg8 rc8  (RW; bit0 = I, bit1 = D) */
 +    uint64_t cache_addr_start; /* cg8 rc10 (RW; PA[55:0], [63:56] read 0) */
 +    uint64_t cache_addr_size;  /* cg8 rc11 (RW; byte count) */
-+    /* Shadow D-cache storage (m16-qemu-002): NULL with cache-model=off, i.e.
++    /* Shadow D-cache storage: NULL with cache-model=off, i.e.
 +     * no proxy is built and every data access keeps the direct RAM path. */
 +    DadaoDCache *dcache;
 +} CPUDADAOState;
 +
 +#ifndef CONFIG_USER_ONLY
-+/* Shadow D-cache data path (target/dadao/helper.c; m16-qemu-002).  The
++/* Shadow D-cache data path (target/dadao/helper.c).  The
 + * machine allocates the array for cache-model=on and maps the proxy
 + * MemoryRegion that guest data accesses reach; the DMA and the image loader
 + * keep using address_space_memory at the real PA (the raw RAM region) and so
@@ -954,7 +952,7 @@ index 0000000..5e4a0a0
 + * on and the PA falls in the RAM window; every other PA (and the whole
 + * cache-model=off case, dcache == NULL) is returned unchanged.  Instruction
 + * fetches never call this: the I side keeps the raw fetch path in this task
-+ * (m16-qemu-002「范围匹配」). */
++ * (「范围匹配」). */
 +static inline hwaddr dadao_dcache_redirect(const CPUDADAOState *env,
 +                                           hwaddr pa)
 +{
@@ -970,8 +968,7 @@ index 0000000..5e4a0a0
 +#define DADAO_PROFILE(env) \
 +    ((env)->prof ? (env)->prof : &dadao_profile_vast)
 +
-+/* cfx_cache `cache_exist` value (contract-cache CACHE-06/27; user ruling
-+ * 2026-11-22): the register face exists on a cache-capable core in both
++/* cfx_cache `cache_exist` value (contract-cache CACHE-06/27): the register face exists on a cache-capable core in both
 + * `cache-model` settings, but only `on` has I and D caches to report.  `off`
 + * reads 0 and every maintenance command is a no-op -- never CFXREG. */
 +static inline uint64_t dadao_cache_exist(const CPUDADAOState *env)
@@ -1026,7 +1023,7 @@ index 0000000..5e4a0a0
 + * are coroutine wrappers that need an AioContext. */
 +void dadao_blk_init(CPUState *cs);
 +void dadao_blk_configure(CPUDADAOState *env);
-+/* cfx_time + single-hart cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」; INTEG-050t) */
++/* cfx_time + single-hart cfx_hart timer (DADAO-12「cfx_hart - hart management」/「cfx_uart - uart」) */
 +void dadao_hart_timer_init(CPUState *cs);
 +void dadao_hart_timer_reset(CPUDADAOState *env);
 +/* Unified async arbitration (hart-first, ADR-0064 D4): each source owns its

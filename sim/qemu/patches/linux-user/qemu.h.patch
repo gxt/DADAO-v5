@@ -1,5 +1,5 @@
 diff --git a/linux-user/qemu.h b/linux-user/qemu.h
-index ef7aed2..84d4bfc 100644
+index ef7aed2..15f68a0 100644
 --- a/linux-user/qemu.h
 +++ b/linux-user/qemu.h
 @@ -35,6 +35,10 @@ struct image_info {
@@ -19,7 +19,7 @@ index ef7aed2..84d4bfc 100644
      abi_ulong child_tidptr;
 +#if defined(TARGET_DADAO)
 +    /*
-+     * QEMU-066t (ISS-297): robust-futex list registration, per thread.
++     * Robust-futex list registration, per thread (ISS-297).
 +     *
 +     * The kernel walks this list itself when the thread dies; qemu-user cannot
 +     * hand a guest linked list to the host kernel, and musl does not need it to
