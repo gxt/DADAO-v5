@@ -2,17 +2,17 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-007`（`GewuTlb`/`GewuWalker` 接口定稿）
+**依赖**：`m22-chipyard-007`（已验证：`GewuPtw`/`GewuTlb`/`GewuWalker` 接口定稿）
 **可并行分片**：否（`dadao-gewu`/`dadao-wuming` 同补丁集，单写者）
 **预估**：24–32 h
 **档位**：大改（组件 + 协议 + 板上，复核 ≤60 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-007` Accepted
+**派发条件**：`m22-chipyard-007` 已验证
 
 ## 背景
 
 - `WumingCache` 是一个 17 态 FSM，混了查表（`sIdle`/`sLook`/`sHitWr`）、淘汰（`sEvict*`）、填充（`sFill*`）、write-through（`sWt*`）、维护命令（`sCmd*`/`sScan*`），外加 `m22-chipyard-004` 为压时延加的 `sPreWaitPa` 与 `pre/pa/preAbort/preCancel`。
-- 用户裁定（2026-12-12）：Gewu 拥有 cache 内容与维护；**不再乱拆拍**，功能清晰优先；40 MHz 不足可 20 MHz；已有切段由 wuqing 接手。因此本任务**允许命中拍数回到 2–3 拍**，不以 004 的 −2 拍为验收目标。
+- 用户裁定（2026-12-12）：Gewu 拥有 cache 内容与维护；`rd`/`rf` 取 2R1W、取指 0 项、`MemUnit` stall、PTE 缓存归 `GewuPtw`（2×8 只叶子）；**不再乱拆拍**，功能清晰优先；40 MHz 不足可 20 MHz；已有切段由 wuqing 接手。因此本任务**允许命中拍数回到 2–3 拍**，不以 004 的 −2 拍为验收目标。
 - 契约约束：`contract-cache` CACHE-01（维护属 cfx5）、CACHE-09/19/20（clean/invalidate/flush × I/D 侧）、CACHE-24（同步完成、无 busy/done）、CACHE-27（`cache-model` 维度）；索引 VPO、tag PA（VIPT 结构保留）。
 
 ## 目标
@@ -28,6 +28,7 @@
 4. 维护命令与 `cfx5` 寄存器面（`GewuFile` 的 `cache_exist`/`enable`/`ctrl`/`addr_*`）按 CACHE-27 连接；`cache-model=off` 语义不变。
 5. 回归：`run_arch --cfx 5`（含 arch-cache-002 时延记录，报告新固定拍数）、`--cfx 4` 不回归、Tiny/TinyFPGA 等价；板上 `fire` cfx5 探针 PASS。
 6. **可达 FAIL ≥2 路**：① tag 比较改用 VA ⇒ 错误命中；② `invalid` 改成 `flush`（写回）⇒ 维护用例红。`cp`+md5 还原后绿。
+7. **文档同步**：更新 `docs/core-gewu-machine-state.md` 的 `GewuCache` 模块/状态/端口；同时修正 `m22-chipyard-007` 留下的文档与实现不一致（A/D 回写归 `GewuTlbAd`、维护状态 `sScan/sWbWait/sDone`、`GewuPtw` 有 4 态、去掉不存在的 `withD` 参数）。
 
 ## 验收（逐条贴真实 rc/输出）
 
