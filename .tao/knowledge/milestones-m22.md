@@ -29,6 +29,11 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-006 | 8–16 h | Gewu 机器状态与外设规格：状态归属/模块接口/三核参数/搬运清单/flush 术语 + ADR 草案 |
+| m22-chipyard-007 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
+| m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
+| m22-chipyard-009 | 16–24 h | Gewu 外设：pmem DMA/time 迁移、中断收敛、uart/blk/llc 端口预留 |
+| m22-fpga-003 | 8–16 h | Vast FPGA 40 MHz 功能基线：配置/重建/WNS≥0/板上代表集（50 MHz 保留探针） |
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
 | m22-testcases-008 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |

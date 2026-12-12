@@ -62,6 +62,8 @@
 - **BootROM 去 image index table（用户 2026-12-09）**：Tiny/Vast 都删除表；hmon/smon 不用固定偏移/大小，`objcopy` 生成 flat binary、8 字节对齐拼接，实际偏移/大小构建期写入代码（defsym/常量头）；`m22-spec-001`（spec/ADR）→ `m22-testcases-001`（生成链/固件/回归）串行。
 - **Linux 启动深度**：到用户态（`dadao#` + 执行命令）还是含 rootfs；rootfs 是否归 M23（userland 已立册）。
 
+**Gewu 边界与重构链（用户 2026-12-12 裁定）**：Gewu 拥有**机器控制状态与 cfx 实现**——cfx 寄存器、模式/异常控制、TLB/cache/LLC 内容与维护（clean/invalid/flush）、cfx 总线外设（pmem/time/uart/blk/llc）；核只保留**程序可见状态与执行时序**（PC、四组寄存器、FP/RAS、访存与执行）。数组物理上实例化在 tile 内、数据通路直连核，外设经各自总线端口；Gewu 不驱 PC/冲刷。功能验证频率初定 **40 MHz**（不足可 20 MHz），50 MHz 只作探针。重构链（`m22-chipyard-004` 合入后串行）：`m22-chipyard-006`（规格/三核参数/搬运清单）→ `007`（GewuPtw）→ `008`（GewuCache）→ `009`（Gewu 外设）→ `m22-fpga-003`（40 MHz 基线）。**待裁**：`ADR-0069` D3 措辞修订（就地改 vs 新立）、`GewuTime` 时间源、uart/blk/llc 本期是否只定义端口。
+
 - **前端/IBuf（用户 2026-12-06 记录）**：Vast 将带 **ICache（256/512 KiB）**；届时可借鉴 Rocket `IBuf` 的形态——**浅 fetch-word 缓冲 + 计数/valid + 单写口**，替代 Tiny 当前的「8 项宽寄存器队列 + 全局 CE」。Tiny 无 cache，仍保留深队列；当前 100 MHz 的 CE 锥（`d_cfxHa → qData/qBeat/CE`，900+ 扇出）先用 **per-entry CE**（方案 A）收敛，不改微架构。
 - **存储划分（用户 2026-11-19 纠正）**：Vast **不设主 SRAM**——主存就是 DDR3（PA RAM 从 2 GiB 缩到 **1 GiB**），BootROM 从 4 MiB 缩到 **64 KiB**；片上 SRAM 只给各 cfx 使用（合计约 **512 KiB**）；此外要加 **TLB + cache**（256 或 512 KiB）。
 - **BRAM 记账**：BootROM 64 KiB = 16 块；cfx SRAM 512 KiB = 128 块；cache 256 KiB = 64 块 ⇒ 208/445（47%）；cache 512 KiB = 128 块 ⇒ 272/445（61%）。余量还要容纳核（~2 万 LUT）、**MIG**（DDR3 控制器 + FIFO）、UART、调试。
