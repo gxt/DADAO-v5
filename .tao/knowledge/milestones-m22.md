@@ -32,6 +32,7 @@
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
 | m22-testcases-008 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
+| m22-chipyard-005 | 4–8 h | wuming 写口动态索引 CE 扇出（probe-first）：rd/rb/rf/ra 写口热点定位，热才修 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
