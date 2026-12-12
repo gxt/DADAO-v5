@@ -1,11 +1,11 @@
-# m22-chipyard-006: Gewu 机器状态与外设规格（讲义版底稿）
+# m22-chipyard-006: Gewu 机器状态与 wuming 重整规格（讲义版底稿）
 
 **模块**：chipyard
 **项目里程碑**：M22
 **依赖**：`m22-chipyard-004`（已验证）
 **可并行分片**：否（规格单写者；后续 RTL 链串行）
-**预估**：8–16 h
-**档位**：中改（文档/设计，复核 ≤40 min）
+**预估**：16–24 h
+**档位**：大改（规格/设计，复核 ≤60 min）
 **状态**：待开始
 **派发条件**：`m22-chipyard-004` 合入后派单
 
@@ -20,6 +20,7 @@
   - cache 维护在 `WumingCache` 的 `sCmd*`/`sScan*`；
   - `cfx_uart` 只有地址窗口、未实现（按既定范围跳过）；TSI over UART 是宿主调试链路，不属 cfx。
 - 讲义需求：**功能划分清晰优先于拍数**；复杂操作走 MCP；功能验证频率初定 40 MHz（不足可 20 MHz）。
+- **用户 2026-12-12 追加裁定**：先对 wuming 重新整理和评测，确定**简单指令的实际执行延迟**，再定频率；Tiny/Vast 的**存储相关单独划拍**；**8-beat 取指单元删除**；考虑 `rd` 寄存器组 **3R2W**（`cs.*` 3 读、`rrrr` 2 写）。`m22-fpga-003`（40 MHz 定频）因此作废，不在定频前立。
 
 ## 目标
 
@@ -33,18 +34,29 @@
    - **搬运清单**：当前类/文件 → 目标类/文件（`WumingPtw` → `GewuTlb`/`GewuWalker`/`GewuTlbCmd`；`WumingCache` → `GewuCache` + 子引擎；`WumingPmemDma` → `GewuPmem`；`cfx_time` 时基；删除 `sHitWr` 与 `pre/pa/preAbort/preCancel`）。
    - **讲义大纲**：章节级（状态与归属、模块与接口、MCP、维护命令、外设、三核差异）。
 2. 产出 `ADR-0069` D3 措辞修订草案（不置 Accepted，等用户逐条确认）；D4/D5/D7 不变。
-3. 搬运清单逐项与仓库现状对账（grep 类名/状态名），说明新归属；不得遗漏。
-4. **可达 FAIL ≥1 路**：规格的模块/状态清单与 RTL 实际清单不一致（如漏 `sCmd*`/`sScan*`/`pmem`/时基）⇒ 对账检查红；补回后绿。
+3. **wuming 取指结构**：删除 8-beat 队列；对比两种方案并选一：
+   - 直接取指：每条指令一次取指（Tiny 同步 SRAM 1 拍；Vast I-cache 查表 2 拍）；
+   - 1 项 fetch-word 寄存器（8 B = 2 条 4 B 指令，非队列）：摊薄取指但不含预取。
+   给出 Tiny/Vast 的简单指令拍数、分支后首条取指代价、资源差异。
+4. **访存单独划拍**：定义 `MemUnit` 的 MCP 接口（`req`/`gnt`/`resp`，含异常/越界）；Tiny 接 SRAM、Vast 接 `GewuCache`，两侧同构；`ld/st` 不计入「简单指令」拍数，等待为显式 MCP。
+5. **寄存器堆端口面**：逐指令统计最大读/写数（`cs.*` 3 个 `rd` 读、`rrrr` 2 个 `rd` 写、`ftfma`/`fofma` 3 个 `rf` 读、`ldm`/`ra2rd` 多写）；评估 `rd` 3R2W、`rf` 3R1W、`rb` 2R1W、`ra` 1R1W 的资源/时序，与「2R1W + 多拍」方案对比；写明 `rd0`/`rb0`/`rf0`/`ra0` 特例的端口处理。
+6. **简单指令定义与拍数表**：简单指令 = 取指 + 执行（不含访存、乘除、FP、系统/cfx）；逐族给出 Tiny/Vast 拍数（含 MCP 的除外），作为评测基线。
+7. **评测与定频方法**：指令级 trace（相邻指令进入 EXEC 的拍差、整条指令拍数）+ 综合 Fmax；频率候选 40/20/50 MHz，**先测后定**，不以预设频率反推拍数。
+8. 搬运清单逐项与仓库现状对账（grep 类名/状态名），说明新归属；不得遗漏。
+9. **可达 FAIL ≥1 路**：规格的模块/状态清单与 RTL 实际清单不一致（如漏 `sCmd*`/`sScan*`/`pmem`/时基/8-beat）⇒ 对账检查红；补回后绿。
 
 ## 验收（逐条贴真实 rc/输出）
 
 1. 文档完成；每条结论有 spec/contract 引用（名称 + 条目号，不写 `§数字`）。
 2. 三核参数表完整；每模块端口/状态/MCP 预算齐全。
-3. 搬运清单对账：贴 `grep` 结果与逐项映射。
-4. ADR 草案文本 + 待确认项清单。
-5. 可达 FAIL 证据（注入：删掉一处搬运项 ⇒ 对账红；还原 ⇒ 绿，`cp`+md5）。
-6. 门控（按接入项）：`check-knowledge-refs`、`check-dirs`、`check-index-blobs`、`check-no-residue`、`check-tasks` rc=0。
-7. 不改 RTL；不改 `spec/`/`contracts/` 版本号；不提交 git；完成区 ≤30 行。
+3. 取指方案对比（直接取指 vs 1 项 fetch-word）与 Tiny/Vast 简单指令拍数表。
+4. 寄存器端口统计（逐族最大读写数）+ `rd` 3R2W 评估（资源/时序/特例）。
+5. 评测与定频方案：trace 指标、综合指标、频率决策流程。
+6. 搬运清单对账：贴 `grep` 结果与逐项映射。
+7. ADR 草案文本 + 待确认项清单。
+8. 可达 FAIL 证据（注入：删掉一处搬运项 ⇒ 对账红；还原 ⇒ 绿，`cp`+md5）。
+9. 门控（按接入项）：`check-knowledge-refs`、`check-dirs`、`check-index-blobs`、`check-no-residue`、`check-tasks` rc=0。
+10. 不改 RTL；不改 `spec/`/`contracts/` 版本号；不提交 git；完成区 ≤30 行。
 
 ## 约束
 
@@ -58,6 +70,9 @@
 - `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口与参数，还是要求实现？默认只定义，不实现。
 - ADR 修订就地改 `ADR-0069` D3，还是新立 ADR？默认就地改并保留修订记录。
 - 时间基来源：核 cycle 还是 Gewu 全局计数器？默认 Gewu 全局计数器。
+- 8-beat 删除后，Vast 取指是「直接 2 拍」还是「1 项 fetch-word 摊薄」？默认给两方案数据，由规格推荐、用户裁定。
+- `rd` 端口：3R2W 还是 2R1W + 多拍？默认按资源/时序评估后推荐 3R2W（低频优先）；`rf` 同步评估 3R1W。
+- 访存 MCP 的完成语义：核 stall 等待 vs `resp` 到达才继续；默认 stall（无流水，最简单）。
 
 ## 完成区
 
