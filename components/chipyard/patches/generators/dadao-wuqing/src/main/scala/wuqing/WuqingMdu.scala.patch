@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..8441ad7
+index 0000000..f65ffe8
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,856 @@
+@@ -0,0 +1,883 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard (m21-chipyard-030),
@@ -700,6 +700,33 @@ index 0000000..8441ad7
 +      fpKilled := true.B
 +      fpBusyReg := false.B
 +      when(validDst(fpDst0Grp, fpDst0)) { busy(fpDst0Grp)(fpDst0) := false.B }
++    }
++    // m21-chipyard-038: a launch that happens in the very cycle the kill
++    // boundary arrives.  The `*Pend` reads above are the pre-issue register
++    // values, so a freshly issued op fails the "already pending" test and
++    // would escape the kill and commit a flushed result.  It has already been
++    // started (the unit's `start` pulse left this cycle), so mark it killed and
++    // release the busy bit the issue capture just booked; the unit drains and
++    // its write is discarded.  `mc.valid` no longer carries `mem.flushYoung`
++    // (that term drove the 13.096 ns `id2ex_imm -> fpSlow/remFt CE` cone), so
++    // this same-cycle kill is what preserves the precise-redirect semantics for
++    // the multi-cycle MEM faults (CFXMEM/MALIGN/RASUF) that can coincide with a
++    // younger MDU launch.
++    when(issueFire && WuqingSeq.isYounger(ib.seq, io.killSeq)) {
++      when(isMul) {
++        mulKilled := true.B
++        when(validDst(ib.dst0Grp, ib.dst0)) { busy(ib.dst0Grp)(ib.dst0) := false.B }
++        when(ib.wide && validDst(ib.dst1Grp, ib.dst1)) {
++          busy(ib.dst1Grp)(ib.dst1) := false.B
++        }
++      }.elsewhen(isDiv) {
++        divKilled := true.B
++        when(validDst(ib.dst0Grp, ib.dst0)) { busy(ib.dst0Grp)(ib.dst0) := false.B }
++      }.elsewhen(isFp) {
++        fpKilled := true.B
++        fpBusyReg := false.B
++        when(validDst(ib.dst0Grp, ib.dst0)) { busy(ib.dst0Grp)(ib.dst0) := false.B }
++      }
 +    }
 +  }
 +

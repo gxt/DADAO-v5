@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..3c01503
+index 0000000..602dddc
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,644 @@
+@@ -0,0 +1,655 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage (m21-chipyard-029),
@@ -504,7 +504,18 @@ index 0000000..3c01503
 +  // the MDU and commits when its result enters the write-back queue (it has no
 +  // IP/RAS/redirect side effect of its own).  An invalid multi-cycle op still
 +  // travels to MEM as an ILLI so the precise-exception frame is written.
-+  io.mc.valid := io.in.valid && useMdu && !io.flush && !io.mcFlush
++  //
++  // m21-chipyard-038: the launch is gated by `flush` (the WB redirect only),
++  // *not* by `mcFlush` (`wbRedirect || mem.flushYoung`).  The MEM exception
++  // pulse used to reach the MDU through `mc.valid` here, and from there the
++  // whole `id2ex_imm -> EX legality -> MEM accept fault -> flushYoung ->
++  // mc.valid -> issueFire -> fpSlow/remFt start -> state CE` cone (100 MHz:
++  // 13.096 ns, 27 levels, 84.9 % route).  That cone is now cut: a multi-cycle
++  // instruction launched in the very cycle a write-before kill arrives is
++  // marked killed inside `WuqingMdu` (same-cycle launch kill), so the launched
++  // unit drains without a write and releases the busy bit.  `mcFlush` stays on
++  // the port for the core interface but no longer gates the launch.
++  io.mc.valid := io.in.valid && useMdu && !io.flush
 +  private val mcDbgOn =
 +    PlusArg("trace-dbg", 0, "wuqing mdu issue debug", width = 1) === 1.U
 +  when(mcDbgOn && io.mc.valid) {
@@ -549,15 +560,15 @@ index 0000000..3c01503
 +  io.dbgBlkIndex := blkIndexSel
 +  io.dbgIsBlockStore := isBlockStore
 +  io.dbgAlignMask := alignMask
-+  // m21-chipyard-035: `mcFlush` gates the multi-cycle *launch* (`mc.valid`),
-+  // not the accept.  Keeping it here put the whole MEM exception cone
++  // m21-chipyard-035: `mcFlush` no longer gates the multi-cycle accept either
++  // (`in.ready`).  Keeping it here put the whole MEM exception cone
 +  // (`gewu.permDenied`/`trapDenied` -> `mem.excpValid` -> `flushYoung`) on the
 +  // `in.ready -> id.outReady -> idFire -> id2ex` CE path (100 MHz: 13.6 ns,
 +  // `m21-chipyard-032`/`034`).  The two forms accept the same instructions:
 +  // `mcFlush` is exactly `wbRedirect || mem.flushYoung`, both of which clear
 +  // `id2exValid` in the core anyway, and the accept then raises `mcFire`
-+  // (`in.fire && sbSet`) which lowers `id.outReady` in that cycle.  The launch
-+  // stays gated, so no multi-cycle op can start on a killed instruction.
++  // (`in.fire && sbSet`) which lowers `id.outReady` in that cycle.  `flush`
++  // (the WB redirect) still blocks the accept.
 +  io.in.ready := Mux(io.in.valid && useMdu,
 +    io.mc.ready && !io.flush, normalReady)
 +

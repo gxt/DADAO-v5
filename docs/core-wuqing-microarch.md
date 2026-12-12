@@ -277,6 +277,12 @@
 - **边界 probe**：`ibuf/head_inst → id2ex_srcA` **无路径**（单拍注入版 13.404 ns / slack −3.59）；切开后 g7 `d1Ctrl→id2ex_srcA` **11.342 ns**、g8 `ibuf→d1Ctrl` **11.398 ns**（两者仍 >10 ns，如实记录）；g1 10.346 / g2 10.688 / g3 4.777 / g4 8.922 / g5 12.155。
 - **族换源**：top-100 起始 `head_inst` **36→0**（032/035 的 ID 译码族消失）；本件 top-100 起始 `id2ex_imm`=100、终点 `rmagZ`/`rem`/`sigZ`…（多周期单元锥）。ID 锥本身**换源**为 `ibuf→d1Ctrl` 与 `d1Ctrl→srcA` 两段各 ~11.4 ns，不再是单条 14.4 ns。
 
+**MDU 启动门与 `fpSlow` CE 锥（`m21-chipyard-038`，2026-12-12）**：035/036 后 100 MHz top-100 100/100 是 `id2ex_imm_reg[1] → mdu/fpSlow/remFt/rmagZ_reg[20]/CE`（13.096 ns / 27 级，route 84.9%）。逐级分解（base 报告）分四段：**S1 `id2ex_imm → EX(gewu) `res_exc`/`blkCopyOverlap` 合法性与块重叠** 3.498 ns / 8 级；**S2 EX→MEM 例外传播（`ras/entryCause`、`cfxPermDenied`、`entryPulse`、`excpValid`、`flushYoung`）** 5.344 ns / 15 级；**S3 `flushYoung → mem/v1_i_4 (mc.valid)`** 1.003 ns / 1 级；**S4 `mc.valid → fpSlow/remFt start → state CE`** 2.315 ns（含 1.789 ns 的 `mc.valid` 扇出）。⇒ 与舍入模式/`imm` 译码寄存无关，是**发射门 `mc.valid` 吃 `mem.flushYoung` + 跨 EX/MEM/MDU 布线**。
+
+- **改动**：`WuqingExecute.io.mc.valid` 去掉 `!io.mcFlush`（只留 `!io.flush`，即 WB 重定向）；`WuqingMdu` 的 kill 块补**同拍发射 kill**（`killValid && issueFire && isYounger(ib.seq, killSeq)` ⇒ 置 `*Killed`、释放刚记的目的忙位，单元照常启动后排空丢弃）。接受路径的 `flushYoung` 与 MC 发射同拍不可能（同一指令不能既进 MEM 又发射）；多周期 MEM 例外（`CFXMEM`/`MALIGN`/`RASUF`）与更年轻发射同拍由同拍 kill 兜住。**不改延迟/拍数**。
+- **100 MHz**：WNS **−2.705** / TNS −14010.586（036 −3.729 / −35165.941），LUT 99919 / FF 47615；原 `id2ex_imm → fpSlow/remFt/rmagZ` **13.096 ns 消失**，`g6` 同端点 **7.364 ns / 14 级（+2.049）**；新 worst 换源 `id2ex_ctrl_dst0 → mdu/busy_2_7/D` 12.374 ns（28 级，另族）。top-100：起始 `id2ex_ctrl_dst0`=98 / `srcAIdx`=2，终点 `res_redirectTarget`=26 / `busy_*`…；`id2ex_imm → fpSlow/remFt rmagZ` **47→0**。边界 probe：g1 10.711 / g2 9.546 / g3 5.542 / g4 7.470 / g5 10.814 / g6 7.364 / g8 8.442。
+- **注入**（把 `!io.mcFlush` 加回，server207）：WNS −4.539、`g6` **13.681 ns** 重现、top-100 `id2ex_ip`=98（`→ fpSlow rem*/sigZ/rmagZ` 族回来）；`cp`+md5 还原后生成 `WuqingExecute.sv` 与主 P&R 载荷逐字节相同。周期：同镜像 A/B（改前/改后/还原）**275/275 逐镜像拍数相等**（合计 2804278），S12–S18 与 036 逐项相同。
+
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
 > **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 的脚本逐行比对；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（脚本显式 SKIP 并打印原因）。
