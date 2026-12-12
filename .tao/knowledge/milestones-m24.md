@@ -18,6 +18,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m24-infra-007 | 2–3 h | 删除过拟合门控（issues 计数锁/hmon 权限/se 20 行/pte 写回/wuming 周期/arch self-test），保留 manifests-guard |
 | m24-llvm-001 | 6–10 h | LLVM 773 处任务号清理 + 注释瘦身（私有树重导出） |
 | m24-infra-004 | 4–6 h | musl/picolibc/toolchain 其余 652 处清理（补丁重导出） |
 | m24-qemu-001 | 4–6 h | QEMU 320 处任务号清理 + 注释瘦身（补丁重导出） |
