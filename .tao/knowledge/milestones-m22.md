@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-005 | 4–8 h | wuming 写口 CE 扇出（probe-first）：rd/rb/rf/ra 写口热点定位；结果交 006/010 |
 | m22-chipyard-006 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 | m22-chipyard-007 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 | m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
@@ -45,6 +44,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-005 | 2026-12-12 19:33 | 4–8 h | wuming 写口 CE 扇出（probe-first）：rd/rb/rf/ra 写口热点定位；结果交 006/010 |
 
 ## 已验证
 
