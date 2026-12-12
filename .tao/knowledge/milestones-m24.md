@@ -18,7 +18,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-testcases-008 | 1 h | embench-iot 4 份补丁的任务号清理与注释瘦身（私有树重导出） |
 | m24-llvm-001 | 6–10 h | LLVM 773 处任务号清理 + 注释瘦身（私有树重导出） |
 | m24-infra-004 | 4–6 h | musl/picolibc/toolchain 其余 652 处清理（补丁重导出） |
 | m24-qemu-001 | 4–6 h | QEMU 320 处任务号清理 + 注释瘦身（补丁重导出） |
@@ -35,6 +34,7 @@
 | m24-testcases-007 | 2026-12-12 16:11 | 4–6 h | tests/ 801 处任务号清理 + 注释瘦身（重生成签名数据） |
 | m24-userland-001 | 2026-12-12 16:11 | 2–4 h | userland+firmware 130 处任务号清理 + 注释瘦身 |
 | m24-infra-003 | 2026-12-12 16:11 | 2–3 h | docs/fpga/contracts/manifests/idl/spec 268 处清理 |
+| m24-testcases-008 | 2026-12-12 16:49 | 1 h | embench-iot 4 份补丁的任务号清理与注释瘦身（私有树重导出） |
 
 ## 已验证
 
