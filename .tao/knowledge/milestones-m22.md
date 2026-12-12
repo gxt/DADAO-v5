@@ -29,6 +29,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-013 | 4–8 h | chipyard 配置拆分：Wuming Tiny/Vast 配置类独立成 WumingConfigs.scala，共享片段/地址图留 DadaoConfigs |
 | m22-chipyard-006 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 | m22-chipyard-007 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 | m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
