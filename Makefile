@@ -68,15 +68,13 @@ GEM5_SCONS ?= scons
 # shims.
 CCACHE ?= $(shell command -v ccache 2>/dev/null)
 
-DOCKER_TAG ?= dadao-v5-dev:local
-
 .DEFAULT_GOAL := help
 
 .PHONY: help manifest-check doctor status fetch fetch-refs apply-series prepare sync-node-repo \
         clean-work clean-evidence build-mc build-mc-lite build-mc-reconfig build-lld \
         build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-chipyard-decode check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
-        install-host-private check-module check-module-gates docker-image docker-shell check \
+        install-host-private check-module check-module-gates check \
         linux-defconfig linux-vmlinux linux-initramfs linux-shell \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
@@ -309,8 +307,6 @@ help:
 	@echo "  make check-module COMPONENT=<c> TASK_ID=<id>  Run that component's module gates against the task's private source/build/install (mapping: tools/infra/module_gates.toml); m20-infra-004"
 	@echo "  make check-module-gates  Validate module_gates.toml targets exist in the Makefile; m20-infra-004"
 	@echo "  make install-cfx-aliases  Copy contracts/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
-	@echo "  make docker-image    Build the development image ($(DOCKER_TAG))"
-	@echo "  make docker-shell    Open a shell in the development image"
 	@echo "  make clean-work      Remove generated .work content only"
 	@echo "  make clean-evidence  Retire old-milestone run evidence (keep M19/M20; dry-run by default, APPLY=1 deletes; m20-infra-029)"
 	@echo "  make validate-vectors  Validate tests/inst vectors schema/inventory/coverage (L1)"
@@ -1280,12 +1276,6 @@ check-linux-boot-contract:
 # （fail-closed）。`--self-test` 6 类注入。只读静态（不建、不跑）⇒ L1。
 check-config-pins:
 	@$(PYTHON) kernel/tests/unit/linux/check_config_pins.py
-
-docker-image:
-	docker build -t $(DOCKER_TAG) containers/dev
-
-docker-shell:
-	docker run --rm -it -v "$(PWD):/workspace" $(DOCKER_TAG) /bin/bash
 
 _locked-clean-work:
 	@$(PYTHON) tools/infra/clean_work.py

@@ -15,7 +15,6 @@ DADAO-v5 仓库布局与一次性工作区（`.work/`）约定。
 - `toolchain/`：**工具链层**（LLVM/musl/picolibc）——组件补丁树（`llvm-project/`、`musl/`、`picolibc/`）、测试资产（`toolchain/tests/unit/{llvm,picolibc}/`、`toolchain/tests/tset/{libc-test,llvm-ts}/`）与专用脚本（`toolchain/tools/llvm/`、`toolchain/tools/infra/{build_musl,build_picolibc,check_musl_freshness,test_picolibc_smoke}.py`）；入口见 `toolchain/README.md`。`components/` 只保留平台/系统类组件（chipyard）。
 - `sim/`：**仿真器层**（QEMU/gem5）——组件补丁树（`sim/qemu/`、`sim/gem5/`）、驱动与检查脚本（`sim/tools/{qemu,gem5}/`）、单元测试（`sim/tests/unit/gem5/`）；入口见 `sim/README.md`。上游基线与补丁序列仍由 `manifests/components.lock.toml` 锁定，`patch_dir`/`patch_series` 指向 `sim/`。
 - `tools/<module>/`：各模块工具脚本（`tools/infra/` 含 fetch / 准备 / 校验 / 状态等，Python 标准库）。
-- `containers/`：开发容器定义。
 - `contracts/`：**规范派生的机器可读数据**（编码表、合法性规则、ABI）；**人读契约正文在 `.tao/contracts/`（归一化叙述，为其源）——本目录是它的派生投影**。
 - `docs/`：**工程流程规范（`Process-0x`）+ 仓库级索引（如本布局说明）+ `DDLN/` 讲义素材**——面向「**给别人看**」；技术规范在 `spec/`、结论/口径在 `.tao/knowledge/`（三分界口径见 `AGENTS.md`）。索引 `docs/README.md`。
 - `tests/`：独立于组件单元测试的接口与执行测试（按需创建）。
