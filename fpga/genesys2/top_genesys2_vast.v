@@ -1,8 +1,8 @@
 // Genesys2 board wrapper for the chipyard Kaiwu-Vast `DigitalTop` with DDR3.
 //
-// m22-fpga-002: the Vast FPGA configuration (`WumingVastFPGAConfig`) now has
+// The Vast FPGA configuration (`WumingVastFPGAConfig`) now has
 // the AXI4 external-memory port (`mem_axi4_0_*`, 64-bit data, 30-bit address,
-// 4-bit ID) that `m22-chipyard-002` introduced, and PA `[0, 1 GiB)` must be
+// 4-bit ID) that the generator introduced, and PA `[0, 1 GiB)` must be
 // backed by the board's DDR3.  This wrapper is the board shell:
 //
 //   mem_axi4_0 (64b @ clk_core)

@@ -29,8 +29,8 @@
 | `docs/core-wuqing-microarch.md` | **wuqing 核的微架构规格**：五级流水线划分、DADAO 差异、Rocket 对应、与 Minor 参数同源表、频率预算（实现口径，非 ISA 规范） |
 | `docs/gem5-minor-cycle-layering.md` | **gem5 Minor 周期表分层**：`wuming` / `minor` / `wuqing` 三层口径 + 机器生成的比值报告块（实现口径，非 ISA 规范） |
 | `docs/execution-environment-tiers.md` | **执行环境分层**（Draft）：C 库 / syscall 接口 / 内核行为 / 平台四层的分工与选择、平台 × 能力矩阵、测试与基准矩阵（M7 快照，M14 后复审） |
-| `idl/docs/trace-format.md` | **逐指令 trace 格式**（`m17-idl-004`）：JSONL 记录字段、写回/异常口径、与 QEMU `-d cpu` 的比对与四类文档化等价、M20 Minor/wuqing 复用约定；样例 `idl/docs/trace-sample.jsonl` 由脚本生成 |
-| `idl/docs/four-way.md` | **IDL 四方差分口径**（`m17-idl-005`）：签名槽 + 退出码判据、平台集（L2 = IDL+QEMU）、`SYS_WRITE` 不可用回退口径、`[[case]]`/`[[pending]]` 清单集合断言 |
+| `idl/docs/trace-format.md` | **逐指令 trace 格式**：JSONL 记录字段、写回/异常口径、与 QEMU `-d cpu` 的比对与四类文档化等价、M20 Minor/wuqing 复用约定；样例 `idl/docs/trace-sample.jsonl` 由脚本生成 |
+| `idl/docs/four-way.md` | **IDL 四方差分口径**：签名槽 + 退出码判据、平台集（L2 = IDL+QEMU）、`SYS_WRITE` 不可用回退口径、`[[case]]`/`[[pending]]` 清单集合断言 |
 
 ## 测试报告（`TestReports/`）
 
@@ -42,7 +42,7 @@
 | `docs/TestReports/M13-三平台差分-qemu-gem5.md` | M13 阶段性结论：Tiny hmon 一致性、长尾计时、差异清单 |
 | `docs/TestReports/M13-三平台差分矩阵.md` | M13 三平台（qemu/gem5/chipyard）逐例差分矩阵快照；chipyard 列未就绪记 `N/A`，由已入库 JSON 重建 |
 | `docs/TestReports/M13-FP-IEEE对齐审计.md` | `scope: fp` 全量 66 条逐条对齐 IEEE 754-2019：条文/三实现/结论/动作；52 行按附录 A 排版，偏离 4 行（gem5 quiet 比较 `NV`、`rootn(±0,2)`） |
-| `docs/TestReports/M13-三平台差分-矩阵.md` | M13 收口冻结矩阵（`m13-integ-005`）：整数 637 + FP 227 = 864 镜像三平台逐例一致、差异 0；含引擎 md5 与 `input commit` |
+| `docs/TestReports/M13-三平台差分-矩阵.md` | M13 收口冻结矩阵：整数 637 + FP 227 = 864 镜像三平台逐例一致、差异 0；含引擎 md5 与 `input commit` |
 | `docs/TestReports/M14-K0-toolchain-gaps.md` | M14 K0 工具链缺口矩阵快照：8 行（归档/剥符号工具、`asm goto`、栈保护、数据伪指令、inline asm 约束、code model）逐行「声明 == 实测」+ 可消费规避法；`make check-linux-toolchain` 现场重跑 |
 | `docs/TestReports/M20-语料判读结论.md` | M20 语料判读结论落档：ansibench `coremark` 用例环境不适用、`hint` 模型速度限制、libc-test dynamic `malloc-brk-fail` KNOWN-RED；每条含判定/依据/复评条件/关闭方式 |
 

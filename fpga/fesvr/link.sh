@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m22-infra-001: relink a Verilator simulator against the local libfesvr.a.
+# Relink a Verilator simulator against the local libfesvr.a.
 #
 # Why library order matters here: conda's libriscv.so also exports the fesvr
 # symbols (it is linked from the same riscv-isa-sim objects), and the generated

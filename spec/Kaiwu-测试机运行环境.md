@@ -267,7 +267,7 @@ TLB 属 `cfx_ptw`，其匹配键、命中检查、填充条件、A/D 维护与�
 semihosting 是 v5 测试机提供的「guest 经 `trap` 请求宿主 I/O」机制；本节为其**规范正文**（服务号值语义取自 Arm Semihosting；v5 特有部分标测试机约定）。
 
 - **两 profile 均提供 semihosting**。统一入口为 **`trap cfx_hmon, 0x3FF00`**：判定 = **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**（`§5.1`）。其它 `cfxha` 落在同一 `immu18` 窗口内**不再是 semihosting**，按一般 trap 规则处理（`§4.1`）。
-- **交付机制（按平台不同，ABI 相同；Tiny 已单形态）**（详见 `§5.1`）：**Tiny** 的仿真与 FPGA 走同一条路——正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则经 `tohost`/`fromhost`（`§6.4`）与宿主通信，否则按正常 trap 流程处理（`m19-chipyard-030` 起仿真不再译码短路）；**Vast** 与 **QEMU/gem5** 由实现层直答（不进入向量）。
+- **交付机制（按平台不同，ABI 相同；Tiny 已单形态）**（详见 `§5.1`）：**Tiny** 的仿真与 FPGA 走同一条路——正常执行 `trap` 进入 hmon 向量，由 `cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则经 `tohost`/`fromhost`（`§6.4`）与宿主通信，否则按正常 trap 流程处理（仿真不再译码短路）；**Vast** 与 **QEMU/gem5** 由实现层直答（不进入向量）。
 - **`Kaiwu-Tiny`**：semihosting 统一写 `trap cfx_hmon`（`§5.1`）；非 semihosting 的 `trap cfx_hmon` 进入 hmon 向量（`§4.4`），与 semihosting **无冲突**。Tiny 只用 semihosting 完成控制台与退出闭环（控制台/调试输出与 `SYS_EXIT`）；运行期同步异常由 hmon 处理（`§4.4`）。`Kaiwu-Vast` 同样以 semihosting 作宿主 I/O 与停机协议。
 
 ### 5.1 判定（入口 tag）
@@ -643,7 +643,7 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 
 - **BootROM 镜像删除镜像段表、改构建期段常量（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 与 `Kaiwu-Vast` 的 BootROM 镜像改为 **flat 段按 8 字节对齐顺序拼接**——Tiny = `power` + `hmon`，Vast = `power` + `hmon` + `smon`；各段由 `objcopy` 等工具从链接产物导出，段偏移与段大小由构建器计算并以 `--defsym` / 常量头写入加载代码，运行期不解析任何表或镜像头。删除原镜像段表整节、Tiny 布局中的表项与保留尾、以及 Vast 布局的表/载荷偏移表述；新增两 profile 共用的段拼接契约与构建期容量断言。hmon SRAM 内部分区、`power → hmon` 移交与放核握手语义不变。用户 2026-12-09 裁定。
 
-- **semihosting 交付机制对齐「Tiny 单形态」（内容改，版本仍 0.4.11）**：`m19-chipyard-030`（用户 2026-12-05 裁定「chipyard DPI 短路只是过渡」）之后，**Kaiwu-Tiny 的仿真与 FPGA 走同一条路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除），不再有「仿真译码短路」形态；**Vast**（hmon 无 tohost 转发器）与 **QEMU/gem5**（模拟器不跑 BootROM）为**直答**形态。「4.1 判定表」与「5 semihosting」「5.1 判定」「5.4 返回」「5.5 停机」「6.4 结果通道」各节分别改写；guest ABI 不变。**版本号不动**（用户 2026-12-07「不必动版本号」）。
+- **semihosting 交付机制对齐「Tiny 单形态」（内容改，版本仍 0.4.11）**：用户 2026-12-05 裁定「chipyard DPI 短路只是过渡」之后，**Kaiwu-Tiny 的仿真与 FPGA 走同一条路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除），不再有「仿真译码短路」形态；**Vast**（hmon 无 tohost 转发器）与 **QEMU/gem5**（模拟器不跑 BootROM）为**直答**形态。「4.1 判定表」与「5 semihosting」「5.1 判定」「5.4 返回」「5.5 停机」「6.4 结果通道」各节分别改写；guest ABI 不变。**版本号不动**（用户 2026-12-07「不必动版本号」）。
 
 - **`image_window` 放大到 200 KiB（内容改，版本仍 0.4.11）**：`Kaiwu-Tiny` 的镜像窗口由 `0x2_0000`（128 KiB）放大为 **`0x3_2000`（200 KiB）**，覆盖 `+0x2000`–`+0x33FFF`；取值依据是 7 例 picolibc 镜像 145–197 KB，最大 197,440 B（`0x30340`），200 KiB 尚余 7.2 KiB。窗口之后的 `+0x34000`–`+0x37FFF`（16 KiB）定为**堆区**，堆上界 `__heap_end = 0x38000`；`+0x38000`–`+0x38FFF` 为 `guard_lo` 保留区（4 KiB）。超过 200 KiB 的镜像由装载器显式拒绝。地址表与主 SRAM 布局的相关表述一并更新；版本号不变（用户 2026-12-05 裁定）。
 

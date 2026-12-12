@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""idl_exec_trace.py — 用 `idl/tools/idl_exec.py` 生成逐指令 trace（`m17-idl-004`）。
+"""idl_exec_trace.py — 用 `idl/tools/idl_exec.py` 生成逐指令 trace。
 
 格式与字段口径见 `idl/docs/trace-format.md`；每条 JSONL 记录 = 一条**退休指令**
 （取指异常没有自己的指令记录，其异常归并到前一条指令——与 QEMU `-d cpu` 的

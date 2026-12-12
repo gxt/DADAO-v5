@@ -1,19 +1,19 @@
-# idl_exec_cases.toml — IDL 四方差分用例清单（`m17-idl-005`）
+# idl_exec_cases.toml — IDL 四方差分用例清单
 #
 # schema 口径：
 #   * `[[case]]`   = 主清单（进 `make check-idl`）：`image` = `tests/inst` 下的
 #                   `.S` 载体（相对仓库根），`category` = 覆盖类别；
-#   * `[[pending]]` = **阶段一收口后必须为空**（段缺失或空数组；`m17-idl-010`）。
+#   * `[[pending]]` = **阶段一收口后必须为空**（段缺失或空数组）。
 #
 # 门控断言（`idl/tools/idl_four_way.py` 现场派生，不写死计数）：
 #   {[[case]].image} == {tests/inst/*/*.S} − {[[pending]].image}
 #   **且 `[[pending]]` 必须为空**——非空 ⇒ `check_four_way` rc=2（能力缺口另立任务，
 #   不得用 pending 静默降覆盖）；当前主清单 275 == 现场派生 275（pending 0）。
-# `m17-idl-006` 已迁入 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（`00` 册为已登记的
-# `pseudo_set.*` 与 `undi_reserved`）；`m17-idl-007` 已迁入 `04` 整册、`12-misc` 整册与
-# 00 册 `atomic_rmw`（其被测 id 属 12 册）；`m17-idl-008` 已迁入 `03`/`08`/`09`/`10`
+# 已迁入 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（`00` 册为已登记的
+# `pseudo_set.*` 与 `undi_reserved`）；已迁入 `04` 整册、`12-misc` 整册与
+# 00 册 `atomic_rmw`（其被测 id 属 12 册）；已迁入 `03`/`08`/`09`/`10`
 # 四册全部镜像（`03` 为剩余 6 个已注册 id 的镜像），`pending` 清零。
-# `m17-idl-013`（阶段二）已迁入 FP 册（`07-floating-point`）全部 50 个镜像，
+# （阶段二）已迁入 FP 册（`07-floating-point`）全部 50 个镜像，
 # 现场派生不再排除该册。
 
 # ── 主清单：镜像 → 类别 ────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ category = "exc"
 image = "tests/inst/11-cfx/cfx2rd_crrr_cfx.S"
 category = "exc"
 
-# ── `m17-idl-006`：00/01/02/05/06/11 六册整册迁入 ──────────────────────────
+# ── 批次 A：00/01/02/05/06/11 六册整册迁入 ──────────────────────────
 
 # 00-isa-design（8 个镜像；`trap_semihosting` 见下方独立条目）
 
@@ -436,7 +436,7 @@ category = "exc"
 image = "tests/inst/11-cfx/fence_ciii_cfx.S"
 category = "exc"
 
-# ── `m17-idl-020`：cfx 权限轴（cfxreg/cfxtrap 拒绝路径，2 个镜像）──────────
+# ── 批次 B：cfx 权限轴（cfxreg/cfxtrap 拒绝路径，2 个镜像）──────────
 
 [[case]]
 image = "tests/inst/11-cfx/cfxreg_deny_cfxperm.S"
@@ -446,7 +446,7 @@ category = "exc"
 image = "tests/inst/11-cfx/cfxtrap_deny_cfxperm.S"
 category = "exc"
 
-# ── `m17-idl-007`：04 整册 + 12-misc 整册 + 00 册 atomic_rmw 迁入 ──────────
+# ── 批次 C：04 整册 + 12-misc 整册 + 00 册 atomic_rmw 迁入 ──────────
 #
 # 本组语义面：`SimRISC-04`（八元算术/位操作）+ `SimRISC-12`（原子 lr/sc、
 # swym、位计数）。`atomic_rmw` 的载体在 00 册、被测 id 属 12 册。
@@ -675,12 +675,12 @@ category = "arith"
 image = "tests/inst/00-isa-design/atomic_rmw.S"
 category = "atomic"
 
-# 00-isa-design（semihosting 通路载体，`m19-testcases-015`；非 opcode 身份）
+# 00-isa-design（semihosting 通路载体；非 opcode 身份）
 [[case]]
 image = "tests/inst/00-isa-design/trap_semihosting.S"
 category = "exc"
 
-# 03/08/09/10 四册全部镜像（m17-idl-008 迁入；同一 id 一个镜像）
+# 03/08/09/10 四册全部镜像（迁入；同一 id 一个镜像）
 [[case]]
 image = "tests/inst/03-wyde-imm/andn.w_rwii_rb.S"
 category = "wyde"
@@ -949,7 +949,7 @@ category = "arith"
 image = "tests/inst/10-arith-logic-byte/sub.ub_orrr_rd.S"
 category = "arith"
 
-# ── 07-floating-point（阶段二，`m17-idl-013`；50 例）──────────────────────────
+# ── 07-floating-point（阶段二；50 例）──────────────────────────
 
 [[case]]
 image = "tests/inst/07-floating-point/fo2ft_orri_rf.S"
@@ -1152,5 +1152,5 @@ image = "tests/inst/07-floating-point/ut2ft_orri_rf.S"
 category = "fp-convert"
 
 # ── pending：暂缓镜像（当前为空）────────────────────────────────────────
-# m17-idl-008 已把 03/08/09/10 四册全部镜像迁入主清单、m17-idl-013 迁入
+# 已把 03/08/09/10 四册全部镜像迁入主清单，并迁入 FP 册
 # 07-floating-point 整册 ⇒ 无暂缓镜像，`pending` 段清零。

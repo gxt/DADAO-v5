@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Independent reference model for the DADAO FP infrastructure (m12-chipyard-011).
+# Independent reference model for the DADAO FP infrastructure.
 #
 # Three things live here:
 #
@@ -18,13 +18,13 @@
 # exponent re-basing are the ones documented in WumingFP.scala (and verified
 # against the hardfloat RTL by the unit bench, see `fp_unit`).
 #
-# **角色 = FP 数值实现 + 生成/交叉核对工具**（用户 2026-11-22 裁定；`m17-idl-013`）：
-# `m17-idl-013` 起 `idl_exec.py` 的 50 条 FP op 以本文件为**数值来源**（值 + `rf0[4:0]`
+# **角色 = FP 数值实现 + 生成/交叉核对工具**（用户 2026-11-22 裁定）：
+#  起 `idl_exec.py` 的 50 条 FP op 以本文件为**数值来源**（值 + `rf0[4:0]`
 # 标志），执行器只做合法性/写宽/FCSR 归并的薄封装；**判据仍是四方签名槽 + 退出码**
 # （`tests/inst/07-floating-point/*.S` 的内联期望 + 四平台跑批），本文件不自判。
 # 本文件同时保留生成/交叉核对用途（`selfcheck` / `vectors` 与 `fp_unit` 单元台的
 # hardfloat 对照）；原 `tests/inst/fp/*.yaml` 期望值已随 YAML 全退役删除
-# （用户 2026-11-14 裁定，`m13-testcases-043`）。
+# （用户 2026-11-14 裁定）。
 #
 # Usage:
 #   python3 idl/tools/idl_fp.py selfcheck     # bits model == exact model
@@ -498,7 +498,7 @@ def mode_from_onehot(immu6, fcsr_mode):
     return False, None
 
 
-# ── conversion oracle (m12-chipyard-012, spec/SimRISC-07 §1) ──────────────
+# ── conversion oracle （spec/SimRISC-07 §1） ──────────────
 #
 # Exact oracles for the three conversion families, derived from the IEEE 754
 # definitions and the DADAO flag contract (spec/SimRISC-07 §1.4): from the
@@ -597,7 +597,7 @@ def f2f_exact(src_ew, src_sw, dst_ew, dst_sw, x, mode):
                        invalid_exc=is_sig_nan)
 
 
-# ── arithmetic oracles (m12-chipyard-013, spec/SimRISC-07 §2) ────────────
+# ── arithmetic oracles （spec/SimRISC-07 §2） ────────────
 #
 # Every oracle forms the *exact* result (an integer mantissa with a binary
 # exponent) and hands it to `round_dyadic`, i.e. the value is rounded once from
@@ -769,7 +769,7 @@ def fma_exact(ew, sw, a, b, c, mode):
     return fn_from_recfn(ew, sw, rec), flags
 
 
-# ── division / square root / remainder (m12-chipyard-014, spec §2.1/§2.2) ──
+# ── division / square root / remainder （spec §2.1/§2.2） ──
 #
 # The three oracles below form the *exact* value of the operation and round it
 # once through a shared rounding entry point (`round_ratio` for a quotient,
@@ -931,7 +931,7 @@ def cmp_exact(ew, sw, a, b, signaling):
 
     Ordered pairs give 1 / 0 / -1; an unordered pair gives the **canonical
     quiet NaN** (sign 0, payload zero) for all four compares -- quiet and
-    signalling alike (spec/SimRISC-07 §4, `m16-chipyard-012`).  `NV` follows
+    signalling alike (spec/SimRISC-07 §4).  `NV` follows
     spec/SimRISC-07 §4 and IEEE 754-2019 §5.6.1 / §5.11: a signalling compare
     raises it for **any** unordered pair, quiet NaN included; a quiet compare
     raises it only when an operand is a signalling NaN (a quiet NaN operand
@@ -977,7 +977,7 @@ def minmax_exact(ew, sw, a, b, is_max):
     return (a if pick_a else b) & ((1 << (ew + sw)) - 1), nv
 
 
-# ── roundToIntegral / scaleB (m12-chipyard-015, spec §2.3 / §2.1) ─────────
+# ── roundToIntegral / scaleB （spec §2.3 / §2.1） ─────────
 #
 # `roundToIntegral` never changes the format and never rounds to a coarser
 # grid than the integers, so it is exact integer arithmetic on the float's own
@@ -1659,7 +1659,7 @@ def selfcheck_rndsclb(n=300, seed=20260115):
                     counts["sclb"] += 1
                     fl = flags & 0x1F
                     if rx["is_nan"]:
-                        # every NaN result is canonical (m12-chipyard-030);
+                        # every NaN result is canonical;
                         # an sNaN input adds NV, a qNaN none
                         ok = v == _canon_qnan(ew, sw) and \
                             fl == (NV if _is_snan(rx, sw) else 0)

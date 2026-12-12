@@ -1,4 +1,4 @@
-# IDL 四方差分口径（`m17-idl-005`）
+# IDL 四方差分口径
 
 > **定位**：M17 四方差分（IDL / QEMU / gem5 / chipyard）的判据、平台集与用例清单
 > 机制。驱动 = `idl/tools/idl_four_way.py`；门控 = `make check-idl`（L2）。
@@ -10,8 +10,7 @@
 一个镜像（`tests/inst/<册>/<id>.S` 编译成**同一份 ELF**）的四方判据：
 
 1. **签名槽流逐槽全等**：每方把收尾结果缓冲按 8 字节/槽输出（`tests/shared/asm/signature.inc`），
-   host 侧用 `tests/shared/signature.py`（`m16-testcases-005` 起的唯一一份；任务背景里
-   的 `tools/testcases/lib/signature.py` 是迁移前旧路径）的 `parse(..., sentinel=False)`
+   host 侧用 `tests/shared/signature.py`（唯一一份；`tools/testcases/lib/signature.py` 是迁移前旧路径）的 `parse(..., sentinel=False)`
    （inst 口径）切成「链例检查点数」个槽，四方逐槽相等；
 2. **退出码全等**：IDL 的 guest `SYS_EXIT` 码（`idl_exec.py --state-out` 的
    `exit_code`）与三方进程退出码相等；
@@ -58,7 +57,7 @@
 - `[[case]]` = **主清单**（进 `make check-idl`）：`image`（相对仓库根的 `.S`）+
   `category`；
 - `[[pending]]` = 阶段一收口后**必须为空**（段缺失或空数组）——能力缺口另立任务，
-  不得用 `pending` 静默降低覆盖（`m17-idl-010` 加硬断言）。
+  不得用 `pending` 静默降低覆盖。
 
 门控在 `check_four_way.py` 内**现场派生**并断言：
 
@@ -68,9 +67,9 @@
 
 即「主清单集合 == 现场派生集合减去 pending」；`pending` 非空 ⇒ rc=2（文案「pending
 必须为空」），不再接受「一致地把一条移进 pending」。集合按 glob 现场统计，不写死
-镜像数；FP 册（`07-floating-point`）自 `m17-idl-013` 起已整册（50 例）纳入主清单；
+镜像数；FP 册（`07-floating-point`）已整册（50 例）纳入主清单；
 cfx 权限轴的 2 个拒绝路径载体（`11-cfx/cfxreg_deny_cfxperm.S`、
-`cfxtrap_deny_cfxperm.S`，`m17-idl-020`）同步纳入 ⇒ 主清单 274。
+`cfxtrap_deny_cfxperm.S`）同步纳入 ⇒ 主清单 274。
 
 ## 5. 用法与退出码
 
@@ -90,10 +89,10 @@ make check-idl                                                         # L2 门�
 兼容桩：保留现场（日志/槽值/rc）→ 逐条归因到 issue/分歧登记 → 在任务书「遗留问题」
 写清「哪一例、哪一方、哪一位、归属 issue」，其余例照常收口。
 
-实例（`m17-idl-020` 的 `cfxreg`/`cfxtrap` 拒绝例）：`CFXPERM` 的 `cause_info` 给
+实例（`cfxreg`/`cfxtrap` 拒绝例）：`CFXPERM` 的 `cause_info` 给
 指令编码而非触发地址曾在 QEMU/gem5 上成立（`ISS-469`），两平台据 ADR-0062 修后
 `make check-idl` 与 gem5 全绿；**chipyard 仍红**，归 `tests/arch/expected-divergences.yaml`
-的 `DIV-07`（hypv 下不强制 cfx 来源掩码判权，等 `m17-chipyard-001` 关闭）。
+`DIV-07`（hypv 下不强制 cfx 来源掩码判权，待关闭）。
 
 ## 7. `expected-divergences.yaml` 的逐槽例外
 

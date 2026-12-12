@@ -11,7 +11,7 @@
 // active-high reset); it is combined with MMCM LOCKED and synchronized to the
 // core clock (async assert, 3-stage sync release).
 //
-// Host link (m19-fpga-004): the chipyard `WumingTinyFPGAConfig` DigitalTop
+// Host link : the chipyard `WumingTinyFPGAConfig` DigitalTop
 // carries a testchipip TSI-over-UART port.  `uart_tsi_io_uart_txd` drives the
 // board USB-UART TX pin (Y23) and `uart_tsi_io_uart_rxd` samples its RX pin
 // (Y20); UARTToSerial derives `div = clockFreq / initBaudRate =
@@ -138,7 +138,7 @@ module top_genesys2 #(
     // Keep the DigitalTop outputs alive: no board pins are assigned to them in
     // this build, and without KEEP synthesis would trim the whole core because
     // every output is dangling.  KEEP alone is enough here; the hierarchy is
-    // still flattened like the m19-fpga-001 baseline flow.
+    // still flattened like the baseline flow.
     (* keep = "true" *) wire unused_cbus_clk;
     (* keep = "true" *) wire unused_cbus_rst;
     (* keep = "true" *) wire unused_jtag_tdo;

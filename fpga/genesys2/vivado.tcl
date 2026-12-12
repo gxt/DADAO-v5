@@ -7,7 +7,7 @@
 # Default placement is `AltSpreadLogic_high`: at 100 MHz the plain `Default`
 # placer leaves 262 node overlaps after 5 h and route_design aborts, while
 # `AltSpreadLogic_high` places legally; at 50 MHz it is also the best measured
-# directive (WNS +0.550 vs +0.138 Explore / +0.032 Default, m19-fpga-003).
+# directive (WNS +0.550 vs +0.138 Explore / +0.032 Default).
 #
 # The script is run from the payload root, which contains:
 #   filelist.f        generated netlist source list (chipyard gen-collateral)
@@ -25,7 +25,7 @@ set synth_directive [expr {[llength $argv] > 3 ? [lindex $argv 3] : "runtimeopti
 set place_directive [expr {[llength $argv] > 4 ? [lindex $argv 4] : "AltSpreadLogic_high"}]
 set route_directive [expr {[llength $argv] > 5 ? [lindex $argv 5] : "Explore"}]
 set stop_stage [expr {[llength $argv] > 6 ? [lindex $argv 6] : 0}]
-# m22-fpga-001: the Vast wrapper is a separate top module; default keeps the
+# The Vast wrapper is a separate top module; default keeps the
 # Tiny flow byte-for-byte compatible (`--top` is optional).
 set top_name [expr {[llength $argv] > 7 ? [lindex $argv 7] : "top_genesys2"}]
 

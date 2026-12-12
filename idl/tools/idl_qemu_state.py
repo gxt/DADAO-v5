@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""idl_qemu_state.py — 取 QEMU 的「入口态 / 末态」观测面（m17-idl-003 判据）。
+"""idl_qemu_state.py — 取 QEMU 的「入口态 / 末态」观测面。
 
 口径（与 `tests/ee-tiny/run_inst_tiny.py` 的 QEMU 平台一致）：
 
@@ -9,7 +9,7 @@
     `cpu_dump_state` 记录（TB = 一条指令）；
   * `-d cpu` 的记录是**该指令执行前**的架构状态 ⇒ 入口记录 = 应用入口（ELF
     `e_entry`）执行前，末记录 = 收尾 semihosting trap 执行前；
-  * 判据是「最终架构状态」，不是逐指令 trace（trace 归 `m17-idl-004`）。
+  * 判据是「最终架构状态」，不是逐指令 trace（trace 单独比对）。
 
 输出 JSON：
 
@@ -19,7 +19,7 @@
 `cfx_regs[cfxha]` = 该 cfx 的 `cg7 rc0–rc6`（JSON 键 id/ver/trap_num/sync_num/
 async_num/escape_num/scratch_num；`scratch_num` 即寄存器 `scratch_regs_num`）与
 `cg15 rc3`（async_mask），取自 dump 里同一条 `CFXnn …` 行
-（`m17-idl-025`）。实现只读 QEMU 的文本观测面，不解释指令语义。
+本工具只读 QEMU 的文本观测面，不解释指令语义。
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QEMU = REPO_ROOT / ".dadao" / "cross-toolchain" / "bin" / "qemu-system-dadao"
 
 _BANK_RE = re.compile(r"(RD|RB|RF|RA)\[(\d\d)\]: ([0-9a-f]{16})")
-# `cpu_dump_state` 的 cfx 计数/掩码行（`m17-idl-025`）：
+# `cpu_dump_state` 的 cfx 计数/掩码行：
 # CFXnn ID:… VER:… TRAPN:… SYNCN:… ASYNCN:… ESCN:… SCRN:… GIM:…
 _CFX_RE = re.compile(
     r"CFX(\d\d) ID:([0-9a-f]+) VER:([0-9a-f]+) TRAPN:([0-9a-f]+) "

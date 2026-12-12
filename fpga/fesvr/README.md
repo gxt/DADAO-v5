@@ -109,7 +109,7 @@ archive.
 - `config.h` is generated per build host; a host without `struct statx` gets
   `SYS_statx` → `ENOSYS` from fesvr (explicit failure), matching upstream's
   fallback.
-- As of `m16-chipyard-007` the Vast simulation memory is a TileLink window and
+- As of the current flow the Vast simulation memory is a TileLink window and
   `+loadmem` is streamed by `WumingLoadMem`, so the current Vast simulator does
   not call fesvr.  The fesvr path is validated against the unmodified
   `SimDRAM.cc` `memory_init` (the same function a SimDRAM-backed simulation

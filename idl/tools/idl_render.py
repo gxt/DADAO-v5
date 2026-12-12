@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render ISA operation blocks from ``idl/*.idl`` into ``spec/`` (m15-spec-001).
+"""Render ISA operation blocks from ``idl/*.idl`` into ``spec/``.
 
 Why
 ---
@@ -16,7 +16,7 @@ Why
     ...（本脚本生成，勿手改）...
     <!-- IDL:<instr-id> END -->
 
-布局（m15-spec-005）
+布局
 --------------------
 每个带编号的 ``## N.`` 节末尾**集中**该节全部 operation，配一个三级标题
 ``### N.M 形式化语义（IDL）``（M = 该节已有子节号 +1）、一句导语，随后是块序列::
@@ -48,7 +48,7 @@ E. 交叉断言：每条 operation 调用的函数都在语义库声明（``spec
    语义正确性由编写期 ``idlc`` oracle 另行检查，不动门控）。
 F. 解码变量不得当寄存器内容用：``rdHA``…/``rbH*``/``raH*``/``rfH*`` **紧跟 ``[``** 即 FAIL
    （散文里 ``rdHC`` 指**内容**，``.idl`` 里它是 **6 位寄存器号**；合法用法只有作下标
-   ``rd[rdHC]``）。``idlc`` 不校验位宽 ⇒ ``rdHC[i]`` 会静默取到寄存器号的位（m15-idl-014）。
+   ``rd[rdHC]``）。``idlc`` 不校验位宽 ⇒ ``rdHC[i]`` 会静默取到寄存器号的位。
 G. 布局：每个块必须落在带编号 ``## N.`` 节内；节末生成区（三级标题 + 导语 + 块序列）
    里不得混入手写内容（防「把散文塞进生成区」被静默吞掉）。
 
@@ -213,7 +213,7 @@ def load_declared(root: Path) -> set[str]:
     """语义库声明的函数名（``function X {`` / ``builtin function X {``）。
 
     扫描面 = ``spec/IDL-ISA语义描述语言与语义库.md`` §4 的代码块
-    **+ ``idl/lib/*.idl``**（m15-idl-015 起浮点族等大库拆到 ``idl/lib/``）。
+    **``idl/lib/*.idl``**（浮点族等大库拆到 ``idl/lib/``）。
     """
     book = root / SEMANTICS_REL
     text = read_text(book)
@@ -268,7 +268,7 @@ def check_decode_vars(root: Path) -> int:
 
     散文（``spec/SimRISC-04 §2.2``、``spec/SimRISC-10 §2``）里的 ``rdHD`` 指**该寄存器的
     内容**；``.idl`` 里它是 **6 位解码变量（寄存器号）**，取内容必须写 ``rd[rdHD]``。
-    ``idlc`` 不校验位宽 ⇒ ``rdHD[2:0]`` 会静默取到寄存器号的低 3 位（m15-idl-014）。
+    ``idlc`` 不校验位宽 ⇒ ``rdHD[2:0]`` 会静默取到寄存器号的低 3 位。
     注释一并扫描：注释紧接渲染进 spec 块，散文记号会重新制造同一歧义。
     """
     hits: list[str] = []
@@ -780,7 +780,7 @@ def self_test() -> int:
                     raise RenderError("空注入（undeclared-call）")
             elif name == "qbang-undeclared-call":
                 # `?` 后缀函数名未声明（CALL_RE 要求标识符后紧跟 `(` ⇒ 只有 QBANG_CALL_RE 抓得到；
-                # 缺了它这类调用会被断言 E 静默漏检，m15-idl-015）
+                # 缺了它这类调用会被断言 E 静默漏检）
                 path = first_op_file(root)
                 text = read_text(path)
                 injected = text + "Boolean probe_q = no_such_predicate?(32'd0);\n"
@@ -788,7 +788,7 @@ def self_test() -> int:
                 if injected == text:
                     raise RenderError("空注入（qbang-undeclared-call）")
             elif name == "decode-var-as-content":
-                # 把解码变量当寄存器内容用（m15-idl-014 的缺陷类：`rdHC[0]` 取到的是寄存器号的位）
+                # 把解码变量当寄存器内容用（缺陷类：`rdHC[0]` 取到的是寄存器号的位）
                 path = first_op_file(root)
                 text = read_text(path)
                 path.write_text(text + "Bits<1> probe = rdHC[0];\n", encoding="utf-8")

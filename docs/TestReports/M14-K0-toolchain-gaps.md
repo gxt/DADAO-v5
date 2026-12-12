@@ -2,9 +2,9 @@
 
 # M14 K0 工具链缺口矩阵
 
-- **生成时间**：2026-11-21 22:22:55 +0800（UTC 2026-11-21T14:22:55Z）
+- **生成时间**：2026-12-12 16:21:39 +0800（UTC 2026-12-12T08:21:39Z）
 - **数据来源**：`kernel/tools/linux/toolchain_matrix.json`（format 1）+ 现场探针（本册由生成器按矩阵重跑探针后写出）
-- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (3959957ed7e6)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `d94940f82446`
+- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (c620577edd80)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `b987ff5bccb1`
 - **复现**：`make check-linux-toolchain`（门控）；`python3 kernel/tests/unit/linux/check_toolchain.py --report`（重新生成本册）；`python3 kernel/tests/unit/linux/check_toolchain.py --inject`（自检）
 
 ## 1. 结论
@@ -18,14 +18,14 @@
 
 | 行 | 声明 | 实测 | exit | 规避法验证 | K0 影响 | 归属 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `llvm-ar` | present | present | 0 | verified | none | `m14-linux-002` |
-| `llvm-ranlib` | present | present | 0 | verified | none | `m14-linux-002` |
-| `llvm-strip` | present | present | 0 | verified | none | `m14-linux-002` |
-| `asm-goto` | supported | supported | 0 | n/a | none | `m14-linux-002` |
-| `stack-protector` | supported | supported | 0 | verified | none | `m14-llvm-002` |
-| `data-directives` | unsupported | unsupported | 1 | verified | none | `m14-linux-002` |
-| `inline-asm-constraints` | supported | supported | 0 | n/a | none | `m14-linux-002` |
-| `mcmodel-kernel` | unsupported | unsupported | 1 | verified | none | `m14-linux-002` |
+| `llvm-ar` | present | present | 0 | verified | none | `toolchain probe` |
+| `llvm-ranlib` | present | present | 0 | verified | none | `toolchain probe` |
+| `llvm-strip` | present | present | 0 | verified | none | `toolchain probe` |
+| `asm-goto` | supported | supported | 0 | n/a | none | `toolchain probe` |
+| `stack-protector` | supported | supported | 0 | verified | none | `toolchain probe` |
+| `data-directives` | unsupported | unsupported | 1 | verified | none | `toolchain probe` |
+| `inline-asm-constraints` | supported | supported | 0 | n/a | none | `toolchain probe` |
+| `mcmodel-kernel` | unsupported | unsupported | 1 | verified | none | `toolchain probe` |
 
 ## 3. 逐行证据（现场输出摘要）
 
@@ -79,7 +79,7 @@
 - 规避法：-mcmodel=small（=default；内核基址 1 MiB 落在 REL26 ±32 MiB 内）；镜像 >32 MiB 时用 -mcmodel=large
 - 规避法验证：verified（`-mcmodel=small -S rc=0`）
 
-## 4. 可直接消费的工具选择（`m14-linux-002`）
+## 4. 可直接消费的工具选择
 
 `<install-root>` = `manifests/install-dirs.lock.toml` 的 `host_toolchain_dir`；内核 make 传变量时按下列来源：
 

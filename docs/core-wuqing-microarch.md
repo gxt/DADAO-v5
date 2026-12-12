@@ -2,7 +2,7 @@
 
 > **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：流水级划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、50/100 MHz 频率预算。
 > **真源关系**：指令**语义**以 `spec/SimRISC-0x` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 为准；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数。
-> **状态**：**规格稿（M21，`m21-chipyard-024`）**。wuqing 尚无 RTL（`core-implementation-tiers.md §2`）；本册的 RTL 参数名是**待实现的 `dadao-wuqing` generator 参数名**，不是既有代码。
+> **状态**：**规格稿（M21）**。wuqing 尚无 RTL（`core-implementation-tiers.md §2`）；本册的 RTL 参数名是**待实现的 `dadao-wuqing` generator 参数名**，不是既有代码。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；首期只面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）。
 > **门控**：§7 的同源表由 `run.sh`（运行期证据目录内）对照 `contracts/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、`.tao/adr/adr-0069-*.md` 与 `sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch` 现场校核；§3 的差异清单逐条校核语义来源文件存在性。
 
@@ -49,7 +49,7 @@
 | `fmaLatency` | 13 | FP FMA（同源 S16） |
 | `cfxLatency` | 3 | `cfx2rd`/`cfx2rc`（同源 S17） |
 | `ldLatency` | 8 | 单次访存指令标定上界（同源 S12） |
-| `idSecondCycle` | false（Tiny 置 true） | ID 译码/操作数读切两拍（§6.2；`m21-chipyard-036` 起 Tiny 启用；`false` 保留单拍模式供时序 A/B） |
+| `idSecondCycle` | false（Tiny 置 true） | ID 译码/操作数读切两拍（§6.2；Tiny 启用；`false` 保留单拍模式供时序 A/B） |
 
 ## 2. 逐级划分
 
@@ -84,13 +84,13 @@
 - **职责**：
   1. **译码**：`opc`（8 位）+ 可能的 `opx`（`ha`）→ 控制包 `ctrl`：ALU 操作码、位宽、符号性、条件码（8 种，`spec/SimRISC-00 §3.2`）、目的组与目的数、写使能、访存尺寸、是否控制转移、cfx 类别。
   2. **立即数拼装**：6 位分片重组 + 左移 2（`SimRISC-00 §3.1`、`SimRISC-06`）——`imms12`=`hc‖hd`、`imms18/immu18`=`hb‖hc‖hd`、`imms24`=`ha‖hb‖hc‖hd`、`immu6`=`hd`、`immu16`=`hb[3:0]‖hc‖hd`（`rwii` 的 4+6+6 分片）。
-  3. **寄存器读**：四组各按端口预算（`rd`/`rb`/`rf` 2 读、`ra` 1 读，`m19-chipyard-013`）；`rd0` 读 0、`rb0` 读 **`id_ip`**（不是现场 `ip`）、`rf0` 读 FCSR（`spec/SimRISC-00 §2.3.1`）、`ra0` 读出合成值（`RACNT‖MRPTR`，`spec/SimRISC-00 §2.4`）。
+  3. **寄存器读**：四组各按端口预算（`rd`/`rb`/`rf` 2 读、`ra` 1 读）；`rd0` 读 0、`rb0` 读 **`id_ip`**（不是现场 `ip`）、`rf0` 读 FCSR（`spec/SimRISC-00 §2.3.1`）、`ra0` 读出合成值（`RACNT‖MRPTR`，`spec/SimRISC-00 §2.4`）。
   4. **冒险**：查 `sb_busy[grp][idx]`（scoreboard）；命中且不可前推 ⇒ `id_stall`；WB 写口与 ID 读口同拍 ⇒ 走 **写回前推**（§5.1）。
   5. **ILLI 合法性**：`WuqingLaw.ill(ctrl, imm, fpInfo)` 一次算完全部 `dst_rd0`/`dst_rb0`/`dst_rf0`、块范围/重叠、移位/`rev`/`fence`/`swym`/cfx 保留/`escape`/块复制/FP 形式项——只吃控制包、FP 形式译码与立即数（寄存器**索引**，不吃操作数）⇒ 随 `id2ex` 寄存为 `law_ill`。
 - **入口寄存器**：`ib_head_*`。
 - **出口寄存器** `id2ex_*`：`ip`、`ctrl`、`srcA`、`srcB`、`srcC`（第三源，仅 `cs.*`/FMA，经第二拍读）、`imm`、`dst[2]`（双目的）、`dst_grp`、`wb_cnt`、`exc_pre`（取指侧例外候选）、`law_ill`（ILLI 合法性）、`fp_info`（FP 形式译码）。
 - **控制信号**：`id_stall`（scoreboard / 端口超预算 / 多写回冲突）、`flush_all`、`bp_sel`（初版恒 0，预测器接入后由此选 `npc`）。
-- **DADAO 要点**：`rb0` 作为**当前指令**地址必须随流水线携带（`id_ip`），不得读现场 `ip`——否则 `rb0` 基址指令（`aip.si`、`st.o [rb0, …]`）会取到下一条指令地址（wuming 在 `m16-gem5-018` 已踩此坑）。
+- **DADAO 要点**：`rb0` 作为**当前指令**地址必须随流水线携带（`id_ip`），不得读现场 `ip`——否则 `rb0` 基址指令（`aip.si`、`st.o [rb0, …]`）会取到下一条指令地址（wuming 已踩此坑）。
 
 ### 2.5 EX（执行）
 
@@ -123,7 +123,7 @@
 ### 2.7 WB（写回与提交）
 
 - **职责**：
-  1. **写口仲裁**：`rd`/`rb`/`rf`/`ra` **每 bank 1 写/拍**（`m19-chipyard-013` 的端口结论）；`rrrr` 双目的占 2 拍、`ldm` N 元素占 N 拍、`rd2ra`/`ra2rd` 的 RA 块写占 N 拍。
+  1. **写口仲裁**：`rd`/`rb`/`rf`/`ra` **每 bank 1 写/拍**（端口结论）；`rrrr` 双目的占 2 拍、`ldm` N 元素占 N 拍、`rd2ra`/`ra2rd` 的 RA 块写占 N 拍。
   2. **特殊写**：`rd0` 丢弃；`rb0` 不可作显式目的（`rb0` 由 `ip` 更新另路驱动）；`rf0` **掩码写**（只更 `[33:32]`/`[4:0]`，异常位 sticky，`spec/SimRISC-00 §2.3.1`）；`set.w`/`or.w`/`andn.w` 的 **16 位 lane 写**（读改写，`spec/SimRISC-03`）。
   3. **RAS 更新**：`call`/`ret` 按判定结果写 `ra63`/`RACNT`（环形缓冲 + 隐藏基准，`spec/SimRISC-00 §2.4.3`、`ADR-0012` D7 第 5 条）；MemRAS 的压/弹在 MEM 完成数据部分。
   4. **提交**：更新 `ip`（顺序 `ip+4` 或控制转移写回的 64 位值）、向 Gewu 发提交事件（cfx 写 / 帧 / escape / 中断 ack）、投递中断（指令边界）、发 `redirect`。
@@ -138,7 +138,7 @@
 
 | ID | 差异 | 语义来源 | wuqing 结构影响 |
 |---|---|---|---|
-| W1 | 四组寄存器各 64×64 位，`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W** | `spec/SimRISC-00 §2`；端口结论 `m19-chipyard-013` | ID 读口按组独立（4:1 输出选择）；超预算按 +1 拍串行：`cs.*`（3 rd 读）、`rrrr` 双写、`ftfma/fofma`（3 rf 读） |
+| W1 | 四组寄存器各 64×64 位，`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W** | `spec/SimRISC-00 §2`；端口结论 | ID 读口按组独立（4:1 输出选择）；超预算按 +1 拍串行：`cs.*`（3 rd 读）、`rrrr` 双写、`ftfma/fofma`（3 rf 读） |
 | W2 | `rd0` 恒 0 且写丢弃；`rb0` 只读 = IP；`rf0` = FCSR（掩码写 / sticky / ft 结果只写低 32 位）；`ra0` = `RACNT‖MRPTR` 合成 | `spec/SimRISC-00 §2.1–2.4`、`§2.3.1` | 四组各一个特殊 0 号旁路；`rf0` 与 `set.w` 走「读改写」写口；`ft` 窄写只改低 32 位（`SimRISC-07`） |
 | W3 | `rrrr` 双目的：`rdHA` 高 64 / `rdHB` 低 64，二者不得同为 `rd0` 或同一寄存器 | `spec/SimRISC-04 §1.1/§1.4/§1.5` | EX 出双结果，WB 占 2 个写口拍；ID 判定 `rdHA==rdHB` ⇒ ILLI |
 | W4 | `ldm`/`stm` 多元素：`{rdHA:rdHA+immu6-1}`，`immu6 ∈ 1..63`，`immu6=0` ⇒ ILLI | `spec/SimRISC-01 §1` | 最坏 63 个目的 ⇒ **写回队列**必需（W1 的 1W/bank + §5.2）；MEM 按元素/beat 迭代（`block_model`：1×N + 5×beats + 2） |
@@ -196,7 +196,7 @@
 
 ### 5.4 控制转移与冲刷（BP off）
 
-- 每条控制转移在 **EX** 解析（`ret` 走 MemRAS 时目标在 MEM 得出，+1 拍），重定向冲刷 F1/F2/IBuf/ID 中在飞指令：**惩罚 4 拍**（重定向后第 5 拍首条目标指令进 EX）；置 `idSecondCycle` 后 ID 多一级寄存，**据 gap 直方图推得惩罚 5 拍**（§6.3，`m21-chipyard-036`）；跨 beat 目标另付取指缺失（`fetchBeats` 填充 + `sramLatency`）。
+- 每条控制转移在 **EX** 解析（`ret` 走 MemRAS 时目标在 MEM 得出，+1 拍），重定向冲刷 F1/F2/IBuf/ID 中在飞指令：**惩罚 4 拍**（重定向后第 5 拍首条目标指令进 EX）；置 `idSecondCycle` 后 ID 多一级寄存，**据 gap 直方图推得惩罚 5 拍**（§6.3）；跨 beat 目标另付取指缺失（`fetchBeats` 填充 + `sramLatency`）。
 - `br.*` 不成立 = 顺序路径，无惩罚；`jump`/`call` 无条件重定向。
 - 与 Minor 的关系：Minor 关预测器后同样是「顺序取指 + Execute 解析 + 冲刷」，两侧都无「预测正确」快路径（S3）。
 
@@ -210,8 +210,8 @@
 
 ### 6.1 引用（不重测）
 
-- **M19/M21 实测基线**（`m21-chipyard-023` 合并树，同一组数字即 `ADR-0069` D4）：**100 MHz WNS −1.569 / TNS −1277.536**，**50 MHz WNS +3.165 / TNS 0**；资源 **LUT 68551 / FF 37858 / BRAM36 64 / DSP 38**。
-- **100 MHz 最差路径**：`qHead_reg[0]/C → memData_reg[42]/D` **11.233 ns**（logic 2.752 / route 8.481 ≈ 75.5%，27 级 / CARRY4=3）——**队列头 → 操作数读 → memData** 族（`m21-chipyard-021`/`023` 口径）。
+- **M19/M21 实测基线**（合并树，同一组数字即 `ADR-0069` D4）：**100 MHz WNS −1.569 / TNS −1277.536**，**50 MHz WNS +3.165 / TNS 0**；资源 **LUT 68551 / FF 37858 / BRAM36 64 / DSP 38**。
+- **100 MHz 最差路径**：`qHead_reg[0]/C → memData_reg[42]/D` **11.233 ns**（logic 2.752 / route 8.481 ≈ 75.5%，27 级 / CARRY4=3）——**队列头 → 操作数读 → memData** 族（对应口径）。
 - **其后限制族**：`div/aAbs → wbRaData/D`（40 级 / 26 CARRY4，≈ −1.010）与 `state → wbRbData/D`（≈ −0.974）——都是「多周期 FSM 状态 → 写回 mux」的长选择锥。
 - **结论**：100 MHz 未达是**单时钟域组合路径**（wuming 非流水）问题；wuqing 每级之间有寄存器 ⇒ 同一锥被级间寄存切段（`ADR-0069` D4 的「译码/写回/入口切段」即此意）。
 
@@ -219,20 +219,20 @@
 
 | 级 | 50 MHz（20 ns/级） | 100 MHz（10 ns/级） | 切段点（沿用 M19 结论） |
 |---|---|---|---|
-| F1 | 余量充裕 | PC 选择 + 取指请求（短） | 重定向 `npc` 在 WB 级寄存（切段法同 `m21-chipyard-021` 的读口前移） |
+| F1 | 余量充裕 | PC 选择 + 取指请求（短） | 重定向 `npc` 在 WB 级寄存（切段法同读口前移） |
 | F2 | 余量充裕 | 字节重排 + 对齐检查 | 大端重排放在 F2 级内，不跨级 |
 | IBuf | 余量充裕 | 队列写/读口 | 队头读出与反压在级内 |
-| ID | 余量充裕 | **译码 + 立即数拼装 + 4 组读口 4:1 选择**（本设计最重的级） | 译码/操作数读切段（M19 `017`：`sDec→sExec` 边界寄存）；`idSecondCycle` 已实现并启用（`m21-chipyard-036`，§6.3） |
+| ID | 余量充裕 | **译码 + 立即数拼装 + 4 组读口 4:1 选择**（本设计最重的级） | 译码/操作数读切段（M19 `017`：`sDec→sExec` 边界寄存）；`idSecondCycle` 已实现并启用（§6.3） |
 | EX | 余量充裕 | ALU / 地址 / 条件 / 目标 | 写回级寄存（M19 `016`）；`rrrr` 双结果在写口摊 2 拍 |
 | MEM | 余量充裕 | SRAM 往返 4 拍（每拍短） | 多元素迭代为状态推进，不是组合锥 |
 | WB | 余量充裕 | **写口仲裁 + 特殊 0 号 + RAS 更新 + Gewu 提交** | 写回 mux 重组（M19 `016`/`021` 的 `memData` 重组）；`wbq` 定长队列替代深选择锥 |
 | 多周期单元 | — | mul 5 级 DSP48 / div 迭代 / fpSlow rounder `split=2` | M19 `014`/`005`/`018` 已收敛的实现直接复用 |
 
 - **50 MHz**：单级 ≤20 ns；wuqing 的每级远短于 wuming 的全组合路径（后者 50 MHz 仍有 +3.165 ns 余量）。**实测（§6.3）**：50 MHz WNS **+0.645 ns**（0 failing）——达标但余量只有 3.2%，且瓶颈是 `RAS 条目/指针 ↔ scoreboard 忙位` 的互锁锥（route 占 91%），不是「每级都很短」那么简单；50 MHz 不需额外切段，但这条锥是 100 MHz 的首要切段对象。
-- **100 MHz**：单级 ≤10 ns；风险集中在 **ID**（263 个 id 的译码 + 立即数分片 + 4 组读口）与 **WB**（写口仲裁 + 特殊 0 号 + RAS）；ID 第二拍已实现并启用（`idSecondCycle`，`m21-chipyard-036`），WB 第二拍（`wbSecondCycle`）仍是 `require(!…)` 守卫的占位。
+- **100 MHz**：单级 ≤10 ns；风险集中在 **ID**（263 个 id 的译码 + 立即数分片 + 4 组读口）与 **WB**（写口仲裁 + 特殊 0 号 + RAS）；ID 第二拍已实现并启用（`idSecondCycle`），WB 第二拍（`wbSecondCycle`）仍是 `require(!…)` 守卫的占位。
 - **不重测**：本册不新增综合/时序实验；wuqing RTL 建起后由 M22+ 的时序任务实测 WNS（口径同 M19：`synth=default / place=AltSpreadLogic_high / route=Default`）。
 
-### 6.3 实测标定与时序结果（`m21-chipyard-032`，2026-12-11）
+### 6.3 实测标定与时序结果（2026-12-11）
 
 **测量面**：`WuqingTinyTraceConfig`（`traceField=true`）在 275 个 `tests/inst` 镜像上跑 `+trace-field=1`；trace producer 记每条指令的 EX 入口拍（`trace-ex`，与 wuming 的 `exec … cycle=` 同义）、写回排空拍（`trace-wr` 的 `cycle=`）与退休拍。三个度量（全部来自仿真，无设计值）：
 
@@ -257,7 +257,7 @@
 - **S18**：`stm.o`（8 B 元素）实测 `gap = 6N + 2`（N = 1/2/3/5/8 ⇒ 8/14/20/32/50）；`ldm.o` 实测点 **8/15/22/36/58**（同 N）⇒ 每元素 +7（1 元素 + 5 beat + 1 目的写回排空，§2.7 的写口语义），截距 1（N=8 处实测 +1 为队列背压），故 `7N+2` 只作上界口径。8 B 元素下 beats = N，与 (1,5,2) 一致（实测/模型 1.07–1.18）。
 - **窄元素多元素传送 >2×（登记）**：`ldm.sb`/`ldm.sw`/`ldm.ub`/`ldm.uw`/`stm.b`/`stm.w` 在最大 N 处实测/模型 = 2.83–4.27×。原因：MEM 按**每元素一次 SRAM 往返**迭代（§2.6「每拍 1 个元素 / 1 个 beat」），beats 实际 = N 而非 ⌈N·w/8⌉ ⇒ 窄元素拿不到打包收益。这是 §2.6 的结构选择，不是本件引入的回归；若要让窄块传送按 wuming 模型收敛，需给 MEM 加「窄元素打包进 8 B beat」的迭代器（另立任务）。
 - **与 Minor 的比值**（不设阈值，`ADR-0068` D7）：275 镜像逐镜像比「应用窗口内 CPI」（wuqing）对「Minor 全程 CPI」（`system.cpu.numCycles / commitStats0.numInsts`），按助记符聚成 223 族 ⇒ 比值中位 **0.558**（族中位范围 0.395–1.347；只有 `cfxreg` 1.02 与 `trap` 1.35 大于 1）。两侧窗口不同（wuqing 应用窗口 / Minor 全程含 boot）⇒ 这是**异窗口参考值**；Minor 全程 CPI 在 275 镜像上近似常数 **16.000–16.071**（与 wuqing 窗口 CPI 的相关系数 **−0.116**）⇒ 族间差异几乎全部来自 wuqing 侧。代表族：`ld.o` 0.55、`st.o` 0.45、`ldm.o` 0.51、`stm.o` 0.54、`mul.uo` 0.49、`div.uo` 0.92、`ftdiv` 0.52、`ftfma` 0.40、`cfx2rd` 0.60。逐族数值在运行期证据的比值报告里。
-- **回归**：同一补丁集的 `WuqingTinyTraceConfig` 复跑 `m21-chipyard-031` 基线 —— 签名槽 275/275 全等（golden = `WumingTinyTraceConfig`）、40 例逐字段 trace 40/40。
+- **回归**：同一补丁集的 `WuqingTinyTraceConfig` 复跑基线 —— 签名槽 275/275 全等（golden = `WumingTinyTraceConfig`）、40 例逐字段 trace 40/40。
 
 **50 / 100 MHz 时序与资源**（新配置 `WuqingTinyFPGAConfig`，Genesys2 `xc7k325tffg900-2`，flow 与 M19 同：`synth=default / place=AltSpreadLogic_high / route=Default`，100 MHz → server208、50 MHz → zzx202 并行；同一份 318 文件 netlist 载荷）：
 
@@ -269,9 +269,9 @@
 - **wuqing 首版自身基线 = 上表 50 MHz 行**（WNS +0.645 / LUT 95183 / FF 47346 / BRAM36 64 / DSP 38）：后续迭代与它比，不与 M19 的 wuming 基线比（后者 **仅参考**：LUT 68551 / FF 37858 / BRAM36 64 / DSP 38 ⇒ wuqing 多 39% LUT、25% FF，DSP/BRAM 相同；多出来的部分是四级流水寄存器 + scoreboard（4×64 忙位 + tag）+ 写回队列 + 263 id 的译码）。
 - **50 MHz 达标但余量薄（+0.645 ns / 3.2%）**：最差 `ras/topPtr_reg[1]/C → ntag_3_24_reg[15]/CE` 18.532 ns（logic 1.68 / route 16.85 = 91%，28 级）；top-200 报告的 Setup 组 200 条**全部**是 `topPtr → 忙位 tag CE` 族，Recovery 组 200 条中 194 条的源是复位同步链的 `sync_0_reg_rep__1/C`（`rst_sync` 仅 6 条：CLR 5 + PRE 1），同属异步复位恢复路径。即 50 MHz 的瓶颈**不是** ID 译码或 WB 写口 mux，而是 **RAS 指针/条目 ↔ scoreboard 忙位互锁**的组合锥（route 主导）。
 - **100 MHz 未达（−5.303 ns）**：最差 `ras/entries_1_reg[3]/C → ntag_3_41_reg[11]/CE` 14.756 ns（logic 1.92 / route 12.83 = 87%，30 级），其后同源族（按 pin，取自同一份 top-200 报告）：`entries_1 → ntag_*` **81**、`→ sigZ` **29**（R 22 + CE 7）、`→ remZ` **29**（CE 18 + R 11）、`→ xZ` **28**（CE 25 + D 3）、`→ rmagZ` **22**（D 19 + CE 3）、`→ rexpZ` **6**、`→ step` **4**、`→ signZ` **1**。路径形状：**RAS 条目读出（63:1）→ EX 的 call/fold 控制 → Gewu 权限判定（`cfxPermDenied`）→ MEM 例外脉冲（`excpValid`）→ `srcC` 组选择 → scoreboard 忙位 tag CE**——一条跨 ID/EX/Gewu/MEM 的「例外-杀停互锁」锥。
-- **切段点（按实测，不按猜测）**：① **`ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存**，`id2ex` 后的 EX/MEM 不再直接吃 `ras.io.top`（对应 §6.2 的「ID 译码/操作数读」切段）；② **MEM 例外→scoreboard 忙位的杀停改在 WB 提交点**（`killFromWb`/`wbSeq` 已是现成信号，把 MEM 直连的 tag-CE 路径断开）；③ 若①②后仍不够，再置 `idSecondCycle`（032 时仍是 `require(!…)` 守卫的占位、未实现；`m21-chipyard-036` 已实现并启用，见本节末）；032 实测主族不在纯译码锥里，故当时**不开**。
+- **切段点（按实测，不按猜测）**：① **`ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存**，`id2ex` 后的 EX/MEM 不再直接吃 `ras.io.top`（对应 §6.2 的「ID 译码/操作数读」切段）；② **MEM 例外→scoreboard 忙位的杀停改在 WB 提交点**（`killFromWb`/`wbSeq` 已是现成信号，把 MEM 直连的 tag-CE 路径断开）；③ 若①②后仍不够，再置 `idSecondCycle`（032 时仍是 `require(!…)` 守卫的占位、未实现； 已实现并启用，见本节末）；032 实测主族不在纯译码锥里，故当时**不开**。
 
-**ID 第二拍（`m21-chipyard-036`，2026-12-12）**：`WuqingTinyTraceConfig`/`WuqingTinyFPGAConfig` 置 `idSecondCycle=true`；ID1 = `ibuf/head → 译码 + 立即数`，ID2 = 读口/前推/scoreboard（第三源仍在 ID2 的 `second` 拍）。同镜像 A/B（关/开/`cp`+md5 还原三份独立重建，275 镜像）：
+**ID 第二拍（2026-12-12）**：`WuqingTinyTraceConfig`/`WuqingTinyFPGAConfig` 置 `idSecondCycle=true`；ID1 = `ibuf/head → 译码 + 立即数`，ID2 = 读口/前推/scoreboard（第三源仍在 ID2 的 `second` 拍）。同镜像 A/B（关/开/`cp`+md5 还原三份独立重建，275 镜像）：
 
 - **拍数与语义**：每条指令（含第三源族，两种模式下第三源都另多一拍）都必须经 ID1→ID2，故**全族 ID 延迟一致 +1**；`seq 0` 的 EX/retire 拍 **275/275 +1**；应用窗口退休流（pc/insn 与条数 103262）逐镜像相同；相对 S12–S18 **20/20 不变**（`ld` 8 / `mul` 11 / `div` 69 / `cfx2rd` gap 3 / `stm.o` 6N / `ldm.o` 7N；S18 的 report-only N=8 点列有 ±1.5 中位噪声，斜率不变）。即流水级只加**延迟 1 拍**，不改变各级相对距离。
 - **重定向**：取指重定向后 issue gap **6520 个 +1**（新 ID 级也要冲；据 gap 直方图推得惩罚 4→5），未重定向的 88819 个 gap 为 0（`other_prev` 共 92582）；boot/轮询环按时序的迭代差另带少量 ±1/±n（直方图在运行期证据）。
@@ -279,25 +279,25 @@
 - **边界 probe**：`ibuf/head_inst → id2ex_srcA` **无路径**（单拍注入版 13.404 ns / slack −3.59）；切开后 g7 `d1Ctrl→id2ex_srcA` **11.342 ns**、g8 `ibuf→d1Ctrl` **11.398 ns**（两者仍 >10 ns，如实记录）；g1 10.346 / g2 10.688 / g3 4.777 / g4 8.922 / g5 12.155。
 - **族换源**：top-100 起始 `head_inst` **36→0**（032/035 的 ID 译码族消失）；本件 top-100 起始 `id2ex_imm`=100、终点 `rmagZ`/`rem`/`sigZ`…（多周期单元锥）。ID 锥本身**换源**为 `ibuf→d1Ctrl` 与 `d1Ctrl→srcA` 两段各 ~11.4 ns，不再是单条 14.4 ns。
 
-**MDU 启动门与 `fpSlow` CE 锥（`m21-chipyard-038`，2026-12-12）**：035/036 后 100 MHz top-100 100/100 是 `id2ex_imm_reg[1] → mdu/fpSlow/remFt/rmagZ_reg[20]/CE`（13.096 ns / 27 级，route 84.9%）。逐级分解（base 报告）分四段：**S1 `id2ex_imm → EX(gewu) `res_exc`/`blkCopyOverlap` 合法性与块重叠** 3.498 ns / 8 级；**S2 EX→MEM 例外传播（`ras/entryCause`、`cfxPermDenied`、`entryPulse`、`excpValid`、`flushYoung`）** 5.344 ns / 15 级；**S3 `flushYoung → mem/v1_i_4 (mc.valid)`** 1.003 ns / 1 级；**S4 `mc.valid → fpSlow/remFt start → state CE`** 2.315 ns（含 1.789 ns 的 `mc.valid` 扇出）。⇒ 与舍入模式/`imm` 译码寄存无关，是**发射门 `mc.valid` 吃 `mem.flushYoung` + 跨 EX/MEM/MDU 布线**。
+**MDU 启动门与 `fpSlow` CE 锥（2026-12-12）**：035/036 后 100 MHz top-100 100/100 是 `id2ex_imm_reg[1] → mdu/fpSlow/remFt/rmagZ_reg[20]/CE`（13.096 ns / 27 级，route 84.9%）。逐级分解（base 报告）分四段：**S1 `id2ex_imm → EX(gewu) `res_exc`/`blkCopyOverlap` 合法性与块重叠** 3.498 ns / 8 级；**S2 EX→MEM 例外传播（`ras/entryCause`、`cfxPermDenied`、`entryPulse`、`excpValid`、`flushYoung`）** 5.344 ns / 15 级；**S3 `flushYoung → mem/v1_i_4 (mc.valid)`** 1.003 ns / 1 级；**S4 `mc.valid → fpSlow/remFt start → state CE`** 2.315 ns（含 1.789 ns 的 `mc.valid` 扇出）。⇒ 与舍入模式/`imm` 译码寄存无关，是**发射门 `mc.valid` 吃 `mem.flushYoung` + 跨 EX/MEM/MDU 布线**。
 
 - **改动**：`WuqingExecute.io.mc.valid` 去掉 `!io.mcFlush`（只留 `!io.flush`，即 WB 重定向）；`WuqingMdu` 的 kill 块补**同拍发射 kill**（`killValid && issueFire && isYounger(ib.seq, killSeq)` ⇒ 置 `*Killed`、释放刚记的目的忙位，单元照常启动后排空丢弃）。接受路径的 `flushYoung` 与 MC 发射同拍不可能（同一指令不能既进 MEM 又发射）；多周期 MEM 例外（`CFXMEM`/`MALIGN`/`RASUF`）与更年轻发射同拍由同拍 kill 兜住。**不改延迟/拍数**。
 - **100 MHz**：WNS **−2.705** / TNS −14010.586（036 −3.729 / −35165.941），LUT 99919 / FF 47615；原 `id2ex_imm → fpSlow/remFt/rmagZ` **13.096 ns 消失**，`g6` 同端点 **7.364 ns / 14 级（+2.049）**；新 worst 换源 `id2ex_ctrl_dst0 → mdu/busy_2_7/D` 12.374 ns（28 级，另族）。top-100：起始 `id2ex_ctrl_dst0`=98 / `srcAIdx`=2，终点 `res_redirectTarget`=26 / `busy_*`…；`id2ex_imm → fpSlow/remFt rmagZ` **47→0**。边界 probe：g1 10.711 / g2 9.546 / g3 5.542 / g4 7.470 / g5 10.814 / g6 7.364 / g8 8.442。
 - **注入**（把 `!io.mcFlush` 加回，server207）：WNS −4.539、`g6` **13.681 ns** 重现、top-100 `id2ex_ip`=98（`→ fpSlow rem*/sigZ/rmagZ` 族回来）；`cp`+md5 还原后生成 `WuqingExecute.sv` 与主 P&R 载荷逐字节相同。周期：同镜像 A/B（改前/改后/还原）**275/275 逐镜像拍数相等**（合计 2804278），S12–S18 与 036 逐项相同。
 
-**ILLI 合法性锥（`id2ex_ctrl_dst0 → mdu/busy_*` / `mem/res_redirectTarget`，`m21-chipyard-039`，2026-12-12）**：038 后的 worst 是 `id2ex_ctrl_dst0_reg[1] → mdu/busy_2_7_reg/D` **12.374 ns / 28 级**；top-100 起始 `dst0`=98、终点 `res_redirectTarget`=26 / `busy_*`≈58 / `nbusy`·`curCfx`·`id2ex CE`。逐级分解（base 报告）：**L1 `dst0 → res_exc`** 3.312 ns / 9 级（`d0+&blkCount`、`srcAIdx+&blkCount` 的 CARRY4 块范围与重叠比较）；**L2 `entryCause → cfxPermDenied`** 5.440 ns / 12 级（例外原因/优先级 → `excpValid`）；**L3 `entryPulse → fpKilled`** 1.728 ns / 5 级；**L4 `mdu/busy D`** 1.354 ns / 2 级（9+12+5+2=28，与报告 `Logic Levels: 28` 相符）。`res_redirectTarget` 端点 = 同一前缀 + 6.55 ns / 15 级的例外目标选择。⇒ **不是「目的索引译码 / busy 位写使能」锥**：L4 的 1.354 ns 里 MDU 单元内 Prop+net 只有 0.32 ns（2.6%），其余是段外布线；是 **EX 合法性 → MEM 例外 → {WB 结果, MDU kill} 同拍锥**。
+**ILLI 合法性锥（`id2ex_ctrl_dst0 → mdu/busy_*` / `mem/res_redirectTarget`，2026-12-12）**：038 后的 worst 是 `id2ex_ctrl_dst0_reg[1] → mdu/busy_2_7_reg/D` **12.374 ns / 28 级**；top-100 起始 `dst0`=98、终点 `res_redirectTarget`=26 / `busy_*`≈58 / `nbusy`·`curCfx`·`id2ex CE`。逐级分解（base 报告）：**L1 `dst0 → res_exc`** 3.312 ns / 9 级（`d0+&blkCount`、`srcAIdx+&blkCount` 的 CARRY4 块范围与重叠比较）；**L2 `entryCause → cfxPermDenied`** 5.440 ns / 12 级（例外原因/优先级 → `excpValid`）；**L3 `entryPulse → fpKilled`** 1.728 ns / 5 级；**L4 `mdu/busy D`** 1.354 ns / 2 级（9+12+5+2=28，与报告 `Logic Levels: 28` 相符）。`res_redirectTarget` 端点 = 同一前缀 + 6.55 ns / 15 级的例外目标选择。⇒ **不是「目的索引译码 / busy 位写使能」锥**：L4 的 1.354 ns 里 MDU 单元内 Prop+net 只有 0.32 ns（2.6%），其余是段外布线；是 **EX 合法性 → MEM 例外 → {WB 结果, MDU kill} 同拍锥**。
 
 - **改动**：ILLI 合法性整棵树搬到 ID（`WuqingLaw.ill(ctrl, imm, fpInfo)`——全部项只吃控制包、FP 形式译码与立即数，寄存器**索引**而非操作数），随 `id2ex` 寄存为 `law_ill`；FP 形式译码（`WuqingFpDecode`）同批移入 ID 寄存为 `id2ex.fpInfo`（EX 不再二次译码 `inst`）；`useMdu` 收敛为 `isMc && !law_ill && !isClassify`（`law_ill` 已含全部目的/FP 形式项）。EX 只剩 MALIGN（唯一吃地址值的例外检查）与原因优先级 mux。**不改延迟/拍数**。
 - **候选否证**：A「目的索引/一位热码在 EX 入口寄存」= 现状（`id2ex_ctrl_dst0` 本身就是入口寄存器，锥从其 Q 起）；B「busy 位按 bank 拆写使能」只覆盖 L4 的 1.3 ns；C「`res_redirectTarget` 单独寄存」会改 WB 结果延迟（拍数变）。
 - **100 MHz**（同 flow，server208）：WNS **−1.734** / TNS −5222.694（038 −2.705 / −14010.586），LUT 100083 / FF 47710，failing 16888→9137；worst 换源 `id2ex_ip → mdu/busy_3_5/D` 11.595 ns / 33 级（`ip → callFold` 的 RAS 合法性 → 原因 → MEM 例外 → kill 同族）。probe：`n1 dst0→busy` 12.374→**8.232**、`n2 dst0→res_redirectTarget` 12.634→**无路径**、`n3 dst0→nbusy` 12.374→9.776、`n4 srcAIdx→pushEntry` 12.656→**无路径**；`i1 d1Ctrl→id2ex` 11.151→**10.503**、`i2 ibuf→d1Ctrl` 10.319→**8.846**；`g1` 10.711→11.002、`g2` 9.546→9.750、`g5` 10.814→11.382、`g6`–`g8`（038 的 fpSlow 族）**无路径**。族换源：top-100 起始 `dst0` **98→0**、`srcAIdx` 2→0，改为 `ip`=97 / `ctrl_alu`=3（终点 `id2ex_srcA/srcC` 的 CE 为主）；`res_redirectTarget` 26→4。
 - **注入**（把合法性树与 FP 译码放回 EX，server207）：WNS **−2.705**、worst `dst0→busy_2_7` 12.374 ns、`n1` 12.374 / `n2` 12.634 重现、top-100 `dst0`=98；`cp`+md5 还原回绿。
 - **周期**：同镜像 A/B（改前/改后/还原三份独立重建）**275/275 逐镜像拍数相等**（合计 2804278，与 036/038 同），S12–S18 **20/20** 不变。
-- **前提修正（同批）**：`m21-chipyard-036` 的 `idSecondCycle = true` 曾被 `m22-chipyard-003` 的配置改写在合并中丢掉（`WuqingTinyBaseConfig` 回到单拍 ID，与本节「已启用」矛盾）；本条把该行按 036 原文恢复——不恢复则本条的改前/改后都落在**另一个流水结构**上，与 038 的基线不可比。
+- **前提修正（同批）**：`idSecondCycle = true` 曾被配置改写在合并中丢掉（`WuqingTinyBaseConfig` 回到单拍 ID，与本节「已启用」矛盾）；本条把该行按原文恢复——不恢复则本条的改前/改后都落在**另一个流水结构**上，与 038 的基线不可比。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
 > **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 的脚本逐行比对；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（脚本显式 SKIP 并打印原因）。
-> **对齐状态**：S2 已对齐（`m21-gem5-015`：`DadaoMinorCPU` 把四个宽度参数显式设 1，现场以 `config.ini` 为准）；其余未对齐项见 §7.2。
+> **对齐状态**：S2 已对齐（`DadaoMinorCPU` 把四个宽度参数显式设 1，现场以 `config.ini` 为准）；其余未对齐项见 §7.2。
 
 | ID | 参数 | 共享值 | Minor（gem5）侧 | wuqing（RTL）侧 | 校验源 |
 |---|---|---|---|---|---|
@@ -329,7 +329,7 @@
 
 ### 7.2 未对齐项（登记，不在本件修）
 
-> **S2 已对齐（`m21-gem5-015`）**：`DadaoMinorCPU` 把 `decodeInputWidth`/`executeInputWidth`/`executeIssueLimit`/`executeCommitLimit` 显式设 1（`sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch`）；同源断言 = 该任务证据脚本比对补丁文本 + Minor 现场 `m5out/config.ini` 四值（回改上游默认 2 ⇒ FAIL）。取指宽度不动：`fetch1LineWidth` 计字节（S11），不是每拍指令数。
+> **S2 已对齐**：`DadaoMinorCPU` 把 `decodeInputWidth`/`executeInputWidth`/`executeIssueLimit`/`executeCommitLimit` 显式设 1（`sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch`）；同源断言 = 该任务证据脚本比对补丁文本 + Minor 现场 `m5out/config.ini` 四值（回改上游默认 2 ⇒ FAIL）。取指宽度不动：`fetch1LineWidth` 计字节（S11），不是每拍指令数。
 - **S5/S6/S7（旁路与分支惩罚）**：Minor 无独立参数可逐项对应（其前推/惩罚由 Minor 结构决定，`decodeToExecuteForwardDelay`/`executeBranchDelay` 亦为上游默认）⇒ 本册只作设计口径，**不设门控**；Minor 侧若要强制同口径，需在后续任务里显式设定并补断言。
 - **S1（计数基准不同，非同值项）**：Minor 侧「5 段」= fetch1/fetch2/decode/execute/lsq+commit（功能段）；wuqing 侧「7 级」= F1/F2/IBuf/ID/EX/MEM/WB（级寄存器点）——两者**不是同一个计数**（§3.1 已注明「五级指功能段、7 指级寄存器点」），S1 只作结构对应、**不门控等价**。
 - **S13–S17（Minor 侧是分层册 T1 口径）**：Minor 侧的「非访存表值」来自 `docs/gem5-minor-cycle-layering.md` 的**分层册 T1 口径**——`extraExecLatency` 唯一调用点是 `src/cpu/simple/timing.cc`，`src/cpu/minor/**` 无调用点；`ADR-0068` **D5②（非访存表值在 Minor 流水线的映射）未定** ⇒ S13–S17 的 Minor 侧值是「待 D5② 拍板的标定目标」，不构成逐拍等价断言。
@@ -343,8 +343,8 @@
 
 ## 9. 未决项与后续任务
 
-1. **S2 对齐（已完成，`m21-gem5-015`）**：Minor 侧宽度参数设 1（`sim/gem5/patches/**`），同源断言见 §7.2。
-2. **wuqing RTL 落地（已完成，`m21-chipyard-027`–`031`）**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化。
-3. **逐指令周期标定（已完成，`m21-chipyard-032`）**：275 镜像 × trace producer 实测 S12–S18；结果与 >2× 登记见 §6.3。**S13–S17 参数不回改**：实测与参数的差是写回队列的结构偏置（+2 / +1）与 `beats = N`（窄元素不打包），不是 wuming 值错 ⇒ 同源表与本册 §1.3 不变（T2 结论），无 S13–S17 连带。
-4. **ID 第二拍（已完成，`m21-chipyard-036`）**：`idSecondCycle` 实现为 ID1（译码）/ID2（读口+前推+scoreboard）两级，默认在 Tiny 配置启用；100 MHz WNS −3.729、ID 原 `ibuf→srcA` 锥消失（切开后两段各 ~11.4 ns）；WB 第二拍（`wbSecondCycle`）仍是占位，待 WB 侧实测再定。
+1. **S2 对齐（已完成）**：Minor 侧宽度参数设 1（`sim/gem5/patches/**`），同源断言见 §7.2。
+2. **wuqing RTL 落地（已完成）**：`dadao-wuqing` generator（F1/F2/IBuf/ID/EX/MEM/WB + `wbq` + scoreboard + 多周期单元接入），按本册 §1.3 参数化。
+3. **逐指令周期标定（已完成）**：275 镜像 × trace producer 实测 S12–S18；结果与 >2× 登记见 §6.3。**S13–S17 参数不回改**：实测与参数的差是写回队列的结构偏置（+2 / +1）与 `beats = N`（窄元素不打包），不是 wuming 值错 ⇒ 同源表与本册 §1.3 不变（T2 结论），无 S13–S17 连带。
+4. **ID 第二拍（已完成）**：`idSecondCycle` 实现为 ID1（译码）/ID2（读口+前推+scoreboard）两级，默认在 Tiny 配置启用；100 MHz WNS −3.729、ID 原 `ibuf→srcA` 锥消失（切开后两段各 ~11.4 ns）；WB 第二拍（`wbSecondCycle`）仍是占位，待 WB 侧实测再定。
 5. **多发射扩容**：`issueWidth > 1` 需扩 ID 读口组数、IBuf 出队宽度与本表 S2 同步（`ADR-0069` D2 的「参数化可扩」）。

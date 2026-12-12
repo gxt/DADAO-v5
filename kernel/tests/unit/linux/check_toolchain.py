@@ -784,7 +784,7 @@ def render(matrix: dict, live: dict, stamp: str) -> str:
             lines.append("- 规避法：不需要（能力已具备）")
         lines.append("")
     lines += [
-        "## 4. 可直接消费的工具选择（`m14-linux-002`）",
+        "## 4. 可直接消费的工具选择",
         "",
         "`<install-root>` = `manifests/install-dirs.lock.toml` 的 "
         "`host_toolchain_dir`；内核 make 传变量时按下列来源：",

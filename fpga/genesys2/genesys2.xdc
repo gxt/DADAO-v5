@@ -27,7 +27,7 @@ set_property -dict { PACKAGE_PIN W19 IOSTANDARD LVCMOS33 } [get_ports fan_en]
 set_false_path -from [get_ports reset_btn_n]
 
 # ---------------------------------------------------------------------------
-# USB-UART pins: TSI-over-UART host link (m19-fpga-004).
+# USB-UART pins: TSI-over-UART host link.
 # usb_uart_txd is DigitalTop.uart_tsi_io_uart_txd (UARTToSerial TX), and
 # usb_uart_rxd feeds uart_tsi_io_uart_rxd.  Both are 3.3 V LVCMOS33 on the
 # Genesys2 USB-UART bridge (vivado-risc-v board/genesys2/uart.xdc).

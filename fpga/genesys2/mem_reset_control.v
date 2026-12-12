@@ -1,4 +1,4 @@
-// MIG reset sequencer for the Genesys2 DDR3 controller (m22-fpga-002).
+// MIG reset sequencer for the Genesys2 DDR3 controller.
 //
 // Taken from vivado-risc-v board/mem-reset-control.v (MIT, see ../NOTICE).
 // It holds the MIG in reset until the board PLL and the MIG PLL are locked,

@@ -433,7 +433,7 @@ instructions:
     semantics_ref: "contract-fp.md#set_w_rf"
     legality_refs: []
 
-  # roundint（2，SPEC-162t）
+  # roundint（2）
   - id: ftrnd_orri_rf
     family: roundint
     spec_cite: "SimRISC-07: 取整（roundToIntegral）"
@@ -445,7 +445,7 @@ instructions:
     semantics_ref: "contract-fp.md#roundint"
     legality_refs: [dst_rf0, encode_onehot]
 
-  # minmax（4，SPEC-160t）
+  # minmax（4）
   - id: ftmin_orrr_rf
     family: minmax
     spec_cite: "SimRISC-07: 最小最大值（minimumNumber / maximumNumber）"
@@ -467,7 +467,7 @@ instructions:
     semantics_ref: "contract-fp.md#minmax"
     legality_refs: [dst_rf0]
 
-  # fma（2，SPEC-158t）
+  # fma（2）
   - id: ftfma_rrrr_rf
     family: fma
     spec_cite: "SimRISC-07: ftfma"

@@ -12,7 +12,7 @@
 - **判据（唯一）**：签名槽流（8 B/槽）**逐槽**相等 **且** 退出码相等；每方还要各自对独立 oracle `tests/data/inst-signature/expected.tsv` 逐槽比对——四方一致但全错仍判红。
 - **参与方（4）**：IDL 参考模型（golden）、QEMU、gem5、chipyard（RTL / `WumingTinyConfig`）。
 - **参与集**：`tests/inst/**` 现场派生，减去 `07-floating-point` 与 `[[pending]]` 清单项；M20 收口时 **274 例**（主清单、现场派生、pending 均为 274 / 274 / 0）。
-- **零检查点镜像**：`undi_reserved` 等 0 检查点镜像的空签名是**期望形态**；其判据为「0 槽却出现非空流」或「现场派生检查点数 ≠ 0」⇒ 红（`m20-integ-006` 落地，`slots_asserted=False` 显式记录，不冒充通过）。
+- **零检查点镜像**：`undi_reserved` 等 0 检查点镜像的空签名是**期望形态**；其判据为「0 槽却出现非空流」或「现场派生检查点数 ≠ 0」⇒ 红（落地，`slots_asserted=False` 显式记录，不冒充通过）。
 - **两方与四方分层**：L2 的 `make check-idl` 只跑 IDL+QEMU（主控机不依赖 Verilator）；全四方 `make check-idl-full` 是 nightly 成员（`idl:four-way`），缺任一引擎/固件 ⇒ rc=2，不静默跳过。
 
 ## 2. M20 基准快照（2026-11-30）
@@ -22,10 +22,10 @@
 | `make check-idl-full` | **274/274**，rc=0，耗时约 2.5 min |
 | `make check-idl`（L2 两方） | 274/274，rc=0 |
 | IDL 执行器 | `idl/tools/idl_exec.py`，锚 `idl/data/exec_anchor.toml` |
-| QEMU | `qemu-system-dadao` md5 `34ce3010…`（`m20-qemu-004`） |
-| gem5 | `gem5.opt` md5 `620924a4…`（`m20-gem5-008` + `m20-gem5-009`） |
-| chipyard | Tiny `cc197a0d…`（`m20-chipyard-006`）/ Vast `3e80e4b5…`（`m20-chipyard-005` 后） |
-| 固件 | Tiny BootROM `4d13ab54…`；Vast 64 KiB（`m20-testcases-028`，表 `@0xE000`） |
+| QEMU | `qemu-system-dadao` md5 `34ce3010…` |
+| gem5 | `gem5.opt` md5 `620924a4…`（+） |
+| chipyard | Tiny `cc197a0d…`/ Vast `3e80e4b5…`（后） |
+| 固件 | Tiny BootROM `4d13ab54…`；Vast 64 KiB（表 `@0xE000`） |
 
 复现：`make check-idl-full`（只读产物，不占 `gate.lock`）。日志落运行期日志目录（`check-idl-full.log`），门控自动记录各引擎 md5，便于回溯「哪份二进制出的结论」。
 
@@ -42,7 +42,7 @@
 - **DIV-15**：QEMU 无 I 阵列，写回 RAM 会经 `DIRTY_MEMORY_CODE` 失效；
 - **DIV-17**：`cfx15.S` 期望由 QEMU/gem5 的 hmon 起点派生，RTL 走 Tiny hmon 保存槽。
 
-判据：例外只允许写在上述文件里，**不得**在用例或驱动里用「平台值」当期望；`m20-chipyard-006` 已删除闭合项 `DIV-18`。
+判据：例外只允许写在上述文件里，**不得**在用例或驱动里用「平台值」当期望； 已删除闭合项 `DIV-18`。
 
 ## 4. longrace基准
 

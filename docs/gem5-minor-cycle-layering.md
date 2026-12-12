@@ -1,9 +1,9 @@
 # gem5 周期表分层（wuming / minor / wuqing）
 
 > **定位**：把 `docs/core-wuming-cycle-model.md` 的 263 id 周期表按「**核型号 × 指令族**」分层，写明 gem5 各 CPU 型号**用哪一份表值**。本册是实现口径，不是 ISA 规范。
-> **数值真源**：所有拍数仍只来自 `docs/core-wuming-cycle-model.md`；`m21-gem5-004` **不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
+> **数值真源**：所有拍数仍只来自 `docs/core-wuming-cycle-model.md`； **不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
 > **门控**：`make check-wuming-cycles` 现场解析本册与周期模型 §2/§3，生成下方「机器生成」块并逐字比对；改本册必须重跑 `sim/tools/gem5/gen_wuming_cycles.py`。
-> **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）、`m21-gem5-001`（开关 + C/D 清零钩子）。
+> **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）、（开关 + C/D 清零钩子）。
 
 ## 1. 分层口径（核型号 × 指令族）
 
@@ -21,7 +21,7 @@
 
 - **背景**：Minor 有 fetch/decode/execute/commit 流水级，单条指令的 exec 拍数 ≠ 流水线吞吐；如何把 `extraExecLatency` 映射进 Minor 的流水线属于 `ADR-0068` D5②（未定）。
 - **本件取舍（T1 最小口径）**：只做「**访存清零** + **非访存沿用表值**」——非访存族仍以 `extraExecLatency` 承载（与 `TimingSimpleCPU` 同一份 RTL 实测表），**不新造** Minor 流水线映射、不改 `src/cpu/minor/**` 结构。比值报告只记录、不设阈值。
-- **E 类运行期缺口（T1 遗留）**：`m21-gem5-001` 的清零钩子当前只清 **C/D**；`lr`/`sc` 在 Minor 下仍走同步功能访问，待 T1（`lr`/`sc` 原子语义）确认后再接 LSQ。本册 Minor 层把 **E 表值写 0 是目标口径**，运行期清零随 T1 落地，不静默假装已完成。
+- **E 类运行期缺口（T1 遗留）**： 的清零钩子当前只清 **C/D**；`lr`/`sc` 在 Minor 下仍走同步功能访问，待 T1（`lr`/`sc` 原子语义）确认后再接 LSQ。本册 Minor 层把 **E 表值写 0 是目标口径**，运行期清零随 T1 落地，不静默假装已完成。
 
 ## 3. 为什么不把整表原样搬到 Minor
 
@@ -32,7 +32,7 @@
 <!-- BEGIN GENERATED: minor-layering -->
 ### 分层总览（机器生成，勿手改）
 
-- 源表：`contracts/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（`m16-gem5-006/012/018` 基线，开关默认 off 不变）。
+- 源表：`contracts/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（基线，开关默认 off 不变）。
 - `minor` 层：访存类 **C/D/E** 表值 = **0**（62 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。
 - `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用 `wuming`/`minor` 数字。
 
@@ -96,7 +96,7 @@
 
 ## 5. T2 参考重测口径（仅记录，不作废 off 基线）
 
-- **开关 off（默认）**：`wuming` 用全表 + functionalMem，`m16-gem5-006/012/018` 基线逐值保留。
+- **开关 off（默认）**：`wuming` 用全表 + functionalMem， 基线逐值保留。
 - **开关 on（参考）**：同一 ELF 在 `--cpu-type timing --two-phase` 下重测一次，只记录 `numCycles` 差值，作为「访存类清零」的参考样本；**不作废** off 基线。
 - 本件的 T2 参考样本见完成区；未重跑则注明原因，不臆造数字。
 

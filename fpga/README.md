@@ -5,7 +5,7 @@ Digilent Genesys2 (`XC7K325T-2FFG900C`).  This directory contains only the board
 pin/clock constraints, the clock/reset wrapper, the non-project Vivado flow and
 the programming script.  It does not contain the CPU RTL.
 
-Current scope (m19-fpga-004): wire the chipyard TSI-over-UART port to the board
+Current scope: wire the chipyard TSI-over-UART port to the board
 USB-UART pins, build the 50 MHz `WumingTinyFPGAConfig` bitstream, and provide
 the user-present board bring-up checks.  Nothing is programmed by this task:
 `uart_bringup.sh` is run by the user after programming.
@@ -19,7 +19,7 @@ fpga/
     Makefile.inc            board/part/flash constants (from vivado-risc-v)
     genesys2.xdc            pin, clock and UART/TSI constraints
     top_genesys2.v          IBUFDS + MMCME2_ADV + BUFG + reset sync + Tiny DigitalTop
-    top_genesys2_vast.v     clock tree + Vast DigitalTop + DDR3/MIG (m22-fpga-002)
+    top_genesys2_vast.v     clock tree + Vast DigitalTop + DDR3/MIG.
     mem_reset_control.v     MIG reset sequencer (alib of the reference board)
     mig_a.prj               MIG 7-series parameter file (reference, verbatim)
     vivado.tcl              non-project synth/opt/place/route/bitstream flow
@@ -66,7 +66,7 @@ to `clk_core` with a 3-stage async-assert/sync-release chain.
 
 The TSI-over-UART physical layer is pure RTL from testchipip
 (`UARTToSerial` + `TSIToTileLink`), brought out by the
-`WumingTinyFPGAConfig` DigitalTop (`m19-chipyard-019`).  The generator uses
+`WumingTinyFPGAConfig` DigitalTop.  The generator uses
 `div = FBUS clock / initBaudRate = 50_000_000 / 115_200 = 434`
 (`UARTToSerial.sv`, `16'h1B2`).  `genesys2.xdc` also marks the asynchronous
 `usb_uart_rxd` as a false path; `usb_uart_txd` is driven from the core clock.
@@ -77,7 +77,7 @@ The RTL payload is produced in a task-private chipyard tree (Process-07 §5c),
 never in the shared source tree:
 
 ```sh
-tools/infra/private_source.sh chipyard m19-fpga-004
+tools/infra/private_source.sh chipyard <task-id>
 # in that private tree:
 make verilog CONFIG=WumingTinyFPGAConfig
 ```
@@ -99,14 +99,14 @@ node directory.  Nothing is written into the node's git repository.
 
 Placement defaults to `AltSpreadLogic_high` and routing to `Explore`, the same
 values in `vivado.tcl`, `run_flow.sh` and `build.sh`.  Both defaults are
-measured, not guessed: in the `m21-chipyard-009` payload, 100 MHz with the
+measured, not guessed: in the FPGA payload, 100 MHz with the
 plain `place_design -directive Default` leaves **262 node overlaps**
 (high-fanout reset-synchronizer and register-file nets) after 5 h 14 m and
 `route_design` aborts, while `AltSpreadLogic_high` places legally and routes to
 WNS -7.702 ns; at 50 MHz (this board build) it is also the best of the three
 measured directives.  Override with `--place-dir` / `--route-dir` if needed.
 
-50 MHz, routed, 104,369 endpoints, shell included, after `m21-chipyard-009`:
+50 MHz, routed, 104,369 endpoints, shell included, after place-and-route:
 
 - `Default` / `Default` - WNS +0.032, TNS 0.000, 0 failing
 - `Explore` / `Explore` - WNS +0.138, TNS 0.000, 0 failing
@@ -114,10 +114,10 @@ measured directives.  Override with `--place-dir` / `--route-dir` if needed.
 
 The +0.550 ns margin clears the 0.5 ns target by 0.05 ns.  The worst path is
 the writeback producer mux (`qBeat_7_reg[0] -> wbRaData_reg[4]/D`, 19.078 ns,
-79% route), which is what `m21-chipyard-010` is meant to shorten.
+79% route), which is what the split is meant to shorten.
 
 50 MHz, routed, `WumingTinyFPGAConfig` with the UART-TSI port wired to the
-board pins (m19-fpga-004; same `AltSpreadLogic_high` / `Explore` flow):
+board pins (same `AltSpreadLogic_high` / `Explore` flow):
 
 - WNS **+0.674**, TNS 0.000, 0 failing, 105,328 endpoints (flow 1,949 s)
 - LUT 69,972 / FF 37,327 / BRAM 68 / DSP 38
@@ -132,14 +132,14 @@ Outputs: `top_genesys2_<freq>mhz.bit`, `routed.dcp`, `synth.dcp`,
 `util_*.rpt`, `timing_summary.rpt`, `worst_paths.rpt`, `drc.rpt`,
 `clock_networks.rpt`.
 
-## Kaiwu-Vast board build (m22-fpga-001)
+## Kaiwu-Vast board build
 
 The Vast FPGA configuration (`WumingVastFPGAConfig`) has no debug module, no
 `uart_0` and no JTAG; the wrapper is `top_genesys2_vast.v` and the top-level
 port set is `sys_clk_{p,n}` / `reset_btn_n` / `fan_en` / `usb_uart_{txd,rxd}` /
 `ddr3_*` (`genesys2.xdc` covers the first five; the DDR3 pins are constrained
 by the MIG's own selection, see below).  PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4`
-port, backed on this board by DDR3 (`m22-fpga-002`).  The nine core-internal
+port, backed on this board by DDR3.  The nine core-internal
 SRAMs are kept.  The D-cache is not instantiated (`withDcache = false`): the
 core data path and the PTW share the data TileLink port directly, the I-cache
 and the `cfx5` register face stay.  The D-cache array/maintenance is deferred
@@ -170,7 +170,7 @@ python3 tests/unit/host/board_vast_smoke.py --remote <board> --board-dir <dir> \
   --bit <bitstream> --image vast_smoke_app.bin --expect-sig vast_smoke_app.sig
 ```
 
-## DDR3 / MIG (m22-fpga-002)
+## DDR3 / MIG
 
 `MEM_AXI4` (64-bit data, 30-bit address, 4-bit ID, `clk_core` 50 MHz) is the
 `WumingVastFPGAConfig`'s PA `[0, 1 GiB)` port.  The board binds it to the
@@ -234,7 +234,7 @@ Board DDR self-check (no user needed; the runner re-programs up to 3 times):
 
 ```sh
 python3 tests/unit/host/board_cfx_run.py --case arch-ddr-001 \
-  --remote fire --board-dir m22-fpga-002-1-<date> --bit <bitstream> \
+  --remote fire --board-dir <task>-1-<date> --bit <bitstream> \
   --json-out <evidence>/board/board.json
 ```
 
@@ -295,7 +295,7 @@ board.
   leave its semihosting state (`sSemi`) without `io_semi_resp_valid`, so a
   DPI/host-style semihosting request **deadlocks on the FPGA**.  The board
   path is the `tohost`/`fromhost` polling channel in
-  `spec/Kaiwu-测试机运行环境.md` §6.4, brought up by `m19-chipyard-019`
+  `spec/Kaiwu-测试机运行环境.md` §6.4, brought up by the board flow.
   (TSI port), `fpga-004` (pin/wiring) and `fpga-005` (tohost result path).
   `WumingLoadMem` is likewise simulation-only: its stub never issues a
   TileLink request and only releases `initDone`.
@@ -328,14 +328,14 @@ board.
 1. **只传最小载荷**：`<name>.bit`、`program.tcl`、`uart_bringup.sh`、一个说明本次判据的 `README`。
    不传仓库、源码树、`.dcp`、综合/实现报告、日志。
 2. **目录**：烧录机家目录固定 `~/fpga/`；每次烧录前新建子目录
-   **`<任务名>-<第几次尝试>-<日期>`**（例 `m19-fpga-004-1-2026-12-03`），把本次载荷拷进去，从该目录执行。
+   **`<任务名>-<第几次尝试>-<日期>`**，把本次载荷拷进去，从该目录执行。
 3. 换 bitstream 必须新建 attempt 子目录，**不得覆盖**上一次；`bit` 与脚本的 md5 写进该子目录的 `README`。
 4. 烧录/复位/上下电须用户在場；`hw_server` 地址按烧录机实际填写，不入库。
 
 ### 组装载荷（主控机侧）
 
 ```bash
-TASK=m19-fpga-004; ATTEMPT=1; DATE=$(date +%F)
+TASK=<task>; ATTEMPT=1; DATE=$(date +%F)
 STAGE=/tmp/opencode/$TASK/burn-$ATTEMPT        # 唯一允许的临时目录
 mkdir -p "$STAGE"
 cp <证据目录>/collected/50/out/top_genesys2_50mhz.bit "$STAGE"/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m22-infra-001: build libfesvr.a from the patched tree produced by apply.sh.
+# Build libfesvr.a from the patched tree produced by apply.sh.
 #
 # Only the fesvr host library is compiled (never the RISC-V core).  Sources are
 # listed by the upstream fesvr/fesvr.mk.in (single source of truth); config.h
@@ -37,7 +37,7 @@ command -v ar >/dev/null || die "'ar' not found in PATH"
 # ---- config.h -------------------------------------------------------------
 # Upstream gets these from configure.  Probe the three host facts fesvr uses
 # (128-bit integers, struct statx, statx.stx_mnt_id) instead of guessing.
-probe_root=${TMPDIR:-/tmp/opencode/m22-infra-001}
+probe_root="$BUILD_DIR/probe"
 mkdir -p "$probe_root"
 probe_dir=$(mktemp -d "$probe_root/fesvr-probe.XXXXXX")
 trap 'rm -rf "$probe_dir"' EXIT

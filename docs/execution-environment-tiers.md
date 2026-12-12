@@ -2,7 +2,7 @@
 
 > **状态**：**草案（Draft）**——**仅供讨论，不作判据真源**（定稿后再议是否升为正式册、是否纳入只读锁）。**内容为 M7 快照**；M14 引入 Linux 后需复审 L2（semihosting 现状）与 L3（无内核现状）。
 > **目的**：承载"**这一类问题**"——即 **C 库 / 系统调用接口 / 资源管理（内核行为）/ 平台** 四层之间的分工与落地选择；典型问句如"**syscall 由谁执行**"、"动态链接在哪一层"、"什么时候需要内核或 proxy kernel"。
-> **关系（不重复正文，只放指针）**：`spec/Kaiwu`（qemu 测试机 `kaiwu-tiny` / `kaiwu-vast` 的具体运行环境与 semihosting **正文**）、`.tao/contracts/contract-semihosting.md`、`spec/DADAO-12/13`（SEE/HEE 语义）、`ADR-0020`（SEE/semihosting 决策）、`ADR-0004`（测试机地址图）、`INTEG-033k §排除项`（M7 排除项）。
+> **关系（不重复正文，只放指针）**：`spec/Kaiwu`（qemu 测试机 `kaiwu-tiny` / `kaiwu-vast` 的具体运行环境与 semihosting **正文**）、`.tao/contracts/contract-semihosting.md`、`spec/DADAO-12/13`（SEE/HEE 语义）、`ADR-0020`（SEE/semihosting 决策）、`ADR-0004`（测试机地址图）、` §排除项`（M7 排除项）。
 
 ## 1. 分层（自上而下）
 
@@ -44,7 +44,7 @@
 
 | 能力项 | `qemu`（**现状**） | `gem5` | `verilator` | `fpga` |
 |---|---|---|---|---|
-| ① 加载 ELF / `-bios` | ✓ ELF 直载 + `-bios` bootrom（`ADR-0009`；`QEMU-052t`） | 待定（依据待补） | 待定（依据待补） | 待定（依据待补） |
+| ① 加载 ELF / `-bios` | ✓ ELF 直载 + `-bios` bootrom（`ADR-0009`） | 待定（依据待补） | 待定（依据待补） | 待定（依据待补） |
 | ② **semihosting responder** | ✓ 25 服务（`contract-semihosting`；`Kaiwu「semihosting」`） | 待定 | 待定 | 待定 |
 | ③ 内存映射可控（RAM/ROM） | ✓ RAM `0xFC00_0000_0000`（16 MiB）+ ROM 64 KiB（`Kaiwu「内存映射与复位」`） | 待定 | 待定 | 待定 |
 | ④ 异常/中断注入 | 部分：机器 fault 退出码三段式（guest pass/fail、其它 cfx、monitor）可用，见 `spec/Kaiwu「退出码（测试机约定）」`；**外部中断注入未定义**（待核） | 待定 | 待定 | 待定 |
@@ -96,4 +96,4 @@
 - 2026-10-12：**#6 裁定**（用户原话「**不立 ADR，只写在册里**」）⇒「层间约束」末新增「各层后置顺序」条，「未决问题」#6 标已裁定。**框架类 6 项讨论收敛**（#1 暂缓、#2–#6 已定）。
 - 2026-10-12：新增 **「平台 × 能力矩阵」**（用户裁定「入库 + 先填 qemu 列」）⇒ `qemu` 列填现状（逐格带依据），`gem5`/`verilator`/`fpga` 标 `待定（依据待补）`。
 - 2026-10-12：新增 **「测试与基准 × 平台 × 功能点」**（用户 2026-10-12 指令：把 **Embench / `ansibench` / LLVM lit / picolibc test** 等列入，分析"能在哪个平台测、能测哪些功能点"）；`ansibench` = `nfinit/ansibench`（纯 ANSI C、~359 KB、**上游未声明许可** ⇒ 接入待定）。
-- 2026-10-13：新增 **「套件接入要点（Embench-IoT → DADAO）」**（`INFRA-070t`：`embench-analysis.md` 收敛，提炼 5 条接入判据；原文并入 `.tao/archive/M7/m7-retrospective.md` 附录 B）。
+- 2026-10-13：新增 **「套件接入要点（Embench-IoT → DADAO）」**（`embench-analysis.md` 收敛，提炼 5 条接入判据；原文并入 `.tao/archive/M7/m7-retrospective.md` 附录 B）。

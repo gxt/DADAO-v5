@@ -1,9 +1,9 @@
 # IDL 与 UDB 的差异盘点（结论索引）
 
-> **性质**：`m15-idl-020 IDL 差异盘点` 的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。逐条原文（两侧引用 + 分类 + 优先级）在本任务书「盘点结论」段（`.tao/tasks/idl/m15-idl-020-IDL差异盘点.md`）。
+> **性质**：IDL 差异盘点 的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。逐条原文（两侧引用 + 分类 + 优先级）在本任务书「盘点结论」段。
 > **对照物**：`riscv-unified-db`（UDB，`manifests/reference-snapshots.toml` 锁 tarball 快照）的 ISA Description Language 与 `spec/std/isa/isa/*.idl`；另以三执行机（QEMU / gem5 / RTL）交叉核对「实现是否忠实于 IDL」。
 > **规模**：263 条 operation 逐条判定 —— **一致 100 / 偏离 68 / 特有 95**；`idl/lib/fp.idl` DADAO 108 函数 vs UDB 60（移植 49、未移植 11、新增 59）。
-> **整改权**：由用户逐项决定；D1/D2 已立 `m15-idl-021`，D3 已按平台拆三件（`m15-qemu-002`/`m15-gem5-002`/`m16-chipyard-014`）。
+> **整改权**：由用户逐项决定；D1/D2 已立任务，D3 已按平台拆三件。
 
 **口径**（全部现场派生；断言脚本 `run.sh`、逐条映射 `mapping.tsv` 在运行期证据目录）
 - operation：263（IDL `^# id:` 条数 = `contracts/opcodes.yaml` 的 `^- id:` 条数；两集合相等由脚本断言，不按 IDL 自证）
@@ -45,8 +45,8 @@
 - 7 个一致：`cmp.ut`、`rev.t`、`ctlz`、`ftmin`、`ldm.o`、`ftsclb`、`div.sb`（jump 的 RTL/gem5 目标计算亦一致）。
 - 补查发现 3 项分歧（按家族看边界/异常路径；D1/D2 = **IDL 缺陷**，D3 = **实现偏离 IDL**）：
   - **D1**（P1，**应改 IDL**）：`jump`/`br.*` 的 rb0 写回宽度。IDL `jump()` 只写 `target[47:0]`（并称 IP 高 16 位恒 0）；QEMU/RTL/gem5 与 spec 散文（SimRISC-06 §1/§2、ADR-0012 D8.3/D8.4）均写**完整 64 位**、取低 48 位取指。修 `jump`/`ip()` 模型 + 15 条控制流与 `aip.si` 注释。
-  - **D2**（P1，**应改 IDL**）：8 条 rf 访存（`ld`/`st`/`ldm`/`stm` × `.t`/`.o` 的 `_rf` 形式）缺 MALIGN 判定。`SimRISC-01 §4` 正文要求 `.t` 4 字节、`.o` 8 字节对齐；附录 B `excp_malign` 现 32 条、**含全部 8 条 rf 形式**，`contracts/opcodes.yaml` 对应 `legality: [aligned(4/8)]` + `rule_refs: [excp_malign]`（用户 2026-11-19 裁定，master `af7ffb09`；`m15-idl-001` R2）；三执行机亦判 MALIGN（QEMU `MO_ALIGN_4/8`、gem5 width>1、RTL `memAlignFail`）。IDL 的「附录 B 未列本族」注释前提已过期 ⇒ 补 `is_naturally_aligned` + `Malign` 并订正注释（注释订正同属本条）。
-  - **D3**（P1，**应改执行机**）：窄 `lr`（`.t/.w/.b`×3 序，9 条）只写低 W 位、高位保持。IDL 按用户 2026-11-19 裁定（`m15-idl-012` R2）切片写；QEMU/gem5/RTL 仍整 64 位零扩展（QEMU 注释仍引 `LLVM-121t` 旧口径）。`MEMORY.md`「窄读不改高位」已登记实现侧待修。
+  - **D2**（P1，**应改 IDL**）：8 条 rf 访存（`ld`/`st`/`ldm`/`stm` × `.t`/`.o` 的 `_rf` 形式）缺 MALIGN 判定。`SimRISC-01 §4` 正文要求 `.t` 4 字节、`.o` 8 字节对齐；附录 B `excp_malign` 现 32 条、**含全部 8 条 rf 形式**，`contracts/opcodes.yaml` 对应 `legality: [aligned(4/8)]` + `rule_refs: [excp_malign]`（用户 2026-11-19 裁定，master `af7ffb09`）；三执行机亦判 MALIGN（QEMU `MO_ALIGN_4/8`、gem5 width>1、RTL `memAlignFail`）。IDL 的「附录 B 未列本族」注释前提已过期 ⇒ 补 `is_naturally_aligned` + `Malign` 并订正注释（注释订正同属本条）。
+  - **D3**（P1，**应改执行机**）：窄 `lr`（`.t/.w/.b`×3 序，9 条）只写低 W 位、高位保持。IDL 按用户 2026-11-19 裁定切片写；QEMU/gem5/RTL 仍整 64 位零扩展（QEMU 注释仍引旧口径）。`MEMORY.md`「窄读不改高位」已登记实现侧待修。
 
 **4. 抽查原文（IDL ↔ UDB，5 对）**
 - `SimRISC-08.idl:49` `cmp.ut`：`if (a < b) rd[rdHB] = {64{1'b1}}` ↔ `inst/I/sltu.yaml:36` `X[xd] = (X[xs1] < X[xs2]) ? 1 : 0;`（0/1 → −1/0/+1）
@@ -58,6 +58,6 @@
 
 **5. 待办**
 - **P1**：立任务修 IDL 缺陷 D1（`jump` 写 64 位、`ip()` 读 64 位），同步 `idl/README` §2/§4.3 与相关注释；本任务只读、未改 `.idl`。
-- **P1**：立任务修 IDL 缺陷 D2（8 条 rf 访存补 `is_naturally_aligned` + `Malign`，按 `.t`=4/`.o`=8 字节；订正「附录 B 未列本族」过期注释）；依据已由 `af7ffb09`/`m15-idl-001` R2 落定，**无需再裁定**。
-- **P1**：三执行机窄 `lr` 按 `m15-idl-012` R2 改切片写（D3；已登记，另立执行机任务）。
+- **P1**：立任务修 IDL 缺陷 D2（8 条 rf 访存补 `is_naturally_aligned` + `Malign`，按 `.t`=4/`.o`=8 字节；订正「附录 B 未列本族」过期注释）；依据已由 `af7ffb09` 落定，**无需再裁定**。
+- **P1**：三执行机窄 `lr` 按 R2 改切片写（D3；已登记，另立执行机任务）。
 - **P2**：非一致项共 163（P1 45 / P2 118：偏离项的形态差 + 特有项的差异说明），已在 `mapping.tsv` 逐条给出 UDB 符号与依据；需要生成对照表时可直接消费，本任务不落地。

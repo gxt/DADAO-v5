@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_exec_parity.py — `tests/inst` 载体的「最终架构状态/退出码」差分判据。
 
-判据（`m17-idl-003` 验收 1）：
+判据：
 
   1. 用 `idl/tools/idl_qemu_state.py` 取 QEMU 的**入口态**（ELF `e_entry`
      执行前）与**末态**（收尾 semihosting trap 执行前）；
@@ -53,7 +53,7 @@ def load_cases(path):
     if not isinstance(cases, list) or not cases:
         raise SystemExit("check_exec_parity: %s: no [[case]] entries" % path)
     for c in cases:
-        # m17-idl-005 起清单是「镜像 → 类别」：`image` 是主键，`id` 由 stem 派生
+        #  起清单是「镜像 → 类别」：`image` 是主键，`id` 由 stem 派生
         # （旧清单只有 `id`，保留兼容）。
         if "image" in c:
             c.setdefault("id", Path(c["image"]).stem)

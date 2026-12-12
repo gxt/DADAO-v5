@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""idl_check_trace.py — 逐指令 trace 与 QEMU 的按 PC 对齐比对（`m17-idl-004`）。
+"""idl_check_trace.py — 逐指令 trace 与 QEMU 的按 PC 对齐比对。
 
 对每个用例（`idl/data/idl_exec_cases.toml` 的 `tests/inst` 载体）：
 

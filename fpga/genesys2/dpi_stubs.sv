@@ -1,5 +1,5 @@
 // Board-build synthesis stubs for the two DPI-only simulation bridges.
-// (Originally introduced by m21-chipyard-005; kept here so the FPGA payload is
+// (Originally introduced for the FPGA payload; kept here so the FPGA payload is
 // self-contained.)
 //
 // chipyard's WumingTile instantiates WumingLoadMem (host-side +loadmem ELF
@@ -10,7 +10,7 @@
 // pin-compatible, purely combinational stubs for the black boxes only; the
 // wrappers themselves are synthesized unchanged.
 //
-// `m20-chipyard-004` replaced the old MEM_BASE/BOOTROM/HMON parameter set with
+// This replaced the old MEM_BASE/BOOTROM/HMON parameter set with
 // the flattened window table (`N_LOAD` + 4 x {BASE,SIZE,ENTRY}, `N_RO` + 8 x
 // {BASE,SIZE}, PA pair); the stub must carry exactly the parameter names the
 // generated `WumingLoadMem.sv` overrides, or `synth_design` aborts.
@@ -22,7 +22,7 @@
 // longer enters the core's sSemi state on the board: the semihosting `trap`
 // goes through the cfx_hmon vector and the firmware forwards it over
 // tohost/fromhost (spec/Kaiwu-测试机运行环境.md section 6.4), answered by the
-// TSI host.  The simulation-only mailbox responder (m19-chipyard-030) is stubbed
+// TSI host.  The simulation-only mailbox responder is stubbed
 // here and never sees a request, so there is no DPI drain to wait for.
 // LoadMem stub: no TileLink request, done=1 at once, simulation-only.
 

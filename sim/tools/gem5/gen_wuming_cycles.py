@@ -1011,7 +1011,7 @@ def emit_yaml(table, classes, doc_sha, rows, block, mem) -> str:
                    f"n: {s['n']}, width: {s['width']}, beats: {s['beats']}, "
                    f"figure: {s['figure']}}}")
     out += [
-        "# memory_system: DADAO timing 配置的访存参数（m16-gem5-006）。",
+        "# memory_system: DADAO timing 配置的访存参数。",
         "# bus_round_trip = §2 C 类往返范围；sram_round_trip = §5「SRAM 往返 ≈N 拍」；",
         "# fetch_beats = §1 R5。mem_latency = sram_round_trip；",
         "# xbar_latency = max(0, bus_lo - sram)：C 类是指令级往返（含 EXEC/写回），"
@@ -1400,7 +1400,7 @@ def render_layer_block(table, classes, block, rows) -> str:
         "### 分层总览（机器生成，勿手改）",
         "",
         f"- 源表：`contracts/opcodes.yaml` **{len(table)} 条 id**；`wuming` 层 = 原表"
-        "（`m16-gem5-006/012/018` 基线，开关默认 off 不变）。",
+        "（基线，开关默认 off 不变）。",
         f"- `minor` 层：访存类 **{'/'.join(sorted(memory))}** 表值 = **0**"
         f"（{minor_counts} 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。",
         "- `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用"

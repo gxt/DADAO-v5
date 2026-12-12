@@ -1,5 +1,5 @@
 #!/bin/bash
-# Genesys2 TSI-over-UART bring-up checks (m19-fpga-004).
+# Genesys2 TSI-over-UART bring-up checks.
 #
 # This script talks to a **programmed board**.  It must be run by the user
 # with the board attached: program out/top_genesys2_50mhz.bit, connect the

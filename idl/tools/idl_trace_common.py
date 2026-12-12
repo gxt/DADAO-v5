@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""idl_trace_common.py — 逐指令 trace 的公共口径（`m17-idl-004`）。
+"""idl_trace_common.py — 逐指令 trace 的公共口径。
 
 只放「格式与比较口径」，不放任何模型语义：
 

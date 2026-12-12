@@ -5,7 +5,7 @@
 schema: 1
 generated_by: tools/gem5/gen_wuming_cycles.py
 source_doc: docs/core-wuming-cycle-model.md
-source_doc_sha256: 'cc46b768b0473a71eb243bea49c3972a871bed810552d99a782c27165cabab43'
+source_doc_sha256: 'f8523e7588b360ea25197e6f7c8ece8990d443464edbded0c84a9469590bedbb'
 instruction_count: 263
 static_rows: 206
 dynamic_rows: 57
@@ -19,7 +19,7 @@ block_model:
   samples:
   - {line: 55, mnemonic: 'ldm.ub', n: 8, width: 1, beats: 1, figure: 13}
   - {line: 55, mnemonic: 'ldm.o', n: 8, width: 8, beats: 8, figure: 48}
-# memory_system: DADAO timing 配置的访存参数（m16-gem5-006）。
+# memory_system: DADAO timing 配置的访存参数。
 # bus_round_trip = §2 C 类往返范围；sram_round_trip = §5「SRAM 往返 ≈N 拍」；
 # fetch_beats = §1 R5。mem_latency = sram_round_trip；
 # xbar_latency = max(0, bus_lo - sram)：C 类是指令级往返（含 EXEC/写回），其下界减去 SRAM 往返即互连余量（文档未单列互连项）。

@@ -23,7 +23,7 @@
 - 目录名时间戳 = **UTC**，格式 `YYYYMMDDTHHMMSSZ`；档 = `static` / `dynamic` / `both` 轮次中的单档。
 - `meta.json` **必须**含：`command`（非空）、`started_utc`、`finished_utc`、`toolchain`；`toolchain` 的 `clang` / `qemu` / `libc` **必须**各带**非空** `sha256`（或 `md5`），`lld` 与 `libc.a` / `libc.so` 两味一并记录。
 - **禁止**两次跑写同一目录。同秒碰撞由驱动等待到下一秒，**不得**复用目录或改目录名形状。
-- 运行期失败现场与结果同目录：qemu RSS 超限时写 `<TASK-ID>-rss-limit.smaps.txt`（`smaps_rollup` 全文 + `status` 的 `VmRSS`/`RssAnon` 等摘要；`m20-infra-039`）。
+- 运行期失败现场与结果同目录：qemu RSS 超限时写 `<TASK-ID>-rss-limit.smaps.txt`（`smaps_rollup` 全文 + `status` 的 `VmRSS`/`RssAnon` 等摘要）。
 - 默认 `--work-dir` = `manifests/install-dirs.lock.toml` 的 `test_artifacts_dir`（当前 `.dadao/tests`）下的套件子目录；`--json-out` 相对路径按**调用者 CWD** 解析。
 
 ### 1.2 权威跑
@@ -40,7 +40,7 @@
 
 ### 1.3 驱动约束
 
-三个 user-mode 驱动（`tests/ee-user/run_{libc_test_user_suite,llvm_ts_user,embench_user_suite}.py`；`m15-testcases-012` 迁入，`tools/testcases/run_*.py` 为薄 wrapper、命令行等价）：
+三个 user-mode 驱动（`tests/ee-user/run_{libc_test_user_suite,llvm_ts_user,embench_user_suite}.py`；迁入，`tools/testcases/run_*.py` 为薄 wrapper、命令行等价）：
 
 - `--json-out` **运行路径必填**：发现模式（`--list-cases`）可解析但不需要它（返回枚举后 `rc=0`）；真正的运行路径上未给 ⇒ **写 stderr 后非 0 退出**（驱动内显式守卫 `if not args.json_out:`），argparse 层可用 `required=True` 或 `required=False` + 该守卫两种等价形态。**不得**存在 `DEFAULT_LOG_DIR` 一类的固定默认回落。
 - `--report-out` 缺省 = 与 `--json-out` **同目录、同名换 `.log`**；不得回落到固定目录。
@@ -51,7 +51,7 @@
 
 `.work/log/<模块>/<任务号>-<用途>.log`
 
-- `<任务号>` = `INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG` + `-` + 三位数字 + 可选小写后缀（如 `INFRA-093t`）。
+- `<任务号>` = `INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG` + `-` + 三位数字 + 可选小写后缀。
 - **禁止**无任务前缀的文件名。
 - 门控自身日志统一 `check-<name>.log`（连字符），**禁** `check_<name>.log`。
 - 后缀允许 `.log` / `.json` / `.txt`。
@@ -64,7 +64,7 @@
 
 搬迁**拆两步**：
 
-1. 本册（`INFRA-093t`）只落**驱动 / 门控 / 文档**；
+1. 本册只落**驱动 / 门控 / 文档**；
 2. `.work/log/testcases/` 的实际搬迁**另起一笔**，且**必须等当前动态跑结束**。
 
 本册**不得**移动 / 删除 / 改写 `.work/log/**` 任何存量文件。
@@ -94,7 +94,7 @@
 - 目的：中途可观测、可调度（空闲节点能接新活）、中断后可续跑（已完成集合去重）。
 - 汇总 JSON 仍是权威结果；`progress.jsonl` 是**过程证据**，两者同目录、同期清理（「任务收尾清理」）。
 
-### 1.10 长仿真心跳 JSONL（`m20-infra-037`，用户 2026-11-29 裁定 A+C）
+### 1.10 长仿真心跳 JSONL（用户 2026-11-29 裁定 A+C）
 
 **只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`kernel/tools/linux/suite/run_suite.py`、`kernel/tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tools/testcases/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tests/arch/run_arch.py`、`tests/ee-tiny/run_inst_tiny.py`。
 
@@ -135,7 +135,7 @@
 
 - **存量豁免**：落地时在 `.work/log/` 写 `.run-artifacts-epoch`（内容 = 创建时刻 UTC）。`mtime <= epoch` 的文件豁免；落地时另写 `.run-artifacts-baseline`（当时全部相对路径的快照），快照内路径一律豁免（防止**正在被改写**的旧文件因 mtime 变新而误判）。标记不存在 ⇒ **SKIP**。
 - 新增文件**必须**是 `check-<name>.log` 或 `<任务号>-<用途>.(log|json|txt)`；其余 ⇒ **FAIL**。
-- 过渡豁免**已删除**（`ISS-282 ③`）：`llvm-ts-user-*` 旧固定名已于 `TESTCASES-062t` 搬入 `.work/tests/archive/ISS-282/`（26 件、逐字节不变、只移不删），门控的 `INFLIGHT_LEGACY` 与 `--legacy-status` 子命令随之移除；此后该形状的新文件按普通命名规则判定。
+- 过渡豁免**已删除**（`ISS-282 ③`）：`llvm-ts-user-*` 旧固定名已搬入 `.work/tests/archive/ISS-282/`（26 件、逐字节不变、只移不删），门控的 `INFLIGHT_LEGACY` 与 `--legacy-status` 子命令随之移除；此后该形状的新文件按普通命名规则判定。
 - 不得把豁免写成「只查某个目录」。
 
 ### 退出码

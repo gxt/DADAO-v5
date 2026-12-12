@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""idl_qemu_trace.py — 从 QEMU 观测面派生逐指令 trace（`m17-idl-004`）。
+"""idl_qemu_trace.py — 从 QEMU 观测面派生逐指令 trace。
 
 口径（与 `idl/tools/idl_qemu_state.py` 同一组 QEMU 参数）：
 
@@ -17,7 +17,7 @@
 指令字/助记符从**同一份镜像**读取（ELF PT_LOAD 段 + BootROM 的 hmon 段），用
 `contracts/opcodes.yaml` 的编码表译码；不使用 QEMU 反汇编、不解释语义。
 
-`-d cpu` 不提供内存观测，因此 trace 不含内存写回（`m20-gem5-001` 的两个模型各自
+`-d cpu` 不提供内存观测，因此 trace 不含内存写回（两个模型各自
 可观测内存时再扩展；字段口径见 `idl/docs/trace-format.md`）。
 """
 from __future__ import annotations

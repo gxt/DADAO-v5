@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m22-infra-001: materialise the fesvr patch tree from the *locked* upstream
+# Materialise the fesvr patch tree from the *locked* upstream
 # source (no upstream source is stored in this repository).
 #
 #   source : <chipyard>/toolchains/riscv-tools/riscv-isa-sim   (upstream.lock ->

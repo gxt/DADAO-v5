@@ -38,7 +38,7 @@ sha256 = "523f0979b4dfa61b78420ecd3eaef194b81584bb6f3a42d0677263e9523d2edc"
 
 [files."SimRISC-07.idl"]
 owner = "idl"
-sha256 = "9859328268cd22f3b586931c0895a8a5c2be6dabe980791105726c7acdd4dfd0"
+sha256 = "5822a4c4ce67f901c2980798c4621b636cded8ed920efe3a4a437b4983d953f6"
 
 [files."SimRISC-08.idl"]
 owner = "idl"

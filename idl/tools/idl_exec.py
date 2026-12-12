@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""idl_exec.py — SimRISC 执行器核心（`m17-idl-003`）。
+"""idl_exec.py — SimRISC 执行器核心。
 
-范围（与 `m17-idl-004` 的逐指令 trace 分开）：
+范围（与逐指令 trace 分开）：
 
   * 四寄存器组状态 `rd`/`rb`/`rf`/`ra`、48 位 CPU 地址、大端存储模型；
   * ELF 加载：机器几何/运行布局取 `tools/testcases/lib/machine_profile.py`
@@ -42,7 +42,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True       # idl/ 由 check-manifests-guard 做目录断言
 from idl_paths import REPO as REPO_ROOT
-import idl_fp as _fp                 # FP 独立参考模型（`m17-idl-013` 的 07 册封装）
+import idl_fp as _fp                 # FP 独立参考模型（07 册封装）
 
 OPCODES = REPO_ROOT / "contracts" / "opcodes.yaml"
 
@@ -1149,7 +1149,7 @@ class Machine:
     def step(self, pc_log=None):
         """执行一条指令（含异常进入）；返回 False = 已停机。
 
-        执行观察面（`m17-idl-004` 的逐指令 trace 消费方）：每步结束后
+        执行观察面（逐指令 trace 消费方）：每步结束后
         `self.last_step` = `{pc, word, id, exc, fetch_fault}`——`word`/`id` 为
         `None` 表示没取到指令（取指异常），`exc` 为本步触发的异常三元组或
         `None`。`self.semihost_service` 记录本步执行的 semihosting 服务号。
@@ -1178,7 +1178,7 @@ class Machine:
             obs["id"] = insn.id
             fn = SEMANTICS.get(insn.id)
             if fn is None:
-                raise ExecError("operation %s 未实现（m17-idl-003 范围）"
+                raise ExecError("operation %s 未实现（不在执行器范围）"
                                 % (insn.id,))
             fn(self, insn)
             if not self.jumped and not self.halted:
@@ -1236,7 +1236,7 @@ class Machine:
         入口态给的是**逻辑** RA 视图（`ra0` + `ra1..ra63`）⇒ 基准归 0 后按映射
         落到物理槽（环形布局相对基准等价，入口基准本身不影响后续语义）。
 
-        `cfx_regs[cfxha]`（`m17-idl-025`）seed 该 cfx 的 `cg7 rc0–rc6` 与
+        `cfx_regs[cfxha]` seed 该 cfx 的 `cg7 rc0–rc6` 与
         `cg15 rc2`（async_mask）：启动链已执行过的 trap/escape 等计数必须在
         IDL 初态里可见，否则 trace 从 0 起会与 QEMU 入口观测不一致。**只做初态
         seed**；运行期继续由执行器语义自行累加，比较器不读 QEMU 值。
@@ -1491,7 +1491,7 @@ def _op_ctlz(m, insn):
     m.set("rd", dst, n)
 
 
-# --- 04-arith-logic-octa（SimRISC-04 §1/§2；m17-idl-007） -----------------
+# --- 04-arith-logic-octa（SimRISC-04 §1/§2） -----------------
 # 说明：本节各 operation 的语义逐条取自 `idl/SimRISC-04.idl` 对应 `# id:` 段；
 # 双目的 rrrr 形式（rdHA/rdHB = 结果高/低 64 位）**同一寄存器（含同时为 rd0）⇒ ILLI**。
 def _dual_dst(insn):
@@ -1776,7 +1776,7 @@ def _op_ctpop(m, insn):
     m.set("rd", dst, bin(src).count("1"))
 
 
-# --- 08/09/10 窄位宽 ALU（SimRISC-08/09/10；m17-idl-008） ------------------
+# --- 08/09/10 窄位宽 ALU（SimRISC-08/09/10） ------------------
 # 语义逐条取自 `idl/SimRISC-08.idl`/`09`/`10` 对应 `# id:` 段；宽度以 `Bits<N>`
 # 声明与 `contracts/opcodes.yaml` 字段位域为准（宽度见语言规范册 §1.1；正文已明示「结果宽 =
 # 操作数最大宽、高半丢弃」的按正文执行，不按 UDB/RISC-V 补全）。
@@ -2009,7 +2009,7 @@ _sem_params(("rev.b_orri_rd",), _narrow_rev, block=8, legal=(1, 2, 4))
 @sem("ext.uo_orri_rd")
 def _op_ext_uo_orri(m, insn):
     # SimRISC-04 §2：复制源 [immu6:0]、其余位零扩展（immu6 = 63 ⇒ 写满 64 位）。
-    # 跨册依赖（04 册正文语义归 `m17-idl-007`，此处只补 006 载体必需的这一条）：
+    # 跨册依赖（04 册正文语义在本册，此处只补 006 载体必需的这一条）：
     # 01 册 `ld.t`/`ldm.t` 的载体重用 `ext.uo rd, rd, 31` 读回低 32 位
     # （tests/inst/01-load-store/ld.t_rrii_rf.S 的 TEST_LD_RF_LO32）；
     # 不补这条，01 册这 2 个镜像无法进主清单。
@@ -2473,7 +2473,7 @@ def _op_ret(m, insn):
 
 
 # --- 07（本任务只用骨架里的 rf 搬移语义，不做浮点运算） -------------------
-# ftsclb 等浮点 operation 不在 m17-idl-003 范围；遇到时显式失败（不静默）。
+# ftsclb 等浮点 operation 不在当前范围；遇到时显式失败（不静默）。
 
 
 # --- 11-cfx --------------------------------------------------------------
@@ -2672,7 +2672,7 @@ def new_machine(profile_name="tiny", bootrom=None, elf=None):
 def _install_bootrom(mem, image_path, profile):
     """按 spec/Kaiwu §6.1/§6.2 把 flat 段 BootROM 镜像装入。
 
-    m22-testcases-001: 镜像不含段表。 直接以 ELF 入口启动（inst/单位测试）时，
+    镜像不含段表。 直接以 ELF 入口启动（inst/单位测试）时，
     IDL 模型按构建器写的 `<image>.layout.json` 预装 hmon 段，等价于平台的
     开机固件已把 hmon 复制到位；从复位向量启动的会话（re-arm/handshake）
     由 power 自己按构建期常量复制，不受影响。
@@ -2708,7 +2708,7 @@ def load_elf(machine, elf_path):
     return elf
 
 
-# --- 07-floating-point：SimRISC-07（m17-idl-013） ---------------------------
+# --- 07-floating-point：SimRISC-07 ---------------------------
 # 语义逐条取自 `idl/SimRISC-07.idl` 的 operation 正文；**值 + `rf0[4:0]` 标志**由
 # 独立 spec-exact 参考模型 `idl/tools/idl_fp.py` 给出（精确值一次舍入 + IEEE
 # 754-2019 §7.4/§7.5 的 OF/UF/NX 判据），本层只做薄封装：

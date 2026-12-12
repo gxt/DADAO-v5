@@ -625,7 +625,7 @@ sha256 = "7ee579d15012c0d46cffe8f737eaad59f8a0d62f48fce0dc07f01d9889ea0d28"
 id = "ftsclb_orrr_rf"
 book = "SimRISC-07.idl"
 impl = "_fp_sclb"
-sha256 = "cd7a8d713b5f005f516632686c17e3063efc420f3cdd010a95cbbc25294546e7"
+sha256 = "5e00697f5e49b55cc0ff2b66eb7ebd85934eb7f565f111a58b8aa0b30cc7367c"
 
 [[op]]
 id = "ftscmp_orrr_rf"
@@ -1583,4 +1583,4 @@ sha256 = "dd30e11c5561804f2a9271bf69c3a614b6b86208eff25bf62164a8d452fd4801"
 
 [[lib]]
 file = "lib/fp.idl"
-sha256 = "b0a0a717c09edb7fb03b99dcb235c8bac19ace9c8266fbfb62e8cc0ab066ef0d"
+sha256 = "7d4f1d6c57373ba85621ae02b7b362043ea54e87e2f0fd4a3ebb4bd1bd4a2881"

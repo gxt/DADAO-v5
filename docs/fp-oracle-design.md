@@ -1,6 +1,6 @@
 # FP 独立 oracle 设计方案（原生浮点）
 
-> **状态**：设计文档（`SPEC-087t` 交付物 10）。
+> **状态**：设计文档（交付物 10）。
 > **范围**：**只出方案，不写实现、不产任何期望值**。
 > **铁律**：FP 测试期望值**不得**由 LLVM / QEMU 生成或校准，**必须独立派生自 `spec/`**（同 `tests/inst/README.md` 的独立 oracle 原则）。
 
@@ -78,11 +78,11 @@ idl/tools/idl_fp.py
 - 风险：f64 + 四舍入模式 + 子正规 + UF/NX 的精确判定；`ftrem` 与 `ftsclb` 的边界；NaN payload 逐位传播；`immu6` 块形式的逐对/先读后写顺序；整数宽度（32/64、有/无符号）与饱和边界。
 - 建议分期（先窄后宽）：**先 f32、先 RNE、先 arith**，再扩模式与 f64，最后补转换/比较/分类/符号/root 与块形式。
 - 建议的后续任务（**本任务只登记，不创建**）：
-  - `GOLDEN-001t`：oracle 骨架（`idl/tools/idl_fp.py` 接口 + `FCSRState` + 分派 + 自证 harness；无期望值）。
-  - `GOLDEN-002t`：f32 arith + RNE + 标志（自证）。
-  - `GOLDEN-003t`：四舍入模式 + f64。
-  - `GOLDEN-004t`：转换/比较/分类/符号/root + 块形式。
-  - `TESTCASES-0xxt`：FP 覆盖矩阵 + 向量（由 `GOLDEN-*` 独立产出期望值，反哺 LLVM/QEMU 差分）。
+  - oracle 骨架（`idl/tools/idl_fp.py` 接口 + `FCSRState` + 分派 + 自证 harness；无期望值）。
+  - f32 arith + RNE + 标志（自证）。
+  - 四舍入模式 + f64。
+  - 转换/比较/分类/符号/root + 块形式。
+  - FP 覆盖矩阵任务：FP 覆盖矩阵 + 向量（由 `GOLDEN-*` 独立产出期望值，反哺 LLVM/QEMU 差分）。
 
 ## 8. 边界
 

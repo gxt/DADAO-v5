@@ -84,13 +84,13 @@ case "$FREQ" in
 esac
 # Placement default is AltSpreadLogic_high: the plain Default placer leaves
 # 262 node overlaps at 100 MHz and route_design aborts, and at 50 MHz it is
-# also the best measured directive (m19-fpga-003).  100 MHz is reported as a
+# also the best measured directive.  100 MHz is reported as a
 # non-closing extra data point; it still needs the same place directive.
 : "${PLACE_DIR:=AltSpreadLogic_high}"
 : "${ROUTE_DIR:=Explore}"
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-STAGE_ROOT="$ROOT/.work/fpga/m19-fpga-002"
+STAGE_ROOT="$ROOT/.work/fpga/genesys2"
 mkdir -p "$STAGE_ROOT"
 STAGE=$(mktemp -d "$STAGE_ROOT/stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
@@ -183,7 +183,7 @@ ssh "$NODE" "cd $REMOTE && ./$FLOW_SCRIPT $FREQ $THREADS '$SYNTH_DIR' '$PLACE_DI
 RC=$?
 set -e
 
-OUT_DIR=${OUT_DIR:-$ROOT/.work/fpga/m19-fpga-002/$PAYLOAD_ID/$FREQ}
+OUT_DIR=${OUT_DIR:-$ROOT/.work/fpga/genesys2/$PAYLOAD_ID/$FREQ}
 mkdir -p "$OUT_DIR"
 ssh "$NODE" "cd $REMOTE && tar -cf - out logs" | tar -C "$OUT_DIR" -xf -
 

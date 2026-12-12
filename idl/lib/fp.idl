@@ -5,7 +5,7 @@
 # 版权：RISC-V Unified Database（BSD-3-Clause-Clear）；`softfloat_*` 系列源自
 # berkeley-softfloat-3（BSD-3-Clause，John R. Hauser）。
 #
-# DADAO 适配（逐条对应任务 m15-idl-015 的三条实测事实，**不照抄 UDB**）：
+# DADAO 适配（逐条对应三条实测事实，**不照抄 UDB**）：
 #   1. 异常标志写 **rf0[4:0]**（sticky）、舍入模式读 **rf0[33:32]**（SimRISC-00 §2.3.1）
 #      ——不是 UDB 的 `CSR[fcsr]`/`CSR[frm]`；
 #   2. **无 NaN-boxing**：删除 `nan_box`/`check_f_ok` 与高半 `0xffffffff` 检查——DADAO 的
@@ -1863,7 +1863,7 @@ function ft_sqrt {
 
     # 规格化：sigS ∈ [2^23, 2^24)，value = sigS × 2^(expS − 150)
     # 局部变量一律小写开头：IDL 里首字母大写是**常量**（`doc/idl.adoc` §Constants）⇒
-    # `S`/`E` 之类会报 `Cannot assign to a const`（m15-idl-017 修）
+    # `S`/`E` 之类会报 `Cannot assign to a const`（已修）
     Bits<32> sigS = 0;
     Bits<16> expS = 0;
     if (expA == 0) {
@@ -1997,7 +1997,7 @@ function round_ft_to_integral {
     }
     # |x| ≥ 2^23 ⇒ 该 f32 值已是整数（ULP = 1），必须原样返回
     # 比较两侧同宽（`expF32UI` 是 `Bits<8>`）：与 `16'd` 无符号常量比（`16'sd150` 是
-    # 有符号常量、与无符号 8 位不可比，m15-idl-017 修；同 `round_fo_to_integral` 的写法）
+    # 有符号常量、与无符号 8 位不可比，已修；同 `round_fo_to_integral` 的写法）
     if (expF32UI(a) >= 16'd150) {
       return a;
     }
@@ -2014,7 +2014,7 @@ function round_ft_to_integral {
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# fo（binary64）族 —— 批 1：位操作底座 + 格式转换 + 分类谓词（m15-idl-016 批 1）
+# fo（binary64）族 —— 批 1：位操作底座 + 格式转换 + 分类谓词（批 1）
 #
 # UDB `spec/std/isa/isa/fp.idl` **只有 f32**（实测 `grep -cE "f64|F64"` = 0，D 扩展未建模）
 # ⇒ 本节按 IEEE 754-2019 binary64 自写，命名与上面的 ft 族同构：指令级 `fo_*`、位域
@@ -2281,7 +2281,7 @@ function softfloat_roundPackToF64 {
     z = packToF64UI(sign, exp, sig);
     # UF：tininess 检测点 = **舍入后**（IEEE 754-2019 §7.5、SimRISC-07 §1.3）⇒ 用打包结果的
     # 指数域判 tiny，而不是用舍入前的 `sig + roundIncrement` 预判（后者在「刚好舍入到最小
-    # 正规数」的平局点会多置 UF）。ft 族 `softfloat_roundPackToF32` 自 m15-idl-017 起同口径。
+    # 正规数」的平局点会多置 UF）。ft 族 `softfloat_roundPackToF32` 同口径。
     if (isTiny && (roundBits != 0) && (z[62:52] == 0)) {
       set_fp_flag(FpFlag::UF);
     }
@@ -2714,7 +2714,7 @@ function fo_to_ft {
       ③ UF = 结果 tiny（指数域 0）且 inexact。
     理由：`fo2ft` 的 NX 口径（「转回 fo 是否无损」）与原语按 `roundBits` 判 inexact 不同
     （f64→f32 的二次舍入场景），故标志仍自判；tininess 口径与本函数自判的一致
-    （ft 原语自 m15-idl-017 起也按「舍入后」判，见 `softfloat_roundPackToF32`）。
+    （ft 原语也按「舍入后」判，见 `softfloat_roundPackToF32`）。
   }
   body {
     if (is_dp_signaling_nan?(a)) {
@@ -2824,11 +2824,11 @@ function ft_to_fo {
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# fo（binary64）族 —— 批 2：算术 + 取整 + 缩放 + 取余（m15-idl-016 批 2）
+# fo（binary64）族 —— 批 2：算术 + 取整 + 缩放 + 取余（批 2）
 #
 # 口径与批 1 一致：标志写 `rf0[4:0]`、舍入读 `rf0[33:32]`、无 NaN-boxing、`fo` 目的整 64 位写。
 # 舍入原语统一用**批 1 的 `softfloat_roundPackToF64`**（tininess 检测点在**舍入后**，
-# 与 ft 族 `softfloat_roundPackToF32` 自 m15-idl-017 起的口径一致）。
+# 与 ft 族 `softfloat_roundPackToF32` 的口径一致）。
 #
 # 位宽约定（重要）：`softfloat_roundPackToF64(sign, exp, sig)` 的被舍入值 = `sig × 2^(exp − 1084)`，
 # `sig` 须落在 `[2^62, 2^63)`（53 位有效数在 bit62..10 + 10 位保护位）。各运算传入的 `exp`：

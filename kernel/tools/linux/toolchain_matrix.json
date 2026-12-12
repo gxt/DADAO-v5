@@ -17,7 +17,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "llvm-ranlib",
@@ -29,7 +29,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "llvm-strip",
@@ -41,7 +41,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "asm-goto",
@@ -53,7 +53,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "stack-protector",
@@ -65,7 +65,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-llvm-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "data-directives",
@@ -77,7 +77,7 @@
       "workaround_probe": "llvm-mc -triple=dadao-unknown-elf -filetype=obj <src.s>; llvm-objcopy -O binary --only-section=.data <obj> <bin>",
       "workaround_measured": "verified",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "inline-asm-constraints",
@@ -89,7 +89,7 @@
       "workaround_probe": "",
       "workaround_measured": "n/a",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     },
     {
       "id": "mcmodel-kernel",
@@ -101,7 +101,7 @@
       "workaround_probe": "clang --target=dadao-unknown-elf -O1 -mcmodel=small -S <src>",
       "workaround_measured": "verified",
       "k0_impact": "none",
-      "owner": "m14-linux-002"
+      "owner": "toolchain probe"
     }
   ]
 }

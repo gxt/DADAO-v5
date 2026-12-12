@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""idl_four_way.py — 四方差分驱动（IDL / QEMU / gem5 / chipyard，`m17-idl-005`）。
+"""idl_four_way.py — 四方差分驱动（IDL / QEMU / gem5 / chipyard）。
 
-判据（`m17-idl-005` 验收 1；用户 2026-11-22 定口径）：
+判据（验收 1；用户 2026-11-22 定口径）：
 
   1. 同一份 ELF 交给三方既有平台（`tests/ee-tiny/run_inst_tiny.py` 的构建/启动
      路径，不另建第二套）与 IDL 执行器（`idl/tools/idl_exec.py`）；
@@ -14,16 +14,16 @@
      内联常量派生）比对（`kind=value/table` 逐槽；`relation` 无数值；
      `unwritten` ⇒ 红）——四方一致但全错时仍红，**不从实测反填期望**。
 
-逐槽例外（`m17-idl-026`）：`tests/arch/expected-divergences.yaml` 中含 `slots` 的
+逐槽例外（`tests/arch/expected-divergences.yaml` 中含 `slots` 的
 条目，若 `case` 与本用例镜像匹配且 `scope` 含某平台，则该平台在 `slot`（0 基）上
 改按**声明值**判、不参与四方逐槽全等；其它平台/槽位判据不变。例外未生效（该槽
-实际无差异，或声明值 ≠ 实测）⇒ 判红，提示删除/更新条目，防静默逃逸。
+实际无差异，或声明值 ≠ 实测）⇒ 判红，提示删除/更新条目，防静默逃逸）。
 
 用例清单机制（`idl/data/idl_exec_cases.toml`）：
 
   * `[[case]]`（主清单）= `image` + `category`；
   * `[[pending]]` = 阶段一收口后**必须为空**（段缺失或空数组）；非空 ⇒ rc=2
-    （能力缺口另立任务，不得用 pending 静默降覆盖，`m17-idl-010`）；
+    （能力缺口另立任务，不得用 pending 静默降覆盖）
   * 门控断言 **主清单集合 == 现场派生集合（`tests/inst/*/*.S`）− pending
     集合**，且 pending 必须为空；集合按现场 glob 派生，不写死计数。
 
@@ -114,7 +114,7 @@ def check_manifest(cases, pending, derived):
     """集合断言（fail-closed）。
 
     主清单 == 现场派生 − pending；pending ⊆ 派生且与主清单不交；且 `pending` 必须
-    为空（阶段一已收口，`m17-idl-010`）。
+    为空（阶段一已收口）。
     """
     problems = []
     main = [c["image"] for c in cases]
@@ -144,7 +144,7 @@ def check_manifest(cases, pending, derived):
     if surplus:
         problems.append("主清单多 %d 个不在「派生−pending」内的镜像：%s"
                         % (len(surplus), ", ".join(sorted(surplus)[:8])))
-    # 硬断言（`m17-idl-010`）：阶段一已收口，非空 pending 一律 rc=2。与集合断言
+    # 硬断言（阶段一已收口），非空 pending 一律 rc=2。与集合断言
     # 并列收集（不早退），使「一致地把一条移进 pending」也命中本口径文案。
     if pend:
         problems.append(

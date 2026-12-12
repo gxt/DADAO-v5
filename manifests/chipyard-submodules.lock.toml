@@ -370,7 +370,7 @@ path = "toolchains/riscv-tools/riscv-isa-sim"
 url = "https://github.com/riscv-software-src/riscv-isa-sim.git"
 commit = "9c190a07c6838f6392bafa4ad83acea462c7f759"
 # dadao_extra: the conda `riscv-tools` package ships no fesvr, so the RTL
-# environment builds `libfesvr.a` from this source (INFRA-133t) -- a fresh
+# environment builds `libfesvr.a` from this source -- a fresh
 # machine needs it offline even though the upstream lite set excludes riscv-tools.
 lite = false
 dadao_extra = true

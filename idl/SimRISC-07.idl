@@ -779,7 +779,7 @@ RoundingMode mode = rm_to_mode(6'h20);
 # 指数饱和（±4096，远超出 f32 可表示区 ⇒ 不改结论）、次正规/溢出四象限、UF/NX 全在库
 # ft_scale 内（NaN/±Inf/±0 原样、不置标志）；与 f64 兄弟 fosclb 的 fo_scale 同构。
 # 注：旧临时写法（把 n 加到指数上再交 softfloat_normRoundPackToF32）在 n 近 INT64_MAX 时
-# `$signed(e64)` 有符号域溢出 ⇒ 误判下溢，已由 ft_scale 修正（m15-idl-019）。
+# `$signed(e64)` 有符号域溢出 ⇒ 误判下溢，已由 ft_scale 修正。
 Bits<32> a = ft[rfHC];
 Bits<64> n = rd[rdHD];                                # 有符号 64 位整数指数
 rf[rfHB][31:0] = ft_scale(a, n, mode);
