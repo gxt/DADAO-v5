@@ -515,6 +515,10 @@
   - 摘要：**VIPT 请求与 TLB 并行（cfx5 时延）**。`WumingCache` 新增 early-lookup 协议：`io.core.pre`（VA/VPO 读）+ `io.core.pa`（PA 到齐）+ `preAbort/preCancel`；缓存先在 `sPreWaitPa` 按 VPO 读 `lineStore`，PA 到齐后进入既有 `sLook` 用 PA tag 比较，命中直接响应、缺失走原 fill。D 侧在 `sXlate` 对翻译 load 提前发 pre（store 保持 `sMreq` 打包），PTW 需要该 D-cache 端口时 abort pre 并回退；I 侧在 `sFreq` 对翻译取指提前发 pre，PA 到齐后直接 `sFwait`，并对 `nextBeat` 做与 `fetchFire` 相同的 rebase。`sHitWr` 保留（单写口 RAM 命中写仍需寄存一拍）。16 KiB/侧、LLC 256 KiB、tag PA、`cache_exist=0b11` 不变。trace：同一翻译 load 命中从 store 锚点起 190→188 拍（−2 拍）。PTW 与 core 共用 D-cache 端口：`takePtw` 优先于 `takePre`，`preAbort` 后 `preBlockedD` 保持到离开 `sXlate`，修复首次数据 load 的 D-TLB 走查饿死（cfx4 22/22 PASS）。50 MHz 标准流 WNS +0.150 / TNS 0 / 0 failing；交付 bit 8,989,544 B；板上 cfx5 与 arch-ptw-vast-001 PASS。
   - 执行者：engineer
 
+- **2026-12-12 `m22-chipyard-013`**
+  - 摘要：**chipyard 配置拆分（`WumingConfigs.scala`）**。Wuming 的 7 个配置类（`WumingTinyBaseConfig`/`WumingTinyConfig`/`WumingTinyTraceConfig`/`WumingTinyFPGAConfig`/`WumingVastBaseConfig`/`WumingVastConfig`/`WumingVastFPGAConfig`）从 `DadaoConfigs.scala` 原样迁到新文件 `WumingConfigs.scala`；共享 fragment（`WithDadaoTinyAddressMap`/`WithDadaoIncoherentCoherence`/`WithDadaoNoAtomicNoInterrupts`/`WithDadaoFPGA50MHz`/`WithDadaoVastAddressMap`）与两套地址图（`WumingTinyAddressMap`/`WumingVastAddressMap`）留在 `DadaoConfigs.scala`，两文件无重复定义。类名、参数、地址图、频率与注释逐字不变；Tiny/Vast 的 `make verilog` 生成文件集合与 md5 对比拆分前一致，wuqing 配置复用共享 fragment 仍可 elaborate。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

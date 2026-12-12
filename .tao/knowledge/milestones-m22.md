@@ -44,12 +44,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-013 | 2026-12-12 20:14 | 4–8 h | chipyard 配置拆分：Wuming Tiny/Vast 配置类独立成 WumingConfigs.scala，共享片段/地址图留 DadaoConfigs |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-013 | 2026-12-12 20:58 | chipyard 配置拆分：Wuming 配置类独立成 WumingConfigs.scala，Tiny/Vast 生成物 md5 逐项一致 |
 | m22-chipyard-005 | 2026-12-12 20:14 | 写口 CE 扇出 probe：不热（regfile 端点 0 条，最小余量 +7.3 ns），不改 RTL；结果交 006/010 |
 | m22-chipyard-004 | 2026-12-12 19:35 | VIPT 请求与 TLB 并行（−2 拍）+ PTW 仲裁修复（cfx4 22/22）；50M WNS +0.150、板上 cfx5/ptw PASS |
 | m22-chipyard-003 | 2026-12-11 23:28 | cfx5 前置：L1 16 KiB/VPO、LLC 256 KiB、单写口 lineStore；50M WNS +0.120、板上 cache_exist=0x3 |

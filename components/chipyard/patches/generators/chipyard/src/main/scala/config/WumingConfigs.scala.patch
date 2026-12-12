@@ -1,0 +1,203 @@
+diff --git a/generators/chipyard/src/main/scala/config/WumingConfigs.scala b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
+new file mode 100644
+index 0000000..ca2f099
+--- /dev/null
++++ b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
+@@ -0,0 +1,197 @@
++// See LICENSE for license details.
++//
++// Wuming (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
++
++package chipyard
++
++import org.chipsalliance.cde.config.Config
++
++class WumingTinyBaseConfig(traceField: Boolean) extends Config(
++  // BootROM geometry / reset vector / image name (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).
++  new chipyard.config.WithBootROM(
++    address = WumingTinyAddressMap.bootROMBase,
++    size = WumingTinyAddressMap.bootROMSize,
++    hang = WumingTinyAddressMap.bootROMBase,
++    contentFileName = Some(WumingTinyAddressMap.bootROMImage)) ++
++  // m12-003: a program that ends in an undefined instruction is stopped by the
++  // tile cease.  m12-004 adds the semihosting responder (console + SYS_EXIT);
++  // the cease path stays for non-semihosting probes.  Expose the cease sink as
++  // a success port and drive TestDriver's `$stop` from it.
++  new chipyard.iobinders.WithWumingCeaseSuccess ++
++  new chipyard.harness.WithTraceGenSuccess ++
++  new WithDadaoTinyAddressMap ++
++  // m19-chipyard-006: no coherence L2 on Tiny (pass-through coherence root);
++  // the buses, the SRAM/hmon placement and the TSI path are unchanged.
++  new WithDadaoIncoherentCoherence ++
++  // m19-chipyard-015: no TL atomics, no CLINT, no PLIC.  chipyard's custom
++  // boot pin writes CLINT `msip` on its boot handshake, so it goes with the
++  // CLINT; the tile boots from the fixed BootROM instead.
++  new WithDadaoNoAtomicNoInterrupts ++
++  new testchipip.boot.WithNoCustomBootPin ++
++  // m12-003 / m20-chipyard-004: the `+loadmem=` loader takes a *window table*
++  // (each window has its own fixed entry) plus the windows it must never
++  // write.  Tiny has exactly one loadable window — its main SRAM, entry
++  // `MAIN_SRAM_BASE + 0x2000` — and the BootROM/hmon SRAM are read-only.  All
++  // values come from the address map above; there is no default.
++  new wuming.common.WithNWumingTiles(1, wuming.common.WumingCoreParams(
++    loadWindows = Some(Seq(wuming.common.LoadWindow(
++      base = WumingTinyAddressMap.sramBase,
++      size = WumingTinyAddressMap.sramSize,
++      entry = WumingTinyAddressMap.appEntry))),
++    loadReadOnly = Some(Seq(
++      (WumingTinyAddressMap.bootROMBase, BigInt(WumingTinyAddressMap.bootROMSize)),
++      // m12-007: application-load contract (`spec/Kaiwu「加载与 bootrom」`) and the hmon
++      // handoff geometry (, `DADAO-13「cg3 - hypv mode 寄存器」`) — both from the address map.
++      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
++    hmonBase = Some(WumingTinyAddressMap.hmonBase),
++    hmonSize = Some(WumingTinyAddressMap.hmonSize),
++    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
++    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
++    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
++                       WumingTinyAddressMap.sramBase + 0x118)),
++    traceField = traceField)) ++
++  new chipyard.config.AbstractConfig)
++
++// `WumingTinyConfig` must keep a real no-argument constructor: the chipyard
++// generator instantiates `CONFIG=<name>` by Java reflection
++// (`WumingTinyConfig.<init>()`), which Scala default arguments do not provide.
++class WumingTinyConfig extends WumingTinyBaseConfig(false)
++
++// m21-chipyard-025: the same machine with the simulation-only per-instruction
++// field trace (`pc/insn/dst/val/exc`) compiled in.  Production configs keep
++// `traceField = false`, so neither the shadow register file nor the comparators
++// exist in the FPGA flow; run this build with `+trace-field=1` to print.
++class WumingTinyTraceConfig extends WumingTinyBaseConfig(true)
++
++// ---------------------------------------------------------------------------
++// m19-chipyard-019: Kaiwu-Tiny for the Genesys2 board (TSI-over-UART)
++// ---------------------------------------------------------------------------
++//
++// The board shell (`fpga/genesys2`) drives the whole `DigitalTop` from one
++// MMCM output, 50 MHz by default, so the design's advertised bus frequency must
++// be that clock.  `UARTToSerial` derives its 8N1 divider from the front bus
++// frequency (`testchipip/uart/UARTToSerial.scala`: `freqHz / initBaudRate`);
++// chipyard's nominal 500 MHz would divide by 4340 instead of 434.
++//
++// `WithUARTTSIClient` adds the TSI-over-UART client (`UARTToSerial` +
++// `SerialWidthAdapter` + `TSIToTileLink`) to the front bus.  `AbstractConfig`
++// already carries `WithUARTTSIPunchthrough`, so the port is punched out to
++// `DigitalTop` without a new IOBinder.  `WumingTinyConfig` itself is untouched:
++// the Verilator harness and its regression vectors keep byte-identical RTL (no
++// `uart_tsi` port, 500 MHz nominal buses).
++
++/** Kaiwu-Tiny + UART-TSI host transport, clocked at the board's 50 MHz. */
++class WumingTinyFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WumingTinyConfig)
++
++/** Kaiwu-Vast: one `wuming` tile with the memory window translated.
++  *
++  * `withPaRam` is true for every profile (PA RAM is the `ExtMem` AXI4 port;
++  * simulation binds `SimDRAM`, the FPGA board binds DDR3/MIG). */
++class WumingVastBaseConfig(
++    withPaRam: Boolean,
++    bootROMImage: String = WumingVastAddressMap.bootROMImage) extends Config(
++  new chipyard.config.WithBootROM(
++    address = WumingVastAddressMap.bootROMBase,
++    size = WumingVastAddressMap.bootROMSize,
++    hang = WumingVastAddressMap.bootROMBase,
++    contentFileName = Some(bootROMImage)) ++
++  new chipyard.iobinders.WithWumingCeaseSuccess ++
++  new chipyard.harness.WithTraceGenSuccess ++
++  new WithDadaoVastAddressMap(withPaRam) ++
++  // m22-chipyard-002: the simulation profile (PA RAM = AXI4 ExtMem/SimDRAM)
++  // uses Rocket's inclusive LLC as the coherence root.  The broadcast manager
++  // that `m16-chipyard-007` chose for the TileLink PA-RAM slave does not
++  // tolerate the AXI4 memory port's responses: its inner TLMonitor raises
++  // "'D' channel acknowledged for nothing inflight" (a ReleaseAck with no C)
++  // on the first ExtMem write.  The LLC is the stock Rocket topology and needs
++  // no control device (`ctrlAddr = None`): its default at 0x0201_0000 is
++  // inside PA RAM and the DADAO machine never touches it.
++  //
++  // The FPGA profile (`m22-fpga-002`) has the same AXI4 memory port, so it
++  // takes the LLC as well: the broadcast root cannot carry an AXI4 ExtMem
++  // response (see above).  m22-chipyard-003 halves it to 256 KiB so the
++  // 16 KiB I/D caches fit the K325T together with the LLC.
++  (if (withPaRam)
++     new freechips.rocketchip.subsystem.WithInclusiveCache(
++       ctrlAddr = None, capacityKB = 256)
++   else
++     new chipyard.config.WithBroadcastManager) ++
++  // testchipip's boot-address register (0x1000) has no meaning on a machine
++  // with a fixed entry, and it would sit inside PA RAM.
++  new testchipip.boot.WithNoBootAddrReg ++
++  new testchipip.boot.WithNoCustomBootPin ++
++  // No RISC-V MMIO peripherals: the DADAO machine's console is semihosting
++  // (`spec/Kaiwu「semihosting」`) and their stock addresses are inside PA RAM.
++  new chipyard.config.WithNoUART ++
++  // The DADAO machine has no RISC-V debug module; chipyard's would sit at
++  // address 0 and collide with PA RAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM starts at 0).
++  new chipyard.config.WithNoDebug ++
++  // The buses' built-in error devices sit at 0x3000, inside PA RAM.  The DADAO
++  // address map denies unbacked accesses in the core itself (`CFXMEM`), so the
++  // simulation-only error devices have nothing to catch.
++  new chipyard.config.WithNoBusErrorDevices ++
++  // No host debug transport: the DADAO machine is loaded through the tile's own
++  // loader (`+loadmem=`), and the stock TSI has no target on this machine.
++  new chipyard.harness.WithSerialTLTiedOff ++
++  // `WumingVastParams` takes the nine SRAM windows plus BootROM/PA RAM (no
++  // defaults: an absent base is an elaboration error).  Its loader contract is
++  // derived there: the two 64 KiB mode SRAMs (smon/hmon) are the loadable
++  // windows (entry `base + 0x2000`, `spec/Kaiwu §1.1` mode-SRAM layout),
++  // U-mode carriers use the umon reserved area as a memory-window VA
++  // (`m20-chipyard-013`), and the BootROM plus the seven 8 KiB windows are
++  // read-only for the host loader.
++  new wuming.common.WithNWumingTiles(1, wuming.common.WumingVastParams(
++    smonBase = WumingVastAddressMap.smonBase,
++    smonSize = WumingVastAddressMap.smonSize,
++    hmonBase = WumingVastAddressMap.hmonBase,
++    hmonSize = WumingVastAddressMap.hmonSize,
++    ptwBase = WumingVastAddressMap.ptwBase,
++    ptwSize = WumingVastAddressMap.ptwSize,
++    cacheBase = WumingVastAddressMap.cacheBase,
++    cacheSize = WumingVastAddressMap.cacheSize,
++    hartBase = WumingVastAddressMap.hartBase,
++    hartSize = WumingVastAddressMap.hartSize,
++    pmemBase = WumingVastAddressMap.pmemBase,
++    pmemSize = WumingVastAddressMap.pmemSize,
++    uartBase = WumingVastAddressMap.uartBase,
++    uartSize = WumingVastAddressMap.uartSize,
++    timeBase = WumingVastAddressMap.timeBase,
++    timeSize = WumingVastAddressMap.timeSize,
++    powerBase = WumingVastAddressMap.powerBase,
++    powerSize = WumingVastAddressMap.powerSize,
++    bootromBase = WumingVastAddressMap.bootROMBase,
++    bootromSize = WumingVastAddressMap.bootROMSize,
++    paRamBase = WumingVastAddressMap.paRamBase,
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)))) ++
++  new chipyard.config.AbstractConfig)
++
++class WumingVastConfig extends WumingVastBaseConfig(true)
++
++// ---------------------------------------------------------------------------
++// m22-fpga-001: Kaiwu-Vast for the Genesys2 board (TSI-over-UART, 50 MHz)
++// ---------------------------------------------------------------------------
++//
++// Same shape as `WumingTinyFPGAConfig`: the board shell drives the whole
++// `DigitalTop` from one 50 MHz MMCM output, and `UARTToSerial` derives its
++// divider from the advertised front-bus frequency (50 MHz / 115200 = 434).
++//
++// m22-fpga-002: PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4` port, bound on the
++// board to SmartConnect-free AXI clock/width converters in front of the DDR3
++// MIG controller (`fpga/genesys2`).  The nine core-internal SRAMs
++// (smon/hmon 64 KiB, seven 8 KiB) and the two 64 KiB mode-SRAM host windows
++// are unchanged.  The BootROM is the same upstream `SparseTLROM` path as the
++// simulation profile; only the content file differs (the FPGA image adds the
++// `VERSION`/`MAILBOX` release poll).
++//
++// m22-chipyard-003: the board keeps the same D-cache as the simulation profile
++// (the `lineStore` RAM is now a single-write-port synchronous RAM that Vivado
++// infers).  `cfx_cache_exist` therefore reads `0b11` (I+D) here too.
++class WumingVastFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WumingVastBaseConfig(
++    withPaRam = true,
++    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))
