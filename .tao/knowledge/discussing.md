@@ -76,6 +76,15 @@
 
   - **仍成立**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 
+### 写口“动态索引”造成的 CE 扇出（wuqing 与 wuming 同源，待处理）
+
+- **现象**：把寄存器数组写成 `Vec(4)(Vec(64))` / `Vec(64)` 后用 `arr(grp)(idx) := data` 写，综合会把 `grp`+`idx` 的译码扇到**全部** bit 的 CE；一条指令只写一个 bank/一项，但物理上索引网仍跨整张表，route 占 85–95%，成为 100 MHz 关键路径。
+- **wuqing 实例（2026-12-12 实测）**：`WuqingMdu.busy` 4×64（`id2ex_ctrl_dst0 → busy_*` 12.374 ns）；`WuqingCore.nbusy` 256 位 + `ntag` 8192 位；`WuqingRegFile.mem` 4×64×64 = 16384 FF；`WuqingRas.entries` 63×48（`topPtr`/`pushPtr` 动态写）。已立 `m21-chipyard-039/040/041/042`（都要求 probe-first：不热就只记录、不改 RTL）。
+- **wuming 同源**：`WumingRegFile` 的 `rd(rdWIdx)`/`rb`/`ra` 各 64×64、`rf(64×8×8)` 都是动态索引写；`m19` 时代未按此根因处理，100 MHz 收在 −1.569 ns 时主族是 `qHead→memData`，这类写口未成为当时 worst，但结构上同样有 4096 CE/ bank 的潜在扇出。
+- **修法（任一，按 probe 选）**：① 按 bank 拆独立写口，`grp` 先译成 per-bank enable，bank 内再 6→64；② 索引在 ID/WB 入口预译成一位热码并寄存，写口只做 `bank_en & onehot`；③ 物理上把各 bank 的 FF 放到自己的读口旁，索引网按 bank 复制、降 fanout。
+- **检测**：`report_timing -to [get_cells -hier -filter {NAME =~ *busy_*|*ntag_*|*mem_*|*entries_*}]`；看 `Data Path Delay` 的 route 占比与 `FLAT_PIN_COUNT`，而不是只看 WNS。
+- **状态**：wuqing 039–042 已立（probe-first）；wuming 仅登记，未立任务——若 M23+ 重启 wuming 收敛或做 wuxing，按同一根因批量评估（先 probe 再改）。
+
 ## 代码/工具里的任务号是否清理（**待裁**；用户 2026-12-07 提出）
 
 **现象**：全仓约 5046 处任务号（`m19-/m20-/m21-<module>-NNN`）。分布：`.tao/tasks` 2776、`.tao/knowledge` 795（含台账/issue，属审计链）；`components/**/*.patch` **391**、`tools/**` **352**（105 文件）、`tests/**` **440**、`components/*/changelog.md` **155**、`docs` 49、`fpga` 22、`adr` 16。
@@ -99,15 +108,6 @@
 - **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
 - **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
 - **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
-
-### 写口“动态索引”造成的 CE 扇出（wuqing 与 wuming 同源，待处理）
-
-- **现象**：把寄存器数组写成 `Vec(4)(Vec(64))` / `Vec(64)` 后用 `arr(grp)(idx) := data` 写，综合会把 `grp`+`idx` 的译码扇到**全部** bit 的 CE；一条指令只写一个 bank/一项，但物理上索引网仍跨整张表，route 占 85–95%，成为 100 MHz 关键路径。
-- **wuqing 实例（2026-12-12 实测）**：`WuqingMdu.busy` 4×64（`id2ex_ctrl_dst0 → busy_*` 12.374 ns）；`WuqingCore.nbusy` 256 位 + `ntag` 8192 位；`WuqingRegFile.mem` 4×64×64 = 16384 FF；`WuqingRas.entries` 63×48（`topPtr`/`pushPtr` 动态写）。已立 `m21-chipyard-039/040/041/042`（都要求 probe-first：不热就只记录、不改 RTL）。
-- **wuming 同源**：`WumingRegFile` 的 `rd(rdWIdx)`/`rb`/`ra` 各 64×64、`rf(64×8×8)` 都是动态索引写；`m19` 时代未按此根因处理，100 MHz 收在 −1.569 ns 时主族是 `qHead→memData`，这类写口未成为当时 worst，但结构上同样有 4096 CE/ bank 的潜在扇出。
-- **修法（任一，按 probe 选）**：① 按 bank 拆独立写口，`grp` 先译成 per-bank enable，bank 内再 6→64；② 索引在 ID/WB 入口预译成一位热码并寄存，写口只做 `bank_en & onehot`；③ 物理上把各 bank 的 FF 放到自己的读口旁，索引网按 bank 复制、降 fanout。
-- **检测**：`report_timing -to [get_cells -hier -filter {NAME =~ *busy_*|*ntag_*|*mem_*|*entries_*}]`；看 `Data Path Delay` 的 route 占比与 `FLAT_PIN_COUNT`，而不是只看 WNS。
-- **状态**：wuqing 039–042 已立（probe-first）；wuming 仅登记，未立任务——若 M23+ 重启 wuming 收敛或做 wuxing，按同一根因批量评估（先 probe 再改）。
 
 # 待立册
 
