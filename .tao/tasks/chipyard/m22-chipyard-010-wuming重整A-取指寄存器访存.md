@@ -30,7 +30,7 @@
 2. 拍数：简单指令（取指 + 执行）在 Tiny/Vast 的实测拍数；`cs.*`/`rrrr` 是否仍多拍；访存 hit 的 MCP 拍数。
 3. 回归：`run_arch --cfx 4/5 --platforms qemu,chipyard`；`tests/inst` 代表集；Tiny/TinyFPGA 等价。
 4. 可达 FAIL ≥2 路（见目标 6），注入/还原 `cp`+md5。
-5. 资源/综合记录（不设 WNS 门限）。
+5. 资源/综合记录（不设 WNS 门限）；**第二 `rd` 写口的资源/时序必须实测**（005 的 <200 LUT 是结构推算），并给前后对比。
 6. 门控：`check-patch-tree` chipyard 段 0 problem、`--source-state`、`check-component-changelog`、`check-index-blobs`、`check-dirs`、`check-no-residue`、`check-knowledge-refs`、`check-tasks` rc=0。
 7. 不提交 git；完成区 ≤30 行；不写运行期路径。
 
