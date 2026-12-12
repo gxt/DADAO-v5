@@ -1,7 +1,7 @@
 # userland/ — 用户态软件包与镜像的组装层
 
 本目录把**上游组件的构建产物**组装成可启动镜像，并锁定每个镜像的内容。上游源码一律来自
-`manifests/components.lock.toml` 锁定的 checkout：编译器、musl、内核等由 `components/` 承载；
+`一级 .manifests.toml 的 [[component]] 段` 锁定的 checkout：编译器、musl、内核等由 `components/` 承载；
 busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071` D2/D3）——本目录不存上游源码。
 
 ## 目录职责
@@ -25,7 +25,7 @@ busybox 与 Buildroot 属镜像层，其补丁树就放在本目录（`ADR-0071`
    ELF、musl 的 `crt1.o`/`libc.a`、内核 `scripts/syscall.tbl`）；补丁归 `components/<c>/`，
    镜像层自有组件（busybox、Buildroot）的补丁归 `userland/<c>/`，两者用同一套
    `apply_series`/`make_patch`/`check_patch_tree`（路径取自 manifest）；版本锁定只归
-   `manifests/`，同一补丁出现第二份副本即为错误。
+   `一级 .manifests.toml`，同一补丁出现第二份副本即为错误。
 2. **manifest 是镜像的唯一记录。** `manifest.json` 逐条目记录 sha256/size，镜像内容以它
    锁定；不写宿主路径、不写构建时间。
 3. **确定性可复现。** `SOURCE_DATE_EPOCH=0`、`-ffile-prefix-map`、`--build-id=none`、

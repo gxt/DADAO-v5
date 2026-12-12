@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_ltp.py — cross-build the LTP subset (m18-linux-006).
 
-LTP is a *locked component* (``manifests/components.lock.toml``): the source
+LTP is a *locked component* (``一级 .manifests.toml 的 [[component]] 段``): the source
 tree under ``.work/source/ltp`` is read-only input, and every DADAO adaptation
 is a reviewable patch of ``kernel/ltp/patches`` applied by
 ``tools/infra/apply_series.py``.  This module never edits the source tree; it
@@ -50,6 +50,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import manifest_data                # noqa: E402
 from tools.infra import paths as infra_paths       # noqa: E402
 from kernel.tools.linux import paths as linux_paths        # noqa: E402
 from kernel.tools.linux.suite import suite_cases           # noqa: E402
@@ -176,14 +177,10 @@ def _git(source: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def locked_component() -> dict:
-    import tomllib
-    lock = _REPO_ROOT / "manifests" / "components.lock.toml"
-    with lock.open("rb") as stream:
-        data = tomllib.load(stream)
-    for component in data.get("component", []):
-        if component.get("name") == COMPONENT:
-            return component
-    raise SetupError(f"{lock.name} has no {COMPONENT} component")
+    component = manifest_data.load_components(_REPO_ROOT).get(COMPONENT)
+    if component is None:
+        raise SetupError(f"component manifest has no {COMPONENT} component")
+    return component
 
 
 def series_entries() -> list[str]:

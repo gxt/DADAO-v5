@@ -36,14 +36,14 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 read -r WORK_ROOT BASE < <(
   "$PYTHON" - "$REPO" "$COMPONENT" <<'PY'
 import sys
-import tomllib
 from pathlib import Path
 
 repo = Path(sys.argv[1])
 name = sys.argv[2]
-with (repo / "manifests/components.lock.toml").open("rb") as stream:
-    manifest = tomllib.load(stream)
-component = next((c for c in manifest.get("component", []) if c.get("name") == name), None)
+sys.path.insert(0, str(repo / "tools" / "infra"))
+import manifest_data  # noqa: E402
+
+component = manifest_data.load_components(repo).get(name)
 if component is None:
     raise SystemExit(f"replay-source: unknown component {name!r}")
 if not component.get("enabled"):
@@ -53,7 +53,7 @@ if component.get("patchless"):
 commit = component.get("commit", "")
 if len(commit) != 40:
     raise SystemExit(f"replay-source: component {name!r} has no pinned 40-char commit")
-print(manifest.get("work_root", ".work"), commit)
+print(manifest_data.load_work_root(repo), commit)
 PY
 ) || exit $?
 
@@ -93,12 +93,10 @@ from pathlib import Path
 repo = Path(sys.argv[1])
 name = sys.argv[2]
 sys.path.insert(0, str(repo / "tools" / "infra"))
+import manifest_data  # noqa: E402
 import submodule_patches  # noqa: E402
-import tomllib  # noqa: E402
 
-with (repo / "manifests/components.lock.toml").open("rb") as stream:
-    manifest = tomllib.load(stream)
-component = next(c for c in manifest.get("component", []) if c.get("name") == name)
+component = manifest_data.load_components(repo)[name]
 for entry in submodule_patches.patch_sets(component):
     print(entry["path"], submodule_patches.base_commit(component, entry["path"]), sep="\t")
 PY

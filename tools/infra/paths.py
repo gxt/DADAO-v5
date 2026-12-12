@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve DADAO-v5 install/product directory paths from the single source of truth.
 
-Reads ``manifests/install-dirs.lock.toml`` and provides functions that return
+Reads ``[install_dirs]`` from ``userland/.manifests.toml`` and provides functions that return
 absolute, ``realpath``-resolved ``pathlib.Path`` objects.  Also exposes a CLI
 for Makefile integration (``--make``) and single-key queries.
 
@@ -20,8 +20,12 @@ from __future__ import annotations
 
 import os
 import sys
-import tomllib
 from pathlib import Path
+
+try:  # imported as ``tools.infra.paths`` (namespace package)
+    from . import manifest_data
+except ImportError:  # executed as a script (tools/infra on sys.path)
+    import manifest_data
 
 # ---------------------------------------------------------------------------
 # Internal helpers
@@ -29,8 +33,6 @@ from pathlib import Path
 
 _THIS = Path(__file__).resolve()          # real path of this file
 _REPO_ROOT = _THIS.parents[2]            # repo root (two levels up from tools/infra/)
-_MANIFEST = _REPO_ROOT / "manifests" / "install-dirs.lock.toml"
-
 _REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
                   "target_sysroot_dir", "picolibc_sysroot_dir",
                   "test_artifacts_dir", "images_dir")
@@ -45,16 +47,16 @@ def _die(message: str) -> None:
 
 
 def _load_manifest() -> dict[str, str]:
-    """Load and validate the install-dirs lock file."""
-    if not _MANIFEST.is_file():
-        print(f"ERROR: manifest not found: {_MANIFEST}", file=sys.stderr)
+    """Load and validate the install-dirs table."""
+    try:
+        data = manifest_data.load_install_dirs(_REPO_ROOT)
+    except manifest_data.ManifestError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
-    with _MANIFEST.open("rb") as f:
-        data = tomllib.load(f)
     for key in _REQUIRED_KEYS:
         val = data.get(key)
         if val is None:
-            print(f"ERROR: missing key {key!r} in {_MANIFEST}", file=sys.stderr)
+            print(f"ERROR: missing key {key!r} in [install_dirs]", file=sys.stderr)
             sys.exit(1)
         p = Path(val)
         if p.is_absolute():
@@ -83,7 +85,7 @@ def install_root_override() -> Path | None:
     if not raw:
         _die(
             f"{_INSTALL_ROOT_ENV} is set but empty/whitespace; unset it to use "
-            "manifests/install-dirs.lock.toml, or give an absolute private "
+            "the [install_dirs] table, or give an absolute private "
             "install root (the default is never assumed for a set variable)"
         )
     path = Path(raw)

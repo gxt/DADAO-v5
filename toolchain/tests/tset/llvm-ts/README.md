@@ -1,6 +1,6 @@
 # `toolchain/tests/tset/llvm-ts/` — llvm-test-suite（外部套件，user 成品系统）
 
-上游语料 **不入库**：由 `manifests/components.lock.toml` 锁定，`make fetch` 后位于
+上游语料 **不入库**：由 `一级 .manifests.toml 的 [[component]] 段` 锁定，`make fetch` 后位于
 `.work/source/llvm-test-suite/`。
 
 ## 入口

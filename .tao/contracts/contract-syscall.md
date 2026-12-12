@@ -28,8 +28,8 @@
 
 ### §1.2 来源锁定（号表真源）
 
-- **权威来源（upstream）**：Linux 内核 **`7.2.10`**——uapi `include/uapi/asm-generic/unistd.h`（64 位通用号）+ `arch/riscv/include/uapi/asm/unistd.h`（RISC-V 增补）+ **完整号表载体 `scripts/syscall.tbl`**（含自 244 起的 arch-specific 区内的 `riscv_*`）。**版本身份 = git commit**（annotated tag `v7.2.10` 的 **peel commit**）：`7b20d05fd38de8e0be168956f6fd241d750c7d69`（tag object 自身 `57eee103859fa039a1f2bf343c4453ef40661be8` **不是** commit）；pin 由 `INFRA-075t` 承载于 `manifests/components.lock.toml` 的 `linux` 条目（`repository` = TUNA `linux-stable.git` + `commit` + `shallow`/`shallow_ref = "v7.2.10"` + `patchless = true`；**组件源一律 git 基线**）。已验签 tarball `.cache/linux-<版本>.tar.xz`（sha256 `2feaa704…cff2ebf3` + `.tar.sign`）**只作校验物 / 下载原件，不作组件源**。[ADR-0025 D1]
-- **本仓已锁定快照（可核 / 可复算）= `qemu` 组件 vendored 的同一号表**：`qemu`（`manifests/components.lock.toml`，commit `c3d48b7d1e89604920e5b81b91140c2ad39a1943` = `v11.1.1`）随源码携带：
+- **权威来源（upstream）**：Linux 内核 **`7.2.10`**——uapi `include/uapi/asm-generic/unistd.h`（64 位通用号）+ `arch/riscv/include/uapi/asm/unistd.h`（RISC-V 增补）+ **完整号表载体 `scripts/syscall.tbl`**（含自 244 起的 arch-specific 区内的 `riscv_*`）。**版本身份 = git commit**（annotated tag `v7.2.10` 的 **peel commit**）：`7b20d05fd38de8e0be168956f6fd241d750c7d69`（tag object 自身 `57eee103859fa039a1f2bf343c4453ef40661be8` **不是** commit）；pin 由 `INFRA-075t` 承载于 `一级 .manifests.toml 的 [[component]] 段` 的 `linux` 条目（`repository` = TUNA `linux-stable.git` + `commit` + `shallow`/`shallow_ref = "v7.2.10"` + `patchless = true`；**组件源一律 git 基线**）。已验签 tarball `.cache/linux-<版本>.tar.xz`（sha256 `2feaa704…cff2ebf3` + `.tar.sign`）**只作校验物 / 下载原件，不作组件源**。[ADR-0025 D1]
+- **本仓已锁定快照（可核 / 可复算）= `qemu` 组件 vendored 的同一号表**：`qemu`（`一级 .manifests.toml 的 [[component]] 段`，commit `c3d48b7d1e89604920e5b81b91140c2ad39a1943` = `v11.1.1`）随源码携带：
 
   | 组件内路径（相对 qemu 树） | sha256 |
   |---|---|
@@ -38,7 +38,7 @@
   | `linux-headers/asm-generic/unistd.h` | `9ec1faddab5c363614b166ee7eed3f7723529e3a32312aad14fc6d0df5204354` |
   | `linux-headers/asm-riscv/unistd_64.h`（**QEMU 侧展开派生**；内核树内无此文件） | `5845303aba2752c38a3694b7377d7c09fe5e1854d6d5210e155e6000491c2abe` |
 
-  复算方式 = 按 `manifests/` 锁 checkout 各组件（本地物化于 `.work/source/<组件>/`，`.work/` 属可重建构建区）后重算上列 sha256；不等即快照已漂移。[ADR-0025 D1]
+  复算方式 = 按 `一级 .manifests.toml` 锁 checkout 各组件（本地物化于 `.work/source/<组件>/`，`.work/` 属可重建构建区）后重算上列 sha256；不等即快照已漂移。[ADR-0025 D1]
 - **与内核 `7.2.10` 的一致性（本任务现场复核，均可复算）**：① 内核 **git 工作树**（`.work/source/<组件>/`，按 §1.2 锁 checkout）与其**校验物** tarball `diff -rq` **0 差异**（`INFRA-075t` 现场；42 s、两侧各 94775 文件），且 `.cache/linux-<版本>.tar.xz` 的 `sha256` **重算一致**；② 内核 `include/uapi/asm-generic/unistd.h`（sha256 `9ec1fadd…`）与快照**逐字节相同**；③ 内核 `arch/riscv/include/uapi/asm/unistd.h`（sha256 `0134f2d3…`）与快照**逐字节相同**；④ 内核 `scripts/syscall.tbl` ↔ 快照 `linux-user/riscv/syscall.tbl` 在**共同名集（322 名）上号值 0 冲突**（内核多 9 条更新号）；⑤ 内核 `scripts/syscall.tbl` ↔ 快照展开头 `unistd_64.h` 共同名集（328 名）**0 冲突**。[ADR-0025 D1]
 - **交叉核验（环境相关，非锁定真源）**：宿主 `linux-libc-dev` 6.8.0-147 的 RISC-V uapi（`/usr/riscv64-linux-gnu/include/asm/unistd.h`，`riscv64-linux-gnu-cpp -D__LP64__ -dM` 取值）与快照在**共同名集上号值逐条一致**；**以独立复算为准 = 共同名集 315 名、号值 0 冲突**（两侧**名集**差异项随宿主 libc 版本与 `__NR3264_*` 别名归一方式而变，**非稳定量、不据其下判断**）。[ADR-0025 D1]
 - **上游版本已锁定**：内核 `7.2.10`（版本身份 = **git commit `7b20d05f…`**〔annotated tag `v7.2.10` peel〕，tarball `sha256` 仅作校验物）；本契约**不重抄号表正文**，取号以本节锁定来源为准。[ADR-0025 D1]
@@ -170,7 +170,7 @@
 | 本合约 § | 内容 | 来源 |
 |----------|------|------|
 | §1.1 | 号在 `rd15`、沿用 RISC-V 编号；`immu18` 与 `rd15` 双层 | `DADAO-21-ABI §4`；`ADR-0025 D1` |
-| §1.2 | 号表真源与锁定快照（内核 `7.2.10` git commit / qemu `c3d48b7d…` / sha256） | `ADR-0025 D1`；`manifests/components.lock.toml`（`linux` / `qemu`）|
+| §1.2 | 号表真源与锁定快照（内核 `7.2.10` git commit / qemu `c3d48b7d…` / sha256） | `ADR-0025 D1`；`一级 .manifests.toml 的 [[component]] 段`（`linux` / `qemu`）|
 | §1.3 | arch-specific 号段（沿用 RISC-V，不另设）；audit 标识 ≠ syscall 号段；`AUDIT_ARCH_DADAO` = BE64 | `ADR-0025 D1`；`ADR-0003 D1`；用户裁定 2026-10-14；Linux 内核 uapi（内容溯源） |
 | §2 | 入口 `trap cfxha, immu18` / `escape`；`umon`/`jmon` 分发 | `DADAO-21-ABI §4`；`DADAO-22-SBI §1`/`§2` |
 | §3 | 参数 `rd16–31`/`rb16–31`/`rf16–31`、返回 `rd8`、提升与溢出（caller 扩展 = `ADR-0018 C4`） | `DADAO-21-ABI §3.2.1`/`§3.2.2`/`§3.2.4`/`§4`；`DADAO-22-SBI §2`；`ADR-0018 C4` |

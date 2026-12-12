@@ -3,7 +3,7 @@
 
 Every suite artefact is disposable and lives under the test-artifacts root
 (``.dadao/tests/linux-suite``, resolved by ``tools/infra/paths.py`` from
-``manifests/install-dirs.lock.toml``); nothing here is a repo file and no host
+``userland/.manifests.toml 的 [install_dirs]``); nothing here is a repo file and no host
 path is written into a delivered document.  The *record* of a suite image is
 its manifest (``manifest.json`` next to the archive), exactly like the K6 image
 (``userland/images/minifs/make_initramfs.py``).

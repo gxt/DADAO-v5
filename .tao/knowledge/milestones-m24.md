@@ -28,19 +28,19 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m24-infra-010 | 2026-12-12 22:24 | 6–10 h | manifests 数据迁移：根/一级 .manifests.toml，删 manifests 与二层清单 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m24-infra-010 | 2026-12-12 23:48 | manifests 数据迁移：根/9 个一级 .manifests.toml，删 manifests 与二层清单 |
 | m24-infra-009 | 2026-12-12 22:24 | .manifests.toml schema v2（component/reference/gate/subtree）+ 统一 loader |
 | m24-infra-008 | 2026-12-12 22:22 | 删 containers/ 与 docker-image/docker-shell/DOCKER_TAG（用户裁定） |
 | m24-gem5-001 | 2026-12-12 20:59 | sim/gem5+tools 任务号 461→0 + 注释瘦身（58 补丁重导出） |
 | m24-testcases-007 | 2026-12-12 20:40 | tests/ 任务号 1973→0 + 注释瘦身；签名数据重生成 |
 | m24-qemu-001 | 2026-12-12 20:25 | sim/qemu+tools 任务号 254→0 + 注释瘦身（25 补丁重导出） |
 | m24-infra-007 | 2026-12-12 19:22 | 删 5 组过拟合门控（issues 计数锁/hmon/se 20 行/pte/wuming/arch），保留 manifests-guard |
-| m24-infra-003 | 2026-12-12 18:52 | docs/fpga/contracts/manifests/idl/spec 任务号 572→0 + 文档瘦身 |
+| m24-infra-003 | 2026-12-12 18:52 | docs/fpga/contracts/idl/spec 任务号 572→0 + 文档瘦身 |
 | m24-infra-002 | 2026-12-12 18:43 | tools/ 任务号全清（1386→0/全仓 5932）+ 注释瘦身；修复机械删号损坏 |
 | m24-infra-006 | 2026-12-12 18:05 | 删 k5/k6 的 §4a 文档锚与 retirement 表；审计 A/B/C，C 类 8 项待裁 |
 | m24-testcases-008 | 2026-12-12 17:50 | embench-iot 4 份补丁任务号 2→0 + 注释瘦身（私有树重导出） |

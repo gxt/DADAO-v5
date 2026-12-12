@@ -1,6 +1,6 @@
 # Linux 组件（linux）
 
-DADAO 的 **Linux 内核移植目标**（M14 起；`arch/dadao/**`）+ **syscall 号表参考**（SPEC-138t 钉住的号表来源：`asm-generic/unistd.h` + `arch/riscv/include/uapi/asm/unistd.h`）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（`shallow_ref = "v7.2.10"`，精确 commit `7b20d05f…`）；工作树由 `make fetch` + `make apply-series` 在运行期的组件源目录建立。
+DADAO 的 **Linux 内核移植目标**（M14 起；`arch/dadao/**`）+ **syscall 号表参考**（SPEC-138t 钉住的号表来源：`asm-generic/unistd.h` + `arch/riscv/include/uapi/asm/unistd.h`）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（`shallow_ref = "v7.2.10"`，精确 commit `7b20d05f…`）；工作树由 `make fetch` + `make apply-series` 在运行期的组件源目录建立。
 
 M13 及以前本组件只是**参考输入**（`ADR-0025 D2`：无内核目标），故带 `patchless`、无补丁集；M14 起转为**受补丁组件**（`m14-linux-001`），基线不变。
 
@@ -30,7 +30,7 @@ make check-linux-boot-contract  # 启动 ABI 契约（只读）
 make check-linux-k0         # K0 收口门控（只读，会增量构建）
 ```
 
-运行期路径（源树/构建树/initramfs 目录/工具链 bin）**只**由 `kernel/tools/linux/paths.py` 从 `manifests/` 解析，脚本不得自行拼路径。
+运行期路径（源树/构建树/initramfs 目录/工具链 bin）**只**由 `kernel/tools/linux/paths.py` 从 `一级 .manifests.toml` 解析，脚本不得自行拼路径。
 
 K1 启动探针（**只在 Kaiwu-Vast** 上跑）：`python3 kernel/tests/unit/linux/k1_boot_probe.py` 用 `bootrom-image + -kernel` 启动真实内核并核对「boot info 15 字段 → `start_kernel` 标记 → `SYS_EXIT(0)`」；`--neg magic|size` 用测试用固件变体把坏 boot info 送进内核，核对内核自己的具名拒绝码。
 

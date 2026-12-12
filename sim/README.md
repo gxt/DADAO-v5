@@ -8,7 +8,7 @@ QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目
 ## 归属
 
 - `sim/qemu/`：QEMU 树形补丁集（`patches/` + `series`）、`README.md`、
-  `changelog.md`；上游基线与补丁序列由 `manifests/components.lock.toml`
+  `changelog.md`；上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段`
   锁定。
 - `sim/gem5/`：gem5 树形补丁集（`patches/` + `series`）、`README.md`、
   `changelog.md`、解码断言数据（`decode-assertions.tsv` /
@@ -36,7 +36,7 @@ make check-patch-tree    # 补丁树门控
 
 ## 与 manifest 的关系
 
-`manifests/components.lock.toml` 的 `qemu` / `gem5` 组件条目仍以组件名
+`一级 .manifests.toml 的 [[component]] 段` 的 `qemu` / `gem5` 组件条目仍以组件名
 （`qemu` / `gem5`）标识，`patch_dir` / `patch_series` 指向 `sim/<组件>/`；
 `components/.manifests.toml` 的子目录清单不再包含 `qemu` / `gem5`。
 `make fetch` / `make apply-series` / `private_source.sh` 均从 manifest 读取

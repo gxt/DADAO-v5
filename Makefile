@@ -8,7 +8,7 @@
 PYTHON ?= python3
 
 # Install/product directory paths — single source of truth from
-# manifests/install-dirs.lock.toml via tools/infra/paths.py.
+# userland/.manifests.toml [install_dirs] via tools/infra/paths.py.
 # These are absolute, realpath-resolved paths.  To change them, edit the
 # manifest; do NOT hardcode paths here.
 REPO_ROOT          := $(shell $(PYTHON) tools/infra/paths.py repo_root)
@@ -22,7 +22,7 @@ TEST_ARTIFACTS_DIR := $(shell $(PYTHON) tools/infra/paths.py test_artifacts_dir)
 
 # Non-empty guard: abort if any path variable is empty (manifest missing/corrupt).
 _install_dir_vars = REPO_ROOT SDK_DIR HOST_TOOLCHAIN_DIR HOST_TOOLCHAIN_BIN HOST_TOOLS_BIN TARGET_SYSROOT_DIR PICOLIBC_SYSROOT_DIR TEST_ARTIFACTS_DIR
-$(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check manifests/install-dirs.lock.toml and tools/infra/paths.py)))
+$(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check userland/.manifests.toml [install_dirs] and tools/infra/paths.py)))
 
 # Component source/build trees (all under the disposable .work/ root). The
 # llvm source is the monorepo checkout with its `llvm/` project subdirectory.
@@ -248,9 +248,9 @@ longrace:
 .PHONY: longrace _locked-longrace
 
 # $(call component-enabled,<name>) exits 0 only when <name> is enabled in
-# manifests/components.lock.toml. Build targets use it to refuse to pretend
+# first-level .manifests.toml [[component]] entries. Build targets use it to refuse to pretend
 # they built a component whose upstream commit is still pending.
-component-enabled = $(PYTHON) -c "import tomllib,sys;m=tomllib.load(open('manifests/components.lock.toml','rb'));sys.exit(0 if any(c['name']=='$(1)' and c.get('enabled') for c in m.get('component',[])) else 1)"
+component-enabled = $(PYTHON) -c "import sys;sys.path.insert(0,'tools/infra');import manifest_data as m;c=m.load_components('.').get('$(1)');sys.exit(0 if c and c.get('enabled') else 1)"
 
 help:
 	@echo "DADAO-v5 orchestration"
@@ -394,7 +394,7 @@ help:
 	@echo "  make check-cfx-vectors  Re-derive the cfx MC vector encodings from opcodes.yaml + alias contract (L1; LLVM-060t)"
 	@echo "  make check-asm-list-drift  Check assembly-list drift gate (INFRA-027t)"
 	@echo "  make check-dirs      Validate install-dirs paths and symlink prefix guard"
-	@echo "  make check-root-entries  Repo-root entries must be git-tracked or whitelisted in manifests/repo-root-allow.toml (names with ':' always fail; m20-infra-038)"
+	@echo "  make check-root-entries  Repo-root entries must be git-tracked or whitelisted in root .manifests.toml [gate].repo_root_allow (names with ':' always fail)"
 	@echo "  make check-no-residue  Detect unexpected untracked temp files"
 	@echo "  make size-report  Report added-component-file sizes (advisory, not a gate)"
 	@echo "  make check-tasks  Report tasks with filled 完成区 but status still 待验收 (advisory; --strict to fail)"
@@ -465,7 +465,7 @@ LLVM_MC_LITE_TARGETS = llvm-mc llvm-objdump FileCheck not
 
 _locked-build-mc: manifest-check
 	@$(call component-enabled,llvm-project) || { \
-	  echo "build-mc: component 'llvm-project' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
+	  echo "build-mc: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
 	}
 	@$(LLVM_CONFIGURE)
@@ -510,7 +510,7 @@ LLD_TARGETS = lld
 
 _locked-build-lld: manifest-check
 	@$(call component-enabled,llvm-project) || { \
-	  echo "build-lld: component 'llvm-project' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
+	  echo "build-lld: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
 	}
 	@$(LLVM_CONFIGURE)
@@ -538,7 +538,7 @@ QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/nul
 
 _locked-build-qemu: manifest-check
 	@$(call component-enabled,qemu) || { \
-	  echo "build-qemu: component 'qemu' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
+	  echo "build-qemu: component 'qemu' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
 	}
 	@$(QEMU_CONFIGURE)
@@ -561,7 +561,7 @@ _locked-build-qemu-reconfig: manifest-check
 # fake PASS.  See sim/tools/gem5/build_gem5.py.
 _locked-build-gem5: manifest-check
 	@$(call component-enabled,gem5) || { \
-	  echo "build-gem5: component 'gem5' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
+	  echo "build-gem5: component 'gem5' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
 	}
 	@$(PYTHON) sim/tools/gem5/build_gem5.py --source $(GEM5_SRC) \
@@ -769,7 +769,7 @@ BUILTINS_ARCHIVE_SRC   = $(if $(BUILTINS_BUILD_REL),$(COMPILER_RT_BUILD)/$(BUILT
 # concurrently with lld and hit "ld.lld not found" on a cold tree (ISS-513).
 _locked-build-builtins: manifest-check build-mc build-lld
 	@$(call component-enabled,llvm-project) || { \
-	  echo "build-builtins: component 'llvm-project' is not enabled / commit pending (manifests/components.lock.toml); refusing to fake success"; \
+	  echo "build-builtins: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
 	}
 	@test -f $(LLVM_BUILD)/bin/clang || { echo "build-builtins: ERROR: $(LLVM_BUILD)/bin/clang not found -- run 'make build-mc' first"; exit 1; }
@@ -835,8 +835,8 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@$(PYTHON) tools/infra/check_install_tools.py
 	@$(PYTHON) toolchain/tools/llvm/check_cfx_alias_install.py
 	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib $(PICOLIBC_SYSROOT_DIR)/include $(PICOLIBC_SYSROOT_DIR)/lib
-	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from manifests/install-dirs.lock.toml via' 'tools/infra/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
-	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'manifests/install-dirs.lock.toml via tools/infra/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from userland/.manifests.toml [install_dirs] via' 'tools/infra/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'userland/.manifests.toml [install_dirs] via tools/infra/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
 	@echo "install-host: PASS"
 else
 _locked-install-host:
@@ -1577,7 +1577,7 @@ check-comment-refs:
 	@$(PYTHON) tools/infra/check_comment_refs.py
 
 # 目录清单门控 (m15-infra-005, **L1 成员**): 按必需清单注册表
-# `manifests/dir-guard-roots.toml` 逐个校验——目录的**直接子文件**（清单自身不计）== `files`
+# 根 `.manifests.toml` 的 `[gate].dir_guard_roots` 逐个校验——目录的**直接子文件**（清单自身不计）== `files`
 # 键、直接子目录 == `subdirs`，多一个/少一个都 FAIL；带 `sha256` 的条目逐字节校验；
 # `recursive = true` 时对子目录递归套用（单向 ⊆）。`owner` 只打印。**能力并入**原「spec
 # 只读册 sha256 锁」门控（spec 册新增/删除/改哈希）与原「`.tao/knowledge/` 顶层白名单」门控
@@ -1782,12 +1782,12 @@ check-cfx-vectors:
 	@$(PYTHON) toolchain/tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py
 
 # Install/product directory path guard (INFRA-019t): validates
-# manifests/install-dirs.lock.toml and scans for symlink prefix violations.
+# userland/.manifests.toml [install_dirs] and scans for symlink prefix violations.
 check-dirs:
 	@$(PYTHON) tools/infra/check_dirs.py --strict-worktrees
 
 # Repository-root entry guard (m20-infra-038): every direct entry at the repo
-# root must be git-tracked or listed in manifests/repo-root-allow.toml; a name
+# root must be git-tracked or listed in root .manifests.toml [gate].repo_root_allow; a name
 # containing ':' is an unconditional failure (remote `host:path` leak).
 check-root-entries:
 	@$(PYTHON) tools/infra/check_root_entries.py
@@ -2364,7 +2364,7 @@ inst-signature-data:
 	@$(PYTHON) tools/testcases/inst/check_inst_sig.py --write
 
 # ── 生成物管理 + 回归运行（TESTCASES-076t，P6）─────────────────────────────────────
-# 生成物根 = `test_artifacts_dir`（`manifests/install-dirs.lock.toml`，禁硬编码）。
+# 生成物根 = `test_artifacts_dir`（`userland/.manifests.toml` 的 `[install_dirs]`，禁硬编码）。
 # scope → 目录的**映射表**单一真源 = `tools/testcases/manage_tests.py`（`SCOPE_MAP`）；
 # 顶层出现未归属目录 ⇒ 红（防新产物目录悄悄长出）。
 TESTS_ROOT ?= $(TEST_ARTIFACTS_DIR)

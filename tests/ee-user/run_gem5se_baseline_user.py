@@ -59,6 +59,8 @@ import types
 
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+import manifest_data  # noqa: E402
 
 SUITES = ("libc-test", "llvm-ts", "embench")
 
@@ -135,18 +137,11 @@ def abspath(path: str) -> str:
 
 def component_lock_commit(name: str):
     """The locked upstream commit for a component (single source of truth)."""
-    path = os.path.join(REPO_ROOT, "manifests", "components.lock.toml")
     try:
-        text = open(path).read()
-    except OSError:
+        component = manifest_data.load_components(REPO_ROOT).get(name)
+    except manifest_data.ManifestError:
         return None
-    for m in re.finditer(r"\[\[component\]\](.*?)(?=\n\[\[component\]\]|\Z)",
-                         text, re.S):
-        body = m.group(1)
-        if re.search(r'^name\s*=\s*"%s"' % re.escape(name), body, re.M):
-            cm = re.search(r'^commit\s*=\s*"([0-9a-f]+)"', body, re.M)
-            return cm.group(1) if cm else None
-    return None
+    return component.get("commit") if component else None
 
 
 def series_patches(path="sim/gem5/series"):

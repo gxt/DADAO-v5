@@ -66,5 +66,5 @@ DADAO-0628 之前，还有一个 **meta-repo（`gxt/DADAO`，version 202406）**
 
 ## 参考
 
-- `.cache/refs/DADAO-0628`（只读参考）：`README.md`、`docs/development-roadmap.md`、`docs/greenfield-charter.md`、`docs/adr/0001~0015`、`manifests/references.toml`。
+- `.cache/refs/DADAO-0628`（只读参考）：`README.md`、`docs/development-roadmap.md`、`docs/greenfield-charter.md`、`docs/adr/0001~0015`、根 `.manifests.toml` 的 `[[reference]]`。
 - 前身：`.cache/refs/DADAO`（`gxt/DADAO`，version 202406）。

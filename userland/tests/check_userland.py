@@ -383,7 +383,7 @@ def main() -> int:
                         help="vmlinux (default <images_dir>/vmlinux)")
     parser.add_argument("--image-dir", default=None,
                         help="image directory (default <images_dir>; "
-                             "images_dir from manifests/install-dirs.lock.toml)")
+                             "images_dir from userland/.manifests.toml 的 [install_dirs])")
     parser.add_argument("--engines", default="user-qemu,user-gem5,vast-qemu,vast-gem5",
                         help="comma list of user-qemu,user-gem5,vast-qemu,vast-gem5")
     parser.add_argument("--cases", default=",".join(x["name"] for x in LOADS),

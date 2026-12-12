@@ -238,7 +238,7 @@ def main() -> int:
                         help="Buildroot output/target directory")
     parser.add_argument("--out", default=None,
                         help="output directory (default: images_dir from "
-                             "manifests/install-dirs.lock.toml via paths.py)")
+                             "userland/.manifests.toml 的 [install_dirs] via paths.py)")
     parser.add_argument("--log-dir", default=None,
                         help="mkfs/fsck log directory (default: <out>)")
     parser.add_argument("--mkfs-erofs", default=None,

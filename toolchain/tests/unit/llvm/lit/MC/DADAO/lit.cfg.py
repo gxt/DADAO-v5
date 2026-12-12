@@ -30,8 +30,7 @@ config.test_format = lit.formats.ShTest(False)
 here = os.path.dirname(os.path.abspath(__file__))
 root = here
 while (root != os.path.dirname(root)
-       and not os.path.isfile(os.path.join(root, 'manifests',
-                                           'install-dirs.lock.toml'))):
+       and not os.path.isfile(os.path.join(root, "tools", "infra", "paths.py"))):
     root = os.path.dirname(root)
 sys.path.insert(0, os.path.join(root, 'tools', 'infra'))
 import paths as dadao_paths

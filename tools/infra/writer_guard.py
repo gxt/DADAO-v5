@@ -2,7 +2,7 @@
 """Shared build-tree / install-root writer registry + fail-closed read guard.
 
 Why (``ISS-373``, P1): several tasks share ``.work/build/**``, ``.work/source/**``
-and the install root (``.dadao/**``, ``manifests/install-dirs.lock.toml``).
+and the install root (``.dadao/**``, ``userland/.manifests.toml 的 [install_dirs]``).
 Task worktrees symlink ``.work``/``.dadao`` into the main worktree, so a build
 started by one session *replaces binaries another session is reading*:
 

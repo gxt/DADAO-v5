@@ -1,15 +1,39 @@
-format = 1
-captured_on = "2026-11-12"
-policy = "reference-only; tarball snapshot, NO git history"
+schema = 2
+work_root = ".work"
 
-# 为什么用快照而不是 `references.lock.toml` 里的 git 镜像：
+# 参考仓库与参考快照（只读输入；根清单承载 `[[reference]]`）。
+# Reference repositories are read-only inputs. Only specification text,
+# architecture and engineering lessons are reused; no implementation is copied.
+
+[[reference]]
+id = "DADAO-0628"
+path = ".cache/refs/DADAO-0628"
+repository = "https://github.com/holight1/DADAO-0628.git"
+head = "2d270604b778d609e1a09b4047271b5309005ffc"
+reuse = "架构与工程教训，不复制实现"
+
+[[reference]]
+id = "DADAO"
+path = ".cache/refs/DADAO"
+repository = "https://github.com/gxt/DADAO.git"
+head = "f9bde0481668ffab325db8d8c5d8c4cc791c6232"
+reuse = "各阶段早期实现的架构与工程教训，不复制实现"
+
+[[reference]]
+id = "riscv-arch-test"
+path = ".cache/refs/riscv-arch-test"
+repository = "https://github.com/riscv-non-isa/riscv-arch-test.git"
+head = "0a2f8c8b16dae159845eb632d6d8bdb2b80c4784"
+reuse = "测试用例设计与签名（signature）机制参考；PTE 编码/异常码/端序不同，不复制被测代码"
+
+# 为什么用快照而不是 `[[reference]]` 里的 git 镜像：
 # 2026-11-12 实测，GitHub 的 git 协议（clone/fetch）在本机不可用——
 #   `git clone --mirror` 超时（curl 56）；`--depth 1` 触发 "less than 1000 bytes/sec"；
 # 而 codeload 的 tar.gz 走普通 HTTPS 正常（~1.4 MB/s）。
 # 因此这两份参考材料以 tarball 快照保存：可读、可 grep，但**不能 git log/blame/diff 历史**。
 # 需要历史版本时：另找网络时段做全量克隆，或走镜像（源需用户确认）。
 
-[[snapshot]]
+[[reference]]
 id = "riscv-unified-db"
 path = ".cache/refs/riscv-unified-db"
 upstream = "https://github.com/riscv/riscv-unified-db"
@@ -25,7 +49,7 @@ key_files = [
   "backends",                         # 生成器矩阵（doc / ISS / header / sverilog）
 ]
 
-[[snapshot]]
+[[reference]]
 id = "DADAO-v5-pr4"
 path = ".cache/refs/DADAO-v5-pr4"
 upstream = "https://github.com/shuaige666666/DADAO-v5"
@@ -39,4 +63,15 @@ key_files = [
   "tools/rtl/generate_dadao_exec_table.py",                     # 从 opcodes 生成描述符
   "tools/rtl/check_dadao_exec_coverage.py",                     # 独立重算 + 逐 id 断言
   "tools/rtl/check_dadao_alu_oracle.py",                        # ALU 语义独立实现
+]
+
+[gate]
+dir_guard_roots = ["spec", "idl", ".tao", "components", "tests", "toolchain", "sim", "kernel", "userland"]
+repo_root_allow = [
+  { name = ".git", reason = "Git 元数据（目录或 worktree 的 gitdir 文件），任何检出/工作树都有；永不入库。" },
+  { name = ".work", reason = "任务工作区与构建树根（.gitignore 第 2 行）；运行期创建，按任务收尾规则清理。" },
+  { name = ".longrace", reason = "longrace 运行期私有工作区（source/build/logs，每次启动重建）；已 gitignore，不随仓库演进。" },
+  { name = ".dadao", reason = "安装/产物根（ADR-0016 D1，.gitignore 第 8 行）；由 install-host/build-* 生成。" },
+  { name = ".cache", reason = "上游 bare mirror 持久对象库（.gitignore 第 5 行）；仅在有镜像的机器上存在。" },
+  { name = ".vscode", reason = "本地编辑器工作区设置（.gitignore 第 19 行），属个人环境配置、不入库。" },
 ]

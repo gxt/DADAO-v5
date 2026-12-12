@@ -25,7 +25,7 @@ Submodule patch sets (rev. 2026-11-09)
 ``make-patch <component>`` also exports every declared
 ``[[component.submodule_patch]]`` set from the submodule worktree
 (``<source>/<submodule path>``), with the same E1/E3 rules against the commit
-pinned for that path in the component's ``submodule_lock``.  The submodule
+pinned for that path in the component's ``[submodules]``.  The submodule
 gitlink path itself is **not** exported as a top-level patch: it is not a
 file change but the recorded submodule commit, and its content is the
 submodule's own patch set.
@@ -48,9 +48,9 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
+import manifest_data
 import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,8 +60,9 @@ INDEX_RE = re.compile(r"^index [0-9a-f]+\.\.[0-9a-f]+.*$", re.MULTILINE)
 
 
 def load_manifest() -> dict:
-    with (ROOT / "manifests/components.lock.toml").open("rb") as stream:
-        return tomllib.load(stream)
+    """组件表 + 工作区根（`manifest_data` 合并所有一级清单）。"""
+    return {"component": list(manifest_data.load_components(ROOT).values()),
+            "work_root": manifest_data.load_work_root(ROOT)}
 
 
 def shared_source_root(manifest: dict) -> Path:
@@ -270,7 +271,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Export a component worktree as a tree-shaped patch set."
     )
-    parser.add_argument("component", help="component name from components.lock.toml")
+    parser.add_argument("component", help="component name from 组件清单")
     parser.add_argument(
         "--dry-run",
         action="store_true",

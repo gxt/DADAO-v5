@@ -3,18 +3,13 @@ from __future__ import annotations
 
 import re
 import sys
-import tomllib
 from pathlib import Path
 
+import manifest_data
 import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
-
-
-def load(name: str) -> dict:
-    with (ROOT / "manifests" / name).open("rb") as stream:
-        return tomllib.load(stream)
 
 
 def check_components(components: dict, errors: list[str]) -> None:
@@ -22,7 +17,7 @@ def check_components(components: dict, errors: list[str]) -> None:
     for component in components.get("component", []):
         name = component.get("name", "")
         if not name or name in seen:
-            errors.append(f"components.lock.toml: invalid or duplicate component {name!r}")
+            errors.append(f"component manifest: invalid or duplicate component {name!r}")
         seen.add(name)
         if not component.get("repository"):
             errors.append(f"component {name}: repository is required")
@@ -98,7 +93,7 @@ def check_components(components: dict, errors: list[str]) -> None:
             if not SHA1.fullmatch(locked.get(sub_path, "")):
                 errors.append(
                     f"component {name}: submodule {sub_path}: no pinned commit in "
-                    f"{component.get('submodule_lock')} (the base of its patch set)"
+                    "its [submodules] snapshot (the base of its patch set)"
                 )
 
 
@@ -106,9 +101,10 @@ def check_references(references: dict, errors: list[str]) -> None:
     for reference in references.get("reference", []):
         ident = reference.get("id", "")
         if not ident:
-            errors.append("references.lock.toml: reference id is required")
-        if not SHA1.fullmatch(reference.get("head", "")):
-            errors.append(f"reference {ident}: head must be a full commit")
+            errors.append("reference 清单: reference id is required")
+        pinned = reference.get("head") or reference.get("commit") or ""
+        if not SHA1.fullmatch(pinned):
+            errors.append(f"reference {ident}: head/commit must be a full commit")
         # v5 uses project-relative paths under .work/ (0628 required absolute
         # paths pointing at the original author's local checkouts).
         path = reference.get("path", "")
@@ -118,8 +114,8 @@ def check_references(references: dict, errors: list[str]) -> None:
 
 def main() -> int:
     errors: list[str] = []
-    components = load("components.lock.toml")
-    references = load("references.lock.toml")
+    components = {"component": list(manifest_data.load_components(ROOT).values())}
+    references = {"reference": list(manifest_data.load_references(ROOT).values())}
 
     check_components(components, errors)
     check_references(references, errors)

@@ -6,14 +6,13 @@
 
 **必需清单注册表**
 
-优先读仓库根 `.manifests.toml` 的 `[gate].dir_guard_roots`：
+读仓库根 `.manifests.toml` 的 `[gate].dir_guard_roots`：
 
     schema = 2
     [gate]
-    dir_guard_roots   = ["spec", ".tao", ".tao/knowledge"]
+    dir_guard_roots   = ["spec", ".tao", "components"]
     repo_root_allow   = [{ name = ".work", reason = "..." }]
 
-未提供时**回退**旧注册表 `manifests/dir-guard-roots.toml`（`schema = 1` + `roots = [...]`）。
 门控**按注册表逐个校验**（不是「扫到什么管什么」）——删某份清单不再等于关闭对该目录的
 约束：注册表登记的目录缺清单 ⇒ FAIL。注册表自身缺失/不可解析 ⇒ FAIL（否则删注册表即关闭）。
 **游离清单**（磁盘上有 `.manifests.toml` 但所在目录未登记，根清单除外）⇒ **FAIL**：只提示
@@ -50,6 +49,12 @@
                                   + `owner` + `files` + `subdirs` + `recursive` + `ignore`
                                   + `subdir_owners`，逐子树按 A2/A4/A5/A6/A8/A9 校验；
                                   **子树内不得再放 `.manifests.toml`**（二层回潮 ⇒ FAIL）
+    [submodules]                  组件检出里的子模块快照：`[[submodules.submodule]]`
+                                  每项 `path`/`url`/`commit` 必填、`commit` 为 40 位小写
+                                  十六进制、`path` 唯一；`lite`/`dadao_extra` 为布尔
+    work_root / captured_on / policy / format
+                                  清单元数据：`work_root` 为工作区根（默认 `.work`），
+                                  其余只做类型校验
 
 **元数据-only**：无 `files`/`subdirs` 但有上述任一段的清单合法，不触发 A7，也不做目录
 双向集合校验（数据消费由 `tools/infra/manifest_data.py` 负责）。
@@ -99,11 +104,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ".manifests.toml"
-REGISTRY = Path("manifests") / "dir-guard-roots.toml"
-META_SECTIONS = ("component", "reference", "gate", "install_dirs", "subtree")
+META_SECTIONS = ("component", "reference", "gate", "install_dirs", "subtree", "submodules")
 ALLOWED_TOP = frozenset({"schema", "owner", "subdirs", "recursive", "ignore", "files",
-                         "subdir_owners", *META_SECTIONS})
-ALLOWED_REGISTRY = frozenset({"schema", "roots"})
+                         "subdir_owners", "work_root", "captured_on", "policy", "format",
+                         *META_SECTIONS})
 ALLOWED_GATE = frozenset({"dir_guard_roots", "repo_root_allow"})
 ALLOWED_SUBTREE = frozenset({"path", "owner", "files", "subdirs", "recursive", "ignore",
                              "subdir_owners"})
@@ -158,38 +162,22 @@ def _valid_roots(where: str, roots, errors: list[str]) -> list[str] | None:
 
 
 def load_registry(root: Path, errors: list[str]) -> list[str] | None:
-    """Read the required-manifest registry; fail-closed when neither source exists."""
+    """Read the required-manifest registry from the root manifest; fail-closed."""
     root_manifest = root / MANIFEST
-    if root_manifest.is_file():
-        try:
-            doc = tomllib.loads(root_manifest.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-            errors.append(f"{MANIFEST}: 无法解析 TOML：{exc}")
-            return None
-        gate = doc.get("gate")
-        if isinstance(gate, dict) and "dir_guard_roots" in gate:
-            return _valid_roots(f"{MANIFEST}[gate].dir_guard_roots",
-                                gate["dir_guard_roots"], errors)
-
-    path = root / REGISTRY
-    if not path.is_file():
-        errors.append(
-            f"{MANIFEST}[gate].dir_guard_roots 与 {REGISTRY.as_posix()} 均缺失"
-            f"（必需清单目录的唯一真源；删它等于关闭本门控）")
+    if not root_manifest.is_file():
+        errors.append(f"{MANIFEST}: 根清单缺失（`[gate].dir_guard_roots` 的唯一真源；"
+                      f"删它等于关闭本门控）")
         return None
     try:
-        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+        doc = tomllib.loads(root_manifest.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        errors.append(f"{REGISTRY.as_posix()}: 无法解析 TOML：{exc}")
+        errors.append(f"{MANIFEST}: 无法解析 TOML：{exc}")
         return None
-
-    unknown = sorted(set(doc) - ALLOWED_REGISTRY)
-    if unknown:
-        errors.append(
-            f"{REGISTRY.as_posix()}: 未知顶层键 {unknown}（允许 {sorted(ALLOWED_REGISTRY)}）")
-    if doc.get("schema") != 1:
-        errors.append(f"{REGISTRY.as_posix()}: schema 须为 1（实际 {doc.get('schema')!r}）")
-    return _valid_roots(REGISTRY.as_posix(), doc.get("roots"), errors)
+    gate = doc.get("gate")
+    if not isinstance(gate, dict) or "dir_guard_roots" not in gate:
+        errors.append(f"{MANIFEST}: 缺 [gate].dir_guard_roots（必需清单目录的唯一真源）")
+        return None
+    return _valid_roots(f"{MANIFEST}[gate].dir_guard_roots", gate["dir_guard_roots"], errors)
 
 
 def required_manifests(root: Path, roots: list[str], errors: list[str]) -> list[Path]:
@@ -201,11 +189,11 @@ def required_manifests(root: Path, roots: list[str], errors: list[str]) -> list[
     for rel in roots:
         directory = root / rel
         if not directory.is_dir():
-            errors.append(f"{rel}: 注册表登记的目录不存在（{REGISTRY.as_posix()} 要求它带 {MANIFEST}）")
+            errors.append(f"{rel}: 注册表登记的目录不存在（{MANIFEST} 的 [gate].dir_guard_roots 要求它带清单）")
             continue
         manifest = directory / MANIFEST
         if not manifest.is_file():
-            errors.append(f"{rel}: 缺少清单 {MANIFEST}（该目录已登记在 {REGISTRY.as_posix()}，删清单不放行）")
+            errors.append(f"{rel}: 缺少清单 {MANIFEST}（该目录已登记在 {MANIFEST} 的 [gate].dir_guard_roots，删清单不放行）")
             continue
         out.append(manifest)
 
@@ -351,6 +339,40 @@ def _check_install_dirs(where: str, table, errors: list[str]) -> dict:
     return table
 
 
+def _check_submodules(where: str, table, errors: list[str]) -> dict:
+    if not isinstance(table, dict):
+        errors.append(f"{where}: submodules 须为表（实际 {type(table).__name__}）")
+        return {}
+    fmt = table.get("format")
+    if fmt is not None and not isinstance(fmt, int):
+        errors.append(f"{where}: submodules.format 须为整数（实际 {fmt!r}）")
+    entries = table.get("submodule", [])
+    if not isinstance(entries, list) or any(not isinstance(e, dict) for e in entries):
+        errors.append(f"{where}: submodules.submodule 须为数组表（实际 {entries!r}）")
+        return table
+    seen: set[str] = set()
+    for index, entry in enumerate(entries):
+        path = entry.get("path")
+        if not isinstance(path, str) or not path or path.startswith("/") \
+                or any(part in ("", ".", "..") for part in Path(path).parts):
+            errors.append(f"{where}: submodules.submodule[{index}] 缺合法 path（实际 {path!r}）")
+            continue
+        if path in seen:
+            errors.append(f"{where}: submodules.submodule 重名 path {path!r}")
+        seen.add(path)
+        for key in ("url", "commit"):
+            if not isinstance(entry.get(key), str) or not entry.get(key):
+                errors.append(f"{where}: submodules.submodule {path!r} 缺非空 {key}")
+        commit = entry.get("commit")
+        if isinstance(commit, str) and commit and not SHA1_RE.match(commit):
+            errors.append(f"{where}: submodules.submodule {path!r}.commit 须为 40 位小写十六进制")
+        for flag in ("lite", "dadao_extra"):
+            value = entry.get(flag)
+            if value is not None and not isinstance(value, bool):
+                errors.append(f"{where}: submodules.submodule {path!r}.{flag} 须为布尔")
+    return table
+
+
 def _check_gate(where: str, table, errors: list[str]) -> dict:
     if not isinstance(table, dict):
         errors.append(f"{where}: gate 须为表（实际 {type(table).__name__}）")
@@ -456,6 +478,14 @@ def load_manifest(path: Path, errors: list[str]) -> dict | None:
     gates = _check_gate(where, doc["gate"], errors) if "gate" in doc else {}
     install_dirs = _check_install_dirs(where, doc["install_dirs"], errors) \
         if "install_dirs" in doc else {}
+    submodules = _check_submodules(where, doc["submodules"], errors) \
+        if "submodules" in doc else {}
+    for key in ("work_root", "captured_on", "policy"):
+        value = doc.get(key)
+        if value is not None and (not isinstance(value, str) or not value):
+            errors.append(f"{where}: {key} 须为非空字符串（实际 {value!r}）")
+    if "format" in doc and not isinstance(doc["format"], int):
+        errors.append(f"{where}: format 须为整数（实际 {doc['format']!r}）")
     subtrees: list[dict] = []
     if "subtree" in doc:
         raw = doc["subtree"]
@@ -478,7 +508,8 @@ def load_manifest(path: Path, errors: list[str]) -> dict | None:
             "subdirs": subdirs, "recursive": recursive, "ignore": ignore,
             "files": files, "subdir_owners": subdir_owners,
             "component": components, "reference": references, "gate": gates,
-            "install_dirs": install_dirs, "subtree": subtrees}
+            "install_dirs": install_dirs, "subtree": subtrees,
+            "submodules": submodules}
 
 
 def check_tree(manifest_dir: Path, doc: dict, rel_dir: str,
@@ -757,7 +788,12 @@ def _with_ignore(text: str, names: str = '["__pycache__"]') -> str:
     return text.replace("recursive = false", f"recursive = false\nignore = {names}")
 
 
-REGISTRY_TEXT = 'schema = 1\nroots = ["a", "b"]\n'
+ROOT_GATE = """schema = 2
+
+[gate]
+dir_guard_roots = ["a", "b"]
+repo_root_allow = []
+"""
 
 
 def _build_tree(root: Path, *, self_listed: bool = False) -> None:
@@ -765,7 +801,7 @@ def _build_tree(root: Path, *, self_listed: bool = False) -> None:
     subprocess.run(["git", "-C", str(root), "init", "-q"], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _write(root / ".gitignore", "__pycache__/\n")
-    _write(root / REGISTRY, REGISTRY_TEXT)
+    _write(root / MANIFEST, ROOT_GATE)
     _write(root / "a" / "x.txt", "alpha\n")
     _write(root / "a" / "y.txt", "beta\n")
     _write(root / "a" / "sub" / "deep.txt", "deep\n")      # 非递归：子目录内容不限
@@ -801,10 +837,11 @@ def self_test() -> int:
         # ── 注册表（fail-closed）──
         ("删除某份清单（注册表仍要求它）",
          lambda r: (r / "a" / MANIFEST).unlink(), 1, "a: 缺少清单 .manifests.toml"),
-        ("删除注册表",
-         lambda r: (r / REGISTRY).unlink(), 1, "均缺失"),
+        ("删除根清单",
+         lambda r: (r / MANIFEST).unlink(), 1, "根清单缺失"),
         ("注册表登记不存在的目录",
-         lambda r: _write(r / REGISTRY, 'schema = 1\nroots = ["a", "b", "ghost"]\n'),
+         lambda r: _write(r / MANIFEST, ROOT_GATE.replace(
+             '["a", "b"]', '["a", "b", "ghost"]')),
          1, "ghost: 注册表登记的目录不存在"),
         ("游离清单（目录未登记）",
          lambda r: _write(r / "c" / MANIFEST, 'schema = 1\nsubdirs = []\n'),
@@ -872,12 +909,30 @@ def self_test() -> int:
         ("[[subtree]] 下二层清单回潮",
          lambda r: _write(r / "a" / "sub" / MANIFEST, 'schema = 2\nsubdirs = []\n'),
          1, "子树内不得再放清单"),
-        ("[gate] 回退旧注册表（root 无 gate）",
-         lambda r: (_write(r / MANIFEST, V2_ROOT_NO_GATE),
-                    _write(r / REGISTRY, 'schema = 1\nroots = ["a"]\n')),
-         0, ""),
-        ("[gate] 与旧注册表均缺失",
-         lambda r: _write(r / MANIFEST, V2_ROOT_NO_GATE), 1, "均缺失"),
+        ("[gate] 缺失",
+         lambda r: _write(r / MANIFEST, V2_ROOT_NO_GATE), 1, "缺 [gate].dir_guard_roots"),
+        ("[submodules] 合法",
+         lambda r: _write(r / MANIFEST, V2_ROOT + """
+[submodules]
+format = 1
+[[submodules.submodule]]
+path = "generators/testchipip"
+url = "https://example.invalid/testchipip.git"
+commit = "0123456789abcdef0123456789abcdef01234567"
+lite = true
+"""), 0, ""),
+        ("[submodules] path 重名",
+         lambda r: _write(r / MANIFEST, V2_ROOT + """
+[submodules]
+[[submodules.submodule]]
+path = "a"
+url = "https://example.invalid/a.git"
+commit = "0123456789abcdef0123456789abcdef01234567"
+[[submodules.submodule]]
+path = "a"
+url = "https://example.invalid/b.git"
+commit = "0123456789abcdef0123456789abcdef01234567"
+"""), 1, "重名 path"),
         ("[[component]] 重名",
          lambda r: _write(r / MANIFEST, V2_ROOT + '\n[[component]]\nname = "comp1"\n'),
          1, "component 重名"),

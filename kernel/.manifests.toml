@@ -1,0 +1,76 @@
+schema = 2
+
+
+# Linux kernel source — the **kernel port target** from M14 on
+# (`arch/dadao/**`, docs/Process-01 §2 tree-shaped patch set) *and* the syscall
+# number table source that the contract pins against (asm-generic/unistd.h +
+# arch/riscv/include/uapi/asm/unistd.h).
+#
+# History: up to M13 it was a *reference input* only (ADR-0025 D2: no kernel
+# target) and therefore carried no patch set (`patchless`).  M14 flips the
+# component to a patched one: the baseline below is unchanged, `patchless` is
+# gone, and the port lands as a tree-shaped patch set under kernel/linux/.
+# The patch set is deliberately **empty** at first (legal first state,
+# docs/Process-01 §2: empty `series` + `patches/.gitkeep` only); the first patches land here.  Same transition as musl / libc-test.
+#
+# Source form: a git baseline (user ruling 2026-10-14), so any local change can
+# always be turned into a diff/patch. The signed tarball in .cache/
+# (linux-7.2.10.tar.xz, sha256 2feaa70453e91f541be6a5c9078d8168e081af45a3d971
+# 8054850538cff2ebf3, plus .tar.sign) is kept as a *verification artefact* only
+# and must never be used as the component source (a tarball cannot produce a
+# git diff).
+#
+# `commit` is the commit that the annotated tag object `v7.2.10` peels to
+# (`git rev-parse v7.2.10^{}`); the tag object itself
+# (57eee103859fa039a1f2bf343c4453ef40661be8, what `git ls-remote` reports for
+# refs/tags/v7.2.10) is NOT a commit and must not be recorded here — same
+# convention as qemu, whose recorded commit is likewise the peeled commit and
+# not its tag object.
+[[component]]
+name = "linux"
+enabled = true
+repository = "https://mirrors.tuna.tsinghua.edu.cn/git/linux-stable.git"
+commit = "7b20d05fd38de8e0be168956f6fd241d750c7d69"
+shallow = true
+shallow_ref = "v7.2.10"
+# The two fields below replace the former `patchless` flag (2026-11-13).  `patches/.gitkeep` is the only file under patches/ until the
+# first patch lands: the empty patch set is a legal first state.
+patch_dir = "kernel/linux/patches"
+patch_series = "kernel/linux/series"
+role = "Linux kernel port target (arch/dadao) + syscall numbering-table reference"
+
+# Primary mirror = TUNA (user ruling 2026-10-14: TUNA 主). It is listed as an
+# explicit source[0] -- not just via `repository` -- because
+# tools/infra/fetch.py::select_source prefers source[0] over `repository` when
+# a source list is present. The URL is identical to `repository` above.
+[[component.source]]
+name = "tuna"
+url = "https://mirrors.tuna.tsinghua.edu.cn/git/linux-stable.git"
+
+# Backup source.
+[[component.source]]
+name = "kernel-org"
+url = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
+
+
+# LTP -- the Linux Test Project's system-call test suite (M18).
+# A *test corpus* component: the upstream tree is fetched read-only into
+# `.work/source/ltp` and the DADAO adaptations (64 KiB pages, big endian) live
+# in the component's own tree-shaped patch set, so every deviation from upstream
+# is a reviewable patch (docs/Process-01).  The corpus itself is never committed.
+#
+# Source (user ruling 2026-11-22): github.com/linux-test-project/ltp, tag
+# `20260930`.  The tag is **annotated**: `git ls-remote` reports the tag object
+# a6bade7f... and its `^{}` line peels to the commit recorded here (a tag object
+# is not a commit and must not be recorded -- same convention as qemu/linux).
+# Channnel: shallow bare mirror (`--depth 1 --branch 20260930`), no mirror host.
+[[component]]
+name = "ltp"
+enabled = true
+repository = "https://github.com/linux-test-project/ltp.git"
+commit = "2279d708c817db657611a30c427c7d06c4360049"
+shallow = true
+shallow_ref = "20260930"
+patch_dir = "kernel/ltp/patches"
+patch_series = "kernel/ltp/series"
+role = "Linux system-call test corpus (M18 suite: syscall/ABI breadth on DADAO)"

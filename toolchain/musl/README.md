@@ -1,6 +1,6 @@
 # musl 组件（musl）
 
-DADAO 的 Linux 用户态 C 库底座（**M8**：无内核的 Linux 用户态栈，`ADR-0025 D2/D6`）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（`shallow_ref = "v1.2.6"`，精确 commit `9fa28ece…`）；工作树由 `make fetch` + `make apply-series` 在 `.work/source/musl` 建立（浅裸镜像 `.cache/musl.git`）。
+DADAO 的 Linux 用户态 C 库底座（**M8**：无内核的 Linux 用户态栈，`ADR-0025 D2/D6`）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（`shallow_ref = "v1.2.6"`，精确 commit `9fa28ece…`）；工作树由 `make fetch` + `make apply-series` 在 `.work/source/musl` 建立（浅裸镜像 `.cache/musl.git`）。
 
 ## 补丁集
 

@@ -17,11 +17,11 @@ This tool fixes that in one command:
    worktrees) the master does not, and silently deleting them is worse than a
    leftover file.  ``--dry-run`` prints the plan and writes nothing.
 2. **per-commit verification** -- for every enabled component in
-   ``manifests/components.lock.toml`` run
+   first-level ``.manifests.toml`` components run
    ``git -C <cache>/<name>.git cat-file -e <commit>^{commit}`` on the node;
    any missing commit fails the node with a "cache stale, re-run sync" hint.
    The same check covers the submodule mirrors of a component that declares
-   ``submodule_lock``: for every required entry (``lite = true`` or
+   ``[submodules]``: for every required entry (``lite = true`` or
    ``dadao_extra = true``) the node must hold
    ``<cache>/submodules/<sanitized-path>.git`` with the pinned commit, because
    ``fetch.py`` refuses to clone those from GitHub on a build node.
@@ -71,8 +71,10 @@ import re
 import shlex
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_data
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOCAL_CACHE = REPO_ROOT / ".cache"
@@ -144,28 +146,21 @@ def load_submodules() -> list[tuple[str, str, str]]:
     ``dadao_extra = true`` (this repository's extras); the union must match
     ``fetch.py``'s selection exactly.
     """
-    manifest = REPO_ROOT / "manifests" / "components.lock.toml"
     try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        fail(f"cannot read {manifest}: {exc}")
+        components = manifest_data.load_components(REPO_ROOT)
+    except manifest_data.ManifestError as exc:
+        fail(str(exc))
     found: list[tuple[str, str, str]] = []
-    for comp in data.get("component", []):
-        lock = comp.get("submodule_lock")
-        if not comp.get("enabled") or not lock:
+    for comp in components.values():
+        if not comp.get("enabled") or not comp.get("submodules"):
             continue
-        lock_path = REPO_ROOT / lock
-        try:
-            lock_data = tomllib.loads(lock_path.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError) as exc:
-            fail(f"cannot read {lock_path}: {exc}")
-        for entry in lock_data.get("submodule", []):
+        for entry in comp["submodules"]:
             if not (entry.get("lite") or entry.get("dadao_extra")):
                 continue
             path = entry.get("path", "")
             commit = entry.get("commit", "")
             if not path or not commit:
-                fail(f"{lock}: required submodule {path!r} has no path/commit")
+                fail(f"{comp['name']}: required submodule {path!r} has no path/commit")
             found.append((path, submodule_mirror_name(path), commit))
     return found
 
@@ -190,15 +185,14 @@ def load_patchset_gitlinks() -> tuple[list[tuple[str, str, str, Path]], list[str
     commit in the submodule worktree; a missing shared tree or worktree yields
     a note instead of a requirement (nothing to export on a fresh controller).
     """
-    manifest = REPO_ROOT / "manifests" / "components.lock.toml"
     try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        fail(f"cannot read {manifest}: {exc}")
-    work_root = data.get("work_root", ".work")
+        components = manifest_data.load_components(REPO_ROOT)
+        work_root = manifest_data.load_work_root(REPO_ROOT)
+    except manifest_data.ManifestError as exc:
+        fail(str(exc))
     found: list[tuple[str, str, str, Path]] = []
     notes: list[str] = []
-    for comp in data.get("component", []):
+    for comp in components.values():
         sets = comp.get("submodule_patch") or []
         if not comp.get("enabled") or not sets:
             continue
@@ -213,7 +207,7 @@ def load_patchset_gitlinks() -> tuple[list[tuple[str, str, str, Path]], list[str
         for entry in sets:
             path = entry.get("path", "")
             if not path:
-                fail(f"{manifest}: component {name!r} submodule_patch has no path")
+                fail(f"component {name!r}: submodule_patch entry has no path")
             worktree = source / path
             if not (worktree / ".git").exists():
                 notes.append(
@@ -287,20 +281,19 @@ def export_patchset_gitlinks(
 
 
 def load_components() -> list[tuple[str, str]]:
-    manifest = REPO_ROOT / "manifests" / "components.lock.toml"
     try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        fail(f"cannot read {manifest}: {exc}")
+        merged = manifest_data.load_components(REPO_ROOT)
+    except manifest_data.ManifestError as exc:
+        fail(str(exc))
     components = []
-    for comp in data.get("component", []):
+    for comp in merged.values():
         if not comp.get("enabled"):
             continue
         if not comp.get("commit"):
-            fail(f"{manifest}: enabled component {comp.get('name')!r} has no pinned commit")
+            fail(f"enabled component {comp.get('name')!r} has no pinned commit")
         components.append((comp["name"], comp["commit"]))
     if not components:
-        fail(f"{manifest}: no enabled component has a pinned commit; nothing to verify")
+        fail("no enabled component has a pinned commit; nothing to verify")
     return components
 
 

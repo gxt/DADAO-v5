@@ -139,14 +139,14 @@ int c_mem(int a) { asm volatile("add.st %0, %0, %0" : "+r"(a) :: "memory"); retu
 # ---------------------------------------------------------------------------
 
 def install_bin() -> Path:
-    """安装根 bin（`manifests/install-dirs.lock.toml` 经 paths.py 解析）。"""
+    """安装根 bin（`userland/.manifests.toml 的 [install_dirs]` 经 paths.py 解析）。"""
     return linux_paths.toolchain_bin()
 
 
 def build_bin() -> Path:
     """LLVM 构建树 bin。
 
-    布局 = `<work_root>/build/<组件>/bin`（`components.lock.toml` 的 `work_root`，
+    布局 = `<work_root>/build/<组件>/bin`（`组件清单` 的 `work_root`，
     经 paths.linux_build_dir() 解析；本脚本不另派生 work_root）。
     """
     return linux_paths.linux_build_dir().parent / "llvm" / "bin"
@@ -786,7 +786,7 @@ def render(matrix: dict, live: dict, stamp: str) -> str:
     lines += [
         "## 4. 可直接消费的工具选择",
         "",
-        "`<install-root>` = `manifests/install-dirs.lock.toml` 的 "
+        "`<install-root>` = `userland/.manifests.toml 的 [install_dirs]` 的 "
         "`host_toolchain_dir`；内核 make 传变量时按下列来源：",
         "",
         f"- `CC=<install-root>/bin/clang --target={TARGET}`（必须带 target；"

@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """Show locked component/reference state against the local checkouts.
 
-Components are read from ``manifests/components.lock.toml`` and references from
-``manifests/references.lock.toml``. Reference ``path`` entries are project
+Components and references are read from the first-level ``.manifests.toml``
+files by ``manifest_data``.  Reference ``path`` entries are project
 relative (e.g. ``.cache/refs/DADAO-0628``); each existing worktree is queried with
 ``git rev-parse HEAD`` and ``git status --porcelain``.
 """
 from __future__ import annotations
 
 import subprocess
-import tomllib
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "infra"))
 
-
-def load(name: str) -> dict:
-    with (ROOT / "manifests" / name).open("rb") as stream:
-        return tomllib.load(stream)
+import manifest_data  # noqa: E402  (path 依赖上面的 sys.path)
 
 
 def git_value(path: Path, *args: str) -> str:
@@ -32,8 +30,8 @@ def git_value(path: Path, *args: str) -> str:
 
 
 def main() -> int:
-    components = load("components.lock.toml").get("component", [])
-    references = load("references.lock.toml").get("reference", [])
+    components = list(manifest_data.load_components(ROOT).values())
+    references = list(manifest_data.load_references(ROOT).values())
 
     print("Components")
     for component in components:

@@ -1,7 +1,7 @@
 # IDL 与 UDB 的差异盘点（结论索引）
 
 > **性质**：IDL 差异盘点 的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。逐条原文（两侧引用 + 分类 + 优先级）在本任务书「盘点结论」段。
-> **对照物**：`riscv-unified-db`（UDB，`manifests/reference-snapshots.toml` 锁 tarball 快照）的 ISA Description Language 与 `spec/std/isa/isa/*.idl`；另以三执行机（QEMU / gem5 / RTL）交叉核对「实现是否忠实于 IDL」。
+> **对照物**：`riscv-unified-db`（UDB，`根 .manifests.toml 的 [[reference]]` 锁 tarball 快照）的 ISA Description Language 与 `spec/std/isa/isa/*.idl`；另以三执行机（QEMU / gem5 / RTL）交叉核对「实现是否忠实于 IDL」。
 > **规模**：263 条 operation 逐条判定 —— **一致 100 / 偏离 68 / 特有 95**；`idl/lib/fp.idl` DADAO 108 函数 vs UDB 60（移植 49、未移植 11、新增 59）。
 > **整改权**：由用户逐项决定；D1/D2 已立任务，D3 已按平台拆三件。
 
@@ -9,7 +9,7 @@
 - operation：263（IDL `^# id:` 条数 = `contracts/opcodes.yaml` 的 `^- id:` 条数；两集合相等由脚本断言，不按 IDL 自证）
 - fp.idl 函数：DADAO 108 / UDB 60；移植 49（改名 13）/ 未移植 11 / DADAO 新增 59
 - 执行机：三侧补丁共 24+91+16=131 个文件；按家族抽 10 条（QEMU 6 / gem5 2 / RTL 2，去重 10 个文件）
-- 对照物：UDB 快照 `176fc36…`（`manifests/reference-snapshots.toml`）
+- 对照物：UDB 快照 `176fc36…`（`根 .manifests.toml 的 [[reference]]`）
 - 枚举命令：`cat idl/SimRISC-*.idl | grep -c '^# id: '`、`grep -c '^- id: ' contracts/opcodes.yaml`、`grep -cE '^(builtin )?function [A-Za-z_0-9]+\?? \{' idl/lib/fp.idl`（UDB 侧同式）、`find components/{qemu/patches/target/dadao,gem5/patches/src/arch/dadao,chipyard/patches/generators/dadao-wuming} -type f | wc -l`
 
 **1. operation 分类（合计 263：一致 100 / 偏离 68 / 特有 95）**

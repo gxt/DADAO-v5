@@ -75,10 +75,10 @@ EXIT_W0 = EXIT_BLOCK & 0xFFFF
 def _repo_root():
     d = os.path.dirname(os.path.abspath(__file__))
     while d != "/":
-        if os.path.isfile(os.path.join(d, "manifests", "components.lock.toml")):
+        if os.path.isfile(os.path.join(d, "tools", "infra", "paths.py")):
             return d
         d = os.path.dirname(d)
-    raise RuntimeError("repo root not found (manifests/components.lock.toml)")
+    raise RuntimeError("repo root not found (tools/infra/paths.py)")
 
 
 REPO_ROOT = _repo_root()

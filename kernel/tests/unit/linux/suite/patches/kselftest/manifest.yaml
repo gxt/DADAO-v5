@@ -11,7 +11,7 @@ format: 1
 #
 # What makes the adaptation auditable:
 #
-#   * `upstream.commit` is checked against `manifests/components.lock.toml`;
+#   * `upstream.commit` is checked against `一级 .manifests.toml 的 [[component]] 段`;
 #   * `sha256` pins the patch text itself;
 #   * per touched file, `upstream_sha256` is the hash **before that patch is
 #     applied** — the locked kernel tree for the first patch, the previous

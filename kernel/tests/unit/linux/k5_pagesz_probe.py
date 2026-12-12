@@ -56,6 +56,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
+from tools.infra import manifest_data  # noqa: E402
 from kernel.tools.linux import config_pins                          # noqa: E402  (pins)
 from kernel.tools.linux import make_defconfig as defconfig          # noqa: E402
 from kernel.tools.linux import paths as linux_paths                 # noqa: E402
@@ -208,12 +209,8 @@ def syscall_table_snapshot() -> dict:
         raise SystemExit("k5_pagesz_probe: contract-syscall §1.2 has no "
                          "snapshot hash")
     want = m.group(1)
-    lock = (_REPO / "manifests" / "components.lock.toml").read_text(encoding="utf-8")
-    root = re.search(r'^work_root\s*=\s*"([^"]+)"', lock, re.M)
-    if not root:
-        raise SystemExit("k5_pagesz_probe: components.lock.toml has no work_root")
-    tbl = (_REPO / root.group(1) / "source" / "qemu" / "linux-user" / "riscv" /
-           "syscall.tbl")
+    tbl = (_REPO / manifest_data.load_work_root(_REPO) / "source" / "qemu" /
+           "linux-user" / "riscv" / "syscall.tbl")
     if not tbl.is_file():
         raise SystemExit(f"k5_pagesz_probe: snapshot missing: {tbl}")
     got = hashlib.sha256(tbl.read_bytes()).hexdigest()

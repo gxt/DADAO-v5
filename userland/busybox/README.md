@@ -1,6 +1,6 @@
 # busybox 组件（busybox）
 
-DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052`，M14 出口含「busybox 启动」）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（`shallow_ref = "1_38_0"`，精确 commit `fc71374d…`）；工作树由 `make fetch` + `make apply-series --component busybox` 在 `.work/source/busybox` 建立（浅裸镜像 `.cache/busybox.git`）。
+DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052`，M14 出口含「busybox 启动」）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（`shallow_ref = "1_38_0"`，精确 commit `fc71374d…`）；工作树由 `make fetch` + `make apply-series --component busybox` 在 `.work/source/busybox` 建立（浅裸镜像 `.cache/busybox.git`）。
 
 ## 版本与来源
 

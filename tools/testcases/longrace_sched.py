@@ -79,6 +79,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 import case_ids  # noqa: E402  (canonical embench case id)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
 import longrace_matrix as matrix  # noqa: E402  (CASE_EXCLUDE single source)
+import manifest_data  # noqa: E402  (first-level .manifests.toml components)
 import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
 
@@ -455,13 +456,11 @@ def preflight_products(repo, nodes, required: list[str],
 # ---------------------------------------------------------------------------
 
 def _manifest_component_meta(repo) -> dict[str, dict]:
-    path = Path(repo) / "manifests" / "components.lock.toml"
-    if not path.is_file():              # self-test repos carry no manifest
+    try:
+        components = manifest_data.load_components(repo)
+    except manifest_data.ManifestError:  # self-test repos may carry no manifest
         return {}
-    with path.open("rb") as fh:
-        manifest = tomllib.load(fh)
-    return {c["name"]: c for c in manifest.get("component", [])
-            if c.get("enabled")}
+    return {name: comp for name, comp in components.items() if comp.get("enabled")}
 
 
 def _cd_expr(path: str) -> str:
@@ -3970,7 +3969,6 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     # check, absent => NOT-APPLICABLE, mismatch => FAIL naming node+corpus.
     corpus_repo = base / "corpus-repo"
     (corpus_repo / "tools" / "infra").mkdir(parents=True)
-    (corpus_repo / "manifests").mkdir()
     (corpus_repo / "tools" / "infra" / "check_patch_tree.py").write_text(
         "#!/usr/bin/env python3\n"
         "import sys\n"
@@ -3990,12 +3988,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         "print('check-patch-tree --source-state: %s: OK HEAD=deadbeef "
         "count=1 clean=True expected=1 content=OK' % comp)\n")
     names = [c.component for c in node_corpora.CORPORA]
-    (corpus_repo / "manifests" / "components.lock.toml").write_text(
-        "format = 1\nwork_root = '.work'\n\n"
+    (corpus_repo / ".manifests.toml").write_text(
+        "schema = 2\nwork_root = '.work'\n\n"
         + "".join(
             "[[component]]\nname = \"%s\"\nenabled = true\n"
+            "repository = \"https://example.invalid/%s.git\"\n"
             "commit = \"%s\"\n%s\n"
-            % (name, "0123456789abcdef" * 2 + "01234567",
+            % (name, name, "0123456789abcdef" * 2 + "01234567",
                "patchless = true\n" if name == "llvm-test-suite" else "")
             for name in names))
     (corpus_repo / ".fake").mkdir()

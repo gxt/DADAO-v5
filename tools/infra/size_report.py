@@ -23,8 +23,9 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+
+import manifest_data
 
 # tools/infra/size_report.py → 仓库根
 ROOT = Path(__file__).resolve().parents[2]
@@ -152,19 +153,13 @@ def main() -> int:
         parser.error("--warn / --split 必须为正整数")
     approach_low = max(1, warn - APPROACH_BAND)
 
-    manifest_path = repo_root / "manifests" / "components.lock.toml"
-    if not manifest_path.is_file():
-        print(f"size-report: ERROR — manifest 不存在: {manifest_path}", file=sys.stderr)
-        return 2
     try:
-        with manifest_path.open("rb") as stream:
-            manifest = tomllib.load(stream)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+        work_root = manifest_data.load_work_root(repo_root)
+        components = [c for c in manifest_data.load_components(repo_root).values()
+                      if c.get("enabled")]
+    except manifest_data.ManifestError as exc:
         print(f"size-report: ERROR — 无法解析 manifest: {exc}", file=sys.stderr)
         return 2
-
-    work_root = manifest.get("work_root", ".work")
-    components = [c for c in manifest.get("component", []) if c.get("enabled")]
 
     print("── 组件源文件规模报告（报告型，非门控）──")
     print(f"仓库根: {repo_root}")

@@ -150,7 +150,7 @@ tests/
   l3/<YYYYMMDDTHHMMSSZ>/manifest.tsv                # L3 汇总（只读报告）
 ```
 
-- **生成物根** = `manifests/install-dirs.lock.toml` 的 `test_artifacts_dir`（当前
+- **生成物根** = `userland/.manifests.toml 的 [install_dirs]` 的 `test_artifacts_dir`（当前
   `.dadao/tests`），经 `tools/infra/paths.py` 解析，禁硬编码。
 - **scope → 目录的映射表**（单一真源 = `tools/testcases/manage_tests.py::SCOPE_MAP`；
   文档与门控都指它，不另列清单）。**现状（P6）**仍沿用历史目录名 —— 统一改名到

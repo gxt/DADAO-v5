@@ -133,17 +133,18 @@ fi
 python3 - <<'PY'
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
+sys.path.insert(0, "tools/infra")
 bad = 0
 try:
-    manifest = tomllib.loads(Path("manifests/components.lock.toml").read_text())
+    import manifest_data
+    components = manifest_data.load_components(".")
 except Exception as exc:  # noqa: BLE001 - report and fail, never fake a PASS
     print(f"FAIL manifest:{exc}")
     sys.exit(1)
 
-for comp in manifest.get("component", []):
+for comp in components.values():
     if not comp.get("enabled"):
         continue
     name = comp["name"]

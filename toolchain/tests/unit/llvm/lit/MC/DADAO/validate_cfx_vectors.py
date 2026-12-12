@@ -32,10 +32,10 @@ except ImportError:  # pragma: no cover
     sys.exit("ERROR: PyYAML 未安装。运行: pip install pyyaml")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# 仓库根：向上找 manifests/install-dirs.lock.toml（对迁移/搬目录不敏感）。
+# 仓库根：向上找 `tools/infra/paths.py`（根独有；对迁移/搬目录不敏感）。
 REPO = HERE
 while REPO != os.path.dirname(REPO) and not os.path.isfile(
-        os.path.join(REPO, "manifests", "install-dirs.lock.toml")):
+        os.path.join(REPO, "tools", "infra", "paths.py")):
     REPO = os.path.dirname(REPO)
 OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
 ALIASES = os.path.join(REPO, ".tao", "contracts", "contract-cfx-aliases.md")

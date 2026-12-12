@@ -72,7 +72,7 @@
 
 - **默认落 `.dadao/tests/`**：测试**运行产物默认**统一落 **`.dadao/tests/`**（`ADR-0016 D6`）——如 `.dadao/tests/codegen-e2e`、`.dadao/tests/elf-e2e`、`.dadao/tests/lit-output/<name>`。
 - **退让判据 = 「能否用配置选项解决」**：仅当**用配置选项**（如 lit 的 `test_exec_root`、脚本的 `--work-dir`）**仍**「**难以放进 `.dadao/`**」时，才退到**该模块目录下**；**能配置解决的一律必须放 `.dadao/`**（「能配置解决」**不算**「难」）。**不得**以「历史上落在模块目录」为由保留旧落点。
-- **落点须经定位机制解析、禁硬编码**：落点路径**必须**经 `manifests/install-dirs.lock.toml`（`test_artifacts_dir`）与 `tools/infra/paths.py` 解析（`ADR-0016 D7/D8`）；Makefile 与 Python 脚本**禁止硬编码** `.dadao/tests/` 字面路径。
+- **落点须经定位机制解析、禁硬编码**：落点路径**必须**经 `userland/.manifests.toml 的 [install_dirs]`（`test_artifacts_dir`）与 `tools/infra/paths.py` 解析（`ADR-0016 D7/D8`）；Makefile 与 Python 脚本**禁止硬编码** `.dadao/tests/` 字面路径。
 - **`.work/log`/`.work/evidence` 不受本规则约束**：二者是**日志/证据留存区，不算「生成物」**，落点**不动**（仍为 `.work/log`、`.work/evidence`）。
 - **生效时点：自 M5 起**：**M4 及以前**已完成/在做的测试落点**一律不动**；**自 M5 起**按本规则执行（能配置解决 ⇒ 必进 `.dadao/`）。
 - **不强制留存**：测试运行产物**可以自清/不保留**；需要检视时保留、不需要时清理，均合规。

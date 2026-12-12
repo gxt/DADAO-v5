@@ -47,8 +47,8 @@
 | musl `ldso` **行为**（重定位类别集 / auxv / Hash / 入口栈 / 安装名规则） | musl **v1.2.6**（tag = commit `9fa28ece75d8a2191de7c5bb53bed224c5947417`） | `ldso/dynlink.c` blob `715948f4f8b3e9b6aff8303b0d0bef6d5fe63cf8`；`https://git.musl-libc.org/cgit/musl/tree/ldso/dynlink.c?h=v1.2.6` |
 | QEMU user-mode **行为**（auxv 注入 / `PT_INTERP` 装载 / guest-root 路径解析） | qemu commit `c3d48b7d1e89604920e5b81b91140c2ad39a1943`（= `v11.1.1`，`manifests` 锁定） | qemu 树内 `linux-user/elfload.c`、`linux-user/main.c` |
 
-- 上表引用的组件源码以 `manifests/` 锁为准；本地物化为组件源码检出（`.work/source/<组件>/`），其身份按锁中 `commit` 复核；上游 URL 仅作**可核出处**。[ADR-0025 D3]
-- musl 的 pin 承载：`INFRA-076t`（musl `1.2.6` 取源与锁定）落 `manifests/`；本合约按 tag / commit 引用，**不**按 tag 名判版本。[ADR-0025 D3]
+- 上表引用的组件源码以 `一级 .manifests.toml` 锁为准；本地物化为组件源码检出（`.work/source/<组件>/`），其身份按锁中 `commit` 复核；上游 URL 仅作**可核出处**。[ADR-0025 D3]
+- musl 的 pin 承载：`INFRA-076t`（musl `1.2.6` 取源与锁定）落 `一级 .manifests.toml`；本合约按 tag / commit 引用，**不**按 tag 名判版本。[ADR-0025 D3]
 
 ### §1.4 术语与公式符号
 

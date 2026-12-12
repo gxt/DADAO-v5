@@ -7,7 +7,7 @@
 
 - **工作范围**：只在 `DADAO-v5/` 内修改或创建；可读其它目录。
 - **git**：独立仓库（`origin = git@github.com:gxt/DADAO-v5.git`），所有 git 操作限本仓库；**无 submodule**。
-- **参考目录只读**：`DADAO-0628`/`DADAO` 不复制代码；commit 锁在 `manifests/`。
+- **参考目录只读**：`DADAO-0628`/`DADAO` 不复制代码；commit 锁在根 `.manifests.toml` 的 `[[reference]]`。
 - **组件补丁**：组织/生成/应用/校验以 `docs/Process-01` 为准，由 `check-patch-tree` 机械校验。
 - **提交确认（封闭停止点）**：批次授权内一律自动执行（建册/派单/验收/提交/合并），**不再二次确认**；仅下列封闭清单须用户确认：push、硬件操作（**上下电 / 物理拔插 / 复位**；烧录与 JTAG 重配置可远程自动，见 §2）、`spec/`+`.tao/contracts/` 语义或版本号升级、破坏性 git、跨里程碑范围变更。
 - **push**：只由主会话在 `/complete` 后执行，只推 `gxt` 账号仓库；是否随批次自动由批次授权写明。推前列分支+commit 清单、核 `git remote -v`、`git pull --rebase`；推后验 up-to-date。
@@ -74,7 +74,7 @@
 - **`.work/**` 引用判据**：任务书/知识/契约/spec 里出现具体 `.work/**` 路径一律 FAIL；`<>`/`*`/`$` 形与 `.work/build|source/**` 豁免；被引材料改「运行期…」措辞或升格为入库数据。
 - **新增文档三问**：① 能门控机械判？⇒ 只加门控 + 一行指针；② 与既有重复？⇒ 改既有；③ 只服务当前任务？⇒ 落运行期目录。皆否才新增到 `.tao/knowledge/`。
 - **任务书自包含**：不依赖其它任务书/运行期文件补足事实；**不写运行期路径**（构建树、源码/安装树、临时目录、家目录、宿主绝对路径），**完成区与审阅记录同此**（`check-knowledge-refs` 扫全任务书）；证据脚本固定写「运行期证据目录内的 `run.sh`」。
-- **受管目录**：目录带 `.manifests.toml` ⇒ 新增/删除/改名文件须**同批**改清单（双向集合 + 可选 sha256），`check-manifests-guard` 机械校验；注册表 `manifests/dir-guard-roots.toml` 外不得出现游离清单。
+- **受管目录**：目录带 `.manifests.toml` ⇒ 新增/删除/改名文件须**同批**改清单（双向集合 + 可选 sha256），`check-manifests-guard` 机械校验；注册表 `[gate].dir_guard_roots`（根 `.manifests.toml`）外不得出现游离清单。
 - **组件技术分析放 `components/<c>/`**，不放 `.tao/knowledge/`。
 - **`lessons.md` 已退役（`0186dbb98`），不得重建**：教训落点 = 可执行规则 → 本文件，状态/口径 → `.tao/knowledge/MEMORY.md`，讲义/方法论 → `docs/DDLN/`，待裁定 → `discussing.md`。已关闭 issue 的一句话结论进对应台账/知识条目，不再单开「教训册」。
 - **清单/锁只写数据**：`.manifests.toml` 等不写日期/任务号/缘由，变更依据看 `git log`。

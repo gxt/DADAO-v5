@@ -16,7 +16,7 @@
 ## 原则
 
 - **独立于实现**（Independent oracle）：只从 `spec/` 与合约派生，不从 LLVM/QEMU 反推。
-- **载体分工**：扁平锁 / 清单 → TOML（如 `manifests/*.toml`）；嵌套合约数据 → YAML（本目录）；叙述型契约正文 → Markdown（`../.tao/contracts/`）。
+- **载体分工**：扁平锁 / 清单 → TOML（如 `.manifests.toml`）；嵌套合约数据 → YAML（本目录）；叙述型契约正文 → Markdown（`../.tao/contracts/`）。
 - `opcodes.yaml` 须自检：每条指令的 mask & value 唯一、同 mnemonic 的变体共享基名、无编码空间重叠（由 `tools/spec/validate_encoding.py`）。
 - **工具脚本不放这里**：生成/校验脚本在 `tools/spec/`，各模块检查脚本在 `tools/<module>/`。
 - 黄金模型（Python 独立 oracle）属 `golden` 模块（M2），不在此目录。

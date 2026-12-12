@@ -1,7 +1,7 @@
 # gem5 组件（gem5）
 
 DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
-`manifests/components.lock.toml` 锁定；工作树由 `make fetch` +
+`一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` +
 `make apply-series` 在 `.work/source/gem5` 建立。
 
 ## 与其它 ISA 的差异盘点（参考）

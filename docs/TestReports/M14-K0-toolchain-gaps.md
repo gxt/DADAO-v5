@@ -81,7 +81,7 @@
 
 ## 4. 可直接消费的工具选择
 
-`<install-root>` = `manifests/install-dirs.lock.toml` 的 `host_toolchain_dir`；内核 make 传变量时按下列来源：
+`<install-root>` = `userland/.manifests.toml 的 [install_dirs]` 的 `host_toolchain_dir`；内核 make 传变量时按下列来源：
 
 - `CC=<install-root>/bin/clang --target=dadao-unknown-elf`（必须带 target；集成汇编器随 clang，`AS` 同源）
 - `LD=<install-root>/bin/ld.lld`（现场链接 DADAO ELF 成功：Machine `0xDA0`、大端）

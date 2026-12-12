@@ -7,7 +7,7 @@ Rule (see `AGENTS.md`「注释与出处」):
 
 Scope:
   ``toolchain/ sim/ kernel/ components/ userland/ firmware/ tools/ tests/
-  docs/ fpga/ contracts/ manifests/ idl/ spec/``.
+  docs/ fpga/ contracts/ idl/ spec/``.
   Exempt: anything under ``.tao/`` (outside the roots anyway), any
   ``changelog.md``, ``.git`` / ``.work`` / ``.cache`` segments, and binary
   files (NUL byte in the first block).
@@ -54,7 +54,6 @@ SCAN_ROOTS = (
     "docs",
     "fpga",
     "contracts",
-    "manifests",
     "idl",
     "spec",
 )
@@ -310,7 +309,7 @@ def self_test() -> int:
         ok &= _expect(root, 2, "changelog exemption")
 
         print("self-test: inject into each remaining root -> one hit each")
-        roots_with_hits = ("spec", "manifests", "contracts", "idl", "fpga", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
+        roots_with_hits = ("spec", "contracts", "idl", "fpga", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
         base_total = 2
         for name in roots_with_hits:
             _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")

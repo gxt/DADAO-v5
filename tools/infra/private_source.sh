@@ -47,14 +47,14 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 read -r WORK_ROOT BASE SHARED_ROOT < <(
   "$PYTHON" - "$REPO" "$COMPONENT" <<'PY'
 import sys
-import tomllib
 from pathlib import Path
 
 repo = Path(sys.argv[1])
 name = sys.argv[2]
-with (repo / "manifests/components.lock.toml").open("rb") as stream:
-    manifest = tomllib.load(stream)
-component = next((c for c in manifest.get("component", []) if c.get("name") == name), None)
+sys.path.insert(0, str(repo / "tools" / "infra"))
+import manifest_data  # noqa: E402
+
+component = manifest_data.load_components(repo).get(name)
 if component is None:
     raise SystemExit(f"private-source: unknown component {name!r}")
 if not component.get("enabled"):
@@ -62,7 +62,7 @@ if not component.get("enabled"):
 commit = component.get("commit", "")
 if len(commit) != 40:
     raise SystemExit(f"private-source: component {name!r} has no pinned 40-char commit")
-work_root = manifest.get("work_root", ".work")
+work_root = manifest_data.load_work_root(repo)
 print(work_root, commit, f"{work_root}/source")
 PY
 ) || exit $?
@@ -110,7 +110,7 @@ fi
 
 # Submodule components (chipyard): check out the declared submodules from the
 # local mirrors, reusing fetch.py's implementation (no second copy of that
-# logic).  A component without submodule_lock is a no-op here.
+# logic).  A component without [submodules] is a no-op here.
 "$PYTHON" - "$REPO" "$COMPONENT" "$PRIVATE_SOURCE" <<'PY' || exit $?
 import sys
 from pathlib import Path
@@ -120,14 +120,11 @@ name = sys.argv[2]
 source = Path(sys.argv[3])
 sys.path.insert(0, str(repo / "tools" / "infra"))
 import fetch  # noqa: E402
-import tomllib  # noqa: E402
+import manifest_data  # noqa: E402
 
-with (repo / "manifests/components.lock.toml").open("rb") as stream:
-    manifest = tomllib.load(stream)
-component = next(c for c in manifest.get("component", []) if c.get("name") == name)
-lock = component.get("submodule_lock")
-if lock:
-    entries = fetch.load_submodule_lock(lock, name)
+component = manifest_data.load_components(repo)[name]
+if component.get("submodules"):
+    entries = fetch.required_submodules(component)
     fetch.init_component_submodules(
         name, source, entries, repo / ".cache", populate=False, retries=3
     )

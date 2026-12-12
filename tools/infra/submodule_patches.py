@@ -3,7 +3,7 @@
 
 See docs/Process-01-组件补丁组织与构建编排.md (rev. 2026-11-09): a
 component may carry v5 patch sets for the submodules of its upstream checkout,
-declared in ``manifests/components.lock.toml`` as::
+declared in ``一级 .manifests.toml 的 [[component]] 段`` as::
 
     [[component]]
     name = "chipyard"
@@ -14,9 +14,8 @@ declared in ``manifests/components.lock.toml`` as::
     patch_series = "components/chipyard/submodules/testchipip/series"
 
 The pinned base commit of such a set is **not** repeated here: it is the
-``commit`` recorded for the same ``path`` in the component's
-``submodule_lock`` (``manifests/chipyard-submodules.lock.toml``), so the two
-cannot drift apart.
+``commit`` recorded for the same ``path`` in the component's manifest
+``[submodules]`` section, so the two cannot drift apart.
 
 This module is the single reader of that schema; ``apply_series.py``,
 ``check_patch_tree.py``, ``make_patch.py`` and ``manifest_check.py`` all use it
@@ -25,22 +24,9 @@ instead of re-parsing the manifest (the four used to disagree otherwise).
 from __future__ import annotations
 
 import re
-import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
-
-
-def load_lock(relpath: str) -> dict:
-    path = ROOT / relpath
-    if not path.is_file():
-        raise SystemExit(f"submodule-patch: lock file {relpath} does not exist")
-    try:
-        with path.open("rb") as stream:
-            return tomllib.load(stream)
-    except tomllib.TOMLDecodeError as exc:
-        raise SystemExit(f"submodule-patch: cannot parse {relpath}: {exc}") from exc
 
 
 def patch_sets(component: dict) -> list[dict]:
@@ -75,17 +61,17 @@ def patch_sets(component: dict) -> list[dict]:
 
 
 def lock_commits(component: dict) -> dict[str, str]:
-    """``{submodule path: pinned commit}`` from the component's ``submodule_lock``."""
+    """``{submodule path: pinned commit}`` from the component's ``[submodules]``."""
     name = component.get("name", "?")
-    lock = component.get("submodule_lock", "")
-    if not lock:
+    submodules = component.get("submodules")
+    if not submodules:
         raise SystemExit(
             f"submodule-patch: component {name} declares submodule_patch entries but "
-            "no submodule_lock; the pinned base commit of a submodule patch set lives "
-            "there (docs/Process-01 §14)"
+            "no [submodules] snapshot; the pinned base commit of a submodule patch "
+            "set lives there (docs/Process-01 §14)"
         )
     commits: dict[str, str] = {}
-    for entry in load_lock(lock).get("submodule", []):
+    for entry in submodules:
         path = entry.get("path", "")
         commit = entry.get("commit", "")
         if path:
@@ -100,7 +86,7 @@ def base_commit(component: dict, sub_path: str) -> str:
     if not SHA1.fullmatch(commit):
         raise SystemExit(
             f"submodule-patch: component {component.get('name', '?')}: submodule "
-            f"{sub_path!r} has no pinned commit in {component.get('submodule_lock')}"
+            f"{sub_path!r} has no pinned commit in its [submodules] snapshot"
         )
     return commit
 

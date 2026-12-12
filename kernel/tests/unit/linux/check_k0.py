@@ -16,7 +16,7 @@ Every expectation is derived live — this file never restates one:
   * initramfs layout  -> the generator's own manifest + the projection;
   * runtime paths     -> ``kernel/tools/linux/paths.py`` (manifest-derived; no host
     path appears in this file);
-  * patch series      -> ``manifests/components.lock.toml`` + ``kernel/linux/series``.
+  * patch series      -> ``一级 .manifests.toml 的 [[component]] 段`` + ``kernel/linux/series``.
 
 Assertions (each one has a reachable FAIL; ``--inject`` proves it):
 
@@ -90,6 +90,7 @@ ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+sys.path.insert(0, str(ROOT / "tools" / "infra"))
 from kernel.tools.linux import config_pins  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from userland.images.minifs import make_initramfs  # noqa: E402
@@ -97,7 +98,7 @@ from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 CONTRACT_REL = Path("contracts/linux-boot.yaml")
 MATRIX_REL = Path("kernel/tools/linux/toolchain_matrix.json")
-COMPONENTS_LOCK_REL = Path("manifests/components.lock.toml")
+
 TOOLCHAIN_SCRIPT_REL = Path("kernel/tests/unit/linux/check_toolchain.py")
 BOOT_CONTRACT_SCRIPT_REL = Path("kernel/tests/unit/linux/check_boot_contract.py")
 APPLY_SERIES_SCRIPT_REL = Path("tools/infra/apply_series.py")
@@ -547,14 +548,13 @@ class Env:
 
 def linux_component() -> tuple[str, list[str]]:
     try:
-        with (ROOT / COMPONENTS_LOCK_REL).open("rb") as stream:
-            manifest = tomllib.load(stream)
-        component = next(c for c in manifest["component"] if c["name"] == "linux")
+        import manifest_data
+        component = manifest_data.load_components(ROOT)["linux"]
         base = str(component["commit"])
         patches_dir = ROOT / str(component["patch_dir"])
         series = ROOT / str(component["patch_series"])
-    except (OSError, KeyError, StopIteration, tomllib.TOMLDecodeError) as exc:
-        raise ProjectionError(f"组件锁里读不到 linux 的 base/series: {exc}") from exc
+    except (KeyError, manifest_data.ManifestError, OSError) as exc:
+        raise ProjectionError(f"组件清单里读不到 linux 的 base/series: {exc}") from exc
     entries = [
         line.strip()
         for line in series.read_text(encoding="utf-8").splitlines()

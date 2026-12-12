@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch reference repositories declared in ``manifests/references.lock.toml``.
+"""Fetch reference repositories declared as root ``[[reference]]`` entries.
 
 Same two-layer scheme as ``fetch.py``, but references are read-only inputs
 whose worktrees live at the manifest ``path`` (e.g. ``.cache/refs/DADAO-0628``):
@@ -15,8 +15,9 @@ rebuilds it from the local mirror with no download.
 from __future__ import annotations
 
 import subprocess
-import tomllib
 from pathlib import Path
+
+import manifest_data
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,9 +44,9 @@ def head_of(repo: Path) -> str:
 
 
 def main() -> int:
-    with (ROOT / "manifests/references.lock.toml").open("rb") as stream:
-        manifest = tomllib.load(stream)
-    references = manifest.get("reference", [])
+    # 快照条目（无 repository）不是 git 仓库，由 tar 快照流程处理。
+    references = [ref for ref in manifest_data.load_references(ROOT).values()
+                  if ref.get("repository")]
     if not references:
         print("fetch-refs: no references declared")
         return 0

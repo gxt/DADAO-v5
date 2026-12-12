@@ -52,7 +52,7 @@ WIKI = REPO / ".cache" / "refs" / "DADAO.wiki"
 ARCHIVE = REPO / ".tao" / "archive"
 
 # wiki 参考树的**固定锚点**（实测 HEAD）。`.cache/refs/DADAO.wiki` 未纳入
-# `manifests/references.lock.toml`；固定提交号保证清单可复现，不依赖「当前 HEAD」。
+# `根 .manifests.toml 的 [[reference]]`；固定提交号保证清单可复现，不依赖「当前 HEAD」。
 WIKI_ANCHOR = "9f378f4426e131903d60a208766086ae74a53c89"
 
 VERSION_RE = re.compile(r"^>\s*\*\*版本[：:]\s*(\d+(?:\.\d+){1,2}(?:-rc)?)", re.M)

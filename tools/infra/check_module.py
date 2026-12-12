@@ -48,11 +48,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+import manifest_data
+
 REPO = Path(__file__).resolve().parents[2]
 MAKEFILE = REPO / "Makefile"
 MODULE_GATES = REPO / "tools" / "infra" / "module_gates.toml"
-COMPONENT_MANIFEST = REPO / "manifests" / "components.lock.toml"
-INSTALL_MANIFEST = REPO / "manifests" / "install-dirs.lock.toml"
 
 # Install-root-relative artifacts each component owns (real files in the
 # private root; every other entry is inherited as a symlink by design).
@@ -90,13 +90,11 @@ def load_mapping() -> dict:
 
 
 def work_root() -> str:
-    with COMPONENT_MANIFEST.open("rb") as stream:
-        return tomllib.load(stream).get("work_root", ".work")
+    return manifest_data.load_work_root(REPO)
 
 
 def shared_root() -> Path:
-    with INSTALL_MANIFEST.open("rb") as stream:
-        sdk = tomllib.load(stream)["sdk_dir"]
+    sdk = manifest_data.load_install_dirs(REPO)["sdk_dir"]
     return (REPO / sdk).resolve()
 
 

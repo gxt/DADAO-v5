@@ -43,8 +43,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-import tomllib  # noqa: E402
-
+from tools.infra import manifest_data                # noqa: E402
 from kernel.tools.linux import paths as linux_paths   # noqa: E402
 from kernel.tools.linux.suite import suite_cases       # noqa: E402
 from kernel.tools.linux.suite import suite_paths       # noqa: E402
@@ -76,12 +75,10 @@ class Report:
 
 
 def _locked_linux() -> dict:
-    lock = _REPO_ROOT / "manifests" / "components.lock.toml"
-    data = tomllib.loads(lock.read_text(encoding="utf-8"))
-    for component in data.get("component", []):
-        if component.get("name") == "linux":
-            return component
-    raise CheckError(f"{lock.name} has no linux component")
+    component = manifest_data.load_components(_REPO_ROOT).get("linux")
+    if component is None:
+        raise CheckError("component manifest has no linux component")
+    return component
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +168,7 @@ def check_patches(rep: Report) -> None:
 
     locked = _locked_linux()
     upstream = manifest["upstream"]
-    rep.check("S4a", "manifest 的上游 commit == components.lock.toml",
+    rep.check("S4a", "manifest 的上游 commit == 组件清单",
               upstream["commit"] == locked.get("commit"),
               locked.get("commit"), upstream["commit"])
 
@@ -320,12 +317,10 @@ def check_counts(rep: Report, results: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _ltp_locked() -> dict:
-    lock = _REPO_ROOT / "manifests" / "components.lock.toml"
-    data = tomllib.loads(lock.read_text(encoding="utf-8"))
-    for component in data.get("component", []):
-        if component.get("name") == "ltp":
-            return component
-    raise CheckError(f"{lock.name} has no ltp component")
+    component = manifest_data.load_components(_REPO_ROOT).get("ltp")
+    if component is None:
+        raise CheckError("component manifest has no ltp component")
+    return component
 
 
 def check_ltp_source(rep: Report) -> None:

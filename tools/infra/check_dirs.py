@@ -3,8 +3,8 @@
 
 Checks (all fail-closed):
 
-  1. ``manifests/install-dirs.lock.toml`` exists, has all required keys,
-     all values are relative paths, and child dirs are under ``sdk_dir``.
+  1. ``[install_dirs]`` has all required keys, all values are relative paths,
+     and child dirs are under ``sdk_dir``.
   2. Scans version-controlled scripts/build files for the symlink prefix
      ``/home/ubuntu/tao`` (must use real path or relative path instead).
   3. ``sim/tools/gem5/b7_ref.py`` loads its spec-exact primitives by **file path**
@@ -25,12 +25,11 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
+import manifest_data
+
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "manifests" / "install-dirs.lock.toml"
-REFS_MANIFEST = ROOT / "manifests" / "references.lock.toml"
 
 REQUIRED_KEYS = ("sdk_dir", "host_toolchain_dir", "host_tools_dir",
                  "target_sysroot_dir", "picolibc_sysroot_dir",
@@ -46,7 +45,8 @@ SCAN_GLOBS = [
     "sim/**/*.py",
     "tests/**/*.py",
     "toolchain/**/*.py",
-    "manifests/*.toml",
+    ".manifests.toml",
+    "*/.manifests.toml",
 ]
 
 # The symlink prefix that must not appear in version-controlled files
@@ -54,21 +54,20 @@ SYMLINK_PREFIX = "/home/ubuntu/tao"
 
 
 def check_manifest(errors: list[str]) -> None:
-    """Validate the install-dirs lock file."""
-    if not MANIFEST.is_file():
-        errors.append(f"manifest not found: {MANIFEST}")
+    """Validate the install_dirs table."""
+    try:
+        data = manifest_data.load_install_dirs(ROOT)
+    except manifest_data.ManifestError as exc:
+        errors.append(str(exc))
         return
-
-    with MANIFEST.open("rb") as f:
-        data = tomllib.load(f)
 
     for key in REQUIRED_KEYS:
         val = data.get(key)
         if val is None:
-            errors.append(f"install-dirs.lock.toml: missing key {key!r}")
+            errors.append(f"install_dirs: missing key {key!r}")
             continue
         if Path(val).is_absolute():
-            errors.append(f"install-dirs.lock.toml: {key} must be relative, got {val!r}")
+            errors.append(f"install_dirs: {key} must be relative, got {val!r}")
 
     sdk = data.get("sdk_dir", "")
     if sdk:
@@ -76,31 +75,27 @@ def check_manifest(errors: list[str]) -> None:
             child = data.get(key, "")
             if child and not child.startswith(sdk.rstrip("/") + "/") and child != sdk:
                 errors.append(
-                    f"install-dirs.lock.toml: {key}={child!r} is not under sdk_dir={sdk!r}"
+                    f"install_dirs: {key}={child!r} is not under sdk_dir={sdk!r}"
                 )
 
 
 def check_ref_paths(errors: list[str]) -> None:
     """Reference worktree paths must not live under the SDK dir."""
-    if not REFS_MANIFEST.is_file():
+    try:
+        sdk_dir = manifest_data.load_install_dirs(ROOT).get("sdk_dir", "")
+        refs = list(manifest_data.load_references(ROOT).values())
+    except manifest_data.ManifestError as exc:
+        errors.append(str(exc))
         return
-    if not MANIFEST.is_file():
-        return
-
-    with MANIFEST.open("rb") as f:
-        sdk_dir = tomllib.load(f).get("sdk_dir", "")
     if not sdk_dir:
         return
     sdk_prefix = sdk_dir.rstrip("/") + "/"
-
-    with REFS_MANIFEST.open("rb") as f:
-        refs = tomllib.load(f).get("reference", [])
 
     for ref in refs:
         ref_path = ref.get("path", "")
         if ref_path == sdk_dir or ref_path.startswith(sdk_prefix):
             errors.append(
-                f"references.lock.toml: {ref['id']} path={ref_path!r} "
+                f"reference {ref['id']}: path={ref_path!r} "
                 f"is under sdk_dir={sdk_dir!r} (ref worktrees must not live in SDK dir)"
             )
 

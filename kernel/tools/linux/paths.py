@@ -3,8 +3,8 @@
 
 Single source of truth for every M14 Linux script (``kernel/tools/linux/**``): the
 source / build / initramfs trees are derived from
-``manifests/components.lock.toml`` (``work_root`` + the ``linux`` entry) and the
-toolchain binaries from ``manifests/install-dirs.lock.toml`` (ADR-0016 D3/D4).
+``一级 .manifests.toml 的 [[component]] 段`` (``work_root`` + the ``linux`` entry) and the
+toolchain binaries from ``userland/.manifests.toml 的 [install_dirs]`` (ADR-0016 D3/D4).
 No script may hardcode a host path, and no other task derives these paths on
 its own -- import this module.
 
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tomllib
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -25,21 +24,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.infra import manifest_data as _manifest_data  # noqa: E402
 from tools.infra import paths as _install_dirs  # noqa: E402
 
-_COMPONENTS_LOCK = _REPO_ROOT / "manifests" / "components.lock.toml"
 _COMPONENT = "linux"
 
 
 def _work_root() -> Path:
-    """``work_root`` from the component lock (repo-relative, may not be absolute)."""
-    with _COMPONENTS_LOCK.open("rb") as stream:
-        manifest = tomllib.load(stream)
-    work_root = manifest.get("work_root")
-    if not work_root or Path(work_root).is_absolute():
+    """``work_root`` from the root manifest (repo-relative, may not be absolute)."""
+    work_root = _manifest_data.load_work_root(_REPO_ROOT)
+    if Path(work_root).is_absolute():
         raise SystemExit(
-            f"linux paths: work_root must be a non-empty repo-relative path in "
-            f"{_COMPONENTS_LOCK.name}, got {work_root!r}"
+            f"linux paths: work_root must be a non-empty repo-relative path, got {work_root!r}"
         )
     return (_REPO_ROOT / work_root).resolve()
 
@@ -92,5 +88,5 @@ def linux_initramfs_manifest() -> Path:
 
 
 def toolchain_bin() -> Path:
-    """Cross/host toolchain ``bin/`` (``manifests/install-dirs.lock.toml``)."""
+    """Cross/host toolchain ``bin/`` (``userland/.manifests.toml 的 [install_dirs]``)."""
     return _install_dirs.host_toolchain_bin()

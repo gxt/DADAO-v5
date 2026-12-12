@@ -1,6 +1,6 @@
 # QEMU 组件（qemu）
 
-DADAO 的 QEMU 目标（CPU 模型 + 解码 + 标量执行 + 裸机测试机）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定；工作树由 `make fetch` + `make apply-series` 在 `.work/source/qemu` 建立。
+DADAO 的 QEMU 目标（CPU 模型 + 解码 + 标量执行 + 裸机测试机）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` + `make apply-series` 在 `.work/source/qemu` 建立。
 
 ## 机器（machine）
 

@@ -1,6 +1,6 @@
 # LLVM 组件（llvm-project）
 
-DADAO 的 LLVM 后端（MC 层 + 后续 CodeGen）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定；工作树由 `make fetch` + `make apply-series` 在 `.work/source/llvm-project` 建立。
+DADAO 的 LLVM 后端（MC 层 + 后续 CodeGen）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` + `make apply-series` 在 `.work/source/llvm-project` 建立。
 
 ## 补丁集
 

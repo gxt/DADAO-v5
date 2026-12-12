@@ -39,7 +39,7 @@ What it does
 Prerequisites (missing ones are hard errors, never silent fallbacks)
 --------------------------------------------------------------------
 * ``make fetch`` -- the component checkout ``.work/source/busybox`` at the
-  ``busybox`` commit pinned in ``manifests/components.lock.toml``.
+  ``busybox`` commit pinned in ``一级 .manifests.toml 的 [[component]] 段``.
 * ``tools/infra/apply_series.py --component busybox`` -- the v5 patch set
   (source tree then sits at pinned-commit + 1, tree clean).
 * ``make install-host`` -- ``.dadao/cross-toolchain/bin/clang``/``ld.lld``.
@@ -61,18 +61,17 @@ import shutil
 import struct
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = "busybox"
 TARGET = "dadao-unknown-elf"
-COMPONENTS_LOCK = REPO_ROOT / "manifests" / "components.lock.toml"
 FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 
 # Single source of truth for the toolchain bin/ and the musl build tree
 # (`toolchain/tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
+from tools.infra import manifest_data  # noqa: E402
 from toolchain.tools.infra import build_musl  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
@@ -120,20 +119,16 @@ def run_checked(cmd: list[str], *, cwd: Path, env: dict | None = None,
 # ── manifest / layout ───────────────────────────────────────────────────────
 
 def component() -> dict:
-    with COMPONENTS_LOCK.open("rb") as stream:
-        manifest = tomllib.load(stream)
-    for entry in manifest.get("component", []):
-        if entry.get("name") == COMPONENT:
-            return entry
-    raise SetupError(f"{COMPONENTS_LOCK.name}: component {COMPONENT!r} is not registered")
+    entry = manifest_data.load_components(REPO_ROOT).get(COMPONENT)
+    if entry is None:
+        raise SetupError(f"component manifest: {COMPONENT!r} is not registered")
+    return entry
 
 
 def work_root() -> Path:
-    with COMPONENTS_LOCK.open("rb") as stream:
-        manifest = tomllib.load(stream)
-    root = manifest.get("work_root", "")
-    if not root or Path(root).is_absolute():
-        raise SetupError(f"{COMPONENTS_LOCK.name}: work_root must be repo-relative, got {root!r}")
+    root = manifest_data.load_work_root(REPO_ROOT)
+    if Path(root).is_absolute():
+        raise SetupError(f"work_root must be repo-relative, got {root!r}")
     return REPO_ROOT / root
 
 

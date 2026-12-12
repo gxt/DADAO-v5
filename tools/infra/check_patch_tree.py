@@ -64,7 +64,7 @@ apply or compare.  Everything else is unchanged: as soon as the series has one
 entry the expectation is ``base+1`` and ``.gitkeep`` becomes a failure.
 
 Submodule sets are checked in the *submodule* repository (own base from the
-component's ``submodule_lock``), which is why assertion 4 works there: the
+component's ``[submodules]``), which is why assertion 4 works there: the
 submodule index is an ordinary tree (the component's index would only carry a
 gitlink, and ``git apply --cached`` on a gitlink path fails with "does not
 exist in index").  The gitlink update lives only in the parent commit
@@ -93,9 +93,9 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
+import manifest_data
 import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -132,8 +132,9 @@ INDEX_LINE = re.compile(r"^index [0-9a-f]+\.\.[0-9a-f]+.*$", re.MULTILINE)
 
 
 def load_manifest() -> dict:
-    with (ROOT / "manifests/components.lock.toml").open("rb") as stream:
-        return tomllib.load(stream)
+    """组件表 + 工作区根（`manifest_data` 合并所有一级清单）。"""
+    return {"component": list(manifest_data.load_components(ROOT).values()),
+            "work_root": manifest_data.load_work_root(ROOT)}
 
 
 def source_root(manifest: dict) -> Path:

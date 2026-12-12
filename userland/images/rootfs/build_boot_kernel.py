@@ -33,7 +33,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -64,9 +63,8 @@ class SetupError(RuntimeError):
 
 def _shared_build_dir() -> Path:
     """The shared kernel build tree, derived from the manifest (env independent)."""
-    with (_REPO / "manifests" / "components.lock.toml").open("rb") as stream:
-        work_root = tomllib.load(stream)["work_root"]
-    return (_REPO / work_root / "build" / "linux").resolve()
+    from tools.infra import manifest_data
+    return (_REPO / manifest_data.load_work_root(_REPO) / "build" / "linux").resolve()
 
 
 class CheckError(RuntimeError):
@@ -101,7 +99,7 @@ def main() -> int:
     parser.add_argument("--jobs", default=os.environ.get("JOBS", "32"))
     parser.add_argument("--out", default=None,
                         help="final vmlinux directory (default: images_dir from "
-                             "manifests/install-dirs.lock.toml via paths.py)")
+                             "userland/.manifests.toml 的 [install_dirs] via paths.py)")
     args = parser.parse_args()
 
     cpio = Path(args.cpio).resolve()

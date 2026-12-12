@@ -134,7 +134,7 @@
 | `toolchain/tests/tset/llvm-ts/` | `README.md` + `patches/`（glue）+ `refs/` | `make check-tset-llvm-smoke` |
 | `tests/tset/embench/` | `README.md` + `embench_runtime.c` / `embench_user_boardsupport.c` / `embench_include/` | `make check-tset-embench-smoke` |
 
-上游语料本体不入库（`.work/source/<suite>/`，`manifests/` 锁定）；`tests/tset.yaml`
+上游语料本体不入库（`.work/source/<suite>/`，`一级 .manifests.toml` 锁定）；`tests/tset.yaml`
 每条 = 一个套件的受控运行配置。
 
 ---

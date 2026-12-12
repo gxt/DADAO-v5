@@ -3,7 +3,7 @@
 # source (no upstream source is stored in this repository).
 #
 #   source : <chipyard>/toolchains/riscv-tools/riscv-isa-sim   (upstream.lock ->
-#            manifests/chipyard-submodules.lock.toml; guaranteed offline by the
+#            components/.manifests.toml [submodules]; guaranteed offline by the
 #            existing chipyard fetch/sync flow)
 #   output : <build-dir>/src/{fesvr,riscv,softfloat}; build.sh adds config.h
 #            and the archive next to it.
@@ -59,7 +59,7 @@ manifest_commit() {
 
 [ -f "$ROOT/$MANIFEST" ] || die "manifest not found: $MANIFEST"
 COMMIT=$(manifest_commit)
-[ -n "$COMMIT" ] || die "no [[submodule]] with path = \"$SUBMODULE_PATH\" in $MANIFEST"
+[ -n "$COMMIT" ] || die "no [[submodules.submodule]] with path = \"$SUBMODULE_PATH\" in $MANIFEST"
 
 if [ -e "$SRC/.git" ]; then
   head_commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)

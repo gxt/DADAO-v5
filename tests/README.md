@@ -189,7 +189,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 ## 3. 生成物去哪
 
-**现状**：全部落 `.dadao/tests/`（`manifests/install-dirs.lock.toml` 的 `test_artifacts_dir`，经 `tools/infra/paths.py` 解析；**禁硬编码**）。
+**现状**：全部落 `.dadao/tests/`（`userland/.manifests.toml 的 [install_dirs]` 的 `test_artifacts_dir`，经 `tools/infra/paths.py` 解析；**禁硬编码**）。
 
 | 产物 | 目录 |
 |---|---|

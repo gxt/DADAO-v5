@@ -15,7 +15,7 @@ not touched; only the host library is rebuilt.
 ## Layout
 
 - `upstream.lock` — data link to the locked riscv-isa-sim submodule
-  (`manifests/chipyard-submodules.lock.toml`); the commit is read from the
+  (`components/.manifests.toml 的 [submodules]`); the commit is read from the
   manifest, not duplicated here.
 - `patches/` + `series` — the patch series, applied in `series` order.
   - `0001-elfloader-enable-dual-endian.patch` — the

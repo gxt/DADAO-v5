@@ -6,7 +6,7 @@ Two layers keep large upstream repositories from being re-downloaded:
 * ``.cache/<name>.git``  -- persistent bare mirror (the object store).
   Cloned with ``git clone --mirror`` (full) or ``git clone --bare --depth 1
   --branch <ref>`` (shallow, when the component sets ``shallow = true`` and
-  ``shallow_ref`` in ``manifests/components.lock.toml``).  Afterwards only an
+  ``shallow_ref`` in ``一级 .manifests.toml 的 [[component]] 段``).  Afterwards only an
   incremental ``git fetch --prune`` (and only when the pinned commit is still
   missing).
 * ``.work/source/<name>`` -- disposable worktree built from the *local*
@@ -17,8 +17,8 @@ network.
 
 Submodule mirrors
 -----------------
-A component may also pin the submodules of its checkout with
-``submodule_lock = "manifests/<name>.toml"`` (currently only chipyard).  Every
+A component may also pin the submodules of its checkout with the
+``[submodules]`` section of its manifest (currently only chipyard).  Every
 entry marked ``lite = true`` (the upstream minimal build set) or
 ``dadao_extra = true`` (needed by this repository on top of that set, e.g. the
 ``riscv-isa-sim`` source that provides fesvr) is a *required* submodule and gets
@@ -43,8 +43,9 @@ import os
 import re
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
+
+import manifest_data
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
@@ -86,18 +87,10 @@ def sanitize_submodule_path(path: str) -> str:
     return clean.replace("/", "__")
 
 
-def load_submodule_lock(relpath: str, component: str) -> list[dict]:
-    """Read the required (``lite`` or ``dadao_extra``) entries of a lock."""
-    path = ROOT / relpath
-    if not path.is_file():
-        raise SystemExit(f"fetch: {component}: submodule_lock {relpath} does not exist")
-    try:
-        with path.open("rb") as stream:
-            data = tomllib.load(stream)
-    except tomllib.TOMLDecodeError as exc:
-        raise SystemExit(f"fetch: cannot parse {relpath}: {exc}") from exc
+def required_submodules(component: dict) -> list[dict]:
+    """Required (``lite`` or ``dadao_extra``) entries of a component's snapshot."""
     entries: list[dict] = []
-    for entry in data.get("submodule", []):
+    for entry in component.get("submodules", []):
         if not (entry.get("lite") or entry.get("dadao_extra")):
             continue
         spath = entry.get("path", "")
@@ -105,13 +98,13 @@ def load_submodule_lock(relpath: str, component: str) -> list[dict]:
         commit = entry.get("commit", "")
         if not spath or not url or not SHA1.fullmatch(commit):
             raise SystemExit(
-                f"fetch: {relpath}: required submodule {spath!r} needs a full "
-                "path/url/commit"
+                f"fetch: {component['name']}: required submodule {spath!r} needs a "
+                "full path/url/commit"
             )
         entries.append({"path": spath, "url": url, "commit": commit})
     if not entries:
         raise SystemExit(
-            f"fetch: {relpath}: no lite = true / dadao_extra = true submodule"
+            f"fetch: {component['name']}: no lite = true / dadao_extra = true submodule"
         )
     return entries
 
@@ -513,12 +506,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    with (ROOT / "manifests/components.lock.toml").open("rb") as stream:
-        manifest = tomllib.load(stream)
-    work_root = ROOT / manifest.get("work_root", ".work")
+    components = manifest_data.load_components(ROOT)
+    work_root = ROOT / manifest_data.load_work_root(ROOT)
     source_root = work_root / "source"
     mirror_root = ROOT / ".cache"
-    enabled = [c for c in manifest.get("component", []) if c.get("enabled")]
+    enabled = [c for c in components.values() if c.get("enabled")]
     if not enabled:
         print("fetch: no components enabled; accept baseline ADRs first")
         return 0
@@ -538,12 +530,11 @@ def main(argv: list[str] | None = None) -> int:
     for component in enabled:
         name = component["name"]
         target = sync_component(component, source_root, mirror_root)
-        lock = component.get("submodule_lock")
-        if lock:
+        if component.get("submodules"):
             init_component_submodules(
                 name,
                 target,
-                load_submodule_lock(lock, name),
+                required_submodules(component),
                 mirror_root,
                 populate=args.populate_submodules,
                 retries=args.submodule_retries,

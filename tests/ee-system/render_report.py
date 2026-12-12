@@ -14,10 +14,11 @@ import argparse
 import datetime as _dt
 import json
 import sys
-import tomllib
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_REPO / "tools" / "infra"))
+import manifest_data  # noqa: E402
 
 
 def load(path: Path):
@@ -28,8 +29,7 @@ def load(path: Path):
 
 
 def commits() -> dict:
-    with open(_REPO / "manifests" / "components.lock.toml", "rb") as fh:
-        data = tomllib.load(fh)
+    data = {"component": list(manifest_data.load_components(_REPO).values())}
     out = {}
     for entry in data["component"]:
         if entry.get("name") in ("qemu", "linux", "musl", "libc-test",

@@ -1,6 +1,6 @@
 # Picolibc 组件（picolibc）
 
-DADAO 的 C 库组件（**M7 test 重心**：picolibc 自带 test 套件）。上游基线与补丁序列由 `manifests/components.lock.toml` 锁定（`shallow_ref = "1.8.12"`，精确 commit `2ae376c6…`）；工作树由 `make fetch` + `make apply-series` 在 `.work/source/picolibc` 建立（**浅裸镜像** `.cache/picolibc.git`）。
+DADAO 的 C 库组件（**M7 test 重心**：picolibc 自带 test 套件）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（`shallow_ref = "1.8.12"`，精确 commit `2ae376c6…`）；工作树由 `make fetch` + `make apply-series` 在 `.work/source/picolibc` 建立（**浅裸镜像** `.cache/picolibc.git`）。
 
 ## 补丁集
 

@@ -42,12 +42,12 @@ import shutil
 import stat
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
+from tools.infra import manifest_data  # noqa: E402
 from tools.infra import paths as install_paths  # noqa: E402
 from userland.busybox import build as bb  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
@@ -269,12 +269,10 @@ def manifest_diff(a: dict, b: dict) -> list[str]:
 # ── Buildroot invocation ───────────────────────────────────────────────────
 
 def _manifest_component(name: str) -> dict:
-    with (REPO / "manifests" / "components.lock.toml").open("rb") as stream:
-        manifest = tomllib.load(stream)
-    for comp in manifest.get("component", []):
-        if comp.get("name") == name:
-            return comp
-    raise BuildError(f"component {name!r} not in manifests/components.lock.toml")
+    comp = manifest_data.load_components(REPO).get(name)
+    if comp is None:
+        raise BuildError(f"component {name!r} not in any .manifests.toml [[component]]")
+    return comp
 
 
 def prepare_buildroot_src(work: Path, explicit: Path | None) -> Path:

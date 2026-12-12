@@ -119,7 +119,7 @@
 
 ### 3.4 组件源树重置与 k0 探针复跑（ISS-left-017 / ISS-left-018，待节点窗口）
 
-- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。**前置**：节点上每个 enabled 且非 patchless 组件的 `.work/source/<c>` 都必须已存在——缺任一即整体失败并报 `missing shared source … run 'make fetch' first`；先 `make fetch`（`.cache` 镜像由 `sync_cache.py --hosts <node> --repo '~/DADAO-v5'` 同步），再重置；`apply_series`/`--source-state` 同样依赖已 fetch 的源树。仓库同步后对每个组件跑 `replay_source.sh <c>`（按 `components.lock.toml` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。**内容一致性（`ISS-m20-762`，2026-12-04 起）**：`check_patch_tree.py --source-state <c>` 直接判定——验「worktree clean + `base+expected` 提交 + 补丁集应用到 base 后逐路径 blob 与源树一致」；缺失/内容不符点名路径且 rc≠0（旧版只验 clean+count，ics160 上缺 6 个 k0 退出文件仍打印 OK）。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
+- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。**前置**：节点上每个 enabled 且非 patchless 组件的 `.work/source/<c>` 都必须已存在——缺任一即整体失败并报 `missing shared source … run 'make fetch' first`；先 `make fetch`（`.cache` 镜像由 `sync_cache.py --hosts <node> --repo '~/DADAO-v5'` 同步），再重置；`apply_series`/`--source-state` 同样依赖已 fetch 的源树。仓库同步后对每个组件跑 `replay_source.sh <c>`（按 `组件清单` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。**内容一致性（`ISS-m20-762`，2026-12-04 起）**：`check_patch_tree.py --source-state <c>` 直接判定——验「worktree clean + `base+expected` 提交 + 补丁集应用到 base 后逐路径 blob 与源树一致」；缺失/内容不符点名路径且 rc≠0（旧版只验 clean+count，ics160 上缺 6 个 k0 退出文件仍打印 OK）。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
 - **并发同步（`ISS-m20-763`）**：`sync_node_repo.sh` 的 bundle 名带 PID+纳秒时间戳（本地与节点侧同名，退出即删），节点侧 fetch/reset/replay 用 `flock` 串行化；两会话同跑同一节点均 rc=0，不靠重试。
 - **k0 探针复跑（left-018）**：`ssh <node> 'cd ~/DADAO-v5 && python3 sim/tools/qemu/k0_boot_probe.py'`，判据 = `result: <N> passed, 0 failed` 且非绿时打印的 `*.stderr.log`（正例已保留 QEMU stderr）。主控机同探针当前 **99 passed / 0 failed**（2026-12-04 实跑 49 s）。节点若仍失败，抓 `*.stderr.log` 与 `-d cpu` dump 的首末行，对比 `bootrom-image` / `-kernel` 路径与 semihosting 退出。
 
@@ -211,7 +211,7 @@
 
 - **同步 + 校验一条命令**：`python3 tools/infra/sync_cache.py --hosts 'gxt@<node>,gxt@<node2>' --repo '~/DADAO-v5'`（节点清单也可从 `DADAO_NODES` 取；**无内置清单**）。`--dry-run` 只打印计划、不写远端；`--jobs` 控制并发。
 - **增量**：`rsync -a` 推送 `.cache/`（裸仓库对象 append-only，第二次运行应近似 0 字节）。**不用 `--delete`**：节点可能持有主控机没有的对象，静默删除比留残留更危险。
-- **校验判据**：对 `manifests/components.lock.toml` 每个 enabled 组件，在节点执行 `git -C <repo>/.cache/<name>.git cat-file -e <commit>^{commit}`；缺任一 commit（或整个裸仓库缺失）即该节点 FAIL，提示「缓存过期，请重新同步」。组件的 `submodule_lock` 所列必需子模块（`lite or dadao_extra`，与 `fetch.py` 同一并集）镜像同样逐个校验（§11.5）。逐节点汇总 `host -> rc`，任一非零整体非零。
+- **校验判据**：对 `一级 .manifests.toml 的 [[component]] 段` 每个 enabled 组件，在节点执行 `git -C <repo>/.cache/<name>.git cat-file -e <commit>^{commit}`；缺任一 commit（或整个裸仓库缺失）即该节点 FAIL，提示「缓存过期，请重新同步」。组件的 `[submodules]` 所列必需子模块（`lite or dadao_extra`，与 `fetch.py` 同一并集）镜像同样逐个校验（§11.5）。逐节点汇总 `host -> rc`，任一非零整体非零。
 - **前提**：同步期间主控机与节点都不要跑 `make fetch`（rsync 读的是活仓库，正在写的 pack 可能被复制半截；partial transfer rc 23/24 会保留为非零，不做兜底）。
 - **不做 NFS/sshfs 挂载**（用户 2026-11-07 裁定）：跨 Tailscale（含 DERP 中继）挂载在断链时**挂起**而非报错；只读挂载与 `fetch.py` 写 `.cache` 的路径冲突；运行期还会引入主控机单点依赖。
 - **主控机缓存须先齐全**：新节点上线前先 `make fetch`；主控机缺某个 bare repo 时校验会明确报 `missing bare repository`（与「缺 commit」同为 FAIL），不得跳过校验掩盖。
@@ -278,7 +278,7 @@
   - chipyard 默认是 `build-setup.sh` 的 `CONDA_ENV_PATH=$CYDIR/.conda-env`（树内）；迁出后**不要**再建树内软链：`.gitignore` 的 `.conda-env/`（带尾斜杠）**不匹配符号链接** ⇒ 会被 `git status` 当未跟踪，进而被 `git add -A` 带入补丁提交。
 - 版本：`verilator 5.022`、`openjdk 20.0.2`、`sbt`（conda 包）、`riscv64-unknown-elf-gcc 13.2.0`、`riscv64-unknown-linux-gnu-gcc 13.2.0`、`firtool`（CIRCT 1.75.0 / LLVM 19.0.0git）。
 - riscv 工具在 `<env>/riscv-tools/bin`，由 `activate.d/activate-riscv-tools.sh` 注入 PATH；`sims/` 的构建还需要 `RISCV=<env>/riscv-tools`。
-- chipyard 源码 + 最小子模块约 **2.9 GiB**。最小子模块集由 `scripts/init-submodules-no-riscv-tools.sh` 决定（两台实测 **30/55**，其余 25 个均在脚本 blocklist 内：可选加速器/核 + `riscv-pk`/`riscv-tests`/`libgloss`/`riscv-spike-devices`）。**现行口径**以 `manifests/chipyard-submodules.lock.toml` 的 `lite = true`（29 条）∪ `dadao_extra = true`（1 条）为准（共 30 条，见 §11.5）。
+- chipyard 源码 + 最小子模块约 **2.9 GiB**。最小子模块集由 `scripts/init-submodules-no-riscv-tools.sh` 决定（两台实测 **30/55**，其余 25 个均在脚本 blocklist 内：可选加速器/核 + `riscv-pk`/`riscv-tests`/`libgloss`/`riscv-spike-devices`）。**现行口径**以 `components/.manifests.toml 的 [submodules]` 的 `lite = true`（29 条）∪ `dadao_extra = true`（1 条）为准（共 30 条，见 §11.5）。
 
 ### 11.2 建环境时必须补的三处（官方 `build-setup.sh` 之外）
 
@@ -299,7 +299,7 @@
 
 ### 11.5 子模块来源与镜像
 
-- 必需子模块集 = `manifests/chipyard-submodules.lock.toml` 中 **`lite = true`（上游最小集，29 条）∪ `dadao_extra = true`（本仓库额外需要，1 条：`toolchains/riscv-tools/riscv-isa-sim`，因 conda `riscv-tools` 不含 fesvr）**，共 **30** 条（`tomllib` 现场统计；`grep -c 'lite = true'` 报 30 是文件头注释里也有该字样）。`lite` 语义保持上游原义，不再被本仓库的额外需求改写。
+- 必需子模块集 = `components/.manifests.toml 的 [submodules]` 中 **`lite = true`（上游最小集，29 条）∪ `dadao_extra = true`（本仓库额外需要，1 条：`toolchains/riscv-tools/riscv-isa-sim`，因 conda `riscv-tools` 不含 fesvr）**，共 **30** 条（`tomllib` 现场统计；`grep -c 'lite = true'` 报 30 是文件头注释里也有该字样）。`lite` 语义保持上游原义，不再被本仓库的额外需求改写。
 - 主控机把它镜像成 `.cache/submodules/<path 派生名>.git`（`generators/testchipip` → `generators__testchipip.git`）：主控机联网用 `fetch.py --populate-submodules` 建镜像；节点只从主控机 `sync_cache.py` 同步，缺镜像时 `make fetch` 明确失败并指向该脚本（节点不向 GitHub 拉子模块）。
 - 约定正文（镜像布局 / 命名 / 失败语义）见 `docs/Process-01 §14「子模块（submodule）的获取与镜像」`。
 

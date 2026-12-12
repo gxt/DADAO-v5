@@ -1,6 +1,6 @@
 # `toolchain/tests/tset/libc-test/` — libc-test（外部套件，user 成品系统）
 
-上游语料 **不入库**：由 `manifests/components.lock.toml` 锁定，`make fetch` 后位于
+上游语料 **不入库**：由 `一级 .manifests.toml 的 [[component]] 段` 锁定，`make fetch` 后位于
 `.work/source/libc-test/`（`src/*/*.c`，上游 Makefile 的语料视图）。上游基线
 （`b7ec4679…`，`shallow = false`，完整裸镜像 `.cache/libc-test.git`）由 `make fetch` +
 `make apply-series` 建工作树。

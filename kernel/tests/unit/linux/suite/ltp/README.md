@@ -1,6 +1,6 @@
 # LTP 子集（m18-linux-006）
 
-第二块套件：把 **Linux Test Project**（`manifests/components.lock.toml` 锁定的
+第二块套件：把 **Linux Test Project**（`一级 .manifests.toml 的 [[component]] 段` 锁定的
 commit `2279d708…`，tag `20260930`）按 `kernel/tests/unit/linux/suite/ltp/suite.yaml`
 选出的用例，静态构建进 `m18-linux-005` 的同一套运行骨架，在 QEMU
 `-M kaiwu-vast` 上逐例执行并在库记录分诊。

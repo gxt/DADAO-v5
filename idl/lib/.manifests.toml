@@ -1,8 +1,0 @@
-schema = 1
-owner = "idl"
-subdirs = []
-recursive = false
-
-[files."fp.idl"]
-owner = "idl"
-sha256 = "7d4f1d6c57373ba85621ae02b7b362043ea54e87e2f0fd4a3ebb4bd1bd4a2881"

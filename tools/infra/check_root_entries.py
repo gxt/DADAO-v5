@@ -5,7 +5,7 @@
 在仓库根落出一个名字含 `:` 的空目录树；git 不跟踪空目录、既有门控也不覆盖
 「仓库根这一层」⇒ 无人报错。本门控把仓库根的直接条目钉死：
 
-  R1  仓库根的每个直接条目 ∈「git 跟踪集合 ∪ `manifests/repo-root-allow.toml`」，
+  R1  仓库根的每个直接条目 ∈「git 跟踪集合 ∪ 根清单 `[gate].repo_root_allow`」，
       否则 FAIL 并逐条点名；跟踪集合由 `git ls-files -z` 现场派生（不手写）。
   R2  条目名含 `:` 或 `/` ⇒ **无条件 FAIL**（远端 `host:path` 误落的特征），
       即使它出现在白名单里也不例外。
@@ -37,7 +37,6 @@ import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ALLOW_RELPATH = Path("manifests") / "repo-root-allow.toml"
 # `host:path` 误落特征；`/` 在单个目录名里不可能出现，但白名单是人写的，同样拒绝。
 _BAD_NAME_CHARS = (":", "/")
 
@@ -61,8 +60,9 @@ def _tracked_top_entries(root: Path) -> set[str]:
     return names
 
 
-def load_allowlist(path: Path) -> list[tuple[str, str]]:
+def load_allowlist(root: Path) -> list[tuple[str, str]]:
     """返回 [(name, reason)]；缺文件/结构非法 ⇒ ConfigError。"""
+    path = root / ".manifests.toml"
     if not path.is_file():
         raise ConfigError(f"allowlist not found: {path}")
     try:
@@ -71,9 +71,10 @@ def load_allowlist(path: Path) -> list[tuple[str, str]]:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"cannot parse allowlist {path}: {exc}") from exc
 
-    entries = data.get("allow")
+    gate = data.get("gate")
+    entries = gate.get("repo_root_allow") if isinstance(gate, dict) else None
     if not isinstance(entries, list):
-        raise ConfigError(f"{path}: missing `[[allow]]` entry list")
+        raise ConfigError(f"{path}: missing `[gate].repo_root_allow` entry list")
     parsed: list[tuple[str, str]] = []
     for index, entry in enumerate(entries, 1):
         if not isinstance(entry, dict):
@@ -98,14 +99,14 @@ def _bad_char(name: str) -> str | None:
     return None
 
 
-def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
+def run_check(root: Path, strict: bool = False) -> int:
     """执行门控；返回 0/1/2。只打印，不修改文件系统。"""
     if not root.is_dir():
         print(f"check-root-entries: ERROR root is not a directory: {root}", file=sys.stderr)
         return 2
     try:
         tracked = _tracked_top_entries(root)
-        allowed = load_allowlist(allow_path)
+        allowed = load_allowlist(root)
     except ConfigError as exc:
         print(f"check-root-entries: ERROR {exc}", file=sys.stderr)
         return 2
@@ -141,8 +142,8 @@ def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
     for name in sorted(present - tracked - allowed_set):
         errors.append(
             f"untracked root entry {name!r}: not in `git ls-files` and not in "
-            f"{ALLOW_RELPATH} (add a `[[allow]]` entry with a reason, or remove "
-            f"it)"
+            f"`.manifests.toml [gate].repo_root_allow` (add an entry with a "
+            f"reason, or remove it)"
         )
 
     # R4: 白名单声明但磁盘上没有 ⇒ 提示过期（默认只报告，--strict 转 FAIL）。
@@ -181,19 +182,19 @@ def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
 # ---------------------------------------------------------------------------
 # self-test：临时 git 仓库，逐类注入，全部真实可达 FAIL
 # ---------------------------------------------------------------------------
-def _write_allowlist(path: Path, entries: list[tuple[str, str]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    body = ["schema = 1", ""]
-    for name, reason in entries:
-        body += ["[[allow]]", f"name = {json.dumps(name)}",
-                 f"reason = {json.dumps(reason)}", ""]
-    path.write_text("\n".join(body), encoding="utf-8")
+def _write_allowlist(root: Path, entries: list[tuple[str, str]]) -> None:
+    inline = ",\n  ".join(
+        f"{{ name = {json.dumps(name)}, reason = {json.dumps(reason)} }}"
+        for name, reason in entries)
+    (root / ".manifests.toml").write_text(
+        "schema = 2\n\n[gate]\ndir_guard_roots = [\"a\"]\n"
+        f"repo_root_allow = [\n  {inline},\n]\n", encoding="utf-8")
 
 
-def _quiet_check(root: Path, allow: Path, strict: bool = False) -> tuple[int, str, str]:
+def _quiet_check(root: Path, strict: bool = False) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        rc = run_check(root, allow, strict=strict)
+        rc = run_check(root, strict=strict)
     return rc, out.getvalue(), err.getvalue()
 
 
@@ -212,27 +213,25 @@ def self_test() -> int:
         root = Path(tmp)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         (root / "README.md").write_text("tracked\n", encoding="utf-8")
-        allow = root / ALLOW_RELPATH
         base_entries = [
             (".git", "git metadata"),
             (".work", "runtime work area"),
         ]
-        _write_allowlist(allow, base_entries)
+        _write_allowlist(root, base_entries)
         subprocess.run(
-            ["git", "-C", str(root), "add", "README.md",
-             str(ALLOW_RELPATH)],
+            ["git", "-C", str(root), "add", "README.md", ".manifests.toml"],
             check=True,
         )
         (root / ".work").mkdir()
 
         # 1. 基线：跟踪文件 + 白名单目录 + .git ⇒ PASS
-        rc, out, err = _quiet_check(root, allow)
+        rc, out, err = _quiet_check(root)
         expect("baseline tracked+whitelisted PASS", rc, 0, out, "PASS")
 
         # 2. 未跟踪目录 ⇒ FAIL 并点名
         stray = root / "stray-dir"
         stray.mkdir()
-        rc, out, err = _quiet_check(root, allow)
+        rc, out, err = _quiet_check(root)
         expect("untracked dir FAIL", rc, 1, err, "stray-dir")
         expect("report-only (stray-dir still exists)", int(stray.is_dir()), 1)
         stray.rmdir()
@@ -240,39 +239,39 @@ def self_test() -> int:
         # 3. 含冒号名字 ⇒ 无条件 FAIL，即使加进白名单也不能洗白
         colon = root / "zzx202:host"
         colon.mkdir()
-        _write_allowlist(allow, base_entries + [("zzx202:host", "injected colon entry")])
-        rc, out, err = _quiet_check(root, allow)
+        _write_allowlist(root, base_entries + [("zzx202:host", "injected colon entry")])
+        rc, out, err = _quiet_check(root)
         expect("colon dir FAIL", rc, 1, err, "zzx202:host")
         expect("colon allowlist entry FAIL", rc, 1, err, "contains ':'")
         colon.rmdir()
 
         # 4. 白名单目录存在时不误报（.work 基线已覆盖）+ 未跟踪文件同样 FAIL
         (root / "loose.txt").write_text("x", encoding="utf-8")
-        rc, out, err = _quiet_check(root, allow)
+        rc, out, err = _quiet_check(root)
         expect("untracked file FAIL", rc, 1, err, "loose.txt")
         (root / "loose.txt").unlink()
 
         # 5. 白名单过期条目：默认 WARN + PASS，--strict 时 FAIL
-        _write_allowlist(allow, base_entries + [(".vanished", "stale entry")])
-        rc, out, err = _quiet_check(root, allow)
+        _write_allowlist(root, base_entries + [(".vanished", "stale entry")])
+        rc, out, err = _quiet_check(root)
         expect("missing whitelist entry WARN+PASS", rc, 0, err, ".vanished")
-        rc, out, err = _quiet_check(root, allow, strict=True)
+        rc, out, err = _quiet_check(root, strict=True)
         expect("missing whitelist entry strict FAIL", rc, 1, err, ".vanished")
-        _write_allowlist(allow, base_entries)
+        _write_allowlist(root, base_entries)
 
         # 6. 白名单文件缺失 ⇒ 配置错误 rc=2（不 vacuous PASS）
-        allow.unlink()
-        rc, out, err = _quiet_check(root, allow)
+        (root / ".manifests.toml").unlink()
+        rc, out, err = _quiet_check(root)
         expect("missing allowlist file rc=2", rc, 2, err, "allowlist not found")
 
         # 7. 白名单缺 reason ⇒ 配置错误 rc=2
-        _write_allowlist(allow, [(".git", "")])
-        rc, out, err = _quiet_check(root, allow)
+        _write_allowlist(root, [(".git", "")])
+        rc, out, err = _quiet_check(root)
         expect("allowlist entry without reason rc=2", rc, 2, err, "no `reason`")
 
         # 8. 还原后回绿（cp 语义：重写合法白名单 ⇒ 基线 PASS）
-        _write_allowlist(allow, base_entries)
-        rc, out, err = _quiet_check(root, allow)
+        _write_allowlist(root, base_entries)
+        rc, out, err = _quiet_check(root)
         expect("restored baseline PASS", rc, 0, out, "PASS")
 
     if failures:
@@ -297,8 +296,7 @@ def main() -> int:
         return self_test()
 
     root = args.root.resolve()
-    allow_path = root / ALLOW_RELPATH
-    return run_check(root, allow_path, strict=args.strict)
+    return run_check(root, strict=args.strict)
 
 
 if __name__ == "__main__":

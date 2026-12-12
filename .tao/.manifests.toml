@@ -1,6 +1,42 @@
-schema = 1
+schema = 2
 owner = "main-session"
 subdirs = ["adr", "archive", "contracts", "knowledge", "tasks"]
 recursive = false
 
 [files."README.md"]
+
+[[subtree]]
+path = "knowledge"
+owner = "main-session"
+subdirs = []
+recursive = false
+
+[subtree.files."MEMORY.md"]
+owner = "main-session"
+
+[subtree.files."m21-random-diff-research.md"]
+owner = "testcases"
+
+[subtree.files."discussing.md"]
+owner = "main-session"
+
+[subtree.files."issues-m21.yaml"]
+owner = "m21-session"
+
+[subtree.files."milestones-m21.md"]
+owner = "main-session"
+
+[subtree.files."milestones-m22.md"]
+owner = "m22-session"
+
+[subtree.files."milestones-m23.md"]
+owner = "m23-session"
+
+[subtree.files."milestones-m24.md"]
+owner = "main-session"
+
+[subtree.files."mirrors.md"]
+owner = "infra"
+
+[subtree.files."nodes.md"]
+owner = "infra"

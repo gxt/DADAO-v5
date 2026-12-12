@@ -1,4 +1,4 @@
-schema = 1
+schema = 2
 owner = "idl"
 subdirs = ["lib", "tools", "data", "docs"]
 recursive = false
@@ -59,3 +59,101 @@ sha256 = "af81dd072b10a9d2c8eed81b894fecb968e00debb4d98fa45031fb65b7b0b468"
 [files."SimRISC-12.idl"]
 owner = "idl"
 sha256 = "abe4e8f7d5900eeba975af8de635a32725218503894f2a5734a4241c0742525d"
+
+[[subtree]]
+path = "lib"
+owner = "idl"
+subdirs = []
+recursive = false
+
+[subtree.files."fp.idl"]
+owner = "idl"
+sha256 = "7d4f1d6c57373ba85621ae02b7b362043ea54e87e2f0fd4a3ebb4bd1bd4a2881"
+
+[[subtree]]
+path = "tools"
+owner = "idl"
+recursive = false
+ignore = ["__pycache__"]   # Python 生成物（`.gitignore` 同口径；ISS-480）
+
+[subtree.files."idl_check_anchor.py"]
+owner = "idl"
+
+[subtree.files."idl_check_trace.py"]
+owner = "idl"
+
+[subtree.files."idl_exec.py"]
+owner = "idl"
+
+[subtree.files."idl_exec_parity.py"]
+owner = "idl"
+
+[subtree.files."idl_exec_trace.py"]
+owner = "idl"
+
+[subtree.files."idl_four_way.py"]
+owner = "idl"
+
+[subtree.files."idl_fp.py"]
+owner = "idl"
+
+[subtree.files."idl_parser.py"]
+owner = "idl"
+
+[subtree.files."idl_paths.py"]
+owner = "idl"
+
+[subtree.files."idl_qemu_state.py"]
+owner = "idl"
+
+[subtree.files."idl_qemu_trace.py"]
+owner = "idl"
+
+[subtree.files."idl_render.py"]
+owner = "idl"
+
+[subtree.files."idl_subset_stats.py"]
+owner = "idl"
+
+[subtree.files."idl_trace_common.py"]
+owner = "idl"
+
+[[subtree]]
+path = "data"
+owner = "idl"
+recursive = false
+
+[subtree.files."exec_anchor.toml"]
+owner = "idl"
+
+[subtree.files."idl_exec_cases.toml"]
+owner = "idl"
+
+[subtree.files."idl_parse_cases.toml"]
+owner = "idl"
+
+[subtree.files."idl_parse_fixture.json"]
+owner = "idl"
+
+[[subtree]]
+path = "docs"
+owner = "idl"
+recursive = false
+
+[subtree.files."diff-vs-udb.md"]
+owner = "idl"
+
+[subtree.files."four-way.md"]
+owner = "idl"
+
+[subtree.files."syntax-subset.md"]
+owner = "idl"
+
+[subtree.files."trace-format.md"]
+owner = "idl"
+
+[subtree.files."trace-sample.jsonl"]
+owner = "idl"
+
+[subtree.files."width-rules.md"]
+owner = "idl"

@@ -33,8 +33,8 @@ make check-config-pins      # CONFIG_DADAO_* 钉子全集（L1，只读）
 make check-linux-k0         # K0 收口（L2，会增量构建）
 ```
 
-运行期源树/构建树/产物目录**只**由 `kernel/tools/linux/paths.py` 从 `manifests/` 解析，
-脚本不得自行拼路径。上游基线与补丁序列由 `manifests/components.lock.toml` 的
+运行期源树/构建树/产物目录**只**由 `kernel/tools/linux/paths.py` 从 `一级 .manifests.toml` 解析，
+脚本不得自行拼路径。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 的
 `linux` / `ltp` 条目锁定（`patch_dir` / `patch_series` 指本目录）。
 
 ## 与 spec / contracts 的关系

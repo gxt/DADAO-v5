@@ -64,7 +64,7 @@ A component may declare ``[[component.submodule_patch]]`` entries (see
 
 1. applies that entry's series inside the submodule worktree
    (``<source>/<submodule path>``), whose base is the commit pinned for the
-   same path in the component's ``submodule_lock`` -- the submodule gets its
+   same path in the component's ``[submodules]`` -- the submodule gets its
    **own** ``base+1`` local commit, exactly like a top-level component;
 2. after all submodule sets are applied, records the resulting submodule HEADs
    as gitlink updates in the component's **own** local commit, so the parent
@@ -88,9 +88,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
+import manifest_data
 import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,8 +105,9 @@ PATCHSET_AUTHOR_EMAIL = "dadao@localhost"
 
 
 def load_manifest() -> dict:
-    with (ROOT / "manifests/components.lock.toml").open("rb") as stream:
-        return tomllib.load(stream)
+    """组件表 + 工作区根（`manifest_data` 合并所有一级清单）。"""
+    return {"component": list(manifest_data.load_components(ROOT).values()),
+            "work_root": manifest_data.load_work_root(ROOT)}
 
 
 def shared_source_root(manifest: dict) -> Path:

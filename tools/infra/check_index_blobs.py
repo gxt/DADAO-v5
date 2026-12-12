@@ -19,7 +19,7 @@ Scope / limits:
 * The literal hash may be abbreviated (git's ``core.abbrev``); the check is a
   prefix test against the full 40-hex blob hash.
 * Reusable checker: with no path arguments it walks every enabled component's
-  ``patch_dir`` from ``manifests/components.lock.toml``; explicit file/dir
+  ``patch_dir`` from its ``[[component]]`` entry; explicit file/dir
   arguments override that (used by the evidence script for temp-copy
   injection).
 
@@ -34,9 +34,9 @@ import argparse
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
+import manifest_data
 import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,15 +51,9 @@ NEW_FILE_MODE_RE = re.compile(r"^new file mode \d+$", re.MULTILINE)
 BINARY_RE = re.compile(r"^GIT binary patch$", re.MULTILINE)
 
 
-def load_manifest() -> dict:
-    with (ROOT / "manifests/components.lock.toml").open("rb") as stream:
-        return tomllib.load(stream)
-
-
 def enabled_patch_dirs() -> list[Path]:
-    manifest = load_manifest()
     dirs: list[Path] = []
-    for component in manifest.get("component", []):
+    for component in manifest_data.load_components(ROOT).values():
         if not component.get("enabled"):
             continue
         patch_dir = component.get("patch_dir")

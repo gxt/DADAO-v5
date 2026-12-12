@@ -27,7 +27,7 @@
 
 ### `tools/infra/fetch.py` 浅取支持（INFRA-015t）
 
-`fetch.py` 已支持**组件级浅取**，按 `manifests/components.lock.toml` 中的配置执行：
+`fetch.py` 已支持**组件级浅取**，按 `一级 .manifests.toml 的 [[component]] 段` 中的配置执行：
 
 - `shallow = true` + `shallow_ref = "<tag>"` → `git clone --bare --depth 1 --branch <tag>`
 - 未配置（或 `shallow_ref` 为空）→ 保持原有 `git clone --mirror`（全量）
@@ -38,7 +38,7 @@
 
 - `git fetch --prune` 只取 ref 可达对象，不支持取任意 commit。
 - 若 pinned commit 变更（换 tag），需 `git fetch --unshallow` 先展开历史，或删除 `.cache/<name>.git` 重新浅取。
-- 参考仓库（`DADAO-0628`、`DADAO`，见 `references.lock.toml`）**不用浅取**（用户裁定 2026-09-28）。
+- 参考仓库（`DADAO-0628`、`DADAO`，见根 `.manifests.toml` 的 `[[reference]]`）**不用浅取**（用户裁定 2026-09-28）。
 
 ## 记录（可审计）
 

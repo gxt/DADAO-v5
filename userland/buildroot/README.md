@@ -10,7 +10,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
   运行期的 `.cache/buildroot.git`（裸镜像）与 `.work/source/buildroot`（一次性工作树），
   由 `make fetch` / `python3 tools/infra/fetch.py` 建立（`shallow = true`，`--depth 1`
   取 tag `2025.02.20`）。
-- 版本锁定只在 `manifests/components.lock.toml` 的 `buildroot` 条目（`repository` /
+- 版本锁定只在 `一级 .manifests.toml 的 [[component]] 段` 的 `buildroot` 条目（`repository` /
   `commit` / `shallow_ref`），本目录不重复记录版本。
 - 构建入口 `userland/images/rootfs/build_rootfs.py` 会在运行期从镜像
   `git clone --shared` 出一棵私有树（`.work/build/rootfs/buildroot-src`）并应用本目录的

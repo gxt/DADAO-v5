@@ -27,7 +27,7 @@
 # 节点 `.work/source/<c>` 停在旧的 `dadao: <c> patch series` 提交时，
 # `apply_series --component <c>` 会以「HEAD is neither base nor base+1 …」拒绝，整个
 # 远端构建就卡在一步手工 `git reset`。该选项在仓库同步后，对每个 enabled 且非
-# patchless 的组件跑 `tools/infra/replay_source.sh <c>`（按 `components.lock.toml`
+# patchless 的组件跑 `tools/infra/replay_source.sh <c>`（按 `组件清单`
 # 的 base reset + 重放 master 补丁集 + E1 自检）；`REBUILD=1` 时再跑对应的
 # `make build-*`（映射见下；chipyard 的 Verilator 重建代价大，只提示不自动跑）。
 #
@@ -85,13 +85,13 @@ COMPONENTS=""
 if [ "$RESET_COMPONENTS" -eq 1 ]; then
     COMPONENTS="$("$PYTHON" - "$ROOT" <<'PY'
 import sys
-import tomllib
 from pathlib import Path
 
 repo = Path(sys.argv[1])
-with (repo / "manifests/components.lock.toml").open("rb") as stream:
-    manifest = tomllib.load(stream)
-names = [c["name"] for c in manifest.get("component", [])
+sys.path.insert(0, str(repo / "tools" / "infra"))
+import manifest_data  # noqa: E402
+
+names = [c["name"] for c in manifest_data.load_components(repo).values()
          if c.get("enabled") and not c.get("patchless")]
 print(" ".join(names))
 PY

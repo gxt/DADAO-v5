@@ -9,7 +9,7 @@
 
 ## 1. 范围与术语
 
-- **组件（component）**：由 `manifests/components.lock.toml` 锁定、并在 `.work/source/<name>` 建立工作树的上游仓库（当前为 `llvm-project`、`qemu`）。
+- **组件（component）**：由 `一级 .manifests.toml 的 [[component]] 段` 锁定、并在 `.work/source/<name>` 建立工作树的上游仓库（当前为 `llvm-project`、`qemu`）。
 - **补丁集（patch set）**：`components/<name>/patches/`（**工具链层**（LLVM/musl/picolibc）在 `toolchain/<name>/patches/`；**测试集套件**则在 `tests/tset/<suite>/patches/` 或工具链层的 `toolchain/tests/tset/<suite>/patches/`；**镜像层自有组件**（busybox、Buildroot）则在 `userland/<name>/patches/`，`ADR-0071` D2/D3）下的全部补丁，用于把上游工作树从其锁定 base commit 改造为 DADAO 定制状态。
 - **树形补丁（tree-shaped patch）**：目录结构镜像上游源码树、文件名等于「上游相对路径 + `.patch`」的补丁文件。
 - **目标路径（target path）**：一份补丁所作用的上游相对路径。
@@ -30,7 +30,7 @@
 - **测试集补丁集**（补丁只改测试语料/胶水的套件，如 `embench`、`libc-test`）形态相同，位置随套件：`tests/tset/<suite>/{README.md,changelog.md,series,patches/}`（工具链层套件在 `toolchain/tests/tset/<suite>/`）；对应 manifest 的 `patch_dir`/`patch_series` 指向该目录。
 - `patches/` **必须**为**纯镜像**：其下**只**允许 `<上游相对路径>.patch` 文件；清单等元数据一律置于 `patches/` **之外**。
 - **必须**保留补丁集根下的 `series`（组件 `components/<name>/series`；工具链层 `toolchain/<name>/series`；镜像层 `userland/<name>/series`），其内容为补丁相对 `patches/` 的路径，一行一个，**顺序按路径字典序**。
-- 上述两个路径**必须**在 `manifests/components.lock.toml` 中显式声明：`patch_dir`（镜像树根）与 `patch_series`（清单文件）；脚本**不得**从其一推导其二。
+- 上述两个路径**必须**在 `一级 .manifests.toml 的 [[component]] 段` 中显式声明：`patch_dir`（镜像树根）与 `patch_series`（清单文件）；脚本**不得**从其一推导其二。
 - **不得**设 `newfiles/`、`fixups/` 等多层目录；新增文件亦以补丁表达（见「新增文件」）。
 - **空补丁集首态**（2026-11-13 用户裁定）：组件**可以**先声明 `patch_dir`/`patch_series` 而 `series` 零条目——这是补丁集的首态（首个补丁尚未落地），**不是** `patchless`。合法条件三条**同时**成立，缺一即 FAIL：
   1. `series` 存在且**零个非注释条目**（注释行不计条目）；
@@ -114,7 +114,7 @@
    - 提交完成后工作树干净且 HEAD = base+1，恢复 E1。
 5. **不得**使用 `git am`（本规范不保留作者与提交信息）；上述本地 commit **永不推送上游**。
 6. 由 `tools/infra/apply_series.py` 实现。
-7. **子模块补丁集**：同一套规则在子模块仓库内执行（base = `submodule_lock` 的 pin），组件随后把子模块新 HEAD 记为 gitlink 并随组件自己的 commit 落地；见「子模块（submodule）的获取、镜像与补丁集」。
+7. **子模块补丁集**：同一套规则在子模块仓库内执行（base = `[submodules]` 的 pin），组件随后把子模块新 HEAD 记为 gitlink 并随组件自己的 commit 落地；见「子模块（submodule）的获取、镜像与补丁集」。
 
 ### 7.1 写权：共享树只归合并，任务用私有树（用户 2026-11-28 裁定）
 
@@ -162,7 +162,7 @@
 | ⑨ | **HEAD 的净 diff == 补丁集（E6）** | `git diff <base> HEAD` 的净 diff（按路径、`index` 行归一化后）与补丁集**逐路径一致** |
 | ⑩ | **组件 HEAD 记录子模块 HEAD（仅子模块补丁集）** | 组件 `HEAD:<子模块 path>` 的 gitlink **必须** == 该子模块 HEAD（组件 commit 钉住了打过补丁的子模块；缺此则组件工作树永远不可能干净） |
 
-- 断言 ①–⑨ 对**每个**补丁集各跑一次（组件顶层集与每个 `submodule_patch` 集，见「子模块（submodule）的获取、镜像与补丁集」）；子模块集在**子模块仓库**里判（base = `submodule_lock` 中该 `path` 的 commit），⑩ 是组件侧的补充断言。
+- 断言 ①–⑨ 对**每个**补丁集各跑一次（组件顶层集与每个 `submodule_patch` 集，见「子模块（submodule）的获取、镜像与补丁集」）；子模块集在**子模块仓库**里判（base = `[submodules]` 中该 `path` 的 commit），⑩ 是组件侧的补充断言。
 - 断言 ⑥ 与 ⑨ 分工不同：**⑥**＝补丁应用产物 vs **工作树**；**⑨**＝**HEAD commit** vs **补丁集**。
 - **断言 ⑥ 附带的廉价结构自检**（`ISS-left-008`）：对断言 ⑥ 已读出的**最终收敛 blob**（补丁集应用到 base 后的内容，非单份补丁文本、非工作树），按扩展名（C/C++/Obj-C 的 `.c/.cc/.cpp/.cxx/.c++/.h/.hh/.hpp/.hxx/.h++/.inc/.m/.mm`、`.scala`、`.java`）去除字符串/字符字面量/C++ 原始字符串与 `//`、`/* */` 注释后，校验 `{}`/`()`/`[]` 三对括号**计数相等**且**嵌套合法**（中途不得反向闭合、EOF 不得有未闭合项）；不满足 ⇒ 断言 ⑥ problem 行点名文件与计数（如 `<path>: unbalanced braces (544:543)`）。其余扩展名**跳过并打印一条 stdout 信息行**（非 problem、不改 rc）。只做静态计数/栈判定，不做语法解析；新增文件因此天然被覆盖。判据实现 = `check_patch_tree.py:code_structure_problems`，正/负用例见 `--self-test`。
 - 断言 ⑥ 的结构自检解决的是「补丁与**本来就坏**的源树一致」这一类：重导 gem5 补丁时源树缺 `} // namespace gem5`（括号 544:543），补丁如实导出、旧断言全绿，错误被固化到编译前不可见。
@@ -227,17 +227,17 @@
 ## 14. 子模块（submodule）的获取、镜像与补丁集
 
 - **适用范围**：带子模块的组件（当前仅 `chipyard`，共 55 个子模块）。子模块是**平台内部结构**；**只有为 DADAO 必须改动、且改动落在子模块自身源码里的文件**才以「子模块补丁集」登记（不批量纳入，只登记实际要改的），其余子模块既不打补丁也不登记补丁位。
-- **锁定**：`manifests/chipyard-submodules.lock.toml` 逐条记录 `path` / `url` / `commit`，并用两个标记区分「要不要取」：
+- **锁定**：`components/.manifests.toml 的 [submodules]` 逐条记录 `path` / `url` / `commit`，并用两个标记区分「要不要取」：
   - `lite = true` = **chipyard 上游最小构建集**（上游 `scripts/init-submodules-no-riscv-tools.sh` 的默认集），语义不得被本仓库的额外需求改写；
   - `dadao_extra = true` = **本仓库在上游最小集之外额外需要**的子模块（当前仅 `toolchains/riscv-tools/riscv-isa-sim`：conda `riscv-tools` 不含 fesvr，需其源码编 `libfesvr.a`）。
   两者在镜像与离线分发上**同等对待**，取用条件恒为 **`lite or dadao_extra`**；两者皆为 false 的条目只登记、不初始化。
 - **为什么必须单列一类补丁集**：组件自己的补丁集只能改**组件工作树里的文件**；组件索引对该子模块路径只有一个 **gitlink**（`160000`），`git apply --cached` 会报 `does not exist in index`，打完 `git status` 也必然非空。因此子模块的改动必须在**子模块仓库**里成集、成 commit，组件只记录结果。
-- **声明**：`manifests/components.lock.toml` 的组件条目用 `[[component.submodule_patch]]` 逐条声明，三个键都**必须**给出、互不推导：`path`（子模块相对路径）、`patch_dir`（镜像树根）、`patch_series`（清单文件）。该子模块补丁集的 **base commit 不在这里重复**，恒为同一 `path` 在组件 `submodule_lock` 中的 `commit`（两处不可能漂移）。
+- **声明**：`一级 .manifests.toml 的 [[component]] 段` 的组件条目用 `[[component.submodule_patch]]` 逐条声明，三个键都**必须**给出、互不推导：`path`（子模块相对路径）、`patch_dir`（镜像树根）、`patch_series`（清单文件）。该子模块补丁集的 **base commit 不在这里重复**，恒为同一 `path` 在组件 `[submodules]` 中的 `commit`（两处不可能漂移）。
 - **目录形态**：`components/<component>/submodules/<子模块 path>/{series,patches/}`，`patches/` 同样是**纯镜像**（`<子模块内相对路径>.patch`）；「目录形态」至「新增文件」的全部规则（一文件一补丁、目标路径唯一、新增文件以其终态表达、清单按字典序）对子模块补丁集**同样适用**。台账（README/changelog）随**组件**的 `components/<component>/{README,changelog}.md`，不另建。
 - **应用（E5 同规则，各判各的 E1）**：`apply_series.py` 对每个声明的子模块补丁集，在 `<源树>/<path>` 内按「应用流程」应用并生成本地 commit（message `dadao: <component>/<path> patch series`），子模块自身满足 `clean + base+1`；随后**组件的**本地 commit 记录该子模块的新 HEAD 作为 gitlink 更新，使组件工作树同样 `clean + base+1`。顶层与子模块两类补丁集互不干扰（各自仓库、各自 base、各自 commit）。
 - **生成**：`make_patch.py` 同时导出顶层与子模块补丁集，`E1/E3` 对两者分别校验；组件顶层集**不得**把 gitlink 路径导出成补丁（那不是文件改动，其内容就是子模块补丁集本身），实现里按声明路径显式跳过。
-- **门控**：`check_patch_tree.py` 对**每个**补丁集（顶层 + 每个子模块）跑断言 ①–⑨，在**子模块仓库**里跑（那里是普通 tree，断言④才有意义）；另加断言⑩：组件 HEAD 记录的 gitlink **必须**等于子模块 HEAD。`check_index_blobs.py` 的扫描面同样包含子模块补丁集的 `patch_dir`；`manifest_check.py` 校验声明三键齐备、目录/清单存在、`path` 在 `submodule_lock` 里确有 pin。
-- **获取与镜像**：`make fetch` 在组件声明 `submodule_lock` 时，对每个 `lite or dadao_extra` 子模块执行「`submodule init` → 把 `submodule.<path>.url` 指向本地镜像 → `submodule update --init --checkout`」。**已就绪的判据** = `HEAD == lock 中的 commit`，**或** HEAD 是它的后代且工作树干净（= 已应用该子模块补丁集的状态，见「应用流程」E5）——后者**不得**被 `checkout` 覆盖，否则会静默丢掉本地补丁 commit（与组件级「已打过补丁就放过」同一口径）。镜像缺失时**必须**明确失败并提示从主控机同步，**不得**退回公网直连。
+- **门控**：`check_patch_tree.py` 对**每个**补丁集（顶层 + 每个子模块）跑断言 ①–⑨，在**子模块仓库**里跑（那里是普通 tree，断言④才有意义）；另加断言⑩：组件 HEAD 记录的 gitlink **必须**等于子模块 HEAD。`check_index_blobs.py` 的扫描面同样包含子模块补丁集的 `patch_dir`；`manifest_check.py` 校验声明三键齐备、目录/清单存在、`path` 在 `[submodules]` 里确有 pin。
+- **获取与镜像**：`make fetch` 在组件声明 `[submodules]` 时，对每个 `lite or dadao_extra` 子模块执行「`submodule init` → 把 `submodule.<path>.url` 指向本地镜像 → `submodule update --init --checkout`」。**已就绪的判据** = `HEAD == lock 中的 commit`，**或** HEAD 是它的后代且工作树干净（= 已应用该子模块补丁集的状态，见「应用流程」E5）——后者**不得**被 `checkout` 覆盖，否则会静默丢掉本地补丁 commit（与组件级「已打过补丁就放过」同一口径）。镜像缺失时**必须**明确失败并提示从主控机同步，**不得**退回公网直连。
 - **镜像位置**：子模块以 bare 镜像存放于 `.cache/submodules/<由 path 确定性派生的名字>.git`；不得用 `basename` 命名（可能重名）。
 - **一致性**：`tools/infra/sync_cache.py` 除组件镜像外，**必须**校验各节点子模块镜像含 lock 中全部 `lite or dadao_extra` commit（与 `fetch.py` 同一并集，不得各写一份）；缺任一即判该节点失败。子模块补丁集的本地 commit **不推送上游**（与组件本地 commit 同理），但**必须**由 `sync_cache.py` 从共享已应用树导出进子模块镜像（`refs/dadao/patched/<mirror>/<commit>`）并校验节点可取——缺该记录提交即判该节点失败。节点不再只核 lock pin：`apply_series.py` 以**固定身份/日期**（`dadao <dadao@localhost>`、日期取 base commit 的 committer 日期）提交，同一 tree 在任意节点重放得到**同一 gitlink 哈希**，与共享树记录逐项相等。
 - **补丁集变更后的恢复**：子模块补丁集改动后，恢复步骤是「应用流程」的「E5 推论」的**父仓**版本——`git -C <源树> reset --hard <组件 base>` → `make apply-series`（子模块已在 `base+1` 时逐补丁幂等跳过，再重新记录 gitlink）。
