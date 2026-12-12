@@ -1,0 +1,532 @@
+# Gewu 机器状态与 wuming 重整规格（讲义底稿）
+
+> **定位**：本册定义「什么状态归 Gewu、什么状态归核」，给出 Gewu 各模块的端口/状态机/MCP 预算、三核参数面、wuming 取指与寄存器端口方案、访存 MCP、简单指令拍数、维护命令术语、DMA 一致性、中断/时间基、搬运清单与评测方法。它是讲义底稿，也是后续 RTL 拆分与 wuming 重整的设计输入。
+>
+> **真源关系**：语义（寄存器、异常、TLB、cache、时间、DMA）以 `spec/` 与 `.tao/contracts/` 为准；本册只回答「状态放在哪、模块怎么接、拍数怎么量」。与 `spec/` 或合约冲突时阻断实现，走变更流程，不在本册改写语义。
+>
+> **状态**：规格稿。模块名、参数名是目标形状；现有 RTL 的类名/状态名只用于对账，不表示已实现。拍数凡标「预算」者为设计上限，不是实测值；实测由评测任务回填。
+>
+> **门控**：本册的模块/状态清单与组件补丁树 RTL 的现场对账由运行期证据目录内的 `run.sh` 校核；文档存在性、引用条目与对账可注入反例。
+
+## 1. 状态归属
+
+### 1.1 三类状态
+
+- **程序可见（架构）状态**：指令语义直接读写的状态——PC/IP、四组寄存器 `rd`/`rb`/`rf`/`ra`、RAS 指针与项、FCSR、cfx 寄存器行、异常帧与原因字段、TLB/cache 的软件可观测效果、时间读数。ISA 语义见 `spec/SimRISC-00`–`spec/SimRISC-12`；cfx 行语义见 `spec/DADAO-12-SEE-主管系统运行环境.md`「共有寄存器设计规范」「专有寄存器设计规范」与 `spec/DADAO-13-HEE-超管系统运行环境.md`「cg3 - hypv mode 寄存器」。
+- **机器控制状态**：只由硬件维护、软件通过 cfx 维护命令或设备寄存器间接影响的状态——TLB 条目与 A/D 挂起位、cache 行/脏位/LRU、LLC 目录、DMA 引擎与完成状态、时间计数器、每源 pending/mask/ack、外设寄存器面。归属见 `contract-tlb` TLB-01/TLB-02、`contract-cache` CACHE-01/CACHE-05、`contract-see`「cfx_pmem DMA 控制/状态与中断面」「异步源接口（源侧 cg16 + monitor 掩码 cg15 rc2）」。
+- **存储内容**：BootROM、核内 SRAM、PA RAM、PMEM SRAM、块设备介质。它们是机器存储，不是 Gewu 的内部状态；Gewu 只提供地址译码、访问端口与维护命令。
+
+### 1.2 归属表
+
+| 状态 | 归属 | 依据 |
+| --- | --- | --- |
+| PC/IP、取指/译码/执行/写回、流水冲刷与 redirect | 核 | `ADR-0053` D4（PC/flush 归核）；`spec/SimRISC-06` |
+| `rd`/`rb`/`rf`/`ra` 四组寄存器、RAS、FCSR | 核 | `spec/SimRISC-00`「指令域说明」「压栈流程（call 指令）」；`spec/SimRISC-02`；`spec/SimRISC-07` |
+| run mode、current/prev cfx、异常帧、`cause_id`/`cause_ip`/`cause_info`、`escape` 出口意图 | `GewuFile` | `spec/DADAO-12`「cg4 - 同步异常现场寄存器」「cg5 - 退出异常现场寄存器」「异常进入与异常退出」；`contract-see`「cfx 与权限」 |
+| 各 cfx 的寄存器行与判权/分发 | `GewuFile` | `ADR-0053` D3；`spec/Kaiwu-测试机运行环境.md`「cfx 与权限」 |
+| TLB 条目、匹配键、命中检查、填充、A/D、维护命令 | `GewuTlb`/`GewuWalker`/`GewuTlbCmd` | `contract-tlb` TLB-01/TLB-02/TLB-12/TLB-17/TLB-19/TLB-21/TLB-23/TLB-37 |
+| I/D cache 阵列、填充、回写、维护命令 | `GewuCache` | `contract-cache` CACHE-01/CACHE-05/CACHE-09/CACHE-19/CACHE-20/CACHE-24 |
+| 系统级 LLC 的维护/统计端口 | `GewuLlc`（预留） | 无架构 `cfx_llc`：`spec/DADAO-12` 变更记录已删除 `cfx_llc`；LLC 只作系统缓存 |
+| `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
+| `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
+| 每源中断 pending/mask/ack、monitor 异步掩码、`cfx_hart` 异步帧 | `GewuFile` | `contract-see`「统一异步中断（测试机约定，hart-first）」「cfx_hart（cfxha 15，单 hart）」 |
+| 全局时间计数器与 `cycle` 读数 | `GewuTime` + `GewuFile` | `spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
+| UART32/UART33 寄存器面与中断面 | `GewuFile` + `GewuUart`（预留） | `spec/DADAO-12`「cfx_uart - uart」；`contract-see`「统一异步中断（测试机约定，hart-first）」 |
+
+### 1.3 不归 Gewu
+
+- **指令译码**：`trap`/`escape`/`cfx2rd`/`cfx2rc` 等 cfx 指令的译码留在核（`ADR-0053` D7）；Gewu 只接收已译码的 `(cfxha, cg, rc, write)` 与架构事件。
+- **PC 与流水冲刷**：Gewu 只输出 `redirect.valid/target`；PC 更新与冲刷由核执行（`ADR-0053` D4）。
+- **TSI over UART 与 semihosting 宿主通道**：是宿主调试/系统调用链路，不是 `cfx_uart`，不迁入 Gewu（`spec/Kaiwu-测试机运行环境.md`「semihosting」）。
+- **BootROM/SRAM/PA RAM 的内容**：机器存储，不是 Gewu 状态；Gewu 只提供端口与维护命令。
+- **物理实例化**：TLB/cache/LLC 数组与维护引擎实例化在 tile 内，数据通路直连核；外设经各自总线端口接入；Gewu 只发 `redirect.valid/target`，不驱 PC/冲刷（`ADR-0053` D4）。
+
+## 2. Gewu 模块与接口
+
+### 2.1 公共约定
+
+- **MCP（multi-cycle operation）**：复杂操作走 `start`/`busy`/`done`（或 `valid`/`ready` + `resp.valid`）握手；核在 `done` 前不假设结果。**例外**：cfx 写指令（`cfx_ptw_tlb_control`、`cfx_cache_ctrl`、`cfx2rd`/`cfx2rc`）按合约**同步完成**——写指令返回即生效，Gewu 内部可以多拍执行，但不得对软件暴露 busy/done（`contract-tlb` TLB-37、`contract-cache` CACHE-24）。
+- **时钟/复位**：Gewu 与核同钟同复位；跨时钟域（UART、块设备）由各自的外设壳处理，不在 Gewu 核心内引入异步 FIFO。
+- **地址宽度**：VA 48 位（核内地址 `VA[47:42]` 选窗口）；PA 56 位（cache/TLB 维护与 DMA 用）；cfx 内部偏移 42 位。
+- **顺序**：Gewu 默认单写者、单端口；多请求者（I/D TLB、wuqing 双请求）由顶层仲裁，参数化开启。
+
+### 2.2 `GewuFile`
+
+**职责**：cfx 寄存器堆、判权/帧/向量/`escape`/`power`/`hmon`、每源中断面、维护命令寄存器、外设寄存器面；只接受架构事件输入，不感知流水。
+
+**端口**（宽度按 64 位数据面）：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `addr.ha`/`addr.cg`/`addr.rc` | in | 6/6/6 | 组合读地址 |
+| `wEn`/`wdata` | in | 1/64 | cfx 写提交（架构事件） |
+| `rdata`/`readOk`/`writeOk` | out | 64/1/1 | 组合读数据、行存在、写合法 |
+| `excp.valid`/`targetSel`/`targetHa`/`cause`/`causeIp`/`info` | in | 1/2/6/64/64/64 | 同步异常入口 |
+| `escape.valid`/`ha`/`legalLat` | in | 1/6/1 | `escape` 返回 |
+| `redirect.valid`/`target`/`cause`/`causeIp`/`info`/`isEscape` | out | 1/64/64/64/64/1 | 重定向请求（PC 仍归核） |
+| `intr.valid`/`frame`/`vector`/`causeIp`/`ack` | out/in | 1/64/64/64/1 | 异步源合并后的一次进入 |
+| `ptw.*` | out/in | — | `enable`、`ptbr[39:0]`、`tlbAsid[15:0]`、`tlbAddrStart[41:0]`、`tlbAddrSize[63:0]`、`tlbControl`、`tlbControlData`、`faultValid/faultDetail[15:0]` |
+| `cache.*` | out | — | `enable[1:0]`、`addrStart[55:0]`、`addrSize[63:0]`、`control`、`controlData[63:0]` |
+| `pmem.*` | out/in | — | `start`、`src/dst[63:0]`、`size[29:0]`、`dir`、`busy/done/error` |
+| `hart.timeValue`/`hart.retire` | in | 64/1 | `cycle` 与 `insn` 读数源 |
+| `time.timeValue` | in | 64 | `cfx_time_value` 读数源 |
+
+**状态机**：无。读写是组合译码；异常/`escape`/写提交在事件拍更新状态；异步 pending 由每源寄存器保持。
+**MCP 预算**：读/写 1 拍；`power` 动作 1 拍；异步进入 1 拍（帧写入与向量选择同拍）。
+**参数**：`cfx: Seq[GewuCfxParams]`、`monitor`、`dataBits`、`modeBits`、`runModeReset`、`runCfxReset`、`hypvMode`、`ptw/cache/hart/time/uart/pmem` 的 `Option` 面。
+
+### 2.3 `GewuTlb`
+
+**职责**：I/D 两张一级 TLB（per-hart），匹配键（VA 页号 + ASID/G）、命中检查（SPF/GPF、HSJU、R/W/X）、条目的 A/D 本地位与挂起位、受害者选择（invalid 优先、LRU）、A/D 原子 OR 回写引擎（`contract-tlb` TLB-12/TLB-15）。命中不重读 PTE（TLB-07）。
+
+**端口**：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `look.valid`/`look.va`/`look.isWrite` | in | 1/64/1 | 组合查表；每侧一个实例或 `side` 选择 |
+| `hit.hit`/`hit.pa`/`hit.fault`/`hit.detail`/`hit.idx` | out | 1/64/1/16/8 | 组合命中结果 |
+| `touch.valid`/`touch.idx`/`touch.isWrite` | in | 1/8/1 | 命中置 A/D（单拍） |
+| `fill.valid`/`fill.va`/`fill.superpage`/`fill.pte`/`fill.ptePa`/`fill.asid`/`fill.aPend`/`fill.dPend` | in | 1/64/1/64/64/16/1/1 | 走查成功后的填充（单拍） |
+| `victim.valid`/`victim.dirty`/`victim.idx`/`victim.pte`/`victim.ptePa` | out | 1/1/8/64/64 | 受害者；脏项由 A/D 引擎回写后再填充 |
+| `cmd.probe`/`cmd.clear`/`cmd.kill` | in | 索引+编码 | 维护命令执行体（由 `GewuTlbCmd` 驱动） |
+| `mem.req`/`mem.resp` | out/in | 64 位 beat | A/D 回写与走查共用顶层内存端口（仲裁在 `GewuPtw`） |
+
+**状态机**：查表无 FSM；A/D 回写引擎为 `sIdle → sGet → sGetWait → sPut → sPutWait → sDone`（失败保持条目、报 `PTWACCERR`）。
+**MCP 预算**：查表 1 拍；填充 1 拍；A/D 回写每次 2 个 8 B 总线动作（读 PTE + 写回），失败即停。
+**参数**：`nSets=2`、`nWays=8`、`nSuperEntries=4`、`nRequesters`（wuming=1，wuqing=2）、`withD`（I 侧无 D）。
+
+### 2.4 `GewuWalker`
+
+**职责**：两级页表走查（L1 超页/普通页、L2 普通页），按 `spec/DADAO-12`「超页的地址转换」「普通页的地址转换」的四步流程；只做走查与叶子判定，**不做淘汰写回**；每次 walk 单发。
+
+**端口**：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `start`/`busy`/`done` | in/out | 1 | MCP：`start` 单拍，`done` 单拍 |
+| `req.va`/`req.isFetch`/`req.isWrite` | in | 64/1/1 | 走查请求 |
+| `ptbr`/`asid`/`runMode` | in | 40/16/2 | 走查上下文 |
+| `resp.pa`/`resp.fault`/`resp.detail`/`resp.info` | out | 64/1/16/64 | 叶子结果/故障 |
+| `mem.req`/`mem.resp` | out/in | 64 位 beat | PTE 读（经 `GewuPtw` 仲裁到 `GewuCache` 页表端口） |
+
+**状态机**：`sIdle`、`sL1Req`、`sL1Wait`、`sLeafL1`、`sL2Req`、`sL2Wait`、`sLeafL2`、`sDone`、`sFault`；超页在 `sLeafL1` 结束。
+**MCP 预算**：最多 2 次 PTE 读；每次为一次 cache 往返（命中 2–3 拍，miss 另加内存延迟）；不设固定总拍数，`done` 为唯一完成判据。
+**参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries=0`（默认）、`paRamBase/paRamSize/romBase/romSize`。
+
+### 2.5 `GewuTlbCmd`
+
+**职责**：执行 `cfx_ptw_tlb_control` 的 `clean`/`invalid`/`flush` × `all`/`VA`/`range` × `ASID_ANY`/`G`；按 I 表先、D 表后逐条目扫描；`clean` 回写保留、`invalid` 不写回删除、`flush` 回写后删除；条目级、首错即停、一条指令最多报一处失败（TLB-17/TLB-37）。
+
+**端口**：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `start`/`done`/`error`/`errorAddr` | in/out | 1/1/1/64 | 同步完成语义：`done` 在写指令返回前给出 |
+| `op`/`scope`/`asidAny`/`startAddr`/`size` | in | 2/2/1/42/64 | 已由 `GewuFile` 编码检查 |
+| `probe`/`clear`/`kill` | out | 索引+条目 | 驱动 `GewuTlb` |
+| `mem.req`/`mem.resp` | out/in | 64 位 beat | 脏项 A/D 回写 |
+
+**状态机**：`sIdle`、`sScan`、`sGet`、`sGetWait`、`sPut`、`sPutWait`、`sDone`。
+**MCP 预算**：每条目 1 拍扫描；命中脏项时 +2 个总线动作；失败立即 `sDone`。
+**参数**：无几何参数；条目数从 `GewuTlb` 读。
+
+### 2.6 `GewuPtw` 顶层
+
+**职责**：连接 `GewuFile.ptw` 寄存器面、`GewuTlb`（I/D）、`GewuWalker`、`GewuTlbCmd`，仲裁唯一的页表内存端口。
+
+**端口**：核侧 `req`（`va`/`isFetch`/`isWrite`）、`resp`（`pa`/`fault`/`detail`/`info`）、`cmd`/`cmdDone`；内存侧 `mem.req`/`mem.resp`（连接 `GewuCache` 的 `ptw` 端口）。
+**状态机**：无自有状态；仲裁优先级为 walker > A/D 回写 > 维护命令。
+**MCP 预算**：查表 1 拍（命中）或走查完成（miss）；维护命令按 `GewuTlbCmd`。
+**参数**：`maxOutstandingWalks`、`pteCacheEntries`、I/D 请求者数。
+
+### 2.7 `GewuCache`
+
+**职责**：I/D 两个实例，16 KiB/侧（32 组 × 8 路 × 64 B），VPO 索引、PA tag（VIPT 结构）；D 侧 write-back + write-allocate + 脏位，I 侧 read-only；维护 `clean`/`invalidate`/`flush` × `all`/单行/区间 × I/D 选择（`contract-cache` CACHE-19/CACHE-20/CACHE-24）。
+
+**端口**：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `core.req` | in | Decoupled | `addr`(PA)/`vaddr`(VA)/`write`/`wdata`/`wmask`；单 8 B beat |
+| `core.resp` | out | Valid | `data`/`error`；单拍脉冲 |
+| `ptw.req`/`ptw.resp` | in/out | Decoupled/Valid | 页表端口（固定优先级高于核请求） |
+| `maint.cmd`/`maint.done`/`maint.error`/`maint.errorAddr` | in/out | Decoupled + 1/1/64 | 维护命令，同步完成 |
+| `tl` | out | TileLink | 访存主口（LLC/PA） |
+
+**状态机**：`sIdle`、`sLook`、`sFillReq`、`sFillWait`、`sEvictReq`、`sEvictWait`、`sWtPut`、`sWtWait`、`sMaintLook`、`sMaintDecide`、`sMaintWbReq`、`sMaintWbWait`、`sScanRead`、`sScanDecide`、`sScanWbReq`、`sScanWbWait`。删除 `sHitWr` 与 `sPreWaitPa`；现状 `sCmd*` 迁移时改名为 `sMaint*`，后续 cache 拆分任务的对账按新名。
+**MCP 预算**：命中 2–3 拍（参数固定）；行填充 8 beat + 内存延迟；脏行回写 8 beat；维护单行 1 拍查表 + 必要时 8 beat 回写。
+**参数**：`sets=32`、`ways=8`、`lineBytes=64`、`writeBack/withDirty/readOnly`、`maxOutstandingMiss`（wuming=1，wuqing=2）。
+
+### 2.8 子引擎
+
+- **`GewuCacheFill`**：按行 8 beat 填充；`start`/`done`；负责 refill 的地址递增与方式选择。
+- **`GewuCacheWriteback`**：脏行 8 beat 回写；失败保留脏位并报 `cmdError`。
+- **`GewuCacheMaint`**：维护命令扫描/判定/回写；`all`/单行/区间三档；I 先 D 后（CACHE-21）；同步完成。
+- **`GewuTlbAd`**（可并入 `GewuTlb`）：条目 A/D 原子 OR 回写；失败保持条目（TLB-16）。
+
+### 2.9 `GewuLlc`
+
+**职责**：系统级 LLC（Rocket inclusive cache，256 KiB）的 Gewu 侧维护/统计端口。**没有架构 cfx**：`spec/DADAO-12` 的变更记录已删除 `cfx_llc`；本模块只预留 sideband 维护（clean/invalidate 范围）与命中/缺失计数，不进入 cfx 寄存器映射。
+**端口**（本期只定义端口，不实现）：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `maint.op`/`maint.scope` | in | 2/2 | 维护命令编码（clean/invalidate/flush × all/line/range） |
+| `maint.addr` | in | 64 | PA（低 56 位有效） |
+| `maint.size` | in | 64 | PA 区间字节数 |
+| `maint.done`/`maint.error` | out | 1/1 | 单拍完成/失败脉冲 |
+| `stat.hit`/`stat.miss` | out | 64/64 | 命中/缺失计数读数（可选） |
+| `tl` | out | TileLink | sideband 维护端口（可选） |
+**状态机**：无（由 LLC 自身状态机承担）。
+**MCP 预算**：按 LLC 行操作，预算不设固定值；由系统缓存参数决定。
+**参数**：`capacityKB=256`、`assoc`、`lineBytes`；本期只定义、不实现。
+
+### 2.10 `GewuPmem`
+
+**职责**：`cfx_pmem` 的字节搬运引擎，物理地址读写，不参与 cache 一致性；寄存器/状态判定在 `GewuFile`，引擎只做搬运。
+
+**端口**：
+
+| 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `start`/`busy`/`done`/`error` | in/out | 1 | 单发；`done`/`error` 单拍 |
+| `src`/`dst` | in | 64 | 原始寄存器值；CFX 侧取低 42 位、PA 侧取低 56 位 |
+| `size` | in | 30 | `1..2^29` |
+| `dir` | in | 1 | 0 = CFX→PA，1 = PA→CFX |
+| `tl` | out | TileLink | 专用物理主口 |
+
+**状态机**：`sIdle`、`sDstReq`、`sDstWait`、`sByte`、`sSrcReq`、`sSrcWait`、`sPutReq`、`sPutWait`。
+**MCP 预算**：每 8 B 目标 beat 一次读 + 按需源 beat 读 + 一次写；完成时间与 `size` 成正比。
+**参数**：`sramBase`、`sramOffset`；越界/只读区由 `GewuFile` 在 `START` 时判 `PA_RANGE`/`PA_FAULT`。
+
+### 2.11 `GewuTime`
+
+**职责**：全局时间计数器，`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 的**单一来源**；`time_freq` 为计数频率（Hz）。无中断、无 compare。
+
+**端口**：`tick`（in，1 拍或外部计数器使能）、`freq`（in，64）、`timeValue`（out，64）、`enable`（in）、`reset`（in）。
+**状态机**：无；自由运行计数器。
+**MCP 预算**：0（读数组合/寄存）。
+**参数**：`source = simulationCycle | fpgaCounter | externalTick`、`countsPerNs`；测试机 1 count = 1 ns。
+
+### 2.12 `GewuUart` / `GewuBlk`（预留）
+
+- **`GewuUart`**：只定义 UART32/UART33 的寄存器窗口（`cg32`/`cg33`）、`cg8 rc1 uart_exist` 与 `cg16 rc16/17/18` 中断面（bit32/bit33）；数据面（TX/RX、波特率）本期不实现。
+
+| `GewuUart` 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `reg.valid`/`reg.ready` | in/out | 1/1 | 单拍寄存器访问握手 |
+| `reg.addr` | in | 12 | `{cg[5:0], rc[5:0]}` |
+| `reg.wdata`/`reg.rdata` | in/out | 64/64 | 写数据/读数据 |
+| `reg.we` | in | 1 | 1 = 写，0 = 读 |
+| `exist` | out | 2 | bit0/bit1 = UART32/33 |
+| `irq` | out | 2 | bit0/bit1 = UART32/33 中断（电平） |
+
+- **`GewuBlk`**：只定义 `cg8` 几何（`INFO`）、`cg15` 命令/DMA 寄存器、`cg16` 中断面与物理主口；`INFO`/`READ`/`WRITE`/`FLUSH` 状态机与介质接口本期不实现。
+
+| `GewuBlk` 端口 | 方向 | 宽度 | 握手/语义 |
+| --- | --- | --- | --- |
+| `cmd.valid`/`cmd.ready` | in/out | 1/1 | 单发命令握手 |
+| `cmd.op` | in | 3 | 0=INFO，1=READ，2=WRITE，3=FLUSH |
+| `cmd.lba`/`cmd.count` | in | 64/32 | 起始扇区/扇区数 |
+| `cmd.dmaAddr` | in | 64 | PA（低 56 位有效，8 B 对齐） |
+| `status.busy`/`status.done`/`status.error` | out | 1/1/1 | 状态/完成/错误脉冲 |
+| `status.errCode` | out | 16 | one-hot 错误码 |
+| `irq` | out | 1 | 命令完成中断（电平） |
+| `tl` | out | TileLink | 物理主口（预留） |
+- **状态机**：本期无（预留）；实现时 `GewuUart` 无命令 FSM（纯寄存器 + 中断），`GewuBlk` 按 `sIdle`、`sInfo`、`sRead`、`sWrite`、`sFlush`、`sDone` 六态。
+- **MCP 预算**：寄存器读写 1 拍；数据面按设备参数，本期不设。
+- **参数**：`GewuUart` 的 `exists[1:0]`/基地址/参考时钟；`GewuBlk` 的 `sectorSize`/`capacity`/`maxTransfer`/`readOnly`。
+- 两者都**没有**核内 SRAM 窗口（`cfx_blk` 的 `cg6` 16 块全 `exists=0`）；数据只经 DMA（`spec/DADAO-12`「cfx_blk - block device」）。
+
+## 3. 三核参数面
+
+只定义参数与能力位，不实现。
+
+| 能力 | wuming | wuqing | wuxing |
+| --- | --- | --- | --- |
+| 发射/顺序 | 顺序、单发射 | 顺序、五级流水、单发射 | 乱序、多发射 |
+| 分支预测 | 无 | 初版无（参数可开） | 有 |
+| 取指缓冲 | 1 项 fetch-word（默认）；2 项双缓冲为稳态 1 选项 | F1/F2 + IBuf | 多队列 + 推测 |
+| `tlbRequesters` | 1 | 2（I/D 各一） | 多（I/D + 预取） |
+| TLB 查表 | 每访问一次、阻塞 | 每拍查表 | 每拍多查 |
+| `walkBlocking` | true（核停在 `sXlate`） | false（walk 与执行重叠） | false |
+| `maxOutstandingWalks` | 1 | 2 | 多 |
+| `pteCacheEntries` | 0 | 0（预留） | PTE 级 MSHR |
+| cache `maxOutstandingMiss` | 1 | 2 | 多（MSHR） |
+| `maxOutstandingLoads` | 1 | 2 | 多 |
+| `speculative` | false | false | true |
+| 冲刷 | redirect 清空取指 | redirect 清空流水 | redirect + 推测回滚 |
+| TLB 写口 | 单写 | 单写/双写参数 | 多写 |
+
+**参数名**（目标）：`ooo`、`speculative`、`branchPredictor`、`fetchQueueDepth`、`tlbRequesters`、`walkBlocking`、`maxOutstandingWalks`、`pteCacheEntries`、`pteMshr`、`maxOutstandingLoads`、`maxOutstandingMiss`。wuming 的取值即本册其余各节的默认值；wuqing/wuxing 只填参数，不改 `Gewu` 语义。
+
+## 4. wuming 取指方案对比
+
+### 4.1 口径
+
+- **取指字** = 一个 8 B beat（含 2 条 4 B 指令）。`F_w` = 取指字代价：Tiny 同步 SRAM 读 **1 拍**；Vast I-cache 查表 **2 拍**（不含 miss 的 refill，refill 属存储相关，另行划拍）。
+- **执行** = 简单指令的执行/写回目标 **1 拍**（去时序切段后；见第 7 节）。
+- **单条延迟** = 冷启动首条从开始取指到写回完成；**稳态吞吐** = 顺序流中相邻指令进入 EXEC 的平均拍差。
+- **无重叠假设**：无预取/无缓冲时，取指拍与执行拍不重叠，按 `fetch → exec` 串行计数；只有 2 项双缓冲/8-beat 才把下一字的取指与当前字的执行重叠。
+- 8-beat 队列删除后，默认方案不含预取；分支/redirect 后首条按冷启动计。
+
+### 4.2 四类方案（单条延迟 / 稳态 / 资源 / 分支代价）
+
+| 方案 | Tiny 单条 / 稳态 | Vast 单条 / 稳态 | 资源 | 分支/redirect 后首条 |
+| --- | --- | --- | --- | --- |
+| 0 项：直接取指（每指令一次） | 2 / 2 | 3 / 3 | 无额外寄存器；取指端口每指令一次 | 恒付 `F_w`+执行：Tiny 2 / Vast 3 |
+| 1 项 fetch-word，**无预取** | 2 / **1.5** | 3 / **2** | ≈64 FF + valid/tag 比较 + 1 个 2:1 旁路 | 目标同字：1；否则 Tiny 2 / Vast 3 |
+| 2 项双缓冲（浅缓冲，非队列） | 2 / **1** | 3 / **1** | 2×64 FF + 当前/下一字有效位 + 预取状态 | 目标在两字内：1；否则清两字并付 Tiny 2 / Vast 3 |
+| 8-beat 队列（对照） | 首条付一次需求取指 / **1** | 同 / **1** | 8×(beat+data+desc) + 预取状态 | 同 beat 2；跨 beat 9（历史实测，+7） |
+
+**算式（无重叠）**：
+
+- 0 项：每条都要重取同一个 8 B 字，Tiny `1+1=2`、Vast `2+1=3` 拍/条。
+- 1 项无预取：2 条指令一个取指字，Tiny `1+1+1=3` 拍 / 2 条 = **1.5**；Vast `2+1+1=4` 拍 / 2 条 = **2**。取指拍本身不执行，所以「一个字供给 2 条」不等于「吞吐 1 条/拍」。
+- 2 项双缓冲：当前字执行时取下一字；Tiny 每 2 条只需 2 个执行拍、取指被重叠，Vast 的 2 拍取指也被 2 个执行拍覆盖 ⇒ 两者稳态 **1**。冷启动首条仍为 `F_w+1`。
+- 8-beat 队列：预取在队列空位中提前完成，稳态 **1**；代价是队列/预取记账与分支跨 beat **+7**。
+
+### 4.3 分支/redirect 后首条
+
+- **0 项**：每条都重取，分支首条恒为 Tiny 2 / Vast 3。
+- **1 项无预取**：目标落在当前 fetch-word（同 8 B）⇒ 首条执行 1 拍；否则付一个 `F_w`：Tiny 2 / Vast 3。
+- **2 项双缓冲**：目标落在当前字或已预取的下一字 ⇒ 首条 1 拍；否则清两个字并付 `F_w`：Tiny 2 / Vast 3。
+- **8-beat 队列**：同 beat 目标 2 拍、跨 beat 目标 9 拍（历史实测），且队列本身是复杂度来源。
+
+### 4.4 数据与推荐
+
+- **默认推荐 1 项 fetch-word（无预取）**：结构最简的缓冲形态，避免每条重取同一个字；代价是 Tiny **1.5** / Vast **2** 拍/条，不是稳态 1。适合「功能划分清晰优先于拍数」的目标。
+- **若目标明确是稳态 1 条/拍**：推荐 **2 项双缓冲**，不恢复 8-beat。2 项只比 1 项多一个 64 FF 字和一组预取有效位，仍是浅缓冲、不是队列；8-beat 的稳态收益与 2 项相同，却多出队列/预取记账与分支跨 beat +7。
+- **0 项直接取指**只在「连缓冲都不要」时选：Tiny 2 / Vast 3 拍/条。
+- 所有数字都是**设计值**，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；频率不由此表反推（见第 12 节）。
+
+## 5. 寄存器端口面
+
+### 5.1 逐族最大读/写数
+
+| 寄存器组 | 最大读 | 最大写 | 来源族 |
+| --- | --- | --- | --- |
+| `rd` | 3 | 2 | `cs.n/z/p`/`cs.eq/ne` 读 3 个 `rd`；`rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`）同拍写 2 个 `rd` |
+| `rb` | 2 | 1 | 双目地址/基址 + 目的基址 |
+| `rf` | 3 | 1 | `ftfma`/`fofma` 三源；FP 双目 + 目的 |
+| `ra` | 1 | 1 | `ret`/`call` 的操作数读 + RAS 写；MemRAS 的读写走访存 |
+
+`ldm`/`stm` 与 `ra2rd`/`rd2ra` 的「多写」是**逐拍多目标**（每拍写 1 个寄存器），不是同拍多写口；只有 `rrrr` 需要同拍第二个 `rd` 写口。
+
+### 5.2 端口方案评估
+
+- **`rd` 3R2W（推荐）**：3 读覆盖 `cs.*`，2 写覆盖 `rrrr`；`cs.*`/`rrrr` 不再多拍。成本增量：第三读口是一个 64:1 × 64 位读 mux（比写口大得多，须综合实测）；第二写口按结构推算约 191 LUT（63 译码 + 64 CE-OR + 64 位 D 2:1），**是结构推算，不是综合实测**，由后续任务落地后复测资源/时序。
+- **`rf` 3R1W（推荐）**：3 读覆盖 FMA 三源；FMA 本来就是多周期单元，第三读口与 FMA 延迟同量级，低频率下可接受；若资源吃紧，退回 2R1W + FMA 多一拍读第三源。
+- **`rb` 2R1W**：与现状一致，足够。
+- **`ra` 1R1W**：RAS 的 top/prev-top/oldest 已由 `WumingRas` 影子寄存器承担，操作数读口 1 个足够；`ra2rd`/`rd2ra` 逐拍写 1 个。
+- **「2R1W + 多拍」对照**：`cs.*` +1 拍、`rrrr` +1 拍；省下第三读口与第二写口。若频率优先且能接受简单指令多拍，这是保守方案；本册按「功能清晰、低频优先」推荐 3R2W / 3R1W，并要求实测复核。
+
+### 5.3 `rd0`/`rb0`/`rf0`/`ra0` 特例
+
+- **`rd0`** = 常数 0：写丢弃；读返回 0。端口层用读数据旁路，不写数组。
+- **`rb0`** = 当前 IP：每拍由核的组合 IP 驱动；写丢弃。**probe 事实**：虚拟第 0 行是真正的寄存器堆时序项（`rb0` 路径 slack 最小 +1.184 ns，且不在 top-100 的其他写口族里），不是写口扇出。
+- **`rf0`** = FCSR：读返回 FCSR 字，写转成 FCSR 写掩码；虚拟第 0 行路径 slack +6.236 ns，宜给专用寄存器或寄存 D 输入。
+- **`ra0`** = RACNT/MRPTR：由 `WumingRas` 持有，不在 `ra` 数组第 0 行。
+- **probe 结论**（写口 CE 扇出，50 MHz routed checkpoint）：`rd`/`rb`/`ra` 各 63 个 CE 网、单网最大 65；`rf` 504 个网、单网最大 9；写口最小余量 +7.3 ns；regfile 端点不在 top-100；索引网 `wbRdIdx` 65 / `wbRbIdx` 64 / `wbRfIdx` 190 / `ras/wbRaEn` 65。⇒ 写口不热，第二写口可加；**真正热点是虚拟第 0 行**。第二写口 <200 LUT 属结构推算，须由落地任务实测。
+
+## 6. 访存与 `MemUnit`
+
+### 6.1 接口
+
+`MemUnit` 是核与存储之间的唯一 MCP 接口；Tiny 接 SRAM 从口，Vast 接 `GewuCache` 的 `core` 端口，两侧同构。
+
+| 端口 | 方向 | 宽度 | 语义 |
+| --- | --- | --- | --- |
+| `req.valid`/`req.ready`（gnt） | out/in | 1 | 请求被接收 |
+| `req.addr` | out | 64 | VA（映射窗口）或 PA（核内/物理访问） |
+| `req.write` | out | 1 | 0=读，1=写 |
+| `req.wdata`/`req.wmask` | out | 64/8 | 地址序 beat 与字节掩码 |
+| `resp.valid` | in | 1 | 完成 |
+| `resp.data` | in | 64 | 地址序 beat |
+| `resp.error` | in | 1 | 总线拒绝/损坏 |
+| `exc.valid`/`exc.cause`/`exc.info` | out | 1/64/64 | 越界/对齐/权限异常（`CFXMEM`/`MALIGN`/`PTWFAULT`） |
+
+### 6.2 语义
+
+- **阻塞式**：核发出 `req` 后在 `resp` 到达前不推进该访存；`ld/st` 的等待是显式 MCP，不混入「简单指令」拍数。这对应 wuming 的单访问、无流水形态；wuqing 用 `maxOutstandingLoads` 参数化。
+- **异常/越界**：发请求前做地址类判定（核内窗口、`ptw_enable`、PTE 权限）；不合法直接 `exc`，不产生总线请求。总线 `error` 在 `resp` 拍转成访存异常（`CFXMEM` 或对应 cause）。
+- **完成判据**：`resp.valid`；`gnt` 只表示接收，不表示完成。
+- **Tiny/Vast 同构**：`MemUnit` 内部按地址窗口选择 SRAM 或 `GewuCache`；核不感知 cache 的 `pre/pa` 时序补丁。
+
+### 6.3 MCP 拍数预算
+
+| 路径 | 预算 | 说明 |
+| --- | --- | --- |
+| Tiny SRAM beat | ≈4 拍/8 B | 请求 + 同步读 + 响应；宽度无关 |
+| Vast D-cache 命中 | 2–3 拍/8 B | 参数固定；不含 miss |
+| Vast D-cache miss | 命中预算 + 行填充（8 beat + LLC/PA 延迟） | 由 `GewuCache` 完成 |
+| `ldm`/`stm` | 1×N + 5×beats + 2 | 沿用现有模型；每 beat 5 拍 |
+
+`ld/st`/`ldm`/`stm` 不计入第 7 节的简单指令表；它们的拍数由 `MemUnit` + 存储侧决定。
+
+## 7. 简单指令定义与拍数表
+
+**定义**：简单指令 = 取指 + 执行/写回，**不含**访存、乘除、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 fetch-word 方案。
+
+| 指令族 | 取指（Tiny/Vast） | 执行 | 单条延迟 Tiny/Vast | 稳态 Tiny/Vast（1 项无预取） | 稳态（2 项/8-beat） | 备注 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 算术/逻辑/比较（`orrr`/`orri`/`add.si`/`set.*`/`ext.*`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 3R2W 下无额外拍 |
+| 移位/轮转/位操作（`shl`/`shr`/`rol`/`rev`/`ctlz`/`ctpop`/`cttz`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 替代旧 4 拍 |
+| `cs.n/z/p`、`cs.eq/ne` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 3 个 `rd` 读；2R1W 时执行 2 拍 |
+| `rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 2 个 `rd` 写；2R1W 时执行 2 拍 |
+| 条件分支 `br.*` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2**¹ | 1¹ | 跳转后首条另付目标取指（第 4.3 节） |
+| `jump` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2**¹ | 1¹ | 目标同字时不另付 |
+| `fence` | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | 无写回 |
+| `swym N` | 1 / 2 | 1+N | 2+N / 3+N | — | — | 执行期不取中断 |
+| `call`/`ret`（RegRAS） | 1 / 2 | 1 | 2 / 3 | **1.5 / 2** | 1 | MemRAS 归访存，不在此表 |
+| `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 1 / 2 | 1+N | 2+N / 3+N | — | — | 逐拍写 1 个 |
+| 乘/除/余 | 不在此表 | 多周期 MCP | — | — | — | `mul`/`div`/`rem` 走 `start`/`done` |
+| FP 加减乘/FMA/转换/慢路径 | 不在此表 | 多周期 MCP | — | — | — | 保留内部结构，用 `start`/`done` 包住 |
+| `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | — | — | 见第 6 节 |
+| `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | — | — | 走 `GewuFile` 事件 |
+
+> ¹ 分支/`jump` 的稳态不含目标重取的额外 `F_w`；目标不在当前/预取字时按第 4.3 节另付。
+>
+> 稳态列按第 4 节四类方案：**1 项无预取**为 Tiny 1.5 / Vast 2；**2 项双缓冲**与 **8-beat** 为 1；**0 项直接取指**为 Tiny 2 / Vast 3。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；`cs.*`/`rrrr` 若端口退回 2R1W，执行各 +1 拍。
+
+## 8. flush/冲刷术语
+
+- **维护命令**（`cfx_ptw_tlb_control` / `cfx_cache_ctrl`）：`clean`、`invalid`（TLB）/`invalidate`（cache）、`flush`。TLB 与 cache 的编码名不同，引用时按各自合约：`contract-tlb` TLB-19 的 `invalid`，`contract-cache` CACHE-09 的 `invalidate`。
+- **范围**：`all`、`VA`（TLB）/`PA 单行`（cache）、`range`（TLB）/`PA 区间`（cache）。TLB 见 TLB-23；cache 见 CACHE-15/CACHE-16/CACHE-17。
+- **ASID 维度**：`ASID_ANY = 1` 含 `G=1` 条目；`ASID_ANY = 0` 只处理 `G=0` 且 ASID 匹配的条目（TLB-25/TLB-26）。cache 以 PA 为键、**没有 ASID 维度**（CACHE-02）。
+- **流水**：一律用「**冲刷 / redirect**」，不用 `flush` 指流水。`Gewu` 只发 `redirect.valid/target`；核负责清空取指/流水（`ADR-0053` D4）。
+- **同步完成**：维护命令是写即执行，无 busy/done；TLB 的 `clean`/`flush` 回写失败在写指令上置 `PTWFAULT` + `PTWACCERR`，条目级首错即停（TLB-37）；cache 的唯一失败是非法编码的 `CFXREG`（CACHE-24/CACHE-25）。
+
+## 9. DMA 与一致性
+
+- **主口**：`GewuPmem` 与 `GewuBlk` 各带**物理主口**，直接读写 PA；不经 D-cache，不 snoop，不自动写回/失效任何 cache 行。
+- **软件职责**：`PA→CFX`（DMA 读 PA）前对源 PA 区间 `clean`；`CFX→PA`（DMA 写 PA）在 `DONE` 且 `BUSY=0` 后对目标 PA 区间 `invalidate`；粒度按 PA 区间覆盖所有相交 cache 行。`BUSY=1` 期间 SRAM/目标区间内容无保证；`fence` 不等待 DMA，不能替代 `clean`/`invalidate`。
+- **只读区**：DMA 读 BootROM 合法；写只读区在 `START` 时判 `PA_FAULT`，传输不启动（`BUSY` 保持 0）。
+- **`cfx_blk`**：与 `cfx_pmem` 同一套规则；`WRITE` 前 `clean`，`READ` 完成后 `invalidate`；`FLUSH` 只落介质，不替代 cache clean。
+- **测试序列**：
+  1. CPU 写源/目标缓冲区；
+  2. 对参与 PA 区间发 D 侧 `clean`；
+  3. 写 DMA 寄存器并 `START`（校验方向/长度）；
+  4. 轮询 `BUSY`/`DONE` 或等 `cg16` pending；`ERROR` 时读 `ERR_CODE`；
+  5. 对目标 PA 区间发 D 侧 `invalidate`；
+  6. CPU 读回并逐字节比较（含首尾非对齐字节）。
+- 依据：`spec/DADAO-12`「cfx_pmem - physical memory management」的 DMA 一致性条款与「cfx_blk - block device」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」。
+
+## 10. 中断与时间基
+
+- **中断收敛**：TIMER（源 cfxha 15）、PMEM_DMA（32）、BLK（33）、UART（61）各自有 `cg16 rc16` mask / `rc17` pending / `rc18` ack；monitor 的 `cg15 rc2` 是运行模式掩码；所有源合并为**一次** `cfx_hart` 异步进入。核只看到一根线：`intr.valid`/`intr.vector`/`intr.ack`，不接每个外设的独立中断。
+- **判定**：逐源 `(pending & ~源mask) != 0` 且当前运行模式 ≤ `cfx_hart cg15 rc14` 且当前 monitor `cg15 rc2[源cfxha] == 0`（timer 另需 `ENABLE=1`）；同一指令边界多源合并为一帧（`contract-see`「统一异步中断（测试机约定，hart-first）」）。
+- **时间基**：`GewuTime` 是唯一计数器；`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 读同一个值。仿真用 cycle，FPGA 用计数器，二者由参数选择；测试机 1 count = 1 ns，`time_freq` 以 Hz 表示。
+- **不再由核提供**：`GewuTime` 迁移后，核的 `cycles` 只作仿真 trace 观测点，不再驱动 `cfx_time`/`cycle`。
+
+## 11. 搬运清单与 RTL 对账
+
+### 11.1 当前 → 目标
+
+| 现状（文件/类） | 目标（文件/类） | 说明 |
+| --- | --- | --- |
+| `WumingPtw`（`WumingPtw.scala`） | `GewuPtw` 顶层 + `GewuTlb` + `GewuWalker` + `GewuTlbCmd` | 查表/走查/维护分开；顶层只仲裁 |
+| `WumingTlb` + `WumingTlbRules`（`WumingTlb.scala`） | `GewuTlb` + `GewuTlbRules` | I/D 两实例参数化；规则单副本 |
+| `WumingCache`（`WumingCache.scala`） | `GewuCache` + `GewuCacheFill`/`GewuCacheWriteback`/`GewuCacheMaint` | 阵列/填充/回写/维护分开 |
+| `WumingPmemDma`（`WumingPmem.scala`） | `GewuPmem` | 字节搬运引擎随物理主口一起迁 |
+| `WumingCore.cycles` 时基 | `GewuTime` | `cfx_time`/`cfx_hart cycle` 单一来源 |
+| `WumingCore.CacheMaint` | `GewuCacheMaint` | 维护序列从核内移出 |
+| `WumingCore.pmemDma` 接线 | `GewuPmem` | 核只留寄存器事件 |
+| `WumingCache.sHitWr` 与 `hitWr*` | 删除 | 命中写回寄存级不再需要；命中拍数由 `GewuCache` 参数固定 |
+| `WumingCache.pre`/`pa`/`preAbort`/`preCancel`/`sPreWaitPa` | 删除 | 提前查表补丁不进入 Gewu 接口 |
+| `WumingPtw.sEv*`（淘汰写回） | `GewuTlb` 的 A/D 回写引擎 | 走查不做淘汰写回 |
+| `WumingRegFile` / `WumingRas` / `WumingFcsr` | 留在核 | 端口面按第 5 节调整 |
+| `GewuFile` | 保留，扩充外设端口 | 寄存器面不变；加 `GewuUart`/`GewuBlk`/`GewuLlc` 端口壳 |
+
+### 11.2 删除项
+
+- 8-beat 取指队列（`fetchDepth = 8` 及其 `qBeat`/`qData`/`qDesc`/预取状态）。
+- `WumingCache` 的 `sHitWr` 状态与 `hitWrWay`/`hitWrBeat`/`hitWrData` 寄存器。
+- `WumingCache` 的 `pre`/`pa` 输入、`preAbort`/`preCancel` 输出与 `sPreWaitPa` 状态。
+- `WumingCore` 内联的 `pmemDma` 引擎与 `cycles` 时基接线。
+
+### 11.3 RTL 现状对账（机器可读）
+
+下列清单逐项与组件补丁树的 RTL 现场对账；证据脚本按同一张表提取状态符号，与 RTL 的 `Enum`/`states(n)` 逐项比较，任一侧多/少即 FAIL。
+
+<!-- RTL-RECON-BEGIN -->
+| 模块 | 源文件 | 类 | 状态机符号 |
+| --- | --- | --- | --- |
+| WumingPtw | WumingPtw.scala | WumingPtw | `sIdle` `sHit` `sL1Req` `sL1Wait` `sLeafL1` `sL2Req` `sL2Wait` `sLeafL2` `sEvGet` `sEvGetWait` `sEvPut` `sEvPutWait` `sCmdScan` `sCmdGet` `sCmdGetWait` `sCmdPut` `sCmdPutWait` `sCmdDone` |
+| WumingCache | WumingCache.scala | WumingCache | `sIdle` `sLook` `sHitWr` `sEvictReq` `sEvictWait` `sFillReq` `sFillWait` `sWtPut` `sWtWait` `sCmdLook` `sCmdDecide` `sCmdWbReq` `sCmdWbWait` `sScanRead` `sScanDecide` `sScanWbReq` `sScanWbWait` `sPreWaitPa` |
+| WumingPmemDma | WumingPmem.scala | WumingPmemDma | `sIdle` `sDstReq` `sDstWait` `sByte` `sSrcReq` `sSrcWait` `sPutReq` `sPutWait` |
+| WumingCore | WumingCore.scala | WumingCore | `sIdle` `sFreq` `sFwait` `sExec` `sTrap` `sSemi` `sExc` `sMreq` `sMwait` `sSlow` `sCopy` `sCls` `sFpSlow` `sXlate` `sFault` `sHalt` `sSwym` `sDiv` `sFma` `sFpAdd` `sFpMul` `sFpCvt` `sMul` `sCs` `sFmaSrc` `sDual` `sWb` `sDec` |
+<!-- RTL-RECON-END -->
+
+### 11.4 现状事实
+
+| 事实 | RTL 证据符号 | 源文件 |
+| --- | --- | --- |
+| 8-beat 取指 | `fetchDepth: Int = 8` | WumingParams.scala |
+| 时基取核 cycle | `timeValue := cycles` | WumingCore.scala |
+| DMA 在核内 | `private val pmemDma: Option[WumingPmemDma]` | WumingCore.scala |
+| TLB 维护在 PTW | `sCmdScan` / `sCmdGet` / `sCmdPut` | WumingPtw.scala |
+| cache 维护在 cache | `sScanRead` / `sScanDecide` / `sScanWbReq` | WumingCache.scala |
+| cache 命中写回寄存 | `sHitWr` | WumingCache.scala |
+| 提前查表补丁 | `preAbort` / `preCancel` / `sPreWaitPa` | WumingCache.scala |
+| TLB A/D 回写在 PTW | `sEvGet` / `sEvPut` | WumingPtw.scala |
+
+对照结论：现状的 TLB/cache 阵列与维护、DMA 引擎、时间基都在核内；本册的目标归属是把这些机器状态搬进 Gewu，核只保留程序可见状态与执行时序。
+
+## 12. 评测与定频方法
+
+1. **指令级 trace**：在 RTL 打开每指令 `exec ip=… inst=… cycle=…` 观测点；取相邻两条 `exec` 的 `cycle=` 差，归给前一条；另记录「取指开始 → 写回完成」的整条拍数。Tiny/Vast 分开；每类至少 5 个操作数样本，取与取指无关的最小值（stall 只会让差值变大）。
+2. **取指/执行分列**：trace 同时记录 fetch-word 命中/未命中与 `MemUnit` 的 `req`→`resp` 拍数，避免把访存等待算进执行。
+3. **综合 Fmax**：标准流实现后取 WNS；`Fmax_raw = 1/(period − WNS)`；同时报留 10–20% 余量的建议值与关键路径族。资源记录 LUT/FF/BRAM/DSP。
+4. **频率决策**：20/40/50 MHz 只作候选；先测简单指令延迟与 Fmax，再由用户据报告定频。**不以预设频率反推拍数**。
+5. **对照**：与重整前逐族对比，说明增减来自取指方案、端口面还是去时序切段；旧表不得静默沿用。
+
+## 13. 讲义大纲（章节级）
+
+1. 为什么要把机器状态搬进 Gewu（cfx 语义、复用、边界）
+2. 状态归属：程序可见状态 vs 机器控制状态 vs 存储内容
+3. Gewu 模块总览与接口约定（MCP、同步完成、redirect）
+4. `GewuFile`：寄存器面、异常帧、判权、异步中断
+5. `GewuTlb`/`GewuWalker`/`GewuTlbCmd`：匹配、走查、A/D、维护命令
+6. `GewuCache`/`GewuLlc`：VIPT 结构、填充/回写、维护
+7. `GewuPmem`/`GewuBlk`/`GewuUart`：物理主口、DMA 一致性、外设寄存器面
+8. `GewuTime`：单一时间源与 `cycle`/`time_value` 口径
+9. 三核参数面：wuming/wuqing/wuxing 的能力位
+10. wuming 重整：取指、寄存器端口、访存 MCP、简单指令拍数
+11. 维护命令与流水冲刷：术语、范围、失败语义
+12. 评测与定频：trace、Fmax、频率决策
+13. 搬运清单与回归策略
+
+## 14. 待裁定
+
+共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。
+
+1. **8-beat 删除后的取指**：0 项直接（Tiny 2 / Vast 3 拍/条）、1 项无预取（1.5 / 2）、2 项双缓冲（稳态 1）、8-beat（稳态 1、分支跨 beat +7）。默认 1 项（结构最简）；若目标稳态 1，默认 2 项而非 8-beat；待用户确认。
+2. **寄存器端口面**：`rd` 3R2W、`rf` 3R1W（推荐）还是 2R1W + 多拍？含 `rd` 第二写口的资源/时序实测；见第 5.2 节。
+3. **访存完成语义**：核 stall 阻塞到 `resp`（推荐，无流水最简单）还是把等待暴露为可调度事件（wuqing 的 `maxOutstandingLoads`）？
+4. **时间基来源**：Gewu 全局计数器（推荐）还是核 cycle 输入？仿真 cycle / FPGA 计数器如何切换？
+5. **本期范围**：`GewuUart`/`GewuBlk`/`GewuLlc` 只定义端口与参数（推荐），还是要求实现？
+6. **ADR 修订方式**：就地改 `ADR-0069` D3 并保留修订记录（推荐），还是新立 ADR？
+7. **增补：`PTE` 缓存**：wuming 默认 0 项；wuqing/wuxing 的 PTE 级 MSHR 是否本期只留参数（见第 2.4/3 节）。
+
+## 附录 A：`ADR-0069` D3 措辞修订草案（待确认，不置 Accepted）
+
+> 以下只写草案文本与待确认项；不改 `ADR-0069` 文件、不改 D4/D5/D7、不置 Accepted。
+
+**D3（修订草案）Gewu 功能边界**：
+
+> **Gewu = cfx 寄存器堆 + 机器状态 + 判权/帧/`escape`/`power`/`hmon` + `redirect` 请求**，**非流水级**。机器状态包括：TLB 条目与维护（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`）、I/D cache 阵列与维护（`GewuCache`）、系统 LLC 的维护/统计端口（`GewuLlc`，无架构 cfx）、`cfx_pmem`/`cfx_blk` 的 DMA 引擎与物理主口（`GewuPmem`/`GewuBlk`）、全局时间计数器（`GewuTime`）、外设寄存器面与中断面（`GewuUart`、`GewuBlk`）。
+>
+> **核 = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + FCSR + 冒险/冲刷**；译码留在核内；Gewu 不驱 PC/flush（D4 不变）；核只向 Gewu 发查表/访问/维护事件，接收命中/完成/异常/重定向请求。
+>
+> `cfx2rd`/`cfx2rc` 首期仍按组合读 + 由核写回（D3 原口径）；后续的 request/done 握手后置。
+
+**待确认项**（以下 7 项为 D3 草案确认项，与第 14 节的 7 项规格裁定项分别计数，不重复）：
+
+1. TLB/cache 阵列与维护从核完全移入 Gewu，是否接受核侧只剩「查表/访问请求 + 完成响应」两组端口？
+2. `GewuCache` 的命中拍数允许回到 2–3 拍（不再追提前查表的 −2 拍）？
+3. 维护命令仍保持「写指令同步完成」，Gewu 内部多拍但不向软件暴露 busy/done？
+4. `GewuPmem`/`GewuBlk` 的物理主口不参与 cache 一致性，软件 `clean`/`invalidate` 责任写入规格？
+5. `GewuTime` 采用 Gewu 全局计数器、核 `cycles` 只作 trace 观测点？
+6. `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口/参数，不实现数据面？
+7. 修订就地写入 `ADR-0069` D3（保留修订记录），还是新立 ADR？

@@ -43,12 +43,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-006 | 2026-12-12 21:00 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-006 | 2026-12-12 21:35 | Gewu 机器状态 + wuming 重整规格：取指 0/1/2/8-beat 拍数、rd 3R2W、MemUnit MCP、搬运清单、ADR 草案 |
 | m22-chipyard-013 | 2026-12-12 20:58 | chipyard 配置拆分：Wuming 配置类独立成 WumingConfigs.scala，Tiny/Vast 生成物 md5 逐项一致 |
 | m22-chipyard-005 | 2026-12-12 20:14 | 写口 CE 扇出 probe：不热（regfile 端点 0 条，最小余量 +7.3 ns），不改 RTL；结果交 006/010 |
 | m22-chipyard-004 | 2026-12-12 19:35 | VIPT 请求与 TLB 并行（−2 拍）+ PTW 仲裁修复（cfx4 22/22）；50M WNS +0.150、板上 cfx5/ptw PASS |

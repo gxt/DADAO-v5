@@ -6,7 +6,7 @@
 **可并行分片**：否（规格单写者；后续 RTL 链串行）
 **预估**：16–24 h
 **档位**：大改（规格/设计，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：`m22-chipyard-004` 合入且 `m22-chipyard-005` Accepted 后派单
 
 ## 背景
@@ -67,20 +67,84 @@
 
 ## 待裁定
 
-- `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口与参数，还是要求实现？默认只定义，不实现。
-- ADR 修订就地改 `ADR-0069` D3，还是新立 ADR？默认就地改并保留修订记录。
-- 时间基来源：核 cycle 还是 Gewu 全局计数器？默认 Gewu 全局计数器。
-- 8-beat 删除后，Vast 取指是「直接 2 拍」还是「1 项 fetch-word 摊薄」？默认给两方案数据，由规格推荐、用户裁定。
-- `rd` 端口：3R2W 还是 2R1W + 多拍？默认按资源/时序评估后推荐 3R2W（低频优先）；`rf` 同步评估 3R1W。
-- 访存 MCP 的完成语义：核 stall 等待 vs `resp` 到达才继续；默认 stall（无流水，最简单）。
-- `rd` 第二写口「<200 LUT、50 MHz 无新增关键路径」是 `m22-chipyard-005` 的**结构推算**（191 LUT），规格中须标为待实测，由 `m22-chipyard-010` 落地后复测端口资源/时序。
+共 7 项（与文档第 14 节 7 项、附录 A 7 项确认项分别计数）。
+
+1. 8-beat 删除后取指：0 项直接（Tiny 2 / Vast 3 拍/条）、1 项无预取（1.5 / 2）、2 项双缓冲（稳态 1）、8-beat（稳态 1、分支跨 beat +7）；默认 1 项，目标稳态 1 时默认 2 项而非 8-beat。
+2. 寄存器端口面：`rd` 3R2W + `rf` 3R1W（推荐）还是 2R1W + 多拍？第二写口 <200 LUT 是 `m22-chipyard-005` 的结构推算，由 `m22-chipyard-010` 落地后实测。
+3. 访存 MCP 完成语义：核 stall 等待 vs `resp` 到达才继续；默认 stall（无流水，最简单）。
+4. 时间基来源：核 cycle 还是 Gewu 全局计数器？默认 Gewu 全局计数器。
+5. `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口与参数，还是要求实现？默认只定义，不实现。
+6. ADR 修订就地改 `ADR-0069` D3，还是新立 ADR？默认就地改并保留修订记录。
+7. 增补：`PTE` 缓存——wuming 默认 0 项；wuqing/wuxing 的 PTE 级 MSHR 是否本期只留参数。
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：全绿。运行期证据目录内的 `run.sh` rc=0（doc 28 项 / refs 18 项 / recon 4 模块+9 类+8 事实 / gates 5 项，`SUMMARY: PASS`）；`run.sh --inject` rc=0（删 `sSrcWait`/`sCmdScan`/`sScanRead`/时基事实/8-beat 事实各 ⇒ recon 红 1；五次 `cp`+md5 还原后回绿）。
+**修改文件**：`docs/core-gewu-machine-state.md`（新增，532 行）；本任务书。未改 RTL/spec/contracts/ADR，未提交 git。
+**验收结果**：文档 14 节 + 附录 A；模块/状态对账：WumingPtw 18、WumingCache 18、WumingPmemDma 8、WumingCore 28，与组件补丁树逐项相等；类清单 9 个、现状事实 8 条均可 grep 命中；5 门控 rc=0。reviewer 5 条非阻断已修：`rrrr` 举例、Llc/Uart/Blk 端口表、物理实例化事实、待裁定 7/7/7、`sCmd*`→`sMaint*` 改名（对账归 `m22-chipyard-008`）。
+**新发现/坑**：① 组件补丁树的 RTL 补丁是 new-file 全量行，可直接在仓库内对账，不必依赖运行期源码树；② `spec/DADAO-12` 已删除 `cfx_llc`，`GewuLlc` 只能定义系统 LLC sideband，不得映射成 cfx；③ 写口 probe 的 191 LUT 只是结构推算，第二 `rd` 写口须实测；④ 虚拟第 0 行（`rb0`/`rf0`）才是 regfile 时序热点。
+**遗留问题**：待用户裁定 8-beat 后取指方案、rd 3R2W、rf 3R1W、MemUnit stall 语义、时间源、uart/blk/llc 本期范围；ADR-0069 D3 草案未置 Accepted。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+| --- | --- | --- | --- |
+| F1 文档初稿用了节号符号与 `m22` 字样，违反「不写节号数字/任务号」 | ✅已修 | 改为「第 N 节」「本册重整后的形态」 | `run.sh` 的 `doc/forbidden-patterns` PASS |
+| F2 对账只比状态符号，删「时基/8-beat」事实行不会红 | ✅已修 | `recon.py` 增必填事实清单与 9 个现状类检查；新增时基/8-beat 两条事实用例 | `inject/time-fact-recon-red rc=1`、`inject/fetch-fact-recon-red rc=1`、还原后均 `recon-green rc=0` |
+| F3 注入只覆盖一条路径，证据脚本自检不足 | ✅已修 | `--inject` 拆 5 例（pmem/sCmd/sScan/时基/8-beat），各自备份、独立日志、md5 还原 | 5 例均 `changed`、`recon-red`、`restore-md5`、`recon-green` PASS |
+| F4 对账两侧可能同源自比 | ✅已修 | doc 读表、RTL 读组件补丁的 `Enum`/`states(n)`，双向集合比较 | `WumingPtw 18/18`、`WumingCache 18/18`、`WumingPmemDma 8/8`、`WumingCore 28/28` |
+| F5 范围与禁止项 | ✅已验 | 只新增文档与本任务书；未改 RTL/spec/contracts | `git status` 仅两文件；5 门控 rc=0 |
+| F6 完成区/文档禁运行期路径 | ✅已验 | 文档与完成区不写运行期/宿主路径 | `doc/forbidden-patterns` PASS |
+
+**判决**：F1–F6 已修/已验且有复验证据；文档对账双向可失败、注入/还原可复现；状态置 `待验收`。
+
+### 第 2 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+| --- | --- | --- | --- |
+| F7 第 4 节把「1 项无预取」误算为稳态 1；无预取时取指拍不执行，应为 Tiny 1.5 / Vast 2 | ✅已修 | 重写 4.2 为 4 类方案（0/1/2/8-beat），补算式与资源/分支代价；4.3/4.4、第 3 节、第 7 节稳态列、第 14 节第 1 条同步修正 | `run.sh` rc=0；`--inject` rc=0；文档 grep 无旧「1 项稳态 1」表述 |
+
+**判决**：F7 已修；推荐改为「默认 1 项（1.5/2）；若目标稳态 1 选 2 项，不恢复 8-beat」；状态仍 `待验收`。
+
+### 第 3 轮 engineer 自审（reviewer 非阻断项）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+| --- | --- | --- | --- |
+| F8 §5.1/§7 把 `rrrr` 双目的举例写成 `add.o`/`sub.o`（二者是单目的） | ✅已修 | 改为 `add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`；计数与 3R2W 结论不变 | `grep add.o/sub.o` 无命中；`run.sh` rc=0 |
+| F9 `GewuLlc`/`GewuUart`/`GewuBlk` 端口缺方向/位宽/握手 | ✅已修 | §2.9/§2.12 补端口表，并标「本期只定义端口，不实现」 | 文档检查 PASS |
+| F10 缺「数组在 tile 内、数据通路直连核、外设经总线端口、Gewu 不驱 PC/冲刷」事实 | ✅已修 | §1.3 增物理实例化条目 | `doc/heading` 与存在性 PASS |
+| F11 待裁定计数 §14=8、任务书=7、附录 A=7 | ✅已修 | §14 合并 `rf`、`PTE` 标增补为 7；任务书改 7；附录注明分别计数 | 两处 `^[0-9]+\.` 均为 7 |
+| F12 目标 `sMaint*` 与现状 `sCmd*` 不同名 | ✅已修 | §2.7 加「迁移时改名，后续 cache 拆分任务按新名」；任务书注明对账归 `m22-chipyard-008` | 文档/任务书命中 |
+
+**判决**：F8–F12 已修并复验；状态保持 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+**重跑（任务 worktree 仓库根亲跑，真实退出码）**
+- 运行期证据目录内 `run.sh` → `SUMMARY: PASS failures=0`、**rc=0**（doc 28 项 / refs 18 项 / recon `WumingPtw 18=WumingCache 18=WumingPmemDma 8=WumingCore 28` 全 ok / 5 门控 `rc=0`）
+- `run.sh --inject` → **rc=0**：5 路（pmem-state/cmd-state/scan-state/time-fact/fetch-fact）各 `changed` + `recon-red rc=1` + `restore-md5` + `recon-green rc=0`；文档 md5 还原 `087ef56c3a1f1b7d33086efc25aa925e`
+- 主工作树执行 → `run.sh: refusing to run in the main worktree` **rc=2**（宿主绝对路径不入记录）
+- **reviewer 独立注入（改被测 RTL 侧，非 engineer 自检）**：`WumingPtw.scala.patch` 的 Enum 行删 `sEvGet/sEvGetWait/sEvPut/sEvPutWait`（注入前 `cp` 备份 md5 `672e15f8333b1e4e53fdadf76753a3d7`）→ `run.sh` **rc=1**、`MISMATCH WumingPtw: doc-only=['sEvGet','sEvGetWait','sEvPut','sEvPutWait'] rtl-only=[]`、`SUMMARY: FAIL failures=2`；`cp` 还原 md5 相等 → `run.sh` **rc=0**，`git status` 仍仅 2 文件
+- 独立 grep（不采信完成区）：`fetchDepth: Int = 8`、`timeValue := cycles`、`private val pmemDma: Option[WumingPmemDma]`、`sCmdScan`/`sScanRead`/`sHitWr`/`sPreWaitPa` 命中；9 类（`WumingPtw`/`WumingTlb`/`WumingTlbRules`/`WumingCache`/`WumingPmemDma`/`GewuFile`/`WumingRegFile`/`WumingRas`/`WumingFcsr`）全部命中
+
+**取指 / 端口 / 对账复核结论**
+- 取指：§4 四类方案自洽——0 项 2/3、1 项无预取 **1.5/2**、2 项双缓冲 **1**、8-beat **1** 且跨 beat 9（+7）；§4.2 明写「一个字供给 2 条 ≠ 吞吐 1 条/拍」，无「供给当吞吐」误算；§3 取指缓冲行、§7 稳态列（1.5/2 与 1）、§14 第 1 条与 §4 一致；第 7/270/359 行均标「设计值」
+- 端口：`cs.*` 读 3（`cs.n/eq` 四操作数取 3 源）、`ftfma/fofma` 1 目的 + 3 源、`rrrr` 双目的一共 7 条 ⇒ rd 3R2W / rf 3R1W 计数成立；第二写口 191 LUT（63+64+64）标为**结构推算非实测**；`rb0 +1.184`、`rf0 +6.236`、CE 63/63/63 与 504、索引网 65/64/190/65、写口余量 +7.3 与 005 probe 逐项相同
+- 归属：三类状态边界自洽，无一状态双归；TLB/cache/LLC/pmem/time/uart/blk 归属与用户裁定一致；§2.7 `ptw` 端口「固定优先级高于核请求」与 004 `takePtw` 优先事实一致；`spec/DADAO-12` 变更记录确已删 `cfx_llc`
+- 引用：TLB-01/02/07/12/15/16/17/19/21/23/25/26/37、CACHE-01/02/05/09/15/16/17/19/20/21/24/25 逐条定位且语义相符；`contract-see` 五个条目名均存在；文档无 `§`（grep rc=1）
+
+**约束核验**
+- 变更集 = 未提交 2 文件（`docs/core-gewu-machine-state.md` 500 行 + 本任务书），与完成区「修改文件」逐项一致；`merge-base HEAD master` = HEAD ⇒ `$BASE..HEAD` 为空，未提交 ✓ 未改 RTL/spec/contracts（`.tao/adr/` status 空、ADR-0069 未动、未置 Accepted）✓
+- 文档与完成区无任务号/运行期路径/家目录（grep rc=1）✓；完成区 7 行 ≤30 ✓；审阅记录本轮 ≤40 行 ✓
+- 5 门控 rc=0 ✓；`check_task_number_refs --root .` report rc=0（`docs` 0 命中）✓；ADR 草案只在文档/任务书，D4/D5/D7 未改
+
+**非阻断 finding（交 architect 收尾改，不返工）**
+1. §5.1 来源族与 §7 第 345 行把 `rrrr` 双目的举例写成 `add.o`/`sub.o`：`add.o` 是 `orrr bbd`（写 `rb`）、`sub.o`(dbb) 单目的写 `rd`；合约的 rrrr 双目的为 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so/clmul.o`。3 读/2 写计数与 3R2W 结论不变，但举例两处须改（ISA 事实笔误，按文档级处置；若 architect 判为 spec 语义阻断则为两词改动）
+2. §2.9/§2.12 的 `GewuLlc`/`GewuUart`/`GewuBlk` 端口只有名与方向，缺位宽与握手（任务目标要求 名/方向/位宽/握手）
+3. 裁定中「数组物理上实例化在 tile 内、数据通路直连核，外设经各自总线端口」未写入文档（无矛盾，缺一条边界事实）
+4. §14 列 8 项待裁定（多 `rf` 端口、`PTE` 缓存），任务书 7 项 / 附录 A 待确认 7 项；任务书第 7 条「第二写口结构推算须复测」由 §5.2 承载未单列——计数口径差，非缺失
+5. §2.7 目标状态 `sMaint*` 与现状 `sCmd*` 不同名，建议注明改名，免 008 对账漏项
+
+**判决：Accepted** —— 验收命令块在 reviewer 亲跑下全绿（含独立注入 RTL → 红 → `cp` 还原 → 回绿），取指拍数、端口面、搬运对账、契约引用逐项复核无阻断；阻断项：无。
