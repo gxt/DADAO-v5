@@ -31,7 +31,7 @@
 - **wuqing RTL 任务链（用户 2026-12-10 裁定：先拆完整链再派单）**：已立 6 件，**线性依赖** `027 → 028 → 029 → 030 → 031 → 032`（同 `dadao-wuqing` generator 单写者，串行）——`m21-chipyard-027`（generator 骨架 + 参数面 + 空流水线 elaborate）→ `028`（前端 F1/F2/IBuf + ID 译码/操作数读/冒险）→ `029`（EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常）→ `030`（FPU + 多周期 scoreboard）→ `031`（功能对拍，wuming RTL golden / Minor 结构时序）→ `032`（周期标定 + 50/100 MHz 时序收敛）。RTL 只结构参考 Rocket/wuming，不复制代码；不改 spec/contracts。
   - **计划级复核 Needs Revision（2026-12-10）已修订 028–032**：P0 约束统一 `components/chipyard/{patches/**,series,changelog.md}`；027 已补 `WuqingTinyConfig` Verilator harness（028+ 验收引用）；**预估重估** 028 24–40 h / 029 32–56 h（可拆 029a/029b/029c，编号另行）/ 030 16–24 h / 031 16–24 h / 032 16–24 h；scoreboard 028 只做 busy 恒 0 桩、030 替换；031 N=40 例、口径 275 全量=272 opcode+3 链例；本链**不进 L1/L2**，031 证据即回归基线。
 - **周期表重标**：已由本批授权（`m21-gem5-004`，Minor 侧；`m21-gem5-001` 实现开关+清零钩子）；wuqing 侧周期表待 wuqing 规格定稿后另标。现有 **263 id**（206 静态 + 57 动态）按 `TimingSimpleCPU` + Wuming SRAM 标定、不能直接搬到 Minor/wuqing（仍成立）。
-- **gem5 模型定位（用户 2026-12-12 裁定，待落文档）**：gem5 只用于**功能跑通**（`AtomicSimpleCPU` 足够）；**时序/周期 oracle = chipyard RTL**；访存侧可变性（D-cache/TLB 时序）现阶段不考虑。`DadaoTimingSimpleCPU` 因此降级为历史 functional 变体（数据面 functional、EXEC 周期查 `contracts/wuming-cycles.yaml` 回放），不再作为时序模型扩展；是否退役待定（现存多处测试/工具引用 `--cpu-type timing`，见 `Makefile` 的 `check-arch-smoke-gem5` 等）。
+- **gem5 模型定位（用户 2026-12-12 裁定）**：gem5 只用于**功能跑通**（`AtomicSimpleCPU` 足够）；**时序/周期 oracle = chipyard RTL**；访存侧可变性（D-cache/TLB 时序）现阶段不考虑。`DadaoTimingSimpleCPU` 因此无独立职责（功能参考是 atomic、时序参考是 RTL；Minor 只服务 wuqing 流水线），**退役任务放 M24 立**（见 M24 节）。
 - **随机指令流差分（待派，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论（落 `.tao/knowledge/m21-random-diff-research.md`），不写生成器/执行器代码。
   - **TestRIG**（RISC-V International 官方项目，比 `riscv-dv` 更接近我们要的形态）：QuickCheck 生成随机指令流，经 **DII 接口**喂两个实现，比对 **RVFI** 式逐指令 trace，不一致时**自动收缩**出最小反例。可借两点：① RVFI 式逐指令 trace 作比对载体（能定位到哪条指令、哪个字段）；② 属性测试 + 自动收缩。
   - 调研须给结论：合法性约束来源（从 `contracts/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
@@ -109,6 +109,17 @@
 - **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
 - **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
 - **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
+
+## M24（仓库整理）
+
+> 已立册 `milestones-m24.md`；本节只登记待立任务与实施口径，任务状态见台账。
+
+- **gem5 `TimingSimpleCPU` 退役（本条目只登记，任务在 M24 立，未立册前不派单）**
+  - **依据（用户 2026-12-12 裁定）**：gem5 只做功能对拍，QEMU ↔ gem5 atomic 互校、RTL ↔ gem5 atomic 对签名；周期只由 chipyard RTL 对周期模型；`DadaoTimingSimpleCPU` 在功能轴与时序轴均无独立职责（数据面 functional、EXEC 周期查表回放，表源为 RTL 实测）。见「M21」节「gem5 模型定位」条。
+  - **范围**：删 `sim/gem5` 的 `DadaoTimingSimpleCPU`（`configs/dadao/se.py`）、`se.py`/`fs.py` 的 `--cpu-type timing` 分支、`src/arch/dadao/inst.cc` 的 `functionalMem` 路径；`twoPhaseActive`（Minor 用）保留。测试/工具切 atomic：共 22 处引用、12 个文件（`Makefile`、`tests/arch/common/platform.py`、`tests/fuzz/legs/gem5.py`、`tests/ee-tiny/run_inst_tiny.py`、`tests/shared/signature.py`、`tools/testcases/{l2_run,l3_run,longrace_sched,longrace_matrix,measure_case_walls,s1_measure}.py`、`tools/testcases/parity/qemu_gem5_shim.py`）。L2/L3 的 timing 采样轴（`l3_run` 的 `gem5-fs-timing` 单元、`l2_run` 的 atomic/timing 各半轮换）收敛为 atomic-only；`longrace` 的 `09-user-gem5-timing-libc` 组改 atomic 或删。
+  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004` 的 4096 重试窗口口径）与 gem5 侧 cache 填充覆盖，改由 RTL 用例承接，任务书须写明对应用例；`contracts/wuming-cycles.yaml` + `check-wuming-cycles` 保留（RTL 口径），gem5 不再消费。
+  - **约束**：`sim/gem5` 与 M24 瘦身批的 gem5 注释/任务号清理同模块 ⇒ 单写者串行；代码/文档正文禁任务号（`check_task_number_refs.py` 口径）；受管目录同批改 `.manifests.toml`；运行期日志按 `<任务号>-<用途>.log` 命名。
+  - **预估**：8–16 h（中改）；验收须给「切 atomic 前后同批用例功能签名一致」与至少一路可达 FAIL（如 timing 专用参数残留 ⇒ 用例/门控红），并说明哪些原 timing 用例改由 RTL 覆盖。
 
 # 待立册
 
