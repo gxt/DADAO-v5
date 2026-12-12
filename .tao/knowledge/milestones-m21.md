@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-039 | 8–12 h | wuqing `id2ex_ctrl_dst0` → `busy_*`/`res_redirectTarget` 锥（12.374 ns） |
 | m21-testcases-016 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
 | m21-chipyard-037 | 4–8 h | wuqing WB 入队先做扇出/放置 A/B（借 wuming 010 负结论），再决定结构 |
 
