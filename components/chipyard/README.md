@@ -6,10 +6,6 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 `chipyard-diff-vs-rocket.md`：`m16-chipyard-013` 只读盘点的结论索引——`dadao-gewu`/`dadao-wuming` 对照 **`rocket`**，**覆盖 tiny / vast 两机型**；`wuqing` 仓内未实现，将来到位按同一口径补。**只读分析的结论汇总，不是实现判据**。
 
-## Wuming 配置（Tiny / Vast / FPGA）
-
-`wuming-configs.md`：`DadaoConfigs.scala` 中 Wuming 配置类的结构、参数、地址图与维护规则（Tiny/Vast × 仿真/FPGA、trace 变体、LLC/TSI/频率约束）。只描述配置层，不复制 cfx 寄存器语义。
-
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范见 `docs/Process-01-组件补丁组织与构建编排.md`。
