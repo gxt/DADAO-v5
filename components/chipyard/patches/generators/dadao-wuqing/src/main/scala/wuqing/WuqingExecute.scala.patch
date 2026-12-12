@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..e896173
+index 0000000..9e8437b
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,701 @@
+@@ -0,0 +1,702 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage (m21-chipyard-029),
@@ -398,7 +398,9 @@ index 0000000..e896173
 +  val isRet = c.ctrl === WuqingCtrlKind.RET.U
 +
 +  // ---- RAS legality --------------------------------------------------------
-+  val callRetAddr = ip + 4.U
++  // `ip + 4` is registered at the ID->EX boundary: it drives the RAS fold
++  // legality compare, the pushed return address and every sequential `nextIp`.
++  val callRetAddr = in.ipPlus4
 +  val topCount = io.rasTop(63, 48)
 +  val topAddr = io.rasTop(47, 0)
 +  val callFold = io.racnt =/= 0.U && callRetAddr(47, 0) === topAddr &&
@@ -556,11 +558,10 @@ index 0000000..e896173
 +  // pulse used to reach the MDU through `mc.valid` here, and from there the
 +  // whole `id2ex_imm -> EX legality -> MEM accept fault -> flushYoung ->
 +  // mc.valid -> issueFire -> fpSlow/remFt start -> state CE` cone (100 MHz:
-+  // 13.096 ns, 27 levels, 84.9 % route).  That cone is now cut: a multi-cycle
-+  // instruction launched in the very cycle a write-before kill arrives is
-+  // marked killed inside `WuqingMdu` (same-cycle launch kill), so the launched
-+  // unit drains without a write and releases the busy bit.  `mcFlush` stays on
-+  // the port for the core interface but no longer gates the launch.
++  // 13.096 ns, 27 levels, 84.9 % route).  The kill boundary is the WB commit
++  // redirect instead, which masks this launch; a launch in the MEM-fault cycle
++  // is pending in the MDU by the next cycle and is killed there.  `mcFlush`
++  // stays on the port for the core interface but gates nothing.
 +  io.mc.valid := io.in.valid && useMdu && !io.flush
 +  private val mcDbgOn =
 +    PlusArg("trace-dbg", 0, "wuqing mdu issue debug", width = 1) === 1.U
@@ -647,10 +648,10 @@ index 0000000..e896173
 +  out.singleAddr := singleAddr
 +  out.ctrl := c.ctrl
 +  out.taken := brTaken
-+  val baseNextIp = Mux(isRet, Mux(retHasTop, retTarget, ip + 4.U),
-+    Mux(isBranch, Mux(brTaken, relTarget, ip + 4.U),
++  val baseNextIp = Mux(isRet, Mux(retHasTop, retTarget, callRetAddr),
++    Mux(isBranch, Mux(brTaken, relTarget, callRetAddr),
 +      Mux(isJump || isCall, Mux(c.srcBIdx === 4.U, relTarget, absTarget),
-+        ip + 4.U)))
++        callRetAddr)))
 +  out.rasOp := Mux(isCall, callOp, Mux(isRet, retOp, WuqingRasOp.NONE.U))
 +  out.rasData := Mux(isCall, callRetAddr, 0.U)
 +  out.rasSpill := io.rasBottom
@@ -696,7 +697,7 @@ index 0000000..e896173
 +    (isBranch && brTaken) || (isRet && retHasTop)) &&
 +    out.exc === WuqingExc.NONE.U && !retMemRas
 +  val nextIpVal = Mux(out.exc =/= WuqingExc.NONE.U, ip,
-+    Mux(retMemRas, ip + 4.U, baseNextIp))
++    Mux(retMemRas, callRetAddr, baseNextIp))
 +  out.exRedirect := exRedirectVal
 +  out.nextIp := nextIpVal
 +

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..3ab4629
+index 0000000..4a31a72
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,160 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -17,6 +17,10 @@ index 0000000..3ab4629
 +/** ID -> EX (`docs/core-wuqing-microarch.md` §2.4). */
 +class WuqingIdToEx extends Bundle {
 +  val ip = UInt(64.W)
++  /** `ip + 4`: the call return address and the sequential next IP.  Registered
++    * at the ID->EX boundary; its 48-bit increment is part of the ID cycle, not
++    * of the EX RAS legality compare. */
++  val ipPlus4 = UInt(64.W)
 +  val inst = UInt(32.W)
 +  /** Program-order tag (precise-redirect kill boundary, m21-chipyard-030). */
 +  val seq = UInt(32.W)

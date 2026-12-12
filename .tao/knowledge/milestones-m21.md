@@ -31,12 +31,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-044 | 2026-12-12 18:30 | 8–12 h | `id2ex_ip→callFold→rasExc→kill` 锥（039 后 11.595 ns） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-044 | 2026-12-12 22:48 | kill 改 WB 边界 + ipPlus4：p1 锥切除；candidate WNS −2.960 |
 | m21-chipyard-043 | 2026-12-12 18:28 | wuqing config 拆到 WuqingConfigs；DadaoConfigs 去 79 行 |
 | m21-chipyard-039 | 2026-12-12 17:55 | 合法性/FP 译码上移：100M −2.705→−1.734；dst0 族 98→0 |
 | m21-chipyard-038 | 2026-12-12 10:15 | mdu/fpSlow CE 锥：100M −3.729→−2.705；47→0 |

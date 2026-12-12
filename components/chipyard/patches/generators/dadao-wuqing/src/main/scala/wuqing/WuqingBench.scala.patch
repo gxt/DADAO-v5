@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..3594c1c
+index 0000000..d061aea
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,811 @@
+@@ -0,0 +1,818 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing` (m21-chipyard-028 / -029).
@@ -520,11 +520,19 @@ index 0000000..3594c1c
 +  io.inReady := (!id2exValid || ex.io.in.ready) && !exRedirect && !wbRedirect &&
 +    !redirectPending && !(cfxRd && mem.io.cfxAddrEn) &&
 +    !sbBusyA && !sbBusyB && !sbBusyC && !sbBusyDst && !mcFire
-+  when(exRedirect || wbRedirect || mem.io.flushYoung) {
++  val id2exKill = exRedirect || wbRedirect || mem.io.flushYoung
++  when(id2exKill) {
 +    id2exValid := false.B
 +  }.elsewhen(idFire) {
 +    id2exValid := true.B
++  }.elsewhen(ex.io.in.fire) {
++    id2exValid := false.B
++  }
++  // The payload advances on `idFire` alone; a younger instruction accepted in
++  // a redirect cycle is discarded through `id2exValid` and never reaches EX.
++  when(idFire) {
 +    id2ex.ip := io.inIp
++    id2ex.ipPlus4 := io.inIp + 4.U
 +    id2ex.inst := io.inInst
 +    id2ex.seq := seqReg
 +    id2ex.ctrl := dec
@@ -544,8 +552,6 @@ index 0000000..3594c1c
 +    id2ex.lawIll := WuqingLaw.ill(dec, immNow, fpNow)
 +    id2ex.cfxReadOk := gewu.io.readOk
 +    id2ex.cfxPermDenied := gewu.io.permDenied
-+  }.elsewhen(ex.io.in.fire) {
-+    id2exValid := false.B
 +  }
 +  when(io.seqInitEn) {
 +    seqReg := io.seqInit
@@ -599,9 +605,10 @@ index 0000000..3594c1c
 +  mdu.io.clrGrp := wb.io.rfGrp
 +  mdu.io.clrIdx := wb.io.rfIdx
 +  val wbSeq = wb.io.in.bits.seq
-+  val memSeq = mem.io.curSeq
-+  mdu.io.killValid := wbRedirect || mem.io.flushYoung
-+  mdu.io.killSeq := Mux(wbRedirect, wbSeq, memSeq)
++  // Kill boundary = the WB commit redirect (see `WuqingCore`); the MDU drops a
++  // younger unit's write-back push in that cycle itself.
++  mdu.io.killValid := wbRedirect
++  mdu.io.killSeq := wbSeq
 +
 +  // Register-file write port: preload wins when the bench drives it.
 +  rf.io.wEn := io.wrEn || wb.io.rfWe
