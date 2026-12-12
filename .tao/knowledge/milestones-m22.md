@@ -29,6 +29,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-005 | 4–8 h | wuming 写口 CE 扇出（probe-first）：rd/rb/rf/ra 写口热点定位；结果交 006/010 |
 | m22-chipyard-006 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 | m22-chipyard-007 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 | m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
@@ -39,7 +40,6 @@
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
 | m22-testcases-008 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
-| m22-chipyard-005 | 4–8 h | wuming 写口动态索引 CE 扇出（probe-first）：rd/rb/rf/ra 写口热点定位，热才修 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 

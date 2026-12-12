@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-006`（规格定稿：取指方案、端口面、MemUnit 接口）、`m22-chipyard-009`（Gewu 外设与 cache 接口稳定）
+**依赖**：`m22-chipyard-006`（规格定稿：取指方案、端口面、MemUnit 接口）、`m22-chipyard-005`（写口 probe 结果）、`m22-chipyard-009`（Gewu 外设与 cache 接口稳定）
 **可并行分片**：否（`WumingCore`/`WumingRegFile` 单写者）
 **预估**：24–32 h
 **档位**：大改（组件 + 协议 + 回归，复核 ≤60 min）
