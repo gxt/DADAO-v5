@@ -22,7 +22,7 @@
    - `GewuTlb`：匹配键、命中检查、条目内容、四种 flush 语义、A/D 挂起位；参数 `nSets`/`nWays`/`nSuperEntries`/访问端口数。
    - `GewuWalker`：两级页表走查，MCP（`start`/`done`），单次一个 walk；不做淘汰写回。
    - `GewuTlbCmd`：`probe`/`clear`/`kill` 执行体（范围三档、`ASID_ANY`/`G`），同步完成语义。
-   - 顶层 `GewuPtw`：连接上述三块 + `GewuFile` 的寄存器面；参数含 `maxOutstandingWalks`（wuming=1）、PTE 缓存项数（默认 0）。
+   - 顶层 `GewuPtw`：连接上述三块 + `GewuFile` 的寄存器面；参数含 `maxOutstandingWalks`（wuming=1）、PTE 缓存（Vast 默认 2 组 × 8 路、PLRU、只缓存叶子 PTE；Tiny 无 PTW）。
 2. 从 `WumingPtw` 搬迁实现，**语义不变**（TLB-01…37）；`WumingCore` 只保留：查表请求/响应、walk 请求、维护写译码；不得出现核名分支。
 3. 端口形态按 `m22-chipyard-006` 规格：I/D 两请求者仲裁（参数可配为单请求者）、`req`/`resp`、`walk` 到访存、`cmd`/`done`。
 4. 回归：`run_arch --cfx 4 --platforms chipyard` 22/22、`--cfx 5` 不回归、Tiny/TinyFPGA 生成物 strip 后等价；资源/时序记录（频率门限不在本任务）。
@@ -42,7 +42,7 @@
 
 - 独立 `git worktree`（分支 = 任务号）；chipyard 用 `private_source.sh chipyard m22-chipyard-007`；补丁只 `make_patch`。
 - 不改 `spec/`/`contracts/` 语义与版本号；不改 cache（008 负责）。
-- 不引入 PTE 缓存（参数默认 0）；不做两阶段翻译。
+- **本项目没有 Rocket L2TLB**：PTE 缓存是独立小缓存（Vast 2 组 × 8 路、只叶子 PTE、PLRU），不含 non-leaf `pte_cache`/多级结构；Tiny 无 PTW。不做两阶段翻译。
 - 板级操作遵循 `docs/Process-07`：烧录/JTAG 可远程自动；上下电/拔插/复位须用户确认。
 - 完成区不写运行期路径。
 

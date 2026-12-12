@@ -42,7 +42,7 @@
 ## 待裁定
 
 - 超页 4 项是否也用 PseudoLRU（Rocket 是），还是保持顺序替换；默认 PseudoLRU。
-- 是否需要同时补 gem5 的 PTE 缓存（Rocket L2TLB）——**不在本任务**；本期 gem5 仍无 PTE 缓存，功能不受影响。
+- 是否需要同时补 gem5 的 PTE 缓存——**不在本任务**；本项目没有 Rocket L2TLB，gem5 仍无 PTE 缓存，功能不受影响。
 
 ## 完成区
 

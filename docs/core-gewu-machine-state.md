@@ -113,6 +113,8 @@
 **MCP 预算**：最多 2 次 PTE 读；每次为一次 cache 往返（命中 2–3 拍，miss 另加内存延迟）；不设固定总拍数，`done` 为唯一完成判据。
 **参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存，规模/组织由实现定，参数按 profile 生效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
 
+**术语边界**：本项目**没有 Rocket 的 L2TLB**。这里的 PTE 缓存是一个独立的小缓存（Vast 默认 **2 组 × 8 路 = 16 项、PLRU**），只缓存**叶子 PTE**；不含 Rocket L2TLB 的 non-leaf `pte_cache`、多级/分片结构或三级 PTW 流水。
+
 ### 2.5 `GewuTlbCmd`
 
 **职责**：执行 `cfx_ptw_tlb_control` 的 `clean`/`invalid`/`flush` × `all`/`VA`/`range` × `ASID_ANY`/`G`；按 I 表先、D 表后逐条目扫描；`clean` 回写保留、`invalid` 不写回删除、`flush` 回写后删除；条目级、首错即停、一条指令最多报一处失败（TLB-17/TLB-37）。
@@ -258,7 +260,7 @@
 | 冲刷 | redirect 清空取指 | redirect 清空流水 | redirect + 推测回滚 |
 | TLB 写口 | 单写 | 单写/双写参数 | 多写 |
 
-**`pteCacheEntries` 按机型，不按核**：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存（规模/组织由实现定，参数按 profile 生效）；wuming/wuqing/wuxing 的核类型不改变该事实。
+**`pteCacheEntries` 按机型，不按核**：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存（规模/组织由实现定，参数按 profile 生效）；wuming/wuqing/wuxing 的核类型不改变该事实。 本项目无 Rocket L2TLB；PTE 缓存只缓存叶子 PTE，规模为 Vast 默认 2 组 × 8 路。
 
 **参数名**（目标）：`ooo`、`speculative`、`branchPredictor`、`fetchQueueDepth`、`tlbRequesters`、`walkBlocking`、`maxOutstandingWalks`、`pteCacheEntries`、`pteMshr`、`maxOutstandingLoads`、`maxOutstandingMiss`。wuming 的取值即本册其余各节的默认值（`pteCacheEntries` 按机型，见上）；wuqing/wuxing 只填参数，不改 `Gewu` 语义。
 
@@ -511,7 +513,7 @@
 4. **时间基来源（待定）**：核 `cycles`（现实现）还是 `GewuTime` 专用计数器（tick 源参数化）？两种方案的影响见第 10 节；仿真 cycle / FPGA 计数器切换随方案定。
 5. **本期范围（已定）**：`GewuUart`/`GewuBlk`/`GewuLlc` 只定义端口与参数，不实现数据面。
 6. **ADR 修订方式（已定）**：就地修订 `ADR-0069` D3 并保留修订记录。
-7. **增补：`PTE` 缓存（待定）**：口径按机型而非按核——Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存（规模/组织由实现定，参数按 profile 生效）；wuming/wuqing/wuxing 的核类型不改变该事实。本期是否只留参数待定。
+7. **增补：`PTE` 缓存（已定）**：按机型——Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 有独立 PTE 缓存（**2 组 × 8 路、PLRU、只叶子 PTE**，**不是 Rocket L2TLB**，无 non-leaf `pte_cache`/多级结构）。wuming/wuqing/wuxing 的核类型不改变该事实。
 
 ## 附录 A：`ADR-0069` D3 措辞修订（已就地修订）
 
