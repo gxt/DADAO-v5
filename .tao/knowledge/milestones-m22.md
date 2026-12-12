@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-006 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 | m22-chipyard-007 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 | m22-chipyard-008 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
 | m22-chipyard-009 | 16–24 h | Gewu 外设：pmem DMA/time 迁移、中断收敛、uart/blk/llc 端口预留 |
@@ -44,6 +43,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-006 | 2026-12-12 21:00 | 16–24 h | Gewu 机器状态与 wuming 重整规格：状态归属/模块接口/三核参数/取指与端口/搬运清单 + ADR 草案 |
 
 ## 已验证
 
