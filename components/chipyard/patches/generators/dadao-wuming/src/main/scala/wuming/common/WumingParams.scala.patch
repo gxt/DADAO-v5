@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..74aeaf3
+index 0000000..75817c4
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,669 @@
+@@ -0,0 +1,668 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -97,7 +97,7 @@ index 0000000..74aeaf3
 +  // This is *our* field with the DADAO meaning.  The same-named rocket-chip
 +  // field in `WumingCompatCoreParams` is a RISC-V-MMU wiring flag and stays
 +  // `false` on both profiles (see the note there).
-+  useVM: Boolean = false, withDcache: Boolean = true,
++  useVM: Boolean = false,
 +  // m16-chipyard-007: the physical memory window the page tables live in
 +  // (`spec/Kaiwu「核内地址空间划分（测试机约定）」` PA RAM, `DADAO-12「超页的地址转换」`: PTBR, table pages and the
 +  // mapping targets must be in physical memory).  Required on a translating
@@ -392,8 +392,7 @@ index 0000000..74aeaf3
 +    ptw = if (p.useVM) Some(GewuPtwParams(WumingCfxHa.ptw)) else None,
 +    // cfx_cache's register rows exist only on Kaiwu-Vast (CACHE-27); Tiny
 +    // keeps the rows undefined, i.e. CFXREG (CACHE-28).
-+    cache = if (p.useVM) Some(GewuCacheParams(WumingCfxHa.cache,
-+      if (p.withDcache) 0x3 else 0x1)) else None,
++    cache = if (p.useVM) Some(GewuCacheParams(WumingCfxHa.cache, 0x3)) else None,
 +    // `cfx_hart`'s cg8/cg15/cg16 face exists only on Kaiwu-Vast (`m16-chipyard-021`);
 +    // Kaiwu-Tiny has no cfx15 and gains neither ports nor flops.
 +    hart = if (p.useVM) Some(GewuHartParams(WumingCfxHa.hart, 0)) else None,
@@ -476,7 +475,7 @@ index 0000000..74aeaf3
 +    bootromBase: BigInt,
 +    bootromSize: BigInt,
 +    paRamBase: BigInt,
-+    paRamSize: BigInt, withDcache: Boolean = true
++    paRamSize: BigInt
 +  ): WumingCoreParams = WumingCoreParams(
 +    loadWindows = Some(Seq(
 +      LoadWindow(smonBase, smonSize, smonBase + ModeEntryOffset),
@@ -496,7 +495,7 @@ index 0000000..74aeaf3
 +    smonSize = Some(smonSize),
 +    bootromBase = Some(bootromBase),
 +    bootromSize = Some(bootromSize),
-+    useVM = true, withDcache = withDcache,
++    useVM = true,
 +    // m19-chipyard-030: Vast has no tohost forwarder in its hmon stage yet,
 +    // so it keeps the harness-side direct answer (the only remaining user).
 +    semiHostDirect = true,

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala
 new file mode 100644
-index 0000000..623e782
+index 0000000..2057a38
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala
-@@ -0,0 +1,594 @@
+@@ -0,0 +1,596 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" page-table walker + first-level TLB (m16-chipyard-007/008).
@@ -240,6 +240,8 @@ index 0000000..623e782
 +  private val putValue = WumingTlbRules.orValue(wbCur, wbAPend, wbDPend)
 +  io.mem.req.valid := drivingA
 +  io.mem.req.bits.addr := aPa
++  // Page-table walks are physical: VPO == PPO, so the cache index is the same.
++  io.mem.req.bits.vaddr := aPa
 +  io.mem.req.bits.write := drivingPut
 +  io.mem.req.bits.wdata := putValue
 +  io.mem.req.bits.wmask := "hff".U(8.W)

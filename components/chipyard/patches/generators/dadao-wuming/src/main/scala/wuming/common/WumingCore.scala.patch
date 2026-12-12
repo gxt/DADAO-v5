@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..301d876
+index 0000000..e7585b3
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3715 @@
+@@ -0,0 +1,3696 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -350,8 +350,9 @@ index 0000000..301d876
 +      romSize = requiredValue(params.bootromSize, "bootromSize"))))) else None
 +
 +  // ---- data cache (`m16-chipyard-009`) -----------------------------------
-+  // 8 ways x 128 groups x 64 B = 64 KiB, write-back + write-allocate with one
-+  // dirty bit per line (user ruling 2026-11-20).  The walker's page-table
++  // 8 ways x 32 groups x 64 B = 16 KiB (VA/VPO index, PA tag; user ruling
++  // 2026-12-11), write-back + write-allocate with one dirty bit per line.
++  // The walker's page-table
 +  // reads and A/D read-modify-writes use the cache's second port, so there is
 +  // exactly one cached copy of every physical line.
 +  //
@@ -1449,6 +1450,8 @@ index 0000000..301d876
 +    val dc = dcache.get
 +    dc.io.core.req.valid := directValid && memCacheRoute
 +    dc.io.core.req.bits.addr := memBusBeat
++    // VPO index from the virtual beat; the tag stays `memBusBeat` (PA).
++    dc.io.core.req.bits.vaddr := memBeat
 +    dc.io.core.req.bits.write := memStore
 +    dc.io.core.req.bits.wdata := memData
 +    dc.io.core.req.bits.wmask := memMask
@@ -1995,7 +1998,8 @@ index 0000000..301d876
 +
 +  // ---- instruction cache (`m16-chipyard-010`) ----------------------------
 +  // The same `WumingCache` class as the data side, with `readOnly = true`
-+  // (8 ways x 128 groups x 64 B = 64 KiB): one 8-beat line fill on a miss, no
++  // (8 ways x 32 groups x 64 B = 16 KiB, VPO index / PA tag): one 8-beat line
++  // fill on a miss, no
 +  // dirty bit, no write-back and no Put on the bus — the fetch path never
 +  // writes, the same choice as the I-TLB having no D bit (`m16-chipyard-008`).
 +  // The cache owns the fetch TileLink master; the core's demand beat becomes a
@@ -2016,6 +2020,10 @@ index 0000000..301d876
 +  for (ic <- icache) {
 +    ic.io.core.req.valid := ((atDemand && fetchLegal) || pfReqValid) && fetchCacheRoute
 +    ic.io.core.req.bits.addr := Mux(atDemand, fetchBusAddr, pfReqAddr)
++    // The VPO index comes from the virtual fetch address; the tag is the
++    // demand's physical beat (`fetchBusAddr`).  Prefetch is off on a
++    // translating machine, so its address has no separate VA.
++    ic.io.core.req.bits.vaddr := Mux(atDemand, fetchAddr, pfReqAddr)
 +    ic.io.core.req.bits.write := false.B
 +    ic.io.core.req.bits.wdata := 0.U
 +    ic.io.core.req.bits.wmask := 0.U
@@ -3689,33 +3697,6 @@ index 0000000..301d876
 +
 +  io.halted := state === sHalt
 +
-+  /** m22-fpga-001: the D-cache exists only when the profile asks for it. */
-+  private lazy val dcOn = params.useVM && params.withDcache
-+
-+  // ---- m22-fpga-001: D-cache bypass (`withDcache = false`) ----------------
-+  // The FPGA profile drops the D-cache (firtool's two write ports on the
-+  // lineStore cannot be inferred by Vivado).  The I-cache and the cfx5
-+  // register face stay; translated data accesses and the PTW share the data
-+  // TileLink port directly.  The PTW runs only in the translation states and
-+  // the core data unit only in sMreq/sMwait, so the two never overlap; PTW
-+  // has priority in the mux.
-+  if (params.useVM && !params.withDcache) {
-+    val m = ptw.get
-+    val ptwBusy = RegInit(false.B)
-+    val ptwFire = m.io.mem.req.valid && m.io.mem.req.ready
-+    val ptwGet = dataEdge.Get(0.U(srcBits.W), m.io.mem.req.bits.addr, 3.U)
-+    val ptwPut = dataEdge.Put(0.U(srcBits.W), m.io.mem.req.bits.addr, 3.U,
-+      laneOrder(m.io.mem.req.bits.wdata), m.io.mem.req.bits.wmask)
-+    io.dmem.a.valid := m.io.mem.req.valid || directValid
-+    io.dmem.a.bits := Mux(m.io.mem.req.valid,
-+      Mux(m.io.mem.req.bits.write, ptwPut._2, ptwGet._2),
-+      Mux(memStore, memPutBits, memGetBits))
-+    m.io.mem.req.ready := !ptwBusy && io.dmem.a.ready
-+    io.dmem.d.ready := Mux(ptwBusy, true.B, state === sMwait)
-+    m.io.mem.resp.valid := ptwBusy && io.dmem.d.valid
-+    m.io.mem.resp.bits.data := addressOrder(io.dmem.d.bits.data)
-+    m.io.mem.resp.bits.error := io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
-+    when(ptwFire) { ptwBusy := true.B }
-+    when(ptwBusy && io.dmem.d.valid) { ptwBusy := false.B }
-+  }
++  /** The D-cache is part of every translating machine (`m22-chipyard-003`). */
++  private lazy val dcOn = params.useVM
 +}

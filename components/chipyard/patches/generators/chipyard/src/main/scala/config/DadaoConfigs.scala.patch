@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..03a2e78
+index 0000000..773ab1f
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,640 @@
+@@ -0,0 +1,642 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -470,7 +470,7 @@ index 0000000..03a2e78
 +  * simulation binds `SimDRAM`, the FPGA board binds DDR3/MIG). */
 +class WumingVastBaseConfig(
 +    withPaRam: Boolean,
-+    bootROMImage: String = WumingVastAddressMap.bootROMImage, withDcache: Boolean = true) extends Config(
++    bootROMImage: String = WumingVastAddressMap.bootROMImage) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingVastAddressMap.bootROMBase,
 +    size = WumingVastAddressMap.bootROMSize,
@@ -490,10 +490,11 @@ index 0000000..03a2e78
 +  //
 +  // The FPGA profile (`m22-fpga-002`) has the same AXI4 memory port, so it
 +  // takes the LLC as well: the broadcast root cannot carry an AXI4 ExtMem
-+  // response (see above), and the board build's BRAM budget absorbs the
-+  // 512 KiB LLC (reported by the board flow).
++  // response (see above).  m22-chipyard-003 halves it to 256 KiB so the
++  // 16 KiB I/D caches fit the K325T together with the LLC.
 +  (if (withPaRam)
-+     new freechips.rocketchip.subsystem.WithInclusiveCache(ctrlAddr = None)
++     new freechips.rocketchip.subsystem.WithInclusiveCache(
++       ctrlAddr = None, capacityKB = 256)
 +   else
 +     new chipyard.config.WithBroadcastManager) ++
 +  // testchipip's boot-address register (0x1000) has no meaning on a machine
@@ -542,7 +543,7 @@ index 0000000..03a2e78
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,
-+    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)), withDcache = withDcache)) ++
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)))) ++
 +  new chipyard.config.AbstractConfig)
 +
 +class WumingVastConfig extends WumingVastBaseConfig(true)
@@ -562,11 +563,15 @@ index 0000000..03a2e78
 +// are unchanged.  The BootROM is the same upstream `SparseTLROM` path as the
 +// simulation profile; only the content file differs (the FPGA image adds the
 +// `VERSION`/`MAILBOX` release poll).
++//
++// m22-chipyard-003: the board keeps the same D-cache as the simulation profile
++// (the `lineStore` RAM is now a single-write-port synchronous RAM that Vivado
++// infers).  `cfx_cache_exist` therefore reads `0b11` (I+D) here too.
 +class WumingVastFPGAConfig extends Config(
 +  new WithDadaoFPGA50MHz ++
 +  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
 +  new WumingVastBaseConfig(
-+    withPaRam = true, withDcache = false,
++    withPaRam = true,
 +    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))
 +
 +// ---------------------------------------------------------------------------
@@ -617,9 +622,6 @@ index 0000000..03a2e78
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
 +                       WumingTinyAddressMap.sramBase + 0x118)),
-+    // m21-chipyard-036: split ID decode and operand selection into two
-+    // register stages (the 100 MHz `ibuf/head -> srcA` cone of §6.3).
-+    idSecondCycle = true,
 +    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
 +

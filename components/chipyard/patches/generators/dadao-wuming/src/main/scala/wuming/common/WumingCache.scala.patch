@@ -1,19 +1,26 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
 new file mode 100644
-index 0000000..43953e6
+index 0000000..cac34fb
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,833 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" first-level cache, **one class for both sides**
 +// (`m16-chipyard-010`; data side `m16-chipyard-009`).
 +//
-+// Geometry (user ruling 2026-11-20, mirrored by the gem5 model):
++// Geometry (user ruling 2026-12-11, replacing the 2026-11-20 128-set shape):
 +//
-+//   sets = 128, ways = 8, line = 64 B (8 x 64-bit beats) => 64 KiB per side;
-+//   index = PA[12:6], line offset = PA[5:0]  => 6 + 7 = 13 bits < 16 bits of a
-+//   64 KiB page, so the cache is VIPT with no aliasing (8 KiB per way).
++//   sets = 32, ways = 8, line = 64 B (8 x 64-bit beats) => 16 KiB per side;
++//   index = VPO[10:6] (VA page offset = PPO), line offset = [5:0];
++//   tag = PA[55:11].
++//
++// The index uses the *virtual* page offset (VPO) and is available while the
++// TLB resolves the physical tag; the tag comparison itself is still physical
++// (`CACHE-02` "PA is the key", maintenance still takes PA).  Since
++// indexBits + offsetBits = 11 <= 16 (a 64 KiB page) and 16 KiB x 8 ways =
++// 128 KiB <= 64 KiB x 8 sets-per-way bound, VPO indexing gives no aliasing or
++// ASID dependence: all synonyms of a PA have the same VPO bits.
 +//
 +// The two instances differ only in their parameters, never in their code:
 +//
@@ -64,12 +71,13 @@ index 0000000..43953e6
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +
-+/** Cache geometry and write policy (user ruling 2026-11-20). */
++/** Cache geometry and write policy (user ruling 2026-12-11: 16 KiB per side,
++  * VPO index / PA tag). */
 +case class WumingCacheParams(
-+  /** Groups (sets).  The group index masks a contiguous address field that
-+    * starts at the line offset; `indexBits + offsetBits < 16` keeps every
-+    * index *and* the line offset inside one 64 KiB page (no VIPT alias). */
-+  sets: Int = 128,
++  /** Groups (sets).  The group index is `VPO[indexBits+offsetBits-1:offsetBits]`;
++    * `indexBits + offsetBits < 16` keeps every index *and* the line offset
++    * inside one 64 KiB page (no VIPT alias).  32 sets x 8 ways x 64 B = 16 KiB. */
++  sets: Int = 32,
 +  ways: Int = 8,
 +  lineBytes: Int = 64,
 +  /** `true` = write-back (a dirty victim is written back, a write hit stays
@@ -115,9 +123,12 @@ index 0000000..43953e6
 +  val tag = UInt(tagBits.W)
 +}
 +
-+/** One 8-byte-beat cache request (physical address). */
++/** One 8-byte-beat cache request.  `addr` is the physical address (tag and
++  * bus), `vaddr` the virtual address whose VPO selects the set (equal to
++  * `addr` for core-internal / PTW accesses). */
 +class WumingCacheRequest extends Bundle {
 +  val addr = UInt(64.W)
++  val vaddr = UInt(64.W)
 +  val write = Bool()
 +  /** Address-ordered beat (byte 0 of the address is the most significant
 +    * byte), only used for a write. */
@@ -184,7 +195,7 @@ index 0000000..43953e6
 +  // ---- storage -----------------------------------------------------------
 +  private val tagStore = RegInit(VecInit(Seq.fill(p.sets)(
 +    VecInit(Seq.fill(p.ways)(0.U.asTypeOf(new WumingCacheTag(p.tagBits, p.withDirty)))))))
-+  // One synchronous RAM per way (a line-wide read port, per-beat write mask).
++  // One synchronous RAM per way (one line-wide read port, one write port).
 +  // Every way is read for the looked-up group; the next cycle compares tags.
 +  private val lineStore = Seq.fill(p.ways)(SyncReadMem(p.sets, Vec(p.beats, UInt(64.W))))
 +  // LRU age per way of a group: 0 = most recently used, ways-1 = victim.
@@ -199,8 +210,25 @@ index 0000000..43953e6
 +  private val readSet = WireDefault(0.U(p.indexBits.W))
 +  private val readEn = WireDefault(false.B)
 +  private val lineRd = Wire(Vec(p.ways, Vec(p.beats, UInt(64.W))))
++  // One write port for every way (`m22-chipyard-003`): the two writers
++  // (`sLook` on a store hit, `sFillWait` on the last fill beat) live in
++  // mutually exclusive states, so they are muxed into one write-enable
++  // instead of letting firtool emit a second write port.  A two-write-port
++  // synchronous RAM is lowered to a register array with an asynchronous read
++  // and Vivado refuses it (`Synth 8-2913/8-2914`); one write port keeps the intended
++  // 1-read/1-write block-RAM shape.  A store hit writes only the touched beat
++  // (one-hot mask), a fill writes the whole line; the one-hot write keeps the
++  // write-data mux at 64 bits per way instead of materialising the full line.
++  private val lineWrEn = WireDefault(false.B)
++  private val lineWrWay = WireDefault(0.U(log2Ceil(p.ways).W))
++  private val lineWrAddr = WireDefault(0.U(p.indexBits.W))
++  private val lineWrData = WireDefault(VecInit(Seq.fill(p.beats)(0.U(64.W))))
++  private val lineWrMask = WireDefault(VecInit(Seq.fill(p.beats)(false.B)))
 +  for (w <- 0 until p.ways) {
 +    lineRd(w) := lineStore(w).read(readSet, readEn)
++    when(lineWrEn && lineWrWay === w.U) {
++      lineStore(w).write(lineWrAddr, lineWrData, lineWrMask)
++    }
 +  }
 +
 +  /** A write-back cache keeps a dirty bit per line; a read-only cache has no
@@ -212,6 +240,7 @@ index 0000000..43953e6
 +
 +  // ---- request context ---------------------------------------------------
 +  private val reqAddr = RegInit(0.U(64.W))
++  private val reqVAddr = RegInit(0.U(64.W))
 +  private val reqWrite = RegInit(false.B)
 +  private val reqWdata = RegInit(0.U(64.W))
 +  private val reqMask = RegInit(0.U(8.W))
@@ -227,7 +256,7 @@ index 0000000..43953e6
 +  private def beatOf(a: UInt): UInt = a(p.beatBits + 2, 3)
 +  private def lineBaseOf(a: UInt): UInt = Cat(a(55, p.offsetBits), 0.U(p.offsetBits.W))
 +
-+  private val reqIdx = indexOf(reqAddr)
++  private val reqIdx = indexOf(reqVAddr)
 +  private val reqTag = tagOf(reqAddr)
 +  private val reqBeat = beatOf(reqAddr)
 +  private val reqLineBase = lineBaseOf(reqAddr)
@@ -242,6 +271,12 @@ index 0000000..43953e6
 +
 +  // ---- scratch state -----------------------------------------------------
 +  private val fillBuf = RegInit(VecInit(Seq.fill(p.beats)(0.U(64.W))))
++  /** Store-hit write stage (`sHitWr`): the merged beat and its way are
++    * captured from the lookup cycle, so the memory write data is a register
++    * instead of a combinational path from the read output. */
++  private val hitWrWay = RegInit(0.U(log2Ceil(p.ways).W))
++  private val hitWrBeat = RegInit(0.U(p.beatBits.W))
++  private val hitWrData = RegInit(0.U(64.W))
 +  private val fillCount = RegInit(0.U(p.beatBits.W))
 +  private val wbCount = RegInit(0.U(p.beatBits.W))
 +  private val victimWay = RegInit(0.U(log2Ceil(p.ways).W))
@@ -328,7 +363,7 @@ index 0000000..43953e6
 +  }
 +
 +  // ---- FSM ---------------------------------------------------------------
-+  private val sIdle :: sLook :: sEvictReq :: sEvictWait :: sFillReq :: sFillWait :: sWtPut :: sWtWait :: sCmdLook :: sCmdDecide :: sCmdWbReq :: sCmdWbWait :: sScanRead :: sScanDecide :: sScanWbReq :: sScanWbWait :: Nil = Enum(16)
++  private val sIdle :: sLook :: sHitWr :: sEvictReq :: sEvictWait :: sFillReq :: sFillWait :: sWtPut :: sWtWait :: sCmdLook :: sCmdDecide :: sCmdWbReq :: sCmdWbWait :: sScanRead :: sScanDecide :: sScanWbReq :: sScanWbWait :: Nil = Enum(17)
 +  private val state = RegInit(sIdle)
 +
 +  doneReg := false.B
@@ -345,12 +380,14 @@ index 0000000..43953e6
 +  private val takeBits = Mux(takePtw, io.ptw.req.bits, io.core.req.bits)
 +  when(takePtw || takeCore) {
 +    reqAddr := takeBits.addr
++    reqVAddr := takeBits.vaddr
 +    reqWrite := takeBits.write
 +    reqWdata := takeBits.wdata
 +    reqMask := takeBits.wmask
 +    reqPtw := takePtw
++    // The set comes from the virtual page offset (VPO); the tag is physical.
 +    // Issue the group read for all ways; the result is compared next cycle.
-+    readSet := indexOf(takeBits.addr)
++    readSet := indexOf(takeBits.vaddr)
 +    readEn := true.B
 +    state := sLook
 +  }
@@ -441,26 +478,10 @@ index 0000000..43953e6
 +          respond(0.U, true.B)
 +          state := sIdle
 +        }.otherwise {
-+          val merged = mergeBeat(hitBeat)
-+          val upd = WireDefault(hitLine)
-+          upd(reqBeat) := merged
-+          for (w <- 0 until p.ways) {
-+            when(hitWay === w.U) {
-+              lineStore(w).write(reqIdx, upd,
-+                (0 until p.beats).map(b => b.U === reqBeat))
-+            }
-+          }
-+          touchAge(reqIdx, hitWay)
-+          printf(p"$tag: hit line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${hitWay} beat=${reqBeat} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+          if (p.writeBack) {
-+            setDirty(reqIdx, hitWay, true.B)
-+            respond(0.U, false.B)
-+            state := sIdle
-+          } else {
-+            setDirty(reqIdx, hitWay, false.B)
-+            wtBeat := merged
-+            state := sWtPut
-+          }
++          hitWrWay := hitWay
++          hitWrBeat := reqBeat
++          hitWrData := mergeBeat(hitBeat)
++          state := sHitWr
 +        }
 +      }
 +    }.otherwise {
@@ -481,6 +502,30 @@ index 0000000..43953e6
 +        // the write-back datapath is not even generated for this instance.
 +        startFill()
 +      }
++    }
++  }
++
++  // ---- store hit write stage ---------------------------------------------
++  // The hit response is one cycle later than the lookup, so the single write
++  // port is fed from registers (the merged beat and the way chosen by the tag
++  // compare).  This keeps the memory write cone out of the read path and is
++  // what lets the full-line fill and the one-beat store hit share one port.
++  when(state === sHitWr) {
++    lineWrEn := true.B
++    lineWrWay := hitWrWay
++    lineWrAddr := reqIdx
++    lineWrData(hitWrBeat) := hitWrData
++    lineWrMask := VecInit((0 until p.beats).map(b => b.U === hitWrBeat))
++    touchAge(reqIdx, hitWrWay)
++    printf(p"$tag: hit line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${hitWrWay} beat=${hitWrBeat} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++    if (p.writeBack) {
++      setDirty(reqIdx, hitWrWay, true.B)
++      respond(0.U, false.B)
++      state := sIdle
++    } else {
++      setDirty(reqIdx, hitWrWay, false.B)
++      wtBeat := hitWrData
++      state := sWtPut
 +    }
 +  }
 +
@@ -531,11 +576,11 @@ index 0000000..43953e6
 +      // dynamic write port.
 +      val oldBeat = Mux(reqBeat === fillCount, lastBeat, fillBuf(reqBeat))
 +      when(reqWrite) { finalBuf(reqBeat) := mergeBeat(oldBeat) }
-+      for (w <- 0 until p.ways) {
-+        when(victimWay === w.U) {
-+          lineStore(w).write(reqIdx, finalBuf, Seq.fill(p.beats)(true.B))
-+        }
-+      }
++      lineWrEn := true.B
++      lineWrWay := victimWay
++      lineWrAddr := reqIdx
++      lineWrData := finalBuf
++      lineWrMask := VecInit(Seq.fill(p.beats)(true.B))
 +      tagStore(reqIdx)(victimWay).valid := true.B
 +      tagStore(reqIdx)(victimWay).tag := reqTag
 +      if (p.writeBack) setDirty(reqIdx, victimWay, reqWrite)

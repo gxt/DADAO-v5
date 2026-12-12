@@ -442,22 +442,11 @@
 
 ## M21
 
-- **2026-12-12 `m21-chipyard-036`**
-  - 摘要：**wuqing ID 译码/操作数选择第二拍（`idSecondCycle` 落地）**。`WuqingId` 在译码与读口之间插 `d1*` 寄存级（`d1Valid`/`d1Ctrl`/`d1Ip`/`d1Inst`/`d1Imm`/`d1Exc`）：ID1 做 `ibuf/head → 译码 + 立即数拼装`，ID2 用寄存控制包驱动 4 组读口、WB→ID 前推与 scoreboard 判定；第三源（`cs.*`/FMA）仍是 ID2 内的 `second` 拍。`WuqingParams.idSecondCycle` 由 `require(!…)` 占位改真实开关（默认 false，`WuqingTinyBaseConfig` 置 true，`require` 只留 `wbSecondCycle` 占位）；单拍模式原样保留（时序 A/B 基线）。异常优先级、scoreboard 置位/清零与 `id2ex` 语义不变；`ra` 读口仍在 ID2。
-  - 摘要：**验证**：275/275 签名槽（golden=wuming RTL）+ 40/40 逐字段 trace + 44 例 `cs.*`/`sc.*`/control-flow 逐例 PASS；同镜像 A/B（关/开/`cp`+md5 还原三份重建）：**275/275 镜像的 seq 0 EX/retire 各 +1**、应用窗口退休流（pc/insn 与条数 103262）逐镜像相同；S12–S18 **20/20 不变**（`ld` 8 / `mul` 11 / `div` 69 / `cfx2rd` gap 3 / `stm.o` 6N / `ldm.o` 7N），单拍/还原两份 `families` 断言值全等；S18 N=8 的 report-only 点列有 ±1.5 中位噪声，斜率不变。拍数归属：control-prev 的 issue gap 中 **6520 个 +1**（重定向须多冲新 ID 级，惩罚实测 4→5），其他 88819 个 0；boot/轮询环随时序的迭代差带来少量 ±1/±n（直方图在证据里）。⇒ 流水级语义是**延迟 +1、吞吐不变**，不是 FSM 的逐族 +1。
-  - 摘要：**100 MHz**（同 flow synth=default/place=AltSpreadLogic_high/route=Default，server208 6550 s）：WNS **−3.729** / TNS −35165.941（035 −3.656 / −42738.77；034 −4.189；032 −5.303）；LUT **99688** / FF **47602**；worst `id2ex_imm_reg[1] → mdu/fpSlow/remFt/rmagZ_reg[20]/CE` 13.096 ns（27 级）。边界 probe：g1 `ras→id2exCE` 10.346/−0.885、g2 `ras→ntag` 10.688/−0.783、g3 4.777/+5.006、g4 8.922/+0.849、g5 12.155/−2.314；**g6 `ibuf/head_inst → id2ex_srcA` 无路径**（单拍注入版 13.404 ns/−3.59），**g7 `d1Ctrl→id2ex_srcA` 11.342 ns**、**g8 `ibuf→d1Ctrl` 11.398 ns** ⇒ 原 14.398 ns 锥被切成两半（各 11.3–11.4 ns，仍 >10 ns，如实记录）。族换源：top-100 起始 `head_inst` **36→0**（032/035 的 ID 译码族消失），本件 top-100 起始 `id2ex_imm`=100、终点 `rmagZ`47/`rem`31/`sigZ`12…（多周期单元锥，035 已是 `id2ex_ip→fpSlow` 同族）；`core/ibuf/head_inst → core/(ntag_|id2ex_)` 命中 0/100（035 报告同 probe 36/100，可 FAIL）。
-  - 摘要：**注入**（`idSecondCycle=false`，server207 5877 s）：注入版 WNS −4.084 / TNS −50457.566、LUT 101886 / FF 47581，g6 13.404 ns/−3.59 存在（g7/g8 无端点）；`cp`+md5 还原后配置 md5 回 `bdb86303…`、重建 `WuqingId.sv` md5 `f97f42c5…` 与主 P&R 载荷逐字节相同。门控：私有树 `check-patch-tree` 0 problem、`--source-state` chipyard base+1 clean content=OK、changelog/index-blobs/knowledge rc=0；未改 `spec/`/`contracts/`/`.tao/contracts/`，未提交/未 push。
-  - 执行者：engineer
-
-- **2026-12-11 `m21-chipyard-035`**
-  - 摘要：**wuqing 的 cfx/例外判权离开 ID 的发射使能（不改拍数/语义）**（`m21-chipyard-032`/`034` 的 100 MHz 实测：`id2ex`/`ntag` 的 CE 整族经 `gewu.permDenied → mem.excpValid → flushYoung → ex.mcFlush → ex.in.ready → id.outReady → idFire`）。`WuqingExecute` 的 `in.ready` 只保留 `!io.flush`，**去掉 `!io.mcFlush`**：`mcFlush` 继续只掐多周期单元的**发射**（`mc.valid`），接受侧等价——`mcFlush == wbRedirect || mem.flushYoung`，两者都已让核心本拍清 `id2exValid`，且接受后 `mcFire`（`in.fire && sbSet`）同拍压低 `id.outReady`，故 ID 的发射与两版逐拍相同（275 镜像逐 id 周期不变、`mc.valid` 仍挡住「被杀的指令启动多周期单元」）。§范围所写的「`id.io.cfxPermDenied` 直接驱动 ID 发射」在 RTL 里不成立（ID 只把它打进 `id2ex`，判权点早在 EX）；把 `cfx2rd` 判权改到 EX/MEM 复算需第二个 Gewu 读口，与 ID 的连续 `cfx2rd` 读冲突（`cfxPortBusy` 型停顿）⇒ 必加拍，故不做。
-  - 执行者：engineer
-
 - **2026-12-11 `m21-chipyard-032`**
   - 摘要：**周期标定 / 时序实测的测量面**（不改功能语义）：`DadaoConfigs` 新增 `WuqingTinyFPGAConfig`（`WithDadaoFPGA50MHz` + UART-TSI + `WuqingTinyConfig`，与 `WumingTinyFPGAConfig` 同形）作为 50/100 MHz 综合与资源载荷；`WuqingCore` 的 `traceField` 通道新增 `trace-ex`（EX 入口 `cycle=`，与 wuming 的 `exec … cycle=` 观测点同义）并给 `trace-wr` 补 `cycle=`（结果可见拍），用于 S12–S18 的实测标定。两者只在 `traceField=true`（`WuqingTinyTraceConfig`）下存在，生产/FPGA 配置为 false；`cycle` 仍是 report-only、不进字段比对（`idl/docs/trace-format.md §4`）。
   - 执行者：engineer
 
-- **2026-12-11 `m21-fpga-001`**
+- **2026-12-11 `m22-fpga-003`**
   - 摘要：**恢复 `m22-fpga-002` 合入时丢失的 wuqing 配置块（无语义改动）**。`c67f1fa85` 的 squash 合入把 `DadaoConfigs.scala.patch` 中 `m21-chipyard-031/032` 的 `WuqingTinyBaseConfig`/`WuqingTinyTraceConfig`/`WuqingTinyFPGAConfig` 与 `traceField` 参数一并删回 031 前形态，导致当前 master 无法生成 `WuqingTinyFPGAConfig`（wuqing 上板 bit 不可重建）。按 `m21-chipyard-032` 原文恢复该段（注释与类体逐字节相同），其余 `m22-fpga-002` 的 Vast/`withPaRam = true` 改动保留；wuqing Tiny 的 RTL/参数未改，032 的 50 MHz bit 继续有效。
   - 执行者：engineer
 
@@ -468,11 +457,6 @@
   - 摘要：**缺陷修复（第三批）**：⑪ 多周期指令的非法形态（`rd0` 目的、`rrrr` 同目的）未进异常：`useMdu` 未排除 `ill` ⇒ 单元照算、故障丢失（`mul/div/rem … rd0` 的故障链全跑）；⑫ scoreboard 位用「每寄存器 1 bit」，老写者的 drain 会清掉新写者的位 ⇒ 背靠背 RAW 读到两代前的值（`lr rd2; set.zw rd2; or.w rd2…`）；改为**按写者 `seq` 打标的位**，drain 只在标签相符时清；⑬ 多周期单元 `done` 与固定延迟计数同拍时，`*Entry.data` 取的是**上一拍**的捕获寄存器（窄 `div`/`ft`/`mul` 写回陈旧 0）；改为「未捕获则取单元当前输出」；⑭ 块传送/`ftcls` 的范围判据 `d0 + blkCount` 用 6 位 `+`（截断）⇒ 越界块不报 ILLI 而是走成 `CFXMEM`；改 `+&`。
   - 摘要：**缺陷修复（第二批）**：⑨ 重定向时 `scoreboard` 位图未清被杀的指令位 ⇒ 首条 `trap`/fault 后 ID 永久停等（所有含异常的镜像挂死）；改为重定向即整表清零（队列里更老的写在 `wbqDepth` 拍内落定、短于重取指惩罚）；⑩ `WuqingFrontend` 的重定向排空计数用 `PopCount(slotOut)` 推算，且 `inflight` 用两个独立 `when` 更新（同拍一进一出会漏一次）⇒ 约百次循环后 `drain` 永不为零、前端不再取指（`power` 的 hmon 拷贝循环挂死）；改为独立 `inflight` 计数、单条赋值与 `drain := inflight - respValid`。
   - 摘要：**缺陷修复（第一批）**（每一条都由 275 镜像 / 40 例逐字段对拍定位）：① `§5.3` 普通指令目的 scoreboard 缺失——ID 只查多周期忙位，背靠背 RAW 读陈旧值（`set.zw rb4; or.w rb4` 造 `0xffffff000000` 错成 `0xff000000`）；补 4×64 位 `nbusy` 位表（发射置位、写回排空清零）并加 WAW 互锁与 RA 写未落队时的发射停顿；② `retD1..D4` 未按 `isRet` 门控——`MRPTR` 非零后 `retMemRas` 对任何指令为真，压制全部 EX 重定向（hmon 的 `jump [rb0,1280]` 直落 +4）；③ `rb0`=IP / `ra0` / `rd0` 的 0 寄存器语义只在 ID 读口实现，MEM 辅助读口缺失（`rb2rd rd4, rb0` 得 0 ⇒ 默认返回地址错）；④ `andn.w`（rwii）与三寄存器 `andn` 共用 ALU 码，误用 `~srcB`（tohost 命令字算成 0 ⇒ semihosting 永不响应）；⑤ `WuqingRas.phys` 用 6 位 `+`（`topPtr+n` 截断，`ra1/ra2` 别名）改 `+&`；⑥ `C1` 首压不得推进隐藏基址（与 `m16-chipyard-033` 的 wuming 环形约定一致）；⑦ `D4b` `MRPTR+=8` 只在 count>1 时才 `RACNT=1`，且 WB 的 `setMrptr/setRacnt` 须认指令自带的请求（`MemToWb.setMrptr`），否则 MemRAS 消费不推进 `MRPTR`；⑧ `trap`/`CFXREG`/`CFXESC` 的 `cause_info` 由 `ip`/`imm` 改为指令编码（`spec/DADAO-12 §3.5`）。
-  - 执行者：engineer
-
-- **2026-12-11 `m21-chipyard-034`**
-  - 摘要：**wuqing RAS 读口收敛（借 wuming `m19-027` 的影子寄存器方案，不改拍数/语义）**。`WuqingRas` 新增 `topReg`/`prevTop`/`oldestReg` 三个影子：PUSH/FOLD/FOLDDEC/SETTOP 用已知写入值更新；POP 用 `prevTop` 恢复新栈顶，并在提交拍经各自的 refresh 读口寄存新 `ra62`；SPILL、以及改变 RACNT 的 `ra0` 软写经各自的 refresh 读口寄存新最旧条目；软写 `ra63`/`ra62`/当前最旧槽按物理索引写透传。`io.top`/`io.bottom` 改由影子驱动，原 `entries(topPtr)` / `entries(phys(64-RACNT))` 两个组合 tap 删除（新增的 refresh 读口只在影子寄存器 D 侧，不在 EX 的 call/fold→例外→Gewu→scoreboard CE 锥上）；`physOf(base,n)` 供新基准刷新使用，r0/r1 架构操作数读口保持（wuqing 的 RA 操作数口本就 2 读：ID srcA/srcC + MEM aux）。
-  - 摘要：**验证**：275/275 签名槽（golden=wuming RTL）+ 40/40 逐字段 trace；275 镜像逐镜像末拍与 032 逐项相同（合计 13028063），`calib-275.json` 与 032 逐字节相同（ld 8 / mul 11 / div 69 / div.ub/uw/ut 13/21/37 / cfx2rd gap 3）；自定义 RAS 探针 16 槽（三层嵌套 call/ret、软建 4 连弹、RACNT=0 写 ra62、两连 spill、FOLD@RACNT=1+62 push+spill、D4b fill+62 push+spill、RASOF/RASUF）逐条 PASS；100 MHz WNS -4.189（032 −5.303），五组边界 probe：ras→id2ex CE 12.413（032 13.613）、ras→ntag 13.297（032 14.756）、id2ex→mem/cur 5.113（032 5.221）、mem/cur→mem/res 8.568（032 8.309）、mem/res→pushEntry 11.991（032 13.477）；top-100 起始 base id2ex_ctrl_dst0=100、原 `entries_1` 起始族在 top-100 **消失**（0/100，`_ras_io_top` `flat_pins` 66→6、driver 为 `topReg_reg/Q`）⇒ 族换源为 `id2ex_ctrl_dst0` 起始；注入 2/2 红、`cp`+md5 还原重建回绿；私有树 `check-patch-tree` 0 problem、`--source-state` content=OK。
   - 执行者：engineer
 
 ## M22
@@ -487,6 +471,10 @@
 
 - **2026-12-10 `m22-fpga-002`**
   - 摘要：**Vast FPGA 接 DDR3/MIG：PA `[0, 1 GiB)` 在板上落 MIG**（Rocket 同构）。`WumingVastFPGAConfig` 由 `withPaRam = false` 改回 `true`，因此 FPGA profile 与仿真 profile 一样带 AXI4 `MEM_AXI4` 端口，并自动取 `WithInclusiveCache(ctrlAddr = None)` 作 coherence 根（broadcast 根无法承受 AXI4 ExtMem 响应；`m22-chipyard-002` 的结论对 FPGA 同样成立）。`WumingVastBaseConfig`/`WithDadaoVastAddressMap` 的注释同步为「所有 profile 的 PA RAM 都是 ExtMem」。生成物：`DigitalTop.mem_axi4_0_*`（64 位数据 / 30 位地址 / 4 位 ID）+ `InclusiveCache`；核内九个 SRAM、BootROM 内容、`withDcache = false` 不变。
+  - 执行者：engineer
+
+- **2026-12-11 `m22-chipyard-003`**
+  - 摘要：**D-cache 恢复 + `lineStore` 可综合化 + 16 KiB/VIPT 缩容**。`WumingCache` 的 `lineStore` 由「`sLook` 命中写 + `sFillWait` 填充写」两写口改为**单写口**（命中写进独立 `sHitWr` 寄存阶段、只写 one-hot beat，填充写整行；两状态互斥），读仍是 1 拍同步读；生成物从 `split_lineStore_*`（R0 + W0/W1）变为 1R1W，Vivado 不再报 RAM-template 错误。`WumingCacheParams` 默认改为 **32 组 × 8 路 × 64 B = 16 KiB/侧**；组索引取 **VPO（VA 页内偏移）**、tag 仍取 PA，`WumingCacheRequest` 新增 `vaddr`（核 D/I 请求带 VA，PTW `vaddr = aPa`），维护命令仍按 PA。Vast 的 LLC 缩为 **256 KiB**（`ctrlAddr = None` 保留）。删除 `withDcache` 与 D-cache 旁路块，`dcOn = useVM`；`WumingVastFPGAConfig` 与仿真 profile 同构，`cfx_cache_exist = 0b11`。`Tiny`/`TinyFPGA` 生成物逐字节不变。
   - 执行者：engineer
 
 ## M23
