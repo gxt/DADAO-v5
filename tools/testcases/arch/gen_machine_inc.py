@@ -43,7 +43,7 @@ def render(prof):
         ".equ EXIT_BLOCK, %#x" % prof.exit_block,
         ".equ DUMP_BASE, %#x" % prof.dump_base,
     ]
-    # hmon 的同步 fault 记录槽（TESTCASES-092t）；无 monitor 的 profile 不定义。
+    # hmon 的同步 fault 记录槽；无 monitor 的 profile 不定义。
     if prof.fault_record is not None:
         lines.append(".equ FAULT_RECORD, %#x" % prof.fault_record)
     lines += [
@@ -53,7 +53,7 @@ def render(prof):
     ]
     if prof.fault_record is None:
         # Tiny 的 hmon 用「保存-跳转」帧（`spec/Kaiwu` 数据页 0x0C00–0x0CFF；
-        # 页内槽 = 固件/框架契约，`m19-testcases-005`）。slot 常量只有这一处，
+        # 页内槽 = 固件/框架契约）。slot 常量只有这一处，
         # 消费者一律引用；数值源 = machine_profile（宿主侧同一组常量）。
         lines.append(".equ HMON_DATA_OFF, %#x" % machine_profile.HMON_DATA_OFF)
         lines.append(".equ HMON_DATA_BASE, HMON_BASE + HMON_DATA_OFF")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_causeid — `excp_cause_id` 全宽判据（`m16-chipyard-003`）。
+"""check_causeid — `excp_cause_id` 全宽判据。
 
 `tools/chipyard/excp/causeid.S` 从**异常帧**（固件 hmon 保存的 `cg5 rc2` /
 `cg5 rc4`）把整 64 位 `excp_cause_id` 与 `excp_cause_info` 逐字节打印出来；本脚本

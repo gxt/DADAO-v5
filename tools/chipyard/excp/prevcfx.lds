@@ -1,5 +1,5 @@
 /*
- * prevcfx.lds — `tools/chipyard/excp/prevcfx.S` 的链接布局（`m16-chipyard-005`）。
+ * prevcfx.lds — `tools/chipyard/excp/prevcfx.S` 的链接布局。
  *
  * 与 `tests/ee-tiny/tests_inst_tiny.lds` 同一套固定地址（同一宏层
  * `tests/inst/macros/inst_test.inc` 的 `.equ`：TEST_BUF / TEST_EXITB）。

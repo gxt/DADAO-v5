@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-072t: ftrnd/fornd roundToIntegral (six modes).
+"""Min ROM probe for ftrnd/fornd roundToIntegral (six modes).
 
 Spec sources (expectations derived from these, never from QEMU):
   - spec/SimRISC-07: 取整（roundToIntegral） 取整（roundToIntegral）  (one-hot immu6 table)
@@ -37,9 +37,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -664,7 +664,7 @@ def selftest():
     """Prove each assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-072t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     results = []
     cs = [
@@ -731,7 +731,7 @@ def main():
             print("  - " + p)
         return 1
     print("=" * 78)
-    print("QEMU-072t Min ROM Probe (ftrnd/fornd, six roundToIntegral modes)")
+    print("Min ROM Probe (ftrnd/fornd, six roundToIntegral modes)")
     print("=" * 78)
 
     passed = failed = 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-check: a runner killed from outside must not leave qemu orphans.
 
-TESTCASES-085t.  Four modes (see the task file for the rationale):
+. Four modes (see the task file for the rationale):
 
   helper            synthetic driver: own-session child, same-group child, a
                     timeout path and a decoy; SIGTERM/SIGINT/SIGHUP rounds.
@@ -16,7 +16,7 @@ Exit codes: 0 = PASS, 1 = FAIL, 2 = usage error.  Every check prints
 ``[PASS]/[FAIL] <name>: <evidence>`` with pids and a
 ``ps -o pid,ppid,pgid,sid,stat,cmd`` line.  All waits are bounded by
 ``--timeout-cap`` (seconds) and every process this script starts is killed in
-``finally``.  Scratch space is ``/tmp/opencode/TESTCASES-085t/`` (``--keep``
+``finally``. Scratch space is ``/tmp/opencode/check-runner-reap-selftest/`` (``--keep``
 keeps the directory, as does any failure).
 """
 
@@ -29,7 +29,7 @@ import time
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
-TMP_ROOT = "/tmp/opencode/TESTCASES-085t"
+TMP_ROOT = "/tmp/opencode/check-runner-reap-selftest"
 LLVM_RUNNER = os.path.join(REPO_ROOT, "tools", "testcases", "tset", "llvm-ts",
                            "run_llvm_ts_user.py")
 QEMU_NAME = "qemu-dadao"
@@ -571,12 +571,12 @@ MODES = {
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="TESTCASES-085t: runner orphan-reap self-check")
+        description="runner orphan-reap self-check")
     ap.add_argument("--mode", required=True, choices=sorted(MODES))
     ap.add_argument("--timeout-cap", type=int, default=180,
                     help="upper bound in seconds for every wait (default 180)")
     ap.add_argument("--keep", action="store_true",
-                    help="keep /tmp/opencode/TESTCASES-085t/<mode>-*")
+                    help="keep the self-check scratch tree")
     args = ap.parse_args(argv)
     if args.timeout_cap <= 0:
         sys.stderr.write("ERROR: --timeout-cap must be > 0\n")

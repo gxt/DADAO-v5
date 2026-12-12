@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """min_rom_probe_m18qemu009.py — QEMU-side unit probe for the per-source
-pending/mask/ack model (`m18-qemu-009`, `DADAO-12` 0.8.1-rc / `ADR-0064`).
+pending/mask/ack model (`DADAO-12` 0.8.1-rc / `ADR-0064`).
 
 Judged against the spec, never against the implementation:
 

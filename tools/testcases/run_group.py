@@ -30,7 +30,7 @@ rc convention: the child's exit code; ``RC_TIMEOUT = -2`` when the deadline hit,
 ``RC_DUMP_CAPPED = -3`` when the dump exceeded ``max_dump``, ``RC_RSS_LIMIT = -4``
 when ``qemu-system-dadao`` exceeded ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384
 MiB, ``0``/negative disables) -- the group is killed and ``smaps_out`` (when
-given) holds the RSS evidence captured *before* the kill (m20-infra-039).
+given) holds the RSS evidence captured *before* the kill.
 
 Usage::
 
@@ -295,7 +295,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         out_file = tempfile.TemporaryFile()
     proc = None
     try:
-        # m20-qemu-010 defence in depth: a qemu console stdin that is a closed
+        # defence in depth: a qemu console stdin that is a closed
         # /dev/null makes an idle guest read hit EOF; ``console_stdin`` keeps a
         # pipe open so the read blocks instead.  The root fix is the dadao
         # ``.cpu_exec_halt``.
@@ -367,7 +367,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
                        rss_capped=rss_capped, rss_limit_mb=rss_limit)
 
 
-def _self_test() -> int:
+def _self_test() -> int:  # @gate-fixture
     """Group kill + survivor detection + debug-window gate, on throwaway shells.
 
     No simulator is started: a shell tree has the same shape (leader + children

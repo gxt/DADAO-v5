@@ -1,6 +1,6 @@
-@@ swym.S — `swym N` 多拍时延 + 高位 SBZ/ILLI 的 RTL 探针（`m19-chipyard-003`）
+@@ swym.S — `swym N` 多拍时延 + 高位 SBZ/ILLI 的 RTL 探针
 @@
-@@ 判据（`spec/SimRISC-12 `，`m19-spec-001` 定稿）：
+@@ 判据（`spec/SimRISC-12` 定稿）：
 @@   * `N = immu18[11:0]`（12 位）；`immu18[17:12]` 为 SBZ，非 0 ⇒ `ILLI`；
 @@   * `swym 0` 总时延 1 拍，`swym N` 总时延 1 + N 拍；
 @@   * 执行期间不取中断（原子）。本载体的宿主判据在 `check_swym.py`：

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""diff_ir_lli.py -- value-level differential driver (TESTCASES-038t).
+"""diff_ir_lli.py -- value-level differential driver.
 
 Runs the *same* LLVM IR module through two independent back-ends and compares
 the **value-level** result, proving that the IR semantics are preserved between
@@ -105,7 +105,7 @@ DEFAULT_MANIFEST = "toolchain/tests/unit/llvm/ir-lli/manifest.yaml"
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "ir-lli-diff")
 DEFAULT_TIMEOUT = 30
 
-# Raw `-kernel` geometry (TESTCASES-095t): the image loads at the profile's
+# Raw `-kernel` geometry: the image loads at the profile's
 # kernel_base and the first kernel_reserved bytes must be zero (spec/Kaiwu
 #); the firmware enters at kernel_base+kernel_reserved.
 _PROFILE = machine_profile.load()
@@ -128,12 +128,12 @@ _CRT0_TEXT_START_RE = re.compile(
 
 # Same-TU symbol visibility: `llc` marks global definitions `.globl`, and the
 # current toolchain emits a same-section `R_DADAO_REL26` for a `call` to such a
-# symbol (m14-llvm-007).  The flat-binary pipeline runs `llvm-objcopy -O binary`
+# symbol . The flat-binary pipeline runs `llvm-objcopy -O binary`
 # without a linker, so the relocation is dropped and the `call` target becomes 0
 # (the guest never exits).  Rewriting `.globl` of TU-defined symbols to `.local`
 # lets `llvm-mc` resolve them in the TU.  Ported from
 # tools/testcases/unit/run_codegen_e2e.py::_localize_defined_globals
-# (m20-testcases-001); undefined (external) names keep `.globl` so a residual
+# undefined (external) names keep `.globl` so a residual
 # relocation still fails closed downstream.
 _GLOBL_DIRECTIVE_RE = re.compile(
     r'^(?P<indent>[ \t]*)\.globl(?P<sep>[ \t]+)'
@@ -464,7 +464,7 @@ def compare_case(entry, tools, corpus_root, work_dir, timeout, verbose):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="value-level differential driver: host lli vs DADAO target (TESTCASES-038t)")
+        description="value-level differential driver: host lli vs DADAO target")
     ap.add_argument("--manifest", default=DEFAULT_MANIFEST)
     ap.add_argument("--corpus-root", default=None,
                     help="root that manifest paths are relative to (default: repo root)")

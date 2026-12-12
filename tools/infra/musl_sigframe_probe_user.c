@@ -1,6 +1,6 @@
 /*
  * musl_sigframe_probe_user.c — end-to-end signal-frame probe for the DADAO
- * musl port (m14-infra-005).
+ * musl port.
  *
  * Runs as the initramfs `/init.musl` on the real K5 kernel (the K5 syscall
  * selftest execs it, so the production syscall table is in force).  It installs a
@@ -185,7 +185,7 @@ int main(void)
 	stack_t ss;
 	int rc;
 
-	emit_str("SIGFRAME begin", "m14-infra-005");
+	emit_str("SIGFRAME begin", "sigframe-probe");
 
 	/* Round 1: SA_SIGINFO -> __restore_rt, sentinels in all four groups. */
 	memset(&sa, 0, sizeof sa);

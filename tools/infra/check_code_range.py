@@ -26,7 +26,7 @@ Usage::
 
     tools/infra/check_code_range.py [--self-test] [--keep] ELF [ELF ...]
 
-临时文件：``/tmp/opencode/INFRA-106t/``。
+临时文件：``/tmp/opencode/check-code-range-scratch/``。
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-WORK_ROOT = Path("/tmp/opencode/INFRA-106t")
+WORK_ROOT = Path("/tmp/opencode/check-code-range-scratch")
 
 
 def _rmdir_if_empty(path: Path) -> None:

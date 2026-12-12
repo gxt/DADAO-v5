@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_fp_ieee_audit.py — FP-IEEE 对齐审计册门控（m13-integ-009）。
+"""check_fp_ieee_audit.py — FP-IEEE 对齐审计册门控。
 
 职责（可执行、可失败；计数一律**现场统计**，不写死 66/52/48）：
 

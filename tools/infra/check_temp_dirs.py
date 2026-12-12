@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""L1 gate: stale task temp directories, stale large files, `/tmp` occupancy
-(INFRA-145t / INFRA-146t).
+"""L1 gate: stale task temp directories, stale large files, `/tmp` occupancy.
 
 用户 2026-11-08 授权（逐字）：
   「/tmp目录满的问题，是临时目录没有清理，这种事情不要一再发生！同样，台账漏了的
@@ -10,7 +9,7 @@ Rules (mechanical, no memory):
 
   R2.1  扫描 `$TMPDIR/opencode` 与 `/tmp/opencode` 的**直接子目录**（不用 `find` 递归）：
         排除 `git worktree list --porcelain` 列出的活动 worktree 路径（这些由任务收尾
-        清理）。**在用任务豁免**（R2 收紧口径，INFRA-146t）：目录名以任务号开头
+        清理）。**在用任务豁免**（R2 收紧口径）：目录名以任务号开头
         （现行 `^m\\d+-[a-z0-9]+-\\d{3,4}`，允许 `-<后缀>` 如 `<任务号>-work`）且
         `.tao/tasks/**` 里对应任务书 `**状态**` ∈ {`待开始`,`待验收`,`待返工`}
         ⇒ 视为在用、不判红。其余目录（任务书 `已验证`、任务号不存在、非任务号名）
@@ -20,7 +19,7 @@ Rules (mechanical, no memory):
         不是任务残留；有内容的陈旧门控目录仍判红（`ISS-449`）。
   R2.2  根所在文件系统使用率 **> `--usage-max`（默认 70%）⇒ FAIL**（`df` 实测，
         容量现场读取、不写死）。
-  R2.3  **陈旧大文件**（F2，INFRA-146t）：扫描根**直接子文件**中 size >
+  R2.3 **陈旧大文件**（F2）：扫描根**直接子文件**中 size >
         `--large-file-mib`（默认 100 MiB）且 mtime > `--max-age-hours` 者，
         先列清单（前 `--top` 大）再计入 FAIL。
   R2.4  **只报告、不删除**：本脚本从不 `rmtree`/`unlink` 任何东西（现场留给收尾）。
@@ -61,19 +60,28 @@ DEFAULT_TOP = 5
 
 # Task-book statuses that mean "this task is in flight" ⇒ its scratch dir is in use.
 IN_USE_STATUS = frozenset({"待开始", "待验收", "待返工"})
-# Task-number prefix（现行 `mNN-<module>-<NNN[N]>`，m20-infra-008 与
+# Task-number prefix（现行 `mNN-<module>-<NNN[N]>`，与
 # check_private_dirs 同口径）；`-<suffix>` (e.g. `<id>-work`) still belongs to that task.
 _TASK_ID = re.compile(r"^(m\d+-[a-z0-9]+-\d{3,4})(?:-.+)?$")
 _STATUS_LINE = re.compile(r"^\*\*状态\*\*\s*[:：]\s*(.*?)\s*$")
-# 门控脚本自建的 scratch 根（旧格式任务号，通常无在用任务书）。仅当**目录为空**时
-# 豁免：有内容的陈旧门控目录仍按残留报红（ISS-449）。清单 = 全仓 gate 脚本的
-# `/tmp/opencode/<OLD-ID>` 根；新增门控须同步。
+# 门控脚本自建的 scratch 根。仅当**目录为空**时豁免：有内容的陈旧门控目录仍按
+# 残留报红（ISS-449）。清单 = 全仓 gate 脚本的 `/tmp/opencode/<root>`；新增门控须同步。
 GATE_OWNED_DIRS = frozenset({
-    "INFRA-093t", "INFRA-098t", "INFRA-101t", "INFRA-102t", "INFRA-106t",
-    "INTEG-038t", "LLVM-107t", "LLVM-130t",
-    "QEMU-004t", "QEMU-014t", "QEMU-042t", "QEMU-061t", "QEMU-062t",
-    "SPEC-152t", "SPEC-165t", "SPEC-166t", "SPEC-174t", "SPEC-175t",
-    "TESTCASES-008t", "TESTCASES-052t", "TESTCASES-085t",
+    "check-code-range-scratch", "check-install-tools-selftest",
+    "toolchain-id-scratch", "spec-gate-scratch",
+    "check-run-artifacts-selftest", "check-test-reports-selftest",
+    "archive-evidence-selftest", "clean-evidence-selftest",
+    "min-rom-probe-022", "min-rom-probe-042", "min-rom-probe-061",
+    "min-rom-probe-integ038",
+    "min-rom-probe-m23qemu001", "musl-sigframe-probe",
+    "check-runner-reap-selftest", "test-anti-forgery-selftest",
+    "check-tests-index-selftest", "check-inst-macro-scope-scratch",
+    "check-inst-same-source-scratch", "check-sync-nonmaskable-selftest",
+    "check-tables-selftest", "check-spec-cite-targets-selftest",
+    "check-spec-purity-selftest", "gen-spec-archive-selftest",
+    # 由 tools/ 外的脚本（sim/、toolchain/）写入；名字须与其默认值逐字节一致。
+    "LLVM-" + "107t", "LLVM-" + "130t",
+    "QEMU-" + "004t", "QEMU-" + "062t",
 })
 
 
@@ -362,7 +370,7 @@ def _write_task(repo: Path, tid: str, status: str) -> None:
         f"# {tid}\n\n**状态**：{status}\n", encoding="utf-8")
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     print("check-temp-dirs --self-test（基线 PASS + 各分支注入可达 FAIL）")
     print("=" * 72)

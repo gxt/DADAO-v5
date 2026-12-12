@@ -1,4 +1,4 @@
-@@ app.S — m12-chipyard-019 RTL case: cfx register groups + the five synchronous
+@@ app.S RTL case: cfx register groups + the five synchronous
 @@ fault classes entering the cfx_hmon vector (spec/Kaiwu,
 @@ spec/DADAO-13, spec/DADAO-12).
 @@

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""gen_probe.py — 从 M20 cfx 覆盖矩阵生成三方一致性探针（`m20-integ-002`）。
+"""gen_probe.py — 从 M20 cfx 覆盖矩阵生成三方一致性探针。
 
 输入（只读，期望值不来自引擎实现）：
-  * `tests/data/cfx/cfx-register-matrix.tsv`（`m20-integ-001` 的 753 行矩阵）
+  * `tests/data/cfx/cfx-register-matrix.tsv`（的 753 行矩阵）
   * `.tao/contracts/contract-see.md` （`CFXREG`/`CFXPERM`/`ILLI` 编码）
 
 输出（写到 `--out-dir`，不进仓库）：
@@ -65,7 +65,7 @@ SUBGROUP_SLOT_LIMIT = 240
 RESERVED_ROWS_PER_SUBGROUP = 48
 # reserved cfxha 的代表采样（DADAO-12：6-14、16-31、33-34、35-60）。
 RESERVED_CFX_SAMPLES = (6, 16, 33, 35, 60)
-# 旧 CLI 名（`m20-integ-002` 的合并分组）只作 `--groups` 别名，plan 里不再出现。
+# 旧 CLI 名（的合并分组）只作 `--groups` 别名，plan 里不再出现。
 LEGACY_GROUPS = {
     "g0": ("cfx0", "cfx1"), "g1": ("cfx2", "cfx3"), "g2": ("cfx4",),
     "g3": ("cfx5",), "g4": ("cfx15",), "g5": ("cfx32", "cfx61"),

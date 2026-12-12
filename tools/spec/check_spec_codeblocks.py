@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Permanent gate for ```simrisc prose code blocks in ``spec/`` (SPEC-103t / ISS-077).
+"""Permanent gate for ```simrisc prose code blocks in ``spec/`` (ISS-077).
 
 Why
 ---
@@ -25,7 +25,7 @@ Checks (per instruction line in a ```simrisc block)
 * the operand count MUST match at least one ``format`` variant of that
   instruction (reusing the format→count table from ``check_asm_prose``).
 
-Contract projection check (INFRA-103t)
+Contract projection check
 --------------------------------------
 ``.tao/contracts/contract-isa.md`` 的「伪指令」小节表格只允许保留的 8 条
 合成型伪指令（``PSEUDO_INSTRUCTIONS``）；把已删除的 1:1 别名（``not.o`` /

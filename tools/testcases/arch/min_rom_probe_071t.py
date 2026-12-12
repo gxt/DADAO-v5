@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-071t: ftmin/ftmax/fomin/fomax (754-2019 min/maxNumber).
+"""Min ROM probe for ftmin/ftmax/fomin/fomax (754-2019 min/maxNumber).
 
 Spec sources (expectations derived from these, never from QEMU):
   - spec/SimRISC-07: 最小最大值（minimumNumber / maximumNumber） 最小最大值（minimumNumber / maximumNumber）
@@ -38,9 +38,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -658,7 +658,7 @@ def selftest():
     """Prove each assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-071t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     results = []
     cs = [
@@ -728,7 +728,7 @@ def main():
             print("  - " + p)
         return 1
     print("=" * 78)
-    print("QEMU-071t Min ROM Probe (ftmin/ftmax/fomin/fomax, 754-2019 "
+    print("Min ROM Probe (ftmin/ftmax/fomin/fomax, 754-2019 "
           "minimumNumber/maximumNumber)")
     print("=" * 78)
 

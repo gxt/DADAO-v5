@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_cycles — per-instruction cycle cost (m21-chipyard-002).
+"""check_cycles — per-instruction cycle cost.
 
 Two independent measurements of the same images:
 
@@ -39,7 +39,7 @@ import tiny_probe as P  # noqa: E402
 ORACLE = HERE / "cycles_expect.json"
 REPS = 16
 LATENCY = 9              # WumingMulAddRecFN.Latency (pipeline stages)
-FMA_COST = LATENCY + 2   # EXEC + sFmaSrc + the pipeline (m19-chipyard-013)
+FMA_COST = LATENCY + 2   # EXEC + sFmaSrc + the pipeline
 
 # Every image shares byte-identical setup code, so `cycles(test) - cycles(ref)`
 # isolates the instruction itself: the immediate-load expansions (`set.rd` /
@@ -76,7 +76,7 @@ TRACE_RE = {
 def emit(name, path):
     insn = IMAGES[name]
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-002"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps)"
                         % (name, REPS)], 0, body)
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate_m6_vectors.py — M6 独立 oracle（TESTCASES-036t）。
+"""validate_m6_vectors.py — M6 独立 oracle。
 
 覆盖三个来源，全部**独立派生**——本脚本**不**调用 ``llvm-mc``/``llc``/
 ``ld.lld``/QEMU，也**不** import 或调用任何子进程模块（仅标准库 ``os``/
@@ -503,7 +503,7 @@ def check_m6_disk_set(ck):
 
 def main():
     ck = Ck()
-    print("== M6 独立 oracle (TESTCASES-036t) ==")
+    print("== M6 独立 oracle ==")
     print("opcodes  :", os.path.relpath(OPCODES, ROOT))
     print("contract :", os.path.relpath(CONTRACT_ELF, ROOT))
     print("-" * 72)

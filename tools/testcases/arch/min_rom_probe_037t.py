@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-037t: FP softfloat arithmetic + root (14 insns).
+"""Min ROM probe for FP softfloat arithmetic + root (14 insns).
 
 Spec sources (expectations derived by hand from these, never from QEMU/LLVM):
   - spec/SimRISC-07: S2D1 / S1D1
@@ -31,7 +31,7 @@ Verification channels (same as min_rom_probe_034t/035t/036t):
   * fault cases -> process exit code (ILLI 0xF8).
   * E2E cases   -> in-ROM compare + SYS_EXIT PASS epilogue.
 
-Reverse gate (.work/evidence/QEMU-037t/run.sh --inject) injects individually
+Reverse gate (.work/evidence//run.sh --inject) injects individually
 attributed regressions into the implementation and requires the matching
 cases to FAIL.
 """
@@ -44,9 +44,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -1021,7 +1021,7 @@ def selftest():
     """Prove each assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-037t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     results = []
 
@@ -1074,7 +1074,7 @@ def main():
         return 1
 
     print("=" * 78)
-    print("QEMU-037t Min ROM Probe (FP arith 12 + root 2, softfloat)")
+    print("Min ROM Probe (FP arith 12 + root 2, softfloat)")
     print("=" * 78)
 
     passed = failed = 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create/refresh a task's PRIVATE component source tree and apply its patch set.
 #
-# Why (m20-infra-003, user ruling 2026-11-28): the shared checkout
+# Why (user ruling 2026-11-28): the shared checkout
 # <work_root>/source/<component> is written only by the merge action (main
 # session).  A task must apply/export/build in its own tree, so that
 # "shared tree == master patch set" stays true and check-patch-tree ⑥/⑨ do not
@@ -67,7 +67,7 @@ print(work_root, commit, f"{work_root}/source")
 PY
 ) || exit $?
 
-# Run-time private workspace override (m20-infra-042): default stays the
+# Run-time private workspace override: default stays the
 # manifest work_root/<task> layout; a caller may point it at e.g. .longrace.
 PRIVATE_ROOT="${DADAO_PRIVATE_ROOT:-$REPO/$WORK_ROOT/private/$TASK_ID}"
 PRIVATE_SOURCE="$PRIVATE_ROOT/source/$COMPONENT"
@@ -166,6 +166,6 @@ Apply/export in this tree:
 
 NOTE: the musl/picolibc/busybox builds and the chipyard test harness still
 resolve the shared .work/source/<c> directly; their private-tree override is not
-part of m20-infra-003 (see the task's completion notes).  Apply/export in this
+Apply/export in this
 private tree works; build those components from a private worktree instead.
 EOF

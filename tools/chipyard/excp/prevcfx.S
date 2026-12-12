@@ -1,6 +1,6 @@
 @@ prevcfx.S — `escape` 恢复 `inner_cfx_code <- excp_prev_cfx_code`（`cg5 rc1`）探针
 @@
-@@ 目的（`m16-chipyard-005`）：用**可失败**的访客侧断言覆盖 `DADAO-12 //`
+@@ 目的：用**可失败**的访客侧断言覆盖 `DADAO-12 //`
 @@ 的新语义，且不依赖 `hmon` SRAM 的上电内容（`tests/inst/11-cfx/escape_ciii_cfx.S`
 @@ 链例 12 用 `hmon` SRAM `+0xC8` 当到达计数，本 profile 的 TLRAM 上电不为 0 ⇒ 该链例
 @@ 在 chipyard 上结构性不可跑；本载体把计数槽**显式清零**，见任务书「遗留问题」）。
@@ -71,7 +71,7 @@ __hmon:
 	cfx2rc	cfx_hmon, cg5, rc3, rd13	@@ 返回地址 = 应用给的落点
 	escape	cfx_hmon, [excp_cause_ip, 0]
 
-	@@ ---- 自建 cfx_power 入口（CFXESC 交给「当前 cfx」； 步骤 0）----
+	@@ ---- 自建 cfx_power 入口（CFXESC 交给「当前 cfx」；步骤 0）----
 	.org	0x1C40
 __power:
 	cfx2rd	cfx_power, cg5, rc2, rd63

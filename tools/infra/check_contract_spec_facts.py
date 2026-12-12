@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-contract-spec-facts: 契约↔spec↔yaml 的**内容级事实**双向比对 + 代码手抄区间扫描.
 
-背景（m20-infra-009）：现有门控只覆盖结构/溯源（`check-spec-refs`/`check-spec-drift`）
+背景：现有门控只覆盖结构/溯源（`check-spec-refs`/`check-spec-drift`）
 与各领域专用事实（`check_boot_contract.py`/`check-contract-relocs`/`check-fp-contract`
 /`check-legality-invariants` 等），**没有**横切层保证「集合/区间/编号/位域/枚举/几何」
 这类通用事实在 `spec/`、`.tao/contracts/`、`contracts/*.yaml` 与**代码里的手抄值**
@@ -91,7 +91,7 @@ CODE_EXCLUDE_PREFIXES = (
     "tools/__pycache__", "tests/__pycache__", "toolchain/__pycache__",
 )
 # 组件补丁树只扫 `*.patch`（README/changelog/series 不是代码；与 `components/`
-# 同一口径）。`toolchain/` 下的组件树随 `m23-toolchain-001` 从 `components/` 迁入。
+# 同一口径）。`toolchain/` 下的组件树随 从 `components/` 迁入。
 COMPONENT_TREE_PREFIXES = (
     "components/",
     "toolchain/llvm-project/",
@@ -105,9 +105,7 @@ SELF_REL = "tools/infra/check_contract_spec_facts.py"
 CODE_EXEMPTIONS = (
     {
         "path": "sim/gem5/patches/src/arch/dadao/exec/b6.cc.patch",
-        "issue": "ISS-m20-048",
-        "task": "m20-gem5-009",
-        "reason": "写者独占：m20-gem5-009 正把 cfxReserved 改为从生成表派生",
+        "issue": "ISS-m20-048",    # 写者独占：cfxReserved 改为从生成表派生
     },
 )
 
@@ -187,7 +185,7 @@ def _current_body(text: str) -> str:
     """去掉 spec/契约的附录/变更记录：只保留现行正文。"""
     lines = text.splitlines()
     for i, line in enumerate(lines):
-        if re.match(r"^##\s*(附录|§7\b|§7[.、 ]|变更记录)", line):
+        if re.match(r"^##\s*(附录|§7\b|§7[.、]|变更记录)", line):
             return "\n".join(lines[:i])
     return text
 

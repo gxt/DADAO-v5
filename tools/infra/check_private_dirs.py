@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""L1 gate: stale task-private directories under `.work/private/<任务号>/`
-(m20-infra-005).
+"""L1 gate: stale task-private directories under `.work/private/<任务号>/`.
 
 用户 2026-11-28 裁定：私有目录清理门控**只报警、不自动删**（module 级、L1）。
 
@@ -271,7 +270,7 @@ def _write_task(repo: Path, tid: str, status: str) -> None:
         f"# {tid}\n\n**状态**：{status}\n", encoding="utf-8")
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     print("check-private-dirs --self-test（基线 PASS + 各分支注入可达 FAIL）")
     print("=" * 72)

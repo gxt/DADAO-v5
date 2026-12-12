@@ -1,5 +1,5 @@
 /*
- * vasticache.lds — `tools/chipyard/icache/vasticache.S` 的链接布局（`m16-chipyard-010`）。
+ * vasticache.lds — `tools/chipyard/icache/vasticache.S` 的链接布局。
  *
  * 两套地址：
  *   * 探针自身、结果缓冲与栈在 hmon mode-SRAM（`0x0fff_0000_2000` 起，

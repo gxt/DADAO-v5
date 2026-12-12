@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_interface_alignment.py — 跨模块接口对齐核对脚本（INTEG-003t）。
+"""check_interface_alignment.py — 跨模块接口对齐核对脚本。
 
 机械核对4类接口的一致性：
   1. LLVM MC ELF emitter 字段 ↔ ADR-0003/contract-elf.md 期望值
@@ -320,7 +320,7 @@ def check_adr_alignment():
                    "QEMU patch 未找到 %s 机器名定义" % machine)
 
     # --- RAM/ROM geometry = contracts/machine.yaml（几何唯一真源） ---
-    # 期望值来自机型契约 `contracts/machine.yaml`（m15-infra-001：QEMU 回填的
+    # 期望值来自机型契约 `contracts/machine.yaml`（QEMU 回填的
     # `qemu_*` 字段已从测试侧 profile 移出，profile 不再提供 QEMU 常量）。
     # Macro prefix per profile: `tiny` uses its dedicated DADAO_TINY_* macros;
     # `vast` uses the canonical DADAO_* names.
@@ -398,7 +398,7 @@ def check_adr_alignment():
 
     # --- RAM hw registration in hw/dadao (init_ram + add_subregion) ---
     # Source: ADR-0004 R3 / ADR-0020 D15: machine maps the single RAM.
-    # QEMU-079t makes the geometry profile-driven: the size/base may come from
+    # makes the geometry profile-driven: the size/base may come from
     # the runtime profile (p->ram_size / prof->ram_size, p->ram_base) instead
     # of the canonical macros, so both forms are accepted.
     if re.search(r'memory_region_init_ram\(\s*ram\b[^;]*?'
@@ -481,8 +481,8 @@ def check_adr_alignment():
     # --- exit port device removed (C1 step2; ADR-0020 D8) ---
     # Source: ADR-0020 D8/D15 + spec/Kaiwu . The legacy exit-port MMIO
     # device is deleted in step2; the halt protocol is semihosting SYS_EXIT.
-    # QEMU-053t therefore asserts the constants/device are GONE (was: the
-    # retained QEMU-046t device constant).
+    # therefore asserts the constants/device are GONE (was: the
+    # retained device constant).
     if 'DADAO_EXIT_PORT_BASE' in patch_content or 'DADAO_EXIT_PORT_SIZE' in patch_content \
        or 'dadao-exit-port' in patch_content:
         record(cat, "exit port device removed", "FAIL",
@@ -858,7 +858,7 @@ def check_opcodes_cross():
 
 def main():
     print("=" * 72)
-    print("INTEG-003t: 跨模块接口对齐核对")
+    print("跨模块接口对齐核对")
     print("=" * 72)
     print()
 

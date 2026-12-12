@@ -1,9 +1,9 @@
 # QEMU Semantic Test Harness（`tools/testcases/lib/`）
 
-> `TESTCASES-072t`（2026-10-27）：本 harness 由薄 wrapper 区迁入 `tools/testcases/lib/`。
-> `TESTCASES-076t`（P6）：旧薄 wrapper 已删除 —— 现行入口只有本目录。
+> （2026-10-27）：本 harness 由薄 wrapper 区迁入 `tools/testcases/lib/`。
+> （P6）：旧薄 wrapper 已删除 —— 现行入口只有本目录。
 
-> **YAML 载体已全退役（`m13-testcases-043`，2026-11-14）**：`tests/inst/**/*.yaml` 已删除
+> **YAML 载体已全退役（2026-11-14）**：`tests/inst/**/*.yaml` 已删除
 > ⇒ 本 harness 的「YAML 向量 → QEMU」入口**现场已无用例语料**。现行 inst 执行覆盖 =
 > `tests/ee-tiny/run_inst_tiny.py`（`.S` 载体，链例比结果字节流、故障例比 monitor
 > 退出码；L2 `check-inst-asm`）。**运行器已删除（`ISS-m20-059`）**：
@@ -12,7 +12,7 @@
 > `tests/shared/signature.py` 的 `fault_name()`。本目录只剩 `build_test_binary.py`
 > （二进制布局的唯一真源，仍被门控消费）与 spec 精确算术原语。
 
-> **`fp_spec_*.py` 的定位（`m13-testcases-046`，2026-11-15）**：三探针退役（044）后，
+> **`fp_spec_*.py` 的定位（2026-11-15）**：三探针退役（044）后，
 > 原 `tools/testcases/oracle_{fma,minmax,rnd}.py` 迁入本目录并改名 —— 它们已不是
 > 「测试 oracle」，而是 **spec 精确算术原语**（`spec/SimRISC-07`），**不是测试判据**；
 > 测试判据一律是 `.S` 内联期望。消费者 = `sim/tools/gem5/b7_ref.py`（B7 差分参考模型，
@@ -187,7 +187,7 @@ The harness consumes the following fields from vector YAML:
 - `expected_state.rd/rb/ra`: Expected register values for comparison
 - `expected_fault`: Expected fault code (ILLI/UNDI/MALIGN/etc.)
 - `expected_pc`: Branch/jump/call target PC (consumed by poison patterns in
-  QEMU-017t/018t); for `ret`, the return target, where the harness places its
+  the qemu poison patterns); for `ret`, the return target, where the harness places its
   landing pad (see "PC-affecting cases")
 - `encoding.reserved: true`: Reserved encoding case (skip identity validation)
 - `status`: `active`/`deferred` (deferred cases skipped in batch mode)

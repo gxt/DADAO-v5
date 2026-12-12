@@ -133,7 +133,7 @@ COL_SUB = re.compile(r"^xxx-(\d{3})$")
 
 OPC_PTR = re.compile(r"^OPC-(.+)$")
 
-# QFC 主表区段标题（SPEC-133t：标题已带章节号 `N. `，故作前导号容忍）
+# QFC 主表区段标题（标题已带章节号 `N. `，故作前导号容忍）
 _QFC_HEAD_RE = re.compile(r"^##\s+(?:\d+(?:\.\d+)*[\.、]?\s+)?SimRISC QFC")
 
 

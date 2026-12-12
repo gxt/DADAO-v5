@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_fma — `ftfma`/`fofma` independent verdict (m21-chipyard-002).
+"""check_fma — `ftfma`/`fofma` independent verdict.
 
 Observed on the Kaiwu-Tiny Verilator harness:
   A. the two probe images (`gen_fma_probe.py`): 72 operand/mode vectors each,
@@ -181,7 +181,7 @@ def atomicity(tally, path=None):
     """
     text = rtl_text(path or RTL_PATCH)
     keep, tally.verbose = tally.verbose, True
-    # m19-chipyard-013: the FMA reads its third rf source in `sFmaSrc`, so the
+    # the FMA reads its third rf source in `sFmaSrc`, so the
     # pipeline starts there (one cycle after EXEC); the state itself must stay
     # atomic, i.e. it never samples the interrupt interface.
     i = text.find("is(sFmaSrc) {")

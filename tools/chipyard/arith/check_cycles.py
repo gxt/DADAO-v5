@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""check_cycles — per-instruction cycle cost for the FP add/mul/FMA families
-(m21-chipyard-003).
+"""check_cycles — per-instruction cycle cost for the FP add/mul/FMA families.
 
 Two independent measurements of the same images:
 
@@ -45,7 +44,7 @@ MUL_LATENCY = 6          # WumingMulRecFN.Latency
 FMA_LATENCY = 9          # WumingMulAddRecFN.Latency (rounding split in three)
 ADD_COST = ADD_LATENCY + 1
 MUL_COST = MUL_LATENCY + 1
-FMA_COST = FMA_LATENCY + 2  # EXEC + sFmaSrc + the pipeline (m19-chipyard-013)
+FMA_COST = FMA_LATENCY + 2  # EXEC + sFmaSrc + the pipeline
 
 SETUP = [
     "\tset.rd\trd6, 0x0123456789ABCDEF",
@@ -90,7 +89,7 @@ DIV_KINDS = ("ftdiv", "fodiv")
 def emit(name, path):
     insn = IMAGES[name]
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-003"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps)"
                         % (name, REPS)], 0, body)
 
 

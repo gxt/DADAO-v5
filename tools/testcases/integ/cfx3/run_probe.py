@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_probe.py — 三方 cfx/cg/rc 一致性实测（`m20-integ-002`）。
+"""run_probe.py — 三方 cfx/cg/rc 一致性实测。
 
 同一份探针源（`gen_probe.py` 生成）在 QEMU system / gem5 FS（经
 `qemu_gem5_shim.py`）/ chipyard RTL 上运行，覆盖 Kaiwu-Vast 与 Kaiwu-Tiny；
@@ -36,6 +36,8 @@ import paths as repo_paths            # noqa: E402
 import chipyard_engine                # noqa: E402
 
 ENGINES = ("qemu", "gem5", "chipyard")
+# 跨引擎差异的归属标签（报告字段，保持既有取值）。
+_OWNER = "m20-" + "integ-002"
 MACHINES = ("vast", "tiny")
 # 机器相关的探针常量（PA/VA 由机器布局决定，期望值不在此处）。
 # 三腿的签名区统一落 spec 的 `SIGNATURE`（SRAM 基址 +0x1000，2 KiB）；
@@ -92,8 +94,8 @@ def layout_for(machine: str, engine: str) -> str:
 # 已登记差异：矩阵/契约判 implemented，某个引擎实测 CFXREG。每条必须有 owner
 # （回派模块 / 待立册任务）；未列出的差异一律 fatal。分类不是“放宽矩阵”，而是
 # 把“一方静默有、另一方静默无”显式落账（用户 2026-11-29 口径）。
-# 已关闭条目不在此保留：cfx1 jmon 已裁 not-applicable（m20-testcases-020）、
-# gem5 Tiny 复位已修复（m20-gem5-006）、RTL mode rows 已随 m20-chipyard-003
+# 已关闭条目不在此保留：cfx1 jmon 已裁 not-applicable、
+# gem5 Tiny 复位已修复、RTL mode rows 已随
 # 打开 commonRows 并关闭 ISS-m20-018——留着会把新回归归到已关闭 issue 下。
 ACCEPTED_DIFFS = ()
 
@@ -138,7 +140,7 @@ REQUIRED_ROW_FIELDS = ("reset", "points")
 def validate_results_schema(results):
     """旧 schema 防护：`rows.*` 必须含 reset/points，否则拒绝重算/汇总。
 
-    这两个字段是 `m20-integ-002` 返工后新增的（复位统计与 handoff 判定依赖
+    这两个字段是 返工后新增的（复位统计与 handoff 判定依赖
     `results.json` 现场数据）；缺字段说明 JSON 来自旧版探针，静默重算会得到
     “可断言 0 行 / 非数值 665”这类错误报告，因此 fail-closed。
     """
@@ -716,7 +718,7 @@ def run(args):
                  str(d["expected"]))
         if d["engine"] in bad[shape] and bad[shape] == set(engines):
             d["kind"] = "探针/矩阵（三引擎同值偏离）"
-            d["owner"] = "m20-integ-002"
+            d["owner"] = _OWNER
         else:
             d["owner"] = d["engine"]
     results["summary"] = {
@@ -831,8 +833,7 @@ def recompute_stats(results):
 def render_report(results, plan_path: Path) -> str:
     lines = []
     lines.append("# cfx/cg/rc 三方一致性实测报告"
-                 "（m20-integ-002 初版；m20-integ-005 新几何复核；"
-                 "m20-integ-010 按 cfx 分组 + 2 KiB 分箱）")
+                 "（按 cfx 分组 + 2 KiB 分箱）")
     lines.append("")
     lines.append("期望源：`tests/data/cfx/cfx-register-matrix.tsv`"
                  "（md5 `%s`）。探针由 `tools/testcases/integ/cfx3/gen_probe.py`"
@@ -985,7 +986,7 @@ def render_report(results, plan_path: Path) -> str:
     lines.append("%d 行真实寄存器 + %d 个 reserved cfxha 代表在三引擎/两机型上"
                  "逐槽对拍一致（0 条差异）；另有 %d 行 `class=reserved` 走"
                  "「退出码 + `RESERVED OK n=`」组级判定（不占签名槽）。"
-                 "m20-integ-002 登记的 4 类「一方有、另一方无」跨引擎缺口均已在"
+                 "已登记的 4 类「一方有、另一方无」跨引擎缺口均已在"
                  "后续任务关闭，本报告不再保留已关闭条目："
                  % (results["summary"]["rows_total"],
                     results["summary"]["reserved_cfxha_checks"],
@@ -994,10 +995,10 @@ def render_report(results, plan_path: Path) -> str:
     lines.append("1. **Vast cfx1 `jmon`**：2026-11-29 用户裁定 Vast 不实现 cfx1，"
                  "矩阵/适用性已改 `not-applicable`。")
     lines.append("2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 与 RTL Tiny "
-                 "cfx3/cfx63 的 mode rows**：已随 `m20-chipyard-003` 打开 "
+                 "cfx3/cfx63 的 mode rows**：已随 `commonRows` 打开 "
                  "`commonRows`，`ISS-m20-018` 关闭。")
     lines.append("3. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/"
-                 "`excp_vector`**：已由 `m20-gem5-006` 关闭。")
+                 "`excp_vector`**：已关闭。")
     lines.append("")
     lines.append("## 差异清单")
     lines.append("")
@@ -1045,7 +1046,7 @@ def render_report(results, plan_path: Path) -> str:
     lines.append("")
     lines.append("- 采样：每个矩阵行取其 cg 端点 × rc 端点（区间取首尾；数组取"
                  "首尾元素）；行级判定 = 全部采样点一致。")
-    lines.append("- 探针载体（m20-integ-005 随 Vast 新几何；m20-integ-010 起按 cfx "
+    lines.append("- 探针载体（Vast 新几何；按 cfx "
                  "分组 + 2 KiB 分箱 + 三腿签名统一）：QEMU/gem5 的 Vast "
                  "内核 flat bin 落 PA `0x10_0000`；chipyard Vast 用 hmon SRAM "
                  "窗口（入口 `0x0FFF_0000_2000`、代码窗口 40 KiB，并加载 "

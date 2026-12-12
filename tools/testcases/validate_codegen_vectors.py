@@ -25,7 +25,7 @@ Checks performed (all fail-closed, exit non-zero on any failure):
 The oracle in this file is a structural/consistency oracle; the full manual
 re-derivation of every value is recorded in the task completion area.  A green
 validator is necessary but not sufficient (the end-to-end execution is owned by
-``INTEG-012t``).
+).
 """
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ COVERAGE_VOCAB = {
     "call.direct-ret", "call.stack-args", "call.narrow-args", "call.ptr-bank",
     # pointer arithmetic
     "ptr.add-offset", "ptr.cmp", "ptr.diff-pos", "ptr.diff-neg",
-    # loop-carried pointer induction (LLVM-139t)
+    # loop-carried pointer induction
     "ptr.loop-bank",
 }
 

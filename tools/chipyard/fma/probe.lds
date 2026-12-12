@@ -1,5 +1,5 @@
 /*
- * probe.lds — the `tools/chipyard/{fma,mul}` probe layout (m21-chipyard-002).
+ * probe.lds — the `tools/chipyard/{fma,mul}` probe layout.
  *
  * Same loading contract as `tests/ee-tiny/tests_inst_tiny.lds` (one PT_LOAD,
  * entry = the fixed Kaiwu-Tiny application entry `0xffff_ff00_2000`), without

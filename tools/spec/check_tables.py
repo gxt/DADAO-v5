@@ -6,10 +6,10 @@
 `spec/SimRISC-00` 的四张子表文本**双向**比对（缺格 / 多格 / 内容不符 均 FAIL）。
 **禁**任何字面网格（同一病根教训：`validate_instrinfo --self-test`）。
 
-结构性映射（编码布局，非格内容；ISS-325 起含 OPC-RF；SPEC-164t 起含 OPC-MISC）：
+结构性映射（编码布局，非格内容；ISS-325 起含 OPC-RF；另含 OPC-MISC）：
   * `op 0x40` = `OPC-octa`（64 位）、`0x41` = `OPC-tetra`、`0x42` = `OPC-wyde`、`0x43` = `OPC-byte`
-  * `op 0x44` = `OPC-RF`（浮点寄存器运算子表；SPEC-159t/SPEC-161t 的新增格在此）
-  * `op 0x47` = `OPC-MISC`（`fence`/`swym`/`lr`/`sc`/`ct*`；SPEC-164t 由 `0111-0111` 迁来）
+  * `op 0x44` = `OPC-RF`（浮点寄存器运算子表；的新增格在此）
+  * `op 0x47` = `OPC-MISC`（`fence`/`swym`/`lr`/`sc`/`ct*`；由 `0111-0111` 迁来）
   * `ha` 6 位：行 = `ha[5:3]`（表 `AAA-xxx`），列 = `ha[2:0]`（表 `xxx-BBB`）
 因此表内格位总数 / 非空格数 / 记录数一律**现场统计并打印**，不写死。
 
@@ -171,7 +171,7 @@ def _replace_cell(spec_text: str, old: str, new: str) -> str:
     return spec_text.replace(old, new, 1)
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-152t-rework"
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="check_tables-", dir=tmp_root))

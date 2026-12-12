@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-008t Control Flow + RB instructions.
+"""Min ROM probe for Control Flow + RB instructions.
 
 Architecture: test code runs from ROM (same as 005t/006t probe pattern).
 Kernel binary provides test data (loaded at RAM base).
@@ -29,9 +29,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -270,7 +270,7 @@ def swym():
 
 def illi_poison():
     """fence cfx0, hb=1 (op=0x79, immu18=0x1000) — ILLI poison after fence
-    became an implemented instruction (SPEC-164t)."""
+    became an implemented instruction ."""
     return encode_oiii(0x79, 0x00, 0x1000)
 
 def trap_sys_exit():
@@ -814,7 +814,7 @@ TESTS = [
     # T38: Deep call chain → RASOF (64 calls fill all 63 ra slots, 64th overflows)
     # Each call_i pushes ret(i+1) and jumps to the next call.
     # After 63 calls, ra1-ra63 are all valid. The 64th call checks ra1,
-    # finds it valid → RASOF ( case 3,).
+    # finds it valid → RASOF ( case 3).
     # Uses RegRAS shift-down (F1 fix) to propagate entries to ra1.
     ("T38 deep call → RASOF",
      [call_iiii(1)] * 64 +      # 64 chained calls (64th triggers RASOF)
@@ -870,7 +870,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-008t Min ROM Probe (Control Flow + RB instructions)")
+    print("Min ROM Probe (Control Flow + RB instructions)")
     print("=" * 70)
 
     print("-" * 70)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the m19-chipyard-043 entry-window bench.
+# Build the entry-window bench.
 #
 #   bash tools/chipyard/gewu_entry/build.sh BUILDDIR SRC
 #

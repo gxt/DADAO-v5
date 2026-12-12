@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-005t RD integer semantics (v4).
+"""Min ROM probe for RD integer semantics (v4).
 
-Changes from v3 (SPEC-066t):
+Changes from v3:
 - Comparison mechanism changed from div-by-zero to br.ne (div-by-zero now
   produces defined values, not ILLI).
 - N2 tests: INT_MIN/-1 now expects defined value (not ILLI).
@@ -79,10 +79,10 @@ def rem_uo(rdhb, rdhc, rdhd): return encode_orrr(0x40, 0x3A, rdhb, rdhc, rdhd)
 def rem_so(rdhb, rdhc, rdhd): return encode_orrr(0x40, 0x3B, rdhb, rdhc, rdhd)
 def cmp_uo(rdhb, rdhc, rdhd): return encode_orrr(0x40, 0x2A, rdhb, rdhc, rdhd)
 
-# SPEC-069t: ext.ub/ext.sb deleted (narrow ext removed)
-# shr.ub encoding (post-SPEC-069t): op=0x43, ha=0x12 (orrr), ha=0x1A (orri)
+# ext.ub/ext.sb deleted (narrow ext removed)
+# shr.ub encoding: op=0x43, ha=0x12 (orrr), ha=0x1A (orri)
 def shr_ub_orri(rdhb, rdhc, immu6): return encode_orri(0x43, 0x1A, rdhb, rdhc, immu6)
-# SPEC-069t: value semantics test helpers
+# value semantics test helpers
 def shl_t_orri(rdhb, rdhc, immu6): return encode_orri(0x41, 0x18, rdhb, rdhc, immu6)
 def shr_ut_orri(rdhb, rdhc, immu6): return encode_orri(0x41, 0x1A, rdhb, rdhc, immu6)
 def cmp_st_orrr(rdhb, rdhc, rdhd): return encode_orrr(0x41, 0x2B, rdhb, rdhc, rdhd)
@@ -201,7 +201,7 @@ TESTS = [
      [set_zw(10, 0), set_zw(11, 7), div_uo(5, 10, 11)],
      "div.uo 0/7 != 0"),
 
-    # ── N2: INT_MIN ÷ -1 → defined value (SPEC-066t) ──
+    # ── N2: INT_MIN ÷ -1 → defined value ──
     ("N2 div.so INT64_MIN/-1 → INT64_MIN (defined value)",
      [encode_rwii(0x4C, 2, 3, 0x8000),  # set.zw rd2, wp3, 0x8000 → INT64_MIN
       add_si(3, -1),                      # rd3 = -1
@@ -238,7 +238,7 @@ TESTS = [
      [set_zw(2, 0xFFF2), add_si(2, -14), set_zw(3, 3), div_so(1, 2, 3)],
      "Legal div.so crashed"),
 
-    # ── B2: SPEC-069t — ext.ub/ext.sb deleted, narrow ext tests removed ──
+    # ── B2: — ext.ub/ext.sb deleted, narrow ext tests removed ──
 
     # ── B3: Fixed-width sign/zero extension (exact values) ──
     ("B3 add.sb 0x40+0x40 == -128 (exact)",
@@ -250,7 +250,7 @@ TESTS = [
      "mul.sb 10*-2 != -20"),
 
     # ── B4: ext high-bit fill (exact values) ──
-    # SPEC-069t: ext.ub/ext.sb deleted; ext.so test retained
+    # ext.ub/ext.sb deleted; ext.so test retained
 
     ("B4 ext.so orri pos=2 == -1 (exact)",
      [set_zw(2, 0x000F), ext_so_orri(1, 2, 2)],
@@ -264,7 +264,7 @@ TESTS = [
      [set_zw(2, 0x00F0), shr_uo_orri(1, 2, 4)],
      "shr.uo 0xF0>>4 != 0x0F"),
 
-    # ── div by zero → defined value (SPEC-066t) ──
+    # ── div by zero → defined value ──
     ("div.uo /0 (constant) → -1 (defined value)",
      [set_zw(2, 7), set_zw(3, 0), div_uo(1, 2, 3)],
      "div by zero result != -1"),
@@ -273,7 +273,7 @@ TESTS = [
      [set_zw(2, 7), set_zw(3, 0), add_si(3, 0), div_uo(1, 2, 3)],
      "div by zero (computed) result != -1"),
 
-    # ── SPEC-069t: value semantics — high bits must be written (not preserved) ──
+    # ── value semantics — high bits must be written (not preserved) ──
     # 3-tuple format: _append_comparison appends the _exact_cmp sequence.
     # Pre-set destination register with non-zero high bits (0xDEADBEEF00000000).
     # NEW semantics: high bits zeroed → result matches expected → UNDI(249).
@@ -382,8 +382,8 @@ def _append_comparison(insns, name):
         pass
     elif "legal div.so" in name:
         pass
-    # SPEC-069t: ext.ub orrr/orri ILLI tests deleted
-    # SPEC-069t: V1/V2/V3 value semantics tests — use _exact_cmp (3-tuple)
+    # ext.ub orrr/orri ILLI tests deleted
+    # V1/V2/V3 value semantics tests — use _exact_cmp (3-tuple)
     elif "V1 shl.ut" in name:
         # shl.ut(0xFF, 4) = 0xFF0, high bits zeroed
         _exact_cmp(insns, 1, 6, 0xFF0)
@@ -403,7 +403,7 @@ def main():
         print(f"ERROR: {QEMU} not found. Run 'make build-qemu' first.")
         return 1
     print("=" * 70)
-    print("QEMU-005t Min ROM Probe (v4: br.ne-based, SPEC-066t)")
+    print("Min ROM Probe (v4: br.ne-based)")
     print("=" * 70)
     print(f"  Exit codes: ILLI={ILLI_EXIT}, UNDI={UNDI_EXIT}, CRASH={CRASH_EXIT}")
     print(f"  Comparison: cmp.uo + br.ne → UNDI=match(249), ILLI=mismatch(248)")

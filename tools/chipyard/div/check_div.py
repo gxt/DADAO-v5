@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_div — div/rem 迭代实现的独立判据（`m21-chipyard-001`）。
+"""check_div — div/rem 迭代实现的独立判据。
 
 观测对象：Kaiwu-Tiny Verilator harness 上运行的两组镜像
   1. `gen_div_probe.py` 生成的 16 个类（4 宽度 × {u,s} × {div,rem}），每类 48 个

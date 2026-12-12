@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""check_inst_sig.py — `tests/inst` 签名区「槽 → 期望值」**生成器**（`m17-testcases-001`）。
+"""check_inst_sig.py — `tests/inst` 签名区「槽 → 期望值」**生成器**。
 
-**执行判据已并入 L2 `check-idl`**（`m17-testcases-003`）：每方签名槽流对入库
+* *执行判据已并入 L2 `check-idl`**：每方签名槽流对入库
 `tests/data/inst-signature/expected.tsv` 逐槽比对并互比；本脚本不再作为门控成员。
 
 职责

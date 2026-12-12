@@ -13,7 +13,7 @@
 #   .work/build/qemu/qemu-system-dadao
 #   .work/source/gem5/build/DADAO/gem5.opt
 #   .longrace/build/linux/vmlinux              （suite 节点腿 --reuse-kernel 的内核）
-#   .dadao/tests/linux-suite/image/            （Linux 套件引导镜像；049 落点，m20-infra-057）
+#   .dadao/tests/linux-suite/image/ （Linux 套件引导镜像；049 落点）
 #   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
 # .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
@@ -83,7 +83,7 @@ FILES=(
   # Linux suite boot image: the 049 delivery landing (`.dadao/tests/linux-suite`),
   # not the retired `.longrace/build/linux-suite` copy.  `run_suite.py` boots
   # this archive (`suite_paths.boot_image()`); md5 is verified like every FILES
-  # entry (m20-infra-057).
+  # entry.
   ".dadao/tests/linux-suite/image/initramfs.cpio"
   ".dadao/tests/linux-suite/image/manifest.json"
   ".longrace/build/busybox/busybox"
@@ -191,7 +191,7 @@ sync_one() {
             [ -n "$a" ] && [ "$a" != "$b" ] && { echo "  verify FAIL: $dst"; ok=0; }
         done
         [ "$ok" = "1" ] && echo "  verify: OK" || fail=1
-        # 运行时库判据（m20-infra-020）：仿真器内嵌的是**构建机**的绝对 RPATH，
+        # 运行时库判据：仿真器内嵌的是**构建机**的绝对 RPATH，
         # 节点上必须用本机 env 目录的 LD_LIBRARY_PATH 才能解析。ldd 仍报
         # `not found` ⇒ chipyard 在 guest 跑起来前就以 rc=127 退出，arch 驱动读
         # 到空签名流（`stream truncated: got 0 slots`）。md5 相同不等于能跑。

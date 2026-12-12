@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared Vast L3 probe prelude (TESTCASES-093t) — one implementation for
+"""Shared Vast L3 probe prelude — one implementation for
 the 13 `ARCH_CFX_PROBES` and `min_rom_probe_046t`.
 
 Loading model (task book, spec/Kaiwu + DADAO-12):
@@ -94,7 +94,7 @@ PMEM_STAGE = PMEM_BASE + 0x1000
 DEFAULT_QEMU = str(_paths.host_toolchain_bin() / "qemu-system-dadao")
 QEMU = DEFAULT_QEMU
 # Probe scratch root: the persistent, git-ignored test-artifact tree
-# (INFRA-146t).  Never under /tmp: an L1 gate flags non-active /tmp/opencode
+# . Never under /tmp: an L1 gate flags non-active /tmp/opencode
 # directories older than 2 h, while this root is only refreshed by L2/L3.
 TMP_ROOT = str(_paths.test_artifacts_dir() / "arch" / "probes")
 try:
@@ -490,10 +490,10 @@ def run(rom, workdir=None, qemu=None, timeout=TIMEOUT, dump=True,
     they report through the semihosting exit code only, and the per-TB dump
     would cost gigabytes while a timing case polls the virtual clock.  There
     is no instruction-clock override: timing cases must stay model-neutral
-    and comparable on gem5 (TESTCASES-102t).
+    and comparable on gem5.
 
     ``console_out`` routes the semihosting console (SYS_WRITEC / SYS_WRITE)
-    to a file and returns its bytes as a third item (签名流; m16-testcases-002).
+    to a file and returns its bytes as a third item (签名流;).
     The capture primitive is `tests/shared/signature.py` — the probes
     do not carry a second stream reader.
     """

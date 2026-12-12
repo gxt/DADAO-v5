@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""spec 纯净度门控（SPEC-165t）：`spec/*.md`（含索引 README.md）只允许规范内容。
+"""spec 纯净度门控：`spec/*.md`（含索引 README.md）只允许规范内容。
 
 为什么
 ------
@@ -103,7 +103,7 @@ def run(root: Path | None = None, verbose: bool = True) -> int:
     return 0
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """≥3 类注入：每类须 FAIL，基线须 PASS；全部在临时树内，不碰真实 spec/。"""
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-165t"
     tmp_root.mkdir(parents=True, exist_ok=True)

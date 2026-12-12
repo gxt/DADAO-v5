@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_tests_index.py — `tests/*.yaml` 根级索引门控（TESTCASES-071t，L1）。
+"""check_tests_index.py — `tests/*.yaml` 根级索引门控（L1）。
 
 规范来源：`docs/Process-09-测试组织规范.md` （四 scope 目录）与 （根级 case 清单）。
 本门控只做**静态**校验，不跑被测语义（L1）。
@@ -9,12 +9,12 @@
      `tests/<scope>/` 目录必须存在；`tests/` 根下**任何** `*.yaml` 的 stem
      必须是合法 scope（禁止 `tests/index/`、`tests/manifest/` 之类旁路）。
   2. 顶层必须是 list（空文件视作空列表，`[]` 亦合法）。
-  3. 字段按 scope 拆（`m20-testcases-057`）：inst/arch 必填 `id/file/profiles/
+  3. 字段按 scope 拆：inst/arch 必填 `id/file/profiles/
      level/requires`（`kind` 可选，arch 必填 asm|driver）；unit/tset 必填
      `id/file/platforms/level/requires`。`platforms` 只对 unit/tset 生效、
      `profiles` 只对 inst/arch 生效；`machine` 已移除（arch 的「固定 Vast」由
      `profiles: [vast]` 表达）。arch 另有可选 `smoke_platforms`
-     （`m20-testcases-056`：qemu|gem5|chipyard 的非空无重复子集；`level: smoke`
+     （qemu|gem5|chipyard 的非空无重复子集；`level: smoke`
      必填且须含 `qemu`，`level: full` 登记 gem5/chipyard 代表例时填、不得含
      `qemu`）。`kind: asm` 的 `file` 须是 .s/.S，`kind: driver`
      的 `file` 是驱动（存在即可，不限定后缀）。非 arch scope 的 `file` 同样只
@@ -22,9 +22,9 @@
   4. `id` 形如 `<scope>-<name>[-<name>...]-<nnn>`（三段以上），且前缀 scope
      必须等于所在索引的 scope。
   5. `file` 是 `tests/` 下的相对路径、位于 `<scope>/` 下、且实际存在（且为文件）。
-     `m23-toolchain-001` 起允许**第二棵测试树**：同一相对路径在
+     起允许**第二棵测试树**：同一相对路径在
      `toolchain/tests/` 下解析也算命中（工具链层测试随该任务迁出 `tests/`）；
-     `m23-sim-001` 起再允许 **`sim/tests/`**（仿真器层单元测试迁出）。
+     起再允许 **`sim/tests/`**（仿真器层单元测试迁出）。
      三棵树同时命中 ⇒ FAIL（歧义：注册项必须唯一落点）；都不命中 ⇒ FAIL。
      各棵树对同一 `<scope>/` 路径的**内容归属**由文件系统决定，门控打印实际
      落点计数，不做目录通配豁免。
@@ -42,11 +42,11 @@
  10. **每 id 用例数 ≤ 127**（M13-TESTCASES-042；用户 2026-11-14 裁定「每条指令的
      测试用例不要超过 127 个，换言之一个汇编文件」）：按 id 汇总**全部载体**的用例数
      （`tests/inst/**/*.S` 检查点，复用 L2 `run_asm_suite.scan_source` 同一真源；
-     YAML 载体已随 `m13-testcases-043` 全退役）。超限报 `id / 实际 / 上限` 并 FAIL；
+     YAML 载体已全退役）。超限报 `id / 实际 / 上限` 并 FAIL；
      计数现场统计、不写死。
- 11. **`.yaml` 载体不得残留**（`m13-testcases-043`：YAML 全退役）：`tests/inst/` 下出现
+ 11. **`.yaml` 载体不得残留**（YAML 全退役）：`tests/inst/` 下出现
      任何 `*.yaml` ⇒ FAIL（载体模型只有 `.S` + 手工 C/LL 探针）。
- 12. **非 id 载体显式登记**（`m13-testcases-043`）：`tests/inst/00-isa-design/undi_reserved.S`
+ 12. **非 id 载体显式登记**：`tests/inst/00-isa-design/undi_reserved.S`
      这类「文件 stem 不是 opcode id」的载体必须在 `NON_ID_CARRIERS` **逐文件**登记，
      且必须被 `tests/inst.yaml` 索引；同一目录里出现未登记的 `.S` ⇒ FAIL
      （不做「某目录任意放行」的目录级豁免）。
@@ -73,14 +73,14 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS_REL = "tests"
-# 测试资产的三棵树（`m23-toolchain-001` / `m23-sim-001`）：顶层 `tests/` +
+# 测试资产的三棵树：顶层 `tests/` +
 # 工具链层 `toolchain/tests/` + 仿真器层 `sim/tests/`。索引条目的 `file` 是
 # **相对该 scope 的**路径，依次在三棵树解析；多棵同时命中 = 歧义 ⇒ FAIL。
 TEST_TREE_BASES = ("tests", "toolchain/tests", "sim/tests")
 SCOPES = ("inst", "arch", "unit", "tset")
 # Process-09：unit/tset 仍用 `platforms`；inst/arch 改用 per-case `profiles`
-# （`m20-testcases-057`，语义真源 = `contracts/exec-envs.yaml`，只读）。
-# unit 的 system = gem5 Tiny FS 承载（`m16-testcases-008`）：hmon 用例依赖 gem5
+# （语义真源 = `contracts/exec-envs.yaml`，只读）。
+# unit 的 system = gem5 Tiny FS 承载：hmon 用例依赖 gem5
 # 构建，只做静态登记（file 存在/字段合法），`level: full` 不进 L2 `check-unit`。
 SCOPE_PLATFORMS = {
     "unit": ("host", "toolchain", "system"),
@@ -103,7 +103,7 @@ ALLOWED_FIELDS = {
 LEVELS = ("smoke", "full")
 KINDS = ("asm", "driver")
 PROFILES = ("tiny", "vast", "user")
-# arch smoke 的承载代表集（`m20-testcases-056`，用户 2026-11-22 选 A）：
+# arch smoke 的承载代表集（用户 2026-11-22 选 A）：
 # QEMU 段由 `level: smoke` 派生；gem5/chipyard 段由 Makefile 按本字段派生。
 SMOKE_PLATFORMS = ("qemu", "gem5", "chipyard")
 # arch 只测 Kaiwu-Vast：其唯一合法 profiles 集（引擎/模式由 exec-envs.yaml 决定）。
@@ -112,14 +112,14 @@ ASM_SUFFIXES = (".s", ".S")
 ID_RE = re.compile(r"^(?P<scope>[a-z]+)-(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<num>\d{3})$")
 
 # ---------------------------------------------------------------------------
-# 机器几何地址扫描 + profile↔lds 交叉核对（TESTCASES-091t）
+# 机器几何地址扫描 + profile↔lds 交叉核对
 # ---------------------------------------------------------------------------
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import machine_profile  # noqa: E402
 
 # `.S` 载体检查点计数复用 L2 `check-inst-asm` / `validate_vectors` 的同一真源
 # （`scan_source`），避免门控与执行侧各认一套语法（M13-TESTCASES-042）。
-sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))   # m15-testcases-011
+sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))
 import run_inst_tiny as run_asm_suite  # noqa: E402
 
 SCAN_ROOTS = ("tests", "tools/testcases")
@@ -144,7 +144,7 @@ ALLOWED = {
         "0xFFFF00000000": "negative target: legacy RAM removed => UNMAPPED",
     },
     # tests/ee-user 的 qemu-user 驱动属 qemu-user/gem5 SE，非 Kaiwu FS profile
-    # （任务书 §范围；m15-testcases-012 起集中到 `tests/ee-user/`）。
+    # （任务书 §范围；起集中到 `tests/ee-user/`）。
     "tests/ee-user/run_llvm_ts_user.py": {
         "0xFC0000000000": "qemu-user scripted VA base; out of Kaiwu scope",
     },
@@ -292,7 +292,7 @@ def check_profile_lds(root: Path):
             errors.append(f"LDS: {rel} ENTRY must be _start")
         mheap = re.search(r"__heap_end\s*=\s*(0x[0-9a-fA-F_]+)\s*;", text)
         if name == "tiny":
-            # Plan B (m19-testcases-018, user 2026-12-04): heap capped at the
+            # Plan B (user 2026-12-04): heap capped at the
             # 4 KiB guard hole below the 24 KiB stack; one canary word at
             # STACK_BASE (STACK_BASE-8 is inside the unmapped guard hole).
             # Both are registered in runtime.yaml.
@@ -301,7 +301,7 @@ def check_profile_lds(root: Path):
             guard_size = layout.get("guard_size")
             if not stack_size or not guard_size:
                 errors.append("LDS: tiny runtime.yaml must register stack_size "
-                              "and guard_size (m19-testcases-018)")
+                              "and guard_size")
             else:
                 stack_base = prof.sp - stack_size
                 expected_heap = stack_base - guard_size
@@ -397,7 +397,7 @@ def check_profile_lds(root: Path):
 #     其覆盖由各自门控承担，不在此处按后缀断言。
 CARRIER_SUFFIXES = {"inst": (".S",)}
 
-# 非 opcode 身份的载体（`m13-testcases-043`）：文件名不是 id，不能当 id 载体断言，
+# 非 opcode 身份的载体：文件名不是 id，不能当 id 载体断言，
 # 但仍是索引必须覆盖的现场载体。**逐文件登记**（键 = `tests/` 下相对路径），
 # 不做「某目录下任意 `.S` 豁免」。
 NON_ID_CARRIERS = {
@@ -436,7 +436,7 @@ NON_ID_CARRIERS = {
     "inst/11-cfx/cfxtrap_deny_cfxperm.S":
         "cfxtrap 来源掩码拒绝（cfx2rc 置位 + trap 被拒 + 异常进入）⇒ CFXPERM；"
         "跨 cfx2rc/trap 与异常流程，无单一 opcode 身份，索引 id = inst-11-cfx-007",
-    # `m17-idl-020`：`11-cfx` 目录新增 2 个「跨 id」的非 id 载体 ⇒ 按「登记目录不得有
+    # `11-cfx` 目录新增 2 个「跨 id」的非 id 载体 ⇒ 按「登记目录不得有
     # 未登记的 `.S`」的目录完备性规则，同目录另 5 个 **id 载体**一并逐条登记；它们
     # 本身仍是 id 载体（stem = opcode id），登记只满足完备性、不放宽任何断言。
     "inst/11-cfx/cfx2rc_crrr_cfx.S":
@@ -543,7 +543,7 @@ def check_carrier_bijection(
 
 
 def check_no_yaml_carriers(root: Path) -> list[str]:
-    """`tests/inst/` 下不得再有 YAML 载体（`m13-testcases-043`：YAML 全退役）。
+    """`tests/inst/` 下不得再有 YAML 载体（YAML 全退役）。
 
     载体模型收敛为 `.S`（+ 手工 C/LL 探针）；残留的 `*.yaml` 会让「载体集」被两套
     语法解释（有的门控认、有的不认）⇒ 直接判红，由人决定是删还是登记。
@@ -554,7 +554,7 @@ def check_no_yaml_carriers(root: Path) -> list[str]:
     stray = sorted(p.relative_to(root).as_posix() for p in inst.rglob("*.yaml")
                    if p.is_file())
     return [f"YAML CARRIER RESIDUE: {rel}（tests/inst 下只允许 .S 载体；"
-            f"YAML 载体已于 m13-testcases-043 全退役）" for rel in stray]
+            f"YAML 载体已全退役）" for rel in stray]
 
 
 def check_non_id_carriers(
@@ -693,7 +693,7 @@ def _check_entry(
                     f"{where}: `platforms` 非法 {bad}（scope `{scope}` 允许 "
                     f"{list(SCOPE_PLATFORMS[scope])}）")
 
-    # `profiles`（inst/arch，`m20-testcases-057`）：取值 {tiny,vast,user}；
+    # `profiles`（inst/arch）：取值 {tiny,vast,user}；
     # `user` 隐含 `vast`，`tiny` 只能裸机/内核（不得与 `user` 组合）；
     # arch 固定 Vast（引擎/模式由 contracts/exec-envs.yaml 决定，不写用例上）。
     if "profiles" in required:
@@ -728,7 +728,7 @@ def _check_entry(
     if level not in LEVELS:
         errors.append(f"{where}: `level`=`{level!r}` 须为 {list(LEVELS)}")
 
-    # `smoke_platforms`（`m20-testcases-056`）：arch 专用（其它 scope 为未知
+    # `smoke_platforms`：arch 专用（其它 scope 为未知
     # 字段）；`level: smoke`（QEMU 代表集，由 level 派生）必填且含 qemu；
     # `level: full` 条目登记 gem5/chipyard 代表例时填，不得含 qemu（否则该登记
     # 对 QEMU 段是死字段）。
@@ -774,9 +774,9 @@ def _check_entry(
         if len(set(reqs)) != len(reqs):
             errors.append(f"{where}: `requires` 有重复: {reqs}")
 
-    # `kind`（`m16-testcases-006`）：arch 条目必填 asm|driver；`kind: asm` 的
+    # `kind`：arch 条目必填 asm|driver；`kind: asm` 的
     # `file` 是执行向量（.s/.S），`kind: driver` 的 `file` 是驱动（存在即可）。
-    # 其余 scope 只在字段出现时校验取值。`machine` 已随 `m20-testcases-057` 移除，
+    # 其余 scope 只在字段出现时校验取值。`machine` 已随 移除，
     # 残留即未知字段（由上面 unknown 检查报出）。
     kind = entry.get("kind", "asm")
     if "kind" in entry and kind not in KINDS:
@@ -1036,11 +1036,11 @@ def _run(root: Path, registry: dict[str, str] | None = None) -> tuple[int, str]:
     return rc, buf.getvalue()
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     print("check-tests-index --self-test（干净基线 PASS + 注入各自 FAIL）")
     print("=" * 72)
-    tmp_base = Path(tempfile.gettempdir()) / "opencode" / "TESTCASES-071t"
+    tmp_base = Path(tempfile.gettempdir()) / "opencode" / "check-tests-index-selftest"
     tmp_base.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="tests-index-", dir=tmp_base))
     ok = True

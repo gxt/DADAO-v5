@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""check_lit_gen.py — 生成 lit 用例的结构 + 编码校验（TESTCASES-037t）。
+"""check_lit_gen.py — 生成 lit 用例的结构 + 编码校验。
 
 **独立于生成器**：本脚本**不 import** `generate_lit_vectors`；它自行从
 `contracts/opcodes.yaml` 重新装载真源、重新分类（正例/反例）、重新解析
 `@@ @src <id> <enc>` 与 `@@ OBJ:` 行，并对生成物做：
 
-  1. **结构断言（成对/条数，）**：每个 `gen-<fmt>.s` 的 `@src` 集合必须
+  1. **结构断言（成对/条数）**：每个 `gen-<fmt>.s` 的 `@src` 集合必须
      等于 `opcodes.yaml` 中该 format 的正例记录集合（删任一用例/整文件 ⇒ FAIL）；
      正例文件内 `@src` 与 `OBJ` 条数必须相等且 >0；全部正例记录必须被覆盖。
   2. **正则命中自证**：逐文件打印 `@src`/`OBJ` 命中计数并断言 >0，
@@ -47,7 +47,7 @@ OBJ_RE = re.compile(
 # `scope: excluded` 但**汇编器实现**的记录（与 generate_lit_vectors.py 同一口径，
 # 但本文件按设计不 import 生成器）：判据是**机械**的——后端 `.td`（提交物补丁
 # `DADAOInstrInfo.td` / `DADAOInstrInfoFP.td`）里是否有该助记符的 def。曾经的
-# 手写名单（fence + 24 条 lr/sc）会随 `.td` 落地而过期（`clmul.o`，LLVM-122t）。
+# 手写名单（fence + 24 条 lr/sc）会随 `.td` 落地而过期（`clmul.o`）。
 TD_PATCHES = (
     os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
                  "Target", "DADAO", "DADAOInstrInfo.td.patch"),
@@ -163,7 +163,7 @@ def main():
     by_id, pos_by_fmt, positives, negatives = load_contract()
     ck = Checker()
 
-    print("== check_lit_gen (TESTCASES-037t) ==")
+    print("== check_lit_gen ==")
     print("opcodes.yaml: positives=%d negatives=%d formats=%d"
           % (len(positives), len(negatives), len(pos_by_fmt)))
     print("-" * 72)

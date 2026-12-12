@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_l3_report.py -- L3 报告**存在性 + 结构 + 覆盖 + 结果**门控
-（TESTCASES-083t，里程碑收尾专项）。
+（里程碑收尾专项）。
 
 判据（docs/Process-07 / docs/Process-09：只消费报告，**不内联跑
 长套件**）
@@ -18,7 +18,7 @@
    ``rc`` 为整数、``log`` 非空且**文件真实存在且非空**（防伪造全绿）。
 4. **覆盖**：至少覆盖 L3 成员表所列 scope 且 ``l3_run.DEFAULT_MEMBERS``
    （单一真源）的每个 ``scope:suite`` 都在 —— 缺 ⇒ FAIL。scope 集合按成员表
-   **现场派生**（``m15-testcases-008``：最后一个 ``inst`` 成员（clmul 探针）退役后
+   * *现场派生**（最后一个 ``inst`` 成员（clmul 探针）退役后
    只剩 arch/unit/tset），不另抄常量；历史报告里多出的行（如已退役的
    ``inst:fp-clmul``）不影响判定（只查「缺」，不查「多」）。
 5. **结果**：任一 ``rc != 0`` ⇒ FAIL；``run.log`` 的 ``[exit marker] rc=N`` 须与
@@ -69,7 +69,7 @@ def expected_members() -> list[tuple[str, str]]:
 def required_scopes() -> set[str]:
     """报告必须覆盖的 scope 集合 —— 按成员表**现场派生**（不另抄常量）。
 
-    成员退役/增删时本集合自动跟随（``m15-testcases-008``：clmul 探针退役后
+    成员退役/增删时本集合自动跟随（clmul 探针退役后
     成员表只剩 arch/unit/tset，``inst`` 不再是必需 scope）。
     """
     return {scope for scope, _suite in expected_members()}
@@ -360,7 +360,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                   GREEN_ROWS + [("inst", "fp-clmul", 0)], r13 / "logs")
     expect("legacy report with retired inst:fp-clmul => PASS", r13, True)
 
-    # m20-infra-018: the entrypoint field separates "which gate" from argv.
+    # the entrypoint field separates "which gate" from argv.
     r14 = base / "n"
     _write_report(r14 / "l3" / "20261027T000000Z", GREEN_ROWS, r14 / "logs",
                   command="/usr/bin/python3 tools/testcases/l3_run.py --root x",

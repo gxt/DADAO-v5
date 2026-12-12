@@ -1,4 +1,4 @@
-@@ moderows.S — M20 mode-row / shared-face RTL probe (m20-chipyard-003)
+@@ moderows.S — M20 mode-row / shared-face RTL probe
 @@
 @@ 目的：在 Kaiwu-Vast 与 Kaiwu-Tiny RTL 上实测 `DADAO-12 `– 的
 @@ 共有 mode 行（`cg0`–`cg2 rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12` 的

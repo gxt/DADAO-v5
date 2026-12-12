@@ -1,5 +1,5 @@
 /*
- * swym.lds — `tools/chipyard/swym/swym.S` 的链接布局（`m19-chipyard-003`）。
+ * swym.lds — `tools/chipyard/swym/swym.S` 的链接布局。
  *
  * 与 `tools/chipyard/excp/app.lds` 同一套 Kaiwu-Tiny 约定：ELF 只有一个
  * PT_LOAD 段，`e_entry` = 固定应用入口，BootROM/hmon 固件来自固定镜像。

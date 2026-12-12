@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min-ROM probe for m23-qemu-001: QEMU cfx_blk (cfxha 33) block device.
+"""Min-ROM probe for QEMU cfx_blk (cfxha 33) block device.
 
 Spec sources (expectations derived from the documents, never from the QEMU
 implementation):
@@ -64,7 +64,7 @@ def tiny_exit_seq(code):
             + _p.load_rd(9, code) + [_p.st_o(9, 16, 8)]
             + _p.load_rd(16, 0x18) + [_p.trap(3, SEMIHOST_TAG)])
 
-WORKDIR = "/tmp/opencode/m23-qemu-001/probe"
+WORKDIR = "/tmp/opencode/min-rom-probe-m23qemu001"
 DEFAULT_QEMU = os.path.join(_REPO, ".work/build/qemu/qemu-system-dadao")
 TIMEOUT = 30
 
@@ -738,7 +738,7 @@ def main():
         print("%s %s: %s" % ("[PASS]" if ok else "[FAIL]", item[0], msg))
         if not ok:
             bad += 1
-    print("m23-qemu-001 probe: %d/%d passed" %
+    print("probe: %d/%d passed" %
           (len(selected) - bad, len(selected)))
     return 0 if bad == 0 else 1
 

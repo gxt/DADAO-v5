@@ -5,7 +5,7 @@
 #   merge the component patch tree (components/<c>/patches or sim/<c>/patches)
 #     -> tools/infra/replay_source.sh <component>
 # so that ".work/source/<c> == master patch set" remains an invariant
-# (m20-infra-003, user ruling 2026-11-28).
+# (user ruling 2026-11-28).
 #
 # Steps per component (and per declared submodule patch set):
 #   1. git reset --hard <manifest base>

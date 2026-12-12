@@ -521,7 +521,7 @@ def main() -> int:
         # Kaiwu §3 and contract-see §3 are both normative statements of the
         # test-machine scope.  Compare each document on its own: a union would
         # hide one document lagging while the other covers the cfx (reviewer F1
-        # on m23-infra-002).
+        # on).
         problems = []
         labels = {"Kaiwu": "kaiwu", "contract-see": "contract"}
         for name in ("Kaiwu", "contract-see"):

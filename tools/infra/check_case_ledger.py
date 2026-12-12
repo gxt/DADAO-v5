@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_case_ledger.py — 用例/pattern 级「删除哨兵」（INFRA-102t；ISS-102+ISS-118 合并）。
+"""check_case_ledger.py — 用例/pattern 级「删除哨兵」（ISS-102+ISS-118 合并）。
 
 问题（两条 issue 的共同内核）
 ------------------------------
@@ -14,7 +14,7 @@
 ------------------------------------------
 本工具由**现场语料**（`tests/inst/<册>/*.S` 的用例行、`toolchain/tests/unit/llvm/lit/**/*.s`
 的 `@@ OBJ:` pattern）重新派生一份**逐条身份清单**（不含任何计数），与入库的
-`tests/case-ledger.tsv` 逐字节比对（YAML 载体已于 `m13-testcases-043` 全退役，
+`tests/case-ledger.tsv` 逐字节比对（YAML 载体已全退役，
 vector 侧改由 `.S` 用例行承担；用例行判定复用 `run_asm_suite.scan_source` 的同一组
 正则 —— 与 L2 `check-inst-asm` / `validate-vectors` 同源，不另认一套语法）：
   * 删任一 `.S` 用例行 / 任一 lit pattern ⇒ 清单少一行 ⇒ FAIL（定位到具体行）；
@@ -22,7 +22,7 @@ vector 侧改由 `.S` 用例行承担；用例行判定复用 `run_asm_suite.sca
 身份 = 内容（`.S` 用例行文本 / lit 的 mnemonic+word）+ 同内容出现序号；
 **不含行号**，故无关行插入/挪动不会产生噪声。
 
-整例宏化（m15-testcases-004）后，`.S` 的用例行 = **一行 `__PT_*` 宏调用**
+整例宏化后，`.S` 的用例行 = **一行 `__PT_*` 宏调用**
 （点号是该行第 1 个实参，如 `__PT_SC_LD 7, sc.b.ar, …`）⇒ 身份文本即这一整行，
 删掉任一调用行同样少一行 ⇒ 删除哨兵粒度不变（一条用例 = 一行）。
 
@@ -49,7 +49,7 @@ import yaml
 _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))   # m15-testcases-011
+sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))
 import run_inst_tiny as run_asm_suite  # noqa: E402  (用例行正则的单一真源)
 
 # 与 `run_asm_suite.scan_source` 同样的用例行判定（链例 + 各类故障宏）。
@@ -169,7 +169,7 @@ def run(repo: Path, ledger: Path) -> int:
     return 1
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="case-ledger-", dir=tmp_root))

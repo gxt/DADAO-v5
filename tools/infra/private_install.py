@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Install one component's artifacts into a task-private install root.
 
-Why (m20-infra-004, user ruling 2026-11-28): a module gate must read the
+Why (user ruling 2026-11-28): a module gate must read the
 binaries built from *that task's* source tree, not the shared install root.
 The consumer side is a single absolute path per tool (``$(HOST_TOOLCHAIN_BIN)/
 llvm-mc``), so the private root is a **full symlink mirror** of the shared root:
 entries the component does not own are ``ln -s`` back to the shared root (they
 are only read), the component's own artifacts are real files written here.
 
-Components (m20-infra-006):
+Components:
 
   * ``llvm`` / ``qemu`` — own installed binaries under
     ``cross-toolchain/bin``; the rest of the root is inherited by symlink.
@@ -31,7 +31,7 @@ Guards:
   * the target root is compared by resolved path with the shared root; writing
     the shared root is refused (rc=2) unless ``DADAO_SHARED_INSTALL_OWNER`` is a
     non-empty token (the caller's self-attestation "I am the only writer";
-    merge action only).  Same style as m20-infra-003's
+    merge action only). Same style as 's
     ``DADAO_SHARED_SOURCE_OWNER``.
   * ``--task-id`` is restricted to ``[A-Za-z0-9._-]+`` so it cannot escape
     ``<work_root>/private/``.
@@ -64,7 +64,7 @@ TOKEN_ENV = "DADAO_SHARED_INSTALL_OWNER"
 PRIVATE_ONLY = ("tests", "writers")  # never inherited from the shared root
 
 LIT_LAUNCHER = """#!/usr/bin/env python3
-# DADAO install-root lit launcher (INFRA-047t): the lit package is installed in ../share/lit
+# DADAO install-root lit launcher: the lit package is installed in ../share/lit
 import os
 import sys
 

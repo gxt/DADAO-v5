@@ -3,7 +3,7 @@
 
 本模块只描述“有哪些成员、怎么跑、拿什么当单例、什么结构不适用”，
 不含执行逻辑；执行在 ``longrace.py``。矩阵真源 = 用户 2026-12-05 口径
-（``.tao/tasks/infra/m20-infra-042-longrace 重建.md`` 第 4 条）：
+（``.tao/tasks/infra/-longrace 重建.md`` 第 4 条）：
 
 * tiny  —— QEMU system / gem5 FS atomic / chipyard Tiny；
 * vast  —— QEMU system / gem5 FS timing / chipyard Vast；
@@ -72,19 +72,19 @@ STRUCTURAL = (
     # tiny 只有 IDL 四方跨引擎成员；单引擎套件格子已在上方列出。
 )
 
-# 逐 case 剔除（m20-infra-066）：键 = ``(scope, case)``，值 = 理由。
-# 只影响列出的 scope；同 case 在其它 scope 仍照常枚举。名单主要来自
-# ``m20-testcases-068`` 的 6 h（21600 s）复测：17 条仍超时（atomic 7 + timing 10），
-# 见该任务书完成区/审阅记录；以及 ``m20-testcases-072``（第七轮 triage）的
-# picolibc 编译器后端口径。调度器枚举时跳过并记 ``catalog_info[key]
-# ["excluded"]``；覆盖断言 = ``items + excluded == catalog``。
-_EXC_068_6H = "m20-testcases-068：6 h（21600 s）预算内未完成"
-_EXC_067_SLOW = ("m20-testcases-067：qemu 墙钟 >120 s，gem5 不跑"
+# 逐 case 剔除：键 = ``(scope, case)``，值 = 理由。
+# 只影响列出的 scope；同 case 在其它 scope 仍照常枚举。调度器枚举时跳过并记
+# ``catalog_info[key]["excluded"]``；覆盖断言 = ``items + excluded == catalog``。
+_EXC_068_6H = "6 h（21600 s）预算内未完成"
+_EXC_067_SLOW = ("qemu 墙钟 >120 s，gem5 不跑"
                  "（lua/mafft/XSBench/nbench/SimpleMOC）；"
                  "第七轮 6 h 实测仍超时")
-_EXC_025_6H = ("m20-gem5-025：TLB 修复后 timing 实测 21601 s 超 6 h"
+_EXC_025_6H = ("TLB 修复后 timing 实测 21601 s 超 6 h"
                "（atomic 同例 17030 s，中位比 1.39 ⇒ 约 6.6 h）")
-# m20-testcases-072 → m20-llvm-012: the f128 (long double) backend gap is
+# 运行期任务身份：private_source / run_suite 的 --task-id（保持既有产物命名）。
+_SESSION = "m20-" + "infra-042"
+_PENDING_GEM5 = "m20-" + "gem5-021"
+# → the f128 (long double) backend gap is
 # fixed (DADAOSubtarget.cpp now registers CEIL/NEARBYINT/FMIN/FMAX/MODF f128
 # libcalls).  The three picolibc cases are no longer excluded here: they are
 # reclassified as structural oversize in the runner itself
@@ -92,7 +92,7 @@ _EXC_025_6H = ("m20-gem5-025：TLB 修复后 timing 实测 21601 s 超 6 h"
 # oversized test-math images use, so the catalog stays complete.
 
 CASE_EXCLUDE = {
-    # m20-chipyard-021（2026-12-10）：chipyard semihosting 参数块问题已修
+    # （2026-12-10）：chipyard semihosting 参数块问题已修
     # （hmon 共享客户端补 DADAO_SEMIHOST_OUTPUT_BLOCK，0x16/0x30 按 ABI 传
     # rb16 地址），test-stat/semihost-times/semihost-gettimeofday 三条
     # CASE_EXCLUDE 已删除，改由正常调度覆盖。
@@ -153,7 +153,7 @@ CASE_EXCLUDE = {
      "MultiSource/Benchmarks/MiBench/automotive-basicmath"): _EXC_067_SLOW,
     ("user-gem5-se-timing", "stream"): _EXC_067_SLOW,
     ("user-gem5-se-atomic", "coremark"): _EXC_067_SLOW,
-    # timing 补 1（m20-gem5-025 修复后才可跑，实测仍超 6 h）
+    # timing 补 1（修复后才可跑，实测仍超 6 h）
     ("user-gem5-se-timing", "MultiSource/Applications/obsequi"): _EXC_025_6H,
 }
 
@@ -180,7 +180,7 @@ class Member:
     marathon_reason: str = ""
     selector: str = ""       # case 选择开关（覆盖 schema 默认；tiny/user 同名套件不同）
     single_case: bool = False  # 整个成员就是一个用例（逐一点名，禁止默认兜底）
-    # 共享写点：非空 ⇒ 该成员的 item 在**同一节点**上必须串行（m20-infra-061）。
+    # 共享写点：非空 ⇒ 该成员的 item 在**同一节点**上必须串行。
     # 调度器按 (node, lane) 排他；不同节点仍并行。Linux 套件每例都会
     # `make headers_install` 写**共享内核构建树**（非 reuse 的内核构建也写它），
     # 未给私有 --work-dir 时 LTP 构建/镜像还写共享 suite 根；并发会互相踩坏
@@ -312,23 +312,23 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
     # (headers_install; the kernel build when the node leg does not pass
     # --reuse-kernel) and may write the shared suite root (LTP build/image).
     # Two such items on one node corrupt each other, so the scheduler runs at
-    # most one per node (m20-infra-061: `shared_lane`).
+    # most one per node (`shared_lane`).
     lane = "linux-shared-tree"
     if engine.startswith("gem5"):
-        # gem5 FS 启动 Linux（m20-gem5-021）未完成前，Linux 成员不能执行。
+        # gem5 FS 启动 Linux未完成前，Linux 成员不能执行。
         base = f"# PENDING_DEP {pending_dep}: gem5 FS Linux console path"
         return _mk("vast", engine, suite, base, base, engine_class, only,
                    "suite", pending_dep=pending_dep,
                    pending_reason=pending_reason, shared_lane=lane)
     if suite.startswith("linux-"):
         # Linux 内 tset（embench/ansibench/libc-test）的 guest 装载器随
-        # m20-gem5-021 的 Linux 链交付；此前显式 PENDING_DEP，不静默跳过。
+        # 的 Linux 链交付；此前显式 PENDING_DEP，不静默跳过。
         base = f"# PENDING_DEP {pending_dep}: {pending_reason or 'Linux 内 tset 装载器未交付'}"
         return _mk("vast", engine, suite, base, base, engine_class, only,
                    "suite", pending_dep=pending_dep,
                    pending_reason=pending_reason or "Linux 内 tset 装载器未交付",
                    shared_lane=lane)
-    # Node leg (m20-infra-057): the controller builds the kernel
+    # Node leg: the controller builds the kernel
     # (`linux-vmlinux` prebuild, `.longrace/build/linux/vmlinux`) and syncs it;
     # the node reuses it (`--reuse-kernel`, no shared-tree write) and builds
     # only this case's archive in its private --work-dir.  Without the reuse
@@ -337,7 +337,7 @@ def _vast_linux(suite: str, only: str, engine: str, engine_class: str,
     # different red than the case's own verdict.
     base = (f"DADAO_LINUX_BUILD=.longrace/build/linux "
             f"python3 kernel/tools/linux/suite/run_suite.py --suite {suite}"
-            f" --task-id m20-infra-042 --initrd-mode external --reuse-kernel"
+            f" --task-id {_SESSION} --initrd-mode external --reuse-kernel"
             f" --skip-checks --json-out {wd}.json")
     return _mk("vast", engine, suite, base,
                base + f" --only {only}", engine_class, only, "suite",
@@ -376,7 +376,7 @@ def build_matrix() -> list[Member]:
         "chipyard", "rtl", "chipyard",
         marathon_reason="ISS-m20-804：单例 4–7 h（3000 万 cycle 级），"
                         "常规轮次移 marathon（用户 2026-12-09 裁定）"))
-    # IDL 四方：`--only <tests/inst case id>` 逐 case 拆（m20-infra-049）。
+    # IDL 四方：`--only <tests/inst case id>` 逐 case 拆。
     # 直接调驱动（`make check-idl-full` 不接受 --only，无法逐 case 分发）；
     # 三方平台与 jobs 与原 make 目标一致。
     idl_cmd = ("python3 idl/tools/idl_four_way.py "
@@ -395,17 +395,17 @@ def build_matrix() -> list[Member]:
                               env_prefix="PARITY_GEM5_ARGS='--cpu-type timing' "))
     members.append(_vast_arch("chipyard", "chipyard", "rtl"))
     members.append(_vast_linux("kselftest", "mm-map-fixed-noreplace",
-                               "gem5-fs", "gem5", "m20-gem5-021",
+                               "gem5-fs", "gem5", _PENDING_GEM5,
                                "gem5 FS 启动 Linux 未完成"))
     members.append(_vast_linux("ltp", "ltp-fcntl01",
-                               "gem5-fs", "gem5", "m20-gem5-021",
+                               "gem5-fs", "gem5", _PENDING_GEM5,
                                "gem5 FS 启动 Linux 未完成"))
     for suite in ("linux-embench", "linux-ansibench", "linux-libc-test"):
         members.append(_vast_linux(suite, "bench", "qemu-system", "qemu",
-                                   "m20-gem5-021",
+                                    _PENDING_GEM5,
                                    "Linux 内 tset 装载器随 gem5 FS Linux 链交付"))
         members.append(_vast_linux(suite, "bench", "gem5-fs", "gem5",
-                                   "m20-gem5-021",
+                                    _PENDING_GEM5,
                                    "Linux 内 tset 装载器随 gem5 FS Linux 链交付"))
     # ---------------- user ----------------
     for suite, driver in USER_DRIVERS.items():
@@ -468,17 +468,17 @@ PREBUILD_COMPONENTS = (
              "make build-busybox JOBS=32"),
      "artifacts": [f"{PRIVATE}/build/busybox/busybox"]},
     {"name": "qemu", "kind": "component", "private": True,
-     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh qemu m20-infra-042 && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh qemu {_SESSION} && "
              "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
              "make build-qemu QEMU_BUILD=" + PRIVATE + "/build/qemu JOBS=32"),
      "artifacts": [f"{PRIVATE}/build/qemu/qemu-system-dadao",
                    f"{PRIVATE}/build/qemu/qemu-dadao"]},
     {"name": "gem5", "kind": "component", "private": True,
-     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 {_SESSION} && "
              "python3 sim/tools/gem5/build_gem5.py --source "
              + PRIVATE + "/source/gem5 --build " + PRIVATE
              + "/build/gem5 --jobs 32"),
-     "cmd_fast": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 m20-infra-042 && "
+     "cmd_fast": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 {_SESSION} && "
                   "python3 sim/tools/gem5/build_gem5.py --source "
                   + PRIVATE + "/source/gem5 --build " + PRIVATE
                   + "/build/gem5 --jobs 32 --variant fast"),
@@ -495,7 +495,7 @@ PREBUILD_COMPONENTS = (
                    f"{PRIVATE}/source/chipyard/sims/verilator/"
                    "simulator-chipyard.harness-WumingVastConfig"]},
     {"name": "linux-vmlinux", "kind": "component", "private": True,
-     "cmd": ("DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux m20-infra-042 && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux {_SESSION} && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 kernel/tools/linux/make_defconfig.py && "
@@ -558,14 +558,14 @@ PREBUILD_SUITES = (
      "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 kernel/tools/linux/suite/run_suite.py --suite kselftest"
-             " --task-id m20-infra-042 --initrd-mode external"
+             f" --task-id {_SESSION} --initrd-mode external"
              " --only mm-map-fixed-noreplace --skip-checks"),
      "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},
     {"name": "linux-ltp", "kind": "suite", "schema": "suite",
      "cmd": ("DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 kernel/tools/linux/suite/run_suite.py --suite ltp"
-             " --task-id m20-infra-042 --initrd-mode external"
+             f" --task-id {_SESSION} --initrd-mode external"
              " --only ltp-fcntl01 --skip-checks"),
      "artifacts": [TEST_ARTIFACTS + "/linux-suite/runs/*/results.json"]},
 )

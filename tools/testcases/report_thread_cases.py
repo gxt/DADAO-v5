@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Thread-case truth report for the libc-test user suite (TESTCASES-052t / T3).
+"""Thread-case truth report for the libc-test user suite (T3).
 
 Reads the per-case JSON that ``run_libc_test_user_suite.py`` writes for the
 static and the dynamic round, restricts it to the thread/``__clone`` case set
-(the 19 ``blocked`` cases of the TESTCASES-047t baseline plus the
+(the 19 ``blocked`` cases of the baseline plus the
 ISS-257-prone ``regression/pthread_create-oom``), and prints / emits:
 
   * one line per case: baseline class -> this-run class, exit code, reason;
@@ -21,18 +21,18 @@ emitted report.
 
 Usage:
   tools/testcases/report_thread_cases.py \
-      --run-static  /tmp/opencode/TESTCASES-052t/sub-static.json \
-      --run-dynamic /tmp/opencode/TESTCASES-052t/sub-dynamic.json \
+      -- run-static /tmp/opencode/report-thread-cases/sub-static.json \
+      -- run-dynamic /tmp/opencode/report-thread-cases/sub-dynamic.json \
       --baseline-static  .work/tests/authoritative/<...>/run.json \
       --baseline-dynamic .work/tests/authoritative/<...>/run.json \
-      --json-out /tmp/opencode/TESTCASES-052t/thread-report.json
+      -- json-out /tmp/opencode/report-thread-cases/thread-report.json
 """
 
 import argparse
 import json
 import sys
 
-# The 19 target cases (TESTCASES-047t baseline: blocked with reason matching
+# The 19 target cases (baseline: blocked with reason matching
 # `__clone` / `posix_spawn` / `popen`, dynamic round).  Order = baseline order.
 TARGET_CASES = [
     "functional/popen",

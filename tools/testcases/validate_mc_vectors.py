@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""validate_mc_vectors.py — L1 MC 向量独立 oracle（TESTCASES-029t）。
+"""validate_mc_vectors.py — L1 MC 向量独立 oracle。
 
 **独立 oracle**：本脚本**不**调用 ``llvm-mc``/``llc``/QEMU，也**不** import 或
 调用任何子进程模块（仅用标准库 ``os.path``/``glob``/``re``/``sys`` + PyYAML）。
 它从 ``contracts/opcodes.yaml``
 （编码表：``op``/``ha``/``value``/``mask``/``fields``）与 ``spec/``
-（Toolchain-01 伪指令展开规则、 指导符宽度/大端、
--multiple-to-single、 诊断、 # 非法）**独立派生**
+（Toolchain-01 伪指令展开规则、指导符宽度/大端、
+-multiple-to-single、诊断、# 非法）**独立派生**
 每条向量的期望编码/字段/展开形态，再与向量文件内联期望比对。
 
-向量文件 = ``toolchain/tests/unit/llvm/lit/MC/DADAO/m4-*.s``（`INTEG-016t` 起已接入门控，
+向量文件 = ``toolchain/tests/unit/llvm/lit/MC/DADAO/m4-*.s``（起已接入门控，
 不再要求门控占位标记）。每个向量的**输入**是代码部分，**期望值**是同一行
 末尾的 ``@@ @<kind> <expect>`` 注释：
 
@@ -595,7 +595,7 @@ def check_dirrej(code, expect):
 
 
 def derive_multi_to_single(insn_text):
-    """-multiple-to-single 展开（spec +）。"""
+    """-multiple-to-single 展开（spec）。"""
     raw_mn = insn_text.split(None, 1)[0]
     mnemonic = raw_mn.lower()
     rest = insn_text[len(raw_mn):].strip()
@@ -706,7 +706,7 @@ def check_error(by_mnemonic, insn_text, token):
 ANNOT_RE = re.compile(r"@@\s*@(enc|exp|dir|dirrej|rej|err|mts|norm)\s+(.*)$")
 CATEGORY_RE = re.compile(r"@@\s*@category\s+(\S+)")
 # `@@ OBJ: {{[0-9a-f]+:}} <b0> <b1> <b2> <b3>{{.*}}<mnemonic>...` — lit FileCheck
-# byte pattern (same shape as `toolchain/tools/llvm/check_lit_bytes.py`).  TESTCASES-032t
+# byte pattern (same shape as `toolchain/tools/llvm/check_lit_bytes.py`).
 # requires the encoding vectors to carry the object bytes inline; we re-derive
 # them from opcodes.yaml and require them to equal the `@enc` value of the
 # instruction on the following line (so changing either fails).
@@ -772,7 +772,7 @@ def run(verbose=True):
         errors.append("覆盖门控：缺少类别 %s" % ", ".join(missing))
 
     if verbose:
-        print("== L1 MC 向量独立 oracle (TESTCASES-029t) ==")
+        print("== L1 MC 向量独立 oracle ==")
         print("opcodes.yaml: %s" % os.path.relpath(OPCODES, REPO))
         print("向量文件 %d 个：%s" % (len(files), ", ".join(
             os.path.relpath(f, REPO) for f in files)))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_vasticache_tables.py -- page tables / geometry for `vasticache.S` (m16-chipyard-010).
+"""gen_vasticache_tables.py -- page tables / geometry for `vasticache.S`.
 
 Single source of truth for the probe's geometry: the VAs, the PTEs, the block
 magics and the cache-group arithmetic are computed here and emitted as an

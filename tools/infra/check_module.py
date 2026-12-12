@@ -2,7 +2,7 @@
 """Module-level gate runner: ``make check-module COMPONENT=<c> TASK_ID=<id>``.
 
 One task tests one component against **its own** source/build/install trees
-(m20-infra-004, user ruling 2026-11-28):
+(user ruling 2026-11-28):
 
   * source  = ``<work_root>/private/<id>/source/<source_component>``
   * build   = ``<work_root>/private/<id>/build/<component>`` (LLVM_BUILD /
@@ -27,7 +27,7 @@ Safety checks (each has a reachable FAIL):
 gem5 verdict is **content-level**, never md5-based: the gates run the decode
 assertion harness and the Tiny FS case, and this runner prints
 ``gem5.opt --build-info`` plus the ``dadao-decode-test`` summary.  A relink
-changes gem5.opt's md5 without changing either result (m20-gem5-005).
+changes gem5.opt's md5 without changing either result.
 
 chipyard has no private install and no module gates: it is refused (rc=2) with
 the on-demand four-way command instead of a vacuous PASS.

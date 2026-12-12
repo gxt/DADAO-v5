@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-comment-refs: code / tests / tools / docs must not cite numeric section numbers.
 
-Why (m20-infra-022, user 2026-12-02):
+Why (user 2026-12-02):
   Numeric section references (the section sign followed by a number) decay the
   moment a spec book is reordered, and force a repo-wide sweep for every
   renumbering.  Code comments, test assets, tools and engineering docs should
@@ -54,8 +54,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# 目录归位后的扫描面：仿真器层（QEMU/gem5，`m23-sim-001`）、内核层
-# （`m23-kernel-001`）与工具链层（`m23-toolchain-001`）各自从
+# 目录归位后的扫描面：仿真器层（QEMU/gem5）、内核层
+# 与工具链层各自从
 # components/tests/tools 迁出，扫描面必须跟着走，否则同一批文件悄悄离开门控
 # （静默缩小扫描面）。
 SCAN_ROOTS = ("components", "sim", "kernel", "tests", "tools", "docs", "toolchain")
@@ -227,7 +227,7 @@ def report(hits: dict[str, int], total: int, lines: int, show_all: bool) -> None
         g = groups.setdefault(key, [0, 0])
         g[0] += 1
         g[1] += n
-    print("check-comment-refs: numeric section refs (rule: m20-infra-022)")
+    print("check-comment-refs: numeric section refs")
     for key in sorted(groups):
         files, occ = groups[key]
         print(f"  {key}\tfiles={files}\toccurrences={occ}")

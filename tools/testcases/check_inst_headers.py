@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""check_inst_headers.py — `tests/inst/**/*.S` 头注释**最小字段集**门控（L1；m20-testcases-058）。
+r"""check_inst_headers.py — `tests/inst/**/*.S` 头注释**最小字段集**门控（L1）。
 
 口径（用户 2026-12-04 裁定 N18 选 A）：头注释**只统一字段、尽量缩减、不引入生成器**。
 `tests/inst.yaml` 是唯一真源，头注释不再重复 `id/file/profiles/level/requires`、

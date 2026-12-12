@@ -35,7 +35,7 @@ token 语法（任务书）：
   ``@RESET_PC``，可带**单个** ``+0x…`` / ``-0x…`` 偏移。
   未解析 token、非法偏移或解析结果越 64 位 ⇒ 显式报错，绝不静默取 0。
 
-复合计数 token（TESTCASES-092t）：
+复合计数 token：
   ``"<count>:@TOKEN[+0x…|-0x…]"`` —— RA/RAS 值 = ``(count << 48) | addr``，
   ``count`` 为十进制或 ``0x…``，范围 ``0..0xFFFF``，要求 ``addr < 2^48``。
   只对带计数字段的 RA 值有语义（``ra0`` 的 RACNT、``ra1..ra63`` 的递归计数、
@@ -85,7 +85,7 @@ REQUIRED_RUNTIME_FIELDS = (
     "entry", "sp", "image_window", "kernel_base", "kernel_reserved",
     "exit_block", "dump_base", "fault_record", "cfx",
 )
-# pt_regs 转储布局（`spec/Kaiwu`，m19-testcases-002/003）：dump 区大小与
+# pt_regs 转储布局（`spec/Kaiwu`）：dump 区大小与
 # 紧随其后的签名区基址必须成对登记、可交叉核对。Vast 的 dump 区尚未按 pt_regs
 # 定义（`tests/ee-vast/runtime.yaml` 未登记这两项），因此只对下列环境强制。
 REQUIRED_RUNTIME_PT_REGS_FIELDS = ("dump_size", "signature_base")
@@ -109,7 +109,7 @@ _INT_FIELDS = (
 HMON_BASE = 0x0FFF_0000_0000
 
 # Tiny hmon SRAM 数据页（`spec/Kaiwu`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
-# 代码区上限 `0x0C00`）。页内帧槽是**固件/框架契约**（`m19-testcases-005` 定稿，
+# 代码区上限 `0x0C00`）。页内帧槽是**固件/框架契约**（定稿，
 # 固件真源 `firmware/tiny/cfx_hmon_tiny.S`，构建期由 `build_tiny_bootrom.py` 校验）：
 #   +0x00 cause_id、+0x08 cause_ip、+0x10 cause_info、
 #   +0x18 返回地址（框架可覆盖）、+0x20 保存的 rd63、+0x28 保存的 rb63。

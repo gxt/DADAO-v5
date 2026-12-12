@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""INTEG-048t probe: `cfx_<name>_hypv_cg_reg_deleg` enforcement (supv only).
+""" probe: `cfx_<name>_hypv_cg_reg_deleg` enforcement (supv only).
 
 Expectations are derived by hand from
   - spec/DADAO-13 (cg3 `rc12` = `cfx_<cfxname>_hypv_cg_reg_deleg`, reset
@@ -7,7 +7,7 @@ Expectations are derived by hand from
   - spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
     exception-entry flow; the monitor of the current run mode receives
     `CFXPERM` = 1<<7, `CFXREG` = 1<<2);
-  - .tao/tasks/integ/INTEG-048t-*.md §已裁定语义 R1-R6 (user rulings
+  .tao/tasks/integ/-*.md §已裁定语义 R1-R6 (user rulings
     2026-10-31): rejection = `CFXPERM` including cg3 (no cg3 exception),
     bitmap covers all 64 cg (bit index = cg number), no self exemption,
     hypv is not constrained, user/jail keep the two-axis model, and the
@@ -17,7 +17,7 @@ Not from the QEMU implementation.
 
 Probe layout (one ROM per case, `-bios` 64 KiB window at 0xffff_ffff_0000):
   * reset runs power (cfx63/hypv); a 2-instruction prefix hands over to
-    hmon (cfx3/hypv) exactly like INTEG-044t/045t (hmon is the only cfx that
+    hmon (cfx3/hypv) exactly like (hmon is the only cfx that
     power may trap to at reset);
   * the hmon body installs the probe base (probe-only, never firmware
     policy): cfx_power cfxexe rows for the body fetch, the cfx_smon supv
@@ -62,7 +62,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ048t")
 TIMEOUT = 20
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 
@@ -156,7 +156,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -344,7 +344,7 @@ PTW_PTBR = 0x0000_1234_5678_0000
 def _open_ptw_cg9():
     body = load_rd(20, PTW_PTBR) + [cfx2rc(4, 9, 0, 20)]
     body += [cfx2rd(4, 9, 0, 10)]
-    # TESTCASES-093t category C: hand the address space back to the shared
+    # category C: hand the address space back to the shared
     # prelude's identity table before SYS_EXIT (PTBR writes do not flush the TLB).
     body += load_rd(20, _prelude.PT_PA) + [cfx2rc(4, 9, 0, 20)]
     body += load_rd(20, 0x12) + [cfx2rc(4, 12, 0, 20)]
@@ -466,7 +466,7 @@ def _open_power_bootrom():
 @case("closed_power_bootrom", "power cfxmem bit2=1: same ld => CFXPERM")
 def _closed_power_bootrom():
     body = load_rb(4, POWER_ADDR) + [ld_o(20, 4, 0)] + exit_seq(0x00)
-    # TESTCASES-093t category C: QEMU's fast TLB may still hold the ROM page
+    # category C: QEMU's fast TLB may still hold the ROM page
     # from the supv fetch, so the ld would be served without a permission check.
     # Invalidate (hmon, cfx_ptw self) right before entering supv.
     prog = probe_base() + set_power_cfxmem(MASK_DEFAULT)

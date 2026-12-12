@@ -6,15 +6,14 @@
   - `scope: fp`（65 条）——原生浮点范围（RF 存取/搬移/条件赋值 + OPC-RF 运算/转换/比较
     + 取整 `ftrnd`/`fornd` + 最小最大值 `ftmin`/`ftmax`/`fomin`/`fomax`
     + 融合乘加 `ftfma`/`fofma`），独立于 M1，
-    **已实现**（LLVM-029t/030t、QEMU-034t–037t；取整见 `QEMU-072t`/`LLVM-125t`；
-    最小最大值见 `QEMU-071t`/`LLVM-124t`；融合乘加见 `QEMU-070t`/`LLVM-123t`）；
+    **已实现**（取整、最小最大值、融合乘加均已落地）；
   - `scope: excluded`（现 0 条）——"编码已定义、尚未实现"词表保留备用；`cfxld`/`cfxst`
     已从 ISA 删除（`crii` 格式一并撤销），故现行无此分区记录
-    （历史：`SPEC-115t` 已将 `trap`/`escape`/`cfx2rd`/`cfx2rc` re-scope 为 `m1`；
-    `ADR-0034` 将 `lr/sc` 由 8 条重排为 24 条；`SPEC-161t` 立取整 2 条、
-    `SPEC-162t` 实现落地后将其由 `excluded` 转入 `fp`；`SPEC-159t` 立最小最大值 4 条、
-    `SPEC-160t` 实现落地后将其由 `excluded` 转入 `fp`；`SPEC-164t` 将 `fence` 与 24 条
-    `lr/sc` 由 `excluded` 转入 `m9`（`fence` 编码由 ADR-0044 改为 ciii/0x79）；`SPEC-163t` 删 `cs.eq`/`cs.ne` 的 `rf` 变体，腾出
+    （历史：该分组已将 `trap`/`escape`/`cfx2rd`/`cfx2rc` re-scope 为 `m1`；
+    `ADR-0034` 将 `lr/sc` 由 8 条重排为 24 条；另立取整 2 条、
+    实现落地后将其由 `excluded` 转入 `fp`；另立最小最大值 4 条、
+    实现落地后将其由 `excluded` 转入 `fp`；将 `fence` 与 24 条
+    `lr/sc` 由 `excluded` 转入 `m9`（`fence` 编码由 ADR-0044 改为 ciii/0x79）；删 `cs.eq`/`cs.ne` 的 `rf` 变体，腾出
     `0x5E`/`0x5F`）；
   - `scope: m3`（1 条）——M3 CodeGen 新增指令（ADR-0012 D9.1 `sub.o_orrr_dbb`），
     **非 M1 身份**，不要求 M1 向量覆盖；
@@ -22,9 +21,9 @@
     + D11 位扫描/计数 `ctlz`/`cttz`/`ctpop`，其中 `ct*` 位于 `OPC-MISC`），
     **非 M1 身份**，与里程碑无绑定（用户 2026-10-14：新增指令与里程碑无绑定关系），不要求 M1 向量覆盖。
   - `scope: m9`（34 条）——新增 ISA 指令 `rol.o`/`rol.t`/`rol.w`/`rol.b`（逻辑循环左移，
-    `orrr`/`orri` 两种格式；`ADR-0032` `D4`/`SPEC-152t`）+ `clmul.o`（GF(2) 无进位乘，`rrrr`；
+    `orrr`/`orri` 两种格式；`ADR-0032` `D4`/）+ `clmul.o`（GF(2) 无进位乘，`rrrr`；
     `ADR-0035`，实现落地后由 `excluded` 转入）+ `fence` 与 24 条 `lr/sc`（实现已落地，
-    `SPEC-164t` 由 `excluded` 转入），**非 M1 身份**，不要求 M1 向量覆盖。
+    由 `excluded` 转入），**非 M1 身份**，不要求 M1 向量覆盖。
 约定 `scope == "excluded"` ⇒ `decode: ILLI`——编码已定义但尚未实现，执行即非法指令；
 `m1`/`fp`/`m3`/`m8`/`m9` 不携带 `decode`（已实现或按各自里程碑实现）；UNDI 仅用于架构显式留空的编码（空白单元格）。
 
@@ -231,7 +230,7 @@ def rec(insn, mnemonic, fmt, op, fields, legality, spec_cite, ha=None, scope="m1
     r["value"] = f"0x{value:08X}"
     r["fields"] = fields
     r["legality"] = legality
-    # SPEC-166t：`spec_cite` 用「手册: 助记符」形态（指令类），册由 classify() 决定（与附录 A
+    # `spec_cite` 用「手册: 助记符」形态（指令类），册由 classify 决定（与附录 A
     # 同源）。传入的 spec_cite 记录**该族正文来源小节**（`SimRISC-00` = 编码出自 QFC 表，
     # 语义册由 classify 决定），此处以断言对账，防止两者无声漂移。
     src_book = spec_cite.split(":")[0].strip()
@@ -299,13 +298,13 @@ S12_BIT = "SimRISC-12: 位扫描与位计数"
 S00_QFC = "SimRISC-00: SimRISC QFC"
 S00_MISCRF = "SimRISC-00: OPC-RF指令编码"
 
-# 浮点运算（SimRISC-07）：取整（IEEE 754-2019 roundToIntegral 六档，SPEC-161t）
+# 浮点运算（SimRISC-07）：取整（IEEE 754-2019 roundToIntegral 六档）
 S07_ROUND = "SimRISC-07: 取整（roundToIntegral）"
 
-# 浮点运算（SimRISC-07）：最小/最大值（IEEE 754-2019 minimumNumber/maximumNumber，SPEC-159t）
+# 浮点运算（SimRISC-07）：最小/最大值（IEEE 754-2019 minimumNumber/maximumNumber）
 S07_MINMAX = "SimRISC-07: 最小最大值（minimumNumber / maximumNumber）"
 
-# 浮点运算（SimRISC-07）：融合乘加（IEEE 754-2019 fusedMultiplyAdd，SPEC-157t）
+# 浮点运算（SimRISC-07）：融合乘加（IEEE 754-2019 fusedMultiplyAdd）
 S07_FMA = "SimRISC-07: 融合乘加（fusedMultiplyAdd）"
 
 # 常见 legality 片段
@@ -515,14 +514,14 @@ def build_main_table(records):
                        f_rrii("rdha", "rdhb", "immu12"), [LEG_RD_DST], S04_CMP))
     records.append(rec("cmp.si-rd", "cmp.si", "rrii", 0x5D,
                        f_rrii("rdha", "rdhb", "imms12"), [LEG_RD_DST], S04_CMP))
-    # SPEC-163t（用户 2026-10-22 裁定「删除cs.eq/ne-rrrr-rf，两条指令；然后把ftfma/fofma
+    # （用户 2026-10-22 裁定「删除cs.eq/ne-rrrr-rf，两条指令；然后把ftfma/fofma
     # 的编码移动到这两条指令的位置」）：0x5E/0x5F 已腾空；cs.eq/ne 仅保留 rd 形态（0x66/0x67）。
-    # SPEC-157t（用户 2026-10-22 裁定「格式改为rrrr，即4个操作数」）：落 `ftfma`/`fofma` 两条，
+    # （用户 2026-10-22 裁定「格式改为rrrr，即4个操作数」）：落 `ftfma`/`fofma` 两条，
     # `rrrr` = 1 目的（`rfHA`）+ 3 源（`rfHB`/`rfHC`/`rfHD`），语义
     # `rfHA ← rfHB × rfHC + rfHD`（IEEE 754-2019 `fusedMultiplyAdd`，单次舍入）。
     # `rrrr` 无 opx ⇒ 每条占一个整 op 字节。`dst_rf0` 合法性与既有 FP 族同型；
-    # SPEC-157t 先立为 `scope: excluded`（decode ILLI），QEMU-070t/LLVM-123t 落地后由
-    # SPEC-158t 翻转为 `fp`（rule_refs 由 legality 表达式派生为 dst_rf0）。
+    # 先立为 `scope: excluded`（decode ILLI），落地后由
+    # 翻转为 `fp`（rule_refs 由 legality 表达式派生为 dst_rf0）。
     for op, mnem in ((0x5E, "ftfma"), (0x5F, "fofma")):
         records.append(rec(mnem, mnem, "rrrr", op,
                            f_rrrr("rfha", "rfhb", "rfhc", "rfhd"),
@@ -591,7 +590,7 @@ def build_main_table(records):
                        f_riii("rdha", "imms18"), [LEG_RET_RD0_IMMS18], S06_RET))
 
     # ── 0111-1xxx：特权 cfx ──
-    # SPEC-115t：trap/escape/cfx2rd/cfx2rc re-scope excluded → m1（已实现，MC 可汇编）。
+    # trap/escape/cfx2rd/cfx2rc re-scope excluded → m1（已实现，MC 可汇编）。
     # cfxld/cfxst（0x7C/0x7D）已从 ISA 删除（`crii` 格式一并撤销）⇒ 两格空白（UNDI）。
     # 所有带 cfxha 的核芯功能扩展指令共享保留编号规则 encode_cfx_reserved
     # （保留 cfxha ⇒ ILLI；集合由合约派生，见 CFX_RESERVED_EXPR）。
@@ -630,7 +629,7 @@ def build_misc_amo(records):
                        ["immu18[17:12] == 0"], S12_SWYM, ha=0x22))
     # ADR-0034 D3/D4/D5（方案 A）：命名 `<lr|sc>.<b|w|t|o>.<nn|an|nr|ar>`（宽度在前）；
     # lr 占 000/001 两行（nn/an/ar，`lr.*.nr` 删除）、sc 占 010/011 两行（nn/nr/ar，
-    # `sc.*.an` 删除）；组内宽度顺序 .o → .t → .w → .b。scope：SPEC-164t 由 excluded 转 m9。
+    # `sc.*.an` 删除）；组内宽度顺序 .o → .t → .w → .b。scope： 由 excluded 转 m9。
     for prefix, order_ha in (("lr", {"nn": 0x00, "an": 0x04, "ar": 0x08}),
                              ("sc", {"nn": 0x10, "nr": 0x14, "ar": 0x18})):
         for order, base_ha in order_ha.items():
@@ -659,7 +658,7 @@ def build_misc_octa(records):
     for i, mnem in enumerate(["and.o", "or.o", "xor.o", "xnor.o"]):
         records.append(rec(mnem, mnem, "orrr", op, f_orrr("rdhb", "rdhc", "rdhd"),
                            ["rdhb != rd0"], S04_LOG, ha=0x08 + i))
-    # ADR-0032 D1/D2/D4（SPEC-152t）：ext 迁至 100-000/001（0x20/0x21）；
+    # ADR-0032 D1/D2/D4：ext 迁至 100-000/001（0x20/0x21）；
     # 移位族 shl(010-000/011-000) / rol(010-001/011-001) / shr.u(010/011-010) / shr.s(010/011-011)。
     # rol 为新增指令（scope: m9），符号无关、不带 u/s 后缀。
     for i, mnem in enumerate(["shl.o", "rol.o", "shr.uo", "shr.so"]):
@@ -741,7 +740,7 @@ def build_misc_octa(records):
     records.append(rec("rev.o", "rev.o", "orri", op, f_orri("rdhb", "rdhc", "immu6"),
                        ["rdhb != rd0", onehot_expr(64)], S04_BIT,
                        ha=0x0C, scope="m8"))
-    # ADR-0012 D11 的 ctlz/cttz/ctpop 已由 SPEC-164t 迁入 `OPC-MISC`（见 build_misc_amo）。
+    # ADR-0012 D11 的 ctlz/cttz/ctpop 已由 迁入 `OPC-MISC`（见 build_misc_amo）。
 
 
 # ────────────────────────────── MISC 固定位宽子表 ──────────────────────────────
@@ -749,7 +748,7 @@ def build_misc_octa(records):
 def build_misc_fixed_width(records, op, suffix, nbits, sdoc):
     """suffix: 't'/'w'/'b'；nbits: 31/15/7；sdoc: 对应 SimRISC 文档（SimRISC-08/09/10）。
 
-    SPEC-069t：窄位宽逻辑（and/or/xor/xnor）与窄位宽扩展（ext）已删除（24 条），
+    窄位宽逻辑（and/or/xor/xnor）与窄位宽扩展（ext）已删除（24 条），
     仅保留 shr/shl（位操作）、add/sub（算术）、cmp（比较）、mul/div/rem（乘除余）。
     """
     cite_add = f"{sdoc}: 加减操作"
@@ -802,8 +801,8 @@ def build_misc_fixed_width(records, op, suffix, nbits, sdoc):
 
 def build_misc_rf(records):
     op = 0x44
-    # 各族 legality（来源：contract-fp.md + fp_semantics.yaml；SPEC-089t 回填，
-    # SPEC-194t 按「结果是否依赖舍入」三分：15 条六档 one-hot / 3 条精确 SBZ /
+    # 各族 legality（来源：contract-fp.md + fp_semantics.yaml；回填，
+    # 按「结果是否依赖舍入」三分：15 条六档 one-hot / 3 条精确 SBZ /
     # 复制类（rf 组块复制与 classify）保留 immu6 = 连续个数）。
     leg_convert_onehot = ["rfhb != rf0", onehot_expr(64)]
     leg_convert_onehot_f2i = ["rdhb != rd0", onehot_expr(64)]
@@ -839,12 +838,12 @@ def build_misc_rf(records):
     for ha, mnem, dst, src, leg in orri_entries:
         records.append(rec(mnem, mnem, "orri", op, f_orri(dst, src, "immu6"),
                            leg, S00_MISCRF, ha=ha, scope="fp"))
-    # SPEC-161t（用户 2026-10-21 原话「不增加 nearbyint，只实现 754-2019 中的六种取整，
+    # （用户 2026-10-21 原话「不增加 nearbyint，只实现 754-2019 中的六种取整，
     # 按顺序，immu6 用 one-hot 对应上」「ftrnd/fornd 的 opx：000-011/001-011」）：
     # 取整六档（TiesToEven/TiesToAway/TowardZero/TowardPositive/TowardNegative/Exact
     # ↔ immu6 0x01/0x02/0x04/0x08/0x10/0x20）。immu6 复用 `encode_onehot` 口径
-    #  ⇒ 非 one-hot 即 ILLI，无需新增合法性规则。SPEC-161t 先立为 `scope: excluded`
-    # （decode ILLI）；SPEC-162t 在 QEMU-072t/LLVM-125t 落地后翻转为 `scope: fp`。
+    #  ⇒ 非 one-hot 即 ILLI，无需新增合法性规则。 先立为 `scope: excluded`
+    # （decode ILLI）；在 落地后翻转为 `scope: fp`。
     # 语义见 SimRISC-07: 取整（roundToIntegral） / contract-fp.md §roundint。
     for ha, mnem in ((0x03, "ftrnd"), (0x0B, "fornd")):
         records.append(rec(mnem, mnem, "orri", op,
@@ -871,13 +870,13 @@ def build_misc_rf(records):
                            f_orrr("rdhb", "rfhc", "rfhd"), ["rdhb != rd0"],
                            S00_MISCRF, ha=ha, scope="fp"))
 
-    # SPEC-159t（用户 2026-10-21 原话「同意 ftmin/fomin/ftmax/fomax（number 语义）」
+    # （用户 2026-10-21 原话「同意 ftmin/fomin/ftmax/fomax（number 语义）」
     # 「同意；opx：ftmin/ftmax：100-110/100111；fomin/fomax: 101-110/101-111」）：
     # 最小/最大值 = IEEE 754-2019 `minimumNumber`/`maximumNumber`（严格版：单 NaN
     # 返回数字、双 NaN ⇒ canonical qNaN、−0 < +0；**不是** `minNum` 宽松版、也不是
     # 「返回第二操作数」的 x86 遗留语义）。orrr 单目的（`rfhb` 目的、`rfhc`/`rfhd` 源；
     # 源可为 rf0、目的 rf0 ⇒ ILLI `dst_rf0`）。语义见 SimRISC-07: 最小最大值（minimumNumber / maximumNumber） /
-    # contract-fp.md §minmax；SPEC-160t 在 QEMU-071t/LLVM-124t 落地后翻转为 scope: fp。
+    # contract-fp.md §minmax；在 落地后翻转为 scope: fp。
     for ha, mnem in ((0x26, "ftmin"), (0x27, "ftmax"),
                      (0x2E, "fomin"), (0x2F, "fomax")):
         records.append(rec(mnem, mnem, "orrr", op,
@@ -889,7 +888,7 @@ def build_misc_rf(records):
 # ────────────────────────────── rule_refs 映射 ──────────────────────────────
 
 # legality 表达式 → legality_rules.yaml id 的完整映射。
-# 来源：contracts/legality_rules.yaml（SPEC-070t 定稿 15 条 + SPEC-083t 新增 dst_rd0_nonzero = 16 条；
+# 来源：contracts/legality_rules.yaml（定稿 15 条 + 新增 dst_rd0_nonzero = 16 条；
 # M13 新增 mreg_range_addr_overlap = 18 条）。
 # 仅映射 opcodes.yaml legality 中实际出现的表达式；
 # 运行时/兜底规则（excp_ialign/excp_rasof/excp_rasuf/excp_undi）不由 legality 表达式触发，
@@ -923,7 +922,7 @@ EXPR_TO_RULE = OrderedDict([
     # ── `ldm` 地址寄存器落入传送范围（`stm` 允许，不加表达式）──
     ("rdhc < rdha || rdhc >= rdha + immu6",       "mreg_range_addr_overlap"),
     ("rbhb < rbha || rbhb >= rbha + immu6",       "mreg_range_addr_overlap"),
-    # ── FP（scope: fp）目的/范围（SPEC-089t；来源 contract-fp.md + fp_semantics.yaml）──
+    # ── FP（scope: fp）目的/范围（来源 contract-fp.md + fp_semantics.yaml）──
     ("rfha != rf0",                               "dst_rf0"),
     ("rfhb != rf0",                               "dst_rf0"),
     ("rfhc != rf0",                               "dst_rf0"),

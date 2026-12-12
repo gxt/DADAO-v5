@@ -3,7 +3,7 @@
 toolchain actually consumes must be the one built by the clang on disk now.
 
 Why this exists (ISS-293, 2026-10-19): ``ADR-0032`` moved the ``shl`` encoding
-(``LLVM-116t``/``QEMU-064t``).  The compiler-rt builtins archive was *not*
+. The compiler-rt builtins archive was *not*
 rebuilt afterwards: every copy of it still carried the retired encoding
 ``40 50 51 46`` (``ha=0x14``) and the new ``qemu-dadao`` decoded that as
 undefined => guest SIGILL on any TF libcall.  Nothing in the build system could
@@ -35,7 +35,7 @@ Checks (each printed with expected/actual and its own verdict):
      ``make build-builtins``) records the clang/ld.lld *content identity* the
      archive was built by, and that identity == the tools on disk now
      (GNU build-id; ``sha256`` fallback).  mtime is NOT a criterion
-     (INFRA-101t: a deterministic relink keeps the bytes and moves the mtime).
+     (a deterministic relink keeps the bytes and moves the mtime).
   7. the build product still is the archive whose sha256 the sidecar recorded
   8. every archive member's bytes == its ``.c.o`` in the build tree (catches a
      partial rebuild, where the archive looks fresh but some members were
@@ -44,7 +44,7 @@ Checks (each printed with expected/actual and its own verdict):
 Applicability: L1 must stay usable on a fresh checkout, so a missing clang /
 build tree with no builtins product anywhere prints SKIP and exits 0.  Once a
 product exists, every check above is enforced: an unprovable product must not
-pass, and an archive without a sidecar (built before INFRA-101t) is stale once.
+pass, and an archive without a sidecar (built before) is stale once.
 
 Cost: ~0.2 s (one ``-print-libgcc-file-name`` probe + a few hashes + two ELF
 note reads).
@@ -77,7 +77,7 @@ TARGET = "dadao-unknown-elf"
 # standalone build tree (upstream naming; the directory holds every .c.o).
 BUILTINS_OBJ_DIR = Path("CMakeFiles") / "clang_rt.builtins-dadao.dir"
 # Sidecar written by Makefile::build-builtins next to the build product: the
-# producer identity of *this* archive (INFRA-101t).
+# producer identity of *this* archive.
 SIDECAR_NAME = ".dadao-builtins-toolchain"
 
 REMEDY = ("run 'make build-builtins' (rebuild with the current clang + stage "
@@ -202,7 +202,7 @@ def run_checks(clang: Path, build_archive: Path, res_archive: Path | None,
 
     # 6: the archive must have been produced by the compiler/linker on disk now.
     #    Criterion = content identity (build-id), recorded by build-builtins in
-    #    the sidecar.  mtime is deliberately excluded (INFRA-101t).
+    #    the sidecar. mtime is deliberately excluded.
     recorded, recorded_archive = toolchain_id.read_sidecar(sidecar)
     check("producer sidecar recorded", "present",
           "present" if recorded else f"missing ({sidecar})", bool(recorded))
@@ -250,7 +250,7 @@ def run_checks(clang: Path, build_archive: Path, res_archive: Path | None,
     return failed
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """Baseline + injections, each with its own reachable FAIL.
 
     The temp tree lives outside the repository; the tools are synthetic ELFs

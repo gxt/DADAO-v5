@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-milestone: 里程碑台账所列任务号真实存在（A2，2026-10-17）。
 
-**核验册（``m`` 册）机制已删除**（用户 2026-11-10，经主会话转达：「m13-infra-001 的裁定
+* *核验册（``m`` 册）机制已删除**（用户 2026-11-10，经主会话转达：「核验册的裁定
 是我做的，可删掉核验册机制」；此前 2026-11-08 已定 M11 起不建 ``m`` 册、M12 起编号
 ``mNN-<module>-<NNNN>`` 无后缀）。本脚本不再识别或校验任何 ``m`` 册，改为直接核验
 **里程碑台账**：
@@ -184,7 +184,7 @@ def _run_main(argv: list[str]) -> tuple[int, str]:
     return rc, buf.getvalue()
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     print("check-milestone --self-test（内置反例 ⇒ 期望 FAIL）")
     print("=" * 72)

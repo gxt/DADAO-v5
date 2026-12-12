@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Min ROM probe for op 0x5A: `aip.si rbha, imms18` (formerly `rela.si`).
 
-History: QEMU-009t verified `rela.si` (page-aligned base `PC & ~0xFFF`).  That
+History: verified `rela.si` (page-aligned base `PC & ~0xFFF`). That
 instruction was deleted and op 0x5A was re-assigned to `aip.si`
-(ADR-0029 D1; SPEC-164t does not touch it).  The probe body is kept, but the
+(ADR-0029 D1; does not touch it). The probe body is kept, but the
 oracle is now the *current* contract:
 
 - `rbha = IP + (sign_extend(imms18) << 12)`, full 64-bit arithmetic
@@ -24,9 +24,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -206,7 +206,7 @@ def swym():
 
 def illi_poison():
     """fence cfx0, hb=1 (op=0x79, immu18=0x1000) — ILLI poison after fence
-    became an implemented instruction (SPEC-164t)."""
+    became an implemented instruction ."""
     return encode_oiii(0x79, 0x00, 0x1000)
 
 def trap_sys_exit():
@@ -480,7 +480,7 @@ def run_test_group(tests, group_name):
     return passed, failed, fail_details
 
 def main():
-    print("=== QEMU-009t: rela.si base address verification ===\n")
+    print("=== rela.si base address verification ===\n")
 
     # Run CTL self-checks first
     print("CTL self-checks (should FAIL to prove probe can detect errors):")

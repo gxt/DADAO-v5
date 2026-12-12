@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_m20cfx — `tools/chipyard/cfx/m20cfx.S` 的宿主判据（`m20-chipyard-002`）。
+"""check_m20cfx — `tools/chipyard/cfx/m20cfx.S` 的宿主判据。
 
 探针在 `WumingVastConfig` 上按 `DADAO-12` 0.8.1 的布局读/写代表行，并把
 27 个 8 字节观测点写进签名区后经 `SYS_WRITE` 输出。本脚本：
@@ -111,7 +111,7 @@ def parse_vast_sram_spaces(path: Path) -> set[str]:
     """`spec/Kaiwu`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
 
     行形如 `| **time SRAM** | `0xfbff_...` | 8 KiB | 62 / `time` | 同上 |`；
-    每行**就是**该 cfx `cg6` 的一个空间块（：本表每行必须与 cg6 某块一致），
+    每行**就是**该 cfx `cg6` 的一个空间块（本表每行必须与 cg6 某块一致），
     故空间块 0 的 `desc` = `exists|SRAM` = 0x3。Tiny 表的 `hmon SRAM` 行也命中，
     但本探针不读 hmon 的 cg6，不影响。
     """

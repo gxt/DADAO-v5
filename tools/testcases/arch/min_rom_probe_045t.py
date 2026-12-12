@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-045t: complete `trap`/`escape` semantics and
-`cfx2rd`/`cfx2rc` full register face (deepening/verification on the QEMU-044t
+"""Min ROM probe for complete `trap`/`escape` semantics and
+`cfx2rd`/`cfx2rc` full register face (deepening/verification on the
 baseline; trigger-path wiring was delivered by 044t).
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
@@ -49,9 +49,9 @@ Cases (acceptance 2-6):
                                   prev_run_mode.
   cfx2_full_regface     (acc 5)   cfx2rd/cfx2rc cg0-cg7 read/write roundtrip
                                   (RO/RW, scratch, cfx0<->cfx63 sharing;
-                                  cg7 is the RO space description,).
+                                  cg7 is the RO space description).
   cfx2_cg3_nonhypv      (acc 5/6) user/jail (non-hypv) cg3 => CFXREG; the
-                                  supv axis is INTEG-048t::cg3_supv_perm_rd
+                                  supv axis is:cg3_supv_perm_rd
                                   (delegation denies it with CFXPERM).
   cfxreg_cg_oor         (acc 6)   non-existent cg (>=8) => CFXREG.
   cfxreg_rc_oor         (acc 6)   non-existent rc (cg0 rc12) => CFXREG.
@@ -78,9 +78,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -110,7 +110,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_045t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 H = ROM_BASE + 0x100    # generic handler slot (cfx0 / cfx3)
@@ -172,7 +172,7 @@ def load_rd(rd, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -399,7 +399,7 @@ def _cfx2_full_regface():
 
 # -- acc 5/6: cg3 access outside hypv => CFXREG -----------------------------
 @case("cfx2_cg3_nonhypv",
-      "user/jail (non-hypv) cg3 => CFXREG; supv cg3 is INTEG-048t::cg3_supv_perm_rd")
+      "user/jail (non-hypv) cg3 => CFXREG; supv cg3 is cg3_supv_perm_rd")
 def _cfx2_cg3_nonhypv():
     # cfx0 hypv vector -> H (trap entry); cfx0 user vector -> EXIT_CONT (fault).
     prog = set_cfx_vector(0, 3, H) + set_cfx_vector(0, 0, ROM_BASE + EXIT_CONT)

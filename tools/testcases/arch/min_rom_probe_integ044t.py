@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-044t: SEE/HEE run mode + cfx register file/mask/
+"""Min ROM probe for SEE/HEE run mode + cfx register file/mask/
 permission + DADAO-12 exception-entry/exit flow.
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
@@ -56,9 +56,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -88,7 +88,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ044t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 H = ROM_BASE + 0x100   # handler slot 1
@@ -158,7 +158,7 @@ def ld_o(rd, rb, off):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -225,7 +225,7 @@ def observe(log):
 
 
 # ---------------------------------------------------------------------------
-# Case model + builders (INTEG-044t two-axis permission model)
+# Case model + builders (two-axis permission model)
 # ---------------------------------------------------------------------------
 
 CASES = []

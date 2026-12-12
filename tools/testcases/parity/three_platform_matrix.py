@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """three_platform_matrix.py -- qemu / gem5 / chipyard 三平台差分矩阵入口（M13 骨架）.
 
-为什么先做「骨架 + 生成器」：M13 的 chipyard 列依赖 M12 核（`m12-chipyard-007`），
-核未就绪时该列只允许 `N/A`（**明确不可用**，不是伪值），由 `m13-integ-002`/`003`
+为什么先做「骨架 + 生成器」：M13 的 chipyard 列依赖 M12 核，
+核未就绪时该列只允许 `N/A`（**明确不可用**，不是伪值），由 /`003`
 填列。本脚本只做三件事：
 
   1. **归一化**：把已入库的逐例基线 JSON 读成统一行（case / 三个平台列 / 归因）；
@@ -23,7 +23,7 @@
   * **legacy 长尾基线**（已入库 `m13-001` / `m13-002`）：顶层 `rows[]`，每行带
     `qemu_klass` / `gem5_klass` / `gem5_gap` / `*_exit`；脚本按同一映射转成三平台
     列，并用 `selection` 声明的 `total` / `by_suite` 对账（不符即 FAIL）；
-  * **canonical 三平台行**（`m13-integ-002`/`003` 用）::
+  * **canonical 三平台行**（`003` 用）::
 
         {"schema": "three-platform-cases/1", "link_mode": "<档>",
          "generated_utc": "...", "fingerprint": {...},
@@ -81,8 +81,8 @@ DEFAULT_SOURCES = (
     os.path.join("tests", "data", "m13-002-dynamic-3600s-full.json"),
 )
 #: chipyard 列不可用的**依据**（核未就绪）；`N/A` 必须能指到这句。
-CHIPYARD_BASIS = ("`m12-chipyard-007` 未开始（M12 核未就绪）⇒ chipyard 列记 `N/A`"
-                  "（明确不可用，不是伪值），由 `m13-integ-002`/`003` 填列")
+CHIPYARD_BASIS = ("M12 核未就绪 ⇒ chipyard 列记 `N/A`"
+                  "（明确不可用，不是伪值），由 FP/整数差分填列")
 
 #: 驱动 klass -> 平台 status（legacy 长尾基线）。
 _KLASS = {"pass": "PASS", "fail": "FAIL", "blocked": "BLOCKED",
@@ -99,7 +99,7 @@ BLOCKED_OWNERS = {
     ("static", se.TIMEOUT_CAPABILITY): dict(
         issue="ISS-361", owner="implementation",
         detail="3600 s 预算仍无 guest exit，最小例（qemu 0.0 s）同样吃满 ⇒ "
-               "疑 gem5 SE 挂死（`m13-testcases-001` 全量 72/72）"),
+               "疑 gem5 SE 挂死（全量 72/72）"),
     ("dynamic", se.TIMEOUT_CAPABILITY): dict(
         issue=None, owner="budget",
         detail="预算耗尽（3600 s），不是判定；可比比值只覆盖 n=12"),
@@ -111,7 +111,7 @@ GEM5_ONLY_FAIL = {
     ("dynamic", "llvm-ts", "MultiSource/Benchmarks/FreeBench/neural"): dict(
         issue="ISS-362", owner="implementation",
         detail="输出同长（358 B）但内容不同，qemu 侧与 reference 一致 ⇒ "
-               "gem5 侧差异（疑浮点舍入/格式化），交 `m13-integ-002` 定位"),
+               "gem5 侧差异（疑浮点舍入/格式化），交 FP 差分定位"),
 }
 
 #: 两引擎**同一非 PASS 判定**才允许进矩阵（空表 = 目前没有承认的 known-fail）。
@@ -524,7 +524,7 @@ def render(rows, sources):
                     "、".join("`%s`" % _display(s["path"])
                              for s in sources)))
     lines.append("- **覆盖范围**：%d 行（%s 档）；`inst`/FP 差分由 "
-                 "`m13-integ-002`/`003` 以 `--source` 追加，chipyard 列未就绪（§5）"
+                 "FP/整数差分以 `--source` 追加，chipyard 列未就绪（§5）"
                  % (len(rows), " / ".join("`%s`" % s["track"]
                                           for s in sources)))
     lines.append("- **机器指纹**：见 §6「机器指纹（逐源，不合并）」——CPU 型号 / "
@@ -613,7 +613,7 @@ def render(rows, sources):
     chip_rows = [r for r in rows if r["chipyard"].get("status") == "N/A"]
     lines.append("- `N/A` 行数：%d / %d（现场统计）" % (len(chip_rows), len(rows)))
     lines.append("- 依据：%s" % CHIPYARD_BASIS)
-    lines.append("- 填列方式：`m13-integ-002`/`003` 产出 canonical JSON 后，用 "
+    lines.append("- 填列方式：FP/整数差分产出 canonical JSON 后，用 "
                  "`--source`（内嵌 chipyard 列）或 `--chipyard <json>` 挂上；"
                  "非 `N/A` 行必须带 `owner`（`%s`）与 `basis`，否则生成器非零退出。"
                  % " / ".join(se.OWNERS))

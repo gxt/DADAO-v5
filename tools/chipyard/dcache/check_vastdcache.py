@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_vastdcache -- `tools/chipyard/dcache/vastdcache.S` 的独立判据（`m16-chipyard-009`）。
+"""check_vastdcache -- `tools/chipyard/dcache/vastdcache.S` 的独立判据。
 
 判据不保存期望常量：magic、PTE 值、组索引、cause one-hot 全部从
 `gen_vastdcache_tables.py` 现场取（cause 再经 `tests/arch/ptw/check_ptw_regs.bit_table`

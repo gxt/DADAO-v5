@@ -31,7 +31,7 @@ namespace dadao {
 constexpr addr_t kSramBase = 0xffff'ff00'0000ULL;
 constexpr size_t kSramSize = 0x4'0000;  // 256 KiB
 
-// Fixed offsets inside the load window (spec , m19-spec-005).  Identical for
+// Fixed offsets inside the load window (spec). Identical for
 // Tiny's main SRAM and the Vast smon/hmon 64 KiB mode SRAMs (spec/Kaiwu §1.1).
 constexpr addr_t kVersionOff = 0x0000;    // 8 B
 constexpr addr_t kExitBlockOff = 0x0030;  // 16 B: +0x30 reason, +0x38 code
@@ -98,7 +98,7 @@ class dadao_memif_t : public chunked_memif_t {
   void clear_chunk(addr_t taddr, size_t len) override;
   size_t chunk_align() override { return 4; }
   size_t chunk_max_size() override { return 1024; }
-  // The only place endianness is selected.  m19-infra-003 injection point:
+  // The only place endianness is selected. injection point:
   // changing this to endianness_little must flip every 64-bit decode below.
   endianness_t get_target_endianness() const override { return endianness_big; }
 

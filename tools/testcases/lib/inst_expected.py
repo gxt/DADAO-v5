@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""inst_expected.py — 从 `tests/inst/**/*.S` 派生「槽 → 期望值」序列（m17-testcases-001）。
+"""inst_expected.py — 从 `tests/inst/**/*.S` 派生「槽 → 期望值」序列。
 
 **期望值来源**（单一真源，不从实现反推）
 ------------------------------------

@@ -1,4 +1,4 @@
-// Verilator test bench for the m12-chipyard-018 fetch/data port split.
+// Verilator test bench for the fetch/data port split.
 //
 // It drives the *generated* `WumingCore` module directly (the same Verilog the
 // SoC simulation uses) with two hand-written TileLink slaves:

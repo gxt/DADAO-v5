@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""文末「附录：版本与变更记录」结构性校验（SPEC-134t；SPEC-165t 收窄扫描面）。
+"""文末「附录：版本与变更记录」结构性校验（收窄扫描面）。
 
-**扫描面（SPEC-165t）**：SimRISC 系列的变更记录**只保留在 `SimRISC-00`**——01–12
+* *扫描面**：SimRISC 系列的变更记录**只保留在 `SimRISC-00`**——01–12
 只校验「**不得**有变更记录附录」+ 册头版本；DADAO / Toolchain / Machine 各册
 （独立手册）仍逐册校验。
 
@@ -89,14 +89,14 @@ def main():
     errors = []
     stats = {"files": 0, "segments": 0, "rc_segments": 0, "bullets": 0}
     top_versions = {}     # group -> set（版本段顶部段版本）
-    header_versions = {}  # group -> set（册头版本，SPEC-165t）
+    header_versions = {}  # group -> set（册头版本）
 
     for rel in entries:
         p = REPO / rel
         stats["files"] += 1
         lines = p.read_text(encoding="utf-8").splitlines()
 
-        # ── 0. SimRISC-01..12：变更记录只保留在 SimRISC-00（SPEC-165t）──
+        # ── 0. SimRISC-01..12：变更记录只保留在 SimRISC-00──
         is_simrisc = "SimRISC-" in rel
         if is_simrisc and "SimRISC-00" not in rel:
             if any(APPENDIX_RE.match(l) for l in lines):

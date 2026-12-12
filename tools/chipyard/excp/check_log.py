@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_log — m12-chipyard-019 log oracle for the chipyard Tiny case.
+"""check_log log oracle for the chipyard Tiny case.
 
 Reads the ``+verbose`` harness log of ``tools/chipyard/excp/app.S`` and checks
 it against values that come from the *outside* of the run:

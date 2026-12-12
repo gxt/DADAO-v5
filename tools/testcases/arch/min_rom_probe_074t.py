@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-074t: cmp.{ut,uw,ub} result is 64-bit (ADR-0037 D1).
+"""Min ROM probe for cmp.{ut,uw,ub} result is 64-bit (ADR-0037 D1).
 
 Spec sources (expectations derived from these, never from QEMU):
   - .tao/adr/adr-0037-cmp-u-result-64bit.md D1:
@@ -45,9 +45,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -366,7 +366,7 @@ def selftest():
     """Prove each assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-074t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     checks = []
 
@@ -413,7 +413,7 @@ def main():
         print("ERROR: %s not found. Run 'make build-qemu' first." % QEMU)
         return 1
     print("=" * 78)
-    print("QEMU-074t Min ROM Probe (cmp.{ut,uw,ub} 64-bit result, ADR-0037 D1)")
+    print("Min ROM Probe (cmp.{ut,uw,ub} 64-bit result, ADR-0037 D1)")
     print("=" * 78)
 
     passed = failed = 0

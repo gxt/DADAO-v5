@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-006t RD Load/Store + MALIGN + jump/br.nz.
+"""Min ROM probe for RD Load/Store + MALIGN + jump/br.nz.
 
-Architecture (m20-spec-005 update): the probe is a raw `-kernel` image executed
+Architecture (update): the probe is a raw `-kernel` image executed
 at the Tiny profile entry under the fixed 8 KiB step5 BootROM
 (`bootrom_tiny.bin`).  A one-instruction resume slot points the firmware hmon
 handler at this image's report body, which turns the recorded
@@ -29,9 +29,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -444,7 +444,7 @@ TESTS = [
     # T12: stm.o+ldm.o round-trip (exact value)
     # Use rb18 = RAM+0x100 for data area.
     # NOTE (ISS-120 drift): the old "div-by-zero if equal → ILLI" trick is
-    # obsolete (SPEC-066t: div-by-zero yields a defined value, no fault), so the
+    # obsolete (div-by-zero yields a defined value, no fault), so the
     # match is now reported with a br.nz/FAIL arm (present-ISA equivalent).
     ("T12 stm.o+ldm.o round-trip",
      set48_rb(18, RAM_BASE + 0x100)      # rb18 = RAM+0x100
@@ -531,7 +531,7 @@ TESTS = [
      MALIGN_EXIT,
      "st.o at 4-byte offset not MALIGN"),
 
-    # T22: ROM store → CFXMEM（m20-spec-005；ADR-0004 D5.6 rev. 2026-12-01）
+    # T22: ROM store → CFXMEM（ADR-0004 D5.6 rev. 2026-12-01）
     # BootROM 属 cfx_power 核内地址空间，只读区写入按 spec/DADAO-12 报
     # CFXMEM，cause_info = 被访问地址；8B 对齐 ⇒ 不走 MALIGN。
     ("T22 st.o ROM → CFXMEM (cause_info = ROM address)",
@@ -653,7 +653,7 @@ def main(argv=None):
         return 1
 
     print("=" * 70)
-    print("QEMU-006t Min ROM Probe (load/store + MALIGN + jump/br.nz)")
+    print("Min ROM Probe (load/store + MALIGN + jump/br.nz)")
     print(f"QEMU: {QEMU}")
     print(f"BootROM: {bootrom}")
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-042t: cfx_pmem 64 KiB SRAM + SRAM<->PA DMA (Step 4).
+"""Min ROM probe for cfx_pmem 64 KiB SRAM + SRAM<->PA DMA (Step 4).
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
@@ -45,9 +45,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -77,7 +77,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ042t")
 TIMEOUT = 20
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -248,7 +248,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 # ---------------------------------------------------------------------------
@@ -1035,7 +1035,7 @@ LEGAL_PHASE_FAIL_HANDLER = exit_seq(0x19)
 @case("cfx5_cache_noop",
       "cfx5 off: exist reads 0; legal cache_ctrl no-op; illegal encoding => CFXREG")
 def _cfx5_cache_noop():
-    # User ruling 2026-11-22, now spec/DADAO-12 + m16-spec-002: the cache
+    # User ruling 2026-11-22, now spec/DADAO-12 + the cache
     # *model* decides whether cfx5 has effects, never whether it exists -- a
     # Linux kernel runs its cache maintenance unconditionally.  With the
     # default machine (cache-model=off) three things must hold:

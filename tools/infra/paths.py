@@ -8,7 +8,7 @@ for Makefile integration (``--make``) and single-key queries.
 All paths are resolved through ``Path(__file__).resolve()`` so that calls via
 symbolic links (e.g. ``~/tao/…`` → ``/mnt/tao/…``) still return real paths.
 
-``DADAO_INSTALL_ROOT`` (m20-infra-004) overrides the whole install root for one
+``DADAO_INSTALL_ROOT`` overrides the whole install root for one
 task: when set, ``sdk_dir`` becomes that root and every other key keeps its
 manifest-relative position under it (``.dadao/cross-toolchain`` →
 ``<root>/cross-toolchain``).  Unset ⇒ byte-identical default behaviour.  An
@@ -159,7 +159,7 @@ def host_toolchain_bin() -> Path:
 
 
 def host_tools_dir() -> Path:
-    """Absolute path to the host-only tools root (INFRA-050t).
+    """Absolute path to the host-only tools root.
 
     Host tools (e.g. the ``lli`` value-level oracle) are never target-side
     tools, so they live in their own root instead of ``cross-toolchain``.

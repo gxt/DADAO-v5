@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_codegen_e2e.py -- M3 CodeGen end-to-end gate (INTEG-012t).
+"""run_codegen_e2e.py -- M3 CodeGen end-to-end gate.
 
 Runs every program in ``toolchain/tests/unit/llvm/codegen/expected.yaml`` through the frozen M3
 single-TU pipeline and compares the **guest process exit code** against the
@@ -24,7 +24,7 @@ independently-derived expected value (it does NOT rely on lit exit codes):
 
 The `-bios` image is the fixed Kaiwu-Tiny BootROM firmware built by
 ``make build-bootrom`` -- the only image the Tiny `-bios` option accepts
-(spec/Kaiwu; m13-testcases-036 removed the legacy 56-byte flat
+(spec/Kaiwu; removed the legacy 56-byte flat
 BootROM firmware).  The raw `-kernel` application path is unchanged.
 
 The startup stub calls ``@main`` and reports the returned value (rd8) through
@@ -64,7 +64,7 @@ except ImportError:  # pragma: no cover
     sys.stderr.write("ERROR: PyYAML is required (used elsewhere in the repo)\n")
     sys.exit(2)
 
-# 本文件在 `tools/testcases/unit/run_codegen_e2e.py`（TESTCASES-076t 从集成驱动目录迁入）⇒ 仓库根在 3 层之上。
+# 本文件在 `tools/testcases/unit/run_codegen_e2e.py`（从集成驱动目录迁入）⇒ 仓库根在 3 层之上。
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 )
@@ -170,7 +170,7 @@ DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
 # Fixed Kaiwu-Tiny BootROM firmware (`make build-bootrom`; the same image
 # `bootrom-image` takes, spec/Kaiwu). Resolved through the single
 # source of truth for test artifacts (ADR-0016 D6/D7, tools/infra/paths.py), the
-# same way toolchain/tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.  m13-testcases-036:
+# same way toolchain/tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.
 # the legacy 56-byte `-bios` blob is no longer used by this gate.
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
                       / "bootrom_tiny.bin")
@@ -256,7 +256,7 @@ def _read_raw_crt0(path: str) -> str:
 
 # ``llc`` marks every externally visible program function ``.globl``: ``main``
 # plus any helper the IR leaves at external linkage (``add3``, ``sum18`` ...).
-# ``m14-llvm-007`` keeps emitting a relocation for a *global* symbol even when
+# keeps emitting a relocation for a *global* symbol even when
 # it is defined in the same section (the linked-ELF pipelines need that: the
 # linker must be able to interpose, e.g. crt0's ``call [rb0, main]``).  The raw
 # pipeline has no linker and ``objcopy`` does not apply relocations, so every
@@ -487,7 +487,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="M3 CodeGen end-to-end gate (INTEG-012t)")
+    ap = argparse.ArgumentParser(description="M3 CodeGen end-to-end gate")
     ap.add_argument("--llc", default=os.environ.get("LLC", DEFAULT_LLC))
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))
@@ -499,7 +499,7 @@ def main():
                          "-bios (default: the test-artifacts "
                          "bootrom/tiny/bootrom_tiny.bin built by "
                          "'make build-bootrom')")
-    # `m13-testcases-030`: the legacy 56-byte flat `-bios` blob was retired
+    # the legacy 56-byte flat `-bios` blob was retired
     # (its generator + artifact are gone), so the deprecated switch that fed
     # it is gone too — only `--bootrom` (fixed 8 KiB firmware) remains.
     ap.add_argument("--crt0", default=DEFAULT_CRT0)

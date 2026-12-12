@@ -6,7 +6,7 @@
 检查：
   1. (value & mask) == value 对每条记录
   2. value 与编码字段自洽：`value == (op << 24) | (ha << 18)`（MISC 子表）
-     或无 `ha` 的主表记录 `value == op << 24`（SPEC-164t 补位：只写 op/ha 而
+     或无 `ha` 的主表记录 `value == op << 24`（补位：只写 op/ha 而
      忘改 value 的漂移此前无门控可判）
   3. 记录内的字段不重叠且覆盖 [mask] 中所有为 1 的位
   4. 没有两条指令共享相同的 (mask, value) 编码空间
@@ -218,7 +218,7 @@ def main():
         if not ok:
             errors.append(f"ERROR: {msg}")
 
-        # 检查 value 与 op/ha 自洽（SPEC-164t）
+        # 检查 value 与 op/ha 自洽
         ok, msg = check_op_ha_value(rec)
         if not ok:
             errors.append(f"ERROR: {msg}")

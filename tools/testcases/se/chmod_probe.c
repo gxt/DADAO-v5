@@ -1,4 +1,4 @@
-/* SE chmod-family probe (GEM5-031t).
+/* SE chmod-family probe.
  *
  * The same source runs on the host (the reference: this really is Linux), on
  * gem5 SE and under qemu-user, so every assertion below is a fact about the

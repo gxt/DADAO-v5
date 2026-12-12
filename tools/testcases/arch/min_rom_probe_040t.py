@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-040t: `sub.o rdhb, rbhc, rbhd` (RB − RB → RD) semantics.
+"""Min ROM probe for `sub.o rdhb, rbhc, rbhd` (RB − RB → RD) semantics.
 
 Spec: ADR-0012 D9.1 / SimRISC-05: 加减操作.
 Encoding (contracts/opcodes.yaml): op=0x40, ha=0x33, mask=0xFFFC0000, value=0x40CC0000.
@@ -29,9 +29,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -328,7 +328,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-040t Min ROM Probe (sub.o_orrr_dbb: RB − RB → RD)")
+    print("Min ROM Probe (sub.o_orrr_dbb: RB − RB → RD)")
     print("=" * 70)
 
     passed = failed = 0

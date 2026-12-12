@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""manage_tests.py -- `make clean-tests` / `make test-repro` 的实现（TESTCASES-076t，P6）。
+"""manage_tests.py -- `make clean-tests` / `make test-repro` 的实现（P6）。
 
 两个子命令：
 
@@ -61,16 +61,16 @@ SCOPE_MAP: dict[str, list[str]] = {
         "libc-argv-dynamic", "tset",
         # 测试程序/产物统一落 `.dadao/tests`（用户 2026-12-06 20:39）：
         "picolibc-tests", "ansibench-tiny", "ansibench-user", "linux-suite",
-        # 套件公共构建缓存（m20-infra-050）：同节点共享、只读复用。
+        # 套件公共构建缓存：同节点共享、只读复用。
         "suite-build-cache",
     ],
     "longrace": [
         "longrace", "longrace-members", "marathon", "night", "prebuild",
         "preflight",
     ],
-    # L2 报告/seed（m20-infra-012）：与 longrace/L3 同为只读汇总报告。
+    # L2 报告/seed：与 longrace/L3 同为只读汇总报告。
     "l2": ["l2"],
-    # L3 报告（TESTCASES-083t）：与 longrace 同为只读汇总报告，不可逐字节复现。
+    # L3 报告：与 longrace 同为只读汇总报告，不可逐字节复现。
     "l3": ["l3"],
 }
 
@@ -391,7 +391,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             scope="longrace", root=str(root), dry_run=False, producer=None, inject=None))
         checks.append(("repro longrace => explicit refuse (rc=2)", rc == 2, f"rc={rc}"))
 
-        # l3 显式拒绝（TESTCASES-083t）
+        # l3 显式拒绝
         rc = cmd_repro(argparse.Namespace(
             scope="l3", root=str(root), dry_run=False, producer=None, inject=None))
         checks.append(("repro l3 => explicit refuse (rc=2)", rc == 2, f"rc={rc}"))

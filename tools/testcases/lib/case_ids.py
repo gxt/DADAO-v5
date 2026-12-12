@@ -7,7 +7,7 @@ report readers and the engine-parity report use the same spelling::
 
     embench/<benchmark>-<opt>          e.g. embench/aha-mont64-O2
 
-Keep this module the single source of that spelling (m20-infra-060: the
+Keep this module the single source of that spelling (the
 reports used to carry a mix of ``crc32``, ``crc32/O2``, ``aha-mont64(-O2)``
 and ``embench/aha-mont64-O2`` for the same case, so cross-engine comparison
 had to guess).

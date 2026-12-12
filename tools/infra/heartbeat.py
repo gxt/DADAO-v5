@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""heartbeat.py -- JSONL liveness heartbeat for long simulations (m20-infra-037).
+"""heartbeat.py -- JSONL liveness heartbeat for long simulations.
 
 A long run that prints nothing until it ends cannot be told apart from a hung
 one.  This module writes one JSON object per line, flushed immediately, with the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU-042t evidence probe: DADAO M1 ELF loader (path A) + raw-bin compat.
+""" evidence probe: DADAO M1 ELF loader (path A) + raw-bin compat.
 
 Contract sources (spec-first; encodings NOT taken from QEMU):
   - contracts/opcodes.yaml            (instruction op/ha/masks)
@@ -46,9 +46,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -83,7 +83,7 @@ def _repo_root():
 
 REPO_ROOT = _repo_root()
 QEMU = os.path.join(REPO_ROOT, ".work/build/qemu/qemu-system-dadao")
-WORKDIR = "/tmp/opencode/QEMU-042t"
+WORKDIR = "/tmp/opencode/min-rom-probe-042"
 TIMEOUT = 20
 
 # Memory map (ADR-0004 D1; RAM base per rev. 2026-10-11)

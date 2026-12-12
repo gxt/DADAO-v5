@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-038t: FP runtime `dst_rd0` ILLI (15 rd-destination insns).
+"""Min ROM probe for FP runtime `dst_rd0` ILLI (15 rd-destination insns).
 
 Spec sources (expectations derived by hand from these, never from QEMU/LLVM):
   - spec/SimRISC-00: 数据寄存器 / 浮点寄存器
@@ -26,7 +26,7 @@ Verification channels (same conventions as min_rom_probe_034t/035t/036t/037t):
   * non-rd0 control cases -> same body + PASS epilogue; must exit 0x00.
   * E2E cases    -> in-ROM compare + SYS_EXIT PASS/FAIL epilogue.
 
-Reverse gate (.work/evidence/QEMU-038t/run.sh --inject) injects one
+Reverse gate (.work/evidence//run.sh --inject) injects one
 individually-attributed per-family regression at a time into the implementation
 (convert_f2i / classify / compare / rf2rd), requires ONLY that family's rd0
 cases to FAIL, restores, rebuilds and requires the probe green again.
@@ -39,9 +39,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -512,7 +512,7 @@ def selftest():
     """Prove every assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-038t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     results = []
 
@@ -556,7 +556,7 @@ def main():
         return 1
 
     print("=" * 78)
-    print("QEMU-038t Min ROM Probe (FP runtime dst_rd0 ILLI, 15 rd-dest insns)")
+    print("Min ROM Probe (FP runtime dst_rd0 ILLI, 15 rd-dest insns)")
     print("=" * 78)
 
     passed = failed = 0

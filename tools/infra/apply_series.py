@@ -18,7 +18,7 @@ E5 (apply side):
 * after applying the patch set the tool runs ``git add -A`` and
   ``git commit -m "dadao: <component> patch series"``.  Identity and dates are
   **fixed** so the same patched tree yields the same gitlink on every machine
-  (``m20-chipyard-018``): author/committer = ``dadao <dadao@localhost>`` and
+  author/committer = ``dadao <dadao@localhost>`` and
   both dates = the base commit's committer date.  Nothing is read from the
   local ``user.name``/``user.email`` or from the wall clock;
 * re-running is idempotent: when HEAD is already ``base+1`` and its content
@@ -36,13 +36,13 @@ are not yet applied get ``git apply``.
 they are skipped explicitly (``component=<name>: patchless, skip``) instead
 of raising ``KeyError``; same guard as ``check_patch_tree.py``.
 
-``--component <name>`` (``m14-infra-003``) restricts the run to the named
+``--component <name>`` restricts the run to the named
 components (repeatable, manifest order preserved).  It exists so a gate can
 touch **one** component (the K0 closure gate only re-applies ``linux``) without
 writing the other source trees.  Without the flag the traversal is exactly the
 one described above — same components, same order, same output.
 
-Source-tree write ownership (``m20-infra-003``, user ruling 2026-11-28)
+Source-tree write ownership (user ruling 2026-11-28)
 ----------------------------------------------------------------------
 The shared checkout ``<work_root>/source/<name>`` is written **only** by the
 merge action (main session).  A task works in its own private tree instead
@@ -95,7 +95,7 @@ import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED_OWNER_ENV = "DADAO_SHARED_SOURCE_OWNER"
-# Reproducible patch-set commit (m20-chipyard-018, ISS-m20-270): the same tree
+# Reproducible patch-set commit (ISS-m20-270): the same tree
 # must produce the same gitlink hash on the controller and on every node.  The
 # local git identity and the wall clock are host state, so freeze both.  The
 # date is derived from the base commit (not an arbitrary constant), which makes

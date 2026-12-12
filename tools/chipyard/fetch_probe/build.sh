@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the m12-chipyard-018 fetch-port probe bench.
+# Build the fetch-port probe bench.
 #
 #   bash tools/chipyard/fetch_probe/build.sh BUILDDIR [SRCDIR]
 #

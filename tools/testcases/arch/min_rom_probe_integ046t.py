@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""INTEG-046t probe: step5 BootROM chain, Kaiwu-Vast current layout.
+""" probe: step5 BootROM chain, Kaiwu-Vast current layout.
 
 Expectations come from the frozen interface sources, not from the firmware
 implementation:
@@ -8,7 +8,7 @@ implementation:
     entered -- user ruling 2026-11-02 / ADR-0043 D1/D4);
   * spec/Kaiwu §6.1/§6.2 (flat power+hmon segments at 8-byte aligned
     build-time constants; no table) and the remaining failure code 0xB7
-    (the table/ELF codes 0xB1-0xB6 were removed by m22-testcases-001);
+    (the table/ELF codes 0xB1-0xB6 were removed);
   * spec/DADAO-12 + ADR-0043 D10 (identity superpage PTE:
     HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags 0xEF); DADAO-13 +
     ADR-0045 D4 (hypv cg3 reset rows / cg_reg_deleg).
@@ -20,7 +20,7 @@ Layout driven here:
   * `-kernel` supplies the **test body** at `kernel_base` (0x10_0000,
     `kernel_reserved=0`): hmon programs `cfx_umon.hypv.excp_vector = ENTRY`
     and traps there, so the body must exist or the chain ends in UNDI
-    (`TESTCASES-094t `, task book E5);
+    (task book E5);
   * the body is built here (raw words), runs as cfx_umon in hypv with PTW on,
     records its observations into rd5..rd30 and exits via semihosting.
 
@@ -76,7 +76,7 @@ TIMEOUT = 60
 QEMU = DEFAULT_QEMU
 BOOTROM_IMAGE = DEFAULT_BOOTROM
 
-# BootROM geometry / flat layout (m22-testcases-001; spec/Kaiwu §6.1).
+# BootROM geometry / flat layout (spec/Kaiwu §6.1).
 # The image has no table: the builder writes a `<image>.layout.json` sidecar.
 BOOT_MAGIC = 0x30001
 POWER_WINDOW = 0x10000

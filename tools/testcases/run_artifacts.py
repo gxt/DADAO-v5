@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run-directory artifacts for the user-mode suite drivers (INFRA-093t).
+"""Run-directory artifacts for the user-mode suite drivers.
 
 Every driver invocation gets its own run directory::
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`spec_cite` 目标存在性门控（SPEC-165t，SPEC-166t 改「手册: 目标」形）。
+"""`spec_cite` 目标存在性门控（改「手册: 目标」形）。
 
 为什么
 ------
@@ -7,7 +7,7 @@
 若规范重编号/删节/改名后引用不跟着改，引用会**静默指向不存在的节**。
 本门控把「书 + 目标」在 `spec/` 中真实存在作为硬条件。
 
-引用形（SPEC-166t，**不带 `§`、不带节号**）
+引用形（**不带 `§`、不带节号**）
 ------------------------------------------
 * 指令类：``SimRISC-07: ftmin`` —— 目标须出现在该册 **附录 A（汇编指令速查）** 的助记符列；
 * 非指令类：``SimRISC-00: 编码布局`` / ``DADAO-21: 参数寄存器`` —— 目标须命中该册某标题
@@ -175,7 +175,7 @@ def run(spec_dir: Path, contracts: Path, tests: Path, verbose: bool = True) -> i
     return 0
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """基线 PASS；3 类注入（错助记符 / 错标题 / 旧 `§` 形）⇒ 均须 FAIL。"""
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-166t"
     tmp_root.mkdir(parents=True, exist_ok=True)

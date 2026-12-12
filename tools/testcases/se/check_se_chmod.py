@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-engine chmod-family probe (GEM5-031t).
+"""Cross-engine chmod-family probe.
 
 ``chmod_probe.c`` asserts the guest's file-permission rules (``chmod`` through
 musl's ``fchmodat``, ``fchmod``, the legacy ``fchmodat``, and ``fchmodat2``

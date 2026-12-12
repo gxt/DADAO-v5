@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""TESTCASES-094t : minimal two-cfx asynchronous-capture probe (ADR-0061 R2).
+"""minimal two-cfx asynchronous-capture probe (ADR-0061 R2).
 
-Purpose (ownership decision, not a replacement for INTEG-050t/051t): decide
+Purpose (ownership decision, not a replacement for): decide
 whether a failure to deliver TIMER (source cfxha 15) / PMEM_DMA (source cfxha
 32) is a *test-asset* or a *QEMU* defect.  The probe contains no SBI provider,
-no harness beyond what is needed to observe deliveries, and no INTEG-050t/051t
+no harness beyond what is needed to observe deliveries, and no
 code.
 
 Model under test (ADR-0061 R2, spec/DADAO-12):
@@ -127,7 +127,7 @@ RAM_ILLI_N = 0x068       # sync ILLI recorded inside the handler
 RAM_HANDOFF = 0x070      # 1 while the handler hands off to cfx_smon
 RAM_ARM_IP = 0x078       # body address that armed the current timer
 
-# Timing-model-neutral bounds (TESTCASES-102t): QEMU drives the virtual clock
+# Timing-model-neutral bounds: QEMU drives the virtual clock
 # from host time, so arm a 10 ms relative deadline and poll with a bounded
 # iteration count (a lost event still terminates in failure).
 DELTA_NS = 10_000_000
@@ -216,7 +216,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 

@@ -1,4 +1,4 @@
-@@ vastdcache.S — DADAO D-Cache 探针（`m16-chipyard-009`）
+@@ vastdcache.S — DADAO D-Cache 探针
 @@
 @@ 目的：在 `WumingVastConfig` 上覆盖「8 路 × 128 组 × 64 B、写回 + 写分配、
 @@ PTW 走 D-Cache 端口」的语义面。页表几何、PTE 值、数据 magic、组索引与
@@ -14,7 +14,7 @@
 @@     r15：re-touch B7 → r16：L10 填表（淘汰 LRU = B2）
 @@     r17：再读 B1 ⇒ 已被淘汰、重填（数据仍是自己的 magic）
 @@
-@@   C 写回 + 写穿时机（独立观测量 = 取指端口；`m16-chipyard-010` 起取指侧有
+@@   C 写回 + 写穿时机（独立观测量 = 取指端口；起取指侧有
 @@     I-Cache，因此把写回落地后要先按 LRU 把那条取指行挤出去再跳）
 @@     r18：从核内 SRAM 读 8 B 指令字（`trap cfx_hmon, 0` + 占位指令）
 @@     r19：把指令字**经 D-Cache 写**到代码页后，跳过去 —— 内存里仍是旧值 0
@@ -73,11 +73,11 @@
 	jump	[rb4, rd0, 0]
 .endm
 
-@@ m16-chipyard-010：把代码行从 **I-Cache** 里按 LRU 挤出去。
+@@ 把代码行从 **I-Cache** 里按 LRU 挤出去。
 @@   每个淘汰块 = 一行（64 B），首条指令 `jump [rb10, rd0, 0]` 直接返回；
 @@   八块同组（PA[12:6] = 64）、tag 互不相同 ⇒ 第 8 块淘汰最久未用的代码行。
 @@   有了 I-Cache 之后，写回是否已落到内存不再能由「取指仍读到旧值」单独观测，
-@@   必须先让取指行失效，再跳过去（`m16-chipyard-010`）。
+@@   必须先让取指行失效，再跳过去。
 .macro IC_EVICT va
 	set.rb	rb9, \va
 	set.rb	rb10, 1f
@@ -274,7 +274,7 @@ STUB_WORD:
 	.p2align 3
 	.dd.o64	0				@@ L2[0]
 	.dd.o64	PTE_SELF			@@ L2[1]
-	.dd.o64	PTE_EV0				@@ L2[2]（I-Cache 淘汰块，m16-chipyard-010）
+	.dd.o64	PTE_EV0				@@ L2[2]（I-Cache 淘汰块）
 	.dd.o64	PTE_EV1				@@ L2[3]
 	.dd.o64	PTE_DATA			@@ L2[4]
 	.dd.o64	PTE_DATA1			@@ L2[5]

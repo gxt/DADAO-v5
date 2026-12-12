@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_fma_probe — `ftfma`/`fofma` probe images (m21-chipyard-002).
+"""gen_fma_probe — `ftfma`/`fofma` probe images.
 
 Two classes, `ftfma` and `fofma`, each 72 vectors (`ieee_fma.vectors`): 18
 operand shapes covering exact/inexact/tie/overflow/underflow/subnormal/

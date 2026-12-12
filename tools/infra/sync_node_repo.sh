@@ -15,7 +15,7 @@
 # 节点侧的 fetch/reset/clean 与组件重放仍共用同一个工作树，故整段用 `flock`
 # 串行化（等待而不是失败；不得靠重试掩盖）。
 #
-# 测试语料源树默认对齐（m20-infra-055）：节点只需要测试语料源树，不需要
+# 测试语料源树默认对齐：节点只需要测试语料源树，不需要
 # qemu/gem5/chipyard/linux/musl/busybox 的构建源（那些由主控机 .longrace 私有树
 # 构建后只同步产物）。默认对每个**存在且可重放**的 `.work/source/<corpus>`
 # （embench-iot / libc-test / picolibc / ltp）跑 `replay_source.sh <corpus>`；
@@ -99,7 +99,7 @@ PY
     echo "sync-node-repo: --reset-components: $COMPONENTS"
 fi
 
-# m20-infra-055: corpus source trees are aligned on every sync (no flag to
+# corpus source trees are aligned on every sync (no flag to
 # remember).  The list is the same one longrace's nodes-source-state gate uses.
 CORPUS_COMPONENTS="$("$PYTHON" - "$ROOT" <<'PY'
 import sys

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""反造假注入测试（TESTCASES-008t 验收 6）。
+"""反造假注入测试（验收 6）。
 
-在 /tmp/opencode/TESTCASES-008t/ 副本注入 5 类错误，
+在 /tmp/opencode/test-anti-forgery-selftest/ 副本注入 5 类错误，
 确认 validator 全部捕获并 exit 1。
 
 用法：python3 tools/testcases/test_anti_forgery_008t.py
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-WORK = "/tmp/opencode/TESTCASES-008t"
+WORK = "/tmp/opencode/test-anti-forgery-selftest"
 ISA_DIR = os.path.join(WORK, "tests", "inst", "base")
 CONTRACTS_DIR = os.path.join(WORK, "contracts")
 VECTORS_DIR = os.path.join(WORK, "tests", "inst")

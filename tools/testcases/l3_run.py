@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """l3_run.py -- L3 orchestration: full QEMU + sampled gem5/chipyard, fanned out.
 
-Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
+Coverage contract (user 2026-11-30 ruling)
 ------------------------------------------------------------
 * **QEMU is full**: ``tests/inst`` (one image per ``.S``) and
   ``tests/arch`` (``--level all``) run every case on qemu-system.
@@ -40,7 +40,7 @@ Coverage contract (user 2026-11-30 ruling, ``m20-infra-012``)
   id-level (``tests/data/cost-model-cases.yaml``, measured by
   ``tools/testcases/measure_case_walls.py``); ``inst`` keeps the cell median
   (one batched runner per host).  Without id-level costs the LPT packs two
-  slow cases on one host and none on another (m20-infra-018).
+  slow cases on one host and none on another.
 * **Fail-closed fan-out**: an unreachable node, a missing per-host result or a
   case-count mismatch makes the run rc!=0.  There is no silent partial pass.
 * **Cross-host toolchain identity** (``ISS-m20-340``): preflight compares every
@@ -127,14 +127,14 @@ DEFAULT_MEMBERS: list[tuple[str, str, str]] = [
     ("tset", "embench-smoke", "make check-tset-embench-smoke"),
     ("tset", "m6-integration", "make test-m6"),
     # Linux K gates moved from L2 to L3 when L2 became the four-engine budgeted
-    # layer (m20-infra-012): they are end-to-end full checks, not a sample.
+    # layer: they are end-to-end full checks, not a sample.
     ("linux", "k0", "make check-linux-k0"),
     ("linux", "k1", "make check-linux-k1"),
     ("linux", "k2", "make check-linux-k2"),
     ("linux", "k5", "make check-linux-k5"),
     ("linux", "k6", "make check-linux-k6"),
     # 25-service table + PTW/TLB carrier probes are outside arch.yaml; keep them
-    # in L3 now that L2 no longer runs check-arch-smoke (m20-infra-012).
+    # in L3 now that L2 no longer runs check-arch-smoke.
     ("arch", "smoke-carrier", "make check-arch-smoke"),
 ]
 
@@ -490,7 +490,7 @@ def _place(hosts: list[dict], key: tuple[str, str, str], price
 
     ``price(host)`` is the case's measured wall *on that host*: the node table
     is per host class, so the same case can cost 84 s on a ``local64`` and
-    111 s on an ``ssh40`` (m20-infra-020).
+    111 s on an ``ssh40``.
     """
     best = None
     corpus = key[0]
@@ -755,7 +755,7 @@ def parse(kind, path, ids, cmd_wall=0.0):
     The suite runners emit several artifact schemas (``inst`` records,
     ``results`` with ``status``/``verdict``, and ``cases`` keyed by
     ``benchmark``/``name``/``case``/``case_id``).  Recognize them all so a
-    member-level run yields per-case rows (m20-infra-044).
+    member-level run yields per-case rows.
     """
     p = Path(path)
     if not p.is_file():
@@ -786,7 +786,7 @@ def parse(kind, path, ids, cmd_wall=0.0):
                         "timeout": any(r == -2 for r in rcs)})
     elif kind in ("embench", "ansibench", "libc", "llvm"):
         for rec in data.get("cases", []):
-            # Prefer the driver's own id; never re-spell it (m20-infra-060).
+            # Prefer the driver's own id; never re-spell it.
             # A driver record that only names a benchmark+opt gets the
             # canonical embench/<bench>-<opt> spelling used by the drivers,
             # --list-cases, --only/--filter and cases.tsv.
@@ -1875,7 +1875,7 @@ def run_distributed(args) -> int:
     # Member logs: never truncate.  A dispatched member's log is its host
     # slices' runner output appended under a host header (read back from the
     # node); a monolithic member already wrote its own log.  The summary goes
-    # to summary.tsv, NOT over the log (m20-infra-018; `unit-full.log` was
+    # to summary.tsv, NOT over the log (`unit-full.log` was
     # 211 KB -> 48 B).
     log_errors = collect_member_logs(report, hosts, results, all_rows)
     errors.extend(log_errors)
@@ -2085,7 +2085,7 @@ def _selftest_workdir(args: argparse.Namespace, prefix: str) -> Path:
     ``cmd_selftest`` deletes it in a ``finally`` so an exception (or a failed
     assertion) cannot leave a stale dir behind; a leftover
     ``/tmp/opencode/l3-run-selftest-*`` used to turn ``check-temp-dirs`` red two
-    hours later (m20-infra-018 follow-up).  ``--keep`` is the explicit
+    hours later (follow-up). ``--keep`` is the explicit
     diagnostic mode and keeps the dir under ``.work/`` with its task prefix.
     """
     parent = (Path(args.tmp_root) if args.tmp_root
@@ -2183,7 +2183,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks.append(("L3 is the L2 union (idl+tset smokes+linux+carrier)",
                    need <= members, str(sorted(need - members))))
 
-    # Global LPT on the real cost model (m20-infra-018): every case once, every
+    # Global LPT on the real cost model: every case once, every
     # host loaded, projected wall ratio within the balance bound.
     five = parse_hosts("tao-clab:local@64,ics150:local@40,ics160:local@40,"
                        "ics170:local@40,ics180:local@40")
@@ -2275,7 +2275,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks.append(("without per-case costs the cell median is used",
                    toy_walls == [72.5, 72.5, 72.5], str(toy_walls)))
 
-    # Host-class pricing (m20-infra-020): the same case is priced on the host
+    # Host-class pricing: the same case is priced on the host
     # it lands on, so a case that is cheap only on a node goes to the node.
     hc_hosts = parse_hosts("h1:local@64,h2:ssh@40")
     hc_cells = {("arch", "chipyard", "vast"): {

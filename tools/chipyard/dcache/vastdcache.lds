@@ -1,5 +1,5 @@
 /*
- * vastdcache.lds — `tools/chipyard/dcache/vastdcache.S` 的链接布局（`m16-chipyard-009`）。
+ * vastdcache.lds — `tools/chipyard/dcache/vastdcache.S` 的链接布局。
  *
  * 两套地址：
  *   * 探针自身与指令字在 hmon mode-SRAM（`0x0fff_0000_2000` 起，
@@ -83,7 +83,7 @@ SECTIONS
   . = 0x81000;
   .code_old : { *(.code_old) } : code
 
-  /* m16-chipyard-010：I-Cache 淘汰块（页 2、3、10..15 偏移 0x1000，组 64） */
+  /* I-Cache 淘汰块（页 2、3、10..15 偏移 0x1000，组 64） */
   . = 0x21000;
   .ev_ev0 : { *(.ev_EV0) } : ev0
 

@@ -111,7 +111,7 @@ class uart_transport_t : public tsi_transport_t {
     fd_ = ::open(tty.c_str(), O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (fd_ < 0) throw_errno("uart: cannot open " + tty);
     configure(tty, speed);
-    // m19-chipyard-022: start from a clean tty.  Bytes left over from the
+    // start from a clean tty. Bytes left over from the
     // previous process / previous bitstream would otherwise be read as the
     // first response (seen as a spurious DESYNC right after programming).
     if (::tcflush(fd_, TCIOFLUSH) != 0) throw_errno("uart: tcflush " + tty);
@@ -122,7 +122,7 @@ class uart_transport_t : public tsi_transport_t {
       ::tcdrain(fd_);
       ::close(fd_);
     }
-    // m19-chipyard-022: frame-gap statistics.  TSI has no in-frame resync, so
+    // frame-gap statistics. TSI has no in-frame resync, so
     // a gap inside a frame is not recoverable at the target; print the
     // observed inter-frame gaps so a run can show that frames are written
     // atomically and the link is idle between them.
@@ -141,7 +141,7 @@ class uart_transport_t : public tsi_transport_t {
   void read_chunk(addr_t taddr, size_t nbytes, void* dst) override {
     check_word_aligned(taddr, nbytes, "read");
     if (nbytes == 0) return;
-    // m19-chipyard-022: one frame = one write + one tcdrain.  TSI assumes a
+    // one frame = one write + one tcdrain. TSI assumes a
     // continuous, error-free byte stream; splitting a frame into per-word
     // writes lets a USB/tty hiccup open a gap in the middle of a frame, which
     // the FPGA receive path cannot tell from a new frame.
@@ -158,7 +158,7 @@ class uart_transport_t : public tsi_transport_t {
   void write_chunk(addr_t taddr, size_t nbytes, const void* src) override {
     check_word_aligned(taddr, nbytes, "write");
     if (nbytes == 0) return;
-    // m19-chipyard-022: header + payload in one buffer, one write, one
+    // header + payload in one buffer, one write, one
     // tcdrain at the frame end.
     std::vector<uint8_t> buf;
     buf.reserve(20 + nbytes);
@@ -268,7 +268,7 @@ class uart_transport_t : public tsi_transport_t {
     }
   }
 
-  // m19-chipyard-022: the whole frame goes out in one write, then one
+  // the whole frame goes out in one write, then one
   // tcdrain.  A frame must never be split: TSI has no in-frame resync.
   void write_frame(const std::vector<uint8_t>& frame) {
     // Nothing may be appended to a frame after this point: the whole frame is

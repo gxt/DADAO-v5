@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""INTEG-049t probe: cg7 internal space description registers (16 blocks x 4).
+""" probe: cg7 internal space description registers (16 blocks x 4).
 
 Expectations are derived by hand from
   - spec/DADAO-12 (core-internal address space: smon/hmon/pmem 64 KiB
@@ -12,7 +12,7 @@ Expectations are derived by hand from
     256 KiB window is the pre-v5 baseline and does not apply to this profile);
   - .tao/contracts/contract-see.md (cg7 block-level contract) and (核内
     地址映射);
-  - .tao/tasks/integ/INTEG-049t-*.md「已确认口径」(user-given block table,
+  .tao/tasks/integ/-*.md「已确认口径」(user-given block table,
     2026-10-31): smon/hmon `desc=0x3 attr=R|W|X`; pmem `desc=0x3 attr=R|W`
     (X=0); power `desc=0x5 attr=R|X`;
   - spec/Kaiwu (test-machine cfx set; unimplemented cfx => CFXREG).
@@ -20,7 +20,7 @@ Not from the QEMU implementation.
 
 Probe layout (one ROM per case, `-bios` window at 0xffff_ffff_0000):
   * reset runs power (cfx63/hypv); a 2-instruction prefix hands over to hmon
-    (cfx3/hypv) exactly like INTEG-044t/045t/048t;
+    (cfx3/hypv) exactly like;
   * the body runs in hmon/hypv, which the reset masks already allow to read
     every implemented cfx's registers, so no permission surgery is needed;
   * observation: the last `-d cpu` dump block (rd values, cfx cause frames)
@@ -44,9 +44,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -78,7 +78,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ049t")
 TIMEOUT = 20
 
-# TESTCASES-094t : the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 BODY_OFF = 0x000        # hmon (cfx3/hypv) body (the prelude owns offset 0)
@@ -100,7 +100,7 @@ BLOCK0 = {
     # offset 0x3ff_ffc0_0000 with size 0x40_0000 (start+size == 2^42).
     # QEMU's current cg7 table still publishes the old 256 KiB window
     # (0x3ff_fffc_0000/0x4_0000): `space_power` is BLOCKED against this
-    # spec-derived expectation (TESTCASES-094t), never relaxed to QEMU.
+    # spec-derived expectation, never relaxed to QEMU.
     63: (0x5, 0x3FF_FFC0_0000, 0x40_0000, 0x5),   # power ROM  R|X
 }
 # core-internal start addresses (independent of the cg7 read-back)
@@ -151,7 +151,7 @@ def load_rd(rd, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 
@@ -455,7 +455,7 @@ def _write_cfxreg():
 @case("unimpl_cfx", "cfx1 (jmon, allocated/unimplemented) cg7 rc0 read => CFXREG")
 def _unimpl_cfx():
     # The former "allocated but unimplemented" control (cfxha 33, blk) is
-    # implemented on Kaiwu-Vast since m23-qemu-001, so it can no longer serve
+    # implemented on Kaiwu-Vast, so it can no longer serve
     # that role.  cfx1/jmon is allocated (non-reserved) and implemented in
     # neither profile...
     body = probe_base()

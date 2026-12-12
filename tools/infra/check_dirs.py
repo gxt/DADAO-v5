@@ -39,7 +39,7 @@ CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
               "picolibc_sysroot_dir", "test_artifacts_dir", "images_dir")
 
 # Patterns to scan for symlink prefix violations（工具链层 `toolchain/**/*.py` 随
-# `m23-toolchain-001` 从 tools/tests 迁入，扫描面跟着走，防静默漏扫）。
+# 从 tools/tests 迁入，扫描面跟着走，防静默漏扫）。
 SCAN_GLOBS = [
     "Makefile",
     "tools/**/*.py",
@@ -144,7 +144,7 @@ def check_symlink_prefix(errors: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Static import targets of sim/tools/gem5/b7_ref.py (m13-testcases-046)
+# Static import targets of sim/tools/gem5/b7_ref.py
 # ---------------------------------------------------------------------------
 B7_REF = ROOT / "sim/tools/gem5/b7_ref.py"
 B7_REF_MODULES = {
@@ -268,7 +268,7 @@ def check_uartpty_links(errors: list[str]) -> None:
                 f"uartpty residue in the repository root: {entry.name} "
                 f"(a UART PTY link was written to the cwd; set "
                 f"DADAO_UARTPTY_DIR to a directory outside the tree -- "
-                f"m19-chipyard-028)"
+                f"chipyard-028)"
             )
 
 
@@ -362,7 +362,7 @@ def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
 
     A task worktree that has its **own** ``.work`` starts from an empty build
     tree: ``make check-*`` then rebuilds LLVM (13 GB) into it and fills tmpfs
-    (``m12-chipyard-012``).  The mirror image is ``ISS-left-019`` (a worktree
+    . The mirror image is ``ISS-left-019`` (a worktree
     without the links, or a probe resolving through them, writes into the main
     tree).  ``git worktree list`` is the source of truth; the first entry is the
     main worktree (which legitimately owns the real directories).

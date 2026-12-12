@@ -23,7 +23,7 @@ Exit channel (ADR-0020 D8: semihosting SYS_EXIT replaces the legacy MMIO halt de
   QEMU with `-semihosting-config enable=on,target=native` (ADR-0020 D7).
   Fault cases (spec/Kaiwu) are observed as the monitor-segment
   code `0xF0|exception_bit`: Vast's hmon writes the RAM fault record and exits
-  with that code itself (TESTCASES-092t); Tiny's minimal hmon only saves
+  with that code itself; Tiny's minimal hmon only saves
   `cause_id` and escapes to the return slot +0xF8, so the test image installs
   its own landing pad, which issues SYS_EXIT with the same code.
 
@@ -38,7 +38,7 @@ import yaml
 
 # Machine geometry is read from contracts/machine.yaml + tests/ee-<env>/
 # runtime.yaml through the
-# single reader (TESTCASES-091t).  No RAM/ROM/entry literal lives in the harness.
+# single reader . No RAM/ROM/entry literal lives in the harness.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import machine_profile  # noqa: E402
 
@@ -82,7 +82,7 @@ DUMP_RB     = 62                      # rb62: dump pointer
 HMON_RB     = 60                      # rb60: hmon data-page base (fault landing pad)
 
 # cfx3 hmon 的数据页与页内帧槽（`spec/Kaiwu`：数据 0x0C00–0x0CFF；
-# 页内槽 = 固件/框架契约，m19-testcases-005；常量源 = machine_profile，消费者不写裸偏移）：
+# 页内槽 = 固件/框架契约，；常量源 = machine_profile，消费者不写裸偏移）：
 # +0x00 cause_id (one-hot, spec/DADAO-12), +0x18 return address.
 # `spec/Kaiwu`: power writes the default (`trap+4`), the framework
 # (the application image) may overwrite it -- that is how the Tiny fault
@@ -253,11 +253,11 @@ def emit_load_imm64_rd_fixed(rd, value):
 def uses_hmon_landing_pad(vector_case):
     """Tiny 故障例是否必须自带 hmon 落点。
 
-    Tiny 的固定固件 hmon 是「最小保存-跳转」（m13-integ-007 用户裁定）：只把
+    Tiny 的固定固件 hmon 是「最小保存-跳转」（用户裁定）：只把
     `cause_id` 存进 hmon 数据页 +0x00 并 `escape` 到返回槽 +0x18 指向的地址，
     自身不产生退出码。故障口径因此由被测镜像安装落点、读 cause 后产生
     （`spec/Kaiwu`）。Vast 的 hmon 写 RAM `fault_record` 并按固件
-    策略直接退出（TESTCASES-092t）⇒ 不需要落点。
+    策略直接退出⇒ 不需要落点。
     """
     return (bool(vector_case.get("expected_fault"))
             and bool(_PROFILE.get("hmon"))
@@ -578,7 +578,7 @@ def build_test_section(vector_case):
     Optional ``sequence: [word, word, ...]`` emits several raw encoding words
     back to back.  It exists for `sc`, whose success path is only reachable
     after a same-address `lr` (SimRISC-12 原子指令) and therefore cannot be
-    expressed by a single instruction (QEMU-067t; see the task book's
+    expressed by a single instruction (see the task book's
     "已知边界").  When ``sequence`` is absent the behaviour is byte-identical
     to before.
     """

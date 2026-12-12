@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # picolibc-probe compile harness (measurement only; writes only under $OUT).
-# Canonical location: tools/testcases/ (LLVM-080t rework; previously only under the
+# Canonical location: tools/testcases/ (rework; previously only under the
 # gitignored .work/log/testcases/).  No `cd`: every read/write is $OUT- or repo-qualified.
 CLANG=/mnt/tao/DADAO-v5/.dadao/cross-toolchain/bin/clang
 T=/mnt/tao/DADAO-v5/.work/source/picolibc

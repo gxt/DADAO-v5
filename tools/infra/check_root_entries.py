@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""L1 gate: repository-root entries must be git-tracked or runtime-whitelisted
-(m20-infra-038).
+"""L1 gate: repository-root entries must be git-tracked or runtime-whitelisted.
 
 背景：2026-12-04 一条远端同步脚本把 `mkdir $HOST:$PATH` 当成本地路径执行，
 在仓库根落出一个名字含 `:` 的空目录树；git 不跟踪空目录、既有门控也不覆盖
@@ -128,7 +127,7 @@ def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
         if char:
             errors.append(
                 f"root entry {name!r} contains {char!r} "
-                f"(remote `host:path` leaked into the working tree; m20-infra-038)"
+                f"(remote `host:path` leaked into the working tree)"
             )
     for name in allowed_names:
         char = _bad_char(name)
@@ -143,7 +142,7 @@ def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
         errors.append(
             f"untracked root entry {name!r}: not in `git ls-files` and not in "
             f"{ALLOW_RELPATH} (add a `[[allow]]` entry with a reason, or remove "
-            f"it; m20-infra-038)"
+            f"it)"
         )
 
     # R4: 白名单声明但磁盘上没有 ⇒ 提示过期（默认只报告，--strict 转 FAIL）。
@@ -180,7 +179,7 @@ def run_check(root: Path, allow_path: Path, strict: bool = False) -> int:
 
 
 # ---------------------------------------------------------------------------
-# --self-test：临时 git 仓库，逐类注入，全部真实可达 FAIL（m20-infra-038）
+# self-test：临时 git 仓库，逐类注入，全部真实可达 FAIL
 # ---------------------------------------------------------------------------
 def _write_allowlist(path: Path, entries: list[tuple[str, str]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

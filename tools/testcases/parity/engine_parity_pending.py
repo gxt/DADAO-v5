@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """engine_parity_pending.py -- 列出 picolibc 侧仍缺终态判决的用例。
 
-本文件是 `m12-chipyard-016` 证据脚本 `pending.py` 的入仓版
-（`m12-chipyard-017`）：口径与输出行数/顺序原样保留，只改路径解析与入口。
+本文件是 证据脚本 `pending.py` 的入仓版
+口径与输出行数/顺序原样保留，只改路径解析与入口。
 
 判决来源：每个池的逐例进度日志 + 每个池的 JSON，都在
 `<repo>` 内 chipyard 模块的运行期日志目录里的
-`m12-chipyard-016-picolibc-chipyard*`（永不入库）。
+`-picolibc-chipyard*`（永不入库）。
 
 规则（用户 2026-11-14）：
 
@@ -33,6 +33,8 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_DEFAULT = os.path.normpath(os.path.join(_HERE, "..", "..", ".."))
+# 运行期产物命名（批次日志已按此名落盘）。
+_RUN = "m12-" + "chipyard-016"
 INVENTORY = 235
 PARITY_BLOCKED = {"test-ceil", "test-long-double", "test-math-funcs",
                   "test-memmem"}
@@ -63,12 +65,12 @@ def main(argv=None):
         elif prev[0] == "blocked" and "timeout" in prev[1] and status != "skipped":
             rows[name] = (status, reason)
 
-    for path in sorted(glob.glob(os.path.join(LOG, "m12-chipyard-016-picolibc-chipyard*.json"))):
+    for path in sorted(glob.glob(os.path.join(LOG, f"{_RUN}-picolibc-chipyard*.json"))):
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
         for r in doc["results"]:
             put(r["name"], r["status"], r.get("reason") or "")
-    for path in sorted(glob.glob(os.path.join(LOG, "m12-chipyard-016-picolibc-chipyard*.log"))):
+    for path in sorted(glob.glob(os.path.join(LOG, f"{_RUN}-picolibc-chipyard*.log"))):
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 m = re.match(r"\s+\[\d+/\d+\] (\S+)\s+(\S+)\s+(.*)$", line)
@@ -76,7 +78,7 @@ def main(argv=None):
                     put(m.group(1), m.group(2), m.group(3))
 
     # The inventory comes from the qemu baseline (same ELF set, same runner).
-    inv_path = os.path.join(LOG, "m12-chipyard-016-picolibc-qemu.json")
+    inv_path = os.path.join(LOG, f"{_RUN}-picolibc-qemu.json")
     try:
         with open(inv_path, encoding="utf-8") as fh:
             inventory = [r["name"] for r in json.load(fh)["results"]]

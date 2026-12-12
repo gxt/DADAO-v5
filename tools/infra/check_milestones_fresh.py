@@ -7,7 +7,7 @@
     可以删除」
   ⇒ 三分表、待开始置前、前两类写**预估时间**、第三类写**完成时间**、**删除状态列**。
 
-用户 2026-11-08 追加授权（逐字，INFRA-143t）：
+用户 2026-11-08 追加授权（逐字）：
   「这个问题的关键不是引入新状态，而是派单后，应该把对应任务移动到第二类表格中，
     第二类表格应该增加：派单时间」
   ⇒ **不引入新状态**：**派单即**把该行移入「进行中」表并填**派单时间**
@@ -52,7 +52,7 @@ A6 **台账路由（双台账；用户 2026-11-08「milestones.md 改为 milesto
    `**项目里程碑**` 字段**（无活册的新格式号按 `mNN-` 前缀）定所属台账；行/正文号
    落在**非所属**台账 ⇒ FAIL（跨台账错放）。归档册豁免（历史行不迁移）。
 
-R1 **台账一致性（靠规则，不靠记忆；INFRA-145t）**：读 `git worktree list --porcelain`
+R1 **台账一致性（靠规则，不靠记忆）**：读 `git worktree list --porcelain`
   与本地分支（`git for-each-ref refs/heads/`；已并入 `master`/`main` 的分支豁免），
   凡任务号匹配 `<PREFIX>-\\d{3}[a-z]?` 或 `mNN-<module>-NNNN` 者（= 有 worktree 或
   未合并分支 ⇒ 在跑；**只核属本台账的号**）：
@@ -157,7 +157,7 @@ def ledger_milestone(path: Path) -> int | None:
 
 
 def id_milestone(tid: str) -> int | None:
-    """新格式号的里程碑前缀（`m12-infra-001` ⇒ 12）；旧格式 ⇒ None。"""
+    """新格式号的里程碑前缀（⇒ 12）；旧格式 ⇒ None。"""
     m = NEW_PREFIX_RE.match(tid)
     return int(m.group(1)) if m else None
 
@@ -223,7 +223,7 @@ def book_status(path: Path) -> str | None:
     return m.group(1) if m else None
 
 
-# 任务号（分支名/worktree 分支须**整串**匹配，避免 `INFRA-145t-fix` 之类误命中）
+# 任务号（分支名/worktree 分支须**整串**匹配，避免 `-fix` 之类误命中）
 BRANCH_TASK_RE = re.compile(rf"^(?:{_OLD_ID}|{_NEW_ID})$")
 
 
@@ -294,7 +294,7 @@ def check_running_consistency(
         kind, wt_path = running[tid]
         src = "worktree" if kind == "worktree" else "未合并分支"
         # R2（2026-11-15）：worktree 必须**含**该任务书 —— 防「任务书还没提交就建
-        # worktree 再派单」导致子代理读不到任务书（`m13-testcases-050` 实际发生）。
+        # worktree 再派单」导致子代理读不到任务书（实际发生）。
         if kind == "worktree" and wt_path:
             wt = Path(wt_path)
             hits = list((wt / ".tao" / "tasks").rglob(f"{tid}*.md")) if (wt / ".tao" / "tasks").is_dir() else []
@@ -659,6 +659,7 @@ def audit(root: Path, ledger_rel: Path) -> int:
 # --------------------------------------------------------------------------
 # self-test：临时树 + 十四类注入（各自可达 FAIL）
 # --------------------------------------------------------------------------
+# @gate-fixture
 BASE_MS = """# 项目里程碑
 
 > **项目里程碑 = M11**
@@ -684,6 +685,7 @@ BASE_MS = """# 项目里程碑
 | INFRA-104t | 2026-10-01 09:00 | 更早：完成，短句 |
 """
 
+# @gate-fixture
 BOOKS = {
     "SPEC-101t": "**状态**：已验证\n",
     "INFRA-102t": "**状态**：待验收\n",
@@ -693,7 +695,7 @@ BOOKS = {
 }
 
 
-def write_tree(root: Path, ms: str, books: dict[str, str],
+def write_tree(root: Path, ms: str, books: dict[str, str],  # @gate-fixture
                m_body: str = "列出 `SPEC-101t` / `INFRA-102t`。",
                ledger: str | None = None) -> None:
     (root / ".tao/knowledge").mkdir(parents=True, exist_ok=True)
@@ -779,7 +781,7 @@ def _init_git(root: Path) -> None:
             raise RuntimeError(f"git {args[0]} 失败: {p.stderr.strip()}")
 
 
-def r1_self_test() -> bool:
+def r1_self_test() -> bool:  # @gate-fixture
     ok = True
 
     def case(name: str, ms: str, books: dict[str, str], setup, want_rc: int,
@@ -865,7 +867,7 @@ def r1_self_test() -> bool:
     return ok
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     print("check-milestones-fresh --self-test（十四类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
     print("=" * 72)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-049t: RAM mapping (C1 step2: single RAM segment) +
+"""Min ROM probe for RAM mapping (C1 step2: single RAM segment) +
 out-of-range access/fetch fault semantics (CFXMEM vs the test-machine unmapped
 convention).
 
@@ -17,7 +17,7 @@ QEMU implementation):
     internal-address-space access => CFXMEM).
   - contracts/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w encodings).
 
-Routing implemented by QEMU-049t (ADR-0020 D15):
+Routing implemented (ADR-0020 D15):
   * address inside the umon segment (cfxha 0) but outside RAM => CFXMEM (monitor)
     (both data access and instruction fetch).
   * any other unmapped address (incl. the power segment, cfxha 63, and the
@@ -46,9 +46,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -78,7 +78,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_049t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -164,7 +164,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -208,7 +208,7 @@ def frame_expect(prev_mode, cause, ip, info, sub=0):
 
     `cause` is compared per field: the low 16 bits must be the big class and
     the expected sub-cause must be exactly one-hot in its own wyde with the
-    other wyde and [31:16] zero (the pre-m14-qemu-005 assertion compared the
+    other wyde and [31:16] zero (the pre assertion compared the
     whole 64-bit word against `1 << 1`).
     """
     return {"exit": EXIT_PASS, "rd10": prev_mode,
@@ -339,7 +339,7 @@ def _ram_exec():
 # -- acc 4: out-of-range DATA access ----------------------------------------
 @case("oob_data_cfxmem", "ptw_enable=0 + data access in the memory window => CFXMEM (monitor)")
 def _oob_data_cfxmem():
-    # TESTCASES-093t category C: the prelude enables PTW, so the spec's
+    # category C: the prelude enables PTW, so the spec's
     # "memory-window access with ptw_enable=0 => CFXMEM" precondition is
     # rebuilt explicitly (DADAO-12 step 1) instead of relying on the
     # legacy PTW-off machine.  The handler re-enables PTW before reporting:

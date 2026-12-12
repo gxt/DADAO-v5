@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-040t: address-space Step 3 (TLB / G / A-D / CFXMEM).
+"""Min ROM probe for address-space Step 3 (TLB / G / A-D / CFXMEM).
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
@@ -48,9 +48,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -80,7 +80,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ040t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -100,7 +100,7 @@ TLB_CONTROL_RC, TLB_ASID_RC, TLB_START_RC, TLB_SIZE_RC = 0, 1, 2, 3
 CAUSE_ID_RC, CAUSE_INFO_RC, CAUSE_IP_RC = 4, 5, 2   # R3: rc4 id, rc5 info, rc2 prev ip
 SWITCH_MODE_RC, EXCP_VECTOR_RC = 8, 10
 
-# Page-table physical layout (TESTCASES-093t category C, D3).
+# Page-table physical layout (category C, D3).
 # The shared prelude already installed an identity table at PT_PA and left
 # PTBR = PT_PA with ptw_enable = 1; a case *extends that live table* instead
 # of switching PTBR away from it, so the entries it does not use keep their
@@ -118,7 +118,7 @@ PTBR = PT_L1_PA & 0x00FF_FFFF_FFFF_0000
 
 # CFXMEM carrier: a page table inside the boot ROM.  PTBR must be 64 KiB
 # aligned, so the table base is the reset-window base (RESET_PC), not the body
-# base (ROM_BASE = RESET_PC + 0x1000, TESTCASES-093t). The L1 entry for
+# base (ROM_BASE = RESET_PC + 0x1000). The L1 entry for
 # VA[41:29] = 0x1FFF therefore sits at RESET_PC + 0x1FFF*8 = +0xFFF8, inside
 # the 64 KiB reset window.  PTE reads succeed, A/D write-back must fail
 # (ROM is RO).  VA[47:42] = 0, so the access stays in the PTW memory window.
@@ -244,7 +244,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t).
+    """Semihosting SYS_EXIT with the profile `exit_block`.
 
     No cfx register access: the epilogue also runs in U/J/S mode where cfx_ptw
     writes are denied.  Cases keep the prelude's identity table live; only the
@@ -270,7 +270,7 @@ def load64(p, addr, rd=6, rb=4):
 
 
 def setup_ptbr(p, ptbr=PTBR, enable=True, flush=True):
-    # Category C (TESTCASES-093t): switching PTBR does not flush the TLB, so
+    # Category C: switching PTBR does not flush the TLB, so
     # drop the prelude's identity entries first.  `tlb_ptbr_write_no_flush`
     # keeps `flush=False` on purpose (it asserts exactly that behaviour).
     if flush:
@@ -284,7 +284,7 @@ def setup_ptbr(p, ptbr=PTBR, enable=True, flush=True):
 
 
 def restore_prelude_ptbr(p):
-    """Category C (TESTCASES-093t): hand the address space back to the
+    """Category C: hand the address space back to the
     prelude's identity table so `exit_block` is reachable after a case switched
     PTBR (writing PTBR does not invalidate the TLB: flush explicitly)."""
     p += load_rd(17, 1)
@@ -656,7 +656,7 @@ def _tlb_hit_nwperm():
 
 @case("tlb_hit_gpf_fault", "hit checks the page's GPF fragment bit per access")
 def _tlb_hit_gpf_fault():
-    # TESTCASES-093t category C: the entry is filled by a load (A=1, D=0), so
+    # category C: the entry is filled by a load (A=1, D=0), so
     # QEMU's soft TLB keeps the page read-only and the *store* below forces a
     # fill, i.e. the hit-time GPF check of DADAO-12 runs. A second load
     # would be served by QEMU's fast TLB without re-checking the fragment.

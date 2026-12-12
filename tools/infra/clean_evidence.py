@@ -162,7 +162,7 @@ def _mib(n: int) -> str:
     return f"{n / (1 << 20):.1f} MiB"
 
 
-def self_test(tmp_root: Path) -> int:
+def self_test(tmp_root: Path) -> int:  # @gate-fixture
     """临时树基线 + 注入断言：每条期望都能 FAIL。"""
     import tempfile
 
@@ -299,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="report only (default)")
     group.add_argument("--apply", action="store_true", help="delete the candidates")
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--self-test-root", default="/tmp/opencode/m20-infra-029")
+    ap.add_argument("--self-test-root", default="/tmp/opencode/clean-evidence-selftest")
     args = ap.parse_args(argv)
 
     if args.self_test:

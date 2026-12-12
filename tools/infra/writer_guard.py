@@ -6,7 +6,7 @@ and the install root (``.dadao/**``, ``manifests/install-dirs.lock.toml``).
 Task worktrees symlink ``.work``/``.dadao`` into the main worktree, so a build
 started by one session *replaces binaries another session is reading*:
 
-* ``m16-gem5-008`` rebuilt ``gem5.opt`` while three review batches were reading
+* rebuilt ``gem5.opt`` while three review batches were reading
   it => 0-byte / half-written / silently replaced binaries => **false FAIL**
   (blamed on the code until the environment was found);
 * the mirror image is **false PASS**: a batch that read the *old* binary proves
@@ -76,7 +76,7 @@ CLI::
     writer_guard.py [--refresh-digests] <mode> ...
     writer_guard.py --self-test [--keep]
 
-Content digests (``md5_of``/``snapshot``) are **cached** (m20-infra-056): the
+Content digests (``md5_of``/``snapshot``) are **cached**: the
 key is ``(realpath, size, mtime_ns, inode)``, so any change to the file's
 identity or metadata forces a recompute; an unchanged file is hashed once and
 served from ``<writer-state>/digests/cache.json`` afterwards (in-process memory
@@ -151,7 +151,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     # component_of() is None => nothing registered, ISS-m20-552).
     "linux": ("Linux kernel build tree",
               (".work/build/linux",)),
-    # m14-linux-030: the busybox build is in-tree (kbuild), so the source tree
+    # the busybox build is in-tree (kbuild), so the source tree
     # itself is written as well as the product root.
     "busybox": ("busybox source/build tree (static musl busybox)",
                 (".work/source/busybox", ".work/build/busybox")),
@@ -317,7 +317,7 @@ def _hash_file(path: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# content-digest cache (m20-infra-056)
+# content-digest cache
 #
 # Every item of a batch hashes the same multi-GiB toolchain binaries twice
 # (read-guard start + finish); with ~20 concurrent items that is the bulk of
@@ -492,7 +492,7 @@ def _compute_and_store(key: tuple[str, int, int, int], refresh: bool) -> str:
 def md5_of(path: str | os.PathLike) -> str:
     """``md5:<hex>`` / ``missing`` / ``unreadable:<errno>`` (never raises).
 
-    Cached on ``(realpath, size, mtime_ns, inode)`` (m20-infra-056): identical
+    Cached on ``(realpath, size, mtime_ns, inode)``: identical
     file => same digest without re-reading it; any key field moved => recompute
     from the file.  ``--refresh-digests`` / ``DADAO_REFRESH_DIGESTS=1`` skips
     the cache reads and rewrites every entry.
@@ -971,7 +971,7 @@ def default_reader_paths() -> list[str]:
         ".work/build/qemu/qemu-system-dadao",
         ".work/source/gem5/build/DADAO/gem5.opt",
         ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig",
-        # m20-infra-012: L2/L3 now consume both chipyard configs and the fixed
+        # L2/L3 now consume both chipyard configs and the fixed
         # bootroms, so a rebuild of either must block/flag a running reader.
         ".work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig",
         ".dadao/tests/bootrom/tiny/bootrom_tiny.bin",
@@ -1167,7 +1167,7 @@ def _selftest_tmpdir() -> str:
     return tempfile.gettempdir()
 
 
-def cmd_self_test(keep: bool) -> int:
+def cmd_self_test(keep: bool) -> int:  # @gate-fixture
     tmp = Path(tempfile.mkdtemp(prefix="writer-guard-selftest-",
                                 dir=_selftest_tmpdir()))
     state = tmp / "writers"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-013t: RA instruction semantics (ld.o-ra/st.o-ra,
-ldm.o-ra/stm.o-ra, rd2ra/ra2rd) + MemRAS support (/ case 3).
+"""Min ROM probe for RA instruction semantics (ld.o-ra/st.o-ra,
+ldm.o-ra/stm.o-ra, rd2ra/ra2rd) + MemRAS support (case 3).
 
 Tests cover:
   M1: ld.o-ra/st.o-ra normal (RAM round-trip)
@@ -35,9 +35,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -159,7 +159,7 @@ def fence():
 
 def illi_poison():
     """fence cfx0, hb=1 (op=0x79, immu18=0x1000) — ILLI poison after fence
-    became an implemented instruction (SPEC-164t)."""
+    became an implemented instruction ."""
     return encode_orri(0x79, 0x00, 0x01, 0x00, 0x00)
 
 # ── RA instruction mnemonics ──────────────────────────────────────────
@@ -569,7 +569,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-013t Min ROM Probe (RA instruction semantics)")
+    print("Min ROM Probe (RA instruction semantics)")
     print("=" * 70)
 
     print("-" * 70)
@@ -582,7 +582,7 @@ def main():
         for d in fail_details: print(d)
 
     # X3 precise-exception read-back: on RASUF (invalid MemRAS entry) ra0 must be
-    # UNCHANGED ( / ADR-0004 D5.5). Exit code alone cannot show this.
+    # UNCHANGED (ADR-0004 D5.5). Exit code alone cannot show this.
     print("\n" + "-" * 70)
     print("X3 precise-exception read-back (ra0 unchanged at fault):")
     print("-" * 70)

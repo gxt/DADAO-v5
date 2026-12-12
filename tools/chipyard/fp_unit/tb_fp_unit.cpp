@@ -1,4 +1,4 @@
-// Verilator test bench for the m12-chipyard-011/012/013 FP unit bench
+// Verilator test bench for the FP unit bench
 // (`WumingFPUnitHarness`, emitted by `wuming.common.WumingFPUnitEmit`).
 //
 // The bench is a plain combinational multiplexer over the FP primitives plus a
@@ -36,7 +36,7 @@ static void tick() {
 
 // Ops 41-46 are the clocked divide family; 28/32 are the fused multiply-add
 // and 25-27/29-31 add/sub/mul, all fixed-latency pipelines since
-// m21-chipyard-002/008, using the same start/done handshake.
+// using the same start/done handshake.
 static bool is_slow(unsigned op) {
     return (op >= 41 && op <= 46) || op == 28 || op == 32 ||
            (op >= 25 && op <= 27) || (op >= 29 && op <= 31);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check_moderows — `tools/chipyard/cfx/moderows.S` 的宿主判据
-（`m20-chipyard-003`）。
+
 
 探针在 `WumingVastConfig` 与 `WumingTinyConfig` 上按 `DADAO-12 `–
 读/写共有 mode 面（`cg0`–`cg2` 的 `rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12`
@@ -16,7 +16,7 @@
         * 平台列 ← 矩阵 `vast`/`tiny` 列（必须 `implemented`）；
         * cause ← 0（成功；`CFXREG` 由探针现场编码，不从本文件猜）。
      只有探针写入的哨兵值（`SENT_A`/`SENT_B`/`1`/`VEC_W`）与写后语义
-     （`cg2 rc15` 丢低 2 位、`cg3 rc12` bit3 恒 1，）写在本文件。
+     （`cg2 rc15` 丢低 2 位、`cg3 rc12` bit3 恒 1）写在本文件。
 
 用法：
   check_moderows.py --sim PATH --machine vast|tiny [--work-dir DIR]

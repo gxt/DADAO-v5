@@ -144,7 +144,7 @@ def _yaml_dump_node(classes: dict[str, dict]) -> str:
     """Schema-2 table: one measured block per host class (``local64``/``ssh40``).
 
     L3 runs arch cases one process at a time on the nodes, so a controller
-    measurement does not predict a node wall (m20-infra-020: the same case can
+    measurement does not predict a node wall (the same case can
     be 1.3x slower on a 40-core node, and a missing runtime library makes it
     "0.4 s" because the simulator never starts).  The host class is
     ``<transport><cores>``, exactly what ``l3_run.host_class()`` derives.

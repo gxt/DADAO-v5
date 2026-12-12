@@ -18,7 +18,7 @@ Scope (ADR-0048 D1/D2/D5; task book):
 
 The driver reuses the existing engines instead of re-implementing them:
 
-  inst      **已退役**（`m13-testcases-043`）：YAML 载体全删；inst 的三平台逐字节
+  inst **已退役**：YAML 载体全删；inst 的三平台逐字节
             改由 `tests/ee-tiny/run_inst_tiny.py --platforms chipyard,qemu,gem5`
             （`.S` 载体，Tiny）承担，不再从本驱动派生
   arch      tools/testcases/arch/run_m5_e2e.py --json-out  (10 smoke) plus the
@@ -97,7 +97,7 @@ def _is_machine_fault(rc):
 # gem5-side defects found by parity runs (QEMU passes, gem5 does not).  The fix
 # belongs to sim/gem5; register BLOCKED with a root cause and a separate
 # gem5 task, never count as PASS.  `raw_status` keeps the raw gem5 verdict for
-# audit.  The list is empty now that GEM5-018t fixed the semihosting defects;
+# audit. The list is empty now that fixed the semihosting defects;
 # the mechanism is kept for future gem5-side defects (a registry entry whose
 # gem5 side later PASSes is reported stale and must be removed).
 KNOWN_GEM5_BLOCKED = {}
@@ -184,7 +184,7 @@ def _engine_env(args, profile, gem5=False):
         # must NOT get a --bootrom (fs.py rejects bootrom + ELF).
         env["PARITY_GEM5_BOOTROM"] = args.bootrom_vast
     env["PARITY_WORK_ROOT"] = os.path.join(args.work_dir, "shim")
-    # One heartbeat JSONL per batch run directory (m20-infra-037); the gem5 FS
+    # One heartbeat JSONL per batch run directory; the gem5 FS
     # shim appends one line per live case every 60 s.
     env["PARITY_HEARTBEAT_DIR"] = args.work_dir
     if not gem5:
@@ -255,9 +255,9 @@ def engine_identity(args):
 # ---------------------------------------------------------------------------
 
 def enumerate_inst(profile):
-    """inst scope **已退役**（`m13-testcases-043`）：显式失败，不静默给空集。"""
+    """inst scope **已退役**：显式失败，不静默给空集。"""
     raise SetupError(
-        "inst scope retired (m13-testcases-043): tests/inst/**/*.yaml 已全删；"
+        "inst scope retired: tests/inst/**/*.yaml 已全删；"
         "inst 三平台逐字节改用 tests/ee-tiny/run_inst_tiny.py "
         "--platforms chipyard,qemu,gem5（.S 载体）")
 
@@ -1179,9 +1179,8 @@ def write_markdown(path, ident, rows, counts):
                      "no arch suite; Tiny has no cfx/monitor).")
     if any(r["case_id"].endswith("/math_test") and
            r["gem5"]["status"] == "PASS" for r in rows):
-        lines.append("- `picolibc/math_test`: PASS (no B7 difference; fixed by "
-                     "`INTEG-058t`, located by `GEM5-032t`, deregistered by "
-                     "`GEM5-033t`).")
+        lines.append("- `picolibc/math_test`: PASS (no B7 difference; fixed, "
+                     "located and deregistered).")
     gem5_defects = [r for r in rows
                     if r["case_id"] in KNOWN_GEM5_BLOCKED
                     and r["gem5"]["status"] == "BLOCKED"]

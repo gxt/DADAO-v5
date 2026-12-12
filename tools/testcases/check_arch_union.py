@@ -3,7 +3,7 @@
 
 ``run_arch.py --mode {hmon,smon,umon}`` filters the corpus: a case only runs
 in a mode listed in ``tests/arch/modes.yaml``.  A single ``--level all`` pass
-therefore reports 43/45 (m20-infra-014), not the full corpus.  This gate takes
+therefore reports 43/45, not the full corpus. This gate takes
 the union of the three ``run.json`` files and compares it with the live index.
 
 Usage: ``check_arch_union.py <work-root> <arch.yaml>``

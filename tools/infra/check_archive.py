@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-archive: ``.tao/archive/M<i>/`` 归档结构 + 任务书字段门控（INFRA-116t / 117t）。
+"""check-archive: ``.tao/archive/M<i>/`` 归档结构 + 任务书字段门控。
 
 规则真源 = docs/Process-04-里程碑归档规范.md /////。
 本门控把「归档目录只允许什么」与「每份册必须是什么态」落为**机械检查**：
@@ -24,7 +24,7 @@
 设计要点：
   - **计数现场统计、不写死**；
   - **fail-closed**：无 ``M<i>`` 目录 / 无任务书 / 流水表空 ⇒ FAIL；
-  - **严格默认**（``INFRA-117t`` 归一）：无过渡 flag / 常量，任何违规即 rc=1。
+  **严格默认**（归一）：无过渡 flag / 常量，任何违规即 rc=1。
 
 Usage:
     python3 tools/infra/check_archive.py [--root DIR] [--self-test]
@@ -50,7 +50,7 @@ ARCHIVE_REL = Path(".tao") / "archive"
 # 模块子目录封闭集合（docs/Process-04）。
 MODULES = ("chipyard", "fpga", "gem5", "idl", "infra", "integ", "linux", "llvm", "qemu", "spec", "testcases")
 # 归档册终态（docs/Process-04）：`已验证` / `里程碑`，精确值、不带括注
-# （不做 t/k/m 后缀映射：历史 `INTEG-037m` 记为 `已验证`）。
+# （不做 t/k/m 后缀映射：历史 记为 `已验证`）。
 TERMINAL_STATUS = ("已验证", "里程碑")
 # 任务流水节的同义标题（M1–M8 历史归档用 changelog / 台账快照）。
 FLOW_ALIASES = ("任务流水", "changelog", "台账快照")
@@ -434,7 +434,7 @@ def audit(root: Path) -> AuditResult:
 # ── 输出 ──────────────────────────────────────────────────────────────────────
 def _print_report(root: Path, res: AuditResult) -> None:
     print("=" * 72)
-    print("check-archive — `.tao/archive/M<i>/` 结构与册字段门控（INFRA-116t/117t/118t）")
+    print("check-archive — `.tao/archive/M<i>/` 结构与册字段门控")
     print("=" * 72)
     print(f"  检查根（现场）: {root}")
     print(f"  模式: 严格（默认；无过渡 flag）")
@@ -457,6 +457,7 @@ def _print_report(root: Path, res: AuditResult) -> None:
 
 
 # ── 自检（临时树：基线 PASS + 13 类注入 FAIL，各自可达）──────────────────────
+# @gate-fixture
 _BASE_TASK = """# INFRA-001t 示例任务
 
 **模块**：infra
@@ -494,7 +495,7 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _build_milestone(base: Path, name: str, *, status: str = "已验证",
+def _build_milestone(base: Path, name: str, *, status: str = "已验证",  # @gate-fixture
                      pm: str | None = None, flow: bool = True,
                      flow_id: str = "INFRA-001t", count: int = 1,
                      memory: bool = True, evidence: bool = True,
@@ -511,7 +512,7 @@ def _build_milestone(base: Path, name: str, *, status: str = "已验证",
     return mdir
 
 
-def _build_historical(base: Path, name: str,
+def _build_historical(base: Path, name: str,  # @gate-fixture
                       extra: dict[str, dict[str, str]] | None = None) -> Path:
     """M1–M6 形态：日期列 changelog、无终局证据；计数按目录实际现场统计。"""
     mdir = base / ".tao" / "archive" / name
@@ -575,7 +576,7 @@ def _check_case(name: str, root: Path,
     return ok
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     base = Path(tempfile.mkdtemp(prefix="check-archive-selftest-"))
     results: list[bool] = []
     try:

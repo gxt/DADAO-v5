@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-010t ldm.o-rb and stm.o-rb (RB multi-register load/store).
+"""Min ROM probe for ldm.o-rb and stm.o-rb (RB multi-register load/store).
 
 Covers 12 vectors (originally from the retired mem-* vector YAML; now carried
 by tests/inst/01-load-store/<id>.S) for ldm.o-rb + stm.o-rb:
@@ -36,9 +36,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -743,7 +743,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-010t Min ROM Probe (ldm.o-rb + stm.o-rb)")
+    print("Min ROM Probe (ldm.o-rb + stm.o-rb)")
     print("=" * 70)
 
     print("-" * 70)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_longrace_report.py -- 回归运行报告**存在性 + 结构**门控（TESTCASES-076t，P6）。
+"""check_longrace_report.py -- 回归运行报告**存在性 + 结构**门控（P6）。
 
 判据（`docs/Process-09 ` 的回归运行观测口径：只消费报告，**不内联跑长套件**；按需诊断，不阻断收口）
 -------------------------------------------------------------------------------
@@ -10,7 +10,7 @@
 2. **三件套**：``manifest.tsv`` / ``meta.json`` / ``run.log`` 均存在且非空；
    ``meta.json`` 的 ``command`` / ``started_utc`` / ``finished_utc`` 非空。
 3. **结构**：``manifest.tsv`` 表头 = ``scope\tsuite\trc\tlog\tcatalog\titems``
-   （后两列 = 该成员 case catalog 大小与逐 case item 数，m20-infra-049），
+   （后两列 = 该成员 case catalog 大小与逐 case item 数），
    数据行 ≥1、六列、
    ``rc`` 为整数（计数现场统计）。
 4. **覆盖**：必须含 :data:`REQUIRED_MEMBERS` 全集（与 ``longrace_matrix.DEFAULT_MEMBERS``
@@ -40,11 +40,11 @@ HEADER = ["scope", "suite", "rc", "log", "catalog", "items"]
 CASES_HEADER = ["env", "engine", "suite", "case", "wall_s", "verdict"]
 CASES_REQUIRED = ("env", "engine", "suite", "case")
 QEMU_ENGINES = frozenset({"qemu-system", "qemu-user"})
-#: A canonical embedded-benchmark case id (m20-infra-060): the drivers,
+# A canonical embedded-benchmark case id: the drivers,
 #: --list-cases, --only/--filter and cases.tsv all spell it this way.
 EMBENCH_ID_RE = re.compile(r"^embench/.+-[A-Za-z0-9_.]+$")
 
-# 成员全集真源 = tools/testcases/longrace_matrix.py（m20-infra-042 覆盖矩阵）。
+# 成员全集真源 = tools/testcases/longrace_matrix.py（覆盖矩阵）。
 # 从矩阵现场派生，不在此写死；PENDING_DEP 成员不要求出现在longrace 报告
 # （依赖未完成时报告单列、不计失败）。长跑集合中的成员同样不要求。
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -108,7 +108,7 @@ def load_cases(path: Path, rep: "Report") -> list[dict[str, str]]:
 
 
 def check_case_ids(rows: list[dict[str, str]], rep: "Report") -> None:
-    """Case-id consistency assertions (m20-infra-060).
+    """Case-id consistency assertions.
 
     * every embedded-benchmark row uses the canonical ``embench/<bench>-<opt>``
       spelling (the same id --list-cases prints and --only/--filter accept);
@@ -237,7 +237,7 @@ def check(root: Path, date: str | None,
                 rep.rows.append(row)
             rep.ok(f"manifest rows = {len(rep.rows)}")
 
-    # 3b. per-case id consistency (m20-infra-060): canonical embench ids and
+    # 3b. per-case id consistency: canonical embench ids and
     #     identical qemu/gem5 case-id sets for the same suite.
     cases_p = target / "cases.tsv"
     if not cases_p.is_file() or cases_p.stat().st_size == 0:

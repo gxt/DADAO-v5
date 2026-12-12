@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""check_mul — integer multiply independent verdict (m21-chipyard-002,
-extended by m21-chipyard-006).
+"""check_mul — integer multiply independent verdict (extended).
 
-The functional half of the multiplier's contract.  `m21-chipyard-006` turns the
-product into a pipeline (`WumingMul`), which must not change a single value:
+The functional half of the multiplier's contract: the product is computed by
+a pipeline (`WumingMul`), which must not change a single value:
 this check compares every form's architectural result against plain integer
 arithmetic (`spec/SimRISC-04 `) *and* against the pinned pre-change RTL.
 
@@ -69,7 +68,7 @@ def expected_slots(klass):
 
 
 def expected_slots_ext(klass):
-    """m21-chipyard-006: the limb-boundary / signed-correction vectors."""
+    """the limb-boundary / signed-correction vectors."""
     out = []
     for a, b in G.vectors_ext(G.mnemonic(klass)):
         out += G.expected(G.mnemonic(klass), a, b)
@@ -118,7 +117,7 @@ def pin(args):
             "probe": {k: P.hexslots(v) for k, v in probe.items()},
             "inst": inst}
     if args.pin == "ext":
-        # m21-chipyard-006: the added limb/sign vectors, pinned on the same
+        # the added limb/sign vectors, pinned on the same
         # pre-change binary (the form of the oracle is identical).
         data = {"sim_md5": P.md5(sim),
                 "probe": {k: P.hexslots(v) for k, v in ext.items()}}

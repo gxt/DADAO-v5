@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""L1 gate: test-run artifacts and log naming (INFRA-093t).
+"""L1 gate: test-run artifacts and log naming.
 
 Assertions (rules = docs/Process-08-测试运行产物与日志组织规范.md):
 
@@ -8,7 +8,7 @@ A1  the three user-mode drivers have no fixed output fallback
       ``required=False`` **with** a run-time guard (``if not args.json_out``
       whose body writes to stderr and returns/exits non-zero); this keeps
       ``--list-cases`` discovery valid while the run path still rejects a
-      missing ``--json-out`` (``m20-infra-049``; fail-closed otherwise)
+      missing ``--json-out`` (fail-closed otherwise)
     - ``DEFAULT_LOG_DIR`` no longer appears in the source
     - ``--report-out`` is derived from ``--json-out`` (same stem + ``.log``)
     - the driver uses the per-run directory helper (``create_run_dir``)
@@ -28,7 +28,7 @@ A3  files added to ``.work/log/**`` after the epoch marker
     Files present at landing (snapshot in ``.run-artifacts-baseline``) and
     files with ``mtime <= epoch`` are exempt.  No marker => SKIP, printed.
     The former in-flight ``llvm-ts-user-*`` exemption was deleted once the
-    migration moved those files (``ISS-282`` ③, ``TESTCASES-062t``): such names
+    migration moved those files (``ISS-282`` ③): such names
     are now judged like any other new name.
 
 Exit: 0 = PASS (or documented SKIP), 1 = FAIL.  ``--self-test`` runs each
@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
-# Paths relative to the repo root (m15-testcases-012: the user-mode suite
+# Paths relative to the repo root (the user-mode suite
 # drivers moved to `tests/ee-user/`; `tools/testcases/run_*.py` are thin
 # wrappers that keep the old command lines).
 DRIVERS = (
@@ -64,7 +64,7 @@ RUN_DIR_RE = re.compile(r"^\d{8}T\d{6}Z-")
 # 标记 ⇒ 视为「正在写」，跳过三件套判据；陈旧空目录仍按原判据报红。
 A2_INPROGRESS_AGE = 600.0
 A2_INPROGRESS_MARKER = ".inprogress"
-# 任务号两种并存（用户 2026-11-08，m12-infra-001）：旧 `PREFIX-nnn[suffix]` 与新
+# 任务号两种并存（用户 2026-11-08）：旧 `PREFIX-nnn[suffix]` 与新
 # `mNN-<module>-<NNNN>`（3–4 位、无 k/t/m 后缀）。
 TASK_ID = (r"(?:(?:INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG|GEM5)-\d{3}[a-z]?"
            r"|m\d{2}-[a-z][a-z0-9]*-\d{3,4})")
@@ -145,7 +145,7 @@ def _json_out_guard(tree: ast.AST) -> bool:
     Form (b) of A1: ``if not args.json_out:`` whose **body** both writes to
     stderr and returns/exits non-zero.  This lets discovery mode
     (``--list-cases``) parse without ``--json-out`` while a real run still
-    fails closed (``m20-infra-049``).
+    fails closed.
     """
     for node in ast.walk(tree):
         if not isinstance(node, ast.If):
@@ -477,7 +477,7 @@ def _write(path: str, text: str) -> None:
         fh.write(text)
 
 
-def _clean_tree(tree: str) -> None:
+def _clean_tree(tree: str) -> None:  # @gate-fixture
     src = REPO_ROOT
     dst = tree
     os.makedirs(os.path.join(dst, "tests", "ee-user"), exist_ok=True)
@@ -515,7 +515,7 @@ def _clean_tree(tree: str) -> None:
     _write(os.path.join(log, "testcases", "INFRA-093t-demo.log"), "ok\n")
 
 
-def self_test(base: str) -> int:
+def self_test(base: str) -> int:  # @gate-fixture
     os.makedirs(base, exist_ok=True)
     outcomes = []
 
@@ -671,7 +671,7 @@ def self_test(base: str) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="INFRA-093t: run artifacts + log naming gate (L1)")
+        description="run artifacts + log naming gate (L1)")
     ap.add_argument("--root", default=None,
                     help="temporary tree for self-test/CI (default: repo)")
     ap.add_argument("--self-test", action="store_true",
@@ -680,7 +680,7 @@ def main() -> int:
     args = ap.parse_args()
     if args.self_test:
         base = os.environ.get("DADAO_TMP",
-                              "/tmp/opencode/INFRA-093t")
+                              "/tmp/opencode/check-run-artifacts-selftest")
         return self_test(base)
     problems = run_checks(args.root)
     if problems:

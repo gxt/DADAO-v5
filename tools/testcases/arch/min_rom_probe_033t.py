@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-033t: mreg_range_overlap run-time ILLI 0xF8.
+"""Min ROM probe for mreg_range_overlap run-time ILLI 0xF8.
 
 Spec: SimRISC-02: 寄存器组之间块赋值.
 Rule: contracts/legality_rules.yaml `mreg_range_overlap` (kind: static, fault: ILLI).
@@ -34,9 +34,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -373,7 +373,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-033t Min ROM Probe (mreg_range_overlap run-time ILLI 0xF8)")
+    print("Min ROM Probe (mreg_range_overlap run-time ILLI 0xF8)")
     print("=" * 70)
 
     passed = failed = 0

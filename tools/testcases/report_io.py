@@ -10,7 +10,7 @@ semantics (docs/Process-09 /):
     run.log        human summary (+ ``[exit marker] rc=N`` where applicable)
 
 Keeping ``HEADER`` and the writer here is the single source of truth for the
-format: a second hand-rolled writer would drift (``TESTCASES-083t``).
+format: a second hand-rolled writer would drift.
 """
 from __future__ import annotations
 

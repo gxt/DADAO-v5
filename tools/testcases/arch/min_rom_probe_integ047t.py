@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-047t: cfx_pmem DMA 的 SBI 契约与最小验证（FID 6/7/8）.
+"""Min ROM probe for cfx_pmem DMA 的 SBI 契约与最小验证（FID 6/7/8）.
 
 Two kinds of checks:
 
@@ -8,7 +8,7 @@ Two kinds of checks:
   * ``runtime`` (min-ROM, QEMU): the probe embeds a **test-only** cfx_pmem SBI
     provider in the ROM handler area.  It is NOT a production implementation:
     the repository has no firmware host for cfx_pmem yet (smon does not
-    dispatch SBI functions, see INTEG-046t), so FID 6/7/8 are only exercised
+    dispatch SBI functions, see), so FID 6/7/8 are only exercised
     here, and the production provider is left to a separate task.
 
 Expectations are derived by hand from the frozen spec / contract:
@@ -27,7 +27,7 @@ The encoder / run() / observe() / bootstrap_rom() helpers are copied in place
 from min_rom_probe_integ042t.py (no import, to keep the two case tables
 independent); that file is not modified.
 
-Removed case (m13-testcases-007, ``ISS-364``): ``start_busy_returns_busy``
+Removed case (``ISS-364``): ``start_busy_returns_busy``
 used "two adjacent ``trap`` instructions" as a time window to observe BUSY.
 That premise is wrong: ``trap`` is an exception entry, so the second ``trap``
 runs only after the **whole** exception round trip (entry + handler + return),
@@ -55,9 +55,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -91,7 +91,7 @@ TIMEOUT = 40
 SPEC_SBI = os.path.join(_REPO, "spec", "DADAO-22-SBI-主管系统二进制接口.md")
 CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -218,7 +218,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 def words_to_bytes(ws):
@@ -321,7 +321,7 @@ PROVIDER = build_provider()
 def setup_provider(a, handler=None):
     if handler is None:
         # The body base is the shared prelude's ROM_BASE, so the handler's
-        # absolute address is its body-relative build offset (TESTCASES-093t).
+        # absolute address is its body-relative build offset.
         handler = PMEM_HANDLER
     a.emit(*load_rd(17, MODE_H))
     a.emit(cfx2rc(PMEM_HA, MODE_H, CG3_SWITCH_MODE_RC, 17))

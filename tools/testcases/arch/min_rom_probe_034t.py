@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-034t: FP execution-layer base + RF data-movement family.
+"""Min ROM probe for FP execution-layer base + RF data-movement family.
 
 Spec sources (expectations are derived by hand from these, never from QEMU):
   - spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
@@ -22,7 +22,7 @@ Verification channels:
   * fault cases  -> process exit code (ILLI 0xF8 / MALIGN 0xFC).
   * E2E cases    -> in-ROM compare + SYS_EXIT PASS/FAIL epilogue.
 
-Reverse gate (see .work/evidence/QEMU-034t/run.sh --inject): reverting any
+Reverse gate (see .work/evidence//run.sh --inject): reverting any
 implementation makes the corresponding cases FAIL.
 """
 import os
@@ -33,9 +33,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -660,7 +660,7 @@ def selftest():
     """
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-034t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     results = []
 
@@ -700,7 +700,7 @@ def main():
         return 1
 
     print("=" * 78)
-    print("QEMU-034t Min ROM Probe (FP base + RF data-movement family, 16 insns)")
+    print("Min ROM Probe (FP base + RF data-movement family, 16 insns)")
     print("=" * 78)
 
     passed = failed = 0

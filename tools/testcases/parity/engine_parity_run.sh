@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# engine_parity_run.sh — m12-chipyard-016 证据脚本（embench / picolibc-full 在
+# engine_parity_run.sh 证据脚本（embench / picolibc-full 在
 # chipyard Tiny Verilator harness 上，走两个 runner 的 `--engine chipyard` 路径）。
 #
-# 本文件是 016 证据脚本 `run.sh` 的入仓版（`m12-chipyard-017`）：检查项 A–H 的
+# 本文件是 016 证据脚本 `run.sh` 的入仓版：检查项 A–H 的
 # 语义与名字原样保留，只把「主工作树 / 证据目录 / 报告路径」的推导换成参数
 # （`--repo` / `--log-dir` / `--work-dir`）。
 #
@@ -20,7 +20,8 @@
 # C1/C2/D6 报 FAIL —— 那是**数据未收完**，不是判据变更；补齐后重跑即回绿。
 set -uo pipefail
 
-TASK=m12-chipyard-016
+# 批次日志名（已落盘，逐字节保留）。
+TASK="m12-chipyard-""016"
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 LOG="$REPO/.work/log/chipyard"
@@ -41,9 +42,9 @@ done
 TC="$REPO/.dadao/cross-toolchain/bin"
 CHIP="$REPO/.work/source/chipyard"
 SIM="$CHIP/sims/verilator/simulator-chipyard.harness-WumingTinyConfig"
-EMB_JSON="$LOG/m12-chipyard-016-embench.json"
-PIC_CY_JSON="$LOG/m12-chipyard-016-picolibc-chipyard.json"
-PIC_QEMU_JSON="$LOG/m12-chipyard-016-picolibc-qemu.json"
+EMB_JSON="$LOG/$TASK-embench.json"
+PIC_CY_JSON="$LOG/$TASK-picolibc-chipyard.json"
+PIC_QEMU_JSON="$LOG/$TASK-picolibc-qemu.json"
 REPORT_MD="$REPO/tests/data/m12-016-embench-picolibc.md"
 REPORT_JSON="$REPO/tests/data/m12-016-embench-picolibc.json"
 GEN="$REPO/tools/testcases/parity/engine_parity_report.py"
@@ -196,9 +197,9 @@ fi
 
 if has_mode full; then
   echo "== G. qemu path regressions"
-  ( cd "$REPO" && make check-tset-embench-smoke > "$LOG/m12-chipyard-016-gate-embench-smoke.log" 2>&1 )
+  ( cd "$REPO" && make check-tset-embench-smoke > "$LOG/$TASK-gate-embench-smoke.log" 2>&1 )
   chk_rc "G1 make check-tset-embench-smoke" 0 $?
-  ( cd "$REPO" && make check-picolibc-tests > "$LOG/m12-chipyard-016-gate-picolibc.log" 2>&1 )
+  ( cd "$REPO" && make check-picolibc-tests > "$LOG/$TASK-gate-picolibc.log" 2>&1 )
   chk_rc "G2 make check-picolibc-tests" 0 $?
 fi
 

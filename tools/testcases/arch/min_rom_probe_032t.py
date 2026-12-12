@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-032t: ret rd0 with imms18 != 0 → ILLI 0xF8.
+"""Min ROM probe for ret rd0 with imms18 != 0 → ILLI 0xF8.
 
-Spec: SimRISC-06: 函数返回 / contract-isa: 1.3.1 / .
+Spec: SimRISC-06: 函数返回 / contract-isa: 1.3.1 /.
 Rule: contracts/legality_rules.yaml `dst_rd0_nonzero` (kind: static, fault: ILLI).
 Exit code: ADR-0004 D5.8 — ILLI = 0xF8.
 
@@ -25,9 +25,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -277,7 +277,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-032t Min ROM Probe (ret rd0, imms18 != 0 → ILLI 0xF8)")
+    print("Min ROM Probe (ret rd0, imms18 != 0 → ILLI 0xF8)")
     print("=" * 70)
 
     passed = failed = 0

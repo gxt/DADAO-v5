@@ -8,7 +8,7 @@
 判据（全部满足才删）：
   * mtime 早于 `--hours`（默认 2 h）；
   * 名字不是**活跃 worktree 的分支名**（`git worktree list` 的 `branch refs/heads/<name>`）；
-  * 不叫 `INFRA-101t`（门控 scratch 根）；
+  * 不叫 （门控 scratch 根）；
   * 没有被任何进程以 cwd/exe/fd 引用（扫 `/proc`）。
 
 默认 dry-run；`--apply` 才真删。退出码：0 = 无候选或已清理；1 = 有候选但未 `--apply`（便于门控/人判断）。
@@ -26,7 +26,7 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TMP_ROOT = "/tmp/opencode"
 PRIVATE = os.path.join(REPO, ".work", "private")
-KEEP = {"INFRA-101t"}
+KEEP = {"toolchain-id-scratch"}
 
 
 def active_branches() -> set[str]:

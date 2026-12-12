@@ -1,4 +1,4 @@
-/* SE path-resolution probe (INTEG-060t).
+/* SE path-resolution probe.
  *
  * The same source is compiled for the host (the reference: this really is
  * Linux) and for DADAO (musl + gem5 SE / qemu-user), so every assertion below

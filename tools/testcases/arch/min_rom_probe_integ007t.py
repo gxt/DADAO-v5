@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """min_rom_probe_integ007t.py -- QEMU probe for the Tiny hmon save-and-jump handler.
 
-Oracle for the user ruling of 2026-11-11 (algorithm:
-``.tao/archive/M13/integ/m13-integ-007-hmon最小保存跳转算法.md``):
+Oracle for the user ruling of 2026-11-11 (algorithm: the M13 archived
+hmon save-and-jump task book):
 
-  * hmon SRAM layout (M19, ``m19-testcases-005``): entry at 0x00 is a relative
-    ``jump`` into the body at 0x500; the data page is 0xC00-0xCFF (``spec/Kaiwu
-    ) holding +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
+  * hmon SRAM layout (M19): entry at 0x00 is a relative
+    ``jump`` into the body at 0x500; the data page is 0xC00-0xCFF
+    (`spec/Kaiwu-测试机运行环境.md`) holding +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
     +0x18 return address / +0x20 saved rd63 / +0x28 saved rb63; the image
     segment carries only the code, so data keeps its SRAM value;
   * the handler only saves the three cause registers, loads the framework's
@@ -48,7 +48,7 @@ import paths  # noqa: E402
 
 TINY_FW = os.path.join(REPO_ROOT, "firmware", "tiny")
 APP_SRC = os.path.join(REPO_ROOT, "sim", "tests", "unit", "gem5", "tiny_hmon", "tiny_hmon_min.S")
-# 同一用例的布局头（`sim/tests/unit/gem5/**` 归 m19-gem5-003）：本探针只用它做
+# 同一用例的布局头（`sim/tests/unit/gem5/**`）：本探针只用它做
 # 「数据页/槽值一致」对账，不把它的 `.equ` 注入本镜像（单一常量源仍是 machine-tiny.inc）。
 LAYOUT_INC = os.path.join(REPO_ROOT, "sim", "tests", "unit", "gem5", "tiny_hmon",
                           "tiny_hmon_layout.inc")
@@ -74,10 +74,10 @@ TRAP_HMON_WORD = (0x7F << 24) | (3 << 18) | 0x30001
 TRAP_CFX7_WORD = (0x7F << 24) | (7 << 18)
 # Reserved instruction word used by the UNDI case (same vector as the arch case).
 UNDI_WORD = 0x08040001
-# hmon 代码布局（`firmware/tiny/cfx_hmon_tiny.S`；`m19-testcases-005`）：入口在 0x00
+# hmon 代码布局（`firmware/tiny/cfx_hmon_tiny.S`）：入口在 0x00
 # 是一条相对 `jump` → 处理体固定 0x500。处理体必须能在 `rb0` 相对 `imms12` 内够到
 # 数据页（IP ≥ 0xC00 − 0x7FF = 0x401），故不在段首；数据页起点/页内槽来自构建器
-# （`spec/Kaiwu` + `m19-testcases-005`），本文件不写裸偏移。
+# （`spec/Kaiwu`），本文件不写裸偏移。
 HMON_BODY = 0x500
 # `jump [rb0, imm]`：opcode 0x70，immediate 以 4 B 字为单位（contracts/opcodes.yaml）。
 HMON_ENTRY_JUMP = (0x70 << 24) | (HMON_BODY // 4)
@@ -134,7 +134,7 @@ def hmon_layout_words(bld):
     }
 PASS_EXIT = 0x21
 # spec/Kaiwu、DADAO-13： hmon SRAM base == initial exception
-# vector.  power must not rewrite it (m13-integ-007 second revision).
+# vector. power must not rewrite it (second revision).
 HMON_BASE = 0x0FFF_0000_0000
 
 FAILS = 0
@@ -283,7 +283,7 @@ def layout_checks(bld, image, meta):
                    hex(have))
     else:
         print("  [SKIP] tiny_hmon_layout.inc HMON_* 对账"
-              "（该文件当前无这些常量；m19-gem5-003 合入后自动启用）")
+              "（该文件当前无这些常量）")
 
 
 def read_records(path, count):

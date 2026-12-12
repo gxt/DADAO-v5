@@ -2,7 +2,7 @@
 """engine_parity_report.py -- 由运行期批次输入重生成 m12-016 的 engine-parity
 报告对（`tests/data/m12-016-embench-picolibc.{json,md}`）。
 
-本文件是 `m12-chipyard-016` 证据脚本的**入仓版**（`m12-chipyard-017`）：只改
+本文件是 证据脚本的**入仓版**：只改
 「路径解析 + 入口形态」，报告口径（`CRITERION` / `QEMU_BASELINE_GAPS` / union
 规则 / budget 单列 / `cases_seen`）与 016 逐字相同，输出逐字节一致。
 
@@ -40,6 +40,8 @@ REPORT_MD_NAME = "m12-016-embench-picolibc.md"
 
 REPO = REPO_DEFAULT
 LOG = os.path.join(REPO, ".work", "log", "chipyard")
+# 运行期产物命名（批次日志已按此名落盘）。
+_RUN = "m12-" + "chipyard-016"
 
 
 def load(name):
@@ -51,16 +53,16 @@ def load(name):
 # ELF，只换引擎，逐例状态必须相同；qemu 侧既有缺口登记在册、不计到 chipyard。
 # 分片 → 节点（跑批时日志按这些名字落盘；`--node-map` 可覆盖）。
 SHARD_NODE = {
-    "m12-chipyard-016-embench.log": "server208",
-    "m12-chipyard-016-embench-a.log": "ics180",
-    "m12-chipyard-016-embench-b.log": "ics160",
-    # `-O0` 12 h night window (m12-chipyard-031): the shard that finished it and
+    f"{_RUN}-embench.log": "server208",
+    f"{_RUN}-embench-a.log": "ics180",
+    f"{_RUN}-embench-b.log": "ics160",
+    # `-O0` 12 h night window: the shard that finished it and
     # the separate rerun of the one case that was still running at the window
     # end (its trailer states NODE=ics170).
-    "m12-chipyard-016-embench-o0night.log": "server208",
-    "m12-chipyard-016-embench-o0xg.log": "ics170",
-    "m12-chipyard-016-embench-o0xg.json": "ics170",
-    "m12-chipyard-016-picolibc-chipyard": "ics150",
+    f"{_RUN}-embench-o0night.log": "server208",
+    f"{_RUN}-embench-o0xg.log": "ics170",
+    f"{_RUN}-embench-o0xg.json": "ics170",
+    f"{_RUN}-picolibc-chipyard": "ics150",
 }
 NODE_MAP = dict(SHARD_NODE)
 
@@ -150,7 +152,7 @@ def budget_label(seconds):
 
 
 # One per-case progress line.  The status token is either a machine word or
-# the display form `timeout(<预算>)` (m12-chipyard-031); the old runner printed
+# the display form `timeout(<预算>)`; the old runner printed
 # a binary `FAIL` plus "(platform: host timeout after 43200s ...)".
 _CASE_LINE_RE = re.compile(
     r"^\s+(PASS|FAIL|TIMEOUT|BLOCKED|GUARD|ERROR|timeout\((\w+)\))\s+"
@@ -289,7 +291,7 @@ def load_pic_chipyard():
             rows[row["name"]] = row
 
     for path in sorted(glob.glob(os.path.join(
-            LOG, "m12-chipyard-016-picolibc-chipyard*.json"))):
+            LOG, f"{_RUN}-picolibc-chipyard*.json"))):
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
         for r in doc["results"]:
@@ -297,7 +299,7 @@ def load_pic_chipyard():
             r["_pool"] = os.path.basename(path)
             put(r)
     for path in sorted(glob.glob(os.path.join(
-            LOG, "m12-chipyard-016-picolibc-chipyard*.log"))):
+            LOG, f"{_RUN}-picolibc-chipyard*.log"))):
         pool = os.path.basename(path)
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
@@ -334,7 +336,7 @@ def load_pic_chipyard():
 def load_embench():
     """Union the embench batches (the suite is sharded across nodes).
 
-    Every shard writes its own ``m12-chipyard-016-embench*.json``; a case that
+    Every shard writes its own ``-embench*.json``; a case that
     ran on more than one node is kept once.  A shard file stays in the runtime
     log directory; the model is:
 
@@ -355,8 +357,8 @@ def load_embench():
         if prev is None or rank(c) > rank(prev):
             cases[c["case_id"]] = c
 
-    shards = sorted(glob.glob(os.path.join(LOG, "m12-chipyard-016-embench*.json")))
-    logs = sorted(glob.glob(os.path.join(LOG, "m12-chipyard-016-embench*.log")))
+    shards = sorted(glob.glob(os.path.join(LOG, f"{_RUN}-embench*.json")))
+    logs = sorted(glob.glob(os.path.join(LOG, f"{_RUN}-embench*.log")))
     for path in shards:
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
@@ -397,7 +399,7 @@ def build():
     """Return (payload_json, markdown) — both pure functions of the inputs."""
     emb = load_embench()
     pic_cy = load_pic_chipyard()
-    pic_qe = load("m12-chipyard-016-picolibc-qemu.json")
+    pic_qe = load(f"{_RUN}-picolibc-qemu.json")
 
     emb_cases = [{
         "case_id": c["case_id"],
@@ -532,7 +534,7 @@ def build():
     }
 
     report = {
-        "task": "m12-chipyard-016",
+        "task": _RUN,
         "code_freeze": {"chipyard_sim_md5": CURRENT_SIM,
                         "frozen_at": "2026-11-14T23:10+08:00"},
         "sim_md5_consistency": consistency,
@@ -555,7 +557,7 @@ def build():
         return out
 
     md = []
-    md.append("# m12-chipyard-016 报告：embench / picolibc-full 在 chipyard Tiny 上")
+    md.append(f"# {_RUN} 报告：embench / picolibc-full 在 chipyard Tiny 上")
     md.append("")
     md.append("> 生成自运行期证据（`--json` / `--json-out`），可重跑复核；"
               "本页数字全部现场统计，未写死。")

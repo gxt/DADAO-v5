@@ -14,15 +14,15 @@
 - `qemu_gem5_shim.py`：把现有驱动发出的 QEMU 系统 argv 子集映射到
   `gem5.opt --outdir … configs/dadao/fs.py`。
 - `three_platform_matrix.py`：三平台（qemu / gem5 / chipyard）逐例矩阵汇总入口
-  （只读已入库 JSON，见「三平台矩阵（m13-integ-001）」）。
+  （只读已入库 JSON，见「三平台矩阵」）。
 - `fp_diff.py`：FP `scope: fp` 三平台逐例差分报告生成器
-  （见「FP 三平台差分（m13-integ-002）」）。
+  （见「FP 三平台差分」）。
 - `int_diff.py`：非 cfx、非 FP 的 `.S` 载体三平台逐例差分报告生成器
-  （见「整数与访存三平台差分（m13-integ-003）」）。
+  （见「整数与访存三平台差分」）。
 - `acceptance_report.py`：M13 收口入口（复用 `int_diff`/`fp_diff` 的 `build()`，
-  出矩阵册 + 收口报告，见「M13 收口与矩阵冻结（`m13-integ-005`）」）。
+  出矩阵册 + 收口报告，见「M13 收口与矩阵冻结」）。
 - `engine_parity_*.{py,sh}`：M12 engine-parity 报告生成器/核对器/收集器/证据脚本
-  （见「engine parity 报告（`m12-chipyard-016`，生成器入仓 `m12-chipyard-017`）」）。
+  （见「engine parity 报告（生成器已入仓）」）。
 
 ## 用法
 
@@ -78,10 +78,10 @@ guest exit、`picolibc` 的分类）；**不比较**时序、性能、PC/日志�
   （资产/spec/gem5/QEMU），未归因 rc=1。
 - `BLOCKED`/`N/A` 逐条带根因；不得静默通过、不得改写成 PASS。
 
-## SE tset 双向一致性（INTEG-059t，G3 收口）
+# # SE tset 双向一致性（G3 收口）
 
 `run_parity.py` 只做 **QEMU system ↔ gem5 FS**；SE user 模式的完整 tset 对账由
-`tests/ee-user/tset_matrix_user.py` 汇总（`m15-testcases-012` 从本目录迁出；不跑 guest，只读两份已入库的 per-case 基线）：
+`tests/ee-user/tset_matrix_user.py` 汇总（从本目录迁出；不跑 guest，只读两份已入库的 per-case 基线）：
 
 ```sh
 python3 tests/ee-user/tset_matrix_user.py \
@@ -95,8 +95,8 @@ python3 tests/ee-user/tset_matrix_user.py --self-test   # 逐条反例注入
   `docs/TestReports/M11-三平台一致矩阵.md`（目录规则见
   `docs/TestReports/README.md`），由证据脚本从运行期 `cp`，不手改。
 
-- 输入：static = `tests/data/GEM5-021t-baseline-summary.json`（`TESTCASES-103t` 预算）、
-  dynamic = `tests/data/TESTCASES-104t-dynamic-summary.json`（`GEM5-027t` 动态装载）。
+- 输入：static = `tests/data/` 下 GEM5 基线 summary（预算口径）、
+  dynamic = `tests/data/` 下 TESTCASES 动态 summary（动态装载）。
 - **不信任已声明计数**：per-suite counts / cross 列表 / totals / gap 桶全部从
   per-case 行重算并与声明值对账；不一致 rc=1。
 - **每个非 pass 行必须有 owner**：`timeout` ⇒ budget；`blocked` ⇒ 证据文本必须
@@ -109,7 +109,7 @@ python3 tests/ee-user/tset_matrix_user.py --self-test   # 逐条反例注入
   JSON>`；旧的 `--carry-from` 只在 B7 登记未裁定时期承接上一版行）；数字一律
   现场统计，不手改。
 
-## 三平台矩阵（qemu / gem5 / chipyard，`m13-integ-001`）
+# # 三平台矩阵（qemu / gem5 / chipyard）
 
 `three_platform_matrix.py` 是**三平台汇总入口**：不跑 guest，只读**已入库**的逐例
 JSON，复算计数/判定/归因并渲染 `docs/TestReports/<M>-<主题>.md` 形态的册
@@ -122,7 +122,7 @@ python3 tools/testcases/parity/three_platform_matrix.py \
 # 入库册与重建结果逐字节比对（册不得手改）
 python3 tools/testcases/parity/three_platform_matrix.py \
   --check docs/TestReports/M13-三平台差分矩阵.md
-# 追加来源 / 单独挂 chipyard 证据（`m13-integ-002`/`003` 用）
+# 追加来源 / 单独挂 chipyard 证据（`003` 用）
 python3 tools/testcases/parity/three_platform_matrix.py \
   --source <canonical.json> --chipyard <chipyard.json>
 python3 tools/testcases/parity/three_platform_matrix.py --self-test
@@ -142,7 +142,7 @@ python3 tools/testcases/parity/three_platform_matrix.py --self-test
 - **可重建**：册内容只来自已入库 JSON（不写重建时刻、不写运行期路径），故
   `--check` 在 fresh clone 上也能逐字节复现；写入仓库须显式 `--allow-repo-write`。
 
-## FP 三平台差分（`m13-integ-002`）
+# # FP 三平台差分
 
 `fp_diff.py` **不跑 guest**：输入是 `run_asm_suite.py` 的三平台逐镜像 JSON
 （同 ELF、status/exit/结果字节流）+ 每镜像 `.out` 结果流（按 8 字节检查点切分），
@@ -173,7 +173,7 @@ python3 tools/testcases/parity/fp_diff.py --self-test    # 8 类反例逐条判�
 - 复用：载体点数/点号 = `run_asm_suite.scan_source`；owner 词表 =
   `se_tset_matrix.OWNERS`；平台状态词表 = `run_parity.STATUSES`。
 
-## 整数与访存三平台差分（`m13-integ-003`）
+# # 整数与访存三平台差分
 
 `int_diff.py` 与 `fp_diff.py` 同形：**不跑 guest**，输入是 `run_asm_suite.py` 的
 三平台逐镜像 JSON + 每镜像 `.out` 结果流；范围 = `tests/inst/**/*.S` 中**非 cfx**
@@ -202,7 +202,7 @@ python3 tools/testcases/parity/int_diff.py --self-test   # 10 类反例逐条判
 - 复用：逐镜像装载/判定 = `fp_diff.py`（`load_run`/`merge_runs`/`classify`）；
   载体统计 = `run_asm_suite.scan_source`。
 
-## M13 收口与矩阵冻结（`m13-integ-005`）
+# # M13 收口与矩阵冻结
 
 `acceptance_report.py` 是**收口入口**：不跑 guest、**不新增第二套口径**，输入与
 `int_diff.py`/`fp_diff.py` 相同（同一批 `run_asm_suite.py` 三平台逐镜像 JSON +
@@ -235,7 +235,7 @@ python3 tools/testcases/parity/acceptance_report.py --self-test   # 9 类反例
   `git rev-parse HEAD`）；换 commit 复算须显式传同一 sha，否则 `--check` 会如实报
   不一致（陈旧可见）。
 
-## engine parity 报告（`m12-chipyard-016`，生成器入仓 `m12-chipyard-017`）
+# # engine parity 报告（生成器入仓）
 
 M12 判据 = **engine parity**（chipyard 与 qemu 同代码同 ELF、只换引擎，picolibc
 逐例状态必须一致；qemu 侧既有缺口登记在册、不计到 chipyard）。报告对
@@ -248,7 +248,7 @@ M12 判据 = **engine parity**（chipyard 与 qemu 同代码同 ELF、只换引�
 - `engine_parity_pending.py`：列出 picolibc 侧仍缺终态判决的用例（budget
   `blocked (host timeout)` 不算终态；embench 侧 pending = 语料
   `benchmark × opt` − `cases_seen`，语料规模由用例名现场派生）。
-- **超时口径**（`m12-chipyard-031`，用户 2026-11-15 裁定「blocked 容易让人误解，
+- **超时口径**（用户 2026-11-15 裁定「blocked 容易让人误解，
   timeout（12h）如何？」）：预算耗尽的用例记 `timeout(<预算>)`（显示形
   `timeout(12h)`，机读值 `TIMEOUT`；预算由 `--timeout` 现场换算，`3600→1h`、
   `5400→90m`），**`blocked` 只留给构建/环境缺口**（ISS-193 long-double、CFX6 缺
@@ -274,21 +274,21 @@ bash tools/testcases/parity/engine_parity_run.sh                 # A–F
 <日志名>=<节点>` 覆盖分片节点（默认见脚本内 `SHARD_NODE`）。输入全部运行期、
 永不入库；`--check` 需要与生成报告时相同的批次输入，否则 rc≠0。
 
-## M11 收口口径（TESTCASES-098t）
+# # M11 收口口径
 
 - **矩阵范围**：Tiny/Vast 的 `inst`/`arch` + Tiny `picolibc`（旁证；`math_test` PASS，B7 已关闭）。Embench 不进本矩阵。
 - **M11 Vast 验收范围**：只验收 `arch`（cfx/arch/PTW/模式）。`vast/inst` 行仅作现场参考，不进入 Vast 验收通过数。
-- **历史归类**：`GEM5-016t`/`QEMU-080t` 的 Vast `inst`/`embench` 结果 = **历史，不计入 M11 Vast 验收**；`vast/embench` 不再生成。
+- **历史归类**：Vast `inst`/`embench` 结果 = **历史，不计入 M11 Vast 验收**；`vast/embench` 不再生成。
 - **Vast 不跑 Embench**：M11 起 Vast profile 不跑 Embench。
 - **Embench 归属**：Tiny system/bare-metal = `run_embench_e2e.py`（`make test-m6`，guest exit 0）；SE user = `make check-tset-embench-full`（static/dynamic，回归运行成员）。
-- **SE tset（TESTCASES-100t 回归运行）**：报告 `2026-11-05-13` 4/4 成员 rc=0、`check-night-report` rc=0。llvm-ts static `discovered 222 - excluded 8 = total 214`，pass 214 / fail 0 / blocked 0；dynamic 同；blocked 不计入通过。
-- **math_test**：`picolibc/math_test` **PASS**（双引擎 `Tested 76404 functions, 0 errors`；QEMU/gem5 exit 0）。B7 数值差异由 `INTEG-058t`（f2i 舍入方向修正）修复、`GEM5-032t` 定位，`GEM5-033t` 注销 `PICOLIBC_KNOWN_BLOCKED`；picolibc 段由现场 `run_parity --profiles tiny --scopes picolibc` JSON 重生成。
-- **退出码状态**：快照按当前引擎实现生成；`SPEC-187t` 退出码规范已定稿、QEMU/gem5 实现尚未迁移，迁移后须再生成一次。
-- **`TESTCASES-102t` 起 arch 探针去 icount 化**：20 个 timing 用例改为读时设 deadline + 有界轮询（窗口 ≥10× 名义值），QEMU 与 gem5 用同一份探针实际对照；下方 2026-11-05 快照里的 20 个 `BLOCKED` 已过时，等矩阵任务重生成 `docs/TestReports/M11-三平台一致矩阵.md`。
-- **本快照（2026-11-05 晚，`GEM5-020t` 后）**：`vast/arch` 249 `AGREE_PASS` + 20 `BLOCKED`（icount N/A）、`GEM5_ONLY_FAIL=0`、`DIFF=0`。上一版 14 条 `GEM5_ONLY_FAIL`（`QEMU-083t` 后 gem5 未对齐的历史快照）已由本次替换：14 条逐条转 `AGREE_PASS`，含 `arch/umon/m5_perm_badcombo_cfxreg`（自环已消除）。`GEM5-020t` 将 gem5 的 10 处 CFXREG fault 目标由 `cfxha` 改为当前运行模式 monitor，与 `QEMU-083t` 对齐。
-- **profile 命名**：`m12-testcases-001` 起矩阵 profile 为 `tiny` / `vast`（旧快照里的 `node` = 现 `vast`）；重生成的快照按新名输出，`node` 行不再出现。
+- **SE tset（回归运行）**：报告 `2026-11-05-13` 4/4 成员 rc=0、`check-night-report` rc=0。llvm-ts static `discovered 222 - excluded 8 = total 214`，pass 214 / fail 0 / blocked 0；dynamic 同；blocked 不计入通过。
+- **math_test**：`picolibc/math_test` **PASS**（双引擎 `Tested 76404 functions, 0 errors`；QEMU/gem5 exit 0）。B7 数值差异由 f2i 舍入方向修正修复、定位并注销 `PICOLIBC_KNOWN_BLOCKED`；picolibc 段由现场 `run_parity --profiles tiny --scopes picolibc` JSON 重生成。
+- **退出码状态**：快照按当前引擎实现生成；退出码规范已定稿、QEMU/gem5 实现尚未迁移，迁移后须再生成一次。
+- **arch 探针已去 icount 化**：20 个 timing 用例改为读时设 deadline + 有界轮询（窗口 ≥10× 名义值），QEMU 与 gem5 用同一份探针实际对照；下方 2026-11-05 快照里的 20 个 `BLOCKED` 已过时，等矩阵任务重生成 `docs/TestReports/M11-三平台一致矩阵.md`。
+- **本快照（2026-11-05 晚）**：`vast/arch` 249 `AGREE_PASS` + 20 `BLOCKED`（icount N/A）、`GEM5_ONLY_FAIL=0`、`DIFF=0`。上一版 14 条 `GEM5_ONLY_FAIL`（gem5 未对齐的历史快照）已由本次替换：14 条逐条转 `AGREE_PASS`，含 `arch/umon/m5_perm_badcombo_cfxreg`（自环已消除）。gem5 的 10 处 CFXREG fault 目标由 `cfxha` 改为当前运行模式 monitor，与 qemu 对齐。
+- **profile 命名**：矩阵 profile 为 `tiny` / `vast`（旧快照里的 `node` = 现 `vast`）；重生成的快照按新名输出，`node` 行不再出现。
 - **SE 段**：`docs/TestReports/M11-三平台一致矩阵.md` 末尾的「SE tset matrix」段由 `se_tset_matrix.py` 生成（static + dynamic 两档，见上节）。
-- **引擎冻结**：`GEM5-020t` 评审期间共享 gem5 二进制被反复重建（实测中途 md5 变化导致整轮矩阵失效）；本快照用重建后二进制的**冻结副本**（md5 `d64b0f9…`，源 commit `1ad69d2…`，配置用源树 `fs.py`）生成，矩阵身份即该副本；证据目录保留冻结件与前后两轮作废日志。
+- **引擎冻结**：评审期间共享 gem5 二进制被反复重建（实测中途 md5 变化导致整轮矩阵失效）；本快照用重建后二进制的**冻结副本**（md5 `d64b0f9…`，源 commit `1ad69d2…`，配置用源树 `fs.py`）生成，矩阵身份即该副本；证据目录保留冻结件与前后两轮作废日志。
 
 ## 已知例外（**不**参与硬门的 `AGREE_PASS`）
 
@@ -296,13 +296,12 @@ bash tools/testcases/parity/engine_parity_run.sh                 # A–F
 `raw_status`（引擎真实状态）供审计：
 
 - `KNOWN_GEM5_BLOCKED`：**gem5 侧缺陷**登记表（QEMU 通过、gem5 不通过；修复属
-  `sim/gem5`）。现为**空表**（既有 semihosting 缺陷已由 `GEM5-018t` 全数
+  `sim/gem5`）。现为**空表**（既有 semihosting 缺陷已全数
   修复）；后续若发现 gem5 侧缺陷仍登记于此，逐条记 `BLOCKED` + 「另立 gem5
   任务」，`raw_status` 保留；若某条后来变成 PASS，判据会报 stale（必须删登记）。
 
-`PICOLIBC_KNOWN_BLOCKED`（`math_test` / B7）已删除：根因为 `INTEG-058t` 的
-f2i 舍入方向修正（`GEM5-032t` 定位），现双引擎 `Tested 76404 functions, 0 errors`，
-`math_test` 按普通 case 参与判定（`GEM5-033t`）。
+`PICOLIBC_KNOWN_BLOCKED`（`math_test` / B7）已删除：根因为 f2i 舍入方向修正，
+现双引擎 `Tested 76404 functions, 0 errors`，`math_test` 按普通 case 参与判定。
 
 ## shim 参数子集与限制
 

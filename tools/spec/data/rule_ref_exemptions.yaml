@@ -1,4 +1,4 @@
-# 孤儿规则豁免清单（INFRA-102t）
+# 孤儿规则豁免清单
 #
 # 语义：`legality_rules.yaml` 中 `status: active` 且**不由任何 opcodes
 # rule_refs 引用**的规则，必须是本文件显式登记的「运行时/兜底」规则。

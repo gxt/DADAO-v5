@@ -5,7 +5,7 @@ the controller's ``.longrace`` private trees and only their products are synced.
 What a node does need is a correct copy of every test corpus it runs.  A stale
 ``.work/source/embench-iot`` (old board shim ``trap cfx_umon`` instead of
 ``cfx_hmon``) made the guest reboot forever and was recorded as a timeout
-(2026-12-07), so ``m20-infra-055`` gates the corpora source trees by content.
+(2026-12-07), so gates the corpora source trees by content.
 
 ``longrace_sched.preflight_nodes_source_state`` (fail-closed gate) and
 ``tools/infra/sync_node_repo.sh`` (default alignment) share this one list, so a

@@ -7,8 +7,7 @@
 spec 精确算一个结果，并在 `--selftest` 里用 host 二进制浮点独立复算；`sim/tools/gem5/
 b7_ref.py` 拿它做三实现互证中的一路。
 
-（溯源：原为 `TESTCASES-060t` 的独立探针 oracle；该探针已由 `m13-testcases-044`
-退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
+（溯源：原为独立探针 oracle；该探针已退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM):
   * ``spec/SimRISC-07: 取整（roundToIntegral）`` -- six one-hot ``immu6`` modes, common rules

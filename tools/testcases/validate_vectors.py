@@ -4,7 +4,7 @@
 Spec-first：判定依据 `contracts/opcodes.yaml` 与 `tests/inst/inventory.md`；**不**读取
 LLVM/QEMU 产物，不从实现反推。
 
-载体模型（`ISS-413` / `m13-testcases-030`；YAML 载体已于 `m13-testcases-043` 全退役）：
+载体模型（`ISS-413`；YAML 载体已全退役）：
   * **`.S`**（`tests/inst/<册>/<id>.S`）是**唯一**执行型载体：类级/逐例覆盖由 L2
     `make check-inst-asm` 逐镜像执行承担（链例比结果字节流、故障例比 monitor 段退出码）。
     本脚本只断言载体**结构完好**：
@@ -37,7 +37,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("ERROR: PyYAML 未安装。运行: pip install pyyaml")
 
-# m15-testcases-011: 扫描器 = `tests/ee-tiny/run_inst_tiny.py`（原 tools/testcases/inst/）。
+# 扫描器 = `tests/ee-tiny/run_inst_tiny.py`（原 tools/testcases/inst/）。
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "..", "tests", "ee-tiny"))
 # `.S` 载体的结构扫描与 L2 执行门控（`check-inst-asm`）**同一真源**：点号/用例行
@@ -83,7 +83,7 @@ NON_ID_CARRIERS = {
     "tests/inst/11-cfx/cfxtrap_deny_cfxperm.S":
         "cfxtrap 来源掩码拒绝（cfx2rc 置位 + trap 被拒 + 异常进入）⇒ CFXPERM；"
         "跨 cfx2rc/trap 与异常流程，无单一 opcode 身份，索引 id = inst-11-cfx-007",
-    # `m17-idl-020`：`11-cfx` 目录新增 2 个「跨 id」的非 id 载体 ⇒ 按「登记目录不得有
+    # `11-cfx` 目录新增 2 个「跨 id」的非 id 载体 ⇒ 按「登记目录不得有
     # 未登记的 `.S`」的目录完备性规则，同目录另 5 个 **id 载体**一并逐条登记；它们
     # 本身仍是 id 载体（stem = opcode id），登记只满足完备性、不放宽任何断言。
     "tests/inst/11-cfx/cfx2rc_crrr_cfx.S":

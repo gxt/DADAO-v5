@@ -25,7 +25,7 @@ Check 2: 含规范标记(ILLI/UNDI/MALIGN/IALIGN/保留/reserved/必须 等) 且
                前一块为非标题的带引用块。**列表不参与 (c)**——空行分隔的列表
                视为独立断言序列，须逐条自带引用。
          节标题（#1~6）是结构而非断言，不参与 Check 2。
-         详见 INFRA-011t 审阅记录「行级误报率评估」与下方 Check 2 作用域实现。
+         详见 审阅记录「行级误报率评估」与下方 Check 2 作用域实现。
 
 fail-closed: 有违规 → exit 1; 无违规 → exit 0.
 
@@ -74,7 +74,7 @@ SPEC_PREFIX_MAP = {
     "DADAO-21":   "DADAO-21-ABI-应用程序二进制接口.md",
     "DADAO-22":   "DADAO-22-SBI-主管系统二进制接口.md",
     "DADAO-23":   "DADAO-23-HBI-超管系统二进制接口.md",
-    # v5 自定册 (INFRA-058t): 与 SimRISC-/DADAO- 同等校验（此前缺席 ⇒ 引用不可见）。
+    # v5 自定册: 与 SimRISC-/DADAO- 同等校验（此前缺席 ⇒ 引用不可见）。
     "Toolchain-01": "Toolchain-01-汇编语言.md",
     "Machine-01":   "Kaiwu-测试机运行环境.md",
     # ISS-521: 同一册的现场引用码是 `Kaiwu`（`spec/README.md` 册名），与
@@ -86,7 +86,7 @@ SPEC_PREFIX_MAP = {
 
 # Prefix search anchor: [SimRISC-XX § or [DADAO-XX § or [SimRISC-0X § (template)
 # 注意: _tpl 形如 SimRISC-XX / DADAO-NN 的模板占位不在此匹配 (XX/NN 非数字)。
-# v5 自定册 Toolchain-01 / Machine-01 / Kaiwu 亦纳入 (INFRA-058t / ISS-521)。
+# v5 自定册 Toolchain-01 / Machine-01 / Kaiwu 亦纳入 (ISS-521)。
 _PREFIX_ANCHOR = re.compile(
     r"\[(SimRISC-(?:\d+|0X)|DADAO-\d+|Toolchain-\d+|Machine-\d+|Kaiwu) §"
 )
@@ -199,7 +199,7 @@ def load_spec_file(spec_dir: Path, prefix: str) -> str | None:
     return path.read_text(encoding="utf-8")
 
 
-# 标题前导章节号（SPEC-133t）：`N` / `N.M` / `N.M.K`，可带 `.`/`、` 分隔。
+# 标题前导章节号：`N` / `N.M` / `N.M.K`，可带 `.`/`、` 分隔。
 # 标题加号后，按标题文本（如 `§存取RD寄存器`）的引用须先剥离前导编号再比对。
 # 第一组 = 章号本体（ISS-447：标题型引用须同时校章号，故须取出编号）。
 _LEAD_NUM_RE = re.compile(r"^(\d+(?:\.\d+)*)[\.、]?\s+")
@@ -230,9 +230,9 @@ def _header_matches(header: str, section: str) -> bool:
     """Check if section_name matches a spec header.
 
     1. Exact / prefix (section：) via _text_matches
-    2. Numeric section (INFRA-058t): header starts with `N.M ` or `N.M. `
+    2. Numeric section: header starts with `N.M ` or `N.M. `
     3. Split: header splits on '、' and section is one of the parts
-    4. SPEC-133t: strip leading section numbers from both sides, so a title-text
+    4. strip leading section numbers from both sides, so a title-text
        reference (`§存取RD寄存器`) still resolves to a now-numbered heading
        (`### 3.1 存取RD寄存器`), and ` 核内地址空间` resolves to
        `### 2.1 核内地址空间`.
@@ -257,7 +257,7 @@ def _header_matches(header: str, section: str) -> bool:
 
 
 def _num_section_matches(header: str, section: str) -> bool:
-    """Numeric-section match: section `7.2`命中标题 `7.2 对齐指示符`（INFRA-058t）。
+    """Numeric-section match: section `7.2`命中标题 `7.2 对齐指示符`。
 
     Strict (NOT arbitrary substring): the header must start with the exact
     section number, followed by a space (`2.1 空白`) or a number+dot+space
@@ -286,7 +286,7 @@ def _text_matches(text: str, section: str) -> bool:
     No arbitrary substring (§数据表 must NOT match 数据表示).
     Allows §版本 to match **版本：0.5.3** and §RD寄存器 to match
     RD寄存器（Data registers）.
-    Backticks are ignored (INFRA-058t): §附：与上游 spec/ 的关系 matches the
+    Backticks are ignored: §附：与上游 spec/ 的关系 matches the
     header `## 附：与上游 spec/ 的关系`.
     """
     if section == text:
@@ -556,7 +556,7 @@ def audit(contract_dir: Path, spec_dir: Path) -> int:
                     })
 
     # ── Check 2: normative assertions without spec reference ─────────────
-    # 作用域模型: 逐行判定取代为「引用块作用域」判定（见 INFRA-011t 审阅记录
+    # 作用域模型: 逐行判定取代为「引用块作用域」判定（见 审阅记录
     # 「行级误报率评估」）。一条规范断言满足以下任一即视为已引用:
     #   (a) 本行含 spec 引用 / [spec-decision] / ADR 引用;
     #   (b) 同一块（连续非空行）内、**本行之前**的引用行（前导继承，不含后置）;

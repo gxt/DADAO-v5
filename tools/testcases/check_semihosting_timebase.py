@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Semihosting 时基判据门控 (m20-spec-004).
+"""Semihosting 时基判据门控.
 
 `ADR-0058 D1` / `contract-semihosting `：`SYS_ELAPSED` 的 tick **由实现定义**
 （允许宿主时钟），`SYS_TICKFREQ` 只描述该 tick。semihosting 时间只可用于宿主侧
@@ -52,7 +52,7 @@ import tokenize
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
-# `toolchain/tests` = 随 `m23-toolchain-001` 从 `tests/` 迁出的同一批资产。
+# `toolchain/tests` = 随 从 `tests/` 迁出的同一批资产。
 SCAN_DIRS = ("tests", "tools/testcases", "toolchain/tests")
 
 # 跨平台时基分类（ISS-545）：驱动必须声明 host-clock / sim-tick 两个标签，

@@ -25,7 +25,7 @@
 
 namespace dadao {
 
-// m19-chipyard-022: a transport-level failure (timeout, tty closed, EIO, a
+// a transport-level failure (timeout, tty closed, EIO, a
 // response with an unexpected tail).  The host never retries a half frame; it
 // closes the link and exits with code 4 so the runner can classify the case as
 // DESYNC and re-program the bitstream.

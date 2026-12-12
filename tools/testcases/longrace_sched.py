@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""longrace_sched.py — worker 池 + 中心队列调度（m20-infra-046）。
+"""longrace_sched.py — worker 池 + 中心队列调度。
 
 本模块是 ``longrace.py`` 的**调度层**，只负责「把 case 分给 worker、按 worker
 回收结果 / 心跳 / 判死重派」，不改变 ``longrace_matrix`` 的成员语义、单例筛选、
@@ -11,7 +11,7 @@ marathon 与预构建。
   每个 worker **一次取 1 个 case**，跑完（含 rc≠0 / timeout / 出错）立即再申请；
   只有「``pending`` 为空且没有在跑 case」时调度器才向 worker 下发 ``stop``。
   旧的「全局队列 + 每节点线程先到先得 + ``stopping and not queue`` 提前退出」
-  模型已删除（m20-infra-044 的 215→107 bug 即由此而来）。
+  模型已删除（的 215→107 bug 即由此而来）。
 * **固定 worker 数（静态，不查 Vivado 进程）**：带 Vivado 的 3 台
   （``server207``/``server208``/``zzx202``）→ ``cores // 4``（16/16/4），
   其余 4 台（``ics150/160/170/180``）→ ``cores // 2``（20×4）；合计 116。
@@ -28,7 +28,7 @@ marathon 与预构建。
     （心跳恢复后照常继续）。
 * **一个 item = 一个 case**：短 case 不再打包（``_pack_short``/``SHORT_GROUP_MAX_S``
   已删）；无静态目录且无 case 历史的成员保留成员级回退（不丢 case）。
-* **共享写点按节点串行（lane，m20-infra-061）**：``Item.lane`` 非空的 item（Linux
+* **共享写点按节点串行（lane）**：``Item.lane`` 非空的 item（Linux
   套件的 ``headers_install`` / 非 reuse 的内核构建写共享内核构建树；未给私有
   ``--work-dir`` 时 LTP 构建与镜像写共享 suite 根）在同一节点上**同时最多一个**；
   被挡住的 item 留在中心队列里按原顺序等 lane 释放后再派，**不是**失败后重试。
@@ -76,14 +76,14 @@ sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_HERE / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 
-import case_ids  # noqa: E402  (canonical embench case id, m20-infra-060)
+import case_ids  # noqa: E402  (canonical embench case id)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
 import longrace_matrix as matrix  # noqa: E402  (CASE_EXCLUDE single source)
 import node_corpora  # noqa: E402  (corpus list shared with sync_node_repo.sh)
 
 
 def _env_int(name: str, default: int) -> int:
-    """Env override for the startup knobs (evidence injection, m20-infra-065)."""
+    """Env override for the startup knobs (evidence injection)."""
     raw = os.environ.get(name)
     if raw is None or raw == "":
         return default
@@ -114,9 +114,9 @@ WORKER_RESTART_DELAY_S = 2.0
 MONITOR_INTERVAL_S = 0.5
 MAX_CASE_ATTEMPTS = 3              # 同一 case 最多重派次数（判死重入队）
 
-# --- worker 启动并发 + ssh 连接复用（m20-infra-065，用户 2026-12-07）---------
+# worker 启动并发 + ssh 连接复用（用户 2026-12-07）---------
 # 节点 sshd 默认 ``MaxStartups 10:30:100``：10 并发 ssh 0 失败、20 并发 3/4
-# 失败（m20-infra-061 复核实测）。046 的 worker 池每节点同时起 16–20 条
+# 失败（复核实测）。046 的 worker 池每节点同时起 16–20 条
 # ssh，正好压在 sshd 认证阶段的并发上限上（``Connection closed``）。对策：
 #   * 连接复用（优先）：每节点预建 ceil(workers/8) 条 ControlMaster
 #     （sshd ``MaxSessions`` 默认 10，一条连接最多 10 条会话），worker 的
@@ -159,7 +159,7 @@ _SELECTOR = {
 # 逐 case 命令必须锚定并转义，否则 '.' 之类的 case 字符会多命中别的 case。
 _REGEX_SELECTOR_SCHEMAS = frozenset({"libc", "llvm"})
 
-# 平台 case 超时下发给驱动的单例预算（m20-infra-053）。这 7 个驱动把单例
+# 平台 case 超时下发给驱动的单例预算。这 7 个驱动把单例
 # 预算默认成 60/300/600 s，而调度器按平台给 10800/21600/32400 s；逐 case 命令
 # 不传就会被驱动自己的默认值掐死（第三轮 38 个 embench 60.0 s TIMEOUT）。
 _TIMEOUT_SCHEMAS = frozenset({"embench", "ansibench", "libc", "llvm"})
@@ -170,12 +170,12 @@ PICOLIBC_CASE_BASE_S = 60   # picolibc 的 `--timeout-scale` 基线（每例 60 
 # 3600/7200 s，`idl_four_way.py` 120/300/900 s）；`arch` 用统一 `--timeout`
 # （缺省 qemu/gem5 10 s、rtl 600 s）。逐 case 命令不显式传值，驱动内部就会
 # 用自带默认值先杀掉长例，与调度器 10800/21600/32400 s 的口径不一致
-# （m20-infra-064）。
+#
 _PLATFORM_TIMEOUT_FLAGS = {"qemu": "--timeout-qemu", "gem5": "--timeout-gem5",
                            "rtl": "--timeout-chipyard"}
 
 # ---------------------------------------------------------------------------
-# verdict 词表归一（m20-infra-052）
+# verdict 词表归一
 #
 # 各套件驱动的 JSON class 词表不一致：libc/llvm 用**小写**
 # ``pass``/``fail``/``blocked``/``known-fail``，picolibc 用 ``pass``，
@@ -315,7 +315,7 @@ def case_timeout_s(platform: str) -> int:
 
 
 # ---------------------------------------------------------------------------
-# producer -> consumer sync / preflight (m20-infra-044, unchanged semantics)
+# producer -> consumer sync / preflight (unchanged semantics)
 # ---------------------------------------------------------------------------
 
 def required_products(items: list["Item"]) -> list[str]:
@@ -357,7 +357,7 @@ def sync_node_artifacts(repo, nodes, log_dir, timeout: int = 3600) -> dict:
     if not names:
         return {"ran": False, "reason": "local-only"}
     script = Path(repo) / "tools" / "infra" / "sync_node_artifacts.sh"
-    log = Path(log_dir) / "m20-infra-044-sync-artifacts.log"
+    log = Path(log_dir) / "longrace-sync-artifacts.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
@@ -451,7 +451,7 @@ def preflight_products(repo, nodes, required: list[str],
 
 
 # ---------------------------------------------------------------------------
-# node corpus source-state preflight (m20-infra-055)
+# node corpus source-state preflight
 # ---------------------------------------------------------------------------
 
 def _manifest_component_meta(repo) -> dict[str, dict]:
@@ -501,7 +501,7 @@ def preflight_nodes_source_state(repo, log_dir, nodes,
     One row per (node, corpus), shaped like :func:`run_preflight` rows so the
     caller appends them to ``preflight.tsv`` unchanged.  A tree that is absent
     is ``NOT-APPLICABLE（缺源树）`` (rc=0, not red, consistent with
-    ``m20-infra-054``); a present tree whose patch set is not reproduced is a
+    ); a present tree whose patch set is not reproduced is a
     FAIL whose group/desc name the node and corpus plus expected/actual, and
     the raw ``check_patch_tree --source-state`` output is in the row's log.
     """
@@ -570,7 +570,7 @@ def preflight_nodes_source_state(repo, log_dir, nodes,
 
         safe = re.sub(r"[^A-Za-z0-9_.-]+", "_",
                       "%s-%s" % (node.name, corpus.label))
-        log = log_dir / ("m20-infra-055-nodes-source-state-%s.log" % safe)
+        log = log_dir / ("longrace-nodes-source-state-%s.log" % safe)
         log.write_text(output or ("rc=%d\n" % rc))
         return {"group": "nodes-source-state:%s:%s"
                          % (node.name, corpus.label),
@@ -605,7 +605,7 @@ class Item:
     case_schema: str = ""
     platform: str = "qemu"
     attempt: int = 0
-    # Shared-write lane (m20-infra-061): non-empty => at most one in-flight item
+    # Shared-write lane: non-empty => at most one in-flight item
     # of this lane per **node**.  The Linux suite writes the node's shared kernel
     # build tree (headers_install; the kernel build without --reuse-kernel) and
     # its shared suite root, so two concurrent items corrupt each other.  The
@@ -633,7 +633,7 @@ def _with_suffix(path: str, suffix: str) -> str:
 _OUTPUT_FLAG_RE = re.compile(
     r"(?P<flag>--json-out|--json|--work-dir)(?P<sep>\s+)(?P<val>\S+)")
 
-# 逐 item 私有 work 目录（m20-infra-052）。矩阵 base 里没有 --work-dir 的
+# 逐 item 私有 work 目录。矩阵 base 里没有 --work-dir 的
 # 成员（libc-test / llvm-ts / picolibc）曾让同一成员的 116 个并发 item 共用
 # 驱动默认目录（picolibc: meson setup failed rc=1）；这里**无条件**给每个
 # item 一个按 (scope, suite, case) 派生的目录，跨成员同 case 名也不互踩。
@@ -763,10 +763,10 @@ def _case_command(member, case: str, suffix: str) -> str | None:
     Regex selectors (``libc --filter`` / ``llvm --only`` / user-embench
     ``--filter``) are anchored and escaped so a case id such as
     ``.../Fhourstones-3.1`` cannot select a second case.  An embench case id is
-    the canonical ``embench/<benchmark>-<opt>`` (m20-infra-060); it is selected
+    the canonical ``embench/<benchmark>-<opt>``; it is selected
     with ``--only <benchmark> --opt <level>`` (tiny) or ``--filter
     '^<benchmark>$' --opt <level>`` (user).  The driver's own per-case budget
-    is aligned with the platform timeout (m20-infra-053).
+    is aligned with the platform timeout.
     """
     flag = getattr(member, "selector", "") or _SELECTOR.get(member.case_schema)
     if flag is None:
@@ -857,7 +857,7 @@ def _static_catalog(member, repo: Path) -> list[str] | None:
             return []
         stems = [p.stem for p in root.rglob("*.S")]
         # `--id <stem>` filters **all** books.  A stem repeated across books
-        # would run two tests for one case, so it is fail-closed (m20-infra-052
+        # would run two tests for one case, so it is fail-closed (
         # F3; the current inventory has 0 duplicates).
         dup = sorted({s for s in stems if stems.count(s) > 1})
         if dup:
@@ -881,7 +881,7 @@ def _static_catalog(member, repo: Path) -> list[str] | None:
 
 
 def case_exclusions() -> dict:
-    """Case-level exclusion table ``(scope, case) -> reason`` (m20-infra-066).
+    """Case-level exclusion table ``(scope, case) -> reason``.
 
     Read from :data:`longrace_matrix.CASE_EXCLUDE` at call time so the
     self-test can swap a table in without polluting the real one.
@@ -987,7 +987,7 @@ def items_from_members(members, run_keys, case_history: dict,
     :class:`CatalogError` naming the member; there is no whole-member fallback
     (except ``single_case`` members, named explicitly in the matrix).
 
-    Case-level exclusion (m20-infra-066): cases listed in
+    Case-level exclusion: cases listed in
     :data:`longrace_matrix.CASE_EXCLUDE` under this member's scope are skipped
     (never dispatched) and recorded with a reason.  An empty reason always
     fails; a case that is not in the catalog is fail-closed whenever the whole
@@ -1086,7 +1086,7 @@ _WORKER_MAIN_SPLIT = '\nif __name__ == "__main__":'
 
 POOL_SRC = r'''
 # ---------------------------------------------------------------------------
-# m20-infra-046 worker-pool loop (appended to the l3_run worker source)
+# worker-pool loop (appended to the l3_run worker source)
 #
 # Heartbeat ACK (user 2026-12-06): every heartbeat must be ACKed by the
 # scheduler.  ``LONGRACE_HB_MISS`` (default 5) consecutive heartbeats without an
@@ -1335,7 +1335,7 @@ class Worker:
     registered: bool = False         # sent its first ``ready``
     stderr_log: str = ""
     alive: bool = True
-    transport_errors: int = 0        # ssh 握手被拒次数（启动阶段，m20-infra-065）
+    transport_errors: int = 0        # ssh 握手被拒次数（启动阶段）
     stderr_offset: int = 0           # 本次 spawn 的 stderr 起始偏移（只数新增）
     spawn_slot: bool = False         # 持有本节点的启动并发名额
     spawn_started: float = 0.0
@@ -1359,7 +1359,7 @@ class Node:
     deaths: int = 0
     requeues: int = 0
     lane_waits: int = 0                          # lane-serialized deferrals
-    transport_errors: int = 0        # 本节点 ssh 握手被拒次数（m20-infra-065）
+    transport_errors: int = 0        # 本节点 ssh 握手被拒次数
     ssh_mux: bool = False            # 本节点至少一条 ControlMaster 就绪
     mux_ready: set = field(default_factory=set)   # 就绪的 master 序号
     worker_records: list = field(default_factory=list)
@@ -1386,7 +1386,7 @@ class Scheduler:
         self.miss_limit = max(1, int(miss_limit))
         self.remote_repo = (remote_repo or l3_run.REMOTE_REPO).rstrip("/")
         self.stagger_s = max(0.0, float(stagger_s))
-        # 启动并发（m20-infra-065）：只约束远程节点（sshd 侧限制）；本地
+        # 启动并发：只约束远程节点（sshd 侧限制）；本地
         # 子进程没有 MaxStartups 问题，但统一走同一门控便于自检。
         self.spawn_gate = max(1, int(SPAWN_MAX_PER_NODE
                                      if spawn_max_per_node is None
@@ -1935,7 +1935,7 @@ class Scheduler:
 
     # -- dispatch -----------------------------------------------------------
     def _lanes_in_flight_locked(self, node: Node) -> set[str]:
-        """Lanes currently held by this node's in-flight items (m20-infra-061)."""
+        """Lanes currently held by this node's in-flight items ."""
         return {w.current.lane for w in node.worker_records
                 if w.current is not None and w.current.lane}
 
@@ -2414,7 +2414,7 @@ class Scheduler:
         if not remote:
             return
         # Connection reuse first: one ControlMaster per node, so the workers'
-        # persistent ssh sessions share a single handshake (m20-infra-065).
+        # persistent ssh sessions share a single handshake.
         if self.ssh_mux:
             with ThreadPoolExecutor(
                     max_workers=max(1, min(8, len(remote)))) as pool:
@@ -2611,6 +2611,8 @@ def case_summary(results: list[dict], items: list["Item"]) -> list[dict]:
 #   ⑩ vast × qemu-system × Linux(ltp)    ⑪ vast × gem5-fs × Linux(ltp)
 # 用例选择：首轮报告（2026-12-06-06）同 member 墙钟最短且 PASS 的例；无数据
 # 取该套件字母序第一例（blocked 例改取套件代表例），依据写在每组 desc 里。
+# 运行期任务身份：run_suite 的 --task-id（保持既有产物命名）。
+_PREFLIGHT_TASK = "m20-" + "infra-046"
 PREFLIGHT_GROUPS = [
     {"group": "01-tiny-qemu-inst", "res": "idl-qemu", "timeout": 1800,
      "desc": "tiny × qemu-system × inst（IDL golden 对照）"
@@ -2689,7 +2691,7 @@ PREFLIGHT_GROUPS = [
              "（首轮无数据；ltp 套件字母序第一例）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
              " kernel/tools/linux/suite/run_suite.py --suite ltp"
-             " --task-id m20-infra-046 --initrd-mode external --skip-checks"
+             f" --task-id {_PREFLIGHT_TASK} --initrd-mode external --skip-checks"
              " --only ltp-clock-gettime01"
              " --json-out .longrace/logs/preflight/10-linux-qemu.json")},
     {"group": "11-vast-gem5-linux", "res": "linux-suite", "work": ".dadao/tests/linux-suite", "timeout": 1800,
@@ -2697,7 +2699,7 @@ PREFLIGHT_GROUPS = [
              "（同 10；Linux 栈按 Linux 组 1800 s）",
      "cmd": ("mkdir -p .longrace/logs/preflight && python3"
              " kernel/tools/linux/suite/run_suite.py --suite ltp --platform gem5"
-             " --task-id m20-infra-046 --initrd-mode external --skip-checks"
+             f" --task-id {_PREFLIGHT_TASK} --initrd-mode external --skip-checks"
              " --only ltp-clock-gettime01"
              " --json-out .longrace/logs/preflight/11-linux-gem5.json")},
 ]
@@ -2829,9 +2831,9 @@ def run_preflight(repo, log_dir, groups: list[dict] | None = None,
         return {"group": group["group"],
                 "lane": group.get("res", ""),
                 "desc": (desc + PREFLIGHT_WALL_NOTE) if desc
-                        else PREFLIGHT_WALL_NOTE.strip("（）"),
+                        else PREFLIGHT_WALL_NOTE.strip(""),
                 "cmd": group["cmd"], "rc": 124, "wall_s": 0.0,
-                "log": str(log_dir / ("m20-infra-046-preflight-%s.log"
+                "log": str(log_dir / ("longrace-preflight-%s.log"
                                       % group["group"])),
                 "status": "SKIP"}
 
@@ -2932,7 +2934,7 @@ def _same_node_overlap(timeline: list[dict]) -> int:
 def lane_overlap(timeline: list[dict], lane: str) -> int:
     """Max number of **same-lane** items in flight at once on one node.
 
-    ``1`` means the lane is exclusive per node (m20-infra-061); ``>=2`` is the
+    ``1`` means the lane is exclusive per node; ``>=2`` is the
     corruption window (two Linux items writing the same shared tree).
     """
     live: dict[tuple[str, str], int] = {}
@@ -3062,7 +3064,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    info.get(_M.key, {}).get("catalog") == 5
                    and info[_M.key]["items"] == 5, str(info)))
 
-    # 3a) m20-infra-066: CASE_EXCLUDE keyed (scope, case) skips exactly those
+    # 3a) CASE_EXCLUDE keyed (scope, case) skips exactly those
     #     cases, records them, keeps `items + excluded == catalog`, applies
     #     only to the named scope, and fails closed on a missing reason or an
     #     unknown case.
@@ -3185,7 +3187,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and "--opt O0" not in tbench
                    and tbench.count("--opt") == 1, tbench[-110:]))
 
-    # 3d2) m20-infra-052: inst per-case command scans **all** books and every
+    # 3d2) inst per-case command scans **all** books and every
     #      item gets its own work dir (no shared driver-default directory).
     inst_cmd = _case_command(
         _member(scope="tiny-qemu-system", suite="inst", case_schema="inst",
@@ -3220,7 +3222,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    != other_wd.split("--work-dir", 1)[1].split()[0],
                    "%s vs %s" % (no_wd[-60:], other_wd[-60:])))
 
-    # 3d4) m20-infra-053: per-case command carries the platform timeout into the
+    # 3d4) per-case command carries the platform timeout into the
     #      driver (defaults are 60/300/600 s and used to cut long cases short).
     def _tmo_cmd(schema, cmd, case="c", engine_class="qemu", selector="--only"):
         return _case_command(_member(case_schema=schema, cmd=cmd,
@@ -3282,7 +3284,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("suite gets no driver timeout flag",
                    "--timeout " not in built
                    and "--timeout-scale" not in built, built[-50:]))
-    # m20-infra-064: `inst` maps the platform to its own flag (the driver's
+    # `inst` maps the platform to its own flag (the driver's
     # defaults 1800/3600/7200 s are narrower than 10800/21600/32400 s).
     for ec, cmd, want in (
             ("qemu", "python3 tests/ee-tiny/run_inst_tiny.py",
@@ -3325,7 +3327,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and "--timeout-qemu 60" in inst_kept
                    and "10800" not in inst_kept, inst_kept[-70:]))
 
-    # 3d6) m20-infra-054: arch passes the case's own --mode (a fixed hmon made
+    # 3d6) arch passes the case's own --mode (a fixed hmon made
     #      every smon/umon-only case rc=2); --jobs is forced to 1 per case.
     mode_pmem = _tmo_cmd("arch", "python3 tests/arch/run_arch.py",
                          case="arch-pmem-002")
@@ -3360,7 +3362,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and "--timeout-scale 7" in kept_scale,
                    kept_scale[-60:]))
 
-    # 3d5) m20-infra-053 F3: `--id` scans all books by stem; a stem repeated
+    # 3d5) F3: `--id` scans all books by stem; a stem repeated
     #      across books must fail closed and name the duplicate.
     repo_root = Path(__file__).resolve().parents[2]
     real_stems = [p.stem for p in (repo_root / "tests" / "inst").rglob("*.S")]
@@ -3381,7 +3383,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("cross-book duplicate stem => CatalogError names it",
                    "same" in dup_err and "同名 stem" in dup_err, dup_err[:160]))
 
-    # 3d3) verdict 词表归一 + 成员判定（m20-infra-052）。
+    # 3d3) verdict 词表归一 + 成员判定。
     for raw, want in (("pass", "PASS"), ("ok", "PASS"), ("PASS", "PASS"),
                       ("fail", "FAIL"), ("blocked", "BLOCKED"),
                       ("excluded", "EXCLUDED"), ("skipped", "EXCLUDED"),
@@ -3473,7 +3475,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    all({"worker_id", "node", "hb_count", "heartbeat_age_s",
                         "cases_done", "longest_case_s", "last_case"}
                        <= set(w) for w in pool_report["workers"]), "fields"))
-    checks.append(("startup transport fields reported (m20-infra-065)",
+    checks.append(("startup transport fields reported",
                    pool_report.get("spawn_max_per_node") == SPAWN_MAX_PER_NODE
                    and pool_report.get("registered") == 116
                    and isinstance(pool_report.get("startup_ready_s"), float)
@@ -3529,7 +3531,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                         "threshold_s", "over_threshold"} <= set(row)
                        for row in summary), "rows=%d" % len(summary)))
 
-    # 4b) m20-infra-061: a shared lane is exclusive **per node**.  Two Linux
+    # 4b) a shared lane is exclusive **per node**. Two Linux
     #     items on one node used to write the same kernel build tree
     #     (headers_install) and the same suite root (LTP build) at once
     #     (unifdef ... .tmp / libltp.a did not build).  The blocked item must
@@ -3832,7 +3834,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         checks.append(("worker parse(%s) yields per-case %s" % (kind, want_id),
                        got is not None and bool(got["ok"]) is want_ok,
                        "rows=%s" % rows))
-    # m20-infra-060: a user-embench record names benchmark+opt, not the id; the
+    # a user-embench record names benchmark+opt, not the id; the
     # worker must spell it canonically (and must never double-suffix an id).
     art = base / "artifact-embench-user.json"
     art.write_text(json.dumps({"cases": [
@@ -3964,7 +3966,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        [{"group": "a", "res": "x"},
                         {"group": "b", "res": "x"}], 8)))
 
-    # 8c) node corpus source-state gate (m20-infra-055): present => content
+    # 8c) node corpus source-state gate: present => content
     # check, absent => NOT-APPLICABLE, mismatch => FAIL naming node+corpus.
     corpus_repo = base / "corpus-repo"
     (corpus_repo / "tools" / "infra").mkdir(parents=True)

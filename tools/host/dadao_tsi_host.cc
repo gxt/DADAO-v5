@@ -1,6 +1,6 @@
 // dadao_tsi_host -- host-side TSI/semihosting tool for Kaiwu-Tiny (M19).
 //
-// Flow (spec + m19-spec-005):
+// Flow (spec):
 //   1. optional --load=<file>@<offset> payload writes (offset from SRAM base)
 //   2. VERSION = 1
 //   3. MAILBOX low half 0x0000ADAD, then high half 0xDADA0000 (last commit)
@@ -195,7 +195,7 @@ int settle_probe(const std::string& transport_spec,
     try {
       // Reopen on every attempt: after a program/reset the tty may not have
       // re-enumerated yet, and a half-received word must never leak into the
-      // next probe (m19-chipyard-022).
+      // next probe.
       std::unique_ptr<dadao::tsi_transport_t> transport =
           dadao::make_transport(transport_spec, options);
       dadao::dadao_memif_t memif(*transport, profile);
@@ -240,7 +240,7 @@ void wait_fromhost_cleared(dadao::dadao_memif_t& mem) {
   }
 }
 
-// m22-fpga-001: Vast board smoke.  The guest commits EXIT_BLOCK (reason at
+// Vast board smoke. The guest commits EXIT_BLOCK (reason at
 // window + off, code at +8; the first word is the validity commit) and then
 // spins.  Poll it with reopen-per-attempt, like the settle probe: a tty that
 // was re-enumerated or a half frame must not wedge the next attempt.
@@ -495,7 +495,7 @@ int run(int argc, char** argv) {
     }
     // One 64-byte TSI read for the whole parameter block (the old path issued
     // eight separate 8-byte reads; per-word UART round trips dominated every
-    // tohost request on the board, m19-chipyard-025).
+    // tohost request on the board).
     std::array<uint8_t, 64> block{};
     memif.read_bytes(payload, block.size(), block.data());
     std::array<uint64_t, 8> words{};

@@ -2,7 +2,7 @@
 //
 // Guest requests arrive through the tohost channel:
 //   word0 = service number, word1..word7 = parameters (or a pointer for
-//   WRITEC/WRITE0, per the m19-infra-003 口径).
+//   WRITEC/WRITE0, per the 口径).
 // The dispatcher returns the value that must be written back to word0.
 #ifndef DADAO_HOST_DADAO_SEMI_H
 #define DADAO_HOST_DADAO_SEMI_H

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-051t: hart-first asynchronous arbitration.
+"""Min ROM probe for hart-first asynchronous arbitration.
 
 The probe checks the test-machine convention after ADR-0061 (including R2):
 
@@ -56,7 +56,7 @@ import re
 import struct
 import sys
 
-# TESTCASES-091t: probe geometry from the single profile source.
+# probe geometry from the single profile source.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -82,7 +82,7 @@ CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 PATCH_DIR = os.path.join(_REPO, "sim", "qemu", "patches", "target", "dadao")
 PATCH_FILES = ("cpu.h.patch", "cpu.c.patch", "helper.c.patch")
 
-# TESTCASES-094t : the body runs at RESET_PC + 0x1000 after the shared
+# the body runs at RESET_PC + 0x1000 after the shared
 # power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 
@@ -131,7 +131,7 @@ DELEG_OPEN = 0xFFFFFFFFFFFE7FC7
 EXIT_PASS = 0x00
 EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
 
-# Timing-model-neutral bounds (TESTCASES-102t).
+# Timing-model-neutral bounds.
 DELTA_NS = 10_000_000
 WINDOW_NS = 1_000_000_000
 MAX_WAIT = 4_000_000
@@ -269,7 +269,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 
@@ -675,7 +675,7 @@ def delay_loop(a, count, tag, rd=23):
 
 
 # ---------------------------------------------------------------------------
-# Model-neutral timing helpers (TESTCASES-102t)
+# Model-neutral timing helpers
 # ---------------------------------------------------------------------------
 
 def _count_cond(off, want):

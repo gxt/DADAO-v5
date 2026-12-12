@@ -1,8 +1,8 @@
-/* futex_probe.c -- gem5 SE futex details probe (ISS-345 / m20-gem5-002).
+/* futex_probe.c -- gem5 SE futex details probe (ISS-345).
  *
  * The same C source runs on three engines and must print the same assertion
  * lines: the host kernel (the oracle: this really is Linux), gem5 SE, and
- * qemu-user.  The assertions pin the three details fixed by m20-gem5-002:
+ * qemu-user. The assertions pin the three details fixed:
  *
  *   - FUTEX_UNLOCK_PI from a non-owner is -EPERM and leaves the word alone
  *     (kernel/futex/pi.c: __futex_unlock_pi);
@@ -159,7 +159,7 @@ now_ms(void)
 }
 
 /* Deterministic "all n waiters are asleep on `word`" handshake (ISS-m20-004;
- * reworked in m20-qemu-006 after the residual `sync.requeue-back` chase).
+ * reworked after the residual `sync.requeue-back` chase).
  *
  * FUTEX_REQUEUE with nr_wake = 0 moves sleepers without waking them and
  * returns exactly how many were parked at that instant; repeating the call

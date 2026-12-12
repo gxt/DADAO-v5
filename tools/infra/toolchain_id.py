@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Toolchain *content* identity: GNU ELF build-id, ``sha256`` fallback (INFRA-101t).
+"""Toolchain *content* identity: GNU ELF build-id, ``sha256`` fallback.
 
-Why this module exists (``LLVM-122t`` night run, 2026-10-22): the freshness
+Why this module exists (night run, 2026-10-22): the freshness
 gates used the tool binaries' **mtime** as a proxy for "the toolchain changed".
 ``make install-host`` re-links ``clang`` deterministically after any codegen
 input change (``touch`` one ``.td``), so the installed ``clang`` is
@@ -247,7 +247,7 @@ def stamp_entries(text: str) -> dict[str, tuple[str, str]]:
 
 
 def is_legacy_stamp(text: str) -> bool:
-    """A stamp written before INFRA-101t (``mtime=`` proxy) ⇒ needs migration."""
+    """A stamp written before (``mtime=`` proxy) ⇒ needs migration."""
     return "mtime=" in text
 
 
@@ -322,7 +322,7 @@ def test_elf_with_build_id(build_id: bytes, *, with_sections: bool = True) -> by
     return bytes(blob)
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """Baseline + injections; every expectation has a reachable FAIL."""
     import tempfile
 

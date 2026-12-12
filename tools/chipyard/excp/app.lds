@@ -1,5 +1,5 @@
 /*
- * app.lds — m12-chipyard-019 RTL case layout (Kaiwu-Tiny).
+ * app.lds RTL case layout (Kaiwu-Tiny).
  *
  * The ELF is the *application* only (spec/Kaiwu 装载语义): the single
  * PT_LOAD segment sits in SRAM, `e_entry` is the fixed entry, and the BootROM /

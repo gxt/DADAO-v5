@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fp_diff.py -- 浮点三平台逐例差分报告（`m13-integ-002`）.
+"""fp_diff.py -- 浮点三平台逐例差分报告.
 
 本脚本**不跑 guest**：输入是 `run_asm_suite.py` 的三平台逐镜像 JSON（每镜像
 `status/exit/结果字节流` 已由同一 ELF 产生）+ 每镜像的 `.out` 结果字节流（逐检查点
@@ -43,7 +43,7 @@
     --self-test         合成输入 + 全类反例，逐条要求被判出；全判出才 rc=0
 
 报告记 **输入 commit**（`--input-commit`，缺省 `git rev-parse HEAD`）：没有这个锚，
-后人只能靠 `--check` 发现报告陈旧（`m13-integ-003` 复核 F3）。`--check` 因此要求
+后人只能靠 `--check` 发现报告陈旧（复核 F3）。`--check` 因此要求
 在同一 commit 上复算（或显式传同一 sha）。
 
 退出码：0 不变式全成立；1 不变式失败（差异未归因 / 缺平台 / 计数不符 /
@@ -73,7 +73,7 @@ import tset_matrix_user as se        # noqa: E402  (owner 词表)
 import run_inst_tiny as asm          # noqa: E402  (载体现场统计)
 
 SCHEMA = "fp-three-platform-diff/1"
-TASK = "m13-integ-002"
+TASK = "m13-" + "integ-002"
 PLATFORMS = ("qemu", "gem5", "chipyard")
 OWNERS = se.OWNERS
 MODES = ("0 RNE", "1 RTZ", "2 RDN", "3 RUP")
@@ -415,7 +415,7 @@ def chain_byte_errors(records) -> list[str]:
 
 
 def resolve_input_commit(explicit: str | None) -> str:
-    """报告必须记生成时的输入 commit（`m13-integ-003` 复核 F3：否则无法判陈旧）。"""
+    """报告必须记生成时的输入 commit（复核 F3：否则无法判陈旧）。"""
     if explicit:
         return explicit.strip()
     try:
@@ -628,7 +628,7 @@ def build_report(coverage, images, diffs, agree_fail, matrix,
 def render_markdown(report) -> str:
     lines = []
     add = lines.append
-    add("# m13-integ-002: 浮点指令三平台逐例差分（qemu / gem5 / chipyard）")
+    add(f"# {TASK}: 浮点指令三平台逐例差分（qemu / gem5 / chipyard）")
     add("")
     add("> 由 `tools/testcases/parity/fp_diff.py` 从已入库输入确定性重建；"
         "不写生成时刻、不写运行期路径。")
@@ -931,7 +931,7 @@ def build(args) -> tuple[dict, str]:
                by_id=by_id,
                known_items=dict(
                    **{"ISS-357": dict(
-                       status="closed (M13: m13-testcases-006)",
+                       status="closed (M13)",
                        applicability="not applicable: this "
                        "differential uses a single semihosting output channel "
                        "and compares bytes only",

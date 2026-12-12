@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_swym — `tools/chipyard/swym/swym.S` 的独立判据（`m19-chipyard-003`）。
+"""check_swym — `tools/chipyard/swym/swym.S` 的独立判据。
 
 判据全部**现场**从真源派生，不从 RTL 观测值反推：
 

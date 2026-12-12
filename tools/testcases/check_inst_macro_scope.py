@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""check_inst_macro_scope.py — 汇编宏**作用域**门控（L1；m15-testcases-002）。
+r"""check_inst_macro_scope.py — 汇编宏**作用域**门控（L1）。
 
 判据（用户 2026-11-15/16 口径：「如果某个宏就只用于某个汇编测试程序，则应该把这个
 宏移动到该汇编测试中」）——三层，任一违反即红：
@@ -13,7 +13,7 @@ r"""check_inst_macro_scope.py — 汇编宏**作用域**门控（L1；m15-testca
   S5 **include 接线**：每个 `.S` 必须 `.include` 共享层**一次**；该册有 `<册>.inc`
      时必须在其后 `.include` 一次（顺序 = 共享层在前）。
 
-整例宏化三条（m15-testcases-004；用户 2026-11-16 裁定「整例宏化」）——防「把用例藏进宏里」：
+整例宏化三条（用户 2026-11-16 裁定「整例宏化」）——防「把用例藏进宏里」：
 
   S6 **宏内断言的点号必须来自调用方**：`__PT_*` 宏体里每条断言（`__CHECK_*` /
      `TEST_*` / `__VERIFY_*`）的点号实参必须是**本宏的形参引用**（`\name`），
@@ -27,7 +27,7 @@ r"""check_inst_macro_scope.py — 汇编宏**作用域**门控（L1；m15-testca
      （`llvm-mc` 接受列 0 的指令/宏调用；只认 `\t` 会让列 0 的裸断言绕过本判据，
      ISS-461；与 `run_inst_tiny` 扫描器同一前缀口径）。
 
-2 行级结构重复（m15-testcases-005；用户 2026-11-16 裁定 B「判据 = 净收益 > 0」）：
+2 行级结构重复（用户 2026-11-16 裁定 B「判据 = 净收益 > 0」）：
 
   S9 **宏化要划算**：净收益 = `k×n − (n+2+k)`（`n` = 宏定义行数、`k` = 展开次数、
      `2` = `.macro`/`.endm`）≤ 0 ⇒ **报告**（默认打印 `[WARN]`，`--strict` 时 rc=1）。
@@ -56,7 +56,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))   # m15-testcases-011
+sys.path.insert(0, str(ROOT / "tests" / "ee-tiny"))
 import run_inst_tiny as run_asm_suite  # noqa: E402  (宏体跳过的单一真源)
 
 INC_ROOT_REL = "tests/inst"
@@ -64,7 +64,7 @@ SHARED_REL = "tests/inst/macros/inst_test.inc"
 MACRO_DEF_RE = re.compile(r"^\.macro\s+(\w+)")
 MACRO_END_RE = re.compile(r"^\s*\.endm\b")
 INCLUDE_RE = re.compile(r'^\s*\.include\s+"([^"]+)"\s*$')
-TMP_ROOT = Path(tempfile.gettempdir()) / "opencode" / "m15-testcases-002"
+TMP_ROOT = Path(tempfile.gettempdir()) / "opencode" / "check-inst-macro-scope-scratch"
 # 整例宏化（S6/S7/S8）：`__PT_*` = 一行一条用例的宏；宏体里**占检查点**的行是
 # `__CHECK_*` 与 `TEST_*`（与扫描器 `run_asm_suite.CHAIN_CASE_RE` 同一口径）。
 PT_MACRO_RE = re.compile(r"^__PT_")
@@ -76,7 +76,7 @@ COUNTING_ASSERT_RE = re.compile(r"^[ \t]*(__CHECK_\w*|TEST_\w+)\s+(\S.*)$")
 ANY_ASSERT_RE = re.compile(r"^[ \t]*(__CHECK_\w*|TEST_\w+|__VERIFY_\w*)\s+(\S.*)$")
 BARE_CHECK_RE = re.compile(r"^[ \t]*(__CHECK_(?:RD|MEM)\w*)\b")
 PARAM_REF_RE = re.compile(r"^\\\w+")
-# 2 行级结构重复（S9；m15-testcases-005）：判据 = **净收益 > 0**，
+# 2 行级结构重复（S9）：判据 = **净收益 > 0**，
 # 净收益 = k×n − (n+2+k)（n = 模式行数、k = 展开次数、2 = `.macro`/`.endm`）。
 # 宏体里的 `.if*`/`.else*`/`.endif` 用于「一次展开的检查点点号集合」与「调用点计数」：
 # 分支互斥 ⇒ 点号取**并集**（同一点号只算一个）、调用点取 min（保守，宁严不松）。
@@ -508,7 +508,7 @@ def analyze(root: Path) -> tuple[list[str], dict]:
                 bad.append(f"[S8] {rel} 正文仍有裸 `{m.group(1)}`"
                            "（已整例宏化的文件里用例只能以 `__PT_*` 调用行出现）")
 
-    # S9（m15-testcases-005）①：宏内出现**两个不同点号**的断言 ⇒ 红
+    # S9①：宏内出现**两个不同点号**的断言 ⇒ 红
     # （与 S7 互补：S7 只管 `__PT_*` 用例行，S9 覆盖任意宏——把两个用例压进一个宏
     #   会让「一行 = 一个检查点」的身份判断失效）
     keys, bcycles = macro_point_keys(data["bodies"])

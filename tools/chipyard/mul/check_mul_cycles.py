@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""check_mul_cycles — per-instruction cycle cost of the integer multiplier
-(m21-chipyard-006).
+"""check_mul_cycles — per-instruction cycle cost of the integer multiplier.
 
 The multiplier left the single-cycle ALU cone: `WumingMul` is a fixed-latency
 pipeline started in `EXEC`, and the core writes its result back in the `done`
@@ -49,7 +48,7 @@ import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "mul_cycles_expect.json"
 REPS = 16
-MUL_LATENCY = 5          # WumingMul stage registers (m21-chipyard-006)
+MUL_LATENCY = 5          # WumingMul stage registers
 MUL_COST = MUL_LATENCY + 1       # single-destination forms
 MUL_DUAL_COST = MUL_LATENCY + 2  # two real destinations: + sDual (013)
 DESIGN = {k: MUL_COST for k in ("mul.uw", "mul.sw", "mul.ut", "mul.st", "mul.ub", "mul.sb")}
@@ -83,7 +82,7 @@ TRACE_DONE = re.compile(r"WumingCore: mul-done .*cycle=\s*(\d+)")
 
 def emit(name, insn, path):
     body = list(SETUP) + [insn] * REPS
-    P.emit_image(path, ["@@ cycle probe %s (%d reps) - m21-chipyard-006"
+    P.emit_image(path, ["@@ cycle probe %s (%d reps)"
                         % (name, REPS)], 0, body)
 
 
@@ -198,7 +197,7 @@ def check(args):
         chk("%s cycles" % name, costs[name] == oracle["cost"][name],
             oracle["cost"][name], costs[name])
         # The `mul` trace covers the pipeline through `done`; a dual form's
-        # second half is the extra `sDual` cycle after `done` (m19-chipyard-013).
+        # second half is the extra `sDual` cycle after `done`.
         want_trace = costs[name] - (1 if name in ("mul.uo", "mul.so") else 0)
         chk("%s trace == block cadence" % name, traces.get(name) == want_trace,
             want_trace, traces.get(name))

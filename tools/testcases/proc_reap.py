@@ -1,4 +1,4 @@
-"""Reap children when a test runner is killed from outside (TESTCASES-085t).
+"""Reap children when a test runner is killed from outside.
 
 The llvm-ts driver runs every qemu in its own session (``start_new_session``)
 so that a timeout can ``killpg`` the whole emulator, and the libc/embench

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-038t: address-space Step 1 (PTBR / ptw_enable).
+"""Min ROM probe for address-space Step 1 (PTBR / ptw_enable).
 
 Spec sources (expectations derived by hand from spec/ + the frozen ADR, never
 from the QEMU implementation):
@@ -47,9 +47,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -76,7 +76,7 @@ EXIT_W0 = EXIT_BLOCK & 0xFFFF
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 DEFAULT_QEMU = os.path.join(_REPO, ".work/build/qemu/qemu-system-dadao")
 QEMU = DEFAULT_QEMU
-WORKDIR = "/tmp/opencode/INTEG-038t"
+WORKDIR = "/tmp/opencode/min-rom-probe-integ038"
 TIMEOUT = 10
 
 ROM_BASE = 0xFFFF_FFFF_0000

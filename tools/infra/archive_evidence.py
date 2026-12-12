@@ -2,7 +2,7 @@
 """archive_evidence.py — retire a milestone's run evidence by age, mechanically.
 
 Why (``ISS-464``, P2): the shared build tree and the run-evidence directory grow
-without bound -- ``m14-qemu-004`` hit ENOSPC with ``.work`` at 95 G (24 G of it
+without bound -- hit ENOSPC with ``.work`` at 95 G (24 G of it
 ``.work/evidence``) in the middle of a qemu build, and the task could only finish
 after deleting ~23 G of M9-M13 evidence by hand.  ``clean_work.py`` only removes
 the whole ``.work`` tree, so nothing retires *one milestone's* evidence.
@@ -67,8 +67,8 @@ def build_index(tasks_root: Path) -> dict[str, str]:
 def _id_candidates(stem: str) -> list[str]:
     """Every prefix of *stem* split on ``-`` that could be a task id.
 
-    Ids are ``<module>-<NNN>`` (``GEM5-010t``) or ``m<nn>-<module>-<NNN>``
-    (``m20-integ-009``); the evidence directory is named exactly like the id, so
+    Ids are ``<module>-<NNN>`` or ``m<nn>-<module>-<NNN>``
+    the evidence directory is named exactly like the id, so
     the first matching prefix is what the caller looks up.
     """
     parts = stem.split("-")
@@ -119,7 +119,7 @@ def archive(rows: list[dict], archive_root: Path) -> int:
     return failures
 
 
-def self_test(tmp_root: Path) -> int:
+def self_test(tmp_root: Path) -> int:  # @gate-fixture
     """Baseline + injections on a temp tree: every expectation can fail."""
     import tempfile
 
@@ -190,7 +190,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.self_test:
-        return self_test(Path("/tmp/opencode/m20-integ-009"))
+        return self_test(Path("/tmp/opencode/archive-evidence-selftest"))
 
     evidence = Path(args.evidence_root)
     if not evidence.is_dir():

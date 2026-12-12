@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""chipyard_engine.py -- Kaiwu-Tiny Verilator-harness run path (m12-chipyard-016).
+"""chipyard_engine.py -- Kaiwu-Tiny Verilator-harness run path.
 
 The tset / picolibc drivers own their corpus enumeration, build lines and
 oracles.  This module only swaps the *engine* that runs an already-built ELF:
@@ -7,13 +7,13 @@ oracles.  This module only swaps the *engine* that runs an already-built ELF:
     qemu     : ``qemu-system-dadao -M kaiwu-tiny,bootrom-image=... -kernel <elf>``
     chipyard : ``simulator-chipyard.harness-WumingTinyConfig +loadmem=<elf> ...``
 
-Invocation (the pattern ``tests/inst`` has used since m12-chipyard-004)::
+Invocation (the pattern ``tests/inst`` has used)::
 
     simulator-chipyard.harness-WumingTinyConfig +permissive \
         +loadmem=<elf> +semiout=<out> +max-cycles=<N> [+semicmdline=<line>] \
         +permissive-off none
 
-Verbose traces are opt-in (``m16-infra-002``): ``run(..., verbose=True)`` -- or
+Verbose traces are opt-in: ``run(..., verbose=True)`` -- or
 ``DADAO_CHIPYARD_VERBOSE=1`` in the environment -- inserts ``+verbose`` right
 after ``+permissive`` and before ``+permissive-off``.  The harness gates its
 Chisel ``printf`` output on ``PRINTF_COND=+verbose``, so ``WumingPtw: ad-wb`` /
@@ -87,7 +87,7 @@ import machine_profile  # noqa: E402  (同目录；image_window/profile 真源)
 # 「仅窗口外不同（稀疏填充，忽略）」的统计只打一次，避免每个用例刷屏。
 _BOOTROM_NOTES = set()
 
-# Single source of truth for the harness runtime library path (m20-infra-020):
+# Single source of truth for the harness runtime library path:
 # the controller layout and the node (conda-pack) layout both live there.
 _SHARED = os.path.join(_REPO, "tests", "shared")
 if _SHARED not in sys.path:
@@ -100,7 +100,7 @@ DEFAULT_MAX_CYCLES = 2_000_000_000
 
 ENGINES = ("qemu", "chipyard")
 
-# Opt-in switch for the harness's `printf` traces (m16-infra-002).  An explicit
+# Opt-in switch for the harness's `printf` traces . An explicit
 # `verbose=True` wins; the environment variable lets an ad-hoc runner (e.g. the
 # ptw_walk / ptw_tlb evidence drivers) turn the traces on without editing it.
 VERBOSE_ENV = "DADAO_CHIPYARD_VERBOSE"
@@ -139,7 +139,7 @@ def _abs(path):
 
     ``run()`` starts the simulator with ``cwd=<case dir>``; any relative path on
     its command line (``+loadmem=`` / ``+semiout=``) would then be re-resolved
-    against the case dir and fail to open (``m20-infra-058``: a relative
+    against the case dir and fail to open (: a relative
     ``--work-dir`` made every chipyard picolibc case ``blocked`` with
     ``[WumingLoadMem] ERROR: +loadmem file cannot be opened``).  The simulator
     binary itself is resolved here too: it may also be handed in relative.
@@ -171,7 +171,7 @@ def loadmem_plusarg(sim):
     still carries core-internal mode-SRAM segments (hmon/smon) that fesvr
     cannot address, so the tile loader takes its image through
     `+wuming_loadmem=` (which the C++ model gives precedence over `+loadmem=`,
-    `m22-chipyard-002`).  Tiny has no `SimDRAM`, so its historical `+loadmem=`
+    ). Tiny has no `SimDRAM`, so its historical `+loadmem=`
     command line stays byte-identical.
     """
     return ("+wuming_loadmem=" if "WumingVast" in os.path.basename(str(sim))
@@ -191,7 +191,7 @@ def default_env(repo_root):
 def _shared_guard_available():
     """True when ``tools/infra/writer_guard.py`` provides the run-wide guard.
 
-    m13-infra-003 adds a *read* guard (`start_guard`/`finish_guard`) that hashes
+    adds a *read* guard (`start_guard`/`finish_guard`) that hashes
     every binary a batch reads at start and at end and fails when one changed --
     exactly the anti-false-green rule this module needs for the simulator.  When
     it is importable the runners call it themselves (that task wires both
@@ -300,7 +300,7 @@ def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
     """Run one ELF on the chipyard Tiny harness; return the raw observation."""
     # Absolute before anything touches the filesystem: the simulator runs with
     # cwd=<case dir>, so a relative +loadmem/+semiout is resolved there and
-    # cannot be opened (m20-infra-058).
+    # cannot be opened.
     elf = _abs(elf)
     sim = _abs(sim)
     outdir = _abs(outdir)
@@ -325,7 +325,7 @@ def run(elf, outdir, *, sim, timeout, max_cycles=DEFAULT_MAX_CYCLES,
     cmd = [str(sim), "+permissive"]
     if trace:
         # `+verbose` must sit after `+permissive` and before `+permissive-off`
-        # (m16-gem5-005 finding 3); any other position is dropped by the
+        # (finding 3); any other position is dropped by the
         # harness's argument parser.
         cmd.append("+verbose")
     cmd += [loadmem_plusarg(sim) + "%s" % elf,
@@ -412,7 +412,7 @@ def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
               "cmd": [], "log": None, "max_cycles": int(max_cycles),
               "cycles_exhausted": False, "bootrom": None}
     # Same rule as run(): resolve caller-relative paths before the bootrom
-    # guard reads the simulator (m20-infra-058).
+    # guard reads the simulator.
     elf = _abs(elf)
     sim = _abs(sim)
     outdir = _abs(outdir)
@@ -482,7 +482,7 @@ def evaluate(elf, outdir, *, sim, timeout, sim_md5=None,
         why = ("simulator exited without a guest SYS_EXIT (rc=%s)" % obs["rc"])
         if obs["verilator_error"]:
             why += "; log contains a %Error line"
-        # m20-testcases-072: the responder's own fatal line ($fatal from
+        # the responder's own fatal line ($fatal from
         # ``fail()``) is the precise reason a case never reached SYS_EXIT
         # (e.g. `[WumingSemi] ERROR: guest-memory read at 0x… is outside the
         # window`).  Keep it in the reason so a blocked case is classifiable

@@ -1,4 +1,4 @@
-# Component -> module-level gate mapping (m20-infra-004).
+# Component -> module-level gate mapping.
 #
 # Single source of truth for `make check-module COMPONENT=<c> TASK_ID=<id>`.
 # `tools/infra/check_module.py validate` (target `check-module-gates`) asserts

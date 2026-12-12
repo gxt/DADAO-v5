@@ -243,7 +243,7 @@ def render_chapter_legality(
 def inject_legality(spec_path: Path, legality_block: str, dry_run: bool = False) -> str | None:
     """Inject the legality appendix into a spec file.
 
-    SPEC-165t: the block is the volume's ``## 附录 B：合法性检查`` and sits at the
+    the block is the volume's ``## 附录 B：合法性检查`` and sits at the
     **end** of the volume (fixed order: 附录 A → 附录 B).
 
     Returns the diff description, or None if no change needed.

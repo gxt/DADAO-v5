@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""gen_vastdcache_tables.py -- page tables / data for `vastdcache.S` (m16-chipyard-009).
+"""gen_vastdcache_tables.py -- page tables / data for `vastdcache.S`.
 
 Single source of truth for the probe's geometry: the VAs, the PTEs, the data
 magics and the cache-set arithmetic are computed here and emitted as an
 assembler include (`--emit inc`).  The RTL's indexing is therefore checked
 against an independent computation, not against a copy of the RTL.
 
-Geometry (`DADAO-12` -, `m16-chipyard-009` user ruling):
+Geometry (`DADAO-12` -, user ruling):
 
   L1 index = VA[41:29]   L2 index = VA[28:16]   offset = VA[15:0] (64 KiB page)
   normal page: page = PTE[55:16], fragment = VA[15:13] (GPF)
@@ -65,7 +65,7 @@ PA_PAGE_NEW = 0x9_0000      # 64 KiB-aligned normal page (PTE[55:16] = 9)
 PA_CODE_PAGE = 0x8_0000
 PA_CODE = PA_CODE_PAGE + 0x1000
 
-# m16-chipyard-010: the instruction cache is now real, so the probe has to evict
+# the instruction cache is now real, so the probe has to evict
 # the code line from it explicitly before the fetch can observe the write-back.
 # Eight one-line "return" blocks in the *same* instruction-cache group as the
 # code line (PA[12:6] = 64) and with distinct tags do that by LRU.
@@ -144,7 +144,7 @@ for p, v in PTE_EVICT.items():
 
 def cause_one_hots(root: pathlib.Path) -> tuple[int, int]:
     """`(UNDI, CFXTRAP)` one-hots from the contract's cause table."""
-    # `m16-chipyard-018`：cfx4 的 checker 已迁到 `tests/arch/ptw/`，位号解析
+    # cfx4 的 checker 已迁到 `tests/arch/ptw/`，位号解析
     # 复用同一份 `bit_table`（避免第二套 contract-see / 解析）。
     spec = importlib.util.spec_from_file_location(
         "ptw_regs_bits",
@@ -171,7 +171,7 @@ def check_geometry() -> None:
         raise SystemExit("gen_vastdcache: a page-table line is not in group 0")
     if (PA_CODE >> 6) & 0x7F != 64:
         raise SystemExit("gen_vastdcache: the code line is not in group 64")
-    # m16-chipyard-010: every evictor line shares the code line's group and its
+    # every evictor line shares the code line's group and its
     # tag is distinct from the code line and from its siblings.
     if any(((pa >> 6) & 0x7F) != 64 for pa in PA_EVICT):
         raise SystemExit("gen_vastdcache: an evictor line is outside group 64")

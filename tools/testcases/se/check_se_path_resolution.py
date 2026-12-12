@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-engine path-resolution probe (INTEG-060t).
+"""Cross-engine path-resolution probe.
 
 ``path_resolve_probe.c`` asserts the guest path rules (dirfd handling, "..",
 trailing "/", empty path / AT_EMPTY_PATH, invalid dirfds) and prints one line

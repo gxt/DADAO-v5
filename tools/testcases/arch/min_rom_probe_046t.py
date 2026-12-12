@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-046t: semihosting (decode-layer short-circuit +
+"""Min ROM probe for semihosting (decode-layer short-circuit +
 shared-layer reuse + full 25-service set + SYS_EXIT).
 
-TESTCASES-094t (G class): the probe now runs on the shared Vast L3 prelude
+(G class): the probe now runs on the shared Vast L3 prelude
 (`node_probe_prelude.py`): one 4 MiB `bootrom-image`, **no `-bios`/`-kernel`**,
 body in hmon/cfx3 with the identity PTW map enabled.  The argument blocks,
 path strings and misc buffers used to be preloaded through `-kernel`; they are
@@ -67,7 +67,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_046t")
 TIMEOUT = 20
 
-# TESTCASES-094t : body at RESET_PC + 0x1000 inside the 4 MiB bootrom image,
+# body at RESET_PC + 0x1000 inside the 4 MiB bootrom image,
 # after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 H = ROM_BASE + 0x2000          # vector handler slot (body-relative, past the body)
@@ -141,7 +141,7 @@ def set_addr(rb, addr):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 
@@ -155,7 +155,7 @@ def materialize(data):
 
     Each 8-byte store carries one big-endian argument-block field (`>Q`
     packing); the service cases assert the exact bytes back, so a wrong width
-    or byte order fails them (G class, TESTCASES-094t).
+    or byte order fails them (G class).
     """
     out = []
     for off in sorted(data):

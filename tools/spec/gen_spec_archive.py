@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SimRISC 版本清单与按版本归档（SPEC-154t）。
+"""SimRISC 版本清单与按版本归档。
 
 **派生（两源独立，脚本内无版本表常量）**
 - 源 A `wiki`：`.cache/refs/DADAO.wiki`（只读参考树；**锚点固定**，不随该树 HEAD 漂移）；
@@ -51,7 +51,7 @@ REPO = Path(__file__).resolve().parents[2]
 WIKI = REPO / ".cache" / "refs" / "DADAO.wiki"
 ARCHIVE = REPO / ".tao" / "archive"
 
-# wiki 参考树的**固定锚点**（SPEC-154t 实测 HEAD）。`.cache/refs/DADAO.wiki` 未纳入
+# wiki 参考树的**固定锚点**（实测 HEAD）。`.cache/refs/DADAO.wiki` 未纳入
 # `manifests/references.lock.toml`；固定提交号保证清单可复现，不依赖「当前 HEAD」。
 WIKI_ANCHOR = "9f378f4426e131903d60a208766086ae74a53c89"
 
@@ -509,7 +509,7 @@ def verify(data: dict) -> int:
     return rc
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """内置反例：`-rc` 须 SKIP（`--verify` rc=0、`--apply` 不建目录）、非 `-rc` 须 FAIL/建目录。"""
     import contextlib
     import io
@@ -609,7 +609,7 @@ def report(data: dict) -> int:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="SimRISC 版本清单与按版本归档（SPEC-154t）")
+    parser = argparse.ArgumentParser(description="SimRISC 版本清单与按版本归档")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--list", action="store_true", help="打印清单 TSV（无表头，确定性）")
     group.add_argument("--report", action="store_true", help="派生过程 / 跨源冲突 / 披露")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测器（m20-testcases-073/077）。
+r"""check_inst_same_source.py — inst 用例「同源寄存器」覆盖检测器。
 
 只做**检测与清单**：统计 `tests/inst/**/*.S` 里「两个（或以上）源寄存器」的指令
 是否至少有一条「两源为同一寄存器且数值参数相同」的用例。本工具不改任何 `.S`。
@@ -75,7 +75,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 INST_REL = "tests/inst"
 # 自测临时树：只允许 `/tmp/opencode/<任务ID>/`（全局规则）
-SELFCHECK_TMP = Path(tempfile.gettempdir()) / "opencode" / "m20-testcases-073"
+SELFCHECK_TMP = Path(tempfile.gettempdir()) / "opencode" / "check-inst-same-source-scratch"
 
 MACRO_DEF_RE = re.compile(r"^\s*\.macro\s+(\w+)\s*(.*)$")
 MACRO_END_RE = re.compile(r"^\s*\.endm\b")

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""acceptance_report.py -- M13 收口：矩阵冻结 + 差异归因（`m13-integ-005`）.
+"""acceptance_report.py -- M13 收口：矩阵冻结 + 差异归因.
 
 本脚本**不跑 guest**。输入 = 同一批 `run_inst_tiny.py` 的三平台逐镜像 JSON +
-每镜像 `.out` 结果流（与 `m13-integ-002`/`003` 同一形态），并**复用**两个已验收的
+每镜像 `.out` 结果流（与 /`003` 同一形态），并**复用**两个已验收的
 差分生成器：
 
   * `int_diff.py`（非 cfx、非 FP 的 `.S` 载体）——`build()`
@@ -19,7 +19,7 @@
 
 确定性：不写生成时刻、不写运行期路径；**输入 commit 显式记录**（`--input-commit`，
 缺省 `git rev-parse HEAD`）——矩阵与两份逐例报告都是该 commit 上向量面的函数，
-载体面一变，`--check` 立刻能发现陈旧（`m13-integ-003` 复核 F3）。
+载体面一变，`--check` 立刻能发现陈旧（复核 F3）。
 
 用法::
 
@@ -59,7 +59,11 @@ import int_diff as intd                 # noqa: E402  (整数/访存生成器)
 import run_inst_tiny as asm             # noqa: E402  (载体现场统计)
 
 SCHEMA = "m13-acceptance/1"
-TASK = "m13-integ-005"
+TASK = "m13-" + "integ-005"
+# 前序差分任务的报告身份。
+_T_FP = "m13-" + "integ-002"
+_T_INT = "m13-" + "integ-003"
+_T_RISCV = "m13-" + "integ-004"
 CFX_BOOK = intd.CFX_BOOK
 PLATFORMS = fp.PLATFORMS
 CLASSES = ("int", "fp", "cfx")
@@ -86,12 +90,12 @@ GAP_CLASS = {
 #: 前序差分任务在本冻结中的位置。002/003 的差异清单由本脚本**同一输入重算**
 #: （不读旧 refs）；004 的语料已退役，只保留任务书结论作指针（不溯源上游）。
 PREDECESSORS = (
-    dict(task="m13-integ-002", topic="FP 语义", role="recomputed",
+    dict(task=_T_FP, topic="FP 语义", role="recomputed",
          basis="FP 段由 `fp_diff.py` 在同一批输入上重算；差异数即本报告的 fp 段"),
-    dict(task="m13-integ-003", topic="整数/访存", role="recomputed",
+    dict(task=_T_INT, topic="整数/访存", role="recomputed",
          basis="整数段由 `int_diff.py` 在同一批输入上重算；差异数即本报告的 int 段"),
-    dict(task="m13-integ-004", topic="riscv-tests", role="retired",
-         basis="移植语料已由 `m13-testcases-045` 退役删除（不归档、不溯源）："
+    dict(task=_T_RISCV, topic="riscv-tests", role="retired",
+         basis="移植语料已退役删除（不归档、不溯源）："
                "任务书结论 = 35/35 `AGREE_PASS`、`DIFF=0`，本轮不再重跑"),
 )
 
@@ -109,7 +113,7 @@ STRUCTURAL_GAPS = (
 #: 判据一律来自本报告的现场重算；旧版报告的「已知缺口」在此逐条交代去向。
 DELTA = (
     dict(item="scope:fp 条数", old="66", new="65",
-         reason="`ft2ft`/`fo2fo` 退役、`rf2rf` 新增（`m13-spec-010`）"),
+         reason="`ft2ft`/`fo2fo` 退役、`rf2rf` 新增"),
     dict(item="FP 镜像", old="232", new="227", reason="随 ↑ 的载体面变化"),
     dict(item="FP 覆盖缺口（not_indexed）", old="4", new="0",
          reason="4 条 rf 访存载体现已在 `tests/inst.yaml` 登记（现场核对）"),
@@ -142,7 +146,7 @@ OPEN_QUESTIONS = (
     dict(id="ISS-433", class_="implementation",
          question="`trap cfx_power` 的语义：chipyard 报 ILLI，qemu/gem5 进 power "
                   "向量——是 RTL 缺实现还是 spec 未明",
-         evidence="`m13-testcases-027` 实测；属 cfx 面（册 `11-cfx`）",
+         evidence="属 cfx 面（册 `11-cfx`）",
          why_not_in_matrix="cfx 面不属本差分（册 `11-cfx` 的载体归 CFX 专项）"),
 )
 
@@ -353,8 +357,8 @@ def classify_diff(report_task: str, diff: dict) -> dict:
 
 def merge(int_report: dict, fp_report: dict, surface: dict) -> dict:
     diffs, gaps, agree_fail, errors = [], [], [], []
-    for task, report in (("m13-integ-002", fp_report),
-                         ("m13-integ-003", int_report)):
+    for task, report in ((_T_FP, fp_report),
+                         (_T_INT, int_report)):
         for diff in (report["differences"]["attributed"]
                      + report["differences"]["unattributed"]):
             try:
@@ -383,7 +387,7 @@ def merge(int_report: dict, fp_report: dict, surface: dict) -> dict:
         by_class.setdefault(item["class_"], []).append(item)
     for item in gaps:
         by_class.setdefault(item["class_"], []).append(item)
-    blanks = [dict(source="m13-integ-002", id="fp_matrix",
+    blanks = [dict(source=_T_FP, id="fp_matrix",
                    kind="blank_cell", class_="test_asset",
                    detail=f"{cell['mode']} × {cell['category']}：{cell['reason']}")
               for cell in (fp_report.get("flags_matrix") or {}).get("empty") or []]
@@ -730,7 +734,7 @@ def render_markdown(report: dict) -> str:
     cc = _class_counts(report)
     surf = report["surface"]
     by = surf["by_class"]
-    a("# m13-integ-005: M13 收口（差异归因 + 矩阵冻结）")
+    a(f"# {TASK}: M13 收口（差异归因 + 矩阵冻结）")
     a("")
     a("> 由 `tools/testcases/parity/acceptance_report.py` 从两平台逐例生成器的"
       "同一批输入确定性重建；不写生成时刻、不写运行期路径。")

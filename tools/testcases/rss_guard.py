@@ -1,4 +1,4 @@
-"""rss_guard.py — host-side RSS ceiling for ``qemu-system-dadao`` (m20-infra-039).
+"""rss_guard.py — host-side RSS ceiling for ``qemu-system-dadao``.
 
 Why: on 2026-12-05 one ``qemu-system-dadao`` process grew its anon-rss from
 29 GiB to **114.7 GiB** and the host oom-killer killed the machine (lazy guest
@@ -79,7 +79,7 @@ def matches_qemu(cmd) -> bool:
 
 
 def console_stdin(cmd):
-    """``stdin`` for a launched guest console (m20-qemu-010 defence in depth).
+    """``stdin`` for a launched guest console (defence in depth).
 
     A qemu with ``-chardev stdio`` that gets ``/dev/null`` sees EOF on its
     read side; an idle guest shell then sat in a read path that (before the

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """min_rom_probe_m18qemu008.py — QEMU-side unit probe for the R3 async-escape
-model (`m18-qemu-008`).
+model.
 
 Judged against the *spec*, not against the implementation:
 
@@ -24,7 +24,7 @@ Covered capability groups (task-book acceptance 1-3):
            privilege escalation => CFXESC, `escape_num` +1.
 
 The body is emitted as instruction words (no assembler), so the probe is
-independent of the toolchain's `escape` surface syntax (`m18-llvm-002`).
+independent of the toolchain's `escape` surface syntax.
 
 Observation channel: the final `-d cpu` dump (RD registers + MODE/CFXCODE/PC).
 Every case is one QEMU process; a case is PASS only when all its assertions

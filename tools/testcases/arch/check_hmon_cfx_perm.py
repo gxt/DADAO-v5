@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """check_hmon_cfx_perm.py — permanent gate for the K0/K1 hmon cfx_blk permission.
 
-`m23-testcases-003` opened `cfx_blk`'s supv row in
+opened `cfx_blk`'s supv row in
 `tests/ee-vast/hmon_k0_vast.S` (`OPEN_SUPV_REGS cfx_blk` inside the
-`OPEN_SUPV_ALL` block).  `m22-testcases-001` (`d5f5a22a8`) rewrote that
+`OPEN_SUPV_ALL` block). (`d5f5a22a8`) rewrote that
 firmware and dropped the macro call, so the kernel's first block-device access
-trapped with `CFXPERM` (`m23-userland-003`).  This gate keeps the permission
+trapped with `CFXPERM` . This gate keeps the permission
 from silently disappearing again:
 
   1. **source**: exactly one `OPEN_SUPV_REGS cfx_blk` inside the

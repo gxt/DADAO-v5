@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """inst_sweep.py — DADAO 整数指令的**编码器 / ELF 布局 / 结果转储**库（不是门控）。
 
-历史：本文件曾是 m12-chipyard-005 的 273 例 YAML sweep 驱动（`list`/`emit` 子命令）。
-YAML 载体已随 `m13-testcases-043` 全退役 ⇒ 驱动与向量扫描部分删除，只保留**无 YAML
+历史：本文件曾是 的 273 例 YAML sweep 驱动（`list`/`emit` 子命令）。
+YAML 载体已全退役 ⇒ 驱动与向量扫描部分删除，只保留**无 YAML
 依赖**的复用件，供 `tools/chipyard/fetch_probe/gen_probe.py`（取指探针生成器）使用：
 
   * 编码器（`enc_*`）与立即数装载（`load_rd` / `load_rb`）；

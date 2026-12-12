@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""同步异常不可屏蔽门控（SPEC-175t；**里程碑层**，不进 L1）。
+"""同步异常不可屏蔽门控（**里程碑层**，不进 L1）。
 
 规则（用户 2026-10-26 裁定「同步异常全部不可屏蔽；仅异步可屏蔽」）：扫描
 ``spec/DADAO-12/22/23`` 的**异常原因表**（表头含 `是否可屏蔽` 列），凡该列取值为
@@ -12,7 +12,7 @@
 ``--self-test``（可达 FAIL 自检）：临时副本上「注入一条同步 cause=可 → 必须 FAIL →
 还原 → 必须 PASS」，任一预期不成立即非零退出；另含 `PMEM_DMA=可` 白名单**显式**断言
 （独立小表走真实扫描，且同步 cause 反向用例必须仍 FAIL，防白名单退化通配）。
-临时树落 `/tmp/opencode/SPEC-175t/`，不触碰仓库文件。
+临时树落 `/tmp/opencode/check-sync-nonmaskable-selftest/`，不触碰仓库文件。
 
 Exit codes
 ----------
@@ -36,7 +36,7 @@ TARGETS = (
     "DADAO-22-SBI-主管系统二进制接口.md",
     "DADAO-23-HBI-超管系统二进制接口.md",
 )
-SELFTEST_ROOT = Path("/tmp/opencode/SPEC-175t")
+SELFTEST_ROOT = Path("/tmp/opencode/check-sync-nonmaskable-selftest")
 
 MASK_HEADER = "是否可屏蔽"
 NAME_HEADER = "名称"

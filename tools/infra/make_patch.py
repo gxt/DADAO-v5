@@ -30,7 +30,7 @@ gitlink path itself is **not** exported as a top-level patch: it is not a
 file change but the recorded submodule commit, and its content is the
 submodule's own patch set.
 
-Source-tree write ownership (``m20-infra-003``, user ruling 2026-11-28)
+Source-tree write ownership (user ruling 2026-11-28)
 ----------------------------------------------------------------------
 The shared checkout ``<work_root>/source/<name>`` is written **only** by the
 merge action (main session) or a single-writer node bootstrap.  A task exports
@@ -229,7 +229,7 @@ def export_set(
         )
 
     # E3: refuse to export unless the E1 invariant holds (clean worktree,
-    # head == base + exactly one commit). See docs/Process-01 .
+    # head == base + exactly one commit). See docs/Process-01.
     violation = e1_violation(source, base)
     if violation is not None:
         raise SystemExit(

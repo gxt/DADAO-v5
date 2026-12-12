@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Cross-engine futex details probe (ISS-345 / m20-gem5-002).
+"""Cross-engine futex details probe (ISS-345 /).
 
-``futex_probe.c`` asserts the futex(2) behaviour fixed by m20-gem5-002:
+``futex_probe.c`` asserts the futex(2) behaviour fixed:
 non-owner ``FUTEX_UNLOCK_PI`` is ``EPERM``, ``FUTEX_REQUEUE`` /
 ``FUTEX_CMP_REQUEUE`` return the woken+requeued count and reject negative
 counts with ``EINVAL``, and the wait timeout/invalid-timespec branches still

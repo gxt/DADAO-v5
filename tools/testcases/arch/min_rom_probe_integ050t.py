@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-050t: cfx_time (cfxha 34) + single-hart cfx_hart
+"""Min ROM probe for cfx_time (cfxha 34) + single-hart cfx_hart
 timer (cfxha 15), including the 64-bit cycle/insn test-machine counters.
 
 Two kinds of checks:
 
   * doc (pure Python, no QEMU): parse spec/DADAO-12,
     spec/DADAO-22 / and .tao/contracts/contract-see.md and
-    assert the post-INTEG-050t rc layout / 64-bit wording / FID names.
+    assert the current rc layout / 64-bit wording / FID names.
   * ``runtime`` (min-ROM, QEMU): the probe embeds **test-only** SBI providers
     for cfx_time (FID 0 = SBI_TIME_GET) and cfx_hart (FID 0 = SBI_HART_GET_ID,
     FID 1 = SBI_HART_SET_TIMER).  This is NOT a production provider: the repo
@@ -28,7 +28,7 @@ Expectations are derived by hand from the frozen spec / contract:
   - spec/DADAO-12 (cfx_hart: cg8 rc0 hart_id, rc2 cycle 64-bit, rc3 insn
     64-bit, rc4 timer_cmp, rc5 timer_ctrl ENABLE/IMASK/ISTATUS, rc6/rc7
     reserved; cg15 capture buffer; TIMER delivered hart-first), (cfx_time:
-    cg10 rc0 time_freq, rc1 time_value 64-bit, rc2-rc63 reserved), .
+    cg10 rc0 time_freq, rc1 time_value 64-bit, rc2-rc63 reserved),.
   - spec/DADAO-22 / (SBI_HART_GET_ID / SBI_HART_SET_TIMER /
     SBI_TIME_GET; 64-bit timeout/value).
   - .tao/contracts/contract-see.md (test-machine projection: 1 GHz,
@@ -40,7 +40,7 @@ Observation channels (same convention as min_rom_probe_integ047t.py):
   * timer / counter cases -> in-program self-checks with a semihosting
     SYS_EXIT exit code (no `-d cpu` dump).
 
-Timing model (TESTCASES-102t): the probe uses no instruction clock.  A wait
+Timing model: the probe uses no instruction clock. A wait
 reads the current `cfx_time`, sets a relative deadline, and polls it with a
 bounded loop.  Assertions are architecture-visible properties: nothing fires
 before the deadline, the event is visible inside a bounded window, ISTATUS /
@@ -79,9 +79,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -116,7 +116,7 @@ SPEC_SEE = os.path.join(_REPO, "spec", "DADAO-12-SEE-主管系统运行环境.md
 SPEC_SBI = os.path.join(_REPO, "spec", "DADAO-22-SBI-主管系统二进制接口.md")
 CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
 
-# TESTCASES-094t : the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -154,7 +154,7 @@ BIT63 = 1 << 63
 EXIT_PASS = 0x00
 EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
 
-# Timing-model-neutral bounds (TESTCASES-102t).  DELTA_NS is the nominal
+# Timing-model-neutral bounds . DELTA_NS is the nominal
 # relative deadline; WINDOW_NS is the tolerated delay between the deadline and
 # the architecture-visible event.  Basis: without an instruction clock QEMU's
 # QEMU_CLOCK_VIRTUAL is host-time driven, so the observed delivery slip was
@@ -297,7 +297,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-094t)."""
+    """Semihosting SYS_EXIT with the profile `exit_block` ."""
     return _prelude.exit_seq(code)
 
 
@@ -561,7 +561,7 @@ def delay_loop(a, rd, count, tag):
 
 
 # ---------------------------------------------------------------------------
-# Model-neutral timing helpers (TESTCASES-102t)
+# Model-neutral timing helpers
 # ---------------------------------------------------------------------------
 
 def _timer_count_cond(want, off=0x20):
@@ -762,7 +762,7 @@ def observe(log):
 def build_rom(prog, handlers=None):
     """Shared prelude: body at RESET_PC + 0x1000; the hmon setup (masks and
     exception vectors for cfx_hart/cfx_time) runs inside the prelude's hmon
-    segment, so `hmon_addr(off)` is body-relative (TESTCASES-094t)."""
+    segment, so `hmon_addr(off)` is body-relative ."""
     return _prelude.build_rom(prog, handlers, hmon_extra=hmon_setup())
 
 
@@ -771,7 +771,7 @@ def build_rom(prog, handlers=None):
 # ---------------------------------------------------------------------------
 
 def hmon_setup():
-    # TESTCASES-094t : the power->hmon hand-off and the power-mask clearing
+    # the power->hmon hand-off and the power-mask clearing
     # live in the shared prelude; only the probe-specific mask/vector setup
     # stays here.  (This was the former power prefix + hmon stage.)
     # Source masks are cleared for bit15/bit34 in hmon, cfx_hart and cfx_time
@@ -1311,7 +1311,7 @@ def _regress_unimpl_cfx():
     a.emit(cfx2rd(CACHE_HA, 0, 0, 6))
     # A cfx the profile does not implement has no register row: read => CFXREG
     # (spec/Kaiwu; cfx1/jmon is allocated but absent from this profile's list;
-    # cfx33/blk is implemented on Kaiwu-Vast since m23-qemu-001).
+    # cfx33/blk is implemented on Kaiwu-Vast).
     idx = len(a.words)
     a.emit(cfx2rd(1, 0, 0, 5))
     check_frame(a, hmon_addr(0) + idx * 4, 1)

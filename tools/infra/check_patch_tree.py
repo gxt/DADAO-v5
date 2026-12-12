@@ -47,7 +47,7 @@ not correspond to the patch set.
 `source worktree absent; skipping …`、`empty patch set; …`、末尾
 `N patch set(s), M patches OK`）走 **stdout**；问题行与 `N problem(s)` 汇总走
 **stderr**，且 rc 非 0。外部判据（证据脚本）只能取 **rc** 或 `problem(s)` 行，
-**不得**把 stderr/stdout 合并后的总行数当问题数 —— `m16-qemu-002` 的
+* *不得**把 stderr/stdout 合并后的总行数当问题数 —— 的
 `patch_tree_judge` 曾把「源树缺失、skipping」计为问题而假红。
 
 Empty patch set (legal first state, docs/Process-01)
@@ -77,7 +77,7 @@ the E1 invariant holds **and** the patch set, applied to the base in a scratch
 index, reproduces the source worktree path by path.  State alone is not enough:
 a clean ``base+1`` tree that is missing part of the master patch set used to
 pass (``ISS-m20-762``), so the content verdict is now part of E7.  It takes an
-optional component name (``--source-state <component>``, ``m20-infra-003``) so a
+optional component name (``--source-state <component>``) so a
 merge replay can check just the component it touched.  ``DADAO_SOURCE_ROOT``
 overrides the source root (private-tree checks); without it the root is exactly
 ``<work_root>/source``.  ``--self-test`` runs only the built-in balance /
@@ -141,7 +141,7 @@ def source_root(manifest: dict) -> Path:
 
     The override lets a private tree be checked with the same assertions as the
     shared one (relative values resolve against the repository root).  With no
-    override the resolved path is byte-for-byte the pre-``m20-infra-003`` one.
+    override the resolved path is byte-for-byte the pre- one.
     """
     override = os.environ.get("DADAO_SOURCE_ROOT")
     if override:
@@ -180,7 +180,7 @@ def patch_integrity(patch: Path) -> list[str]:
 
     ``check-patch-tree`` proves "patch tree == source worktree"; it says nothing
     about the *patch* being well formed, so a source tree missing a closing line
-    is exported faithfully and every assertion stays green (``m18-linux-016``:
+    is exported faithfully and every assertion stays green (:
     ``} // namespace gem5`` was missing, brace count 544:543, rc=0).  Three
     checks, each derivable from the patch text alone (no source tree needed):
 
@@ -249,7 +249,7 @@ def code_structure_problems(path: str, content: str) -> list[str]:
 
     ``content`` is the blob from the patch set's scratch index (not one patch's
     text and not the worktree), so this catches a source tree that was already
-    broken when the patch was exported (``m18-linux-016``: a missing
+    broken when the patch was exported (: a missing
     ``} // namespace gem5``).  Strings, char literals, raw strings and
     ``//``/``/* */`` comments are removed first; then
 

@@ -506,8 +506,7 @@ def build_parser() -> argparse.ArgumentParser:
         "components", nargs="*", metavar="component",
         help="restrict the run to these enabled components (default: all); an "
              "unknown/disabled name is a caller error, never a silent empty "
-             "selection (same contract as apply_series.py --component; "
-             "m23-infra-004)",
+             "selection (same contract as apply_series.py --component)",
     )
     return parser
 

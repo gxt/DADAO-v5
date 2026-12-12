@@ -309,7 +309,7 @@ _FORMAT_OP_COUNTS: dict[str, set[int]] = {
     "orrr": {2, 3},   # 3 = and.o rdHB, rdHC, rdHD; 2 = lr_nn.o rdHC, [rbHD] (rdHB implicit rd0)
     "orri": {2, 3},   # 2 = ext.uo rdHB, rdHC, hd; 3 = ra2rd {rd8:rd10}, {ra1:ra3}
     "oiii": {1},      # swym 0
-    # cfx family (SPEC-103t/ISS-077: previously absent ⇒ operand count silently skipped)
+    # cfx family (ISS-077: previously absent ⇒ operand count silently skipped)
     "crrr": {2, 4},   # 4 = cfx2rd cfxHA, cgHB, rcHC, rdHD; 2 = alias cfx_<name>, rdHD
     "ciii": {1, 2},   # 1 = escape cfxHA（imms18 恒 0）；2 = trap cfxHA, immu18
 }

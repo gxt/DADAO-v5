@@ -1,6 +1,6 @@
 @@ m20cfx.S — M20 cfx register/exception representative RTL probe
 @@
-@@ 目的（`m20-chipyard-002`）：在 Kaiwu-Vast RTL 上按 `DADAO-12` 0.8.1 的
+@@ 目的：在 Kaiwu-Vast RTL 上按 `DADAO-12` 0.8.1 的
 @@ cg4/cg5/cg6/cg7 重排、cfx 编号（uart=61 / time=62 / ptw=4）、UART32/33
 @@ 寄存器面与 `PTWFAULT`/`cfx_ptw cg8 rc4` 细节做一次代表集观测；值全部由
 @@ 宿主 `check_m20cfx.py` 现场从 `spec/`、`.tao/contracts/` 派生后逐槽比对。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_test_artifacts.py -- 测试程序/产物落点门控（m20-infra-049，L1）。
+"""check_test_artifacts.py -- 测试程序/产物落点门控（L1）。
 
 判据（用户 2026-12-06 20:39：测试程序统一落 `.dadao/tests`）
 ----------------------------------------------------------------
@@ -45,7 +45,7 @@ DRIVER_DEFAULTS = (
      "ansibench-user"),
 )
 
-# m20-infra-050: suites whose public build goes through the shared cache.
+# suites whose public build goes through the shared cache.
 CACHE_USERS = (
     "tests/ee-user/run_libc_test_user.py",
     "tests/ee-user/run_llvm_ts_user.py",
@@ -117,7 +117,7 @@ def check_driver_defaults(problems: list[str]) -> list[str]:
 
 
 def check_build_cache(problems: list[str]) -> None:
-    """m20-infra-050: the suite build cache lives under `.dadao/tests`.
+    """the suite build cache lives under `.dadao/tests`.
 
     Mechanical assertions: (1) ``cache_root()`` resolves to
     ``<test-artifacts>/suite-build-cache``; (2) the cache module's key is

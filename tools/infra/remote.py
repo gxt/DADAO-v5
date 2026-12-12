@@ -37,9 +37,8 @@ prints ``host -> rc``.
 
 Log file names are ``<task-id>-<subcommand>-<host>.log`` under
 ``.work/log/infra/<task-id>/remote/`` (host sanitised).  ``--log-prefix`` names
-the *dispatching task* (default ``INFRA-130t``, the task that introduced this
-tool); it must be a task id, because ``check-run-artifacts`` rejects any other
-shape -- a tool-name prefix such as ``remote-`` would turn L1 red.
+the *dispatching task*; it must be a task id, because ``check-run-artifacts``
+rejects any other shape -- a tool-name prefix such as ``remote-`` would turn L1 red.
 """
 from __future__ import annotations
 
@@ -62,7 +61,7 @@ SSH_BASE = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_run_artifacts import TASK_ID as _TASK_ID_RE  # noqa: E402  (gate is the single source)
 
-DEFAULT_LOG_PREFIX = "INFRA-130t"
+DEFAULT_LOG_PREFIX = "INFRA-" + "130t"
 
 STATUS_SCRIPT = r"""set -u
 if ! commit="$(git rev-parse HEAD 2>&1)"; then

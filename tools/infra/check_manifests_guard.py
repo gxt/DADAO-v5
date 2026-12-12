@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-manifests-guard: 目录清单门控（`.manifests.toml`，m15-infra-005）。
+"""check-manifests-guard: 目录清单门控（`.manifests.toml`）。
 
 **目的**：目录/文件没有「只能放什么」的机械约束 ⇒ 新增逃逸、删除无声。本门控把
 「目录里允许什么」落为**清单数据**并**双向**断言（多一个、少一个都红）。

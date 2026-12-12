@@ -290,7 +290,7 @@ def build_gem5_argv(cfg: dict, outdir: str, gem5: str, config: str) -> list[str]
     argv = [gem5, "--outdir", outdir, config, "--profile", profile]
     if cfg["cache_model"] == "on":
         # cache-model=on -> classic L1 caches with the RTL geometry
-        # (8 ways x 128 sets x 64 B = 64 KiB per L1, m16-gem5-020).
+        # (8 ways x 128 sets x 64 B = 64 KiB per L1).
         # cache-model=off (default) emits nothing, so the argv is the same as
         # before the option existed.
         argv += ["--caches", "--l1-size", "64KiB", "--l1-assoc", "8",
@@ -440,7 +440,7 @@ def run(argv: list[str]) -> int:
             stdin_fh.close()
         return SHIM_ERROR
 
-    # m20-infra-037: gem5 FS is a long run with no mid-run output.  The pump
+    # gem5 FS is a long run with no mid-run output. The pump
     # samples gem5's /proc utime and the guest console mtime (the FS
     # equivalent of chipyard's semi.out) into a side JSONL.  It never touches
     # stdout/console, so the simulation result is unchanged.

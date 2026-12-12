@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Verilator driver for the m12-chipyard-011 FP unit bench.
+# Verilator driver for the FP unit bench.
 #
 # Feeds `tb_fp_unit` (which drives `WumingFPUnitHarness`) and checks every
 # result three ways:
@@ -152,7 +152,7 @@ FMA_OVF_ROWS = (
 )
 
 # ── `ftfma`/`fofma` overflow, cell by cell (spec/SimRISC-07 =
-# IEEE 754-2019 ; m12-chipyard-029) ────────────────────────────────
+# IEEE 754-2019;) ────────────────────────────────
 # The expectations are transcribed from the clause, *not* taken from the
 # oracle, so the table is an independent opinion next to hardfloat and
 # `idl_fp`: round the EXACT fused sum with an UNBOUNDED exponent in the
@@ -161,7 +161,7 @@ FMA_OVF_ROWS = (
 # `±max` (the other directions), raising `OF|NX`.  A magnitude that the
 # direction rounds back onto `max` is *not* an overflow: `±max` with `NX`
 # only.  The fused family has no RNA direction -- `rf0[33:32]` is the only
-# source, four cells ().
+# source, four cells.
 #
 # Operands: `a = max`, `b = 1.0`, `c` = the amount carried above `max`
 # (`atmax` has `c = 0`); `sev` doubles `max` (every direction overflows),
@@ -197,7 +197,7 @@ def is_uf_boundary(out, flags, hf_flags, ew, sw):
 
 def fn_val(x, ew, sw):
     """An IEEE binary word with every NaN collapsed to one value (hardfloat's
-    word and mine are both canonical now, m12-chipyard-030, but collapsing
+    word and mine are both canonical now, but collapsing
     keeps the comparison about values rather than about NaN spellings)."""
     if F.raw_from_fn(ew, sw, x)["is_nan"]:
         return "nan"
@@ -334,7 +334,7 @@ def check(args):
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
-    # ── conversions (m12-chipyard-012): mine vs hardfloat vs the oracle ─────
+    # ── conversions: mine vs hardfloat vs the oracle ─────
     MODES = (F.RNE, F.RTZ, F.RDN, F.RUP, F.RNA)
     # op -> (name, srcExp, srcSig, intWidth) / i2f (name, intWidth, outE, outS)
     F2I = {14: ("f2i ft->t32", F.FT[0], F.FT[1], 32),
@@ -449,7 +449,7 @@ def check(args):
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
     # ── `fo2ft` overflow, cell by cell (spec/SimRISC-07 = IEEE 754-2019
-    # ; m12-chipyard-025, restored by m12-chipyard-026) ─────────────────
+    # restored) ─────────────────
     # Eight input shapes x the five static directions.  The expected
     # (value, rf0[4:0]) below are transcribed from the rule -- round the exact
     # value with an UNBOUNDED exponent in the selected direction, and only if
@@ -544,7 +544,7 @@ def check(args):
     # m12-011 tied `infiniteExc` to zero, so this lane had never been
     # compared.  With the flag raised the primitive's own output pattern for a
     # plain normal input is not an architectural value (the real producer, the
-    # division family, drives `in.isInf`, arriving in m12-chipyard-014), so
+    # division family, drives `in.isInf`, arriving), so
     # what is asserted here is: the `DZ` bit is raised (plus the `NX` of an
     # inexact input), the sign is the input's, the result is ±Infinity for the
     # input shapes the division family drives (`in` zero or infinite), and the
@@ -586,12 +586,12 @@ def check(args):
     fails += dz_hf + dz_bad
     summary.append(("dz lane", len(got), dz_hf + dz_bad))
 
-    # ── arithmetic family (m12-chipyard-013) ──────────────────────────────
+    # ── arithmetic family ──────────────────────────────
     # add/sub/mul/fma: value compared against hardfloat's RTL (NaNs collapsed,
     # since the two implementations pick different NaN payloads) and against
     # the exact oracle bit for bit (the DADAO payload rule is part of the
     # contract).  compare: ordered values against hardfloat's lt/eq/gt; an
-    # unordered pair is the canonical quiet NaN (`m16-chipyard-012`) for both
+    # unordered pair is the canonical quiet NaN for both
     # forms, so the NaN *value* is not compared with hardfloat (it keeps a
     # signalling NaN for its signalling form) -- the oracle below decides it.
     # Flags are compared strictly against hardfloat's own form (signalling
@@ -783,7 +783,7 @@ def check(args):
         fails += bad_oracle
         summary.append((name, len(got), bad_oracle))
 
-    # ── divide / square root / remainder (m12-chipyard-014) ───────────────
+    # ── divide / square root / remainder ───────────────
     # Division and the root are clocked (the TB pulses `slowStart` and ticks);
     # their value is compared against hardfloat's `DivSqrtRecFN_small` with the
     # NaN payload collapsed (the two implementations choose different NaN
@@ -853,7 +853,7 @@ def check(args):
         print("  measured latency (clock ticks to completion, per op): "
               + " ".join(f"op{o}={t}" for o, t in sorted(ticks.items())))
 
-    # ── the two rules closed by m12-chipyard-030, point by point ──────────
+    # ── the two rules, point by point ──────────
     # The expected values below are transcribed from the clause, *not* taken
     # from the oracle, so this table is an independent opinion next to
     # `idl_fp` and hardfloat:
@@ -864,7 +864,7 @@ def check(args):
     #     compare; an sNaN input adds `NV`;
     #   * the exclusion the spec keeps: min/max returns the number for a
     #     single NaN.  (The signalling compare used to be a second exclusion
-    # -- an sNaN result -- until `m16-chipyard-012` aligned it to .)
+    # an sNaN result -- until aligned it to .)
     SPEC_POINTS = (
         # name, op, in_lo, in_hi, mode, value, rf0[4:0]
         ("root ft(-0)", 43, 0x80000000, 0, F.RNE, 0x00000000, 0),
@@ -920,7 +920,7 @@ def check(args):
     fails += sp_bad
     summary.append(("spec points (m12-030)", len(got), sp_bad))
 
-    # ── roundToIntegral / scaleB (m12-chipyard-015) ───────────────────────
+    # ── roundToIntegral / scaleB ───────────────────────
     # `rnd` (47/48): `inHi[5:0]` = the one-hot `immu6` code, `mode` =
     # `rf0[33:32]`.  berkeley-hardfloat has no `roundToIntegral`, so the
     # reference is the exact oracle (`idl_fp.rnd_exact`, cross-checked against

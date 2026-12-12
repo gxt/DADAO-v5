@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""check-contracts-dir: 契约目录**顶层白名单门控**（守两处；INFRA-071t）。
+"""check-contracts-dir: 契约目录**顶层白名单门控**（守两处）。
 
-背景：`INFRA-070t`（Phase A）把 `.tao/knowledge/` 顶层收拢为白名单门控
-（该脚本已并入 `check_manifests_guard.py`）；`INFRA-071t`（Phase B）把 11 份 `contract-*.md`
+背景：（Phase A）把 `.tao/knowledge/` 顶层收拢为白名单门控
+（该脚本已并入 `check_manifests_guard.py`）；（Phase B）把 11 份 `contract-*.md`
 （人读叙述正文）迁入 **`.tao/contracts/`**，仓库根 `contracts/` 保持
 **纯机器可读数据**。本门控把「两处顶层只允许既定模式」落为**机械门控**：
 白名单外文件即 **FAIL**（治根），不靠人眼。
@@ -11,7 +11,7 @@
 
   - `.tao/contracts/`：``contract-*.md``（人读契约正文） / ``README.md`` / **子目录**；
   - `contracts/`：``*.yaml``（机器可读合约数据） / ``README.md`` /
-    ``cfx-aliases.txt``（LLVM-135t 运行时 cfx 别名表：由 spec 投影生成、
+    ``cfx-aliases.txt``（运行时 cfx 别名表：由 spec 投影生成、
     llvm-mc/llvm-objdump 运行时读取的纯数据） / **子目录**
     ——``contract-*.md`` **不在**白名单（Phase B 已迁出 ⇒ 残留在 `contracts/` 顶层即 FAIL）。
 
@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _ALLOWED_GLOBS_TAO_CONTRACTS = ("contract-*.md",)
 _ALLOWED_GLOBS_CONTRACTS = ("*.yaml",)
 _ALLOWED_FILES_TAO_CONTRACTS = ("README.md",)
-# `cfx-aliases.txt`: the runtime cfx alias table (LLVM-135t) — machine-readable
+# `cfx-aliases.txt`: the runtime cfx alias table — machine-readable
 # data projected from spec/, read by llvm-mc/llvm-objdump at run time.
 _ALLOWED_FILES_CONTRACTS = ("README.md", "cfx-aliases.txt")
 

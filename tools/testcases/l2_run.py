@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """l2_run.py -- L2 as four engine paths (qemu / gem5-SE / gem5-FS / chipyard).
 
-User 2026-11-30 ruling (``m20-infra-012``): L2 must include gem5 and chipyard.
+User 2026-11-30 ruling: L2 must include gem5 and chipyard.
 The four paths are all mandatory; only the **number of cases per path** is
 seeded.  ``DOES NOT`` drop a path when the budget is tight -- shrink the
 samples instead.  Total wall must stay <= 300 s at 48 jobs; exceeding it makes

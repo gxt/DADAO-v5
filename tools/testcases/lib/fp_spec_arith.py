@@ -6,7 +6,7 @@
 结果」的原语，供 `sim/tools/gem5/b7_ref.py` 复用 bit 级编解码，并作为 B7 三实现互证
 （`b7_ref` 自身实现 / 本模块 / 本模块 `--selftest` 的 host-float 复算）中的一路。
 
-（溯源：原为 `TESTCASES-058t` 的独立探针 oracle；该探针已由 `m13-testcases-044` 退役，
+（溯源：原为独立探针 oracle；该探针已退役，
 本文件迁至 `tools/testcases/lib/` 后仅作共享原语，`parse()` / `judge_*()` 等探针判定
 辅助只留作自查，不判任何在用用例。）
 

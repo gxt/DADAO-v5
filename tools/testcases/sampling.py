@@ -3,7 +3,7 @@
 
 Why a separate module
 ---------------------
-``m20-infra-012`` turns L2 into four engine paths (qemu / gem5-SE / gem5-FS /
+turns L2 into four engine paths (qemu / gem5-SE / gem5-FS /
 chipyard) and lets L3 sample gem5/chipyard while QEMU stays full.  Both need
 the same three guarantees:
 
@@ -38,7 +38,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COST_MODEL = REPO_ROOT / "tests" / "data" / "cost-model.yaml"
 CASE_COSTS = REPO_ROOT / "tests" / "data" / "cost-model-cases.yaml"
-# Per-host-class table (``local64``/``ssh40``; m20-infra-020).  Preferred over
+# Per-host-class table (``local64``/``ssh40``;). Preferred over
 # the legacy single table when present because L3 runs arch cases one process
 # at a time on a node, whose wall is not the controller's 8-way measurement.
 CASE_COSTS_NODE = REPO_ROOT / "tests" / "data" / "cost-model-cases.node.yaml"
@@ -92,7 +92,7 @@ def arch_modes(path: Path | None = None) -> dict[str, list[str]]:
     ``run_arch.py`` filters by ``--mode`` (hmon/smon/umon); a case is only
     reachable in a mode it declares.  L2/L3 per-case commands must therefore
     pass the case's own mode or the case is silently N/A -- which would make a
-    "full" cell short (m20-infra-014 saw 43/45 with the default hmon).
+    "full" cell short (saw 43/45 with the default hmon).
     """
     path = Path(path) if path else ARCH_MODES
     try:
@@ -163,7 +163,7 @@ def load_case_costs(path: Path | None = None) -> dict:
 
     Prefers the ``default`` class of the host-class table; otherwise the first
     measured class.  Callers that place cases on heterogeneous hosts use
-    :func:`load_case_costs_by_class` instead (m20-infra-020).
+    func:`load_case_costs_by_class` instead.
     """
     by_class = load_case_costs_by_class(path)
     if not by_class:

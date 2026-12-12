@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_vasticache -- `tools/chipyard/icache/vasticache.S` 的独立判据（`m16-chipyard-010`）。
+"""check_vasticache -- `tools/chipyard/icache/vasticache.S` 的独立判据。
 
 判据不保存期望常量：块 magic、PTE、组索引与组号全部从
 `gen_vasticache_tables.py` 现场取（该文件的 `check_geometry()` 另行独立

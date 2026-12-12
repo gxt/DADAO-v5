@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-044t: SEE/HEE run mode + cfx register file/mask/
+"""Min ROM probe for SEE/HEE run mode + cfx register file/mask/
 permission + DADAO-12 exception-entry/exit flow.
 
 Spec sources (expectations derived by hand from spec/ + contracts, never from
@@ -57,9 +57,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -89,7 +89,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_044t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the 4 MiB
+# the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 H = ROM_BASE + 0x100   # handler slot 1
@@ -145,7 +145,7 @@ def load_rd(rd, val):
 
 def exit_seq(code):
     """Report `code` via semihosting SYS_EXIT using the profile `exit_block`
-    (TESTCASES-093t : no hard-wired 0x00ff_f000 window)."""
+    (no hard-wired 0x00ff_f000 window)."""
     return _prelude.exit_seq(code)
 
 
@@ -363,7 +363,7 @@ def _reserved_illi():
 @case("cfxreg_unimpl", "unimplemented cfx (cfx1 jmon) access => CFXREG")
 def _cfxreg_unimpl():
     prog = load_rd(24, H) + [cfx2rc(3, 3, 15, 24)]
-    # cfx33/blk is implemented on Kaiwu-Vast since m23-qemu-001; cfx1/jmon is
+    # cfx33/blk is implemented on Kaiwu-Vast; cfx1/jmon is
     # allocated but absent from this profile's list.
     prog += [cfx2rd(1, 0, 0, 5)]
     prog += exit_seq(0x7E)

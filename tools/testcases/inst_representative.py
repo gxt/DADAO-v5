@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""inst_representative — `tests/inst` 时序任务 oracle 图代表集清单（`m19-testcases-008`）。
+"""inst_representative — `tests/inst` 时序任务 oracle 图代表集清单。
 
 真源是纯文本 `tests/inst/representative.txt`（一行一个 `tests/inst/**/*.S`，`#` 注释）。
 本脚本只做**结构校验**，不跑镜像、不携带期望值：

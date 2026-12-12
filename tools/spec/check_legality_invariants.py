@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Legality invariants gate (SPEC-103t / ISS-079; SPEC-067t F4 coverage gap).
+"""Legality invariants gate (ISS-079; F4 coverage gap).
 
 Covers the invariants that previously had no mechanical gate:
 
@@ -25,7 +25,7 @@ Covers the invariants that previously had no mechanical gate:
    Neither the expression nor the reserved ranges are written literally here:
    changing the cfxha allocation re-derives both from the contract.
 
-4. **Derived rule summary** (m20-infra-002 R1): ``gen_legality_list.RULE_SUMMARY``
+4. **Derived rule summary** (R1): ``gen_legality_list.RULE_SUMMARY``
    is only a fallback for chapters without a ``CHAPTER_RULE_SUMMARY`` override;
    its ``encode_cfx_reserved`` entry must equal the value derived from
    ``cfx_allocation``.  Re-hardcoding the old range there is a reachable FAIL.
@@ -70,7 +70,7 @@ ROOT_N_MNEMONICS = ("ftroot", "foroot")
 ROOT_N_EXPR = "immu6 == 2"
 ROOT_N_RULE = "encode_fp_root_n"
 
-# Historical rule renames (old id → new id).  Source: SPEC-067t / SPEC-070t.
+# Historical rule renames (old id → new id). Source:.
 # The old id must stay dead (0 hits) in the live contracts.
 RULE_RENAMES = {
     "fp_root_invalid_n": "encode_fp_root_n",

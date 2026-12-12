@@ -1,4 +1,4 @@
-@@ vasticache.S — DADAO I-Cache 探针（`m16-chipyard-010`）
+@@ vasticache.S — DADAO I-Cache 探针
 @@
 @@ 目的：在 `WumingVastConfig` 上覆盖「8 路 × 128 组 × 64 B、只读、无 dirty、
 @@ 缺失按 8 beat 填充」的取指侧语义面。页表几何、PTE 值、块 magic、组索引

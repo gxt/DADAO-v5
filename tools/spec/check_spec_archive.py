@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SimRISC 版本归档门控（SPEC-154t；L1）。
+"""SimRISC 版本归档门控（L1）。
 
 规则：`docs/Process-06-spec目录保护规范.md `——每次 SimRISC 版本升号须同笔落
 `.tao/archive/SimRISC-<ver>/`（只增不改）。
@@ -182,7 +182,7 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="SimRISC 版本归档门控（SPEC-154t）")
+    parser = argparse.ArgumentParser(description="SimRISC 版本归档门控")
     parser.add_argument("--self-test", action="store_true", help="内置反例自检")
     parser.add_argument("--verbose", action="store_true", help="打印逐版本检查明细")
     args = parser.parse_args(argv)

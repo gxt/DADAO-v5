@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_prevcfx — `tools/chipyard/excp/prevcfx.S` 的判据（`m16-chipyard-005`）。
+"""check_prevcfx — `tools/chipyard/excp/prevcfx.S` 的判据。
 
 探针把 6 个 8 字节架构值写进结果缓冲后 `SYS_WRITEC` 打印（打印顺序 = 程序顺序）：
 

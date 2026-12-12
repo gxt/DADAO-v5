@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # picolibc-probe FP harness (measurement only; writes nothing into the repo).
 #
-# Canonical location: tools/testcases/ (LLVM-080t rework; previously only under the
+# Canonical location: tools/testcases/ (rework; previously only under the
 # gitignored .work/log/testcases/).  Reconstructed from the original probe inputs
 # (/tmp/opencode/picolibc-probe/fp/*.c, which produced .work/log/testcases/picolibc-probe-fp.log);
 # the driver itself was not persisted, so the snippets are embedded here to make the

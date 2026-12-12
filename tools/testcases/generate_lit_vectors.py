@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""generate_lit_vectors.py — 机械生成 lit MC 编码用例（TESTCASES-037t）。
+"""generate_lit_vectors.py — 机械生成 lit MC 编码用例。
 
 **Spec-first / 禁反填（硬约束）**：本脚本的期望编码**只**从
 ``contracts/opcodes.yaml``（``op``/``value``/``mask``/``fields`` + 下述
@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
-# cfx alias runtime table (LLVM-135t): the *printer* spells cfx operands with
+# cfx alias runtime table: the *printer* spells cfx operands with
 # these names, so the ASM expectation for ciii/crrr cases is derived from the
 # same contract data the toolchain reads at run time.  Selection rule below
 # mirrors llvm/lib/Target/DADAO/MCTargetDesc/DADAOCfxAliasTable.cpp
@@ -221,7 +221,7 @@ def _build_positive(rec):
             # 汇编层操作数按**字节**书写（字段名 `imms30`，须为 4 KiB 整数倍，
             # 范围 ±512 MiB；Toolchain-01）⇒ 编码层 `imms18 = bytes >> 12`
             # （4 KiB 块）。故示例写字节值 `32768`（= 8 块），`assigns` 的
-            # `imms18` 仍为 8 —— 期望编码与 SPEC-145t 的块单位写法**逐字节相同**。
+            # `imms18` 仍为 8 —— 期望编码与 的块单位写法**逐字节相同**。
             return ("aip.si %s, 32768" % _reg(f0["bank"], 8),
                     {f0["name"]: 8, "imms18": 8}, "riii-alu")
         if mn == "ret":
@@ -232,7 +232,7 @@ def _build_positive(rec):
 
     if fmt == "rrrr":
         if mn in ("add.uo", "add.so", "sub.uo", "sub.so", "mul.uo", "mul.so",
-                  # clmul.o (ADR-0035; LLVM-122t): same rrrr dual-destination
+                  # clmul.o (ADR-0035;): same rrrr dual-destination
                   # form, two distinct halves `{rdHA(high), rdHB(low)}`.
                   "clmul.o"):
             a, b, c, d = fields
@@ -251,7 +251,7 @@ def _build_positive(rec):
                     {a["name"]: 8, b["name"]: 9, c["name"]: 10, d["name"]: 11},
                     "rrrr-cs2")
         if mn in ("ftfma", "fofma"):
-            # Fused multiply-add (LLVM-123t; SPEC-157t): one destination +
+            # Fused multiply-add : one destination +
             # three sources, written without grouping braces.
             a, b, c, d = fields
             return ("%s %s, %s, %s, %s" % (mn, _reg(a["bank"], 8),
@@ -301,7 +301,7 @@ def _build_positive(rec):
 
     if fmt == "orrr":
         a, b, c = fields
-        # lr/sc（ADR-0034 D3-D6；LLVM-121t）：地址写成 `[rb]`——lr/sc 的编码没有
+        # lr/sc（ADR-0034 D3-D6）：地址写成 `[rb]`——lr/sc 的编码没有
         # 偏移字段，地址就是 rbHD 本身。`lr` 的 hb 固定 rd0（SimRISC-12: LR-SC指令），
         # 汇编只写两个操作数；`sc` 三个（状态/值/地址）。
         if mn.startswith("lr."):
@@ -347,7 +347,7 @@ def _build_positive(rec):
 # 判据是**机械**的、不写名单：汇编器是否实现某助记符 ⇔ 后端 `.td` 里是否有它的
 # def（`DADAOInstrInfo.td` / `DADAOInstrInfoFP.td`，读其**提交物补丁**，故门控在
 # 干净检出上也能跑）。曾经的名单（fence + 24 条 lr/sc）会随 `.td` 落地而过期：
-# `clmul.o`（ADR-0035 / LLVM-122t）加 def 后「无 `.td` ⇒ UNREC」的前提失效，反例
+# `clmul.o`（ADR-0035 /）加 def 后「无 `.td` ⇒ UNREC」的前提失效，反例
 # 必然从拒绝变成功——按 def 存在与否判定后，同类问题不会再复发。
 TD_PATCHES = (
     os.path.join(REPO, "toolchain", "llvm-project", "patches", "llvm", "lib",
@@ -385,7 +385,7 @@ def _negative_text(rec):
     mn = rec["mnemonic"]
     if fmt == "orrr":          # lr（rd, [rb, imm]）/ sc（rd, rd, [rb, imm]）——spec
         if mn.startswith(("ft", "fo")):
-            # ftmin/ftmax/fomin/fomax（最小最大值：rf 目的 + 2 个 rf 源，SPEC-159t）
+            # ftmin/ftmax/fomin/fomax（最小最大值：rf 目的 + 2 个 rf 源）
             return "%s rf8, rf9, rf10" % mn
         if mn.startswith(("sc_", "sc.")):
             return "%s rd8, rd9, [rb1, 0]" % mn
@@ -504,7 +504,7 @@ def _selfcheck(cases):
 
 
 LIT_CFG = '''# -*- Python -*-
-# GENERATED suite config for toolchain/tests/unit/llvm/lit/MC/DADAO-gen (TESTCASES-037t).
+# GENERATED suite config for toolchain/tests/unit/llvm/lit/MC/DADAO-gen.
 # Resolves llvm-mc/llvm-objdump/FileCheck from the install-root host toolchain.
 import os
 import sys

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-030t: RAS push/pop rewrite (ADR-0012 D7).
+"""Min ROM probe for RAS push/pop rewrite (ADR-0012 D7).
 
 Tests all 9 branches (C1/C2/C3a/C3b, D1/D2/D3/D4a/D4b) with:
 - Self-contained FAIL arms (set_zw before st_o_fail)
@@ -22,9 +22,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -709,7 +709,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-030t Min ROM Probe (D7 RAS ring-buffer rewrite)")
+    print("Min ROM Probe (D7 RAS ring-buffer rewrite)")
     print("=" * 70)
 
     print("-" * 70)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install-set assertion (ISS-261, INFRA-098t).
+"""Install-set assertion (ISS-261).
 
 The install root (ADR-0016 D9) is the only tool source for the gates and the
 executors, so "a tool the gates need is missing from it" is a hard failure --
@@ -32,15 +32,15 @@ Checks (each has a reachable FAIL path, see ``--self-test``)
    FAIL.
 5. ``llvm-ar`` round-trips that probe: two members in, ``llvm-ar t`` lists the
    same member set, ``llvm-ar x`` extracts members byte-identical to the probe
-   (sha256).  (m14-llvm-001; kernel build's ``AR``.)
+   (sha256). (kernel build's ``AR``.)
 6. ``llvm-ranlib`` writes the archive symbol table: build with ``llvm-ar rcS``
    (no index), assert ``llvm-nm --print-armap`` shows no entries, run
    ``llvm-ranlib``, assert entries appear and ``llvm-ar t`` still lists the
-   members.  (m14-llvm-001; kernel build's ``RANLIB``.  Note ``llvm-nm -s`` is
+   members. (kernel build's ``RANLIB``. Note ``llvm-nm -s`` is
    a Mach-O option, so the GNU armap probe is ``--print-armap``.)
 7. ``llvm-strip --strip-all`` keeps the object usable: still big-endian DADAO
    (``llvm-readelf -h``) and ``llvm-objdump -d`` still disassembles it.
-   (m14-llvm-001; kernel build's ``STRIP``.)
+   (kernel build's ``STRIP``.)
 
 The functional group (5-7) uses the same probe object and is SKIPped when it is
 missing; all scratch files live under ``/tmp/opencode/check-install-tools/`` and
@@ -80,7 +80,7 @@ BUILD_BIN_REL = Path(".work") / "build" / "llvm" / "bin"
 # Big-endian DADAO object (musl rcrt1.o, ELFDATA2MSB + EM_DADAO) used to prove
 # that the installed llvm-readelf can actually dump *our* objects.  Read-only.
 ELF_PROBE_REL = Path(".work") / "source" / "musl" / "obj" / "crt" / "rcrt1.o"
-# Scratch root for the functional checks (m14-llvm-001).  mkdtemp per run,
+# Scratch root for the functional checks . mkdtemp per run,
 # removed in a `finally` block; never inside the repo.
 FUNC_TMP_REL = Path("/tmp/opencode/check-install-tools")
 FUNC_TIMEOUT = 120
@@ -273,7 +273,7 @@ def required_tools(root: Path, names: tuple[str, ...], label: str,
 
 
 def check_ar_roundtrip(root: Path, probe: Path, work: Path, rep: Report) -> None:
-    """llvm-ar: create, list and extract the probe object (m14-llvm-001)."""
+    """llvm-ar: create, list and extract the probe object ."""
     label = "llvm-ar round-trip"
     if not required_tools(root, ("llvm-ar",), label, rep):
         return
@@ -321,7 +321,7 @@ def read_armap(nm: Path, archive: Path) -> tuple[int | str, list[tuple[str, str]
 
 
 def check_ranlib_index(root: Path, probe: Path, work: Path, rep: Report) -> None:
-    """llvm-ranlib: write the archive symbol table (m14-llvm-001)."""
+    """llvm-ranlib: write the archive symbol table ."""
     label = "llvm-ranlib index"
     if not required_tools(root, ("llvm-ar", "llvm-ranlib", "llvm-nm"),
                           label, rep):
@@ -361,7 +361,7 @@ def check_ranlib_index(root: Path, probe: Path, work: Path, rep: Report) -> None
 
 
 def check_strip(root: Path, probe: Path, work: Path, rep: Report) -> None:
-    """llvm-strip --strip-all on the big-endian DADAO probe (m14-llvm-001)."""
+    """llvm-strip --strip-all on the big-endian DADAO probe ."""
     label = "llvm-strip --strip-all"
     if not required_tools(root, ("llvm-strip", "llvm-readelf", "llvm-objdump"),
                           label, rep):
@@ -402,7 +402,7 @@ def check_strip(root: Path, probe: Path, work: Path, rep: Report) -> None:
 
 
 def functional_checks(root: Path, probe: Path, rep: Report) -> None:
-    """Run the m14-llvm-001 functional group on the big-endian DADAO probe."""
+    """Run the functional group on the big-endian DADAO probe."""
     if not probe.is_file():
         rep.skip("llvm-ar/llvm-ranlib/llvm-strip functional checks",
                  f"probe object missing at {probe}")
@@ -459,7 +459,7 @@ def run_checks(root: Path, build_bin: Path, probe: Path,
     return rep.failures
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """Baseline PASS + injections, each with a reachable FAIL.
 
     The fake tree lives under /tmp/opencode/INFRA-098t/ (never in the repo).

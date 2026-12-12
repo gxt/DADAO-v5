@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""musl_sigframe_probe.py — end-to-end signal frame on K5 (`m14-infra-005`).
+"""musl_sigframe_probe.py — end-to-end signal frame on K5.
 
 The musl-side signal frame (arch/dadao/bits/signal.h, 2048 B / four 64-slot
 寄存器组, `SA_RESTORER` + `__restore_rt`) is only real if a *musl-linked*
@@ -55,7 +55,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 TARGET = "dadao-unknown-elf"
 SCRATCH = Path(os.environ.get("SIGFRAME_TMP")
                or os.environ.get("DADAO_TMP")
-               or "/tmp/opencode/m14-infra-005") / "sigframe-probe"
+               or "/tmp/opencode/musl-sigframe-probe") / "sigframe-probe"
 USER_C = _REPO / "tools" / "infra" / "musl_sigframe_probe_user.c"
 TIMEOUT_BUILD = int(os.environ.get("SIGFRAME_BUILD_TIMEOUT", "2400"))
 TIMEOUT_QEMU = int(os.environ.get("SIGFRAME_QEMU_TIMEOUT", "180"))

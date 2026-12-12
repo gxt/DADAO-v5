@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gem5 syscall-emulation run path for the tset drivers (GEM5-021t).
+"""gem5 syscall-emulation run path for the tset drivers.
 
 The tset drivers (``tset/libc-test``, ``tset/llvm-ts``, ``tset/embench``) own
 their corpus enumeration, build lines and oracles.  This module only swaps the
@@ -13,12 +13,12 @@ from the corpus (the case's own t_status / verify_benchmark / reference
 output).  The module only answers "could the SE platform run this image, and
 if not, which capability stopped it".
 
-gem5 SE is deliberately narrower than qemu-user (GEM5-014t):
+gem5 SE is deliberately narrower than qemu-user:
 
 * **ET_EXEC only**: the SE loader rejects ``ET_DYN`` (PIE / shared object) as
   the *main* program.  A dynamically linked ``ET_EXEC`` -- one carrying
   ``PT_INTERP`` -- is accepted once the caller names the host prefix of the
-  guest root (``--interp-dir``, GEM5-027t) and redirects the guest absolute
+  guest root (``--interp-dir``) and redirects the guest absolute
   library paths (``--redirect /lib=<root>/lib``, the same scope qemu's ``-L``
   covers); other guest paths fall through to the host filesystem.
   Such an image is reported ``BLOCKED`` from the ELF facts -- without starting
@@ -291,7 +291,7 @@ def static_gate(path: str, *, interp_dir=None):
     """Return a BLOCKED reason when the image is not runnable by SE.
 
     This is the driver-level statement of the SE loader's own rule
-    (GEM5-014t / GEM5-027t):
+
     ``ET_DYN`` as the *main* program is refused; a dynamically linked
     ``ET_EXEC`` is accepted when the caller supplies ``interp_dir`` -- the host
     prefix gem5 prepends to the ``PT_INTERP`` path (``m5.setInterpDir``) -- and
@@ -305,11 +305,9 @@ def static_gate(path: str, *, interp_dir=None):
         return f"not a loadable DADAO ELF: {exc}"
     if hdr["e_type"] == ET_DYN:
         return ("ET_DYN main program (PIE / shared object): gem5 SE loads only "
-                "ET_EXEC; the supported dynamic form is ET_EXEC + PT_INTERP "
-                "(GEM5-014t §4)")
+                "ET_EXEC; the supported dynamic form is ET_EXEC + PT_INTERP")
     if hdr["e_type"] != ET_EXEC:
-        return (f"e_type={hdr['e_type']}: gem5 SE loads only ET_EXEC "
-                f"(GEM5-014t §4)")
+        return (f"e_type={hdr['e_type']}: gem5 SE loads only ET_EXEC")
     interp = None
     for ph in hdr["phdrs"]:
         if ph["type"] == PT_INTERP:
@@ -319,17 +317,17 @@ def static_gate(path: str, *, interp_dir=None):
         if not interp_dir:
             return (f"PT_INTERP {interp!r}: the interpreter is opened on the "
                     f"host, so a dynamic run needs the guest root "
-                    f"(--interp-dir, GEM5-027t)")
+                    f"(--interp-dir)")
         host_interp = os.path.join(interp_dir, interp.lstrip("/"))
         if not os.path.isfile(host_interp):
             return (f"PT_INTERP {interp!r}: interpreter missing under the guest "
                     f"root (--interp-dir {interp_dir!r}) -- qemu's -L root "
-                    f"must contain {interp.lstrip('/')} (GEM5-027t)")
+                    f"must contain {interp.lstrip('/')}")
     return None
 
 
 def loader_args(guest_root):
-    """SE loader options for a dynamically linked image (GEM5-027t).
+    """SE loader options for a dynamically linked image.
 
     ``interp_dir`` is the host prefix gem5 prepends to ``PT_INTERP``;
     ``redirect`` maps the guest library **and tool** directories.  gem5
@@ -344,7 +342,7 @@ def loader_args(guest_root):
 
     ``/bin`` is redirected because the corpus ``execve``s guest absolute names
     (``/bin/sh``, ``/bin/echo``) and gem5 SE cannot run the host's x86 ELFs
-    those names resolve to (``ENOEXEC``, m20-testcases-069).
+    those names resolve to (``ENOEXEC``).
     """
     if not guest_root:
         raise ValueError("a dynamic gem5 SE run needs the guest root "
@@ -356,7 +354,7 @@ def loader_args(guest_root):
 
 
 def static_loader_args(guest_root):
-    """SE path redirection for a *static* ET_EXEC (m20-testcases-069).
+    """SE path redirection for a *static* ET_EXEC.
 
     A static image has no ``PT_INTERP`` and opens no library, so the dynamic
     path's ``--interp-dir`` / ``/lib`` redirect is unnecessary.  It still
@@ -388,7 +386,7 @@ def _tool_step(cmd, what):
 
 def provision_guest_bin(guest_root, *, clang, ldlld, musl_root,
                         builtins=None):
-    """Install the guest ``bin/sh`` and ``bin/echo`` (m20-testcases-069).
+    """Install the guest ``bin/sh`` and ``bin/echo``.
 
     The DADAO busybox from ``make build-busybox`` cannot be used here: its
     ``CONFIG_FEATURE_SUID=y`` startup calls ``setgid``/``setuid`` for every

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-022t: TB continuation fix (gen_update_pc).
+"""Min ROM probe for TB continuation fix (gen_update_pc).
 
 Tests that dadao_tr_tb_stop correctly updates env->pc when a TB is cut
 due to TCG op buffer overflow or max_insns limit.
@@ -22,9 +22,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -97,7 +97,7 @@ def fence():
 
 def illi_poison():
     """fence cfx0, hb=1 (op=0x79, immu18=0x1000) — ILLI poison after fence
-    became an implemented instruction (SPEC-164t)."""
+    became an implemented instruction ."""
     return encode_orri(0x79, 0x00, 0x01, 0x00, 0x00)
 
 
@@ -264,7 +264,7 @@ def main():
         return 1
 
     print("=" * 70)
-    print("QEMU-022t Min ROM Probe (TB continuation fix)")
+    print("Min ROM Probe (TB continuation fix)")
     print("=" * 70)
 
     print("-" * 70)

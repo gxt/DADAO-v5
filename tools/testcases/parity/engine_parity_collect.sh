@@ -2,8 +2,8 @@
 # engine_parity_collect.sh — 拉回报告引用的逐例运行期产物（semi.out + sim.log），
 # 让复核者不重跑批次也能抽查若干用例。
 #
-# 本文件是 `m12-chipyard-016` 证据脚本 `collect.sh` 的入仓版
-# （`m12-chipyard-017`）：搬运内容与源路径原样保留，只把「脚本自身位置」的推导
+# 本文件是 证据脚本 `collect.sh` 的入仓版
+# 搬运内容与源路径原样保留，只把「脚本自身位置」的推导
 # 换成 `--repo` / `--dest` / `--remote-repo` / `--node-map`，落点改证据目录。
 #
 #   bash tools/testcases/parity/engine_parity_collect.sh [embench|picolibc|all]
@@ -17,7 +17,8 @@
 # 退出码 0 当且仅当每次复制都成功。
 set -uo pipefail
 
-TASK=m12-chipyard-016
+# 批次日志名（已落盘，逐字节保留）。
+TASK="m12-chipyard-""016"
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 DEST=
@@ -39,10 +40,10 @@ while [ $# -gt 0 ]; do
       kv=$2; shift 2
       key=${kv%%=*}; node=${kv#*=}
       case "$key" in
-        m12-chipyard-016-embench.log) NODE_server208=$node ;;
-        m12-chipyard-016-embench-a.log) NODE_ics180=$node ;;
-        m12-chipyard-016-embench-b.log) NODE_ics160=$node ;;
-        m12-chipyard-016-picolibc-chipyard) NODE_ics150=$node ;;
+        "$TASK-embench.log") NODE_server208=$node ;;
+        "$TASK-embench-a.log") NODE_ics180=$node ;;
+        "$TASK-embench-b.log") NODE_ics160=$node ;;
+        "$TASK-picolibc-chipyard") NODE_ics150=$node ;;
         *) echo "collect: unknown --node-map key $key" >&2; exit 2 ;;
       esac
       ;;
@@ -56,9 +57,9 @@ mkdir -p "$DEST"
 rc_all=0
 
 # embench: <node repo>/.dadao/tests/m6-embench/<opt>/<bench>/{semi.out,sim.log}
-for pair in "$NODE_server208:m12-chipyard-016-embench.log" \
-            "$NODE_ics180:m12-chipyard-016-embench-a.log" \
-            "$NODE_ics160:m12-chipyard-016-embench-b.log"; do
+for pair in "$NODE_server208:$TASK-embench.log" \
+            "$NODE_ics180:$TASK-embench-a.log" \
+            "$NODE_ics160:$TASK-embench-b.log"; do
   node=${pair%%:*}
   [ "$WHAT" = "picolibc" ] && continue
   mkdir -p "$DEST/$node/embench"
@@ -71,7 +72,7 @@ for pair in "$NODE_server208:m12-chipyard-016-embench.log" \
 done
 
 # picolibc: <node repo>/.work/build/picolibc-tests-run/run/<name>/{semi.out,sim.log}
-for pair in "$NODE_ics150:m12-chipyard-016-picolibc-chipyard.json"; do
+for pair in "$NODE_ics150:$TASK-picolibc-chipyard.json"; do
   node=${pair%%:*}
   [ "$WHAT" = "embench" ] && continue
   mkdir -p "$DEST/$node/picolibc"

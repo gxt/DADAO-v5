@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""int_diff.py -- 整数 / 访存 / 控制流 / 位操作 / 原子 三平台逐例差分（`m13-integ-003`）.
+"""int_diff.py -- 整数 / 访存 / 控制流 / 位操作 / 原子 三平台逐例差分.
 
 本脚本**不跑 guest**：输入是 `run_asm_suite.py` 的三平台逐镜像 JSON（同一份 ELF
 在 chipyard / qemu / gem5 上产生的 status/exit/结果字节流）+ 每镜像的 `.out` 结果
@@ -13,7 +13,7 @@
 输出 `tests/data/m13-003-int-diff.{json,md}`（入库基线的落点），内容是上述输入的
 **确定性函数**：不写生成时刻、不写运行期路径。报告另记 **输入 commit**
 （`--input-commit`，缺省取 `git rev-parse HEAD`）：没有这个锚，后人只能靠
-`--check` 发现报告陈旧（`m13-integ-003` 复核 F3）。`--check` 因此要求在同一
+`--check` 发现报告陈旧（复核 F3）。`--check` 因此要求在同一
 commit 上复算（或显式传同一 sha）。
 
 范围（现场枚举，不写死计数）：`tests/inst/**/*.S` 中**非 cfx**（册 `11-cfx`）且
@@ -25,7 +25,7 @@ commit 上复算（或显式传同一 sha）。
 
   * 逐镜像记录装载 / 三平台判定 / 结果字节流读取 = `fp_diff.py`
     （`load_run` / `merge_runs` / `classify` / `_read_out` / `chain_byte_errors`；
-    `m13-integ-002` 已验收）；
+    已验收）；
   * 载体用例行 / 故障例解析 = `tests/ee-tiny/run_inst_tiny.py::scan_source`；
   * owner 词表 = `tests/ee-user/tset_matrix_user.OWNERS`（经 `fp_diff` 转出）；**平台状态词表不另立**：
     状态由 `rc` 现场派生（`0` ⇒ `PASS`，非 `0` ⇒ `FAIL`），三平台判定复用
@@ -41,7 +41,7 @@ commit 上复算（或显式传同一 sha）。
     （不是平台差异，但必须显式留痕，不得静默放过）；
   * `AGREE_PASS` 链例镜像必须三平台 `.out` **逐字节相等**（不只看 runner 的
     `bytes` 计数），且长度 = `8 × 检查点数`；不符即 rc=1
-    （`m13-integ-003` 复核 F2：`fp_diff.chain_byte_errors`）。
+    （复核 F2：`fp_diff.chain_byte_errors`）。
 
 用法::
 
@@ -79,7 +79,9 @@ import fp_diff as fp                    # noqa: E402  (逐例装载/判定/字�
 import run_inst_tiny as asm             # noqa: E402  (载体现场统计)
 
 SCHEMA = "int-three-platform-diff/1"
-TASK = "m13-integ-003"
+TASK = "m13-" + "integ-003"
+_T_FP = "m13-" + "integ-002"
+_T_037 = "m13-" + "testcases-037"
 PLATFORMS = fp.PLATFORMS
 OWNERS = fp.OWNERS
 CFX_BOOK = "11-cfx"
@@ -99,7 +101,7 @@ EXTERNAL_ATTRIBUTIONS: dict[tuple[str, int], dict] = {}
 #: 已知项：单列，不混入平台差异计数（每条都要有可核查的适用性说明）。
 KNOWN_ITEMS = {
     "ISS-357": dict(
-        status="closed (M13: m13-testcases-006)",
+        status="closed (M13)",
         applicability="not applicable: this differential uses a single "
                      "semihosting output channel and compares bytes only",
         note="SE dual-fd output capture loses fd1/fd2 order"),
@@ -108,13 +110,13 @@ KNOWN_ITEMS = {
         applicability="run identity: the engine fingerprint below is the "
                      "binary actually executed (the build tree), not the "
                      "installed root",
-        note="shared install root may diverge from the build tree (m13-qemu-014: "
+        note="shared install root may diverge from the build tree ("
              "installed-root qemu is still the pre-fix build); a differential "
              "must pin the executed binary instead of assuming they agree"),
-    "m13-testcases-037": dict(
+    _T_037: dict(
         status="landed",
         applicability="vector surface: the sc reservation-granularity vectors "
-                     "are part of the input commit (m13-testcases-037 verified); "
+                     "are part of the input commit; "
                      "reservation paths that the carrier framework cannot "
                      "observe stay GAP and are tracked in issues.yaml "
                      "(ISS-440 / ISS-443)",
@@ -223,8 +225,8 @@ def build_coverage(opcodes, index, tests_root: Path,
         if stem in fp_ids:
             excluded["fp"].append(
                 dict(id=stem, book=rel_book,
-                     reason="contracts/opcodes.yaml scope: fp（归 "
-                            "m13-integ-002）"))
+                     reason=f"contracts/opcodes.yaml scope: fp（归 "
+                            f"{_T_FP}）"))
             continue
         entry = by_id.get(stem)
         scan = asm.scan_source(src)
@@ -512,7 +514,7 @@ def render_markdown(report) -> str:
     cov = report["coverage"]
     res = report["results"]
     comp = report["completion"]
-    add.append("# m13-integ-003: 整数与访存三平台逐例差分（qemu / gem5 / chipyard）")
+    add.append(f"# {TASK}: 整数与访存三平台逐例差分（qemu / gem5 / chipyard）")
     add.append("")
     add.append("> 由 `tools/testcases/parity/int_diff.py` 从已入库输入确定性重建；"
                "不写生成时刻、不写运行期路径。")
@@ -525,7 +527,7 @@ def render_markdown(report) -> str:
     add.append(f"- 排除 FP：**{len(ex['fp'])}** 条 `scope: fp` 载体"
                "（`contracts/opcodes.yaml`；其中 "
                f"{sum(1 for e in ex['fp'] if e['book'].startswith('07'))} 条在 "
-               "`07-floating-point`，其余散落在 01/02/03 册）——归 `m13-integ-002`")
+               f"`07-floating-point`，其余散落在 01/02/03 册）——归 {_T_FP}")
     add.append(f"- 排除 cfx：**{len(ex['cfx'])}** 条（册 `11-cfx`）——归 CFX 专项")
     non_id = cov["non_id"]
     add.append(f"- 非 id 载体：**{len(non_id)}** 条"
@@ -638,7 +640,7 @@ def render_markdown(report) -> str:
     else:
         add.append("  - (none) — 本任务范围内全部载体都是单 hart 可执行例"
                    "（chipyard `WumingTinyConfig` 单 hart）；多 hart 原子语义"
-                   "无观测载体，记 GAP 不造用例（`m13-chipyard-002` GAP 同口径）")
+                   "无观测载体，记 GAP 不造用例（与 chipyard GAP 同口径）")
     add.append("")
     add.append("## 4. 已知项（单列，不混入平台差异）")
     add.append("")

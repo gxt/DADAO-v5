@@ -7,7 +7,7 @@
  *   through to, and the DADAO busybox build refuses every applet on this
  *   platform because CONFIG_FEATURE_SUID=y makes it call setgid/setuid,
  *   which the SE syscall set does not implement.  The corpus cases only
- *   need a *small* set of shell semantics (see the m20-testcases-069 task):
+ *   need a *small* set of shell semantics (see the task):
  *   `-c` command strings with `;`, `&&`, `||`, `{ }`, single/double quotes,
  *   `$VAR`/`$?`/`$$`, and the builtins read/test/[/echo/exit/kill, plus
  *   running a missing external command as exit 127.

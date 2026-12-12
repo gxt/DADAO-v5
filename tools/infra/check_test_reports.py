@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""L1 gate: `docs/TestReports/` report hygiene (m13-testcases-004).
+"""L1 gate: `docs/TestReports/` report hygiene.
 
 Rules = `docs/TestReports/README.md` + `docs/Process-09-测试组织规范.md`
 「测试报告归属」.  Four static assertions (no rendering / no formatting):
@@ -223,7 +223,7 @@ def self_test(base: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="m13-testcases-004: docs/TestReports/ report hygiene (L1)")
+        description="docs/TestReports/ report hygiene (L1)")
     ap.add_argument("--root", default=None,
                     help="alternative tree root for self-test/CI "
                          "(default: repo root)")
@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.self_test:
         base = os.environ.get("DADAO_TMP",
-                              "/tmp/opencode/m13-testcases-004-selftest")
+                              "/tmp/opencode/check-test-reports-selftest")
         return self_test(base)
     problems = run_checks(args.root)
     if problems:

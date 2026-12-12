@@ -1,5 +1,5 @@
 #!/bin/bash
-# min_rom_probe_022t.sh — -d exec PC increment verification for QEMU-022t
+# min_rom_probe_022t.sh — -d exec PC increment verification for
 #
 # Runs 100 st.o-rd stores with -d exec and verifies that:
 # 1. QEMU exits with code 0 (no TIMEOUT)
@@ -12,8 +12,8 @@ cd "$(dirname "$0")/../../.."
 
 QEMU=".work/build/qemu/qemu-system-dadao"
 LOGDIR=".work/log/qemu"
-mkdir -p "$LOGDIR" /tmp/opencode/QEMU-022t
-LOGFILE="$LOGDIR/QEMU-022t-exec.log"
+mkdir -p "$LOGDIR" /tmp/opencode/min-rom-probe-022
+LOGFILE="$LOGDIR/check-min-rom-probe-022-exec.log"
 
 if [ ! -f "$QEMU" ]; then
     echo "ERROR: $QEMU not found. Run 'make build-qemu' first."
@@ -21,8 +21,8 @@ if [ ! -f "$QEMU" ]; then
 fi
 
 # Generate the 100 st.o-rd ROM using the Python probe's build_rom
-ROMFILE=$(mktemp /tmp/opencode/QEMU-022t/exec-rom-XXXXXX.bin)
-KERNFILE=$(mktemp /tmp/opencode/QEMU-022t/exec-kern-XXXXXX.bin)
+ROMFILE=$(mktemp /tmp/opencode/min-rom-probe-022/exec-rom-XXXXXX.bin)
+KERNFILE=$(mktemp /tmp/opencode/min-rom-probe-022/exec-kern-XXXXXX.bin)
 
 python3 -c "
 import struct, sys
@@ -38,7 +38,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== QEMU-022t -d exec PC increment verification ==="
+echo "=== min ROM probe -d exec PC increment verification ==="
 echo "Running 100 st.o-rd with -d exec..."
 
 # Run with -d exec, capture output

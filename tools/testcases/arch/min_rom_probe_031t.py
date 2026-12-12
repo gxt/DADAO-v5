@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal ROM probe for QEMU-031t: verify rb0 64-bit writeback (ADR-0012 D8.3).
+"""Minimal ROM probe for verify rb0 64-bit writeback (ADR-0012 D8.3).
 
 Creates a standalone binary that:
   1. jump +8 (forward) → taken path: rb0 set to target (64-bit)
@@ -16,9 +16,9 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.
 sys.path.insert(0, os.path.join(_REPO_ROOT, 'tools', 'infra'))
 import paths as _paths
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:

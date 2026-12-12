@@ -1,6 +1,6 @@
-# cfx 三方一致性探针（m20-integ-002；m20-integ-010 改分组/分箱/落点）
+# cfx 三方一致性探针（改分组/分箱/落点）
 
-把 `tests/data/cfx/cfx-register-matrix.tsv`（`m20-integ-001`，753 行 /
+把 `tests/data/cfx/cfx-register-matrix.tsv`（753 行 /
 每个非 reserved cfx 的 64×64 格）变成**同一份**探针，在 QEMU system、gem5 FS
 （经 `tools/testcases/parity/qemu_gem5_shim.py`）与 chipyard Verilator RTL 上
 逐行实测 Kaiwu-Vast 与 Kaiwu-Tiny。期望值只来自矩阵与 `.tao/contracts/`，
@@ -79,9 +79,9 @@ python3 tools/testcases/integ/cfx3/run_probe.py --work-dir <运行期证据目�
 `run_probe.py` 退出码：0 = 无未分类差异；1 = 有未分类差异/reserved 失败；
 2 = 用法/缺件/构建失败。已登记的跨引擎不一致（引擎实现缺口）在
 `ACCEPTED_DIFFS` 中逐条带 owner/ref（回派任务或待立册），报告单列“已登记差异”；
-`m20-integ-005` 复核后 `ACCEPTED_DIFFS` 为空，任何差异都 fatal。
+复核后 `ACCEPTED_DIFFS` 为空，任何差异都 fatal。
 
 ## 路径
 
-`m20-integ-010` 起按 `docs/Process-09 ` 迁到 `tools/testcases/integ/cfx3/`
+按 `docs/Process-09` 迁到 `tools/testcases/integ/cfx3/`
 （`tools/integ/` 已删除）；旧的 `--groups g0…g7` 合并组名仍作别名接受。

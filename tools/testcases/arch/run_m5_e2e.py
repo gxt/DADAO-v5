@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""run_m5_e2e.py -- arch（cfx_umon）Vast / semihosting 端到端驱动（TESTCASES-073t 迁入）。
+"""run_m5_e2e.py -- arch（cfx_umon）Vast / semihosting 端到端驱动（迁入）。
 
-本文件由 TESTCASES-073t 从集成驱动目录迁入（M5 gate，TESTCASES-033t）——搬家不改
-判据；旧薄 wrapper 已由 TESTCASES-076t 删除。
+本文件由 从集成驱动目录迁入（M5 gate）——搬家不改
+判据；旧薄 wrapper 已由 删除。
 
 Runs every program in ``tests/arch/umon/expected.yaml`` through the M5
 flat-bin pipeline and compares the observed result against the manifest:
@@ -191,7 +191,7 @@ def _defsym_args(prof):
         "--defsym", "BOOTROM_BASE=" + h(prof.bootrom_base),
         "--defsym", "RESET_PC=" + h(prof.reset_pc),
     ]
-    # TESTCASES-092t /: the hmon fault-record slot is profile data, so the
+    # the hmon fault-record slot is profile data, so the
     # arch vectors read the cause from it (VA=PA identity) instead of relying on
     # cross-cfx register reads.  Profiles without a monitor define no slot.
     if prof.fault_record is not None:
@@ -515,7 +515,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="M5 SEE/semihosting end-to-end gate (TESTCASES-033t)")
+        description="M5 SEE/semihosting end-to-end gate")
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))
     ap.add_argument("--llvm-objcopy", dest="llvm_objcopy",
@@ -538,7 +538,7 @@ def main():
                     help="assemble/objcopy only; do not start QEMU")
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument("--json-out", default=None,
-                    help="optional: write one JSON record per program (GEM5-017t)")
+                    help="optional: write one JSON record per program")
     ap.add_argument("--inject", action="store_true",
                     help="counter-example self-test: flip a baseline-PASSing "
                          "expected exit code and require the gate to FAIL, then "
@@ -583,7 +583,7 @@ def main():
         if not os.path.isfile(tools["bootrom"]):
             sys.stderr.write(
                 f"ERROR: bootrom not found: {tools['bootrom']}\n"
-                "       run 'make build-bootrom' first (QEMU-047t)\n")
+                "       run 'make build-bootrom' first\n")
             sys.exit(2)
     if not os.path.isfile(expected_path):
         sys.stderr.write(f"ERROR: expected.yaml not found: {expected_path}\n")

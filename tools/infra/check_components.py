@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-components: L1 组件可用性冒烟（INFRA-058t）。
+"""check-components: L1 组件可用性冒烟。
 
 L1（`make check`）= 仓库完整性 + 组件可用性；本门控只证「工具可执行且确实认识
 `dadao` 目标」，**不跑被测语义**（那是 L2/L3 的事）。

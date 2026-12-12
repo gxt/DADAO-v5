@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_fp_contract.py — FP 语义合约门控（SPEC-087t；INFRA-102t 去写死计数）。
+"""check_fp_contract.py — FP 语义合约门控（去写死计数）。
 
 职责（可执行、可失败；**无期望常量、无族计数**）：
   1. 覆盖双向一致：`fp_semantics.yaml` 的 id 集合 == `opcodes.yaml` 中
@@ -15,7 +15,7 @@
      （分类表 = 语义文法，不是数量快照），要求 **派生的规则集合 == 记录的
      `rule_refs` 集合**（逐 id 双向；未知表达式 ⇒ FAIL，判据不可静默放宽）。
   6. 仅 FP 专属规则（dst_rf0/encode_fp_root_n）不得被 scope != fp 的记录引用。
-  7. 交叉断言（SPEC-089t）：每个 scope: fp 记录的 `rule_refs` 集合 ==
+  7. 交叉断言：每个 scope: fp 记录的 `rule_refs` 集合 ==
      `fp_semantics.yaml` 同 id 的 `legality_refs` 集合（三方一致：
      `opcodes.legality` 表达式 ↔ `opcodes.rule_refs` ↔ `fp_semantics.legality_refs`）。
   8. 合规版本头：`contract-fp.md` 首个版本头行含 `[SimRISC-` 引用。
@@ -323,7 +323,7 @@ def run(repo: Path) -> int:
 # ---------------------------------------------------------------------------
 # --self-test：临时树注入（复制 4 个输入到临时目录后逐例改动）。
 # ---------------------------------------------------------------------------
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     repo = Path(__file__).resolve().parents[2]
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
     tmp_root.mkdir(parents=True, exist_ok=True)

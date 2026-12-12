@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """check-knowledge-refs: (A) 被引用的 `.work/**` **具体路径一律不可复现**
-（INFRA-058t / INTEG-037t 立，INFRA-135t 改判据）；
-(B) `.tao/knowledge/**` 内的**小节级互指**须指向真实存在的文档小节 (INFRA-080t)。
+（改判据）；
+(B) `.tao/knowledge/**` 内的**小节级互指**须指向真实存在的文档小节。
 
-背景（用户 2026-10-11 裁定「认 + 并入 INFRA-058t」；规则见 `AGENTS.md`「文档分层与单一真源」）：
+背景（用户 2026-10-11 裁定「认 + 并入」；规则见 `AGENTS.md`「文档分层与单一真源」）：
   - `.work/` 被 `.gitignore` 整体忽略、只在本机存在 ⇒ 仅放 `.work/` 的**被引用材料**
     会**悬空**、不可复现。
   - 归类判据（四分类）：`spec/` = 规范正文；`.tao/knowledge/` = 结论/设计/口径（含长文）；
@@ -15,19 +15,19 @@
   **可判定的具体路径一律 FAIL**（用户 2026-11-08 裁定「A」，`ISS-352`）：`.work/**` 整体
   被 gitignore，本机存在与否都不代表 fresh clone 上可复现 —— 若按「存在即放行」，主控机会
   假绿、节点/新机器才红（12 小时内复发 3 次）。被引用的材料须改为运行期措辞，或升格到
-  入库数据落点 `tests/data/`（`m15-infra-004` 起）。
+  入库数据落点 `tests/data/`。
 
 引用形态口径（详见 AGENTS.md「文档分层与单一真源」与 `AGENTS.md`「文档分层与单一真源」）：
   - `<>` / `*` / `$` 形（占位或通配，如 `.work/log/<模块>/`、`.work/log/**`、
-    `.work/log/testcases/TESTCASES-036t-*.log`）⇒ **不可判定，跳过**；
-  - 以 `-` 结尾（前缀截断，如 `.work/log/testcases/TESTCASES-039t-`）⇒ **跳过**；
+    `.work/log/testcases/-*.log`）⇒ **不可判定，跳过**；
+  以 `-` 结尾（前缀截断，如 `.work/log/testcases/-`）⇒ **跳过**；
   - 位于「删除语境」行（含 `已删`/`删旧`/`删除`/`deleted`/`removed`）的引用 ⇒ 记录
     「历史/删除引用」，**不要求存在**；
   - `.work/build/**`、`.work/source/**`（构建/源码树，`clean-work` 即清）⇒ **显式豁免**；
   - 其余具体路径 ⇒ **一律 FAIL**（不可复现），不看本机是否存在。
 
-(B) 检查（**悬空即红**；用户 2026-10-14 裁定「A」= 两条都补、并入 L1；任务 `INFRA-080t`）：
-  扫描面 = `.tao/knowledge/**/*.md` **+** `.tao/contracts/**/*.md`（后者 `SPEC-171t` 并入：
+(B) 检查（**悬空即红**；用户 2026-10-14 裁定「A」= 两条都补、并入 L1）：
+  扫描面 = `.tao/knowledge/**/*.md` **+** `.tao/contracts/**/*.md`（后者并入：
   契约正文 13 条小节级悬空修完后纳入同一判据防回归；两个面各自空转即 FAIL）；对下列**小节级互指** token
   做目标存在性检查，目标必须是**同仓真实存在**的文档小节：
   - `ADR-<4 位数字>` ⇒ 目标文件 `.tao/adr/adr-<NNNN>-*.md`；
@@ -98,10 +98,10 @@ def _classify(raw: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# (B) 小节级互指（INFRA-080t）
+# (B) 小节级互指
 # ---------------------------------------------------------------------------
 
-# 扫描面：`.tao/knowledge/**/*.md`（INFRA-080t）+ `.tao/contracts/**/*.md`（SPEC-171t：
+# 扫描面：`.tao/knowledge/**/*.md`+ `.tao/contracts/**/*.md`（
 # 契约正文的 13 条小节级悬空已修，纳入同一判据以防回归；两处均为必扫面，各自空转即 FAIL）。
 _SECTION_SCAN_DIRS = (".tao/knowledge", ".tao/contracts")
 
@@ -317,7 +317,7 @@ def audit_section_refs(root: Path) -> dict:
             face_checked[face] += (n_adr_checked + n_contract_checked) - checked_before
 
     print()
-    print(f"  [INFRA-080t] 小节级互指存在性（扫描面: {' + '.join(_SECTION_SCAN_DIRS)}/**/*.md，"
+    print(f"  [B] 小节级互指存在性（扫描面: {' + '.join(_SECTION_SCAN_DIRS)}/**/*.md，"
           f"文件 {len(files)}）")
     for scan_dir in _SECTION_SCAN_DIRS:
         print(f"      {scan_dir}/**/*.md: 校验 {face_checked[scan_dir]} 条")
@@ -420,7 +420,7 @@ def audit(root: Path) -> int:
         for rel, lineno, tok in concrete:
             print(f"    {rel}:{lineno}  {tok}")
 
-    # ---- (B) 小节级互指（INFRA-080t）----
+    # (B) 小节级互指----
     sec = audit_section_refs(root)
     # ---- (C) 分层引用纪律 ----
     layer = audit_layer_refs(root)
@@ -446,7 +446,7 @@ def audit(root: Path) -> int:
         return 1
     # 自证命中：两个扫描面 (A)/(B) 都必须确有 token 被扫描到，(B) 的每个目录面亦然，
     # 否则判为「空转」而 FAIL。(A) 面按**扫描到的 `.work/` 引用数**判定：`.work/**` 整体
-    # 被 gitignore，正确清理后 fresh clone 上可校验的具体路径必然为 0（INFRA-129t，
+    # 被 gitignore，正确清理后 fresh clone 上可校验的具体路径必然为 0（
     # 用户 2026-11-07 裁定「A：按扫描到的引用数判空转」），故不得以「具体路径数为 0」作为空转判据。
     if found == 0:
         print("ERROR: 未扫描到任何 `.work/**` 引用（扫描面为空 ⇒ 门控空转，fail-closed）",

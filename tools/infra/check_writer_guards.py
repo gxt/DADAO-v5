@@ -79,7 +79,7 @@ READER_ENTRIES = [
     "tests/ee-tiny/run_inst_tiny.py",
     "tools/testcases/arch/run_m5_e2e.py",
     # run_{rnd,minmax,fma,clmul}_probe.py 已退役（入口文件删除）：前三者
-    # m13-testcases-044、clmul m15-testcases-008
+    # clmul
     "tools/testcases/unit/run_codegen_e2e.py",
     "tools/testcases/unit/run_elf_e2e.py",
     "tools/testcases/diff_ir_lli.py",
@@ -93,7 +93,7 @@ READER_ENTRIES = [
     "sim/tests/unit/gem5/check_tiny_hmon.py",
     "tests/ee-tiny/run_picolibc_tests_tiny.py",
     "sim/tools/qemu/user_mode_smoke.py",
-    # m20-chipyard-018 (fd56e7ac9) retired the YAML execution path of
+    # (fd56e7ac9) retired the YAML execution path of
     # `sim/tools/qemu/semantics_gate.py`: it now only reaches `--form-check`
     # (static reads of `sim/qemu/patches` + `tools/**` text), never a
     # guarded binary, so it cannot be a read-guard entry any more.
@@ -256,7 +256,7 @@ def static_checks(rep: Report) -> None:
     ordered = None not in (build, refresh, boot) and build < refresh < boot
     rep.check("S1b run_suite refresh after own build", ordered,
               f"build={build} refresh={refresh} boot={boot}")
-    # Anti-drift (m20-chipyard-018 removed `semantics_gate.py`'s execution path
+    # Anti-drift (removed `semantics_gate.py`'s execution path
     # but the entry stayed listed => S1 red on master): a listed entry that no
     # longer exists is a stale inventory row, never a pass.
     gone = [rel for rel in READER_ENTRIES + WRITER_ENTRIES
@@ -420,7 +420,7 @@ def check_w1(rep: Report, tmp: Path, env: dict) -> None:
     bootrom.write_bytes(b"\x00\x01")
 
     def entry(*extra: str) -> subprocess.CompletedProcess:
-        # `.S` 批量入口（`m13-testcases-043`：YAML 代表集入口 `run_qemu_smoke.py` 已退役）。
+        # `.S` 批量入口（YAML 代表集入口 `run_qemu_smoke.py` 已退役）。
         # 只跑 1 个载体（3 个故障镜像）⇒ stub qemu 下秒级。
         return _run([sys.executable, "tests/ee-tiny/run_inst_tiny.py",
                      "--qemu", str(stub), "--bootrom", str(bootrom),

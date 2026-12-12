@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""longrace.py — longrace 编排（m20-infra-042：预构建 + 覆盖矩阵 + 单例筛选）。
+"""longrace.py — longrace 编排（预构建 + 覆盖矩阵 + 单例筛选）。
 
-与旧版（``TESTCASES-076t`` 的成员级顺序编排）相比，本版把三件事分开：
+与旧版（的成员级顺序编排）相比，本版把三件事分开：
 
 1. **预构建在longrace 窗口外**（``--prebuild``）：组件与测试用例各自计墙钟、
    落产物 sha256 到 ``build.tsv``；``--variant fast`` 的 gem5 行标注
@@ -69,7 +69,7 @@ import report_io  # noqa: E402
 import writer_guard  # noqa: E402
 
 HEADER = report_io.HEADER
-# longrace manifest adds the per-member case coverage (m20-infra-049): catalog
+# longrace manifest adds the per-member case coverage: catalog
 # size and the number of items built from it (must be equal; checked at build).
 MANIFEST_HEADER = report_io.HEADER + ["catalog", "items"]
 COVERAGE_HEADER = ["env", "engine", "suite", "status", "reason",
@@ -194,7 +194,7 @@ def collect_cases_doc(schema: str, doc: dict) -> list[dict]:
         for rec in doc.get("cases", []):
             wall = _num(rec.get("run_seconds", rec.get("seconds")))
             verdict = rec.get("klass") or rec.get("status") or "?"
-            # Prefer the id the driver already emitted (m20-infra-060): the
+            # Prefer the id the driver already emitted: the
             # consumers must not re-spell it (``crc32`` / ``crc32/O2`` /
             # ``crc32(-O2)`` used to leak into cases.tsv).  Only a record that
             # carries no id is given the canonical embench form.
@@ -288,8 +288,8 @@ def _rec_case_rows(rec: dict) -> list[dict]:
 #     `.longrace/source|build` 真构建，**不引用共享 `.work` 产物**；
 #   `.longrace` 内**不得出现 `.work` 引用**（软链/路径/报告字段），启动扫描
 #   fail-closed。软链指向 `.dadao` 稳定路径与主工作树，绝不指向任务 worktree
-#   （首轮断链根因：指向已删除的 m20-infra-042 worktree）。
-# sysroot 命名按 m20-infra-045：musl → `.dadao/dadao-linux-musl`，
+#   （首轮断链根因：指向已删除的 worktree）。
+# sysroot 命名按 musl → `.dadao/dadao-linux-musl`，
 # picolibc → `.dadao/dadao-unknown-elf`（不再使用 `.dadao/picolibc`）。
 SHARED_LINKS = (
     ("source/llvm", ".dadao/host-tools"),
@@ -477,7 +477,7 @@ def cmd_prebuild(args: argparse.Namespace, repo: Path, date: str) -> int:
         if item["name"] == "gem5" and args.variant == "fast":
             cmd = item.get("cmd_fast", cmd)
             artifacts = item.get("artifacts_fast", artifacts)
-        log = log_dir / f"m20-infra-042-build-{item['name']}.log"
+        log = log_dir / f"longrace-build-{item['name']}.log"
         note = ""
         if item["name"] == "gem5":
             note = (f"  target=build/DADAO/gem5.{args.variant}"
@@ -1007,7 +1007,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
     Bootstrap order (fail-closed): controller preflight (three groups) →
     artifact sync → node corpus source-state → product md5 preflight →
     dispatch.  A failing preflight group stops the run before any worker is
-    spawned.  The node corpus gate (``m20-infra-055``) catches a stale
+    spawned. The node corpus gate catches a stale
     ``.work/source/<corpus>`` that would otherwise pass the product-only md5
     check and then reboot/timeout inside the guest; it runs after the artifact
     sync because the private ``.longrace/source/linux`` (kselftest) copy is
@@ -1151,7 +1151,7 @@ def _execute_workqueue(repo: Path, report: Path, members: list[matrix.Member],
                   f"nodes={sync_info.get('nodes')} "
                   f"wall={sync_info.get('wall_s')}s "
                   f"rc={sync_info.get('rc')}", flush=True)
-        # m20-infra-055: gate the corpus source trees **after** the artifact
+        # gate the corpus source trees **after** the artifact
         # sync (the private .longrace/source/linux copy is rsynced there, so
         # checking it before would fail a tree the sync is about to repair).
         # Only the controller-preflight-enabled path runs it: the self-test /
@@ -1637,7 +1637,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks: list[tuple[str, bool, str]] = []
     repo = _selftest_repo(base)
 
-    # m20-infra-060: the report reader must not re-spell an embench case id; a
+    # the report reader must not re-spell an embench case id; a
     # record without one gets the canonical embench/<bench>-<opt> form.
     ecols = collect_cases_doc("embench", {"cases": [
         {"benchmark": "crc32", "opt": "O2", "klass": "pass",
@@ -1919,7 +1919,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and all(i.rsplit("-", 1)[-1][:1] != "m" for i in ids6),
                    "item_ids=%s" % ids6))
 
-    # 6b) verdict 词表归一（m20-infra-052）：小写 pass/blocked 不算红，小写
+    # 6b) verdict 词表归一：小写 pass/blocked 不算红，小写
     #     fail 必须红并点名；cases.tsv 带 verdict_norm 列。
     runner.write_text(
         "import json, os, sys\n"
@@ -1994,7 +1994,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and "selftest-fake:norm" in out8.getvalue(),
                    "rc=%d status=%s" % (rc8, m8[-1])))
 
-    # 6b2) CASE_EXCLUDE (m20-infra-066): an excluded case never reaches
+    # 6b2) CASE_EXCLUDE: an excluded case never reaches
     #      cases.tsv and is reported with its reason + count.
     runner.write_text(
         "import json, os, sys\n"

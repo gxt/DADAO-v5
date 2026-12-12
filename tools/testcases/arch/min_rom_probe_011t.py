@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Min ROM probe for SPEC-066t: div/rem defined-value semantics (v2).
+"""Min ROM probe for div/rem defined-value semantics (v2).
 
 Covers 16 div.* + 16 rem.* tests across all sizes (byte/wyde/tetra/octa)
-and signedness (u/s), plus comprehensive div/rem edge cases per SPEC-066t.
+and signedness (u/s), plus comprehensive div/rem edge cases per.
 
 Key change from v1: div-by-zero and signed overflow (INT_MIN÷-1) no longer
 trigger ILLI; they produce defined values instead.  The exact-value comparison
@@ -429,7 +429,7 @@ def main():
         print(f"ERROR: {QEMU} not found. Run 'make build-qemu' first.")
         return 1
     print("=" * 70)
-    print("SPEC-066t Min ROM Probe: div/rem defined-value semantics (v2)")
+    print("Min ROM Probe: div/rem defined-value semantics (v2)")
     print("=" * 70)
     print(f"  Exit codes: ILLI={ILLI_EXIT}, UNDI={UNDI_EXIT}, CRASH={CRASH_EXIT}")
     print(f"  Comparison: cmp.uo + br.ne → UNDI=match(249), ILLI=mismatch(248)")

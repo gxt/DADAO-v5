@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-worktree gate lock: turn "run the gates serially" into a mechanical mutex.
 
-Why (``ISS-229`` / ``INFRA-099t``): running ``make check-modules`` (L2) and
+Why (``ISS-229`` /): running ``make check-modules`` (L2) and
 ``make check-full`` (L3) concurrently in one worktree gave a *false* FAIL
 (``L3_EXIT=2``, Embench 37/38, ``stddef.h not found``) because one gate read
 the install root while the other was re-staging it; earlier, a manual
@@ -454,7 +454,7 @@ def cmd_self_test(keep: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="gate_lock.py",
-        description="Per-worktree gate lock (INFRA-099t / ISS-229).",
+        description="Per-worktree gate lock (ISS-229).",
     )
     parser.add_argument("--self-test", action="store_true", help="run the injection self-test and exit")
     parser.add_argument("--keep", action="store_true", help="keep the self-test temp dir")

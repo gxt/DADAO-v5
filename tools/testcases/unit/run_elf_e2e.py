@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_elf_e2e.py -- M4 multi-TU / multi-section ELF end-to-end gate (INTEG-016t).
+"""run_elf_e2e.py -- M4 multi-TU / multi-section ELF end-to-end gate.
 
 Runs every program in a codegen manifest through the M4 **ELF** pipeline and
 compares the **guest process exit code** against the independently-derived
@@ -66,7 +66,7 @@ except ImportError:  # pragma: no cover
     sys.stderr.write("ERROR: PyYAML is required (used elsewhere in the repo)\n")
     sys.exit(2)
 
-# 本文件在 `tools/testcases/unit/run_elf_e2e.py`（TESTCASES-076t 从集成驱动目录迁入）⇒ 仓库根在 3 层之上。
+# 本文件在 `tools/testcases/unit/run_elf_e2e.py`（从集成驱动目录迁入）⇒ 仓库根在 3 层之上。
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 )
@@ -153,7 +153,7 @@ DEFAULT_LLC = os.path.join(_TOOLCHAIN_BIN, "llc")
 DEFAULT_LLVM_MC = os.path.join(_TOOLCHAIN_BIN, "llvm-mc")
 DEFAULT_LDLLD = os.path.join(_TOOLCHAIN_BIN, "ld.lld")
 DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
-# 资产归属（m15-testcases-011/012）：crt0 在 `tests/ee-user/`，Tiny lds 在
+# 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进各自 lds。
 DEFAULT_CRT0 = "tests/ee-user/crt0_user.s"
 DEFAULT_LDS = "tests/ee-tiny/tests_freestanding_tiny.lds"
@@ -344,7 +344,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="M4 multi-TU/multi-section ELF end-to-end gate (INTEG-016t)")
+        description="M4 multi-TU/multi-section ELF end-to-end gate")
     ap.add_argument("--llc", default=os.environ.get("LLC", DEFAULT_LLC))
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))

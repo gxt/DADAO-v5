@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent add/sub/mul model for the m21-chipyard-003 probe.
+"""Independent add/sub/mul model for the probe.
 
 The model itself is `idl/tools/idl_fp.py`, derived from `spec/SimRISC-07`
 (exact rational arithmetic, one rounding, IEEE flags).  It does not read the

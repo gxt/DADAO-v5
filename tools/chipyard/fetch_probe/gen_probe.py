@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Program images for the two ``m12-chipyard-018`` fetch-port probes.
+"""Program images for the two fetch-port probes.
 
 Two independent probes share this generator because they are the same
 instruction stream in two different memory layouts:

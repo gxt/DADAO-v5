@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""规则引用双向门控（SPEC-071t；INFRA-102t 去代码内常量）。
+"""规则引用双向门控（去代码内常量）。
 
 门控 1（ID 存在性）：每条指令 rule_refs 的所有 id 必须 ∈ legality_rules.yaml 的 id 集合。
 
@@ -157,7 +157,7 @@ def run(repo: Path) -> int:
     return 0
 
 
-def self_test() -> int:
+def self_test() -> int:  # @gate-fixture
     """临时树注入：逐例断言 rc（数据文件为唯一真源，含「文件缺失/清空」路径）。"""
     repo = Path(__file__).resolve().parents[2]
     tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"

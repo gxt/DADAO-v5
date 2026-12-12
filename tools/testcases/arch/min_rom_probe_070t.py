@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for QEMU-070t: ftfma/fofma (fused multiply-add).
+"""Min ROM probe for ftfma/fofma (fused multiply-add).
 
 Spec sources (expectations derived from these, never from QEMU):
   - spec/SimRISC-07 融合乘加（fusedMultiplyAdd）
@@ -41,9 +41,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -448,7 +448,7 @@ def fma_bits(a, b, c, fmt, mode):
     """IEEE 754 fusedMultiplyAdd(a,b,c) with one rounding.
 
     Returns (result_bits, flags).  Mode is one of RNE/RTZ/RDN/RUP.
-    Special-case order follows IEEE 754-2019 and spec .
+    Special-case order follows IEEE 754-2019 and spec.
     """
     _, _, _, ka = parse(a, fmt)
     _, _, _, kb = parse(b, fmt)
@@ -922,7 +922,7 @@ def selftest():
     """Prove each assertion kind has a reachable FAIL path."""
     os.chdir(_REPO_ROOT)
     print("=" * 78)
-    print("QEMU-070t probe self-test (every assertion kind must be able to FAIL)")
+    print("probe self-test (every assertion kind must be able to FAIL)")
     print("=" * 78)
     good = fma_bits(0x3F800000, 0x3F800000, 0x00000000, FT, "RNE")[0]
     cs = [
@@ -1005,7 +1005,7 @@ def main():
         print("ERROR: spec anchor check failed: " + ", ".join(bad_anchor))
         return 1
     print("=" * 78)
-    print("QEMU-070t Min ROM Probe (ftfma/fofma, fused single rounding)")
+    print("Min ROM Probe (ftfma/fofma, fused single rounding)")
     print("=" * 78)
 
     passed = failed = 0

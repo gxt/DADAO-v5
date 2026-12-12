@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Min ROM probe for INTEG-039t: address-space Step 2 (PTE / page walk / page
+"""Min ROM probe for address-space Step 2 (PTE / page walk / page
 permissions).
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
@@ -45,9 +45,9 @@ import sys
 
 import os, sys
 
-# TESTCASES-091t: probe geometry from the single profile source
+# probe geometry from the single profile source
 # (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
-# QEMU-079/080 provide the Tiny/Vast machines.
+# provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 if os.path.join(_MACH_REPO, "tools", "testcases", "lib") not in sys.path:
@@ -77,7 +77,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ039t")
 TIMEOUT = 10
 
-# TESTCASES-093t: the body runs at RESET_PC + 0x1000 inside the
+# the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
 ROM_BASE = _prelude.ROM_BASE
 RAM_BASE = _MACH.ram_base
@@ -95,7 +95,7 @@ PTBR_CG, PTBR_RC = 9, 0
 CAUSE_ID_RC, CAUSE_INFO_RC, CAUSE_IP_RC = 2, 4, 3
 SWITCH_MODE_RC, EXCP_VECTOR_RC = 8, 10
 
-# Page-table physical layout (TESTCASES-093t category C, D3).
+# Page-table physical layout (category C, D3).
 # The shared prelude already installed an identity table at PT_PA and left
 # PTBR = PT_PA with ptw_enable = 1, so a case *extends that live table*
 # instead of switching PTBR away from it: the entries it does not use keep
@@ -222,7 +222,7 @@ def load_rb(rb, val):
 
 
 def exit_seq(code):
-    """Semihosting SYS_EXIT with the profile `exit_block` (TESTCASES-093t).
+    """Semihosting SYS_EXIT with the profile `exit_block`.
 
     No cfx register access here: the epilogue also runs in U/J/S mode
     (hsju_*_ok), where cfx_ptw writes would be denied with CFXPERM.  Cases
@@ -244,7 +244,7 @@ def store64(p, addr, value, rb=3, rd=17):
 
 
 def setup_ptbr(p, enable=True):
-    # Category C (TESTCASES-093t): switching PTBR does not flush the TLB, so
+    # Category C: switching PTBR does not flush the TLB, so
     # drop the prelude's identity entries first (and any earlier case entries).
     p += load_rd(17, 0x12)              # tlb_control: invalid, all, ASID_ANY
     p.append(cfx2rc(PTW_HA, 12, 0, 17))

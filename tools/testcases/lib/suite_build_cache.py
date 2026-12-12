@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""suite_build_cache.py -- 同节点共享的套件「公共构建」缓存（m20-infra-050）。
+"""suite_build_cache.py -- 同节点共享的套件「公共构建」缓存。
 
 动的痛点
 --------
-``m20-infra-049`` 之后每个 item 是一个 case，驱动每次启动都会重建套件的**公共
+之后每个 item 是一个 case，驱动每次启动都会重建套件的**公共
 构建**（libc-test 的 ``libtest.a`` + ``options.h``、llvm-ts 的 ``fpcmp``、embench
 的 support/runtime/crt0 对象、picolibc/ansibench-tiny 的 crt0 prelude）。节点上
 20 个并发 item 就编 20 份，CPU 被重复编译占满，worker 反而在等。

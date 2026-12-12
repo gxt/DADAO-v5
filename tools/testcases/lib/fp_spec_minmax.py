@@ -6,8 +6,7 @@
 `fo{min,max}_orrr_rf.S`）。本模块只按 spec 精确算一个结果，并在 `--selftest` 里用
 host float 独立复算；`sim/tools/gem5/b7_ref.py` 拿它做三实现互证中的一路。
 
-（溯源：原为 `TESTCASES-059t` 的独立探针 oracle；该探针已由 `m13-testcases-044`
-退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
+（溯源：原为独立探针 oracle；该探针已退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM):
   * spec/SimRISC-07 最小最大值 -- the six boundary rules of IEEE
@@ -28,7 +27,7 @@ Two IEEE operations are modelled:
   ``minimum``/``maximum`` (NaN propagating, C23 ``fminimum``/``fmaximum``)
       -- any NaN input returns the canonical qNaN; otherwise the same numeric
       order.  The backend expands this from ``fomin``/``fomax`` + a NaN select
-      (LLVM-124t), so the expected value is still derived here from the 754
+      so the expected value is still derived here from the 754
       rules, not read back from the target.
 
 Arithmetic is exact: IEEE bit patterns are decoded to ``fractions.Fraction``
@@ -105,7 +104,7 @@ VALUES = {
 # Pair table shared by the instruction matrix and the C-level probes.  The
 # pair *names* are the probe's labels; the oracle re-derives both operand bit
 # patterns from them, so a mistyped C literal is a hard FAIL (never a silent
-# pass). Covers every boundary rule of .
+# pass). Covers every boundary rule of.
 PAIRS = [
     ("ordered_p1_p2", "1.0", "2.0"),
     ("ordered_m2_p1", "-2.0", "1.0"),
@@ -132,7 +131,7 @@ PAIRS = [
 ]
 PAIR_NAMES = [p[0] for p in PAIRS]
 
-# 4x4 element-wise matrix (TESTCASES-059t design point C): a NaN row and a
+# 4x4 element-wise matrix (design point C): a NaN row and a
 # ±0/Inf row are mandatory.  The probe prints (row, col, a, b); the oracle
 # re-derives a and b from these tables.
 MAT4 = {
