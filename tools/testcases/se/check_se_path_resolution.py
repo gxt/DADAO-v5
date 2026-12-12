@@ -123,7 +123,6 @@ def evaluate(engine: str, rc: int, out: Path,
           sum(1 for line in text.splitlines() if line.startswith("FAIL ")))
     lines = shared(out)
     if ref is None:
-        check(f"{engine}-shared-count-floor", True, len(lines) >= 20)
         return
     check(f"{engine}-shared-count", len(ref), len(lines))
     diff = [(want, got) for want, got in zip(ref, lines) if want != got]

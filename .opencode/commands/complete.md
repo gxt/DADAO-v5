@@ -107,7 +107,6 @@ agent: build
 见 `AGENTS.md`「任务收尾·分支—提交—push」（**单一真源**）；本步骤只列项目侧要点：
 
 - 确认任务书 `**状态**` 已是 `已验证`；由主会话将本任务**开工分支** `git merge --squash <branch> && git commit`（信息含任务编号 + 「已验证」）**一次性落地 `master`**，随后删分支。
-- **本次关闭/新增 issue ⇒ 重跑计数基线**（`ISS-m20-058`）：`python3 tools/infra/check_issues.py --update` 后随改动一起提交（`manifests/issues-counts.lock.toml`）；合并冲突时按**合并后**台账重算（口径见 `docs/Process-07 §5a`）。
 - **合并即重放（共享源树不变量）**：落地 `master` 后，对本次改过 `components/<c>/patches` 的组件逐个跑 `tools/infra/replay_source.sh <c>`，让共享 `.work/source/<c>` 收敛到新补丁集；重放失败不继续收尾（不得让共享树停在「二进制对、补丁不对」）。
 - 再 `git push`（FF，本任务提交已落地）；**只推送本任务的提交**；**已 push 的提交不得改写历史**（只能追加）。
 - push 前核对 `git show --stat` 的文件集与任务书「修改文件」声明一致（可复用 architect 的审核结论）。

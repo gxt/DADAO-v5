@@ -456,7 +456,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **构成**：`DadaoTimingSimpleCPU`（`BaseTimingSimpleCPU` + `DadaoCPU`，
   `mmu = DadaoMMU()`）→ `NoncoherentXBar` → 单个 `SimpleMemory`，1 GHz。
   访存延迟不写死在脚本里：从生成周期表的 `memory_system:` 段读
-  （`--cycle-table contracts/wuming-cycles.yaml`），`make check-wuming-cycles`
+  （`--cycle-table contracts/wuming-cycles.yaml`），`gen_wuming_cycles.py --check`
   保证它仍是文档的活解析；缺段/缺键直接退出，不回退手抄默认值。
 - **`--wuming-cycles`**：打开逐指令周期模型（`DadaoISA.enable_wuming_cycles`，
   关 = 上游 1 拍/指令 + 指令侧内存时序）；`sim/tools/gem5/compare_chipyard.py`

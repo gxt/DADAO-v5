@@ -74,7 +74,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
 
 .PHONY: help manifest-check doctor status fetch fetch-refs apply-series prepare sync-node-repo \
         clean-work clean-evidence build-mc build-mc-lite build-mc-reconfig build-lld \
-        build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-wuming-cycles check-chipyard-decode check-pte-writeback check-tiny-hmon build-bootrom build-picolibc \
+        build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-chipyard-decode check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates docker-image docker-shell check \
         linux-defconfig linux-vmlinux linux-initramfs linux-shell \
@@ -84,7 +84,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-userland \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs \
-        check-inst-asm check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke check-arch-self-test \
+        check-inst-asm check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
@@ -108,7 +108,7 @@ DOCKER_TAG ?= dadao-v5-dev:local
         check-isa-coverage check-spec-numbering check-spec-changelog check-spec-archive \
         check-contracts-dir \
         check-spec-archive-verify check-milestone check-sync-nonmaskable \
-        check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-spec-purity check-spec-cite-targets \
+        check-component-changelog check-chipyard-decode check-syscall-abi check-spec-purity check-spec-cite-targets \
         check-width-sizes check-code-range check-runner-reap check-semihosting-timebase check-contract-spec-facts
 
 # ── 共享构建树/安装根写者护栏 (ISS-373) ────────────────────────────────────────
@@ -275,9 +275,7 @@ help:
 	@echo "  ccache               $(if $(CCACHE),$(CCACHE) (auto-detected on PATH; pass CCACHE= to disable),off — ccache not on PATH; LLVM uses the cmake compiler launcher, QEMU the CC/CXX prefix, Linux the CC wrapper)"
 	@echo "  make build-gem5      Build gem5 with the DADAO arch skeleton (SCons; GEM5_SCONS=... if not on PATH; GEM5-004t)"
 	@echo "  make check-gem5-decode  Regenerate/compare the decode table and run the 264-row decode assertions (GEM5-004t)"
-	@echo "  make check-wuming-cycles Re-parse the cycle model doc and check the 264-id cycle table + generated C++ (m16-gem5-002; the timing model is consumed by 'gem5.opt configs/dadao/se.py --cpu-type timing --cycle-table contracts/wuming-cycles.yaml')"
 	@echo "  make check-chipyard-decode  Reconcile the WumingDecoder sub-table bitmaps with contracts/opcodes.yaml (ISS-448; build-free, in L1)"
-	@echo "  make check-pte-writeback   Check the Node PTW A/D write-back uses the same CPU data path as its read (ISS-420; build-free, in L1)"
 	@echo "  make check-tiny-hmon  Run the Tiny cfx_power + cfx3 hmon unit case on the gem5 FS profile (m19-gem5-003; needs build-gem5 + install-host; on-demand, not in L1-L3)"
 	@echo "  make build-bootrom   Assemble+link the SEE bootrom firmware and sample app (QEMU-047t; needs install-host)"
 	@echo "  make build-picolibc  Build picolibc for dadao-unknown-elf and install it into the target sysroot (INFRA-057t; needs install-host + fetch/apply-series)"
@@ -385,7 +383,6 @@ help:
 	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
 	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type timing (按需; m20-testcases-056)"
 	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
-	@echo "  make check-arch-self-test  Downstream arch parser self-check: run_arch.py --self-test (index/modes/expected.yaml + driver --selfcheck, no simulator; L1; ISS-530/m16-infra-002)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
 	@echo "  make test-m6          Run M6 E2E gate (lli value-level diff + Embench all benches -O0/-O2 + full lit MC suite; opt-in, INTEG-025t)"
 	@echo "  make check-patch-tree  Check component + submodule patch sets (docs/Process-01, 10 assertions)"
@@ -582,28 +579,12 @@ _locked-check-gem5-decode:
 	@$(PYTHON) sim/tools/gem5/check_decode.py --source $(GEM5_SRC) \
 	  --out $(GEM5_BUILD)/dadao-decode-test
 
-# check-wuming-cycles (m16-gem5-002): re-parse docs/core-wuming-cycle-model.md
-# (the only source of the class taxonomy and of every cycle figure) and verify
-# 264/264 coverage, class set == §2, parameterised rows carry their parameter,
-# each cycle text is verbatim in the doc line it cites, and both artifacts
-# (contracts/wuming-cycles.yaml + the generated gem5 C++ table
-# src/arch/dadao/wuming_cycles.{hh,cc}) are a byte-identical fresh parse.
-# Read-only and build-free, so it stays outside $(GATE_LOCKED_TARGETS).
-check-wuming-cycles:
-	@$(PYTHON) sim/tools/gem5/gen_wuming_cycles.py --check --source $(GEM5_SRC)
-
 # check-chipyard-decode (m20-chipyard-018, ISS-448): derive the WumingDecoder
 # sub-table bitmaps from contracts/opcodes.yaml and compare them with the RTL
-# patch mirror.  Build-free and read-only (like check-wuming-cycles), so it is
-# part of L1 but not of GATE_LOCKED_TARGETS.
+# patch mirror.  Build-free and read-only, so it is part of L1 but not of
+# GATE_LOCKED_TARGETS.
 check-chipyard-decode:
 	@$(PYTHON) tools/chipyard/check_decode_bitmap.py
-
-# check-pte-writeback (m20-chipyard-018, ISS-420): the PTW A/D write-back must
-# go through the CPU data port when a cache model is present, symmetric with
-# readPte; the physProxy fallback stays for cache-model=off.  Build-free.
-check-pte-writeback:
-	@$(PYTHON) sim/tools/gem5/check_pte_writeback.py --source $(GEM5_SRC)
 
 # check-tiny-hmon (m19-gem5-003): the Tiny cfx_power + cfx3 hmon unit case on
 # the gem5 FS profile.  It builds the 8 KiB BootROM and the SRAM-only app with
@@ -1337,7 +1318,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-arch-self-test check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-pte-writeback check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -2064,23 +2045,6 @@ ARCH_CARRIER_LOG = .work/log/arch/check-arch-smoke-carrier.log
 ARCH_CFX_PROBES = 044t 045t 049t integ039t integ040t integ042t integ044t integ046t integ047t integ048t integ049t integ050t integ051t integ007t
 ARCH_PTW_CARRIER = tests/arch/ptw/ptw_carrier_tlb.py
 
-# arch 下游解析器自检（L1；ISS-530 / m16-infra-002）：spec/契约的措辞改动曾两次
-# 打断 `tests/arch` 的解析器（`power_vast.py` 拿 `### 3.9` 当 §3.8 的边界、
-# `check_cfx15.py` 两处文案断言），根因是 spec 任务收尾没跑下游解析器自检。
-# 本目标 = `run_arch.py --self-test`：索引 / modes / 各 `expected.yaml` 结构 +
-# 每个 driver 的 `--selfcheck`，**不启动模拟器**（Process-07 §3 判据 1 ⇒ L1）。
-# 读安装根的工具链路径（未 `make install-host` ⇒ 红，同 `check-components`）；
-# fail-closed：`--self-test` rc≠0 即红，不吞退出码。
-ARCH_SELF_LOG = .work/log/arch/check-arch-self-test.log
-check-arch-self-test:
-	@test -f $(ARCH_DRIVER) || { echo "check-arch-self-test: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
-	@mkdir -p .work/log/arch
-	@$(PYTHON) $(ARCH_DRIVER) --self-test > $(ARCH_SELF_LOG) 2>&1; \
-	  rc=$$?; \
-	  if [ $$rc -ne 0 ]; then cat $(ARCH_SELF_LOG); echo "check-arch-self-test: FAIL (run_arch --self-test rc=$$rc)"; exit $$rc; fi; \
-	  tail -n 2 $(ARCH_SELF_LOG); \
-	  echo "check-arch-self-test: PASS (downstream arch parsers)"
-
 _locked-check-arch-smoke: install-host build-bootrom
 	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
 	@test -f $(ARCH_INDEX) || { echo "check-arch-smoke: ERROR: $(ARCH_INDEX) not found"; exit 1; }
@@ -2362,11 +2326,6 @@ _locked-check-inst-asm:
 	@mkdir -p .work/log/qemu
 	@test -x $(QEMU_BIN) || { echo "check-inst-asm: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -f $(TINY_BOOTROM) || { echo "check-inst-asm: ERROR: $(TINY_BOOTROM) not found — run 'make build-bootrom' first"; exit 1; }
-	@# m23-testcases-005: the K0/K1 hmon firmware (tests/ee-vast/hmon_k0_vast.S)
-	@# must keep cfx_blk's supv row open (`OPEN_SUPV_REGS cfx_blk`, CFXPERM
-	@# otherwise); the OPEN_SUPV_ALL=0 variant must not carry it.
-	@$(PYTHON) tools/testcases/arch/check_hmon_cfx_perm.py \
-	  || { echo "check-inst-asm: FAIL (hmon cfx_blk permission)"; exit 1; }
 	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-tiny/run_inst_tiny.py \
 	    --books-root tests/inst --platforms qemu --jobs $(TEST_JOBS) \
 	    > $(INST_ASM_LOG) 2>&1; \

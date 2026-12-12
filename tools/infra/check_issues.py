@@ -14,26 +14,13 @@ Fail-closed: if the file is missing, exit 1.
   - `status: closed` ⇒ `closed_in` **必填**，形如 `M13`（里程碑编号，供归档直接按里程碑取集）；
   - `status: open`   ⇒ `resolved_by` 与 `closed_in` 均应为 `null`（空串视为 null 等价）。
 
-Usage: python3 tools/infra/check_issues.py [--expect PATH] [--update]
-
-`--expect`（默认 `manifests/issues-counts.lock.toml`）是**计数基线**（ISS-left-010）：
-删掉一条 open 条目在形状/唯一性/分册规则上都看不出来，会让「这条 issue 还开着」
-静默消失。基线按册记 open/closed 与总数，任一项不符即 FAIL；关闭/迁移/新增条目时
-用 `--update` 重写基线（随改动一起提交）。
+Usage: python3 tools/infra/check_issues.py
 """
 
-import argparse
-import os
 import re
 import sys
-import tempfile
-import tomllib
-from pathlib import Path
 
 import issues_store
-
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_EXPECT = ROOT / "manifests" / "issues-counts.lock.toml"
 
 #: 分册前就存在的重复编号（用户 2026-11-25 裁定：存量条目不重编）。它们必须
 #: 逐条列在这里，**新增**重复一律失败；一旦某条不再重复（被人工去重）也必须
@@ -51,114 +38,7 @@ def _is_blank(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def counts_by_ledger(pairs) -> dict[str, dict[str, int]]:
-    """``{file name: {"open": n, "closed": n, "total": n}}`` from the ledgers."""
-    out: dict[str, dict[str, int]] = {}
-    for path, issue in pairs:
-        row = out.setdefault(path.name, {"open": 0, "closed": 0, "total": 0})
-        row["total"] += 1
-        status = issue.get("status")
-        if status in ("open", "closed"):
-            row[status] += 1
-    return out
-
-
-def load_expect(path: Path) -> dict[str, dict[str, int]]:
-    """Read the count baseline; unreadable/malformed => exit 1 (fail closed)."""
-    try:
-        with path.open("rb") as stream:
-            doc = tomllib.load(stream)
-    except FileNotFoundError:
-        print(f"check_issues: FAIL — 计数基线缺失: {path.relative_to(ROOT)} "
-              f"（用 --update 生成后随改动提交）", file=sys.stderr)
-        sys.exit(1)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        print(f"check_issues: FAIL — 计数基线无法解析 {path}: {exc}",
-              file=sys.stderr)
-        sys.exit(1)
-    ledgers = doc.get("ledger")
-    if not isinstance(ledgers, list) or not ledgers:
-        print(f"check_issues: FAIL — 计数基线缺少 [[ledger]] 段: {path}",
-              file=sys.stderr)
-        sys.exit(1)
-    expect: dict[str, dict[str, int]] = {}
-    for entry in ledgers:
-        name = entry.get("file")
-        try:
-            expect[str(name)] = {key: int(entry[key])
-                                 for key in ("open", "closed", "total")}
-        except (KeyError, TypeError, ValueError):
-            print(f"check_issues: FAIL — [[ledger]] 条目缺 open/closed/total: {entry}",
-                  file=sys.stderr)
-            sys.exit(1)
-    return expect
-
-
-def check_counts(actual: dict[str, dict[str, int]],
-                 expected: dict[str, dict[str, int]]) -> list[str]:
-    """Every ledger's open/closed/total must equal the baseline (deletion => red)."""
-    problems = []
-    for name in sorted(set(actual) | set(expected)):
-        want = expected.get(name)
-        have = actual.get(name)
-        if want is None:
-            problems.append(f"  COUNT: ledger {name} is not in the baseline "
-                            f"({have and have['total']} entries) — run --update")
-            continue
-        if have is None:
-            problems.append(f"  COUNT: ledger {name} is in the baseline but the "
-                            f"file is gone ({want})")
-            continue
-        for key in ("open", "closed", "total"):
-            if have[key] != want[key]:
-                problems.append(f"  COUNT: {name} {key} expected={want[key]} "
-                                f"actual={have[key]}")
-    return problems
-
-
-def write_expect(path: Path, actual: dict[str, dict[str, int]]) -> None:
-    lines = ["format = 1",
-             "# ISS-left-010 计数基线：条目增删/迁移必须同步本文件（--update 重写）。"]
-    for name in sorted(actual):
-        row = actual[name]
-        lines += ["", "[[ledger]]", f'file = "{name}"',
-                  f'open = {row["open"]}', f'closed = {row["closed"]}',
-                  f'total = {row["total"]}']
-    text = "\n".join(lines) + "\n"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # 原子替换（ISS-m20-058）：多会话并行的读方（本门控或别的会话）不得看见
-    # 截断态。`write_text` 先 TRUNC 再写，读到空/半截文件会误判「基线无法解析」
-    # 而红肿；临时文件与目标同目录，`os.replace` 在同一文件系统上原子生效。
-    try:
-        mode = path.stat().st_mode & 0o777
-    except FileNotFoundError:
-        mode = 0o644
-    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent),
-                                    prefix=path.name + ".", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(tmp_name, mode)   # 保持原文件权限（mkstemp 缺省 0600）
-        os.replace(tmp_name, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-
-
 def main():
-    parser = argparse.ArgumentParser(description="issue ledger shape + count gate")
-    parser.add_argument("--expect", default=str(DEFAULT_EXPECT),
-                        help="count baseline file (default: %(default)s)")
-    parser.add_argument("--update", action="store_true",
-                        help="rewrite the baseline from the current ledgers")
-    args = parser.parse_args()
-    expect_path = Path(args.expect)
-
     # Fail-closed: missing ledgers → exit 1.
     try:
         pairs = issues_store.load_all_with_file()
@@ -166,14 +46,6 @@ def main():
         print(f"check_issues: FAIL — {exc}", file=sys.stderr)
         sys.exit(1)
     issues = [issue for _, issue in pairs]
-
-    actual_counts = counts_by_ledger(pairs)
-    if args.update:
-        write_expect(expect_path, actual_counts)
-        print(f"check_issues: baseline updated ({len(actual_counts)} ledgers) -> "
-              f"{expect_path}")
-        sys.exit(0)
-    expected_counts = load_expect(expect_path)
 
     # 分册规则（用户 2026-11-25）：ID 全局唯一、两种格式并存、
     # 且 m16–m19 文件里的条目里程碑必须与文件一致（left 收一切无归属项）。
@@ -283,8 +155,6 @@ def main():
                   f"(registered {count}×, now {seen_legacy.get(legacy, 1)}×) — "
                   f"去重后请从 KNOWN_LEGACY_DUPLICATES 删除该行", file=sys.stderr)
 
-    count_problems = check_counts(actual_counts, expected_counts)
-
     if n_id_dup or n_id_shape or n_ledger_mismatch:
         print(
             f"check_issues: FAIL — 分册规则: id 重复 {n_id_dup} / "
@@ -304,16 +174,6 @@ def main():
             f"{n_open_ms} open 非空)",
             file=sys.stderr,
         )
-        sys.exit(1)
-
-    if count_problems:
-        # A deleted/moved entry shows up only here (ISS-left-010): its shape and
-        # uniqueness are fine, the count is not.
-        for problem in count_problems:
-            print(problem, file=sys.stderr)
-        print(f"check_issues: FAIL — 计数基线不符 {len(count_problems)} 项"
-              f"（{expect_path.name}；条目增删后运行 --update 并随改动提交）",
-              file=sys.stderr)
         sys.exit(1)
 
     if seen_legacy:

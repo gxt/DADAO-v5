@@ -30,13 +30,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m24-infra-007 | 2026-12-12 18:53 | 2–3 h | 删 5 组过拟合门控（issues 计数锁/hmon/se 20 行/pte/wuming/arch self-test），保留 manifests-guard |
 | m24-testcases-007 | 2026-12-12 16:11 | 4–6 h | tests/ 801 处任务号清理 + 注释瘦身（重生成签名数据） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m24-infra-007 | 2026-12-12 19:22 | 删 5 组过拟合门控（issues 计数锁/hmon/se 20 行/pte/wuming/arch），保留 manifests-guard |
 | m24-infra-003 | 2026-12-12 18:52 | docs/fpga/contracts/manifests/idl/spec 任务号 572→0 + 文档瘦身 |
 | m24-infra-002 | 2026-12-12 18:43 | tools/ 任务号全清（1386→0/全仓 5932）+ 注释瘦身；修复机械删号损坏 |
 | m24-infra-006 | 2026-12-12 18:05 | 删 k5/k6 的 §4a 文档锚与 retirement 表；审计 A/B/C，C 类 8 项待裁 |

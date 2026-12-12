@@ -12,8 +12,8 @@
 #           (contracts/cfx-aliases.txt == spec projection).
 #   qemu  — check-inst-asm (inst .S, single-platform QEMU via llvm-mc+qemu) and
 #           check-idl (IDL+QEMU, reads $(QEMU_BIN)).
-#   gem5  — the three on-demand gem5 gates (decode 264-line assert, wuming
-#           cycle table, Tiny FS hmon).
+#   gem5  — the two on-demand gem5 gates (decode 264-line assert, Tiny FS
+#           hmon).
 #   chipyard — no standalone per-platform target.  The four-way IDL gem5/
 #           chipyard legs are an hour-long nightly whole (`check-idl-full`), so
 #           they are NOT mapped data; run them on demand:
@@ -41,7 +41,7 @@ prereqs = ["build-bootrom"]
 [component.gem5]
 source_component = "gem5"
 build_var = "GEM5_BUILD"
-gates = ["check-gem5-decode", "check-wuming-cycles", "check-tiny-hmon"]
+gates = ["check-gem5-decode", "check-tiny-hmon"]
 prereqs = []
 
 [component.chipyard]

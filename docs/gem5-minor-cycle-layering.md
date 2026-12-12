@@ -2,7 +2,7 @@
 
 > **定位**：把 `docs/core-wuming-cycle-model.md` 的 263 id 周期表按「**核型号 × 指令族**」分层，写明 gem5 各 CPU 型号**用哪一份表值**。本册是实现口径，不是 ISA 规范。
 > **数值真源**：所有拍数仍只来自 `docs/core-wuming-cycle-model.md`； **不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
-> **门控**：`make check-wuming-cycles` 现场解析本册与周期模型 §2/§3，生成下方「机器生成」块并逐字比对；改本册必须重跑 `sim/tools/gem5/gen_wuming_cycles.py`。
+> **生成器**：`sim/tools/gem5/gen_wuming_cycles.py` 现场解析本册与周期模型 §2/§3，生成下方「机器生成」块；改本册必须重跑生成器。
 > **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）、（开关 + C/D 清零钩子）。
 
 ## 1. 分层口径（核型号 × 指令族）
@@ -104,4 +104,4 @@
 
 - **谁改**：周期模型 §2/§3 或分层策略变化时，改 `sim/tools/gem5/gen_wuming_cycles.py` 与本节，重跑生成器同步下方块。
 - **怎么改**：只改「分层策略 / 清零类」与生成块；**不得**在本册新增拍数（拍数归周期模型）。任何拍数变化必须回周期模型 §5 登记。
-- **门控**：`make check-wuming-cycles` 校验本册生成块 + `minor-memory-zero` 断言；`wuqing` 层无表值，任何借用即违约。
+- **生成器**：`sim/tools/gem5/gen_wuming_cycles.py --check` 校验本册生成块 + `minor-memory-zero` 断言；`wuqing` 层无表值，任何借用即违约。

@@ -25,7 +25,7 @@ QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目
 make build-qemu          # QEMU 构建（树外）
 make build-gem5          # gem5 SCons 构建
 make check-gem5-decode   # 解码表 + 断言
-make check-wuming-cycles # 周期表活解析
+python3 sim/tools/gem5/gen_wuming_cycles.py --check # 周期表活解析
 make check-tiny-hmon     # Tiny hmon 单元用例（按需）
 make check-inst-asm      # .S 载体（单平台 QEMU）
 make check-patch-tree    # 补丁树门控

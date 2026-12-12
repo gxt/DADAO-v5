@@ -18,7 +18,6 @@
 | `min_rom_probe_integ051t.py` | 统一异步中断仲裁探针（ADR-0064：所有源投递 `cfx_hart` 的 `cg15 rc15` supv 单向量；源身份 = 源 cfxha（15/32）；`cg15 rc4` 捕获位图 / `rc4` 待投位图 HW/RO；来源 mask = 当前运行模式 monitor 的 `cg15 rc3`；同界多源一帧、`excp_async_num` 每帧 +1；每次进入整体覆盖、无「帧活动期」/`frame_valid`/软件清帧；TIMER `IMASK` 只延后、源 ack 落位；`escape imms18=2` ⇒ 当前 cfx `CFXESC`（不是异步返回）、`3`/SBZ ⇒ `ILLI`；`--doc` 契约条目 + 补丁树结构（无 `async_enable`/无聚合位图/单一 async 入口）；`--qemu/--only/--list`） |
 | `min_rom_probe_integ007t.py` | Tiny hmon「最小保存-跳转」算法契约：构建 64 KiB 固定 BootROM + SRAM-only 应用，QEMU `kaiwu-tiny` 上验证框架写 A/B 即跳 A/B、五类异常现场三值、rd63 保存/恢复、power 默认返回地址（CFXTRAP 闭环）；`--qemu/--toolchain-bin/--work-dir/--timeout` |
 | `build_step5_bootrom.py` | step5 64 KiB BootROM 构建器（flat power/hmon/smon 段、8 字节对齐、`--defsym` 段常量、trap magic 回填、layout sidecar、`--self-test`） |
-| `check_hmon_cfx_perm.py` | K0/K1 hmon 的 `cfx_blk` supv 权限永久门控（`make check-inst-asm` 内执行）：源内 `OPEN_SUPV_REGS cfx_blk` 唯一且在块内 cfx_time→cfx_power 之间；默认固件 hmon 段反汇编含宏展开的 cfx_blk 引用、`OPEN_SUPV_ALL=0` 负例 0 处（删行即红） |
 
 - 用例**资产**（`.s` 向量 + `expected.yaml`）在 `tests/arch/<cfx>/`；本目录只放驱动，
   不放用例数据。
