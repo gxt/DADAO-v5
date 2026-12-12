@@ -29,12 +29,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m24-infra-009 | 2026-12-12 21:52 | 4–6 h | .manifests.toml schema v2（component/reference/gate/subtree）+ 统一 loader |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m24-infra-009 | 2026-12-12 22:24 | .manifests.toml schema v2（component/reference/gate/subtree）+ 统一 loader |
 | m24-infra-008 | 2026-12-12 22:22 | 删 containers/ 与 docker-image/docker-shell/DOCKER_TAG（用户裁定） |
 | m24-gem5-001 | 2026-12-12 20:59 | sim/gem5+tools 任务号 461→0 + 注释瘦身（58 补丁重导出） |
 | m24-testcases-007 | 2026-12-12 20:40 | tests/ 任务号 1973→0 + 注释瘦身；签名数据重生成 |
