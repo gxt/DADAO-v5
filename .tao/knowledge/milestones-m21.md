@@ -25,12 +25,12 @@
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
 | m21-chipyard-042 | 6–10 h | `WuqingRas.entries` 写口分层（63×48 动态索引） |
 | m21-testcases-016 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
-| m21-chipyard-037 | 4–8 h | wuqing WB 入队先做扇出/放置 A/B（借 wuming 010 负结论），再决定结构 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-chipyard-037 | 2026-12-12 22:52 | 4–8 h | wuqing WB 入队 A/B（044 后新 worst `wbq→pushEntry` 13.149） |
 
 ## 已验证
 
