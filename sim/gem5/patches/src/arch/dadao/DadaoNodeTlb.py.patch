@@ -1,15 +1,19 @@
 diff --git a/src/arch/dadao/DadaoNodeTlb.py b/src/arch/dadao/DadaoNodeTlb.py
 new file mode 100644
-index 0000000..aef3a50
+index 0000000..e32c251
 --- /dev/null
 +++ b/src/arch/dadao/DadaoNodeTlb.py
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,42 @@
 +from m5.objects.BaseTLB import BaseTLB
 +from m5.params import *
 +
 +
 +class DadaoNodeTlb(BaseTLB):
-+    """Node guest TLB + two-level page-table walker (spec/DADAO-12)."""
++    """Node guest TLB + two-level page-table walker (spec/DADAO-12).
++
++    2 groups x 8 ways for normal pages and a 4-entry fully-associative
++    superpage array; both replace by tree PLRU with an invalid entry first.
++    """
 +
 +    type = "DadaoNodeTlb"
 +    cxx_class = "gem5::DadaoISA::NodeTLB"

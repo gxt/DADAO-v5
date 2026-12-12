@@ -42,13 +42,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-gem5-001 | 2026-12-12 22:38 | 4–8 h | DadaoNodeTlb 替换改 PLRU：普通页 PLRU/超页 PseudoLRU、无效优先，与 Rocket/RTL 同构 |
 | m22-chipyard-007 | 2026-12-12 22:05 | 16–24 h | GewuPtw 拆分：TLB/walker/维护引擎进 gewu、wuming 接入、arch-ptw 回归 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-001 | 2026-12-12 23:50 | DadaoNodeTlb 改树形 PLRU（8 路/4 超页、无效优先）；淘汰页探针 4/2，cfx4 22/22 签到一致 |
 | m22-chipyard-014 | 2026-12-12 22:35 | 规格按裁定更新：取指 0 项、cs 两情形、rd/rf 2R1W、stall；PTE 缓存按机型 |
 | m22-chipyard-006 | 2026-12-12 21:35 | Gewu 机器状态 + wuming 重整规格：取指 0/1/2/8-beat 拍数、rd 3R2W、MemUnit MCP、搬运清单、ADR 草案 |
 | m22-chipyard-013 | 2026-12-12 20:58 | chipyard 配置拆分：Wuming 配置类独立成 WumingConfigs.scala，Tiny/Vast 生成物 md5 逐项一致 |

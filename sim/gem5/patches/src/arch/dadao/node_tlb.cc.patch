@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..2381f8e
+index 0000000..4db0dfe
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,606 @@
+@@ -0,0 +1,654 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -48,7 +48,7 @@ index 0000000..2381f8e
 +    // the NodeTlb* geometry constants, never hand-written counts).
 +    const bool dataSide = (p.entry_type == TypeTLB::data);
 +    inform("DADAO Node TLB (%s): groups=%u ways=%u super_entries=%u "
-+           "set_index=VA[%u] replacement=LRU dirty_bit=%u\n",
++           "set_index=VA[%u] replacement=PLRU dirty_bit=%u\n",
 +           dataSide ? "D" : "I", NodeTlbSets, NodeTlbWays,
 +           NodeTlbSuperEntries, NodeTlbSetShift, dataSide ? 1 : 0);
 +}
@@ -229,46 +229,93 @@ index 0000000..2381f8e
 +    return (va >> NodeTlbSetShift) & (NodeTlbSets - 1);
 +}
 +
-+/** Promote `way` to MRU in an N-way LRU age column (0 = MRU, N-1 = victim). */
-+template <unsigned N>
-+void
-+lruTouch(uint8_t (&age)[N], unsigned way)
++/** Bits of a way index in an `nways`-leaf tree (Rocket `log2Ceil`). */
++constexpr unsigned
++treeLevels(unsigned nways)
 +{
-+    const uint8_t old = age[way];
-+    for (unsigned i = 0; i < N; ++i) {
-+        if (i != way && age[i] < old)
-+            ++age[i];
-+    }
-+    age[way] = 0;
++    return (nways <= 1) ? 0 : 1 + treeLevels(nways / 2);
 +}
 +
-+/** Replacement choice: an invalid entry if the table still has one, else the
-+ *  LRU way. */
++/** Replace way of one tree-PLRU state (Rocket `PseudoLRU.get_replace_way`):
++ *  the node of a `nways`-leaf sub-tree sits at bit `nways - 2` and marks its
++ *  older half; descend into that half until a leaf is reached. */
++unsigned
++plruSubtreeWay(uint8_t state, unsigned nways)
++{
++    if (nways <= 2)
++        return state & 1;
++    const unsigned half = nways / 2;
++    const uint8_t subMask = (1u << (half - 1)) - 1;
++    const bool leftOlder = (state >> (nways - 2)) & 1;
++    const uint8_t leftState = (state >> (half - 1)) & subMask;
++    const uint8_t rightState = state & subMask;
++    const unsigned sub = leftOlder ? plruSubtreeWay(leftState, half)
++                                   : plruSubtreeWay(rightState, half);
++    return (unsigned(leftOlder) << (treeLevels(nways) - 1)) | sub;
++}
++
++/** Update one tree-PLRU state for an access (Rocket
++ *  `PseudoLRU.get_next_state`): every node on the touched way's path points
++ *  at the half the access did not touch, so that half holds the victim. */
++uint8_t
++plruSubtreeTouch(uint8_t state, unsigned way, unsigned nways)
++{
++    if (nways <= 2)
++        return (way & 1) ? 0 : 1;
++    const unsigned half = nways / 2;
++    const uint8_t subMask = (1u << (half - 1)) - 1;
++    const bool leftOlder = !((way >> (treeLevels(nways) - 1)) & 1);
++    const uint8_t leftState = (state >> (half - 1)) & subMask;
++    const uint8_t rightState = state & subMask;
++    uint8_t newLeft = leftState;
++    uint8_t newRight = rightState;
++    if (leftOlder)
++        newRight = plruSubtreeTouch(rightState, way & subMask, half);
++    else
++        newLeft = plruSubtreeTouch(leftState, way & subMask, half);
++    return ((unsigned(leftOlder) << (nways - 2)) |
++            (newLeft << (half - 1)) | newRight);
++}
++
++/** Replace way of an N-way tree-PLRU state. */
++template <unsigned N>
++unsigned
++plruWay(uint8_t state)
++{
++    return plruSubtreeWay(state, N);
++}
++
++/** Touch one way of an N-way tree-PLRU state. */
++template <unsigned N>
++void
++plruTouch(uint8_t &state, unsigned way)
++{
++    state = plruSubtreeTouch(state, way, N);
++}
++
++/** Replacement choice (Rocket `replacementEntry`): an invalid entry if the
++ *  table still has one, else the PLRU way. */
 +template <class Entry, unsigned N>
 +unsigned
-+lruVictim(Entry (&entries)[N], const uint8_t (&age)[N])
++plruVictim(Entry (&entries)[N], uint8_t state)
 +{
 +    for (unsigned i = 0; i < N; ++i) {
 +        if (!entries[i].valid)
 +            return i;
 +    }
-+    unsigned victim = 0;
-+    for (unsigned i = 1; i < N; ++i) {
-+        if (age[i] > age[victim])
-+            victim = i;
-+    }
-+    return victim;
++    return plruWay<N>(state);
 +}
 +
 +/** Guest TLB lookup (TLB-05/TLB-06): the group x way array of the matching
-+ *  set first, then the fully-associative superpage array.  A hit is promoted
-+ *  to MRU and returned; a miss returns nullptr and the caller walks. */
++ *  set first, then the fully-associative superpage array.  A hit touches the
++ *  PLRU tree of its array and is returned; a miss returns nullptr and the
++ *  caller walks. */
 +template <class Entry>
 +Entry *
 +tlbProbe(Entry (&sets)[NodeTlbSets][NodeTlbWays],
-+         uint8_t (&setLru)[NodeTlbSets][NodeTlbWays],
++         uint8_t (&setPlru)[NodeTlbSets],
 +         Entry (&super)[NodeTlbSuperEntries],
-+         uint8_t (&superLru)[NodeTlbSuperEntries], uint64_t va, uint16_t asid)
++         uint8_t &superPlru, uint64_t va, uint16_t asid)
 +{
 +    const unsigned set = tlbSetOf(va);
 +    auto matches = [va, asid](const Entry &e) {
@@ -281,13 +328,13 @@ index 0000000..2381f8e
 +    };
 +    for (unsigned way = 0; way < NodeTlbWays; ++way) {
 +        if (matches(sets[set][way])) {
-+            lruTouch<NodeTlbWays>(setLru[set], way);
++            plruTouch<NodeTlbWays>(setPlru[set], way);
 +            return &sets[set][way];
 +        }
 +    }
 +    for (unsigned way = 0; way < NodeTlbSuperEntries; ++way) {
 +        if (matches(super[way])) {
-+            lruTouch<NodeTlbSuperEntries>(superLru, way);
++            plruTouch<NodeTlbSuperEntries>(superPlru, way);
 +            return &super[way];
 +        }
 +    }
@@ -332,15 +379,16 @@ index 0000000..2381f8e
 +}
 +
 +/** Fill after a successful walk (TLB-08/TLB-11/TLB-12/TLB-13): choose the
-+ *  victim (invalid-first, else LRU), write back its dirty A/D, then install.
-+ *  A write-back failure keeps the victim untouched and reports PTWFAULT with
-+ *  `cfx_ptw cg8 rc4` bit15 (PTWACCERR) and the PTE physical address. */
++ *  victim (invalid-first, else the PLRU way), write back its dirty A/D, then
++ *  install.  A write-back failure keeps the victim untouched and reports
++ *  PTWFAULT with `cfx_ptw cg8 rc4` bit15 (PTWACCERR) and the PTE physical
++ *  address. */
 +template <class Entry>
 +Fault
 +tlbInstall(NodeState &s, Entry (&sets)[NodeTlbSets][NodeTlbWays],
-+           uint8_t (&setLru)[NodeTlbSets][NodeTlbWays],
++           uint8_t (&setPlru)[NodeTlbSets],
 +           Entry (&super)[NodeTlbSuperEntries],
-+           uint8_t (&superLru)[NodeTlbSuperEntries], bool superpage,
++           uint8_t &superPlru, bool superpage,
 +           uint64_t va, uint64_t pte, Addr leafPa, bool write,
 +           const RequestPtr &req, Addr faultPc, Addr ramBase, Addr ramSize)
 +{
@@ -348,10 +396,10 @@ index 0000000..2381f8e
 +    unsigned way;
 +    Entry *victim;
 +    if (superpage) {
-+        way = lruVictim(super, superLru);
++        way = plruVictim(super, superPlru);
 +        victim = &super[way];
 +    } else {
-+        way = lruVictim(sets[set], setLru[set]);
++        way = plruVictim(sets[set], setPlru[set]);
 +        victim = &sets[set][way];
 +    }
 +
@@ -390,9 +438,9 @@ index 0000000..2381f8e
 +    nodeTlbTouch(e, write);
 +
 +    if (superpage)
-+        lruTouch<NodeTlbSuperEntries>(superLru, way);
++        plruTouch<NodeTlbSuperEntries>(superPlru, way);
 +    else
-+        lruTouch<NodeTlbWays>(setLru[set], way);
++        plruTouch<NodeTlbWays>(setPlru[set], way);
 +
 +    const uint64_t mask = (1ULL << e.sizeLog2) - 1;
 +    req->setPaddr(e.pa | (va & mask));
@@ -451,15 +499,15 @@ index 0000000..2381f8e
 +        // re-reads the PTE.
 +        const uint16_t asid = static_cast<uint16_t>(s.tlbAsid);
 +        if (fetch) {
-+            NodeTlbEntry *e = tlbProbe(s.itlb, s.itlbLru, s.itlbSp,
-+                                       s.itlbSpLru, va, asid);
++            NodeTlbEntry *e = tlbProbe(s.itlb, s.itlbPlru, s.itlbSp,
++                                       s.itlbSpPlru, va, asid);
 +            if (e != nullptr) {
 +                stats.hits++;
 +                return tlbHit(*e, va, fetch, write, s, req, faultPc);
 +            }
 +        } else {
-+            NodeTlbDataEntry *e = tlbProbe(s.dtlb, s.dtlbLru, s.dtlbSp,
-+                                           s.dtlbSpLru, va, asid);
++            NodeTlbDataEntry *e = tlbProbe(s.dtlb, s.dtlbPlru, s.dtlbSp,
++                                           s.dtlbSpPlru, va, asid);
 +            if (e != nullptr) {
 +                stats.hits++;
 +                return tlbHit(*e, va, fetch, write, s, req, faultPc);
@@ -531,14 +579,14 @@ index 0000000..2381f8e
 +                PtwNrPerm, va, faultPc);
 +        }
 +
-+        // Fill the table of the side that missed: invalid-first/LRU victim,
++        // Fill the table of the side that missed: invalid-first/PLRU victim,
 +        // dirty write-back before replacement (ADR-0041 D4/D8).
 +        if (fetch) {
-+            return tlbInstall(s, s.itlb, s.itlbLru, s.itlbSp, s.itlbSpLru,
++            return tlbInstall(s, s.itlb, s.itlbPlru, s.itlbSp, s.itlbSpPlru,
 +                              superpage, va, pte, leafPa, write, req, faultPc,
 +                              ramBase, ramSize);
 +        }
-+        return tlbInstall(s, s.dtlb, s.dtlbLru, s.dtlbSp, s.dtlbSpLru,
++        return tlbInstall(s, s.dtlb, s.dtlbPlru, s.dtlbSp, s.dtlbSpPlru,
 +                          superpage, va, pte, leafPa, write, req, faultPc,
 +                          ramBase, ramSize);
 +    }

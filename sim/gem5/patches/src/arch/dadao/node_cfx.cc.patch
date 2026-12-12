@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..6d60dc3
+index 0000000..1f1a4a8
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
 @@ -0,0 +1,2488 @@
@@ -392,16 +392,16 @@ index 0000000..6d60dc3
 +        for (unsigned way = 0; way < NodeTlbWays; ++way) {
 +            s.itlb[set][way] = NodeTlbEntry();
 +            s.dtlb[set][way] = NodeTlbDataEntry();
-+            s.itlbLru[set][way] = way;
-+            s.dtlbLru[set][way] = way;
 +        }
++        s.itlbPlru[set] = 0;
++        s.dtlbPlru[set] = 0;
 +    }
 +    for (unsigned way = 0; way < NodeTlbSuperEntries; ++way) {
 +        s.itlbSp[way] = NodeTlbEntry();
 +        s.dtlbSp[way] = NodeTlbDataEntry();
-+        s.itlbSpLru[way] = way;
-+        s.dtlbSpLru[way] = way;
 +    }
++    s.itlbSpPlru = 0;
++    s.dtlbSpPlru = 0;
 +
 +    s.dma = NodeDmaState();
 +    // cfx_pmem cg16 source interface: mask resets all ones, pending 0

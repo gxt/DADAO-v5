@@ -528,7 +528,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 
 - **构成**：`DadaoNodeAtomicSimpleCPU`（`DadaoAtomicSimpleCPU` 的 Python
   子类，`mmu = DadaoNodeMMU()`）、`DadaoNodeTlb`（guest TLB + 两级页表步进 +
-  地址路由 + A/D 回写 + `cfx_ptw` 异常投递）、`DadaoNodeMMU`（`itb`/`dtb`）、
+  地址路由 + A/D 回写 + `cfx_ptw` 异常投递；替换为树形 PLRU：普通页每组建
+  一棵 8 路树、超页 4 项一棵 4 路树，无效项优先）、`DadaoNodeMMU`（`itb`/`dtb`）、
   `node_cfx.{hh,cc}`（cfx 寄存器文件、运行模式、`trap`/`escape` 帧、
   权限/委派、cfx_pmem DMA、cfx_time/cfx_hart 与异步仲裁）、
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
@@ -737,6 +738,10 @@ python3 sim/tools/gem5/check_b7.py --source .work/source/gem5   # B7 执行断�
 python3 sim/tools/gem5/check_node_escape_intr.py --platforms gem5,qemu --selfcheck
                                              # 同步异常帧 escape 不改写 monitor cg15 rc3
                                              # （待迁移；当前探针仍写 reserved 的 cg8 rc1，KNOWN-RED）
+python3 sim/tools/gem5/check_node_tlb_plru.py --gem5 <gem5.opt> --gem5-config <fs.py> \
+                                             --source <gem5 源树>
+                                             # TLB 替换策略：同组 9 页/5 超页的淘汰页
+                                             # 按 tree-PLRU 预测（走查次数差分）
 make check-patch-tree
 ```
 

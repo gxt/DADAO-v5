@@ -536,6 +536,12 @@
   - 摘要：**验证**：重建 `gem5.opt` rc=0；重建的 M11 `GEM5-025t` fork/exec/wait4 等价探针（原 59/59 探针未入库，按同一面重建 59 条命名断言）在宿主 x86-64 oracle、`qemu-dadao`、gem5 SE 三侧 **59/59 且 stdout 逐字节相同**；libc-test static `functional/vfork`（含 `/bin/sh -c` 子例）、`popen`、`spawn`、`fcntl`、`regression/daemon-failure` 在 gem5 SE atomic 全 pass，`functional/vfork` 在 **FS Minor** 也 pass（修前 85 s OOM）；新探针 `execmem`（父进程触达 32 MiB 堆后 8 轮 fork+exec `/bin/sh`）默认 256 MiB 下 pass、峰值 64.9 MiB（修前第 5 轮 OOM）；注入①去掉 `doExecve` 的归还 ⇒ `execmem` OOM；注入②去掉 clone 标记 ⇒ Minor 下 forkprobe 红；均 `cp`+md5 还原重建后回绿。`check-patch-tree --source-state`（私有树）OK、全量 534 patches OK、`check-gem5-decode` rc=0、`check_syscall_abi` 私有树/门控各 86/86。M21 基线：FS 275 Minor、libc 337 atomic 见任务书。已知边界：SE 未建模跨 fork 的 `MAP_SHARED` 页（探针改用每进程计数）。
   - 执行者：engineer
 
+## M22
+
+- **2026-12-12 `m22-gem5-001`**
+  - 摘要：**`DadaoNodeTlb` 替换策略由 age 列真 LRU 改为树形 PLRU**（与 Rocket `SetAssocLRU("plru")`/`PseudoLRU` 同构，替换仍无效项优先 = `replacementEntry` 口径）：普通页 2 组 × 8 路每组建一棵 7 位树（ways−1 个节点位，节点位标记较旧半区），超页 4 项全相联一棵 3 位树；age 列（`itlbLru`/`dtlbLru`）与 `replacement=LRU` 启动横幅删除，几何/匹配键/权限/A-D/异常语义不变。新增 `sim/tools/gem5/check_node_tlb_plru.py`：Vast FS guest 在同一 TLB 组填充 9 个普通页（另集成 5 个超页），按 `*.dtb.misses` 逐候选差分判定被淘汰页，判据 = 同文件内 Rocket `PseudoLRU` 转写（独立 oracle，几何从源码现场读）。验收：探针 30/30，淘汰页普通页 4 / 超页 2（LRU 为 0/0）；改前 LRU 产物注入 ⇒ 2 项红、`cp`+md5 还原后回绿；`run_arch --cfx 4 --platforms gem5` 22/22（逐槽签名与改前产物相同）、Tiny hmon 304 checks PASS；`check-patch-tree`（私有源根）120 patches / 0 problem，`--source-state` OK。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

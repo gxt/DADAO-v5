@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..6ebf431
+index 0000000..dadf644
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,614 @@
+@@ -0,0 +1,620 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
@@ -139,8 +139,10 @@ index 0000000..6ebf431
 + *  Kaiwu-Vast RTL): normal pages use NodeTlbSets groups x NodeTlbWays ways
 + *  with the set index taken from VA[16] (the 64 KiB page-number LSB);
 + *  superpages use NodeTlbSuperEntries fully-associative entries.  Both
-+ *  arrays replace by LRU; there are no special entries.  Every entry count
-+ *  in the model is derived from these constants. */
++ *  arrays replace by tree PLRU, an invalid entry first (Rocket
++ *  `SetAssocLRU("plru")` / `PseudoLRU` + `replacementEntry`); there are no
++ *  special entries.  Every entry count in the model is derived from these
++ *  constants. */
 +constexpr unsigned NodeTlbSets = 2;
 +constexpr unsigned NodeTlbWays = 8;
 +constexpr unsigned NodeTlbSuperEntries = 4;
@@ -148,6 +150,9 @@ index 0000000..6ebf431
 +static_assert((NodeTlbSets & (NodeTlbSets - 1)) == 0,
 +              "the set index masks VA[16], so the group count must be a "
 +              "power of two");
++static_assert((NodeTlbWays & (NodeTlbWays - 1)) == 0 &&
++              (NodeTlbSuperEntries & (NodeTlbSuperEntries - 1)) == 0,
++              "the tree PLRU state assumes power-of-two way counts");
 +
 +/** One cfx mode row (cg0-cg3, spec/DADAO-12; DADAO-13 for cg3).
 + *  rc4 (the pre-`ADR-0061` `cfx_intr_mask`) is **not defined** any more:
@@ -427,16 +432,17 @@ index 0000000..6ebf431
 +
 +    /** First-level TLB, split by side (user ruling 2026-11-19).  Normal pages
 +     *  live in the group x way arrays (set = VA[16]); superpages live in the
-+     *  fully-associative arrays.  `*Lru` holds the age of each entry: 0 is
-+     *  the MRU end and ways - 1 the victim. */
++     *  fully-associative arrays.  `*Plru` is one tree-PLRU state per set,
++     *  `ways - 1` node bits: a node bit marks the older half of its sub-tree
++     *  (the tree Rocket's `PseudoLRU` keeps). */
 +    NodeTlbEntry itlb[NodeTlbSets][NodeTlbWays];
 +    NodeTlbEntry itlbSp[NodeTlbSuperEntries];
-+    uint8_t itlbLru[NodeTlbSets][NodeTlbWays] = {};
-+    uint8_t itlbSpLru[NodeTlbSuperEntries] = {};
++    uint8_t itlbPlru[NodeTlbSets] = {};
++    uint8_t itlbSpPlru = 0;
 +    NodeTlbDataEntry dtlb[NodeTlbSets][NodeTlbWays];
 +    NodeTlbDataEntry dtlbSp[NodeTlbSuperEntries];
-+    uint8_t dtlbLru[NodeTlbSets][NodeTlbWays] = {};
-+    uint8_t dtlbSpLru[NodeTlbSuperEntries] = {};
++    uint8_t dtlbPlru[NodeTlbSets] = {};
++    uint8_t dtlbSpPlru = 0;
 +
 +    NodeDmaState dma;
 +
