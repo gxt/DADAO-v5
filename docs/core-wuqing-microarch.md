@@ -86,8 +86,9 @@
   2. **立即数拼装**：6 位分片重组 + 左移 2（`SimRISC-00 §3.1`、`SimRISC-06`）——`imms12`=`hc‖hd`、`imms18/immu18`=`hb‖hc‖hd`、`imms24`=`ha‖hb‖hc‖hd`、`immu6`=`hd`、`immu16`=`hb[3:0]‖hc‖hd`（`rwii` 的 4+6+6 分片）。
   3. **寄存器读**：四组各按端口预算（`rd`/`rb`/`rf` 2 读、`ra` 1 读，`m19-chipyard-013`）；`rd0` 读 0、`rb0` 读 **`id_ip`**（不是现场 `ip`）、`rf0` 读 FCSR（`spec/SimRISC-00 §2.3.1`）、`ra0` 读出合成值（`RACNT‖MRPTR`，`spec/SimRISC-00 §2.4`）。
   4. **冒险**：查 `sb_busy[grp][idx]`（scoreboard）；命中且不可前推 ⇒ `id_stall`；WB 写口与 ID 读口同拍 ⇒ 走 **写回前推**（§5.1）。
+  5. **ILLI 合法性**：`WuqingLaw.ill(ctrl, imm, fpInfo)` 一次算完全部 `dst_rd0`/`dst_rb0`/`dst_rf0`、块范围/重叠、移位/`rev`/`fence`/`swym`/cfx 保留/`escape`/块复制/FP 形式项——只吃控制包、FP 形式译码与立即数（寄存器**索引**，不吃操作数）⇒ 随 `id2ex` 寄存为 `law_ill`。
 - **入口寄存器**：`ib_head_*`。
-- **出口寄存器** `id2ex_*`：`ip`、`ctrl`、`srcA`、`srcB`、`srcC`（第三源，仅 `cs.*`/FMA，经第二拍读）、`imm`、`dst[2]`（双目的）、`dst_grp`、`wb_cnt`、`exc_pre`（ILLI / MALIGN / RASOF / RASUF 的判定前提）。
+- **出口寄存器** `id2ex_*`：`ip`、`ctrl`、`srcA`、`srcB`、`srcC`（第三源，仅 `cs.*`/FMA，经第二拍读）、`imm`、`dst[2]`（双目的）、`dst_grp`、`wb_cnt`、`exc_pre`（取指侧例外候选）、`law_ill`（ILLI 合法性）、`fp_info`（FP 形式译码）。
 - **控制信号**：`id_stall`（scoreboard / 端口超预算 / 多写回冲突）、`flush_all`、`bp_sel`（初版恒 0，预测器接入后由此选 `npc`）。
 - **DADAO 要点**：`rb0` 作为**当前指令**地址必须随流水线携带（`id_ip`），不得读现场 `ip`——否则 `rb0` 基址指令（`aip.si`、`st.o [rb0, …]`）会取到下一条指令地址（wuming 在 `m16-gem5-018` 已踩此坑）。
 
@@ -100,7 +101,8 @@
   4. **条件判定**：8 种条件按数据值判（无标志寄存器，`spec/SimRISC-00 §3.2`）。
   5. **RAS 压/弹判定**：`call`/`ret` 的 C1–C3b / D1–D4b（`spec/SimRISC-00 §2.4.1–2.4.2`），判定通过后才允许写；`MRPTR≠0` 的 MemRAS 条目读取走 MEM。
   6. **发射到多周期单元**：`mul`/`div`/`fp`/`fpSlow`（§5.3）；`cs.*`（3 个 rd 源）与 FMA（3 个 rf 源）超 2R 预算 ⇒ 第三源在 ID 第二拍读（§5.1）。
-- **入口寄存器**：`id2ex_*`。
+  7. **例外**：ILLI 已在 ID 判定（`in.lawIll`）；EX 只做 **MALIGN**（唯一需要操作数地址的例外检查）与优先级 mux（`UNDI > ILLI > RASOF/RASUF > MALIGN > CFXREG/CFXPERM`）；FP 形式译码同样随 `id2ex.fpInfo` 传入。
+- **入口寄存器**：`id2ex_*`（含 `law_ill`、`fp_info`）。
 - **出口寄存器** `ex2mem_*`：`ip`、`res`、`dst[]`、`dst_grp`、`wb_cnt`、`mem_req{en,we,size,addr[47:0],st_data}`、`exc`、`cfx_cmd`、`ras_op`。
 - **控制信号**：`ex_stall`（FU busy / `rrii` 的 `rbHA` 读口冲突）、`flush_all`、`redirect{npc, flush}`（`ADR-0053` D4：wuqing 自持 PC/flush）。
 - **DADAO 要点**：源头读值必须已在 ID 捕获（`spec/SimRISC-04`「硬件先读全部源操作数再写结果」）——`rrrr` 双目的与源同寄存器时行为确定。
@@ -282,6 +284,15 @@
 - **改动**：`WuqingExecute.io.mc.valid` 去掉 `!io.mcFlush`（只留 `!io.flush`，即 WB 重定向）；`WuqingMdu` 的 kill 块补**同拍发射 kill**（`killValid && issueFire && isYounger(ib.seq, killSeq)` ⇒ 置 `*Killed`、释放刚记的目的忙位，单元照常启动后排空丢弃）。接受路径的 `flushYoung` 与 MC 发射同拍不可能（同一指令不能既进 MEM 又发射）；多周期 MEM 例外（`CFXMEM`/`MALIGN`/`RASUF`）与更年轻发射同拍由同拍 kill 兜住。**不改延迟/拍数**。
 - **100 MHz**：WNS **−2.705** / TNS −14010.586（036 −3.729 / −35165.941），LUT 99919 / FF 47615；原 `id2ex_imm → fpSlow/remFt/rmagZ` **13.096 ns 消失**，`g6` 同端点 **7.364 ns / 14 级（+2.049）**；新 worst 换源 `id2ex_ctrl_dst0 → mdu/busy_2_7/D` 12.374 ns（28 级，另族）。top-100：起始 `id2ex_ctrl_dst0`=98 / `srcAIdx`=2，终点 `res_redirectTarget`=26 / `busy_*`…；`id2ex_imm → fpSlow/remFt rmagZ` **47→0**。边界 probe：g1 10.711 / g2 9.546 / g3 5.542 / g4 7.470 / g5 10.814 / g6 7.364 / g8 8.442。
 - **注入**（把 `!io.mcFlush` 加回，server207）：WNS −4.539、`g6` **13.681 ns** 重现、top-100 `id2ex_ip`=98（`→ fpSlow rem*/sigZ/rmagZ` 族回来）；`cp`+md5 还原后生成 `WuqingExecute.sv` 与主 P&R 载荷逐字节相同。周期：同镜像 A/B（改前/改后/还原）**275/275 逐镜像拍数相等**（合计 2804278），S12–S18 与 036 逐项相同。
+
+**ILLI 合法性锥（`id2ex_ctrl_dst0 → mdu/busy_*` / `mem/res_redirectTarget`，`m21-chipyard-039`，2026-12-12）**：038 后的 worst 是 `id2ex_ctrl_dst0_reg[1] → mdu/busy_2_7_reg/D` **12.374 ns / 28 级**；top-100 起始 `dst0`=98、终点 `res_redirectTarget`=26 / `busy_*`≈58 / `nbusy`·`curCfx`·`id2ex CE`。逐级分解（base 报告）：**L1 `dst0 → res_exc`** 3.312 ns / 9 级（`d0+&blkCount`、`srcAIdx+&blkCount` 的 CARRY4 块范围与重叠比较）；**L2 `entryCause → cfxPermDenied`** 5.440 ns / 12 级（例外原因/优先级 → `excpValid`）；**L3 `entryPulse → fpKilled`** 1.728 ns / 5 级；**L4 `mdu/busy D`** 1.354 ns / 2 级（9+12+5+2=28，与报告 `Logic Levels: 28` 相符）。`res_redirectTarget` 端点 = 同一前缀 + 6.55 ns / 15 级的例外目标选择。⇒ **不是「目的索引译码 / busy 位写使能」锥**：L4 的 1.354 ns 里 MDU 单元内 Prop+net 只有 0.32 ns（2.6%），其余是段外布线；是 **EX 合法性 → MEM 例外 → {WB 结果, MDU kill} 同拍锥**。
+
+- **改动**：ILLI 合法性整棵树搬到 ID（`WuqingLaw.ill(ctrl, imm, fpInfo)`——全部项只吃控制包、FP 形式译码与立即数，寄存器**索引**而非操作数），随 `id2ex` 寄存为 `law_ill`；FP 形式译码（`WuqingFpDecode`）同批移入 ID 寄存为 `id2ex.fpInfo`（EX 不再二次译码 `inst`）；`useMdu` 收敛为 `isMc && !law_ill && !isClassify`（`law_ill` 已含全部目的/FP 形式项）。EX 只剩 MALIGN（唯一吃地址值的例外检查）与原因优先级 mux。**不改延迟/拍数**。
+- **候选否证**：A「目的索引/一位热码在 EX 入口寄存」= 现状（`id2ex_ctrl_dst0` 本身就是入口寄存器，锥从其 Q 起）；B「busy 位按 bank 拆写使能」只覆盖 L4 的 1.3 ns；C「`res_redirectTarget` 单独寄存」会改 WB 结果延迟（拍数变）。
+- **100 MHz**（同 flow，server208）：WNS **−1.734** / TNS −5222.694（038 −2.705 / −14010.586），LUT 100083 / FF 47710，failing 16888→9137；worst 换源 `id2ex_ip → mdu/busy_3_5/D` 11.595 ns / 33 级（`ip → callFold` 的 RAS 合法性 → 原因 → MEM 例外 → kill 同族）。probe：`n1 dst0→busy` 12.374→**8.232**、`n2 dst0→res_redirectTarget` 12.634→**无路径**、`n3 dst0→nbusy` 12.374→9.776、`n4 srcAIdx→pushEntry` 12.656→**无路径**；`i1 d1Ctrl→id2ex` 11.151→**10.503**、`i2 ibuf→d1Ctrl` 10.319→**8.846**；`g1` 10.711→11.002、`g2` 9.546→9.750、`g5` 10.814→11.382、`g6`–`g8`（038 的 fpSlow 族）**无路径**。族换源：top-100 起始 `dst0` **98→0**、`srcAIdx` 2→0，改为 `ip`=97 / `ctrl_alu`=3（终点 `id2ex_srcA/srcC` 的 CE 为主）；`res_redirectTarget` 26→4。
+- **注入**（把合法性树与 FP 译码放回 EX，server207）：WNS **−2.705**、worst `dst0→busy_2_7` 12.374 ns、`n1` 12.374 / `n2` 12.634 重现、top-100 `dst0`=98；`cp`+md5 还原回绿。
+- **周期**：同镜像 A/B（改前/改后/还原三份独立重建）**275/275 逐镜像拍数相等**（合计 2804278，与 036/038 同），S12–S18 **20/20** 不变。
+- **前提修正（同批）**：`m21-chipyard-036` 的 `idSecondCycle = true` 曾被 `m22-chipyard-003` 的配置改写在合并中丢掉（`WuqingTinyBaseConfig` 回到单拍 ID，与本节「已启用」矛盾）；本条把该行按 036 原文恢复——不恢复则本条的改前/改后都落在**另一个流水结构**上，与 038 的基线不可比。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 

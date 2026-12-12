@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..0ebb67b
+index 0000000..02efb08
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,368 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
@@ -79,6 +79,12 @@ index 0000000..0ebb67b
 +  /** Old destination for `add.si`/`aip.si` (read-modify-write). */
 +  val outDstOld = Output(UInt(64.W))
 +  val outExcPre = Output(UInt(16.W))
++  /** ILLI legality of the instruction in this ID cycle (`WuqingLaw.ill`);
++    * captured as `id2ex.lawIll`. */
++  val outIll = Output(Bool())
++  /** FP form decode of the instruction in this ID cycle; captured as
++    * `id2ex.fpInfo`. */
++  val outFpInfo = Output(new WuqingFpInfo)
 +  // WB write port (arbitrated by the WB task) and the bypass
 +  val wbEn = Input(Bool())
 +  val wbGrp = Input(UInt(2.W))
@@ -268,9 +274,18 @@ index 0000000..0ebb67b
 +  io.outSrcA := Mux(cfxIsRead, io.cfxRdata, Mux(second, valAReg, valA))
 +  io.outSrcB := Mux(second, valBReg, valB)
 +  io.outSrcC := Mux(second, valC, 0.U)
-+  io.outImm := (if (split) d1Imm else Mux(second, immReg, immNow))
 +  io.outDstOld := Mux(second, dstOldReg, dstOld)
++  val immSel = if (split) d1Imm else Mux(second, immReg, immNow)
++  io.outImm := immSel
 +  io.outExcPre := (if (split) d1Exc else Mux(second, excReg, io.inExc))
++  // ILLI legality is a function of the control package and the immediate only,
++  // so it is evaluated here — in the operand-read cycle, on the same register
++  // (`d1Ctrl`/`dec`) the EX cycle used to read it from — and registered into
++  // `id2ex.lawIll`.  In EX the same OR-tree sat in front of the MEM fault
++  // dispatch and the MDU kill.
++  val fpSel = WuqingFpDecode(io.outInst)
++  io.outFpInfo := fpSel
++  io.outIll := WuqingLaw.ill(cSel, immSel, fpSel)
 +
 +  // ---- issue / valid ------------------------------------------------------
 +  if (split) {

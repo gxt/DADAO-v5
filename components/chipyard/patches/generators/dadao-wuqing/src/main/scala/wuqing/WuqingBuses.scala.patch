@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..0b3ad8f
+index 0000000..3ab4629
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,156 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -34,6 +34,15 @@ index 0000000..0b3ad8f
 +  val wbCnt = UInt(2.W)
 +  /** Fetch-side exception candidate (WuqingFetchExc kind, 8 bits used). */
 +  val excPre = UInt(16.W)
++  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID:
++    * EX used to decode `inst` again for the FP form checks, the `isClassify`
++    * exclusion of `useMdu` and the MDU operand control. */
++  val fpInfo = new WuqingFpInfo
++  /** ILLI legality pre-computed in ID2 (`WuqingLaw.ill`): every term is a
++    * function of the control package and the immediate, so the OR-tree is
++    * registered here instead of sitting in the EX cycle ahead of the MEM fault
++    * dispatch and the MDU kill. */
++  val lawIll = Bool()
 +  val cfxReadOk = Bool()
 +  val cfxPermDenied = Bool()
 +}

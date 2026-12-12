@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..fcbcdd2
+index 0000000..5aab047
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,762 @@
+@@ -0,0 +1,764 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core (m21-chipyard-027 skeleton,
@@ -249,6 +249,8 @@ index 0000000..fcbcdd2
 +    id2ex.dst1Grp := id.io.outCtrl.dst1Grp
 +    id2ex.wbCnt := id.io.outCtrl.wbCnt
 +    id2ex.excPre := id.io.outExcPre
++    id2ex.lawIll := id.io.outIll
++    id2ex.fpInfo := id.io.outFpInfo
 +    id2ex.cfxReadOk := id.io.outCfxReadOk
 +    id2ex.cfxPermDenied := id.io.outCfxPermDenied
 +  }.elsewhen(ex.io.in.fire) {

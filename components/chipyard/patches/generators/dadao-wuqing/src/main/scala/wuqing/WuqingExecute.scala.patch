@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..602dddc
+index 0000000..e896173
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,655 @@
+@@ -0,0 +1,701 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage (m21-chipyard-029),
@@ -17,8 +17,12 @@ index 0000000..602dddc
 +//   * the control-transfer target (`ip + (imms<<2)` / `rbHA + rdHB + (imms<<2)`),
 +//   * the eight condition codes (`spec/SimRISC-00 §3.2`),
 +//   * the RAS push/pop legality decision (`spec/SimRISC-00 §2.4.1-2.4.2`),
-+//   * the pre-execution ILLI checks that need the operand values
-+//     (`spec/SimRISC-00/01/04/06/12`).
++//   * the MALIGN check (the only exception test that needs an operand value).
++//
++// The ILLI legality OR-tree itself lives in `WuqingLaw` and is evaluated in ID:
++// none of its terms reads an operand value, so it is registered as
++// `id2ex.lawIll` instead of sitting in front of the MEM fault dispatch and the
++// MDU kill in the EX cycle.
 +//
 +// It does **not** write architectural state: the RAS and the register file are
 +// updated in WB, so an exception detected later (MEM) leaves them untouched.
@@ -61,6 +65,131 @@ index 0000000..602dddc
 +  val SPILLPUSH = 5
 +  /** D4b: the MemRAS entry becomes the new top (`RACNT = 1`, `MRPTR += 8`). */
 +  val SETTOP = 6
++}
++
++/** ILLI legality of one instruction.
++  *
++  * Every term reads the decode control package, the FP form decode and the
++  * immediate: register *indices* and immediate fields, never an operand
++  * value.  The tree is therefore evaluated in the ID operand-read cycle and
++  * registered as `id2ex.lawIll`.
++  *
++  * It used to be built inside the EX combinational block.  At 100 MHz that put
++  * `id2ex_ctrl_dst0 -> legality OR-tree -> cause -> MEM fault dispatch` (the
++  * `mem/res_redirectTarget` result and, through `flushYoung`, the
++  * `mdu/busy_*` kill) on one 12.4 ns path, every top-100 path starting at a
++  * destination-index register.  Nothing about the check needs the EX
++  * operand values; only MALIGN does, and that one stays in EX.
++  */
++object WuqingLaw {
++  def ill(c: WuqingCtrl, imm: UInt, fpInfo: WuqingFpInfo): Bool = {
++    val blkCount = imm(5, 0)
++    val imm6 = imm(5, 0)
++    val d0 = c.dst0
++    val d0g = c.dst0Grp
++    val isRrrr = c.wbCnt === 2.U
++    val isMem = c.mem =/= WuqingMem.NONE.U
++    val isLoad = c.mem === WuqingMem.LOAD.U
++    val isBlockLoad = c.mem === WuqingMem.BLOCKLOAD.U
++    val isBlockStore = c.mem === WuqingMem.BLOCKSTORE.U
++    val isLr = c.mem === WuqingMem.LR.U
++    val isSc = c.mem === WuqingMem.SC.U
++    val isRet = c.ctrl === WuqingCtrlKind.RET.U
++    val widthBits = MuxLookup(c.opWidth, 64.U)(Seq(
++      0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
++
++    // `cfx2rd` may target rd0: it is a cfx read whose result is dropped, not a
++    // normal destination (`cfx2rd_crrr_cfx` boundary case).
++    val dstRd0Ill = c.wbEn && !isRrrr && !isRet && !isLr && !isSc &&
++      c.cfx =/= WuqingCfx.CFX2RD.U &&
++      (!isMem || isLoad || isBlockLoad) &&
++      d0g === WuqingRegGrp.RD.U && d0 === 0.U
++    val dstRb0Ill = c.wbEn && d0g === WuqingRegGrp.RB.U && d0 === 0.U
++    // `rf0` is the FCSR: it is not a legal FP/`cs`/`rf2rf` destination, but
++    // `ld.t/ld.o/ldm.t/ldm.o` (FCSR write mask), `rd2rf` and `set.w` may target
++    // it (`contracts/legality_rules.yaml dst_rf0`).
++    val rf0DstOk = isLoad || isBlockLoad ||
++      (c.alu === WuqingAlu.PASS.U && c.immKind === WuqingImm.IMMU6.U &&
++        c.srcAGrp === WuqingRegGrp.RD.U) ||
++      c.alu === WuqingAlu.SETW.U
++    val dstRf0Ill = c.wbEn && d0g === WuqingRegGrp.RF.U && d0 === 0.U && !rf0DstOk
++    val rrrrSameIll = isRrrr && d0 === c.dst1
++    val lrHbIll = isLr && d0 =/= 0.U
++    val scRd0Ill = isSc && d0 === 0.U
++    val retIll = isRet && d0 === 0.U && imm =/= 0.U
++    // A block load may start at index 0 in the RF and RA banks (rf0 is a real
++    // register; `ra0` is read/write), but `rd0`/`rb0` are the zero/IP registers
++    // (`ldm {rd0:rd1}` / `{rb0:rb1}` are ILLI).
++    val ldmStartZeroIll = d0 === 0.U &&
++      (d0g === WuqingRegGrp.RD.U || d0g === WuqingRegGrp.RB.U)
++    val ldmRangeIll = isBlockLoad && (ldmStartZeroIll || blkCount === 0.U ||
++      (d0 +& blkCount) > 64.U)
++    // `stm rdHA, immu6` has no destination: the block base is the *source*
++    // register `rdHA` (`spec/SimRISC-03`), so the range check uses `srcAIdx`.
++    val stmRangeIll = isBlockStore && (blkCount === 0.U ||
++      (c.srcAIdx +& blkCount) > 64.U)
++    // The index register is re-read while the block transfer runs, so it must
++    // not be one of the destination registers — but only when it lives in the
++    // *same* register bank as the destination.
++    val ldmOverlapIll = isBlockLoad && (
++      (c.srcBGrp === d0g && c.srcBIdx >= d0 && c.srcBIdx < (d0 +& blkCount)) ||
++        (c.srcAGrp === d0g && c.srcAIdx >= d0 && c.srcAIdx < (d0 +& blkCount)))
++    // Only the immediate form is shift-range checked; the register form masks
++    // the count (`orrr` folds modulo the width), so `srcBValid` short-circuits
++    // the comparison and `imm(5,0)` is the value compared here.
++    val shamtOk = c.srcBIdx =/= 4.U || imm(5, 0) < widthBits
++    val shiftIll = (c.alu === WuqingAlu.SHL.U || c.alu === WuqingAlu.ROL.U ||
++      c.alu === WuqingAlu.SHR.U) && !shamtOk
++    // `fence` SBZ: `immu18[17:12]` (the `hb` byte) must be 0.
++    val fenceIll = c.cfx === WuqingCfx.FENCE.U && c.cfxCg =/= 0.U
++    val swymIll = c.immKind === WuqingImm.IMMU18.U &&
++      c.cfx === WuqingCfx.NONE.U && imm(17, 12) =/= 0.U
++    // `rev.<size>` unit size must be a power of two below the operand size.
++    val revK = imm(5, 0)
++    val revKOnehot = revK =/= 0.U && ((revK & (revK - 1.U)) === 0.U)
++    val revS = MuxLookup(c.opWidth, 64.U)(Seq(
++      0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
++    val revIll = c.alu === WuqingAlu.REV.U && !(revKOnehot && revK < revS)
++    // `spec/SimRISC-11 §1`: reserved cfx are 6-14, 16-31, 34-60.  A
++    // non-reserved but unimplemented cfx is CFXREG (not ILLI).
++    val cfxReserved = c.cfx =/= WuqingCfx.NONE.U &&
++      ((c.cfxHa >= 6.U && c.cfxHa <= 14.U) ||
++        (c.cfxHa >= 16.U && c.cfxHa <= 31.U) ||
++        (c.cfxHa >= 34.U && c.cfxHa <= 60.U))
++    val escapeImmIll = c.cfx === WuqingCfx.ESCAPE.U && imm =/= 0.U
++    // Register block copy (`rd2rd`/`rb2rb`/`rf2rf`): `PASS` with an immu6
++    // element count and **no** memory operand.
++    val blkCopy = c.alu === WuqingAlu.PASS.U &&
++      c.immKind === WuqingImm.IMMU6.U && c.mem === WuqingMem.NONE.U
++    val blkCopyZero = blkCopy && blkCount === 0.U
++    val blkCopyRange = blkCopy &&
++      ((d0 +& blkCount) > 64.U || (c.srcAIdx +& blkCount) > 64.U)
++    val blkCopyOverlap = blkCopy &&
++      c.srcAGrp === d0g && c.srcAIdx < (d0 +& blkCount) &&
++      d0 < (c.srcAIdx +& blkCount)
++
++    // Multi-cycle (FP) forms.  The rounding-direction field is a pure
++    // `immu6` test (`WumingRoundMode.fromOneHot`'s legality bit does not read
++    // the FCSR; only the chosen direction does).
++    val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
++    val (oneHotOk, _) = WumingRoundMode.fromOneHot(imm6, 0.U(2.W))
++    val fpImmIll =
++      (fpInfo.exact && imm6 =/= 0.U) ||
++        (fpInfo.rounded && !oneHotOk) ||
++        (fpInfo.op === WuqingFpOp.ROOT.U && imm6 =/= 2.U)
++    val fpDstRf0Ill = isFp && c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U
++    // `ftcls`/`focls` are block classifications (`immu6` = element count).
++    val isClassify = isFp && fpInfo.op === WuqingFpOp.CLASS.U
++    val fpClassIll = isClassify && (imm6 === 0.U ||
++      (d0 +& imm6) > 64.U || (c.srcAIdx +& imm6) > 64.U)
++    val fpCoreIll = fpImmIll || fpDstRf0Ill || fpClassIll
++
++    c.ill || fpCoreIll || dstRd0Ill || dstRb0Ill || dstRf0Ill ||
++      rrrrSameIll || lrHbIll || scRd0Ill || retIll || ldmRangeIll ||
++      stmRangeIll || ldmOverlapIll || shiftIll || revIll || fenceIll ||
++      swymIll || cfxReserved || escapeImmIll || blkCopyZero || blkCopyRange ||
++      blkCopyOverlap
++  }
 +}
 +
 +class WuqingExecuteIO extends Bundle {
@@ -139,7 +268,6 @@ index 0000000..602dddc
 +  // by 0, never ILLI).  Only the immediate form is range-checked; the register
 +  // form is masked to log2(width) bits.
 +  val shamtRaw = shiftSrc(5, 0)
-+  val shamtOk = srcBValid || shamtRaw < widthBits
 +  val shamt = shamtRaw & (widthBits - 1.U)
 +  val shlRes = extWidth(srcA << shamt, widthBits, false.B)
 +  // The arithmetic shift must sign-extend from the *operand* width, not from
@@ -188,11 +316,6 @@ index 0000000..602dddc
 +  val revRes = MuxLookup(c.opWidth, revForS(64))(Seq(
 +    0.U -> revForS(8), 1.U -> revForS(16), 2.U -> revForS(32),
 +    3.U -> revForS(64)))
-+  val revK = imm(5, 0)
-+  val revKOnehot = revK =/= 0.U && ((revK & (revK - 1.U)) === 0.U)
-+  val revS = MuxLookup(c.opWidth, 64.U)(Seq(
-+    0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
-+  val revOk = revKOnehot && revK < revS
 +
 +  // ---- bit scan / count ----------------------------------------------------
 +  val hd = imm(5, 0)
@@ -317,135 +440,58 @@ index 0000000..602dddc
 +  val isRrrr = c.wbCnt === 2.U
 +  /** `lr`'s architectural destination is `hc` (the table's `src0`), not `hb`. */
 +  val lrDest = c.srcAIdx
-+  val scDest = c.dst0
 +
 +  val d0 = c.dst0
 +  val d0g = c.dst0Grp
 +  val d1 = c.dst1
 +  val d1g = c.dst1Grp
 +
-+  // `cfx2rd` may target rd0: it is a cfx read whose result is dropped, not a
-+  // normal destination (`cfx2rd_crrr_cfx` boundary case).
-+  val dstRd0Ill = c.wbEn && !isRrrr && !isRet && !isLr && !isSc &&
-+    c.cfx =/= WuqingCfx.CFX2RD.U &&
-+    (!isMem || isLoad || isBlockLoad) &&
-+    d0g === WuqingRegGrp.RD.U && d0 === 0.U
-+  val dstRb0Ill = c.wbEn && d0g === WuqingRegGrp.RB.U && d0 === 0.U
-+  // rf0 is the FCSR: it is not a legal FP/`cs`/`rf2rf` destination, but
-+  // `ld.t/ld.o/ldm.t/ldm.o` (FCSR write mask), `rd2rf` and `set.w` may target
-+  // it (`contracts/legality_rules.yaml dst_rf0`).
-+  val rf0DstOk = isLoad || isBlockLoad ||
-+    (c.alu === WuqingAlu.PASS.U && c.immKind === WuqingImm.IMMU6.U &&
-+      c.srcAGrp === WuqingRegGrp.RD.U) ||
-+    c.alu === WuqingAlu.SETW.U
-+  val dstRf0Ill = c.wbEn && d0g === WuqingRegGrp.RF.U && d0 === 0.U && !rf0DstOk
-+  val rrrrSameIll = isRrrr && d0 === d1
-+  val lrHbIll = isLr && d0 =/= 0.U
-+  val scRd0Ill = isSc && scDest === 0.U
-+  val retIll = isRet && d0 === 0.U && imm =/= 0.U
-+  // A block load may start at index 0 in the RF and RA banks (rf0 is a real
-+  // register; `ra0` is read/write), but `rd0`/`rb0` are the zero/IP registers
-+  // (`ldm {rd0:rd1}` / `{rb0:rb1}` are ILLI).
-+  val ldmStartZeroIll = d0 === 0.U &&
-+    (d0g === WuqingRegGrp.RD.U || d0g === WuqingRegGrp.RB.U)
-+  val ldmRangeIll = isBlockLoad && (ldmStartZeroIll || blkCount === 0.U ||
-+    (d0 +& blkCount) > 64.U)
-+  // `stm rdHA, immu6` has no destination: the block base is the *source*
-+  // register `rdHA` (`spec/SimRISC-03`), so the range check uses `srcAIdx`,
-+  // not the (absent) destination.
-+  val stmRangeIll = isBlockStore && (blkCount === 0.U ||
-+    (c.srcAIdx +& blkCount) > 64.U)
-+  // The index register is re-read while the block transfer runs, so it must
-+  // not be one of the destination registers — but only when it lives in the
-+  // *same* register bank as the destination (`ldm.o_rrri_ra`/`_rf` take the
-+  // index from `rd` while the destination block is `ra`/`rf`; those do not
-+  // overlap and were being rejected as ILLI).
-+  val ldmOverlapIll = isBlockLoad && (
-+    (c.srcBGrp === d0g && c.srcBIdx >= d0 && c.srcBIdx < (d0 +& blkCount)) ||
-+      (c.srcAGrp === d0g && c.srcAIdx >= d0 && c.srcAIdx < (d0 +& blkCount)))
-+  val shiftIll = (c.alu === WuqingAlu.SHL.U || c.alu === WuqingAlu.ROL.U ||
-+    c.alu === WuqingAlu.SHR.U) && !shamtOk
-+  // `fence` SBZ: `immu18[17:12]` (the `hb` byte) must be 0
-+  // (`fence_ciii_cfx` ILLI cases).  `swym` has the same SBZ on `immu18[17:12]`.
-+  val fenceIll = c.cfx === WuqingCfx.FENCE.U && c.cfxCg =/= 0.U
-+  val swymIll = c.immKind === WuqingImm.IMMU18.U &&
-+    c.cfx === WuqingCfx.NONE.U && imm(17, 12) =/= 0.U
-+  // `rev.<size>` unit size must be a power of two below the operand size
-+  // (`encode_onehot`; `spec/SimRISC-09`).
-+  val revIll = c.alu === WuqingAlu.REV.U && !revOk
-+  // `spec/SimRISC-11 §1`: reserved cfx are 6-14, 16-31, 34-60.  A
-+  // non-reserved but unimplemented cfx is CFXREG (not ILLI); `fence cfx0`
-+  // means "all cfx" and is legal.
-+  val cfxReserved = c.cfx =/= WuqingCfx.NONE.U &&
-+    ((c.cfxHa >= 6.U && c.cfxHa <= 14.U) ||
-+      (c.cfxHa >= 16.U && c.cfxHa <= 31.U) ||
-+      (c.cfxHa >= 34.U && c.cfxHa <= 60.U))
-+  val escapeImmIll = c.cfx === WuqingCfx.ESCAPE.U && imm =/= 0.U
-+  // Register block copy (`rd2rd`/`rb2rb`/`rf2rf`): `PASS` with an immu6
-+  // element count and **no** memory operand.  `ldm`/`stm` rows share the
-+  // ALU/immediate pair but are memory transfers, not copies.
-+  val blkCopy = c.alu === WuqingAlu.PASS.U &&
-+    c.immKind === WuqingImm.IMMU6.U && c.mem === WuqingMem.NONE.U
-+  val blkCopyZero = blkCopy && blkCount === 0.U
-+  // Both the source and the destination window of a register copy must stay
-+  // inside the bank (`mreg_range_overflow`).
-+  val blkCopyRange =
-+    blkCopy && ((d0 +& blkCount) > 64.U || (c.srcAIdx +& blkCount) > 64.U)
-+  val blkCopyOverlap = blkCopy &&
-+    c.srcAGrp === d0g && c.srcAIdx < (d0 +& blkCount) &&
-+    d0 < (c.srcAIdx +& blkCount)
 +  // ---- multi-cycle units (m21-chipyard-030) --------------------------------
 +  // `mul`/`div`/`rem` and the whole FP family execute in the `WuqingMdu`
-+  // block (§5.3).  EX validates the operand-time legality rules, resolves the
-+  // rounding direction, and either hands the instruction to the unit or raises
-+  // ILLI; it never writes a silent zero.
-+  val fpInfo = WuqingFpDecode(in.inst)
++  // block (§5.3).  ID has already validated the form legality (the ILLI
++  // OR-tree in `WuqingLaw`, registered as `in.lawIll`); EX resolves the
++  // rounding direction and either hands the instruction to the unit or lets it
++  // travel to MEM as ILLI; it never writes a silent zero.
++  val fpInfo = in.fpInfo
 +  val isImul = c.alu === WuqingAlu.MUL.U
 +  val isIdiv = c.alu === WuqingAlu.DIV.U || c.alu === WuqingAlu.REM.U
 +  val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
 +  val isMc = isImul || isIdiv || isFp
 +
++  /** ILLI legality, evaluated in ID (`WuqingLaw`) and registered at the
++    * ID->EX boundary.  Register indices and the immediate are the only inputs,
++    * so the tree fits the ID operand-read cycle; keeping it here put it in
++    * front of the MEM fault dispatch and the MDU kill. */
++  val ill = in.lawIll
++
 +  val imm6 = imm(5, 0)
 +  val (oneHotOk, oneHotDir) = WumingRoundMode.fromOneHot(imm6, io.fcsrMode)
 +  val fpModeFromFcsr = WumingRoundMode.fromFcsr(io.fcsrMode)
-+  // `ft2fo`/`*2fo` are exact (SBZ = 0); `fo2ft`/`*2ft`/`*2i*` are rounded and
-+  // take their direction from `immu6` (0x20 = dynamic `rf0`).
-+  val fpImmIll =
-+    (fpInfo.exact && imm6 =/= 0.U) ||
-+      (fpInfo.rounded && !oneHotOk) ||
-+      (fpInfo.op === WuqingFpOp.ROOT.U && imm6 =/= 2.U)
-+  // `ftroot`/`foroot` implement `rootn(x, 2)`; any other n is ILLI
-+  // (`spec/SimRISC-07 §2.2`).
-+  val fpDstRf0Ill = isFp && c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U
 +  // `ftcls`/`focls` are block classifications (`immu6` = element count, 1-63)
 +  // implemented by MEM over its auxiliary `rf` read port, not by the FPU.
 +  val isClassify = isFp && fpInfo.op === WuqingFpOp.CLASS.U
-+  val fpClassIll = isClassify && (imm6 === 0.U ||
-+    (d0 +& imm6) > 64.U || (c.srcAIdx +& imm6) > 64.U)
-+  // `rf0` is the FCSR, not a normal destination.
-+  val fpCoreIll = fpImmIll || fpDstRf0Ill || fpClassIll
 +  // An illegal multi-cycle form must travel to MEM as ILLI (precise exception),
 +  // not be issued to the unit: the unit would compute and the fault would be
 +  // lost (`m21-chipyard-031`: every `mul/div/rem ... rd0` fault case ran).
-+  val useMdu = isMc && !fpCoreIll && !isClassify && !c.ill &&
-+    !dstRd0Ill && !dstRb0Ill && !dstRf0Ill && !rrrrSameIll
++  // `ill` already contains every destination/FP-form term, so `!ill` subsumes
++  // the explicit `!c.ill`/`!dstRd0Ill`/... list this test used to spell out.
++  val useMdu = isMc && !ill && !isClassify
 +
 +  val fpMode = Mux(fpInfo.exact, WumingRoundMode.RNE,
 +    Mux(fpInfo.rounded, oneHotDir, fpModeFromFcsr))
 +  val fpExact = fpInfo.op === WuqingFpOp.RND.U && imm6 === 0x20.U
++
++  // Register block copy (`rd2rd`/`rb2rb`/`rf2rf`): `PASS` with an immu6
++  // element count and **no** memory operand.  `ldm`/`stm` rows share the
++  // ALU/immediate pair but are memory transfers, not copies.
++  val blkCopy = c.alu === WuqingAlu.PASS.U &&
++    c.immKind === WuqingImm.IMMU6.U && c.mem === WuqingMem.NONE.U
 +
 +  /** Destination is written architecturally (0-register writes are dropped). */
 +  val rf0Write = c.wbEn && !useMdu &&
 +    ((c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U) ||
 +      (c.wbCnt === 2.U && c.dst1Grp === WuqingRegGrp.RF.U && c.dst1 === 0.U) ||
 +      (blkCopy && c.dst0 === 0.U))
-+
-+  val ill = c.ill || fpCoreIll || dstRd0Ill || dstRb0Ill || dstRf0Ill ||
-+    rrrrSameIll || lrHbIll ||
-+    scRd0Ill || retIll || ldmRangeIll || stmRangeIll || ldmOverlapIll ||
-+    shiftIll || revIll || fenceIll || swymIll ||
-+    cfxReserved || escapeImmIll || blkCopyZero || blkCopyRange ||
-+    blkCopyOverlap
 +
 +  // ---- alignment -----------------------------------------------------------
 +  val alignMask = (1.U << c.memSize) - 1.U

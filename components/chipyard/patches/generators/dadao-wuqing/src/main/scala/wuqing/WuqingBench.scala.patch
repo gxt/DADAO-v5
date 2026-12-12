@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..9fb77fc
+index 0000000..3594c1c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,808 @@
+@@ -0,0 +1,811 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing` (m21-chipyard-028 / -029).
@@ -539,6 +539,9 @@ index 0000000..9fb77fc
 +    id2ex.dst1Grp := dec.dst1Grp
 +    id2ex.wbCnt := dec.wbCnt
 +    id2ex.excPre := 0.U
++    val fpNow = WuqingFpDecode(io.inInst)
++    id2ex.fpInfo := fpNow
++    id2ex.lawIll := WuqingLaw.ill(dec, immNow, fpNow)
 +    id2ex.cfxReadOk := gewu.io.readOk
 +    id2ex.cfxPermDenied := gewu.io.permDenied
 +  }.elsewhen(ex.io.in.fire) {
