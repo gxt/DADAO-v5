@@ -35,6 +35,7 @@
 | m24-userland-001 | 2026-12-12 16:11 | 2–4 h | userland+firmware 130 处任务号清理 + 注释瘦身 |
 | m24-infra-003 | 2026-12-12 16:11 | 2–3 h | docs/fpga/contracts/manifests/idl/spec 268 处清理 |
 | m24-testcases-008 | 2026-12-12 16:49 | 1 h | embench-iot 4 份补丁的任务号清理与注释瘦身（私有树重导出） |
+| m24-infra-006 | 2026-12-12 17:07 | 2–3 h | 门控审计：删 retirement/文档行锚过拟合（k5/k6），C 类交用户裁定 |
 
 ## 已验证
 
