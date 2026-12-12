@@ -13,6 +13,7 @@ agent: build
 - 若任务尚未执行完成，先 `/dispatch` 下发执行
 - **逐任务收尾，禁止积压**：多个任务同时待收尾时，**逐个** `/complete`，不得合并为一次补做
 - **待验收前先对齐 master**（2026-12-04 `m20-integ-013` 实证）：engineer 置 `待验收` 前必须 `git merge master` 并重跑验收门控；工作树脏导致 merge 被拒时（禁 stash/checkout），用 `git archive master <未触碰组件目录> | tar -x -C <仓库根>` 同步共享树已前进的未触碰组件，并在完成区「修改文件」披露（squash 后 no-op）。否则 `check-patch-tree` 会因他人合入而红，白跑一轮复核。
+- **任务书写法前置**：完成区与审阅记录都不得含运行期具体路径；收尾前跑 `make check-knowledge-refs`（红 ⇒ 先改措辞，不得等 reviewer 打回）。
 
 ## 执行步骤
 
@@ -112,6 +113,7 @@ agent: build
 - push 前核对 `git show --stat` 的文件集与任务书「修改文件」声明一致（可复用 architect 的审核结论）。
 - 收尾最后核对：**已按队列派出下一件，或说明为何停**（队列续链归主会话，见 `AGENTS.md`「命令与任务执行纪律」）。
 - **清理任务目录**：状态 `已验证` 且分支已合入后，确认证据/日志已复制到主工作树 `.work/evidence`、`.work/log`，再删除任务 worktree 内 `.work/` 与 `/tmp/opencode/<任务ID>/`；共享 `.work/source`、`.work/build` 不得删除，任务不得各建一套。收尾再跑一次 `make clean-stale-tmp`（dry-run 看候选）与 `make clean-stale-tmp APPLY=1`；并检查 `*.inj-bak` 与孤儿模拟器进程（只看自己的 PID/进程组）。
+- **清理后门控**：`make check-temp-dirs check-private-dirs` 必须绿——两者在 L1 **只报告不删除**，残留仍在就说明收尾没删干净；新写 `.work/log/` 文件名同时受 `check-run-artifacts` 约束（`<任务号>-<用途>.(log|json|txt)` 或 `check-<name>.log`）。
 
 ## 注意
 

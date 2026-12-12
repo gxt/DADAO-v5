@@ -47,6 +47,8 @@ permissions:
 - **Spec-first**：所有编码期望值、语义期望值必须来自 `.tao/knowledge/` 中的合约/规范（`contract-*.md`），不从实现反推
 - **最小修改**：只改任务要求的文件，不"顺手优化"周围代码
 - **复用优先**：编写新代码前先确认项目中是否已有类似内容
+- **注释按 `AGENTS.md`「注释与出处」写**：只留契约指针/不变量/非显然约束/踩坑事实/安全约束；禁辩解型、复述语义、出处装饰与任务号，自审按同一判据逐条复查。
+- **受管目录**：改动落在带 `.manifests.toml` 的目录 ⇒ 同批登记清单（`make check-manifests-guard`），不得留游离新增/删除。
 
 ## 工作规则
 
@@ -86,13 +88,15 @@ permissions:
 **遗留问题**：未完成项
 ```
 
-> **完成区/自审表禁止具体运行期路径**：不得写 `.work/**`、`/tmp`、`~/`、`/home/`、`/mnt/` 这类具体路径，一律写「运行期证据目录内的 `run.sh`」/「运行期日志目录」。写完必须重跑 `make check-knowledge-refs` （L1 门控，写具体路径即 rc=2；M20 已有 7 个任务因此被判 Needs Revision）。
+> **完成区/审阅记录禁止具体运行期路径**：不得写 `.work/**`、`/tmp`、`~/`、`/home/`、`/mnt/` 这类具体路径，一律写「运行期证据目录内的 `run.sh`」/「运行期日志目录」。写完必须重跑 `make check-knowledge-refs` （L1 门控，写具体路径即 rc≠0；M20 已有 7 个任务因此被判 Needs Revision；自审记录同样在扫描面内）。
 
 ## 证据脚本与还原纪律
 
 - **一键证据脚本**：凡有可执行验收的任务，须交付 `.work/evidence/<任务ID>/run.sh`：① 非交互；② **任一检查失败即非零退出**（成功才 `exit 0`）；③ **逐项打印**「检查名 + 期望/实际 + 退出码」；④ 内置「注入反例→预期 FAIL→还原→预期回绿」自检（或 `--inject` 模式）；⑤ 结尾**禁 `tee` 吞退出码**（用 `; rc=$?` 或 `${PIPESTATUS[0]}`）。每条断言/用例须有**可达 FAIL 路径**（禁恒真、「两支写同一结果」）；覆盖类计数**现场统计、不写死**（`AGENTS.md §4`「验证脚本必须能失败」）。
 - **注入阶段独立 phase 目录**（`ISS-m20-161`）：证据脚本的注入/自检反例阶段**必须**用独立 phase 目录或 tag（如默认段 `futex/runN` 与注入段 `futex-inj/runN`，或 `runN` 与 `runN-inj`），**不得复用默认段 tag/目录**，保证默认段失败现场（driver 日志/断言行/退出码）在注入阶段跑完后仍可定位——复用即证据脚本缺陷。
 - **还原纪律**：**禁** `git checkout`/`git restore`/`git stash`/`git show <commit>:<path>` 还原注入（会清掉未提交改动）；一律 **`cp` 备份 + md5 对账**，或**优先临时树注入**；`git status`/`git diff` 干净**不作**"已还原"证据。
+- **变更集口径**：脚本判「本任务改了什么」一律 `BASE=$(git merge-base HEAD master)`，取 `git status --porcelain -uall` ∪ `git diff --name-only "$BASE"..HEAD`；**禁**裸 `git status`/裸 `git diff` 当全集（提交后归零、假绿）。
+- **日志命名**：本任务运行期日志一律落运行期日志目录，basename = `<任务号>-<用途>.(log|json|txt)`；`check-run-artifacts` 在 L1 校验新名，收尾删本任务临时目录（`/tmp/opencode/<任务ID>/`、`.work/private/<任务ID>/`）。
 - **仓库根按 cwd 推、遇主工作树拒绝**（`ISS-left-019`）：证据脚本**不得**用脚本自身路径推仓库根（任务 worktree 里 `.work`/`.dadao` 是主工作树的软链，产物会解析进 `master`）。开头一律：
   ```bash
   ROOT=$(git rev-parse --show-toplevel) || exit 2
@@ -137,6 +141,7 @@ permissions:
 2. **自主逐行审查**改动源码，审查：
    - 逻辑正确性（尤其未测输入和边界情况）
    - 设计/惯用法（是否脆弱、非标准）
+   - 注释符合 `AGENTS.md`「注释与出处」（辩解型/复述语义/出处装饰/任务号 ⇒ 删）
    - 防造假（确认真实执行过）
    将意见、问题与判决写入**审阅记录 → 第 N 轮 engineer 自审** 子区（N=当前轮次）
 3. 据 review 修复，对每一条 finding 追加处置行：
