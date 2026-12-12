@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-043 | 4–6 h | wuqing config 拆到独立 `WuqingConfigs.scala`（隔离 M22 Vast 改动） |
 | m21-chipyard-040 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（4×64；ntag 32 位） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
 | m21-chipyard-042 | 6–10 h | `WuqingRas.entries` 写口分层（63×48 动态索引） |
