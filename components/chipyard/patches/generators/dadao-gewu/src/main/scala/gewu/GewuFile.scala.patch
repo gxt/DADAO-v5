@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..aac2c52
+index 0000000..b2eac2a
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2603 @@
+@@ -0,0 +1,2622 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -329,19 +329,38 @@ index 0000000..aac2c52
 +)
 +
 +/**
-+  * The `cfx_ptw` register face (`DADAO-12`「cfx_ptw - page table walker」, `contract-tlb`「归属与基本状态」 TLB-01…TLB-04).
++  * The `cfx_ptw` register face and the walk/TLB geometry
++  * (`DADAO-12`「cfx_ptw - page table walker」, `contract-tlb`「归属与基本状态」 TLB-01…TLB-04).
 +  *
-+  * Only the *registers* are here; the walk, the TLB arrays and the A/D
-+  * write-back are core state (`m16-chipyard-007`/`008`).  Keeping the registers
-+  * in `gewu` means no core writes architectural cfx state by hand (ADR-0053 D3).
++  * The register rows are held by `GewuFile`; the entries, the walk and the A/D
++  * write-back are `GewuTlb`/`GewuWalker`/`GewuTlbCmd`, instances of which the
++  * core creates from this parameter set.  Keeping the registers in `gewu` means
++  * no core writes architectural cfx state by hand (ADR-0053 D3).
 +  *
 +  * `cfxId` is the `cfxha` the machine assigns to `cfx_ptw` (`spec` uses 4).  The
 +  * row numbers — `ptw_enable` at `cg8 rc8`, the single PTBR at `cg9 rc0`, the
 +  * invalidation interface at `cg12 rc0-rc3` — are the *spec's*, so like
 +  * `GewuCauseId` they are fixed here rather than injected; only the `cfxha` is a
-+  * machine choice.
++  * machine choice.  `paRamBase`/`paRamSize`/`romBase`/`romSize` are the
++  * physical windows a page table may live in (`contract-tlb` TLB-16; a page
++  * table outside them is plain `CFXMEM`).
 +  */
-+case class GewuPtwParams(cfxId: Int)
++case class GewuPtwParams(
++  cfxId: Int,
++  nSets: Int = 2,
++  nWays: Int = 8,
++  nSuperEntries: Int = 4,
++  /** Lookup ports (`GewuTlb`); the top-level core port is single-request. */
++  nRequesters: Int = 1,
++  maxOutstandingWalks: Int = 1,
++  /** PTE cache entries; a 2-set x 8-way (16-entry) RocketChip `PseudoLRU`
++    * structure indexed by the PTE physical address, 0 = none. */
++  pteCacheEntries: Int = 16,
++  paRamBase: BigInt = 0,
++  paRamSize: BigInt = 0,
++  romBase: BigInt = 0,
++  romSize: BigInt = 0
++)
 +
 +/**
 +  * The `cfx_cache` register face (`DADAO-12`「cfx_cache - cache organization」, `contract-cache`「归属与寄存器面」

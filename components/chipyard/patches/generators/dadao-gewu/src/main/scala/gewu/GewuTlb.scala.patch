@@ -1,0 +1,458 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
+new file mode 100644
+index 0000000..fc4188e
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
+@@ -0,0 +1,452 @@
++// See LICENSE for license details.
++//
++// DADAO first-level TLB (`contract-tlb` TLB-01…TLB-37).
++//
++// The TLB belongs to `cfx_ptw` and is per-hart (TLB-38).  One instance holds
++// both access sides, each with its own table:
++//
++//   * normal pages: `nSets` x `nWays`, set index = VA[16] (the 64 KiB page
++//     number's least significant bit), no sectors;
++//   * superpages: `nSuperEntries` fully associative entries;
++//   * both arrays replace like RocketChip: the normal pages use the
++//     `SetAssocLRU`/`PseudoLRU` tree for 8 ways, the superpage array a
++//     `PseudoLRU` for 4 entries; an invalid entry is always taken first
++//     (`replacementEntry`);
++//   * the fetch table has no D state at all; the data table adds local D and
++//     its pending bit.
++//
++// A lookup is combinational.  `nRequesters = 1` exposes one lookup port that
++// selects the side with `isFetch`; `nRequesters = 2` exposes one port per side
++// (port 0 = fetch, port 1 = data).  The walker parks the core, so one request
++// is outstanding at a time.
++//
++// The module owns the entries, the match key, the A/D local/pending bits and
++// the maintenance actions.  The A/D read-modify-write itself and the walk are
++// driven by the enclosing `GewuPtw`: a hit or a fill only updates the local
++// copy here.  A hit never reads a PTE (TLB-07).
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.util.PseudoLRU
++
++/** TLB geometry and access-port count. */
++case class GewuTlbParams(
++  /** Normal-page groups.  Must be a power of two: the set index masks a
++    * contiguous field of the page number starting at `setShift`. */
++  nSets: Int = 2,
++  nWays: Int = 8,
++  nSuperEntries: Int = 4,
++  /** 1 = one access at a time (`isFetch` selects the side); 2 = one lookup
++    * port per side. */
++  nRequesters: Int = 1
++) {
++  require(nSets > 0 && (nSets & (nSets - 1)) == 0,
++    "GewuTlb: nSets must be a power of two (VA[16] masks it)")
++  require(nWays > 0 && nSuperEntries > 0)
++  require(nRequesters == 1 || nRequesters == 2,
++    "GewuTlb: nRequesters must be 1 or 2")
++  /** LSB of the page-number field used as the group index: the 64 KiB page
++    * number's least significant bit, i.e. VA[16]. */
++  val setShift: Int = 16
++  val normalEntries: Int = nSets * nWays
++  val totalEntries: Int = normalEntries + nSuperEntries
++  val idxBits: Int = log2Ceil(totalEntries)
++}
++
++/** One entry's cached leaf.  The fetch table never creates D state. */
++class GewuTlbEntry extends Bundle {
++  val valid = Bool()
++  val superpage = Bool()
++  /** Page-aligned `VA[41:0]`; the bits above the page size are the match tag. */
++  val vaTag = UInt(42.W)
++  /** Page-aligned physical base (`PTE[55:29]` superpage / `PTE[55:16]`). */
++  val pageBase = UInt(64.W)
++  /** Physical address of the leaf PTE (the `PTWACCERR` `cause_info`). */
++  val ptePa = UInt(64.W)
++  /** The leaf PTE as read (big endian), the base of the atomic A/D OR. */
++  val pte = UInt(64.W)
++  val g = Bool()
++  val asid = UInt(16.W)
++  val aLocal = Bool()
++  val aPend = Bool()
++}
++
++/** Lookup request: one access's virtual address and kind. */
++class GewuTlbLookReq extends Bundle {
++  val va = UInt(64.W)
++  val isFetch = Bool()
++  val isWrite = Bool()
++}
++
++/** Combinational hit answer. */
++class GewuTlbHit extends Bundle {
++  val hit = Bool()
++  val idx = UInt(8.W)
++  val pa = UInt(64.W)
++  val fault = Bool()
++  /** One bit of the `cfx_ptw cg8 rc4` detail bitmap
++    * (`DADAO-12「cfx_ptw - page table walker」`). */
++  val detail = UInt(16.W)
++}
++
++/** Commit one successful hit's local A/D update (`「操作系统页管理」` TLB-14). */
++class GewuTlbTouch extends Bundle {
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++  val isWrite = Bool()
++}
++
++class GewuTlbFillQuery extends Bundle {
++  val isFetch = Bool()
++  val va = UInt(64.W)
++  val superpage = Bool()
++}
++
++/** Victim a miss would replace: invalid-first, else LRU.  A dirty victim is
++  * written back by `GewuPtw` before the fill (TLB-12/TLB-15). */
++class GewuTlbVictim extends Bundle {
++  val valid = Bool()
++  val dirty = Bool()
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++  val superpage = Bool()
++  val vaTag = UInt(42.W)
++  val pte = UInt(64.W)
++  val ptePa = UInt(64.W)
++  val aPend = Bool()
++  val dPend = Bool()
++}
++
++/** Fill after a successful walk; the access that triggered it also sets A/D
++  * (TLB-14 applies to a fill-triggered access too). */
++class GewuTlbFill extends Bundle {
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++  val superpage = Bool()
++  val va = UInt(64.W)
++  val pte = UInt(64.W)
++  val ptePa = UInt(64.W)
++  val asid = UInt(16.W)
++  val aPend = Bool()
++  val dPend = Bool()
++}
++
++class GewuTlbCmdProbe extends Bundle {
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++  val op = UInt(2.W)
++  val scope = UInt(2.W)
++  val asidAny = Bool()
++  val start = UInt(42.W)
++  val size = UInt(64.W)
++}
++
++class GewuTlbCmdResult extends Bundle {
++  val match_ = Bool()
++  val dirty = Bool()
++  val pte = UInt(64.W)
++  val ptePa = UInt(64.W)
++  val aPend = Bool()
++  val dPend = Bool()
++}
++
++class GewuTlbCmdClear extends Bundle {
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++  val pte = UInt(64.W)
++}
++
++class GewuTlbCmdKill extends Bundle {
++  val isFetch = Bool()
++  val idx = UInt(8.W)
++}
++
++/** Page-table rules the TLB and the walker share (one copy, so a hit and a
++  * fill can never disagree). */
++object GewuTlbRules {
++  def fragBit(superpage: Bool, va: UInt): UInt =
++    Mux(superpage, 8.U + va(28, 26), 8.U + va(15, 13))
++
++  /** Missing-page class (spec order step 2 / step 4), detail bit. */
++  def missPageDetail(isFetch: Bool, superpage: Bool): UInt =
++    Mux(superpage,
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISP),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDSP)),
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGP),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDGP)))
++
++  /** Missing-fragment class (step 3 / step 5), detail bit. */
++  def missFragDetail(isFetch: Bool, superpage: Bool): UInt =
++    Mux(superpage,
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISPF),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDSPF)),
++      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGPF),
++        GewuPtwDetail.bit(GewuPtwDetail.MISSDGPF)))
++
++  /** HSJU denial of the running mode (`DADAO-12「cfx_ptw - page table walker」`
++    * bit8-bit11).  The PTE stores H/S/U/J in bits 63..60, so the mode index
++    * selects the bit. */
++  def hsjuDetail(runMode: UInt): UInt = VecInit(Seq(
++    GewuPtwDetail.bit(GewuPtwDetail.NUPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NJPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NSPERM),
++    GewuPtwDetail.bit(GewuPtwDetail.NHPERM)))(runMode)
++
++  /** R/W/X denial (`DADAO-12「cfx_ptw - page table walker」` bit12-bit14). */
++  def rwxDetail(isFetch: Bool, isWrite: Bool): UInt =
++    Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.NXPERM),
++      Mux(isWrite, GewuPtwDetail.bit(GewuPtwDetail.NWPERM),
++        GewuPtwDetail.bit(GewuPtwDetail.NRPERM)))
++
++  def pageBaseOf(pte: UInt, superpage: Bool): UInt =
++    Mux(superpage, Cat(pte(55, 29), 0.U(29.W)), Cat(pte(55, 16), 0.U(16.W)))
++
++  def pageOffset(superpage: Bool, va: UInt): UInt =
++    Mux(superpage, va(28, 0).pad(64), va(15, 0).pad(64))
++
++  def pageTag(superpage: Bool, va: UInt): UInt =
++    Mux(superpage, Cat(va(41, 29), 0.U(29.W)), Cat(va(41, 16), 0.U(16.W)))
++
++  def pageMask(superpage: Bool): UInt =
++    Mux(superpage, "h1fffffff".U(42.W), "hffff".U(42.W))
++
++  /** `pte | pending A/D` — the atomic OR of TLB-15 (only bits 3/2 change). */
++  def orValue(pte: UInt, aPend: Bool, dPend: Bool): UInt =
++    // `Cat` is most-significant first: bit 3 is A, bit 2 is D .
++    Cat(pte(63, 4), aPend || pte(3), dPend || pte(2), pte(1, 0))
++}
++
++class GewuTlb(p: GewuTlbParams) extends Module {
++  private val nSides = 2
++  private val nNormal = p.normalEntries
++  private val nTotal = p.totalEntries
++
++  val io = IO(new Bundle {
++    val runMode = Input(UInt(2.W))
++    /** `cfx_ptw_tlb_asid` . */
++    val asid = Input(UInt(16.W))
++
++    /** Combinational lookup per requester. */
++    val look = Vec(p.nRequesters, Input(Valid(new GewuTlbLookReq)))
++    val hit = Vec(p.nRequesters, Output(new GewuTlbHit))
++
++    /** Local A/D update of a successful hit. */
++    val touch = Input(Valid(new GewuTlbTouch))
++
++    /** Fill request for one side; `victim` is the entry the fill would replace. */
++    val fillQuery = Input(Valid(new GewuTlbFillQuery))
++    val victim = Output(new GewuTlbVictim)
++    val fillCommit = Input(Valid(new GewuTlbFill))
++
++    /** `cfx_ptw_tlb_control` probing / actions. */
++    val cmdProbe = Input(Valid(new GewuTlbCmdProbe))
++    val cmdResult = Output(new GewuTlbCmdResult)
++    val cmdClear = Input(Valid(new GewuTlbCmdClear))
++    val cmdKill = Input(Valid(new GewuTlbCmdKill))
++  })
++
++  // ---- storage: side 0 = fetch (no D), side 1 = data ---------------------
++  private val entries = RegInit(VecInit(
++    Seq.fill(nSides)(VecInit(Seq.fill(nTotal)(0.U.asTypeOf(new GewuTlbEntry))))))
++  // Replacement state follows RocketChip's `SetAssocLRU` with `"plru"` (the
++  // normal pages, one PseudoLRU tree per set) and `PseudoLRU` (the 4-entry
++  // superpage array).  Selecting the victim is `replacementEntry`: an invalid
++  // entry first, the tree's way only when every candidate is valid.
++  private val normalPlru = new PseudoLRU(p.nWays)
++  private val superPlru = new PseudoLRU(p.nSuperEntries)
++  private val normalState = RegInit(VecInit(
++    Seq.fill(nSides)(VecInit(Seq.fill(p.nSets)(0.U(normalPlru.nBits.W))))))
++  private val superState = RegInit(VecInit(
++    Seq.fill(nSides)(0.U(superPlru.nBits.W))))
++  // D state exists only for the data side.
++  private val dLocal = RegInit(VecInit(Seq.fill(nTotal)(false.B)).suggestName("dLocal"))
++  private val dPend = RegInit(VecInit(Seq.fill(nTotal)(false.B)).suggestName("dPend"))
++  private def sideOf(isFetch: Bool): UInt = Mux(isFetch, 0.U, 1.U)
++  private def dLocalAt(side: UInt, i: UInt): Bool = Mux(side === 1.U, dLocal(i), false.B)
++  private def dPendAt(side: UInt, i: UInt): Bool = Mux(side === 1.U, dPend(i), false.B)
++
++  // ---- RocketChip replacement state ------------------------------------
++  private def normalSetOf(i: UInt): UInt = i >> log2Ceil(p.nWays)
++  private def normalWayOf(i: UInt): UInt = i(log2Ceil(p.nWays) - 1, 0)
++  /** Mark `idx` as the most recently used entry. */
++  private def plruAccess(side: UInt, idx: UInt): Unit = {
++    when(idx < nNormal.U) {
++      val s = normalSetOf(idx)
++      normalState(side)(s) :=
++        normalPlru.get_next_state(normalState(side)(s), normalWayOf(idx))
++    }.otherwise {
++      superState(side) :=
++        superPlru.get_next_state(superState(side), idx - nNormal.U)
++    }
++  }
++
++  // ---- combinational lookup -------------------------------------------
++  private def lookup(valid: Bool, lb: GewuTlbLookReq, side: UInt,
++                     isFetch: Bool): GewuTlbHit = {
++    val la = lb.va
++    def normalTag(va: UInt): UInt = Cat(va(41, 16), 0.U(16.W))
++    def superTag(va: UInt): UInt = Cat(va(41, 29), 0.U(29.W))
++    def asidMatch(e: GewuTlbEntry): Bool = e.g || e.asid === io.asid
++
++    val normalMatch = (0 until nNormal).map { i =>
++      val e = entries(side)(i)
++      e.valid && !e.superpage && e.vaTag === normalTag(la) && asidMatch(e)
++    }
++    val superMatch = (0 until p.nSuperEntries).map { i =>
++      val e = entries(side)(nNormal + i)
++      e.valid && e.superpage && e.vaTag === superTag(la) && asidMatch(e)
++    }
++    val normalHit = normalMatch.reduce(_ || _)
++    val superHit = superMatch.reduce(_ || _)
++    val hitAny = normalHit || superHit
++    val hitIdx = Mux(normalHit,
++      PriorityMux(normalMatch.zipWithIndex.map { case (m, i) => (m, i.U) }),
++      PriorityMux(superMatch.zipWithIndex.map { case (m, i) => (m, (nNormal + i).U) }))
++
++    val sel = entries(side)(hitIdx)
++    val hitSuper = sel.superpage
++    val hitFragOk = sel.pte(GewuTlbRules.fragBit(hitSuper, la))
++    val hitHsjuOk = (sel.pte >> (60.U + io.runMode))(0)
++    val hitRwxOk = Mux(isFetch, sel.pte(5),
++      Mux(lb.isWrite, sel.pte(6), sel.pte(7)))
++
++    val res = Wire(new GewuTlbHit)
++    res.hit := valid && hitAny
++    res.idx := hitIdx
++    res.pa := sel.pageBase | GewuTlbRules.pageOffset(hitSuper, la)
++    res.fault := valid && hitAny && !(hitFragOk && hitHsjuOk && hitRwxOk)
++    // Spec order: a missing fragment is a miss class, HSJU and R/W/X are
++    // permission classes; each produces one `cfx_ptw cg8 rc4` detail bit
++    // (`DADAO-12「cfx_ptw - page table walker」`).  The cause is always `PTWFAULT`.
++    res.detail := Mux(!hitFragOk,
++      GewuTlbRules.missFragDetail(isFetch, hitSuper),
++      Mux(!hitHsjuOk, GewuTlbRules.hsjuDetail(io.runMode),
++        GewuTlbRules.rwxDetail(isFetch, lb.isWrite)))
++    res
++  }
++
++  for (r <- 0 until p.nRequesters) {
++    val side = if (p.nRequesters == 1) sideOf(io.look(0).bits.isFetch) else r.U
++    val isFetch = if (p.nRequesters == 1) io.look(0).bits.isFetch else (r == 0).B
++    io.hit(r) := lookup(io.look(r).valid, io.look(r).bits, side, isFetch)
++    when(io.look(r).valid && io.hit(r).hit) {
++      plruAccess(side, io.hit(r).idx)
++    }
++  }
++
++  // ---- A/D update of a successful hit (the access happened) ------------
++  when(io.touch.valid) {
++    val side = sideOf(io.touch.bits.isFetch)
++    val i = io.touch.bits.idx
++    when(!entries(side)(i).aLocal) {
++      entries(side)(i).aLocal := true.B
++      entries(side)(i).aPend := true.B
++    }
++    when(side === 1.U && io.touch.bits.isWrite && !dLocal(i)) {
++      dLocal(i) := true.B
++      dPend(i) := true.B
++    }
++  }
++
++  // ---- victim selection (invalid first, else LRU) ----------------------
++  private val fqSide = sideOf(io.fillQuery.bits.isFetch)
++  private val fqSuper = io.fillQuery.bits.superpage
++  private val fqSet = io.fillQuery.bits.va(p.setShift + log2Ceil(p.nSets) - 1, p.setShift)
++  private val setBase = fqSet * p.nWays.U
++  private val normalCand = (0 until p.nWays).map(w => setBase + w.U)
++  private val superCand = (0 until p.nSuperEntries).map(w => (nNormal + w).U)
++  private def pickVictim(cand: Seq[UInt], superpage: Boolean): (Bool, Bool, UInt) = {
++    // RocketChip `replacementEntry`: an invalid entry wins; the tree's way is
++    // used only when every candidate is valid.
++    val valids = cand.map(c => entries(fqSide)(c).valid)
++    val allValid = valids.reduce(_ && _)
++    val alt =
++      if (superpage) superPlru.get_replace_way(superState(fqSide))
++      else normalPlru.get_replace_way(normalState(fqSide)(fqSet))
++    val off = if (superpage) nNormal.U else fqSet * p.nWays.U
++    val idx = off + Mux(allValid, alt, PriorityEncoder(valids.map(!_)))
++    val valid = entries(fqSide)(idx).valid
++    val dirty = valid && (entries(fqSide)(idx).aPend || dPendAt(fqSide, idx))
++    (valid, dirty, idx)
++  }
++  private val nVic = pickVictim(normalCand, superpage = false)
++  private val sVic = pickVictim(superCand, superpage = true)
++  private val (vicValid, vicDirty, vicIdx) = (
++    Mux(fqSuper, sVic._1, nVic._1),
++    Mux(fqSuper, sVic._2, nVic._2),
++    Mux(fqSuper, sVic._3, nVic._3))
++  private val vicSide = fqSide
++
++  io.victim.valid := io.fillQuery.valid && vicValid
++  io.victim.dirty := io.fillQuery.valid && vicDirty
++  io.victim.isFetch := io.fillQuery.bits.isFetch
++  io.victim.idx := vicIdx
++  io.victim.superpage := entries(vicSide)(vicIdx).superpage
++  io.victim.vaTag := entries(vicSide)(vicIdx).vaTag
++  io.victim.pte := entries(vicSide)(vicIdx).pte
++  io.victim.ptePa := entries(vicSide)(vicIdx).ptePa
++  io.victim.aPend := entries(vicSide)(vicIdx).aPend
++  io.victim.dPend := dPendAt(vicSide, vicIdx)
++
++  // ---- fill -----------------------------------------------------------
++  when(io.fillCommit.valid) {
++    val f = io.fillCommit.bits
++    val side = sideOf(f.isFetch)
++    val i = f.idx
++    val e = entries(side)(i)
++    e.valid := true.B
++    e.superpage := f.superpage
++    e.vaTag := GewuTlbRules.pageTag(f.superpage, f.va)
++    e.pageBase := GewuTlbRules.pageBaseOf(f.pte, f.superpage)
++    e.ptePa := f.ptePa
++    e.pte := f.pte
++    e.g := f.pte(4)
++    e.asid := f.asid
++    e.aLocal := f.pte(3) || f.aPend
++    e.aPend := f.aPend
++    when(side === 1.U) {
++      dLocal(i) := f.pte(2) || f.dPend
++      dPend(i) := f.dPend
++    }
++    plruAccess(side, i)
++  }
++
++  // ---- command probe / actions --------------------------------------
++  private val cp = io.cmdProbe.bits
++  private val cpSide = sideOf(cp.isFetch)
++  private val ce = entries(cpSide)(cp.idx)
++  private val pageSize: UInt =
++    Mux(ce.superpage, (BigInt(1) << 29).U(64.W), (BigInt(1) << 16).U(64.W))
++  private val startLo: UInt = Cat(0.U(22.W), cp.start)
++  private val pageEnd: UInt = Cat(0.U(22.W), ce.vaTag) + pageSize
++  private val rangeEnd: UInt = startLo + cp.size
++  private val inScope: Bool = MuxLookup(cp.scope, false.B)(Seq(
++    0.U -> true.B,
++    // `VA`: the entry must *contain* `tlb_addr_start` (scope 1).
++    1.U -> (ce.vaTag === Mux(ce.superpage,
++      Cat(cp.start(41, 29), 0.U(29.W)), Cat(cp.start(41, 16), 0.U(16.W)))),
++    // `range`: the entry must intersect `[start, start + size)` (scope 2).
++    2.U -> (Cat(0.U(22.W), ce.vaTag) < rangeEnd && startLo < pageEnd)))
++  private val asidOk: Bool = cp.asidAny || (!ce.g && ce.asid === io.asid)
++  io.cmdResult.match_ := io.cmdProbe.valid && ce.valid && inScope && asidOk
++  io.cmdResult.dirty := ce.aPend || dPendAt(cpSide, cp.idx)
++  io.cmdResult.pte := ce.pte
++  io.cmdResult.ptePa := ce.ptePa
++  io.cmdResult.aPend := ce.aPend
++  io.cmdResult.dPend := dPendAt(cpSide, cp.idx)
++
++  when(io.cmdClear.valid) {
++    val side = sideOf(io.cmdClear.bits.isFetch)
++    val i = io.cmdClear.bits.idx
++    entries(side)(i).aPend := false.B
++    entries(side)(i).pte := io.cmdClear.bits.pte
++    when(side === 1.U) { dPend(i) := false.B }
++  }
++  when(io.cmdKill.valid) {
++    val side = sideOf(io.cmdKill.bits.isFetch)
++    val i = io.cmdKill.bits.idx
++    entries(side)(i).valid := false.B
++  }
++}

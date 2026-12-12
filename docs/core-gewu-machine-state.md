@@ -77,7 +77,7 @@
 
 ### 2.3 `GewuTlb`
 
-**职责**：I/D 两张一级 TLB（per-hart），匹配键（VA 页号 + ASID/G）、命中检查（SPF/GPF、HSJU、R/W/X）、条目的 A/D 本地位与挂起位、受害者选择（invalid 优先、LRU）、A/D 原子 OR 回写引擎（`contract-tlb` TLB-12/TLB-15）。命中不重读 PTE（TLB-07）。
+**职责**：I/D 两张一级 TLB（per-hart），匹配键（VA 页号 + ASID/G）、命中检查（SPF/GPF、HSJU、R/W/X）、条目的 A/D 本地位与挂起位、受害者选择（与 RocketChip 同构：普通页 `SetAssocLRU` 的 `plru`、超页 `PseudoLRU`，无效项优先）、A/D 原子 OR 回写引擎（`contract-tlb` TLB-12/TLB-15）。命中不重读 PTE（TLB-07）。
 
 **端口**：
 
@@ -111,7 +111,7 @@
 
 **状态机**：`sIdle`、`sL1Req`、`sL1Wait`、`sLeafL1`、`sL2Req`、`sL2Wait`、`sLeafL2`、`sDone`、`sFault`；超页在 `sLeafL1` 结束。
 **MCP 预算**：最多 2 次 PTE 读；每次为一次 cache 往返（命中 2–3 拍，miss 另加内存延迟）；不设固定总拍数，`done` 为唯一完成判据。
-**参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 需要 PTE 缓存，规模/组织由实现定，参数按 profile 生效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
+**参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries=16`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存、参数不生效；Kaiwu-Vast 的 `GewuPtw` 为 2 组 × 8 路 = 16 项、PLRU、按叶子 PTE 物理地址索引、项存 PTE 原值，命令/硬件回写/条目淘汰使其失效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
 
 **术语边界**：本项目**没有 Rocket 的 L2TLB**。这里的 PTE 缓存是一个独立的小缓存（Vast 默认 **2 组 × 8 路 = 16 项、PLRU**），只缓存**叶子 PTE**；不含 Rocket L2TLB 的 non-leaf `pte_cache`、多级/分片结构或三级 PTW 流水。
 
@@ -253,7 +253,7 @@
 | TLB 查表 | 每访问一次、阻塞 | 每拍查表 | 每拍多查 |
 | `walkBlocking` | true（核停在 `sXlate`） | false（walk 与执行重叠） | false |
 | `maxOutstandingWalks` | 1 | 2 | 多 |
-| `pteCacheEntries` | 按机型（见下：Tiny 无、Vast 有） | 按机型（同左） | 按机型（同左） |
+| `pteCacheEntries` | 16（Vast 2×8 PLRU；Tiny 无 PTW） | 16（Vast 2×8 PLRU） | 按机型（同左） |
 | cache `maxOutstandingMiss` | 1 | 2 | 多（MSHR） |
 | `maxOutstandingLoads` | 1 | 2 | 多 |
 | `speculative` | false | false | true |

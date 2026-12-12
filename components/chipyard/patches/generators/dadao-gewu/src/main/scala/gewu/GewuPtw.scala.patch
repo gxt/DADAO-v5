@@ -1,0 +1,452 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
+new file mode 100644
+index 0000000..7eff8f7
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
+@@ -0,0 +1,446 @@
++// See LICENSE for license details.
++//
++// `cfx_ptw` top: one core-facing translation port, one page-table memory port.
++//
++// The three engines are separate:
++//   * `GewuTlb` holds the fetch/data first-level tables, the match key, the
++//     local A/D bits and the maintenance actions;
++//   * `GewuWalker` performs the two-level walk and decides the leaf;
++//   * `GewuTlbCmd` runs `cfx_ptw_tlb_control` (clean/invalid/flush × all/VA/
++//     range × ASID_ANY/G) with synchronous completion;
++//   * `GewuTlbAd` performs the atomic A/D read-modify-write for a dirty victim
++//     (replacement) or a maintenance command.
++//
++// The top arbitrates the single page-table memory port: walker first, then the
++// A/D engine.  A core translation is answered from the TLB on a hit (no PTE
++// read, TLB-07); a miss walks, then fills the touched side's table.  A dirty
++// victim is written back before the fill (TLB-12/TLB-15); a refused write-back
++// is `PTWACCERR` with `cause_info` = the PTE physical address and the victim is
++// kept (TLB-16/TLB-37).
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++
++/** The walk and A/D engine use this page-table port (one 8-byte beat). */
++class GewuPtwMemReq extends Bundle {
++  val addr = UInt(64.W)
++  val vaddr = UInt(64.W)
++  val write = Bool()
++  /** Address-ordered beat (byte 0 of the address is the most significant
++    * byte), only used for a write. */
++  val wdata = UInt(64.W)
++  /** Byte enable: bit i = the byte at address offset i. */
++  val wmask = UInt(8.W)
++}
++
++class GewuPtwMemResp extends Bundle {
++  val data = UInt(64.W)
++  val error = Bool()
++}
++
++/** One translation request from the core's address path. */
++class GewuPtwRequest extends Bundle {
++  /** Access address (`VA[41:0]` valid; `addr[47:42] = 0` — the core has
++    * already routed the memory window here, `contract-tlb` TLB-42). */
++  val va = UInt(64.W)
++  val isFetch = Bool()
++  val isWrite = Bool()
++}
++
++/** The translation answer: either a physical address or a page-table fault. */
++class GewuPtwResponse extends Bundle {
++  val pa = UInt(64.W)
++  val fault = Bool()
++  /** One hot bit of the `cfx_ptw cg8 rc4` detail bitmap, or 0 for the
++    * non-PTW core access fault. */
++  val detail = UInt(16.W)
++  /** `excp_cause_info`: the access address, or the PTE physical address for
++    * `PTWACCERR` (`contract-tlb` TLB-33). */
++  val info = UInt(64.W)
++}
++
++/** One `cfx_ptw_tlb_control` command, already encoding-checked by the core. */
++class GewuPtwCommand extends Bundle {
++  val op = UInt(2.W)      // 1 = clean, 2 = invalid, 3 = flush (`none` never sent)
++  val scope = UInt(2.W)   // 0 = all, 1 = VA, 2 = range
++  val asidAny = Bool()
++  val start = UInt(42.W)
++  val size = UInt(64.W)
++}
++
++class GewuPtwCmdDone extends Bundle {
++  val fault = Bool()
++  val info = UInt(64.W)
++}
++
++/** One atomic OR read-modify-write of a PTE's pending A/D bits. */
++class GewuTlbAdReq extends Bundle {
++  val ptePa = UInt(64.W)
++  val aPend = Bool()
++  val dPend = Bool()
++  /** 0 = replacement fill, 1 = `cfx_ptw_tlb_control` write-back. */
++  val kind = UInt(1.W)
++  val op = UInt(2.W)
++}
++
++class GewuTlbAdDone extends Bundle {
++  val fault = Bool()
++  /** Physical address the engine touched (for PTE-cache invalidation). */
++  val pa = UInt(64.W)
++}
++
++/**
++  * Atomic A/D write-back engine (`contract-tlb` TLB-15/TLB-16).
++  *
++  * Read the PTE, OR in the pending bits, write it back.  A refused read or
++  * write reports `fault`; the caller keeps the entry and its pending bits.
++  */
++class GewuTlbAd extends Module {
++  val io = IO(new Bundle {
++    val start = Input(Valid(new GewuTlbAdReq))
++    val done = Output(Valid(new GewuTlbAdDone))
++    val mem = new Bundle {
++      val req = Decoupled(new GewuPtwMemReq)
++      val resp = Flipped(Valid(new GewuPtwMemResp))
++    }
++  })
++
++  private val sIdle :: sGet :: sGetWait :: sPut :: sPutWait :: Nil = Enum(5)
++  private val state = RegInit(sIdle)
++  private val pa = RegInit(0.U(64.W))
++  private val aPend = RegInit(false.B)
++  private val dPend = RegInit(false.B)
++  private val kind = RegInit(0.U(1.W))
++  private val op = RegInit(0.U(2.W))
++  private val cur = RegInit(0.U(64.W))
++  private val doneValid = RegInit(false.B)
++  private val doneFault = RegInit(false.B)
++  io.done.valid := doneValid
++  io.done.bits.fault := doneFault
++  io.done.bits.pa := pa
++
++  when(state === sIdle) {
++    doneValid := false.B
++    when(io.start.valid) {
++      pa := io.start.bits.ptePa
++      aPend := io.start.bits.aPend
++      dPend := io.start.bits.dPend
++      kind := io.start.bits.kind
++      op := io.start.bits.op
++      state := sGet
++    }
++  }
++
++  private val drivingGet = state === sGet
++  private val drivingPut = state === sPut
++  io.mem.req.valid := drivingGet || drivingPut
++  io.mem.req.bits.addr := pa
++  io.mem.req.bits.vaddr := pa
++  io.mem.req.bits.write := drivingPut
++  io.mem.req.bits.wdata := GewuTlbRules.orValue(cur, aPend, dPend)
++  io.mem.req.bits.wmask := "hff".U(8.W)
++  private val tlFire = io.mem.resp.valid
++  private val tlFail = tlFire && io.mem.resp.bits.error
++
++  when(state === sGet) {
++    when(io.mem.req.ready) { state := sGetWait }
++  }
++  when(state === sGetWait) {
++    when(tlFail) {
++      when(kind === 0.U) {
++        printf(p"WumingPtw: ad-fail kind=replace pte=0x${Hexadecimal(pa)}\n")
++      }.otherwise {
++        printf(p"WumingPtw: ad-fail kind=cmd pte=0x${Hexadecimal(pa)}\n")
++      }
++      doneValid := true.B
++      doneFault := true.B
++      state := sIdle
++    }.elsewhen(tlFire) {
++      cur := io.mem.resp.bits.data
++      state := sPut
++    }
++  }
++  when(state === sPut) {
++    when(kind === 0.U) {
++      printf(p"WumingPtw: ad-wb kind=replace pte=0x${Hexadecimal(pa)} value=0x${Hexadecimal(io.mem.req.bits.wdata)}\n")
++    }.otherwise {
++      printf(p"WumingPtw: ad-wb kind=cmd op=${op} pte=0x${Hexadecimal(pa)} value=0x${Hexadecimal(io.mem.req.bits.wdata)}\n")
++    }
++    when(io.mem.req.ready) { state := sPutWait }
++  }
++  when(state === sPutWait) {
++    when(tlFail) {
++      when(kind === 0.U) {
++        printf(p"WumingPtw: ad-fail kind=replace pte=0x${Hexadecimal(pa)}\n")
++      }.otherwise {
++        printf(p"WumingPtw: ad-fail kind=cmd pte=0x${Hexadecimal(pa)}\n")
++      }
++      doneValid := true.B
++      doneFault := true.B
++      state := sIdle
++    }.elsewhen(tlFire) {
++      doneValid := true.B
++      doneFault := false.B
++      state := sIdle
++    }
++  }
++}
++
++class GewuPtw(p: GewuPtwParams) extends Module {
++  require(p.nRequesters == 1,
++    "GewuPtw: only one core translation port is implemented")
++  require(p.maxOutstandingWalks == 1,
++    "GewuPtw: only one outstanding walk is implemented")
++  require(p.pteCacheEntries == 0 ||
++    (p.pteCacheEntries & (p.pteCacheEntries - 1)) == 0,
++    "GewuPtw: pteCacheEntries must be 0 or a power of two")
++
++  private val tlbP = GewuTlbParams(
++    nSets = p.nSets, nWays = p.nWays, nSuperEntries = p.nSuperEntries,
++    nRequesters = p.nRequesters)
++
++  val io = IO(new Bundle {
++    /** Page-table reads and A/D read-modify-writes go through the data cache. */
++    val mem = new Bundle {
++      val req = Decoupled(new GewuPtwMemReq)
++      val resp = Flipped(Valid(new GewuPtwMemResp))
++    }
++    /** `inner_run_mode` selects the HSJU bit. */
++    val runMode = Input(UInt(2.W))
++    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`. */
++    val ptbr = Input(UInt(40.W))
++    /** `cfx_ptw_tlb_asid`. */
++    val asid = Input(UInt(16.W))
++    val req = Input(Valid(new GewuPtwRequest))
++    val resp = Output(Valid(new GewuPtwResponse))
++    val cmd = Input(Valid(new GewuPtwCommand))
++    val cmdDone = Output(Valid(new GewuPtwCmdDone))
++  })
++
++  private val tlb = Module(new GewuTlb(tlbP))
++  private val walker = Module(new GewuWalker(GewuWalkerParams(
++    paRamBase = p.paRamBase, paRamSize = p.paRamSize,
++    romBase = p.romBase, romSize = p.romSize,
++    maxOutstandingWalks = p.maxOutstandingWalks,
++    pteCacheEntries = p.pteCacheEntries)))
++  private val ad = Module(new GewuTlbAd)
++  private val tlbCmd = Module(new GewuTlbCmd(GewuTlbCmdParams(tlbP.totalEntries)))
++
++  tlb.io.runMode := io.runMode
++  tlb.io.asid := io.asid
++  walker.io.runMode := io.runMode
++  walker.io.ptbr := io.ptbr
++  walker.io.asid := io.asid
++
++  // ---- top FSM --------------------------------------------------------
++  private val sIdle :: sLook :: sWalk :: sFill :: Nil = Enum(4)
++  private val state = RegInit(sIdle)
++
++  // request context
++  private val reqVa = RegInit(0.U(64.W))
++  private val reqFetch = RegInit(false.B)
++  private val reqWrite = RegInit(false.B)
++
++  // replacement fill context
++  private val evIdx = RegInit(0.U(8.W))
++  private val evPtePa = RegInit(0.U(64.W))
++  private val evAPend = RegInit(false.B)
++  private val evDPend = RegInit(false.B)
++  private val fillPte = RegInit(0.U(64.W))
++  private val fillPtePa = RegInit(0.U(64.W))
++  private val fillSuper = RegInit(false.B)
++  private val fillPa = RegInit(0.U(64.W))
++  private val fillAPend = RegInit(false.B)
++  private val fillDPend = RegInit(false.B)
++
++  // response registers (single-cycle valid, emitted from the state's successor)
++  private val respValid = RegInit(false.B)
++  private val respPa = RegInit(0.U(64.W))
++  private val respFault = RegInit(false.B)
++  private val respDetail = RegInit(0.U(16.W))
++  private val respInfo = RegInit(0.U(64.W))
++  io.resp.valid := respValid
++  io.resp.bits.pa := respPa
++  io.resp.bits.fault := respFault
++  io.resp.bits.detail := respDetail
++  io.resp.bits.info := respInfo
++
++  private def respond(pa: UInt, fault: Bool, detail: UInt, info: UInt): Unit = {
++    respValid := true.B
++    respPa := pa
++    respFault := fault
++    respDetail := detail
++    respInfo := info
++    state := sIdle
++  }
++
++  // ---- TLB lookup ------------------------------------------------------
++  tlb.io.look(0).valid := state === sLook
++  tlb.io.look(0).bits.va := reqVa
++  tlb.io.look(0).bits.isFetch := reqFetch
++  tlb.io.look(0).bits.isWrite := reqWrite
++  private val hit = tlb.io.hit(0)
++  private val touchValid = state === sLook && hit.hit && !hit.fault
++  tlb.io.touch.valid := touchValid
++  tlb.io.touch.bits.isFetch := reqFetch
++  tlb.io.touch.bits.idx := hit.idx
++  tlb.io.touch.bits.isWrite := reqWrite
++
++  walker.io.req.va := reqVa
++  walker.io.req.isFetch := reqFetch
++  walker.io.req.isWrite := reqWrite
++  walker.io.start := false.B
++
++  // A cached PTE drops when the hardware writes it or its TLB entry is
++  // evicted; an explicit invalidation command drops the whole PTE cache.
++  private val pteInv = WireDefault(false.B)
++  private val pteInvPa = WireDefault(0.U(64.W))
++  walker.io.pteInvalidate.valid := pteInv
++  walker.io.pteInvalidate.bits := pteInvPa
++  walker.io.pteClear := state === sIdle && io.cmd.valid
++
++  // ---- fill / victim ---------------------------------------------------
++  private val fillStart = WireDefault(false.B)
++  private val fillBits = WireDefault(0.U.asTypeOf(new GewuTlbFill))
++  tlb.io.fillQuery.valid := fillStart
++  tlb.io.fillQuery.bits.isFetch := reqFetch
++  tlb.io.fillQuery.bits.va := reqVa
++  tlb.io.fillQuery.bits.superpage := walker.io.done.bits.superpage
++  tlb.io.fillCommit.valid := false.B
++  tlb.io.fillCommit.bits := fillBits
++
++  private val adStart = WireDefault(false.B)
++  private val adBits = WireDefault(0.U.asTypeOf(new GewuTlbAdReq))
++
++  private def fillFields(superpage: Bool, pte: UInt, ptePa: UInt,
++                         aPend: Bool, dPend: Bool): Unit = {
++    fillBits.isFetch := reqFetch
++    fillBits.superpage := superpage
++    fillBits.va := reqVa
++    fillBits.pte := pte
++    fillBits.ptePa := ptePa
++    fillBits.asid := io.asid
++    fillBits.aPend := aPend
++    fillBits.dPend := dPend
++  }
++
++  when(state === sIdle) {
++    respValid := false.B
++    when(io.req.valid) {
++      reqVa := io.req.bits.va
++      reqFetch := io.req.bits.isFetch
++      reqWrite := io.req.bits.isWrite
++      state := sLook
++    }
++  }
++
++  when(state === sLook) {
++    when(!hit.hit) {
++      // Miss: walk (TLB-08).
++      walker.io.start := true.B
++      state := sWalk
++    }.elsewhen(hit.fault) {
++      respond(0.U, true.B, hit.detail, reqVa)
++    }.otherwise {
++      // Hit: the cached leaf answers, no PTE is read (TLB-07).
++      respond(hit.pa, false.B, 0.U(16.W), reqVa)
++    }
++  }
++
++  when(state === sWalk) {
++    when(walker.io.done.valid) {
++      val d = walker.io.done.bits
++      when(d.fault) {
++        respond(0.U, true.B, d.detail, d.info)
++      }.otherwise {
++        fillStart := true.B
++        fillFields(d.superpage, d.pte, d.ptePa, d.aPend, d.dPend)
++        val vic = tlb.io.victim
++        when(!vic.valid || !vic.dirty) {
++          // Clean (or invalid) victim: install the leaf directly.
++          tlb.io.fillCommit.valid := true.B
++          fillBits.idx := vic.idx
++          when(vic.valid) {
++            pteInv := true.B
++            pteInvPa := vic.ptePa
++          }
++          printf(p"WumingPtw: tlb-fill side=${Mux(reqFetch, 0.U, 1.U)} super=${d.superpage} idx=${vic.idx} va=0x${Hexadecimal(GewuTlbRules.pageTag(d.superpage, d.va))} pte=0x${Hexadecimal(d.pte)} aPend=${d.aPend} dPend=${d.dPend}\n")
++          respond(d.pa, false.B, 0.U(16.W), d.va)
++        }.otherwise {
++          // Replacement writes the old entry's A/D back first (TLB-12/TLB-15).
++          printf(p"WumingPtw: tlb-evict side=${Mux(reqFetch, 0.U, 1.U)} super=${d.superpage} idx=${vic.idx} va=0x${Hexadecimal(vic.vaTag)}\n")
++          evIdx := vic.idx
++          evPtePa := vic.ptePa
++          evAPend := vic.aPend
++          evDPend := vic.dPend
++          fillPte := d.pte
++          fillPtePa := d.ptePa
++          fillSuper := d.superpage
++          fillPa := d.pa
++          fillAPend := d.aPend
++          fillDPend := d.dPend
++          adStart := true.B
++          adBits.ptePa := vic.ptePa
++          adBits.aPend := vic.aPend
++          adBits.dPend := vic.dPend
++          adBits.kind := 0.U
++          adBits.op := 0.U
++          state := sFill
++        }
++      }
++    }
++  }
++
++  when(state === sFill) {
++    when(ad.io.done.valid) {
++      pteInv := true.B
++      pteInvPa := ad.io.done.bits.pa
++      when(ad.io.done.bits.fault) {
++        // The write-back was refused: keep the victim and report once
++        // (`contract-tlb` TLB-16/TLB-37).
++        respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR), evPtePa)
++      }.otherwise {
++        // The victim's A/D are in memory; install the leaf that was walked.
++        tlb.io.fillCommit.valid := true.B
++        fillBits.isFetch := reqFetch
++        fillBits.idx := evIdx
++        fillBits.superpage := fillSuper
++        fillBits.va := reqVa
++        fillBits.pte := fillPte
++        fillBits.ptePa := fillPtePa
++        fillBits.asid := io.asid
++        fillBits.aPend := fillAPend
++        fillBits.dPend := fillDPend
++        printf(p"WumingPtw: tlb-fill side=${Mux(reqFetch, 0.U, 1.U)} super=${fillSuper} idx=${evIdx} va=0x${Hexadecimal(GewuTlbRules.pageTag(fillSuper, reqVa))} pte=0x${Hexadecimal(fillPte)} aPend=${fillAPend} dPend=${fillDPend}\n")
++        respond(fillPa, false.B, 0.U(16.W), reqVa)
++      }
++    }
++  }
++
++  // ---- command --------------------------------------------------------
++  tlbCmd.io.start.valid := state === sIdle && io.cmd.valid
++  tlbCmd.io.start.bits := io.cmd.bits
++  io.cmdDone := tlbCmd.io.done
++  tlb.io.cmdProbe := tlbCmd.io.probe
++  tlbCmd.io.probeResult := tlb.io.cmdResult
++  tlb.io.cmdClear := tlbCmd.io.clear
++  tlb.io.cmdKill := tlbCmd.io.kill
++
++  // ---- A/D engine start (replacement fill or maintenance command) ------
++  ad.io.start.valid := adStart || tlbCmd.io.wb.valid
++  ad.io.start.bits := Mux(adStart, adBits, tlbCmd.io.wb.bits)
++  tlbCmd.io.wbDone := ad.io.done
++
++  // ---- page-table memory port: walker first, then the A/D engine ------
++  io.mem.req.valid := walker.io.mem.req.valid || ad.io.mem.req.valid
++  io.mem.req.bits := Mux(walker.io.mem.req.valid,
++    walker.io.mem.req.bits, ad.io.mem.req.bits)
++  walker.io.mem.req.ready := io.mem.req.ready
++  ad.io.mem.req.ready := io.mem.req.ready && !walker.io.mem.req.valid
++  walker.io.mem.resp.valid := io.mem.resp.valid
++  walker.io.mem.resp.bits := io.mem.resp.bits
++  ad.io.mem.resp.valid := io.mem.resp.valid
++  ad.io.mem.resp.bits := io.mem.resp.bits
++}

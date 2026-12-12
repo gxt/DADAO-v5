@@ -1,0 +1,392 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
+new file mode 100644
+index 0000000..4f9131a
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
+@@ -0,0 +1,386 @@
++// See LICENSE for license details.
++//
++// DADAO two-level page-table walk (`DADAO-12`「超页的地址转换」/「普通页的地址转换」,
++// `contract-tlb` TLB-07…TLB-11).
++//
++//   L1 index  VA[41:29]  (8192 entries x 8 B = 64 KiB table, 512 MiB coverage)
++//   L2 index  VA[28:16]  (8192 entries x 8 B = 64 KiB table, 64 KiB coverage)
++//   offset    VA[28:0]   (superpage, 512 MiB) / VA[15:0] (normal page, 64 KiB)
++//
++// A leaf L1 entry with `SP = 1` is a 512 MiB superpage and ends the walk; the
++// `SPF` bit selected by `VA[28:26]` says whether that 64 MiB fragment is in
++// memory.  A normal page is reached through the L2 table; its `GPF` bit
++// selected by `VA[15:13]` covers an 8 KiB fragment.  PTEs are big endian and
++// every page-table access uses a physical address.
++//
++// The walker only reads PTEs and decides the leaf.  It never writes back A/D
++// and never fills a TLB: the enclosing `GewuPtw` owns the replacement
++// write-back (TLB-12/TLB-15) and the fill.  A page-table page outside the
++// physical windows this machine backs is reported with detail 0, which the
++// core maps to plain `CFXMEM` (`ADR-0062` D3).
++//
++// One walk at a time (`maxOutstandingWalks = 1`): `start` is accepted in
++// `sIdle`, `done` marks the leaf/fault cycle.
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.util.PseudoLRU
++
++/** Walking context taken from the machine address map. */
++case class GewuWalkerParams(
++  /** Physical memory window a page table may live in. */
++  paRamBase: BigInt,
++  paRamSize: BigInt,
++  /** Read-only BootROM window: a page table may be *read* there. */
++  romBase: BigInt,
++  romSize: BigInt,
++  /** Walks in flight; only 1 is implemented. */
++  maxOutstandingWalks: Int = 1,
++  /** PTE cache (an independent small leaf cache, not an L2TLB):
++    * `pteCacheSets` groups x `pteCacheEntries / pteCacheSets` ways, indexed by
++    * the PTE physical address, replaced by RocketChip `PseudoLRU` with invalid
++    * entries first.  Only leaf PTEs are stored.  0 disables the cache. */
++  pteCacheEntries: Int = 16,
++  pteCacheSets: Int = 2
++) {
++  require(maxOutstandingWalks == 1,
++    "GewuWalker: only one outstanding walk is implemented")
++  require(pteCacheEntries == 0 ||
++    (pteCacheSets > 0 && pteCacheEntries % pteCacheSets == 0),
++    "GewuWalker: pteCacheEntries must divide into pteCacheSets groups")
++  val pteCacheWays: Int = if (pteCacheSets > 0) pteCacheEntries / pteCacheSets else 0
++  require(pteCacheEntries == 0 || (pteCacheWays & (pteCacheWays - 1)) == 0,
++    "GewuWalker: the PTE-cache way count must be a power of two")
++}
++
++class GewuWalkReq extends Bundle {
++  /** Access address (`VA[41:0]` valid; the core already routed the memory
++    * window here, `contract-tlb` TLB-42). */
++  val va = UInt(64.W)
++  val isFetch = Bool()
++  val isWrite = Bool()
++}
++
++/** The walk's answer: either a physical address or a page-table fault, plus
++  * the leaf fields the TLB fill needs. */
++class GewuWalkResult extends Bundle {
++  val pa = UInt(64.W)
++  val fault = Bool()
++  /** One hot bit of the `cfx_ptw cg8 rc4` detail bitmap, or 0 for the
++    * non-PTW core access fault. */
++  val detail = UInt(16.W)
++  /** `excp_cause_info`: the access address (or the PTE physical address for a
++    * write-back failure, which the caller produces). */
++  val info = UInt(64.W)
++  val isFetch = Bool()
++  val va = UInt(64.W)
++  val superpage = Bool()
++  val pte = UInt(64.W)
++  val ptePa = UInt(64.W)
++  val asid = UInt(16.W)
++  val aPend = Bool()
++  val dPend = Bool()
++}
++
++class GewuWalker(p: GewuWalkerParams) extends Module {
++  val io = IO(new Bundle {
++    val start = Input(Bool())
++    val busy = Output(Bool())
++    val req = Input(new GewuWalkReq)
++    /** `inner_run_mode` selects the HSJU bit. */
++    val runMode = Input(UInt(2.W))
++    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`. */
++    val ptbr = Input(UInt(40.W))
++    /** `cfx_ptw_tlb_asid`; carried into the fill. */
++    val asid = Input(UInt(16.W))
++    val done = Output(Valid(new GewuWalkResult))
++    /** Invalidate the PTE cache entry for this physical address (a PTE the
++      * hardware wrote, or a TLB entry that was evicted). */
++    val pteInvalidate = Input(Valid(UInt(64.W)))
++    /** Drop all cached PTEs (a `cfx_ptw_tlb_control` command). */
++    val pteClear = Input(Bool())
++    /** Page-table reads. */
++    val mem = new Bundle {
++      val req = Decoupled(new GewuPtwMemReq)
++      val resp = Flipped(Valid(new GewuPtwMemResp))
++    }
++  })
++
++  // ---- physical windows a page table may live in -----------------------
++  private def inWindow(x: UInt, base: BigInt, size: BigInt): Bool =
++    x >= base.U(64.W) && x < (base + size).U(64.W)
++  private def inPtwMemory(pa: UInt): Bool =
++    inWindow(pa, p.paRamBase, p.paRamSize) || inWindow(pa, p.romBase, p.romSize)
++
++  private val sIdle :: sL1Req :: sL1Wait :: sLeafL1 :: sL2Req :: sL2Wait :: sLeafL2 :: Nil =
++    Enum(7)
++  private val state = RegInit(sIdle)
++  io.busy := state =/= sIdle
++
++  // request context
++  private val reqVa = RegInit(0.U(64.W))
++  private val reqFetch = RegInit(false.B)
++  private val reqWrite = RegInit(false.B)
++
++  // leaf context
++  private val leafPte = RegInit(0.U(64.W))
++  private val leafPtePa = RegInit(0.U(64.W))
++  private val l2PaReg = RegInit(0.U(64.W))
++
++  // response registers (single-cycle valid)
++  private val doneValid = RegInit(false.B)
++  private val doneBits = RegInit(0.U.asTypeOf(new GewuWalkResult))
++  io.done.valid := doneValid
++  io.done.bits := doneBits
++
++  // ---- set-associative PTE cache (a small independent leaf cache) ------
++  //
++  // `pteCacheSets` groups x `pteCacheWays` ways.  Set index = the leaf PTE
++  // physical address bits [3 + log2(sets) - 1 : 3]; tag = the remaining high
++  // bits; the line stores the 64-bit leaf PTE as read.  Replacement is
++  // RocketChip `PseudoLRU` with invalid entries first.  Only leaf PTEs are
++  // stored (non-leaf table reads are not cached).
++  private val cacheOn = p.pteCacheEntries > 0
++  private val cacheSets = if (cacheOn) p.pteCacheSets else 0
++  private val cacheWays = if (cacheOn) p.pteCacheWays else 0
++  private val cacheIdxBits = if (cacheOn) log2Ceil(cacheSets) else 0
++  private val cacheTagBits = 64 - 3 - cacheIdxBits
++  private val cachePlru = if (cacheOn) Some(new PseudoLRU(cacheWays)) else None
++  private val pteValid =
++    if (cacheOn) Some(RegInit(VecInit(Seq.fill(cacheSets)(
++      VecInit(Seq.fill(cacheWays)(false.B))))))
++    else None
++  private val pteTags =
++    if (cacheOn) Some(RegInit(VecInit(Seq.fill(cacheSets)(
++      VecInit(Seq.fill(cacheWays)(0.U(cacheTagBits.W)))))))
++    else None
++  private val pteData =
++    if (cacheOn) Some(RegInit(VecInit(Seq.fill(cacheSets)(
++      VecInit(Seq.fill(cacheWays)(0.U(64.W)))))))
++    else None
++  private val cacheState =
++    if (cacheOn) Some(RegInit(VecInit(
++      Seq.fill(cacheSets)(0.U(cachePlru.get.nBits.W)))))
++    else None
++
++  private def cacheIdx(pa: UInt): UInt = pa(3 + cacheIdxBits - 1, 3)
++  private def cacheTag(pa: UInt): UInt = pa(63, 3 + cacheIdxBits)
++  private def cacheWayHit(pa: UInt): Seq[Bool] =
++    if (cacheOn) {
++      val set = cacheIdx(pa)
++      (0 until cacheWays).map { w =>
++        pteValid.get(set)(w) && pteTags.get(set)(w) === cacheTag(pa)
++      }
++    } else Nil
++  private def cacheHit(pa: UInt): Bool =
++    if (cacheOn) cacheWayHit(pa).reduce(_ || _) else false.B
++  private def cacheHitWay(pa: UInt): UInt =
++    if (cacheOn) PriorityEncoder(cacheWayHit(pa)) else 0.U
++  private def cacheRead(pa: UInt): UInt =
++    if (cacheOn) pteData.get(cacheIdx(pa))(cacheHitWay(pa)) else 0.U(64.W)
++  private def cacheAccess(pa: UInt, way: UInt): Unit = {
++    if (cacheOn) {
++      val set = cacheIdx(pa)
++      cacheState.get(set) :=
++        cachePlru.get.get_next_state(cacheState.get(set), way)
++    }
++  }
++  private def cacheWrite(pa: UInt, data: UInt): Unit = {
++    if (cacheOn) {
++      val set = cacheIdx(pa)
++      val hits = cacheWayHit(pa)
++      when(hits.reduce(_ || _)) {
++        // A leaf that hit on the lookup: only refresh its PLRU position.
++        cacheAccess(pa, PriorityEncoder(hits))
++      }.otherwise {
++        val valids = (0 until cacheWays).map(w => pteValid.get(set)(w))
++        val allValid = valids.reduce(_ && _)
++        val way = Mux(allValid, cachePlru.get.get_replace_way(cacheState.get(set)),
++          PriorityEncoder(valids.map(!_)))
++        pteValid.get(set)(way) := true.B
++        pteTags.get(set)(way) := cacheTag(pa)
++        pteData.get(set)(way) := data
++        cacheAccess(pa, way)
++      }
++    }
++  }
++
++  private def respond(pa: UInt, fault: Bool, detail: UInt, info: UInt,
++                      superpage: Bool = false.B, pte: UInt = 0.U(64.W),
++                      ptePa: UInt = 0.U(64.W), aPend: Bool = false.B,
++                      dPend: Bool = false.B): Unit = {
++    doneValid := true.B
++    doneBits.pa := pa
++    doneBits.fault := fault
++    doneBits.detail := detail
++    doneBits.info := info
++    doneBits.isFetch := reqFetch
++    doneBits.va := reqVa
++    doneBits.superpage := superpage
++    doneBits.pte := pte
++    doneBits.ptePa := ptePa
++    doneBits.asid := io.asid
++    doneBits.aPend := aPend
++    doneBits.dPend := dPend
++    state := sIdle
++  }
++
++  // ---- cache-port access of one 8-byte beat ----------------------------
++  // The request is driven combinationally from the requesting state (which is
++  // held until `req.ready`), so it is never retracted and never carries a
++  // stale address.
++  private val l1PaNow = Cat(io.ptbr, 0.U(16.W)) +
++    Cat(0.U(53.W), reqVa(41, 29), 0.U(3.W))
++  private val l1Hit = cacheHit(l1PaNow)
++  private val l2Hit = cacheHit(l2PaReg)
++  private val drivingGet =
++    (state === sL1Req && !l1Hit) || (state === sL2Req && !l2Hit)
++  private val aPa = Mux(state === sL1Req, l1PaNow, l2PaReg)
++  io.mem.req.valid := drivingGet
++  io.mem.req.bits.addr := aPa
++  // Page-table walks are physical: VPO == PPO, so the cache index is the same.
++  io.mem.req.bits.vaddr := aPa
++  io.mem.req.bits.write := false.B
++  io.mem.req.bits.wdata := 0.U
++  io.mem.req.bits.wmask := 0.U
++  // Address of the request actually accepted, for the PTE's own PA.
++  private val sentPa = RegInit(0.U(64.W))
++  when(io.mem.req.fire) { sentPa := aPa }
++  private val tlFire = io.mem.resp.valid
++  private val tlFail = tlFire && io.mem.resp.bits.error
++
++  // ---- leaf decision (shared by the L1-superpage and L2 paths) ----------
++  private def decideLeaf(pte: UInt, superpage: Bool): Unit = {
++    val v = reqVa
++    val fragOk = pte(GewuTlbRules.fragBit(superpage, v))
++    val hsjuOk = (pte >> (60.U + io.runMode))(0)
++    val rwxOk = Mux(reqFetch, pte(5), Mux(reqWrite, pte(6), pte(7)))
++    val aPend = !pte(3)
++    val dPend = reqWrite && !reqFetch && !pte(2)
++
++    when(!fragOk) {
++      respond(0.U, true.B, GewuTlbRules.missFragDetail(reqFetch, superpage), v,
++        superpage, pte, leafPtePa, aPend, dPend)
++    }.elsewhen(!hsjuOk) {
++      respond(0.U, true.B, GewuTlbRules.hsjuDetail(io.runMode), v,
++        superpage, pte, leafPtePa, aPend, dPend)
++    }.elsewhen(!rwxOk) {
++      respond(0.U, true.B, GewuTlbRules.rwxDetail(reqFetch, reqWrite), v,
++        superpage, pte, leafPtePa, aPend, dPend)
++    }.otherwise {
++      respond(GewuTlbRules.pageBaseOf(pte, superpage) |
++        GewuTlbRules.pageOffset(superpage, v),
++        false.B, 0.U(16.W), v, superpage, pte, leafPtePa, aPend, dPend)
++    }
++  }
++
++  // ---- main FSM --------------------------------------------------------
++  when(state === sIdle) {
++    doneValid := false.B
++    when(io.start) {
++      reqVa := io.req.va
++      reqFetch := io.req.isFetch
++      reqWrite := io.req.isWrite
++      state := sL1Req
++    }
++  }
++
++  // L1: `PTBR` holds `PPN[55:16]`; the entry address is `PTBR + VA[41:29]*8`.
++  when(state === sL1Req) {
++    when(!inPtwMemory(l1PaNow)) {
++      // A page-table page outside the windows this machine backs is a non-PTW
++      // core-internal access fault: plain `CFXMEM` (detail 0, `ADR-0062` D3).
++      respond(0.U, true.B, 0.U(16.W), reqVa)
++    }.elsewhen(l1Hit) {
++      cacheAccess(l1PaNow, cacheHitWay(l1PaNow))
++      printf(p"GewuWalker: pte-hit pa=0x${Hexadecimal(l1PaNow)}\n")
++      leafPte := cacheRead(l1PaNow)
++      leafPtePa := l1PaNow
++      state := sLeafL1
++    }.otherwise {
++      when(io.mem.req.ready) { state := sL1Wait }
++    }
++  }
++  when(state === sL1Wait) {
++    when(tlFail) {
++      respond(0.U, true.B, 0.U(16.W), reqVa)
++    }.elsewhen(tlFire) {
++      leafPte := io.mem.resp.bits.data
++      leafPtePa := sentPa
++      state := sLeafL1
++    }
++  }
++
++  when(state === sLeafL1) {
++    val pte = leafPte
++    when(!pte(0)) {
++      // `P = 0`: `SP = 1` is a missing superpage, `SP = 0` a missing page.
++      respond(0.U, true.B, GewuTlbRules.missPageDetail(reqFetch, pte(1)), reqVa)
++    }.elsewhen(pte(1)) {
++      // Superpage: the walk ends here, `SPF` decides the fragment.  This is a
++      // leaf PTE, so it is cached.
++      cacheWrite(leafPtePa, pte)
++      decideLeaf(pte, true.B)
++    }.otherwise {
++      // L2 address = `PTE[55:16]` page + VA[28:16]*8.
++      l2PaReg := Cat(pte(55, 16), 0.U(16.W)) +
++        Cat(0.U(53.W), reqVa(28, 16), 0.U(3.W))
++      state := sL2Req
++    }
++  }
++
++  when(state === sL2Req) {
++    when(!inPtwMemory(l2PaReg)) {
++      respond(0.U, true.B, 0.U(16.W), reqVa)
++    }.elsewhen(l2Hit) {
++      cacheAccess(l2PaReg, cacheHitWay(l2PaReg))
++      printf(p"GewuWalker: pte-hit pa=0x${Hexadecimal(l2PaReg)}\n")
++      leafPte := cacheRead(l2PaReg)
++      leafPtePa := l2PaReg
++      state := sLeafL2
++    }.otherwise {
++      when(io.mem.req.ready) { state := sL2Wait }
++    }
++  }
++  when(state === sL2Wait) {
++    when(tlFail) {
++      respond(0.U, true.B, 0.U(16.W), reqVa)
++    }.elsewhen(tlFire) {
++      leafPte := io.mem.resp.bits.data
++      leafPtePa := sentPa
++      state := sLeafL2
++    }
++  }
++  when(state === sLeafL2) {
++    val pte = leafPte
++    when(!pte(0)) {
++      respond(0.U, true.B, GewuTlbRules.missPageDetail(reqFetch, false.B), reqVa)
++    }.otherwise {
++      // An L2 entry is a leaf PTE; cache it before the leaf decision.
++      cacheWrite(leafPtePa, pte)
++      decideLeaf(pte, false.B)
++    }
++  }
++
++  // Invalidation wins over a same-cycle fill of the same line.
++  when(io.pteClear) {
++    if (cacheOn) {
++      for (s <- 0 until cacheSets; w <- 0 until cacheWays) {
++        pteValid.get(s)(w) := false.B
++      }
++    }
++  }
++  when(io.pteInvalidate.valid) {
++    if (cacheOn) {
++      val set = cacheIdx(io.pteInvalidate.bits)
++      for (w <- 0 until cacheWays) {
++        when(pteValid.get(set)(w) &&
++          pteTags.get(set)(w) === cacheTag(io.pteInvalidate.bits)) {
++          pteValid.get(set)(w) := false.B
++        }
++      }
++    }
++  }
++}

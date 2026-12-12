@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..39bc88c
+index 0000000..b10268f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3764 @@
+@@ -0,0 +1,3772 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -163,7 +163,7 @@ index 0000000..39bc88c
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +import freechips.rocketchip.util.PlusArg
-+import gewu.{GewuCauseId, GewuFile, GewuPtwDetail}
++import gewu.{GewuCauseId, GewuFile, GewuPtw, GewuPtwCommand, GewuPtwDetail}
 +
 +/** m21-chipyard-012: the register-file read addressing of one instruction word.
 +  *
@@ -335,19 +335,19 @@ index 0000000..39bc88c
 +  // compile-time false and no address can enter the walker.
 +  private val ptwEnable = gewu.io.ptw.map(_.enable).getOrElse(false.B)
 +
-+  // ---- page-table walker (`m16-chipyard-007`) ----------------------------
++  // ---- address translation (`cfx_ptw`) ----------------------------------
 +  //
-+  // The walker reaches memory through the D-cache's page-table port
-+  // (`m16-chipyard-009`): the core is parked in `sXlate` while a translation —
-+  // or a `cfx_ptw_tlb_control` command — runs, so no data request is
-+  // outstanding.  Only a translating machine instantiates it (Tiny keeps zero
-+  // `ptw` in its RTL: its address path never leaves the core-internal windows).
-+  private val ptw = if (params.useVM) Some(Module(new WumingPtw(
-+    WumingPtwParams(
-+      paRamBase = requiredValue(params.paRamBase, "paRamBase"),
-+      paRamSize = requiredValue(params.paRamSize, "paRamSize"),
-+      romBase = requiredValue(params.bootromBase, "bootromBase"),
-+      romSize = requiredValue(params.bootromSize, "bootromSize"))))) else None
++  // The TLB arrays, the two-level walk, the A/D write-back and the
++  // invalidation commands are `gewu`'s (`GewuTlb`/`GewuWalker`/`GewuTlbCmd`);
++  // this core only issues a translation request and consumes its answer.  The
++  // engines reach memory through the D-cache's page-table port: the core is
++  // parked in `sXlate` while a translation or a `cfx_ptw_tlb_control` command
++  // runs, so no data request is outstanding.  Only a translating machine
++  // instantiates them (Tiny keeps no `ptw` in its RTL: its address path never
++  // leaves the core-internal windows).
++  private val ptw = if (params.useVM) {
++    Some(Module(new GewuPtw(gewuParams.ptw.get)))
++  } else None
 +
 +  // ---- data cache (`m16-chipyard-009`) -----------------------------------
 +  // 8 ways x 32 groups x 64 B = 16 KiB (VA/VPO index, PA tag; user ruling
@@ -402,7 +402,7 @@ index 0000000..39bc88c
 +  private val ptwReqFetch = WireDefault(false.B)
 +  private val ptwReqWrite = WireDefault(false.B)
 +  private val ptwCmdValid = WireDefault(false.B)
-+  private val ptwCmdBits = WireDefault(0.U.asTypeOf(new WumingPtwCommand))
++  private val ptwCmdBits = WireDefault(0.U.asTypeOf(new GewuPtwCommand))
 +  // `cfx_ptw cg8 rc4` is hardware-written on every PTW fault (`DADAO-12`「cfx_ptw - page table walker」):
 +  // the cause is always `PTWFAULT` (`1<<15`) and this 16-bit one-hot detail is
 +  // latched by `gewu` in the same cycle as the exception entry.
@@ -1519,8 +1519,16 @@ index 0000000..39bc88c
 +      addressOrder(io.dmem.d.bits.data))
 +    else addressOrder(io.dmem.d.bits.data)
 +  for (m <- ptw if dcOn) {
-+    m.io.mem.req <> dcache.get.io.ptw.req
-+    m.io.mem.resp <> dcache.get.io.ptw.resp
++    dcache.get.io.ptw.req.valid := m.io.mem.req.valid
++    dcache.get.io.ptw.req.bits.addr := m.io.mem.req.bits.addr
++    dcache.get.io.ptw.req.bits.vaddr := m.io.mem.req.bits.vaddr
++    dcache.get.io.ptw.req.bits.write := m.io.mem.req.bits.write
++    dcache.get.io.ptw.req.bits.wdata := m.io.mem.req.bits.wdata
++    dcache.get.io.ptw.req.bits.wmask := m.io.mem.req.bits.wmask
++    m.io.mem.req.ready := dcache.get.io.ptw.req.ready
++    m.io.mem.resp.valid := dcache.get.io.ptw.resp.valid
++    m.io.mem.resp.bits.data := dcache.get.io.ptw.resp.bits.data
++    m.io.mem.resp.bits.error := dcache.get.io.ptw.resp.bits.error
 +  }
 +
 +  // The element source for a store beat is read combinationally on the r2

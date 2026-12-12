@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..75817c4
+index 0000000..ed72195
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,668 @@
+@@ -0,0 +1,681 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters (m12-chipyard-001).
@@ -388,8 +388,21 @@ index 0000000..75817c4
 +    runCfxReset = WumingCfxHa.power,
 +    hypvMode = 3,
 +    switchModeValue = 3,
-+    // cfx_ptw's register rows exist only on the translating machine.
-+    ptw = if (p.useVM) Some(GewuPtwParams(WumingCfxHa.ptw)) else None,
++    // cfx_ptw's register rows exist only on the translating machine, and they
++    // carry the walk/TLB geometry plus the physical windows a page table may
++    // live in (the entries themselves are `GewuTlb`, outside this register file).
++    ptw = if (p.useVM) Some(GewuPtwParams(
++      cfxId = WumingCfxHa.ptw,
++      nSets = 2,
++      nWays = 8,
++      nSuperEntries = 4,
++      nRequesters = 1,
++      maxOutstandingWalks = 1,
++      pteCacheEntries = 16,
++      paRamBase = required(p.paRamBase, "paRamBase"),
++      paRamSize = required(p.paRamSize, "paRamSize"),
++      romBase = required(p.bootromBase, "bootromBase"),
++      romSize = required(p.bootromSize, "bootromSize"))) else None,
 +    // cfx_cache's register rows exist only on Kaiwu-Vast (CACHE-27); Tiny
 +    // keeps the rows undefined, i.e. CFXREG (CACHE-28).
 +    cache = if (p.useVM) Some(GewuCacheParams(WumingCfxHa.cache, 0x3)) else None,

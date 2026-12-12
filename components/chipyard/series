@@ -10,6 +10,10 @@ generators/chipyard/src/main/scala/iobinders/IOBinders.scala.patch
 generators/chipyard/src/main/scala/iobinders/WumingSuccess.scala.patch
 generators/dadao-gewu/build.sbt.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala.patch
 generators/dadao-wuming/build.sbt.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.fpga.hex.patch
@@ -31,11 +35,9 @@ generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala.patch
-generators/dadao-wuming/src/main/scala/wuming/common/WumingPtw.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala.patch
-generators/dadao-wuming/src/main/scala/wuming/common/WumingTlb.scala.patch
 generators/dadao-wuqing/build.sbt.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala.patch
