@@ -13,6 +13,7 @@
 
 - `WumingPtw` 是一个 18 态 FSM，混了四件事：TLB 查表（`sIdle`/`sHit`）、两级走查（`sL1*`/`sL2*`）、淘汰写回（`sEv*`）、`cfx_ptw` 维护命令（`sCmd*`）。
 - 用户裁定（2026-12-12）：Gewu 拥有机器状态（含 TLB 内容与维护）；核只保留程序可见状态与执行时序。功能划分清晰优先，复杂操作走 MCP；频率初定 40 MHz（不足可 20 MHz）。
+- **用户裁定（2026-12-12）**：`ADR-0069` D3 就地修订为「Gewu 拥有机器控制状态与 cfx 实现，数组实例化在 tile 内、数据通路直连核」；`rd`/`rf` 端口取 **2R1W**（`rrrr` 仅两个目的都非 `rd0` 时多一拍）；`MemUnit` 等访存采用 **stall 到 resp**；`GewuUart`/`GewuBlk`/`GewuLlc` 本期**只定义端口**；取指方案与时间源仍待定，不影响本任务（TLB/walker/维护）。
 - 契约约束：`contract-tlb` TLB-01（TLB 属 cfx_ptw）、TLB-17（clean 保留 / invalid 不写回删除 / flush 回写后删除）、TLB-19/21/23（编码、判序、三档范围）、TLB-37（同步完成、遇错即停、回写失败不删除）。
 
 ## 目标
