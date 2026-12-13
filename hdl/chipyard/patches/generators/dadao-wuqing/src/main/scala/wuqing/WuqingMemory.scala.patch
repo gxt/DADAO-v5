@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..5858ad1
+index 0000000..eecaaa7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,712 @@
+@@ -0,0 +1,716 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
@@ -652,18 +652,22 @@ index 0000000..5858ad1
 +    val ea = (cur.blkAddr + (blkIdx << cur.memSize))(47, 0)
 +    val alignMask = (1.U << cur.memSize) - 1.U
 +    val aligned = (ea & alignMask) === 0.U
++    // `auxIdx` must not depend on `aligned` (an AND-reduce over the 48-bit
++    // element address).
++    when(store) {
++      auxGrp := cur.srcGrp
++      auxIdx := cur.srcIdx + blkIdx
++    }
 +    when(!aligned) {
 +      raiseFault(cur.ip, cur.inst, cur.seq, WuqingExc.MALIGN.U, Cat(0.U(16.W), ea))
 +    }.otherwise {
-+      when(store) {
-+        auxGrp := cur.srcGrp
-+        auxIdx := cur.srcIdx + blkIdx
-+      }
 +      reqValid := true.B
 +      reqBits.we := store
 +      reqBits.size := cur.memSize
 +      reqBits.addr := ea
-+      reqBits.wdata := auxVal
++      // A load carries no write data (`WuqingCore` selects `getBits` when
++      // `we` is low).
++      reqBits.wdata := Mux(store, auxVal, 0.U(64.W))
 +    }
 +  }
 +

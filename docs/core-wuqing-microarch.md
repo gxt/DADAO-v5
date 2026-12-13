@@ -317,6 +317,16 @@
 - **周期/功能**：同镜像 A/B（改前 / 改后 / `cp`+md5 还原三份独立重建）**275/275 逐镜像零拍差**（exec delta 直方图 `{0: 103262}`、issue gap `{0: 102987}`、合计 2804278 拍），S12–S18 **20/20** 且三份 asserted families 全等 ⇒ 本切法**不需要重标周期表**；275/275 签名 + 40/40 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 RAS/块复制/分类/ldm-stm/call-ret 专项（1713 检查点、321 故障槽）三态全绿。三份 trace 模拟器 md5：改前与还原同为 `8797fbe8…`（还原后逐字节复现改前）、改后 `4f116452…`。
 - **负结论**：`pushEntry.data` 按源拆分（0 拍）只压尾段、单独不足（切点后尾段仅 8.637 ns）；`wbSecondCycle` 仍不需要。**未决**：窄 load 旧值合并锥（11.131 ns）与 `wb↔ras` 上百行的跨度要分开处置（前者改采样点或 +1 拍，后者是 floorplan/放置）。
 
+**MEM 块传送辅助读口（`auxIdx` 去对齐比较器，2026-12-13）**：046 后 100 MHz（032/044 flow）的 `cur_blkAddr→dData` 族（AltSpread candidate 40 条；canonical 放置换成 `blkIdx→dData` 24 条）不是地址/移位锥，而是**块传送请求的辅助读口地址**：BLK 把 `auxGrp/auxIdx` 写在 `when(!aligned)` 的 `otherwise` 里，Chisel 末尾连接把 `aligned`（`blkAddr + (blkIdx << memSize)` 的 48 位 AND-reduce）并进 `auxIdx` 的优先级选择器；读地址 → RF/RAS 63:1 读出 → `auxVal` → `memReq.wdata` → 核心 lane-swap/shift → `dData` 的锥因此从**地址加法器**起。canonical 放置的 worst（`blkIdx→dData` 10.385 ns / 21 级，logic 1.856 / route 8.529）三段：MEM 前段（地址加法器 + 读地址选择）**4.040**、RF/RAS 63:1 读出 **3.552**、`auxVal→dData` 尾段 **2.570**。
+
+- **改动**：① BLK 请求的 `when(store){auxGrp,auxIdx}` 移出 `!aligned` 分支（读地址不再依赖对齐比较器；MALIGN 拍读出的值不使用）；② 请求的 `wdata` 对非 store 置 0（`WuqingCore` 在 `we` 低时取 `getBits`，写数不进请求）。读地址取值、请求 fire 拍、`auxCaptured` 与 `stm` 的请求拍读均未变 ⇒ **0 拍**。
+- **100 MHz**（032/044 flow；pre = zzx202 / post = server207，同载荷族）：pre **WNS −1.188 / TNS −1512.826 / failing 5284**（与 046 post 臂逐位相同 ⇒ 跨节点复现）、post **WNS −0.424 / TNS −185.507 / failing 1610**，LUT 100307→100280、FF 47680→47699。ΔWNS **+0.764**、failing **−69%**、TNS **−88%**。canonical −0.405 是 **M19 flow**（`synth=runtimeoptimized` / `route=Explore`）；同 flow 复测 postc（与 post 同载荷）⇒ **WNS +0.011 / TNS 0 / failing 0**（100 MHz 达标）、LUT 102650 / FF 48125（canonical 102697 / 48122）。
+- **probe**：`b1 cur_blkAddr→dData` **11.240 ns / 19 级 → 7.337 ns / 6 级**、`b2 cur_blkAddr→pushEntry_data` **11.131 / 19 → 无路径**、`b4 blkIdx→dData` **11.216 / 19 → 9.798 / 18**（残段 = `stm` 元素读索引加法 + 63:1 读出，slack +0.085，已离开 top-100）；`a1 wbq→pushEntry` 11.054→8.634、`a2 mem/cur→pushEntry` 11.131→9.118。g1–g8 两臂见运行期证据。
+- **族换源**：top-100 `cur_blkAddr→dData` **40→0**；新 worst 族 `mrptrReg→sourceMask` 47 条（−0.406）与 `mrptrReg→nbusy` 31（−0.394），再次 `id2ex_ctrl_opWidth→pushEntry_data` 10（−0.424，即 WNS）——都属 RAS 状态/EX 控制扇出，不在 MEM。
+- **周期/功能**：同镜像 A/B（pre / post / `cp`+md5 还原三份独立重建，还原态模拟器 md5 与 pre 逐字节相同）**275/275 逐镜像零拍差**（exec `{0: 103262}`、gap `{0: 102987}`、合计 2804278 拍），S12–S18 **20/20** 且三态 asserted families 全等；275/275 签名 + 40/40 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 ldm/stm/块复制/分类/RAS（1713 检查点、321 故障槽）三态全绿。
+- **注入**：源回退到 pre ⇒ 重导出的 `WuqingMemory.sv` md5 回到 `c37c46f6…`（pre 网表），pre 臂 `cur_blkAddr→dData` 40 条与 `b1` 11.240 ns 重现；`cp`+md5 还原回 post 网表 `3180a69a…`，与 P&R 载荷逐字节相同。
+- **未选组（窄 load 旧值合并）**：`io.auxData` 在响应拍与 `loadValue` 合成 `pushEntry.data`；canonical 下 9.611 / 9.565 ns（slack +0.42/+0.30）**不违反**，032/044 flow 下的 11.054/11.131 属本件的同一条读口锥（改后 8.634/9.118）。把采样点提前一拍会与 WB 写同拍读到旧值（`rf` 辅助读口无 WB 旁路），需 +1 拍或接受语义窗口 ⇒ 顺延另立。
+
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
 > **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 的脚本逐行比对；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（脚本显式 SKIP 并打印原因）。
