@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..aa00bbe
+index 0000000..8e5c9c3
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,834 @@
+@@ -0,0 +1,844 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -148,6 +148,11 @@ index 0000000..aa00bbe
 +  ras.io.wEn := wb.io.rasWEn
 +  ras.io.wIdx := wb.io.rasWIdx
 +  ras.io.wData := wb.io.rasWData
++  ras.io.wEnNext := wb.io.rasWEnNext
++  ras.io.wIdxNext := wb.io.rasWIdxNext
++  ras.io.directWEn := false.B
++  ras.io.directWIdx := 0.U
++  ras.io.directWData := 0.U
 +  ras.io.setRacnt := wb.io.rasSetRacnt
 +  ras.io.racntIn := wb.io.rasRacnt
 +  ras.io.setMrptr := wb.io.rasSetMrptr
@@ -739,6 +744,11 @@ index 0000000..aa00bbe
 +    rasTrace.io.wEn := ras.io.wEn
 +    rasTrace.io.wIdx := ras.io.wIdx
 +    rasTrace.io.wData := ras.io.wData
++    rasTrace.io.wEnNext := ras.io.wEnNext
++    rasTrace.io.wIdxNext := ras.io.wIdxNext
++    rasTrace.io.directWEn := false.B
++    rasTrace.io.directWIdx := 0.U
++    rasTrace.io.directWData := 0.U
 +    rasTrace.io.setRacnt := ras.io.setRacnt
 +    rasTrace.io.racntIn := ras.io.racntIn
 +    rasTrace.io.setMrptr := ras.io.setMrptr

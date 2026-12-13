@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 new file mode 100644
-index 0000000..26e7efe
+index 0000000..d45d06b
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,76 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` write-back queue,
@@ -25,6 +25,9 @@ index 0000000..26e7efe
 +  val depth = params.wbqDepth
 +  val push = Flipped(Decoupled(new WuqingWbEntry))
 +  val pop = Decoupled(new WuqingWbEntry)
++  /** The entry `pop` will present next cycle under this cycle's push/pop. */
++  val popNext = Output(new WuqingWbEntry)
++  val countNext = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
 +  val empty = Output(Bool())
 +  val full = Output(Bool())
 +  val count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
@@ -52,6 +55,15 @@ index 0000000..26e7efe
 +  val doPush = io.push.valid && io.push.ready
 +  val doPop = io.pop.valid && io.pop.ready
 +  io.push.ready := count < depth.U && !io.flush
++
++  val headNext = Mux(io.flush, 0.U,
++    Mux(doPop, Mux(head === (depth - 1).U, 0.U, head + 1.U), head))
++  io.countNext := Mux(io.flush, 0.U,
++    count + doPush.asUInt - doPop.asUInt)
++  // The pushed entry can land exactly on the next head (empty queue, or a
++  // one-entry queue that pops and pushes in the same cycle).
++  io.popNext := Mux(doPush && tail === headNext, io.push.bits,
++    entries(headNext))
 +
 +  when(io.flush) {
 +    head := 0.U

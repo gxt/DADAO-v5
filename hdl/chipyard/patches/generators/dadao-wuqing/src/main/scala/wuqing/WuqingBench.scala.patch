@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..4ad75bd
+index 0000000..055deb0
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,817 @@
+@@ -0,0 +1,822 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -387,9 +387,14 @@ index 0000000..4ad75bd
 +  ras.io.foldDec := wb.io.rasFoldDec
 +  ras.io.setTop := wb.io.rasSetTop || io.rasTopSetEn
 +  ras.io.setTopData := Mux(io.rasTopSetEn, io.rasTopData, wb.io.rasSetTopData)
-+  ras.io.wEn := wb.io.rasWEn || io.rasWrEn
-+  ras.io.wIdx := Mux(io.rasWrEn, io.rasWrIdx, wb.io.rasWIdx)
-+  ras.io.wData := Mux(io.rasWrEn, io.rasWrData, wb.io.rasWData)
++  ras.io.wEn := wb.io.rasWEn
++  ras.io.wIdx := wb.io.rasWIdx
++  ras.io.wData := wb.io.rasWData
++  ras.io.wEnNext := wb.io.rasWEnNext
++  ras.io.wIdxNext := wb.io.rasWIdxNext
++  ras.io.directWEn := io.rasWrEn
++  ras.io.directWIdx := io.rasWrIdx
++  ras.io.directWData := io.rasWrData
 +  ras.io.setRacnt := wb.io.rasSetRacnt || io.rasInitEn
 +  ras.io.racntIn := Mux(io.rasInitEn, io.rasRacnt, wb.io.rasRacnt)
 +  ras.io.setMrptr := wb.io.rasSetMrptr || io.rasInitEn

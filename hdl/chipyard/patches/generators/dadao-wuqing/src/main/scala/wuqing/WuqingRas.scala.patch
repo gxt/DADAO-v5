@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 new file mode 100644
-index 0000000..d7523cc
+index 0000000..2e6392b
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,258 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` return-address stack,
@@ -51,6 +51,16 @@ index 0000000..d7523cc
 +  val wEn = Input(Bool())
 +  val wIdx = Input(UInt(6.W))
 +  val wData = Input(UInt(64.W))
++  /** The queue head that will drive `wEn`/`wIdx`/`wData` next cycle.  The
++    * array write select is decoded from it into a register, so the physical
++    * slot decode is not between the index register and the write-enable pins. */
++  val wEnNext = Input(Bool())
++  val wIdxNext = Input(UInt(6.W))
++  /** Direct array write for the bench harnesses' state preload; the SoC ties
++    * it off (nothing in the pipeline drives it). */
++  val directWEn = Input(Bool())
++  val directWIdx = Input(UInt(6.W))
++  val directWData = Input(UInt(64.W))
 +  val setRacnt = Input(Bool())
 +  val racntIn = Input(UInt(6.W))
 +  val setMrptr = Input(Bool())
@@ -127,6 +137,14 @@ index 0000000..d7523cc
 +  val pushPtr = Mux(pushNext >= 63.U, pushNext - 63.U, pushNext)
 +  val popPtr = Mux(topPtr === 0.U, 62.U, topPtr - 1.U)
 +
++  // `spec/SimRISC-00 §2.4.1 C1`: the first push (RACNT == 0) installs the new
++  // top in place — the hidden base does not move, so the residual logical view
++  // (the `trace-format` "窗口外残留槽") stays identical to the wuming golden.
++  val pushInPlace = io.push && racntReg === 0.U
++  val fold = io.foldInc || io.foldDec
++  val topPtrNext = Mux(io.setTop || pushInPlace, topPtr,
++    Mux(io.push, pushPtr, Mux(io.pop, popPtr, topPtr)))
++
 +  // Three separate refresh reads (one per destination shadow): each select is a
 +  // single precomputed ring address, which keeps the synthesis/retiming cone
 +  // simple (the shared 3-way address mux cost >1 h in Vivado `default`).
@@ -134,33 +152,44 @@ index 0000000..d7523cc
 +  val spillRefreshData = entries(physOf(pushPtr, 1.U))
 +  val racntRefreshData = entries(phys((64.U - io.wData(53, 48))(5, 0)))
 +
-+  // `spec/SimRISC-00 §2.4.1 C1`: the first push (RACNT == 0) installs the new
-+  // top in place — the hidden base does not move, so the residual logical view
-+  // (the `trace-format` "窗口外残留槽") stays identical to the wuming golden.
-+  val pushInPlace = io.push && racntReg === 0.U
-+  when(io.setTop) {
-+    entries(topPtr) := io.setTopData
-+  }.elsewhen(pushInPlace) {
-+    entries(topPtr) := io.pushData
-+  }.elsewhen(io.push) {
-+    entries(pushPtr) := io.pushData
++  // ---- array write port ----------------------------------------------------
++  // One physical slot per write, selected by a one-hot that is registered: the
++  // pointer update mux is already the value `topPtr`/`pushPtr` take this cycle,
++  // so decoding it one cycle ahead puts the 6->63 decode in the pointer path
++  // instead of between the pointer register and the 63x64 write-enable pins.
++  // `pushPtr` is `topPtr + 1` (mod 63), i.e. the one-hot rotated up by one.
++  val selTopOh  = RegInit((BigInt(1) << 62).U(63.W))
++  val selPushOh = Cat(selTopOh(61, 0), selTopOh(62))
++  // A software `raN` write targets `phys(wIdx)` under the base that is in
++  // effect when the entry reaches WB.  That base is `topPtrNext` of the cycle
++  // before, and the queue head of the next cycle is known from the queue's own
++  // pointers, so the physical slot is decoded into a register as well.
++  val selWrOh   = RegInit(0.U(63.W))
++  selTopOh := UIntToOH(topPtrNext, 63)
++  selWrOh  := Mux(io.wEnNext && io.wIdxNext =/= 0.U,
++    UIntToOH(physOf(topPtrNext, io.wIdxNext), 63), 0.U)
++
++  // The fold updates the top in place: the shadow holds the same value as
++  // `entries(topPtr)`, so the write data does not read the array back.
++  val foldData = Mux(io.foldDec, topReg - (1.U << 48),
++    topReg + (1.U << 48))
++  val wrData = Mux(io.setTop, io.setTopData,
++    Mux(io.push, io.pushData,
++    Mux(fold, foldData, io.wData)))
++  val wrOh = Mux(io.setTop || pushInPlace || fold, selTopOh,
++    Mux(io.push, selPushOh, selWrOh))
++  val wrEn = io.setTop || io.push || fold || (io.wEn && io.wIdx =/= 0.U)
++  for (i <- 0 until 63) {
++    when(wrEn && wrOh(i)) { entries(i) := wrData }
 +  }
-+  when(io.foldInc) {
-+    entries(topPtr) := entries(topPtr) + (1.U << 48)
-+  }.elsewhen(io.foldDec) {
-+    entries(topPtr) := entries(topPtr) - (1.U << 48)
-+  }
-+  when(io.wEn && io.wIdx =/= 0.U) {
-+    entries(phys(io.wIdx)) := io.wData
++  // Bench preload: a direct slot write, decoded combinationally (simulation
++  // only; the SoC ties `directWEn` low so the port folds away).
++  val directOh = UIntToOH(phys(io.directWIdx), 63)
++  for (i <- 0 until 63) {
++    when(io.directWEn && directOh(i)) { entries(i) := io.directWData }
 +  }
 +
-+  when(io.setTop || pushInPlace) {
-+    topPtr := topPtr
-+  }.elsewhen(io.push) {
-+    topPtr := pushPtr
-+  }.elsewhen(io.pop) {
-+    topPtr := popPtr
-+  }
++  topPtr := topPtrNext
 +
 +  when(io.wEn && io.wIdx === 0.U) {
 +    racntReg := io.wData(53, 48)

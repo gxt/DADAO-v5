@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..45459b7
+index 0000000..0943b8c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,176 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage,
@@ -59,6 +59,10 @@ index 0000000..45459b7
 +  val rasWEn = Output(Bool())
 +  val rasWIdx = Output(UInt(6.W))
 +  val rasWData = Output(UInt(64.W))
++  /** The queue head of next cycle (the array write select is decoded from it
++    * one cycle ahead). */
++  val rasWEnNext = Output(Bool())
++  val rasWIdxNext = Output(UInt(6.W))
 +  val rasSetRacnt = Output(Bool())
 +  val rasRacnt = Output(UInt(6.W))
 +  val rasSetMrptr = Output(Bool())
@@ -130,6 +134,9 @@ index 0000000..45459b7
 +  io.rasWEn := popValid && popIsRa
 +  io.rasWIdx := entry.idx
 +  io.rasWData := entry.data
++  io.rasWEnNext := wbq.io.countNext =/= 0.U &&
++    wbq.io.popNext.grp === WuqingRegGrp.RA.U
++  io.rasWIdxNext := wbq.io.popNext.idx
 +  io.popTag := entry.tag
 +
 +  // ---- commit --------------------------------------------------------------
