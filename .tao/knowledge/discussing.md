@@ -121,6 +121,12 @@
 - 待裁附带：是否增设「关键脚本 `--help` 冒烟」门控。`m23-kernel-002` 发现两类入口 `ImportError`（`build_musl` 迁移后）在 `make check` 全绿时仍静默失效；候选为对固定清单的脚本跑 `--help`/最小导入，或并入 L1。
 - 约束提醒：`.tao/infra` 不可行（隐藏目录名不是合法 Python 包名，29 处 `from tools.infra` 导入会失效）。未定前不建任务、不动目录。
 
+## `tdd/arch/cfx-coverage` 快照语义是否刷新（**待裁**；2026-12-13 `m23-tdd-003` 发现）
+
+- 该矩阵自称「历史快照，基线 `ebee64362`」；`m23-tdd-003` 只把旧路径/行号改成现树可解析，状态与备注未动。
+- 现场偏差：11 个 Vast `board=missing` 格因 `WumingVastFPGAConfig`/`board_cfx_run.py` 落地已过时；2 条 `absent` 证据（`arch-hmon`、`board_common vast`）基线后已落地。
+- 待裁：① 保持纯历史快照（现状，只在头部标注过期）；② 另立任务按当前树刷新语义（状态/汇总会变，快照基线需改）；③ 改为「持续矩阵」并由门控定期重算（成本最高）。
+
 ## M24（仓库整理）
 
 > 已立册 `milestones-m24.md`；本节只登记待立任务与实施口径，任务状态见台账。
