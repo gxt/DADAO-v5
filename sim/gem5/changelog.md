@@ -551,6 +551,10 @@
   - 摘要：**验证**：Vast arch 代表集（cfx 0/2/3/4/5/15/32/62/63，28 个 case-mode）QEMU/Atomic/Minor 逐槽签名一致，仅 `arch-hart-004`（Minor 异步投递点，D3 首期不迁）登记 KNOWN-DIFF；Vast `tdd/inst` 代表集 50 镜像三平台 rc+签名逐字节一致（其中非零 guest rc 三平台相同，非 Minor 差异）；Tiny FS Minor/Atomic 304 checks 不变；`check-patch-tree`（私有源根）120 patches / 0 problem。
   - 执行者：engineer
 
+- **2026-12-14 `m22-gem5-004`**
+  - 摘要：**Vast FS Minor 周期口径与按需门控**。确认 Minor 不消费逐指令表值（`--wuming-cycles` 显式拒绝；`ISA::extraExecLatency` 只由 `timing.cc` 调用），C/D 清零钩子与两阶段共用 `ISA::twoPhaseAccess()`；E 类目标 0、运行期随 T1。新增 `sim/tools/gem5/minor_cycle_audit.py`：从 YAML 派生 Minor 层，断言 C/D/E 有效值为 0，并按 stats/field-trace 打印 `numCycles`、每指令拍数、非访存表值贡献与 RTL 比值；新增 `sim/tools/gem5/check_minor_cycles.py` + `make check-gem5-fs-minor`（按需，不进 L2/L3）：3 个 Vast arch 用例的 Minor/RTL 周期比（实测 1.13–1.17）。按 M22 去时序切段后的周期文档重生成 `wuming_cycles.cc`（496 行增删，248 条指令行数值变化；`.hh` 不变），`gen_wuming_cycles.py --check` 对该文档全 PASS。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

@@ -20,8 +20,10 @@
 ## 2. T1 取舍：非访存表值不在 Minor 流水级重标
 
 - **背景**：Minor 有 fetch/decode/execute/commit 流水级，单条指令的 exec 拍数 ≠ 流水线吞吐；如何把 `extraExecLatency` 映射进 Minor 的流水线属于 `ADR-0068` D5②（未定）。
-- **本件取舍（T1 最小口径）**：只做「**访存清零** + **非访存沿用表值**」——非访存族仍以 `extraExecLatency` 承载（与 `TimingSimpleCPU` 同一份 RTL 实测表），**不新造** Minor 流水线映射、不改 `src/cpu/minor/**` 结构。比值报告只记录、不设阈值。
-- **E 类运行期缺口（T1 遗留）**： 的清零钩子当前只清 **C/D**；`lr`/`sc` 在 Minor 下仍走同步功能访问，待 T1（`lr`/`sc` 原子语义）确认后再接 LSQ。本册 Minor 层把 **E 表值写 0 是目标口径**，运行期清零随 T1 落地，不静默假装已完成。
+- **本件取舍（T1 最小口径）**：只做「**访存清零** + **非访存沿用表值**」——非访存族在 `TimingSimpleCPU` 上仍以 `extraExecLatency` 承载（与 RTL 同一份实测表），**不新造** Minor 流水线映射、不改 `src/cpu/minor/**` 结构。Minor 运行期是否施加非访存表值见下条 D5② 现状；比值报告只记录、不设阈值。
+- **E 类运行期缺口（T1 遗留）**：运行期清零钩子当前只清 **C/D**；`lr`/`sc` 在 Minor 下仍走同步功能访问，待 T1（`lr`/`sc` 原子语义）确认后再接 LSQ。本册 Minor 层把 **E 表值写 0 是目标口径**，运行期清零随 T1 落地，不静默假装已完成。
+- **D5② 现状（未定，不替用户裁定）**：`configs/dadao/fs.py` 对 `--cpu-type minor --wuming-cycles` **显式拒绝**；`ISA::extraExecLatency` 的唯一调用点是 `src/cpu/simple/timing.cc`，Minor 不经过它。故 Minor 运行期**没有消费任何表值**（含非访存），`numCycles` 只是流水线/LSQ/内存系统的结构时序。上面的「Minor 非访存表值」是**目标口径与比值报告**，不代表运行期已施加；D5② 拍板后若要施加，须另设 Minor 钩子并保持 C/D/E 取 0。
+- **D5① 运行期路径**：两阶段与 C/D 清零共用 `ISA::twoPhaseAccess()`（`isa.cc`）——Minor 命中该谓词，`extraExecLatency` 对 C 类与 `kDClassMask` 返回 0；这是「真实 LSQ 往返 + 表值」双重计费的拦截面。E 类同上待 T1。
 
 ## 3. 为什么不把整表原样搬到 Minor
 

@@ -684,6 +684,26 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `sdd/spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
   冲突见 `ISS-340`）；picolibc 不跑（Vast profile）。
 
+## Vast FS Minor 时序/周期口径
+
+- **周期来源**：`--cpu-type minor` 的 `system.cpu.numCycles` 是 MinorCPU 的
+  结构时序（fetch/decode/execute/lsq/commit）+ `NoncoherentXBar`/`SimpleMemory`
+  的真实往返；**不叠加**逐指令周期表。`--wuming-cycles` 对 Minor 显式拒绝
+  （`--wuming-cycles has no effect with --cpu-type minor`，rc=2）——`ISA::
+  extraExecLatency` 的唯一调用点是 `src/cpu/simple/timing.cc`。
+- **D5① 清零面**：`ISA::twoPhaseAccess()` 同时驱动两阶段与 C/D 类表值清零；
+  Minor 命中该谓词，即使将来给 Minor 接上非访存表值，C/D 仍取 0，不会与
+  LSQ 真实往返双重计费。E（`lr`/`sc`）的 0 是目标口径，运行期随 T1 落地。
+- **报告口径**：`sim/tools/gem5/minor_cycle_audit.py` 从
+  `sdd/data/wuming-cycles.yaml` 派生 Minor 层并断言 C/D/E 有效值为 0，同时按
+  `--stats-dir`/`--trace` 打印 `numCycles`、每指令拍数、非访存表值贡献与
+  Vast RTL 的比值；只报告不设逐拍阈值（`ADR-0068` D6）。
+- **按需目标**：`make check-gem5-fs-minor`（不进 L1/L2/L3）。默认构建并运行
+  `tdd/arch` 的 3 个代表用例（ptw 002/007/022）的 Vast Minor 时序（实测约
+  6 s，含镜像构建）；`WITH_RTL=1` 追加同一 kernel 的 Vast RTL 采样（3 例合计
+  约 1.5–2 min）。L2/L3 的 gem5-FS 采样仍只跑 atomic/timing：把 RTL 腿放进
+  300 s 的 L2 会挤掉其它三条引擎路径。
+
 ## semihosting 调用机制与安全边界
 
 > 语义真源是 `contract-semihosting`；本节只说明 gem5 侧「guest 怎么调到宿主」。
@@ -757,6 +777,10 @@ python3 sim/tools/gem5/check_node_tlb_plru.py --gem5 <gem5.opt> --gem5-config <f
                                              --source <gem5 源树>
                                              # TLB 替换策略：同组 9 页/5 超页的淘汰页
                                              # 按 tree-PLRU 预测（走查次数差分）
+python3 sim/tools/gem5/minor_cycle_audit.py --check
+                                             # Minor 层 C/D/E 表值=0 与类集一致
+make check-gem5-fs-minor                    # 按需：Vast FS Minor 周期报告
+                                            # （WITH_RTL=1 追加 Vast RTL 采样）
 make check-patch-tree
 ```
 
