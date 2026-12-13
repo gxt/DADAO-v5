@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-048 | 12–16 h | MEM 例外杀停改 wbq tag 丢弃（限制族 `topReg→escapeIp` 82） |
 | m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（等 canonical ≥ +0.5 ns） |
 | m21-chipyard-045 | 8–12 h | `d1Ctrl→id2ex_srcA` 锥（ID2 后半 10.5–12.0 ns） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
