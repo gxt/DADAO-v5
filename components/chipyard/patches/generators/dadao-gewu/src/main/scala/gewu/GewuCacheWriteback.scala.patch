@@ -1,0 +1,104 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
+new file mode 100644
+index 0000000..0be7a2a
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
+@@ -0,0 +1,98 @@
++// See LICENSE for license details.
++//
++// Dirty-line write-back engine of `GewuCache`: eight 8-byte `Put`s on the
++// TileLink A channel, one whole line per request (a dirty line is the only
++// copy, so every byte goes back).
++//
++// A refused beat (`denied`/`corrupt`) stops the write-back and reports the
++// error; the caller keeps the line and its dirty bit instead of dropping the
++// only copy (`CACHE-20` discards only on an explicit `invalidate`).  The engine
++// owns its own A/D handshake and is arbitrated against the fill engine by the
++// enclosing cache.
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLEdgeOut, TLBundleA, TLBundleD}
++
++/** A whole line to write back: its PA line base and its content. */
++class GewuCacheWritebackReq(p: GewuCacheGeometry) extends Bundle {
++  val base = UInt(64.W)
++  val line = Vec(p.beats, UInt(64.W))
++}
++
++class GewuCacheWriteback(
++  p: GewuCacheGeometry,
++  edge: TLEdgeOut,
++  srcBits: Int
++) extends Module {
++  private val addrBits = edge.bundle.addressBits
++
++  val io = IO(new Bundle {
++    val start = Input(Valid(new GewuCacheWritebackReq(p)))
++    /** One-cycle pulse; `bits` = a bus beat was refused (the line is kept). */
++    val done = Output(Valid(Bool()))
++    val busy = Output(Bool())
++    val mem = new Bundle {
++      val a = new Bundle {
++        val valid = Output(Bool())
++        val bits = Output(new TLBundleA(edge.bundle))
++        val ready = Input(Bool())
++      }
++      val d = new Bundle {
++        val valid = Input(Bool())
++        val bits = Input(new TLBundleD(edge.bundle))
++        val ready = Output(Bool())
++      }
++    }
++  })
++
++  private val sIdle :: sReq :: sWait :: Nil = Enum(3)
++  private val state = RegInit(sIdle)
++  private val base = RegInit(0.U(64.W))
++  private val count = RegInit(0.U(p.beatBits.W))
++  private val buf = RegInit(VecInit(Seq.fill(p.beats)(0.U(64.W))))
++  private val doneValid = RegInit(false.B)
++  private val doneErr = RegInit(false.B)
++
++  io.done.valid := doneValid
++  io.done.bits := doneErr
++  io.busy := state =/= sIdle
++  doneValid := false.B
++
++  private val put = edge.Put(0.U(srcBits.W),
++    (base + (count << 3))(addrBits - 1, 0), 3.U,
++    GewuCacheRules.laneOrder(buf(count)), "hff".U(8.W))._2
++  io.mem.a.valid := state === sReq
++  io.mem.a.bits := put
++  io.mem.d.ready := state === sWait
++
++  when(state === sIdle) {
++    when(io.start.valid) {
++      base := io.start.bits.base
++      buf := io.start.bits.line
++      count := 0.U
++      state := sReq
++    }
++  }
++  when(state === sReq) {
++    when(io.mem.a.ready) { state := sWait }
++  }
++  when(state === sWait) {
++    when(io.mem.d.valid) {
++      when(io.mem.d.bits.denied || io.mem.d.bits.corrupt) {
++        doneValid := true.B
++        doneErr := true.B
++        state := sIdle
++      }.elsewhen(count === (p.beats - 1).U) {
++        doneValid := true.B
++        doneErr := false.B
++        state := sIdle
++      }.otherwise {
++        count := count + 1.U
++        state := sReq
++      }
++    }
++  }
++}

@@ -181,7 +181,7 @@
 ### cfx5 cache — RTL
 
 - **寄存器面**：缺。`GewuParams` 的 cfx 序列只有 hmon/power/ptw（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:132`），无 cache 行 ⇒ CFXREG。
-- **命令与副作用**：缺。cache 阵列已实现（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala.patch:135`），但 clean/invalidate 端口仅供内部，源码明写「`cfx5` wiring is a later task」（`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala.patch:49`、`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCache.scala.patch:158`；`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch:747`、`components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch:1060`）。
+- **命令与副作用**：cache 阵列与维护引擎在 `components/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala.patch`（`cfx5` 维护端口）与 `GewuCacheMaint.scala.patch`；`cfx5` 序列器在 `components/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala.patch` 的 cache maintenance 段接入 I/D 两侧。
 - **异常与子原因**：缺。无 cfx5 命令面，故无 cfx5 自身异常；cache 访存异常仍走 cfx4/cfx3。
 - **现有测试载体**：无 cfx5 寄存器用例。`tools/chipyard/dcache/vastdcache.S:1` 与 `tools/chipyard/icache/vasticache.S:1` 只测 cache 阵列（命中/缺失/替换），不测 cfx5 寄存器/命令。
 - **现有门控**：手工脚本（`tools/chipyard/dcache/check_vastdcache.py:1`、`tools/chipyard/icache/check_vasticache.py:1`；不覆盖 cfx5）。

@@ -8,7 +8,7 @@
 三层断言：
   * **结果缓冲**：12 条 8 字节记录逐条等于被调代码块的 magic
     （证明 fill/命中取回的是正确的指令字节，而不是别的行）；
-  * **仿真日志**（`WumingCache[icache]:` 事件，只取指令侧实例）：
+  * **仿真日志**（`GewuCache[icache]:` 事件，只取指令侧实例）：
       - 每个代码块（64 B = 8 beat）恰好 1 次 `fill-done`、7 次 `hit`
         （A1 被淘汰后重填 ⇒ 2 次填充；A3 末尾再访 ⇒ 命中 14 次）；
       - A1..A8 的缺失全部 `invalid=1`（8 路共存，无淘汰）；
@@ -62,7 +62,7 @@ N_RECORDS = 12
 
 # ---- 日志事件 -------------------------------------------------------------
 EV = re.compile(
-    r"^WumingCache\[icache\]: "
+    r"^GewuCache\[icache\]: "
     r"(?P<kind>hit|fill-done|miss|wb|wb-fail|fill-fail|wt-fail|cmd|flush)"
     r"(?P<rest>.*)$")
 KV = re.compile(r"(\w+)=\s*(0x[0-9a-f]+|\d+)")
@@ -73,7 +73,7 @@ LAT = re.compile(r"WumingCore: fetchresp 0x(?P<addr>[0-9a-f]+) latency=\s*(?P<la
 def parse_events(path: pathlib.Path) -> list:
     events = []
     for line in path.read_text(errors="replace").splitlines():
-        i = line.find("WumingCache[icache]: ")
+        i = line.find("GewuCache[icache]: ")
         if i < 0:
             continue
         m = EV.match(line[i:])
@@ -294,13 +294,13 @@ def structure(fir: pathlib.Path) -> list:
         return fails + ["module body not found for icache/dcache"]
 
     # 结构：I 实例里 `dirty` 出现 0 次（tag bundle 没有该字段）；D 实例有
-    # （bundle 字段类型里可见 `dirty : UInt<1>`）。写回路径 = `WumingCache[...]:
+    # （bundle 字段类型里可见 `dirty : UInt<1>`）。写回路径 = `GewuCache[...]:
     # wb` / `wb-fail` 打印，I 实例里一条都不生成。
     def dirty_mentions(body):
         return len(re.findall(r"\bdirty\b", body))
 
     def wb_printfs(body):
-        return len(re.findall(r"WumingCache\[[a-z]+\]: wb", body))
+        return len(re.findall(r"GewuCache\[[a-z]+\]: wb", body))
 
     if dirty_mentions(i_body) != 0:
         fails.append("I instance mentions `dirty` %d time(s) (must be 0: no dirty bit)"
@@ -337,14 +337,14 @@ def self_test(g) -> int:
     def fill(pa, idx, victim=0, victim_line=None, invalid=1):
         # 无效条目的 victimLine = tag(0) ## idx ## 0 ⇒ idx << 6
         vline = (idx << 6) if victim_line is None else victim_line
-        ev("WumingCache[icache]: miss line=0x%x idx=%d victim=%d victimLine=0x%x "
+        ev("GewuCache[icache]: miss line=0x%x idx=%d victim=%d victimLine=0x%x "
            "invalid=%d write=0 req=0" % (pa, idx, victim, vline, invalid))
-        ev("WumingCache[icache]: fill-done line=0x%x idx=%d way=%d write=0 req=0"
+        ev("GewuCache[icache]: fill-done line=0x%x idx=%d way=%d write=0 req=0"
            % (pa, idx, victim))
 
     def visit(pa, idx, n=HITS_PER_VISIT):
         for _ in range(n):
-            ev("WumingCache[icache]: hit line=0x%x idx=%d way=0 beat=0 write=0 req=0"
+            ev("GewuCache[icache]: hit line=0x%x idx=%d way=0 beat=0 write=0 req=0"
                % (pa, idx))
 
     a = g.PA_A
@@ -406,7 +406,7 @@ def self_test(g) -> int:
 
     # 6 位组索引：C1 落进 A 组、淘汰 A3 ⇒ A3 重填 + C1 缺失不再 invalid
     e = clone(base_events)
-    e.append(("WumingCache[icache]: miss line=0x%x idx=0 way=3 beat=0 write=0" % a[2],
+    e.append(("GewuCache[icache]: miss line=0x%x idx=0 way=3 beat=0 write=0" % a[2],
               {"kind": "miss", "line": a[2], "idx": 0, "invalid": 0}))
     cases.append(("6-bit index refills A3", run(evs=e), True))
 
@@ -417,17 +417,17 @@ def self_test(g) -> int:
     cases.append(("C1 evicted an A line", run(evs=e), True))
 
     e = clone(base_events)
-    e.append(("WumingCache[icache]: hit line=0x%x idx=64 way=0 beat=0 write=1 req=0"
+    e.append(("GewuCache[icache]: hit line=0x%x idx=64 way=0 beat=0 write=1 req=0"
               % a[1], {"kind": "hit", "line": a[1], "idx": 64, "write": 1}))
     cases.append(("write=1 event", run(evs=e), True))
 
     e = clone(base_events)
-    e.append(("WumingCache[icache]: wb line=0x%x idx=64 way=0 beats=8" % a[1],
+    e.append(("GewuCache[icache]: wb line=0x%x idx=64 way=0 beats=8" % a[1],
               {"kind": "wb", "line": a[1], "idx": 64}))
     cases.append(("write-back event", run(evs=e), True))
 
     e = clone(base_events)
-    e.append(("WumingCache[icache]: fill-done line=0x%x idx=64 way=0 write=0 req=0"
+    e.append(("GewuCache[icache]: fill-done line=0x%x idx=64 way=0 write=0 req=0"
               % g.SRAM_LINE, {"kind": "fill-done", "line": g.SRAM_LINE, "idx": 64}))
     cases.append(("core-internal line cached", run(evs=e), True))
 
@@ -463,15 +463,15 @@ def structure_self_test(g) -> int:
         "    smem lineStore_%d : UInt<64>[8] [128] @[x]\n" % i for i in range(8))
     good = """\
   module WumingCore :
-    inst dcache of WumingCache @[x]
-    inst icache of WumingCache_1 @[x]
+    inst dcache of GewuCache @[x]
+    inst icache of GewuCache_1 @[x]
 
-  module WumingCache :
+  module GewuCache :
 """ + arrays + """\
     regreset tagStore_0_0 : { valid : UInt<1>, dirty : UInt<1>, tag : UInt<35>}, clock, reset, UInt<1>(0h0)
-    printf(clock, UInt<1>(0h1), "WumingCache[dcache]: wb line=0x%x")
+    printf(clock, UInt<1>(0h1), "GewuCache[dcache]: wb line=0x%x")
 
-  module WumingCache_1 :
+  module GewuCache_1 :
 """ + arrays + """\
     regreset tagStore_0_0 : { valid : UInt<1>, tag : UInt<35>}, clock, reset, UInt<1>(0h0)
 """

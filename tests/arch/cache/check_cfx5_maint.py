@@ -7,7 +7,7 @@
     `gen_cfx5_maint_tables.expected_records()` 现场算出（控制字/CFXREG 位号
     从 `contract-cache` / `contract-see` 解析，不复制位域）；记录本身来自
     探针的独立观测通道（取指端口执行到的立即数 / D 侧重填值）；
-  * **仿真日志**：`WumingCache[icache|dcache]` 的 `cmd`/`hit`/`miss` 事件，
+  * **仿真日志**：`GewuCache[icache|dcache]` 的 `cmd`/`hit`/`miss` 事件，
     断言「invalidate 不写回」「I|clean 不进 I 侧且 I 行仍在」「flush 写回后
     行被删除」「PA 区间只命中区间内的行」「enable=0 时命令根本没有发出」等
     只有日志才看得到的时序事实。
@@ -50,7 +50,7 @@ def expected_records(root: pathlib.Path) -> list:
 # ---------------------------------------------------------------------------
 # 日志解析
 # ---------------------------------------------------------------------------
-LOG_RE = re.compile(r"^WumingCache\[(icache|dcache)\]: (\S+)(.*)$")
+LOG_RE = re.compile(r"^GewuCache\[(icache|dcache)\]: (\S+)(.*)$")
 
 
 def parse_log(text: str) -> list:
@@ -290,27 +290,27 @@ def self_test(root: pathlib.Path, log_text: str) -> int:
 
     def add_wb(text):
         # Make the invalidate of the code line look like a write-back.
-        pat = re.compile(r"(WumingCache\[dcache\]: cmd op=2 scope=1 line=0x0*%x [^\n]*?)( cycle=)"
+        pat = re.compile(r"(GewuCache\[dcache\]: cmd op=2 scope=1 line=0x0*%x [^\n]*?)( cycle=)"
                          % g.PA_CODE)
         return pat.sub(r"\1 wb=1\2", text, count=1)
 
     def drop_i_hit(text):
         # Remove the icache hit that proves I|clean kept the line: the check
         # must then fail (no hit between the D clean and the I invalidate).
-        return re.sub(r"^WumingCache\[icache\]: hit line=0x0*%x[^\n]*\n" % g.PA_CODE,
+        return re.sub(r"^GewuCache\[icache\]: hit line=0x0*%x[^\n]*\n" % g.PA_CODE,
                       "", text, flags=re.M)
 
     def dup_inval(text):
         # A second dcache invalidate-single of the code line means the enable=0
         # gate failed.
-        pat = re.compile(r"^(WumingCache\[dcache\]: cmd op=2 scope=1 line=0x0*%x[^\n]*)$"
+        pat = re.compile(r"^(GewuCache\[dcache\]: cmd op=2 scope=1 line=0x0*%x[^\n]*)$"
                          % g.PA_CODE, re.M)
         m = pat.search(text)
         return text if not m else text[:m.end()] + "\n" + m.group(1) + text[m.end():]
 
     def drop_flush_wb(text):
         # Remove the flush write-back of the code line: flush must write back.
-        pat = re.compile(r"^WumingCache\[dcache\]: cmd op=3 scope=1 line=0x0*%x[^\n]* wb=1[^\n]*\n"
+        pat = re.compile(r"^GewuCache\[dcache\]: cmd op=3 scope=1 line=0x0*%x[^\n]* wb=1[^\n]*\n"
                          % g.PA_CODE, re.M)
         return pat.sub("", text, count=1)
 

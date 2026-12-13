@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..b2eac2a
+index 0000000..7141330
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2622 @@
+@@ -0,0 +1,2623 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -366,8 +366,9 @@ index 0000000..b2eac2a
 +  * The `cfx_cache` register face (`DADAO-12`「cfx_cache - cache organization」, `contract-cache`「归属与寄存器面」
 +  * CACHE-03…CACHE-18).
 +  *
-+  * Only the *registers* are here; the I/D arrays and the maintenance effects
-+  * stay in the core (`WumingCache`, wired by the next task).  The row numbers
++  * Only the *registers* are here; the I/D arrays, the fill/write-back engines
++  * and the maintenance effects are `GewuCache` (`GewuCache.scala`), which the
++  * core instantiates once per side.  The row numbers
 +  * (`cg8 rc0/8/9/10/11`) are the spec's, so like `GewuCauseId` they are fixed
 +  * here rather than injected; only the `cfxha` and the machine's `cache_exist`
 +  * value are machine choices.

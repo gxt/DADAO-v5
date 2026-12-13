@@ -1,0 +1,721 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
+new file mode 100644
+index 0000000..066ee40
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
+@@ -0,0 +1,715 @@
++// See LICENSE for license details.
++//
++// DADAO first-level cache (`contract-cache` CACHE-01…CACHE-30).
++//
++// Geometry: 32 groups x 8 ways x 64 B = 16 KiB per side.  A request is one
++// 8-byte beat; the group index comes from the *virtual* page offset
++// (VPO = PPO) and the tag is physical, so the array can be indexed before the
++// tag is known while the comparison stays `PA`-keyed (`CACHE-02`).  Because
++// `indexBits + offsetBits = 11 < 16` (a 64 KiB page) and 16 KiB x 8 ways fits
++// inside one page times the ways, VPO indexing introduces neither aliasing nor
++// an ASID dependence: every synonym of a PA has the same VPO.
++//
++// One `GewuCache` instance per side; the side is a parameter set and never a
++// code branch:
++//
++//   data side      `writeBack = true, withDirty = true`: write-back and
++//                  write-allocate, one dirty bit per line.  A store hit only
++//                  updates the line; a store miss fetches the line and merges
++//                  the beat; a dirty victim is written back before its line is
++//                  reused.
++//   instruction    `readOnly = true` (hence no dirty bit, no write path): line
++//                  fills only, no Put on the bus.  The fetch path never writes,
++//                  the same choice as the I-TLB having no D bit.
++//
++// Hit latency is fixed by the structure, not by a fast path: a request is
++// accepted in the idle cycle (the array read is issued with the VPO index),
++// the tag compare and the data capture happen in `sLook`, and the response is
++// presented in `sResp` — three cycles from `req.fire` to `resp.valid`,
++// counting the acceptance cycle.  A store hit writes the merged beat in that
++// same `sResp` cycle from the captured register, so the read-to-write cone
++// never crosses the array write port (one write port keeps the intended
++// 1-read/1-write block-RAM shape; two write ports are lowered to a register
++// array that Vivado refuses).
++//
++// The per-job engines are separate modules:
++//   `GewuCacheArray`      tag/data arrays, LRU ages, victim selection;
++//   `GewuCacheRefill`     line fill over the TileLink A/D channels;
++//   `GewuCacheWriteback`  dirty-line write-back (a refused write keeps the
++//                         line and reports the failure);
++//   `GewuCacheMaint`      clean/invalidate/flush over all / one line / a PA
++//                         range;
++//   `GewuCache`           request path, response stage and arbitration of the
++//                         single array port pair and the TileLink channels.
++//
++// The walker's page-table reads and A/D read-modify-writes use the second
++// request port (`io.ptw`), so a PTE write made by the core through the data
++// path is immediately visible to the walker and vice versa (one cached copy
++// of every physical line).  The instruction side has no second requester and
++// leaves the port idle.
++//
++// The maintenance port is the interface `cfx5` drives (`CACHE-24`: the
++// control-word write completes synchronously, no busy/done bit is visible to
++// software).  A command is accepted while the cache is idle and answered with
++// a one-cycle `done` pulse; `error` reports a write-back the bus refused (the
++// line is kept, never silently dropped) and `errorAddr` names that line.  A
++// read-only cache has no dirty line, so `clean` keeps every line and
++// `invalidate`/`flush` just drop them (`CACHE-19`).
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
++
++/** Cache geometry, write policy and port count. */
++case class GewuCacheGeometry(
++  /** Groups (sets).  The group index is `VPO[indexBits+offsetBits-1:offsetBits]`;
++    * `indexBits + offsetBits < 16` keeps every index *and* the line offset
++    * inside one 64 KiB page (no VIPT alias).  32 sets x 8 ways x 64 B = 16 KiB. */
++  sets: Int = 32,
++  ways: Int = 8,
++  lineBytes: Int = 64,
++  /** `true` = write-back: a dirty victim is written back and a write hit stays
++    * in the line.  A writable cache is always write-back. */
++  writeBack: Boolean = true,
++  /** `true` = maintain a dirty bit per line (every writable cache has one). */
++  withDirty: Boolean = true,
++  /** `true` = the instruction side: no dirty bit, no write path and no Put on
++    * the bus (a write request is refused). */
++  readOnly: Boolean = false,
++  /** Array ports.  One read and one write port is the implemented shape: the
++    * lookup, the fill and the maintenance scan share the read port, and the
++    * fill and the store-hit write share the write port, by construction of
++    * the top-level state machine. */
++  readPorts: Int = 1,
++  writePorts: Int = 1,
++  /** Fills in flight.  The blocking request path allows one. */
++  maxOutstandingMiss: Int = 1,
++  /** Log tag: the two per-core instances must be distinguishable in the
++    * `printf` stream (`GewuCache[icache]` vs `GewuCache[dcache]`). */
++  label: String = "cache"
++) {
++  require(sets > 0 && isPow2(sets), "GewuCache: sets must be a power of two")
++  require(ways > 0 && isPow2(ways), "GewuCache: ways must be a power of two")
++  require(lineBytes == 64, "GewuCache: line = 8 x 64-bit beats")
++  require(readPorts == 1 && writePorts == 1,
++    "GewuCache: only one read port and one write port are implemented")
++  require(maxOutstandingMiss == 1,
++    "GewuCache: only one outstanding line fill is implemented")
++  require(readOnly || (writeBack && withDirty),
++    "GewuCache: a writable cache is write-back with a dirty bit")
++  require(!readOnly || (!writeBack && !withDirty),
++    "GewuCache: a read-only cache has no dirty bit and no write-back")
++  val beatBytes: Int = 8
++  val beats: Int = lineBytes / beatBytes
++  val indexBits: Int = log2Ceil(sets)
++  val offsetBits: Int = log2Ceil(lineBytes)
++  val beatBits: Int = log2Ceil(beats)
++  val wayBits: Int = math.max(1, log2Ceil(ways))
++  /** Physical tag width: the full 56-bit PA (`CACHE-18`).  The TileLink
++    * address is 48 bits on this machine, but the maintenance range compare is
++    * defined on the architectural `PA[55:0]`, so the table must not drop
++    * `PA[55:48]`. */
++  val tagBits: Int = 56 - indexBits - offsetBits
++  val ageBits: Int = math.max(1, log2Ceil(ways))
++  require(indexBits + offsetBits < 16,
++    "GewuCache: line offset and group index must fit inside a 64 KiB page")
++}
++
++/** One cache line's tag half (the data array is a synchronous RAM).  The dirty
++  * bit exists only on a writable cache; a read-only cache has no such
++  * register at all. */
++class GewuCacheTag(tagBits: Int, withDirty: Boolean) extends Bundle {
++  val valid = Bool()
++  val dirty = if (withDirty) Some(Bool()) else None
++  val tag = UInt(tagBits.W)
++}
++
++/** One 8-byte-beat cache request.  `addr` is the physical address (tag and
++  * bus), `vaddr` the virtual address whose VPO selects the set (equal to
++  * `addr` for core-internal / walker accesses). */
++class GewuCacheRequest extends Bundle {
++  val addr = UInt(64.W)
++  val vaddr = UInt(64.W)
++  val write = Bool()
++  /** Address-ordered beat (byte 0 of the address is the most significant
++    * byte), only used for a write. */
++  val wdata = UInt(64.W)
++  /** Byte enable: bit i = the byte at address offset i. */
++  val wmask = UInt(8.W)
++}
++
++class GewuCacheResponse extends Bundle {
++  val data = UInt(64.W)
++  val error = Bool()
++}
++
++/** Internal maintenance command (`cfx5`; `CACHE-09`).
++  *
++  * `op`: 1 = clean (write a dirty line back, keep it), 2 = invalidate (drop
++  * it), 3 = flush (write back and drop).  `scope`: 0 = every line, 1 = the
++  * line containing `addr`, 2 = every line intersecting `[addr, addr + size)`.
++  * `addr` carries a 56-bit PA in its low bits (`CACHE-18`), `size` a byte
++  * count.  A reserved `scope = 3` never reaches this port: the core rejects
++  * the encoding as `CFXREG` before issuing (`CACHE-14`).
++  */
++class GewuCacheMaintCmd extends Bundle {
++  val op = UInt(2.W)
++  val scope = UInt(2.W)
++  val addr = UInt(64.W)
++  val size = UInt(64.W)
++}
++
++/** Address helpers shared by the cache and its engines. */
++object GewuCacheRules {
++  /** Turn a little-endian TileLink beat into the address-ordered form (byte 0
++    * of the address is the most significant byte). */
++  def addressOrder(value: UInt): UInt =
++    Cat((0 until 8).map(i => value(8 * i + 7, 8 * i)))
++
++  /** The inverse, for a beat that goes on the bus. */
++  def laneOrder(value: UInt): UInt =
++    Cat((0 until 8).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
++
++  /** Group index: the page offset's high bits, identical for VA and PA. */
++  def indexOf(p: GewuCacheGeometry, a: UInt): UInt =
++    a(p.indexBits + p.offsetBits - 1, p.offsetBits)
++
++  /** Tag: `PA[55:index+offset]`.  Only the low 48 bits reach the TileLink
++    * bus; the bus request is narrowed there. */
++  def tagOf(p: GewuCacheGeometry, a: UInt): UInt =
++    a(55, p.indexBits + p.offsetBits)
++
++  def beatOf(p: GewuCacheGeometry, a: UInt): UInt = a(p.beatBits + 2, 3)
++
++  def lineBaseOf(p: GewuCacheGeometry, a: UInt): UInt =
++    Cat(a(55, p.offsetBits), 0.U(p.offsetBits.W))
++}
++
++/** Tag/data arrays, replacement ages and victim selection.
++  *
++  * Every way is read for the looked-up group; the caller compares the tags in
++  * the next cycle.  One write port serves the whole-line fill and the
++  * single-beat store hit (the top muxes them), and one tag-write port carries
++  * the fill, the dirty update and the maintenance drop, so the arrays have
++  * exactly the port shape a block RAM offers.  The tag array is a register
++  * file (a lookup is a combinational read of it), the data array is a
++  * synchronous RAM per way.
++  */
++class GewuCacheArray(p: GewuCacheGeometry) extends Module {
++  private val wayBits = p.wayBits
++  val io = IO(new Bundle {
++    val read = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val tags = Output(Vec(p.ways, new GewuCacheTag(p.tagBits, p.withDirty)))
++      val lines = Output(Vec(p.ways, Vec(p.beats, UInt(64.W))))
++    }
++    val write = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val way = Input(UInt(wayBits.W))
++      val data = Input(Vec(p.beats, UInt(64.W)))
++      val mask = Input(Vec(p.beats, Bool()))
++    }
++    /** Fill / dirty update / maintenance drop. */
++    val tagWrite = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val way = Input(UInt(wayBits.W))
++      val valid = Input(Bool())
++      val dirty = Input(Bool())
++      val tag = Input(UInt(p.tagBits.W))
++    }
++    /** Hit (`touch`) and fill (`fill`) age updates. */
++    val touch = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val way = Input(UInt(wayBits.W))
++    }
++    val fillAge = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val way = Input(UInt(wayBits.W))
++    }
++    val victimSet = Input(UInt(p.indexBits.W))
++    val victim = new Bundle {
++      val way = Output(UInt(wayBits.W))
++      val dirty = Output(Bool())
++      val tag = Output(UInt(p.tagBits.W))
++      val anyInvalid = Output(Bool())
++    }
++  })
++
++  private val tagStore = RegInit(VecInit(Seq.fill(p.sets)(
++    VecInit(Seq.fill(p.ways)(
++      0.U.asTypeOf(new GewuCacheTag(p.tagBits, p.withDirty)))))))
++  private val lineStore = Seq.fill(p.ways)(
++    SyncReadMem(p.sets, Vec(p.beats, UInt(64.W))))
++  /** LRU age per way of a group: 0 = most recently used, ways-1 = victim.
++    * An invalid entry is always the first choice, so the ages only need the
++    * permutation invariant over the *valid* entries; a maintenance drop clears
++    * `valid` without renumbering the column (the dropped way is the next fill
++    * target and `fillAge` resets its age then), which keeps the age update
++    * logic linear instead of a dynamic-index mux over the whole table. */
++  private val ages = RegInit(VecInit(Seq.fill(p.sets)(
++    VecInit(Seq.fill(p.ways)(0.U(p.ageBits.W))))))
++
++  for (w <- 0 until p.ways) {
++    io.read.lines(w) := lineStore(w).read(io.read.set, io.read.en)
++    when(io.write.en && io.write.way === w.U) {
++      lineStore(w).write(io.write.set, io.write.data, io.write.mask)
++    }
++  }
++  io.read.tags := tagStore(io.read.set)
++
++  when(io.tagWrite.en) {
++    val entry = tagStore(io.tagWrite.set)(io.tagWrite.way)
++    entry.valid := io.tagWrite.valid
++    if (p.withDirty) { entry.dirty.get := io.tagWrite.dirty }
++    entry.tag := io.tagWrite.tag
++  }
++
++  private def touchAge(group: UInt, way: UInt): Unit = {
++    val old = ages(group)(way)
++    for (w <- 0 until p.ways) {
++      when(w.U === way) {
++        ages(group)(w) := 0.U
++      }.elsewhen(ages(group)(w) < old) {
++        ages(group)(w) := ages(group)(w) + 1.U
++      }
++    }
++  }
++  when(io.touch.en) { touchAge(io.touch.set, io.touch.way) }
++  when(io.fillAge.en) {
++    // A freshly filled line is the most recently used one; the rest of the
++    // column ages only if it was younger than the widest age.
++    for (w <- 0 until p.ways) {
++      when(w.U === io.fillAge.way) {
++        ages(io.fillAge.set)(w) := 0.U
++      }.elsewhen(ages(io.fillAge.set)(w) < (p.ways - 1).U) {
++        ages(io.fillAge.set)(w) := ages(io.fillAge.set)(w) + 1.U
++      }
++    }
++  }
++
++  // Victim: an invalid way first, otherwise the oldest (= largest age).
++  private val victimAge = (0 until p.ways).map(w => ages(io.victimSet)(w))
++  private val invalidWays = (0 until p.ways).map(w => !tagStore(io.victimSet)(w).valid)
++  private val anyInvalid = invalidWays.reduce(_ || _)
++  private val maxAge = victimAge.reduce((a, b) => Mux(a > b, a, b))
++  io.victim.anyInvalid := anyInvalid
++  io.victim.way := Mux(anyInvalid,
++    PriorityEncoder(invalidWays),
++    PriorityEncoder(victimAge.map(a => a === maxAge)))
++  io.victim.dirty :=
++    (if (p.withDirty) tagStore(io.victimSet)(io.victim.way).dirty.get else false.B)
++  io.victim.tag := tagStore(io.victimSet)(io.victim.way).tag
++}
++
++/** Request path, response stage and arbitration.
++  *
++  * Requesters, in priority order while the cache is idle: the maintenance
++  * command, the page-table port, the core's data/instruction port.  The
++  * page-table port must win over the core port: the walker needs this cache to
++  * read the page tables, so a core request that owned the port first would
++  * deadlock the very walk that produces its own physical address.
++  */
++class GewuCache(
++  params: GewuCacheGeometry,
++  edge: TLEdgeOut,
++  srcBits: Int
++) extends Module {
++  val p = params
++  require(edge.bundle.dataBits == 64, "GewuCache: expected a 64-bit TileLink beat")
++  require(edge.bundle.addressBits >= 48, "GewuCache: 48-bit physical addresses")
++
++  private val addrBits = edge.bundle.addressBits
++  private val lgSize = 3.U
++  private val tag = s"GewuCache[${p.label}]"
++
++  val io = IO(new Bundle {
++    /** Core data/instruction path (translated physical address + its VA). */
++    val core = new Bundle {
++      val req = Flipped(Decoupled(new GewuCacheRequest))
++      val resp = Valid(new GewuCacheResponse)
++    }
++    /** Page-table walker port: PTE reads and A/D read-modify-writes. */
++    val ptw = new Bundle {
++      val req = Flipped(Decoupled(new GewuCacheRequest))
++      val resp = Valid(new GewuCacheResponse)
++    }
++    /** Maintenance command from `cfx5` (`CACHE-19`/`CACHE-20`/`CACHE-24`). */
++    val maint = new Bundle {
++      val cmd = Flipped(Decoupled(new GewuCacheMaintCmd))
++      /** Synchronous completion: one-cycle pulse, no software-visible busy. */
++      val done = Output(Bool())
++      val error = Output(Bool())
++      /** Line base of the write-back the last `error` refused (reset value 0). */
++      val errorAddr = Output(UInt(64.W))
++    }
++    /** The memory-side TileLink master. */
++    val tl = new TLBundle(edge.bundle)
++  })
++
++  private val array = Module(new GewuCacheArray(p))
++  private val refill = Module(new GewuCacheRefill(p, edge, srcBits))
++  private val writeback =
++    if (!p.readOnly) Some(Module(new GewuCacheWriteback(p, edge, srcBits))) else None
++  private val maint = Module(new GewuCacheMaint(p))
++
++  // ---- request context ---------------------------------------------------
++  // Engine starts are one-cycle pulses driven by the sequences below.
++  refill.io.start.valid := false.B
++  refill.io.start.bits := 0.U
++  for (w <- writeback) {
++    w.io.start.valid := false.B
++    w.io.start.bits := 0.U.asTypeOf(new GewuCacheWritebackReq(p))
++  }
++
++  private val reqAddr = RegInit(0.U(64.W))
++  private val reqVAddr = RegInit(0.U(64.W))
++  private val reqWrite = RegInit(false.B)
++  private val reqWdata = RegInit(0.U(64.W))
++  private val reqMask = RegInit(0.U(8.W))
++  private val reqPtw = RegInit(false.B)
++  // Victim of the miss being served, latched with its line base while the
++  // array read output still holds the looked-up group.
++  private val victimWay = RegInit(0.U(p.wayBits.W))
++  private val victimTag = RegInit(0.U(p.tagBits.W))
++  private val wbBase = RegInit(0.U(64.W))
++  // Response stage (`sResp`).
++  private val respWay = RegInit(0.U(p.wayBits.W))
++  private val respBeat = RegInit(0.U(p.beatBits.W))
++  private val respWrite = RegInit(false.B)
++  private val respData = RegInit(0.U(64.W))
++
++  private val reqIdx = GewuCacheRules.indexOf(p, reqVAddr)
++  private val reqTag = GewuCacheRules.tagOf(p, reqAddr)
++  private val reqBeat = GewuCacheRules.beatOf(p, reqAddr)
++  private val reqLineBase = GewuCacheRules.lineBaseOf(p, reqAddr)
++  /** Address-ordered byte mask of the write (`Cat` puts byte 0 first). */
++  private val reqByteMask = Cat((0 until 8).map(i =>
++    Mux(reqMask(i), "hff".U(8.W), 0.U(8.W))))
++
++  /** Merge one address-ordered beat with `wdata` under `mask`. */
++  private def mergeBeat(old: UInt): UInt =
++    (old & ~reqByteMask) | (reqWdata & reqByteMask)
++
++  // Elaboration-time simulation stamp for the evidence log (the host needs
++  // the order of the events, not the core's cycle counter).
++  private val dbgCycles = RegInit(0.U(64.W))
++  dbgCycles := dbgCycles + 1.U
++
++  // ---- support of the memory manager -------------------------------------
++  // A beat request is only issued when the manager can answer it (the safe
++  // variants probe every manager).  A write also needs Put support: this is
++  // what turns the walker's A/D write-back to a read-only BootROM page into
++  // `PTWACCERR` instead of a silent cache-only update.
++  private def getOkAt(a: UInt): Bool =
++    edge.manager.supportsGetSafe(a(addrBits - 1, 0), lgSize)
++  private def putOkAt(a: UInt): Bool =
++    edge.manager.supportsPutPartialSafe(a(addrBits - 1, 0), lgSize)
++  private val lastBeatAddr = reqLineBase + ((p.beats - 1) * 8).U
++  private val getOk = getOkAt(reqAddr) && getOkAt(reqLineBase) && getOkAt(lastBeatAddr)
++  private val putOk = putOkAt(reqAddr)
++
++  // ---- response plumbing -------------------------------------------------
++  io.core.resp.valid := false.B
++  io.core.resp.bits := 0.U.asTypeOf(new GewuCacheResponse)
++  io.ptw.resp.valid := false.B
++  io.ptw.resp.bits := 0.U.asTypeOf(new GewuCacheResponse)
++  private def respond(data: UInt, error: Bool): Unit = {
++    io.core.resp.valid := !reqPtw
++    io.core.resp.bits.error := error
++    io.core.resp.bits.data := Mux(reqPtw, 0.U(64.W), data)
++    io.ptw.resp.valid := reqPtw
++    io.ptw.resp.bits.error := error
++    io.ptw.resp.bits.data := Mux(reqPtw, data, 0.U(64.W))
++  }
++
++  // ---- FSM ---------------------------------------------------------------
++  private val sIdle :: sLook :: sResp :: sEvictWait :: sFillWait :: sMaint :: Nil = Enum(6)
++  private val state = RegInit(sIdle)
++
++  private val idle = state === sIdle
++  private val takeCmd = idle && io.maint.cmd.valid
++  private val takePtw = idle && !takeCmd && io.ptw.req.valid
++  private val takeCore = idle && !takeCmd && !takePtw && io.core.req.valid
++  io.maint.cmd.ready := idle
++  io.ptw.req.ready := idle && !takeCmd
++  io.core.req.ready := idle && !takeCmd && !takePtw
++
++  private val takeBits = Mux(takePtw, io.ptw.req.bits, io.core.req.bits)
++  when(takePtw || takeCore) {
++    reqAddr := takeBits.addr
++    reqVAddr := takeBits.vaddr
++    reqWrite := takeBits.write
++    reqWdata := takeBits.wdata
++    reqMask := takeBits.wmask
++    reqPtw := takePtw
++    state := sLook
++  }
++
++  // ---- array port arbitration -------------------------------------------
++  // Read: the maintenance engine owns it for the whole command; otherwise the
++  // request path issues the VPO read in the acceptance cycle.  Write/tagWrite:
++  // the request path only (the maintenance engine's tag writes are muxed in
++  // below).
++  private val ownReadEn = WireDefault(false.B)
++  // The group comes from the virtual page offset; the tag is physical.  After
++  // the acceptance cycle the address register holds it, so the tag-array read
++  // (`io.read.tags`, a combinational read of the register file) keeps pointing
++  // at the looked-up group while `sLook` compares.
++  private val ownReadSet =
++    Mux(takePtw || takeCore, GewuCacheRules.indexOf(p, takeBits.vaddr), reqIdx)
++  when(takePtw || takeCore) { ownReadEn := true.B }
++  // `takeCmd` is the maintenance engine's acceptance cycle (the top is still
++  // idle there), so its first read must reach the port too.
++  private val maintOwnsRead = state === sMaint || takeCmd
++  array.io.read.en := Mux(maintOwnsRead, maint.io.arr.read.en, ownReadEn)
++  array.io.read.set := Mux(maintOwnsRead, maint.io.arr.read.set, ownReadSet)
++  maint.io.arr.tags := array.io.read.tags
++  maint.io.arr.lines := array.io.read.lines
++  maint.io.cycle := dbgCycles
++  array.io.victimSet := reqIdx
++
++  // Unconditional defaults for the array ports; the states below override them.
++  array.io.write.en := false.B
++  array.io.write.set := 0.U
++  array.io.write.way := 0.U
++  array.io.write.data := 0.U.asTypeOf(Vec(p.beats, UInt(64.W)))
++  array.io.write.mask := VecInit(Seq.fill(p.beats)(false.B))
++  array.io.tagWrite.en := false.B
++  array.io.tagWrite.set := 0.U
++  array.io.tagWrite.way := 0.U
++  array.io.tagWrite.valid := false.B
++  array.io.tagWrite.dirty := false.B
++  array.io.tagWrite.tag := 0.U
++  array.io.touch.en := false.B
++  array.io.touch.set := 0.U
++  array.io.touch.way := 0.U
++  array.io.fillAge.en := false.B
++  array.io.fillAge.set := 0.U
++  array.io.fillAge.way := 0.U
++
++  private def writeArray(way: UInt, data: Vec[UInt], mask: Vec[Bool]): Unit = {
++    array.io.write.en := true.B
++    array.io.write.set := reqIdx
++    array.io.write.way := way
++    array.io.write.data := data
++    array.io.write.mask := mask
++  }
++  private def writeTag(way: UInt, valid: Bool, dirty: Bool, tagValue: UInt): Unit = {
++    array.io.tagWrite.en := true.B
++    array.io.tagWrite.set := reqIdx
++    array.io.tagWrite.way := way
++    array.io.tagWrite.valid := valid
++    array.io.tagWrite.dirty := dirty
++    array.io.tagWrite.tag := tagValue
++  }
++  private def touchAge(way: UInt): Unit = {
++    array.io.touch.en := true.B
++    array.io.touch.set := reqIdx
++    array.io.touch.way := way
++  }
++
++  // ---- engine wiring -----------------------------------------------------
++  private val wbDone = writeback.map(_.io.done).getOrElse(0.U.asTypeOf(Valid(Bool())))
++  private val refillDone = refill.io.done
++
++  // Start a fill of the requested line.  A line fill needs a readable manager
++  // for every beat; a store also needs a writable one (its line becomes dirty
++  // the moment it is allocated).
++  private def startFill(): Unit = {
++    when(!getOk || (reqWrite && !putOk)) {
++      respond(0.U, true.B)
++      state := sIdle
++    }.otherwise {
++      refill.io.start.valid := true.B
++      refill.io.start.bits := reqLineBase
++      state := sFillWait
++    }
++  }
++
++  /** One-cycle `done`/`error` registers of the maintenance port. */
++  io.maint.done := maint.io.done.valid
++  io.maint.error := maint.io.done.bits
++  io.maint.errorAddr := maint.io.errorAddr
++  maint.io.start.valid := takeCmd
++  maint.io.start.bits := io.maint.cmd.bits
++  maint.io.wb.done := wbDone
++  when(takeCmd) {
++    // A reserved scope is a caller bug: the core rejects `[3:2] = 11` as
++    // `CFXREG` before the command is issued (`CACHE-14`).  Fail loudly here
++    // instead of silently treating it as one of the legal scopes.
++    assert(io.maint.cmd.bits.scope =/= 3.U,
++      "GewuCache: reserved command scope reached the maintenance port")
++    state := sMaint
++  }
++
++  // ---- lookup / hit / miss ----------------------------------------------
++  private val tags = array.io.read.tags
++  private val hitVec = (0 until p.ways).map(w =>
++    tags(w).valid && tags(w).tag === reqTag)
++  private val anyHit = hitVec.reduce(_ || _)
++  private val hitWay = PriorityEncoder(hitVec)
++  private val hitLine = array.io.read.lines(hitWay)
++  private val hitBeat = hitLine(reqBeat)
++  private val victimLine = array.io.read.lines(victimWay)
++
++  when(state === sLook) {
++    when(anyHit) {
++      if (p.readOnly) {
++        // The instruction side is never written: a write cannot be honoured,
++        // and it is refused instead of being silently treated as a read.
++        when(reqWrite) {
++          respond(0.U, true.B)
++          state := sIdle
++        }.otherwise {
++          respWay := hitWay
++          respBeat := reqBeat
++          respWrite := false.B
++          respData := hitBeat
++          state := sResp
++        }
++      } else {
++        when(reqWrite && !putOk) {
++          respond(0.U, true.B)
++          state := sIdle
++        }.otherwise {
++          respWay := hitWay
++          respBeat := reqBeat
++          respWrite := reqWrite
++          respData := Mux(reqWrite, mergeBeat(hitBeat), hitBeat)
++          state := sResp
++        }
++      }
++    }.otherwise {
++      victimWay := array.io.victim.way
++      victimTag := array.io.victim.tag
++      if (!p.readOnly) {
++        when(array.io.victim.dirty) {
++          printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} dirty=1 write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++          // Capture the victim line while the read result is still on the
++          // port, and write it back before the fill reuses the way.
++          wbBase := Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W))
++          writeback.get.io.start.valid := true.B
++          writeback.get.io.start.bits.base := wbBase
++          writeback.get.io.start.bits.line := victimLine
++          state := sEvictWait
++        }.otherwise {
++          printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++          startFill()
++        }
++      } else {
++        printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++        startFill()
++      }
++    }
++  }
++
++  // ---- response stage ----------------------------------------------------
++  // Fixed third cycle of every hit: the data was captured in `sLook`, the
++  // response is presented here, and a store hit writes its merged beat from
++  // the captured register.
++  when(state === sResp) {
++    when(respWrite) {
++      val wrData = WireDefault(0.U.asTypeOf(Vec(p.beats, UInt(64.W))))
++      val wrMask = WireInit(VecInit(Seq.fill(p.beats)(false.B)))
++      wrData(respBeat) := respData
++      wrMask(respBeat) := true.B
++      writeArray(respWay, wrData, wrMask)
++      writeTag(respWay, true.B, if (p.withDirty) true.B else false.B, reqTag)
++    }
++    touchAge(respWay)
++    printf(p"$tag: hit line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${respWay} beat=${respBeat} write=${respWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++    respond(Mux(respWrite, 0.U(64.W), respData), false.B)
++    state := sIdle
++  }
++
++  // ---- dirty victim write-back ------------------------------------------
++  if (!p.readOnly) {
++    when(state === sEvictWait && wbDone.valid) {
++      when(wbDone.bits) {
++        // The dirty line is the only copy: keep it and report the failure.
++        printf(p"$tag: wb-fail kind=evict line=0x${Hexadecimal(wbBase)} cycle=${dbgCycles}\n")
++        respond(0.U, true.B)
++        state := sIdle
++      }.otherwise {
++        writeTag(victimWay, false.B, false.B, victimTag)
++        printf(p"$tag: wb line=0x${Hexadecimal(wbBase)} idx=${reqIdx} way=${victimWay} beats=${p.beats.U} cycle=${dbgCycles}\n")
++        startFill()
++      }
++    }
++  }
++
++  // ---- line fill ---------------------------------------------------------
++  when(state === sFillWait) {
++    when(refillDone.valid) {
++      when(refillDone.bits) {
++        // No allocation: the victim (if any) was already dropped, so a later
++        // access refetches.  A store reports the failure.
++        printf(p"$tag: fill-fail line=0x${Hexadecimal(reqLineBase)} cycle=${dbgCycles}\n")
++        respond(0.U, true.B)
++        state := sIdle
++      }.otherwise {
++        // The fetched line and, for a store miss, the merged beat.  Both are
++        // registers, so the array write data has no combinational path back
++        // to the read output.
++        val finalBuf = WireDefault(refill.io.line)
++        when(reqWrite) { finalBuf(reqBeat) := mergeBeat(refill.io.line(reqBeat)) }
++        writeArray(victimWay, finalBuf, VecInit(Seq.fill(p.beats)(true.B)))
++        writeTag(victimWay, true.B,
++          if (p.withDirty) reqWrite else false.B, reqTag)
++        array.io.fillAge.en := true.B
++        array.io.fillAge.set := reqIdx
++        array.io.fillAge.way := victimWay
++        printf(p"$tag: fill-done line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${victimWay} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
++        respond(Mux(reqWrite, 0.U(64.W), finalBuf(reqBeat)), false.B)
++        state := sIdle
++      }
++    }
++  }
++
++  // ---- maintenance command ----------------------------------------------
++  when(state === sMaint) {
++    array.io.tagWrite.en := maint.io.arr.tagWrite.en
++    array.io.tagWrite.set := maint.io.arr.tagWrite.set
++    array.io.tagWrite.way := maint.io.arr.tagWrite.way
++    array.io.tagWrite.valid := maint.io.arr.tagWrite.valid
++    array.io.tagWrite.dirty := maint.io.arr.tagWrite.dirty
++    array.io.tagWrite.tag := maint.io.arr.tagWrite.tag
++    when(maint.io.done.valid) { state := sIdle }
++  }
++  private val maintWb = maint.io.wb.start
++  if (!p.readOnly) {
++    when(maintWb.valid) {
++      writeback.get.io.start.valid := true.B
++      writeback.get.io.start.bits := maintWb.bits
++    }
++  }
++
++  // ---- TileLink A/D channels --------------------------------------------
++  private val refillIssuing = refill.io.mem.a.valid
++  private val wbIssuing = if (!p.readOnly) writeback.get.io.mem.a.valid else false.B
++  if (p.readOnly) {
++    io.tl.a.valid := refillIssuing
++    io.tl.a.bits := refill.io.mem.a.bits
++  } else {
++    io.tl.a.valid := refillIssuing || wbIssuing
++    io.tl.a.bits := Mux(refillIssuing, refill.io.mem.a.bits, writeback.get.io.mem.a.bits)
++  }
++  refill.io.mem.a.ready := io.tl.a.ready
++  for (w <- writeback) { w.io.mem.a.ready := io.tl.a.ready }
++  refill.io.mem.d.valid := io.tl.d.valid
++  refill.io.mem.d.bits := io.tl.d.bits
++  for (w <- writeback) {
++    w.io.mem.d.valid := io.tl.d.valid
++    w.io.mem.d.bits := io.tl.d.bits
++  }
++  io.tl.d.ready :=
++    (if (p.readOnly) refill.io.mem.d.ready
++     else Mux(refill.io.busy, refill.io.mem.d.ready, writeback.get.io.mem.d.ready))
++}

@@ -9,6 +9,10 @@ generators/chipyard/src/main/scala/config/fragments/PeripheralFragments.scala.pa
 generators/chipyard/src/main/scala/iobinders/IOBinders.scala.patch
 generators/chipyard/src/main/scala/iobinders/WumingSuccess.scala.patch
 generators/dadao-gewu/build.sbt.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala.patch

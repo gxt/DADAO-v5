@@ -17,7 +17,7 @@
   1. **签名流**：逐槽等于 `cache_oracle.expected()`；
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_cache` 的访问
      `mode=` 必须全部等于请求模式（`spec/Kaiwu`）——不由探针自述；
-  3. **缓存日志**（`WumingCache[icache|dcache]`）：
+  3. **缓存日志**（`GewuCache[icache|dcache]`）：
      * `I|clean` 是 no-op（CACHE-19）⇒ 日志里不得出现 `icache ... op=1`；
      * `D|flush` 写回且删除 ⇒ 有 `wb=1` 的 flush 命令，其后的同一行读必须 miss；
      * `enable=0` 的 `D|invalidate` 不发出（CACHE-08）⇒ 该行只有启用后的那一次；
@@ -68,7 +68,7 @@ CFX2_RE = re.compile(
     r"cfx2 ip=0x(?P<ip>[0-9a-f]+) ha=\s*(?P<ha>\d+) cg=\s*(?P<cg>\d+) "
     r"rc=\s*(?P<rc>\d+) write=(?P<w>\d) ok=(?P<ok>\d) mode=(?P<mode>\d+) "
     r"data=0x(?P<data>[0-9a-f]+)")
-LOG_RE = re.compile(r"^WumingCache\[(icache|dcache)\]: (\S+)(.*)$")
+LOG_RE = re.compile(r"^GewuCache\[(icache|dcache)\]: (\S+)(.*)$")
 
 CASES = ("arch-cache-001", "arch-cache-002", "arch-cache-003",
          "arch-cache-004")

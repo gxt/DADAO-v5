@@ -41,12 +41,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-008 | 2026-12-13 01:52 | 24–32 h | GewuCache 拆分：阵列/refill/写回/维护进 gewu，去 sHitWr 与 pre/pa 时序补丁 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-008 | 2026-12-13 09:45 | GewuCache 拆分：阵列/refill/写回/维护进 gewu，固定 3 拍；RTL 全绿、板级/综合 KNOWN-GAP |
 | m22-chipyard-007 | 2026-12-13 01:50 | GewuPtw：TLB/walker/维护/A-D 进 gewu，Vast PTE 缓存 2×8 只叶子；arch-ptw 22/22 |
 | m22-gem5-001 | 2026-12-12 23:50 | DadaoNodeTlb 改树形 PLRU（8 路/4 超页、无效优先）；淘汰页探针 4/2，cfx4 22/22 签到一致 |
 | m22-chipyard-014 | 2026-12-12 22:35 | 规格按裁定更新：取指 0 项、cs 两情形、rd/rf 2R1W、stall；PTE 缓存按机型 |

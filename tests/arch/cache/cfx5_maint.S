@@ -12,7 +12,7 @@
 @@     `I|invalidate` 丢掉 I 行后跳过去 —— 取指只能从内存重填，执行到的立即数
 @@     就是内存内容（D 侧 invalidate 未写回 ⇒ 旧值；clean/flush 已写回 ⇒ 新值）。
 @@ 这与「写回时机以取指端口为独立观测量」同法；
-@@   * **缓存日志**（`WumingCache[dcache]` / `[icache]`）：miss/fill-done/cmd
+@@   * **缓存日志**（`GewuCache[dcache]` / `[icache]`）：miss/fill-done/cmd
 @@     事件由判据脚本逐条比对（flush 后必须重新缺失、invalidate 不得出现 wb）。
 @@
 @@ 记录顺序 = `gen_cfx5_maint_tables.expected_records()`；`__CHECK_RD` 的失败点号

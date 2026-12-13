@@ -1,0 +1,299 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
+new file mode 100644
+index 0000000..17b9ba7
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
+@@ -0,0 +1,293 @@
++// See LICENSE for license details.
++//
++// `cfx_cache_ctrl` execution: `clean`/`invalidate`/`flush` over `all`, one line
++// or a PA range (`contract-cache` CACHE-15…CACHE-21, CACHE-24).
++//
++// One line is found by set/tag (a direct lookup); `all` and a PA range
++// enumerate the table once and filter by each line's reconstructed PA — only a
++// line that exists can be affected, so the scan never depends on the size of
++// the address operand.  `invalidate` drops the line without a write-back (a
++// dirty copy is discarded, `CACHE-20`); `clean` and `flush` write a dirty line
++// back first and `flush` then drops it.  A read-only cache has no dirty bit, so
++// `clean` keeps every line and `invalidate`/`flush` only drop (`CACHE-19`).
++//
++// The command completes synchronously with a one-cycle `done` pulse; a refused
++// write-back reports `error` with the line base and stops the command (the
++// line keeps its state), which is the only failure this engine produces.
++// The enclosing cache gives the engine the array read port for the whole
++// command.
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++
++class GewuCacheMaint(p: GewuCacheGeometry) extends Module {
++  val io = IO(new Bundle {
++    /** Command, already encoding-checked by the core (`CACHE-11…CACHE-14`). */
++    val start = Input(Valid(new GewuCacheMaintCmd))
++    /** One-cycle completion pulse; `bits` = a write-back was refused. */
++    val done = Output(Valid(Bool()))
++    val errorAddr = Output(UInt(64.W))
++    val busy = Output(Bool())
++    /** The instance's cycle stamp, shared with the request path's log. */
++    val cycle = Input(UInt(64.W))
++
++    // Array face; the enclosing cache muxes these onto the single read port
++    // and the tag-write port.
++    val arr = new Bundle {
++      val read = new Bundle {
++        val en = Output(Bool())
++        val set = Output(UInt(p.indexBits.W))
++      }
++      val tags = Input(Vec(p.ways, new GewuCacheTag(p.tagBits, p.withDirty)))
++      val lines = Input(Vec(p.ways, Vec(p.beats, UInt(64.W))))
++      val tagWrite = new Bundle {
++        val en = Output(Bool())
++        val set = Output(UInt(p.indexBits.W))
++        val way = Output(UInt(p.wayBits.W))
++        val valid = Output(Bool())
++        val dirty = Output(Bool())
++        val tag = Output(UInt(p.tagBits.W))
++      }
++    }
++    val wb = new Bundle {
++      val start = Output(Valid(new GewuCacheWritebackReq(p)))
++      val done = Input(Valid(Bool()))
++    }
++  })
++
++  private val sIdle :: sLineLook :: sLineDecide :: sWbWait :: sScanRead :: sScanDecide :: sScanWbWait :: Nil = Enum(7)
++  private val state = RegInit(sIdle)
++
++  private val cmd = RegInit(0.U.asTypeOf(new GewuCacheMaintCmd))
++  private val idx = RegInit(0.U(log2Ceil(p.sets * p.ways).W))
++  /** Group of the array read that is being used: it stays at the command's
++    * group (or the current scan entry) after the read cycle, because the tag
++    * array is read combinationally by group and the decisions happen one cycle
++    * after the read. */
++  private val setReg = RegInit(0.U(p.indexBits.W))
++  private val setNow = WireDefault(setReg)
++  private val cmdLineBase = RegInit(0.U(64.W))
++  private val wbLineBase = RegInit(0.U(64.W))
++  private val doneValid = RegInit(false.B)
++  private val doneErr = RegInit(false.B)
++  private val errAddr = RegInit(0.U(64.W))
++  private val tag = s"GewuCache[${p.label}]"
++
++  io.done.valid := doneValid
++  io.done.bits := doneErr
++  io.errorAddr := errAddr
++  io.busy := state =/= sIdle
++  doneValid := false.B
++
++  // Defaults; the states below drive them.
++  io.arr.read.en := false.B
++  io.arr.read.set := setNow
++  io.arr.tagWrite.en := false.B
++  io.arr.tagWrite.set := 0.U
++  io.arr.tagWrite.way := 0.U
++  io.arr.tagWrite.valid := false.B
++  io.arr.tagWrite.dirty := false.B
++  io.arr.tagWrite.tag := 0.U
++  io.wb.start.valid := false.B
++  io.wb.start.bits := 0.U.asTypeOf(new GewuCacheWritebackReq(p))
++
++  private val cmdIdx = GewuCacheRules.indexOf(p, cmd.addr)
++  private val cmdTagOf = GewuCacheRules.tagOf(p, cmd.addr)
++  private val cmdLineBaseOf = GewuCacheRules.lineBaseOf(p, cmd.addr)
++  private val cmdHits = (0 until p.ways).map(w =>
++    io.arr.tags(w).valid && io.arr.tags(w).tag === cmdTagOf)
++  private val cmdHit = cmdHits.reduce(_ || _)
++  private val cmdWay = PriorityEncoder(cmdHits)
++
++  /** Drop one line (invalidate / the drop half of flush): clear `valid` (and
++    * `dirty`).  The age column is deliberately **not** renumbered: an invalid
++    * way is always the first fill target, and the fill re-establishes its age
++    * when the line is allocated again (replacement is implementation-defined,
++    * `CACHE-05`); shifting every age through the dynamic set/way index would
++    * multiply the generated age-update logic for no architectural gain. */
++  private def dropLine(group: UInt, way: UInt): Unit = {
++    io.arr.tagWrite.en := true.B
++    io.arr.tagWrite.set := group
++    io.arr.tagWrite.way := way
++    io.arr.tagWrite.valid := false.B
++    io.arr.tagWrite.dirty := false.B
++    io.arr.tagWrite.tag := io.arr.tags(way).tag
++  }
++  private def clearDirty(group: UInt, way: UInt): Unit = {
++    io.arr.tagWrite.en := true.B
++    io.arr.tagWrite.set := group
++    io.arr.tagWrite.way := way
++    io.arr.tagWrite.valid := true.B
++    io.arr.tagWrite.dirty := false.B
++    io.arr.tagWrite.tag := io.arr.tags(way).tag
++  }
++
++  /** Finish the command with a one-cycle pulse. */
++  private def complete(err: Bool, addr: UInt): Unit = {
++    doneValid := true.B
++    doneErr := err
++    errAddr := addr
++    state := sIdle
++  }
++
++  // ---- one line (`scope = 1`) -------------------------------------------
++  when(state === sIdle) {
++    when(io.start.valid) {
++      cmd := io.start.bits
++      cmdLineBase := GewuCacheRules.lineBaseOf(p, io.start.bits.addr)
++      when(io.start.bits.scope === 1.U) {
++        // A missing line is a successful no-op (`CACHE-16`: only the line that
++        // *contains* `addr` is affected, and there is none).
++        io.arr.read.en := true.B
++        setNow := GewuCacheRules.indexOf(p, io.start.bits.addr)
++        setReg := GewuCacheRules.indexOf(p, io.start.bits.addr)
++        state := sLineLook
++      }.otherwise {
++        // `all` and the PA range enumerate the table and filter by the line's
++        // reconstructed PA.
++        idx := 0.U
++        state := sScanRead
++      }
++    }
++  }
++
++  // The array read was issued in the accept cycle; this cycle is the read
++  // latency, the next one compares and acts.
++  when(state === sLineLook) { state := sLineDecide }
++
++  when(state === sLineDecide) {
++    when(!cmdHit) {
++      printf(p"$tag: cmd op=${cmd.op} scope=1 line=0x${Hexadecimal(cmdLineBase)} miss=1 cycle=${io.cycle}\n")
++      complete(false.B, 0.U)
++    }.elsewhen(cmd.op === 2.U) {
++      dropLine(cmdIdx, cmdWay)
++      printf(p"$tag: cmd op=2 scope=1 line=0x${Hexadecimal(cmdLineBase)} idx=${cmdIdx} way=${cmdWay} cycle=${io.cycle}\n")
++      complete(false.B, 0.U)
++    }.elsewhen(cmd.op === 1.U) {
++      if (p.withDirty) {
++        when(io.arr.tags(cmdWay).dirty.get) {
++          wbLineBase := cmdLineBaseOf
++          io.wb.start.valid := true.B
++          io.wb.start.bits.base := cmdLineBaseOf
++          io.wb.start.bits.line := io.arr.lines(cmdWay)
++          state := sWbWait
++        }.otherwise {
++          printf(p"$tag: cmd op=1 scope=1 line=0x${Hexadecimal(cmdLineBase)} clean=1 cycle=${io.cycle}\n")
++          complete(false.B, 0.U)
++        }
++      } else {
++        printf(p"$tag: cmd op=1 scope=1 line=0x${Hexadecimal(cmdLineBase)} clean=1 cycle=${io.cycle}\n")
++        complete(false.B, 0.U)
++      }
++    }.otherwise {
++      // flush, one line: write a dirty line back and then drop it; an already
++      // clean line is dropped without bus traffic.
++      if (p.withDirty) {
++        when(io.arr.tags(cmdWay).dirty.get) {
++          wbLineBase := cmdLineBaseOf
++          io.wb.start.valid := true.B
++          io.wb.start.bits.base := cmdLineBaseOf
++          io.wb.start.bits.line := io.arr.lines(cmdWay)
++          state := sWbWait
++        }.otherwise {
++          dropLine(cmdIdx, cmdWay)
++          printf(p"$tag: cmd op=3 scope=1 line=0x${Hexadecimal(cmdLineBase)} idx=${cmdIdx} way=${cmdWay} cycle=${io.cycle}\n")
++          complete(false.B, 0.U)
++        }
++      } else {
++        dropLine(cmdIdx, cmdWay)
++        printf(p"$tag: cmd op=3 scope=1 line=0x${Hexadecimal(cmdLineBase)} idx=${cmdIdx} way=${cmdWay} cycle=${io.cycle}\n")
++        complete(false.B, 0.U)
++      }
++    }
++  }
++
++  // ---- all / PA range (`scope = 0/2`) ------------------------------------
++  private val scanTotal = p.sets * p.ways
++  private val scanSet = idx >> log2Ceil(p.ways)
++  private val scanWay = idx(log2Ceil(p.ways) - 1, 0)
++  private val scanTag = io.arr.tags(scanWay)
++  private val scanBase = Cat(scanTag.tag, scanSet, 0.U(p.offsetBits.W))
++  /** End of the operand range.  A 64-bit `addr + size` that wraps is clamped
++    * to the top of the 56-bit PA space instead of silently starting over. */
++  private val rawRangeEnd = cmd.addr + cmd.size
++  private val rangeEnd = Mux(rawRangeEnd < cmd.addr,
++    "h00ffffffffffffff".U(64.W), rawRangeEnd)
++  private val inScope = cmd.scope === 0.U ||
++    (scanBase < rangeEnd && (scanBase + p.lineBytes.U) > cmd.addr)
++
++  /** Next entry of the one-pass table scan. */
++  private def scanAdvance(): Unit = {
++    when(idx === (scanTotal - 1).U) {
++      printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} done cycle=${io.cycle}\n")
++      complete(false.B, 0.U)
++    }.otherwise {
++      idx := idx + 1.U
++      state := sScanRead
++    }
++  }
++
++  when(state === sScanRead) {
++    io.arr.read.en := true.B
++    setNow := idx >> log2Ceil(p.ways)
++    setReg := idx >> log2Ceil(p.ways)
++    state := sScanDecide
++  }
++
++  when(state === sScanDecide) {
++    when(!scanTag.valid || !inScope) {
++      scanAdvance()
++    }.elsewhen(cmd.op === 2.U) {
++      dropLine(scanSet, scanWay)
++      printf(p"$tag: cmd op=2 scope=${cmd.scope} line=0x${Hexadecimal(scanBase)} idx=${scanSet} way=${scanWay} cycle=${io.cycle}\n")
++      scanAdvance()
++    }.otherwise {
++      if (p.withDirty) {
++        when(scanTag.dirty.get) {
++          wbLineBase := scanBase
++          io.wb.start.valid := true.B
++          io.wb.start.bits.base := scanBase
++          io.wb.start.bits.line := io.arr.lines(scanWay)
++          state := sScanWbWait
++        }.otherwise {
++          when(cmd.op === 3.U) { dropLine(scanSet, scanWay) }
++          printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} line=0x${Hexadecimal(scanBase)} clean=1 cycle=${io.cycle}\n")
++          scanAdvance()
++        }
++      } else {
++        // No dirty state: `clean` keeps the line, `invalidate`/`flush` drop it.
++        when(cmd.op === 3.U) { dropLine(scanSet, scanWay) }
++        printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} line=0x${Hexadecimal(scanBase)} clean=1 cycle=${io.cycle}\n")
++        scanAdvance()
++      }
++    }
++  }
++
++  // ---- write-back completion --------------------------------------------
++  when(state === sWbWait && io.wb.done.valid) {
++    when(io.wb.done.bits) {
++      // The dirty line is the only copy: keep it (and its dirty bit) and
++      // report the refused write-back.
++      printf(p"$tag: cmd op=${cmd.op} scope=1 line=0x${Hexadecimal(wbLineBase)} fail cycle=${io.cycle}\n")
++      complete(true.B, wbLineBase)
++    }.otherwise {
++      clearDirty(cmdIdx, cmdWay)
++      when(cmd.op === 3.U) { dropLine(cmdIdx, cmdWay) }
++      printf(p"$tag: cmd op=${cmd.op} scope=1 line=0x${Hexadecimal(wbLineBase)} wb=1 cycle=${io.cycle}\n")
++      complete(false.B, 0.U)
++    }
++  }
++  when(state === sScanWbWait && io.wb.done.valid) {
++    when(io.wb.done.bits) {
++      printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} fail line=0x${Hexadecimal(wbLineBase)} way=${scanWay} cycle=${io.cycle}\n")
++      complete(true.B, wbLineBase)
++    }.otherwise {
++      clearDirty(scanSet, scanWay)
++      when(cmd.op === 3.U) { dropLine(scanSet, scanWay) }
++      printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} line=0x${Hexadecimal(wbLineBase)} wb=1 cycle=${io.cycle}\n")
++      scanAdvance()
++    }
++  }
++}
