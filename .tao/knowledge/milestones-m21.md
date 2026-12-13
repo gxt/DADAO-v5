@@ -32,12 +32,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-046 | 2026-12-13 02:44 | 8–12 h | `wbq→MEM→RAS→auxData` 切段（+1 拍；037 剩余结构 2.1 ns） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-046 | 2026-12-13 09:12 | auxCaptured 切段：100M −2.960→−1.188；0 拍 |
 | m21-chipyard-037 | 2026-12-13 02:42 | WB 入队 A/B：Explore +0.808 ns；剩余 2.1 ns 属结构 |
 | m21-chipyard-044 | 2026-12-12 22:48 | kill 改 WB 边界 + ipPlus4：p1 锥切除；candidate WNS −2.960 |
 | m21-chipyard-043 | 2026-12-12 18:28 | wuqing config 拆到 WuqingConfigs；DadaoConfigs 去 79 行 |

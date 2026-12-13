@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..514552c
+index 0000000..287a54f
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,694 @@
+@@ -0,0 +1,712 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage (m21-chipyard-029),
@@ -123,10 +123,9 @@ index 0000000..514552c
 +  val io = IO(new WuqingMemoryIO(params))
 +  // `ftcls`/`focls` classify one `rf` element per cycle into `rd`
 +  // (`spec/SimRISC-07 §5`); the auxiliary read port is free while MEM owns the
-+  // instruction.
++  // instruction.  The input is the captured element: the class code is produced
++  // in the push cycle, one cycle after the read.
 +  val classifier = Module(new WumingClassify)
-+  classifier.io.isFo := false.B
-+  classifier.io.in := 0.U
 +
 +  // ---- architectural reservation (lr/sc) ----------------------------------
 +  val resvValid = RegInit(false.B)
@@ -170,6 +169,17 @@ index 0000000..514552c
 +      Mux(auxGrp === WuqingRegGrp.RA.U && auxIdx === 0.U,
 +        Cat(0.U(10.W), io.racnt, io.mrptr), io.auxData)))
 +
++  // Auxiliary read value of the cycle that drove `auxGrp`/`auxIdx` (not of the
++  // push cycle).  Written only in the copy/classify read cycle, so a push that
++  // waits for the write-back queue keeps its element.  The value is the one
++  // ID/RAS returned, 0-register synthesis included
++  // (`spec/SimRISC-00 §2.1-§2.4`).
++  val auxCaptured = RegInit(0.U(64.W))
++  // 0 = `pushEntry.data`, 1 = `auxCaptured`, 2 = the captured element's class.
++  val pushAuxKind = RegInit(0.U(2.W))
++  classifier.io.isFo := cur.opWidth === 3.U
++  classifier.io.in := auxCaptured
++
 +  io.memReq.valid := reqValid && !reqIssued
 +  io.memReq.bits := reqBits
 +  io.memResp.ready := reqIssued
@@ -184,6 +194,11 @@ index 0000000..514552c
 +
 +  io.wbqPush.valid := pushValid
 +  io.wbqPush.bits := pushEntry
++  // Block copy / classify pushes carry the captured value (or its class code),
++  // not `pushEntry.data`: the value exists only after the read cycle, and the
++  // push may wait for the queue.
++  when(pushAuxKind === 1.U) { io.wbqPush.bits.data := auxCaptured }
++  when(pushAuxKind === 2.U) { io.wbqPush.bits.data := classifier.io.out.pad(64) }
 +
 +  // ---- event / Gewu wires --------------------------------------------------
 +  val excpValid = WireDefault(false.B)
@@ -271,12 +286,13 @@ index 0000000..514552c
 +  }
 +
 +  def startPush(first: WuqingWbEntry, after: UInt,
-+                second: Option[WuqingWbEntry] = None): Unit = {
++                second: Option[WuqingWbEntry] = None, auxKind: Int = 0): Unit = {
 +    pushValid := true.B
 +    pushEntry := first
 +    pushAfter := after
 +    pendingValid := second.isDefined.B
 +    second.foreach(e => pendingEntry := e)
++    pushAuxKind := auxKind.U
 +    state := WuqingMemState.PUSH.U
 +  }
 +
@@ -366,6 +382,7 @@ index 0000000..514552c
 +    reqIssued := false.B
 +    pushValid := false.B
 +    pendingValid := false.B
++    pushAuxKind := 0.U
 +    blkIdx := 0.U
 +  }.elsewhen(accept) {
 +    blkIdx := 0.U
@@ -496,8 +513,10 @@ index 0000000..514552c
 +      when(pendingValid) {
 +        pushEntry := pendingEntry
 +        pendingValid := false.B
++        pushAuxKind := 0.U
 +      }.otherwise {
 +        pushValid := false.B
++        pushAuxKind := 0.U
 +        state := pushAfter
 +      }
 +    }
@@ -515,9 +534,10 @@ index 0000000..514552c
 +  when(state === WuqingMemState.COPY.U && !pushValid) {
 +    auxGrp := cur.srcGrp
 +    auxIdx := cur.srcIdx + blkIdx
++    auxCaptured := auxVal
 +    val last = blkIdx === (cur.blkCount - 1.U)
-+    startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, auxVal, cur.seq),
-+      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.COPY.U))
++    startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, 0.U, cur.seq),
++      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.COPY.U), auxKind = 1)
 +    blkIdx := blkIdx + 1.U
 +  }
 +
@@ -525,12 +545,10 @@ index 0000000..514552c
 +  when(state === WuqingMemState.CLASSIFY.U && !pushValid) {
 +    auxGrp := cur.srcGrp
 +    auxIdx := cur.srcIdx + blkIdx
-+    classifier.io.isFo := cur.opWidth === 3.U
-+    classifier.io.in := auxVal
++    auxCaptured := auxVal
 +    val last = blkIdx === (cur.blkCount - 1.U)
-+    startPush(entry(WuqingRegGrp.RD.U, cur.dst0 + blkIdx,
-+      classifier.io.out.pad(64), cur.seq),
-+      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.CLASSIFY.U))
++    startPush(entry(WuqingRegGrp.RD.U, cur.dst0 + blkIdx, 0.U, cur.seq),
++      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.CLASSIFY.U), auxKind = 2)
 +    blkIdx := blkIdx + 1.U
 +  }
 +
@@ -660,7 +678,7 @@ index 0000000..514552c
 +      p"addr=0x${Hexadecimal(cur.blkAddr)} size=${cur.memSize}\n")
 +  }
 +  when(tracePipe && state === WuqingMemState.PUSH.U && io.wbqPush.fire) {
-+    printf(p"WuqingMem: push idx=${pushEntry.idx} data=0x${Hexadecimal(pushEntry.data)} " +
++    printf(p"WuqingMem: push idx=${pushEntry.idx} data=0x${Hexadecimal(io.wbqPush.bits.data)} " +
 +      p"after=${pushAfter}\n")
 +  }
 +  when(state === WuqingMemState.BLK.U && respFire) {
