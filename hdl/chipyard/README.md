@@ -252,12 +252,12 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **非实现编码 = 显式异常，不是 NOP**：`sdd/data/legality_rules.yaml` 的 `dst_rd0`/`dst_rb0`/`dst_dual_same`/`encode_sbz` 触发 **ILLI**；`opcodes.yaml` 已定义但本里程碑未实现的编码（其他 ld/st 宽度、分支/call/ret、16/8 位子表、FP、原子/位操作）触发 **ILLI**；QFC 主表/子表空白单元格触发 **UNDI**。核在 `printf` 中打印 `fault ... ILLI|UNDI` 并 halt（cease）。
 - **闭环不回归**：`ld.o`/`st.o`、`jump rrii`、semihosting `trap` 语义沿用；BootROM→`+loadmem`→应用→`SYS_EXIT` 的路径不变。
 
-## 双 TL 端口与 8-beat 取指
+## 双 TL 端口与 0 项直接取指
 
-- **两个独立 TileLink 客户端**（用户裁定「取指和访存应该用两个 tilelink」）：`WumingTile` 声明 `fetchMasterNode` 与 `dataMasterNode`（各 `IdRange(0, 3)`），都并入 tile 内 `portXbar`；`WumingCore` 对应两个 `TLBundle`（`imem` / `dmem`），各自独立 A/D 通道与状态。数据访问在 `MREQ`/`MWAIT` 停多久都不影响取指端口推进（独立 bench：数据响应延迟 200 拍期间取指端口照常预取）。
-- **source 编号**：拆端口后按端口本地分配——取指 `0` = 需求取指、`1`/`2` = 两个预取槽；访存 `0`。跨节点由 xbar 重映射，不冲突。TileLink 禁止「响应未回收就复用 source」，所以预取在飞上限 = 空闲 source 数（2）：更深流水需更宽 `IdRange`（M13 评估）。
-- **取指队列**：`fetchDepth = 8`（8 beat = 64 B，用户裁定），环形队列 + 顺序预取；命中 1 拍（`EXEC` 直接从队列译码），未命中才发需求取指。预取是投机的：`denied`/窗口外只丢弃不报异常；需求取指与数据访问的 `denied` 才记 `CFXMEM`。
-- **12 态骨架**：`IDLE/FREQ/FWAIT/EXEC/TRAP/SEMI/EXC/MREQ/MWAIT/SLOW/FAULT/HALT`。周期口径 R1 = C：移位/位域运算走 `SLOW`（`EXEC` 锁操作数、`SLOW` 算并写回，2 拍），简单算术 1 拍；寄存器堆保持 2 写 3 读（R8 = 2R2W）。`EXC` 目前只记录 cause 后进 `FAULT`——cfx 帧/向量与 `ldm/stm` 语义见后文。
+- **两个独立 TileLink 客户端**（用户裁定「取指和访存应该用两个 tilelink」）：`WumingTile` 声明 `fetchMasterNode` 与 `dataMasterNode`（各 `IdRange(0, 3)`），都并入 tile 内 `portXbar`；`WumingCore` 对应两个 `TLBundle`（`imem` / `dmem`），各自独立 A/D 通道与状态。数据访问在 `sMreq`/`sMwait` 停多久都不影响取指端口推进。
+- **source 编号**：按端口本地分配——取指 `0` = 需求取指；访存 `0`。跨节点由 xbar 重映射，不冲突。
+- **取指（0 项，无队列/预取）**：`sFreq` 每指令发一次 8 B beat 请求，`sFwait` 锁存响应、译码并读操作数，`sExec` 执行并写回。`fetchresp latency` 实测 Tiny 2–3 拍、Vast 4–6 拍（含重取/管理器气泡）；没有 `fetchDepth`/队列/预取槽。
+- **状态机**：`IDLE/FREQ/FWAIT/EXEC/TRAP/SEMI/EXC/MREQ/MWAIT/SLOW/FAULT/HALT` 加 `sCopy`/`sCls`/`sFpSlow`/`sXlate`/`sSwym`/`sDiv`/`sFma`/`sFpAdd`/`sFpMul`/`sFpCvt`/`sMul`/`sCs`/`sFmaSrc`/`sDual`。R1 = C：移位/位域运算走 `SLOW`（2 拍），简单算术 1 拍；寄存器堆 `rd`/`rb`/`rf` 2R1W、`ra` 1R1W，`cs.*`/`rrrr`/FMA 三源超预算时串行。
 - **诊断**：每条 `printf` 末尾带 `cycle=`（仿真时间戳，供周期验收直接量取）；`fault ... ILLI|UNDI|IALIGN|CFXMEM` 格式不变。
 
 ## 访存
@@ -283,7 +283,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **窄 `lr` 高位保持（`sdd/spec/SimRISC-12「LR-SC指令」` + 用户裁定）**：`lr.{t,w,b}`（`.nn`/`.an`/`.ar` 共 9 条）只替换 `rdHC` 的低 32/16/8 位、**高位保持原值**（既不零扩展也不符号扩展）；`lr.o` 仍整 64 位写。写在解包拍的同一拍完成：`r2` 端口读目的寄存器旧值，写回数据 = `(old & ~mask) | (elem & mask)`（`memLdElemNarrow`），不增加状态与拍数；oracle = `idl/SimRISC-12.idl` 对应 9 条 body，与 QEMU `store_rd_narrow`、gem5 `executeLr` 同式。
 - **`swym` / `fence`**：`swym N` 是 1 拍 no-op（时延由实现定义）；`fence cfxHA, immu18` 校验 `immu18[17:12]`（SBZ）与 `cfxha` 是否保留 ⇒ ILLI，合法即 no-op（顺序单周期核天然满足屏障语义，`pred = succ = 0` 合法）。
 - **杂项 / 整数补齐**（`sdd/spec/SimRISC-02`）：`cs.n/.z/.p`（第一类：**总是**把两个源之一写进目的）与 `cs.eq/.ne`（第二类：条件成立才写）与寄存器块赋值 `rd2rd`/`ra2rd`/`rd2ra`/`rb2rb`/`rd2rb`/`rb2rd`（`immu6` 个连续寄存器，一拍一个，新增 `sCopy` 状态：12 态 → 13 态）；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/**`mreg_range_addr_overlap`**（`ldm`/`stm` 的地址寄存器落入传送范围；`stm` 允许、RA/RF 不适用）/`dst_rd0`/`dst_rb0` 全部静态判 ILLI。
-- **周期（trace 实测）**：`fence`/`swym`/`cs.*` 1 拍；`ctpop`/`ctlz`/`cttz`/`rev`/`rol`/`clmul` 2 拍（R1 = C 的 `SLOW` 路径）；`rd2rd` 8 个寄存器 9 拍（n + 1）；`lr.o.nn` 9 拍、`sc.o.nn` 命中 17 拍（重读 + 写）、未命中 1 拍。
+- **周期**：执行/写回拍数与相邻 EXEC 实测见 `docs/core-wuming-cycle-model.md`（M22 去切段后简单指令执行/写回 1 拍；`ld`/`st` 走 `MemUnit` MCP，`mul`/`div`/FP 走 `start`/`done`）。
 
 ## FP 基础设施
 

@@ -40,55 +40,55 @@
 
 | §3 行 | 族 | 类 | id 数 | 静态 id | RTL 表值和 | Minor 表值和 | 比值 |
 |---|---|---|---|---|---|---|---|
-| 53 | ld.sb/ub/sw/uw/st/ut/o/t | C | 11 | 11 | 88 | 0 | 0.00 |
-| 54 | st.b/w/t/o | C | 8 | 8 | 64 | 0 | 0.00 |
+| 53 | ld.sb/ub/sw/uw/st/ut/o/t | C | 11 | 11 | 66 | 0 | 0.00 |
+| 54 | st.b/w/t/o | C | 8 | 8 | 56 | 0 | 0.00 |
 | 55 | ldm.* | D | 5 | 0 | 0 | 0 | — |
 | 56 | stm.* | D | 8 | 0 | 0 | 0 | — |
 | 57 | rd2rd/rb2rb/rb2rd/rd2rb/rf2rd/rd2rf | D′ | 6 | 0 | 0 | 0 | — |
 | 58 | ra2rd / rd2ra | D′ | 2 | 0 | 0 | 0 | — |
-| 59 | cs.n/z/p、cs.eq/ne | A | 5 | 5 | 20 | 20 | 1.00 |
-| 60 | set.zw/ow、or.w、andn.w、set.w | A | 7 | 7 | 21 | 21 | 1.00 |
-| 61 | 逻辑/算术/比较（orrr/orri） | A | 10 | 10 | 30 | 30 | 1.00 |
-| 62 | 移位/轮转/rev.o（orrr/orri） | A | 9 | 9 | 36 | 36 | 1.00 |
-| 63 | 扩展 ext.uo/ext.so | A | 4 | 4 | 16 | 16 | 1.00 |
-| 64 | add.o/sub.o（bbd/dbb） | A | 3 | 3 | 9 | 9 | 1.00 |
-| 65 | add.uo/so、sub.uo/so（rrrr 128 位双写） | A | 4 | 4 | 16 | 16 | 1.00 |
+| 59 | cs.n/z/p、cs.eq/ne | A | 5 | 5 | 10 | 10 | 1.00 |
+| 60 | set.zw/ow、or.w、andn.w、set.w | A | 7 | 7 | 7 | 7 | 1.00 |
+| 61 | 逻辑/算术/比较（orrr/orri） | A | 10 | 10 | 10 | 10 | 1.00 |
+| 62 | 移位/轮转/rev.o（orrr/orri） | A | 9 | 9 | 18 | 18 | 1.00 |
+| 63 | 扩展 ext.uo/ext.so | A | 4 | 4 | 8 | 8 | 1.00 |
+| 64 | add.o/sub.o（bbd/dbb） | A | 3 | 3 | 3 | 3 | 1.00 |
+| 65 | add.uo/so、sub.uo/so（rrrr 128 位双写） | A | 4 | 4 | 8 | 8 | 1.00 |
 | 66 | mul.uo/so | B1 | 2 | 0 | 0 | 0 | — |
-| 67 | div.uo/so、rem.uo/so（64 位） | B3 | 4 | 4 | 268 | 268 | 1.00 |
-| 68 | add.si（rd/rb）、aip.si、cmp.ui/si | A | 2 | 2 | 6 | 6 | 1.00 |
-| 69 | br.eq/ne、br.n/nn/z/nz/p/np | A2 | 10 | 10 | 20 | 20 | 1.00 |
-| 70 | jump（iiii/rrii） | A2 | 2 | 2 | 18 | 18 | 1.00 |
+| 67 | div.uo/so、rem.uo/so（64 位） | B3 | 4 | 4 | 260 | 260 | 1.00 |
+| 68 | add.si（rd/rb）、aip.si、cmp.ui/si | A | 2 | 2 | 2 | 2 | 1.00 |
+| 69 | br.eq/ne、br.n/nn/z/nz/p/np | A2 | 10 | 10 | 10 | 10 | 1.00 |
+| 70 | jump（iiii/rrii） | A2 | 2 | 2 | 2 | 2 | 1.00 |
 | 71 | call（iiii/rrii） | A3/A4 | 2 | 0 | 0 | 0 | — |
 | 72 | ret rdHA, imms18 | A3/A4 | 1 | 0 | 0 | 0 | — |
-| 73 | FP 转换（ft2fo/it2fo/fo2ft/…） | B4 | 18 | 18 | 126 | 126 | 1.00 |
+| 73 | FP 转换（ft2fo/it2fo/fo2ft/…） | B4 | 18 | 18 | 90 | 90 | 1.00 |
 | 74 | rf2rf（块复制） | D′ | 1 | 0 | 0 | 0 | — |
-| 75 | foadd/ftadd、fosub/ftsub、fomul/ftmul | B4 | 6 | 6 | 54 | 54 | 1.00 |
-| 76 | fofma/ftfma | B4 | 2 | 2 | 26 | 26 | 1.00 |
-| 77 | foqcmp/ftqcmp、fomin/ftmin、fomax/ftmax、fo… | B4 | 8 | 8 | 24 | 24 | 1.00 |
-| 78 | fosclb/ftsclb、fornd/ftrnd | B4 | 4 | 4 | 28 | 28 | 1.00 |
-| 79 | fosgnj/ftsgnj、fosgnn/ftsgnn | B4 | 4 | 4 | 12 | 12 | 1.00 |
-| 80 | ftdiv/fodiv、ftroot/foroot | B5 | 4 | 4 | 186 | 186 | 1.00 |
-| 81 | ftrem/forem | B5 | 2 | 1 | 31 | 31 | 1.00 |
+| 75 | foadd/ftadd、fosub/ftsub、fomul/ftmul | B4 | 6 | 6 | 42 | 42 | 1.00 |
+| 76 | fofma/ftfma | B4 | 2 | 2 | 22 | 22 | 1.00 |
+| 77 | foqcmp/ftqcmp、fomin/ftmin、fomax/ftmax、fo… | B4 | 8 | 8 | 8 | 8 | 1.00 |
+| 78 | fosclb/ftsclb、fornd/ftrnd | B4 | 4 | 4 | 20 | 20 | 1.00 |
+| 79 | fosgnj/ftsgnj、fosgnn/ftsgnn | B4 | 4 | 4 | 4 | 4 | 1.00 |
+| 80 | ftdiv/fodiv、ftroot/foroot | B5 | 4 | 4 | 178 | 178 | 1.00 |
+| 81 | ftrem/forem | B5 | 2 | 1 | 29 | 29 | 1.00 |
 | 82 | ftcls/focls | B4 | 2 | 0 | 0 | 0 | — |
-| 83 | ftsgn*、set.w rf | B4 | 1 | 1 | 3 | 3 | 1.00 |
-| 84 | cs.* rf | B4 | 3 | 3 | 12 | 12 | 1.00 |
-| 85 | tetra 算术/乘除全套（add.ut…rem.st） | A/B2/B3 | 21 | 19 | 130 | 130 | 1.00 |
-| 86 | tetra 移位/轮转/位操作族（shl.t/shr.ut/shr.st/rol… | A | 9 | 9 | 36 | 36 | 1.00 |
-| 87 | wyde 算术/乘除全套（add.uw…rem.sw） | A/B2/B3 | 21 | 19 | 194 | 194 | 1.00 |
-| 88 | wyde 移位/轮转/位操作族（shl.w/shr.uw/shr.sw/rol.… | A | 9 | 9 | 36 | 36 | 1.00 |
-| 89 | byte 算术/乘除全套（add.ub…rem.sb） | A/B2/B3 | 21 | 19 | 98 | 98 | 1.00 |
-| 90 | byte 移位/轮转/位操作族（shl.b/shr.ub/shr.sb/rol.… | A | 9 | 9 | 36 | 36 | 1.00 |
+| 83 | ftsgn*、set.w rf | B4 | 1 | 1 | 1 | 1 | 1.00 |
+| 84 | cs.* rf | B4 | 3 | 3 | 6 | 6 | 1.00 |
+| 85 | tetra 算术/乘除全套（add.ut…rem.st） | A/B2/B3 | 21 | 19 | 92 | 92 | 1.00 |
+| 86 | tetra 移位/轮转/位操作族（shl.t/shr.ut/shr.st/rol… | A | 9 | 9 | 18 | 18 | 1.00 |
+| 87 | wyde 算术/乘除全套（add.uw…rem.sw） | A/B2/B3 | 21 | 19 | 156 | 156 | 1.00 |
+| 88 | wyde 移位/轮转/位操作族（shl.w/shr.uw/shr.sw/rol.… | A | 9 | 9 | 18 | 18 | 1.00 |
+| 89 | byte 算术/乘除全套（add.ub…rem.sb） | A/B2/B3 | 21 | 19 | 60 | 60 | 1.00 |
+| 90 | byte 移位/轮转/位操作族（shl.b/shr.ub/shr.sb/rol.… | A | 9 | 9 | 18 | 18 | 1.00 |
 | 91 | trap（semihosting，immu18[17:8]==0x3FF） | F | 1 | 0 | 0 | 0 | — |
 | 92 | trap cfx3（其它 immu18） | G2 | 1 | 0 | 0 | 0 | — |
 | 93 | trap 到保留/未实现 cfx ⇒ ILLI 进 hmon | G1 | 1 | 0 | 0 | 0 | — |
 | 94 | escape cfx3（旧编码形 [cause_ip, 0/4] 实测） | G3 | 1 | 0 | 0 | 0 | — |
-| 95 | cfx2rd/cfx2rc | G4 | 2 | 2 | 6 | 6 | 1.00 |
-| 96 | fence（hb≠0 ⇒ ILLI） | A | 1 | 1 | 2 | 2 | 1.00 |
-| 97 | lr.*（含 .an/.ar） | E | 12 | 12 | 96 | 0 | 0.00 |
+| 95 | cfx2rd/cfx2rc | G4 | 2 | 2 | 2 | 2 | 1.00 |
+| 96 | fence（hb≠0 ⇒ ILLI） | A | 1 | 1 | 1 | 1 | 1.00 |
+| 97 | lr.*（含 .an/.ar） | E | 12 | 12 | 72 | 0 | 0.00 |
 | 98 | sc.*（含 .nr/.ar） | E | 12 | 0 | 0 | 0 | — |
 | 99 | swym immu18 | A | 1 | 0 | 0 | 0 | — |
-| 100 | ctlz/cttz/ctpop | A | 3 | 3 | 12 | 12 | 1.00 |
-| 101 | clmul.o | A | 1 | 1 | 5 | 5 | 1.00 |
+| 100 | ctlz/cttz/ctpop | A | 3 | 3 | 6 | 6 | 1.00 |
+| 101 | clmul.o | A | 1 | 1 | 3 | 3 | 1.00 |
 
 > 比值 = Minor 生效表值 / RTL 实测表值（静态行求和；动态行是参数化拍数，不计入和）。访存族 C/D/E 的 0.00 即「交 LSQ + 内存系统」后的重标结果。
 > 整跑 `stats.numCycles` 的 Minor/RTL 比值需 Minor 消费本分层表后再测（`ADR-0068` D5② 未定）；本件按 T1 最小口径记录**表值比**，不设阈值。

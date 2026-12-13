@@ -553,6 +553,11 @@
   - 摘要：**验证**：Tiny 代表集 110/110 镜像 PASS（01/02/04/06/11 册）；`run_arch --cfx 5 --platforms chipyard` 3 PASS + 1 GAP、`--cfx 4 --platforms chipyard` 22/22 PASS；Tiny/Vast 重建 rc=0；实测 `add.si` 相邻 EXEC：Tiny 6 拍、Vast 8 拍（保留写回/译码切段；去切段任务目标 2/3），`cs.*`/`rrrr` 相对简单指令 +1 拍；注入「恢复 8-beat 队列」/「`rrrr` 双目的单拍双写」经重建判红，`cp`+md5 还原后回绿。
   - 执行者：engineer
 
+- **2026-12-13 `m22-chipyard-011`**
+  - 摘要：**wuming 重整 B：回退纯时序切段，简单指令执行/写回 1 拍**。`WumingCore` 删除写回级（`sWb`/`wb*` 数据、使能、索引与 RAS 提交寄存器）与译码/操作数读级（`sDec`）：写回 mux 在 `sExec` 直接驱动寄存器堆写口；`sFwait` 在取指响应拍完成译码与操作数读，`sExec` 执行并提交。`GewuFile` 取消异常入口 +1 拍（`entryPulse` 与 `entry*R` 影子寄存器）：帧（cg4/cg5）、入口后 `cg15 rc2` 全 1 掩码、`trap_num/sync_num` 在检测拍提交，保留 `entryWindow` 的一拍封锁。`mul`/`div`/`fpArith`/`fpSlow`/`fpMisc` 仍统一 `start`/`done` MCP；`cs.*`/`rrrr` 的端口条件多拍与 `fpSlow` rounder `split=2` 保留。控制转移不再有队列头 beat（直接取指后目标在 `sFreq` 重新发起）。
+  - 摘要：**验证**：Tiny/Vast/TinyFPGA 由同一最终源重建 rc=0；`tdd/inst` 代表集 110/110；`run_arch --cfx 4,5 --platforms qemu,chipyard` 26 case × 2 平台 PASS（1 条既有 GAP）；同一最终源重建后 Tiny/TinyFPGA 的 `WumingCore.sv`/`WumingRegFile.sv`/`GewuFile.sv`/`WumingMemUnit.sv` 逐字节相同。相邻 EXEC 实测：`add.si` Tiny 5–6 / Vast 6（执行/写回 1 拍，`fetchresp latency` Tiny 2–3 / Vast 4–6），`cs.*`/`rrrr` 6，`ld.o` 11、`st.o` 12、`mul.uo` 11、`div.uo` 69、`ftadd` 11、`ftfma` 15、`ftdiv` 35（Tiny）。周期模型与 `sdd/data/wuming-cycles.yaml` 按执行/写回口径重标（去 `016`/`017` 两刀，保留 `018` rounder +2）。注入「恢复 M21 写回/译码两刀」⇒ `add.si` 拍数断言红、「去掉 `div.io.done` 等待」⇒ `div.uo` 结果错，均 `cp`+md5 还原重建回绿；九门控 rc=0。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

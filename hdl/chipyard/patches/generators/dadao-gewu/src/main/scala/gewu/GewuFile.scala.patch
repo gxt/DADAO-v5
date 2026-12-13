@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..64b27d9
+index 0000000..57feea1
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2627 @@
+@@ -0,0 +1,2586 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -2407,11 +2407,11 @@ index 0000000..64b27d9
 +  }.getOrElse(false.B)
 +  private val asyncEntryNow: Bool = asyncModel.B && asyncKickNow &&
 +    asyncAllowed =/= 0.U && asyncModeAllowed
-+  // One-cycle lock across an entry commit (Vast).  A source
-+  // that becomes pending between detection and the registered frame/mask
-+  // commit must not re-enter before the mask is written; it stays pending (an
-+  // entry never consumes source pending, only an ack does), so nothing is
-+  // lost.  On Kaiwu-Tiny `asyncModel` is false and this is tied off.
++  // One-cycle lock around an entry (Vast).  A source that is already pending
++  // in the entry cycle must not re-enter before the handler acks; it stays
++  // pending (an entry never consumes source pending, only an ack does), so
++  // nothing is lost.  On Kaiwu-Tiny `asyncModel` is false and this is tied
++  // off.
 +  private val entryWindow: Bool =
 +    RegNext(io.excp.valid || (io.intr.ack && asyncEntryNow), false.B)
 +  io.intr.valid := asyncEntryNow && !entryWindow
@@ -2444,13 +2444,9 @@ index 0000000..64b27d9
 +  // afterwards, so the frame this entry writes must record the *restored*
 +  // values (the QEMU model has the same order: restore, then raise).
 +  //
-+  // The frame values are captured *unconditionally* below
-+  // (a shadow of the pre-entry state), and the escape override keys on the
-+  // core's registered legality bit rather than the live `escapeOk`.  Both
-+  // remove `d_cfxHa -> escapeLegal/permDenied -> frame register` from the
-+  // capture clock-enable/reset cone; the values are the same, only ready a
-+  // cycle earlier (`entryPulse` still writes the frame from the previous
-+  // cycle's shadow, matching 041's hidden +1 commit).
++  // The frame values are the same-cycle pre-entry state.  The escape override
++  // keys on the core's registered legality bit rather than the live `escapeOk`
++  // so it is available at this commit point.
 +  private val escapePrev = io.escape.valid && io.escape.legalLat
 +  private val entryPrevMode = Mux(escapePrev, escapeRunMode(viewIdx), runMode)
 +  private val entryPrevCfx =
@@ -2459,45 +2455,12 @@ index 0000000..64b27d9
 +  private val entryPrevMask =
 +    Mux(escapePrev, escapeIntrMask(viewIdx), asyncMaskByMode)
 +
-+  // ---- registered entry commit (hidden +1 cycle) --------------------------
-+  // The detecting cycle still redirects to `entryVector` (the core's
-+  // `ipNext`/`continueAt`), so the instruction count is unchanged: the
-+  // vector's first instruction only reaches `sDec`/`sExec` (register stages)
-+  // after the redirect, so a frame committed one cycle later is still ahead of
-+  // it.  The frame (cg4/cg5), the post-entry monitor mask and the entry
-+  // counter commit from these latched values instead of the live
-+  // `d_cfxHa -> entrySel/permDenied -> excp.valid` combinatorics, which turns
-+  // the 51/22/10 shared fanout nets into a short
-+  // `entryPulse -> state` arc.  The 8-bit run-mode / current-cfx switch stays
-+  // in the detecting cycle (not on the entry fanout cone).
-+  private val entryPulse = RegInit(false.B)
-+  private val entryIdxR = RegInit(0.U(log2Ceil(gp.cfx.size).W))
-+  private val entryHaR = RegInit(0.U(6.W))
-+  private val entryPostModeR = RegInit(gp.hypvMode.U(gp.modeBits.W))
-+  private val entryCauseR = RegInit(0.U(gp.causeIdBits.W))
-+  private val entryInfoR = RegInit(0.U(gp.dataBits.W))
-+  private val entryPrevModeR = RegInit(0.U(gp.modeBits.W))
-+  private val entryPrevCfxR = RegInit(0.U(gp.cfxHaBits.W))
-+  private val entryPrevIpR = RegInit(0.U(gp.vaBits.W))
-+  private val entryPrevMaskR = RegInit(allOnes)
-+  entryPulse := io.excp.valid
-+  // The capture is an unconditional shadow register.
-+  // `entryPulse` is `RegNext(io.excp.valid)`, so the frame write below
-+  // observes the values latched on the *detecting* cycle (non-blocking
-+  // update); an unconditional shadow therefore removes `io.excp.valid` (and
-+  // with it the `d_cfxHa -> permDenied` cone) from this register bank's
-+  // clock-enable/reset pins without changing which cycle's request is
-+  // committed.  On a cycle with no entry the shadow captures idleness and is
-+  // ignored.
-+  entryIdxR := entryIdx
-+  entryHaR := entryHa
-+  entryPostModeR := postEntryMode
-+  entryCauseR := io.excp.cause(gp.causeIdBits - 1, 0)
-+  entryInfoR := io.excp.info
-+  entryPrevModeR := entryPrevMode
-+  entryPrevCfxR := entryPrevCfx
-+  entryPrevIpR := entryPrevIp
-+  entryPrevMaskR := entryPrevMask
++  // ---- entry commit (same cycle as detection) -----------------------------
++  // The frame (cg4/cg5), the post-entry monitor mask and the entry counter
++  // commit in the cycle `excp.valid` is asserted; the core redirects to
++  // `entryVector` in the same cycle, and the vector's first instruction is at
++  // least a fetch round trip away, so the frame is established before it
++  // executes.
 +
 +  // step 6: the new run mode is the entry target's `<mode>` switch value;
 +  // without the mode routing (Tiny) it stays hypv as before.
@@ -2512,17 +2475,17 @@ index 0000000..64b27d9
 +  }
 +  // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
 +  // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
-+  when(entryPulse) {
-+    prevMode(entryIdxR) := entryPrevModeR
-+    prevCfx(entryIdxR) := entryPrevCfxR
-+    prevIp(entryIdxR) := entryPrevIpR
-+    prevIntrMask(entryIdxR) := entryPrevMaskR
-+    causeId(entryIdxR) := entryCauseR
-+    causeInfo(entryIdxR) := entryInfoR
-+    escapeRunMode(entryIdxR) := entryPrevModeR
-+    escapeCfx(entryIdxR) := entryPrevCfxR
-+    escapeIp(entryIdxR) := Cat(entryPrevIpR(gp.vaBits - 1, 2), 0.U(2.W))
-+    escapeIntrMask(entryIdxR) := entryPrevMaskR
++  when(io.excp.valid) {
++    prevMode(entryIdx) := entryPrevMode
++    prevCfx(entryIdx) := entryPrevCfx
++    prevIp(entryIdx) := entryPrevIp
++    prevIntrMask(entryIdx) := entryPrevMask
++    causeId(entryIdx) := io.excp.cause(gp.causeIdBits - 1, 0)
++    causeInfo(entryIdx) := io.excp.info
++    escapeRunMode(entryIdx) := entryPrevMode
++    escapeCfx(entryIdx) := entryPrevCfx
++    escapeIp(entryIdx) := Cat(entryPrevIp(gp.vaBits - 1, 2), 0.U(2.W))
++    escapeIntrMask(entryIdx) := entryPrevMask
 +  }
 +
 +  // step 3: `rc2` is written **whole-word** into the target mode
@@ -2537,15 +2500,12 @@ index 0000000..64b27d9
 +
 +  // step 5 (`ADR-0065` D1): after saving the pre-entry mask into the
 +  // entry record, the **post-entry run mode's** monitor `cg15 rc2` is set to
-+  // all ones.  The commit uses the latched post-entry mode
-+  // (`entryPulse`, one cycle after detection): the vector's first instruction
-+  // is a register stage away, so the mask is still established before it
-+  // executes.  `trap` follows the same rule.  This
++  // all ones.  `trap` follows the same rule.  This
 +  // connect is placed after the `escape` restore so that on the coincident
 +  // IALIGN-escape cycle the mask the new entry installs wins, matching the
 +  // "restore, then raise" order above.
 +  for ((c, i) <- gp.cfx.zipWithIndex) {
-+    when(entryPulse && entryPostModeR.pad(6) === c.id.U(6.W)) {
++    when(io.excp.valid && postEntryMode.pad(6) === c.id.U(6.W)) {
 +      asyncIntrMask(i) := allOnes
 +    }
 +  }
@@ -2598,10 +2558,9 @@ index 0000000..64b27d9
 +  // every other synchronous entry, `excp_async_num` a delivered asynchronous
 +  // source and `escape_num` legal `escape` returns from this cfx.
 +  for (e <- cfxEntries) {
-+    // Count from the registered entry commit (C5), so the
-+    // `d_cfxHa -> entryHa -> counter/CE` cone becomes `entryPulse -> counter`.
-+    when(entryPulse && entryHaR === e.c.id.U(6.W)) {
-+      when(entryCauseR(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
++    // Count from the same-cycle entry commit.
++    when(io.excp.valid && entryHa === e.c.id.U(6.W)) {
++      when(io.excp.cause(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
 +        .otherwise { e.regs.syncNum := e.regs.syncNum + 1.U }
 +    }
 +    // Asynchronous deliveries are always into `cfx_hart` (`ADR-0060` D1).

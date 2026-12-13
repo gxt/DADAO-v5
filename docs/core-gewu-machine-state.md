@@ -255,7 +255,7 @@
 
 ### 4.1 口径
 
-- **取指字** = 一个 8 B beat（含 2 条 4 B 指令）。`F_w` = 取指字代价：Tiny 同步 SRAM 读 **1 拍**；Vast I-cache 查表 **2 拍**（不含 miss 的 refill，refill 属存储相关，另行划拍）。
+- **取指字** = 一个 8 B beat（含 2 条 4 B 指令）。`F_w` = 取指字代价：Tiny 同步 SRAM `fetchresp latency` 实测 **2–3 拍**；Vast hmon/I-cache 路径实测 **4–6 拍**（含重取/管理器气泡；miss 的 refill 属存储相关，另行划拍）。
 - **执行** = 简单指令的执行/写回目标 **1 拍**（去时序切段后；见第 7 节）。
 - **单条延迟** = 冷启动首条从开始取指到写回完成；**稳态吞吐** = 顺序流中相邻指令进入 EXEC 的平均拍差。
 - **无重叠假设**：无预取/无缓冲时，取指拍与执行拍不重叠，按 `fetch → exec` 串行计数；只有 2 项双缓冲/8-beat 才把下一字的取指与当前字的执行重叠。
@@ -265,31 +265,31 @@
 
 | 方案 | Tiny 单条 / 稳态 | Vast 单条 / 稳态 | 资源 | 分支/redirect 后首条 |
 | --- | --- | --- | --- | --- |
-| **0 项：直接取指（每指令一次，已定）** | 2 / 2 | 3 / 3 | 无额外寄存器；取指端口每指令一次 | 恒付 `F_w`+执行：Tiny 2 / Vast 3 |
-| 1 项 fetch-word，**无预取** | 2 / **1.5** | 3 / **2** | ≈64 FF + valid/tag 比较 + 1 个 2:1 旁路 | 目标同字：1；否则 Tiny 2 / Vast 3 |
-| 2 项双缓冲（浅缓冲，非队列） | 2 / **1** | 3 / **1** | 2×64 FF + 当前/下一字有效位 + 预取状态 | 目标在两字内：1；否则清两字并付 Tiny 2 / Vast 3 |
+| **0 项：直接取指（每指令一次，已定）** | `F_w+1` / `F_w+1` = 3–4 / 3–4（实测相邻 EXEC 5–6） | `F_w+1` = 5–7（实测 6） | 无额外寄存器；取指端口每指令一次 | 恒付 `F_w+1`：Tiny 3–4 / Vast 5–7 |
+| 1 项 fetch-word，**无预取** | `(F_w+2)/2` = 2–2.5 / 2–2.5 | `(F_w+2)/2` = 3–4 / 3–4 | ≈64 FF + valid/tag 比较 + 1 个 2:1 旁路 | 目标同字：1；否则 `F_w+1` |
+| 2 项双缓冲（浅缓冲，非队列） | `max(1, F_w/2)` = 1–1.5 | `max(1, F_w/2)` = 2–3 | 2×64 FF + 当前/下一字有效位 + 预取状态 | 目标在两字内：1；否则清两字并付 `F_w+1` |
 | 8-beat 队列（对照） | 首条付一次需求取指 / **1** | 同 / **1** | 8×(beat+data+desc) + 预取状态 | 同 beat 2；跨 beat 9（历史实测，+7） |
 
 **算式（无重叠）**：
 
-- 0 项：每条都要重取同一个 8 B 字，Tiny `1+1=2`、Vast `2+1=3` 拍/条。
-- 1 项无预取：2 条指令一个取指字，Tiny `1+1+1=3` 拍 / 2 条 = **1.5**；Vast `2+1+1=4` 拍 / 2 条 = **2**。取指拍本身不执行，所以「一个字供给 2 条」不等于「吞吐 1 条/拍」。
-- 2 项双缓冲：当前字执行时取下一字；Tiny 每 2 条只需 2 个执行拍、取指被重叠，Vast 的 2 拍取指也被 2 个执行拍覆盖 ⇒ 两者稳态 **1**。冷启动首条仍为 `F_w+1`。
+- 0 项：每条都要重取同一个 8 B 字，`F_w+1`：Tiny 3–4、Vast 5–7 拍/条（实测相邻 EXEC Tiny 5–6 / Vast 6，含取指发射/管理器气泡）。
+- 1 项无预取：2 条指令一个取指字，`(F_w+2)/2`：Tiny 2–2.5、Vast 3–4 拍/条。取指拍本身不执行，所以「一个字供给 2 条」不等于「吞吐 1 条/拍」。
+- 2 项双缓冲：当前字执行时取下一字；稳态受 `max(1, F_w/2)` 限制（Tiny 1–1.5、Vast 2–3）。冷启动首条仍为 `F_w+1`。
 - 8-beat 队列：预取在队列空位中提前完成，稳态 **1**；代价是队列/预取记账与分支跨 beat **+7**。
 
 ### 4.3 分支/redirect 后首条
 
-- **0 项（已定）**：每条都重取，分支首条恒为 Tiny 2 / Vast 3。
-- **1 项无预取**：目标落在当前 fetch-word（同 8 B）⇒ 首条执行 1 拍；否则付一个 `F_w`：Tiny 2 / Vast 3。
-- **2 项双缓冲**：目标落在当前字或已预取的下一字 ⇒ 首条 1 拍；否则清两个字并付 `F_w`：Tiny 2 / Vast 3。
+- **0 项（已定）**：每条都重取，分支首条恒为 `F_w+1`：Tiny 3–4 / Vast 5–7（实测相邻 EXEC 5–6 / 6）。
+- **1 项无预取**：目标落在当前 fetch-word（同 8 B）⇒ 首条执行 1 拍；否则付一个 `F_w+1`。
+- **2 项双缓冲**：目标落在当前字或已预取的下一字 ⇒ 首条 1 拍；否则清两个字并付 `F_w+1`。
 - **8-beat 队列**：同 beat 目标 2 拍、跨 beat 目标 9 拍（历史实测），且队列本身是复杂度来源。
 
 ### 4.4 数据与结论
 
-- **已定选 0 项直接取指**：无缓冲、每指令直接取指；Tiny **2** / Vast **3** 拍/条，单条与稳态同值（取指与执行不重叠）。
+- **已定选 0 项直接取指**：无缓冲、每指令直接取指；取指往返实测 Tiny **2–3** / Vast **4–6** 拍，执行/写回 **1** 拍；单条相邻 EXEC 实测 Tiny **5–6** / Vast **6**（含取指发射/管理器气泡，见 4.4）。
 - 1 项无预取、2 项双缓冲、8-beat 队列只作对照，不选；其拍数、资源与分支代价见 4.2/4.3 表。
-- **实现回填**：取指状态机只有 `sFreq`（发一次 8 B beat 请求）与 `sFwait`（锁存响应），8-beat 队列、预取槽与 `fetchDepth` 已删。Tiny 的同步 SRAM TileLink 往返实测 2 拍，Vast 的核内窗口直连数据通路同级；当前保留写回级/译码级切段时，`add.si` 相邻 EXEC 实测 Tiny 6 拍、Vast 8 拍（hmon 核内窗口）。执行 1 拍的目标由后续去切段任务实现（本册第 7 节的 2/3 为去切段后的设计值）。
-- 所有数字都是**设计值**，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；频率不由此表反推（见第 12 节）。
+- **实现回填**：取指状态机只有 `sFreq`（发一次 8 B beat 请求）与 `sFwait`（锁存响应、译码并读操作数），8-beat 队列、预取槽与 `fetchDepth` 已删；写回 mux 在 `sExec` 直接驱动寄存器堆写口。Tiny 的同步 SRAM 需求取指 `fetchresp latency` 实测 2–3 拍，Vast 的 hmon/I-cache 路径实测 4–6 拍；`add.si` 相邻 EXEC 实测 Tiny 5–6 拍、Vast 6 拍（hmon 核内窗口）。执行/写回 1 拍已达成；2/3 的旧设计值假定取指 1/2 拍，与实测往返不符。
+- 所有数字为**实测**（相邻 EXEC，含取指）或由实现常量给出的**可配**值；频率不由此表反推（见第 12 节）。
 
 ## 5. 寄存器端口面
 
@@ -336,7 +336,7 @@
 | `resp.valid` | in | 1 | 完成 |
 | `resp.data` | in | 64 | 地址序 beat |
 | `resp.error` | in | 1 | 总线拒绝/损坏 |
-| `exc.valid`/`exc.cause`/`exc.info` | out | 1/64/64 | 越界/对齐/权限异常（`CFXMEM`/`MALIGN`/`PTWFAULT`） |
+| `exc.valid`/`exc.cause`/`exc.info` | out | 1/64/64 | 核内窗口/地址未 backing（`CFXMEM`）；`MALIGN` 在发 `req` 前由核判定，`PTWFAULT` 由 PTW 返回 |
 
 ### 6.2 语义
 
@@ -352,7 +352,7 @@
 | Tiny SRAM beat | 请求 1 + 响应 2 拍；`ld.o` 实测约 6 拍（含打包/解包） | 同步 SRAM 的 TileLink 往返；宽度无关 |
 | Vast D-cache 命中 | 固定 3 拍（接受 + 查表 + 应答）；不含 miss | 参数固定 |
 | Vast D-cache miss | 命中预算 + 行填充（8 beat + LLC/PA 延迟） | 由 `GewuCache` 完成 |
-| `ldm`/`stm` | 1×N + 5×beats + 2 | 沿用现有模型；每 beat 5 拍 |
+| `ldm`/`stm` | 1×N + 5×beats | 固定偏置 0（写回/译码两刀已回退）；每 beat 5 拍 |
 
 `ld/st`/`ldm`/`stm` 不计入第 7 节的简单指令表；它们的拍数由 `MemUnit` + 存储侧决定。
 
@@ -360,25 +360,25 @@
 
 **定义**：简单指令 = 取指 + 执行/写回，**不含**访存、乘除、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 0 项直接取指。
 
-| 指令族 | 取指（Tiny/Vast） | 执行 | 单条 = 稳态 Tiny/Vast（0 项） | 备注 |
+| 指令族 | 取指往返（Tiny/Vast） | 执行 | 单条实测 Tiny/Vast（0 项） | 备注 |
 | --- | --- | --- | --- | --- |
-| 算术/逻辑/比较（`orrr`/`orri`/`add.si`/`set.*`/`ext.*`） | 1 / 2 | 1 | 2 / 3 | — |
-| 移位/轮转/位操作（`shl`/`shr`/`rol`/`rev`/`ctlz`/`ctpop`/`cttz`） | 1 / 2 | 1 | 2 / 3 | 替代旧 4 拍 |
-| `cs.n/z/p` | 1 / 2 | 2 | 3 / 4 | 先读条件、再读被选源（两次单读） |
-| `cs.eq/ne` | 1 / 2 | 1 或 2 | 2–3 / 3–4 | 同拍读两个条件再读源；源与条件重合时 1 拍 |
-| `rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`） | 1 / 2 | 1 或 2 | 2–3 / 3–4 | 两个目的都非 `rd0` 时写多一拍（通常一个为 `rd0`） |
-| 条件分支 `br.*` | 1 / 2 | 1 | 2 / 3 | 跳转目标按 0 项直接取指（第 4.3 节） |
-| `jump` | 1 / 2 | 1 | 2 / 3 | 目标按 0 项直接取指（第 4.3 节） |
-| `fence` | 1 / 2 | 1 | 2 / 3 | 无写回 |
-| `swym N` | 1 / 2 | 1+N | 2+N / 3+N | 执行期不取中断 |
-| `call`/`ret`（RegRAS） | 1 / 2 | 1 | 2 / 3 | MemRAS 归访存，不在此表 |
-| `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 1 / 2 | 1+N | 2+N / 3+N | 逐拍写 1 个 |
+| 算术/逻辑/比较（`orrr`/`orri`/`add.si`/`set.*`/`ext.*`） | 3 / 4 | 1 | 5–6 / 6 | 执行/写回同拍 |
+| 移位/轮转/位操作（`shl`/`shr`/`rol`/`rev`/`ctlz`/`ctpop`/`cttz`） | 3 / 4 | 2 | 6–7 / 7–8 | `sSlow` 执行 2 拍 |
+| `cs.n/z/p` | 3 / 4 | 2 | 6–7 / 7 | 先读条件、再读被选源（两次单读） |
+| `cs.eq/ne` | 3 / 4 | 1 或 2 | 5–7 / 6–7 | 同拍读两个条件再读源；源与条件重合时 1 拍 |
+| `rrrr` 双目的（`add.uo`/`add.so`/`sub.uo`/`sub.so`/`mul.uo`/`mul.so`/`clmul.o`） | 3 / 4 | 1 或 2 | 5–7 / 6–7 | 两个目的都非 `rd0` 时写多一拍（通常一个为 `rd0`） |
+| 条件分支 `br.*` | 3 / 4 | 1 | 5–6 / 6 | 跳转目标按 0 项直接取指（第 4.3 节） |
+| `jump` | 3 / 4 | 1 | 5–6 / 6 | 目标按 0 项直接取指（第 4.3 节） |
+| `fence` | 3 / 4 | 1 | 5–6 / 6 | 无写回 |
+| `swym N` | 3 / 4 | 1+N | 5+N / 6+N | 执行期不取中断 |
+| `call`/`ret`（RegRAS） | 3 / 4 | 1 | 5–6 / 6 | MemRAS 归访存，不在此表 |
+| `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 3 / 4 | 1+N | 5+N / 6+N | 逐拍写 1 个 |
 | 乘/除/余 | 不在此表 | 多周期 MCP | — | `mul`/`div`/`rem` 走 `start`/`done` |
 | FP 加减乘/FMA/转换/慢路径 | 不在此表 | 多周期 MCP | — | `ftfma`/`fofma` 三源在 2R1W 下读第三源多一拍 |
 | `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | 见第 6 节 |
 | `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | 走 `GewuFile` 事件 |
 
-> 单条 = 稳态 = 0 项直接取指（Tiny 2 / Vast 3）。`cs.n/z/p` 执行 2 拍；`cs.eq/ne` 与 `rrrr` 执行 1 或 2 拍（按第 5 节情形）；`ftfma`/`fofma` 在 2R1W 下多 1 拍。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填。<!-- 实现回填：保留现有切段时 add.si 实测 Tiny 6 / Vast 8，cs.*/rrrr 相对简单指令 +1 拍；去切段任务实现执行 1 拍后回到上表。 -->
+> 单条 = 0 项直接取指下的相邻 EXEC 实测（含下一条的取指往返与执行）。取指往返 Tiny 2–3 / Vast 4–6 拍；`add.si` 实测 Tiny 5–6 / Vast 6，`cs.*`/`rrrr` 相对简单指令 +1 拍，`shl` 等 +1（`sSlow`）。`ftfma`/`fofma` 在 2R1W 下多 1 拍。执行/写回 1 拍已达成；2/3 是取指 1/2 拍假设下的旧设计值，与实测不符。
 
 ## 8. flush/冲刷术语
 
@@ -456,14 +456,14 @@
 | GewuCacheMaint | GewuCacheMaint.scala | GewuCacheMaint | `sIdle` `sLineLook` `sLineDecide` `sWbWait` `sScanRead` `sScanDecide` `sScanWbWait` |
 | GewuPmem | GewuPmem.scala | GewuPmem | `sIdle` `sDstReq` `sDstWait` `sByte` `sSrcReq` `sSrcWait` `sPutReq` `sPutWait` |
 | GewuTime | GewuTime.scala | GewuTime | 无（自由运行计数器） |
-| WumingCore | WumingCore.scala | WumingCore | `sIdle` `sFreq` `sFwait` `sExec` `sTrap` `sSemi` `sExc` `sMreq` `sMwait` `sSlow` `sCopy` `sCls` `sFpSlow` `sXlate` `sFault` `sHalt` `sSwym` `sDiv` `sFma` `sFpAdd` `sFpMul` `sFpCvt` `sMul` `sCs` `sFmaSrc` `sDual` `sWb` `sDec` |
+| WumingCore | WumingCore.scala | WumingCore | `sIdle` `sFreq` `sFwait` `sExec` `sTrap` `sSemi` `sExc` `sMreq` `sMwait` `sSlow` `sCopy` `sCls` `sFpSlow` `sXlate` `sFault` `sHalt` `sSwym` `sDiv` `sFma` `sFpAdd` `sFpMul` `sFpCvt` `sMul` `sCs` `sFmaSrc` `sDual` |
 <!-- RTL-RECON-END -->
 
 ### 11.4 现状事实
 
 | 事实 | RTL 证据符号 | 源文件 |
 | --- | --- | --- |
-| 8-beat 取指 | `fetchDepth: Int = 8` | WumingParams.scala |
+| 直接取指（0 项，无队列/预取） | `sFreq` / `sFwait` / `demandBeat` | WumingCore.scala |
 | 时基在 `GewuTime` | `class GewuTime` / `io.timeValue` | GewuTime.scala |
 | DMA 在 tile（不在核） | `new GewuPmem` / `io.pmem` | WumingTile.scala |
 | TLB 维护在 `GewuTlbCmd` | `sScan` / `sWbWait` | GewuTlbCmd.scala |
@@ -501,7 +501,7 @@
 
 共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。其中已定 5 项、待定 2 项。
 
-1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；Tiny 2 / Vast 3 拍/条，单条与稳态同值。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
+1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；实测相邻 EXEC Tiny 5–6 / Vast 6 拍/条（执行/写回 1 拍，取指往返 2–3 / 4–6）。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
 2. **寄存器端口面（已定）**：`rd`/`rf` 均 2R1W；`cs.n/z/p` 两次单读共 2 拍，`cs.eq/ne` 源与条件重合时 1 拍、否则 2 拍，`rrrr` 两个目的都非 `rd0` 时多一拍，`ftfma`/`fofma` 三源读多一拍；见第 5 节。
 3. **访存完成语义（已定）**：核 stall 到 `resp`；wuqing 用 `maxOutstandingLoads` 参数化。
 4. **时间基来源（待定；实现已默认核时钟并保留备选）**：`GewuTime` 默认 `GewuTimeCoreCycle`（每核时钟 1 count），备选 `GewuTimeDivider(n)`（专用计数器）；最终 tick 上游仍由用户裁定，两种方案的影响见第 10 节。

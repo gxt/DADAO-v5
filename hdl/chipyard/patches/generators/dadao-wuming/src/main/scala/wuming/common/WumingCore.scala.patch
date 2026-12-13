@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..c01a92c
+index 0000000..93bddab
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3304 @@
+@@ -0,0 +1,3226 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -17,11 +17,12 @@ index 0000000..c01a92c
 +//     cache maintenance share it).  A slow data access cannot stall the fetch
 +//     port.
 +//   * direct fetch: no fetch queue and no prefetch.  `sFreq` launches one
-+//     8-byte beat request for `ip`, `sFwait` latches the returned beat and
-+//     `sDec` decodes the addressed 4-byte word out of it.  Every instruction
-+//     therefore pays one fetch round trip (Tiny synchronous SRAM, Vast
-+//     I-cache); a redirect simply restarts at `sFreq`.
-+//   * the multi-cycle state machine: IDLE / FREQ / FWAIT / DEC / EXEC / TRAP /
++//     8-byte beat request for `ip`; `sFwait` latches the returned beat, decodes
++//     the addressed 4-byte word and reads the operands in the same cycle, then
++//     `sExec` executes and writes back.  Every instruction therefore pays one
++//     fetch round trip (Tiny synchronous SRAM, Vast I-cache); a redirect
++//     simply restarts at `sFreq`.
++//   * the multi-cycle state machine: IDLE / FREQ / FWAIT / EXEC / TRAP /
 +//     SEMI / MREQ / MWAIT / SLOW / FAULT / HALT.  Cycle policy R1 = C:
 +//     shift/bit-field ops take two cycles (`EXEC` latches the operands,
 +//     `SLOW` computes and writes back), plain arithmetic takes one.  The
@@ -151,15 +152,12 @@ index 0000000..c01a92c
 +// width/sign form costs `WumingMul.Latency + 1` cycles, and `sMul` samples no
 +// asynchronous source, so the instruction is atomic like `sDiv`/`sFma`.
 +//
-+// A write-back stage sits between the write-back mux and
-+// the register-file write port (data, per-bank write enable and index, plus
-+// the `rf0`/`ra0`/RAS special writes).  The producing cycle latches the beat;
-+// the new `sWb` state applies it and retires the instruction in the next cycle
-+// (22 states -> 23), so every instruction that writes a register costs one
-+// extra cycle while `swym` and the other non-writing instructions are
-+// unchanged.  The commit cycle is a stall: an asynchronous source is only
-+// sampled afterwards, so a delivered interrupt can never interrupt a
-+// half-written instruction.
++// The execution and write-back mux drive the register-file write port in the
++// same cycle: an instruction that writes a register applies the write and
++// retires in `sExec` (or in its multi-cycle unit's `done` cycle).  There is no
++// separate write-back stage, so a simple instruction costs one execute cycle.
++// The commit is the last cycle of the instruction, so an asynchronous source
++// is only sampled at the next instruction boundary.
 +
 +package wuming.common
 +
@@ -173,9 +171,9 @@ index 0000000..c01a92c
 +
 +/** The register-file read addressing of one instruction word.
 +  *
-+  * `sDec` projects the live decode onto this descriptor and uses it for the
++  * `sFwait` projects the live decode onto this descriptor and uses it for the
 +  * read address, so every read port shares one operand view.  `aIsIp` is the
-+  * `rb0 = IP` flag: the value is the current `ip` in `sDec`, i.e. this
++  * `rb0 = IP` flag: the value is the current `ip` in `sFwait`, i.e. this
 +  * instruction's own address, never the next one.
 +  */
 +class WumingOpndDesc extends Bundle {
@@ -450,9 +448,9 @@ index 0000000..c01a92c
 +      (ha >= 34.U && ha <= 60.U)
 +
 +  // `sMul` (integer multiply); `sCs`/`sFmaSrc`/`sDual` (conditional store and
-+  // dual-destination writes); `sWb` (the write-back commit cycle); `sDec`
-+  // (fetch + decode + operand read).
-+  private val states = Enum(28)
++  // dual-destination writes).  The fetch response and the decode/operand read
++  // merge into `sFwait`; execution and the register write commit in `sExec`.
++  private val states = Enum(26)
 +  val sIdle = states(0); val sFreq = states(1); val sFwait = states(2)
 +  val sExec = states(3); val sTrap = states(4); val sSemi = states(5)
 +  val sExc = states(6); val sMreq = states(7); val sMwait = states(8)
@@ -461,8 +459,7 @@ index 0000000..c01a92c
 +  val sHalt = states(15); val sSwym = states(16); val sDiv = states(17)
 +  val sFma = states(18); val sFpAdd = states(19); val sFpMul = states(20)
 +  val sFpCvt = states(21); val sMul = states(22); val sCs = states(23)
-+  val sFmaSrc = states(24); val sDual = states(25); val sWb = states(26)
-+  val sDec = states(27)
++  val sFmaSrc = states(24); val sDual = states(25)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (spec/SimRISC-12「空转指令」):
@@ -509,9 +506,8 @@ index 0000000..c01a92c
 +  val rasPushAddr = WireDefault(0.U(48.W))
 +  val rasPushCount = WireDefault(0.U(16.W))
 +  val rasMemAddr = WireDefault(0.U(48.W))
-+  // The RAS operation is committed out of the write-back
-+  // stage (see `wb` / `wbRasOp`), so the producer wires above are not wired
-+  // straight to the module.
++  // The RAS operation is committed in the producing cycle (see the
++  // write-back port block below), so these wires drive `WumingRas` directly.
 +  // The RAS keeps the top/prev-top/oldest entries in its own
 +  // shadow registers.  The only array read it asks for is a refresh in a commit
 +  // cycle, served by the (idle, see `rEn`) operand read port below; the `ra`
@@ -554,24 +550,56 @@ index 0000000..c01a92c
 +  def laneOrder(value: UInt): UInt =
 +    Cat((0 until beatBytes).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
 +
-+  // `sDec` is the decode/operand-read stage and `sExec` the
-+  // execution/exception stage.  The instruction word is the fetched beat's
-+  // half selected by `ip(2)`; the decode result plus both operand values are
-+  // registered at the `sDec`→`sExec` boundary.
-+  val instLive = Mux(ip(2), fetchedData(31, 0), fetchedData(63, 32))
++  // ---- fetch response path (declared before the decode) -------------------
++  // `EXEC` latches the response and the operand read in the same cycle the
++  // demand fetch completes, so the instruction word must be visible to the
++  // decoder from the response mux (`fetchRespData`), not only from the
++  // `fetchedData` register.  The cache instance and the response view are
++  // therefore declared here; their request-side drivers stay next to the
++  // fetch port below.
++  val imemFire = io.imem.d.valid && io.imem.d.ready
++  val imemD = io.imem.d.bits
++  private val icache = if (params.useVM) Some(Module(new GewuCache(
++    GewuCacheGeometry(writeBack = false, withDirty = false, readOnly = true,
++      label = "icache"),
++    fetchEdge, srcBits))) else None
++  /** Route of this cycle's fetch handshake, latched for the response. */
++  private val fetchRouteReg = if (params.useVM) Some(RegInit(false.B)) else None
++  // One response view for both routes: a cached fetch is answered by the
++  // instruction cache (address-ordered data), a direct beat by the bus (byte
++  // reversal).  `fetchRouteReg` is the route of the outstanding request.
++  val fetchResp: Bool =
++    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.valid, imemFire)
++    else imemFire && imemD.source === FETCH_SRC
++  val fetchRespData: UInt =
++    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.bits.data,
++      addressOrder(imemD.data))
++    else addressOrder(imemD.data)
++  val fetchRespError: Bool =
++    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.bits.error,
++      imemD.denied || imemD.corrupt)
++    else imemD.denied || imemD.corrupt
++
++  // The instruction word is the fetched beat's half selected by `ip(2)`.
++  // During `sFwait` the beat arrives on the response path; every other state
++  // holds it in `fetchedData`.  Decode and the register-file read use this
++  // live word, and `EXEC` latches the decode plus operands when the response
++  // completes, so there is no separate decode/operand-read stage.
++  val fetchWord = Mux(state === sFwait, fetchRespData, fetchedData)
++  val instLive = Mux(ip(2), fetchWord(31, 0), fetchWord(63, 32))
 +
 +  // ---- decode ------------------------------------------------------------
 +  val dec = Module(new WumingDecoder(params.semiHostDirect))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
-+  // `sDec` reads the descriptor of the live decode.  `ip(2)` selects the
++  // `sFwait` reads the descriptor of the live decode.  `ip(2)` selects the
 +  // 4-byte word inside the beat, exactly like `instLive`; `rb0 = IP` keeps the
 +  // current `ip` value (the instruction's own address, not the next one).
 +  val descLive = WumingOpndDesc(dLive)
 +  // The instruction the execution stage works on.  These registers are written
-+  // only at the end of `sDec`; every other state therefore sees the instruction
-+  // in flight while the live decode (`dLive`) addresses the register-file read
-+  // ports of the decode stage only.
++  // when the fetch response completes; every later state therefore sees the
++  // instruction in flight while the live decode (`dLive`) addresses the
++  // register-file read ports only in `sFwait`.
 +  val inst = RegInit(0.U(32.W))
 +  val d = RegInit(0.U.asTypeOf(chiselTypeOf(dLive)))
 +  val srcA = RegInit(0.U(64.W))
@@ -580,7 +608,7 @@ index 0000000..c01a92c
 +  // ---- cfx register file access (ADR-0053) --------------------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
 +  // the core supplies the decoded address and the write data/commit strobe.
-+  // Every state outside `sDec` presents the *registered* instruction
++  // Every state after the fetch response presents the *registered* instruction
 +  // (`d`/`srcA`); the permission/validity check runs in `sExec` (below) on the
 +  // same `d`/`srcA` the commit uses.
 +  gewu.io.addr.ha := d.cfxHa
@@ -588,12 +616,12 @@ index 0000000..c01a92c
 +  gewu.io.addr.rc := d.cfxRc
 +  // `escape cfxHA` is an architectural event: the core states the instruction's
 +  // `cfxha` and `gewu` decides whether it is legal (the decoder already turned
-+  // a non-zero `imms18` into ILLI).  The decode stage also
++  // a non-zero `imms18` into ILLI).  The fetch-response cycle also
 +  // asks for `escapeLegal` (to latch the decision one stage early), so during
-+  // `sDec` the port carries the *live* decode's `cfxha`; every other state
++  // `sFwait` the port carries the *live* decode's `cfxha`; every other state
 +  // keeps the registered `d.cfxHa` the commit uses.
-+  gewu.io.escape.ha := Mux(state === sDec, dLive.cfxHa, d.cfxHa)
-+  // The legality decision registered at the `sDec`->`sExec`
++  gewu.io.escape.ha := Mux(state === sFwait, dLive.cfxHa, d.cfxHa)
++  // The legality decision registered at the fetch-response -> `EXEC`
 +  // boundary.  The frame capture uses it (not a live `d_cfxHa` cone) to pick
 +  // the escape-restored values on the coincident IALIGN entry.
 +  gewu.io.escape.legalLat := escLegalLat
@@ -603,8 +631,8 @@ index 0000000..c01a92c
 +  // mask / `cg3 rc12` delegation is checked **before** the row's own validity,
 +  // and a denial is plain `CFXPERM` (`ADR-0062` D3), not `CFXREG`.
 +  //
-+  // The check moved from `sDec` to `sExec` and now runs on
-+  // the registered instruction (`d`); it is still a precise fault: the
++  // The check runs on the registered instruction (`d`) before any cfx
++  // side effect; it is still a precise fault: the
 +  // exception branch precedes every cfx side effect, so the destination
 +  // register is not modified (DADAO-12「异常进入与异常退出」 "目标寄存器/内存/RA 未更新").
 +  val cfxRegOk = Mux(d.cfxWrite, gewu.io.writeOk, gewu.io.readOk)
@@ -661,7 +689,7 @@ index 0000000..c01a92c
 +  val r2ElemIdx = WireDefault(0.U(6.W))
 +  val r2ElemBank = WireDefault(WumingBank.RD)
 +
-+  // The A/B slots are read in the decode stage (`sDec`) and
++  // The A/B slots are read in the fetch-response cycle (`sFwait`) and
 +  // registered, so `sFpCvt`/`sDiv`/`sFpSlow` read stable instruction operands
 +  // (nothing writes the arrays while the instruction is in flight).  The
 +  // values are registered before `sExec`.  `cs`/FMA still read their third
@@ -673,32 +701,32 @@ index 0000000..c01a92c
 +  // The semi's third operand is read in `sExec` (the C slot is free there:
 +  // it only carries `cs`/the FMA third source) and `semiArg` is taken from
 +  // `readC` in the same cycle.  Nothing writes the operand array between
-+  // `sDec` and `sExec`, so the registered instruction sees the same value.
++  // `sFwait` and `sExec`, so the registered instruction sees the same value.
 +  val rEn = VecInit(Seq(
-+    inCopy || inCls || state === sDec || (state === sExec && (d.isCopy || d.isCls)),
-+    state === sDec,
++    inCopy || inCls || state === sFwait || (state === sExec && (d.isCopy || d.isCls)),
++    state === sFwait,
 +    state === sCs || state === sFmaSrc || r2ElemReq ||
 +      (state === sExec && (d.isCs || d.isSemi))))
 +  // A narrow `lr` needs its destination's old value for the
-+  // byte/half/word merge.  It is read in `sDec` on the free B slot (the base
++  // byte/half/word merge.  It is read in `sFwait` on the free B slot (the base
 +  // is the only other operand) and held in `lrOld`, so the write-back mux no
 +  // longer starts from the live operand read.
-+  // The read address of `sDec` comes from the precomputed
++  // The read address of `sFwait` comes from the precomputed
 +  // operand descriptor (`descLive`), not from the live decode, so `dLive` is
-+  // no longer in any read-port address mux (decode or post-decode).
++  // no longer in any read-port address mux (fetch response or later).
 +  val rIdx = VecInit(Seq(
-+    Mux(state === sDec, descLive.aIdx,
++    Mux(state === sFwait, descLive.aIdx,
 +      Mux(inCls, (clsSrcStart + clsIdx + 1.U)(5, 0),
 +        Mux(inCopy, (copySrcStart + copyIdx + 1.U)(5, 0), d.srcAIdx))),
-+    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldDst, descLive.bIdx),
++    Mux(state === sFwait, Mux(descLive.lrNarrow, descLive.ldDst, descLive.bIdx),
 +      d.srcBIdx),
-+    // No `sDec` term (the semi C read is in `sExec`).
++    // No `sFwait` term (the semi C read is in `sExec`).
 +    Mux(r2ElemReq, r2ElemIdx, d.srcCIdx)))
 +  val rBank = VecInit(Seq(
-+    Mux(state === sDec, descLive.aBank,
++    Mux(state === sFwait, descLive.aBank,
 +      Mux(inCls, WumingBank.RF,
 +        Mux(inCopy, copySrcBankL, d.srcABank))),
-+    Mux(state === sDec, Mux(descLive.lrNarrow, descLive.ldBank, descLive.bBank),
++    Mux(state === sFwait, Mux(descLive.lrNarrow, descLive.ldBank, descLive.bBank),
 +      d.srcBBank),
 +    Mux(r2ElemReq, r2ElemBank, d.srcCBank)))
 +
@@ -730,8 +758,8 @@ index 0000000..c01a92c
 +  ras.io.physRdIn := raPortIdx(0)
 +  // A RAS commit that must read an array entry (pop -> new
 +  // `ra62`, spill/full-ring push -> `ra1`, `ra0` write -> new oldest) drives the
-+  // same operand read port.  `rEn` has no `sWb` term, so the port is idle in
-+  // every commit cycle; the data is registered inside `WumingRas`.
++  // same operand read port.  `rEn` has no commit-cycle term, so the port is
++  // idle when a write commits; the RAS shadows capture the read data.
 +  rf.io.raRIdx := Mux(ras.io.rdOvEn, ras.io.rdOvIdx,
 +    Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut))
 +  ras.io.rdData := rf.io.raRData
@@ -774,12 +802,12 @@ index 0000000..c01a92c
 +  val readB = slotValue(1)
 +  val readC = slotValue(2)
 +  // Live operand view of the decode stage.  `rb0` reads the current IP, which
-+  // is stable from `sDec` to `sExec` (only commit/exception redirect it).
++  // is stable from `sFwait` to `sExec` (only commit/exception redirect it).
 +  val srcALive = Mux(descLive.aIsIp, ip, readA)
 +
 +  // The write-back mux must not start from the live operand
 +  // read.  `sExec` prefetches the first block element (the operand ports are
-+  // free: A/B were latched in `sDec`) and each `sCopy`/`sCls` cycle reads the
++  // free: A/B were latched in `sFwait`) and each `sCopy`/`sCls` cycle reads the
 +  // *next* element, so the element written back that cycle is a register
 +  // (`loopData`); the block loops keep one element per cycle.  The `cs` third
 +  // source is read in `sExec` too (also free) and consumed in `sCs`, so `cs`
@@ -795,7 +823,7 @@ index 0000000..c01a92c
 +  when(state === sExec && d.isCs) {
 +    csCLat := readC
 +  }
-+  when(state === sDec && descLive.lrNarrow) {
++  when(state === sFwait && descLive.lrNarrow) {
 +    lrOld := readB
 +  }
 +
@@ -1337,7 +1365,7 @@ index 0000000..c01a92c
 +  // `(old & ~mask) | (elem & mask)`.  `lr.o` (memWidthLat 3) stays a plain
 +  // 64-bit write.
 +  val lrNarrowW0 = memElemWrite && memAux === 1.U && memWidthLat =/= 3.U
-+  // `lrOld` was read in `sDec`; nothing writes the
++  // `lrOld` was read in `sFwait`; nothing writes the
 +  // destination before this instruction's write-back, so the merge is exact.
 +  val memLdElemNarrow =
 +    (lrOld & ~memElemValueMask) | (memLdElem & memElemValueMask)
@@ -1417,21 +1445,21 @@ index 0000000..c01a92c
 +  fpMisc.io.n := srcB.asSInt
 +
 +  // ---- write-back --------------------------------------------------------
-+  // `sDec` raises the decode-class faults (`ILLI`/`UNDI`, two-segment exception
-+  // decision); `sExec` raises the execution/memory faults.  The registered view
-+  // (`execFault`) is therefore only ever false in `sExec`, and stays as the
-+  // execution-unit guard.
++  // `sFwait` raises the decode-class faults (`ILLI`/`UNDI`, two-segment
++  // exception decision) on the fetch-response word; `sExec` raises the
++  // execution/memory faults.  The registered view (`execFault`) is therefore
++  // only ever false in `sExec`, and stays as the execution-unit guard.
 +  val execFault = d.ill || d.undi
 +  private val execFaultLive = dLive.ill || dLive.undi
 +  // An asynchronous delivery taken at this instruction
 +  // boundary must not let the fetched instruction commit anything (write-back,
 +  // cfx write strobe, FP flags, reservation flag).
-+  // The instruction boundary is `sDec` (nothing has executed
++  // The instruction boundary is `sFwait` (nothing has executed
 +  // yet); `sExec` still samples once so an interrupt that arrives between the
 +  // decode and execution stages is not delayed past this instruction.  Both
 +  // points are taken before any architectural write, so either is exact.
 +  val asyncTake = state === sExec && gewu.io.intr.valid
-+  private val asyncTakeDec = state === sDec && gewu.io.intr.valid
++  private val asyncTakeFwait = state === sFwait && fetchResp && gewu.io.intr.valid
 +
 +  // Flags of this cycle's FP conversion (see the `fcsr.io.fflags` comment
 +  // above); a faulting instruction raises nothing.
@@ -1475,7 +1503,7 @@ index 0000000..c01a92c
 +  // condition (A) and the "then"/comparand (B); `sCs` reads the third source
 +  // (C) and commits.
 +  val csClass1 = d.csCond <= 2.U
-+  // `cs.eq`/`cs.ne` read both conditions in `sDec`; the assigned value is the
++  // `cs.eq`/`cs.ne` read both conditions in `sFwait`; the assigned value is the
 +  // third source (rdHD).  When that source is the same register as one of the
 +  // conditions, the already-read value supplies it and no second read/cycle is
 +  // needed.
@@ -1603,21 +1631,14 @@ index 0000000..c01a92c
 +  val w1DataLog = Mux(state === sMul, imul.io.lo, alu.io.lo)
 +
 +  // ---- write-back -> bank-dedicated write ports --------------------------
-+  // The write-back mux and the register-file write port
-+  // are separated by one pipeline stage.  Every write that reaches an
-+  // architectural register goes through it: the four arrays (rd/rb/rf/ra), the
-+  // two special registers `rf0` (FCSR) and `ra0` (RAS pointer pair), and the
-+  // RAS operations of `call`/`ret` (which write the RA array and the RAS
-+  // state).  `rf.io.*` is driven only by the stage registers, never by the
-+  // producer mux, so the `fpSlow`/`remFo`/`rmagZ` cone stops at a flop instead
-+  // of running to the array's D pins (the 006 routed worst path: 24.5 ns, 74 %
-+  // route, `fpSlow/remFo/rmagZ_reg[7] -> rf/rd_30_reg[13]`).
++  // The write mux drives the register-file write port in the same cycle the
++  // instruction executes, so one instruction retires in one cycle: the four
++  // arrays (rd/rb/rf/ra), the two special registers `rf0` (FCSR) and `ra0`
++  // (RAS pointer pair), and the RAS operations of `call`/`ret`.
 +  //
-+  // Producer side: one write beat per cycle, exactly as before (priority second
-+  // write > first write > RAS operation).  `sWb` is the commit cycle: it
-+  // applies the latched beat, retires the instruction and only then redirects
-+  // the fetch; an asynchronous source is therefore only ever sampled after the
-+  // write has committed (no half-written instruction can be interrupted).
++  // One write beat per cycle (priority second write > first write > RAS
++  // operation).  `commitAt` retires the instruction in this cycle, so an
++  // asynchronous source is never sampled with a write in flight.
 +  def storeRd(en: Bool, idx: UInt) = en && idx =/= 0.U
 +  val rdW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RD, w1IdxLog)
 +  val rdW0 = storeRd(w0EnLog && w0BankLog === WumingBank.RD, w0IdxLog)
@@ -1659,89 +1680,34 @@ index 0000000..c01a92c
 +  val ra0EnNow = ra0W1 || ra0W0
 +  val ra0DataNow = Mux(ra0W1, w1DataLog, w0DataLog)
 +
-+  // One write beat per cycle.  A `rd0`/`rb0`/`rf0`/`ra0` bookkeeping write that
-+  // stores nothing (`storeRd` drops index 0) is not a write and costs no
-+  // cycle; `rf0`/`ra0` are writes to the special registers and do.
-+  val wbAny =
-+    rdWEnNow || rbWEnNow || rfWEnNow || raArrEnNow || fcsrEnNow ||
-+      ra0EnNow || rasOp =/= WumingRasOp.NONE
-+  val wbValid = RegInit(false.B)
-+  val wbRdEn = RegInit(false.B)
-+  val wbRdIdx = RegInit(0.U(6.W))
-+  val wbRdData = RegInit(0.U(64.W))
-+  val wbRbEn = RegInit(false.B)
-+  val wbRbIdx = RegInit(0.U(6.W))
-+  val wbRbData = RegInit(0.U(64.W))
-+  val wbRfEn = RegInit(false.B)
-+  val wbRfIdx = RegInit(0.U(6.W))
-+  val wbRfData = RegInit(0.U(64.W))
-+  val wbRfMask = RegInit("hff".U(8.W))
-+  val wbRaEn = RegInit(false.B)
-+  val wbRaIdx = RegInit(0.U(6.W))
-+  val wbRaData = RegInit(0.U(64.W))
-+  val wbFcsrEn = RegInit(false.B)
-+  val wbFcsrData = RegInit(0.U(64.W))
-+  val wbFcsrFlagsOnly = RegInit(false.B)
-+  val wbRa0En = RegInit(false.B)
-+  val wbRa0Data = RegInit(0.U(64.W))
-+  val wbRasOp = RegInit(WumingRasOp.NONE)
-+  val wbRasPushAddr = RegInit(0.U(48.W))
-+  val wbRasPushCount = RegInit(0.U(16.W))
-+  val wbRasMemAddr = RegInit(0.U(48.W))
++  rf.io.rdWEn := rdWEnNow
++  rf.io.rdWIdx := rdWIdxNow
++  rf.io.rdWData := rdWDataNow
++  rf.io.rbWEn := rbWEnNow
++  rf.io.rbWIdx := rbWIdxNow
++  rf.io.rbWData := rbWDataNow
++  rf.io.rfWEn := rfWEnNow
++  rf.io.rfWIdx := rfWIdxNow
++  rf.io.rfWData := rfWDataNow
++  rf.io.rfWMask := rfWMaskNow
 +
-+  when(wbAny) {
-+    wbValid := true.B
-+    wbRdEn := rdWEnNow; wbRdIdx := rdWIdxNow; wbRdData := rdWDataNow
-+    wbRbEn := rbWEnNow; wbRbIdx := rbWIdxNow; wbRbData := rbWDataNow
-+    wbRfEn := rfWEnNow; wbRfIdx := rfWIdxNow; wbRfData := rfWDataNow
-+    wbRfMask := rfWMaskNow
-+    wbRaEn := raArrEnNow; wbRaIdx := raArrIdxNow; wbRaData := raArrDataNow
-+    wbFcsrEn := fcsrEnNow; wbFcsrData := fcsrDataNow
-+    wbFcsrFlagsOnly := fcsrFlagsOnlyNow
-+    wbRa0En := ra0EnNow; wbRa0Data := ra0DataNow
-+    wbRasOp := rasOp
-+    wbRasPushAddr := rasPushAddr
-+    wbRasPushCount := rasPushCount
-+    wbRasMemAddr := rasMemAddr
-+  }.otherwise {
-+    wbValid := false.B
-+  }
-+  // A synchronous exception taken in the producing cycle must not leave a half
-+  // write: the parked beat is dropped instead of being applied during the
-+  // handler.  `finish`'s IALIGN entry is *not* this case — it runs one cycle
-+  // later in `sWb`, after the write has committed (`excpValid` is only looked
-+  // at here, never fed back into `finish`'s choice, or the FIRRTL cycle would
-+  // close through the guarded `enterHmon`).
-+  when(excpValid) { wbValid := false.B }
++  fcsr.io.writeEn := fcsrEnNow
++  fcsr.io.writeData := fcsrDataNow
++  fcsr.io.writeFlagsOnly := fcsrFlagsOnlyNow
 +
-+  rf.io.rdWEn := wbValid && wbRdEn
-+  rf.io.rdWIdx := wbRdIdx
-+  rf.io.rdWData := wbRdData
-+  rf.io.rbWEn := wbValid && wbRbEn
-+  rf.io.rbWIdx := wbRbIdx
-+  rf.io.rbWData := wbRbData
-+  rf.io.rfWEn := wbValid && wbRfEn
-+  rf.io.rfWIdx := wbRfIdx
-+  rf.io.rfWData := wbRfData
-+  rf.io.rfWMask := wbRfMask
++  ras.io.swWriteEn := ra0EnNow
++  ras.io.swWriteData := ra0DataNow
++  ras.io.swArrWriteEn := raArrEnNow
++  ras.io.swArrWriteData := raArrDataNow
++  ras.io.physWrIn := raArrIdxNow
++  ras.io.rasOp := rasOp
++  ras.io.rasPushAddr := rasPushAddr
++  ras.io.rasPushCount := rasPushCount
++  ras.io.rasMemAddr := rasMemAddr
 +
-+  fcsr.io.writeEn := wbValid && wbFcsrEn
-+  fcsr.io.writeData := wbFcsrData
-+  fcsr.io.writeFlagsOnly := wbFcsrFlagsOnly
-+
-+  ras.io.swWriteEn := wbValid && wbRa0En
-+  ras.io.swWriteData := wbRa0Data
-+  ras.io.swArrWriteEn := wbValid && wbRaEn
-+  ras.io.swArrWriteData := wbRaData
-+  ras.io.physWrIn := wbRaIdx
-+  ras.io.rasOp := Mux(wbValid, wbRasOp, WumingRasOp.NONE)
-+  ras.io.rasPushAddr := wbRasPushAddr
-+  ras.io.rasPushCount := wbRasPushCount
-+  ras.io.rasMemAddr := wbRasMemAddr
-+
-+  rf.io.raWEn := (wbValid && wbRaEn) || ras.io.raWEn
-+  rf.io.raWIdx := Mux(wbValid && wbRaEn, ras.io.physWrOut, ras.io.raWIdx)
-+  rf.io.raWData := Mux(wbValid && wbRaEn, wbRaData, ras.io.raWData)
++  rf.io.raWEn := raArrEnNow || ras.io.raWEn
++  rf.io.raWIdx := Mux(raArrEnNow, ras.io.physWrOut, ras.io.raWIdx)
++  rf.io.raWData := Mux(raArrEnNow, raArrDataNow, ras.io.raWData)
 +
 +  assert(!((rdW1 && rdW0) || (rbW1 && rbW0) || (rfW1 && rfW0) ||
 +    (raArrW1 && raArrW0)),
@@ -1749,12 +1715,6 @@ index 0000000..c01a92c
 +  assert(!(rasOp =/= WumingRasOp.NONE && (raArrW1 || raArrW0 || ra0EnNow)),
 +    "WumingCore: RAS operation and software RA write overlap")
 +  assert(!(rf0W1 && rf0W0), "WumingCore: both write ports target rf0")
-+  assert(state =/= sWb || wbValid,
-+    "WumingCore: write-back stage must hold a write in the commit cycle")
-+  assert(state =/= sWb || !wbAny,
-+    "WumingCore: no producer write may start while the commit cycle runs")
-+
-+  val wbNextIp = RegInit(0.U(64.W))
 +
 +
 +  // ---- fetch port (direct demand fetch) ----------------------------------
@@ -1778,9 +1738,6 @@ index 0000000..c01a92c
 +  val fetchLegal = fetchBacked &&
 +    fetchEdge.manager.supportsGetSafe(fetchBusAddr(addrBits - 1, 0), lgSize)
 +
-+  val imemFire = io.imem.d.valid && io.imem.d.ready
-+  val imemD = io.imem.d.bits
-+
 +  // The async take in `sFreq` redirects `ip`; the demand-fetch A channel must
 +  // not go out for the *old* address in that cycle (TileLink "A channel re-used
 +  // a source ID").
@@ -1792,16 +1749,11 @@ index 0000000..c01a92c
 +  // 16 KiB, VPO index / PA tag): one 8-beat line fill on a miss, no dirty
 +  // bit, no write-back and no Put on the bus.  The cache owns the fetch
 +  // TileLink master; the core's single demand beat becomes a cache request.
-+  private val icache = if (params.useVM) Some(Module(new GewuCache(
-+    GewuCacheGeometry(writeBack = false, withDirty = false, readOnly = true,
-+      label = "icache"),
-+    fetchEdge, srcBits))) else None
++  // The instance itself is declared with the response view above.
 +  /** A translated demand fetch: the instruction cache answers it. */
 +  private val fetchCacheRoute: Bool = if (params.useVM) vastFetchNow else false.B
 +  /** The core itself drives the fetch port only for a core-internal beat. */
 +  private val directFetch: Bool = atDemand && fetchLegal && !fetchCacheRoute
-+  /** Route of this cycle's fetch handshake, latched for the response. */
-+  private val fetchRouteReg = if (params.useVM) Some(RegInit(false.B)) else None
 +
 +  for (ic <- icache) {
 +    ic.io.core.req.valid := atDemand && fetchLegal && fetchCacheRoute
@@ -1849,21 +1801,6 @@ index 0000000..c01a92c
 +    if (params.useVM) Mux(fetchCacheRoute, icache.get.io.core.req.fire, io.imem.a.fire)
 +    else io.imem.a.fire
 +  if (params.useVM) { when(fetchFire) { fetchRouteReg.get := fetchCacheRoute } }
-+
-+  // One response view for both routes: a cached fetch is answered by the
-+  // instruction cache (address-ordered data), a direct beat by the bus (byte
-+  // reversal).  `fetchRouteReg` is the route of the outstanding request.
-+  val fetchResp: Bool =
-+    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.valid, imemFire)
-+    else imemFire && imemD.source === FETCH_SRC
-+  val fetchRespData: UInt =
-+    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.bits.data,
-+      addressOrder(imemD.data))
-+    else addressOrder(imemD.data)
-+  val fetchRespError: Bool =
-+    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.bits.error,
-+      imemD.denied || imemD.corrupt)
-+    else imemD.denied || imemD.corrupt
 +
 +  // SRAM round-trip latency of the demand fetch, in cycles.
 +  val demandSentCycle = RegInit(0.U(64.W))
@@ -1933,7 +1870,7 @@ index 0000000..c01a92c
 +    val causeId = causeOneHot.pad(64)
 +    // The monitor and explicit-trap vectors are fixed-select
 +    // gewu outputs (no `targetSel`/`curCfx` in their cones); `CFXESC` uses the
-+    // current-cfx vector, which the caller passes latched from `sDec`.
++    // current-cfx vector, which the caller passes latched from `sFwait`.
 +    val entryVec = vectorOverride.getOrElse(
 +      if (toCurrent) gewu.io.entryVector
 +      else if (targetExplicit) gewu.io.entryVectorExplicit
@@ -2010,10 +1947,10 @@ index 0000000..c01a92c
 +    * count the retirement and continue the fetch stream (or raise the IALIGN
 +    * exception the target address asks for).
 +    *
-+    * This is the *commit* half of `finish`.  It runs in the
-+    * write-back commit cycle (`sWb`) or directly in the producing cycle when
-+    * the instruction writes no register, so a register write and the
-+    * instruction's retirement always happen in the same cycle.
++    * This is the *commit* half of `finish`.  It runs in the cycle that
++    * produces the instruction's architectural write (or in the producing
++    * cycle when the instruction writes no register), so a register write and
++    * the instruction's retirement always happen in the same cycle.
 +    */
 +  def commitAt(nextIp: UInt): Unit = {
 +    retirePulse := true.B
@@ -2030,15 +1967,10 @@ index 0000000..c01a92c
 +  }
 +
 +  def finish(nextIp: UInt): Unit = {
-+    // A cycle that produced an architectural write parks it in the write-back
-+    // stage and retires one cycle later (`sWb`); every other instruction
-+    // retires in place, exactly as before (`swym`, branches, fences, `jump`…).
-+    when(wbAny) {
-+      wbNextIp := nextIp
-+      state := sWb
-+    }.otherwise {
-+      commitAt(nextIp)
-+    }
++    // The producing cycle is the commit cycle: the architecture write (if any)
++    // is applied by the write-back mux driving the register-file ports in this
++    // same cycle, and the instruction retires here.
++    commitAt(nextIp)
 +  }
 +
 +  // ---- state machine -----------------------------------------------------
@@ -2112,55 +2044,51 @@ index 0000000..c01a92c
 +      when(fetchResp) {
 +        when(fetchRespError) {
 +          enterHmonMem(ip, ip)
++        }.elsewhen(asyncTakeFwait) {
++          // Instruction boundary: an asynchronous source is delivered before
++          // the fetched instruction executes (nothing has been written yet).
++          // The response is consumed this cycle, so no demand fetch remains
++          // outstanding when the redirect restarts at `sFreq`.
++          intrAck := true.B
++          resvValid := false.B
++          jumpFlush(gewu.io.intr.vector)
++        }.elsewhen(execFaultLive) {
++          // ILLI/UNDI: a decode fault is a synchronous exception into the
++          // monitor with the instruction word as `cause_info`.
++          enterHmon(ip,
++            Mux(dLive.undi, (1.U << UNDI_BIT).pad(64), (1.U << ILLI_BIT).pad(64)),
++            instLive.pad(64))
 +        }.otherwise {
++          // The fetch response is also the decode/operand-read cycle: latch
++          // the word, the decode and both operands and execute next cycle.
++          // The decode-class ILLI/UNDI faults are decided above; the cfx
++          // address/permission check runs in `sExec` on the registered
++          // instruction.
 +          fetchedData := fetchRespData
-+          state := sDec
++          inst := instLive
++          d := dLive
++          srcA := srcALive
++          srcB := readB
++          // Latch the escape decision/target (registered cfx
++          // state) so the commit cycle does not start at `curCfx`.
++          escLegalLat := dLive.isEscape && gewu.io.escapeLegal
++          escTargetLat := gewu.io.escapeTarget
++          escCurrentVecLat := gewu.io.currentEntryVector
++          state := sExec
 +        }
-+      }
-+    }
-+    is(sDec) {
-+      // Decode and operand read, one stage before execution.  The word is the
-+      // fetched beat's half selected by `ip(2)`, decoded (`instLive`/`dLive`);
-+      // the register-file read ports are addressed from that decode and the
-+      // results are registered for `sExec`.  The decode-class ILLI/UNDI faults
-+      // are decided here; the cfx address/permission check runs in `sExec` on
-+      // the registered instruction.
-+      when(asyncTakeDec) {
-+        // Instruction boundary: an asynchronous source is delivered before the
-+        // decoded instruction executes (nothing has been written yet).
-+        intrAck := true.B
-+        resvValid := false.B
-+        jumpFlush(gewu.io.intr.vector)
-+      }.elsewhen(execFaultLive) {
-+        // ILLI/UNDI: a decode fault is a synchronous exception into the
-+        // monitor with the instruction word as `cause_info` .
-+        enterHmon(ip,
-+          Mux(dLive.undi, (1.U << UNDI_BIT).pad(64), (1.U << ILLI_BIT).pad(64)),
-+          instLive.pad(64))
-+      }.otherwise {
-+        inst := instLive
-+        d := dLive
-+        srcA := srcALive
-+        srcB := readB
-+        // Latch the escape decision/target (registered cfx
-+        // state) so the commit cycle does not start at `curCfx`.
-+        escLegalLat := dLive.isEscape && gewu.io.escapeLegal
-+        escTargetLat := gewu.io.escapeTarget
-+        escCurrentVecLat := gewu.io.currentEntryVector
-+        state := sExec
 +      }
 +    }
 +    is(sExec) {
 +      when(asyncTake) {
 +        // Asynchronous delivery at the instruction boundary (`DADAO-12`
-+        // (四)/(五)).  `sDec` samples as well; this second point catches a
-+        // source that arrives between the two stages.
++        // (四)/(五)).  `sFwait` samples as well; this second point catches a
++        // source that arrives between the fetch response and execution.
 +        intrAck := true.B
 +        resvValid := false.B
 +        jumpFlush(gewu.io.intr.vector)
 +      }.elsewhen(cfxFault) {
-+        // The cfx authority/validity check runs one cycle
-+        // after the former `sDec` point, on the registered instruction.  It
++        // The cfx authority/validity check runs
++        // on the registered instruction, before any cfx side effect.  It
 +        // stays ahead of every cfx side effect: the `d.isCfx2` branch below
 +        // never runs (no write strobe, no TLB/cache command), so the
 +        // `CACHE-11`/`CACHE-25` ordering (encoding check before any
@@ -2189,7 +2117,7 @@ index 0000000..c01a92c
 +        // WumingDecoder), the parameter pointer rb16 on r2.
 +        semiOp := srcA(7, 0)
 +        // The C slot is read here (the port is free in
-+        // `sExec` for a semi) instead of in `sDec`.
++        // `sExec` for a semi) instead of in `sFwait`.
 +        semiArg := readC
 +        semiPc := ip
 +        semiIsHost := d.isSemi
@@ -2395,7 +2323,7 @@ index 0000000..c01a92c
 +        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
 +        // The decision and target were latched at the
-+        // `sDec`->`sExec` boundary (all their inputs are registered cfx state),
++        // fetch-response -> `sExec` boundary (all their inputs are registered cfx state),
 +        // so this branch does not start at `curCfx` in the commit cycle.
 +        when(!escLegalLat) {
 +          // CFXESC lands in the *current* cfx ( step 0), not in the
@@ -2796,7 +2724,7 @@ index 0000000..c01a92c
 +          // completes only after every selected side has run the command
 +          // (`contract-cache` CACHE-24).  The registered `control` pulse from
 +          // `gewu` is consumed in phase 0, so an encoding that failed
-+          // `writeOk` (CFXREG, decided in `sDec`) never produces a command.
++          // `writeOk` (CFXREG) never produces a command.
 +          val c = cm.get
 +          val cs = gewu.io.cache.get
 +          when(c.phase === 0.U) {
@@ -2917,13 +2845,6 @@ index 0000000..c01a92c
 +    is(sDual) {
 +      // Second write of a dual `rrrr` destination (own w0 path).
 +      finish(ip + 4.U)
-+    }
-+    is(sWb) {
-+      // Write-back commit cycle.  The stage registers drive
-+      // the register-file / FCSR / RAS ports this cycle; the instruction
-+      // retires here, so an asynchronous source is only sampled at the next
-+      // instruction boundary (`sExec`/`sFreq`) — never with a write in flight.
-+      commitAt(wbNextIp)
 +    }
 +    is(sDiv) {
 +      // Iterative divide/remainder: one quotient bit per cycle; the `done`
@@ -3077,9 +2998,9 @@ index 0000000..c01a92c
 +
 +    val traceOn =
 +      PlusArg("trace-field", 0, "WumingCore per-instruction field trace", width = 1) === 1.U
-+    // `sDec` has not latched the instruction word yet (and is where a decode
++    // `sFwait` has not latched the instruction word yet (and is where a decode
 +    // fault is raised), so the record uses the live word there.
-+    val traceInsn = Mux(state === sDec, instLive, inst)
++    val traceInsn = Mux(state === sFwait, instLive, inst)
 +    val tracePc = ip(47, 0)
 +
 +    def traceWrite(bank: String, en: Bool, idx: UInt, oldValue: UInt,
@@ -3111,7 +3032,7 @@ index 0000000..c01a92c
 +    val raOldArr = rfTrace.io.dumpRa
 +    val raNewArr = VecInit((0 until 64).map(i =>
 +      Mux(raWrite && rf.io.raWIdx === i.U, rf.io.raWData, raOldArr(i))))
-+    val raTraceFire = raWrite || (wbValid && (wbRasOp =/= WumingRasOp.NONE || wbRa0En))
++    val raTraceFire = raWrite || rasOp =/= WumingRasOp.NONE
 +    for (i <- 1 until 64) {
 +      val oldValue = raOldArr(WumingRaRing.phys(ras.io.rasBase, i.U))
 +      val newValue = raNewArr(WumingRaRing.phys(ras.io.rasBaseNext, i.U))
@@ -3217,11 +3138,12 @@ index 0000000..c01a92c
 +  when(state === sSwym && swymLeft === 0.U) {
 +    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${traceCycle}\n")
 +  }
-+  // The write-back commit cycle (exactly one per instruction
-+  // that writes a register).  `wb-apply` names the destination so the per-class
-+  // cycle measurements can be taken from the same trace as the other markers.
-+  when(state === sWb) {
-+    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${wbRdEn}/${wbRdIdx} rb=${wbRbEn}/${wbRbIdx} rf=${wbRfEn}/${wbRfIdx} ra=${wbRaEn}/${wbRaIdx} fcsr=${wbFcsrEn} ra0=${wbRa0En} rasop=${wbRasOp} cycle=${traceCycle}\n")
++  // The commit cycle of an instruction that writes a register.  `wb-apply`
++  // names the destination so the per-class cycle measurements can be taken
++  // from the same trace as the other markers.
++  when(rdWEnNow || rbWEnNow || rfWEnNow || raArrEnNow || fcsrEnNow ||
++    ra0EnNow || rasOp =/= WumingRasOp.NONE) {
++    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${rdWEnNow}/${rdWIdxNow} rb=${rbWEnNow}/${rbWIdxNow} rf=${rfWEnNow}/${rfWIdxNow} ra=${raArrEnNow}/${raArrIdxNow} fcsr=${fcsrEnNow} ra0=${ra0EnNow} rasop=${rasOp} cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the iterative divide/remainder.  The
 +  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is
