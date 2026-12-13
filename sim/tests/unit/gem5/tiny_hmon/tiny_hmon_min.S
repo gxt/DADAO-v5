@@ -1,5 +1,6 @@
 @@ tiny_hmon_min.S — QEMU 端的 Tiny hmon「最小保存-跳转」行为用例
-@@ （m13-integ-007；算法见 .tao/archive/M13/integ/m13-integ-007-hmon最小保存跳转算法.md）
+@@ （算法：hmon 只把 cause 三槽存到数据页 +0x00/+0x08/+0x10，再经 +0x18
+@@  的框架返回地址跳回；无 magic 检查、无 IALIGN 改写、无 `+4`、无 park）
 @@
 @@ 加载契约：宿主只装本应用 ELF（crt + 本文件，SRAM-only，固定入口 ENTRY）；
 @@ 固定 8 KiB BootROM（共享 power stub + cfx_hmon_tiny.S）由 `bootrom-image` 提供

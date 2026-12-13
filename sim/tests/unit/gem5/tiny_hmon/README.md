@@ -1,11 +1,11 @@
 # gem5/tiny_hmon — Kaiwu-Tiny `cfx_power` + `cfx3 hmon`
 
 
-> 2026-11-22（`m16-testcases-006`）：本目录由 `tests/arch/hmon/` 迁入
-> `sim/tests/unit/gem5/tiny_hmon/`（arch 只测 Kaiwu-Vast；Tiny 用例归 unit），
-> 驱动同步迁到 `sim/tests/unit/gem5/check_tiny_hmon.py`；判据未改。
-`TESTCASES`-style execution case for the Tiny machine's cfx set
-(`m13-gem5-001`): `cfx_power` (cfx63, boot handover) and `cfx3 hmon` (the hypv
+> 本目录由 `tests/arch/hmon/` 迁入 `sim/tests/unit/gem5/tiny_hmon/`
+> （arch 只测 Kaiwu-Vast；Tiny 用例归 unit），驱动同步迁到
+> `sim/tests/unit/gem5/check_tiny_hmon.py`；判据未改。
+`TESTCASES`-style execution case for the Tiny machine's cfx set:
+`cfx_power` (cfx63, boot handover) and `cfx3 hmon` (the hypv
 monitor).  Source: `sdd/spec/Kaiwu`, `sdd/spec/DADAO-12`,
 `sdd/spec/DADAO-13`.
 
@@ -24,8 +24,7 @@ it is the *shared* `firmware/tiny/{cfx_power,cfx_hmon}_tiny.S` built by
 `firmware/build/build_tiny_bootrom.py` — the same 8 KiB image QEMU and
 chipyard boot.  The
 old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
-248 B, frame recording + IALIGN rewrite + `+4`) was removed by
-`m13-gem5-010`.
+248 B, frame recording + IALIGN rewrite + `+4`) was removed.
 
 ## What the case proves
 
@@ -47,7 +46,7 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    write-back) and `info == ip`.
 4. `CFXTRAP` (general trap), `CFXPERM` (cfxtrap mask denial) and `CFXREG`
    (unimplemented cfx5 register) enter the current run-mode monitor hmon.
-   `CFXESC` (escape frame error) is the exception (`m18-gem5-003`):
+   `CFXESC` (escape frame error) is the exception:
    `DADAO-12/(一)` delivers it to the **current cfx** — cfx63 in
    this body — so the case installs cfx63's hypv vector (`cg3 rc15`) at
    `esc_land`, records cfx63's own `cg4` frame there (cause_id / cause_ip /
@@ -65,7 +64,7 @@ old gem5-only dispatch handler (`tiny_hmon_handler.{S,lds}`, 18 instructions /
    in-handler cg3 probe (check 37) belonged to the dispatch fixture and is
    gone with it.
 
-## m13-gem5-010 note
+## Shared-firmware note
 
 The dispatch fixture is retired: the case boots the shared firmware and
 derives every cause record from the hmon SRAM data slots — code at `0x00`

@@ -1,6 +1,6 @@
 /*
  * tiny_hmon.lds — Kaiwu-Tiny cfx_power + hmon execution case
- * (m13-gem5-001; m19-gem5-003 migrates it to the 8 KiB Tiny geometry).
+ * (8 KiB Tiny geometry).
  *
  * One PT_LOAD, all of it inside the Tiny application image window
  * (sdd/spec/Kaiwu/, M19 geometry):

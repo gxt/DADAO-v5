@@ -1,6 +1,6 @@
 @@ tiny_hmon.S — Kaiwu-Tiny cfx_power + cfx3 hmon execution case
-@@ (m13-gem5-001; m13-gem5-005 moves it onto the two-piece load contract;
-@@  m13-gem5-010 records the shared minimal handler's SRAM slots.)
+@@ (two-piece load contract; the shared minimal handler's SRAM slots are
+@@  recorded in tiny_hmon_layout.inc.)
 @@
 @@ Load contract (sdd/spec/Kaiwu): the host loader installs exactly two
 @@ artefacts — the fixed 8 KiB BootROM firmware (shared power stub + the shared
@@ -17,7 +17,7 @@
 @@       cfx_hmon, 0x30001`
 @@     * jumps to the fixed application entry after the hmon escape
 @@
-@@   hmon SRAM (0x0fff_0000_0000, cfx3) — shared minimal handler (m13-integ-007):
+@@   hmon SRAM (0x0fff_0000_0000, cfx3) — shared minimal handler:
 @@     * saves excp_cause_id / excp_cause_ip / excp_cause_info to the data-page
 @@       slots +0x00 / +0x08 / +0x10 (page base 0xC00), restores rd63/rb63, and
 @@       escapes to the framework return address read from slot +0x18; no magic
@@ -136,7 +136,7 @@ main:
 
 	@@ cg15 rc2 `cfx_hmon_async_intr_mask` is RW (DADAO-12/;
 	@@the mask moved to rc2; rc3 is reserved (any access =>
-	@@ CFXREG, m20-spec-010).
+	@@ CFXREG).
 	set.rd rd11, 0x0000000000000F0F
 	cfx2rc	cfx_hmon, cg15, rc2, rd11
 	cfx2rd	cfx_hmon, cg15, rc2, rd10

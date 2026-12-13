@@ -1,7 +1,7 @@
 # 仿真器层（sim/）
 
 QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目录
-（`m23-sim-001`，用户 2026-12-12 裁定）。**chipyard 与 `tests/ee-*`
+（用户裁定）。**chipyard 与 `tests/ee-*`
 执行环境不迁**：chipyard 仍是 `hdl/chipyard/`，执行环境仍在
 `tests/ee-*`。
 

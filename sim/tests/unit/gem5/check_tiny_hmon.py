@@ -8,7 +8,7 @@ against the independent oracle in `sim/tests/unit/gem5/tiny_hmon/expected.yaml`
 (spec-derived cause ids, ELF-symbol IPs, and profile-derived cg6 offsets).
 
 The BootROM is the *shared* firmware (power stub + the minimal save-and-jump
-hmon handler of m13-integ-007); the gem5 case carries no dispatch handler of
+hmon handler); the gem5 case carries no dispatch handler of
 its own.  Cause records are the four hmon SRAM data slots the application
 reads at its landing address (page base 0xC00, page offsets
 +0x00/+0x08/+0x10/+0x18) -- except the CFXESC
@@ -41,7 +41,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[4]
 CASE_DIR = ROOT / "sim" / "tests" / "unit" / "gem5" / "tiny_hmon"
 SHARED_ASM = ROOT / "tests" / "shared" / "asm"
-TINY_FW = ROOT / "firmware" / "tiny"   # m23-firmware-001
+TINY_FW = ROOT / "firmware" / "tiny"
 BUILDER = ROOT / "firmware" / "build" / "build_tiny_bootrom.py"
 DEFAULT_GEM5 = ROOT / ".work" / "source" / "gem5" / "build" / "DADAO" / "gem5.opt"
 DEFAULT_CONFIG = ROOT / ".work" / "source" / "gem5" / "configs" / "dadao" / "fs.py"

@@ -81,7 +81,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-userland \
         check-picolibc-tests check-picolibc-tests-full \
-        check-modules check-full check-components check-knowledge-refs check-comment-refs \
+        check-modules check-full check-components check-knowledge-refs check-comment-refs check-task-number-refs \
         check-inst-asm check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
@@ -207,7 +207,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
                       clean-tests test-repro \
                       check-picolibc-tests check-picolibc-tests-full \
-                      check-manifests-guard \
+                      check-manifests-guard check-task-number-refs \
                       check check-modules check-full
 
 # $(call gate-locked,<target>): 在锁下重入 make 跑 `_locked-<target>`。
@@ -329,6 +329,7 @@ help:
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
 	@echo "  make check-knowledge-refs  Dangling .work/** reference gate (L1; INFRA-058t)"
 	@echo "  make check-comment-refs  Report numeric section refs (§N) in code/tests/tools/docs (report-only; --check for phase B; m20-infra-022)"
+	@echo "  make check-task-number-refs  Task ids outside .tao/** and changelog.md (L1; AGENTS 'comments and provenance')"
 	@echo "  make check-run-artifacts  Run-directory three-piece set + .work/log new-name gate (L1; INFRA-093t)"
 	@echo "  make check-test-reports  docs/TestReports/ naming/layout + no runtime paths + snapshot marker + header four items gate (L1; m13-testcases-004)"
 	@echo "  make check-test-artifacts  Test programs/artifacts land under .dadao/tests (picolibc/ansibench/linux-suite defaults + scope registration; L1; m20-infra-049)"
@@ -1308,7 +1309,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
 	@$(PYTHON) tools/infra/check_issues.py
 	@$(PYTHON) -m compileall -q tools
 	@echo "repository checks (L1): PASS"
@@ -1575,6 +1576,13 @@ check-knowledge-refs:
 # 规则见 sdd/process/Process-09 第 1 节。
 check-comment-refs:
 	@$(PYTHON) tools/infra/check_comment_refs.py
+
+# 任务号门控 (**L1 成员**): 代码/工具/测试/文档正文不得引用任务号（审计链只在
+# `.tao/**` 与组件 `changelog.md`；`AGENTS.md`「注释与出处」）。报告按扫描根给
+# 文件数/次数与样例命中，`--check` 命中即 rc=1；`--self-test` 现代/旧式两种形态
+# 与各根分别注入、各自可达 FAIL。规则见 `AGENTS.md`「注释与出处」。
+_locked-check-task-number-refs:
+	@$(PYTHON) tools/infra/check_task_number_refs.py --check
 
 # 目录清单门控 (m15-infra-005, **L1 成员**): 按必需清单注册表
 # 根 `.manifests.toml` 的 `[gate].dir_guard_roots` 逐个校验——目录的**直接子文件**（清单自身不计）== `files`
