@@ -30,7 +30,7 @@ val ntag  = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(0.U(32.W))))))
 
 ## 验收
 
-- probe 前后：`nbusy/ntag` 相关锥的 delay/级数/扇出；若本就不在 top-100，记录数据并**不改**（避免无收益 RTL churn）。
+- probe 前后：`nbusy/ntag` 相关锥的 delay/级数/扇出。**结构整改必做**（用户 2026-12-13：按 bank 拆分写口不因“当前时序满足”而跳过）；probe 只用于选型与效果验证，不作为跳过条件。
 - 功能：275/275 + trace 40/40；RAW/WAW 专项（背靠背 `set.zw`/`or.w`、`mul` 后读、`rrrr` 双目的、条件写为假、重定向后读）。
 - 周期：同镜像 A/B 逐镜像相等；S12–S18 不变。
 - 100 MHz P&R（若改了），g1–g8 + 新 probe 键；族换源统计。
