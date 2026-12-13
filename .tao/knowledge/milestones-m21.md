@@ -25,12 +25,12 @@
 | m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（等 canonical ≥ +0.5 ns） |
 | m21-chipyard-045 | 8–12 h | `d1Ctrl→id2ex_srcA` 锥（ID2 后半 10.5–12.0 ns） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
-| m21-chipyard-042 | 6–10 h | `WuqingRas.entries` 写口分层（63×48 动态索引） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-chipyard-042 | 2026-12-14 01:05 | 6–10 h | `WuqingRas.entries` 写口分层（结构整改必做） |
 
 ## 已验证
 
