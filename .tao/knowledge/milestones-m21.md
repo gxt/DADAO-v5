@@ -30,7 +30,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-testcases-016 | 2026-12-13 16:23 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
+| m21-testcases-016 | 2026-12-13 18:52 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
 | m21-chipyard-047 | 2026-12-13 16:20 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；canonical −0.405 基线） |
 
 ## 已验证
