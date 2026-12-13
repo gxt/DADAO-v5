@@ -6,7 +6,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
 
 ## 上游在哪
 
-- **本目录不是上游源码树**（`ADR-0071 D2`：不建 `components/buildroot`）。上游只存在于
+- **本目录不是上游源码树**（`ADR-0071 D2`：不建 `hdl/buildroot`）。上游只存在于
   运行期的 `.cache/buildroot.git`（裸镜像）与 `.work/source/buildroot`（一次性工作树），
   由 `make fetch` / `python3 tools/infra/fetch.py` 建立（`shallow = true`，`--depth 1`
   取 tag `2025.02.20`）。
@@ -18,14 +18,14 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
 
 ## 补丁树（与 components 同规）
 
-`patches/` + `series` 沿用 `components/<c>/` 的**同一套**管理机制，只是落点在 `userland/`：
+`patches/` + `series` 沿用 `hdl/<c>/` 的**同一套**管理机制，只是落点在 `userland/`：
 
 - 形态：`patches/<上游相对路径>.patch`（一文件一补丁、纯镜像），清单 `series`
   一行一个、按路径字典序；manifest 的 `patch_dir` / `patch_series` 指向本目录。
 - 规范正文：`docs/Process-01-组件补丁组织与构建编排.md`；导出用
   `tools/infra/make_patch.py buildroot`（从私有源树生成，**禁手改 `.patch`**），
   应用用 `apply_series.py`，校验用 `check_patch_tree.py`（三者不区分
-  `components/` 与 `userland/`，路径全取自 manifest）。
+  `hdl/` 与 `userland/`，路径全取自 manifest）。
 - **当前补丁**（`series` 18 条）：
   - `Config.in.patch`：放宽 `BR2_REPRODUCIBLE` 的 `BR2_TOOLCHAIN_GCC_AT_LEAST_4_4`
     依赖为 `... || BR2_TOOLCHAIN_EXTERNAL`。本仓是外部 clang 工具链，Buildroot

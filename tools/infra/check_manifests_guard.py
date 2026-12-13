@@ -10,7 +10,7 @@
 
     schema = 2
     [gate]
-    dir_guard_roots   = ["spec", ".tao", "components"]
+    dir_guard_roots   = ["spec", ".tao", "hdl"]
     repo_root_allow   = [{ name = ".work", reason = "..." }]
 
 门控**按注册表逐个校验**（不是「扫到什么管什么」）——删某份清单不再等于关闭对该目录的

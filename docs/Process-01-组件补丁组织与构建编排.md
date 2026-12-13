@@ -10,7 +10,7 @@
 ## 1. 范围与术语
 
 - **组件（component）**：由 `一级 .manifests.toml 的 [[component]] 段` 锁定、并在 `.work/source/<name>` 建立工作树的上游仓库（当前为 `llvm-project`、`qemu`）。
-- **补丁集（patch set）**：`components/<name>/patches/`（**工具链层**（LLVM/musl/picolibc）在 `toolchain/<name>/patches/`；**测试集套件**则在 `tests/tset/<suite>/patches/` 或工具链层的 `toolchain/tests/tset/<suite>/patches/`；**镜像层自有组件**（busybox、Buildroot）则在 `userland/<name>/patches/`，`ADR-0071` D2/D3）下的全部补丁，用于把上游工作树从其锁定 base commit 改造为 DADAO 定制状态。
+- **补丁集（patch set）**：`hdl/<name>/patches/`（**工具链层**（LLVM/musl/picolibc）在 `toolchain/<name>/patches/`；**测试集套件**则在 `tests/tset/<suite>/patches/` 或工具链层的 `toolchain/tests/tset/<suite>/patches/`；**镜像层自有组件**（busybox、Buildroot）则在 `userland/<name>/patches/`，`ADR-0071` D2/D3）下的全部补丁，用于把上游工作树从其锁定 base commit 改造为 DADAO 定制状态。
 - **树形补丁（tree-shaped patch）**：目录结构镜像上游源码树、文件名等于「上游相对路径 + `.patch`」的补丁文件。
 - **目标路径（target path）**：一份补丁所作用的上游相对路径。
 - **终态（final state）**：某路径在补丁集**全部应用后**的内容。
@@ -18,7 +18,7 @@
 ## 2. 目录形态
 
 ```
-<补丁集根>/          # 组件 = components/<name>/；工具链层 = toolchain/<name>/；测试集 = tests/tset/<suite>/ 或 toolchain/tests/tset/<suite>/；镜像层 = userland/<name>/
+<补丁集根>/          # 组件 = hdl/<name>/；工具链层 = toolchain/<name>/；测试集 = tests/tset/<suite>/ 或 toolchain/tests/tset/<suite>/；镜像层 = userland/<name>/
 ├── README.md      # 简明扼要，供人查阅（该组件是什么、补丁集概况）
 ├── changelog.md   # 每次改动，简洁（按任务一条，追加式；列表式 + 按里程碑分节）
 ├── series         # 补丁清单：一行一个，路径**相对 patches/**（如 target/dadao/translate.c.patch）
@@ -29,7 +29,7 @@
 - `patches/` 下的目录结构**必须**镜像上游源码树；补丁文件路径**必须**为 `<上游相对路径>.patch`。
 - **测试集补丁集**（补丁只改测试语料/胶水的套件，如 `embench`、`libc-test`）形态相同，位置随套件：`tests/tset/<suite>/{README.md,changelog.md,series,patches/}`（工具链层套件在 `toolchain/tests/tset/<suite>/`）；对应 manifest 的 `patch_dir`/`patch_series` 指向该目录。
 - `patches/` **必须**为**纯镜像**：其下**只**允许 `<上游相对路径>.patch` 文件；清单等元数据一律置于 `patches/` **之外**。
-- **必须**保留补丁集根下的 `series`（组件 `components/<name>/series`；工具链层 `toolchain/<name>/series`；镜像层 `userland/<name>/series`），其内容为补丁相对 `patches/` 的路径，一行一个，**顺序按路径字典序**。
+- **必须**保留补丁集根下的 `series`（组件 `hdl/<name>/series`；工具链层 `toolchain/<name>/series`；镜像层 `userland/<name>/series`），其内容为补丁相对 `patches/` 的路径，一行一个，**顺序按路径字典序**。
 - 上述两个路径**必须**在 `一级 .manifests.toml 的 [[component]] 段` 中显式声明：`patch_dir`（镜像树根）与 `patch_series`（清单文件）；脚本**不得**从其一推导其二。
 - **不得**设 `newfiles/`、`fixups/` 等多层目录；新增文件亦以补丁表达（见「新增文件」）。
 - **空补丁集首态**（2026-11-13 用户裁定）：组件**可以**先声明 `patch_dir`/`patch_series` 而 `series` 零条目——这是补丁集的首态（首个补丁尚未落地），**不是** `patchless`。合法条件三条**同时**成立，缺一即 FAIL：
@@ -85,7 +85,7 @@
      - **必须**使用**裸 `git diff`** 输出（非 mbox、无邮件头）。
      - **不得**使用 `git format-patch`（其不支持 pathspec，且会引入 mbox 头与编号）。
      - 因 E1 要求改动已 commit，新增文件已在 HEAD 中，`git diff <base>` 天然可见；**原 `git add -N`（intent-to-add）技巧作废，不再使用**。
-  3. 生成 `series`（`components/<name>/series`）：列出全部补丁相对 `patches/` 的路径，按**路径字典序**排序。
+  3. 生成 `series`（`hdl/<name>/series`）：列出全部补丁相对 `patches/` 的路径，按**路径字典序**排序。
   4. 由 `tools/infra/make_patch.py` 实现。
 
 ### 6.4 收敛为 1 个 commit（E4）
@@ -183,13 +183,13 @@
 ## 9. 应用后一致性
 
 - 补丁集全量应用后，工作树的**最终内容**必须与 DADAO 定制状态一致；校验方式为**逐组件比对 tree hash**（`git write-tree` 或等价）与参考值一致。
-- 参考值由 M1 补丁集重整时记录（见组件/工具链层/镜像层/测试集 changelog：`components/*/changelog.md` + `toolchain/*/changelog.md` + `userland/*/changelog.md` + `tests/tset/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`）。
+- 参考值由 M1 补丁集重整时记录（见组件/工具链层/镜像层/测试集 changelog：`hdl/*/changelog.md` + `toolchain/*/changelog.md` + `userland/*/changelog.md` + `tests/tset/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`）。
 - 断言 ⑥（「机器检查」）进一步验证：补丁集应用到 base 后各受影响文件的 blob 必须等于 `.work/source/<name>` 中对应文件的 blob（内容一致性，捕获 `@@` 头错误等手工编辑事故）。
 
 ## 10. 文档约定
 
-- `components/<name>/README.md`（工具链层则是 `toolchain/<name>/README.md`）：**简明扼要**，供人查阅；说明该组件是什么、补丁集概况（不写逐补丁开发史）。**测试集补丁集**的 README 随套件落在 `tests/tset/<suite>/README.md`（工具链层套件在 `toolchain/tests/tset/<suite>/README.md`），同一要求。
-- `components/<name>/changelog.md` + `tests/tset/<suite>/changelog.md`（**测试集补丁台账在 tset 目录**）：记录**每次改动**，简洁；**按任务一条**，追加式。**体例 = 列表式（不用表格）+ 按里程碑分节**：每条 = `- **<日期> <任务号或 —>**` + **摘要另起缩进行** `  - 摘要：<正文，逐字保留>`（原表其余列各占一条缩进行）；节 = `## M<k>`（节序 M1→M2→…，**节内按日期升序**；**新里程碑到来时在文末开新节**，不留空节）。形态由 L1 门控 `check-component-changelog`（`tools/infra/check_component_changelog.py`）机械校验（扫描面 = `components/*/changelog.md` + `toolchain/*/changelog.md` + `userland/*/changelog.md` + `tests/tset/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`）。**入本文件判据 = 「模块 = `<name>` 的任务」∪「落地提交改过 `components/<name>/**` 的任务（本组件本体/生成物；台账本文件除外，不限模块字段；工具链层组件读作 `toolchain/<name>/**`）」**——两类任务收尾均须在「同一变更」内追加一条（即与改动同批提交，不留断档；早期任务书无 `**模块**` 字段者按该任务「变更主体是否本模块」判；**仅顺带改 `tests/**`/`docs/**`/其它模块的 `tools/**` 等、未动本组件目录者不入本文件**，属各自模块台账）。
+- `hdl/<name>/README.md`（工具链层则是 `toolchain/<name>/README.md`）：**简明扼要**，供人查阅；说明该组件是什么、补丁集概况（不写逐补丁开发史）。**测试集补丁集**的 README 随套件落在 `tests/tset/<suite>/README.md`（工具链层套件在 `toolchain/tests/tset/<suite>/README.md`），同一要求。
+- `hdl/<name>/changelog.md` + `tests/tset/<suite>/changelog.md`（**测试集补丁台账在 tset 目录**）：记录**每次改动**，简洁；**按任务一条**，追加式。**体例 = 列表式（不用表格）+ 按里程碑分节**：每条 = `- **<日期> <任务号或 —>**` + **摘要另起缩进行** `  - 摘要：<正文，逐字保留>`（原表其余列各占一条缩进行）；节 = `## M<k>`（节序 M1→M2→…，**节内按日期升序**；**新里程碑到来时在文末开新节**，不留空节）。形态由 L1 门控 `check-component-changelog`（`tools/infra/check_component_changelog.py`）机械校验（扫描面 = `hdl/*/changelog.md` + `toolchain/*/changelog.md` + `userland/*/changelog.md` + `tests/tset/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`）。**入本文件判据 = 「模块 = `<name>` 的任务」∪「落地提交改过 `hdl/<name>/**` 的任务（本组件本体/生成物；台账本文件除外，不限模块字段；工具链层组件读作 `toolchain/<name>/**`）」**——两类任务收尾均须在「同一变更」内追加一条（即与改动同批提交，不留断档；早期任务书无 `**模块**` 字段者按该任务「变更主体是否本模块」判；**仅顺带改 `tests/**`/`docs/**`/其它模块的 `tools/**` 等、未动本组件目录者不入本文件**，属各自模块台账）。
 - 补丁的开发脉络**不**在补丁集内叙述；必要时写入代码注释、组件 README/changelog 或仓库级文档。
 
 ## 11. 组件源文件规模约定
@@ -227,13 +227,13 @@
 ## 14. 子模块（submodule）的获取、镜像与补丁集
 
 - **适用范围**：带子模块的组件（当前仅 `chipyard`，共 55 个子模块）。子模块是**平台内部结构**；**只有为 DADAO 必须改动、且改动落在子模块自身源码里的文件**才以「子模块补丁集」登记（不批量纳入，只登记实际要改的），其余子模块既不打补丁也不登记补丁位。
-- **锁定**：`components/.manifests.toml 的 [submodules]` 逐条记录 `path` / `url` / `commit`，并用两个标记区分「要不要取」：
+- **锁定**：`hdl/.manifests.toml 的 [submodules]` 逐条记录 `path` / `url` / `commit`，并用两个标记区分「要不要取」：
   - `lite = true` = **chipyard 上游最小构建集**（上游 `scripts/init-submodules-no-riscv-tools.sh` 的默认集），语义不得被本仓库的额外需求改写；
   - `dadao_extra = true` = **本仓库在上游最小集之外额外需要**的子模块（当前仅 `toolchains/riscv-tools/riscv-isa-sim`：conda `riscv-tools` 不含 fesvr，需其源码编 `libfesvr.a`）。
   两者在镜像与离线分发上**同等对待**，取用条件恒为 **`lite or dadao_extra`**；两者皆为 false 的条目只登记、不初始化。
 - **为什么必须单列一类补丁集**：组件自己的补丁集只能改**组件工作树里的文件**；组件索引对该子模块路径只有一个 **gitlink**（`160000`），`git apply --cached` 会报 `does not exist in index`，打完 `git status` 也必然非空。因此子模块的改动必须在**子模块仓库**里成集、成 commit，组件只记录结果。
 - **声明**：`一级 .manifests.toml 的 [[component]] 段` 的组件条目用 `[[component.submodule_patch]]` 逐条声明，三个键都**必须**给出、互不推导：`path`（子模块相对路径）、`patch_dir`（镜像树根）、`patch_series`（清单文件）。该子模块补丁集的 **base commit 不在这里重复**，恒为同一 `path` 在组件 `[submodules]` 中的 `commit`（两处不可能漂移）。
-- **目录形态**：`components/<component>/submodules/<子模块 path>/{series,patches/}`，`patches/` 同样是**纯镜像**（`<子模块内相对路径>.patch`）；「目录形态」至「新增文件」的全部规则（一文件一补丁、目标路径唯一、新增文件以其终态表达、清单按字典序）对子模块补丁集**同样适用**。台账（README/changelog）随**组件**的 `components/<component>/{README,changelog}.md`，不另建。
+- **目录形态**：`hdl/<component>/submodules/<子模块 path>/{series,patches/}`，`patches/` 同样是**纯镜像**（`<子模块内相对路径>.patch`）；「目录形态」至「新增文件」的全部规则（一文件一补丁、目标路径唯一、新增文件以其终态表达、清单按字典序）对子模块补丁集**同样适用**。台账（README/changelog）随**组件**的 `hdl/<component>/{README,changelog}.md`，不另建。
 - **应用（E5 同规则，各判各的 E1）**：`apply_series.py` 对每个声明的子模块补丁集，在 `<源树>/<path>` 内按「应用流程」应用并生成本地 commit（message `dadao: <component>/<path> patch series`），子模块自身满足 `clean + base+1`；随后**组件的**本地 commit 记录该子模块的新 HEAD 作为 gitlink 更新，使组件工作树同样 `clean + base+1`。顶层与子模块两类补丁集互不干扰（各自仓库、各自 base、各自 commit）。
 - **生成**：`make_patch.py` 同时导出顶层与子模块补丁集，`E1/E3` 对两者分别校验；组件顶层集**不得**把 gitlink 路径导出成补丁（那不是文件改动，其内容就是子模块补丁集本身），实现里按声明路径显式跳过。
 - **门控**：`check_patch_tree.py` 对**每个**补丁集（顶层 + 每个子模块）跑断言 ①–⑨，在**子模块仓库**里跑（那里是普通 tree，断言④才有意义）；另加断言⑩：组件 HEAD 记录的 gitlink **必须**等于子模块 HEAD。`check_index_blobs.py` 的扫描面同样包含子模块补丁集的 `patch_dir`；`manifest_check.py` 校验声明三键齐备、目录/清单存在、`path` 在 `[submodules]` 里确有 pin。

@@ -71,7 +71,7 @@ def main() -> int:
     ap.add_argument("--base", default="master")
     args = ap.parse_args()
 
-    patch_root = Path("components") / args.component / "patches"
+    patch_root = Path("hdl") / args.component / "patches"
     files = [p for p in git("diff", "--name-only", args.base, "--", str(patch_root)).splitlines()
              if p.endswith(".patch")]
     pairs = noncomment = 0

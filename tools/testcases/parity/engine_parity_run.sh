@@ -237,7 +237,7 @@ EOF
   chk "H7 the cycle budget is named in the reason" 1 "$(grep -c 'max-cycles=2000 exhausted' "$INJ/maxcyc.log")"
   ( cd "$REPO" && python3 - <<'PY' > "$INJ/md5.log" 2>&1
 import sys
-sys.path.insert(0, "tools/testcases/lib")
+sys.path.insert(0, "hdl/tools/lib")
 import chipyard_engine as ce
 obs = ce.evaluate("work/probe/t.elf", "work/probe/md5case",
                   sim=ce.default_sim("."), timeout=60, sim_md5="0" * 32)

@@ -10,7 +10,7 @@
 - fp.idl 函数：DADAO 108 / UDB 60；移植 49（改名 13）/ 未移植 11 / DADAO 新增 59
 - 执行机：三侧补丁共 24+91+16=131 个文件；按家族抽 10 条（QEMU 6 / gem5 2 / RTL 2，去重 10 个文件）
 - 对照物：UDB 快照 `176fc36…`（`根 .manifests.toml 的 [[reference]]`）
-- 枚举命令：`cat idl/SimRISC-*.idl | grep -c '^# id: '`、`grep -c '^- id: ' contracts/opcodes.yaml`、`grep -cE '^(builtin )?function [A-Za-z_0-9]+\?? \{' idl/lib/fp.idl`（UDB 侧同式）、`find components/{qemu/patches/target/dadao,gem5/patches/src/arch/dadao,chipyard/patches/generators/dadao-wuming} -type f | wc -l`
+- 枚举命令：`cat idl/SimRISC-*.idl | grep -c '^# id: '`、`grep -c '^- id: ' contracts/opcodes.yaml`、`grep -cE '^(builtin )?function [A-Za-z_0-9]+\?? \{' idl/lib/fp.idl`（UDB 侧同式）、`find sim/{qemu/patches/target/dadao,gem5/patches/src/arch/dadao} hdl/chipyard/patches/generators/dadao-wuming -type f | wc -l`
 
 **1. operation 分类（合计 263：一致 100 / 偏离 68 / 特有 95）**
 - 全局口径：DADAO **大端**、无 NaN-boxing（ft 只写低 32 位）；UDB 小端、flw/fadd 等对高半 NaN-box。属内存/寄存器模型差异，按条只单列 `ld.t`，其余不重复计。

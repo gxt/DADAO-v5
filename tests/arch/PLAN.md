@@ -95,13 +95,13 @@ python3 tests/arch/run_arch.py \
 
 | 来源（现状） | 去向 | 说明 |
 |---|---|---|
-| `tools/chipyard/ptw/`（寄存器面载体 + checker） | `tests/arch/ptw/`（`ptw_regs.S` / `ptw_regs.lds` / `check_ptw_regs.py`） | cfx4 寄存器面 carrier + 判据（已完成） |
-| `tools/chipyard/ptw/`（两级步查载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_walk.S` / `ptw_walk.lds` / `gen_ptw_walk_tables.py` / `check_ptw_walk.py`） | 两级步查/A-D（已完成） |
-| `tools/chipyard/tlb/`（I/D TLB 载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_tlb.S` / `ptw_tlb.lds` / `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py`） | I/D TLB 同属 cfx4（已完成，与 ptw 同目录、不建 `data/`） |
-| `tools/chipyard/dcache/vastdcache.S`、`gen_vastdcache_tables.py`、`check_vastdcache.py` | `tests/arch/cache/dcache/` | cfx5 阵列面 |
-| `tools/chipyard/icache/vasticache.S`、`gen_vasticache_tables.py`、`check_vasticache.py` | `tests/arch/cache/icache/` | cfx5 阵列面 |
-| `tools/chipyard/excp/causeid.S`、`check_causeid.py` | `tests/arch/hmon/` | cfx3 异常帧全宽 |
-| `tools/chipyard/excp/prevcfx.S`、`check_prevcfx.py` | `tests/arch/power/` | cfx63→cfx3 移交 |
+| `hdl/tools/chipyard/ptw/`（寄存器面载体 + checker） | `tests/arch/ptw/`（`ptw_regs.S` / `ptw_regs.lds` / `check_ptw_regs.py`） | cfx4 寄存器面 carrier + 判据（已完成） |
+| `hdl/tools/chipyard/ptw/`（两级步查载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_walk.S` / `ptw_walk.lds` / `gen_ptw_walk_tables.py` / `check_ptw_walk.py`） | 两级步查/A-D（已完成） |
+| `hdl/tools/chipyard/tlb/`（I/D TLB 载体 + 生成器 + checker） | `tests/arch/ptw/`（`ptw_tlb.S` / `ptw_tlb.lds` / `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py`） | I/D TLB 同属 cfx4（已完成，与 ptw 同目录、不建 `data/`） |
+| `hdl/tools/chipyard/dcache/vastdcache.S`、`gen_vastdcache_tables.py`、`check_vastdcache.py` | `tests/arch/cache/dcache/` | cfx5 阵列面 |
+| `hdl/tools/chipyard/icache/vasticache.S`、`gen_vasticache_tables.py`、`check_vasticache.py` | `tests/arch/cache/icache/` | cfx5 阵列面 |
+| `hdl/tools/chipyard/excp/causeid.S`、`check_causeid.py` | `tests/arch/hmon/` | cfx3 异常帧全宽 |
+| `hdl/tools/chipyard/excp/prevcfx.S`、`check_prevcfx.py` | `tests/arch/power/` | cfx63→cfx3 移交 |
 | `tools/testcases/arch/min_rom_probe_tlb.py` | `tests/arch/ptw/ptw_carrier_tlb.py` + `check_tlb.py` | 15 条 `arch-ptw-*` driver（已完成迁移） |
 | `tools/testcases/arch/min_rom_probe_integ039t.py`、`integ040t.py` | `tests/arch/ptw/` | 页表/TLB 场景 |
 | `tools/testcases/arch/min_rom_probe_integ042t.py`、`integ047t.py` | `tests/arch/pmem/` | SRAM/DMA |
@@ -116,8 +116,8 @@ python3 tests/arch/run_arch.py \
 | `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `sim/tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
 | 原 Tiny hmon driver | `sim/tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
-- **不迁**：`tools/testcases/lib/{chipyard_engine,build_test_binary}.py`
-  被 ≥2 scope 复用，留 `tools/testcases/lib/`。
+- **不迁**：`tools/testcases/lib/build_test_binary.py` 被 ≥2 scope 复用，留
+  `tools/testcases/lib/`；平台引擎 `chipyard_engine.py` 随平台迁 `hdl/tools/lib/`。
 - 引擎适配层 `gem5_se_engine.py` 的消费者只属 gem5 引擎侧（含 `sim/tools/gem5/`），
   已迁 `sim/tools/gem5/`。
 - `firmware/build/build_step5_bootrom.py`（原 `tools/testcases/arch/`）、
@@ -303,7 +303,7 @@ python3 tests/arch/run_arch.py \
 
 1. **批次 1（本任务）**：盘点矩阵 + 本方案 + Process-09 正文。
 2. **签名接口**：`tests/shared/signature.py` + `signature.inc`；arch 薄壳。
-3. **cfx4/cfx5 载体**：迁 `tools/chipyard/{ptw,tlb,dcache,icache}` 与 `min_rom_probe_tlb.py`；
+3. **cfx4/cfx5 载体**：迁 `hdl/tools/chipyard/{ptw,tlb,dcache,icache}` 与 `min_rom_probe_tlb.py`；
    建 `tests/arch/run_arch.py`（先只支持 `--cfx 4/5`）。
 4. **共享 cfx**：umon/smon/hmon/power（现有 QEMU 探针迁移），再 hart/pmem/time。
 5. **索引与门控**：改 `tests/arch.yaml` 字段、`check-tests-index`、`case-ledger`；
@@ -355,6 +355,6 @@ python3 tests/arch/run_arch.py \
   派生，代表集为空 ⇒ 显式 FAIL。
 - **RTL 前置**：共享 sim 的 TLROM 必须与 canonical `bootrom_vast.bin` 在有效
   窗口内一致（`bootrom_guard`，`ISS-429`）。固件/环境批改动后须回灌
-  `components/chipyard` 的 `bootrom.vast.hex.patch` 并重建共享 Vast sim
+  `hdl/chipyard` 的 `bootrom.vast.hex.patch` 并重建共享 Vast sim
   （流程见）；未重建时按需目标会 fail-closed，可用私有树按
   当前 canonical hex 重建的 sim 作证据（`CHIPYARD_SIM=` 覆盖）。

@@ -54,7 +54,7 @@ canonical 固件按配置名派生（`ConfigDefaultBootrom`）：
   rom_window(sv, size) -> (int, int)     有效窗口 [start, end)（字节偏移）
 
 调用方（有意）：`tests/ee-tiny/run_inst_tiny.py`（跑批入口）与
-`tools/testcases/lib/chipyard_engine.evaluate()`（各 tset/picolibc 驱动的
+`hdl/tools/lib/chipyard_engine.evaluate()`（各 tset/picolibc 驱动的
 共用入口）。**只做观察**的 `chipyard_engine.run()` 不自动调用本模块——它
 把原始观测交回调用方，需要守卫的调用方显式调 `verify()`。
 """

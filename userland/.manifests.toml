@@ -48,7 +48,7 @@ shallow_ref = "1_38_0"
 #                         so it is compiled only for x86 targets.
 # Patch tree location (ADR-0071 D3): busybox is part of the
 # image assembly layer, so its patch tree + config live under `userland/` and
-# NOT under `components/`.  The management rules are unchanged (same
+# NOT under `hdl/`.  The management rules are unchanged (same
 # apply_series / make_patch / check_patch_tree; only the manifest paths move).
 patch_dir = "userland/busybox/patches"
 patch_series = "userland/busybox/series"
@@ -60,8 +60,8 @@ url = "https://git.busybox.net/busybox"
 
 
 # Buildroot -- the rootfs *assembly* system for M23 (ADR-0071 D1/D2).  It is
-# deliberately NOT a `components/` tree: Buildroot is a one-shot image builder,
-# not a library/tool we link, so no `components/buildroot` source directory
+# deliberately NOT a `hdl/` tree: Buildroot is a one-shot image builder,
+# not a library/tool we link, so no `hdl/buildroot` source directory
 # exists.  The upstream tree lives only in `.cache/buildroot.git` (bare mirror)
 # and `.work/source/buildroot` (disposable worktree); what we do own is its
 # **patch tree**, which uses the very same apply_series / make_patch /

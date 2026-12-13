@@ -5,7 +5,7 @@ See ``docs/Process-01-组件补丁组织与构建编排.md`` (v5 spec, effective
 
 * one patch per upstream file -- ``patches/<upstream-relative-path>.patch``
 * patch bodies are **raw** ``git diff`` output (no mbox headers, no numbering)
-* ``components/<name>/series`` lists every patch path (relative to ``patches/``),
+* ``hdl/<name>/series`` lists every patch path (relative to ``patches/``),
   sorted lexicographically; it lives **outside** ``patches/`` so that the
   wholesale wipe below cannot destroy it, and so ``patches/`` stays a pure
   mirror of the upstream tree

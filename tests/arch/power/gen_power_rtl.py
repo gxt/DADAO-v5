@@ -3,7 +3,7 @@
 `WumingVastConfig`）的 `.S` 探针。
 
 **单一真源**：探针表、寄存器编码、期望值都在 `power_vast.py`（QEMU/gem5 同一
-份，含 `tools/chipyard/excp/prevcfx.S` 的检查点思路）；本生成器只把同一张表落成
+份，含 `hdl/tools/chipyard/excp/prevcfx.S` 的检查点思路）；本生成器只把同一张表落成
 RTL 可装配的汇编文本，**不新增第二条判据**。
 
 RTL 与 QEMU/gem5 的差异只有「故障观察通道」与「运行模式」：
@@ -11,7 +11,7 @@ RTL 与 QEMU/gem5 的差异只有「故障观察通道」与「运行模式」�
   * 故障：QEMU/gem5 用载体自装的 `cfx_hmon.hypv` 处理程序；RTL 用测试链固件的
     hmon（cause 在 hmon 数据页 `+0x00`、回落点 `+0x18`；常量 = `machine-tiny.inc`
     的 `HMON_DATA_BASE`/`HMON_FRAME_*`，与 `tests/arch/umon/cfx02_regs.S` /
-    `tools/chipyard/excp/prevcfx.S` 同一约定）；
+    `hdl/tools/chipyard/excp/prevcfx.S` 同一约定）；
   * 运行模式：RTL 的 BootROM 把测试体交付为 `cfx_power`（cfx63）/hypv，没有
     U/S 进入链 ⇒ `arch-power-001` 只跑一次（相当于 hmon 那个镜像）。
 

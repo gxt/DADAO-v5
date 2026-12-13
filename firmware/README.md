@@ -33,5 +33,5 @@ make build-bootrom   # 生成 Tiny / Vast / Vast-FPGA 镜像与 .hex，跑 --che
 - `.S`/`.lds` 是规范伪指令写成的固件源码；改动后必须重建并重出 chipyard
   `bootrom*.hex` 资源，不能只改入库 hex（`--check-hex` 会独立比对）。
 - 内嵌镜像与 canonical 固件的一致性判据由 `lib/bootrom_guard.py` 提供；
-  `tests/arch/common/platform.py`、`tools/testcases/lib/chipyard_engine.py`、
+  `tests/arch/common/platform.py`、`hdl/tools/lib/chipyard_engine.py`、
   `tests/ee-tiny/run_inst_tiny.py` 在跑批前调用 `verify()`。

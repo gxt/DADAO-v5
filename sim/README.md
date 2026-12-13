@@ -2,7 +2,7 @@
 
 QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目录
 （`m23-sim-001`，用户 2026-12-12 裁定）。**chipyard 与 `tests/ee-*`
-执行环境不迁**：chipyard 仍是 `components/chipyard/`，执行环境仍在
+执行环境不迁**：chipyard 仍是 `hdl/chipyard/`，执行环境仍在
 `tests/ee-*`。
 
 ## 归属
@@ -38,7 +38,7 @@ make check-patch-tree    # 补丁树门控
 
 `一级 .manifests.toml 的 [[component]] 段` 的 `qemu` / `gem5` 组件条目仍以组件名
 （`qemu` / `gem5`）标识，`patch_dir` / `patch_series` 指向 `sim/<组件>/`；
-`components/.manifests.toml` 的子目录清单不再包含 `qemu` / `gem5`。
+`hdl/.manifests.toml` 的子目录清单不再包含 `qemu` / `gem5`。
 `make fetch` / `make apply-series` / `private_source.sh` 均从 manifest 读取
 补丁位置，因此本目录只承载补丁与脚本，不改变上游基线或应用顺序。
 

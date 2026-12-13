@@ -478,7 +478,7 @@ def sync_component(component: dict, source_root: Path, mirror_root: Path) -> Pat
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="mirror the pinned components/submodules into .cache/ and "
+        description="mirror the pinned component submodules into .cache/ and "
                     "build their .work/source worktrees (offline after the first run)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

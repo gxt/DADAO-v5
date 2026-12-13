@@ -476,6 +476,7 @@ def sim_preflight(sim: Path, work: Path, cases=None) -> int:
     This catches a broken slot body/assembly before touching hardware.
     """
     sys.path.insert(0, str(REPO / "tools" / "testcases" / "lib"))
+    sys.path.insert(0, str(REPO / "hdl" / "tools" / "lib"))
     import chipyard_engine
     selected = [c for c in (cases or ALL_CASES)
                 if CASE_INDEX[c][1] == "signature"]
@@ -1002,7 +1003,7 @@ def main(argv=None) -> int:
     ap.add_argument("--bit", default=str(DEFAULT_BIT))
     ap.add_argument("--bit-name", default="top_genesys2_vast_50mhz.bit")
     ap.add_argument("--program-tcl",
-                    default=str(REPO / "fpga/genesys2/program.tcl"))
+                    default=str(REPO / "hdl/board-genesys2/program.tcl"))
     ap.add_argument("--vivado-lab", default=DEFAULT_VIVADO_LAB)
     ap.add_argument("--host", default=str(DEFAULT_HOST))
     ap.add_argument("--max-reburn", type=int, default=3)

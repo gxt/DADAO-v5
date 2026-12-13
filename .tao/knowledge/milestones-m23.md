@@ -5,7 +5,7 @@
 > **本页只维护 M23 任务台账**：历史任务见 `.tao/archive/`；当前讨论/规划见 `.tao/knowledge/discussing.md`。
 
 > **M23 定位（用户 2026-12-08 裁定）**：**userland（用户态软件包与镜像）**。
-> ① **组装层**：仓根 `userland/` 管「把一组组件组装成可启动镜像」——包选择、FHS 布局、init 形态、打包脚本、镜像配方与 manifest；只**引用** `components/<c>` 产物，**不复制补丁**。
+> ① **组装层**：仓根 `userland/` 管「把一组组件组装成可启动镜像」——包选择、FHS 布局、init 形态、打包脚本、镜像配方与 manifest；只**引用** `hdl/<c>` 产物，**不复制补丁**。
 > ② **两个产物**：**minifs**（ramfs/initramfs，常驻内存，验「核与 ISA 对不对」；Tiny/Vast 均可用）与 **rootfs**（块设备镜像，验「真实程序能不能跑」；仅 Vast）。
 > ③ **构建方式**：rootfs 用 **Buildroot**（external toolchain = 本仓 clang + musl sysroot；新增 DADAO 大端 arch）；minifs 沿用现有确定性脚本。
 > ④ **rootfs 形态**：**只读 erofs + tmpfs overlay**（掉电安全、无需 fsck；`/tmp`、`/var` 在 overlay 上）。
@@ -48,12 +48,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-hdl-001 | 2026-12-13 09:49 | 4–8 h | components→hdl，迁 chipyard 测试/脚本；fpga→board-genesys2/fesvr |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-hdl-001 | 2026-12-13 10:50 | components→hdl；chipyard 工具；fpga→board-genesys2/fesvr |
 | m23-sim-002 | 2026-12-13 09:03 | gem5 SE 引擎适配迁入 sim/（reviewer Accepted） |
 | m23-sim-001 | 2026-12-12 10:19 | 建立 sim/ 并迁移 QEMU/gem5（245 rename） |
 | m23-toolchain-001 | 2026-12-11 22:45 | 建立 toolchain/ 并迁移 LLVM/musl/picolibc（875 项） |

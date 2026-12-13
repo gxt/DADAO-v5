@@ -125,7 +125,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
   跑内核相关套件前要么等写者结束，要么用 `DADAO_LINUX_SOURCE` /
   `DADAO_LINUX_BUILD` 指向自己重放的锁定树（两者会把 suite 根一起搬走）。
   本轮用**本 worktree 的私人重放**：`.work/source/{linux,qemu,musl}` 从锁定
-  commit 重建并按当前 `components/{linux,qemu,musl}/series` 打补丁（105 / 69 /
+  commit 重建并按当前 `hdl/{linux,qemu,musl}/series` 打补丁（105 / 69 /
   26 条），`.work/build/{linux,qemu}` 与共享安装根完全分离；
   `check-patch-tree` 三个组件段均 0 problem。
 - **QEMU 与内核必须是同一套 cause 模型**。私人构建的 `qemu-system-dadao`

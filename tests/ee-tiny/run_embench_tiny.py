@@ -7,7 +7,7 @@ the frozen M6 runtime (crt0 + freestanding mem/str runtime + Embench board
 shim) and runs it under **QEMU** (default) or the **chipyard Tiny Verilator
 harness** (``--engine chipyard``), judging the **guest
 process exit code**.  The build pipeline is identical for both engines; only
-the "run an already-built ELF" step differs (``tools/testcases/lib/
+the "run an already-built ELF" step differs (``hdl/tools/lib/
 chipyard_engine.py``).
 
 Value channel (Embench convention, see ``support/main.c``): ``main`` returns
@@ -98,6 +98,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "hdl", "tools", "lib"))
 import case_ids # noqa: E402 (canonical embench case id)
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402

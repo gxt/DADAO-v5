@@ -27,7 +27,7 @@
 @@ `check_ptw_regs.py` **现场从合约解析位号**后逐条比对（本文件不含任何子原因常量，
 @@ 也不假设大类位号——`AGENTS.md`「Independent oracle」）。
 @@
-@@ 载体约定（与 `tools/chipyard/excp/causeid.S` 同源）：故障用例把回落点写进固件
+@@ 载体约定（与 `hdl/tools/chipyard/excp/causeid.S` 同源）：故障用例把回落点写进固件
 @@ hmon 的返回槽（hmon 数据页 `+0x18`，`aip.si` 现场取），落点读固件槽 `+0x00`
 @@ （cause_id）与 `+0x10`（cause_info）；页内槽见 `machine-tiny.inc` 的 `HMON_FRAME_*`。每个故障用例的
 @@ `aip → add.si(+16) → st.o(返回槽) → 故障访问 → 回落点` 恒为 16 B（取指用例为

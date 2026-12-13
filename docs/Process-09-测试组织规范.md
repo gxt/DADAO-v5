@@ -24,7 +24,7 @@
 - **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`toolchain/tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
 - 判据：**上游/组件自己的测试套件 → `unit/<组件>`**；**跑在成品系统上的外部套件 → `tset`**。
 - 本册只定**组织与门控**；运行目录/日志细节仍按 `Process-08`。
-- **注释引用**：`components/`、`tests/`、`tools/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
+- **注释引用**：`hdl/`、`tests/`、`tools/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
 - **arch 的 cfx 范围与机型**（2026-11-22）：只测 Kaiwu-Vast 的 cfx0/2/3/4/5/15/32/34/63；UART / J / 多核不在本 scope，具体落点见 `tests/arch/PLAN.md`。
 
 ---
@@ -286,9 +286,9 @@ tools/testcases/
   1. **链接/布局**：`tests/ee-tiny/tests_freestanding_tiny.lds`、`tests/ee-user/dyn_user.lds`、`tests/ee-vast/kernel_vast.lds`（基址、段、对齐）；
   2. **启动/运行时**：`crt0`（`tests/ee-user/crt0_user.s`）、Tiny 的固定固件 **64 KiB `bootrom/tiny/bootrom_tiny.bin`**（旧 trampoline 已于 M13 退役）、`embench_runtime.c`/`embench_user_boardsupport.c`、`tests/ee-tiny/crt0_tiny_picolibc.S`；
   3. **接口桩**：syscall/semihosting stub、`SYS_EXIT`/console 适配、公共宏/头（`embench_include/`）。
-  - **不是 patch**：patch 只用于**改上游组件源码**（`components/<name>/patches/**`，如 picolibc `semihost-dadao.S`、embench `boardsupport.c`、musl `arch/dadao`）；测试胶水**不改上游**，是我们自己的文件。
+  - **不是 patch**：patch 只用于**改上游组件源码**（`hdl/<name>/patches/**`，如 picolibc `semihost-dadao.S`、embench `boardsupport.c`、musl `arch/dadao`）；测试胶水**不改上游**，是我们自己的文件。
   - **不只是链接脚本**：链接脚本只是第 1 类。
-  - **落点**：**共享**（被 ≥2 scope/套件/执行环境复用，或基础 harness）→ `tests/shared/`；**执行环境独有** → `tests/ee-<env>/`（`contracts/exec-envs.yaml`）；**套件独有** → `tests/tset/<suite>/`；扩展独有 → `tests/inst/<ext>/`；cfx 独有 → `tests/arch/<cfx>/`；Python harness → `tools/testcases/lib`；**必须改上游源码** → `components/<name>/patches/`。
+  - **落点**：**共享**（被 ≥2 scope/套件/执行环境复用，或基础 harness）→ `tests/shared/`；**执行环境独有** → `tests/ee-<env>/`（`contracts/exec-envs.yaml`）；**套件独有** → `tests/tset/<suite>/`；扩展独有 → `tests/inst/<ext>/`；cfx 独有 → `tests/arch/<cfx>/`；Python harness → `tools/testcases/lib`；**必须改上游源码** → `hdl/<name>/patches/`。
 
 ---
 

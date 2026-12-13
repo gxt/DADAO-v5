@@ -24,7 +24,7 @@
 @@
 @@ 约束：
 @@   * 调用点不得持有 `rd28`/`rd29`/`rb28`（放行块只用它们；这三只在
-@@     `tests/arch` 与 `tools/chipyard` 的全量探针里均未被占用）；
+@@     `tests/arch` 与 `hdl/tools/chipyard` 的全量探针里均未被占用）；
 @@   * `perm_mon` 必须与测试体同镜像、4 字节对齐（`cg3 rc15` 写丢低 2 位）；
 @@   * `PERM_OPEN_DELEG` 只用于实现 `cg3 rc12` 的 cfx（`umon/smon/hmon/hart/
 @@     pmem/time`）；`ptw/cache/power` 的 `cg3 rc12` 是 `CFXREG`；

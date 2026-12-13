@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve()
 REPO = HERE.parents[4]
 sys.path.insert(0, str(HERE.parent))
 for sub in (("tools", "infra"), ("tools", "testcases", "lib"),
-            ("tests", "shared")):
+            ("hdl", "tools", "lib"), ("tests", "shared")):
     sys.path.insert(0, str(REPO / Path(*sub)))
 
 import gen_probe as plan_mod          # noqa: E402

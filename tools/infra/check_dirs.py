@@ -41,6 +41,7 @@ CHILD_KEYS = ("host_toolchain_dir", "host_tools_dir", "target_sysroot_dir",
 # 从 tools/tests 迁入，扫描面跟着走，防静默漏扫）。
 SCAN_GLOBS = [
     "Makefile",
+    "hdl/**/*.py",
     "tools/**/*.py",
     "sim/**/*.py",
     "tests/**/*.py",

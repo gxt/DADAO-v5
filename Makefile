@@ -580,7 +580,7 @@ _locked-check-gem5-decode:
 # patch mirror.  Build-free and read-only, so it is part of L1 but not of
 # GATE_LOCKED_TARGETS.
 check-chipyard-decode:
-	@$(PYTHON) tools/chipyard/check_decode_bitmap.py
+	@$(PYTHON) hdl/tools/chipyard/check_decode_bitmap.py
 
 # check-tiny-hmon (m19-gem5-003): the Tiny cfx_power + cfx3 hmon unit case on
 # the gem5 FS profile.  It builds the 8 KiB BootROM and the SRAM-only app with
@@ -1567,7 +1567,7 @@ check-spec-refs:
 check-knowledge-refs:
 	@$(PYTHON) tools/infra/check_knowledge_refs.py
 
-# 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `components/**` / `tests/**` /
+# 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `hdl/**` / `tests/**` /
 # `tools/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
 # 统计与命中，退出 0。阶段 B 收尾用 `python3 tools/infra/check_comment_refs.py --check`
 # 按阈值返回 1。`spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
@@ -1659,7 +1659,7 @@ check-idl-full:
 check-contracts-dir:
 	@$(PYTHON) tools/infra/check_contracts_dir.py
 
-# 组件 changelog 形态门控 (INFRA-084t, L1 成员): `components/*/changelog.md` +
+# 组件 changelog 形态门控 (INFRA-084t, L1 成员): `hdl/*/changelog.md` +
 # `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
 # （工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
 # + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为

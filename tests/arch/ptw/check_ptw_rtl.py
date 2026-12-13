@@ -47,8 +47,8 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _ARCH = _HERE.parents[1]
 _REPO = _HERE.parents[3]
-for _sub in (("tools", "testcases", "lib"), ("tools", "infra"), ("tests", "shared"),
-             ("tests", "arch")):
+for _sub in (("tools", "testcases", "lib"), ("hdl", "tools", "lib"),
+             ("tools", "infra"), ("tests", "shared"), ("tests", "arch")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)

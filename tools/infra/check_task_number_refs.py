@@ -6,8 +6,8 @@ Rule (see `AGENTS.md`「注释与出处」):
   (``m<NN>-<module>-<NNN>`` or the legacy uppercase ``<MODULE>-<NNN>`` form).
 
 Scope:
-  ``toolchain/ sim/ kernel/ components/ userland/ firmware/ tools/ tests/
-  docs/ fpga/ contracts/ idl/ spec/``.
+  ``toolchain/ sim/ kernel/ hdl/ userland/ firmware/ tools/ tests/
+  docs/ contracts/ idl/ spec/``.
   Exempt: anything under ``.tao/`` (outside the roots anyway), any
   ``changelog.md``, ``.git`` / ``.work`` / ``.cache`` segments, and binary
   files (NUL byte in the first block).
@@ -46,13 +46,12 @@ SCAN_ROOTS = (
     "toolchain",
     "sim",
     "kernel",
-    "components",
+    "hdl",
     "userland",
     "firmware",
     "tools",
     "tests",
     "docs",
-    "fpga",
     "contracts",
     "idl",
     "spec",
@@ -267,7 +266,7 @@ def self_test() -> int:
         for name in SCAN_ROOTS:
             _write(root, f"{name}/clean.txt", clean)
         # Exempt branches: changelog, .work/.cache/.git segments, binary payload.
-        _write(root, "components/foo/changelog.md", f"fixed in {_sample_modern()}\n")
+        _write(root, "hdl/foo/changelog.md", f"fixed in {_sample_modern()}\n")
         _write(root, "tools/.cache/x.py", f"# {_sample_modern()}\n")
         _write(root, "tests/.work/y.txt", f"# {_sample_modern()}\n")
         _write(root, "docs/.git/z.md", f"# {_sample_modern()}\n")
@@ -305,11 +304,11 @@ def self_test() -> int:
         ok &= _expect(root, 2, "two-id line removed")
 
         print("self-test: write the same id into a changelog -> still 2 (exemption)")
-        _write(root, "components/foo/changelog.md", f"fixed in {_sample_modern()} and {_sample_legacy()}\n")
+        _write(root, "hdl/foo/changelog.md", f"fixed in {_sample_modern()} and {_sample_legacy()}\n")
         ok &= _expect(root, 2, "changelog exemption")
 
         print("self-test: inject into each remaining root -> one hit each")
-        roots_with_hits = ("spec", "contracts", "idl", "fpga", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
+        roots_with_hits = ("spec", "contracts", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
         base_total = 2
         for name in roots_with_hits:
             _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")

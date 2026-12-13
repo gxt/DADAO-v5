@@ -48,7 +48,7 @@ ROOT = FUZZ.parents[1]
 
 sys.dont_write_bytecode = True
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
-for _extra in ("tools/infra", "tools/chipyard", "tools/testcases/lib", "idl/tools"):
+for _extra in ("tools/infra", "hdl/tools/chipyard", "tools/testcases/lib", "idl/tools"):
     sys.path.insert(0, str(ROOT / _extra))
 sys.path.insert(0, str(FUZZ))
 

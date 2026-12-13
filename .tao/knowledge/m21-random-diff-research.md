@@ -11,7 +11,7 @@
 1. **形态**：属性驱动（property-based）**结构化随机** + 自动收缩，即 TestRIG 的「VEngine」形；**不做**均匀位随机（合法率过低）、**第一阶段不做**覆盖驱动（需要先有覆盖模型）。见 §6.1。
 2. **注入方式**：**镜像级固定槽位**（每条指令占一个 4 B 槽，指令字由契约反编码得到，用 `.dd.t32` 直接落字），**不做** RVFI-DII 式 socket 注入。收缩 = 把指令槽替换成 `swym 0`（架构无副作用的空操作，`spec/SimRISC-12 §2`），布局与绝对地址不变。见 §5.1–§5.2。
 3. **golden = IDL 执行器**（由 `idl/*.idl` 派生的可执行参考模型），QEMU / gem5 / wuming RTL 全部是 **DUT**。M21 台账里的「golden = wuming RTL」是**相对 Minor/wuqing 的参考实现**，不是 ISA 语义真值；两者必须分开写，否则 DUT 共模错误不可发现。见 §6.4。
-4. **语言 = Python**（复用 `idl/tools` 的 trace 读写与差分、`contracts/*.yaml` 解析、`tools/chipyard/inst_sweep.py` 的 ELF 布局/装载）。换 Rust 的量化边界见 §6.3。
+4. **语言 = Python**（复用 `idl/tools` 的 trace 读写与差分、`contracts/*.yaml` 解析、`hdl/tools/chipyard/inst_sweep.py` 的 ELF 布局/装载）。换 Rust 的量化边界见 §6.3。
 5. **规模** = 三层：L1 冒烟 20 例 × 200 步、L2 收尾 200 例 × 2×10³ 步、L3 里程碑 2×10³ 例 × 10⁴ 步（跨例累计 2×10⁷ 步）+ RTL 腿 200 例 × 10³ 步。见 §6.2。
 6. **T1（是否先立「DII 等价接口 + 逐指令 trace 格式」infra 任务）**：**不立「DII 等价接口」**；trace 格式已存在（`idl/docs/trace-format.md`），缺的只是「producer 一致性自检」这一薄层，建议并进已有 producer 任务或单立 ≤2 h 的轻任务。理由见 §7.3。
 
@@ -56,7 +56,7 @@
 
 ### 2.5 可复用的装载/转储件（复用优先）
 
-`tools/chipyard/inst_sweep.py`（文件名保留历史名，现为库）已提供：
+`hdl/tools/chipyard/inst_sweep.py`（文件名保留历史名，现为库）已提供：
 
 - `assemble(words, outdir, stem, tb)`：把**原始 32 位字**（`.dd.t32 0x%08x`）汇编链接成 ELF + flat 镜像——正好能落 SBZ 非零、`UNDI` 空白单元格、保留 `cfxha` 这类**汇编器会拒绝的编码**；
 - `LDS`（`ENTRY = 0xFFFF_FF00_2000`、单 `PT_LOAD`）、`toolchain_bin()`、`dump_reg(bank, num)`、`dump_mem`；
@@ -234,7 +234,7 @@ excp_rasuf | construct | runtime
 
 一条随机程序 = 固定布局镜像：
 
-1. **槽位**：每条指令一个 4 B 槽（`ENTRY + 4*i`），用 `.dd.t32 <word>` 直接落字（复用 `tools/chipyard/inst_sweep.py` 的 `assemble`）⇒ 可落非法/SBZ/UNDI 编码（汇编器不会挡），也可落 `swym 0`。
+1. **槽位**：每条指令一个 4 B 槽（`ENTRY + 4*i`），用 `.dd.t32 <word>` 直接落字（复用 `hdl/tools/chipyard/inst_sweep.py` 的 `assemble`）⇒ 可落非法/SBZ/UNDI 编码（汇编器不会挡），也可落 `swym 0`。
 2. **prologue**：用 `set.zw/set.ow/set.w` 与 `rd2ra` 等把各 bank 寄存器置成「种子派生的值」，数据区预填；地址全部**绝对常量**（Tiny 无 MMU，窗口固定）。
 3. **主体**：随机流；控制流指令用**绝对槽号**计算目标（`immu18` 以本条 IP 为基，生成时已知槽地址）。
 4. **epilogue**：把关心的寄存器/内存写到结果缓冲，`SYS_EXIT` 退出（退出码 = 例号哈希，便于 triage）。
@@ -349,7 +349,7 @@ excp_rasuf | construct | runtime
 7. RISCOF 文档（签名法 ACT 流程，1.23.4）：<https://riscof.readthedocs.io/en/latest/intro.html>
 8. `riscv-arch-test` 仓库（ACT 测试与工具链前置）：<https://github.com/riscv/riscv-arch-test>
 
-盘上真源（不复制、按需读取）：`contracts/opcodes.yaml`、`contracts/legality_rules.yaml`、`contracts/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、`idl/README.md`、`tools/spec/data/rule_ref_exemptions.yaml`、`tools/spec/check_rule_refs.py`、`tools/chipyard/inst_sweep.py`、`spec/SimRISC-12`（`swym`）、`spec/SimRISC-00`（`rb0`/格式）、`ADR-0004`（D5.3 SBZ）、`ADR-0012`（D7/D10）、`ADR-0015`（零号寄存器作源）。
+盘上真源（不复制、按需读取）：`contracts/opcodes.yaml`、`contracts/legality_rules.yaml`、`contracts/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、`idl/README.md`、`tools/spec/data/rule_ref_exemptions.yaml`、`tools/spec/check_rule_refs.py`、`hdl/tools/chipyard/inst_sweep.py`、`spec/SimRISC-12`（`swym`）、`spec/SimRISC-00`（`rb0`/格式）、`ADR-0004`（D5.3 SBZ）、`ADR-0012`（D7/D10）、`ADR-0015`（零号寄存器作源）。
 
 ## 9. 本文件的机器校验与注入实验（证据脚本口径）
 

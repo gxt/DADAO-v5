@@ -35,7 +35,7 @@
 
 ## 3. 并行与资源
 
-- **写者互斥**：同一 **worktree** 同一时刻一个写者；同一**组件**（`.work/source/<name>` 与 `components/<name>/`）同一时刻一个写者；**台账与 `master` 合并只有主会话写**。
+- **写者互斥**：同一 **worktree** 同一时刻一个写者；同一**组件**（`.work/source/<name>` 与 `hdl/<name>/`）同一时刻一个写者；**台账与 `master` 合并只有主会话写**。
 - **共享源树单写者**：`.work/source/<c>` 只由**合并**动作（主会话）或**节点引导**（单写者，`bootstrap_node.sh` 自证 token）写；任务在 `tools/infra/private_source.sh <c> <task-id>` 的私有树里 apply/导出/构建（尚无私有覆盖的构建脚本会显式拒绝，见 Process-01 §7.1），共享树只读。
 - **多会话并行**：同一主仓可能有别的会话在派单/合并。改共享文件（台账、`issues-*.yaml`、根 `README`、`Makefile`、`MEMORY`）前先 `git log --oneline -5` + `git worktree list`；发现非本会话 worktree ⇒ 这些文件串行、合并前 rebase、合并后重跑受影响门控。
 - **默认可并行（用户 2026-12-03）**：派单前先按「文件/组件不相交」切片，**能并行的一律同时派**；大件（>100 文件）按组件/目录拆成多个 shard 分支并行做，完成后合并；依赖链用 **stacked**（上游 engineer 完成即基于其分支开工），不等复核/合并。串行只允许三类理由：同一 worktree、同一组件、同改共享文件；「等测试空窗」必须写出具体冲突路径（共享 sysroot/安装根/源树），否则视为无据串行。**「参照物」（期望值/基线/差分基准）的变更与「用它验收」的任务必须串行**（ISS-395）。
@@ -77,7 +77,7 @@
 - **新增文档三问**：① 能门控机械判？⇒ 只加门控 + 一行指针；② 与既有重复？⇒ 改既有；③ 只服务当前任务？⇒ 落运行期目录。皆否才新增到 `.tao/knowledge/`。
 - **任务书自包含**：不依赖其它任务书/运行期文件补足事实；**不写运行期路径**（构建树、源码/安装树、临时目录、家目录、宿主绝对路径），**完成区与审阅记录同此**（`check-knowledge-refs` 扫全任务书）；证据脚本固定写「运行期证据目录内的 `run.sh`」。
 - **受管目录**：目录带 `.manifests.toml` ⇒ 新增/删除/改名文件须**同批**改清单（双向集合 + 可选 sha256），`check-manifests-guard` 机械校验；注册表 `[gate].dir_guard_roots`（根 `.manifests.toml`）外不得出现游离清单。
-- **组件技术分析放 `components/<c>/`**，不放 `.tao/knowledge/`。
+- **组件技术分析放 `hdl/<c>/`**，不放 `.tao/knowledge/`。
 - **`lessons.md` 已退役（`0186dbb98`），不得重建**：教训落点 = 可执行规则 → 本文件，状态/口径 → `.tao/knowledge/MEMORY.md`，讲义/方法论 → `docs/DDLN/`，待裁定 → `discussing.md`。已关闭 issue 的一句话结论进对应台账/知识条目，不再单开「教训册」。
 - **清单/锁只写数据**：`.manifests.toml` 等不写日期/任务号/缘由，变更依据看 `git log`。
 - **ADR**：命中判据（高代价/跨模块/多方案/外部契约/结论固化/定位）须主动提醒用户是否立 ADR；decision 逐条确认后才可 `Accepted`。
@@ -102,7 +102,7 @@
 - **主会话 = 协调者**；四命令 `/plan` `/dispatch` `/complete` `/status`；角色与状态机定义见 `.opencode/agents/*.md`、`.opencode/commands/*.md`。
 - **生命周期**：`/dispatch`（实现+完成区 → 待验收）→ reviewer 独立复核 → `/complete`（→ 已验证）→ 合并；**逐任务收尾，禁积压/批量**。
 - **分支—提交—合并**：开工建分支（名 = 任务号）；WIP/返工/复核修改都提交在该分支；**architect 唯一有提交权**，显式 staging（禁 `git add -A`）并与完成区「修改文件」对账；主会话 `merge --squash` 入 `master` 并删分支/worktree；收尾只改状态，不改写完成区/审阅记录。
-- **合并前置（过期基线必拒）**：`merge --squash` 前先 `git merge-base --is-ancestor master <任务分支>`（不成立先 rebase）；**禁止合并基于过期 master 的分支**（实测会整文件覆盖、丢掉他人条目）。合并后核对共享文件（`components/*/changelog.md`、一个补丁文件承载多里程碑配置的 `*.patch`）：出现与任务无关的删除行 ⇒ 停，不得以「squash 已合并」收尾。
+- **合并前置（过期基线必拒）**：`merge --squash` 前先 `git merge-base --is-ancestor master <任务分支>`（不成立先 rebase）；**禁止合并基于过期 master 的分支**（实测会整文件覆盖、丢掉他人条目）。合并后核对共享文件（`hdl/*/changelog.md`、一个补丁文件承载多里程碑配置的 `*.patch`）：出现与任务无关的删除行 ⇒ 停，不得以「squash 已合并」收尾。
 - **收尾检查（任一不过即停）**：门控全绿 · 无临时残留（`/tmp/opencode/<任务ID>/` 与本任务 `.work/private/<任务ID>/` 已删；`check-temp-dirs`/`check-private-dirs` 在 L1 只报告不删） · 证据落非易失位置 · 无未提交结果 · 已派下一件或说明原因 · 已删任务 worktree 的 `.work/` 与临时目录 · **任务分支已删**（`git branch --list '<任务号>'` 为空；squash 合入不会自动删分支）· **完成区「修改文件」与 `git status -uall` 的文件集合逐项对账**（不只数量，ISS-377）· **任务书 `**状态**` 与台账同时改终态**（`check-milestones-fresh` 的 A1 会抓）。
 - **限长**：完成区 ≤30 行、审阅记录每轮 ≤40 行；长输出留运行期日志。
 - **子代理硬约束（细节见 `.opencode/agents/`）**：独立 worktree（分支=任务号，禁改主工作树）· 不提交 · 完成区与真实输出逐条对齐 · 只动任务书范围（越界披露）· 保留现场并继续推进 · 新文件落点写死在任务书内 · **任务树 `.work`/`.dadao` 必须是主工作树软链**（`make build-*` 前置会拒绝非软链树，ISS-389）。

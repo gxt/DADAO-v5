@@ -11,7 +11,7 @@
   ② 每条条目形如 `^- \\*\\*<YYYY-MM-DD>`（顶格 `- **` + 日期；所有顶格 `- ` 行都须是条目）；
   ③ 每条条目**紧接着**一条**缩进行**（摘要，形如 `  - 摘要：`）；
   ④ 存在 `^## M\\d+` 节、且**节序严格递增**（至少 1 节）；
-  ⑤ **覆盖扫描面**（现场 glob 派生）：`components/*/changelog.md` +
+  ⑤ **覆盖扫描面**（现场 glob 派生）：`hdl/*/changelog.md` +
      `sim/*/changelog.md` + `kernel/*/changelog.md` +
      `userland/*/changelog.md` + `tests/tset/*/changelog.md` +
      `toolchain/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`
@@ -41,12 +41,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TMP_BASE = Path("/tmp/opencode/check-component-changelog")
 
-# 扫描面（六处）：组件 changelog 在 components/ 下；仿真器层（QEMU/gem5）随
+# 扫描面（六处）：组件 changelog 在 hdl/ 下；仿真器层（QEMU/gem5）随
 # 迁到 sim/；镜像层自有组件（busybox、Buildroot，ADR-0071 D2/D3）
 # 的 changelog 随补丁树落在 userland/ 下；测试集补丁集的 changelog 随套件落在
 # tests/tset/ 下；工具链层（llvm-project/musl/picolibc）随
 # 迁到 toolchain/，其测试集补丁集再下一层。
-SURFACES = ("components", "sim", "kernel", "userland", "tests/tset", "toolchain",
+SURFACES = ("hdl", "sim", "kernel", "userland", "tests/tset", "toolchain",
             "toolchain/tests/tset")
 # 带补丁集（`series` 标记）的测试集根：两处（tests/ 与 toolchain/ 各一）。
 PATCHSET_SUITE_ROOTS = ("tests/tset", "toolchain/tests/tset")
@@ -132,7 +132,7 @@ def check_tree(root: Path) -> tuple[bool, list[str]]:
     else:
         lines.append(
             f"  [PASS] ⑤ 覆盖检查: {len(files)} 个 changelog.md"
-            "（components/* + sim/* + userland/* + tests/tset/* + toolchain/* + "
+            "（hdl/* + sim/* + userland/* + tests/tset/* + toolchain/* + "
             "toolchain/tests/tset/*，现场 glob 派生）"
         )
     total = 0

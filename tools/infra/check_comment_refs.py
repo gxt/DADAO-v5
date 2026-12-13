@@ -9,7 +9,7 @@ Why (user 2026-12-02):
   stable anchor instead.
 
 Scope / exemptions:
-  The scan surface is fixed to ``components/``, ``sim/``, ``kernel/``,
+  The scan surface is fixed to ``hdl/``, ``sim/``, ``kernel/``,
   ``tests/``, ``tools/``, ``docs/`` and ``toolchain/``.  Normative sources
   (``spec/``, ``contracts/``, ``idl/``,
   ``.tao/contracts/``), decisions (``.tao/adr/``), task books
@@ -55,10 +55,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # 目录归位后的扫描面：仿真器层（QEMU/gem5）、内核层
-# 与工具链层各自从
-# components/tests/tools 迁出，扫描面必须跟着走，否则同一批文件悄悄离开门控
+# 与工具链层各自迁出后，扫描面必须跟着走，否则同一批文件悄悄离开门控
 # （静默缩小扫描面）。
-SCAN_ROOTS = ("components", "sim", "kernel", "tests", "tools", "docs", "toolchain")
+SCAN_ROOTS = ("hdl", "sim", "kernel", "tests", "tools", "docs", "toolchain")
 
 # Any directory component named this is exempt (archives are history).
 EXEMPT_SEGMENTS = ("archive",)
@@ -342,7 +341,7 @@ def self_test() -> int:
     ok = True
     with tempfile.TemporaryDirectory(prefix="check-comment-refs-") as td:
         root = Path(td)
-        _write(root, "components/a.py", f"# see {SIGN}5.4 for the rule\n")
+        _write(root, "hdl/a.py", f"# see {SIGN}5.4 for the rule\n")
         _write(root, "tests/b.S", f"# {SIGN}2.2\n")
         _write(root, "tools/c.py", "# no numeric ref here\n")
         _write(root, "toolchain/e.py", "# toolchain tree, no numeric ref\n")
@@ -369,7 +368,7 @@ def self_test() -> int:
         _write(root, "docs/d.md", "see the section title\n")
         ok &= _one(root, 2)
         print("self-test: remove all hits -> PASS (0)")
-        _write(root, "components/a.py", "# see the title\n")
+        _write(root, "hdl/a.py", "# see the title\n")
         _write(root, "tests/b.S", "# no ref\n")
         ok &= _one(root, 0)
         print(f"self-test: toolchain/ is inside the scan surface (inject {SIGN}7.2 -> 1)")
@@ -383,7 +382,7 @@ def self_test() -> int:
         _write(root, "sim/gem5/h.py", "# title only\n")
         ok &= _one(root, 0)
         print(f"self-test: re-inject {SIGN}5.4 -> FAIL (1)")
-        _write(root, "components/a.py", f"# see {SIGN}5.4 again\n")
+        _write(root, "hdl/a.py", f"# see {SIGN}5.4 again\n")
         ok &= _one(root, 1)
         rc = run(root, show_all=False, check=True)
         ok &= rc == 1
@@ -392,7 +391,7 @@ def self_test() -> int:
         ok &= rc == 0
         print(f"  [{'PASS' if rc == 0 else 'FAIL'}] report mode on injected tree rc={rc} (expected 0)")
         print("self-test: remove injection -> PASS (0)")
-        _write(root, "components/a.py", "# see the title again\n")
+        _write(root, "hdl/a.py", "# see the title again\n")
         rc = run(root, show_all=False, check=True)
         ok &= rc == 0
         print(f"  [{'PASS' if rc == 0 else 'FAIL'}] --check on clean tree rc={rc} (expected 0)")
@@ -402,11 +401,11 @@ def self_test() -> int:
         root.mkdir(parents=True, exist_ok=True)
         print("self-test: equivalent forms (6.1 节 / section 6 / ch.6) count; string literal does not")
         _write(root, "toolchain/e.py", "clean\n")
-        _write(root, "components/a.py",
+        _write(root, "hdl/a.py",
                "# see 6.1 节\n# see section 6\n# see ch.6\n"
                f'S = "{SIGN}9.9 in a string literal"\n')
         ok &= _one(root, 3)
-        _write(root, "components/a.py", "clean\n")
+        _write(root, "hdl/a.py", "clean\n")
         ok &= _one(root, 0)
 
     with tempfile.TemporaryDirectory(prefix="check-comment-refs-empty-") as td:

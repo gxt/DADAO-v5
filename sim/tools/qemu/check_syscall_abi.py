@@ -45,7 +45,7 @@ The facts, each derived from a different artefact:
    otherwise be silently truncated.
 
 Sources: the live component trees under ``.work/source/`` when they exist,
-otherwise the committed patch set under ``components/`` -- so the gate also
+otherwise the committed patch set under ``hdl/`` -- so the gate also
 runs on a fresh clone that has never executed ``make prepare`` (checks 1-3 and
 6 work from patches; check 4 needs the musl sources and check 5 the qemu ones,
 and either is reported SKIP).

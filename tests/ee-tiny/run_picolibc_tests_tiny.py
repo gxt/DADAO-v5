@@ -35,7 +35,7 @@ Design
   are the Tiny address map; ``.stack`` is kept out of every PT_LOAD), so
   ``malloc``/``sbrk`` link and the loadable image stays a few KiB.  ``--engine chipyard`` runs the identical image on
   the Verilator Tiny harness (``+loadmem=`` / ``+semiout=`` / ``+max-cycles=``,
-  see ``tools/testcases/lib/chipyard_engine.py``); the guest's semihosting
+  see ``hdl/tools/lib/chipyard_engine.py``); the guest's semihosting
   calls are answered by the harness responder, and the command line the
   ``argv`` tests expect is passed with ``+semicmdline=`` (QEMU's
   ``-semihosting-config arg=`` equivalent).  Per-engine fail-closed guards
@@ -109,6 +109,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 import paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(_REPO_ROOT / "hdl" / "tools" / "lib"))
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
 import suite_build_cache # noqa: E402 (shared crt0 prelude)

@@ -5,7 +5,7 @@
 `一级 .manifests.toml 的 [[component]] 段` 锁定的 checkout 提供（`.work/source/<name>`）。
 
 `ADR-0071` D2/D3 把镜像层（busybox/Buildroot）划给 `userland/`；本目录
-把工具链层从 `components/`、`tests/`、`tools/` 三处收拢到一处。`components/` 此后只保留
+把工具链层从 `hdl/`、`tests/`、`tools/` 三处收拢到一处。`hdl/` 此后只保留
 chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 
 ## 目录职责
@@ -27,8 +27,8 @@ chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 - **补丁树位置**（`patch_dir`/`patch_series`）在本目录，**上游身份**（`repository`/`commit`/
   `shallow_ref`）只归 `一级 .manifests.toml 的 [[component]] 段`：`llvm-project`、`musl`、`picolibc`、
   `libc-test` 四条条目的补丁路径指向本目录。
-- `components/.manifests.toml` 的 `subdirs` **不再**列出 llvm-project/musl/picolibc——
-  本目录不受该清单约束（项目清单面仍只有 `spec/`、`.tao/`、`components/` 等已登记目录）。
+- `hdl/.manifests.toml` 的 `subdirs` **不再**列出 llvm-project/musl/picolibc——
+  本目录不受该清单约束（项目清单面仍只有 `spec/`、`.tao/`、`hdl/` 等已登记目录）。
 - 组织/生成/应用/校验仍走同一套：`docs/Process-01`、`apply_series.py`、`make_patch.py`、
   `check_patch_tree.py`。补丁只由这些脚本**按 manifest 的路径**读写，脚本本身不认目录名。
 

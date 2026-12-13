@@ -38,6 +38,6 @@
 - **不放用例**：用例本体在 `tests/{inst,arch,unit,tset}/`；驱动在 `tools/testcases/`。
 - **不放套件独有 glue**：只被一个套件用的 glue 放 `tests/tset/<suite>/`（如
   `embench_runtime.c` / `embench_include/`）。
-- **不改上游**：本目录的文件都是我们自己的；要改上游组件源码 ⇒ `components/<name>/patches/`。
+- **不改上游**：本目录的文件都是我们自己的；要改上游组件源码 ⇒ `hdl/<name>/patches/`。
 - 旧入口 `tests/scripts/` 已于 （P6 收口）删除；迁移去向见
   `tests/INVENTORY.md`。

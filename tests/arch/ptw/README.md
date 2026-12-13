@@ -13,9 +13,9 @@
 | `ptw_geometry.py` | 页表几何与缺失位名：从 `spec/DADAO-12` 现场派生（`--selfcheck`） |
 | `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..23` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
 | `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 22 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
-| `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（由原 `tools/chipyard/ptw/` 迁入） |
-| `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（由原 `tools/chipyard/ptw/` 迁入） |
-| `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（由原 `tools/chipyard/tlb/` 迁入） |
+| `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（由原 `hdl/tools/chipyard/ptw/` 迁入） |
+| `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（由原 `hdl/tools/chipyard/ptw/` 迁入） |
+| `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（由原 `hdl/tools/chipyard/tlb/` 迁入） |
 
 命名按 `tests/arch/README.md`：`ptw_` 前缀、`check_*`/`gen_*`、`.S`/`.lds`；
 **不建** `data/` 子目录。

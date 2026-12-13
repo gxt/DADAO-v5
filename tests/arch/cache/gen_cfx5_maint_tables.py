@@ -12,7 +12,7 @@
 
 页表几何取 `contract-tlb`/`DADAO-12`：L1 = `VA[41:29]`、L2 = `VA[28:16]`、
 页内 `VA[15:0]`（64 KiB 页），PTE 8 字节大端；VA = PA + 2 TiB（与
-`tools/chipyard/dcache/gen_vastdcache_tables.py` 同一窗口）。数据/代码行避开
+`hdl/tools/chipyard/dcache/gen_vastdcache_tables.py` 同一窗口）。数据/代码行避开
 页表所在的 group 0，且每 group 的行数远小于 8 路，日志里的命中/缺失不会被
 无关行挤掉。
 

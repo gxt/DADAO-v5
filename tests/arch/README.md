@@ -62,7 +62,7 @@ python3 tests/arch/run_arch.py --list
 | `common/` | — | arch 内共享薄壳：`signature.py` 转调 `tests/shared/signature.py`（含逐槽差异登记读取）；`platform.py` 的 qemu/gem5（driver 经 shim）/chipyard（RTL 承载 = 目录内 `check_<cfx>_rtl.py`；已接 cfx3 / cfx4 / cfx62 / cfx5 / cfx15 / cfx32，其余 cfx fail-closed）后端 |
 | `common/env-{hmon,smon,umon}/` | — | **运行模式环境**（每个模式一个目录，`env.S`；共享 `common/env.lds`）：进入模式、栈、异常向量、退出与签名区；body 与模式解耦（见 `common/env-README.md` / `common/env-MIGRATION.md`） |
 | `umon/` | `cfx0`（user monitor） | SEE/semihosting 执行向量 + cfx 级权限反例（`m5_*.S`，10 条）+ `expected.yaml`；代表迁移用例 `umon_mode_regs.body.S` + 驱动 `common/check_mode_env.py`（`arch-umon-011`，三模式）；**fence 基础验证** `umon_fence.py`（载体）/ `check_fence.py`（驱动，`arch-umon-012` 放行面三模式、`arch-umon-013` 保留面 hmon）+ `gen_fence_rtl.py` / `check_fence_rtl.py`（按需 RTL 承载，`fence_rtl.lds`）；**cfx0+cfx2 寄存器面 RTL 探针** `cfx02_regs.S` + `check_cfx02_regs.py`（47 条记录）；**U/S/H 模式进入路由 RTL 探针** `mode_entry.S` + `check_mode_entry.py`（同一份 case 链接 TMODE=0/2/3，14/21/14 槽）；cfx0/cfx2 两个 RTL 探针暂未登记 `tests/arch.yaml`——chipyard 后端目前只接 cfx4（`check_ptw_rtl.py`），且 hmon 模式环境只在 QEMU/gem5 载体上可用 |
-| `ptw/` | `cfx4`（TLB/PTW） | 14 条 TLB/PTW 探针：载体/生成器 `ptw_carrier_tlb.py`（由 `tools/testcases/arch/` 迁入）、期望清单 `expected.yaml`（大类 + 子原因符号 + `cause_info` 语义 + 已接线签名流期望 + 来源；`checks_by_mode` 承载 011 的 S/U 轴）、驱动型入口 `check_tlb.py`（`kind: driver`）；**H/S/U 三模式**（镜像 = 载体固件段 + 共享 `common/env-<mode>` + body，`cfx_access: [umon, smon, ptw, pmem, power]`），QEMU 与 gem5（shim）逐条跑。**RTL 承载**：`ptw_sig.S` + `gen_ptw_sig_tables.py` + `check_ptw_rtl.py`（全部 `arch-ptw-*` 的映射见 `rtl-coverage.yaml`；013 于提升为 signature；022/023 = monitor 连续/嵌套进入）；`ptw_regs.S`/`ptw_walk.S`/`ptw_tlb.S`（及各自 `check_ptw_*.py`/`gen_ptw_*_tables.py`）由 `tools/chipyard/{ptw,tlb}/` 迁入，是 RTL 的额外检查点 |
+| `ptw/` | `cfx4`（TLB/PTW） | 14 条 TLB/PTW 探针：载体/生成器 `ptw_carrier_tlb.py`（由 `tools/testcases/arch/` 迁入）、期望清单 `expected.yaml`（大类 + 子原因符号 + `cause_info` 语义 + 已接线签名流期望 + 来源；`checks_by_mode` 承载 011 的 S/U 轴）、驱动型入口 `check_tlb.py`（`kind: driver`）；**H/S/U 三模式**（镜像 = 载体固件段 + 共享 `common/env-<mode>` + body，`cfx_access: [umon, smon, ptw, pmem, power]`），QEMU 与 gem5（shim）逐条跑。**RTL 承载**：`ptw_sig.S` + `gen_ptw_sig_tables.py` + `check_ptw_rtl.py`（全部 `arch-ptw-*` 的映射见 `rtl-coverage.yaml`；013 于提升为 signature；022/023 = monitor 连续/嵌套进入）；`ptw_regs.S`/`ptw_walk.S`/`ptw_tlb.S`（及各自 `check_ptw_*.py`/`gen_ptw_*_tables.py`）由 `hdl/tools/chipyard/{ptw,tlb}/` 迁入，是 RTL 的额外检查点 |
 | `cache/` | `cfx5`（cache） | **三方用例**（`arch-cache-001` 于补 I+D 同选 21 槽）：`arch-cache-001/002/003` 由 `check_cache.py`（QEMU/gem5，env 三模式）与 `check_cache_rtl.py`（RTL，`cache_rtl.S`）跑同一槽序；`arch-cache-004` 是 `cache-model=off` 分支（QEMU/gem5；RTL 记 `rtl-coverage.yaml` 的 gap）。唯一期望源 `cache_oracle.py` + `expected.yaml`。另有 RTL 专项探针 `cfx5_regs.S`/`check_cfx5_regs.py`与 `cfx5_maint.S`/`gen_cfx5_maint_tables.py`/`check_cfx5_maint.py`（缓存日志时序），不登记进索引 |
 | `hart/` | `cfx15`（cfx_hart） | cg8 管理寄存器 + `cg15` 捕获缓冲（每次进入整体覆盖）+ 源位图 / monitor `cg15 rc3` 掩码 / `cg16` timer 源接口 + 运行模式上限 + jump 目标精确点；`arch-hart-001`（hmon，124 槽；含 `cg15 rc14` 写 0/1/3 读回、rc14=0 不进入、rc14=2 进入、`cg15 rc15` 向量）/ `arch-hart-002`（smon/umon，38 槽），同一份 `cfx15.S`；`arch-hart-003`（umon，32 槽，S2 跨切面：user→supv→user 进入-ack-返回用硬件捕获的 `cg5 rc0`–`rc3`、jump 目标不重放、源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码）由 `cfx15_xcut.S` + `check_cfx15_xcut.py` 承载；`arch-hart-004`（umon，25 槽，S3：`lr` 置标记后 TIMER 异步中断在 lr→sc 之间进入 `cfx_hart`/supv 清标记，handler 只 ack + `escape`，返回后 `sc` 必败且不写内存、返回点=提交后 `rb0` 不重放）由 `cfx15_lrsc.S` + `check_cfx15_lrsc.py` 承载；QEMU + gem5 + RTL 三方逐槽（归一化签名；gem5 的 0.8.1-rc 源接口已落地）；驱动 `check_hart.py` / `check_hart_rtl.py` |
 | `power/` | `cfx63`（power） | 寄存器面（`cg6` BootROM + power SRAM 块）+ power→hmon 移交：`arch-power-001`（hmon/smon/umon 各一次，39 槽；含 `cfx_power_ctrl` 写 0 被接受）+ `arch-power-002`（属性拒绝面，只 hmon，3 槽）；载体/驱动 `power_vast.py` / `check_power.py`，RTL 承载 `gen_power_rtl.py` / `check_power_rtl.py`（`power_rtl.lds`），另有 RTL 写侧探针（`check_power_rtl.py --write-side`：写 0 接受 + 读 `CFXREG`、bit0/1/2 ⇒ 结束仿真）。**板级**：`gen_power_rtl.py --board` 从同一张槽表生成 hmon `+0x2000` 载荷（`EXIT_BLOCK` 收尾、无 semihosting），`tests/unit/host/board_cfx_run.py --case arch-power-001` 是通用入口（Vast TSI 装载/放核/回传、`poweroff` 等停核用例放最后并重烧恢复），其他 cfx 复用它时只需补 `--case` 的槽表来源 |
@@ -95,7 +95,7 @@ python3 tests/arch/run_arch.py --list
   `contract-see` 派生）。放行面在 smon/umon 用「fence 之后写槽」作见证；
   保留面需要当前模式监视器记录 cause（`DADAO-12`），故只在 hmon。
 - **RTL 按需**：`gen_fence_rtl.py` 从同一张探针表生成 `.S`，
-  `check_fence_rtl.py` 经 `tools/testcases/lib/chipyard_engine.py` 在
+  `check_fence_rtl.py` 经 `hdl/tools/lib/chipyard_engine.py` 在
   `WumingVastConfig` 上跑并逐槽比对（RTL 测试体固定 hypv、同步异常固定进
   hmon；`+loadmem` + semihosting）。`run_arch.py` 的 chipyard 后端接
   cfx4/cfx62/cfx5/cfx15/cfx32，其它 cfx 仍 fail-closed，故这些 RTL 探针不进
@@ -125,7 +125,7 @@ RTL（chipyard `WumingVastConfig`）接入的同一组 case id 期望：`run_arc
 |----|------|------|
 | 签名（002/006/007/013） | `ptw/ptw_sig.S` + `gen_ptw_sig_tables.py` | 与 QEMU 载体同一组数据地址/PTE 值 ⇒ 逐字节相同（`007` 的 flush 回写+删除 2 槽；`013` 的 cfx_pmem 旁路 3 槽；ADWBFAIL 不做用例，`DIV-04`） |
 | guest（001/003/004/005/008–012、015、016–021） | 同上（`PTW_CASE=1..13、15、16..21`） | guest 内断言（非零退出 = 该影像第 N 条断言失败）；签名流 0 槽。`015` = 内存窗口页内的 ILLI（`cause_info` = 指令编码），stub 由 `.ptstub` 段装到 PA RAM 后经超页映射取指 |
-| 额外检查点 | `ptw/ptw_regs.S`、`ptw/ptw_walk.S`、`ptw/ptw_tlb.S` | 由 `tools/chipyard/{ptw,tlb}/` 迁入；寄存器面/两级走查/I-D TLB 的独立判据与自检保留。`ptw_walk` 31 槽、`ptw_tlb` 54 槽（loadmem 约 13 min）；`ptw_regs` 保持既有 TL `A' channel re-used a source ID` 断言（KNOWN-RED，非本任务引入） |
+| 额外检查点 | `ptw/ptw_regs.S`、`ptw/ptw_walk.S`、`ptw/ptw_tlb.S` | 由 `hdl/tools/chipyard/{ptw,tlb}/` 迁入；寄存器面/两级走查/I-D TLB 的独立判据与自检保留。`ptw_walk` 31 槽、`ptw_tlb` 54 槽（loadmem 约 13 min）；`ptw_regs` 保持既有 TL `A' channel re-used a source ID` 断言（KNOWN-RED，非本任务引入） |
 | 缺口 | — | 当前**无** `gap`：`015` 关闭（RTL 承载补 `PTW_CASE=15`，`rtl-coverage.yaml` 转 `guest`）；`013` 已把 SRAM 窗口与 `PTW_CASE=13` 提升为 signature；`014`（ADWBFAIL「条目级遇错即停」）与 `007` 的 `flush_adwbfail` 子项按用户裁定删除（15→14 case，`DIV-04`） |
 
 - 判据来源：几何/PTE/数据 magic 与 QEMU 载体同一组值；cause 编码现场从
@@ -185,7 +185,7 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
   `check_power_rtl.py` 经 `chipyard_engine` 在 `WumingVastConfig` 上跑并逐槽比对
   （RTL 测试体固定 `cfx_power`/hypv ⇒ `arch-power-001` 只跑一次）。`run_arch.py`
   的 chipyard 后端未接 cfx63，故 cfx63 的 RTL 仍不进 `run_arch` 的常规路径。
-  `tools/chipyard/excp/prevcfx.S` 的检查点（`cfx_hmon cg5 rc1` 的 boot 保存值 =
+  `hdl/tools/chipyard/excp/prevcfx.S` 的检查点（`cfx_hmon cg5 rc1` 的 boot 保存值 =
   `cfx_power` 编号、RW 回读、还原）已并入同一张探针表（槽 0/34/35），不再有两套判据。
 - **RTL 写侧探针**：`check_power_rtl.py --write-side` 两条
   场景——`write0`（写 0 被接受、读同一寄存器 ⇒ `CFXREG`，两槽）与

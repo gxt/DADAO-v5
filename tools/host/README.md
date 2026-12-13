@@ -50,7 +50,7 @@ profile 决定 host 的**可写窗口白名单**（见下「地址白名单」�
 
 `mock:<file>` 是一份平坦窗口镜像（文件偏移 = TSI 地址 − `--mock-base`），
 默认基址 = Tiny 主 SRAM `0xffff_ff00_0000`、默认 256 KiB，供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道；
-Genesys2 上板流程 `fpga/genesys2/uart_bringup.sh` 用 `--read` 连续读
+Genesys2 上板流程 `hdl/board-genesys2/uart_bringup.sh` 用 `--read` 连续读
 `VERSION`、用 `--write` + `--read` 做写-读回（≥256 B），并用 SRAM 外地址触发
 白名单拒绝（`--trace` 为空证明没有发起事务）。
 
@@ -149,5 +149,5 @@ UART 后端的 termios 配置与 16-bit 半字帧格式取自 chipyard
 
 - 不启用 `--enable-dual-endian`，不装载 ELF（只接受平坦镜像 + 偏移）。
 - 不实现 device `0xFF` 以外的 HTIF 设备（显式报错）。
-- 不接板、不烧录；`uart:` 通道已就绪（`fpga/genesys2/uart_bringup.sh`），
+- 不接板、不烧录；`uart:` 通道已就绪（`hdl/board-genesys2/uart_bringup.sh`），
   真实板卡往返等用户在场时执行。

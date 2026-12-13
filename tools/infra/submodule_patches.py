@@ -10,8 +10,8 @@ declared in ``一级 .manifests.toml 的 [[component]] 段`` as::
     ...
     [[component.submodule_patch]]
     path = "generators/testchipip"
-    patch_dir = "components/chipyard/submodules/testchipip/patches"
-    patch_series = "components/chipyard/submodules/testchipip/series"
+    patch_dir = "hdl/chipyard/submodules/testchipip/patches"
+    patch_series = "hdl/chipyard/submodules/testchipip/series"
 
 The pinned base commit of such a set is **not** repeated here: it is the
 ``commit`` recorded for the same ``path`` in the component's manifest

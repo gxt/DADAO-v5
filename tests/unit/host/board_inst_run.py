@@ -279,7 +279,7 @@ def main() -> int:
     ap.add_argument("--bit", default=None, help="local bitstream to stage")
     ap.add_argument("--bit-name", default="top_genesys2_50mhz.bit",
                     help="bitstream file name used on the board")
-    ap.add_argument("--program-tcl", default=str(REPO / "fpga/genesys2/program.tcl"))
+    ap.add_argument("--program-tcl", default=str(REPO / "hdl/board-genesys2/program.tcl"))
     ap.add_argument("--vivado-lab", default=DEFAULT_VIVADO_LAB)
     ap.add_argument("--host", default=str(DEFAULT_HOST),
                     help="local dadao_tsi_host binary to stage")
@@ -332,7 +332,7 @@ def main() -> int:
     if args.bit:
         bit = Path(args.bit)
     else:
-        bit = REPO / "fpga/genesys2/out/top_genesys2_50mhz.bit"
+        bit = REPO / "hdl/board-genesys2/out/top_genesys2_50mhz.bit"
     if not bit.is_file():
         print(f"board_inst_run: missing bitstream: {bit} (pass --bit)", file=sys.stderr)
         return 2
