@@ -29,7 +29,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-040 | 2026-12-13 20:43 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（probe-first） |
+| m21-chipyard-040 | 2026-12-13 20:55 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（probe-first） |
 
 ## 已验证
 
