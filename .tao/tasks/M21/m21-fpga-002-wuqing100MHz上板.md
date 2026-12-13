@@ -17,14 +17,14 @@
 
 1. 用**当前 master** 重建 `WuqingTinyFPGAConfig` 100 MHz bit（canonical flow：`runtimeoptimized / AltSpreadLogic_high / Explore`），确认 **WNS ≥ +0.5 ns**（不足则记录并停，不烧板）。
 2. 烧到 Genesys2（`.dadao/board.lock`；编程前 `ps` 检查；失败重烧 ≤3 次）。
-3. 板上跑 `tdd/inst` **275** 逐槽 + `01-load-store` 38；签名/`EXIT_BLOCK` 与 wuming golden 对照。
+3. 板上跑 `tdd/inst` 全量 **275**（`01-load-store` 38 是其中子集，可先作冒烟再跑全量，不重复计数）；签名/`EXIT_BLOCK` 与 wuming golden 对照。
 4. 板上跑 fuzz 主线 **30 例**（复用 `tdd/fuzz` 的 board 腿），签名/QEMU 对照。
 5. trap-mode 不在本件（hmon 语义另批）。
 
 ## 验收
 
 - bit 来自当前 master 补丁集（`check-patch-tree` 0 problem、`--source-state` OK）；WNS ≥ +0.5 ns，报告与 bit md5 落证据。
-- 板上 275/275 + 01 册 38/38；fuzz 30/30；每例 `EXIT_BLOCK=0x20026/<exit>`，签名逐字节。
+- 板上 275/275（含 `01-load-store` 38/38；不把子集重复计入总数）；fuzz 30/30；每例 `EXIT_BLOCK=0x20026/<exit>`，签名逐字节。
 - 注入：翻一个签名/期望 ⇒ FAIL；`cp`+md5 还原回绿。
 - 板锁使用记录；不与其它板任务并发烧录；串口日志与 `*_EXIT` 完整。
 - 只改必要的 FPGA/装载脚本（登记 `hdl/chipyard/series`/changelog）+ 运行期证据 + 任务书；不改 RTL 语义；不改 `sdd/`；不提交/不 push。
