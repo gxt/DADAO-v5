@@ -39,7 +39,7 @@ constexpr addr_t kMailboxOff = 0x0100;    // 8 B magic
 constexpr addr_t kToHostOff = 0x0110;     // 8 B
 constexpr addr_t kFromHostOff = 0x0118;   // 8 B
 constexpr addr_t kParamBlockOff = 0x0140; // 8 x 64-bit
-constexpr addr_t kSignatureOff = 0x1000;  // 0x800 (tests/inst result buffer)
+constexpr addr_t kSignatureOff = 0x1000;  // 0x800 (tdd/inst result buffer)
 
 constexpr uint64_t kMailboxMagic = 0xDADA'0000'0000'ADADULL;
 

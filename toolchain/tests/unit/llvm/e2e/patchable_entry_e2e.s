@@ -13,7 +13,7 @@
 @@
 @@ No `.cfi_*` directives on purpose: the DWARF/CFI coverage for the sled belongs
 @@ to the CFI probe (`cfi_e2e.s`).
-@@ `globl main` because crt0 (tests/shared/crt0/minimal_crt0.s) calls it.
+@@ `globl main` because crt0 (tdd/shared/crt0/minimal_crt0.s) calls it.
 
 	.text
 	.globl	main

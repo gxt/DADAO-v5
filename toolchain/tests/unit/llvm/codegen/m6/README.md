@@ -3,7 +3,7 @@
 Source IR vectors that drive the **M6 (complete integer calling convention +
 large frames + FP/RF)** end-to-end test.  They live in their own directory —
 like `../m4/` and `../m5/` — so the M3 driver
-(`tools/testcases/unit/run_codegen_e2e.py`, whose default manifest is
+(`tdd/tools/unit/run_codegen_e2e.py`, whose default manifest is
 `toolchain/tests/unit/llvm/codegen/expected.yaml`) never picks them up.
 
 M6 新能力向量：L1 编码 + L3 执行。
@@ -17,7 +17,7 @@ Contracts: `sdd/contracts/contract-abi.md`（调用约定）、`contract-elf.md�
   → `llvm-objcopy -O binary` → `qemu -kernel`).  Run with:
 
   ```
-  python3 tools/testcases/unit/run_codegen_e2e.py \
+  python3 tdd/tools/unit/run_codegen_e2e.py \
       --vectors-dir toolchain/tests/unit/llvm/codegen/m6 \
       --expected    toolchain/tests/unit/llvm/codegen/m6/expected.yaml \
       --work-dir    .dadao/tests/codegen-m6
@@ -28,7 +28,7 @@ Contracts: `sdd/contracts/contract-abi.md`（调用约定）、`contract-elf.md�
   cannot use the flat-binary flow.  Run with:
 
   ```
-  python3 tools/testcases/unit/run_elf_e2e.py \
+  python3 tdd/tools/unit/run_elf_e2e.py \
       --vectors-dir toolchain/tests/unit/llvm/codegen/m6 \
       --expected    toolchain/tests/unit/llvm/codegen/m6/expected-elf.yaml \
       --work-dir    .dadao/tests/elf-m6
@@ -36,7 +36,7 @@ Contracts: `sdd/contracts/contract-abi.md`（调用约定）、`contract-elf.md�
 
 ## Independent oracle
 
-`tools/testcases/validate_m6_vectors.py` re-derives every expected value on the
+`tdd/tools/validate_m6_vectors.py` re-derives every expected value on the
 host from the LLVM IR semantics (64-bit two's-complement integer arithmetic,
 IEEE-754 double arithmetic, big-endian memory per `contract-abi.md`).  It
 **never** invokes `llc` / `ld.lld` / QEMU.  It also validates the L1 MC vectors
@@ -74,7 +74,7 @@ from `contract-elf.md`.
 ## Validate
 
 ```
-python3 tools/testcases/validate_m6_vectors.py
+python3 tdd/tools/validate_m6_vectors.py
 ```
 
 Exits non-zero on any schema / IR-shape / expected-value / encoding / reloc

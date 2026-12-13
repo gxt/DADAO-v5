@@ -234,7 +234,7 @@
 
 ### 6.3 实测标定与时序结果（2026-12-11）
 
-**测量面**：`WuqingTinyTraceConfig`（`traceField=true`）在 275 个 `tests/inst` 镜像上跑 `+trace-field=1`；trace producer 记每条指令的 EX 入口拍（`trace-ex`，与 wuming 的 `exec … cycle=` 同义）、写回排空拍（`trace-wr` 的 `cycle=`）与退休拍。三个度量（全部来自仿真，无设计值）：
+**测量面**：`WuqingTinyTraceConfig`（`traceField=true`）在 275 个 `tdd/inst` 镜像上跑 `+trace-field=1`；trace producer 记每条指令的 EX 入口拍（`trace-ex`，与 wuming 的 `exec … cycle=` 同义）、写回排空拍（`trace-wr` 的 `cycle=`）与退休拍。三个度量（全部来自仿真，无设计值）：
 
 - **`first_write`** = 该指令第一次写回排空拍 − EX 入口拍 ⇒ *issue → 结果可见*（依赖指令在 ID 当拍经 WB→ID 旁路取到）；
 - **`gap`** = 下一条顺序指令的 EX 拍 − 本条 EX 拍（只留 `next = ip+4` 且两侧都非控制转移的样本）⇒ *占用/吞吐*，即 wuming 表的口径；

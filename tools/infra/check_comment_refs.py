@@ -10,7 +10,7 @@ Why (user 2026-12-02):
 
 Scope / exemptions:
   The scan surface is fixed to ``hdl/``, ``sim/``, ``kernel/``,
-  ``tests/``, ``tools/``, ``docs/`` and ``toolchain/``.  Normative sources
+  ``tdd/``, ``tools/``, ``docs/`` and ``toolchain/``.  Normative sources
   (``sdd/spec/``, ``sdd/data/``, ``idl/``,
   ``sdd/contracts/``), decisions (``.tao/adr/``), task books
   (``.tao/tasks/``) and any ``archive/`` directory are not in that surface (or
@@ -57,7 +57,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # 目录归位后的扫描面：仿真器层（QEMU/gem5）、内核层
 # 与工具链层各自迁出后，扫描面必须跟着走，否则同一批文件悄悄离开门控
 # （静默缩小扫描面）。
-SCAN_ROOTS = ("hdl", "sim", "kernel", "tests", "tools", "docs", "toolchain")
+SCAN_ROOTS = ("hdl", "sim", "kernel", "tdd", "tools", "docs", "toolchain")
 
 # Any directory component named this is exempt (archives are history).
 EXEMPT_SEGMENTS = ("archive",)
@@ -86,7 +86,7 @@ TAG_RE = re.compile(r"\[[A-Za-z0-9._-]+\s*" + SIGN + r"[0-9]")
 NORMATIVE_ROOTS = ("sdd/spec", "sdd/contracts", "sdd/data", "idl", ".tao/adr", ".tao/tasks", ".tao/archive")
 
 # Generated/machine data kept as-is (phase B never hand-edits these).
-GENERATED_PREFIXES = ("tests/data/",)
+GENERATED_PREFIXES = ("tdd/data/",)
 GENERATED_FILES = ("sim/gem5/decode-assertions.tsv",)
 # Machine inputs kept verbatim (not comments; e.g. the toolchain matrix's
 # workaround text carries a spec reference for humans, but is data).
@@ -342,7 +342,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="check-comment-refs-") as td:
         root = Path(td)
         _write(root, "hdl/a.py", f"# see {SIGN}5.4 for the rule\n")
-        _write(root, "tests/b.S", f"# {SIGN}2.2\n")
+        _write(root, "tdd/b.S", f"# {SIGN}2.2\n")
         _write(root, "tools/c.py", "# no numeric ref here\n")
         _write(root, "toolchain/e.py", "# toolchain tree, no numeric ref\n")
         _write(root, "sim/gem5/z.py", "# simulator tree, no numeric ref\n")
@@ -369,7 +369,7 @@ def self_test() -> int:
         ok &= _one(root, 2)
         print("self-test: remove all hits -> PASS (0)")
         _write(root, "hdl/a.py", "# see the title\n")
-        _write(root, "tests/b.S", "# no ref\n")
+        _write(root, "tdd/b.S", "# no ref\n")
         ok &= _one(root, 0)
         print(f"self-test: toolchain/ is inside the scan surface (inject {SIGN}7.2 -> 1)")
         _write(root, "toolchain/g.py", f"# see {SIGN}7.2\n")

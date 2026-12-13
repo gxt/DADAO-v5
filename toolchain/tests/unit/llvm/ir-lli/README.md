@@ -1,6 +1,6 @@
 # Upstream IR ↔ `lli` value-level differential corpus (M6)
 
-Driver: `tools/testcases/diff_ir_lli.py`.
+Driver: `tdd/tools/diff_ir_lli.py`.
 
 This directory holds the **manifest** that drives a *value-level* differential
 check of the same LLVM IR through two independent back-ends:
@@ -17,7 +17,7 @@ returned by `@main`**:
 
 - host: `lli` runs `@main` natively and the OS truncates its `i64` return to the
   low byte (verified: `ret i64 300` ⇒ exit `44` = `300 & 0xFF`);
-- target: the startup stub `tests/ee-user/crt0_user.s` calls `@main`, then
+- target: the startup stub `tdd/ee-user/crt0_user.s` calls `@main`, then
   reports the returned value (`rd8`, the M6 ABI return register) through the
   semihosting `SYS_EXIT` service and QEMU propagates it to the host `$?` (low
   byte).
@@ -63,8 +63,8 @@ memory byte order and object layout:
 A green run only says "the two back-ends agree on the value channel for the
 included modules" — i.e. the **IR semantics are preserved** end-to-end. It does
 **not** prove the ISA execution semantics: the authoritative semantics come from
-the independent oracles / execution vectors (`tests/inst/`,
-`tools/testcases/validate_*.py`, `make test-codegen` / `check-qemu-semantics`).
+the independent oracles / execution vectors (`tdd/inst/`,
+`tdd/tools/validate_*.py`, `make test-codegen` / `check-qemu-semantics`).
 The `lli` result must never be used as a substitute for those.
 
 ## Structural closure (AGENTS.md「验证脚本反例门控」)
@@ -80,7 +80,7 @@ The `lli` result must never be used as a substitute for those.
 ## Corpus
 
 `corpus_roots` = `toolchain/tests/unit/llvm/codegen` + `toolchain/tests/unit/llvm/lit/CodeGen/DADAO`.  Every
-`.ll` under them is classified (include or exclude). `tests/ee-user/
+`.ll` under them is classified (include or exclude). `tdd/ee-user/
 dadao_mem_runtime.ll` is a runtime helper (not a CodeGen vector) and is outside
 the corpus.
 
@@ -88,10 +88,10 @@ the corpus.
 
 ```bash
 # value-level differential over every `include` case
-python3 tools/testcases/diff_ir_lli.py --work-dir /tmp/opencode/ir-lli/work
+python3 tdd/tools/diff_ir_lli.py --work-dir /tmp/opencode/ir-lli/work
 
 # built-in counter-example self-test (flip one host value -> must FAIL)
-python3 tools/testcases/diff_ir_lli.py --inject --work-dir /tmp/opencode/ir-lli/work
+python3 tdd/tools/diff_ir_lli.py --inject --work-dir /tmp/opencode/ir-lli/work
 ```
 
 Tools are resolved from the install root via `tools/infra/paths.py`

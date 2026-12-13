@@ -5,14 +5,14 @@
 @@ `contract-see /`（逐位等价于 `sdd/spec/DADAO-12 `）对齐，
 @@ 并作三方（chipyard / QEMU / gem5）**字节流全宽**比较（不再掩码低 16 位）。
 @@
-@@ 载体约定（与 `tests/inst/**` 同源）：一个 ELF 在三个平台上跑同一条硬件路径 ——
+@@ 载体约定（与 `tdd/inst/**` 同源）：一个 ELF 在三个平台上跑同一条硬件路径 ——
 @@ 异常向量 → 固件 hmon（`firmware/tiny/cfx_hmon_tiny.S`：最小保存-跳转）→
 @@ `escape` 回框架写在 hmon 数据页 `+0x18` 的回落点。固件把 `cg5 rc4/rc2/rc5`
 @@ 存进数据页 `+0x00/+0x08/+0x10`，探针在回落点读 `+0x00`（cause_id）与
 @@ `+0x10`（cause_info）各记 8 字节 ⇒ 每个用例 16 字节，按 `__PRINT` 逐字节打印。
 @@
 @@ 回落点地址用 `aip.si rb21, 0` + `add.si` 现场取（`rb0` 口径；标签差进不了立即数，
-@@ 见 `tests/inst/MIGRATION.md `）：`aip → add.si(+16) → st.o(返回槽) → 故障指令 → 回落点`
+@@ 见 `tdd/inst/MIGRATION.md `）：`aip → add.si(+16) → st.o(返回槽) → 故障指令 → 回落点`
 @@ 恒为 16 B ⇒ 每个用例同一个常量；`causeid.lds` 对每个用例的
 @@ `resume == aip + 16` 下 ASSERT（手写常量由链接器回读校验）。
 @@
@@ -27,7 +27,7 @@
 @@ `[57] NONPTW`（`DADAO-12 (四)`）；页表缺失类与 `ADWBFAIL` 在本 profile
 @@ 不可构造（无 TLB/PTW），非 `CFXMEM`/`CFXPERM` 的 cause 两个 wyde 必须全 0。
 
-	.include "tests/inst/macros/inst_test.inc"
+	.include "tdd/inst/macros/inst_test.inc"
 
 	__TEST_BEGIN
 

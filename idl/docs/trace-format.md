@@ -42,7 +42,7 @@
 
 ### 2.1 已知限制（记录，M20 复用时必须知道）
 
-- **`id`/`mn` 不是独立证据**：两侧都由 `sdd/data/opcodes.yaml` 的**同一张**编码表译码（QEMU 侧不用其反汇编，见 `idl/tools/idl_qemu_trace.py`）。因此两侧 `id`/`mn` 相等只证明「同一指令字经同一张表译成同一 id」，**不能**证明编码表本身与 ISA 一致——该字段的证据力由此让位；编码表与语义的一致性由其它判据承担（`check-idl` 的签名槽对 `tests/data/inst-signature/expected.tsv` 逐槽比对，期望值由 `.S` 内联常量派生）。
+- **`id`/`mn` 不是独立证据**：两侧都由 `sdd/data/opcodes.yaml` 的**同一张**编码表译码（QEMU 侧不用其反汇编，见 `idl/tools/idl_qemu_trace.py`）。因此两侧 `id`/`mn` 相等只证明「同一指令字经同一张表译成同一 id」，**不能**证明编码表本身与 ISA 一致——该字段的证据力由此让位；编码表与语义的一致性由其它判据承担（`check-idl` 的签名槽对 `tdd/data/inst-signature/expected.tsv` 逐槽比对，期望值由 `.S` 内联常量派生）。
 - **E3 放宽量（`rd8` 跳过覆盖率）**：`idl_check_trace.py` 逐例打印 `rd8_skip`；全清单（274 例）在 2026-11-25 实测为 **249457 条指令记录**，其中
   - `rd8_skip` = **149766/249457 条记录（60.0%）**——链例在每个检查点用 semihosting 打印，`SYS_WRITEC` 之后 `rd8` 长期处于「不可比」态（E3 的 taint 只在非 semihosting 指令重新写入 `rd8` 且值变化时解除）；
   - 口径：`rd8_skip` 计**记录数**，随用例集变化，引用须用脚本当次输出、不得写死。**覆盖率偏大的直接含义**：`rd8` 值证据力弱，M20 复用本格式时不得把它当独立功能证明，`rd8` 相关指令的功能判据须另配签名槽/定向用例。
@@ -94,7 +94,7 @@ gem5 Minor 与 wuqing（golden = wuming RTL）各自把逐指令观测**投影�
 
 ## 5. 生成、比对与样例
 
-命令（`<镜像目录>` = `tests/ee-tiny/run_inst_tiny.py --work-dir` 的运行期目录；`<bootrom>` = Tiny BootROM 镜像）：
+命令（`<镜像目录>` = `tdd/ee-tiny/run_inst_tiny.py --work-dir` 的运行期目录；`<bootrom>` = Tiny BootROM 镜像）：
 
 ```text
 # QEMU 侧 trace（同时写出入口态）

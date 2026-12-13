@@ -1,7 +1,7 @@
 # gem5/tiny_hmon — Kaiwu-Tiny `cfx_power` + `cfx3 hmon`
 
 
-> 本目录由 `tests/arch/hmon/` 迁入 `sim/tests/unit/gem5/tiny_hmon/`
+> 本目录由 `tdd/arch/hmon/` 迁入 `sim/tests/unit/gem5/tiny_hmon/`
 > （arch 只测 Kaiwu-Vast；Tiny 用例归 unit），驱动同步迁到
 > `sim/tests/unit/gem5/check_tiny_hmon.py`；判据未改。
 `TESTCASES`-style execution case for the Tiny machine's cfx set:
@@ -16,7 +16,7 @@ monitor).  Source: `sdd/spec/Kaiwu`, `sdd/spec/DADAO-12`,
 | `tiny_hmon.S` | SRAM-only application (fixed entry `0xffff_ff00_2000`): before each fault it writes its landing address to the return slot (data page +0x18); at the landing it records the four hmon data slots |
 | `tiny_hmon.lds` | Application layout: `.text` at `ENTRY`, `.rcheck` `ENTRY+0x2000`, `.data` `ENTRY+0x3100`, `.results` `ENTRY+0x4000` |
 | `tiny_hmon_layout.inc` | Application data-area offsets (slot pointer, fail counter, semihosting block) |
-| `tiny_hmon_min.S` | QEMU probe application (`tools/testcases/arch/min_rom_probe_integ007t.py`): same minimal-handler contract, 6 observation records |
+| `tiny_hmon_min.S` | QEMU probe application (`tdd/tools/arch/min_rom_probe_integ007t.py`): same minimal-handler contract, 6 observation records |
 | `expected.yaml` | Independent oracle (spec-derived cause ids, ELF-symbol IPs and return slots, profile-derived cg6 values) |
 
 The BootROM firmware (power stub + hmon handler) is **not** in this directory:
@@ -72,7 +72,7 @@ derives every cause record from the hmon SRAM data slots — code at `0x00`
 +0x20 saved rd63 / +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
 +0x18 framework return address (page at hmon SRAM + 0xC00).  The data page lies outside the image
 segment (power copies only the table `size` bytes).  The QEMU oracle for the
-same contract is `tools/testcases/arch/min_rom_probe_integ007t.py` on
+same contract is `tdd/tools/arch/min_rom_probe_integ007t.py` on
 `tiny_hmon_min.S`.
 
 ## Run

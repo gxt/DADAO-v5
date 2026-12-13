@@ -1,7 +1,7 @@
 /* i1_load_e2e.c — i1 (boolean) load end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
- * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
+ * code (low byte; tdd/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * Reproduces the shape end to end.  A static global with exactly two
  * stored values (its zero initializer and one constant written by a `noinline`

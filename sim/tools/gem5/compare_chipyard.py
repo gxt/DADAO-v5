@@ -19,7 +19,7 @@
 Stages (each one re-runnable; ``all`` = build + run + report):
 
     build   compile the embench subset through the existing e2e driver
-            (``tests/ee-tiny/run_embench_tiny.py``, tiny profile)
+            (``tdd/ee-tiny/run_embench_tiny.py``, tiny profile)
             and record the ELF facts + the corpus' own expected exit code
     run     run every case on both engines and keep the raw observations
     report  join the two sides, attribute the cycles to the model classes and
@@ -60,7 +60,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "infra"))
-sys.path.insert(0, str(ROOT / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(ROOT / "tdd" / "tools" / "lib"))
 sys.path.insert(0, str(ROOT / "hdl" / "tools" / "lib"))
 sys.path.insert(0, str(ROOT / "sim" / "tools" / "gem5"))
 
@@ -74,7 +74,7 @@ YAML = ROOT / "sdd/data/wuming-cycles.yaml"
 PROCESS_PATCH = ROOT / "sim/gem5/patches/src/arch/dadao/process.cc.patch"
 GEM5 = ROOT / ".work/source/gem5/build/DADAO/gem5.opt"
 CONFIG = ROOT / ".work/source/gem5/configs/dadao/se.py"
-E2E = ROOT / "tests" / "ee-tiny" / "run_embench_tiny.py"
+E2E = ROOT / "tdd" / "ee-tiny" / "run_embench_tiny.py"
 
 # The e2e driver's freestanding runtime prints these through the board shim;
 # a guest that exits 0 without ever running the benchmark would miss them.
@@ -149,7 +149,7 @@ def write_json(path, data):
 # provenance: the machine profile and gem5's own constants
 # ---------------------------------------------------------------------------
 def machine_profile(name="tiny"):
-    """Merged machine profile (sdd/data/machine.yaml + tests/ee-<env>/runtime.yaml)."""
+    """Merged machine profile (sdd/data/machine.yaml + tdd/ee-<env>/runtime.yaml)."""
     prof = _machine_profile.load(name)
     return prof.to_dict()
 
@@ -871,7 +871,7 @@ def render_report(rep):
       f"周期表 `{meta['table_sha']}`、doc `{meta['doc_sha']}`")
     w("- 复现：§6 一条命令（build 复用 embench e2e 驱动，run 双引擎，report 只读原始输出）")
     w(f"- 机器画像 `tiny`：SRAM `{layout['ram_base']:#x}` + {layout['ram_size'] // 1024 // 1024} MiB，"
-      f"SP `{layout['sp']:#x}`（`sdd/data/machine.yaml` + `tests/ee-tiny/runtime.yaml`）")
+      f"SP `{layout['sp']:#x}`（`sdd/data/machine.yaml` + `tdd/ee-tiny/runtime.yaml`）")
     w(f"- gem5 `se.py --cpu-type timing`：TimingSimpleCPU + NoncoherentXBar + "
       f"SimpleMemory，1 GHz；"
       f"mem `{layout['mem_base']:#x}`+"
@@ -1001,7 +1001,7 @@ def render_report(rep):
     w("    --md docs/TestReports/M17-wuming-timing.md")
     w("```")
     w("")
-    w("`build` 复用 `tests/ee-tiny/run_embench_tiny.py` 的编译行（tiny")
+    w("`build` 复用 `tdd/ee-tiny/run_embench_tiny.py` 的编译行（tiny")
     w("profile + freestanding runtime），ELF 与 L2 `check-tset-embench-*` 同源；`run` 每例")
     w("跑 chipyard 一次（带 `+verbose` 轨迹）+ gem5 两次（hooks on/off）；`report` 只读")
     w("原始输出并重跑周期表门控。")

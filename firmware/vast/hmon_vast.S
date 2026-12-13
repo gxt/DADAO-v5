@@ -40,7 +40,7 @@
 @@       hmon, i.e. hypv (bit5:4 = 11), hence the 0xF0 base.
 @@     * An unmatched cause stays on hmon_exit_b7 (unhandled fault).
 
-	.include "tests/shared/asm/machine-vast.inc"
+	.include "tdd/shared/asm/machine-vast.inc"
 
 	.ifndef	HMON_FAULT_POLICY
 	.equ	HMON_FAULT_POLICY, 0

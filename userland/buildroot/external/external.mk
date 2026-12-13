@@ -19,7 +19,7 @@ include $(sort $(wildcard $(BR2_EXTERNAL_DADAO_PATH)/package/*/*.mk))
 # needs an R_DADAO_COPY copy relocation, which lld refuses by design
 # (contract-dynlink).  -fPIC forms the data address through the GOT and
 # `-no-pie` keeps the image a dynamic ET_EXEC with
-# PT_INTERP=/lib/ld-musl-dadao.so.1.  Same flags as tests/ee-user/* and
+# PT_INTERP=/lib/ld-musl-dadao.so.1.  Same flags as tdd/ee-user/* and
 # package/{dadao-load,embench}.  Redefinition is safe: the package recipes
 # expand their _BUILD_CMDS variable when the target runs, and br2-external
 # makefiles are included after Buildroot's own packages.

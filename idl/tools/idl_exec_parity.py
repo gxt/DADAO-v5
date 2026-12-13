@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_exec_parity.py — `tests/inst` 载体的「最终架构状态/退出码」差分判据。
+"""check_exec_parity.py — `tdd/inst` 载体的「最终架构状态/退出码」差分判据。
 
 判据：
 

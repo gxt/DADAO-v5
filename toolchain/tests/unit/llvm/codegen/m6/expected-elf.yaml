@@ -8,7 +8,7 @@
 # program therefore uses the M4 ELF mechanism (llc -> llvm-mc -> ld.lld ->
 # QEMU `-kernel image.elf`, contract-elf.md) and is run with:
 #
-#   python3 tools/testcases/unit/run_elf_e2e.py \
+#   python3 tdd/tools/unit/run_elf_e2e.py \
 #       --vectors-dir toolchain/tests/unit/llvm/codegen/m6 \
 #       --expected    toolchain/tests/unit/llvm/codegen/m6/expected-elf.yaml \
 #       --work-dir    .dadao/tests/elf-m6
@@ -19,7 +19,7 @@
 # are not yet emitted by the assembler, so their vector is
 # temporarily deferred; see toolchain/tests/unit/llvm/lit/MC/DADAO/m6-ldst-symbol.s.)
 #
-# Independent oracle: see tools/testcases/validate_m6_vectors.py (host-side IR
+# Independent oracle: see tdd/tools/validate_m6_vectors.py (host-side IR
 # semantics; never llc / ld.lld / QEMU).
 schema: m6-elf-vectors-v1
 

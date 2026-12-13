@@ -210,7 +210,7 @@ static void reap_zombies(void)
  * point at the writable 1777 /tmp so a non-root case has a writable scratch
  * area without changing the cwd (the /cases argv paths are relative to /).
  */
-/* /cases paths are image-relative ("tests/..."); make them absolute. */
+/* /cases paths are image-relative ("tdd/..."); make them absolute. */
 static void absolute_path(char *out, size_t size, const char *path)
 {
 	if (path[0] == '/')

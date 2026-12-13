@@ -144,11 +144,11 @@ for p, v in PTE_EVICT.items():
 
 def cause_one_hots(root: pathlib.Path) -> tuple[int, int]:
     """`(UNDI, CFXTRAP)` one-hots from the contract's cause table."""
-    # cfx4 的 checker 已迁到 `tests/arch/ptw/`，位号解析
+    # cfx4 的 checker 已迁到 `tdd/arch/ptw/`，位号解析
     # 复用同一份 `bit_table`（避免第二套 contract-see / 解析）。
     spec = importlib.util.spec_from_file_location(
         "ptw_regs_bits",
-        HERE.parents[3] / "tests" / "arch" / "ptw" / "check_ptw_regs.py")
+        HERE.parents[3] / "tdd" / "arch" / "ptw" / "check_ptw_regs.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     table = mod.bit_table(root)

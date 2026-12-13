@@ -93,7 +93,7 @@ SCRATCH = (Path(os.environ.get("K5G_TMP")
 
 SPEC_DADAO12 = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 MAKEFILE = _REPO / "Makefile"
-L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
+L3_RUN = _REPO / "tdd" / "tools" / "l3_run.py"
 SERIES = _REPO / "kernel" / "linux" / "series"
 TESTS_DIR = _REPO / "kernel" / "tests" / "unit" / "linux"
 SOURCE = linux_paths.linux_source_dir()

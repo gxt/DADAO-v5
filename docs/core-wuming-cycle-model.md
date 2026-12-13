@@ -115,7 +115,7 @@
 
 **方法**（本册唯一口径，沿用 `008`–`018`）：
 
-- **载体**：`tests/inst/**/*.S` 的 **272 个镜像**（一个 opcode id 一个镜像），`llvm-mc` + `ld.lld`（`tests/ee-tiny/tests_inst_tiny.lds`）汇编，`+loadmem=` 装进 chipyard `simulator-chipyard.harness-WumingTinyConfig` 全核准；M19 的增量用「16 条同指令块」探针与各任务改前/改后二进制双测。
+- **载体**：`tdd/inst/**/*.S` 的 **272 个镜像**（一个 opcode id 一个镜像），`llvm-mc` + `ld.lld`（`tdd/ee-tiny/tests_inst_tiny.lds`）汇编，`+loadmem=` 装进 chipyard `simulator-chipyard.harness-WumingTinyConfig` 全核准；M19 的增量用「16 条同指令块」探针与各任务改前/改后二进制双测。
 - **采样**：`+verbose` 打开 `WumingCore: exec ip=… inst=… cycle=…` 观测点，取**相邻两条 `exec` 的 `cycle=` 差**，归给前一条指令；若下一条不是「本指令 +4」且该指令不是控制转移，则该样本**丢弃**（中间有一次未打印的取指重填，会把别人的拍数算进来）。
 - **操作数**：每个 `.S` 自带 semantic / boundary / overlap 等 5–13 个**不同操作数**用例，同族由多个镜像共同给样本；M19 的块探针每类 16 条同指令、取块内相邻 `exec` 差值的最小值（stall 只会让差值变大）。
 - **取值**：静态单拍/定长族取**与取指无关的最小值**；多周期族（FP 除/开方/取余、`ldm`/`stm`）取该操作数/N 下的中位数；控制转移把「取指队列命中」与「跨 beat 目标」分两种情形列出；

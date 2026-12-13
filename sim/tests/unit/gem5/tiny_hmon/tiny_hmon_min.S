@@ -21,7 +21,7 @@
 @@
 @@ 结果：连续 6 条 64 字节记录（id, cause_id, cause_ip, cause_info,
 @@ rd63_after, saved_rd63, return_slot, poison）写到 RESULTS，经 semihosting
-@@ SYS_OPEN/SYS_WRITE 导出；判据由 tools/testcases/arch/min_rom_probe_integ007t.py
+@@ SYS_OPEN/SYS_WRITE 导出；判据由 tdd/tools/arch/min_rom_probe_integ007t.py
 @@ 用独立期望值逐值比较。
 
 	.include "machine-tiny.inc"

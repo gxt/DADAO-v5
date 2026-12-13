@@ -21,11 +21,11 @@ The vectors carry `sequence: [word, ...]` where the semantic answer needs more
 than one instruction (`sc` can only succeed after a same-word `lr`; the
 "reservation is cleared on failure" rule needs lr → failing sc → sc).
 `sequence` is an optional harness field: without it the emitted binary is
-byte-identical to the single-word path (tools/testcases/lib/build_test_binary.py).
+byte-identical to the single-word path (tdd/tools/lib/build_test_binary.py).
 
 Output (wired into `check-qemu-semantics` by the Makefile carrier list):
-  tests/inst/atomics/atomics-lrsc.yaml
-  tests/inst/atomics/atomics-fence.yaml
+  tdd/inst/atomics/atomics-lrsc.yaml
+  tdd/inst/atomics/atomics-fence.yaml
 
 Usage:
   python3 sim/tools/qemu/generate_atomics_vectors.py           # write both YAMLs
@@ -41,7 +41,7 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 OPCODES = os.path.join(ROOT, "sdd", "data", "opcodes.yaml")
-OUT_DIR = os.path.join(ROOT, "tests", "inst", "atomics")
+OUT_DIR = os.path.join(ROOT, "tdd", "inst", "atomics")
 OUT_LRSC = os.path.join(OUT_DIR, "atomics-lrsc.yaml")
 OUT_FENCE = os.path.join(OUT_DIR, "atomics-fence.yaml")
 
@@ -50,9 +50,9 @@ SPEC_FENCE = "SimRISC-11: fence"
 
 WIDTH = {"o": 8, "t": 4, "w": 2, "b": 1}
 
-# Geometry comes from sdd/data/machine.yaml + tests/ee-tiny/runtime.yaml;
+# Geometry comes from sdd/data/machine.yaml + tdd/ee-tiny/runtime.yaml;
 # the vectors emit @RAM_BASE tokens, never absolute addresses.
-sys.path.insert(0, os.path.join(ROOT, "tools", "testcases", "lib"))
+sys.path.insert(0, os.path.join(ROOT, "tdd", "tools", "lib"))
 import machine_profile as _machine_profile  # noqa: E402
 _PROFILE = _machine_profile.load("tiny")
 RAM_BASE = _PROFILE.ram_base

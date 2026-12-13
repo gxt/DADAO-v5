@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """k0_boot_probe.py — Kaiwu-Vast K1 boot probe.
 
-Builds the K1 firmware (`tests/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`: boot hmon + smon) on top of
+Builds the K1 firmware (`tdd/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`: boot hmon + smon) on top of
 the reused step5 power stage, builds the minimal raw/ELF probe kernel, runs it
 on `qemu-system-dadao -machine kaiwu-vast,bootrom-image=...,-kernel ...` and
 checks the frozen startup ABI of `sdd/spec/Kaiwu` field by field.
@@ -46,7 +46,7 @@ import sys
 
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
-for _sub in (("tools", "infra"), ("tools", "testcases", "lib")):
+for _sub in (("tools", "infra"), ("tdd", "tools", "lib")):
     _p = os.path.join(_REPO, *_sub)
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -56,7 +56,7 @@ import writer_guard  # noqa: E402
 import yaml  # noqa: E402
 
 CONTRACT = os.path.join(_REPO, "sdd", "data", "linux-boot.yaml")
-K0_DIR = os.path.join(_REPO, "tests", "ee-vast")
+K0_DIR = os.path.join(_REPO, "tdd", "ee-vast")
 STEP5_DIR = os.path.join(_REPO, "firmware", "vast")
 BUILD_STEP5 = os.path.join(_REPO, "firmware", "build",
                            "build_step5_bootrom.py")

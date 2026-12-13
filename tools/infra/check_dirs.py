@@ -8,7 +8,7 @@ Checks (all fail-closed):
   2. Scans version-controlled scripts/build files for the symlink prefix
      ``/home/ubuntu/tao`` (must use real path or relative path instead).
   3. ``sim/tools/gem5/b7_ref.py`` loads its spec-exact primitives by **file path**
-     (``tools/testcases/lib/fp_spec_*.py``); a stale path or a deleted module
+     (``tdd/tools/lib/fp_spec_*.py``); a stale path or a deleted module
      only blows up at run time, and ``check_b7.py`` is not in any make gate.
      Static assertion: every declared ``_load()`` target exists, imports, and
      exports the symbols ``b7_ref`` uses.
@@ -45,7 +45,7 @@ SCAN_GLOBS = [
     "tools/**/*.py",
     "sdd/**/*.py",
     "sim/**/*.py",
-    "tests/**/*.py",
+    "tdd/**/*.py",
     "toolchain/**/*.py",
     ".manifests.toml",
     "*/.manifests.toml",

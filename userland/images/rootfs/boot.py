@@ -2,7 +2,7 @@
 """Boot the EROFS rootfs on QEMU or gem5 (Vast) and feed the shell a script.
 
 Both Vast platforms boot the same products: this image's ``vmlinux`` (the boot
-initramfs is embedded), the BootROM built from ``tests/ee-vast`` through the
+initramfs is embedded), the BootROM built from ``tdd/ee-vast`` through the
 shared ``sim.tools.qemu.k0_boot_probe`` builder, and ``sd.img`` attached to
 ``cfx_blk`` (QEMU: ``-machine kaiwu-vast,...,blk-drive=blk0`` +
 ``-drive if=none,...``; gem5: ``configs/dadao/fs.py --sd-image``).
@@ -65,7 +65,7 @@ def hmon_source(hmon_src: Path | None) -> Path:
     """The hmon source the firmware is built from (default: the repo's)."""
     if hmon_src is not None:
         return hmon_src
-    return _REPO / "tests" / "ee-vast" / "hmon_k0_vast.S"
+    return _REPO / "tdd" / "ee-vast" / "hmon_k0_vast.S"
 
 
 def warn_missing_blk_permission(hmon_src: Path | None) -> None:
@@ -165,7 +165,7 @@ def main() -> int:
     parser.add_argument("--log", default=None, help="combined output log")
     parser.add_argument("--hmon-src", default=None,
                         help="hmon assembly to build the BootROM from "
-                             "(default tests/ee-vast/hmon_k0_vast.S)")
+                             "(default tdd/ee-vast/hmon_k0_vast.S)")
     parser.add_argument("--initrd", default=None,
                         help="external cpio newc archive overriding the embedded "
                              "boot initramfs (debugging / A-B evidence)")

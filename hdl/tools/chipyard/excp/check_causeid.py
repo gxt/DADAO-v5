@@ -39,7 +39,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[4]
 
 RECORD = 16                      # 每用例 2 × 8 字节（cause_id, cause_info）
-RAM_BASE = 0xFFFF_FF00_0000      # `tests/shared/asm/machine-tiny.inc`
+RAM_BASE = 0xFFFF_FF00_0000      # `tdd/shared/asm/machine-tiny.inc`
 
 # 用例表（与 `hdl/tools/chipyard/excp/causeid.S` 的用例顺序一一对应；本表只写
 # 「哪个用例、哪个大类、哪个子原因符号名、info 期望」，**位号由合约解析**）。

@@ -3,7 +3,7 @@
 
 - **生成时间**：2026-11-10（本地 `Asia/Shanghai`）
 - **覆盖范围**：`Kaiwu-Tiny`（`hypv` 恒态）；**chipyard 列暂缺**（核未就绪，非 `N/A` 的伪值）
-- **数据来源**：（QEMU Tiny hmon）、（gem5 Tiny hmon）、（Tiny 恒 `hypv` + `cg3` 限制）、全量长尾（`tests/data/m13-001-static-3600s-full.json`、`tests/data/m13-002-dynamic-3600s-full.json`）
+- **数据来源**：（QEMU Tiny hmon）、（gem5 Tiny hmon）、（Tiny 恒 `hypv` + `cg3` 限制）、全量长尾（`tdd/data/m13-001-static-3600s-full.json`、`tdd/data/m13-002-dynamic-3600s-full.json`）
 - **机器指纹**：节点 Intel Xeon E7-4820 @2.00 GHz（nproc 64）跑长尾；主控机 AMD EPYC 7773X 跑组件构建。`gem5.opt` md5 `53466b82…`（25.1.0.1）、`qemu-dadao` md5 `3c4660d2…`（11.1.1）、musl HEAD `61bd50e5…`
 
 ## 1. 结论
@@ -36,7 +36,7 @@
 ```sh
 make build-gem5                       # 组件构建（主控机）
 python3 sim/tests/unit/gem5/check_tiny_hmon.py # gem5 Tiny 两件装载 + hmon 的 237 条 oracle
-python3 tools/testcases/tset/gem5-se-baseline/run_engine_ratio.py \
+python3 tdd/tools/tset/gem5-se-baseline/run_engine_ratio.py \
   --selection timeout-inventory --link-mode dynamic --jobs 48 \
   --gem5-timeout 3600 --qemu-timeout 3600 --resume
 ```

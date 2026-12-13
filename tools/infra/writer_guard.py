@@ -14,7 +14,7 @@ started by one session *replaces binaries another session is reading*:
 
 gate.lock (sdd/process/Process-07) only serializes make targets inside one
 worktree and says nothing to a *reader*: a review runs
-``python3 tests/ee-tiny/run_inst_tiny.py`` directly, takes no lock, and
+``python3 tdd/ee-tiny/run_inst_tiny.py`` directly, takes no lock, and
 cannot tell that ``gem5.opt`` is being rewritten.
 
 Two mechanisms, both mechanical:
@@ -52,7 +52,7 @@ reported as ``overdue``.
 
 Known boundary: the reader guards protect the wired entries only
 (``check-writer-guards`` asserts each one still calls the guard); per-task
-one-off probes (``tools/testcases/arch/min_rom_probe_*.py``) are not wired and
+one-off probes (``tdd/tools/arch/min_rom_probe_*.py``) are not wired and
 still rely on their task book's md5 assertions.
 
 The registry path can be overridden for self-tests / diagnosis

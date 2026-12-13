@@ -27,8 +27,8 @@
 @@ 只使用整数子集（ld.o/st.o/set.zw/set.rd/or.w/and.o/shr.uo/
 @@ add.o/sub.o/cmp.uo/add.si/jump）+ br.*/cfx2rc/trap，以及 rb2rd（读当前 IP）。
 
-	.include "tests/shared/asm/machine-tiny.inc"
-	.include "tests/shared/asm/power_rearm.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/power_rearm.inc"
 
 	.text
 	@@ 与 `cfx_hmon_tiny.S` 的 HMON_SLOT_REARM 及构建器常量同值（hmon 数据页 +0x78）

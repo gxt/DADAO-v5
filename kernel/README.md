@@ -2,7 +2,7 @@
 
 本目录是 **DADAO Linux 内核层**的唯一真源：内核移植补丁树、LTP 语料补丁树、
 内核测试/探针、内核构建与套件脚本同处一树。按用户
-2026-12-11 裁定从 `hdl/` 的两棵内核组件补丁树、`tests/unit/` 的内核
+2026-12-11 裁定从 `hdl/` 的两棵内核组件补丁树、`tdd/unit/` 的内核
 测试与 `tools/` 的内核脚本 1:1 迁入（`git mv`，补丁与源码内容逐字节不变）。
 
 ## 布局
@@ -12,7 +12,7 @@ kernel/
   linux/        内核组件：patches/（arch/dadao + 少量上游文件）、series、README、
                 changelog、kernel-diff-vs-mainstream-isa.md
   ltp/          LTP 语料组件：patches/、series、README、changelog
-  tests/unit/   内核门控与探针（check_k0..k6、check_toolchain、check_config_pins、
+  tdd/unit/   内核门控与探针（check_k0..k6、check_toolchain、check_config_pins、
                 check_boot_contract、k1/k2/k4/k5/m18/m45 探针）+ suite/（kselftest 与
                 LTP 的用例清单、分诊台账、适配补丁）
   tools/        构建与运行脚本（make_defconfig / make_vmlinux / boot_busybox /

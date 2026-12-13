@@ -33,7 +33,7 @@
 @@ OBJ: {{[0-9a-f]+:}} 3e 80 34 d0{{.*}}ldm.o{{.*}}{rf32:rf47}, [rb3, rd19]
 	ldm.o {rf32:rf47}, [rb3, rd19]
 
-@@ --- 非法：rf55 + 10 = 65 > 64（触发字；tests/inst/01-load-store/
+@@ --- 非法：rf55 + 10 = 65 > 64（触发字；tdd/inst/01-load-store/
 @@     ldm.o_rrri_rf.S 第 116 行的 TEST_FAULT_ENC 原始字） ---
 @@ OBJ: {{[0-9a-f]+:}} 3e dc 30 4a{{.*}}<unknown>
 	.dd.t32	0x3EDC304A
@@ -70,7 +70,7 @@
 @@ OBJ: {{[0-9a-f]+:}} 44 00 42 03{{.*}}ftcls{{.*}}{rd4:rd6}, {rf8:rf10}
 	ftcls {rd4:rd6}, {rf8:rf10}
 
-@@ --- 非法：orri classify 源窗口 rf61 + 4（tests/inst/07-floating-point/
+@@ --- 非法：orri classify 源窗口 rf61 + 4（tdd/inst/07-floating-point/
 @@     ftcls_orri_rf.S 第 61 行） ---
 @@ OBJ: {{[0-9a-f]+:}} 44 01 4f 44{{.*}}<unknown>
 	.dd.t32	0x44014F44

@@ -177,12 +177,12 @@ builds both).  The ROM itself is the same `DadaoSparseBootROM`/`SparseTLROM`
 path as the simulation profile; the new image is only a few KiB of nonzero
 content, so the sparse ROM materialises ~512 words instead of a 64 KiB mux.
 
-Board smoke (user present): load `tests/unit/host/vast_smoke_app.S`'s flat
+Board smoke (user present): load `tdd/unit/host/vast_smoke_app.S`'s flat
 image into hmon `+0x2000`, release, then read `EXIT_BLOCK` (`+0x30`) and
 `SIGNATURE` (`+0x1000`):
 
 ```sh
-python3 tests/unit/host/board_vast_smoke.py --remote <board> --board-dir <dir> \
+python3 tdd/unit/host/board_vast_smoke.py --remote <board> --board-dir <dir> \
   --bit <bitstream> --image vast_smoke_app.bin --expect-sig vast_smoke_app.sig
 ```
 
@@ -249,18 +249,18 @@ mem_axi4_0 --(64b @ 50 MHz)--> axi_clock_converter_0  (50 -> ui_clk 200 MHz)
 Board DDR self-check (no user needed; the runner re-programs up to 3 times):
 
 ```sh
-python3 tests/unit/host/board_cfx_run.py --case arch-ddr-001 \
+python3 tdd/unit/host/board_cfx_run.py --case arch-ddr-001 \
   --remote fire --board-dir <task>-1-<date> --bit <bitstream> \
   --json-out <evidence>/board/board.json
 ```
 
-`tests/ee-vast/ddr_vast.S` runs as the delivered platform state
+`tdd/ee-vast/ddr_vast.S` runs as the delivered platform state
 (`cfx_hmon`/hypv, translation off, so addresses are PAs) and checks: 1 KiB
 patterns at PA 0, 1 MiB and 512 MiB; `cfx_pmem` DMA CFX->PA and PA->CFX over
 0x800 B with element-by-element comparison; a DMA whose target is
 `0x4000_0000` rejected at `START` with `ERROR | PA_FAULT`; and a CPU store to
 the same PA raising `CFXMEM` (cause id/cause info captured by an hmon fault
-handler that then `escape`s back).  `tests/ee-vast/check_ddr_vast.py` is the
+handler that then `escape`s back).  `tdd/ee-vast/check_ddr_vast.py` is the
 oracle for the 11 signature slots.
 
 ## Programming (not executed by this task)

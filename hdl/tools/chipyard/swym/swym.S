@@ -23,7 +23,7 @@
 @@   simulator-chipyard.harness-WumingTinyConfig +permissive +verbose \
 @@       +loadmem=swym.elf +semiout=swym.out +max-cycles=... +permissive-off none
 
-	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
 
 	.equ	PARAM, ENTRY + 0x6000		@@ SYS_EXIT 参数块
 

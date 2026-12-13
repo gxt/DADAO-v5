@@ -223,7 +223,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="spec_cite 目标存在性门控")
     ap.add_argument("--spec-dir", type=Path, default=SPEC)
     ap.add_argument("--contracts", type=Path, default=ROOT / "sdd" / "data")
-    ap.add_argument("--tests", type=Path, default=ROOT / "tests")
+    ap.add_argument("--tests", type=Path, default=ROOT / "tdd")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     if args.self_test:

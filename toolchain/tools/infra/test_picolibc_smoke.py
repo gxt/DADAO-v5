@@ -68,15 +68,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.infra import paths  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tdd" / "tools" / "lib"))
 import machine_profile  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
 SYSROOT = paths.picolibc_sysroot_dir()
-# 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
-# `tests/ee-tiny/`；公共段已内联进 lds。
-CRT0 = REPO_ROOT / "tests" / "ee-tiny" / "crt0_tiny_picolibc.S"
+# 资产归属：crt0 在 `tdd/ee-user/`，Tiny lds 在
+# `tdd/ee-tiny/`；公共段已内联进 lds。
+CRT0 = REPO_ROOT / "tdd" / "ee-tiny" / "crt0_tiny_picolibc.S"
 PICOLIBC_CRT0 = SYSROOT / "lib" / "crt0-semihost.o"
 LDS = SYSROOT / "lib" / "picolibc_noflash.ld"
 BOOTROM = paths.test_artifacts_dir() / "bootrom" / "tiny" / "bootrom_tiny.bin"

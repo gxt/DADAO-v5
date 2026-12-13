@@ -2,12 +2,12 @@
  * `atomics_e2e` -- compiler-level atomics on the Tiny machine (M13).
  *
  * Layer split (user ruling A, 2026-11-15): the *instruction* layer (lr/sc RMW
- * synthesis order) is carried by `tests/inst/00-isa-design/atomic_rmw.S`
+ * synthesis order) is carried by `tdd/inst/00-isa-design/atomic_rmw.S`
  * the *compiler* layer -- the value semantics of the
  * `__atomic_*` builtins and the C11 `<stdatomic.h>` wrappers -- is what this
  * guest program executes for real.  Contention behaviour (ABA, mutual-exclusion
  * counters, `a_barrier` observables, `fence` ordering strength) cannot be
- * observed on one hart and is registered as a GAP in `tests/inst/MIGRATION.md`.
+ * observed on one hart and is registered as a GAP in `tdd/inst/MIGRATION.md`.
  *
  * Contract: `contract-isa.md` `lr`/`sc` (load-reserved / store-conditional) and
  * `sdd/spec/SimRISC-12` `fence`; the C-level expectations below are plain C11

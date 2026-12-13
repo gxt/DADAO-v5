@@ -13,7 +13,7 @@ The kernel side is the M20 change in `arch/dadao/kernel/setup.c`
 The gate builds a K6-style image (`CONFIG_DADAO_K6_SHELL=y`) plus
 `CONFIG_DADAO_MEMRAS_SELFTEST=y` and boots it on Kaiwu-Vast.  The shell runs the
 image's own `/init.musl memras-test` several times and then once more after
-`randomize_va_space = 0`.  The user half (tests/shared/init/init.c):
+`randomize_va_space = 0`.  The user half (tdd/shared/init/init.c):
 
   * reads its own `ra0`, asserts `MRPTR == stack_top - 8` and the sentinel slot;
   * asserts every argc/argv/envp/auxv/string byte is below

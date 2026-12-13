@@ -4,7 +4,7 @@
 @@ 共有 mode 行（`cg0`–`cg2 rc0`–`rc3`/`rc14`/`rc15`）、`cg3 rc12` 的
 @@ `hypv_cg_reg_deleg`，以及 `cfx0`–`cfx3` 的 `cg15 rc2`
 @@ `cfx_<monitor>_async_intr_mask`。期望值全部由宿主 `check_moderows.py` 现场
-@@ 从 `tests/data/cfx/cfx-register-matrix.tsv` 派生（reset/access/平台列），
+@@ 从 `tdd/data/cfx/cfx-register-matrix.tsv` 派生（reset/access/平台列），
 @@ 本文件只提供探针输入（写入哨兵）。
 @@
 @@ 载体：两台机器同一份源，`--defsym MACHINE_TINY=1` 选 Tiny。
@@ -25,9 +25,9 @@
 @@           + cg0 rc14 写 1 / 读回 + cg2 rc15 写 VEC_W / 读回
 @@           + cg3 rc12 读 / 写 0 / 读回 + cg0 rc0 写 SENT_A / 读回。
 
-	.include "tests/shared/asm/signature.inc"
-	.include "tests/shared/asm/perm_hypv.inc"
-	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/signature.inc"
+	.include "tdd/shared/asm/perm_hypv.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
 
 	@@ 头区随机器（sdd/spec/Kaiwu）：Tiny 主 SRAM +0x1000/+0x30；
 	@@ Vast H 态 hmon mode-SRAM +0x1000/+0x30。

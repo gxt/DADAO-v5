@@ -1,7 +1,7 @@
 /* switch_jt_e2e.c — jump-table switch E2E vector.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
- * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
+ * exit code (tdd/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * A dense `switch` is lowered to a jump table (ISD::BR_JT): the table lives in
  * a read-only data section as one 8-byte absolute case address per entry

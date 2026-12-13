@@ -25,7 +25,7 @@ end-to-end test built by `make test-codegen`.
 `expected.yaml`'s `expected_exit_code` values are derived on the host from the
 LLVM IR semantics (64-bit two's-complement integer arithmetic, big-endian memory
 per `contract-abi.md`).  They are **not** produced by `llc` or QEMU.
-`tools/testcases/validate_codegen_vectors.py` re-derives every value with an
+`tdd/tools/validate_codegen_vectors.py` re-derives every value with an
 embedded host-side model and rejects mismatches.
 
 ## Program ↔ coverage table
@@ -53,7 +53,7 @@ Coverage points follow the M3 coverage plan (C1/C4/C5/C12/C13/C14/C17).
 ## Validate
 
 ```
-python3 tools/testcases/validate_codegen_vectors.py
+python3 tdd/tools/validate_codegen_vectors.py
 ```
 
 Exits non-zero on any schema / coverage / IR-shape / expected-value mismatch.

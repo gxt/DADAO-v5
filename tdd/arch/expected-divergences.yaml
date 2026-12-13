@@ -1,0 +1,84 @@
+# expected-divergences.yaml — 三方（QEMU/gem5/RTL）差分允许的差异清单
+#
+# 用户 2026-11-22 裁定：三方一致为准；有差异必须由用户裁定并登记在此。
+# 每条写：kind（permanent / temporary）、scope、impact（影响面）、reason、user_ruling（裁定日期）、status。
+# temporary 项在对应任务合入后删除；permanent 项长期保留。
+# 可选 `slots`：机器可读的**逐槽例外**（用例的 RTL 承载按此比对，不让差异静默
+# 逃过判据）——`case` + `slot`（0 基）+ `chipyard`（RTL 侧期望）；该槽在
+# QEMU/gem5 侧仍按规范值判。差异被修好时该例外不再成立 ⇒ 承载判红，提示删除条目。
+schema: 1
+updated: "2026-11-30"
+
+divergences:
+  - id: DIV-01
+    kind: permanent
+    scope: [qemu]
+    impact: "QEMU 的 cfx5 时序/替换策略不作为判据；只比功能语义与签名。"
+    reason: "QEMU 是功能模型，cache 时序/替换策略不建模（用户 2026-11-22 同意）。"
+    user_ruling: "2026-11-22"
+    status: active
+
+  - id: DIV-02
+    kind: permanent
+    scope: [gem5]
+    impact: "gem5 的 I-Cache 命中/缺失计数不作为 arch 功能判据。"
+    reason: "I-Cache 命中/缺失属性能观测，arch 功能只比命令与数据效果（用户 2026-11-22 同意）。"
+    user_ruling: "2026-11-22"
+    status: active
+
+  - id: DIV-03
+    kind: permanent
+    scope: [chipyard]
+    impact: "RTL 的预取/I-D 一致性不在 M16 用例范围内。"
+    reason: "RTL 当前未实现投机预取与 I/D 一致性；相关交互另立任务（用户 2026-11-22 同意）。"
+    user_ruling: "2026-11-22"
+    status: active
+
+  - id: DIV-04
+    kind: temporary
+    scope: [qemu, gem5, chipyard]
+    impact: "ADWBFAIL（CFXMEM [56]）不做用例（用户 2026-11-25 裁定）：三平台都不构造 A/D 回写失败，`arch-ptw-007` 只保留成功的 flush 回写+删除。"
+    reason: "用户裁定：页表必须放在内存里（PTE 一律用内存的物理地址，不得放 BootROM/只读镜像），且不构建 ADWBFAIL 的测试用例。RTL 的 `ptw_walk`（`CASE_ADWB`）/`ptw_tlb`（`CASE_OR`）注入镜像仅为实现层内部证据，不构成用例覆盖。"
+    user_ruling: "2026-11-25"
+    status: wont-fix
+    closed_in: M16
+    close_when: "不适用：用户 2026-11-25 裁定 ADWBFAIL 不做用例，本条目直接关闭"
+
+  - id: DIV-05
+    kind: temporary
+    scope: [chipyard]
+    impact: "cfx0/2 的 U/S/H 模式进入路由（进入目标 / switch_run_mode / 异常帧 / trap / escape / CFXPERM）目前只在 RTL 探针上验证，不参与三方逐槽比较。"
+    reason: "RTL 的 U/S 路由已在落地并由 `tdd/arch/umon/mode_entry.S` 覆盖；三方载体要等 `run_arch.py` 的 chipyard 后端接入（当前 fail-closed）与 QEMU/gem5 复用同一 case。"
+    user_ruling: "2026-11-22"
+    status: active
+    close_when: "chipyard 后端接入 run_arch 且 QEMU/gem5 跑同一 mode_entry case"
+
+  - id: DIV-17
+    kind: temporary
+    scope: [chipyard]
+    impact: "RTL 的 Vast 固定 BootROM 以 **cfx_power(63)/hypv** 交付 `+loadmem` 测试体（`sdd/spec/Kaiwu §6.2` 的 Tiny 保存-跳转 hmon），而 QEMU/gem5 的 Vast 固件以 **cfx_hmon(3)** 交付；`arch-hart-001` 首次同步 `trap cfx_hmon` 的 `cg5 rc1 prev_cfx_code` / `rc9 escape_cfx_code` 因此为 63 而非 3。0.8.1-rc 的 `cg15`/`cg16` 源接口迁移后仍只剩这 2 槽差异（其余 122 槽逐槽相同）。"
+    reason: " 的 `cfx15.S` 以 QEMU/gem5 的 hmon 起点派生期望；RTL 载体仍走 Tiny hmon 保存-跳转路径。源接口/捕获/ack 语义本身一致（实测）。"
+    user_ruling: "2026-11-26（仅登记 RTL 交付环境差异，不改规范值；复核保留）"
+    status: active
+    close_when: "RTL Vast 的测试体交付统一为 cfx_hmon 起点（chipyard 侧 BootROM 载体任务）"
+    slots:
+      - {case: arch-hart-001, slot: 1, chipyard: 63}
+      - {case: arch-hart-001, slot: 7, chipyard: 63}
+
+  - id: DIV-09
+    kind: temporary
+    scope: [chipyard]
+    impact: "U/S 访问**无 `<mode>` 行**的 cfx（Vast 上为 cfx3/cfx4；Tiny 的 legacy cfx63 亦同）一律 fail-closed ⇒ `CFXPERM`；QEMU 为每个 cfx 建有模式行，可由固件按需开放。"
+    reason: "019/020 只给 cfx0/cfx2 打开模式行（cfx3 保持 legacy、cfx4 只实现 cg8/cg9/cg12）；cfx5/15/32/62 的模式行已随 027/021–023 落地。"
+    user_ruling: "2026-11-22（任务书：020 仅补 cfx0/2 路由）；2026-11-25 收窄（cfx5 随 RTL 落地）"
+    status: active
+    close_when: "cfx3/cfx4（及 Tiny 的 cfx63）的 `<mode>` 行落地"
+
+  - id: DIV-15
+    kind: permanent
+    scope: [qemu]
+    impact: "QEMU 的 I 侧「D 写回后未发 I 命令仍取到新码」不可判：`cache.body.S` 的 I 侧用例只断言 invalidate/flush 后取指重取（三方逐槽），不把「I|clean 是 no-op 的旧指令可见性」放进槽。"
+    reason: "QEMU 是功能模型，没有 I 阵列：任何写回 RAM 的 `address_space_write` 都会经 `DIRTY_MEMORY_CODE` 的 `tb_invalidate_phys_range` 使 TB 失效（新发现①）。因此「D clean 后未发 I 命令」在 QEMU 上恒取新码，而 CACHE-19 的 `I|clean` no-op 要求在 gem5/RTL 上仍取旧码——同一槽在 QEMU 上不可能与 gem5/RTL 同值。该点的独立判据改由 RTL 缓存日志承担（`check_cache_rtl.py`：`icache` 不得出现 `op=clean`），gem5 的负例的证据承担。"
+    user_ruling: "2026-11-24（本任务；DIV-01 的同类功能模型限制）"
+    status: active
+

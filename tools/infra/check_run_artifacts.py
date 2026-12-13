@@ -52,12 +52,12 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
 # Paths relative to the repo root (the user-mode suite
-# drivers moved to `tests/ee-user/`; `tools/testcases/run_*.py` are thin
+# drivers moved to `tdd/ee-user/`; `tdd/tools/run_*.py` are thin
 # wrappers that keep the old command lines).
 DRIVERS = (
-    os.path.join("tests", "ee-user", "run_libc_test_user.py"),
-    os.path.join("tests", "ee-user", "run_llvm_ts_user.py"),
-    os.path.join("tests", "ee-user", "run_embench_user.py"),
+    os.path.join("tdd", "ee-user", "run_libc_test_user.py"),
+    os.path.join("tdd", "ee-user", "run_llvm_ts_user.py"),
+    os.path.join("tdd", "ee-user", "run_embench_user.py"),
 )
 RUN_DIR_RE = re.compile(r"^\d{8}T\d{6}Z-")
 # A2 半写豁免（ISS-m20-031）：运行目录 mtime 在 10 min 内、或存在 `.inprogress`
@@ -87,7 +87,7 @@ def _read(path: str) -> str:
 
 
 def _driver_dir(root: str | None) -> str:
-    """Base directory for `DRIVERS` (repo root: `tests/ee-user/`)."""
+    """Base directory for `DRIVERS` (repo root: `tdd/ee-user/`)."""
     if root:
         return root
     return REPO_ROOT
@@ -480,7 +480,7 @@ def _write(path: str, text: str) -> None:
 def _clean_tree(tree: str) -> None:  # @gate-fixture
     src = REPO_ROOT
     dst = tree
-    os.makedirs(os.path.join(dst, "tests", "ee-user"), exist_ok=True)
+    os.makedirs(os.path.join(dst, "tdd", "ee-user"), exist_ok=True)
     for name in DRIVERS:
         target = os.path.join(dst, name)
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -545,7 +545,7 @@ def self_test(base: str) -> int:  # @gate-fixture
     # 2. A1: required=False but the run-time guard is deleted => FAIL
     #    (fail-closed: must not pass merely because required=False).
     tree = fresh()
-    path = os.path.join(tree, "tests", "ee-user",
+    path = os.path.join(tree, "tdd", "ee-user",
                         "run_libc_test_user.py")
     text = _read(path)
     injected = text.replace(guard, "", 1)
@@ -558,7 +558,7 @@ def self_test(base: str) -> int:  # @gate-fixture
 
     # 2b. A1 form (a): required=True alone (guard gone) => PASS.
     tree = fresh()
-    path = os.path.join(tree, "tests", "ee-user",
+    path = os.path.join(tree, "tdd", "ee-user",
                         "run_llvm_ts_user.py")
     text = _read(path)
     injected = text.replace('"--json-out", required=False',
@@ -573,7 +573,7 @@ def self_test(base: str) -> int:  # @gate-fixture
 
     # 3. A1: a fixed DEFAULT_LOG_DIR fallback reappears.
     tree = fresh()
-    path = os.path.join(tree, "tests", "ee-user",
+    path = os.path.join(tree, "tdd", "ee-user",
                         "run_llvm_ts_user.py")
     _write(path, _read(path) + '\nDEFAULT_LOG_DIR = ".work/log/testcases"\n')
     out = []

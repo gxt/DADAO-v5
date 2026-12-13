@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """L3 语义门控 `check-inst`（旧名 `check-qemu-semantics` = 别名）的载体派生 + 执行。
 
-载体范围（`ISS-235` 处置「甲」= 扩至全量；载体根 = `tests/inst/`）：
-  - `tests/inst/base/*.yaml` **现场清单全量**（册名/册数一律现场派生，
+载体范围（`ISS-235` 处置「甲」= 扩至全量；载体根 = `tdd/inst/`）：
+  - `tdd/inst/base/*.yaml` **现场清单全量**（册名/册数一律现场派生，
     `Makefile` 与本脚本**均不写死册名/册数**）；
-  - 非 `base/` 的既有载体目录：`tests/inst/rol/*.yaml`（`rol.*`
-    scope = m9，故不在 `base/`）与 `tests/inst/atomics/*.yaml`
+  - 非 `base/` 的既有载体目录：`tdd/inst/rol/*.yaml`（`rol.*`
+    scope = m9，故不在 `base/`）与 `tdd/inst/atomics/*.yaml`
     （`fence`/`lr`/`sc` 已实现原子语义，非 M1 身份）与
-    `tests/inst/fp/*.yaml`（`ftsclb`/`fosclb` 为 scope fp，
+    `tdd/inst/fp/*.yaml`（`ftsclb`/`fosclb` 为 scope fp，
     非 M1 身份）。`clmul` 的 YAML 载体已全量退役、C/IR 探针与目录已删除
     ⇒ **现场已无该目录**。
-  - **不在**本门控：`tests/inst/rev/`、`tests/inst/bitcnt/`（M8 scope，
-    2 册；见 `tests/inst/inventory.md`「非 M1 向量」）。
+  - **不在**本门控：`tdd/inst/rev/`、`tdd/inst/bitcnt/`（M8 scope，
+    2 册；见 `tdd/inst/inventory.md`「非 M1 向量」）。
 
 结构性断言（fail-closed，禁静默跳过）：
   - 每个载体目录（`base`/`rol`/`atomics`/`clmul`/`fp`；`clmul` 目录已删除）非空 —— 0 册 ⇒ FAIL；
@@ -40,7 +40,7 @@ Usage:
 
 **历史状态**：本脚本的 YAML 向量派生与
 执行模式（原 L3 `make check-inst` / L2 `make check-inst-smoke`）**已退役** —— 载体
-`tests/inst/**/*.yaml` 全部删除，`check-inst`/`check-inst-smoke` 两个 Makefile 目标同步
+`tdd/inst/**/*.yaml` 全部删除，`check-inst`/`check-inst-smoke` 两个 Makefile 目标同步
 删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `sdd/spec/` + M13 三平台差分
 矩阵承担；inst 执行覆盖 = L2 `check-inst-asm` 的 `.S` 载体）。
 **现行用途只有一个**：`--form-check`（QEMU 形态断言，ISS-225；L1 `check-qemu-forms`）。
@@ -59,9 +59,9 @@ import yaml
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_SCRIPT_DIR)))
-# harness / 冒烟驱动在 `tools/testcases/{lib,inst}`。
-sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "testcases", "lib"))
-sys.path.insert(0, os.path.join(_REPO_ROOT, "tests", "ee-tiny"))
+# harness / 冒烟驱动在 `tdd/tools/{lib,inst}`。
+sys.path.insert(0, os.path.join(_REPO_ROOT, "tdd", "tools", "lib"))
+sys.path.insert(0, os.path.join(_REPO_ROOT, "tdd", "ee-tiny"))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "infra"))
 import writer_guard  # noqa: E402
 
@@ -262,7 +262,7 @@ def prepare_gate_dir(gate_dir: str, vectors: str, carriers: list, errs: list) ->
 
 
 def check_inventory_coverage(vectors: str, carriers: list, errs: list) -> str:
-    """`tests/inst/inventory.md` 的「门控覆盖」表须与现场载体集**双向一致**。
+    """`tdd/inst/inventory.md` 的「门控覆盖」表须与现场载体集**双向一致**。
 
     表是覆盖**登记**（人读真源），载体集是现场派生真源；二者任一方向多/少 ⇒ FAIL
     （新增向量册忘了登记、或登记了却没进载体，两种都会被打红）。
@@ -390,7 +390,7 @@ def live_deferred(gate_dir: str) -> set:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="L3 semantic gate carrier derivation")
-    ap.add_argument("--vectors", default=os.path.join(_REPO_ROOT, "tests", "inst"))
+    ap.add_argument("--vectors", default=os.path.join(_REPO_ROOT, "tdd", "inst"))
     ap.add_argument("--gate-dir", default=None,
                     help="gate 目录（--form-check 时可省）")
     ap.add_argument("--qemu", default=None,
@@ -433,7 +433,7 @@ def main() -> int:
         return 0 if not form_errs else 1
     errs.extend(form_errs)
     print("semantics_gate: ERROR: YAML 向量执行模式已退役——"
-          "载体 `tests/inst/**/*.yaml` 已删除，`check-inst`/`check-inst-smoke` 目标已删；"
+          "载体 `tdd/inst/**/*.yaml` 已删除，`check-inst`/`check-inst-smoke` 目标已删；"
           "inst 执行覆盖改由 L2 `make check-inst-asm`（`.S` 载体）承担。"
           "本脚本只保留 `--form-check`（L1 `check-qemu-forms`）。",
           file=sys.stderr)

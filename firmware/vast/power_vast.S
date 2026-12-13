@@ -19,7 +19,7 @@
 @@ chipyard application entry (core-internal SRAM, `WumingVastAddressMap`),
 @@ so the shared Tiny hmon handler hands control to the +loadmem test body.
 @@ The QEMU/gem5 image keeps POWER_RTL_BODY=0.
-	.include "tests/shared/asm/machine-vast.inc"
+	.include "tdd/shared/asm/machine-vast.inc"
 
 	.ifndef	POWER_RTL_BODY
 	.equ	POWER_RTL_BODY, 0

@@ -25,8 +25,8 @@ came before the 2 + N window ended; 0xD6 handler entered more than once.
 Non-guest gem5 stops (fault/timeout) are reported as failures.
 
 The image is built with the shared Vast probe prelude
-(``tools/testcases/arch/node_probe_prelude.py``); gem5 FS is driven through
-the QEMU-compatibility shim ``tools/testcases/parity/qemu_gem5_shim.py`` so
+(``tdd/tools/arch/node_probe_prelude.py``); gem5 FS is driven through
+the QEMU-compatibility shim ``tdd/tools/parity/qemu_gem5_shim.py`` so
 this probe uses the same loader/BootROM path as the arch tests.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
 
-for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
+for _sub in (("tdd", "tools", "arch"), ("tdd", "tools", "lib"),
              ("tools", "infra")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
@@ -50,7 +50,7 @@ import node_probe_prelude as P  # noqa: E402
 
 GEM5_DEFAULT = _REPO / ".work/source/gem5/build/DADAO/gem5.opt"
 GEM5_CONFIG_DEFAULT = _REPO / ".work/source/gem5/configs/dadao/fs.py"
-SHIM = _REPO / "tools/testcases/parity/qemu_gem5_shim.py"
+SHIM = _REPO / "tdd/tools/parity/qemu_gem5_shim.py"
 WORK_DEFAULT = _REPO / ".dadao/tests/arch/probes/swym_atomic"
 
 SCRATCH = 0x3F00_2000      # RAM (1 GiB window), inside the prelude's identity map

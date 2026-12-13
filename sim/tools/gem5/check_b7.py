@@ -21,11 +21,11 @@ What this gate verifies:
    family >= the task's minimum), comparing the destination register values and
    the new FCSR word bit for bit;
 7. model-vs-spec-primitive cross-checks for fma / minmax / roundint against the
-   shared spec-exact modules (tools/testcases/lib/fp_spec_{arith,minmax,rnd}.py),
+   shared spec-exact modules (tdd/tools/lib/fp_spec_{arith,minmax,rnd}.py),
    used read-only -- independent of the implementation above;
-8. re-derivation of the read-only `tests/inst/07-floating-point/*.S` carriers.
-   **The former assets `tests/inst/{fma,minmax,roundint}/` and
-   `tests/inst/fp/scaleb.yaml` were retired; their
+8. re-derivation of the read-only `tdd/inst/07-floating-point/*.S` carriers.
+   **The former assets `tdd/inst/{fma,minmax,roundint}/` and
+   `tdd/inst/fp/scaleb.yaml` were retired; their
    criteria moved to the `.S` carriers.**  Each carrier must exist, its case
    numbers must be 1..N with no gap, and every semantic expectation is
    recomputed by the model -- deleting or editing a carrier turns this gate
@@ -50,10 +50,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-# The snapshot under tests/data keeps its historical file name; resolve it
+# The snapshot under tdd/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
-MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
-INST_FP = ROOT / "tests/inst/07-floating-point"
+MATRIX = next((ROOT / "tdd/data").glob("*-semantic-matrix.tsv"))
+INST_FP = ROOT / "tdd/inst/07-floating-point"
 HARNESS_ID = re.compile(r"^\[PASS\] b7-id (\S+)$", re.MULTILINE)
 
 # ── built-in per-id expectation table (53 rows) ──────────────────────────
@@ -372,7 +372,7 @@ def _carrier_expect(ref, kind, fmt, args):
 
 
 def asset_check(ref) -> list[str]:
-    """Re-derive the `.S` carriers of the retired tests/inst FP assets."""
+    """Re-derive the `.S` carriers of the retired tdd/inst FP assets."""
     errors: list[str] = []
     corpus = 0
     for name, macro, fmt, kind in CARRIERS:

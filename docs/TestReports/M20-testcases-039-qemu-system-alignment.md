@@ -1,12 +1,12 @@
 # M20 qemu-system + DADAO Linux 套件对齐报告（libc-test / Embench / ansibench）
 
-- **生成时间**：2026-12-01 07:04（`tests/ee-system/render_report.py` 从运行期 JSON 现场生成；时间戳取 `generated_at`，连续两次渲染逐行相同）
+- **生成时间**：2026-12-01 07:04（`tdd/ee-system/render_report.py` 从运行期 JSON 现场生成；时间戳取 `generated_at`，连续两次渲染逐行相同）
 - **判定口径**：qemu-system 上每例的 PASS/非 PASS 与同一次 qemu-user 基线逐例比较；差异逐条分类（内核语义差异 / 镜像环境差异 / 用例本身不适用）并附 console 证据。
-- **不改语料**：枚举、编译命令行、期望值复用 `tests/ee-user/`（libc-test、Embench）与 `tests/ee-tiny/`（ansibench 四件）；本报告只增加执行后端。
+- **不改语料**：枚举、编译命令行、期望值复用 `tdd/ee-user/`（libc-test、Embench）与 `tdd/ee-tiny/`（ansibench 四件）；本报告只增加执行后端。
 
 ## 数据来源
 
-- 运行期 JSON（`tests/ee-system` 四个套件 × A/B 轮）与 guest console 日志；本报告由 `tests/ee-system/render_report.py` 从这些文件现场生成，不改写数值。
+- 运行期 JSON（`tdd/ee-system` 四个套件 × A/B 轮）与 guest console 日志；本报告由 `tdd/ee-system/render_report.py` 从这些文件现场生成，不改写数值。
 - **机器指纹**：见下节「运行指纹」（各组件 commit 前 12 位）与 QEMU 配置（`-M kaiwu-vast`）；环境为 1 GiB PA RAM、64 KiB BootROM。
 - **复现**：`bash <运行期证据目录>/run.sh`（默认两轮，约 62 min；`JOBS` 按 3/4 核数规则）。
 
@@ -24,7 +24,7 @@
 ## 载体
 
 - guest：私有 `O=` 内核树（`DADAO_LINUX_BUILD` 指向运行期目录，不写共享构建树），arch defconfig + K6 探针全关 + `CONFIG_DADAO_K6_SHELL=y` + 测试 initramfs；QEMU `-M kaiwu-vast`，semihosting console。
-- `/init` = `tests/ee-system/system_init.c`：挂 `/proc`、`/sys`、`/tmp`，读 `/plan`，每例独立进程 + 独立进程组 + 独立 `alarm`；超时 `kill(-pid)`；打印 `SYS CASE BEGIN/END` 与 `SYS DONE`。
+- `/init` = `tdd/ee-system/system_init.c`：挂 `/proc`、`/sys`、`/tmp`，读 `/plan`，每例独立进程 + 独立进程组 + 独立 `alarm`；超时 `kill(-pid)`；打印 `SYS CASE BEGIN/END` 与 `SYS DONE`。
 - 宿主 watchdog：console 无进展即杀 QEMU 进程组，该例记 `host-timeout`，用剩余 plan 重启继续；纯用户态死循环由 guest alarm 在例内终结。
 
 ## libc-test（static）

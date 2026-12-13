@@ -76,22 +76,22 @@ ENV_STATE = "DADAO_WRITER_STATE_DIR"
 # Declared batch / evidence entries (sdd/process/Process-07). Each one must keep
 # the start/finish guard calls -- that is S1, so a silent regression goes red.
 READER_ENTRIES = [
-    "tests/ee-tiny/run_inst_tiny.py",
-    "tools/testcases/arch/run_m5_e2e.py",
+    "tdd/ee-tiny/run_inst_tiny.py",
+    "tdd/tools/arch/run_m5_e2e.py",
     # run_{rnd,minmax,fma,clmul}_probe.py 已退役（入口文件删除）：前三者
     # clmul
-    "tools/testcases/unit/run_codegen_e2e.py",
-    "tools/testcases/unit/run_elf_e2e.py",
-    "tools/testcases/diff_ir_lli.py",
-    "tests/ee-user/run_libc_test_user.py",
-    "tests/ee-user/run_llvm_ts_user.py",
-    "tests/ee-user/run_embench_user.py",
-    "tests/ee-tiny/run_embench_tiny.py",
-    "tools/testcases/l3_run.py",
-    "tools/testcases/longrace.py",
-    "tests/ee-user/run_ansibench_user.py",
+    "tdd/tools/unit/run_codegen_e2e.py",
+    "tdd/tools/unit/run_elf_e2e.py",
+    "tdd/tools/diff_ir_lli.py",
+    "tdd/ee-user/run_libc_test_user.py",
+    "tdd/ee-user/run_llvm_ts_user.py",
+    "tdd/ee-user/run_embench_user.py",
+    "tdd/ee-tiny/run_embench_tiny.py",
+    "tdd/tools/l3_run.py",
+    "tdd/tools/longrace.py",
+    "tdd/ee-user/run_ansibench_user.py",
     "sim/tests/unit/gem5/check_tiny_hmon.py",
-    "tests/ee-tiny/run_picolibc_tests_tiny.py",
+    "tdd/ee-tiny/run_picolibc_tests_tiny.py",
     "sim/tools/qemu/user_mode_smoke.py",
     # (fd56e7ac9) retired the YAML execution path of
     # `sim/tools/qemu/semantics_gate.py`: it now only reaches `--form-check`
@@ -422,9 +422,9 @@ def check_w1(rep: Report, tmp: Path, env: dict) -> None:
     def entry(*extra: str) -> subprocess.CompletedProcess:
         # `.S` 批量入口（YAML 代表集入口 `run_qemu_smoke.py` 已退役）。
         # 只跑 1 个载体（3 个故障镜像）⇒ stub qemu 下秒级。
-        return _run([sys.executable, "tests/ee-tiny/run_inst_tiny.py",
+        return _run([sys.executable, "tdd/ee-tiny/run_inst_tiny.py",
                      "--qemu", str(stub), "--bootrom", str(bootrom),
-                     "--platforms", "qemu", "--vectors", "tests/inst/00-isa-design",
+                     "--platforms", "qemu", "--vectors", "tdd/inst/00-isa-design",
                      "--id", "undi_reserved",
                      "--work-dir", str(tmp / "asm"),
                      "--log-dir", str(tmp / "asm-log")] + list(extra), env)
@@ -561,9 +561,9 @@ def check_w5(rep: Report, tmp: Path, env: dict) -> None:
     _stub_binary(stub, tmp / "sdd-marker")
     bootrom = tmp / "bootrom2.bin"
     bootrom.write_bytes(b"\x00")
-    q = _run([sys.executable, "tests/ee-tiny/run_inst_tiny.py",
+    q = _run([sys.executable, "tdd/ee-tiny/run_inst_tiny.py",
               "--qemu", str(stub), "--bootrom", str(bootrom),
-              "--platforms", "qemu", "--vectors", "tests/inst/00-isa-design",
+              "--platforms", "qemu", "--vectors", "tdd/inst/00-isa-design",
               "--id", "undi_reserved",
               "--work-dir", str(tmp / "asm2"),
               "--log-dir", str(tmp / "asm2-log")], entry_env)

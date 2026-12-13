@@ -49,12 +49,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-tdd-001 | 2026-12-13 13:48 | 16–24 h | tests→tdd，tools/testcases→tdd/tools |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-tdd-001 | 2026-12-13 15:22 | tests→tdd；测试脚本并入 tdd/tools（707 rename） |
 | m23-infra-005 | 2026-12-13 13:46 | .tao/tasks 按里程碑 M21–M24 分子目录 |
 | m23-sdd-001 | 2026-12-13 12:42 | 建立 sdd/（spec/data/contracts/tools/process） |
 | m23-hdl-001 | 2026-12-13 10:50 | components→hdl；chipyard 工具；fpga→board-genesys2/fesvr |

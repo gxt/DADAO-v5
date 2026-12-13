@@ -14,14 +14,14 @@ every rounding is an explicit integer decision derived from
 and never from LLVM, QEMU, the gem5 core or a host `float`/`double` operation.
 
 Reuse policy (task "6) 断言 harness"): the bit-level primitives of the shared
-spec-exact module `tools/testcases/lib/fp_spec_arith.py` (`classify` / `encode` /
+spec-exact module `tdd/tools/lib/fp_spec_arith.py` (`classify` / `encode` /
 `exact_value`) are imported read-only to avoid a third encoder.  The fma /
 minmax / roundint families are nevertheless implemented here from scratch and
 cross-checked against `fp_spec_arith` / `fp_spec_minmax` / `fp_spec_rnd` (a
 second implementation): any disagreement is a hard failure.  Those modules are
 **spec-exact arithmetic primitives, not test criteria** -- the test criteria are
 the inline expectations of the `.S` carriers
-(`tests/inst/07-floating-point/*.S`).
+(`tdd/inst/07-floating-point/*.S`).
 
 CLI:
   --emit <vectors.txt>    write the differential vector set
@@ -69,10 +69,10 @@ def _load(name: str, path: Path):
 
 
 fsa = _load("fp_spec_arith",
-            ROOT / "tools/testcases/lib/fp_spec_arith.py")
+            ROOT / "tdd/tools/lib/fp_spec_arith.py")
 fsm = _load("fp_spec_minmax",
-            ROOT / "tools/testcases/lib/fp_spec_minmax.py")
-fsr = _load("fp_spec_rnd", ROOT / "tools/testcases/lib/fp_spec_rnd.py")
+            ROOT / "tdd/tools/lib/fp_spec_minmax.py")
+fsr = _load("fp_spec_rnd", ROOT / "tdd/tools/lib/fp_spec_rnd.py")
 gdt = _load("gen_decode_table", ROOT / "sim/tools/gem5/gen_decode_table.py")
 
 ENTRIES = {e.id: e for e in gdt.load_entries() if e.batch == "B7"}
@@ -1095,7 +1095,7 @@ def cross_check(seed=7717, stats=None):
     """Return a list of disagreements between this model and the shared
     spec-exact primitives for fma / minmax / roundint (plus the sqrt packer vs
     ``encode``).  The two sides are written independently (this module vs
-    ``tools/testcases/lib/fp_spec_*.py``), so a shared bug has to be made twice
+    ``tdd/tools/lib/fp_spec_*.py``), so a shared bug has to be made twice
     to stay green.  ``stats`` (optional dict) receives the per-family number of
     comparisons actually performed."""
     errors = []

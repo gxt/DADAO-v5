@@ -11,7 +11,7 @@
 @@ wired the fixup kind for `ld/st [rbN, symbol]` (DADAO_FK_REL12 /
 @@ DADAO_FK_ABS12) and the linker support; the vector is now a normal lit test.
 @@ The expectations are re-derived from sdd/data/opcodes.yaml (encoding) and
-@@ contract-elf.md(reloc type) by tools/testcases/validate_m6_vectors.py.
+@@ contract-elf.md(reloc type) by tdd/tools/validate_m6_vectors.py.
 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o %t.o
 @@ RUN: %llvm_readobj -r --expand-relocs %t.o | %FileCheck %s --check-prefix=REL

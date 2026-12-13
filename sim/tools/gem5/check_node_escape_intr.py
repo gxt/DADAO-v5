@@ -18,7 +18,7 @@ ISS-472 描述的 2026-11-25 前实现在 `nodeEscape` 无条件写
 旧实现会把 `cfx3 cg15 rc2` 写成全 1（ISS-472 报告的“写旧值/0”同源）。
 探针同时观测 `cfx0`（另一 monitor），把“改写限于帧 monitor”也钉住。
 
-探针形态（复用 `tools/testcases/arch/node_probe_prelude.py` 的 Vast ROM 装配）：
+探针形态（复用 `tdd/tools/arch/node_probe_prelude.py` 的 Vast ROM 装配）：
 
   1. hmon（cfx3/hypv）把 `cfx3 cg15 rc2`（帧 monitor）与 `cfx0 cg15 rc2`（另一
      monitor）写成非复位的已知图案，并读回确认写入生效（否则 0xE3）；
@@ -53,7 +53,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
 
-for _sub in (("tools", "testcases", "lib"), ("tools", "testcases", "arch"),
+for _sub in (("tdd", "tools", "lib"), ("tdd", "tools", "arch"),
              ("tools", "infra")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
@@ -63,7 +63,7 @@ import node_probe_prelude as P  # noqa: E402
 
 GEM5_DEFAULT = _REPO / ".work/source/gem5/build/DADAO/gem5.opt"
 GEM5_CONFIG_DEFAULT = _REPO / ".work/source/gem5/configs/dadao/fs.py"
-SHIM = _REPO / "tools/testcases/parity/qemu_gem5_shim.py"
+SHIM = _REPO / "tdd/tools/parity/qemu_gem5_shim.py"
 WORK_DEFAULT = _REPO / ".dadao/tests/arch/probes/node_escape_intr"
 
 # 非复位的已知图案：bit15=TIMER、bit32=PMEM_DMA，另加 1/2 区分两个 monitor；

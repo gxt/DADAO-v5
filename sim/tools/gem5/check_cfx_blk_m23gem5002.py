@@ -13,7 +13,7 @@ implementation):
     unimplemented cfx => ILLI; reserved 34 => ILLI.
 
 The nine guest bodies are **the same** as the QEMU reference probe
-(`tools/testcases/arch/min_rom_probe_m23qemu001.py`): this driver reuses its
+(`tdd/tools/arch/min_rom_probe_m23qemu001.py`): this driver reuses its
 case builders unchanged and only swaps the launch path from QEMU to the gem5 FS
 config (`configs/dadao/fs.py`, `--profile vast|tiny`, `--sd-image`).  Running the
 identical guest image on both engines is the cross-platform parity evidence.
@@ -36,8 +36,8 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
 
-for _sub in (("tools", "testcases", "lib"), ("tools", "testcases", "arch"),
-             ("tools", "infra"), ("tests", "shared"), ("tests", "arch")):
+for _sub in (("tdd", "tools", "lib"), ("tdd", "tools", "arch"),
+             ("tools", "infra"), ("tdd", "shared"), ("tdd", "arch")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)

@@ -1,9 +1,9 @@
 # 仿真器层（sim/）
 
 QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目录
-（用户裁定）。**chipyard 与 `tests/ee-*`
+（用户裁定）。**chipyard 与 `tdd/ee-*`
 执行环境不迁**：chipyard 仍是 `hdl/chipyard/`，执行环境仍在
-`tests/ee-*`。
+`tdd/ee-*`。
 
 ## 归属
 

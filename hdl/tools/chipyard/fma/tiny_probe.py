@@ -3,7 +3,7 @@
 
 The probes are Kaiwu-Tiny images that write one 8-byte slot per measured value
 into a result buffer; the harness prints the buffer through the semihosting
-signature stream (`tests/shared/asm/signature.inc`).  This module owns the
+signature stream (`tdd/shared/asm/signature.inc`).  This module owns the
 mechanical parts: assembler/linker invocation, the simulator run and its
 `SYS_EXIT` line, slot decoding, md5, and the pinned-oracle file format.
 
@@ -115,9 +115,9 @@ def emit_image(path: pathlib.Path, header: list[str], nslots: int,
     """Write a probe image: header comments, buffer setup, body, exit block."""
     lines = list(header)
     lines += [
-        '\t.include "tests/shared/asm/machine-tiny.inc"',
+        '\t.include "tdd/shared/asm/machine-tiny.inc"',
         "\t.equ\tTEST_BUF, RAM_BASE + 0x1000",
-        '\t.include "tests/shared/asm/signature.inc"',
+        '\t.include "tdd/shared/asm/signature.inc"',
         "\t.text",
         "\t.globl\t_start",
         "_start:",

@@ -170,7 +170,7 @@ def run_qemu(elf, bootrom, qemu=None, log_path=None, guest_out=None,
 # 指令字来源（ELF + BootROM hmon 段）
 # ---------------------------------------------------------------------------
 def _machine_profile():
-    path = REPO_ROOT / "tools" / "testcases" / "lib" / "machine_profile.py"
+    path = REPO_ROOT / "tdd" / "tools" / "lib" / "machine_profile.py"
     spec = importlib.util.spec_from_file_location("machine_profile", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

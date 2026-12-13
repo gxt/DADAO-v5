@@ -22,7 +22,7 @@ import sys
 from typing import Optional
 
 REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))
 import machine_profile  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -54,12 +54,12 @@ def load_file(rel_path: str) -> str:
 
 
 def count_inventory_m1_rows() -> tuple[Optional[int], Optional[set[str]]]:
-    """解析 tests/inst/inventory.md 的 M1 覆盖矩阵表。
+    """解析 tdd/inst/inventory.md 的 M1 覆盖矩阵表。
 
     返回 (m1_row_count, m1_id_set)。
     解析失败时返回 (None, None)。
     """
-    path = os.path.join(REPO_ROOT, "tests", "inst", "inventory.md")
+    path = os.path.join(REPO_ROOT, "tdd", "inst", "inventory.md")
     if not os.path.isfile(path):
         return None, None
     with open(path, encoding="utf-8") as f:
@@ -510,7 +510,7 @@ def check_adr_alignment():
     # per-cause 0x80|bit code to assert anymore.
 
     # --- Test-side: harness/linker must be profile-derived (reachable FAIL) ---
-    harness_content = load_file("tools/testcases/lib/build_test_binary.py")
+    harness_content = load_file("tdd/tools/lib/build_test_binary.py")
     if not harness_content:
         record(cat, "harness profile-derived", "FAIL",
                "build_test_binary.py missing")
@@ -525,8 +525,8 @@ def check_adr_alignment():
                "BINARY_BASE/EXIT_BLOCK/DUMP_BASE from machine_profile")
 
     for name, rel, mem_name in (
-            ("tiny", "tests/ee-tiny/tests_freestanding_tiny.lds", "RAM"),
-            ("vast", "tests/ee-vast/kernel_vast.lds", "RAM")):
+            ("tiny", "tdd/ee-tiny/tests_freestanding_tiny.lds", "RAM"),
+            ("vast", "tdd/ee-vast/kernel_vast.lds", "RAM")):
         text = load_file(rel)
         m = re.search(
             r"RAM\s*\(rwx\)\s*:\s*ORIGIN\s*=\s*(0x[0-9a-fA-F_]+)"
@@ -550,10 +550,10 @@ def check_adr_alignment():
                    f"{rel} RAM {origin:#x}+{lval:#x} != profile "
                    f"{prow.ram_base:#x}+{prow['ram_size']:#x}")
 
-    # --- Harness fault code mapping (tests/shared/signature.py) ---
+    # --- Harness fault code mapping (tdd/shared/signature.py) ---
     # Source: sdd/spec/Kaiwu . The shared signature module decodes the monitor
     # segment by cause index (bit3:0); no per-cause exit constants.
-    harness_run_content = load_file("tests/shared/signature.py")
+    harness_run_content = load_file("tdd/shared/signature.py")
     if harness_run_content:
         expected_monitor = {
             "CFXMEM": 1, "CFXREG": 2, "CFXPERM": 7, "ILLI": 8, "UNDI": 9,
@@ -588,12 +588,12 @@ def check_adr_alignment():
 def check_schema_harness():
     cat = "3.Schema"
 
-    schema_content = load_file("tests/inst/schema.md")
-    harness_build = load_file("tools/testcases/lib/build_test_binary.py")
-    harness_run = load_file("tests/shared/signature.py")
+    schema_content = load_file("tdd/inst/schema.md")
+    harness_build = load_file("tdd/tools/lib/build_test_binary.py")
+    harness_run = load_file("tdd/shared/signature.py")
 
     if not schema_content:
-        record(cat, "schema.md 存在", "FAIL", "tests/inst/schema.md 未找到")
+        record(cat, "schema.md 存在", "FAIL", "tdd/inst/schema.md 未找到")
         return
     record(cat, "schema.md 存在", "PASS", "")
 
@@ -730,7 +730,7 @@ def check_opcodes_cross():
                    f"inventory.md M1={inv_m1_count}（跨载体不一致）")
     else:
         record(cat, "opcodes.yaml 条目数", "FAIL",
-               "tests/inst/inventory.md 未找到或解析失败（无法交叉校验 M1 身份数）")
+               "tdd/inst/inventory.md 未找到或解析失败（无法交叉校验 M1 身份数）")
 
     # --- 结构完整性 ---
     missing = []

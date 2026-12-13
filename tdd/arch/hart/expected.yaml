@@ -1,0 +1,63 @@
+# tdd/arch/hart/expected.yaml — `cfx_hart`（cfxha 15）用例的签名流登记
+# （迁到 R3， 迁到）。
+#
+# **登记，不是判据**：原始签名流（含本平台 ELF 地址）由 `check_cfx15.py` 的
+# oracle 现场判（`sdd/spec/DADAO-12`、`contract-see` 与
+# `sdd/data/opcodes.yaml`）；两个承载（`check_hart.py` / `check_hart_rtl.py`）
+# 在通过本平台 oracle 后写**归一化**签名：每槽 1 = 该槽通过。QEMU 的
+# `cause_ip`（0x0010_00xx）与 RTL 的（0xffff_ff01_01xx）不同，不能直接逐槽比；
+# 归一化后 `run_arch.py` 的三方逐槽比较才有意义。
+schema: 1
+cases:
+  - id: arch-hart-001
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-hmon
+        note: >-
+          hmon/hypv 124 槽：同步 trap 入口/出口意图、cg8 寄存器面、cfx_hart cg16 中断面、cg15 捕获布局
+          （rc0–rc5 HW/RO 写忽略、rc6–rc13 reserved ⇒ CFXREG、rc14/rc15 RW）、
+          屏蔽→pending→放行、捕获/覆盖、正常异步 escape（cg5 rc2 整字、mask（cg15 rc2）在
+          第一条返回指令前生效）、jump 目标精确点、rc14 进入模式、以及
+          escape 判据（升权 / 目标 cfx 未实现 / cfxha 不符 ⇒ CFXESC）；
+          原始值由 check_cfx15.py 现场判
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  - id: arch-hart-002
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-su
+        note: >-
+          smon/supv 与 umon/user 38 槽：同一捕获/覆盖/正常异步 escape（cg5 rc2
+          整字 + 原子 mask）/jump 流程，掩码取当前模式 monitor（cfx_smon /
+          cfx_umon）
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # S2 异步跨切面：进入-ack-返回跨模式（user → cfx_hart/supv →
+  # user，handler 不写 cg5 rc0–rc3、用硬件捕获的出口意图）、精确点/不重放
+  # （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc2 双掩码、
+  # pending 只由源 cg16 rc18 W1C 清。判据现场派生，见 check_cfx15_xcut.py。
+  - id: arch-hart-003
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-xcut-umon
+        note: >-
+          umon/user 32 槽：源 mask 阻断（monitor 放行）→ monitor mask 阻断
+          （源放行）→ 放行后进入、cg15/cg5 入口记录与出口意图、ack 前 pending
+          保留/ack 后清零、纯硬件出口意图 escape 回 user、jump 目标精确点且
+          目标首条指令只执行一次
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # S3 `lr`→异步中断进入→`sc`：TIMER 在 user 产生，在 lr→sc
+  # 之间进入 cfx_hart/supv 清保留标记；handler 只 ack + 硬件出口意图 escape；
+  # sc 必败（rdHB=1）不写内存、excp_async_num +1、返回点 = 提交后 rb0（不重放）。
+  # 判据现场派生，见 check_cfx15_lrsc.py。
+  - id: arch-hart-004
+    carrier: arch/hart/check_hart.py
+    checks:
+      - label: hart-lrsc-umon
+        note: >-
+          umon/user 25 槽：pending 被掩码挡住（未进入）→ lr 置标记 → 放行掩码
+          后下一指令边界（= sc 本身）进入、入口记录与硬件出口意图、ack 才清、
+          返回后 sc 必败且目标单元保持初值（sc 源 ≠ 初值，成功写会改变内存）、
+          excp_async_num/escape_num 各 +1、返回点 = 提交后 rb0（sc 只执行一次）
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

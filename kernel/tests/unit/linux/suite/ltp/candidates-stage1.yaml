@@ -69,7 +69,7 @@ cases:
   verdict: SIGNAL
   verdict_round2: SIGNAL
   class: SUITE_ENV
-  evidence: "round1 SIGNAL rc=137: mmstress    0  \e[1;34mTINFO\e[0m  :  run tests/kernel/mem/mtest05/mmstress\
+  evidence: "round1 SIGNAL rc=137: mmstress    0  \e[1;34mTINFO\e[0m  :  run tdd/kernel/mem/mtest05/mmstress\
     \ -h for all options; mmstress    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmsJMocnO as tmpdir (ramfs\
     \ filesystem); mmstress    0  \e[1;34mTINFO\e[0m  :  test1: Test case tests the race condition between\
     \ simultaneous read faults in the same address space."
@@ -364,7 +364,7 @@ cases:
   verdict_round2: FAIL
   class: SUITE_ENV
   evidence: "round1 FAIL rc=1: mmapstress05    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmaFAaNIC as tmpdir\
-    \ (ramfs filesystem); tests/kernel/mem/mmapstress/mmapstress05:  errno = 12; couldn't round up brk;\
+    \ (ramfs filesystem); tdd/kernel/mem/mmapstress/mmapstress05:  errno = 12; couldn't round up brk;\
     \ mmapstress05    1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress05.c:214:\
     \ Test failed"
   recheck: musl brk() is implemented (or the tests switch to mmap), then re-run
@@ -433,7 +433,7 @@ cases:
   verdict: FAIL
   verdict_round2: FAIL
   class: SUITE_ENV
-  evidence: "round1 FAIL rc=1: usage: tests/kernel/mem/mmapstress/mmapstress09 -p nprocs [-t minutes -s\
+  evidence: "round1 FAIL rc=1: usage: tdd/kernel/mem/mmapstress/mmapstress09 -p nprocs [-t minutes -s\
     \ mapsize -m -r -d]; mmapstress09    1  \e[1;31mTFAIL\e[0m  :  /mnt/tao/DADAO-v5/.work/source/ltp/testcases/kernel/mem/mmapstress/mmapstress09.c:496:\
     \ Test failed"
   recheck: add per-case argv forwarding
@@ -451,7 +451,7 @@ cases:
   verdict_round2: FAIL
   class: SUITE_ENV
   evidence: "round1 FAIL rc=1: mmapstress10    0  \e[1;34mTINFO\e[0m  :  Using /tmp/LTP_mmalDkoAc as tmpdir\
-    \ (ramfs filesystem); usage: tests/kernel/mem/mmapstress/mmapstress10 -p nprocs [-t minutes -w nbytes\
+    \ (ramfs filesystem); usage: tdd/kernel/mem/mmapstress/mmapstress10 -p nprocs [-t minutes -w nbytes\
     \ -s secs -f fsize -S sparseoffset -r -o -m -l -d]"
   recheck: add per-case argv forwarding
   note: the runtest line supplies the test arguments; the suite supervisor forwards no per-case argv,
@@ -2873,7 +2873,7 @@ cases:
   verdict: TBROK
   verdict_round2: TBROK
   class: SUITE_ENV
-  evidence: 'round1 TBROK rc=255: ERROR: Enter a value for the number of CPUS; Usage: tests/kernel/sched/tool/trace_sched
+  evidence: 'round1 TBROK rc=255: ERROR: Enter a value for the number of CPUS; Usage: tdd/kernel/sched/tool/trace_sched
     -c NCPU -h -p [fifo:rr:other] -t THREADS -v; -c Number of CUPS in the machine. User MUST provide'
   recheck: add per-case argv forwarding
   note: needs -c <NCPU> from the runtest line; no per-case argv is forwarded (TBROK usage, rc=255)

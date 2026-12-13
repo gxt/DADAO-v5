@@ -57,7 +57,7 @@ from kernel.tools.linux import make_defconfig as defconfig      # noqa: E402
 from userland.images.minifs import make_initramfs as initramfs      # noqa: E402
 from kernel.tools.linux import paths as linux_paths             # noqa: E402
 from sim.tools.qemu import k0_boot_probe as k0               # noqa: E402
-from tools.testcases import rss_guard                    # noqa: E402
+from tdd.tools import rss_guard                    # noqa: E402
 
 SOURCE = linux_paths.linux_source_dir()
 BUILD = linux_paths.linux_build_dir()

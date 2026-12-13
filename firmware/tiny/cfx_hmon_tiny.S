@@ -4,7 +4,7 @@
 @@ 板上 FPGA 配置关闭译码短路，
 @@ `trap cfx_hmon, immu18[17:8]==0x3FF` 作为普通 `CFXTRAP` 进入本向量。
 @@ 本 handler 在保存现场后判 `cause_id == 1<<0 (CFXTRAP)` 且
-@@ `cause_info[17:8] == 0x3FF`：是 ⇒ 复用 `tests/shared/asm/semihost_tohost.inc`
+@@ `cause_info[17:8] == 0x3FF`：是 ⇒ 复用 `tdd/shared/asm/semihost_tohost.inc`
 @@ 的 `tohost` 客户端把服务转给宿主（服务号 `rd16`、参数指针 `rb16`、结果
 @@ `rd8`），然后 `escape` 回 **`trap+4`**；否 ⇒ 原正常 trap 流程逐字不变。
 @@ 仿真配置仍走译码短路，不到这里，因此该分支在仿真中是死代码。
@@ -62,7 +62,7 @@
 @@   `escape cfx_hmon`（只提供 cfxHA，返回点取 `cg5 rc2`）。
 @@ 退出码与旧的分派策略都不在这里——它们是测试框架（应用）的职责。
 
-	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
 
 	.equ	HMON_DATA,            0xC00	@@ 数据页起始（hmon SRAM 内偏移）
 	.equ	HMON_SLOT_CAUSE_ID,   0x00
@@ -93,7 +93,7 @@
 	@@ （本文件只用于 hmon 镜像；开关名见共享客户端的
 	@@ DADAO_SEMIHOST_OUTPUT_BLOCK，应用构建按需自行 -defsym）。
 	.equ	DADAO_SEMIHOST_OUTPUT_BLOCK, 1
-	.include "tests/shared/asm/semihost_tohost.inc"
+	.include "tdd/shared/asm/semihost_tohost.inc"
 
 	.section .text.entry, "ax"
 	.globl	_start

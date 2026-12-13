@@ -1,7 +1,7 @@
 @@ prevcfx.S — `escape` 恢复 `inner_cfx_code <- excp_prev_cfx_code`（`cg5 rc1`）探针
 @@
 @@ 目的：用**可失败**的访客侧断言覆盖 `DADAO-12 //`
-@@ 的新语义，且不依赖 `hmon` SRAM 的上电内容（`tests/inst/11-cfx/escape_ciii_cfx.S`
+@@ 的新语义，且不依赖 `hmon` SRAM 的上电内容（`tdd/inst/11-cfx/escape_ciii_cfx.S`
 @@ 链例 12 用 `hmon` SRAM `+0xC8` 当到达计数，本 profile 的 TLRAM 上电不为 0 ⇒ 该链例
 @@ 在 chipyard 上结构性不可跑；本载体把计数槽**显式清零**，见任务书「遗留问题」）。
 @@
@@ -23,7 +23,7 @@
 @@   llvm-mc --triple=dadao-unknown-elf -filetype=obj prevcfx.S -o prevcfx.o
 @@   ld.lld -T prevcfx.lds prevcfx.o -o prevcfx.elf
 
-	.include "tests/inst/macros/inst_test.inc"
+	.include "tdd/inst/macros/inst_test.inc"
 
 	__TEST_BEGIN
 	set.rb rb20, HMON_DATA_BASE	@@ 固件 hmon 的槽（HMON_FRAME_*）

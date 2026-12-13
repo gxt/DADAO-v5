@@ -4,7 +4,7 @@
 Observed on the Kaiwu-Tiny Verilator harness:
   A. the two probe images (`gen_fma_probe.py`): 72 operand/mode vectors each,
      two slots per vector (result, `rf0[4:0]`);
-  B. the 07-floating-point instruction images (`tests/inst/07-floating-point`),
+  B. the 07-floating-point instruction images (`tdd/inst/07-floating-point`),
      whose inline expectations cover every FP family, so a change that leaks
      into add/mul/convert/compare/div is caught too.
 
@@ -39,7 +39,7 @@ import ieee_fma as M  # noqa: E402
 import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "fma_oracle.json"
-INST_DIR = P.ROOT / "tests/inst/07-floating-point"
+INST_DIR = P.ROOT / "tdd/inst/07-floating-point"
 PRESET = G.PRESET
 
 # Instruction images used as carriers.  The fused multiply-add pair is the
@@ -51,7 +51,7 @@ PRESET = G.PRESET
 # (measured on the pinned pre-change binary: they run to `+max-cycles`), so they
 # are a pre-existing red of those carriers on this platform, not something this
 # task can assert on.
-INST_LDS = P.ROOT / "tests/ee-tiny/tests_inst_tiny.lds"
+INST_LDS = P.ROOT / "tdd/ee-tiny/tests_inst_tiny.lds"
 
 INST_IMAGES = (
     "ftfma_rrrr_rf", "fofma_rrrr_rf",

@@ -4,7 +4,7 @@
 Spec-first: the decode table is derived from ``sdd/data/opcodes.yaml`` (the
 machine-readable projection of ``sdd/contracts/contract-isa.md`` /
 ``contract-fp.md``); the assertions are derived from
-``tests/data`` (the frozen semantic-matrix snapshot).
+``tdd/data`` (the frozen semantic-matrix snapshot).
 The two inputs are cross-checked row by row, so a drift in either side fails
 the generator instead of silently producing a table that disagrees with the
 matrix.
@@ -52,9 +52,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from sdd.tools.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
-# The snapshot under tests/data keeps its historical file name; resolve it
+# The snapshot under tdd/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
-MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
+MATRIX = next((ROOT / "tdd/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "sdd/data/opcodes.yaml"
 ASSERT_TSV = ROOT / "sim/gem5/decode-assertions.tsv"
 NEGATIVE_TSV = ROOT / "sim/gem5/decode-negative.tsv"

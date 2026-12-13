@@ -1,0 +1,360 @@
+# tdd/arch/modes.yaml — arch 用例的运行模式允许集
+#
+# 为什么不写在 `tdd/arch.yaml`：该文件字段受 `check-tests-index` 白名单
+# 约束（未知字段即红），而运行模式元数据属于「用例旁」的驱动参数。本文件与
+# `tdd/arch.yaml` 的 id 集合**双向**核对（缺项/多项/非法模式/缺原因 ⇒ 红），
+# 由 `run_arch.py`（含 `--self-test`）现场校验。
+#
+# 字段：
+#   cases.<id>.modes      非空列表，取值 hmon|smon|umon（每条必须显式给出，无缺省）
+#   cases.<id>.reasons    被排除模式 -> 非空原因（显式标注；不得静默不可运行）
+#   cases.<id>.cache_model 可选，on|off（缺省 = 跟随 `run_arch --cache-model`）：
+#                         该 case 的机器维度；`off` 只用于 cfx5 的 CACHE-27 分支
+#                         （`arch-cache-004`），RTL 无该开关时由 rtl-coverage 记 gap。
+#   cases.<id>.cfx_access 可选，非空列表，取值 umon/smon/hmon/ptw/cache/hart/
+#                         pmem/time/power（`run_arch.py` 的 DIR_CFX 名字）：
+# 该用例在目标模式下**需要访问**的 cfx。
+#                         环境据此在降模式前（仍在 hypv）打开目标 cfx 的
+#                         `<mode>` 行来源掩码（`DADAO-12`，只清源 cfx 位），
+#                         退出还原；**声明本身不放宽默认掩码**。未声明 ⇒ 保持
+#                         缺省权限（访问非自身 cfx 收 `CFXPERM`）。
+#                         只有 hmon 的用例**也可以**声明：权限准备在 hypv 跑，
+#                         而 hypv 行在 QEMU/gem5 上被强制；body 访问非自身 cfx
+# 时不打开就会被「未声明 cfx 收窄」封死。
+#                         驱动侧交付契约见 `tdd/arch/common/env-README.md`。
+#
+# 模式语义（hmon/smon/umon = hypv/supv/user 的当前模式监视器）与环境实现见
+# `tdd/arch/common/env-README.md`；迁移清单见 `common/env-MIGRATION.md`。
+
+cases:
+  arch-umon-001:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-002:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-003:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-004:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-005:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-006:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-007:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-008:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-009:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  arch-umon-010:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；判据依赖 cfx_hmon 的故障记录槽，supv 故障走未装载的 cfx_smon ⇒ 未迁移到 common/env-*"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存；未迁移到 common/env-*"
+
+  # cfx4（TLB/PTW）：H/S/U 各跑一次。镜像 = 载体的
+  # 固件段（power→hmon→PTW on）+ **共享** `common/env-<mode>` + 本 case 的
+  # body；body 留在载体自己的 ROM 里（015 要只读内存窗口，step5 固件的 ROM
+  # 内容固定，构造不出该向量 —— 实测）。`arch-ptw-014` 与 007 的 ADWBFAIL
+  # 子项已删除（用户 2026-11-25：页表必须放内存、不构建 ADWBFAIL 用例，`DIV-04`）。
+  # cfx_access：body 访问 cfx_ptw（PTBR/ptw_enable/TLB 命令）、cfx_pmem
+  # （013 的 SRAM 旁路窗口）、cfx_power（固件 BootROM 取指；015 的 stub 走
+  # PTW 映射的内存窗口页，不再 store ROM）；
+  # smon/umon 下处理程序在**当前模式监视器**名下运行，还要写它的异常向量并读
+  # 它的 cg5 帧 ⇒ 再声明 smon(2)/umon(0)。三种模式共用同一份声明。
+  arch-ptw-001:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-002:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-003:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-004:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-005:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-006:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-007:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-008:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-009:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-010:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-011:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-012:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-013:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-015:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  # 超页 / 小页缺失：同一载体、同一 cfx 访问面（页表/PTW +
+  # 取指在 ROM）。三种模式共用同一份声明：PTE 的 HSJU = H|S|U ⇒ 同一故障向量与
+  # 运行模式无关（细节位只看访问类型，不看模式）。
+  arch-ptw-016:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-017:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-018:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-019:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-020:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-021:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  # monitor 异常帧：连续进入 / 嵌套进入。判据读的是**当前
+  # 运行模式 monitor** 的 cg4/cg5 帧并靠 `escape` 逐层返回；本用例以 body 的
+  # 交付模式 hypv（cfx_hmon）为统一观测面，故只跑 hmon。S/U 下的帧在
+  # cfx_smon/cfx_umon，语义相同但会与 hmon 的向量/权限准备路径交叉，留待单独用例。
+  arch-ptw-022:
+    modes: [hmon]
+    reasons:
+      smon: "monitor 帧在 cfx_smon，本用例的向量安装/快照区按 cfx_hmon 布局；S 面另立用例"
+      umon: "monitor 帧在 cfx_umon，handler 住 U 页需单独授予执行权限；U 面另立用例"
+    cfx_access: [umon, smon, ptw, pmem, power]
+  arch-ptw-023:
+    modes: [hmon]
+    reasons:
+      smon: "monitor 帧在 cfx_smon，本用例的向量安装/快照区按 cfx_hmon 布局；S 面另立用例"
+      umon: "monitor 帧在 cfx_umon，handler 住 U 页需单独授予执行权限；U 面另立用例"
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-umon-011:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon]
+
+  # fence 基础验证：放行面三模式各跑一次（载体的模式切换
+  # 协议与 `common/env-*` 相同；不访问任何 cfx，故不声明 `cfx_access`）。
+  # 签名值模式无关（0 = fence 正常执行），三模式逐槽同。
+  arch-umon-012:
+    modes: [hmon, smon, umon]
+
+  # 保留面（保留 cfxha / hb≠0 ⇒ ILLI）只在 hmon：ILLI 由**当前模式监视器**
+  # 处理并记录 cause（DADAO-12）；smon/umon 下当前模式监视器不可用。
+  arch-umon-013:
+    modes: [hmon]
+    reasons:
+      smon: "supv 的同步异常进 cfx_smon，而本测试链不装载 cfx_smon（common/env-README「已知限制」）⇒ ILLI 的 cause 观测不到，镜像会中止/短流；fail-closed 排除"
+      umon: "user 的同步异常进 cfx_umon 的 user 行，需把处理程序装进 U 页并单独授予执行权限（common/env-README「已知限制」）；ILLI 的 cause 取不到 ⇒ 排除"
+
+  # cfx63 power 基础用例：寄存器面（cg7 BootROM 块）与
+  # power→hmon 移交在 hmon/smon/umon 三模式各跑一次。移交帧在 hmon 阶段读，
+  # 寄存器面在目标模式读（smon 的 cg 授权由载体在 hypv 按 DADAO-12 打开
+  # `cfx_power cg3 rc12 = 0x8` 并回读校验/还原）。
+  arch-power-001:
+    modes: [hmon, smon, umon]
+
+  # 属性拒绝面（cg7 写 / power ctrl 读 / 未定义 rc 读 ⇒ CFXREG）只在 hmon：
+  # 拒绝异常进「当前运行模式监视器」，载体只装 cfx_hmon 的 hypv 处理程序。
+  arch-power-002:
+    modes: [hmon]
+    reasons:
+      smon: "supv 的同步异常进 cfx_smon（本载体只装 cfx_hmon 的 hypv 处理程序）；且 supv 访问 cfx_power 的 cg 受 cg3 rc12 授权约束，拒绝面观测不到 ⇒ fail-closed 排除"
+      umon: "user 的同步异常进 cfx_umon 的 user 行，需把处理程序装进 U 页并单独授予执行权限；拒绝面的 cause 取不到 ⇒ 排除"
+
+  # cfx_time（cfx62）：只读时间面在三种运行模式下各跑一次；
+  # 掩码/`cg3 rc12` 授权按目标 cfx 的 `<mode>` 行打开（`cfx_access`）。
+  arch-time-001:
+    modes: [hmon, smon, umon]
+    cfx_access: [time, hart]
+
+  # 保留 rc（rc2/rc63）与 RO 写（rc0/rc1）⇒ `CFXREG` 的拒绝面只在 hmon：
+  # 本测试链在 supv/user 下没有同步异常处理程序（`common/env-README.md`
+  # 「已知语义边界」），拒绝面在 S/U 会被环境按 fail-closed 中止 ⇒ 显式排除。
+  arch-time-002:
+    modes: [hmon]
+    cfx_access: [time]
+    reasons:
+      smon: "supv 的同步异常进 cfx_smon，而本测试链不装载 cfx_smon（common/env-README「已知语义边界」）⇒ 四条 CFXREG 的 cause 取不到，镜像会中止；fail-closed 排除"
+      umon: "user 的同步异常进 cfx_umon 的 user 行；本链不装载它（同上）⇒ CFXREG 的 cause 取不到；fail-closed 排除"
+
+  # cfx5 cache（cfx5）：寄存器面 + D 单行 + I 侧取指重取在
+  # 三模式各跑一次；`cfx_access: [cache]` 打开目标 cfx 的三行来源掩码。
+  arch-cache-001:
+    modes: [hmon, smon, umon]
+    cfx_access: [cache]
+    cache_model: "on"
+
+  # D 侧范围（PA 单行边界 / PA 区间 / all）同样三模式。
+  arch-cache-002:
+    modes: [hmon, smon, umon]
+    cfx_access: [cache]
+    cache_model: "on"
+
+  # 拒绝面（读 WO / 写 RO / 保留 rc / 非法编码 ⇒ CFXREG）只在 hmon：
+  # supv/user 下本测试链没有同步异常处理程序（`common/env-README.md`
+  # 「已知语义边界」），cause 取不到 ⇒ fail-closed 排除。
+  arch-cache-003:
+    modes: [hmon]
+    cfx_access: [cache]
+    cache_model: "on"
+    reasons:
+      smon: "supv 的同步异常进 cfx_smon，而本测试链不装载 cfx_smon（common/env-README「已知语义边界」）⇒ 六条 CFXREG 的 cause 取不到；fail-closed 排除"
+      umon: "user 的同步异常进 cfx_umon 的 user 行；本链不装载它（同上）⇒ CFXREG 的 cause 取不到；fail-closed 排除"
+
+  # `cache-model=off` 的机器维度（CACHE-27）：只 hmon（故障观察同 003）；
+  # 机器维度由本条的 `cache_model: off` 覆盖 `run_arch --cache-model`。
+  arch-cache-004:
+    modes: [hmon]
+    cfx_access: [cache]
+    cache_model: "off"
+    reasons:
+      smon: "off 分支的故障观察需要 hmon 的同步异常处理程序；supv 无 cfx_smon ⇒ fail-closed 排除"
+      umon: "同上（user 的 cfx_umon user 行未装载）⇒ fail-closed 排除"
+
+  # cfx_hart TIMER 异步捕获。H 槽序含 cg8/cg15 寄存器面
+  # 与 cg3（hypv-only）探针；S/U 的同一捕获流程由 002 承担。
+  arch-hart-001:
+    modes: [hmon]
+    cfx_access: [hart]
+    reasons:
+      smon: "本 case 的槽序含 cfx_hart cg8 寄存器面与 cg15 rc2(hmon) 复位值探针；cg3 只在 hypv 可访问，supv 下同一 body 的槽序不同 ⇒ 由 arch-hart-002 的 S 实例覆盖捕获流程"
+      umon: "同上（cg3 寄存器面只 hypv；user 的捕获流程由 arch-hart-002 的 U 实例覆盖）"
+
+  # 同一 body 的 supv/user 实例：掩码分别取 cfx_smon / cfx_umon 的 cg15 rc2。
+  arch-hart-002:
+    modes: [smon, umon]
+    cfx_access: [hart]
+    reasons:
+      hmon: "hmon/hypv 的捕获流程（含寄存器面）由 arch-hart-001 覆盖；本 case 只出 S/U 两个镜像，避免同一 hmon 流程重复"
+
+  # S2 异步跨切面：事件在 user 产生、异步进入 cfx_hart 的
+  # supv 单向量、handler 只 ack 后用**硬件捕获**的出口意图返回 user；另测双掩码
+  # 与 jump 精确点/不重放。只定义 U 实例（S/U 的单源进入-ack-返回由 002 覆盖）。
+  arch-hart-003:
+    modes: [umon]
+    cfx_access: [hart]
+    reasons:
+      hmon: "本 case 的断言面是 user→supv→user 的跨模式返回（cg15 rc0 = user、cg5 rc0–rc3 硬件捕获）；hypv 单源流程由 arch-hart-001 覆盖"
+      smon: "supv 的单源进入-ack-返回由 arch-hart-002 覆盖；本 case 只补跨模式/双掩码/不重放"
+
+  # S3 `lr`→异步中断进入→`sc`：TIMER 在 user 产生、在
+  # lr→sc 之间进入 cfx_hart/supv 清保留标记；handler 只 ack + escape，sc 必败。
+  # 只定义 U 实例（进入-ack-返回流程与 003 同一承载，本件只挂 lr/sc 语义）。
+  arch-hart-004:
+    modes: [umon]
+    cfx_access: [hart]
+    reasons:
+      hmon: "`lr`/`sc` 的保留标记是 per-hart 用户态语义；hypv 的异步进入-返回流程由 arch-hart-001 覆盖，本件只补 user 下「中断进入清标记 ⇒ sc 必败」"
+      smon: "本件断言面是 user 被中断现场的返回点与目标单元初值；supv 的单源进入-返回由 arch-hart-002 覆盖"
+
+  # cfx_pmem DMA 完成中断 + 同界多源。001 的槽序含
+  # cfx_hart cg5/cg15 寄存器面与 escape 非法编码（ILLI 由当前模式 monitor 的
+  # 处理程序记录，需要 hmon 的 h_fault）；S/U 的同一投递流程由 002 承担。
+  arch-pmem-001:
+    modes: [hmon]
+    cfx_access: [hart, pmem, cache]
+    cache_model: "on"
+    reasons:
+      smon: "本 case 的槽序含 cfx_hart cg5/cg15 寄存器面与 escape 非法编码（ILLI 由当前模式 monitor 记录、需 hmon 的 h_fault）；S 实例的捕获流程由 arch-pmem-002 覆盖"
+      umon: "同上（超页 PTE0 的 U 位由 002 单独改；001 的 H 槽序在 user 下不成立）"
+
+  # 同一 DMA 完成投递在 supv/user 各跑一次；DMA 在 hypv 启动、完成落在目标
+  # 模式。掩码取目标模式 monitor 的 cg15 rc2（smon / umon）。
+  arch-pmem-002:
+    modes: [smon, umon]
+    cfx_access: [hart, pmem]
+    cache_model: "on"
+    reasons:
+      hmon: "hmon/hypv 的 DMA/一致性/多源/覆盖全量由 arch-pmem-001 覆盖；本 case 只出 S/U 两个镜像"
+
+  # S2 异步跨切面：同界多源跨源 + 双掩码 + pending 跨模式，
+  # 事件在 hypv 置位、进入落到 cfx_hart 的 supv 单向量、返回 user 被中断现场。
+  arch-pmem-003:
+    modes: [umon]
+    cfx_access: [hart, pmem]
+    cache_model: "on"
+    reasons:
+      hmon: "hmon/hypv 的同界多源/覆盖由 arch-pmem-001 覆盖；本 case 补 hypv→user 的 pending 跨模式与双掩码，H 面重复"
+      smon: "supv 的单源 DMA 投递由 arch-pmem-002 覆盖；同界多源跨源的跨模式面只定义 U 实例"
+
+
+  arch-hmon-001:
+    modes: [hmon]
+    reasons:
+      smon: "step5 BootROM 只在 hypv 交付 body；cfx_hmon 的专有面（cg15 rc2/cg3）只在 hypv 访问，supv 故障走未装载的 cfx_smon"
+      umon: "body 需读写 RAM（签名区/故障记录槽）；step5 页表 HSJU=0xC（U=0）⇒ user 不可访存"
+
+  arch-hmon-002:
+    modes: [hmon]
+    reasons:
+      smon: "本 case 逐条触发同步异常（CFXREG）；step5 链在 supv/user 下没有同步异常处理程序，只能在 hypv 跑"
+      umon: "同上；user 不可访存（step5 页表 HSJU=0xC）"

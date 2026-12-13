@@ -58,7 +58,7 @@ from kernel.tools.linux.suite import suite_cases             # noqa: E402
 from kernel.tools.linux.suite import suite_checks            # noqa: E402
 from kernel.tools.linux.suite import suite_paths             # noqa: E402
 from sim.tools.qemu import k0_boot_probe as k0           # noqa: E402
-from tools.testcases import rss_guard                # noqa: E402
+from tdd.tools import rss_guard                # noqa: E402
 
 JOBS = os.environ.get("JOBS", "32")
 HOST_TIMEOUT_BASE = int(os.environ.get("SUITE_HOST_TIMEOUT", "600"))

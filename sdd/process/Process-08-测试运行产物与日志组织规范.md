@@ -35,12 +35,12 @@
 ```
 
 - 各次权威跑**并列、永不覆盖**；`authoritative/latest` 指向最新权威跑目录（符号链接或内容为目录路径的文本文件）。
-- **子集跑**（`--filter` / `--only` / `--limit`）**不得**写 `authoritative/`。带子集参数的驱动（`tests/ee-user/run_libc_test_user.py` 的 `--filter`；`tests/ee-user/run_llvm_ts_user.py` 的 `--only`/`--limit`）在组合命中时**显式拒绝**（`rc=2` + 提示，`run_artifacts.subset_authoritative_error()`），拒绝发生在建目录之前。
+- **子集跑**（`--filter` / `--only` / `--limit`）**不得**写 `authoritative/`。带子集参数的驱动（`tdd/ee-user/run_libc_test_user.py` 的 `--filter`；`tdd/ee-user/run_llvm_ts_user.py` 的 `--only`/`--limit`）在组合命中时**显式拒绝**（`rc=2` + 提示，`run_artifacts.subset_authoritative_error()`），拒绝发生在建目录之前。
 - 当前三个驱动默认把运行目录建在 `--work-dir` 下；把 `--work-dir` 指向 `authoritative/` 即构成权威跑，由调用者负责选择（子集组合除外，见上一条）。
 
 ### 1.3 驱动约束
 
-三个 user-mode 驱动（`tests/ee-user/run_{libc_test_user_suite,llvm_ts_user,embench_user_suite}.py`；迁入，`tools/testcases/run_*.py` 为薄 wrapper、命令行等价）：
+三个 user-mode 驱动（`tdd/ee-user/run_{libc_test_user_suite,llvm_ts_user,embench_user_suite}.py`；迁入，`tdd/tools/run_*.py` 为薄 wrapper、命令行等价）：
 
 - `--json-out` **运行路径必填**：发现模式（`--list-cases`）可解析但不需要它（返回枚举后 `rc=0`）；真正的运行路径上未给 ⇒ **写 stderr 后非 0 退出**（驱动内显式守卫 `if not args.json_out:`），argparse 层可用 `required=True` 或 `required=False` + 该守卫两种等价形态。**不得**存在 `DEFAULT_LOG_DIR` 一类的固定默认回落。
 - `--report-out` 缺省 = 与 `--json-out` **同目录、同名换 `.log`**；不得回落到固定目录。
@@ -96,7 +96,7 @@
 
 ### 1.10 长仿真心跳 JSONL（用户 2026-11-29 裁定 A+C）
 
-**只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`kernel/tools/linux/suite/run_suite.py`、`kernel/tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tools/testcases/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tests/arch/run_arch.py`、`tests/ee-tiny/run_inst_tiny.py`。
+**只覆盖长跑入口**（短跑/冒烟不加：跑得慢说明有问题，应查错）：`kernel/tools/linux/suite/run_suite.py`、`kernel/tests/unit/linux/amb_window_probe.py --soak`、gem5 FS 长跑驱动（`tdd/tools/parity/qemu_gem5_shim.py`，由 `run_parity.py` 设定批次目录）。**不含** `tdd/arch/run_arch.py`、`tdd/ee-tiny/run_inst_tiny.py`。
 
 - **落点/命名**：每批运行目录下 `<TASK-ID>-heartbeat.jsonl`（`<TASK-ID>` 取 `$DADAO_TASK_ID`，缺省为入口名 `suite` / `amb-soak` / `gem5-fs` / `gem5-se`）；与逐例完成行同目录、逐行即写即 flush，不写 guest stdout/console、不写共享源树/安装根。gem5 SE 写 `--outdir`（`m5.options.outdir`；`$GEM5_HEARTBEAT_DIR` 可覆盖）下的同名文件；`run_suite` 另写 `console-<N>.live.log`（boot 期间增量刷新的 guest 控制台副本，心跳 `semiout_mtime` 即取此文件 mtime）。
 - **统一格式（每行一个 JSON 对象）**：
@@ -105,7 +105,7 @@
   ```
   `ts` = epoch 秒；`cycles_or_utime` = 该引擎的模拟周期（gem5 `m5.curTick()`）或宿主引擎进程 `/proc/<pid>/stat` 第 14 字段 utime；`eta` = 无可靠数据时固定 `n/a`（不猜）。可选附加 `elapsed`（已跑墙钟秒）与 `semiout_mtime`（半托管 guest 控制台文件 mtime；chipyard 的 `semi.out`，QEMU/gem5 FS 的 `--console-out`）。
 - **频率**：60 s；`$DADAO_HEARTBEAT_INTERVAL` 可改（证据脚本用短间隔做注入），`DADAO_HEARTBEAT=0` 关闭（开/关降速对比）。
-- **慢 vs 挂死口径**：以 60 s 为一拍，判据二选一即 `stalled`——① 最后一拍距今 > 3 拍（180 s，心跳停了）；② 最近 3 拍 `cycles_or_utime` 完全相同且跨度 ≥ 2 拍（进程还在但零进展）。否则 `running`。看板 `tools/testcases/tset/embench/progress.py` 读心跳文件并标 `!STALLED`；心跳缺失时退回 `ps` + 逐例完成行。
+- **慢 vs 挂死口径**：以 60 s 为一拍，判据二选一即 `stalled`——① 最后一拍距今 > 3 拍（180 s，心跳停了）；② 最近 3 拍 `cycles_or_utime` 完全相同且跨度 ≥ 2 拍（进程还在但零进展）。否则 `running`。看板 `tdd/tools/tset/embench/progress.py` 读心跳文件并标 `!STALLED`；心跳缺失时退回 `ps` + 逐例完成行。
 - **降速验证口径**：不得用「ON/OFF 两次独立运行相减」当门控（同机噪声带可达 ±2%）。A 用 `Pump` 微基准（线程起停/写出）÷ 代表用例总时长；C 用同一分块路径「K 次边界 vs 1 次边界」的 CPU 时间差 ÷ (K−1) 得每次 `m5.simulate()` 边界成本，再 × 默认 chunk 的代表用例边界数。ON/OFF 配对中位差只作 `MEASURE` 参考，并同时打印 ON/ON 对照噪声带。
 - **结果不变**：心跳只写旁路 JSONL；gem5 SE 分块经配置层 `m5.simulate(chunk)`（零 C++ 改动、不重建 `gem5.opt`），块间只向 stderr 打印，guest stdout/console 与退出码不变。默认 chunk = **16×10⁹ ticks**（1 GHz 下 16 s 模拟时间），`--sim-chunk-ticks 0` 关闭（开/关对比）；实测 19.2×10⁹ tick 用例分 2 块，门控用 marginal 成本 < 1%（A ≈0.04%、C ≈0.01%），ON/OFF 配对中位差仅作参考并贴噪声带。
 
@@ -150,9 +150,9 @@
 
 ```bash
 # 旧（旧扁平路径仍可用：薄 wrapper 转发现路径）
-python3 tools/testcases/run_libc_test_user_suite.py --link-mode static
+python3 tdd/tools/run_libc_test_user_suite.py --link-mode static
 # 新（--report-out 可省，自动同目录同名 .log）
-python3 tests/ee-user/run_libc_test_user.py --link-mode static \
+python3 tdd/ee-user/run_libc_test_user.py --link-mode static \
     --json-out .work/tests/<UTC>-libc-test-static/results.json
 ```
 

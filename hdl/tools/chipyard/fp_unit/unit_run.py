@@ -924,7 +924,7 @@ def check(args):
     # `rnd` (47/48): `inHi[5:0]` = the one-hot `immu6` code, `mode` =
     # `rf0[33:32]`.  berkeley-hardfloat has no `roundToIntegral`, so the
     # reference is the exact oracle (`idl_fp.rnd_exact`, cross-checked against
-    # the shared spec-exact primitive `tools/testcases/lib/fp_spec_rnd.py` in the
+    # the shared spec-exact primitive `tdd/tools/lib/fp_spec_rnd.py` in the
     # evidence script).
     # The five static codes are driven under every `rf0[33:32]` setting too:
     # their results must not move (IEEE 754-2019 / spec).

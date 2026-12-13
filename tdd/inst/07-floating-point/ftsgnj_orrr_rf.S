@@ -1,0 +1,54 @@
+@@ id：ftsgnj_orrr_rf.S — ftsgnj orrr
+@@ 语义：符号注入：ftsgnj rfHB, rfHC, rfHD
+@@ 清单：清单字段见 tdd/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tdd/inst/inventory.md
+
+	.include "tdd/inst/macros/inst_test.inc"
+	.include "tdd/inst/07-floating-point/07-floating-point.inc"
+
+	__TEST_BEGIN
+
+	@@ ---- encoding ----
+	@@ 规范编码字：dst=rf5 / src=rf6 / 符号源 rf7（-2.0）：+1.5 → -1.5
+	TEST_FPSGN_ENC	1, 0x445C5187, rf5, rf6, 0x000000003FC00000, rf7, 0x00000000C0000000, 0xDEADBEEFBFC00000, 0x00
+	@@ 字段边界：dst=rf63 / src=rf62 / 符号源 rf61（+2.0）：-1.5 → +1.5
+	TEST_FPSGN_ENC	2, 0x445FFFBD, rf63, rf62, 0x00000000BFC00000, rf61, 0x0000000040000000, 0xDEADBEEF3FC00000, 0x00
+
+	@@ ---- semantic ----
+	@@ copySign：+1.5（符号源 -2.0）→ -1.5
+	TEST_FPSGN	3, ftsgnj, rf5, rf6, 0x000000003FC00000, rf7, 0x00000000C0000000, 0xDEADBEEFBFC00000, 0x00
+	@@ copySign：-1.5（符号源 +2.0）→ +1.5
+	TEST_FPSGN	4, ftsgnj, rf5, rf6, 0x00000000BFC00000, rf7, 0x0000000040000000, 0xDEADBEEF3FC00000, 0x00
+	@@ copySign：-1.5（符号源 -2.0）→ -1.5
+	TEST_FPSGN	5, ftsgnj, rf5, rf6, 0x00000000BFC00000, rf7, 0x00000000C0000000, 0xDEADBEEFBFC00000, 0x00
+	@@ 符号源 = rf0 ⇒ abs(rfHC)（FCSR 符号位恒 0）
+	TEST_FPSGN	6, ftsgnj, rf5, rf6, 0x00000000BFC00000, rf0, 0x0000000000000000, 0xDEADBEEF3FC00000, 0x00
+
+	@@ ---- boundary ----
+	@@ rfHC = rfHD（同号寄存器）⇒ copy（取原值）
+	TEST_FPSGN	7, ftsgnj, rf5, rf9, 0xDEADBEEFBF800000, rf9, 0xDEADBEEFBF800000, 0xDEADBEEFBF800000, 0x00
+	@@ qNaN 的 payload 逐位保留（纯位操作，不 canonical 化）
+	TEST_FPSGN	8, ftsgnj, rf5, rf6, 0x000000007FC00001, rf7, 0x00000000C0000000, 0xDEADBEEFFFC00001, 0x00
+	@@ sNaN 输入不置 NV、位型按符号注入返回
+	TEST_FPSGN	9, ftsgnj, rf5, rf6, 0x000000007F800001, rf7, 0x00000000C0000000, 0xDEADBEEFFF800001, 0x00
+	@@ +0 的符号取自符号源：+0（符号源 -2.0）→ -0
+	TEST_FPSGN	10, ftsgnj, rf5, rf6, 0x0000000000000000, rf7, 0x00000000C0000000, 0xDEADBEEF80000000, 0x00
+	@@ -0（符号源 +2.0）→ 符号位 0
+	TEST_FPSGN	11, ftsgnj, rf5, rf6, 0x0000000080000000, rf7, 0x0000000040000000, 0xDEADBEEF00000000, 0x00
+	@@ -Inf（符号源 +2.0）→ 符号位 0（+Inf）
+	TEST_FPSGN	12, ftsgnj, rf5, rf6, 0x00000000FF800000, rf7, 0x0000000040000000, 0xDEADBEEF7F800000, 0x00
+	@@ 最小次正规（符号源 -2.0）⇒ 只改符号位、payload 不动
+	TEST_FPSGN	13, ftsgnj, rf5, rf6, 0x0000000000000001, rf7, 0x00000000C0000000, 0xDEADBEEF80000001, 0x00
+
+	@@ ---- overlap ----
+	@@ 目的 = 源（先读后写）：+1.5（符号源 -2.0）
+	TEST_FPSGN	14, ftsgnj, rf9, rf9, 0xDEADBEEF3FC00000, rf7, 0x00000000C0000000, 0xDEADBEEFBFC00000, 0x00
+	@@ 目的 = 符号源（符号取自已被读出的 rf9）
+	TEST_FPSGN	15, ftsgnj, rf9, rf6, 0x000000003FC00000, rf9, 0xDEADBEEFC0000000, 0xDEADBEEFBFC00000, 0x00
+
+	@@ ---- legality ----
+	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
+	TEST_FAULT_FP	16, ILLI, 0x445C0187
+
+	__TEST_END
+
+	__TEST_SECTIONS

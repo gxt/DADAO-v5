@@ -5,11 +5,11 @@ The suite image is **independent** of the K6 image: K6's ``/init``, ``APPLETS``
 and gate are untouched.  What it ships (lexicographic cpio order):
 
   .  boot/  boot/config  cases  dev/  dev/console  dev/null  dev/zero
-  etc/  etc/passwd  init  proc  tests/  tests/<dir>/  tests/<dir>/<prog>  tmp/
+  etc/  etc/passwd  init  proc  tdd/  tdd/<dir>/  tdd/<dir>/<prog>  tmp/
 
 * ``init`` — ``suite_init.c`` (PID 1: mounts /proc and a writable /tmp, runs
   each case under a kernel-tick ``alarm``, brackets its output with markers);
-* ``cases`` — one ``<id> <timeout> <user> /tests/<dir>/<prog> [argv...]`` line
+* ``cases`` — one ``<id> <timeout> <user> /tdd/<dir>/<prog> [argv...]`` line
   per case (``user`` is ``root`` or ``nobody``; ``argv`` is the optional
   runtest argument list; see ``suite.yaml``);
 * ``dev/console`` (240:0, the semihosting console) plus
@@ -183,7 +183,7 @@ def image_entries(cases: list[suite_cases.Case], init_bytes: bytes,
         newc.Entry("etc/passwd", newc.MODE_FILE, "file", PASSWD),
         newc.Entry("init", newc.MODE_FILE, "file", init_bytes),
         newc.Entry("proc", newc.MODE_DIR, "dir", b""),
-        newc.Entry("tests", newc.MODE_DIR, "dir", b""),
+        newc.Entry("tdd", newc.MODE_DIR, "dir", b""),
         newc.Entry("tmp", TMP_MODE, "dir", b""),
     ]
     for name, (major, minor, kind) in devices.items():
@@ -195,8 +195,8 @@ def image_entries(cases: list[suite_cases.Case], init_bytes: bytes,
         binary = suite_paths.build_dir() / case.dir / case.prog
         if not binary.is_file():
             raise SetupError(f"{binary} not built — run build_suite.py first")
-        parent = f"tests/{case.dir}"
-        while parent not in dirs and parent != "tests":
+        parent = f"tdd/{case.dir}"
+        while parent not in dirs and parent != "tdd":
             dirs.add(parent)
             parent = parent.rsplit("/", 1)[0]
         items.append(newc.Entry(case.image_path, newc.MODE_FILE, "file",
@@ -266,7 +266,7 @@ def verify(archive: bytes, cases: list[suite_cases.Case],
         "etc/passwd": (newc.MODE_FILE, None),
         "init": (newc.MODE_FILE, None),
         "proc": (newc.MODE_DIR, None),
-        "tests": (newc.MODE_DIR, None),
+        "tdd": (newc.MODE_DIR, None),
         "tmp": (TMP_MODE, None),
     }
     for name, (major, minor, kind) in DEVICES.items():
@@ -277,7 +277,7 @@ def verify(archive: bytes, cases: list[suite_cases.Case],
         for helper in case.helpers:
             expected[case.helper_image_path(helper)] = (newc.MODE_FILE, None)
         parent = case.image_path.rsplit("/", 1)[0]
-        while parent != "tests":
+        while parent != "tdd":
             expected[parent] = (newc.MODE_DIR, None)
             parent = parent.rsplit("/", 1)[0]
 

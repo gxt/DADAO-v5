@@ -47,7 +47,7 @@ import tiny_probe as P  # noqa: E402
 ORACLE = HERE / "mul_oracle.json"
 EXT_CLASSES = [k + ".ext" for k in G.CLASSES]
 EXT_ORACLE = HERE / "mul_oracle_ext.json"
-INST_LDS = P.ROOT / "tests/ee-tiny/tests_inst_tiny.lds"
+INST_LDS = P.ROOT / "tdd/ee-tiny/tests_inst_tiny.lds"
 INST_IMAGES = (
     ("04-arith-logic-octa", "mul.uo_rrrr_rd"),
     ("04-arith-logic-octa", "mul.so_rrrr_rd"),
@@ -77,7 +77,7 @@ def expected_slots_ext(klass):
 
 def run_inst(sim, llvm, work, book, name):
     work.mkdir(parents=True, exist_ok=True)
-    src = P.ROOT / "tests/inst" / book / (name + ".S")
+    src = P.ROOT / "tdd/inst" / book / (name + ".S")
     elf = work / (name + ".elf")
     sig = work / (name + ".sig")
     log = work / (name + ".log")

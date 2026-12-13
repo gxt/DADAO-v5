@@ -6,7 +6,7 @@ Rule (see `AGENTS.md`「注释与出处」):
   (``m<NN>-<module>-<NNN>`` or the legacy uppercase ``<MODULE>-<NNN>`` form).
 
 Scope:
-  ``toolchain/ sim/ kernel/ hdl/ userland/ firmware/ tools/ tests/
+  ``toolchain/ sim/ kernel/ hdl/ userland/ firmware/ tools/ tdd/
   docs/ sdd/data/ idl/ sdd/spec/``.
   Exempt: anything under ``.tao/`` (outside the roots anyway), any
   ``changelog.md``, ``.git`` / ``.work`` / ``.cache`` segments, and binary
@@ -51,7 +51,7 @@ SCAN_ROOTS = (
     "firmware",
     "tools",
     "sdd/tools",
-    "tests",
+    "tdd",
     "docs", "sdd/data",
     "idl", "sdd/spec",
 )
@@ -267,7 +267,7 @@ def self_test() -> int:
         # Exempt branches: changelog, .work/.cache/.git segments, binary payload.
         _write(root, "hdl/foo/changelog.md", f"fixed in {_sample_modern()}\n")
         _write(root, "tools/.cache/x.py", f"# {_sample_modern()}\n")
-        _write(root, "tests/.work/y.txt", f"# {_sample_modern()}\n")
+        _write(root, "tdd/.work/y.txt", f"# {_sample_modern()}\n")
         _write(root, "docs/.git/z.md", f"# {_sample_modern()}\n")
         blob = root / "sim" / "blob.bin"
         blob.write_bytes(b"\x00\x01" + _sample_modern().encode() + b"\x00")
@@ -307,7 +307,7 @@ def self_test() -> int:
         ok &= _expect(root, 2, "changelog exemption")
 
         print("self-test: inject into each remaining root -> one hit each")
-        roots_with_hits = ("sdd/spec", "sdd/data", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
+        roots_with_hits = ("sdd/spec", "sdd/data", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tdd")
         base_total = 2
         for name in roots_with_hits:
             _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")

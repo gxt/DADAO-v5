@@ -22,7 +22,7 @@ A 类（可机械判，判红）：
   A7 异步源 cfxha 表 contract-see ↔ DADAO-12 / ↔ 合约分配
   A8 profile 能力 machine.yaml ↔ 合约 分配
   A9 代码手抄保留集      `hdl/**/*.patch`, `toolchain/{llvm-project,musl,picolibc}/**/*.patch`,
-                         `tools/**`, `tests/**`, `toolchain/{tools,tests}/**` 中的
+                         `tools/**`, `tdd/**`, `toolchain/{tools,tests}/**` 中的
                          `cfxReserved`/`IS_RESERVED` 谓词 ↔ 合约派生保留集
 
 C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_address_windows()` 现场打印。
@@ -34,7 +34,7 @@ C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_add
         仅作分配真源）；spec：`DADAO-12`、`Kaiwu`；yaml：`machine.yaml`、
         `legality_rules.yaml`、`opcodes.yaml`（分配表达式交叉引用）。
   代码：`hdl/**/*.patch` + `toolchain/{llvm-project,musl,picolibc}/**/*.patch`
-        （只扫 `+` 新增行）、`tools/**`、`tests/**`、`toolchain/{tools,tests}/**`。
+        （只扫 `+` 新增行）、`tools/**`、`tdd/**`、`toolchain/{tools,tests}/**`。
   排除：`.tao/archive/**`、`.tao/tasks/**`、`sdd/spec/`（非代码根，附录另计）、
         `docs/`、`.work/`、组件 README/changelog（非 `*.patch`）、本脚本自身。
 
@@ -81,14 +81,14 @@ MACHINE = "sdd/data/machine.yaml"
 OPCODES = "sdd/data/opcodes.yaml"
 LEGALITY = "sdd/data/legality_rules.yaml"
 
-CODE_ROOTS = ("hdl", "tools", "tests", "toolchain")
+CODE_ROOTS = ("hdl", "tools", "tdd", "toolchain")
 CODE_EXTS = frozenset({
     ".patch", ".py", ".sh", ".yaml", ".yml", ".toml",
     ".c", ".cc", ".hh", ".h", ".inc", ".scala", ".md",
 })
 # 代码根内仍排除的目录（生成/缓存/第三方）。sdd/spec/.tao/docs 不在代码根内。
 CODE_EXCLUDE_PREFIXES = (
-    "tools/__pycache__", "tests/__pycache__", "toolchain/__pycache__",
+    "tools/__pycache__", "tdd/__pycache__", "toolchain/__pycache__",
 )
 # 组件补丁树只扫 `*.patch`（README/changelog/series 不是代码；与 `hdl/`
 # 同一口径）。`toolchain/` 下的组件树随 从 `hdl/` 迁入。
@@ -120,7 +120,7 @@ CONTRACT_COVERAGE = (
     ("contract-linux-boot.md", "check-linux-boot-contract（三方）"),
     ("contract-syscall.md", "check-syscall-abi（参数 bank 表）+ B 类语义"),
     ("contract-abi.md", "B 类语义（寄存器/DataLayout；abi.yaml ↔ spec 人工）"),
-    ("contract-tlb.md", "B 类语义 + tests/arch/ptw 载体"),
+    ("contract-tlb.md", "B 类语义 + tdd/arch/ptw 载体"),
     ("contract-cache.md", "B 类语义（cache 维护命令）"),
     ("contract-semihosting.md", "B 类语义（服务表/调用约定）"),
     ("contract-cfx-aliases.md", "生成投影；本件用作 A2 分配真源 + check-cfx-aliases"),
@@ -1072,7 +1072,7 @@ def _copy_tree_files(dst: Path) -> None:
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
-    for sub in ("hdl", "tools", "tests", "toolchain"):
+    for sub in ("hdl", "tools", "tdd", "toolchain"):
         (dst / sub).mkdir(parents=True, exist_ok=True)
 
 
@@ -1143,14 +1143,14 @@ def self_test() -> int:
         # 代码层：合成一条手抄谓词 35–61 ⇒ 非豁免文件判红；改回 34–60 ⇒ 绿。
         tree = Path(tmp) / "code-bad"
         shutil.copytree(base, tree)
-        (tree / "tests").mkdir(exist_ok=True)
-        fx = tree / "tests" / "zz_facts_fixture.py"
+        (tree / "tdd").mkdir(exist_ok=True)
+        fx = tree / "tdd" / "zz_facts_fixture.py"
         fx.write_text("def isReservedCfx(ha):\n"
                       "    return (ha >= 6 and ha <= 14) or (ha >= 16 and ha <= 31) or \\\n"
                       "        (ha >= 35 and ha <= 61)\n", encoding="utf-8")
         rc, out = _run_quiet(tree)
-        case("A9 代码 35–61 ⇒ rc=1 点名 tests/zz_facts_fixture.py",
-             rc == 1 and "tests/zz_facts_fixture.py" in out)
+        case("A9 代码 35–61 ⇒ rc=1 点名 tdd/zz_facts_fixture.py",
+             rc == 1 and "tdd/zz_facts_fixture.py" in out)
         fx.write_text("def isReservedCfx(ha):\n"
                       "    return (ha >= 6 and ha <= 14) or (ha >= 16 and ha <= 31) or \\\n"
                       "        (ha >= 34 and ha <= 60)\n", encoding="utf-8")
@@ -1165,8 +1165,8 @@ def self_test() -> int:
         # 注释/文档旧值：默认仅提示，--strict-comments 判红。
         tree = Path(tmp) / "comment"
         shutil.copytree(base, tree)
-        (tree / "tests").mkdir(exist_ok=True)
-        (tree / "tests" / "zz_doc.md").write_text(
+        (tree / "tdd").mkdir(exist_ok=True)
+        (tree / "tdd" / "zz_doc.md").write_text(
             "reserved cfx (6-14, 16-31, 35-61) is documented\n", encoding="utf-8")
         rc, out = _run_quiet(tree)
         case("注记性旧值默认 rc=0 且计数", rc == 0 and "注记性旧值 1 处" in out)

@@ -112,8 +112,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   sclb/f2i/fma/minmax/compare、FCSR sticky、ft 高 32 位、`rdHD` 字段陷阱）由
   `sim/tools/gem5/check_b7.py` 编译运行，并由 `sim/tools/gem5/b7_ref.py`（独立
   `Fraction` 精确模型）做 **3946 条**位级差分（目标寄存器 + 新 FCSR 逐位相等，
-  `oracle mismatch=0`；fma/minmax/roundint 另与 `tests/inst` 的 oracle 三方交叉）
-  （均不进 gem5 二进制，不改 `tests/**`）。
+  `oracle mismatch=0`；fma/minmax/roundint 另与 `tdd/inst` 的 oracle 三方交叉）
+  （均不进 gem5 二进制，不改 `tdd/**`）。
 - **静态合法性增量**：`ftsclb`/`fosclb` 第三操作数 `rfhd/rf` → `rdhd/rd`
   （同 `orrr` 编码；旧 rf 写法为负例守护）；12 条 `sc.*`
   的 `rdhb != rd0`（`dst_rd0`）合法性数据 + 28 条合法性断言（sc 目的 rd0
@@ -209,7 +209,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   与 Linux 一致返回 `EFAULT`（`AT_EMPTY_PATH` 也要求 `""` 才操作 fd）。
   **已知差异**：归一化是词法的，`link/../x`（`link` 指向更深的目录）会弹出
   链接本身而非其目标——未实现 guest 符号链接解析器，跟随符号链接仍由宿主内核
-  完成。探针 `tools/testcases/se/check_se_path_resolution.py` 与宿主 Linux
+  完成。探针 `tdd/tools/se/check_se_path_resolution.py` 与宿主 Linux
   逐项对照（绝对+dirfd、相对+dirfd+redirect、`..`、空路径/`AT_EMPTY_PATH`、
   `/` 与非 `/` 结尾）。
 - **文件 I/O**：`openat`/`close`/`read`/`readv`/`pread64`/
@@ -255,7 +255,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `..`、redirect）解析，与其它路径 syscall 同一逻辑。**已知限制**：pipe fd
   的 inode 模式是 `doFstat` 的固定 `S_IFIFO|0600`，chmod 一个 pipe 返回成功
   但不改该固定值（宿主对自有 pipe 也返回成功），故 stat 回的 pipe 模式不随
-  chmod 变化。探针 `tools/testcases/se/check_se_chmod.py`：同一 C 源在宿主
+  chmod 变化。探针 `tdd/tools/se/check_se_chmod.py`：同一 C 源在宿主
   Linux（oracle）、gem5 SE、qemu-user 三引擎各跑一棵**独立**树，54 条断言
   逐行一致、三侧 `SUMMARY fails=0`。**不入跨引擎断言的已知差异**：①
   `fchmodat(bad_dirfd, 绝对路径)` 宿主 glibc 判 `EBADF`、内核忽略 dirfd（gem5
@@ -401,7 +401,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     参数同口径）⇒ `EINVAL`，被拒调用不唤醒/不改挂任何 waiter；
     `WAIT`/`WAIT_BITSET` 的非法 timespec 与已过期绝对 deadline 在**分配
     `FutexWaiter` 之前**返回 `EINVAL`/`ETIMEDOUT`，不留宿主内存。跨引擎探针
-    `tools/testcases/se/{futex_probe.c,check_se_futex.py}`：宿主 Linux
+    `tdd/tools/se/{futex_probe.c,check_se_futex.py}`：宿主 Linux
     （oracle）/ gem5 SE / qemu-user 三侧断言逐行一致，并用 gem5 进程
     `ru_maxrss` 的 `leak N` vs `wake N` 峰值差（<4 MiB）守住「早退分支无分配」。
   - **robust list**：`set_robust_list` 保存每线程链表头（长度必须
@@ -490,7 +490,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   数据侧仍是 functional（执行核在 `execute()` 中同步取数），ld/st 由周期模型
   记账；TLB miss 的 PTW 走查**按 0 延迟**（`fs_tlb.cc`/`node_tlb.cc` 的
   `translateTiming` 就地 `finish`，是后续接走查延迟的接入点）。
-- **几何**（与 `tests/shared/machine-profiles.yaml` `tiny` 逐项一致）：
+- **几何**（与 `tdd/shared/machine-profiles.yaml` `tiny` 逐项一致）：
   BootROM `0xffff_ffff_0000` 64 KiB（读/取指；写 ⇒ ILLI）；SRAM
   `0xffff_ff00_0000` 8 MiB；raw 基址 `0xffff_ff01_0000`、前 `0x100` 零、
   应用入口 `0xffff_ff01_0100`、`SP=0xffff_ff7e_ff00`；ELF `e_entry` 在
@@ -707,7 +707,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `configs/dadao/fs.py` 的 `--semihost` 默认都是 **`off`**（与 gem5 上游
   ARM `--semi-enable`、RISC-V `--semihosting` 一致），必须显式
   `--semihost on`；现有调用方
-  （`sim/tools/gem5/compare_chipyard.py`、`tools/testcases/parity/qemu_gem5_shim.py`）
+  （`sim/tools/gem5/compare_chipyard.py`、`tdd/tools/parity/qemu_gem5_shim.py`）
   均显式传 `on`，改默认值不改变它们的行为。
 
 ## 补丁集

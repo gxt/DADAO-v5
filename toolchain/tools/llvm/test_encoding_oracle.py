@@ -456,7 +456,7 @@ def main():
         print("All encoding tests passed!", file=sys.stderr)
         # Cross-check: unique oracle test count >= lit OBJ line count
         lit_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__)))), 'tests', 'lit', 'MC', 'Dadao')
+            os.path.abspath(__file__)))), 'tdd', 'lit', 'MC', 'Dadao')
         obj_count = 0
         for sfile in glob.glob(os.path.join(lit_dir, '*.s')):
             with open(sfile) as f:

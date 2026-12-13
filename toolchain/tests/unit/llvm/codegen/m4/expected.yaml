@@ -2,7 +2,7 @@
 # M4 L3 (execution) vectors -- multi-TU / multi-section ELF link.
 #
 # This is the **independent M4 manifest**.  It is deliberately kept in its own
-# file so the M3 driver (tools/testcases/unit/run_codegen_e2e.py, which reads only
+# file so the M3 driver (tdd/tools/unit/run_codegen_e2e.py, which reads only
 # toolchain/tests/unit/llvm/codegen/expected.yaml and never recurses into m4/) cannot pick these
 # programs up.  The M4 gate consumes this manifest explicitly.
 #
@@ -18,7 +18,7 @@
 #   LLVM IR semantics (64-bit two's-complement integer arithmetic, big-endian
 #   memory per contract-abi.md, 8-byte pointers, 48-bit effective
 #   addresses).  It is NOT produced by llc / ld.lld / QEMU.
-#   tools/testcases/validate_elf_vectors.py re-derives every value from the
+#   tdd/tools/validate_elf_vectors.py re-derives every value from the
 #   actual `*.ll` sources and rejects mismatches; it never invokes a tool.
 #
 # Link instructions: `sources` lists the translation units of one program in

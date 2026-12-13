@@ -1,0 +1,48 @@
+# tdd/arch/power/expected.yaml — `cfx_power`（cfx63）基础用例的签名流登记
+#
+# **登记，不是判据**：期望值的唯一真源是 `tdd/arch/power/power_vast.py` 的
+# 派生函数（`contract-see` / `DADAO-12` / `sdd/spec/Kaiwu` / `machine.yaml`），
+# 本文件的 `signature` 由驱动 `--selfcheck` 与现场派生值**双向**核对；两者不符
+# 即红（不许单侧手改）。
+#
+# 槽序 = 探针执行序；`_in_rom` 槽是归一化标志（cause_ip 落在 BootROM 窗口 = 1）。
+# `0x25`/`0x3f` 是 `cg5 rc1` 的 RW 回读（写哨兵、还原 `cfx_power` 的 cfxha）。
+#
+# 判据来源：
+#   * `cfx_power = 63` / `cfx_hmon = 3`：`sdd/contracts/contract-cfx-aliases.md`
+#   * `cg6` 块 0（BootROM）：`DADAO-12` + `sdd/spec/Kaiwu` + `sdd/data/machine.yaml`
+#   * `CFXTRAP = 1<<0` / `CFXREG = 1<<2`：`sdd/contracts/contract-see.md`
+# * 寄存器的只读/只写属性：`DADAO-12`（cg6 只读）、（power ctrl WO）
+schema: 1
+cases:
+  - id: arch-power-001
+    carrier: arch/power/power_vast.py
+    checks:
+      - label: handover
+        note: power→hmon 移交帧：prev_cfx=cfx_power、prev_mode=hypv、cause=CFXTRAP、cause_ip 在 BootROM 窗口
+        signature: [0x3f, 0x3, 0x1, 0x1]
+      - label: config
+        note: >-
+          cg7（cfx_id=63、四个计数器=0——探针没有以 cfx_power 为目标的进入）
+          与 cg7 rc63/rc62 的 RW 往返（DADAO-12 §3.8）
+        signature: [0x3f, 0x0, 0x0, 0x0, 0x0,
+                    0x5a5a5a5a5a5a5a5a, 0xa5a5a5a5a5a5a5a5]
+      - label: space
+        note: cg6：块 0 = BootROM（desc/start/size/attr）、块 1 = power SRAM（desc/start/size/attr）、块 2–15 desc = 0、块 15 start/size/attr = 0
+        signature: [0x5, 0x3ffffff0000, 0x10000, 0x5, 0x3, 0x3ff00000000, 0x2000, 0x7, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0]
+      - label: write0
+        note: >-
+          cfx_power_ctrl（cg8 rc1，WO）写 0 被接受：固件 hmon 的 cause 槽保持 0
+          （不产生 CFXREG）——DADAO-12 §4.11 + SimRISC-11「WO 只写」；读侧拒绝面
+          见 arch-power-002。bit0/1/2 的副作用会结束仿真，由 RTL 写侧探针断言。
+        signature: [0x0]
+      - label: rw
+        note: cg5 rc1 的 RW 回读：写 0x25 读回 0x25，写回 cfxha 读回 0x3f
+        signature: [0x25, 0x3f]
+
+  - id: arch-power-002
+    carrier: arch/power/power_vast.py
+    checks:
+      - label: reject
+        note: 属性拒绝面：cg7 写、cfx_power_ctrl 读、cg8 rc2 读 ⇒ 均 CFXREG（1<<2）
+        signature: [0x4, 0x4, 0x4]

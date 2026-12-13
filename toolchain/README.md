@@ -5,7 +5,7 @@
 `一级 .manifests.toml 的 [[component]] 段` 锁定的 checkout 提供（`.work/source/<name>`）。
 
 `ADR-0071` D2/D3 把镜像层（busybox/Buildroot）划给 `userland/`；本目录
-把工具链层从 `hdl/`、`tests/`、`tools/` 三处收拢到一处。`hdl/` 此后只保留
+把工具链层从 `hdl/`、`tdd/`、`tools/` 三处收拢到一处。`hdl/` 此后只保留
 chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 
 ## 目录职责

@@ -8,7 +8,7 @@
 不接 `make check`**。
 
 扫描面（只这三处，不扩张）：
-  * `tools/**/*.py`、`tests/**/*.py` —— **模块级**常量（顶层赋值右值），
+  * `tools/**/*.py`、`tdd/**/*.py` —— **模块级**常量（顶层赋值右值），
     用 `ast` 解析：字符串常量 + **全常量**的 `os.path.join(...)` / `Path()/"..."`
     折叠结果；f-string 插值不折叠（不可判定）；函数体里的字面量**不算常量**
     （自测/注入用的临时树 fixture 都在函数体内，按此口径天然排除）。
@@ -19,7 +19,7 @@
 判定口径：
   * **仓内路径** = 首段是该树 **git 跟踪**的顶层条目（`git ls-tree HEAD`，现场派生、
     不写死目录名；非 git 树回退到文件系统清单）。`src/arch/...`、`include/...` 这类
-    **上游/组件内**路径首段不在顶层 ⇒ 天然跳过，不误报；而 `tests/...`、`.tao/...`、
+    **上游/组件内**路径首段不在顶层 ⇒ 天然跳过，不误报；而 `tdd/...`、`.tao/...`、
     `tools/...` 的口径错误会被抓到。
   * `.work/`、`.cache/`、`.dadao/` 是构建/参考/安装**运行期树**（都不在 git 里），
     显式排除——否则「本机装没装工具链」会改变判定，fresh clone 与主控机结论不一致。
@@ -61,14 +61,14 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 #: 现只剩**自测 fixture**（文件写在临时树里、真树不该有）——不是活消费者的路径。
 #: 按**路径**匹配（同一路径多处出现一并列出）。新增死路径不在表内 ⇒ 判红。
 NON_LIVE = {
-    "tests/inst/aa/aa.inc":
-        ("tools/testcases/check_inst_macro_scope.py:560（`FIXTURE` 表）",
+    "tdd/inst/aa/aa.inc":
+        ("tdd/tools/check_inst_macro_scope.py:560（`FIXTURE` 表）",
          "自测 fixture：文件写在临时树里，真树不该有"),
-    "tests/inst/aa/one.S":
-        ("tools/testcases/check_inst_macro_scope.py:575（`FIXTURE` 表）",
+    "tdd/inst/aa/one.S":
+        ("tdd/tools/check_inst_macro_scope.py:575（`FIXTURE` 表）",
          "自测 fixture：文件写在临时树里，真树不该有"),
-    "tests/inst/bb/one.S":
-        ("tools/testcases/check_inst_macro_scope.py:590（`FIXTURE` 表）",
+    "tdd/inst/bb/one.S":
+        ("tdd/tools/check_inst_macro_scope.py:590（`FIXTURE` 表）",
          "自测 fixture：文件写在临时树里，真树不该有"),
 }
 
@@ -205,7 +205,7 @@ def scan_makefile(path: Path, top: set[str]) -> list[tuple[int, str]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="扫 tools/**, tests/** 的模块级路径常量与 Makefile 变量赋值，"
+        description="扫 tools/**, tdd/** 的模块级路径常量与 Makefile 变量赋值，"
                     "指向不存在路径即非零退出（只报告，不接门控）。")
     ap.add_argument("--root", default=str(DEFAULT_ROOT),
                     help="仓库根（默认 = 本脚本上溯两层）")
@@ -223,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     hits: list[tuple[str, int, str]] = []  # (file, line, candidate)
     scanned_files = 0
     self_path = Path(__file__).resolve()
-    for path in sorted(root.glob("tools/**/*.py")) + sorted(root.glob("tests/**/*.py")):
+    for path in sorted(root.glob("tools/**/*.py")) + sorted(root.glob("tdd/**/*.py")):
         if path.resolve() == self_path:
             continue  # NON_LIVE 表本身是数据，不是引用
         rel = path.relative_to(root).as_posix()

@@ -30,9 +30,9 @@ sys.path.insert(0, str(ROOT))
 from sdd.tools.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
 B6_ID = re.compile(r"^\[PASS\] b6-id (\S+)$", re.MULTILINE)
-# The snapshot under tests/data keeps its historical file name; resolve it
+# The snapshot under tdd/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
-MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
+MATRIX = next((ROOT / "tdd/data").glob("*-semantic-matrix.tsv"))
 
 # sdd/data/opcodes.yaml rule_refs for the 30 B6 rows, by id.  Written out one
 # id at a time: batch membership is never guessed from a mnemonic, and the

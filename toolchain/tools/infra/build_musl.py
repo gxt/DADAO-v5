@@ -136,7 +136,7 @@ from tools.infra import toolchain_id as tid  # noqa: E402
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
 MUSL_SRC = REPO_ROOT / ".work" / "source" / "musl"
-# 资产归属：Tiny lds 在 `tests/ee-tiny/`；公共段已内联。
+# 资产归属：Tiny lds 在 `tdd/ee-tiny/`；公共段已内联。
 
 TARGET = "dadao-unknown-elf"
 EM_DADAO = 0x0DA0
@@ -682,7 +682,7 @@ def link_dynamic_program(work: Path, obj: Path, so: Path) -> Path:
       PT_DYNAMIC are never emitted -- and the link still succeeds (rc=0), so
       that script silently yields a non-interpreted ET_EXEC.  Wrong tool for
       this job.
-    * ``tests/ee-user/dyn_user.lds`` targets ET_DYN (``-shared`` / ``-pie``)
+    * ``tdd/ee-user/dyn_user.lds`` targets ET_DYN (``-shared`` / ``-pie``)
       and its single RWX segment starts at vaddr 0.  The smoke crt (crt1.o) is
       non-PIC, so an ET_EXEC at the RAM base/at 0 cannot carry it here.
 

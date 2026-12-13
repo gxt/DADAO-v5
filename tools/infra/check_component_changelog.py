@@ -13,17 +13,17 @@
   ④ 存在 `^## M\\d+` 节、且**节序严格递增**（至少 1 节）；
   ⑤ **覆盖扫描面**（现场 glob 派生）：`hdl/*/changelog.md` +
      `sim/*/changelog.md` + `kernel/*/changelog.md` +
-     `userland/*/changelog.md` + `tests/tset/*/changelog.md` +
+     `userland/*/changelog.md` + `tdd/tset/*/changelog.md` +
      `toolchain/*/changelog.md` + `toolchain/tests/tset/*/changelog.md`
      （仿真器层 `sim/`，；工具链层两层）；命中文件集为空 ⇒
-     **vacuous FAIL**；且**带补丁集的 tset 套件**（`tests/tset/<suite>/series`
+     **vacuous FAIL**；且**带补丁集的 tset 套件**（`tdd/tset/<suite>/series`
      或 `toolchain/tests/tset/<suite>/series` 存在）必须有 `<suite>/changelog.md`
      （删掉即 FAIL，防「扫描面缩小 ⇒ 静默变绿」）。
 
 计数一律**现场统计**、不写死（`AGENTS.md`「验证脚本反例门控」）。任一断言失败 ⇒ rc=1。
 
 `--self-test`：在 `/tmp/opencode/check-component-changelog/` 的**临时树**上逐条注入反例
-（含 `tests/tset/*/changelog.md` 扫描面与「删 tset changelog」）⇒ 断言可达 FAIL，
+（含 `tdd/tset/*/changelog.md` 扫描面与「删 tset changelog」）⇒ 断言可达 FAIL，
 `cp` + md5 还原后回绿（**不改真实仓库**；**禁** `git checkout`/`restore`/`stash`）。
 
 `--root DIR` 仅供 self-test / 复用（默认仓库根）：断言 ⑤ 的「扫描面为空」需要它。
@@ -44,12 +44,12 @@ TMP_BASE = Path("/tmp/opencode/check-component-changelog")
 # 扫描面（六处）：组件 changelog 在 hdl/ 下；仿真器层（QEMU/gem5）随
 # 迁到 sim/；镜像层自有组件（busybox、Buildroot，ADR-0071 D2/D3）
 # 的 changelog 随补丁树落在 userland/ 下；测试集补丁集的 changelog 随套件落在
-# tests/tset/ 下；工具链层（llvm-project/musl/picolibc）随
+# tdd/tset/ 下；工具链层（llvm-project/musl/picolibc）随
 # 迁到 toolchain/，其测试集补丁集再下一层。
-SURFACES = ("hdl", "sim", "kernel", "userland", "tests/tset", "toolchain",
+SURFACES = ("hdl", "sim", "kernel", "userland", "tdd/tset", "toolchain",
             "toolchain/tests/tset")
-# 带补丁集（`series` 标记）的测试集根：两处（tests/ 与 toolchain/ 各一）。
-PATCHSET_SUITE_ROOTS = ("tests/tset", "toolchain/tests/tset")
+# 带补丁集（`series` 标记）的测试集根：两处（tdd/ 与 toolchain/ 各一）。
+PATCHSET_SUITE_ROOTS = ("tdd/tset", "toolchain/tests/tset")
 
 ENTRY_RE = re.compile(r"^- \*\*\d{4}-\d{2}-\d{2}")
 TOP_BULLET_RE = re.compile(r"^- ")
@@ -132,7 +132,7 @@ def check_tree(root: Path) -> tuple[bool, list[str]]:
     else:
         lines.append(
             f"  [PASS] ⑤ 覆盖检查: {len(files)} 个 changelog.md"
-            "（hdl/* + sim/* + userland/* + tests/tset/* + toolchain/* + "
+            "（hdl/* + sim/* + userland/* + tdd/tset/* + toolchain/* + "
             "toolchain/tests/tset/*，现场 glob 派生）"
         )
     total = 0
@@ -164,7 +164,7 @@ def _copy_pristine(tmp: Path) -> dict[str, str]:
             shutil.copy2(p, target)
             sums[target.relative_to(tmp).as_posix()] = md5(target)
     # 复刻「带补丁集的 tset 套件」形状（只有 series 一个标记文件），供断言 ⑤ 的
-    # missing-changelog 分支使用（两个套件根：tests/ 与 toolchain/）。
+    # missing-changelog 分支使用（两个套件根：tdd/ 与 toolchain/）。
     for suite_root in PATCHSET_SUITE_ROOTS:
         for p in sorted((REPO_ROOT / suite_root).glob("*/series")):
             target = tmp / suite_root / p.parent.name / "series"
@@ -182,7 +182,7 @@ def self_test() -> int:
     # 注入点：一处组件 changelog（工具链层）+ 两处 tset changelog（顶层与
     # toolchain/tests/tset 两层扫描面各一）+ 一处 userland changelog。
     rel = "toolchain/llvm-project/changelog.md"
-    ts_rel = "tests/tset/embench/changelog.md"
+    ts_rel = "tdd/tset/embench/changelog.md"
     tc_rel = "toolchain/tests/tset/libc-test/changelog.md"
     ul_rel = "userland/busybox/changelog.md"
     sim_rel = "sim/qemu/changelog.md"
@@ -265,7 +265,7 @@ def self_test() -> int:
     run_inject("⑤ 扫描面为空（空树）⇒ ⑤ vacuous FAIL", "⑤ 覆盖检查", None, root=empty)
 
     # ⑤b：删掉一个带补丁集的 tset changelog ⇒ 覆盖 FAIL（不能静默缩小扫描面）。
-    # 两个套件根各删一次：tests/tset 与 toolchain/tests/tset。
+    # 两个套件根各删一次：tdd/tset 与 toolchain/tests/tset。
     for victim_rel in (ts_rel, tc_rel):
         del_tree = TMP_BASE / "self-test-missing-tset"
         if del_tree.exists():

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Refresh the stale notes of the semantic matrix.
 
-The matrix under ``tests/data`` is the
+The matrix under ``tdd/data`` is the
 2026-11-01 baseline snapshot; four cell families were written before the later
 contract closures and still carry "open point" wording.  This tool rewrites
 *only* those cells, using the already-effective contracts -- it adds no new
-semantics and never touches ``sdd/spec/``, ``sdd/data/`` or any ``tests/`` asset
-other than this data file (the matrix itself lives under ``tests/data/``):
+semantics and never touches ``sdd/spec/``, ``sdd/data/`` or any ``tdd/`` asset
+other than this data file (the matrix itself lives under ``tdd/data/``):
 
 * ``g1_note`` for the 12 ``lr.*`` rows (``hb`` is SBZ, plus the
   F8.1 reservation granularity);
@@ -41,9 +41,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-# The snapshot under tests/data keeps its historical file name; resolve it
+# The snapshot under tdd/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
-MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
+MATRIX = next((ROOT / "tdd/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "sdd/data/opcodes.yaml"
 
 TARGET_COLUMNS = ("g1_note", "exceptions", "semantics", "operands")

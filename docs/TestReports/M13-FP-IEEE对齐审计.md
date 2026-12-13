@@ -27,7 +27,7 @@
 
 ### D1 gem5 quiet compare 遇 sNaN 不置 `NV`（偏离）
 
-IEEE 754-2019 的 quiet 比较条款（仅 sNaN 操作数 ⇒ invalid）与 NaN 结果条款；用户 2026-11-12 已裁定「quiet 遇 sNaN 置 NV」，`tests/inst/fp/arith.yaml` 四个用例已按此写期望。
+IEEE 754-2019 的 quiet 比较条款（仅 sNaN 操作数 ⇒ invalid）与 NaN 结果条款；用户 2026-11-12 已裁定「quiet 遇 sNaN 置 NV」，`tdd/inst/fp/arith.yaml` 四个用例已按此写期望。
 
 - RTL ✅（`WumingCompareRecFN`：`signaling ? unordered : (isSigNaN(a) || isSigNaN(b))`）；QEMU ✅（`FP_CMP_NV_SNAN` → `is_snan(a)||is_snan(b)`）；**gem5 ❌**（`b7.cc:runCompare` 只在 signaling 分支置 `NV`）。
 - 实测（gem5 B7 探针，两个操作数方向）：`ftqcmp(sNaN,1.0)` 与 `ftqcmp(1.0,sNaN)` ⇒ `FCSR=0x7ff800007fc00000`（低 5 位 `=0`，应为 `0x1`）。
@@ -81,7 +81,7 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 
 | 指令 | IEEE 条文（章节 + 结论） | 行为 | 结论 | 动作 | 影响面 |
 | --- | --- | --- | --- | --- | --- |
-| `fo2fo` | IEEE 5.5.1 copy：只搬位、不置异常 | P16 | 一致 | 不改 | 三平台·`tests/inst/fp` |
+| `fo2fo` | IEEE 5.5.1 copy：只搬位、不置异常 | P16 | 一致 | 不改 | 三平台·`tdd/inst/fp` |
 | `fo2ft` | IEEE 5.4.2 窄化按 IEEE 4 舍入；IEEE 7.4 溢出按方向；IEEE 7.5 tiny∧inexact | P8 | 一致 | 不改（NaN 见 D3） | 三平台·`convert.yaml`；`ISS-397①` 已修 |
 | `fo2io` | IEEE 5.8 float→int：按方向、越界 invalid | P9 | 一致 | 不改 | 三平台·`convert.yaml` |
 | `fo2it` | IEEE 5.8 float→int：按方向、越界 invalid | P9 | 一致 | 不改 | 三平台·`convert.yaml` |
@@ -90,7 +90,7 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 | `foadd` | IEEE 5.4.1 加法 + IEEE 7.4/IEEE 7.5 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
 | `focls` | IEEE 5.7.2 class：10 个类别 | P7 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `fodiv` | IEEE 5.4.1 除法 + IEEE 7.3 除零 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
-| `fofma` | IEEE 5.4.1 单次舍入 + IEEE 7.4 溢出 | P13 | 一致 | 不改 | 三平台·`tests/inst/fma`；RTL 待实测 |
+| `fofma` | IEEE 5.4.1 单次舍入 + IEEE 7.4 溢出 | P13 | 一致 | 不改 | 三平台·`tdd/inst/fma`；RTL 待实测 |
 | `fomax` | IEEE 9.6 maximumNumber（严格版） | P12 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `fomin` | IEEE 9.6 minimumNumber（严格版） | P12 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `fomul` | IEEE 5.4.1 乘法 + IEEE 6.3 零符号 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
@@ -112,7 +112,7 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 | `ftadd` | IEEE 5.4.1 加法 + IEEE 7.4/IEEE 7.5 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
 | `ftcls` | IEEE 5.7.2 class：10 个类别 | P7 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `ftdiv` | IEEE 5.4.1 除法 + IEEE 7.3 除零 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
-| `ftfma` | IEEE 5.4.1 单次舍入 + IEEE 7.4 溢出 | P13 | 一致 | 不改 | 三平台·`tests/inst/fma`；RTL 待实测 |
+| `ftfma` | IEEE 5.4.1 单次舍入 + IEEE 7.4 溢出 | P13 | 一致 | 不改 | 三平台·`tdd/inst/fma`；RTL 待实测 |
 | `ftmax` | IEEE 9.6 maximumNumber（严格版） | P12 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `ftmin` | IEEE 9.6 minimumNumber（严格版） | P12 | 一致 | 不改 | 三平台·`arith.yaml` |
 | `ftmul` | IEEE 5.4.1 乘法 + IEEE 6.3 零符号 | P1 | 一致 | 不改（NaN 见 D3） | 三平台·`arith.yaml` |
@@ -179,9 +179,9 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 
 ## 7. 影响面汇总与立册建议
 
-- **D1（gem5 quiet compare NV）**：影响 `ftqcmp`/`foqcmp` 的 `NV`、`cs.*` 条件链与 `tests/inst/fp/arith.yaml` 四个用例；建议立册（模块 gem5，M13，2 h）；同批改 `sdd/spec/SimRISC-07「合法性」` 与 `contract-fp「compare」`（M13，1 h）。
+- **D1（gem5 quiet compare NV）**：影响 `ftqcmp`/`foqcmp` 的 `NV`、`cs.*` 条件链与 `tdd/inst/fp/arith.yaml` 四个用例；建议立册（模块 gem5，M13，2 h）；同批改 `sdd/spec/SimRISC-07「合法性」` 与 `contract-fp「compare」`（M13，1 h）。
 - **D2（`rootn(−0,2)`）**：影响 `ftroot`/`foroot` 的 `−0` 结果；若收严则 RTL/QEMU/gem5 + 向量各一处；建议随 D1 的 spec 任务一并裁定，不单独立册。
-- **D3（NaN payload/符号）**：影响全部算术/scaleB/f2f/转换类（约 30 条）的位级结果与 `tests/inst/fp` 期望；建议立册（跨模块，M13，3–4 h）：先定 spec 取值（建议 canonical qNaN），再对齐三实现，最后补位级向量。
+- **D3（NaN payload/符号）**：影响全部算术/scaleB/f2f/转换类（约 30 条）的位级结果与 `tdd/inst/fp` 期望；建议立册（跨模块，M13，3–4 h）：先定 spec 取值（建议 canonical qNaN），再对齐三实现，最后补位级向量。
 - **F1–F3**：文档注释级，随上述任务顺手修，不单独立册。
 
 ## 8. 未决 / 待裁定

@@ -23,9 +23,9 @@
 @@   23 reserved cfx34 ⇒ ILLI、24 PTW 故障 cause、25 PTW cause_info、
 @@   26 PTW `cg8 rc4` 细节。
 
-	.include "tests/shared/asm/signature.inc"
-	.include "tests/shared/asm/perm_hypv.inc"
-	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/signature.inc"
+	.include "tdd/shared/asm/perm_hypv.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
 
 	@@ Vast hmon mode-SRAM 头区（sdd/spec/Kaiwu）：签名 +0x1000、EXIT +0x30。
 	.equ	SIG_BUF,  HMON_BASE + 0x1000

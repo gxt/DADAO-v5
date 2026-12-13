@@ -1,7 +1,7 @@
 /*
  * div.lds — `hdl/tools/chipyard/div/gen_div_probe.py` 的链接布局。
  *
- * 与 `tests/ee-tiny/tests_inst_tiny.lds` 的装载约定相同（单 PT_LOAD、入口 =
+ * 与 `tdd/ee-tiny/tests_inst_tiny.lds` 的装载约定相同（单 PT_LOAD、入口 =
  * Kaiwu-Tiny 固定应用入口 `0xffff_ff00_2000`），但探针不包含 `.testdata` /
  * `.faultpad` / `.faulttab` 段，故不套用 inst 布局的尺寸 ASSERT。
  */

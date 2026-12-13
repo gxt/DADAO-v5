@@ -6,7 +6,7 @@
 两层口径
 --------
 1. **第①层「汇编器可受理」**：逐条记录取其**规范操作数形态**（由
-   ``tools/testcases/generate_lit_vectors.py`` 的 ``build_case`` 机械派生，
+   ``tdd/tools/generate_lit_vectors.py`` 的 ``build_case`` 机械派生，
    与现有 lit 全量档 ``toolchain/tests/unit/llvm/lit/MC/DADAO-gen/gen-*.s`` **同一口径、
    同一行文本**），喂 ``llvm-mc``：记录受理/拒绝；受理时再独立比对
    「llvm-mc 产出编码 == 真源派生编码」（``word``）。
@@ -496,11 +496,11 @@ def run_layer1(recs: list[dict], cases: dict[str, dict], llvm_mc: Path) -> dict[
 # ---------------------------------------------------------------------------
 def load_cases(recs: list[dict]) -> dict[str, dict]:
     """复用 lit 向量生成器的「规范操作数形态」（同一口径、同一行文本）。"""
-    sys.path.insert(0, str(REPO / "tools/testcases"))
+    sys.path.insert(0, str(REPO / "tdd/tools"))
     try:
         import generate_lit_vectors as glv
     except Exception as exc:  # pragma: no cover
-        raise SystemExit(f"ERROR: 无法导入 tools/testcases/generate_lit_vectors.py: {exc}")
+        raise SystemExit(f"ERROR: 无法导入 tdd/tools/generate_lit_vectors.py: {exc}")
     return {r["id"]: glv.build_case(r) for r in recs}
 
 
@@ -649,7 +649,7 @@ def render_md(rows: list[dict], st: dict) -> str:
     a("逐条记录取**规范操作数形态**（每记录一个合法 shape）喂 `llvm-mc "
       "(--triple=dadao-unknown-elf -filetype=obj)`，记 `accept`/`reject`。")
     a("")
-    a("- 形态来源：`tools/testcases/generate_lit_vectors.py` 的 `build_case()`"
+    a("- 形态来源：`tdd/tools/generate_lit_vectors.py` 的 `build_case()`"
       "（与现有 lit 全量档 `toolchain/tests/unit/llvm/lit/MC/DADAO-gen/gen-*.s` **同一口径、同一行文本**；"
       "本工具不另立操作数拼装逻辑）。")
     a("- 受理后**另做编码复核**：由对象 `.text` 取 4 字节大端字，要求"

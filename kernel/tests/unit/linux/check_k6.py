@@ -82,7 +82,7 @@ LOG_DIR = SCRATCH / "log"
 
 PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
 MAKEFILE = _REPO / "Makefile"
-L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
+L3_RUN = _REPO / "tdd" / "tools" / "l3_run.py"
 SOURCE = linux_paths.linux_source_dir()
 BUILD = linux_paths.linux_build_dir()
 VMLINUX = BUILD / "vmlinux"

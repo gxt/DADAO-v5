@@ -43,7 +43,7 @@ import tempfile
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))
 import machine_profile  # noqa: E402
 
 BOOTROM_SIZE = 0x2000

@@ -33,9 +33,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-# The snapshot under tests/data keeps its historical file name; resolve it
+# The snapshot under tdd/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
-MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
+MATRIX = next((ROOT / "tdd/data").glob("*-semantic-matrix.tsv"))
 OPCODES = ROOT / "sdd/data/opcodes.yaml"
 
 # Frozen per-batch [PASS] baselines, measured live with check_b1..b7 rc=0.

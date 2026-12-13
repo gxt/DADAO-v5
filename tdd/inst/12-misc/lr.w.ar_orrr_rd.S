@@ -1,0 +1,205 @@
+@@ id：lr.w.ar_orrr_rd.S — lr.w.ar orrr
+@@ 语义：lr 的读宽度 = 2 B；地址须按 2 B 自然对齐（否则 MALIGN）
+@@ 清单：清单字段见 tdd/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tdd/inst/inventory.md
+@@ 只写 rdHC 低 W 位（.t=32 / .w=16 / .b=8），高位保持原值（既不零扩展也不符号扩展）
+@@ 粒度 = 精确地址 + 访问宽度；另一条 lr / 每次 sc（成败）/ 异常或中断进入 清本 hart 全部标记；sc 失败不写内存并返回 1、成功返回 0（本文件一律内联期望）
+@@ 多 hart 同址写清标记 / 异常或中断进入清标记 / 保留粒度平台分歧 / 存储序强度 / sc 偶发失败 —— 均不写用例、不伪造
+
+	.include "tdd/inst/macros/inst_test.inc"
+	.include "tdd/inst/12-misc/12-misc.inc"
+
+@@ 数据区（TEST_DATA 零区；每例独立 8 字节数据单元，例间不共享可写字节）：
+@@   A0..A17 / B0..B17 / L / SCR 在册宏层 `tdd/inst/12-misc/12-misc.inc`（单源）；
+@@   本文件只补**宽度专属**的「故意不对齐」地址 LMAL（.w/.t/.o 的 MALIGN 例）。
+	.equ LMAL, TEST_DATA + 0x7f1     @@ 故意不对齐（.w/.t/.o 的 MALIGN 例）
+
+	__TEST_BEGIN
+
+	@@ ---- encoding：规范编码字直接执行（opc 0x47 + ha 位域） ----
+	@@! inputs: kind=lr-enc sym=A17 k=0 init=0x0123456789ABCDEF enc=0x47280083
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A17
+	__PREP_ST_ADDR	A17
+	.dd.t32 0x47280083
+	__CHECK_RD 1, rd2, 0x0000000000000123
+
+	@@ ---- encoding：lr 装载宽度窗口、目的高位保持 ----
+	@@! inputs: kind=lr sym=A0 k=0 init=0x0123456789ABCDEF
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A0
+	__PREP_ST_ADDR	A0
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 2, rd2, 0x0000000000000123
+
+	@@ ---- encoding：寄存器字段（rdHC 数据目的 / rbHD 基址） ----
+	@@! inputs: kind=lr sym=A1 k=2 init=0xFEDCBA9876543210
+	__PREP_LI_ADDR	rd6, 0xFEDCBA9876543210, rb3, A1
+	__PREP_ST_ADDR	A1 + 2
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 3, rd2, 0x000000000000BA98
+
+	@@ ---- semantic：lr 设标记 ⇒ sc 同地址同宽度成功（rdHB=0）并合并写入 ----
+	@@! inputs: kind=lr+sc sym=A2 k=0 init=0x0123456789ABCDEF src=0xDEADBEEFCAFEF00D
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A2
+	__PREP_ST_ADDR	A2
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 4, rd2, 0x0000000000000123
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 4, rd5, 0x0000000000000000
+	__VERIFY_MEM 4, A2, 0, 0xF00D456789ABCDEF
+
+	@@ ---- semantic：sc 写回 lr 读到的值 ⇒ 成功且内存逐字节不变 ----
+	@@! inputs: kind=lr+sc sym=A3 k=0 init=0xFEDCBA9876543210 src=load
+	__PREP_LI_ADDR	rd6, 0xFEDCBA9876543210, rb3, A3
+	__PREP_ST_ADDR	A3
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 5, rd2, 0xDEADBEEFCAFEFEDC
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 5, rd5, 0x0000000000000000
+	__VERIFY_MEM 5, A3, 0, 0xFEDCBA9876543210
+
+	@@ ---- semantic：保留标记只在精确地址+宽度上命中 ⇒ 异字 sc 失败且不写内存 ----
+	@@! inputs: kind=lr;sc@B sym=A4/B4 k=0 init=0x0123456789ABCDEF/0x0F1E2D3C4B5A6978 src=0xDEADBEEFCAFEF00D
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A4
+	st.o	rd6, [rb3, 0]
+	__PREP_LI_ADDR	rd6, 0x0F1E2D3C4B5A6978, rb3, B4
+	__PREP_ST_ADDR	A4
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 6, rd2, 0xDEADBEEFCAFE0123
+	__PREP_LI_ADDR	rd2, 0xDEADBEEFCAFEF00D, rb4, B4
+	sc.w.nn	rd5, rd2, [rb4]
+	__VERIFY_RD 6, rd5, 0x0000000000000001
+	__VERIFY_MEM 6, A4, 0, 0x0123456789ABCDEF
+	__VERIFY_MEM 6, B4, 0, 0x0F1E2D3C4B5A6978
+
+	@@ ---- semantic：当前 hart 执行另一条 lr ⇒ 旧标记清除（sc 失败） ----
+	@@! inputs: kind=lr;lr;sc@A sym=A5/B5 k=0 init=0x0123456789ABCDEF src=0xDEADBEEFCAFEF00D
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A5
+	st.o	rd6, [rb3, 0]
+	__PREP_LI_ADDR	rd6, 0xFEDCBA9876543210, rb3, B5
+	__PREP_ST_ADDR	A5
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 7, rd2, 0xDEADBEEFCAFE0123
+	set.rb rb3, B5
+	lr.w.ar	rd2, [rb3]
+	set.rb rb3, A5
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 7, rd5, 0x0000000000000001
+	__VERIFY_MEM 7, A5, 0, 0x0123456789ABCDEF
+
+	@@ ---- semantic：sc 成功后标记已消费 ⇒ 紧接着的 sc 失败（内存保留首次写） ----
+	@@! inputs: kind=lr;sc;sc sym=A6 k=0 init=0x0123456789ABCDEF src=0x5A5A5A5A5A5A5A5A,0xDEADBEEFCAFEF00D
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A6
+	__PREP_ST_ADDR	A6
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 8, rd2, 0xDEADBEEFCAFE0123
+	set.rd	rd2, 0x5A5A5A5A5A5A5A5A
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 8, rd5, 0x0000000000000000
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 8, rd5, 0x0000000000000001
+	__VERIFY_MEM 8, A6, 0, 0x5A5A456789ABCDEF
+
+	@@ ---- boundary：窗口全 1 ⇒ 低 W 位全 1、高位仍保持 ----
+	@@! inputs: kind=lr sym=A7 k=0 init=all1
+	__PREP_LI_ADDR	rd6, 0xFFFFFFFFFFFFFFFF, rb3, A7
+	__PREP_ST_ADDR	A7
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 9, rd2, 0xDEADBEEFCAFEFFFF
+
+	@@ ---- boundary：全 0 数据单元 ⇒ 读出 0 ----
+	@@! inputs: kind=lr sym=A8 k=0 init=0
+	__PREP_LI_ADDR	rd6, 0x0000000000000000, rb3, A8
+	__PREP_ST_ADDR	A8
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 10, rd2, 0xDEADBEEFCAFE0000
+
+	@@ ---- boundary：窗口最高位为 1 ⇒ 既不零扩展也不符号扩展（高位保持） ----
+	@@! inputs: kind=lr sym=A9 k=0 init=msb
+	__PREP_LI_ADDR	rd6, 0x8000000000000000, rb3, A9
+	__PREP_ST_ADDR	A9
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 11, rd2, 0xDEADBEEFCAFE8000
+
+	@@ ---- boundary：数据区最后一个数据单元（地址上界）装载 ----
+	@@! inputs: kind=lr sym=L k=0 init=0x1122334455667788
+	__PREP_LI_ADDR	rd6, 0x1122334455667788, rb3, L
+	__PREP_ST_ADDR	L
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 12, rd2, 0xDEADBEEFCAFE1122
+
+	@@ ---- boundary：窗口贴 8 B 字尾（k 最大） ----
+	@@! inputs: kind=lr sym=A11 k=6 init=0xFEDCBA9876543210
+	__PREP_LI_ADDR	rd6, 0xFEDCBA9876543210, rb3, A11
+	__PREP_ST_ADDR	A11 + 6
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 13, rd2, 0xDEADBEEFCAFE3210
+
+	@@ ---- overlap/legality：rdHC=rd0 合法，标记照设 ⇒ 后续 sc 成功 ----
+	@@! inputs: kind=lr(rd0)+sc sym=A12 k=0 init=0x0123456789ABCDEF src=0xDEADBEEFCAFEF00D
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A12
+	__PREP_ST_ADDR	A12
+	lr.w.ar	rd0, [rb3]
+	@@ lr 的数据目的 rdHC=rd0：丢弃装载值合法（dst_rd0 不适用）
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__CHECK_RD 14, rd5, 0x0000000000000000
+	__VERIFY_MEM 14, A12, 0, 0xF00D456789ABCDEF
+
+	@@ ---- overlap：lr 目的 = sc 结果寄存器（同一 rd） ----
+	@@! inputs: kind=lr(rd5)+sc sym=A13 k=0 init=0x0123456789ABCDEF
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A13
+	__PREP_ST_ADDR	A13
+	lr.w.ar	rd5, [rb3]
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__CHECK_RD 15, rd5, 0x0000000000000000
+	__VERIFY_MEM 15, A13, 0, 0xF00D456789ABCDEF
+
+	@@ ---- semantic：失败的 sc 也清全部标记 ⇒ 之后 sc 原地址仍失败 ----
+	@@! inputs: kind=lr;sc@B(fail);sc@A sym=A14/B14 k=0 init=0x0123456789ABCDEF
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A14
+	st.o	rd6, [rb3, 0]
+	__PREP_LI_ADDR	rd6, 0x0F1E2D3C4B5A6978, rb3, B14
+	__PREP_ST_ADDR	A14
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 16, rd2, 0xDEADBEEFCAFE0123
+	__PREP_LI_ADDR	rd2, 0xDEADBEEFCAFEF00D, rb4, B14
+	sc.w.nn	rd5, rd2, [rb4]
+	set.rb rb3, A14
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 16, rd5, 0x0000000000000001
+	__VERIFY_MEM 16, A14, 0, 0x0123456789ABCDEF
+
+	@@ ---- boundary：sc 源 rd0 读出 0 ⇒ 仅宽度窗口清零 ----
+	@@! inputs: kind=lr+sc(rd0) sym=A15 k=2 init=0xFEDCBA9876543210
+	__PREP_LI_ADDR	rd6, 0xFEDCBA9876543210, rb3, A15
+	__PREP_ST_ADDR	A15 + 2
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 17, rd2, 0xDEADBEEFCAFEBA98
+	sc.w.nn	rd5, rd0, [rb3]
+	__VERIFY_RD 17, rd5, 0x0000000000000000
+	__VERIFY_MEM 17, A15, 0, 0xFEDC000076543210
+
+	@@ ---- semantic：窗口贴字尾的 lr→sc 往返 ----
+	@@! inputs: kind=lr+sc sym=A16 k=6 init=0x0123456789ABCDEF
+	__PREP_LI_ADDR	rd6, 0x0123456789ABCDEF, rb3, A16
+	__PREP_ST_ADDR	A16 + 6
+	lr.w.ar	rd2, [rb3]
+	__CHECK_RD 18, rd2, 0xDEADBEEFCAFECDEF
+	set.rd	rd2, 0xDEADBEEFCAFEF00D
+	sc.w.nn	rd5, rd2, [rb3]
+	__VERIFY_RD 18, rd5, 0x0000000000000000
+	__VERIFY_MEM 18, A16, 0, 0x0123456789ABF00D
+
+	__TEST_END
+
+	@@ ---- fault（同镜像故障链；原始编码）----
+	@@ fault 19：lr 的 hb(rdHB) != rd0 ⇒ ILLI（原始编码）
+	TEST_FAULT_CF1 19, rb3, A0, ILLI, 0x47285083
+
+	@@ fault 20：lr 地址未按 2 B 自然对齐 ⇒ MALIGN（原始编码，rb6 = LMAL）
+	TEST_FAULT_CF1 20, rb6, LMAL, MALIGN, 0x47280086
+
+	__TEST_SECTIONS

@@ -28,7 +28,7 @@
 @@ 页表与代码块由 `+loadmem=` 按 `p_paddr` 装入 PA RAM；探针自身在核内 SRAM
 @@（`addr[47:42] ≠ 0`，不经翻译、也不进 I-Cache —— 判据另核「SRAM 行 0 事件」）。
 
-	.include "tests/inst/macros/inst_test.inc"
+	.include "tdd/inst/macros/inst_test.inc"
 
 	@@ Vast hmon mode-SRAM 布局（sdd/spec/Kaiwu）：`inst_test.inc` 的 Tiny
 	@@ 固定地址在此覆盖（入口 base+0x2000；签名 +0x1000；EXIT +0x30；
@@ -41,7 +41,7 @@
 	.set	TEST_FAULTV, PROBE_ENTRY + 0x4200
 	.set	FAULTTAB,    PROBE_ENTRY + 0x4300
 	.include "vasticache_tables.inc"
-	.include "tests/shared/asm/perm_hypv.inc"
+	.include "tdd/shared/asm/perm_hypv.inc"
 
 @@ 调一个被缓存（翻译后）的代码块：rb6 = 目标 VA、rb7 = 返回地址。
 @@ 块尾 `jump [rb7, rd0, 0]` 回到探针（核内 SRAM，直连总线、不进缓存）。

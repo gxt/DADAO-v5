@@ -9,7 +9,7 @@ YAML 载体已全退役 ⇒ 驱动与向量扫描部分删除，只保留**无 Y
   * 结果转储（`dump_reg` / `dump_mem`：把值写进结果缓冲、按 `st.o` 落盘）；
   * ELF/raw 布局（`LDS` / `assemble` / `toolchain_bin` / `IMAGE_LIMIT`）。
 
-**这些函数生成的期望值不作判据**：判定一律走 `tests/inst/**/*.S` 的内联期望 +
+**这些函数生成的期望值不作判据**：判定一律走 `tdd/inst/**/*.S` 的内联期望 +
 `run_inst_tiny.py`（chipyard/qemu/gem5 三平台逐字节）与 L2 `check-inst-asm`。
 """
 from __future__ import annotations

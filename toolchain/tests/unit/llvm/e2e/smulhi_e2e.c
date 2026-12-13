@@ -1,7 +1,7 @@
 /* smulhi_e2e.c — signed multiply high-half end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
- * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
+ * code (low byte; tdd/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * Exercises the 64x64 *signed* high-half multiply that was about.  The
  * DADAO `mul.so` instruction produces the full 128-bit signed product

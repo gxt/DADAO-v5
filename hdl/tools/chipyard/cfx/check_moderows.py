@@ -10,7 +10,7 @@
   1. 用仓库安装根的 `llvm-mc`/`ld.lld` 汇编+链接探针（机器由 `--machine` 选）；
   2. 用给定 Verilator 仿真器运行（`+loadmem` + `+semiout`）；
   3. 逐槽比对期望；期望值**现场从矩阵派生**：
-        * 读值 ← `tests/data/cfx/cfx-register-matrix.tsv` 的 reset 列
+        * 读值 ← `tdd/data/cfx/cfx-register-matrix.tsv` 的 reset 列
           （`gen_probe.parse_reset`，与三方探针同一解析）；
         * 访问属性 ← 矩阵 access 列（必须是 RW，否则判据无意义，fail-closed）；
         * 平台列 ← 矩阵 `vast`/`tiny` 列（必须 `implemented`）；
@@ -33,11 +33,11 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[4]
-sys.path.insert(0, str(_REPO / "tools" / "testcases" / "integ" / "cfx3"))
+sys.path.insert(0, str(_REPO / "tdd" / "tools" / "integ" / "cfx3"))
 import gen_probe  # noqa: E402
 
 DEFAULT_TOOL = _REPO / ".dadao" / "cross-toolchain" / "bin"
-MATRIX = _REPO / "tests" / "data" / "cfx" / "cfx-register-matrix.tsv"
+MATRIX = _REPO / "tdd" / "data" / "cfx" / "cfx-register-matrix.tsv"
 SLOT = 8
 SENT_A = 0x0123456789ABCDEF
 SENT_B = 0xFEDCBA9876543210

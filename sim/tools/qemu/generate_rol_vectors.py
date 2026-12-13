@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate tests/inst/rol/rol.yaml — L3 semantic vectors for `rol.{o,t,w,b}`.
+"""Generate tdd/inst/rol/rol.yaml — L3 semantic vectors for `rol.{o,t,w,b}`.
 
 Source of truth (Spec-first, no QEMU/LLVM reverse-engineering):
   * sdd/data/opcodes.yaml            — encoding (opc/ha/mask/value), id, format
@@ -12,9 +12,9 @@ The expected value is derived from the rotate definition itself:
 and stored zero-extended to 64 bits (value semantics).
 
 `rol` identities are `scope: m9`, so they cannot live under
-`tests/inst/base/` (validate_vectors.py requires `tests/inst/base/*.yaml`
+`tdd/inst/base/` (validate_vectors.py requires `tdd/inst/base/*.yaml`
 ids to be M1 identities).  They live in their own directory, following the
-`tests/inst/rev/` + `tests/inst/bitcnt/` precedent, and are wired into
+`tdd/inst/rev/` + `tdd/inst/bitcnt/` precedent, and are wired into
 `check-inst` via `sim/tools/qemu/semantics_gate.py`.
 
 Usage:
@@ -31,7 +31,7 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 OPCODES = os.path.join(ROOT, "sdd", "data", "opcodes.yaml")
-OUT = os.path.join(ROOT, "tests", "inst", "rol", "rol.yaml")
+OUT = os.path.join(ROOT, "tdd", "inst", "rol", "rol.yaml")
 
 WIDTH = {"rol.o": 64, "rol.t": 32, "rol.w": 16, "rol.b": 8}
 

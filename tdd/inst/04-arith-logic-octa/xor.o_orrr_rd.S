@@ -1,0 +1,73 @@
+@@ id：xor.o_orrr_rd.S — xor.o orrr
+@@ 语义：rdHB ← rdHC ^ rdHD，全 64 位参与运算（相异为 1、相同为 0）
+@@ 清单：清单字段见 tdd/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tdd/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
+
+	.include "tdd/inst/macros/inst_test.inc"
+	.include "tdd/inst/04-arith-logic-octa/04-arith-logic-octa.inc"
+
+	__TEST_BEGIN
+
+	@@ rd5 = rd6 ^ rd7 的规范编码字直接执行（钉 mask/value）
+	@@ 规范编码字 0x40285187（opc<<24 | ha<<18 | rd5<<12 | rd6<<6 | rd7）
+	set.rd	rd5, 0xFFFFFFFFFFFFFFFF
+	set.rd	rd6, 0xAAAAAAAAAAAAAAAA
+	set.rd	rd7, 0xFFFFFFFF00000000
+	.dd.t32	0x40285187
+	__CHECK_RD   1, rd5, 0x55555555AAAAAAAA
+
+	@@ 最高寄存器作目的（rd63）的编码字（字段边界）
+	@@ 规范编码字 0x402BF042（opc<<24 | ha<<18 | rd63<<12 | rd1<<6 | rd2）
+	set.rd	rd63, 0x0000000000000000
+	set.rd	rd1, 0x0123456789ABCDEF
+	set.rd	rd2, 0xFEDCBA9876543210
+	.dd.t32	0x402BF042
+	__CHECK_RD   2, rd63, 0xFFFFFFFFFFFFFFFF
+
+	@@ 互补位模式相异或 ⇒ 全 1
+	TEST_AR_ORRR         3, xor.o, rd5, 0x0000000000000000, rd6, 0xAAAAAAAAAAAAAAAA, rd7, 0x5555555555555555, 0xFFFFFFFFFFFFFFFF
+
+	@@ 与全 1 异或 ⇒ 按位取反
+	TEST_AR_ORRR         4, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0xFFFFFFFFFFFFFFFF, 0xFEDCBA9876543210
+
+	@@ 高低半掩码互斥 ⇒ 全 1（YAML boundary 例）
+	TEST_AR_ORRR         5, xor.o, rd5, 0x0000000000000000, rd6, 0xFFFF0000FFFF0000, rd7, 0x0000FFFF0000FFFF, 0xFFFFFFFFFFFFFFFF
+
+	@@ rd0 作源 C（读出 0）：0 ^ x = x
+	TEST_AR_ORRR         6, xor.o, rd5, 0x0000000000000000, rd0, 0x0000000000000000, rd7, 0x8000000000000000, 0x8000000000000000
+
+	@@ 两源同名：x ^ x = 0（目的初值全 1 也要被覆盖）
+	TEST_AR_ORRR         7, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd6, 0x0123456789ABCDEF, 0x0000000000000000
+
+	@@ 符号位单独保留：INT64_MIN ^ 0 = INT64_MIN
+	TEST_AR_ORRR         8, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x8000000000000000, rd7, 0x0000000000000000, 0x8000000000000000
+
+	@@ 零 ^ 零 ⇒ 0（目的初值全 1 也要被覆盖）
+	TEST_AR_ORRR         9, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0000000000000000, rd7, 0x0000000000000000, 0x0000000000000000
+
+	@@ 同一符号位异或 ⇒ 0（只有 bit63 参与）
+	TEST_AR_ORRR        10, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x8000000000000000, rd7, 0x8000000000000000, 0x0000000000000000
+
+	@@ 逐 nibble 交错掩码 ⇒ 全 1
+	TEST_AR_ORRR        11, xor.o, rd5, 0x0000000000000000, rd6, 0xFFFF00000000FFFF, rd7, 0x0000FFFFFFFF0000, 0xFFFFFFFFFFFFFFFF
+
+	@@ 目的=源C（原地）
+	TEST_AR_ORRR        12, xor.o, rd9, 0xAAAAAAAAAAAAAAAA, rd9, 0xAAAAAAAAAAAAAAAA, rd10, 0xFFFFFFFF00000000, 0x55555555AAAAAAAA
+
+	@@ 目的=源D（原地）
+	TEST_AR_ORRR        13, xor.o, rd9, 0xFFFFFFFF00000000, rd10, 0xAAAAAAAAAAAAAAAA, rd9, 0xFFFFFFFF00000000, 0x55555555AAAAAAAA
+
+	@@ 两源同名且目的不同名
+	TEST_AR_ORRR        14, xor.o, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0xF0F0F0F0F0F0F0F0, rd11, 0xF0F0F0F0F0F0F0F0, 0x0000000000000000
+
+	@@ rd0 作源 D（rdHD）读出 0：x ^ 0 = x；目的初值全 1 也被覆盖
+	TEST_AR_ORRR        15, xor.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0123456789ABCDEF
+
+	__TEST_END
+
+	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
+
+	@@ dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3     16, xor.o, ILLI, rd0, rd6, rd7
+
+	__TEST_SECTIONS

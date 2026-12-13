@@ -17,7 +17,7 @@
 @@ Fault cases: 3 × CFXMEM / ILLI / UNDI / MALIGN / IALIGN, one CFXREG for each
 @@ unimplemented cg8 rc1, and the cg3-only-in-hypv pair (case + counter-example).
 
-	.include "tests/shared/asm/machine-tiny.inc"
+	.include "tdd/shared/asm/machine-tiny.inc"
 
 	.equ	PARAM,      ENTRY + 0x6000	@@ SYS_EXIT parameter block
 	.equ	SITE0,      ENTRY + 0x4000	@@ IALIGN jump sites

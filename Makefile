@@ -114,7 +114,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 # qemu / 安装根时，另一个会话的**跑批读到半截或已被替换的二进制**（假红），反之
 # 亦会**假绿**（通过的不能证明当前源码正确）。`gate.lock`（下一节）只串行化同一
 # make 树内的门控目标，且对直接调用的跑批入口（reviewer 直接跑
-# `python3 tools/testcases/...`）一无所知。
+# `python3 tdd/tools/...`）一无所知。
 #
 # 写者侧：`WRITER_TARGET_COMPONENTS`（**单一真源**：目标 → 组件）里的每个目标由
 # `tools/infra/writer_guard.py run` 包一层 —— 在**持锁开始写之后**落状态文件
@@ -309,7 +309,7 @@ help:
 	@echo "  make install-cfx-aliases  Copy sdd/data/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
 	@echo "  make clean-work      Remove generated .work content only"
 	@echo "  make clean-evidence  Retire old-milestone run evidence (keep M19/M20; dry-run by default, APPLY=1 deletes; m20-infra-029)"
-	@echo "  make validate-vectors  Validate tests/inst vectors schema/inventory/coverage (L1)"
+	@echo "  make validate-vectors  Validate tdd/inst vectors schema/inventory/coverage (L1)"
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
 	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0 (m20-infra-012)"
 	@echo "  make check-full      Run L3 = QEMU full (inst+arch) + sampled gem5/chipyard + check-unit-full + test-m6, fanned out to 8 hosts (weighted LPT, case-level shards), report .dadao/tests/l3/<UTC>/ (m20-infra-012)"
@@ -324,7 +324,7 @@ help:
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2; m13-testcases-030)"
 	@echo "  make check-isa-fuzz    Random instruction stream IDL<->QEMU differential smoke (100 cases, fixed seed; m21-testcases-011)"
-	@echo "  make inst-signature-data  Regenerate tests/data/inst-signature/ from tests/inst/**/*.S (generator only; slot criteria are in check-idl)"
+	@echo "  make inst-signature-data  Regenerate tdd/data/inst-signature/ from tdd/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1; m20-testcases-058)"
 	@echo "  make check-inst-macro-scope  Assembly macro scope: shared=跨册 / 册 .inc=本册 / .S 内=本文件 / 死宏 0 (L1; m15-testcases-002)"
 	@echo "  make check-knowledge-refs  Dangling .work/** reference gate (L1; INFRA-058t)"
@@ -377,7 +377,7 @@ help:
 	@echo "  make check-lit-full   Run full generated lit MC suite from sdd/data/opcodes.yaml (opt-in; TESTCASES-037t)"
 	@echo "  make test-codegen     Run M3 CodeGen E2E gate (llc->llvm-mc->objcopy->qemu; INTEG-012t; check-unit member)"
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
-	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
+	@echo "  make check-arch-smoke  arch smoke: tdd/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
 	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type timing (按需; m20-testcases-056)"
 	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
@@ -897,7 +897,7 @@ check-module-gates:
 	@$(PYTHON) tools/infra/check_module.py validate
 
 # build-bootrom (QEMU-047t / ADR-0020 D12): assemble and link the SEE bootrom
-# firmware with the project toolchain (llvm-mc + ld.lld + tests/ee-tiny/ sources;
+# firmware with the project toolchain (llvm-mc + ld.lld + tdd/ee-tiny/ sources;
 # ADR-0003 / ADR-0019 / contract-elf §6.1.2), plus the sample user application
 # loaded by `-kernel`.  Tools come from the install root
 # (ADR-0016 D9); run `make install-host` first.  Outputs live under the SDK
@@ -1022,16 +1022,16 @@ _locked-test-picolibc-smoke: build-picolibc build-bootrom
 # representative reports a genuine test failure (fail=0); backend/library gaps
 # are reported separately as `blocked`, never as silent skips.
 _locked-check-picolibc-tests: build-picolibc build-bootrom
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-tiny/run_picolibc_tests_tiny.py --stage fast --jobs $(TEST_JOBS)
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-tiny/run_picolibc_tests_tiny.py --stage fast --jobs $(TEST_JOBS)
 
 # check-picolibc-tests-full (TESTCASES-042t): the full picolibc self-test set
 # (opt-in; L3-like — hundreds of compile/link/QEMU runs, several minutes).
 _locked-check-picolibc-tests-full: build-picolibc build-bootrom
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-tiny/run_picolibc_tests_tiny.py --stage full --jobs $(TEST_JOBS)
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-tiny/run_picolibc_tests_tiny.py --stage full --jobs $(TEST_JOBS)
 
 # ── tset smoke（TESTCASES-075t，L2）──────────────────────────────────────────
-# 三个 user-mode 上游套件驱动已迁 `tests/ee-user/`（旧 `tools/testcases/tset/` 路径
-# 已删除；`tools/testcases/run_*.py` 仍留薄 wrapper，命令行等价）；代表集由
+# 三个 user-mode 上游套件驱动已迁 `tdd/ee-user/`（旧 `tdd/tools/tset/` 路径
+# 已删除；`tdd/tools/run_*.py` 仍留薄 wrapper，命令行等价）；代表集由
 # `run_{libc_test,llvm_ts}_smoke.py` **机械派生**
 # （libc-test: 每顶层语料类别取源码最小用例；llvm-ts: 每棵树取源码最小用例；
 # embench: 全量 benchmark，任务口径 ~1 min），计数现场统计、不写死。
@@ -1046,7 +1046,7 @@ _locked-check-tset-libc-smoke:
 	@mkdir -p .work/log/testcases $(TSET_GATE_JSON_DIR)
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-libc-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-libc-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-user/run_libc_test_smoke_user.py --link-mode static \
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-user/run_libc_test_smoke_user.py --link-mode static \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-libc-smoke.json \
 	    > .work/log/testcases/check-tset-libc-smoke.log 2>&1; \
 	  rc=$$?; \
@@ -1061,7 +1061,7 @@ _locked-check-tset-llvm-smoke:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-llvm-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-llvm-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
 	@test -d $(DADAO_SOURCE_ROOT)/llvm-test-suite || { echo "check-tset-llvm-smoke: ERROR: $(DADAO_SOURCE_ROOT)/llvm-test-suite not found — run 'make fetch'"; exit 1; }
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-user/run_llvm_ts_smoke_user.py --link-mode static --jobs $(TEST_JOBS) \
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-user/run_llvm_ts_smoke_user.py --link-mode static --jobs $(TEST_JOBS) \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-llvm-smoke.json \
 	    > .work/log/testcases/check-tset-llvm-smoke.log 2>&1; \
 	  rc=$$?; \
@@ -1076,7 +1076,7 @@ _locked-check-tset-embench-smoke:
 	@test -x $(HOST_TOOLCHAIN_BIN)/clang || { echo "check-tset-embench-smoke: ERROR: $(HOST_TOOLCHAIN_BIN)/clang not found — run 'make install-host'"; exit 1; }
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-embench-smoke: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
 	@test -d $(DADAO_SOURCE_ROOT)/embench-iot || { echo "check-tset-embench-smoke: ERROR: $(DADAO_SOURCE_ROOT)/embench-iot not found — run 'make fetch'"; exit 1; }
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-user/run_embench_user.py --link-mode static \
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-user/run_embench_user.py --link-mode static \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-embench-smoke.json \
 	    > .work/log/testcases/check-tset-embench-smoke.log 2>&1; \
 	  rc=$$?; \
@@ -1099,7 +1099,7 @@ _locked-check-tset-libc-full:
 	@test -f $(DADAO_SOURCE_ROOT)/musl/lib/libc.a || { echo "check-tset-libc-full: ERROR: $(DADAO_SOURCE_ROOT)/musl/lib/libc.a not found — run 'make build-musl'"; exit 1; }
 	@fail=0; for m in $(TSET_FULL_MODES); do \
 	  echo "check-tset-libc-full: [$$m] full suite"; \
-	  $(PYTHON) tests/ee-user/run_libc_test_user.py --link-mode $$m \
+	  $(PYTHON) tdd/ee-user/run_libc_test_user.py --link-mode $$m \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-libc-full-$$m.json \
 	    > .work/log/testcases/check-tset-libc-full-$$m.log 2>&1; \
 	  rc=$$?; tail -3 .work/log/testcases/check-tset-libc-full-$$m.log; \
@@ -1115,7 +1115,7 @@ _locked-check-tset-llvm-full:
 	@test -d $(DADAO_SOURCE_ROOT)/llvm-test-suite || { echo "check-tset-llvm-full: ERROR: $(DADAO_SOURCE_ROOT)/llvm-test-suite not found — run 'make fetch'"; exit 1; }
 	@fail=0; for m in $(TSET_FULL_MODES); do \
 	  echo "check-tset-llvm-full: [$$m] full suite"; \
-	  $(PYTHON) tests/ee-user/run_llvm_ts_user.py --link-mode $$m --jobs $(TEST_JOBS) \
+	  $(PYTHON) tdd/ee-user/run_llvm_ts_user.py --link-mode $$m --jobs $(TEST_JOBS) \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-llvm-full-$$m.json \
 	    > .work/log/testcases/check-tset-llvm-full-$$m.log 2>&1; \
 	  rc=$$?; tail -3 .work/log/testcases/check-tset-llvm-full-$$m.log; \
@@ -1131,7 +1131,7 @@ _locked-check-tset-embench-full:
 	@test -d $(DADAO_SOURCE_ROOT)/embench-iot || { echo "check-tset-embench-full: ERROR: $(DADAO_SOURCE_ROOT)/embench-iot not found — run 'make fetch'"; exit 1; }
 	@fail=0; for m in $(TSET_FULL_MODES); do \
 	  echo "check-tset-embench-full: [$$m] full suite"; \
-	  $(PYTHON) tests/ee-user/run_embench_user.py --link-mode $$m \
+	  $(PYTHON) tdd/ee-user/run_embench_user.py --link-mode $$m \
 	    --json-out $(TSET_GATE_JSON_DIR)/check-tset-embench-full-$$m.json \
 	    > .work/log/testcases/check-tset-embench-full-$$m.log 2>&1; \
 	  rc=$$?; tail -3 .work/log/testcases/check-tset-embench-full-$$m.log; \
@@ -1285,10 +1285,10 @@ _locked-clean-work:
 # L1 `make check`（实测 ≈1–2 min）      = 仓库完整性（静态检查）+ 组件可用性冒烟
 # L2 `make check-modules`（m20-infra-012）= **四引擎路径**（qemu / gem5-SE /
 #   gem5-FS / chipyard）按 seed 抽样；Linux K/差分/全量在 L3；
-#   总量护栏 300 s（48 jobs），超时 rc≠0（`tools/testcases/l2_run.py`）。
+#   总量护栏 300 s（48 jobs），超时 rc≠0（`tdd/tools/l2_run.py`）。
 # L3 `make check-full`（m20-infra-012）= **QEMU 全量（inst+arch）+ gem5/chipyard 按
 #   seed 抽样 + check-unit-full + test-m6**，全用例按单例成本降序做加权 LPT 扇出到 8 台
-#   （`tools/testcases/l3_run.py`；只在合并后 master 上跑）。`L3_SEED=<seed>` 透传
+#   （`tdd/tools/l3_run.py`；只在合并后 master 上跑）。`L3_SEED=<seed>` 透传
 #   seed（可复现）；单例中位 > 90 s 的格归longrace（报告 `deferred-longtail`），单例硬超时
 #   `min(max(60,3×中位),120)` s（m20-infra-018）。
 # 回归运行 `make longrace`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/longrace/<date>/`
@@ -1335,7 +1335,7 @@ L2_SEED ?= 20261201
 L2_BUDGET_S ?= 300
 L2_SMOKE_TARGETS ?=
 _locked-check-modules:
-	@$(PYTHON) tools/testcases/l2_run.py --seed "$(L2_SEED)" \
+	@$(PYTHON) tdd/tools/l2_run.py --seed "$(L2_SEED)" \
 	  --budget-s $(L2_BUDGET_S) --jobs 12 \
 	  --smoke-targets "$(L2_SMOKE_TARGETS)" --report-dir "$(TESTS_ROOT)/l2/$$(date -u +%Y%m%dT%H%M%SZ)"
 	@echo "module checks (L2): PASS"
@@ -1362,9 +1362,9 @@ L3_ALLOW_NONMASTER ?= 0
 L3_SEED ?=
 _locked-check-full:
 	@if [ "$(L3_SERIAL)" = "1" ]; then \
-	  $(PYTHON) tools/testcases/l3_run.py --serial --root "$(TESTS_ROOT)"; \
+	  $(PYTHON) tdd/tools/l3_run.py --serial --root "$(TESTS_ROOT)"; \
 	else \
-	  $(PYTHON) tools/testcases/l3_run.py --root "$(TESTS_ROOT)" \
+	  $(PYTHON) tdd/tools/l3_run.py --root "$(TESTS_ROOT)" \
 	    $(if $(L3_HOSTS),--hosts "$(L3_HOSTS)") \
 	    $(if $(L3_SEED),--seed "$(L3_SEED)") \
 	    --budget-s 1800 $(if $(filter 1,$(L3_ALLOW_NONMASTER)),--allow-nonmaster); \
@@ -1373,7 +1373,7 @@ _locked-check-full:
 # Vector schema/inventory/coverage gate (TESTCASES-002t). Requires the M1
 # encoding table (sdd/data/opcodes.yaml) to exist.
 validate-vectors: sdd/data/opcodes.yaml
-	@$(PYTHON) tools/testcases/validate_vectors.py
+	@$(PYTHON) tdd/tools/validate_vectors.py
 
 # spec drift check (INFRA-012t): fail-closed provenance audit for contract-*.md.
 check-spec-drift:
@@ -1396,7 +1396,7 @@ check-spec-changelog:
 check-spec-purity:
 	@$(PYTHON) sdd/tools/check_spec_purity.py
 
-# spec_cite 目标存在性 (SPEC-165t, L1): `sdd/data/*.yaml` + `tests/**/*.yaml` 的
+# spec_cite 目标存在性 (SPEC-165t, L1): `sdd/data/*.yaml` + `tdd/**/*.yaml` 的
 # `spec_cite` 必须指向 `sdd/spec/` 中真实存在的「书 + 节」（数字节号或节标题）。
 check-spec-cite-targets:
 	@$(PYTHON) sdd/tools/check_spec_cite_targets.py
@@ -1466,7 +1466,7 @@ check-test-reports:
 # 必须在 `<test-artifacts>`（`.dadao/tests`）下、已在 manage_tests.SCOPE_MAP 登记、
 # `.dadao/tests` 顶层无未归属目录；longrace 用例 work-dir/json 不得回 `.work`。
 check-test-artifacts:
-	@$(PYTHON) tools/testcases/check_test_artifacts.py
+	@$(PYTHON) tdd/tools/check_test_artifacts.py
 
 # 陈旧临时目录 / 陈旧大文件 + /tmp 占用门控 (INFRA-145t/146t, L1): 扫 `/tmp/opencode`
 # 与 `$TMPDIR/opencode` 的**直接子目录**，排除 `git worktree list` 的活动 worktree；
@@ -1568,7 +1568,7 @@ check-spec-refs:
 check-knowledge-refs:
 	@$(PYTHON) tools/infra/check_knowledge_refs.py
 
-# 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `hdl/**` / `tests/**` /
+# 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `hdl/**` / `tdd/**` /
 # `tools/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
 # 统计与命中，退出 0。阶段 B 收尾用 `python3 tools/infra/check_comment_refs.py --check`
 # 按阈值返回 1。`sdd/spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
@@ -1625,8 +1625,8 @@ check-idl-exec-anchor:
 # IDL 四方差分门控 (m17-idl-005, **L2 成员**): 主清单 `idl/data/idl_exec_cases.toml`
 # `[[case]]` 的镜像逐例跑 IDL + QEMU（L2 只两方：主控机不依赖 gem5/Verilator 构建），
 # 判据 = 签名槽流（8 B/槽，逐槽）与退出码全等，且每方槽值再对独立 oracle
-# `tests/data/inst-signature/expected.tsv` 逐槽比对（四方一致但全错仍红）。
-# 清单集合断言：主清单 == `tests/inst/*/*.S` − `07-floating-point` − `[[pending]]`
+# `tdd/data/inst-signature/expected.tsv` 逐槽比对（四方一致但全错仍红）。
+# 清单集合断言：主清单 == `tdd/inst/*/*.S` − `07-floating-point` − `[[pending]]`
 # （现场派生，脚本内 fail-closed）。全四方（+gem5/chipyard）走 longrace 成员
 # `make check-idl-full`（本文件下方；不进 L1/L2/L3）。
 # 缺 QEMU 安装根/固件 ⇒ ERROR（不静默跳过）。读方护栏：登记 qemu/bootrom/llvm。
@@ -1646,7 +1646,7 @@ _locked-check-idl:
 
 # IDL 全四方门控 (m17-idl-014, **longrace 成员**；**不进** L1/L2/L3): 同一主清单镜像跑
 # IDL + QEMU + gem5 + chipyard 四方（判据同 check-idl：签名槽流 + 退出码全等，且每方对
-# `tests/data/inst-signature/expected.tsv` 逐槽）。L2 的 `check-idl` 仍只有 IDL+QEMU
+# `tdd/data/inst-signature/expected.tsv` 逐槽）。L2 的 `check-idl` 仍只有 IDL+QEMU
 # （主控机不依赖 gem5/Verilator），gem5/RTL 侧漂移由此处常驻守。
 # 缺任一引擎/固件 ⇒ rc=2（`idl_four_way.py` 打印缺项，**不静默跳过**）。
 # 只读构建产物 ⇒ **不在** `GATE_LOCKED_TARGETS`、不占 `gate.lock`；日志落运行期日志目录。
@@ -1669,7 +1669,7 @@ check-contracts-dir:
 
 # 组件 changelog 形态门控 (INFRA-084t, L1 成员): `hdl/*/changelog.md` +
 # `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
-# （工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
+# （工具链层，m23-toolchain-001）+ `tdd/tset/*/changelog.md`
 # + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
 # 「列表式（无表格）+ 按里程碑分节」形态（体例真源 sdd/process/Process-01 §10）——① 无表格分隔行
 # ② 条目 `- **<日期> …**` ③ 条目紧接 `  - 摘要：` 缩进行 ④ `## M<k>` 节序严格递增
@@ -1842,15 +1842,15 @@ check-code-range:
 # check-runner-reap (TESTCASES-085t, L1): runner 被外部信号杀死后不留 qemu/子进程
 # 孤儿。合成驱动 + 伪 qemu，不编译、不跑被测语义；可达 FAIL 见任务证据注入。
 check-runner-reap:
-	@$(PYTHON) tools/testcases/check_runner_reap.py --mode helper
+	@$(PYTHON) tdd/tools/check_runner_reap.py --mode helper
 
 # Semihosting 时基判据门控 (m20-spec-004, L1): 测试代码不得把
 # `SYS_ELAPSED`/`SYS_TICKFREQ`（tick 由实现定义，允许宿主时钟）与秒/超时阈值
 # 比较——性能/超时判据用 guest 自有时基 `cfx_time` 或指令数（ADR-0058 D1）。
 # 注释/字符串先剥掉；`--self-test` 用临时树做注入/回绿自检。
 check-semihosting-timebase:
-	@$(PYTHON) tools/testcases/check_semihosting_timebase.py --self-test
-	@$(PYTHON) tools/testcases/check_semihosting_timebase.py
+	@$(PYTHON) tdd/tools/check_semihosting_timebase.py --self-test
+	@$(PYTHON) tdd/tools/check_semihosting_timebase.py
 
 # Spec embedded assembly list consistency (SPEC-037t).
 check-asm-list:
@@ -1892,7 +1892,7 @@ _locked-check-lit: build-bootrom
 # 计数不写死：由 check_lit_gen.py / llvm-lit **现场统计**；本目标不设硬编码门限。
 _locked-check-lit-full:
 	@test -x $(LIT_BIN) || { echo "check-lit-full: ERROR: $(LIT_BIN) not found — run 'make install-host' first"; exit 1; }
-	@$(PYTHON) tools/testcases/check_lit_gen.py \
+	@$(PYTHON) tdd/tools/check_lit_gen.py \
 	  --full-dir toolchain/tests/unit/llvm/lit/MC/DADAO-gen \
 	  --fast-file toolchain/tests/unit/llvm/lit/MC/DADAO/gen-fast.s
 	$(LIT_BIN) toolchain/tests/unit/llvm/lit/MC/DADAO-gen -v
@@ -1923,10 +1923,10 @@ _locked-test-codegen: install-host
 	@test -x $(QEMU_BIN) || { echo "test-codegen: ERROR: $(QEMU_BIN) not found"; exit 1; }
 	@rm -rf $(CODEGEN_E2E_WORK); \
 	  mkdir -p .work/log/integ; \
-	  DADAO_TEST_PROFILE=tiny $(PYTHON) tools/testcases/unit/run_codegen_e2e.py \
+	  DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/tools/unit/run_codegen_e2e.py \
 	    --llc $(LLC_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
 	    --qemu $(QEMU_BIN) \
-	    --crt0 tests/ee-user/crt0_user.s \
+	    --crt0 tdd/ee-user/crt0_user.s \
 	    --vectors-dir toolchain/tests/unit/llvm/codegen \
 	    --expected toolchain/tests/unit/llvm/codegen/expected.yaml \
 	    --work-dir $(CODEGEN_E2E_WORK) \
@@ -1939,9 +1939,9 @@ _locked-test-codegen: install-host
 # M4 multi-TU / multi-section ELF end-to-end gate (INTEG-016t).  Tools are taken
 # from the install root (ADR-0016 D9); install-host keeps it in sync with the
 # build trees.  Pipeline (multi-object, per contract-elf.md §6.1.2):
-#   llvm-mc --triple=dadao -filetype=obj tests/ee-user/crt0_user.s -> crt0.o;
+#   llvm-mc --triple=dadao -filetype=obj tdd/ee-user/crt0_user.s -> crt0.o;
 #   per TU llc -march=dadao -filetype=obj                            -> <tu>.o;
-#   ld.lld -T tests/ee-tiny/tests_freestanding_tiny.lds crt0.o <tu>.o ... -o <prog>.elf;
+#   ld.lld -T tdd/ee-tiny/tests_freestanding_tiny.lds crt0.o <tu>.o ... -o <prog>.elf;
 #   qemu-system-dadao -M kaiwu-tiny -kernel <prog>.elf ...
 # The guest process exit code is compared against the independent M4 manifest
 # toolchain/tests/unit/llvm/codegen/m4/expected.yaml (TESTCASES-030t/032t).
@@ -1959,10 +1959,10 @@ _locked-test-elf: install-host build-bootrom
 	@test -x $(QEMU_BIN) || { echo "test-elf: ERROR: $(QEMU_BIN) not found"; exit 1; }
 	@rm -rf $(CODEGEN_ELF_WORK); \
 	  mkdir -p .work/log/integ; \
-	  DADAO_TEST_PROFILE=tiny $(PYTHON) tools/testcases/unit/run_elf_e2e.py \
+	  DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/tools/unit/run_elf_e2e.py \
 	    --llc $(LLC_BIN) --llvm-mc $(LLVM_MC_BIN) --ldlld $(LLD_BIN) \
-	    --qemu $(QEMU_BIN) --crt0 tests/ee-user/crt0_user.s \
-	    --lds tests/ee-tiny/tests_freestanding_tiny.lds \
+	    --qemu $(QEMU_BIN) --crt0 tdd/ee-user/crt0_user.s \
+	    --lds tdd/ee-tiny/tests_freestanding_tiny.lds \
 	    --bootrom $(TINY_BOOTROM) \
 	    --vectors-dir toolchain/tests/unit/llvm/codegen/m4 \
 	    --expected toolchain/tests/unit/llvm/codegen/m4/expected.yaml \
@@ -2004,10 +2004,10 @@ _locked-check-unit-full: check-unit check-lit-full
 	@cat $(UNIT_FULL_LOG)
 
 # arch scope 端到端门控（TESTCASES-073t；Process-09 §6/§8 分层；m16-testcases-007 重写）
-# 用例资产：`tests/arch/` 按 cfx 分目录；根级清单 `tests/arch.yaml`。
-# 驱动：`tests/arch/run_arch.py`（arch scope 唯一驱动）。
+# 用例资产：`tdd/arch/` 按 cfx 分目录；根级清单 `tdd/arch.yaml`。
+# 驱动：`tdd/arch/run_arch.py`（arch scope 唯一驱动）。
 # 代表集（用户 2026-11-22 裁定）：
-#   * `check-arch-smoke` = `tests/arch.yaml` 中 `level: smoke` 的条目，由
+#   * `check-arch-smoke` = `tdd/arch.yaml` 中 `level: smoke` 的条目，由
 #     `run_arch.py --level smoke --platforms qemu --cache-model off` **现场派生**
 #     （条数不写死），并**保留** 25 服务覆盖（`min_rom_probe_046t`）作为 smoke 一部分；
 #   * `check-arch` = **真全量** `run_arch.py --level all`（45 例现场派生；m20-infra-012
@@ -2017,9 +2017,9 @@ _locked-check-unit-full: check-unit check-lit-full
 # 保留，**待 cfx4 迁移任务处理**（m16-testcases-007）。
 # fail-closed：代表集为空 / 驱动或索引缺失 / 任一 case 失败 ⇒ 非零（不得 `|| true`）。
 # 工具/LD 从安装根取（ADR-0016 D9），bootrom 由 `make build-bootrom` 产出。
-ARCH_DRIVER = tests/arch/run_arch.py
-ARCH_INDEX = tests/arch.yaml
-ARCH_MIN_ROM_DIR = tools/testcases/arch
+ARCH_DRIVER = tdd/arch/run_arch.py
+ARCH_INDEX = tdd/arch.yaml
+ARCH_MIN_ROM_DIR = tdd/tools/arch
 ARCH_RUN_WORK = $(TEST_ARTIFACTS_DIR)/arch/run_arch
 # Probe scratch root (INFRA-146t): persistent, git-ignored artifact tree.  It must
 # **not** live under `/tmp`: `check-temp-dirs` (L1) flags non-active `/tmp/opencode`
@@ -2039,9 +2039,9 @@ ARCH_CARRIER_LOG = .work/log/arch/check-arch-smoke-carrier.log
 # `integ050t` = cfx_time 1 GHz/64 位 + 单 hart cfx_hart；`integ051t` = 统一异步中断仲裁；
 # `integ007t` = Tiny hmon「最小保存-跳转」算法（QEMU 先行契约）。
 # `tlb` 已由 m16-testcases-010 从本清单拆出，成为 `ARCH_PTW_CARRIER`
-# （`tests/arch/ptw/ptw_carrier_tlb.py`，15 条 TLB/PTW 探针）。
+# （`tdd/arch/ptw/ptw_carrier_tlb.py`，15 条 TLB/PTW 探针）。
 ARCH_CFX_PROBES = 044t 045t 049t integ039t integ040t integ042t integ044t integ046t integ047t integ048t integ049t integ050t integ051t integ007t
-ARCH_PTW_CARRIER = tests/arch/ptw/ptw_carrier_tlb.py
+ARCH_PTW_CARRIER = tdd/arch/ptw/ptw_carrier_tlb.py
 
 _locked-check-arch-smoke: install-host build-bootrom
 	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
@@ -2054,7 +2054,7 @@ _locked-check-arch-smoke: install-host build-bootrom
 	@test -f $(BOOTROM_DIR)/step5/bootrom_step5.bin || { echo "check-arch-smoke: ERROR: $(BOOTROM_DIR)/step5/bootrom_step5.bin not found (run 'make build-bootrom')"; exit 1; }
 	@mkdir -p .work/log/arch
 	@rm -rf $(ARCH_RUN_WORK) $(ARCH_PROBE_WORK)
-	@echo "check-arch-smoke: [1/3] tests/arch.yaml level=smoke representative set (run_arch.py; derived)"; \
+	@echo "check-arch-smoke: [1/3] tdd/arch.yaml level=smoke representative set (run_arch.py; derived)"; \
 	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level smoke --platforms qemu --cache-model off \
 	    --qemu $(QEMU_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
 	    --bootrom $(BOOTROM_DIR)/step5/bootrom_step5.bin --work-dir $(ARCH_RUN_WORK) \
@@ -2076,14 +2076,14 @@ _locked-check-arch-smoke: install-host build-bootrom
 
 # ── arch smoke 三平台代表集（m20-testcases-056；用户 2026-11-22 选 A）──────────
 # 口径：三个承载**各自**一份少量代表集，覆盖该承载独有语义（不追求数量、不要求
-# 同一集合）。派生源 = `tests/arch.yaml` 的 `smoke_platforms`（条数现场派生，
+# 同一集合）。派生源 = `tdd/arch.yaml` 的 `smoke_platforms`（条数现场派生，
 # 不写死）：
 #   * QEMU   = `level: smoke`（[1/3] 已派生；`smoke_platforms` 必含 qemu）；
 #   * gem5   = `smoke_platforms` 含 gem5 的条目，按 `--cpu-type timing` 跑；
 #              PTW 走 timing，cache 用例由 modes.yaml 的 `cache_model: on`
 #              打开 `--caches`（gem5 独有的时序/TLB/cache 建模）；
 #   * chipyard = 含 chipyard 的条目，跑真实 cfx 通道（RTL 仿真不进 L2/L3）。
-# 每条用例的运行模式按 `tests/arch/modes.yaml` **现场派生**（`m20-testcases-060`：
+# 每条用例的运行模式按 `tdd/arch/modes.yaml` **现场派生**（`m20-testcases-060`：
 # 异步中断代表例只出 umon；有 hmon 的仍以 hmon 跑，保持原口径）。
 # 代表集为空 ⇒ 显式 FAIL（不得把空集合当 vacuous 绿灯）。两目标按需调，
 # 不入 `check`/`check-modules`/`check-full`。
@@ -2099,11 +2099,11 @@ _locked-check-arch-smoke-gem5: install-host build-bootrom
 	@test -x $(GEM5_OPT) || { echo "check-arch-smoke-gem5: ERROR: $(GEM5_OPT) not found (make build-gem5)"; exit 1; }
 	@test -f $(GEM5_FS_CONFIG) || { echo "check-arch-smoke-gem5: ERROR: $(GEM5_FS_CONFIG) not found"; exit 1; }
 	@ids=$$($(PYTHON) -c 'import yaml;print(" ".join(e["id"] for e in yaml.safe_load(open("$(ARCH_INDEX)")) if "gem5" in (e.get("smoke_platforms") or [])))'); \
-	if [ -z "$$ids" ]; then echo "check-arch-smoke-gem5: FAIL (tests/arch.yaml 无 smoke_platforms 含 gem5 的代表例)"; exit 1; fi; \
+	if [ -z "$$ids" ]; then echo "check-arch-smoke-gem5: FAIL (tdd/arch.yaml 无 smoke_platforms 含 gem5 的代表例)"; exit 1; fi; \
 	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_GEM5_WORK); \
 	rc=0; n=0; for cid in $$ids; do \
 	  n=$$((n+1)); \
-	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tests/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
+	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tdd/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
 	  echo "check-arch-smoke-gem5: [$$n] $$cid (--mode $$cmode; --cpu-type timing; cache 用例带 caches)"; \
 	  DADAO_TEST_PROFILE=vast PARITY_GEM5_ARGS="--cpu-type timing" \
 	    $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --mode $$cmode --platforms gem5 \
@@ -2121,11 +2121,11 @@ _locked-check-arch-smoke-chipyard: install-host build-bootrom
 	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke-chipyard: ERROR: $(ARCH_DRIVER) not found"; exit 1; }
 	@test -f $(CHIPYARD_SIM) || { echo "check-arch-smoke-chipyard: ERROR: $(CHIPYARD_SIM) not found (chipyard Vast build)"; exit 1; }
 	@ids=$$($(PYTHON) -c 'import yaml;print(" ".join(e["id"] for e in yaml.safe_load(open("$(ARCH_INDEX)")) if "chipyard" in (e.get("smoke_platforms") or [])))'); \
-	if [ -z "$$ids" ]; then echo "check-arch-smoke-chipyard: FAIL (tests/arch.yaml 无 smoke_platforms 含 chipyard 的代表例)"; exit 1; fi; \
+	if [ -z "$$ids" ]; then echo "check-arch-smoke-chipyard: FAIL (tdd/arch.yaml 无 smoke_platforms 含 chipyard 的代表例)"; exit 1; fi; \
 	mkdir -p $(ARCH_SMOKE_LOG_DIR); rm -rf $(ARCH_SMOKE_CHIPYARD_WORK); \
 	rc=0; n=0; for cid in $$ids; do \
 	  n=$$((n+1)); \
-	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tests/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
+	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tdd/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
 	  echo "check-arch-smoke-chipyard: [$$n] $$cid (--mode $$cmode; Vast RTL)"; \
 	  DADAO_TEST_PROFILE=vast $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --mode $$cmode --platforms chipyard \
 	    --cache-model on --chipyard-sim $(CHIPYARD_SIM) --timeout 300 \
@@ -2138,7 +2138,7 @@ _locked-check-arch-smoke-chipyard: install-host build-bootrom
 
 ARCH_FULL_WORK = $(TEST_ARTIFACTS_DIR)/arch/check-arch-full
 ARCH_FULL_LOG = .work/log/arch/check-arch.log
-# L3：**真全量** `tests/arch.yaml`（`--level all`，45 例现场派生；m20-infra-012
+# L3：**真全量** `tdd/arch.yaml`（`--level all`，45 例现场派生；m20-infra-012
 # 取消旧的「依赖 smoke + echo」空壳）。QEMU 是 L3 的全量承载；gem5/chipyard 的
 # arch 抽样由 `l3_run.py` 的 cell 承担（不在这里重复跑）。
 _locked-check-arch: install-host build-bootrom
@@ -2155,25 +2155,25 @@ _locked-check-arch: install-host build-bootrom
 	    > .work/log/arch/check-arch-$$m.log 2>&1 || rc=$$?; \
 	  tail -n 6 .work/log/arch/check-arch-$$m.log; \
 	done; \
-	$(PYTHON) tools/testcases/check_arch_union.py "$(ARCH_FULL_WORK)" "$(ARCH_INDEX)" || rc=1; \
+	$(PYTHON) tdd/tools/check_arch_union.py "$(ARCH_FULL_WORK)" "$(ARCH_INDEX)" || rc=1; \
 	if [ "$$rc" -ne 0 ]; then echo "check-arch: FAIL (rc=$$rc; union coverage or a case was red)"; exit $$rc; fi; \
 	echo "check-arch: PASS (level=all full corpus, modes union)"
 
 # M6 end-to-end gate (INTEG-025t).  Three components, all fail-closed:
 #   1. value-level differential: the same LLVM IR runs on the host `lli` (X86)
 #      and on the DADAO target; both must expose the same value channel
-#      (`@main` return low byte) -- tools/testcases/diff_ir_lli.py (038t).
+#      (`@main` return low byte) -- tdd/tools/diff_ir_lli.py (038t).
 #   2. Embench-IoT E2E: every benchmark under <embench-src>/src/ is compiled,
 #      linked and run at -O0 and -O2; judgement = guest exit code 0
-#      (support/main.c returns !correct) -- tests/ee-tiny/run_embench_tiny.py.
+#      (support/main.c returns !correct) -- tdd/ee-tiny/run_embench_tiny.py.
 #   3. the full generated lit MC suite (check-lit-full, 037t), driven through a
 #      sub-make so its own exit code is captured.
 # opt-in: NOT part of `make check` (the fast lit subset is already in check-lit).
 # Tools come from the install root (ADR-0016 D9): run 'make install-host' first.
 # Landing: work dirs under the SDK test-artifacts root (ADR-0016 D6 /
 # Process-05 §6), resolved via paths.py (D7) -- never hardcoded.
-DIFF_IR_LLI = tools/testcases/diff_ir_lli.py
-EMBENCH_E2E = tests/ee-tiny/run_embench_tiny.py
+DIFF_IR_LLI = tdd/tools/diff_ir_lli.py
+EMBENCH_E2E = tdd/ee-tiny/run_embench_tiny.py
 EMBENCH_SRC = $(DADAO_SOURCE_ROOT)/embench-iot
 IR_LLI_WORK = $(TEST_ARTIFACTS_DIR)/ir-lli-diff
 EMBENCH_E2E_WORK = $(TEST_ARTIFACTS_DIR)/m6-embench
@@ -2246,35 +2246,35 @@ check-isa-coverage:
 	@$(PYTHON) toolchain/tools/llvm/gen_isa_coverage.py --check
 
 # 逐条用例/pattern 删除哨兵 (INFRA-102t; ISS-102+ISS-118 合并, L1):
-# 由现场语料重派生「身份清单」并与入库的 tests/case-ledger.tsv 逐字节比对；
+# 由现场语料重派生「身份清单」并与入库的 tdd/case-ledger.tsv 逐字节比对；
 # 删任一 vector 用例 / 任一 lit @@ OBJ: pattern ⇒ 少一行 ⇒ FAIL。
 # 清单是生成物（--write 重生成），不含任何计数，无手写期望。
 check-case-ledger:
 	@$(PYTHON) tools/infra/check_case_ledger.py
 
-# 测试根级索引门控 (TESTCASES-071t, L1): tests/{inst,arch,unit,tset}.yaml
+# 测试根级索引门控 (TESTCASES-071t, L1): tdd/{inst,arch,unit,tset}.yaml
 # 只做静态校验（不跑 guest）：ID 全局唯一、file 存在于本 scope 目录、字段/
 # platforms/level 合法、根级 *.yaml 的 scope 合法、载体集 == 索引集（双向，
 # M13-TESTCASES-041）；计数现场派生、不写死。
 # `--self-test` = 干净基线 + 各类注入（各自可达 FAIL，含缺失 scope 目录、
 # 载体未入索引 / 索引指向非载体）。
 check-tests-index:
-	@$(PYTHON) tools/testcases/check_tests_index.py
+	@$(PYTHON) tdd/tools/check_tests_index.py
 
-# inst 头注释最小字段集门控 (m20-testcases-058, L1)：`tests/inst/**/*.S` 首个
+# inst 头注释最小字段集门控 (m20-testcases-058, L1)：`tdd/inst/**/*.S` 首个
 # `.include` 之前只允许 3 个必填字段（id / 语义 / 清单），顺序固定、各 1 行；
-# `清单` 为固定指针模板；字段外只允许不带标签的自由注释。`tests/inst.yaml` 是
+# `清单` 为固定指针模板；字段外只允许不带标签的自由注释。`tdd/inst.yaml` 是
 # 唯一真源（头注释不重复 file/profiles/level/requires、opc/mask/value/覆盖率等）。
 # `--selfcheck` = 干净基线 + 5 类注入（删字段/加字段/乱序/模板漂移/重复 id）。
 check-inst-headers:
-	@$(PYTHON) tools/testcases/check_inst_headers.py
+	@$(PYTHON) tdd/tools/check_inst_headers.py
 
-# 汇编宏作用域门控 (m15-testcases-002, L1)：`tests/inst/**` 的宏按**使用者**分三层
-# —— 跨册（≥2 册）留共享层 `macros/inst_test.inc`、单册放 `tests/inst/<册>/<册>.inc`、
+# 汇编宏作用域门控 (m15-testcases-002, L1)：`tdd/inst/**` 的宏按**使用者**分三层
+# —— 跨册（≥2 册）留共享层 `macros/inst_test.inc`、单册放 `tdd/inst/<册>/<册>.inc`、
 # 单文件直接写在该 `.S` 内；死宏必须为 0；`.S` 的 include 接线（共享层在前、册层在
 # 其后）机械核对。`--selfcheck` = 干净基线 + 5 类注入（各自可达 FAIL）。
 check-inst-macro-scope:
-	@$(PYTHON) tools/testcases/check_inst_macro_scope.py
+	@$(PYTHON) tdd/tools/check_inst_macro_scope.py
 
 # decodetree 可复现性 (ISS-058, L1): build-qemu recipe 必须固定 PYTHONHASHSEED=0；
 # .work/source/qemu 在盘时实跑 decodetree 两种 seed，确认「敏感 ⇒ 已固定」。
@@ -2305,12 +2305,12 @@ check-fp-contract:
 
 # inst 语义执行：**只**由 L2 `check-inst-asm`（`.S` 载体全量、单平台 QEMU）承担。
 # `check-inst`（L3，Vast 全量 + Tiny 子集）与 `check-inst-smoke`（L2 代表集）曾以
-# `tests/inst/**/*.yaml` 为载体；YAML 于 `m13-testcases-043` 全退役（用户 2026-11-14
+# `tdd/inst/**/*.yaml` 为载体；YAML 于 `m13-testcases-043` 全退役（用户 2026-11-14
 # 裁定「Vast 明确放弃 ISA 级执行覆盖」）⇒ 两个目标删除，`sim/tools/qemu/semantics_gate.py`
 # 的向量执行模式标历史（仅保留 `--form-check`，由 L1 `check-qemu-forms` 使用）。
 # Vast 的 ISA 语义由 `sdd/spec/` + M13 三平台差分矩阵承担（sdd/process/Process-07 §1）。
 
-# `.S` 载体门控 (m13-testcases-030 / ISS-413, L2)：`tests/inst/<册>/*.S` 的**全部**
+# `.S` 载体门控 (m13-testcases-030 / ISS-413, L2)：`tdd/inst/<册>/*.S` 的**全部**
 # 迁移 id（12 册）逐镜像执行 —— 同一份 ELF 交给 QEMU `kaiwu-tiny`：链例比结果
 # 字节流（`8 × 检查点数`，逐字节）、故障例比 monitor 段退出码（`0xF0|异常位`）。
 # 载体数 / 镜像数 / 检查点数一律**现场统计**（`run_inst_tiny.py` 解析 `.S`），本
@@ -2324,8 +2324,8 @@ _locked-check-inst-asm:
 	@mkdir -p .work/log/qemu
 	@test -x $(QEMU_BIN) || { echo "check-inst-asm: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -f $(TINY_BOOTROM) || { echo "check-inst-asm: ERROR: $(TINY_BOOTROM) not found — run 'make build-bootrom' first"; exit 1; }
-	@DADAO_TEST_PROFILE=tiny $(PYTHON) tests/ee-tiny/run_inst_tiny.py \
-	    --books-root tests/inst --platforms qemu --jobs $(TEST_JOBS) \
+	@DADAO_TEST_PROFILE=tiny $(PYTHON) tdd/ee-tiny/run_inst_tiny.py \
+	    --books-root tdd/inst --platforms qemu --jobs $(TEST_JOBS) \
 	    > $(INST_ASM_LOG) 2>&1; \
 	  rc=$$?; \
 	  grep -E "^run_asm_suite:" $(INST_ASM_LOG); \
@@ -2335,7 +2335,7 @@ _locked-check-inst-asm:
 
 # 随机指令流差分冒烟（`m21-testcases-011`）：固定种子 100 例，QEMU system 跑同一份
 # 随机镜像，与 IDL 参考执行器（种子到 QEMU 观测的入口态）按 `seq` 逐字段比；
-# 未登记差异即 FAIL，已登记差异只经 `tests/fuzz/legs/qemu.py` 的 `KNOWN_DIFFS`
+# 未登记差异即 FAIL，已登记差异只经 `tdd/fuzz/legs/qemu.py` 的 `KNOWN_DIFFS`
 # 显式豁免（进报表，不静默）。例数/种子/清单哈希一律取脚本输出，不写死判据。
 # 只读共享产物（QEMU/BootROM/契约）；批跑产物落 `.dadao/tests/harness/isa-fuzz/`，
 # 日志落 `.work/log/isa-fuzz/` ⇒ 不挂 build 前置。
@@ -2350,7 +2350,7 @@ _locked-check-isa-fuzz:
 	@test -x $(QEMU_BIN) || { echo "check-isa-fuzz: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -f $(TINY_BOOTROM) || { echo "check-isa-fuzz: ERROR: $(TINY_BOOTROM) not found — run 'make build-bootrom' first"; exit 1; }
 	@workdir=$(TEST_ARTIFACTS_DIR)/harness/isa-fuzz/$$$$; \
-	 $(PYTHON) tests/fuzz/run.py --engine qemu --seed $(ISA_FUZZ_SEED) \
+	 $(PYTHON) tdd/fuzz/run.py --engine qemu --seed $(ISA_FUZZ_SEED) \
 	    --count $(ISA_FUZZ_COUNT) --repeat 2 --jobs $(TEST_JOBS) \
 	    --workdir "$$workdir" \
 	    > $(ISA_FUZZ_LOG) 2>&1; \
@@ -2366,14 +2366,14 @@ _locked-check-isa-fuzz:
 	  echo "check-isa-fuzz: PASS（workdir 已删: $$workdir）"
 
 # 签名区「槽 → 期望值」生成器（`m17-testcases-001`；执行门控 `check-inst-sig` 已退役，
-# `m17-testcases-003`）：同一份 `tests/data/inst-signature/` 的槽级判据由 L2 `check-idl`
+# `m17-testcases-003`）：同一份 `tdd/data/inst-signature/` 的槽级判据由 L2 `check-idl`
 # 承担（每方对 `expected.tsv` 逐槽 + 互比）。本目标只重生成数据，不跑 QEMU。
 inst-signature-data:
-	@$(PYTHON) tools/testcases/inst/check_inst_sig.py --write
+	@$(PYTHON) tdd/tools/inst/check_inst_sig.py --write
 
 # ── 生成物管理 + 回归运行（TESTCASES-076t，P6）─────────────────────────────────────
 # 生成物根 = `test_artifacts_dir`（`userland/.manifests.toml` 的 `[install_dirs]`，禁硬编码）。
-# scope → 目录的**映射表**单一真源 = `tools/testcases/manage_tests.py`（`SCOPE_MAP`）；
+# scope → 目录的**映射表**单一真源 = `tdd/tools/manage_tests.py`（`SCOPE_MAP`）；
 # 顶层出现未归属目录 ⇒ 红（防新产物目录悄悄长出）。
 TESTS_ROOT ?= $(TEST_ARTIFACTS_DIR)
 SCOPE ?=
@@ -2394,12 +2394,12 @@ MARATHON_MODE ?= list
 
 # make clean-tests SCOPE=inst|arch|unit|tset|longrace|l3|all [DRY_RUN=1]
 _locked-clean-tests:
-	@$(PYTHON) tools/testcases/manage_tests.py clean --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,)
+	@$(PYTHON) tdd/tools/manage_tests.py clean --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,)
 
 # make test-repro SCOPE=... [DRY_RUN=1] [PRODUCER='...'] [INJECT='...']
 # 两次生产 + md5 逐文件比对；产物数 == 0 ⇒ 红（比较不为空）。
 _locked-test-repro:
-	@$(PYTHON) tools/testcases/manage_tests.py repro --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,) $(if $(PRODUCER),--producer "$(PRODUCER)",) $(if $(INJECT),--inject "$(INJECT)",)
+	@$(PYTHON) tdd/tools/manage_tests.py repro --scope "$(SCOPE)" --root "$(TESTS_ROOT)" $(if $(DRY_RUN),--dry-run,) $(if $(PRODUCER),--producer "$(PRODUCER)",) $(if $(INJECT),--inject "$(INJECT)",)
 
 # make longrace  —— **由主会话** `setsid nohup make longrace > log 2>&1 &` 启动
 # （本目标不自带 nohup，避免嵌套）；成员 = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告只读落
@@ -2408,7 +2408,7 @@ _locked-test-repro:
 # `LONGRACE_MEMBERS='scope:suite=cmd'` 只跑单个成员（自测/分片）；`LONGRACE_MACHINE_ID`
 # 覆盖 meta.machine_id（默认 hostname）。
 _locked-longrace:
-	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tools/testcases/longrace.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_DRY_RUN),--dry-run,) $(if $(LONGRACE_ALLOW_OVERWRITE),--allow-overwrite,) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_TIMEOUT_FACTOR),--timeout-factor "$(LONGRACE_TIMEOUT_FACTOR)",) $(if $(LONGRACE_KEEP),--keep,)
+	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tdd/tools/longrace.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_DRY_RUN),--dry-run,) $(if $(LONGRACE_ALLOW_OVERWRITE),--allow-overwrite,) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_TIMEOUT_FACTOR),--timeout-factor "$(LONGRACE_TIMEOUT_FACTOR)",) $(if $(LONGRACE_KEEP),--keep,)
 
 # 兼容别名（deprecated）：旧脚本仍可用，等价于 longrace。
 night-run: longrace
@@ -2419,7 +2419,7 @@ night-run: longrace
 # MARATHON_MODE=list（默认，打印清单）/ run（执行该集合）。
 # 单例墙钟与阈值来自 --singleton-json / --threshold（与 longrace 同一口径）。
 _locked-marathon:
-	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tools/testcases/longrace.py --marathon "$(MARATHON_MODE)" --allow-dirty --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",)
+	@GATE_LOCK="$(GATE_LOCK)" $(PYTHON) tdd/tools/longrace.py --marathon "$(MARATHON_MODE)" --allow-dirty --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),) $(if $(LONGRACE_SINGLETONS),--singleton-json "$(LONGRACE_SINGLETONS)",) $(if $(LONGRACE_THRESHOLD),--threshold "$(LONGRACE_THRESHOLD)",) $(if $(LONGRACE_ONLY_MEMBER),--only-member "$(LONGRACE_ONLY_MEMBER)",) $(if $(LONGRACE_MEMBERS),--member "$(LONGRACE_MEMBERS)",) $(if $(LONGRACE_MACHINE_ID),--machine "$(LONGRACE_MACHINE_ID)",)
 
 marathon:
 	+@$(GATE_LOCK_TOOL) run --lock "$(LONGRACE_LOCK)" --wait $(LONGRACE_LOCK_WAIT) --failfast $(GATE_LOCK_FAILFAST) --target marathon -- $(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory GATE_LOCK=$(LONGRACE_LOCK) _locked-marathon
@@ -2429,7 +2429,7 @@ marathon:
 # 裁定 A）：报告**存在性 + 结构 + 结果**（不跑长套件）；未跑回归运行 ⇒ 明确 FAIL（不是 SKIP）。
 # `LONGRACE_DATE=` 指定日期，默认最新。
 check-longrace-report:
-	@$(PYTHON) tools/testcases/check_longrace_report.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),)
+	@$(PYTHON) tdd/tools/check_longrace_report.py --root "$(TESTS_ROOT)" $(if $(LONGRACE_DATE),--date $(LONGRACE_DATE),)
 
 # 兼容别名（deprecated）：旧脚本仍可用，等价于 check-longrace-report。
 check-night-report: check-longrace-report
@@ -2441,7 +2441,7 @@ check-night-report: check-longrace-report
 # make check-l3-report —— 里程碑层：L3 报告**存在性 + 结构 + 四 scope 覆盖 + 结果**
 # （不跑长套件）；未跑 L3 ⇒ 明确 FAIL（不是 SKIP）。`L3_STAMP=` 指定戳，默认最新。
 check-l3-report:
-	@$(PYTHON) tools/testcases/check_l3_report.py --root "$(TESTS_ROOT)" $(if $(L3_STAMP),--stamp $(L3_STAMP),)
+	@$(PYTHON) tdd/tools/check_l3_report.py --root "$(TESTS_ROOT)" $(if $(L3_STAMP),--stamp $(L3_STAMP),)
 
 # 并行度（用户 2026-11-30 修订）：构建固定 32；测试用「核数 × 3/4」（64⇒48 / 40⇒30；不得手写 8/16 之类的经验值）
 NPROC := $(shell nproc 2>/dev/null || echo 4)

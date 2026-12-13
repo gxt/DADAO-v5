@@ -6,8 +6,8 @@
 
 > **M22 定位（用户 2026-12-09 重定，**取代** 2026-12-07 的「FPGA-Vast + wuming 回正轨」边界）**：**先把 Gewu 的 cfx 逐一完善，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux**。
 > **顺序（用户 2026-12-09 裁定）**：
-> ① **阶段 0 盘点**：每个 cfx × {spec、RTL/Gewu、QEMU、gem5、`tests/arch` 载体、板级} 六列对账，产出缺口清单与验证矩阵（只读）。
-> ② **阶段 1 Gewu cfx 完善**：逐 cfx 补寄存器面、异常/子原因、中断面、复位与权限语义；每件配 `tests/arch` 用例与门控。
+> ① **阶段 0 盘点**：每个 cfx × {spec、RTL/Gewu、QEMU、gem5、`tdd/arch` 载体、板级} 六列对账，产出缺口清单与验证矩阵（只读）。
+> ② **阶段 1 Gewu cfx 完善**：逐 cfx 补寄存器面、异常/子原因、中断面、复位与权限语义；每件配 `tdd/arch` 用例与门控。
 > ③ **阶段 2 RTL 验证**：每个 cfx 在 chipyard 仿真跑通（补齐目前 fail-closed 的 RTL 承载）。
 > ④ **阶段 3 FPGA 验证**：新增 Vast FPGA 配置**带 TSI**（保留 TSI），复用 M19 裸机 runner，每个 cfx 上板、签名回传；Tiny 的 hmon/power 继续保留。
 > ⑤ **阶段 4 DDR/MIG（独立阶段）**：PA RAM 后端接入；验收点是 `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR 的访问与 DMA 正确。

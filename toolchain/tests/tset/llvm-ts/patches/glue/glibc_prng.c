@@ -22,7 +22,7 @@
  *
  * This translation unit is compiled with the same clang/target and linked into
  * those two cases only (see `CASE_PRNG_GLUE` in
- * `tools/testcases/tset/llvm-ts/run_llvm_ts_user.py`).  It defines
+ * `tdd/tools/tset/llvm-ts/run_llvm_ts_user.py`).  It defines
  * `random()`/`srandom()` with glibc's exact algorithm, so `libc.a`'s own
  * `random.o` is not pulled in and the reference stays a byte-exact oracle.
  * Nothing is relaxed: a mismatch is still a `fail`.

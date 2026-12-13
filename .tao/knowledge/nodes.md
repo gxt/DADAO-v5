@@ -19,7 +19,7 @@
 - **看板**：`python3 tools/infra/nodetop.py`（**2×3 分屏**、默认 5 s 刷新；每栏 = 单行指标 + **按窗格高度自适应**的最热进程（每行：`CPU% ｜ 虚存(VSZ) ｜ 已运行 ｜ 进程名`，**不造缩写**；名字超宽只保留**尾段**（如 `…WumingTinyConfig`），窗口够宽时整名+ELF 都显示；`--procs N` 可显式限流）；`server207`/`server208` 固定同一列）。字段：`L`=1 分钟负载（括号内为占核数 %）、`M`=**可用**内存、`D`=磁盘使用率、`T`=测试进程数、`ssh`=采样往返延迟。`q` 退出、`p` 暂停、`+/-` 调刷新；`--once`/`--procs`/`--hosts`/`--layout list` 可调。
 - **并行度（用户 2026-11-30 修订，取代 2026-11-14 的「全量核 − 2」）**：构建一律 **32**；测试 = **核数 × 3/4**（64⇒48、40⇒30、16⇒12；本表「测试 `--jobs`」列）。工具默认已按此实现（`Makefile` 的 `JOBS`/`TEST_JOBS`、`run_asm_suite.py`、`picolibc_tests.py`），**不要手写** 8/16/20/32 之类经验值。
 - 核数/内存为 2026-11-14 现场实测（`nproc` + `/proc/meminfo`）；新增或重装节点须重新核并更新本表。
-- **2026-12-03 起这台机器统一叫 `zzx202`**：机器 hostname（`hostnamectl` + `/etc/hosts` 的 `127.0.1.1`）、ssh 别名（`Host zzx202`，端口 22202）、`remote.py --hosts` 的取值、`tools/testcases/l3_run.py` 的 host 标签、`nodetop.py` 的别名映射**全部改为 `zzx202`**；旧名 `zzx-NF5280` 已不可解析（`.tao/archive/` 内的历史记录保留旧名，不改写）。节点 `reverse-tunnel.service` 仍在运行。
+- **2026-12-03 起这台机器统一叫 `zzx202`**：机器 hostname（`hostnamectl` + `/etc/hosts` 的 `127.0.1.1`）、ssh 别名（`Host zzx202`，端口 22202）、`remote.py --hosts` 的取值、`tdd/tools/l3_run.py` 的 host 标签、`nodetop.py` 的别名映射**全部改为 `zzx202`**；旧名 `zzx-NF5280` 已不可解析（`.tao/archive/` 内的历史记录保留旧名，不改写）。节点 `reverse-tunnel.service` 仍在运行。
 
 - 节点**不跑 AI 会话**，只跑 `make` 目标与测试驱动；派单与结果汇总回主控机。
 - 节点数量会继续增加；判据是「同一 commit 的 `make check` + `make check-inst` 结果与主控机一致」，不是「机器装好了」。
@@ -220,7 +220,7 @@
 
 **分工主轴：实现留主控机，执行上节点。**
 
-- **只在主控机做**：改 `hdl/**` 补丁集（单写者，避免多台各持一份未提交补丁）、改 `Makefile`/`sdd/data/`/`tests/inst/` 等共享文件、文档与台账、门控脚本。
+- **只在主控机做**：改 `hdl/**` 补丁集（单写者，避免多台各持一份未提交补丁）、改 `Makefile`/`sdd/data/`/`tdd/inst/` 等共享文件、文档与台账、门控脚本。
 - **优先给节点**：纯执行类 — tset 各档全量、门控复跑（L1/L2/L3）、夜跑、timeout 预算实验、矩阵重生成、RTL 构建与仿真回归。
 - **一段活只在一台跑**：同一次对照里，QEMU 腿与 gem5 腿分到不同机器，结果回主控机汇总，不来回搬产物。
 - **节点不空转**：节点任务结束（`*_EXIT` 落盘或任务书不再实现中）后，若「待开始任务书存在 + 依赖满足 + 目标节点无负载」三条成立，**立即派单**；「等主控机收口」不是延期理由（2026-11-09 曾因此让 `server207` 空转 1h36m）。
@@ -294,7 +294,7 @@
 
 ### 11.4 已知限制
 
-- conda 版 riscv 工具链**没有 `htif_nano.specs`**（只有 `nano.specs`）⇒ chipyard 自带 `tests/` 裸机测试暂时编不了；要用需补 riscv-pk / newlib 的 htif 支持，属后续任务。
+- conda 版 riscv 工具链**没有 `htif_nano.specs`**（只有 `nano.specs`）⇒ chipyard 自带 `tdd/` 裸机测试暂时编不了；要用需补 riscv-pk / newlib 的 htif 支持，属后续任务。
 - 两台目前**不共享** conda 环境：各自本地建（包清单一致）；chipyard 源码树走主控机中继。节点间尚未配置 SSH 免密（如需 P2P 传输要先经用户同意再分发密钥）。
 
 ### 11.5 子模块来源与镜像
@@ -313,7 +313,7 @@
 - **`conda-unpack` 不修「编译期烧进二进制」的前缀**（2026-11-28 实测，跨机搬环境时最容易踩）：env 搬到新路径、`conda-unpack` rc=0 之后，`bin/verilator_bin` 里仍烧着旧前缀 ⇒ `verilator -V` 打印旧 `VERILATOR_ROOT`，chipyard 构建把 include 拼成 `<gen-dir>//home/ubuntu/.../verilated_std.sv` 并报 `%Error`。
   - **判据**：搬完必须 `verilator -V | grep VERILATOR_ROOT` 复核（不能只看 `conda-unpack` 的 rc）。
   - **修法**：① 文本文件批量替换旧前缀（`grep -rlI <旧前缀> <env> | xargs sed -i 's|<旧>|<新>|g'`，本次 1280 个文件）；② 二进制内嵌串用**等长 NUL 填充**替换（`verilator_bin` 70→54 字节 + 16 个 `\0`），改后 `verilator -V` 应显示新根。
-- **六台环境就绪（2026-11-13 实测）**：`gem5`（`.work/source/gem5/build/DADAO/gem5.opt`）、`musl`（`.work/source/musl/lib/libc.a`）、chipyard conda env + `simulator-chipyard.harness-WumingTinyConfig` 六台齐全；`+loadmem` 冒烟六台输出与主控机逐字一致；`server207` 上 `tests/inst/02-reg-copy` 三平台 **58/58** 与主控机相同 ⇒ 节点可承担 chipyard/qemu/gem5 评测。
+- **六台环境就绪（2026-11-13 实测）**：`gem5`（`.work/source/gem5/build/DADAO/gem5.opt`）、`musl`（`.work/source/musl/lib/libc.a`）、chipyard conda env + `simulator-chipyard.harness-WumingTinyConfig` 六台齐全；`+loadmem` 冒烟六台输出与主控机逐字一致；`server207` 上 `tdd/inst/02-reg-copy` 三平台 **58/58** 与主控机相同 ⇒ 节点可承担 chipyard/qemu/gem5 评测。
 
 ### 11.7 Vivado 2025.1（源：`zzx202`；`server207`/`server208` 已复制安装）
 
@@ -331,8 +331,8 @@
 
 - **口径（用户 2026-12-01 裁定 `ISS-429` A+B 都要）**：**优先 A** —— 同步主控机已验证的 chipyard 仿真器/运行库（`tools/infra/sync_node_artifacts.sh`，逐件 md5 判据）；**只有 A 不可用**（要改 RTL、调试迭代、主控机产物与固件不符）时才走 **B 自建**。节点仍不做仓库修改（§10.1）。
 - **A 的同步清单**：`sims/verilator/simulator-chipyard.harness-{WumingTinyConfig,WumingVastConfig}`、`generated-src/chipyard.harness.TestHarness.<Config>/gen-collateral/{TLROM.sv,SparseTLROM.sv}`、`.dadao/tests/bootrom/{tiny/bootrom_tiny.bin,step5/bootrom_vast.bin}`、运行库 `libriscv.so`/`libdramsim.so`/`libatomic.so.1*`（`ISS-m20-140`）。节点 chipyard env 根可能是**树内** `.conda-env`（ics150–180/207/208/zzx 现状）或 `<repo>/.work/conda/<env>`（主控机，`<env>` = `chipyard`），脚本逐节点探测后落到该节点实际用的根。
-- **TLROM 守卫（`ISS-429`）**：`tests/ee-tiny/run_inst_tiny.py` 与 `tests/ee-tiny` 的 chipyard 驱动的共用入口 `chipyard_engine.evaluate()` 在开跑前解析 `gen-collateral` 内嵌镜像，**按 ROM 有效窗口**（`assign auto_in_d_bits_data` 的地址上下界；无上界 = 全长，如 Tiny）与 canonical `bootrom_*.bin` 比；窗口内不等即 rc=2 / 判 `FAIL` 并打印两侧窗口内 md5 与路径，仅窗口外不等（`SparseTLROM` 的稀疏填充，硬件不读）通过但打印差字节数。固件变更后必须重建仿真器（`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog` → `make`）或重跑 A 同步。`chipyard_engine.run()` 保持原始观测，不自动守卫（Vast 的 RTL 探针走它）。
-- **Vast arch 跑批也校验（`m20-testcases-054`）**：`tests/arch/common/platform.py` 的 chipyard 分支在逐 case 前调一次 `bootrom_guard.verify()`；canonical 固件用 `default_bootrom`（Vast → `bootrom_vast.bin`），**不是** `run_arch.py` 默认的 `bootrom_step5.bin`；不一致 ⇒ `PlatformError`、rc≠0 并点名配置/文件。**节点只同步主控机已验证的 chipyard Verilator 二进制（含成对 `generated-src/.../gen-collateral/`），跑批前校验 TLROM；不为跑批装 JDK、不自建/不 elab sim**，不一致重新 `tools/infra/sync_node_artifacts.sh <host>`；qemu/gem5 不受此约束。
+- **TLROM 守卫（`ISS-429`）**：`tdd/ee-tiny/run_inst_tiny.py` 与 `tdd/ee-tiny` 的 chipyard 驱动的共用入口 `chipyard_engine.evaluate()` 在开跑前解析 `gen-collateral` 内嵌镜像，**按 ROM 有效窗口**（`assign auto_in_d_bits_data` 的地址上下界；无上界 = 全长，如 Tiny）与 canonical `bootrom_*.bin` 比；窗口内不等即 rc=2 / 判 `FAIL` 并打印两侧窗口内 md5 与路径，仅窗口外不等（`SparseTLROM` 的稀疏填充，硬件不读）通过但打印差字节数。固件变更后必须重建仿真器（`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog` → `make`）或重跑 A 同步。`chipyard_engine.run()` 保持原始观测，不自动守卫（Vast 的 RTL 探针走它）。
+- **Vast arch 跑批也校验（`m20-testcases-054`）**：`tdd/arch/common/platform.py` 的 chipyard 分支在逐 case 前调一次 `bootrom_guard.verify()`；canonical 固件用 `default_bootrom`（Vast → `bootrom_vast.bin`），**不是** `run_arch.py` 默认的 `bootrom_step5.bin`；不一致 ⇒ `PlatformError`、rc≠0 并点名配置/文件。**节点只同步主控机已验证的 chipyard Verilator 二进制（含成对 `generated-src/.../gen-collateral/`），跑批前校验 TLROM；不为跑批装 JDK、不自建/不 elab sim**，不一致重新 `tools/infra/sync_node_artifacts.sh <host>`；qemu/gem5 不受此约束。
 - **JDK**：7 台均可用（`java -version` / `javac -version` 同为 **17.0.21.1**）。`ics150`–`ics180` 与 `server207`/`server208` 用 apt 装 `openjdk-17-jdk-headless`（ics 走内网镜像，207/208 走官方源；`dpkg -s` = `install ok installed`）；`zzx202` 原已装（`/usr/bin/java → /usr/lib/jvm/java-17-openjdk-amd64`），未重装。
 - **构建必须用 chipyard conda env 的 JDK/sbt，不是系统 JDK**：`sbt 1.8.2` 在 JDK 21 下报 `bad constant pool index`（§11 既有口径）；env 自带 `openjdk 20.0.2` + `sbt`，系统 17 只提供通用 `java/javac` 能力。
 - **B 自建流程**（节点单写者，**不碰共享树**）：

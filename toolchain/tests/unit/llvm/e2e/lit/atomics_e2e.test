@@ -1,7 +1,7 @@
 # `atomics_e2e` -- compiler-level atomics executed on the Tiny machine.
 #
 # Layer split (user ruling A, 2026-11-15): the *instruction* layer (lr/sc RMW
-# synthesis order) is carried by tests/inst/00-isa-design/atomic_rmw.S
+# synthesis order) is carried by tdd/inst/00-isa-design/atomic_rmw.S
 # The *compiler* layer -- the value semantics of the
 # `__atomic_*` builtins and the C11 `<stdatomic.h>` wrappers -- is what this
 # guest program runs for real: lr/sc retry loops on file-scope objects, plus the
@@ -16,7 +16,7 @@
 #   * lowering shape (one lr/sc pair per width, no libatomic/`__sync_*`
 #     out-of-line call, seq_cst fence present) -> the FileCheck/grep lines.
 #
-# NOT asserted here (registered as a GAP in tests/inst/MIGRATION.md):
+# NOT asserted here (registered as a GAP in tdd/inst/MIGRATION.md):
 # contention behaviour (ABA, mutual-exclusion counters, `a_barrier`
 # observables) and the *strength* of the emitted `fence` ordering.  Both need a
 # multi-hart machine; a single-hart guest cannot distinguish relaxed from

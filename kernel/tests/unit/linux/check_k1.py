@@ -19,7 +19,7 @@ Expectations are derived live — this file restates none of them:
     superpage sizes, the incoming PTBR and ``ptw_enable`` ->
     ``sdd/data/linux-boot.yaml`` (through ``sim/tools/qemu/k0_boot_probe``);
   * the reset vector / bootrom / hmon / smon windows -> the machine profile
-    (``sdd/data/machine.yaml`` + ``tests/ee-vast/runtime.yaml`` via
+    (``sdd/data/machine.yaml`` + ``tdd/ee-vast/runtime.yaml`` via
     ``machine_profile``);
   * ``kernel_size`` / entry word -> the image's own program headers;
   * ``swapper_pg_dir`` (the table PA), ``start_kernel`` and its enclosing
@@ -124,7 +124,7 @@ from kernel.tools.linux import paths as linux_paths      # noqa: E402
 from kernel.tests.unit.linux.asm_strings import ascii_payloads  # noqa: E402
 from sim.tools.qemu import k0_boot_probe as k0         # noqa: E402  (contract, firmware)
 
-sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(_REPO / "tdd" / "tools" / "lib"))
 import machine_profile                             # noqa: E402
 
 PROFILE = "vast"

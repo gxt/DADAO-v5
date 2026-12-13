@@ -34,9 +34,9 @@ import ieee_arith as M  # noqa: E402
 import tiny_probe as P  # noqa: E402
 
 ORACLE = HERE / "arith_oracle.json"
-INST_DIR = P.ROOT / "tests/inst/07-floating-point"
+INST_DIR = P.ROOT / "tdd/inst/07-floating-point"
 PRESET = G.PRESET
-INST_LDS = P.ROOT / "tests/ee-tiny/tests_inst_tiny.lds"
+INST_LDS = P.ROOT / "tdd/ee-tiny/tests_inst_tiny.lds"
 
 INST_IMAGES = (
     "ftadd_orrr_rf", "ftsub_orrr_rf", "ftmul_orrr_rf",

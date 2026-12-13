@@ -76,9 +76,9 @@ sys.path.insert(0, str(_REPO_ROOT))
 from tools.infra import writer_guard  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
-# `tests/linux/init` 迁到 `tests/shared/init`：这里若仍指旧路径，K0 门控的
+# `tdd/linux/init` 迁到 `tdd/shared/init`：这里若仍指旧路径，K0 门控的
 # initramfs 增量构建会报 rc=1。
-INIT_SOURCE = _REPO_ROOT / "tests" / "shared" / "init" / "init.c"
+INIT_SOURCE = _REPO_ROOT / "tdd" / "shared" / "init" / "init.c"
 TARGET = "dadao-unknown-elf"
 
 #: syscall names the MVP init is scoped to (`sdd/contracts/contract-syscall.md`

@@ -12,7 +12,7 @@
 # libc.so data object (stdout/stderr) needs an R_DADAO_COPY copy relocation,
 # which lld refuses by design (contract-dynlink).  -fPIC forms the data address
 # through the GOT and `-no-pie` keeps the image a dynamic ET_EXEC
-# (PT_INTERP=/lib/ld-musl-dadao.so.1).  Same flags as tests/ee-user/*.
+# (PT_INTERP=/lib/ld-musl-dadao.so.1).  Same flags as tdd/ee-user/*.
 ################################################################################
 
 DADAO_LOAD_VERSION = 1

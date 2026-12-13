@@ -2,7 +2,7 @@
 """check_tiny_hmon — Kaiwu-Tiny cfx_power + cfx3 hmon acceptance runner.
 
 Builds the two-piece load (fixed 8 KiB BootROM image + SRAM-only app ELF)
-from `sim/tests/unit/gem5/tiny_hmon/` and `tests/ee-tiny/`, runs the application
+from `sim/tests/unit/gem5/tiny_hmon/` and `tdd/ee-tiny/`, runs the application
 on the gem5 Tiny FS profile, and compares the guest-exported result table
 against the independent oracle in `sim/tests/unit/gem5/tiny_hmon/expected.yaml`
 (spec-derived cause ids, ELF-symbol IPs, and profile-derived cg6 offsets).
@@ -40,7 +40,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 CASE_DIR = ROOT / "sim" / "tests" / "unit" / "gem5" / "tiny_hmon"
-SHARED_ASM = ROOT / "tests" / "shared" / "asm"
+SHARED_ASM = ROOT / "tdd" / "shared" / "asm"
 TINY_FW = ROOT / "firmware" / "tiny"
 BUILDER = ROOT / "firmware" / "build" / "build_tiny_bootrom.py"
 DEFAULT_GEM5 = ROOT / ".work" / "source" / "gem5" / "build" / "DADAO" / "gem5.opt"

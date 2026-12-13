@@ -74,7 +74,7 @@
 
 ## 反例门控（可失败性）
 
-`tools/testcases/validate_mc_vectors.py` 可对以下注入**失败**（见
+`tdd/tools/validate_mc_vectors.py` 可对以下注入**失败**（见
 运行期证据目录内的 `run.sh` 自检与运行期日志目录）：
 
 1. 改一条 `@enc`/`@exp` 期望值 → `FAIL`；

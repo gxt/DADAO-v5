@@ -127,10 +127,10 @@ class Case:
     @property
     def image_path(self) -> str:
         """Path of the program inside the suite image."""
-        return f"tests/{self.dir}/{self.prog}"
+        return f"tdd/{self.dir}/{self.prog}"
 
     def helper_image_path(self, helper: str) -> str:
-        return f"tests/{self.dir}/{helper}"
+        return f"tdd/{self.dir}/{helper}"
 
 
 def _load_yaml(path: Path) -> dict:

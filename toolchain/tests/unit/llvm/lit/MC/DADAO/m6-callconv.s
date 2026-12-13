@@ -9,7 +9,7 @@
 @@
 @@ Every expectation below is annotated inline and re-derived from
 @@ sdd/data/opcodes.yaml (encoding) and contract-elf.md(reloc type) by
-@@ tools/testcases/validate_m6_vectors.py -- an independent oracle that never
+@@ tdd/tools/validate_m6_vectors.py -- an independent oracle that never
 @@ invokes llvm-mc / llvm-readobj.
 @@
 @@   @enc <8hex>        the 4-byte big-endian instruction word (immediate = 0

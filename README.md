@@ -36,10 +36,10 @@
 | M13 | 2026-11-15 | 三平台差分对齐（QEMU/gem5/chipyard，含浮点）：864 镜像逐例一致、差异 0 + `rf2rf` 批 + 伪指令体系迁章 |
 | M14 | 2026-11-22 | Linux bring-up（K0–K5）：`arch/dadao` 用户态闭环 + 启动 ABI/时钟/信号面 + K3 退役 |
 | M15 | 2026-11-22 | ISA 语义结构化：IDL v0 + 12 册 operation（263 条）+ 渲染/门控 + SimRISC 0.5.7 |
-| M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐（Tiny + Vast；cfx 0/2/3/4/5/15/32/34/63） |
+| M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tdd/arch` 三方载体对齐（Tiny + Vast；cfx 0/2/3/4/5/15/32/34/63） |
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（IDL/QEMU/gem5/RTL，golden = IDL）：274 镜像零红 |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
-| M19 | 2026-12-07 | 测试搬上 FPGA 板：`tests/inst` 275/275、`tests/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
+| M19 | 2026-12-07 | 测试搬上 FPGA 板：`tdd/inst` 275/275、`tdd/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
 | M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点全平台 longrace：gem5 SE stat/timing/semihosting/fork/setuid 等修复、同源寄存器用例补齐、L1/L2/L3 全绿 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
@@ -161,22 +161,22 @@
 - **语义源**：`idl/` 为源——`SimRISC-01`–`12.idl` 全量 **263** 条 operation + 语义库 v1 + 浮点库 `idl/lib/fp.idl`；`idl/tools/idl_render.py` 生成 `sdd/spec/` 内 IDL 块，`check-idl-sync` 逐字节守护；`.idl` 12 份 + `fp.idl` 全部 sha256 锁。
 - **语言与布局**：语言规范迁 `sdd/spec/IDL-ISA语义描述语言与语义库.md`；IDL 块布局改造（节末集中 + 三级标题）；与 UDB 差异 263 条逐条判定（一致 100 / 偏离 68 / 特有 95，`idl/docs/diff-vs-udb.md`）。
 - **发布**：SimRISC **0.5.7**（13 册去 `-rc`、变更记录按主题重排 21→5 组、清单 sha256）+ 发布投影。
-- **测试资产与基础设施**：每 `.S` 一镜像（904→**272**）、`tests/ee-tiny`/`ee-user`/`ee-vast` 资产集中、装载统一 `set.rd`/`set.rb`/`set.fo`→`set.rf`、picolibc Tiny 地址图与 `times()` 缩放、`refs/` 清空（数据源迁 `tests/data/`）、`CONFIG_DADAO_*` 钉子门控。
+- **测试资产与基础设施**：每 `.S` 一镜像（904→**272**）、`tdd/ee-tiny`/`ee-user`/`ee-vast` 资产集中、装载统一 `set.rd`/`set.rb`/`set.fo`→`set.rf`、picolibc Tiny 地址图与 `times()` 缩放、`refs/` 清空（数据源迁 `tdd/data/`）、`CONFIG_DADAO_*` 钉子门控。
 - **遗留（要点）**：`ISS-502`（picolibc `clock()` 单位错 1000×）已关闭；`ISS-504/505/506`（picolibc harness 缓存假绿、`_SC_CLK_TCK` 口径）转 M16；`ISS-507` 属非里程碑项。
 - **归档**：`.tao/archive/M15/`（`README.md` 五节 / `m15-retrospective.md` / `issues-closed.md` 1 条；**66 册已迁入**，`check-archive` PASS）；`milestones-m15.md` 已合并进归档并删除。
 
-### M16（2026-11-27）gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐
+### M16（2026-11-27）gem5 Timing / chipyard wuming 与 `tdd/arch` 三方载体对齐
 
 - **定位**：对齐 gem5 `TimingSimpleCPU` 与 `chipyard-wuming`（RTL），覆盖 `tiny`/`vast` 两机型；只做 Timing（`Minor`/`O3` 待 `wuqing`/`wuxing` RTL）；另含 ISA 语义对齐（`ADR-0056` 子原因编码、`DADAO-12 §5.2` 同步异常路由）。
 - **gem5 / chipyard**：Timing 钩子（默认 0 延迟）、Tiny/Vast 机型面、cfx 寄存器面与异常、PTW/TLB、D/I cache、pmem、power、time、异步 escape 出口帧与源接口；RTL 侧 `dadao-gewu` 独立 generator、`cfx_power_ctrl` 写侧、`WumingRegFile` RegRAS 改环形缓冲（`phys(i)=1+((base+i)%63)`，C1 空栈 PUSH 不推进 base）。
-- **`tests/arch`**：23 条用例（umon/ptw/cache/hart/pmem/time/power）+ QEMU/gem5/RTL 三承载、`expected-divergences.yaml`、`rtl-coverage.yaml`、`run_arch.py`（`--self-test`/单平台/多平台）；`make check-arch-smoke` 进 L2。
+- **`tdd/arch`**：23 条用例（umon/ptw/cache/hart/pmem/time/power）+ QEMU/gem5/RTL 三承载、`expected-divergences.yaml`、`rtl-coverage.yaml`、`run_arch.py`（`--self-test`/单平台/多平台）；`make check-arch-smoke` 进 L2。
 - **闭环要点**：`m16-chipyard-030` 把 `cfx15.S`「偶发挂死」定位为 `+max-cycles=200000` 截断（harness 时钟 = 2× core + 786）的测量伪影；`m16-chipyard-033` 去掉 RegRAS 每周期 62 槽搬移。
 - **遗留（要点）**：`ISS-535`（`cfx_pmem` PA→SRAM DMA 直读未实现，P4 backlog → `issues-left.yaml`）；**三方差分收口按用户 2026-11-27 裁定移交 M20**（`m20-integ-001/002`；现场红项与工具链缺口见 `discussing.md` N40）。
 - **归档**：`.tao/archive/M16/`（`README.md` 五节 / `m16-retrospective.md` / `issues-closed.md` 56 条；**95 册已迁入**，`check-archive` PASS）；`milestones-m16.md` 已合并进归档并删除。
 
 ### M17（2026-11-27）IDL 可执行参考模型 + 四方差分
 
-- **定位**：把 M15 结构化的 `.idl` 跑起来，作为 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**；执行器用 Python，不依赖 Ruby/`idlc`；底座 `tests/inst` **274** 镜像（Kaiwu-Tiny），判据 = 签名槽 + 退出码四方一致。
+- **定位**：把 M15 结构化的 `.idl` 跑起来，作为 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**；执行器用 Python，不依赖 Ruby/`idlc`；底座 `tdd/inst` **274** 镜像（Kaiwu-Tiny），判据 = 签名槽 + 退出码四方一致。
 - **阶段交付**：语法子集/宽度规则 + Python 解析器 + 执行器核心 + 逐指令 trace（`001`–`004`）；非 FP 222 镜像四方零红 + `pending` 清零（`005`–`012`）；FP 50 镜像纳入、全四方进 `longrace`（`013`–`014`）；cfx 权限轴、RAS 环形缓冲、trace 全 64 槽/入口态计数、`DIV-18` 逐槽例外（`020`–`026`）。
 - **关键裁定**：权限异常编码扁平位图（`ADR-0062`，删 `[39]`/`[57]`）；`opcodes.yaml` 单一写者（`ADR-0063`）；四平台统一 RegRAS 环形缓冲 `phys(i)=1+((base+i)%63)`；trace 计数严格相等；Tiny `DIV-18` 不造假常量、不跳过，按槽声明；多 hart 不在范围（2026-11-27）。
 - **终局证据**：`make check-idl-full` **274/274 rc=0**（全四方）；trace **274/274**（249995 条）；`check-idl` 进 L2、`check-idl-full` 为 longrace 成员；`check-idl-parse`/`check-idl-exec-anchor`/`check-opcodes-repro` 进 L1，`check-inst-sig` 退役。
@@ -194,8 +194,8 @@
 
 ### M19（2026-12-07）FPGA-Tiny：把测试搬上板
 
-- **定位**：把 Kaiwu-Tiny 从仿真搬到 Genesys2 板（无 DDR、裸机，只上 wuming）。用户 2026-12-04 定：除 `tests/inst` 指令向量外，`tests/ee-tiny` 上**能跑的程序都要上板**。
-- **上板结果（本里程碑的核心）**：`tests/inst` **275/275 PASS**（one-bitstream + `--rearm`，签名流与 QEMU 逐字节一致）；`tests/ee-tiny`（picolibc）清单 235 例，板上 **191 例判定全 PASS**（178 直接过 + 13 例慢例扩展预算后过），44 例不适用（QEMU oracle 不可得/排除）。
+- **定位**：把 Kaiwu-Tiny 从仿真搬到 Genesys2 板（无 DDR、裸机，只上 wuming）。用户 2026-12-04 定：除 `tdd/inst` 指令向量外，`tdd/ee-tiny` 上**能跑的程序都要上板**。
+- **上板结果（本里程碑的核心）**：`tdd/inst` **275/275 PASS**（one-bitstream + `--rearm`，签名流与 QEMU 逐字节一致）；`tdd/ee-tiny`（picolibc）清单 235 例，板上 **191 例判定全 PASS**（178 直接过 + 13 例慢例扩展预算后过），44 例不适用（QEMU oracle 不可得/排除）。
 - **关键修复链（13 例超时）**：单例大多能过、连成一批必挂 → 返回地址栈跨复位累积（`chipyard-035`）→ re-arm 补齐 RF/cfx 复位态（`036`）→ semihosting 单形态后收尾 `trap` 需回写 hmon mask（`042`）；`fread` 预算递进到 3600 s、实测 3469.5 s PASS（`037`）。
 - **流程与吞吐**：Vivado 流程、TSI 回传、`+loadmem` 握手打通；多放核 + settle 把单例 27.9 s 压到 **5.15 s**，全量 275 例约 22 min 跑完。
 - **频率（未达成，已转 M21）**：50 MHz **+3.165**；100 MHz **−1.569**（post-place −1.067，主族 `qHead→memData`）；资源 LUT 68551 / FF 37858 / BRAM36 64 / DSP 38。

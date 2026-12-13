@@ -9,7 +9,7 @@
 - 数据来源：chipyard `+verbose` 的逐指令 `exec` 轨迹（`ip/inst/cycle`）、gem5 `stats.txt` 的 `simInsts`/`numCycles`（hooks on/off 各一次）、两者各自 `semi.out` 的板级打点
 - 机器指纹：x86_64 / 64 核；chipyard `079ae01569e5fbf9fa9944bd6aee89cd`、gem5 `7c68859e48aa8a53ac96868fd2185f5c`、周期表 `08d050ea65cbf6fdecd4ec5288d94bcd`、doc `2cf2f3cb58947a64668e7af59e5fce72`
 - 复现：§6 一条命令（build 复用 embench e2e 驱动，run 双引擎，report 只读原始输出）
-- 机器画像 `tiny`：SRAM `0xffffff000000` + 8 MiB，SP `0xffffff7eff00`（`tests/shared/machine-profiles.yaml`）
+- 机器画像 `tiny`：SRAM `0xffffff000000` + 8 MiB，SP `0xffffff7eff00`（`tdd/shared/machine-profiles.yaml`）
 - gem5 `se_timing`：TimingSimpleCPU + NoncoherentXBar + SimpleMemory，1 GHz；mem `0xffffff000000`+15.94 MiB（至 `StackBase`），`--max-stack 8454144`（栈预留与 SRAM 窗口由 `StackBase` 与 SP 现场推出）
 - `report` 先跑 `gen_wuming_cycles.py --check`：周期表不是文档的活解析就直接停
 - 规模：3 例（embench-IoT 子集，取全语料指令数最小的 3 个；选择依据由 `run.sh` 现场复算）
@@ -188,7 +188,7 @@ python3 sim/tools/gem5/compare_chipyard.py all \
     --md docs/TestReports/M17-wuming-timing.md
 ```
 
-`build` 复用 `tools/testcases/tset/embench/run_embench_e2e.py` 的编译行（tiny
+`build` 复用 `tdd/tools/tset/embench/run_embench_e2e.py` 的编译行（tiny
 profile + freestanding runtime），ELF 与 L2 `check-tset-embench-*` 同源；`run` 每例
 跑 chipyard 一次（带 `+verbose` 轨迹）+ gem5 两次（hooks on/off）；`report` 只读
 原始输出并重跑周期表门控。

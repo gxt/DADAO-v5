@@ -13,7 +13,7 @@
 | `tools/idl_exec.py` | 执行器核心：四寄存器组 / 48 位地址 / 大端存储 / ELF 加载 / 最小 `trap`·`escape`；编码取 `sdd/data/opcodes.yaml`，语义按各 `.idl` 的 operation 正文 |
 | `tools/idl_fp.py` | FP 独立 spec-exact 参考模型（精确值一次舍入 + `rf0[4:0]` 标志；原 `chipyard/fp_ref.py`）：`07-floating-point` 的 50 个 op 由 `idl_exec.py` 薄封装调用它 |
 | `tools/idl_four_way.py` | 四方差分驱动（IDL / QEMU / gem5 / chipyard；`make check-idl` 的 L2 入口） |
-| `tools/idl_exec_parity.py` | `tests/inst` 载体的最终架构状态/退出码差分 |
+| `tools/idl_exec_parity.py` | `tdd/inst` 载体的最终架构状态/退出码差分 |
 | `tools/idl_qemu_state.py` | QEMU 入口态/末态观测面 |
 | `tools/idl_exec_trace.py` | 用执行器生成逐指令 trace |
 | `tools/idl_qemu_trace.py` | 从 QEMU 观测面派生同格式 trace |
@@ -22,7 +22,7 @@
 | `tools/idl_paths.py` | 上述程序共用的仓库路径真源 |
 | `data/idl_parse_cases.toml` | 解析器拒绝集（语法错误必须报错）+ 接受集（合法样例必须通过） |
 | `data/idl_parse_fixture.json` | 每个 operation/function/enum/常量的**构造签名**冻结（`tools/idl_parser.py --update` 生成） |
-| `data/idl_exec_cases.toml` | 执行器差分用例清单（`tests/inst` 已有载体；`tools/idl_four_way.py` 读它） |
+| `data/idl_exec_cases.toml` | 执行器差分用例清单（`tdd/inst` 已有载体；`tools/idl_four_way.py` 读它） |
 | `data/exec_anchor.toml` | 执行器「依据锁」：逐 operation 正文 sha256 + `book`/`impl` + `lib/*.idl` 逐文件 sha256（`tools/idl_check_anchor.py --update` 生成，禁手改） |
 | `docs/syntax-subset.md` | 语法子集盘点：13 个源文件用到的构造、现场次数、首个出处 |
 | `docs/width-rules.md` | 宽度/符号派生规则表（每条标出处）+ 已定义语义清单 |
@@ -56,16 +56,16 @@ python3 idl/tools/idl_exec_trace.py --elf <elf> --bootrom <img> --init <entry.js
 python3 idl/tools/idl_qemu_trace.py --elf <elf> --bootrom <img> --entry-out <json> --trace-out <jsonl>
                                      # QEMU 观测面 → 同格式 trace（-d cpu + one-insn-per-tb）
 python3 idl/tools/idl_check_trace.py --images <dir> --bootrom <img>
-                                     # `tests/inst` 载体的逐指令 trace 差分（≥20 例）
+                                     # `tdd/inst` 载体的逐指令 trace 差分（≥20 例）
 ```
 
 **M17 前端实现前先读** [`docs/syntax-subset.md`](docs/syntax-subset.md)（用到哪些语法构造）与 [`docs/width-rules.md`](docs/width-rules.md)（宽度/符号规则 + 已定义语义清单）。
 
 **M17 解析器**（`tools/idl_parser.py`）只实现 `docs/syntax-subset.md` §10 的「必须覆盖」；§8 的未使用构造一律显式报错。它**不做语义**（不求值、不推导宽度）：字面量的位宽标注与原文留档，原 `U04`–`U10` 已由语言规范册 §1.1 定义。
 
-**M17 执行器核心**（`tools/idl_exec.py`）只有两处外部真源：编码读 `sdd/data/opcodes.yaml`（opc/mask/字段位域），机器几何与运行布局读 `tools/testcases/lib/machine_profile.py`；每条 operation 的语义按 `.idl` 正文实现（函数上方注明 id 与出处册）。驱动与判据在 `tools/`：`idl_qemu_state.py`（QEMU 入口态/末态观测面）、`idl_exec_parity.py`（`tests/inst` 载体的最终架构状态/退出码差分）、`idl_exec_trace.py` / `idl_qemu_trace.py` / `idl_check_trace.py`（逐指令 trace 与 QEMU 按 PC 对齐差分，格式见 [`docs/trace-format.md`](docs/trace-format.md)）。
+**M17 执行器核心**（`tools/idl_exec.py`）只有两处外部真源：编码读 `sdd/data/opcodes.yaml`（opc/mask/字段位域），机器几何与运行布局读 `tdd/tools/lib/machine_profile.py`；每条 operation 的语义按 `.idl` 正文实现（函数上方注明 id 与出处册）。驱动与判据在 `tools/`：`idl_qemu_state.py`（QEMU 入口态/末态观测面）、`idl_exec_parity.py`（`tdd/inst` 载体的最终架构状态/退出码差分）、`idl_exec_trace.py` / `idl_qemu_trace.py` / `idl_check_trace.py`（逐指令 trace 与 QEMU 按 PC 对齐差分，格式见 [`docs/trace-format.md`](docs/trace-format.md)）。
 
-**M17 执行器补齐**：`tools/idl_exec.py` 现覆盖 `tests/inst` 的 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（访存四组与多元素、条件赋值、RAS 压弹栈、`call` 寄存器形式、`fence`）；未注册的 id 仍显式 `ExecError`，其余册按后续批次扩建与收口。
+**M17 执行器补齐**：`tools/idl_exec.py` 现覆盖 `tdd/inst` 的 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（访存四组与多元素、条件赋值、RAS 压弹栈、`call` 寄存器形式、`fence`）；未注册的 id 仍显式 `ExecError`，其余册按后续批次扩建与收口。
 
 **M17 执行器补齐（续）**：`04` 整册（八元算术/位操作）、`12-misc` 整册（`lr`/`sc` 原子、`swym`、`ctlz`/`cttz`/`ctpop`）与 00 册 `atomic_rmw` 载体全部纳入主清单；原子按 `SimRISC-12 §1` 实现「精确地址 + 访问宽度」保留键、窄读保高位、异常进入清标记（单 hart 口径，`ISS-440` 的多 hart 清除不建模），`swym` 为 no-op。
 
@@ -79,9 +79,9 @@ python3 idl/tools/idl_check_trace.py --images <dir> --bootrom <img>
 
 ## 四方差分与门控（阶段一收口）
 
-阶段一 = 非 FP 的 `tests/inst` 镜像在 IDL / QEMU / gem5 / chipyard 四方一致。判据 = **签名槽流逐槽全等 + 退出码全等**，且每方槽值再对独立 oracle `tests/data/inst-signature/expected.tsv` 逐槽比对（四方一致但全错仍红）；口径正文见 [`docs/four-way.md`](docs/four-way.md)。
+阶段一 = 非 FP 的 `tdd/inst` 镜像在 IDL / QEMU / gem5 / chipyard 四方一致。判据 = **签名槽流逐槽全等 + 退出码全等**，且每方槽值再对独立 oracle `tdd/data/inst-signature/expected.tsv` 逐槽比对（四方一致但全错仍红）；口径正文见 [`docs/four-way.md`](docs/four-way.md)。
 
-用例清单 `data/idl_exec_cases.toml`：`[[case]]` = 主清单，`[[pending]]` = **必须为空**（阶段二已收口；能力缺口另立任务）。门控在 `tools/idl_four_way.py` 内**现场派生**并断言 `{主清单} == {tests/inst/*/*.S} − {pending}` 且 `pending` 必须为空：主清单少/多一条、`pending` 非空（含「一致地把一条移进 pending」）、越界或与主清单相交 ⇒ rc=2，文案「pending 必须为空」；计数不写死。**当前 `pending` 为空、主清单 == 现场派生（274 条，含 `07-floating-point` 整册 50 例与 cfx 权限轴 2 例）**。
+用例清单 `data/idl_exec_cases.toml`：`[[case]]` = 主清单，`[[pending]]` = **必须为空**（阶段二已收口；能力缺口另立任务）。门控在 `tools/idl_four_way.py` 内**现场派生**并断言 `{主清单} == {tdd/inst/*/*.S} − {pending}` 且 `pending` 必须为空：主清单少/多一条、`pending` 非空（含「一致地把一条移进 pending」）、越界或与主清单相交 ⇒ rc=2，文案「pending 必须为空」；计数不写死。**当前 `pending` 为空、主清单 == 现场派生（274 条，含 `07-floating-point` 整册 50 例与 cfx 权限轴 2 例）**。
 
 ```text
 make check-idl                                                      # L2：IDL + QEMU（不依赖 gem5/Verilator 构建）

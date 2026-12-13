@@ -7,7 +7,7 @@ oracles.  This module only swaps the *engine* that runs an already-built ELF:
     qemu     : ``qemu-system-dadao -M kaiwu-tiny,bootrom-image=... -kernel <elf>``
     chipyard : ``simulator-chipyard.harness-WumingTinyConfig +loadmem=<elf> ...``
 
-Invocation (the pattern ``tests/inst`` has used)::
+Invocation (the pattern ``tdd/inst`` has used)::
 
     simulator-chipyard.harness-WumingTinyConfig +permissive \
         +loadmem=<elf> +semiout=<out> +max-cycles=<N> [+semicmdline=<line>] \
@@ -78,7 +78,7 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
 _LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-_HARNESS_LIB = os.path.join(_REPO, "tools", "testcases", "lib")
+_HARNESS_LIB = os.path.join(_REPO, "tdd", "tools", "lib")
 if _HARNESS_LIB not in sys.path:
     sys.path.insert(0, _HARNESS_LIB)
 _FW_LIB = os.path.join(_REPO, "firmware", "lib")
@@ -92,7 +92,7 @@ _BOOTROM_NOTES = set()
 
 # Single source of truth for the harness runtime library path:
 # the controller layout and the node (conda-pack) layout both live there.
-_SHARED = os.path.join(_REPO, "tests", "shared")
+_SHARED = os.path.join(_REPO, "tdd", "shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 import chipyard_libs  # noqa: E402
@@ -186,7 +186,7 @@ def default_env(repo_root):
 
     The Verilator binary embeds the *build* machine's absolute RPATH, so a node
     that received it through ``sync_node_artifacts.sh`` must point the loader at
-    its own checkout's conda libs (``tests/shared/chipyard_libs.py``).
+    its own checkout's conda libs (``tdd/shared/chipyard_libs.py``).
     """
     return chipyard_libs.env(repo_root)
 
@@ -234,7 +234,7 @@ def _read(path):
 
 # ---------------------------------------------------------------------------
 # Loader window (sdd/spec/Kaiwu: the application image lives in
-# [entry, entry + image_window), profile truth = tests/ee-tiny/runtime.yaml)
+# [entry, entry + image_window), profile truth = tdd/ee-tiny/runtime.yaml)
 # ---------------------------------------------------------------------------
 _ELF_MAGIC = b"\x7fELF"
 _ELFCLASS64, _ELFDATA2MSB = 2, 2

@@ -34,7 +34,7 @@
 @@
 @@ Exit channel: semihosting SYS_EXIT with the block in smon SRAM.
 
-	.include "tests/shared/asm/machine-vast.inc"
+	.include "tdd/shared/asm/machine-vast.inc"
 
 	.text
 	.globl	_start

@@ -2,11 +2,11 @@
 
 本目录存放**依赖 gem5 构建产物**的 unit scope 用例。`unit` 覆盖各模块自身功能；
 这里的 `platforms: [system]` 指 gem5 Tiny **FS（裸机）** 运行，不是 Kaiwu-Vast 的
-arch scope（`tests/arch/`），也不与 `inst`/`tset` 的 system/user 运行模式混用。
+arch scope（`tdd/arch/`），也不与 `inst`/`tset` 的 system/user 运行模式混用。
 
 ## 索引
 
-`tests/unit.yaml`：
+`tdd/unit.yaml`：
 
 - `unit-gem5-hmon-001` → `unit/gem5/check_tiny_hmon.py`（`kind: driver`，
   `platforms: [system]`，`level: full`，`requires: [gem5-fs]`）。
@@ -16,9 +16,9 @@ arch scope（`tests/arch/`），也不与 `inst`/`tset` 的 system/user 运行�
 ## 门控层次
 
 - **不进 L2**：`make check-unit` 的成员固定为 lit + codegen + elf + ir-lli +
-  picolibc fast，不读 `tests/unit.yaml`；新增本条目不会让它多跑 gem5。
+  picolibc fast，不读 `tdd/unit.yaml`；新增本条目不会让它多跑 gem5。
 - **不进 L3**：`make check-unit-full` = `check-unit` + `check-lit-full`，同样不读
-  `tests/unit.yaml`，也不会拉起 gem5。
+  `tdd/unit.yaml`，也不会拉起 gem5。
 - **静态覆盖**只有 L1 `make check-tests-index`（文件存在 / 字段 / 平台 / level /
   id 唯一）。因此本用例是**手工/按需**执行，不冒充门控绿灯。
 
@@ -30,7 +30,7 @@ arch scope（`tests/arch/`），也不与 `inst`/`tset` 的 system/user 运行�
   落点查找，缺失时退出码 2 并提示）；
 - host 工具链 `llvm-mc`、`ld.lld`、`llvm-nm`、`llvm-objcopy`（`make install-host`）；
 - 用例资产：`sim/tests/unit/gem5/tiny_hmon/`（应用、链接脚本、独立期望
-  `expected.yaml`）与共享固件 `tests/ee-tiny/`。
+  `expected.yaml`）与共享固件 `tdd/ee-tiny/`。
 
 ```sh
 make build-gem5

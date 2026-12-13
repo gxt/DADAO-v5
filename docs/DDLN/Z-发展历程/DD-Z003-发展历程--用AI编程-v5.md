@@ -27,7 +27,7 @@ DADAO-v5 在上游规范（SimRISC 0.5.x + AEE/SEE/HEE + ABI/SBI/HBI）之上，
 | M13 | 2026-11-15 | 三平台差分对齐（QEMU/gem5/chipyard，含浮点）：864 镜像逐例一致、差异 0 + `rf2rf` 批 + 伪指令体系迁章 |
 | M14 | 2026-11-22 | Linux bring-up（K0–K5） |
 | M15 | 2026-11-22 | ISA 语义结构化（IDL v0 + 12 册 operation + 渲染/门控） |
-| M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐 |
+| M16 | 2026-11-27 | gem5 Timing / chipyard wuming 与 `tdd/arch` 三方载体对齐 |
 | M17 | 2026-11-27 | IDL 可执行参考模型 + 四方差分（golden = IDL） |
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6（busybox/K6 82/82、LTP 两轮 14/14） |
 
@@ -113,8 +113,8 @@ DADAO-v5 在上游规范（SimRISC 0.5.x + AEE/SEE/HEE + ABI/SBI/HBI）之上，
 - **M14（2026-11-22）Linux bring-up（K0–K5）**：基线 Linux `7.2.10` 在 QEMU system **单核 Vast** 上跑到**用户态闭环（K5）**——固定 boot info 15 字段、semihosting 控制台、内核 VA 窗口 `[2TiB,3TiB)`、64 KiB 页 ABI、`clocksource`/`clockevent` 通用框架、四组异常帧与信号面；K5 收口门控 **280/280**。**K3 阶段整体退役**（「每推进一阶段即退役过时判据」成文为 `Process-07「阶段推进即退役过时判据」`）；K6（shell/命令回归）与 pthread 移 M18，本期不声称「能当 Linux 用」。
 - **M15（2026-11-22）ISA 语义结构化**：把 `sdd/spec/` 升级为「每条指令一段可解析的 operation」——`idl/` 为源（`SimRISC-01`–`12.idl` 全量 **263** 条 + 语义库 v1 + 浮点库 `idl/lib/fp.idl`），`render.py` 生成 `sdd/spec/` 内 IDL 块且 `check-idl-sync` 逐字节守护，`.idl` 全部 sha256 锁；发布 SimRISC **0.5.7**；与 `riscv-unified-db` 263 条逐条差异判定（一致 100 / 偏离 68 / 特有 95）。同批收口测试资产（每 `.S` 一镜像 272、`ee-tiny`/`ee-user`/`ee-vast` 集中、装载统一伪指令）与基础设施（`refs/` 清空、清单锁、`CONFIG` 钉子门控）。**不执行**语义（执行归 M17）。
 
-- **M16（2026-11-27）gem5 Timing / chipyard wuming 与 `tests/arch` 三方载体对齐**：gem5 `TimingSimpleCPU` 只加「每指令延迟」钩子（默认 0，行为逐字节不变），Tiny/Vast 两机型面与 cfx 寄存器面/异常/PTW/TLB/cache/pmem/power/time 全量落地；RTL 侧 `dadao-gewu` 独立 generator、`cfx_power_ctrl` 写侧、`WumingRegFile` RegRAS 改环形缓冲（去掉每周期 62 槽搬移）；`tests/arch` 23 条用例 + QEMU/gem5/RTL 三承载与 `expected-divergences.yaml`；`cfx15.S`「偶发挂死」定位为 `+max-cycles` 预算截断的测量伪影。三方差分收口移交 M20。
+- **M16（2026-11-27）gem5 Timing / chipyard wuming 与 `tdd/arch` 三方载体对齐**：gem5 `TimingSimpleCPU` 只加「每指令延迟」钩子（默认 0，行为逐字节不变），Tiny/Vast 两机型面与 cfx 寄存器面/异常/PTW/TLB/cache/pmem/power/time 全量落地；RTL 侧 `dadao-gewu` 独立 generator、`cfx_power_ctrl` 写侧、`WumingRegFile` RegRAS 改环形缓冲（去掉每周期 62 槽搬移）；`tdd/arch` 23 条用例 + QEMU/gem5/RTL 三承载与 `expected-divergences.yaml`；`cfx15.S`「偶发挂死」定位为 `+max-cycles` 预算截断的测量伪影。三方差分收口移交 M20。
 
-- **M17（2026-11-27）IDL 可执行参考模型 + 四方差分**：把 M15 结构化的 `.idl` 跑起来，作 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**——Python 解析器覆盖 263 条 operation，执行器分阶段补齐非 FP 222 镜像与 FP 50 镜像，`tests/inst` **274** 镜像签名槽 + 退出码四方一致；逐指令 trace 274/274；`check-idl` 进 L2、全四方 `check-idl-full` 进 night-run；权限异常编码扁平化与 `opcodes.yaml` 单一写者落地。
+- **M17（2026-11-27）IDL 可执行参考模型 + 四方差分**：把 M15 结构化的 `.idl` 跑起来，作 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**——Python 解析器覆盖 263 条 operation，执行器分阶段补齐非 FP 222 镜像与 FP 50 镜像，`tdd/inst` **274** 镜像签名槽 + 退出码四方一致；逐指令 trace 274/274；`check-idl` 进 L2、全四方 `check-idl-full` 进 night-run；权限异常编码扁平化与 `opcodes.yaml` 单一写者落地。
 
 - **M18（2026-11-28）Linux 测试集（选择与修复）+ K6**：K6 从 M14 移入作入口批次（busybox shell → 基础命令回归 → K6 收口门控）；QEMU system `kaiwu-vast` 上两套件都跑（`kselftest` 先、`LTP` 子集后），分诊四分类 `KERNEL_BUG`/`TEST_ADAPT`/`UNSUPPORTED`/`SUITE_ENV` 每条非 PASS 在库记录、禁静默跳过；交付 busybox/K6 **82/82**、kselftest 两轮一致、LTP 两轮 **14/14**、`check-syscall-abi` 86/86；异步路径关键修复链（025 自旋 → 028 `CFXESC` 主因 → 029 精确点 → 030 `trap_busy` → 031 smon 对称）；`issues-m18` open=0（关闭 3、迁 18 到 `issues-left`、新增 6）。

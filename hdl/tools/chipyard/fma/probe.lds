@@ -1,7 +1,7 @@
 /*
  * probe.lds — the `hdl/tools/chipyard/{fma,mul}` probe layout.
  *
- * Same loading contract as `tests/ee-tiny/tests_inst_tiny.lds` (one PT_LOAD,
+ * Same loading contract as `tdd/ee-tiny/tests_inst_tiny.lds` (one PT_LOAD,
  * entry = the fixed Kaiwu-Tiny application entry `0xffff_ff00_2000`), without
  * the `.testdata` / `.faultpad` / `.faulttab` sections the inst books carry, so
  * the image size assertions of the inst layout do not apply.

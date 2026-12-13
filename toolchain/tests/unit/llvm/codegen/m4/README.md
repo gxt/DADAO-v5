@@ -5,7 +5,7 @@ Source IR vectors for the **M4** end-to-end test (IR → codegen per TU → `ld.
 
 They live under `toolchain/tests/unit/llvm/codegen/m4/`, i.e. **the same tree as the M3 L3
 vectors**, but use a **separate manifest** (`m4/expected.yaml`).  The M3 driver
-(`tools/testcases/unit/run_codegen_e2e.py`) reads only `toolchain/tests/unit/llvm/codegen/expected.yaml`
+(`tdd/tools/unit/run_codegen_e2e.py`) reads only `toolchain/tests/unit/llvm/codegen/expected.yaml`
 and never recurses into `m4/`, so these vectors do **not** enter the M3 gate.
 This directory is wired through `make test-elf`; the M4 gate consumes them.
 
@@ -15,7 +15,7 @@ This directory is wired through `make test-elf`; the M4 gate consumes them.
   `sources:` field of `m4/expected.yaml` (link order).  Every program has
   **>= 2 TUs** — a symbol defined in one TU is called/read from another, which
   is what forces real link-time relocations.
-- Every program defines `define i64 @main()`.  `crt0` (`tests/ee-user/crt0_user.s`,
+- Every program defines `define i64 @main()`.  `crt0` (`tdd/ee-user/crt0_user.s`,
   linked by `ld.lld`) calls it and reports the returned value through the
  semihosting `SYS_EXIT` service (: `SYS_EXIT` replaces the exit
  port, superseded); the **guest exit code is the low byte** of
@@ -32,7 +32,7 @@ This directory is wired through `make test-elf`; the M4 gate consumes them.
 `expected.yaml`'s `expected_exit_code` values are re-derived on the host from
 the **LLVM IR semantics** — 64-bit two's-complement integer arithmetic,
 big-endian memory (`contract-abi.md`), 8-byte pointers, 48-bit effective
-addresses.  `tools/testcases/validate_elf_vectors.py` implements a small
+addresses.  `tdd/tools/validate_elf_vectors.py` implements a small
 interpreter of the IR subset actually used, runs `@main` over all TUs of a
 program, and rejects any mismatch.  It **never invokes** `llc`, `ld.lld` or
 QEMU (no `subprocess`/`os.system`/`Popen` in the file).
@@ -94,7 +94,7 @@ encoding vectors for the same real instructions are in
 ## Validate
 
 ```
-python3 tools/testcases/validate_elf_vectors.py
+python3 tdd/tools/validate_elf_vectors.py
 ```
 
 Checks schema, per-program `sources`/multi-TU shape, suite coverage

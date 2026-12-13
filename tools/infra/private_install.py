@@ -23,7 +23,7 @@ Components:
     built inside the source tree and every driver hardcodes the shared source
     path: there is no install-root consumer and no private install to make.
 
-The mirror deliberately does **not** inherit ``tests/`` (test artifacts) or
+The mirror deliberately does **not** inherit ``tdd/`` (test artifacts) or
 ``writers/`` (writer-guard state): gates must write those into the private root
 (the Makefile derives both from ``$(SDK_DIR)``, i.e. ``DADAO_INSTALL_ROOT``).
 
@@ -60,7 +60,7 @@ import manifest_data
 
 REPO = Path(__file__).resolve().parents[2]
 TOKEN_ENV = "DADAO_SHARED_INSTALL_OWNER"
-PRIVATE_ONLY = ("tests", "writers")  # never inherited from the shared root
+PRIVATE_ONLY = ("tdd", "writers")  # never inherited from the shared root
 
 LIT_LAUNCHER = """#!/usr/bin/env python3
 # DADAO install-root lit launcher: the lit package is installed in ../share/lit

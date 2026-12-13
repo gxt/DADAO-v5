@@ -18,7 +18,7 @@ Criterion source (independent oracle, never a gem5 observation):
     `ILLI`.
 
 Probe shape (reuses the shared Vast ROM assembly of
-`tools/testcases/arch/node_probe_prelude.py`; body runs in hmon/hypv):
+`tdd/tools/arch/node_probe_prelude.py`; body runs in hmon/hypv):
 
   1. `layout`  — the hand-over frame in `cg4`, the `cg7` id/counter/scratch
      window, `cg6` block 0 of hmon and power, `cfx_time` = 62, `cfx_uart`
@@ -54,8 +54,8 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
 
-for _sub in (("tools", "testcases", "lib"), ("tools", "testcases", "arch"),
-             ("tools", "infra"), ("tests", "shared"), ("tests", "arch")):
+for _sub in (("tdd", "tools", "lib"), ("tdd", "tools", "arch"),
+             ("tools", "infra"), ("tdd", "shared"), ("tdd", "arch")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -65,7 +65,7 @@ import node_probe_prelude as P  # noqa: E402
 
 GEM5_DEFAULT = _REPO / ".work/source/gem5/build/DADAO/gem5.opt"
 GEM5_CONFIG_DEFAULT = _REPO / ".work/source/gem5/configs/dadao/fs.py"
-SHIM = _REPO / "tools/testcases/parity/qemu_gem5_shim.py"
+SHIM = _REPO / "tdd/tools/parity/qemu_gem5_shim.py"
 
 HMON = 3
 PTW = 4

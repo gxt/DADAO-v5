@@ -1,8 +1,8 @@
 # M20 llvm-test-suite 在 qemu-system + DADAO Linux 的分层对齐报告
 
-- **生成时间**：2026-12-01T11:50:18+0800（`tests/ee-system/render_llvm_ts_report.py` 从运行期 JSON 现场生成；时间戳取首个 JSON 的 `generated_at`，连续两次渲染逐行相同）
+- **生成时间**：2026-12-01T11:50:18+0800（`tdd/ee-system/render_llvm_ts_report.py` 从运行期 JSON 现场生成；时间戳取首个 JSON 的 `generated_at`，连续两次渲染逐行相同）
 - **判定口径**：qemu-system 每例的 PASS/非 PASS 与同一次 qemu-user 基线逐例比较；判定用**同一 oracle**（逐通道字节、fpcmp 容差、上游 md5、exit-only），差异逐条查因并分类（内核语义 / 镜像环境 / 用例本身不适用）并附 console 证据。
-- **不改语料**：枚举、编译/链接命令行、RUN_OPTIONS、期望值全部来自 `tests/ee-user/run_llvm_ts_user.py`（本件 import 其 `discover` / `prepare_cases`，不复制口径）；本件只增加执行后端。
+- **不改语料**：枚举、编译/链接命令行、RUN_OPTIONS、期望值全部来自 `tdd/ee-user/run_llvm_ts_user.py`（本件 import 其 `discover` / `prepare_cases`，不复制口径）；本件只增加执行后端。
 
 ## 数据来源
 

@@ -31,7 +31,7 @@ tree's sibling ``ldso-image/``; the record is ``manifest.json``):
 The static ``/init`` launcher is compiled against ``lib/libc.a`` from the same
 musl tree (the static line is unchanged, see ``build_musl.py``), so no busybox
 or shell is needed: the core image is ``/init`` + ``/lib/*``; the probes image
-adds ``/tests/*`` (one dynamic program per capability) and a real DSO.
+adds ``/tdd/*`` (one dynamic program per capability) and a real DSO.
 
 Kernel image: the shared out-of-tree build tree is re-configured with every
 ``CONFIG_DADAO_*`` probe pinned off (``config_pins.CONFIG_PINS``, the same
@@ -195,8 +195,8 @@ LAUNCHER_C = r"""
 #include <unistd.h>
 
 static const char *probes[] = {
-    "/tests/probe_pthread",
-    "/tests/probe_dlopen",
+    "/tdd/probe_pthread",
+    "/tdd/probe_dlopen",
     0
 };
 
@@ -711,10 +711,10 @@ def probes_entries(launcher: bytes, programs: dict[str, bytes], so: bytes,
         newc.Entry(f"lib/{LDSO_NAME}", newc.MODE_SYMLINK, "symlink",
                    SONAME.encode()),
         newc.Entry("lib/libdlprobe.so", newc.MODE_FILE, "file", dso),
-        newc.Entry("tests", newc.MODE_DIR, "dir", b""),
+        newc.Entry("tdd", newc.MODE_DIR, "dir", b""),
     ]
     for name, payload in programs.items():
-        items.append(newc.Entry(f"tests/{name}", newc.MODE_FILE, "file", payload))
+        items.append(newc.Entry(f"tdd/{name}", newc.MODE_FILE, "file", payload))
     for name, (major, minor) in DEVICES.items():
         items.append(newc.Entry(name, newc.MODE_CHARDEV, "chardev", b"",
                                 major, minor))
@@ -776,10 +776,10 @@ def build_image(case: str, inject: str | None) -> dict:
             f"lib/{SONAME}": (newc.MODE_FILE, so_bytes),
             f"lib/{LDSO_NAME}": (newc.MODE_SYMLINK, SONAME.encode()),
             "lib/libdlprobe.so": (newc.MODE_FILE, dso.read_bytes()),
-            "tests": (newc.MODE_DIR, None),
+            "tdd": (newc.MODE_DIR, None),
         }
         for name, payload in programs.items():
-            expected[f"tests/{name}"] = (newc.MODE_FILE, payload)
+            expected[f"tdd/{name}"] = (newc.MODE_FILE, payload)
         for name, _rdev in DEVICES.items():
             expected[name] = (newc.MODE_CHARDEV, None)
         markers = ("LDSO-PROBES-DONE",)

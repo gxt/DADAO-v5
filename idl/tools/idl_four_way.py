@@ -3,18 +3,18 @@
 
 判据（验收 1；用户 2026-11-22 定口径）：
 
-  1. 同一份 ELF 交给三方既有平台（`tests/ee-tiny/run_inst_tiny.py` 的构建/启动
+  1. 同一份 ELF 交给三方既有平台（`tdd/ee-tiny/run_inst_tiny.py` 的构建/启动
      路径，不另建第二套）与 IDL 执行器（`idl/tools/idl_exec.py`）；
-  2. 取每方的**签名槽流 + 退出码**：三方流由 `tests/shared/signature.py` 的
+  2. 取每方的**签名槽流 + 退出码**：三方流由 `tdd/shared/signature.py` 的
      `capture` 落到 `<work>/<id>/<id>.<platform>.out`，IDL 流由 `idl_exec.py`
      `--image-out` 落盘；
   3. 四方逐槽**全等**（`signature.parse(..., sentinel=False)`，inst 口径）、
      退出码全等；
-  4. 每方槽值再与独立 oracle `tests/data/inst-signature/expected.tsv`（由 `.S`
+  4. 每方槽值再与独立 oracle `tdd/data/inst-signature/expected.tsv`（由 `.S`
      内联常量派生）比对（`kind=value/table` 逐槽；`relation` 无数值；
      `unwritten` ⇒ 红）——四方一致但全错时仍红，**不从实测反填期望**。
 
-逐槽例外（`tests/arch/expected-divergences.yaml` 中含 `slots` 的
+逐槽例外（`tdd/arch/expected-divergences.yaml` 中含 `slots` 的
 条目，若 `case` 与本用例镜像匹配且 `scope` 含某平台，则该平台在 `slot`（0 基）上
 改按**声明值**判、不参与四方逐槽全等；其它平台/槽位判据不变。例外未生效（该槽
 实际无差异，或声明值 ≠ 实测）⇒ 判红，提示删除/更新条目，防静默逃逸）。
@@ -24,7 +24,7 @@
   * `[[case]]`（主清单）= `image` + `category`；
   * `[[pending]]` = 阶段一收口后**必须为空**（段缺失或空数组）；非空 ⇒ rc=2
     （能力缺口另立任务，不得用 pending 静默降覆盖）
-  * 门控断言 **主清单集合 == 现场派生集合（`tests/inst/*/*.S`）− pending
+  * 门控断言 **主清单集合 == 现场派生集合（`tdd/inst/*/*.S`）− pending
     集合**，且 pending 必须为空；集合按现场 glob 派生，不写死计数。
 
 平台集：
@@ -56,18 +56,18 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 _R = _HERE.parents[2]
 sys.path.insert(0, str(_R / "tools" / "infra"))
-sys.path.insert(0, str(_R / "tests" / "shared"))
+sys.path.insert(0, str(_R / "tdd" / "shared"))
 
 import paths  # noqa: E402
 import signature  # noqa: E402
 import writer_guard  # noqa: E402
 
-RUN_INST = _R / "tests" / "ee-tiny" / "run_inst_tiny.py"
+RUN_INST = _R / "tdd" / "ee-tiny" / "run_inst_tiny.py"
 IDL_EXEC = _R / "idl" / "tools" / "idl_exec.py"
-EXPECTED = _R / "tests" / "data" / "inst-signature" / "expected.tsv"
+EXPECTED = _R / "tdd" / "data" / "inst-signature" / "expected.tsv"
 MANIFEST = _R / "idl" / "data" / "idl_exec_cases.toml"
-DIVERGENCES = _R / "tests" / "arch" / "expected-divergences.yaml"
-BOOKS = _R / "tests" / "inst"
+DIVERGENCES = _R / "tdd" / "arch" / "expected-divergences.yaml"
+BOOKS = _R / "tdd" / "inst"
 PLATFORMS = ("qemu", "gem5", "chipyard")
 VALUE_KINDS = ("value", "table")
 
@@ -80,7 +80,7 @@ class ManifestError(Exception):
 # 清单：主集合 == 现场派生 − pending
 # ---------------------------------------------------------------------------
 def derived_images(books=BOOKS) -> dict:
-    """`tests/inst/*/*.S` 全集；返回 `{stem: 相对路径}`（现场派生）。"""
+    """`tdd/inst/*/*.S` 全集；返回 `{stem: 相对路径}`（现场派生）。"""
     out = {}
     for path in sorted(Path(books).glob("*/*.S")):
         rel = path.relative_to(_R).as_posix()
@@ -197,7 +197,7 @@ def load_divergences(path=DIVERGENCES):
     if not path.is_file():
         raise ManifestError("缺件 %s（expected-divergences.yaml）" % path)
     try:
-        import yaml  # 与 tests/arch 同一份依赖
+        import yaml  # 与 tdd/arch 同一份依赖
     except ImportError:
         raise ManifestError("读 %s 需要 PyYAML" % path)
     try:

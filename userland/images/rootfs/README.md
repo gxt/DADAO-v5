@@ -119,9 +119,9 @@ exec，避开该内核缺陷。这是**内核侧待修缺陷**，不是 rootfs �
   `unserved PTW detail=0x1 (MISSIGP)`；对 2 MiB `/bin/busybox` 做 `sha256sum` 必现，
   QEMU 无此问题。故 gem5 证据只用一次 `mount` + shell 内建（挂载/只读/可写/扇区）；
   镜像内容 sha256 由 QEMU 与宿主 manifest 覆盖。
-- **BootROM（`tests/` 侧）**：`tests/ee-vast/hmon_k0_vast.S` 重写时丢了
+- **BootROM（`tdd/` 侧）**：`tdd/ee-vast/hmon_k0_vast.S` 重写时丢了
   `OPEN_SUPV_REGS cfx_blk`，内核首次访问
-  cfx_blk 即 `CFXPERM`；证据在运行期注入该行（`boot.py --hmon-src`，不改 `tests/`），
+  cfx_blk 即 `CFXPERM`；证据在运行期注入该行（`boot.py --hmon-src`，不改 `tdd/`），
   需另立任务补回。
 
 ## overlay 选择

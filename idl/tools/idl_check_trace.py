@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """idl_check_trace.py — 逐指令 trace 与 QEMU 的按 PC 对齐比对。
 
-对每个用例（`idl/data/idl_exec_cases.toml` 的 `tests/inst` 载体）：
+对每个用例（`idl/data/idl_exec_cases.toml` 的 `tdd/inst` 载体）：
 
   1. `idl/tools/idl_qemu_trace.py` 跑 QEMU（`one-insn-per-tb` + `-d cpu`），取入口态、
      折叠连续重复记录、按「记录间差分」派生 QEMU 侧 trace；
@@ -29,7 +29,7 @@
     python3 idl/tools/idl_check_trace.py ... --sample-check idl/docs/trace-sample.jsonl
     python3 idl/tools/idl_check_trace.py --self-test   # 清单键自检
 
-`--cases` 清单的 `[[case]]` 以 `image`（`tests/inst/**/*.S`，相对仓库根；用例名取
+`--cases` 清单的 `[[case]]` 以 `image`（`tdd/inst/**/*.S`，相对仓库根；用例名取
 `Path(image).stem`）为主键，并接受旧格式的 `id` 作诊断别名（两者都缺 ⇒ 报错）。
 
 退出码：0 = 全部一致；1 = 有差异；2 = 环境/输入问题。
@@ -256,7 +256,7 @@ def self_test():
         eq("missing_key_no_keyerror", "KeyError" not in text, True)
         # 3) `image` 指向不存在的文件 ⇒ rc=2 且指名（不得是 KeyError/回退）
         ghost = tmp / "ghost.toml"
-        ghost.write_text('[[case]]\nimage = "tests/inst/00-ghost/none.S"\n'
+        ghost.write_text('[[case]]\nimage = "tdd/inst/00-ghost/none.S"\n'
                          'category = "alu"\n', encoding="utf-8")
         cases, rc, text = probe(ghost)
         eq("missing_file_rc", rc, 2)

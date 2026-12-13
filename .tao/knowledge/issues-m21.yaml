@@ -73,7 +73,7 @@
   milestone: M21
   status: open
   title: >-
-    【P2】`tests/ee-user/run_libc_test_user.py` 的 `FAULT_NAMES` 覆盖 128–255 全域，
+    【P2】`tdd/ee-user/run_libc_test_user.py` 的 `FAULT_NAMES` 覆盖 128–255 全域，
     `elif rc > 128` 为死分支，所有 guest signal 死亡被标 `CFX<..>`。跟进：`m21-testcases-003`。
 
 - id: ISS-m21-009
@@ -91,8 +91,8 @@
   milestone: M21
   status: open
   title: >-
-    【P2】其它 3 个 driver 仍是 `range(0x80,0xC0)` 全域 `FAULT_NAMES`：`tests/ee-tiny/run_embench_tiny.py`、
-    `tests/ee-user/run_embench_user.py`、`tests/ee-user/run_llvm_ts_user.py`，guest signal 可能被误标 `CFX<..>`
+    【P2】其它 3 个 driver 仍是 `range(0x80,0xC0)` 全域 `FAULT_NAMES`：`tdd/ee-tiny/run_embench_tiny.py`、
+    `tdd/ee-user/run_embench_user.py`、`tdd/ee-user/run_llvm_ts_user.py`，guest signal 可能被误标 `CFX<..>`
     （与 `m21-testcases-003` 修的 `run_libc_test_user.py` 同模式）。跟进：`m21-testcases-004`。
 
 - id: ISS-m21-011
@@ -112,10 +112,10 @@
   milestone: M21
   status: open
   title: >-
-    【P2】剩余 4 站同模式 `FAULT_NAMES`/`FAULT_CODES` 全域或误标：`tests/ee-tiny/run_picolibc_tests_tiny.py`
+    【P2】剩余 4 站同模式 `FAULT_NAMES`/`FAULT_CODES` 全域或误标：`tdd/ee-tiny/run_picolibc_tests_tiny.py`
     （`FAULT_CODES` 全域，733 行按 `machine fault CFX<..>` 判 blocked，注释把 0x86 当 CFX6）、
-    `tools/testcases/arch/run_m5_e2e.py`、`tools/testcases/unit/run_codegen_e2e.py`、
-    `tools/testcases/unit/run_elf_e2e.py`（全域 `range(0x80,0xC0)`）。跟进：`m21-testcases-005`。
+    `tdd/tools/arch/run_m5_e2e.py`、`tdd/tools/unit/run_codegen_e2e.py`、
+    `tdd/tools/unit/run_elf_e2e.py`（全域 `range(0x80,0xC0)`）。跟进：`m21-testcases-005`。
 
 - id: ISS-m21-013
   scope:
@@ -125,7 +125,7 @@
   closed_in: M21
   resolved_by: m21-testcases-006（2026-12-09：ISS255 容纳 gem5 guest SIGBUS 7；flockfile-list known-fail，337 known-fail 5=5）
   title: >-
-    【P2】`tests/ee-user` 的 ISS255 known-fail 判据只认 qemu host SIGBUS / gem5 non-guest end；
+    【P2】`tdd/ee-user` 的 ISS255 known-fail 判据只认 qemu host SIGBUS / gem5 non-guest end；
     `m21-gem5-013` 修复后 `flockfile-list` 变 guest SIGBUS 7（rc=135）会成 fail，需 tests 侧扩展判据。
     跟进：`m21-testcases-006`。
 
@@ -164,7 +164,7 @@
   closed_in: M21
   resolved_by: m21-testcases-007（2026-12-09：fault_name 收缩到实有 cfxHA；探针 15/15）
   title: >-
-    【P2】`tests/shared/signature.py:78 fault_name` 仍对 0x80–0xBF 全域造 `CFX<..>`，活调用方
+    【P2】`tdd/shared/signature.py:78 fault_name` 仍对 0x80–0xBF 全域造 `CFX<..>`，活调用方
     `run_ansibench_tiny.py:492`、`run_picolibc_clock_probe.py:246`。另记 005 观察：三 e2e 的
     `guest_signal_death` 证据源在 qemu 下恒无，靠 `128<rc<=192` 兜底，将来接 gem5 需改 sim log。
     跟进：`m21-testcases-007`。

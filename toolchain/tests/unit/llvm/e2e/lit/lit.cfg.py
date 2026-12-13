@@ -87,7 +87,7 @@ config.substitutions.append(("%qemu", os.path.abspath(qemu_bin)))
 # (llvm-mc -> ld.lld -T tests_freestanding_tiny.lds -> qemu -kernel <elf>).  It sits in the same
 # host toolchain bin as llvm-mc.
 config.substitutions.append(("%ld", os.path.abspath(os.path.join(tools_dir, "ld.lld"))
-                             + " -L " + os.path.join(root, "tests", "ee-tiny")))
+                             + " -L " + os.path.join(root, "tdd", "ee-tiny")))
 
 # Locate the fixed 64 KiB Kaiwu-Tiny BootROM firmware produced by
 # `make build-bootrom`: the contract ELF tests boot through the
@@ -101,10 +101,10 @@ config.substitutions.append(("%bootrom", bootrom))
 # pipeline.  The Tiny script is the contract layout (crt + program in SRAM,
 # e_entry = 0xffff_ff00_2000, sdd/spec/Kaiwu); `tests_freestanding_tiny.lds`
 # is that single layout for the Tiny profile.
-# 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
-# `tests/ee-tiny/`；公共段已内联进 lds，`%ld` 只需带 ee-tiny 的 `-L`。
-config.substitutions.append(("%crt0", os.path.join(root, "tests", "ee-user", "crt0_user.s")))
-config.substitutions.append(("%linker_script", os.path.join(root, "tests", "ee-tiny", "tests_freestanding_tiny.lds")))
+# 资产归属：crt0 在 `tdd/ee-user/`，Tiny lds 在
+# `tdd/ee-tiny/`；公共段已内联进 lds，`%ld` 只需带 ee-tiny 的 `-L`。
+config.substitutions.append(("%crt0", os.path.join(root, "tdd", "ee-user", "crt0_user.s")))
+config.substitutions.append(("%linker_script", os.path.join(root, "tdd", "ee-tiny", "tests_freestanding_tiny.lds")))
 
 # Locate e2e source directory: <repo>/toolchain/tests/unit/llvm/e2e/ (this config lives
 # in its lit/ subdirectory, so the source dir is its parent).

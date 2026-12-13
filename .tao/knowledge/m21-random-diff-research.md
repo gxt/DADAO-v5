@@ -32,7 +32,7 @@
 
 ### 2.2 现有差分是「签名槽」，不是逐指令
 
-`idl/docs/four-way.md §1`：四方差分（IDL/QEMU/gem5/chipyard）判据 = 同一 ELF 的**签名槽流逐槽全等** + 退出码全等 + 与 `tests/data/inst-signature/expected.tsv` 对账；**逐指令 trace 不参与判据**（红后归因用 `idl/tools/idl_check_trace.py`）。
+`idl/docs/four-way.md §1`：四方差分（IDL/QEMU/gem5/chipyard）判据 = 同一 ELF 的**签名槽流逐槽全等** + 退出码全等 + 与 `tdd/data/inst-signature/expected.tsv` 对账；**逐指令 trace 不参与判据**（红后归因用 `idl/tools/idl_check_trace.py`）。
 
 含义：**现有载体是「定向例 + 收尾签名」**——只在程序末尾看结果，中间哪条指令写错被掩盖；随机流差分要补的正是「逐指令定位」这一层。
 
@@ -288,7 +288,7 @@ excp_rasuf | construct | runtime
 
 ### 6.3 语言：Python（附换 Rust 的判据）
 
-选 Python 的理由：生成器不是热循环（每例 10³–10⁴ 条，反编码是纯整数运算）；瓶颈在外部模型进程（RTL 2.4k cycles/s、gem5 1.5M inst/s）；`sdd/data/*.yaml` 解析、trace 读写/差分（`idl/tools/idl_trace_common.py`、`idl_check_trace.py`）、ELF 装载（`inst_sweep.assemble`）、批跑与 triage（`tools/testcases` 的既有驱动形态）全在 Python。
+选 Python 的理由：生成器不是热循环（每例 10³–10⁴ 条，反编码是纯整数运算）；瓶颈在外部模型进程（RTL 2.4k cycles/s、gem5 1.5M inst/s）；`sdd/data/*.yaml` 解析、trace 读写/差分（`idl/tools/idl_trace_common.py`、`idl_check_trace.py`）、ELF 装载（`inst_sweep.assemble`）、批跑与 triage（`tdd/tools` 的既有驱动形态）全在 Python。
 
 **换 Rust 的量化边界**（满足任一即重新评估，不满足不引入第二语言）：
 
@@ -303,7 +303,7 @@ excp_rasuf | construct | runtime
 - **语义 golden = IDL 执行器**（`idl/tools/idl_exec.py` + `idl_exec_trace.py`）：由 `idl/*.idl` 派生，有 `idl/data/exec_anchor.toml` 的「依据锁」（正文 sha256 ↔ 实现函数），符合 Spec-first + Independent oracle；**期望值不从任何 DUT 反推**。
 - **DUT**：QEMU（快、可作 L1/L2 主门控）、gem5（结构/时序，`m21-gem5-003` 补 trace producer）、wuming RTL（`golden = wuming RTL` 是**M21 对 Minor/wuqing 的参考实现**，不是 ISA 真值；它自己也要先与 IDL 对齐）。
 - **比对组合（按层）**：L1/L2 = `IDL ↔ QEMU`；L3 = `IDL ↔ QEMU`、`IDL ↔ gem5`；L3-RTL = `IDL ↔ RTL` + `gem5 ↔ RTL`（仅作归因，不作真值）。
-- **禁同源自比**：`id/mn` 两侧都由同一张 `opcodes.yaml` 译码（`trace-format.md §2.1` 已声明该字段证据力让位）⇒ 同一 `id` 相等**不能**当编码表正确性的证据；编码表正确性仍由 `tests/data/inst-signature/expected.tsv` 的签名槽承担。
+- **禁同源自比**：`id/mn` 两侧都由同一张 `opcodes.yaml` 译码（`trace-format.md §2.1` 已声明该字段证据力让位）⇒ 同一 `id` 相等**不能**当编码表正确性的证据；编码表正确性仍由 `tdd/data/inst-signature/expected.tsv` 的签名槽承担。
 - **E1–E4 等价类**（`trace-format.md §3`）在随机流上同样适用，但 `rd8_skip`（semihosting）在随机流里应尽量不出现（主体不调 semihosting，只有 epilogue 调）⇒ 随机流的 `rd8_skip` 覆盖率应显著低于 60%，可作为「随机流确实没被 semihosting 污染」的旁证。
 
 ## 7. 后续任务拆分（逐件预估 + 依赖 + 可并行）

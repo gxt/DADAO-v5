@@ -4,7 +4,7 @@
 观测对象：Kaiwu-Tiny Verilator harness 上运行的两组镜像
   1. `gen_div_probe.py` 生成的 16 个类（4 宽度 × {u,s} × {div,rem}），每类 48 个
      向量，结果经签名流输出；
-  2. `tests/inst/{04,08,09,10}-*/{div,rem}.*_orrr_rd.S` 的 16 个既有镜像（含
+  2. `tdd/inst/{04,08,09,10}-*/{div,rem}.*_orrr_rd.S` 的 16 个既有镜像（含
      编码/语义/边界/重叠用例）。
 
 判据：
@@ -44,7 +44,7 @@ LDS = HERE / "div.lds"
 ORACLE = HERE / "div_oracle.json"
 INST_DIRS = ("04-arith-logic-octa", "08-arith-logic-tetra",
              "09-arith-logic-wyde", "10-arith-logic-byte")
-INST_LDS = ROOT / "tests/ee-tiny/tests_inst_tiny.lds"
+INST_LDS = ROOT / "tdd/ee-tiny/tests_inst_tiny.lds"
 SYS_EXIT_RE = re.compile(r"SYS_EXIT\(0x[0-9a-fA-F]+\) reason=0x[0-9a-fA-F]+ "
                          r"code=0x([0-9a-fA-F]+) cycle=(\d+) -> host exit "
                          r"status (-?\d+)")
@@ -114,7 +114,7 @@ def probe_bytes(sim, llvm, work, classes) -> dict:
 def inst_elvs() -> list[tuple[str, pathlib.Path]]:
     found = []
     for d in INST_DIRS:
-        for p in sorted((ROOT / "tests/inst" / d).glob("*.S")):
+        for p in sorted((ROOT / "tdd/inst" / d).glob("*.S")):
             if "div." in p.name or "rem." in p.name:
                 found.append((p.stem, p))
     return found

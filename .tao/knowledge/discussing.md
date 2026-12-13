@@ -39,7 +39,7 @@
 - **Minor FS 完整度测试结果（`m21-gem5-009`，Accepted）**：275 镜像全量 78 pass（有效签名 77 + 1 个 0 检查点 `undi_reserved`）/ 197 fail——196 个 `fail_sig0`（semihosting store 可见性）+ 1 个 `atomic_rmw` rc=4。立两条 open issue + 任务（优先级 **P1 > P2**）：**`ISS-m21-001`** P1「Minor FS semihosting store 可见性（`SYS_EXIT` code 掩 0 风险）」→ **`m21-gem5-010`**；**`ISS-m21-002`** P2「`atomic_rmw` 点号 4 失败」→ **`m21-gem5-011`**（先验是否与 010 同源）。
 - **Minor SE 完整度测试结果（`m21-gem5-008`，Accepted）**：SE 侧发现 7 条 issue——`ISS-m21-003` P1 `statvfs` 失败 → `m21-gem5-012`；`ISS-m21-004` P1 未对齐访问 `faults.hh:81` panic → `m21-gem5-013`；`ISS-m21-005` P2 `ppoll`/`linkat` 缺口（挂 SE syscall 汇总）；`ISS-m21-006` P2 `vfork` 256 MiB OOM；`ISS-m21-007` P3 `api/main` 编译失败（工具链/libc）；`ISS-m21-008` P2 libc driver `FAULT_NAMES`/`rc>128` 死分支 → `m21-testcases-003`；`ISS-m21-009` P3 `string_memcpy` 性能（并入 Minor 吞吐评估）。优先级 **P1 > P2 > P3**。
 - **`m21-gem5-013`（SE MALIGN 投递，Accepted）**：`ISS-m21-004` **已关闭**（closed_in M21，resolved_by m21-gem5-013）。013 遗留三条落 issue：`ISS-m21-013` P2 ISS255 known-fail 判据需容纳 guest SIGBUS 7 → **`m21-testcases-006`**（**已关闭**：006 容纳 gem5 guest SIGBUS 7，flockfile-list known-fail、337 known-fail 5=5）；`ISS-m21-014` P3 QEMU/gem5 三例执行路径差异（仅记录，无任务）；`ISS-m21-015` P3 IALIGN 未覆盖（无任务）。
-- **driver `FAULT_NAMES` 全域收缩（`m21-testcases-003` 发现）**：003 修了 `run_libc_test_user.py`；reviewer 确认全仓还有 3 处同模式（`run_embench_tiny.py` / `run_embench_user.py` / `run_llvm_ts_user.py`）⇒ 登记 `ISS-m21-010`（P2）→ **`m21-testcases-004`**（3 driver 同口径收缩）。004 后仍有剩余 4 站（`run_picolibc_tests_tiny.py` 的 `FAULT_CODES` 全域/误标 + 3 个 `tools/testcases/*_e2e.py` 全域 `range(0x80,0xC0)`）⇒ 登记 `ISS-m21-012`（P2）→ **`m21-testcases-005`**。005 后仍有 `tests/shared/signature.py:78 fault_name` 全域（活调用方 `run_ansibench_tiny.py`/`run_picolibc_clock_probe.py`）⇒ 登记 `ISS-m21-017`（P2）→ **`m21-testcases-007`**（**已关闭**：fault_name 收缩到实有 cfxHA、探针 15/15）。另补 `ISS-m21-018`（P3：gem5 SE signal 行在 gem5.log 而非 console、0x8F 按无证据 CFX15，无任务）、`ISS-m21-019`（P3：共享 guest_signal_death/classify_exit 未合并 DRY，无任务）。
+- **driver `FAULT_NAMES` 全域收缩（`m21-testcases-003` 发现）**：003 修了 `run_libc_test_user.py`；reviewer 确认全仓还有 3 处同模式（`run_embench_tiny.py` / `run_embench_user.py` / `run_llvm_ts_user.py`）⇒ 登记 `ISS-m21-010`（P2）→ **`m21-testcases-004`**（3 driver 同口径收缩）。004 后仍有剩余 4 站（`run_picolibc_tests_tiny.py` 的 `FAULT_CODES` 全域/误标 + 3 个 `tdd/tools/*_e2e.py` 全域 `range(0x80,0xC0)`）⇒ 登记 `ISS-m21-012`（P2）→ **`m21-testcases-005`**。005 后仍有 `tdd/shared/signature.py:78 fault_name` 全域（活调用方 `run_ansibench_tiny.py`/`run_picolibc_clock_probe.py`）⇒ 登记 `ISS-m21-017`（P2）→ **`m21-testcases-007`**（**已关闭**：fault_name 收缩到实有 cfxHA、探针 15/15）。另补 `ISS-m21-018`（P3：gem5 SE signal 行在 gem5.log 而非 console、0x8F 按无证据 CFX15，无任务）、`ISS-m21-019`（P3：共享 guest_signal_death/classify_exit 未合并 DRY，无任务）。
 - **FS semihosting 写方向可见性（`m21-gem5-012` 实证）**：010 只对 FS semihosting **读**做 pending-store overlay；**写**方向（semihosting 写 guest 缓冲被 pending store 覆盖）同类风险未覆盖，012 的 `statvfs` 已在 SE 侧实证 ⇒ 登记 `ISS-m21-011`（P1/P2）→ **`m21-gem5-014`**（FS semihosting 写方向可见性，可与 013 串行）。014 已 Accepted；小 follow-up 登记 `ISS-m21-016`（P3，无任务）：两套 pending-store 辅助三队列遍历重复、SE 写方向不可达未门控、field trace 激活时 retry 丢记录。
 
 ## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
@@ -54,9 +54,9 @@
 
 **待议（立任务前定）**：
 
-- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tests/arch` / 板级）怎么记、落哪个文件；已知漂移：`tests/arch/time` 仍写 cfxha 34 而 sdd/spec/RTL 是 62。
+- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tdd/arch` / 板级）怎么记、落哪个文件；已知漂移：`tdd/arch/time` 仍写 cfxha 34 而 sdd/spec/RTL 是 62。
 - **每 cfx「完善」判据**：寄存器面/异常/中断/权限/复位，spec-first；`cfx_uart` 的寄存器表（见下）与 `cfx_time` 编号先修。
-- **RTL 验证载体**：`tests/arch` 的 RTL driver 目前只覆盖 cfx4/5/15/32/34/63（cfx61 缺），需补齐清单与 fail-closed 例外。
+- **RTL 验证载体**：`tdd/arch` 的 RTL driver 目前只覆盖 cfx4/5/15/32/34/63（cfx61 缺），需补齐清单与 fail-closed 例外。
 - **FPGA 验证载体**：Vast FPGA 配置带 TSI（M19 `WithUARTTSIClient` 先例）、板级 cfx runner（复用 M19）、U/S/H 载体落点（umon VA / smon / hmon）。
 - **DDR/MIG**：N36 A/B（见下）；DDR 阶段验收点 = `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR。
 - **BootROM 去 image index table（用户 2026-12-09）**：Tiny/Vast 都删除表；hmon/smon 不用固定偏移/大小，`objcopy` 生成 flat binary、8 字节对齐拼接，实际偏移/大小构建期写入代码（defsym/常量头）；`m22-spec-001`（sdd/spec/ADR）→ `m22-testcases-001`（生成链/固件/回归）串行。
@@ -90,7 +90,7 @@
 
 ## 代码/工具里的任务号是否清理（**待裁**；用户 2026-12-07 提出）
 
-**现象**：全仓约 5046 处任务号（`m19-/m20-/m21-<module>-NNN`）。分布：`.tao/tasks` 2776、`.tao/knowledge` 795（含台账/issue，属审计链）；`components/**/*.patch` **391**、`tools/**` **352**（105 文件）、`tests/**` **440**、`components/*/changelog.md` **155**、`docs` 49、`fpga` 22、`adr` 16。
+**现象**：全仓约 5046 处任务号（`m19-/m20-/m21-<module>-NNN`）。分布：`.tao/tasks` 2776、`.tao/knowledge` 795（含台账/issue，属审计链）；`components/**/*.patch` **391**、`tools/**` **352**（105 文件）、`tdd/**` **440**、`components/*/changelog.md` **155**、`docs` 49、`fpga` 22、`adr` 16。
 
 **由来**：上一轮 `m20-infra-022` 只清了数字章节引用（`§5.x`），规则里明确排除 `.patch` 源注释；任务号从未清理，且 M19 每个任务都按惯例在代码/脚本里加 `m19-chipyard-0NN: 为什么`。`2026-12-07` 的 M21 重编号把 23 个号在 86 个文件里全部改写，正是这种耦��的代价。
 
@@ -101,7 +101,7 @@
 - B：只加门控，存量不动。
 - C：连 changelog/tests 也清（不建议，切断审计链）。
 
-**注意**：`tests/**` 的多数是审计数据（如 `kernel/tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
+**注意**：`tdd/**` 的多数是审计数据（如 `kernel/tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
 
 ## M23（userland）
 
@@ -119,7 +119,7 @@
 
 - **gem5 `TimingSimpleCPU` 退役（本条目只登记，任务在 M24 立，未立册前不派单）**
   - **依据（用户 2026-12-12 裁定）**：gem5 只做功能对拍，QEMU ↔ gem5 atomic 互校、RTL ↔ gem5 atomic 对签名；周期只由 chipyard RTL 对周期模型；`DadaoTimingSimpleCPU` 在功能轴与时序轴均无独立职责（数据面 functional、EXEC 周期查表回放，表源为 RTL 实测）。见「M21」节「gem5 模型定位」条。
-  - **范围**：删 `sim/gem5` 的 `DadaoTimingSimpleCPU`（`configs/dadao/se.py`）、`se.py`/`fs.py` 的 `--cpu-type timing` 分支、`src/arch/dadao/inst.cc` 的 `functionalMem` 路径；`twoPhaseActive`（Minor 用）保留。测试/工具切 atomic：共 22 处引用、12 个文件（`Makefile`、`tests/arch/common/platform.py`、`tests/fuzz/legs/gem5.py`、`tests/ee-tiny/run_inst_tiny.py`、`tests/shared/signature.py`、`tools/testcases/{l2_run,l3_run,longrace_sched,longrace_matrix,measure_case_walls,s1_measure}.py`、`tools/testcases/parity/qemu_gem5_shim.py`）。L2/L3 的 timing 采样轴（`l3_run` 的 `gem5-fs-timing` 单元、`l2_run` 的 atomic/timing 各半轮换）收敛为 atomic-only；`longrace` 的 `09-user-gem5-timing-libc` 组改 atomic 或删。
+  - **范围**：删 `sim/gem5` 的 `DadaoTimingSimpleCPU`（`configs/dadao/se.py`）、`se.py`/`fs.py` 的 `--cpu-type timing` 分支、`src/arch/dadao/inst.cc` 的 `functionalMem` 路径；`twoPhaseActive`（Minor 用）保留。测试/工具切 atomic：共 22 处引用、12 个文件（`Makefile`、`tdd/arch/common/platform.py`、`tdd/fuzz/legs/gem5.py`、`tdd/ee-tiny/run_inst_tiny.py`、`tdd/shared/signature.py`、`tdd/tools/{l2_run,l3_run,longrace_sched,longrace_matrix,measure_case_walls,s1_measure}.py`、`tdd/tools/parity/qemu_gem5_shim.py`）。L2/L3 的 timing 采样轴（`l3_run` 的 `gem5-fs-timing` 单元、`l2_run` 的 atomic/timing 各半轮换）收敛为 atomic-only；`longrace` 的 `09-user-gem5-timing-libc` 组改 atomic 或删。
   - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004` 的 4096 重试窗口口径）与 gem5 侧 cache 填充覆盖，改由 RTL 用例承接，任务书须写明对应用例；`sdd/data/wuming-cycles.yaml` + `check-wuming-cycles` 保留（RTL 口径），gem5 不再消费。
   - **约束**：`sim/gem5` 与 M24 瘦身批的 gem5 注释/任务号清理同模块 ⇒ 单写者串行；代码/文档正文禁任务号（`check_task_number_refs.py` 口径）；受管目录同批改 `.manifests.toml`；运行期日志按 `<任务号>-<用途>.log` 命名。
   - **预估**：8–16 h（中改）；验收须给「切 atomic 前后同批用例功能签名一致」与至少一路可达 FAIL（如 timing 专用参数残留 ⇒ 用例/门控红），并说明哪些原 timing 用例改由 RTL 覆盖。
@@ -134,9 +134,9 @@
 ### 架构符合性测试套件（参考 `riscv-arch-test` / ACT）
 
 - **参考对象**：`riscv-arch-test`（ACT）——每条指令一组自检用例，结果写进固定**签名区**，与参考签名比对；用例用统一宏表达，天然适配「换一个核就重跑」。
-- **为什么单列**：IDL reference model + `tests/inst` 能测语义，但**缺一个「规范符合性」的对外可交付物**；ACT 的形态是现成模板。
+- **为什么单列**：IDL reference model + `tdd/inst` 能测语义，但**缺一个「规范符合性」的对外可交付物**；ACT 的形态是现成模板。
 - **不能照搬**：ACT 的用例是 RISC-V 指令与 RISC-V 陷阱/CSR 模型，与 DADAO（四组寄存器、16 位立即数分片、`rd0/rb0`、cg/cfx 模型）全不同 ⇒ **只借方法论与框架形态**，用例须从 `sdd/data/opcodes.yaml` + `sdd/spec/SimRISC-*` 重新派生。
-- **待定**：① 覆盖口径（全 263 id 还是按册分层）；② 签名格式与存放位置；③ 比对组合（IDL/QEMU/RTL 谁做 golden）；④ 与 `tests/inst/**` 的分工（避免两套向量重复维护）。
+- **待定**：① 覆盖口径（全 263 id 还是按册分层）；② 签名格式与存放位置；③ 比对组合（IDL/QEMU/RTL 谁做 golden）；④ 与 `tdd/inst/**` 的分工（避免两套向量重复维护）。
 
 ### 乱序处理器核（gem5-o3 / chipyard wuxing）
 

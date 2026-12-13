@@ -1,0 +1,113 @@
+@@ id：ext.uo_orrr_rd.S — ext.uo orrr
+@@ 语义：rdHB[hd:0] ← rdHC[hd:0]；rdHB[63:hd+1] ← 0（零扩展）；hd = rdHD[5:0]
+@@ 清单：清单字段见 tdd/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tdd/inst/inventory.md
+@@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
+
+	.include "tdd/inst/macros/inst_test.inc"
+	.include "tdd/inst/04-arith-logic-octa/04-arith-logic-octa.inc"
+
+	__TEST_BEGIN
+
+	@@ rd5 = ext.uo(rd6, 2) 的规范编码字直接执行（钉 mask/value）
+	@@ 规范编码字 0x40805187（opc<<24 | ha<<18 | rd5<<12 | rd6<<6 | rd7）
+	set.rd	rd5, 0xFFFFFFFFFFFFFFFF
+	set.rd	rd6, 0x0F0F0F0F0F0F0F0F
+	set.rd	rd7, 0x0000000000000002
+	.dd.t32	0x40805187
+	__CHECK_RD   1, rd5, 0x0000000000000007
+
+	@@ 最高寄存器作目的（rd63）+ 起始位 63 的编码字（字段边界；整字复制）
+	@@ 规范编码字 0x4083F042（opc<<24 | ha<<18 | rd63<<12 | rd1<<6 | rd2）
+	set.rd	rd63, 0xFFFFFFFFFFFFFFFF
+	set.rd	rd1, 0x0123456789ABCDEF
+	set.rd	rd2, 0x000000000000003F
+	.dd.t32	0x4083F042
+	__CHECK_RD   2, rd63, 0x0123456789ABCDEF
+
+	@@ 起始位 2（YAML semantic 例）：bit2 为 1、只留 bit[2:0] ⇒ 0x7
+	TEST_AR_ORRR         3, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0F0F0F0F0F0F0F0F, rd7, 0x0000000000000002, 0x0000000000000007
+
+	@@ 起始位 0 且 bit0 = 0 ⇒ 0（零扩展只看被保留的那一位）
+	TEST_AR_ORRR         4, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FE, rd7, 0x0000000000000000, 0x0000000000000000
+
+	@@ 起始位 0 且 bit0 = 1 ⇒ 1
+	TEST_AR_ORRR         5, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x0000000000000000, 0x0000000000000001
+
+	@@ 起始位 7：保留低字节 0xEF、高位清零
+	TEST_AR_ORRR         6, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0x0000000000000007, 0x00000000000000EF
+
+	@@ 起始位 63 = N ⇒ 整字复制（YAML boundary 例）
+	TEST_AR_ORRR         7, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0x000000000000003F, 0x0123456789ABCDEF
+
+	@@ rd0 作源 C（读出 0）：保留 0 位、扩展 0 ⇒ 0
+	TEST_AR_ORRR         8, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, rd7, 0x000000000000001F, 0x0000000000000000
+
+	@@ 起始位 32：保留低 33 位（bit32 是 c 的 bit0 of 0x01234567 ⇒ 1）
+	TEST_AR_ORRR         9, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0x0000000000000020, 0x0000000189ABCDEF
+
+	@@ 起始位 62：全 1 只丢 bit63 ⇒ 0x7FFF..F
+	TEST_AR_ORRR        10, ext.uo, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x000000000000003E, 0x7FFFFFFFFFFFFFFF
+
+	@@ 起始位 8 且 bit8 = 0 ⇒ 0（保留位段全 0）
+	TEST_AR_ORRR        11, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFF00000000, rd7, 0x0000000000000008, 0x0000000000000000
+
+	@@ 起始位 63 且符号位为 1：零扩展 ⇒ 整字不变（不补 1）
+	TEST_AR_ORRR        12, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x8000000000000000, rd7, 0x000000000000003F, 0x8000000000000000
+
+	@@ 起始位 31：保留低 32 位、高位清零（全 1 源 ⇒ 0xFFFFFFFF）
+	TEST_AR_ORRR        13, ext.uo, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x000000000000001F, 0x00000000FFFFFFFF
+
+	@@ 目的=源C（原地）
+	TEST_AR_ORRR        14, ext.uo, rd9, 0x0123456789ABCDEF, rd9, 0x0123456789ABCDEF, rd10, 0x0000000000000004, 0x000000000000000F
+
+	@@ 目的=源D（原地）：目的旧值 8 就是起始位
+	TEST_AR_ORRR        15, ext.uo, rd9, 0x0000000000000008, rd10, 0x000000000000FFFF, rd9, 0x0000000000000008, 0x00000000000001FF
+
+	@@ 两源同名：0x7 在起始位 7 ⇒ 低 8 位原样
+	TEST_AR_ORRR        16, ext.uo, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000007, rd11, 0x0000000000000007, 0x0000000000000007
+
+	@@ ---- 起始位越界（`rdHD > 63`）：`hd = rdHD[5:0]`、越界位忽略、**不抛 ILLI** ----
+	@@ 依据 `sdd/spec/SimRISC-04`：「`orrr` 形式的 `hd` 取 `rdHD` 的低 6 位（`hd = rdHD[5:0]`），
+	@@ `rdHD` 的更高位被忽略、不触发异常」（定稿）。
+	@@ 用户裁定（2026-11-13，）：「`ext.*` 的 orrr 形式，`rdHD` 取低 6 位作起始位 `hd`
+	@@   后继续执行，不抛 ILLI」⇒ 以下 6 例期望按手算给（抄任一平台输出当期望 = 禁止）。
+
+	@@ 点 17 = 跨用例不变量基线（rdHD=0）：hd=0 ⇒ 只留 bit0
+	@@   手算：src=0x0123456789ABCDEF，bit0 = (0xEF & 1) = 1 ⇒ [0:0]=1、[63:1]=0 ⇒ 0x1
+	TEST_AR_ORRR        17, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0x0000000000000000, 0x0000000000000001
+
+	@@ rdHD=64（0x40）：64 & 0x3F = 0 ⇒ 与点 17 同值（bit6 越界、忽略）
+	@@   手算：hd=0；src 同上 bit0=1 ⇒ 0x1（与点 17 逐字节相同 = 不变量 A）
+	TEST_AR_ORRR        18, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd7, 0x0000000000000040, 0x0000000000000001
+
+	@@ rdHD=64 且 bit0 = 0：hd=0 ⇒ 结果 0；与点 4（rdHD=0、同源值 0x…FE）配对 = 不变量 B
+	@@   手算：src=0x00000000000000FE，bit0 = 0 ⇒ [0:0]=0、[63:1]=0 ⇒ 0x0
+	TEST_AR_ORRR        19, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x00000000000000FE, rd7, 0x0000000000000040, 0x0000000000000000
+
+	@@ rdHD=67（0x43）：67 & 0x3F = 3 ⇒ 只留 [3:0]
+	@@   手算：src=0x0123456789ABCDE9，低 4 位 = 0x9 ⇒ [3:0]=0x9、[63:4]=0 ⇒ 0x9
+	TEST_AR_ORRR        20, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDE9, rd7, 0x0000000000000043, 0x0000000000000009
+
+	@@ rdHD=63：hd=63 = N ⇒ 整字复制（合法边界，非越界）
+	@@   手算：保留 [63:0] 全字、无扩展位 ⇒ 0x0123456789ABCDE9
+	TEST_AR_ORRR        21, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDE9, rd7, 0x000000000000003F, 0x0123456789ABCDE9
+
+	@@ rdHD=0xFFFF_FFFF_FFFF_FFFF：全 1 & 0x3F = 63 ⇒ 整字复制（高 58 位全部忽略）
+	@@   手算：hd=63；src=0xFEDCBA9876543210 ⇒ 原样 0xFEDCBA9876543210
+	TEST_AR_ORRR        22, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFEDCBA9876543210, rd7, 0xFFFFFFFFFFFFFFFF, 0xFEDCBA9876543210
+
+	@@ rd0 作源 D（rdHD）读出 0 ⇒ hd=0：只留 bit0、高位零扩展（bit0=1 ⇒ 1）
+	@@   手算：src=0x0123456789ABCDEF，[0:0]=1、[63:1]=0 ⇒ 0x0000000000000001
+	TEST_AR_ORRR        23, ext.uo, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0x0123456789ABCDEF, rd0, 0x0000000000000000, 0x0000000000000001
+
+	__TEST_END
+
+	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
+
+	@@ dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3     24, ext.uo, ILLI, rd0, rd6, rd7
+
+	@@ 起始位越界（`rdHD > 63`）**不构成故障**：上述链例 17–22 已按 `hd = rdHD[5:0]` 收录，
+	@@ 故本文件无「越界 ⇒ ILLI」故障例（语义由定稿）。
+
+	__TEST_SECTIONS

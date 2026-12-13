@@ -1,7 +1,7 @@
 /* large_const_cmp_e2e.c — large-constant compare end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
- * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).
+ * exit code (tdd/shared/crt0/minimal_crt0.s, contract-semihosting.md).
  *
  * Compares a runtime value against constants at and beyond the cmp* 12-bit
  * immediate boundary (simm12 max = +2047 / immu12 max = 4095) so the backend

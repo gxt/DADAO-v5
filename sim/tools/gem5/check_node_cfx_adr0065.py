@@ -48,7 +48,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
-for _sub in (("tools", "testcases", "arch"), ("tools", "testcases", "lib"),
+for _sub in (("tdd", "tools", "arch"), ("tdd", "tools", "lib"),
              ("tools", "infra")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
@@ -58,7 +58,7 @@ import node_probe_prelude as P  # noqa: E402
 
 GEM5_DEFAULT = _REPO / ".work/source/gem5/build/DADAO/gem5.opt"
 GEM5_CONFIG_DEFAULT = _REPO / ".work/source/gem5/configs/dadao/fs.py"
-SHIM = _REPO / "tools/testcases/parity/qemu_gem5_shim.py"
+SHIM = _REPO / "tdd/tools/parity/qemu_gem5_shim.py"
 WORK_DEFAULT = _REPO / ".dadao/tests/arch/probes/node_cfx_adr0065"
 
 HMON = 3

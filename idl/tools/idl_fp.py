@@ -21,9 +21,9 @@
 # **角色 = FP 数值实现 + 生成/交叉核对工具**（用户 2026-11-22 裁定）：
 #  起 `idl_exec.py` 的 50 条 FP op 以本文件为**数值来源**（值 + `rf0[4:0]`
 # 标志），执行器只做合法性/写宽/FCSR 归并的薄封装；**判据仍是四方签名槽 + 退出码**
-# （`tests/inst/07-floating-point/*.S` 的内联期望 + 四平台跑批），本文件不自判。
+# （`tdd/inst/07-floating-point/*.S` 的内联期望 + 四平台跑批），本文件不自判。
 # 本文件同时保留生成/交叉核对用途（`selfcheck` / `vectors` 与 `fp_unit` 单元台的
-# hardfloat 对照）；原 `tests/inst/fp/*.yaml` 期望值已随 YAML 全退役删除
+# hardfloat 对照）；原 `tdd/inst/fp/*.yaml` 期望值已随 YAML 全退役删除
 # （用户 2026-11-14 裁定）。
 #
 # Usage:

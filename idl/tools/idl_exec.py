@@ -4,11 +4,11 @@
 范围（与逐指令 trace 分开）：
 
   * 四寄存器组状态 `rd`/`rb`/`rf`/`ra`、48 位 CPU 地址、大端存储模型；
-  * ELF 加载：机器几何/运行布局取 `tools/testcases/lib/machine_profile.py`
+  * ELF 加载：机器几何/运行布局取 `tdd/tools/lib/machine_profile.py`
     （不另造第二份机器真源）；BootROM 的 hmon 段按 `sdd/spec/Kaiwu §6.2` 装入；
   * 取指/译码/执行最小闭环：算术 / 访存 / 控制流 / 寄存器搬移；
   * 最小 trap/monitor：`trap`/`escape` 按 `contract-see` §4/§5（`DADAO-12 §5.2/§5.3`），
-    执行 `tests/inst` 的同步异常例（异常经 cfx3 hmon 的「保存-跳转」固件落回用例落点）。
+    执行 `tdd/inst` 的同步异常例（异常经 cfx3 hmon 的「保存-跳转」固件落回用例落点）。
 
 语义来源与口径：
 
@@ -165,8 +165,8 @@ class Fault(Exception):
 # 机器几何：复用测试侧唯一读取层
 # ---------------------------------------------------------------------------
 def load_machine_profiles():
-    """用 tools/testcases/lib/machine_profile.py 读机器几何（唯一真源）。"""
-    path = REPO_ROOT / "tools" / "testcases" / "lib" / "machine_profile.py"
+    """用 tdd/tools/lib/machine_profile.py 读机器几何（唯一真源）。"""
+    path = REPO_ROOT / "tdd" / "tools" / "lib" / "machine_profile.py"
     spec = importlib.util.spec_from_file_location("machine_profile", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -781,7 +781,7 @@ class Machine:
         `cause_info` = **目标 IP**（§4.1）。`addr[47:42] = 0` 是内存窗口、不是 cfx；
         本 profile 未实现的 cfx 没有寄存器行 ⇒ 由存储层报 `CFXMEM`，不在此拒绝。
         允许进入时的 `inner_cfx_code` 切换不建模（cfx 内部空间归属属 `cfxmem` 轴，
-        单列不在本任务范围；`tests/inst` 无该维度载体）。
+        单列不在本任务范围；`tdd/inst` 无该维度载体）。
         """
         target = (addr & MASK48) >> 42
         if target == 0 or target == self.cfx_code:
@@ -1121,7 +1121,7 @@ class Machine:
         if service == SYS_WRITE:
             # contract-semihosting §3：SYS_WRITE 返回**未写字节数**。本执行器不提供
             # 块写通道 ⇒ 报「全部未写」（返回请求长度），guest 的 `SIG_DUMP`
-            # （tests/shared/asm/signature.inc）据此回退 `SYS_WRITEC` 逐字节路径，
+            # （tdd/shared/asm/signature.inc）据此回退 `SYS_WRITEC` 逐字节路径，
             # 与 QEMU/gem5 实测路径一致（idl/docs/four-way.md）。
             block = self.get("rb", 16) & MASK48
             nbytes = self.mem.read_memory(64, block + 16)
@@ -2011,7 +2011,7 @@ def _op_ext_uo_orri(m, insn):
     # SimRISC-04 §2：复制源 [immu6:0]、其余位零扩展（immu6 = 63 ⇒ 写满 64 位）。
     # 跨册依赖（04 册正文语义在本册，此处只补 006 载体必需的这一条）：
     # 01 册 `ld.t`/`ldm.t` 的载体重用 `ext.uo rd, rd, 31` 读回低 32 位
-    # （tests/inst/01-load-store/ld.t_rrii_rf.S 的 TEST_LD_RF_LO32）；
+    # （tdd/inst/01-load-store/ld.t_rrii_rf.S 的 TEST_LD_RF_LO32）；
     # 不补这条，01 册这 2 个镜像无法进主清单。
     dst = insn["rdhb"]
     if dst == 0:

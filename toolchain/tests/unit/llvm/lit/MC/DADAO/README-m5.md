@@ -1,7 +1,7 @@
-# M5 L1/L3 向量对照表（`toolchain/tests/unit/llvm/lit/MC/DADAO/` + `tests/arch/umon/`）
+# M5 L1/L3 向量对照表（`toolchain/tests/unit/llvm/lit/MC/DADAO/` + `tdd/arch/umon/`）
 
 > L3 执行向量已由工具链层 `toolchain/tests/unit/llvm/codegen/m5/`（当时为
-> 独立目录，迁走时留作符号链接）迁至 `tests/arch/umon/`；驱动迁至 `tools/testcases/arch/run_m5_e2e.py`
+> 独立目录，迁走时留作符号链接）迁至 `tdd/arch/umon/`；驱动迁至 `tdd/tools/arch/run_m5_e2e.py`
 > （迁移期旧路径薄 wrapper 已删除），门控 `make check-arch-smoke`（L2）/
 > `make check-arch`（L3）；旧名 `test-semihost` 已于 P6 删除。
 
@@ -39,7 +39,7 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
   `cfx2rc` op `0x7B`，均 `mask=0xFF000000`；`crrr` 字段 `cfxha[23:18] cghb[17:12] rchc[11:6] rdhd[5:0]`，
   `ciii` 字段 `cfxha[23:18] imm18[17:0]`。
 
-## 2. L3 执行向量（`tests/arch/umon/`）— 向量 ↔ 能力 ↔ 期望值来源
+## 2. L3 执行向量（`tdd/arch/umon/`）— 向量 ↔ 能力 ↔ 期望值来源
 
 承载形态 = **bin**（用户 2026-10-08 M5 范围简化裁定）：`llvm-mc` → `llvm-objcopy -O binary` →
 `-kernel` 载入RAM 基址 `the profile ENTRY`（path B）→ **SEE bootrom**（`-bios`）
@@ -93,16 +93,16 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
 
 ### 2.2 独立 oracle 与驱动
 
-- 独立 oracle：`tools/testcases/validate_m5_vectors.py` —— 从 `sdd/contracts/contract-semihosting.md`
+- 独立 oracle：`tdd/tools/validate_m5_vectors.py` —— 从 `sdd/contracts/contract-semihosting.md`
   （服务表）与 `contract-see.md`（cfx 权限规则）**独立派生**每个向量的期望（服务号/名称、
   控制台字节、cause id、pass/fail token），并与 `expected.yaml`、向量 `; @m5` 头部、向量源文本
   **三方交叉核对**；**不调用** `llvm-mc`/`llvm-objcopy`/QEMU（无子进程导入）。
-- 驱动：`tools/testcases/arch/run_m5_e2e.py`（`make check-arch-smoke` / `check-arch` 调用；
+- 驱动：`tdd/tools/arch/run_m5_e2e.py`（`make check-arch-smoke` / `check-arch` 调用；
   旧名 `make test-semihost` = 别名）。逐例输出「名字/期望/实际/退出码」；`--inject` 提供反例自检。
 
 ### 2.3 反例门控（可失败性）
 
-`tools/testcases/validate_m5_vectors.py` 可对以下注入**失败**（见
+`tdd/tools/validate_m5_vectors.py` 可对以下注入**失败**（见
 运行期证据目录内的 `run.sh`）：
 
 1. 改一条期望退出码（`expected.yaml` 或向量 `exit=` 头）⇒ `FAIL`；

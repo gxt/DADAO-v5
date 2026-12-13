@@ -128,7 +128,7 @@ BootROM、其它 cfx 内部窗口与 CLINT/PLIC 一律抛错，工具 rc≠0，�
 ## 测试
 
 ```sh
-python3 tests/unit/host/check_dadao_tsi_host.py
+python3 tdd/unit/host/check_dadao_tsi_host.py
 ```
 
 只用 `mock:` 后端，覆盖：大端请求触发服务 / 同一逻辑值小端不触发（对照）、
