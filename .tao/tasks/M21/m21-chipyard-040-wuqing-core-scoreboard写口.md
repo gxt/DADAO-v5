@@ -35,7 +35,7 @@ val ntag  = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(0.U(32.W))))))
 - 周期：同镜像 A/B 逐镜像相等；S12–S18 不变。
 - 100 MHz P&R（若改了），g1–g8 + 新 probe 键；族换源统计。
 - 注入：回退改动 ⇒ 锥回来/断言红；`cp`+md5 还原回绿。
-- 门控：私有树 `check-patch-tree` 0 problem、`--source-state` base+1 clean、changelog/index-blobs/knowledge rc=0；只改 chipyard patches + 任务书（必要时 docs 回填）；不改 `spec/`/`contracts/`/`.tao/contracts/`；不提交/不 push。
+- 门控：私有树 `check-patch-tree` 0 problem、`--source-state` base+1 clean、changelog/index-blobs/knowledge rc=0；只改 `hdl/chipyard/{patches/**,series,changelog.md}` + 任务书（必要时 `docs/core-wuqing-microarch.md` 回填）；不改 `sdd/spec/`/`sdd/contracts/`；不提交/不 push。
 - 完成区 ≤30、无运行期路径；`**状态**` 改 `待验收`。
 
 ## 完成区
