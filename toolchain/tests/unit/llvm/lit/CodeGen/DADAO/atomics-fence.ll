@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t /(SimRISC-11): ordering -> `fence cfxHA, immu18` lowering.
+; (SimRISC-11): ordering -> `fence cfxHA, immu18` lowering.
 ;
 ; DADAO has no atomic load/store instruction forms and no `__atomic_*`
 ; runtime, so AtomicExpandPass (enabled by the DADAO pass config) splits every

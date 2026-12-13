@@ -1,4 +1,4 @@
-; LLVM-140t / CodeGen runtime vector: narrow canonical extension of a narrow
+; CodeGen runtime vector: narrow canonical extension of a narrow
 ; `sub 0, x` whose *extend result is itself narrow* (i32 or i16), i.e. the
 ; operand of the extend is a narrow negation widened only part-way.  Before the
 ; fix the DADAO ISel built the `ext.*` node with result type i64 and

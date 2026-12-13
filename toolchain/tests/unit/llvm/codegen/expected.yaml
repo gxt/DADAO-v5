@@ -1,7 +1,7 @@
 # toolchain/tests/unit/llvm/codegen/expected.yaml
-# TESTCASES-026t: expected results for the M3 CodeGen scalar programs.
+# expected results for the M3 CodeGen scalar programs.
 #
-# Entry / exit channel (frozen by INTEG-012t; MMIO halt device -> SYS_EXIT by TESTCASES-034t):
+# Entry / exit channel (MMIO halt device -> SYS_EXIT):
 #   * every program defines `i64 @main()`;
 #   * crt0 `_start` calls it and reports the returned value (rd8) through the
 #     semihosting SYS_EXIT service (SYS_EXIT replaces the exit
@@ -223,7 +223,7 @@ programs:
     derivation: >-
       14 cases: `sub i8/i16 0, trunc(x)` (x volatile-loaded i32) widened by
       sext/zext to i8->i16, i8->i32 and i16->i32, compared against a
-      volatile-loaded expected value (LLVM-140t: this narrow extend result
+      volatile-loaded expected value (this narrow extend result
       used to abort ISel with the ReplaceAllUsesWith type assertion).
       Expected values are derived independently in Python from LLVM IR
       semantics: wrap the negation at the narrow width, then sign- or

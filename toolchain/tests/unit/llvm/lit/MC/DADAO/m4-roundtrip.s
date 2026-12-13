@@ -4,14 +4,14 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ M4 L1 向量：汇编 ↔ 反汇编往返（TESTCASES-029t）。
+@@ M4 L1 向量：汇编 ↔ 反汇编往返。
 @@ `spec/Toolchain-01`：
 @@  - `汇编 → 反汇编` 得到**语义等价**文本（允许规范化：空白统一、大小写、
 @@    `{}` 内单寄存器不带冒号）；
 @@  - `反汇编 → 汇编` 产生**逐字节相同**编码。
 @@ 不调用反汇编器即可独立校验的部分：任一等价书写必派生出**同一编码**。
 @@ oracle 对 `@enc` 独立重算字节、对 `@norm` 独立重算两种书写的编码并断言相等；
-@@ `cmp %t %t2`（真往返）现由 lit 执行（INTEG-016t 接入门控）。
+@@ `cmp %t %t2`（真往返）现由 lit 执行。
 @@
 @@ @category roundtrip
 

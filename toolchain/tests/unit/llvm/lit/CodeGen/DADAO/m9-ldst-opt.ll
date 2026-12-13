@@ -1,7 +1,7 @@
 ; RUN: %llc -march=dadao -O2 %s -o - | %FileCheck %s --check-prefix=MERGE
 ; RUN: %llc -march=dadao -O2 -dadao-disable-ldm-stm %s -o - | %FileCheck %s --check-prefix=NOMERGE
 ;
-; LLVM-129t: the post-RA DADAO load/store optimizer turns a run of adjacent
+; the post-RA DADAO load/store optimizer turns a run of adjacent
 ; 8-byte accesses with consecutive registers and ascending +8 offsets into one
 ; `stm.o`/`ldm.o`.  Here the four arguments arrive in rd16..rd19 and are stored
 ; to [rb16, 0..24], so the whole body collapses to a single `stm.o` whose

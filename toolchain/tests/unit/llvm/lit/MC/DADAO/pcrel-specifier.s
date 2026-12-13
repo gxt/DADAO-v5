@@ -10,7 +10,7 @@
 @@ the IP-relative pair has no other spelling, so the printer's
 @@ `... [rbX, %pcrel_lo(<site>)]` form (what `clang -S` emits) has to read back.
 @@
-@@ Regression lock (LLVM-095t 遗留①): the parser used to *check* for '(' but not
+@@ Regression lock: the parser used to *check* for '(' but not
 @@ consume it, so MCAsmParser::parseParenExpression -- documented as "assuming
 @@ that an initial '(' has already been consumed" -- swallowed the whole
 @@ `(...)` and the trailing parseRParen() then failed on the next token
@@ -21,7 +21,7 @@
 @@ show-encoding-fixup-bigendian.s.  The streamer used to trip its own
 @@ `assert(Bit == 0 && "Encoder wrote into fixed up bit!")` for a partially
 @@ covered byte on this big-endian target, because the 12-bit fixup's
-@@ TargetOffset was given in little-endian bit order; LLVM-132t  moved
+@@ TargetOffset was given in little-endian bit order; the fix moved
 @@ it to the MSB-first offset (20).  Object emission was never affected -- that
 @@ is what RUN 1/2 pin.
 @@

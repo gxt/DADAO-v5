@@ -1,4 +1,4 @@
-/* mulhi_e2e.c — LLVM-073t (M6,/ G2) end-to-end vector.
+/* mulhi_e2e.c — unsigned multiply high-half end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
  * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).

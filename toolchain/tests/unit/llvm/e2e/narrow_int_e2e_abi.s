@@ -1,4 +1,4 @@
-@@ ABI probe for LLVM-127t /.
+@@ ABI probe for the narrow (i8/i16/i32) argument/return forms.
 @@
 @@ `ext_reg` / `ext_reg_u` copy the *whole* 64-bit rd16 argument register to the
 @@ return register rd8 without any re-extension.  A C caller that follows

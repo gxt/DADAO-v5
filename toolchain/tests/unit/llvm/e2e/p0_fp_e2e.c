@@ -1,5 +1,5 @@
 /*
- * P0 FP/bit-codegen end-to-end vector (LLVM-079t).
+ * P0 FP/bit-codegen end-to-end vector.
  *
  * Exercises all five P0 ISel classes the backend gained and returns a distinct
  * non-zero guest exit code per failing class (0 = everything correct):

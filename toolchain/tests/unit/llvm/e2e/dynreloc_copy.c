@@ -1,5 +1,5 @@
 /* Reference to a data object defined in a shared library, compiled non-PIC
- * (m23-llvm-006).
+ * (copy-relocation case).
  *
  * contract-elf.md §2.2 / §3.1: `R_DADAO_COPY` (9) is "运行期副本 -- 不发射
  * （linker 遇即报错）", and contract-dynlink.md §10② forbids silently emitting

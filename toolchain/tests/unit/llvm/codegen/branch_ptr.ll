@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: branch (C17 p==NULL via br.z/nz{rb}; C14 p==q via cmp.uo(dbb))
+; CodeGen vector: branch (C17 p==NULL via br.z/nz{rb}; C14 p==q via cmp.uo(dbb))
 ; Pointer comparisons live in a helper whose pointer operands are formal parameters
 ; (GPRB virtual registers), which is what the bank-aware ISel matches (C1/C5/C14).
 ;

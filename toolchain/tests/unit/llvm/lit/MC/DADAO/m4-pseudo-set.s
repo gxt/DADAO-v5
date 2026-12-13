@@ -2,12 +2,12 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
-@@ M4 L1 向量：伪指令展开（`set.rd`/`set.rb`/`set.rf`/`set.ft`/`set.fo`）（TESTCASES-029t）。
+@@ M4 L1 向量：伪指令展开（`set.rd`/`set.rb`/`set.rf`/`set.ft`/`set.fo`）。
 @@ 权威源 = ``spec/Toolchain-01-汇编语言.md``。
 @@ 期望值（展开 + 各真实指令编码）由 `tools/testcases/validate_mc_vectors.py`
 @@ 从 `contracts/opcodes.yaml`（编码身份）与 `spec`（展开规则）独立派生。
 @@ 下方 `CHECK`/`ASM` 检查行为 RUN 行所需的 FileCheck 模式，与之对应的期望为
-@@ 同行 `@exp` 的独立派生展开序列（INTEG-016t 接入门控）。
+@@ 同行 `@exp` 的独立派生展开序列。
 @@
 @@ @category pseudo
 

@@ -1,4 +1,4 @@
-# P1 FP sign-codegen end-to-end (LLVM-080t).
+# P1 FP sign-codegen end-to-end.
 #
 # Compiles toolchain/tests/unit/llvm/e2e/p1_fp_e2e.c with the DADAO clang, links it against the
 # project crt0 + linker script, and runs it on qemu kaiwu-tiny with semihosting.

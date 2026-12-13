@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""picolibc end-to-end smoke test for DADAO (INFRA-057t; libm stage INFRA-066t).
+"""picolibc end-to-end smoke test for DADAO (printf stage + libm stage).
 
 Compiles C programs against the installed picolibc sysroot, links them with the
 project crt0 / linker script and runs them under ``qemu-system-dadao`` with
 semihosting, then checks the guest wrote the expected bytes and exited with
 status 0.  Three stages:
 
-1. ``printf`` stage (INFRA-057t): a ``printf("%d\\n", v)`` program must print
+1. ``printf`` stage: a ``printf("%d\\n", v)`` program must print
    ``42`` and exit 0.  The format string carries an argument (read from a
    ``volatile`` object so clang cannot constant-fold it) **on purpose**: clang
    rewrites the argument-less ``printf("hi\\n")`` into ``puts("hi\\n")``, which
@@ -16,7 +16,7 @@ status 0.  Three stages:
    conversion path and the variant selected by ``io-float-exact=false`` are
    actually exercised.
 
-2. ``libm`` stage (INFRA-066t): calls the eight acceptance math symbols
+2. ``libm`` stage: calls the eight acceptance math symbols
    (``floor``/``ceil``/``trunc``/``round``/``rint``/``nearbyint``/``fmin``/
    ``fmax``) plus ``fmod``/``sqrt``/``sin``/``cos``/``log`` and checks every
    result against the C99 semantics; the guest prints ``libm 0`` and returns the
@@ -74,7 +74,7 @@ import machine_profile  # noqa: E402
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
 SYSROOT = paths.picolibc_sysroot_dir()
-# 资产归属（m15-testcases-011/012）：crt0 在 `tests/ee-user/`，Tiny lds 在
+# 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进 lds。
 CRT0 = REPO_ROOT / "tests" / "ee-tiny" / "crt0_tiny_picolibc.S"
 PICOLIBC_CRT0 = SYSROOT / "lib" / "crt0-semihost.o"
@@ -97,7 +97,7 @@ int main(void)
 
 EXPECTED_MARKER = "42"
 
-# libm stage (INFRA-066t).  Every argument lives in a ``volatile`` object so
+# libm stage.  Every argument lives in a ``volatile`` object so
 # clang cannot fold the calls away; ``-ffreestanding -fno-builtin`` turns the
 # math calls into real library calls.  Expected values are the C99 semantics of
 # each function (round: half away from zero; rint/nearbyint: round half to

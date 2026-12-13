@@ -1,5 +1,5 @@
 # -*- Python -*-
-# GENERATED suite config for toolchain/tests/unit/llvm/lit/MC/DADAO-gen (TESTCASES-037t).
+# GENERATED suite config for toolchain/tests/unit/llvm/lit/MC/DADAO-gen.
 # Resolves llvm-mc/llvm-objdump/FileCheck from the install-root host toolchain.
 import os
 import sys

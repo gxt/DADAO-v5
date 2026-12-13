@@ -1,7 +1,7 @@
 ;
 ; RUN: %not --crash %llc -march=dadao -O2 -filetype=asm %s -o /dev/null 2>&1 | %FileCheck --check-prefix=REJECT %s
 ;
-; LLVM-074t (M6): a `musttail` call cannot be demoted -- it *promises* the
+; (M6): a `musttail` call cannot be demoted -- it *promises* the
 ; tail-call ABI (the callee reuses the caller's return address and frame).  If
 ; the tail-jump constraints are not met (here: a byval argument, a pointer to a
 ; caller-local copy that would dangle once the frame is torn down) the backend

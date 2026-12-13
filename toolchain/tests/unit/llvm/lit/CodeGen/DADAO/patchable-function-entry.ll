@@ -1,13 +1,13 @@
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; m14-llvm-003: `-fpatchable-function-entry=N[,M]` slot emission, structural
+; `-fpatchable-function-entry=N[,M]` slot emission, structural
 ; level.  The frontend turns the driver option into the function attributes
 ; "patchable-function-entry" (= N-M) and "patchable-function-prefix" (= M); the
 ; generic `PatchableFunction` pass then inserts one PATCHABLE_FUNCTION_ENTER at
 ; the top of the entry block, and DADAO lowers it to N-M `swym 0` words.
 ;
-; Contract (task m14-llvm-003 接口规范 1/2):
+; Contract (interface spec 1/2):
 ;   * a slot is exactly one 4-byte word `swym 0` (= 0x47880000, the same word
 ;     DADAOAsmBackend::writeNopData pads with; contract-isa.md);
 ;   * the N-M slots sit *after* the function symbol and before the first real

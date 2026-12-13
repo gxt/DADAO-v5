@@ -1,5 +1,5 @@
 /*
- * P1 FP sign-codegen end-to-end vector (LLVM-080t).
+ * P1 FP sign-codegen end-to-end vector.
  *
  * Exercises the double-precision P1 class that lowers to an *inline* ISA
  * instruction -- `fabs`/`copysign` via `fosgnj` (contract-fp.md: sgnj(a, b)

@@ -1,4 +1,4 @@
-@@ M6 L1 MC vector (TESTCASES-036t): ld/st symbol-offset relocations.
+@@ M6 L1 MC vector: ld/st symbol-offset relocations.
 @@
 @@ `ld.*` / `st.*` (rrii) with a *symbol* offset is the reloc surface for
 @@ global-variable access with a single in-place displacement.  Per
@@ -8,7 +8,7 @@
 @@   * base rb1..rb63  -> R_DADAO_ABS12  (base-relative, field = S + A)
 @@ Both use the same imms12 field (byte offset, signed 12-bit, -2048..+2047).
 @@
-@@ LLVM-065t wired the fixup kind for `ld/st [rbN, symbol]` (DADAO_FK_REL12 /
+@@ wired the fixup kind for `ld/st [rbN, symbol]` (DADAO_FK_REL12 /
 @@ DADAO_FK_ABS12) and the linker support; the vector is now a normal lit test.
 @@ The expectations are re-derived from contracts/opcodes.yaml (encoding) and
 @@ contract-elf.md(reloc type) by tools/testcases/validate_m6_vectors.py.

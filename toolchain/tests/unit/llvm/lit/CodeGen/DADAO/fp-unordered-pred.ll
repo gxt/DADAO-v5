@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-084t ((a)): the FP unordered-family predicates.  Before this the
+; ((a)): the FP unordered-family predicates.  Before this the
 ; DADAO FP branch/select lowering rejected every predicate outside the plain
 ; 4-way sign test (unordered / ordered / ordered-not-equal / unordered-or-equal)
 ; with `report_fatal_error`, which is why `isnan`/`isfinite` and the 30 picolibc

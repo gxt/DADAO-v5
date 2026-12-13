@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: call (C4 narrow argument promotion by caller)
+; CodeGen vector: call (C4 narrow argument promotion by caller)
 ; Sub-8-byte scalar parameters (i8/i16/i32) are canonically extended to 8 bytes by
 ; the caller before being placed in rd16.. (C4).  The callee re-extends per its IR
 ; type (zero-extension for unsigned; the signed `sext` form lowers to

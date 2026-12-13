@@ -1,5 +1,5 @@
 diff --git a/libc/include/machine/ieeefp.h b/libc/include/machine/ieeefp.h
-index 1994005..00278fc 100644
+index 1994005..b5c07a0 100644
 --- a/libc/include/machine/ieeefp.h
 +++ b/libc/include/machine/ieeefp.h
 @@ -90,6 +90,14 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

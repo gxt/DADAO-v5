@@ -134,7 +134,7 @@ TESTS = [
     # ciii format: fence cfx0, 0x430 (op=0x79; ADR-0044 D1-D4)
     ("fence cfx0, 0x430", encode_ciii(0x79, 0, 0x430)),
 
-    # === New tests for LLVM-008t: migrated from disassembly.s + basic-encoding.s ===
+    # === Tests migrated from disassembly.s + basic-encoding.s ===
 
     # rrii_load.s: ld.ub rd8, [rb0, 1] (op=0x10, ha=8, hb=0, imm12=1)
     ("ld.ub rd8, [rb0, 1]", encode_rrii(0x10, 8, 0, 1)),
@@ -162,7 +162,7 @@ TESTS = [
     # riii_branch.s: br.np {rd0}?, [rb0, 16] (16 bytes >> 2 = 4, op=0x6D)
     ("br.np {rd0}?, [rb0, 16]", encode_riii(0x6D, 0, 4)),
 
-    # LLVM-049t: br.z/br.nz bank variants (expression-offset bypass must select
+    # br.z/br.nz bank variants (expression-offset bypass must select
     # by operand bank).  Same register/offset, RD bank -> 0x6A/0x6B, RB -> 0x72/0x73.
     ("br.z {rd16}?, [rb0, 16]", encode_riii(0x6A, 16, 4)),
     ("br.nz {rd16}?, [rb0, 16]", encode_riii(0x6B, 16, 4)),
@@ -194,7 +194,7 @@ TESTS = [
     # rwii.s: set.zw rd8, wp0, 0x1234 (op=0x4C, ha=8, wp=0, immu16=0x1234)
     ("set.zw rd8, wp0, 0x1234", encode_rwii(0x4C, 8, 0, 0x1234)),
 
-    # === RA instructions (LLVM-011t) ===
+    # === RA instructions ===
     # rrii format: ld.o ra1, [rb2, 0] (op=0x24, ha=1, hb=2, imm12=0)
     ("ld.o ra1, [rb2, 0]", encode_rrii(0x24, 1, 2, 0)),
     # rrii format: st.o ra1, [rb2, 8] (op=0x25, ha=1, hb=2, imm12=8)
@@ -226,7 +226,7 @@ TESTS = [
     # lit tests (ra.s / reg-group-bank.s), never derived from illegal text.
     ("ra2rd {rd0:rd62}, {ra1:ra63}", encode_orri(0x40, 0x2E, 0, 1, 63)),
 
-    # === FP instructions (LLVM-029t, scope: fp; 60 unique cases) ===
+    # === FP instructions (scope: fp; 60 unique cases) ===
     # Expected words are derived from contracts/opcodes.yaml op/ha/field
     # layout -- not read back from llvm-mc (docs/fp-oracle-design.md).
     ("ld.t rf4, [rb2, 16]", encode_rrii(0x16, 4, 2, 16)),

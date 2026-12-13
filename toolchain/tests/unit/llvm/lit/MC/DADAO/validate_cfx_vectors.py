@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate_cfx_vectors.py — L1 MC 向量独立 oracle（LLVM-060t）。
+"""validate_cfx_vectors.py — L1 MC 向量独立 oracle。
 
 **独立 oracle**：本脚本**不**调用 ``llvm-mc``/``llvm-objdump``，也**不** import
 或调用任何子进程模块（仅标准库 + PyYAML），从 **契约** 独立派生 `trap`/
@@ -250,7 +250,7 @@ def derive(code: str, opcodes, scalar, generic, specific) -> str:
         assigns = {"cfxha": resolve_scalar(ops[0], scalar),
                    "immu18": eval_expr(ops[1])}
     elif mnem == "escape":
-        # m18-spec-007 / SimRISC-11: `escape cfxHA` has exactly one operand;
+        # SimRISC-11: `escape cfxHA` has exactly one operand;
         # the encoded imms18 field is SBZ and must be 0.
         if len(ops) != 1:
             raise ValueError("escape arity (expected 'escape cfxHA'): %r" % code)
@@ -282,7 +282,7 @@ def run(verbose=True):
     n = 0
 
     if verbose:
-        print("== L1 MC cfx 向量独立 oracle (LLVM-060t) ==")
+        print("== L1 MC cfx 向量独立 oracle ==")
         print("opcodes  : %s" % os.path.relpath(OPCODES, REPO))
         print("aliases  : %s" % os.path.relpath(ALIASES, REPO))
         print("vectors  : %s" % ", ".join(os.path.relpath(f, REPO) for f in files))

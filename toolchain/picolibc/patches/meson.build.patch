@@ -1,37 +1,22 @@
 diff --git a/meson.build b/meson.build
-index 93daa5d..1817d0f 100644
+index 93daa5d..4ef8674 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -1924,6 +1924,36 @@ foreach libname : libnames
+@@ -1924,6 +1924,21 @@ foreach libname : libnames
    libsrcs += get_variable('src_' + libname, [])
  endforeach
  
-+# DADAO port scope (INFRA-057t; minimized by INFRA-066t).  The DADAO LLVM
-+# backend still cannot select a handful of DAG nodes / lower some libcalls that
-+# a few sources need.  Those sources are excluded so the build is deterministic
-+# instead of failing halfway.  The list below is the *minimal* set obtained by
-+# compiling every source in this build (INFRA-066t); each entry, its failure
-+# signature and its root cause are registered in ISS-193.  Delete entries as the
-+# backend grows -- never extend the list.  LLVM-084t removed the ISS-193 (a)
-+# group (FP unordered-family predicates) after the backend lowered them, and
-+# LLVM-086t removed the (e) group (the inline-asm "r" constraint now accepts
-+# pointer values) after the backend's getRegForInlineAsmConstraint landed.
-+# LLVM-087t removed the f32 rounding / min-max subset of the (b) group
-+# (sf_nearbyint / sf_scalb / sf_tgamma / srf_lgamma) after the f32 libcall
-+# family (frint / ftrunc / ffloor ...) was registered.
-+# LLVM-088t removed the (d) group (vfscanf / vfwscanf) after the backend's
-+# f64->f32 truncating store was fixed (setTruncStoreAction Expand); both
-+# sources now compile.
-+# LLVM-089t removed the last (b) entry (sf_log10.c) after the f32 `log` libcall
-+# (RTLIB::LOG_F32 -> logf) was registered: the fdlibm `log10f` body computes in
-+# terms of the public `logf`, which clang lowers to `llvm.log.f32`.
-+# LLVM-115t removed the (f) entry (atold_engine.c) after binary128 landed: the
-+# source compiles again and <stdio.h>'s strtold/wcstold need __atold_engine.
-+# LLVM-118t removed the last entry (hash_page.c, (c) i64 bswap): LLVM-097t had
-+# already lowered `bswap i64` through the generic Expand path, so the source
-+# compiles under the current backend and its symbols (__delpair/__addel/
-+# __get_page/__put_page/__ibitmap/__split_page/__add_ovflpage/__free_ovflpage)
-+# now land in libc.a.  The list is therefore empty; the mechanism is kept as the
++# DADAO port scope.  The DADAO LLVM backend still cannot select a handful of
++# DAG nodes / lower some libcalls that a few sources need.  Those sources are
++# excluded so the build is deterministic instead of failing halfway.  The list
++# below is the *minimal* set obtained by compiling every source in this build;
++# each entry, its failure signature and its root cause are registered in
++# ISS-193.  Delete entries as the backend grows -- never extend the list.
++#
++# The list is empty: the (a) FP-unordered, (b) rounding / min-max / log10f,
++# (c) i64 bswap, (d) vfscanf / vfwscanf, (e) inline-asm "r" and (f)
++# atold_engine groups were all removed once the backend supported them, and the
++# last hash_page.c symbols now land in libc.a.  The mechanism is kept as the
 +# documented way to record a *new* backend gap (never extend it silently, and
 +# register every entry in ISS-193 with a failure signature).
 +_dadao_backend_blocked = []
@@ -39,7 +24,7 @@ index 93daa5d..1817d0f 100644
  foreach params : targets
    target = params['name']
    target_dir = params['dir']
-@@ -1939,6 +1969,23 @@ foreach params : targets
+@@ -1939,6 +1954,23 @@ foreach params : targets
      libsrcs_target += get_variable('src_' + libname + target, [])
    endforeach
  

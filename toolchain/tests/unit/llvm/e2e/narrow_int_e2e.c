@@ -1,7 +1,7 @@
 /*
- * Narrow (i8/i16/i32) integer semantics end-to-end for LLVM-127t.
+ * Narrow (i8/i16/i32) integer semantics end-to-end.
  *
- * Since LLVM-127t i8/i16/i32 are legal DADAO types, so the IA's narrow
+ * i8/i16/i32 are legal DADAO types, so the ISA's narrow
  * arithmetic/compare/shift instructions are selected directly
  * (add/sub/mul.{sb,sw,st}, div/rem.{ub,uw,ut,sb,sw,st},
  *  shl.{b,w,t}, shr.{ub,uw,ut,sb,sw,st}, cmp.{sb,sw,st,ub,uw,ut}).
@@ -21,8 +21,8 @@
  */
 
 /* Assembly probes (toolchain/tests/unit/llvm/e2e/narrow_int_e2e_abi.s): return the *full* 64-bit
- * rd16 argument register, so a caller-side canonical extension is observable
- *.  Declared with the signedness whose extension is under test. */
+ * rd16 argument register, so a caller-side canonical extension is observable.
+ * Declared with the signedness whose extension is under test. */
 extern long ext_reg(int x);
 extern long ext_reg_u(unsigned int x);
 

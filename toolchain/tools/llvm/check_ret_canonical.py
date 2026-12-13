@@ -186,7 +186,7 @@ def main() -> int:
     ap.add_argument("--musl", default=str(ROOT / ".work/source/musl"))
     ap.add_argument("--builtins", default=None,
                     help="compiler-rt builtins archive (default: clang -print-libgcc-file-name)")
-    ap.add_argument("--work-dir", default="/tmp/opencode/LLVM-107t/tool")
+    ap.add_argument("--work-dir", default="/tmp/opencode/check-ret-canonical/tool")
     ap.add_argument("--expect-broken", action="store_true",
                     help="pre-fix mode: succeed only if the probe fails (i8/i16/i1 controls stay OK)")
     args = ap.parse_args()

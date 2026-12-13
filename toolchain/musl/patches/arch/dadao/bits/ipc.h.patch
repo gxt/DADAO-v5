@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/bits/ipc.h b/arch/dadao/bits/ipc.h
 new file mode 100644
-index 0000000..1f43d09
+index 0000000..bbb98e1
 --- /dev/null
 +++ b/arch/dadao/bits/ipc.h
 @@ -0,0 +1,24 @@
 +/*
 + * DADAO SysV IPC permission block: the kernel keeps the asm-generic
-+ * ipc64_perm (m20-infra-024, 方案 B), whose `mode` is a 32-bit
++ * ipc64_perm (方案 B), whose `mode` is a 32-bit
 + * __kernel_mode_t at offset 20 and whose `seq` is a 16-bit field at 24
 + * followed by 16 bits of pad.  The generic musl bits/ipc.h spells the
 + * sequence as an `int`; on this big-endian target that reads seq<<16, so the

@@ -1,4 +1,4 @@
-/* large_const_cmp_e2e.c — LLVM-071t (M6, G1) end-to-end vector.
+/* large_const_cmp_e2e.c — large-constant compare end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
  * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).

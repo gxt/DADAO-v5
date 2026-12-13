@@ -1,4 +1,4 @@
-# FP unordered-family predicate end-to-end (LLVM-084t,(a)).
+# FP unordered-family predicate end-to-end.
 #
 # Compiles toolchain/tests/unit/llvm/e2e/fp_unordered_e2e.c with the DADAO clang, links it against
 # the project crt0 + linker script and runs it on qemu kaiwu-tiny with

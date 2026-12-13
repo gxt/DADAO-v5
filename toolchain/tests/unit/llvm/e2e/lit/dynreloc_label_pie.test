@@ -1,4 +1,4 @@
-# Dynamic relocations for a local label address (m23-llvm-006).
+# Dynamic relocations for a local label address.
 #
 # A PIE has no link-time address for its own labels, so an ABS48 data slot that
 # holds one must become a dynamic relocation.  contract-dynlink.md §4.3:

@@ -1,14 +1,14 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t: `llvm.is.fpclass` / C `fpclassify` is the hardware
+; `llvm.is.fpclass` / C `fpclassify` is the hardware
 ; classification `focls`/`ftcls` plus a mask test -- no comparisons, no reorder.
 ;
 ; contract-fp.md: the instruction writes a 10-bit one-hot class word in
 ; rd[9:0] with bit order
 ;   0 sNaN, 1 qNaN, 2 -Inf, 3 -Normal, 4 -Subnormal, 5 -Zero,
 ;   6 +Zero, 7 +Subnormal, 8 +Normal, 9 +Inf
-; which is exactly LLVM's FPClassTest (SPEC-156t aligned it), so the lowering
+; which is exactly LLVM's FPClassTest (the numbering is LLVM's), so the lowering
 ; masks the class word directly:
 ;   * multi-class mask: `focls` + `and` (the mask constant is the LLVM
 ;     FPClassTest value -- 504 = all finite, 3 = NaN) + zero test;

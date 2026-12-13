@@ -42,7 +42,7 @@
 @@
 @@ NOTE (see smoke_add.s): the wyde position must be written as a named token
 @@   wp0/wp1/wp2/wp3. Bare numeric 0/1/2/3 is rejected by the assembler (Error);
-@@   wpN is encoded verbatim (LLVM-045t).
+@@   wpN is encoded verbatim.
 @@
 @@ Entry state:
 @@   rb0=ENTRY (PC), rb1=SP, rb2=ENTRY

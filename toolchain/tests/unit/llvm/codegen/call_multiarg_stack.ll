@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: call (C4 multi-argument -> stack spill, global declaration order)
+; CodeGen vector: call (C4 multi-argument -> stack spill, global declaration order)
 ; 18 scalar (i64) parameters: rd16..rd31 take the first 16, the last two
 ; (x16, x17) spill to the contiguous outgoing stack area (8 bytes each, in
 ; declaration order).  All arguments are derived from one volatile-loaded base

@@ -1,6 +1,6 @@
-@@ M6 L1 MC vector (TESTCASES-036t): calling-convention symbol/reloc encodings.
+@@ M6 L1 MC vector: calling-convention symbol/reloc encodings.
 @@
-@@ The complete integer calling convention (LLVM-062t) does not add new
+@@ The complete integer calling convention does not add new
 @@ instruction encodings; its L1 surface is the *relocation* system the ABI
 @@ relies on: a direct call / tail jump to a function is an R_DADAO_REL26
 @@ (contract-elf.md), a function-pointer / absolute address is built with

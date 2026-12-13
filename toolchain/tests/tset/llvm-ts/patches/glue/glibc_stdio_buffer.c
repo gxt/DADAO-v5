@@ -1,4 +1,4 @@
-/* TESTCASES-081t test glue: reproduce glibc's stdout buffer size.
+/* test glue: reproduce glibc's stdout buffer size.
  *
  * ClamAV's upstream reference (clamscan.reference_output.big-endian) is one
  * interleaved stdout+stderr document produced by upstream's RunSafely, which

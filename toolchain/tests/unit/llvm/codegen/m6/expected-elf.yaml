@@ -1,5 +1,5 @@
 # toolchain/tests/unit/llvm/codegen/m6/expected-elf.yaml
-# TESTCASES-036t: M6 L3 (execution) vector that needs the ELF / linker flow.
+# M6 L3 (execution) vector that needs the ELF / linker flow.
 #
 # m6_indirect_call.ll takes the address of a function and calls through the
 # resulting pointer.  The absolute 48-bit address of a text symbol is an
@@ -16,7 +16,7 @@
 # It is the M6 reloc end-to-end vector: the R_DADAO_ABS48 data/instruction
 # address construction plus the R_DADAO_REL26 call must both resolve correctly
 # at link time.  (The ld/st symbol-offset relocs R_DADAO_REL12 / R_DADAO_ABS12
-# are not yet emitted by the assembler -- LLVM-065t -- so their vector is
+# are not yet emitted by the assembler, so their vector is
 # temporarily deferred; see toolchain/tests/unit/llvm/lit/MC/DADAO/m6-ldst-symbol.s.)
 #
 # Independent oracle: see tools/testcases/validate_m6_vectors.py (host-side IR

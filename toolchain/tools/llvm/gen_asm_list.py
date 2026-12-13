@@ -506,7 +506,7 @@ LEGALITY_START = "<!-- LEGALITY_START -->"
 
 
 def _section_content(cls: str, entries: list[dict]) -> str:
-    """Return the markdown table content for one category (SPEC-165t).
+    """Return the markdown table content for one category.
 
     The embedded block is the per-volume ``## 附录 A：汇编指令速查``: **一张表**，
     不再有 ``###`` 子标题、不带分类列（册名已表明分类）。
@@ -532,7 +532,7 @@ def _section_content(cls: str, entries: list[dict]) -> str:
 def embed_spec(entries: list[dict]) -> int:
     """Embed assembly tables into spec files, one appendix per volume.
 
-    SPEC-165t: the table is the volume's ``## 附录 A：汇编指令速查`` and sits at
+    The table is the volume's ``## 附录 A：汇编指令速查`` and sits at
     the **end** of the volume, but always **before** ``## 附录 B：合法性检查``
     (fixed order: 附录 A → 附录 B; enforced by ``check-legality-drift`` /
     ``tools/spec/check_legality_drift.py``).

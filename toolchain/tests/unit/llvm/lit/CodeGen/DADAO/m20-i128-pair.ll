@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; m20-llvm-010: 128-bit integer values in the calling convention.
+; 128-bit integer values in the calling convention.
 ; A __int128 (i128) is one 16-byte value carried as an even/odd RD pair with
 ; the high half in the even slot (ADR-0031 D6), and returned in rd8 (high) /
 ; rd9 (low).  On the stack it is 16-byte aligned and may not be split.

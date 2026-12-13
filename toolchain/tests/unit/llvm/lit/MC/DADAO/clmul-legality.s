@@ -5,7 +5,7 @@
 @@ RUN: echo 'clmul.o {rd0, rd0}, rd2, rd3' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-ZERO
 @@ RUN: echo 'clmul.o rd8, rd9, rd10, rd11' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-SYNTAX
 
-@@ `clmul.o` (LLVM-122t): rrrr, op 0x56, rdHA = high 64 bits,
+@@ `clmul.o`: rrrr, op 0x56, rdHA = high 64 bits,
 @@ rdHB = low 64 bits.  Word = (op<<24)|(ha<<18)|(hb<<12)|(hc<<6)|hd.
 @@
 @@ Legal forms (assembled below):

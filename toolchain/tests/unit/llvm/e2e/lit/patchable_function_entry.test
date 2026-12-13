@@ -1,4 +1,4 @@
-# m14-llvm-003: object-level `-fpatchable-function-entry=N[,M]` checks.
+# object-level `-fpatchable-function-entry=N[,M]` checks.
 #
 # Pipeline under test: clang driver accepts the option for dadao -> frontend
 # writes the `patchable-function-entry` (= N-M) / `patchable-function-prefix`
@@ -6,7 +6,7 @@
 # object carries one `__patchable_function_entries` section per instrumented
 # function with an 8-byte R_DADAO_ABS48 entry pointing at its first slot.
 #
-# Contract (task m14-llvm-003 接口规范 1-4):
+# Contract (interface spec 1-4):
 #   * every slot is the 4-byte word `47 88 00 00` (`swym 0`, 4-byte aligned),
 #     contiguous, with no padding in between;
 #   * N-M slots follow the function symbol, M slots precede it;

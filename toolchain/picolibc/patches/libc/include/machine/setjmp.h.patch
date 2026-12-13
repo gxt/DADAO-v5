@@ -1,5 +1,5 @@
 diff --git a/libc/include/machine/setjmp.h b/libc/include/machine/setjmp.h
-index 84d700e..6e367f6 100644
+index 84d700e..08c3267 100644
 --- a/libc/include/machine/setjmp.h
 +++ b/libc/include/machine/setjmp.h
 @@ -22,6 +22,22 @@ _BEGIN_STD_C

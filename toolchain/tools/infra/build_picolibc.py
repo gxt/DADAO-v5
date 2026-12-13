@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build picolibc for the DADAO-v5 ``dadao-unknown-elf`` target and install it.
 
-This is the build half of the picolibc port (INFRA-057t).  It drives the
+This is the build half of the picolibc port.  It drives the
 upstream Meson build with the DADAO cross file
 (``scripts/cross-dadao.txt``, part of the component patch set) and installs the
 result into the **picolibc** target sysroot (``picolibc_sysroot_dir()``: headers
@@ -27,9 +27,9 @@ stamp -- wipes the build tree and reconfigures from scratch, and the decision is
 always logged.  A preserved-mtime reinstall still lands as a new ctime (and
 usually a new inode), so that case is covered too.
 
-Port scope (INFRA-057t, minimized by INFRA-066t): the DADAO LLVM backend still
+Port scope: the DADAO LLVM backend still
 cannot lower some DAG nodes / libcalls that a few sources need; those sources
-(the *minimal* set of 41, derived in INFRA-066t by compiling every source in
+(the *minimal* set of 41, derived by compiling every source in
 this build) are listed in the component's ``meson.build``.  The full math library
 now builds into ``libc.a`` (picolibc merges libc+libm into one archive and ships
 an empty ``libm.a`` for ``-lm`` compatibility); see ``ISS-193`` for the residual

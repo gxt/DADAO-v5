@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-122t: `clmul.o {rdHA, rdHB}, rdHC, rdHD` (rrrr, op 0x56) is a
+; `clmul.o {rdHA, rdHB}, rdHC, rdHD` (rrrr, op 0x56) is a
 ; GF(2) carry-less 64x64 -> 128 multiply with rdHA = high 64 bits and
 ; rdHB = low 64 bits, exactly like mul.uo/mul.so.  Every compiler-visible shape
 ; is one instruction (no separate clmulh/clmulr):

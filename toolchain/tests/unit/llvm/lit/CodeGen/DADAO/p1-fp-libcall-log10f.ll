@@ -1,14 +1,14 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; m23-llvm-004: the f32 `log10` libcall, the counterpart of the f64
+; the f32 `log10` libcall, the counterpart of the f64
 ; `LOG10_F64` entry checked in p1-fp-libcall-log.ll.  The DADAO ISA has no
 ; `flog10` instruction (`contracts/opcodes.yaml`, scope `fp`), so the `flog10`
 ; DAG node on f32 is `Expand`ed to an out-of-line call to the standard C
 ; `log10f` (RTLIB::LOG10_F32 -> RTLIB::impl_log10f,
 ; DADAOSubtarget::initLibcallLoweringInfo).  Without that registration codegen
 ; aborts with "no libcall available for flog10", which is why stress-ng's build
-; carries a `-fno-builtin-log*` workaround (m23-userland-004).
+; carries a `-fno-builtin-log*` workaround.
 ;
 ; Only `LOG10_F32` is registered here: the rest of the f32 math family
 ; (`expf`/`powf`/`sinf`/...) stays unregistered until a real source needs it.

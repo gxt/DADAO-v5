@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rewrite a little-endian u32 word stream as the same words in big endian.
 
-Test glue for `MultiSource/Benchmarks/VersaBench/8b10b` (TESTCASES-080t).
+Test glue for `MultiSource/Benchmarks/VersaBench/8b10b`.
 
 The corpus file ``input.txt`` is a **little-endian** u32 word stream (calc.c's
 own header describes the words it was generated from), while DADAO is a

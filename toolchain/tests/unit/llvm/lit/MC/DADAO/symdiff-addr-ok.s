@@ -2,13 +2,13 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_readobj -r %t | %FileCheck %s --check-prefix=REL
 
-@@ Non-regression + `.set` half of m14-llvm-006.  The unified symbol-difference
+@@ Non-regression + `.set` half.  The unified symbol-difference
 @@ judgement must keep the representable cases byte-for-byte unchanged and
 @@ must accept a single symbol whose equated value is a same-section label
-@@ difference : the assembler folds it to a constant.
+@@ difference: the assembler folds it to a constant.
 @@
 @@ `ld.o rb4, [rb2, L1 - L0]`: base-relative displacement `L1 - L0 = 4`
-@@ (non-regression from `m14-llvm-005`; imms12 holds the byte offset):
+@@ (non-regression: imms12 holds the byte offset):
 @@ OBJ: {{[0-9a-f]+:}} 22 10 20 04{{.*}}ld.o{{.*}}rb4, [rb2, 4]
 @@ `.set VD, L1 - L0` makes VD the absolute value 4; `set.zw` encodes it
 @@ (op 0x4E | ha(rb9)=9<<2=0x24 | wp0<<16 | 0x0004):
@@ -23,7 +23,7 @@
 @@ OBJ: {{[0-9a-f]+:}} 72 17 fe f8{{.*}}br.z{{.*}}rb5{{.*}}[rb0, -1056]
 @@
 @@ None of these foldable forms may leave a relocation behind (a symbol-0
-@@ relocation with the difference as addend was the m14-llvm-006 bug):
+@@ relocation with the difference as addend was the old bug):
 @@ REL-NOT: R_DADAO
 
 	.text

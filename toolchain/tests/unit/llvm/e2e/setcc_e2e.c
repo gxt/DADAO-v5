@@ -1,4 +1,4 @@
-/* setcc_e2e.c — M6 integer compare-as-value end-to-end program (LLVM-069t).
+/* setcc_e2e.c — M6 integer compare-as-value end-to-end program.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
  * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).

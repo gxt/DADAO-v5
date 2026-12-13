@@ -1,8 +1,8 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-140t: the "extend of narrow `sub 0, x`" ISel special case (LLVM-127t,
-; reshaped by LLVM-138t) used to build the canonical `ext.*` node with result
+; the "extend of narrow `sub 0, x`" ISel special case (
+; reshaped later) used to build the canonical `ext.*` node with result
 ; type i64 unconditionally and then ReplaceNode() it into an extend node whose
 ; own result type is *narrow* (e.g. `sext i16 -> i32`).  SelectionDAG::
 ; ReplaceAllUsesWith asserts on the type mismatch ("Cannot use this version of

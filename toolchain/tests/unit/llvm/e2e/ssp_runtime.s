@@ -1,5 +1,5 @@
 @@ ssp_runtime.s -- the two stack-protector externals the compiler only declares
-@@ (m14-llvm-002).  The backend emits external references to
+@@.  The backend emits external references to
 @@
 @@   __stack_chk_guard   pointer-width (8-byte) data object; the prologue loads
 @@                       it and the epilogue compares the frame copy against it.

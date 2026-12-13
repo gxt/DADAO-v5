@@ -58,9 +58,9 @@ llvm_objcopy = os.path.join(tools_dir, "llvm-objcopy")
 clang = os.path.join(tools_dir, "clang")
 file_check = os.path.join(tools_dir, "FileCheck")
 # %not inverts a command's exit code and %llvm_objdump lets a test assert on the
-# linked encoding (used by the undefined-weak relocation tests, LLVM-085t).
+# linked encoding (used by the undefined-weak relocation tests).
 # %llvm_readelf dumps the *dynamic* relocation table (`-r`), which is what the
-# dynamic-relocation tests assert on (m23-llvm-006): llvm-objdump prints no
+# dynamic-relocation tests assert on: llvm-objdump prints no
 # dynamic relocation table for EM_DADAO.
 not_tool = os.path.join(tools_dir, "not")
 llvm_objdump = os.path.join(tools_dir, "llvm-objdump")
@@ -90,10 +90,9 @@ config.substitutions.append(("%ld", os.path.abspath(os.path.join(tools_dir, "ld.
                              + " -L " + os.path.join(root, "tests", "ee-tiny")))
 
 # Locate the fixed 64 KiB Kaiwu-Tiny BootROM firmware produced by
-# `make build-bootrom` (m13-qemu-002): the contract ELF tests boot through the
+# `make build-bootrom`: the contract ELF tests boot through the
 # real power -> hmon -> entry chain.  It is also the only image the Tiny `-bios`
-# option accepts (spec/Kaiwu; the legacy flat trampoline window is gone,
-# m13-testcases-036).
+# option accepts (spec/Kaiwu; the legacy flat trampoline window is gone).
 bootrom = str(dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
               / "bootrom_tiny.bin")
 config.substitutions.append(("%bootrom", bootrom))
@@ -102,7 +101,7 @@ config.substitutions.append(("%bootrom", bootrom))
 # pipeline.  The Tiny script is the contract layout (crt + program in SRAM,
 # e_entry = 0xffff_ff00_2000, spec/Kaiwu); `tests_freestanding_tiny.lds`
 # is that single layout for the Tiny profile.
-# 资产归属（m15-testcases-011/012）：crt0 在 `tests/ee-user/`，Tiny lds 在
+# 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进 lds，`%ld` 只需带 ee-tiny 的 `-L`。
 config.substitutions.append(("%crt0", os.path.join(root, "tests", "ee-user", "crt0_user.s")))
 config.substitutions.append(("%linker_script", os.path.join(root, "tests", "ee-tiny", "tests_freestanding_tiny.lds")))

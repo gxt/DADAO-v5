@@ -12,7 +12,7 @@
 @@ RUN: echo 'trap cfx0, 0' | env DADAO_CFX_ALIAS_FILE=%t.none %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o %t.naked.o
 @@ RUN: env DADAO_CFX_ALIAS_FILE=%t.none %llvm_objdump -d --triple=dadao-unknown-elf %t.naked.o | %FileCheck %s --check-prefix=NOTABLE-OBJ
 
-@@ LLVM-135t：cfx 别名是**运行时数据**（`share/dadao/cfx-aliases.txt`），
+@@ cfx 别名是**运行时数据**（`share/dadao/cfx-aliases.txt`），
 @@ 汇编器（名字 -> 编码）与 MCInstPrinter（编码 -> 名字）共用同一张表。
 @@
 @@ 本用例证三件事（**均不重建 LLVM**，同一二进制只换数据文件）：

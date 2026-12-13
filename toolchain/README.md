@@ -4,7 +4,7 @@
 以及它们的单元测试、外部套件配置与专用脚本。上游源码不进本目录——一律由
 `一级 .manifests.toml 的 [[component]] 段` 锁定的 checkout 提供（`.work/source/<name>`）。
 
-`ADR-0071` D2/D3 把镜像层（busybox/Buildroot）划给 `userland/`；本目录（`m23-toolchain-001`）
+`ADR-0071` D2/D3 把镜像层（busybox/Buildroot）划给 `userland/`；本目录
 把工具链层从 `components/`、`tests/`、`tools/` 三处收拢到一处。`components/` 此后只保留
 chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 
@@ -54,5 +54,5 @@ chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
    （`toolchain/tests/unit/llvm/...`），门控脚本按仓库根相对路径派生。
 4. **脚本的仓库根**：本目录下的脚本用 `Path(__file__).resolve().parents[3]` 取仓库根（多一层
    `toolchain/`）；导入仓库公共模块写 `from tools.infra import paths`（`tools/` 仍是唯一实现）。
-5. **目录迁入不改判据**：`m23-toolchain-001` 是纯迁移——补丁内容、测试判据、脚本逻辑除
+5. **目录迁入不改判据**：本目录自迁移而来——补丁内容、测试判据、脚本逻辑除
    路径/导入外逐字节不变。

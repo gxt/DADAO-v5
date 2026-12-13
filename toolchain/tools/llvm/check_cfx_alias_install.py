@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cfx alias runtime-table install gate (LLVM-135t).
+"""cfx alias runtime-table install gate.
 
 The assembler and the MCInstPrinter read the cfx alias names from
 ``<exe-dir>/../share/dadao/cfx-aliases.txt`` at run time, so a **stale or
@@ -72,7 +72,7 @@ def default_install_copy() -> Path:
 def audit(source: Path, build_copy: Path, install_copy: Path) -> int:
     rep = Report()
     print("=" * 72)
-    print("check-cfx-alias-install -- runtime cfx alias table copies (LLVM-135t)")
+    print("check-cfx-alias-install -- runtime cfx alias table copies")
     print(f"  source      : {source}")
     print(f"  build tree  : {build_copy}")
     print(f"  install root: {install_copy}")

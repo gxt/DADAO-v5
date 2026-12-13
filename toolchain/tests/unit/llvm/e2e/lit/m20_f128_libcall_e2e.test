@@ -1,4 +1,4 @@
-# m20-llvm-012: f128 libcall lowering, runtime face.
+# f128 libcall lowering, runtime face.
 #
 # The backend must call the libm symbols `ceill` / `nearbyintl` / `fminl` /
 # `fmaxl` for the corresponding f128 intrinsics (the type legalizer softens

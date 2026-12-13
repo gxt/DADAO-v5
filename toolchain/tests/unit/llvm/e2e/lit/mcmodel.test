@@ -1,4 +1,4 @@
-# Code model `default` / `large` (LLVM-131t).
+# Code model `default` / `large`.
 #
 # Three properties:
 #   1. the driver accepts `-mcmodel=default|large` and treats `small` as an

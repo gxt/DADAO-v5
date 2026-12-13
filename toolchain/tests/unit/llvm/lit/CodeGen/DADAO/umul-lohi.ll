@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-073t (M6,/ G2): 64x64 multiply high half.
+; (M6,/ G2): 64x64 multiply high half.
 ;
 ; DADAO's `mul.uo rdha, rdhb, rdhc, rdhd` produces the full 128-bit product
 ; (contract-isa.md: rdha:rdhb = rdhc x rdhd, rdha = high, rdhb = low), so

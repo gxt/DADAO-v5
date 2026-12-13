@@ -1,4 +1,4 @@
-/* mcmodel_far.lds -- far code-layout link script (LLVM-131t).
+/* mcmodel_far.lds -- far code-layout link script.
  *
  * Geometry follows the tiny profile (contracts/machine.yaml + tests/ee-tiny/
  * runtime.yaml).

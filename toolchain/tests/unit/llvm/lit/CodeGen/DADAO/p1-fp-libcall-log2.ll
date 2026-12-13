@@ -1,15 +1,15 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; m23-llvm-002: the f32/f64 `log2` libcalls, the counterparts of the
-; LLVM-089t/LLVM-103t `log`/`log10` entries checked in
+; the f32/f64 `log2` libcalls, the counterparts of the
+; `log`/`log10` entries checked in
 ; p1-fp-libcall-log{,f}.ll.  The DADAO ISA has no `flog2` instruction
 ; (`contracts/opcodes.yaml`, scope `fp`), so the `flog2` DAG node is
 ; `Expand`ed to an out-of-line call to the standard C routine
 ; (RTLIB::LOG2_F64 -> RTLIB::impl_log2, RTLIB::LOG2_F32 -> RTLIB::impl_log2f,
 ; DADAOSubtarget::initLibcallLoweringInfo).  Without that registration codegen
 ; aborts with "no libcall available for flog2": python3's `Modules/mathmodule.c`
-; (`math.log2`) hit exactly that in m23-userland-005.
+; (`math.log2`) hit exactly that.
 ;
 ; The expected symbol name is the C library name mandated by the RTLIB enum,
 ; NOT read back from the backend.  The addend keeps the call out of tail

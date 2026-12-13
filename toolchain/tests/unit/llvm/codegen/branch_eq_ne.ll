@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: branch (C17 == / != compare-branch, taken + not-taken)
+; CodeGen vector: branch (C17 == / != compare-branch, taken + not-taken)
 ; Two independent equality tests; the operands come from volatile loads.
 ; LLVM lowers == / != to br.eq / br.ne (no flag register; C17).
 ;

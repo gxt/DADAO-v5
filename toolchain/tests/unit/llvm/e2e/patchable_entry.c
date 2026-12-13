@@ -1,5 +1,5 @@
 /*
- * Fixture for `-fpatchable-function-entry` (m14-llvm-003).
+ * Fixture for `-fpatchable-function-entry`.
  *
  * Nothing here depends on the option: both functions are plain external
  * definitions, so the file is also a valid "no option" baseline.  The

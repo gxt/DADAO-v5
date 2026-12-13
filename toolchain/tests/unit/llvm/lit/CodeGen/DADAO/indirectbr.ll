@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-102t (②): indirect branch (`indirectbr`, C `goto *p`).
+; (②): indirect branch (`indirectbr`, C `goto *p`).
 ; SelectionDAGBuilder turns `indirectbr` into ISD::BRIND; the backend had no
 ; action, no pattern and no selector case, so any computed goto died with
 ; "Cannot select: ... brind" (llvm-test-suite SingleSource/Benchmarks/Misc/

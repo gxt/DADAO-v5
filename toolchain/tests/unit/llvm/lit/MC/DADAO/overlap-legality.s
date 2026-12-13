@@ -7,8 +7,8 @@
 @@ RUN: echo 'rb2rb {rb2:rb3}, {rb3:rb4}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-RB
 @@ RUN: echo 'rb2rb {rb3:rb3}, {rb3:rb3}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-RB
 
-@@ Static legality rule `mreg_range_overlap` (SPEC-088t;
-@@ SimRISC-02 §寄存器组之间块赋值):
+@@ Static legality rule `mreg_range_overlap`
+@@ (SimRISC-02 §寄存器组之间块赋值):
 @@   Within-bank block assignments `rd2rd {rdha:rdha+immu6-1},
 @@   {rdhc:rdhc+immu6-1}` and `rb2rb {rbhb:...}, {rbhc:...}` are illegal
 @@   whenever the source range and the destination range intersect at all,

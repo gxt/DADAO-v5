@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: memory (load/store with non-zero element offset)
+; CodeGen vector: memory (load/store with non-zero element offset)
 ; Element 1 of an i64 array is at byte offset 8 -> exercises load/store base+imm12.
 ;
 ; IR semantics:

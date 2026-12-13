@@ -9,7 +9,7 @@
 驱动侧的两张声明表（同文件 `CASE_PRNG_GLUE` / `CASE_LE32_INPUTS`）是唯一入口：
 表里没有的用例不会拿到任何胶水。
 
-## `glue/glibc_prng.c`（`obsequi`、`ft`，TESTCASES-080t）
+## `glue/glibc_prng.c`（`obsequi`、`ft`）
 
 **问题**：两例的整份输出由 `random()` 生成 —— `obsequi` `init.c:63`
 `srandom(1)`、`init.c:66` 用 `random()` 播种 Zobrist 表；`ft` `graph.c:43`
@@ -18,8 +18,7 @@
 上游参考钉死的是 glibc 的序列，musl 的实现不同。
 
 **判据**：参考不是陈旧的 —— 未改语料的宿主 `gcc -O2` 构建可**逐字节**复现两份参考
-（`obsequi` 4445 B sha256 `daaf7e2c…`；`ft` md5 `63acb35e…`，日志
-`.work/log/testcases/TESTCASES-080t-host-*.log`）。
+（`obsequi` 4445 B sha256 `daaf7e2c…`；`ft` md5 `63acb35e…`，日志见运行期日志目录）。
 
 **做法**：`glibc_prng.c` 实现 glibc 的算法（degree 31 / separation 3 的 TYPE_3
 加性反馈、Schrage 播种、播种后 **310 次**预热丢弃、未播种态 = `srandom(1)`），以
@@ -30,7 +29,7 @@
 要求默认态 + 种子 `{0,1,2,7,12345,2147483647,4294967295}` × 100 抽**逐字节相同**
 （当前 8/8 通过）。任一差异即非零退出。
 
-## `glue/le32_to_be32.py`（`8b10b`，TESTCASES-080t）
+## `glue/le32_to_be32.py`（`8b10b`）
 
 **问题**：语料 `input.txt` 是**小端 u32 词流**，`testbench.c:59` 用
 `fread(theInputArray, numberOfWords, sizeof(unsigned int), inputFile)` 按**主机序**
@@ -45,15 +44,15 @@ sha256，并回读校验。驱动随后复读转换后文件、用 `calc.c` 的�
 
 **反例**：把语料原始（未转换）文件放回 run 副本后直接跑同一 ELF，guest 以
 `SIGSEGV`（rc=139）退出 —— 证明转换是承重的（见
-`.work/evidence/TESTCASES-080t/run.sh` 的 `inject.endian.8b10b`）。
+运行期证据目录内的 `run.sh` 的 `inject.endian.8b10b`）。
 
-## `glue/spass_symbol_equal_ptr.patch`（`SPASS`，TESTCASES-078t）
+## `glue/spass_symbol_equal_ptr.patch`（`SPASS`）
 
 **问题**：`cnf.c:2760` 把 `BOOL symbol_Equal(SYMBOL,SYMBOL)`（`SYMBOL = int`，
 `symbol.h:112/176`）强转成 `BOOL (*)(POINTER,POINTER)` 交给 `list_Member`；经不兼容
 函数类型调用是 C11 6.5.2.2p9 未定义行为。bank 分离 ABI 下调用方把两个 `POINTER` 放
 `rb16/rb17`，out-of-line `symbol_Equal` 读 `rd16/rd17` ⇒ 自由变量过滤比较到陈旧值，
-SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（/ TESTCASES-069t）。
+SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`。
 
 **做法**：补丁在 `cnf.c` 增加比较器 `cnf_SymbolEqualPointer(POINTER,POINTER)`，
 把两个 `POINTER` 还原为它们承载的 `SYMBOL`（`(SYMBOL)(intptr_t)`）后调用**原**
@@ -61,7 +60,7 @@ SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（/ TESTCASES-069t）。
 `(POINTER)SYMBOL` 存值（`symbol.h` 自身多处如此）。`symbol.h:708` 的另一处同类强转
 在语料中**无调用者**（`symbol_DeleteSymbolFromList` 只定义不使用），不在补丁范围。
 
-## `glue/lemon_configtable_clear_prototype.patch`（`lemon`，TESTCASES-078t）
+## `glue/lemon_configtable_clear_prototype.patch`（`lemon`）
 
 **问题**：`lemon.c:334` 以空参数表声明 `Configtable_clear`（无原型），
 `lemon.c:1132` 调 `Configtable_clear(0)`，而定义（`lemon.c:4839-4840`）的参数是
@@ -72,7 +71,7 @@ SPASS 后续 `list_Top(NULL)` guest `SIGSEGV`（/ TESTCASES-069t）。
 `void Configtable_clear(int (*f)(struct config *));`，于是 `0` 按空指针常量转换。
 定义（K&R 风格）与原型兼容，不做其它改动。
 
-## `glue/glibc_stdio_buffer.c`（`ClamAV`，TESTCASES-081t）
+## `glue/glibc_stdio_buffer.c`（`ClamAV`）
 
 **问题**：`ClamAV` 的上游参考是一份 interleaved stdout+stderr 文档；`cli_dbgmsg`
 （`libclamav_others.c:112-116`）用 `puts()` 写 **stdout**，数据库过期警告写 stderr。
@@ -89,7 +88,7 @@ libc 的缓冲行为；不改程序、不改参考、比较仍是 byte-exact。�
 ## 使用与证据
 
 - 驱动入口：`toolchain/tests/tset/llvm-ts/README.md`「入口」；胶水随驱动自动施加，无需手工步骤。
-- 一键证据：`.work/evidence/TESTCASES-080t/run.sh`（PRNG / 8b10b，含注入 → FAIL → `cp`+md5 还原 → PASS）。
-- 一键证据（TESTCASES-078t）：`.work/evidence/TESTCASES-078t/run.sh` —— 宿主 gcc
+- 一键证据（运行期证据目录内的 `run.sh`）：PRNG / 8b10b，含注入 → FAIL → `cp`+md5 还原 → PASS。
+- 一键证据（运行期证据目录内的 `run.sh`）—— 宿主 gcc
   判别实验（未改语料 / 修 UB 语料均复现上游参考）、两例两档定向 `pass`、源码补丁注入
   （只保留 `#include` 变更 ⇒ SPASS 回退 `fail`）→ `cp`+md5 还原 → 回绿。

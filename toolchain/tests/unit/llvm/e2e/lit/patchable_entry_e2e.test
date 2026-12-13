@@ -1,4 +1,4 @@
-# m14-llvm-003: end-to-end `-fpatchable-function-entry=2`.
+# end-to-end `-fpatchable-function-entry=2`.
 #
 # Pipeline (linked ELF, contract-elf.md):
 #   llvm-mc tests/shared/crt0/minimal_crt0.s        -> crt0.o (_start calls @main)

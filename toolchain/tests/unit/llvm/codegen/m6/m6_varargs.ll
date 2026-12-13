@@ -1,4 +1,4 @@
-; LLVM-062t / M6 CodeGen vector: variadic function (va_start + save area).
+; M6 CodeGen vector: variadic function (va_start + save area).
 ; Per spec DADAO-21 §可变参数, a variadic call writes every argument into a
 ; contiguous 8-byte-slot save area at the call-site SP (slot i at SP + i*8, in
 ; declaration order) in addition to the register assignment; `va_start` points

@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: pointer difference (C14 sub.o_orrr_dbb, positive)
+; CodeGen vector: pointer difference (C14 sub.o_orrr_dbb, positive)
 ; Two pointers into the same array are converted to integers and subtracted
 ; (ptr - ptr).  Both operands are pointer formal parameters, so they live in
 ; GPRB and the subtraction is selected as the single-instruction RB-RB->RD

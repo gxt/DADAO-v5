@@ -91,7 +91,7 @@ FMT_BY_CLASS = {
     "DADAORiii": "riii", "DADAOIiii": "iiii", "DADAORwii": "rwii",
     "DADAOOrrr": "orrr", "DADAOOrri": "orri", "DADAOOiii": "oiii",
     "DADAOCrrr": "crrr", "DADAOCiii": "ciii",
-    "DADAOLROrrr": "orrr",  # lr.*: hb = rd0 fixed (ADR-0034 D5; LLVM-121t)
+    "DADAOLROrrr": "orrr",  # lr.*: hb = rd0 fixed (ADR-0034 D5)
 }
 
 DEF_HDR = re.compile(r'^def (\w+) : (DADAO\w+)<"([^"]+)">\s*\{')
@@ -102,9 +102,9 @@ CPP_REF_RE = re.compile(r"DADAO::(\w+)")
 
 # `frem`（= libm `fmod`，余数符号随被除数）与 `forem`/`ftrem`（IEEE remainder，
 # 商取最近/平局取偶）**语义不同** ⇒ 后端禁止把 `frem` 直接接到 `forem`/`ftrem`
-# （`LLVM-126t` 用户 2026-10-22 裁定；`forem` 只经 `__builtin_dadao_remainder` 接）。
+# （用户 2026-10-22 裁定；`forem` 只经 `__builtin_dadao_remainder` 接）。
 # 取证面 = **已跟踪**的补丁树（`toolchain/llvm-project/patches`）；不使用
-# `.work/source/**`（未跟踪树，`git grep` 恒空 ⇒ 死断言，INFRA-103t）。
+# `.work/source/**`（未跟踪树，`git grep` 恒空 ⇒ 死断言）。
 FREM_WIRED_RE = re.compile(r"\(frem\b[^)]*\)\s*,\s*\(([a-z]+rem\w*)")
 REMAINDER_INTRINSIC_RE = re.compile(r"int_dadao_remainder_f(?:32|64)")
 
@@ -817,7 +817,7 @@ def load_backend_patches() -> dict[str, tuple[str, list[int]]]:
 
 
 def frem_proof(patches: dict[str, tuple[str, list[int]]]) -> tuple[list[str], int]:
-    """``frem`` 未接 ``forem``/``ftrem`` 的现场证明（INFRA-103t）。
+    """``frem`` 未接 ``forem``/``ftrem`` 的现场证明。
 
     返回 ``(接线证据列表, remainder intrinsic 模式行数)``；空列表 = 未接线。
     证据项形如 ``<补丁文件>:<补丁物理行号>``，可直接 ``sed -n '<N>p'`` 复核。
@@ -847,12 +847,12 @@ def cmd_check(args) -> int:
     n_ev = verify_evidence(rows, errors)
     n_lit = cross_check_lit(rows, errors)
 
-    # `frem` ↔ `forem`/`ftrem` 边界（INFRA-103t）：取证面 = 已跟踪补丁树，
+    # `frem` ↔ `forem`/`ftrem` 边界：取证面 = 已跟踪补丁树，
     # 注入 `(frem ...) -> (forem ...)` 即红（可达 FAIL）。
     frem_hits, n_intr = frem_proof(load_backend_patches())
     if frem_hits:
         errors.append(
-            "`frem` 被接到 `forem`/`ftrem`（语义不同，禁止；见 LLVM-126t）: "
+            "`frem` 被接到 `forem`/`ftrem`（语义不同，禁止）: "
             + ", ".join(frem_hits[:5])
         )
     if n_intr != 2:
@@ -940,7 +940,7 @@ def self_test() -> int:
           extract_buildmi(defnames, pmap,
                           {"x.cpp.patch": ("int f(){return 0;}", [1])}, ["x.cpp.patch"]) == {})
 
-    # ④ `frem` 不得接 `forem`/`ftrem`（INFRA-103t）：真实补丁树为空 + 反例必中
+    # ④ `frem` 不得接 `forem`/`ftrem`：真实补丁树为空 + 反例必中
     real_hits, real_intr = frem_proof(load_backend_patches())
     check("frem 未接 forem/ftrem（已跟踪补丁树）", not real_hits, str(real_hits[:3]))
     check("remainder intrinsic 模式 = 2（f32/f64）", real_intr == 2, str(real_intr))

@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -multiple-to-single -filetype=obj %s -o %t.opt
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t.opt | %FileCheck %s --check-prefix=OPT
 
-@@ M4 L1 向量：`-multiple-to-single` 选项开/关对照（TESTCASES-029t）。
+@@ M4 L1 向量：`-multiple-to-single` 选项开/关对照。
 @@ `spec/Toolchain-01`（DADAO-11 §汇编器选项）：多寄存器指令转换为一系列
 @@ 单寄存器指令，**助记符不变**；关闭时（默认）保持多寄存器形态。
 @@ 期望值：默认形态的编码由 opcodes.yaml 独立派生（count = 组内元素数）；

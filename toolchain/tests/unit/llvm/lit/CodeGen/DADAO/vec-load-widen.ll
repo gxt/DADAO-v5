@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-105t (①): a vector load whose type must be widened.
+; (①): a vector load whose type must be widened.
 ;
 ; clang's SROA rewrites a 24-byte aggregate copy (`struct S { int a..f; }`) into
 ; `load <6 x i32>` / `store <6 x i32>` even for a scalar-only target.  DADAO

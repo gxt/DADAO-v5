@@ -1,4 +1,4 @@
-; LLVM-138t / CodeGen runtime vector: narrow integer canonical
+; CodeGen runtime vector: narrow integer canonical
 ; extension folding (i8/i16/i32 producer consumed by an exact i64 sext/zext).
 ;
 ; Each case computes one narrow operation on volatile-loaded operands (so the

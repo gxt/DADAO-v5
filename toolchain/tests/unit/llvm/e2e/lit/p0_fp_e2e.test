@@ -1,4 +1,4 @@
-# P0 FP/bit-codegen end-to-end (LLVM-079t).
+# P0 FP/bit-codegen end-to-end.
 #
 # Compiles toolchain/tests/unit/llvm/e2e/p0_fp_e2e.c with the DADAO clang, links it against the
 # project crt0 + linker script, and runs it on qemu kaiwu-tiny with semihosting.

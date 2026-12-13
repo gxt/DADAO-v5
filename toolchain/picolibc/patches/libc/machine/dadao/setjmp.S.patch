@@ -1,6 +1,6 @@
 diff --git a/libc/machine/dadao/setjmp.S b/libc/machine/dadao/setjmp.S
 new file mode 100644
-index 0000000..a7cfa15
+index 0000000..b213a0d
 --- /dev/null
 +++ b/libc/machine/dadao/setjmp.S
 @@ -0,0 +1,107 @@
@@ -41,7 +41,7 @@ index 0000000..a7cfa15
 + * restoring it -- violating C 7.13.2.1.  The stm.o/ldm.o *RF* forms (scope:fp)
 + * carry the block in one instruction each.
 + *
-+ * LIMITATION (registered, INFRA-068t): only the MRPTR == 0 case (pure RegRAS,
++ * LIMITATION (registered): only the MRPTR == 0 case (pure RegRAS,
 + * depth <= 63) is supported.  When MRPTR != 0 (MemRAS overflow region in use)
 + * the MemRAS *contents* are not part of jmp_buf, so a longjmp that must cross
 + * a recursion deep enough to have spilled into MemRAS cannot be made exact.

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-079t (P0 ISel gap 1): `fpext (load f32)` (e.g. picolibc `(double)x`
+; (P0 ISel gap 1): `fpext (load f32)` (e.g. picolibc `(double)x`
 ; where `x` is a `volatile float`).  The expected lowering is derived from the
 ; contracts, not from the old backend:
 ;

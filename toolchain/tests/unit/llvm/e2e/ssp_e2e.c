@@ -1,5 +1,5 @@
 /*
- * Stack-protector end-to-end vector (m14-llvm-002).
+ * Stack-protector end-to-end vector.
  *
  * One source, two links, so the only difference between the control and the
  * trigger run is the number of bytes written into the 16-byte stack buffer:

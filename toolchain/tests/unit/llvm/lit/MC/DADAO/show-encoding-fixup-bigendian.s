@@ -1,4 +1,4 @@
-@@ Regression lock for (LLVM-132t): MCFixupKindInfo::TargetOffset is
+@@ Regression lock for: MCFixupKindInfo::TargetOffset is
 @@ expressed in the bit order the asm streamer uses for the --show-encoding
 @@ comment.  On this big-endian target that order is MSB-first inside the
 @@ 32-bit instruction word, so a field sitting in the low N bits starts at
@@ -49,7 +49,7 @@
 @@ CHECK:      ld.o rd1, [rb0, extg]{{.*}}@@ encoding: [0x20'A',0x04'A',A,A]
 @@ CHECK-NEXT: @@   fixup A - offset: 0, value: extg, kind: DADAO_FK_REL12
 
-@@ DADAO_FK_ABS48 (LLVM-134t): one 16-bit wyde of an absolute 48-bit address
+@@ DADAO_FK_ABS48: one 16-bit wyde of an absolute 48-bit address
 @@ for set.zw/or.w/andn.w (rwii: the wyde-position lives in byte 1, the
 @@ immediate in bytes 2-3).  The marker must cover the *low* 16-bit field,
 @@ i.e. offset 32-16 = 16 -- the old offset 0 marked the opcode/register

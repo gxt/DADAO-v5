@@ -1,4 +1,4 @@
-@@ Strictness probe for the undefined-weak exception (LLVM-085t): a
+@@ Strictness probe for the undefined-weak exception: a
 @@ *strong* reference must keep failing.  This object references `strong_fn`
 @@ without defining it, so
 @@   * linked as-is                          -> `undefined symbol: strong_fn`;

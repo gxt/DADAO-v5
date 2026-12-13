@@ -1,4 +1,4 @@
-# Narrow integer codegen end-to-end (LLVM-127t).
+# Narrow integer codegen end-to-end.
 #
 # Compiles toolchain/tests/unit/llvm/e2e/narrow_int_e2e.c, assembles the ABI probe
 # toolchain/tests/unit/llvm/e2e/narrow_int_e2e_abi.s, links both against the project crt0 + linker

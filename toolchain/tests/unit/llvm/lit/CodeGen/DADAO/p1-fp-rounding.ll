@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-125t (M9; contract-fp.md §roundint = SimRISC-07): roundToIntegral.
+; (M9; contract-fp.md §roundint = SimRISC-07): roundToIntegral.
 ; Every rounding intrinsic lowers to exactly ONE `fornd rfHB, rfHC, immu6` --
 ; no libcall and no compare sequence.  `immu6` is the six-way one-hot rounding
 ; mode (NOT an element count):
@@ -18,7 +18,7 @@
 ; (round).  Each function is named after the input it is read with, so a swap
 ; of the 0x01/0x02 patterns makes the corresponding imm check fail.
 ;
-; KNOWN DEVIATION (SPEC-161t; contract-fp.md §roundint): the ISA has no
+; KNOWN DEVIATION (contract-fp.md §roundint): the ISA has no
 ; nearbyint variant that suppresses the inexact status bit, so llvm.nearbyint
 ; takes the dynamic mode 0x20 exactly like llvm.rint: the value is identical,
 ; but NX (rf0[4]) may be set.  Non-strict LLVM marks both intrinsics
@@ -26,7 +26,7 @@
 ; pin the instruction + imm only -- they deliberately do NOT assert NX.
 ;
 ; `fornd` is still `scope: excluded` in contracts/opcodes.yaml, so it traps
-; with ILLI at run time until SPEC-162t flips it; these are CodeGen tests.
+; with ILLI at run time until the spec flips it; these are CodeGen tests.
 
 declare double @llvm.floor.f64(double)
 declare double @llvm.ceil.f64(double)

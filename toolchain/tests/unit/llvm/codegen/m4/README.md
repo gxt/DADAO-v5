@@ -1,14 +1,13 @@
 # L3 execution vectors — M4 (multi-TU / multi-section ELF link)
 
 Source IR vectors for the **M4** end-to-end test (IR → codegen per TU → `ld.lld`
-→ ELF → QEMU), owned by `TESTCASES-030t` and wired into a gate by `INTEG-016t`.
+→ ELF → QEMU), wired into a gate.
 
 They live under `toolchain/tests/unit/llvm/codegen/m4/`, i.e. **the same tree as the M3 L3
 vectors**, but use a **separate manifest** (`m4/expected.yaml`).  The M3 driver
 (`tools/testcases/unit/run_codegen_e2e.py`) reads only `toolchain/tests/unit/llvm/codegen/expected.yaml`
 and never recurses into `m4/`, so these vectors do **not** enter the M3 gate.
-This directory is not yet wired into `make check` / `make test-elf` either —
-`INTEG-016t` adds that gate.
+This directory is wired through `make test-elf`; the M4 gate consumes them.
 
 ## Conventions
 
@@ -52,11 +51,11 @@ QEMU (no `subprocess`/`os.system`/`Popen` in the file).
 
 > **Note (measured, not assumed).**  Conditional branches are always intra-TU and
 > intra-`.text`, so the assembler resolves them **in place** at assembly time
-> (`LLVM-041t`/`LLVM-055t`); they do not become link-time relocations.  What the
+> at assembly time; they do not become link-time relocations.  What the
 > vectors guarantee is that the CodeGen **instruction forms** whose fields the
 > `REL20`/`REL14` relocations patch (riii / rrii compare-branches) are executed
 > end-to-end.  The actual *relocation* emission for those types is covered by the
-> L1 MC vectors (`TESTCASES-029t`) and by `INTEG-016t`.
+> L1 MC vectors and by the M4 gate.
 
 ## Program ↔ coverage ↔ derivation table
 
@@ -70,17 +69,17 @@ QEMU (no `subprocess`/`os.system`/`Popen` in the file).
 
 `*` Section mapping is the standard LLVM ELF mapping (`constant` → `.rodata`,
 non-constant non-zero init → `.data`, non-constant zero init → `.bss`), which
-matches the measured M4 section emission in `LLVM-055t`.  The definitive
-per-section check is `INTEG-016t`'s `llvm-readobj` assertion.
+matches the standard LLVM ELF mapping.  The definitive
+per-section check is the M4 gate's `llvm-readobj` assertion.
 
-## `not` / `neg` vectors (`TESTCASES-032t`)
+## `not` / `neg` vectors
 
 `notneg_not` and `notneg_neg` cover the **alternative functionality** of the
 pseudos deleted by , expressed with the real instructions / IR:
 
 | Function | Real instruction (L1) | IR here | Widths |
 |----------|----------------------|---------|--------|
-| `not` | `xnor.o rd, rc, rd0` | `xor x, -1` | 64-bit only (`xnor.b/w/t` deleted by `SPEC-069t`) |
+| `not` | `xnor.o rd, rc, rd0` | `xor x, -1` | 64-bit only (`xnor.b/w/t` deleted from the ISA) |
 | `neg` | `sub.sb`/`sub.sw`/`sub.st rd, rd0, rc`; `sub.so {rd0, rd}, rd0, rc` | `sub iN 0, x` + sign-extend | 8/16/32/64-bit signed |
 
 Both programs fold all 64 bits of the computed `~x` / `-x` results into the

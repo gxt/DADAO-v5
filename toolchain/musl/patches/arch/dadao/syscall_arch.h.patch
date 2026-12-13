@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/syscall_arch.h b/arch/dadao/syscall_arch.h
 new file mode 100644
-index 0000000..7014cd3
+index 0000000..d17f546
 --- /dev/null
 +++ b/arch/dadao/syscall_arch.h
 @@ -0,0 +1,520 @@
@@ -64,7 +64,7 @@ index 0000000..7014cd3
 +#define __SYSCALL_LL_O(x) (x)
 +
 +/*
-+ * SysV IPC `ipc_perm.mode` (m20-infra-024, 方案 B).
++ * SysV IPC `ipc_perm.mode` (方案 B).
 + *
 + * The kernel keeps the asm-generic `ipc64_perm`: `__kernel_mode_t` is a 32-bit
 + * `unsigned int`, so `mode` is a 32-bit big-endian field at offset 20
@@ -75,7 +75,7 @@ index 0000000..7014cd3
 + * Do NOT define SYSCALL_IPC_BROKEN_MODE here: that switch exists for the old
 + * big-endian ports whose kernel reports a 16-bit mode (arm/sh/m68k/
 + * microblaze).  DADAO is not one of them; enabling it in src/ipc/*ctl.c would
-+ * shift the correct 32-bit 0x1b6 down to 0 (ISS-249, m20-infra-024).
++ * shift the correct 32-bit 0x1b6 down to 0 (ISS-249).
 + */
 +
 +/*

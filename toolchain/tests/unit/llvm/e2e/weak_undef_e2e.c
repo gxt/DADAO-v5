@@ -1,4 +1,4 @@
-/* Undefined weak function hook, end to end (LLVM-085t).
+/* Undefined weak function hook, end to end.
  *
  * `weak_hook` is declared weak and (in this variant) never defined, so it stays
  * an *undefined weak* function at link time.  ELF weak semantics give such a

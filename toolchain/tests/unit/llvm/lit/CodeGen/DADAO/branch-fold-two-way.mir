@@ -10,10 +10,10 @@
 # is the layout fall-through.  `branch-folder` then has to keep an explicit
 # unconditional branch (the "cond + jump" two-way form produced by
 # `insertBranch` with a non-null FBB), and removes the redundant jump of the
-# guard block (via `removeBranch`).  Before LLVM-059t the pass aborted with
+# guard block (via `removeBranch`).  The pass used to abort with
 # "Target didn't implement TargetInstrInfo::insertBranch!".
 #
-# Checks (driven by `make check-lit`; the suite is wired in by INTEG-016t):
+# Checks (driven by `make check-lit`):
 #   * bb.*.cond   -- conditional `br_p_rd` *followed by* an unconditional
 #                    `jump_iiii` => the two-way insert shape;
 #   * bb.*.done   -- conditional `br_nz_rd` with NO trailing unconditional

@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: arithmetic (C12 high-wyde constant materialisation)
+; CodeGen vector: arithmetic (C12 high-wyde constant materialisation)
 ; The 64-bit constant occupies all four 16-bit wydes, forcing a set.zw/or.w sequence.
 ;
 ; IR semantics:

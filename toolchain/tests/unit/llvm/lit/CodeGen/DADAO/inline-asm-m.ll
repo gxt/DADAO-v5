@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-119t //(2): inline-asm *memory* operands.
+; /(2): inline-asm *memory* operands.
 ;
 ; Before this change the target had no `SelectInlineAsmMemoryOperand` override,
 ; so SelectionDAGISel::SelectInlineAsmMemoryOperands hit

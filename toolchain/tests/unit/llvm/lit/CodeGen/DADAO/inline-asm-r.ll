@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-086t /(e): a lone "r" inline-asm constraint has to name a
+; (e): a lone "r" inline-asm constraint has to name a
 ; register class.  DADAO maps it to the data bank (GPRD RegClass, i.e. the rd
 ; registers), the canonical i64 class registered with
 ; `addRegisterClass(MVT::i64, GPRDRegClass)` (DADAOISelLowering.cpp).  Before

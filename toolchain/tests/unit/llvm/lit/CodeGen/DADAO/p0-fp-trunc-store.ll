@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-088t ((d)): storing a truncated `double` as a `float` (C
+; ((d)): storing a truncated `double` as a `float` (C
 ; `*p = (float)x` / `*(float *)&out = d`).  The expected lowering is derived
 ; from the contracts, not from the backend:
 ;

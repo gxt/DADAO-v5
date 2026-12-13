@@ -1,5 +1,5 @@
 /*
- * m20-llvm-012: runtime face of the f128 (long double) libcall fix.
+ * runtime face of the f128 (long double) libcall fix.
  *
  * The bug: `llvm.ceil.f128` / `llvm.nearbyint.f128` / `llvm.minnum.f128` /
  * `llvm.maxnum.f128` had no RTLIB implementation on DADAO, so the type

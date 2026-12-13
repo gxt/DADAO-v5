@@ -3,6 +3,6 @@
 
 @@ Verify that the DADAO target is registered in llvm-mc --version.
 @@ This is the degraded-path smoke test (AsmParser not yet implemented).
-@@ Full assembly tests will be added when LLVM-006t introduces the AsmParser.
+@@ Full assembly tests are covered by the other MC vectors (AsmParser).
 
 @@ CHECK-VERSION: dadao - DADAO SimRISC

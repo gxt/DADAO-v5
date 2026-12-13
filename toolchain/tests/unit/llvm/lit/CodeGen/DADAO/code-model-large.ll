@@ -3,7 +3,7 @@
 ; RUN: %llc -march=dadao -O2 -code-model=small -filetype=asm %s -o - | %FileCheck %s --check-prefix=SMALL
 ; RUN: %not --crash %llc -march=dadao -O2 -code-model=medium -filetype=asm %s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=REJECT
 ;
-; LLVM-131t: code model `default` (CodeModel::Small) versus
+; code model `default` (CodeModel::Small) versus
 ; `large`.
 ;
 ; The direct call/jump form reaches its target through a 24-bit PC-relative

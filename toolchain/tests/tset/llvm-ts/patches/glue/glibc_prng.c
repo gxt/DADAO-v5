@@ -1,5 +1,5 @@
 /*
- * glibc_prng.c -- test glue (TESTCASES-080t): a portable implementation of
+ * glibc_prng.c -- test glue: a portable implementation of
  * glibc's `srandom()`/`random()` pair.
  *
  * Why this file exists

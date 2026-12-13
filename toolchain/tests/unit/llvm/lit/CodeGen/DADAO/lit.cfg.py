@@ -6,7 +6,7 @@
 # kinds are LLVM IR (`.ll`) and post-RA MIR (`.mir`).  Mirrors
 # toolchain/tests/unit/llvm/lit/MC/DADAO/lit.cfg.py.
 #
-# It is wired into `make check-lit` by INTEG-016t (this also resolves).
+# It is wired into `make check-lit`.
 
 import os
 import sys
@@ -50,8 +50,7 @@ import paths as dadao_paths
 #
 # A bare `LLVM_TOOLS_DIR` is rejected loudly.  Silently preferring it is what
 # lets a stale or foreign toolchain look green while `make install-host` was
-# never run (LLVM-125t used the overlay for exactly that reason and had to
-# remember it;records the class of mistake).
+# never run (the overlay bypass is exactly the trap this rejects).
 site_tools_dir = getattr(config, 'llvm_tools_dir', None)
 env_tools_dir = os.environ.get('LLVM_TOOLS_DIR', '')
 allow_override = os.environ.get('DADAO_LIT_ALLOW_TOOLS_OVERRIDE', '') == '1'

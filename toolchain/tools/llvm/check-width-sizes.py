@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-width-sizes: DADAO 64-bit width / DWARF64 probe (LLVM-130t, L1).
+"""check-width-sizes: DADAO 64-bit width / DWARF64 probe (L1).
 
 ADR-0036 D1 makes DADAO a native 64-bit target.  Two properties must hold for
 the installed toolchain, and both used to be wrong:
@@ -55,7 +55,7 @@ Usage
                                   --link-arg=-fuse-ld=lld      # negative control
 
 Cost: ~2 s (8 tiny compiles/links).  Temporary work goes to
-``/tmp/opencode/LLVM-130t/`` (never into the repository).
+``/tmp/opencode/check-width-sizes/`` (never into the repository).
 """
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
 import paths as _paths  # noqa: E402
 
 TARGET = "dadao-unknown-elf"
-WORK_ROOT = Path("/tmp/opencode/LLVM-130t")
+WORK_ROOT = Path("/tmp/opencode/check-width-sizes")
 TIMEOUT = 120
 
 
@@ -546,7 +546,7 @@ def self_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="DADAO 64-bit width / DWARF64 probe (LLVM-130t, L1).")
+        description="DADAO 64-bit width / DWARF64 probe (L1).")
     parser.add_argument("--clang", help="clang to probe (default: install root)")
     parser.add_argument("--readelf", help="llvm-readelf (default: install root)")
     parser.add_argument("--dwarfdump", help="llvm-dwarfdump (default: install root)")

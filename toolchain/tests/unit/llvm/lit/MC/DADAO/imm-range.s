@@ -19,8 +19,8 @@
 @@ RUN: echo 'jump [rb0, 6]'                 | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ALIGN
 @@ RUN: echo 'br.eq {rd8, rd0}?, [rb0, 6]'  | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ALIGN
 
-@@ Assembly immediate field range validation (LLVM-054t;
-@@ contract-asm.md//, contract-asm-list.md
+@@ Assembly immediate field range validation
+@@ (contract-asm.md, contract-asm-list.md
 @@ 「立即数范围速查」).
 @@
 @@ Every immediate maps to a fixed-width encoding field; the code emitter masks

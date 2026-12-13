@@ -1,4 +1,4 @@
-# Stack protector end-to-end and object-level vector (m14-llvm-002).
+# Stack protector end-to-end and object-level vector.
 #
 # The DADAO backend supports -fstack-protector* by lowering the guard through
 # RTLIB::STACK_CHECK_GUARD -> __stack_chk_guard and the fail block through

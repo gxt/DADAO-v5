@@ -1,8 +1,7 @@
 # `toolchain/tests/unit/llvm/` — LLVM 模块自身用例（unit scope）
 
-> `TESTCASES-074t`（2026-10-27）由旧顶层 `llvm/` 迁入（P4 unit 迁移）；迁移期符号链接与
-> 旧薄 wrapper 已由 `TESTCASES-084t` 删除。`e2e/`（工具链编译→链接→运行）于 `TESTCASES-084t`
-> 由顶层 `e2e/` 归入本目录。
+> 本目录由旧顶层 `llvm/` 迁入（P4 unit 迁移）；迁移期符号链接与旧薄 wrapper 已删除。
+> `e2e/`（工具链编译→链接→运行）由顶层 `e2e/` 归入本目录。
 
 目录与门控（判据未改，只搬家 + 接线）：
 

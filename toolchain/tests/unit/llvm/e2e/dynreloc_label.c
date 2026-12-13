@@ -1,4 +1,4 @@
-/* Block-address values in a position-independent object (m23-llvm-006).
+/* Block-address values in a position-independent object.
  *
  * `&&label` used as data forces the address into a register, i.e. it is a
  * *code* operand and not a slot in a table.  Under -fPIC / -fPIE that value

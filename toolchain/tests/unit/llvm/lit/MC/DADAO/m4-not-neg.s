@@ -5,7 +5,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ M4 L1 向量：`not`/`neg` 功能的**底层真实指令**（TESTCASES-032t）。
+@@ M4 L1 向量：`not`/`neg` 功能的**底层真实指令**。
 @@ 决策源 = （2026-10-06）：`not.{b,w,t,o}`/`neg.{b,w,t,o}` 已删，
 @@ 需要功能时直接书写真实指令：
 @@   * `not`（64 位按位取反）  → `xnor.o rd, rc, rd0`
@@ -14,13 +14,13 @@
 @@       （`contract-isa//`）
 @@   * `neg`（64 位取负）      → `sub.so {rd0, rd}, rd0, rc`（双目的 `rdha:rdhb = rdhc − rdhd`）
 @@       （`contract-isa`）
-@@ 已删的窄位宽逻辑 `xnor.b/w/t`（`SPEC-069t`）**无**对应用户指令，故 `not` **仅** 64 位。
+@@ 已删的窄位宽逻辑 `xnor.b/w/t` **无**对应用户指令，故 `not` **仅** 64 位。
 @@
 @@ 下方 `OBJ` 字节行的 4 字节（大端）由 `tools/testcases/validate_mc_vectors.py`
 @@ **独立派生自** `contracts/opcodes.yaml`（`xnor.o_orrr_rd`=0x402C0000 /
 @@ `sub.sb_orrr_rd`=0x43A40000 / `sub.sw_orrr_rd`=0x42A40000 /
 @@ `sub.st_orrr_rd`=0x41A40000 / `sub.so_rrrr_rd`=0x53000000），**不调用** `llvm-mc`。
-@@ 本向量暂不接入门控（首行标记）；由 INTEG-016t 移除。
+@@ 本向量已接入门控。
 @@
 @@ @category roundtrip
 

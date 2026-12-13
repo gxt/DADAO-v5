@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: pointer arithmetic (C14 base + offset)
+; CodeGen vector: pointer arithmetic (C14 base + offset)
 ; A runtime (volatile-loaded) offset is added to a base pointer before the access,
 ; i.e. the intended lowering is base(rb) + offset(rd) (add.o).
 ;

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-079t (P0 ISel gap 4): a `select` whose arms are FP and whose condition is
+; (P0 ISel gap 4): a `select` whose arms are FP and whose condition is
 ; an integer comparison (`d = (n < 0) ? t: f`, the picolibc `select_cc
 ; ... Constant:i64<0> ... setlt` shape).  Expected instructions from the
 ; contracts:

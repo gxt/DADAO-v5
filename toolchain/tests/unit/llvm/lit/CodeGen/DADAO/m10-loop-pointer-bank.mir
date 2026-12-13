@@ -1,6 +1,6 @@
 # RUN: %llc -mtriple=dadao -run-pass=dadao-pointer-phi-bank -verify-machineinstrs -o - %s | %FileCheck %s
 #
-# LLVM-139t: DADAOPointerPHIBank operand-order normalization.
+# DADAOPointerPHIBank operand-order normalization.
 #
 # A machine ADD_PSEUDO is a two-operand GPRD pseudo, so the loop pointer may be
 # either operand (the order follows the DAG).  The rebuilt add_o_bbd is

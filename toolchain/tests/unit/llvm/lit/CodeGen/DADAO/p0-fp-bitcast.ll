@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-079t (P0 ISel gap 3): `bitcast double <-> i64` (C `union`/type punning,
+; (P0 ISel gap 3): `bitcast double <-> i64` (C `union`/type punning,
 ; and the middle step of the generic fabs/copysign expansion).  The expected
 ; instructions come from contract-fp.md"rf_move":
 ;

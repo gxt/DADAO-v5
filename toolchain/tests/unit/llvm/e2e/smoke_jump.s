@@ -7,7 +7,7 @@
 @@
 @@ NOTE: the wyde position must be written as a named token wp0/wp1/wp2/wp3.
 @@       Bare numeric 0/1/2/3 is rejected by the assembler (Error), and wpN is
-@@       encoded verbatim (LLVM-045t).
+@@       encoded verbatim.
 @@
 @@ Layout:
 @@   [0x00] set.zw rb16, wp0, 0x0030   ; build SYS_EXIT block address (RAM)

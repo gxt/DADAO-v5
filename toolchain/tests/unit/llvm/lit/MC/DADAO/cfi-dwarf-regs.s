@@ -1,4 +1,4 @@
-@@ DADAO DWARF register numbering + CFI (m14-llvm-004).
+@@ DADAO DWARF register numbering + CFI.
 @@
 @@ Before this task DADAO had no DwarfRegNum table, so
 @@ MCRegisterInfo::getDwarfRegNum() answered -1 for every register and the

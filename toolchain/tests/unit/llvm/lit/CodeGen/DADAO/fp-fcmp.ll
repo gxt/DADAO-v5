@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t: all twelve `fcmp` conditions reach the hardware FP
+; all twelve `fcmp` conditions reach the hardware FP
 ; compare `foqcmp`/`ftqcmp` -- one compare instruction per condition, no
 ; libcall.  contract-fp.md: the compare writes -1/0/1 for ordered results
 ; and a *positive* qNaN for unordered, so the ordered/unordered predicates that

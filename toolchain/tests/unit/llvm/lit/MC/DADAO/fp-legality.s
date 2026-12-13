@@ -25,15 +25,15 @@
 @@ RUN: echo 'it2fo rf4, rd8, 4' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-SBZ
 @@ RUN: echo 'ut2fo rf4, rd8, 0x20' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-SBZ
 
-@@ FP assemble-time static legality checks (SPEC-088t; contracts/legality_rules.yaml):
+@@ FP assemble-time static legality checks (contracts/legality_rules.yaml):
 @@   dst_rf0              -- rf0 is the FCSR and cannot be an FP destination
 @@                           (rf0 as a *source* is legal).  34 instructions
 @@                           (16 scalar orrr + 15 orri convert/root/round/copy
 @@                           + 3 cs_rf); for the rf2rf block copy the rule
 @@                           covers the whole destination range.
-@@                           ftrnd/fornd (LLVM-125t) are covered by
+@@                           ftrnd/fornd are covered by
 @@                           fp-round-encoding.s together with encode_onehot;
-@@                           ftmin/ftmax/fomin/fomax (LLVM-124t) carry the same
+@@                           ftmin/ftmax/fomin/fomax carry the same
 @@                           rule (4 more scalar orrr forms).
 @@   mreg_range_overlap   -- the two same-bank RF `{start:end}` groups of the
 @@                           rf2rf block copy must be disjoint (any

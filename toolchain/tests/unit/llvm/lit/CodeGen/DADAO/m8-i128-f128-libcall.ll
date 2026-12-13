@@ -1,8 +1,8 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-113t: the four 128-bit integer <-> binary128 conversions are
-; out-of-line compiler-rt TF libcalls.  LLVM-106t registered the i32/i64 forms
+; the four 128-bit integer <-> binary128 conversions are
+; out-of-line compiler-rt TF libcalls.  The i32/i64 forms were registered
 ; only; picolibc's strtold.c reaches `uitofp i128 -> fp128` and aborts with
 ; "unsupported library call operation".  The entry points checked here are the
 ; compiler-rt `GENERIC_TF_SOURCES` names (NOT read back from the backend):

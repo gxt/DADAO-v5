@@ -11,8 +11,8 @@
 @@ RUN: echo 'rf2rd {rd0}, {rf4}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-RD0
 @@ RUN: echo 'rf2rd {rd0:rd2}, {rf4:rf6}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-RD0
 
-@@ FP assemble-time static legality check for `dst_rd0` (SPEC-089t;
-@@ contracts/legality_rules.yaml, contracts/fp_semantics.yaml):
+@@ FP assemble-time static legality check for `dst_rd0`
+@@ (contracts/legality_rules.yaml, contracts/fp_semantics.yaml):
 @@   dst_rd0 -- the FP instructions whose destination is an RD register must not
 @@             write rd0 (the hard-wired zero register).  The 15 forms are:
 @@             convert_f2i 8 (ft2it/ft2io/ft2ut/ft2uo/fo2it/fo2io/fo2ut/fo2uo),

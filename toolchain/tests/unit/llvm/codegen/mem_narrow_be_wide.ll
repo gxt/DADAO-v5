@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: memory (C13 big-endian narrow i16/i32 load + extension)
+; CodeGen vector: memory (C13 big-endian narrow i16/i32 load + extension)
 ; A 64-bit value is stored once; i16/i32 lanes are read at non-zero byte offsets.
 ; Big-endian: i32 @4 = 0x55667788; i16 @0 = 0x1122; i16 @6 = 0x7788.
 ; Sign extension is made observable in the 0..255 exit channel by extracting the

@@ -1,4 +1,4 @@
-# m20-llvm-010: 128-bit values across the calling convention (values + shape).
+# 128-bit values across the calling convention (values + shape).
 #
 # Runtime: `__int128` / `__float128` named parameters, returns and
 # `va_arg` read the correct value on the Kaiwu-Tiny machine; the guest exit

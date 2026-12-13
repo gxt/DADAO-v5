@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-125t (M9): f32 counterpart of p1-fp-rounding.ll.  The f32 rounding
+; (M9): f32 counterpart of p1-fp-rounding.ll.  The f32 rounding
 ; intrinsics select `ftrnd` (tetra float, p = 24) with the same one-hot immu6
 ; mode encoding as `fornd` (contract-fp.md §roundint = SimRISC-07):
 ;
@@ -16,7 +16,7 @@
 ; called floorf/ceilf/truncf/roundf/rintf/nearbyintf).  Same known deviation
 ; as the f64 test: nearbyint uses 0x20 and may set NX; the imm-only checks
 ; below do not assert NX.  `ftrnd` is still `scope: excluded` (ILLI at run
-; time) until SPEC-162t.
+; time) until the spec flips it.
 
 declare float @llvm.floor.f32(float)
 declare float @llvm.ceil.f32(float)

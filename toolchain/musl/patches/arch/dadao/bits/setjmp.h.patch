@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/setjmp.h b/arch/dadao/bits/setjmp.h
 new file mode 100644
-index 0000000..7d07fd9
+index 0000000..854b986
 --- /dev/null
 +++ b/arch/dadao/bits/setjmp.h
 @@ -0,0 +1,47 @@
@@ -34,10 +34,10 @@ index 0000000..7d07fd9
 + * is exact.  When MRPTR != 0 the MemRAS *contents* are not part of jmp_buf, so
 + * a longjmp spanning a recursion deep enough to have spilled into MemRAS
 + * cannot be restored exactly.  The same limitation is carried by the picolibc
-+ * port (INFRA-068t) and is not exercised by the P1 static target, whose
++ * port and is not exercised by the P1 static target, whose
 + * startup leaves ra0 at its reset value 0.
 + *
-+ * sigsetjmp/siglongjmp ARE provided (src/signal/dadao/sigsetjmp.s, INFRA-089t):
++ * sigsetjmp/siglongjmp ARE provided (src/signal/dadao/sigsetjmp.s):
 + * sigsetjmp/__sigsetjmp take the upstream two-argument (env, savemask) form;
 + * savemask == 0 is a plain setjmp, otherwise the mask is stored on the first
 + * return and restored on the siglongjmp path by musl's generic

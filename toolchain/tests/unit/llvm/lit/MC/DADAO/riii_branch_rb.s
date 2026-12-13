@@ -2,14 +2,14 @@
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=OBJ
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
-@@ LLVM-049t: riii br.z/br.nz variant selection is driven by the register bank of
+@@ riii br.z/br.nz variant selection is driven by the register bank of
 @@ the condition operand, for both symbolic (expression) and numeric offsets.
 @@   br.z  {rdN}? -> op 0x6A (RD)   br.z  {rbN}? -> op 0x72 (RB)
 @@   br.nz {rdN}? -> op 0x6B (RD)   br.nz {rbN}? -> op 0x73 (RB)
 @@ Encoding (riii): word = (op<<24) | (reg<<18) | (bytes>>2 & 0x3FFFF)
 @@
 @@ The symbolic cases exercise the MC AsmParser expression-offset bypass (the
-@@ path fixed by LLVM-049t); the numeric cases exercise MatchInstructionImpl,
+@@ path); the numeric cases exercise MatchInstructionImpl,
 @@ which was already bank-aware.  Both must agree.
 
 @@ --- symbolic (expression) offsets: all four target Lend at +16/+12/+8/+4 ---

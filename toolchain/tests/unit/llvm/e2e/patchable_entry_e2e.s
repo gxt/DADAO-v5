@@ -1,4 +1,4 @@
-@@ patchable_entry_e2e.s -- m14-llvm-003 end-to-end vector.
+@@ patchable_entry_e2e.s -- `-fpatchable-function-entry` end-to-end vector.
 @@
 @@ `main` is written by hand (the compiler-generated slots live in the C object)
 @@ and calls `patched` from toolchain/tests/unit/llvm/e2e/patchable_entry.c, which is
@@ -12,7 +12,7 @@
 @@     dropped with a diagnostic or corrupt the layout).
 @@
 @@ No `.cfi_*` directives on purpose: the DWARF/CFI coverage for the sled belongs
-@@ to m14-llvm-004.
+@@ to the CFI probe (`cfi_e2e.s`).
 @@ `globl main` because crt0 (tests/shared/crt0/minimal_crt0.s) calls it.
 
 	.text

@@ -1,16 +1,16 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-114t (remainder): the f128 math intrinsics used by the 12
-; remaining picolibc libm/ld TUs lower to out-of-line libm calls.  LLVM-106t
-; registered the arithmetic/comparison/convert libcalls; the math face was
-; missing, so makeLibCall aborted with "unsupported library call operation".
+; The f128 math intrinsics used by the 12 remaining picolibc libm/ld TUs
+; (remainder among them) lower to out-of-line libm calls.  The arithmetic/
+; comparison/convert libcalls were registered; the math face was missing, so
+; makeLibCall aborted with "unsupported library call operation".
 ;
 ; The twelve symbols below are libm entry points (musl/picolibc `libc.a`),
 ; NOT compiler-rt builtins (does not apply).  floor/rint/round/trunc/log
 ; are required by the observed TUs; sqrt/fma are latent (same unregistered
 ; RTLIB entries, proven with minimal IR).  ceil/nearbyint/minnum/maxnum/modf
-; were added by m20-llvm-012: picolibc's `-D_TEST_LONG_DOUBLE` math tests
+; were added for picolibc's `-D_TEST_LONG_DOUBLE` math tests
 ; reach those f128 nodes through `ceill`/`nearbyintl`/`fminl`/`fmaxl`/`modfl`,
 ; and the type legalizer aborted with "unsupported library call operation"
 ; while the RTLIB entries had no registered implementation.

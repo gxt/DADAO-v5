@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-128t (M9): bit scan / population count / whole-word reversal.
+; (M9): bit scan / population count / whole-word reversal.
 ;
 ; The ISA carries three bit-count instructions (contract-isa.md
 ;and four per-block reversal instructions.  Their
@@ -16,7 +16,7 @@
 ;                                (k = 1 -> bitreverse64); rev.t k = 8 is
 ;                                bswap32.
 ;
-; Before this task the backend expanded all of them (LLVM-079t/LLVM-097t,
+; The backend used to expand all of them (
 ; `clz` = 10 instructions, `bswap64` = 7, `ctpop` = mul.uo-based), so the
 ; CHECK-NOT lines pin the instruction counts down to one.
 
@@ -90,7 +90,7 @@ define i64 @bswap64(i64 %x) {
   ret i64 %r
 }
 
-; Since LLVM-127t i32 is a legal type, `bswap i32` is selected directly by the
+; Since i32 is a legal type, `bswap i32` is selected directly by the
 ; `rev.t k = 8` pattern (one instruction); the following `ext.uo` is only the
 ; i32 -> i64 canonical zero-extension of the returned value.  Neither `rev.o`
 ; nor `shr.uo` may appear.

@@ -15,7 +15,7 @@
 @@ RUN: echo 'cfx2rd cfx_foo_bar[5], rd1' | env DADAO_CFX_ALIAS_FILE=%t.v2 %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o %t.v2.o
 @@ RUN: env DADAO_CFX_ALIAS_FILE=%t.v2 %llvm_objdump -d --triple=dadao-unknown-elf %t.v2.o | %FileCheck %s --check-prefix=V2-OBJ
 
-@@ LLVM-141t：cfx 别名表 `format=2` 的 **stride 数组**（cg6）：
+@@ cfx 别名表 `format=2` 的 **stride 数组**（cg6）：
 @@   `array <name-base> <cfxha> <cg> <rc-base> <count> <stride>`，
 @@   元素 N 的 rc = rc-base + N*stride。cg6 每 4 个 rc 一个空间块
 @@   （i = 0..15，rc = 4i + K，K = 0..3 -> desc/start/size/attr）。

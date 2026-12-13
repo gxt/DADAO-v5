@@ -1,5 +1,5 @@
-/* Minimal freestanding C translation unit for the DADAO clang target lit test
- * (LLVM-063t).  It only exercises the integer/pointer ABI surface the DADAO
+/* Minimal freestanding C translation unit for the DADAO clang target lit test.
+ * It only exercises the integer/pointer ABI surface the DADAO
  * backend supports: no headers, no libc, no floating point, no varargs. */
 
 long clang_add3(long a, long b, long c) { return a + b + c; }

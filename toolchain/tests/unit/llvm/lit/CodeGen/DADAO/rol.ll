@@ -1,13 +1,13 @@
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-116t (M9;as amended 2026-10-19): the ISA has one
+; (M9;as amended 2026-10-19): the ISA has one
 ; single-direction rotate, `rol.o` (010-001 orrr / 011-001 orri).
 ;   * ISD::ROTL is selected directly: constant amount -> one `rol.o` (orri),
 ;     variable amount -> one `rol.o` (orrr);
 ;   * ISD::ROTR is custom-lowered to `rol(x, (64-n) mod 64)`: a constant
 ;     amount folds to the one-instruction immediate form, a variable amount
 ;     costs one negation (`sub.o rd, rd0, n`) plus one `rol.o`.
-; LLVM-099t used `Expand` for both directions (no rotate instruction then);
+; used `Expand` for both directions (no rotate instruction then);
 ; the measured Expand cost was 5 instructions (constant) / 7 (variable).
 ;
 ; Narrow i32/i16/i8 rotates are expanded to i64 shifts by

@@ -4,7 +4,7 @@
 @@ RUN: echo 'ret rd0, -1' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR
 @@ RUN: echo 'ret rd0, foo' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR
 
-@@ Static legality rule `dst_rd0_nonzero` (SPEC-083t; SimRISC-06 §函数返回):
+@@ Static legality rule `dst_rd0_nonzero` (SimRISC-06 §函数返回):
 @@   `ret rdHA, imms18` with rdHA == rd0 requires imms18 == 0; otherwise the
 @@   instruction is illegal and the assembler must hard-error (Error level,
 @@   never a warning).  Applies to `ret` only.

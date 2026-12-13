@@ -1,10 +1,10 @@
 diff --git a/src/signal/dadao/restore.s b/src/signal/dadao/restore.s
 new file mode 100644
-index 0000000..757e95f
+index 0000000..41593a8
 --- /dev/null
 +++ b/src/signal/dadao/restore.s
 @@ -0,0 +1,40 @@
-+@@ DADAO signal return trampoline (m14-infra-005).
++@@ DADAO signal return trampoline.
 +@@
 +@@ The kernel enters a handler with the return address it pushed on the
 +@@ hardware return-address stack (spec/SimRISC-00「返回地址栈」: the OS owns the RA

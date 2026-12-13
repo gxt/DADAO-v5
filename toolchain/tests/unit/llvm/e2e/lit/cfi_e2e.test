@@ -1,4 +1,4 @@
-# CFI end-to-end (m14-llvm-004).
+# CFI end-to-end.
 #
 # Assembles toolchain/tests/unit/llvm/e2e/cfi_e2e.s (a main() carrying
 # .cfi_startproc/.cfi_endproc + .cfi_def_cfa/.cfi_def_cfa_offset/

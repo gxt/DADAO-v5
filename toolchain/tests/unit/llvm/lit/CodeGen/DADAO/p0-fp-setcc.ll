@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-079t (P0 ISel gap 2): an FP comparison whose result is *used as a value*
+; (P0 ISel gap 2): an FP comparison whose result is *used as a value*
 ; (C `a == b`, `a <= 0.0`, `isnan(x)`) survives as an FP-operand SETCC.  The
 ; expected instructions come from the contracts:
 ;

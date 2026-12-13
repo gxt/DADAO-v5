@@ -6,7 +6,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ M18（m18-llvm-002 / m18-spec-007）：`escape` 的汇编/反汇编形态改为
+@@ M18：`escape` 的汇编/反汇编形态改为
 @@ **`escape cfxHA`**（只提供 cfxHA 操作数）。
 @@
 @@ 机器码布局不变：op=0x7E、cfxha[23:18]、imms18[17:0]；但 imms18 是

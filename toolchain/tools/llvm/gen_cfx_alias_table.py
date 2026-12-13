@@ -4,7 +4,7 @@
 See ``.tao/contracts/contract-cfx-aliases.md`` (generated) for the alias
 contract and ``ADR-0017`` D3/D4/D8/D10 for the decisions.
 
-The aliases are *data*, not code (LLVM-135t): the assembler and the
+The aliases are *data*, not code: the assembler and the
 MCInstPrinter both read this one text file at run time, so renaming a cfx or
 renumbering its registers is a data update -- no LLVM rebuild.
 

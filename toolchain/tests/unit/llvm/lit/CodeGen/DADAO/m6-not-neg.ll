@@ -1,14 +1,14 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-062t /: the backend must lower IR `not`/`neg` through the real
+; The backend must lower IR `not`/`neg` through the real
 ; instructions rather than `xor.o` + a materialized constant or `sub.uo` +
 ; `ext.so`:
 ;   * `xor x, -1` (i64)   -> `xnor.o rd, rc, rd0`        (contract-isa.md)
 ;   * `sub 0, x`   (i64)  -> `sub.so {rd0, rd}, rd0, rc`
 ;   * `neg iN` (narrow)   -> `sub.sb/sw/st rd, rd0, rc`
 ;
-; Since LLVM-127t the narrow i8/i16/i32 types are legal, so `neg iN` is a real
+; Since the narrow i8/i16/i32 types are legal, so `neg iN` is a real
 ; iN subtraction (selected as the one-instruction `sub.s*`) and the following
 ; `sext iN to i64` is a separate `ext.so` -- the two instructions together are
 ; exactly the sign-extended i64 result.

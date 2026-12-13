@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""DEPRECATED / HISTORICAL — 请勿使用（退役于 LLVM-046t，ISS-103）。
+"""DEPRECATED / HISTORICAL — 请勿使用（已退役，ISS-103）。
 
-本脚本是 M1 时期的 DADAOInstrInfo.td 生成器，自 SPEC-019t（2026-09-28，
+本脚本是 M1 时期的 DADAOInstrInfo.td 生成器，自 opcodes.yaml 改版（2026-09-28，
 opcodes.yaml 的 `insn` 字段被 `id`（`{mnemonic}_{format}_{feature}`）取代）起
 已 **陈旧、非真源**：
 
@@ -10,7 +10,7 @@ opcodes.yaml 的 `insn` 字段被 `id`（`{mnemonic}_{format}_{feature}`）取�
     legacy 名是 DADAO CodeGen 直接引用的 API（DADAOInstrInfo.cpp 用
     DADAO::rb2rb / DADAO::rd2rd）；名字无法由 `id` 反推（旧 `insn` 字段手工命名）。
   - 它也不会生成 AsmOperandClass / ParserMatchClass / PrintMethod / FP include
-    等 LLVM-006t/029t 之后人工加入的内容。
+    等之后人工加入的内容。
 
 因此本脚本 **不能** 再生当前的 DADAOInstrInfo.td；若误运行会把真源文件覆盖为
 不匹配的名字与缺失内容。真源与门控如下：
@@ -237,8 +237,8 @@ def generate_instrinfo_td(m1_opcodes: list) -> str:
     for name, desc, decoder in operands:
         lines.append(f"// {desc}")
         lines.append(f"def {name} : Operand<i64> {{")
-        lines.append(f"  let EncoderMethod = \"\";  // LLVM-006t adds")
-        lines.append(f"  let DecoderMethod = \"{decoder}\";  // LLVM-008t implements")
+        lines.append(f"  let EncoderMethod = \"\";  // added with the AsmParser")
+        lines.append(f"  let DecoderMethod = \"{decoder}\";  // implemented by the AsmParser")
         lines.append(f"  let PrintMethod = \"\";")
         lines.append(f"  let MIOperandInfo = (ops);")
         lines.append("}")
@@ -320,8 +320,7 @@ def main() -> int:
     # It emits def names that do not match the committed DADAOInstrInfo.td and
     # would overwrite the real source.  Refuse to run.
     print(
-        "DEPRECATED: toolchain/tools/llvm/generate_instrinfo.py is retired (ISS-103, "
-        "LLVM-046t).\n"
+        "DEPRECATED: toolchain/tools/llvm/generate_instrinfo.py is retired (ISS-103).\n"
         "It cannot regenerate the committed DADAOInstrInfo.td (legacy def names "
         "are CodeGen API).\n"
         "Use toolchain/tools/llvm/validate_instrinfo.py (`make check-instrinfo`) for the "

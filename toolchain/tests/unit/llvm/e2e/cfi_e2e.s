@@ -1,4 +1,4 @@
-@@ CFI end-to-end probe (m14-llvm-004).
+@@ CFI end-to-end probe.
 @@
 @@ A hand-written function with .cfi_startproc/.cfi_endproc and a few CFI state
 @@ directives must assemble, link through the shared crt0 + Tiny linker script

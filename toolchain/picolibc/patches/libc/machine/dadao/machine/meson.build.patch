@@ -1,9 +1,9 @@
 diff --git a/libc/machine/dadao/machine/meson.build b/libc/machine/dadao/machine/meson.build
 new file mode 100644
-index 0000000..8b42e7a
+index 0000000..56f6e8b
 --- /dev/null
 +++ b/libc/machine/dadao/machine/meson.build
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,23 @@
 +#
 +# SPDX-License-Identifier: BSD-3-Clause
 +#
@@ -17,8 +17,7 @@ index 0000000..8b42e7a
 +#
 +# It DOES override <machine/_types.h>: ABI 0.9.5 makes blksize_t 64-bit
 +# (nlink_t / blkcnt_t / ino_t / dev_t / off_t are already 8-byte in
-+# <sys/_types.h>), which <sys/_types.h> otherwise fixes at __int32_t
-+# (m20-infra-026).
++# <sys/_types.h>), which <sys/_types.h> otherwise fixes at __int32_t.
 +#
 +inc_machine_headers_machine = [
 +  '_types.h',

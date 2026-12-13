@@ -1,12 +1,12 @@
 diff --git a/libc/include/sys/resource.h b/libc/include/sys/resource.h
-index 66d7161..640713d 100644
+index 66d7161..1329d81 100644
 --- a/libc/include/sys/resource.h
 +++ b/libc/include/sys/resource.h
 @@ -50,9 +50,33 @@ struct rlimit {
      rlim_t rlim_max;
  };
  
-+/* Linux ABI (m20-infra-028 D06).
++/* Linux ABI.
 + *
 + * The kernel's `struct rusage` (include/uapi/linux/resource.h) is
 + * `ru_utime, ru_stime` followed by 14 `long` counters, i.e. 2*16 + 14*8 =

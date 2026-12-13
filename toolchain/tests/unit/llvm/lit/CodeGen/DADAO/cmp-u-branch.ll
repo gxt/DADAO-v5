@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-133t (M10) -- pin the *consumer* side of.
+; (M10) -- pin the *consumer* side of.
 ;
 ;`cmp.{ut,uw,ub}` write -1 as 64-bit all-ones (0xFFFF_FFFF_FFFF_FFFF),
 ; 0 as 0 and +1 as 1 -- exactly the i64 {-1,0,1} value the backend already assumes
@@ -17,7 +17,7 @@
 ; by `br.n` take the wrong edge.  The backend used to compensate by
 ; sign-extending the compare result from bit W-1 (`ext.so`).makes
 ; that compensation obsolete: `cmp.{ut,uw,ub}` already produce the 64-bit
-; {-1,0,1}, so LLVM-134t removed the `ext.so` -- the checks below pin that no
+; {-1,0,1}, so the redundant `ext.so` is gone -- the checks below pin that no
 ; extension is emitted between the compare and its consumer.
 ;
 ; Selection is width-specific: i32 -> cmp.ut, i16 -> cmp.uw, i8 -> cmp.ub,

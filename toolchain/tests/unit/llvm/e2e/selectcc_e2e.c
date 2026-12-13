@@ -1,4 +1,4 @@
-/* selectcc_e2e.c — M6 integer select_cc end-to-end program (LLVM-069t).
+/* selectcc_e2e.c — M6 integer select_cc end-to-end program.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
  * exit code (tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).

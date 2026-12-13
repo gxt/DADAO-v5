@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: branch (C17 signed predicate + loop, taken / not-taken)
+; CodeGen vector: branch (C17 signed predicate + loop, taken / not-taken)
 ; A while loop with a signed predicate (icmp slt) and a final signed if.
 ; n comes from a volatile load, so the loop trip count is not a compile-time constant.
 ;

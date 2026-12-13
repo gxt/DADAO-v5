@@ -2,7 +2,7 @@
 # RUN: %llc -march=dadao -run-pass=dadao-ldst-opt -verify-machineinstrs %s -o - \
 # RUN:   | %FileCheck %s
 #
-# LLVM-129t: post-RA formation of `ldm.o`/`stm.o` from adjacent single-register
+# post-RA formation of `ldm.o`/`stm.o` from adjacent single-register
 # 8-byte accesses.  The merge needs *all* of: same basic block, strictly
 # adjacent accesses (no other instruction between them), same direction and
 # bank, ascending consecutive physical registers, ascending offsets +8 apart,
@@ -375,7 +375,7 @@ body:             |
     ; -dadao-ldst-opt-allow-call moves the stores of the call's return values
     ; ($rd8..$rd10, defined by the call itself) in front of the call, so the
     ; returned values would never reach memory.  That is the CHECK-NOT FAIL
-    ; path exercised by .work/evidence/LLVM-129t/run.sh.
+    ; path exercised by the evidence script (运行期证据目录内的 `run.sh`).
     ; CHECK-NOT: stm_o_rd $rd6, $rb32, $rd0, 5
     ; CHECK: stm_o_rd $rd6, $rb32, $rd0, 2, implicit $rd7
     ; CHECK: call_iiii

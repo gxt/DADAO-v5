@@ -1,4 +1,4 @@
-; TESTCASES-030t / M4 L3 vector -- program "multi_section_loop", TU B (main).
+; M4 L3 vector -- program "multi_section_loop", TU B (main).
 ;
 ; Coverage:
 ;   * cross-TU direct call : `call i64 @get_ro(...)` -> R_DADAO_REL26.

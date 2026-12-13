@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-127t (M9) +: the ABI canonical extension of narrow (<8B)
+; (M9) +: the ABI canonical extension of narrow (<8B)
 ; integer values, in the backend.
 ;
 ; contract-abi.md(C4): the *caller* promotes a narrow argument to 8

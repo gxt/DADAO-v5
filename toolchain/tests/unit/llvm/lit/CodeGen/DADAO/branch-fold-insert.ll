@@ -2,16 +2,16 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -stop-after=branch-folder %s -o - \
 ; RUN:   | %FileCheck %s
 ;
-; LLVM-059t /: DADAOInstrInfo::{analyzeBranch,insertBranch,removeBranch}.
+; DADAOInstrInfo::{analyzeBranch,insertBranch,removeBranch}.
 ;
 ; Shape under test: a signed loop (`icmp slt` -> `br.n`/`br.p`) whose body does a
 ; cross-TU call, followed by a post-loop equality guard (`br.eq`/`br.ne`).  The
 ; Control Flow Optimizer tail-merges the two return paths and must *insert* an
 ; unconditional `jump_iiii`; the loop/guard conditional branches exercise the
-; `br_*` (fall-through) analysis.  Before LLVM-059t this aborted with
+; `br_*` (fall-through) analysis.  This used to abort with
 ; "Target didn't implement TargetInstrInfo::insertBranch!" (SIGABRT, exit 134).
 ;
-; The suite is wired into `make check-lit` (INTEG-016t): `lit.cfg.py` provides
+; The suite is wired into `make check-lit`: `lit.cfg.py` provides
 ; the `%llc`/`%FileCheck` substitutions and a build-tree `test_exec_root`.
 ;
 ; The expected branch sequence is derived from the M4 branch model (see the

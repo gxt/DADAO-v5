@@ -98,7 +98,7 @@ rd2ra {ra0:ra62}, {rd0:rd62}
 @@ 起始 63 + immu6=63 = 126 > 64 ⇒ ILLI（contract-isa.md
 @@ mreg_range_overflow，不环绕：目的与源两个窗口都越界）。修复前这里打印成
 @@ 跨 bank 的 `{rd63:rf61}, {ra63:rb61}`（寄存器枚举相邻 bank 混读），现解码为
-@@ `<unknown>`（m20-llvm-001）。该文本组已被汇编期 bank 判据拒绝
+@@ `<unknown>`。该文本组已被汇编期 bank 判据拒绝
 @@ （`ra2rd {rd63:rf61}, {ra63:rb61}` 无法再汇编，见 reg-group-bank.s /
 @@故此处用原始字钉住解码行为。
 @@ OBJ: {{[0-9a-f]+:}} 40 bb ff ff{{.*}}<unknown>

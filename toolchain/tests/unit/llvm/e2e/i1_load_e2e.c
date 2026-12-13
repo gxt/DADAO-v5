@@ -1,4 +1,4 @@
-/* i1_load_e2e.c — LLVM-077t (M6) end-to-end vector.
+/* i1_load_e2e.c — i1 (boolean) load end-to-end vector.
  *
  * Freestanding (no libc): crt0 reports `main`'s return value as the guest exit
  * code (low byte; tests/shared/crt0/minimal_crt0.s, contract-semihosting.md).

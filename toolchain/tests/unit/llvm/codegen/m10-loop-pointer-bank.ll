@@ -1,4 +1,4 @@
-; LLVM-139t / CodeGen runtime vector: loop-carried pointer induction kept in
+; CodeGen runtime vector: loop-carried pointer induction kept in
 ; the address bank (DADAOPointerPHIBank, post-ISel/pre-RA).
 ;
 ; @walk_sum walks `p = (p + 2 elements) + i elements` over the caller's

@@ -1,4 +1,4 @@
-# Environment passthrough for the E2E lit suite (TESTCASES-095t).
+# Environment passthrough for the E2E lit suite.
 #
 # lit.cfg.py defines twelve `%` substitutions; `make check-lit` runs in a clean
 # shell that exports no tool variables, so each one must resolve on its own

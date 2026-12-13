@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-118t ①: `$N` (C source: `%N`) operand references.
+; ①: `$N` (C source: `%N`) operand references.
 ;
 ; AsmPrinter's base PrintAsmOperand only knows the generic operand modifiers
 ; (`c`/`n`/`s`/`a`) and returns "unsupported" for a plain operand reference, so
@@ -15,7 +15,7 @@
 ; as a decimal literal.  If the operand were substituted empty, the register
 ; patterns below (`rd{{[0-9]+}}, 5`) could not match.
 ;
-; Memory operands are covered separately in inline-asm-m.ll (LLVM-119t): they are
+; Memory operands are covered separately in inline-asm-m.ll: they are
 ; selected into a (base register, simm12 offset) pair and printed `[rb, off]`.
 
 ; A register operand tied to the output: `add.si rdN, 5`.
@@ -56,6 +56,6 @@ entry:
   ret void
 }
 
-; The pre-LLVM-118t output was exactly the empty form `add.si , N`; no operand
+; The old output was exactly the empty form `add.si , N`; no operand
 ; reference may ever print that way again.
 ; CHECK-NOT: add.si ,

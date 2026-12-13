@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t rework: an atomic store must store the *value*, never the
+; rework: an atomic store must store the *value*, never the
 ; address of the object.  `ATOMIC_STORE` operands are (chain, value, ptr), so
 ; the lowering must read `getVal()` (operand 1) and `getBasePtr()` (operand 2)
 ; -- reading operand 2 as the value stores the address instead.
@@ -15,9 +15,9 @@
 ;
 ; The "add <V>" + "st.* <V>" pair is what makes this reachable: with the
 ; defective lowering the `add` is dead, so the instruction is gone and the first
-; CHECK fails (see .work/evidence/LLVM-121t-rework2/run.sh, check A*).
+; CHECK fails (运行期证据目录内的 `run.sh`, check A*).
 ;
-; Since LLVM-127t i8/i16/i32 are legal types, the value of a narrow atomic store
+; Since i8/i16/i32 are legal types, the value of a narrow atomic store
 ; is computed at its own width (`add.sb/sw/st`) instead of being promoted to an
 ; i64 `add.si`; the store itself is the same width-specific st.b/w/t.
 ;

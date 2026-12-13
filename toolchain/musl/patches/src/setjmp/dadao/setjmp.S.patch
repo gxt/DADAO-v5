@@ -1,6 +1,6 @@
 diff --git a/src/setjmp/dadao/setjmp.S b/src/setjmp/dadao/setjmp.S
 new file mode 100644
-index 0000000..cf418be
+index 0000000..e7e49a0
 --- /dev/null
 +++ b/src/setjmp/dadao/setjmp.S
 @@ -0,0 +1,60 @@
@@ -29,7 +29,7 @@ index 0000000..cf418be
 + *
 + * The same save/restore sequence (and the same MRPTR == 0 limitation) is used
 + * by the picolibc port, components/picolibc/patches/libc/machine/dadao/
-+ * setjmp.S (INFRA-068t, including its 返工 1 that added the FP bank after a
++ * setjmp.S (including its 返工 1 that added the FP bank after a
 + * measured FP-local clobber).
 + *
 + * Registers used before the callee-saved set has been stored: only the

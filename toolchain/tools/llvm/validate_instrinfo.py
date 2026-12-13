@@ -27,7 +27,7 @@ Checks
   1. baseline：每条 scope:m1 记录恰有一个匹配的 .td def
      （计数由 opcodes.yaml 派生，绝无硬编码 178/152）。
   2. coverage：每条 scope:m3（M3 CodeGen 指令）/ scope:fp（FP 记录；
-     ISS-320）/ scope:m8（新增 ISA 指令，ADR-0012 D10 / SPEC-142t）/
+     ISS-320）/ scope:m8（新增 ISA 指令，ADR-0012 D10）/
      scope:m9 记录也须有匹配的 .td def。
   3. no orphan：每个 .td def 恰映射到一条 opcodes.yaml 记录
      （可捕获凭空编码与注入的 mnemonic/op 漂移）。
@@ -71,33 +71,33 @@ FMT_BY_CLASS = {
     "DADAORrrr": "rrrr", "DADAORrri": "rrri", "DADAORrii": "rrii",
     "DADAORiii": "riii", "DADAOIiii": "iiii", "DADAORwii": "rwii",
     "DADAOOrrr": "orrr", "DADAOOrri": "orri", "DADAOOiii": "oiii",
-    # Privileged cfx formats (LLVM-060t): .td defs for trap/escape/cfx2rd/cfx2rc.
-    # SPEC-115t re-scoped these four to scope:m1, so their defs are now plain M1
+    # Privileged cfx formats: .td defs for trap/escape/cfx2rd/cfx2rc.
+    # These four were re-scoped to scope:m1, so their defs are now plain M1
     # defs (not MC-only-excluded); the crrr/ciii format mapping stays required.
     "DADAOCrrr": "crrr", "DADAOCiii": "ciii",
-    # lr.* (ADR-0034 D3/D5; LLVM-121t): same encoded fields as orrr, but hb is
+    # lr.* (ADR-0034 D3/D5): same encoded fields as orrr, but hb is
     # the fixed rd0 so the assembly form has two operands.
     "DADAOLROrrr": "orrr",
 }
 
 # Non-m1 records that are intentionally defined in DADAOInstrInfo.td:
 #   - scope:m3  -> M3 CodeGen instructions (ADR-0012 D9.1); LLVM-only, not M1.
-#   - scope:m8  -> new ISA instructions (ADR-0012 D10 / SPEC-142t).
-#   - scope:m9  -> `rol` (ADR-0032 D4 as amended 2026-10-19 / LLVM-116t).
+#   - scope:m8  -> new ISA instructions (ADR-0012 D10).
+#   - scope:m9  -> `rol` (ADR-0032 D4 as amended 2026-10-19).
 #   - scope:excluded -> still needed by the MC layer (assemble/disassemble) even
 #     though execution traps with ILLI.
-#     LLVM-060t defined the four privileged cfx instructions (crrr/ciii) while
-#     they were scope:excluded; SPEC-115t re-scoped them to m1, so they are no
+#     The four privileged cfx instructions (crrr/ciii) were defined while
+#     they were scope:excluded; they were later re-scoped to m1, so they are no
 #     longer in this allow-list and now satisfy the M1 baseline check directly.
 MC_ONLY_EXCLUDED_IDS = frozenset({
-    # ftfma/fofma (SPEC-158t): 已由 `excluded` 转入 `fp`，由 FP 覆盖检查
+    # ftfma/fofma: 已由 `excluded` 转入 `fp`，由 FP 覆盖检查
     # （66/66）承接，不再列入本 allow-list。
-    # clmul.o (ADR-0035 D7 / LLVM-122t): encoding and semantics are fixed, the
-    # execution side is QEMU-068t, but the record stays scope:excluded until the
-    # SPEC-155t flip; the MC layer assembles/disassembles it (and CodeGen
+    # clmul.o (ADR-0035 D7): encoding and semantics are fixed, the
+    # execution side is a separate QEMU concern, but the record stays scope:excluded until the
+    # flip; the MC layer assembles/disassembles it (and CodeGen
     # selects it through the CLMUL_*_PSEUDO pseudos).
     "clmul.o_rrrr_rd",
-    # lr/sc (ADR-0034 D3-D5; LLVM-121t): 24 scope:excluded records that the MC
+    # lr/sc (ADR-0034 D3-D5): 24 scope:excluded records that the MC
     # layer assembles/disassembles and that CodeGen selects for the atomic
     # CAS/RMW loops.  List generated from the width x ordering sets of D3/D4
     # (lr: nn/an/ar, sc: nn/nr/ar) -- count derived in the script's output.
@@ -347,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: coverage — {matched_m3}/{len(m3)} 条 M3 记录匹配到 .td def")
 
     # Check 2b: every M8 record (new ISA instructions, ADR-0012 D10) has exactly
-    # one matching def — they are MC-layer instructions (SPEC-142t phase B).
+    # one matching def — they are MC-layer instructions (phase B).
     matched_m8 = 0
     for r in m8:
         hits = def_idx.get(rec_key(r), [])

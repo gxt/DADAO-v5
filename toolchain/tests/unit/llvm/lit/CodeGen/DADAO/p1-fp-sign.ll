@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-080t (P1 FP sign, INTEG-033k §裁定汇总 #6) and LLVM-126t (f32 forms):
+; P1 FP sign (including the f32 forms):
 ; copysign/fabs/fneg use the ISA sign-injection instructions, not the generic
 ; bit-manipulation expansion.
 ;
@@ -15,7 +15,7 @@
 ;     RD->RF by `rd2rf {rfN}, {rd0}` (rd0 is hardwired zero), i.e. exactly two
 ;     instructions (the zero sign source + the injection).
 ;
-; The f32 forms use the ft instructions (`ftsgnj`/`ftsgnn`); before LLVM-126t
+; The f32 forms use the ft instructions (`ftsgnj`/`ftsgnn`); before that
 ; they fell back to a bit-mask sequence (fabs/copysign) and even a libcall
 ; (fneg).  No constant pool, no libcall.
 

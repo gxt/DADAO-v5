@@ -1,5 +1,5 @@
 ; `-mstack-protector-guard=tls` must be rejected by the backend, not silently
-; served by the global __stack_chk_guard (m14-llvm-002).
+; served by the global __stack_chk_guard.
 ;
 ; RUN: %not %llc -march=dadao -O1 -filetype=asm %s -o %t.s 2>&1 | %FileCheck %s --check-prefix=ERR
 ; RUN: %not ls %t.s

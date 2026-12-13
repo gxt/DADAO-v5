@@ -1,5 +1,5 @@
 diff --git a/picolibc.ld.in b/picolibc.ld.in
-index 416eeeb..1d6b826 100644
+index 416eeeb..495f1c2 100644
 --- a/picolibc.ld.in
 +++ b/picolibc.ld.in
 @@ -62,10 +62,25 @@ PHDRS

@@ -1,5 +1,5 @@
 # toolchain/tests/unit/llvm/codegen/m6/expected.yaml
-# TESTCASES-036t: M6 L3 (execution) vectors -- the complete integer calling
+# M6 L3 (execution) vectors -- the complete integer calling
 # convention (multi-return / sret / aggregate args / varargs), large-frame
 # addressing, and FP/RF codegen.
 #
@@ -23,7 +23,7 @@
 # Entry / exit channel (frozen by the M3 gate):
 # every program defines `define i64 @main()`; the crt0 `_start`
 # stub (tests/shared/crt0/minimal_crt0.s) calls it, reports the returned value from
-# rd8 (contract-abi.md, SPEC-124t) through the semihosting SYS_EXIT
+# rd8 (contract-abi.md) through the semihosting SYS_EXIT
 # service, then halts.  The guest process exit code is the low byte of that
 # value, constrained to 0x00..0x7F so it can never collide with a machine-fault
 # code (0x80..0xFF).

@@ -1,5 +1,5 @@
 @@ DWARF64 default for DADAO on the paths that do not go through the C/C++
-@@ compilation driver (LLVM-130t leftover, closed by LLVM-134t).
+@@ compilation driver.
 @@
 @@ DADAO is a native 64-bit target whose ABI has no 32-bit address relocation
 @@ channel, so DWARF32's 4-byte offset fields cannot carry the ABS48 relocations
@@ -11,7 +11,7 @@
 @@
 @@ The CU header is read back from the object: `format = DWARF64` and a 64-bit
 @@ address size.  llvm-dwarfdump may exit non-zero on DADAO .o files because
-@@ libObject cannot apply the ABS48 relocations yet (LLVM-130t finding), so the
+@@ libObject cannot apply the ABS48 relocations yet, so the
 @@ dump is captured first (`|| true`) and the assertion is the FileCheck step
 @@ on the captured text -- a missing/crashed dump leaves no CU line and fails.
 

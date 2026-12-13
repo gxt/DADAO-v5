@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the musl library for dadao-unknown-elf and check the produced ELFs.
 
-INFRA-082t stage A3 ("the cross toolchain can produce a static minimal
+Stage A3 ("the cross toolchain can produce a static minimal
 program"): the DADAO port of musl lives as a tree-shaped patch set
 (``toolchain/musl/patches/**`` + ``series``, docs/Process-01); this script
 turns it into artifacts and proves the compiler/linker can produce a static
@@ -23,7 +23,7 @@ DADAO executable:
    disassembler may spell it ``trap cfx_umon, 0``; both are accepted).  Running the program
    on the kaiwu-tiny machine is stage B and is NOT done here.
 
-INFRA-085t stage A1 ("shared library and PIC") adds a second, SHARED mode
+Stage A1 ("shared library and PIC") adds a second, SHARED mode
 (``--shared``, ``make build-musl-shared``):
 
 4. **shared build** -- ``./configure`` *without* ``--disable-shared`` (musl
@@ -50,7 +50,7 @@ INFRA-085t stage A1 ("shared library and PIC") adds a second, SHARED mode
    ``libc.so``.  A negative control links the same objects *without* the flag
    and must produce no ``PT_INTERP`` (so the flag is provably load-bearing).
 
-INFRA-108t (``ISS-303``) adds the **PIC static archive**:
+The **PIC static archive** (``ISS-303``):
 
 8. **``lib/libc_pic.a``** -- the PIC counterpart of ``lib/libc.a``, archived
    from the ``.lo`` objects of the same member list (musl's
@@ -73,7 +73,7 @@ object sets (``.o`` vs ``.lo``), so a mode switch needs no clean.
 
 A **toolchain stamp** guards both modes against stale objects: musl's Makefile
 has no dependency on the compiler binaries, so after ``make install-host`` the
-existing objects would be reused by an unchanged ``make`` (LLVM-098t: 12
+existing objects would be reused by an unchanged ``make`` (12
 objects from 08:04 survived the 10:19 install and resurfaced an already fixed
 code-gen bug).  The stamp records, for the two binaries that decide the object
 code and the link result (``clang``, ``ld.lld``), their resolved path, **content
@@ -81,7 +81,7 @@ identity** (GNU ELF build-id, ``sha256`` when a tool carries none) and
 ``--version`` line in ``obj/.dadao-toolchain-stamp``; a mismatch -- or a missing
 stamp -- runs ``make clean`` first and records the new stamp before building,
 and the decision is always logged.  ``mtime``/``ctime``/``size`` are *not* part
-of it (INFRA-101t, ``ISS-263``): ``make install-host`` re-links ``clang``
+of it (``ISS-263``): ``make install-host`` re-links ``clang``
 deterministically, so a byte-identical binary with a new mtime must stay green.
 A stamp written in the retired ``mtime=`` format is treated as stale once (and
 the log says ``stamp format migrated``), which rewrites it in the new format.
@@ -114,7 +114,7 @@ compile/assemble/link step or a failed ELF assertion is an error (rc=2 for
 setup problems, rc=1 for a failed check), never a silent skip.
 
 ``--inject`` corrupts the expectations so the checks must report FAIL (proving
-the comparisons are live); it is used by the INFRA-082t / INFRA-085t evidence
+the comparisons are live); it is used by the evidence
 scripts, which pair it with a real artifact-level negative control.
 """
 from __future__ import annotations
@@ -136,7 +136,7 @@ from tools.infra import toolchain_id as tid  # noqa: E402
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()
 MUSL_SRC = REPO_ROOT / ".work" / "source" / "musl"
-# 资产归属（m15-testcases-011/012）：Tiny lds 在 `tests/ee-tiny/`；公共段已内联。
+# 资产归属：Tiny lds 在 `tests/ee-tiny/`；公共段已内联。
 
 TARGET = "dadao-unknown-elf"
 EM_DADAO = 0x0DA0
@@ -144,7 +144,7 @@ RAM_BASE = 0xFC0000000000
 
 # ── libm must be built contraction-free (ISS-332) ───────────────────────────
 # musl's libm polynomials are written as `a*b+c` and are accurate to the last
-# bit only because that rounds twice.  Since LLVM-123t the backend legalises
+# bit only because that rounds twice.  The backend legalises
 # ISD::FMA and reports isFMAFasterThanFMulAndFAdd, so clang contracts the pair
 # into a single fofma by default -- that moved libc-test's math/yn by 3 ulp
 # (ISS-332).  Upstream musl's configure asks the compiler for exactly this flag;
@@ -154,14 +154,14 @@ RAM_BASE = 0xFC0000000000
 # libc build is affected: user code keeps the backend's FMA contraction.
 MUSL_CFLAGS = "-ffp-contract=off"
 
-# ── shared-object (dynamic linkage) names, INFRA-085t stage A1 ──────────────
+# ── shared-object (dynamic linkage) names, stage A1 ─────────────
 # contract-dynlink.md : PT_INTERP = /lib/ld-musl-dadao.so.1, that path being
 # a symlink to libc.so; musl's own name for the DSO is "libc.so"
 # (ldso/dynlink.c sets `ldso.name = ldso.shortname = "libc.so"`), which is what
 # the DT_SONAME and the symlink target below use.
 SONAME = "libc.so"
 LDSO_NAME = "ld-musl-dadao.so.1"
-# INFRA-108t / ISS-303: the PIC static archive.  Same members as lib/libc.a,
+# ISS-303: the PIC static archive.  Same members as lib/libc.a,
 # built from the -fPIC .lo objects; installed next to libc.so in the sysroot
 # lib dir (and kept next to the build tree's libc.a).  The driver selects it
 # for static PIE links (see clang/lib/Driver/ToolChains/DADAO.cpp).
@@ -179,7 +179,7 @@ DYNAMIC_LINKER = f"/lib/{LDSO_NAME}"
 # --hash-style, so the trailing --hash-style=gnu wins.
 #
 # `-Wl,-shared` is explicit even though the DADAO driver now forwards a bare
-# `-shared` (LLVM-096t fixed ISS-239; before that the driver dropped it and the
+# `-shared` (ISS-239: the driver used to drop it and the
 # "shared" link silently produced an ET_EXEC with no .dynamic at all).  Keeping
 # the flag on the linker command line is the build-side statement of the
 # behaviour (ADR-0026 D2: the call site passes it explicitly) and does not
@@ -191,10 +191,10 @@ SHARED_LDFLAGS = f"-Wl,-shared -Wl,--hash-style=gnu -Wl,-soname,{SONAME}"
 # that musl's own C code calls (__muldc3/__mulsc3 from cpow/cpowf, and -- since
 # `long double` = binary128, ADR-0030 D1 -- the whole TF set from printf/scanf/
 # libm) must be present at that link.  The driver's `-print-libgcc-file-name`
-# is the single source of truth for which archive that is (INFRA-088t made
+# is the single source of truth for which archive that is (compiler-rt made
 # compiler-rt the default runtime; it is also what Makefile::install-host
 # stages), so it is probed live instead of hardcoding one historical layout.
-# The legacy narrow-scope archive from INFRA-079t is kept as a fallback for
+# The legacy narrow-scope archive is kept as a fallback for
 # trees where install-host has not staged the per-target archive yet.
 LEGACY_COMPILER_RT_BUILTINS = (REPO_ROOT / ".work" / "build"
                                / "compiler-rt-builtins" / "lib" / "linux"
@@ -302,7 +302,7 @@ def config_records(shared: bool) -> bool:
     return mode_ok and has_musl_cflags(text)
 
 
-# ── toolchain staleness guard (INFRA-085t) ──────────────────────────────────
+# ── toolchain staleness guard ──────────────────────────────────
 # See the module docstring ("A toolchain stamp guards both modes").  The stamp
 # lives inside musl's generated obj/ directory: musl's .gitignore covers /obj/,
 # so the source tree stays clean for check-source-state, and `make clean`
@@ -312,11 +312,11 @@ def config_records(shared: bool) -> bool:
 # lld 2.1 GB, i.e. >6 GB of I/O on every single build for a guard that has to be
 # cheap enough to run unconditionally.  The stamp therefore records the *content
 # identity* the linker already put inside each binary: the GNU ELF build-id (a
-# KB-sized note; INFRA-101t).  A tool without a build-id falls back to sha256,
+# KB-sized note).  A tool without a build-id falls back to sha256,
 # with a one-time warning about that cost.
 #
 # ctime is deliberately NOT part of it (ISS-263, 2026-10-17) and neither is
-# mtime any more (INFRA-101t, 2026-10-22): both are inode metadata, not content.
+# mtime any more (2026-10-22): both are inode metadata, not content.
 # `make install-host` re-copies the same bytes with `cp -aL` + rename(2) (new
 # ctime) and re-links clang deterministically (new mtime), so either attribute
 # turned a byte-identical reinstall into a false "toolchain changed"
@@ -398,7 +398,7 @@ def toolchain_stamp(tool_dir: Path = TOOLCHAIN_BIN) -> str:
 
 
 def stamp_is_legacy(text: str) -> bool:
-    """Was this stamp written with the retired ``mtime=`` proxy (INFRA-101t)?"""
+    """Was this stamp written with the retired ``mtime=`` proxy?"""
     return tid.is_legacy_stamp(text)
 
 
@@ -545,7 +545,7 @@ def build_musl(jobs: int, reconfig: bool, shared: bool) -> int:
     if shared and not builtins.is_file():
         print(f"build-musl: ERROR: compiler-rt builtins archive "
               f"{builtins} not found -- build it first "
-              f"(INFRA-079t/INFRA-088t; see those tasks' evidence scripts)",
+              f"(see the toolchain component changelog)",
               file=sys.stderr)
         return 2
     env = toolchain_env()
@@ -667,7 +667,7 @@ def link_program(work: Path, obj: Path) -> Path:
 
 
 def link_dynamic_program(work: Path, obj: Path, so: Path) -> Path:
-    """Link the smoke program as a DYNAMIC executable (INFRA-085t stage B1).
+    """Link the smoke program as a DYNAMIC executable (stage B1).
 
     ADR-0026 D2 / contract-dynlink.md : lld has no default interpreter, so
     the call site passes ``-dynamic-linker /lib/ld-musl-dadao.so.1`` explicitly
@@ -713,7 +713,7 @@ def interp_bytes(info: dict) -> bytes:
 def check_dynamic_exe(elf: Path, inject: bool) -> list[tuple[str, str, str, bool]]:
     """Return (name, expected, actual, ok) for the stage B1 criteria.
 
-    Criteria (task book INFRA-085t stage B exit / contract-dynlink.md):
+    Criteria (stage B exit / contract-dynlink.md):
     dynamic executable with the byte-exact PT_INTERP string
     ``/lib/ld-musl-dadao.so.1`` and a DT_NEEDED entry naming libc.so.
     """
@@ -771,7 +771,7 @@ def parse_elf(path: Path) -> dict:
 
     Besides the ELF header and the program headers (static path) it also
     returns the section names and the ``PT_DYNAMIC`` tag/value pairs, which the
-    shared-object checks (INFRA-085t stage A1) are written against.
+    shared-object checks (stage A1) are written against.
     """
     data = path.read_bytes()
     if data[:4] != b"\x7fELF":
@@ -904,7 +904,7 @@ def disassemble_has_trap(elf: Path) -> tuple[bool, str]:
     if res.returncode != 0:
         return False, f"llvm-objdump rc={res.returncode}"
     text = res.stdout
-    # cfx spellings are run-time data (LLVM-135t): the assembler accepts
+    # cfx spellings are run-time data: the assembler accepts
     # `cfx0` and the canonical alias `cfx_umon`, and the printer prefers the
     # name whenever the alias table is available.  The syscall entry is the
     # same instruction either way, so both spellings count.
@@ -912,11 +912,11 @@ def disassemble_has_trap(elf: Path) -> tuple[bool, str]:
     return ok, "found" if ok else "NOT found"
 
 
-# ── INFRA-085t stage A1: shared object + ld.so symlink ──────────────────────
+# ── stage A1: shared object + ld.so symlink ─────────────────────────────────
 def check_shared_elf(so: Path, inject: bool) -> list[tuple[str, str, str, bool]]:
     """Return (name, expected, actual, ok) for the A1 shared-object criteria.
 
-    Criteria (task book INFRA-085t stage A1 exit / contract-dynlink.md ,):
+    Criteria (stage A1 exit / contract-dynlink.md):
     ET_DYN + big-endian, DT_SONAME + DT_GNU_HASH present, DT_HASH / DT_RELR /
     DT_RELRSZ / version tags / .gnu.version* sections absent.
     """
@@ -1014,7 +1014,7 @@ def check_ldso_symlink(link: Path, so: Path, inject: bool) -> list[tuple[str, st
     ]
 
 
-# ── INFRA-108t: PIC static archive (ISS-303) ────────────────────────────────
+# ── PIC static archive (ISS-303) ────────────────────────────────────────────
 def pic_archive_members() -> list[str]:
     """The PIC object list of the static library, read from musl's Makefile.
 
@@ -1183,7 +1183,7 @@ def main() -> int:
     ap.add_argument("--reconfig", action="store_true", help="force ./configure")
     ap.add_argument("--shared", action="store_true",
                     help="build/check the SHARED libc.so (PIC) instead of the static "
-                         "subset (INFRA-085t stage A1)")
+                         "subset (stage A1)")
     ap.add_argument("--libdir", default=None,
                     help="install libc.so + the ld-musl symlink here "
                          "(default: the target sysroot lib dir, ADR-0016 D5)")
@@ -1216,7 +1216,7 @@ def main() -> int:
             f"  ({t:#x}) {t:#x}" for t in sorted(dict(parse_elf(so)["dynamic"] or [])))
         print(f"build-musl: dynamic tags of {so}:\n{tag_lines}")
         checks = check_shared_elf(so, args.inject)
-        # INFRA-108t: the PIC static archive for -static-pie.  Built from the
+        # the PIC static archive for -static-pie.  Built from the
         # same .lo objects on every shared run (cheap: ar + content check), so
         # it can never lag behind libc.a/libc.so.
         pic_checks = build_pic_archive()

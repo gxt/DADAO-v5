@@ -2,7 +2,7 @@
 ; RUN: %llc -march=dadao -O2 -relocation-model=pic -filetype=asm %s -o - | %FileCheck %s --check-prefix=PIC
 ; RUN: %llc -march=dadao -O2 -relocation-model=static -filetype=asm %s -o - | %FileCheck %s --check-prefix=STATIC
 ;
-; `&&label` used as a value under PIC (m23-llvm-006).
+; `&&label` used as a value under PIC.
 ;
 ; contract-dynlink.md §2.3: a `-fPIC` / `-pie` / `-shared` object must not
 ; contain a link-time absolute address in code or data, except through the GOT

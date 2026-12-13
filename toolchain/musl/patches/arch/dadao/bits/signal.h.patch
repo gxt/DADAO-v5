@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/bits/signal.h b/arch/dadao/bits/signal.h
 new file mode 100644
-index 0000000..670e9da
+index 0000000..99e364c
 --- /dev/null
 +++ b/arch/dadao/bits/signal.h
 @@ -0,0 +1,173 @@
@@ -14,8 +14,8 @@ index 0000000..670e9da
 + * a port that follows the RISC-V/asm-generic syscall table (see
 + * arch/dadao/bits/syscall.h.in and .tao/contracts/contract-syscall.md「号表口径与来源锁定」).
 + *
-+ * The saved register file (m14-infra-005) follows the kernel uapi that
-+ * m14-linux-046 froze, so a handler, libc and the kernel all read one image:
++ * The saved register file follows the kernel uapi that
++ * the kernel froze, so a handler, libc and the kernel all read one image:
 + *
 + *     struct user_regs_struct      2048 B, four 64-slot 寄存器组:
 + *         rd  offset    0   [0] = status (software container, not a register)
@@ -32,7 +32,7 @@ index 0000000..670e9da
 + * kernel uapi's `struct sigcontext` — the 2048-byte register file
 + * (`mcontext_t`, the same field layout as `user_regs_struct`) **plus** its four
 + * reserved words — because the kernel writes exactly that structure into the
-+ * frame (m20-infra-028 D02).  `uc_mcontext` sits at offset 168 of
++ * frame.  `uc_mcontext` sits at offset 168 of
 + * `ucontext_t` in both worlds (`uc_flags, uc_link, uc_stack,
 + * uc_sigmask(128 B), uc_mcontext`), and with the reservation the whole type is
 + * 2248 B, exactly the kernel's `struct ucontext`, so a context copied out of a
@@ -47,7 +47,7 @@ index 0000000..670e9da
 + *
 + * MINSIGSTKSZ 2376 is the size of the kernel's rt_sigframe: 128 B siginfo +
 + * 2248 B ucontext (168 B header + 2080 B sigcontext), i.e. exactly one frame.
-+ * Both sides enforce it since m20-infra-028 D01: the kernel's uapi
++ * Both sides enforce it: the kernel's uapi
 + * MINSIGSTKSZ is 2376 (kernel/signal.c do_sigaltstack(), with a static assert
 + * tying it to sizeof(struct rt_sigframe)), and musl's sigaltstack()
 + * (src/signal/sigaltstack.c) compares `ss_size` with `sysconf(_SC_MINSIGSTKSZ)`
@@ -102,7 +102,7 @@ index 0000000..670e9da
 + * `ucontext.uc_mcontext` (2080 B) and reads back in rt_sigreturn, so it — not
 + * the bare 2048-byte mcontext_t — is what `ucontext_t.uc_mcontext` must be:
 + * sizeof(ucontext_t) then equals the kernel's 2248 instead of falling 32 B
-+ * short (m20-infra-028 D02).  Defined unconditionally: ucontext_t is part of
++ * short.  Defined unconditionally: ucontext_t is part of
 + * the POSIX signal interface and cannot depend on _GNU_SOURCE. */
 +struct sigcontext {
 +	mcontext_t regs;

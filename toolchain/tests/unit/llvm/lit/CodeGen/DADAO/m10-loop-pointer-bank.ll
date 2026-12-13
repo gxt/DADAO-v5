@@ -1,7 +1,7 @@
 ; RUN: %llc -mtriple=dadao -O2 -verify-machineinstrs -stop-after=dadao-pointer-phi-bank -o - %s | %FileCheck %s --check-prefix=MIR
 ; RUN: %llc -mtriple=dadao -O2 -verify-machineinstrs -o - %s | %FileCheck %s --check-prefix=ASM
 ;
-; LLVM-139t: `DADAOPointerPHIBank` (post-ISel, pre-RA) rebuilds the exact
+; `DADAOPointerPHIBank` (post-ISel, pre-RA) rebuilds the exact
 ; loop-carried pointer-induction shape in the address bank.  The i64 PHI and
 ; both adds start in GPRD because SelectionDAG types a `phi ptr` as i64, which
 ; puts a `rd2rb` bridge (and an `rd2rd` + `add.si` for the update) inside the

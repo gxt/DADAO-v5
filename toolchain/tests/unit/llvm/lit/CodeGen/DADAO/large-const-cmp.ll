@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-071t (M6, G1): a compare against a constant that does NOT fit
+; (M6, G1): a compare against a constant that does NOT fit
 ; the cmp* 12-bit immediate (contract-isa.md: cmp.si imms12 /
 ; cmp.ui immu12) must not be rejected; it is compiled by materialising the
 ; constant into a GPRD register (CONST_WYDE -> set.zw/or.w, C12) and comparing

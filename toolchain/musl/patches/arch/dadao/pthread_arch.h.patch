@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/pthread_arch.h b/arch/dadao/pthread_arch.h
 new file mode 100644
-index 0000000..ea4a461
+index 0000000..0ab594c
 --- /dev/null
 +++ b/arch/dadao/pthread_arch.h
 @@ -0,0 +1,63 @@
@@ -9,7 +9,7 @@ index 0000000..ea4a461
 + *
 + * TP = rb3 (rbtp).  Source of truth: spec/DADAO-21-ABI §寄存器规范 §RB寄存器
 + * and .tao/contracts/contract-abi.md「RB 寄存器角色」("rb3 | rbtp | thread pointer") /
-+ * 「M1 可分配 / 不可分配集合」 (rb3 is reserved, never allocated by the compiler).  SPEC-140t proved
++ * 「M1 可分配 / 不可分配集合」 (rb3 is reserved, never allocated by the compiler).  The rule was proven
 + * musl depends on TP unconditionally (errno, exit, stdio locks and
 + * cancellation all reach it through __pthread_self()), so this file is a
 + * P1 blocker, not an option.

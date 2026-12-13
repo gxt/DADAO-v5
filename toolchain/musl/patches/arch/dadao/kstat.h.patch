@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kstat.h b/arch/dadao/kstat.h
 new file mode 100644
-index 0000000..e00c6ad
+index 0000000..26c0645
 --- /dev/null
 +++ b/arch/dadao/kstat.h
 @@ -0,0 +1,38 @@
@@ -12,7 +12,7 @@ index 0000000..e00c6ad
 + * arch/dadao/include/uapi/asm/stat.h).  v5's syscall numbers are the
 + * RISC-V/asm-generic ones (ADR-0025 D1, .tao/contracts/contract-syscall.md
 + * 「号表口径与来源锁定」), but the kernel objects those numbers exchange are
-+ * not the generic ones any more: m20-infra-026 replaced the asm-generic
++ * not the generic ones any more: the port replaced the asm-generic
 + * `unsigned int st_nlink` / `int st_blksize` with 64-bit fields.
 + *
 + * The userspace <sys/stat.h> mirror of this layout is arch/generic/bits/stat.h

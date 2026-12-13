@@ -1,8 +1,8 @@
-; M6 CodeGen vector (TESTCASES-036t): HFA (homogeneous floating-point
+; M6 CodeGen vector: HFA (homogeneous floating-point
 ; aggregate) argument/return ABI.
 ; A `{double, double}` aggregate is an HFA <= 64 bytes, so it travels entirely
 ; in the RF bank: the two fields are passed in rf16/rf17 and returned in
-; rf8/rf9 (contract-abi.md/, SPEC-127t/LLVM-066t).  Both callees are
+; rf8/rf9 (contract-abi.md).  Both callees are
 ; noinline so the aggregate ABI is exercised instead of being folded away.
 ; The L2 register shape is asserted by toolchain/tests/unit/llvm/lit/CodeGen/DADAO/fp-codegen.ll.
 ;

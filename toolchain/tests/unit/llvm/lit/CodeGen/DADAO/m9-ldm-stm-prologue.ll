@@ -1,7 +1,7 @@
 ; RUN: %llc -march=dadao -O2 %s -o - | %FileCheck %s --check-prefix=BATCH
 ; RUN: %llc -march=dadao -O2 -dadao-disable-ldm-stm %s -o - | %FileCheck %s --check-prefix=NOBATCH
 ;
-; LLVM-129t: a function that keeps 8 values live across calls needs 8+ callee
+; a function that keeps 8 values live across calls needs 8+ callee
 ; saved registers; the consecutive run is saved with ONE `stm.o` in the prologue
 ; and restored with ONE `ldm.o` in the epilogue (DADAOFrameLowering,
 ; C7  form 4).  `-dadao-disable-ldm-stm` turns every multi-register transfer

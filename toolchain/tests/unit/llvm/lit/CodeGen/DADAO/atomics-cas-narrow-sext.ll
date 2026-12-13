@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t rework: a 1/2/4-byte compare-exchange must compare the
+; rework: a 1/2/4-byte compare-exchange must compare the
 ; W bytes of memory, not the whole 64-bit register.
 ;
 ; `lr.b/.w/.t` writes only the low 8/16/32 bits and keeps the rest

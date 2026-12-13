@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t: the FCSR rounding-mode accessors read/write
+; the FCSR rounding-mode accessors read/write
 ; rf0[33:32] -- the only place the hardware keeps the dynamic rounding mode.
 ;
 ; contract-fp.md: rf0[33:32] is 00 RNE, 01 RTZ, 10 RDN, 11 RUP; FLT_ROUNDS

@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: memory (C13 big-endian narrow byte load + sign extension)
+; CodeGen vector: memory (C13 big-endian narrow byte load + sign extension)
 ; A 64-bit value is stored once, then read back byte-by-byte at explicit byte offsets.
 ; Big-endian layout: offset 0 holds the most-significant byte (0x01), offset 7 the least (0x08).
 ; The byte at offset 3 is overwritten with -2 to exercise a sign-extended byte load (ld.sb).

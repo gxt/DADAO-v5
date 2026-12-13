@@ -1,6 +1,6 @@
 # Upstream IR ↔ `lli` value-level differential corpus (M6)
 
-Driver: `tools/testcases/diff_ir_lli.py` (task `TESTCASES-038t`).
+Driver: `tools/testcases/diff_ir_lli.py`.
 
 This directory holds the **manifest** that drives a *value-level* differential
 check of the same LLVM IR through two independent back-ends:
@@ -88,10 +88,10 @@ the corpus.
 
 ```bash
 # value-level differential over every `include` case
-python3 tools/testcases/diff_ir_lli.py --work-dir /tmp/opencode/TESTCASES-038t/work
+python3 tools/testcases/diff_ir_lli.py --work-dir /tmp/opencode/ir-lli/work
 
 # built-in counter-example self-test (flip one host value -> must FAIL)
-python3 tools/testcases/diff_ir_lli.py --inject --work-dir /tmp/opencode/TESTCASES-038t/work
+python3 tools/testcases/diff_ir_lli.py --inject --work-dir /tmp/opencode/ir-lli/work
 ```
 
 Tools are resolved from the install root via `tools/infra/paths.py`

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t: `fptosi.sat` / `fptoui.sat` use the saturating hardware
+; `fptosi.sat` / `fptoui.sat` use the saturating hardware
 ; conversions.  contract-fp.md: NaN/Inf/out-of-range return the saturated
 ; extreme and raise NV -- which is the intrinsic's semantics except that
 ; LangRef requires NaN -> 0, so the lowering adds one NaN test + cs.* select.

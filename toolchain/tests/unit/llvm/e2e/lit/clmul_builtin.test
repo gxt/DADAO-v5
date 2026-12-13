@@ -1,4 +1,4 @@
-# DADAO clang target builtin `__builtin_dadao_clmul` (LLVM-122t).
+# DADAO clang target builtin `__builtin_dadao_clmul`.
 #
 #`clmul.o {rdHA, rdHB}, rdHC, rdHD` is a GF(2) 64x64 -> 128
 # carry-less multiply.  The builtin takes two `unsigned long long` and returns

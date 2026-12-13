@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/atomic_arch.h b/arch/dadao/atomic_arch.h
 new file mode 100644
-index 0000000..6ecbe5f
+index 0000000..671a75f
 --- /dev/null
 +++ b/arch/dadao/atomic_arch.h
 @@ -0,0 +1,161 @@
@@ -12,7 +12,7 @@ index 0000000..6ecbe5f
 + * ---------------------------------------------------------------------------
 + * The DADAO ISA has a load-reserved / store-conditional pair (SimRISC-12
 + * 「LR-SC指令」, OPC-MISC) and a hardware barrier (SimRISC-11「屏障指令」); both
-+ * are implemented by the machine (QEMU-067t) and emitted by the backend (LLVM-121t, ADR-0034):
++ * are implemented by the machine and emitted by the backend (ADR-0034):
 + *
 + *   lr.<w>.an  rdold, [rb]        load reserved (acquire): returns the old
 + *                                 value and sets the reservation on the
@@ -59,7 +59,7 @@ index 0000000..6ecbe5f
 + *    *contains* the `int` (see point 6).  A misaligned pointer slot faults
 + *    instead of silently working, which is the intended explicit failure.
 + * 2. Reservation granularity is the exact naturally aligned 8-byte word
-+ *    (QEMU-067t; the spec leaves granularity to the platform).  Two `int`s in
++ *    (the spec leaves granularity to the platform).  Two `int`s in
 + *    the same 8-byte word can invalidate each other's reservation => spurious
 + *    sc failures => extra retries only, never a lost update.
 + * 3. ABA is not detected: sc compares the whole guarded word with the value
@@ -71,7 +71,7 @@ index 0000000..6ecbe5f
 + *    for acquire-release/seq-cst (the backend emits `fence cfx_umon, 4095`
 + *    for them), keeping inline asm and compiler-generated barriers identical.
 + *    Device I/O ordering has no execution surface on this machine.
-+ * 5. `int` CAS uses the containing 8-byte word (m18-infra-001).  The machine's
++ * 5. `int` CAS uses the containing 8-byte word.  The machine's
 + *    reservation is per naturally aligned 8-byte word (see point 2), and a
 + *    *narrow* 4-byte `lr.t`/`sc.t` pair is not a dependable CAS for an `int`
 + *    that shares its word with a neighbour: on the reference machine the

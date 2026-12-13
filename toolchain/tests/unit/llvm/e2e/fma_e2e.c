@@ -1,5 +1,5 @@
 /*
- * LLVM-123t: `fofma`/`ftfma` single-rounding end-to-end vector.
+ * `fofma`/`ftfma` single-rounding end-to-end vector.
  *
  * Contract: contract-fp.md §fma = SimRISC-07-- `fofma rfHA, rfHB, rfHC,
  * rfHD` computes rfHA <- rfHB * rfHC + rfHD with ONE rounding.  This file

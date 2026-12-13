@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-138t: only an exact i64 extension consumer may select a producer whose
+; only an exact i64 extension consumer may select a producer whose
 ; ISA variant already writes the requested canonical high bits.  Mismatched
 ; directions remain explicit ext.so/ext.uo; ABI-only extensions are tested in
 ; abi-narrow-extend.ll and are intentionally not folded.
@@ -9,12 +9,12 @@
 ; narrow-int.ll and TargetLoweringBase::getShiftAmountTy: pointer size 64),
 ; so the register-form patterns spell it `(i64 GPRD:$b)` exactly like the
 ; pre-existing narrow SHL/SRL/SRA patterns.  The run-time oracle in
-; .work/evidence/LLVM-138t/oracle.py checks the values, not just the absence
+; The evidence oracle (运行期证据目录内的 `oracle.py`) checks the values, not just the absence
 ; of ext.so/ext.uo.
 ;
 ; Negatives below cover: direction mismatch (zext(ashr), sext(lshr/shl)),
 ; div/rem direction mismatch, non-target producers, nsw/nuw flags, integer
-; pointer conversion, and the LLVM-127t `sub 0, x` narrow-neg form (which must
+; pointer conversion, and the `sub 0, x` narrow-neg form (which must
 ; stay sub.s* + ext.*, see m6-not-neg.ll).
 
 target triple = "dadao-unknown-elf"
@@ -517,7 +517,7 @@ define i64 @ptrtoint32_zext(ptr %p) {
   ret i64 %e
 }
 
-; --- narrow negation keeps the LLVM-127t rd0 form --------------------------
+; --- narrow negation keeps the rd0 form ------------------------------------
 ; Even under an enclosing extend, `sub 0, x` stays sub.s* + ext.* (the
 ; DADAOISelDAGToDAG extend special case), never a CONST_WYDE zero operand.
 ; CHECK-LABEL: sext_neg8:

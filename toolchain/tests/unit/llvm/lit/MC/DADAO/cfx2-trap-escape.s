@@ -5,7 +5,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ LLVM-060t L1 向量：trap / escape（ciii）+ cfx2rd / cfx2rc（crrr）。
+@@ L1 向量：trap / escape（ciii）+ cfx2rd / cfx2rc（crrr）。
 @@
 @@ 编码**独立派生**自 contracts/opcodes.yaml（禁从 llvm-mc 反推；见同目录
 @@ validate_cfx_vectors.py）：trap op=0x7F、escape op=0x7E、cfx2rd op=0x7A、
@@ -14,9 +14,9 @@
 @@   ciii: cfxha[23:18] imm18[17:0]
 @@ cfx 写法 `cfx<ha>`（0..63）与 `cfx_<cfxname>`（contract-cfx-aliases）等价；
 @@ cfx2rd/cfx2rc 的 `cfx_<cfxname>_<regname>` 简写展开为 `cfxHA, cgHB, rcHC`；
-@@ 反汇编优先打印**名字**（运行时表 contracts/cfx-aliases.txt；LLVM-135t），
+@@ 反汇编优先打印**名字**（运行时表 contracts/cfx-aliases.txt），
 @@ 无名字（reserved cfx / 未知 cg-rc 组合）回退 `cfx<HA>, cgN, rcN`。
-@@ `escape` 汇编格式为 `escape cfxHA`（m18-spec-007）：只提供 cfxha，
+@@ `escape` 汇编格式为 `escape cfxHA`：只提供 cfxha，
 @@ 机器码 `imms18` 是 SBZ 必须为 0（contracts/opcodes.yaml
 @@ `escape_ciii_cfx` legality `imms18 == 0`）；反汇编只回显 cfxHA，
 @@ 不再打印偏移/帧选择（旧的 0/4/8 偏移与 cg9 帧选择位已作废）。
@@ -97,7 +97,7 @@ cfx2rd cfx_ptw_ptbr, rd2                @@ @enc 7a109002
 @@ ASM: cfx2rd cfx_time_value, rd2
 cfx2rd cfx_time_value, rd2             @@ @enc 7af8a042
 
-@@ --- 重排后别名（m20-spec-008）：cfx_hart cg8 / cg15 新布局 ---
+@@ --- 重排后别名：cfx_hart cg8 / cg15 新布局 ---
 @@ cfx2rd cfx_hart_current_run_mode, rd2: (cfxha=15, cg=8, rc=0), rd=2
 @@   -> 0x7A | 15<<18 | 8<<12 | 0<<6 | 2 = 7a 3c 80 02
 @@ OBJ: {{[0-9a-f]+:}} 7a 3c 80 02{{.*}}cfx2rd cfx_hart_current_run_mode, rd2
@@ -117,7 +117,7 @@ trap cfx_power, 0                       @@ @enc 7ffc0000
 trap cfx_umon, 0                        @@ @enc 7f000000
 trap cfx0, 0                            @@ @enc 7f000000
 
-@@ --- reserved / 未知组合：反汇编裸回退 `cfx<HA>, cgN, rcN`（LLVM-135t）---
+@@ --- reserved / 未知组合：反汇编裸回退 `cfx<HA>, cgN, rcN`---
 @@ trap cfx20, 0: cfxha=20（16-31 reserved，无名字）-> 0x7F | 20<<18 = 7f 50 00 00
 @@ OBJ: {{[0-9a-f]+:}} 7f 50 00 00{{.*}}trap cfx20, 0
 @@ ASM: trap cfx20, 0

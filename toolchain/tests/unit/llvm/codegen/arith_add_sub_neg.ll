@@ -1,4 +1,4 @@
-; TESTCASES-026t / CodeGen vector: arithmetic (C12 constant materialisation, negative operand)
+; CodeGen vector: arithmetic (C12 constant materialisation, negative operand)
 ; Inputs live in volatile stack slots so -O2 cannot fold the whole program to a constant.
 ;
 ; IR semantics:

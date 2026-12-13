@@ -1,4 +1,4 @@
-; TESTCASES-030t / M4 L3 vector -- program "cross_tu_pdiff", TU B (main).
+; M4 L3 vector -- program "cross_tu_pdiff", TU B (main).
 ;
 ; Coverage:
 ;   * cross-TU direct call: `call i64 @pdiff(...)` -> R_DADAO_REL26.

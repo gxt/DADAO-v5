@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-127t (M9): narrow integer types are legal, so the ISA's 8/16/32-bit
+; (M9): narrow integer types are legal, so the ISA's 8/16/32-bit
 ; instructions are selected directly (contract-isa.md).
 ;
 ;   add/sub/mul.{sb,sw,st}      one destination, result sign-extended
@@ -17,7 +17,7 @@
 ; Since an unsigned narrow compare writes -1 as 64-bit all-ones
 ; (contract-isa.md), i.e. the same {-1,0,1} value as the
 ; signed forms, so no `ext.so` normalisation is needed before the sign tests
-; (LLVM-134t removed the redundant extension).  See cmp-u-branch.ll for the
+; (the redundant extension is gone).  See cmp-u-branch.ll for the
 ; consumer-side assertions (sign-family branch, never a zero test).
 ;
 ; Below every arithmetic/shift/compare case is ONE instruction plus the
@@ -167,7 +167,7 @@ define i32 @cmp_slt(i32 %a, i32 %b) {
 }
 
 ; Unsigned: since cmp.ut already writes -1 as 64-bit all-ones, the
-; value cs.n tests directly; no `ext.so` normalisation is emitted (LLVM-134t).
+; value cs.n tests directly; no `ext.so` normalisation is emitted.
 ; CHECK-LABEL: cmp_ult:
 ; CHECK:         cmp.ut rd{{[0-9]+}}, rd16, rd17
 ; CHECK-NOT:     ext.so

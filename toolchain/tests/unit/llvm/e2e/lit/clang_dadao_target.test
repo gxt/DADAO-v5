@@ -1,4 +1,4 @@
-# DADAO clang target smoke test (LLVM-063t).
+# DADAO clang target smoke test.
 #
 # Verifies that `clang -target dadao-unknown-elf` (a) recognizes the target,
 # (b) defines the DADAO macros and the big-endian LP64 scalar model,

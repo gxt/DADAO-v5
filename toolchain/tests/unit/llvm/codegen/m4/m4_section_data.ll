@@ -1,4 +1,4 @@
-; TESTCASES-030t / M4 L3 vector -- program "multi_section_loop", TU A (data + callee).
+; M4 L3 vector -- program "multi_section_loop", TU A (data + callee).
 ;
 ; Coverage:
 ;   * `.rodata`: @ro_tbl is a `constant` array (initialised read-only data).

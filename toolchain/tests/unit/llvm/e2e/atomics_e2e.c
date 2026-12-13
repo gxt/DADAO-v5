@@ -1,9 +1,9 @@
 /*
- * `atomics_e2e` -- compiler-level atomics on the Tiny machine (M13, TESTCASES-050).
+ * `atomics_e2e` -- compiler-level atomics on the Tiny machine (M13).
  *
  * Layer split (user ruling A, 2026-11-15): the *instruction* layer (lr/sc RMW
  * synthesis order) is carried by `tests/inst/00-isa-design/atomic_rmw.S`
- * (m13-testcases-049); the *compiler* layer -- the value semantics of the
+ * the *compiler* layer -- the value semantics of the
  * `__atomic_*` builtins and the C11 `<stdatomic.h>` wrappers -- is what this
  * guest program executes for real.  Contention behaviour (ABA, mutual-exclusion
  * counters, `a_barrier` observables, `fence` ordering strength) cannot be
@@ -24,7 +24,7 @@
  * numbers are listed next to each block below and in `lit/atomics_e2e.test`.
  *
  * Two regressions that the retired C probes used to carry are kept here as
- * plain assertions (both fixed by LLVM-121t, `` / ``): the
+ * plain assertions (both fixed by `` / ``): the
  * 8-byte `__atomic_store_n` must store the VALUE, not the object address
  * (check 19), and a narrow `compare_exchange` whose compared value has the top
  * bit set must SUCCEED (check 20, `lr.b` zero-extends).

@@ -1,4 +1,4 @@
-# p2align_e2e -- LLVM-075t  end-to-end: a `.text`-internal `.p2align`
+# p2align_e2e -- end-to-end: a `.text`-internal `.p2align`
 # must assemble, link (ld.lld) and run correctly.
 #
 # Pipeline (linked ELF, contract-elf.md):

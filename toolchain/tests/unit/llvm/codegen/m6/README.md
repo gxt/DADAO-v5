@@ -6,9 +6,8 @@ like `../m4/` and `../m5/` — so the M3 driver
 (`tools/testcases/unit/run_codegen_e2e.py`, whose default manifest is
 `toolchain/tests/unit/llvm/codegen/expected.yaml`) never picks them up.
 
-Task: `TESTCASES-036t`（M6 新能力向量：L1 编码 + L3 执行）.
-Specs: `docs/Process-05-里程碑TDD规范.md`（L1/L2/L3）、（一能力一向量）、
-``（期望值独立派生）、``（反例门控）.
+M6 新能力向量：L1 编码 + L3 执行。
+Specs: `docs/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值独立派生、反例门控）。
 Contracts: `.tao/contracts/contract-abi.md`（调用约定）、`contract-elf.md–`
 （reloc）、`contract-fp.md`（FP/RF）.
 
@@ -66,7 +65,7 @@ from `contract-elf.md`.
   `m6_indirect_call.ll` (ABS48 + REL26 resolved end-to-end by the linker).
 - `ld/st` symbol-offset relocations (`R_DADAO_REL12` / `R_DADAO_ABS12`) →
   `toolchain/tests/unit/llvm/lit/MC/DADAO/m6-ldst-symbol.s` (**deferred**: the assembler does
-  not yet emit the fixup; LLVM-065t).
+  not yet emit the fixup).
 - Large-frame addressing → L2 `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m6-large-frame.ll`
   (structural form selection) + L3 `m6_large_frame.ll` (execution).
 - FP/RF → L2 `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/fp-codegen.ll` (register shape) +

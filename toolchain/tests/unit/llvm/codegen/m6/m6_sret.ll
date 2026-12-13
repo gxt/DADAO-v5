@@ -1,4 +1,4 @@
-; LLVM-062t / M6 CodeGen vector: aggregate return via hidden sret pointer.
+; M6 CodeGen vector: aggregate return via hidden sret pointer.
 ; `fill` returns a 9 x i64 struct (> 8 return slots = 64 bytes), so
 ; CanLowerReturn is false (contract-abi.md: at most K=8 per bank) and the
 ; whole return is demoted to a hidden sret pointer passed as the first address

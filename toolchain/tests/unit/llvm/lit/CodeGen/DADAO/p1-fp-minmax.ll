@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-124t (M9; contract-fp.md §minmax = SimRISC-07): the ISA's
+; (M9; contract-fp.md §minmax = SimRISC-07): the ISA's
 ; `ftmin`/`ftmax`/`fomin`/`fomax` ARE IEEE 754-2019
 ; minimumNumber/maximumNumber -- single NaN (qNaN or sNaN) returns the other
 ; operand, double NaN returns the canonical qNaN, an sNaN input raises NV,
@@ -30,7 +30,7 @@
 ; reachable counter-example.
 ;
 ; These instructions are still `scope: excluded` in contracts/opcodes.yaml, so
-; execution ILLIs until SPEC-160t flips them; selection is implemented here so
+; execution ILLIs until the spec flips them; selection is implemented here so
 ; the flip needs no CodeGen change.
 
 declare double @llvm.minnum.f64(double, double)

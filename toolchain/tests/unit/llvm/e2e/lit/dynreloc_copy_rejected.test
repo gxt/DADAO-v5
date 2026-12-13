@@ -1,4 +1,4 @@
-# Copy relocations are not emitted by the DADAO linker (m23-llvm-006).
+# Copy relocations are not emitted by the DADAO linker.
 #
 # contract-elf.md §2.2 lists R_DADAO_COPY (9) as "运行期副本 -- 不发射（linker
 # 遇即报错）", and contract-dynlink.md §10② forbids silently producing an

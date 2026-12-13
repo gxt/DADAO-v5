@@ -1,7 +1,7 @@
 # CodeGen test vectors (M3)
 
 Source IR vectors that drive the M3 (Basic CodeGen, scalar integer/pointer)
-end-to-end test built by `INTEG-012t` (`make test-codegen`).
+end-to-end test built by `make test-codegen`.
 
 ## Conventions
 
@@ -30,7 +30,7 @@ embedded host-side model and rejects mismatches.
 
 ## Program ↔ coverage table
 
-Coverage points follow `SPEC-096k` §M3 / (C1/C4/C5/C12/C13/C14/C17).
+Coverage points follow the M3 coverage plan (C1/C4/C5/C12/C13/C14/C17).
 
 | Program | Category | Coverage points | Exit | Exercises |
 |---------|----------|-----------------|------|-----------|

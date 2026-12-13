@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-106t: `long double` = IEEE binary128.  The target has no
+; `long double` = IEEE binary128.  The target has no
 ; 128-bit floating-point register and no binary128 ALU, so:
 ;   * every value travels as two 64-bit halves in an EVEN/ODD RF slot pair with
 ;     the HIGH half in the even slot (rf16/rf17 for arguments, rf8/rf9 for
@@ -50,7 +50,7 @@ define void @f128_store(fp128 %a, ptr %p) {
 }
 
 ; ... and a load feeds rf8 (high, offset 0) then rf9 (low, offset 8).
-; LLVM-129t: the two adjacent 8-byte loads are one `ldm.o` (consecutive rd4/rd5,
+; the two adjacent 8-byte loads are one `ldm.o` (consecutive rd4/rd5,
 ; offsets 0/8).
 define fp128 @f128_load(ptr %p) {
 ; CHECK-LABEL: f128_load:

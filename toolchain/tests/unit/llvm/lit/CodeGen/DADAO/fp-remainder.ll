@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-126t (user ruling 2026-10-23): `forem`/`ftrem` are IEEE 754 remainder
+; (user ruling 2026-10-23): `forem`/`ftrem` are IEEE 754 remainder
 ; (`x - n*y`, n the nearest integer, ties to even -- contract-fp.md).  LLVM
 ; has no `llvm.remainder` intrinsic and LLVM `frem` is *libm fmod* (n truncates
 ; toward zero, so the remainder keeps the dividend's sign), which is a

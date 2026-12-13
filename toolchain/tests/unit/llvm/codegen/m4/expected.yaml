@@ -1,10 +1,10 @@
 # toolchain/tests/unit/llvm/codegen/m4/expected.yaml
-# TESTCASES-030t: M4 L3 (execution) vectors -- multi-TU / multi-section ELF link.
+# M4 L3 (execution) vectors -- multi-TU / multi-section ELF link.
 #
 # This is the **independent M4 manifest**.  It is deliberately kept in its own
 # file so the M3 driver (tools/testcases/unit/run_codegen_e2e.py, which reads only
 # toolchain/tests/unit/llvm/codegen/expected.yaml and never recurses into m4/) cannot pick these
-# programs up.  INTEG-016t will consume this manifest explicitly.
+# programs up.  The M4 gate consumes this manifest explicitly.
 #
 # Entry / exit channel (frozen by the M3 gate):
 #   * every program defines `define i64 @main()`;
@@ -75,10 +75,10 @@ programs:
     expected_exit_code: 108
     coverage: [multi-tu, cross-tu.call, reloc.rel26, sec.text]
     derivation: >-
-      TESTCASES-032t: the `not` (bitwise complement) functionality of the
+      the `not` (bitwise complement) functionality of the
       deleted `not.o` pseudo, written with the real 64-bit instruction
       `xnor.o rd, rc, rd0` (IR: xor i64, -1).  `not` is 64-bit only because the
-      narrow logic instructions xnor.b/w/t were deleted (SPEC-069t).
+      narrow logic instructions xnor.b/w/t were deleted.
       TU A (@bitnot64, exported -> undefined in TU B -> REL26):
         bitnot64(x) = ~x = x xor -1
       TU B (@main):
@@ -95,7 +95,7 @@ programs:
     expected_exit_code: 8
     coverage: [multi-tu, cross-tu.call, reloc.rel26, sec.text]
     derivation: >-
-      TESTCASES-032t: the `neg` (arithmetic negation) functionality of the
+      the `neg` (arithmetic negation) functionality of the
       deleted `neg.{b,w,t,o}` pseudo, written with the real signed subtract
       instructions: 8/16/32-bit `sub.sb`/`sub.sw`/`sub.st rd, rd0, rc` and
       64-bit `sub.so {rd0, rd}, rd0, rc` (IR: sub iN 0, x then sign-extend).

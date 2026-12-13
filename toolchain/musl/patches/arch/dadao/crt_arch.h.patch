@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/crt_arch.h b/arch/dadao/crt_arch.h
 new file mode 100644
-index 0000000..e394604
+index 0000000..e936af7
 --- /dev/null
 +++ b/arch/dadao/crt_arch.h
 @@ -0,0 +1,99 @@
@@ -35,7 +35,7 @@ index 0000000..e394604
 + * **statically built** argc/argv/envp/auxv frame from .data (deliberately
 + * without AT_PHDR, so static TLS was undiscoverable).  That runtime no longer
 + * exists: the user ruling of 2026-10-15 deleted the dadao-m1 umon syscall
-+ * service (QEMU-060t), so a musl program cannot run there any more -- the
++ * service, so a musl program cannot run there any more -- the
 + * only runtime is qemu-user, and P3's acceptance requires argv/envp/auxv to
 + * come from the loader (a dynamic executable would otherwise parse a frame
 + * that has nothing to do with the one the interpreter relocated against).

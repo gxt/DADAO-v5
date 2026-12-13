@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-137t: i64 constant shifts use the existing immu6 orri encodings
+; i64 constant shifts use the existing immu6 orri encodings
 ; (`shl.o` / `shr.uo` / `shr.so`).  Shift by zero is canonically a register
 ; copy; every other in-range amount must be selected as an immediate and must
 ; not materialize a shift register.  A variable amount keeps the register form.

@@ -1,4 +1,4 @@
-; LLVM-137t / CodeGen runtime vector: i64 constant shifts use immu6 forms.
+; CodeGen runtime vector: i64 constant shifts use immu6 forms.
 ;
 ; IR semantics (independent host-side oracle: Python u64 truncation for shl /
 ; lshr and a signed 64-bit arithmetic shift for ashr):

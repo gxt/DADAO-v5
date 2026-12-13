@@ -1,4 +1,4 @@
-/* bss_zero_e2e.c — prove minimal_crt0 clears .bss itself (TESTCASES-091t).
+/* bss_zero_e2e.c — prove minimal_crt0 clears .bss itself.
  *
  * The array is a global with no initializer, so it lands in .bss.  The raw/ELF
  * loaders do NOT zero .bss; only minimal_crt0's explicit clear makes these

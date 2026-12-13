@@ -1,4 +1,4 @@
-; Stack protector (SSP) guard lowering (m14-llvm-002).
+; Stack protector (SSP) guard lowering.
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s --check-prefix=SP
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s --check-prefix=SP

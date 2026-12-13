@@ -1,6 +1,6 @@
 diff --git a/src/thread/dadao/syscall_cp.s b/src/thread/dadao/syscall_cp.s
 new file mode 100644
-index 0000000..b1c58f7
+index 0000000..f09e12d
 --- /dev/null
 +++ b/src/thread/dadao/syscall_cp.s
 @@ -0,0 +1,322 @@
@@ -81,7 +81,7 @@ index 0000000..b1c58f7
 +@@
 +@@ The redirect above is only observable if the cancellation signal path works
 +@@ (signal delivery + ucontext PC rewrite).  The signal frame is now defined
-+@@ (m14-infra-005: arch/dadao/bits/signal.h, MC_PC = rb[0] = the saved ip), so
++@@ (arch/dadao/bits/signal.h, MC_PC = rb[0] = the saved ip), so
 +@@ this stub is the one pthread_cancel.c's handler checks against __cp_begin /
 +@@ __cp_end; cancellation is no longer blocked on a missing frame ABI.
 +@@

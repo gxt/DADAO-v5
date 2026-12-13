@@ -1,8 +1,8 @@
-# `atomics_e2e` -- compiler-level atomics executed on the Tiny machine (TESTCASES-050).
+# `atomics_e2e` -- compiler-level atomics executed on the Tiny machine.
 #
 # Layer split (user ruling A, 2026-11-15): the *instruction* layer (lr/sc RMW
 # synthesis order) is carried by tests/inst/00-isa-design/atomic_rmw.S
-# (m13-testcases-049).  The *compiler* layer -- the value semantics of the
+# The *compiler* layer -- the value semantics of the
 # `__atomic_*` builtins and the C11 `<stdatomic.h>` wrappers -- is what this
 # guest program runs for real: lr/sc retry loops on file-scope objects, plus the
 # sub-word read-modify-write neighbour guard.

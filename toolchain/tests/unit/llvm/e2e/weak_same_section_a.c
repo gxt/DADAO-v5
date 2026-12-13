@@ -5,7 +5,7 @@
  * weak definition is interposable, so the strong definition in
  * weak_same_section_b.c must be able to take over at link time.  Folding the
  * displacement in the assembler made the strong definition unreachable (the
- * kernel's arch_do_signal_or_restart / generic stub case, m14-linux-045).
+ * kernel's arch_do_signal_or_restart / generic stub case).
  *
  * `local_helper` is file-local (STB_LOCAL): its call keeps the in-place fast
  * path and produces no relocation (fix must not bloat local loops).

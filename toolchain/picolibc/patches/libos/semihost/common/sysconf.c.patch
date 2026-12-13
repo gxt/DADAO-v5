@@ -1,5 +1,5 @@
 diff --git a/libos/semihost/common/sysconf.c b/libos/semihost/common/sysconf.c
-index ffcb4a4..6322b8c 100644
+index ffcb4a4..bf4519e 100644
 --- a/libos/semihost/common/sysconf.c
 +++ b/libos/semihost/common/sysconf.c
 @@ -35,6 +35,7 @@

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-121t (-): cmpxchg / atomicrmw -> lr/sc retry loop.
+; (-): cmpxchg / atomicrmw -> lr/sc retry loop.
 ;
 ; The ISA has no AMO and no `__atomic_*` runtime, so every read-modify-write is
 ; a `lr`/`sc` loop built by DADAOTargetLowering::EmitInstrWithCustomInserter:

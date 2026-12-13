@@ -8,7 +8,7 @@
 @@ RUN: echo '.dd.b08 0x1234' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=RANGE
 @@ RUN: echo '.dd.t32 ext'    | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=NARROW
 
-@@ M4 L1 向量：指导符拒绝（TESTCASES-029t）。
+@@ M4 L1 向量：指导符拒绝。
 @@ `spec/Toolchain-01` + `contract-asm/`：
 @@  - GAS `.word` 非 DADAO 指导符 → unknown directive；
 @@  - GAS `.octa`（16 字节）与 DADAO octa（8 字节）不同 → MUST NOT 使用其语义 →

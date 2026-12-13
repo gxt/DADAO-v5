@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-069t (M6): integer compare-as-value and select lowering.  A comparison
+; (M6): integer compare-as-value and select lowering.  A comparison
 ; whose result is *used as a value* (C `a == b`, `a < b`, `!x`, `?:`, `&&`/`||`)
 ; must lower to a cmp* (`contract-isa.md`) followed by a cs.* conditional
 ; assignment, never a plain compare+branch.

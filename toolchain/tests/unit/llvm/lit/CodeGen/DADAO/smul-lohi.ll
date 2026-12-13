@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; LLVM-076t (M6): 64x64 signed multiply high half / full product.
+; (M6): 64x64 signed multiply high half / full product.
 ;
 ; DADAO's `mul.so rdha, rdhb, rdhc, rdhd` produces the full 128-bit signed
 ; product (contract-isa.md: rdha:rdhb = rdhc x rdhd, rdha = high 64,
@@ -13,7 +13,7 @@
 ; structural expectations below are derived from the ISA (which half is rdha,
 ; which is rdhb) and from the ISD::SMUL_LOHI result order (low, high), not from
 ; the emitted text.  The *semantics* (which half really is the high half) are
-; checked by the non-commutative oracle in .work/evidence/LLVM-076t/run.sh --
+; checked by the non-commutative oracle (运行期证据目录内的 `run.sh`) --
 ; an even/odd or XOR merge would be insensitive to a half swap (lessons).
 
 ; --- MULHS with a register operand (the i128 -> i64 arithmetic-shift path) ----

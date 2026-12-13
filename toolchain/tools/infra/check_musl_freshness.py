@@ -18,7 +18,7 @@ Checks (each printed with expected/actual and its own verdict):
   2. installed ``<sysroot>/lib/libc.so`` exists
   3. recorded toolchain stamp == current toolchain stamp (content identity:
      GNU build-id, ``sha256`` fallback; mtime/size/ctime are NOT part of it --
-     INFRA-101t, ISS-263.  A stamp in the retired ``mtime=`` format is stale
+     ISS-263.  A stamp in the retired ``mtime=`` format is stale
      once and says ``stamp format migrated``)
   4. recorded source stamp     == current source digest
   5. installed libc.so sha256   == build libc.so sha256
@@ -27,7 +27,7 @@ Checks (each printed with expected/actual and its own verdict):
      musl links ``libc.so`` with that archive and hides its members, so a stale
      archive is baked into the DSO while every static test keeps passing)
   8. the installed PIC static archive ``lib/libc_pic.a`` is the build product
-     (INFRA-108t/ISS-303: the driver links it for static PIE; a stale copy
+     (ISS-303: the driver links it for static PIE; a stale copy
      would silently link the old libc)
 
 Applicability: L1 must stay usable on a fresh checkout and in static-only
@@ -74,7 +74,7 @@ def sha256_of(path: Path) -> str:
 
 
 def run_pic_checks(build_pic: Path, inst_pic: Path) -> int:
-    """INFRA-108t: the installed PIC archive must be the build product.
+    """The installed PIC archive must be the build product.
 
     ``libc_pic.a`` is what the driver links for a static PIE (``-static-pie`` /
     ``-pie`` with a static libc).  The archive is rebuilt by every
@@ -109,7 +109,7 @@ def run_static_checks(build_lib: Path, src_root: Path, current_src: str,
 
     The suite links **statically** and consumes these two products straight from
     the musl build tree (``build_suite.musl_dir``); the sysroot copy is not what
-    a test image links against.  ``m18-integ-001`` ran the kselftest suite twice
+    a test image links against.  The kselftest suite was once run twice
     on master with a ``libc.a`` built before the ``__dadao_argmask`` change and
     every ``futex_waitv`` case failed with ``EINVAL`` -- the shared-library
     checks above were green because they only looked at ``libc.so``.
@@ -209,7 +209,7 @@ def run_checks(build_so: Path, inst_so: Path, link: Path, stored_tc: str | None,
         return failed + 1
 
     # 3: the objects/link were produced by this clang/ld.lld.  The criterion is
-    # the tool's content identity (build-id) only -- INFRA-101t: a deterministic
+    # the tool's content identity (build-id) only -- a deterministic
     # relink keeps the bytes and moves the mtime, which must stay green.
     legacy_tc = stored_tc is not None and bm.stamp_is_legacy(stored_tc)
     if stored_tc is None:
@@ -275,7 +275,7 @@ def self_test() -> int:
     import tempfile
 
     print("check-musl-freshness --self-test (baseline + injections)")
-    tmp_root = Path("/tmp/opencode/INFRA-101t")
+    tmp_root = Path("/tmp/opencode/check-musl-freshness")
     tmp_root.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="musl-freshness-selftest-",
                                  dir=str(tmp_root)))
@@ -333,7 +333,7 @@ def self_test() -> int:
         verdict("baseline", "0 failures", rc)
 
         # 1: tool mtime moves, bytes stay => the stamp (and the gate) stay green.
-        #    This is the INFRA-101t criterion: mtime is not identity.
+        #    This is the criterion: mtime is not identity.
         st = legacy_clang.stat()
         os.utime(legacy_clang, ns=(st.st_atime_ns, st.st_mtime_ns + 999_000_000))
         tc_touched = bm.toolchain_stamp(tool_dir)
@@ -376,7 +376,7 @@ def self_test() -> int:
         rc, _ = run(stored_b="builtins-digest-B")
         verdict("inject-6 (builtins digest changed)", ">=1 failure", rc)
 
-        # 7: INFRA-108t -- the installed PIC archive must be the build product.
+        # 7: the installed PIC archive must be the build product.
         build_pic = build_lib / bm.PIC_ARCHIVE
         inst_pic = sysroot_lib / bm.PIC_ARCHIVE
         build_pic.write_bytes(b"PIC-ARCHIVE-BUILD\n")

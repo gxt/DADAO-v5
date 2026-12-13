@@ -1,6 +1,6 @@
 @@ RUN: %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR
 
-@@ Error half of m14-llvm-006: a symbol difference in a branch/address operand
+@@ Error half: a symbol difference in a branch/address operand
 @@ has no encoding.  An ELF relocation carries one symbol plus a constant
 @@ addend, so `A - B` cannot be recovered at link time:
 @@   * PC-relative forms lose the target address when the difference folds to a
