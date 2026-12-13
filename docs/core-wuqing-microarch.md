@@ -189,7 +189,8 @@
 
 ### 5.3 scoreboard（长延迟单元）
 
-- **形式**：`sb_busy[grp][idx]` 位表（`sbEntries = wbqDepth`）；ID 读口查询，命中且不可前推 ⇒ `id_stall`。
+- **形式**：`sb_busy[grp][idx]` 位表（`sbEntries = wbqDepth`）；ID 读口查询，命中且不可前推 ⇒ `id_stall`（查询口按 4 组做 4:1 读出）。
+- **写口分层**：忙位与属主 tag 按 **bank 拆 4 个独立寄存器组**，每组一个写口；`grp` 2→4 一位热码，目的索引在 **ID2 预译码**成 64 位一位热码（随 `d1Ctrl` 寄存；`lr` 预译码 `srcAIdx`），写口只做 `bank_en & idx_onehot`；`ntag` 的 32 位属主数据只进被选中的 bank（不进组/索引译码）。清位三条路（WB drain、`cs.*` 条件为假的 EX 出口、重定向整清）同样按 bank 拆，属主 tag 比较每 bank 一次、清位仍用索引一位热码。块目的（`ldm`/`stm`/块复制/分类）是**区间**写，仍在写口按 bank 做区间比较。
 - **单元**：`mul`（5 级流水的 DSP48 链，`mulLatency=9`）、`div`/`rem`（迭代移位减，`divLatency=67`/35/19/11 按位宽）、`fp`（加减乘、转换、缩放、FMA，`fmaLatency=13`）、`fpSlow`（FP 除/开方 32/61）。
 - **语义**：单元按发射顺序占用，完成后经 `wbq` 释放目的；**后续独立指令继续流过 EX**（这是相对 wuming 多周期 FSM 的主要吞吐差）。依赖指令在 ID 停等（不重放、不投机）。
 - **成形参考**：wuming `WumingMul`/`WumingDiv`/`fpSlow` 的完成握手（`docs/core-wuming-cycle-model.md §5`），wuqing 只把「完成即写回」改为「完成入队 + 写口仲裁」。
@@ -328,6 +329,14 @@
 - **周期/功能**：同镜像 A/B（pre / post / `cp`+md5 还原三份独立重建，还原态模拟器 md5 与 pre 逐字节相同）**275/275 逐镜像零拍差**（exec `{0: 103262}`、gap `{0: 102987}`、合计 2804278 拍），S12–S18 **20/20** 且三态 asserted families 全等；275/275 签名 + 40/40 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 ldm/stm/块复制/分类/RAS（1713 检查点、321 故障槽）三态全绿。
 - **注入**：源回退到 pre ⇒ 重导出的 `WuqingMemory.sv` md5 回到 `c37c46f6…`（pre 网表），pre 臂 `cur_blkAddr→dData` 40 条与 `b1` 11.240 ns 重现；`cp`+md5 还原回 post 网表 `3180a69a…`，与 P&R 载荷逐字节相同。
 - **未选组（窄 load 旧值合并）**：`io.auxData` 在响应拍与 `loadValue` 合成 `pushEntry.data`；canonical 下 9.611 / 9.565 ns（slack +0.42/+0.30）**不违反**，032/044 flow 下的 11.054/11.131 属本件的同一条读口锥（改后 8.634/9.118）。把采样点提前一拍会与 WB 写同拍读到旧值（`rf` 辅助读口无 WB 旁路），需 +1 拍或接受语义窗口 ⇒ 顺延另立。
+
+**scoreboard 写口按 bank 分层（2026-12-13）**：`nbusy`/`ntag` 原来是 5 条动态 `(grp, idx)` 写（置位 dst0/dst1/块区间、WB drain 清位、`cs.*` 条件为假的 EX 出口清位、重定向整清），每条在 4x64 位前共用一棵组/索引译码树。改成 **4 个独立 bank 寄存器组、每组一个写口**：`grp` 2→4 一位热码，目的索引在 **ID2 预译码**成 64 位一位热码（随 `d1Ctrl` 寄存；`lr` 预译码 `srcAIdx`），写口只做 `bank_en & idx_onehot`；`ntag` 的 32 位属主 tag 只写被选中 bank（不进组/索引译码）；三条清位与重定向整清同拆；块目的仍是按 bank 的区间比较。
+
+- **实测**（032/044 flow，pre/post 同载荷对比，server207）：LUT **100280→94277（−6003）**、FF **47699→47878（+179：ID2 预译码 128 位 + 原先被常量/重复优化掉的 2 个 `nbusy` 与 64 个 `ntag` 端点）**、WNS **−0.424→−0.653**、TNS −185.5→−628.6、failing 1610→3725。
+- **M19 flow**（canonical 的 flow）：postc 臂 WNS **−0.847** / TNS −1723.371 / failing 6861 / LUT 97400 / FF 48248（canonical 是 Gewu 搬迁前网表的 **+0.011 / 0**；同 flow 对比 ⇒ 本放置下 **−0.858**），worst `id2ex_ipPlus4→res_redirectTarget/D` 10.732 ns / 28 级。
+- **限制族没变**：仍是 **RAS 状态 → EX 合法性 → MEM 例外 → 重定向整清** 的杀停锥（pre 由 `mrptrReg` 发射：`→nbusy` 72 条、`→sourceMask` 76 条；post 换由 `topReg` 发射：`→escapeIp` 82、`→nbusy` 33、`→res_redirectTarget` 20）——**写口译码从不在锥上**，WNS 差 0.229 ns 是布局对网表扰动的响应（`Process-07 §5c` candidate），本放置下未见时序收益。
+- **probe**：`nbusy` D 端点 254→**256**、`ntag` CE 8128→**8192**；`p1 ras→nbusy` 10.484/21 级 → 10.658/22、`p3 id2ex→nbusy` 10.445/24 → 10.571/25、`p4 wb→nbusy` 9.981/16 → **9.819/11**、`p5 mem→nbusy` 9.566/18 → **9.398/18**、`p9 id2ex→ntag CE` 9.422/13 → 10.065/14、`g2 ras→ntag CE` 8.315/12 → 8.976/16；`ntag` 的 D 从 `ras`/`id`/`wb` 三组**始终无路径**（tag 数据只从 `seqReg` 写入）；top-100 里终点在 `nbusy/ntag` 的条数 **31→19**；g1–g8：6.761/8.976/6.111/6.886/**9.951**/无路径/9.915/9.380（pre 7.356/8.315/7.411/8.188/8.477/无路径/9.588/8.562）。
+- **结论**：结构整改的收益是 **LUT −6%** 与「4 个 bank 各一写口、索引不进译码」，**0 拍**、S12–S18 不变；要动这条 WNS 需另立任务处理杀停锥本身（032 切段点②的残留）。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 

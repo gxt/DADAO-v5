@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..664d058
+index 0000000..5357a42
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,367 @@
+@@ -0,0 +1,397 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID,
@@ -81,6 +81,11 @@ index 0000000..664d058
 +  /** ILLI legality of the instruction in this ID cycle (`WuqingLaw.ill`);
 +    * captured as `id2ex.lawIll`. */
 +  val outIll = Output(Bool())
++  /** One-hot of the destination index of this ID cycle, decoded one stage
++    * earlier (`ID1 -> ID2`) so the scoreboard write port only ANDs it with the
++    * decoded bank.  `lr` books `srcAIdx`, the table's `dst0` is a dummy. */
++  val outDst0Onehot = Output(UInt(64.W))
++  val outDst1Onehot = Output(UInt(64.W))
 +  /** FP form decode of the instruction in this ID cycle; captured as
 +    * `id2ex.fpInfo`. */
 +  val outFpInfo = Output(new WuqingFpInfo)
@@ -142,6 +147,9 @@ index 0000000..664d058
 +  // second-cycle split (§6.2); they feed registers only.
 +  val dec = WuqingDecode(io.inInst)
 +  val immNow = WuqingDecode.imm(io.inInst, dec)
++  // `lr` books its architectural destination (`srcAIdx`); the table's `dst0`
++  // is a dummy that is even read back as a source for the narrow merge.
++  val decDst0 = Mux(dec.mem === WuqingMem.LR.U, dec.srcAIdx, dec.dst0)
 +
 +  // ---- ID second-cycle register (`idSecondCycle`) ------------------------
 +  // ID1 -> ID2: decoded control package, immediate, IP and the fetch-side
@@ -152,6 +160,9 @@ index 0000000..664d058
 +  val d1Inst = RegInit(0.U(32.W))
 +  val d1Imm = RegInit(0.U(64.W))
 +  val d1Exc = RegInit(0.U(16.W))
++  // Destination-index pre-decode, registered with `d1Ctrl`.
++  val d1Dst0Oh = RegInit(0.U(64.W))
++  val d1Dst1Oh = RegInit(0.U(64.W))
 +
 +  // ---- operand-read phase state (both modes) ------------------------------
 +  // `second` is the functional third-source phase (`cs.*` / FMA, §5.1): the
@@ -166,6 +177,10 @@ index 0000000..664d058
 +  val valBReg = RegInit(0.U(64.W))
 +  val excReg = RegInit(0.U(16.W))
 +  val dstOldReg = RegInit(0.U(64.W))
++  // Destination-index pre-decode of the phase-0 instruction (single-cycle
++  // mode); in two-cycle mode the `d1*` pair above holds it instead.
++  val dst0OhReg = RegInit(0.U(64.W))
++  val dst1OhReg = RegInit(0.U(64.W))
 +
 +  // ---- read port wiring ---------------------------------------------------
 +  // Phase 0: srcA on port 0, srcB on port 1.  Phase 1: srcC on port 0.  In
@@ -285,6 +300,13 @@ index 0000000..664d058
 +  val fpSel = WuqingFpDecode(io.outInst)
 +  io.outFpInfo := fpSel
 +  io.outIll := WuqingLaw.ill(cSel, immSel, fpSel)
++  if (split) {
++    io.outDst0Onehot := d1Dst0Oh
++    io.outDst1Onehot := d1Dst1Oh
++  } else {
++    io.outDst0Onehot := Mux(second, dst0OhReg, UIntToOH(decDst0, 64))
++    io.outDst1Onehot := Mux(second, dst1OhReg, UIntToOH(dec.dst1, 64))
++  }
 +
 +  // ---- issue / valid ------------------------------------------------------
 +  if (split) {
@@ -321,6 +343,8 @@ index 0000000..664d058
 +      d1Inst := io.inInst
 +      d1Imm := immNow
 +      d1Exc := io.inExc
++      d1Dst0Oh := UIntToOH(decDst0, 64)
++      d1Dst1Oh := UIntToOH(dec.dst1, 64)
 +    }
 +    when(io.flush) {
 +      d1Valid := false.B
@@ -333,6 +357,8 @@ index 0000000..664d058
 +    instReg := 0.U
 +    immReg := 0.U
 +    excReg := 0.U
++    dst0OhReg := 0.U
++    dst1OhReg := 0.U
 +  } else {
 +    // ---- single-cycle ID (timing A/B baseline) ----------------------------
 +    val issue0 = io.inValid && io.inReady && !dec.useSrcC
@@ -348,6 +374,8 @@ index 0000000..664d058
 +      valBReg := valB
 +      dstOldReg := dstOld
 +      excReg := io.inExc
++      dst0OhReg := UIntToOH(decDst0, 64)
++      dst1OhReg := UIntToOH(dec.dst1, 64)
 +      second := dec.useSrcC
 +    }.elsewhen(second && io.outReady) {
 +      second := false.B
@@ -362,6 +390,8 @@ index 0000000..664d058
 +    d1Inst := 0.U
 +    d1Imm := 0.U
 +    d1Exc := 0.U
++    d1Dst0Oh := 0.U
++    d1Dst1Oh := 0.U
 +  }
 +
 +  // ---- cfx read address (`cfx2rd` / `cfx2rc` / `trap` / `escape`) ---------

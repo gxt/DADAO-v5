@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..e02614a
+index 0000000..aa00bbe
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,776 @@
+@@ -0,0 +1,834 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -183,11 +183,22 @@ index 0000000..e02614a
 +  // Bits are set when the instruction leaves ID and cleared by the write-back
 +  // drain (write-back queue pop / RAS write); a redirected (killed) instruction
 +  // clears its own bits so a leak cannot deadlock the ID.
-+  val nbusy = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(false.B)))))
++  // One register group per bank, each with its own write port: the group field
++  // is decoded 2->4 once and the port only ANDs the index one-hot inside the
++  // selected bank.  `nbusyView` is the read view of the four banks used by the
++  // three query ports, the WAW interlock and the RA-in-flight check.
++  val nbusy = Seq.tabulate(4) { _ =>
++    RegInit(VecInit(Seq.fill(64)(false.B)))
++  }
 +  // Owner tag per busy bit: a write-back drain clears the bit only when it
 +  // belongs to the *newest* writer of that register.  Drains arrive in issue
 +  // order, so an older writer's drain must not release a younger writer's bit.
-+  val ntag = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(0.U(32.W))))))
++  // The tag data goes straight into the addressed bank; only the write enable
++  // (bank one-hot & index one-hot) is decoded.
++  val ntag = Seq.tabulate(4) { _ =>
++    RegInit(VecInit(Seq.fill(64)(0.U(32.W))))
++  }
++  val nbusyView = VecInit(nbusy)
 +  val idBusyCtrl = id.io.outCtrl
 +  val idBlkCount = id.io.outImm(5, 0)
 +  val idBlockDst = idBusyCtrl.mem === WuqingMem.BLOCKLOAD.U ||
@@ -220,12 +231,12 @@ index 0000000..e02614a
 +  val idWrDst0 = Mux(idBusyCtrl.mem === WuqingMem.LR.U,
 +    idBusyCtrl.srcAIdx, idBusyCtrl.dst0)
 +  val dstBusy = idBusyCtrl.wbEn && (
-+    nbusy(idBusyCtrl.dst0Grp)(idWrDst0) ||
-+      (idBusyCtrl.wbCnt === 2.U && nbusy(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1)))
++    nbusyView(idBusyCtrl.dst0Grp)(idWrDst0) ||
++      (idBusyCtrl.wbCnt === 2.U && nbusyView(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1)))
 +  // `RACNT`/`MRPTR` are read in EX (call/ret) and written through the
 +  // write-back queue; hold issue while an RA write is still in flight so the
 +  // next `call`/`ret` sees the architectural `ra0`.
-+  val raBusy = nbusy(WuqingRegGrp.RA.U).asUInt.orR
++  val raBusy = nbusy(WuqingRegGrp.RA).asUInt.orR
 +  id.io.outReady := (!id2exValid || ex.io.in.ready) && !exRedirect &&
 +    !wbRedirect && !redirectPending && !mcFire && !dstBusy && !raBusy
 +  // A redirect, or the MEM exception pulse, kills the instruction in flight
@@ -325,12 +336,22 @@ index 0000000..e02614a
 +
 +  // Drain clear first, then the issue set: when the same register is written by
 +  // two in-flight instructions, the younger (latest) writer's bit must win.
-+  when(wb.io.rfWe && ntag(wb.io.rfGrp)(wb.io.rfIdx) === wb.io.popTag) {
-+    nbusy(wb.io.rfGrp)(wb.io.rfIdx) := false.B
++  val wbBank = UIntToOH(wb.io.rfGrp, 4)
++  val wbIdxOh = UIntToOH(wb.io.rfIdx, 64)
++  val wbTag = VecInit(ntag.map(b => b(wb.io.rfIdx)))(wb.io.rfGrp)
++  when(wb.io.rfWe && wbTag === wb.io.popTag) {
++    for (g <- 0 until 4) {
++      when(wbBank(g)) {
++        for (i <- 0 until 64) { when(wbIdxOh(i)) { nbusy(g)(i) := false.B } }
++      }
++    }
 +  }
++  val rasIdxOh = UIntToOH(ras.io.wIdx, 64)
 +  when(ras.io.wEn &&
-+    ntag(WuqingRegGrp.RA.U)(ras.io.wIdx) === wb.io.popTag) {
-+    nbusy(WuqingRegGrp.RA.U)(ras.io.wIdx) := false.B
++    ntag(WuqingRegGrp.RA)(ras.io.wIdx) === wb.io.popTag) {
++    for (i <- 0 until 64) {
++      when(rasIdxOh(i)) { nbusy(WuqingRegGrp.RA)(i) := false.B }
++    }
 +  }
 +  // EX-exit release for a write the decoder booked but EX suppressed.  A
 +  // conditional write (`cs.*`) whose condition is false never reaches WB, so
@@ -349,12 +370,25 @@ index 0000000..e02614a
 +  // exactly like the per-register tag invariant promises.
 +  val exOut = mem.io.in.bits
 +  when(mem.io.in.fire && !exOut.wbEn && exOut.alu === WuqingAlu.CND.U) {
-+    when(ntag(exOut.dst0Grp)(exOut.dst0) === exOut.seq) {
-+      nbusy(exOut.dst0Grp)(exOut.dst0) := false.B
++    val exBank0 = UIntToOH(exOut.dst0Grp, 4)
++    val exOh0 = UIntToOH(exOut.dst0, 64)
++    val exTag0 = VecInit(ntag.map(b => b(exOut.dst0)))(exOut.dst0Grp)
++    when(exTag0 === exOut.seq) {
++      for (g <- 0 until 4) {
++        when(exBank0(g)) {
++          for (i <- 0 until 64) { when(exOh0(i)) { nbusy(g)(i) := false.B } }
++        }
++      }
 +    }
-+    when(exOut.wbCnt === 2.U &&
-+      ntag(exOut.dst1Grp)(exOut.dst1) === exOut.seq) {
-+      nbusy(exOut.dst1Grp)(exOut.dst1) := false.B
++    val exBank1 = UIntToOH(exOut.dst1Grp, 4)
++    val exOh1 = UIntToOH(exOut.dst1, 64)
++    val exTag1 = VecInit(ntag.map(b => b(exOut.dst1)))(exOut.dst1Grp)
++    when(exOut.wbCnt === 2.U && exTag1 === exOut.seq) {
++      for (g <- 0 until 4) {
++        when(exBank1(g)) {
++          for (i <- 0 until 64) { when(exOh1(i)) { nbusy(g)(i) := false.B } }
++        }
++      }
 +    }
 +  }
 +  // A destination in the 0 slot of a bank that discards it (`rd0`, `rb0`)
@@ -362,25 +396,49 @@ index 0000000..e02614a
 +  // forever (`cfx2rd ..., rd0` deadlocked the next reader of rd0).
 +  def droppedDst(grp: UInt, idx: UInt): Bool =
 +    (grp === WuqingRegGrp.RD.U || grp === WuqingRegGrp.RB.U) && idx === 0.U
++  // The destination index arrives one-hot from ID (registered with the control
++  // package); the port only ANDs it with the bank one-hot.
++  val idBank0 = UIntToOH(idBusyCtrl.dst0Grp, 4)
++  val idBank1 = UIntToOH(idBusyCtrl.dst1Grp, 4)
++  val idDst0Oh = id.io.outDst0Onehot
++  val idDst1Oh = id.io.outDst1Onehot
 +  when(idFire && idBusyCtrl.wbEn) {
 +    when(idBlockDst) {
-+      for (i <- 0 until 64) {
-+        when(idBlkCount =/= 0.U && i.U >= idBusyCtrl.dst0 &&
-+          i.U < (idBusyCtrl.dst0 +& idBlkCount) &&
-+          !droppedDst(idBusyCtrl.dst0Grp, i.U)) {
-+          nbusy(idBusyCtrl.dst0Grp)(i) := true.B
-+          ntag(idBusyCtrl.dst0Grp)(i) := seqReg
++      // A block destination is a range, not one index: the range compare stays
++      // per bank.
++      for (g <- 0 until 4) {
++        when(idBank0(g)) {
++          for (i <- 0 until 64) {
++            when(idBlkCount =/= 0.U && i.U >= idBusyCtrl.dst0 &&
++              i.U < (idBusyCtrl.dst0 +& idBlkCount) &&
++              !droppedDst(g.U, i.U)) {
++              nbusy(g)(i) := true.B
++              ntag(g)(i) := seqReg
++            }
++          }
 +        }
 +      }
 +    }.otherwise {
-+      when(!droppedDst(idBusyCtrl.dst0Grp, idWrDst0)) {
-+        nbusy(idBusyCtrl.dst0Grp)(idWrDst0) := true.B
-+        ntag(idBusyCtrl.dst0Grp)(idWrDst0) := seqReg
++      for (g <- 0 until 4) {
++        when(idBank0(g) && !droppedDst(g.U, idWrDst0)) {
++          for (i <- 0 until 64) {
++            when(idDst0Oh(i)) {
++              nbusy(g)(i) := true.B
++              ntag(g)(i) := seqReg
++            }
++          }
++        }
 +      }
-+      when(idBusyCtrl.wbCnt === 2.U &&
-+        !droppedDst(idBusyCtrl.dst1Grp, idBusyCtrl.dst1)) {
-+        nbusy(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1) := true.B
-+        ntag(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1) := seqReg
++      for (g <- 0 until 4) {
++        when(idBank1(g) && idBusyCtrl.wbCnt === 2.U &&
++          !droppedDst(g.U, idBusyCtrl.dst1)) {
++          for (i <- 0 until 64) {
++            when(idDst1Oh(i)) {
++              nbusy(g)(i) := true.B
++              ntag(g)(i) := seqReg
++            }
++          }
++        }
 +      }
 +    }
 +  }
@@ -398,9 +456,9 @@ index 0000000..e02614a
 +
 +
 +  id.io.sbBusy := Cat(
-+    mdu.io.sbBusy(2) || nbusy(id.io.sbQ2Grp)(id.io.sbQ2Idx),
-+    mdu.io.sbBusy(1) || nbusy(id.io.sbQ1Grp)(id.io.sbQ1Idx),
-+    mdu.io.sbBusy(0) || nbusy(id.io.sbQ0Grp)(id.io.sbQ0Idx))
++    mdu.io.sbBusy(2) || nbusyView(id.io.sbQ2Grp)(id.io.sbQ2Idx),
++    mdu.io.sbBusy(1) || nbusyView(id.io.sbQ1Grp)(id.io.sbQ1Idx),
++    mdu.io.sbBusy(0) || nbusyView(id.io.sbQ0Grp)(id.io.sbQ0Idx))
 +
 +  // ---- Gewu --------------------------------------------------------------
 +  // The single register port is shared: ID reads for `cfx2rd`; MEM owns it for
