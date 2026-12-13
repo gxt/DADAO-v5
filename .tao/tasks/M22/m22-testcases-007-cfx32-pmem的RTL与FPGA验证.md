@@ -2,7 +2,7 @@
 
 **模块**：testcases
 **项目里程碑**：M22
-**依赖**：`m22-fpga-002`（Vast PA/DDR + pmem DMA 基本路径已验证）、`m22-testcases-006`（board_cfx_run 注册表/ptw 已验证）
+**依赖**：`m22-fpga-002`（已验证：Vast PA/DDR + pmem DMA 基本路径）、`m22-testcases-006`（已验证：board_cfx_run 注册表/ptw）
 **可并行分片**：否（板级单板 + 用例单写者）
 **预估**：8–16 h
 **档位**：大改（寄存器/SRAM/DMA/中断面 + 板上，复核 ≤60 min）
@@ -11,11 +11,13 @@
 
 ## 背景
 
+- **板上频率（用户 2026-12-14）**：本轮三个 cfx testcases 统一用 **50 MHz**（012 实测 WNS +1.515、Fmax 54.1）；若出现时延/时序导致的失败，再商讨 40/20 MHz。
+
 按 M22「逐个 cfx、每个在 FPGA 上验证」，cfx4 已闭环；`m22-fpga-002` 的 `arch-ddr-001` 只覆盖了 pmem DMA 双向 + 越界，**不是完整的 cfx32 验证**。
 
 现状：
 - `cfx_pmem`（cfxha 32）：8 KiB SRAM、`cg8 rc0 pmem_exist`、`cg12/13/14` start/size/attr、`cg15 rc0–4` DMA 控制/状态、`cg16` 中断面（源 bit0）、`PA_FAULT`/`ERR_CODE`。
-- `tests/arch/pmem/` 已有 `arch-pmem-*` 与 RTL driver；板级 `board_cfx_run` 已支持 pmem DMA（`m22-fpga-002` 的 ddr case 借用了部分）。
+- `tdd/arch/pmem/` 已有 `arch-pmem-*` 与 RTL driver；板级 `board_cfx_run` 已支持 pmem DMA（`m22-fpga-002` 的 ddr case 借用了部分）。
 - 已知坑：pmem SRAM 仅 8 KiB（偏移 `0x2000` 即 `CFXMEM`）；DMA 完成只能等 `DONE/ERROR`（粘滞）；DMA 与 D-cache 不保证一致（软件 `clean/invalidate`）。
 
 ## 目标
@@ -44,7 +46,7 @@
 
 - 独立 `git worktree`（分支 = 任务号）；chipyard 用 `private_source.sh chipyard m22-testcases-007`；补丁只 `make_patch`。
 - 板级按 `Process-07 §5d`：`fire:~/fpga/m22-testcases-007-<n>-<日期>/`、最小载荷、`--max-reburn` ≤3；烧录/JTAG 可远程自动，上下电/拔插/复位须用户确认。
-- 不改 spec/ADR；不依赖 `+loadmem`（板上 DMA/核 store 播种）。
+- 不改 `sdd/spec`/ADR；不依赖 `+loadmem`（板上 DMA/核 store 播种）。
 - 完成区不写具体运行期路径。
 
 ## 待裁定
