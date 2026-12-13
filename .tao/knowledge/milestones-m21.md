@@ -25,12 +25,12 @@
 | m21-chipyard-040 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（4×64；ntag 32 位） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
 | m21-chipyard-042 | 6–10 h | `WuqingRas.entries` 写口分层（63×48 动态索引） |
-| m21-testcases-016 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-016 | 2026-12-13 16:23 | 6–8 h | fuzz 上板（Genesys2+TSI）：30 例签名/EXIT_BLOCK 对照 |
 | m21-chipyard-047 | 2026-12-13 16:20 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；canonical −0.405 基线） |
 
 ## 已验证
