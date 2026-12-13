@@ -43,12 +43,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m23-hdl-001 | 4–8 h | components→hdl，迁 chipyard 测试/脚本；fpga→board-genesys2/fesvr；须等 m21-044/m22-005 合入 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m23-hdl-001 | 2026-12-13 09:49 | 4–8 h | components→hdl，迁 chipyard 测试/脚本；fpga→board-genesys2/fesvr |
 
 ## 已验证
 
