@@ -303,6 +303,8 @@
 - **周期**：同镜像 A/B（改前/改后/`cp`+md5 还原三份独立重建）**275/275 逐镜像拍数相等**（合计 2804278，与 036/038/039 同），S12–S18 **20/20** 不变；改后与还原两次独立构建的载荷相同。
 
 
+
+- **canonical（master `e6950f247`，047 合入后，2026-12-13）**：同 flow 100 MHz ⇒ **WNS −1.120 / TNS −1922.713 / failing 6323**；worst `id2ex_ipPlus4_reg[26] → nbusy_3_10_reg/D` **10.949 ns**（logic 1.395 / route 9.554，87%），即 **core scoreboard 写口**，不是 047 的 MEM 族（该族 40→0 已在 047 验证）。047 的 candidate +0.011 未在 canonical 复现，属放置/锥换源；当前 100 MHz 收口落在 040/041/042 的写口结构整改上。
 - **canonical（master `e2aeb4d7e`，046 合入后，2026-12-13）**：同 flow 重建 `WuqingTinyFPGAConfig`、server208 100 MHz ⇒ **WNS −0.405 / TNS −26.766 / failing 202**、`Design State: Routed`；距 100 MHz 仅 0.405 ns。后续以本条为比较基线。
 - **canonical（master `b2dea79d4`，044 合入后，2026-12-13）**：从 master 补丁集重建 `WuqingTinyFPGAConfig`，server208 同 flow 100 MHz ⇒ **WNS −1.614 / TNS −4843.060 / failing 10944**、`Design State: Routed`。044 的 candidate −2.960 属单次放置响应（039 candidate 为 −1.734），官方口径取本条；后续任务以 `canonical` 为比较基线。
 
