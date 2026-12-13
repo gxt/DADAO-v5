@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-chipyard-047 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；等 m23-sdd-001→infra-005→tdd-001 后重派） |
 | m21-chipyard-045 | 8–12 h | `d1Ctrl→id2ex_srcA` 锥（ID2 后半 10.5–12.0 ns） |
 | m21-chipyard-040 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（4×64；ntag 32 位） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
@@ -32,6 +31,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-chipyard-047 | 2026-12-13 20:05 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；canonical −0.405 基线） |
 
 ## 已验证
 
