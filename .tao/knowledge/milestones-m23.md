@@ -49,12 +49,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m23-kernel-002 | 2026-12-13 15:58 | 30–60 min | 修复 build_musl 导入失效（两处） |
-| m23-hdl-002 | 2026-12-13 15:24 | 1–2 h | tools/host → hdl/host |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-hdl-002 | 2026-12-13 16:04 | tools/host → hdl/host（9 rename） |
 | m23-tdd-001 | 2026-12-13 15:22 | tests→tdd；测试脚本并入 tdd/tools（707 rename） |
 | m23-infra-005 | 2026-12-13 13:46 | .tao/tasks 按里程碑 M21–M24 分子目录 |
 | m23-sdd-001 | 2026-12-13 12:42 | 建立 sdd/（spec/data/contracts/tools/process） |

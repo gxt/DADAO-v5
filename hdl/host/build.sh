@@ -67,11 +67,11 @@ OUT="$(cd "$HOST_BUILD_DIR" && pwd)/dadao_tsi_host"
 
 CXX=${CXX:-g++}
 "$CXX" -O2 -std=c++17 -Wall -Wextra \
-  -I"$ROOT/tools/host" -I"$RISCV_DIR/include" \
-  "$ROOT/tools/host/dadao_tsi_host.cc" \
-  "$ROOT/tools/host/dadao_semi.cc" \
-  "$ROOT/tools/host/dadao_memif.cc" \
-  "$ROOT/tools/host/tsi_transport.cc" \
+  -I"$ROOT/hdl/host" -I"$RISCV_DIR/include" \
+  "$ROOT/hdl/host/dadao_tsi_host.cc" \
+  "$ROOT/hdl/host/dadao_semi.cc" \
+  "$ROOT/hdl/host/dadao_memif.cc" \
+  "$ROOT/hdl/host/tsi_transport.cc" \
   -L"$RISCV_DIR/lib" -lfesvr -lpthread \
   -o "$OUT"
 

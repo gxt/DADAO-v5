@@ -280,7 +280,7 @@ After programming and pressing reset, connect the Genesys2 USB-UART port and
 run the read/write checks (the link must be free, no `picocom`/`minicom`):
 
 ```sh
-tools/host/build.sh
+hdl/host/build.sh
 hdl/board-genesys2/uart_bringup.sh --tty /dev/ttyUSB0
 ```
 

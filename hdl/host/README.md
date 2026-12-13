@@ -8,7 +8,7 @@ semihosting-over-tohost 协议服务 guest 的 `SYS_*` 请求。协议真源是
 ## 构建
 
 ```sh
-tools/host/build.sh
+hdl/host/build.sh
 ```
 
 脚本自行定位（按候选逐个探测，可用环境变量覆盖）：

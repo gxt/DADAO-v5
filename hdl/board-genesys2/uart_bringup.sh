@@ -71,7 +71,7 @@ if [ -z "$HOST" ]; then
     }
     HOST="$ROOT/.work/build/host/dadao_tsi_host"
 fi
-[ -x "$HOST" ] || { echo "uart_bringup: host tool not executable: $HOST (run tools/host/build.sh)" >&2; exit 2; }
+[ -x "$HOST" ] || { echo "uart_bringup: host tool not executable: $HOST (run hdl/host/build.sh)" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "uart_bringup: python3 not found" >&2; exit 2; }
 
 PLAN_TAG="reads=$READS pattern=$PATTERN_BYTES"

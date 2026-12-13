@@ -5,7 +5,7 @@ The guest runtime under test is the real assembly in
 `tdd/shared/asm/semihost_tohost.inc`, linked into
 `tdd/unit/host/semihost_tohost_probe.S` with `-defsym DADAO_SEMIHOST_TOHOST=1`.
 It runs on the executable reference model (`idl/tools/idl_exec.py`) and talks to
-a Python mock host that plays `tools/host/dadao_tsi_host`'s tohost poller.
+a Python mock host that plays `hdl/host/dadao_tsi_host`'s tohost poller.
 
 Covered:
   * command word: device 0xFF / cmd 0 / payload = SRAM_BASE + 0x140, and the

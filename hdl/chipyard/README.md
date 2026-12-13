@@ -242,7 +242,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 ## semihosting 单形态：仿真也走 hmon/tohost
 
 - 用户裁定「DPI 短路只是过渡」：`Kaiwu-Tiny` 的仿真与 FPGA 现在走**同一条真实路径**——`trap cfx_hmon, 0x3FFxx` 不在译码处短路，而是进入 cfx_hmon 向量，hmon 固件把请求转成 SRAM `tohost`（`MAIN_SRAM_BASE+0x110`）/`fromhost`（`+0x118`）协议；`WumingTinyConfig` 不再有形态开关，`WumingTinyFPGAConfig` 只额外加 `WithDadaoFPGA50MHz` + `WithUARTTSIClient`（core 部分与仿真相同）。
-- **仿真侧应答者**：`WumingSemi` 在 `semiMailbox = Some((tohost, fromhost))` 时改为轮询 `tohost`（每 8 拍一次），复用 `WumingSemi.cc` 的服务引擎，按板级协议把结果写回参数块 word0、清 `tohost`、再置 `fromhost`；首次轮询前先把两个邮箱字清零（SRAM 复位值不确定）。协议与 `tools/host/dadao_tsi_host.cc` 一致。`semiMailbox = None` 时保留旧的核内请求/应答通道（`Kaiwu-Vast` 的 hmon 尚无 tohost 转发器，是唯一剩余用户）。
+- **仿真侧应答者**：`WumingSemi` 在 `semiMailbox = Some((tohost, fromhost))` 时改为轮询 `tohost`（每 8 拍一次），复用 `WumingSemi.cc` 的服务引擎，按板级协议把结果写回参数块 word0、清 `tohost`、再置 `fromhost`；首次轮询前先把两个邮箱字清零（SRAM 复位值不确定）。协议与 `hdl/host/dadao_tsi_host.cc` 一致。`semiMailbox = None` 时保留旧的核内请求/应答通道（`Kaiwu-Vast` 的 hmon 尚无 tohost 转发器，是唯一剩余用户）。
 - **测试口径**：`tdd/inst/00-isa-design/trap_semihosting.S` 的调用点永远发原始 `trap`（`DADAO_SEMIHOST_VIA_HMON` 已删）；帧断言按运行期区分——hmon 路径把 `cause_id`/`cause_info` 写成 CFXTRAP + 指令编码，QEMU/gem5 直接应答时帧保持哨兵，所以只有 chipyard/FPGA 断言帧（QEMU/gem5 跳过）。`board_inst_run.py` 的板级镜像只保留 `DADAO_SEMIHOST_TOHOST=1`。
 
 ## 整数执行

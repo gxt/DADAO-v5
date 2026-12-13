@@ -958,7 +958,7 @@ def resolve_host(args) -> Path:
         host = ROOT / ".work" / "build" / "host" / "dadao_tsi_host"
     if not host.is_file():
         print(f"check_dadao_tsi_host: building {host} ...")
-        built = subprocess.run([str(ROOT / "tools" / "host" / "build.sh")],
+        built = subprocess.run([str(ROOT / "hdl" / "host" / "build.sh")],
                                cwd=ROOT, capture_output=True, text=True)
         if built.returncode != 0:
             print(built.stdout + built.stderr, file=sys.stderr)
