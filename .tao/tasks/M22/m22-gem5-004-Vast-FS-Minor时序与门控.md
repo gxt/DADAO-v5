@@ -2,12 +2,12 @@
 
 **模块**：gem5
 **项目里程碑**：M22
-**依赖**：`m22-gem5-003`（Vast FS Minor 功能对拍通过）
+**依赖**：`m22-gem5-003`（已验证：Vast FS Minor 功能对拍通过）
 **可并行分片**：否（`sim/gem5` 单写者）
 **预估**：8–16 h
 **档位**：中改（模型口径 + 门控，复核 ≤40 min）
 **状态**：待开始
-**派发条件**：`m22-gem5-003` Accepted
+**派发条件**：`m22-gem5-003` 已验证
 
 ## 背景
 
@@ -37,6 +37,7 @@
 
 - 独立 `git worktree`（分支 = 任务号）；gem5 用 `private_source.sh gem5 m22-gem5-004`；补丁只 `make_patch`。
 - 不改 ISA/ABI/spec/contracts；不改 RTL；不设逐拍阈值；不替用户确认 D5②。
+- `m22-chipyard-011` 已重标 `sdd/data/wuming-cycles.yaml`；本任务须确认 gem5 的 C++ 周期表（若消费该 YAML）同步重生成，避免 011 遗留的旧表。
 - 代码/注释不新增任务号；完成区不写运行期路径。
 
 ## 待裁定
