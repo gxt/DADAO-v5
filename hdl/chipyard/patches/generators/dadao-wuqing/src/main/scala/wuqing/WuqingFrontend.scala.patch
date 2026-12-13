@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..118b578
+index 0000000..f366e64
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 @@ -0,0 +1,287 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` front end: F1 (fetch request) + F2 (word extract) + IBuf
-+// (m21-chipyard-028), `docs/core-wuqing-microarch.md` §2.1-§2.3.
++// DADAO `wuqing` front end: F1 (fetch request) + F2 (word extract) + IBuf,
++// `docs/core-wuqing-microarch.md` §2.1-§2.3.
 +//
 +// F1
 +//   Holds the fetch cursor `f1Ip` and turns it into one `beatBytes`-wide

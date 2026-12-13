@@ -1,12 +1,12 @@
 diff --git a/build.sbt b/build.sbt
-index f56621c..6e2ffa8 100644
+index f56621c..db66409 100644
 --- a/build.sbt
 +++ b/build.sbt
-@@ -163,6 +163,93 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
+@@ -163,6 +163,90 @@ lazy val rocketchip = freshProject("rocketchip", rocketChipDir)
    )
  lazy val rocketLibDeps = (rocketchip / Keys.libraryDependencies)
  
-+// -- DADAO "gewu" cfx register file (m16-chipyard-002) --
++// -- DADAO "gewu" cfx register file --
 +// ADR-0053 D1/D2: cfx is a machine-level control plane, not a pipeline unit,
 +// so it is its own generator and depends on `rocketchip` only -- never on a
 +// core.  Every DADAO core (this one and later designs) reuses it by adding it
@@ -17,38 +17,35 @@ index f56621c..6e2ffa8 100644
 +  .settings(libraryDependencies ++= rocketLibDeps.value)
 +  .settings(commonSettings)
 +
-+// -- DADAO "wuming" core (m12-chipyard-001) --
++// -- DADAO "wuming" core --
 +// Kept in its own project under generators/dadao-wuming; `chipyard` depends
 +// on it below so `WumingTile` / `WumingTinyConfig` end up on the generator
-+// classpath used by the Verilator flow.  m16-chipyard-002: the core's cfx
-+// register file lives in `gewu`, so the dependency goes `wuming -> gewu`.
++// classpath used by the Verilator flow.  The core's cfx register file lives
++// in `gewu`, so the dependency goes `wuming -> gewu`.
 +lazy val wuming = freshProject("wuming", file("generators/dadao-wuming"))
 +  .dependsOn(rocketchip, gewu)
 +  .settings(libraryDependencies ++= rocketLibDeps.value)
 +  .settings(commonSettings)
 +  .settings(
-+    // m12-002: the BootROM images are checked in as *text* hex files (a
-+    // component patch set cannot carry binary blobs).  Decode each into the
-+    // classpath resource that `WithBootROM` names; the resources ride the
-+    // wuming jar into the elaboration classpath.
++    // The BootROM images are checked in as *text* hex files (a component patch
++    // set cannot carry binary blobs).  Decode each into the classpath resource
++    // that `WithBootROM` names; the resources ride the wuming jar into the
++    // elaboration classpath.
 +    //
-+    // m12-007 made the Tiny image the fixed firmware (power stub + hmon flat
-+    // segment, spec/Kaiwu §6.1); m19-chipyard-004 re-froze it to 8 KiB from
-+    // `m19-spec-002`.  m22-testcases-001 removed the table-based layout: Tiny is
-+    // power+hmon flat segments at 8-byte aligned build-time offsets.  m16-
-+    // chipyard-025 added the Vast image; m20-chipyard-004 re-froze it to
-+    // 64 KiB and m22-testcases-001 makes it power+hmon+smon flat segments at
-+    // 8-byte aligned build-time offsets (`spec/Kaiwu §6.1`, no table).
-+    // Both text forms are *sparse*: `@<offset>` lines set the write
-+    // offset and byte lines append, so the zero regions cost one line.
++    // Both text forms are *sparse*: `@<offset>` lines set the write offset and
++    // byte lines append, so the zero regions cost one line.
++    //
++    // Tiny is a 8 KiB image of power+hmon flat segments, Vast a 64 KiB image of
++    // power+hmon+smon flat segments, both at 8-byte aligned build-time offsets
++    // with no table (`spec/Kaiwu §6.1`).
 +    Compile / resourceGenerators += Def.task {
 +      val hexDir = (Compile / resourceDirectory).value / "dadao" / "bootrom"
 +      val imgDir = (Compile / resourceManaged).value / "dadao" / "bootrom"
 +      Seq(
 +        ("bootrom.tiny.hex", "bootrom.tiny.img", 8 * 1024),
 +        ("bootrom.vast.hex", "bootrom.vast.img", 64 * 1024),
-+        // m22-fpga-001: the FPGA content file (same layout/protocol plus the
-+        // board release poll); the simulation image above is untouched.
++        // The FPGA content file (same layout/protocol plus the board release
++        // poll); the simulation image above is untouched.
 +        ("bootrom.vast.fpga.hex", "bootrom.vast.fpga.img", 64 * 1024)
 +      ).map { case (hexName, imgName, size) =>
 +        val hex = IO.read(hexDir / hexName)
@@ -80,13 +77,13 @@ index f56621c..6e2ffa8 100644
 +    }.taskValue
 +  )
 +
-+// -- DADAO "wuqing" sequential pipeline core (m21-chipyard-027) --
++// -- DADAO "wuqing" sequential pipeline core --
 +// ADR-0069 D2: the core is the five-function-stage / seven-register-point
 +// sequential pipeline.  It reuses the `gewu` cfx register file (ADR-0053 D2:
 +// `wuqing -> gewu`, never the other way) and depends on `rocketchip` for the
-+// tile/TileLink types.  T2a: it also depends on `wuming` to *reuse* (read-only)
-+// the `WumingLoadMem` `+loadmem=` loader and the `WumingSemi` harness
-+// responder; no wuming core logic is copied.
++// tile/TileLink types.  It also depends on `wuming` to *reuse* (read-only) the
++// `WumingLoadMem` `+loadmem=` loader and the `WumingSemi` harness responder; no
++// wuming core logic is copied.
 +lazy val wuqing = freshProject("wuqing", file("generators/dadao-wuqing"))
 +  .dependsOn(rocketchip, gewu, wuming)
 +  .settings(chiselSettings)
@@ -96,7 +93,7 @@ index f56621c..6e2ffa8 100644
  
  // -- Chipyard-managed External Projects --
  
-@@ -180,6 +267,7 @@ lazy val chipyard = {
+@@ -180,6 +264,7 @@ lazy val chipyard = {
        testchipip, rocketchip, boom, rocketchip_blocks, rocketchip_inclusive_cache,
        icenet, tracegen,
        constellation, barf, shuttle, rerocc,

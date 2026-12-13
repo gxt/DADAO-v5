@@ -1,22 +1,22 @@
 diff --git a/generators/chipyard/src/main/scala/iobinders/WumingSuccess.scala b/generators/chipyard/src/main/scala/iobinders/WumingSuccess.scala
 new file mode 100644
-index 0000000..8906ffd
+index 0000000..41eff73
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/iobinders/WumingSuccess.scala
 @@ -0,0 +1,29 @@
 +// See LICENSE for license details.
 +//
-+// Wuming success punch-through (m12-chipyard-003).
++// Wuming success punch-through.
 +//
 +// chipyard's TestDriver only stops on `chiptopSuccess`, which the stock
 +// harness drives from HTIF/TSI exit, DTM success or TraceGen success — a plain
 +// tile `reportCease` is NOT connected to it.  The Kaiwu-Tiny smoke program
-+// ends with an undefined instruction (no semihosting yet, that is m12-004), so
++// ends with an undefined instruction (no semihosting yet), so
 +// the wuming tile's cease line is the exit condition:
 +//
 +//   WumingCoreStub.halted
 +//     -> BaseTile.reportCease -> HasTileNotificationSinks.tileCeaseSinkNode
-+//     -> DigitalTopModule.wumingSuccess (m12-003 patch, a plain output port)
++//     -> DigitalTopModule.wumingSuccess (a plain output port)
 +//     -> this binder's SuccessPort
 +//     -> chipyard.harness.WithTraceGenSuccess -> chiptopSuccess -> $stop.
 +

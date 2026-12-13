@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..72beae8
+index 0000000..45459b7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 @@ -0,0 +1,169 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` WB stage (m21-chipyard-029),
++// DADAO `wuqing` WB stage,
 +// `docs/core-wuqing-microarch.md` §2.7 / §5.2 / §5.5.
 +//
 +// WB is the only stage that changes architectural state:
@@ -72,7 +72,7 @@ index 0000000..72beae8
 +  val redirectTarget = Output(UInt(64.W))
 +  val wbqEmpty = Output(Bool())
 +  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  /** Program-order tag of the queue head (m21-chipyard-031 field trace: every
++  /** Program-order tag of the queue head (field trace: every
 +    * write the write-back queue drains belongs to that instruction). */
 +  val popTag = Output(UInt(32.W))
 +  val flush = Input(Bool())

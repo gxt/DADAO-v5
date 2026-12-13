@@ -1,13 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..1cf6914
+index 0000000..e02614a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,777 @@
+@@ -0,0 +1,776 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuqing" sequential pipeline core (m21-chipyard-027 skeleton,
-+// front end + ID by m21-chipyard-028, EX/MEM/WB by m21-chipyard-029).
++// DADAO "wuqing" sequential pipeline core.
 +//
 +// This file is the *structure* of `docs/core-wuqing-microarch.md` §1.2 and §2:
 +// seven stage-register points (F1 / F2 / IBuf / ID / EX / MEM / WB) with the
@@ -336,7 +335,7 @@ index 0000000..1cf6914
 +  // EX-exit release for a write the decoder booked but EX suppressed.  A
 +  // conditional write (`cs.*`) whose condition is false never reaches WB, so
 +  // the bit ID set would never clear and the next consumer of that register
-+  // would stall forever (m21-chipyard-031: `cs.eq rd3,[...]` false left rd3
++  // would stall forever (`cs.eq rd3,[...]` false left rd3
 +  // busy and `st.o rd3,[rb30,0]` hung).  The owner tag makes the release
 +  // exact; a later writer's bit is never touched.  Memory-class instructions
 +  // also leave EX with `wbEn` false but *do* write through MEM/WB (a bare
@@ -387,8 +386,8 @@ index 0000000..1cf6914
 +  }
 +  // A redirect empties the pipeline: the redirecting instruction and every
 +  // younger one is killed, and a killed instruction never pushes its write, so
-+  // its bit must go too — otherwise the ID stalls forever (m21-chipyard-031:
-+  // every image with a `trap`/fault/`escape` hung after a few hundred
++  // its bit must go too — otherwise the ID stalls forever (every image with a
++  // `trap`/fault/`escape` hung after a few hundred
 +  // retirements).  Older writes still in the queue land within `wbqDepth`
 +  // cycles, before the re-fetched instruction reaches ID (>= 4 cycle penalty).
 +  when(exRedirect || wbRedirect || mem.io.flushYoung) {
@@ -591,7 +590,7 @@ index 0000000..1cf6914
 +      p"data=0x${Hexadecimal(mem.io.memReq.bits.wdata)}\n")
 +  }
 +
-+  // ---- m21-chipyard-031: simulation-only per-instruction field trace ------
++  // ---- simulation-only per-instruction field trace -------------------------
 +  // `pc`/`insn` at retirement, `dst`/`val` from the write events (only
 +  // value-changing writes are printed), `exc` from the Gewu exception frame
 +  // MEM raises.  The field projection is `idl/docs/trace-format.md`; `id`/`mn`

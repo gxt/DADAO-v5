@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 new file mode 100644
-index 0000000..beee740
+index 0000000..d7523cc
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 @@ -0,0 +1,229 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` return-address stack (m21-chipyard-029),
++// DADAO `wuqing` return-address stack,
 +// `spec/SimRISC-00 §2.4`: 63 architectural slots (`ra1`-`ra63`, `ra63` is the
 +// top), `ra0` = `RACNT || MRPTR`, and the MemRAS spill area addressed by
 +// `MRPTR`.  The implementation is a ring buffer plus a hidden top pointer; the
@@ -41,8 +41,8 @@ index 0000000..beee740
 +  val foldDec = Input(Bool())
 +  val setTop = Input(Bool())
 +  val setTopData = Input(UInt(64.W))
-+  /** Full logical view (`ra0`..`ra63`) for the simulation field trace
-+    * (m21-chipyard-031): index 0 is `ra0` = `RACNT || MRPTR`, index i is the
++  /** Full logical view (`ra0`..`ra63`) for the simulation field trace:
++    * index 0 is `ra0` = `RACNT || MRPTR`, index i is the
 +    * value the software sees as `raI` (`spec/SimRISC-00 §2.4.3`). */
 +  val dumpRa = Output(Vec(64, UInt(64.W)))
 +  /** `ra0` = `RACNT || MRPTR` (48-bit MRPTR in the low half). */
@@ -69,7 +69,7 @@ index 0000000..beee740
 +  /** Logical index 1..63 -> physical ring slot under ring base `base`. */
 +  def physOf(base: UInt, n: UInt): UInt = {
 +    // The sum must not truncate: `base + n` can reach 125, and a 6-bit `+`
-+    // would wrap it before the modulo (m21-chipyard-031: ra1/ra2 aliased).
++    // would wrap it before the modulo (ra1/ra2 aliased).
 +    val sum = Cat(0.U(1.W), base) + n
 +    Mux(sum >= 63.U, sum - 63.U, sum)(5, 0)
 +  }
@@ -77,12 +77,12 @@ index 0000000..beee740
 +  /** Logical index 1..63 -> physical ring slot under the current base. */
 +  def phys(n: UInt): UInt = physOf(topPtr, n)
 +
-+  // ---- shadow registers (m21-chipyard-034) ---------------------------------
++  // ---- shadow registers ----------------------------------------------------
 +  // The architectural `ra` is an operand-read array plus one write port; the
 +  // RAS used to read the top and the oldest entry through two dedicated
 +  // combinational taps (`entries(topPtr)` / `entries(phys(...))`), which put a
 +  // 63:1 mux directly on the EX call/fold -> exception -> Gewu -> scoreboard
-+  // CE path (m21-chipyard-032: 14.756 ns at 100 MHz).  The three values the
++  // CE path (14.756 ns at 100 MHz).  The three values the
 +  // RAS needs are shadow registers instead, updated where the written value is
 +  // known and refreshed through one registered read otherwise:
 +  //
@@ -170,7 +170,7 @@ index 0000000..beee740
 +    when(io.setMrptr) { mrptrReg := io.mrptrIn }
 +  }
 +
-+  // ---- shadow updates (m21-chipyard-034) -----------------------------------
++  // ---- shadow updates ------------------------------------------------------
 +  val topNext    = WireDefault(topReg)
 +  val prevNext   = WireDefault(prevTop)
 +  val oldestNext = WireDefault(oldestReg)

@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
 new file mode 100644
-index 0000000..93da4d9
+index 0000000..fcf5fed
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
 @@ -0,0 +1,151 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuqing" tile shell (m21-chipyard-027).
++// DADAO "wuqing" tile shell.
 +//
 +// `WuqingTile` borrows `BaseTile`'s wiring abstractions (hartid / reset vector
 +// / interrupt / TileLink ports) exactly like `WumingTile`; the core inside is
@@ -53,7 +53,7 @@ index 0000000..93da4d9
 +  // 两个 tilelink" carries over): a stalled data access never blocks fetch.
 +  // Both are independent *clients*, so their client-local source IDs may both
 +  // start at 0; the port xbar remaps them.
-+  // m21-chipyard-028: the fetch port carries one source id per fetch beat so
++  // The fetch port carries one source id per fetch beat so
 +  // the front end can keep `fetchBeats` requests in flight (§2.1); the data
 +  // port stays single-id until the MEM task.
 +  private val fetchSources = wuqingTileParams.wuqingParams.fetchBeats

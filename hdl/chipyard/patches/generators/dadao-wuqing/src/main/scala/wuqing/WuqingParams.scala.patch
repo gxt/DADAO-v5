@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..a3d6bd0
+index 0000000..39d2a20
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 @@ -0,0 +1,347 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuqing" core parameters (m21-chipyard-027).
++// DADAO "wuqing" core parameters.
 +//
 +// `wuqing` is the sequential five-function-stage / single-issue core of
 +// `docs/core-wuqing-microarch.md` (ADR-0069 D2).  This file is the parameter
@@ -89,7 +89,7 @@ index 0000000..a3d6bd0
 +  blockModel: (Int, Int, Int) = (1, 5, 2),
 +  // ---- §6.2 second-cycle switches -----------------------------------------
 +  /** ID second cycle: split ID into a decode stage and an operand-read stage
-+    * (`m21-chipyard-036`, §6.2/§6.3).  When true every instruction spends one
++    * (§6.2/§6.3).  When true every instruction spends one
 +    * extra pipeline cycle in ID; the third-source phase is still extra. */
 +  idSecondCycle: Boolean = false,
 +  /** WB second cycle: still a placeholder, not implemented (§6.2). */
@@ -128,7 +128,7 @@ index 0000000..a3d6bd0
 +  /** Physical-memory window for a translating machine; Tiny has none. */
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
-+  // ---- simulation-only observability (m21-chipyard-031) -------------------
++  // ---- simulation-only observability --------------------------------------
 +  /** Compile in the per-instruction field trace (`pc/insn/dst/val/exc`,
 +    * `idl/docs/trace-format.md`): a shadow register file, a shadow RAS and the
 +    * trace printfs.  Production configs keep this false, so no shadow state

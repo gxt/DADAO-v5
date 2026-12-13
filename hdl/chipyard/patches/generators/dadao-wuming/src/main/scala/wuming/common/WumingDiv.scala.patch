@@ -1,16 +1,16 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 new file mode 100644
-index 0000000..81dd0a7
+index 0000000..ffe51b1
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 @@ -0,0 +1,132 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" iterative divide/remainder unit (`m21-chipyard-001`).
++// DADAO "wuming" iterative divide/remainder unit.
 +//
-+// The former combinational `/` and `%` in `WumingALU` were the only critical
-+// path of the core (`m19-fpga-001`: 1170-1206 levels, 162.8-170.5 ns).  This
-+// unit replaces them with a restoring shift/subtract loop: one quotient bit per
++// The combinational `/` and `%` in `WumingALU` were the only critical path of
++// the core (1170-1206 levels, 162.8-170.5 ns).  This unit replaces them with a
++// restoring shift/subtract loop: one quotient bit per
 +// cycle, `width` cycles per instruction (8/16/32/64 by `opWidth`), plus the
 +// core's `EXEC` start cycle; the `done` cycle is also the write-back cycle, so
 +// the instruction costs `width + 1` cycles.  It is not a radix-4

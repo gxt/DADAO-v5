@@ -1,11 +1,10 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
 new file mode 100644
-index 0000000..b39cab1
+index 0000000..dcb38af
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
-@@ -0,0 +1,1098 @@
-+// WumingSemi.cc — harness-side semihosting responder for Kaiwu-Tiny
-+// (m12-chipyard-004; the service set was completed in m12-chipyard-016).
+@@ -0,0 +1,1097 @@
++// WumingSemi.cc — harness-side semihosting responder for Kaiwu-Tiny.
 +//
 +// The core lifts a semihosting `trap` (service number in rd16, parameter-block
 +// pointer in rb16, scalar return in rd8; contract-semihosting「调用约定」 /
@@ -79,7 +78,7 @@ index 0000000..b39cab1
 +// cmd 0, flag 1.  The guest only tests it against zero.
 +const uint64_t kFromhostDone = 0xff00000000000001ULL;
 +
-+// m19-chipyard-030: tohost/fromhost mailbox (Kaiwu-Tiny).  The host model
++// tohost/fromhost mailbox (Kaiwu-Tiny).  The host model
 +// polls `tohost`, runs the service, writes the scalar result to block word 0,
 +// clears `tohost` and only then publishes `fromhost` (clearing first avoids
 +// losing a guest's next request, which may follow immediately).
@@ -941,7 +940,7 @@ index 0000000..b39cab1
 +}
 +
 +// ---------------------------------------------------------------------------
-+// tohost/fromhost mailbox (m19-chipyard-030, Kaiwu-Tiny)
++// tohost/fromhost mailbox (Kaiwu-Tiny)
 +// ---------------------------------------------------------------------------
 +//
 +// One request is in flight at a time.  `wuming_semi_host_step` is called when

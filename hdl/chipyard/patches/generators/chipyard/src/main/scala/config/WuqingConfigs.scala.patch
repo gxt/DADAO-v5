@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..cc145a0
+index 0000000..e397f40
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,82 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny`) chipyard configurations.
@@ -13,26 +13,23 @@ index 0000000..cc145a0
 +import org.chipsalliance.cde.config.Config
 +
 +// ---------------------------------------------------------------------------
-+// m21-chipyard-027: wuqing skeleton (sequential pipeline, Tiny only)
++// wuqing (sequential pipeline, Tiny only)
 +// ---------------------------------------------------------------------------
 +//
-+// `docs/core-wuqing-microarch.md` (m21-chipyard-024) / ADR-0069 D2/D5: the
-+// wuqing core is the sequential five-function-stage pipeline, first version
-+// Tiny only (no cache / no MMU) and with the Gewu cfx register file.  This
-+// task lands the empty skeleton + parameter face; the stages are filled in by
-+// m21-chipyard-028..032.
++// `docs/core-wuqing-microarch.md` / ADR-0069 D2/D5: the wuqing core is the
++// sequential five-function-stage pipeline, Tiny only (no cache / no MMU) and
++// with the Gewu cfx register file.
 +//
 +// The machine is the same Kaiwu-Tiny SoC the `WumingTinyConfig` uses (same
-+// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology).
-+// The BootROM content is chipyard's default image: the skeleton does not
-+// execute software yet, so it does not depend on the wuming firmware resource.
++// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology),
++// including the DADAO fixed firmware image behind the reset vector.
 +class WuqingTinyBaseConfig(traceField: Boolean) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
 +    hang = WumingTinyAddressMap.bootROMBase,
-+    // m21-chipyard-028: the DADAO fixed firmware, not chipyard's RISC-V
-+    // bootrom; the front end fetches this image from the reset vector.
++    // The DADAO fixed firmware, not chipyard's RISC-V bootrom; the front end
++    // fetches this image from the reset vector.
 +    contentFileName = Some(WumingTinyAddressMap.bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
@@ -48,7 +45,7 @@ index 0000000..cc145a0
 +    hmonSize = Some(WumingTinyAddressMap.hmonSize),
 +    bootromBase = Some(WumingTinyAddressMap.bootROMBase),
 +    bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
-+    // T2a: the `+loadmem=` / semihosting contract reuses
++    // The `+loadmem=` / semihosting contract reuses
 +    // `wuming.common.WumingLoadMem`/`WumingSemi`; the values are the same
 +    // Kaiwu-Tiny window table and mailbox the wuming Tiny config uses.
 +    loadWindows = Some(Seq(wuming.common.LoadWindow(
@@ -62,9 +59,9 @@ index 0000000..cc145a0
 +                       WumingTinyAddressMap.sramBase + 0x118)),
 +    // Split ID decode and operand selection into two register stages (the
 +    // 100 MHz `ibuf/head -> srcA` cone of §6.3).
-+    // An edit of this file that predates the split drops this line silently:
-+    // the machine then runs single-cycle ID (275 images take 2772506 cycles
-+    // instead of 2804278) and the `ibuf -> srcA` cone comes back.
++    // Dropping this line silently reverts to single-cycle ID (275 images take
++    // 2772506 cycles instead of 2804278) and brings the `ibuf -> srcA` cone
++    // back.
 +    idSecondCycle = true,
 +    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
@@ -74,13 +71,13 @@ index 0000000..cc145a0
 +// provide one).
 +class WuqingTinyConfig extends WuqingTinyBaseConfig(false)
 +
-+// m21-chipyard-031: the same machine with the simulation-only per-instruction
++// The same machine with the simulation-only per-instruction
 +// field trace (`pc/insn/dst/val/exc`) compiled in.  The production config keeps
 +// `traceField = false`, so neither the shadow register file nor the shadow RAS
 +// exists in the FPGA flow; run this build with `+trace-field=1` to print.
 +class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
 +
-+// m21-chipyard-032: the same machine on the Genesys2 board (TSI-over-UART,
++// The same machine on the Genesys2 board (TSI-over-UART,
 +// 50 MHz core clock) — the entity the 50/100 MHz timing and resource numbers
 +// are measured on.  It is the wuqing counterpart of `WumingTinyFPGAConfig`;
 +// the production `traceField = false` keeps the simulation-only trace

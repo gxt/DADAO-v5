@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..02efb08
+index 0000000..664d058
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,367 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` decode stage: ID (m21-chipyard-028),
++// DADAO `wuqing` decode stage: ID,
 +// `docs/core-wuqing-microarch.md` §2.4 / §5.1.
 +//
 +// ID does four things to the instruction at the IBuf head:
@@ -25,19 +25,18 @@ index 0000000..02efb08
 +// A third source (`cs.*`, FMA — over the 2R budget) is read in a second cycle
 +// (§5.1): the instruction takes one extra ID cycle, no pipeline replay.
 +//
-+// `idSecondCycle` (m21-chipyard-036, §6.2/§6.3): when set, ID is split into two
++// `idSecondCycle` (§6.2/§6.3): when set, ID is split into two
 +// register stages — ID1 decodes / assembles the immediate into the `d1*`
 +// register, ID2 reads the operands, applies the WB->ID bypass and checks the
 +// scoreboard.  This puts `ibuf/head -> decode` and `decode -> operand-select
 +// -> srcA` in separate cycles; every instruction gains one pipeline cycle
 +// (and `second` still adds the third-source cycle on top).  The switch stays
-+// a parameter so the single-cycle mode remains buildable for the timing A/B
-+// (`m21-chipyard-036` evidence).
++// a parameter so the single-cycle mode remains buildable for the timing A/B.
 +//
 +// `rb0` must be the instruction's own IP, not the live fetch cursor: the IP is
 +// carried by the pipeline (W5) and arrives with the IBuf entry.  Reading the
-+// live IP would break `aip.si` / `st.o [rb0, ...]` (the wuming bug of
-+// `m16-gem5-018`).
++// live IP would break `aip.si` / `st.o [rb0, ...]` (the same bug exists in the
++// gem5 model's history).
 +
 +package wuqing
 +
@@ -144,7 +143,7 @@ index 0000000..02efb08
 +  val dec = WuqingDecode(io.inInst)
 +  val immNow = WuqingDecode.imm(io.inInst, dec)
 +
-+  // ---- ID second-cycle register (`idSecondCycle`, m21-chipyard-036) ------
++  // ---- ID second-cycle register (`idSecondCycle`) ------------------------
 +  // ID1 -> ID2: decoded control package, immediate, IP and the fetch-side
 +  // exception candidate.  In single-cycle mode these registers are unused.
 +  val d1Valid = RegInit(false.B)
@@ -335,7 +334,7 @@ index 0000000..02efb08
 +    immReg := 0.U
 +    excReg := 0.U
 +  } else {
-+    // ---- single-cycle ID (m21-chipyard-028 .. 035, timing A/B baseline) --
++    // ---- single-cycle ID (timing A/B baseline) ----------------------------
 +    val issue0 = io.inValid && io.inReady && !dec.useSrcC
 +    io.inReady := !second && !io.stall && (io.outReady || dec.useSrcC) &&
 +      !(dec.cfx === WuqingCfx.CFX2RD.U && io.cfxPortBusy)

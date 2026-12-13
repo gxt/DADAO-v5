@@ -1,17 +1,17 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..2229aa7
+index 0000000..5d0840c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,204 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" tile skeleton (m12-chipyard-001).
++// DADAO "wuming" tile shell.
 +//
-+// Shell option B (user, 2026-11-08): `WumingTile extends BaseTile` only to
-+// borrow the wiring abstractions (hartid / reset vector / interrupt /
-+// TileLink ports), while `WumingCoreParams` stays free of RISC-V fields.
-+// The core inside is the integer execution core (`WumingCore`, m12-005).
++// Shell option B: `WumingTile extends BaseTile` only to borrow the wiring
++// abstractions (hartid / reset vector / interrupt / TileLink ports), while
++// `WumingCoreParams` stays free of RISC-V fields.  The core inside is
++// `WumingCore`.
 +
 +package wuming.common
 +
@@ -52,16 +52,15 @@ index 0000000..2229aa7
 +  /** No interrupt sources inside the tile (no BEU / no PLIC sources yet). */
 +  val intOutwardNode: Option[IntOutwardNode] = None
 +
-+  // ---- the core's two TileLink master ports (m12-018) -------------------
++  // ---- the core's two TileLink master ports ------------------------------
 +  // Declared here instead of inherited from a Rocket core: this is the one
 +  // concrete instance of what "borrow the wiring only" means.  Fetch and data
-+  // are separate client nodes (user ruling 2026-11-10: "取指和访存应该用两个
-+  // tilelink，在 m12 中就拆"), so a data access can never block fetch
-+  // progress.  Source IDs are client-local and the port xbar remaps them, so the
-+  // two ranges do not collide.  The core uses source 0 for the demand fetch and
-+  // 1..4 for the four prefetch slots on the fetch port (m12-020 widened the
-+  // range from `IdRange(0, 3)`), and source 0 on the data port (see
-+  // `WumingCore`).
++  // are separate client nodes (fetch and data use two different TileLink
++  // ports), so a data access can never block fetch progress.  Source IDs are
++  // client-local and the port xbar remaps them, so the two ranges do not
++  // collide.  The core uses source 0 for the demand fetch and 1..4 for the
++  // four prefetch slots on the fetch port (`IdRange(0, 5)`), and source 0 on
++  // the data port (see `WumingCore`).
 +  val fetchMasterNode: TLClientNode = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(
 +    TLMasterParameters.v1(
 +      name = s"WumingCoreFetch ${tileId}",
@@ -73,7 +72,7 @@ index 0000000..2229aa7
 +      sourceId = IdRange(0, 3),
 +      requestFifo = true)))))
 +
-+  // ---- the cfx_pmem DMA port (`m16-chipyard-022`) -----------------------
++  // ---- the cfx_pmem DMA port --------------------------------------------
 +  // A third client so a running transfer never competes with the core's own
 +  // data port (software polls `dma_status.BUSY` while the DMA moves bytes).
 +  // Vast only: a machine without `cfx_pmem` (Kaiwu-Tiny) creates no node.
@@ -84,7 +83,7 @@ index 0000000..2229aa7
 +        sourceId = IdRange(0, 1),
 +        requestFifo = true)))))) else None
 +
-+  // ---- the +loadmem= boot loader (m12-003; window table m20-chipyard-004) --
++  // ---- the +loadmem= boot loader (window table) --------------------------
 +  // It shares the tile's TileLink master port with the core: a tile-local TLXbar
 +  // merges the two clients, so the loader's writes and readback run over the
 +  // same bus path the core uses.  The core is only released once the loader has
@@ -97,7 +96,7 @@ index 0000000..2229aa7
 +  private val wumingParams = wumingTileParams.wumingParams
 +  private val loadWindows = required(wumingParams.loadWindows, "loadWindows")
 +  private val loadReadOnly = required(wumingParams.loadReadOnly, "loadReadOnly")
-+  // m16-chipyard-007: the physical-memory window a translating machine loads
++  // The physical-memory window a translating machine loads
 +  // page tables and mapping targets into (`spec/Kaiwu「核内地址空间划分（测试机约定）」` PA RAM); zero on a
 +  // machine without one.
 +  private val paBase = wumingParams.paRamBase.getOrElse(BigInt(0))
@@ -108,17 +107,16 @@ index 0000000..2229aa7
 +    paBase = paBase,
 +    paSize = paSize)))
 +
-+  // m12-004 / m19-chipyard-030: the semihosting responder is a host model
++  // The semihosting responder is a host model
 +  // (DPI) that reads guest memory over its own TL client port.  It shares the
 +  // tile's port xbar with the core and the loader.  On Kaiwu-Tiny it polls the
 +  // SRAM tohost mailbox (same protocol as the board host); on Kaiwu-Vast the
 +  // core still lifts the trap to a request/response wire pair.
 +  //
-+  // m20-chipyard-004: with one window per run mode the responder keeps a
-+  // single window, the bounding span of the loadable windows; the TileLink map
-+  // remains the authority on which addresses are actually backed.  On
-+  // Kaiwu-Tiny the span is exactly the main SRAM; on Vast it covers the
-+  // smon/hmon mode SRAMs (`m20-chipyard-013` drops the cfx0/umon window).
++  // With one window per run mode the responder keeps a single window, the
++  // bounding span of the loadable windows; the TileLink map remains the
++  // authority on which addresses are actually backed.  On Kaiwu-Tiny the span
++  // is exactly the main SRAM; on Vast it covers the smon/hmon mode SRAMs.
 +  private val semiBase = loadWindows.map(_.base).min
 +  private val semiEnd = loadWindows.map(w => w.base + w.size).max
 +  val semi: WumingSemi = LazyModule(new WumingSemi(
@@ -136,8 +134,8 @@ index 0000000..2229aa7
 +  val masterNode: TLOutwardNode = TLIdentityNode() := visibilityNode := portXbar
 +
 +  /** Slave port: the tile exposes no memory of its own.  Kaiwu-Tiny main
-+    * memory (the 256 KiB SRAM, `m19-chipyard-004`) is a system-level TL slave on
-+    * the memory bus, not a tile-local port (m12-002, `spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
++    * memory (the 256 KiB SRAM) is a system-level TL slave on the memory bus,
++    * not a tile-local port (`spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
 +  val slaveNode: TLInwardNode = TLIdentityNode()
 +
 +  override lazy val module = new WumingTileModuleImp(this)
@@ -146,7 +144,7 @@ index 0000000..2229aa7
 +class WumingTileModuleImp(outer: WumingTile) extends BaseTileModuleImp(outer) {
 +  val (fetchTl, fetchEdge) = outer.fetchMasterNode.out(0)
 +  val (dataTl, dataEdge) = outer.dataMasterNode.out(0)
-+  // `cfx_pmem`'s own client port (`m16-chipyard-022`); absent on Kaiwu-Tiny.
++  // `cfx_pmem`'s own client port; absent on Kaiwu-Tiny.
 +  val pmemOut: Option[(TLBundle, TLEdgeOut)] =
 +    outer.pmemMasterNode.map(_.out(0))
 +
@@ -157,8 +155,8 @@ index 0000000..2229aa7
 +  // not part of the tile class.  Read the negotiated bundle directly.
 +  val paddrBits = p(TileVisibilityNodeKey).edges.out.head.bundle.addressBits
 +
-+  // Elaboration-time record of the negotiated physical address width -- this
-+  // is the value m12-002 needs when it lands the 48-bit Tiny address map.
++  // Elaboration-time record of the negotiated physical address width, which is
++  // what the 48-bit Tiny address map relies on.
 +  println(
 +    s"WumingTile: tileId=${outer.tileId} xLen=${outer.xLen} usingVM=${outer.usingVM} " +
 +      s"maxPAddrBits=${outer.maxPAddrBits} paddrBits=$paddrBits " +
@@ -187,7 +185,7 @@ index 0000000..2229aa7
 +  core.io.dmem.d.bits := dataTl.d.bits
 +  dataTl.d.ready := core.io.dmem.d.ready
 +
-+  // cfx_pmem DMA client (`m16-chipyard-022`): hand the core's port wires to the
++  // cfx_pmem DMA client: hand the core's port wires to the
 +  // tile's client node.  Both sides exist together (WumingCore requires it).
 +  for ((tl, _) <- pmemOut; port <- core.io.pmem) {
 +    tl.a.valid := port.a.valid

@@ -1,5 +1,5 @@
 diff --git a/src/main/resources/testchipip/csrc/uart.cc b/src/main/resources/testchipip/csrc/uart.cc
-index e119f11..f842390 100644
+index e119f11..cddf178 100644
 --- a/src/main/resources/testchipip/csrc/uart.cc
 +++ b/src/main/resources/testchipip/csrc/uart.cc
 @@ -3,11 +3,62 @@
@@ -12,9 +12,9 @@ index e119f11..f842390 100644
  #include <stdlib.h>
  #include <stdio.h>
  
-+// m19-chipyard-028: the `uartpty<N>` symlink must not be created in the
-+// process working directory -- a Verilator run started at the repository root
-+// used to leave it there, and hiding that behind .gitignore is not an option.
++// The `uartpty<N>` symlink must not be created in the process working
++// directory -- a Verilator run started at the repository root would leave it
++// there, and hiding that behind .gitignore is not an option.
 +// The link directory is DADAO_UARTPTY_DIR, default ${TMPDIR:-/tmp}/dadao-uartpty;
 +// it is created when missing and the resolved path is printed below.  Set
 +// DADAO_UARTPTY_DIR=. only for an interactive run that wants ./uartpty<N>.

@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..d061aea
+index 0000000..4ad75bd
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,818 @@
+@@ -0,0 +1,817 @@
 +// See LICENSE for license details.
 +//
-+// Bench-only harnesses for `wuqing` (m21-chipyard-028 / -029).
++// Bench-only harnesses for `wuqing`.
 +//
 +// Nothing in the SoC instantiates these modules.  They are emitted on their
 +// own and driven by the Verilator benches of the evidence directory:
@@ -345,9 +345,8 @@ index 0000000..d061aea
 +    val dbgMemReqWdata = Output(UInt(64.W))
 +    val dbgMemPhase = Output(UInt(2.W))
 +    val dbgCurSpill = Output(UInt(64.W))
-+    // m21-chipyard-030 multi-cycle observations
-+    // m21-chipyard-030 rework: deterministic program-order tag preload for the
-+    // wrap-boundary kill test (bench-only; the core has no such input).
++    // Multi-cycle observations: deterministic program-order tag preload for
++    // the wrap-boundary kill test (bench-only; the core has no such input).
 +    val seqInitEn = Input(Bool())
 +    val seqInit = Input(UInt(32.W))
 +    val mduIdle = Output(Bool())

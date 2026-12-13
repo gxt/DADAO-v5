@@ -535,3 +535,10 @@
   - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala` 的 `isReservedCfx` 由 `ha >= 33` 改为 `ha >= 34`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理），注释同步为 `6-14, 16-31, 34-60`。补丁 1 份改，`series` 35 不变（testchipip 子模块补丁 3 份不变）。
   - 摘要：**验证**：私有树 `make -C sims/verilator CONFIG=WumingTinyConfig -j32` rc=0（产物 `sims/verilator/simulator-chipyard.harness-WumingTinyConfig`，md5 `08556af3…`）；`run_inst_tiny.py --books-root tests/inst --platforms chipyard --id fence_ciii_cfx` PASS（1/1 镜像、14 检查点、112 B、rc=0；故障链含 `cfx34` 保留 ⇒ ILLI）；`make_patch.py` 重导出 1 written / 34 unchanged。
   - 执行者：engineer
+
+## M24
+
+- **2026-12-13 `m24-chipyard-001`**
+  - 摘要：**补丁集任务号清理 + 注释瘦身（语义零变化）**：61 份顶层补丁与 3 份 testchipip 子模块补丁从私有源树重导出，源码内任务号由 640 处降到 0（含 `mNN-chipyard-NNN` 与 `mNN-NNN` 简写），并按 `AGENTS.md`「注释与出处」删去辩解型与历史叙述；`hdl/chipyard/README.md` 与 `chipyard-diff-vs-rocket.md` 同步去任务号并修掉失效路径（`components/chipyard` → `hdl/chipyard`）。不改 RTL 逻辑/参数/配置类名/decode 表/内存映射/时序约束：与改动前共享树的逐文件比较 753 对改动行全部是注释（代码部分零变化）。
+  - 摘要：**验证**：Tiny/Vast 私有树重建 `%Error` = 0；Tiny 代表集 6/6、Vast `arch-ptw-006`/`arch-hart-004` PASS，且与改动前模拟器的输出逐字节相同；`check-patch-tree`（私有树源）= 13 个补丁集 544 份全 OK、`check-index-blobs` rc=0、`check_task_number_refs --check hdl/chipyard/` rc=0。注入（`WumingALU` 的 `ADD128_U` 低半 `+0` → `+1`）⇒ 重建后 `add.uo_rrrr_rd` FAIL，`cp`+md5 还原重建后回绿且输出与注入前相同。
+  - 执行者：engineer

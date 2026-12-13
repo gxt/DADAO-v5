@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
 new file mode 100644
-index 0000000..a51e0a3
+index 0000000..2ac0b0d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
 @@ -0,0 +1,193 @@
 +// See LICENSE for license details.
 +//
-+// DADAO sparse BootROM (m16-chipyard-025).
++// DADAO sparse BootROM.
 +//
 +// The Kaiwu-Vast BootROM window is 4 MiB (`spec/Kaiwu「cfx 与权限」`), but its image is
 +// sparse: the power, hmon and smon flat segments live near offset 0; the rest

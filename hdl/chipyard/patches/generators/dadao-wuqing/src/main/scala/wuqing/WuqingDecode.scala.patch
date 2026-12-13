@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 new file mode 100644
-index 0000000..6f1a557
+index 0000000..fe1cc02
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 @@ -0,0 +1,186 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` instruction decode (m21-chipyard-028).
++// DADAO `wuqing` instruction decode.
 +//
 +// The decoder is a flat table lookup over `WuqingDecodeTable` (one row per
 +// `contracts/opcodes.yaml` entry, contract order).  It produces the ID control

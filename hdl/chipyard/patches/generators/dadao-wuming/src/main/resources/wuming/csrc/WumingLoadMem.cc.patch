@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 new file mode 100644
-index 0000000..f46a192
+index 0000000..7a12e90
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc
 @@ -0,0 +1,463 @@
-+// WumingLoadMem.cc — host model behind `WumingLoadMem.v` (m12-chipyard-003).
++// WumingLoadMem.cc — host model behind `WumingLoadMem.v`.
 +//
 +// The model owns the whole `+loadmem=<elf>` flow for the DADAO machines
-+// (m20-chipyard-004: the contract is a *window table*, not one window):
++// (the contract is a *window table*, not one window):
 +//
 +//   1. parse the plusargs (the Verilog module calls init() once, after reset);
 +//   2. parse and validate the ELF *here*: ELF64 + ELFDATA2MSB + ET_EXEC,
@@ -21,7 +21,7 @@ index 0000000..f46a192
 +//      covered byte with the ELF image.  `done` is only raised after a clean
 +//      readback, so the core never starts on an unloaded SRAM.
 +//
-+// Kaiwu-Tiny also gets the power release handshake (m19-chipyard-021): after
++// Kaiwu-Tiny also gets the power release handshake: after
 +// every payload write and before the readback pass, the stream appends
 +// `VERSION = 1` at SRAM+0x0000 and `MAILBOX = 0xDADA_0000_0000_ADAD` at
 +// SRAM+0x0100 (both 8 B, big-endian).  `spec/Kaiwu §6.2.1` fixes that order --
@@ -66,11 +66,11 @@ index 0000000..f46a192
 +
 +std::vector<Op> ops;
 +std::map<uint64_t, uint8_t> image;  // absolute address -> byte
-+// m20-chipyard-004 application-load contract (spec/Kaiwu「加载与 bootrom」): loadable windows
++// Application-load contract (spec/Kaiwu「加载与 bootrom」): loadable windows
 +// (each with its own fixed entry) and the windows the host must not write.
 +std::vector<Window> windows;
 +std::vector<Window> read_only;
-+// m16-chipyard-007: physical-memory window of a translating machine (PA RAM).
++// Physical-memory window of a translating machine (PA RAM).
 +uint64_t pa_base = 0;
 +uint64_t pa_size = 0;
 +uint64_t image_bytes = 0;
@@ -254,7 +254,7 @@ index 0000000..f46a192
 +    }
 +    ops.push_back({word, data, kv.second, false});
 +  }
-+  // m19-chipyard-021: Kaiwu-Tiny is the single loadable window whose entry is
++  // Kaiwu-Tiny is the single loadable window whose entry is
 +  // `base + 0x2000` (spec/Kaiwu §6.2.1); the same test already identifies Tiny
 +  // for the address map.  Append the power release handshake *after* every
 +  // payload write and *before* the readback pass, never through `image`.

@@ -1,18 +1,18 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
 new file mode 100644
-index 0000000..a04c669
+index 0000000..2c04a3e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
 @@ -0,0 +1,215 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" loadmem boot loader (m12-chipyard-003).
++// DADAO "wuming" loadmem boot loader.
 +//
 +// `+loadmem=<elf>` has to land the application in the machine's on-chip SRAM
 +// before the core starts: Kaiwu-Tiny's 256 KiB main SRAM or, on Kaiwu-Vast, the
-+// run mode's 64 KiB SRAM (smon/hmon, `m20-chipyard-004`; `m20-chipyard-013`
-+// removed the cfx0/umon window — the umon 64 KiB is a memory-window VA).  The
-+// windows and their fixed entries always come from the SoC configuration.
++// run mode's 64 KiB SRAM (smon/hmon; the umon 64 KiB is a memory-window VA,
++// not a loadable window).  The windows and their fixed entries always come
++// from the SoC configuration.
 +// chipyard's stock `+loadmem=` path cannot do that here:
 +//
 +//   * this SoC has **no `SimDRAM` instance**: main memory is the on-chip
@@ -23,8 +23,8 @@ index 0000000..a04c669
 +//   * fesvr's `load_elf` throws on a big-endian ELF unless the fesvr build has
 +//     `RISCV_ENABLE_DUAL_ENDIAN` (this toolchain: undefined); even with it,
 +//     `SimDRAM.cc`'s `loadmem_memif_t::get_target_endianness()` still returns
-+//     little, so the dual-endian branch still throws.  Fixing that needs
-+//     testchipip submodule patching support (m12-infra-003).
++//     little, so the dual-endian branch still throws.  Fixing that would need
++//     the dual-endian path patched in the testchipip submodule.
 +//
 +// This loader therefore feeds the tile's TileLink master port directly.  It
 +// parses the ELF itself (big-endian ELF64, PT_LOAD, p_memsz zero fill),

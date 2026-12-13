@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..55958f9
+index 0000000..cde98f5
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 @@ -0,0 +1,763 @@
 +// See LICENSE for license details.
 +//
-+// Unit bench for the FP infrastructure (m12-chipyard-011).
++// Unit bench for the FP infrastructure.
 +//
 +// This module is **bench only**: nothing in the SoC instantiates it.  It is
 +// emitted on its own (`sbt "wuming/runMain wuming.common.WumingFPUnitEmit"`)
@@ -42,8 +42,8 @@ index 0000000..55958f9
 +//  22  ft2fo (exact, SBZ)          in = fn32
 +//  23  fo2ft (six directions)      in = fn64
 +//  24  rounding primitive with `infiniteExc` raised (the divide-by-zero /
-+//      `DZ` lane) on a normal ft input -- the m12-011 bench tied that port to
-+//      0, so this op is what first exercises it
++//      `DZ` lane) on a normal ft input -- every other op ties that port to 0,
++//      so this op is the only one exercising it
 +//  25  add ft           in = a, inHi = b
 +//  26  sub ft
 +//  27  mul ft
@@ -77,8 +77,8 @@ index 0000000..55958f9
 +// (or the hardfloat twin's `outValid`) marks the cycle whose `outLo`/`outHi`/
 +// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result.  The TB holds the
 +// clock for the combinational ops and ticks it for these.  Ops 28/32 (`fma`)
-+// use the same handshake since `m21-chipyard-002`: their unit is the
-+// fixed-latency `WumingFma` pipeline, not a combinational lane.
++// use the same handshake: their unit is the fixed-latency `WumingFma`
++// pipeline, not a combinational lane.
 +//
 +// `hfOut`/`hfFlags` carry the hardfloat result of the same operation for ops
 +// 4-7 (its raw `exceptionFlags` order: NV, DZ, OF, UF, NX), for the conversion
@@ -112,7 +112,7 @@ index 0000000..55958f9
 +    val fcsrWrData = Input(UInt(64.W))
 +    val fcsrFflags = Input(UInt(5.W))
 +    val fcsrRead = Output(UInt(64.W))
-+    // m12-014: the multi-cycle family's start pulse and completion strobes.
++    // The multi-cycle family's start pulse and completion strobes.
 +    val slowStart = Input(Bool())
 +    val slowDone = Output(Bool())
 +    val slowBusy = Output(Bool())
@@ -190,14 +190,14 @@ index 0000000..55958f9
 +  val sgnHc = in(63, 0)
 +  val sgnHd = in(127, 64)
 +
-+  // ---- conversions (m12-chipyard-012) ------------------------------------
++  // ---- conversions -------------------------------------------------------
 +  // Mine = the production wrapper; hardfloat's `RecFNToIN` / `INToRecFN` /
 +  // `RoundAnyRawFNToRecFN` next to it, with the same parameters.  The
 +  // hardfloat results are normalised here so the comparison is bit-exact on
 +  // both the value and the five flags: DADAO's `rf0[4:0]` order (bit0 NV ...
 +  // bit4 NX) is the reverse of hardfloat's.  The `DADAO:` conversions match
 +  // hardfloat value for value and flag for flag, `fo2ft` overflow included
-+  // (IEEE 754-2019「overflow」 is both engines' rule since m12-chipyard-025).
++  // (IEEE 754-2019「overflow」 is both engines' rule).
 +  val opKind = (io.op - 14.U)(3, 0)
 +  val cvt = Module(new WumingFPConvert)
 +  cvt.io.kind := opKind
@@ -266,8 +266,8 @@ index 0000000..55958f9
 +  val hfFo2ftOut = WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
 +    hfFo2ft.io.out).pad(64)
 +
-+  // The `DZ` lane: the m12-011 bench tied the primitive's `infiniteExc` to 0,
-+  // so this is the first time the divide-by-zero input is compared at all.
++  // The `DZ` lane: every other op ties the primitive's `infiniteExc` to 0, so
++  // this is the only comparison of the divide-by-zero input.
 +  val dzRounder = Module(new WumingRoundAnyRawFNToRecFN(
 +    WumingFmt.ftExp, WumingFmt.ftSig, WumingFmt.ftExp, WumingFmt.ftSig))
 +  val dzHf = Module(new hardfloat.RoundAnyRawFNToRecFN(
@@ -294,7 +294,7 @@ index 0000000..55958f9
 +  def hfF2iValue(u: UInt, signed: Bool): UInt =
 +    Mux(signed, u.asSInt.pad(64).asUInt, u.pad(64))
 +
-+  // ---- arithmetic family (m12-chipyard-013) ------------------------------
++  // ---- arithmetic family -------------------------------------------------
 +  // Mine = `WumingFPArith` (the production unit); the hardfloat counterpart of
 +  // the same operation sits next to it, so every result is an RTL/RTL
 +  // comparison.  `min`/`max` have no hardfloat module and are checked against
@@ -305,8 +305,8 @@ index 0000000..55958f9
 +  arith.io.c := io.inExtra
 +  arith.io.mode := io.mode
 +
-+  // `m21-chipyard-002:` the fused multiply-add left `WumingFPArith` -- it is the
-+  // fixed-latency `WumingFma` pipeline, so the bench drives it through the same
++  // The fused multiply-add left `WumingFPArith` -- it is the fixed-latency
++  // `WumingFma` pipeline, so the bench drives it through the same
 +  // `slowStart`/`slowDone` handshake as the clocked divide family (the TB
 +  // reports its measured latency like theirs).
 +  val fma = Module(new WumingFma)
@@ -318,8 +318,8 @@ index 0000000..55958f9
 +  fma.io.b := in(127, 64)
 +  fma.io.c := io.inExtra
 +
-+  // `m21-chipyard-003:` add/sub and multiply are fixed-latency pipelines too,
-+  // with the same start/done handshake.
++  // Add/sub and multiply are fixed-latency pipelines too, with the same
++  // start/done handshake.
 +  val addOps = (io.op === 25.U) || (io.op === 26.U) ||
 +    (io.op === 29.U) || (io.op === 30.U)
 +  val mulOps = (io.op === 27.U) || (io.op === 31.U)
@@ -408,7 +408,7 @@ index 0000000..55958f9
 +
 +  // hardfloat's quiet compare raises NV for a signalling NaN input, and its
 +  // signalling compare for any unordered pair (IEEE 754-2019「signaling 比较」 /) --
-+  // exactly the spec/SimRISC-07「浮点比较指令」 `NV` contract (m12-chipyard-024), so every
++  // exactly the spec/SimRISC-07「浮点比较指令」 `NV` contract, so every
 +  // compare form compares flags against its own hardfloat instance.  The
 +  // *value* of an unordered pair is not taken from hardfloat (which returns a
 +  // signalling NaN for its signalling form): spec/SimRISC-07「浮点比较指令」 fixes it to
@@ -444,7 +444,7 @@ index 0000000..55958f9
 +  val hfOut = WireDefault(0.U(128.W))
 +  val hfFlags = WireDefault(0.U(5.W))
 +
-+  // ---- divide / root / remainder (m12-chipyard-014) ----------------------
++  // ---- divide / root / remainder -----------------------------------------
 +  // Mine = `WumingFpSlow` (the production unit); the hardfloat twin
 +  // `DivSqrtRecFN_small` sits next to it for the two operations it implements
 +  // (division and square root; the IEEE remainder has no hardfloat module and
@@ -496,7 +496,7 @@ index 0000000..55958f9
 +    hfDivFo.io.outValid_div || hfDivFo.io.outValid_sqrt,
 +    hfDivFt.io.outValid_div || hfDivFt.io.outValid_sqrt))
 +
-+  // ---- roundToIntegral / scaleB (m12-chipyard-015) -----------------------
++  // ---- roundToIntegral / scaleB ------------------------------------------
 +  // Mine = `WumingFpMisc` (the production unit).  `scaleB`'s hardfloat twin is
 +  // a multiply by an exact power of two: whenever `2^n` is a normal value of
 +  // the format the multiply is exact in its operand and rounds once, which is
@@ -635,7 +635,7 @@ index 0000000..55958f9
 +      out := dzRounder.io.out.pad(128); flags := dzRounder.io.exceptionFlags
 +      hfOut := dzHf.io.out.pad(128); hfFlags := rev5(dzHf.io.exceptionFlags)
 +    }
-+    // ---- arithmetic family (m12-chipyard-013) ----------------------------
++    // ---- arithmetic family -----------------------------------------------
 +    is(OP_ADD_FT) {
 +      out := fpa.io.out.pad(128); flags := fpa.io.flags
 +      hfOut := WumingRecFN.fNFromRecFN(WumingFmt.ftExp, WumingFmt.ftSig,
@@ -714,7 +714,7 @@ index 0000000..55958f9
 +    is(OP_MAX_FT) { out := arith.io.out.pad(128); flags := arith.io.flags }
 +    is(OP_MIN_FO) { out := arith.io.out.pad(128); flags := arith.io.flags }
 +    is(OP_MAX_FO) { out := arith.io.out.pad(128); flags := arith.io.flags }
-+    // ---- divide / root / remainder (m12-chipyard-014) --------------------
++    // ---- divide / root / remainder ---------------------------------------
 +    is(OP_DIV_FT) { out := slow.io.out.pad(128); flags := slow.io.flags
 +                    hfOut := hfSlowValue.pad(128); hfFlags := hfSlowFlags }
 +    is(OP_DIV_FO) { out := slow.io.out.pad(128); flags := slow.io.flags
@@ -726,7 +726,7 @@ index 0000000..55958f9
 +    // The remainder has no hardfloat module; the oracle decides.
 +    is(OP_REM_FT) { out := slow.io.out.pad(128); flags := slow.io.flags }
 +    is(OP_REM_FO) { out := slow.io.out.pad(128); flags := slow.io.flags }
-+    // ---- roundToIntegral / scaleB (m12-chipyard-015) ---------------------
++    // ---- roundToIntegral / scaleB ----------------------------------------
 +    is(OP_RND_FT) { out := misc.io.out.pad(128); flags := misc.io.flags }
 +    is(OP_RND_FO) { out := misc.io.out.pad(128); flags := misc.io.flags }
 +    is(OP_SCLB_FT) {
@@ -753,7 +753,7 @@ index 0000000..55958f9
 +  fcsr.io.writeEn := io.fcsrWrEn
 +  fcsr.io.writeData := io.fcsrWrData
 +  // The bench exercises whole-register FCSR writes; the 32-bit window used by
-+  // `ld.t`/`ldm.t` is covered on the core (m13-chipyard-001).
++  // `ld.t`/`ldm.t` is covered on the core.
 +  fcsr.io.writeFlagsOnly := false.B
 +  fcsr.io.fflags := io.fcsrFflags
 +  io.fcsrRead := fcsr.io.read

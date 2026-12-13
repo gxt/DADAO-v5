@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..9e8437b
+index 0000000..b06394a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 @@ -0,0 +1,702 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` EX stage (m21-chipyard-029),
++// DADAO `wuqing` EX stage,
 +// `docs/core-wuqing-microarch.md` §2.5 / §5.4 / §5.5.
 +//
 +// EX is combinational: it consumes the ID->EX register and produces the
@@ -271,7 +271,7 @@ index 0000000..9e8437b
 +  val shamt = shamtRaw & (widthBits - 1.U)
 +  val shlRes = extWidth(srcA << shamt, widthBits, false.B)
 +  // The arithmetic shift must sign-extend from the *operand* width, not from
-+  // bit 63 (`m21-chipyard-031`: `shr.st` of 0x80000000 shifted logically), and
++  // bit 63 (`shr.st` of 0x80000000 shifted logically), and
 +  // a narrow rotate must stay inside the operand width.
 +  val srcAExtSig = extWidth(srcA, widthBits, c.signed)
 +  val srcAWidth = srcA & mask
@@ -284,8 +284,8 @@ index 0000000..9e8437b
 +
 +  // ---- extend --------------------------------------------------------------
 +  // `ext.<size>` keeps bits [hd:0] and extends from bit `hd`; `+&` is required
-+  // because `hd = 63` makes `hd + 1 = 64` overflow a 6-bit field (`m21-
-+  // chipyard-031`: `ext.uo rd63, rd1, 63` returned 0).
++  // because `hd = 63` makes `hd + 1 = 64` overflow a 6-bit field
++  // (`ext.uo rd63, rd1, 63` returned 0 without it).
 +  val extStart = shiftSrc(5, 0)
 +  val extKeep = widthMask(extStart +& 1.U)
 +  val extBit = (srcA >> extStart)(0)
@@ -410,7 +410,7 @@ index 0000000..9e8437b
 +  val callOp = Mux(callFold, WuqingRasOp.FOLD.U,
 +    Mux(callSpill, WuqingRasOp.SPILLPUSH.U, WuqingRasOp.PUSH.U))
 +
-+  // m21-chipyard-031: every form test is a property of a `ret` only.  Leaving
++  // Every form test is a property of a `ret` only.  Leaving
 +  // them ungated made `retMemRas` true for *any* instruction once a spill had
 +  // moved `MRPTR`, which suppressed every EX redirect (jumps fell through).
 +  val retD1 = isRet && io.racnt =/= 0.U && topCount === 0.U
@@ -448,7 +448,7 @@ index 0000000..9e8437b
 +  val d1 = c.dst1
 +  val d1g = c.dst1Grp
 +
-+  // ---- multi-cycle units (m21-chipyard-030) --------------------------------
++  // ---- multi-cycle units ----------------------------------------------------
 +  // `mul`/`div`/`rem` and the whole FP family execute in the `WuqingMdu`
 +  // block (§5.3).  ID has already validated the form legality (the ILLI
 +  // OR-tree in `WuqingLaw`, registered as `in.lawIll`); EX resolves the
@@ -474,7 +474,7 @@ index 0000000..9e8437b
 +  val isClassify = isFp && fpInfo.op === WuqingFpOp.CLASS.U
 +  // An illegal multi-cycle form must travel to MEM as ILLI (precise exception),
 +  // not be issued to the unit: the unit would compute and the fault would be
-+  // lost (`m21-chipyard-031`: every `mul/div/rem ... rd0` fault case ran).
++  // lost (every `mul/div/rem ... rd0` fault case ran).
 +  // `ill` already contains every destination/FP-form term, so `!ill` subsumes
 +  // the explicit `!c.ill`/`!dstRd0Ill`/... list this test used to spell out.
 +  val useMdu = isMc && !ill && !isClassify
@@ -522,7 +522,7 @@ index 0000000..9e8437b
 +    WuqingAlu.OR.U -> (srcA | srcB),
 +    WuqingAlu.XOR.U -> (srcA ^ srcB),
 +    WuqingAlu.XNOR.U -> ~(srcA ^ srcB),
-+    // m21-chipyard-031: `andn.w` (rwii) shares the ALU code with the 3-register
++    // `andn.w` (rwii) shares the ALU code with the 3-register
 +    // `andn` but clears the *immediate* wyde lane, not the `srcB` value.
 +    WuqingAlu.ANDN.U -> Mux(c.immKind === WuqingImm.IMMU16.U,
 +      srcA & ~lane, srcA & ~srcB),
@@ -553,7 +553,7 @@ index 0000000..9e8437b
 +  // IP/RAS/redirect side effect of its own).  An invalid multi-cycle op still
 +  // travels to MEM as an ILLI so the precise-exception frame is written.
 +  //
-+  // m21-chipyard-038: the launch is gated by `flush` (the WB redirect only),
++  // The launch is gated by `flush` (the WB redirect only),
 +  // *not* by `mcFlush` (`wbRedirect || mem.flushYoung`).  The MEM exception
 +  // pulse used to reach the MDU through `mc.valid` here, and from there the
 +  // whole `id2ex_imm -> EX legality -> MEM accept fault -> flushYoung ->
@@ -607,11 +607,11 @@ index 0000000..9e8437b
 +  io.dbgBlkIndex := blkIndexSel
 +  io.dbgIsBlockStore := isBlockStore
 +  io.dbgAlignMask := alignMask
-+  // m21-chipyard-035: `mcFlush` no longer gates the multi-cycle accept either
++  // `mcFlush` does not gate the multi-cycle accept either
 +  // (`in.ready`).  Keeping it here put the whole MEM exception cone
 +  // (`gewu.permDenied`/`trapDenied` -> `mem.excpValid` -> `flushYoung`) on the
-+  // `in.ready -> id.outReady -> idFire -> id2ex` CE path (100 MHz: 13.6 ns,
-+  // `m21-chipyard-032`/`034`).  The two forms accept the same instructions:
++  // `in.ready -> id.outReady -> idFire -> id2ex` CE path (100 MHz: 13.6 ns).
++  // The two forms accept the same instructions:
 +  // `mcFlush` is exactly `wbRedirect || mem.flushYoung`, both of which clear
 +  // `id2exValid` in the core anyway, and the accept then raises `mcFire`
 +  // (`in.fire && sbSet`) which lowers `id.outReady` in that cycle.  `flush`

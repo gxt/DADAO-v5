@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..aa58660
+index 0000000..1b34acd
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2661 @@
+@@ -0,0 +1,2654 @@
 +// See LICENSE for license details.
 +//
-+// DADAO floating-point infrastructure (m12-chipyard-011).
++// DADAO floating-point infrastructure.
 +//
 +// The internal representation, the encode/decode primitives, the rounding
 +// primitive and the classification predicate follow the *semantics* of
@@ -36,7 +36,7 @@ index 0000000..aa58660
 +//
 +// Every quiet NaN *result* is the canonical quiet NaN -- sign 0, payload all
 +// zero (spec/SimRISC-07「合法性」 "NaN 结果的取值") -- which is what hardfloat and
-+// gem5 also produce (m12-chipyard-030); compare's unordered result is the same
++// gem5 also produce; compare's unordered result is the same
 +// canonical quiet NaN for both the quiet and the signalling forms
 +// (spec/SimRISC-07「浮点比较指令」).  The non-canonical shapes the spec keeps are the rf
 +// block copy (`rf2rf`, a bit-for-bit move that never canonicalises) and
@@ -310,8 +310,8 @@ index 0000000..aa58660
 +  * quiet NaN -- sign 0, payload all zero (spec/SimRISC-07「合法性」) -- so `in.sig`
 +  * is irrelevant whenever the primitive produces a NaN.
 +  */
-+/** The first register boundary of `WumingRoundAnyRawFNToRecFN` (`split >= 1`,
-+  * m21-chipyard-003): the aligned significand and the rounding position.
++/** The first register boundary of `WumingRoundAnyRawFNToRecFN` (`split >= 1`):
++  * the aligned significand and the rounding position.
 +  */
 +class WumingRoundMidA(inExpWidth: Int, outExpWidth: Int, outSigWidth: Int)
 +    extends Bundle {
@@ -563,7 +563,7 @@ index 0000000..aa58660
 +    Cat(inexact, underflow, overflow, midR.infiniteExc, midR.invalidExc)
 +}
 +
-+/** Floating-point -> integer (hardfloat `RecFNToIN.scala`), m12-chipyard-012.
++/** Floating-point -> integer (hardfloat `RecFNToIN.scala`).
 +  *
 +  * Converts one recoded float to an `intWidth`-bit integer with the requested
 +  * rounding direction, saturating instead of raising (spec/SimRISC-07「合法性」:
@@ -588,8 +588,8 @@ index 0000000..aa58660
 +  })
 +
 +  // ---- stage 1: decode and align the significand -------------------------
-+  // `m21-chipyard-005`: the decode + variable shifter is the deep first half
-+  // of the old single-cycle unit, so it ends at the first pipeline register.
++  // The decode + variable shifter is the deep first half of the single-cycle
++  // form, so it ends at the first pipeline register.
 +  val rawIn = WumingRecFN.rawFloatFromRecFN(expWidth, sigWidth, io.in)
 +
 +  // `sExp` is the recoded exponent (= unbiased exponent + 2^expWidth), so
@@ -692,8 +692,7 @@ index 0000000..aa58660
 +  io.flags := RegNext(flagsR)
 +}
 +
-+/** Integer -> floating point (hardfloat `INToRecFN.scala` + `rawFloatFromIN`),
-+  * m12-chipyard-012.
++/** Integer -> floating point (hardfloat `INToRecFN.scala` + `rawFloatFromIN`).
 +  *
 +  * The integer magnitude is normalised into a raw float and handed to the one
 +  * rounding primitive, so integer->float shares the rounding, tininess and
@@ -721,9 +720,9 @@ index 0000000..aa58660
 +  val isZero = absIn === 0.U
 +
 +  // ---- stage 1: magnitude and leading-zero count -------------------------
-+  // The 64-bit leading-zero count is itself a deep block; `m21-chipyard-005`
-+  // gives it its own register so the 64-bit normalising shift and the rounder
-+  // alignment run from registered inputs.  (010 measured the old combined
++  // The 64-bit leading-zero count is itself a deep block; it gets its own
++  // register so the 64-bit normalising shift and the rounder alignment run
++  // from registered inputs.  (010 measured the old combined
 +  // path at 10.34 ns for 64 -> ft.)
 +  val normDist = WumingRecFN.countLeadingZeros(absIn)
 +  val absInR = RegNext(absIn)
@@ -747,7 +746,7 @@ index 0000000..aa58660
 +  raw.sExp := Mux(isZeroR, 0.S, sExpU.asSInt)
 +  raw.sig := Cat(0.U(1.W), sigWide(intWidth - 1, 0))
 +
-+  // `split = 2` (`m21-chipyard-005`): the explicit stage-1 register above plus
++  // `split = 2`: the explicit stage-1 register above plus
 +  // the align and round boundaries make three internal stages; the family
 +  // output register is the fourth and holds the encode.
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
@@ -765,11 +764,11 @@ index 0000000..aa58660
 +}
 +
 +/** Float -> float format conversion (hardfloat `RoundAnyRawFNToRecFN`),
-+  * m12-chipyard-012: `ft2fo` (widening, exact, SBZ) and `fo2ft` (narrowing,
-+  * six rounding directions).
++  * `ft2fo` (widening, exact, SBZ) and `fo2ft` (narrowing, six rounding
++  * directions).
 +  *
 +  * A NaN input produces the canonical quiet NaN -- sign 0, payload all zero,
-+  * both for a quiet NaN (whose payload and sign are dropped, m12-chipyard-030)
++  * both for a quiet NaN (whose payload and sign are dropped)
 +  * and for an sNaN, which additionally raises `NV` (`SimRISC-07「合法性」`: sNaN as
 +  * an arithmetic input).  That is what hardfloat and gem5 do for a format
 +  * conversion as well.
@@ -779,8 +778,7 @@ index 0000000..aa58660
 +  * RNE/RNA give `±Inf`, RUP gives `+Inf` on a positive / `−ft_max` on a
 +  * negative overflow, RDN gives `+ft_max` on a positive / `−Inf` on a negative
 +  * one, and RTZ gives `±ft_max`; `OF|NX` is raised either way.  That is exactly
-+  * what `WumingRoundAnyRawFNToRecFN` produces via `pegMaxFiniteMagOut`
-+  * (m12-chipyard-025 removed the former "always ±Inf" override).
++  * what `WumingRoundAnyRawFNToRecFN` produces via `pegMaxFiniteMagOut`.
 +  */
 +class WumingF2F(
 +    srcExpWidth: Int,
@@ -797,7 +795,7 @@ index 0000000..aa58660
 +
 +  val rawIn = WumingRecFN.rawFloatFromFN(srcExpWidth, srcSigWidth,
 +    io.in(srcExpWidth + srcSigWidth - 1, 0))
-+  // `split = 2` (`m21-chipyard-005`): decode + align, then round, then the
++  // `split = 2`: decode + align, then round, then the
 +  // family wrapper's output register.
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(
 +    srcExpWidth, srcSigWidth, dstExpWidth, dstSigWidth, split = 2))
@@ -807,13 +805,13 @@ index 0000000..aa58660
 +  rounder.io.roundingMode := io.roundingMode
 +
 +  // Third internal boundary: the encode/special-value stage; the family
-+  // wrapper adds the fourth (`m21-chipyard-005`).
++  // wrapper adds the fourth.
 +  io.out := RegNext(WumingRecFN.fNFromRecFN(dstExpWidth, dstSigWidth,
 +    rounder.io.out).pad(64))
 +  io.flags := RegNext(rounder.io.exceptionFlags)
 +}
 +
-+/** The kind selectors of `WumingFPConvert` (m12-chipyard-012). */
++/** The kind selectors of `WumingFPConvert`. */
 +object WumingCvtKind {
 +  val F2I_FT_T = 0.U(4.W) // ft -> 32-bit integer  (ft2it / ft2ut)
 +  val F2I_FT_O = 1.U(4.W) // ft -> 64-bit integer  (ft2io / ft2uo)
@@ -827,8 +825,7 @@ index 0000000..aa58660
 +  val FO2FT = 9.U(4.W) // fo -> ft (six directions)
 +}
 +
-+/** Pipeline depth of the conversion / round / scaleB family
-+  * (`m21-chipyard-005`).
++/** Pipeline depth of the conversion / round / scaleB family.
 +  *
 +  * Every lane carries three internal register boundaries (normalise, align,
 +  * round/encode; see the unit classes) and the family wrapper
@@ -842,7 +839,7 @@ index 0000000..aa58660
 +}
 +
 +/** Every conversion unit of spec/SimRISC-07「格式转换指令」 behind one port, so the core
-+  * instantiates and routes a single module (m12-chipyard-012).
++  * instantiates and routes a single module.
 +  *
 +  * `signedOp` is the signedness of the *integer* side: `signedOut` for
 +  * float->integer, `signedIn` for integer->float (unused by the two f2f
@@ -944,10 +941,10 @@ index 0000000..aa58660
 +      out := fo2ft.io.out; flags := fo2ft.io.flags
 +    }
 +  }
-+  // `m21-chipyard-005`: the third pipeline boundary.  Keeping the selected
-+  // conversion result in its own register removes the whole conversion family
-+  // from the `rf` write-data cone (`m19-chipyard-011` measured `fcsr_cone` +
-+  // `fp_scale_round` as the worst cells at 100 MHz).
++  // The third pipeline boundary.  Keeping the selected conversion result in
++  // its own register removes the whole conversion family from the `rf`
++  // write-data cone (`fcsr_cone` + `fp_scale_round` were the worst cells at
++  // 100 MHz).
 +  io.out := RegNext(out)
 +  io.flags := RegNext(flags)
 +}
@@ -964,7 +961,7 @@ index 0000000..aa58660
 +  val SCMP = 7.U(3.W) // ftscmp / foscmp
 +}
 +
-+/** Fixed-point helpers shared by the arithmetic units (m12-chipyard-013).
++/** Fixed-point helpers shared by the arithmetic units.
 +  *
 +  * The three rounding operations (add/sub, multiply, fused multiply-add) are
 +  * computed as *exact* integer significands at a common scale, then normalised
@@ -1030,8 +1027,7 @@ index 0000000..aa58660
 +  /** Normalise the exact product of two normalised `sigWidth`-bit
 +    * significands.  The product lies in `[2^(2*sigWidth-2), 2^(2*sigWidth))`,
 +    * so its MSB is one of two known positions: no leading-zero counter and no
-+    * wide variable shift are needed (`m21-chipyard-003`, the multiply
-+    * pipeline's S3).
++    * wide variable shift are needed (the multiply pipeline's S3).
 +    */
 +  def normaliseProduct(pSig: UInt, pExp: SInt, expWidth: Int, sigWidth: Int)
 +      : (UInt, SInt) = {
@@ -1096,7 +1092,7 @@ index 0000000..aa58660
 +  * The rounding primitive builds that NaN from its `isNaN`/`invalidExc` inputs
 +  * alone, so no payload is routed to it.
 +  *
-+  * `m21-chipyard-003:` the datapath is a **fixed 5-stage pipeline** (`start` ->
++  * The datapath is a **fixed 5-stage pipeline** (`start` ->
 +  * `done`), cut at the algorithm's natural barriers; the arithmetic is
 +  * unchanged bit for bit:
 +  *
@@ -1267,7 +1263,7 @@ index 0000000..aa58660
 +  * rounded once, so the result is the correctly rounded product rather than a
 +  * sequence of rounded partial products.
 +  *
-+  * `m21-chipyard-003:` fixed 5-stage pipeline (`start` -> `done`): S1 unpack
++  * Fixed 5-stage pipeline (`start` -> `done`): S1 unpack
 +  * and exponent; S2 the exact product; S3 normalise; S4/S5 the two halves of
 +  * the rounding primitive.  Same arithmetic as the combinational version.
 +  */
@@ -1392,12 +1388,12 @@ index 0000000..aa58660
 +  * the format's `max`, so `RNE`, a positive `RUP` and a negative `RDN` give
 +  * `±Inf` while the other three cells peg to `±max`, both with `OF|NX`; a
 +  * magnitude the direction rounds back onto `max` is *not* an overflow and
-+  * reports `NX` alone.  **No Inf override may be added here** -- `m12-chipyard-029`
-+  * measures every cell of that table (unit bench `fma ovf`, core `arith_fma`).
++  * reports `NX` alone.  **No Inf override may be added here** -- the unit bench
++  * `fma ovf` and the core `arith_fma` measure every cell of that table.
 +  *
-+  * `m21-chipyard-002:` the datapath is a **fixed 7-stage pipeline** (`start` ->
++  * The datapath is a **fixed 7-stage pipeline** (`start` ->
 +  * `done`), not a combinational blob: this unit held the design's worst path
-+  * (145 logic levels / 63.2 ns on `xc7k325tffg2`, `m21-chipyard-001`), so it is
++  * (145 logic levels / 63.2 ns on `xc7k325tffg2`), so it is
 +  * cut at the natural barriers of the IEEE algorithm:
 +  *
 +  *   S1 unpack the three operands, form the exponents and the special-value
@@ -1431,7 +1427,7 @@ index 0000000..aa58660
 +
 +  /** Cycles from `start` to `done` (inclusive of both): one input latch plus
 +    * the nine combinational stages (the rounding primitive is itself cut in
-+    * two, `m21-chipyard-003`).  The core's `sFma` wait state is this value
++    * two).  The core's `sFma` wait state is this value
 +    * minus one, because the `start` cycle is `EXEC`.
 +    */
 +  val Latency = 9
@@ -1626,7 +1622,7 @@ index 0000000..aa58660
 +  io.flags := flags7
 +}
 +
-+/** The multi-cycle `ftfma`/`fofma` unit (`m21-chipyard-002`).
++/** The multi-cycle `ftfma`/`fofma` unit.
 +  *
 +  * Two fixed-latency `WumingMulAddRecFN` pipelines (one per format); only the
 +  * selected one is started, and the format is latched with the operation so
@@ -1664,8 +1660,7 @@ index 0000000..aa58660
 +}
 +
 +/** Division and square root (hardfloat `DivSqrtRecFN_small` semantics),
-+  * spec/SimRISC-07「S2D1」 (`fodiv`) /「S1D1」 (`foroot` = `rootn(x, 2)`),
-+  * m12-chipyard-014.
++  * spec/SimRISC-07「S2D1」 (`fodiv`) /「S1D1」 (`foroot` = `rootn(x, 2)`).
 +  *
 +  * A one-bit-per-cycle fixed-point state machine: `start` latches the operands
 +  * and `done` pulses for one cycle once `out`/`flags` are settled.  The
@@ -1825,8 +1820,8 @@ index 0000000..aa58660
 +  // A special-value operation has no iteration: its result is ready one cycle
 +  // after `start` (the same `done` shape as the remainder's no-loop path).
 +  doneReg := (busy && lastStep) || (startNow && !normal)
-+  // `m21-chipyard-009` cut the rounder with `split = 2`; `m21-chipyard-011`
-+  // adds one more register on the packed output (and the flags), so
++  // The rounder is cut with `split = 2`; one more register on the packed
++  // output (and the flags) follows, so
 +  // `io.out`/`io.flags` are valid three cycles after `doneReg` rises and
 +  // `io.done` follows the same three registers.  The result registers
 +  // (`sigZ`/`qExpZ`/`remZ`/...) and `io.mode` do not change while the core
@@ -1840,7 +1835,7 @@ index 0000000..aa58660
 +  val (sigNorm, sExpNorm) = WumingFPAlu.normalise(sigZ, qExpZ, ew, sw)
 +  val sigOut = sigNorm | remZ.orR
 +
-+  // `split = 2` (`m21-chipyard-009`): the normalise + align segment and the
++  // `split = 2`: the normalise + align segment and the
 +  // round + pack segment are separated by the primitive's own registers (the
 +  // same cut the add/mul/FMA pipelines use).  It costs two cycles per
 +  // divide/root, paid for by `io.done` above.
@@ -1856,14 +1851,13 @@ index 0000000..aa58660
 +  rounder.io.roundingMode := io.mode
 +
 +  // The extra output register: `midR -> pack` and `pack -> fpSlow mux ->
-+  // write-back mux` become two short segments (see `m21-chipyard-011`).
++  // write-back mux` become two short segments.
 +  val outPackedQ = RegNext(WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out))
 +  io.out := outPackedQ.pad(64)
 +  io.flags := RegNext(rounder.io.exceptionFlags)
 +}
 +
-+/** IEEE 754 remainder (`ftrem` / `forem`), spec/SimRISC-07「S2D1」,
-+  * m12-chipyard-014.
++/** IEEE 754 remainder (`ftrem` / `forem`), spec/SimRISC-07「S2D1」.
 +  *
 +  * `r = a - n*b` with `n` the integer nearest `a/b`, ties to even.  The
 +  * computation is the classic restoring long division over the significands:
@@ -1991,8 +1985,8 @@ index 0000000..aa58660
 +  // The negative-distance path has no loop: its result is ready one cycle
 +  // after `start`.
 +  when(startNow && !runLoop) { doneReg := true.B }
-+  // `m21-chipyard-009`: the rounder below is `split = 2`; `m21-chipyard-011`
-+  // adds the output register, so `io.done` follows three registers (the result
++  // The rounder below is `split = 2`; an output register follows it, so
++  // `io.done` follows three registers (the result
 +  // registers hold until the core consumes them in `sFpSlow`).
 +  io.done := ShiftRegister(doneReg, 3)
 +  io.busy := busy
@@ -2004,7 +1998,7 @@ index 0000000..aa58660
 +  val (sigNorm, sExpNorm) =
 +    WumingFPAlu.normalise(rmagZ.pad(sw + 2), rexpZ, ew, sw)
 +
-+  // `split = 2` (`m21-chipyard-009`): same cut as the divide/root lane; the
++  // `split = 2`: same cut as the divide/root lane; the
 +  // two extra cycles are paid for by `io.done` above.
 +  val rounder = Module(new WumingRoundAnyRawFNToRecFN(ew, sw + 2, ew, sw, split = 2))
 +  rounder.io.in.isNaN := nanInZ
@@ -2020,7 +2014,7 @@ index 0000000..aa58660
 +  rounder.io.infiniteExc := false.B
 +  rounder.io.roundingMode := WumingRoundMode.RNE
 +
-+  // One more output register than 018 (`m21-chipyard-011`, same cut as the
++  // One more output register than the bare primitive (same cut as the
 +  // divide/root unit): `midR -> pack` and `pack -> fpSlow mux -> write-back
 +  // mux` become two short segments.  The bypass lane reads only registers.
 +  val outPackedQ = RegNext(WumingRecFN.fNFromRecFN(ew, sw, rounder.io.out).pad(64))
@@ -2030,8 +2024,8 @@ index 0000000..aa58660
 +  io.flags := Mux(passZ, 0.U(5.W), RegNext(rounder.io.exceptionFlags))
 +}
 +
-+/** The multi-cycle floating-point operations behind one port
-+  * (m12-chipyard-014), so the core instantiates and routes a single module.
++/** The multi-cycle floating-point operations behind one port, so the core
++  * instantiates and routes a single module.
 +  *
 +  * `kind` selects the unit (`DIV`/`SQRT`/`REM`) and `isFo` the format; `start`
 +  * is a one-cycle pulse, and `done` is a one-cycle pulse one cycle after the
@@ -2119,8 +2113,7 @@ index 0000000..aa58660
 +    WumingFpSlowKind.REM -> pick(io.isFo, remFt.io.busy, remFo.io.busy)))
 +}
 +
-+/** `roundToIntegral` (spec/SimRISC-07「取整（roundToIntegral）」, IEEE 754-2019「一般运算」),
-+  * m12-chipyard-015.
++/** `roundToIntegral` (spec/SimRISC-07「取整（roundToIntegral）」, IEEE 754-2019「一般运算」).
 +  *
 +  * The six `immu6` codes are resolved by the core (ADR-0050 D2): `mode` is the
 +  * direction (`RNE`/`RNA`/`RTZ`/`RUP`/`RDN`) and `exact` marks the dynamic code
@@ -2159,7 +2152,7 @@ index 0000000..aa58660
 +  val qExp: SInt = raw.sExp - (BigInt(1) << expWidth).S - (sigWidth - 1).S
 +  val integral = qExp >= 0.S
 +
-+  // ---- stage 1: decode (`m21-chipyard-005`) ------------------------------
++  // ---- stage 1: decode ---------------------------------------------------
 +  // `RegNext(raw.sig)` leaves the width unknown to the elaboration-time
 +  // `place` (it asks `getWidth`); an explicitly typed Reg keeps it known.
 +  val sigR = Reg(UInt((sigWidth + 1).W))
@@ -2177,7 +2170,7 @@ index 0000000..aa58660
 +  // Integer part and the two bits below it.  Working on `2 * |x|` puts the
 +  // round bit in bit 0 of the window and leaves everything below it to the
 +  // sticky flag: `place` truncates towards zero and reports any dropped bit.
-+  // `m21-chipyard-005`: the 55-bit window shift is the deep half, so it ends
++  // The 55-bit window shift is the deep half, so it ends
 +  // at its own boundary; the round and the encode follow in stages 3 and 4.
 +  val (twiceBits, belowRound) =
 +    WumingFPAlu.place(sigR, qExpR +& 1.S, sigWidth + 2)
@@ -2239,7 +2232,7 @@ index 0000000..aa58660
 +    false.B, false.B, false.B, isSigNaNR3)
 +}
 +
-+/** `scaleB` (spec/SimRISC-07「S2D1」, IEEE 754-2019「推荐运算」), m12-chipyard-015.
++/** `scaleB` (spec/SimRISC-07「S2D1」, IEEE 754-2019「推荐运算」).
 +  *
 +  * `x * 2^n` with `n` the signed 64-bit integer of the `rd` operand.  The
 +  * significand is untouched and only the recoded exponent moves, so the single
@@ -2269,8 +2262,8 @@ index 0000000..aa58660
 +  val raw = WumingRecFN.rawFloatFromFN(expWidth, sigWidth, io.in)
 +
 +  // ---- stage 1: exponent sum and clamp -----------------------------------
-+  // `m21-chipyard-005`: the 72-bit sum/compare is the first half of 010's
-+  // 17.71 ns scaleB lane; it ends at this register, then the rounder aligns
++  // The 72-bit sum/compare is the first half of the 17.71 ns scaleB lane; it
++  // ends at this register, then the rounder aligns
 +  // and rounds in the next two stages.
 +  val lo = WumingRecFN.minNormExp(expWidth) - sigWidth - 2
 +  val hi = (BigInt(6) << (expWidth - 2)) + 2
@@ -2315,7 +2308,7 @@ index 0000000..aa58660
 +  io.flags := rounder.io.exceptionFlags
 +}
 +
-+/** `roundToIntegral` and `scaleB` behind one port (m12-chipyard-015). */
++/** `roundToIntegral` and `scaleB` behind one port. */
 +object WumingFpMiscOp {
 +  val RND  = 0.U(1.W) // ftrnd / fornd  (spec/SimRISC-07「取整（roundToIntegral）」)
 +  val SCLB = 1.U(1.W) // ftsclb / fosclb
@@ -2350,7 +2343,7 @@ index 0000000..aa58660
 +  }
 +
 +  def pick[T <: chisel3.Data](isFo: Bool, ft: T, fo: T): T = Mux(isFo, fo, ft)
-+  // `m21-chipyard-005`: the family's third pipeline boundary.  The four lanes
++  // The family's third pipeline boundary.  The four lanes
 +  // (rnd/sclb x ft/fo) each carry two internal registers, so registering the
 +  // selected result keeps the write path out of the `rf` cone.
 +  io.out := RegNext(MuxLookup(io.op, 0.U(64.W))(Seq(
@@ -2368,8 +2361,8 @@ index 0000000..aa58660
 +  * NaN** (sign 0, payload zero) for all four compares -- `ftqcmp`/`foqcmp` and
 +  * `ftscmp`/`foscmp` alike (spec/SimRISC-07「浮点比较指令」, `a6f11e23`: quiet and
 +  * signalling differ only in the `NV` rule, not in the result).  `NV` follows
-+  * spec/SimRISC-07「浮点比较指令」 and IEEE 754-2019「signaling 比较」 /
-+  * (m12-chipyard-024): a signalling compare (`ftscmp`/`foscmp`) raises it for
++  * spec/SimRISC-07「浮点比较指令」 and IEEE 754-2019「signaling 比较」:
++  * a signalling compare (`ftscmp`/`foscmp`) raises it for
 +  * **any** unordered pair, quiet NaN included; a quiet compare
 +  * (`ftqcmp`/`foqcmp`) raises it only when an operand is a signalling NaN --
 +  * a quiet NaN operand alone raises nothing.  Only the result is DADAO's
@@ -2456,20 +2449,20 @@ index 0000000..aa58660
 +}
 +
 +/** Every arithmetic unit of spec/SimRISC-07「浮点运算指令」 behind one port, so the core
-+  * instantiates and routes a single module (m12-chipyard-013).
++  * instantiates and routes a single module.
 +  *
 +  * `a`/`b` are the two `orrr` sources (`rfHC`/`rfHD`).  All operands and
 +  * results are IEEE binary words: `ft` occupies the low 32 bits and results
 +  * are zero-extended to the 64-bit register (spec/SimRISC-00「浮点寄存器」).
 +  *
-+  * `m21-chipyard-002:` the fused multiply-add is **not** part of this
-+  * combinational wrapper any more -- it is the multi-cycle `WumingFma`
++  * The fused multiply-add is **not** part of this combinational wrapper -- it
++  * is the multi-cycle `WumingFma`
 +  * (`WumingMulAddRecFN` is a pipeline), so `WumingCore` starts it and
 +  * waits in `sFma`.  Keeping a dead combinational FMA lane here would leave the
 +  * old critical path in the netlist whenever `kind` is not proven constant.
 +  *
-+  * `m21-chipyard-003:` add/sub and multiply left the wrapper for the same
-+  * reason -- they are the multi-cycle `WumingFpAdd`/`WumingFpMul` pipelines
++  * Add/sub and multiply are not here either: they are the multi-cycle
++  * `WumingFpAdd`/`WumingFpMul` pipelines
 +  * (`sFpAdd`/`sFpMul`).  Only the shallow min/max/compare lanes stay here.
 +  */
 +class WumingFPArith extends Module {
@@ -2529,7 +2522,7 @@ index 0000000..aa58660
 +  io.flags := MuxLookup(io.kind, 0.U(5.W))(flagss)
 +}
 +
-+/** The multi-cycle `ftadd`/`ftsub`/`foadd`/`fosub` unit (`m21-chipyard-003`).
++/** The multi-cycle `ftadd`/`ftsub`/`foadd`/`fosub` unit.
 +  *
 +  * Two fixed-latency `WumingAddRecFN` pipelines (one per format); only the
 +  * selected one is started.  Add and subtract share a pipeline: `subOp` is
@@ -2565,7 +2558,7 @@ index 0000000..aa58660
 +  io.done := Mux(foSel, addFo.io.done, addFt.io.done)
 +}
 +
-+/** The multi-cycle `ftmul`/`fomul` unit (`m21-chipyard-003`). */
++/** The multi-cycle `ftmul`/`fomul` unit. */
 +class WumingFpMul extends Module {
 +  val io = IO(new Bundle {
 +    val start = Input(Bool())
@@ -2656,7 +2649,7 @@ index 0000000..aa58660
 +  val writableMask = ("h3".U(64.W) << 32) | "h1f".U(64.W)
 +  io.read := (resetValue & ~writableMask) |
 +    (modeReg << 32) | flagsReg.pad(64)
-+  // m21-chipyard-012: the value the register takes at the end of this cycle.
++  // The value the register takes at the end of this cycle.
 +  // The virtual `rf0` row of `WumingRegFile` is written from it, so a reader in
 +  // the next cycle sees the committed FCSR (the former special-case mux read
 +  // the already-updated registers directly).

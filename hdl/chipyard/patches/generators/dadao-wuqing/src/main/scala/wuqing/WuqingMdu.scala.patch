@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..cb59a28
+index 0000000..cb99463
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,867 @@
+@@ -0,0 +1,866 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` multi-cycle unit block + scoreboard (m21-chipyard-030),
++// DADAO `wuqing` multi-cycle unit block + scoreboard,
 +// `docs/core-wuqing-microarch.md` §5.3 / §3 W10 / §5.2.
 +//
 +// This file owns
@@ -54,7 +54,7 @@ index 0000000..cb59a28
 +  * unsigned value: an in-flight operation is younger than `base` when
 +  * `seq - base` is a small positive number.  The in-flight window is far below
 +  * `2^31`, so the sign bit cleanly separates "younger" from "older" and a
-+  * counter wrap cannot reverse the two (m21-chipyard-030 rework). */
++  * counter wrap cannot reverse the two. */
 +object WuqingSeq {
 +  def isYounger(seq: UInt, base: UInt): Bool = {
 +    val diff = seq - base
@@ -440,7 +440,7 @@ index 0000000..cb59a28
 +  // using `io.opWidth` *live* for the result's width mask / sign extension, so
 +  // the bit width must stay stable until the unit reports `done`.  Driving it
 +  // from the (possibly already moved-on) issue port made a running operation
-+  // finish under the *next* instruction's width (`m21-chipyard-031`: `div.ub`
++  // finish under the *next* instruction's width (`div.ub`
 +  // by zero returned the 16-bit mask).
 +  val mulOpW = RegInit(0.U(2.W))
 +  val divOpW = RegInit(0.U(2.W))
@@ -792,8 +792,7 @@ index 0000000..cb59a28
 +  // `*Latency` countdown and the unit's own `width`-cycle done coincide).  The
 +  // captured registers only hold the value from the *next* cycle, so the entry
 +  // takes the live result when it has not been captured yet
-+  // (`m21-chipyard-031`: `div.st INT_MIN/-1` and the narrow `mul.*` forms wrote
-+  // a stale zero).
++  // (`div.st INT_MIN/-1` and the narrow `mul.*` forms wrote a stale zero).
 +  val mulLoV = Mux(mulCaptured, mulLo, imul.io.lo)
 +  val mulHiV = Mux(mulCaptured, mulHi, imul.io.hi)
 +  val mulEntry = Wire(new WuqingWbEntry)

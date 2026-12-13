@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..8d86f61
+index 0000000..12028cd
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,413 @@
 +// See LICENSE for license details.
 +//
 +// DADAO register file: four *independent* banks, each a pure 64x64 array with
-+// its own dedicated ports (m19-chipyard-013).
++// its own dedicated ports.
 +//
 +//   rd  data registers      2 read ports, 1 write port
 +//   rb  base registers      2 read ports, 1 write port
@@ -21,7 +21,7 @@ index 0000000..8d86f61
 +// layer drops the non-storable destinations, `WumingFcsr` owns `rf0` and
 +// `WumingRas` owns `ra0` plus the RAS state.
 +//
-+// m19-chipyard-027: `ra` is a plain 1-read/1-write array.  The RAS top,
++// `ra` is a plain 1-read/1-write array.  The RAS top,
 +// previous-top and oldest values are shadow registers inside `WumingRas`, so
 +// the array needs no control taps and the logical->physical (mod 63) fold stays
 +// off the read-data path.
@@ -60,12 +60,11 @@ index 0000000..8d86f61
 +  * `[47:0]` = MRPTR, `[63:54]` = SBZ); every other `ra` write goes straight to
 +  * the array in the core's write-back layer.
 +  *
-+  * m19-chipyard-027: the architectural `ra` has **one** operand read port plus
-+  * one write port (spec/SimRISC-00 §2.4: `ra0` = RACNT/MRPTR, `ra1`-`ra63` =
-+  * RegRAS with `ra63` the top).  The RAS used to read the top and the oldest
-+  * entry through two dedicated taps, which cost two extra 64:1 muxes (≈2×1024
-+  * LUT) and two ~1025-load nets.  The three values it needs are shadow
-+  * registers instead:
++  * The architectural `ra` has **one** operand read port plus one write port
++  * (spec/SimRISC-00 §2.4: `ra0` = RACNT/MRPTR, `ra1`-`ra63` = RegRAS with
++  * `ra63` the top).  Two dedicated taps for the top and the oldest entry would
++  * cost two extra 64:1 muxes (≈2×1024 LUT) and two ~1025-load nets, so the
++  * three values the RAS needs are shadow registers instead:
 +  *
 +  *   - `topReg` = logical `ra63`.  Every operation that rewrites the top knows
 +  *     its new value (PUSH/FOLD/DEC/SPILL/REFILL), and a software write of
@@ -91,8 +90,8 @@ index 0000000..8d86f61
 +  /** Physical slot of logical RA register `idx` under ring base `b`.
 +    *
 +    * `spec/SimRISC-00 §2.4.3`: `phys(i) = 1 + ((b + i) % 63)`, i.e. slot 0 is
-+    * never an entry.  Shared by `WumingRas` and the `m21-chipyard-025` field
-+    * trace so both use the one definition.
++    * never an entry.  Shared by `WumingRas` and the field trace so both use
++    * the one definition.
 +    */
 +  def phys(b: UInt, idx: UInt): UInt = {
 +    val sum = (b +& idx)(6, 0)
@@ -145,8 +144,8 @@ index 0000000..8d86f61
 +    val topAddr  = Output(UInt(48.W))
 +    val oldest   = Output(UInt(64.W))
 +
-+    // m21-chipyard-025 field trace: the hidden ring base before/after this
-+    // cycle and the pointer pair the cycle commits.  Observation only.
++    // Field trace: the hidden ring base before/after this cycle and the
++    // pointer pair the cycle commits.  Observation only.
 +    val rasBase     = Output(UInt(6.W))
 +    val rasBaseNext = Output(UInt(6.W))
 +    val ra0Next     = Output(UInt(64.W))
@@ -177,7 +176,7 @@ index 0000000..8d86f61
 +  val prevPhys   = raPhys(62.U)
 +  val oldestPhys = raPhys(oldestIdx)
 +
-+  // m19-chipyard-027 shadow registers (see the class comment).
++  // Shadow registers (see the class comment).
 +  val topReg    = RegInit(0.U(64.W))
 +  val prevTop   = RegInit(0.U(64.W))
 +  val oldestReg = RegInit(0.U(64.W))
@@ -310,8 +309,8 @@ index 0000000..8d86f61
 +  io.raWData := raWData
 +  io.rdOvEn := rdOvEn
 +  io.rdOvIdx := rdOvIdx
-+  // m21-chipyard-025 field-trace observation: the ring view before the cycle
-+  // and the pointer pair the cycle commits.
++  // Field-trace observation: the ring view before the cycle and the pointer
++  // pair the cycle commits.
 +  io.rasBase := rasBase
 +  io.rasBaseNext := rasBaseNext
 +  io.ra0Next := Cat(0.U(10.W), racntNext, mrptrNext)
@@ -325,7 +324,7 @@ index 0000000..8d86f61
 +
 +/** Four independent, architecturally neutral 64x64 register arrays.
 +  *
-+  * m21-chipyard-012: row 0 of `rd`/`rb`/`rf` is the virtual special row
++  * Row 0 of `rd`/`rb`/`rf` is the virtual special row
 +  * (`rd0 = 0`, `rb0 = IP`, `rf0 = FCSR`).  The write-back layer never stores an
 +  * index-0 value (`WumingCore.storeRd`), so the row is free; the core drives
 +  * `rb0`/`rf0` every cycle.  Reads of index 0 then take the ordinary array
@@ -357,13 +356,13 @@ index 0000000..8d86f61
 +    val rfWData = Input(UInt(64.W)); val rfWMask = Input(UInt(8.W))
 +    val rf0 = Input(UInt(64.W))
 +
-+    // ra: one operand read port, one write port -- no control taps
-+    // (m19-chipyard-027); the RAS keeps its top/prev-top/oldest shadows itself.
++    // ra: one operand read port, one write port -- no control taps; the RAS
++    // keeps its top/prev-top/oldest shadows itself.
 +    val raRIdx = Input(UInt(6.W)); val raRData = Output(UInt(64.W))
 +    val raWEn = Input(Bool()); val raWIdx = Input(UInt(6.W))
 +    val raWData = Input(UInt(64.W))
 +
-+    // m21-chipyard-025: whole-array observation taps for the simulation-only
++    // Whole-array observation taps for the simulation-only
 +    // field trace.  They are pure wiring from the register arrays; the trace
 +    // configuration is the only consumer, and an unused tap is removed by
 +    // synthesis (no logic on any functional path).
@@ -403,14 +402,14 @@ index 0000000..8d86f61
 +  }
 +  when(io.raWEn) { ra(io.raWIdx) := io.raWData }
 +
-+  // m21-chipyard-025 observation taps (see the IO comment above).  The register
++  // Observation taps (see the IO comment above).  The register
 +  // read below is the pre-cycle value: a synchronous write lands after it.
 +  io.dumpRd := rd
 +  io.dumpRb := rb
 +  io.dumpRf := VecInit((0 until 64).map(i => rfWord(i.U)))
 +  io.dumpRa := ra
 +
-+  // Virtual special row 0 (m21-chipyard-012).  `rd(0)` is never written (the
++  // Virtual special row 0.  `rd(0)` is never written (the
 +  // write-back layer drops every index-0 store), so it stays at its reset 0;
 +  // `rb0`/`rf0` follow `ip`/`fcsr.read` and are read on the plain array path.
 +  rb(0) := io.rb0

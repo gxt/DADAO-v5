@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 new file mode 100644
-index 0000000..f70f771
+index 0000000..26e7efe
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 @@ -0,0 +1,64 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` write-back queue (m21-chipyard-029),
++// DADAO `wuqing` write-back queue,
 +// `docs/core-wuqing-microarch.md §5.2`: a `wbqDepth`-entry FIFO of
 +// `{grp, idx, data}` writes.  One instruction may retire several destinations
 +// (`rrrr` 2, `ldm`/block copy N); MEM pushes them and WB drains one per cycle

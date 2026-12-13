@@ -1,12 +1,11 @@
 # chipyard 实现与其它 generator 的差异盘点（结论索引）
 
-> **性质**：`m16-chipyard-013 chipyard 实现差异盘点` 的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。逐条原文在本任务书「盘点结论」段（`.tao/tasks/chipyard/m16-chipyard-013-chipyard实现差异盘点.md`）。
+> **性质**：chipyard 实现差异盘点的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。
 > **对照物**：其它 generator——主参照 **`rocket`**（`generators/rocket-chip/**`）；`gewu` 与 `wuming` 都对照 rocket。
 > **范围**：`dadao-gewu` / `dadao-wuming` × **tiny / vast 两机型**；`wuqing` 仓内未实现，将来到位按同一口径补。
 > **整改权**：由用户逐项决定；本页只做索引与分流。
 
-**口径**：我方 = **组件补丁树** `hdl/chipyard/patches/generators/**`（`git show` 可复核的入库态，含 m16-006/012）；行号 = 该文件全文行号（新增文件补丁形如 `@@ -0,0 +1,N @@`，内容第 N 行在补丁第 N+6 行）。rocket 侧 = 组件源树 `generators/rocket-chip/**`（只读、commit 锁定）。路径前缀：`gw/` = `generators/dadao-gewu/src/main/scala/gewu/`，`wm/` = `generators/dadao-wuming/src/main/scala/wuming/common/`，`cy/` = `generators/chipyard/src/main/scala/`，`rc/` = `generators/rocket-chip/src/main/scala/`。
-**在跑**：`m16-007`（Vast PTW）/`m16-008`（ID-TLB）**未入库**，其 WIP 只在共享源树里 ⇒ 本表按补丁树判定；PTW/TLB 行标 `〔007〕`/`〔008〕`，落地后须复核。
+**口径**：我方 = **组件补丁树** `hdl/chipyard/patches/generators/**`（`git show` 可复核的入库态）；行号 = 该文件全文行号（新增文件补丁形如 `@@ -0,0 +1,N @@`，内容第 N 行在补丁第 N+6 行）。rocket 侧 = 组件源树 `generators/rocket-chip/**`（只读、commit 锁定）。路径前缀：`gw/` = `generators/dadao-gewu/src/main/scala/gewu/`，`wm/` = `generators/dadao-wuming/src/main/scala/wuming/common/`，`cy/` = `generators/chipyard/src/main/scala/`，`rc/` = `generators/rocket-chip/src/main/scala/`。
 **分类**：缺失 = rocket 有我方无；语义 = 有但语义不同；旁路 = 为省事走的近路（如实记录、不评判）；配置 = 参数/装配缺口。
 **优先级**：P0 = 机型验收直接相关（正确性/可跑/主存通路）；P1 = 能力缺口，本里程碑须排期；P2 = 记录/待 ADR/暂不影响。
 

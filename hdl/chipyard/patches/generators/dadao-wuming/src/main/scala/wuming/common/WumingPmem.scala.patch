@@ -1,12 +1,12 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
 new file mode 100644
-index 0000000..15909b8
+index 0000000..622353e
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
 @@ -0,0 +1,206 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" cfx_pmem byte mover (`m16-chipyard-022`).
++// DADAO "wuming" cfx_pmem byte mover.
 +//
 +// `spec/DADAO-12「cfx_time - 全局时间计数器」` defines the cfx_pmem DMA as a block move between the
 +// cfx's 64 KiB SRAM and physical memory.  The *registers* and every

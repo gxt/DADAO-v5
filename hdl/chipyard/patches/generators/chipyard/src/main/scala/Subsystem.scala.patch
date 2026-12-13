@@ -1,12 +1,12 @@
 diff --git a/generators/chipyard/src/main/scala/Subsystem.scala b/generators/chipyard/src/main/scala/Subsystem.scala
-index 8fef411..5a95b43 100644
+index 8fef411..cc665d8 100644
 --- a/generators/chipyard/src/main/scala/Subsystem.scala
 +++ b/generators/chipyard/src/main/scala/Subsystem.scala
 @@ -84,6 +84,17 @@ class ChipyardSubsystem(implicit p: Parameters) extends BaseSubsystem
      case b: boom.v4.common.BoomTile => b.module.core.coreMonitorBundle
    }.toList
  
-+  // m19-chipyard-015: a PLIC-less config with tiles still has interrupt
++  // A PLIC-less config with tiles still has interrupt
 +  // *sources* (e.g. the chipyard `TLUART` `intout`, which `UARTAttachParams`
 +  // wires into `ibus` unconditionally).  Terminate the bus explicitly instead
 +  // of leaving the `toPLIC` star output unbound: nothing inside the DADAO tile

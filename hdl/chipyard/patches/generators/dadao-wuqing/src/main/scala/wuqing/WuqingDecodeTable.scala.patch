@@ -1,14 +1,14 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
 new file mode 100644
-index 0000000..9fbfb19
+index 0000000..c19512a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
 @@ -0,0 +1,382 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` ID decode table (m21-chipyard-028).
++// DADAO `wuqing` ID decode table.
 +//
-+// GENERATED from contracts/opcodes.yaml by the task's generator; one row
++// GENERATED from contracts/opcodes.yaml; one row
 +// per contract entry in contract order, so the row index is the stable
 +// instruction number of the contract (the ID trace prints it).  The
 +// operand halves are 0 = hd, 1 = hc, 2 = hb, 3 = ha, 4 = absent; the

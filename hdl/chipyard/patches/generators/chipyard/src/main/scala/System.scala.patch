@@ -1,5 +1,5 @@
 diff --git a/generators/chipyard/src/main/scala/System.scala b/generators/chipyard/src/main/scala/System.scala
-index 6be276e..fe28f2e 100644
+index 6be276e..c91fa71 100644
 --- a/generators/chipyard/src/main/scala/System.scala
 +++ b/generators/chipyard/src/main/scala/System.scala
 @@ -12,7 +12,7 @@ import freechips.rocketchip.subsystem._
@@ -16,7 +16,7 @@ index 6be276e..fe28f2e 100644
  {
  
 -  val bootROM  = p(BootROMLocated(location)).map { BootROM.attach(_, this, CBUS) }
-+  // m16-chipyard-025: the Vast image is sparse (4 MiB window, payload runs
++  // The Vast image is sparse (4 MiB window, payload runs
 +  // near offset 0 and in the last 64 KiB).  Upstream TLROM would materialise
 +  // the full 4 MiB as one packed signal, which Verilator cannot elaborate in
 +  // reasonable time; `DadaoSparseBootROM` keeps the address range and returns

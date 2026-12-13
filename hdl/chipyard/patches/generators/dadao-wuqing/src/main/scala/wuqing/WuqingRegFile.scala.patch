@@ -1,15 +1,15 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
 new file mode 100644
-index 0000000..75bea50
+index 0000000..8fe7d84
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
 @@ -0,0 +1,77 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` register file (m21-chipyard-028).
++// DADAO `wuqing` register file.
 +//
 +// `rd` / `rb` / `rf` are 64 x 64-bit arrays with the ID port budget of
-+// `docs/core-wuqing-microarch.md` W1 (`m19-chipyard-013`): two combinational
++// `docs/core-wuqing-microarch.md` W1: two combinational
 +// read ports and one write port per bank.  `ra` is not here: it is
 +// architectural state of the return-address stack (§2.4), read through the ID
 +// and written by the WB/RAS task, so this file only owns the three plain

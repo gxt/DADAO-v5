@@ -1,18 +1,17 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
 new file mode 100644
-index 0000000..27cb67c
+index 0000000..7f1c801
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,175 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" harness-side semihosting responder (m12-chipyard-004;
-+// mailbox mode m19-chipyard-030).
++// DADAO "wuming" harness-side semihosting responder.
 +//
 +// The host effect itself is unchanged: every service (console bytes, clock,
 +// process exit, guest-memory copies) lives in `WumingSemi.cc`, which is
 +// compiled into the Verilator harness like the `+loadmem=` model.  What
-+// changed in m19-chipyard-030 is *how a request reaches it*:
++// differs between the two harness modes is *how a request reaches it*:
 +//
 +//   * `semiMailbox = Some((tohost, fromhost))` (Kaiwu-Tiny, simulation and
 +//     board alike): the core does not short-circuit the semihosting trap at
