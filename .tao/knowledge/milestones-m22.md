@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-gem5-004 | 8–16 h | Vast FS Minor 时序口径：访存表值清零、比值报告、L2/L3 按需门控 |
 | m22-chipyard-012 | 8–16 h | wuming 评测与定频：指令级延迟 trace + 实测 Fmax + 20/40/50 MHz 建议 |
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
 | m22-testcases-008 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
@@ -39,6 +38,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-gem5-004 | 2026-12-13 23:55 | 8–16 h | Vast FS Minor 时序口径：访存表值清零、比值报告、L2/L3 按需门控 |
 | m22-chipyard-011 | 2026-12-13 21:40 | 32–48 h | wuming 重整 B：回退 M21 时序切段，简单指令执行 1 拍，乘除/FP 走 MCP |
 
 ## 已验证
