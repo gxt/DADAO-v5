@@ -21,7 +21,7 @@
 2. 简单指令目标：执行 + 写回同拍（不做额外寄存级）；`cs.*`/`rrrr` 靠 `m22-chipyard-010` 的端口面保持 1 拍。
 3. 多周期单元统一 `start`/`done`：`mul`/`div`/`fpArith`/`fpSlow`/`fpMisc`；核在等待时不拆额外的写回级。
 4. 更新周期口径：`docs/core-wuming-cycle-model.md` 的逐族拍数按新实现重标；`sdd/data/wuming-cycles.yaml` 由既有生成器重生成（若仍被测试消费）；注明与 gem5 timing 退役无关。
-5. 回归：`run_arch --cfx 4/5`、`tests/inst` 代表集、Tiny/TinyFPGA 等价；Vast 差异说明。
+5. 回归：`run_arch --cfx 4/5`、`tdd/inst` 代表集、Tiny/TinyFPGA 等价；Vast 差异说明。
 6. **可达 FAIL ≥2 路**：① 把写回级寄存加回 ⇒ 简单指令拍数断言红；② 去掉除法的 `done` 等待 ⇒ 结果错/断言红。`cp`+md5 还原后绿。
 
 ## 验收（逐条贴真实 rc/输出）
