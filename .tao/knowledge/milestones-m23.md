@@ -43,6 +43,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-infra-005 | 2–4 h | .tao/tasks 按里程碑 M21–M24 分子目录（等 sdd-001 合入） |
 | m23-tdd-001 | 16–24 h | tests→tdd，tools/testcases→tdd/tools（等 m23-sdd-001 合入） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
