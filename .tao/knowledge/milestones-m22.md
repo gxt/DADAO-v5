@@ -29,6 +29,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-002 | 8–16 h | Vast FS Minor 类/配置/冒烟：DadaoNodeMinorCPU + NodeMMU、fs.py 允许 vast×minor |
+| m22-gem5-003 | 16–24 h | Vast FS Minor 功能对拍：PTW translateTiming、两阶段、store 可见性、cfx 维护 |
+| m22-gem5-004 | 8–16 h | Vast FS Minor 时序口径：访存表值清零、比值报告、L2/L3 按需门控 |
 | m22-chipyard-011 | 32–48 h | wuming 重整 B：回退 M21 时序切段，简单指令执行 1 拍，乘除/FP 走 MCP |
 | m22-chipyard-012 | 8–16 h | wuming 评测与定频：指令级延迟 trace + 实测 Fmax + 20/40/50 MHz 建议 |
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
