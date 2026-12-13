@@ -288,6 +288,7 @@
 
 - **已定选 0 项直接取指**：无缓冲、每指令直接取指；Tiny **2** / Vast **3** 拍/条，单条与稳态同值（取指与执行不重叠）。
 - 1 项无预取、2 项双缓冲、8-beat 队列只作对照，不选；其拍数、资源与分支代价见 4.2/4.3 表。
+- **实现回填**：取指状态机只有 `sFreq`（发一次 8 B beat 请求）与 `sFwait`（锁存响应），8-beat 队列、预取槽与 `fetchDepth` 已删。Tiny 的同步 SRAM TileLink 往返实测 2 拍，Vast 的核内窗口直连数据通路同级；当前保留写回级/译码级切段时，`add.si` 相邻 EXEC 实测 Tiny 6 拍、Vast 8 拍（hmon 核内窗口）。执行 1 拍的目标由后续去切段任务实现（本册第 7 节的 2/3 为去切段后的设计值）。
 - 所有数字都是**设计值**，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填；频率不由此表反推（见第 12 节）。
 
 ## 5. 寄存器端口面
@@ -324,7 +325,7 @@
 
 ### 6.1 接口
 
-`MemUnit` 是核与存储之间的唯一 MCP 接口；Tiny 接 SRAM 从口，Vast 接 `GewuCache` 的 `core` 端口，两侧同构。
+`MemUnit` 是核与存储之间的唯一 MCP 接口；Tiny 接 SRAM 从口，Vast 接 `GewuCache` 的 `core` 端口，两侧同构。实现为 `wuming.common.WumingMemUnit`：它拥有数据 TileLink 端口与 D-cache（8 路 × 32 组 × 64 B，写回/写分配），核只驱动 `req` 并等待 `resp`；页表端口与维护命令由核的 `GewuPtw` 与 `cfx5` 序列器透传。
 
 | 端口 | 方向 | 宽度 | 语义 |
 | --- | --- | --- | --- |
@@ -339,17 +340,17 @@
 
 ### 6.2 语义
 
-- **stall 到 `resp`（已定）**：核发出 `req` 后 stall，直到 `resp` 到达才推进该访存；`ld/st` 的等待是显式 MCP，不混入「简单指令」拍数。这对应 wuming 的单访问、无流水形态；wuqing 用 `maxOutstandingLoads` 参数化。
-- **异常/越界**：发请求前做地址类判定（核内窗口、`ptw_enable`、PTE 权限）；不合法直接 `exc`，不产生总线请求。总线 `error` 在 `resp` 拍转成访存异常（`CFXMEM` 或对应 cause）。
+- **stall 到 `resp`（已定）**：核发出 `req` 后 stall，直到 `resp` 到达才推进该访存；`ld/st` 的等待是显式 MCP，不混入「简单指令」拍数。这对应 wuming 的单访问、无流水形态；wuqing 用 `maxOutstandingLoads` 参数化。`MemUnit` 的 `req.ready` 是 `gnt`，`resp.valid` 是完成；核在 `sMreq` 等 `gnt`、在 `sMwait` 等 `resp`。
+- **异常/越界**：发请求前做地址类判定（核内窗口、`ptw_enable`、PTE 权限），结果同时送 `req.addrOk`；不合法直接 `exc` 或由 `MemUnit` 回 `resp.error`，不产生总线请求。总线 `error` 在 `resp` 拍转成访存异常（`CFXMEM` 或对应 cause）。
 - **完成判据**：`resp.valid`；`gnt` 只表示接收，不表示完成。
-- **Tiny/Vast 同构**：`MemUnit` 内部按地址窗口选择 SRAM 或 `GewuCache`；核不感知 cache 的 `pre/pa` 时序补丁。
+- **Tiny/Vast 同构**：`MemUnit` 内部按地址窗口选择 SRAM 或 `GewuCache`；核不感知 cache 的 `pre/pa` 时序补丁。**行为差异**：Tiny 无 PTW/D-cache，取指与所有 beat 直连 SRAM；Vast 的 memory window 先过 `GewuPtw` 再进 `GewuCache`，core-internal 窗口仍直连总线，因此同一指令在 Vast 上可能多出翻译与查表拍。
 
 ### 6.3 MCP 拍数预算
 
 | 路径 | 预算 | 说明 |
 | --- | --- | --- |
-| Tiny SRAM beat | ≈4 拍/8 B | 请求 + 同步读 + 响应；宽度无关 |
-| Vast D-cache 命中 | 2–3 拍/8 B | 参数固定；不含 miss |
+| Tiny SRAM beat | 请求 1 + 响应 2 拍；`ld.o` 实测约 6 拍（含打包/解包） | 同步 SRAM 的 TileLink 往返；宽度无关 |
+| Vast D-cache 命中 | 固定 3 拍（接受 + 查表 + 应答）；不含 miss | 参数固定 |
 | Vast D-cache miss | 命中预算 + 行填充（8 beat + LLC/PA 延迟） | 由 `GewuCache` 完成 |
 | `ldm`/`stm` | 1×N + 5×beats + 2 | 沿用现有模型；每 beat 5 拍 |
 
@@ -377,7 +378,7 @@
 | `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | 见第 6 节 |
 | `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | 走 `GewuFile` 事件 |
 
-> 单条 = 稳态 = 0 项直接取指（Tiny 2 / Vast 3）。`cs.n/z/p` 执行 2 拍；`cs.eq/ne` 与 `rrrr` 执行 1 或 2 拍（按第 5 节情形）；`ftfma`/`fofma` 在 2R1W 下多 1 拍。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填。
+> 单条 = 稳态 = 0 项直接取指（Tiny 2 / Vast 3）。`cs.n/z/p` 执行 2 拍；`cs.eq/ne` 与 `rrrr` 执行 1 或 2 拍（按第 5 节情形）；`ftfma`/`fofma` 在 2R1W 下多 1 拍。所有数字为设计值，由评测任务用相邻 EXEC 的 `cycle=` 差实测回填。<!-- 实现回填：保留现有切段时 add.si 实测 Tiny 6 / Vast 8，cs.*/rrrr 相对简单指令 +1 拍；去切段任务实现执行 1 拍后回到上表。 -->
 
 ## 8. flush/冲刷术语
 

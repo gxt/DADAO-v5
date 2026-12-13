@@ -542,6 +542,11 @@
   - 摘要：**验证**：`run_arch --cfx 32 --platforms chipyard`（hmon 48 槽 + smon 10 槽 + umon 10/26 槽）全 PASS；`--cfx 62` 7/6 槽 PASS；Tiny `01-load-store` 38/38；Vast/Tiny 重建 rc=0，`GewuTime`/`GewuPmem` 只出现在 Vast 的 `WumingTile.sv`；注入「越界不置 `PA_FAULT`」「`DONE`/pending 不置位」两路经重建判红、`cp`+md5 还原后回绿；九门控 rc=0。
   - 执行者：engineer
 
+- **2026-12-13 `m22-chipyard-010`**
+  - 摘要：**wuming 重整 A：0 项直接取指 / 2R1W 端口 / 访存 MemUnit MCP**。`WumingCore` 删除 `fetchDepth` 8-beat 队列、四个预取槽、队列头 beat 锁存与 `continueAt` 的队列命中/等待分支；`sFreq` 每指令发一次 8 B beat 请求，`sFwait` 锁存响应后进入 `sDec`，redirect 一律回 `sFreq`。新增 `wuming.common.WumingMemUnit`：核侧 `req`（`valid/ready`=gnt）/`resp`（`Valid`，`data/error`）+ `addrOk`，拥有数据 TileLink 端口与 Vast 的 `GewuCache`（核不再直接驱动 `dmem`/D-cache）；PTW 页表口与 `cfx5` 维护命令经 MemUnit 透传，`sMreq` 等 gnt、`sMwait` 等 `resp`。寄存器组保持 `rd`/`rf`/`rb` 2R1W、`ra` 1R1W；`cs.eq/ne` 的第三源与已读条件同寄存器时在 `sExec` 直接提交（1 拍），否则仍走 `sCs`；`rrrr`/FMA 的条件性多拍不变。
+  - 摘要：**验证**：Tiny 代表集 110/110 镜像 PASS（01/02/04/06/11 册）；`run_arch --cfx 5 --platforms chipyard` 3 PASS + 1 GAP、`--cfx 4 --platforms chipyard` 22/22 PASS；Tiny/Vast 重建 rc=0；实测 `add.si` 相邻 EXEC：Tiny 6 拍、Vast 8 拍（保留写回/译码切段；去切段任务目标 2/3），`cs.*`/`rrrr` 相对简单指令 +1 拍；注入「恢复 8-beat 队列」/「`rrrr` 双目的单拍双写」经重建判红，`cp`+md5 还原后回绿。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

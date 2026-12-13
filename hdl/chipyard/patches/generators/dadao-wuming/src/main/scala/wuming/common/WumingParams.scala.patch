@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..4c82d35
+index 0000000..7e57a86
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,688 @@
+@@ -0,0 +1,684 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters.
@@ -40,10 +40,6 @@ index 0000000..4c82d35
 +  xLen: Int = 64,
 +  retireWidth: Int = 1,
 +  nLocalInterrupts: Int = 0,
-+  // Fetch queue depth in 8-byte beats (8 beats = 64 B).  Kept parameterised so
-+  // later milestones can trade area for prefetch reach without touching the
-+  // core.
-+  fetchDepth: Int = 8,
 +  // The harness `+loadmem=` loader contract is a *window
 +  // table* — each loadable window carries its own fixed application entry — plus
 +  // the windows the host loader must never write.  The SoC configuration

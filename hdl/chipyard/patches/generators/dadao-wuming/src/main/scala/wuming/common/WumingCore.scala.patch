@@ -1,28 +1,33 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..9eb27ec
+index 0000000..c01a92c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3693 @@
+@@ -0,0 +1,3304 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
-+// multi-cycle state machine.
++// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
++// the multi-cycle state machine.
 +//
 +// Structure:
 +//
 +//   * two independent TileLink client ports.  `imem` carries the demand fetch
-+//     plus the sequential prefetch; `dmem` carries loads/stores.  Each port
-+//     owns its own A/D channel pair and its own request/response state, so a
-+//     slow data access cannot stall fetch progress.
-+//   * a `fetchDepth` (= 8 beats = 64 B) circular queue of consecutive beats.
-+//     The prefetch walks the queue forward over the client's spare source IDs;
-+//     a hit costs no extra cycle (`EXEC` decodes straight out of the queue).
-+//   * the 12-state skeleton of: IDLE / FREQ / FWAIT / EXEC / TRAP / SEMI
-+//     / EXC / MREQ / MWAIT / SLOW / FAULT / HALT.  Cycle policy R1 = C:
++//     of the instruction at `ip`; `dmem` belongs to `WumingMemUnit`, the
++//     single memory MCP boundary (loads, stores, PTW page-table traffic and
++//     cache maintenance share it).  A slow data access cannot stall the fetch
++//     port.
++//   * direct fetch: no fetch queue and no prefetch.  `sFreq` launches one
++//     8-byte beat request for `ip`, `sFwait` latches the returned beat and
++//     `sDec` decodes the addressed 4-byte word out of it.  Every instruction
++//     therefore pays one fetch round trip (Tiny synchronous SRAM, Vast
++//     I-cache); a redirect simply restarts at `sFreq`.
++//   * the multi-cycle state machine: IDLE / FREQ / FWAIT / DEC / EXEC / TRAP /
++//     SEMI / MREQ / MWAIT / SLOW / FAULT / HALT.  Cycle policy R1 = C:
 +//     shift/bit-field ops take two cycles (`EXEC` latches the operands,
 +//     `SLOW` computes and writes back), plain arithmetic takes one.  The
-+//     register file keeps its 2-write/3-read shape (R8 = 2R2W).
++//     register file is four independent banks with 2R1W each, `ra` 1R1W
++//     (R8 = 2R1W; `cs.*`, `rrrr` and the FMA three-source forms serialise the
++//     over-budget access instead of adding ports).
 +//
 +// The memory unit (spec/SimRISC-01, spec/SimRISC-05):
 +//
@@ -138,7 +143,7 @@ index 0000000..9eb27ec
 +// both wait states are atomic for the same reason.
 +//
 +// The integer product is off the single-cycle register-file write cone: the
-+// 64x64 `*` in `WumingALU` was a 30.751 ns / 51-level `qBeat -> rf` path, four
++// 64x64 `*` in `WumingALU` was a 30.751 ns / 51-level operand -> rf path, four
 +// cascaded `DSP48E1`.  `EXEC`
 +// starts the fixed-latency `WumingMul` pipeline and the core waits in the new
 +// `sMul` state (21 states -> 22) for `done`, which is the write-back cycle of
@@ -168,14 +173,10 @@ index 0000000..9eb27ec
 +
 +/** The register-file read addressing of one instruction word.
 +  *
-+  * Computed in the fetch-queue push cycle from the same `WumingDecoder` the
-+  * `sDec` stage uses, so it is bit-for-bit the decode's operand view.  The
-+  * `sDec` stage reads this descriptor instead of `dLive.src*` for the read
-+  * address, which removes the queue mux + decoder from the register-file
-+  * address path (and from every post-decode read that shares the port).
-+  *
-+  * `aIsIp` is the `rb0 = IP` flag: the value is still the current `ip` in
-+  * `sDec`, i.e. this instruction's own address, never the next one.
++  * `sDec` projects the live decode onto this descriptor and uses it for the
++  * read address, so every read port shares one operand view.  `aIsIp` is the
++  * `rb0 = IP` flag: the value is the current `ip` in `sDec`, i.e. this
++  * instruction's own address, never the next one.
 +  */
 +class WumingOpndDesc extends Bundle {
 +  val aIdx  = UInt(6.W)
@@ -247,22 +248,10 @@ index 0000000..9eb27ec
 +  require(addrBits >= 48, "WumingCore: the Tiny address map must negotiate >= 48 bits")
 +  val lgSize = log2Ceil(beatBytes).U
 +
-+  val fetchDepth = params.fetchDepth
-+  require(fetchDepth >= 2, "WumingCore: FETCH_DEPTH must hold at least two beats")
-+  private val ptrBits = log2Ceil(fetchDepth)
-+  private val cntBits = log2Ceil(fetchDepth + 1)
 +  private val beatBits = addrBits - 3
-+  // Prefetch slots = the source IDs this port does not use for the demand
-+  // fetch.  `IdRange(0, 5)` leaves four slots, so four prefetches can be in
-+  // flight and the queue does not drain at every beat
-+  // boundary.
-+  private val pfSlots = 4
-+
-+  // TileLink source IDs of the fetch port.  The data port is a separate client
-+  // node with its own (client-local) source space, so's global numbering
-+  // (0 = fetch, 1 = data, 2 = prefetch) collapses to "0 = demand fetch, the
-+  // spare IDs = prefetch slots" on the fetch port.  Prefetch slot i uses
-+  // source i + 1.
++  // TileLink source IDs: one outstanding demand fetch on the fetch port and
++  // one outstanding data MCP because `WumingMemUnit` serialises every
++  // transaction.
 +  private val srcBits = fetchEdge.bundle.sourceBits
 +  val FETCH_SRC = 0.U(srcBits.W)
 +  val DATA_SRC = 0.U(srcBits.W)
@@ -338,23 +327,21 @@ index 0000000..9eb27ec
 +    Some(Module(new GewuPtw(gewuParams.ptw.get)))
 +  } else None
 +
-+  // ---- data cache --------------------------------------------------------
-+  // 8 ways x 32 groups x 64 B = 16 KiB (VPO index, PA tag), write-back +
-+  // write-allocate with one dirty bit per line; `GewuCache` owns the array,
-+  // the fill/write-back engines and the maintenance command.  The walker's
-+  // page-table reads and A/D read-modify-writes use the cache's second port,
-+  // so there is exactly one cached copy of every physical line.
++  // ---- memory MCP boundary -----------------------------------------------
++  // `WumingMemUnit` owns the data TileLink port and (Vast) the D-cache
++  // (`GewuCache`: 8 ways x 32 groups x 64 B, VPO index / PA tag, write-back +
++  // write-allocate, one dirty bit per line).  The core drives one beat at a
++  // time and stalls on `resp`; the walker's page-table reads and A/D
++  // read-modify-writes use the cache's second port, so there is exactly one
++  // cached copy of every physical line.
 +  //
-+  // Only the *translated* beats go through the cache.  The core-internal
-+  // windows (`addr[47:42] != 0`: SRAM, hmon, BootROM) are the machine's
-+  // scratch/MMIO space and the semihosting responder reads them with its own
-+  // bus master, so caching them would make host reads stale.  The Vast
-+  // machine's architectural memory (PA RAM) is reached only through the
-+  // translated window, so the cache covers exactly that memory; a page mapped
-+  // to the BootROM is cached like any other physical target (read-only).
-+  private val dcache = if (dcOn) Some(Module(new GewuCache(
-+    GewuCacheGeometry(writeBack = true, withDirty = true, label = "dcache"),
-+    dataEdge, srcBits))) else None
++  // Only *translated* beats go through the cache.  The core-internal windows
++  // (`addr[47:42] != 0`: SRAM, hmon, BootROM) are the machine's scratch/MMIO
++  // space and the semihosting responder reads them with its own bus master, so
++  // caching them would make host reads stale.
++  private val memUnit = Module(new WumingMemUnit(
++    dataEdge, srcBits, WumingMemUnitParams(withDcache = dcOn)))
++  io.dmem <> memUnit.io.dmem
 +
 +  // ---- `cfx_cache` maintenance sequencer ---------------------------------
 +  // The `cache_ctrl` write is a write-executes register: the instruction
@@ -531,119 +518,21 @@ index 0000000..9eb27ec
 +  // array itself stays at one read port.
 +  fcsr.io.fflags := 0.U(5.W)
 +
-+  // ---- operand descriptor precompute -------------------
-+  // The register-file read address used to be derived from the *live* decode
-+  // (`dLive.src*Idx`/`dLive.src*Bank`) inside the same cycle as the queue read.
-+  // That put the whole queue-data mux + instruction decoder in front of the
-+  // register file, so the decode operand read and (through the shared port
-+  // address mux) every post-decode element read carried a
-+  // `qHead/qBeat -> dLive -> RF` arc.  At 100 MHz that arc did not close.
-+  //
-+  // The address fields a read needs are a pure function of the instruction
-+  // word, which is known one stage earlier: when the beat is pushed.  The
-+  // push cycle therefore decodes both halves of the beat once and stores their
-+  // operand descriptors next to the beat in the queue.  `sDec` reads the
-+  // descriptor (`qDesc`) instead of decoding on the address path; the full
-+  // decoder still runs in `sDec` for the control bundle `d` and the ILLI/UNDI
-+  // faults.  No pipeline stage is added: the queue push and the later read are
-+  // the same cycle budget as before, only the logic feeding the read address
-+  // moved to the (non-critical) push cycle.
-+  //
-+  // `cEn` is the semi instruction's third operand (it used `dLive.isSemi` to
-+  // enable the C slot), `lrNarrow` is the narrow-`lr` old-value read
-+  // (`dLive.isLr && memWidth =/= 3`) and `ldDst`/`ldBank` are its destination.
-+  // `aIsIp` keeps `rb0 = IP`: the *value* is still the current `ip` in `sDec`
-+  // (the instruction's own address, not the next one), only the flag is
-+  // precomputed.
-+
-+  // ---- fetch queue (fetchDepth consecutive beats) -------------------------
-+  val qBeat = Reg(Vec(fetchDepth, UInt(beatBits.W))) // beat index (address >> 3)
-+  val qData = Reg(Vec(fetchDepth, UInt(64.W)))       // 8 bytes in address order
-+  val qDesc = RegInit(VecInit(Seq.fill(fetchDepth)(
-+    VecInit(Seq.fill(2)(0.U.asTypeOf(new WumingOpndDesc))))))
-+  val qHead = RegInit(0.U(ptrBits.W))
-+  val qCount = RegInit(0.U(cntBits.W))
-+  // Beat index of the next entry to push.  Kept explicitly because the queue can
-+  // be empty (after a flush or the `waitBeat` hand-over) while prefetch requests
-+  // are still in flight: `qBeat(qHead)` is meaningless then.
-+  // The beat index lives in two registers, `nextBeatLow`
-+  // (12 bits) and `nextBeatHigh` (33 bits).  A push advances only the low half
-+  // (3 CARRY4); the high half takes the carry once per 4096 beats (32 KiB).
-+  // The `+1` is applied to the *register*, not to the `pushBeat` select mux: a
-+  // push always stores exactly `nextBeat` (the prefetch path compares
-+  // `pfOldBeat === nextBeat` before pushing, and the demand path's
-+  // `demandBeat` is written in the same `sFreq` cycle as the rebase, from the
-+  // same `ip`), so `nextBeat + 1` is independent of the `d_cfxHa`/state cone.
-+  // The assertion at the end of the queue block pins that invariant.
-+  private val nbLowBits = 12
-+  val nextBeatLow = RegInit(0.U(nbLowBits.W))
-+  val nextBeatHigh = RegInit(0.U((beatBits - nbLowBits).W))
-+  def nextBeat: UInt = Cat(nextBeatHigh, nextBeatLow)
-+  val qFull = qCount === fetchDepth.U
-+
-+  // Single write port for the queue: every producer goes through these wires so
-+  // a push, a pop and a flush in the same cycle cannot clobber each other.
-+  val fifoPush = WireDefault(false.B)
-+  val fifoPop = WireDefault(0.U(cntBits.W))
-+  val fifoFlush = WireDefault(false.B)
-+  val pushBeat = WireDefault(0.U(beatBits.W))
-+  val pushData = WireDefault(0.U(64.W))
-+
-+  // Decode both instruction words of a pushed beat once, in
-+  // the push cycle, and store their operand descriptors with the beat.  Only
-+  // the address fields of `decEven`/`decOdd` are used, so synthesis prunes them
-+  // to the address cone; the `sDec` decoder below still produces the full
-+  // control bundle and the fault detection.
-+  //
-+  // The decoder input is the beat data wire itself, not the `pushData` mux: in
-+  // the Tiny profile every push producer sources `addressOrder(imemD.data)`
-+  // (the demand and prefetch paths use the same expression), so the mux only
-+  // contributes its select cone (`pfPushOk`/state/`qHead`), which was the 100
-+  // MHz worst path into `qDesc`.  The Vast profile can take the data from the
-+  // dcache, so it keeps the mux.
-+  private val pushWord: UInt =
-+    if (params.useVM) pushData else addressOrder(io.imem.d.bits.data)
-+  val decEven = Module(new WumingDecoder(params.semiHostDirect))
-+  decEven.io.inst := pushWord(63, 32) // byte +0 of the beat (ip(2) == 0)
-+  val decOdd = Module(new WumingDecoder(params.semiHostDirect))
-+  decOdd.io.inst := pushWord(31, 0)   // byte +4 of the beat (ip(2) == 1)
-+
-+  val headBeat = qBeat(qHead)
++  // ---- direct instruction fetch ------------------------------------------
++  // No fetch queue and no prefetch: `sFreq` launches one beat request for `ip`
++  // and `sFwait` latches the returned beat.  The next request is launched only
++  // from `sFreq` after the instruction retires, so every instruction pays its
++  // own fetch round trip and a redirect restarts the same way.
++  val fetchedData = RegInit(0.U(64.W)) // address-ordered 8 B beat
++  // `demandBeat` is latched at the request handshake; it names the beat the
++  // response belongs to and is read by the fetch-latency trace.
++  val demandBeat = RegInit(0.U(beatBits.W))
 +  val curBeat = ip(addrBits - 1, 3)
-+  // The same narrow-offset scheme as the commit's
-+  // `continueAt`.  `curOff` only feeds `queueHit` (compared with the <= 8-entry
-+  // `qCount`) and the low `ptrBits` of `instIdx`, so the 45-bit beat-index
-+  // subtract can be replaced by an 11-bit low difference plus a high-block
-+  // equality test.  A window that crosses the 1024-beat block boundary reports
-+  // "not queued" and takes the (correct) flush/refetch path; a negative
-+  // difference keeps the sign bit and is never `< qCount`.
-+  private val offLowBits = 11
-+  val curOff = Cat(0.U(1.W), curBeat(offLowBits - 1, 0)) -
-+    Cat(0.U(1.W), headBeat(offLowBits - 1, 0))
-+  val curSameBlock = curBeat(beatBits - 1, offLowBits) ===
-+    headBeat(beatBits - 1, offLowBits)
-+  val queueHit = qCount =/= 0.U && curSameBlock && curOff < qCount
-+  val instIdx = (qHead + curOff)(ptrBits - 1, 0)
-+  val beatData = qData(instIdx)
-+
-+  // The commit cycle (`continueAt`) must take its queue-head
-+  // beat from a register, not from the `qBeat(qHead)` mux: that mux + the
-+  // 45-bit `nextIp - headBeat` subtract + the queue decision was the 100 MHz
-+  // worst cone (`qBeat -> ... -> nextBeatReg`, 13.0 ns, 35 CARRY4).  `qHead`
-+  // does not move between `sDec` and the commit of the same instruction (only
-+  // `continueAt` pops, and that is the commit itself), so latching the head
-+  // beat at the `sDec`->`sExec` boundary is exact and adds no cycle.  Exception
-+  // entries keep the live value (their vector is outside the stream and the
-+  // path ends in `ipNext`/`state`, not in the queue).
-+  val headBeatLat = RegInit(0.U(beatBits.W))
 +
 +  // `gewu`'s escape target and legality are pure functions of
-+  // its registered cfx / run-mode / exit-intent state, but the `curCfx`-indexed
-+  // mux + checks were still in the commit cycle (new 100 MHz worst path
-+  // `curCfx -> escape legal/target -> state -> prefetch -> nextBeatReg`).
-+  // Evaluate them in the decode stage's live view and latch them with the rest
-+  // of the instruction: the commit then starts from registers, like the jump
-+  // target does.
++  // its registered cfx / run-mode / exit-intent state; evaluate them in the
++  // decode stage's live view and latch them with the rest of the instruction,
++  // so the commit starts from registers.
 +  val escLegalLat = RegInit(false.B)
 +  val escTargetLat = RegInit(0.U(64.W))
 +  // The CFXESC target vector is a pure function of `curCfx`
@@ -652,11 +541,8 @@ index 0000000..9eb27ec
 +  val escCurrentVecLat = RegInit(0.U(64.W))
 +
 +  // `trapDenied` is also a pure function of the registered
-+  // instruction/cfx state (`d.cfxHa`, `curCfx`, `runMode`, the masks), so the
-+  // `trap` handoff latches it at the `sExec` boundary and `sTrap` starts at the
-+  // flop.  The entry target/flush/prefetch cone then no longer starts at
-+  // `curCfx` (`curCfx -> trapDenied -> entry vector -> state/fifoFlush ->
-+  // prefetch/nextBeat` write enables).
++  // instruction/cfx state, so the `trap` handoff latches it at the `sExec`
++  // boundary and `sTrap` starts at the flop.
 +  val trapDeniedLat = RegInit(false.B)
 +
 +
@@ -668,26 +554,24 @@ index 0000000..9eb27ec
 +  def laneOrder(value: UInt): UInt =
 +    Cat((0 until beatBytes).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
 +
-+  // `sDec` is the fetch/decode/operand-read stage and `sExec`
-+  // the execution/exception stage.  The word selected out of the queue is fed
-+  // to the decoder and the decode result plus both operand values are
-+  // registered at the `sDec`→`sExec` boundary, so the execution cone starts at
-+  // flops instead of running from `qHead`/`qData` through decode and the
-+  // register-file read muxes into every execution unit.
-+  val instLive = Mux(ip(2), beatData(31, 0), beatData(63, 32))
++  // `sDec` is the decode/operand-read stage and `sExec` the
++  // execution/exception stage.  The instruction word is the fetched beat's
++  // half selected by `ip(2)`; the decode result plus both operand values are
++  // registered at the `sDec`→`sExec` boundary.
++  val instLive = Mux(ip(2), fetchedData(31, 0), fetchedData(63, 32))
 +
 +  // ---- decode ------------------------------------------------------------
 +  val dec = Module(new WumingDecoder(params.semiHostDirect))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
-+  // The operand descriptor of the instruction at the queue head, precomputed
-+  // at push time (see `WumingOpndDesc`).  `ip(2)` selects the 4-byte word
-+  // inside the beat, exactly like `instLive`.
-+  val descLive = Mux(ip(2), qDesc(instIdx)(1), qDesc(instIdx)(0))
++  // `sDec` reads the descriptor of the live decode.  `ip(2)` selects the
++  // 4-byte word inside the beat, exactly like `instLive`; `rb0 = IP` keeps the
++  // current `ip` value (the instruction's own address, not the next one).
++  val descLive = WumingOpndDesc(dLive)
 +  // The instruction the execution stage works on.  These registers are written
 +  // only at the end of `sDec`; every other state therefore sees the instruction
-+  // in flight while the live decode (`dLive`) addresses the fetch queue and the
-+  // register-file read ports of the decode stage only.
++  // in flight while the live decode (`dLive`) addresses the register-file read
++  // ports of the decode stage only.
 +  val inst = RegInit(0.U(32.W))
 +  val d = RegInit(0.U.asTypeOf(chiselTypeOf(dLive)))
 +  val srcA = RegInit(0.U(64.W))
@@ -696,11 +580,9 @@ index 0000000..9eb27ec
 +  // ---- cfx register file access (ADR-0053) --------------------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
 +  // the core supplies the decoded address and the write data/commit strobe.
-+  // Every state (the decode stage included) presents the
-+  // *registered* instruction (`d`/`srcA`), so the fetch-queue head no longer
-+  // reaches `gewu`'s read mux or, through the write-back selection, the
-+  // write-back registers.  The permission/validity check runs in `sExec`
-+  // (below) on the same `d`/`srcA` the commit uses.
++  // Every state outside `sDec` presents the *registered* instruction
++  // (`d`/`srcA`); the permission/validity check runs in `sExec` (below) on the
++  // same `d`/`srcA` the commit uses.
 +  gewu.io.addr.ha := d.cfxHa
 +  gewu.io.addr.cg := d.cfxCg
 +  gewu.io.addr.rc := d.cfxRc
@@ -788,17 +670,10 @@ index 0000000..9eb27ec
 +  // The block loops read *one element ahead* (the element
 +  // written back this cycle is the previous cycle's read) and `cs` reads its
 +  // third source in `sExec`; both use the port that is otherwise free there.
-+  // The semi's third operand used to be read on the C slot
-+  // in `sDec` (`descLive.cEn`/`.cIdx`).  That single `state === sDec` select
-+  // kept the whole `qHead -> qBeat(qHead) -> curOff -> instIdx -> qDesc ->
-+  // descLive` cone on the C-port address/data nets, and the *same* `readC`
-+  // net is the store element source in `sMreq` — the reported
-+  // `qHead -> memData/D` family.  The value the semi needs is the registered
-+  // instruction's third operand, so the read moves to `sExec` (the C slot is
-+  // free there: it only carries `cs`/the FMA third source) and `semiArg` is
-+  // taken from `readC` in the same cycle.  No cycle is added: `sDec` never
-+  // consumed the value except through the `sExec` latch, and nothing writes
-+  // the operand array between the two stages.
++  // The semi's third operand is read in `sExec` (the C slot is free there:
++  // it only carries `cs`/the FMA third source) and `semiArg` is taken from
++  // `readC` in the same cycle.  Nothing writes the operand array between
++  // `sDec` and `sExec`, so the registered instruction sees the same value.
 +  val rEn = VecInit(Seq(
 +    inCopy || inCls || state === sDec || (state === sExec && (d.isCopy || d.isCls)),
 +    state === sDec,
@@ -970,7 +845,7 @@ index 0000000..9eb27ec
 +    d.aluOp === WumingAluOp.REM_S
 +  val divRemOp = d.aluOp === WumingAluOp.REM_U ||
 +    d.aluOp === WumingAluOp.REM_S
-+  div.io.start := state === sExec && queueHit && divIsSlow &&
++  div.io.start := state === sExec && divIsSlow &&
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  div.io.opWidth := d.opWidth
 +  div.io.signed := divSignedOp
@@ -1012,7 +887,7 @@ index 0000000..9eb27ec
 +  val fpa = Module(new WumingFpAdd)
 +  val addOp = d.isFpArith &&
 +    (d.fpKind === WumingFPArithOp.ADD || d.fpKind === WumingFPArithOp.SUB)
-+  fpa.io.start := state === sExec && queueHit && addOp &&
++  fpa.io.start := state === sExec && addOp &&
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  fpa.io.isFo := d.fpFo
 +  fpa.io.subOp := d.fpKind === WumingFPArithOp.SUB
@@ -1026,7 +901,7 @@ index 0000000..9eb27ec
 +
 +  val fpm = Module(new WumingFpMul)
 +  val mulOp = d.isFpArith && d.fpKind === WumingFPArithOp.MUL
-+  fpm.io.start := state === sExec && queueHit && mulOp &&
++  fpm.io.start := state === sExec && mulOp &&
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  fpm.io.isFo := d.fpFo
 +  fpm.io.mode := WumingRoundMode.fromFcsr(fcsr.io.mode)
@@ -1050,7 +925,7 @@ index 0000000..9eb27ec
 +    d.aluOp === WumingAluOp.MUL_S
 +  val imulOp = imulWide || d.aluOp === WumingAluOp.MUL_U ||
 +    d.aluOp === WumingAluOp.MUL_S
-+  imul.io.start := state === sExec && queueHit && imulOp &&
++  imul.io.start := state === sExec && imulOp &&
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +  imul.io.wide := imulWide
 +  imul.io.signed := imulSigned
@@ -1408,86 +1283,42 @@ index 0000000..9eb27ec
 +  }
 +  val memLdElem = extractElem(memData, memElemOff)
 +
-+  // The data port: one outstanding request, held on the A channel until the
-+  // handshake, then waited on in `MWAIT`.
 +  // The beat that goes on the bus: a translated access (memory window on a
 +  // Vast machine) uses its physical beat, a core-internal access its own
 +  // address (`addr[47:42] ≠ 0` is never translated, `contract-tlb` TLB-40).
 +  private val memBusBeat: UInt =
 +    if (params.useVM) Mux(memWindow(memBeat), vx.get.memPaBeat, memBeat) else memBeat
-+
-+  val (_, memGetBits) = dataEdge.Get(DATA_SRC, memBusBeat(addrBits - 1, 0), lgSize)
-+  val (_, memPutBits) = dataEdge.Put(DATA_SRC, memBusBeat(addrBits - 1, 0), lgSize,
-+    laneOrder(memData), memMask)
 +  // A translated beat is served by the cache; a core-internal beat goes to the
-+  // bus directly (see the `dcache` comment above).  The core parks in `MWAIT`
-+  // while either is in flight, so no two drivers can overlap.
++  // bus directly.  The cache group index comes from the virtual page offset and
++  // the tag from the physical beat.
 +  private val memCacheRoute: Bool =
 +    if (dcOn) memWindow(memBeat) else false.B
-+  private val directAccess = state === sMreq && !memCacheRoute
-+  private val directWait = state === sMwait && !memCacheRoute
-+  private val directValid = state === sMreq && (!memStore || memPacked)
-+  private val dataReqReady: Bool =
-+    if (dcOn) Mux(memCacheRoute, dcache.get.io.core.req.ready, io.dmem.a.ready)
-+    else io.dmem.a.ready
-+  if (dcOn) {
-+    val dc = dcache.get
-+    // Both address halves are known once the translation answered: the tag
-+    // and the bus beat are physical, the group index comes from the virtual
-+    // page offset.
-+    dc.io.core.req.valid := directValid && memCacheRoute
-+    dc.io.core.req.bits.addr := memBusBeat
-+    dc.io.core.req.bits.vaddr := memBeat
-+    dc.io.core.req.bits.write := memStore
-+    dc.io.core.req.bits.wdata := memData
-+    dc.io.core.req.bits.wmask := memMask
-+    // The cache's TileLink master (fills, dirty write-backs) owns the port;
-+    // a core-internal request drives it directly.  The cache is idle whenever
-+    // the core is not waiting on it (requests are serialised).
-+    io.dmem.a.valid := Mux(directAccess, directValid, dc.io.tl.a.valid)
-+    io.dmem.a.bits := Mux(directAccess, Mux(memStore, memPutBits, memGetBits),
-+      dc.io.tl.a.bits)
-+    dc.io.tl.a.ready := io.dmem.a.ready
-+    io.dmem.d.ready := Mux(directAccess || directWait,
-+      state === sMwait, dc.io.tl.d.ready)
-+    dc.io.tl.d.valid := io.dmem.d.valid
-+    dc.io.tl.d.bits := io.dmem.d.bits
-+    // The maintenance port belongs to the `cfx5` sequencer above; nothing
-+    // else may use it.
-+    dc.io.maint.cmd.valid := cm.get.cmdValid && !cm.get.toI
-+    dc.io.maint.cmd.bits := cm.get.cmdBits
-+  } else if (!params.useVM) {
-+    // No cache on this machine: the data port belongs to the memory unit.
-+    io.dmem.a.valid := directValid
-+    io.dmem.a.bits := Mux(memStore, memPutBits, memGetBits)
-+    io.dmem.d.ready := state === sMwait
-+  }
-+  // One response view for both routes: a translated beat is answered by the
-+  // cache (address-ordered data), a core-internal beat by the bus (byte
-+  // reversal).  `memCacheRoute` is latched on the beat address and stable
-+  // through `sMwait`, so the view selects the route of the outstanding access.
-+  private val dataRespFire: Bool =
-+    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.valid, io.dmem.d.fire)
-+    else io.dmem.d.fire
-+  private val dataRespError: Bool =
-+    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.bits.error,
-+      io.dmem.d.bits.denied || io.dmem.d.bits.corrupt)
-+    else io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
-+  private val dataRespBeat: UInt =
-+    if (dcOn)            Mux(memCacheRoute, dcache.get.io.core.resp.bits.data,
-+      addressOrder(io.dmem.d.bits.data))
-+    else addressOrder(io.dmem.d.bits.data)
++  // Caller-side range/capability precheck of this beat.  `MemUnit` also receives
++  // it as `addrOk`, so an illegal beat returns `resp.error` instead of a bus
++  // request (the core's exec-time checks normally make this unreachable).
++  private val memBeatGetOk: Bool =
++    if (params.useVM) Mux(memWindow(memBeat), paDataGetLegal(memBusBeat),
++      dataGetLegal(memBusBeat)) else dataGetLegal(memBusBeat)
++  private val memBeatPutOk: Bool =
++    if (params.useVM) Mux(memWindow(memBeat), paDataPutLegal(memBusBeat),
++      dataPutLegal(memBusBeat)) else dataPutLegal(memBusBeat)
++  private val memBeatOk = Mux(memStore, memBeatPutOk, memBeatGetOk)
++
++  memUnit.io.req.valid := state === sMreq && (!memStore || memPacked)
++  memUnit.io.req.bits.addr := memBusBeat
++  memUnit.io.req.bits.vaddr := memBeat
++  memUnit.io.req.bits.write := memStore
++  memUnit.io.req.bits.wdata := memData
++  memUnit.io.req.bits.wmask := memMask
++  memUnit.io.req.bits.cached := memCacheRoute
++  memUnit.io.req.bits.addrOk := memBeatOk
++  private val dataReqReady: Bool = memUnit.io.req.ready
++  private val dataRespFire: Bool = memUnit.io.resp.valid
++  private val dataRespError: Bool = memUnit.io.resp.bits.error
++  private val dataRespBeat: UInt = memUnit.io.resp.bits.data
 +  for (m <- ptw if dcOn) {
-+    dcache.get.io.ptw.req.valid := m.io.mem.req.valid
-+    dcache.get.io.ptw.req.bits.addr := m.io.mem.req.bits.addr
-+    dcache.get.io.ptw.req.bits.vaddr := m.io.mem.req.bits.vaddr
-+    dcache.get.io.ptw.req.bits.write := m.io.mem.req.bits.write
-+    dcache.get.io.ptw.req.bits.wdata := m.io.mem.req.bits.wdata
-+    dcache.get.io.ptw.req.bits.wmask := m.io.mem.req.bits.wmask
-+    m.io.mem.req.ready := dcache.get.io.ptw.req.ready
-+    m.io.mem.resp.valid := dcache.get.io.ptw.resp.valid
-+    m.io.mem.resp.bits.data := dcache.get.io.ptw.resp.bits.data
-+    m.io.mem.resp.bits.error := dcache.get.io.ptw.resp.bits.error
++    memUnit.io.ptw.get.req <> m.io.mem.req
++    m.io.mem.resp <> memUnit.io.ptw.get.resp
 +  }
 +
 +  // The element source for a store beat is read combinationally on the r2
@@ -1566,7 +1397,7 @@ index 0000000..9eb27ec
 +  fpSlow.io.b := srcB
 +  // `execFault` is defined with the write-back block below; the same decode
 +  // test is spelled out here (a forward reference would read as null).
-+  fpSlow.io.start := state === sExec && queueHit && d.isFpSlow &&
++  fpSlow.io.start := state === sExec && d.isFpSlow &&
 +    !(d.ill || d.undi) && !cfxFault
 +
 +  // ---- roundToIntegral / scaleB -----------------------
@@ -1644,8 +1475,17 @@ index 0000000..9eb27ec
 +  // condition (A) and the "then"/comparand (B); `sCs` reads the third source
 +  // (C) and commits.
 +  val csClass1 = d.csCond <= 2.U
-+  val csW0 = state === sCs && (csClass1 || csTrueLat)
-+  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, csCLat), csCLat)
++  // `cs.eq`/`cs.ne` read both conditions in `sDec`; the assigned value is the
++  // third source (rdHD).  When that source is the same register as one of the
++  // conditions, the already-read value supplies it and no second read/cycle is
++  // needed.
++  private val csSameA = d.srcCIdx === d.srcAIdx && d.srcCBank === d.srcABank
++  private val csSameB = d.srcCIdx === d.srcBIdx && d.srcCBank === d.srcBBank
++  private val csExecW0 = state === sExec && d.isCs && !csClass1 && csCondTrue &&
++    (csSameA || csSameB)
++  val csW0 = (state === sCs && (csClass1 || csTrueLat)) || csExecW0
++  val csSecondData = Mux(csClass1, Mux(csTrueLat, csThenLat, csCLat),
++    Mux(state === sExec, Mux(csSameA, srcA, srcB), csCLat))
 +
 +  // Block copy (spec/SimRISC-02「寄存器组之间块赋值」) writes one register per cycle in `sCopy`;
 +  // `sc` writes its flag / reservation result after the memory phases.
@@ -1917,13 +1757,7 @@ index 0000000..9eb27ec
 +  val wbNextIp = RegInit(0.U(64.W))
 +
 +
-+  // ---- fetch port (demand + prefetch) ------------------------------------
-+  // Demand beat address, latched at the A-channel handshake, and the
-+  // "wait for a beat that is already in flight" mode of `sFwait` (see
-+  // `finish`); both are read by the prefetch logic below.
-+  val demandBeat = RegInit(0.U(beatBits.W))
-+  val waitBeat = RegInit(false.B)
-+
++  // ---- fetch port (direct demand fetch) ----------------------------------
 +  val fetchAddr = Cat(0.U((64 - addrBits).W), ip(addrBits - 1, 3), 0.U(3.W))
 +  // On a translating machine the demand fetch of a memory-window address goes
 +  // to the physical beat the walker produced (`vx.fetchPa`); a core-internal
@@ -1944,60 +1778,20 @@ index 0000000..9eb27ec
 +  val fetchLegal = fetchBacked &&
 +    fetchEdge.manager.supportsGetSafe(fetchBusAddr(addrBits - 1, 0), lgSize)
 +
-+  // Four prefetch slots keep the queue walking forward.  Every live
-+  // prefetch is for a beat after the newest queued one, and replies are matched
-+  // back to their slot by source ID, so no assumption is made about the order in
-+  // which the manager answers.  A demand fetch marks the outstanding prefetches
-+  // stale: their replies are dropped instead of being queued into a stream that
-+  // no longer exists (speculative fetches never fault, rule 7), which is
-+  // why the D channel is always ready.
-+  //
-+  // Data priority: while the data port has a request outstanding the
-+  // core starts no new prefetch, so a long load/store burst is not crowded out
-+  // of the SRAM.
-+  val pfValid = RegInit(VecInit(Seq.fill(pfSlots)(false.B)))
-+  val pfStale = RegInit(VecInit(Seq.fill(pfSlots)(false.B)))
-+  val pfBeatV = RegInit(VecInit(Seq.fill(pfSlots)(0.U(beatBits.W))))
-+  val pfLiveV = VecInit((0 until pfSlots).map(i => pfValid(i) && !pfStale(i)))
-+  val pfLive = PopCount(pfLiveV)
-+  val pfBusy = PopCount(pfValid)
-+  // `nextBeat + pfLive` (pfLive <= 4) with the same split:
-+  // the low half adds, the high half takes the carry, so no 45-bit adder is in
-+  // the prefetch address cone.
-+  private val pfBeatLowSum = nextBeatLow +& pfLive
-+  val pfBeat = Cat(Mux(pfBeatLowSum(nbLowBits), nextBeatHigh + 1.U, nextBeatHigh),
-+    pfBeatLowSum(nbLowBits - 1, 0)) // beat index of the next prefetch
-+
-+  // The launch register: a prefetch is prepared in one cycle and then held on
-+  // the A channel until the handshake, so `a.valid` is never retracted and the
-+  // `bits` are stable while it is high.  The slot is reserved at that point,
-+  // which is exact because the request is guaranteed to be sent.
-+  val pfReqValid = RegInit(false.B)
-+  val pfReqBeat = RegInit(0.U(beatBits.W))
-+  val pfReqSlot = RegInit(0.U(log2Ceil(pfSlots).W))
-+  val pfReqAddr = Cat(0.U((64 - addrBits).W), pfReqBeat, 0.U(3.W))
-+  val pfReqBits = VecInit((0 until pfSlots).map(i =>
-+    fetchEdge.Get((i + 1).U(srcBits.W), pfReqAddr(addrBits - 1, 0), lgSize)._2))
-+
 +  val imemFire = io.imem.d.valid && io.imem.d.ready
 +  val imemD = io.imem.d.bits
-+  val imemFirePrefetch = imemFire && imemD.source =/= FETCH_SRC
 +
 +  // The async take in `sFreq` redirects `ip`; the demand-fetch A channel must
-+  // not go out for the *old* address in that cycle (the redirect's own fetch
-+  // would then reuse source 0 while the old beat is in flight — TileLink
-+  // "A channel re-used a source ID").
++  // not go out for the *old* address in that cycle (TileLink "A channel re-used
++  // a source ID").
 +  private val intrFreqTake = state === sFreq && gewu.io.intr.valid
 +  val atDemand = (if (params.useVM) state === sFreq && (!vastFetchNow || vx.get.fetchDone) else state === sFreq) && !intrFreqTake  // address must be final
 +
 +  // ---- instruction cache -------------------------------------------------
 +  // The same `GewuCache` with `readOnly = true` (8 ways x 32 groups x 64 B =
 +  // 16 KiB, VPO index / PA tag): one 8-beat line fill on a miss, no dirty
-+  // bit, no write-back and no Put on the bus — the fetch path never writes,
-+  // the same choice as the I-TLB having no D bit.  The cache owns the fetch
-+  // TileLink master; the core's demand beat becomes a cache request.
-+  // Prefetch stays switched off on a translating machine (a speculative walk
-+  // could fault), so one request is outstanding at a time.
++  // bit, no write-back and no Put on the bus.  The cache owns the fetch
++  // TileLink master; the core's single demand beat becomes a cache request.
 +  private val icache = if (params.useVM) Some(Module(new GewuCache(
 +    GewuCacheGeometry(writeBack = false, withDirty = false, readOnly = true,
 +      label = "icache"),
@@ -2005,18 +1799,16 @@ index 0000000..9eb27ec
 +  /** A translated demand fetch: the instruction cache answers it. */
 +  private val fetchCacheRoute: Bool = if (params.useVM) vastFetchNow else false.B
 +  /** The core itself drives the fetch port only for a core-internal beat. */
-+  private val directFetch: Bool =
-+    ((atDemand && fetchLegal) || pfReqValid) && !fetchCacheRoute
++  private val directFetch: Bool = atDemand && fetchLegal && !fetchCacheRoute
 +  /** Route of this cycle's fetch handshake, latched for the response. */
 +  private val fetchRouteReg = if (params.useVM) Some(RegInit(false.B)) else None
 +
 +  for (ic <- icache) {
-+    ic.io.core.req.valid := ((atDemand && fetchLegal) || pfReqValid) && fetchCacheRoute
-+    ic.io.core.req.bits.addr := Mux(atDemand, fetchBusAddr, pfReqAddr)
++    ic.io.core.req.valid := atDemand && fetchLegal && fetchCacheRoute
++    ic.io.core.req.bits.addr := fetchBusAddr
 +    // The group index comes from the virtual fetch address; the tag is the
-+    // demand's physical beat (`fetchBusAddr`).  Prefetch is off on a
-+    // translating machine, so its address has no separate VA.
-+    ic.io.core.req.bits.vaddr := Mux(atDemand, fetchAddr, pfReqAddr)
++    // demand's physical beat (`fetchBusAddr`).
++    ic.io.core.req.bits.vaddr := fetchAddr
 +    ic.io.core.req.bits.write := false.B
 +    ic.io.core.req.bits.wdata := 0.U
 +    ic.io.core.req.bits.wmask := 0.U
@@ -2027,6 +1819,12 @@ index 0000000..9eb27ec
 +    ic.io.maint.cmd.valid := cm.get.cmdValid && cm.get.toI
 +    ic.io.maint.cmd.bits := cm.get.cmdBits
 +  }
++  for (mt <- memUnit.io.maint) {
++    // The D-side maintenance port belongs to the `cfx5` sequencer; nothing
++    // else may use it.
++    mt.cmd.valid := cm.get.cmdValid && !cm.get.toI
++    mt.cmd.bits := cm.get.cmdBits
++  }
 +
 +  // One driver for the fetch port: the cache whenever the core has no
 +  // *core-internal* beat to send, the core itself otherwise (never both in one
@@ -2034,15 +1832,14 @@ index 0000000..9eb27ec
 +  if (params.useVM) {
 +    val ic = icache.get
 +    io.imem.a.valid := Mux(directFetch, true.B, ic.io.tl.a.valid)
-+    io.imem.a.bits := Mux(directFetch,
-+      Mux(atDemand, fetchBits, pfReqBits(pfReqSlot)), ic.io.tl.a.bits)
++    io.imem.a.bits := Mux(directFetch, fetchBits, ic.io.tl.a.bits)
 +    ic.io.tl.a.ready := io.imem.a.ready
 +    io.imem.d.ready := Mux(directFetch || !fetchRouteReg.get, true.B, ic.io.tl.d.ready)
 +    ic.io.tl.d.valid := io.imem.d.valid
 +    ic.io.tl.d.bits := io.imem.d.bits
 +  } else {
-+    io.imem.a.valid := (atDemand && fetchLegal) || pfReqValid
-+    io.imem.a.bits := Mux(atDemand, fetchBits, pfReqBits(pfReqSlot))
++    io.imem.a.valid := atDemand && fetchLegal
++    io.imem.a.bits := fetchBits
 +    io.imem.d.ready := true.B
 +  }
 +
@@ -2068,69 +1865,6 @@ index 0000000..9eb27ec
 +      imemD.denied || imemD.corrupt)
 +    else imemD.denied || imemD.corrupt
 +
-+  val dataBusy = state === sMreq || state === sMwait
-+  // The stream is live when the queue holds a beat or when the core is waiting
-+  // for one that is already in flight (`waitBeat`).  In the latter case the
-+  // queue is empty but `nextBeatReg` still marks the next beat of the live
-+  // stream, so the four slots can be filled ahead instead of stop-and-wait.
-+  val pfStreamLive = qCount =/= 0.U || waitBeat
-+  val pfRoom = (qCount +& pfLive) < fetchDepth.U && pfBusy < pfSlots.U
-+  // A prefetch is only issued when the address is backed by some
-+  // manager.  An unroutable request would never be answered.
-+  // Judge the *next* beat (`pfBeat`), not the address latched by the
-+  // previous launch.  `pfReqBeat` is a register and still holds its reset value
-+  // when this is first evaluated, so checking `pfReqAddr` tested address 0 (an
-+  // unbacked address) and `pfWanted` never became true.
-+  private val pfNextAddr = Cat(0.U((64 - addrBits).W), pfBeat, 0.U(3.W))
-+  private val pfAddrLegal = specBacked(pfNextAddr) &&
-+    fetchEdge.manager.supportsGetSafe(pfNextAddr(addrBits - 1, 0), lgSize)
-+  // A speculative prefetch would have to be translated as well, and a
-+  // speculative walk must not fault.  This milestone is functional (the walk is
-+  // exercised per beat), so a translating machine runs demand-fetch only; the
-+  // cycle model for Vast comes with the TLB/caches.
-+  val pfWanted = pfStreamLive && pfRoom && !atDemand && !intrFreqTake &&
-+    !dataBusy && !fifoFlush &&
-+    !pfReqValid && pfAddrLegal && !params.useVM.B
-+  when(pfWanted) {
-+    val freeSlot = PriorityEncoder(pfValid.map(!_))
-+    pfReqValid := true.B
-+    pfReqBeat := pfBeat
-+    pfReqSlot := freeSlot
-+    pfValid(freeSlot) := true.B
-+    pfBeatV(freeSlot) := pfBeat
-+    pfStale(freeSlot) := false.B
-+  }
-+  when(fetchFire && !atDemand) { pfReqValid := false.B }
-+
-+  // Replies are matched by source ID (slot i owns source i + 1), so the slots do
-+  // not depend on the order in which the manager answers.
-+  val pfRespSlot = imemD.source - 1.U
-+  val pfRespOk = imemFirePrefetch && pfRespSlot < pfSlots.U && pfValid(pfRespSlot)
-+  val pfOldBeat = pfBeatV(pfRespSlot)
-+  val pfOldStale = pfStale(pfRespSlot)
-+
-+  when(pfRespOk) { pfValid(pfRespSlot) := false.B }
-+  // A flush does *not* release the slots: those requests are already on the bus
-+  // and their source IDs stay in use until the replies arrive (reusing a source
-+  // ID while a reply is outstanding is a TileLink protocol violation).  They
-+  // are marked stale instead, so their replies are dropped rather than queued
-+  // for a stream that no longer exists.
-+  when(fifoFlush) {
-+    for (i <- 0 until pfSlots) { when(pfValid(i)) { pfStale(i) := true.B } }
-+  }
-+
-+  // A prefetch may only enter the queue when it is exactly the beat we expect
-+  // next (so a stale or out-of-order reply is dropped, and the demand fetch path
-+  // re-fetches it) and when the demand path is not re-filling the queue.
-+  val pfPushOk = pfRespOk && !pfOldStale && !fifoFlush && !qFull && !imemD.denied &&
-+    state =/= sFreq && (state =/= sFwait || waitBeat)
-+  when(pfPushOk && pfOldBeat(nbLowBits - 1, 0) === nextBeatLow &&
-+       pfOldBeat(beatBits - 1, nbLowBits) === nextBeatHigh) {
-+    fifoPush := true.B
-+    pushBeat := pfOldBeat
-+    pushData := addressOrder(imemD.data)
-+  }
-+
 +  // SRAM round-trip latency of the demand fetch, in cycles.
 +  val demandSentCycle = RegInit(0.U(64.W))
 +  val fetchLatency = RegInit(0.U(64.W))
@@ -2145,58 +1879,25 @@ index 0000000..9eb27ec
 +  io.semi.req.pc := semiPc
 +  io.semi.req.cycle := traceCycle
 +
-+  // ---- completion exit (: ip <- nextIp, then IALIGN, then hit) -------
-+  /** Continue at `nextIp` (4-byte aligned): queue hit / wait / re-fetch. */
++  // ---- completion exit (: ip <- nextIp, then IALIGN, then re-fetch) -------
 +  /**
-+    * Redirect to an address the current fetch stream says nothing about
-+    * (asynchronous entry): flush the beat queue and re-fetch from `sFreq`.
-+    * Unlike `continueAt`, this never trusts `qCount`/prefetch slots to contain
-+    * the target — an async vector is outside the current stream and a
-+    * "wait for a beat in flight" there would wait for a beat nobody requested
-+    * (the sync paths keep using `continueAt`).
++    * Redirect to an address the current instruction stream says nothing about
++    * (asynchronous entry): restart the demand fetch from `sFreq`.
 +    */
 +  def jumpFlush(nextIp: UInt): Unit = {
 +    ipNext := nextIp
-+    fifoFlush := true.B
-+    waitBeat := false.B
 +    if (params.useVM) { vx.get.fetchDone := false.B }
 +    state := sFreq
 +  }
 +
-+  // A continuation target is at most `fetchDepth + pfSlots`
-+  // beats ahead, so only the low `offLowBits` bits of the beat index need a
-+  // subtract; the high part is a (cheaper) equality test.  `offLowBits` is set
-+  // to 11 (1024 beats = 8 KiB of code), so a target inside the queue/prefetch
-+  // window never crosses the block boundary except in the last 12 beats of the
-+  // block; that case is treated as "far" and falls back to a demand fetch —
-+  // semantically exact, only the rarer round trip.  The low difference carries
-+  // one extra sign bit, so a backward target reads as >= 2^11 and never matches
-+  // the (<= 12) window limits.
-+  private val offWindow = fetchDepth + pfSlots
-+  require(offWindow < (1 << offLowBits),
-+    "WumingCore: the fetch window must fit the narrow continuation offset")
-+
-+  def continueAt(nextIp: UInt, headBeatValue: UInt = headBeat): Unit = {
-+    val nextBeat = nextIp(addrBits - 1, 3)
-+    val off = Cat(0.U(1.W), nextBeat(offLowBits - 1, 0)) -
-+      Cat(0.U(1.W), headBeatValue(offLowBits - 1, 0))
-+    val sameBlock = nextBeat(beatBits - 1, offLowBits) ===
-+      headBeatValue(beatBits - 1, offLowBits)
-+    when(sameBlock && qCount =/= 0.U && off < qCount) {
-+      fifoPop := off(cntBits - 1, 0) // sequential prefetch keeps the rest valid
-+      state := sDec
-+    }.elsewhen(sameBlock && off < (qCount +& pfLive)) {
-+      // The beat is still in the prefetch pipeline: wait for it instead of
-+      // throwing the queue away and paying for a demand round trip.  Beats
-+      // older than the one we need are dropped, so the arriving prefetches stay
-+      // contiguous with the queue head.
-+      fifoPop := qCount
-+      waitBeat := true.B
-+      state := sFwait
-+    }.otherwise {
-+      fifoFlush := true.B
-+      state := sFreq
-+    }
++  /**
++    * Continue at `nextIp` (4-byte aligned).  Direct fetch keeps no stream, so
++    * every continuation — sequential or taken — pays one new demand fetch.
++    */
++  def continueAt(nextIp: UInt): Unit = {
++    ipNext := nextIp
++    if (params.useVM) { vx.get.fetchDone := false.B }
++    state := sFreq
 +  }
 +
 +  /**
@@ -2228,7 +1929,6 @@ index 0000000..9eb27ec
 +  def enterHmon(causeIpValue: UInt, causeOneHot: UInt, info: UInt,
 +                toCurrent: Boolean = false,
 +                targetExplicit: Boolean = false,
-+                headBeatValue: UInt = headBeat,
 +                vectorOverride: Option[UInt] = None): Unit = {
 +    val causeId = causeOneHot.pad(64)
 +    // The monitor and explicit-trap vectors are fixed-select
@@ -2250,10 +1950,7 @@ index 0000000..9eb27ec
 +    resvValid := false.B
 +    ipNext := entryVec
 +    if (params.useVM) { vx.get.fetchDone := false.B }
-+    // The commit-cycle exceptions (cfx/trap in `sExec`)
-+    // pass the latched head beat so the entry decision does not start at the
-+    // queue mux; `qHead` cannot move between `sDec` and this point.
-+    continueAt(entryVec, headBeatValue)
++    continueAt(entryVec)
 +  }
 +
 +  /**
@@ -2328,9 +2025,7 @@ index 0000000..9eb27ec
 +      // `excp_cause_ip`/`excp_cause_info` carry it (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +      enterHmon(nextIp, (1.U << IALIGN_BIT).pad(64), nextIp)
 +    }.otherwise {
-+      // The commit reads the latched head beat (see
-+      // `headBeatLat`) so the queue-head mux is not in the commit cone.
-+      continueAt(nextIp, headBeatLat)
++      continueAt(nextIp)
 +    }
 +  }
 +
@@ -2361,7 +2056,6 @@ index 0000000..9eb27ec
 +      }
 +    }
 +    is(sFreq) {
-+      waitBeat := false.B
 +      when(gewu.io.intr.valid) {
 +        // Instruction boundary: deliver the pending asynchronous sources as
 +        // one `cfx_hart` supv frame (`DADAO-12`「异步中断进入与退出」 (五), `ADR-0061` D1/D3).
@@ -2415,48 +2109,28 @@ index 0000000..9eb27ec
 +      }
 +    }
 +    is(sFwait) {
-+      when(waitBeat) {
-+        when(queueHit) {
-+          waitBeat := false.B
-+          state := sDec
-+        }.elsewhen(pfLive === 0.U && pfBusy === 0.U) {
-+          // Nothing left in flight and still not queued (a denied or dropped
-+          // prefetch): fall back to a demand fetch, which raises CFXMEM if the
-+          // address really is unreachable.
-+          waitBeat := false.B
-+          fifoFlush := true.B
-+          state := sFreq
-+        }
-+      }.elsewhen(fetchResp) {
++      when(fetchResp) {
 +        when(fetchRespError) {
 +          enterHmonMem(ip, ip)
 +        }.otherwise {
-+          fifoPush := true.B
-+          pushBeat := demandBeat
-+          pushData := fetchRespData
++          fetchedData := fetchRespData
 +          state := sDec
 +        }
 +      }
 +    }
 +    is(sDec) {
-+      // Fetch, decode and operand read, one stage before
-+      // execution.  The word comes out of the fetch queue (`qHead` + `ip`'s
-+      // offset), is decoded (`instLive`/`dLive`), the register-file read ports
-+      // are addressed from that decode and the results are registered for
-+      // `sExec`.  The decode-class ILLI/UNDI faults are decided here; the cfx
-+      // address/permission check moved to `sExec` and
-+      // `/step 3` of the table still runs there on the registered instruction.
++      // Decode and operand read, one stage before execution.  The word is the
++      // fetched beat's half selected by `ip(2)`, decoded (`instLive`/`dLive`);
++      // the register-file read ports are addressed from that decode and the
++      // results are registered for `sExec`.  The decode-class ILLI/UNDI faults
++      // are decided here; the cfx address/permission check runs in `sExec` on
++      // the registered instruction.
 +      when(asyncTakeDec) {
 +        // Instruction boundary: an asynchronous source is delivered before the
 +        // decoded instruction executes (nothing has been written yet).
 +        intrAck := true.B
 +        resvValid := false.B
 +        jumpFlush(gewu.io.intr.vector)
-+      }.elsewhen(!queueHit) {
-+        // Row 0 of the table: the current beat is not queued, so there is
-+        // nothing to decode; re-fetch it instead of executing garbage.
-+        fifoFlush := true.B
-+        state := sFreq
 +      }.elsewhen(execFaultLive) {
 +        // ILLI/UNDI: a decode fault is a synchronous exception into the
 +        // monitor with the instruction word as `cause_info` .
@@ -2468,8 +2142,6 @@ index 0000000..9eb27ec
 +        d := dLive
 +        srcA := srcALive
 +        srcB := readB
-+        // Freeze the queue-head beat for the commit cycle.
-+        headBeatLat := headBeat
 +        // Latch the escape decision/target (registered cfx
 +        // state) so the commit cycle does not start at `curCfx`.
 +        escLegalLat := dLive.isEscape && gewu.io.escapeLegal
@@ -2481,17 +2153,11 @@ index 0000000..9eb27ec
 +    is(sExec) {
 +      when(asyncTake) {
 +        // Asynchronous delivery at the instruction boundary (`DADAO-12`
-+        // (四)/(五)).  `continueAt` reaches `sDec` directly when the next
-+        // beat is already queued, so `sDec` samples there as well; this second
-+        // point catches a source that arrives between the two stages.
++        // (四)/(五)).  `sDec` samples as well; this second point catches a
++        // source that arrives between the two stages.
 +        intrAck := true.B
 +        resvValid := false.B
 +        jumpFlush(gewu.io.intr.vector)
-+      }.elsewhen(!queueHit) {
-+        // Defensive: `sDec` already checked the beat; if it is gone, re-fetch
-+        // instead of executing garbage (nothing has been written here).
-+        fifoFlush := true.B
-+        state := sFreq
 +      }.elsewhen(cfxFault) {
 +        // The cfx authority/validity check runs one cycle
 +        // after the former `sDec` point, on the registered instruction.  It
@@ -2505,13 +2171,11 @@ index 0000000..9eb27ec
 +          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
 +          // triggering instruction address, to the current run-mode monitor
 +          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
-+          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip,
-+            headBeatValue = headBeatLat)
++          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +        }.otherwise {
 +          // Unsupported cfx register access -> CFXREG to the current monitor
 +          // (DADAO-12「异常进入流程」(一)).
-+          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64),
-+            headBeatValue = headBeatLat)
++          enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
 +        }
 +      }.elsewhen(d.isTrap) {
 +        // Latch the handoff target's denial; `sTrap` must not
@@ -2597,10 +2261,15 @@ index 0000000..9eb27ec
 +        state := sDiv
 +      }.elsewhen(d.isCs) {
 +        // EXEC reads the condition and one source; `sCs` reads the third
-+        // source (rd has two operand ports) and commits.
++        // source (rd has two operand ports) and commits.  A class-2 source
++        // that aliases an already-read condition commits in `sExec`.
 +        csTrueLat := csCondTrue
 +        csThenLat := srcB
-+        state := sCs
++        when(!csClass1 && (csSameA || csSameB)) {
++          finish(ip + 4.U)
++        }.otherwise {
++          state := sCs
++        }
 +      }.elsewhen(d.isCall) {
 +        // Push the return address (ip + 4) and jump to the call target
 +        // (spec/SimRISC-06「函数调用」, spec/SimRISC-00「压栈流程（call 指令）」).
@@ -3170,13 +2839,13 @@ index 0000000..9eb27ec
 +            c.cmdBits.addr := c.start.pad(64)
 +            c.cmdBits.size := c.size
 +            val ready = if (dcOn) Mux(c.toI, icache.get.io.maint.cmd.ready,
-+              dcache.get.io.maint.cmd.ready) else icache.get.io.maint.cmd.ready
++              memUnit.io.maint.get.cmd.ready) else icache.get.io.maint.cmd.ready
 +            when(ready) { c.phase := 3.U }
 +          }.otherwise {
 +            val done = if (dcOn) Mux(c.toI, icache.get.io.maint.done,
-+              dcache.get.io.maint.done) else icache.get.io.maint.done
++              memUnit.io.maint.get.done) else icache.get.io.maint.done
 +            val err = if (dcOn) Mux(c.toI, icache.get.io.maint.error,
-+              dcache.get.io.maint.error) else icache.get.io.maint.error
++              memUnit.io.maint.get.error) else icache.get.io.maint.error
 +            when(done) {
 +              when(err) {
 +                // A maintenance write-back the bus refused.  `contract-cache`
@@ -3186,7 +2855,7 @@ index 0000000..9eb27ec
 +                // it explicitly instead of pretending the line was cleaned.
 +                enterPtwFault(ip,
 +                  if (dcOn) Mux(c.toI, icache.get.io.maint.errorAddr,
-+                    dcache.get.io.maint.errorAddr)
++                    memUnit.io.maint.get.errorAddr)
 +                  else icache.get.io.maint.errorAddr,
 +                  GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR))
 +              }.otherwise {
@@ -3343,60 +3012,6 @@ index 0000000..9eb27ec
 +    state := sHalt
 +  }
 +
-+  // ---- queue update (single writer for head/count/entries) ---------------
-+  when(fifoFlush) {
-+    qCount := 0.U
-+  }.otherwise {
-+    qCount := qCount - fifoPop + fifoPush.asUInt
-+  }
-+  qHead := qHead + fifoPop(ptrBits - 1, 0)
-+  when(fifoPush && !fifoFlush) {
-+    // PushBeat === nextBeat (assert below); increment low12, carry high
-+    nextBeatLow := nextBeatLow + 1.U
-+    nextBeatHigh := Mux(nextBeatLow === ((1 << nbLowBits) - 1).U,
-+      nextBeatHigh + 1.U, nextBeatHigh)
-+  }
-+  // Write the free slot every cycle while the queue
-+  // is not full, so the deep push/flush cone is not in any qBeat/qData clock
-+  // enable (only in `nextBeatReg`).  The free slot `qHead + qCount` is outside
-+  // the valid window, so a write on a non-push cycle is harmless; on a push it
-+  // is exactly the appended entry.  The `!qFull` guard matters: at full the
-+  // free slot wraps onto the head entry.  Same shape as the 026 `qDesc`
-+  // sidecar.  `pushWord` is the D-channel beat in the Tiny profile, which is
-+  // exactly what every Tiny push producer supplies (`fetchRespData` is the same
-+  // expression); the Vast profile keeps the push-data mux.
-+  private val qDataNow: UInt = if (params.useVM) pushData else pushWord
-+  when(!qFull) {
-+    val freeTail = (qHead + qCount)(ptrBits - 1, 0)
-+    qBeat(freeTail) := pushBeat
-+    qData(freeTail) := qDataNow
-+  }
-+  // The descriptor array is written *every* cycle at the free
-+  // slot `qHead + qCount`, not only on a push.  The free slot is outside the
-+  // valid window, so a spurious write is harmless (the entry only becomes
-+  // readable after a push has written both `qData` and `qDesc`), and dropping
-+  // the `fifoPush` gate keeps the (large) fetch-FSM cone out of the descriptor
-+  // register's D input -- that cone was the new 100 MHz worst path when the
-+  // write was gated.  The one exception is a full queue: `tail` then wraps onto
-+  // the head entry, so the write is suppressed while `qFull` (no push can be
-+  // accepted in that cycle anyway).
-+  when(!qFull) {
-+    val freeTail = (qHead + qCount)(ptrBits - 1, 0)
-+    qDesc(freeTail)(0) := WumingOpndDesc(decEven.io.dec)
-+    qDesc(freeTail)(1) := WumingOpndDesc(decOdd.io.dec)
-+  }
-+  // A demand fetch re-bases the stream on the current instruction's beat.
-+  when(state === sFreq && fetchFire) {
-+    val ipBeat = ip(addrBits - 1, 3)
-+    nextBeatLow := ipBeat(nbLowBits - 1, 0)
-+    nextBeatHigh := ipBeat(beatBits - 1, nbLowBits)
-+  }
-+  // The split push increment assumes the pushed beat is the
-+  // stream's next beat.  Simulation catches any corner that breaks it (a
-+  // silent misalignment would only surface every 4096 beats).
-+  assert(!fifoPush || pushBeat === nextBeat,
-+    "WumingCore: a queue push must carry the current nextBeat")
-+
 +  // ---- legality assertions ------------------------------------------------
 +  // Only a backed beat ever reaches the data A channel: the EXEC precheck
 +  // covers the whole transfer, so this is the belt-and-braces form.
@@ -3417,9 +3032,8 @@ index 0000000..9eb27ec
 +  // "This cycle commits a cfx register write": `gewu` applies it only when the
 +  // addressed register is writable, so a rejected write stays a precise CFXREG.
 +  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding (`CACHE-14`);
-+  // both the check (in `sExec`) and the commit pass the
-+  // registered operand, so the check sees the same value as before (the
-+  // instruction's own operand) and the fetch-queue head is off the cone.
++  // both the check (in `sExec`) and the commit pass the registered operand, so
++  // the check sees the same value as the instruction's own operand.
 +  gewu.io.wdata := srcA
 +  gewu.io.wEn := state === sExec && d.isCfx2 && d.cfxWrite && !cfxFault &&
 +    !gewu.io.permDenied && !asyncTake
@@ -3544,16 +3158,13 @@ index 0000000..9eb27ec
 +  when(state === sIdle && io.bootEnable) {
 +    printf(p"WumingCore: boot hartid=${io.hartid} reset_vector=0x${Hexadecimal(io.resetVector)} cycle=${traceCycle}\n")
 +  }
-+  when(pfReqValid && fetchFire) {
-+    printf(p"WumingCore: prefetch 0x${Hexadecimal(pfReqAddr)} count=${qCount} live=${pfLive} busy=${pfBusy} lat=${fetchLatency} cycle=${traceCycle}\n")
-+  }
 +  when(state === sFreq && fetchFire) {
 +    printf(p"WumingCore: fetch 0x${Hexadecimal(fetchAddr)} cycle=${traceCycle}\n")
 +  }
 +  when(fetchResp) {
 +    printf(p"WumingCore: fetchresp 0x${Hexadecimal(Cat(demandBeat, 0.U(3.W)))} latency=${traceCycle - demandSentCycle} cycle=${traceCycle}\n")
 +  }
-+  when(state === sExec && queueHit) {
++  when(state === sExec) {
 +    printf(p"WumingCore: exec ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isSemi) {

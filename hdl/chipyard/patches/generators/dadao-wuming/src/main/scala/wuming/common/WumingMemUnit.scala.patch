@@ -1,0 +1,190 @@
+diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
+new file mode 100644
+index 0000000..c89df24
+--- /dev/null
++++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
+@@ -0,0 +1,184 @@
++// See LICENSE for license details.
++//
++// The wuming memory MCP boundary: one request at a time, stall until the
++// response.  Tiny reaches the machine SRAM through the data TileLink port;
++// Vast reaches `GewuCache` for translated beats and the same bus for
++// core-internal beats.  The core never drives the data TileLink port or the
++// D-cache directly.
++package wuming.common
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
++import gewu.{GewuCache, GewuCacheGeometry, GewuCacheMaintCmd,
++  GewuCacheRequest, GewuCacheResponse, GewuCauseId}
++
++case class WumingMemUnitParams(withDcache: Boolean)
++
++/** One memory beat.  `addr` is the bus address (physical for a translated
++  * beat, core address otherwise); `vaddr` only feeds the D-cache set index and
++  * equals `addr` for a core-internal access. `wdata` is address-ordered and
++  * `wmask` has bit i for the byte at address offset i.  `addrOk` is the
++  * caller's range/permission result; a false request answers `resp.error`
++  * without touching the bus. */
++class WumingMemRequest extends Bundle {
++  val addr = UInt(64.W)
++  val vaddr = UInt(64.W)
++  val write = Bool()
++  val wdata = UInt(64.W)
++  val wmask = UInt(8.W)
++  val cached = Bool()
++  val addrOk = Bool()
++}
++
++class WumingMemResponse extends Bundle {
++  val data = UInt(64.W)
++  val error = Bool()
++}
++
++/** Address-class fault reported before any bus request (the core normally
++  * catches it first; the port makes the boundary self-contained). */
++class WumingMemFault extends Bundle {
++  val cause = UInt(64.W)
++  val info = UInt(64.W)
++}
++
++class WumingMemUnit(
++  dataEdge: TLEdgeOut,
++  srcBits: Int,
++  params: WumingMemUnitParams
++) extends Module {
++  val addrBits = dataEdge.bundle.addressBits
++  val lgSize = log2Ceil(8).U
++
++  val io = IO(new Bundle {
++    val req = Flipped(Decoupled(new WumingMemRequest))
++    val resp = Valid(new WumingMemResponse)
++    val exc = Valid(new WumingMemFault)
++    val dmem = new TLBundle(dataEdge.bundle)
++    val ptw = if (params.withDcache) Some(new Bundle {
++      val req = Flipped(Decoupled(new GewuCacheRequest))
++      val resp = Valid(new GewuCacheResponse)
++    }) else None
++    val maint = if (params.withDcache) Some(new Bundle {
++      val cmd = Flipped(Decoupled(new GewuCacheMaintCmd))
++      val done = Output(Bool())
++      val error = Output(Bool())
++      val errorAddr = Output(UInt(64.W))
++    }) else None
++  })
++
++  private val dcache = if (params.withDcache) Some(Module(new GewuCache(
++    GewuCacheGeometry(writeBack = true, withDirty = true, label = "dcache"),
++    dataEdge, srcBits))) else None
++
++  // State: idle / direct A / direct D / cache request / cache response / error.
++  private val sIdle = 0.U(3.W)
++  private val sWaitA = 1.U(3.W)
++  private val sWaitD = 2.U(3.W)
++  private val sCacheReq = 3.U(3.W)
++  private val sCacheWait = 4.U(3.W)
++  private val sErr = 5.U(3.W)
++  private val state = RegInit(sIdle)
++
++  private val reqAddr = RegInit(0.U(64.W))
++  private val reqVAddr = RegInit(0.U(64.W))
++  private val reqWrite = RegInit(false.B)
++  private val reqWdata = RegInit(0.U(64.W))
++  private val reqWmask = RegInit(0.U(8.W))
++  private val reqCached = RegInit(false.B)
++
++  private val directBusy = state === sWaitA || state === sWaitD
++
++  // ---- request acceptance ------------------------------------------------
++  io.req.ready := state === sIdle
++  when(state === sIdle && io.req.valid) {
++    reqAddr := io.req.bits.addr
++    reqVAddr := io.req.bits.vaddr
++    reqWrite := io.req.bits.write
++    reqWdata := io.req.bits.wdata
++    reqWmask := io.req.bits.wmask
++    reqCached := io.req.bits.cached
++    state := Mux(!io.req.bits.addrOk, sErr,
++      Mux(io.req.bits.cached, sCacheReq, sWaitA))
++  }
++
++  // ---- direct TileLink beat ----------------------------------------------
++  private def laneOrder(value: UInt): UInt =
++    Cat((0 until 8).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
++  private def addressOrder(value: UInt): UInt =
++    Cat((0 until 8).map(i => value(8 * i + 7, 8 * i)))
++
++  private val (_, getBits) =
++    dataEdge.Get(0.U(srcBits.W), reqAddr(addrBits - 1, 0), lgSize)
++  private val (_, putBits) =
++    dataEdge.Put(0.U(srcBits.W), reqAddr(addrBits - 1, 0), lgSize,
++      laneOrder(reqWdata), reqWmask)
++
++  private val directAValid = state === sWaitA
++  private val directAData = Mux(reqWrite, putBits, getBits)
++  private val directDBits = io.dmem.d.bits
++  private val directResp = state === sWaitD && io.dmem.d.fire
++  private val directData = addressOrder(directDBits.data)
++  private val directError = directDBits.denied || directDBits.corrupt
++
++  // ---- cache request / response -----------------------------------------
++  private val cache = dcache
++  private val cacheReqFire = cache.map(_.io.core.req.fire).getOrElse(false.B)
++  private val cacheResp = cache.map(_.io.core.resp.valid).getOrElse(false.B)
++  for (dc <- cache) {
++    dc.io.core.req.valid := state === sCacheReq
++    dc.io.core.req.bits.addr := reqAddr
++    dc.io.core.req.bits.vaddr := reqVAddr
++    dc.io.core.req.bits.write := reqWrite
++    dc.io.core.req.bits.wdata := reqWdata
++    dc.io.core.req.bits.wmask := reqWmask
++    // The page-table and maintenance ports belong to the core's PTW and
++    // `cfx5` sequencer; they are exposed unchanged.
++    dc.io.ptw.req.valid := io.ptw.get.req.valid
++    dc.io.ptw.req.bits := io.ptw.get.req.bits
++    io.ptw.get.req.ready := dc.io.ptw.req.ready
++    io.ptw.get.resp := dc.io.ptw.resp
++    dc.io.maint.cmd.valid := io.maint.get.cmd.valid
++    dc.io.maint.cmd.bits := io.maint.get.cmd.bits
++    io.maint.get.cmd.ready := dc.io.maint.cmd.ready
++    io.maint.get.done := dc.io.maint.done
++    io.maint.get.error := dc.io.maint.error
++    io.maint.get.errorAddr := dc.io.maint.errorAddr
++  }
++  when(state === sCacheReq && cacheReqFire) { state := sCacheWait }
++
++  // ---- bus arbitration ---------------------------------------------------
++  // The core's direct beat owns the A channel while it is outstanding; the
++  // cache drives the port otherwise (fills and write-backs).  Only one of the
++  // two can be outstanding: the core parks until its own beat completes and a
++  // cache request completes before the core is released.
++  if (dcache.isDefined) {
++    val dc = dcache.get
++    io.dmem.a.valid := Mux(directBusy && state === sWaitA, true.B, dc.io.tl.a.valid)
++    io.dmem.a.bits := Mux(directBusy && state === sWaitA, directAData, dc.io.tl.a.bits)
++    dc.io.tl.a.ready := !directBusy && io.dmem.a.ready
++    io.dmem.d.ready := Mux(state === sWaitD, true.B, dc.io.tl.d.ready)
++    dc.io.tl.d.valid := io.dmem.d.valid && state =/= sWaitD
++    dc.io.tl.d.bits := io.dmem.d.bits
++  } else {
++    io.dmem.a.valid := directAValid
++    io.dmem.a.bits := directAData
++    io.dmem.d.ready := state === sWaitD
++  }
++  when(state === sWaitA && io.dmem.a.fire) { state := sWaitD }
++  when(directResp) { state := sIdle }
++
++  // ---- response ----------------------------------------------------------
++  private val cacheData = cache.map(_.io.core.resp.bits.data).getOrElse(0.U(64.W))
++  private val cacheError = cache.map(_.io.core.resp.bits.error).getOrElse(false.B)
++  private val errResp = state === sErr
++  io.exc.valid := errResp
++  io.exc.bits.cause := (1.U << GewuCauseId.MEM_BIT).pad(64)
++  io.exc.bits.info := reqAddr
++  io.resp.valid := directResp || cacheResp || errResp
++  io.resp.bits.data := Mux(reqCached, cacheData, directData)
++  io.resp.bits.error := Mux(errResp, true.B, Mux(reqCached, cacheError, directError))
++  when(cacheResp) { state := sIdle }
++  when(errResp) { state := sIdle }
++}

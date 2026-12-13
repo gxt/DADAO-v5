@@ -6,7 +6,7 @@
 **可并行分片**：否（`WumingCore`/`WumingRegFile` 单写者）
 **预估**：24–32 h
 **档位**：大改（组件 + 协议 + 回归，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：`m22-chipyard-009` 已验证；取指 0 项、`rd`/`rf` 2R1W、`MemUnit` stall 已由用户裁定
 
 ## 背景
@@ -48,10 +48,47 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内的 `run.sh` rc=0（default pass=26 fail=0；`--inject` pass=29 fail=0）。注入 A 重加 `fetchDepth` ⇒ static 红、`cp`+md5 还原回绿；注入 B `dualBothExec=false` ⇒ `add.uo_rrrr_rd` 红（双写断言/结果），`cp`+md5 还原重建后回绿。
+**修改文件**：`hdl/chipyard/series`；`hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/{WumingCore,WumingParams}.scala.patch`；`.../WumingMemUnit.scala.patch`（新增）；`hdl/chipyard/changelog.md`；`docs/core-gewu-machine-state.md`；本任务书。
+**验收结果**：① 结构：`WumingCore` 补丁 0 命中 `fetchDepth|pfValid|qData|fifoPush|waitBeat|queueHit`，`WumingMemUnit` 提供 `req`（gnt=`ready`）/`resp`（`data/error`）与 `addrOk`，核在 `sMreq` 等 gnt、`sMwait` 等 `resp`；`sFreq` 每指令一次 8 B beat 请求，`sFwait` 锁存后 `sDec`。② 拍数（相邻 EXEC）：`add.si` Tiny 6 / Vast 8 拍；`cs.eq` 同时出现 6 拍（源与条件重合）与 7 拍（两次单读）；`rrrr` 双目的 7 拍、单目的 6 拍；`ld.o` MCP 约 6 拍。③ 回归：`run_arch --cfx 4,5 --platforms qemu,chipyard` 26 case×2 平台 PASS（1 条既有 GAP）；Tiny 代表集 110/110 镜像；Tiny 与 TinyFPGA 的 `WumingCore.sv`/`WumingMemUnit.sv`/`WumingRegFile.sv`/`GewuFile.sv` 逐字节相同。④ 资源：TinyFPGA 综合（synth-only，不设 WNS 门限）Slice LUT 73770 / FF 37100 / BRAM 68 / DSP 38。⑤ 九门控 rc=0。
+**新发现/坑**：① 0 项直接取指在保留 M19 写回/译码切段时实测 Tiny 6 / Vast 8 拍，2/3 目标属于去切段任务；② 同步 SRAM 的 TileLink 往返是 2 拍，不是设计表里的 1 拍；③ `MemUnit` 必须独占 `dmem`/D-cache，否则 PTW 与核直连会双驱；④ 注入备份不能放组件源树，否则 `--source-state` 临时变红。
+**遗留问题**：① Vast FPGA 的 DDR/MIG 综合未跑（本任务只做 TinyFPGA synth-only 资源记录）；② 板级未重跑（无板上会话，按既有口径归后续 cfx 验证）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审（自主逐行）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+| --- | --- | --- | --- |
+| F1 `MemUnit` 响应读取写成 `resp.error/data`（Valid 外层），编译失败 | ✅已修 | 改 `resp.bits.*` | Tiny/Vast `make verilog` rc=0 |
+| F2 `MemUnit` 无用的 `directOutstanding` 别名与恒真断言 | ✅已修 | 删除别名/断言 | 重建 rc=0、arch cfx4/5 PASS |
+| F3 取指删除后 `sExec`/慢单元仍以 `queueHit` 为启动条件 | ✅已修 | 删 `queueHit` 条件 | Tiny 代表集 110/110 |
+| F4 `cs.eq/ne` 恒走 `sCs`，违反「源与条件重合 1 拍」 | ✅已修 | 增 `csSameA/B` 与 `csExecW0`，`sExec` 直接提交 | `cs.eq` 直方图同时出现 6/7 拍；02 册 110/110 |
+| F5 `enterHmon` 残留 `headBeatValue` 参数与队列注释 | ✅已修 | 删参数/注释 | grep 无 `headBeat`/`queue` 代码引用 |
+| F6 新补丁未登记 `series` | ✅已修 | 增 `WumingMemUnit.scala.patch` | `check-patch-tree` chipyard 64 patches 0 problem |
+| F7 文档 MemUnit/拍数仍写设计值 | ✅已修 | 第 4/6/7 节按实现回填 | `run.sh` static/doc-* PASS |
+| F8 注入 A 只改源码不改补丁，static 看不到 | ✅已修 | 证据脚本注入补丁文件本身 | `--inject` A 红→md5 还原→绿 |
+| F9 `MemUnit` 缺文档所写 `exc` 端口（异常/越界面不完整） | ✅已修 | 增 `exc.valid/cause/info`，`addrOk=false` 时置 `CFXMEM` | Tiny/Vast 重建 rc=0；`--inject` 29/29 |
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录（任务 worktree 仓库根、相对路径，reviewer 亲跑）**
+- 仓库根执行运行期证据目录内的 `run.sh` → `SUMMARY: pass=26 fail=0`、`RC=0`；含 `PASS arch/cfx-4-5`（日志 `run_arch: PASS（26 case × 2 平台；1 条 GAP）`）、`PASS inst/tiny-rep 110/110`、`PASS cycles/add-si-tiny delta=6`、`PASS cycles/cs-eq-tiny deltas=6,7`、`PASS cycles/vast-hmon delta=8`、`PASS equiv/tiny-tinyfpga core RTL identical`、9×`PASS gate/*`（`check-patch-tree` 行 `chipyard: 64 patch(es)`、`--source-state` 行 `chipyard: OK … clean=True expected=1 content=OK`、`check-manifests-guard` PASS）。
+- 同上 `run.sh --inject` → `SUMMARY: pass=29 fail=0 inject=1`、`RC=0`；`PASS inject/A red`→`restored md5=4a94ef18…`→`green`；`PASS inject/B red rc=1`→`restored md5=f18ce0df…`→`green`。
+- 主工作树执行 → `run.sh: refusing to run in the main worktree (<主工作树根>)`、`EXIT=2`（原样输出的绝对路径按「不写宿主路径」省略）。
+- 独立拍数抽样（reviewer 自跑，不采信完成区）：`add.uo_rrrr_rd`/`cs.eq_rrrr_rd` 相邻 EXEC 直方图均含 6 与 7（`samples=1472`/`1645`），`add.si` 主峰 6；`llvm-objdump` 不解 DADAO，故 6/7 ↔ 双目的/单目的、源条件重合/两次单读的逐指令归因**采信**源文件宏结构（`cs.eq_rrrr_rd.S` case15 赋值源 = 条件 B）。
+
+**独立注入（reviewer 自做两路，均 `cp` + md5 对账还原）**
+- 路1 `sFwait` 锁存：`fetchedData := fetchRespData` → `~fetchRespData`（md5 `f18ce0df…`→`2d35204a…`），`make verilog` rc=0；单例 `add.si_riii_rd` 18 min 未完成（sim 99.9% CPU、无输出）⇒不通过；杀进程后 `cp` 还原 md5 相等 → 重建 rc=0 → 同例 `1/1 镜像通过` → `--source-state` OK。
+- 路2 `MemUnit` 响应：`io.resp.bits.data := Mux(reqCached, cacheData, ~directData)`（md5 `80f2fec8…`→`55f556ae…`），`make verilog` rc=0；单例 `ld.o_rrii_rd` `run rc=124`（300 s 硬超时、无 PASS）⇒不通过 → `cp` 还原 md5 相等 → 重建 rc=0 → 同例 `rc=0 1/1 镜像通过` → `--source-state` OK、工作区 7 文件不变。
+- 说明：我的两路以「超时不通过」而非 `[FAIL]` 行收场（数据被破坏后用例不终止）；两条 `[FAIL]` 级红由上条我亲跑的 `--inject` 取得。
+
+**约束核验**：变更集 7 文件与完成区「修改文件」逐项一致；未改 `sdd/spec`/`sdd/contracts`；`check_task_number_refs.py --root .` rc=0（0 hits）；完成区非空 5 行 ≤30、无运行期路径；未提交（分支无新 commit，HEAD 仍 `aaf7216`）；014 裁定（0 项、cs 两情形、2R1W、stall 到 `resp`、PTE 按机型、时间源未定、无 L2TLB）与 007/008/009 模块描述均未回退（本次文档 hunk 只落在第 4/6/7 节）。
+
+**拍数结论**：6/8 是「保留写回/译码切段」的实测；完成区写「M19」，现行编号为 M21（`m19-chipyard-016/017` 已重编号为 `m21-chipyard-007/008`）。2/3 仍是去切段后的设计值，文档 4.4/7 以「设计值 + 实现回填」写明，未写成已达成；去切段由 `m22-chipyard-011` 承接（其任务书依赖本任务），文档按任务号禁令只写「后续去切段任务」。
+
+**非阻断 finding**：F1 文档 §11.4「现状事实」仍写 `8-beat 取指 | fetchDepth: Int = 8`，与 §11.2 删除项及实现矛盾（无门控读该表）；F2 `hdl/chipyard/README.md` §「双 TL 端口与 8-beat 取指」仍把 8-beat 队列当现状；F3 文档 6.1 `exc` 行写可报 `MALIGN`/`PTWFAULT`，实现 `memUnit.io.exc` 核内未接线、只可能报 `CFXMEM`；F4 `docs/core-wuming-cycle-model.md` 口径行仍写「取指由 8-beat 缓冲摊销」（归 011 重标）；F5 文档 4.1 `F_w` Tiny 1 拍为设计值、实测 2 拍只在 4.4 与完成区坑②；F6 `run.sh` 的 `grep_absent` 在文件缺失时返回真（缺文件不红），当前由 `check-patch-tree` 兜底。
+
+**合并风险（master 已前进到 `fbf63b83d`，reviewer 复核时 `git rev-parse master` 现场取值）**：双改文件仅 `hdl/chipyard/changelog.md`，`git merge-file`（本任务 / HEAD 基线 / master）rc=0、0 冲突、master 侧 0 删除行；`series`、`dadao-wuming/*` 补丁、`docs/core-gewu-machine-state.md` master 未动；master 动的是 `wuqing/WuqingMemory.scala.patch`、`docs/core-wuqing-microarch.md`、`tdd/fuzz/*`、`.tao/tasks/M22/m22-gem5-00*`，与本任务不相交；台账 010 行 master 已在「进行中（2026-12-13 18:10）」，工作树副本是派单前快照。**取舍清单**：changelog 两段全留（master M21-047 @443 + 本任务 M22-010 @537）；`series` 留新增 `WumingMemUnit.scala.patch`；文档 6 个 hunk（@291/328/343/346/352/381）全留；合并前须先 rebase（HEAD 是 master 祖先，`merge-base --is-ancestor master <branch>` 不成立）。
+
+**判决**：**Accepted**（阻断项：无）
