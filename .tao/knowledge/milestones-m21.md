@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-047 | 8–12 h | MEM 窄 load 旧值合并 + `cur_blkAddr` 族（046 后 −1.188 的剩余锥） |
 | m21-chipyard-045 | 8–12 h | `d1Ctrl→id2ex_srcA` 锥（ID2 后半 10.5–12.0 ns） |
 | m21-chipyard-040 | 6–10 h | core scoreboard `nbusy`/`ntag` 写口分层（4×64；ntag 32 位） |
 | m21-chipyard-041 | 6–10 h | `WuqingRegFile` 写口按 bank 拆分（4×64×64 = 16384 FF） |
