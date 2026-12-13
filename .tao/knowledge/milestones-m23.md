@@ -50,12 +50,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-sdd-001 | 2026-12-13 11:19 | 16–24 h | 建立 sdd/ 并迁移规范、契约、规范工具与 Process 文档 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-sdd-001 | 2026-12-13 12:42 | 建立 sdd/（spec/data/contracts/tools/process） |
 | m23-hdl-001 | 2026-12-13 10:50 | components→hdl；chipyard 工具；fpga→board-genesys2/fesvr |
 | m23-sim-002 | 2026-12-13 09:03 | gem5 SE 引擎适配迁入 sim/（reviewer Accepted） |
 | m23-sim-001 | 2026-12-12 10:19 | 建立 sim/ 并迁移 QEMU/gem5（245 rename） |
