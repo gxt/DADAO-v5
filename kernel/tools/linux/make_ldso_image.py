@@ -80,8 +80,9 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
+sys.path.insert(0, str(_REPO / "toolchain" / "tools" / "infra"))
 
-from tools.infra import build_musl as musl_elf          # noqa: E402
+import build_musl as musl_elf                                   # noqa: E402
 from kernel.tools.linux import config_pins                      # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig      # noqa: E402
 from userland.images.minifs import make_initramfs as newc           # noqa: E402
