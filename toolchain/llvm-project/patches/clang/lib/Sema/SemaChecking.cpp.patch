@@ -1,5 +1,5 @@
 diff --git a/clang/lib/Sema/SemaChecking.cpp b/clang/lib/Sema/SemaChecking.cpp
-index 2a8395e26..e9db0d453 100644
+index 2a8395e26..33f319727 100644
 --- a/clang/lib/Sema/SemaChecking.cpp
 +++ b/clang/lib/Sema/SemaChecking.cpp
 @@ -54,6 +54,7 @@
@@ -14,7 +14,7 @@ index 2a8395e26..e9db0d453 100644
  static void CheckNonNullArgument(Sema &S, const Expr *ArgExpr,
                                   SourceLocation CallSiteLoc);
  
-+// DADAO target builtins (LLVM-126t).  `__builtin_dadao_remainder` is
++// DADAO target builtins.  `__builtin_dadao_remainder` is
 +// overloaded on its argument type: the builtin table can only spell one
 +// placeholder prototype ("d."), so the real result type is taken from the
 +// first argument here (the same custom-type-checking route the FP

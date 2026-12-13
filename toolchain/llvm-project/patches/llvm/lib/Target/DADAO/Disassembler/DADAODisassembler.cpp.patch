@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
 new file mode 100644
-index 000000000..377d7ce3f
+index 000000000..bb3a55a6a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/Disassembler/DADAODisassembler.cpp
 @@ -0,0 +1,455 @@
@@ -134,7 +134,7 @@ index 000000000..377d7ce3f
 +//
 +// Register numbering from DADAOMCCodeEmitter.cpp (generated enum symbols; the
 +// numeric enum values are not stable -- they shift when a register definition
-+// is added/removed, e.g. the old RBFP alias deleted by LLVM-110t):
++// is added/removed, e.g. removing the old RBFP alias):
 +//   RD: DADAO::rd0 + hw    RB: DADAO::rb0 + hw
 +//   RF: DADAO::rf0 + hw    RA: DADAO::ra0 + hw
 +//===----------------------------------------------------------------------===//
@@ -175,7 +175,7 @@ index 000000000..377d7ce3f
 +  return MCDisassembler::Success;
 +}
 +
-+// fma destination (LLVM-123t): an RF register other than rf0.  rf0 is the FCSR
++// fma destination: an RF register other than rf0.  rf0 is the FCSR
 +// and cannot be an FP destination (`dst_rf0`; contracts/opcodes.yaml legality
 +// `rfha != rf0`), so an encoding that names it in the destination field is not
 +// a valid instruction -- decode as invalid, mirroring the runtime ILLI.
@@ -345,7 +345,7 @@ index 000000000..377d7ce3f
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Architectural validity of `escape`'s SBZ field (m18-spec-007).
++// Architectural validity of `escape`'s SBZ field.
 +//
 +// SimRISC-11 / DADAO-12: the `escape` encoding keeps `imms18` but the
 +// field is SBZ -- non-zero is an ILLI word (contracts/opcodes.yaml
@@ -362,7 +362,7 @@ index 000000000..377d7ce3f
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Architectural validity of `swym`'s SBZ field (m20-llvm-005).
++// Architectural validity of `swym`'s SBZ field.
 +//
 +// SimRISC-12 / contracts/opcodes.yaml `swym_oiii_imm`: `N = immu18[11:0]`
 +// is the 12-bit idle delay and `immu18[17:12]` is SBZ -- non-zero is an ILLI

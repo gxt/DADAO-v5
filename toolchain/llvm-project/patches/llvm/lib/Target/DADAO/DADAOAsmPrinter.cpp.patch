@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
 new file mode 100644
-index 000000000..71fb082e1
+index 000000000..8e1069748
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOAsmPrinter.cpp
 @@ -0,0 +1,314 @@
@@ -12,7 +12,7 @@ index 000000000..71fb082e1
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// DADAO assembly printer (LLVM-040t): converts each MachineInstr to an MCInst
++// DADAO assembly printer: converts each MachineInstr to an MCInst
 +// (DADAOMCInstLower) and emits it through the MC streamer.  The assembly text
 +// itself is produced by the DADAO MCInstPrinter (new syntax: `;` comments,
 +// `[base, off]` addresses, `wpN` wyde positions), so the output round-trips
@@ -172,7 +172,7 @@ index 000000000..71fb082e1
 +  if (GOTSlotOrder.empty())
 +    return;
 +
-+  // PIC GOT (LLVM-094t, contract-dynlink.md): writeable, allocated, 8-byte
++  // PIC GOT (contract-dynlink.md): writeable, allocated, 8-byte
 +  // slots.  Since ADR-0029 D3/D4 the accesses are the PC-relative hi/lo pair
 +  // (`aip.si` + `ld.o`, R_DADAO_PCREL_HI/_LO) against these labels, which
 +  // reaches ±512 MiB, so **no** `.got`-beside-`.text` layout obligation is
@@ -191,7 +191,7 @@ index 000000000..71fb082e1
 +    // Size 8 -> FK_Data_8, and the optional specifier decides which data
 +    // relocation the ELF writer records: none -> R_DADAO_ABS48 (absolute
 +    // address), `%tls_*` -> the matching R_DADAO_TLS_* dynamic TLS relocation
-+    // (LLVM-117t; contract-dynlink.md).
++    // (contract-dynlink.md).
 +    const MCExpr *Val = S.Spec == DADAO::S_None
 +                            ? S.Value
 +                            : MCSpecifierExpr::create(S.Value, S.Spec,
@@ -279,7 +279,7 @@ index 000000000..71fb082e1
 +}
 +
 +void DADAOAsmPrinter::emitInstruction(const MachineInstr *MI) {
-+  // `-fpatchable-function-entry=N[,M]` support (m14-llvm-003).  The generic
++  // `-fpatchable-function-entry=N[,M]` support.  The generic
 +  // `PatchableFunction` pass puts this pseudo first in the entry block; the
 +  // sled is N-M `swym 0` words emitted *after* the function symbol, and the M
 +  // prefix slots plus the `__patchable_function_entries` entry are emitted by

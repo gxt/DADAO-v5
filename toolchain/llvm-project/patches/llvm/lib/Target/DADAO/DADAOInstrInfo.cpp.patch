@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 new file mode 100644
-index 000000000..e7dfa40a8
+index 000000000..d09bde5ac
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 @@ -0,0 +1,835 @@
@@ -14,10 +14,10 @@ index 000000000..e7dfa40a8
 +//
 +// DADAO instruction info implementation. Includes the TableGen-generated
 +// instruction info tables (DADAOGenInstrInfo.inc).  Custom overrides:
-+//   copyPhysReg         - bank-aware register moves (LLVM-034t)
-+//   expandPostRAPseudo  - i64 arithmetic / constant pseudos (LLVM-035t)
++//   copyPhysReg         - bank-aware register moves
++//   expandPostRAPseudo  - i64 arithmetic / constant pseudos
 +//   analyzeBranch / removeBranch / insertBranch / getBranchDestBlock
-+//                       - CFG branch support (LLVM-059t)
++//                       - CFG branch support
 +//
 +//===----------------------------------------------------------------------===//
 +
@@ -52,9 +52,9 @@ index 000000000..e7dfa40a8
 +using namespace llvm;
 +
 +// Constructor is provided by the generated base class.  The custom overrides
-+// are copyPhysReg (bank-aware register moves, LLVM-034t) and
-+// expandPostRAPseudo (i64 arithmetic / constant pseudos, LLVM-035t).
-+// The call-frame setup/destroy opcodes are registered here (LLVM-039t) so
++// are copyPhysReg (bank-aware register moves) and
++// expandPostRAPseudo (i64 arithmetic / constant pseudos).
++// The call-frame setup/destroy opcodes are registered here so
 +// PrologEpilogInserter/FinalizeISel recognise ADJCALLSTACKDOWN/UP.
 +DADAOInstrInfo::DADAOInstrInfo(const TargetSubtargetInfo &STI,
 +                               const TargetRegisterInfo &TRI,
@@ -73,7 +73,7 @@ index 000000000..e7dfa40a8
 +  (void)RenamableDest;
 +  (void)RenamableSrc;
 +
-+  // Banks (C1/C2, ADR-0018; RF M6/LLVM-066t): RD = i64 data, RB =
++  // Banks (C1/C2, ADR-0018; RF M6): RD = i64 data, RB =
 +  // pointers/addresses, RF = f64/f32.
 +  const bool DestRB = DADAO::GPRBRegClass.contains(DestReg);
 +  const bool SrcRB = DADAO::GPRBRegClass.contains(SrcReg);
@@ -149,7 +149,7 @@ index 000000000..e7dfa40a8
 +    // The return value(s) have already been placed in rd8..rd15 / rb8..rb15
 +    // by LowerReturn (M6, contract-abi.md); `ret` only restores PC from
 +    // the return-address stack.  The register field is the fixed encoding-format
-+    // slot: `ret rd0, 0` (rdHA == rd0 requires imms18 == 0; SPEC-083t).
++    // slot: `ret rd0, 0` (rdHA == rd0 requires imms18 == 0).
 +    // Preserve the implicit operands so the return-value register stays live
 +    // for the verifier.
 +    MachineInstrBuilder MIB = BuildMI(MBB, MI, DL, get(DADAO::ret_riii));
@@ -182,7 +182,7 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::MULHU_PSEUDO: {
-+    // High half of an unsigned 64x64 product (LLVM-073t, ISS-176/G2):
++    // High half of an unsigned 64x64 product (ISS-176/G2):
 +    // `mul.uo rdha, rdhb, rdhc, rdhd` has rdha = high 64, rdhb = low 64
 +    // (contract-isa.md), so the high half alone is
 +    // `mul.uo dst, rd0, a, b` (the low half goes to the hardwired-zero rd0).
@@ -200,7 +200,7 @@ index 000000000..e7dfa40a8
 +  case DADAO::UMUL_LOHI_PSEUDO: {
 +    // Full unsigned 64x64 -> 128 product (ISD::UMUL_LOHI).  The node's results
 +    // are (low, high) but mul.uo's defs are (rdha=high, rdhb=low), so the
-+    // operand order is swapped here (LLVM-073t, ISS-176/G2).
++    // operand order is swapped here (ISS-176/G2).
 +    Register Lo = MI.getOperand(0).getReg();
 +    Register Hi = MI.getOperand(1).getReg();
 +    Register Src1 = MI.getOperand(2).getReg();
@@ -214,7 +214,7 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::MULHS_PSEUDO: {
-+    // High half of a signed 64x64 product (LLVM-076t, ISS-185):
++    // High half of a signed 64x64 product (ISS-185):
 +    // `mul.so rdha, rdhb, rdhc, rdhd` has rdha = high 64, rdhb = low 64
 +    // (contract-isa.md), so the high half alone is
 +    // `mul.so dst, rd0, a, b` (the low half goes to the hardwired-zero rd0).
@@ -232,7 +232,7 @@ index 000000000..e7dfa40a8
 +  case DADAO::SMUL_LOHI_PSEUDO: {
 +    // Full signed 64x64 -> 128 product (ISD::SMUL_LOHI).  The node's results
 +    // are (low, high) but mul.so's defs are (rdha=high, rdhb=low), so the
-+    // operand order is swapped here (LLVM-076t, ISS-185).
++    // operand order is swapped here (ISS-185).
 +    Register Lo = MI.getOperand(0).getReg();
 +    Register Hi = MI.getOperand(1).getReg();
 +    Register Src1 = MI.getOperand(2).getReg();
@@ -246,7 +246,7 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::CLMUL_PSEUDO: {
-+    // GF(2) multiply, low half only (ADR-0035 D6; LLVM-122t):
++    // GF(2) multiply, low half only (ADR-0035 D6):
 +    // `clmul.o rd0, dst, a, b` -- rdha = rd0 discards the high 64 bits, rdhb
 +    // holds the low ones.
 +    Register Dst = MI.getOperand(0).getReg();
@@ -376,7 +376,7 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::GLOBAL_ADDR: {
-+    // Absolute 48-bit global-address materialization (LLVM-055t): one set.zw
++    // Absolute 48-bit global-address materialization: one set.zw
 +    // for the low wyde plus two or.w to OR in the middle/high wydes -- fixed 3
 +    // slices, relaxation disabled (ADR-0019 D4/D5/D7).  Every instruction
 +    // carries the same symbol; the DADAO MCCodeEmitter turns each into an
@@ -384,7 +384,7 @@ index 000000000..e7dfa40a8
 +    // linker selects the 16-bit slice from the instruction's wyde-position
 +    // (wp).  The constant offset is part of the symbol expression (r_addend).
 +    // The symbol is an MO_GlobalAddress or, for a libcall target reached
-+    // through `-mcmodel=large` (LLVM-131t), an MO_ExternalSymbol.
++    // through `-mcmodel=large`, an MO_ExternalSymbol.
 +    Register Dst = MI.getOperand(0).getReg();
 +    const MachineOperand &Sym = MI.getOperand(1);
 +    auto AddSym = [&](MachineInstrBuilder MIB) {
@@ -404,7 +404,7 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::TLS_OFFSET: {
-+    // Local-exec TLS offset materialization (LLVM-100t): TPOFF(sym) into GPRD.
++    // Local-exec TLS offset materialization: TPOFF(sym) into GPRD.
 +    // Same fixed 3-slice ABS48 sequence as GLOBAL_ADDR, but with the data-bank
 +    // forms (set.zw.rd / or.w.rd) because the following add.o takes the offset
 +    // as its rd operand.  The symbol operand is the STT_TLS object, so the
@@ -423,13 +423,13 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::JT_ADDR: {
-+    // Absolute address of a function's jump table (LLVM-072t, ISS-177/G3).
++    // Absolute address of a function's jump table (ISS-177/G3).
 +    // Identical 3-slice materialization to GLOBAL_ADDR, except the symbol is the
 +    // jump table's local label carried as an MO_JumpTableIndex (the AsmPrinter/
 +    // MCInstLower resolves it to MF->getJTISymbol, the label emitJumpTableInfo
 +    // defines in front of the table).  Each slice becomes R_DADAO_ABS48.
 +    // PIC (-fPIC / -fPIE) never reaches this pseudo: the selector takes the
-+    // table base from a GOT slot instead (LLVM-094t).
++    // table base from a GOT slot instead.
 +    Register Dst = MI.getOperand(0).getReg();
 +    const MachineOperand &Sym = MI.getOperand(1);
 +    auto AddSym = [&](MachineInstrBuilder MIB) {
@@ -442,8 +442,8 @@ index 000000000..e7dfa40a8
 +    return true;
 +  }
 +  case DADAO::BLOCK_ADDR: {
-+    // Absolute address of a basic block whose address is taken (LLVM-102t;
-+    // `&&label` as a value).  Same fixed 3-slice sequence as GLOBAL_ADDR, but
++    // Absolute address of a basic block whose address is taken
++    // (`&&label` as a value).  Same fixed 3-slice sequence as GLOBAL_ADDR, but
 +    // the operand is an MO_BlockAddress, which MCInstLower resolves to the
 +    // symbol AsmPrinter::GetBlockAddressSymbol emits in front of the block;
 +    // each slice becomes R_DADAO_ABS48.  The result lives in GPRB, the rrii
@@ -479,8 +479,8 @@ index 000000000..e7dfa40a8
 +    // of the `aip.si` (setPreInstrSymbol -> AsmPrinter::emitFunctionBody), and
 +    // the low half names it as its `%pcrel_lo(site)` operand.  The object then
 +    // carries the pairing in the R_DADAO_PCREL_LO record itself (symbol+addend =
-+    // site address) instead of any side table (ADR-0029 D2; contract-elf.md
-+    // ), which is what lets the linker recover the already-computed high
++    // site address) instead of any side table (ADR-0029 D2; contract-elf.md),
++    // which is what lets the linker recover the already-computed high
 +    // part of that site.
 +    Register Dst = MI.getOperand(0).getReg();
 +    MachineFunction &MF = *MBB.getParent();
@@ -510,9 +510,9 @@ index 000000000..e7dfa40a8
 +                                         MachineInstr::MIFlag Flags) const {
 +  // Route by bank (C16 D3, ADR-0018): GPRD -> st.o (rd value), GPRB -> st.o
 +  // (rb value).  Both take the base register and a simm12 offset; the base is
-+  // a frame index that PEI replaces (LLVM-038t).  Use hasSubClassEq (not ==):
++  // a frame index that PEI replaces.  Use hasSubClassEq (not ==):
 +  // callee-save spills go through getMinimalPhysRegClass, which yields the
-+  // smaller GPRD_Allocatable / GPRB_Allocatable class (LLVM-039t).
++  // smaller GPRD_Allocatable / GPRB_Allocatable class.
 +  unsigned Opc;
 +  if (DADAO::GPRDRegClass.hasSubClassEq(RC))
 +    Opc = DADAO::st_o_rd;
@@ -578,7 +578,7 @@ index 000000000..e7dfa40a8
 +}
 +
 +// ===--------------------------------------------------------------------=== //
-+// Branch analysis / insertion / removal (LLVM-059t / ISS-158)
++// Branch analysis / insertion / removal (ISS-158)
 +// ===--------------------------------------------------------------------=== //
 +
 +// The DADAO conditional branches whose operand layout is understood by
@@ -775,7 +775,7 @@ index 000000000..e7dfa40a8
 +
 +unsigned DADAOInstrInfo::getInstSizeInBytes(const MachineInstr &MI) const {
 +  // `PatchableFunction` inserts one PATCHABLE_FUNCTION_ENTER at the top of the
-+  // entry block (m14-llvm-003) and it expands to 4*N bytes of `swym 0`, while
++  // entry block and it expands to 4*N bytes of `swym 0`, while
 +  // the generic pseudo descriptor reports size 0.  BranchRelaxation runs after
 +  // that pass and sizes basic blocks with this hook, so an under-count would
 +  // leave an out-of-range branch unrelaxed.  The attribute holds N-M (the slots
@@ -801,7 +801,7 @@ index 000000000..e7dfa40a8
 +}
 +
 +// ===--------------------------------------------------------------------=== //
-+// Branch relaxation support (LLVM-071t)
++// Branch relaxation support
 +// ===--------------------------------------------------------------------=== //
 +
 +bool DADAOInstrInfo::isBranchOffsetInRange(unsigned BranchOpc,

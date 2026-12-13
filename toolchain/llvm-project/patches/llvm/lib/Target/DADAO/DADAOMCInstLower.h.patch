@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOMCInstLower.h b/llvm/lib/Target/DADAO/DADAOMCInstLower.h
 new file mode 100644
-index 000000000..cc552e66f
+index 000000000..37340663e
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOMCInstLower.h
 @@ -0,0 +1,46 @@
@@ -13,7 +13,7 @@ index 000000000..cc552e66f
 +//===----------------------------------------------------------------------===//
 +//
 +// This file contains code to lower DADAO MachineInstrs to their corresponding
-+// MCInst records (LLVM-040t).
++// MCInst records.
 +//
 +//===----------------------------------------------------------------------===//
 +

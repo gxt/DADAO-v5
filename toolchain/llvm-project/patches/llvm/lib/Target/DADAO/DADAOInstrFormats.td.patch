@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrFormats.td b/llvm/lib/Target/DADAO/DADAOInstrFormats.td
 new file mode 100644
-index 000000000..e0234547b
+index 000000000..23359120a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrFormats.td
 @@ -0,0 +1,293 @@
@@ -38,7 +38,7 @@ index 000000000..e0234547b
 +//   `let ra = rdha;` is needed — the operand name IS the field name.
 +//
 +// The MC layer needs .td defs for the contained-escapement cfx formats
-+// crrr/ciii (LLVM-060t; AssembleDisassemble without semantics): see below.
++// crrr/ciii (AssembleDisassemble without semantics): see below.
 +//
 +//===----------------------------------------------------------------------===//
 +
@@ -214,7 +214,7 @@ index 000000000..e0234547b
 +// difference is that `lr` fixes hb to rd0 -- SimRISC-11: `lr`'s hb
 +//   (rdHB) must be rd0, and a hand-encoded hb != 0 raises ILLI -- so the
 +//   assembler writes two operands: `lr.o.nn rdHC, [rbHD]`.
-+//   Examples: lr.o.nn / lr.t.an / lr.b.ar (ADR-0034 D3/D5; LLVM-121t)
++//   Examples: lr.o.nn / lr.t.an / lr.b.ar (ADR-0034 D3/D5)
 +//===----------------------------------------------------------------------===//
 +
 +class DADAOLROrrr<string mnemonic> : DADAOInst<mnemonic # "\t$rc, $rd"> {

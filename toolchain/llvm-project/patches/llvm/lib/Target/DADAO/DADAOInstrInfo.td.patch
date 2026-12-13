@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.td b/llvm/lib/Target/DADAO/DADAOInstrInfo.td
 new file mode 100644
-index 000000000..04dc8827b
+index 000000000..69eee4140
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.td
 @@ -0,0 +1,1956 @@
@@ -43,10 +43,10 @@ index 000000000..04dc8827b
 +  let SuperClasses = [DADAOImmAsmOperand];
 +}
 +
-+// cfx field operands (crrr/ciii; LLVM-060t): 6-bit cfx code / cg / rc fields.
++// cfx field operands (crrr/ciii): 6-bit cfx code / cg / rc fields.
 +// The parser produces distinct operand kinds from the cfx<N>/cfx_<name>,
 +// cg<N>, rc<N> tokens (see DADAOAsmParser::parseCfxOperand); a bare number is
-+// therefore rejected (same rationale as DADAOWydePos, LLVM-045t).
++// therefore rejected (see DADAOWydePos).
 +def DADAOCfxhaAsmOperand : AsmOperandClass {
 +  let Name = "DADAOCfxha";
 +  let RenderMethod = "addCfxFieldOperands";
@@ -79,7 +79,7 @@ index 000000000..04dc8827b
 +def imms12 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm12";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm12";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -88,7 +88,7 @@ index 000000000..04dc8827b
 +def immu12 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeUImm12";  // LLVM-007t implements
++  let DecoderMethod = "DecodeUImm12";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -97,7 +97,7 @@ index 000000000..04dc8827b
 +def imms18 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm18";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm18";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -106,7 +106,7 @@ index 000000000..04dc8827b
 +def immu18 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeUImm18";  // LLVM-007t implements
++  let DecoderMethod = "DecodeUImm18";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -115,7 +115,7 @@ index 000000000..04dc8827b
 +def immu16 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeUImm16";  // LLVM-007t implements
++  let DecoderMethod = "DecodeUImm16";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -124,7 +124,7 @@ index 000000000..04dc8827b
 +def immu6 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeUImm6";  // LLVM-007t implements
++  let DecoderMethod = "DecodeUImm6";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -133,7 +133,7 @@ index 000000000..04dc8827b
 +def imms24 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm24";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm24";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -142,7 +142,7 @@ index 000000000..04dc8827b
 +def immu24 : Operand<i64> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeUImm24";  // LLVM-007t implements
++  let DecoderMethod = "DecodeUImm24";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -151,12 +151,12 @@ index 000000000..04dc8827b
 +def wydepos : Operand<i64> {
 +  let ParserMatchClass = DADAOWydePosAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeWydePos";  // LLVM-007t implements
++  let DecoderMethod = "DecodeWydePos";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
 +
-+// cfx field operands (crrr/ciii; LLVM-060t): 6-bit cfxha / cg / rc values.
++// cfx field operands (crrr/ciii): 6-bit cfxha / cg / rc values.
 +// Encoded like any 6-bit immediate by the shared getMachineOpValue().
 +def cfxCfxha : Operand<i64> {
 +  let ParserMatchClass = DADAOCfxhaAsmOperand;
@@ -183,7 +183,7 @@ index 000000000..04dc8827b
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Branch-target operands (CodeGen, LLVM-037t)
++// Branch-target operands (CodeGen)
 +//
 +// Conditional/unconditional branch instructions carry a PC-relative target.
 +// For CodeGen the operand is a MachineBasicBlock (Operand<OtherVT>) so the
@@ -198,7 +198,7 @@ index 000000000..04dc8827b
 +def brtarget12 : Operand<OtherVT> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm12";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm12";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -206,7 +206,7 @@ index 000000000..04dc8827b
 +def brtarget18 : Operand<OtherVT> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm18";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm18";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -214,7 +214,7 @@ index 000000000..04dc8827b
 +def brtarget24 : Operand<OtherVT> {
 +  let ParserMatchClass = DADAOImmAsmOperand;
 +  let EncoderMethod = "";  // Handled by C++ getMachineOpValue()
-+  let DecoderMethod = "DecodeSImm24";  // LLVM-007t implements
++  let DecoderMethod = "DecodeSImm24";
 +  let PrintMethod = "printOperand";
 +  let MIOperandInfo = (ops);
 +}
@@ -377,7 +377,7 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// `jump rb, rd, imm12` (LLVM-072t, ISS-177/G3): the generic form is the
++// `jump rb, rd, imm12` (ISS-177/G3): the generic form is the
 +// rrii two-register-plus-immediate jump (Addr = rbha + rdhb + (imms12 << 2);
 +// contract-isa.md). CodeGen uses it only as the indirect jump-table
 +// dispatch (base read from the table, rd0 supplies a zero offset), so it also
@@ -558,7 +558,7 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// GF(2) (carry-less) 64x64 -> 128 multiply (ADR-0035, LLVM-122t).  Same rrrr
++// GF(2) (carry-less) 64x64 -> 128 multiply (ADR-0035).  Same rrrr
 +// operand form as mul.uo/mul.so: rdha = high 64 bits, rdhb = low 64 bits of the
 +// 128-bit product; there is no signed variant (D3) and no clmulh/clmulr (D4).
 +// Only the `.o` width exists (D2).  A single half is written as
@@ -728,7 +728,7 @@ index 000000000..04dc8827b
 +  // C16 (ADR-0018): `ret` is a terminator/barrier and does NOT declare Defs —
 +  // the return value is defined earlier by LowerReturn's CopyToReg + glue
 +  // chain; `ret`'s $ra slot is the fixed encoding-format field (rd0 in the
-+  // expanded RET_PSEUDO, LLVM-040t).  Declaring Defs here would clash with
++  // expanded RET_PSEUDO).  Declaring Defs here would clash with
 +  // the reaching definition the verifier needs at the call site.
 +  let isReturn = 1;
 +  let isTerminator = 1;
@@ -925,7 +925,7 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// M3 (ADR-0012 D9.1): rd = rb - rb, all 64 bits. No ISel pattern (LLVM-035t).
++// M3 (ADR-0012 D9.1): rd = rb - rb, all 64 bits. No ISel pattern.
 +def sub_o_dbb : DADAOOrrr<"sub.o"> {
 +  let OutOperandList = (outs GPRD:$rb);
 +  let InOperandList = (ins GPRB:$rc, GPRB:$rd);
@@ -1578,12 +1578,12 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// --- rev.* per-block element reversal (ADR-0012 D10 / SPEC-142t; scope: m8) ---
++// --- rev.* per-block element reversal (ADR-0012 D10; scope: m8) ---
 +//
 +// rev.o/rev.t/rev.w/rev.b rdHB, rdHC, immu6: reverse the order of the S/k
 +// k-bit elements inside every 64-bit block (block size S = 64/32/16/8 by
 +// suffix; k = immu6 must be a power of two and k < S, see
-+// contracts/legality_rules.yaml `encode_onehot`).  CodeGen (LLVM-128t): the
++// contracts/legality_rules.yaml `encode_onehot`).  CodeGen: the
 +// patterns in DADAOCodeGen.td select `bswap64` as rev.o + k = 8,
 +// `bitreverse64` as rev.o + k = 1 and `bswap32` as rev.t + k = 8 (through
 +// ReplaceNodeResults, i32 not being a legal type); rev.w/rev.b have no LLVM
@@ -1621,7 +1621,7 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// --- ctlz/cttz/ctpop bit scan & population count (ADR-0012 D11 / SPEC-143t; scope: m8) ---
++// --- ctlz/cttz/ctpop bit scan & population count (ADR-0012 D11; scope: m8) ---
 +//
 +// ctpop/ctlz/cttz rdHB, rdHC, immu6: hd = immu6 is the upper bound of the
 +// valid bits (rdHC[hd:0]); ctpop counts the set bits in that range, ctlz
@@ -1630,7 +1630,7 @@ index 000000000..04dc8827b
 +// illegal hd value, so the MC layer adds no assembly-time legality check
 +// (contracts/legality_rules.yaml is unchanged; the dst_rd0 rule is
 +// enforced at execution time, see ISS-211).  An all-zero field yields hd+1
-+// for ctlz/cttz and 0 for ctpop (contracts/opcodes.yaml).  CodeGen (LLVM-128t):
++// for ctlz/cttz and 0 for ctpop (contracts/opcodes.yaml).  CodeGen:
 +// i64 `ctlz`/`cttz`/`ctpop` are Legal and select this instruction with
 +// hd = 63 (patterns in DADAOCodeGen.td), so an all-zero field yields 64/64/0
 +// -- exactly the LLVM *defined* results.
@@ -1667,8 +1667,8 @@ index 000000000..04dc8827b
 +  // ADR-0044 D1: ciii, opc 0x79; ha = cfxha (0 = all cfx), immu18 =
 +  // hb[17:12] | pred[11:6] | succ[5:0].
 +  let op = 0x79;
-+  // A barrier must never be deleted, duplicated or moved (LLVM-121t: the
-+  // instruction is now reachable from CodeGen as ISD::ATOMIC_FENCE).
++  // A barrier must never be deleted, duplicated or moved: the instruction
++  // is now reachable from CodeGen as ISD::ATOMIC_FENCE.
 +  let hasSideEffects = 1;
 +  let Pattern = [];
 +}
@@ -1681,7 +1681,7 @@ index 000000000..04dc8827b
 +  let Pattern = [];
 +}
 +
-+// --- lr/sc (orrr; scope: m9; ADR-0034 D3-D6; LLVM-121t) ---
++// --- lr/sc (orrr; scope: m9; ADR-0034 D3-D6) ---
 +//
 +// Load-reserved / store-conditional are the only atomic primitives: there is
 +// no AMO in the ISA (ISS-294), so every RMW / cmpxchg is a lr/sc retry loop
@@ -1922,7 +1922,7 @@ index 000000000..04dc8827b
 +}
 +
 +// --- crrr/ciii format (privileged cfx; scope: excluded; MC layer only) ---
-+// LLVM-060t: op/format per contracts/opcodes.yaml.  MC assemble/disassemble
++// op/format per contracts/opcodes.yaml.  MC assemble/disassemble
 +// without semantics (execution traps with ILLI, see SimRISC-11 §寄存器传输指令).
 +// No CodeGen patterns (Pattern = []): these stay out of M1 codegen.
 +//

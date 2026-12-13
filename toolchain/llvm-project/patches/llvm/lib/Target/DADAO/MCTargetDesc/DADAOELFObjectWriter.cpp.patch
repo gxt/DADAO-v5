@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOELFObjectWriter.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOELFObjectWriter.cpp
 new file mode 100644
-index 000000000..dca5acc77
+index 000000000..bcf81548a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOELFObjectWriter.cpp
 @@ -0,0 +1,131 @@
@@ -62,8 +62,8 @@ index 000000000..dca5acc77
 +    case llvm::DADAO::DADAO_FK_ABS12:
 +      return ELF::R_DADAO_ABS12;
 +
-+    // PC-relative hi/lo pair (ADR-0029 D2/D3; ADR-0019 D12; contract-elf.md
-+    // ): the high half patches the aip.si imms18 field, the low half
++    // PC-relative hi/lo pair (ADR-0029 D2/D3; ADR-0019 D12; contract-elf.md):
++    // the high half patches the aip.si imms18 field, the low half
 +    // the paired ld.o/st.o imms12 field.  The low record's symbol+addend carry
 +    // the *pairing information* (the high part's site address): the emitter
 +    // wraps the lo operand in `%pcrel_lo(local-label)`, and the generic writer
@@ -83,7 +83,7 @@ index 000000000..dca5acc77
 +    // A TLS specifier on the same 8-byte data item selects one of the dynamic
 +    // TLS relocations instead: the slot then holds the module TLS id / the
 +    // module-relative / the TP-relative offset, with the symbol and addend in
-+    // the record (contract-dynlink.md; LLVM-117t).
++    // the record (contract-dynlink.md).
 +    case llvm::FK_Data_8:
 +      switch (Target.getSpecifier()) {
 +      case llvm::DADAO::S_TLS_DTPMOD:
@@ -121,7 +121,7 @@ index 000000000..dca5acc77
 +    // TP-relative offset (TPREL) are all properties of the *symbol* (and, for a
 +    // shared object, its placement in the module's TLS block), so folding the
 +    // reference into an STT_SECTION symbol would lose the `st_value` the
-+    // loader needs (contract-dynlink.md; LLVM-117t).
++    // loader needs (contract-dynlink.md).
 +    return Type == ELF::R_DADAO_ABS48 ||
 +           Type == ELF::R_DADAO_TLS_DTPMOD ||
 +           Type == ELF::R_DADAO_TLS_DTPREL ||

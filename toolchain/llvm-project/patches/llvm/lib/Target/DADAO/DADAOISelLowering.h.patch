@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.h b/llvm/lib/Target/DADAO/DADAOISelLowering.h
 new file mode 100644
-index 000000000..a9b442e47
+index 000000000..5b233939c
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.h
 @@ -0,0 +1,462 @@
@@ -14,8 +14,8 @@ index 000000000..a9b442e47
 +//
 +// This file defines the interfaces that DADAO uses to lower LLVM code into a
 +// selection DAG.  M3: i64 register class registration, minimal
-+// LowerReturn/LowerFormalArguments (LLVM-033t), and integer compare/branch
-+// lowering to cmp* + br.* (LLVM-037t; C17/C14).  The SelectionDAG framework is
++// LowerReturn/LowerFormalArguments, and integer compare/branch
++// lowering to cmp* + br.* (C17/C14).  The SelectionDAG framework is
 +// the M3 choice (C11, ADR-0018).
 +//
 +//===----------------------------------------------------------------------===//
@@ -41,12 +41,12 @@ index 000000000..a9b442e47
 +  RET_GLUE,
 +
 +  /// Direct call: (chain, callee, [regmask], [argument registers...], [glue]).
-+  /// Produced by LowerCall, selected to call_iiii (LLVM-039t).
++  /// Produced by LowerCall, selected to call_iiii.
 +  CALL,
 +
 +  /// Tail call (real tail-jump): (chain, callee, [regmask],
 +  /// [argument registers...], [glue]).  Produced by LowerCall when a tail call
-+  /// is eligible (LLVM-074t: all arguments in registers, non-variadic);
++  /// is eligible (all arguments in registers, non-variadic);
 +  /// selected to TAILJMP/TAILJMPIND.  The pseudo is isReturn, so PEI emits the
 +  /// standard epilogue before it, and the jump reuses the caller's RegRAS
 +  /// return address (contract-isa.md: a plain `jump` does not push
@@ -61,7 +61,7 @@ index 000000000..a9b442e47
 +  /// Floating-point compare: (lhs, rhs) -> i64.  The DADAO FP compare writes
 +  /// -1 / 0 / 1 for ordered results (lhs <, ==, > rhs) and a positive NaN value
 +  /// for unordered; the result feeds the same br.* machinery as CMP (M6,
-+  /// LLVM-066t; contract-fp.md).
++  /// contract-fp.md).
 +  FCMP,
 +
 +  /// Branch on a compare result (or any value) against zero:
@@ -82,28 +82,28 @@ index 000000000..a9b442e47
 +  /// selected to cs.n / cs.z / cs.p.  CS_N takes the true arm when cond < 0,
 +  /// CS_Z when cond == 0 and CS_P when cond > 0.  Produced by LowerSETCC (to
 +  /// turn the cmp* result {-1,0,1} into the C boolean 0/1), LowerSELECT_CC and
-+  /// LowerSELECT (LLVM-069t).  A compare whose result feeds an FP select can
++  /// LowerSELECT.  A compare whose result feeds an FP select can
 +  /// drive the same nodes (the FP setcc stage of LowerCmpSelect), which is why
 +  /// the FP side no longer carries its own selectcc patterns for i64 results.
 +  CS_N,
 +  CS_Z,
 +  CS_P,
 +
-+  /// Dense switch dispatch (LLVM-072t, ISS-177/G3).  Lowered from ISD::BR_JT:
++  /// Dense switch dispatch (ISS-177/G3).  Lowered from ISD::BR_JT:
 +  /// (chain, index, TargetJumpTable).  Selected by DADAOISelDAGToDAG to load an
 +  /// entry from the read-only jump table and jump through it (jump_rrii); the
 +  /// table itself is emitted by the generic AsmPrinter as one 8-byte absolute
 +  /// address per case (EK_BlockAddress -> R_DADAO_ABS48).
 +  BR_JT,
 +
-+  /// Indirect branch (LLVM-102t; `indirectbr`, i.e. C `goto *p`).  Lowered
++  /// Indirect branch (`indirectbr`, i.e. C `goto *p`).  Lowered
 +  /// from ISD::BRIND: (chain, target) where target is the i64 address in the
 +  /// GPRB bank (a GPRB virtual register created by LowerBRIND).  Selected by
 +  /// DADAOISelDAGToDAG to `jump rbtarget, rd0, 0` (contract-isa.md:
 +  /// Addr = rbha + rdhb + (imms12 << 2), rd0 supplies the zero offset).
 +  BRIND,
 +
-+  /// Local-exec TLS address (LLVM-100t): (TargetGlobalAddress) -> i64 in GPRB.
++  /// Local-exec TLS address: (TargetGlobalAddress) -> i64 in GPRB.
 +  /// The address of a `__thread` object is TP + TPOFF, with TP = `rb3`
 +  /// (contract-abi.md) and TPOFF the symbol's TLS-block offset
 +  /// (contract-dynlink.md: TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0
@@ -112,49 +112,49 @@ index 000000000..a9b442e47
 +  /// materialization of TPOFF, in GPRD) plus `add.o rb, rb3, rd`.
 +  TLS_ADDR,
 +
-+  /// Initial-exec TLS address (LLVM-117t): (TargetGlobalAddress carrying
++  /// Initial-exec TLS address: (TargetGlobalAddress carrying
 +  /// MO_GOT_ADDR|MO_TLS_TPREL) -> i64 in GPRB.  The offset from TP is not a
 +  /// link-time constant in a shared object, so it is loaded from a `.got` slot
 +  /// whose data field is fixed up by the loader (R_DADAO_TLS_TPREL, type 12)
 +  /// and then added to `rb3`.  Selected to PCREL_LOAD + `rb2rd` + `add.o`.
 +  TLS_IE_ADDR,
 +
-+  /// Global-dynamic TLS index address (LLVM-117t): (TargetGlobalAddress
++  /// Global-dynamic TLS index address: (TargetGlobalAddress
 +  /// carrying MO_GOT_ADDR|MO_TLS_GD) -> i64 in GPRB, the address of the
 +  /// `tls_index` pair `{tls_id, DTPOFF}` passed to `__tls_get_addr`
 +  /// (contract-dynlink.md: types 10 and 11). Selected to PCREL_LOAD.
 +  TLS_GD_ADDR,
 +
-+  /// Memory barrier (LLVM-121t): (chain, TargetConstant immu18) -> chain.
++  /// Memory barrier: (chain, TargetConstant immu18) -> chain.
 +  /// Produced by LowerATOMIC_FENCE, selected to `fence`.  The immediate is the
 +  /// ADR-0034 D2 `fm`/`pred`/`succ` bit pattern, so the ordering -> bits
 +  /// mapping lives in the lowering and is asserted by the lit tests.
 +  FENCE,
 +
-+  /// Atomic compare-and-swap retry loop (LLVM-121t): (chain, ptr, cmp, new,
++  /// Atomic compare-and-swap retry loop: (chain, ptr, cmp, new,
 +  /// TargetConstant width) -> (old value, chain).  `width` selects the lr/sc
 +  /// width class (0 = b, 1 = w, 2 = t, 3 = o); the selector turns the node into
 +  /// the ATOMIC_CMP_SWAP_PSEUDO_{B,W,T,O} pseudo and the custom inserter emits
 +  /// the lr/sc loop (DADAOCodeGen.td).
 +  ATOMIC_CMP_SWAP,
 +
-+  /// GF(2) carry-less multiply (ADR-0035; LLVM-122t): (a, b) -> (low 64, high
++  /// GF(2) carry-less multiply (ADR-0035): (a, b) -> (low 64, high
 +  /// 64).  Produced by ReplaceNodeResults when `llvm.dadao.clmul.wide` arrives
 +  /// with its i128 result (i128 is not legal, so the type legalizer splits it);
 +  /// selected by DADAOISelDAGToDAG to CLMUL_LOHI_PSEUDO -> one `clmul.o`.
 +  CLMUL,
 +
-+  /// Floating-point classification (LLVM-126t; contract-fp.md): (fp) -> i64,
++  /// Floating-point classification (contract-fp.md): (fp) -> i64,
 +  /// the 10-bit one-hot class mask `focls`/`ftcls` write.  Produced by
 +  /// LowerIS_FPCLASS; selected by a direct pattern in DADAOCodeGen.td.
 +  FCLASS,
 +
-+  /// IEEE 754 scaleB (LLVM-126t; contract-fp.md; SPEC-181t C1): (x, n) ->
++  /// IEEE 754 scaleB (contract-fp.md C1): (x, n) ->
 +  /// x * 2^n with the signed 64-bit integer exponent `n` in an RD register
 +  /// (`rdHD`).  Produced by LowerFLDEXP; selected to `fosclb`/`ftsclb`.
 +  SCALB,
 +
-+  /// Saturating float->int conversion (LLVM-126t; contract-fp.md):
++  /// Saturating float->int conversion (contract-fp.md):
 +  /// (fp, TargetConstant kind) -> i64.  The hardware conversion saturates and
 +  /// raises NV; LowerFP_TO_INT_SAT adds the LangRef NaN -> 0 fixup on top.
 +  /// `kind` picks fo2io/fo2uo/fo2it/fo2ut (or the ft equivalents) and is
@@ -162,13 +162,13 @@ index 000000000..a9b442e47
 +  /// operand to key a pattern on).
 +  CVT_SAT,
 +
-+  /// Write FCSR (rf0) rounding mode from a *constant* (LLVM-126t): (chain,
++  /// Write FCSR (rf0) rounding mode from a *constant*: (chain,
 +  /// TargetConstant FLT_ROUNDS-mapped 2-bit mode) -> chain.  Selected to one
 +  /// `set.w {rf0}, wp2, imm16`, which the FCSR write mask restricts to
 +  /// rf0[33:32] -- the accrued flag bits [4:0] are left untouched.
 +  WRITE_FCSR_RM,
 +
-+  /// Dynamic (non-constant) FCSR rounding-mode write (LLVM-126t): (chain, i64
++  /// Dynamic (non-constant) FCSR rounding-mode write: (chain, i64
 +  /// full FCSR value) -> chain.  Selected to `rd2rf {rf0}, {rd}`; the lowering
 +  /// has already merged the new mode into a copy of the old FCSR so the accrued
 +  /// flags survive.
@@ -184,7 +184,7 @@ index 000000000..a9b442e47
 +
 +  const char *getTargetNodeName(unsigned Opcode) const override;
 +
-+  /// SetCC result type (LLVM-105t).  DADAO has no vector registers, so vector
++  /// SetCC result type.  DADAO has no vector registers, so vector
 +  /// values are always split by the type legalizer; its widening/scalarizing
 +  /// paths nevertheless ask the target for the SETCC result type of a vector
 +  /// operand.  The generic implementation asserts ("No default SetCC type for
@@ -195,7 +195,7 @@ index 000000000..a9b442e47
 +  EVT getSetCCResultType(const DataLayout &DL, LLVMContext &Context,
 +                         EVT VT) const override;
 +
-+  /// Jump-table entry encoding (LLVM-094t).  The generic implementation switches
++  /// Jump-table entry encoding.  The generic implementation switches
 +  /// to `EK_LabelDifference32` (32-bit label differences) as soon as the module
 +  /// is position independent, but the DADAO relocation set has no 32-bit data
 +  /// relocation and no label-difference type (ADR-0019 D2/D8: ABS48 is the only
@@ -207,7 +207,7 @@ index 000000000..a9b442e47
 +  /// slot (ADR-0026 D5).  A shared object fixes those entries up at load time.
 +  unsigned getJumpTableEncoding() const override;
 +
-+  /// Inline-assembly register constraints (ISS-193(e), LLVM-086t).  The DADAO
++  /// Inline-assembly register constraints (ISS-193(e)).  The DADAO
 +  /// register banks are not interchangeable, so a lone `"r"` constrains to a
 +  /// register class; map it to the data bank (GPRD), the canonical i64 class
 +  /// registered with `addRegisterClass` in the constructor.  Every other
@@ -216,7 +216,7 @@ index 000000000..a9b442e47
 +  getRegForInlineAsmConstraint(const TargetRegisterInfo *TRI,
 +                               StringRef Constraint, MVT VT) const override;
 +
-+  /// Inline-assembly memory constraints (ISS-197 / LLVM-119t).  `"V"` is the
++  /// Inline-assembly memory constraints (ISS-197).  `"V"` is the
 +  /// one constraint letter the generic implementation classifies as memory
 +  /// (C_Memory) without a matching `InlineAsm::ConstraintCode` — it would reach
 +  /// SelectionDAGBuilder and trip its "Failed to convert memory constraint
@@ -255,7 +255,7 @@ index 000000000..a9b442e47
 +                      const SmallVectorImpl<SDValue> &OutVals, const SDLoc &DL,
 +                      SelectionDAG &DAG) const override;
 +
-+  /// Direct call lowering (LLVM-039t): assign argument locations via CC_DADAO,
++  /// Direct call lowering: assign argument locations via CC_DADAO,
 +  /// emit CALLSEQ_START/END, the DADAOISD::CALL node (with getCallPreservedMask
 +  /// as a RegisterMask operand) and LowerCallResult.
 +  SDValue LowerCall(TargetLowering::CallLoweringInfo &CLI,
@@ -263,7 +263,7 @@ index 000000000..a9b442e47
 +
 +  SDValue LowerOperation(SDValue Op, SelectionDAG &DAG) const override;
 +
-+  /// Custom result legalization (LLVM-122t / LLVM-128t).  Two uses:
++  /// Custom result legalization.  Two uses:
 +  ///   - `llvm.dadao.clmul.wide`: its result is i128, which is not a legal
 +  ///     DADAO type, and the generic type legalizer has no expansion for an
 +  ///     INTRINSIC_WO_CHAIN node.  Replaced by a BUILD_PAIR over
@@ -275,7 +275,7 @@ index 000000000..a9b442e47
 +  void ReplaceNodeResults(SDNode *N, SmallVectorImpl<SDValue> &Results,
 +                          SelectionDAG &DAG) const override;
 +
-+  /// Bit scans define the zero input in hardware (LLVM-128t): `ctlz`/`cttz`
++  /// Bit scans define the zero input in hardware: `ctlz`/`cttz`
 +  /// with `hd = 63` return 64 for 0 (contract-isa.md), so speculating
 +  /// one is always cheap.  Without this override CodeGenPrepare's
 +  /// `despeculateCountZeros` wraps every *defined* `ctlz`/`cttz` in a
@@ -284,7 +284,7 @@ index 000000000..a9b442e47
 +  bool isCheapToSpeculateCttz(Type *) const override { return true; }
 +  bool isCheapToSpeculateCtlz(Type *) const override { return true; }
 +
-+  /// `llvm.fmuladd` fusion (LLVM-123t).  SelectionDAGBuilder turns the
++  /// `llvm.fmuladd` fusion.  SelectionDAGBuilder turns the
 +  /// `llvm.fmuladd` intrinsic (and `fmuladd`-contracted `a*b+c`) into a single
 +  /// ISD::FMA exactly when this hook says fusing is profitable/equally cheap.
 +  /// The ISA's `fofma`/`ftfma` ARE one instruction (four operands, single
@@ -294,7 +294,7 @@ index 000000000..a9b442e47
 +  bool isFMAFasterThanFMulAndFAdd(const MachineFunction &MF,
 +                                  EVT VT) const override;
 +
-+  /// Atomic ordering support (LLVM-121t, ADR-0034).  DADAO is a weak memory
++  /// Atomic ordering support (ADR-0034).  DADAO is a weak memory
 +  /// model whose only atomics are `lr`/`sc`, and the ISA has no AMO: atomic
 +  /// loads/stores are ordinary narrow/wide accesses bracketed by `fence`
 +  /// (AtomicExpandPass inserts the fences at IR level, see emitLeadingFence /
@@ -312,7 +312,7 @@ index 000000000..a9b442e47
 +  AtomicExpansionKind
 +  shouldExpandAtomicRMWInIR(const AtomicRMWInst *RMW) const override;
 +
-+  /// Stack-protector guard placement (m14-llvm-002).  The only guard DADAO
++  /// Stack-protector guard placement.  The only guard DADAO
 +  /// supports is the external global `__stack_chk_guard`, so the generic
 +  /// declaration (external, pointer-wide, ABI-aligned) is exactly right and is
 +  /// inherited.  The one thing the generic hook cannot know is that a `tls`
@@ -325,7 +325,7 @@ index 000000000..a9b442e47
 +  void insertSSPDeclarations(Module &M,
 +                             const LibcallLoweringInfo &Libcalls) const override;
 +
-+  /// Expand the lr/sc CAS pseudos into the retry loop (LLVM-121t).  The hook
++  /// Expand the lr/sc CAS pseudos into the retry loop.  The hook
 +  /// runs in FinalizeISel (before register allocation), which is where new
 +  /// basic blocks can still be created; the loop body only contains lr/sc,
 +  /// two branches and (at worst) register spills, all of which leave the
@@ -335,7 +335,7 @@ index 000000000..a9b442e47
 +
 +private:
 +  /// Copy call results out of the return registers (RetCC_DADAO) into virtual
-+  /// registers (LLVM-039t).
++  /// registers.
 +  SDValue LowerCallResult(SDValue Chain, SDValue InGlue,
 +                          CallingConv::ID CallConv, bool IsVarArg,
 +                          const SmallVectorImpl<ISD::InputArg> &Ins,
@@ -347,7 +347,7 @@ index 000000000..a9b442e47
 +                     SDValue Dest, const SDLoc &DL, SelectionDAG &DAG) const;
 +  SDValue LowerBRCOND(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// Compare-as-value lowering (LLVM-069t).  `icmp` used as a value (SETCC
++  /// Compare-as-value lowering.  `icmp` used as a value (SETCC
 +  /// surviving the i1 -> i64 promotion) selects constants 1/0; a ternary /
 +  /// if-conversion SELECT_CC selects its two arms.  Both compute a cmp* result
 +  /// (-1/0/1) and normalise it through cs.* (contract-isa.md).
@@ -363,11 +363,11 @@ index 000000000..a9b442e47
 +                         SelectionDAG &DAG) const;
 +
 +  /// Lower a dense `switch` (ISD::BR_JT) to a DADAOISD::BR_JT node carrying the
-+  /// jump-table index and the (TargetJumpTable) table symbol (LLVM-072t,
-+  /// ISS-177/G3); the indirect load+jump is selected in DADAOISelDAGToDAG.
++  /// jump-table index and the (TargetJumpTable) table symbol (ISS-177/G3);
++  /// the indirect load+jump is selected in DADAOISelDAGToDAG.
 +  SDValue LowerBR_JT(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// Lower an indirect branch (ISD::BRIND, LLVM-102t) to a DADAOISD::BRIND
++  /// Lower an indirect branch (ISD::BRIND) to a DADAOISD::BRIND
 +  /// node whose target operand is a GPRB virtual register.  The address is a
 +  /// C data value (function pointer / `&&label`, contract-isa.md: the
 +  /// rrii base must be an RB register), so it is copied into GPRB with
@@ -375,12 +375,12 @@ index 000000000..a9b442e47
 +  /// `jump rbtarget, rd0, 0`.  `rb0` is the IP and cannot be the base.
 +  SDValue LowerBRIND(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// Local-exec TLS address lowering (LLVM-100t).  `ISD::GlobalTLSAddress`
++  /// Local-exec TLS address lowering.  `ISD::GlobalTLSAddress`
 +  /// becomes DADAOISD::TLS_ADDR carrying the TargetGlobalAddress; the selector
 +  /// materializes the symbol's TPOFF (an R_DADAO_ABS48 sequence on the STT_TLS
 +  /// symbol) and adds TP (`rb3`).  Only the local-exec model is implemented:
 +  /// global-dynamic / local-dynamic / initial-exec need the dynamic TLS
-+  /// relocations 10/11/12 (`D2`, M9+/LLVM-117t) and are rejected with a
++  /// relocations 10/11/12 (`D2`, M9+) and are rejected with a
 +  /// diagnostic (contract-dynlink.md: unsupported => explicit error).
 +  SDValue LowerGlobalTLSAddress(SDValue Op, SelectionDAG &DAG) const;
 +
@@ -390,12 +390,12 @@ index 000000000..a9b442e47
 +  /// register.
 +  SDValue getThreadPointer(const SDLoc &DL, SelectionDAG &DAG) const;
 +
-+  /// Intrinsic lowering entry point for ISD::INTRINSIC_WO_CHAIN (LLVM-100t:
++  /// Intrinsic lowering entry point for ISD::INTRINSIC_WO_CHAIN:
 +  /// only `llvm.thread.pointer` is handled; anything else returns an empty
 +  /// SDValue so the legalizer keeps the generic path).
 +  SDValue LowerINTRINSIC_WO_CHAIN(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// Atomic lowering (LLVM-121t, ADR-0034 D2/D6).
++  /// Atomic lowering (ADR-0034 D2/D6).
 +  ///
 +  ///   ISD::ATOMIC_FENCE -> DADAOISD::FENCE carrying the `fm`/`pred`/`succ`
 +  ///     immediate; the ordering mapping is:
@@ -421,7 +421,7 @@ index 000000000..a9b442e47
 +  SDValue LowerVAARG(SDValue Op, SelectionDAG &DAG) const;
 +  SDValue LowerVACOPY(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// ISD::FMINNUM / ISD::FMAXNUM (LLVM-124t, contract-fp.md §minmax): rewrite to
++  /// ISD::FMINNUM / ISD::FMAXNUM (contract-fp.md §minmax): rewrite to
 +  /// the well-defined FMINNUM_IEEE / FMAXNUM_IEEE, which the ISA instructions
 +  /// `ftmin`/`ftmax`/`fomin`/`fomax` implement exactly.  Unlike LLVM's generic
 +  /// expansion this inserts no FCANONICALIZE (LangRef leaves minnum's sNaN
@@ -429,20 +429,20 @@ index 000000000..a9b442e47
 +  /// that contract-fp.md §minmax requires on an sNaN input).
 +  SDValue LowerMinMaxNum(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// ISD:IS_FPCLASS (LLVM-126t, contract-fp.md): `focls`/`ftcls` already
-+  /// produce exactly the 10-bit one-hot mask of LLVM's FPClassTest (SPEC-156t
-+  /// aligned the bit order), so `is.fpclass(x, M)` is the class word AND the
++  /// ISD:IS_FPCLASS (contract-fp.md): `focls`/`ftcls` already
++  /// produce exactly the 10-bit one-hot mask of LLVM's FPClassTest (bit order
++  /// aligned), so `is.fpclass(x, M)` is the class word AND the
 +  /// mask, tested != 0.  A single-class mask skips the AND and compares the
 +  /// class word against the one-hot constant directly.
 +  SDValue LowerIS_FPCLASS(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// ISD:FLDEXP (LLVM-126t, contract-fp.md; SPEC-181t C1): `ldexp(x, n)` is
++  /// ISD:FLDEXP (contract-fp.md C1): `ldexp(x, n)` is
 +  /// `fosclb` with the exponent in `rdHD` (an RD-bank signed 64-bit integer),
 +  /// so sign-extend the i32 exponent to i64 and select `fosclb`/`ftsclb`; no
 +  /// FP conversion of the exponent is needed.
 +  SDValue LowerFLDEXP(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// ISD::FP_TO_SINT_SAT / ISD::FP_TO_UINT_SAT (LLVM-126t): the hardware
++  /// ISD::FP_TO_SINT_SAT / ISD::FP_TO_UINT_SAT: the hardware
 +  /// conversion saturates to the result width and raises NV, which is exactly
 +  /// the saturating conversion -- except that LangRef defines NaN -> 0 while
 +  /// the hardware returns the saturated extreme, so a SETUO select adds the
@@ -450,7 +450,7 @@ index 000000000..a9b442e47
 +  /// (libcall-free) expansion.
 +  SDValue LowerFP_TO_INT_SAT(SDValue Op, SelectionDAG &DAG) const;
 +
-+  /// ISD:GET_ROUNDING / ISD:SET_ROUNDING (LLVM-126t, contract-fp.md):
++  /// ISD:GET_ROUNDING / ISD:SET_ROUNDING (contract-fp.md):
 +  /// read/write `rf0[33:32]`.  The hardware encoding is 00 RNE, 01 RTZ,
 +  /// 10 RDN, 11 RUP; FLT_ROUNDS is 0 RTZ, 1 RNE, 2 RUP, 3 RDN, so the two
 +  /// differ by bit 0 (FLT = hw ^ 1).  A constant mode is one `set.w`; a dynamic

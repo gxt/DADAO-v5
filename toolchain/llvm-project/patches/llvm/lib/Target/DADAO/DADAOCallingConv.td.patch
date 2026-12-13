@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOCallingConv.td b/llvm/lib/Target/DADAO/DADAOCallingConv.td
 new file mode 100644
-index 000000000..f10f01755
+index 000000000..a915e3a30
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOCallingConv.td
 @@ -0,0 +1,146 @@
@@ -50,7 +50,7 @@ index 000000000..f10f01755
 +  // Promote i8/i16/i32 arguments to i64 (contract-abi.md).
 +  CCIfType<[i8, i16, i32], CCPromoteToType<i64>>,
 +
-+  // `long double` = binary128 (LLVM-106t; ADR-0030 D2, ADR-0031 D6).  The
++  // `long double` = binary128 (ADR-0030 D2, ADR-0031 D6).  The
 +  // value is carried as two 64-bit halves; the target lowering marks both
 +  // halves with ValVT = f128 before CC analysis (a 128-bit value cannot be one
 +  // register on this target).  CC_DADAO_F128_Pair assigns the pair to two
@@ -67,7 +67,7 @@ index 000000000..f10f01755
 +  CCIfType<[i128], CCCustom<"CC_DADAO_I128_Pair">>,
 +
 +  // Floating-point arguments -> RF bank (rf16..rf31), independent count
-+  // (contract-abi.md; M6, LLVM-066t). HFA elements (all f32 or all
++  // (contract-abi.md; M6). HFA elements (all f32 or all
 +  // f64, <= 8 of them) flatten to individual floating-point scalars upstream,
 +  // so each element is assigned one RF slot here, starting at rf16.
 +  CCIfType<[f32, f64], CCAssignToReg<[rf16, rf17, rf18, rf19, rf20, rf21,
@@ -127,7 +127,7 @@ index 000000000..f10f01755
 +// Callee-saved registers / call-preserved mask
 +//
 +// CSR = rd32..rd63 ∪ rb32..rb63 ∪ rf32..rf63 (contract-abi.md, C6;
-+// RF 口径 M6/LLVM-066t).  rb32..rb63 is ONE contiguous callee-saved pool and
++// RF 口径 M6).  rb32..rb63 is ONE contiguous callee-saved pool and
 +// rb63 is an ordinary member of it (ADR-0018 C7 D3/D6 rev. 2026-10-19); the
 +// frame pointer is rb2, which is reserved unconditionally and is therefore not
 +// part of the CSR.  SP (rb1) is NOT part of the generic CSR (it is maintained

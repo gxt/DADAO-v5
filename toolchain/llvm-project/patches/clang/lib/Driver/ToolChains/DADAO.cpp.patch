@@ -1,6 +1,6 @@
 diff --git a/clang/lib/Driver/ToolChains/DADAO.cpp b/clang/lib/Driver/ToolChains/DADAO.cpp
 new file mode 100644
-index 000000000..9c90ddbdd
+index 000000000..34c57458a
 --- /dev/null
 +++ b/clang/lib/Driver/ToolChains/DADAO.cpp
 @@ -0,0 +1,254 @@
@@ -111,10 +111,10 @@ index 000000000..9c90ddbdd
 +  // freestanding builtin headers and the target sysroot (added above) apply.
 +  CC1Args.push_back("-nostdsysteminc");
 +
-+  // Thread-local storage model (LLVM-100t).  The backend implements the static
++  // Thread-local storage model.  The backend implements the static
 +  // local-exec model only (address = TP(`rb3`) + TPOFF; contract-abi.md,
 +  // contract-dynlink.md). clang's generic default is global-dynamic, which
-+  // needs the dynamic TLS relocations 10/11/12 (`D2`, deferred to M9+/LLVM-117t),
++  // needs the dynamic TLS relocations 10/11/12 (`D2`, deferred to M9+),
 +  // so a non-PIC compile defaults to local-exec here.  An explicit
 +  // `-ftls-model=` still wins (Clang.cpp forwards it), and a PIC compile keeps
 +  // the generic default: the backend then rejects it with an explicit
@@ -187,7 +187,7 @@ index 000000000..9c90ddbdd
 +  }
 +
 +  // ---------------------------------------------------------------------------
-+  // PIC libc for static PIE links (INFRA-108t / ISS-303).
++  // PIC libc for static PIE links (ISS-303).
 +  //
 +  // musl's `libc.a` is built from non-PIC objects (the plain static line), so a
 +  // PIE that links it is rejected by lld: `R_DADAO_ABS48 ... recompile with
@@ -198,7 +198,7 @@ index 000000000..9c90ddbdd
 +  // PIC sibling in the same directory.
 +  //
 +  // The ordinary `-static` line never enters this branch, so its output stays
-+  // byte-identical (the regression criterion of INFRA-108t).  `-shared` links
++  // byte-identical.  `-shared` links
 +  // a DSO (its libc is `libc.so`) and `-r` produces a relocatable object;
 +  // neither is rewritten.
 +  //

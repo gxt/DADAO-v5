@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.h b/llvm/lib/Target/DADAO/DADAOFrameLowering.h
 new file mode 100644
-index 000000000..77e05754a
+index 000000000..45a96f5f1
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.h
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,103 @@
 +//===-- DADAOFrameLowering.h - Define frame lowering for DADAO -*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -12,14 +12,15 @@ index 000000000..77e05754a
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// DADAO frame lowering for M3 (LLVM-038t, ADR-0018 C7/C8):
++// DADAO frame lowering for M3 (ADR-0018 C7/C8):
 +//   - SP-only by default (frame register rb1); a frame pointer (rb2) is built
 +//     only when hasFPImpl holds (var-sized objects / frame address taken /
 +//     stack realignment / -fno-omit-frame-pointer).  rb2 is reserved
 +//     unconditionally; rb63 is an ordinary callee-saved register.
 +//   - prologue/epilogue adjust SP with `add.si` (in-place, 18-bit immediate)
 +//     and save/restore the old FP with `st.o`/`ld.o`.
-+//   - callee-saved register sets (CSR) are LLVM-039t; this task only reserves
++//   - callee-saved register sets (CSR) are not saved here; this frame only
++//     reserves
 +//     the frame structure for them.
 +//
 +//===----------------------------------------------------------------------===//
@@ -64,7 +65,7 @@ index 000000000..77e05754a
 +  void processFunctionBeforeFrameFinalized(MachineFunction &MF,
 +                                           RegScavenger *RS = nullptr) const override;
 +
-+  /// Callee-saved register save / restore (ADR-0018 C7 D4 form 4, LLVM-064t).
++  /// Callee-saved register save / restore (ADR-0018 C7 D4 form 4).
 +  /// Handled here (not by the per-register default) so that contiguous
 +  /// same-bank runs can be emitted as a single `stm.o`/`ldm.o`.  The actual
 +  /// code is emitted from emitPrologue/emitEpilogue, where the frame-object
@@ -79,7 +80,7 @@ index 000000000..77e05754a
 +                                   MutableArrayRef<CalleeSavedInfo> CSI,
 +                                   const TargetRegisterInfo *TRI) const override;
 +
-+  /// Expand / drop the call-frame pseudos (ADJCALLSTACKDOWN/UP, LLVM-039t).
++  /// Expand / drop the call-frame pseudos (ADJCALLSTACKDOWN/UP).
 +  /// SP-only functions reserve the outgoing argument area in the prologue
 +  /// (`hasReservedCallFrame`), so the pseudo is simply dropped; a frame pointer
 +  /// function adjusts SP around the call site instead.

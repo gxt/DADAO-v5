@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 new file mode 100644
-index 000000000..2c3a6aadd
+index 000000000..3c908e33f
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 @@ -0,0 +1,963 @@
@@ -12,8 +12,8 @@ index 000000000..2c3a6aadd
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// DADAO DAG-to-DAG instruction selector (M3 skeleton, LLVM-033t; i64
-+// arithmetic, LLVM-035t; compare/branch, LLVM-037t).  It wires the
++// DADAO DAG-to-DAG instruction selector (M3 skeleton; i64 arithmetic,
++// compare/branch).  It wires the
 +// TableGen-generated matcher (DADAOGenDAGISel.inc) and additionally handles
 +// the nodes that cannot be expressed reliably as TableGen patterns:
 +//   - ISD::Constant  -> CONST_WYDE pseudo (64-bit materialization, C12)
@@ -68,11 +68,11 @@ index 000000000..2c3a6aadd
 +
 +  // Address matcher for the load/store patterns (DADAOAddr complex pattern):
 +  // folds `base + simm12` and keeps a frame index as the base operand so
-+  // PrologEpilogInserter can resolve it (LLVM-038t).
++  // PrologEpilogInserter can resolve it.
 +  bool SelectAddr(SDValue Addr, SDValue &Base, SDValue &Offset);
 +
-+  // Memory clobber/operand selection for inline asm (`"m"`, `"o"`; ISS-197 /
-+  // LLVM-119t).  The generic SelectionDAGISel hook returns true ("not
++  // Memory clobber/operand selection for inline asm (`"m"`, `"o"`; ISS-197).
++  // The generic SelectionDAGISel hook returns true ("not
 +  // implemented") which the caller turns into
 +  //   report_fatal_error("Could not match memory address.  Inline asm failure!")
 +  // i.e. a hard abort; this override selects the DADAO `[rb, imms12]` address
@@ -90,7 +90,7 @@ index 000000000..2c3a6aadd
 +  void SelectPointerSub(SDNode *N);
 +  // GF(2) multiply, both halves: llvm.dadao.clmul (INTRINSIC_WO_CHAIN) and
 +  // DADAOISD::CLMUL (the i128 form after result legalization) -> one
-+  // CLMUL_LOHI_PSEUDO (ADR-0035; LLVM-122t).
++  // CLMUL_LOHI_PSEUDO (ADR-0035).
 +  void SelectCLMULPair(SDNode *N);
 +  // True if V is an i64 value currently held in the GPRB (pointer/address)
 +  // bank, i.e. a CopyFromReg of a GPRB virtual register created by
@@ -141,23 +141,23 @@ index 000000000..2c3a6aadd
 +  }
 +  // A frame object address (alloca / stack slot used as a pointer value).
 +  // ISel visits users before operands, so this is still a raw ISD::FrameIndex
-+  // here; it is later materialized to FRAME_ADDR (GPRB, LLVM-038t) and the
++  // here; it is later materialized to FRAME_ADDR (GPRB) and the
 +  // ReplaceNode updates our operand in place.
 +  if (V.getOpcode() == ISD::FrameIndex)
 +    return true;
-+  // The address of a global/static object (LLVM-055t) is by definition a
++  // The address of a global/static object is by definition a
 +  // pointer-bank value; it is materialized to GLOBAL_ADDR (GPRB) below.
 +  if (V.getOpcode() == ISD::GlobalAddress)
 +    return true;
-+  // The address of a thread-local object (LLVM-100t) is pointer-bank too; it is
++  // The address of a thread-local object is pointer-bank too; it is
 +  // materialized to TP + TPOFF in GPRB below.
 +  if (V.getOpcode() == ISD::GlobalTLSAddress)
 +    return true;
 +  // Machine nodes whose result already lives in the GPRB bank: a frame object
-+  // address materialized for a *value* use (FRAME_ADDR, LLVM-038t, e.g. an
++  // address materialized for a *value* use (FRAME_ADDR, e.g. an
 +  // alloca used as a pointer), the result of a pointer add already selected
 +  // to add.o (chained GEPs), and the PIC GOT access that replaces a
-+  // GlobalAddress under -fPIC/-fPIE (LLVM-094t; the `aip.si`/`ld.o` pair
++  // GlobalAddress under -fPIC/-fPIE (the `aip.si`/`ld.o` pair
 +  // PCREL_LOAD since ADR-0029 D4).  Keeping these on the single-instruction
 +  // path is what turns `base + offset` into one add.o instead of `rb2rd` +
 +  // GPRD add + `rd2rb`.
@@ -165,7 +165,7 @@ index 000000000..2c3a6aadd
 +    switch (V.getMachineOpcode()) {
 +    case DADAO::FRAME_ADDR:
 +    case DADAO::add_o_bbd:
-+    // PIC GOT access (LLVM-094t; since ADR-0029 D4 the `aip.si`/`ld.o` pair
++    // PIC GOT access (since ADR-0029 D4 the `aip.si`/`ld.o` pair
 +    // inside PCREL_LOAD): the pair's result is the slot content, i.e. the
 +    // symbol's address, and it lands in GPRB.
 +    case DADAO::PCREL_LOAD:
@@ -186,7 +186,7 @@ index 000000000..2c3a6aadd
 +  const SDLoc DL(Node);
 +  // Materialize any integer constant through CONST_WYDE (C12: set.zw/set.ow +
 +  // or.w/andn.w, no constant pool).  The pseudo is expanded post-RA.
-+  // Since LLVM-127t the result may be a narrow legal type (i8/i16/i32); the
++  // the result may be a narrow legal type (i8/i16/i32); the
 +  // expansion writes the full 64 bits from the sign-extended value, which is
 +  // exact for the IR-width low bits (narrow values have no defined upper half).
 +  SDValue Val = CurDAG->getTargetConstant(C->getSExtValue(), DL, MVT::i64);
@@ -207,7 +207,7 @@ index 000000000..2c3a6aadd
 +
 +void DADAODAGToDAGISel::SelectPointerSub(SDNode *N) {
 +  const SDLoc DL(N);
-+  // sub.o rd, rb, rb: two GPRB operands, GPRD result (LLVM-043t MC).
++  // sub.o rd, rb, rb: two GPRB operands, GPRD result (MC).
 +  SDNode *M = CurDAG->getMachineNode(DADAO::sub_o_dbb, DL, MVT::i64,
 +                                     N->getOperand(0), N->getOperand(1));
 +  ReplaceNode(N, M);
@@ -220,7 +220,7 @@ index 000000000..2c3a6aadd
 +
 +  // A frame index stays in the base operand position; PrologEpilogInserter's
 +  // eliminateFrameIndex later turns it into `[rbsp/rb2 (FP), offset]`
-+  // (ADR-0018 C7/C8, LLVM-038t).
++  // (ADR-0018 C7/C8).
 +  if (auto *FIN = dyn_cast<FrameIndexSDNode>(Addr)) {
 +    Base = CurDAG->getTargetFrameIndex(FIN->getIndex(), VT);
 +    Offset = CurDAG->getTargetConstant(0, DL, VT);
@@ -249,7 +249,7 @@ index 000000000..2c3a6aadd
 +bool DADAODAGToDAGISel::SelectInlineAsmMemoryOperand(
 +    const SDValue &Op, InlineAsm::ConstraintCode ConstraintID,
 +    std::vector<SDValue> &OutOps) {
-+  // ISS-197 / LLVM-119t: an inline-asm memory operand is printed as the DADAO
++  // ISS-197: an inline-asm memory operand is printed as the DADAO
 +  // `[rb, imms12]` address form (DADAOAsmPrinter::PrintAsmMemoryOperand), so it
 +  // is selected exactly like a load/store address and yields the same two
 +  // machine operands (base, offset).  PrologEpilogInserter resolves a frame
@@ -307,14 +307,14 @@ index 000000000..2c3a6aadd
 +  switch (Node->getOpcode()) {
 +  case ISD::SIGN_EXTEND:
 +  case ISD::ZERO_EXTEND: {
-+    // LLVM-127t narrow negation must keep the rd0 form even when an enclosing
++    // narrow negation must keep the rd0 form even when an enclosing
 +    // extend is present.  Handle the extend root before the generic TableGen
 +    // patterns can materialise the zero operand as CONST_WYDE.  The narrow
 +    // subtraction and the canonical extension remain two distinct operations,
 +    // matching the existing negation contract and m6-not-neg.ll.
 +    //
 +    // The replacement node must carry the extend node's *own* result type
-+    // (LLVM-140t): a narrow operand is extended either to i64 (the common case)
++    // itself: a narrow operand is extended either to i64 (the common case)
 +    // or to another narrow legal type -- e.g. `sext i16 -> i32` from `-x`
 +    // truncated to i16.  `SelectionDAG::ReplaceAllUsesWith` asserts when the
 +    // result types differ, so typing the `ext.*` node at the requested type is
@@ -348,7 +348,7 @@ index 000000000..2c3a6aadd
 +    break;
 +  }
 +  case ISD::Constant: {
-+    // All legal integer widths: i64 plus the narrow i8/i16/i32 of LLVM-127t.
++    // All legal integer widths: i64 plus the narrow i8/i16/i32.
 +    // (i1 never reaches ISel -- it is promoted to i8 -- so it is not listed.)
 +    const EVT CVT = Node->getValueType(0);
 +    if (CVT == MVT::i8 || CVT == MVT::i16 || CVT == MVT::i32 ||
@@ -359,7 +359,7 @@ index 000000000..2c3a6aadd
 +    break;
 +  }
 +  case ISD::ConstantFP: {
-+    // Floating-point constants (M6, LLVM-066t).  There is no constant pool in
++    // Floating-point constants (M6).  There is no constant pool in
 +    // this backend (M3/M4 have no .rodata pool path), so an f64/f32 constant is
 +    // materialized as its integer bit pattern in GPRD (CONST_WYDE) and then
 +    // copied bit-for-bit into RF (rd2rf, contract-fp.md). The RF register
@@ -381,7 +381,7 @@ index 000000000..2c3a6aadd
 +  case ISD::FrameIndex: {
 +    // A frame object address used as a value (not folded into a load/store
 +    // address by SelectAddr): materialize it into a GPRB register.  The target
-+    // frame index is resolved by eliminateFrameIndex (LLVM-038t).
++    // frame index is resolved by eliminateFrameIndex.
 +    auto *FIN = cast<FrameIndexSDNode>(Node);
 +    SDValue TFI = CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i64);
 +    SDNode *M = CurDAG->getMachineNode(DADAO::FRAME_ADDR, SDLoc(Node),
@@ -390,12 +390,12 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case ISD::BlockAddress: {
-+    // `&&label` used as a value (LLVM-102t).  The result lives in GPRB (address
++    // `&&label` used as a value.  The result lives in GPRB (address
 +    // bank), so BRIND can use it as the rrii base directly.
 +    const SDLoc DL(Node);
 +    auto *BA = cast<BlockAddressSDNode>(Node);
 +
-+    // PIC (-fPIC / -fPIE, m23-llvm-006): the same rule as for a global address
++    // PIC (-fPIC / -fPIE): the same rule as for a global address
 +    // -- the block's address must come from its `.got` slot, never from a
 +    // link-time absolute materialization.  The 3-slice inline form below is an
 +    // R_DADAO_ABS48 *instruction* relocation, which is resolved at link time
@@ -450,7 +450,7 @@ index 000000000..2c3a6aadd
 +    auto *GA = cast<GlobalAddressSDNode>(Node);
 +    const SDLoc DL(Node);
 +
-+    // PIC (-fPIC / -fPIE, LLVM-094t; address formation ADR-0029 D4): the
++    // PIC (-fPIC / -fPIE; address formation ADR-0029 D4): the
 +    // address comes from the symbol's GOT slot -- never from a link-time
 +    // absolute materialization, because the load base of a shared object / PIE
 +    // is unknown at link time.  Since ADR-0029 the slot is reached through the
@@ -472,7 +472,7 @@ index 000000000..2c3a6aadd
 +      return;
 +    }
 +
-+    // Absolute 48-bit address of a global/static object (LLVM-055t).  Fold any
++    // Absolute 48-bit address of a global/static object.  Fold any
 +    // constant offset into the TargetGlobalAddress addend (carried as the RELA
 +    // r_addend) so the address is materialized by the fixed 3-slice
 +    // set.zw/or.w sequence (GLOBAL_ADDR).  The MC layer records each slice as
@@ -489,7 +489,7 @@ index 000000000..2c3a6aadd
 +  case ISD::SHL:
 +  case ISD::SRL:
 +  case ISD::SRA: {
-+    // Constant shift (narrow: LLVM-127t; i64: LLVM-137t): fold to the
++    // Constant shift (narrow and i64): fold to the
 +    // one-instruction orri form.  A TableGen immediate leaf cannot express this
 +    // -- the DAG shift amount has the narrow operand type while the `immu6`
 +    // operand is i64 -- so it is done here.  `immu6 >= W` is an ILLI in
@@ -564,7 +564,7 @@ index 000000000..2c3a6aadd
 +      SelectPointerSub(Node);
 +      return;
 +    }
-+    // Narrow negation `0 - x` (LLVM-127t): the narrow sub has no immediate
++    // Narrow negation `0 - x`: the narrow sub has no immediate
 +    // form, so materialising the zero would cost an extra instruction; rd0 is
 +    // hardwired zero, hence `sub.s{b,w,t} dst, rd0, src` is the one-instruction
 +    // negation (contract-isa.md `neg.*`).
@@ -585,7 +585,7 @@ index 000000000..2c3a6aadd
 +    break;
 +  }
 +  case DADAOISD::TLS_ADDR: {
-+    // Local-exec TLS address (LLVM-100t): address = TP + TPOFF, TP = rb3
++    // Local-exec TLS address: address = TP + TPOFF, TP = rb3
 +    // (contract-abi.md). Operand [0] is the TargetGlobalAddress of the
 +    // `__thread` object.
 +    //
@@ -598,7 +598,7 @@ index 000000000..2c3a6aadd
 +    // symbol's TLS-block offset for an STT_TLS symbol, which -- with
 +    // TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0 (contract-dynlink.md) -
 +    // is exactly TPOFF(sym) (contract-dynlink.md). No dynamic TLS
-+    // relocation (10/11/12/13) is emitted; those stay for D2/LLVM-117t.
++    // relocation (10/11/12/13) is emitted; those stay for D2.
 +    const SDLoc DL(Node);
 +    SDValue Off = SDValue(
 +        CurDAG->getMachineNode(DADAO::TLS_OFFSET, DL, MVT::i64,
@@ -611,7 +611,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::TLS_IE_ADDR: {
-+    // Initial-exec TLS address (LLVM-117t): address = TP + slot content.
++    // Initial-exec TLS address: address = TP + slot content.
 +    //
 +    //   aip.si rbX, <tprel slot>             (R_DADAO_PCREL_HI)
 +    //   ld.o   rbX, [rbX, %pcrel_lo(site)]   (R_DADAO_PCREL_LO)
@@ -638,7 +638,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::TLS_GD_ADDR: {
-+    // Global-dynamic TLS index address (LLVM-117t): the operand's slot holds
++    // Global-dynamic TLS index address: the operand's slot holds
 +    // the address of the `tls_index` pair, so the ordinary PC-relative GOT
 +    // access loads it into an RB register; the call lowering then passes it as
 +    // the first (pointer) argument to __tls_get_addr.
@@ -649,7 +649,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::BR_JT: {
-+    // Dense switch dispatch (LLVM-072t, ISS-177/G3).  Operands:
++    // Dense switch dispatch (ISS-177/G3).  Operands:
 +    //   [0] chain, [1] index (GPRD i64), [2] TargetJumpTable.
 +    // The jump table lives in a read-only data section and holds one 8-byte
 +    // absolute case address per entry (EK_BlockAddress; each `.quad LBB` is an
@@ -668,7 +668,7 @@ index 000000000..2c3a6aadd
 +    SDValue Scale = CurDAG->getTargetConstant(3, DL, MVT::i64);
 +    SDValue Zero = CurDAG->getTargetConstant(0, DL, MVT::i64);
 +
-+    // PIC (-fPIC / -fPIE, LLVM-094t; address formation ADR-0029 D4): the table
++    // PIC (-fPIC / -fPIE; address formation ADR-0029 D4): the table
 +    // base must not be a link-time absolute address, so it is taken from a GOT
 +    // slot (`.got`, 8-byte absolute data field) reached through the same
 +    // PC-relative hi/lo pair as a global address (ADR-0026 D5, ADR-0026 D7):
@@ -702,7 +702,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::BRIND: {
-+    // Indirect branch (`indirectbr` / C `goto *p`, LLVM-102t).  Operands:
++    // Indirect branch (`indirectbr` / C `goto *p`).  Operands:
 +    //   [0] chain, [1] target (a GPRB virtual register, put there by
 +    //       LowerBRIND's CopyToReg: rd2rb when the value came from RD).
 +    // The rrii jump takes its base from RB and adds an RD offset
@@ -724,7 +724,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::CALL: {
-+    // Call (LLVM-039t direct; M6 adds indirect): the DADAOISD::CALL operands
++    // Call (direct; M6 adds indirect): the DADAOISD::CALL operands
 +    // are chain, callee, [RegisterMask], [argument Registers...], [glue].
 +    // A direct callee is a TargetGlobalAddress/TargetExternalSymbol and is
 +    // selected to call_iiii (PC-relative 24-bit).  An indirect callee is a
@@ -769,7 +769,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::TAIL: {
-+    // Real tail-jump (LLVM-074t): the operand list has the same shape as
++    // Real tail-jump: the operand list has the same shape as
 +    // DADAOISD::CALL (chain, callee, [regmask], [argument registers...],
 +    // [glue]).  A direct callee becomes tailjmp_iiii (a `jump` to the symbol);
 +    // an indirect callee (the target address already in a GPRB register)
@@ -814,7 +814,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::FENCE: {
-+    // Memory barrier (LLVM-121t): [0] chain, [1] TargetConstant with the
++    // Memory barrier: [0] chain, [1] TargetConstant with the
 +    // hb/pred/succ bit pattern computed by LowerATOMIC_FENCE.  The `fence`
 +    // def is MC-only (Pattern = []), so it is selected here.
 +    const SDLoc DL(Node);
@@ -829,7 +829,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::ATOMIC_CMP_SWAP: {
-+    // cmpxchg retry loop (LLVM-121t): [0] chain, [1] ptr, [2] cmp, [3] new,
++    // cmpxchg retry loop: [0] chain, [1] ptr, [2] cmp, [3] new,
 +    // [4] TargetConstant width class (0 = b, 1 = w, 2 = t, 3 = o).  Select the
 +    // width-specific pseudo; the lr/sc sequence itself is built by
 +    // DADAOTargetLowering::EmitInstrWithCustomInserter (FinalizeISel).
@@ -889,7 +889,7 @@ index 000000000..2c3a6aadd
 +    }
 +    break;
 +  case ISD::INTRINSIC_WO_CHAIN:
-+    // GF(2) carry-less multiply, both halves (ADR-0035; LLVM-122t).  A target
++    // GF(2) carry-less multiply, both halves (ADR-0035).  A target
 +    // intrinsic with two results cannot be written as a TableGen pattern (its
 +    // DAG node is INTRINSIC_WO_CHAIN with a two-value result list, which the
 +    // pattern matcher cannot bind), so it is selected here; every other
@@ -905,7 +905,7 @@ index 000000000..2c3a6aadd
 +    SelectCLMULPair(Node);
 +    return;
 +  case DADAOISD::CVT_SAT: {
-+    // Saturating float->int (LLVM-126t): [0] fp source, [1] TargetConstant
++    // Saturating float->int: [0] fp source, [1] TargetConstant
 +    // kind.  Bits [1:0] select the saturation width and signedness, bit 2 the
 +    // source format: 0 fo2io, 1 fo2uo, 2 fo2it, 3 fo2ut, 4 ft2io, 5 ft2uo,
 +    // 6 ft2it, 7 ft2ut (contract-fp.md; the conversion writes a full rd).
@@ -922,7 +922,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::WRITE_FCSR_RM: {
-+    // Constant rounding-mode write (LLVM-126t): [0] chain, [1] TargetConstant
++    // Constant rounding-mode write: [0] chain, [1] TargetConstant
 +    // hardware mode.  Select the pseudo that carries the implicit rf0 def; the
 +    // custom inserter turns it into `set.w {rf0}, wp2, imm`.
 +    const SDLoc DL(Node);
@@ -934,7 +934,7 @@ index 000000000..2c3a6aadd
 +    return;
 +  }
 +  case DADAOISD::WRITE_FCSR: {
-+    // Dynamic rounding-mode write (LLVM-126t): [0] chain, [1] the full new
++    // Dynamic rounding-mode write: [0] chain, [1] the full new
 +    // FCSR value.  The custom inserter expands the pseudo to
 +    // `rd2rf {rf0}, {val}`.
 +    const SDLoc DL(Node);

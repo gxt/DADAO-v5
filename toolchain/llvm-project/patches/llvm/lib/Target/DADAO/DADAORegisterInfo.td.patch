@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.td b/llvm/lib/Target/DADAO/DADAORegisterInfo.td
 new file mode 100644
-index 000000000..82246b26c
+index 000000000..74ddbd61f
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.td
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,255 @@
 +//===-- DADAORegisterInfo.td - DADAO Register defs ----------*- tablegen -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -20,8 +20,7 @@ index 000000000..82246b26c
 +//   RF  (float)   rf0–rf63   64-bit, floating-point (M6)
 +//   RA  (retaddr) ra0–ra63   64-bit, return address stack
 +//
-+// Allocatable sets (contract-abi.md; ADR-0018 C7 D6 rev. 2026-10-19;
-+// RF 实现侧放开 M6/LLVM-066t):
++// Allocatable sets (contract-abi.md; ADR-0018 C7 D6; RF allocatable in M6):
 +//   RD: rd4–rd63   (rd0 immutable, rd1 reserved, rd2–rd3 reserved/debug-test)
 +//   RB: rb4–rb63   (rb0=PC, rb1=SP, rb2=FP reserved unconditionally, rb3=TP
 +//                    reserved; rb32–rb63 are the callee-saved pool, rb63 is an
@@ -146,7 +145,7 @@ index 000000000..82246b26c
 +//
 +// contract-abi.md (ADR-0018 C7 D6 rev. 2026-10-19): rd1/rd2–rd3 and
 +// rb2(FP)/rb3(TP) are reserved (not allocatable); rd4–rd7/rb4–rb7 are temporary
-+// (caller-saved) and allocatable.  RF (M6, LLVM-066t): rf0 (FCSR) is reserved,
++// (caller-saved) and allocatable.  RF (M6): rf0 (FCSR) is reserved,
 +// rf1–rf63 are allocatable (rf1–rf31 caller-saved, rf32–rf63 callee-saved).
 +//
 +// GPRD/GPRB are allocatable so that SelectionDAG can create i64 virtual
@@ -159,7 +158,7 @@ index 000000000..82246b26c
 +//===----------------------------------------------------------------------===//
 +
 +// The type list carries every legal integer width: i8/i16/i32 are legal since
-+// LLVM-127t and all live in the same 64-bit register (no sub-registers, C13
++// and all live in the same 64-bit register (no sub-registers, C13
 +// D1).  The list is what `TargetRegisterInfo::isTypeLegalForClass` uses, so it
 +// must name them explicitly -- otherwise a physical<->virtual COPY of a narrow
 +// value is rejected by the machine verifier ("mismatching sizes").
@@ -216,7 +215,7 @@ index 000000000..82246b26c
 +         rb56, rb57, rb58, rb59, rb60, rb61, rb62, rb63
 +    )>;
 +
-+// RB "tail-call" subset (LLVM-131t): rb4-rb31, i.e. the call-clobbered half.
++// RB "tail-call" subset: rb4-rb31, i.e. the call-clobbered half.
 +// The base register of an indirect *tail-jump* must live here: PEI emits the
 +// epilogue (callee-saved restores + frame teardown) immediately before the
 +// terminating jump, so a callee-saved base would be overwritten by the restore
@@ -232,7 +231,7 @@ index 000000000..82246b26c
 +         rb24, rb25, rb26, rb27, rb28, rb29, rb30, rb31
 +    )>;
 +
-+// RF: allocatable in M6 (LLVM-066t; contract-abi.md). rf0 (FCSR) is
++// RF: allocatable in M6 (contract-abi.md). rf0 (FCSR) is
 +// reserved in DADAORegisterInfo::getReservedRegs; the allocator therefore only
 +// ever hands out rf1–rf63.  f64 and f32 share this single 64-bit class.
 +def GPRF : RegisterClass<"DADAO", [f64, f32], 64,

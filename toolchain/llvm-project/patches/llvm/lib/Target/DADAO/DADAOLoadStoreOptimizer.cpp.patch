@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOLoadStoreOptimizer.cpp b/llvm/lib/Target/DADAO/DADAOLoadStoreOptimizer.cpp
 new file mode 100644
-index 000000000..24e52b6d6
+index 000000000..e60678796
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOLoadStoreOptimizer.cpp
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,375 @@
 +//===-- DADAOLoadStoreOptimizer.cpp - form ldm/stm from bursts --*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -12,7 +12,7 @@ index 000000000..24e52b6d6
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// Post-RA formation of `ldm.o` / `stm.o` (LLVM-129t).
++// Post-RA formation of `ldm.o` / `stm.o`.
 +//
 +// The ISA addresses a multi-register transfer with
 +//   ldm.o {rdHA : rdHA+immu6-1}, [rbHB, rdHC]
@@ -86,8 +86,7 @@ index 000000000..24e52b6d6
 +// -dadao-disable-ldm-stm: turn every multi-register transfer off.  This is the
 +// single switch that also disables the callee-saved batching in
 +// DADAOFrameLowering (via DADAO::ldmStmDisabled), so a test can assert the
-+// batched assembly form and prove that the assertion is reachable
-+// (evidence: .work/evidence/LLVM-129t/run.sh).
++// batched assembly form.
 +static cl::opt<bool> DisableLdmStm(
 +    "dadao-disable-ldm-stm", cl::Hidden, cl::init(false),
 +    cl::desc("DADAO: disable all ldm/stm formation (prologue batching and "

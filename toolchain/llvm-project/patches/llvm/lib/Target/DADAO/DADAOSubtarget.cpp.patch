@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.cpp b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
 new file mode 100644
-index 000000000..164244c42
+index 000000000..b340251ef
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.cpp
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,287 @@
 +//===-- DADAOSubtarget.cpp - DADAO Subtarget Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -35,7 +35,7 @@ index 000000000..164244c42
 +DADAOSubtarget::~DADAOSubtarget() = default;
 +
 +void DADAOSubtarget::initLibcallLoweringInfo(LibcallLoweringInfo &Info) const {
-+  // M6 / INTEG-023k §A #3 (no libc): select the standard C `mem*` libcalls so
++  // M6 §A #3 (no libc): select the standard C `mem*` libcalls so
 +  // an out-of-line llvm.memcpy/memset/memmove/memcmp lowers to `call memcpy`
 +  // (etc.) instead of an IR loop.  Small constant-size intrinsics remain
 +  // inlined by ISel up to MaxStoresPerMem* (16).  The symbols are resolved by
@@ -45,8 +45,8 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::MEMMOVE, RTLIB::impl_memmove);
 +  Info.setLibcallImpl(RTLIB::MEMCMP, RTLIB::impl_memcmp);
 +
-+  // P1 FP rounding / min-max libcalls (LLVM-080t; INTEG-033k §裁定汇总 #6,
-+  // double precision).  The ISA has no rounding-direction or min/max FP
++  // P1 FP rounding / min-max libcalls (double precision).  The ISA has no
++  // rounding-direction or min/max FP
 +  // instruction (`contracts/opcodes.yaml` scope `fp` carries only
 +  // convert/arith/root/sign/compare/classify — no floor/ceil/trunc/round/rint/
 +  // nearbyint/fmin/fmax), so these DAG nodes are `Expand`ed to an out-of-line
@@ -64,8 +64,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::FMIN_F64, RTLIB::impl_fmin);
 +  Info.setLibcallImpl(RTLIB::FMAX_F64, RTLIB::impl_fmax);
 +
-+  // LLVM-087t (ISS-193(b)): the identical f32 family.  Same rationale as the
-+  // f64 block above — the ISA has no f32 rounding-direction / min-max
++  // The identical f32 family: the ISA has no f32 rounding-direction / min-max
 +  // instruction either, so `ffloor`/`fceil`/`ftrunc`/`fround`/`frint`/
 +  // `fnearbyint`/`fminnum`/`fmaxnum` on f32 must lower to an out-of-line call
 +  // to the standard C routine.  Without these, picolibc sources that compute on
@@ -82,12 +81,12 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::FMIN_F32, RTLIB::impl_fminf);
 +  Info.setLibcallImpl(RTLIB::FMAX_F32, RTLIB::impl_fmaxf);
 +
-+  // INFRA-079t (ADR-0027 D3): i128 division / remainder libcalls
++  // (ADR-0027 D3): i128 division / remainder libcalls
 +  // (compiler-rt `__divti3`/`__udivti3`/`__modti3`/`__umodti3`).  The ISA has no
 +  // 128-bit divide, so LegalizeIntegerTypes (ExpandIntRes_SDIV/UDIV/SREM/UREM)
 +  // emits an out-of-line call; with nothing registered `makeLibCall` aborts with
 +  // "unsupported library call operation" (the `__divti3` class in
-+  // INFRA-078t). RTLIB defaults to `Unsupported` and
++  // that class). RTLIB defaults to `Unsupported` and
 +  // `setTargetRuntimeLibcallSets` has no `else` branch, so a non-table arch like
 +  // dadao must register every libcall it uses explicitly (fact #8).
 +  Info.setLibcallImpl(RTLIB::SDIV_I128, RTLIB::impl___divti3);
@@ -95,7 +94,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::SREM_I128, RTLIB::impl___modti3);
 +  Info.setLibcallImpl(RTLIB::UREM_I128, RTLIB::impl___umodti3);
 +
-+  // INFRA-079t (ADR-0027 D3): the eight FP <-> i128 conversions
++  // (ADR-0027 D3): the eight FP <-> i128 conversions
 +  // (`__fixdfti`/`__fixsfti`/`__fixunsdfti`/`__fixunssfti`,
 +  // `__floattidf`/`__floattisf`/`__floatuntidf`/`__floatuntisf`).  Both
 +  // directions are type-legalizer libcalls: the i128 side is split into two
@@ -110,7 +109,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::UINTTOFP_I128_F64, RTLIB::impl___floatuntidf);
 +  Info.setLibcallImpl(RTLIB::UINTTOFP_I128_F32, RTLIB::impl___floatuntisf);
 +
-+  // LLVM-089t (ISS-193(b) residual): f32 `log`.  The ISA has no `flog`
++  // (ISS-193(b) residual): f32 `log`.  The ISA has no `flog`
 +  // instruction either (`contracts/opcodes.yaml`, scope `fp`), so `llvm.log.f32`
 +  // (opcode `flog`) must lower to an out-of-line call to the standard C `logf`.
 +  // Without it, picolibc `libm/math/sf_log10.c` -- whose fdlibm body computes
@@ -122,7 +121,7 @@ index 000000000..164244c42
 +  // unregistered until a source actually needs it.
 +  Info.setLibcallImpl(RTLIB::LOG_F32, RTLIB::impl_logf);
 +
-+  // LLVM-103t (ISS-267 ④): the f64 counterpart of the `LOG_F32` entry above.
++  // (ISS-267 ④): the f64 counterpart of the `LOG_F32` entry above.
 +  // `llvm.log.f64` (the `flog` DAG node) also has no ISA instruction, so it must
 +  // lower to an out-of-line call to the standard C `log`
 +  // (RTLIB::LOG_F64 -> RTLIB::impl_log).  Without this registration the two
@@ -134,16 +133,16 @@ index 000000000..164244c42
 +  // family stays unregistered until a source actually needs it.
 +  Info.setLibcallImpl(RTLIB::LOG_F64, RTLIB::impl_log);
 +
-+  // LLVM-103t: f64 `log10`, needed once `LOG_F64` unblocks the same case.  The
++  // f64 `log10`, needed once `LOG_F64` unblocks the same case.  The
 +  // first `flog` is gone but consumer-lame's `quantize.c` then aborts with
 +  // "no libcall available for flog10", so `llvm.log10.f64` must lower to the
 +  // standard C `log10` (RTLIB::LOG10_F64 -> RTLIB::impl_log10).  A live compile
 +  // of every TU of both cases reports this as the only remaining missing
-+  // libcall (the next consumer-lame failure is the varargs gap of LLVM-102t,
++  // libcall (the next consumer-lame failure is the varargs gap,
 +  // not a libcall).
 +  Info.setLibcallImpl(RTLIB::LOG10_F64, RTLIB::impl_log10);
 +
-+  // m23-llvm-002 (evidence m23-userland-005): f32/f64 `log2`.  python3's
++  // f32/f64 `log2`.  python3's
 +  // `Modules/mathmodule.c` (`math.log2`) reaches codegen as the `llvm.log2.*`
 +  // intrinsic in that package's build context, and the ISA has no `flog2`
 +  // instruction (`contracts/opcodes.yaml`, scope `fp`), so the DAG node must
@@ -159,7 +158,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::LOG2_F32, RTLIB::impl_log2f);
 +  Info.setLibcallImpl(RTLIB::LOG2_F64, RTLIB::impl_log2);
 +
-+  // m23-llvm-004 (evidence m23-userland-004): f32 `log10`.  The `LOG10_F64`
++  // f32 `log10`.  The `LOG10_F64`
 +  // entry above only covers `double`; a `float` argument to `log10`
 +  // (`llvm.log10.f32`, DAG node `flog10`) has no ISA instruction either
 +  // (`contracts/opcodes.yaml`, scope `fp`), so it must lower to an out-of-line
@@ -172,7 +171,7 @@ index 000000000..164244c42
 +  // needs it (the same one-at-a-time rule as the entries above).
 +  Info.setLibcallImpl(RTLIB::LOG10_F32, RTLIB::impl_log10f);
 +
-+  // LLVM-106t (ADR-0030 D1/D3, ADR-0031 D6): IEEE binary128 soft float.
++  // (ADR-0030 D1/D3, ADR-0031 D6): IEEE binary128 soft float.
 +  // `long double` is f128; with no 128-bit FP register the type legalizer
 +  // turns every f128 value into i128 (two 64-bit halves) and every arithmetic
 +  // / comparison / conversion into an out-of-line compiler-rt TF libcall.
@@ -201,7 +200,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::SINTTOFP_I64_F128, RTLIB::impl___floatditf_f128);
 +  Info.setLibcallImpl(RTLIB::UINTTOFP_I32_F128, RTLIB::impl___floatunsitf);
 +  Info.setLibcallImpl(RTLIB::UINTTOFP_I64_F128, RTLIB::impl___floatunditf_f128);
-+  // i128 <-> binary128 (LLVM-113t; ISS-283).  The i32/i64 forms above do not
++  // i128 <-> binary128 (ISS-283).  The i32/i64 forms above do not
 +  // cover the 128-bit integer conversions: with `long double` = binary128
 +  // (ADR-0030), picolibc's strtold.c reaches `uint_to_fp (i128 -> f128)` and
 +  // aborts with "unsupported library call operation" unless each is
@@ -210,7 +209,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::UINTTOFP_I128_F128, RTLIB::impl___floatuntitf_f128);
 +  Info.setLibcallImpl(RTLIB::FPTOSINT_F128_I128, RTLIB::impl___fixtfti_f128);
 +  Info.setLibcallImpl(RTLIB::FPTOUINT_F128_I128, RTLIB::impl___fixunstfti_f128);
-+  // f128 math libcalls (LLVM-114t; ISS-283 remainder).  The 12 remaining
++  // f128 math libcalls (ISS-283 remainder).  The 12 remaining
 +  // picolibc libm/ld TUs lower floor/rint/round/trunc/log (and latent sqrt/fma)
 +  // to out-of-line calls; without registration makeLibCall aborts with
 +  // "unsupported library call operation".  These are libm entry points
@@ -219,8 +218,8 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::RINT_F128, RTLIB::impl_rintl_f128);
 +  Info.setLibcallImpl(RTLIB::ROUND_F128, RTLIB::impl_roundl_f128);
 +  Info.setLibcallImpl(RTLIB::TRUNC_F128, RTLIB::impl_truncl_f128);
-+  // m20-llvm-012 (m20-testcases-072 follow-up): the two rounding libcalls
-+  // picolibc's `-D_TEST_LONG_DOUBLE` math tests still reach, `ceill` and
++  // The two rounding libcalls that
++  // picolibc's `-D_TEST_LONG_DOUBLE` math tests still reach: `ceill` and
 +  // `nearbyintl`.  With `long double` = binary128 and no 128-bit FP register,
 +  // the type legalizer softens `llvm.ceil.f128` / `llvm.nearbyint.f128` to an
 +  // out-of-line libm call; with no registration makeLibCall aborts with
@@ -231,7 +230,7 @@ index 000000000..164244c42
 +  // the same lit case covers them).
 +  Info.setLibcallImpl(RTLIB::CEIL_F128, RTLIB::impl_ceill_f128);
 +  Info.setLibcallImpl(RTLIB::NEARBYINT_F128, RTLIB::impl_nearbyintl_f128);
-+  // m20-llvm-012: the remaining f128 libm entries the same TUs reach after
++  // the remaining f128 libm entries the same TUs reach after
 +  // the two rounding ones: `llvm.minnum.f128`/`llvm.maxnum.f128`
 +  // (SoftenFloatRes_FMINNUM/FMAXNUM) and `llvm.modf.f128`
 +  // (SoftenFloatRes_FMODF -> RTLIB::getMODF).  Also plain libm symbols.
@@ -241,7 +240,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::FMAX_F128, RTLIB::impl_fmaxl_f128);
 +  Info.setLibcallImpl(RTLIB::MODF_F128, RTLIB::impl_modfl_f128);
 +  Info.setLibcallImpl(RTLIB::LOG_F128, RTLIB::impl_logl_f128);
-+  // m23-llvm-005 (evidence m23-userland-004): f128 `log10` / `log2`.  Only
++  // f128 `log10` / `log2`.  Only
 +  // `log` is registered by the entry above; `log10l`/`log2l` (long double =
 +  // binary128, ADR-0030) have no ISA instruction either
 +  // (`contracts/opcodes.yaml`, scope `fp`), so `llvm.log10.f128` /
@@ -250,7 +249,6 @@ index 000000000..164244c42
 +  // RTLIB::LOG2_F128 -> RTLIB::impl_log2l_f128).  Without these two entries
 +  // codegen aborts with "unsupported library call operation", which is why
 +  // stress-ng's build carries `-fno-builtin-log10l`/`-fno-builtin-log2l`
-+  // (m23-userland-004); dropping those flags is a separate userland task.
 +  // Boundary: only these two entries are added -- the remaining f128 math
 +  // family (`expl`/`powl`/`sinl`/...) stays unregistered until a real source
 +  // needs it (the same one-at-a-time rule as the entries above).
@@ -268,7 +266,7 @@ index 000000000..164244c42
 +  Info.setLibcallImpl(RTLIB::OGT_F128, RTLIB::impl___gttf2);
 +  Info.setLibcallImpl(RTLIB::UO_F128, RTLIB::impl___unordtf2);
 +
-+  // m14-llvm-002: stack protector (SSP) lowering.  These two libcall impls are
++  // stack protector (SSP) lowering.  These two libcall impls are
 +  // the whole backend channel for `-fstack-protector*`:
 +  //
 +  //   STACK_CHECK_GUARD         -> __stack_chk_guard
@@ -282,7 +280,7 @@ index 000000000..164244c42
 +  // Without them DADAO landed in SelectionDAGBuilder's "unable to lower
 +  // stackguard" branch and StackProtector reported "no libcall available for
 +  // stack protector" -- every `-fstack-protector*` compilation failed
-+  // (m14-infra-001 gap).  `impl___stack_chk_guard` (not `impl___guard_local`)
++  // `impl___stack_chk_guard` (not `impl___guard_local`)
 +  // is deliberate: getIRStackGuard keys on `__guard_local`, so the guard stays
 +  // on the SelectionDAG path, which is the one DADAO can lower.  Only
 +  // declarations are emitted; the definitions belong to the runtime the

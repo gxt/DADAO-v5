@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp b/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp
 new file mode 100644
-index 000000000..85f43c44c
+index 000000000..27a570a2a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOPointerPHIBank.cpp
 @@ -0,0 +1,381 @@
@@ -12,7 +12,7 @@ index 000000000..85f43c44c
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// Post-ISel, pre-RA repair of loop-carried pointer induction values (LLVM-139t).
++// Post-ISel, pre-RA repair of loop-carried pointer induction values.
 +//
 +// DADAO splits its general registers into the data bank (RD, GPRD) and the
 +// address bank (RB, GPRB); `add.o rb, rb, rd` is the only pointer-plus-offset
@@ -38,8 +38,8 @@ index 000000000..85f43c44c
 +//   %next':gprb = add_o_bbd %sum', %imm:gprd
 +//
 +// `add.o` is a full 64-bit two's-complement add like the RD form it replaces,
-+// and the high 16 bits are only an address-overflow marker (contract-isa.md
-+// ), so the pointer value is unchanged for every address use.
++// and the high 16 bits are only an address-overflow marker (contract-isa.md),
++// so the pointer value is unchanged for every address use.
 +//
 +// Scope is deliberately narrow and every accepted candidate carries a complete
 +// use-def plus dominance proof (see runOnMachineFunction); everything else --

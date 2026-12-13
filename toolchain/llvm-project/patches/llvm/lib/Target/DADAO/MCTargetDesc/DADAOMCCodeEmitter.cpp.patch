@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp
 new file mode 100644
-index 000000000..94655eb38
+index 000000000..e80265d4a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCCodeEmitter.cpp
 @@ -0,0 +1,318 @@
@@ -46,7 +46,7 @@ index 000000000..94655eb38
 +//
 +// The bases are taken from the generated enum symbols, NOT from hard-coded
 +// numbers: the enum is emitted in record-name order (RBSP first), so adding or
-+// removing a register definition (LLVM-110t deleted the old RBFP alias) shifts
++// removing a register definition (deleted the old RBFP alias) shifts
 +// every value.  Symbolic bases keep this mapping exact across such changes.
 +static unsigned dadaoRegHW(unsigned RegNo) {
 +  if (RegNo >= DADAO::rd0 && RegNo <= DADAO::rd63)
@@ -213,7 +213,7 @@ index 000000000..94655eb38
 +  // (`%tls_dtpmod`/`%tls_dtprel`/`%tls_tprel`), i.e. a data field.  There is no
 +  // instruction field that could hold a module id or a TLS offset, so reaching
 +  // one here is an explicit error rather than a silent ABS48/REL12 field
-+  // (LLVM-117t; contract-dynlink.md).
++  // (contract-dynlink.md).
 +  if (Spec == DADAO::S_TLS_DTPMOD || Spec == DADAO::S_TLS_DTPREL ||
 +      Spec == DADAO::S_TLS_TPREL) {
 +    Ctx.reportError(Expr->getLoc(),
@@ -223,8 +223,8 @@ index 000000000..94655eb38
 +    return 0;
 +  }
 +
-+  // IP-relative hi/lo pair (ADR-0029 D2/D3; ADR-0019 D12; contract-elf.md
-+  // ) -- the explicit pairing of the GOT/PLT address formation:
++  // IP-relative hi/lo pair (ADR-0029 D2/D3; ADR-0019 D12; contract-elf.md):
++  // the explicit pairing of the GOT/PLT address formation:
 +  //   aip.si rbX, <sym>                   -> R_DADAO_PCREL_HI (imms18)
 +  //   ld.o rbX, [rbX, %pcrel_lo(<site>)]  -> R_DADAO_PCREL_LO (imms12, the
 +  //                                          record carries the pairing site)

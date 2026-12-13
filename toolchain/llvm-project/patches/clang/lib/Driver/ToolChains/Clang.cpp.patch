@@ -1,5 +1,5 @@
 diff --git a/clang/lib/Driver/ToolChains/Clang.cpp b/clang/lib/Driver/ToolChains/Clang.cpp
-index db7893c54..20db78eac 100644
+index db7893c54..663026172 100644
 --- a/clang/lib/Driver/ToolChains/Clang.cpp
 +++ b/clang/lib/Driver/ToolChains/Clang.cpp
 @@ -3644,9 +3644,23 @@ static void RenderSSPOptions(const Driver &D, const ToolChain &TC,
@@ -11,7 +11,7 @@ index db7893c54..20db78eac 100644
 +        EffectiveTriple.getArch() != llvm::Triple::dadao)
        D.Diag(diag::err_drv_unsupported_opt_for_target)
            << A->getAsString(Args) << TripleStr;
-+    // DADAO (m14-llvm-002): the canary is the external global
++    // DADAO: the canary is the external global
 +    // __stack_chk_guard, so "global" is the only guard form the backend can
 +    // lower.  Reject anything else -- in particular "tls" -- instead of
 +    // letting it through: DADAO has no IR guard (getIRStackGuard() is null),
@@ -31,7 +31,7 @@ index db7893c54..20db78eac 100644
    if (Arg *A = Args.getLastArg(options::OPT_fpatchable_function_entry_EQ)) {
      StringRef S0 = A->getValue(), S = S0;
      unsigned Size, Offset = 0;
-+    // DADAO accepts the option (m14-llvm-003): `DADAOInstrInfo::getNop()`
++    // DADAO accepts the option: `DADAOInstrInfo::getNop`
 +    // supplies the 4-byte `swym 0` slot and the AsmPrinter lowers the generic
 +    // PATCHABLE_FUNCTION_ENTER pseudo; the validation and the cc1 arguments
 +    // below are the common ones (no DADAO-specific parsing).

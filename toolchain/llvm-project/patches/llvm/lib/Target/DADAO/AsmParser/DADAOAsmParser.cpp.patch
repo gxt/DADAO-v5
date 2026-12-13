@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 new file mode 100644
-index 000000000..ef1759bd0
+index 000000000..379041988
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 @@ -0,0 +1,2797 @@
@@ -154,7 +154,7 @@ index 000000000..ef1759bd0
 +
 +  // Factory for an explicit wyde-position token (wp0/wp1/wp2/wp3).  It is a
 +  // distinct kind from a bare immediate so the wydepos predicate can reject
-+  // numeric 0-3 (LLVM-045t / ISS-128).
++  // numeric 0-3 (ISS-128).
 +  static std::unique_ptr<DADAOOperand> createWydePos(int64_t Val, SMLoc L,
 +                                                     SMLoc E) {
 +    auto Op = std::make_unique<DADAOOperand>(kWydePos);
@@ -164,7 +164,7 @@ index 000000000..ef1759bd0
 +    return Op;
 +  }
 +
-+  // Factory for a cfx field operand (cfxha / cg / rc; crrr/ciii, LLVM-060t).
++  // Factory for a cfx field operand (cfxha / cg / rc; crrr/ciii).
 +  // Distinct kinds from a bare immediate so a numeric literal is rejected and
 +  // so the three fields cannot be silently interchanged in the matcher.
 +  static std::unique_ptr<DADAOOperand> createCfxha(int64_t Val, SMLoc L) {
@@ -308,14 +308,14 @@ index 000000000..ef1759bd0
 +
 +  // Predicate for wyde-position: only an explicit wp0/wp1/wp2/wp3 token
 +  // matches.  A bare immediate 0-3 (Kind == kImmediate) is rejected
-+  // (LLVM-045t / ISS-128).
++  // (ISS-128).
 +  bool isWydePosImm() const {
 +    if (Kind != kWydePos)
 +      return false;
 +    return ImmVal >= 0 && ImmVal <= 3;
 +  }
 +
-+  // Predicates for the cfx field operands (crrr/ciii; LLVM-060t): each kind
++  // Predicates for the cfx field operands (crrr/ciii): each kind
 +  // only matches its own token form, and all values are 6-bit (0..63).
 +  bool isCfxhaImm() const {
 +    return Kind == kCfxha && ImmVal >= 0 && ImmVal <= 63;
@@ -443,8 +443,8 @@ index 000000000..ef1759bd0
 +                                      unsigned &Opcode, uint64_t &ErrorInfo,
 +                                      bool MatchingInlineAsm);
 +
-+  // Range validation for assembly immediate encoding fields (LLVM-054t;
-+  // contract-asm). Returns true on error, mirroring
++  // Range validation for assembly immediate encoding fields (contract-asm).
++  // Returns true on error, mirroring
 +  // matchAndEmitInstruction.
 +  bool checkImmediateRanges(unsigned Opcode, StringRef Mnem,
 +                            const OperandVector &Flat);
@@ -551,7 +551,7 @@ index 000000000..ef1759bd0
 +    // (parseAddressExpr / parseBranchAddress): they cannot decide foldability
 +    // without the layout, so every non-absolute expression they produce is
 +    // handed to the fixup layer, where DADAOAsmBackend applies this criterion
-+    // uniformly (m14-llvm-006).
++    // uniformly.
 +    //
 +    // A *single symbol* whose equated value is a difference (`.set VD, L1-L0`,
 +    // ISS-430) is not a written-out difference and must not be reported as
@@ -636,7 +636,7 @@ index 000000000..ef1759bd0
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// cfx operand tokens (crrr/ciii; LLVM-060t).
++// cfx operand tokens (crrr/ciii).
 +//
 +// Accepted forms (Toolchain-01; ADR-0017 D3/D4/D10):
 +//   cfx<N>                    scalar code (0..63)
@@ -647,7 +647,7 @@ index 000000000..ef1759bd0
 +//   rc<N>                     cfx rc register code (0..63)
 +//
 +// A bare numeric literal is NOT accepted (distinct operand kinds; cf. wyde
-+// position, LLVM-045t).  Returns -1 on error (diagnostic already emitted),
++// position).  Returns -1 on error (diagnostic already emitted),
 +// 0 if no cfx token was present, 1 if one was consumed.
 +//===----------------------------------------------------------------------===//
 +
@@ -715,7 +715,7 @@ index 000000000..ef1759bd0
 +        return 1;
 +      }
 +      // No table => no name can ever resolve; say so instead of letting the
-+      // generic "invalid operand" hide the real cause (LLVM-135t).  A table
++      // generic "invalid operand" hide the real cause.  A table
 +      // that *is* loaded but lacks the name still falls through, so a typo
 +      // keeps reporting the ordinary invalid-operand diagnostic.
 +      if (!DADAO::isCfxAliasTableAvailable()) {
@@ -962,7 +962,7 @@ index 000000000..ef1759bd0
 +                 "expected base register in address expression");
 +
 +  // `[base]` -- address with no offset.  Only instructions whose encoding has
-+  // no immediate field accept this form (the lr.* pair, LLVM-121t: the base is
++  // no immediate field accept this form (the lr.* pair: the base is
 +  // the whole address, `lr.o.nn rdHC, [rbHD]`).  The register is pushed as a
 +  // plain operand, so any instruction that requires an offset operand (ld/st,
 +  // jump/call, br.*) simply fails to match instead of silently using offset 0.
@@ -1021,7 +1021,7 @@ index 000000000..ef1759bd0
 +    // difference (`A - B`) is representable is decided in the fixup layer
 +    // (DADAOAsmBackend), the only place with the layout that can tell whether
 +    // the difference folded in place; the same criterion is shared with
-+    // parseImmediate / parseBranchAddress (m14-llvm-006).
++    // parseImmediate / parseBranchAddress.
 +    if (!getParser().getTok().is(AsmToken::RBrac))
 +      return Error(getParser().getTok().getLoc(),
 +                   "expected ']' to close address expression");
@@ -1156,7 +1156,7 @@ index 000000000..ef1759bd0
 +  if (!OffsetExpr->evaluateAsAbsolute(OffsetVal)) {
 +    // Non-constant expression — push as expr (fixup).  A symbol difference is
 +    // accepted only when the fixup layer can fold it; see parseImmediate /
-+    // parseAddressExpr and DADAOAsmBackend::evaluateFixup (m14-llvm-006).
++    // parseAddressExpr and DADAOAsmBackend::evaluateFixup.
 +    if (!Parser.getTok().is(AsmToken::RBrac))
 +      return true;
 +    Parser.Lex(); // consume ']'
@@ -1236,7 +1236,7 @@ index 000000000..ef1759bd0
 +    } else if (Name == "escape") {
 +      // escape cfxHA
 +      //
-+      // SimRISC-11 / DADAO-12 (m18-spec-007): the assembly form takes
++      // SimRISC-11 / DADAO-12: the assembly form takes
 +      // ONLY the cfxHA operand.  The machine field `imms18` is retained in the
 +      // encoding but is SBZ -- it must be 0 (non-zero => ILLI; contracts/
 +      // opcodes.yaml `escape_ciii_cfx` legality `imms18 == 0`).  The old
@@ -1392,7 +1392,7 @@ index 000000000..ef1759bd0
 +    const MCExpr *Value;
 +    SMLoc EndLoc;
 +    // A TLS specifier selects a dynamic TLS data relocation for the slot
-+    // (`%tls_dtpmod` / `%tls_dtprel` / `%tls_tprel`; LLVM-117t).  Any other
++    // (`%tls_dtpmod` / `%tls_dtprel` / `%tls_tprel`).  Any other
 +    // specifier is only meaningful on an instruction field and is rejected
 +    // here instead of silently producing an ABS48 field.
 +    if (parseExprWithSpecifier(Value, EndLoc))
@@ -1470,7 +1470,7 @@ index 000000000..ef1759bd0
 +  return isFPOnehotConvertMnemonic(M) || isFPSbzConvertMnemonic(M);
 +}
 +
-+// FP instructions subject to the `dst_rf0` rule (SPEC-088t) whose destination
++// FP instructions subject to the `dst_rf0` rule whose destination
 +// operand immediately follows the mnemonic: the 20 scalar orrr arith/sign/
 +// minmax instructions plus the 15 orri RF-destination convert/root/round/copy
 +// instructions.  For the block copy `rf2rf` the rule covers the whole
@@ -1485,19 +1485,19 @@ index 000000000..ef1759bd0
 +         M == "ftrem" || M == "ftsclb" || M == "ftsgnj" || M == "ftsgnn" ||
 +         M == "foadd" || M == "fosub" || M == "fomul" || M == "fodiv" ||
 +         M == "forem" || M == "fosclb" || M == "fosgnj" || M == "fosgnn" ||
-+         // minimumNumber/maximumNumber (SPEC-159t; contract-fp.md §minmax):
-+         // RF destination + two RF sources, same `dst_rf0` rule (LLVM-124t).
++         // minimumNumber/maximumNumber (contract-fp.md §minmax):
++         // RF destination + two RF sources, same `dst_rf0` rule.
 +         M == "ftmin" || M == "ftmax" || M == "fomin" || M == "fomax" ||
 +         M == "ft2fo" || M == "fo2ft" || M == "rf2rf" ||
 +         M == "it2ft" || M == "io2ft" || M == "ut2ft" || M == "uo2ft" ||
 +         M == "it2fo" || M == "io2fo" || M == "ut2fo" || M == "uo2fo" ||
 +         M == "ftroot" || M == "foroot" ||
-+         // roundToIntegral (SPEC-161t; contract-fp.md §roundint): single RF
++         // roundToIntegral (contract-fp.md §roundint): single RF
 +         // destination, same `dst_rf0` rule as the other RF-destination forms.
 +         M == "ftrnd" || M == "fornd";
 +}
 +
-+// roundToIntegral mnemonics (SPEC-161t; SimRISC-07): the orri `immu6` is
++// roundToIntegral mnemonics (SimRISC-07): the orri `immu6` is
 +// a six-way one-hot rounding-mode selector, not an element count -- exactly one
 +// of 0x01/0x02/0x04/0x08/0x10/0x20.  Any other value (including 0x00) is a
 +// static ILLI (`encode_onehot` family, SimRISC-07).
@@ -1505,7 +1505,7 @@ index 000000000..ef1759bd0
 +  return M == "ftrnd" || M == "fornd";
 +}
 +
-+// FP instructions subject to the `dst_rd0` rule (SPEC-089t) whose destination
++// FP instructions subject to the `dst_rd0` rule whose destination
 +// is an RD register, i.e. `rd0` is illegal.  These are the 15 FP rd-destination
 +// forms: convert_f2i (8), classify (2), compare (4) and rf2rd (1).  rf2rd's
 +// destination is an RD register; rd2rf's destination is RF (rf0 legal) and is
@@ -1518,7 +1518,7 @@ index 000000000..ef1759bd0
 +         M == "rf2rd";
 +}
 +
-+// FP same-bank RF block copy (SPEC-088t `mreg_range_overlap`; SimRISC-02
++// FP same-bank RF block copy (`mreg_range_overlap`; SimRISC-02
 +// 同组块复制): `rf2rf` carries two same-bank RF `{start:end}` groups that share
 +// one immu6 element count and must not overlap (any intersection, including
 +// complete coincidence, is illegal).  `ft2fo`/`fo2ft` are single-register
@@ -1528,7 +1528,7 @@ index 000000000..ef1759bd0
 +  return M == "rf2rf";
 +}
 +
-+// FP multi-register instructions subject to `mreg_range_overflow` (SPEC-088t):
++// FP multi-register instructions subject to `mreg_range_overflow`:
 +// every `{start:end}` group they carry is checked for an element count > 63.
 +// The four FP ldm.*/stm.* forms are handled separately because their mnemonic
 +// is shared with the M1 RD forms, which are out of this task's scope.  After
@@ -1979,7 +1979,7 @@ index 000000000..ef1759bd0
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Immediate field range validation (LLVM-054t; contract-asm).
++// Immediate field range validation (contract-asm).
 +//
 +// Every assembly immediate maps to a fixed-width encoding field.  The MC code
 +// emitter drops the high bits by width (value & mask), so a value outside the
@@ -2173,7 +2173,7 @@ index 000000000..ef1759bd0
 +    }
 +  }
 +
-+  // Static legality check for mreg_range_overflow (ISS-106 / SPEC-088t;
++  // Static legality check for mreg_range_overflow (ISS-106;
 +  // SimRISC-01 §存取RD寄存器 / §存取RF寄存器 / SimRISC-02 §寄存器组之间块赋值 /
 +  // SimRISC-07 §格式转换指令): a `{start:end}` group in a multi-register
 +  // instruction may name up to a full bank (64 registers), but the shared immu6
@@ -2182,7 +2182,7 @@ index 000000000..ef1759bd0
 +  // encoding).  Reject any group whose element count exceeds 63, for the FP
 +  // multi-register mnemonics and for the M1 RD/RB/RA ones (ldm.*/stm.*, shared
 +  // ldm.o/stm.o included, plus the orri block moves).  This runs before the
-+  // LLVM-029t "group counts differ" hardening below so that the specific
++  // "group counts differ" hardening below so that the specific
 +  // `mreg_range_overflow` rule is reported when both would apply.
 +  if (Operands.size() >= 2) {
 +    auto *TokOp = static_cast<DADAOOperand *>(Operands[0].get());
@@ -2235,8 +2235,8 @@ index 000000000..ef1759bd0
 +    }
 +  }
 +
-+  // Static legality check for mreg_range_overlap (SPEC-088t;
-+  // SimRISC-02 §寄存器组之间块赋值): `rd2rd` and `rb2rb` copy a block of
++  // Static legality check for mreg_range_overlap:
++  // `SimRISC-02 §寄存器组之间块赋值`: `rd2rd` and `rb2rb` copy a block of
 +  // registers *within the same bank*, so the source range and the destination
 +  // range may overlap.  Any intersection (including complete coincidence) makes
 +  // the instruction illegal, and the assembler MUST hard-error (Error level,
@@ -2267,7 +2267,7 @@ index 000000000..ef1759bd0
 +                       "and destination must be disjoint");
 +      }
 +
-+      // Hardening for block instructions (LLVM-029t, extended by ISS-104): the
++      // Hardening for block instructions (extended by ISS-104): the
 +      // orri conversion / classify / rd2rf / rf2rd forms and the M1
 +      // rd2rd/rb2rb/rd2rb/rb2rd/rd2ra/ra2rd forms carry a *single* immu6 that
 +      // encodes the element count shared by both `{start:end}` groups.  If the
@@ -2284,8 +2284,8 @@ index 000000000..ef1759bd0
 +    }
 +  }
 +
-+  // Static legality checks for FP (scope: fp) instructions (SPEC-088t;
-+  // contracts/legality_rules.yaml).  All are hard errors (Error level, never a
++  // Static legality checks for FP (scope: fp) instructions:
++  // `contracts/legality_rules.yaml`.  All are hard errors (Error level, never a
 +  // warning) and run *before* the decomposition below, which keeps only the
 +  // first register of each group and would lose the ranges/counts.
 +  if (Operands.size() >= 2) {
@@ -2640,10 +2640,10 @@ index 000000000..ef1759bd0
 +                                       Flat[3]->getEndLoc());
 +  }
 +
-+  // Static legality checks for FP instructions (SPEC-088t): `dst_rf0` (rf0 is
++  // Static legality checks for FP instructions: `dst_rf0` (rf0 is
 +  // the FCSR and cannot be an FP destination; rf0 as a source is legal),
 +  // `encode_fp_root_n` (ftroot/foroot only support n == 2) and `encode_onehot`
-+  // (ftrnd/fornd immu6 is a one-hot rounding mode, SPEC-161t).  Operand
++  // (ftrnd/fornd immu6 is a one-hot rounding mode).  Operand
 +  // positions follow the assembly operand order:
 +  //   scalar orrr / orri convert / root / round : destination = Flat[1];
 +  //   cs.n/cs.z/cs.p (one condition reg) : destination = Flat[2];
@@ -2669,7 +2669,7 @@ index 000000000..ef1759bd0
 +                     "': rf0 is the FCSR and cannot be a floating-point "
 +                     "destination (dst_rf0)");
 +
-+  // `dst_rd0` (SPEC-089t): the FP rd-destination forms (convert_f2i 8,
++  // `dst_rd0`: the FP rd-destination forms (convert_f2i 8,
 +  // classify 2, compare 4, rf2rd 1) must not write rd0 (the hard-wired zero
 +  // register).  The destination start register is Flat[1] for both the orri
 +  // group forms and the orrr single-destination compare (see decomposition).
@@ -2692,7 +2692,7 @@ index 000000000..ef1759bd0
 +                       "(encode_fp_root_n)");
 +  }
 +
-+  // `encode_onehot` (SPEC-161t roundToIntegral; ADR-0050 D2 for the format
++  // `encode_onehot` (roundToIntegral; ADR-0050 D2 for the format
 +  // conversions): the orri immu6 of ftrnd/fornd and the 15 result-dependent
 +  // format conversions is a one-hot rounding-direction selector.  A
 +  // non-constant operand (symbol/relocation) cannot be proven one-hot, so it
@@ -2723,7 +2723,7 @@ index 000000000..ef1759bd0
 +                       "and must be 0 (encode_sbz)");
 +  }
 +
-+  // `dst_rd0` (SPEC-181t F8.2; SimRISC-12): `sc rdHB, rdHC, [rbHD]` writes
++  // `dst_rd0` (F8.2; SimRISC-12): `sc rdHB, rdHC, [rbHD]` writes
 +  // the success/failure result to rdHB, so rdHB == rd0 is illegal (the result
 +  // cannot be discarded) and MUST be a hard error at assembly time, never a
 +  // warning.  The encoding itself is unchanged; a hand-encoded `sc` with
@@ -2735,7 +2735,7 @@ index 000000000..ef1759bd0
 +                     "': rd0 is the hard-wired zero register and cannot hold "
 +                     "the sc success/failure result (dst_rd0)");
 +
-+  // Static legality check for `ret` (SPEC-083t; SimRISC-06 §函数返回):
++  // Static legality check for `ret` (SimRISC-06 §函数返回):
 +  // `ret rdHA, imms18` with rdHA == rd0 requires imms18 == 0; otherwise the
 +  // instruction is illegal.  This is a static (assemble-time) rule and MUST be
 +  // a hard error (Error level), never a warning.  Applies to `ret` only.
@@ -2764,7 +2764,7 @@ index 000000000..ef1759bd0
 +  switch (MatchResult) {
 +  case Match_Success:
 +    // Reject out-of-range immediates instead of letting the code emitter
-+    // silently truncate them (contract-asm; LLVM-054t).
++    // silently truncate them (contract-asm).
 +    if (checkImmediateRanges(Inst.getOpcode(), Mnemonic, Flat))
 +      return true;
 +    Out.emitInstruction(Inst, getSTI());

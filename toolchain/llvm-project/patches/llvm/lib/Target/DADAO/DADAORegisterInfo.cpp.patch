@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 new file mode 100644
-index 000000000..17b04f68f
+index 000000000..b338ec309
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 @@ -0,0 +1,285 @@
@@ -57,8 +57,8 @@ index 000000000..17b04f68f
 +
 +const MCPhysReg *
 +DADAORegisterInfo::getCalleeSavedRegs(const MachineFunction * /*MF*/) const {
-+  // CSR = rd32..rd63 ∪ rb32..rb63 ∪ rf32..rf63 (contract-abi.md, C6; RF
-+  // portion M6/LLVM-066t).  SP (rb1) is not part of the generic CSR (maintained
++  // CSR = rd32..rd63 ∪ rb32..rb63 ∪ rf32..rf63 (contract-abi.md, C6; RF is
++  // included since M6).  SP (rb1) is not part of the generic CSR (maintained
 +  // symmetrically by the prologue/epilogue).  RB32..rb63 is one contiguous
 +  // callee-saved pool: rb63 is an ordinary member (ADR-0018 C7 D3/D6 rev.
 +  // 2026-10-19), spilled/batched like any other RB register.  The frame pointer
@@ -150,7 +150,7 @@ index 000000000..17b04f68f
 +  // rd4–rd7 are temporary (caller-saved) and allocatable.
 +  for (unsigned i = DADAO::rd1; i <= DADAO::rd3; ++i)
 +    Reserved.set(i);
-+  // RF: only rf0 (FCSR) is reserved (contract-abi.md; LLVM-066t).
++  // RF: only rf0 (FCSR) is reserved (contract-abi.md).
 +  // rf1–rf63 are allocatable (rf1–rf31 caller-saved, rf32–rf63 callee-saved).
 +  Reserved.set(DADAO::rf0);
 +  // RA is entirely non-allocatable (managed by call/ret).

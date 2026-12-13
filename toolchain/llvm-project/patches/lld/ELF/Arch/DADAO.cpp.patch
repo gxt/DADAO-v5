@@ -1,9 +1,9 @@
 diff --git a/lld/ELF/Arch/DADAO.cpp b/lld/ELF/Arch/DADAO.cpp
 new file mode 100644
-index 000000000..6e9018d51
+index 000000000..636f35e18
 --- /dev/null
 +++ b/lld/ELF/Arch/DADAO.cpp
-@@ -0,0 +1,859 @@
+@@ -0,0 +1,858 @@
 +//===- DADAO.cpp - DADAO ELF Linker Target ----------------------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -14,8 +14,7 @@ index 000000000..6e9018d51
 +//
 +// DADAO (SimRISC) ELF linker target.
 +//
-+// Relocation model (contract-elf.md, ADR-0019 D10, contract-dynlink.md
-+// ):
++// Relocation model (contract-elf.md, ADR-0019 D10, contract-dynlink.md):
 +//   R_DADAO_NONE (0): no-op placeholder (not part of dynamic-section semantics).
 +//   R_DADAO_ABS48 (6): absolute 48-bit address.  Two encodings share the type:
 +//       * instruction (set.zw/or.w/andn.w in an executable section): one
@@ -50,7 +49,7 @@ index 000000000..6e9018d51
 +//       8-byte slots carrying the module TLS id, the module-relative offset and
 +// the TP-relative offset (contract-dynlink.md, ADR-0019 D10). The
 +//       compiler emits them as `.got` slot contents for the dynamic TLS models
-+//       (initial-exec / global-dynamic, LLVM-117t); scanSection() decides
++//       (initial-exec / global-dynamic); scanSection decides
 +//       between a link-time constant and a dynamic relocation.
 +//   R_DADAO_COPY (9) / R_DADAO_TLSDESC (13): reserved by ADR-0019 D10 but
 +//       **not emitted** by this implementation; encountering one is an explicit
@@ -75,7 +74,7 @@ index 000000000..6e9018d51
 +// contract-elf.md, ADR-0019 §D6). Relaxation is disabled: the linker
 +// only patches in place, never shortens or reorders (ADR-0019 §D7).
 +//
-+// One case is resolved instead of rejected (LLVM-085t): a PC-relative
++// One case is resolved instead of rejected: a PC-relative
 +// branch/jump/call whose symbol is an *undefined weak* function.  ELF gives it
 +// the value 0, which is unencodable from a 0xFC00_0000_0000 image (and no
 +// veneer can bridge to address 0 either).  Following the RISC-V convention for
@@ -130,7 +129,7 @@ index 000000000..6e9018d51
 +    relativeRel = R_DADAO_RELATIVE;
 +    copyRel = R_DADAO_COPY;
 +
-+    // TLS dynamic relocation types (LLVM-117t; contract-dynlink.md,
++    // TLS dynamic relocation types (contract-dynlink.md,
 +    // ADR-0019 D10): 10 = module TLS id, 11 = module-relative offset, 12 =
 +    // TP-relative offset.  These name the *slot content* kinds, which is what
 +    // lld's generic TLS GOT machinery would use; the DADAO compiler emits the
@@ -343,7 +342,7 @@ index 000000000..6e9018d51
 +  case R_DADAO_TLS_DTPMOD:
 +  case R_DADAO_TLS_DTPREL:
 +  case R_DADAO_TLS_TPREL:
-+    // TLS slot contents (LLVM-117t; contract-dynlink.md). These records
++    // TLS slot contents (contract-dynlink.md). These records
 +    // are produced by the compiler for its `.got` slots and are consumed by
 +    // scanSection() below, which decides whether the slot is a link-time
 +    // constant or needs a dynamic relocation; the generic expression path is
@@ -442,7 +441,7 @@ index 000000000..6e9018d51
 +
 +void DADAO::relocateInSection(uint8_t *loc, const Relocation &rel,
 +                              uint64_t val, bool isExec) const {
-+  // A PC-relative branch/jump/call to an *undefined weak* symbol (LLVM-085t).
++  // A PC-relative branch/jump/call to an *undefined weak* symbol.
 +  //
 +  // ELF weak semantics give such a symbol the value 0, and that displacement
 +  // cannot be encoded from P: the DADAO image lives at 0xFC00_0000_0000, so
@@ -581,7 +580,7 @@ index 000000000..6e9018d51
 +  case R_DADAO_TLS_DTPMOD:
 +  case R_DADAO_TLS_DTPREL:
 +  case R_DADAO_TLS_TPREL: {
-+    // Dynamic TLS slot contents (LLVM-117t; contract-dynlink.md): a single
++    // Dynamic TLS slot contents (contract-dynlink.md): a single
 +    // 8-byte field per slot, big-endian like every other data slot.
 +    //
 +    //   10 DTPMOD = the module's TLS id (loader-assigned, >= 1)
@@ -728,11 +727,11 @@ index 000000000..6e9018d51
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// TLS data relocations in compiler-emitted `.got` slots (LLVM-117t)
++// TLS data relocations in compiler-emitted `.got` slots
 +//===----------------------------------------------------------------------===//
 +//
 +// DADAO's compiler owns its `.got`: the slots are input-section data fields with
-+// a relocation record, not linker-synthesized entries (LLVM-094t).  For TLS the
++// a relocation record, not linker-synthesized entries.  For TLS the
 +// record types are the *dynamic* types 10/11/12 themselves, so the generic
 +// expression path (`getRelExpr` + `isStaticLinkTimeConstant`) cannot classify
 +// them -- it would fold every one of them as a link-time constant, which is
@@ -762,7 +761,7 @@ index 000000000..6e9018d51
 +// relocations it appends must go to the caller's shard: the helpers'
 +// sequential forms (`addSymbolReloc` / `addAddendOnlyRelocIfNonPreemptible`)
 +// push into the single unsharded `relocs` vector and would corrupt it when
-+// several scanners hit a TLS slot at once (m23-llvm-003: `realloc(): invalid
++// several scanners hit a TLS slot at once (`realloc: invalid
 +// old size` while linking a 100+ object shared `libpython3.12.so`).
 +static void scanTLSSlot(Ctx &ctx, InputSectionBase &sec, Symbol &sym,
 +                        RelType type, uint64_t offset, int64_t addend,

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOCfxAliasTable.h b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOCfxAliasTable.h
 new file mode 100644
-index 000000000..63e4aa2c6
+index 000000000..6eb32a45a
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOCfxAliasTable.h
 @@ -0,0 +1,71 @@
@@ -12,7 +12,7 @@ index 000000000..63e4aa2c6
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// Runtime cfx alias table (ADR-0017 D3/D4/D8/D10; LLVM-135t).
++// Runtime cfx alias table (ADR-0017 D3/D4/D8/D10).
 +//
 +// The table is *data*, not code: `share/dadao/cfx-aliases.txt`, generated from
 +// the spec register tables into `contracts/cfx-aliases.txt`.  Both the

@@ -1,12 +1,12 @@
 diff --git a/compiler-rt/lib/builtins/CMakeLists.txt b/compiler-rt/lib/builtins/CMakeLists.txt
-index e128fea6a..f1c3e3d5c 100644
+index e128fea6a..29f4d63c5 100644
 --- a/compiler-rt/lib/builtins/CMakeLists.txt
 +++ b/compiler-rt/lib/builtins/CMakeLists.txt
 @@ -866,6 +866,49 @@ set(avr_SOURCES
    ${GENERIC_SOURCES}
  )
  
-+# DADAO arch (INFRA-079t / ADR-0027 D1/D2): the full generic builtins set,
++# DADAO arch (ADR-0027 D1/D2): the full generic builtins set,
 +# i.e. upstream's GENERIC_SOURCES + GENERIC_TF_SOURCES, with no arch-specific
 +# assembly.  Sources that need a hosted environment or an out-of-scope runtime
 +# are excluded explicitly below; nothing is dropped silently (ADR-0027 D1 =

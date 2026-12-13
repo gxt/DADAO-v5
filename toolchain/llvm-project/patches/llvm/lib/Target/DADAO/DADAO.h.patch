@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAO.h b/llvm/lib/Target/DADAO/DADAO.h
 new file mode 100644
-index 000000000..5da5b448a
+index 000000000..c65219fcf
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAO.h
 @@ -0,0 +1,111 @@
@@ -32,7 +32,7 @@ index 000000000..5da5b448a
 +FunctionPass *createDADAOPointerPHIBankPass();
 +
 +/// Post-RA formation of `ldm.o`/`stm.o` from runs of consecutive
-+/// single-register loads/stores (LLVM-129t).
++/// single-register loads/stores.
 +FunctionPass *createDADAOLoadStoreOptimizerPass();
 +
 +void initializeDADAODAGToDAGISelLegacyPass(PassRegistry &);
@@ -53,11 +53,11 @@ index 000000000..5da5b448a
 +
 +/// True when `-dadao-disable-ldm-stm` turned every multi-register transfer
 +/// (`ldm`/`stm`) off: the callee-saved batching in DADAOFrameLowering and the
-+/// post-RA load/store merge both consult this single switch (LLVM-129t).
++/// post-RA load/store merge both consult this single switch.
 +bool ldmStmDisabled();
 +
 +//===----------------------------------------------------------------------===//
-+// Target flags carried on a symbol operand (LLVM-094t; ADR-0029 for the pair).
++// Target flags carried on a symbol operand (ADR-0029 for the pair).
 +//===----------------------------------------------------------------------===//
 +
 +enum TargetFlags : unsigned {
@@ -81,7 +81,7 @@ index 000000000..5da5b448a
 +  // Created by DADAOInstrInfo::expandPostRAPseudo together with the label.
 +  MO_PCREL_LO = 2,
 +
-+  // TLS slot kinds (LLVM-117t; contract-dynlink.md). The operand still
++  // TLS slot kinds (contract-dynlink.md). The operand still
 +  // denotes the *slot* (MO_GOT_ADDR is set as well); these bits select what the
 +  // slot's 8-byte data field carries and hence which R_DADAO_TLS_* relocation
 +  // the ELF writer records:

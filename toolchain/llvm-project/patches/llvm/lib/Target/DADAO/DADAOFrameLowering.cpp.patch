@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 new file mode 100644
-index 000000000..7831a1289
+index 000000000..10f529548
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
-@@ -0,0 +1,497 @@
+@@ -0,0 +1,498 @@
 +//===-- DADAOFrameLowering.cpp - DADAO Frame Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -12,7 +12,7 @@ index 000000000..7831a1289
 +//
 +//===----------------------------------------------------------------------===//
 +//
-+// DADAO frame lowering for M3 (LLVM-038t, ADR-0018 C7/C8).
++// DADAO frame lowering for M3 (ADR-0018 C7/C8).
 +//
 +// Frame layout (StackGrowsDown, LocalAreaOffset = 0):
 +//   entry SP ─┬─ [FP]          rb2 = entry SP (only when hasFP)
@@ -29,12 +29,13 @@ index 000000000..7831a1289
 +// Epilogue (FP):       rb2rb rbsp, rb2            ; rbsp = entry SP
 +//                      ld.o rb2, [rbsp, -8]       ; restore the caller's FP
 +//
-+// Callee-saved register sets (CSR) are LLVM-039t; only the frame pointer is
++// Callee-saved register sets (CSR) are not allocated here; only the frame
++// pointer is
 +// saved here (rb2, reserved unconditionally — see DADAORegisterInfo).  rb63 is
 +// an ordinary callee-saved member of the rb32..rb63 pool (ADR-0018 C7 D3/D6
 +// rev. 2026-10-19).
 +//
-+// Large-frame addressing (ADR-0018 C7 D4, rev. 2026-10-08; LLVM-064t) is
++// Large-frame addressing (ADR-0018 C7 D4) is
 +// cost-driven, with four forms selected by the compiler (all in
 +// DADAORegisterInfo::eliminateFrameIndex):
 +//   ① [sp, disp12]                         |disp| <= 2047
@@ -130,8 +131,8 @@ index 000000000..7831a1289
 +    // Re-derive the offsets exactly as PEI would with an 8-byte saved-FP slot:
 +    // walk the objects in allocation order (PEI assigns them sequentially
 +    // downwards, so descending current offsets) and re-place each one from
-+    // Offset = 8.  This is byte-for-byte the pre-LLVM-110t layout (same object
-+    // offsets), including objects whose alignment is > 8 (a plain
++    // Offset = 8.  Object offsets are unchanged, including objects whose
++    // alignment is > 8 (a plain
 +    // `offset -= 8` would break those).  The *total* frame size is then
 +    // rounded up to the 16-byte stack alignment below, so the objects need not
 +    // move: only SP (= entry SP - StackSize) is affected.  Must run before
@@ -169,7 +170,7 @@ index 000000000..7831a1289
 +  // (ADR-0018 C7 D4 form 3).  When the frame can exceed the simm12 load/store
 +  // immediate, give the register scavenger an emergency spill slot so that
 +  // spilling/reloading the scratch stays reachable with a small frame offset
-+  // (LLVM-064t / ISS-138).  The slot is placed closest to the final SP.
++  // (ISS-138).  The slot is placed closest to the final SP.
 +  if (RS && MFI.estimateStackSize(MF) > 2047) {
 +    int FI = MFI.CreateSpillStackObject(8, Align(8));
 +    RS->addScavengingFrameIndex(FI);
@@ -275,7 +276,7 @@ index 000000000..7831a1289
 +
 +      // A batch needs a run of >= 2 registers with ascending consecutive
 +      // 8-byte slots, and -dadao-disable-ldm-stm must not have turned the
-+      // multi-register form off (LLVM-129t diagnostic switch).  With a nonzero
++      // multi-register form off (diagnostic switch).  With a nonzero
 +      // base offset a run of exactly 2 would leave a single register in the
 +      // range once the top becomes the offset holder, so only runs of >= 3
 +      // batch that way.  A GPRB batch with a nonzero offset additionally needs

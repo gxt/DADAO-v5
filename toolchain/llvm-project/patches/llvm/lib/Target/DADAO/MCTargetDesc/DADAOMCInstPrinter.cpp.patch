@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCInstPrinter.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCInstPrinter.cpp
 new file mode 100644
-index 000000000..0513a3120
+index 000000000..9c9fbee60
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOMCInstPrinter.cpp
 @@ -0,0 +1,466 @@
@@ -254,7 +254,7 @@ index 000000000..0513a3120
 +        printRegName(O, MI->getOperand(1).getReg());
 +        O << ", ";
 +        // The displacement is normally an immediate, but a PIC access to a GOT
-+        // slot (LLVM-094t, `ld.o rb, [rb0, <gotslot>]`) carries a symbol
++        // slot (`ld.o rb, [rb0, <gotslot>]`) carries a symbol
 +        // expression filled in at link time; print it as an expression rather
 +        // than asserting on getImm().
 +        if (MI->getOperand(2).isImm())
@@ -323,7 +323,7 @@ index 000000000..0513a3120
 +  case FK_rwii: {
 +    // rwii: set.zw/or.w — rd, wpN, imm16
 +    // MCInst: operand 0 = ra(rd), 1 = wp(0-3), 2 = imm16 or a symbol expression
-+    // (the GLOBAL_ADDR slices carry a symbol; LLVM-055t).
++    // (the GLOBAL_ADDR slices carry a symbol).
 +    if (NumOps == 3) {
 +      O << " ";
 +      printRegName(O, MI->getOperand(0).getReg());
@@ -344,7 +344,7 @@ index 000000000..0513a3120
 +    // orrr: dst, src1, src2
 +    // orri: dst, src, imm  OR  {dst:start}, {src:start} (block)
 +    //
-+    // lr/sc (LLVM-121t; ADR-0034 D3-D6) print their base as an address
++    // lr/sc (ADR-0034 D3-D6) print their base as an address
 +    // expression: `lr.o.an rd9, [rb1]` (hb is the fixed rd0, so `lr` has two
 +    // operands) and `sc.o.ar rd8, rd9, [rb1]`.
 +    if ((FK == FK_orrr) &&
@@ -408,7 +408,7 @@ index 000000000..0513a3120
 +    // Prefer the alias name from the runtime table (shared with the
 +    // assembler); a name fully determines the (cfxha, cg, rc) triple, so the
 +    // round-trip cfx2rd <name>, rdN stays byte-identical.  Unknown/reserved
-+    // combinations keep the naked `cfx<HA>, cgN, rcN` spelling (LLVM-135t).
++    // combinations keep the naked `cfx<HA>, cgN, rcN` spelling.
 +    unsigned Cfxha = MI->getOperand(1).getImm();
 +    unsigned Cg = MI->getOperand(2).getImm();
 +    unsigned Rc = MI->getOperand(3).getImm();
@@ -425,7 +425,7 @@ index 000000000..0513a3120
 +  case FK_ciii: {
 +    // ciii: trap/fence — cfxHA, immu18 ; escape — cfxHA (only).
 +    // MCInst order: cfxha, imm18.  For `escape` the imm18 field is SBZ
-+    // (SimRISC-11 / DADAO-12, m18-spec-007): the assembly form has no
++    // (SimRISC-11 / DADAO-12): the assembly form has no
 +    // offset/frame selector any more, and the decoder rejects non-zero imms18
 +    // as an ILLI word (DADAODisassembler), so only the cfx operand is printed.
 +    unsigned Cfxha = MI->getOperand(0).getImm();

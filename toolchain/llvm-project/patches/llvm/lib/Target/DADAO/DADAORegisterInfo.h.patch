@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.h b/llvm/lib/Target/DADAO/DADAORegisterInfo.h
 new file mode 100644
-index 000000000..31dd9759e
+index 000000000..1083af9fe
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.h
 @@ -0,0 +1,49 @@
@@ -44,7 +44,7 @@ index 000000000..31dd9759e
 +
 +  /// The frame index / spill code uses RegScavenger to materialize large
 +  /// (out-of-simm12) frame offsets in a scratch register, so the register
-+  /// scavenger must be enabled (LLVM-038t).
++  /// scavenger must be enabled.
 +  bool requiresRegisterScavenging(const MachineFunction &MF) const override {
 +    return true;
 +  }

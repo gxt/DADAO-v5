@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOSubtarget.h b/llvm/lib/Target/DADAO/DADAOSubtarget.h
 new file mode 100644
-index 000000000..d373f18d4
+index 000000000..3d2c41a85
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOSubtarget.h
 @@ -0,0 +1,80 @@
@@ -74,9 +74,9 @@ index 000000000..d373f18d4
 +    return &TSInfo;
 +  }
 +
-+  /// M6 (INTEG-023k §A #3, no libc): expose the C `mem*` libcalls so an
++  /// M6 (§A #3, no libc): expose the C `mem*` libcalls so an
 +  /// out-of-line `llvm.memcpy`/`memset`/`memmove`/`memcmp` lowers to a plain
-+  /// `call memcpy`/... (LLVM-064t).  The symbols are provided by the
++  /// `call memcpy` etc.  The symbols are provided by the
 +  /// freestanding `mem*` runtime linked by the test harness; there is no libc.
 +  void initLibcallLoweringInfo(LibcallLoweringInfo &Info) const override;
 +};

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
 new file mode 100644
-index 000000000..501a85f2b
+index 000000000..81ccb49ac
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
 @@ -0,0 +1,542 @@
@@ -109,7 +109,7 @@ index 000000000..501a85f2b
 +  //
 +  // The operand as *written* is part of the diagnostic: a single symbol whose
 +  // equated value is a difference (`.set VD, L1-L0`; ISS-430) must not be
-+  // described as if the source had written 'A - B' (m14-llvm-006).
++  // described as if the source had written 'A - B'.
 +  void reportSymbolDifference(const MCFixup &Fixup, unsigned Kind) const {
 +    const char *Role;
 +    switch (Kind) {
@@ -181,7 +181,7 @@ index 000000000..501a85f2b
 +                                    uint64_t &Value) override {
 +    unsigned Kind = Fixup.getKind();
 +
-+    // Unified symbol-difference judgement (m14-llvm-006; ISS-424/ISS-430).
++    // Unified symbol-difference judgement (ISS-424/ISS-430).
 +    // All three operand parsers (parseImmediate / parseAddressExpr /
 +    // parseBranchAddress) hand a non-absolute expression to this layer, and
 +    // this is the only place that has the layout to tell whether the

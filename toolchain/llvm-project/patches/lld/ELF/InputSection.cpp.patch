@@ -1,5 +1,5 @@
 diff --git a/lld/ELF/InputSection.cpp b/lld/ELF/InputSection.cpp
-index c78800787..ce569b0a9 100644
+index c78800787..40e6ef638 100644
 --- a/lld/ELF/InputSection.cpp
 +++ b/lld/ELF/InputSection.cpp
 @@ -785,6 +785,16 @@ static int64_t getTlsTpOffset(Ctx &ctx, const Symbol &s) {
@@ -12,7 +12,7 @@ index c78800787..ce569b0a9 100644
 +    // so TPOFF(sym) == DTPOFF(sym) + (p_vaddr & (p_align-1)) -- exactly the
 +    // padding musl's static_init_tls applies to the main module's image
 +    // (`main_tls.offset = (image) & (align-1)`), which keeps the static linker
-+    // and the loader in step for the link-time-constant case (LLVM-117t).
++    // and the loader in step for the link-time-constant case.
 +    if (s.type != STT_TLS)
 +      return 0;
 +    return s.getVA(ctx, 0) + (tls->p_vaddr & (tls->p_align - 1));

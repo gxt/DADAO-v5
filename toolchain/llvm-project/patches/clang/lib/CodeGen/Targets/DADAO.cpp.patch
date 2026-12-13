@@ -1,6 +1,6 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..8942dbbef
+index 000000000..8940e6eb1
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
 @@ -0,0 +1,590 @@
@@ -558,7 +558,7 @@ index 000000000..8942dbbef
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Target builtins (LLVM-122t)
++// Target builtins
 +//===----------------------------------------------------------------------===//
 +
 +llvm::Value *CodeGenFunction::EmitDADAOBuiltinExpr(unsigned BuiltinID,
@@ -580,7 +580,7 @@ index 000000000..8942dbbef
 +    return Builder.CreateCall(F, {A, B}, "clmul");
 +  }
 +  case DADAO::BI__builtin_dadao_remainder: {
-+    // IEEE 754 remainder (LLVM-126t): one `forem`/`ftrem` for f64/f32, no
++    // IEEE 754 remainder: one `forem`/`ftrem` for f64/f32, no
 +    // libcall.  The overload is chosen from the (already type-checked) first
 +    // argument; the intrinsic operand type is the same as the result type, so
 +    // a float call cannot silently widen to double.

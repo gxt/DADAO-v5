@@ -1,5 +1,5 @@
 diff --git a/clang/lib/Driver/ToolChains/CommonArgs.cpp b/clang/lib/Driver/ToolChains/CommonArgs.cpp
-index 08c06951c..479239cf0 100644
+index 08c06951c..277159c5b 100644
 --- a/clang/lib/Driver/ToolChains/CommonArgs.cpp
 +++ b/clang/lib/Driver/ToolChains/CommonArgs.cpp
 @@ -3263,6 +3263,22 @@ void tools::addMCModel(const Driver &D, const llvm::opt::ArgList &Args,
@@ -7,7 +7,7 @@ index 08c06951c..479239cf0 100644
        Ok = CM == "small" || CM == "medium" ||
             (CM == "large" && Triple.isRISCV64());
 +    } else if (Triple.getArch() == llvm::Triple::dadao) {
-+      // DADAO defines exactly two code models (ADR-0036 D1/D2, LLVM-131t):
++      // DADAO defines exactly two code models (ADR-0036 D1/D2):
 +      //   * `default` -- one image whose code stays within a single REL26 reach
 +      //     (a direct `call`/`jump` reaches +/-32 MiB); data is absolute and
 +      //     unrestricted.  `small` is accepted as an alias, because common

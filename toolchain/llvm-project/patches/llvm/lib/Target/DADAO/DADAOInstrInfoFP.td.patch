@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfoFP.td b/llvm/lib/Target/DADAO/DADAOInstrInfoFP.td
 new file mode 100644
-index 000000000..f52521345
+index 000000000..9dc777077
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfoFP.td
-@@ -0,0 +1,593 @@
+@@ -0,0 +1,592 @@
 +//===-- DADAOInstrInfoFP.td - DADAO FP instruction defs ---*- tablegen -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -15,11 +15,10 @@ index 000000000..f52521345
 +// DADAO FP instruction definitions (66 instructions).
 +//
 +// 64 are `scope: fp`; two are still `scope: excluded` and therefore decode to
-+// ILLI until a SPEC flips them:
-+//   * `ftfma`/`fofma` (fused multiply-add, SPEC-157t; LLVM-123t) --
-+//     flip = SPEC-158t.
-+// (`ftrnd`/`fornd` and `ftmin`/`ftmax`/`fomin`/`fomax` were flipped to
-+// `scope: fp` by SPEC-162t / SPEC-160t and are ordinary FP instructions now.)
++// ILLI until the spec flips them:
++//   * `ftfma`/`fofma` (fused multiply-add).
++// `ftrnd`/`fornd` and `ftmin`/`ftmax`/`fomin`/`fomax` are `scope: fp` and are
++// ordinary FP instructions now.
 +// They are defined here so the MC layer can assemble/disassemble them and so
 +// CodeGen can select them (patterns in DADAOCodeGen.td).
 +//
@@ -105,7 +104,7 @@ index 000000000..f52521345
 +
 +// --- rrrr format (5 instructions) ---
 +
-+// Fused multiply-add (LLVM-123t; contract-fp.md §fma = SimRISC-07):
++// Fused multiply-add (contract-fp.md §fma = SimRISC-07):
 +//   `fofma rfHA, rfHB, rfHC, rfHD` == rfHA <- rfHB * rfHC + rfHD
 +//   (`ftfma` is the f32 form), one destination + three sources, ONE rounding.
 +// `rrrr` (op 0x5E/0x5F, mask 0xFF000000) is a whole `op` byte, so unlike the
@@ -206,7 +205,7 @@ index 000000000..f52521345
 +
 +def ftsclb_orrr_rf : DADAOOrrr<"ftsclb"> {
 +  let OutOperandList = (outs GPRF:$rb);
-+  // SPEC-181t / LLVM-142t: the scaleB exponent is an RD signed 64-bit integer
++  // the scaleB exponent is an RD signed 64-bit integer
 +  // (`rdHD`), not an RF number -- same `orrr` encoding, third field is an RD
 +  // register.  The old all-RF spelling is no longer accepted.
 +  let InOperandList = (ins GPRF:$rc, GPRD:$rd);
@@ -273,7 +272,7 @@ index 000000000..f52521345
 +
 +def fosclb_orrr_rf : DADAOOrrr<"fosclb"> {
 +  let OutOperandList = (outs GPRF:$rb);
-+  // SPEC-181t / LLVM-142t: exponent is `rdHD` (RD, signed 64-bit integer).
++  // exponent is `rdHD` (RD, signed 64-bit integer).
 +  let InOperandList = (ins GPRF:$rc, GPRD:$rd);
 +  let op = 0x44;
 +  let ha = 0x1D;
@@ -312,7 +311,7 @@ index 000000000..f52521345
 +  let Pattern = [];
 +}
 +
-+// minimumNumber/maximumNumber (LLVM-124t; contract-fp.md §minmax =
++// minimumNumber/maximumNumber (contract-fp.md §minmax =
 +// SimRISC-07): RF destination + two RF sources, no rounding and no
 +// exception beyond the sNaN->NV rule, so the operand shape is the plain orrr
 +// one (`dst_rf0` applies: an rf0 destination is an ILLI form).

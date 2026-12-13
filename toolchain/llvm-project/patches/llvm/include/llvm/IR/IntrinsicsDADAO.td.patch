@@ -1,6 +1,6 @@
 diff --git a/llvm/include/llvm/IR/IntrinsicsDADAO.td b/llvm/include/llvm/IR/IntrinsicsDADAO.td
 new file mode 100644
-index 000000000..28dee8640
+index 000000000..f1fbb726c
 --- /dev/null
 +++ b/llvm/include/llvm/IR/IntrinsicsDADAO.td
 @@ -0,0 +1,72 @@
@@ -19,10 +19,10 @@ index 000000000..28dee8640
 +let TargetPrefix = "dadao" in {
 +
 +//===----------------------------------------------------------------------===//
-+// clmul.o (ADR-0035, LLVM-122t)
++// clmul.o (ADR-0035)
 +//===----------------------------------------------------------------------===//
 +
-+// GF(2) carry-less 64x64 -> 128 multiply, both halves (LLVM-122t).
++// GF(2) carry-less 64x64 -> 128 multiply, both halves.
 +// Results are (low 64 bits, high 64 bits) -- the natural reading order; the
 +// instruction's def order is the opposite (rdha = high, rdhb = low), so the
 +// CLMUL_LOHI_PSEUDO expansion swaps them (DADAOInstrInfo.cpp).
@@ -39,7 +39,7 @@ index 000000000..28dee8640
 +                                               [IntrNoMem, IntrSpeculatable,
 +                                                IntrWillReturn]>;
 +
-+// The 128-bit result as one i128, for `__builtin_dadao_clmul` (LLVM-122t).
++// The 128-bit result as one i128, for `__builtin_dadao_clmul`.
 +// i128 is not a legal DADAO type, so this node is replaced by the two i64
 +// halves during type legalization (DADAOTargetLowering::ReplaceNodeResults,
 +// which builds a BUILD_PAIR over DADAOISD::CLMUL); both halves end up in one
@@ -50,7 +50,7 @@ index 000000000..28dee8640
 +                                                  IntrWillReturn]>;
 +
 +//===----------------------------------------------------------------------===//
-+// IEEE 754 remainder (LLVM-126t, user ruling 2026-10-23)
++// IEEE 754 remainder
 +//===----------------------------------------------------------------------===//
 +
 +// `forem`/`ftrem` compute `x - n*y` with n the nearest integer (ties to even),
