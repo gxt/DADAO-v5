@@ -3,7 +3,7 @@
 **模块**：chipyard
 **项目里程碑**：M21
 **依赖**：`m21-chipyard-039`/`040`/`044`（数据与同族结论）
-**可并行分片**：否（`WuqingCore`/`WuqingMemory`/`WuqingWriteback` 单写者）
+**可并行分片**：否（`WuqingCore`/`WuqingMemory`/`WuqingWriteback` 单写者；与 041 同改 `WuqingWriteback`/`WuqingCore` ⇒ **048 先，041 后**）
 **预估**：12–16 h（含一次 100 MHz P&R + 功能/周期回归）
 **档位**：大改（复核 ≤60 min）
 **状态**：待开始
@@ -11,12 +11,12 @@
 
 ## 背景
 
-039/040/044 已分别切掉 ID 合法性锥、写口锥与 `ipPlus4`/kill 边界的一部分，但 040 的 probe 证明：**写口译码不在锥上**，当前 100 MHz 限制族是**重定向整清/杀停链**：
+039/040/042/044 已切掉 ID 合法性锥、写口锥（nbusy/ntag/RAS entries）与 `ipPlus4`/kill 边界的一部分。042 之后写口族已从两 flow 的 top-100 消失，当前限制族是**scoreboard 写/杀停链**：
 
-- `topReg → escapeIp` **82 条**、`topReg → nbusy` 33；
-- `id2ex_ipPlus4 → res_redirectTarget` **15 条**（canonical 047 的 worst 10.949 ns 即 `id2ex_ipPlus4 → nbusy`）。
+- M19 flow（canonical）：**−0.245**，worst `id2ex_ipPlus4 → nbusy` 96 条、9.960 ns；
+- 032/044 flow：**−0.586**，worst `mdu/fpDone → ntag CE` 97 条。
 
-这与 032 §6.3 的切段点②同源：**MEM 例外 → 忙位/结果杀停**仍是一条同拍组合链。
+与 032 §6.3 的切段点②同源：**MEM 例外 → 忙位/结果杀停**仍是一条同拍组合链。开工前先按当前网表确认以哪条 flow 为主（上板判据用 M19/canonical flow）。
 
 ## 目标
 
