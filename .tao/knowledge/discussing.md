@@ -113,6 +113,12 @@
 - **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
 - **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
 
+## 顶层 `tools/` 去留与 infra 归层（**待裁**；用户 2026-12-13 提出）
+
+- 事实：`tools/` 现场只剩 `infra/`（71 个门控与基础脚本，`Makefile` 91 处、29 个 Python 导入、约 90 个活文件引用）与在迁的 `host/`（`m23-hdl-002` → `hdl/host`）。
+- 用户目标：不再保留顶层 `tools/`；但 infra 作为底层设施/门控的“方法论归类”尚未定。候选：顶层 `infra/`（与 sdd/tdd 平级，需把 AGENTS 三分界补成四分界）、顶层 `ci/`（偏流水线）、`sdd/infra`（sdd 同时装规范与工程代码）、保持 `tools/infra`。
+- 约束提醒：`.tao/infra` 不可行（隐藏目录名不是合法 Python 包名，29 处 `from tools.infra` 导入会失效）。未定前不建任务、不动目录。
+
 ## M24（仓库整理）
 
 > 已立册 `milestones-m24.md`；本节只登记待立任务与实施口径，任务状态见台账。
