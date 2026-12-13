@@ -33,13 +33,23 @@ Tiny 上恰好是 16 KiB（``0x34000..0x38000``），全在 256 KiB RAM 内。
 ``dump_size``，8 B 大端槽，与 ``tdd/shared/asm/signature.inc`` 同口径），
 退出块 = ``exit_block``（16 B，``{ADP_STOPPED_APP_EXIT, code}``）。
 
+``target`` 选定镜像的**落地形态**（地址口径完全相同，只有链接/导出不同）：
+
+* ``sim``：`tdd/fuzz/legs/*` 各自复用 `inst_sweep.assemble`（仿真 ELF）；
+* ``board``：本文件的链接脚本 + `llvm-objcopy` flat payload；板级 TSI 装载器
+  把 flat 镜像放在 ``SRAM + BOARD_LOAD_OFFSET``（`tdd/unit/host/board_common.py`
+  的 `Board.load`），故 ``entry - ram_base`` 必须等于该偏移，且镜像字节数
+  不得超过 ``image_window``（两者在 ``check()``/``linker_script()`` 里 fail-closed）。
+
 对外提供：``load()`` → ``Layout``；``make_prologue`` / ``make_epilogue`` /
-``program_words`` 产镜像字流；``nop_word`` 产收缩用的 `swym 0`。
+``program_words`` 产镜像字流；``nop_word`` 产收缩用的 `swym 0`；
+``linker_script`` / ``emit`` 产 board 链接脚本、ELF 与 payload。
 """
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,8 +66,22 @@ RUNTIME_PATH = ROOT / "tdd" / "ee-tiny" / "runtime.yaml"
 
 PROFILE = "tiny"
 
+TARGET_SIM = "sim"
+TARGET_BOARD = "board"
+TARGETS = (TARGET_SIM, TARGET_BOARD)
+# 板级 TSI 装载器的 flat 镜像偏移（`tdd/unit/host/board_common.py` 的
+# `Board.load` / `run_loaded_case` 固定 `--load=...@0x2000`）。
+BOARD_LOAD_OFFSET = 0x2000
+# 板级多放核 magic（`tdd/shared/asm/power_rearm.inc` 的 `POWER_REARM_MAGIC`）：
+# 板上 `SYS_EXIT` 只把 trap 返回到 +4，guest 必须自己跳回复位向量等下一例
+# （仿真由模型停机，不需要这段）。
+POWER_REARM_MAGIC = 0x524541524D
+
 # 槽位规模（本任务固定；主体 256 槽 = 1 KiB，给收缩留出足够的块粒度）。
 PROLOGUE_SLOTS = 32
+# 板上没有「种入口寄存器态」的通道 ⇒ board 的 prologue 逐槽置值 rd/rb（63×2），
+# 并用两次块拷贝清 rf（rf0 = 舍入模式 0），主体因此不依赖上电残留/re-arm 清零点。
+BOARD_PROLOGUE_SLOTS = 160
 BODY_SLOTS = 256
 # epilogue 紧跟最后一个槽（固定地址之后不再有槽，48 字余量）。
 EPILOGUE_SLOTS = 48
@@ -98,6 +122,8 @@ class Layout:
     result_size: int
     dump_base: int
     dump_size: int
+    reset_pc: int = 0
+    target: str = TARGET_SIM
 
     # -- 派生地址 -----------------------------------------------------------
     @property
@@ -161,12 +187,24 @@ class Layout:
         """主体槽号 → 全局槽号（收缩报告用）。"""
         return self.body_slot_base + index
 
+    @property
+    def image_span(self) -> int:
+        """槽位 + epilogue 的静态字节数（不含尾部未用窗口）。"""
+        return 4 * (self.slot_count + EPILOGUE_SLOTS)
+
     # -- 自检 ---------------------------------------------------------------
     def check(self) -> None:
         def need(cond: bool, msg: str) -> None:
             if not cond:
                 raise LayoutError(msg)
 
+        need(self.target in TARGETS,
+             f"未知 target {self.target!r}（可选 {TARGETS}）")
+        if self.target == TARGET_BOARD:
+            need(self.entry - self.ram_base == BOARD_LOAD_OFFSET,
+                 f"board 镜像入口相对 SRAM 的偏移 0x{self.entry - self.ram_base:x} "
+                 f"!= 装载偏移 0x{BOARD_LOAD_OFFSET:x}")
+            need(self.reset_pc != 0, "board 布局缺少复位向量（machine.yaml reset_pc）")
         need(self.entry % 4 == 0, f"entry 0x{self.entry:x} 不是 4 B 对齐")
         need(self.ram_base % 8 == 0 and self.ram_size > 0, "RAM 几何非法")
         need(self.image_window > 0 and self.image_window % 4 == 0,
@@ -219,10 +257,12 @@ class Layout:
         need(self.dump_base + self.dump_size <= self.ram_end, "dump 区越过 RAM")
 
 
-def _load_machine_ram(path: Path, profile: str) -> tuple[int, int]:
+def _load_machine(path: Path, profile: str) -> tuple[int, int, int]:
+    """(ram_base, ram_size, reset_pc)：几何与复位向量同源自 machine.yaml。"""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    ram = raw["profiles"][profile]["ram"]
-    return int(ram["base"]), int(ram["size"])
+    prof = raw["profiles"][profile]
+    ram = prof["ram"]
+    return int(ram["base"]), int(ram["size"]), int(prof["bootrom"]["reset_pc"])
 
 
 def _load_runtime(path: Path) -> dict[str, int]:
@@ -238,20 +278,27 @@ def _load_runtime(path: Path) -> dict[str, int]:
 
 
 def load(profile: str = PROFILE,
-         prologue_slots: int = PROLOGUE_SLOTS,
+         prologue_slots: int | None = None,
          body_slots: int = BODY_SLOTS,
-         catalog: rules.Catalog | None = None) -> Layout:
+         catalog: rules.Catalog | None = None,
+         target: str = TARGET_SIM) -> Layout:
     """从契约 + runtime.yaml 派生布局，并做 fail-closed 自检。"""
-    ram_base, ram_size = _load_machine_ram(MACHINE_PATH, profile)
+    if target not in TARGETS:
+        raise LayoutError(f"未知 target {target!r}（可选 {TARGETS}）")
+    if prologue_slots is None:
+        prologue_slots = (BOARD_PROLOGUE_SLOTS if target == TARGET_BOARD
+                          else PROLOGUE_SLOTS)
+    ram_base, ram_size, reset_pc = _load_machine(MACHINE_PATH, profile)
     rt = _load_runtime(RUNTIME_PATH)
     lay = Layout(
-        ram_base=ram_base, ram_size=ram_size,
+        ram_base=ram_base, ram_size=ram_size, reset_pc=reset_pc,
         entry=rt["entry"], image_window=rt["image_window"],
         sp=rt["sp"], stack_size=rt["stack_size"], guard_size=rt["guard_size"],
         prologue_slots=prologue_slots, body_slots=body_slots,
         exit_block=rt["exit_block"],
         result_base=rt["signature_base"], result_size=rt["dump_size"],
         dump_base=rt["dump_base"], dump_size=rt["dump_size"],
+        target=target,
     )
     lay.check()
     cat = catalog if catalog is not None else rules.load()
@@ -320,9 +367,27 @@ def _load64(catalog: rules.Catalog, dst: int, base_rb: int,
                           {"rdha": dst, "rbhb": base_rb, "imms12": offset})
 
 
+def _board_reg_init(catalog: rules.Catalog) -> list[int]:
+    """board：rd1–63 = 下标、rb1–63 = 下标、rf1–62 = 下标、rf0/rf63 = 0（两次 rd2rf 块拷贝，rd0 读 0）。"""
+    words: list[int] = []
+    for reg in range(1, 64):
+        words.append(catalog.encode("set.zw_rwii_rd",
+                                    {"rdha": reg, "wpN": 0, "immu16": reg}))
+    for reg in range(1, 64):
+        words.append(catalog.encode("set.zw_rwii_rb",
+                                    {"rbha": reg, "wpN": 0, "immu16": reg}))
+    words.append(catalog.encode("rd2rf_orri_rf",
+                                {"rfhb": 0, "rdhc": 0, "immu6": 63}))
+    words.append(catalog.encode("rd2rf_orri_rf",
+                                {"rfhb": 63, "rdhc": 0, "immu6": 1}))
+    return words
+
+
 def _prologue_words(catalog: rules.Catalog, lay: Layout) -> list[int]:
     """置寄存器 / 预填数据区；末尾用 `swym 0` 填满声明的槽数。"""
     words: list[int] = []
+    if lay.target == TARGET_BOARD:
+        words += _board_reg_init(catalog)
     # rb2 = 数据区中心（供主体访存；prologue 之后不再改）
     words += _imm64(catalog, "rb", 2, lay.data_base + lay.data_size // 2)
     # rb3 = 结果缓冲基址
@@ -381,6 +446,13 @@ def _epilogue_words(catalog: rules.Catalog, lay: Layout, exit_code: int) -> list
                                  "immu18": SEMIHOST_TAG + SYS_EXIT}))
     # trap 的返回槽（`__EXIT` 同形；SYS_EXIT 正常不返回，这里放 `swym 0` 兜底）
     words.append(nop_word(catalog))
+    if lay.target == TARGET_BOARD:
+        # 板上 hmon 把 SYS_EXIT 返回到 trap+4（仿真/模拟器停机），guest 必须
+        # 自己回放核轮询：`tdd/shared/asm/power_rearm.inc` 的 magic + 复位向量。
+        words += _imm64(catalog, "rb", 3, POWER_REARM_MAGIC)
+        words += _imm64(catalog, "rb", 2, lay.reset_pc)
+        words.append(catalog.encode("jump_rrii_rb",
+                                    {"rbha": 2, "rdhb": 0, "imms12": 0}))
     return words
 
 
@@ -407,13 +479,107 @@ def program_words(catalog: rules.Catalog, lay: Layout, body: list[int],
         catalog, lay, exit_code)
 
 
+# ---------------------------------------------------------------------------
+# 镜像落地（board 链接脚本 / ELF / flat payload）
+# ---------------------------------------------------------------------------
+def linker_script(lay: Layout) -> str:
+    """按 `lay.target` 产链接脚本；地址一律取 `lay.entry`，不写第二份常量。"""
+    if lay.target not in TARGETS:
+        raise LayoutError(f"未知 target {lay.target!r}（可选 {TARGETS}）")
+    lines = [
+        "ENTRY(_start)",
+        "PHDRS { image PT_LOAD FLAGS(7); }",
+        "SECTIONS {",
+        f"  . = 0x{lay.entry:x};",
+        "  .text : { *(.text .text.*) } : image",
+    ]
+    if lay.target == TARGET_BOARD:
+        # 板上装载器把 flat 镜像放在 SRAM+BOARD_LOAD_OFFSET 且只看窗口；
+        # 这两条把「入口/窗口」从 Python 侧自检下沉到链接期，错位即链接失败。
+        lines += [
+            f'  ASSERT(_start == 0x{lay.entry:x}, '
+            f'"fuzz-board: _start != fixed entry")',
+            f'  ASSERT(SIZEOF(.text) <= 0x{lay.image_window:x}, '
+            f'"fuzz-board: image exceeds image_window")',
+        ]
+    lines += [
+        "  /DISCARD/ : { *(.note.GNU-stack) *(.comment) }",
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def _elf_entry(path: Path) -> int:
+    """ELF64 大端入口（`idl/docs` 之外的独立小解析：layout 不能 import legs）。"""
+    data = Path(path).read_bytes()
+    if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 2:
+        raise LayoutError(f"不是 ELF64 大端: {path}")
+    return int.from_bytes(data[24:32], "big")
+
+
+def _tool(cmd: list, step: str) -> None:
+    res = subprocess.run([str(part) for part in cmd],
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        raise LayoutError(f"{step} 失败（rc={res.returncode}）: "
+                          f"{res.stderr[-400:]}")
+
+
+def emit(words, outdir, stem: str, toolchain, lay: Layout | None = None) -> dict:
+    """镜像字流 → ELF；`target=board` 再经 `llvm-objcopy` 产 flat payload。
+
+    地址/窗口在装配后**回读校验**：ELF 入口必须等于 `lay.entry`，payload
+    字节数不得超过 `image_window`（fail-closed，不做截断）。
+    """
+    lay = lay if lay is not None else load()
+    words = [int(word) for word in words]
+    if not words:
+        raise LayoutError("空镜像")
+    if 4 * len(words) > lay.image_window:
+        raise LayoutError(f"镜像 {4 * len(words)} B 超过 image_window "
+                          f"{lay.image_window:#x}")
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    src = outdir / f"{stem}.S"
+    lds = outdir / f"{stem}.lds"
+    obj = outdir / f"{stem}.o"
+    elf = outdir / f"{stem}.elf"
+    lds.write_text(linker_script(lay), encoding="utf-8")
+    src.write_text("\n".join(
+        [".text", ".globl _start", "_start:"]
+        + [".dd.t32 0x%08x" % word for word in words]) + "\n", encoding="utf-8")
+    toolchain = Path(toolchain)
+    _tool([toolchain / "llvm-mc", "--triple=dadao-unknown-elf", "-filetype=obj",
+           src, "-o", obj], "llvm-mc")
+    _tool([toolchain / "ld.lld", "-T", lds, obj, "-o", elf], "ld.lld")
+    entry = _elf_entry(elf)
+    if entry != lay.entry:
+        raise LayoutError(f"ELF 入口 0x{entry:016x} != layout.entry "
+                          f"0x{lay.entry:016x}")
+    payload = None
+    if lay.target == TARGET_BOARD:
+        payload = outdir / f"{stem}.bin"
+        _tool([toolchain / "llvm-objcopy", "-O", "binary", elf, payload],
+              "llvm-objcopy")
+        size = payload.stat().st_size
+        if size > lay.image_window:
+            raise LayoutError(f"payload {size} B 超过 image_window "
+                              f"{lay.image_window:#x}")
+    return {"elf": str(elf), "payload": str(payload) if payload else None,
+            "entry": entry, "bytes": 4 * len(words)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true", help="打印布局 JSON")
+    ap.add_argument("--target", choices=TARGETS, default=TARGET_SIM)
     args = ap.parse_args(argv)
-    lay = load()
+    lay = load(target=args.target)
     info = {
         "profile": PROFILE,
+        "target": lay.target,
+        "image_span": hex(lay.image_span),
         "ram": {"base": hex(lay.ram_base), "size": hex(lay.ram_size)},
         "entry": hex(lay.entry),
         "image_window": hex(lay.image_window),

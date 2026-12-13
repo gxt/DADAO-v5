@@ -12,6 +12,10 @@
 哈希口径：``sha256`` over ``"0x%08x\\n"`` 串接的字流（字节序无关，跨机稳定）。
 生成物（清单 / `.S` / `.elf` / 日志）只落运行期证据目录；本文件只产数据。
 
+``target`` 随 `layout.Layout` 进清单（``sim`` / ``board``）：两种形态共用同一
+组地址（entry / signature / exit / 数据区），``verify`` 从 ``layout.load`` 的
+派生值独立复核，防止「清单声称是 board，地址却已漂移」。
+
 主体生成**复用 `gen.py`**（同一 RNG 路径 + 编码闭环），只按 opcode 根过滤出
 「无访存、无控制流、无异常」的 smoke 子集：本任务的验收是「布局可执行」，
 不是「全指令族可执行」；访存/控制流/异常流由后续任务在**同一布局**上开启
@@ -66,6 +70,41 @@ def safe_pool(catalog: rules.Catalog) -> tuple[str, ...]:
     return pool
 
 
+# ---------------------------------------------------------------------------
+# board 主体：只用 prologue 显式初始化的寄存器
+# ---------------------------------------------------------------------------
+# 板上没有「把入口寄存器态种进 guest」的通道（TSI 只写内存），而仿真腿用
+# QEMU 观测的入口态给 IDL 起跑。主体若读到未初始化的寄存器，结果就依赖上电
+# 残留/上一例 re-arm 清零点 ⇒ 板上与 QEMU 不可比、repeat 也不确定。
+# board 的 prologue 因此把 rd1–63/rb1–63/rf1–62 置为下标、rf0/rf63 清零；主体仍排除
+# `rd2ra`/`ra2rd`（RAS 需要 call/ret 建链，prologue 不展开）。仿真目标不受此限。
+BOARD_BODY_REGS = {"rd": frozenset(range(64)),
+                   "rb": frozenset(range(1, 64)),
+                   "rf": frozenset(range(64))}
+# RAS 只能靠 call/ret 初始化（board prologue 不展开返回链），RA 组按入口态
+# 残留 ⇒ 这两类主体槽在板上不可比。
+BOARD_EXCLUDE_MNEMONICS = frozenset({"rd2ra", "ra2rd"})
+
+
+def body_word_ok(catalog: rules.Catalog, op_id: str, word: int,
+                 target: str) -> bool:
+    """board 主体槽的寄存器面自检（仿真目标恒真，不改变既有流）。"""
+    if target != layout.TARGET_BOARD:
+        return True
+    spec = catalog.ops[op_id]
+    if spec.mnemonic.split(".")[0] in BOARD_EXCLUDE_MNEMONICS:
+        return False
+    for field in spec.fields:
+        if not field.is_reg:
+            continue
+        if field.bank not in BOARD_BODY_REGS:
+            return False
+        value = (word >> field.lo) & ((1 << field.width) - 1)
+        if value not in BOARD_BODY_REGS[field.bank]:
+            return False
+    return True
+
+
 def _round_seed(seed: int, index: int, round_no: int) -> int:
     return int(hashlib.sha256(
         f"body:{seed}:{index}:{round_no}".encode()).hexdigest()[:16], 16)
@@ -84,8 +123,10 @@ def body_words(catalog: rules.Catalog, lay: layout.Layout, seed: int,
         records = gen.generate(catalog, _round_seed(seed, index, round_no),
                                want * 4)
         for rec in records:
-            if rec["id"] in pool:
-                out.append(int(rec["word"], 16))
+            word = int(rec["word"], 16)
+            if rec["id"] in pool and body_word_ok(catalog, rec["id"], word,
+                                                  lay.target):
+                out.append(word)
                 if len(out) == lay.body_slots:
                     break
     if len(out) != lay.body_slots:
@@ -118,14 +159,18 @@ def build(catalog: rules.Catalog, lay: layout.Layout, seed: int,
           count: int) -> dict:
     if count <= 0:
         raise ValueError("count 必须为正")
+    if lay.target not in layout.TARGETS:
+        raise ValueError(f"未知 target {lay.target!r}（可选 {layout.TARGETS}）")
     examples = [example(catalog, lay, seed, index) for index in range(count)]
     return {
         "schema": SCHEMA,
         "profile": layout.PROFILE,
+        "target": lay.target,
         "seed": seed,
         "count": count,
         "layout": {
             "entry": lay.entry,
+            "image_window": lay.image_window,
             "prologue_slots": lay.prologue_slots,
             "body_slots": lay.body_slots,
             "body_base": lay.body_base,
@@ -354,8 +399,55 @@ def verify_trap(manifest: dict, catalog: rules.Catalog) -> list[str]:
     return problems
 
 
+def _verify_layout(manifest: dict, catalog: rules.Catalog,
+                   problems: list[str]) -> None:
+    """目标相关的地址/窗口复核（从 `layout.load` 独立派生，不复用清单值）。"""
+    les = manifest.get("layout", {})
+    target = manifest.get("target", layout.TARGET_SIM)
+    if target not in layout.TARGETS:
+        problems.append(f"target={target!r} 不在 {layout.TARGETS}")
+        return
+    try:
+        ref = layout.load(catalog=catalog, target=target)
+    except layout.LayoutError as exc:
+        problems.append(f"layout 自检失败: {exc}")
+        return
+    for key, attr in (("entry", "entry"), ("result_base", "result_base"),
+                      ("exit_block", "exit_block"), ("body_base", "body_base"),
+                      ("data_base", "data_base"), ("data_end", "data_end"),
+                      ("data_size", "data_size"),
+                      ("image_window", "image_window")):
+        got = les.get(key)
+        if got is None:
+            continue
+        if got != getattr(ref, attr):
+            problems.append(f"layout.{key}={got:#x} != 派生值 "
+                            f"0x{getattr(ref, attr):x}")
+    body_start = les.get("prologue_slots")
+    body_slots = les.get("body_slots")
+    for ex in manifest.get("examples", []):
+        span = 4 * len(ex.get("words") or [])
+        if span > ref.image_window:
+            problems.append(f"index={ex.get('index')}: 镜像 {span} B 超过 "
+                            f"image_window 0x{ref.image_window:x}")
+        if (target == layout.TARGET_BOARD and isinstance(body_start, int)
+                and isinstance(body_slots, int)):
+            ids = ex.get("ids") or []
+            words = ex.get("words") or []
+            for slot in range(body_start, body_start + body_slots):
+                if slot >= len(ids) or slot >= len(words):
+                    continue
+                if ids[slot] is None:
+                    continue          # 非法编码由逐槽 decode 检查报告
+                if not body_word_ok(catalog, ids[slot], int(words[slot]),
+                                    target):
+                    problems.append(f"index={ex.get('index')}: slot {slot} "
+                                    f"的寄存器面不是 board 可确定的 {ids[slot]}")
+                    break
+
+
 def verify(manifest: dict, catalog: rules.Catalog) -> list[str]:
-    """清单自检：哈希/槽序/解码闭环；返回问题列表（空 = 通过）。"""
+    """清单自检：哈希/槽序/解码闭环/地址窗口；返回问题列表（空 = 通过）。"""
     problems: list[str] = []
     if manifest.get("schema") != SCHEMA:
         problems.append(f"schema={manifest.get('schema')!r} != {SCHEMA!r}")
@@ -365,6 +457,7 @@ def verify(manifest: dict, catalog: rules.Catalog) -> list[str]:
     entry = les.get("entry")
     if not all(isinstance(v, int) for v in (prologue, body_slots, entry)):
         return problems + ["layout 字段缺失"]
+    _verify_layout(manifest, catalog, problems)
     seed = manifest.get("seed")
     if not isinstance(seed, int):
         problems.append("seed 缺失")
@@ -417,9 +510,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--count", type=int, default=10)
     ap.add_argument("--out", required=True, help="清单输出路径（运行期证据目录）")
+    ap.add_argument("--target", choices=layout.TARGETS, default=layout.TARGET_SIM)
     args = ap.parse_args(argv)
     cat = rules.load()
-    lay = layout.load(catalog=cat)
+    lay = layout.load(catalog=cat, target=args.target)
     manifest = build(cat, lay, args.seed, args.count)
     problems = verify(manifest, cat)
     if problems:

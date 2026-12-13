@@ -21,6 +21,12 @@
     python3 tdd/fuzz/run.py --engine rtl --seed 21015 --count 30 \
         --workdir <dir> --repeat 2 --rtl-sim <simulator>
 
+    # 30 例上板（Genesys2 + TSI；QEMU 给签名/退出码期望，IDL 给退出码）：
+    # 整批串行、一次编程，板锁 = `.dadao/board.lock`
+    python3 tdd/fuzz/run.py --engine board --seed 21016 --count 30 \
+        --workdir <dir> --repeat 2 --board-dir ~/fpga/<batch> \
+        --board-bit <top_genesys2_50mhz.bit>
+
     # 与基线逐指令差分（按 `seq` 对齐；失败定位到 seq + 字段）
     python3 tdd/fuzz/run.py --engine idl --manifest <manifest.json> \
         --workdir <dir> --reference-dir <基线目录>
@@ -69,7 +75,7 @@ import manifest  # noqa: E402
 import paths  # noqa: E402
 import rules  # noqa: E402
 
-ENGINE_NAMES = ("idl", "qemu", "gem5", "rtl")
+ENGINE_NAMES = ("idl", "qemu", "gem5", "rtl", "board")
 
 # engine → 该腿从 job 载荷里接的引擎专属键（源键 → 腿 kwargs 键）。
 _LEG_KEYS = {
@@ -100,7 +106,7 @@ def _coverage_module():
 
 def _coverage_trace_paths(results: list[dict], engine: str) -> list[str]:
     """覆盖报表读哪一侧的 trace：两方腿优先 golden（IDL），不齐则整批退实测腿。"""
-    if engine in ("qemu", "gem5", "rtl"):
+    if engine in ("qemu", "gem5", "rtl", "board"):
         idl_parts = [(item.get("idl") or {}).get("parts") for item in results]
         if idl_parts and all(parts for parts in idl_parts):
             return [str(path) for parts in idl_parts for path in parts]
@@ -140,13 +146,19 @@ def _resolve_bootrom(explicit) -> Path:
 
 def _make_manifest(args) -> tuple[dict, Path]:
     cat = rules.load()
+    target = (layout.TARGET_BOARD if args.engine == "board"
+              else layout.TARGET_SIM)
     if args.manifest:
         path = Path(args.manifest)
         if not path.is_file():
             raise SystemExit(f"run: 清单不存在: {path}")
         data = manifest.read(path)
+        if data.get("target", layout.TARGET_SIM) != target:
+            raise SystemExit(f"run: 清单 target="
+                             f"{data.get('target', layout.TARGET_SIM)!r} 与 "
+                             f"engine={args.engine!r}（{target}）不符")
     else:
-        lay = layout.load(catalog=cat)
+        lay = layout.load(catalog=cat, target=target)
         data = manifest.build(cat, lay, args.seed, args.count)
     problems = manifest.verify(data, cat)
     if problems:
@@ -216,6 +228,27 @@ def main(argv: list[str] | None = None) -> int:
                          "（缺省 = 组件源树 sims/verilator 下的 trace 构建）")
     ap.add_argument("--rtl-timeout", type=int, default=300,
                     help="单次 RTL 仿真超时秒（rtl 腿）")
+    ap.add_argument("--board-remote", default=None,
+                    help="烧录机 ssh 别名（board 腿；缺省 = board 腿的 default）")
+    ap.add_argument("--board-dir", default=None,
+                    help="板上 payload 目录（board 腿必填；Process-07 §5d 布局）")
+    ap.add_argument("--board-tty", default=None, help="板级串口（缺省 /dev/ttyUSB0）")
+    ap.add_argument("--board-baud", type=int, default=None)
+    ap.add_argument("--board-bit", default=None, help="50 MHz bitstream（board 腿必填）")
+    ap.add_argument("--board-program-tcl", default=None)
+    ap.add_argument("--board-vivado-lab", default=None)
+    ap.add_argument("--board-host", default=None,
+                    help="dadao_tsi_host 本地二进制（缺省 = board 腿的 default）")
+    ap.add_argument("--board-max-reburn", type=int, default=None,
+                    help="传输失步后的重烧上限（缺省 3）")
+    ap.add_argument("--board-lock-timeout", type=float, default=None,
+                    help="共享板锁等待秒（缺省 900）")
+    ap.add_argument("--board-uart-timeout-ms", type=int, default=None)
+    ap.add_argument("--board-load-timeout-ms", type=int, default=None)
+    ap.add_argument("--board-proc-timeout-s", type=int, default=None)
+    ap.add_argument("--board-settle-timeout-ms", type=int, default=None)
+    ap.add_argument("--inject-sig-flip", type=int, default=None,
+                    help="把期望签名第 N 字节取反（可达 FAIL 自检；board 腿）")
     ap.add_argument("--reference-dir", default=None,
                     help="逐指令差分的基线目录（每例 <dir>/<stem>/trace.r0.jsonl）")
     ap.add_argument("--shrink", action="store_true",
@@ -236,6 +269,11 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--report 只用于批量批跑（不与 --check-trace/--compare-trace 同用）")
 
     engine = _load_engine(args.engine)
+    if args.engine == "board" and (args.check_trace or args.compare_trace
+                                   or args.report):
+        print("run: board 腿没有逐指令 trace（只有签名/EXIT_BLOCK/退出码），"
+              "不接受 --check-trace/--compare-trace/--report", file=sys.stderr)
+        return 2
 
     # -- 单份 trace 形状校验 ------------------------------------------------
     if args.check_trace:
@@ -327,6 +365,42 @@ def main(argv: list[str] | None = None) -> int:
         needed += [("RTL 仿真器", rtl_sim)]
         if args.entry_state and not Path(args.entry_state).is_file():
             needed += [("entry state", Path(args.entry_state))]
+    board_cfg = None
+    if args.engine == "board":
+        if not args.board_dir:
+            print("run: --engine board 需要 --board-dir", file=sys.stderr)
+            return 2
+        if not args.board_bit:
+            print("run: --engine board 需要 --board-bit", file=sys.stderr)
+            return 2
+        host_bin = Path(args.board_host) if args.board_host else engine.DEFAULT_HOST
+        program_tcl = (Path(args.board_program_tcl)
+                       if args.board_program_tcl else engine.DEFAULT_PROGRAM_TCL)
+        needed += [("board bit", Path(args.board_bit)),
+                   ("program.tcl", program_tcl), ("tsi host", host_bin),
+                   ("qemu", qemu)]
+        board_cfg = engine.config(
+            toolchain=toolchain, bootrom=bootrom, qemu=qemu,
+            remote=args.board_remote or engine.DEFAULT_REMOTE,
+            directory=args.board_dir, bit=args.board_bit,
+            tty=args.board_tty or engine.DEFAULT_TTY,
+            baud=(args.board_baud if args.board_baud is not None
+                  else engine.DEFAULT_BAUD),
+            host=host_bin, program_tcl=program_tcl,
+            vivado_lab=args.board_vivado_lab,
+            max_reburn=(args.board_max_reburn if args.board_max_reburn is not None
+                        else 3),
+            lock_timeout=args.board_lock_timeout,
+            uart_timeout_ms=(args.board_uart_timeout_ms
+                             if args.board_uart_timeout_ms is not None else 10000),
+            load_timeout_ms=(args.board_load_timeout_ms
+                             if args.board_load_timeout_ms is not None else 60000),
+            proc_timeout_s=(args.board_proc_timeout_s
+                            if args.board_proc_timeout_s is not None else 180),
+            settle_timeout_ms=(args.board_settle_timeout_ms
+                               if args.board_settle_timeout_ms is not None
+                               else 120000),
+            inject_sig_flip=args.inject_sig_flip)
     for what, path in needed:
         if not Path(path).is_file():
             print(f"run: ERROR: {what} 不存在: {path}", file=sys.stderr)
@@ -343,6 +417,9 @@ def main(argv: list[str] | None = None) -> int:
     examples = data["examples"]
     count = len(examples)
     jobs = args.jobs if args.jobs is not None else _default_jobs(count)
+    if args.engine == "board" and jobs != 1:
+        print("run: board 腿强制串行（jobs=1）", file=sys.stderr)
+        jobs = 1
     if jobs < 1:
         print("run: --jobs 必须 >= 1", file=sys.stderr)
         return 2
@@ -414,9 +491,18 @@ def main(argv: list[str] | None = None) -> int:
 
     started = time.time()
     results = []
-    with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
-        for result in pool.map(_worker, jobs_payload):
-            results.append(result)
+    if args.engine == "board":
+        # 单板单写者：整批在一个进程里串行（Batch 级板锁在腿内持有），
+        # 不用进程池——池会每例换进程并丢掉「已编程」状态。
+        try:
+            results = engine.run_batch(jobs_payload, board_cfg)
+        except Exception as exc:                     # 保留现场，环境类失败
+            print(f"run: board: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
+    else:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
+            for result in pool.map(_worker, jobs_payload):
+                results.append(result)
     results.sort(key=lambda item: item["index"])
 
     coverage_report = None
@@ -470,10 +556,12 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         print(f"run: coverage -> {coverage_payload['path']}")
     report = {
-        "schema": ("fuzz-diff/1" if args.engine in ("qemu", "gem5", "rtl")
+        "schema": ("fuzz-diff/1"
+                   if args.engine in ("qemu", "gem5", "rtl", "board")
                    else "fuzz-idl/1"),
         "engine": args.engine,
-        "baseline": "idl" if args.engine in ("qemu", "gem5", "rtl") else None,
+        "baseline": ("idl" if args.engine in ("qemu", "gem5", "rtl", "board")
+                     else None),
         "seed": data.get("seed"),
         "count": count,
         "repeat": args.repeat,
@@ -487,6 +575,11 @@ def main(argv: list[str] | None = None) -> int:
         "cycle_table": str(cycle_table) if args.engine == "gem5" else None,
         "entry_state": str(entry_state) if entry_state else None,
         "rtl_sim": str(rtl_sim) if args.engine == "rtl" else None,
+        "board": ({"remote": board_cfg["remote"], "dir": board_cfg["dir"],
+                   "bit": board_cfg["bit"],
+                   "bit_name": board_cfg["bit_name"],
+                   "bit_sha256": _sha256_file(board_cfg["bit"]),
+                   "host": board_cfg["host"]} if board_cfg else None),
         "known_diffs": known_total,
         "known_diff_kinds": known_kinds,
         "failures": len(failures),
