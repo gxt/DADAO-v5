@@ -2,7 +2,7 @@
 
 **模块**：hdl
 **项目里程碑**：M23
-**依赖**：`m23-tdd-001`（会改 `Makefile`/`AGENTS.md`/`docs/**` 等共享文件，须先合入）
+**依赖**：无（`m23-tdd-001` 已合入，测试目录现为 `tdd/`）
 **可并行分片**：否
 **预估**：1–2 h
 **档位**：小改（复核 ≤20 min）
@@ -18,7 +18,7 @@
 2. 更新活引用：
    - `hdl/board-genesys2/uart_bringup.sh`（`host tool ... run tools/host/build.sh` 提示与任何路径）；
    - `hdl/chipyard/README.md`、`hdl/README.md`（`tools/host/...` 路径）；
-   - `tests/unit/host/check_semihost_tohost.py`（注释中的 `tools/host/dadao_tsi_host`）；
+   - `tdd/unit/host/check_semihost_tohost.py`（注释中的 `tools/host/dadao_tsi_host`）；
    - `hdl/host/build.sh` 自指路径与 README；
    - `Makefile`/`docs`/`.opencode`/`sdd/process` 若有 `tools/host` 引用。
 3. **补丁内注释不改**：`hdl/chipyard/patches/**` 里的 `tools/host/...` 属补丁正文（需重新导出才能改），按历史/provenance 豁免，逐条登记；若用户要求同步，另立补丁重导出任务。
@@ -28,7 +28,7 @@
 
 1. `git diff -M --summary <BASE>` 显示 `tools/host → hdl/host` 为 rename（源码逐字节）；`tools/host` 不存在。
 2. 活文件旧路径 `tools/host` 0 命中（补丁正文/历史任务/ADR 除外，逐条豁免）；`hdl/host/build.sh` 可执行、`bash -n` 通过。
-3. 消费者验证：`hdl/board-genesys2/uart_bringup.sh` 的提示路径正确；`python3 tests/unit/host/check_semihost_tohost.py --help` rc=0（若需构建 host tool，至少 `--help`/静态导入通过）。
+3. 消费者验证：`hdl/board-genesys2/uart_bringup.sh` 的提示路径正确；`python3 tdd/unit/host/check_semihost_tohost.py --help` rc=0（若需构建 host tool，至少 `--help`/静态导入通过）。
 4. `check-dirs`/`check-manifests-guard`/`check-knowledge-refs`/`check-comment-refs`/`check-task-number-refs` rc=0。
 5. 注入：把某消费者路径改回 `tools/host` ⇒ 断言红；`cp`+md5 还原回绿。
 6. 完成区 ≤30 行、不写运行期路径。
