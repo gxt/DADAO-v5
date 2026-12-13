@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..5b8a5e5
+index 0000000..4c82d35
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
-@@ -0,0 +1,680 @@
+@@ -0,0 +1,688 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile parameters.
@@ -30,7 +30,7 @@ index 0000000..5b8a5e5
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
 +import freechips.rocketchip.diplomacy._
-+import gewu.{GewuCacheParams, GewuCfxParams, GewuCfxSpace, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeParams, GewuUartParams}
++import gewu.{GewuCacheParams, GewuCfxParams, GewuCfxSpace, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeCoreCycle, GewuTimeParams, GewuTimeTickSource, GewuUartParams}
 +
 +/** DADAO core parameters: no RISC-V semantics. */
 +case class WumingCoreParams(
@@ -131,7 +131,12 @@ index 0000000..5b8a5e5
 +  // vector), block 1 = this 8 KiB SRAM
 +  // (`spec/Kaiwu「cfx 与权限」`).  Tiny leaves both None ⇒ no second block.
 +  powerBase: Option[BigInt] = None,
-+  powerSize: Option[BigInt] = None
++  powerSize: Option[BigInt] = None,
++  // `cfx_time`'s tick source: the test machine keeps one count per core clock
++  // (the historical behaviour); a dedicated divider is the alternative form
++  // (`GewuTimeTickSource`).  The choice is a machine parameter, not a
++  // software-visible register.
++  timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle
 +)
 +
 +/** `cfxha` values of the cfx this machine can implement (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」). */
@@ -425,7 +430,8 @@ index 0000000..5b8a5e5
 +    // the test machine counts at 1 GHz (`contract-see「cfx 与权限」`: 1 count = 1 ns,
 +    // `cfx_time_value` and the single hart's `cycle` share this base).  Tiny
 +    // has no cfx62 and gains neither ports nor flops.
-+    time = if (p.useVM) Some(GewuTimeParams(WumingCfxHa.time, timeFreqHz))
++    time = if (p.useVM) Some(GewuTimeParams(
++      WumingCfxHa.time, timeFreqHz, p.timeTickSource))
 +      else None,
 +    // `cfx_uart`'s register face exists only on Kaiwu-Vast;
 +    // both platform instances exist, so `uart_exist` reads 0b11.
@@ -487,7 +493,8 @@ index 0000000..5b8a5e5
 +    bootromBase: BigInt,
 +    bootromSize: BigInt,
 +    paRamBase: BigInt,
-+    paRamSize: BigInt
++    paRamSize: BigInt,
++    timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle
 +  ): WumingCoreParams = WumingCoreParams(
 +    loadWindows = Some(Seq(
 +      LoadWindow(smonBase, smonSize, smonBase + ModeEntryOffset),
@@ -526,7 +533,8 @@ index 0000000..5b8a5e5
 +    timeBase = Some(timeBase),
 +    timeSize = Some(timeSize),
 +    powerBase = Some(powerBase),
-+    powerSize = Some(powerSize))
++    powerSize = Some(powerSize),
++    timeTickSource = timeTickSource)
 +}
 +
 +/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`. */

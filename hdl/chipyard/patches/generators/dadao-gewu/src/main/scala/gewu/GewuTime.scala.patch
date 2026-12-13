@@ -1,0 +1,61 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
+new file mode 100644
+index 0000000..b0b2d6e
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
+@@ -0,0 +1,55 @@
++// See LICENSE for license details.
++//
++// `cfx_time`'s per-system global time counter.
++//
++// `DADAO-12「cfx_time - 全局时间计数器」` defines one free-running counter shared by every hart;
++// `cfx_hart cg8 rc4 cycle` reads the same base on the single-hart test machine
++// (`contract-see「cfx 与权限」`: 1 count = 1 ns).  The counter is machine state and lives
++// here; `GewuFile` only exposes the `cg10 rc0/rc1` register view.
++//
++// The tick source is a build-time choice, not a software-visible one:
++//
++//   * `GewuTimeCoreCycle` (default) advances one count per core clock, which is
++//     the historical behaviour (`cfx_time_value` == the old core `cycles`);
++//   * `GewuTimeDivider(n)` advances one count every `n` clocks, i.e. a dedicated
++//     counter derived from the clock.  A platform whose reference clock is not
++//     the contract's 1 GHz base must either pick the divider that restores the
++//     unit or supply its own tick; `time_freq` stays the platform constant.
++//
++// The counter has no compare, no interrupt and no write path; `cfx_time` is
++// read-only (`DADAO-12「cfx_time - 全局时间计数器」`).
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++
++sealed trait GewuTimeTickSource
++/** One count per core clock: the simulation/test-machine default. */
++case object GewuTimeCoreCycle extends GewuTimeTickSource
++/** One count every `divider` clocks: a dedicated counter derived from the clock. */
++final case class GewuTimeDivider(divider: Int) extends GewuTimeTickSource {
++  require(divider >= 1, "GewuTime: the divider must be at least one clock")
++}
++
++class GewuTime(val params: GewuTimeParams) extends Module {
++  val io = IO(new Bundle {
++    /** Free-running count in `cfx_time_value` units (`cg10 rc1`). */
++    val timeValue = Output(UInt(64.W))
++  })
++
++  private val count = RegInit(0.U(64.W))
++  private val advance: Bool = params.tickSource match {
++    case GewuTimeCoreCycle => true.B
++    case GewuTimeDivider(d) =>
++      if (d == 1) true.B
++      else {
++        val div = RegInit(0.U(log2Ceil(d).W))
++        val hit = div === (d - 1).U
++        when(hit) { div := 0.U }.otherwise { div := div + 1.U }
++        hit
++      }
++  }
++  when(advance) { count := count + 1.U }
++  io.timeValue := count
++}

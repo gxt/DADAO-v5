@@ -529,6 +529,11 @@
   - 摘要：**cache 拆分为 Gewu 模块（阵列 / 填充 / 回写 / 维护）**。`dadao-gewu` 新增 `GewuCache`（顶层：请求路径、固定 3 拍命中响应级 `sResp`、单读口/单写口仲裁）、`GewuCacheArray`（tag 寄存器堆 + 每 way 一个 1R1W line RAM + LRU 年龄/受害者）、`GewuCacheRefill`（8 beat 行填充，`done` 时整行在寄存器）、`GewuCacheWriteback`（脏行 8 beat 回写，失败保留脏位/行并报 `error`）、`GewuCacheMaint`（`clean`/`invalidate`/`flush` × `all`/单行/区间，同步 `done`）；I/D 两实例只差参数（`readOnly`），不再有代码分支。`WumingCache` 只留转发注释，`WumingCache` 类与 `WumingCacheParams` 已删除（几何参数改名 `GewuCacheGeometry`，cfx 寄存器面 `GewuCacheParams` 保留）。删除 `m22-chipyard-004` 的时序补丁：`sHitWr`、`pre`/`pa`/`preAbort`/`preCancel`、`sPreWaitPa`，核只发 `req`/`resp`（PA + VA 同时给），VPO 索引与 PA tag 比较回到 cache 内部（VIPT 结构保留）。命中固定 3 拍（接受 → `sLook` 比 tag/捕数据 → `sResp` 应答，store hit 在 `sResp` 用捕获寄存器写回）；`arch-cache-002` 同一锚点翻译 load 命中 188 → **192** 拍（004 的 −2 拍重叠取消 + 固定应答级，既定取舍）。写通（`sWt*`）随之删除：可写 cache 只有 write-back。`run_arch --cfx 5 --platforms chipyard` 3 PASS + 1 GAP、`--cfx 4 --platforms chipyard` 22/22 PASS；Tiny/TinyFPGA 生成物（去源位置）与改前基线逐字节等价；`cache*` 日志前缀改为 `GewuCache[...]`（`tests/arch/cache`、`tools/chipyard/{i,d}cache` 的解析同步）。
   - 执行者：engineer
 
+- **2026-12-13 `m22-chipyard-009`**
+  - 摘要：**Gewu 外设搬迁：pmem DMA / time / 中断收敛 + uart/blk/llc 端口预留**。`dadao-gewu` 新增 `GewuPmem`（原 `WumingPmemDma` 的字节搬运引擎，带专用 TileLink 主口；寄存器/START 校验/STATUS/ERR_CODE 仍在 `GewuFile`）与 `GewuTime`（自由运行时间计数器，`GewuTimeParams.tickSource = GewuTimeCoreCycle | GewuTimeDivider(n)`）；二者实例化在 `WumingTile`，核不再持有 DMA 引擎/时间状态，只经 `io.pmem` 命令/状态线与 `io.timeValue` 连接，`cfx_time`/`cfx_hart cycle` 读同一 `GewuTime`。中断仍全部在 `GewuFile` 的 `cg16` pending/mask/ack 汇成一根 `intr` 线进 `cfx_hart`，无外设直连核。`GewuPeripherals.scala` 预留 `GewuUartIO`、`GewuBlkParams/IO/Layout`（`cg8`/`cg15`/`cg16` 映射）、`GewuLlcParams/IO`，数据面不实现；Tiny 不受影响（无 `GewuTime`/`GewuPmem` 实例、无新端口）。`docs/core-gewu-machine-state.md` 同步模块/端口/状态、DMA 一致性（`START` 前 clean、`DONE` 后 invalidate、不 snoop）与板上测试序列，并保留 tick 源两种方案的影响，不替用户选定。
+  - 摘要：**验证**：`run_arch --cfx 32 --platforms chipyard`（hmon 48 槽 + smon 10 槽 + umon 10/26 槽）全 PASS；`--cfx 62` 7/6 槽 PASS；Tiny `01-load-store` 38/38；Vast/Tiny 重建 rc=0，`GewuTime`/`GewuPmem` 只出现在 Vast 的 `WumingTile.sv`；注入「越界不置 `PA_FAULT`」「`DONE`/pending 不置位」两路经重建判红、`cp`+md5 还原后回绿；九门控 rc=0。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

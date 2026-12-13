@@ -1,59 +1,57 @@
-diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
 new file mode 100644
-index 0000000..622353e
+index 0000000..4e72020
 --- /dev/null
-+++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala
-@@ -0,0 +1,206 @@
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
+@@ -0,0 +1,204 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuming" cfx_pmem byte mover.
++// `cfx_pmem`'s physical-master byte mover.
 +//
-+// `spec/DADAO-12「cfx_time - 全局时间计数器」` defines the cfx_pmem DMA as a block move between the
-+// cfx's 64 KiB SRAM and physical memory.  The *registers* and every
-+// architecture-visible status value live in `gewu` (`GewuFile`): START,
-+// DIR (bit2 reserved, read 0 / write ignored), BUSY/DONE/ERROR/ERR_CODE
-+// and the setup checks (SIZE /
-+// CFX_RANGE / PA_RANGE / PA_FAULT) are all decided there.  This module is only
-+// the byte mover: it receives a validated `start` plus the raw src/dst/size
-+// and drives one TileLink client port.
++// `DADAO-12「cfx_pmem - physical memory management」` defines the DMA as a block move between the
++// cfx's SRAM and physical memory.  The *registers* and every architecture-visible
++// status value live in `GewuFile` (START, DIR, BUSY/DONE/ERROR/ERR_CODE and the
++// START-time checks).  This module is only the byte mover: it receives a
++// validated `start` plus the raw src/dst/size and drives one TileLink client
++// port.
 +//
-+// Why a separate port: the DMA has to run while the core executes (software
-+// polls `dma_status.BUSY`).  The data port belongs to the D-cache on a
-+// translating machine, and sharing it would stall the poll loop; a small
-+// dedicated client keeps the two paths independent.
++// The port is a separate client from the core's data/fetch ports so a running
++// transfer never competes with the core's poll loop (`dma_status.BUSY`) and the
++// DMA stays outside the D-cache: no snoop, no automatic write-back/invalidate
++// (`contract-see「cfx_pmem DMA 与 D-cache 的一致性」`).
 +//
 +// Data movement is byte-exact: the source byte is read from its
 +// address-ordered 8-byte beat, and the destination beat is read first and
 +// written back with only the transferred bytes replaced, so unaligned starts
 +// and partial beats never clobber neighbouring bytes.
 +
-+package wuming.common
++package gewu
 +
 +import chisel3._
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +
 +/** Windows the mover needs; every value is injected from the address map. */
-+case class WumingPmemDmaParams(
++case class GewuPmemEngineParams(
 +  /** Core address of the cfx_pmem SRAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
 +  sramBase: BigInt,
 +  /** cfx-internal offset of that SRAM (`DADAO-12「核内地址空间」`). */
 +  sramOffset: BigInt
 +)
 +
-+class WumingPmemDma(
-+  val params: WumingPmemDmaParams,
++class GewuPmem(
++  val params: GewuPmemEngineParams,
 +  edge: TLEdgeOut
 +) extends Module {
 +  val addrBits = edge.bundle.addressBits
 +  val beatBytes = edge.bundle.dataBits / 8
-+  require(beatBytes == 8, "WumingPmemDma: expected a 64-bit TileLink beat")
-+  require(addrBits >= 48, "WumingPmemDma: the address map must negotiate >= 48 bits")
++  require(beatBytes == 8, "GewuPmem: expected a 64-bit TileLink beat")
++  require(addrBits >= 48, "GewuPmem: the address map must negotiate >= 48 bits")
 +
 +  val io = IO(new Bundle {
 +    /** Dedicated TileLink client port. */
 +    val tl = new TLBundle(edge.bundle)
-+    // Command from `cfx_pmem` (already validated).
++    // Command from `cfx_pmem` (already validated by `GewuFile`).
 +    val start = Input(Bool())
 +    val src = Input(UInt(64.W))
 +    val dst = Input(UInt(64.W))
@@ -120,7 +118,7 @@ index 0000000..622353e
 +
 +  when(io.start && state === sIdle) {
 +    // The CFX side is addressed by `(cfxha << 42) | offset`; the validated
-+    // offset is what selects a byte inside the 64 KiB SRAM.
++    // offset is what selects a byte inside the SRAM.
 +    val cfxOff = (Mux(io.dir, io.dst, io.src))(41, 0) -
 +      params.sramOffset.U(42.W)
 +    val cfxBus = (params.sramBase.U + cfxOff)(addrBits - 1, 0)
@@ -200,11 +198,11 @@ index 0000000..622353e
 +  }
 +
 +  assert(!io.tl.a.valid || reqIsPut || getLegal,
-+    "WumingPmemDma: a source beat must be backed by a capable manager")
++    "GewuPmem: a source beat must be backed by a capable manager")
 +  assert(!io.tl.a.valid || !reqIsPut || putLegal,
-+    "WumingPmemDma: a destination beat must be writable")
++    "GewuPmem: a destination beat must be writable")
 +  assert(state === sIdle || !io.start,
-+    "WumingPmemDma: START must not arrive while a transfer is running")
++    "GewuPmem: START must not arrive while a transfer is running")
 +
 +  io.busy := busy
 +  io.done := donePulse

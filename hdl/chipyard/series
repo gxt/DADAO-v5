@@ -14,7 +14,10 @@ generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala.patch
+generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala.patch
 generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala.patch
@@ -38,7 +41,6 @@ generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala.p
 generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch
-generators/dadao-wuming/src/main/scala/wuming/common/WumingPmem.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala.patch
 generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala.patch

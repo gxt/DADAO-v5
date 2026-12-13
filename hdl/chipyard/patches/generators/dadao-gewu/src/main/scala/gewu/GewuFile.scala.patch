@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..f5913e7
+index 0000000..64b27d9
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2623 @@
+@@ -0,0 +1,2627 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -418,7 +418,11 @@ index 0000000..f5913e7
 +  * constant, so it is injected rather than hard-coded (`ADR-0053` D5); the row
 +  * numbers are the spec's, like `GewuCauseId`'s.
 +  */
-+case class GewuTimeParams(cfxId: Int, freq: BigInt) {
++case class GewuTimeParams(
++  cfxId: Int,
++  freq: BigInt,
++  tickSource: GewuTimeTickSource = GewuTimeCoreCycle
++) {
 +  require(freq > 0, "Gewu: `time_freq` is a positive counting frequency (Hz)")
 +}
 +
@@ -444,7 +448,7 @@ index 0000000..f5913e7
 +  * (`DADAO-12`「cfx_time - 全局时间计数器」).
 +  *
 +  * The registers and the setup validation live here; the byte mover is the
-+  * core's bus-side engine (`WumingPmemDma`), fed by `GewuFileIO.pmem`.  Splitting
++  * tile-side engine (`GewuPmem`), fed by `GewuFileIO.pmem`.  Splitting
 +  * them keeps every architecture-visible value (STATUS/ERR_CODE/sticky bits)
 +  * next to the row decoders, while the TileLink master stays a core concern.
 +  *
@@ -837,10 +841,10 @@ index 0000000..f5913e7
 +  // nor pay for flops from a feature it reports as CFXREG (CACHE-28).
 +  val cache: Option[CacheState] = gp.cache.map(_ => new CacheState(gp.dataBits))
 +
-+  // ---- `cfx_pmem` state the core's DMA engine consumes (`DADAO-12「cfx_time - 全局时间计数器」`) ----
++  // ---- `cfx_pmem` state the tile's DMA engine consumes (`DADAO-12「cfx_time - 全局时间计数器」`) ----
 +  //
 +  // The registers, the row decode and every architecture-visible status value
-+  // live here; the byte mover is the core's bus engine.  The group is absent
++  // live here; the byte mover is the tile's bus engine.  The group is absent
 +  // on a machine without `cfx_pmem` (Kaiwu-Tiny), so such a profile gains no
 +  // ports and no flops from rows it reports as CFXREG.
 +  val pmem: Option[PmemState] = gp.pmem.map(_ => new PmemState(gp.dataBits))
@@ -1997,7 +2001,7 @@ index 0000000..f5913e7
 +  // ---- `cfx_pmem` writes and the DMA command (`DADAO-12`「cfx_time - 全局时间计数器」) -----------
 +  // The setup checks (SIZE / CFX_RANGE / PA_RANGE / PA_FAULT) run here, in the
 +  // START cycle: a rejected transfer never raises BUSY and sets ERROR with the
-+  // one-hot ERR_CODE, while a legal one hands `start` to the core's byte mover
++  // one-hot ERR_CODE, while a legal one hands `start` to the tile's `GewuPmem`
 +  // (`GewuFileIO.pmem`).  While `BUSY` is high every cg15 write (registers and
 +  // the DONE/ERROR W1C) is accepted by the row rules but has no effect; reads
 +  // are unaffected.
@@ -2088,7 +2092,7 @@ index 0000000..f5913e7
 +    when(pmemStartErr) { regs.error := true.B; regs.errCode := pmemErrNow }
 +  }
 +
-+  // The DMA command port to the core's byte mover.
++  // The DMA command port to the tile's byte mover.
 +  for (b <- io.pmem; regs <- pmemRegs) {
 +    b.start := pmemStartOk
 +    b.src := regs.dmaSrc.pad(gp.dataBits)

@@ -1,0 +1,161 @@
+diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
+new file mode 100644
+index 0000000..fffa60a
+--- /dev/null
++++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
+@@ -0,0 +1,155 @@
++// See LICENSE for license details.
++//
++// Reserved port/parameter declarations for the Gewu peripherals whose data
++// plane is not part of this phase: `cfx_uart` (UART32/UART33), `cfx_blk`
++// (block device) and the system LLC maintenance/statistics port.
++//
++// The register mappings are the contract's (`DADAO-12`「cfx_uart - uart」/
++// 「cfx_blk - block device」, `contract-see「cfx_blk（cfxha 33，块设备）」`); the
++// UART register face already lives in `GewuFile`, while the block-device rows
++// are declared here for the next phase.  No module in this file drives a data
++// path: TX/RX, sector transfer and LLC maintenance are absent by design.
++
++package gewu
++
++import chisel3._
++import chisel3.util._
++
++/** Register numbers of the `cfx_uart` face (`DADAO-12「cfx_uart - uart」`). */
++object GewuUartLayout {
++  val cfxHa: Int = 61
++  /** `cg8 rc1 uart_exist` (RO; bit0 = UART32, bit1 = UART33). */
++  val cgExist: Int = 8
++  val rcExist: Int = 1
++  /** `cg32`/`cg33`: one 64-word register bank per instance. */
++  val cgUart32: Int = 32
++  val cgUart33: Int = 33
++  /** `cg16 rc16/17/18`: mask / pending / ack (sub-event bits 32/33). */
++  val cgIrq: Int = 16
++  val rcIrqMask: Int = 16
++  val rcIrqPending: Int = 17
++  val rcIrqAck: Int = 18
++  val eventBits: BigInt = (BigInt(1) << 32) | (BigInt(1) << 33)
++}
++
++/** The `cfx_uart` register/IRQ port; the data plane (TX/RX) is out of scope. */
++class GewuUartIO extends Bundle {
++  /** `cg8 rc1`: bit0 = UART32, bit1 = UART33. */
++  val exist = Output(UInt(2.W))
++  /** `cg32`/`cg33` register words (index 0 = UART32, 1 = UART33). */
++  val regs = Output(Vec(2, UInt(64.W)))
++  val regsWrite = Input(Bool())
++  val regsWriteIndex = Input(UInt(1.W))
++  val regsWriteData = Input(UInt(64.W))
++  val irqMask = Output(UInt(64.W))
++  val irqPending = Output(UInt(64.W))
++  val irqAck = Input(UInt(64.W))
++  /** Platform event strobes (bits 32/33). */
++  val irqEvent = Input(UInt(64.W))
++}
++
++/** Geometry/shape of the `cfx_blk` register face (`DADAO-12「cfx_blk - block device」`). */
++case class GewuBlkParams(
++  cfxId: Int,
++  exists: Boolean = false,
++  sectorSize: Int = 512,
++  totalSectors: BigInt = 0,
++  flags: Int = 0x2, // bit1 removable, matching an absent removable medium
++  maxTransfer: Int = 0
++) {
++  require(cfxId >= 0 && cfxId < 64, "GewuBlk: cfxha is a 6-bit value")
++  require(sectorSize >= 512 && sectorSize <= 65536 &&
++    (sectorSize & (sectorSize - 1)) == 0,
++    "GewuBlk: sector size is a 512..65536 power of two")
++  require(flags >= 0 && flags < 8, "GewuBlk: flags use bits 0..2 only")
++  require(maxTransfer >= 0, "GewuBlk: max transfer is a sector count")
++}
++
++/** `cfx_blk` register/command/DMA port; the medium protocol is out of scope. */
++class GewuBlkIO extends Bundle {
++  // `cg8`: INFO geometry (RO; stable only after a completed INFO).
++  val exists = Output(Bool())
++  val sectorSize = Output(UInt(32.W))
++  val totalSectorsLo = Output(UInt(32.W))
++  val totalSectorsHi = Output(UInt(32.W))
++  val flags = Output(UInt(8.W))
++  val maxTransfer = Output(UInt(32.W))
++  // `cg15 rc0-rc4`: command parameters.
++  val lbaLo = Output(UInt(32.W))
++  val lbaHi = Output(UInt(32.W))
++  val count = Output(UInt(64.W))
++  val dmaAddr = Output(UInt(56.W))
++  // `cg15 rc5`: opcode + START strobe (self-clearing in the register face).
++  val cmdOp = Output(UInt(3.W))
++  val start = Output(Bool())
++  // `cg15 rc6/rc7`: completion and error (driven by the medium engine).
++  val busy = Input(Bool())
++  val done = Input(Bool())
++  val error = Input(Bool())
++  val errCode = Input(UInt(16.W))
++  // `cg16`: mask / pending / ack (bit0 = command completion).
++  val irqMask = Output(Bool())
++  val irqPending = Output(Bool())
++  val irqAck = Input(Bool())
++  val irqEvent = Input(Bool())
++}
++
++/** Register numbers of the `cfx_blk` face. */
++object GewuBlkLayout {
++  val cfxHa: Int = 33
++  val cgInfo: Int = 8
++  val rcExist: Int = 0
++  val rcSectorSize: Int = 1
++  val rcTotalLo: Int = 2
++  val rcTotalHi: Int = 3
++  val rcFlags: Int = 4
++  val rcMaxTransfer: Int = 5
++  val cgCmd: Int = 15
++  val rcLbaLo: Int = 0
++  val rcLbaHi: Int = 1
++  val rcCount: Int = 2
++  val rcDmaLo: Int = 3
++  val rcDmaHi: Int = 4
++  val rcCmd: Int = 5
++  val rcStatus: Int = 6
++  val rcErrCode: Int = 7
++  val cgIrq: Int = 16
++  val rcIrqMask: Int = 16
++  val rcIrqPending: Int = 17
++  val rcIrqAck: Int = 18
++  val cmdInfo: Int = 0
++  val cmdRead: Int = 1
++  val cmdWrite: Int = 2
++  val cmdFlush: Int = 3
++  val startBit: Int = 7
++}
++
++/** Parameters of the reserved system-LLC maintenance/statistics port. */
++case class GewuLlcParams(
++  sets: Int,
++  ways: Int,
++  lineBytes: Int,
++  label: String = "llc"
++) {
++  require(sets > 0 && ways > 0 && lineBytes > 0,
++    "GewuLlc: geometry must be positive")
++  require((lineBytes & (lineBytes - 1)) == 0,
++    "GewuLlc: line size must be a power of two")
++}
++
++/** LLC maintenance/statistics port; there is no architectural `cfx_llc`. */
++class GewuLlcIO extends Bundle {
++  val maint = new Bundle {
++    val valid = Input(Bool())
++    val op = Input(UInt(2.W))       // 0 = clean, 1 = invalidate, 2 = flush
++    val addr = Input(UInt(56.W))
++    val size = Input(UInt(64.W))
++    val done = Output(Bool())
++  }
++  val stat = new Bundle {
++    val hit = Output(UInt(32.W))
++    val miss = Output(UInt(32.W))
++    val writeback = Output(UInt(32.W))
++    val valid = Output(Bool())
++  }
++}

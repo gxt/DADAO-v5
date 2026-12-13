@@ -40,12 +40,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-009 | 2026-12-13 15:50 | 16–24 h | Gewu 外设：pmem DMA/time 迁移、中断收敛、uart/blk/llc 端口预留 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-009 | 2026-12-13 18:05 | Gewu 外设：pmem/time 迁入 gewu、中断一根线；RTL 全绿，板级/综合 KNOWN-GAP |
 | m22-chipyard-008 | 2026-12-13 09:45 | GewuCache 拆分：阵列/refill/写回/维护进 gewu，固定 3 拍；RTL 全绿、板级/综合 KNOWN-GAP |
 | m22-chipyard-007 | 2026-12-13 01:50 | GewuPtw：TLB/walker/维护/A-D 进 gewu，Vast PTE 缓存 2×8 只叶子；arch-ptw 22/22 |
 | m22-gem5-001 | 2026-12-12 23:50 | DadaoNodeTlb 改树形 PLRU（8 路/4 超页、无效优先）；淘汰页探针 4/2，cfx4 22/22 签到一致 |

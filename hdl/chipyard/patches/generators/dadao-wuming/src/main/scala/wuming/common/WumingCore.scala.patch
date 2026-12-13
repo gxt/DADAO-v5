@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..c0ebef3
+index 0000000..9eb27ec
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3707 @@
+@@ -0,0 +1,3693 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, 8-beat fetch queue and the
@@ -164,7 +164,7 @@ index 0000000..c0ebef3
 +import freechips.rocketchip.util.PlusArg
 +import gewu.{GewuCache, GewuCacheGeometry, GewuCacheMaintCmd,
 +  GewuCacheRequest, GewuCacheResponse, GewuCauseId, GewuFile, GewuPtw,
-+  GewuPtwCommand, GewuPtwDetail}
++  GewuPtwCommand, GewuPtwDetail, PmemState}
 +
 +/** The register-file read addressing of one instruction word.
 +  *
@@ -213,7 +213,6 @@ index 0000000..c0ebef3
 +class WumingCore(
 +  fetchEdge: TLEdgeOut,
 +  dataEdge: TLEdgeOut,
-+  pmemEdge: Option[TLEdgeOut],
 +  params: WumingCoreParams,
 +  hartidBits: Int,
 +  resetVectorBits: Int
@@ -226,9 +225,12 @@ index 0000000..c0ebef3
 +  val io = IO(new Bundle {
 +    val imem = new TLBundle(fetchEdge.bundle)
 +    val dmem = new TLBundle(dataEdge.bundle)
-+    /** Dedicated `cfx_pmem` DMA client port; absent on a
-+      * machine without `cfx_pmem` (Kaiwu-Tiny). */
-+    val pmem = pmemEdge.map(e => new TLBundle(e.bundle))
++    /** Architectural time base from `GewuTime`; `cfx_time`/`cfx_hart cycle`
++      * read it, and the trace stamp has its own local counter. */
++    val timeValue = Input(UInt(64.W))
++    /** `cfx_pmem` command/status port; the byte mover is a bus-side `GewuPmem`
++      * in the tile, absent on a machine without `cfx_pmem`. */
++    val pmem = if (params.useVM) Some(new PmemState(64)) else None
 +    val hartid = Input(UInt((hartidBits max 1).W))
 +    val resetVector = Input(UInt(resetVectorBits.W))
 +    val bootEnable = Input(Bool())
@@ -298,35 +300,21 @@ index 0000000..c0ebef3
 +  // constant) is injected from the machine address map (D5).
 +  private val gewuParams = WumingGewuParams(params)
 +  val gewu = Module(new GewuFile(gewuParams))
-+  require(pmemEdge.isDefined == gewuParams.pmem.isDefined,
-+    "WumingCore: the cfx_pmem port and its register face must exist together")
 +
-+  // ---- `cfx_pmem` DMA byte mover ---------------------
-+  // The register face and every status/error decision live in `gewu`; this is
-+  // only the bus-side mover, on a dedicated client port so the core can keep
-+  // polling `dma_status` while a transfer runs.
-+  private val pmemDma: Option[WumingPmemDma] =
-+    for (e <- pmemEdge; p <- gewu.io.pmem) yield {
-+      val mover = Module(new WumingPmemDma(WumingPmemDmaParams(
-+        sramBase = requiredValue(params.pmemBase, "pmemBase"),
-+        sramOffset = BigInt("3ff00000000", 16)), e))
-+      mover.io.start := p.start
-+      mover.io.src := p.src
-+      mover.io.dst := p.dst
-+      mover.io.size := p.size
-+      mover.io.dir := p.dir
-+      p.busy := mover.io.busy
-+      p.done := mover.io.done
-+      p.error := mover.io.error
-+      val tl = io.pmem.get
-+      tl.a.valid := mover.io.tl.a.valid
-+      tl.a.bits := mover.io.tl.a.bits
-+      mover.io.tl.a.ready := tl.a.ready
-+      mover.io.tl.d.valid := tl.d.valid
-+      mover.io.tl.d.bits := tl.d.bits
-+      tl.d.ready := mover.io.tl.d.ready
-+      mover
-+    }
++  // ---- `cfx_pmem` command/status port ---------------------
++  // The byte mover is a bus-side `GewuPmem` in the tile.  The core carries the
++  // register face's validated command out and the engine's busy/done/error back
++  // in; it owns neither the TileLink port nor the transfer state.
++  for (port <- io.pmem; regs <- gewu.io.pmem) {
++    port.start := regs.start
++    port.src := regs.src
++    port.dst := regs.dst
++    port.size := regs.size
++    port.dir := regs.dir
++    regs.busy := port.busy
++    regs.done := port.done
++    regs.error := port.error
++  }
 +
 +  // ---- address-translation state (`cfx_ptw`) ------------------------------
 +  // `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s architectural state and live in
@@ -498,23 +486,21 @@ index 0000000..c0ebef3
 +  val swymN = RegInit(0.U(12.W))
 +  val swymLeft = RegInit(0.U(12.W))
 +
-+  // Simulation-time cycle stamp for the timing evidence (`+verbose`).  It is
-+  // also the `cfx_hart cg8 rc4 cycle` / `cfx_time_value` time base
-+  // (`DADAO-12`「cfx_hart - hart management」/「cfx_uart - uart」: 1 count = 1 ns on the test machine).
-+  val cycles = RegInit(0.U(64.W))
-+  cycles := cycles + 1.U
++  // Trace/waveform cycle stamp only.  The architectural time base
++  // (`cfx_hart cg8 rc4 cycle` / `cfx_time_value`) is `GewuTime`'s counter,
++  // supplied by the tile on `io.timeValue` (`DADAO-12`「cfx_time - 全局时间计数器」).
++  val traceCycle = RegInit(0.U(64.W))
++  traceCycle := traceCycle + 1.U
 +
 +  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction .
 +  private val retirePulse = WireDefault(false.B)
 +  gewu.io.hart.foreach { h =>
-+    h.timeValue := cycles
++    h.timeValue := io.timeValue
 +    h.retire := retirePulse
 +  }
-+  // `cfx_time cg10 rc1 time_value` (`DADAO-12「cfx_uart - uart」`): the
-+  // same per-system time base as `cycle` (one count per clock on the test
-+  // machine).  It is an input to `gewu` because the counter is not cfx state —
-+  // and `cfx_time` has no timer/compare of its own (no interrupt).
-+  gewu.io.time.foreach { t => t.timeValue := cycles }
++  // `cfx_time cg10 rc1 time_value`: the same architectural base as `cycle`,
++  // sourced from `GewuTime`; `cfx_time` has no timer/compare of its own.
++  gewu.io.time.foreach { t => t.timeValue := io.timeValue }
 +
 +  // Semihosting return register (contract-semihosting: scalar result in rd8).
 +  val semiRetReg = 8.U(6.W)
@@ -2148,8 +2134,8 @@ index 0000000..c0ebef3
 +  // SRAM round-trip latency of the demand fetch, in cycles.
 +  val demandSentCycle = RegInit(0.U(64.W))
 +  val fetchLatency = RegInit(0.U(64.W))
-+  when(atDemand && fetchFire) { demandSentCycle := cycles }
-+  when(fetchResp) { fetchLatency := cycles - demandSentCycle }
++  when(atDemand && fetchFire) { demandSentCycle := traceCycle }
++  when(fetchResp) { fetchLatency := traceCycle - demandSentCycle }
 +
 +  // ---- semihosting request (boundary lift, no host call in the core) -----
 +  io.semi.req.valid := state === sSemi
@@ -2157,7 +2143,7 @@ index 0000000..c0ebef3
 +  io.semi.req.arg := semiArg
 +  io.semi.req.ret := semiRetReg
 +  io.semi.req.pc := semiPc
-+  io.semi.req.cycle := cycles
++  io.semi.req.cycle := traceCycle
 +
 +  // ---- completion exit (: ip <- nextIp, then IALIGN, then hit) -------
 +  /** Continue at `nextIp` (4-byte aligned): queue hit / wait / re-fetch. */
@@ -2252,7 +2238,7 @@ index 0000000..c0ebef3
 +      if (toCurrent) gewu.io.entryVector
 +      else if (targetExplicit) gewu.io.entryVectorExplicit
 +      else gewu.io.entryVectorMonitor)
-+    printf(p"WumingCore: excp cause=0x${Hexadecimal(causeId)} cause_ip=0x${Hexadecimal(causeIpValue(47, 0))} info=0x${Hexadecimal(info)} vector=0x${Hexadecimal(entryVec(47, 0))} cycle=${cycles}\n")
++    printf(p"WumingCore: excp cause=0x${Hexadecimal(causeId)} cause_ip=0x${Hexadecimal(causeIpValue(47, 0))} info=0x${Hexadecimal(info)} vector=0x${Hexadecimal(entryVec(47, 0))} cycle=${traceCycle}\n")
 +    excpValid := true.B
 +    excpTargetSel := Mux(toCurrent.B, 1.U, 0.U)
 +    excpTargetHa := 0.U
@@ -3485,7 +3471,7 @@ index 0000000..c0ebef3
 +    def traceWrite(bank: String, en: Bool, idx: UInt, oldValue: UInt,
 +                   newValue: UInt): Unit = {
 +      when(traceOn && en && idx =/= 0.U && oldValue =/= newValue) {
-+        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=" + bank + p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${cycles}\n")
++        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=" + bank + p" idx=${idx} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${traceCycle}\n")
 +      }
 +    }
 +
@@ -3501,7 +3487,7 @@ index 0000000..c0ebef3
 +    // `rf0` is the FCSR: it changes on an explicit write or when an FP result
 +    // raises fflags (`readNext` is the value the cycle commits).
 +    when(traceOn && fcsr.io.read =/= fcsr.io.readNext) {
-+      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=rf idx=0 old=0x${Hexadecimal(fcsr.io.read)} val=0x${Hexadecimal(fcsr.io.readNext)} cycle=${cycles}\n")
++      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=rf idx=0 old=0x${Hexadecimal(fcsr.io.read)} val=0x${Hexadecimal(fcsr.io.readNext)} cycle=${traceCycle}\n")
 +    }
 +
 +    // RA: a RAS operation moves the hidden ring base, so the whole logical view
@@ -3516,13 +3502,13 @@ index 0000000..c0ebef3
 +      val oldValue = raOldArr(WumingRaRing.phys(ras.io.rasBase, i.U))
 +      val newValue = raNewArr(WumingRaRing.phys(ras.io.rasBaseNext, i.U))
 +      when(traceOn && raTraceFire && oldValue =/= newValue) {
-+        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=${i.U} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${cycles}\n")
++        printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=${i.U} old=0x${Hexadecimal(oldValue)} val=0x${Hexadecimal(newValue)} cycle=${traceCycle}\n")
 +      }
 +    }
 +    // `ra0` = {SBZ, RACNT, MRPTR} is an architectural slot (`reg_delta` lists
 +    // it by value; only `rb0`/`rd0` are excluded).
 +    when(traceOn && raTraceFire && ras.io.ra0 =/= ras.io.ra0Next) {
-+      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=0 old=0x${Hexadecimal(ras.io.ra0)} val=0x${Hexadecimal(ras.io.ra0Next)} cycle=${cycles}\n")
++      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=0 old=0x${Hexadecimal(ras.io.ra0)} val=0x${Hexadecimal(ras.io.ra0Next)} cycle=${traceCycle}\n")
 +    }
 +
 +    // One record per retirement (or per exception entry).  Fetch-side faults
@@ -3547,163 +3533,163 @@ index 0000000..c0ebef3
 +      Mux(excpTargetSel === 1.U, gewu.io.curCfx, gewu.io.monitorHa))
 +    when(traceOn && traceRecordFire) {
 +      when(excpValid) {
-+        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=1 cfx=${traceCfx} cause=0x${Hexadecimal(excpCause)} excip=0x${Hexadecimal(excpCauseIp)} info=0x${Hexadecimal(excpInfo)} cycle=${cycles}\n")
++        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=1 cfx=${traceCfx} cause=0x${Hexadecimal(excpCause)} excip=0x${Hexadecimal(excpCauseIp)} info=0x${Hexadecimal(excpInfo)} cycle=${traceCycle}\n")
 +      }.otherwise {
-+        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=0 cycle=${cycles}\n")
++        printf(p"WumingCore: trace-retire pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} exc=0 cycle=${traceCycle}\n")
 +      }
 +    }
 +  }
 +
 +  // ---- observability ------------------------------------------------------
 +  when(state === sIdle && io.bootEnable) {
-+    printf(p"WumingCore: boot hartid=${io.hartid} reset_vector=0x${Hexadecimal(io.resetVector)} cycle=${cycles}\n")
++    printf(p"WumingCore: boot hartid=${io.hartid} reset_vector=0x${Hexadecimal(io.resetVector)} cycle=${traceCycle}\n")
 +  }
 +  when(pfReqValid && fetchFire) {
-+    printf(p"WumingCore: prefetch 0x${Hexadecimal(pfReqAddr)} count=${qCount} live=${pfLive} busy=${pfBusy} lat=${fetchLatency} cycle=${cycles}\n")
++    printf(p"WumingCore: prefetch 0x${Hexadecimal(pfReqAddr)} count=${qCount} live=${pfLive} busy=${pfBusy} lat=${fetchLatency} cycle=${traceCycle}\n")
 +  }
 +  when(state === sFreq && fetchFire) {
-+    printf(p"WumingCore: fetch 0x${Hexadecimal(fetchAddr)} cycle=${cycles}\n")
++    printf(p"WumingCore: fetch 0x${Hexadecimal(fetchAddr)} cycle=${traceCycle}\n")
 +  }
 +  when(fetchResp) {
-+    printf(p"WumingCore: fetchresp 0x${Hexadecimal(Cat(demandBeat, 0.U(3.W)))} latency=${cycles - demandSentCycle} cycle=${cycles}\n")
++    printf(p"WumingCore: fetchresp 0x${Hexadecimal(Cat(demandBeat, 0.U(3.W)))} latency=${traceCycle - demandSentCycle} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && queueHit) {
-+    printf(p"WumingCore: exec ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${cycles}\n")
++    printf(p"WumingCore: exec ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isSemi) {
-+    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(srcA(7, 0))} arg=0x${Hexadecimal(readC)} ret=rd${semiRetReg} cycle=${cycles}\n")
++    printf(p"WumingCore: semihost ip=0x${Hexadecimal(ip(47, 0))} op=0x${Hexadecimal(srcA(7, 0))} arg=0x${Hexadecimal(readC)} ret=rd${semiRetReg} cycle=${traceCycle}\n")
 +  }
 +  when(state === sSemi && io.semi.resp.valid) {
-+    printf(p"WumingCore: semihost 0x${Hexadecimal(semiOp)} -> rd${semiRetReg}=0x${Hexadecimal(io.semi.resp.value)} cycle=${cycles}\n")
++    printf(p"WumingCore: semihost 0x${Hexadecimal(semiOp)} -> rd${semiRetReg}=0x${Hexadecimal(io.semi.resp.value)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && (d.isLd || d.isSt || d.isLdm || d.isStm) &&
 +    !execFault && !cfxFault && !memAlignFail && memFirstLegalNow) {
 +    // Kind: 0 = ld, 1 = st, 2 = ldm, 3 = stm.  `count` is the element count
 +    // (1 for single ld/st) and `width` the log2 of the access size.
 +    val kind = Mux(d.isSt, 1.U, Mux(d.isLdm, 2.U, Mux(d.isStm, 3.U, 0.U)))
-+    printf(p"WumingCore: memop ip=0x${Hexadecimal(ip(47, 0))} kind=${kind} addr=0x${Hexadecimal(memAddrNow(47, 0))} width=${d.memWidth} count=${memCountNow} cycle=${cycles}\n")
++    printf(p"WumingCore: memop ip=0x${Hexadecimal(ip(47, 0))} kind=${kind} addr=0x${Hexadecimal(memAddrNow(47, 0))} width=${d.memWidth} count=${memCountNow} cycle=${traceCycle}\n")
 +  }
 +  when(state === sMwait && dataRespFire && memStore) {
-+    printf(p"WumingCore: beat st 0x${Hexadecimal(memBeat(47, 0))} mask=0x${Hexadecimal(memMask)} data=0x${Hexadecimal(memData)} cycle=${cycles}\n")
++    printf(p"WumingCore: beat st 0x${Hexadecimal(memBeat(47, 0))} mask=0x${Hexadecimal(memMask)} data=0x${Hexadecimal(memData)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sMwait && dataRespFire && !memStore) {
-+    printf(p"WumingCore: beat ld 0x${Hexadecimal(memBeat(47, 0))} -> 0x${Hexadecimal(dataRespBeat)} cycle=${cycles}\n")
++    printf(p"WumingCore: beat ld 0x${Hexadecimal(memBeat(47, 0))} -> 0x${Hexadecimal(dataRespBeat)} cycle=${traceCycle}\n")
 +  }
 +  when(memElemWrite && memElem + 1.U === memCount) {
-+    printf(p"WumingCore: ld 0x${Hexadecimal(memElemAddr(47, 0))} -> 0x${Hexadecimal(memLdElem)} last count=${memCount} cycle=${cycles}\n")
++    printf(p"WumingCore: ld 0x${Hexadecimal(memElemAddr(47, 0))} -> 0x${Hexadecimal(memLdElem)} last count=${memCount} cycle=${traceCycle}\n")
 +  }
 +  when(memStore && state === sMwait && dataRespFire && memElem === memCount) {
-+    printf(p"WumingCore: st... done beat=0x${Hexadecimal(memBeat(47, 0))} count=${memCount} cycle=${cycles}\n")
++    printf(p"WumingCore: st... done beat=0x${Hexadecimal(memBeat(47, 0))} count=${memCount} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isBr) {
-+    printf(p"WumingCore: br ip=0x${Hexadecimal(ip(47, 0))} cond=${d.brCond} off=${d.brOff} cycle=${cycles}\n")
++    printf(p"WumingCore: br ip=0x${Hexadecimal(ip(47, 0))} cond=${d.brCond} off=${d.brOff} cycle=${traceCycle}\n")
 +  }
 +  // Traces: atomics, barrier/no-op, conditional assign, block copy.
 +  when(state === sExec && (d.isLr || d.isSc) && !execFault && !cfxFault) {
-+    printf(p"WumingCore: atomic ip=0x${Hexadecimal(ip(47, 0))} lr=${d.isLr} sc=${d.isSc} width=${d.memWidth} addr=0x${Hexadecimal(lrscAddr(47, 0))} resv=${resvValid} resvaddr=0x${Hexadecimal(resvAddr)} hit=${scHit} align=${lrscAlignFail} cycle=${cycles}\n")
++    printf(p"WumingCore: atomic ip=0x${Hexadecimal(ip(47, 0))} lr=${d.isLr} sc=${d.isSc} width=${d.memWidth} addr=0x${Hexadecimal(lrscAddr(47, 0))} resv=${resvValid} resvaddr=0x${Hexadecimal(resvAddr)} hit=${scHit} align=${lrscAlignFail} cycle=${traceCycle}\n")
 +  }
 +  when(scStoreDone) {
-+    printf(p"WumingCore: atomic sc-ok ip=0x${Hexadecimal(ip(47, 0))} addr=0x${Hexadecimal(resvAddr)} width=${resvWidth} cycle=${cycles}\n")
++    printf(p"WumingCore: atomic sc-ok ip=0x${Hexadecimal(ip(47, 0))} addr=0x${Hexadecimal(resvAddr)} width=${resvWidth} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isFence && !execFault) {
-+    printf(p"WumingCore: fence ip=0x${Hexadecimal(ip(47, 0))} cfxha=${d.cfxHa} imm=0x${Hexadecimal(inst(17, 0))} cycle=${cycles}\n")
++    printf(p"WumingCore: fence ip=0x${Hexadecimal(ip(47, 0))} cfxha=${d.cfxHa} imm=0x${Hexadecimal(inst(17, 0))} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isSwym && !execFault) {
 +    // `n` is the 12-bit delay parameter (immu18[11:0]); the total cost is
 +    // 1 + n cycles (spec/SimRISC-12「空转指令」).  `swym-done` is
 +    // printed in the cycle `finish` runs, so `done - start + 1` is the total.
-+    printf(p"WumingCore: swym ip=0x${Hexadecimal(ip(47, 0))} imm=0x${Hexadecimal(inst(17, 0))} n=${inst(11, 0)} cycle=${cycles}\n")
++    printf(p"WumingCore: swym ip=0x${Hexadecimal(ip(47, 0))} imm=0x${Hexadecimal(inst(17, 0))} n=${inst(11, 0)} cycle=${traceCycle}\n")
 +    when(inst(11, 0) === 0.U) {
-+      printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${inst(11, 0)} cycle=${cycles}\n")
++      printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${inst(11, 0)} cycle=${traceCycle}\n")
 +    }
 +  }
 +  when(state === sSwym && swymLeft === 0.U) {
-+    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${cycles}\n")
++    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${traceCycle}\n")
 +  }
 +  // The write-back commit cycle (exactly one per instruction
 +  // that writes a register).  `wb-apply` names the destination so the per-class
 +  // cycle measurements can be taken from the same trace as the other markers.
 +  when(state === sWb) {
-+    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${wbRdEn}/${wbRdIdx} rb=${wbRbEn}/${wbRbIdx} rf=${wbRfEn}/${wbRfIdx} ra=${wbRaEn}/${wbRaIdx} fcsr=${wbFcsrEn} ra0=${wbRa0En} rasop=${wbRasOp} cycle=${cycles}\n")
++    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${wbRdEn}/${wbRdIdx} rb=${wbRbEn}/${wbRbIdx} rf=${wbRfEn}/${wbRfIdx} ra=${wbRaEn}/${wbRaIdx} fcsr=${wbFcsrEn} ra0=${wbRa0En} rasop=${wbRasOp} cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the iterative divide/remainder.  The
 +  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is
 +  // the `EXEC` cycle, the done cycle is the `sDiv` write-back cycle).
 +  when(state === sExec && divIsSlow && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: div ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} signed=${divSignedOp} rem=${divRemOp} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${cycles}\n")
++    printf(p"WumingCore: div ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} signed=${divSignedOp} rem=${divRemOp} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${traceCycle}\n")
 +  }
 +  when(divW0) {
-+    printf(p"WumingCore: div-done ip=0x${Hexadecimal(ip(47, 0))} width=${divWidthLat} signed=${divSignedLat} rem=${divRemLat} result=0x${Hexadecimal(div.io.result)} cycle=${cycles}\n")
++    printf(p"WumingCore: div-done ip=0x${Hexadecimal(ip(47, 0))} width=${divWidthLat} signed=${divSignedLat} rem=${divRemLat} result=0x${Hexadecimal(div.io.result)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sCopy) {
-+    printf(p"WumingCore: copy ip=0x${Hexadecimal(ip(47, 0))} dstbank=${copyDstBankL} dst=${(copyDstStart + copyIdx)(5, 0)} srcbank=${copySrcBankL} src=${(copySrcStart + copyIdx)(5, 0)} count=${copyCount} cycle=${cycles}\n")
++    printf(p"WumingCore: copy ip=0x${Hexadecimal(ip(47, 0))} dstbank=${copyDstBankL} dst=${(copyDstStart + copyIdx)(5, 0)} srcbank=${copySrcBankL} src=${(copySrcStart + copyIdx)(5, 0)} count=${copyCount} cycle=${traceCycle}\n")
 +  }
 +  when(state === sCs) {
-+    printf(p"WumingCore: cs ip=0x${Hexadecimal(ip(47, 0))} cond=${d.csCond} taken=${csW0} dst=${d.w0Idx} value=0x${Hexadecimal(csSecondData)} cycle=${cycles}\n")
++    printf(p"WumingCore: cs ip=0x${Hexadecimal(ip(47, 0))} cond=${d.csCond} taken=${csW0} dst=${d.w0Idx} value=0x${Hexadecimal(csSecondData)} cycle=${traceCycle}\n")
 +  }
 +  // The multi-cycle FP operations report their dispatch and their
 +  // completion, so the instruction's cost is measurable from the trace.
 +  when(state === sExec && d.isFpSlow && !execFault && !cfxFault) {
-+    printf(p"WumingCore: fpslow ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} fo=${d.fpFo} start cycle=${cycles}\n")
++    printf(p"WumingCore: fpslow ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} fo=${d.fpFo} start cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the pipelined FMA.  The instruction's cost
 +  // is `fma-done.cycle - fma.cycle + 1` (start cycle = the `EXEC` cycle).
 +  when(state === sExec && fmaOp && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(readC)} mode=${fma.io.mode} cycle=${cycles}\n")
++    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(readC)} mode=${fma.io.mode} cycle=${traceCycle}\n")
 +  }
 +  when(fmaW0) {
-+    printf(p"WumingCore: fma-done ip=0x${Hexadecimal(ip(47, 0))} fo=${!fmaW0Ft} result=0x${Hexadecimal(fma.io.out)} flags=0x${Hexadecimal(fma.io.flags)} cycle=${cycles}\n")
++    printf(p"WumingCore: fma-done ip=0x${Hexadecimal(ip(47, 0))} fo=${!fmaW0Ft} result=0x${Hexadecimal(fma.io.out)} flags=0x${Hexadecimal(fma.io.flags)} cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the pipelined add/sub and multiply.
 +  when(state === sExec && addOp && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: fpadd ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} sub=${d.fpKind === WumingFPArithOp.SUB} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpa.io.mode} cycle=${cycles}\n")
++    printf(p"WumingCore: fpadd ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} sub=${d.fpKind === WumingFPArithOp.SUB} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpa.io.mode} cycle=${traceCycle}\n")
 +  }
 +  when(fpaW0) {
-+    printf(p"WumingCore: fpadd-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpa.io.out)} flags=0x${Hexadecimal(fpa.io.flags)} cycle=${cycles}\n")
++    printf(p"WumingCore: fpadd-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpa.io.out)} flags=0x${Hexadecimal(fpa.io.flags)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && mulOp && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: fpmul ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpm.io.mode} cycle=${cycles}\n")
++    printf(p"WumingCore: fpmul ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} mode=${fpm.io.mode} cycle=${traceCycle}\n")
 +  }
 +  when(fpmW0) {
-+    printf(p"WumingCore: fpmul-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpm.io.out)} flags=0x${Hexadecimal(fpm.io.flags)} cycle=${cycles}\n")
++    printf(p"WumingCore: fpmul-done ip=0x${Hexadecimal(ip(47, 0))} result=0x${Hexadecimal(fpm.io.out)} flags=0x${Hexadecimal(fpm.io.flags)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sFpSlow && fpSlow.io.done) {
-+    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${cycles}\n")
++    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the pipelined integer multiply.  The
 +  // instruction's cost is `mul-done.cycle - mul.cycle + 1` (start cycle = the
 +  // `EXEC` cycle), and it is the same for every width/sign form.
 +  when(state === sExec && imulOp && !execFault && !cfxFault && !asyncTake) {
-+    printf(p"WumingCore: mul ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} wide=${imulWide} signed=${imulSigned} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${cycles}\n")
++    printf(p"WumingCore: mul ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} wide=${imulWide} signed=${imulSigned} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${traceCycle}\n")
 +  }
 +  when(mulW0) {
-+    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${mulW0Idx} bank=${mulW0Bank} lowhalf=${mulW1} cycle=${cycles}\n")
++    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${mulW0Idx} bank=${mulW0Bank} lowhalf=${mulW1} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && !execFault && !cfxFault && (d.isJump || d.isCall || d.isRet)) {
 +    // Control-flow trace for the timing/return-address evidence.  `target` is
 +    // the architectural next IP for `jump`/`call`; `ret` takes its target from
 +    // the RAS, so its trace carries the RAS state instead.
-+    printf(p"WumingCore: ctrl ip=0x${Hexadecimal(ip(47, 0))} call=${d.isCall} ret=${d.isRet} target=0x${Hexadecimal(jumpTarget(47, 0))} racnt=${racnt} topcnt=${topCount} mrptr=0x${Hexadecimal(mrptr)} cycle=${cycles}\n")
++    printf(p"WumingCore: ctrl ip=0x${Hexadecimal(ip(47, 0))} call=${d.isCall} ret=${d.isRet} target=0x${Hexadecimal(jumpTarget(47, 0))} racnt=${racnt} topcnt=${topCount} mrptr=0x${Hexadecimal(mrptr)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sTrap && !semiIsHost) {
-+    printf(p"WumingCore: cfxtrap ip=0x${Hexadecimal(ip(47, 0))} magic=0x${Hexadecimal(inst(17, 0))} vector=0x${Hexadecimal(gewu.io.vector(47, 0))} cycle=${cycles}\n")
++    printf(p"WumingCore: cfxtrap ip=0x${Hexadecimal(ip(47, 0))} magic=0x${Hexadecimal(inst(17, 0))} vector=0x${Hexadecimal(gewu.io.vector(47, 0))} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isEscape && !execFault) {
-+    printf(p"WumingCore: escape ip=0x${Hexadecimal(ip(47, 0))} frame=0x${Hexadecimal(gewu.io.causeId)} cause_ip=0x${Hexadecimal(gewu.io.causeIp(47, 0))} target=0x${Hexadecimal(gewu.io.escapeTarget(47, 0))} mode=${gewu.io.runMode} cfx=${gewu.io.curCfx} prev_cfx=${Hexadecimal(gewu.io.prevCfx(5, 0))} cycle=${cycles}\n")
++    printf(p"WumingCore: escape ip=0x${Hexadecimal(ip(47, 0))} frame=0x${Hexadecimal(gewu.io.causeId)} cause_ip=0x${Hexadecimal(gewu.io.causeIp(47, 0))} target=0x${Hexadecimal(gewu.io.escapeTarget(47, 0))} mode=${gewu.io.runMode} cfx=${gewu.io.curCfx} prev_cfx=${Hexadecimal(gewu.io.prevCfx(5, 0))} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && d.isCfx2 && !execFault) {
-+    printf(p"WumingCore: cfx2 ip=0x${Hexadecimal(ip(47, 0))} ha=${d.cfxHa} cg=${d.cfxCg} rc=${d.cfxRc} write=${d.cfxWrite} ok=${cfxRegOk} mode=${gewu.io.runMode} data=0x${Hexadecimal(cfxRdata)} wdata=0x${Hexadecimal(srcA)} cycle=${cycles}\n")
++    printf(p"WumingCore: cfx2 ip=0x${Hexadecimal(ip(47, 0))} ha=${d.cfxHa} cg=${d.cfxCg} rc=${d.cfxRc} write=${d.cfxWrite} ok=${cfxRegOk} mode=${gewu.io.runMode} data=0x${Hexadecimal(cfxRdata)} wdata=0x${Hexadecimal(srcA)} cycle=${traceCycle}\n")
 +  }
 +  val faultPrinted = RegInit(false.B)
 +  when(state === sFault && !faultPrinted) {
 +    faultPrinted := true.B
-+    printf(p"WumingCore: fault ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${cycles}\n")
++    printf(p"WumingCore: fault ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${traceCycle}\n")
 +  }
 +  // `cfx_power_ctrl` action (`DADAO-12`): 0 = POWEROFF, 1 = HARD_RESET,
 +  // 2 = SOFT_RESET.  Printed in the commit cycle, before the halt, so a
 +  // `+verbose` run names why the simulation ended.
 +  when(state === sExec && gewu.io.power.valid) {
-+    printf(p"WumingCore: power ip=0x${Hexadecimal(ip(47, 0))} action=${gewu.io.power.action} cycle=${cycles}\n")
++    printf(p"WumingCore: power ip=0x${Hexadecimal(ip(47, 0))} action=${gewu.io.power.action} cycle=${traceCycle}\n")
 +  }
 +
 +  io.halted := state === sHalt

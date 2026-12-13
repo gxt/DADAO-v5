@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..5d0840c
+index 0000000..ea9e62f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,234 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile shell.
@@ -16,6 +16,7 @@ index 0000000..5d0840c
 +package wuming.common
 +
 +import chisel3._
++import chisel3.util._
 +import org.chipsalliance.cde.config._
 +import freechips.rocketchip.diplomacy._
 +import freechips.rocketchip.interrupts._
@@ -23,6 +24,7 @@ index 0000000..5d0840c
 +import freechips.rocketchip.subsystem._
 +import freechips.rocketchip.tile._
 +import freechips.rocketchip.tilelink._
++import gewu.{GewuPmem, GewuPmemEngineParams, GewuTime}
 +
 +class WumingTile(
 +  val wumingTileParams: WumingTileParams,
@@ -163,10 +165,49 @@ index 0000000..5d0840c
 +      s"hartidBits=$hartidBits resetVectorBits=$resetVectorBits")
 +
 +  val core = Module(new WumingCore(
-+    fetchEdge, dataEdge, pmemOut.map(_._2), outer.wumingTileParams.wumingParams,
++    fetchEdge, dataEdge, outer.wumingTileParams.wumingParams,
 +    hartidBits, resetVectorBits))
 +  val loadMem = outer.loadMem.module
 +  val semi = outer.semi.module
++
++  // Architectural time base (`cfx_time` / `cfx_hart cycle`): a bus-side
++  // `GewuTime` counter, not the core's own cycle.  The default tick is one
++  // count per core clock; `WumingParams.timeTickSource` selects the dedicated
++  // divider form instead (`GewuTimeTickSource`).
++  private val gewuParams = WumingGewuParams(outer.wumingTileParams.wumingParams)
++  val timeGen: Option[GewuTime] =
++    if (outer.wumingTileParams.wumingParams.useVM)
++      Some(Module(new GewuTime(gewuParams.time.get)))
++    else None
++  core.io.timeValue := timeGen.map(_.io.timeValue).getOrElse(0.U(64.W))
++
++  // cfx_pmem's byte mover: a tile-side `GewuPmem` on its own TileLink client.
++  // The core only carries the register face's validated command and the
++  // engine's status; it no longer instantiates or drives the DMA port.
++  require(pmemOut.isDefined == core.io.pmem.isDefined,
++    "WumingTile: the cfx_pmem client and the core's command port must exist together")
++  for ((tl, edge) <- pmemOut; port <- core.io.pmem) {
++    val base = outer.wumingTileParams.wumingParams.pmemBase.getOrElse(
++      throw new IllegalArgumentException(
++        "WumingTile: cfx_pmem needs a pmemBase from the address map"))
++    val eng = Module(new GewuPmem(
++      GewuPmemEngineParams(sramBase = base,
++        sramOffset = gewuParams.pmem.get.sramOffset), edge))
++    eng.io.start := port.start
++    eng.io.src := port.src
++    eng.io.dst := port.dst
++    eng.io.size := port.size
++    eng.io.dir := port.dir
++    port.busy := eng.io.busy
++    port.done := eng.io.done
++    port.error := eng.io.error
++    tl.a.valid := eng.io.tl.a.valid
++    tl.a.bits := eng.io.tl.a.bits
++    eng.io.tl.a.ready := tl.a.ready
++    eng.io.tl.d.valid := tl.d.valid
++    eng.io.tl.d.bits := tl.d.bits
++    tl.d.ready := eng.io.tl.d.ready
++  }
 +
 +  // Client-side handshake: the core drives a/d on both ports, the tile wires
 +  // are the bus side.  The two ports share no state, so a stalled data access
@@ -184,17 +225,6 @@ index 0000000..5d0840c
 +  core.io.dmem.d.valid := dataTl.d.valid
 +  core.io.dmem.d.bits := dataTl.d.bits
 +  dataTl.d.ready := core.io.dmem.d.ready
-+
-+  // cfx_pmem DMA client: hand the core's port wires to the
-+  // tile's client node.  Both sides exist together (WumingCore requires it).
-+  for ((tl, _) <- pmemOut; port <- core.io.pmem) {
-+    tl.a.valid := port.a.valid
-+    tl.a.bits := port.a.bits
-+    port.a.ready := tl.a.ready
-+    port.d.valid := tl.d.valid
-+    port.d.bits := tl.d.bits
-+    tl.d.ready := port.d.ready
-+  }
 +
 +  // Semihosting boundary: request out of the core, scalar answer back in.
 +  semi.semiReq := core.io.semi.req

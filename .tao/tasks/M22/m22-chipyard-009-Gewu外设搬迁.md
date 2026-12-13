@@ -6,7 +6,7 @@
 **可并行分片**：否（`dadao-gewu`/`dadao-wuming` 同补丁集，单写者）
 **预估**：16–24 h
 **档位**：大改（组件 + 总线 + 板上，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：`m22-chipyard-008` 已验证
 
 ## 背景
@@ -55,10 +55,41 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内的 `run.sh` 默认组：static/rtl/arch-pmem(hmon,smon,umon)/arch-time/arch-hart/tiny-01/tiny-11 全部 rc=0；九门控 rc=0；board 组 rc=77（GAP：本次无板上会话）。`run.sh --inject` rc=0：两路注入均判红后 `cp`+md5 还原并重建回绿。
+**修改文件**：`hdl/chipyard/series`；`hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/{GewuFile,GewuPmem,GewuTime,GewuPeripherals}.scala.patch`；`hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/{WumingCore,WumingParams,WumingTile}.scala.patch`（`WumingPmem.scala.patch` 删除）；`hdl/chipyard/changelog.md`；`docs/core-gewu-machine-state.md`；本任务书。
+**验收结果**：① 结构：旧 `WumingPmem.scala` 已删，`WumingCore` 不再含 `WumingPmemDma`/`pmemEdge`/`new GewuTime|GewuPmem` 或 `timeValue := traceCycle`；Vast 的 `WumingTile.sv` 实例化 `GewuTime`/`GewuPmem`，Tiny/TinyFPGA 与 `WumingCore.sv` 均 0 命中。② 语义：`arch-pmem-001` 48 槽（含 CFX→PA、PA→CFX、部分拍、PA_FAULT 写 BootROM、DONE/ERROR/W1C、cg16 pending/ack）全绿；`arch-pmem-002` 10 槽、`arch-pmem-003` 26 槽全绿。③ 时间：`arch-time-001` 7 槽、`arch-time-002` 6 槽全绿；`GewuTimeParams.tickSource` 默认 `GewuTimeCoreCycle`，备选 `GewuTimeDivider(n)`，文档两条影响已写、未替用户选定。④ 回归：`arch-hart-001` 124 槽；Tiny `01-load-store` 38/38、`11-cfx` 7/7；Tiny/TinyFPGA 生成物与改前基线逐行相同（仅 `traceCycle` 局部名归一）；Tiny/Vast 重建 rc=0。⑤ 可达 FAIL：注入「DONE 不置位」⇒ 槽 07/25 红；注入「START 错误码不置 PA_FAULT」⇒ 槽 03/05 红；还原 md5 对账后回绿。⑥ 门控九条 rc=0（`check-patch-tree` chipyard 63 patches、`--source-state` content=OK）。
+**新发现/坑**：① 证据脚本在 `build_env` 后 `python3` 会解析到 conda 环境（无 `tomllib`），host 驱动须用绝对 `/usr/bin/python3`。② `GewuTime` 的专用计数器目前是时钟分频形态；若平台提供外部 tick，需要再接一根使能/计数线并同步 `time_freq`。③ `cfx_blk` 本期只落 `GewuBlkParams/IO/Layout`，寄存器行未接进 `GewuFile`（待裁定默认口径）。④ 板上 bitstream 需按新 RTL 重建/烧录；归档的 `m22-fpga-002` 记录早于本次搬迁，不能直接当作新引擎证据。
+**遗留问题**：① 板上 pmem DMA 双向 + 越界拒绝未在本次重跑（无板上会话；证据脚本 board 组记 GAP=77）。② `GewuBlk` 寄存器行与 `GewuUart` 数据面留待下一期。③ 时间源最终取核时钟还是专用计数器仍待用户裁定。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审（2026-12-13，自主逐行）
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| 证据脚本在 `build_env` 后调用 `python3`，落到 conda 3.10（无 `tomllib`），注入红是导入错误而非用例失败 | ✅已修 | `run.sh` 的 `PYTHON` 固定为绝对 `/usr/bin/python3`，arch/tiny/pmem 驱动统一用它 | `run.sh --inject` rc=0，A 槽 07/25、B 槽 03/05 为真实断言红 |
+| 注入 B 打在 `pmemErrEvent`（总线错误），未打中 START 时判定的 `PA_FAULT`，用例仍绿 | ✅已修 | 改打 `when(pmemStartErr) { regs.errCode := ... }`，并补「保持绿时先还原重建再返回」 | 注入 B 槽 03/05 红；还原 md5 后 48 槽回绿 |
+| `GewuPmem` 迁出后 `WumingCore` 仍保留 `pmemEdge` 参数会留下旧主口 | ✅已修 | 删除 `pmemEdge`/`io.pmem` TL、`WumingPmemDma` 实例；核心只留 `PmemState` 命令/状态线 | Vast/Tiny 重建 rc=0；`WumingCore.sv` 对 `GewuPmem|WumingPmemDma` 0 命中 |
+| `GewuTime` 若只新建模块、核仍 `timeValue := cycles`，等于没迁 | ✅已修 | `WumingTile` 实例化 `GewuTime`，`WumingCore` 接 `io.timeValue`；本地 `traceCycle` 只作 trace | `arch-time-001/002` PASS；`WumingCore.sv` 无 `GewuTime`、`WumingTile.sv` 有实例 |
+| `cfx_blk` 行未接 `GewuFile`，但任务要求「定义端口、参数与寄存器映射」 | ❌不修（范围外：本期不实现数据面，映射常量已定义、行留下期） | 只落 `GewuBlkParams/IO/Layout`，映射常量齐全；数据面与寄存器行留到下期 | `GewuPeripherals.scala` static 检查 PASS；文档 §2.12 明示 |
+| 板上 DMA 双向/越界未在本机重跑 | ❌不修（环境限制：无板上会话，证据脚本记 GAP=77） | 证据脚本记录 `board rc=77 GAP`，并保留旧记录位置说明 | 默认 `run.sh` SUMMARY `PASS (gap=1)`；完成区遗留① |
+
+### 第 1 轮 reviewer 验收（2026-12-13，独立重跑）
+
+**重跑记录（命令均在任务 worktree 仓库根执行；证据脚本 = 运行期证据目录内的 `run.sh`）**
+1. 主工作树执行同一脚本 → `rc=2`（拒跑，仓库根判据通过）。
+2. 任务 worktree 执行默认组 → `rc=0`：static/rtl PASS；`--cfx 32` hmon 48 / smon 10 / umon 26 槽、`--cfx 62`（001 七槽 + 002 六槽）、`--cfx 15` 124 槽全 PASS；Tiny `01-load-store` 38/38、`11-cfx` 7/7；board `rc=77 (GAP)`；九门控 `rc=0`；`SUMMARY: PASS (gap=1)`（与完成区逐条一致）。
+3. `run.sh --inject` → `rc=0`：A 路 md5 `f62e98e6 → 95508e13` 槽 07/25 红、B 路 `→ 700ba03a` 槽 03/05 红，`cp` 还原 md5 相等后 48 槽回绿，`INJECT SUMMARY` 打印齐。
+4. **reviewer 独立注入**（改 `GewuTime.scala` 冻结计数器，与 engineer 两路不同源、不同模块）：`before 49d27ced → injected 4e26d19b`（非空），重建后 `arch-time-001 rc=1`（`arch-time-002` 仍 PASS ⇒ 是行为红非环境红）；`cp` 还原 md5 回 `49d27ced`、重建后 `arch-time-001/002 rc=0`；脚本 `rc=0`（红→还原→绿）。
+5. 代表集补跑 `run_arch --cfx 5` → `rc=0`（001/002/003 PASS、004 = CACHE-27 登记 GAP），GewuFile 改动不回退 cache 面。
+6. 输入绑定：`check-patch-tree`（chipyard 63 patches、0 problem、546 patches OK）与 `--source-state`（chipyard `OK HEAD=f200602d137f count=1 clean=True content=OK`）注入前后各一次均 `rc=0`；bootrom guard md5 与既有记录一致。
+
+**约束核验**：结构、`cfx_pmem` 语义（`cg15`/`cg16`、`PA_FAULT`/`PA_RANGE`、`BUSY` 写忽略、`DONE/ERROR` W1C、`ERR_CODE` one-hot、越界/只读区 START 不启动、DMA 无 snoop）、time 口径（默认 `CoreCycle` 与旧 `cycles` 同值、`Divider(n)` 备选、`time_freq` 1 count = 1 ns、文档仍写「待用户裁定」）逐条核过；014 七项裁定与 007/008 模块描述未回退、无陈旧路径；未改 `sdd/spec`/`sdd/contracts`；变更集 12 项与完成区「修改文件」逐项一致（前后快照 + md5 全等）；无任务号（`check_task_number_refs` 0 hits）；未提交（`master..HEAD` 0 commit、HEAD 为 master 祖先）；证据脚本主树拒跑、注入用独立 phase 目录；本记录写后 `check-knowledge-refs rc=0`。
+
+**板级 GAP 判定：接受为 KNOWN-GAP**。理由：板上会话与上下电须用户在场（Process-07），RTL 侧 48/10/26 槽已覆盖双向搬运 + `PA_FAULT` + W1C + `cg16`；板上 DMA 归已排期的 `m22-testcases-007`（待开始），`m22-chipyard-008` 有同口径先例。**条件**：007 须在 009 合入后按新 RTL 重建 bitstream 再跑，里程碑收口前该 GAP 不得仍未决；完成区未提的「综合记录」同按此口径补记（F2）。
+
+**合并风险**：master 领先 6 个提交，`git diff HEAD master` 不触及 `hdl/chipyard/`、`docs/`、本任务书 ⇒ 无他人改动/删除行。三方取舍（禁整文件覆盖）：`hdl/chipyard/series`、`hdl/chipyard/changelog.md`、5 个补丁文件（含删除 `WumingPmem.scala.patch`）、`docs/core-gewu-machine-state.md`、本任务书取**工作树侧**（master 侧无对应 hunk）；master 前进的 9 个文件（`milestones-m*.md`、M21/M23 任务书、`kernel/`、`tdd/`）取 **master 侧**（本任务未触碰）。
+
+**非阻断 finding**：F1 Tiny/TinyFPGA 等价只比对每配置 3 个文件（基线目录无 `WumingTile.sv`），完成区「生成物逐行相同」措辞偏宽；F2 完成区未记「综合记录」（验收 6 半边）⇒ 收尾补记 KNOWN-GAP 或补跑；F3 `GewuTimeDivider(n)` 无任何配置选择、无用例覆盖；F4 `GewuFile` 多处以 `DADAO-12「cfx_time - 全局时间计数器」` 作 cfx_pmem/cfx_hart 出处（既有笔误，本任务改动行沿用）；F5 文档 §2.12 末条「两者都没有核内 SRAM 窗口」在三类型标题下措辞未更新；F6 我方注入备份一度落在源树使 `--source-state` 短暂红，已移出并复跑回 `rc=0`（教训：注入备份放源树外），`check-temp-dirs` 另报 2 项他任务残留、与本任务无关。
+
+**判决：Accepted**（板级/综合按 KNOWN-GAP 收口；F1–F5 由 architect 在收尾处置，F2/F3 需架构师裁定补跑或遗留）。
