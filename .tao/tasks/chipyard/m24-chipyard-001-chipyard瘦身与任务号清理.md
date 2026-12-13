@@ -1,4 +1,4 @@
-# m24-chipyard-001: chipyard 瘦身与任务号清理（components/chipyard）
+# m24-chipyard-001: chipyard 瘦身与任务号清理（hdl/chipyard）
 
 **模块**：chipyard
 **项目里程碑**：M24
@@ -11,7 +11,7 @@
 
 ## 背景
 
-`components/chipyard/patches/**` 任务号约 477 处（RTL、generator、decode、配置与测试 harness），部分注释是「为什么这样实现/与 wuming 一致」的论证。补丁禁手改，须私有树重导出。
+`hdl/chipyard/patches/**` 任务号约 477 处（RTL、generator、decode、配置与测试 harness），部分注释是「为什么这样实现/与 wuming 一致」的论证。补丁禁手改，须私有树重导出。
 
 ## 目标 / 范围
 
@@ -21,7 +21,7 @@
 
 ## 验收标准
 
-1. `python3 tools/infra/check_task_number_refs.py --check components/chipyard/` rc=0；前后计数。
+1. `python3 tools/infra/check_task_number_refs.py --check hdl/chipyard/` rc=0；前后计数。
 2. `make check-patch-tree` chipyard 段 0 problem；`series` 与补丁一一对应。
 3. 重建：`make build-chipyard`（或本仓等价的 elaborate/Verilator 目标）rc=0；产物 mtime 新于改动。
 4. 冒烟：代表集/最小回归 rc=0，PASS 数与改动前一致（记录命令与计数；慢例可抽代表集并说明）。
@@ -31,7 +31,7 @@
 
 ## 约束
 
-- 只改 `components/chipyard/**` 与本任务书；不碰 `tools/`、`tests/`、其它组件、spec/契约。
+- 只改 `hdl/chipyard/**` 与本任务书；不碰 `tools/`、`tests/`、其它组件、spec/契约。
 - 共享源树只读；补丁必须 `make_patch` 导出；不 commit、不 push；临时目录按 `AGENTS.md` §8。
 - RTL 改动只允许注释；任何逻辑变更立即停下返回主会话裁定。
 
