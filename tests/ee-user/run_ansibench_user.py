@@ -38,7 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
-for _sub in ("tools/infra", "tools/testcases/lib", "tests/shared"):
+for _sub in ("tools/infra", "tools/testcases/lib", "sim/tools/gem5",
+             "tests/shared"):
     sys.path.insert(0, str(_REPO / _sub))
 import paths  # noqa: E402
 import writer_guard  # noqa: E402

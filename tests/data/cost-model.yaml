@@ -44,9 +44,9 @@ applicability:
      reason: "gem5 FS configs/dadao/fs.py with --cpu-type timing"}
   - {corpus: inst, engine: gem5, variant: se-atomic, applies: false,
      reason: "inst image needs FS bootrom; gem5 SE loads a user ELF (ET_EXEC, no fixed FS entry)",
-     basis: "tests/ee-tiny/run_inst_tiny.py uses gem5 FS; tools/testcases/lib/gem5_se_engine.py is user-mode"}
+     basis: "tests/ee-tiny/run_inst_tiny.py uses gem5 FS; sim/tools/gem5/gem5_se_engine.py is user-mode"}
   - {corpus: inst, engine: gem5, variant: se-timing, applies: false,
-     reason: "same as se-atomic: no FS carrier in SE", basis: "tools/testcases/lib/gem5_se_engine.py"}
+     reason: "same as se-atomic: no FS carrier in SE", basis: "sim/tools/gem5/gem5_se_engine.py"}
   - {corpus: inst, engine: chipyard, variant: tiny, applies: true,
      reason: "WumingTinyConfig has the inst corpus load geometry"}
   - {corpus: inst, engine: chipyard, variant: vast, applies: false,

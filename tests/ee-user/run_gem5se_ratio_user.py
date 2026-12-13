@@ -550,7 +550,7 @@ def fingerprint(repo, args, work_dir=None):
     drivers = {suite: md5_file(os.path.join(repo, path))
                for suite, path in DRIVERS.items()}
     drivers["gem5_se_engine.py"] = md5_file(
-        os.path.join(repo, "tools", "testcases", "lib", "gem5_se_engine.py"))
+        os.path.join(repo, "sim", "tools", "gem5", "gem5_se_engine.py"))
     gem5_version, gem5_compiled = gem5_banner(work_dir)
     return dict(
         host=platform.node(),

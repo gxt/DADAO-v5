@@ -75,7 +75,7 @@ DEFAULT_GEM5_TIMEOUT = {
 }
 
 # The engine marks a budget expiry with this gap kind / capability
-# (tools/testcases/lib/gem5_se_engine.py:evaluate).  Timeout rows are kept out
+# (sim/tools/gem5/gem5_se_engine.py:evaluate).  Timeout rows are kept out
 # of the capability inventory and counted separately.
 TIMEOUT_KIND = "timeout"
 TIMEOUT_CAPABILITY = "time budget"

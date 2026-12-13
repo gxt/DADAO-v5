@@ -75,7 +75,7 @@ DRIVERS = {
     "llvm-ts": os.path.join("tests", "ee-user", "run_llvm_ts_user.py"),
 }
 
-ENGINE_MODULE = os.path.join("tools", "testcases", "lib", "gem5_se_engine.py")
+ENGINE_MODULE = os.path.join("sim", "tools", "gem5", "gem5_se_engine.py")
 
 # The engine's own capability bucket for a run that stopped at a time bound;
 # the sampling window is exactly that (a measurement limit, not a verdict).

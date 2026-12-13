@@ -164,6 +164,7 @@ REPO_ROOT = os.path.normpath(
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "tools", "gem5"))
 import paths as _paths  # noqa: E402
 import writer_guard  # noqa: E402
 import run_artifacts as _run_artifacts  # noqa: E402

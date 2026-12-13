@@ -116,8 +116,10 @@ python3 tests/arch/run_arch.py \
 | `tests/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `sim/tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |
 | 原 Tiny hmon driver | `sim/tests/unit/gem5/check_tiny_hmon.py` | Tiny，见「Tiny hmon 迁出 arch」 |
 
-- **不迁**：`tools/testcases/lib/{chipyard_engine,gem5_se_engine,build_test_binary}.py`
+- **不迁**：`tools/testcases/lib/{chipyard_engine,build_test_binary}.py`
   被 ≥2 scope 复用，留 `tools/testcases/lib/`。
+- 引擎适配层 `gem5_se_engine.py` 的消费者只属 gem5 引擎侧（含 `sim/tools/gem5/`），
+  已迁 `sim/tools/gem5/`。
 - `firmware/build/build_step5_bootrom.py`（原 `tools/testcases/arch/`）、
   `node_probe_prelude.py`、`gen_machine_inc.py` → `tests/arch/common/`（arch 专用构建）；
   Tiny/Vast 固件源与两个 bootrom 构建器已统一放到仓库根 `firmware/`。

@@ -49,12 +49,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-sim-002 | 2026-12-13 08:01 | 1–2 h | gem5 SE 引擎适配迁入 sim/ + 清空旧 tools/{qemu,gem5} |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-sim-002 | 2026-12-13 09:03 | gem5 SE 引擎适配迁入 sim/（reviewer Accepted） |
 | m23-sim-001 | 2026-12-12 10:19 | 建立 sim/ 并迁移 QEMU/gem5（245 rename） |
 | m23-toolchain-001 | 2026-12-11 22:45 | 建立 toolchain/ 并迁移 LLVM/musl/picolibc（875 项） |
 | m23-kernel-001 | 2026-12-11 22:16 | 建立 kernel/ 并迁移 Linux/LTP 代码、测试与脚本 |

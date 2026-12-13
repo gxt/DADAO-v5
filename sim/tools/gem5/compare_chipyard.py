@@ -61,6 +61,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "infra"))
 sys.path.insert(0, str(ROOT / "tools" / "testcases" / "lib"))
+sys.path.insert(0, str(ROOT / "sim" / "tools" / "gem5"))
 
 import chipyard_engine                                       # noqa: E402
 import gem5_se_engine                                        # noqa: E402

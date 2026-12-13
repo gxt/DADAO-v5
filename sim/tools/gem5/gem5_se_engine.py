@@ -370,7 +370,7 @@ def static_loader_args(guest_root):
 
 
 #: Source of the guest ``sh``/``echo`` (see :func:`provision_guest_bin`).
-GUEST_SH_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+GUEST_SH_SRC = os.path.join(_REPO_ROOT, "tools", "testcases", "lib",
                             "guest_sh.c")
 GUEST_SH_MUSL_INCS = ("arch/dadao", "arch/generic", "obj/include", "include")
 
