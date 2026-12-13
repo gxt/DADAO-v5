@@ -1,9 +1,9 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..d7da562
+index 0000000..6498c05
 --- /dev/null
 +++ b/configs/dadao/fs.py
-@@ -0,0 +1,643 @@
+@@ -0,0 +1,638 @@
 +#!/usr/bin/env python3
 +# DADAO FS configuration (Tiny, Vast).
 +#
@@ -26,20 +26,21 @@ index 0000000..d7da562
 +#   timing            DadaoTimingSimpleCPU (the class of the SE timing config)
 +#                     + NoncoherentXBar + one SimpleMemory per address window;
 +#                     instruction fetch is timed by the memory system.
-+#   minor             DadaoFsMinorCPU, gem5's in-order MinorCPU pipeline over
-+#                     the same timed memory system (Tiny profile only; the
-+#                     Vast MMU/PTW pair has no Minor wiring yet, ADR-0068 D4).
++#   minor             DadaoFsMinorCPU (Tiny) / DadaoNodeMinorCPU (Vast),
++#                     gem5's in-order MinorCPU pipeline over the same timed
++#                     memory system; each profile keeps its own MMU/TLB.
 +#
 +# Timing-mode limits, stated rather than implied:
 +#
-+# 1. **Data accesses are functional.**  The DADAO exec cores read memory
++# 1. **`--cpu-type timing` data accesses are functional.**  The DADAO exec cores read memory
 +#    synchronously inside execute(), so a timed data access would need a
 +#    two-phase execute model.  The access translates
 +#    through the guest TLB -- the same segment/PTW checks and the same
 +#    CFXMEM/CFXPERM/PTW faults the atomic path produces -- and then moves the
 +#    bytes functionally (src/arch/dadao/inst.cc, |functionalFsAccess|); the
 +#    ld/st round trip is charged by the wuming cycle model instead of by the
-+#    memory system.
++#    memory system.  Minor does not take this path: its LSQ issues real
++#    loads/stores and the memory system charges them.
 +# 2. **A TLB miss / page-table walk costs 0 cycles.**  `translateTiming` in
 +#    fs_tlb.cc (Tiny identity map, no walk) and node_tlb.cc (Vast walk)
 +#    completes synchronously, so the walk itself is not charged.  Those two
@@ -61,6 +62,7 @@ index 0000000..d7da562
 +import m5
 +from m5.objects import *
 +from m5.objects.DadaoFsCPU import DadaoFsMinorCPU
++from m5.objects.DadaoNodeCPU import DadaoNodeMinorCPU
 +
 +_HERE = os.path.dirname(os.path.abspath(__file__))
 +# The SE timing config is `se.py --cpu-type timing`; the class
@@ -185,7 +187,7 @@ index 0000000..d7da562
 +                             "unchanged); 'timing' uses the DADAO "
 +                             "TimingSimpleCPU with a timed instruction fetch; "
 +                             "'minor' uses the in-order MinorCPU pipeline "
-+                             "(Tiny profile only)")
++                             "(both profiles)")
 +    parser.add_argument("--kernel", default="",
 +                        help="raw or ET_EXEC DADAO ELF image (tiny: required)")
 +    parser.add_argument("--bootrom", default="",
@@ -500,9 +502,8 @@ index 0000000..d7da562
 +
 +    mmu = make_mmu(args.profile, g)
 +    if args.cpu_type == "minor":
-+        # Tiny only: the Vast MMU/TLB + PTW path is not wired for Minor
-+        # (ADR-0068 D4), and main() rejects that combination.
-+        system.cpu = DadaoFsMinorCPU()
++        system.cpu = (DadaoNodeMinorCPU() if args.profile == "vast"
++                      else DadaoFsMinorCPU())
 +    elif timing:
 +        # The SE timing class carries the SE MMU as its default; the FS profile
 +        # supplies its own (identity segments / PTW walk), exactly like the
@@ -570,12 +571,6 @@ index 0000000..d7da562
 +    args = parse_args()
 +    g = PROFILES[args.profile]
 +
-+    if args.cpu_type == "minor" and args.profile != "tiny":
-+        # Explicit refusal, never a silent downgrade (ADR-0068 D4): the Vast
-+        # MMU/PTW/TLB pair has no Minor wiring yet.
-+        print("gem5 FS: error: --cpu-type minor is wired for --profile tiny "
-+              "only; Vast x minor is deferred (ADR-0068 D4)", file=sys.stderr)
-+        return 2
 +    if args.cpu_type == "minor" and args.wuming_cycles:
 +        # The per-instruction cycle hook is TimingSimpleCPU's advanceInst; Minor
 +        # does not run it.

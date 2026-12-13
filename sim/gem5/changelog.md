@@ -542,6 +542,10 @@
   - 摘要：**`DadaoNodeTlb` 替换策略由 age 列真 LRU 改为树形 PLRU**（与 Rocket `SetAssocLRU("plru")`/`PseudoLRU` 同构，替换仍无效项优先 = `replacementEntry` 口径）：普通页 2 组 × 8 路每组建一棵 7 位树（ways−1 个节点位，节点位标记较旧半区），超页 4 项全相联一棵 3 位树；age 列（`itlbLru`/`dtlbLru`）与 `replacement=LRU` 启动横幅删除，几何/匹配键/权限/A-D/异常语义不变。新增 `sim/tools/gem5/check_node_tlb_plru.py`：Vast FS guest 在同一 TLB 组填充 9 个普通页（另集成 5 个超页），按 `*.dtb.misses` 逐候选差分判定被淘汰页，判据 = 同文件内 Rocket `PseudoLRU` 转写（独立 oracle，几何从源码现场读）。验收：探针 30/30，淘汰页普通页 4 / 超页 2（LRU 为 0/0）；改前 LRU 产物注入 ⇒ 2 项红、`cp`+md5 还原后回绿；`run_arch --cfx 4 --platforms gem5` 22/22（逐槽签名与改前产物相同）、Tiny hmon 304 checks PASS；`check-patch-tree`（私有源根）120 patches / 0 problem，`--source-state` OK。
   - 执行者：engineer
 
+- **2026-12-13 `m22-gem5-002`**
+  - 摘要：**Vast FS 接入 Minor**：新增 `DadaoNodeMinorCPU`（`DadaoMinorCPU` + `mmu = DadaoNodeMMU()`，与 `DadaoNodeAtomicSimpleCPU` 同处 `DadaoNodeCPU.py`，复用现有 NodeMMU/NodeTLB，不新建第二套 TLB/MMU）；`configs/dadao/fs.py` 的 `--cpu-type minor` 按 profile 选 `DadaoNodeMinorCPU`（vast）/`DadaoFsMinorCPU`（tiny），删除「Vast×minor 拒绝」分支，`--wuming-cycles` 对 Minor 仍显式拒绝（无 `advanceInst` 钩子）。装载/入口/BootROM/PA RAM 走既有 Vast profile；`--caches` 下 I/D cache 端口与 Tiny 同接法。验收：Vast FS Minor 用 64 KiB BootROM（hmon prelude + semihosting `SYS_EXIT`）跑到退出，rc=42 与同 ELF 的 Vast Atomic 一致；`--caches` 启动 smoke（cfx_power POWEROFF）rc=0；Tiny FS Minor 304 checks / 64 records PASS（`DadaoFsMinorCPU` 路径未改）；MMU 换回 `DadaoFsMMU` 注入 ⇒ 目标退出不可达（rc=125），`cp`+md5 还原后回绿；`check-patch-tree`（私有源根）120 patches / 0 problem。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

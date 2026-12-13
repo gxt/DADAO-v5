@@ -527,13 +527,19 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 ## FS 平台（Kaiwu-Vast）
 
 - **构成**：`DadaoNodeAtomicSimpleCPU`（`DadaoAtomicSimpleCPU` 的 Python
-  子类，`mmu = DadaoNodeMMU()`）、`DadaoNodeTlb`（guest TLB + 两级页表步进 +
+  子类，`mmu = DadaoNodeMMU()`）；`--cpu-type minor` 选 `DadaoNodeMinorCPU`
+  （`DadaoMinorCPU` 的 Python 子类，同样 `mmu = DadaoNodeMMU()`，走
+  `NoncoherentXBar` + `SimpleMemory` 的 timed 内存系统）、
+  `DadaoNodeTlb`（guest TLB + 两级页表步进 +
   地址路由 + A/D 回写 + `cfx_ptw` 异常投递；替换为树形 PLRU：普通页每组建
   一棵 8 路树、超页 4 项一棵 4 路树，无效项优先）、`DadaoNodeMMU`（`itb`/`dtb`）、
   `node_cfx.{hh,cc}`（cfx 寄存器文件、运行模式、`trap`/`escape` 帧、
   权限/委派、cfx_pmem DMA、cfx_time/cfx_hart 与异步仲裁）、
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
-  命名」）。**无** cache/设备/GDB/checkpoint/多核；`mem_mode=atomic`。
+  命名」）。**无**设备/GDB/checkpoint/多核；atomic 为 `mem_mode=atomic`，
+  minor 为 `mem_mode=timing`；cache 只有 `--caches` 的结构性 L1（不作周期
+  判据），数据面 classic-cache 与 cfx_pmem DMA 之间的可见性不建模（DMA 走
+  functional 访问，guest 须自行做 cache 维护）。
 - **几何**（`--dump-geometry`，与 `sdd/data/machine.yaml` `vast` 逐项一致；
   用户 2026-11-29 裁定）：
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
