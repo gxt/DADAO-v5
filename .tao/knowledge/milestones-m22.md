@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-010 | 24–32 h | wuming 重整 A：取指 0 项、rd/rf 2R1W、访存 MemUnit MCP、Tiny/Vast 同构 |
 | m22-chipyard-011 | 32–48 h | wuming 重整 B：回退 M21 时序切段，简单指令执行 1 拍，乘除/FP 走 MCP |
 | m22-chipyard-012 | 8–16 h | wuming 评测与定频：指令级延迟 trace + 实测 Fmax + 20/40/50 MHz 建议 |
 | m22-testcases-007 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
@@ -40,6 +39,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-010 | 2026-12-13 18:10 | 24–32 h | wuming 重整 A：取指 0 项、rd/rf 2R1W、访存 MemUnit MCP、Tiny/Vast 同构 |
 
 ## 已验证
 
