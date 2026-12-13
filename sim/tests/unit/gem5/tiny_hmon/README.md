@@ -6,8 +6,8 @@
 > 驱动同步迁到 `sim/tests/unit/gem5/check_tiny_hmon.py`；判据未改。
 `TESTCASES`-style execution case for the Tiny machine's cfx set
 (`m13-gem5-001`): `cfx_power` (cfx63, boot handover) and `cfx3 hmon` (the hypv
-monitor).  Source: `spec/Kaiwu`, `spec/DADAO-12`,
-`spec/DADAO-13`.
+monitor).  Source: `sdd/spec/Kaiwu`, `sdd/spec/DADAO-12`,
+`sdd/spec/DADAO-13`.
 
 ## Files
 

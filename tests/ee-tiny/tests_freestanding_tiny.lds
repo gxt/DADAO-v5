@@ -1,18 +1,18 @@
 /* tests_freestanding_tiny.lds — Kaiwu-Tiny contract application ELF
  * M19 Tiny geometry ).
  *
- * Spec: spec/Kaiwu"装载语义 — Kaiwu-Tiny" (0.4.7-rc): the crt is linked
+ * Spec: sdd/spec/Kaiwu"装载语义 — Kaiwu-Tiny" (0.4.7-rc): the crt is linked
  * together with the test program, the whole application lives in SRAM, and the
  * entry (raw and ELF) is the fixed 0xffff_ff00_2000 (`MAIN_SRAM_BASE + 0x2000`,
  * `kernel_reserved = 0`).  The fixed 8 KiB BootROM firmware is supplied
  * separately (bootrom-image); the host loader never places a PT_LOAD in the
  * BootROM or in hmon SRAM.
  *
- * Geometry comes from contracts/machine.yaml + tests/ee-tiny/runtime.yaml
+ * Geometry comes from sdd/data/machine.yaml + tests/ee-tiny/runtime.yaml
  * (profile `tiny`):
  *   RAM: 0xffff_ff00_0000 .. 0xffff_ff03_ffff  (256 KiB, rwx)
  *
- * Fixed main-SRAM slots (spec/Kaiwu; runtime-written, not in the image):
+ * Fixed main-SRAM slots (sdd/spec/Kaiwu; runtime-written, not in the image):
  *   EXIT_BLOCK  = MAIN_SRAM_BASE + 0x0030  (16 B, code at +0x38)
  *   SIGNATURE   = MAIN_SRAM_BASE + 0x1000  (0x800; tests/inst result buffer)
  *   ENTRY       = MAIN_SRAM_BASE + 0x2000  (image_window = 0x3_2000)
@@ -105,7 +105,7 @@ SECTIONS
 
   ASSERT(SIZEOF(.text.start) == 0 || _start == 0xffffff002000,
          "tiny app: _start must be the fixed entry 0xffff_ff00_2000")
-  /* The image window (spec/Kaiwu) caps the whole application. */
+  /* The image window (sdd/spec/Kaiwu) caps the whole application. */
   ASSERT(SIZEOF(.text.start) + SIZEOF(.text) + SIZEOF(.rodata) +
          SIZEOF(.data) + SIZEOF(.bss) <= 0x32000,
          "tiny app: sections exceed the 200 KiB image window")

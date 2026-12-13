@@ -271,7 +271,7 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
             # `cd <repo> && bash -c <cmd>`, so $(pwd) is the repo root.  Double
             # quotes (not single) are required for $(pwd) to expand.
             prefix = ('DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing'
-                      ' --cycle-table $(pwd)/contracts/wuming-cycles.yaml" ')
+                      ' --cycle-table $(pwd)/sdd/data/wuming-cycles.yaml" ')
         else:
             prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type atomic' "
     else:

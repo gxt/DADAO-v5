@@ -3,7 +3,7 @@
 @@ 目的：在 Kaiwu-Vast RTL 上按 `DADAO-12` 0.8.1 的
 @@ cg4/cg5/cg6/cg7 重排、cfx 编号（uart=61 / time=62 / ptw=4）、UART32/33
 @@ 寄存器面与 `PTWFAULT`/`cfx_ptw cg8 rc4` 细节做一次代表集观测；值全部由
-@@ 宿主 `check_m20cfx.py` 现场从 `spec/`、`.tao/contracts/` 派生后逐槽比对。
+@@ 宿主 `check_m20cfx.py` 现场从 `sdd/spec/`、`sdd/contracts/` 派生后逐槽比对。
 @@
 @@ 载体：`WumingVastConfig`。body 以 cfx_power(63)/hypv 交付；先经 monitor
 @@ 打开 cfx_time/cfx_uart/cfx_ptw 的 hypv 源掩码（`DIV-07`），再读/写代表行。
@@ -27,7 +27,7 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	@@ Vast hmon mode-SRAM 头区（spec/Kaiwu）：签名 +0x1000、EXIT +0x30。
+	@@ Vast hmon mode-SRAM 头区（sdd/spec/Kaiwu）：签名 +0x1000、EXIT +0x30。
 	.equ	SIG_BUF,  HMON_BASE + 0x1000
 	.equ	EXITB,    HMON_BASE + 0x30
 	.equ	SIG_SLOTS, 27
@@ -98,7 +98,7 @@ body:
 	cfx2rd	cfx_time, cg7, rc62, rd5
 	REC	rd5
 
-	@@ 6-7：cg6 空间描述（`spec/Kaiwu`：cfx_time 有 8 KiB SRAM ⇒
+	@@ 6-7：cg6 空间描述（`sdd/spec/Kaiwu`：cfx_time 有 8 KiB SRAM ⇒
 	@@ block0 = exists|SRAM = 0x3；block1 未实现 = 0；期望由宿主按 spec 派生）
 	cfx2rd	cfx_time, cg6, rc0, rd5
 	REC	rd5

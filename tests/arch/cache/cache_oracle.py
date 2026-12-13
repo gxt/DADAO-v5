@@ -21,12 +21,12 @@
 ## 判据来源（现场派生，不从实现反推）
 
   * 寄存器行 / 位定义 / 控制字三维 / 判序 / 范围匹配 / I-D 侧语义：
-    `.tao/contracts/contract-cache.md`（CACHE-03/04/06/07/08/09/12/13/14/
+    `sdd/contracts/contract-cache.md`（CACHE-03/04/06/07/08/09/12/13/14/
     15/16/17/18/19/20/21/23/27）；
   * `CFXREG = 1 << 2`：`contract-see`（现场解析，不写死）；
-  * `cfx2rd`/`cfx2rc`/`set.zw`/`jump` 的编码：`contracts/opcodes.yaml`（现场
+  * `cfx2rd`/`cfx2rc`/`set.zw`/`jump` 的编码：`sdd/data/opcodes.yaml`（现场
     解析：拒绝面的 `cause_info` 期望 = 该指令的编码，不是实现返回值）；
-  * 运行模式编码（user/supv/hypv = 0/2/3）：`spec/Kaiwu`。
+  * 运行模式编码（user/supv/hypv = 0/2/3）：`sdd/spec/Kaiwu`。
 
 **测试激励常量**（数据 pattern、magic、见证值）是本文件的输入，不是从任何
 实现反推的期望：它们只决定「写什么」，期望由契约语义推出「读回应是什么」。
@@ -39,9 +39,9 @@ import pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 
-CFXREG_CONTRACT = ".tao/contracts/contract-see.md"
-CACHE_CONTRACT = ".tao/contracts/contract-cache.md"
-KAIWU = "spec/Kaiwu-测试机运行环境.md"
+CFXREG_CONTRACT = "sdd/contracts/contract-see.md"
+CACHE_CONTRACT = "sdd/contracts/contract-cache.md"
+KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
 
 CASES = ("arch-cache-001", "arch-cache-002", "arch-cache-003",
          "arch-cache-004")
@@ -135,13 +135,13 @@ def facts(root="."):
         jump = _REGS.parse_opcode(root, "jump_rrii_rb")
     except (SystemExit, OSError) as exc:
         raise OracleError(str(exc))
-    # `spec/Kaiwu` 的运行模式编码（body 实际运行模式由模拟器观测）。
+    # `sdd/spec/Kaiwu` 的运行模式编码（body 实际运行模式由模拟器观测）。
     kaiwu = (root / KAIWU).read_text(encoding="utf-8")
     import re
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", kaiwu)
     if not m:
-        raise OracleError("spec/Kaiwu: mode encoding sentence not found")
+        raise OracleError("sdd/spec/Kaiwu: mode encoding sentence not found")
     modes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     return {
@@ -158,7 +158,7 @@ def mode_code(f, mode):
 
 
 def _encode(f, ident, **fields):
-    """按 `contracts/opcodes.yaml` 的字段位域拼一条指令（期望的 cause_info）。"""
+    """按 `sdd/data/opcodes.yaml` 的字段位域拼一条指令（期望的 cause_info）。"""
     return _REGS.encode(f[ident], **fields)
 
 

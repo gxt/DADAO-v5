@@ -92,14 +92,14 @@ config.substitutions.append(("%ld", os.path.abspath(os.path.join(tools_dir, "ld.
 # Locate the fixed 64 KiB Kaiwu-Tiny BootROM firmware produced by
 # `make build-bootrom`: the contract ELF tests boot through the
 # real power -> hmon -> entry chain.  It is also the only image the Tiny `-bios`
-# option accepts (spec/Kaiwu; the legacy flat trampoline window is gone).
+# option accepts (sdd/spec/Kaiwu; the legacy flat trampoline window is gone).
 bootrom = str(dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
               / "bootrom_tiny.bin")
 config.substitutions.append(("%bootrom", bootrom))
 
 # Locate the freestanding crt0 + linker script used by the linked-ELF E2E
 # pipeline.  The Tiny script is the contract layout (crt + program in SRAM,
-# e_entry = 0xffff_ff00_2000, spec/Kaiwu); `tests_freestanding_tiny.lds`
+# e_entry = 0xffff_ff00_2000, sdd/spec/Kaiwu); `tests_freestanding_tiny.lds`
 # is that single layout for the Tiny profile.
 # 资产归属：crt0 在 `tests/ee-user/`，Tiny lds 在
 # `tests/ee-tiny/`；公共段已内联进 lds，`%ld` 只需带 ee-tiny 的 `-L`。

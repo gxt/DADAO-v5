@@ -25,7 +25,7 @@
 ; IntrNoMem+IntrSpeculatable, so the flag is not observable, and these tests
 ; pin the instruction + imm only -- they deliberately do NOT assert NX.
 ;
-; `fornd` is still `scope: excluded` in contracts/opcodes.yaml, so it traps
+; `fornd` is still `scope: excluded` in sdd/data/opcodes.yaml, so it traps
 ; with ILLI at run time until the spec flips it; these are CodeGen tests.
 
 declare double @llvm.floor.f64(double)

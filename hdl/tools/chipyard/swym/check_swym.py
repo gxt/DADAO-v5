@@ -3,11 +3,11 @@
 
 判据全部**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `spec/SimRISC-12 `：`N = immu18[11:0]`、`immu18[17:12]` 为 SBZ（非 0 ⇒
+  * `sdd/spec/SimRISC-12 `：`N = immu18[11:0]`、`immu18[17:12]` 为 SBZ（非 0 ⇒
     `ILLI`）、`swym N` 总时延 1 + N 拍、执行期间不取中断；
-  * `contracts/opcodes.yaml::swym_oiii_imm`：opc/ha/mask/value、`immu18` 字段位域、
+  * `sdd/data/opcodes.yaml::swym_oiii_imm`：opc/ha/mask/value、`immu18` 字段位域、
     `legality: immu18[17:12] == 0`、`rule_refs: encode_sbz`；
-  * `.tao/contracts/contract-see.md`：`ILLI` 的 cause 位号；
+  * `sdd/contracts/contract-see.md`：`ILLI` 的 cause 位号；
   * ELF 符号 + 反汇编：周期用例的三条 `swym` 地址/编码，ILLI 用例的地址/原始字。
 
 检查项（逐项打印 `检查名 | expected / actual`）：
@@ -42,9 +42,9 @@ import subprocess
 import sys
 import tempfile
 
-SPEC12 = "spec/SimRISC-12-其它指令.md"
-OPCODES = "contracts/opcodes.yaml"
-CONTRACT_SEE = ".tao/contracts/contract-see.md"
+SPEC12 = "sdd/spec/SimRISC-12-其它指令.md"
+OPCODES = "sdd/data/opcodes.yaml"
+CONTRACT_SEE = "sdd/contracts/contract-see.md"
 
 SWYM_BASE = 0x47880000
 IMM_MASK = 0x3FFFF
@@ -80,7 +80,7 @@ def read(root, rel):
 
 
 def facts(root):
-    """Derive every expected value from the spec/contracts (not from the run)."""
+    """Derive every expected value from the sdd/spec/contracts (not from the run)."""
     spec = read(root, SPEC12)
     if not re.search(r"N = immu18\[11:0\]", spec):
         raise OracleError("SimRISC-12 §2: `N = immu18[11:0]` not found")
@@ -299,7 +299,7 @@ def run(args):
     c = Checker()
     try:
         f = facts(args.root)
-        c.ok("oracle: spec/opcodes/contract derived",
+        c.ok("oracle: sdd/spec/opcodes/contract derived",
              "12-bit N, SBZ, 1+N, ILLI=1<<%d" % f["illi"],
              "12-bit N, SBZ, 1+N, ILLI=1<<%d" % f["illi"])
         words = objdump_words(tool_path(args.objdump, "objdump"), args.elf)

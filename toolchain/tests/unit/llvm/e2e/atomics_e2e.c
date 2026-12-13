@@ -10,7 +10,7 @@
  * observed on one hart and is registered as a GAP in `tests/inst/MIGRATION.md`.
  *
  * Contract: `contract-isa.md` `lr`/`sc` (load-reserved / store-conditional) and
- * `spec/SimRISC-12` `fence`; the C-level expectations below are plain C11
+ * `sdd/spec/SimRISC-12` `fence`; the C-level expectations below are plain C11
  * semantics, not read back from compiler or emulator output.
  *
  * Objects are file-scope, so the optimiser cannot treat them as

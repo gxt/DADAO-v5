@@ -62,7 +62,7 @@ from board_common import (  # noqa: E402
 DEFAULT_LDS = REPO / "tests/ee-tiny/tests_inst_tiny.lds"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
-# spec/Kaiwu §5.5/§6.2.1: the Tiny host judges a case complete on a valid
+# sdd/spec/Kaiwu §5.5/§6.2.1: the Tiny host judges a case complete on a valid
 # EXIT_BLOCK (reason non-zero) and reads the signature from +0x1000.
 EXIT_BLOCK_OFF = 0x30
 EXIT_REASON = 0x20026

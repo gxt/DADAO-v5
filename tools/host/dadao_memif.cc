@@ -8,11 +8,11 @@ namespace {
 
 const std::vector<machine_profile_t>& profiles() {
   static const std::vector<machine_profile_t> kProfiles = {
-      // spec/Kaiwu §6.2.1: Tiny's only host-visible memory is the main SRAM.
+      // sdd/spec/Kaiwu §6.2.1: Tiny's only host-visible memory is the main SRAM.
       {"tiny",
        {{"main", kSramBase, kSramSize}},
        0},
-      // spec/Kaiwu §1.1: Vast's two 64 KiB mode SRAMs.  hmon is the default
+      // sdd/spec/Kaiwu §1.1: Vast's two 64 KiB mode SRAMs.  hmon is the default
       // (the board boot chain hands control to hmon `base + 0x2000`).
       {"vast",
        {{"smon", 0x0bff'0000'0000ULL, 0x1'0000},

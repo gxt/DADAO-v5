@@ -5,17 +5,17 @@ K2 makes the supv synchronous-exception entry a channel instead of the K1
 one-shot probe: the entry captures the whole register file, the C half
 dispatches by cause, resumable faults come back through the registered probe
 API, everything else stops with a named cause and the exit code
-spec/Kaiwu §7.1 assigns to it.
+sdd/spec/Kaiwu §7.1 assigns to it.
 
 What this gate asserts, and where each expectation comes from (nothing is
 restated here):
 
   * the cause table (12 names + ids) -> parsed live out of
-    ``spec/DADAO-12 §4.1 cfx_umon`` (the monitor 原因表 is shared by
+    ``sdd/spec/DADAO-12 §4.1 cfx_umon`` (the monitor 原因表 is shared by
     ``cfx_umon``/``jmon``/``smon``/``hmon``; contract-see §6.1 is the same
     table);
   * the exit-code segmentation -> parsed live out of
-    ``spec/Kaiwu §7.1``: the segment ranges, the run-mode encoding
+    ``sdd/spec/Kaiwu §7.1``: the segment ranges, the run-mode encoding
     (``supv = 10b``) and the 11 monitor bit indices;
   * the return address -> the exit intent `cg5 rc2` of ``escape cfxHA``
     (``DADAO-12`` §3.6/§5.3); the stub writes it before restoring;
@@ -38,7 +38,7 @@ Checks:
   C2  plain image: stage order (boot info -> stack -> vector -> table -> switch
       -> setup_arch -> cause table -> K2 boundary) and SYS_EXIT(0); the K2
       boundary is the last line; no clock/timer/IRQ bring-up before it
-  C3  cause table == spec/DADAO-12 §4.1 (ids, names, order) and the dispatcher
+  C3  cause table == sdd/spec/DADAO-12 §4.1 (ids, names, order) and the dispatcher
       reports the same count
   C4  the entry the kernel installed is its own vector, and the escape form
       it may use are the contract's two
@@ -60,7 +60,7 @@ check group flips.  ``--inject`` corrupts the source, rebuilds, asserts the
 expected FAIL and restores with ``cp`` + md5 (never ``git checkout``).
 
 Exit status: 0 = every check passed; 1 = at least one FAIL; 2 = an input could
-not be derived (spec/contract/image missing).
+not be derived (sdd/spec/contract/image missing).
 """
 from __future__ import annotations
 
@@ -162,9 +162,9 @@ IMAGES: dict[str, list[str]] = {
 #: The images whose boot ends in the terminal case (rc is the case's verdict).
 TERMINAL_IMAGES = ("probe", "reentry", "cftrap", "cfxesc")
 
-SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
-SPEC_MACHINE = _REPO / "spec" / "Kaiwu-测试机运行环境.md"
-CONTRACT_SEE = _REPO / ".tao" / "contracts" / "contract-see.md"
+SPEC_DADAO12 = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
+SPEC_MACHINE = _REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md"
+CONTRACT_SEE = _REPO / "sdd" / "contracts" / "contract-see.md"
 SOURCE = linux_paths.linux_source_dir()
 
 
@@ -204,17 +204,17 @@ class Report:
 # ---------------------------------------------------------------------------
 
 def spec_cause_table() -> list[tuple[int, str]]:
-    """The 12 ``excp_cause_id`` rows of ``spec/DADAO-12 §4.1 cfx_umon``."""
+    """The 12 ``excp_cause_id`` rows of ``sdd/spec/DADAO-12 §4.1 cfx_umon``."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     section = text.split("### 4.1 cfx_umon", 1)
     if len(section) != 2:
-        raise SystemExit("k2_trap_probe: spec/DADAO-12 §4.1 cfx_umon not found")
+        raise SystemExit("k2_trap_probe: sdd/spec/DADAO-12 §4.1 cfx_umon not found")
     body = section[1].split("\n### ", 1)[0]
     rows = re.findall(r"^\|\s*`1\s*<<\s*(\d+)`\s*\|\s*`?(\w+)`?\s*\|",
                       body, re.MULTILINE)
     table = [(1 << int(bit), name) for bit, name in rows]
     if len(table) != 12:
-        raise SystemExit(f"k2_trap_probe: spec/DADAO-12 §4.1 parsed "
+        raise SystemExit(f"k2_trap_probe: sdd/spec/DADAO-12 §4.1 parsed "
                          f"{len(table)} causes, expected 12: {table}")
     return table
 
@@ -224,7 +224,7 @@ def spec_exit_segments() -> dict:
     text = SPEC_MACHINE.read_text(encoding="utf-8")
     section = text.split("### 7.1", 1)
     if len(section) != 2:
-        raise SystemExit("k2_trap_probe: spec/Kaiwu §7.1 not found")
+        raise SystemExit("k2_trap_probe: sdd/spec/Kaiwu §7.1 not found")
     body = section[1].split("\n### ", 1)[0]
 
     # Ranges are spelled `0x00` / `0x01`–`0x7F` / ... with the segment name in
@@ -271,8 +271,8 @@ def spec_exit_segments() -> dict:
 
 
 def cfxha(name: str) -> int:
-    """The cfxha the alias table assigns to `cfx_<name>` (contracts/)."""
-    path = _REPO / "contracts" / "cfx-aliases.txt"
+    """The cfxha the alias table assigns to `cfx_<name>` (sdd/data/)."""
+    path = _REPO / "sdd" / "data" / "cfx-aliases.txt"
     wanted = {name, f"cfx_{name}"}
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -498,9 +498,9 @@ def check_plain(rc: int, text: str, rep: Report, specs: dict, table,
         rep.check("C3", "cause 表行存在", "存在", "缺失")
         return
     printed = re.findall(r"(\w+)=(0x[0-9a-fA-F]+)", m.group(2))
-    rep.check("C3", "cause 表条目数 == spec/DADAO-12 §4.1", len(table),
+    rep.check("C3", "cause 表条目数 == sdd/spec/DADAO-12 §4.1", len(table),
               int(m.group(1)))
-    rep.check("C3", "cause 名字/编号逐项 == spec/DADAO-12 §4.1",
+    rep.check("C3", "cause 名字/编号逐项 == sdd/spec/DADAO-12 §4.1",
               [(name, hex(cid)) for cid, name in table],
               [(name, cid) for name, cid in printed])
 
@@ -1173,8 +1173,8 @@ def main() -> int:
     table = spec_cause_table()
     plain_code = _monitor_code(specs, "supv", "CFXMEM")
     print(f"k2: qemu={k0.DEFAULT_QEMU} md5={md5(Path(k0.DEFAULT_QEMU))[:8]}")
-    print(f"k2: spec/DADAO-12 §4.1 causes={len(table)} "
-          f"spec/Kaiwu §7.1 supv={specs['modes']['supv']:02b}b "
+    print(f"k2: sdd/spec/DADAO-12 §4.1 causes={len(table)} "
+          f"sdd/spec/Kaiwu §7.1 supv={specs['modes']['supv']:02b}b "
           f"CFXMEM index={specs['indices']['CFXMEM']} "
           f"=> supv+CFXMEM exit code {hex(plain_code)}")
     # The task book's ruling quotes 0xD0|bit for supv, which §7.1 assigns to

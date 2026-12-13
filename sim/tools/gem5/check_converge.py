@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[3]
 # The snapshot under tests/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
 MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
-OPCODES = ROOT / "contracts/opcodes.yaml"
+OPCODES = ROOT / "sdd/data/opcodes.yaml"
 
 # Frozen per-batch [PASS] baselines, measured live with check_b1..b7 rc=0.
 # A drop here is a regression, never a change of expectation.

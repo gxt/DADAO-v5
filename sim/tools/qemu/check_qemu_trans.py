@@ -5,7 +5,7 @@
   python3 sim/tools/qemu/check_qemu_trans.py [--yaml <opcodes.yaml>] [--src <patches_dir>] [--strict]
 
 默认：
-  - 读 contracts/opcodes.yaml
+  - 读 sdd/data/opcodes.yaml
   - 递归搜索 sim/qemu/patches/ 下的 **.patch**（树形补丁集：`<上游相对路径>.patch`）
   - 默认 exit 0；--strict 且存在缺失/残留时 exit 1
   - 扫不到任何补丁文件时**无条件**非零退出（无法校验 ≠ 通过）
@@ -182,7 +182,7 @@ def self_test() -> int:
             write_patch(text)
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                rc = run(os.path.join(repo, "contracts", "opcodes.yaml"),
+                rc = run(os.path.join(repo, "sdd", "data", "opcodes.yaml"),
                          os.path.join(tmpdir, "patches"), strict=strict)
             out = buf.getvalue()
             good = rc == expect_rc
@@ -206,9 +206,9 @@ def self_test() -> int:
 def main():
     parser = argparse.ArgumentParser(
         description="检查每条 insn 是否有对应的 trans_* 函数定义")
-    parser.add_argument("--yaml", default=os.path.join(REPO_ROOT, "contracts",
+    parser.add_argument("--yaml", default=os.path.join(REPO_ROOT, "sdd", "data",
                                                         "opcodes.yaml"),
-                        help="opcodes.yaml 路径（默认 contracts/opcodes.yaml）")
+                        help="opcodes.yaml 路径（默认 sdd/data/opcodes.yaml）")
     parser.add_argument("--src", "--patches",
                         default=os.path.join(REPO_ROOT, "sim", "qemu",
                                              "patches"),

@@ -14,7 +14,7 @@
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；
-  规范见 `docs/Process-01-组件补丁组织与构建编排.md`；上位决策：``、``。
+  规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：``、``。
 - 上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（上游
   `embench/embench-iot`，精确 commit）；`make fetch` + `make apply-series` 在
   `.work/source/embench-iot` 建档。
@@ -37,7 +37,7 @@
   （从 `tools/testcases/tset/embench/` 迁入；`tools/testcases/run_embench_user_suite.py`
   仍是等价薄 wrapper）。
 - 运行目录 / 三件套：`<test-artifacts>/embench-user/<UTC>-embench-user-<档>/`
-  （`docs/Process-08`；目录名**未改**）。
+  （`sdd/process/Process-08`；目录名**未改**）。
 - `test-m6` 的 Embench E2E（`tests/ee-tiny/run_embench_tiny.py`）共用本目录 glue，
   路径已同步。
 

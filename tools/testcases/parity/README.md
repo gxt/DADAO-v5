@@ -75,7 +75,7 @@ guest exit、`picolibc` 的分类）；**不比较**时序、性能、PC/日志�
 - `QEMU_ONLY_FAIL`（gem5 PASS、QEMU 非 PASS）不阻断，逐条列名并交主会话另立
   **QEMU 调试任务**。
 - 双方均非 PASS 且 exit/可见一致 ⇒ `AGREE_FAIL`；不一致 ⇒ `DIFF`，必须归因
-  （资产/spec/gem5/QEMU），未归因 rc=1。
+  （资产/sdd/spec/gem5/QEMU），未归因 rc=1。
 - `BLOCKED`/`N/A` 逐条带根因；不得静默通过、不得改写成 PASS。
 
 # # SE tset 双向一致性（G3 收口）
@@ -146,7 +146,7 @@ python3 tools/testcases/parity/three_platform_matrix.py --self-test
 
 `fp_diff.py` **不跑 guest**：输入是 `run_asm_suite.py` 的三平台逐镜像 JSON
 （同 ELF、status/exit/结果字节流）+ 每镜像 `.out` 结果流（按 8 字节检查点切分），
-加上 `contracts/opcodes.yaml`、`spec/SimRISC-07` 附录 A、`tests/inst.yaml` 三个
+加上 `sdd/data/opcodes.yaml`、`sdd/spec/SimRISC-07` 附录 A、`tests/inst.yaml` 三个
 静态真源，输出 `tests/data/m13-002-fp-diff.{json,md}`（入库基线的落点）。
 
 ```sh
@@ -191,8 +191,8 @@ python3 tools/testcases/parity/int_diff.py --self-test   # 10 类反例逐条判
 
 - **分母**：`.S` 载体总数 → 排除 `scope: fp` 与册 `11-cfx` → 本报告载体数/镜像数
   （链例 + 故障例），三平台完成数按记录现场统计；未跑项按 id 归集并给原因。
-- **语义出处**：逐 id 的 `spec_cite`（`contracts/opcodes.yaml`）解析到
-  `spec/SimRISC-NN-*` 章节，并在章内核对助记符（表格首列优先、行内代码次之）；
+- **语义出处**：逐 id 的 `spec_cite`（`sdd/data/opcodes.yaml`）解析到
+  `sdd/spec/SimRISC-NN-*` 章节，并在章内核对助记符（表格首列优先、行内代码次之）；
   解析不到 ⇒ 记 **spec 歧义** 并逐条列出（不臆造期望）。非 id 载体
   （`00-isa-design/undi_reserved`）取自身文件头的 spec 出处。
 - **判据**：缺平台 / 未知 id / 重复记录 / `ok` 与平台记录矛盾 / 点号不连续 /

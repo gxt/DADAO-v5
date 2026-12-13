@@ -15,7 +15,7 @@ common/
 
 ## 模式与环境
 
-运行模式（2 bit，`spec/Kaiwu`）与当前模式监视器（`DADAO-12`）：
+运行模式（2 bit，`sdd/spec/Kaiwu`）与当前模式监视器（`DADAO-12`）：
 
 | `--mode` | 运行模式 | 当前模式监视器 | 进入方式（本目录） |
 |---|---|---|---|
@@ -162,7 +162,7 @@ python3 tests/arch/run_arch.py --case arch-umon-011 --mode smon --platforms qemu
 python3 tests/arch/run_arch.py --case arch-umon-011 --mode umon --platforms qemu
 ```
 
-判据（驱动现场派生，见 `.tao/contracts/` 与 `spec/`）：
+判据（驱动现场派生，见 `sdd/contracts/` 与 `sdd/spec/`）：
 
 - QEMU `-d cpu` 的 `MODE:` 必须等于请求模式，且至少一个 `MODE:` 落在 body
   执行窗口内（`hmon/smon`：`ENTRY+0x1000`；`umon`：`0x6000_0000`）——

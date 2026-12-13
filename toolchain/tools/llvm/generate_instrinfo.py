@@ -18,7 +18,7 @@ opcodes.yaml 的 `insn` 字段被 `id`（`{mnemonic}_{format}_{feature}`）取�
   - .td 真源：toolchain/llvm-project/patches/llvm/lib/Target/DADAO/DADAOInstrInfo.td.patch
     （提交物，由人工维护；其正确性由 `make check-lit` +
      toolchain/tools/llvm/test_encoding_oracle.py 端到端把关）。
-  - 编码真源：contracts/opcodes.yaml（生成器 tools/spec/generate_opcodes.py）。
+  - 编码真源：sdd/data/opcodes.yaml（生成器 sdd/tools/generate_opcodes.py）。
   - 交叉校验：toolchain/tools/llvm/validate_instrinfo.py（`make check-instrinfo`，并入 `make check`）。
 
 历史实现保留于本文件以便溯源；`main()` 已加 guard，拒绝运行（退出码 2）。
@@ -35,8 +35,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def load_m1_opcodes():
-    """Load M1 opcodes from contracts/opcodes.yaml, filtering non-M1."""
-    with open(ROOT / "contracts" / "opcodes.yaml") as f:
+    """Load M1 opcodes from sdd/data/opcodes.yaml, filtering non-M1."""
+    with open(ROOT / "sdd" / "data" / "opcodes.yaml") as f:
         opcodes = yaml.safe_load(f)
     return [op for op in opcodes if op.get("scope") == "m1"]
 
@@ -204,7 +204,7 @@ def generate_instrinfo_td(m1_opcodes: list) -> str:
     lines.append("//===----------------------------------------------------------------------===//")
     lines.append("//")
     lines.append("// DADAO M1 instruction definitions (177 instructions).")
-    lines.append("// Auto-generated from contracts/opcodes.yaml by toolchain/tools/llvm/generate_instrinfo.py.")
+    lines.append("// Auto-generated from sdd/data/opcodes.yaml by toolchain/tools/llvm/generate_instrinfo.py.")
     lines.append("// DO NOT EDIT MANUALLY.")
     lines.append("//")
     lines.append("// Each def uses the format class's field names as operand names")

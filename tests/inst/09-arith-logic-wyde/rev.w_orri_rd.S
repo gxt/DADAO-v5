@@ -1,5 +1,5 @@
 @@ id：rev.w_orri_rd.S — rev.w orri
-@@ 语义：rdHB ← 逐 16 位块反转：64 位源切成 4 个 S=16 的块，每块按 k 位单元倒序（单元内位序不变），四块一律处理（`spec/SimRISC-09`、总述 `spec/SimRISC-04`）
+@@ 语义：rdHB ← 逐 16 位块反转：64 位源切成 4 个 S=16 的块，每块按 k 位单元倒序（单元内位序不变），四块一律处理（`sdd/spec/SimRISC-09`、总述 `sdd/spec/SimRISC-04`）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

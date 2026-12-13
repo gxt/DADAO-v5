@@ -98,7 +98,7 @@ def _split_kv(value: str, what: str) -> list[tuple[str, str]]:
     return items
 
 
-# M12 (`spec/Kaiwu`): the profile is fixed by the machine name; the
+# M12 (`sdd/spec/Kaiwu`): the profile is fixed by the machine name; the
 # two machines are separate `-M` entries (no `profile=` property).
 FIXED_MACHINES = {"kaiwu-tiny": "tiny", "kaiwu-vast": "vast"}
 

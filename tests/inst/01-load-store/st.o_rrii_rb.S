@@ -53,7 +53,7 @@ __ck_\@:
 	TEST_ST_RB        13, st.o,   rb5,   rb5,   TEST_DATA + 0x088,  0x000,    TEST_DATA + 0x088,  TEST_DATA + 0x088
 	TEST_ST_RB        14, st.o,   rb2,   rb6,   TEST_DATA,          0x060,    0xDEADBEEFCAFEF00D, 0xDEADBEEFCAFEF00D
 
-	@@ ---- rb0 作源：存入「当前指令地址」（`spec/SimRISC-00`）----
+	@@ ---- rb0 作源：存入「当前指令地址」（`sdd/spec/SimRISC-00`）----
 	@@ 方式一：`aip.si rbX, 0`（imms30 = 0 合法）⇒ rbX = 该 aip.si **自身**地址；
 	@@   delta = 被测 st.o 地址 − aip.si 地址。本段布局 aip.si(A) / add.si(A+4) / st.o(A+8)
 	@@   ⇒ delta = 8（4 B × 2 条；注释与指令序列逐条对应，改序须同步改 delta）
@@ -89,7 +89,7 @@ __rb0_abs_ck:
 	TEST_ST_RB  20, st.o,    rb5,   rb6,   MSTORE + 0x1D0,   0x000,    0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF
 	@@   ^ 三条各在 MSTORE + 0x1C0/0x1C8/0x1D0 写一个数据单元（值 = TEST_DATA + 0x028/0x020/0x088 的 64 位分量）
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	set.rb	rb5, 0x1111111111111111

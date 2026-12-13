@@ -2,16 +2,16 @@
 """Validate the M5 (SEE / semihosting) L3 execution vectors under
 ``tests/arch/umon/`` (moved from ``toolchain/tests/unit/llvm/codegen/m5/``).
 
-This is the **independent oracle** required by docs/Process-05 / and the
+This is the **independent oracle** required by sdd/process/Process-05 / and the
 project "Independent oracle" hard rule.  It **never** invokes ``llvm-mc``,
 ``llvm-objcopy`` or QEMU and imports no child-process module (the evidence
 script greps this file for any such import and requires no hit).  Expected
 values are re-derived on the host from
 
-  * .tao/contracts/contract-semihosting.md (the authoritative service
+  * sdd/contracts/contract-semihosting.md (the authoritative service
     table: number -> name -> behaviour) and // (entry tag / return /
     SYS_EXIT), and
-  * .tao/contracts/contract-see.md (cfx permission rules: reserved cfxha
+  * sdd/contracts/contract-see.md (cfx permission rules: reserved cfxha
     => ILLI; target cfxtrap source-mask denied => CFXPERM; inner instruction
     cfx-mask denied => ILLI; unimplemented cfx / non-existent or over-count
     register combination => CFXREG),
@@ -55,7 +55,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 VEC_DIR = ROOT / "tests" / "arch" / "umon"
 EXPECTED_PATH = VEC_DIR / "expected.yaml"
-CONTRACT_SEMIHOSTING = ROOT / ".tao" / "contracts" / "contract-semihosting.md"
+CONTRACT_SEMIHOSTING = ROOT / "sdd" / "contracts" / "contract-semihosting.md"
 
 SCHEMA = "m5-vectors-v1"
 CATEGORIES = {"semihosting", "permission", "trap"}

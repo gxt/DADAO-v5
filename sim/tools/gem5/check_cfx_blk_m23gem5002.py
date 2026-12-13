@@ -4,11 +4,11 @@
 Criterion source (expectations derived from the documents, never from the gem5
 implementation):
 
-  * spec/DADAO-12-SEE-主管系统运行环境.md §4.12 (cfx_blk): cg8 INFO geometry,
+  * sdd/spec/DADAO-12-SEE-主管系统运行环境.md §4.12 (cfx_blk): cg8 INFO geometry,
     cg15 command/DMA/status (BUSY/DONE/ERROR, err_code two one-hot segments),
     cg16 completion interrupt (mask/pending/ack), INFO/READ/WRITE/FLUSH,
     BUSY ignores cg15 writes, and the START-time request-error judgement order.
-  * spec/Kaiwu-测试机运行环境.md §3/§4.4 + DADAO-12 §5.4 Tiny exception:
+  * sdd/spec/Kaiwu-测试机运行环境.md §3/§4.4 + DADAO-12 §5.4 Tiny exception:
     cfx33 register access => CFXREG; trap/escape to an allocated-but-
     unimplemented cfx => ILLI; reserved 34 => ILLI.
 

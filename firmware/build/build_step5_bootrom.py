@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Kaiwu-Vast 64 KiB BootROM image from flat power/hmon/smon segments.
 
-Spec source: ``spec/Kaiwu-测试机运行环境.md``「BootROM 镜像的段拼接与构建期
+Spec source: ``sdd/spec/Kaiwu-测试机运行环境.md``「BootROM 镜像的段拼接与构建期
 段常量」and ``ADR-0043``:
 
   * the image is a plain concatenation of **flat binaries** exported from the
@@ -244,7 +244,7 @@ def layout(power_src, power_lds, hmon_src, hmon_lds, smon_src, smon_lds,
 
         if hmon_off % 8:
             raise BuildError(
-                "hmon offset %#x is not 8-byte aligned (spec/Kaiwu §6.1)"
+                "hmon offset %#x is not 8-byte aligned (sdd/spec/Kaiwu §6.1)"
                 % hmon_off)
         if smon_off % 8:
             raise BuildError("smon offset %#x is not 8-byte aligned" % smon_off)
@@ -279,7 +279,7 @@ def layout(power_src, power_lds, hmon_src, hmon_lds, smon_src, smon_lds,
                                       PROFILE.power_origin)
 
     return {
-        # 段尾按 8 字节补零（spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）；
+        # 段尾按 8 字节补零（sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）；
         # layout 的 size 是补齐后的长度
         "power": {"bin": power_bin, "offset": 0, "size": align8(len(power_bin))},
         "hmon": {"bin": hmon_bin, "offset": hmon_off, "size": hmon_size,

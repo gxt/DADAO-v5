@@ -2,10 +2,10 @@
 """Min ROM probe for ftrnd/fornd roundToIntegral (six modes).
 
 Spec sources (expectations derived from these, never from QEMU):
-  - spec/SimRISC-07: 取整（roundToIntegral） 取整（roundToIntegral）  (one-hot immu6 table)
-  - .tao/contracts/contract-fp.md `roundint`
-  - spec/SimRISC-00: 浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
-  - contracts/opcodes.yaml (encoding; ha 0x03 = ftrnd, 0x0B = fornd)
+  - sdd/spec/SimRISC-07: 取整（roundToIntegral） 取整（roundToIntegral）  (one-hot immu6 table)
+  - sdd/contracts/contract-fp.md `roundint`
+  - sdd/spec/SimRISC-00: 浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
+  - sdd/data/opcodes.yaml (encoding; ha 0x03 = ftrnd, 0x0B = fornd)
 
 Independent oracle: every expected value is computed here from the IEEE-754
 bit pattern with exact rational arithmetic (`fractions.Fraction`), not by
@@ -38,7 +38,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -87,7 +87,7 @@ ILLI_EXIT = 0xF8
 FLAG_NV = 0x01
 FLAG_NX = 0x10
 
-# ── Instruction encoding (op / ha from contracts/opcodes.yaml) ─────────
+# ── Instruction encoding (op / ha from sdd/data/opcodes.yaml) ─────────
 
 ILLI = 0x79001000                 # fence hb=1 -> ILLI
 SWYM = 0x47880000                 # swym (padding)

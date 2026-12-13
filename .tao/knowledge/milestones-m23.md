@@ -18,7 +18,7 @@
 > - 编号 `cfxha = 33`；块设备层（SD 协议在设备侧，QEMU/gem5/FPGA 各自实现）。
 > - 扇区大小**由 INFO 上报、可配置**；INFO 返回扇区大小 + 总扇区数 + flags（只读/可移除/写保护）+ 单次最大传输扇区数。
 > - 命令集首期 = `INFO / READ / WRITE / FLUSH`，单请求、无队列。
-> - **自带 DMA**（改 `spec/DADAO-12 §4.8` 的「不设 per-cfx DMA」）；DMA 地址 56 位 PA、8 字节对齐，长度 = 扇区数 × 扇区大小。
+> - **自带 DMA**（改 `sdd/spec/DADAO-12 §4.8` 的「不设 per-cfx DMA」）；DMA 地址 56 位 PA、8 字节对齐，长度 = 扇区数 × 扇区大小。
 > - 完成通知 = 状态位（BUSY/DONE/ERROR）+ `cg16` 中断（mask/pending/ack，异步进 `cfx_hart`），与 `cfx_pmem` 同构。
 > - 错误 = `ERROR` + `ERR_CODE` **单寄存器双位段**（bit0–7 请求错误 one-hot、bit8–15 介质错误 one-hot）。
 > - `cg8 rc0 = exist`；`version` 用 `cg7` 通用寄存器，不另设。
@@ -50,7 +50,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-sdd-001 | 2026-12-13 11:19 | 16–24 h | 建立 sdd/ 并迁移 spec/契约/tools.spec/Process 文档 |
+| m23-sdd-001 | 2026-12-13 11:19 | 16–24 h | 建立 sdd/ 并迁移规范、契约、规范工具与 Process 文档 |
 
 ## 已验证
 

@@ -26,7 +26,7 @@
 	.include "cache_rtl_tables.inc"
 	.include "signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
-	@@ hmon 帧槽常量（`spec/Kaiwu` 数据页；RTL 用共享 Tiny 固件）
+	@@ hmon 帧槽常量（`sdd/spec/Kaiwu` 数据页；RTL 用共享 Tiny 固件）
 	.include "tests/shared/asm/machine-tiny.inc"
 
 	.ifndef	CCASE

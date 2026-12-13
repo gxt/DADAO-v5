@@ -53,7 +53,7 @@
 	@@ 目的 = 加数（rf9 = 2 × 3 + rf9）
 	TEST_FP4	19, fo, fofma, rf9, rf6, 0x4000000000000000, rf7, 0x4008000000000000, rf9, 0x4010000000000000, 0, 0x4024000000000000, 0x00
 
-	@@ ---- 收窄补点（原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07`）----
+	@@ ---- 收窄补点（原 C 探针覆盖、本载体缺的边界，依据 `sdd/spec/SimRISC-07`）----
 	@@ 轻微溢出（「溢出」末段）：精确和 = fo_max + 2^969（1/4 ulp，ulp = 2^971）> max，
 	@@   但 RNE 的无限指数舍入结果仍为 fo_max ⇒ 不构成溢出 ⇒ 结果 fo_max、只置 NX
 	TEST_FP4	20, fo, fofma, rf5, rf6, 0x7FEFFFFFFFFFFFFF, rf7, 0x3FF0000000000000, rf8, 0x7C80000000000000, 0, 0x7FEFFFFFFFFFFFFF, 0x10

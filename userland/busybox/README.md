@@ -11,7 +11,7 @@ DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052`，M14 出口含
 
 ## 补丁集
 
-- 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范 `docs/Process-01-组件补丁组织与构建编排.md`。
+- 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
 - 当前 **3 个**补丁：
   - `libbb/const_hack.c.patch`：上游 clang 屏障 `asm volatile("# forget …" : "=r"(pp) : "0"(p))` 的模板注释在 DADAO 上被当作语句起点 ⇒ 编译失败。改为**空模板**（约束本身就是屏障），对任何后端都合法。
   - `shell/ash.c.patch`：作业控制仍关闭，但 shell 必须安装自己的 `SIGCHLD` 处理函数——`wait` 内建对后台 job 用 `waitpid(WNOHANG)` + `sigsuspend`，`SIG_DFL` 被内核忽略后永不唤醒（`ISS-m20-512`）。信令帧往返已支持，早期的 `SIG_DFL` 规避已删除。

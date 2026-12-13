@@ -2,7 +2,7 @@
 """check_lit_gen.py — 生成 lit 用例的结构 + 编码校验。
 
 **独立于生成器**：本脚本**不 import** `generate_lit_vectors`；它自行从
-`contracts/opcodes.yaml` 重新装载真源、重新分类（正例/反例）、重新解析
+`sdd/data/opcodes.yaml` 重新装载真源、重新分类（正例/反例）、重新解析
 `@@ @src <id> <enc>` 与 `@@ OBJ:` 行，并对生成物做：
 
   1. **结构断言（成对/条数）**：每个 `gen-<fmt>.s` 的 `@src` 集合必须
@@ -28,7 +28,7 @@ except ImportError:  # pragma: no cover
     sys.exit("ERROR: PyYAML 未安装。运行: pip install pyyaml")
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
+OPCODES = os.path.join(REPO, "sdd", "data", "opcodes.yaml")
 DEFAULT_FULL = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit",
                             "MC", "DADAO-gen")
 DEFAULT_FAST = os.path.join(REPO, "toolchain", "tests", "unit", "llvm", "lit",

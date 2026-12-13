@@ -41,7 +41,7 @@
 	TEST_LD    17, ld.uw,   rd5,   rb6,   TEST_DATA,          0x020,    0x0000000000008000
 	TEST_LD    18, ld.uw,   rd5,   rb6,   TEST_DATA,          0x088,    0x000000000000FFFF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n]

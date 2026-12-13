@@ -2,7 +2,7 @@
 @@
 @@ Purpose: prove the *platform* (TSI load -> release -> result readback), not
 @@ any cfx semantics.  The flat image is loaded at hmon `base + 0x2000`
-@@ (`spec/Kaiwu` Vast 64 KiB mode-SRAM ENTRY) and runs in hypv.
+@@ (`sdd/spec/Kaiwu` Vast 64 KiB mode-SRAM ENTRY) and runs in hypv.
 @@
 @@ It writes:
 @@   * SIGNATURE (hmon + 0x1000): 16 bytes, two known 64-bit words;

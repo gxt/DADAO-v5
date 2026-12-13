@@ -11,7 +11,7 @@
 
 @@ roundToIntegral (`ftrnd`/`fornd`, orri) encoding round-trip: all six one-hot
 @@ modes, both widths (contract-fp.md §roundint).
-@@ Bytes are hand-computed from contracts/opcodes.yaml (NOT read back):
+@@ Bytes are hand-computed from sdd/data/opcodes.yaml (NOT read back):
 @@   word = (op<<24)|(ha<<18)|(hb<<12)|(hc<<6)|immu6, op = 0x44
 @@   ftrnd ha = 0x03 (word base 0x440C0000)
 @@   fornd ha = 0x0B (word base 0x442C0000)

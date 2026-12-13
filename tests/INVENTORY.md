@@ -31,7 +31,7 @@
 > **下文的路径与计数是迁移前快照**；最新布局与入口见 `tests/README.md`。
 > **计数口径**：全部由命令现场统计（不含 `.git`、`.work`、`.cache`）；「文件数」= `find … -type f` 的**磁盘**文件（含被 `.gitignore` 忽略的 `__pycache__/*.pyc`）；「入库」另列 `git ls-files` 计数。
 > **机器可核**：文末「计数锚点」块由运行期证据目录内的 `run.sh` 现场重算逐项比对；测试一改，锚点必须同步，否则证据脚本红。
-> **层级**（本盘点用；正式定义见 `docs/Process-09-测试组织规范.md`）：**I** 指令级 · **S** 系统级 · **E** 端到端 · **U** 工具单测。
+> **层级**（本盘点用；正式定义见 `sdd/process/Process-09-测试组织规范.md`）：**I** 指令级 · **S** 系统级 · **E** 端到端 · **U** 工具单测。
 > **事实/推测分离**：标「推测」的条目未经验证；其余均有本页所附命令或门控日志支撑。
 
 ---
@@ -96,7 +96,7 @@
 | 子项 | 文件数 | 内容 | 门控 |
 |---|---|---|---|
 | `lit/MC/DADAO/` | 81 | 76 个 `.s`（417 条 `@@ RUN:`）、lit.cfg、2 个校验脚本/README | `check-lit`(L2) |
-| `lit/MC/DADAO-gen/` | 13 | 12 个生成 `.s`（35 条 RUN），由 `contracts/opcodes.yaml` 机械生成 | `check-lit-full`(L3) |
+| `lit/MC/DADAO-gen/` | 13 | 12 个生成 `.s`（35 条 RUN），由 `sdd/data/opcodes.yaml` 机械生成 | `check-lit-full`(L3) |
 | `lit/CodeGen/DADAO/` | 66 | 60 `.ll` + 3 `.mir`（65 条 RUN）+ cfg/README | `check-lit`(L2) |
 | `lit/tools/DADAO/` | 2 | 占位（无测试，未接门控） | 无 |
 | `codegen/`（M3） | 17 | 15 `.ll` + `expected.yaml`(15 程序) + README | `test-codegen`(L2) |
@@ -219,7 +219,7 @@
 
 ## 6. 覆盖现状（事实）
 
-- **指令身份覆盖**：`contracts/opcodes.yaml` 共 **264** 身份；向量覆盖 **193**（`m1` 152/156、`m9` 34/34、`m8` 7/7）。未覆盖：`fp` 66、`m1` cfx 4（`cfx2rc`/`cfx2rd`/`escape`/`trap`，`deferred）、`m3` 1（`sub.o_orrr_dbb`，由 CodeGen lit 覆盖）。`excluded` 现 0 条（`cfxld`/`cfxst` 已删除）。
+- **指令身份覆盖**：`sdd/data/opcodes.yaml` 共 **264** 身份；向量覆盖 **193**（`m1` 152/156、`m9` 34/34、`m8` 7/7）。未覆盖：`fp` 66、`m1` cfx 4（`cfx2rc`/`cfx2rd`/`escape`/`trap`，`deferred）、`m3` 1（`sub.o_orrr_dbb`，由 CodeGen lit 覆盖）。`excluded` 现 0 条（`cfxld`/`cfxst` 已删除）。
 - **cfx**：`inventory.md:172-175` 明示 4 个 cfx 身份 deferred；`misc.yaml` 仅 2 例。
 - **fp**：`fp` 身份已有 `.S` 向量（`tests/inst/07-floating-point/`，`check-inst-asm` 执行）；`fma/minmax/roundint` 三探针已退役（缺口 34 点已补进 `.S`），`clmul` C/IR 探针于退役 —— ISA 语义由 `inst/04-arith-logic-octa/clmul.o_rrrr_rd.S`（**19 链例检查点 + 2 故障例**）承担、编译器侧由 `lit/CodeGen/DADAO/clmul.ll`（8 函数 + `FileCheck`）+ `toolchain/tests/unit/llvm/e2e/lit/clmul_builtin.test` 承担；**丢掉**的运行期覆盖 = i128 composite（高低半拼回 128 位再比）、GHASH、CRC-32C 两条真实算法链路。覆盖信息仍分散在 `inventory.md`、`llvm-isa-backend-matrix.tsv`、`.S` 载体三处。
 - **lit pattern 覆盖**：`case-ledger.tsv` 守护 500 条 `@@ OBJ:` pattern。
@@ -235,7 +235,7 @@
 4. **9 个 e2e 源无 runner**：`fp_codegen.c`、`fp_hfa.c`、`i1_load_e2e.c`、`large_const_cmp_e2e.c`、`mulhi_e2e.c`、`selectcc_e2e.c`、`setcc_e2e.c`、`smulhi_e2e.c`、`switch_jt_e2e.c`（仅归档任务书引用）。
 5. **`.pyc` 残留**（已清理）：`tests/**/__pycache__/` 仅运行期垃圾、不入库。
 6. **孤儿生成物 1.2 G 中约 210 M 不可重生成**：`llvm-ts-user-050t/`（209 M，脚本已不存在）、`libc-argv-{static,dynamic}/`（1.2 M）、`smoke/`（48 K，旧默认落点）。
-7. **`rev.yaml` 与生成器漂移**：`generate_rev_vectors.py --check` **FAIL**（62 例 `spec_cite` 仍是旧小节名，生成器现派生 `SimRISC-04: rev.o`）；因 `rev` 不在任何门控，漂移未被发现（实测见 `docs/Process-09…`）。
+7. **`rev.yaml` 与生成器漂移**：`generate_rev_vectors.py --check` **FAIL**（62 例 `spec_cite` 仍是旧小节名，生成器现派生 `SimRISC-04: rev.o`）；因 `rev` 不在任何门控，漂移未被发现（实测见 `sdd/process/Process-09…`）。
 8. **`.dadao/tests` 无清理目标**：`clean-work` 不含它；1.2 G 只增不减。
 9. **`lit-output` 含时间戳**（`.lit_test_times.txt`）⇒ 该目录**不可能**逐字节复现；确定性判据必须排除运行脚手架。
 

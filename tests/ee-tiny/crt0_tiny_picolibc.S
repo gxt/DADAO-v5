@@ -28,7 +28,7 @@
 @@ images use their own linker script and never link this stub.
 @@
 @@ The stub is placed in .text.start at the fixed SRAM entry 0xffff_ff00_2000
-@@ (Tiny, spec/Kaiwu: crt and application are one SRAM image);
+@@ (Tiny, sdd/spec/Kaiwu: crt and application are one SRAM image);
 @@ picolibc __start clears BSS.
 @@ Entry/exit conventions follow tests/ee-user/crt0_user.s and
 @@ contract-semihosting.md (SYS_EXIT reaches the host $?).

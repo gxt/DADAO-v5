@@ -2,25 +2,25 @@
 """check_cfx15.py — `tests/arch/hart/cfx15.S` 的独立判据
 （改到 R3）。
 
-0.8.2（`spec/DADAO-12`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
+0.8.2（`sdd/spec/DADAO-12`）：`cg15` rc0–rc5 是入口记录/捕获缓冲
 （每次进入整体覆盖，无 `frame_valid`）；`cg5 rc0`–`rc3` 是出口意图，异步返回与
 同步共用 `escape cfxHA`；`imms18` 必须为 0（非 0 ⇒ `ILLI`），升权/目标未实现/
 `cfxha` 不符 ⇒ 当前 cfx 的 `CFXESC`。
 
 期望值**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `cfx_hart` 的 cfxha（15）与运行模式编码：`spec/DADAO-12`；
+  * `cfx_hart` 的 cfxha（15）与运行模式编码：`sdd/spec/DADAO-12`；
   * `cg8` 行号 / `timer_ctrl` 位 / 源身份 = 源 cfxha（`TIMER` = 15）：
-    `spec/DADAO-12` 与（一）；
+    `sdd/spec/DADAO-12` 与（一）；
   * `cg15` 入口记录/捕获槽的行号 / 访问属性 / 位宽、位图“软件只读（写忽略）”与
-    “每次进入整体覆盖 / 无 `frame_valid`”：`spec/DADAO-12` 与（二）(三)；
+    “每次进入整体覆盖 / 无 `frame_valid`”：`sdd/spec/DADAO-12` 与（二）(三)；
   * 来源掩码在 `cfx0`–`cfx3 cg15 rc2`、复位全 1、`0=允许/1=屏蔽`（`cg15 rc3`
     保留，访问 ⇒ `CFXREG`）：
-    `spec/DADAO-12` 与（一）；
+    `sdd/spec/DADAO-12` 与（一）；
   * `escape` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝（升权/目标未实现/`cfxha` 不符）：
-    `spec/DADAO-12`（七）；
+    `sdd/spec/DADAO-12`（七）；
   * `CFXREG` / `ILLI` / `CFXESC` 位号：`contract-see`；
-  * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
+  * `cfx2rd`/`cfx2rc`/`escape` 编码：`sdd/data/opcodes.yaml`；
   * `cause_ip` 的期望：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
 签名流 = 每个观测点 8 字节大端；槽序 = 本文件 `expected()`（与探针 `REC`
@@ -41,8 +41,8 @@ import sys
 
 import yaml
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
-CONTRACT = ".tao/contracts/contract-see.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+CONTRACT = "sdd/contracts/contract-see.md"
 ADR = ".tao/adr/adr-0064-interrupt-source-pending-mask-ack.md"
 
 # Probe inputs (not oracle values): the pattern the register face writes, the
@@ -261,7 +261,7 @@ def facts(root):
 
 
 def parse_opcode(root, ident):
-    path = pathlib.Path(root) / "contracts" / "opcodes.yaml"
+    path = pathlib.Path(root) / "sdd" / "data" / "opcodes.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for entry in data:
         if isinstance(entry, dict) and entry.get("id") == ident:

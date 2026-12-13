@@ -5,18 +5,18 @@
 
   * 四寄存器组状态 `rd`/`rb`/`rf`/`ra`、48 位 CPU 地址、大端存储模型；
   * ELF 加载：机器几何/运行布局取 `tools/testcases/lib/machine_profile.py`
-    （不另造第二份机器真源）；BootROM 的 hmon 段按 `spec/Kaiwu §6.2` 装入；
+    （不另造第二份机器真源）；BootROM 的 hmon 段按 `sdd/spec/Kaiwu §6.2` 装入；
   * 取指/译码/执行最小闭环：算术 / 访存 / 控制流 / 寄存器搬移；
   * 最小 trap/monitor：`trap`/`escape` 按 `contract-see` §4/§5（`DADAO-12 §5.2/§5.3`），
     执行 `tests/inst` 的同步异常例（异常经 cfx3 hmon 的「保存-跳转」固件落回用例落点）。
 
 语义来源与口径：
 
-  * 编码（opc/mask/字段位域）只读 `contracts/opcodes.yaml`（机器可读唯一真源）；
+  * 编码（opc/mask/字段位域）只读 `sdd/data/opcodes.yaml`（机器可读唯一真源）；
   * 每条 operation 的语义按 `idl/SimRISC-*.idl` 的 operation 正文逐句实现，函数上方
-    注明 id 与出处（`spec/SimRISC-NN`）；不按 QEMU 源码反推；
-  * 异常原因位索引/进入退出流程取 `spec/DADAO-12 §5.2/§5.3`（`contract-see §4`）；
-  * 大端存取、`rb0 = IP`、`rf0` 只写 `[33:32]/[4:0]`、`ra0` 布局取 `spec/SimRISC-00`
+    注明 id 与出处（`sdd/spec/SimRISC-NN`）；不按 QEMU 源码反推；
+  * 异常原因位索引/进入退出流程取 `sdd/spec/DADAO-12 §5.2/§5.3`（`contract-see §4`）；
+  * 大端存取、`rb0 = IP`、`rf0` 只写 `[33:32]/[4:0]`、`ra0` 布局取 `sdd/spec/SimRISC-00`
     §2.2/§2.3.1/§2.4。
 
 CLI：
@@ -44,12 +44,12 @@ sys.dont_write_bytecode = True       # idl/ 由 check-manifests-guard 做目录�
 from idl_paths import REPO as REPO_ROOT
 import idl_fp as _fp                 # FP 独立参考模型（07 册封装）
 
-OPCODES = REPO_ROOT / "contracts" / "opcodes.yaml"
+OPCODES = REPO_ROOT / "sdd" / "data" / "opcodes.yaml"
 
 MASK48 = (1 << 48) - 1
 MASK64 = (1 << 64) - 1
 
-# spec/DADAO-12 §5.2（二）monitor 异常编号：cause = 1 << n。PTWFAULT = `1<<15` 是页表
+# sdd/spec/DADAO-12 §5.2（二）monitor 异常编号：cause = 1 << n。PTWFAULT = `1<<15` 是页表
 # 故障的同步 cause（细节在 `cfx_ptw cg8 rc4` 的 one-hot，bit15 = PTWACCERR）；Tiny 无
 # PTW（`ptw_enable` 恒 0、cfx4 未实现），本模型不产生该 cause，因而不进本表。
 CAUSE_BIT = {
@@ -57,14 +57,14 @@ CAUSE_BIT = {
     "Illegal": 8, "Undi": 9, "RasOf": 10, "RasUf": 11, "Malign": 12,
     "IAlign": 13,
 }
-# spec/DADAO-12 §2.1：reserved cfxha 区间（trap/escape/cfx2* ⇒ ILLI；普通 ld/st ⇒ CFXMEM）。
+# sdd/spec/DADAO-12 §2.1：reserved cfxha 区间（trap/escape/cfx2* ⇒ ILLI；普通 ld/st ⇒ CFXMEM）。
 # 0.8.1 编号：61 uart / 62 time / 63 power；33–34 归 reserved（M20 编号迁移）。
 RESERVED_CFX = set(range(6, 15)) | set(range(16, 32)) | {33, 34} | \
     set(range(35, 61))
-# Tiny 实现的两个 cfx（spec/Kaiwu §3、contract-see §3）。
+# Tiny 实现的两个 cfx（sdd/spec/Kaiwu §3、contract-see §3）。
 IMPLEMENTED_CFX = {3: "hmon", 63: "power"}
 
-# cfx_hart（spec/DADAO-12 §4.7）：异步捕获缓冲 `cg15` 的唯一持有者、所有异步源的唯一
+# cfx_hart（sdd/spec/DADAO-12 §4.7）：异步捕获缓冲 `cg15` 的唯一持有者、所有异步源的唯一
 # 异步进入目标（ADR-0064 D4/D5；§5.4）。Tiny profile 不实现该 cfx（`IMPLEMENTED_CFX`），
 # 本模型仍按 spec 建模捕获语义（`Machine.async_post`/`async_entry`）；自检白盒注入
 # hart 的寄存器面后断言。
@@ -75,7 +75,7 @@ CFX_PMEM = 32
 # `cfx_uart`（61，cg16 bit32/33）不在 Tiny 的 `IMPLEMENTED_CFX`，不建模（见 README 范围）。
 ASYNC_SRC_TIMER, ASYNC_SRC_PMEM = 1 << CFX_HART, 1 << CFX_PMEM
 
-# cg15（spec/DADAO-12 §4.7；ADR-0064 D5/D6、ADR-0065 D4/D6）：`cfx_hart` 的异步入口记录/捕获缓冲
+# cg15（sdd/spec/DADAO-12 §4.7；ADR-0064 D5/D6、ADR-0065 D4/D6）：`cfx_hart` 的异步入口记录/捕获缓冲
 # ——rc0–rc5 入口记录（HW/RO）、rc14/rc15 配置（RW），rc6–rc13 reserved（⇒ CFXREG）；
 # rc4 为本次源集合、rc5 为原始 pending 汇总（位 = 源 cfxha），无有效位/无 frame_valid。
 # `cfx0`–`cfx3`（monitor）只有 rc2 = 本运行模式异步来源掩码（位 = 源 cfxha，
@@ -84,18 +84,18 @@ CG15_PREV_MODE, CG15_PREV_CFX, CG15_PREV_INTR_MASK, CG15_CAUSE_IP, \
     CG15_SRC_FRAME, CG15_SRC_PENDING = 0, 1, 2, 3, 4, 5
 CG15_ASYNC_INTR_MASK = 2
 CG15_SWITCH, CG15_VECTOR = 14, 15
-# cg16 源侧统一中断面（spec/DADAO-12 §4.7/§4.9；ADR-0064 D1–D3）：rc16 mask /
+# cg16 源侧统一中断面（sdd/spec/DADAO-12 §4.7/§4.9；ADR-0064 D1–D3）：rc16 mask /
 # rc17 pending / rc18 ack（W1C），位 = 该源子事件（当前均只有 bit0）。`cfx_hart`
 # 另有 rc0 timer_ctrl（仅 bit0 ENABLE）与 rc1 timer_cmp。只有 `cfx_hart`/`cfx_pmem`
 # 实现 cg16，其它 cfx（含 hmon/power）访问 ⇒ CFXREG。
 CG16_TIMER_CTRL, CG16_TIMER_CMP = 0, 1
 CG16_MASK, CG16_PENDING, CG16_ACK = 16, 17, 18
 CG16_SUBEVENT0 = 1          # 子事件 bit0：timer 到期 / DMA 传输结束（DONE|ERROR）
-# cg3（spec/DADAO-12 §3.4）：0..3 四类同步来源 mask、12 cg 级授权位图、14 切模式、
+# cg3（sdd/spec/DADAO-12 §3.4）：0..3 四类同步来源 mask、12 cg 级授权位图、14 切模式、
 # 15 向量；rc4 不定义（ADR-0061 D5 删除 `<mode>_cfx_intr_mask`，访问 ⇒ CFXREG）。
 CG3_TRAP, CG3_MEM, CG3_REG, CG3_EXE, CG3_SWITCH, CG3_VECTOR = \
     0, 1, 2, 3, 14, 15
-# cg4（spec/DADAO-12 §3.5；ADR-0065 D1/D2）：**同步异常现场**。rc0–rc3 入口记录
+# cg4（sdd/spec/DADAO-12 §3.5；ADR-0065 D1/D2）：**同步异常现场**。rc0–rc3 入口记录
 # （HW/RO，进入时写入：prev mode / prev cfx / prev intr mask / excp cause ip）、
 # rc4 cause id / rc5 cause info（HW）；rc6 及以上保留（访问 ⇒ CFXREG）。
 CG4_PREV_MODE, CG4_PREV_CFX, CG4_PREV_INTR_MASK, CG4_CAUSE_IP, \
@@ -116,7 +116,7 @@ CG7_SCRATCH_MIN, CG7_SCRATCH_MAX = 2, 16
 SYNC_MASK_POWER = 0xFFFF_FFFF_FFFF_FFF7
 SYNC_MASK_HMON = 0x7FFF_FFFF_FFFF_FFF7
 
-# spec/DADAO-12 §3.6 + ADR-0062 D2/D3（扁平位图）：一条异常只置**一位**，`[63:32]` 全 0。
+# sdd/spec/DADAO-12 §3.6 + ADR-0062 D2/D3（扁平位图）：一条异常只置**一位**，`[63:32]` 全 0。
 # 旧的 `[57] NONPTW` / `[39] NCFXPERM` 已删除（位保留、恒 0）：
 #   * `CFXMEM`（`1 << 1`）= 非 PTW 的核内访存故障，`cause_info` = 被访问的核内地址（D4）；
 #   * `CFXPERM`（`1 << 7`）= cfx 来源掩码拒绝，`cause_info` = 触发指令地址（D4）。
@@ -124,7 +124,7 @@ SYNC_MASK_HMON = 0x7FFF_FFFF_FFFF_FFF7
 MODE_USER, MODE_JAIL, MODE_SUPV, MODE_HYPV = 0, 1, 2, 3
 MODE_MONITOR = {MODE_USER: 0, MODE_JAIL: 1, MODE_SUPV: 2, MODE_HYPV: 3}
 
-# spec/SimRISC-00 §2.3.1：rf0 的只读 Quiet NaN 字段（[63:51] 双精 qNaN 位、
+# sdd/spec/SimRISC-00 §2.3.1：rf0 的只读 Quiet NaN 字段（[63:51] 双精 qNaN 位、
 # [31:22] 单精 qNaN 位）；复位值由规范位域直接给出，舍入模式/异常状态为 0。
 RF0_QNAN_FO = 0b0111111111111 << 51
 RF0_QNAN_FT = 0b0111111111 << 22
@@ -184,7 +184,7 @@ def test_artifacts_bin():
 # 存储：大端、48 位 CPU 地址、按区域解码
 # ---------------------------------------------------------------------------
 class Memory:
-    """物理存储窗口；地址先截 48 位再按区域解码（spec/DADAO-12 §2.1）。"""
+    """物理存储窗口；地址先截 48 位再按区域解码（sdd/spec/DADAO-12 §2.1）。"""
 
     def __init__(self):
         # name -> [base, size, bytearray, writable, executable, read_only_err]
@@ -225,7 +225,7 @@ class Memory:
             raise Fault("CfxMem", info=addr)
         data = self.regions[name][2]
         chunk = bytes(data[off:off + width])
-        return int.from_bytes(chunk, "big")      # 大端（spec/SimRISC-00 §3）
+        return int.from_bytes(chunk, "big")      # 大端（sdd/spec/SimRISC-00 §3）
 
     def _write(self, width, addr, value):
         addr &= MASK48
@@ -252,7 +252,7 @@ class Memory:
         self._write(width // 8, addr, value)
 
     def fetch(self, addr):
-        """取指：指令字定长大端（spec/SimRISC-00 §3），与数据端序注入解耦。"""
+        """取指：指令字定长大端（sdd/spec/SimRISC-00 §3），与数据端序注入解耦。"""
         addr &= MASK48
         name, off = self.region_of(addr, 4)
         if name is None:
@@ -277,7 +277,7 @@ def is_naturally_aligned(width, addr):
 
 
 # ---------------------------------------------------------------------------
-# 译码：contracts/opcodes.yaml（唯一编码真源）
+# 译码：sdd/data/opcodes.yaml（唯一编码真源）
 # ---------------------------------------------------------------------------
 class Insn:
     __slots__ = ("id", "mnemonic", "format", "fields", "word")
@@ -304,7 +304,7 @@ class Decoder:
         try:
             import yaml
         except ImportError:  # pragma: no cover - 环境问题
-            raise ExecError("PyYAML 未安装（contracts/opcodes.yaml 读取需要）")
+            raise ExecError("PyYAML 未安装（sdd/data/opcodes.yaml 读取需要）")
         records = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         self.entries = []
         for rec in records:
@@ -395,7 +395,7 @@ class Cfx:
         self.cg6[4 * block + CG6_ATTR] = attr
 
     def access(self, cg, rc, write, value=0):
-        """cfx_read/cfx_write：存在性/读写权限 ⇒ CFXREG（spec/Kaiwa §3 表）。"""
+        """cfx_read/cfx_write：存在性/读写权限 ⇒ CFXREG（sdd/spec/Kaiwa §3 表）。"""
         # cg3（§3.4）：rc0–3 同步来源 mask、rc12 cg 级授权位图、rc14 切模式、rc15 向量；
         # rc4–rc11 与 rc13 保留（访问 ⇒ CFXREG）。
         if cg == 3 and (0 <= rc <= 3 or rc in (12, CG3_SWITCH, CG3_VECTOR)):
@@ -504,7 +504,7 @@ class Cfx:
 
 
 class Machine:
-    """RegRAS 用**环形缓冲 + 隐藏基准**（ADR-0012 D7.5 / spec/SimRISC-00 §2.4.3）。
+    """RegRAS 用**环形缓冲 + 隐藏基准**（ADR-0012 D7.5 / sdd/spec/SimRISC-00 §2.4.3）。
 
     物理槽 `ra[0]` = `ra0` 头 `{SBZ,RACNT,MRPTR}`（不占窗口、不参与映射）；
     `ra[1..63]` 是环形数据槽。逻辑 RA 下标 `i` 的物理位置由隐藏基准
@@ -524,11 +524,11 @@ class Machine:
         self.dec = Decoder()
         self.banks = {b: [0] * 64 for b in ("rd", "rb", "rf", "ra")}
         self.ras_base = 0                    # 隐藏基准（逻辑↔物理换算用，非架构状态）
-        self.banks["rf"][0] = RF0_RESET      # spec/SimRISC-00 §2.3.1 只读 qNaN 位
+        self.banks["rf"][0] = RF0_RESET      # sdd/spec/SimRISC-00 §2.3.1 只读 qNaN 位
         self.ip = 0
         self.mode = MODE_HYPV
         self.cfx_code = 63
-        # cfx_time_value 的白盒注入点（spec/DADAO-12 §4.10）：Tiny 不实现 cfx_time，
+        # cfx_time_value 的白盒注入点（sdd/spec/DADAO-12 §4.10）：Tiny 不实现 cfx_time，
         # 定时器语义只在自检里用该值判定「到期边沿」（单位同 `timer_cmp`）。
         self.time_value = 0
         self.steps = 0
@@ -543,13 +543,13 @@ class Machine:
         self.cur_word = 0
         self.last_step = None
         self.semihost_service = None
-        # 保留标记：键 = 精确地址 + 访问宽度（spec/SimRISC-12 §1「保留机制」）。
+        # 保留标记：键 = 精确地址 + 访问宽度（sdd/spec/SimRISC-12 §1「保留机制」）。
         # 单 hart：`None` = 未设；异常/中断进入与每次 sc 都清（`ISS-443` 已三平台收敛）。
         self.reservation = None
         self.cfx = {}
         hmon_base = profile["hmon_base"]
         self.cfx[3] = Cfx(3, hmon_base, MODE_HYPV, SYNC_MASK_HMON)
-        # `spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
+        # `sdd/spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
         hmon_size = 0x2000 if profile.get("name") == "tiny" else 0x1_0000
         self.cfx[3].set_space(0, 0b00011, 0x3FF_0000_0000, hmon_size, 0b111)
         # 启动链 power → hmon：hmon 的**同步异常现场**（cg4）留 CFXTRAP、prev_mode=hypv、
@@ -561,7 +561,7 @@ class Machine:
         h[CG4_CAUSE_IP] = 0
         h[CG4_PREV_INTR_MASK] = self.cfx[3].cg15[CG15_ASYNC_INTR_MASK]
         h[CG4_CAUSE_ID] = 1 << CAUSE_BIT["CfxTrap"]
-        h[CG4_CAUSE_INFO] = 0x30001       # power stub 的 boot_magic（spec/Kaiwu §6.2）
+        h[CG4_CAUSE_INFO] = 0x30001       # power stub 的 boot_magic（sdd/spec/Kaiwu §6.2）
         e = self.cfx[3].cg5
         e[CG5_ESC_RUN_MODE] = h[CG4_PREV_MODE]
         e[CG5_ESC_CFX_CODE] = h[CG4_PREV_CFX]
@@ -609,7 +609,7 @@ class Machine:
             return
         if bank == "rf":
             if idx == 0:
-                # spec/SimRISC-00 §2.3.1：rf0 只写 [33:32]（舍入）与 [4:0]（状态）。
+                # sdd/spec/SimRISC-00 §2.3.1：rf0 只写 [33:32]（舍入）与 [4:0]（状态）。
                 old = self.banks["rf"][0]
                 self.banks["rf"][0] = ((old & ~((3 << 32) | 0x1F))
                                        | (value & ((3 << 32) | 0x1F)))
@@ -618,7 +618,7 @@ class Machine:
             return
         if bank == "ra":
             if idx == 0:
-                # spec/SimRISC-00 §2.4：ra0[63:54] SBZ 写无效，只写 [53:0]。
+                # sdd/spec/SimRISC-00 §2.4：ra0[63:54] SBZ 写无效，只写 [53:0]。
                 self.banks["ra"][0] = ((self.banks["ra"][0] & 0xFFC0_0000_0000_0000)
                                        | (value & 0x003F_FFFF_FFFF_FFFF))
             else:
@@ -647,7 +647,7 @@ class Machine:
         return self._ra_phys(63)
 
     def ras_push(self, ret_addr):
-        """spec/SimRISC-00 §2.4.1 C1–C3b（精确：判定/访存全部先于 RA 修改）。
+        """sdd/spec/SimRISC-00 §2.4.1 C1–C3b（精确：判定/访存全部先于 RA 修改）。
 
         环形缓冲：C1/C2 只改栈顶槽；C3a/C3b 只**写一个槽 + 基准 +1**，
         既有条目保持原物理槽（不再整体重排）。
@@ -685,7 +685,7 @@ class Machine:
         self._set_mrptr(newptr)
 
     def ras_pop(self):
-        """spec/SimRISC-00 §2.4.2 D1–D4b（精确）。"""
+        """sdd/spec/SimRISC-00 §2.4.2 D1–D4b（精确）。"""
         n = self.racnt
         if n > 0:
             top_phys = self._ras_top()
@@ -721,7 +721,7 @@ class Machine:
         self._set_racnt(1)
         return target
 
-    # -- 保留标记（spec/SimRISC-12 §1「保留机制」） ------------------------
+    # -- 保留标记（sdd/spec/SimRISC-12 §1「保留机制」） ------------------------
     def reservation_set(self, ea, width):
         """设本 hart 的保留标记：键 = 精确地址 + 访问宽度（不按 cache line 扩大）。"""
         self.reservation = (ea & MASK48, width)
@@ -733,7 +733,7 @@ class Machine:
     def store_conditional(self, ea, width, value):
         """原子「查标记 → 条件写 → 清标记」；返回 0 = 成功 / 1 = 失败。
 
-        spec/SimRISC-12 §1：标记仍在 ⇒ 写内存并返回 0；否则不写内存、返回 1；
+        sdd/spec/SimRISC-12 §1：标记仍在 ⇒ 写内存并返回 0；否则不写内存、返回 1；
         **成败都清**本 hart 全部标记。照 UDB 先例不拆成「先查再写」。
         单 hart 口径（`ISS-440`）：清除侧只列「**另一 hart** 对同址同宽 store」，
         故本 hart 的普通 store 不清标记；异常/中断进入的清理由 `take_exception` 做。
@@ -751,19 +751,19 @@ class Machine:
         self.ip = addr & MASK64
         self.jumped = True
 
-    # -- 异常进入/退出（spec/DADAO-12 §5.2/§5.3） --------------------------
+    # -- 异常进入/退出（sdd/spec/DADAO-12 §5.2/§5.3） --------------------------
     def _cfx_or_fail(self, cfxha):
         if cfxha not in IMPLEMENTED_CFX:
             raise Fault("CfxReg", info=0)
         return self.cfx[cfxha]
 
     def _cfx_perm_denied(self, cfxha, mask_rc):
-        """两轴权限的来源 mask 判定（spec/DADAO-12 §3.4 / §5.2(一)）。
+        """两轴权限的来源 mask 判定（sdd/spec/DADAO-12 §3.4 / §5.2(一)）。
 
         位索引 = **源 cfx**（即当前 `inner_cfx_code`）：0 = 允许、1 = 屏蔽；访问
         自身 cfx（`cfxha == cfx_code`）只绕过 cfx 轴，不查 mask。未实现的 cfx 没有
         寄存器行 ⇒ 本函数判「不拒绝」，存在性由调用方（ILLI/CFXREG）负责。
-        本执行器只建模 cg3（hypv）行：Tiny 的运行模式恒 hypv（`spec/Kaiwu §2`），
+        本执行器只建模 cg3（hypv）行：Tiny 的运行模式恒 hypv（`sdd/spec/Kaiwu §2`），
         cg0–cg2 的行不建模（越界即静默错，故意不做——不是本任务范围）。
         """
         if cfxha == self.cfx_code:
@@ -774,7 +774,7 @@ class Machine:
         return ((cfx.cg3[mask_rc] >> self.cfx_code) & 1) != 0
 
     def _check_cfxexe(self, addr):
-        """直接跳转/取指进入**其它** cfx 的 cfxexe 来源掩码（spec/DADAO-12 §3.4 cg3 rc3）。
+        """直接跳转/取指进入**其它** cfx 的 cfxexe 来源掩码（sdd/spec/DADAO-12 §3.4 cg3 rc3）。
 
         核内地址高 6 位 `addr[47:42]` 选中目标 cfx；目标不是当前 cfx 时按其
         `<mode>_cfxexe` 的**源 cfx 位**判定（1 = 屏蔽）。拒绝 ⇒ `CFXPERM`，
@@ -790,11 +790,11 @@ class Machine:
             raise Fault("CfxPerm", info=addr, cause_ip=addr)
 
     def take_exception(self, cause, cause_ip, info=0, target=None):
-        # spec/SimRISC-12 §1「保留机制」：异常/中断进入清本 hart 全部保留标记
+        # sdd/spec/SimRISC-12 §1「保留机制」：异常/中断进入清本 hart 全部保留标记
         # （`ISS-443` 已由 qemu/gem5/chipyard 三平台收敛；单 hart 无异步中断）。
         self.reservation = None
         if target is None:
-            # spec/DADAO-12 §5.2(一)：CFXESC 的目标 = **当前 cfx**（不属于 monitor 路由）；
+            # sdd/spec/DADAO-12 §5.2(一)：CFXESC 的目标 = **当前 cfx**（不属于 monitor 路由）；
             # 其余同步异常进当前运行模式的 monitor。
             target = self.cfx_code if cause == "CfxEsc" \
                 else MODE_MONITOR.get(self.mode, 3)
@@ -839,7 +839,7 @@ class Machine:
         return cfx
 
     def escape(self, cfxha):
-        """escape 的步骤 0（目标合法性）与步骤 1–3（spec/DADAO-12 §5.1/§5.3）。
+        """escape 的步骤 0（目标合法性）与步骤 1–3（sdd/spec/DADAO-12 §5.1/§5.3）。
 
         `imms18 != 0` / 保留 cfxha 的 ILLI 在 operation 里先判。这里只认当前 cfx 的
         **出口意图** `cg5 rc0`–`rc3`：`cfxha != 当前 cfx` ⇒ 当前 cfx 的 `CFXESC`；
@@ -873,11 +873,11 @@ class Machine:
             cur.cg5[CG5_ESC_INTR_MASK] & MASK64
         self.jumped = True
 
-    # -- 异步进入（spec/DADAO-12 §5.4；ADR-0064 D3–D6/D9） -----------------
+    # -- 异步进入（sdd/spec/DADAO-12 §5.4；ADR-0064 D3–D6/D9） -----------------
     def async_mask(self, mode=None):
         """当前运行模式 monitor 的异步来源掩码（`cfx_<monitor>_async_intr_mask`）。
 
-        spec/DADAO-12 §4.1–§4.4/§5.4（一）/ADR-0064 D6、ADR-0065 D4：取当前运行模式对应
+        sdd/spec/DADAO-12 §4.1–§4.4/§5.4（一）/ADR-0064 D6、ADR-0065 D4：取当前运行模式对应
         monitor（U→umon、J→jmon、S→smon、H→hmon）的 `cg15 rc2`；位 = 源 cfxha，
         0 = 允许、1 = 屏蔽，复位全 1。monitor 未实现 ⇒ 显式失败（不静默放行）。
         """
@@ -899,7 +899,7 @@ class Machine:
     def refresh_async_summary(self):
         """把源 `cg16 rc17` 的 pending 汇总到 `cfx_hart cg15 rc5`（位 = 源 cfxha）。
 
-        spec/DADAO-12 §4.7/§5.4（六）/ADR-0064 D4：某源 pending 任一子事件置位
+        sdd/spec/DADAO-12 §4.7/§5.4（六）/ADR-0064 D4：某源 pending 任一子事件置位
         时置位、该源 pending 全清（ack 后）时落位；异步进入**不改** rc5。
         """
         hart = self._async_hart()
@@ -932,7 +932,7 @@ class Machine:
         self.refresh_async_summary()
 
     def timer_check(self, now=None):
-        """TIMER 到期边沿（spec/DADAO-12 §4.7 `cg16`；ADR-0064 D3）。
+        """TIMER 到期边沿（sdd/spec/DADAO-12 §4.7 `cg16`；ADR-0064 D3）。
 
         `ENABLE=1` 且有一个已 arm 的 deadline 且 `cfx_time_value >= timer_cmp` ⇒ 置
         pending bit0 一次、随后 disarm（每个已 arm 的 deadline 只置位一次）。
@@ -990,7 +990,7 @@ class Machine:
 
         存储层语义仍在 `Cfx.access`（存在性/权限 ⇒ CFXREG）；本方法只补硬件行为：
         写 `cg16 rc1` 重新 arm deadline、写 `cg16 rc0` 的 ENABLE 0→1 立即检到期
-        （spec/DADAO-12 §4.7；ADR-0064 D3），任一写后刷新 `cg15 rc5` 汇总。
+        （sdd/spec/DADAO-12 §4.7；ADR-0064 D3），任一写后刷新 `cg15 rc5` 汇总。
         """
         cfx = self.cfx.get(cfxha)
         if cfx is None:
@@ -1011,7 +1011,7 @@ class Machine:
         self.refresh_async_summary()
 
     def async_entry(self):
-        """指令边界的一次异步进入尝试（spec/DADAO-12 §5.4；ADR-0064 D4–D6/D9）。
+        """指令边界的一次异步进入尝试（sdd/spec/DADAO-12 §5.4；ADR-0064 D4–D6/D9）。
 
         返回 True = 已进入（切到 `cg15 rc14` 运行模式与 `rc15` 向量）。**逐源判定、
         多源合并**：放行源 = `async_ready_sources()`；`src_frame` = 其位并集，
@@ -1185,13 +1185,13 @@ class Machine:
                 self.ip = cur + 4
             if not self.halted:
                 # 指令边界：被中断指令已提交（rb0 已更新）⇒ 尝试一次异步进入
-                # （spec/DADAO-12 §5.4；ADR-0061 D3/D4）。无 hart/无 pending 时为 no-op。
+                # （sdd/spec/DADAO-12 §5.4；ADR-0061 D3/D4）。无 hart/无 pending 时为 no-op。
                 self.async_entry()
         except Fault as exc:
             cause_ip = cur if exc.cause_ip is None else exc.cause_ip
             info = exc.info
             if info == 0:
-                # spec/DADAO-12 §4.1 cause_info 表：ILLI/UNDI/CFXREG/CFXESC = 指令编码；
+                # sdd/spec/DADAO-12 §4.1 cause_info 表：ILLI/UNDI/CFXREG/CFXESC = 指令编码；
                 # CFXPERM(cfxtrap/cfx2rd/cfx2rc 拒绝) = 触发指令地址；cfxexe 拒绝 =
                 # 目标 IP（由 `_check_cfxexe` 显式给 info）；RASUF = 0。
                 if exc.cause in ("Illegal", "Undi", "CfxReg", "CfxEsc"):
@@ -1278,7 +1278,7 @@ class Machine:
                 cfx.cg15[CG15_ASYNC_INTR_MASK] = regs["async_mask"] & MASK64
 
 
-# 每个 operation 的语义按 idl/*.idl 的正文实现；id 与 contracts/opcodes.yaml 同源。
+# 每个 operation 的语义按 idl/*.idl 的正文实现；id 与 sdd/data/opcodes.yaml 同源。
 SEMANTICS = {}
 
 
@@ -1778,7 +1778,7 @@ def _op_ctpop(m, insn):
 
 # --- 08/09/10 窄位宽 ALU（SimRISC-08/09/10） ------------------
 # 语义逐条取自 `idl/SimRISC-08.idl`/`09`/`10` 对应 `# id:` 段；宽度以 `Bits<N>`
-# 声明与 `contracts/opcodes.yaml` 字段位域为准（宽度见语言规范册 §1.1；正文已明示「结果宽 =
+# 声明与 `sdd/data/opcodes.yaml` 字段位域为准（宽度见语言规范册 §1.1；正文已明示「结果宽 =
 # 操作数最大宽、高半丢弃」的按正文执行，不按 UDB/RISC-V 补全）。
 # orri/orrr 两种形式共用一条实现路径，仅「移位量来源」不同。
 _NARROW_MASK = {8: 0xFF, 16: 0xFFFF, 32: 0xFFFF_FFFF}
@@ -2049,7 +2049,7 @@ def _op_cmp_uo_dbb(m, insn):
 
 
 # --- 01-load-store -------------------------------------------------------
-# rrii/rrri 的 ha 字段随目的寄存器组改名（rdha/rbha/rfha/raha，contracts/opcodes.yaml）。
+# rrii/rrri 的 ha 字段随目的寄存器组改名（rdha/rbha/rfha/raha，sdd/data/opcodes.yaml）。
 _BANK_HA = {"rd": "rdha", "rb": "rbha", "rf": "rfha", "ra": "raha"}
 _LD_WIDTH = {mn + suf: bits
              for mn in ("ld", "ldm")
@@ -2486,7 +2486,7 @@ def _op_cfx2r(m, insn):
     if cfxha not in IMPLEMENTED_CFX:
         raise Fault("CfxReg")
     cfx = m.cfx[cfxha]
-    if m._cfx_perm_denied(cfxha, CG3_REG):    # spec/DADAO-12 §3.4 cg3 rc2：位索引 = 源 cfx
+    if m._cfx_perm_denied(cfxha, CG3_REG):    # sdd/spec/DADAO-12 §3.4 cg3 rc2：位索引 = 源 cfx
         raise Fault("CfxPerm")                # cause_info = 触发指令地址（step 补，§4.1）
     if insn.id.startswith("cfx2rd"):
         value = cfx.access(cg, rc, False)
@@ -2508,19 +2508,19 @@ def _op_trap(m, insn):
     if cfxha in RESERVED_CFX:
         raise Fault("Illegal")
     if cfxha not in IMPLEMENTED_CFX:
-        # spec/Kaiwu §3：已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32…）
+        # sdd/spec/Kaiwu §3：已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32…）
         # ⇒ ILLI（与 cfx2rd/cfx2rc 的 CFXREG 不同，见 trap_ciii 用例头）。
         raise Fault("Illegal")
-    if m._cfx_perm_denied(cfxha, CG3_TRAP):   # 位索引 = 源 cfx（spec/DADAO-12 §5.2）
+    if m._cfx_perm_denied(cfxha, CG3_TRAP):   # 位索引 = 源 cfx（sdd/spec/DADAO-12 §5.2）
         raise Fault("CfxPerm")
     m.take_exception("CfxTrap", m.ip, m.cur_word, target=cfxha)
 
 
 @sem("escape_ciii_cfx")
 def _op_escape(m, insn):
-    # spec/SimRISC-11 §3（编码层）：`escape cfxHA` 只提供 cfxha，`imms18` 必须为 0
+    # sdd/spec/SimRISC-11 §3（编码层）：`escape cfxHA` 只提供 cfxha，`imms18` 必须为 0
     # （SBZ）——非 0 ⇒ ILLI；保留 cfxha ⇒ ILLI。两者都先于目标判定与任何状态切换
-    # （spec/DADAO-12 §5.1 步骤 0）。旧 `+0/+4` 偏移与帧选择位作废。
+    # （sdd/spec/DADAO-12 §5.1 步骤 0）。旧 `+0/+4` 偏移与帧选择位作废。
     if insn["imms18"] != 0:
         raise Fault("Illegal")
     cfxha = insn["cfxha"]
@@ -2660,7 +2660,7 @@ def new_machine(profile_name="tiny", bootrom=None, elf=None):
     mem.add_region("ram", profile["ram_base"], profile["ram_size"])
     mem.add_region("bootrom", profile["bootrom_base"],
                    profile["bootrom_size"], writable=False)
-    # `spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
+    # `sdd/spec/Kaiwu §1.1/§1.2`: Tiny's hmon SRAM is 8 KiB, Vast's is 64 KiB.
     mem.add_region("hmon", profile["hmon_base"],
                    0x2000 if profile.get("name") == "tiny" else 0x1_0000)
     if bootrom is not None:
@@ -2670,7 +2670,7 @@ def new_machine(profile_name="tiny", bootrom=None, elf=None):
 
 
 def _install_bootrom(mem, image_path, profile):
-    """按 spec/Kaiwu §6.1/§6.2 把 flat 段 BootROM 镜像装入。
+    """按 sdd/spec/Kaiwu §6.1/§6.2 把 flat 段 BootROM 镜像装入。
 
     镜像不含段表。 直接以 ELF 入口启动（inst/单位测试）时，
     IDL 模型按构建器写的 `<image>.layout.json` 预装 hmon 段，等价于平台的
@@ -2695,7 +2695,7 @@ def _install_bootrom(mem, image_path, profile):
 def load_elf(machine, elf_path):
     elf = Elf(elf_path)
     for seg in elf.segments:
-        # 应用镜像只允许落在 RAM（spec/Kaiwu §6.2 装载检查）；hmon/BootROM 段由固件负责。
+        # 应用镜像只允许落在 RAM（sdd/spec/Kaiwu §6.2 装载检查）；hmon/BootROM 段由固件负责。
         name, _off = machine.mem.region_of(seg["paddr"], max(seg["memsz"], 1))
         if name != "ram":
             raise ExecError("ELF segment at %#x does not land in RAM"
@@ -3208,7 +3208,7 @@ def self_test():
        (m9.get("rd", 8), m9.rd8_defined), (MASK64, True))
 
     # 8. cg3/cg4/cg5/cg6/cg7/cg15/cg16 槽位、权限与复位
-    #    （spec/DADAO-12 §3.4/§3.5/§3.6/§3.7/§3.8/§4.7/§4.9）
+    #    （sdd/spec/DADAO-12 §3.4/§3.5/§3.6/§3.7/§3.8/§4.7/§4.9）
     CAUSE_IP6 = 0xFFFF_FF01_0200
     c45 = Cfx(3, 0x0FFF_0000_0000, MODE_HYPV, MASK64)
     eq("cg4_reset_entry", [c45.cg4[i] for i in range(6)], [0] * 6)
@@ -3288,7 +3288,7 @@ def self_test():
     c6.cg7[CG7_SCRATCH_NUM] = 2
 
 
-    # cg15/cg16 槽位与复位（spec/DADAO-12 §4.7/§4.9；ADR-0064 D1–D6）
+    # cg15/cg16 槽位与复位（sdd/spec/DADAO-12 §4.7/§4.9；ADR-0064 D1–D6）
     ch = Cfx(CFX_HART, 0x0FFF_0000_1000, MODE_SUPV, MASK64)
     eq("cg15_reset_switch", ch.cg15[CG15_SWITCH], MODE_SUPV)
     eq("cg15_reset_vector", ch.cg15[CG15_VECTOR], 0)
@@ -3309,7 +3309,7 @@ def self_test():
        (MODE_JAIL, 0x0FFF_0000_1004))
 
     # cfx_hart 的保留 rc 与既有无定义面：访问（读/写）⇒ CFXREG。
-    # cg8 rc2 为保留寄存器（spec/DADAO-12 §4.7）：读、写都触发 CFXREG（不是读 0）。
+    # cg8 rc2 为保留寄存器（sdd/spec/DADAO-12 §4.7）：读、写都触发 CFXREG（不是读 0）。
     for write, name in ((False, "cg8_rc2_reserved_read"),
                         (True, "cg8_rc2_reserved_write")):
         try:
@@ -3529,7 +3529,7 @@ def self_test():
         smon.cg15[CG15_ASYNC_INTR_MASK], hart2.cg7[CG7_ESCAPE_NUM]),
        (CAUSE_IP6, MODE_SUPV, 3, 0xABCD_EF01_2345_6789, 1))
 
-    # 9. 异步进入（spec/DADAO-12 §5.4；ADR-0064 D4–D6/D9）：源接口在源 cfx 的
+    # 9. 异步进入（sdd/spec/DADAO-12 §5.4；ADR-0064 D4–D6/D9）：源接口在源 cfx 的
     #    cg16（rc16 mask / rc17 pending / rc18 ack），捕获缓冲在 cfx_hart cg15；
     #    运行模式掩码在当前模式 monitor 的 cg15 rc2（复位全 1）；进入不清 pending。
     def _async_pair(mode=MODE_HYPV, switch=MODE_SUPV, time_value=0):

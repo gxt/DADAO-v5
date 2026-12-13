@@ -2,7 +2,7 @@
 
 > **定位**：本册定义「什么状态归 Gewu、什么状态归核」，给出 Gewu 各模块的端口/状态机/MCP 预算、三核参数面、wuming 取指与寄存器端口方案、访存 MCP、简单指令拍数、维护命令术语、DMA 一致性、中断/时间基、搬运清单与评测方法。它是讲义底稿，也是后续 RTL 拆分与 wuming 重整的设计输入。
 >
-> **真源关系**：语义（寄存器、异常、TLB、cache、时间、DMA）以 `spec/` 与 `.tao/contracts/` 为准；本册只回答「状态放在哪、模块怎么接、拍数怎么量」。与 `spec/` 或合约冲突时阻断实现，走变更流程，不在本册改写语义。
+> **真源关系**：语义（寄存器、异常、TLB、cache、时间、DMA）以 `sdd/spec/` 与 `sdd/contracts/` 为准；本册只回答「状态放在哪、模块怎么接、拍数怎么量」。与 `sdd/spec/` 或合约冲突时阻断实现，走变更流程，不在本册改写语义。
 >
 > **状态**：规格稿。模块名、参数名是目标形状；现有 RTL 的类名/状态名只用于对账，不表示已实现。拍数凡标「预算」者为设计上限，不是实测值；实测由评测任务回填。
 >
@@ -12,7 +12,7 @@
 
 ### 1.1 三类状态
 
-- **程序可见（架构）状态**：指令语义直接读写的状态——PC/IP、四组寄存器 `rd`/`rb`/`rf`/`ra`、RAS 指针与项、FCSR、cfx 寄存器行、异常帧与原因字段、TLB/cache 的软件可观测效果、时间读数。ISA 语义见 `spec/SimRISC-00`–`spec/SimRISC-12`；cfx 行语义见 `spec/DADAO-12-SEE-主管系统运行环境.md`「共有寄存器设计规范」「专有寄存器设计规范」与 `spec/DADAO-13-HEE-超管系统运行环境.md`「cg3 - hypv mode 寄存器」。
+- **程序可见（架构）状态**：指令语义直接读写的状态——PC/IP、四组寄存器 `rd`/`rb`/`rf`/`ra`、RAS 指针与项、FCSR、cfx 寄存器行、异常帧与原因字段、TLB/cache 的软件可观测效果、时间读数。ISA 语义见 `sdd/spec/SimRISC-00`–`sdd/spec/SimRISC-12`；cfx 行语义见 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`「共有寄存器设计规范」「专有寄存器设计规范」与 `sdd/spec/DADAO-13-HEE-超管系统运行环境.md`「cg3 - hypv mode 寄存器」。
 - **机器控制状态**：只由硬件维护、软件通过 cfx 维护命令或设备寄存器间接影响的状态——TLB 条目与 A/D 挂起位、cache 行/脏位/LRU、LLC 目录、DMA 引擎与完成状态、时间计数器、每源 pending/mask/ack、外设寄存器面。归属见 `contract-tlb` TLB-01/TLB-02、`contract-cache` CACHE-01/CACHE-05、`contract-see`「cfx_pmem DMA 控制/状态与中断面」「异步源接口（源侧 cg16 + monitor 掩码 cg15 rc2）」。
 - **存储内容**：BootROM、核内 SRAM、PA RAM、PMEM SRAM、块设备介质。它们是机器存储，不是 Gewu 的内部状态；Gewu 只提供地址译码、访问端口与维护命令。
 
@@ -20,24 +20,24 @@
 
 | 状态 | 归属 | 依据 |
 | --- | --- | --- |
-| PC/IP、取指/译码/执行/写回、流水冲刷与 redirect | 核 | `ADR-0053` D4（PC/flush 归核）；`spec/SimRISC-06` |
-| `rd`/`rb`/`rf`/`ra` 四组寄存器、RAS、FCSR | 核 | `spec/SimRISC-00`「指令域说明」「压栈流程（call 指令）」；`spec/SimRISC-02`；`spec/SimRISC-07` |
-| run mode、current/prev cfx、异常帧、`cause_id`/`cause_ip`/`cause_info`、`escape` 出口意图 | `GewuFile` | `spec/DADAO-12`「cg4 - 同步异常现场寄存器」「cg5 - 退出异常现场寄存器」「异常进入与异常退出」；`contract-see`「cfx 与权限」 |
-| 各 cfx 的寄存器行与判权/分发 | `GewuFile` | `ADR-0053` D3；`spec/Kaiwu-测试机运行环境.md`「cfx 与权限」 |
+| PC/IP、取指/译码/执行/写回、流水冲刷与 redirect | 核 | `ADR-0053` D4（PC/flush 归核）；`sdd/spec/SimRISC-06` |
+| `rd`/`rb`/`rf`/`ra` 四组寄存器、RAS、FCSR | 核 | `sdd/spec/SimRISC-00`「指令域说明」「压栈流程（call 指令）」；`sdd/spec/SimRISC-02`；`sdd/spec/SimRISC-07` |
+| run mode、current/prev cfx、异常帧、`cause_id`/`cause_ip`/`cause_info`、`escape` 出口意图 | `GewuFile` | `sdd/spec/DADAO-12`「cg4 - 同步异常现场寄存器」「cg5 - 退出异常现场寄存器」「异常进入与异常退出」；`contract-see`「cfx 与权限」 |
+| 各 cfx 的寄存器行与判权/分发 | `GewuFile` | `ADR-0053` D3；`sdd/spec/Kaiwu-测试机运行环境.md`「cfx 与权限」 |
 | TLB 条目、匹配键、命中检查、填充、A/D、维护命令 | `GewuTlb`/`GewuWalker`/`GewuTlbCmd` | `contract-tlb` TLB-01/TLB-02/TLB-12/TLB-17/TLB-19/TLB-21/TLB-23/TLB-37 |
 | I/D cache 阵列、填充、回写、维护命令 | `GewuCache` | `contract-cache` CACHE-01/CACHE-05/CACHE-09/CACHE-19/CACHE-20/CACHE-24 |
-| 系统级 LLC 的维护/统计端口 | `GewuLlc`（预留） | 无架构 `cfx_llc`：`spec/DADAO-12` 变更记录已删除 `cfx_llc`；LLC 只作系统缓存 |
-| `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
-| `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
+| 系统级 LLC 的维护/统计端口 | `GewuLlc`（预留） | 无架构 `cfx_llc`：`sdd/spec/DADAO-12` 变更记录已删除 `cfx_llc`；LLC 只作系统缓存 |
+| `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `sdd/spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
+| `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `sdd/spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
 | 每源中断 pending/mask/ack、monitor 异步掩码、`cfx_hart` 异步帧 | `GewuFile` | `contract-see`「统一异步中断（测试机约定，hart-first）」「cfx_hart（cfxha 15，单 hart）」 |
-| 时间基状态与接口（tick 源未定）、`cycle` 读数 | `GewuTime` + `GewuFile` | `spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
-| UART32/UART33 寄存器面与中断面 | `GewuFile` + `GewuUart`（预留） | `spec/DADAO-12`「cfx_uart - uart」；`contract-see`「统一异步中断（测试机约定，hart-first）」 |
+| 时间基状态与接口（tick 源未定）、`cycle` 读数 | `GewuTime` + `GewuFile` | `sdd/spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
+| UART32/UART33 寄存器面与中断面 | `GewuFile` + `GewuUart`（预留） | `sdd/spec/DADAO-12`「cfx_uart - uart」；`contract-see`「统一异步中断（测试机约定，hart-first）」 |
 
 ### 1.3 不归 Gewu
 
 - **指令译码**：`trap`/`escape`/`cfx2rd`/`cfx2rc` 等 cfx 指令的译码留在核（`ADR-0053` D7）；Gewu 只接收已译码的 `(cfxha, cg, rc, write)` 与架构事件。
 - **PC 与流水冲刷**：Gewu 只输出 `redirect.valid/target`；PC 更新与冲刷由核执行（`ADR-0053` D4）。
-- **TSI over UART 与 semihosting 宿主通道**：是宿主调试/系统调用链路，不是 `cfx_uart`，不迁入 Gewu（`spec/Kaiwu-测试机运行环境.md`「semihosting」）。
+- **TSI over UART 与 semihosting 宿主通道**：是宿主调试/系统调用链路，不是 `cfx_uart`，不迁入 Gewu（`sdd/spec/Kaiwu-测试机运行环境.md`「semihosting」）。
 - **BootROM/SRAM/PA RAM 的内容**：机器存储，不是 Gewu 状态；Gewu 只提供端口与维护命令。
 - **物理实例化**：TLB/cache/LLC 数组与维护引擎实例化在 tile 内，数据通路直连核；外设经各自总线端口接入；Gewu 只发 `redirect.valid/target`，不驱 PC/冲刷（`ADR-0053` D4）。
 
@@ -97,7 +97,7 @@
 
 ### 2.4 `GewuWalker`
 
-**职责**：两级页表走查（L1 超页/普通页、L2 普通页），按 `spec/DADAO-12`「超页的地址转换」「普通页的地址转换」的四步流程；只做走查与叶子判定，**不做淘汰写回**；每次 walk 单发。
+**职责**：两级页表走查（L1 超页/普通页、L2 普通页），按 `sdd/spec/DADAO-12`「超页的地址转换」「普通页的地址转换」的四步流程；只做走查与叶子判定，**不做淘汰写回**；每次 walk 单发。
 
 **端口**：
 
@@ -169,7 +169,7 @@
 
 ### 2.9 `GewuLlc`
 
-**职责**：系统级 LLC（Rocket inclusive cache，256 KiB）的 Gewu 侧维护/统计端口。**没有架构 cfx**：`spec/DADAO-12` 的变更记录已删除 `cfx_llc`；本模块只预留 sideband 维护（clean/invalidate 范围）与命中/缺失计数，不进入 cfx 寄存器映射。
+**职责**：系统级 LLC（Rocket inclusive cache，256 KiB）的 Gewu 侧维护/统计端口。**没有架构 cfx**：`sdd/spec/DADAO-12` 的变更记录已删除 `cfx_llc`；本模块只预留 sideband 维护（clean/invalidate 范围）与命中/缺失计数，不进入 cfx 寄存器映射。
 **端口**（本期只定义端口，不实现）：
 
 | 端口 | 方向 | 宽度 | 握手/语义 |
@@ -239,7 +239,7 @@
 - **状态机**：本期无（预留）；实现时 `GewuUart` 无命令 FSM（纯寄存器 + 中断），`GewuBlk` 按 `sIdle`、`sInfo`、`sRead`、`sWrite`、`sFlush`、`sDone` 六态。
 - **MCP 预算**：寄存器读写 1 拍；数据面按设备参数，本期不设。
 - **参数**：`GewuUart` 的 `exists[1:0]`/基地址/参考时钟；`GewuBlk` 的 `sectorSize`/`capacity`/`maxTransfer`/`readOnly`。
-- 两者都**没有**核内 SRAM 窗口（`cfx_blk` 的 `cg6` 16 块全 `exists=0`）；数据只经 DMA（`spec/DADAO-12`「cfx_blk - block device」）。
+- 两者都**没有**核内 SRAM 窗口（`cfx_blk` 的 `cg6` 16 块全 `exists=0`）；数据只经 DMA（`sdd/spec/DADAO-12`「cfx_blk - block device」）。
 
 ## 3. 三核参数面
 
@@ -414,7 +414,7 @@
   4. 轮询 `BUSY`/`DONE` 或等 `cg16` pending；`ERROR` 时读 `ERR_CODE`；
   5. 对目标 PA 区间发 D 侧 `invalidate`；
   6. CPU 读回并逐字节比较（含首尾非对齐字节）。
-- 依据：`spec/DADAO-12`「cfx_pmem - physical memory management」的 DMA 一致性条款与「cfx_blk - block device」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」。
+- 依据：`sdd/spec/DADAO-12`「cfx_pmem - physical memory management」的 DMA 一致性条款与「cfx_blk - block device」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」。
 
 ## 10. 中断与时间基
 

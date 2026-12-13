@@ -6,12 +6,12 @@
 背景（用户 2026-10-11 裁定「认 + 并入」；规则见 `AGENTS.md`「文档分层与单一真源」）：
   - `.work/` 被 `.gitignore` 整体忽略、只在本机存在 ⇒ 仅放 `.work/` 的**被引用材料**
     会**悬空**、不可复现。
-  - 归类判据（四分类）：`spec/` = 规范正文；`.tao/knowledge/` = 结论/设计/口径（含长文）；
+  - 归类判据（四分类）：`sdd/spec/` = 规范正文；`.tao/knowledge/` = 结论/设计/口径（含长文）；
     `.work/log/` = 一次性过程（可删）；**凡被引用的材料，一律不得只放 `.work/`**。
 
 (A) 检查（**具体引用一律 FAIL**）：
-  扫描 `AGENTS.md` / `spec/**/*.md` / `.tao/knowledge/**/*.md` / `.tao/tasks/**/*.md`
-  / `.tao/contracts/**/*.md` 中对 `.work/**` 的引用。
+  扫描 `AGENTS.md` / `sdd/spec/**/*.md` / `.tao/knowledge/**/*.md` / `.tao/tasks/**/*.md`
+  / `sdd/contracts/**/*.md` 中对 `.work/**` 的引用。
   **可判定的具体路径一律 FAIL**（用户 2026-11-08 裁定「A」，`ISS-352`）：`.work/**` 整体
   被 gitignore，本机存在与否都不代表 fresh clone 上可复现 —— 若按「存在即放行」，主控机会
   假绿、节点/新机器才红（12 小时内复发 3 次）。被引用的材料须改为运行期措辞，或升格到
@@ -27,7 +27,7 @@
   - 其余具体路径 ⇒ **一律 FAIL**（不可复现），不看本机是否存在。
 
 (B) 检查（**悬空即红**；用户 2026-10-14 裁定「A」= 两条都补、并入 L1）：
-  扫描面 = `.tao/knowledge/**/*.md` **+** `.tao/contracts/**/*.md`（后者并入：
+  扫描面 = `.tao/knowledge/**/*.md` **+** `sdd/contracts/**/*.md`（后者并入：
   契约正文 13 条小节级悬空修完后纳入同一判据防回归；两个面各自空转即 FAIL）；对下列**小节级互指** token
   做目标存在性检查，目标必须是**同仓真实存在**的文档小节：
   - `ADR-<4 位数字>` ⇒ 目标文件 `.tao/adr/adr-<NNNN>-*.md`；
@@ -40,7 +40,7 @@
         `## Consequences（影响）`）；
       - **区间**（`D1–D8`）按**端点集合**判定（两端均须存在）；`§` 后**尾随内容**取**第一个**
         小节设计符为准；
-  - `contract-<名>[.md] §<n>(.<m>)` ⇒ 目标文件 `.tao/contracts/contract-<名>.md` 的该 `§` 小节存在；
+  - `contract-<名>[.md] §<n>(.<m>)` ⇒ 目标文件 `sdd/contracts/contract-<名>.md` 的该 `§` 小节存在；
     无 `§` 者只校验**文件存在**。
 
 (B) 的**显式跳过**（逐类计数 + 明细打印，**不得静默放过**）：
@@ -101,13 +101,13 @@ def _classify(raw: str) -> str:
 # (B) 小节级互指
 # ---------------------------------------------------------------------------
 
-# 扫描面：`.tao/knowledge/**/*.md`+ `.tao/contracts/**/*.md`（
+# 扫描面：`.tao/knowledge/**/*.md`+ `sdd/contracts/**/*.md`（
 # 契约正文的 13 条小节级悬空已修，纳入同一判据以防回归；两处均为必扫面，各自空转即 FAIL）。
-_SECTION_SCAN_DIRS = (".tao/knowledge", ".tao/contracts")
+_SECTION_SCAN_DIRS = (".tao/knowledge", "sdd/contracts")
 
 # 目标：ADR 文件目录 / 契约文件目录。
 _ADR_DIR = ".tao/adr"
-_CONTRACT_DIR = ".tao/contracts"
+_CONTRACT_DIR = "sdd/contracts"
 
 # `ADR-<4 位数字>` token。
 _ADR_TOKEN_RE = re.compile(r"ADR-(\d{4})\b")
@@ -181,7 +181,7 @@ def _find_adr_file(root: Path, num: str) -> Path | None:
 
 
 def _contract_section_ids(root: Path, name: str) -> set[str] | None:
-    """Section ids (`n`, `n.m`, …) of `.tao/contracts/contract-<name>.md`; None if file missing."""
+    """Section ids (`n`, `n.m`, …) of `sdd/contracts/contract-<name>.md`; None if file missing."""
     p = root / _CONTRACT_DIR / f"contract-{name}.md"
     if not p.is_file():
         return None
@@ -357,7 +357,7 @@ def _scan_files(root: Path) -> list[Path]:
     agents = root / "AGENTS.md"
     if agents.is_file():
         files.append(agents)
-    for sub in ("spec", ".tao/knowledge", ".tao/contracts", ".tao/tasks"):
+    for sub in ("sdd/spec", ".tao/knowledge", "sdd/contracts", ".tao/tasks"):
         d = root / sub
         if d.is_dir():
             files.extend(sorted(d.rglob("*.md")))
@@ -367,7 +367,7 @@ def _scan_files(root: Path) -> list[Path]:
 def audit(root: Path) -> int:
     files = _scan_files(root)
     if not files:
-        print("ERROR: no scannable files found (AGENTS.md / spec / .tao/knowledge / .tao/contracts / .tao/tasks)",
+        print("ERROR: no scannable files found (AGENTS.md / spec / .tao/knowledge / sdd/contracts / .tao/tasks)",
               file=sys.stderr)
         return 1
 

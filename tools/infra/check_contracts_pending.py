@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-contracts-pending: 契约「待定」类标记必须带 ADR/ISS 指针（B4，2026-10-17）。
 
-背景：`.tao/contracts/**` 是人读契约正文（归一化叙述）。契约里出现
+背景：`sdd/contracts/**` 是人读契约正文（归一化叙述）。契约里出现
 「待定 / 待裁定 / TODO / TBD」这类**未决标记**时，若不同时给出**决策落点**
 （`ADR-<n>`）或**问题落点**（`ISS-<n>`），该标记就会变成无人认领的悬空状态
 （既不知道谁来定、也不知道何时定）。本门控把它落为机械判据：
@@ -18,15 +18,15 @@
 **不得**为了变绿而放宽判据（如允许「块级」指针或删除标记文字）——命中即为真实
 待补指针项，由 architect 决定补指针 / 另立任务 / 改契约（本工具只读）。
 
-设计要点（`docs/Process-07 `）：
-  - **fail-closed**：`.tao/contracts/` 缺失、或**无任何** ``*.md`` ⇒ 非零；
+设计要点（`sdd/process/Process-07 `）：
+  - **fail-closed**：`sdd/contracts/` 缺失、或**无任何** ``*.md`` ⇒ 非零；
   - **计数现场统计、不写死**；
   - **可达 FAIL**：`--self-test` 内置「反例 ⇒ 期望 FAIL」用例（不写死真实文件内容）。
 
 Usage:
     python3 tools/infra/check_contracts_pending.py [--root DIR] [--self-test]
 
-``--root DIR`` 检查另一棵树（默认仓库根）；契约目录 = ``<root>/.tao/contracts``。
+``--root DIR`` 检查另一棵树（默认仓库根）；契约目录 = ``<root>/sdd/contracts``。
 Exit code: 有未带指针的待定标记 / 扫描面 vacuous ⇒ 非零；``--self-test`` 有断言
 不符 ⇒ 非零。
 """
@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACTS_REL = Path(".tao") / "contracts"
+CONTRACTS_REL = Path("sdd") / "contracts"
 
 # 未决标记：`待…定`（≤12 个非标点字符） / TODO / TBD
 MARKER_RE = re.compile(r"待[^，。；：、\n|》」』]{0,12}?定|\btodo\b|\btbd\b",

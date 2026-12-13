@@ -28,7 +28,7 @@
 	__TEST_BEGIN
 	set.rb rb20, HMON_DATA_BASE	@@ 固件 hmon 的槽（HMON_FRAME_*）
 	set.rb rb22, HMON_BASE		@@ 本探针自己的槽（+0xB0/0xB8/0xC0/0xC8）
-	set.rd	rd11, HMON_BASE			@@ hmon 向量初值（`spec/DADAO-13「cg3 - hypv mode 寄存器」`）
+	set.rd	rd11, HMON_BASE			@@ hmon 向量初值（`sdd/spec/DADAO-13「cg3 - hypv mode 寄存器」`）
 	st.o	rd0, [rb22, 0xC8]		@@ 到达计数**显式清零**（不依赖 SRAM 上电值；rd0 恒 0）
 	st.o	rd0, [rb22, 0xC0]		@@ handler 记录的 cause_id 槽
 	st.o	rd0, [rb22, 0xB8]		@@ catcher 记录的 cause_id 槽

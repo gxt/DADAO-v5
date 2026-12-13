@@ -9,7 +9,7 @@ r"""check_inst_headers.py — `tests/inst/**/*.S` 头注释**最小字段集**�
 
   1. 前三个注释行**恰为**以下三个必填字段，顺序固定、各 1 行：
        `@@ id：<stem>.S — <助记符> <格式>`
-           `<stem>` = 文件名（去 `.S`）。若 stem 是 `contracts/opcodes.yaml` 的 id，
+           `<stem>` = 文件名（去 `.S`）。若 stem 是 `sdd/data/opcodes.yaml` 的 id，
            `<助记符> <格式>` 必须与合约的 `mnemonic`/`format` 一致；非 opcode 载体
            （`tests/inst.yaml` 已登记的非 id 载体）只要求 `<stem>.S — ` 后非空。
        `@@ 语义：<一句话>`
@@ -55,7 +55,7 @@ ID_LINE_RE = re.compile(r"^@@\s+id\s*[：:]\s*([^\s]+\.S)\s*—\s*(.*)$")
 
 
 def load_opcodes(root: Path) -> dict:
-    path = root / "contracts/opcodes.yaml"
+    path = root / "sdd/data/opcodes.yaml"
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh)
     return {item["id"]: item for item in data}

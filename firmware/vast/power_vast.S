@@ -7,7 +7,7 @@
 @@
 @@   * copies the hmon flat segment from BootROM to hmon SRAM using the
 @@     build-time constants HMON_OFF / HMON_SIZE / HMON_TARGET
-@@     (`--defsym`, spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」) — no
+@@     (`--defsym`, sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」) — no
 @@     image table, no ELF parsing;
 @@   * programs hmon's H-mode vector/switch mode and traps into it; parks on
 @@     return (poison + self loop).
@@ -26,7 +26,7 @@
 	.endif
 
 @@ The FPGA board has no simulator loader, so the power stage owns the Tiny
-@@ release handshake (spec/Kaiwu「主 SRAM 布局与放核握手」): wait for the hmon
+@@ release handshake (sdd/spec/Kaiwu「主 SRAM 布局与放核握手」): wait for the hmon
 @@ mode-SRAM `VERSION == 1` and `MAILBOX == 0xDADA_0000_0000_ADAD` before
 @@ copying the hmon flat segment over them.  QEMU/gem5 and the chipyard
 @@ simulation image keep POWER_FPGA_RELEASE = 0 and stay byte-identical.
@@ -34,7 +34,7 @@
 	.equ	POWER_FPGA_RELEASE, 0
 	.endif
 
-@@ Build-time segment constants (spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」).
+@@ Build-time segment constants (sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」).
 @@ The builder injects the computed values; the defaults keep a standalone
 @@ assemble/link buildable.
 	.ifndef	HMON_OFF
@@ -118,7 +118,7 @@ power_copy_hmon:
 	.if POWER_RTL_BODY
 	@@ RTL payload: copy the smon flat segment too (type 2 -> smon SRAM),
 	@@ then set the hmon handler's return slot to just past the handoff trap
-	@@ (spec/Kaiwu).
+	@@ (sdd/spec/Kaiwu).
 	set.rb	rb6, BOOTROM_BASE + SMON_OFF
 	set.rb	rb7, SMON_TARGET
 	set.rd	rd3, SMON_SIZE

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Emit the DADAO cfx alias **runtime table** ``contracts/cfx-aliases.txt``.
+"""Emit the DADAO cfx alias **runtime table** ``sdd/data/cfx-aliases.txt``.
 
-See ``.tao/contracts/contract-cfx-aliases.md`` (generated) for the alias
+See ``sdd/contracts/contract-cfx-aliases.md`` (generated) for the alias
 contract and ``ADR-0017`` D3/D4/D8/D10 for the decisions.
 
 The aliases are *data*, not code: the assembler and the
@@ -9,9 +9,9 @@ MCInstPrinter both read this one text file at run time, so renaming a cfx or
 renumbering its registers is a data update -- no LLVM rebuild.
 
 The content is derived from the *same* spec sources as
-``tools/spec/gen_cfx_aliases.py`` -- the committed projector whose output
-``.tao/contracts/contract-cfx-aliases.md`` is drift-gated by
-``tools/spec/check_cfx_aliases.py``.  This script reuses that projector's
+``sdd/tools/gen_cfx_aliases.py`` -- the committed projector whose output
+``sdd/contracts/contract-cfx-aliases.md`` is drift-gated by
+``sdd/tools/check_cfx_aliases.py``.  This script reuses that projector's
 functions verbatim, so the runtime table cannot drift from the v5 contract.
 
 Table grammar (``format=2``; consumed by
@@ -51,12 +51,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from tools.spec.gen_cfx_aliases import (  # noqa: E402
+from sdd.tools.gen_cfx_aliases import (  # noqa: E402
     SPEC_D12, SPEC_D13, build_register_aliases, build_scalar_aliases,
     parse_cfxcode_table, parse_register_tables, read_file,
 )
 
-DEFAULT_OUT = ROOT / "contracts" / "cfx-aliases.txt"
+DEFAULT_OUT = ROOT / "sdd" / "data" / "cfx-aliases.txt"
 FORMAT_LINE = "# format=2"
 
 RANGE_RE = re.compile(r"^(.*)\[(\d+)\.\.(\d+)\]$")
@@ -165,14 +165,14 @@ def render() -> tuple[str, int, int]:
     L: list[str] = []
     L.append(FORMAT_LINE)
     L.append("# DADAO cfx alias runtime table -- AUTO-GENERATED, DO NOT EDIT.")
-    # 冻结：本行是 `contracts/cfx-aliases.txt` 的**生成物文本**（drift 门控
+    # 冻结：本行是 `sdd/data/cfx-aliases.txt` 的**生成物文本**（drift 门控
     # `--check` 逐字节比对），该文件在本任务范围外，不得随目录迁移改写。
     L.append("# Generator: tools/llvm/gen_cfx_alias_table.py "
              "(drift gate: --check)")
-    L.append("# Projector: tools/spec/gen_cfx_aliases.py <- "
-             "spec/DADAO-12-SEE-主管系统运行环境.md, "
-             "spec/DADAO-13-HEE-超管系统运行环境.md")
-    L.append("# Contract: .tao/contracts/contract-cfx-aliases.md "
+    L.append("# Projector: sdd/tools/gen_cfx_aliases.py <- "
+             "sdd/spec/DADAO-12-SEE-主管系统运行环境.md, "
+             "sdd/spec/DADAO-13-HEE-超管系统运行环境.md")
+    L.append("# Contract: sdd/contracts/contract-cfx-aliases.md "
              "(ADR-0017 D3/D4/D8/D10)")
     L.append("# Grammar: scalar <name> <cfxha> [canonical]")
     L.append("#          reg    <name> <cfxha> <cg> <rc-base> <rc-count> "
@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=str(DEFAULT_OUT),
-                    help="output path (default: contracts/cfx-aliases.txt)")
+                    help="output path (default: sdd/data/cfx-aliases.txt)")
     ap.add_argument("--check", action="store_true",
                     help="verify the committed table is up to date; never write")
     args = ap.parse_args(argv)

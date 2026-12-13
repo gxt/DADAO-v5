@@ -3,7 +3,7 @@
 @@
 @@ 加载契约：宿主只装本应用 ELF（crt + 本文件，SRAM-only，固定入口 ENTRY）；
 @@ 固定 8 KiB BootROM（共享 power stub + cfx_hmon_tiny.S）由 `bootrom-image` 提供
-@@ （`spec/Kaiwu`，M19 几何）。帧槽常量取 `machine-tiny.inc` 的
+@@ （`sdd/spec/Kaiwu`，M19 几何）。帧槽常量取 `machine-tiny.inc` 的
 @@ `HMON_DATA_BASE`/`HMON_FRAME_*`；与其一致的 `tiny_hmon_layout.inc`
 @@ 由 `min_rom_probe_integ007t.py` 逐值对账（不重复定义）。
 @@

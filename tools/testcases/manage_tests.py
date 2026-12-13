@@ -8,7 +8,7 @@
     ``--dry-run`` 只列出将要删除的目录/文件数，不动盘。
 
 ``repro``
-    证明某 scope 的**构建产物逐字节可重生成**（`docs/Process-09 `）：
+    证明某 scope 的**构建产物逐字节可重生成**（`sdd/process/Process-09 `）：
     清 → 跑 producer → 快照 → 清 → 再跑 → 快照 → 逐文件比 md5。
     运行记录（`run.json` / `meta.json` / `*.log` / `.lit_test_times.txt` …）**不参与**
     比较（含时间戳/宿主信息，本就不可逐字节复现）。判据 = **构建产物后缀白名单**
@@ -41,7 +41,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # ---------------------------------------------------------------------------
-# 单一真源：scope → 生成物目录（`docs/Process-09 ` 的映射表）
+# 单一真源：scope → 生成物目录（`sdd/process/Process-09 ` 的映射表）
 # ---------------------------------------------------------------------------
 # 现状：`.dadao/tests/` 沿用历史目录名（`e2e` 归属未定 ⇒ 尚未统一成 `{inst,arch,
 # unit,tset}/`）。本表是「哪些目录属于哪个 scope」的**唯一**出处；新增生成物目录
@@ -229,12 +229,12 @@ def cmd_repro(args: argparse.Namespace) -> int:
     if scope == "longrace":
         sys.stderr.write(
             "ERROR: test-repro 不支持 SCOPE=longrace —— 回归运行报告含时间戳/宿主信息，"
-            "按 docs/Process-08 §1.1 本就不要求逐字节复现。\n")
+            "按 sdd/process/Process-08 §1.1 本就不要求逐字节复现。\n")
         return 2
     if scope == "l3":
         sys.stderr.write(
             "ERROR: test-repro 不支持 SCOPE=l3 —— L3 报告含时间戳/宿主信息，"
-            "按 docs/Process-08 §1.1 本就不要求逐字节复现。\n")
+            "按 sdd/process/Process-08 §1.1 本就不要求逐字节复现。\n")
         return 2
 
     root = Path(args.root)
@@ -261,7 +261,7 @@ def cmd_repro(args: argparse.Namespace) -> int:
         print(f"test-repro: DRY-RUN (2 productions + md5 compare; 先清 {len(dirs)} 个目录)")
         return 0
 
-    # 清单目录名**不以时间戳开头**：`docs/Process-08 ` 的 `^\d{8}T\d{6}Z-` 运行目录
+    # 清单目录名**不以时间戳开头**：`sdd/process/Process-08 ` 的 `^\d{8}T\d{6}Z-` 运行目录
     # 语义（三件套 `run.json`/`meta.json`/`run.log`、`check-run-artifacts` A2）只约束
     # 驱动的**运行记录**；这里是 md5 快照清单，不是运行记录。
     work = REPO_ROOT / ".work" / "tests" / "repro" / f"{scope}-{utc_stamp()}"

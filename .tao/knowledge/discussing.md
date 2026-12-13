@@ -1,6 +1,6 @@
 # 讨论项
 
-> **维护规则（2026-11-13 立；用户 2026-11-19、2026-11-29 重申）**：本文件**只记未裁决项**。裁定一旦落成 `spec/`、ADR、任务书、`AGENTS.md` 或 `docs/DDLN/`，**从本文件删除**（git 历史可回溯）——该迁的迁、无保留价值的直接删；过程快照、已完成任务的方案叙述、过期队列状态一律不留。issue 一律进 `issues-*.yaml`，本文件不复述。
+> **维护规则（2026-11-13 立；用户 2026-11-19、2026-11-29 重申）**：本文件**只记未裁决项**。裁定一旦落成 `sdd/spec/`、ADR、任务书、`AGENTS.md` 或 `docs/DDLN/`，**从本文件删除**（git 历史可回溯）——该迁的迁、无保留价值的直接删；过程快照、已完成任务的方案叙述、过期队列状态一律不留。issue 一律进 `issues-*.yaml`，本文件不复述。
 >
 > **组织**：顶部的 `##` 节（M21 / M22 / 任务号清理）只放**已立册里程碑的未裁项、跨里程碑待裁事项与技术口径**（任务状态见台账）；`# 待立册` 只放**尚未立册的方向**——已批准但没立任务书的，当天必须转任务或删；裁定/约束分别进 AGENTS、任务书、台账，不在此重复。
 >
@@ -20,21 +20,21 @@
   - **范围**：`m21-gem5-001`（两阶段访存 + `ldm/stm` 宏操作）、`m21-gem5-002`（`DadaoMinorCPU` 类 + SE/FS 接入）、`m21-gem5-003`（Minor 功能对拍，golden=wuming RTL trace）、`m21-gem5-004`（Minor 周期表分层与重标）、`m21-chipyard-025`（RTL golden trace producer）、`m21-testcases-001`（随机差分调研，只调研）；`m21-chipyard-024`（wuqing 规格）**注册不派单**。
   - **口径（6 条裁定）**：① wuqing 首期只面向 Tiny，无 cache/MMU；② 频率保 50 MHz、冲 100 MHz；③ 随机差分先调研分析再决定规模/形态/语言；④ gem5 Minor 的 timing 若 SE/FS 可复用则两者都支持；⑤ wuqing 与 Minor 的周期表都要重新标定；⑥ 先派 gem5 Minor。
   - **4 条设计口径（2026-12-08 追加）**：
-    1. **Kaiwu-Tiny 没有 memory，只有 SRAM**：8 KiB BootROM + 256 KiB 主 SRAM + 8 KiB hmon（`spec/Kaiwu` + `contracts/machine.yaml`），无 DDR/cache/PTW/MMU；gem5 Tiny 用 `NoncoherentXBar + SimpleMemory` 模拟 SRAM（`sram_round_trip=4`/`xbar_latency=4`/`beat_bytes=8`/`fetch_beats=8`）。任务书/ADR 的「内存系统」=「Tiny 的 SRAM（`SimpleMemory`）」，`system.mem` 包数=「SRAM 端口包数」。
+    1. **Kaiwu-Tiny 没有 memory，只有 SRAM**：8 KiB BootROM + 256 KiB 主 SRAM + 8 KiB hmon（`sdd/spec/Kaiwu` + `sdd/data/machine.yaml`），无 DDR/cache/PTW/MMU；gem5 Tiny 用 `NoncoherentXBar + SimpleMemory` 模拟 SRAM（`sram_round_trip=4`/`xbar_latency=4`/`beat_bytes=8`/`fetch_beats=8`）。任务书/ADR 的「内存系统」=「Tiny 的 SRAM（`SimpleMemory`）」，`system.mem` 包数=「SRAM 端口包数」。
     2. **Minor 与 wuqing 关系（已拍板）**：一份共享微架构规格 + 两套实现 + 最后比值对时序；功能 golden = wuming RTL；Minor 结构时序参考、不承诺逐拍一致；比值不设逐拍相等阈值（`ADR-0068` D7 / `ADR-0069` D1）。
     3. **rtl-wuqing 参考 Rocket 流水线**（只结构参考，不复制代码）：`m21-chipyard-024`（wuqing 规格）+ `ADR-0069`（Accepted 2026-12-10）承载；F1/F2/IBuf/ID/EX/MEM/WB 五级 + DADAO 差异（四组寄存器、`rd/rb/rf` 2R1W + `ra` 1R1W、`rrrr` 双目的/`ldm`/`stm` 多写回写回队列、IP=当前指令、大端、16 位立即数、RAS 架构状态、Tiny 无 cache/MMU、多周期单元 scoreboard）。
     4. **wuqing 与 gewu 功能边界**：按 `ADR-0053` D1–D7——Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + redirect 请求（非流水级）；wuqing = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + 冒险/冲刷，译码留核内；Gewu 不驱 PC/flush；`cfx2rd/cfx2rc` 归 Gewu 时需扩 request/done 握手但写回仍由 wuqing 寄存器堆完成；PTW/cache 数组是核状态、Gewu 只有寄存器面（`ADR-0069` D3）。
   - **拍板（已确认，2026-12-08）**：**D5① 开关式默认 off**——两阶段由配置开关控制，`TimingSimpleCPU` 默认 off（functionalMem + 周期表值，`m16-gem5-006/012/018` 基线保留）、`Minor` on；开关 on 时 C/D 类访存表值同一开关清零（`001` 实现开关+清零钩子、`004` 负责重标，无 001-b、`m16` 基线不作废）。
   - **验收**：`golden = wuming RTL`（逐指令 trace 逐字段比对）；周期按 RTL 实测（不作 gem5 反推）；比值报告不设阈值。
-  - **停止点**：不 push；不改 `spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）D1/D3/D4/D5①/D7 已确认、D2/D5②/D6 待确认；`ADR-0069` **Accepted**（2026-12-10，D1–D5 全确认）。
+  - **停止点**：不 push；不改 `sdd/spec/`/契约版本号；wuqing 首期不扩 cache/MMU；`ADR-0068`（Proposed）D1/D3/D4/D5①/D7 已确认、D2/D5②/D6 待确认；`ADR-0069` **Accepted**（2026-12-10，D1–D5 全确认）。
 - **wuqing 微架构规格**（`m21-chipyard-024`，**已 Accepted**——`ADR-0069` Accepted 2026-12-10）：参考 Rocket 五级（关 BP、单发射宽度 1、含 FPU、cfx2rd/rc 组合读 + wuqing 写回）+ DADAO 差异 + 与 Minor 参数同源表 + 50/100 MHz 频率预算（切段沿用 M19）。规格细节与 generator 骨架（原 `m20-chipyard-001`，估 5–7 天）待 wuqing 线启动后另立；前置 `m16-chipyard-010`、M19 的 FPGA 资源实测。024 同源表 **S2（发射宽度）** 已 **PASS**（`m21-gem5-015` 合入，4 宽度/limit=1；`ISS-m21-020` 已关闭）。
-- **wuqing RTL 任务链（用户 2026-12-10 裁定：先拆完整链再派单）**：已立 6 件，**线性依赖** `027 → 028 → 029 → 030 → 031 → 032`（同 `dadao-wuqing` generator 单写者，串行）——`m21-chipyard-027`（generator 骨架 + 参数面 + 空流水线 elaborate）→ `028`（前端 F1/F2/IBuf + ID 译码/操作数读/冒险）→ `029`（EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常）→ `030`（FPU + 多周期 scoreboard）→ `031`（功能对拍，wuming RTL golden / Minor 结构时序）→ `032`（周期标定 + 50/100 MHz 时序收敛）。RTL 只结构参考 Rocket/wuming，不复制代码；不改 spec/contracts。
+- **wuqing RTL 任务链（用户 2026-12-10 裁定：先拆完整链再派单）**：已立 6 件，**线性依赖** `027 → 028 → 029 → 030 → 031 → 032`（同 `dadao-wuqing` generator 单写者，串行）——`m21-chipyard-027`（generator 骨架 + 参数面 + 空流水线 elaborate）→ `028`（前端 F1/F2/IBuf + ID 译码/操作数读/冒险）→ `029`（EX/MEM/WB + 访存 + 写回队列 + RAS + 精确异常）→ `030`（FPU + 多周期 scoreboard）→ `031`（功能对拍，wuming RTL golden / Minor 结构时序）→ `032`（周期标定 + 50/100 MHz 时序收敛）。RTL 只结构参考 Rocket/wuming，不复制代码；不改 sdd/spec/contracts。
   - **计划级复核 Needs Revision（2026-12-10）已修订 028–032**：P0 约束统一 `components/chipyard/{patches/**,series,changelog.md}`；027 已补 `WuqingTinyConfig` Verilator harness（028+ 验收引用）；**预估重估** 028 24–40 h / 029 32–56 h（可拆 029a/029b/029c，编号另行）/ 030 16–24 h / 031 16–24 h / 032 16–24 h；scoreboard 028 只做 busy 恒 0 桩、030 替换；031 N=40 例、口径 275 全量=272 opcode+3 链例；本链**不进 L1/L2**，031 证据即回归基线。
 - **周期表重标**：已由本批授权（`m21-gem5-004`，Minor 侧；`m21-gem5-001` 实现开关+清零钩子）；wuqing 侧周期表待 wuqing 规格定稿后另标。现有 **263 id**（206 静态 + 57 动态）按 `TimingSimpleCPU` + Wuming SRAM 标定、不能直接搬到 Minor/wuqing（仍成立）。
 - **gem5 模型定位（用户 2026-12-12 裁定）**：gem5 只用于**功能跑通**（`AtomicSimpleCPU` 足够）；**时序/周期 oracle = chipyard RTL**；访存侧可变性（D-cache/TLB 时序）现阶段不考虑。`DadaoTimingSimpleCPU` 因此无独立职责（功能参考是 atomic、时序参考是 RTL；Minor 只服务 wuqing 流水线），**退役任务放 M24 立**（见 M24 节）。
 - **随机指令流差分（待派，`m21-testcases-001`）**：用户裁定「先调研分析，再决定规模/形态/语言」；只出结论（落 `.tao/knowledge/m21-random-diff-research.md`），不写生成器/执行器代码。
   - **TestRIG**（RISC-V International 官方项目，比 `riscv-dv` 更接近我们要的形态）：QuickCheck 生成随机指令流，经 **DII 接口**喂两个实现，比对 **RVFI** 式逐指令 trace，不一致时**自动收缩**出最小反例。可借两点：① RVFI 式逐指令 trace 作比对载体（能定位到哪条指令、哪个字段）；② 属性测试 + 自动收缩。
-  - 调研须给结论：合法性约束来源（从 `contracts/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
+  - 调研须给结论：合法性约束来源（从 `sdd/data/opcodes.yaml` + `legality_rules.yaml` 派生，**不照抄 RISC-V 约束**）；比对模型组合；谁是 golden；**是否先立 infra 任务定义「DII 等价接口 + 逐指令 trace 格式」**；语言选择（规模上到 >10⁷ 步/例或需并行 fuzz 再换 Rust，否则不引入）。
 - **Minor 对拍 follow-up（`m21-gem5-003` 发现）**：003 对拍发现 4 例 KNOWN-DIFF（3 根因）——`ldm/stm` CFXMEM 语义、`ret [ra0,0]`/RAS/MemRAS 语义、`escape` CFXESC 语义；已立 `m21-gem5-005`（ldm/stm）、`m21-gem5-006`（ret/RAS）、`m21-gem5-007`（escape），等 `m21-gem5-003` 合入后按优先级派（三件同 `sim/gem5` 单写者，串行/stacked）。**`m21-gem5-005` 语义判定已确认（2026-12-09）：gem5 正确、wuming RTL 错**——003 的 `ldm/stm` 两例在 RTL 修复前暂记「有意偏离」（gem5 不改），RTL 修复另立 `m21-chipyard-026`（ldm/stm 多元素 CFXMEM info/预检对齐），待 `m21-gem5-005` 验收后派。`m21-chipyard-026` 已 Accepted（F1：`ldm` 部分写回**值**因故障基址 `0xffffff03fff8` 落 MemRAS 区且镜像未初始化、非架构定义量，值比较另立 **`m21-testcases-002`**（MemRAS 故障基址初始化，四侧读同一值），待 026 验收后派）。
 - **Minor FS 完整度测试结果（`m21-gem5-009`，Accepted）**：275 镜像全量 78 pass（有效签名 77 + 1 个 0 检查点 `undi_reserved`）/ 197 fail——196 个 `fail_sig0`（semihosting store 可见性）+ 1 个 `atomic_rmw` rc=4。立两条 open issue + 任务（优先级 **P1 > P2**）：**`ISS-m21-001`** P1「Minor FS semihosting store 可见性（`SYS_EXIT` code 掩 0 风险）」→ **`m21-gem5-010`**；**`ISS-m21-002`** P2「`atomic_rmw` 点号 4 失败」→ **`m21-gem5-011`**（先验是否与 010 同源）。
 - **Minor SE 完整度测试结果（`m21-gem5-008`，Accepted）**：SE 侧发现 7 条 issue——`ISS-m21-003` P1 `statvfs` 失败 → `m21-gem5-012`；`ISS-m21-004` P1 未对齐访问 `faults.hh:81` panic → `m21-gem5-013`；`ISS-m21-005` P2 `ppoll`/`linkat` 缺口（挂 SE syscall 汇总）；`ISS-m21-006` P2 `vfork` 256 MiB OOM；`ISS-m21-007` P3 `api/main` 编译失败（工具链/libc）；`ISS-m21-008` P2 libc driver `FAULT_NAMES`/`rc>128` 死分支 → `m21-testcases-003`；`ISS-m21-009` P3 `string_memcpy` 性能（并入 Minor 吞吐评估）。优先级 **P1 > P2 > P3**。
@@ -54,12 +54,12 @@
 
 **待议（立任务前定）**：
 
-- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tests/arch` / 板级）怎么记、落哪个文件；已知漂移：`tests/arch/time` 仍写 cfxha 34 而 spec/RTL 是 62。
+- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tests/arch` / 板级）怎么记、落哪个文件；已知漂移：`tests/arch/time` 仍写 cfxha 34 而 sdd/spec/RTL 是 62。
 - **每 cfx「完善」判据**：寄存器面/异常/中断/权限/复位，spec-first；`cfx_uart` 的寄存器表（见下）与 `cfx_time` 编号先修。
 - **RTL 验证载体**：`tests/arch` 的 RTL driver 目前只覆盖 cfx4/5/15/32/34/63（cfx61 缺），需补齐清单与 fail-closed 例外。
 - **FPGA 验证载体**：Vast FPGA 配置带 TSI（M19 `WithUARTTSIClient` 先例）、板级 cfx runner（复用 M19）、U/S/H 载体落点（umon VA / smon / hmon）。
 - **DDR/MIG**：N36 A/B（见下）；DDR 阶段验收点 = `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR。
-- **BootROM 去 image index table（用户 2026-12-09）**：Tiny/Vast 都删除表；hmon/smon 不用固定偏移/大小，`objcopy` 生成 flat binary、8 字节对齐拼接，实际偏移/大小构建期写入代码（defsym/常量头）；`m22-spec-001`（spec/ADR）→ `m22-testcases-001`（生成链/固件/回归）串行。
+- **BootROM 去 image index table（用户 2026-12-09）**：Tiny/Vast 都删除表；hmon/smon 不用固定偏移/大小，`objcopy` 生成 flat binary、8 字节对齐拼接，实际偏移/大小构建期写入代码（defsym/常量头）；`m22-spec-001`（sdd/spec/ADR）→ `m22-testcases-001`（生成链/固件/回归）串行。
 - **Linux 启动深度**：到用户态（`dadao#` + 执行命令）还是含 rootfs；rootfs 是否归 M23（userland 已立册）。
 
 **Gewu 边界与重构链（用户 2026-12-12 裁定）**：Gewu 拥有**机器控制状态与 cfx 实现**——cfx 寄存器、模式/异常控制、TLB/cache/LLC 内容与维护（clean/invalid/flush）、cfx 总线外设（pmem/time/uart/blk/llc）；核只保留**程序可见状态与执行时序**（PC、四组寄存器、FP/RAS、访存与执行）。数组物理上实例化在 tile 内、数据通路直连核，外设经各自总线端口；Gewu 不驱 PC/冲刷。重构链（`m22-chipyard-004` 合入后串行）：`m22-chipyard-005`（写口 CE 扇出 probe，结果交 006/010）→ `m22-chipyard-013`（chipyard 配置拆分：Wuming 配置类独立成 `WumingConfigs.scala`）→ `m22-chipyard-006`（Gewu + wuming 重整规格）→ `007`（GewuPtw）→ `008`（GewuCache）→ `009`（Gewu 外设）→ `010`（wuming 重整 A：删 8-beat、`rd` 3R2W、访存 MemUnit MCP）→ `011`（重整 B：去 M21 切段、简单指令执行 1 拍、乘除/FP 走 MCP）→ `012`（指令级延迟 + 实测 Fmax + 定频建议）。**定频在 `012` 之后按实测决定**（20/40/50 只作候选），`m22-fpga-003`（40 MHz 基线）已作废。**已裁（2026-12-12）**：取指 **0 项（无缓冲、每指令直接取指，Tiny 2 / Vast 3 拍/条）**；`cs.n/z/p` 先读条件再读被选源（2 拍），`cs.eq/ne` 先同拍读两个条件再读源（2 拍；源与条件重合时 1 拍）；`rd`/`rf` 均 **2R1W**（`rrrr` 仅两个目的都非 `rd0` 时多一拍；`ftfma` 三源读 +1 拍）；`MemUnit` **stall 到 `resp`**；`GewuUart`/`GewuBlk`/`GewuLlc` 本期**只定义端口**（TSI 可加载 kernel+initramfs，约 6–25 分钟，用户接受）；`ADR-0069` D3 **就地修订**（已改）。**PTE 缓存（2026-12-12 定）**：Tiny 无 PTW/无缓存；Vast 的 `GewuPtw` 有独立 PTE 缓存（2 组 × 8 路、PLRU、只叶子 PTE）；**本项目没有 Rocket L2TLB**（无 non-leaf `pte_cache`/多级结构）。**待裁**：`cfx_time` 时间源（核 cycle vs 专用计数器；现实现为核 cycle）。
@@ -120,7 +120,7 @@
 - **gem5 `TimingSimpleCPU` 退役（本条目只登记，任务在 M24 立，未立册前不派单）**
   - **依据（用户 2026-12-12 裁定）**：gem5 只做功能对拍，QEMU ↔ gem5 atomic 互校、RTL ↔ gem5 atomic 对签名；周期只由 chipyard RTL 对周期模型；`DadaoTimingSimpleCPU` 在功能轴与时序轴均无独立职责（数据面 functional、EXEC 周期查表回放，表源为 RTL 实测）。见「M21」节「gem5 模型定位」条。
   - **范围**：删 `sim/gem5` 的 `DadaoTimingSimpleCPU`（`configs/dadao/se.py`）、`se.py`/`fs.py` 的 `--cpu-type timing` 分支、`src/arch/dadao/inst.cc` 的 `functionalMem` 路径；`twoPhaseActive`（Minor 用）保留。测试/工具切 atomic：共 22 处引用、12 个文件（`Makefile`、`tests/arch/common/platform.py`、`tests/fuzz/legs/gem5.py`、`tests/ee-tiny/run_inst_tiny.py`、`tests/shared/signature.py`、`tools/testcases/{l2_run,l3_run,longrace_sched,longrace_matrix,measure_case_walls,s1_measure}.py`、`tools/testcases/parity/qemu_gem5_shim.py`）。L2/L3 的 timing 采样轴（`l3_run` 的 `gem5-fs-timing` 单元、`l2_run` 的 atomic/timing 各半轮换）收敛为 atomic-only；`longrace` 的 `09-user-gem5-timing-libc` 组改 atomic 或删。
-  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004` 的 4096 重试窗口口径）与 gem5 侧 cache 填充覆盖，改由 RTL 用例承接，任务书须写明对应用例；`contracts/wuming-cycles.yaml` + `check-wuming-cycles` 保留（RTL 口径），gem5 不再消费。
+  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004` 的 4096 重试窗口口径）与 gem5 侧 cache 填充覆盖，改由 RTL 用例承接，任务书须写明对应用例；`sdd/data/wuming-cycles.yaml` + `check-wuming-cycles` 保留（RTL 口径），gem5 不再消费。
   - **约束**：`sim/gem5` 与 M24 瘦身批的 gem5 注释/任务号清理同模块 ⇒ 单写者串行；代码/文档正文禁任务号（`check_task_number_refs.py` 口径）；受管目录同批改 `.manifests.toml`；运行期日志按 `<任务号>-<用途>.log` 命名。
   - **预估**：8–16 h（中改）；验收须给「切 atomic 前后同批用例功能签名一致」与至少一路可达 FAIL（如 timing 专用参数残留 ⇒ 用例/门控红），并说明哪些原 timing 用例改由 RTL 覆盖。
 
@@ -135,7 +135,7 @@
 
 - **参考对象**：`riscv-arch-test`（ACT）——每条指令一组自检用例，结果写进固定**签名区**，与参考签名比对；用例用统一宏表达，天然适配「换一个核就重跑」。
 - **为什么单列**：IDL reference model + `tests/inst` 能测语义，但**缺一个「规范符合性」的对外可交付物**；ACT 的形态是现成模板。
-- **不能照搬**：ACT 的用例是 RISC-V 指令与 RISC-V 陷阱/CSR 模型，与 DADAO（四组寄存器、16 位立即数分片、`rd0/rb0`、cg/cfx 模型）全不同 ⇒ **只借方法论与框架形态**，用例须从 `contracts/opcodes.yaml` + `spec/SimRISC-*` 重新派生。
+- **不能照搬**：ACT 的用例是 RISC-V 指令与 RISC-V 陷阱/CSR 模型，与 DADAO（四组寄存器、16 位立即数分片、`rd0/rb0`、cg/cfx 模型）全不同 ⇒ **只借方法论与框架形态**，用例须从 `sdd/data/opcodes.yaml` + `sdd/spec/SimRISC-*` 重新派生。
 - **待定**：① 覆盖口径（全 263 id 还是按册分层）；② 签名格式与存放位置；③ 比对组合（IDL/QEMU/RTL 谁做 golden）；④ 与 `tests/inst/**` 的分工（避免两套向量重复维护）。
 
 ### 乱序处理器核（gem5-o3 / chipyard wuxing）
@@ -157,7 +157,7 @@
 ### SBI 的设计与开发（里程碑号待用户定）
 
 - **裁定（用户 2026-11-24）**：新增里程碑「SBI（主管系统二进制接口）的设计与开发」，**参考 OpenSBI**；**号位由用户安排**。
-- **现状**：`spec/DADAO-22-SBI`（0.8.0-rc）已给出调用约定与 umon/jmon、smon、`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_llc`、`cfx_pmem`、`cfx_time`、`cfx_uart` 各节，但**只有规范 + 最小探针**；仓库无独立固件层实现，OpenSBI 仅出现在 chipyard 子模块锁与只读参考 `.cache/refs/vivado-risc-v`，**未作为 `components/` 组件接入**。
+- **现状**：`sdd/spec/DADAO-22-SBI`（0.8.0-rc）已给出调用约定与 umon/jmon、smon、`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_llc`、`cfx_pmem`、`cfx_time`、`cfx_uart` 各节，但**只有规范 + 最小探针**；仓库无独立固件层实现，OpenSBI 仅出现在 chipyard 子模块锁与只读参考 `.cache/refs/vivado-risc-v`，**未作为 `components/` 组件接入**。
 - **首期范围（用户 2026-11-24 二次裁定）**：**先做扩展层，不做独立固件**——按 `DADAO-22-SBI` 把各核芯功能扩展的调用语义逐条做实，挂在现有 monitor/探针路径上验证；不做 M-mode 固件、不改引导链、不 fork OpenSBI（只作设计参考）。
 - **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_hart`/`cfx_ptw`/`cfx_cache`/`cfx_llc`）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。
 - **立册前仍要定**（缩小后仍悬置）：① 参考方式（fork OpenSBI / 只借分层 / 混合）；② 与 RISC-V SBI 扩展清单的关系；③ 目标平台与形态（QEMU / gem5 FS / chipyard RTL / Genesys2；tiny 与 vast 是否同源）；④ 与现有 hmon/smon 的关系（替换/并存/分阶段）；⑤ 交付与验收判据；⑥ 是否新增 `components/opensbi`（锁 + 补丁集 + `.cache` 镜像 + 节点 synced）与许可记录。

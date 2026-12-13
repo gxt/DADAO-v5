@@ -4,8 +4,8 @@
 
 ## 0. 计数口径（现场统计）
 
-- `contracts/opcodes.yaml` 的 `scope: fp`：**66** 条（机器可读口径，本报告的覆盖全集）
-- `spec/SimRISC-07` 附录 A：**52** 行（人读排版口径；与 scope:fp 的差集 = 8 条 rf 访存 + 3 条 `cs.*` + `set.w rf` + `rd2rf`/`rf2rd`）
+- `sdd/data/opcodes.yaml` 的 `scope: fp`：**66** 条（机器可读口径，本报告的覆盖全集）
+- `sdd/spec/SimRISC-07` 附录 A：**52** 行（人读排版口径；与 scope:fp 的差集 = 8 条 rf 访存 + 3 条 `cs.*` + `set.w rf` + `rd2rf`/`rf2rd`）
 - 历史别名「47 条」：**47** —— 在任何机器可读源里都复现不出（`issues.yaml` 已登记；47 退役，不再作判据）
 
 ## 1. 覆盖（每条 id：载体 / 链例点 / 故障例 / 索引）
@@ -132,8 +132,8 @@
 
 ## 5. 输入与可重算
 
-- `contracts/opcodes.yaml` sha256 `53e296460272d8e5`
-- `spec/SimRISC-07-浮点运算.md` sha256 `95d90ac2198ef966`
+- `sdd/data/opcodes.yaml` sha256 `53e296460272d8e5`
+- `sdd/spec/SimRISC-07-浮点运算.md` sha256 `95d90ac2198ef966`
 - `tests/inst.yaml` sha256 `18e69dd6817b5085`
 - run `fp-book`：170 条记录 sha256 `1c3e89e432a377b3`
 - run `fp-extras`：62 条记录 sha256 `34e546443044342c`

@@ -2,8 +2,8 @@
 """ evidence probe: DADAO M1 ELF loader (path A) + raw-bin compat.
 
 Contract sources (spec-first; encodings NOT taken from QEMU):
-  - contracts/opcodes.yaml            (instruction op/ha/masks)
-  - .tao/contracts/contract-elf.md
+  - sdd/data/opcodes.yaml            (instruction op/ha/masks)
+  - sdd/contracts/contract-elf.md
   - .tao/adr/adr-0004-test-machine.md (D1 memory map, D2.2/D2.3 load paths)
 
 What it checks (each printed as "[PASS]/[FAIL] name: expected -> actual"):
@@ -47,7 +47,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -100,7 +100,7 @@ EHDR_SIZE = 64
 PHDR_SIZE = 56
 
 # ---------------------------------------------------------------------------
-# Instruction encoding (contracts/opcodes.yaml)
+# Instruction encoding (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm):

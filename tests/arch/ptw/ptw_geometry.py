@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ptw_geometry — 从 `spec/DADAO-12` 现场派生页表几何与缺失类位名。
+"""ptw_geometry — 从 `sdd/spec/DADAO-12` 现场派生页表几何与缺失类位名。
 
 **为什么单独一份**：`arch-ptw-016`–`021` 需要**超页**（512 MiB / 64 MiB 小页）与
 **普通页小页**（64 KiB / 8 KiB 小页）的几何：选哪一位 SPF/GPF、选哪个 VA 片段、
@@ -28,7 +28,7 @@ import pathlib
 import re
 import sys
 
-SPEC = pathlib.Path("spec") / "DADAO-12-SEE-主管系统运行环境.md"
+SPEC = pathlib.Path("sdd") / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 
 # PTE 表行：`| bits[15:8]  | 超页小页存在位 | SPF   | ... |` / `| bit7 | READ | R | ... |`
 _RE_ROW = re.compile(r"^\|\s*(?:bits\[(\d+):(\d+)\]|bit(\d+))\s*\|([^|]*)\|"

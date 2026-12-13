@@ -36,7 +36,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))

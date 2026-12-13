@@ -15,7 +15,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WORK = "/tmp/opencode/test-anti-forgery-selftest"
 ISA_DIR = os.path.join(WORK, "tests", "inst", "base")
-CONTRACTS_DIR = os.path.join(WORK, "contracts")
+CONTRACTS_DIR = os.path.join(WORK, "sdd", "data")
 VECTORS_DIR = os.path.join(WORK, "tests", "inst")
 VALIDATOR_SRC = os.path.join(REPO, "tools", "testcases", "validate_vectors.py")
 
@@ -54,7 +54,7 @@ def setup_workdir():
     os.makedirs(ISA_DIR, exist_ok=True)
     os.makedirs(CONTRACTS_DIR, exist_ok=True)
     os.makedirs(VECTORS_DIR, exist_ok=True)
-    shutil.copy2(os.path.join(REPO, "contracts", "opcodes.yaml"),
+    shutil.copy2(os.path.join(REPO, "sdd", "data", "opcodes.yaml"),
                  os.path.join(CONTRACTS_DIR, "opcodes.yaml"))
     shutil.copy2(os.path.join(REPO, "tests", "inst", "inventory.md"),
                  os.path.join(VECTORS_DIR, "inventory.md"))

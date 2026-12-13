@@ -41,7 +41,7 @@ Usage:
 **历史状态**：本脚本的 YAML 向量派生与
 执行模式（原 L3 `make check-inst` / L2 `make check-inst-smoke`）**已退役** —— 载体
 `tests/inst/**/*.yaml` 全部删除，`check-inst`/`check-inst-smoke` 两个 Makefile 目标同步
-删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `spec/` + M13 三平台差分
+删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `sdd/spec/` + M13 三平台差分
 矩阵承担；inst 执行覆盖 = L2 `check-inst-asm` 的 `.S` 载体）。
 **现行用途只有一个**：`--form-check`（QEMU 形态断言，ISS-225；L1 `check-qemu-forms`）。
 不带 `--form-check` 调用会**显式失败**（不静默成功、不重建已退役语料）。

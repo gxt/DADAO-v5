@@ -40,7 +40,7 @@ commit = "fc71374dfccd46448c62947269a35f1420d7ee28"
 shallow = true
 shallow_ref = "1_38_0"
 # v5 patch set: both patches come from one root cause -- `#` is
-# not a comment character for DADAO assembly (spec/Toolchain-01 §2.2).
+# not a comment character for DADAO assembly (sdd/spec/Toolchain-01 §2.2).
 #   libbb/const_hack.c  : upstream's clang asm barrier carries a `#` template
 #                         comment; empty template = the same barrier, every target.
 #   libbb/Kbuild.src    : the hand-written x86 hash assembly (bodies `#if`-guarded

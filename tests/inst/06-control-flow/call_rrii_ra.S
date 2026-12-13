@@ -1,5 +1,5 @@
 @@ id：call_rrii_ra.S — call rrii
-@@ 语义：目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0，取低 48 位）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入 RAS（两种形式一致）；rbHA **仅读** 特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是相对跳转
+@@ 语义：目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0，取低 48 位）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入 RAS（两种形式一致）；rbHA **仅读** 特例（`sdd/spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是相对跳转
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ call 与 RAS 只读可观测（`ra2rd` 读 ra63/ra0、`aip.si` 取落点 IP）；RA 状态用 `rd2ra` 建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR）；期望值内联
 

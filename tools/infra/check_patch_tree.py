@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a component's tree-shaped patch set against docs/Process-01-组件补丁组织与构建编排.md.
+"""Check a component's tree-shaped patch set against sdd/process/Process-01-组件补丁组织与构建编排.md.
 
 Assertions (all fail-closed), applied to **every** patch set: the component's
 own top-level set *and* each [[component.submodule_patch]] set :
@@ -50,7 +50,7 @@ not correspond to the patch set.
 * *不得**把 stderr/stdout 合并后的总行数当问题数 —— 的
 `patch_tree_judge` 曾把「源树缺失、skipping」计为问题而假红。
 
-Empty patch set (legal first state, docs/Process-01)
+Empty patch set (legal first state, sdd/process/Process-01)
 -------------------------------------------------------
 A component may declare ``patch_dir``/``patch_series`` before its first patch
 lands (user ruling 2026-11-13).  That first state is accepted only in the exact
@@ -326,7 +326,7 @@ def source_state(source: Path, base: str) -> tuple[bool, int, str]:
 def expected_commit_count(entries: list[str]) -> int:
     """E1 expected ``base..HEAD`` commit count for one patch set.
 
-    Single criterion for assertions ⑦⑧⑨ and ``--source-state`` (docs/Process-01
+    Single criterion for assertions ⑦⑧⑨ and ``--source-state`` (sdd/process/Process-01
     ): a non-empty patch set always converges to base+1; the legal empty
     first state applies nothing, so its pinned base *is* the converged state
     (``base+0``).  Do not grow a second rule next to this one.
@@ -594,7 +594,7 @@ def check_patch_set(
 
     entries = series_entries(series_path)
     empty_set = not entries
-    # An empty patch set is a *legal first state* (docs/Process-01 , user
+    # An empty patch set is a *legal first state* (sdd/process/Process-01 , user
     # ruling 2026-11-13): the component is already a patched one, its first
     # patch has simply not landed yet.  Only this exact shape is accepted --
     # zero series entries, no `.patch` file, at most one `patches/.gitkeep`.
@@ -617,7 +617,7 @@ def check_patch_set(
         errors.append(f"{label}: patch not listed in series: {extra.relative_to(ROOT)}")
 
     # assertion 5: patches/ is a pure mirror -- every file is `<upstream>.patch`.
-    # Sole exception (docs/Process-01): `patches/.gitkeep` keeps an *empty*
+    # Sole exception (sdd/process/Process-01): `patches/.gitkeep` keeps an *empty*
     # patch set tracked by git; it is legal only while the series has no entry.
     for path in sorted(patches_dir.rglob("*")):
         if not path.is_file() or path.name.endswith(".patch"):
@@ -888,7 +888,7 @@ def run_self_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Check component patch sets against docs/Process-01."
+        description="Check component patch sets against sdd/process/Process-01."
     )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(

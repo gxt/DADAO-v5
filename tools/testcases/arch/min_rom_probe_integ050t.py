@@ -4,8 +4,8 @@ timer (cfxha 15), including the 64-bit cycle/insn test-machine counters.
 
 Two kinds of checks:
 
-  * doc (pure Python, no QEMU): parse spec/DADAO-12,
-    spec/DADAO-22 / and .tao/contracts/contract-see.md and
+  * doc (pure Python, no QEMU): parse sdd/spec/DADAO-12,
+    sdd/spec/DADAO-22 / and sdd/contracts/contract-see.md and
     assert the current rc layout / 64-bit wording / FID names.
   * ``runtime`` (min-ROM, QEMU): the probe embeds **test-only** SBI providers
     for cfx_time (FID 0 = SBI_TIME_GET) and cfx_hart (FID 0 = SBI_HART_GET_ID,
@@ -13,7 +13,7 @@ Two kinds of checks:
     has no firmware host for these cfx yet (same convention as
     min_rom_probe_integ047t.py).
 
-Asynchronous model (ADR-0061 R2, spec/DADAO-12): TIMER is a source
+Asynchronous model (ADR-0061 R2, sdd/spec/DADAO-12): TIMER is a source
 identified by its cfxha (bit 15), not by an ``excp_cause_id``.  It is delivered
 to ``cfx_hart``'s supv single vector (``cg15 rc15``/``rc6``) as an entry capture:
 ``cg15 rc4`` = captured sources, ``rc4`` = still-pending sources (both HW/RO),
@@ -25,13 +25,13 @@ software carries the capture out and returns through ``cfx_smon`` (the probe
 models that hand-off).
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 (cfx_hart: cg8 rc0 hart_id, rc2 cycle 64-bit, rc3 insn
+  - sdd/spec/DADAO-12 (cfx_hart: cg8 rc0 hart_id, rc2 cycle 64-bit, rc3 insn
     64-bit, rc4 timer_cmp, rc5 timer_ctrl ENABLE/IMASK/ISTATUS, rc6/rc7
     reserved; cg15 capture buffer; TIMER delivered hart-first), (cfx_time:
     cg10 rc0 time_freq, rc1 time_value 64-bit, rc2-rc63 reserved),.
-  - spec/DADAO-22 / (SBI_HART_GET_ID / SBI_HART_SET_TIMER /
+  - sdd/spec/DADAO-22 / (SBI_HART_GET_ID / SBI_HART_SET_TIMER /
     SBI_TIME_GET; 64-bit timeout/value).
-  - .tao/contracts/contract-see.md (test-machine projection: 1 GHz,
+  - sdd/contracts/contract-see.md (test-machine projection: 1 GHz,
     1 count = 1 ns, cycle = virtual clock, insn = per-instruction count).
   Never from the QEMU implementation.
 
@@ -80,7 +80,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -112,9 +112,9 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ050t")
 TIMEOUT = 90
 
-SPEC_SEE = os.path.join(_REPO, "spec", "DADAO-12-SEE-主管系统运行环境.md")
-SPEC_SBI = os.path.join(_REPO, "spec", "DADAO-22-SBI-主管系统二进制接口.md")
-CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
+SPEC_SEE = os.path.join(_REPO, "sdd", "spec", "DADAO-12-SEE-主管系统运行环境.md")
+SPEC_SBI = os.path.join(_REPO, "sdd", "spec", "DADAO-22-SBI-主管系统二进制接口.md")
+CONTRACT_SEE = os.path.join(_REPO, "sdd", "contracts", "contract-see.md")
 
 # the body runs at RESET_PC + 0x1000 inside the 4 MiB
 # bootrom-image, after the shared power -> hmon identity-PTW prelude.
@@ -152,7 +152,7 @@ ALL1 = (1 << 64) - 1
 BIT63 = 1 << 63
 
 EXIT_PASS = 0x00
-EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
+EXIT_FAIL = 0x61   # guest FAIL segment (sdd/spec/Kaiwu)
 
 # Timing-model-neutral bounds . DELTA_NS is the nominal
 # relative deadline; WINDOW_NS is the tolerated delay between the deadline and
@@ -202,7 +202,7 @@ SEMI_BLOCK = EXIT_BLOCK
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):
@@ -1310,7 +1310,7 @@ def _regress_unimpl_cfx():
     a.emit(cfx2rd(CACHE_HA, 8, 0, 5))
     a.emit(cfx2rd(CACHE_HA, 0, 0, 6))
     # A cfx the profile does not implement has no register row: read => CFXREG
-    # (spec/Kaiwu; cfx1/jmon is allocated but absent from this profile's list;
+    # (sdd/spec/Kaiwu; cfx1/jmon is allocated but absent from this profile's list;
     # cfx33/blk is implemented on Kaiwu-Vast).
     idx = len(a.words)
     a.emit(cfx2rd(1, 0, 0, 5))
@@ -1530,7 +1530,7 @@ def main():
         QEMU = args.qemu
 
     if args.list:
-        print("%-26s %s" % (DOC_CASE, "doc: spec/contract rc layout + 64-bit wording"))
+        print("%-26s %s" % (DOC_CASE, "doc: sdd/spec/contract rc layout + 64-bit wording"))
         for n, d, _fn, _dump in CASES:
             print("%-26s %s" % (n, d))
         return 0

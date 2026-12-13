@@ -9,7 +9,7 @@
 
   * 大类取值与 `[15:0] one-hot` / `[31:16]` 保留规则：`contract-see `；
   * 高位位图位号与扁平不变式：`contract-see `，并与
-    `spec/DADAO-12 ` 的两张位图表**逐位互校**（两张独立表不一致即中止；
+    `sdd/spec/DADAO-12 ` 的两张位图表**逐位互校**（两张独立表不一致即中止；
     `ADR-0062 D1/D3`）；
   * `cause_info` 语义（地址类原因恒为地址；`ADR-0062 D4`）。
 
@@ -133,7 +133,7 @@ def parse_contract(path: Path):
 
 
 def parse_spec(path: Path):
-    """`spec/DADAO-12 ` 的两张 wyde 表 → {name: absbit}（独立第二来源）。"""
+    """`sdd/spec/DADAO-12 ` 的两张 wyde 表 → {name: absbit}（独立第二来源）。"""
     text = read(path)
     sec = section(text, "### 3.6 cg5 - 异常现场寄存器", "### 3.7")
     bits = {}
@@ -242,9 +242,9 @@ def main():
     ap.add_argument("--stream", required=True,
                     help="SYS_WRITEC 字节流（每用例 16 字节）")
     ap.add_argument("--contract",
-                    default=str(REPO / ".tao/contracts/contract-see.md"))
+                    default=str(REPO / "sdd/contracts/contract-see.md"))
     ap.add_argument("--spec", default=str(
-        REPO / "spec/DADAO-12-SEE-主管系统运行环境.md"))
+        REPO / "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"))
     ap.add_argument("--selfcheck", action="store_true",
                     help="只验合约/Spec 表解析与位号派生")
     args = ap.parse_args()

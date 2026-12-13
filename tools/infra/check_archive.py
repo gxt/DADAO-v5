@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-archive: ``.tao/archive/M<i>/`` 归档结构 + 任务书字段门控。
 
-规则真源 = docs/Process-04-里程碑归档规范.md /////。
+规则真源 = sdd/process/Process-04-里程碑归档规范.md /////。
 本门控把「归档目录只允许什么」与「每份册必须是什么态」落为**机械检查**：
 
   1. **三件套**：``README.md`` / ``m<i>-retrospective.md`` / ``issues-closed.md``
@@ -47,9 +47,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_REL = Path(".tao") / "archive"
 
-# 模块子目录封闭集合（docs/Process-04）。
+# 模块子目录封闭集合（sdd/process/Process-04）。
 MODULES = ("chipyard", "fpga", "gem5", "idl", "infra", "integ", "linux", "llvm", "qemu", "spec", "testcases")
-# 归档册终态（docs/Process-04）：`已验证` / `里程碑`，精确值、不带括注
+# 归档册终态（sdd/process/Process-04）：`已验证` / `里程碑`，精确值、不带括注
 # （不做 t/k/m 后缀映射：历史 记为 `已验证`）。
 TERMINAL_STATUS = ("已验证", "里程碑")
 # 任务流水节的同义标题（M1–M8 历史归档用 changelog / 台账快照）。

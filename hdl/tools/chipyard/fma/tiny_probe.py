@@ -8,8 +8,8 @@ mechanical parts: assembler/linker invocation, the simulator run and its
 `SYS_EXIT` line, slot decoding, md5, and the pinned-oracle file format.
 
 Nothing here decides semantics: expected values live in the caller
-(`ieee_fma.py` from `spec/SimRISC-07`, integer arithmetic from
-`spec/SimRISC-04`) and the *pre-change RTL* pins (`*.json`, written only by
+(`ieee_fma.py` from `sdd/spec/SimRISC-07`, integer arithmetic from
+`sdd/spec/SimRISC-04`) and the *pre-change RTL* pins (`*.json`, written only by
 `--pin` on a binary built from the pre-change patch set).
 """
 from __future__ import annotations

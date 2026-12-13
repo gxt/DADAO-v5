@@ -1,5 +1,5 @@
 @@ id：pseudo_set.ft_imm32.S — 伪指令 `set.ft rfHA, imm32`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 语义：`spec/Toolchain-01`（`set.ft rf, imm32` → 2 条 `set.w`（wp1/wp0）） + `spec/SimRISC-03`（`set.w` 只设置对应 16 位、**其余 48 位不变**） + `spec/SimRISC-00`（ft 结果「只写低 32 位、高 32 位保持原值」的写法总则）。
+@@ 语义：`sdd/spec/Toolchain-01`（`set.ft rf, imm32` → 2 条 `set.w`（wp1/wp0）） + `sdd/spec/SimRISC-03`（`set.w` 只设置对应 16 位、**其余 48 位不变**） + `sdd/spec/SimRISC-00`（ft 结果「只写低 32 位、高 32 位保持原值」的写法总则）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）； 初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现 会把初值高半也写窄，每条「高半保持」断言都退化恒真）。
 

@@ -1,7 +1,7 @@
 @@ cfx15_xcut.S — `cfx_hart`（cfxha 15）异步**跨切面**探针（S2）
 @@
 @@ 目的：补 `arch-hart-001/002` 的单源矩阵**之外**的三条跨切面语义
-@@ （`spec/DADAO-12`）：
+@@ （`sdd/spec/DADAO-12`）：
 @@
 @@   1) **进入-ack-返回跨模式**：事件在 `user`（umon）产生，异步进入 `cfx_hart`
 @@      的 supv 单向量（`cg15 rc14` 复位 2）；handler 在 supv 里 **ack**
@@ -16,8 +16,8 @@
 @@      运行模式 monitor（umon）`cg15 rc2` **分别**能单独阻断进入；异步进入
 @@      **不清** pending（`cg16 rc17` / `cg15 rc5`），只有源 `cg16 rc18` W1C 才清。
 @@
-@@ 期望值见 `check_cfx15_xcut.py`（现场从 `spec/DADAO-12`、
-@@ `.tao/contracts/contract-see.md`、`contracts/opcodes.yaml` 派生；
+@@ 期望值见 `check_cfx15_xcut.py`（现场从 `sdd/spec/DADAO-12`、
+@@ `sdd/contracts/contract-see.md`、`sdd/data/opcodes.yaml` 派生；
 @@ `cause_ip` 用 ELF 符号精确断言）。**只跑 user（TMODE=0）**：S/U 的单源
 @@ 进入-ack-返回已由 `arch-hart-002` 覆盖，本件只补跨模式/跨切面缺口。
 @@

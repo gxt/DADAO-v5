@@ -10,10 +10,10 @@
 
 判据来源（不写魔数）：
 
-  * cause 大类位号与子原因位号：`.tao/contracts/contract-see.md`，
-    并与 `spec/DADAO-12` 逐位互校（复用 `check_ptw_regs.bit_table`）；
-  * TLB 命令编码（op/scope/ASID_ANY）：`.tao/contracts/contract-tlb.md` TLB-19；
-  * 页表几何/PTE 位域：`spec/DADAO-12`；
+  * cause 大类位号与子原因位号：`sdd/contracts/contract-see.md`，
+    并与 `sdd/spec/DADAO-12` 逐位互校（复用 `check_ptw_regs.bit_table`）；
+  * TLB 命令编码（op/scope/ASID_ANY）：`sdd/contracts/contract-tlb.md` TLB-19；
+  * 页表几何/PTE 位域：`sdd/spec/DADAO-12`；
   * `arch-ptw-002/006/007` 的签名槽期望：`tests/arch/ptw/expected.yaml`
     （本文件的 `expected_slots()` 由几何独立算出，`--selfcheck` 双向核对）。
 
@@ -82,20 +82,20 @@ HSJU_ALL = 0xD
 # 场景（判据全部现场派生，不从 RTL 观测反推）：
 #
 #   * 触发指令的 IP 落在**内存窗口页**：`VA[47:42] = 0`、`ptw_enable = 1`
-#     （`spec/DADAO-12`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
+#     （`sdd/spec/DADAO-12`）。stub 由镜像装到 PA RAM 的 `STUB_PA`，经
 #     `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后**取指**执行 ⇒ 取指本身
 #     也走 PTW；
-#   * 触发方式 = `trap` 到 reserved `cfxha`：`spec/DADAO-12` 的
+#   * 触发方式 = `trap` 到 reserved `cfxha`：`sdd/spec/DADAO-12` 的
 #     「`trap`/`cfx2rd`/`cfx2rc`，`cfxha` 为 reserved ⇒ `ILLI`」；`cfxha` 取
-#     reserved 集合里最小的那个（spec 的区间与 `contracts/opcodes.yaml` 的
+#     reserved 集合里最小的那个（spec 的区间与 `sdd/data/opcodes.yaml` 的
 #     `legality` 两份来源互校，见 `reserved_cfxha()`）；
 #   * 期望 `cause_id = ILLI`、`cause_info` = **触发指令的 32 位编码**
-#     （`contract-see` 的 `1 << 8` 行 = `spec/DADAO-12`；编码由
-#     `contracts/opcodes.yaml` 的 `trap_ciii_cfx` 现场拼出），既非 0、也非任何
+#     （`contract-see` 的 `1 << 8` 行 = `sdd/spec/DADAO-12`；编码由
+#     `sdd/data/opcodes.yaml` 的 `trap_ciii_cfx` 现场拼出），既非 0、也非任何
 #     访存地址；`cause_ip` = 窗口内的指令地址（「cause_ip 指向触发
 #     指令」）；
 #   * **对比面**（同一站点、同一窗口页）：reserved cfx 的普通 `ld` 是 `CFXMEM`、
-#     `cause_info` = 访存地址（`spec/DADAO-12`「reserved cfx 的普通
+#     `cause_info` = 访存地址（`sdd/spec/DADAO-12`「reserved cfx 的普通
 #     `ld/st` 归 `CFXMEM`」+）⇒ 两个 info 语义在同一次运行里
 #     被区分开（这正是「非访存地址」的可达 FAIL 路径）。
 #
@@ -127,7 +127,7 @@ SCOPE_ALL, SCOPE_VA, SCOPE_RANGE, SCOPE_RESERVED = 0, 1, 2, 3
 
 def pte_leaf(pa, hsju=HSJU_ALL, r=True, w=True, x=True, g=False, a=False,
              d=False, frags=0xFF):
-    """64 KiB 叶 PTE（`spec/DADAO-12`）。
+    """64 KiB 叶 PTE（`sdd/spec/DADAO-12`）。
 
     `HSJU_ALL` = H|S|U：与 QEMU 载体同一组值（同一页在 H/S/U 下都允许，
     所以三方逐槽比较与运行模式无关；J 不测，用户 2026-11-22 裁定）。
@@ -154,7 +154,7 @@ def pte_table(pa):
 
 
 def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
-    """512 MiB 超页（`spec/DADAO-12`）。"""
+    """512 MiB 超页（`sdd/spec/DADAO-12`）。"""
     return (((hsju & 0xF) << 60) | (pa & SPPN_MASK) | ((frags & 0xFF) << 8)
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
@@ -243,10 +243,10 @@ def _cause_value(name):
 
 
 def _opcode(ident: str) -> dict:
-    """`contracts/opcodes.yaml` 的一条操作码（`value`/`fields`）。"""
+    """`sdd/data/opcodes.yaml` 的一条操作码（`value`/`fields`）。"""
     import yaml
 
-    path = _REPO / "contracts" / "opcodes.yaml"
+    path = _REPO / "sdd" / "data" / "opcodes.yaml"
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:        # noqa: BLE001
@@ -258,7 +258,7 @@ def _opcode(ident: str) -> dict:
 
 
 def opcode_word(ident: str, **fields) -> int:
-    """按 `contracts/opcodes.yaml` 的字段位域拼一条 32 位指令字。
+    """按 `sdd/data/opcodes.yaml` 的字段位域拼一条 32 位指令字。
 
     与 `tests/arch/{cache,hart,pmem}` 的同名小工具同形；本 scope 只需一条操作码，
     故随生成器内联（不跨 scope 引一个驱动模块）。字段名取 YAML 的 `name`
@@ -285,7 +285,7 @@ def opcode_word(ident: str, **fields) -> int:
 
 
 def _spec_reserved_ranges() -> set:
-    """`spec/DADAO-12` 的 reserved cfxha 集合（三处出现必须同集合）。
+    """`sdd/spec/DADAO-12` 的 reserved cfxha 集合（三处出现必须同集合）。
 
     形如 `reserved 核芯功能扩展（6-14、16-31、34-60）` 与
     `reserved（`6–14`、…）`（连字符有 ASCII `-` 与 en dash `–` 两种写法）。
@@ -342,10 +342,10 @@ def _legal_cfxha(op: dict) -> set:
 
 
 def reserved_cfxha() -> int:
-    """reserved `cfxha` 的最小值；spec 与 `contracts/opcodes.yaml` 双向互校。
+    """reserved `cfxha` 的最小值；spec 与 `sdd/data/opcodes.yaml` 双向互校。
 
-    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`34–60`；
-    `contracts/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
+    `sdd/spec/DADAO-12`：reserved = `6–14`、`16–31`、`34–60`；
+    `sdd/data/opcodes.yaml` 的 `trap_ciii_cfx.legality`：合法 = `cfxha <= 5 ||
 cfxha == 15 || cfxha == 32 || cfxha >= 61`。两份来源在 0..63 上必须给出同一个
     保留集合，否则现场失败。
     """
@@ -482,7 +482,7 @@ def emit_inc() -> str:
     out += [
         "",
         "@@ 015：stub 页（镜像装到 PA RAM、超页映射）的 VA；",
-        "@@ `ILLI_TRAP_WORD` = `trap cfx%d, 0` 的 32 位编码（`contracts/opcodes.yaml`）"
+        "@@ `ILLI_TRAP_WORD` = `trap cfx%d, 0` 的 32 位编码（`sdd/data/opcodes.yaml`）"
         % ILLI_TRAP_HA,
         _equ("STUB_VA", STUB_VA),
         _equ("ILLI_TRAP_HA", ILLI_TRAP_HA),

@@ -9,7 +9,7 @@
 
 - arch scope **只测 Kaiwu-Vast**（`system` 平台），不含 Tiny、不含 linux-user；
   cfx 范围 **0/2/3/4/5/15/32/62/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）。
-- 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `spec/`/`contract`，
+- 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `sdd/spec/`/`contract`，
   用户是 oracle；不一致由用户裁定。
 - 仿真**不进常规门控**（L2/L3）；由 `run_arch.py` 按需/里程碑收口调用。
 - QEMU / gem5 / chipyard 是**同一 scope 的三种承载**，不是三个 scope；用例、脚本、
@@ -158,7 +158,7 @@ python3 tests/arch/run_arch.py \
   3. `tests/unit/README.md`（当前不存在：新建或在 `tests/unit/` 现有说明中补 gem5 Tiny 小节）；
   4. `tests/INVENTORY.md`（arch/unit 文件计数与目录说明）；
   5. `tests/case-ledger.tsv`（生成物，按 `check-case-ledger` 重新生成）；
-  6. `docs/Process-07-门控分层规范.md` 的读方护栏清单（`sim/tests/unit/gem5/check_tiny_hmon`
+  6. `sdd/process/Process-07-门控分层规范.md` 的读方护栏清单（`sim/tests/unit/gem5/check_tiny_hmon`
      路径改为 `sim/tests/unit/gem5/check_tiny_hmon.py`）；
   7. `firmware/build/build_tiny_bootrom.py` 的落点（定为
      `firmware/build/`）与 `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
@@ -169,7 +169,7 @@ python3 tests/arch/run_arch.py \
 
 ## 8. Process-09 修订（原文 → 新文）
 
-> 本任务已按用户 2026-11-22 裁定**直接改正文**（`docs/Process-09-测试组织规范.md`）。
+> 本任务已按用户 2026-11-22 裁定**直接改正文**（`sdd/process/Process-09-测试组织规范.md`）。
 > 下表逐条给「原文 → 新文」，供复核与后续任务引用。
 > 另在「目标与边界」增一条 arch 范围注记（cfx 集合与「只 Vast」），消除「目标与边界」仍列 UART 的歧义。
 > 说明：任务书所称「目录结构」在本册现行编号中对应 **「源码目录」**（原平台说明）。

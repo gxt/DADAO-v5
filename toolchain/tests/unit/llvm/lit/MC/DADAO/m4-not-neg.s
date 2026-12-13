@@ -17,7 +17,7 @@
 @@ 已删的窄位宽逻辑 `xnor.b/w/t` **无**对应用户指令，故 `not` **仅** 64 位。
 @@
 @@ 下方 `OBJ` 字节行的 4 字节（大端）由 `tools/testcases/validate_mc_vectors.py`
-@@ **独立派生自** `contracts/opcodes.yaml`（`xnor.o_orrr_rd`=0x402C0000 /
+@@ **独立派生自** `sdd/data/opcodes.yaml`（`xnor.o_orrr_rd`=0x402C0000 /
 @@ `sub.sb_orrr_rd`=0x43A40000 / `sub.sw_orrr_rd`=0x42A40000 /
 @@ `sub.st_orrr_rd`=0x41A40000 / `sub.so_rrrr_rd`=0x53000000），**不调用** `llvm-mc`。
 @@ 本向量已接入门控。

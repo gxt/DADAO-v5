@@ -24,7 +24,7 @@ TLB geometry under test (`contract-tlb` TLB-02, user ruling 2026-11-19):
 The normal pages P1..P9 all have VA[16] = 1 (set 1) so they can fill one set
 without competing with the self-mapped L1/L2 table pages (VA[16] = 0).
 
-Physical layout (PA, `spec/Kaiwu` PA RAM [0, 2 GiB)):
+Physical layout (PA, `sdd/spec/Kaiwu` PA RAM [0, 2 GiB)):
 
   0x0000_0000 L1 table (PTBR = 0): normal window at 0x1000, superpages 0x1002..0x1006
   0x0001_0000 L2 table (also self-mapped at VA_BASE + 0)

@@ -2,9 +2,9 @@
 """Min ROM probe for `aip.si` (IP-relative addressing, op 0x5A) decode
 + semantics.
 
-Spec sources (expectations derived by hand from spec/ + ADRs, never from the
+Spec sources (expectations derived by hand from sdd/spec/ + ADRs, never from the
 QEMU implementation):
-  - spec/SimRISC-05-64位地址运算.md 「IP 相对寻址」:
+  - sdd/spec/SimRISC-05-64位地址运算.md 「IP 相对寻址」:
         rbHA = IP + (sign_extend(imms18) << 12)
     * IP = the address of the instruction ITSELF (= the rb0 read value; this ISA
       has no ±4 pipeline offset) and its low 12 bits are NOT cleared
@@ -14,7 +14,7 @@ QEMU implementation):
       => ILLI.
   - .tao/adr/adr-0029-rela-si-auipc-pairing.md D1 + §修订注记 (instruction name
     `rela.si` -> `aip.si`; `IP` = current instruction address, not "next").
-  - contracts/opcodes.yaml (`aip.si_riii_rb`: op=0x5A, mask=0xFF000000,
+  - sdd/data/opcodes.yaml (`aip.si_riii_rb`: op=0x5A, mask=0xFF000000,
     rbha[23:18], imms18[17:0] signed).
   - sim/qemu patches (cpu.h): DADAO_ROM_BASE = 0xffff_ffff_0000,
     DADAO_RESET_PC = DADAO_ROM_BASE => the program below executes from ROM_BASE,
@@ -62,7 +62,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -104,7 +104,7 @@ MASK64 = 0xFFFF_FFFF_FFFF_FFFF
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):
@@ -177,11 +177,11 @@ def build_rom(prog):
 
 
 # ---------------------------------------------------------------------------
-# Independent oracle (host side, from spec/SimRISC-05: IP 相对寻址 + the ROM layout)
+# Independent oracle (host side, from sdd/spec/SimRISC-05: IP 相对寻址 + the ROM layout)
 # ---------------------------------------------------------------------------
 
 def sext18(v):
-    """Sign-extend an 18-bit immediate (spec/SimRISC-05: IP 相对寻址)."""
+    """Sign-extend an 18-bit immediate (sdd/spec/SimRISC-05: IP 相对寻址)."""
     v &= 0x3FFFF
     return v - 0x40000 if v & 0x20000 else v
 

@@ -5,8 +5,8 @@
 
 - cfx 范围：**0/2/3/4/5/15/32/62/63**（umon/smon/hmon/ptw/cache/hart/pmem/time/power）；
   不含 Tiny、linux-user、jmon/llc/uart。
-- 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `spec/` 与
-  `.tao/contracts/`，不从实现反推。
+- 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `sdd/spec/` 与
+  `sdd/contracts/`，不从实现反推。
 - 门控：`tests/arch.yaml` 的 `level: smoke` 代表集由 `run_arch.py` 在 L2/L3
   （`check-arch-smoke` / `check-arch`）现场派生并执行；full 与三平台差分按需/里程碑收口。
 
@@ -78,7 +78,7 @@ python3 tests/arch/run_arch.py --list
 `fence cfxHA, immu18` 按 `cfxha` 选资源域（`cfx0` = all cfx），`immu18` 的
 `hb`（`[17:12]`）SBZ、`pred`（`[11:6]`）/`succ`（`[5:0]`）为六位访问类型掩码
 （`cr/cw/ci/co/mr/mw`）。保留 cfxha 或 `hb ≠ 0` ⇒ `ILLI`
-（`spec/SimRISC-11`；合法集见 `contracts/opcodes.yaml` 的
+（`sdd/spec/SimRISC-11`；合法集见 `sdd/data/opcodes.yaml` 的
 `fence_ciii_cfx`）。
 
 | case | 内容 | 模式 | 尺寸 |
@@ -107,7 +107,7 @@ python3 tests/arch/run_arch.py --list
   不做；只取每个资源域一位、`pred = succ`、以及零掩码/全掩码。
 - `pred ≠ succ` 的交叉组合、单侧掩码（只 `pred` 或只 `succ`）不做。
 - 资源域掩码的**顺序/可见性语义**不测：本实现（QEMU/gem5/RTL）均为「本 hart
-  已顺序执行」的 no-op 语义，DMA 不等待（`spec/SimRISC-11`），无 Guest 侧
+  已顺序执行」的 no-op 语义，DMA 不等待（`sdd/spec/SimRISC-11`），无 Guest 侧
   可观测差异；只在「不产生异常」层面覆盖。
 - cfx1（jmon）在 arch 范围外（`tests/arch/README.md` 顶部 cfx 范围），只按其
   编码合法性间接落在允许集里（未单列 probe）。本机**未实现** cfx1（RTL 亦无 cfx1）：`trap cfx1` 与 cfx1 寄存器访问一律 ⇒ `CFXREG`，不得落到别的 monitor。
@@ -129,12 +129,12 @@ RTL（chipyard `WumingVastConfig`）接入的同一组 case id 期望：`run_arc
 | 缺口 | — | 当前**无** `gap`：`015` 关闭（RTL 承载补 `PTW_CASE=15`，`rtl-coverage.yaml` 转 `guest`）；`013` 已把 SRAM 窗口与 `PTW_CASE=13` 提升为 signature；`014`（ADWBFAIL「条目级遇错即停」）与 `007` 的 `flush_adwbfail` 子项按用户裁定删除（15→14 case，`DIV-04`） |
 
 - 判据来源：几何/PTE/数据 magic 与 QEMU 载体同一组值；cause 编码现场从
-  `contract-see` 解析并与 `spec/DADAO-12` 互校；
+  `contract-see` 解析并与 `sdd/spec/DADAO-12` 互校；
   `gen_ptw_sig_tables.py --selfcheck` 与 `expected.yaml` 逐槽双向核对。
 - 签名机制：汇编侧 `tests/shared/asm/signature.inc`（`SIG_BEGIN`/`SIGUPD`/
   `SIG_DUMP`），host 侧 `tests/shared/signature.py`（`parse`/`compare`）；
   `ptw_regs/walk/tlb` 的 `__REC` 即 `SIGUPD`，host 侧不再自带解析器。
-- **H/S/U**：RTL 固定 BootROM（`spec/Kaiwu`）把测试体交付为 `cfx_hmon` +
+- **H/S/U**：RTL 固定 BootROM（`sdd/spec/Kaiwu`）把测试体交付为 `cfx_hmon` +
   `hypv`；PTE 的 `H` 位在 `ptw_sig.S` 的 011 里覆盖（H=0 ⇒ `NHPERM`，H=1 放行），
   `S`/`U` 位不改变 hypv 的判定（与 QEMU/gem5 的 `pte_leaf(hsju=…)` 同口径）。
   `hmon`/`smon`/`umon` **三模式**由 `modes.yaml` 登记：
@@ -168,9 +168,9 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 | `arch-power-002` | 属性拒绝面：`cg7` 写 ⇒ `CFXREG`、`cfx_power_ctrl`（`cg8 rc1`，WO）读 ⇒ `CFXREG`、`cg8 rc2` 读 ⇒ `CFXREG` | hmon（原因见 `modes.yaml`） | 3 槽 |
 
 - 期望值全部现场派生：cfx 编号取 `contract-cfx-aliases.md`、`cg7` 位号取
-  `DADAO-12`、`desc/start/size/attr` 取 `spec/Kaiwu` 并与
-  `contracts/machine.yaml`（vast）双向核对、cause 编号取 `contract-see`、
-  模式编码取 `spec/Kaiwu`。`expected.yaml` 只是登记，`--selfcheck` 双向核对。
+  `DADAO-12`、`desc/start/size/attr` 取 `sdd/spec/Kaiwu` 并与
+  `sdd/data/machine.yaml`（vast）双向核对、cause 编号取 `contract-see`、
+  模式编码取 `sdd/spec/Kaiwu`。`expected.yaml` 只是登记，`--selfcheck` 双向核对。
 - **复位 `inner_cfx_code = 63` 的可观测形式**是 power→hmon 帧里的
   `excp_prev_cfx_code`（`DADAO-12` 第 5/6 步）⇒ `hmon_prev_cfx` 槽。
 - smon 的 `cg` 授权：载体在 hypv 把 `cfx_power cg3 rc12`（`cg_reg_deleg`）写成
@@ -193,24 +193,24 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
   `*** FAILED ***`、无 `SYS_EXIT`，`+verbose` 的 `WumingCore: power … action=<n>`
   指明动作）。测试机没有真复位：bit1/2 与 gem5 `DADAO_POWER_*` 同口径 =
   「结束仿真 + harness 重启」。`power_ctrl_tiny.S` 是同一行的 **Tiny profile
-  门控**探针：`spec/Kaiwu` 明写 Tiny 未实现 ⇒ 写 0 也走故障链判 `CFXREG`
+  门控**探针：`sdd/spec/Kaiwu` 明写 Tiny 未实现 ⇒ 写 0 也走故障链判 `CFXREG`
   （写被接受则 `SYS_EXIT(1)` 判红）。
 
 **三方差异（登记在 `expected-divergences.yaml`，不静默跳过）**：
 
-- RTL 的 `cfx_power cg7` 块 0 自按 `spec/Kaiwu`
+- RTL 的 `cfx_power cg7` 块 0 自按 `sdd/spec/Kaiwu`
   描述 **4 MiB** BootROM（`start = 0x3ff_ffc0_0000`、`size = 0x40_0000`）；
   原 **DIV-12**（RTL 64 KiB vs 规范 4 MiB）已删除，`arch-power-001` 的
   `space0_start`/`space0_size` 两槽三方逐槽一致。
 - **DIV-13 已删除**：RTL 的 `cfx_power` 已在 Vast 打开
   `commonRows`，`cg4`（`cfx_id = 63`、计数）/`cg6`（scratch RW）进入
-  `arch-power-001` 的比较面；`cg4 rc1 version` 是 HW 值（spec/合约不规定），
+  `arch-power-001` 的比较面；`cg4 rc1 version` 是 HW 值（规范/合约不规定），
   不入判据，仍由 `--diagnose` 报告。
 
 **未覆盖项（显式登记，不假装全覆盖）**：
 
 1. `cfx_power_ctrl` 的**写侧**：规范为 WO（写 0 应被接受）。QEMU 已在
-    实现（Vast 接受写、Tiny 按 `spec/Kaiwu` 仍 `CFXREG`）；
+    实现（Vast 接受写、Tiny 按 `sdd/spec/Kaiwu` 仍 `CFXREG`）；
    gem5 已在按规范落副作用（bit0/1/2 ⇒ 结束仿真，复位
    约定为「结束 + harness 重启」；写 0 无动作）；RTL 已在
    补齐（`GewuFile` 的 `powerCtrl` 行只开在 Vast，Tiny 仍 `CFXREG`）。

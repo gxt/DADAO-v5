@@ -104,7 +104,7 @@ archive.
 ## Scope
 
 - Host library only: no RISC-V core code, no chipyard component patch, no
-  change to `hdl/`, `tools/`, `spec/` or the contracts.
+  change to `hdl/`, `tools/`, `sdd/spec/` or the contracts.
 - The conda `riscv-tools` install root is read-only to these scripts.
 - `config.h` is generated per build host; a host without `struct statx` gets
   `SYS_statx` → `ENOSYS` from fesvr (explicit failure), matching upstream's

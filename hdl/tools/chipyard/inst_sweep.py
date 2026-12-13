@@ -49,7 +49,7 @@ TMP_RB = 29      # rb29: memory-input address
 
 
 # ---------------------------------------------------------------------------
-# Encoding helpers (contracts/opcodes.yaml; SimRISC field layouts)
+# Encoding helpers (sdd/data/opcodes.yaml; SimRISC field layouts)
 # ---------------------------------------------------------------------------
 def enc_set_zw_rd(rd, wp, imm):
     return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)
@@ -76,7 +76,7 @@ def enc_mem(opc, reg, rb, off):
     return (opc << 24) | (reg << 18) | (rb << 12) | (off & 0xFFF)
 
 
-# contracts/opcodes.yaml opcodes for the load/store families used by the
+# sdd/data/opcodes.yaml opcodes for the load/store families used by the
 # register/memory dump helpers below.
 ST_OPC = {"b": 0x18, "w": 0x19, "t": 0x1A,
           "o_rd": 0x21, "o_rb": 0x23, "o_ra": 0x25}

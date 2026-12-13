@@ -16,7 +16,7 @@
   观测入口态：探针以某个寄存器作 store 基址（该寄存器入口值被覆盖），用两个不同
   基址各跑一次，合并后覆盖 254 个可转储槽（`rd0`/`rb0` 恒零，不转储）并互相核对
   公共 252 槽；观测值写 `entry.json` 供 IDL 起跑。`mode/cfx` 取 Tiny 复位口径
-  （`spec/DADAO-12`：hypv / cfx63 复位），`cfx_regs` 的计数与 scratch 取 cg7 复位值
+  （`sdd/spec/DADAO-12`：hypv / cfx63 复位），`cfx_regs` 的计数与 scratch 取 cg7 复位值
   （0/2）；body 不含 cfx 寄存器指令，由 `run_case` fail-closed 断言（清单 ids 出现
   `cfx2*` 即判 FAIL）；
 * **退出码**：gem5 rc == 清单 `exit_code`；**签名**：`console_out` 的
@@ -61,7 +61,7 @@ import rules  # noqa: E402
 
 DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_CONFIG = ".work/source/gem5/configs/dadao/se.py"
-DEFAULT_CYCLE_TABLE = ROOT / "contracts" / "wuming-cycles.yaml"
+DEFAULT_CYCLE_TABLE = ROOT / "sdd" / "data" / "wuming-cycles.yaml"
 DEFAULT_TIMEOUT = 300
 # SE 的 semihosting 只在 timed 配置下挂接；Minor 在 SE 下不能让 trap 看到本指令
 # 之前 store 的参数块（见模块注释）⇒ 用 timing（store 单条完成）。
@@ -218,7 +218,7 @@ def observe(elf, outdir, stem, gem5, config, cycle_table, run_no=0,
 def _store_reg(catalog, bank: str, reg: int, base_reg: int, offset: int) -> int:
     """`bank:reg` → 内存（含 rf0/ra0：它们不是零寄存器，`layout.store` 只收非零）。
 
-    编码表与 `layout.store` 同源（`contracts/opcodes.yaml`），不另建映射。
+    编码表与 `layout.store` 同源（`sdd/data/opcodes.yaml`），不另建映射。
     """
     op = {"rd": "st.o_rrii_rd", "rb": "st.o_rrii_rb",
           "rf": "st.o_rrii_rf", "ra": "st.o_rrii_ra"}[bank]
@@ -320,7 +320,7 @@ def build_entry_state(workdir, bootrom, toolchain, gem5, config, cycle_table,
         "ip": lay.entry,
         "rd": banks["rd"], "rb": banks["rb"],
         "rf": banks["rf"], "ra": banks["ra"],
-        # Tiny 复位口径（spec/DADAO-12 cg7）：计数 0、scratch 2。id/ver 是 HW
+        # Tiny 复位口径（sdd/spec/DADAO-12 cg7）：计数 0、scratch 2。id/ver 是 HW
         # 只读声明、不参与 trace 比较；body 出现 cfx 寄存器指令时 run_case 直接 FAIL。
         "cfx_regs": {
             "3": {"id": layout.HMON_CFXHA, "ver": 0, "trap_num": 0,

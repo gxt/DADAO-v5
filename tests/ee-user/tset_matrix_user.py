@@ -170,7 +170,7 @@ GEM5_ONLY_FAIL = {
 
 #``qemu_only_fail`` is empty by construction:says a gem5 pass
 #over a QEMU non-pass must be investigated, never accepted.  Any such row
-#fails the report until it is located in spec/implementation/test asset.
+#fails the report until it is located in sdd/spec/implementation/test asset.
 QEMU_ONLY_FAIL = {}
 
 #``both_non_pass`` rows must have the **same** verdict on both engines.
@@ -453,7 +453,7 @@ def build_attribution(mode, track):
                 if attr is None:
                     errors.append(f"{mode}/{suite}/{name}: qemu_only_fail "
                                   f"(qemu={q}, gem5=pass) is not located in "
-                                  f"spec/implementation/test asset")
+                                  f"sdd/spec/implementation/test asset")
                     continue
                 _check_owner(attr, f"{mode}/{suite}/{name}", errors)
                 entries["qemu_only_fail"].append(dict(
@@ -1177,7 +1177,7 @@ def _injections(docs):
         r = _find(d, "dynamic", "embench", "crc32-O0")
         r["qemu_status"] = "fail"
     run("qemu_only_fail must be located",
-        inject_qemu_only, "is not located in spec/implementation/test asset")
+        inject_qemu_only, "is not located in sdd/spec/implementation/test asset")
 
     # 3. a drifted declared count must fail
     def inject_count(d):

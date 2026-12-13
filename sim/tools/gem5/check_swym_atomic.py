@@ -4,7 +4,7 @@
 Runs one Vast FS BootROM image on gem5 ``--cpu-type timing --wuming-cycles``
 and reports through the semihosting exit code (0 = pass).
 
-Contract checked (spec/SimRISC-12.tao/contracts/contract-isa
+Contract checked (sdd/spec/SimRISC-12sdd/contracts/contract-isa
 , user ruling 2026-11-27):
 
   * total cycles = ``2 + N`` with ``N = immu18[11:0]``.  Measured from
@@ -71,7 +71,7 @@ RC_REENTRY = 0xD6
 
 
 # ---------------------------------------------------------------------------
-# Instruction encoders (contracts/opcodes.yaml); the prelude covers the rest.
+# Instruction encoders (sdd/data/opcodes.yaml); the prelude covers the rest.
 # ---------------------------------------------------------------------------
 
 def swym_n(immu18: int) -> int:

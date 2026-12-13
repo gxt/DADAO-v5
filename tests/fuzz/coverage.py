@@ -4,9 +4,9 @@
 本文件**只报表、不设阈值**：把一次批跑（`run.py`/`trap.py` 的运行期目录）
 的 trace 与清单投影成三张表，缺哪条就列哪条，供后续任务据缺口清单决定门控：
 
-* 每个 op（`contracts/opcodes.yaml` 的全部 id；条数现场派生、不写死）的执行次数
+* 每个 op（`sdd/data/opcodes.yaml` 的全部 id；条数现场派生、不写死）的执行次数
   （总数 + 主体槽内次数；生成次数另列，用于区分「没生成」与「生成了没执行」）；
-* 每条 legality 规则（`contracts/legality_rules.yaml` 的全部规则）的触发次数：
+* 每条 legality 规则（`sdd/data/legality_rules.yaml` 的全部规则）的触发次数：
   ``constructed`` = 执行到引用该规则的指令（生成侧 `construct` 口径），
   ``runtime`` = 现场触发的异常按「被违反的规则」归因（trap-mode 的异常类）；
 * 收缩后长度直方图：优先用批跑报表里的 `shrink` 产物（`final` 槽数），
@@ -15,7 +15,7 @@
 计数全部**现场派生**：op/规则宇宙来自契约（`rules.load()`），执行次数来自
 trace 的 `id`，异常归因先按指令字反查 `catalog.check` 的 `Violation.rule_id`，
 动态规则（地址对齐/RAS/取指）再按 `cause` 的 fault 位回落（`gen.TRAP_CAUSE`，
-`spec/DADAO-12 §3.6`）；同一 fault 对应多条规则且指令字不可判时**不做有罪推定**，
+`sdd/spec/DADAO-12 §3.6`）；同一 fault 对应多条规则且指令字不可判时**不做有罪推定**，
 只进 `exceptions.unattributed`；本文件不写死任何 id 列表、次数或阈值。
 
 用法：

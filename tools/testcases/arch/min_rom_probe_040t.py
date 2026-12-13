@@ -2,11 +2,11 @@
 """Min ROM probe for `sub.o rdhb, rbhc, rbhd` (RB − RB → RD) semantics.
 
 Spec: ADR-0012 D9.1 / SimRISC-05: 加减操作.
-Encoding (contracts/opcodes.yaml): op=0x40, ha=0x33, mask=0xFFFC0000, value=0x40CC0000.
+Encoding (sdd/data/opcodes.yaml): op=0x40, ha=0x33, mask=0xFFFC0000, value=0x40CC0000.
 Semantics: rdhb = rbhc − rbhd (full 64-bit two's-complement). ILLI: rdhb == rd0.
 Exit codes (ADR-0004 D5.8): ILLI = 0xF8 (248), UNDI = 0xF9 (249).
 
-Cases (encodings taken from contracts/opcodes.yaml, not from QEMU):
+Cases (encodings taken from sdd/data/opcodes.yaml, not from QEMU):
   T1 sub.o rd18, rb2, rb3   rb2=5,  rb3=2        -> rd18=3            (PASS)
   T2 sub.o rd18, rb2, rb3   rb2=2,  rb3=5        -> rd18=-3 (0xFF..FFFD)  (PASS)
   T3 sub.o rd18, rb2, rb3   rb2=0x2_0000_0000,
@@ -30,7 +30,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -79,7 +79,7 @@ def addr_of(idx):
     return TEST_BASE + idx * 4
 
 
-# ── Instruction encoding (op / ha values from contracts/opcodes.yaml) ──
+# ── Instruction encoding (op / ha values from sdd/data/opcodes.yaml) ──
 
 def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))

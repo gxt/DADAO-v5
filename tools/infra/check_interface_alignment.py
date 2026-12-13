@@ -308,7 +308,7 @@ def check_adr_alignment():
             patch_content += f.read()
 
     # --- Machine names = "kaiwu-tiny" / "kaiwu-vast" (M12 split) ---
-    # Source: spec/Kaiwu; the pre-M12 single machine was renamed.
+    # Source: sdd/spec/Kaiwu; the pre-M12 single machine was renamed.
     for machine in ("kaiwu-tiny", "kaiwu-vast"):
         needles = ('MACHINE_TYPE_NAME("%s")' % machine,
                    'DADAO_MACHINE_TYPE_INFO("%s"' % machine)
@@ -319,8 +319,8 @@ def check_adr_alignment():
             record(cat, 'machine_name="%s"' % machine, "FAIL",
                    "QEMU patch 未找到 %s 机器名定义" % machine)
 
-    # --- RAM/ROM geometry = contracts/machine.yaml（几何唯一真源） ---
-    # 期望值来自机型契约 `contracts/machine.yaml`（QEMU 回填的
+    # --- RAM/ROM geometry = sdd/data/machine.yaml（几何唯一真源） ---
+    # 期望值来自机型契约 `sdd/data/machine.yaml`（QEMU 回填的
     # `qemu_*` 字段已从测试侧 profile 移出，profile 不再提供 QEMU 常量）。
     # Macro prefix per profile: `tiny` uses its dedicated DADAO_TINY_* macros;
     # `vast` uses the canonical DADAO_* names.
@@ -379,10 +379,10 @@ def check_adr_alignment():
                 actual = int(m.group(1), 16)
             if actual == expected:
                 record(cat, item, "PASS",
-                       f"QEMU = contracts/machine.yaml {expected:#x}")
+                       f"QEMU = sdd/data/machine.yaml {expected:#x}")
             else:
                 record(cat, item, "FAIL",
-                       f"QEMU {actual!r} != contracts/machine.yaml "
+                       f"QEMU {actual!r} != sdd/data/machine.yaml "
                        f"{expected:#x}")
 
     # --- legacy RAM segment removed (C1 step2) ---
@@ -419,7 +419,7 @@ def check_adr_alignment():
         record(cat, "RAM hw registration (add_subregion)", "FAIL",
                "QEMU patch 未找到 RAM 的 memory_region_add_subregion 注册")
 
-    # --- Exit code segments (spec/Kaiwu) ---
+    # --- Exit code segments (sdd/spec/Kaiwu) ---
     # Guest 0x00 PASS / 0x01-0x7F FAIL; other cfx 0x80-0xBF (cfxHA);
     # monitor 0xC0-0xFF (run mode + cause index).  The old single-formula
     # per-cause constants must be gone.
@@ -433,7 +433,7 @@ def check_adr_alignment():
                "QEMU: 0xC0 | ((mode & 3) << 4) | (index & 0xF)")
     else:
         record(cat, "EXIT_MONITOR(mode,index) formula", "FAIL",
-               "QEMU patch 未找到 spec/Kaiwu §7.1 monitor 段公式")
+               "QEMU patch 未找到 sdd/spec/Kaiwu §7.1 monitor 段公式")
 
     cfx_macro = re.search(
         r'#define\s+DADAO_EXIT_CFX\(cfxha\)\s*\(0x80\s*\|\s*'
@@ -443,7 +443,7 @@ def check_adr_alignment():
                "QEMU: 0x80 | (cfxha & 0x3F)")
     else:
         record(cat, "EXIT_CFX(cfxha) formula", "FAIL",
-               "QEMU patch 未找到 spec/Kaiwu §7.1 其它 cfx 段公式")
+               "QEMU patch 未找到 sdd/spec/Kaiwu §7.1 其它 cfx 段公式")
 
     stale = sorted(set(re.findall(
         r'DADAO_EXIT_(?:CFXMEM|CFXREG|CFXPERM|CFXESC|UNMAPPED|ILLI|UNDI|'
@@ -464,7 +464,7 @@ def check_adr_alignment():
                "QEMU patch 未找到 §7.1 公式编译期自检")
 
     # --- CFXMEM routing boundary: umon segment cfxha == 0 ---
-    # Source: spec/Kaiwu (cfxha-0 OOB and other unmapped => CFXMEM).
+    # Source: sdd/spec/Kaiwu (cfxha-0 OOB and other unmapped => CFXMEM).
     umon_match = re.search(r'DADAO_CFXHA_UMON\s+(\d+)', patch_content)
     if umon_match:
         actual = int(umon_match.group(1))
@@ -479,7 +479,7 @@ def check_adr_alignment():
                "QEMU patch 未找到 DADAO_CFXHA_UMON")
 
     # --- exit port device removed (C1 step2; ADR-0020 D8) ---
-    # Source: ADR-0020 D8/D15 + spec/Kaiwu . The legacy exit-port MMIO
+    # Source: ADR-0020 D8/D15 + sdd/spec/Kaiwu . The legacy exit-port MMIO
     # device is deleted in step2; the halt protocol is semihosting SYS_EXIT.
     # therefore asserts the constants/device are GONE (was: the
     # retained device constant).
@@ -505,7 +505,7 @@ def check_adr_alignment():
         record(cat, "dual_image_bios_kernel", "FAIL",
                "QEMU patch 未找到缺少 -bios/-kernel 时的报错退出逻辑")
 
-    # --- Exit code mapping: per-cause constants are gone (spec/Kaiwu) ---
+    # --- Exit code mapping: per-cause constants are gone (sdd/spec/Kaiwu) ---
     # The monitor/other-cfx formulas above are the only mapping; there is no
     # per-cause 0x80|bit code to assert anymore.
 
@@ -551,7 +551,7 @@ def check_adr_alignment():
                    f"{prow.ram_base:#x}+{prow['ram_size']:#x}")
 
     # --- Harness fault code mapping (tests/shared/signature.py) ---
-    # Source: spec/Kaiwu . The shared signature module decodes the monitor
+    # Source: sdd/spec/Kaiwu . The shared signature module decodes the monitor
     # segment by cause index (bit3:0); no per-cause exit constants.
     harness_run_content = load_file("tests/shared/signature.py")
     if harness_run_content:
@@ -698,9 +698,9 @@ def check_schema_harness():
 def check_opcodes_cross():
     cat = "4.Opcodes"
 
-    opcodes_path = os.path.join(REPO_ROOT, "contracts", "opcodes.yaml")
+    opcodes_path = os.path.join(REPO_ROOT, "sdd", "data", "opcodes.yaml")
     if not os.path.isfile(opcodes_path):
-        record(cat, "opcodes.yaml 存在", "FAIL", "contracts/opcodes.yaml 未找到")
+        record(cat, "opcodes.yaml 存在", "FAIL", "sdd/data/opcodes.yaml 未找到")
         return
     record(cat, "opcodes.yaml 存在", "PASS", "")
 
@@ -714,7 +714,7 @@ def check_opcodes_cross():
         records = _yaml.safe_load(f)
 
     # --- opcodes.yaml 条目数（跨载体推导） ---
-    # Source: contracts/opcodes.yaml 条目总数 + M1 身份数
+    # Source: sdd/data/opcodes.yaml 条目总数 + M1 身份数
     # M1 身份数与 inventory.md（独立载体）交叉校验；总计 = len(records)（契约当前值）
     total = len(records)
     m1_count = sum(1 for r in records if r.get("scope") == "m1")
@@ -783,7 +783,7 @@ def check_opcodes_cross():
         record(cat, "QEMU trans ↔ opcodes.yaml", "FAIL", out)
 
     # --- LLVM lit format 族覆盖（跨载体交叉：opcodes.yaml M1 format 集 ↔ lit patterns） ---
-    # Source: contracts/opcodes.yaml M1 条目的 format 字段（契约）；toolchain/tests/unit/llvm/lit/MC/DADAO/*.s（实现）
+    # Source: sdd/data/opcodes.yaml M1 条目的 format 字段（契约）；toolchain/tests/unit/llvm/lit/MC/DADAO/*.s（实现）
     # 断言：每个 M1 format 族至少有 1 条 lit @@ OBJ: pattern（其 opcode 匹配该族的 opcodes 条目）
     # 判定法：提取 @@ OBJ: 行的 4 字节 opcode word，在 opodes.yaml 中找 (word & mask)==value
     #         的唯一匹配条目，取其 format 字段作为该 pattern 的族归属

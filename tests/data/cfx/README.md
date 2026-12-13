@@ -1,8 +1,8 @@
 # cfx 寄存器覆盖矩阵（M20 三方一致性口径）
 
-本目录是 `cfx-data` 的交付数据：只从 `spec/DADAO-12`（0.8.1）、
-`.tao/contracts/contract-see.md`、`spec/Kaiwu-测试机运行环境.md` 与
-`contracts/`（`cfx-aliases.txt` / `machine.yaml` / `exec-envs.yaml`）派生，
+本目录是 `cfx-data` 的交付数据：只从 `sdd/spec/DADAO-12`（0.8.1）、
+`sdd/contracts/contract-see.md`、`sdd/spec/Kaiwu-测试机运行环境.md` 与
+`sdd/data/`（`cfx-aliases.txt` / `machine.yaml` / `exec-envs.yaml`）派生，
 **不读引擎实现**，也不运行引擎。`cfx-oracle` 用它逐行核对 QEMU / gem5 / RTL。
 `cfx_blk`（cfxha 33）的行由 `cfx-blk` 按 `DADAO-12 §4.12`（0.8.5-rc）补入。
 
@@ -14,7 +14,7 @@
   `cg0–63 × rc0–63` 被**恰好一行**覆盖；行可以覆盖 rc/cg 区间或数组（`[i]`）。
 - `cfx-platform-applicability.tsv`：cfx 级平台适用性（Tiny / Vast / QEMU user），
   以及 reserved cfxha 段（6–14、16–31、34–60）。
-- 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + spec/契约，退出码 0/1）；其中 `profile-ranges` 把 `spec/Kaiwu §3` 与 `contract-see §3` 的 Tiny/Vast 实现范围**分别**与本表 `tiny/vast=implemented` 双向比对——两文档各自少、多、解析失败均红，不取并集（并集会掩盖「单文档缺失、另一文档补偿」的漂移）。
+- 检查器：`tools/testcases/integ/check_cfx_coverage.py`（只读上表 + 规范/契约，退出码 0/1）；其中 `profile-ranges` 把 `sdd/spec/Kaiwu §3` 与 `contract-see §3` 的 Tiny/Vast 实现范围**分别**与本表 `tiny/vast=implemented` 双向比对——两文档各自少、多、解析失败均红，不取并集（并集会掩盖「单文档缺失、另一文档补偿」的漂移）。
 - `three-way-report.md`：`cfx-oracle` 初版、`cfx-vast-geometry` 随 Vast 新几何
   复核的 QEMU/gem5/RTL × Vast/Tiny 实测报告（覆盖统计、差异清单、不可断言
   复位项的逐类依据）。
@@ -38,7 +38,7 @@
   `not-applicable`；由 `cfx-platform-applicability.tsv` 与 `arch` 机械派生。
 - `basis`：仅当某平台状态与派生值不同（平台特有例外）时给出依据，必须可解析为
   `<doc> §<节>`；平时为 `—`。
-- `source`/`anchor`：spec/契约出处（`DADAO-12 §3.1`、`Kaiwu §3` 等）与
+- `source`/`anchor`：规范/契约出处（`DADAO-12 §3.1`、`Kaiwu §3` 等）与
   该节内可 grep 的字面锚点；检查器逐行校验节存在且锚点落在节内。
   `cg0`–`cg2` 的 `rc4`–`rc13` 保留规则由 `§3.1` 统一陈述（`§3.2`/`§3.3` 只列寄存器表），
   故这些行引用 `DADAO-12 §3.1`；`rc16`–`rc63` 及各 cfx 未定义的 cg/rc 统一引
@@ -101,8 +101,8 @@
 
 1. **覆盖完整 + 唯一归属**：每个非 reserved cfx 的 `64 cg × 64 rc` 恰好一行；
    任何缺格/重复格都失败。计数现场派生（检查器打印），不写死在本文件。
-2. **spec 寄存器 1:1**：`arch=implemented` 且有名寄存器必须与 `contracts/cfx-aliases.txt`
-   （由 `tools/spec/gen_cfx_aliases.py` 从 spec 生成）逐格一一对应：缺一、多个、
+2. **spec 寄存器 1:1**：`arch=implemented` 且有名寄存器必须与 `sdd/data/cfx-aliases.txt`
+   （由 `sdd/tools/gen_cfx_aliases.py` 从 spec 生成）逐格一一对应：缺一、多个、
    名字不符都失败。`cfx_ptw cg8 rc4`（spec 无符号名）与 `cg7` scratch
    （`DADAO-12 §3.8`：无符号别名）是两处显式例外。
 3. **reserved ⇒ CFXREG**：`arch=reserved ⇔ class=reserved ⇔ access=CFXREG`，

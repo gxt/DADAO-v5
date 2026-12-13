@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """validate_vectors.py — `tests/inst` 的载体结构、inventory 同步与覆盖率声明门控。
 
-Spec-first：判定依据 `contracts/opcodes.yaml` 与 `tests/inst/inventory.md`；**不**读取
+Spec-first：判定依据 `sdd/data/opcodes.yaml` 与 `tests/inst/inventory.md`；**不**读取
 LLVM/QEMU 产物，不从实现反推。
 
 载体模型（`ISS-413`；YAML 载体已全退役）：
   * **`.S`**（`tests/inst/<册>/<id>.S`）是**唯一**执行型载体：类级/逐例覆盖由 L2
     `make check-inst-asm` 逐镜像执行承担（链例比结果字节流、故障例比 monitor 段退出码）。
     本脚本只断言载体**结构完好**：
-      - stem 是 `contracts/opcodes.yaml` 的**任一** scope 身份（拼错/孤儿 ⇒ 报错）；
+      - stem 是 `sdd/data/opcodes.yaml` 的**任一** scope 身份（拼错/孤儿 ⇒ 报错）；
       - 同一 stem 只能有一个 `.S`（`run_asm_suite` 按 stem 去重会让第二份静默失效）；
       - 含 ≥1 用例行（链例或故障例），检查点号 1..N 连续（复用
         `run_asm_suite.scan_source`，与执行门控同一真源）；
       - **非 id 载体**（文件 stem 不是 opcode 身份，如保留编码）必须在
         `NON_ID_CARRIERS` **显式登记**并由 `tests/inst.yaml` 索引（不做目录级豁免）。
   * inventory 的 `file` 列必须指向现场存在的载体（basename 在 `tests/inst/<册>/` 下唯一命中）。
-  * inventory 的 M1 行集 == `contracts/opcodes.yaml` 的 `scope == "m1"` 身份集（无缺/无多/无重复）；
+  * inventory 的 M1 行集 == `sdd/data/opcodes.yaml` 的 `scope == "m1"` 身份集（无缺/无多/无重复）；
     每行至少声明一类覆盖（不得静默缺席）。
 
 YAML 逐 case 校验（schema/类级覆盖）与两条 `br.*` 守卫（PC 期望必须存在、
@@ -192,15 +192,15 @@ def scan_asm_carriers(repo_dir, known_ids, errors):
 def main():
     repo_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                             "..", ".."))
-    opcodes_path = os.path.join(repo_dir, "contracts", "opcodes.yaml")
+    opcodes_path = os.path.join(repo_dir, "sdd", "data", "opcodes.yaml")
     if not os.path.exists(opcodes_path):
-        print("ERROR: contracts/opcodes.yaml not found", file=sys.stderr)
+        print("ERROR: sdd/data/opcodes.yaml not found", file=sys.stderr)
         sys.exit(1)
 
     try:
         _m1, by_id, dups, all_records = load_opcodes(opcodes_path)
     except (ValueError, KeyError) as exc:
-        print("ERROR: cannot load contracts/opcodes.yaml: %s" % exc, file=sys.stderr)
+        print("ERROR: cannot load sdd/data/opcodes.yaml: %s" % exc, file=sys.stderr)
         sys.exit(1)
 
     errors = []

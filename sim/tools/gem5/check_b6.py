@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B6 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
+`sdd/data/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The per-id rule_refs/legality/format and the contract-wide
 rule counts (encode_cfx_reserved 5, encode_sbz 15, dst_rd0 12) are validated
 against the contract.  The 12 `lr.*` rows are additionally cross-checked against
@@ -27,14 +27,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
+from sdd.tools.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
 B6_ID = re.compile(r"^\[PASS\] b6-id (\S+)$", re.MULTILINE)
 # The snapshot under tests/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
 MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
 
-# contracts/opcodes.yaml rule_refs for the 30 B6 rows, by id.  Written out one
+# sdd/data/opcodes.yaml rule_refs for the 30 B6 rows, by id.  Written out one
 # id at a time: batch membership is never guessed from a mnemonic, and the
 # three LR/SC families (width x order) have distinct rows.
 _RULE_CFX = ("encode_cfx_reserved",)

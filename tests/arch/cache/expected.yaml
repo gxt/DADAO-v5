@@ -1,7 +1,7 @@
 # tests/arch/cache/expected.yaml — cfx5（`cfx_cache`）三方用例的签名流登记
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/cache/cache_oracle.py`
-# 的现场派生（`contract-cache` / `contract-see` / `contracts/opcodes.yaml`）；
+# 的现场派生（`contract-cache` / `contract-see` / `sdd/data/opcodes.yaml`）；
 # 两个承载（`check_cache.py` / `check_cache_rtl.py`）的 `--selfcheck` 与派生值
 # **双向**核对，`run_arch.py --self-test` 另做结构校验。两者不符即红。
 #

@@ -12,7 +12,7 @@ started by one session *replaces binaries another session is reading*:
 * the mirror image is **false PASS**: a batch that read the *old* binary proves
   nothing about the current source.
 
-gate.lock (docs/Process-07) only serializes make targets inside one
+gate.lock (sdd/process/Process-07) only serializes make targets inside one
 worktree and says nothing to a *reader*: a review runs
 ``python3 tests/ee-tiny/run_inst_tiny.py`` directly, takes no lock, and
 cannot tell that ``gem5.opt`` is being rewritten.
@@ -885,7 +885,7 @@ class ReadGuard:
         for line in diff:
             print(f"  {line}", file=sys.stderr)
         print("  => the observations above cannot be attributed to one binary; "
-              "re-run when no writer is active (see docs/Process-07 §2.1)",
+              "re-run when no writer is active (see sdd/process/Process-07 §2.1)",
               file=sys.stderr, flush=True)
         return False
 
@@ -1361,7 +1361,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="writer_guard.py",
         description="Shared build-tree / install-root writer registry + read "
-                    "guard (ISS-373; docs/Process-07 §2.1).")
+                    "guard (ISS-373; sdd/process/Process-07 §2.1).")
     parser.add_argument("--self-test", action="store_true",
                         help="run the injection self-test and exit")
     parser.add_argument("--keep", action="store_true",

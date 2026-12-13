@@ -3,7 +3,7 @@
 
 Stage A3 ("the cross toolchain can produce a static minimal
 program"): the DADAO port of musl lives as a tree-shaped patch set
-(``toolchain/musl/patches/**`` + ``series``, docs/Process-01); this script
+(``toolchain/musl/patches/**`` + ``series``, sdd/process/Process-01); this script
 turns it into artifacts and proves the compiler/linker can produce a static
 DADAO executable:
 

@@ -12,10 +12,10 @@
 ## 1. 输入与身份
 
 - 机器指纹：qemu `10291d6b5b99d90f443958ed17963e33`、gem5 `093790ce03b74c7f22c50070a3e82e2b`、chipyard `4e072a711afdca8a36788f9a9958e896`；bootrom `514300876ea66ec108396334f3ef2b0f` · llvm-mc `0979c46865dcd3ba639b7f3d9292c80c`
-- `.tao/contracts/contract-isa.md` sha256 `f2118f4446188169`
-- `spec/SimRISC-07-浮点运算.md` sha256 `e884712ecfdf8c80`
+- `sdd/contracts/contract-isa.md` sha256 `f2118f4446188169`
+- `sdd/spec/SimRISC-07-浮点运算.md` sha256 `e884712ecfdf8c80`
 - `tests/inst.yaml` sha256 `ed7d56b308fd724e`
-- `contracts/opcodes.yaml` sha256 `f4758120b3c16129`
+- `sdd/data/opcodes.yaml` sha256 `f4758120b3c16129`
 - run `int/book`：637 条记录 sha256 `9dcbeb102b27af10`
 - run `fp/book`：227 条记录 sha256 `b37d1003394bbaaf`
 
@@ -43,7 +43,7 @@
 
 ### spec 歧义（含已登记待裁定）（2）
 
-- `ISS-443`：`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧；不覆盖理由：载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在单链例镜像内观测；需要专驱动（另立任务）
+- `ISS-443`：`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`sdd/spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧；不覆盖理由：载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在单链例镜像内观测；需要专驱动（另立任务）
 - `ISS-440`：「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在 M13 冻结判据内；不覆盖理由：单 hart 机型，多 hart 原子语义无观测载体（记 GAP，不造用例）
 
 ### 实现缺陷（1）
@@ -96,11 +96,11 @@
 ## 6. 待裁定项（spec 口径 / 实现归口）
 
 - 载体面内 spec 歧义：**0** 条（none）
-- `ISS-443`（spec）：`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧
+- `ISS-443`（spec）：`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`sdd/spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧
   - 依据：`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 文件头 GAP 段：chipyard 清 / qemu 仅同步异常清 / gem5 不清 ⇒ 载体只留 GAP、不把任一平台行为写成期望
   - 本矩阵不覆盖：载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在单链例镜像内观测；需要专驱动（另立任务）
 - `ISS-440`（spec）：「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在 M13 冻结判据内
-  - 依据：`spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体
+  - 依据：`sdd/spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体
   - 本矩阵不覆盖：单 hart 机型，多 hart 原子语义无观测载体（记 GAP，不造用例）
 - `ISS-433`（implementation）：`trap cfx_power` 的语义：chipyard 报 ILLI，qemu/gem5 进 power 向量——是 RTL 缺实现还是 spec 未明
   - 依据：`cfx-vectors` 实测；属 cfx 面（册 `11-cfx`）

@@ -26,9 +26,9 @@ owner:
     (`dadao_ret_from_fork`);
   * `TASK_DEAD`                               -> `include/linux/sched.h`;
   * the body's two return codes               -> `k4_kthread_selftest.c`;
-  * the guest FAIL segment                    -> `spec/Kaiwu §7.1`;
+  * the guest FAIL segment                    -> `sdd/spec/Kaiwu §7.1`;
   * the page size                             -> the image's own `.config`
-    (checked against `spec/DADAO-12 §2.2.2`);
+    (checked against `sdd/spec/DADAO-12 §2.2.2`);
   * `mm`/`mm_users` existence and meaning     -> `include/linux/mm_types.h` /
     `include/linux/sched.h` (a kernel thread's `mm` is NULL; `mm_users` is the
     count a `CLONE_VM` clone adds a reference to, so `kernel_thread()` from a
@@ -96,7 +96,7 @@ SCRATCH = (Path(os.environ.get("K4KT_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k4-kthread-probe") / "check-linux-k4-kthread")
 
-SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
+SPEC_DADAO12 = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 SOURCE = linux_paths.linux_source_dir()
 
 SELFTEST_C = "arch/dadao/kernel/k4_kthread_selftest.c"
@@ -205,7 +205,7 @@ def config_enabled(config: str, symbol: str) -> bool:
 
 
 def spec_page_geometry() -> tuple[int, int]:
-    """(page offset bits, 64 KiB page shift) from spec/DADAO-12 §2.2.2."""
+    """(page offset bits, 64 KiB page shift) from sdd/spec/DADAO-12 §2.2.2."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     sec = text[text.index("#### 2.2.2"):]
     sec = sec[:sec.index("#### 2.2.3")]
@@ -217,16 +217,16 @@ def spec_page_geometry() -> tuple[int, int]:
 
 
 def exit_segments() -> dict:
-    """spec/Kaiwu §7.1's guest FAIL segment, parsed (no literal here)."""
-    text = (SOURCE.parents[1] / "spec" / "Kaiwu-测试机运行环境.md")
+    """sdd/spec/Kaiwu §7.1's guest FAIL segment, parsed (no literal here)."""
+    text = (SOURCE.parents[1] / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     if not text.is_file():
-        text = _REPO / "spec" / "Kaiwu-测试机运行环境.md"
+        text = _REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md"
     body = text.read_text(encoding="utf-8")
     # The table row `| `0x01`–`0x7F` | guest | ...` is the authoritative shape;
     # the prose repeats it with the same backticks, so one pattern covers both.
     m = re.search(r"`0x01`\s*[-–]\s*`0x([0-7][0-9a-fA-F])`", body)
     if not m:
-        raise SystemExit("k4_kthread_probe: spec/Kaiwu §7.1 has no guest segment")
+        raise SystemExit("k4_kthread_probe: sdd/spec/Kaiwu §7.1 has no guest segment")
     return {"guest_max": int(m.group(1), 16)}
 
 
@@ -556,7 +556,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
               [name for name in ("k4kt_case_k1", "k4kt_case_k2", "k4kt_case_k3")
                if f"static void {name}(void)" in kernel_text(SELFTEST_C)])
     codes = selftest_fail_codes()
-    rep.check("S6", "FAIL 码都在 spec/Kaiwu §7.1 的 guest 段内", [],
+    rep.check("S6", "FAIL 码都在 sdd/spec/Kaiwu §7.1 的 guest 段内", [],
               [f"{name}={value:#x}" for name, value in codes.items()
                if not 1 <= value <= d["guest_max"]])
 

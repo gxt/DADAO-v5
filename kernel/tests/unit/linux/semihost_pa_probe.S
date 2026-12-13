@@ -4,13 +4,13 @@
 @@ same power -> hmon -> smon chain `check-linux-k1` boots the kernel through),
 @@ so it is entered exactly like the kernel image: PTW is already on and PTBR
 @@ points at the prebuilt table, which maps exactly ONE 512 MiB superpage at the
-@@ kernel-window base with `VA = PA + BIAS` (spec/Kaiwu §6.3, contract
-@@ `contracts/linux-boot.yaml`).
+@@ kernel-window base with `VA = PA + BIAS` (sdd/spec/Kaiwu §6.3, contract
+@@ `sdd/data/linux-boot.yaml`).
 @@
 @@ Consequence used by this probe: every datum below lives at `PA < 512 MiB`, so
 @@ its PA, *taken as a VA*, is outside the mapped superpage and therefore
 @@ unmapped.  Handing semihosting the PA is exactly the "read from the PA of an
-@@ unmapped VA" case required by spec/Kaiwu §5.2 and contract-semihosting
+@@ unmapped VA" case required by sdd/spec/Kaiwu §5.2 and contract-semihosting
 @@ §2 ("指针一律为 PA，不经页表翻译"):
 @@   * a responder that walks the page table faults on it (bug),
 @@   * a responder that reads physical memory does not.

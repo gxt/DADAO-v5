@@ -67,7 +67,7 @@
 	TEST_AR_ORRR        16, ext.so, rd9, 0xFFFFFFFFFFFFFFFF, rd11, 0x0000000000000007, rd11, 0x0000000000000007, 0x0000000000000007
 
 	@@ ---- 起始位越界（`rdHD > 63`）：`hd = rdHD[5:0]`、越界位忽略、**不抛 ILLI** ----
-	@@ 依据 `spec/SimRISC-04`：「`orrr` 形式的 `hd` 取 `rdHD` 的低 6 位（`hd = rdHD[5:0]`），
+	@@ 依据 `sdd/spec/SimRISC-04`：「`orrr` 形式的 `hd` 取 `rdHD` 的低 6 位（`hd = rdHD[5:0]`），
 	@@ `rdHD` 的更高位被忽略、不触发异常」（定稿）。
 	@@ 用户裁定（2026-11-13，）：「`ext.*` 的 orrr 形式，`rdHD` 取低 6 位作起始位 `hd`
 	@@   后继续执行，不抛 ILLI」⇒ 以下 6 例期望按手算给（抄任一平台输出当期望 = 禁止）。

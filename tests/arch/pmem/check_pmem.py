@@ -3,16 +3,16 @@
 
 期望值**现场**从真源派生，不从 RTL 观测值反推：
 
-  * `cfx_pmem` 的 cfxha（32）：`contracts/cfx-aliases.txt` / `contract-see`；
-  * cg/rc 行号与访问属性：`spec/DADAO-12` 的专有寄存器表；
+  * `cfx_pmem` 的 cfxha（32）：`sdd/data/cfx-aliases.txt` / `contract-see`；
+  * cg/rc 行号与访问属性：`sdd/spec/DADAO-12` 的专有寄存器表；
   * `dma_ctrl`/`dma_status` 位定义与 `ERR_CODE` one-hot 位号：正文与
     ERR_CODE 表；
   * `dma_size` 合法范围 `1..2^29`：正文；
-  * cfx_pmem SRAM 基址/大小：`spec/Kaiwu` 的地址表；
+  * cfx_pmem SRAM 基址/大小：`sdd/spec/Kaiwu` 的地址表；
   * `PMEM_DMA` 的源身份 = 源 cfxha（bit 32）与掩码位：`contract-see`、
      D2；
   * `CFXREG`/`CFXESC` 位号：异常原因表；
-  * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
+  * `cfx2rd`/`cfx2rc`/`escape` 编码：`sdd/data/opcodes.yaml`；
   * `cause_ip` 的期望：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
 `pmem_exist` 的读回值不是 spec 指定的常量：本测试机约定 **64 个 PM 区域全部
@@ -36,10 +36,10 @@ import sys
 
 import yaml
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
-KAIWU = "spec/Kaiwu-测试机运行环境.md"
-CONTRACT = ".tao/contracts/contract-see.md"
-ALIASES = ".tao/contracts/contract-cfx-aliases.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
+CONTRACT = "sdd/contracts/contract-see.md"
+ALIASES = "sdd/contracts/contract-cfx-aliases.md"
 ADR = ".tao/adr/adr-0064-interrupt-source-pending-mask-ack.md"
 
 # Probe inputs (not oracle values): patterns the probe writes and the SRAM
@@ -77,11 +77,11 @@ def facts(root):
     if pmem_ha != 32:
         raise OracleError("cfx_pmem cfxha must be 32, spec says %d" % pmem_ha)
 
-    # cfx_pmem's SRAM base/size (`spec/Kaiwu` address table).
+    # cfx_pmem's SRAM base/size (`sdd/spec/Kaiwu` address table).
     m = re.search(r"^\|\s*\*\*cfx_pmem SRAM\*\*\s*\|\s*`0x([0-9a-fA-F_]+)`\s*\|\s*"
                   r"(\d+)\s*KiB", kaiwu, re.M)
     if not m:
-        raise OracleError("spec/Kaiwu: cfx_pmem SRAM row not found")
+        raise OracleError("sdd/spec/Kaiwu: cfx_pmem SRAM row not found")
     sram_base = int(m.group(1).replace("_", ""), 16)
     sram_size = int(m.group(2)) * 1024
 
@@ -221,7 +221,7 @@ def facts(root):
 
 
 def parse_opcode(root, ident):
-    path = pathlib.Path(root) / "contracts" / "opcodes.yaml"
+    path = pathlib.Path(root) / "sdd" / "data" / "opcodes.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for entry in data:
         if isinstance(entry, dict) and entry.get("id") == ident:

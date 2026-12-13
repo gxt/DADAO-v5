@@ -18,7 +18,7 @@
 @@ 选择目标模式（0 = umon/U、2 = smon/S、3 = hmon/H），同一份期望表见
 @@ `check_mode_entry.py`。运行方式见运行期证据脚本。
 @@
-@@ 入口约定：chipyard 的固定 BootROM（`spec/Kaiwu`）以 `cfx_power` 在 hypv
+@@ 入口约定：chipyard 的固定 BootROM（`sdd/spec/Kaiwu`）以 `cfx_power` 在 hypv
 @@ 直接跳到 `ENTRY`，所以本探针在 `_start` 正是 “cfx_power + hypv”。它按 TMODE
 @@ 写目标 cfx 的 hypv 行（`switch_run_mode` / `excp_vector`），再 `trap` 进目标
 @@ cfx —— 这就第 1/6/7 步的“合法且被允许 → CFXTRAP, 目标 cfxha”路径。
@@ -28,7 +28,7 @@
 @@   * 每一处同步异常的 `excp_cause_ip` 都记为**完整 64 位地址**，期望值
 @@     由 ELF 符号表（`llvm-nm`）给出，不从注入后的镜像反推；
 @@   * `cause_id` 记**完整 64 位**（扁平位图），期望由
-@@     `spec/DADAO-12` + `.tao/contracts/contract-see.md` 现场派生；
+@@     `sdd/spec/DADAO-12` + `sdd/contracts/contract-see.md` 现场派生；
 @@   * 签名槽顺序固定（见 checker 的 SLOTS）；任何“本该发生却没有发生”的路径都会
 @@     多记一个 FAIL 槽并以非零退出码结束（`0xE1` 无异常 / `0xE2` 误入 hmon /
 @@     `0xE3` switch 未生效）。

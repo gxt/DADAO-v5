@@ -12,10 +12,10 @@
 @@ RUN: cmp %t.power %t.power63
 
 @@ M20 cfx 编号迁移（定版 0.8.1）后的标量别名钉位。
-@@ 期望编码独立派生自 contracts/opcodes.yaml（trap op=0x7F、mask=0xFF000000、
-@@ immu18[17:0] 此处为 0）与 .tao/contracts/contract-cfx-aliases.md（标量表）：
+@@ 期望编码独立派生自 sdd/data/opcodes.yaml（trap op=0x7F、mask=0xFF000000、
+@@ immu18[17:0] 此处为 0）与 sdd/contracts/contract-cfx-aliases.md（标量表）：
 @@   cfx_uart = 61、cfx_time = 62、cfx_power = 63；33 = cfx_blk，34 归 reserved（无别名）。
-@@ 运行期表 contracts/cfx-aliases.txt 由 toolchain/tools/llvm/gen_cfx_alias_table.py 从
+@@ 运行期表 sdd/data/cfx-aliases.txt 由 toolchain/tools/llvm/gen_cfx_alias_table.py 从
 @@ spec 投影生成（`make check-cfx-alias-table` 漂移门控）。
 @@
 @@ 本向量能失败：表里若把 uart/time 换回旧编号、或改动 33=cfx_blk 的绑定 / 给 34 挂上名字，

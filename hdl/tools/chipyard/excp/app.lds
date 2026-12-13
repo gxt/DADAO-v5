@@ -1,14 +1,14 @@
 /*
  * app.lds RTL case layout (Kaiwu-Tiny).
  *
- * The ELF is the *application* only (spec/Kaiwu 装载语义): the single
+ * The ELF is the *application* only (sdd/spec/Kaiwu 装载语义): the single
  * PT_LOAD segment sits in SRAM, `e_entry` is the fixed entry, and the BootROM /
  * hmon firmware comes from the fixed image.  The program is one object with
  * `_start` at the entry, so every `.equ ENTRY + off` in the source is the real
  * address; the ASSERTs below turn a layout slip into a link failure.
  */
 
-/* 派生自 contracts/machine.yaml tiny ram.base(0xffff_ff00_0000) + 0x2000 */
+/* 派生自 sdd/data/machine.yaml tiny ram.base(0xffff_ff00_0000) + 0x2000 */
 ENTRY_ADDR = 0xffffff002000;
 
 ENTRY(_start)

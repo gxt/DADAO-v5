@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gem5-config", default=None,
                     help="gem5 SE 配置路径（缺省 = configs/dadao/se.py）")
     ap.add_argument("--cycle-table", default=None,
-                    help="gem5 timed 配置的周期表（缺省 = contracts/wuming-cycles.yaml）")
+                    help="gem5 timed 配置的周期表（缺省 = sdd/data/wuming-cycles.yaml）")
     ap.add_argument("--gem5-timeout", type=int, default=300,
                     help="单次 gem5 超时秒（gem5 腿）")
     ap.add_argument("--entry-state", default=None,

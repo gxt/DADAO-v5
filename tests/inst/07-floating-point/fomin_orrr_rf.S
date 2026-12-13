@@ -47,7 +47,7 @@
 	@@ 目的 = 源D（rf9 = min(2.5, rf9)）
 	TEST_FP3	16, fo, fomin, rf9, rf6, 0x4004000000000000, rf9, 0x3FF8000000000000, 0, 0x3FF8000000000000, 0x00
 
-	@@ ---- 收窄补点（原 C 探针覆盖、本载体缺的边界，依据 `spec/SimRISC-07`）----
+	@@ ---- 收窄补点（原 C 探针覆盖、本载体缺的边界，依据 `sdd/spec/SimRISC-07`）----
 	@@ 单 NaN 的第 4 条对「带符号位的 qNaN」同样成立：min(−qNaN, 1.0) = 1.0，qNaN 不置标志
 	TEST_FP3	17, fo, fomin, rf5, rf6, 0xFFF8000000000000, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x00
 	@@ 第 1 条按数值序含次正规：min(minsub, maxsub) = minsub

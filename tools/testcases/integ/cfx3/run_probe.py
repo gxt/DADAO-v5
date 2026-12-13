@@ -53,7 +53,7 @@ LAYOUTS = {
         "code_start": 0x100000, "code_limit": 0x80000,
     },
     # chipyard RTL Vast：+loadmem 的 H 态窗口 = hmon SRAM（入口 base+0x2000，
-    # spec/Kaiwu 的 64 KiB mode SRAM 布局：ENTRY/代码窗口 0x2000–0xBFFF，
+    # sdd/spec/Kaiwu 的 64 KiB mode SRAM 布局：ENTRY/代码窗口 0x2000–0xBFFF，
     # SIGNATURE 0x1000–0x17FF（2 KiB），STACK 从 0xC000 起）。签名落 spec 的
     # SIGNATURE（base+0x1000），每子批 ≤240 槽 = 1920 B < 2 KiB；本探针不用栈。
     "vast-rtl": {
@@ -126,7 +126,7 @@ def accepted_diff(d, causes):
 
 DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_SHIM = REPO / "tools/testcases/parity/qemu_gem5_shim.py"
-SPEC_KAIWU = REPO / "spec/Kaiwu-测试机运行环境.md"
+SPEC_KAIWU = REPO / "sdd/spec/Kaiwu-测试机运行环境.md"
 VAST_HMON_BASE = 0x0FFF00000000
 
 
@@ -1078,7 +1078,7 @@ def render_report(results, plan_path: Path) -> str:
 
 
 def _spec_mode_sram_area(name: str) -> tuple[int, int]:
-    """从 `spec/Kaiwu` 的 64 KiB mode SRAM 布局表现场取 (偏移, 字节数)。
+    """从 `sdd/spec/Kaiwu` 的 64 KiB mode SRAM 布局表现场取 (偏移, 字节数)。
 
     只取该表里唯一命中 ``NAME`` 的行；缺行/多行 ⇒ RunError。签名落点与容量
     必须来自 spec，不从实现常量反推（Spec-first）。
@@ -1088,7 +1088,7 @@ def _spec_mode_sram_area(name: str) -> tuple[int, int]:
                      r"(B|KiB|MiB)\s*\|\s*`%s`" % re.escape(name), re.M)
     hits = pat.findall(text)
     if len(hits) != 1:
-        raise RunError("spec/Kaiwu §1.1 缺唯一 `%s` 行（命中 %d）"
+        raise RunError("sdd/spec/Kaiwu §1.1 缺唯一 `%s` 行（命中 %d）"
                        % (name, len(hits)))
     off = int(hits[0][0], 16)
     mul = {"B": 1, "KiB": 1024, "MiB": 1024 * 1024}[hits[0][2]]
@@ -1102,7 +1102,7 @@ def _spec_tiny_main_area(name: str) -> tuple[int, int]:
                      r"\|\s*`%s`" % re.escape(name), re.M)
     hits = pat.findall(text)
     if len(hits) != 1:
-        raise RunError("spec/Kaiwu Tiny 主 SRAM 表缺唯一 `%s` 行（命中 %d）"
+        raise RunError("sdd/spec/Kaiwu Tiny 主 SRAM 表缺唯一 `%s` 行（命中 %d）"
                        % (name, len(hits)))
     return int(hits[0][0], 16), int(hits[0][1].replace("_", ""), 16)
 
@@ -1111,7 +1111,7 @@ def _spec_tiny_base() -> int:
     text = SPEC_KAIWU.read_text(encoding="utf-8")
     m = re.search(r"MAIN_SRAM_BASE\s*=\s*0x([0-9a-f_]+)", text)
     if not m:
-        raise RunError("spec/Kaiwu 缺 MAIN_SRAM_BASE")
+        raise RunError("sdd/spec/Kaiwu 缺 MAIN_SRAM_BASE")
     return int(m.group(1).replace("_", ""), 16)
 
 

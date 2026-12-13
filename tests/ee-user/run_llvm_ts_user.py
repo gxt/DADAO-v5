@@ -922,11 +922,11 @@ GUEST_FAULT_NOTES = {
         "qemu instruction semantics and not a backend miscompile.",
 }
 
-# Machine-fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
+# Machine-fault exits (sdd/spec/Kaiwu): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (cfxHA).
 #
 # Only the cfx resources SEE defines can be an "other cfx" target
-# (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
+# (sdd/spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
 # reserved and a reserved cfxha never names an exception target.  A
 # full-range table would invent CFX6..CFX14/CFX16..CFX31/CFX34..CFX60
 # faults, and 0x8D (cfxHA 13) is also the Linux 128+SIGPIPE status gem5 SE
@@ -3479,7 +3479,7 @@ def main() -> int:
     # reap own-session qemu children when an external
     # SIGTERM/SIGINT/SIGHUP kills this runner (must precede any spawn).
     proc_reap.install()
-    # docs/Process-08: a subset run (--only/--limit) must never land in
+    # sdd/process/Process-08: a subset run (--only/--limit) must never land in
     # authoritative/.  Reject before any directory is created.
     subset_bits = []
     if args.only:

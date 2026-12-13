@@ -5,7 +5,7 @@
   python3 sim/tools/qemu/check_harness_ops.py [--yaml <path>] [--harness <path>]
 
 默认：
-  - yaml: contracts/opcodes.yaml
+  - yaml: sdd/data/opcodes.yaml
   - harness: tools/testcases/lib/build_test_binary.py
 
 校验逻辑：
@@ -120,7 +120,7 @@ FUNC_TO_YAML = {
 def main():
     parser = argparse.ArgumentParser(
         description="校验 build_test_binary.py 的 encode_* op 常量与 opcodes.yaml 一致")
-    parser.add_argument("--yaml", default=os.path.join(REPO_ROOT, "contracts",
+    parser.add_argument("--yaml", default=os.path.join(REPO_ROOT, "sdd", "data",
                                                         "opcodes.yaml"),
                         help="opcodes.yaml 路径")
     parser.add_argument("--harness", default=os.path.join(REPO_ROOT, "tools",

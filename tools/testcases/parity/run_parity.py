@@ -88,7 +88,7 @@ STATUSES = ("PASS", "FAIL", "DEFERRED", "SKIP_PROFILE", "BLOCKED", "ERROR",
             "TIMEOUT", "N/A")
 VERDICTS = ("AGREE_PASS", "AGREE_FAIL", "GEM5_ONLY_FAIL", "QEMU_ONLY_FAIL",
             "DIFF", "BLOCKED_SIDE", "N/A")
-# Machine-fault exit codes (spec/Kaiwu): other cfx 0x80-0xBF and
+# Machine-fault exit codes (sdd/spec/Kaiwu): other cfx 0x80-0xBF and
 # monitor 0xC0-0xFF.  Guest PASS is 0x00 only and guest FAIL 0x01-0x7F, so a
 # process status is a machine fault iff it is >= 0x80.
 def _is_machine_fault(rc):
@@ -290,7 +290,7 @@ def enumerate_all(args):
                 live[key] = enumerate_embench(args, profile)
             elif scope == "picolibc":
                 if not machine_profile.suite_enabled(profile, "unit/picolibc"):
-                    live[key] = []  # not in contracts/tests-matrix.yaml
+                    live[key] = []  # not in sdd/data/tests-matrix.yaml
                 else:
                     live[key] = enumerate_picolibc()
     return live
@@ -596,11 +596,11 @@ def build_rows(args, live):
                     for t in templates:
                         rows.append(_row(
                             t, _rec("N/A", None, {"basis":
-                                 "contracts/tests-matrix.yaml "
+                                 "sdd/data/tests-matrix.yaml "
                                  "(tiny has no arch suite)"},
                                     ""),
                             _rec("N/A", None, {"basis":
-                                 "contracts/tests-matrix.yaml "
+                                 "sdd/data/tests-matrix.yaml "
                                  "(tiny has no arch suite)"}, ""),
                             note="arch is Vast-only (tests-matrix)"))
                     continue
@@ -1150,7 +1150,7 @@ def write_markdown(path, ident, rows, counts):
         lines.append("| %s | %s | %s |" % (
             profile, scope, " | ".join(str(c[k]) for k in keys)))
     lines.append("")
-    lines.append("Cells not run by `contracts/tests-matrix.yaml`: `tiny/arch` "
+    lines.append("Cells not run by `sdd/data/tests-matrix.yaml`: `tiny/arch` "
                  "is N/A (tiny has no arch suite); `vast/picolibc` is not run "
                  "(vast has no picolibc suite).")
     lines.append("")
@@ -1175,7 +1175,7 @@ def write_markdown(path, ident, rows, counts):
     lines.append("## N/A / BLOCKED basis")
     lines.append("")
     if any(r["profile"] == "tiny" and r["scope"] == "arch" for r in rows):
-        lines.append("- `tiny/arch`: `contracts/tests-matrix.yaml` (tiny has "
+        lines.append("- `tiny/arch`: `sdd/data/tests-matrix.yaml` (tiny has "
                      "no arch suite; Tiny has no cfx/monitor).")
     if any(r["case_id"].endswith("/math_test") and
            r["gem5"]["status"] == "PASS" for r in rows):
@@ -1523,7 +1523,7 @@ def parse_args(argv):
     if bad:
         ap.error(f"unknown scope(s): {bad}")
     if args.profiles == ["vast"] and "picolibc" in args.scopes:
-        ap.error("picolibc is Tiny-only (contracts/tests-matrix.yaml: vast lacks unit/picolibc)")
+        ap.error("picolibc is Tiny-only (sdd/data/tests-matrix.yaml: vast lacks unit/picolibc)")
     return args
 
 

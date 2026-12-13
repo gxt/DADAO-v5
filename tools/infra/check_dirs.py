@@ -43,6 +43,7 @@ SCAN_GLOBS = [
     "Makefile",
     "hdl/**/*.py",
     "tools/**/*.py",
+    "sdd/**/*.py",
     "sim/**/*.py",
     "tests/**/*.py",
     "toolchain/**/*.py",

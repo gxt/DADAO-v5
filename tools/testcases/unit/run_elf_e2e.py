@@ -18,7 +18,7 @@ expected value (it does NOT rely on lit exit codes):
                                                           -> guest exit code
 
 The application ELF follows the Kaiwu-Tiny load contract
-(spec/Kaiwu): crt + program are linked into SRAM and e_entry is the
+(sdd/spec/Kaiwu): crt + program are linked into SRAM and e_entry is the
 fixed 0xffff_ff00_2000; the fixed BootROM firmware is supplied separately and
 performs the real power -> hmon -> entry handover.
 
@@ -79,10 +79,10 @@ import writer_guard  # noqa: E402
 
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 
-# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
+# Machine fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).  Only the cfx resources the SEE defines get a CFX<..>
-# name (spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/
+# name (sdd/spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/
 # 34-60 are reserved -- a 128+signo guest-death status such as 141 must not
 # become CFX13.
 _OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))

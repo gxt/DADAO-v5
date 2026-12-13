@@ -4,12 +4,12 @@
 
 期望值**现场**从真源派生，不从平台输出反推：
 
-  * **中断进入是保留标记的清除事件**：`spec/SimRISC-12`「保留机制」列出的
+  * **中断进入是保留标记的清除事件**：`sdd/spec/SimRISC-12`「保留机制」列出的
     清除事件包含「异常或中断进入」，且「如果 hart 在 lr 和 sc 之间执行了异常
     处理程序，sc 必定失败」。本文件断言两者在 spec 中原文存在，并从
     「则不执行写入操作，并把 rdHB 寄存器设置成 N」现场取得失败结果 N。
   * **lr 加载**：同节「lr 指令是从内存地址 rbHD 中加载内容到 rdHC 寄存器」。
-  * **异步进入/返回精确点**：`spec/DADAO-12（四）（七）`——异步在指令边界
+  * **异步进入/返回精确点**：`sdd/spec/DADAO-12（四）（七）`——异步在指令边界
     识别、被中断指令**已提交**、`async_cause_ip` = **提交后的 `rb0`**、返回点
     相同且**不重放**；`excp_async_num` 每次进入 +1、`escape_num` 每次 escape +1。
   * 源身份/mask/pending/ack、`cg15` 槽位、模式编码等复用
@@ -47,7 +47,7 @@ unpack = core.unpack
 check = core.check
 read = core.read
 
-SIM = "spec/SimRISC-12-其它指令.md"
+SIM = "sdd/spec/SimRISC-12-其它指令.md"
 
 
 class OracleError(core.OracleError):
@@ -55,7 +55,7 @@ class OracleError(core.OracleError):
 
 
 def facts(root):
-    """`check_cfx15_xcut.facts()` + `spec/SimRISC-12` / `DADAO-12` 条款。"""
+    """`check_cfx15_xcut.facts()` + `sdd/spec/SimRISC-12` / `DADAO-12` 条款。"""
     f = xcut.facts(root)
     sim = read(root, SIM)
 

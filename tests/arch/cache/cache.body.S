@@ -17,7 +17,7 @@
 @@     合法命令被接受无效果、非法编码仍 ⇒ CFXREG；只 hmon。
 @@
 @@ 期望值见 `cache_oracle.py`（现场从 `contract-cache` / `contract-see` /
-@@ `contracts/opcodes.yaml` 派生）；本文件只把实测写进签名流。
+@@ `sdd/data/opcodes.yaml` 派生）；本文件只把实测写进签名流。
 @@
 @@ 寄存器约定：body 用rd5–rd15、rb5/rb7–rb10；环境保留 rb1 = 栈、rb6 = 退出
 @@ 例程、rb30 = 签名写指针（SIG_BEGIN 另用 rd20 预填；自修改代码行的 16 位立即数

@@ -30,7 +30,7 @@ Cases (each assertion of the task book's five judgements has one):
 Everything is derived, never restated: the page size from the image's own
 `.config`, the NWPERM bit and its class from `contract-see §6.1.1` (checked
 against `asm/cause-sub.h`), the TLB command encoding from `asm/ptw.h`'s own
-operand definitions, the terminal exit code from `spec/Kaiwu §7.1`, and the
+operand definitions, the terminal exit code from `sdd/spec/Kaiwu §7.1`, and the
 probe's sentinel values from its source.
 
 `--inject` corrupts one rule, rebuilds, asserts the owning case goes red,
@@ -77,7 +77,7 @@ COW_C = "arch/dadao/mm/cow.c"
 FAULT_C = "arch/dadao/mm/fault.c"
 PTW_H = "arch/dadao/include/asm/ptw.h"
 CAUSE_SUB_H = "arch/dadao/include/asm/cause-sub.h"
-CONTRACT_SEE = _REPO / ".tao" / "contracts" / "contract-see.md"
+CONTRACT_SEE = _REPO / "sdd" / "contracts" / "contract-see.md"
 
 #: Every ``CONFIG_DADAO_*`` symbol of the Kconfig (`make check-config-pins`,
 #: ISS-470): the COW image has no stop inside setup_arch() and no other
@@ -128,7 +128,7 @@ CASES = (1, 3)
 # ---------------------------------------------------------------------------
 # fault-channel expectations (the K3 stage's parsers, kept where they are used:
 # the K3 probes were retired, and this probe is the remaining reader
-# of `contract-see §6.1.1` and `spec/Kaiwu §7.1`)
+# of `contract-see §6.1.1` and `sdd/spec/Kaiwu §7.1`)
 # ---------------------------------------------------------------------------
 
 def _contract_section(start: str, end: str, what: str) -> str:
@@ -168,7 +168,7 @@ def header_subcauses() -> dict[str, int]:
 
 
 def causes() -> dict[str, int]:
-    """``{name: id}`` from ``spec/DADAO-13 §2`` (via the K2 probe's parser)."""
+    """``{name: id}`` from ``sdd/spec/DADAO-13 §2`` (via the K2 probe's parser)."""
     table = k2trap.spec_cause_table()
     if len(table) != 11:
         raise SystemExit(f"k4_cow_probe: §2 cause table has {len(table)} rows")
@@ -176,7 +176,7 @@ def causes() -> dict[str, int]:
 
 
 def monitor_code(mode: str, cause: str) -> int:
-    """``spec/Kaiwu §7.1``: the monitor-segment code of a named termination."""
+    """``sdd/spec/Kaiwu §7.1``: the monitor-segment code of a named termination."""
     specs = k2trap.spec_exit_segments()
     low, _high = specs["ranges"]["monitor"]
     return low | (specs["modes"][mode] << 4) | specs["indices"][cause]
@@ -332,7 +332,7 @@ def write_bit() -> int:
 
 
 def terminal_code(cause: str) -> int:
-    """`spec/Kaiwu §7.1` monitor segment for a supv-mode termination."""
+    """`sdd/spec/Kaiwu §7.1` monitor segment for a supv-mode termination."""
     return monitor_code("supv", cause)
 
 

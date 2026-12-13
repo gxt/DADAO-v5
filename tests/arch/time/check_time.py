@@ -20,7 +20,7 @@ cfxha 落成 `--defsym ENV_CFX_ACCESS_<ha>=1`）。
 
   1. **运行模式**：QEMU/gem5 的 `-d cpu`（shim 映射为 `--trace-cpu`，QEMU 兼容
      dump）里，body 窗口内出现的 `MODE:` 必须等于请求模式的编码
-     （`spec/Kaiwu`）；body 自述不作数。
+     （`sdd/spec/Kaiwu`）；body 自述不作数。
   2. **签名流**：逐槽比对 `time_oracle.expected()`（契约常量 + 探针算出的静态
      谓词）；长度不符、任一槽不等 ⇒ 非零。
   3. **原始读数复核**：本平台只能看到签名流（QEMU/gem5 的 trace 不带 cfx2 的
@@ -386,11 +386,11 @@ def selfcheck() -> int:
     except oracle.OracleError as exc:
         problems.append(str(exc))
     else:
-        # 编号钉死 62（`spec/DADAO-12 §1` cfxha 表； 的 G7
+        # 编号钉死 62（`sdd/spec/DADAO-12 §1` cfxha 表； 的 G7
         # 订正）：spec 与别名表任一漂回 34 都在这里判红。
         if f["time"] != 62:
             problems.append("cfx_time 的 cfxha 派生为 %d ≠ 62"
-                            "（`spec/DADAO-12 §1`）" % f["time"])
+                            "（`sdd/spec/DADAO-12 §1`）" % f["time"])
         else:
             print("  PASS  cfxha=62（spec §1 `time` 行 == 汇编别名表）")
         print("  PASS  判据现场派生（cfx_time 面 / freq / CFXREG / 模式编码）")

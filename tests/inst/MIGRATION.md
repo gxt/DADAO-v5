@@ -8,7 +8,7 @@
 每条操作码的测试可读、可审、可三方差分：YAML 退出，载体为 `.S` + 宏，期望值内联。
 
 - 一个 id 一个文件；一个文件一个 ELF；失败点号 = 用例序号（退出码 `0x01`–`0x7F`，
-  异常例见 `spec/Kaiwu`）。
+  异常例见 `sdd/spec/Kaiwu`）。
 - 索引唯一真源是 `tests/inst.yaml`；覆盖矩阵见 `tests/inst/inventory.md`。
 
 ## 大类（= SimRISC 册）
@@ -28,7 +28,7 @@
 | `11-cfx/` | 11 核芯功能扩展 | 29 |
 | `12-misc/` | 12 其它指令 | 28（`lr`/`sc` 24 + `swym`/`ct*` 4） |
 
-id 总数以 `contracts/opcodes.yaml` 为唯一真源；非 id 载体登记在 `00-isa-design`，
+id 总数以 `sdd/data/opcodes.yaml` 为唯一真源；非 id 载体登记在 `00-isa-design`，
 不计入册计数。
 
 ## 文件与用例
@@ -55,7 +55,7 @@ id 总数以 `contracts/opcodes.yaml` 为唯一真源；非 id 载体登记在 `
 
 ## 期望值
 
-- 期望值独立派生自 `spec/` 与 `.tao/contracts/`，不从 LLVM 汇编输出或任一引擎的运行结果
+- 期望值独立派生自 `sdd/spec/` 与 `sdd/contracts/`，不从 LLVM 汇编输出或任一引擎的运行结果
   反推。
 - 绝对常量可由汇编器折进指令立即数；标签差在立即数里会被折成 0，因此链接期常量一律
   写 `ENTRY + <字面偏移>`，不得用标签算术造立即数。

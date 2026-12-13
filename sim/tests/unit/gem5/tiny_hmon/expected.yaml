@@ -1,7 +1,7 @@
 # expected.yaml — independent oracle for sim/tests/unit/gem5/tiny_hmon/tiny_hmon.S.
 #
-# Every expected value is derived from spec/Kaiwu and
-# spec/DADAO-12/, never from a gem5 run:
+# Every expected value is derived from sdd/spec/Kaiwu and
+# sdd/spec/DADAO-12/, never from a gem5 run:
 #   * cause ids are the DADAO one-hot bit indices （二）;
 #   * faulting IPs are ELF symbol values (program layout, resolved by the
 #     runner through llvm-nm);
@@ -23,7 +23,7 @@ profile:
   hmon_size: 0x2000
   entry: 0xFFFF_FF00_2000
   reset_pc: 0xFFFF_FFFF_0000
-  # spec/Kaiwu fixed main-SRAM offsets (M19 tiny geometry); the runner
+  # sdd/spec/Kaiwu fixed main-SRAM offsets (M19 tiny geometry); the runner
   # cross-checks each of these against `fs.py --dump-geometry`.
   dump_base: 0xFFFF_FF00_0800
   dump_size: 0x800
@@ -31,7 +31,7 @@ profile:
   signature_size: 0x800
   exit_block: 0xFFFF_FF00_0030
   image_window: 0x3_2000
-  # spec/Kaiwu: the build-time boot_magic, patched by the
+  # sdd/spec/Kaiwu: the build-time boot_magic, patched by the
   # builder into the power stub's `trap cfx_hmon, <boot_magic>`.
   boot_magic: 0x30001
 
@@ -49,7 +49,7 @@ profile:
 # four-slot observation the application takes at its landing address:
 #   +0x00 excp_cause_id / +0x08 excp_cause_ip / +0x10 excp_cause_info /
 #   +0x18 the framework return address the handler escaped to
-#   (page base = hmon SRAM + 0xC00, spec/Kaiwu).
+#   (page base = hmon SRAM + 0xC00, sdd/spec/Kaiwu).
 # The application writes its landing address into +0x18 before each fault, so
 # a `+4` policy or an IALIGN rewrite would land at the wrong place and the
 # record would not match the ELF symbols.  The hand-over record (0) reads the
@@ -251,7 +251,7 @@ records:
   - {kind: check, id: 39, expect: hmon_base}              # cg3 rc15 read after the fault
   - {kind: check, id: 40, expect: 3}                      # saved value stays 3
 
-  # 44..47: the handler's own scratch save/restore (spec/Kaiwu data page
+  # 44..47: the handler's own scratch save/restore (sdd/spec/Kaiwu data page
   # +0x20 saved rd63 / +0x28 saved rb63).  The body puts sentinels in rd63 and
   # rb63, takes one CFXMEM, and then reads the two saved slots back plus the
   # registers themselves -- both must still hold the originals.

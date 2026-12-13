@@ -2,8 +2,8 @@
 
 > **本页给「要跑/要找用例的人」**：目录地图、常用命令、产物落点、覆盖矩阵指针。
 > **现状盘点**（每个目录的文件数/门控/手工-自动/已知问题）：[`INVENTORY.md`](INVENTORY.md)。
-> **组织规范（**生效**，P6 定稿）**：[`../docs/Process-09-测试组织规范.md`](../docs/Process-09-测试组织规范.md)。
-> **分层口径**：门控层 L1/L2/L3 见 `docs/Process-07`；向量层 L1/L2/L3（编码/结构/执行）见 `docs/Process-05`；本页的 **I/S/E/U** 是**资产组织层**（指令级/系统级/端到端/工具单测），定义见 `Process-09`。
+> **组织规范（**生效**，P6 定稿）**：[`../sdd/process/Process-09-测试组织规范.md`](../sdd/process/Process-09-测试组织规范.md)。
+> **分层口径**：门控层 L1/L2/L3 见 `sdd/process/Process-07`；向量层 L1/L2/L3（编码/结构/执行）见 `sdd/process/Process-05`；本页的 **I/S/E/U** 是**资产组织层**（指令级/系统级/端到端/工具单测），定义见 `Process-09`。
 
 ---
 
@@ -42,7 +42,7 @@
 > `tests/data/` **不是 scope**：只放被代码消费的入库数据（语义矩阵、长尾基线 summary、
 > 冻结的三平台报告），不成册、无 `*.yaml` 索引。
 
-- **`profiles` 语义**（2026-12-04 用户裁定，真源 = `contracts/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny
+- **`profiles` 语义**（2026-12-04 用户裁定，真源 = `sdd/data/exec-envs.yaml`，只读）：`tiny` = Kaiwu-Tiny
   裸机/内核（不得与 `user` 组合）；`vast` = Vast 裸机（无需内核）；`vast` + `user` = 在 Vast 上先起内核
   再跑用户态；`user` 隐含 `vast`。引擎/模式由契约决定，不写用例上。inst 的 `.S` 载体现全部
   `profiles: [tiny]`（`make check-inst-asm` 只跑 Tiny）；arch 固定 `[vast]`。
@@ -197,7 +197,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 | `test-m6` | `ir-lli-diff/` / `m6-embench/` |
 | `check-inst-smoke` / `check-inst` | `harness/smoke/` / `harness/gate/` |
 | lit | `lit-output/{DADAO-MC,DADAO-CodeGen,DADAO-E2E,DADAO-MC-gen}/` |
-| 上游套件运行目录 | `libc-test-user/<UTC>-…/`、`llvm-ts-user/<UTC>-…/`、`embench-user/<UTC>-…/`（三件套 `run.json`/`run.log`/`meta.json`，见 `docs/Process-08`） |
+| 上游套件运行目录 | `libc-test-user/<UTC>-…/`、`llvm-ts-user/<UTC>-…/`、`embench-user/<UTC>-…/`（三件套 `run.json`/`run.log`/`meta.json`，见 `sdd/process/Process-08`） |
 | bootrom / m6 手工 | `bootrom/` / `codegen-m6/`、`elf-m6/` |
 
 - **日志**在 `.work/log/`（`check-<name>.log` 或 `<任务号>-<用途>.log`）。
@@ -230,8 +230,8 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 ## 5. 相关文档
 
-- `docs/Process-05-里程碑TDD规范.md`：向量三层（编码/结构/执行）、独立 oracle、落点。
-- `docs/Process-07-门控分层规范.md`：L1/L2/L3 成员、触发点、新检查归属。
-- `docs/Process-08-测试运行产物与日志组织规范.md`：运行目录三件套、权威跑、日志命名。
-- `docs/Process-09-测试组织规范.md`：四个 scope、ID、索引 schema、生成物映射表、`clean-tests`/`test-repro`、回归运行、迁移分期（P6 定稿）。
+- `sdd/process/Process-05-里程碑TDD规范.md`：向量三层（编码/结构/执行）、独立 oracle、落点。
+- `sdd/process/Process-07-门控分层规范.md`：L1/L2/L3 成员、触发点、新检查归属。
+- `sdd/process/Process-08-测试运行产物与日志组织规范.md`：运行目录三件套、权威跑、日志命名。
+- `sdd/process/Process-09-测试组织规范.md`：四个 scope、ID、索引 schema、生成物映射表、`clean-tests`/`test-repro`、回归运行、迁移分期（P6 定稿）。
 - `tests/INVENTORY.md`：现状盘点与已知问题清单。

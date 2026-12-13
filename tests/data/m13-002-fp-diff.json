@@ -15,11 +15,11 @@
  },
  "sources": {
   "opcodes": {
-   "path": "contracts/opcodes.yaml",
+   "path": "sdd/data/opcodes.yaml",
    "sha256": "53e296460272d8e5a654cea1fc4a21f16867ce6ffe96308d02e00abc9c5a5e51"
   },
   "spec_appendix_a": {
-   "path": "spec/SimRISC-07-浮点运算.md",
+   "path": "sdd/spec/SimRISC-07-浮点运算.md",
    "sha256": "95d90ac2198ef96630f22a4c498b3295e37e2e97f97ccfef2e7ab7e56c476c35"
   },
   "inst_index": {

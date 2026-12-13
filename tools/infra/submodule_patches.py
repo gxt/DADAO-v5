@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Declarations of submodule patch sets (manifest ``submodule_patch``).
 
-See docs/Process-01-组件补丁组织与构建编排.md (rev. 2026-11-09): a
+See sdd/process/Process-01-组件补丁组织与构建编排.md (rev. 2026-11-09): a
 component may carry v5 patch sets for the submodules of its upstream checkout,
 declared in ``一级 .manifests.toml 的 [[component]] 段`` as::
 
@@ -68,7 +68,7 @@ def lock_commits(component: dict) -> dict[str, str]:
         raise SystemExit(
             f"submodule-patch: component {name} declares submodule_patch entries but "
             "no [submodules] snapshot; the pinned base commit of a submodule patch "
-            "set lives there (docs/Process-01 §14)"
+            "set lives there (sdd/process/Process-01 §14)"
         )
     commits: dict[str, str] = {}
     for entry in submodules:

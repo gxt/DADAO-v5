@@ -106,7 +106,7 @@ permissions:
   ```
   以上两条进脚本头即算自检（主工作树 / 非 git 目录 ⇒ rc=2，不写任何产物）。
 - **探针须真能失败**：手写探针的条件分支须**全文件逐条**核对「目标 = 分支指令 + 偏移」是否指向预期的 FAIL 分支（不得抽样、须双向验证）；操作数/期望值构造须**回读校验**（勿假定某指令能装下任意位宽）；注入后须验证 `git diff --name-only` **非空**（防「空注入」假绿）。教训：`QEMU-008t/010t/011t`（详见 `AGENTS.md`「验证脚本反例门控」与 `docs/DDLN/Y-研发流程/DD-Y003`）。
-- **长命令/路径**：长构建 `setsid nohup …` 脱离工作区 + 落盘完成标记（`AGENTS.md §2`「长任务可见可追踪」）；判定 `spec/`/非 ASCII 路径交集用 `git -c core.quotepath=false`（`AGENTS.md §2`「执行纪律」）。
+- **长命令/路径**：长构建 `setsid nohup …` 脱离工作区 + 落盘完成标记（`AGENTS.md §2`「长任务可见可追踪」）；判定 `sdd/spec/`/非 ASCII 路径交集用 `git -c core.quotepath=false`（`AGENTS.md §2`「执行纪律」）。
 
 ## 遇到问题时的查询顺序（必须遵守）
 

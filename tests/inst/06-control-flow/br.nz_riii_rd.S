@@ -1,5 +1,5 @@
 @@ id：br.nz_riii_rd.S — br.nz riii
-@@ 语义：条件成立 ⇒ 跳转；目标 = rb0 + (SX(imms18) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；不成立 ⇒ 顺序执行 rb0 + 4 判据（`spec/SimRISC-06`）：rdHA != 0（整 64 位非零）⇒ 条件成立 条件按**整 64 位有符号**判（不是 32 位符号扩展后的值）；rd0 读出 0 ⇒ 不成立（`spec/SimRISC-06` 明示的恒不成立用法）
+@@ 语义：条件成立 ⇒ 跳转；目标 = rb0 + (SX(imms18) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；不成立 ⇒ 顺序执行 rb0 + 4 判据（`sdd/spec/SimRISC-06`）：rdHA != 0（整 64 位非零）⇒ 条件成立 条件按**整 64 位有符号**判（不是 32 位符号扩展后的值）；rd0 读出 0 ⇒ 不成立（`sdd/spec/SimRISC-06` 明示的恒不成立用法）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 条件寄存器用 `set.rd`/`set.rb` 拼常量（被测分支不参与造初值）、期望内联；跳转/不跳 由 rd24 的 1/0 标记判（`TEST_BR1`）；跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核，期望写 `ENTRY + <字面偏移>`
 

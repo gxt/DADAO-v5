@@ -7,7 +7,7 @@ Rule (see `AGENTS.md`「注释与出处」):
 
 Scope:
   ``toolchain/ sim/ kernel/ hdl/ userland/ firmware/ tools/ tests/
-  docs/ contracts/ idl/ spec/``.
+  docs/ sdd/data/ idl/ sdd/spec/``.
   Exempt: anything under ``.tao/`` (outside the roots anyway), any
   ``changelog.md``, ``.git`` / ``.work`` / ``.cache`` segments, and binary
   files (NUL byte in the first block).
@@ -50,11 +50,10 @@ SCAN_ROOTS = (
     "userland",
     "firmware",
     "tools",
+    "sdd/tools",
     "tests",
-    "docs",
-    "contracts",
-    "idl",
-    "spec",
+    "docs", "sdd/data",
+    "idl", "sdd/spec",
 )
 
 EXEMPT_SEGMENTS = (".git", ".work", ".cache", "__pycache__")
@@ -308,7 +307,7 @@ def self_test() -> int:
         ok &= _expect(root, 2, "changelog exemption")
 
         print("self-test: inject into each remaining root -> one hit each")
-        roots_with_hits = ("spec", "contracts", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
+        roots_with_hits = ("sdd/spec", "sdd/data", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tests")
         base_total = 2
         for name in roots_with_hits:
             _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")
@@ -380,7 +379,7 @@ def self_test() -> int:
         root = Path(td)
         _roots(root)
         _write(root, "tools/a.py", f"{_sample_modern()}\n")
-        (root / "spec").rmdir()
+        (root / "sdd/spec").rmdir()
         print("self-test: missing scan root -> rc=2")
         rc = run(root, show_all=False, check=True)
         ok &= rc == 2

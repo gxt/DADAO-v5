@@ -2,9 +2,9 @@
 """check_boot_contract.py — 启动 ABI 三方一致性门控。
 
 校验对象（Spec-first；期望值一律**现场派生**，不写死条数）：
-  * `spec/Kaiwu-测试机运行环境.md` **§6.3**（规范正文，唯一真源）
-  * `.tao/contracts/contract-linux-boot.md`（人读契约 0.2.0）
-  * `contracts/linux-boot.yaml`（机器可读投影）
+  * `sdd/spec/Kaiwu-测试机运行环境.md` **§6.3**（规范正文，唯一真源）
+  * `sdd/contracts/contract-linux-boot.md`（人读契约 0.2.0）
+  * `sdd/data/linux-boot.yaml`（机器可读投影）
 
 断言（任一不满足 ⇒ 非零退出）：
   1. boot info 表：正文 `§6.3` 表 ↔ 契约 §4 表 ↔ YAML `boot_info.fields`
@@ -52,9 +52,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 
-SPEC_REL = Path("spec/Kaiwu-测试机运行环境.md")
-CONTRACT_REL = Path(".tao/contracts/contract-linux-boot.md")
-YAML_REL = Path("contracts/linux-boot.yaml")
+SPEC_REL = Path("sdd/spec/Kaiwu-测试机运行环境.md")
+CONTRACT_REL = Path("sdd/contracts/contract-linux-boot.md")
+YAML_REL = Path("sdd/data/linux-boot.yaml")
 
 MIB = 1 << 20
 KIB = 1 << 10

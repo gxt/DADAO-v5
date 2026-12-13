@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L1 gate: test-run artifacts and log naming.
 
-Assertions (rules = docs/Process-08-测试运行产物与日志组织规范.md):
+Assertions (rules = sdd/process/Process-08-测试运行产物与日志组织规范.md):
 
 A1  the three user-mode drivers have no fixed output fallback
     - ``--json-out`` is either ``required=True`` (argparse) or

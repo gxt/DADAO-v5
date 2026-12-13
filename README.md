@@ -1,6 +1,6 @@
 # DADAO for SimRISC 0.5.7
 
-基于 `spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `spec/README.md`；工程流程规范 `Process-0x` 见 `docs/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M19）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m20.md`–`milestones-m23.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
+基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M19）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m20.md`–`milestones-m23.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
 
 ## 当前版本号
 
@@ -13,7 +13,7 @@
 | Toolchain | 0.5.3 | 0.5.3 |
 | Machine | 0.4.0 | 0.4.11 |
 
-「**已发布版本**」＝ `spec/` 各册**最近一次正式发布版本**（见各册文末「附录：版本与变更记录」，注意**非**册头在研版本），也是合约（`.tao/contracts/contract-*.md`）投影的版本（`check-spec-drift` 以此列比对）；「**在研版本**」＝ 各册文末「附录：版本与变更记录」顶部累积段（自上次发布后**确有内容改动**者为 `<z+1>-rc`，否则与已发布版本相同；口径见 `spec/README.md`「册维护约定」）。同步要求：AEE ↔ ABI、SEE ↔ SBI、HEE ↔ HBI 组内版本必须一致，全部基于同一 SimRISC 版本号。无在研版本时「在研版本」列写 `—`。
+「**已发布版本**」＝ `sdd/spec/` 各册**最近一次正式发布版本**（见各册文末「附录：版本与变更记录」，注意**非**册头在研版本），也是合约（`sdd/contracts/contract-*.md`）投影的版本（`check-spec-drift` 以此列比对）；「**在研版本**」＝ 各册文末「附录：版本与变更记录」顶部累积段（自上次发布后**确有内容改动**者为 `<z+1>-rc`，否则与已发布版本相同；口径见 `sdd/spec/README.md`「册维护约定」）。同步要求：AEE ↔ ABI、SEE ↔ SBI、HEE ↔ HBI 组内版本必须一致，全部基于同一 SimRISC 版本号。无在研版本时「在研版本」列写 `—`。
 
 ## 项目里程碑
 
@@ -50,7 +50,7 @@
 
 ### M2（2026-10-04）规范与接口冻结（Normative Freeze）
 
-- `spec/`（0.5.4；版本以规范版本表为准）→ 投影（`contracts/*`、`contract-*.md`）→ checker 三层机械一致；投影表缺口清零 / 显式 deferred（4 项）。
+- `sdd/spec/`（0.5.4；版本以规范版本表为准）→ 投影（`sdd/data/*`、`contract-*.md`）→ checker 三层机械一致；投影表缺口清零 / 显式 deferred（4 项）。
 - FP 实现侧冻结：执行层 60/60 + `dst_rd0@FP` + 最小 FP smoke。
 - 上游 ↔ v5 偏离台账成型（6 项）。
 
@@ -84,7 +84,7 @@
 - picolibc 全量移植并集成（`build-picolibc`）；自带 test 达成 **`total 235 / pass 213 / fail 0 / excluded 22 / blocked 0`**（用户 2026-10-12 裁定「记为达成（推荐）」）。
 - FP 后端 P0/P1 补齐（`f32→f64` 载入 / `setcc` / `bitcast` / `select_cc` / `cttz`；取整六项 / `fmin-fmax` / `fabs-copysign`）+ 谓词 / `"r"` 内联汇编 / f32 libcall / 截断存储分批收口。
 - 生成式 **ISA↔后端覆盖矩阵**（227 条：①受理 217 / ②ISel yes 86）。
-- **门控分层 L1/L2/L3**（`docs/Process-07`）+ **过渡 oracle**（宿主机参照，登记「非判据真源」）。
+- **门控分层 L1/L2/L3**（`sdd/process/Process-07`）+ **过渡 oracle**（宿主机参照，登记「非判据真源」）。
 - 归档与回顾见 `.tao/archive/M7/`（`README.md` / `m7-retrospective.md`）。
 
 ### M8（2026-10-19）无内核 Linux 用户态栈：musl 静态→动态 + QEMU user-mode
@@ -138,7 +138,7 @@
 
 ### M13（2026-11-15）三平台差分对齐（QEMU / gem5 / chipyard，含浮点）
 
-- **判据**：三平台**逐例**比较（不是"两实现一致即正确"）：链例比 `semi.out` **字节流**、故障例比 monitor 段退出码；期望值一律取自 `spec/`/契约，不从实现反推。
+- **判据**：三平台**逐例**比较（不是"两实现一致即正确"）：链例比 `semi.out` **字节流**、故障例比 monitor 段退出码；期望值一律取自 `sdd/spec/`/契约，不从实现反推。
 - **矩阵冻结**：`docs/TestReports/M13-三平台差分-矩阵.md` —— 整数 637 + FP 227 = **864 镜像三平台逐例一致、差异 0、未归因 0**；报告记 `input commit`，补 `chain_byte_errors` 字节级断言。
 - **`rf2rf` 批**：`spec-010` 删 `ft2ft`/`fo2fo`、加 `rf2rf`（263 id）+ llvm/qemu/gem5/chipyard 四实现 + 载体 `02-reg-copy/rf2rf_orri_rf.S`；配套把伪指令体系迁入 `SimRISC-00 §5`、`SimRISC-03` 按 rd/rb/rf 拆三章、7 个伪指令专用载体（113 点）。
 - **atomics**：指令层 `atomic_rmw.S`（13 点，三平台 104 B 一致）、编译器层执行型 `atomics_e2e`（20 点）、5 个 C 探针退役；多 hart 清除类记 GAP（`ISS-440`/`ISS-443`）。
@@ -157,9 +157,9 @@
 
 ### M15（2026-11-22）ISA 语义结构化（IDL v0 + 12 册 operation + 渲染/门控）
 
-- **定位**：把 `spec/` 升级为「每条指令一段**可解析的 operation**」，**不执行**（执行归 M17）；以 `riscv-unified-db` 的 IDL 为准、只在不合适处扩展，不自造新语言。
-- **语义源**：`idl/` 为源——`SimRISC-01`–`12.idl` 全量 **263** 条 operation + 语义库 v1 + 浮点库 `idl/lib/fp.idl`；`idl/tools/idl_render.py` 生成 `spec/` 内 IDL 块，`check-idl-sync` 逐字节守护；`.idl` 12 份 + `fp.idl` 全部 sha256 锁。
-- **语言与布局**：语言规范迁 `spec/IDL-ISA语义描述语言与语义库.md`；IDL 块布局改造（节末集中 + 三级标题）；与 UDB 差异 263 条逐条判定（一致 100 / 偏离 68 / 特有 95，`idl/docs/diff-vs-udb.md`）。
+- **定位**：把 `sdd/spec/` 升级为「每条指令一段**可解析的 operation**」，**不执行**（执行归 M17）；以 `riscv-unified-db` 的 IDL 为准、只在不合适处扩展，不自造新语言。
+- **语义源**：`idl/` 为源——`SimRISC-01`–`12.idl` 全量 **263** 条 operation + 语义库 v1 + 浮点库 `idl/lib/fp.idl`；`idl/tools/idl_render.py` 生成 `sdd/spec/` 内 IDL 块，`check-idl-sync` 逐字节守护；`.idl` 12 份 + `fp.idl` 全部 sha256 锁。
+- **语言与布局**：语言规范迁 `sdd/spec/IDL-ISA语义描述语言与语义库.md`；IDL 块布局改造（节末集中 + 三级标题）；与 UDB 差异 263 条逐条判定（一致 100 / 偏离 68 / 特有 95，`idl/docs/diff-vs-udb.md`）。
 - **发布**：SimRISC **0.5.7**（13 册去 `-rc`、变更记录按主题重排 21→5 组、清单 sha256）+ 发布投影。
 - **测试资产与基础设施**：每 `.S` 一镜像（904→**272**）、`tests/ee-tiny`/`ee-user`/`ee-vast` 资产集中、装载统一 `set.rd`/`set.rb`/`set.fo`→`set.rf`、picolibc Tiny 地址图与 `times()` 缩放、`refs/` 清空（数据源迁 `tests/data/`）、`CONFIG_DADAO_*` 钉子门控。
 - **遗留（要点）**：`ISS-502`（picolibc `clock()` 单位错 1000×）已关闭；`ISS-504/505/506`（picolibc harness 缓存假绿、`_SC_CLK_TCK` 口径）转 M16；`ISS-507` 属非里程碑项。

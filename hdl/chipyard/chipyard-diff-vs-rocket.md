@@ -1,6 +1,6 @@
 # chipyard 实现与其它 generator 的差异盘点（结论索引）
 
-> **性质**：chipyard 实现差异盘点的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `spec/` 与 `.tao/contracts/`。
+> **性质**：chipyard 实现差异盘点的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `sdd/spec/` 与 `sdd/contracts/`。
 > **对照物**：其它 generator——主参照 **`rocket`**（`generators/rocket-chip/**`）；`gewu` 与 `wuming` 都对照 rocket。
 > **范围**：`dadao-gewu` / `dadao-wuming` × **tiny / vast 两机型**；`wuqing` 仓内未实现，将来到位按同一口径补。
 > **整改权**：由用户逐项决定；本页只做索引与分流。
@@ -21,8 +21,8 @@
 - 异常码编码：`gw/GewuFile.scala:96`（one-hot 分层 cause）↔ `rc/rocket/Instructions.scala:821`（MCAUSE 0…0x17）／语义／两者／P1
 - 异常进入/返回帧：`gw/GewuFile.scala:696`（cfx 帧＋强制 hypv＋escape 恢复）↔ `rc/rocket/CSR.scala:959`（cause/delegation/tvec/debug/NMI）／语义／两者／P1
 - 寄存器访问合法性：`gw/GewuFile.scala:507`（readOk/writeOk 双轴）↔ `rc/rocket/CSR.scala:924`（read_illegal/CSR 映射）／语义／两者／P2
-- 端序：`wm/WumingCore.scala:272`（TL 小端 lane ↔ DADAO 大端逐字节倒序〔`spec/DADAO-21` 大端；PTE 亦大端 `spec/DADAO-12`「超页的地址转换」，〔007〕〕）↔ `rc/rocket/PTW.scala:304`（`mem_resp_data.asTypeOf(new PTE)` 小端）／语义／两者／P0
-- A/D 位：`gw/GewuFile.scala:119`（`[56] ADWBFAIL` 子原因＝硬件置位/回写，`spec/DADAO-12`「操作系统页管理」）↔ `rc/rocket/PTW.scala:141`（`leaf` 要求 A=1，无硬件置位）／语义／vast／P1
+- 端序：`wm/WumingCore.scala:272`（TL 小端 lane ↔ DADAO 大端逐字节倒序〔`sdd/spec/DADAO-21` 大端；PTE 亦大端 `sdd/spec/DADAO-12`「超页的地址转换」，〔007〕〕）↔ `rc/rocket/PTW.scala:304`（`mem_resp_data.asTypeOf(new PTE)` 小端）／语义／两者／P0
+- A/D 位：`gw/GewuFile.scala:119`（`[56] ADWBFAIL` 子原因＝硬件置位/回写，`sdd/spec/DADAO-12`「操作系统页管理」）↔ `rc/rocket/PTW.scala:141`（`leaf` 要求 A=1，无硬件置位）／语义／vast／P1
 - 原子：`wm/WumingCore.scala:86`（仅 lr/sc，单 hart 保留标记）↔ `rc/rocket/AMOALU.scala:54`（AMO）／语义／两者／P2
 - 地址合法性：`wm/WumingCore.scala:438`（三窗口＋`addr[47:42]=0` 内存窗口）↔ `rc/rocket/TLB.scala:416`（PMA/PMP 检查）／语义／两者／P2
 - 主存组织：`cy/config/DadaoConfigs.scala:95`（SRAM/hmon 为 MBUS 上 TL 从端口）↔ `cy/config/AbstractConfig.scala:19`（AXI4 ExtMem＋SimDRAM）／旁路／两者／P2

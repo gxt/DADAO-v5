@@ -249,7 +249,7 @@ def main() -> int:
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "unit/picolibc"):
         print("test-picolibc-smoke: ERROR: profile %r does not run picolibc "
-              "(contracts/tests-matrix.yaml)" % prof.name,
+              "(sdd/data/tests-matrix.yaml)" % prof.name,
               file=sys.stderr)
         return 2
 

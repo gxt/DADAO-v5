@@ -1,7 +1,7 @@
 # 核实现分层（core implementation tiers）
 
 > **定位**：本册定义 `dadao-wuming` / `wuqing` / `wuxing` 三个**核实现型号**的分层口径、平台映射与不变量；是**实现口径**，不是 ISA 规范。
-> **真源关系**：ISA 可见语义以 `spec/` 为准；本册只回答「有哪些核型号、各自对应什么微架构、在哪些平台验证」。
+> **真源关系**：ISA 可见语义以 `sdd/spec/` 为准；本册只回答「有哪些核型号、各自对应什么微架构、在哪些平台验证」。
 > **周期细节**：`wuming` 的逐族周期见 `docs/core-wuming-cycle-model.md`；本册不复制周期表。
 > **状态**：口径已冻结（2026-11-13 用户裁定）；`wuqing` / `wuxing` 尚无 RTL 实现。
 
@@ -45,6 +45,6 @@
 
 ## 5. 与其他文档的关系
 
-- `spec/`：ISA / ABI / 机器语义的唯一真源；本册不重复。
+- `sdd/spec/`：ISA / ABI / 机器语义的唯一真源；本册不重复。
 - `docs/core-wuming-cycle-model.md`：`wuming` 的逐族周期（实现口径）。
-- `spec/Kaiwu-测试机运行环境.md`：Tiny / Vast 的机器定义。
+- `sdd/spec/Kaiwu-测试机运行环境.md`：Tiny / Vast 的机器定义。

@@ -29,7 +29,7 @@
 	.include "tests/shared/asm/perm_hypv.inc"
 	.include "tests/shared/asm/machine-tiny.inc"
 
-	@@ 头区随机器（spec/Kaiwu）：Tiny 主 SRAM +0x1000/+0x30；
+	@@ 头区随机器（sdd/spec/Kaiwu）：Tiny 主 SRAM +0x1000/+0x30；
 	@@ Vast H 态 hmon mode-SRAM +0x1000/+0x30。
 .ifdef	MACHINE_TINY
 	.equ	SIG_BUF,  RAM_BASE + 0x1000

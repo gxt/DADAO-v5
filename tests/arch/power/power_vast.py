@@ -8,23 +8,23 @@
 
 ## 判据来源（Independent oracle，现场派生，不写死）
 
-  * cfx 编号（`cfx_power = 63`、`cfx_hmon = 3`）：`.tao/contracts/contract-cfx-aliases.md`
+  * cfx 编号（`cfx_power = 63`、`cfx_hmon = 3`）：`sdd/contracts/contract-cfx-aliases.md`
     标量别名表；
   * `cg6` 块 0（BootROM）的 `desc`/`attr` 位号（`exists`/`ROM`/`R`/`X`）：
-    `spec/DADAO-12-SEE-主管系统运行环境.md`；`desc = exists|ROM`、
+    `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`；`desc = exists|ROM`、
     `attr = R|X`、`start = BootROM 起始地址 − (63 << 42)`、`size` = BootROM
-    字节数：`spec/Kaiwu-测试机运行环境.md`（Vast 显式值 `0x3ff_ffff_0000`
-    / `0x1_0000`）；起始地址/字节数另与 `contracts/machine.yaml` 的 vast
+    字节数：`sdd/spec/Kaiwu-测试机运行环境.md`（Vast 显式值 `0x3ff_ffff_0000`
+    / `0x1_0000`）；起始地址/字节数另与 `sdd/data/machine.yaml` 的 vast
     profile 双向核对；
-  * 复位 `inner_cfx_code = 63`：`spec/Kaiwu`（复位向量 = `cfx_power` 的
+  * 复位 `inner_cfx_code = 63`：`sdd/spec/Kaiwu`（复位向量 = `cfx_power` 的
     hypv 入口）＋ `DADAO-12`（`trap` 进入时把**改写前**的
     `inner_cfx_code` 抄进目标 cfx 的 `cg5 rc1` 出口意图；原因字段在 `cg4`）
     ⇒ 它的可观测形式就是 power→hmon 帧里的 `cg5 rc1`/`cg4 rc4`/`cg4 rc3`；
-  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu`；
-  * `CFXTRAP = 1 << 0`、`CFXREG = 1 << 2`：`.tao/contracts/contract-see.md`（monitor 视角同步原因表）；
+  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`sdd/spec/Kaiwu`；
+  * `CFXTRAP = 1 << 0`、`CFXREG = 1 << 2`：`sdd/contracts/contract-see.md`（monitor 视角同步原因表）；
   * `cg6` 全部只读、写任意 rc ⇒ `CFXREG`；`cfx_power_ctrl`（`cg8 rc1`，WO）
     读 ⇒ 读写属性不匹配 ⇒ `CFXREG`：`DADAO-12`、`SimRISC-11
-    特权指令`（WO 只写）、`spec/Kaiwu`（Vast 实现该寄存器）。
+    特权指令`（WO 只写）、`sdd/spec/Kaiwu`（Vast 实现该寄存器）。
 
 期望值的唯一真源是上述派生函数；`tests/arch/power/expected.yaml` 的
 `cases[].checks[].signature` 只是登记，由 `--selfcheck` 与本模块**双向**核对。
@@ -119,7 +119,7 @@ ROM_BASE = P.ROM_BASE
 TIMEOUT = runlimit.DEFAULT_TIMEOUT
 SIG = _signature.Emitter(P)
 
-# `spec/DADAO-12`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
+# `sdd/spec/DADAO-12`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
 # `<mode>_switch_run_mode` / `<mode>_excp_vector`；原 `rc8`/`rc10` 归 reserved
 # （访问 ⇒ `CFXREG`）。
 RC_SWITCH = 14
@@ -144,8 +144,8 @@ def _read(path: Path) -> str:
 
 
 def cfx_codes() -> dict:
-    """`.tao/contracts/contract-cfx-aliases.md`：`cfx_<name>` -> cfxha。"""
-    text = _read(_REPO / ".tao" / "contracts" / "contract-cfx-aliases.md")
+    """`sdd/contracts/contract-cfx-aliases.md`：`cfx_<name>` -> cfxha。"""
+    text = _read(_REPO / "sdd" / "contracts" / "contract-cfx-aliases.md")
     out = {}
     for name, code in re.findall(r"^\|\s*`cfx_([a-z]+)`\s*\|\s*`(\d+)`\s*\|",
                                  text, re.M):
@@ -158,12 +158,12 @@ def cfx_codes() -> dict:
 
 
 def mode_codes() -> dict:
-    """`spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
-    text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
+    """`sdd/spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
+    text = _read(_REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu 模式编码句未找到")
+        raise SetupError("sdd/spec/Kaiwu 模式编码句未找到")
     codes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     if codes != {"user": 0, "jail": 1, "supv": 2, "hypv": 3}:
@@ -173,8 +173,8 @@ def mode_codes() -> dict:
 
 
 def cause_bits() -> dict:
-    """`.tao/contracts/contract-see.md` 同步原因表：名字 -> cause id。"""
-    text = _read(_REPO / ".tao" / "contracts" / "contract-see.md")
+    """`sdd/contracts/contract-see.md` 同步原因表：名字 -> cause id。"""
+    text = _read(_REPO / "sdd" / "contracts" / "contract-see.md")
     out = {}
     for bit, name in re.findall(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z_]+)`\s*\|",
                                 text, re.M):
@@ -187,8 +187,8 @@ def cause_bits() -> dict:
 
 
 def space_bits() -> dict:
-    """`spec/DADAO-12` 的 `desc`/`attr` 位号（现场解析，不写死）。"""
-    text = _read(_REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
+    """`sdd/spec/DADAO-12` 的 `desc`/`attr` 位号（现场解析，不写死）。"""
+    text = _read(_REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     start = text.find("### 3.7 cg6")
     # The section ends at the next top-level chapter ("## 4. …").  Do not key on
     # a following sub-section number: deleted(cg9 moved to
@@ -199,7 +199,7 @@ def space_bits() -> dict:
         if m:
             end = start + m.start()
     if start < 0 or end < 0:
-        raise SetupError("spec/DADAO-12 未找到（小节起点或下一章起点缺失）")
+        raise SetupError("sdd/spec/DADAO-12 未找到（小节起点或下一章起点缺失）")
     sec = text[start:end]
     bits = {}
     for m in re.finditer(r"bit(\d) = ([A-Za-z]+)", sec):
@@ -208,7 +208,7 @@ def space_bits() -> dict:
     if not need <= set(bits):
         raise SetupError("spec 位表缺项: %r" % sorted(need - set(bits)))
     if "cg6 **全部只读**" not in sec:
-        raise SetupError("spec/Kaiwu 缺「cg6 全部只读」句")
+        raise SetupError("sdd/spec/Kaiwu 缺「cg6 全部只读」句")
     return bits
 
 
@@ -216,8 +216,8 @@ def power_space() -> dict:
     """`cfx_power` 的 cg6 块 0（BootROM）：现场派生 + 与 Kaiwu 双向核对。
 
     `start = BootROM 起始地址 − (cfxha << 42)`、`size` = BootROM 字节数、
-    `desc = exists|ROM`、`attr = R|X`（`DADAO-12` + `spec/Kaiwu`）；
-    起始地址/字节数取 `contracts/machine.yaml` 的 vast profile，再与 Kaiwu
+    `desc = exists|ROM`、`attr = R|X`（`DADAO-12` + `sdd/spec/Kaiwu`）；
+    起始地址/字节数取 `sdd/data/machine.yaml` 的 vast profile，再与 Kaiwu
     的显式值核对，任一侧缺失/不符即显式失败。
     """
     prof = machine_profile.load("vast")
@@ -235,12 +235,12 @@ def power_space() -> dict:
     desc = (1 << bits["exists"]) | (1 << bits["ROM"])
     attr = (1 << bits["R"]) | (1 << bits["X"])
 
-    text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
+    text = _read(_REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     m = re.search(r"\*\*`cg6` 空间块 0 = BootROM\*\*.*?"
                   r"`Kaiwu-Vast` ⇒ `start = (0x[0-9a-f_]+)`、"
                   r"`size = (0x[0-9a-f_]+)`", text, re.S)
     if not m:
-        raise SetupError("spec/Kaiwu 的 cfx_power cg6（Vast）句未找到")
+        raise SetupError("sdd/spec/Kaiwu 的 cfx_power cg6（Vast）句未找到")
     spec_start = int(m.group(1).replace("_", ""), 16)
     spec_size = int(m.group(2).replace("_", ""), 16)
     if (spec_start, spec_size) != (start, size):
@@ -252,14 +252,14 @@ def power_space() -> dict:
 
 
 def power_sram_space() -> dict:
-    """`cfx_power` 的 cg6 块 1（power SRAM）：从 `contracts/machine.yaml` 派生。
+    """`cfx_power` 的 cg6 块 1（power SRAM）：从 `sdd/data/machine.yaml` 派生。
 
     `desc = exists|SRAM`、`start = cfx_sram.offset`、`size`/`attr` 取 vast
-    profile 的 `blocks.power`；再与 `spec/Kaiwu` 的显式块 1 句双向核对。
+    profile 的 `blocks.power`；再与 `sdd/spec/Kaiwu` 的显式块 1 句双向核对。
     """
     import yaml
 
-    data = yaml.safe_load(_read(_REPO / "contracts" / "machine.yaml"))
+    data = yaml.safe_load(_read(_REPO / "sdd" / "data" / "machine.yaml"))
     try:
         sram = data["profiles"]["vast"]["cfx_sram"]
         entry = sram["blocks"]["power"]
@@ -281,13 +281,13 @@ def power_sram_space() -> dict:
     if start + size > (1 << 42):
         raise SetupError("cfx_power SRAM start+size > 2^42: %#x" % (start + size))
 
-    text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
+    text = _read(_REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     m = re.search(r"`desc = exists\|SRAM = (0x[0-9A-Fa-f]+)`、"
                   r"`start = (0x[0-9A-Fa-f_]+)`、"
                   r"`size = (0x[0-9A-Fa-f_]+)`、"
                   r"`attr = ([R|WX]+) = (0x[0-9A-Fa-f]+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu 的 power SRAM 块 1 句未找到")
+        raise SetupError("sdd/spec/Kaiwu 的 power SRAM 块 1 句未找到")
     spec = (int(m.group(1), 16), int(m.group(2).replace("_", ""), 16),
             int(m.group(3).replace("_", ""), 16),
             m.group(4), int(m.group(5), 16))
@@ -299,10 +299,10 @@ def power_sram_space() -> dict:
 
 
 def opcode_value(entry_id: str) -> int:
-    """`contracts/opcodes.yaml` 的 `value`（opc + 子操作位）。"""
+    """`sdd/data/opcodes.yaml` 的 `value`（opc + 子操作位）。"""
     import yaml
 
-    path = _REPO / "contracts" / "opcodes.yaml"
+    path = _REPO / "sdd" / "data" / "opcodes.yaml"
     try:
         data = yaml.safe_load(_read(path))
     except yaml.YAMLError as exc:
@@ -351,7 +351,7 @@ def _space_slots(power: int):
     """`arch-power-001` 的 25 个寄存器面槽（同一张表也给 RTL 生成器用）。
 
     `cg6` 是内部空间描述（`DADAO-12`），全部只读。块 0 = BootROM，
-    块 1 = power SRAM（`contracts/machine.yaml` 派生），块 2–15 为空。
+    块 1 = power SRAM（`sdd/data/machine.yaml` 派生），块 2–15 为空。
     """
     pw0 = power_space()
     pw1 = power_sram_space()
@@ -439,7 +439,7 @@ def slot_labels(case_id):
 
 
 # ---------------------------------------------------------------------------
-# 编码（`contracts/opcodes.yaml`；`value` 携带 ALU 子操作位）
+# 编码（`sdd/data/opcodes.yaml`；`value` 携带 ALU 子操作位）
 # ---------------------------------------------------------------------------
 def _alu(hb, hc, hd, entry_id):
     return opcode_value(entry_id) | (hb << 12) | (hc << 6) | hd

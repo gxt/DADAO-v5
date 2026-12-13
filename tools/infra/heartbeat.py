@@ -3,7 +3,7 @@
 
 A long run that prints nothing until it ends cannot be told apart from a hung
 one.  This module writes one JSON object per line, flushed immediately, with the
-five fields fixed by ``docs/Process-08`` §1.10::
+five fields fixed by ``sdd/process/Process-08`` §1.10::
 
     ts  task  case  cycles_or_utime  eta
 
@@ -18,7 +18,7 @@ The heartbeat is observation only: it writes a side file, never the guest's
 stdout/console.  ``write()`` opens the file with ``O_APPEND`` and issues one
 small ``os.write`` so several runner processes/threads can share one file.
 
-Judging "slow vs hung" (docs/Process-08 §1.10): with a 60 s cadence, a case is
+Judging "slow vs hung" (sdd/process/Process-08 §1.10): with a 60 s cadence, a case is
 ``stalled`` when the last line is older than ``STALL_SAMPLES`` intervals, or
 when the last three counters are identical and span at least two intervals.
 A live and progressing run always advances either ticks or host CPU time.

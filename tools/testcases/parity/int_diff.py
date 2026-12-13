@@ -5,9 +5,9 @@
 在 chipyard / qemu / gem5 上产生的 status/exit/结果字节流）+ 每镜像的 `.out` 结果
 字节流（按 8 字节检查点切分），再加上静态真源：
 
-  * `contracts/opcodes.yaml`（每条 id 的 `spec_cite` = 语义依据出处，现场解析）；
-  * `spec/SimRISC-NN-*.md`（按册号对应章节；逐 id 核助记符是否在该章出现）；
-  * `.tao/contracts/contract-isa.md`（人读契约正文，按族给出口径指针）；
+  * `sdd/data/opcodes.yaml`（每条 id 的 `spec_cite` = 语义依据出处，现场解析）；
+  * `sdd/spec/SimRISC-NN-*.md`（按册号对应章节；逐 id 核助记符是否在该章出现）；
+  * `sdd/contracts/contract-isa.md`（人读契约正文，按族给出口径指针）；
   * `tests/inst.yaml`（载体是否入索引）。
 
 输出 `tests/data/m13-003-int-diff.{json,md}`（入库基线的落点），内容是上述输入的
@@ -17,7 +17,7 @@
 commit 上复算（或显式传同一 sha）。
 
 范围（现场枚举，不写死计数）：`tests/inst/**/*.S` 中**非 cfx**（册 `11-cfx`）且
-**非 FP**（`contracts/opcodes.yaml` 的 `scope: fp`，含散落在 01/02/03 册的 14 条）
+**非 FP**（`sdd/data/opcodes.yaml` 的 `scope: fp`，含散落在 01/02/03 册的 14 条）
 的全部载体。`00-isa-design/undi_reserved.S` 是**非 id 载体**（保留编码 ⇒ UNDI），
 按它自己的文件头取 spec 出处，不冒充 opcode id。
 
@@ -88,11 +88,11 @@ CFX_BOOK = "11-cfx"
 SetupError = fp.SetupError
 DiffError = fp.DiffError
 
-#: 族 = `.S` 载体所在册；册号直接对应 `spec/SimRISC-NN-*` 章节号。
+#: 族 = `.S` 载体所在册；册号直接对应 `sdd/spec/SimRISC-NN-*` 章节号。
 BOOK_RE = re.compile(r"^(\d{2})-([a-z0-9-]+)$")
 
 #: 归因登记表（每条差异必须命中；未登记 ⇒ 报告 FAIL）。
-#: key = (id, case_n)；`owner` ∈ OWNERS；`spec_cite` 必须指到 `spec/` 的具体条目。
+#: key = (id, case_n)；`owner` ∈ OWNERS；`spec_cite` 必须指到 `sdd/spec/` 的具体条目。
 ATTRIBUTIONS: dict[tuple[str, int], dict] = {}
 
 #: `--attribution` 读入的逐条归因（同样逐条校验；不提供即空表 ⇒ 任何差异都 FAIL）。
@@ -180,9 +180,9 @@ def resolve_cite(cite: str, chapters: dict[str, Path],
 
 
 def non_id_cite(src: Path) -> dict:
-    """非 id 载体：从文件头取 spec 出处（`spec/SimRISC-NN … §x`），不臆造。"""
+    """非 id 载体：从文件头取 spec 出处（`sdd/spec/SimRISC-NN … §x`），不臆造。"""
     head = "\n".join(src.read_text(encoding="utf-8").splitlines()[:40])
-    m = re.search(r"spec/(SimRISC-(\d{2}))[^\n]*?§([0-9.]+)", head)
+    m = re.search(r"sdd/spec/(SimRISC-(\d{2}))[^\n]*?§([0-9.]+)", head)
     if not m:
         return dict(cite=None, chapter=None, section=None)
     return dict(cite=f"{m.group(1)}: §{m.group(3)}", chapter=m.group(1),
@@ -225,14 +225,14 @@ def build_coverage(opcodes, index, tests_root: Path,
         if stem in fp_ids:
             excluded["fp"].append(
                 dict(id=stem, book=rel_book,
-                     reason=f"contracts/opcodes.yaml scope: fp（归 "
+                     reason=f"sdd/data/opcodes.yaml scope: fp（归 "
                             f"{_T_FP}）"))
             continue
         entry = by_id.get(stem)
         scan = asm.scan_source(src)
         fam = by_book.setdefault(rel_book, dict(
             book=rel_book, chapter=f"SimRISC-{book_no}",
-            spec="spec/" + chapters[book_no].name
+            spec="sdd/spec/" + chapters[book_no].name
             if book_no in chapters else None,
             ids=0, carriers=0, chain_points=0, fault_cases=0, images=0,
             cite_ok=0, cite_gap=0))
@@ -525,7 +525,7 @@ def render_markdown(report) -> str:
     add.append(f"- `tests/inst` 的 `.S` 载体**总数 {cov['carriers_total']}**"
                "（现场枚举，不写死）")
     add.append(f"- 排除 FP：**{len(ex['fp'])}** 条 `scope: fp` 载体"
-               "（`contracts/opcodes.yaml`；其中 "
+               "（`sdd/data/opcodes.yaml`；其中 "
                f"{sum(1 for e in ex['fp'] if e['book'].startswith('07'))} 条在 "
                f"`07-floating-point`，其余散落在 01/02/03 册）——归 {_T_FP}")
     add.append(f"- 排除 cfx：**{len(ex['cfx'])}** 条（册 `11-cfx`）——归 CFX 专项")
@@ -544,10 +544,10 @@ def render_markdown(report) -> str:
     add.append("")
     add.append("## 1. 语义依据出处（每族：spec 章节 + contract）")
     add.append("")
-    add.append("族 = `.S` 载体所在册；册号直接对应 `spec/SimRISC-NN-*` 章节号；"
-               "逐 id 的 `spec_cite`（`contracts/opcodes.yaml`）解析到该章节，"
+    add.append("族 = `.S` 载体所在册；册号直接对应 `sdd/spec/SimRISC-NN-*` 章节号；"
+               "逐 id 的 `spec_cite`（`sdd/data/opcodes.yaml`）解析到该章节，"
                "并在章内核对助记符。人读契约正文统一指 "
-               "`.tao/contracts/contract-isa.md`（FP 段归 `contract-fp.md`，不在范围）。")
+               "`sdd/contracts/contract-isa.md`（FP 段归 `contract-fp.md`，不在范围）。")
     add.append("")
     add.append("| 族（册） | spec 章节 | id 数 | 载体 | 链例点 | 故障例 | 镜像 "
                "| spec_cite 可解析 | 缺口 |")
@@ -708,7 +708,7 @@ def self_test() -> int:
         root = Path(tmp)
         (root / "inst" / "01-load-store").mkdir(parents=True)
         (root / "spec").mkdir()
-        (root / "spec" / "SimRISC-01-取数存数.md").write_text(
+        (root / "sdd" / "spec" / "SimRISC-01-取数存数.md").write_text(
             "| `ld.ub` | x |\n", encoding="utf-8")
         good = root / "inst" / "01-load-store" / "ld.ub_rrii_rd.S"
         good.write_text("\tTEST_LD\t1, ld.ub, rf5, rf6, 0x0\n"
@@ -855,11 +855,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--opcodes", default="contracts/opcodes.yaml")
+    ap.add_argument("--opcodes", default="sdd/data/opcodes.yaml")
     ap.add_argument("--spec-dir", default="spec")
     ap.add_argument("--inst-index", default="tests/inst.yaml")
     ap.add_argument("--tests-root", default="tests")
-    ap.add_argument("--contract", default=".tao/contracts/contract-isa.md")
+    ap.add_argument("--contract", default="sdd/contracts/contract-isa.md")
     ap.add_argument("--run", action="append", default=None,
                     help="LABEL=<inst-asm-suite JSON>（可重复）")
     ap.add_argument("--work", action="append", default=None,

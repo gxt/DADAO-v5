@@ -7,7 +7,7 @@
 #     core uses internally (the semantics of berkeley-hardfloat's
 #     recFNFromFN / fNFromRecFN / rawFloatFromFN / rawFloatFromRecFN);
 #   * an *exact* rounding oracle (`round_exact`) written from the IEEE 754
-#     definitions of spec/SimRISC-07 §1.4 / §1.1 (exact rational value,
+#     definitions of sdd/spec/SimRISC-07 §1.4 / §1.1 (exact rational value,
 #     round the significand, tininess detected after rounding).  It is the
 #     independent oracle: it never looks at the bit-level rounding algorithm;
 #   * the same rounding written *bit-exactly* as the RTL does it
@@ -170,7 +170,7 @@ def classify_raw(r, ew, sw):
 
 
 def sign_inject(hc, hd, signpos, invert):
-    """copySign / negate-copySign of spec/SimRISC-07 §3 (sign at bit 31 for ft,
+    """copySign / negate-copySign of sdd/spec/SimRISC-07 §3 (sign at bit 31 for ft,
     63 for fo; every other bit comes from rfHC)."""
     mask = 1 << signpos
     s = hd & mask
@@ -284,7 +284,7 @@ def round_bits(ie, isig, oe, osig, r, mode, invalid_exc=False,
 
     quiet_bit = 1 << (osig - 2)
     # A NaN result is the canonical quiet NaN: sign 0 (above) and payload all
-    # zero, so only the quiet bit survives (spec/SimRISC-07 §1.4 "NaN 结果的
+    # zero, so only the quiet bit survives (sdd/spec/SimRISC-07 §1.4 "NaN 结果的
     # 取值").  Nothing is copied from `r["sig"]`, whatever the caller fed in.
     nan_fract = quiet_bit
 
@@ -337,7 +337,7 @@ def round_exact(ie, isig, oe, osig, r, mode, invalid_exc=False,
         return (((0 << (oe + osig)) | ((7 << (oe - 2)) << (osig - 1))
                  | (1 << (osig - 2))), (1 << 0))
     if r["is_nan"]:
-        # canonical quiet NaN: sign 0, payload 0 (spec/SimRISC-07 §1.4).  The
+        # canonical quiet NaN: sign 0, payload 0 (sdd/spec/SimRISC-07 §1.4).  The
         # sign and payload of the input are dropped; IEEE 754-2019 §6.2.3 makes
         # payload propagation only a *should* and §6.3 leaves the sign open.
         # The word is in the *recoded* format, like every return of this
@@ -498,10 +498,10 @@ def mode_from_onehot(immu6, fcsr_mode):
     return False, None
 
 
-# ── conversion oracle （spec/SimRISC-07 §1） ──────────────
+# ── conversion oracle （sdd/spec/SimRISC-07 §1） ──────────────
 #
 # Exact oracles for the three conversion families, derived from the IEEE 754
-# definitions and the DADAO flag contract (spec/SimRISC-07 §1.4): from the
+# definitions and the DADAO flag contract (sdd/spec/SimRISC-07 §1.4): from the
 # exact value of the operand, round once to the destination, then decide
 # saturation / flags.  Nothing here mirrors the RTL: f2i works on the exact
 # rational, i2f on the exact integer.
@@ -521,7 +521,7 @@ def f2i_exact(ew, sw, x, int_width, signed, mode):
 
     NaN / Inf / a rounded result outside the destination range saturates to
     the largest (positive, including a NaN) or smallest value and raises NV
-    only; a finite inexact result raises NX (spec/SimRISC-07 §1.4).
+    only; a finite inexact result raises NX (sdd/spec/SimRISC-07 §1.4).
     """
     hi = (1 << (int_width - 1)) - 1 if signed else (1 << int_width) - 1
     lo = -(1 << (int_width - 1)) if signed else 0
@@ -584,10 +584,10 @@ def f2f_exact(src_ew, src_sw, dst_ew, dst_sw, x, mode):
     """Exact format-conversion oracle: (destination bits, rf0[4:0] flags).
 
     Every NaN result is the canonical quiet NaN, sign 0 and payload 0
-    (spec/SimRISC-07 §1.4); an sNaN input additionally raises NV.  On overflow
+    (sdd/spec/SimRISC-07 §1.4); an sNaN input additionally raises NV.  On overflow
     `fo2ft` returns `±Inf` for RNE/RNA, for a positive RUP overflow and for a
     negative RDN overflow, and `±ft_max` for the other three cells
-    (spec/SimRISC-07 §1.4 = IEEE 754-2019 §7.4); `_round_mag` applies that
+    (sdd/spec/SimRISC-07 §1.4 = IEEE 754-2019 §7.4); `_round_mag` applies that
     rule, so there is no separate "always ±Inf" override any more.  The
     widening direction cannot overflow.
     """
@@ -597,12 +597,12 @@ def f2f_exact(src_ew, src_sw, dst_ew, dst_sw, x, mode):
                        invalid_exc=is_sig_nan)
 
 
-# ── arithmetic oracles （spec/SimRISC-07 §2） ────────────
+# ── arithmetic oracles （sdd/spec/SimRISC-07 §2） ────────────
 #
 # Every oracle forms the *exact* result (an integer mantissa with a binary
 # exponent) and hands it to `round_dyadic`, i.e. the value is rounded once from
 # its exact value -- never from an intermediate rounded result.  The special
-# cases follow spec/SimRISC-07: `NV` for a signalling NaN input and for the
+# cases follow sdd/spec/SimRISC-07: `NV` for a signalling NaN input and for the
 # invalid operations, the canonical quiet NaN for *every* NaN result -- quiet
 # NaN input included, whose payload and sign are dropped (§1.4) -- `-0` below
 # `+0` for the comparisons and min/max, the canonical quiet NaN for two NaN
@@ -681,7 +681,7 @@ def add_exact(ew, sw, a, b, sub, mode):
         return _canon_qnan(ew, sw), NV
     if ra["is_nan"] or rb["is_nan"]:
         # A quiet NaN input yields the canonical quiet NaN: its payload and
-        # sign are dropped (spec/SimRISC-07 §1.4), so no source is picked.
+        # sign are dropped (sdd/spec/SimRISC-07 §1.4), so no source is picked.
         return _canon_qnan(ew, sw), 0
     if ra["is_inf"] or rb["is_inf"]:
         if ra["is_inf"] and rb["is_inf"] and ra["sign"] != sign_b:
@@ -709,7 +709,7 @@ def mul_exact(ew, sw, a, b, mode):
         return _canon_qnan(ew, sw), NV
     if ra["is_nan"] or rb["is_nan"]:
         # A quiet NaN input yields the canonical quiet NaN: its payload and
-        # sign are dropped (spec/SimRISC-07 §1.4), so no source is picked.
+        # sign are dropped (sdd/spec/SimRISC-07 §1.4), so no source is picked.
         return _canon_qnan(ew, sw), 0
     if (ra["is_inf"] and rb["is_zero"]) or (ra["is_zero"] and rb["is_inf"]):
         return _canon_qnan(ew, sw), NV
@@ -727,9 +727,9 @@ def fma_exact(ew, sw, a, b, c, mode):
     """Exact fused multiply-add oracle: ``(IEEE result bits, flags)``.
 
     `a * b` is formed exactly and added to `c` exactly; the sum is rounded once
-    (spec/SimRISC-07 §2.5).  The NaN result is the canonical quiet NaN.
+    (sdd/spec/SimRISC-07 §2.5).  The NaN result is the canonical quiet NaN.
 
-    Overflow follows the shared rounding primitive's rule (spec/SimRISC-07
+    Overflow follows the shared rounding primitive's rule (sdd/spec/SimRISC-07
     §2.5 = IEEE 754-2019 §7.4): the exact sum is rounded with an unbounded
     exponent and only a magnitude above `max` overflows -- RNE, a positive RUP
     and a negative RDN give `±Inf`, the other cells `±max`, both `OF|NX` --
@@ -742,7 +742,7 @@ def fma_exact(ew, sw, a, b, c, mode):
     sign_prod = ra["sign"] ^ rb["sign"]
     # The product is infinite only when both factors are numbers; a NaN
     # multiplicand makes the product NaN even if the other factor is an
-    # infinity (spec/SimRISC-07 §2.5: the Inf rule is "Inf x finite non-zero").
+    # infinity (sdd/spec/SimRISC-07 §2.5: the Inf rule is "Inf x finite non-zero").
     prod_inf = (ra["is_inf"] or rb["is_inf"]) and \
         not (ra["is_nan"] or rb["is_nan"])
 
@@ -775,7 +775,7 @@ def fma_exact(ew, sw, a, b, c, mode):
 # once through a shared rounding entry point (`round_ratio` for a quotient,
 # `round_prefix` for the digits of a square root, `round_dyadic` for the exact
 # remainder), so no intermediate result is ever rounded.  Special values follow
-# spec/SimRISC-07 §2.1 (`fodiv`) and §2.2 (`foroot` = `rootn(x, 2)`): `NV` for
+# sdd/spec/SimRISC-07 §2.1 (`fodiv`) and §2.2 (`foroot` = `rootn(x, 2)`): `NV` for
 # 0/0, Inf/Inf, sqrt(negative) and a signalling NaN, the canonical quiet NaN for
 # every NaN result (a quiet NaN's payload and sign are dropped, §1.4), `DZ` for
 # a finite dividend over a zero divisor, `±Inf` for the infinite results and
@@ -796,7 +796,7 @@ def div_exact(ew, sw, a, b, mode):
         return _canon_qnan(ew, sw), NV
     if ra["is_nan"] or rb["is_nan"]:
         # A quiet NaN input yields the canonical quiet NaN: its payload and
-        # sign are dropped (spec/SimRISC-07 §1.4), so no source is picked.
+        # sign are dropped (sdd/spec/SimRISC-07 §1.4), so no source is picked.
         return _canon_qnan(ew, sw), 0
     if (ra["is_zero"] and rb["is_zero"]) or (ra["is_inf"] and rb["is_inf"]):
         return _canon_qnan(ew, sw), NV
@@ -825,7 +825,7 @@ def div_exact(ew, sw, a, b, mode):
 def sqrt_exact(ew, sw, a, mode):
     """Exact `rootn(x, 2)` oracle: ``(IEEE result bits, rf0[4:0] flags)``.
 
-    `rootn(+-0, 2) = +0` (spec/SimRISC-07 §2.2 = IEEE 754-2019 §9.2.1, whose
+    `rootn(+-0, 2) = +0` (sdd/spec/SimRISC-07 §2.2 = IEEE 754-2019 §9.2.1, whose
     NOTE distinguishes it from `squareRoot(-0) = -0`), so the sign of a zero
     radicand is cleared and no flag is raised.  Every NaN result is the
     canonical quiet NaN, with `NV` for an sNaN input and for a negative
@@ -883,7 +883,7 @@ def rem_exact(ew, sw, a, b):
         return _canon_qnan(ew, sw), NV
     if ra["is_nan"] or rb["is_nan"]:
         # A quiet NaN input yields the canonical quiet NaN: its payload and
-        # sign are dropped (spec/SimRISC-07 §1.4), so no source is picked.
+        # sign are dropped (sdd/spec/SimRISC-07 §1.4), so no source is picked.
         return _canon_qnan(ew, sw), 0
     if ra["is_inf"] or rb["is_zero"]:
         return _canon_qnan(ew, sw), NV
@@ -931,8 +931,8 @@ def cmp_exact(ew, sw, a, b, signaling):
 
     Ordered pairs give 1 / 0 / -1; an unordered pair gives the **canonical
     quiet NaN** (sign 0, payload zero) for all four compares -- quiet and
-    signalling alike (spec/SimRISC-07 §4).  `NV` follows
-    spec/SimRISC-07 §4 and IEEE 754-2019 §5.6.1 / §5.11: a signalling compare
+    signalling alike (sdd/spec/SimRISC-07 §4).  `NV` follows
+    sdd/spec/SimRISC-07 §4 and IEEE 754-2019 §5.6.1 / §5.11: a signalling compare
     raises it for **any** unordered pair, quiet NaN included; a quiet compare
     raises it only when an operand is a signalling NaN (a quiet NaN operand
     alone raises nothing).
@@ -1008,7 +1008,7 @@ def sclb_exact(ew, sw, x, n, mode):
     scaleB is one rounding of the exact value ``x * 2^n`` (IEEE 754-2019 §9.2):
     the significand is unchanged, so `round_dyadic` rounds the exact product
     once and reports `OF`/`UF`/`NX` by the IEEE rules.  Every NaN result is the
-    canonical quiet NaN (spec/SimRISC-07 §1.4), an sNaN input adding `NV`; ±0
+    canonical quiet NaN (sdd/spec/SimRISC-07 §1.4), an sNaN input adding `NV`; ±0
     and ±Inf pass through unchanged (§9.2).
     """
     r = raw_from_fn(ew, sw, x)
@@ -1178,7 +1178,7 @@ def sample_pairs(ew, sw, n, rng):
 
 def sample_fma_triples(ew, sw, n, rng):
     """``(a, b, c)`` triples for the fused multiply-add: the single-rounding
-    counterexample of spec/SimRISC-07 §2.5, c chosen as (minus) the rounded or
+    counterexample of sdd/spec/SimRISC-07 §2.5, c chosen as (minus) the rounded or
     the exact product (catastrophic cancellation of the fused sum), overflow and
     underflow of the product, and random triples."""
     w = ew + sw
@@ -1192,7 +1192,7 @@ def sample_fma_triples(ew, sw, n, rng):
     triples.append((a, b, (1 << (w - 1)) | one))         # -1
     # A NaN multiplicand makes the product NaN even next to an infinity, so
     # `qNaN x Inf + (-Inf)` is a propagation (no NV) while `Inf x 1 + (-Inf)`
-    # is the invalid Inf + (-Inf) (spec/SimRISC-07 §2.5).
+    # is the invalid Inf + (-Inf) (sdd/spec/SimRISC-07 §2.5).
     qnan = (exp_all << (sw - 1)) | (1 << (sw - 2))
     inf = exp_all << (sw - 1)
     triples += [(qnan, inf, (1 << (w - 1)) | inf),
@@ -1745,7 +1745,7 @@ def selfcheck(n=4000, seed=20260111):
     ]
     for name, (ie, isig), raw_fmt, (oe, osig) in cases:
         # The canonical quiet NaN of the destination *IEEE* format (sign 0,
-        # payload 0, spec/SimRISC-07 §1.4).  Rounding a NaN input must land on
+        # payload 0, sdd/spec/SimRISC-07 §1.4).  Rounding a NaN input must land on
         # it bit for bit from either model; `recfn_value` collapses NaN
         # payloads, so this is checked on the encoded word instead.  (The
         # recoded word itself may keep don't-care exponent bits below the

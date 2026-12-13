@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec-exact roundToIntegral primitives for B7 (``ftrnd``/``fornd``).
 
-本模块是 **spec 精确算术**（`spec/SimRISC-07: 取整（roundToIntegral）`），
+本模块是 **spec 精确算术**（`sdd/spec/SimRISC-07: 取整（roundToIntegral）`），
 **不是测试判据**。测试判据一律是 `.S` 内联期望
 （`tests/inst/07-floating-point/ftrnd_orri_rf.S` / `fornd_orri_rf.S`）。本模块只按
 spec 精确算一个结果，并在 `--selftest` 里用 host 二进制浮点独立复算；`sim/tools/gem5/
@@ -10,11 +10,11 @@ b7_ref.py` 拿它做三实现互证中的一路。
 （溯源：原为独立探针 oracle；该探针已退役，本文件迁至 `tools/testcases/lib/` 后仅作共享原语。）
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM):
-  * ``spec/SimRISC-07: 取整（roundToIntegral）`` -- six one-hot ``immu6`` modes, common rules
+  * ``sdd/spec/SimRISC-07: 取整（roundToIntegral）`` -- six one-hot ``immu6`` modes, common rules
     (``±0`` sign kept, ``|x| >= 2^p`` returned unchanged, Inf unchanged, no
     OF/UF, only ``0x20`` sets NX, sNaN -> NV, qNaN canonicalised);
-  * .tao/contracts/contract-fp.md (roundint) -- the same, frozen;
-  * spec/SimRISC-00: 浮点状态寄存器 / contract-fp.md -- rf0 bit
+  * sdd/contracts/contract-fp.md (roundint) -- the same, frozen;
+  * sdd/spec/SimRISC-00: 浮点状态寄存器 / contract-fp.md -- rf0 bit
     layout: ``[33:32]`` round mode, ``[4:0]`` accrued flags (NV DZ OF UF NX),
     writes to rf0 update only ``[33:32]`` and ``[4:0]``;
   * ADR-0004 D2 -- rf0 reset value ``0x7FF8_0000_7FC0_0000``.

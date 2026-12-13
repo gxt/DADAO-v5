@@ -16,7 +16,7 @@ the probe image (`CONFIG_DADAO_K5_CLOCK_SELFTEST`) and judges what the
 
 Everything expected are derived live, never restated:
 
-  * `freq` -> `.tao/contracts/contract-see.md` §3 (`cg10 rc0 = ... = <value>`);
+  * `freq` -> `sdd/contracts/contract-see.md` §3 (`cg10 rc0 = ... = <value>`);
   * `HZ` -> the image's `.config` (`CONFIG_HZ`), `period` -> `freq // HZ`;
   * the jiffies fallback's rating -> `kernel/time/jiffies.c` (the clocksource
     the kernel uses before `time_init()` registers ours);
@@ -66,7 +66,7 @@ SCRATCH = (Path(os.environ.get("K5C_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k5-clocksource-probe") / "k5_clocksource_probe")
 
-CONTRACT_SEE = _REPO / ".tao" / "contracts" / "contract-see.md"
+CONTRACT_SEE = _REPO / "sdd" / "contracts" / "contract-see.md"
 SOURCE = linux_paths.linux_source_dir()
 
 #: Kernel source the injections mutate (single file each).

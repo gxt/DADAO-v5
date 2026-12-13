@@ -6,7 +6,7 @@
 	.include "tests/inst/01-load-store/01-load-store.inc"
 
 @@ ---- 文件专用宏（只被本文件使用）----
-@@ rf 目的，只比低 32 位（ld.t 存单精：高 32 位保持原值，见 `spec/SimRISC-01` 注；本宏只验低 32 位）
+@@ rf 目的，只比低 32 位（ld.t 存单精：高 32 位保持原值，见 `sdd/spec/SimRISC-01` 注；本宏只验低 32 位）
 .macro TEST_LD_RF_LO32 pt, mnem, dst, base, baseval, off, exp
 	set.rb \base, \baseval
 	\mnem	\dst, [\base, \off]
@@ -20,7 +20,7 @@ __ck_\@:
 .endm
 
 @@ rf 目的，比**完整 64 位**：`ld.t` 只写目的寄存器低 32 位、
-@@   高 32 位保持原值（`spec/SimRISC-01` 写入宽度注；`spec/SimRISC-00`）⇒
+@@   高 32 位保持原值（`sdd/spec/SimRISC-01` 写入宽度注；`sdd/spec/SimRISC-00`）⇒
 @@   先用 `ld.o` 把目的装成**高位已知非零**的 8 字节数据单元（`\preoff`），再执行 `ld.t`（`\off`），
 @@   `rf2rd` 读回完整 64 位。期望 = 预置数据单元的高半 + 该偏移处的字（两半都是数据区字面量，
 @@   独立 oracle，不从实现反推）。**零扩展实现（高半清 0）⇒ 本宏用例必红。**
@@ -75,7 +75,7 @@ __ck_\@:
 	TEST_LD_RF_LO32  17, ld.t,    rf5,   rb6,   TEST_DATA,          0x020,    0x0000000080000000
 	TEST_LD_RF_LO32  18, ld.t,    rf5,   rb6,   TEST_DATA,          0x088,    0x00000000FFFFFFFF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	@@ `ld.t` 只写低 32 位 ⇒ 目的/读回寄存器先清 0
@@ -107,7 +107,7 @@ __rb0p_ck:
 	rf2rd	{rd21:rd21}, {rf5:rf5}
 	__CHECK_RD 21, rd21, 0x000000007FFFFFFF	@@ 正向极大
 
-	@@ ==== ：窄写补测（高 32 位保持，`spec/SimRISC-01` 注）====
+	@@ ==== ：窄写补测（高 32 位保持，`sdd/spec/SimRISC-01` 注）====
 	@@ 构造：`ld.o` 先把目的 rf 装成高位已知非零的 8 字节数据单元，再 `ld.t`；`rf2rd` 比完整 64 位。
 	@@ 期望两半都取自 TEST_DATA 字面量（高半 = 预置数据单元高 32、低半 = 装入处的大端字）：
 	@@   +0x078 = 0xDEADBEEFCAFEF00D、+0x070 = 0xA5A5A5A55A5A5A5A；+0x008 字 = 0x00112233、+0x018 字 = 0xFFEEDDCC

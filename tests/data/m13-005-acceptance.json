@@ -15,7 +15,7 @@
  },
  "sources": {
   "opcodes": {
-   "path": "contracts/opcodes.yaml",
+   "path": "sdd/data/opcodes.yaml",
    "sha256": "f4758120b3c161292d0b1afd7002de801e4820d3c67a3a56f4b37d212d3f1569"
   },
   "inst_index": {
@@ -23,11 +23,11 @@
    "sha256": "ed7d56b308fd724e6549fd0fb1a28db33ed6178cc93bd79116b9f9f9d9a6a28f"
   },
   "contract_isa": {
-   "path": ".tao/contracts/contract-isa.md",
+   "path": "sdd/contracts/contract-isa.md",
    "sha256": "f2118f44461881695a92daa148a15411a12cd981abd70cfe3a094276828b7554"
   },
   "fp_spec": {
-   "path": "spec/SimRISC-07-浮点运算.md",
+   "path": "sdd/spec/SimRISC-07-浮点运算.md",
    "sha256": "e884712ecfdf8c8033e32531e639fe14fb087a3f4051b10ee05b568143592f12"
   },
   "runs": [
@@ -125,7 +125,7 @@
    {
     "book": "00-isa-design",
     "chapter": "SimRISC-00",
-    "spec": "spec/SimRISC-00-指令系统设计.md",
+    "spec": "sdd/spec/SimRISC-00-指令系统设计.md",
     "klass": "int",
     "carriers": 9,
     "ids": 0,
@@ -137,7 +137,7 @@
    {
     "book": "01-load-store",
     "chapter": "SimRISC-01",
-    "spec": "spec/SimRISC-01-取数存数.md",
+    "spec": "sdd/spec/SimRISC-01-取数存数.md",
     "klass": "int",
     "carriers": 38,
     "ids": 38,
@@ -149,7 +149,7 @@
    {
     "book": "02-reg-copy",
     "chapter": "SimRISC-02",
-    "spec": "spec/SimRISC-02-寄存器复制.md",
+    "spec": "sdd/spec/SimRISC-02-寄存器复制.md",
     "klass": "int",
     "carriers": 17,
     "ids": 17,
@@ -161,7 +161,7 @@
    {
     "book": "03-wyde-imm",
     "chapter": "SimRISC-03",
-    "spec": "spec/SimRISC-03-16位立即数操作.md",
+    "spec": "sdd/spec/SimRISC-03-16位立即数操作.md",
     "klass": "int",
     "carriers": 8,
     "ids": 8,
@@ -173,7 +173,7 @@
    {
     "book": "04-arith-logic-octa",
     "chapter": "SimRISC-04",
-    "spec": "spec/SimRISC-04-64位数据运算.md",
+    "spec": "sdd/spec/SimRISC-04-64位数据运算.md",
     "klass": "int",
     "carriers": 33,
     "ids": 33,
@@ -185,7 +185,7 @@
    {
     "book": "05-arith-addr",
     "chapter": "SimRISC-05",
-    "spec": "spec/SimRISC-05-64位地址运算.md",
+    "spec": "sdd/spec/SimRISC-05-64位地址运算.md",
     "klass": "int",
     "carriers": 6,
     "ids": 6,
@@ -197,7 +197,7 @@
    {
     "book": "06-control-flow",
     "chapter": "SimRISC-06",
-    "spec": "spec/SimRISC-06-控制流.md",
+    "spec": "sdd/spec/SimRISC-06-控制流.md",
     "klass": "int",
     "carriers": 15,
     "ids": 15,
@@ -209,7 +209,7 @@
    {
     "book": "07-floating-point",
     "chapter": "SimRISC-07",
-    "spec": "spec/SimRISC-07-浮点运算.md",
+    "spec": "sdd/spec/SimRISC-07-浮点运算.md",
     "klass": "fp",
     "carriers": 50,
     "ids": 50,
@@ -221,7 +221,7 @@
    {
     "book": "08-arith-logic-tetra",
     "chapter": "SimRISC-08",
-    "spec": "spec/SimRISC-08-32位数据运算.md",
+    "spec": "sdd/spec/SimRISC-08-32位数据运算.md",
     "klass": "int",
     "carriers": 21,
     "ids": 21,
@@ -233,7 +233,7 @@
    {
     "book": "09-arith-logic-wyde",
     "chapter": "SimRISC-09",
-    "spec": "spec/SimRISC-09-16位数据运算.md",
+    "spec": "sdd/spec/SimRISC-09-16位数据运算.md",
     "klass": "int",
     "carriers": 21,
     "ids": 21,
@@ -245,7 +245,7 @@
    {
     "book": "10-arith-logic-byte",
     "chapter": "SimRISC-10",
-    "spec": "spec/SimRISC-10-8位数据运算.md",
+    "spec": "sdd/spec/SimRISC-10-8位数据运算.md",
     "klass": "int",
     "carriers": 21,
     "ids": 21,
@@ -257,7 +257,7 @@
    {
     "book": "11-cfx",
     "chapter": "SimRISC-11",
-    "spec": "spec/SimRISC-11-核芯功能扩展指令.md",
+    "spec": "sdd/spec/SimRISC-11-核芯功能扩展指令.md",
     "klass": "cfx",
     "carriers": 5,
     "ids": 5,
@@ -269,7 +269,7 @@
    {
     "book": "12-misc",
     "chapter": "SimRISC-12",
-    "spec": "spec/SimRISC-12-其它指令.md",
+    "spec": "sdd/spec/SimRISC-12-其它指令.md",
     "klass": "int",
     "carriers": 28,
     "ids": 28,
@@ -3022,7 +3022,7 @@
     "source": "issues.yaml",
     "id": "ISS-443",
     "class_": "spec",
-    "detail": "`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
+    "detail": "`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`sdd/spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
     "why_not_in_matrix": "载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在单链例镜像内观测；需要专驱动（另立任务）"
    },
    {
@@ -3216,7 +3216,7 @@
   {
    "id": "ISS-443",
    "class_": "spec",
-   "question": "`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
+   "question": "`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求：`sdd/spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
    "evidence": "`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 文件头 GAP 段：chipyard 清 / qemu 仅同步异常清 / gem5 不清 ⇒ 载体只留 GAP、不把任一平台行为写成期望",
    "why_not_in_matrix": "载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在单链例镜像内观测；需要专驱动（另立任务）"
   },
@@ -3224,7 +3224,7 @@
    "id": "ISS-440",
    "class_": "spec",
    "question": "「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在 M13 冻结判据内",
-   "evidence": "`spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体",
+   "evidence": "`sdd/spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体",
    "why_not_in_matrix": "单 hart 机型，多 hart 原子语义无观测载体（记 GAP，不造用例）"
   },
   {
@@ -3336,7 +3336,7 @@
   },
   "sources": {
    "opcodes": {
-    "path": "contracts/opcodes.yaml",
+    "path": "sdd/data/opcodes.yaml",
     "sha256": "f4758120b3c161292d0b1afd7002de801e4820d3c67a3a56f4b37d212d3f1569"
    },
    "inst_index": {
@@ -3344,52 +3344,52 @@
     "sha256": "ed7d56b308fd724e6549fd0fb1a28db33ed6178cc93bd79116b9f9f9d9a6a28f"
    },
    "contract_isa": {
-    "path": ".tao/contracts/contract-isa.md",
+    "path": "sdd/contracts/contract-isa.md",
     "sha256": "f2118f44461881695a92daa148a15411a12cd981abd70cfe3a094276828b7554"
    },
    "specs": [
     {
-     "path": "spec/SimRISC-00-指令系统设计.md",
+     "path": "sdd/spec/SimRISC-00-指令系统设计.md",
      "sha256": "1197e3608b3ca0cfeb9a0f9a466bbdcdb7b00cfa18b8b9d0d32764fa20f3ac88"
     },
     {
-     "path": "spec/SimRISC-01-取数存数.md",
+     "path": "sdd/spec/SimRISC-01-取数存数.md",
      "sha256": "1a6367885643fee8933dff522a95ffba16ca1c7f087cc6bbb1072c50cb2d6670"
     },
     {
-     "path": "spec/SimRISC-02-寄存器复制.md",
+     "path": "sdd/spec/SimRISC-02-寄存器复制.md",
      "sha256": "6c6de56373c4bfb99c06e823070e1ee9fc2afcd42dd7caa05448fa7f49e147eb"
     },
     {
-     "path": "spec/SimRISC-03-16位立即数操作.md",
+     "path": "sdd/spec/SimRISC-03-16位立即数操作.md",
      "sha256": "52cdb507b7decb2fac4e107a38977e000da355ff3fcd2f4244b3c6ebec292407"
     },
     {
-     "path": "spec/SimRISC-04-64位数据运算.md",
+     "path": "sdd/spec/SimRISC-04-64位数据运算.md",
      "sha256": "186b375d4f586936b53aac03a1b6d9111630dc942754410deae9c2d7ce136cdc"
     },
     {
-     "path": "spec/SimRISC-05-64位地址运算.md",
+     "path": "sdd/spec/SimRISC-05-64位地址运算.md",
      "sha256": "5c77bdf96a9a8779e77ecdee35248dd1ce1dce5c1463cdac8e594e78b809fbd7"
     },
     {
-     "path": "spec/SimRISC-06-控制流.md",
+     "path": "sdd/spec/SimRISC-06-控制流.md",
      "sha256": "2549942a9a966ff50cd5492df44f0896c35b1eb0f9b3af5b669ee1c8c638564c"
     },
     {
-     "path": "spec/SimRISC-08-32位数据运算.md",
+     "path": "sdd/spec/SimRISC-08-32位数据运算.md",
      "sha256": "7c77f6419576430f07609aeec46481b50ebaafb344a810f03f910b69b9adaaa5"
     },
     {
-     "path": "spec/SimRISC-09-16位数据运算.md",
+     "path": "sdd/spec/SimRISC-09-16位数据运算.md",
      "sha256": "01ceb91779631c309c1a5f78a66e35a16f5bc2a4f6e759febd93a2954e308ca0"
     },
     {
-     "path": "spec/SimRISC-10-8位数据运算.md",
+     "path": "sdd/spec/SimRISC-10-8位数据运算.md",
      "sha256": "299ddc18a256bb5c08cc9939f56af299107f42bdf464ea8bb71b453a8511dd5a"
     },
     {
-     "path": "spec/SimRISC-12-其它指令.md",
+     "path": "sdd/spec/SimRISC-12-其它指令.md",
      "sha256": "3f051f49639001fa74cc355fba2053a7c973dd3eb0b13b03fbfa8fa596ef0a7d"
     }
    ],
@@ -3452,327 +3452,327 @@
      {
       "id": "cs.n_rrrr_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "cs.p_rrrr_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "cs.z_rrrr_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fo2ft_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fo2io_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fo2it_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fo2uo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fo2ut_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "foadd_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "focls_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fodiv_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fofma_rrrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fomax_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fomin_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fomul_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "foqcmp_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "forem_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fornd_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "foroot_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fosclb_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "foscmp_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fosgnj_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fosgnn_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "fosub_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ft2fo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ft2io_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ft2it_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ft2uo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ft2ut_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftadd_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftcls_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftdiv_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftfma_rrrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftmax_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftmin_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftmul_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftqcmp_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftrem_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftrnd_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftroot_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftsclb_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftscmp_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftsgnj_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftsgnn_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ftsub_orrr_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "io2fo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "io2ft_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "it2fo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "it2ft_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ld.o_rrii_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ld.t_rrii_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ldm.o_rrri_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ldm.t_rrri_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "rd2rf_orri_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "rf2rd_orri_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "rf2rf_orri_rf",
       "book": "02-reg-copy",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "set.w_rwii_rf",
       "book": "03-wyde-imm",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "st.o_rrii_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "st.t_rrii_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "stm.o_rrri_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "stm.t_rrri_rf",
       "book": "01-load-store",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "uo2fo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "uo2ft_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ut2fo_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      },
      {
       "id": "ut2ft_orri_rf",
       "book": "07-floating-point",
-      "reason": "contracts/opcodes.yaml scope: fp（归 fp-diff）"
+      "reason": "sdd/data/opcodes.yaml scope: fp（归 fp-diff）"
      }
     ],
     "cfx": [
@@ -3808,7 +3808,7 @@
     {
      "book": "00-isa-design",
      "chapter": "SimRISC-00",
-     "spec": "spec/SimRISC-00-指令系统设计.md",
+     "spec": "sdd/spec/SimRISC-00-指令系统设计.md",
      "ids": 0,
      "carriers": 9,
      "chain_points": 126,
@@ -3820,7 +3820,7 @@
     {
      "book": "01-load-store",
      "chapter": "SimRISC-01",
-     "spec": "spec/SimRISC-01-取数存数.md",
+     "spec": "sdd/spec/SimRISC-01-取数存数.md",
      "ids": 30,
      "carriers": 30,
      "chain_points": 433,
@@ -3832,7 +3832,7 @@
     {
      "book": "02-reg-copy",
      "chapter": "SimRISC-02",
-     "spec": "spec/SimRISC-02-寄存器复制.md",
+     "spec": "sdd/spec/SimRISC-02-寄存器复制.md",
      "ids": 11,
      "carriers": 11,
      "chain_points": 141,
@@ -3844,7 +3844,7 @@
     {
      "book": "03-wyde-imm",
      "chapter": "SimRISC-03",
-     "spec": "spec/SimRISC-03-16位立即数操作.md",
+     "spec": "sdd/spec/SimRISC-03-16位立即数操作.md",
      "ids": 7,
      "carriers": 7,
      "chain_points": 98,
@@ -3856,7 +3856,7 @@
     {
      "book": "04-arith-logic-octa",
      "chapter": "SimRISC-04",
-     "spec": "spec/SimRISC-04-64位数据运算.md",
+     "spec": "sdd/spec/SimRISC-04-64位数据运算.md",
      "ids": 33,
      "carriers": 33,
      "chain_points": 487,
@@ -3868,7 +3868,7 @@
     {
      "book": "05-arith-addr",
      "chapter": "SimRISC-05",
-     "spec": "spec/SimRISC-05-64位地址运算.md",
+     "spec": "sdd/spec/SimRISC-05-64位地址运算.md",
      "ids": 6,
      "carriers": 6,
      "chain_points": 75,
@@ -3880,7 +3880,7 @@
     {
      "book": "06-control-flow",
      "chapter": "SimRISC-06",
-     "spec": "spec/SimRISC-06-控制流.md",
+     "spec": "sdd/spec/SimRISC-06-控制流.md",
      "ids": 15,
      "carriers": 15,
      "chain_points": 184,
@@ -3892,7 +3892,7 @@
     {
      "book": "08-arith-logic-tetra",
      "chapter": "SimRISC-08",
-     "spec": "spec/SimRISC-08-32位数据运算.md",
+     "spec": "sdd/spec/SimRISC-08-32位数据运算.md",
      "ids": 21,
      "carriers": 21,
      "chain_points": 379,
@@ -3904,7 +3904,7 @@
     {
      "book": "09-arith-logic-wyde",
      "chapter": "SimRISC-09",
-     "spec": "spec/SimRISC-09-16位数据运算.md",
+     "spec": "sdd/spec/SimRISC-09-16位数据运算.md",
      "ids": 21,
      "carriers": 21,
      "chain_points": 335,
@@ -3916,7 +3916,7 @@
     {
      "book": "10-arith-logic-byte",
      "chapter": "SimRISC-10",
-     "spec": "spec/SimRISC-10-8位数据运算.md",
+     "spec": "sdd/spec/SimRISC-10-8位数据运算.md",
      "ids": 21,
      "carriers": 21,
      "chain_points": 293,
@@ -3928,7 +3928,7 @@
     {
      "book": "12-misc",
      "chapter": "SimRISC-12",
-     "spec": "spec/SimRISC-12-其它指令.md",
+     "spec": "sdd/spec/SimRISC-12-其它指令.md",
      "ids": 28,
      "carriers": 28,
      "chain_points": 480,
@@ -27696,11 +27696,11 @@
   },
   "sources": {
    "opcodes": {
-    "path": "contracts/opcodes.yaml",
+    "path": "sdd/data/opcodes.yaml",
     "sha256": "f4758120b3c161292d0b1afd7002de801e4820d3c67a3a56f4b37d212d3f1569"
    },
    "spec_appendix_a": {
-    "path": "spec/SimRISC-07-浮点运算.md",
+    "path": "sdd/spec/SimRISC-07-浮点运算.md",
     "sha256": "e884712ecfdf8c8033e32531e639fe14fb087a3f4051b10ee05b568143592f12"
    },
    "inst_index": {

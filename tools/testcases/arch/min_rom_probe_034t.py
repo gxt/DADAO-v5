@@ -2,12 +2,12 @@
 """Min ROM probe for FP execution-layer base + RF data-movement family.
 
 Spec sources (expectations are derived by hand from these, never from QEMU):
-  - spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
-  - spec/SimRISC-01: 存取RF寄存器
-  - spec/SimRISC-02: 寄存器组之间块赋值 / 浮点条件赋值
-  - spec/SimRISC-03: 立即数常数赋值：Immediate constant
-  - .tao/contracts/contract-fp.md / / / /
-Encodings: contracts/opcodes.yaml.
+  - sdd/spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
+  - sdd/spec/SimRISC-01: 存取RF寄存器
+  - sdd/spec/SimRISC-02: 寄存器组之间块赋值 / 浮点条件赋值
+  - sdd/spec/SimRISC-03: 立即数常数赋值：Immediate constant
+  - sdd/contracts/contract-fp.md / / / /
+Encodings: sdd/data/opcodes.yaml.
 Exit codes: ADR-0004 D5.8 (PASS=0x00, ILLI=0xF8, MALIGN=0xFC).
 
 Instructions under test (16):
@@ -34,7 +34,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -85,7 +85,7 @@ PASS_EXIT = 0x00
 ILLI_EXIT = 0xF8
 MALIGN_EXIT = 0xFC
 
-# ── Instruction encoding (op / ha values from contracts/opcodes.yaml) ──
+# ── Instruction encoding (op / ha values from sdd/data/opcodes.yaml) ──
 
 ILLI = 0x79001000                 # fence cfx0, hb=1 (encode_sbz) -> ILLI (exit 0xF8)
 SWYM = 0x47880000                 # swym (padding)

@@ -357,7 +357,7 @@ def judge_stop(rep: Report, text: str, rc: int, case: int) -> None:
                if line.startswith("K4 stack FAIL")])
     rep.check(str(case), "整机以终止结束（rc != 0）", True, rc != 0)
     # The exit code is the monitor segment `0xc0 | (mode << 4) | index`
-    # (spec/Kaiwu §7.1), where `index = __ffs(cause) & 0xf`.  Derive it from
+    # (sdd/spec/Kaiwu §7.1), where `index = __ffs(cause) & 0xf`.  Derive it from
     # the console's own die line and the last fault cause instead of pinning a
     # literal: a stale `0xe1` (CFXTRAP's slot) was here for years while the
     # actual PTWFAULT path exits `0xef` (ISS-m20-760).

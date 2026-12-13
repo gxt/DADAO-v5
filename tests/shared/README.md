@@ -1,11 +1,11 @@
 # `tests/shared/` — 共享测试基础设施（非用例）
 
-> `docs/Process-09/`：本目录只放**非用例**的共享件（被 ≥2 个 scope/套件复用，或基础
+> `sdd/process/Process-09/`：本目录只放**非用例**的共享件（被 ≥2 个 scope/套件复用，或基础
 > harness 的固定数据）。判据与三类 glue 的定义见 `Process-09`。
 
 | 子目录 / 文件 | 内容 | 谁用 |
 |---|---|---|
-| `asm/` | `machine-{tiny,vast}.inc`（由 `contracts/machine.yaml` + `tests/ee-<env>/runtime.yaml` 生成的几何符号）+ `signature.inc` | bootrom / crt0 / arch 向量 |
+| `asm/` | `machine-{tiny,vast}.inc`（由 `sdd/data/machine.yaml` + `tests/ee-<env>/runtime.yaml` 生成的几何符号）+ `signature.inc` | bootrom / crt0 / arch 向量 |
 | `asm/signature.inc` | 签名流机制：`SIG_BEGIN buf,count`（预填 `0xdeadbeef`）/ `SIGUPD reg`（8 字节槽 + 前进）/ `SIG_DUMP buf,count`（`SYS_WRITE` handle 1 块写，失败回退 `SYS_WRITEC`）/ `SIG_DUMP_CHARS`（逐字节，仅作 `SIG_DUMP` 回退；无直接调用点） | `tests/inst/macros/inst_test.inc`（`__REC`/收尾）；`tests/arch/common/env-*.S`（整段 dump）；host 侧解析 `tests/shared/signature.py`（arch 探针的 word-builder 发射器也在同一个 `.py` 里，机制只此一份） |
 | `signature.py` | 签名流机制 **host 侧（唯一实现）**（由 `tools/testcases/lib/` 迁入）：`parse`/`compare`/`unwritten`（8 字节槽、大端、`0xdeadbeef` = 未写）+ `capture`（qemu / gem5 / chipyard / qemu-bootrom 取流）+ `Emitter`（arch word-builder 探针的 `SIG_BEGIN`/`SIGUPD`/`SIG_DUMP` 等价指令） | `tests/ee-tiny/run_inst_tiny.py`、`tools/testcases/arch/node_probe_prelude.py`、`tests/arch/ptw/carrier_tlb.py`、`tools/testcases/inst/check_inst_sig.py`、`idl/tools/idl_qemu_state.py`（仅按 `_capture_qemu` 参数口径取流） |
 
@@ -15,8 +15,8 @@
 > 「整段未写」⇒ 只有 gem5 走 `SIG_DUMP_CHARS` 式的 `SYS_WRITEC` 回退（逐字节）。两条路径**字节一致**
 > （三平台 224 B 同 md5 已验）。大签名块（M17 四方差分）在 gem5 上仍要留意逐字节回退的开销。
 
-> **机器几何真源已迁出本目录**：几何/能力在 `contracts/machine.yaml`，
-> 执行环境在 `contracts/exec-envs.yaml`，套件开关在 `contracts/tests-matrix.yaml`，
+> **机器几何真源已迁出本目录**：几何/能力在 `sdd/data/machine.yaml`，
+> 执行环境在 `sdd/data/exec-envs.yaml`，套件开关在 `sdd/data/tests-matrix.yaml`，
 > 测试侧运行布局在 `tests/ee-{tiny,vast}/runtime.yaml`；读取统一走
 > `tools/testcases/lib/machine_profile.py`。本目录不再有测试侧 profile 表。
 

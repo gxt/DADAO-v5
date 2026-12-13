@@ -8,7 +8,7 @@ that the four still agree with each other.
 
 Every expectation is derived live — this file never restates one:
 
-  * boot ABI numbers  -> ``contracts/linux-boot.yaml`` (the machine-readable
+  * boot ABI numbers  -> ``sdd/data/linux-boot.yaml`` (the machine-readable
     projection; the human contract + the spec text are compared against it by
     ``check_boot_contract.py``, which this gate calls for K11);
   * toolchain rows    -> ``kernel/tools/linux/toolchain_matrix.json`` + live probes via
@@ -96,7 +96,7 @@ from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from userland.images.minifs import make_initramfs  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
-CONTRACT_REL = Path("contracts/linux-boot.yaml")
+CONTRACT_REL = Path("sdd/data/linux-boot.yaml")
 MATRIX_REL = Path("kernel/tools/linux/toolchain_matrix.json")
 
 TOOLCHAIN_SCRIPT_REL = Path("kernel/tests/unit/linux/check_toolchain.py")
@@ -259,7 +259,7 @@ class ProjectionError(RuntimeError):
 
 @dataclass
 class Projection:
-    """Boot-ABI expectations, derived from ``contracts/linux-boot.yaml``."""
+    """Boot-ABI expectations, derived from ``sdd/data/linux-boot.yaml``."""
 
     kernel_start: int
     kernel_end: int

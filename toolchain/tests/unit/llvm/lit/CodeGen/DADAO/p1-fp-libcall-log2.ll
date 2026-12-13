@@ -4,7 +4,7 @@
 ; the f32/f64 `log2` libcalls, the counterparts of the
 ; `log`/`log10` entries checked in
 ; p1-fp-libcall-log{,f}.ll.  The DADAO ISA has no `flog2` instruction
-; (`contracts/opcodes.yaml`, scope `fp`), so the `flog2` DAG node is
+; (`sdd/data/opcodes.yaml`, scope `fp`), so the `flog2` DAG node is
 ; `Expand`ed to an out-of-line call to the standard C routine
 ; (RTLIB::LOG2_F64 -> RTLIB::impl_log2, RTLIB::LOG2_F32 -> RTLIB::impl_log2f,
 ; DADAOSubtarget::initLibcallLoweringInfo).  Without that registration codegen

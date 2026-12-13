@@ -1,7 +1,7 @@
 @@ pmem.S — `cfx_pmem`（cfxha 32）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12` 的 cfx_pmem 寄存器面、DMA 与 `PMEM_DMA` 完成投递：
+@@ `sdd/spec/DADAO-12` 的 cfx_pmem 寄存器面、DMA 与 `PMEM_DMA` 完成投递：
 @@   * `cg8 rc0 pmem_exist`（RO）、`cg12/13/14 rc0..63`（start/size/attr，RW）；
 @@   * `cg15 rc0..4`：`dma_src`/`dma_dst`/`dma_size`（30 位）/`dma_ctrl`
 @@     （START 自清、DIR 读回、bit2 保留读 0）/`dma_status`（BUSY、DONE/ERROR W1C、
@@ -23,9 +23,9 @@
 @@ 目标运行模式；U/S 体只写自己的掩码行并观察 `cfx_hart cg15`（两轴判权下 U/S
 @@ 不能访问非 monitor 的 cfx_pmem，这是既有口径）。
 @@
-@@ 期望值见 `check_pmem.py`（现场从 `spec/DADAO-12`、
-@@ `spec/Kaiwu`、`.tao/adr/adr-0064-*.md`、`contract-see` 与
-@@ `contracts/opcodes.yaml` 派生；`pmem_exist` 的读回值是测试机约定
+@@ 期望值见 `check_pmem.py`（现场从 `sdd/spec/DADAO-12`、
+@@ `sdd/spec/Kaiwu`、`.tao/adr/adr-0064-*.md`、`contract-see` 与
+@@ `sdd/data/opcodes.yaml` 派生；`pmem_exist` 的读回值是测试机约定
 @@ 「64 个 PM 区域全部存在」，见 README）。
 @@
 @@ 只在 `WumingVastConfig` 上跑（Tiny 无 cfx32）。
@@ -51,7 +51,7 @@
 	.equ	SIG_SLOTS, 9
 	.endif
 
-	@@ cfx_pmem SRAM（`spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
+	@@ cfx_pmem SRAM（`sdd/spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
 	.equ	PMEM_SRAM, 0x83ff00000000
 	@@ PA 目标（PA RAM `[0, 2 GiB)`）
 	.equ	PA_A, 0x1000
@@ -209,7 +209,7 @@ __burn_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 入口：cfx_power + hypv（`spec/Kaiwu` 固定 BootROM 移交）
+@@ 入口：cfx_power + hypv（`sdd/spec/Kaiwu` 固定 BootROM 移交）
 @@ ---------------------------------------------------------------------------
 	.text
 	.globl	_start

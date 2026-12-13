@@ -1,5 +1,5 @@
 @@ id：div.ub_orrr_rd.S — div.ub orrr
-@@ 语义：rdHB ← zero_extend8(rdHC[7:0] ÷ rdHD[7:0])（无符号除法），结果写满 64 位； **除数为零走定值表**（不触发异常，`spec/SimRISC-04`）：除零 ⇒ 0x0000_0000_0000_00FF； `div.u` 不存在有符号溢出档
+@@ 语义：rdHB ← zero_extend8(rdHC[7:0] ÷ rdHD[7:0])（无符号除法），结果写满 64 位； **除数为零走定值表**（不触发异常，`sdd/spec/SimRISC-04`）：除零 ⇒ 0x0000_0000_0000_00FF； `div.u` 不存在有符号溢出档
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

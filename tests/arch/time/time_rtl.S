@@ -1,7 +1,7 @@
 @@ tests/arch/time/time_rtl.S — `cfx_time`（cfxha 62）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
+@@ `sdd/spec/DADAO-12` 的 `cfx_time`：per-system 全局时间计数器、**只读**、
 @@ **没有中断**（per-hart 的比较与 `TIMER` 在 `cfx_hart`，本 cfx 不配置、
 @@ 不等待任何中断）。
 @@
@@ -17,7 +17,7 @@
 @@     `1 << 2`，`contract-see`）；被拒的写不改 `time_freq`。**cfx62 没有
 @@     `timer_cmp`/`timer_ctrl`**，rc2..rc63 的拒绝面就是这条的机械证据。
 @@
-@@ 运行模式：交付状态是 `cfx_power`/hypv（`spec/Kaiwu`）；
+@@ 运行模式：交付状态是 `cfx_power`/hypv（`sdd/spec/Kaiwu`）；
 @@ `TMODE=3` 就地跑（hypv）；`TMODE=2/0` 用目标 monitor 的 hypv 行
 @@ `switch_run_mode` + `excp_vector` 后 `trap` 进入（同 `tests/arch/hart/cfx15.S`）。
 @@
@@ -33,7 +33,7 @@
 @@
 @@ 寄存器约定：探针体用 rd5–rd15、rb2；rb30 = 签名写指针（`SIG_BEGIN` 另用
 @@ rd20）；rb20 = fault-record 基址（仅 `TCASE=2`）。期望值见
-@@ `tests/arch/time/time_oracle.py`（现场从 `spec/` + `.tao/contracts/` 派生）。
+@@ `tests/arch/time/time_oracle.py`（现场从 `sdd/spec/` + `sdd/contracts/` 派生）。
 @@ **只在 `WumingVastConfig` 上跑**（Tiny 无 cfx62、无 S/U 模式）。
 @@
 @@ 板级复用：`--defsym TBOARD=1` 把收尾换成板上形态
@@ -44,7 +44,7 @@
 
 	.include "tests/shared/asm/signature.inc"
 	.include "tests/shared/asm/perm_hypv.inc"
-	@@ hmon 帧槽常量（`spec/Kaiwu` 数据页；RTL 用的是共享 Tiny 固件）
+	@@ hmon 帧槽常量（`sdd/spec/Kaiwu` 数据页；RTL 用的是共享 Tiny 固件）
 	.include "tests/shared/asm/machine-tiny.inc"
 
 	.equ	ENTRY,   0x0fff00002000
@@ -54,7 +54,7 @@
 	@@ RTL 的 hmon 是**共享的 Tiny 保存-跳转处理器**（`make build-bootrom` 的
 	@@ `--hmon-elf $(TINY_BOOTROM_DIR)/hmon.elf`，）：它的
 	@@ cause_id 槽 = 数据页 `+0x00`、回落点 = `+0x18`（`machine-tiny.inc` 的
-	@@ `HMON_DATA_BASE`/`HMON_FRAME_*`；`spec/Kaiwu`）。**不能用** QEMU/gem5 的
+	@@ `HMON_DATA_BASE`/`HMON_FRAME_*`；`sdd/spec/Kaiwu`）。**不能用** QEMU/gem5 的
 	@@ `FAULT_RECORD` —— RTL 本体开着 PTW，`0x7ffc_0000` 不在固件建的页表里（实测
 	@@ `CFXMEM [57] NONPTW` 循环）。
 
@@ -165,7 +165,7 @@ _start:
 	trap	cfx_umon, 0
 	swym	0
 	.else
-	@@ H：交付状态即 cfx_power / hypv，就地跑（`spec/Kaiwu`）
+	@@ H：交付状态即 cfx_power / hypv，就地跑（`sdd/spec/Kaiwu`）
 	jump	[rb0, time_body]
 	.endif
 

@@ -22,7 +22,7 @@
    （embench 由 `<work>/<opt>/<bench>/<bench>.elf` 反推；picolibc 由 `<name>.elf`
    反推）；驱动命令行（`--only`）用于日志还是 0 字节时补齐 total。
 
-3. 长跑入口的心跳 JSONL（`docs/Process-08` §1.10）：每行
+3. 长跑入口的心跳 JSONL（`sdd/process/Process-08` §1.10）：每行
    `ts/task/case/cycles_or_utime/eta`。看板按 case 文件名匹配在跑例，命中时用
    最近一次 cycles/utime 与 ETA 填 `run` 行；最近 3 拍计数不变或最后一拍超过
    3×60 s ⇒ 标 `!STALLED`。心跳缺数据/文件不存在时退回 `ps` 与逐例完成行，
@@ -65,7 +65,7 @@ SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
             "-o", "ServerAliveInterval=5"]
 LOG_SCAN_ROOT = ".work/log"
 LOG_TAIL_BYTES = 524288
-#: Heartbeat JSONL lives next to the batch's run products (docs/Process-08
+#: Heartbeat JSONL lives next to the batch's run products (sdd/process/Process-08
 #: §1.10): suite runs under `.work/build/linux-suite`, parity under
 #: `.work/tests`, and manual logs under `.work/log`.
 HEARTBEAT_ROOTS = (".work/log", ".work/tests", ".work/build/linux-suite")

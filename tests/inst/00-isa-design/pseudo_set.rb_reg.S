@@ -1,5 +1,5 @@
 @@ id：pseudo_set.rb_reg.S — 伪指令 `set.rb rbHA, rs`（寄存器源；无 opcode 身份，`00-isa-design` 册）
-@@ 语义：`spec/Toolchain-01`（`set.rb rb, rs` → `rd2rb`/`rb2rb`） + `spec/SimRISC-02`（块复制**保持 64 位二进制不变**；源/目的范围不得重叠）。
+@@ 语义：`sdd/spec/Toolchain-01`（`set.rb rb, rs` → `rd2rb`/`rb2rb`） + `sdd/spec/SimRISC-02`（块复制**保持 64 位二进制不变**；源/目的范围不得重叠）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"

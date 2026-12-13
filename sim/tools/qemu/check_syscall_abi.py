@@ -64,7 +64,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 QEMU = ROOT / ".work" / "source" / "qemu"
 MUSL = ROOT / ".work" / "source" / "musl"
-CONTRACT = ROOT / ".tao" / "contracts" / "contract-syscall.md"
+CONTRACT = ROOT / "sdd" / "contracts" / "contract-syscall.md"
 
 QEMU_PATCHES = ROOT / "sim" / "qemu" / "patches"
 MUSL_PATCHES = ROOT / "toolchain" / "musl" / "patches"

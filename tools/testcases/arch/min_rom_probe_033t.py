@@ -2,12 +2,12 @@
 """Min ROM probe for mreg_range_overlap run-time ILLI 0xF8.
 
 Spec: SimRISC-02: 寄存器组之间块赋值.
-Rule: contracts/legality_rules.yaml `mreg_range_overlap` (kind: static, fault: ILLI).
+Rule: sdd/data/legality_rules.yaml `mreg_range_overlap` (kind: static, fault: ILLI).
       Same-group block copies (rd2rd / rb2rb) whose source range and destination
       range intersect (complete coincidence included) are illegal.
 Exit code: ADR-0004 D5.8 — ILLI = 0xF8 (returncode 248).
 
-Cases (encodings taken from contracts/opcodes.yaml, not from QEMU):
+Cases (encodings taken from sdd/data/opcodes.yaml, not from QEMU):
   T1 rd2rd {rd4:rd5}, {rd2:rd3}  dst=[4,6) src=[2,4) disjoint      -> PASS (copy verified)
   T2 rd2rd {rd3:rd4}, {rd2:rd3}  dst=[3,5) src=[2,4) partial       -> ILLI 0xF8
   T3 rd2rd {rd3:rd3}, {rd3:rd3}  dst=[3,4) src=[3,4) complete      -> ILLI 0xF8
@@ -35,7 +35,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -84,7 +84,7 @@ def addr_of(idx):
     return TEST_BASE + idx * 4
 
 
-# ── Instruction encoding (op / ha values from contracts/opcodes.yaml) ──
+# ── Instruction encoding (op / ha values from sdd/data/opcodes.yaml) ──
 
 def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))

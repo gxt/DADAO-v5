@@ -68,7 +68,7 @@ TLB_CG = 12
 TLB_CONTROL_RC = 0
 OP_INVALID, SCOPE_ALL, ASID_ANY = 2, 0, 0x10
 
-# Leaf/table PTE encoding (spec/DADAO-12 page-table walk).
+# Leaf/table PTE encoding (sdd/spec/DADAO-12 page-table walk).
 PTE_P, PTE_SP = 1, 2
 PTE_X, PTE_W, PTE_R = 0x20, 0x40, 0x80
 PPN_MASK = 0x00FF_FFFF_FFFF_0000

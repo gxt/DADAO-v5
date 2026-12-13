@@ -144,13 +144,13 @@ ISS246_PATTERNS = (
 )
 ISS246_ID = "compile-time TLS gap"
 
-# Machine fault exits (spec/Kaiwu): monitor 0xC0-0xFF (run mode +
+# Machine fault exits (sdd/spec/Kaiwu): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (cfxHA); a guest exited through a
 # machine fault, the case reached the benchmark and its own verdict failed ->
 # `fail`, not a harness `blocked`.
 #
 # Only the cfx resources SEE defines can be an "other cfx" target
-# (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are reserved
+# (sdd/spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are reserved
 # and a reserved cfxha never names an exception target.  A full-range table
 # would invent CFX6..CFX14/CFX16..CFX31/CFX34..CFX60 faults, and 0x8D (cfxHA
 # 13) is also the Linux 128+SIGPIPE status gem5 SE uses for a guest killed by

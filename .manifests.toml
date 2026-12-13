@@ -66,7 +66,7 @@ key_files = [
 ]
 
 [gate]
-dir_guard_roots = ["spec", "idl", ".tao", "hdl", "tests", "toolchain", "sim", "kernel", "userland"]
+dir_guard_roots = ["sdd/spec", "idl", ".tao", "hdl", "tests", "toolchain", "sim", "kernel", "userland"]
 repo_root_allow = [
   { name = ".git", reason = "Git 元数据（目录或 worktree 的 gitdir 文件），任何检出/工作树都有；永不入库。" },
   { name = ".work", reason = "任务工作区与构建树根（.gitignore 第 2 行）；运行期创建，按任务收尾规则清理。" },

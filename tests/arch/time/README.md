@@ -6,7 +6,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `time_oracle.py` | **唯一**期望值来源：现场从 `spec/DADAO-12`、`contract-see`、`spec/Kaiwu` 派生 cfxha/cg/rc/RO/freq/CFXREG/模式编码，给出两条 case 的槽序与静态期望（含原始读数复核函数 `check_time_value`） |
+| `time_oracle.py` | **唯一**期望值来源：现场从 `sdd/spec/DADAO-12`、`contract-see`、`sdd/spec/Kaiwu` 派生 cfxha/cg/rc/RO/freq/CFXREG/模式编码，给出两条 case 的槽序与静态期望（含原始读数复核函数 `check_time_value`） |
 | `time.body.S` | `arch-time-001` 的 body（env 机制，三种模式各跑一次）：`time_freq` 与 RO 再读、隔约 900 条指令两次读 `time_value` 的**单调/严格递增/增量有界/epoch 高位**、与 `cfx_hart cg8 rc4 cycle` 的**同基准** |
 | `time_reject.body.S` | `arch-time-002` 的 body（只 hmon）：`cg10 rc2`/`rc63` 保留 rc 读、`rc0`/`rc1` 的 RO 写 ⇒ `CFXREG`；被拒的写不改 `time_freq` |
 | `check_time.py` | QEMU/gem5 驱动（`run_arch.py` 的 `kind: driver`）：用 `common/env-{hmon,smon,umon}` 装镜像、跑引擎、按 `-d cpu` 的 `MODE:` 核对运行模式、逐槽比对签名流 |

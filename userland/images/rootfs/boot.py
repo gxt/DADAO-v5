@@ -72,7 +72,7 @@ def warn_missing_blk_permission(hmon_src: Path | None) -> None:
     """cfx_blk needs cfx source 2 opened by the BootROM.
 
     The kernel opens its own supv source in the early pass, but the BootROM must
-    open the second half (spec/Kaiwu「cfx 与权限」); when the shipped hmon does
+    open the second half (sdd/spec/Kaiwu「cfx 与权限」); when the shipped hmon does
     not, the first block-device access traps with CFXPERM.  This is a carrier
     defect, not an image defect -- report it loudly instead of booting into a
     panic.

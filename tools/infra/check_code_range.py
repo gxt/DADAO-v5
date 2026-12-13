@@ -69,7 +69,7 @@ SHDR_SIZE = 64
 SYM_SIZE = 24
 RELA_SIZE = 24
 
-# 类型号真源：.tao/contracts/contract-elf.md （REL26=1 / REL20=2 / REL14=3）
+# 类型号真源：sdd/contracts/contract-elf.md （REL26=1 / REL20=2 / REL14=3）
 RELOC_TYPES = {1: "REL26", 2: "REL20", 3: "REL14"}
 
 _LIMITS = {

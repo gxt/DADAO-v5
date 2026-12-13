@@ -5,8 +5,8 @@
 `status/exit/结果字节流` 已由同一 ELF 产生）+ 每镜像的 `.out` 结果字节流（逐检查点
 切 8 字节），再加上三个静态真源：
 
-  * `contracts/opcodes.yaml`（机器可读 FP 指令集：`scope: fp`，现场计数）；
-  * `spec/SimRISC-07-浮点运算.md` 附录 A（人读排版口径）；
+  * `sdd/data/opcodes.yaml`（机器可读 FP 指令集：`scope: fp`，现场计数）；
+  * `sdd/spec/SimRISC-07-浮点运算.md` 附录 A（人读排版口径）；
   * `tests/inst.yaml`（用例索引：载体是否入库登记）。
 
 输出 `tests/data/m13-002-fp-diff.{json,md}`（入库基线的落点），内容是上述输入的**确定性
@@ -150,7 +150,7 @@ def _load_yaml(path: Path):
 
 
 def load_scope(path: Path) -> list[dict]:
-    """`contracts/opcodes.yaml` 的 `scope: fp` 条目（机器可读计数口径）。"""
+    """`sdd/data/opcodes.yaml` 的 `scope: fp` 条目（机器可读计数口径）。"""
     doc = _load_yaml(path)
     if not isinstance(doc, list):
         raise SetupError(f"{path}: opcodes.yaml is not a list")
@@ -164,7 +164,7 @@ def load_scope(path: Path) -> list[dict]:
 
 
 def load_appendix_a(path: Path) -> list[str]:
-    """`spec/SimRISC-07` 附录 A 的指令 id 列表（人读排版口径）。"""
+    """`sdd/spec/SimRISC-07` 附录 A 的指令 id 列表（人读排版口径）。"""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -456,7 +456,7 @@ def point_analysis(rec, points, work_root: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 # 归因登记表（每条差异必须命中；未登记 ⇒ 报告 FAIL）
 # ---------------------------------------------------------------------------
-#: key = (id, case_n)。`spec_cite` 必须指到 `spec/` 的具体条目；`owner` ∈ OWNERS。
+#: key = (id, case_n)。`spec_cite` 必须指到 `sdd/spec/` 的具体条目；`owner` ∈ OWNERS。
 ATTRIBUTIONS: dict[tuple[str, int], dict] = {}
 
 
@@ -636,9 +636,9 @@ def render_markdown(report) -> str:
     cc = report["count_criteria"]
     add("## 0. 计数口径（现场统计）")
     add("")
-    add(f"- `contracts/opcodes.yaml` 的 `scope: fp`：**{cc['scope_fp']}** 条"
+    add(f"- `sdd/data/opcodes.yaml` 的 `scope: fp`：**{cc['scope_fp']}** 条"
         "（机器可读口径，本报告的覆盖全集）")
-    add(f"- `spec/SimRISC-07` 附录 A：**{cc['appendix_a']}** 行"
+    add(f"- `sdd/spec/SimRISC-07` 附录 A：**{cc['appendix_a']}** 行"
         "（人读排版口径；与 scope:fp 的差集 = 8 条 rf 访存 + 3 条 `cs.*` + "
         "`set.w rf` + `rd2rf`/`rf2rd`/`rf2rf`）")
     add(f"- 历史别名「47 条」：**{cc['historical_alias']}** —— 在任何机器可读"
@@ -991,8 +991,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--opcodes", default="contracts/opcodes.yaml")
-    ap.add_argument("--spec", default="spec/SimRISC-07-浮点运算.md")
+    ap.add_argument("--opcodes", default="sdd/data/opcodes.yaml")
+    ap.add_argument("--spec", default="sdd/spec/SimRISC-07-浮点运算.md")
     ap.add_argument("--inst-index", default="tests/inst.yaml")
     ap.add_argument("--tests-root", default="tests")
     ap.add_argument("--run", action="append", default=None,

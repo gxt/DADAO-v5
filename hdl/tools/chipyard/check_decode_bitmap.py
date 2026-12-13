@@ -4,7 +4,7 @@
 The DADAO decoder's `cellDefined(rows)` bitmap decides whether an otherwise
 unhandled sub-opcode cell is a *defined but unimplemented* instruction (`ILLI`)
 or a *reserved* slot (`UNDI`).  The bitmap is a pure function of
-``contracts/opcodes.yaml`` (the only source of truth): row = ``ha[5:3]``,
+``sdd/data/opcodes.yaml`` (the only source of truth): row = ``ha[5:3]``,
 bit = ``ha[2:0]``.
 
 The RTL keeps one ``Seq`` per sub-table inside
@@ -31,7 +31,7 @@ DEFAULT_DECODER = (
     ROOT / "hdl/chipyard/patches/generators/dadao-wuming/"
     "src/main/scala/wuming/common/WumingDecoder.scala.patch"
 )
-DEFAULT_CONTRACT = ROOT / "contracts/opcodes.yaml"
+DEFAULT_CONTRACT = ROOT / "sdd/data/opcodes.yaml"
 
 # opc -> sub-table name.  The tetra layout is shared by the 16/32/64-bit
 # forms (opc 0x41/0x42/0x43); the contract must agree on all three.

@@ -9,10 +9,10 @@ implementing the chain **power → hmon → test body (hypv)**.  The reset vecto
 is the image start (offset 0).  The step5 **test** path does not enter `smon`
 (user ruling 2026-11-02); the **K1 kernel boot chain**
 (`power → hmon → smon → kernel`, `sim/tools/qemu/k0_boot_probe.py`) does
-(`spec/Kaiwu`).
+(`sdd/spec/Kaiwu`).
 
  removed the段表（index table）. The image is a plain
-concatenation of **flat segments** (spec/Kaiwu §6.1):
+concatenation of **flat segments** (sdd/spec/Kaiwu §6.1):
 
 ```text
 offset 0          power flat segment (reset vector at 0)

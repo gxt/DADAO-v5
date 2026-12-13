@@ -4,26 +4,26 @@
 Reads only committed text:
   * tests/data/cfx/cfx-register-matrix.tsv        (expectation matrix, cg/rc partition)
   * tests/data/cfx/cfx-platform-applicability.tsv (per-cfx platform status + basis)
-  * contracts/cfx-aliases.txt                     (spec-generated register aliases)
-  * spec/DADAO-12-SEE-主管系统运行环境.md          (cfxha table + register tables)
-  * spec/Kaiwu-测试机运行环境.md                   (profile implementation ranges)
-  * .tao/contracts/contract-see.md                (profile ranges / async sources)
-  * contracts/machine.yaml, contracts/exec-envs.yaml
+  * sdd/data/cfx-aliases.txt                     (spec-generated register aliases)
+  * sdd/spec/DADAO-12-SEE-主管系统运行环境.md          (cfxha table + register tables)
+  * sdd/spec/Kaiwu-测试机运行环境.md                   (profile implementation ranges)
+  * sdd/contracts/contract-see.md                (profile ranges / async sources)
+  * sdd/data/machine.yaml, sdd/data/exec-envs.yaml
 
 Checks (each has a reachable FAIL path; counts are derived live):
-  machine-caps    contracts/machine.yaml capability bits agree with applicability
+  machine-caps    sdd/data/machine.yaml capability bits agree with applicability
   matrix-fields   schema / value domain of every row
   applicability   per-cfx platform table: status vocabulary, basis citations,
                   reserved-cfxha ranges equal to DADAO-12
   partition       every non-reserved cfxha partitions cg0-63 x rc0-63 exactly once
-  alias-bijection matrix implemented rows <=> contracts/cfx-aliases.txt registers
+  alias-bijection matrix implemented rows <=> sdd/data/cfx-aliases.txt registers
   reserved        arch=reserved  <=>  class=reserved  <=>  access=CFXREG, never implemented
   scratch-window  cg7 scratch/reserved boundary frozen at default N=2 (rc62-63), and
                   cfx_scratch_regs_num reset=2; N=2..16 moves the window
   platform-derive per-row platform status == status derived from applicability
   consistency     implemented on one platform => implemented elsewhere or explicit basis;
                   implemented on no platform => explicit basis on every platform
-  sources         every row source resolves to a real spec/contract section + anchor
+  sources         every row source resolves to a real sdd/spec/contract section + anchor
   profile-ranges  Kaiwu §3 and contract-see §3 Tiny/Vast implemented cfx sets
                   each == applicability tiny/vast=implemented (per document,
                   both directions; no union)
@@ -39,15 +39,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 MATRIX = ROOT / "tests/data/cfx/cfx-register-matrix.tsv"
 APPLIC = ROOT / "tests/data/cfx/cfx-platform-applicability.tsv"
-ALIASES = ROOT / "contracts/cfx-aliases.txt"
+ALIASES = ROOT / "sdd/data/cfx-aliases.txt"
 
 DOCS = {
-    "DADAO-12": ROOT / "spec/DADAO-12-SEE-主管系统运行环境.md",
-    "Kaiwu": ROOT / "spec/Kaiwu-测试机运行环境.md",
-    "contract-see": ROOT / ".tao/contracts/contract-see.md",
-    "contract-cfx-aliases": ROOT / ".tao/contracts/contract-cfx-aliases.md",
-    "machine": ROOT / "contracts/machine.yaml",
-    "exec-envs": ROOT / "contracts/exec-envs.yaml",
+    "DADAO-12": ROOT / "sdd/spec/DADAO-12-SEE-主管系统运行环境.md",
+    "Kaiwu": ROOT / "sdd/spec/Kaiwu-测试机运行环境.md",
+    "contract-see": ROOT / "sdd/contracts/contract-see.md",
+    "contract-cfx-aliases": ROOT / "sdd/contracts/contract-cfx-aliases.md",
+    "machine": ROOT / "sdd/data/machine.yaml",
+    "exec-envs": ROOT / "sdd/data/exec-envs.yaml",
 }
 
 MATRIX_COLS = ["cfxha", "cfx", "cg", "rc", "regname", "access", "class", "reset",
@@ -252,7 +252,7 @@ def alias_docs():
 
 
 def machine_capabilities():
-    """Parse contracts/machine.yaml profiles.<tiny|vast>.capabilities booleans."""
+    """Parse sdd/data/machine.yaml profiles.<tiny|vast>.capabilities booleans."""
     caps = {}
     profile = None
     in_caps = False

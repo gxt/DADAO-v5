@@ -2,7 +2,7 @@
 """check_l3_report.py -- L3 报告**存在性 + 结构 + 覆盖 + 结果**门控
 （里程碑收尾专项）。
 
-判据（docs/Process-07 / docs/Process-09：只消费报告，**不内联跑
+判据（sdd/process/Process-07 / sdd/process/Process-09：只消费报告，**不内联跑
 长套件**）
 ---------------------------------------------------------------------------
 报告根：``<test-artifacts>/l3/<YYYYMMDDTHHMMSSZ>/``（``l3_run.py`` 写）
@@ -412,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check-l3-report: FAIL — {err}")
         print("check-l3-report: FAIL")
         return 1
-    print("check-l3-report: PASS (see docs/Process-07 §1.1 / Process-09 §8)")
+    print("check-l3-report: PASS (see sdd/process/Process-07 §1.1 / Process-09 §8)")
     return 0
 
 

@@ -1,6 +1,6 @@
 # `tests/arch/pmem/` — cfx_pmem（cfxha 32）DMA 完成中断 + 同界多源
 
-`spec/DADAO-12` 把物理存储器管理放在 `cfx_pmem`（cfxha 32）上：64 KiB
+`sdd/spec/DADAO-12` 把物理存储器管理放在 `cfx_pmem`（cfxha 32）上：64 KiB
 SRAM、`cg12/13/14` 的 PM 区域描述、`cg15` 的 SRAM ↔ PA DMA，以及完成事件
 `PMEM_DMA` 作为异步源投递 `cfx_hart`（源身份 = 源 cfxha 32，D2）。
 DMA 与 D-cache **不保证硬件一致**（A 口径）：软件在 `START` 前对 PA
@@ -13,7 +13,7 @@ DMA 与 D-cache **不保证硬件一致**（A 口径）：软件在 `START` 前�
 | `pmem_dma.S` + `pmem_dma.lds` / `pmem_dma_qemu.lds` | **三方承载同一份 case**：DMA 8 B/3 B 搬运、DONE/ERROR+ERR_CODE、一致性 clean/invalidate（A）、屏蔽→pending、捕获（`src_frame=1<<32`、细节回 `cg15 rc4`）、正常异步 `escape cfx_hart`（`cg5 rc8`–`rc11`、`rc11` 整字）、同界 TIMER(15)+DMA(32) 一次进入（位图并集、计数 +1）、W1C 后 pending 落、覆盖语义；H/S/U 三模式（`--defsym TMODE=3/2/0`） |
 | `pmem_xcut.S` | S2 跨切面 case 源（`pmem_dma.lds` / `pmem_dma_qemu.lds` 同一布局）：hypv 内 `TIMER`+`PMEM_DMA` 置 pending → 切 user 后仍置位 → 两源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码 → 两源放行后**同界一次捕获**（`src_frame`/`pending` = 位并集、`excp_async_num` 只 +1）→ ack 两源 → 硬件出口意图返回 user |
 | `pmem_xcut_oracle.py` | `pmem_xcut.S` 的独立判据：复用 `pmem_oracle.facts`，补（一）–（五）（七）的同界多源/双掩码/pending 跨模式/返回点条目与 26 槽槽序 |
-| `pmem_oracle.py` | 独立判据：期望值现场取自 `spec/DADAO-12`、`spec/Kaiwu`、`contract-see`、`contracts/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明。真源解析/编码复用 `check_pmem.py` |
+| `pmem_oracle.py` | 独立判据：期望值现场取自 `sdd/spec/DADAO-12`、`sdd/spec/Kaiwu`、`contract-see`、`sdd/data/opcodes.yaml`；`cause_ip` 用 ELF 符号精确断言；`--self-test` 对每条记录做可达 FAIL 证明。真源解析/编码复用 `check_pmem.py` |
 | `check_pmem_dma.py` | QEMU/gem5 驱动（`run_arch.py` 的 driver 承载）：flat bin `ENTRY=0x0010_0000`，`-icount shift=0`；过 oracle 后写归一化签名（每槽 1） |
 | `check_pmem_rtl.py` | RTL 驱动（chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现）：`+loadmem` 同一 ELF 到 H 态 hmon 入口 `0x0fff_0000_2000`；过同一 oracle 后写归一化签名 |
 | `expected.yaml` | 归一化签名登记（**不是判据**）：001 = 48 槽、002 = 10 槽、003 = 26 槽，全 1 |
@@ -37,7 +37,7 @@ DMA 与 D-cache **不保证硬件一致**（A 口径）：软件在 `START` 前�
   VA = PA）；DMA 与 CPU 访问同一窗。`pmem_dma.lds` 把首张页表（4 个 512 MiB
   超页）装到 PA 0，探针在 `_start` 写 PTBR/`ptw_enable`（QEMU/gem5 的 step5
   BootROM 已做，幂等）；U 模式把 PTE0 的 HSJU 改成 `0xF` 并失效 TLB。
-- **DMA 的 PA 可访问面**：RAM 可读可写、BootROM 只可读（`spec/Kaiwu`）；
+- **DMA 的 PA 可访问面**：RAM 可读可写、BootROM 只可读（`sdd/spec/Kaiwu`）；
   其余 PA 属 `PA_FAULT`。
 
 ## 运行

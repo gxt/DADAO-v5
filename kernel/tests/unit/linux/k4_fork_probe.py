@@ -12,9 +12,9 @@ and before any context switch, because running a second task is the work of
 context switching — and this gate builds that image, boots it on Kaiwu-Vast and
 judges what the kernel reports.  Every expectation is derived from its owner:
 
-  * page size / shift and the counts per level -> ``spec/DADAO-12 §2.2.2``, and
+  * page size / shift and the counts per level -> ``sdd/spec/DADAO-12 §2.2.2``, and
     the image's own ``.config`` for the page size it actually runs with;
-  * the user VA range and the kernel window    -> ``spec/Kaiwu §6.3`` /
+  * the user VA range and the kernel window    -> ``sdd/spec/Kaiwu §6.3`` /
     ``contract-linux-boot`` (user space ends where the kernel window starts);
   * the callee-saved set a task must carry     -> ``contract-abi §4.5`` (rd32-63,
     rb32-63, rf32-63) checked against ``asm/processor.h``'s ``thread_struct``;
@@ -22,7 +22,7 @@ judges what the kernel reports.  Every expectation is derived from its owner:
     (``asm/mmu_context.h``'s ``arch_dup_mmap`` hook, ``mm/mmu.c``);
   * the marker values the probe pins in the parent's saved context -> the probe
     source itself (never restated here);
-  * the exit-code segments                     -> ``spec/Kaiwu §7.1``.
+  * the exit-code segments                     -> ``sdd/spec/Kaiwu §7.1``.
 
 Groups (the letters ``--selfcheck``/``--inject`` flip):
 
@@ -83,8 +83,8 @@ SCRATCH = (Path(os.environ.get("K4F_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k4-fork-probe") / "check-linux-k4")
 
-SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
-CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
+SPEC_DADAO12 = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
+CONTRACT_ABI = _REPO / "sdd" / "contracts" / "contract-abi.md"
 SOURCE = linux_paths.linux_source_dir()
 
 #: Every boundary pinned (`make check-config-pins`, ISS-470): the K4 image has no
@@ -197,7 +197,7 @@ def config_enabled(config: str, symbol: str) -> bool:
 
 
 def spec_page_geometry() -> tuple[int, int]:
-    """(page offset bits, 64 KiB page shift) from spec/DADAO-12 §2.2.2."""
+    """(page offset bits, 64 KiB page shift) from sdd/spec/DADAO-12 §2.2.2."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     sec = text[text.index("#### 2.2.2"):]
     sec = sec[:sec.index("#### 2.2.3")]
@@ -212,7 +212,7 @@ def spec_page_geometry() -> tuple[int, int]:
 
 
 def spec_user_va_bits() -> int:
-    """The VA width from spec/DADAO-12 §2.2.1 (VA[41:0] on this machine)."""
+    """The VA width from sdd/spec/DADAO-12 §2.2.1 (VA[41:0] on this machine)."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     m = re.search(r"VA\[(\d+):0\]", text)
     if not m:
@@ -221,7 +221,7 @@ def spec_user_va_bits() -> int:
 
 
 def spec_run_mode(name: str) -> int:
-    """The run-mode number of spec/DADAO-12 §1 (`00 user / 01 jail / 10 supv`)."""
+    """The run-mode number of sdd/spec/DADAO-12 §1 (`00 user / 01 jail / 10 supv`)."""
     body = SPEC_DADAO12.read_text(encoding="utf-8")
     # "| 0b00   | 用户模式（U-mode） | user | ..." — the row's encoding column
     m = re.search(rf"\|\s*0b(\d{{2}})\s*\|[^\n]*\|\s*{name}\s*\|", body)
@@ -235,7 +235,7 @@ def contract_callee_saved() -> tuple[str, ...]:
 
     §4.5 states the set as `rd32–rd63 ∪ rb32–rb63 ∪ rf32–rf63`; the return
     address stack (`ra0`–`ra63`) is not part of it (it is saved and restored
-    per exception frame instead, spec/SimRISC-00 §2.4).
+    per exception frame instead, sdd/spec/SimRISC-00 §2.4).
     """
     text = CONTRACT_ABI.read_text(encoding="utf-8")
     sec = text[text.index("§4.5"):]
@@ -292,16 +292,16 @@ def probe_consts() -> dict[str, int]:
 
 
 def exit_segments() -> dict:
-    """spec/Kaiwu §7.1's guest FAIL segment, parsed (no literal here)."""
-    text = (SOURCE.parents[1] / "spec" / "Kaiwu-测试机运行环境.md")
+    """sdd/spec/Kaiwu §7.1's guest FAIL segment, parsed (no literal here)."""
+    text = (SOURCE.parents[1] / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     if not text.is_file():
-        text = _REPO / "spec" / "Kaiwu-测试机运行环境.md"
+        text = _REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md"
     body = text.read_text(encoding="utf-8")
     m = re.search(r"guest[^\n]*0x01\s*[-–]\s*0x([0-7][0-9a-fA-F])", body)
     if not m:
         m = re.search(r"0x01\s*[-–]\s*0x([0-7][0-9a-fA-F])", body)
     if not m:
-        raise SystemExit("k4_fork_probe: spec/Kaiwu §7.1 has no guest segment")
+        raise SystemExit("k4_fork_probe: sdd/spec/Kaiwu §7.1 has no guest segment")
     return {"guest_max": int(m.group(1), 16)}
 
 
@@ -647,7 +647,7 @@ def check_f5(rep: Report, rc: int, text: str, d: dict) -> None:
     """F5: the user-mode entry — cfx_umon user row in, cfx_smon for faults.
 
     Every expectation has an owner: the run-mode numbers come from
-    ``spec/DADAO-12 §1``, the entry/exit registers from ``§3.1``/``§5.2`` and
+    ``sdd/spec/DADAO-12 §1``, the entry/exit registers from ``§3.1``/``§5.2`` and
     ``contract-syscall §8`` (user row for the syscall, the kernel's own rows for
     the hand-over), the frame shape.
     """

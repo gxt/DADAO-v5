@@ -17,9 +17,9 @@ Expectations are derived live — this file restates none of them:
 
   * boot info field values, the kernel window, the VA/PA bias, the page and
     superpage sizes, the incoming PTBR and ``ptw_enable`` ->
-    ``contracts/linux-boot.yaml`` (through ``sim/tools/qemu/k0_boot_probe``);
+    ``sdd/data/linux-boot.yaml`` (through ``sim/tools/qemu/k0_boot_probe``);
   * the reset vector / bootrom / hmon / smon windows -> the machine profile
-    (``contracts/machine.yaml`` + ``tests/ee-vast/runtime.yaml`` via
+    (``sdd/data/machine.yaml`` + ``tests/ee-vast/runtime.yaml`` via
     ``machine_profile``);
   * ``kernel_size`` / entry word -> the image's own program headers;
   * ``swapper_pg_dir`` (the table PA), ``start_kernel`` and its enclosing
@@ -69,7 +69,7 @@ restoring it: ``cp`` + md5):
       §4a: those three
       assertions are qualified to this image; the criterion for a page fault
       (handled, retried, no second entry) is `check-linux-k5`'s S/G groups
-      (K3's closure gate retired with the stage; record: `docs/Process-07
+      (K3's closure gate retired with the stage; record: `sdd/process/Process-07
       §4a.2`).
   K14 semihosting pointers are PAs (`ISS-450`): a second run on the same Vast
       firmware (PTW already on) executes ``kernel/tests/unit/linux/semihost_pa_probe.S``,
@@ -128,10 +128,10 @@ sys.path.insert(0, str(_REPO / "tools" / "testcases" / "lib"))
 import machine_profile                             # noqa: E402
 
 PROFILE = "vast"
-POWER_WINDOW = 0x10000                # spec/Kaiwu §1: last 64 KiB = reset
-#: Stage order in the flat image (spec/Kaiwu §6.1): power, hmon, smon.
+POWER_WINDOW = 0x10000                # sdd/spec/Kaiwu §1: last 64 KiB = reset
+#: Stage order in the flat image (sdd/spec/Kaiwu §6.1): power, hmon, smon.
 STAGE_NAMES = ("power", "hmon", "smon")
-#: Monitor SRAM windows (spec/Kaiwu §1.1): power copies the flat segments here
+#: Monitor SRAM windows (sdd/spec/Kaiwu §1.1): power copies the flat segments here
 #: before the handover; the builder layout sidecar carries the entry address.
 SPEC_SRAM = {"hmon": 0x0FFF_0000_0000, "smon": 0x0BFF_0000_0000}
 
@@ -781,7 +781,7 @@ def check_all(ctx: Ctx, rc: int, text: str, cmd: list[str], rep: Report) -> None
             continue
         stage = entry["type"]
         window = SPEC_SRAM[stage]
-        rep.check("K4", f"{stage} 入口落在 {stage} SRAM 内（spec/Kaiwu §1.1）",
+        rep.check("K4", f"{stage} 入口落在 {stage} SRAM 内（sdd/spec/Kaiwu §1.1）",
                   True, window <= entry["entry"] < window + 0x10000)
         rep.check("K4", f"{stage} 段在镜像内（offset+size 不越界）", True,
                   entry["offset"] + entry["size"] <= len(table["image"]))

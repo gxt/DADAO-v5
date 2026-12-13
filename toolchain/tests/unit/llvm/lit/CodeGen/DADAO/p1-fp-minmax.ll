@@ -29,7 +29,7 @@
 ; mask sequence, so the COUNT-1 foqcmp and the CHECK-NOT andn.w below are its
 ; reachable counter-example.
 ;
-; These instructions are still `scope: excluded` in contracts/opcodes.yaml, so
+; These instructions are still `scope: excluded` in sdd/data/opcodes.yaml, so
 ; execution ILLIs until the spec flips them; selection is implemented here so
 ; the flip needs no CodeGen change.
 

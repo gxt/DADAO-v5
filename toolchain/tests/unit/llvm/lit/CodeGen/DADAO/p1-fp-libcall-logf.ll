@@ -2,7 +2,7 @@
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
 ; ((b) residual): the f32 `log` libcall.  The DADAO ISA has no
-; `flog` instruction (`contracts/opcodes.yaml`, scope `fp` carries only
+; `flog` instruction (`sdd/data/opcodes.yaml`, scope `fp` carries only
 ; convert/arith/root/sign/compare/classify), so the `flog` DAG node on f32 is
 ; `Expand`ed to an out-of-line call to the standard C `logf`
 ; (RTLIB::LOG_F32 -> RTLIB::impl_logf, DADAOSubtarget::initLibcallLoweringInfo).

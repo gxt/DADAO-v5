@@ -1,5 +1,5 @@
 @@ id：rol.w_orri_rd.S — rol.w orri
-@@ 语义：rdHB ← 零扩展16(rol(rdHC[15:0], immu6))；旋转量取 immu6（0..15），结果零扩展写满 64 位（`spec/SimRISC-09`）
+@@ 语义：rdHB ← 零扩展16(rol(rdHC[15:0], immu6))；旋转量取 immu6（0..15），结果零扩展写满 64 位（`sdd/spec/SimRISC-09`）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

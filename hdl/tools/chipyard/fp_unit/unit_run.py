@@ -8,7 +8,7 @@
 #   * hardfloat -- berkeley-hardfloat's `RoundAnyRawFNToRecFN`, instantiated
 #                  next to mine inside the bench (ops 4-7 only)
 #   * oracle    -- `idl_fp.round_exact`, the exact rational model derived from
-#                  the IEEE definitions in spec/SimRISC-07
+#                  the IEEE definitions in sdd/spec/SimRISC-07
 #
 # The recoded outputs are compared by the IEEE value they denote
 # (`idl_fp.recfn_value`): the recoding of zero has several equivalent spellings
@@ -151,7 +151,7 @@ FMA_OVF_ROWS = (
       (FO_MAX_NEG, OFNX))),
 )
 
-# ── `ftfma`/`fofma` overflow, cell by cell (spec/SimRISC-07 =
+# ── `ftfma`/`fofma` overflow, cell by cell (sdd/spec/SimRISC-07 =
 # IEEE 754-2019;) ────────────────────────────────
 # The expectations are transcribed from the clause, *not* taken from the
 # oracle, so the table is an independent opinion next to hardfloat and
@@ -183,7 +183,7 @@ def _write(args, name, lines):
 
 
 def is_uf_boundary(out, flags, hf_flags, ew, sw):
-    """hardfloat reports `UF|NX` where spec/SimRISC-07 (tininess detected
+    """hardfloat reports `UF|NX` where sdd/spec/SimRISC-07 (tininess detected
     *after* rounding) does not: the rounded result is exactly the smallest
     normal, so it is not tiny.  Only that exact difference is tolerated, and
     only when the result magnitude is the smallest normal.
@@ -208,7 +208,7 @@ def fn_val_root(x, ew, sw):
     """`fn_val` with the two zero spellings collapsed.
 
     This is the one intentional value difference between the two RTLs:
-    `rootn(+-0, 2)` is `+0` by spec/SimRISC-07 (= IEEE 754-2019),
+    `rootn(+-0, 2)` is `+0` by sdd/spec/SimRISC-07 (= IEEE 754-2019),
     while hardfloat's `DivSqrtRecFN_small` implements `squareRoot`, whose
     `squareRoot(-0)` is `-0`.  Every other shape must still agree bit for bit.
     """
@@ -448,7 +448,7 @@ def check(args):
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
-    # ── `fo2ft` overflow, cell by cell (spec/SimRISC-07 = IEEE 754-2019
+    # ── `fo2ft` overflow, cell by cell (sdd/spec/SimRISC-07 = IEEE 754-2019
     # restored) ─────────────────
     # Eight input shapes x the five static directions.  The expected
     # (value, rf0[4:0]) below are transcribed from the rule -- round the exact
@@ -596,7 +596,7 @@ def check(args):
     # signalling NaN for its signalling form) -- the oracle below decides it.
     # Flags are compared strictly against hardfloat's own form (signalling
     # compare raises NV on any unordered pair; quiet compare raises it for an
-    # sNaN input only), which is exactly spec/SimRISC-07 . min/max have no
+    # sNaN input only), which is exactly sdd/spec/SimRISC-07 . min/max have no
     # hardfloat counterpart: oracle only.
     BIN = {25: ("add ft", F.FT, False), 26: ("sub ft", F.FT, True),
            27: ("mul ft", F.FT, None),
@@ -857,7 +857,7 @@ def check(args):
     # The expected values below are transcribed from the clause, *not* taken
     # from the oracle, so this table is an independent opinion next to
     # `idl_fp` and hardfloat:
-    # * `rootn(+-0, 2) = +0`, no flags (spec/SimRISC-07 = IEEE
+    # * `rootn(+-0, 2) = +0`, no flags (sdd/spec/SimRISC-07 = IEEE
     # 754-2019 ; the sign is cleared, the direction is irrelevant);
     #   * every NaN result is the canonical quiet NaN -- sign 0, payload all
     # zero -- for arithmetic, the conversions and the quiet

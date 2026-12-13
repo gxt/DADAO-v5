@@ -4,8 +4,8 @@
 Reads the ``+verbose`` harness log of ``hdl/tools/chipyard/excp/app.S`` and checks
 it against values that come from the *outside* of the run:
 
-  * cause ids / `cause_info` semantics from `spec/Kaiwu` and
-    `spec/DADAO-13 `;
+  * cause ids / `cause_info` semantics from `sdd/spec/Kaiwu` and
+    `sdd/spec/DADAO-13 `;
   * faulting instruction addresses from the ELF symbols (`llvm-nm`);
   * instruction words (the `cause_info` of ILLI/UNDI/CFXREG/CFXTRAP) from the
     ELF disassembly (`llvm-objdump`);

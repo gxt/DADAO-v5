@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent fused-multiply-add model, derived from `spec/SimRISC-07`.
+"""Independent fused-multiply-add model, derived from `sdd/spec/SimRISC-07`.
 
 The model is written from the IEEE 754-2019 definitions the spec adopts
 (`SimRISC-07 ` rounding directions, flags / tininess-after-rounding,

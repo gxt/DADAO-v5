@@ -3,7 +3,7 @@
 
 本阶段只产出「32 位指令字 + 每字 id + 字段取值」，**不含布局/数据区/异常流**
 （这些在后续任务：固定槽位布局、trap-mode）。所有合法性来自 `rules.py`
-（现场派生自 `contracts/opcodes.yaml`），本文件不另建编码表。
+（现场派生自 `sdd/data/opcodes.yaml`），本文件不另建编码表。
 
 用法：
     python3 tests/fuzz/gen.py --seed 42 --count 1000
@@ -15,7 +15,7 @@
     {"fields": {...}, "id": "add.uo_rrrr_rd", "seq": 1, "word": "0x50..."}
 
 同一 `--seed` + `--count` + `--rule` 的输出逐字节稳定；生成后立即用
-`contracts/opcodes.yaml` 反查 id，反查不一致即抛错（禁止第二张编码表）。
+`sdd/data/opcodes.yaml` 反查 id，反查不一致即抛错（禁止第二张编码表）。
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ import rules  # noqa: E402
 # ---------------------------------------------------------------------------
 # trap-mode：六类异常的**定向触发**（调研 §4.3；本文件只产指令字/触发序列）
 #
-# 触发条件（每条都按 `contracts/legality_rules.yaml` 的语义，期望值来自
-# `spec/SimRISC-*` + `spec/DADAO-12 §3.6`，不是从某个实现反推）：
+# 触发条件（每条都按 `sdd/data/legality_rules.yaml` 的语义，期望值来自
+# `sdd/spec/SimRISC-*` + `sdd/spec/DADAO-12 §3.6`，不是从某个实现反推）：
 #
 #   ILLI   `swym` 的 SBZ 段 `immu18[17:12]` 非零（`encode_sbz`）。
 #   MALIGN `ld.o`（8 B）的地址只 4 B 对齐（错位 4）。
@@ -49,7 +49,7 @@ import rules  # noqa: E402
 # ---------------------------------------------------------------------------
 TRAP_KINDS = ("ILLI", "MALIGN", "IALIGN", "UNDI", "RASOF", "RASUF")
 
-# 同步 cause one-hot（`spec/DADAO-12 §3.6`：cfx0–cfx3 的异常原因位）。
+# 同步 cause one-hot（`sdd/spec/DADAO-12 §3.6`：cfx0–cfx3 的异常原因位）。
 TRAP_CAUSE = {
     "ILLI": 1 << 8,
     "UNDI": 1 << 9,

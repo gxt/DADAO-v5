@@ -16,7 +16,7 @@ trace 记录（一行一个 JSON 对象）：
 `dst`/`val` 是**架构寄存器的写回集合**（不是指令操作数字段）：值发生变化的寄存器
 才列出，`rd0`/`rb0` 永不列出（`rb0` = IP，由 `pc` 承载）；`ra1..ra63` 是逻辑视图的
 **全部 64 槽**（`ra0` 另含），按环形约定（`phys(i) = 1 + ((base + i) % 63)`，
-`spec/SimRISC-00 §2.4.3`）与各平台实现逐槽一致，因此窗口外残留槽也按值参与比较。
+`sdd/spec/SimRISC-00 §2.4.3`）与各平台实现逐槽一致，因此窗口外残留槽也按值参与比较。
 `exc` 为 `None` 或 `{"cfx": <id>, "cause": "0x…", "ip": "0x…", "info": "0x…"}`。
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ def reg_delta(before, after, rd8_ok=True):
 
     `before`/`after` 是**逻辑视图**快照（RA 已经环形映射换算）。所有值变化的
     槽都进 `dst`/`val`——包括 `RACNT` 有效区外的残留槽（统一环形约定保证两侧
-    逐槽一致，见 `spec/SimRISC-00 §2.4.3`）。不再有窗口过滤、来源继承或跳过集。
+    逐槽一致，见 `sdd/spec/SimRISC-00 §2.4.3`）。不再有窗口过滤、来源继承或跳过集。
 
     `rd8_ok=False`：semihosting「无返回/宿主时钟」服务之后 `rd8` 的对端值不是
     架构语义（`contract-semihosting §3`），整条记录跳过 `rd8`。

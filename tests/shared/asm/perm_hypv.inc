@@ -1,8 +1,8 @@
 @@ tests/shared/asm/perm_hypv.inc — hypv 两轴放行（`DIV-07` 关闭）
 @@
-@@ 背景：RTL 的固定 BootROM（`spec/Kaiwu`）把 `+loadmem` 的测试体以
+@@ 背景：RTL 的固定 BootROM（`sdd/spec/Kaiwu`）把 `+loadmem` 的测试体以
 @@ **cfx_power(63) / hypv** 交付；`DIV-07` 关闭后 hypv 行也判权，目标 cfx 的
-@@ hypv 源掩码复位只允许源 `cfx_hmon`(3)（`spec/DADAO-13` 的 `…F7`）⇒ 测试体
+@@ hypv 源掩码复位只允许源 `cfx_hmon`(3)（`sdd/spec/DADAO-13` 的 `…F7`）⇒ 测试体
 @@ 对任何其它 cfx 的 `cfx2rd`/`cfx2rc`/`trap` 都会被拒（`CFXPERM`）。
 @@
 @@ 测试侧准备 = **在 monitor 里放行**（的 env 权限准备同一思路，
@@ -28,10 +28,10 @@
 @@   * `perm_mon` 必须与测试体同镜像、4 字节对齐（`cg3 rc15` 写丢低 2 位）；
 @@   * `PERM_OPEN_DELEG` 只用于实现 `cg3 rc12` 的 cfx（`umon/smon/hmon/hart/
 @@     pmem/time`）；`ptw/cache/power` 的 `cg3 rc12` 是 `CFXREG`；
-@@   * 放行块把固件入口（= `HMON_BASE`，`spec/DADAO-13` 复位值）写回
+@@   * 放行块把固件入口（= `HMON_BASE`，`sdd/spec/DADAO-13` 复位值）写回
 @@     `cfx_hmon cg3 rc15`，测试体随后的同步异常仍走平台固件。
 @@
-@@ 平台固件的 hmon 入口 = hmon SRAM 起始（`spec/DADAO-13` 的 `cg3 rc15` 复位值；
+@@ 平台固件的 hmon 入口 = hmon SRAM 起始（`sdd/spec/DADAO-13` 的 `cg3 rc15` 复位值；
 @@   Kaiwu-Tiny 与 Kaiwu-Vast 同址）。用到的探针若已从 `machine-*.inc` 得到该符号，
 @@   这里的 `.ifndef` 不改变它。
 .ifndef	HMON_BASE

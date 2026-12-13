@@ -3,7 +3,7 @@
 @@ RUN: echo 'fence cfx0, extsym' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=SYM
 
 @@ `fence` immu18[17:12] SBZ (SimRISC-11;
-@@ contracts/opcodes.yaml `fence_ciii_cfx` legality `immu18[17:12] == 0`).
+@@ sdd/data/opcodes.yaml `fence_ciii_cfx` legality `immu18[17:12] == 0`).
 @@   word = (0x79 << 24) | (cfxha << 18) | (hb << 12) | (pred << 6) | succ
 @@ hb is the SBZ field.  The assembler already rejects a non-zero hb; a
 @@ hand-crafted word is an architectural ILLI word and MUST decode as

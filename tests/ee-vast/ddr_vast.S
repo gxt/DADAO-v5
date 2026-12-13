@@ -66,7 +66,7 @@
 	.equ	PTE_FLAGS,   0xc00000000000ffef
 	.equ	PTE_STRIDE,  0x20000000
 
-	@@ cfx_pmem owns an 8 KiB SRAM (`spec/Kaiwu` geometry), so every offset
+	@@ cfx_pmem owns an 8 KiB SRAM (`sdd/spec/Kaiwu` geometry), so every offset
 	@@ below stays inside [0, 0x2000): an access at +0x2000 is CFXMEM.
 	.equ	DMA_CFX_SRC, (PMEM_SRAM + 0x1000)
 	.equ	DMA_CFX_DST, (PMEM_SRAM + 0x1800)

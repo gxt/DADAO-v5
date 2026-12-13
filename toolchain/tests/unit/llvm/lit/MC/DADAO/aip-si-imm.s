@@ -19,7 +19,7 @@
 @@     round trip is exact.
 @@
 @@ The encodings below are the independent oracle: bytes derive from
-@@ contracts/opcodes.yaml (op=0x5A, rbha at bits[23:18], imms18 at bits[17:0]);
+@@ sdd/data/opcodes.yaml (op=0x5A, rbha at bits[23:18], imms18 at bits[17:0]);
 @@ rb2 => 2 << 18 = 0x00080000.
 
 @@ --- boundaries accepted and encoded exactly (no false rejection) ---

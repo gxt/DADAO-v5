@@ -7,8 +7,8 @@ like `../m4/` and `../m5/` — so the M3 driver
 `toolchain/tests/unit/llvm/codegen/expected.yaml`) never picks them up.
 
 M6 新能力向量：L1 编码 + L3 执行。
-Specs: `docs/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值独立派生、反例门控）。
-Contracts: `.tao/contracts/contract-abi.md`（调用约定）、`contract-elf.md–`
+Specs: `sdd/process/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值独立派生、反例门控）。
+Contracts: `sdd/contracts/contract-abi.md`（调用约定）、`contract-elf.md–`
 （reloc）、`contract-fp.md`（FP/RF）.
 
 ## Two manifests (raw-bin vs ELF)
@@ -41,7 +41,7 @@ host from the LLVM IR semantics (64-bit two's-complement integer arithmetic,
 IEEE-754 double arithmetic, big-endian memory per `contract-abi.md`).  It
 **never** invokes `llc` / `ld.lld` / QEMU.  It also validates the L1 MC vectors
 in `toolchain/tests/unit/llvm/lit/MC/DADAO/m6-callconv.s` / `m6-ldst-symbol.s` by re-deriving
-the instruction encodings from `contracts/opcodes.yaml` and the relocation types
+the instruction encodings from `sdd/data/opcodes.yaml` and the relocation types
 from `contract-elf.md`.
 
 ## Program ↔ coverage table

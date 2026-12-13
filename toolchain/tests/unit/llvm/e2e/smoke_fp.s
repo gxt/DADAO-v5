@@ -16,7 +16,7 @@
 @@
 @@ ── Expected values: INDEPENDENTLY HAND-DERIVED (IEEE-754 binary32) ──────────
 @@ NOT produced, calibrated, or back-filled from llvm-mc / llvm-objdump / QEMU
-@@ output. Every step below is derived from spec/ + contract-fp.md only.
+@@ output. Every step below is derived from sdd/spec/ + contract-fp.md only.
 @@
 @@   1.5  = 1.1b  x 2^0 -> sign=0, exp=127=0x7F, mant=0x400000
 @@                        -> 0_01111111_10000000000000000000000 = 0x3FC00000

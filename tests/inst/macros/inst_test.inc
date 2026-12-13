@@ -11,7 +11,7 @@
 @@
 @@ 目的（`tests/inst/MIGRATION.md`）：一个 opcode id 一个 `.S`，一行一个用例，
 @@ **期望值内联**。用例失败 ⇒ `SYS_EXIT(检查点号)`：guest FAIL 段 `0x01`–`0x7F`，
-@@ 值 = 失败点序号（`spec/Kaiwu`）；机器异常例 ⇒ `SYS_EXIT(0xF0|异常位索引)`，
+@@ 值 = 失败点序号（`sdd/spec/Kaiwu`）；机器异常例 ⇒ `SYS_EXIT(0xF0|异常位索引)`，
 @@ 即 Tiny（运行模式恒 `hypv`）的 monitor 段编码：CFXMEM `0xF1`、CFXREG `0xF2`、
 @@ ILLI `0xF8`、MALIGN `0xFC`、IALIGN `0xFD`（故障例链式合并：
 @@ 异常码本身由落点按**期望 one-hot** 核对，成败由「匹配则跳下一例 / 不匹配则
@@ -45,7 +45,7 @@
 @@ `jump [rb, rd0, 0]`（`rrii` 绝对形式，`Addr = rb + rd0 + 0`）。
 @@ 用例寄存器不受影响：落点只用 rb11/rb16/rb20/rb21 与 rd20–rd23（保留寄存器）。
 @@
-@@ hmon 的返回地址：固件 hmon 从 hmon SRAM 数据页 `+0x18` 读返回地址（`spec/Kaiwu
+@@ hmon 的返回地址：固件 hmon 从 hmon SRAM 数据页 `+0x18` 读返回地址（`sdd/spec/Kaiwu
 @@ `：数据页 `0x0C00`–`0x0CFF`；power 写默认值 `trap+4`，**框架可覆盖**）。
 @@ 故障例在触发前把落点 `TEST_PAD` 写进 `HMON_FRAME_RETURN`，于是三方走同一个
 @@ 硬件入口（向量 → 异常帧 → 固件 hmon → `escape`），测试不再自带处理器。
@@ -60,7 +60,7 @@
 @@
 @@ 固定地址（Tiny；`.lds` 的 ASSERT 与本节 `.equ` 共同钉住）——全部册（00 + 01–12）**同一份**布局
 @@ `tests/ee-tiny/tests_inst_tiny.lds`（见该文件头）：
-@@ ENTRY = MAIN_SRAM_BASE + 0x2000（`0xffff_ff00_2000`；spec/Kaiwu ，
+@@ ENTRY = MAIN_SRAM_BASE + 0x2000（`0xffff_ff00_2000`；sdd/spec/Kaiwu ，
 @@ `kernel_reserved = 0`；image_window = 0x2_0000 覆盖 ENTRY..+0x21FFF）
 @@ ENTRY+0x0000 .. +0x4000 .text 链例 + 故障例体 + 收尾代码（16 KiB 窗口）
 @@ ENTRY+0x4000 .. +0x4200 .faultpad 故障落点 `__pad`（≤512 B）
@@ -84,7 +84,7 @@
 @@ **单元素 `ld`/`st` 仍须精确**（`012` 的 `TEST_FAULT` 路径不变，不动）。
 @@ 另：中途访存 `denied` 不可构造（F-c；已定其语义为 `CFXMEM`）。
 @@
-@@ 寄存器复制 / 条件赋值（02-reg-copy，`spec/SimRISC-02`）的实测通路：
+@@ 寄存器复制 / 条件赋值（02-reg-copy，`sdd/spec/SimRISC-02`）的实测通路：
 @@ 目的在 rd ⇒ `__CHECK_RD` 直接比；目的在 rb/ra/rf ⇒ 同组 `st.o` 落到 SCRATCH
 @@ （8 B 独立落点，逐次覆写）再 `__CHECK_MEM` —— 探针**不借被测的复制指令**，
 @@ 否则期望会依赖另一条复制指令。`__VERIFY_*` 判据相同但**不占检查点**：一个用例的
@@ -122,10 +122,10 @@
 	@@ `.text` 窗口 16 KiB（原 01 册 0x1E00 / 07 册 0x4000 两份布局合并为一份）。
 	.equ TEST_PAD,    ENTRY + 0x4000
 	.equ TEST_DATA,   ENTRY + 0x5800
-	@@ 结果缓冲 = 固定签名区（spec/Kaiwu ：MAIN_SRAM_BASE + 0x1000，0x800）；
+	@@ 结果缓冲 = 固定签名区（sdd/spec/Kaiwu ：MAIN_SRAM_BASE + 0x1000，0x800）；
 	@@ 不在镜像窗口内 ⇒ 运行期写入，不占 PT_LOAD 字节。
 	.equ TEST_BUF,    RAM_BASE + 0x1000
-	@@ SYS_EXIT 参数块 = 全局 EXIT_BLOCK（spec/Kaiwu ：MAIN_SRAM_BASE + 0x0030）。
+	@@ SYS_EXIT 参数块 = 全局 EXIT_BLOCK（sdd/spec/Kaiwu ：MAIN_SRAM_BASE + 0x0030）。
 	.equ TEST_EXITB,  EXIT_BLOCK
 	.equ TEST_FAULTV, ENTRY + 0x4200        @@ 故障期望槽（2 × 8 B；见文件头）
 	.equ FAULTTAB,    ENTRY + 0x4300        @@ 后继表（点号 × 8 B + 哨兵；见文件头）
@@ -179,7 +179,7 @@
 @@ 基本构件
 @@ ---------------------------------------------------------------------------
 
-@@ 立即数 → 寄存器**一律用规范伪指令**（`spec/Toolchain-01`）：
+@@ 立即数 → 寄存器**一律用规范伪指令**（`sdd/spec/Toolchain-01`）：
 @@ `set.rd rd, imm64`（1–4 条）/ `set.rb rb, imm64`（`set.zw`-rb + `or.w`-rb）/
 @@ `set.fo rf, imm64`（`rd2rf rf, rd0` + 非零 wyde 的 `set.w`，整 64 位）。
 @@ **不另造装载宏**：测试层与规范单一真源。`set.ft rf, imm32`
@@ -275,7 +275,7 @@ __ve_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 寄存器块复制（orri；`spec/SimRISC-02`）
+@@ 寄存器块复制（orri；`sdd/spec/SimRISC-02`）
 @@ TEST_MOV1(pt, 助记符, 目的, 源, 期望) —— 单寄存器（immu6 = 1）一行一个检查点。
 @@ 多寄存器用例直接写 `助记符 {dst:dst+k-1}, {src:src+k-1}` + 若干 `__VERIFY_*`
 @@ （不占点号）+ 末尾一条 `__CHECK_*`（点号在这里）；失败点号仍 = 用例序号。
@@ -292,7 +292,7 @@ __ve_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 64 位数据运算（04-arith-logic-octa 算术族，`spec/SimRISC-04`）：一行 = 一个检查点
+@@ 64 位数据运算（04-arith-logic-octa 算术族，`sdd/spec/SimRISC-04`）：一行 = 一个检查点
 @@ TEST_AR_DUAL(pt, 助记符, 高半, 低半, 高初值, 低初值,
 @@ 源C, C值, 源D, D值, 高期望, 低期望)
 @@ rrrr 双目的 add/sub/mul：`{rdHA, rdHB}` = 128 位结果（HA 高、HB 低）。
@@ -356,7 +356,7 @@ __ve_\@:
 @@ 落点核对 `cause_id` 低 16 位 one-hot：不等 ⇒ `SYS_EXIT(点号)`；相等 ⇒ 跳下一例。
 @@ ---------------------------------------------------------------------------
 
-@@ 把落点写进固件 hmon 的返回地址槽（hmon 数据页 +0x18；`spec/Kaiwu`，
+@@ 把落点写进固件 hmon 的返回地址槽（hmon 数据页 +0x18；`sdd/spec/Kaiwu`，
 @@ 页内槽常量见 `machine-tiny.inc` 的 `HMON_FRAME_*`）
 .macro __SET_HMON_RETURN
 	set.rb rb20, HMON_DATA_BASE
@@ -438,13 +438,13 @@ __fc_\pt:
 	__FAULT_BODY_END \pt
 .endm
 
-@@ 64 位数据运算故障例（`spec/SimRISC-04`；汇编器对非法编码同样放行）
+@@ 64 位数据运算故障例（`sdd/spec/SimRISC-04`；汇编器对非法编码同样放行）
 @@ TEST_FAULT_DUAL(pt, 助记符, 故障名, 高半, 低半, 源C, 源D) —— dst_dual_same
 @@ TEST_FAULT_ALU3(pt, 助记符, 故障名, 目的, 源C, 源D) —— dst_rd0（orrr）
 @@ TEST_FAULT_ALU_ORRI(pt, 助记符, 故障名, 目的, 源C, immu6) —— dst_rd0（orri）
 @@ TEST_FAULT_ALU_SI(pt, 助记符, 故障名, 目的, imms18) —— dst_rd0（riii）
 @@ TEST_FAULT_ALU_CMPI(pt, 助记符, 故障名, 目的, 源B, imm12) —— dst_rd0（rrii）
-@@ 05-arith-addr 的三条（`spec/SimRISC-05`；源/目的分属不同银行）：
+@@ 05-arith-addr 的三条（`sdd/spec/SimRISC-05`；源/目的分属不同银行）：
 @@ TEST_FAULT_BBD(pt, 助记符, 故障名, 目的RB, 源C-RB, 源D-RD) —— dst_rb0（bbd）
 @@ TEST_FAULT_DBB(pt, 助记符, 故障名, 目的RD, 源C-RB, 源D-RB) —— dst_rd0（dbb）
 @@ TEST_FAULT_RB_SI(pt, 助记符, 故障名, 目的RB, 立即数) —— dst_rb0（riii rb）
@@ -473,7 +473,7 @@ __fc_\pt:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 控制流（06-control-flow，`spec/SimRISC-06`）：条件分支 / 无条件跳转 / 调用 / 返回
+@@ 控制流（06-control-flow，`sdd/spec/SimRISC-06`）：条件分支 / 无条件跳转 / 调用 / 返回
 @@ TEST_BR2(pt, 助记符, A, A值, B, B值, 期望)：`rrii` 条件分支（br.eq/br.ne）
 @@ TEST_BR1(pt, 助记符, 寄存器, 值, 期望)：`riii` rd 条件分支（br.n/nn/z/nz/p/np）
 @@ TEST_BR1_RB(pt, 助记符, 寄存器, 值, 期望)：`riii` rb 条件分支（br.z/br.nz 的 -rb 形式）
@@ -514,7 +514,7 @@ __fc_\pt:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 浮点运算（07-floating-point，`spec/SimRISC-07`）
+@@ 浮点运算（07-floating-point，`sdd/spec/SimRISC-07`）
 @@
 @@ 链例（一行一个检查点；点号 = 用例序号）：
 @@ TEST_FP3(pt, 宽度, 助记符, 目的, 源C, C值, 源D, D值, 舍入模式, 期望值, 期望标志)
@@ -525,7 +525,7 @@ __fc_\pt:
 @@ 舍入模式 = rf0[33:32] 的 0..3（RNE/RTZ/RDN/RUP）。
 @@ 每个用例先清 rf0[4:0] 再设 rf0[33:32]，执行后**先断言标志**再比结果：
 @@ 期望标志按 rf0[4:0] 位序 NV=0x01 / DZ=0x02 / OF=0x04 / UF=0x08 / NX=0x10
-@@ （`spec/SimRISC-00`）；标志与结果共用一个点号，结果缓冲只记结果。
+@@ （`sdd/spec/SimRISC-00`）；标志与结果共用一个点号，结果缓冲只记结果。
 @@ 初值经 `set.fo` 装配（整 64 位） ⇒ 不借任何浮点指令造期望值。
 @@ 故障例（汇编器会拒绝的非法编码，如目的 rf0 / root 的 n≠2）：
 @@ TEST_FAULT_FP(pt, 故障名, 编码字) —— 只比异常码（浮点指令不产生陷阱）。

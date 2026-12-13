@@ -1,19 +1,19 @@
-<!-- 人读结论；逐条原始表见运行期目录（未归档）；生成器 = tools/spec/check_fp_ieee_audit.py -->
+<!-- 人读结论；逐条原始表见运行期目录（未归档）；生成器 = sdd/tools/check_fp_ieee_audit.py -->
 # M13 FP 语义 IEEE 754-2019 对齐审计（`scope: fp` 全量 66 条）
 
 - **生成时间**：2026-11-13（本地 `Asia/Shanghai`）
 - **口径依据**：用户 2026-11-12 裁定「浮点差分一律以 IEEE 754-2019 裁决；`SimRISC` 与各模拟器须据此修订」（`.tao/knowledge/MEMORY.md`「DADAO 反套用清单」末条）
-- **数据来源**：`contracts/fp_semantics.yaml`（`scope: fp`，现场统计 66 条）、`spec/SimRISC-07` 附录 A（现场解析 52 行）、三实现已应用补丁树（chipyard `WumingFP.scala`、QEMU `trans_fp.c.inc`/`helper.c`、gem5 `fp_soft.cc`/`b7.cc`）、gem5 B7 探针（`sim/tools/gem5/check_b7.py --vectors`）
+- **数据来源**：`sdd/data/fp_semantics.yaml`（`scope: fp`，现场统计 66 条）、`sdd/spec/SimRISC-07` 附录 A（现场解析 52 行）、三实现已应用补丁树（chipyard `WumingFP.scala`、QEMU `trans_fp.c.inc`/`helper.c`、gem5 `fp_soft.cc`/`b7.cc`）、gem5 B7 探针（`sim/tools/gem5/check_b7.py --vectors`）
 - **机器指纹**：主控机 AMD EPYC 7773X；chipyard / QEMU / gem5 补丁集均为对应实现落地后
-- **复现**：`python3 tools/spec/check_fp_ieee_audit.py [--raw <运行期路径>]`；一键证据 = 运行期证据脚本（`run.sh`，含注入反例自检）
+- **复现**：`python3 sdd/tools/check_fp_ieee_audit.py [--raw <运行期路径>]`；一键证据 = 运行期证据脚本（`run.sh`，含注入反例自检）
 - **证据强度**：gem5 = 运行期实测（探针逐例打印 FCSR/结果）；QEMU / chipyard = 静态读码（无 FP 三平台运行时差分： 暂未进行）
 
 ## 1. 计数口径（现场统计，不写死）
 
 | 口径 | 现场值 | 来源 |
 | --- | --- | --- |
-| `scope: fp` 指令 | **66** | `contracts/fp_semantics.yaml` ∩ `contracts/opcodes.yaml`（双向一致） |
-| 其中 `spec/SimRISC-07` 附录 A 覆盖 | **52** | 附录 A `ASSEMBLY_LIST` 段解析 |
+| `scope: fp` 指令 | **66** | `sdd/data/fp_semantics.yaml` ∩ `sdd/data/opcodes.yaml`（双向一致） |
+| 其中 `sdd/spec/SimRISC-07` 附录 A 覆盖 | **52** | 附录 A `ASSEMBLY_LIST` 段解析 |
 | 其余（RF 存取/块搬移/条件赋值/立即数） | **14** | 66 − 52 |
 | 本次审计行数 | **66**（表 A 52 + 表 B 14） | 本册表格 |
 
@@ -50,8 +50,8 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 
 ### 文档级发现（F1–F3，不改语义）
 
-- **F1**：`spec/SimRISC-07「合法性」`（比较族）与 `contract-fp「compare」` 缺 `NV` 条款（与 D1 同源，随 D1 一并补）。
-- **F2**：`contracts/fp_semantics.yaml` 注释写 `cs_rf（5）`，实际 3 条（`cs.n/z/p_rrrr_rf`）；`sim/qemu/.../trans_fp.c.inc.patch` 头注释写「60 scope:fp」与「cs_rf (5): cs.n/z/p/eq/ne」，实际 66 / 3。计数注释漂移，随相关任务顺手修。
+- **F1**：`sdd/spec/SimRISC-07「合法性」`（比较族）与 `contract-fp「compare」` 缺 `NV` 条款（与 D1 同源，随 D1 一并补）。
+- **F2**：`sdd/data/fp_semantics.yaml` 注释写 `cs_rf（5）`，实际 3 条（`cs.n/z/p_rrrr_rf`）；`sim/qemu/.../trans_fp.c.inc.patch` 头注释写「60 scope:fp」与「cs_rf (5): cs.n/z/p/eq/ne」，实际 66 / 3。计数注释漂移，随相关任务顺手修。
 - **F3**：`WumingFP.scala` 的 `WumingFpScale` 注释把 scaleB 记为「IEEE 754-2019 的推荐函数表」，实为 **scaleB 条款**（IEEE 9.2 是推荐函数表，`rootn` 在那里）。
 
 ## 3. 行为模式（表 A/B 的「行为」列引用）
@@ -77,7 +77,7 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 | P15 | RF 存取（`ld/st/ldm/stm`）：架构约定；`rf0` 作目的为测试机约定（`ld.t` 写低 32 保高 32、`ld.o` 走写掩码），同源 |
 | P16 | 复制类（`ft2ft`/`fo2fo`）：纯 64 位二进制搬移 = `IEEE 5.5.1 copy`（不改符号、不置异常；与「同格式 convertFormat 会 canonical 化」不同） |
 
-## 4. 表 A：`spec/SimRISC-07` 附录 A 的 52 行（按附录 A 顺序）
+## 4. 表 A：`sdd/spec/SimRISC-07` 附录 A 的 52 行（按附录 A 顺序）
 
 | 指令 | IEEE 条文（章节 + 结论） | 行为 | 结论 | 动作 | 影响面 |
 | --- | --- | --- | --- | --- | --- |
@@ -179,7 +179,7 @@ IEEE 754-2019 的 NaN payload 推荐条款只**推荐**传播规则，payload �
 
 ## 7. 影响面汇总与立册建议
 
-- **D1（gem5 quiet compare NV）**：影响 `ftqcmp`/`foqcmp` 的 `NV`、`cs.*` 条件链与 `tests/inst/fp/arith.yaml` 四个用例；建议立册（模块 gem5，M13，2 h）；同批改 `spec/SimRISC-07「合法性」` 与 `contract-fp「compare」`（M13，1 h）。
+- **D1（gem5 quiet compare NV）**：影响 `ftqcmp`/`foqcmp` 的 `NV`、`cs.*` 条件链与 `tests/inst/fp/arith.yaml` 四个用例；建议立册（模块 gem5，M13，2 h）；同批改 `sdd/spec/SimRISC-07「合法性」` 与 `contract-fp「compare」`（M13，1 h）。
 - **D2（`rootn(−0,2)`）**：影响 `ftroot`/`foroot` 的 `−0` 结果；若收严则 RTL/QEMU/gem5 + 向量各一处；建议随 D1 的 spec 任务一并裁定，不单独立册。
 - **D3（NaN payload/符号）**：影响全部算术/scaleB/f2f/转换类（约 30 条）的位级结果与 `tests/inst/fp` 期望；建议立册（跨模块，M13，3–4 h）：先定 spec 取值（建议 canonical qNaN），再对齐三实现，最后补位级向量。
 - **F1–F3**：文档注释级，随上述任务顺手修，不单独立册。

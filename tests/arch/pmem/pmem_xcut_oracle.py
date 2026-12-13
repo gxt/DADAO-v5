@@ -3,7 +3,7 @@
 （S2 异步跨切面）。
 
 期望值**现场**从真源派生，不从平台输出反推；真源解析复用 `pmem_oracle`
-（其 `facts()` 再复用 `check_pmem` 的 spec/contract 解析），本文件只补本 case
+（其 `facts()` 再复用 `check_pmem` 的 sdd/spec/contract 解析），本文件只补本 case
 依赖的跨切面条目与槽序：
 
   * **同界多源**（三）（五））：同一指令边界上 `TIMER`(15) 与

@@ -112,7 +112,7 @@ def main():
 
     decode_path = sys.argv[1]
     yaml_path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
-        REPO_ROOT, "contracts", "opcodes.yaml")
+        REPO_ROOT, "sdd", "data", "opcodes.yaml")
 
     print(f"validate_decodetree:")
     print(f"  decode: {decode_path}")

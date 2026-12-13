@@ -9,7 +9,7 @@
 
 | 核型号 | 周期表 | 访存类（C/D/E）表值 | 非访存类表值 | 状态 |
 |---|---|---|---|---|
-| `wuming`（`TimingSimpleCPU`） | `contracts/wuming-cycles.yaml` 全表 | 表值（functionalMem + 表值记账） | 表值（`extraExecLatency`） | 基线：开关默认 off 不变 |
+| `wuming`（`TimingSimpleCPU`） | `sdd/data/wuming-cycles.yaml` 全表 | 表值（functionalMem + 表值记账） | 表值（`extraExecLatency`） | 基线：开关默认 off 不变 |
 | `minor`（`DadaoMinorCPU`） | 非访存子集 | **0**（交 LSQ + 内存系统） | 表值（T1 最小口径） | 本件 |
 | `wuqing`（RTL，`ADR-0069`） | 未标定 | 未标定 | 未标定 | 待 RTL；不得借用 |
 
@@ -32,7 +32,7 @@
 <!-- BEGIN GENERATED: minor-layering -->
 ### 分层总览（机器生成，勿手改）
 
-- 源表：`contracts/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（基线，开关默认 off 不变）。
+- 源表：`sdd/data/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（基线，开关默认 off 不变）。
 - `minor` 层：访存类 **C/D/E** 表值 = **0**（62 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。
 - `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用 `wuming`/`minor` 数字。
 

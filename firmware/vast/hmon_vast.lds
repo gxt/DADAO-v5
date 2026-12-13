@@ -1,7 +1,7 @@
 /*
  * hmon.lds — step5 hmon carrier
  * hmon SRAM: 0x0fff_0000_0000, 64 KiB.  The carrier sits in the code window at
- * `base + 0x2000` (spec/Kaiwu Vast 64 KiB mode SRAM layout); e_entry is the
+ * `base + 0x2000` (sdd/spec/Kaiwu Vast 64 KiB mode SRAM layout); e_entry is the
  * hmon H-mode vector set by power.
  *
  * Layout: +0x1000 SIGNATURE, +0x2000..+0xBFFF code, +0xC000..+0xFFFF stack

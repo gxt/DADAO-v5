@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 
 @@ RA instructions: ld.o / st.o (rrii), ldm.o / stm.o (rrri), rd2ra / ra2rd (orri)
-@@ Encoding per contracts/opcodes.yaml
+@@ Encoding per sdd/data/opcodes.yaml
 
 @@ --- ld.o ra1, [rb2, 0] ---
 @@ op=0x24, ha=1, hb=2, imm12=0

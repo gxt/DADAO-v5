@@ -19,8 +19,8 @@ The bin is loaded at the Vast profile ENTRY by `-kernel`; the Vast BootROM
 (`-machine kaiwu-vast,bootrom-image=.dadao/tests/bootrom/step5/bootrom_step5.bin`) starts at reset
 0xffff_ffff_0000, runs power -> hmon, hmon installs page tables/PTW and hands
 the app to *hypv*.  Tiny has no cfx and is rejected by this driver.  Every vector carries a hand-derived expectation in the
-manifest; the expected values come from `.tao/contracts/contract-*.md` +
-`spec/`, never from QEMU (see ``tools/testcases/validate_m5_vectors.py``).
+manifest; the expected values come from `sdd/contracts/contract-*.md` +
+`sdd/spec/`, never from QEMU (see ``tools/testcases/validate_m5_vectors.py``).
 
 Judgement (fail-closed), per case:
 
@@ -76,10 +76,10 @@ from common import runlimit  # noqa: E402
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 _TEST_ARTIFACTS = _dadao_paths.test_artifacts_dir()
 
-# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
+# Machine fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF (cfxHA).
 # Only the cfx resources the SEE defines get a CFX<..> name
-# (spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/34-60
+# (sdd/spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/34-60
 # are reserved -- a 128+signo guest-death status such as 141 must not become
 # CFX13.  Used only to *explain* a mismatch; the primary comparison is exact.
 _OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
@@ -160,7 +160,7 @@ DEFAULT_EXPECTED = "tests/arch/umon/expected.yaml"
 DEFAULT_WORK_DIR = str(_TEST_ARTIFACTS / "arch" / "m5-e2e")
 DEFAULT_TIMEOUT = runlimit.DEFAULT_TIMEOUT
 
-# Geometry is selected from contracts/machine.yaml + tests/ee-<env>/runtime.yaml
+# Geometry is selected from sdd/data/machine.yaml + tests/ee-<env>/runtime.yaml
 # (through machine_profile) in main().
 PROFILE = None
 RESET_PC = None
@@ -560,7 +560,7 @@ def main():
     if not machine_profile.suite_enabled(prof, "arch"):
         sys.stderr.write(
             "ERROR: profile %r does not run the arch suite "
-            "(contracts/tests-matrix.yaml; Tiny has no cfx)\n" % prof.name)
+            "(sdd/data/tests-matrix.yaml; Tiny has no cfx)\n" % prof.name)
         return 2
     bootrom = args.bootrom or DEFAULT_BOOTROM_VAST
 

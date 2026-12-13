@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply each enabled component's tree-shaped patch set with ``git apply``.
 
-See ``docs/Process-01-组件补丁组织与构建编排.md`` (v5 spec, effective 2026-09-23).
+See ``sdd/process/Process-01-组件补丁组织与构建编排.md`` (v5 spec, effective 2026-09-23).
 
 ``git apply`` is the only supported application path; authorship and commit
 messages are deliberately **not** preserved inside the patches (the patch set
@@ -382,7 +382,7 @@ def apply_patch_set(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="apply each enabled component's patch series (docs/Process-01)")
+        description="apply each enabled component's patch series (sdd/process/Process-01)")
     parser.add_argument(
         "--component", action="append", default=[], metavar="NAME",
         help="only process this component (repeatable); default = every enabled "

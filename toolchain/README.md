@@ -28,11 +28,11 @@ chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
   `shallow_ref`）只归 `一级 .manifests.toml 的 [[component]] 段`：`llvm-project`、`musl`、`picolibc`、
   `libc-test` 四条条目的补丁路径指向本目录。
 - `hdl/.manifests.toml` 的 `subdirs` **不再**列出 llvm-project/musl/picolibc——
-  本目录不受该清单约束（项目清单面仍只有 `spec/`、`.tao/`、`hdl/` 等已登记目录）。
-- 组织/生成/应用/校验仍走同一套：`docs/Process-01`、`apply_series.py`、`make_patch.py`、
+  本目录不受该清单约束（项目清单面仍只有 `sdd/spec/`、`.tao/`、`hdl/` 等已登记目录）。
+- 组织/生成/应用/校验仍走同一套：`sdd/process/Process-01`、`apply_series.py`、`make_patch.py`、
   `check_patch_tree.py`。补丁只由这些脚本**按 manifest 的路径**读写，脚本本身不认目录名。
 
-## 构建入口（L1 可用；长构建另见 `docs/Process-07`）
+## 构建入口（L1 可用；长构建另见 `sdd/process/Process-07`）
 
 | 目标 | 作用 |
 | --- | --- |

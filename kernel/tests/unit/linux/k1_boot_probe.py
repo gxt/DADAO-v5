@@ -14,7 +14,7 @@ initialised.
 
 Expectation sources (never restated here):
 
-  * ``contracts/linux-boot.yaml`` — boot info field values/offsets, the kernel
+  * ``sdd/data/linux-boot.yaml`` — boot info field values/offsets, the kernel
     window, the VA/PA bias and the page size;
   * the ELF program headers of the image under test — ``kernel_size`` is
     ``max(p_vaddr + p_memsz) - kernel_base``;

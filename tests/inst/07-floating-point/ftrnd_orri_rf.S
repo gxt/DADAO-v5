@@ -1,7 +1,7 @@
 @@ id：ftrnd_orri_rf.S — ftrnd orri
 @@ 语义：取整：ftrnd rfHB, rfHC, immu6
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ `ft` 形式只写目的低 32 位、高 32 位保持原值（`spec/SimRISC-07`）
+@@ `ft` 形式只写目的低 32 位、高 32 位保持原值（`sdd/spec/SimRISC-07`）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/07-floating-point/07-floating-point.inc"
@@ -65,7 +65,7 @@
 	TEST_FPRND	24, ftrnd, rf9, rf0, 0x000000007FC00000, 0x01, 0, 0xDEADBEEF7FC00000, 0x00
 
 	@@ ---- 收窄补点（原 C 探针覆盖、本载体缺的负平局/动态方向）----
-	@@ −2.5 RNA（平局远离 0）⇒ −3.0；静态档不置 NX（`spec/SimRISC-07`）
+	@@ −2.5 RNA（平局远离 0）⇒ −3.0；静态档不置 NX（`sdd/spec/SimRISC-07`）
 	TEST_FPRND	25, ftrnd, rf5, rf6, 0x00000000C0200000, 0x02, 0, 0xDEADBEEFC0400000, 0x00
 	@@ −2.5 RNE（平局取偶）⇒ −2.0；静态档不置 NX
 	TEST_FPRND	26, ftrnd, rf5, rf6, 0x00000000C0200000, 0x01, 0, 0xDEADBEEFC0000000, 0x00

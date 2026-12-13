@@ -1,6 +1,6 @@
 /* kaiwu-vast.lds — DADAO-v5 Kaiwu-Vast ELF link script.
  *
- * Geometry comes from contracts/machine.yaml + tests/ee-vast/runtime.yaml
+ * Geometry comes from sdd/data/machine.yaml + tests/ee-vast/runtime.yaml
  * (profile `vast`):
  *   RAM : 0x0000_0000_0000 .. 0x3fff_ffff  (1 GiB, rwx; VA=PA identity, PTW on)
  *   ROM : 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, rx)

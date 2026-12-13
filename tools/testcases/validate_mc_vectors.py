@@ -3,8 +3,8 @@
 
 **独立 oracle**：本脚本**不**调用 ``llvm-mc``/``llc``/QEMU，也**不** import 或
 调用任何子进程模块（仅用标准库 ``os.path``/``glob``/``re``/``sys`` + PyYAML）。
-它从 ``contracts/opcodes.yaml``
-（编码表：``op``/``ha``/``value``/``mask``/``fields``）与 ``spec/``
+它从 ``sdd/data/opcodes.yaml``
+（编码表：``op``/``ha``/``value``/``mask``/``fields``）与 ``sdd/spec/``
 （Toolchain-01 伪指令展开规则、指导符宽度/大端、
 -multiple-to-single、诊断、# 非法）**独立派生**
 每条向量的期望编码/字段/展开形态，再与向量文件内联期望比对。
@@ -50,19 +50,19 @@ except ImportError:  # pragma: no cover
 
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OPCODES = os.path.join(REPO, "contracts", "opcodes.yaml")
+OPCODES = os.path.join(REPO, "sdd", "data", "opcodes.yaml")
 # 向量目录默认 = 仓库内单一落点；`MC_VEC_DIR` 仅用于反例注入自检
 # （在临时树副本上运行，避免污染真实仓库）。
 VEC_DIR = os.environ.get("MC_VEC_DIR") or os.path.join(
     REPO, "toolchain", "tests", "unit", "llvm", "lit", "MC", "DADAO")
 VEC_GLOB = os.path.join(VEC_DIR, "m4-*.s")
 
-# spec/Toolchain-01：4 条数据指导符（Knuth/MMIX 数据长度）
+# sdd/spec/Toolchain-01：4 条数据指导符（Knuth/MMIX 数据长度）
 DIRECTIVE_WIDTH = {".dd.b08": 1, ".dd.w16": 2, ".dd.t32": 4, ".dd.o64": 8}
 # /：被显式拒绝的 GAS 指导符（`.octa` 语义不同；`.byte/.short/.long/
 # `.quad` 为 GAS 数据指示符；`.align` 为字节数语义）——分类为 "unsupported"。
 GAS_DIRECTIVES = (".octa", ".byte", ".short", ".long", ".quad", ".align")
-# spec/Toolchain-01：被删的 10 条伪指令（不再实现）
+# sdd/spec/Toolchain-01：被删的 10 条伪指令（不再实现）
 DELETED_PSEUDO = ("nop", "return", "not.b", "not.w", "not.t", "not.o",
                   "neg.b", "neg.w", "neg.t", "neg.o")
 # 依 spec 保留的合成型伪指令（不是 opcodes.yaml 中的真实助记符）
@@ -418,7 +418,7 @@ def pick_and_encode(by_mnemonic, insn_text):
 
 
 # --------------------------------------------------------------------------
-# 伪指令展开（spec/Toolchain-01）
+# 伪指令展开（sdd/spec/Toolchain-01）
 # --------------------------------------------------------------------------
 
 def _min_rd_imm_expansion(val):

@@ -5,13 +5,13 @@
 {cause_id, cause_info}，其中 2 个 PTW 故障另加 `cfx_ptw cg8 rc4`）写进结果缓冲。
 本脚本**不保存期望常量**，而是现场从：
 
-  * `.tao/contracts/contract-see.md`（cause 大类 `1 << N`）与
+  * `sdd/contracts/contract-see.md`（cause 大类 `1 << N`）与
     （`cfx_ptw cg8 rc4` 的 16 位 one-hot 细节表）解析位号；
-  * `spec/DADAO-12` 的同一张细节表（独立第二来源），
+  * `sdd/spec/DADAO-12` 的同一张细节表（独立第二来源），
 
 两侧逐位互校后，用它构造期望值（`AGENTS.md`「Independent oracle」）；PTW 故障的
 同步 cause 恒为 `PTWFAULT`（`1<<15`），细节在 `cg8 rc4`；`ptw_enable = 0` 的记录
-只置 `CFXMEM`。寄存器侧的期望值按 `spec/DADAO-12` 的存储口径当场算
+只置 `CFXMEM`。寄存器侧的期望值按 `sdd/spec/DADAO-12` 的存储口径当场算
 （PTBR 只存 `PPN[55:16]`、ASID 只存 `[15:0]`、addr_start 只存 `VA[41:0]`）。
 
 判据：
@@ -70,7 +70,7 @@ def _unique(pairs, what):
 
 
 def contract_table(root: pathlib.Path) -> dict:
-    text = (root / ".tao/contracts/contract-see.md").read_text(encoding="utf-8")
+    text = (root / "sdd/contracts/contract-see.md").read_text(encoding="utf-8")
     start = text.find("### §6.1.1")
     end = text.find("### §6.2")
     if start < 0 or end < 0:
@@ -91,8 +91,8 @@ def contract_table(root: pathlib.Path) -> dict:
 
 
 def spec_table(root: pathlib.Path) -> dict:
-    """`spec/DADAO-12` 的 `cfx_ptw cg8 rc4` 细节表（独立第二来源）。"""
-    text = (root / "spec/DADAO-12-SEE-主管系统运行环境.md").read_text(
+    """`sdd/spec/DADAO-12` 的 `cfx_ptw cg8 rc4` 细节表（独立第二来源）。"""
+    text = (root / "sdd/spec/DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
     start = text.find("### 4.5 cfx_ptw")
     end = text.find("### 4.6")
@@ -144,11 +144,11 @@ def ptw_space() -> tuple:
     """`cfx_ptw` 的 cg6 块 0：`machine.yaml` 的 ptw SRAM + 位号。"""
     import yaml
 
-    doc = yaml.safe_load((_REPO / "contracts" / "machine.yaml").read_text(
+    doc = yaml.safe_load((_REPO / "sdd" / "data" / "machine.yaml").read_text(
         encoding="utf-8"))
     sram = doc["profiles"]["vast"]["cfx_sram"]
     entry = sram["blocks"]["ptw"]
-    spec = (_REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
+    spec = (_REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
     start = spec.find("### 3.7 cg6")
     end = spec.find("## 4.", start)

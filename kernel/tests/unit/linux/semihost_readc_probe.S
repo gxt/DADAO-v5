@@ -4,14 +4,14 @@
 @@ Runs on `-M kaiwu-vast` under the K1 firmware (`tests/ee-vast/*_k0_vast.*`, the
 @@ same power -> hmon -> smon chain `check-linux-k1` boots through), so PTW is
 @@ already on and PTBR points at the prebuilt table (VA = PA + 2 TiB over the
-@@ kernel window, spec/Kaiwu §6.3 / contract `contracts/linux-boot.yaml`).
+@@ kernel window, sdd/spec/Kaiwu §6.3 / contract `sdd/data/linux-boot.yaml`).
 @@
 @@ SYS_READC (0x07) takes no buffer argument: the responder stores the character
 @@ it read into an internal slot derived from the stack pointer, then reads the
 @@ byte back out of that slot and returns it.  Upstream puts that slot at
 @@ `SP - 1` — correct only while SP lives in the semihosting pointer space.
 @@ Here SP is a **VA** in the kernel window (exactly like the kernel's own early
-@@ stack) while every semihosting pointer is a **PA** (spec/Kaiwu §5.2,
+@@ stack) while every semihosting pointer is a **PA** (sdd/spec/Kaiwu §5.2,
 @@ contract-semihosting §2): the responder must name the *PA of that slot*, not
 @@ the VA.  With the VA it reads 2 TiB beyond RAM and returns −1 (EFAULT).
 @@

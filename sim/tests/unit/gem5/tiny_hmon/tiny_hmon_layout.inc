@@ -22,7 +22,7 @@
 @@   +0x80 fname     导出文件名
 @@   +0xC0 msg       控制台消息
 @@
-@@ hmon 数据页（spec/Kaiwu：代码 0x0000–0x0BFF、数据 0x0C00–0x0CFF、
+@@ hmon 数据页（sdd/spec/Kaiwu：代码 0x0000–0x0BFF、数据 0x0C00–0x0CFF、
 @@ 栈 0x0D00–0x1FFF；数据页在表项 size 之外，保持 SRAM 初值 0）。
 	.equ	HMON_DATA,            0xC00
 	.equ	HMON_SLOT_CAUSE_ID,   0x00

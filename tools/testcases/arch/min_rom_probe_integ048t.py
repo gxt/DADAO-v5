@@ -2,9 +2,9 @@
 """ probe: `cfx_<name>_hypv_cg_reg_deleg` enforcement (supv only).
 
 Expectations are derived by hand from
-  - spec/DADAO-13 (cg3 `rc12` = `cfx_<cfxname>_hypv_cg_reg_deleg`, reset
+  - sdd/spec/DADAO-13 (cg3 `rc12` = `cfx_<cfxname>_hypv_cg_reg_deleg`, reset
     all-ones, RW, bit3 hardware-fixed 1, bit=0 allows supv, bit=1 denies);
-  - spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
+  - sdd/spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
     exception-entry flow; the monitor of the current run mode receives
     `CFXPERM` = 1<<7, `CFXREG` = 1<<2);
   .tao/tasks/integ/-*.md §已裁定语义 R1-R6 (user rulings
@@ -117,7 +117,7 @@ SEMIHOST_TAG = 0x3FF00
 ADP_STOPPED_APPLICATION_EXIT = 0x20026
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm): return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)
@@ -491,7 +491,7 @@ def _power_bootrom_store():
     # (DADAO-12 steps 1-7) and the cfx_smon frame carries cause id ILLI,
     # cause_ip = the faulting instruction address, cause_info = that
     # instruction's encoding (DADAO-12 / Kaiwu). The expected
-    # encoding is derived from `contracts/opcodes.yaml` (`st.o_rrii_rd`:
+    # encoding is derived from `sdd/data/opcodes.yaml` (`st.o_rrii_rd`:
     # opc 0x21, rdha[23:18] = rd20, rbhb[17:12] = rb4, imms12 = 0) via the
     # probe's own encoder -- never from the model's output.
     return one(rom, {"exit": 0x2E, "cid:2": ILLI, "cinfo:2": st_insn,

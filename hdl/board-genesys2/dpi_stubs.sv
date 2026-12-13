@@ -21,7 +21,7 @@
 // Semi stub: resp_valid is tied 0 and no TileLink access is issued.  Tiny no
 // longer enters the core's sSemi state on the board: the semihosting `trap`
 // goes through the cfx_hmon vector and the firmware forwards it over
-// tohost/fromhost (spec/Kaiwu-测试机运行环境.md section 6.4), answered by the
+// tohost/fromhost (sdd/spec/Kaiwu-测试机运行环境.md section 6.4), answered by the
 // TSI host.  The simulation-only mailbox responder is stubbed
 // here and never sees a request, so there is no DPI drain to wait for.
 // LoadMem stub: no TileLink request, done=1 at once, simulation-only.

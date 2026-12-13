@@ -2,7 +2,7 @@
 @@
 @@ 目的：只覆盖 `contract-cache` 的寄存器文件语义，不测 I/D 阵列、不测维护
 @@ 命令对阵列的效果（那是下一件任务）。所有实测值经 `__REC` 写进结果缓冲，由
-@@ `check_cfx5_regs.py` 从 `.tao/contracts/contract-cache.md` 现场派生的期望
+@@ `check_cfx5_regs.py` 从 `sdd/contracts/contract-cache.md` 现场派生的期望
 @@ 逐条比对；本文件不把寄存器位号/存在值当判据（只按合约位定义填字段）。
 @@
 @@ 覆盖（CACHE-03/06/07/09/12/13/14/18/27）：

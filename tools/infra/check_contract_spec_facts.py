@@ -4,7 +4,7 @@
 背景：现有门控只覆盖结构/溯源（`check-spec-refs`/`check-spec-drift`）
 与各领域专用事实（`check_boot_contract.py`/`check-contract-relocs`/`check-fp-contract`
 /`check-legality-invariants` 等），**没有**横切层保证「集合/区间/编号/位域/枚举/几何」
-这类通用事实在 `spec/`、`.tao/contracts/`、`contracts/*.yaml` 与**代码里的手抄值**
+这类通用事实在 `sdd/spec/`、`sdd/contracts/`、`sdd/data/*.yaml` 与**代码里的手抄值**
 之间一致。同一类漂移近期出现三次：`contract-see` 的 reserved cfx 集、`Kaiwu` 的
 reserved 集、gem5 `cfxReserved()` 仍是 `35–61`（`ISS-m20-048`）。
 
@@ -30,12 +30,12 @@ C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_add
 之外，只统计豁免条数——历史值不得当现行值（reviewer 2026-11-29 误报的根因）。
 
 扫描面（写死，完成区列明）：
-  契约：`.tao/contracts/contract-see.md`（A 类正文；生成投影 contract-cfx-aliases.md
+  契约：`sdd/contracts/contract-see.md`（A 类正文；生成投影 contract-cfx-aliases.md
         仅作分配真源）；spec：`DADAO-12`、`Kaiwu`；yaml：`machine.yaml`、
         `legality_rules.yaml`、`opcodes.yaml`（分配表达式交叉引用）。
   代码：`hdl/**/*.patch` + `toolchain/{llvm-project,musl,picolibc}/**/*.patch`
         （只扫 `+` 新增行）、`tools/**`、`tests/**`、`toolchain/{tools,tests}/**`。
-  排除：`.tao/archive/**`、`.tao/tasks/**`、`spec/`（非代码根，附录另计）、
+  排除：`.tao/archive/**`、`.tao/tasks/**`、`sdd/spec/`（非代码根，附录另计）、
         `docs/`、`.work/`、组件 README/changelog（非 `*.patch`）、本脚本自身。
 
 豁免（`--strict` 关闭）：`CODE_EXEMPTIONS` 只允许「写者独占且他任务在修」的行为
@@ -65,7 +65,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.spec.cfx_allocation import (  # noqa: E402
+from sdd.tools.cfx_allocation import (  # noqa: E402
     CFX_CODE_MAX,
     allocated_expr,
     parse_scalar_table,
@@ -73,20 +73,20 @@ from tools.spec.cfx_allocation import (  # noqa: E402
 )
 
 # ── 扫描面（写死；改动须同步完成区与任务书）─────────────────────────────────
-CONTRACT_CFX = ".tao/contracts/contract-cfx-aliases.md"
-CONTRACT_SEE = ".tao/contracts/contract-see.md"
-DADAO12 = "spec/DADAO-12-SEE-主管系统运行环境.md"
-KAIWU = "spec/Kaiwu-测试机运行环境.md"
-MACHINE = "contracts/machine.yaml"
-OPCODES = "contracts/opcodes.yaml"
-LEGALITY = "contracts/legality_rules.yaml"
+CONTRACT_CFX = "sdd/contracts/contract-cfx-aliases.md"
+CONTRACT_SEE = "sdd/contracts/contract-see.md"
+DADAO12 = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
+MACHINE = "sdd/data/machine.yaml"
+OPCODES = "sdd/data/opcodes.yaml"
+LEGALITY = "sdd/data/legality_rules.yaml"
 
 CODE_ROOTS = ("hdl", "tools", "tests", "toolchain")
 CODE_EXTS = frozenset({
     ".patch", ".py", ".sh", ".yaml", ".yml", ".toml",
     ".c", ".cc", ".hh", ".h", ".inc", ".scala", ".md",
 })
-# 代码根内仍排除的目录（生成/缓存/第三方）。spec/.tao/docs 不在代码根内。
+# 代码根内仍排除的目录（生成/缓存/第三方）。sdd/spec/.tao/docs 不在代码根内。
 CODE_EXCLUDE_PREFIXES = (
     "tools/__pycache__", "tests/__pycache__", "toolchain/__pycache__",
 )
@@ -182,7 +182,7 @@ def _slice(text: str, start_re: str, stop_re: str) -> tuple[int, list[str]] | No
 
 
 def _current_body(text: str) -> str:
-    """去掉 spec/契约的附录/变更记录：只保留现行正文。"""
+    """去掉规范/契约的附录/变更记录：只保留现行正文。"""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         if re.match(r"^##\s*(附录|§7\b|§7[.、]|变更记录)", line):
@@ -986,7 +986,7 @@ def count_history(root: Path) -> tuple[int, int]:
                 if _is_reserved_mention(line) and _CFX_RANGE_RE.search(line):
                     hits_other += 1
     hits_appendix = 0
-    spec_dir = root / "spec"
+    spec_dir = root / "sdd" / "spec"
     if spec_dir.is_dir():
         for path in spec_dir.glob("*.md"):
             try:
@@ -1014,7 +1014,7 @@ def audit(root: Path, strict: bool = False, strict_comments: bool = False) -> in
     print(f"  yaml：{MACHINE}、{LEGALITY}、{OPCODES}")
     print(f"  代码：{'、'.join(b + '/**' for b in CODE_ROOTS)}"
           f"（组件只扫 *.patch 的 + 新增行）")
-    print("  排除：.tao/archive/**、.tao/tasks/**、spec/ 附录、docs/、.work/、"
+    print("  排除：.tao/archive/**、.tao/tasks/**、sdd/spec/ 附录、docs/、.work/、"
           "组件 README/changelog、本脚本自身")
     print(f"  契约覆盖 {len(CONTRACT_COVERAGE)} 份（本件 A 类 / 既有门控 / B 类落点）：")
     for name, where in CONTRACT_COVERAGE:

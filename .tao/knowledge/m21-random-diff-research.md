@@ -1,17 +1,17 @@
 # M21 随机指令流差分方案调研（只调研，不实现）
 
 > **任务**：`m21-testcases-001`（结论落点固定为本文件）。
-> **性质**：结论/设计口径（`.tao/knowledge/`），**不是实现判据**；判据仍在 `spec/` 与 `.tao/contracts/`。
-> **输入**：`contracts/opcodes.yaml`、`contracts/legality_rules.yaml`、`contracts/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、盘上 producer 现状 + TestRIG/RVFI-DII 公开资料（§8 逐条 URL 与抓取日期）。
-> **边界**：不写生成器/执行器代码；不改 `spec/`、`.tao/contracts/`、`contracts/`、`Makefile`；语言选择只给结论。
+> **性质**：结论/设计口径（`.tao/knowledge/`），**不是实现判据**；判据仍在 `sdd/spec/` 与 `sdd/contracts/`。
+> **输入**：`sdd/data/opcodes.yaml`、`sdd/data/legality_rules.yaml`、`sdd/data/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、盘上 producer 现状 + TestRIG/RVFI-DII 公开资料（§8 逐条 URL 与抓取日期）。
+> **边界**：不写生成器/执行器代码；不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`、`Makefile`；语言选择只给结论。
 > **机器可校验块**：§4.1、§4.2 的表由证据脚本按块解析、与契约现场对账（口径与注入实验见 §9）。
 
 ## 1. 结论摘要
 
 1. **形态**：属性驱动（property-based）**结构化随机** + 自动收缩，即 TestRIG 的「VEngine」形；**不做**均匀位随机（合法率过低）、**第一阶段不做**覆盖驱动（需要先有覆盖模型）。见 §6.1。
-2. **注入方式**：**镜像级固定槽位**（每条指令占一个 4 B 槽，指令字由契约反编码得到，用 `.dd.t32` 直接落字），**不做** RVFI-DII 式 socket 注入。收缩 = 把指令槽替换成 `swym 0`（架构无副作用的空操作，`spec/SimRISC-12 §2`），布局与绝对地址不变。见 §5.1–§5.2。
+2. **注入方式**：**镜像级固定槽位**（每条指令占一个 4 B 槽，指令字由契约反编码得到，用 `.dd.t32` 直接落字），**不做** RVFI-DII 式 socket 注入。收缩 = 把指令槽替换成 `swym 0`（架构无副作用的空操作，`sdd/spec/SimRISC-12 §2`），布局与绝对地址不变。见 §5.1–§5.2。
 3. **golden = IDL 执行器**（由 `idl/*.idl` 派生的可执行参考模型），QEMU / gem5 / wuming RTL 全部是 **DUT**。M21 台账里的「golden = wuming RTL」是**相对 Minor/wuqing 的参考实现**，不是 ISA 语义真值；两者必须分开写，否则 DUT 共模错误不可发现。见 §6.4。
-4. **语言 = Python**（复用 `idl/tools` 的 trace 读写与差分、`contracts/*.yaml` 解析、`hdl/tools/chipyard/inst_sweep.py` 的 ELF 布局/装载）。换 Rust 的量化边界见 §6.3。
+4. **语言 = Python**（复用 `idl/tools` 的 trace 读写与差分、`sdd/data/*.yaml` 解析、`hdl/tools/chipyard/inst_sweep.py` 的 ELF 布局/装载）。换 Rust 的量化边界见 §6.3。
 5. **规模** = 三层：L1 冒烟 20 例 × 200 步、L2 收尾 200 例 × 2×10³ 步、L3 里程碑 2×10³ 例 × 10⁴ 步（跨例累计 2×10⁷ 步）+ RTL 腿 200 例 × 10³ 步。见 §6.2。
 6. **T1（是否先立「DII 等价接口 + 逐指令 trace 格式」infra 任务）**：**不立「DII 等价接口」**；trace 格式已存在（`idl/docs/trace-format.md`），缺的只是「producer 一致性自检」这一薄层，建议并进已有 producer 任务或单立 ≤2 h 的轻任务。理由见 §7.3。
 
@@ -38,10 +38,10 @@
 
 ### 2.3 合法性契约的机器结构（现场计数）
 
-- `contracts/opcodes.yaml`：**263** 条 operation（`^- id:` 计数；`scope`：`m1` 156 + `fp` 65 + `m9` 34 + `m8` 7 + `m3` 1）。格式分布：`orrr` 116 / `orri` 58 / `rrii` 25 / `rrri` 19 / `rrrr` 17 / `riii` 12 / `rwii` 8 / `ciii` 3 / `iiii` 2 / `crrr` 2 / `oiii` 1。
+- `sdd/data/opcodes.yaml`：**263** 条 operation（`^- id:` 计数；`scope`：`m1` 156 + `fp` 65 + `m9` 34 + `m8` 7 + `m3` 1）。格式分布：`orrr` 116 / `orri` 58 / `rrii` 25 / `rrri` 19 / `rrrr` 17 / `riii` 12 / `rwii` 8 / `ciii` 3 / `iiii` 2 / `crrr` 2 / `oiii` 1。
 - 每条带 `opc/mask/value` + `fields[]`（`name/bits/role/bank`）+ `legality[]`（表达式摘要）+ `rule_refs[]`（规则 id）+ `spec_cite` + `scope`。
 - **有 `rule_refs` 的 247 条；无引用的 16 条**（`st.b`、`set.w`、10 条 `br.*`、2 条 `jump`、2 条 `call`）——这些指令要么不写显式目的字段（`br`/`jump`/`call` 的 IP 写回不走 `dst_rb0`），要么无对齐/零号寄存器约束。
-- `contracts/legality_rules.yaml`：**18** 条规则（id/fault/kind/spec_cite/status/description）；其中 **14 条**被 `rule_refs` 引用，**4 条 0 引用**（`excp_ialign`/`excp_undi`/`excp_rasof`/`excp_rasuf`），由 `tools/spec/data/rule_ref_exemptions.yaml` 显式登记为「动态/兜底规则」。
+- `sdd/data/legality_rules.yaml`：**18** 条规则（id/fault/kind/spec_cite/status/description）；其中 **14 条**被 `rule_refs` 引用，**4 条 0 引用**（`excp_ialign`/`excp_undi`/`excp_rasof`/`excp_rasuf`），由 `sdd/tools/data/rule_ref_exemptions.yaml` 显式登记为「动态/兜底规则」。
 - `legality[]` 表达式共 **44** 种形态（最高频 `rdhb != rd0` 124 次、`rfhb != rf0` 38、`immu6 != 0` 30、`aligned(8)` 16、`immu6 == 1||2||4||8||16||32` 18……）。
 
 ### 2.4 结论：`legality[]` 文本**不能**用于机械派生规则，`rule_refs` 才是权威通道
@@ -70,7 +70,7 @@
 
 ### 2.7 机器几何（随机流的数据地址上界）
 
-`contracts/machine.yaml` 的 `tiny`：BootROM `0xFFFF_FFFF_0000`（8 KiB，复位 PC）、RAM `0xFFFF_FF00_0000`（256 KiB）、hmon SRAM `(3<<42)|0x3FF_0000_0000`（8 KiB）；`ptw/cache/llc` 全 false，`run_modes: [hypv]`。
+`sdd/data/machine.yaml` 的 `tiny`：BootROM `0xFFFF_FFFF_0000`（8 KiB，复位 PC）、RAM `0xFFFF_FF00_0000`（256 KiB）、hmon SRAM `(3<<42)|0x3FF_0000_0000`（8 KiB）；`ptw/cache/llc` 全 false，`run_modes: [hypv]`。
 
 ⇒ 随机流的**代码与数据都必须落在 RAM 窗口内**（可执行/可写），访问范围约束是「机器约束」而不是 legality 规则（§4.4）。
 
@@ -118,11 +118,11 @@
 3. **固定 64 KiB @ `0x80000000`**：Tiny 的几何是 BootROM `0xFFFF_FFFF_0000` + RAM `0xFFFF_FF00_0000` 256 KiB（§2.7）。
 4. **「报写意图」与「报值变化」的差别**：RVFI 报 `rd_addr/rd_wdata`（未用为 0）；本项目 trace 报**值变化集合**（同值不列）。随机差分对这一点敏感（§5.4 建议可选扩展）。
 
-## 4. 合法性约束清单（从 `contracts/` 派生，不照抄 RISC-V）
+## 4. 合法性约束清单（从 `sdd/data/` 派生，不照抄 RISC-V）
 
 ### 4.1 规则清单（机器可校验块 A）
 
-派生口径：`id/fault/kind` 取 `contracts/legality_rules.yaml`；`instrs` = `contracts/opcodes.yaml` 中 `rule_refs` 含该 id 的 operation 条数（现场统计，不写死）。`spec_cite` 与 `description` **不在此复制**（避免第二真源），以契约原文为准。
+派生口径：`id/fault/kind` 取 `sdd/data/legality_rules.yaml`；`instrs` = `sdd/data/opcodes.yaml` 中 `rule_refs` 含该 id 的 operation 条数（现场统计，不写死）。`spec_cite` 与 `description` **不在此复制**（避免第二真源），以契约原文为准。
 
 <!-- BEGIN LEGALITY-TABLE -->
 ```text
@@ -182,9 +182,9 @@ excp_rasuf | construct | runtime
 
 - `dst_rd0`（147）：单目的指令的目的字段（`rdha`/`rdhb`，视格式而定）取 `1..63`。三处例外必须按 `rule_refs` 分支处理：① `rrrr` 双目的 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so/clmul.o`（7 条，见 `dst_dual_same`）允许其中一个为 `rd0`（但不同时）；② `ret rd0` 允许但 `imms18` 必须为 0（`dst_rd0_nonzero`）；③ `st*`/`stm*` 的 `rdha` 是**源**，读 `rd0`=0 合法。`lr` 的 `rdhb` 不属本规则（SBZ，见 `encode_sbz`）。
 - `dst_rd0_nonzero`（1）：仅 `ret`；`rdha==rd0 ⇒ imms18==0`，否则任意 18 位有符号立即数。
-- `dst_dual_same`（7）：`rrrr` 双目的的 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so/clmul.o`（7 条，逐条见 `contracts/opcodes.yaml` 的 `rule_refs`；`clmul.o` 的 `legality` 与 `add.uo` 同形、同为 YAML anchor `&id001`）：不得同时 `rd0`，不得同为一个非 `rd0` 寄存器。
-  > 注：`contracts/legality_rules.yaml` 的 `dst_rd0` description 把该例外写成 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so`（六条），**漏列 `clmul.o_rrrr_rd`**（其 `legality` 与 `add.uo` 同形、`rule_refs` 同为 `dst_dual_same`）。这是**契约 description 自身的遗漏**，需另行登记 issue；本任务不改契约。
-- `dst_rb0`（11）：以 `rb0` 为**显式目的** ⇒ ILLI。`rb0` 作源合法（读出 = **本条指令地址**，`spec/SimRISC-00` 明确「IP = 当前指令地址、无 ±4 偏移」），随机流里 `rb0` 作源是**有用**的定向压力（地址相关行为）。
+- `dst_dual_same`（7）：`rrrr` 双目的的 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so/clmul.o`（7 条，逐条见 `sdd/data/opcodes.yaml` 的 `rule_refs`；`clmul.o` 的 `legality` 与 `add.uo` 同形、同为 YAML anchor `&id001`）：不得同时 `rd0`，不得同为一个非 `rd0` 寄存器。
+  > 注：`sdd/data/legality_rules.yaml` 的 `dst_rd0` description 把该例外写成 `add.uo/add.so/sub.uo/sub.so/mul.uo/mul.so`（六条），**漏列 `clmul.o_rrrr_rd`**（其 `legality` 与 `add.uo` 同形、`rule_refs` 同为 `dst_dual_same`）。这是**契约 description 自身的遗漏**，需另行登记 issue；本任务不改契约。
+- `dst_rb0`（11）：以 `rb0` 为**显式目的** ⇒ ILLI。`rb0` 作源合法（读出 = **本条指令地址**，`sdd/spec/SimRISC-00` 明确「IP = 当前指令地址、无 ±4 偏移」），随机流里 `rb0` 作源是**有用**的定向压力（地址相关行为）。
 - `dst_rf0`（40）：FP 指令的 rf **目的** `rf0`（FCSR）⇒ ILLI；`rf0` 作源合法。例外（`rf0` 作目的合法、且**不带**本引用）：`rd2rf`、`ld.t/ld.o/ldm.t/ldm.o`（按 FCSR 写掩码）、`set.w`。
 
 **多寄存器窗口族**
@@ -211,12 +211,12 @@ excp_rasuf | construct | runtime
 
 ### 4.4 机器几何约束（不属 legality 规则，但生成器必须满足）
 
-`contracts/machine.yaml` 的 `tiny`：代码/数据地址必须落在 RAM `0xFFFF_FF00_0000 + [0, 256 KiB)`；访问宽度与对齐同时满足「不越出窗口」（越界/未映射的语义不在 18 条规则内，随机流不应把它们混进主线）。数据区与结果缓冲需要预留（结果 dump 与退出块），生成器须在布局阶段静态算出「数据上界」，不允许运行期才发现踩界。
+`sdd/data/machine.yaml` 的 `tiny`：代码/数据地址必须落在 RAM `0xFFFF_FF00_0000 + [0, 256 KiB)`；访问宽度与对齐同时满足「不越出窗口」（越界/未映射的语义不在 18 条规则内，随机流不应把它们混进主线）。数据区与结果缓冲需要预留（结果 dump 与退出块），生成器须在布局阶段静态算出「数据上界」，不允许运行期才发现踩界。
 
 ### 4.5 DADAO 与 RISC-V 的结构性差异（「不照抄」的具体清单）
 
 - **四组 64 槽寄存器**（`rd`/`rb`/`rf`/`ra`），每组各有 0 号寄存器且语义不同：`rd0` 恒 0 写丢弃、`rb0` = **IP（当前指令地址）**、`rf0` = **FCSR**、`ra0` = RAS 状态（`RACNT`/`MRPTR`）。RISC-V 只有 `x0` 一个零寄存器 ⇒ 规则集形态完全不同。
-- **大端**（`spec/SimRISC-00`，`contract-isa.md §1.6`）：内存 dump 与立即数落槽都按大端，收缩/复现时字节序错误会被误判为 DUT 差异。
+- **大端**（`sdd/spec/SimRISC-00`，`contract-isa.md §1.6`）：内存 dump 与立即数落槽都按大端，收缩/复现时字节序错误会被误判为 DUT 差异。
 - **立即数按 6 位分片拼接**：`rrii` = `hc[5:0]`(高)+`hd[5:0]`(低) 共 12 位；`riii`/`oiii`/`ciii` = `hb`+`hc`+`hd` 共 18 位；`iiii` = 24 位；`rwii` 的 16 位立即数与 wyde-position（`wpN`）分开编码（`contract-isa.md §2.3`/`§2.4`）。契约把这些**压平成 `bits: '[17:0]'` 等连续位段**，生成器按 `fields[].bits` 直接落位即可（不要自己再分片）。
 - **16 位立即数操作按 bank 拆分**（`set.zw/set.ow/set.w`、`or.w/andn.w`）+ wyde-position 选择 16 位槽：RISC-V 无对应概念。
 - **rrrr 双目的**（`add/sub/mul` 的 `uo/so`）：一条指令写两组结果（含 128 位积的高/低半）⇒ 写回集合与「同值不列」判定比 RISC-V 复杂。
@@ -226,7 +226,7 @@ excp_rasuf | construct | runtime
 
 ### 4.6 待裁定（发现，不在本次发明规则）
 
-**`ra0` 是否允许作数据目的 —— 已裁定（用户 2026-12-11）：合法，不改 `spec/`**。`ld.o-ra`、`ldm.o-ra`、`rd2ra` 的 RA 目的可以是 `ra0`，按现契约「写 `ra0` 合法」执行；不立 `dst_ra0` 规则、不改规范正文。语义后果（覆盖 `RACNT`/`MRPTR`，`ADR-0012` D7）由随机流自行构造与观察，生成器**不再排除** `ra0` 作目的，覆盖报表里按普通目的统计；若后续发现「写 `ra0` 后 RAS 行为不可定义」，再单独立规则（届时要改 spec，另走裁定）。
+**`ra0` 是否允许作数据目的 —— 已裁定（用户 2026-12-11）：合法，不改 `sdd/spec/`**。`ld.o-ra`、`ldm.o-ra`、`rd2ra` 的 RA 目的可以是 `ra0`，按现契约「写 `ra0` 合法」执行；不立 `dst_ra0` 规则、不改规范正文。语义后果（覆盖 `RACNT`/`MRPTR`，`ADR-0012` D7）由随机流自行构造与观察，生成器**不再排除** `ra0` 作目的，覆盖报表里按普通目的统计；若后续发现「写 `ra0` 后 RAS 行为不可定义」，再单独立规则（届时要改 spec，另走裁定）。
 
 ## 5. 推荐方案的「载体与收缩」
 
@@ -243,7 +243,7 @@ excp_rasuf | construct | runtime
 
 ### 5.2 收缩 = 槽替换为 `swym 0`（不是删除）
 
-`spec/SimRISC-12 §2`：`swym 0` 除 IP 自增外**无任何架构副作用**，总时延 1 拍，且单条 32 位指令。⇒
+`sdd/spec/SimRISC-12 §2`：`swym 0` 除 IP 自增外**无任何架构副作用**，总时延 1 拍，且单条 32 位指令。⇒
 
 - 把第 *i* 条指令替换为 `swym 0`，**所有后续槽地址不变**、绝对数据地址不变、分支相对位移不变 ⇒ 无需重链接、无需重定位；
 - 收缩算法 = 标准 delta-debugging（按块、按单条，自后向前），判据 = 「两方 trace 仍发散」；
@@ -288,7 +288,7 @@ excp_rasuf | construct | runtime
 
 ### 6.3 语言：Python（附换 Rust 的判据）
 
-选 Python 的理由：生成器不是热循环（每例 10³–10⁴ 条，反编码是纯整数运算）；瓶颈在外部模型进程（RTL 2.4k cycles/s、gem5 1.5M inst/s）；`contracts/*.yaml` 解析、trace 读写/差分（`idl/tools/idl_trace_common.py`、`idl_check_trace.py`）、ELF 装载（`inst_sweep.assemble`）、批跑与 triage（`tools/testcases` 的既有驱动形态）全在 Python。
+选 Python 的理由：生成器不是热循环（每例 10³–10⁴ 条，反编码是纯整数运算）；瓶颈在外部模型进程（RTL 2.4k cycles/s、gem5 1.5M inst/s）；`sdd/data/*.yaml` 解析、trace 读写/差分（`idl/tools/idl_trace_common.py`、`idl_check_trace.py`）、ELF 装载（`inst_sweep.assemble`）、批跑与 triage（`tools/testcases` 的既有驱动形态）全在 Python。
 
 **换 Rust 的量化边界**（满足任一即重新评估，不满足不引入第二语言）：
 
@@ -349,15 +349,15 @@ excp_rasuf | construct | runtime
 7. RISCOF 文档（签名法 ACT 流程，1.23.4）：<https://riscof.readthedocs.io/en/latest/intro.html>
 8. `riscv-arch-test` 仓库（ACT 测试与工具链前置）：<https://github.com/riscv/riscv-arch-test>
 
-盘上真源（不复制、按需读取）：`contracts/opcodes.yaml`、`contracts/legality_rules.yaml`、`contracts/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、`idl/README.md`、`tools/spec/data/rule_ref_exemptions.yaml`、`tools/spec/check_rule_refs.py`、`hdl/tools/chipyard/inst_sweep.py`、`spec/SimRISC-12`（`swym`）、`spec/SimRISC-00`（`rb0`/格式）、`ADR-0004`（D5.3 SBZ）、`ADR-0012`（D7/D10）、`ADR-0015`（零号寄存器作源）。
+盘上真源（不复制、按需读取）：`sdd/data/opcodes.yaml`、`sdd/data/legality_rules.yaml`、`sdd/data/machine.yaml`、`idl/docs/trace-format.md`、`idl/docs/four-way.md`、`idl/README.md`、`sdd/tools/data/rule_ref_exemptions.yaml`、`sdd/tools/check_rule_refs.py`、`hdl/tools/chipyard/inst_sweep.py`、`sdd/spec/SimRISC-12`（`swym`）、`sdd/spec/SimRISC-00`（`rb0`/格式）、`ADR-0004`（D5.3 SBZ）、`ADR-0012`（D7/D10）、`ADR-0015`（零号寄存器作源）。
 
 ## 9. 本文件的机器校验与注入实验（证据脚本口径）
 
 运行期证据目录内的 `run.sh`（校验器 `check_doc_legality.py` 同目录）做三件事，且**任一失败即非零退出**：
 
-1. **逐条溯源**（A1a–A9）：解析 §4.1/§4.2 两个块的表格，与 `contracts/legality_rules.yaml` + `contracts/opcodes.yaml` **现场派生**的
+1. **逐条溯源**（A1a–A9）：解析 §4.1/§4.2 两个块的表格，与 `sdd/data/legality_rules.yaml` + `sdd/data/opcodes.yaml` **现场派生**的
    `id / fault / kind / instrs` 逐行比对；规则 id 集合双向相等（多/少都红）、表内无重复 id；`instrs == 0` 的集合与
-   `tools/spec/data/rule_ref_exemptions.yaml` 的豁免集**双向相等**（第二独立源，防「清单照着契约抄一半」）；
+   `sdd/tools/data/rule_ref_exemptions.yaml` 的豁免集**双向相等**（第二独立源，防「清单照着契约抄一半」）；
    策略块 id 集合与规则集合双向相等、token ∈ 词表、`kind=static 且 instrs>0` 的策略不得为 `runtime`。
 2. **注入 → FAIL**（8 处文档注入 + 1 处契约注入，各自独立 phase 目录）：删一行 / 改 `fault` / 改 `kind` / 改 `instrs` /
    删策略行 / 策略改 `runtime` / 词表外 token / 复制一行；契约侧注入在**独立最小树**里加一条「0 引用且未登记豁免」的规则。

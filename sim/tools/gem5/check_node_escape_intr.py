@@ -2,7 +2,7 @@
 """`sim/tools/gem5/check_node_escape_intr.py` — `nodeEscape` 不得改写异步来源掩码
 （ISS-472）。
 
-判据（Independent oracle，来自 `spec/DADAO-12 (三)/` 的 0.8.0-rc
+判据（Independent oracle，来自 `sdd/spec/DADAO-12 (三)/` 的 0.8.0-rc
 口径与 `contract-see `）：
 
   * 同步异常的进入**不保存任何来源掩码**（第 4 步）；

@@ -3,9 +3,9 @@
 out-of-range access/fetch fault semantics (CFXMEM vs the test-machine unmapped
 convention).
 
-Spec sources (expectations derived by hand from spec/ + ADRs, never from the
+Spec sources (expectations derived by hand from sdd/spec/ + ADRs, never from the
 QEMU implementation):
-  - spec/Kaiwu-测试机运行环境.md (internal-address-space split:
+  - sdd/spec/Kaiwu-测试机运行环境.md (internal-address-space split:
     RAM RAM_BASE 16 MiB as the single RAM segment / boot ROM; C1
     step2 removed the legacy 0xffff_0000_0000 RAM and the exit-port device)
     and (out-of-range access AND fetch both fault; CFXMEM (monitor) vs
@@ -13,9 +13,9 @@ QEMU implementation):
   - .tao/adr/adr-0020-see-semihosting.md D15 and adr-0004-test-machine.md
     R3 (rev. 2026-10-11: RAM base -> RAM_BASE) + D5.8 (frozen
     fault-code table: CFXMEM monitor index 1; unmapped => CFXMEM).
-  - spec/DADAO-12-SEE-主管系统运行环境.md (cfxha = addr[47:42]; illegal
+  - sdd/spec/DADAO-12-SEE-主管系统运行环境.md (cfxha = addr[47:42]; illegal
     internal-address-space access => CFXMEM).
-  - contracts/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w encodings).
+  - sdd/data/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w encodings).
 
 Routing implemented (ADR-0020 D15):
   * address inside the umon segment (cfxha 0) but outside RAM => CFXMEM (monitor)
@@ -47,7 +47,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -108,7 +108,7 @@ CFX63_OOB = 0xFFC0_0000_0000           # cfxha 63 (power): outside RAM/ROM => CF
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):

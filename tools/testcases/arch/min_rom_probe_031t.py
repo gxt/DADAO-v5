@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(_REPO_ROOT, 'tools', 'infra'))
 import paths as _paths
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -47,7 +47,7 @@ def _probe_artifact_dir():
     os.makedirs(d, exist_ok=True)
     return d
 
-# ── Instruction encoders (from contracts/opcodes.yaml) ────────────────────
+# ── Instruction encoders (from sdd/data/opcodes.yaml) ────────────────────
 
 def encode_set_zw_rb(rbha, wpN, immu16):
     """set.zw rb, wpN, imm16 (rwii, op=0x4E)"""

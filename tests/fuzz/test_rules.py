@@ -351,7 +351,7 @@ class FuzzRulesTest(unittest.TestCase):
     def test_51_cfx_machine_subset(self):
         import yaml
         raw = yaml.safe_load(
-            (rules.ROOT / "contracts" / "machine.yaml").read_text(encoding="utf-8"))
+            (rules.ROOT / "sdd" / "data" / "machine.yaml").read_text(encoding="utf-8"))
         seen = 0
         for profile in raw["profiles"].values():
             blocks = (profile.get("cfx_sram") or {}).get("blocks") or {}

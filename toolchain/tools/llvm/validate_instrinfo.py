@@ -2,8 +2,8 @@
 """Validate the committed DADAO LLVM instruction defs against opcodes.yaml.
 
 真源（sources of truth，二者均为真源，脚本只做交叉校验）:
-  - contracts/opcodes.yaml
-      —— 编码真源（由 tools/spec/generate_opcodes.py 从 spec/ 生成）。
+  - sdd/data/opcodes.yaml
+      —— 编码真源（由 sdd/tools/generate_opcodes.py 从 sdd/spec/ 生成）。
   - toolchain/llvm-project/patches/llvm/lib/Target/DADAO/DADAOInstrInfo*.td.patch
       —— 实际被 LLVM 编译的指令定义真源：`DADAOInstrInfo.td`（M1/M3/M8/M9 与
          MC-only excluded）**与 `DADAOInstrInfoFP.td`（scope: fp，ISS-320）**。
@@ -56,7 +56,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[3]
-OPCODES_DEFAULT = REPO / "contracts" / "opcodes.yaml"
+OPCODES_DEFAULT = REPO / "sdd" / "data" / "opcodes.yaml"
 TD_PATCH_DIR = (
     REPO / "toolchain" / "llvm-project" / "patches" / "llvm" / "lib"
     / "Target" / "DADAO"
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--opcodes", default=str(OPCODES_DEFAULT),
-                    help="path to opcodes.yaml (default: contracts/opcodes.yaml)")
+                    help="path to opcodes.yaml (default: sdd/data/opcodes.yaml)")
     ap.add_argument("--td", default=None,
                     help="path to a plain .td file (default: reconstruct from the "
                          "committed DADAOInstrInfo.td.patch)")
@@ -272,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     m8 = [r for r in records if r.get("scope") == "m8"]
     m9 = [r for r in records if r.get("scope") == "m9"]
 
-    print("=== Validation: DADAOInstrInfo.td vs contracts/opcodes.yaml ===")
+    print("=== Validation: DADAOInstrInfo.td vs sdd/data/opcodes.yaml ===")
     print(f"opcodes.yaml     : {args.opcodes}")
     print("instruction defs :")
     for text, label in td_sources:

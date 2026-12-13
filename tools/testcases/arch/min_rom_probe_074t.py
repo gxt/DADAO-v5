@@ -5,10 +5,10 @@ Spec sources (expectations derived from these, never from QEMU):
   - .tao/adr/adr-0037-cmp-u-result-64bit.md D1:
         -1 = 0xFFFF_FFFF_FFFF_FFFF, 0 = 0, +1 = 1 ; sources still truncated to
         the width (32/16/8).
-  - .tao/contracts/contract-isa.md (高位规则, −1 = 全 1)
-  - spec/SimRISC-06: br.n = branch when rdHA is negative (bit 63), target
-        `rb0 + (imms18 << 2)`;  spec/SimRISC-08/09/10: cmp.{ut,uw,ub}
-  - contracts/opcodes.yaml: encoding base words (cmp.ut 0x41A80000, cmp.uw
+  - sdd/contracts/contract-isa.md (高位规则, −1 = 全 1)
+  - sdd/spec/SimRISC-06: br.n = branch when rdHA is negative (bit 63), target
+        `rb0 + (imms18 << 2)`;  sdd/spec/SimRISC-08/09/10: cmp.{ut,uw,ub}
+  - sdd/data/opcodes.yaml: encoding base words (cmp.ut 0x41A80000, cmp.uw
         0x42A80000, cmp.ub 0x43A80000, cmp.st/sw/sb/uo for the "unchanged"
         guards, br.n 0x68000000).
 
@@ -46,7 +46,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -89,7 +89,7 @@ PASS_EXIT = 0x00
 
 # ── Instruction encoding ───────────────────────────────────────────────
 
-# base words straight from contracts/opcodes.yaml (`value:` of each entry);
+# base words straight from sdd/data/opcodes.yaml (`value:` of each entry);
 # hb = bits[17:12], hc = bits[11:6], hd = bits[5:0].
 CMP_UT = 0x41A80000   # cmp.ut rdhb, rdhc, rdhd
 CMP_UW = 0x42A80000   # cmp.uw

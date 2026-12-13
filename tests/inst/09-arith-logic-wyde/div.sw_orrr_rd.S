@@ -51,7 +51,7 @@
 	.dd.t32	0x42E7F042
 	__CHECK_RD   7, rd63, 0xFFFFFFFFFFFFFFF2
 
-	@@ [8] −100 ÷ 7 = −14（向零截断，`spec/SimRISC-09`）
+	@@ [8] −100 ÷ 7 = −14（向零截断，`sdd/spec/SimRISC-09`）
 	TEST_AR_ORRR     8, div.sw, rd5, 0x0000000000000000, rd6, 0x000000000000FF9C, rd7, 0x0000000000000007, 0xFFFFFFFFFFFFFFF2
 
 	@@ [9] 100 ÷ −7 = −14

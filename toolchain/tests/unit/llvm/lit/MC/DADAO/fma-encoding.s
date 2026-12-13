@@ -1,13 +1,13 @@
 @@ Fused multiply-add MC layer (contract-fp.md §fma = SimRISC-07)
 @@
-@@ Encoding source of truth: contracts/opcodes.yaml
+@@ Encoding source of truth: sdd/data/opcodes.yaml
 @@   ftfma_rrrr_rf  op 0x5E  mask 0xFF000000  (rrrr, 1 dst + 3 src)
 @@   fofma_rrrr_rf  op 0x5F  mask 0xFF000000
 @@ With rf8/rf9/rf10/rf11 in the four 6-bit fields:
 @@   value | 8<<18 | 9<<12 | 10<<6 | 11 = 0x5E20928B / 0x5F20928B
 @@ (same operand-assignment rule as the generated gen-rrrr.s vectors).
 @@
-@@ `dst_rf0` (contracts/opcodes.yaml legality: rfha != rf0): rf0 is the FCSR and
+@@ `dst_rf0` (sdd/data/opcodes.yaml legality: rfha != rf0): rf0 is the FCSR and
 @@ cannot be an FP destination.  The `.td` destination class is GPRF_NoRF0, so the
 @@ MC assembler refuses it and the disassembler renders such a word as unknown
 @@ (the runtime form is ILLI).  rf0 as a *source* stays legal.

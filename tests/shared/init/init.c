@@ -3,7 +3,7 @@
  *
  * Purpose: the first user program the K1 kernel must be able to run from the
  * built-in initramfs.  It exercises exactly the four syscalls the K0 MVP is
- * scoped to (`.tao/contracts/contract-syscall.md`//; syscall numbers
+ * scoped to (`sdd/contracts/contract-syscall.md`//; syscall numbers
  * come from the locked kernel `scripts/syscall.tbl`, never from a literal
  * here — the C code uses the musl headers' `SYS_*` macros):
  *

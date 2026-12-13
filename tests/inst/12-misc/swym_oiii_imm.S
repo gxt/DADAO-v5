@@ -108,7 +108,7 @@
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
-	@@ 合法性 `encode_sbz`（`spec/SimRISC-12` / `contracts/opcodes.yaml`）：
+	@@ 合法性 `encode_sbz`（`sdd/spec/SimRISC-12` / `sdd/data/opcodes.yaml`）：
 	@@   `immu18[17:12] != 0` ⇒ ILLI。汇编器对高位非零的助记符可能放行，故一律用原始编码字；
 	@@   四个高位段 H = 0x1 / 0x20 / 0x3F / 0x20（最后一条低 12 位合法 ⇒ 高位优先判 ILLI）。
 

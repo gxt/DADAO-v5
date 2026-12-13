@@ -1,5 +1,5 @@
 @@ id：rem.sb_orrr_rd.S — rem.sb orrr
-@@ 语义：rdHB ← sign_extend8(s8(rdHC[7:0]) − s8(rdHD[7:0]) × trunc(...))，**余数符号 = 被除数符号**； **除零与 INT8_MIN ÷ −1 走定值表**（不触发异常，`spec/SimRISC-04`）： 除零 ⇒ 被除数（符号扩展写满 64 位）；−128 % −1 ⇒ 0
+@@ 语义：rdHB ← sign_extend8(s8(rdHC[7:0]) − s8(rdHD[7:0]) × trunc(...))，**余数符号 = 被除数符号**； **除零与 INT8_MIN ÷ −1 走定值表**（不触发异常，`sdd/spec/SimRISC-04`）： 除零 ⇒ 被除数（符号扩展写满 64 位）；−128 % −1 ⇒ 0
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

@@ -25,7 +25,7 @@ What each case proves, and where its expectation comes from:
   U5  the cg5 frame fields (§8): `excp_cause_id = CFXTRAP`,
       `excp_prev_run_mode = user`, `excp_cause_ip` at the trap instruction and
       `immu18 = excp_cause_info & 0x3FFFF`; the two SBI functions of
-      spec/DADAO-22 §2 answer as documented.  **The trap list this gate checks
+      sdd/spec/DADAO-22 §2 answer as documented.  **The trap list this gate checks
       against is derived from the built vmlinux's disassembly** of
       `dadao_k5_user_stub` (offset + immediate of every `trap`), not from the
       kernel's own table, so a wrong parse or a moved instruction shows up.
@@ -65,8 +65,8 @@ SCRATCH = (Path(os.environ.get("K5_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k5-syscall-probe") / "check-linux-k5")
 SOURCE = linux_paths.linux_source_dir()
-CONTRACT_SYSCALL = _REPO / ".tao" / "contracts" / "contract-syscall.md"
-CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
+CONTRACT_SYSCALL = _REPO / "sdd" / "contracts" / "contract-syscall.md"
+CONTRACT_ABI = _REPO / "sdd" / "contracts" / "contract-abi.md"
 
 #: Every milestone boundary pinned off, and only this probe compiled in
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"

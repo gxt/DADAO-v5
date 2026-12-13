@@ -8,7 +8,7 @@ the dynamic code `0x20`), writes a 64-bit `rf` preset before an ft result so the
 the result (or class bits) and `rf0[4:0]`.
 
 Expected values are **not** in this file: `check_fpcvt.py` uses the independent
-model (`idl/tools/idl_fp.py`, derived from spec/SimRISC-07) and the pinned
+model (`idl/tools/idl_fp.py`, derived from sdd/spec/SimRISC-07) and the pinned
 pre-change-RTL oracle.
 
 Usage: gen_fpcvt_probe.py --out DIR [--part CLASS]...

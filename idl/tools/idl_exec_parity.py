@@ -15,7 +15,7 @@
      `rd8`；QEMU 用 `0xdeadbeef` 占位（`semihosting/arm-compat-semi.c` 的
      `common_semi_dead_cb`，是实现约定不是架构语义）。执行器把这种情形标记为
      `rd8_defined=false`，比对时两侧都跳过 `rd8`。
-  2. `spec/SimRISC-00 §2.4`：「有效区之外的 `ra_i` 内容未定义」；`ra1..ra63` 只比
+  2. `sdd/spec/SimRISC-00 §2.4`：「有效区之外的 `ra_i` 内容未定义」；`ra1..ra63` 只比
      `RACNT` 有效区（`64−RACNT .. 63`），`ra0`（RACNT + MRPTR）全比。
 
 用法：
@@ -121,7 +121,7 @@ def run_case(case, images, bootrom, qemu, tmp, python):
     if state["cfx"] != last["cfx"]:
         diffs.append("cfx %r != QEMU %r" % (state["cfx"], last["cfx"]))
     for bank in BANKS:
-        # spec/SimRISC-00 §2.4：「有效区之外的 ra_i 内容未定义」⇒ 只比有效区
+        # sdd/spec/SimRISC-00 §2.4：「有效区之外的 ra_i 内容未定义」⇒ 只比有效区
         # （ra0 全比；ra1..63 的有效区 = 64−RACNT .. 63）。
         racnt = 0
         if bank == "ra":

@@ -1,6 +1,6 @@
 @@ app.S RTL case: cfx register groups + the five synchronous
-@@ fault classes entering the cfx_hmon vector (spec/Kaiwu,
-@@ spec/DADAO-13, spec/DADAO-12).
+@@ fault classes entering the cfx_hmon vector (sdd/spec/Kaiwu,
+@@ sdd/spec/DADAO-13, sdd/spec/DADAO-12).
 @@
 @@ Runs on the chipyard WumingTinyConfig harness: the fixed 64 KiB BootROM
 @@ firmware (power stub + dispatching hmon handler) hands over to this ELF at the

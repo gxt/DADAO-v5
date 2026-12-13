@@ -2,10 +2,10 @@
 """Min ROM probe for ftfma/fofma (fused multiply-add).
 
 Spec sources (expectations derived from these, never from QEMU):
-  - spec/SimRISC-07 融合乘加（fusedMultiplyAdd）
-  - .tao/contracts/contract-fp.md `fma`
-  - spec/SimRISC-00 §浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
-  - contracts/opcodes.yaml (encoding: op 0x5E / 0x5F, rrrr = ha/hb/hc/hd)
+  - sdd/spec/SimRISC-07 融合乘加（fusedMultiplyAdd）
+  - sdd/contracts/contract-fp.md `fma`
+  - sdd/spec/SimRISC-00 §浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
+  - sdd/data/opcodes.yaml (encoding: op 0x5E / 0x5F, rrrr = ha/hb/hc/hd)
 
 Independent oracle: every expected value is computed here with exact rational
 arithmetic (`fractions.Fraction`) that models fusedMultiplyAdd(a,b,c) as
@@ -42,7 +42,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -94,7 +94,7 @@ FLAG_OF = 0x04
 FLAG_UF = 0x08
 FLAG_NX = 0x10
 
-# ── Instruction encoding (op / ha from contracts/opcodes.yaml) ─────────
+# ── Instruction encoding (op / ha from sdd/data/opcodes.yaml) ─────────
 
 ILLI = 0x79001000                 # fence hb=1 -> ILLI
 SWYM = 0x47880000                 # swym (padding)
@@ -578,7 +578,7 @@ def check_samples():
 
 
 def spec_anchors():
-    """Literal spec/contract expectations, independent of the oracle code."""
+    """Literal sdd/spec/contract expectations, independent of the oracle code."""
     anchors = []
     # spec discriminator: exact product then one rounding = -2^-46
     ft_fused = fma_bits(0x3F800001, 0x3F7FFFFE, 0xBF800000, FT, "RNE")

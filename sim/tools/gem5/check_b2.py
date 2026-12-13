@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B2 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
+`sdd/data/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 B2_ID = re.compile(r"^\[PASS\] b2-id (\S+)$", re.MULTILINE)
 
-# contracts/opcodes.yaml rule_refs for the 8 B2 rows: dst_rd0 (4), dst_rb0 (3),
+# sdd/data/opcodes.yaml rule_refs for the 8 B2 rows: dst_rd0 (4), dst_rb0 (3),
 # set.w has none (contract-fp: rf0 is a legal destination).
 EXPECTED_RULES = {
     "or.w_rwii_rd": "dst_rd0",

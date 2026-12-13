@@ -9,7 +9,7 @@ destination).  Each vector writes the architectural result slots:
   mul.{u,s}{w,t,b}  the sign- or zero-extended low-`width` product
 
 The expectations are computed in `check_mul.py` from plain integer arithmetic
-(`spec/SimRISC-04 ` width/sign rules) and compared against the pinned
+(`sdd/spec/SimRISC-04 ` width/sign rules) and compared against the pinned
 pre-change-RTL oracle; nothing is taken from the RTL.
 
 Usage: gen_mul_probe.py --out DIR [--class mul.uo]...
@@ -66,7 +66,7 @@ def vectors(klass):
 
 
 def expected(klass, a, b):
-    """Architectural result slots from integer arithmetic (spec/SimRISC-04)."""
+    """Architectural result slots from integer arithmetic (sdd/spec/SimRISC-04)."""
     width = WIDTHS[klass.split(".")[1][1]]
     signed = klass.split(".")[1][0] == "s"
     mask = (1 << width) - 1

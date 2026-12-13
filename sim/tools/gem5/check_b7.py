@@ -9,7 +9,7 @@ What this gate verifies:
 
 1. the harness self assertions (one [PASS]/[FAIL] per check) all pass;
 2. the B7 id set printed by the harness (an explicit list, one id per line) is
-   *equal* to the live `batch_of()` set derived from contracts/opcodes.yaml +
+   *equal* to the live `batch_of()` set derived from sdd/data/opcodes.yaml +
    the semantic matrix (two-way difference, never a one-way subset);
 3. per id: contract_ref, spec_cite, format, rule_refs and legality strings
    against a built-in expectation table (53 rows -- no weak assertions);

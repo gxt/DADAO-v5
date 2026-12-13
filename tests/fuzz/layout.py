@@ -13,7 +13,7 @@
 
 派生口径（单一真源，本文件不抄常量）：
 
-* 机器几何（RAM base/size）← ``contracts/machine.yaml`` 的 ``tiny`` profile；
+* 机器几何（RAM base/size）← ``sdd/data/machine.yaml`` 的 ``tiny`` profile；
 * 运行期布局（entry / image_window / sp / stack_size / guard_size /
   exit_block / dump_base / dump_size / signature_base）←
   ``tests/ee-tiny/runtime.yaml``。
@@ -51,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rules  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-MACHINE_PATH = ROOT / "contracts" / "machine.yaml"
+MACHINE_PATH = ROOT / "sdd" / "data" / "machine.yaml"
 RUNTIME_PATH = ROOT / "tests" / "ee-tiny" / "runtime.yaml"
 
 PROFILE = "tiny"
@@ -70,7 +70,7 @@ RESULT_REGS = (1, 2, 5)
 # 数据区预填的两个 8 B 模式（prologue 写入，主体/数据消费者可读）。
 DATA_PATTERN = (0x0123_4567_89AB_CDEF, 0xFEDC_BA98_7654_3210)
 
-# SYS_EXIT 参数块第一字（`contract-semihosting` / `spec/Kaiwu`）。
+# SYS_EXIT 参数块第一字（`contract-semihosting` / `sdd/spec/Kaiwu`）。
 ADP_STOPPED_APP_EXIT = 0x20026
 SYS_WRITE = 0x05
 SYS_EXIT = 0x18
@@ -267,7 +267,7 @@ def load(profile: str = PROFILE,
 # 指令字构造（一律经 `rules.Catalog.encode`，不另建编码表）
 # ---------------------------------------------------------------------------
 def nop_word(catalog: rules.Catalog) -> int:
-    """`swym 0`：除 IP 自增外无架构副作用（`spec/SimRISC-12 §2`）。"""
+    """`swym 0`：除 IP 自增外无架构副作用（`sdd/spec/SimRISC-12 §2`）。"""
     return catalog.encode("swym_oiii_imm", {"immu18": 0})
 
 

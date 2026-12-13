@@ -3,7 +3,7 @@
 把 `tests/data/cfx/cfx-register-matrix.tsv`（753 行 /
 每个非 reserved cfx 的 64×64 格）变成**同一份**探针，在 QEMU system、gem5 FS
 （经 `tools/testcases/parity/qemu_gem5_shim.py`）与 chipyard Verilator RTL 上
-逐行实测 Kaiwu-Vast 与 Kaiwu-Tiny。期望值只来自矩阵与 `.tao/contracts/`，
+逐行实测 Kaiwu-Vast 与 Kaiwu-Tiny。期望值只来自矩阵与 `sdd/contracts/`，
 不改三方引擎源码。
 
 主要逻辑（用户 2026-12-01 裁定，`ISS-m20-052`）：
@@ -42,12 +42,12 @@
   移交集的寄存器断言；`gen_probe.HANDOFF_ROWS` 只列 BootROM 移交前写过的
   寄存器（不改期望，只标记“复位不可观测”）。
 - 签名槽：`0` = 成功，否则为 `CFXREG`/`CFXPERM`/`ILLI` cause 编码（从
-  `.tao/contracts/contract-see.md ` 现场解析）。签名流按 semihosting
+  `sdd/contracts/contract-see.md ` 现场解析）。签名流按 semihosting
   `SYS_WRITE` 整段输出，句柄不可用时逐字节回退。
 
 ## 签名落点（三腿统一）
 
-按 `spec/Kaiwu`：`SIGNATURE` = SRAM 基址 `+0x1000`、2 KiB。
+按 `sdd/spec/Kaiwu`：`SIGNATURE` = SRAM 基址 `+0x1000`、2 KiB。
 
 - `vast-qemu`（QEMU/gem5 的 Vast）与 `vast-rtl`（chipyard Vast）：hmon SRAM
   `0x0FFF_0000_0000 + 0x1000`；
@@ -83,5 +83,5 @@ python3 tools/testcases/integ/cfx3/run_probe.py --work-dir <运行期证据目�
 
 ## 路径
 
-按 `docs/Process-09` 迁到 `tools/testcases/integ/cfx3/`
+按 `sdd/process/Process-09` 迁到 `tools/testcases/integ/cfx3/`
 （`tools/integ/` 已删除）；旧的 `--groups g0…g7` 合并组名仍作别名接受。

@@ -1,5 +1,5 @@
 @@ id：pseudo_set.rf_reg.S — 伪指令 `set.rf rfHA, rs`（寄存器源 ⇒ `rd2rf`/`rf2rf`；无 opcode 身份）
-@@ 语义：`spec/Toolchain-01` +（`set.rf rf, rs` → `rd2rf`/`rf2rf`； **rf 源为整 64 位复制**）+ `spec/SimRISC-02`（`rf2rf` 按 **整 64 位逐位复制**、源读 64 位/目的写 64 位）+ `spec/SimRISC-00`「例外」段 （`rf2rf` 不是 ft 结果写入 ⇒ **不做窄写、不保留目的高半**）。
+@@ 语义：`sdd/spec/Toolchain-01` +（`set.rf rf, rs` → `rd2rf`/`rf2rf`； **rf 源为整 64 位复制**）+ `sdd/spec/SimRISC-02`（`rf2rf` 按 **整 64 位逐位复制**、源读 64 位/目的写 64 位）+ `sdd/spec/SimRISC-00`「例外」段 （`rf2rf` 不是 ft 结果写入 ⇒ **不做窄写、不保留目的高半**）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（`rf2rd` 不是被测伪指令）； 源/目的初值经 `set.rd` + `rd2rf` 装配（**不用** `set.rf`/`set.ft`/`set.fo` 造 rf 初值， 否则「整 64 位 vs 窄写」的对照会自证）。
 

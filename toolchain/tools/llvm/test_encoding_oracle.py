@@ -125,7 +125,7 @@ TESTS = [
     # orrr format: add.st rd8, rd0, rd0 (op=0x41, ha=0x21)
     ("add.st rd8, rd0, rd0", encode_orrr(0x41, 0x21, 8, 0, 0)),
     
-    # orri format: ext.uo rd8, rd0, 1 (op=0x40, ha=0x28; contracts/opcodes.yaml
+    # orri format: ext.uo rd8, rd0, 1 (op=0x40, ha=0x28; sdd/data/opcodes.yaml
     # id ext.uo_orri_rd, value 0x40A00000)
     ("ext.uo rd8, rd0, 1", encode_orri(0x40, 0x28, 8, 0, 1)),
     # orri format: rd2rd {rd8}, {rd0} (op=0x40, ha=0x2C)
@@ -227,7 +227,7 @@ TESTS = [
     ("ra2rd {rd0:rd62}, {ra1:ra63}", encode_orri(0x40, 0x2E, 0, 1, 63)),
 
     # === FP instructions (scope: fp; 60 unique cases) ===
-    # Expected words are derived from contracts/opcodes.yaml op/ha/field
+    # Expected words are derived from sdd/data/opcodes.yaml op/ha/field
     # layout -- not read back from llvm-mc (docs/fp-oracle-design.md).
     ("ld.t rf4, [rb2, 16]", encode_rrii(0x16, 4, 2, 16)),
     ("st.t rf6, [rb3, 24]", encode_rrii(0x17, 6, 3, 24)),
@@ -240,7 +240,7 @@ TESTS = [
     ("set.w rf4, wp0, 0x1234", encode_rwii(0x4F, 4, 0, 0x1234)),
     # cs.eq/cs.ne lost their `_rrrr_rf` forms (contract-isa.md note: the two
     # records were deleted); the RD forms are op 0x66/0x67
-    # (contracts/opcodes.yaml id cs.eq_rrrr_rd / cs.ne_rrrr_rd).
+    # (sdd/data/opcodes.yaml id cs.eq_rrrr_rd / cs.ne_rrrr_rd).
     ("cs.eq {rd8, rd9}?, rd10, rd11", encode_rrrr(0x66, 8, 9, 10, 11)),
     ("cs.ne {rd10, rd11}?, rd12, rd13", encode_rrrr(0x67, 10, 11, 12, 13)),
     ("cs.n {rd12}?, rf4, rf6, rf8", encode_rrrr(0x61, 12, 4, 6, 8)),
@@ -251,7 +251,7 @@ TESTS = [
     ("ftmul rf4, rf6, rf8", encode_orrr(0x44, 0x12, 4, 6, 8)),
     ("ftdiv rf4, rf6, rf8", encode_orrr(0x44, 0x13, 4, 6, 8)),
     ("ftrem rf4, rf6, rf8", encode_orrr(0x44, 0x14, 4, 6, 8)),
-    # ftsclb's third operand is rdhd (RD bank; contracts/opcodes.yaml id
+    # ftsclb's third operand is rdhd (RD bank; sdd/data/opcodes.yaml id
     # ftsclb_orrr_rf), not rfhd -- unlike the plain ft* forms above.
     ("ftsclb rf4, rf6, rd8", encode_orrr(0x44, 0x15, 4, 6, 8)),
     ("ftsgnn rf4, rf6, rf8", encode_orrr(0x44, 0x16, 4, 6, 8)),
@@ -261,7 +261,7 @@ TESTS = [
     ("fomul rf4, rf6, rf8", encode_orrr(0x44, 0x1A, 4, 6, 8)),
     ("fodiv rf4, rf6, rf8", encode_orrr(0x44, 0x1B, 4, 6, 8)),
     ("forem rf4, rf6, rf8", encode_orrr(0x44, 0x1C, 4, 6, 8)),
-    # fosclb's third operand is rdhd (RD bank; contracts/opcodes.yaml id
+    # fosclb's third operand is rdhd (RD bank; sdd/data/opcodes.yaml id
     # fosclb_orrr_rf), not rfhd -- unlike the plain fo* forms above.
     ("fosclb rf4, rf6, rd8", encode_orrr(0x44, 0x1D, 4, 6, 8)),
     ("fosgnn rf4, rf6, rf8", encode_orrr(0x44, 0x1E, 4, 6, 8)),

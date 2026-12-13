@@ -102,7 +102,7 @@ __r4_land:
 	ra2rd	{rd25}, {ra0}
 	__CHECK_RD 19, rd25, (MEMRAS + 0x80)
 
-	@@ ---- ra0 写：`[63:54]` 的 SBZ 10 位写无效（`spec/SimRISC-00`）----
+	@@ ---- ra0 写：`[63:54]` 的 SBZ 10 位写无效（`sdd/spec/SimRISC-00`）----
 	@@ 源值用 `st.o`（rd 银行）就地预置到 TEST_DATA 的空闲 8 字节数据单元，被测指令 = `ld.o ra0`；
 	@@ 读回用 `ra2rd`（全 64 位块赋值，含 RA 高 16 位）；期望 = 源值的低 54 位。
 	@@ **三平台分歧点**：chipyard 写入丢弃 `[63:54]`（读回 0）；QEMU/gem5 全 64 位可写
@@ -136,7 +136,7 @@ __r4_land:
 	TEST_LD_RA  24, ld.o,    ra5,   rb6,   TEST_DATA,          0x020,    0x8000000000000000
 	TEST_LD_RA  25, ld.o,    ra5,   rb6,   TEST_DATA,          0x088,    0xFFFFFFFFFFFFFFFF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n]

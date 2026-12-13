@@ -1,7 +1,7 @@
 # ISA↔后端覆盖矩阵（生成式，两层分列）
 
 > **生成器**：`toolchain/tools/llvm/gen_isa_coverage.py`（生成物，勿手工编辑；改生成器或真源后重跑）
-> **真源**：`contracts/opcodes.yaml`（**263** 条 = `m1` 156 + `fp` 65 + `excluded` 0 + `m3` 1 + `m8` 7 + `m9` 34；计数由脚本现场统计，不写死）
+> **真源**：`sdd/data/opcodes.yaml`（**263** 条 = `m1` 156 + `fp` 65 + `excluded` 0 + `m3` 1 + `m8` 7 + `m9` 34；计数由脚本现场统计，不写死）
 > **重跑**：`python3 toolchain/tools/llvm/gen_isa_coverage.py`　**门控（反例可失败）**：`python3 toolchain/tools/llvm/gen_isa_coverage.py --check`
 > **机器可读**：`toolchain/tools/llvm/llvm-isa-backend-matrix.tsv`（同源同批生成）
 

@@ -3,7 +3,7 @@
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12 (cfx_pmem 64 KiB SRAM at internal offset 0x3ff_0000_0000; reserved
+  - sdd/spec/DADAO-12 (cfx_pmem 64 KiB SRAM at internal offset 0x3ff_0000_0000; reserved
     cfx 6-14/16-31/35-61 => CFXMEM), (cg15 DMA registers dma_src/dma_dst/
     dma_size/dma_ctrl/dma_status, direction, 42/56-bit masking, 30-bit size
     1..2^29, START self-clear, BUSY/DONE(W1C)/ERROR(W1C)/ERR_CODE one-hot,
@@ -12,9 +12,9 @@ QEMU implementation:
     its cg15 capture buffer; the source identity is the source cfxha 32 and the
     source mask is the running mode monitor's cg15 rc3).
   - .tao/adr/adr-0042-cfx-internal-dma.md D3/D4/D6/D7.1-D7.4.
-  - spec/Kaiwu-测试机运行环境.md (SRAM window 0x83ff_0000_0000)
+  - sdd/spec/Kaiwu-测试机运行环境.md (SRAM window 0x83ff_0000_0000)
     and (DMA may read RAM/boot ROM, may write RAM only).
-  - contracts/cfx-aliases.txt (cfx_pmem = cfx32, cfx_cache = cfx5).
+  - sdd/data/cfx-aliases.txt (cfx_pmem = cfx32, cfx_cache = cfx5).
 
 Out of scope (documented as deferred): multi-hart PMEM_DMA receiver rules,
 device-local DMA, cfx access permissions (Step 6), fence.vma/fence.i.
@@ -46,7 +46,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -167,7 +167,7 @@ MAGIC3 = 0x0F1E_2D3C_4B5A_6978
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):
@@ -1035,7 +1035,7 @@ LEGAL_PHASE_FAIL_HANDLER = exit_seq(0x19)
 @case("cfx5_cache_noop",
       "cfx5 off: exist reads 0; legal cache_ctrl no-op; illegal encoding => CFXREG")
 def _cfx5_cache_noop():
-    # User ruling 2026-11-22, now spec/DADAO-12 + the cache
+    # User ruling 2026-11-22, now sdd/spec/DADAO-12 + the cache
     # *model* decides whether cfx5 has effects, never whether it exists -- a
     # Linux kernel runs its cache maintenance unconditionally.  With the
     # default machine (cache-model=off) three things must hold:

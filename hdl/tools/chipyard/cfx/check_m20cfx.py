@@ -7,9 +7,9 @@
   1. 用仓库安装根的 `llvm-mc`/`ld.lld` 汇编+链接探针；
   2. 用给定 Verilator 仿真器运行（`+loadmem` + `+semiout`）；
   3. 逐槽比对期望；期望值**现场从仓库可跟踪文件派生**：
-       * cfxha 编号 ← `contracts/cfx-aliases.txt` 的 `scalar cfx_*` 行；
-       * `cfx_time_freq` = 1 GHz ← `.tao/contracts/contract-see.md`；
-       * scratch 数 N = 2 ← `.tao/contracts/contract-see.md` / `DADAO-12 `
+       * cfxha 编号 ← `sdd/data/cfx-aliases.txt` 的 `scalar cfx_*` 行；
+       * `cfx_time_freq` = 1 GHz ← `sdd/contracts/contract-see.md`；
+       * scratch 数 N = 2 ← `sdd/contracts/contract-see.md` / `DADAO-12 `
          （regex 取 `scratch_regs_num` 行的复位值）；
        * `excp_cause_id` 位号 ← contract-see 表（`CFXREG`/`ILLI`/`PTWFAULT`）；
        * `cfx_ptw cg8 rc4` 细节位号 ← contract-see 表（`MISSDGP`）；
@@ -108,7 +108,7 @@ def parse_scratch_n(path: Path) -> int:
 
 
 def parse_vast_sram_spaces(path: Path) -> set[str]:
-    """`spec/Kaiwu`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
+    """`sdd/spec/Kaiwu`「Kaiwu-Vast」表的 SRAM 行：cfx 名集合。
 
     行形如 `| **time SRAM** | `0xfbff_...` | 8 KiB | 62 / `time` | 同上 |`；
     每行**就是**该 cfx `cg6` 的一个空间块（本表每行必须与 cg6 某块一致），
@@ -141,16 +141,16 @@ def parse_uart_events(path: Path) -> int:
 
 
 def expected(repo: Path) -> list[int]:
-    have = repo / ".tao" / "contracts" / "contract-see.md"
-    ids = parse_scalars(repo / "contracts" / "cfx-aliases.txt")
+    have = repo / "sdd" / "contracts" / "contract-see.md"
+    ids = parse_scalars(repo / "sdd" / "data" / "cfx-aliases.txt")
     causes = parse_causes(have)
     details = parse_details(have)
     freq = parse_time_freq(have)
-    scratch_n = parse_scratch_n(repo / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
-    uart_mask = parse_uart_events(repo / "contracts" / "cfx-aliases.txt")
+    scratch_n = parse_scratch_n(repo / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
+    uart_mask = parse_uart_events(repo / "sdd" / "data" / "cfx-aliases.txt")
     # `cfx_time` 在 Kaiwu-Vast 有 8 KiB SRAM⇒ `cg6` 空间块 0 =
     # `exists|SRAM`；块 1 未实现 = 0。按 spec 派生，不按 RTL 实测抄（ISS-m20-056）。
-    sram = parse_vast_sram_spaces(repo / "spec" / "Kaiwu-测试机运行环境.md")
+    sram = parse_vast_sram_spaces(repo / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     time_space0 = 0x3 if "time" in sram else 0
     return [
         freq,                       # 0

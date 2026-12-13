@@ -6,7 +6,7 @@
 | --- | --- |
 | `cfx5_regs.S` | `WumingVastConfig` 上的 cfx5 寄存器面探针：读 `cache_exist`/`cache_enable`，写读 `cache_enable`/`cache_addr_start`/`cache_addr_size`，`cache_ctrl` 的 no-op / 合法 / 非法编码，以及读 WO、写 RO、保留 rc 的 `CFXREG` |
 | `cfx5_regs.lds` | 固定 `ENTRY` 布局 + 四个故障例的「回落点 = aip + 16」链接器回读断言 |
-| `check_cfx5_regs.py` | 独立判据：期望值现场取自 `.tao/contracts/contract-cache.md` / `contract-see.md` / `contracts/opcodes.yaml`；`--self-test` 对每条记录做可达 FAIL 证明 |
+| `check_cfx5_regs.py` | 独立判据：期望值现场取自 `sdd/contracts/contract-cache.md` / `contract-see.md` / `sdd/data/opcodes.yaml`；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `cfx5_maint.S` | 维护命令探针：I 侧（clean no-op / invalidate 单行与区间 / flush）、D 侧（invalidate 丢弃脏行 / clean 写回 / flush 写回+删除；PA 单行、PA 区间、all）、`cache_enable=0` 不维护、无行/不可缓存 PA 无效果、非法编码 ⇒ `CFXREG`；D 侧真值以**取指端口**独立观测 |
 | `cfx5_maint.lds` | 探针自己的链接布局：核内 SRAM 的 `.text`/`.faultpad`/`.testdata` + PA RAM 的页表/数据行/代码行；三个故障例的回落点 ASSERT |
 | `gen_cfx5_maint_tables.py` | 几何/页表/控制字/magic/期望值单一真源（控制字三维字段与 CFXREG 位号现场取自合约）；`--check-geometry` 自检行分组与区间不跨页 |
@@ -42,7 +42,7 @@ python3 tests/arch/cache/check_cfx5_maint.py \
 
 寄存器面/维护命令通过 `run_arch.py --cfx 5` 在 QEMU / gem5 / RTL 上跑**同一组
 case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache` /
-`contract-see` / `contracts/opcodes.yaml` 派生，登记在 `expected.yaml`。
+`contract-see` / `sdd/data/opcodes.yaml` 派生，登记在 `expected.yaml`。
 
 | case | 内容 | 模式 | 槽 | 来源条款 |
 | --- | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 
 - 003 槽 0 = `cache_exist` 读回（CACHE-03/27）；槽 1/2 = 读 WO `cache_ctrl`
   的 `CFXREG` cause_id/`cause_info`（CACHE-03/14 + `contract-see`：
-  `cause_info` = 该指令 32 位编码，由 `contracts/opcodes.yaml` 的 `cfx2rd`
+  `cause_info` = 该指令 32 位编码，由 `sdd/data/opcodes.yaml` 的 `cfx2rd`
   位域拼出）；槽 3/4 = 写 RO `cache_exist`（`cfx2rc`）；槽 5/6 = 保留 rc
   （CACHE-04）；槽 7/8 = `[3:2]=11` 保留范围（CACHE-14，`cfx2rc` 编码）；
   槽 9/10 = `PA 区间` 且 `size=0`（CACHE-14）；槽 11/12 = `enable=0` 不抑制

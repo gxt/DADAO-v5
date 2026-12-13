@@ -1,7 +1,7 @@
 @@ pmem_dma.S — `cfx_pmem`（cfxha 32）DMA 完成中断 + 同界多源
 @@
 @@ 目的：在 **Kaiwu-Vast** 的三承载（QEMU / gem5 / chipyard `WumingVastConfig`）上
-@@ 验证 `spec/DADAO-12`（DMA 与 D-cache 的一致性 = 软件负责）与
+@@ 验证 `sdd/spec/DADAO-12`（DMA 与 D-cache 的一致性 = 软件负责）与
 @@ /（`cfx_hart cg15` 是进入瞬间的捕获缓冲 / `cg5 rc0–rc3` 出口意图）的 **PMEM_DMA** 面：
 @@
 @@   * `cg15` DMA：配置/搬运/完成状态；8 B 往返与 3 B 部分拍（邻居字节保留）；
@@ -30,9 +30,9 @@
 @@ 但另由 RTL 探针 `pmem.S` 逐槽覆盖；本文件只碰
 @@ cg15 + `cfx_hart cg15` + monitor 掩码 + `cfx_cache cg8`，故可逐槽比较。
 @@
-@@ 期望值见 `pmem_oracle.py`（现场从 `spec/DADAO-12`、
-@@ `spec/Kaiwu`、`.tao/adr/adr-0061-*.md`、`contract-see` 与
-@@ `contracts/opcodes.yaml` 派生；`cause_ip` 用 ELF 符号精确断言）。
+@@ 期望值见 `pmem_oracle.py`（现场从 `sdd/spec/DADAO-12`、
+@@ `sdd/spec/Kaiwu`、`.tao/adr/adr-0061-*.md`、`contract-see` 与
+@@ `sdd/data/opcodes.yaml` 派生；`cause_ip` 用 ELF 符号精确断言）。
 @@
 @@ 寄存器约定：探针体用 rd5–rd9、rb1–rb3、rb5；handler 用 rd5/rd21–rd23、
 @@ rb3/rb4；rb30 = 签名写指针（任何处理器都不得写）；rd16/rb16 = semihosting。
@@ -63,7 +63,7 @@
 	.equ	SIG_SLOTS, 10
 	.endif
 
-	@@ cfx_pmem SRAM（`spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
+	@@ cfx_pmem SRAM（`sdd/spec/Kaiwu`：(cfxha 32 << 42) | 0x3ff_0000_0000）
 	.equ	PMEM_SRAM, 0x83ff00000000
 	@@ PA 测试窗（PTW 首张页表的 PTE0 覆盖 PA [0, 512 MiB)，VA = PA）
 	.equ	PA_T,     0x200000
@@ -239,7 +239,7 @@ __spin_\@:
 .endm
 
 @@ ---------------------------------------------------------------------------
-@@ 入口：cfx_power + hypv（`spec/Kaiwu` 固定 BootROM 移交）
+@@ 入口：cfx_power + hypv（`sdd/spec/Kaiwu` 固定 BootROM 移交）
 @@ ---------------------------------------------------------------------------
 	.text
 	.globl	_start

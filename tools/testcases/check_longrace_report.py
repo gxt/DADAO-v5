@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_longrace_report.py -- 回归运行报告**存在性 + 结构**门控（P6）。
 
-判据（`docs/Process-09 ` 的回归运行观测口径：只消费报告，**不内联跑长套件**；按需诊断，不阻断收口）
+判据（`sdd/process/Process-09 ` 的回归运行观测口径：只消费报告，**不内联跑长套件**；按需诊断，不阻断收口）
 -------------------------------------------------------------------------------
 报告根：``<test-artifacts>/longrace/<YYYY-MM-DD>/``
 
@@ -475,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check-longrace-report: FAIL — {err}")
         print("check-longrace-report: FAIL")
         return 1
-    print("check-longrace-report: PASS (see docs/Process-09 §8)")
+    print("check-longrace-report: PASS (see sdd/process/Process-09 §8)")
     return 0
 
 

@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B5 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
+`sdd/data/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The per-id rule_refs and the contract-wide rule counts
 (dst_rd0 9, dst_rf0 1, dst_rb0 2, dst_rd0_nonzero 1, mreg_zero 9,
 mreg_range_overflow 9, mreg_range_overlap 3) are validated against the
@@ -33,7 +33,7 @@ _MZ_OVL = ("dst_rd0", "mreg_zero", "mreg_range_overflow",
 _RB_Z_OVL = ("dst_rb0", "mreg_zero", "mreg_range_overflow",
              "mreg_range_overlap")
 
-# contracts/opcodes.yaml rule_refs for the 28 B5 rows, by id.  Written out one
+# sdd/data/opcodes.yaml rule_refs for the 28 B5 rows, by id.  Written out one
 # id at a time: batch membership is never guessed from a mnemonic, and br.z/
 # br.nz, jump/call each have two format-specific rows.
 EXPECTED_RULES = {

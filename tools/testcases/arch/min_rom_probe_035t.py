@@ -2,14 +2,14 @@
 """Min ROM probe for FP bit-level semantics (sign/classify/compare).
 
 Spec sources (expectations are derived from these, never from QEMU):
-  - spec/SimRISC-07: 浮点符号位操作指令 / 浮点比较指令 / 浮点分类指令
-  - spec/SimRISC-00: 浮点寄存器
-  - .tao/contracts/contract-fp.md / /
+  - sdd/spec/SimRISC-07: 浮点符号位操作指令 / 浮点比较指令 / 浮点分类指令
+  - sdd/spec/SimRISC-00: 浮点寄存器
+  - sdd/contracts/contract-fp.md / /
 The classify category bits are NOT hand-copied: they are parsed at import time
-from the table of spec/SimRISC-07 (`load_class_bits_from_spec`); a missing
+from the table of sdd/spec/SimRISC-07 (`load_class_bits_from_spec`); a missing
 or malformed table is an explicit non-zero FAIL.  `--oracle` prints the parsed
 category↔bit mapping and cross-checks it against all 20 sample values.
-Encodings: contracts/opcodes.yaml.
+Encodings: sdd/data/opcodes.yaml.
 Exit codes: ADR-0004 D5.8 (PASS=0x00, ILLI=0xF8).
 
 Instructions under test (10):
@@ -24,7 +24,7 @@ Agreed per-format conventions (spec open points, see task):
     fall out with no special case.
   * classify uses the low 32 bits (ft) / all 64 bits (fo) and clears [63:10].
   * compare writes a full 64-bit rd integer; unordered returns the canonical
-    quiet NaN for all four compares (spec/SimRISC-07): 0x7FC00000 (ft) /
+    quiet NaN for all four compares (sdd/spec/SimRISC-07): 0x7FC00000 (ft) /
     0x7FF8000000000000 (fo), sign bit 0, payload zero (no payload propagation).
     quiet vs signaling compare differs only in NV: signaling raises NV on any
     unordered, quiet only when an operand is a signaling NaN.
@@ -46,7 +46,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -94,7 +94,7 @@ RESET0 = 0x7FF800007FC00000
 PASS_EXIT = 0x00
 ILLI_EXIT = 0xF8
 
-# ── Instruction encoding (op / ha values from contracts/opcodes.yaml) ──
+# ── Instruction encoding (op / ha values from sdd/data/opcodes.yaml) ──
 
 # ROM terminator: a deterministic ILLI word.  A plain `fence` is legal, but
 # `fence` with hb (= immu18[17:12]) != 0 violates `encode_sbz` -> ILLI, which
@@ -163,7 +163,7 @@ def rf2rd(rdhb, rfhc, hd):
     return encode_orri(0x40, 0x3E, rdhb, rfhc, hd)
 
 
-# ── Instructions under test (ha from contracts/opcodes.yaml) ──
+# ── Instructions under test (ha from sdd/data/opcodes.yaml) ──
 
 def ftsgnn(hb, hc, hd):
     return encode_orri(0x44, 0x16, hb, hc, hd)
@@ -393,11 +393,11 @@ FO_QNAN = 0x7FF8000000000000
 FO_SNAN = 0x7FF0000000000001
 
 # 10 classification category bits.  **Independent oracle**: parsed from
-# `spec/SimRISC-07: 浮点分类指令` at import time, never hand-copied here.  A missing /
+# `sdd/spec/SimRISC-07: 浮点分类指令` at import time, never hand-copied here.  A missing /
 # renamed section or a malformed table is a hard FAIL (explicit non-zero exit),
 # never a silent fallback.
 SPEC_FP = (os.environ.get('DADAO_FP_SPEC')
-           or os.path.join(_REPO_ROOT, 'spec', 'SimRISC-07-浮点运算.md'))
+           or os.path.join(_REPO_ROOT, "sdd", "spec", 'SimRISC-07-浮点运算.md'))
 
 # probe category alias -> spec table name (aliases only; **no bit numbers**)
 SPEC_CLASS_NAME = {

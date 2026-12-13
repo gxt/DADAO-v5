@@ -73,7 +73,7 @@ import writer_guard  # noqa: E402
 
 FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
               "MALIGN": 0xFC, "IALIGN": 0xFD,
-              # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`spec/Kaiwu`）
+              # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`sdd/spec/Kaiwu`）
               "UNDI": 0xF9, "RASOF": 0xFA, "RASUF": 0xFB}
 # ⚠ 故障例链式合并进同一镜像，本文件**不再**按它判退出码
 # （失败 = 点号，见 `__EXIT \pt`）。保留为**monitor 段编码表**：三方差分工具

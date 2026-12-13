@@ -3,7 +3,7 @@
 
 运行：``python3 tests/fuzz/test_trap.py -v``
 
-期望值**独立派生**自 `spec/`/`contracts/`（不是从生成器结果反推）：
+期望值**独立派生**自 `sdd/spec/`/`sdd/data/`（不是从生成器结果反推）：
 ILLI 的 SBZ 位段、IALIGN 的 `pc+2`、RASOF 的 `RACNT=63/MRPTR=0`、RASUF 的
 `RACNT=0/MRPTR=0`、UNDI 的全零保留字、MALIGN 的 8 B 对齐要求。
 """
@@ -38,7 +38,7 @@ class TrapGenTest(unittest.TestCase):
             manifest.machine_profile.HMON_FRAME["RETURN"])
 
     def test_01_cause_bits_from_spec(self):
-        # spec/DADAO-12 §3.6：cfx0–cfx3 的同步 cause one-hot。
+        # sdd/spec/DADAO-12 §3.6：cfx0–cfx3 的同步 cause one-hot。
         self.assertEqual(gen.TRAP_CAUSE, {
             "ILLI": 1 << 8, "UNDI": 1 << 9, "RASOF": 1 << 10,
             "RASUF": 1 << 11, "MALIGN": 1 << 12, "IALIGN": 1 << 13})

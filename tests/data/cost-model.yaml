@@ -7,7 +7,7 @@
 #
 # `per_case_s` keys: <corpus>.<engine>.<variant>.  `null` means the
 # combination is structurally inapplicable (see `applicability` for the
-# reason and the spec/driver evidence).  Time is wall seconds per case on the
+# reason and the sdd/spec/driver evidence).  Time is wall seconds per case on the
 # main machine; L3 scales by the weighted-LPT host weight.
 schema: cost-model/1
 provenance:

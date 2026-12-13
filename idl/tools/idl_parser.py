@@ -92,7 +92,7 @@ IDL_REL = "idl"
 LIB_REL = "idl/lib"
 FIXTURE_REL = "idl/data/idl_parse_fixture.json"
 CASES_REL = "idl/data/idl_parse_cases.toml"
-OPCODES_REL = "contracts/opcodes.yaml"
+OPCODES_REL = "sdd/data/opcodes.yaml"
 
 ID_LINE_RE = re.compile(r"^#\s*id:\s*(\S+)\s*$")
 VERSION_LINE_RE = re.compile(r"^%version:\s*(\S+)\s*$")
@@ -888,7 +888,7 @@ def load_units(root: Path) -> list[SourceUnit]:
 
 
 def opcode_ids(root: Path) -> list[str]:
-    """`contracts/opcodes.yaml` 的 `- id:` 清单（独立对账，不从 IDL 自证）。"""
+    """`sdd/data/opcodes.yaml` 的 `- id:` 清单（独立对账，不从 IDL 自证）。"""
     text = (root / OPCODES_REL).read_text(encoding="utf-8")
     ids = re.findall(r"^-\s+id:\s*(\S+)\s*$", text, re.M)
     if not ids:
@@ -1271,7 +1271,7 @@ def self_test() -> int:
 
     def copy_tree(dst: Path) -> None:
         shutil.copytree(REPO / IDL_REL, dst / IDL_REL)
-        (dst / "contracts").mkdir()
+        (dst / "sdd" / "data").mkdir(parents=True)
         shutil.copy2(REPO / OPCODES_REL, dst / OPCODES_REL)
 
     def first_book(root: Path) -> Path:

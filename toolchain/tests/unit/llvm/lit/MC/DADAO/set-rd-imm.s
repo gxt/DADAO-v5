@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=NOPSEUDO
 
-@@ `set.rd rd, imm64` constant expansion (spec/SimRISC-03
+@@ `set.rd rd, imm64` constant expansion (sdd/spec/SimRISC-03
 @@ §set.rd).  A constant is materialized with the minimal number of
 @@ set.zw/set.ow + or.w/andn.w instructions; only the real hardware
 @@ instructions are emitted (never `set.rd` text).

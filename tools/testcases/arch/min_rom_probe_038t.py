@@ -2,12 +2,12 @@
 """Min ROM probe for FP runtime `dst_rd0` ILLI (15 rd-destination insns).
 
 Spec sources (expectations derived by hand from these, never from QEMU/LLVM):
-  - spec/SimRISC-00: 数据寄存器 / 浮点寄存器
-  - spec/SimRISC-07: 格式转换指令 / 浮点比较指令 / 浮点分类指令
-  - .tao/contracts/contract-fp.md / / / /
-  - contracts/legality_rules.yaml `dst_rd0` (active)
-  - contracts/fp_semantics.yaml (legality_refs include dst_rd0 for these 15)
-Encodings: contracts/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00, ILLI=0xF8).
+  - sdd/spec/SimRISC-00: 数据寄存器 / 浮点寄存器
+  - sdd/spec/SimRISC-07: 格式转换指令 / 浮点比较指令 / 浮点分类指令
+  - sdd/contracts/contract-fp.md / / / /
+  - sdd/data/legality_rules.yaml `dst_rd0` (active)
+  - sdd/data/fp_semantics.yaml (legality_refs include dst_rd0 for these 15)
+Encodings: sdd/data/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00, ILLI=0xF8).
 
 Instructions under test (15 rd-destination forms, all destination field = a->hb):
   convert_f2i (8): ft2it ft2io ft2ut ft2uo fo2it fo2io fo2ut fo2uo   (orri)
@@ -40,7 +40,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -97,7 +97,7 @@ F2 = 0x40000000
 F3 = 0x40400000
 RF_SCRATCH = 0x1122334455667788
 
-# ── Instruction encoding (op / ha from contracts/opcodes.yaml) ────────────
+# ── Instruction encoding (op / ha from sdd/data/opcodes.yaml) ────────────
 
 
 def encode_rwii(op, ha, wpN, immu16):
@@ -164,7 +164,7 @@ def rf2rd(rdhb, rfhc, hd):
     return encode_orri(0x40, 0x3E, rdhb, rfhc, hd)
 
 
-# ── Instructions under test (ha from contracts/opcodes.yaml) ──────────────
+# ── Instructions under test (ha from sdd/data/opcodes.yaml) ──────────────
 # convert_f2i: orri, op 0x44, hb = rd dest start, hc = rf source start, hd = count
 
 def ft2it(hb, hc, hd):

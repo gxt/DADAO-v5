@@ -1,5 +1,5 @@
 @@ id：jump_rrii_rb.S — jump rrii
-@@ 语义：无条件跳转；目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；rbHA **仅读**（不修改） 特例（`spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是**相对**跳转 立即数在汇编层按**字节**书写（`imms14`），编码层 `imms12 = 字节 >> 2`
+@@ 语义：无条件跳转；目标 = rbHA + rdHB + (SX(imms12) << 2)（64 位计算，结果写回 rb0， 取低 48 位为下一条地址）；rbHA **仅读**（不修改） 特例（`sdd/spec/SimRISC-06`）：ha = rb0 时 `rdHB + (imms12 << 2)` 仍是**相对**跳转 立即数在汇编层按**字节**书写（`imms14`），编码层 `imms12 = 字节 >> 2`
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 跳转**距离与落点地址**用 `.org` 钉住的槽位 + `__LAND_IP`（`aip.si` 取 IP）核， 期望写 `ENTRY + <字面偏移>`（llvm-mc 只折装绝对常量，标签差不进立即数）
 

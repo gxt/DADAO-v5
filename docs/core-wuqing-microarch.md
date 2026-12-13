@@ -1,10 +1,10 @@
 # wuqing 核微架构规格（顺序五级流水线，参考 Rocket）
 
 > **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：流水级划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、50/100 MHz 频率预算。
-> **真源关系**：指令**语义**以 `spec/SimRISC-0x` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 为准；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数。
+> **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 为准；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数。
 > **状态**：**规格稿（M21）**。wuqing 尚无 RTL（`core-implementation-tiers.md §2`）；本册的 RTL 参数名是**待实现的 `dadao-wuqing` generator 参数名**，不是既有代码。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；首期只面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）。
-> **门控**：§7 的同源表由 `run.sh`（运行期证据目录内）对照 `contracts/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、`.tao/adr/adr-0069-*.md` 与 `sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch` 现场校核；§3 的差异清单逐条校核语义来源文件存在性。
+> **门控**：§7 的同源表由 `run.sh`（运行期证据目录内）对照 `sdd/data/wuming-cycles.yaml`、`docs/core-wuming-cycle-model.md`、`.tao/adr/adr-0069-*.md` 与 `sim/gem5/patches/src/arch/dadao/DadaoCPU.py.patch` 现场校核；§3 的差异清单逐条校核语义来源文件存在性。
 
 ## 1. 总览
 
@@ -43,7 +43,7 @@
 | `sramLatency` | 4 | SRAM 往返拍数（同源 S8） |
 | `xbarLatency` | 4 | 互连三档延迟（同源 S9） |
 | `wbqDepth` | 4 | 写回队列深度；`sbEntries = wbqDepth` |
-| `rasDepth` | 63 | RegRAS 槽数（`ra1`–`ra63`，`spec/SimRISC-00 §2.4`） |
+| `rasDepth` | 63 | RegRAS 槽数（`ra1`–`ra63`，`sdd/spec/SimRISC-00 §2.4`） |
 | `mulLatency` / `divLatency` | 9 / 67 | 64 位整数乘 / 除（同源 S13/S14） |
 | `fpDivLatency` | (32, 61) | ft / fo 除法与开方（同源 S15） |
 | `fmaLatency` | 13 | FP FMA（同源 S16） |
@@ -53,15 +53,15 @@
 
 ## 2. 逐级划分
 
-命名约定：`f1_ip`/`f2_inst` 等为**级间寄存器**；`id2ex_*`/`ex2mem_*`/`mem2wb_*` 为级间总线；`ip` 为架构指令指针（= `rb0` 的读出内容，`spec/SimRISC-00 §2.2`）。
+命名约定：`f1_ip`/`f2_inst` 等为**级间寄存器**；`id2ex_*`/`ex2mem_*`/`mem2wb_*` 为级间总线；`ip` 为架构指令指针（= `rb0` 的读出内容，`sdd/spec/SimRISC-00 §2.2`）。
 
 ### 2.1 F1（fetch1，PC 生成与取指请求）
 
 - **职责**：持有 `ip`，每拍向 SRAM 主存发 1 个 `beatBytes` 的取指请求，填 `fetchBeats` 深的取指缓冲。
 - **入口寄存器**：`ip`（来自 WB 提交或 EX 重定向）、`f1_valid`。
 - **出口寄存器**：`f1_ip`（64 位）、取指 FIFO 写指针。
-- **控制信号**：`f1_req{addr[47:0], len=8}`、`f1_stall`（缓冲满）、`flush_all`（重定向：清 FIFO）、`f1_exc`（总线错 / `ip[1:0] ≠ 0` ⇒ IALIGN，`spec/SimRISC-00 §3`）。
-- **DADAO 要点**：地址只发 `ip[47:0]`（`ADR-0012` D8.7）；顺序推进 = `ip + 4`（指令恒 32 位，`spec/SimRISC-00 §3`），**无 ±4 流水偏置**。
+- **控制信号**：`f1_req{addr[47:0], len=8}`、`f1_stall`（缓冲满）、`flush_all`（重定向：清 FIFO）、`f1_exc`（总线错 / `ip[1:0] ≠ 0` ⇒ IALIGN，`sdd/spec/SimRISC-00 §3`）。
+- **DADAO 要点**：地址只发 `ip[47:0]`（`ADR-0012` D8.7）；顺序推进 = `ip + 4`（指令恒 32 位，`sdd/spec/SimRISC-00 §3`），**无 ±4 流水偏置**。
 
 ### 2.2 F2（fetch2，指令字提取与大端重排）
 
@@ -69,7 +69,7 @@
 - **入口寄存器**：取指 FIFO 队头（`fq_head_data`、`fq_head_ip`）。
 - **出口寄存器**：`f2_inst`（32 位）、`f2_ip`、`f2_valid`、`f2_exc`。
 - **控制信号**：`f2_stall`（FIFO 空）、`flush_all`。
-- **DADAO 要点**：指令字**大端**存储——`bits[31:24]` 在**最低**地址（`spec/SimRISC-00 §3`）⇒ 重排为 `{b0,b1,b2,b3}`；初版**不做**分支预测（`bpEnable=false`），F2 无预测器查询与 `predict` 端口。
+- **DADAO 要点**：指令字**大端**存储——`bits[31:24]` 在**最低**地址（`sdd/spec/SimRISC-00 §3`）⇒ 重排为 `{b0,b1,b2,b3}`；初版**不做**分支预测（`bpEnable=false`），F2 无预测器查询与 `predict` 端口。
 
 ### 2.3 IBuf（指令缓冲）
 
@@ -82,9 +82,9 @@
 ### 2.4 ID（译码 + 操作数读 + 冒险检查）
 
 - **职责**：
-  1. **译码**：`opc`（8 位）+ 可能的 `opx`（`ha`）→ 控制包 `ctrl`：ALU 操作码、位宽、符号性、条件码（8 种，`spec/SimRISC-00 §3.2`）、目的组与目的数、写使能、访存尺寸、是否控制转移、cfx 类别。
+  1. **译码**：`opc`（8 位）+ 可能的 `opx`（`ha`）→ 控制包 `ctrl`：ALU 操作码、位宽、符号性、条件码（8 种，`sdd/spec/SimRISC-00 §3.2`）、目的组与目的数、写使能、访存尺寸、是否控制转移、cfx 类别。
   2. **立即数拼装**：6 位分片重组 + 左移 2（`SimRISC-00 §3.1`、`SimRISC-06`）——`imms12`=`hc‖hd`、`imms18/immu18`=`hb‖hc‖hd`、`imms24`=`ha‖hb‖hc‖hd`、`immu6`=`hd`、`immu16`=`hb[3:0]‖hc‖hd`（`rwii` 的 4+6+6 分片）。
-  3. **寄存器读**：四组各按端口预算（`rd`/`rb`/`rf` 2 读、`ra` 1 读）；`rd0` 读 0、`rb0` 读 **`id_ip`**（不是现场 `ip`）、`rf0` 读 FCSR（`spec/SimRISC-00 §2.3.1`）、`ra0` 读出合成值（`RACNT‖MRPTR`，`spec/SimRISC-00 §2.4`）。
+  3. **寄存器读**：四组各按端口预算（`rd`/`rb`/`rf` 2 读、`ra` 1 读）；`rd0` 读 0、`rb0` 读 **`id_ip`**（不是现场 `ip`）、`rf0` 读 FCSR（`sdd/spec/SimRISC-00 §2.3.1`）、`ra0` 读出合成值（`RACNT‖MRPTR`，`sdd/spec/SimRISC-00 §2.4`）。
   4. **冒险**：查 `sb_busy[grp][idx]`（scoreboard）；命中且不可前推 ⇒ `id_stall`；WB 写口与 ID 读口同拍 ⇒ 走 **写回前推**（§5.1）。
   5. **ILLI 合法性**：`WuqingLaw.ill(ctrl, imm, fpInfo)` 一次算完全部 `dst_rd0`/`dst_rb0`/`dst_rf0`、块范围/重叠、移位/`rev`/`fence`/`swym`/cfx 保留/`escape`/块复制/FP 形式项——只吃控制包、FP 形式译码与立即数（寄存器**索引**，不吃操作数）⇒ 随 `id2ex` 寄存为 `law_ill`。
 - **入口寄存器**：`ib_head_*`。
@@ -97,20 +97,20 @@
 - **职责**：
   1. **整数运算**：64 位加/减（`bbd`/`dbb`/`rrrr` 双结果）、逻辑、比较、移位/轮转/位操作、扩展。
   2. **地址生成**：`rb[47:0] + imms12`（访存基址取低 48 位，`ADR-0012` D8.7）。
-  3. **控制转移目标**：`ip + (imms18<<2)`（`iiii`/`riii`）、`rbHA + rdHB + (imms12<<2)`（`rrii`），结果**整 64 位写 `rb0`**、取 `rb0[47:0]` 作下一条地址（`spec/SimRISC-06`、`ADR-0012` D8.3）。
-  4. **条件判定**：8 种条件按数据值判（无标志寄存器，`spec/SimRISC-00 §3.2`）。
-  5. **RAS 压/弹判定**：`call`/`ret` 的 C1–C3b / D1–D4b（`spec/SimRISC-00 §2.4.1–2.4.2`），判定通过后才允许写；`MRPTR≠0` 的 MemRAS 条目读取走 MEM。
+  3. **控制转移目标**：`ip + (imms18<<2)`（`iiii`/`riii`）、`rbHA + rdHB + (imms12<<2)`（`rrii`），结果**整 64 位写 `rb0`**、取 `rb0[47:0]` 作下一条地址（`sdd/spec/SimRISC-06`、`ADR-0012` D8.3）。
+  4. **条件判定**：8 种条件按数据值判（无标志寄存器，`sdd/spec/SimRISC-00 §3.2`）。
+  5. **RAS 压/弹判定**：`call`/`ret` 的 C1–C3b / D1–D4b（`sdd/spec/SimRISC-00 §2.4.1–2.4.2`），判定通过后才允许写；`MRPTR≠0` 的 MemRAS 条目读取走 MEM。
   6. **发射到多周期单元**：`mul`/`div`/`fp`/`fpSlow`（§5.3）；`cs.*`（3 个 rd 源）与 FMA（3 个 rf 源）超 2R 预算 ⇒ 第三源在 ID 第二拍读（§5.1）。
   7. **例外**：ILLI 已在 ID 判定（`in.lawIll`）；EX 只做 **MALIGN**（唯一需要操作数地址的例外检查）与优先级 mux（`UNDI > ILLI > RASOF/RASUF > MALIGN > CFXREG/CFXPERM`）；FP 形式译码同样随 `id2ex.fpInfo` 传入。
 - **入口寄存器**：`id2ex_*`（含 `law_ill`、`fp_info`）。
 - **出口寄存器** `ex2mem_*`：`ip`、`res`、`dst[]`、`dst_grp`、`wb_cnt`、`mem_req{en,we,size,addr[47:0],st_data}`、`exc`、`cfx_cmd`、`ras_op`。
 - **控制信号**：`ex_stall`（FU busy / `rrii` 的 `rbHA` 读口冲突）、`flush_all`、`redirect{npc, flush}`（`ADR-0053` D4：wuqing 自持 PC/flush）。
-- **DADAO 要点**：源头读值必须已在 ID 捕获（`spec/SimRISC-04`「硬件先读全部源操作数再写结果」）——`rrrr` 双目的与源同寄存器时行为确定。
+- **DADAO 要点**：源头读值必须已在 ID 捕获（`sdd/spec/SimRISC-04`「硬件先读全部源操作数再写结果」）——`rrrr` 双目的与源同寄存器时行为确定。
 
 ### 2.6 MEM（访存与帧写）
 
 - **职责**：
-  1. **单次访存**：`ld.*`/`st.*` 各宽度一次 SRAM 往返（`sramLatency=4`）；按**大端**做字节车道选择与拼接；非对齐 ⇒ MALIGN（各册对齐要求见 `spec/SimRISC-01`）。
+  1. **单次访存**：`ld.*`/`st.*` 各宽度一次 SRAM 往返（`sramLatency=4`）；按**大端**做字节车道选择与拼接；非对齐 ⇒ MALIGN（各册对齐要求见 `sdd/spec/SimRISC-01`）。
   2. **多元素**：`ldm`/`stm` 按 `element_ptr`/`beat_cnt` 迭代，每拍 1 个元素 / 1 个 beat；**部分生效**不造回滚（`DADAO-12`）。
   3. **原子**：`lr`/`sc` 的「重读—比较—写」在同一条指令内完成；保留项 `resv{addr, width}` 1 条（单 hart，`ADR-0054` D1/D2）。
   4. **cfx 面**：`trap` 的帧写、`cfx2rc` 的 cfx 写、`escape` 的出口意图读（经 Gewu 端口，`ADR-0053` D3）。
@@ -118,14 +118,14 @@
 - **入口寄存器**：`ex2mem_*`。
 - **出口寄存器** `mem2wb_*`：`ip`、`wdata`、`dst`、`dst_grp`、`wb_en`、`exc`、`cfx_commit`、`next_ip`（控制转移时）。
 - **控制信号**：`mem_stall`（SRAM 未响应 / 多元素迭代 / 帧写往返）、`flush_all`、`mem_exc`（MALIGN / CFXMEM / CFXPERM）。
-- **DADAO 要点**：初版**无 cache / 无 PTW / 无 TLB**（`contracts/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon（`machine.yaml`）。
+- **DADAO 要点**：初版**无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon（`machine.yaml`）。
 
 ### 2.7 WB（写回与提交）
 
 - **职责**：
   1. **写口仲裁**：`rd`/`rb`/`rf`/`ra` **每 bank 1 写/拍**（端口结论）；`rrrr` 双目的占 2 拍、`ldm` N 元素占 N 拍、`rd2ra`/`ra2rd` 的 RA 块写占 N 拍。
-  2. **特殊写**：`rd0` 丢弃；`rb0` 不可作显式目的（`rb0` 由 `ip` 更新另路驱动）；`rf0` **掩码写**（只更 `[33:32]`/`[4:0]`，异常位 sticky，`spec/SimRISC-00 §2.3.1`）；`set.w`/`or.w`/`andn.w` 的 **16 位 lane 写**（读改写，`spec/SimRISC-03`）。
-  3. **RAS 更新**：`call`/`ret` 按判定结果写 `ra63`/`RACNT`（环形缓冲 + 隐藏基准，`spec/SimRISC-00 §2.4.3`、`ADR-0012` D7 第 5 条）；MemRAS 的压/弹在 MEM 完成数据部分。
+  2. **特殊写**：`rd0` 丢弃；`rb0` 不可作显式目的（`rb0` 由 `ip` 更新另路驱动）；`rf0` **掩码写**（只更 `[33:32]`/`[4:0]`，异常位 sticky，`sdd/spec/SimRISC-00 §2.3.1`）；`set.w`/`or.w`/`andn.w` 的 **16 位 lane 写**（读改写，`sdd/spec/SimRISC-03`）。
+  3. **RAS 更新**：`call`/`ret` 按判定结果写 `ra63`/`RACNT`（环形缓冲 + 隐藏基准，`sdd/spec/SimRISC-00 §2.4.3`、`ADR-0012` D7 第 5 条）；MemRAS 的压/弹在 MEM 完成数据部分。
   4. **提交**：更新 `ip`（顺序 `ip+4` 或控制转移写回的 64 位值）、向 Gewu 发提交事件（cfx 写 / 帧 / escape / 中断 ack）、投递中断（指令边界）、发 `redirect`。
 - **入口寄存器**：`mem2wb_*` + 写回队列 `wbq`（长延迟单元完成与多写回条目在此汇合）。
 - **出口寄存器**：写口 `{grp, idx, en, data, lane_mask}`、`ip`（架构）、提交事件。
@@ -134,23 +134,23 @@
 
 ## 3. DADAO 差异清单（相对 Rocket，逐条溯源）
 
-> 每条给出「语义来源」（`spec/` / `contracts/` / ADR）与「wuqing 结构影响」。**结构差异 ≠ 语义变更**：wuqing 不新增语义（`ADR-0069` 不变项）。
+> 每条给出「语义来源」（`sdd/spec/` / `sdd/data/` / ADR）与「wuqing 结构影响」。**结构差异 ≠ 语义变更**：wuqing 不新增语义（`ADR-0069` 不变项）。
 
 | ID | 差异 | 语义来源 | wuqing 结构影响 |
 |---|---|---|---|
-| W1 | 四组寄存器各 64×64 位，`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W** | `spec/SimRISC-00 §2`；端口结论 | ID 读口按组独立（4:1 输出选择）；超预算按 +1 拍串行：`cs.*`（3 rd 读）、`rrrr` 双写、`ftfma/fofma`（3 rf 读） |
-| W2 | `rd0` 恒 0 且写丢弃；`rb0` 只读 = IP；`rf0` = FCSR（掩码写 / sticky / ft 结果只写低 32 位）；`ra0` = `RACNT‖MRPTR` 合成 | `spec/SimRISC-00 §2.1–2.4`、`§2.3.1` | 四组各一个特殊 0 号旁路；`rf0` 与 `set.w` 走「读改写」写口；`ft` 窄写只改低 32 位（`SimRISC-07`） |
-| W3 | `rrrr` 双目的：`rdHA` 高 64 / `rdHB` 低 64，二者不得同为 `rd0` 或同一寄存器 | `spec/SimRISC-04 §1.1/§1.4/§1.5` | EX 出双结果，WB 占 2 个写口拍；ID 判定 `rdHA==rdHB` ⇒ ILLI |
-| W4 | `ldm`/`stm` 多元素：`{rdHA:rdHA+immu6-1}`，`immu6 ∈ 1..63`，`immu6=0` ⇒ ILLI | `spec/SimRISC-01 §1` | 最坏 63 个目的 ⇒ **写回队列**必需（W1 的 1W/bank + §5.2）；MEM 按元素/beat 迭代（`block_model`：1×N + 5×beats + 2） |
-| W5 | **IP = 当前指令**：`rb0` 读出「正在执行的指令地址」，控制转移把 64 位结果**写回 `rb0`** 并取低 48 位作下一条地址；顺序 = `ip + 4`，无 ±4 偏置 | `spec/SimRISC-00 §2.2`；`spec/SimRISC-06` 首段；`ADR-0012` D8.3/D8.7 | `rb0` 由流水线携带的 `ip` 字段提供（非现场 PC 寄存器）；`npc` = 顺序 `+4` 或 EX 算出的 64 位目标；`advancePC` 语义 = 提交时 `ip+4` |
-| W6 | 取指/访存**大端**；指令恒 32 位、4 字节对齐（`ip[1:0]≠0` ⇒ IALIGN） | `spec/SimRISC-00 §3`；`spec/DADAO-21`（ABI 端序） | F2 做字节重排；MEM 访存车道按大端拼接 |
-| W7 | 立即数**分片**：`imms12`/`imms18`/`immu18`/`imms24`/`immu6`/`immu16`（4+6+6）散在 `ha/hb/hc/hd` | `spec/SimRISC-00 §3.1`；`spec/SimRISC-03`（`rwii`） | ID 的立即数拼装 + 左移 2 是独立组合锥（§6 切段点）；`set.w`/`or.w`/`andn.w` 目的兼源 ⇒ 读改写 |
-| W8 | **RAS 是架构状态**：RegRAS 63 槽（`ra1`–`ra63`，`ra63` 为栈顶）+ MemRAS（`ra0.MRPTR`）；实现用**环形缓冲 + 隐藏基准** | `spec/SimRISC-00 §2.4`、`§2.4.1–2.4.3`；`ADR-0012` D7 第 5 条 | `ra` 组 1R1W + 隐藏 base；`call`/`ret` 在 EX 判定、WB 更新 `RACNT`/条目；MemRAS 走 MEM；**不使用** BP 的推测 RAS |
-| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `contracts/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | F1/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；访存代价 = `sramLatency` + beat |
+| W1 | 四组寄存器各 64×64 位，`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W** | `sdd/spec/SimRISC-00 §2`；端口结论 | ID 读口按组独立（4:1 输出选择）；超预算按 +1 拍串行：`cs.*`（3 rd 读）、`rrrr` 双写、`ftfma/fofma`（3 rf 读） |
+| W2 | `rd0` 恒 0 且写丢弃；`rb0` 只读 = IP；`rf0` = FCSR（掩码写 / sticky / ft 结果只写低 32 位）；`ra0` = `RACNT‖MRPTR` 合成 | `sdd/spec/SimRISC-00 §2.1–2.4`、`§2.3.1` | 四组各一个特殊 0 号旁路；`rf0` 与 `set.w` 走「读改写」写口；`ft` 窄写只改低 32 位（`SimRISC-07`） |
+| W3 | `rrrr` 双目的：`rdHA` 高 64 / `rdHB` 低 64，二者不得同为 `rd0` 或同一寄存器 | `sdd/spec/SimRISC-04 §1.1/§1.4/§1.5` | EX 出双结果，WB 占 2 个写口拍；ID 判定 `rdHA==rdHB` ⇒ ILLI |
+| W4 | `ldm`/`stm` 多元素：`{rdHA:rdHA+immu6-1}`，`immu6 ∈ 1..63`，`immu6=0` ⇒ ILLI | `sdd/spec/SimRISC-01 §1` | 最坏 63 个目的 ⇒ **写回队列**必需（W1 的 1W/bank + §5.2）；MEM 按元素/beat 迭代（`block_model`：1×N + 5×beats + 2） |
+| W5 | **IP = 当前指令**：`rb0` 读出「正在执行的指令地址」，控制转移把 64 位结果**写回 `rb0`** 并取低 48 位作下一条地址；顺序 = `ip + 4`，无 ±4 偏置 | `sdd/spec/SimRISC-00 §2.2`；`sdd/spec/SimRISC-06` 首段；`ADR-0012` D8.3/D8.7 | `rb0` 由流水线携带的 `ip` 字段提供（非现场 PC 寄存器）；`npc` = 顺序 `+4` 或 EX 算出的 64 位目标；`advancePC` 语义 = 提交时 `ip+4` |
+| W6 | 取指/访存**大端**；指令恒 32 位、4 字节对齐（`ip[1:0]≠0` ⇒ IALIGN） | `sdd/spec/SimRISC-00 §3`；`sdd/spec/DADAO-21`（ABI 端序） | F2 做字节重排；MEM 访存车道按大端拼接 |
+| W7 | 立即数**分片**：`imms12`/`imms18`/`immu18`/`imms24`/`immu6`/`immu16`（4+6+6）散在 `ha/hb/hc/hd` | `sdd/spec/SimRISC-00 §3.1`；`sdd/spec/SimRISC-03`（`rwii`） | ID 的立即数拼装 + 左移 2 是独立组合锥（§6 切段点）；`set.w`/`or.w`/`andn.w` 目的兼源 ⇒ 读改写 |
+| W8 | **RAS 是架构状态**：RegRAS 63 槽（`ra1`–`ra63`，`ra63` 为栈顶）+ MemRAS（`ra0.MRPTR`）；实现用**环形缓冲 + 隐藏基准** | `sdd/spec/SimRISC-00 §2.4`、`§2.4.1–2.4.3`；`ADR-0012` D7 第 5 条 | `ra` 组 1R1W + 隐藏 base；`call`/`ret` 在 EX 判定、WB 更新 `RACNT`/条目；MemRAS 走 MEM；**不使用** BP 的推测 RAS |
+| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `sdd/data/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | F1/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；访存代价 = `sramLatency` + beat |
 | W10 | 多周期单元集合：整数乘（5 级 DSP48）、除/取余（迭代移位减）、FP 除/开方（`fpSlow`，rounder `split=2`）、FP 加减乘/FMA/转换 | `docs/core-wuming-cycle-model.md §5`（`005`/`008`/`010`/`012`/`014`/`018`） | EX 外的**多周期单元**+ scoreboard（§5.3）；指令级延迟取 wuming 实测值（S13–S16），**不重测** |
-| W11 | 首期**含 FPU**：`rf` 组 + FP 运算单元（含 FMA 三源） | `ADR-0069` D5；`spec/SimRISC-07`；`docs/core-wuming-cycle-model.md §3`（07 册） | `rf` 2R1W ⇒ FMA 第三源在 ID 第二拍读（§5.1）；`rf0` 作为源（qNaN）与状态寄存器双身份 |
-| W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 首期 **Gewu 组合读 + wuqing 写回**（`cfx2rd` 在 EX 读、WB 写 `rd`；`cfx2rc` 在 MEM 提交写 Gewu）；M22 request/done 握手后置 |
-| W13 | 原子 `lr`/`sc`：保留粒度 = 精确地址 + 访问宽度；单 hart 不实现「另一 hart 同址 store 清保留」；`lr` 的 `.t`/`.w`/`.b` 只写目的低 32/16/8 位（高位保持） | `spec/SimRISC-12 §1`；`ADR-0054` D1/D2 | 1 项保留寄存器；`sc` 在 MEM 内「重读—比较—写」（wuming 命中 13 拍 = 重读 5 + 写 5 + 3）；`lr` 走 lane 写 |
+| W11 | 首期**含 FPU**：`rf` 组 + FP 运算单元（含 FMA 三源） | `ADR-0069` D5；`sdd/spec/SimRISC-07`；`docs/core-wuming-cycle-model.md §3`（07 册） | `rf` 2R1W ⇒ FMA 第三源在 ID 第二拍读（§5.1）；`rf0` 作为源（qNaN）与状态寄存器双身份 |
+| W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `sdd/spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 首期 **Gewu 组合读 + wuqing 写回**（`cfx2rd` 在 EX 读、WB 写 `rd`；`cfx2rc` 在 MEM 提交写 Gewu）；M22 request/done 握手后置 |
+| W13 | 原子 `lr`/`sc`：保留粒度 = 精确地址 + 访问宽度；单 hart 不实现「另一 hart 同址 store 清保留」；`lr` 的 `.t`/`.w`/`.b` 只写目的低 32/16/8 位（高位保持） | `sdd/spec/SimRISC-12 §1`；`ADR-0054` D1/D2 | 1 项保留寄存器；`sc` 在 MEM 内「重读—比较—写」（wuming 命中 13 拍 = 重读 5 + 写 5 + 3）；`lr` 走 lane 写 |
 
 ## 4. 与 Rocket 的对应关系
 
@@ -203,7 +203,7 @@
 ### 5.5 例外与中断（精确）
 
 - **判定/写帧/提交三段切**：EX 判定 (`ILLI`/`MALIGN`/`RASOF`/`RASUF`/`CFXPERM`) → MEM 写帧（`trap` 的 cfx 帧、`escape` 的出口意图）→ WB 提交并 `redirect`；例外指令之前的指令已完成、之后的全冲刷。
-- **中断**：在**指令边界**（WB 提交点）投递，`swym` 执行期间不取（`spec/SimRISC-12 §2`）；Tiny 无 async（`ADR-0068` D3）。
+- **中断**：在**指令边界**（WB 提交点）投递，`swym` 执行期间不取（`sdd/spec/SimRISC-12 §2`）；Tiny 无 async（`ADR-0068` D3）。
 - **Gewu 不驱 PC/flush**：Gewu 只出 `redirectReq`/`redirectTarget`，PC 与 flush 一律由 wuqing 驱动（`ADR-0053` D4）。
 
 ## 6. 频率预算（50 / 100 MHz）
@@ -308,7 +308,7 @@
 
 **WB 入队锥与放置 A/B（`wbq/entries_* → mem/pushEntry_data`）**：044 之后 100 MHz 的 **AltSpread candidate 臂** worst 是 `wbq/entries_2_grp_reg[1]/C → mem/pushEntry_data_reg[4]/D` **13.149 ns / 30 级**（logic 2.711 / route 10.438 = 79.4%；canonical 同族 worst 11.638 ns）。路径形状：`wbq` 条目 → MEM `pushEntry.data` 选择（160/103 脚的 `_wb_io_rfGrp` / `res_redirectAtWb` 选择网）→ MEM `auxIdx` → **RAS 63:1 条目读出**（MUXF7/F8 + CARRY4 链）→ ID `auxData` 转发 mux → 回 MEM `pushEntry.data`，物理跨度 41×152 个 slice（X58–99、Y46–198，纵跨约 3 个时钟区）。同载荷（318 文件逐字节相同）两臂：A `AltSpreadLogic_high` / `Default` ⇒ 13.149 ns / 30 级、post-place 12.458 ns / 29 级、WNS −2.960 / TNS −14939.604；B `Explore` / `Default` ⇒ **12.112 ns / 28 级**、post-place 11.630 ns、WNS **−2.152 / −5028.091**。B 把该锥压到 35×80 个 slice（Y198–278），`res_redirectAtWb` 网 0.649→0.124 ns ⇒ **放置解释约 1 ns**；但紧凑放置后仍有 28 级、route 9.53 ns、160+ 脚级（`_wb_io_rfGrp` 161→163）/ 129 脚的 mux 选择网不变 ⇒ 剩余 2.1 ns 来自**结构**（mux 链深度 + 选择网扇出），须在 RTL 侧切（ID `auxData` / RAS 读口寄存、`pushEntry.data` 选择按源拆分，或 `wbSecondCycle` 改拍数）。
 
-**MEM 辅助读口寄存（`wbq → pushEntry.data` 锥切段，2026-12-13）**：037 的 A/B 判「放置约 1 ns、剩余 ~2.1 ns 属结构」后，本件在 **MEM 辅助读口的读出值**上加一级寄存：`auxCaptured` 在**块复制 `rd2rd`/`rb2rb`/`rf2rf` 与分类 `ftcls`/`focls`** 读元素的**那一拍**捕获 `auxVal`（已含 `spec/SimRISC-00 §2.1-§2.4` 的 0 号寄存器合成，且只在该拍使能；`stm` 只在请求拍用 `auxVal` 作写数、`crr` 不写 `auxCaptured`），写回 push 在**下一拍**从它取数（`pushAuxKind` 选 `auxCaptured` 或分类器输出）。读地址、`wbq` push 握手与 fire 拍均未变 ⇒ 拍数与语义不变。逐段（037 B 臂 28 级，源 C→Q 0.224 ns 另计）：`wbq→mem` **1.398**、`mem→ras` **2.266**、RAS 63:1 条目读出 **3.570**、`mem` 尾段（`auxVal`→分类器→`pushEntry.data`）**4.654**，合计 12.112 ns；切点在 RAS 读出（累加 12.487 ns）⇒ 两段 **7.458 / 4.654 ns**。
+**MEM 辅助读口寄存（`wbq → pushEntry.data` 锥切段，2026-12-13）**：037 的 A/B 判「放置约 1 ns、剩余 ~2.1 ns 属结构」后，本件在 **MEM 辅助读口的读出值**上加一级寄存：`auxCaptured` 在**块复制 `rd2rd`/`rb2rb`/`rf2rf` 与分类 `ftcls`/`focls`** 读元素的**那一拍**捕获 `auxVal`（已含 `sdd/spec/SimRISC-00 §2.1-§2.4` 的 0 号寄存器合成，且只在该拍使能；`stm` 只在请求拍用 `auxVal` 作写数、`crr` 不写 `auxCaptured`），写回 push 在**下一拍**从它取数（`pushAuxKind` 选 `auxCaptured` 或分类器输出）。读地址、`wbq` push 握手与 fire 拍均未变 ⇒ 拍数与语义不变。逐段（037 B 臂 28 级，源 C→Q 0.224 ns 另计）：`wbq→mem` **1.398**、`mem→ras` **2.266**、RAS 63:1 条目读出 **3.570**、`mem` 尾段（`auxVal`→分类器→`pushEntry.data`）**4.654**，合计 12.112 ns；切点在 RAS 读出（累加 12.487 ns）⇒ 两段 **7.458 / 4.654 ns**。
 
 - **100 MHz（canonical flow：synth=default / place=AltSpreadLogic_high / route=Default）**：改前臂 WNS **-2.960** / TNS -14939.604 / failing 22056 / LUT 100228 / FF 47642；改后臂 WNS **-1.188** / TNS -1512.826 / failing 5284 / LUT 100307 / FF 47680（canonical `b2dea79d4` 基线 −1.614 / −4843.060 / 10944）。载荷：改前 `dd1a72aa2995`、改后 `7ad25505de48`，两臂只差 `WuqingMemory.sv`；改前与 037 B 臂 `2b4fd590eeea` 的 318 个网表文件中 317 个逐字节相同（唯一差异 `GewuFile.sv`，`m22-chipyard-007` 引入）。
 - **probe（同一 `report_timing` 组）**：改前 `wbq→pushEntry` **13.149 ns / 30 级**、`auxCaptured` 单元 0；改后 `auxCaptured→pushEntry` **无路径**（该数据改为进 `wbq` 条目寄存器）、`wbq→auxCaptured` **10.138 ns / 17 级**、`auxCaptured→wbq 条目 data` **8.637 ns / 15 级**；残留 `wbq→pushEntry` **11.054 ns / 21 级** 与 `cur_*→pushEntry` **11.131 ns** 属**窄 load 旧值合并**（`io.auxData` 在响应拍组合使用），本件未切。g1–g8 两臂逐项见运行期证据的 `probe-<arm>/`。
@@ -346,7 +346,7 @@
 ### 7.1 门控与一致性口径
 
 - **门控行**：S1–S4、S8–S18。脚本逐行取 `共享值` 与本行 `校验源` 的**现场解析值**比对，双侧打印（期望 / 实际 / 退出码）。
-- **同源链闭合**：Minor 侧的访存参数**不手抄**——`configs/dadao/se.py` 从 `contracts/wuming-cycles.yaml` 的 `memory_system` 块读 `mem_latency`/`xbar_latency`/`beat_bytes`（`sim/gem5/patches/configs/dadao/se.py.patch`），wuqing 侧取同块的值 ⇒ S8–S11 的两侧由同一份数据驱动，不存在第二份常量。
+- **同源链闭合**：Minor 侧的访存参数**不手抄**——`configs/dadao/se.py` 从 `sdd/data/wuming-cycles.yaml` 的 `memory_system` 块读 `mem_latency`/`xbar_latency`/`beat_bytes`（`sim/gem5/patches/configs/dadao/se.py.patch`），wuqing 侧取同块的值 ⇒ S8–S11 的两侧由同一份数据驱动，不存在第二份常量。
 - **`load` 口径差**：Minor 的 C/D/E 表值必须为 **0**（`ADR-0068` D5①），wuqing 的 `ldLatency` 是流水线标定上界 ⇒ S12 只约束 wuqing 一侧；Minor 侧的「表值 0」由 `docs/gem5-minor-cycle-layering.md` 单独断言（脚本检查该册的 `minor` 行确为 0）。
 - **不设阈值**：同源只保证「参数同值」，不承诺逐拍相等（`ADR-0068` D7）；比值报告不设阈值。
 

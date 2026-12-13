@@ -307,7 +307,7 @@ def main() -> int:
         return 2
     if not machine_profile.suite_enabled(prof, "unit/picolibc"):
         sys.stderr.write("picolibc-clock-probe: ERROR: profile %r 不跑 picolibc"
-                         "（contracts/tests-matrix.yaml）\n" % prof.name)
+                         "（sdd/data/tests-matrix.yaml）\n" % prof.name)
         return 2
 
     for path, what in ((CLANG, "clang"), (LLD, "ld.lld"),

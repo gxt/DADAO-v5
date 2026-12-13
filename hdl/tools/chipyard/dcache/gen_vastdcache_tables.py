@@ -13,7 +13,7 @@ Geometry (`DADAO-12` -, user ruling):
   PTE: HSJU[63:60] | PPN[55:16] | frags[15:8] | R[7] W[6] X[5] G[4] A[3] D[2]
        | SP[1] | P[0]; **big endian**.
 
-Physical layout (PA, `spec/Kaiwu` PA RAM). Every line the probe uses is
+Physical layout (PA, `sdd/spec/Kaiwu` PA RAM). Every line the probe uses is
 in group **64** (`PA[12:6] == 64`), while the page-table lines (PA 0x8000 and
 0x1_0000) are in group 0, so the data/fill traffic cannot evict a page-table
 line by accident:
@@ -34,7 +34,7 @@ write-back section evict the dirty code line after the data path already sees
 the new value, which is exactly the write-back timing the task asks for.
 
 The cause one-hots (`UNDI`, `CFXTRAP`) are parsed from
-`.tao/contracts/contract-see.md` through the PTW checker's parser (the
+`sdd/contracts/contract-see.md` through the PTW checker's parser (the
 same copy the other Vast probes use), never hard-coded here.
 """
 

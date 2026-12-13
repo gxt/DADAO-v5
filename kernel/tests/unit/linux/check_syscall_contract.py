@@ -2,12 +2,12 @@
 """check_syscall_contract.py — syscall 契约一致性检查器。
 
 校验对象（Spec-first；期望值一律**现场派生**，条数不写死）：
-  * `.tao/contracts/contract-syscall.md`（0.10.0；§1–§7 = M8 用户态映射，§8–§11 = M14 内核侧）
-  * `.tao/contracts/contract-abi.md`（`rb3 = rbtp` 事实）
-  * `.tao/contracts/contract-dynlink.md`（TLS 模型分工 / TP 方向与偏置归属）
+  * `sdd/contracts/contract-syscall.md`（0.10.0；§1–§7 = M8 用户态映射，§8–§11 = M14 内核侧）
+  * `sdd/contracts/contract-abi.md`（`rb3 = rbtp` 事实）
+  * `sdd/contracts/contract-dynlink.md`（TLS 模型分工 / TP 方向与偏置归属）
 
 断证（任一不满足 ⇒ 非零退出）：
-  1. 版本 `0.10.0`；落点段指向 `.tao/contracts/`（不得再写「暂落 `.tao/knowledge/`」）；
+  1. 版本 `0.10.0`；落点段指向 `sdd/contracts/`（不得再写「暂落 `.tao/knowledge/`」）；
   2. **§1 全文与派单基线 commit 逐字节一致**（基线 = 本文件常量 `BASELINE`，
      **不取 `HEAD`**；§1 = 号表口径 / 来源锁定 / 号段边界，M14 不得改一字）；
   3. §4 全文与基线逐字节一致（errno A 口径不变）；§6 基线原文逐行保留 + M14 注记（含 §8）；
@@ -38,9 +38,9 @@ ROOT = Path(__file__).resolve().parents[4]
 # 派单基线 commit（**常量**；M14 派单时 master tip）。不得改成 `HEAD`。
 BASELINE = "174298eb"
 
-CONTRACT_REL = Path(".tao") / "contracts" / "contract-syscall.md"
-ABI_REL = Path(".tao") / "contracts" / "contract-abi.md"
-DYNLINK_REL = Path(".tao") / "contracts" / "contract-dynlink.md"
+CONTRACT_REL = Path("sdd") / "contracts" / "contract-syscall.md"
+ABI_REL = Path("sdd") / "contracts" / "contract-abi.md"
+DYNLINK_REL = Path("sdd") / "contracts" / "contract-dynlink.md"
 
 EXPECTED_VERSION = "0.10.0"
 
@@ -138,7 +138,7 @@ def check_tags(section_text: str, name: str, rep: Report) -> None:
 
 def run_checks(root: Path, contracts_dir: Path | None = None) -> tuple[int, Report]:
     rep = Report()
-    contracts = contracts_dir if contracts_dir is not None else root / ".tao" / "contracts"
+    contracts = contracts_dir if contracts_dir is not None else root / "sdd" / "contracts"
     contract_path = contracts / "contract-syscall.md"
     abi_path = contracts / "contract-abi.md"
     dynlink_path = contracts / "contract-dynlink.md"
@@ -157,9 +157,9 @@ def run_checks(root: Path, contracts_dir: Path | None = None) -> tuple[int, Repo
     version = version_match.group(1) if version_match else "<缺>"
     rep.check("版本 = 0.10.0", version == EXPECTED_VERSION, f"actual={version}")
     rep.check(
-        "落点段指向 .tao/contracts/",
-        "`.tao/contracts/`" in head,
-        "header 含 `.tao/contracts/`",
+        "落点段指向 sdd/contracts/",
+        "`sdd/contracts/`" in head,
+        "header 含 `sdd/contracts/`",
     )
     rep.check(
         "落点段不再写「暂落 .tao/knowledge/」",
@@ -323,8 +323,8 @@ def self_test() -> int:
     rels = [CONTRACT_REL.name, ABI_REL.name, DYNLINK_REL.name]
     try:
         for name in rels:
-            shutil.copy2(ROOT / ".tao" / "contracts" / name, tmp / name)
-        original = {name: read(ROOT / ".tao" / "contracts" / name) for name in rels}
+            shutil.copy2(ROOT / "sdd" / "contracts" / name, tmp / name)
+        original = {name: read(ROOT / "sdd" / "contracts" / name) for name in rels}
 
         print("── self-test 基线（未注入应 PASS）──")
         rc, _ = run_checks(ROOT, tmp)
@@ -360,7 +360,7 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="syscall 契约一致性检查器")
     parser.add_argument("--root", type=Path, default=ROOT, help="仓库根（默认本脚本上两级）")
-    parser.add_argument("--contracts-dir", type=Path, default=None, help="契约目录（默认 <root>/.tao/contracts）")
+    parser.add_argument("--contracts-dir", type=Path, default=None, help="契约目录（默认 <root>/sdd/contracts）")
     parser.add_argument("--self-test", action="store_true", help="5 类注入自检（临时契约目录）")
     args = parser.parse_args()
 

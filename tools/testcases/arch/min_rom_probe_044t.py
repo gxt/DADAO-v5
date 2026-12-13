@@ -2,18 +2,18 @@
 """Min ROM probe for SEE/HEE run mode + cfx register file/mask/
 permission + DADAO-12 exception-entry/exit flow.
 
-Spec sources (expectations derived by hand from spec/ + contracts, never from
+Spec sources (expectations derived by hand from sdd/spec/ + contracts, never from
 the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md (run modes 0/1/2/3),
+  - sdd/spec/DADAO-12-SEE-主管系统运行环境.md (run modes 0/1/2/3),
      (cg0-cg7 shared registers, reset values), (per-cfx regs / monitor
     exception tables), (exception entry steps 1-7 + exception exit).
-  - spec/DADAO-13-HEE-超管系统运行环境.md (cg3/hypv reset values).
-  - spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap/escape/cfx2rd/cfx2rc; reserved => ILLI;
+  - sdd/spec/DADAO-13-HEE-超管系统运行环境.md (cg3/hypv reset values).
+  - sdd/spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap/escape/cfx2rd/cfx2rc; reserved => ILLI;
     non-existent register combination => CFXREG).
-  - spec/Kaiwu-测试机运行环境.md / (test-machine cfx set cfx0/1/2/3/63;
+  - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine cfx set cfx0/1/2/3/63;
     unimplemented cfx => CFXREG).
   - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11), adr-0004 (D2 reset).
-  - contracts/opcodes.yaml (trap/escape/cfx2rd/cfx2rc op/mask/field layout).
+  - sdd/data/opcodes.yaml (trap/escape/cfx2rd/cfx2rc op/mask/field layout).
 
 Observation channels:
   * run mode / cfx registers / counters / cause frame -> QEMU `-d cpu` dump
@@ -21,7 +21,7 @@ Observation channels:
   * entry/return path -> process exit code (semihosting SYS_EXIT, ADR-0020 D8;
     replaces the legacy MMIO halt device).
 
-Instruction under test (encodings from contracts/opcodes.yaml):
+Instruction under test (encodings from sdd/data/opcodes.yaml):
   trap   ciii  op 0x7F  cfxha=ha[23:18]  immu18=(hb,hc,hd)
   escape ciii  op 0x7E  cfxha=ha[23:18]  imms18=(hb,hc,hd)
   cfx2rd crrr  op 0x7A  cfxha=ha[23:18] cghb=hb rchc=hc rdhd=hd
@@ -58,7 +58,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -112,7 +112,7 @@ ADP_STOPPED_APPLICATION_EXIT = 0x20026
 SEMI_BLOCK = EXIT_BLOCK       # argument block {reason, code}, in RAM
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm): return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)

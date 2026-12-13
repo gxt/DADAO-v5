@@ -1,20 +1,20 @@
 # docs/ — 工程文档索引（**给别人看**）
 
-> **定位**：本目录收录 **工程流程规范（`Process-0x`）+ 仓库级索引 + `DDLN/` 讲义素材**，面向「**给别人看**」（读者 / 协作者）。结论 / 设计 / 口径（给自己看 = agent / 主会话）归 `.tao/knowledge/`；技术规范（上游基线 + v5 自定技术册）归 `spec/`。三分界口径见 `AGENTS.md`「文档分层与单一真源」。
+> **定位**：本目录收录 **仓库级索引 + `DDLN/` 讲义素材**，面向「**给别人看**」（读者 / 协作者）。工程流程规范（`Process-0x`）在 `sdd/process/`。结论 / 设计 / 口径（给自己看 = agent / 主会话）归 `.tao/knowledge/`；技术规范（上游基线 + v5 自定技术册）归 `sdd/spec/`。三分界口径见 `AGENTS.md`「文档分层与单一真源」。
 
-## 工程流程规范（`Process-0x`）
+## 工程流程规范（`sdd/process/`）
 
 | 文件 | 内容 |
 | --- | --- |
-| `docs/Process-01-组件补丁组织与构建编排.md` | **组件补丁组织与构建编排规范**：树形补丁集 + 一文件一补丁 + `git apply`；`patches/` 为纯镜像、清单在 `hdl/<name>/series`；子模块补丁集（`hdl/<name>/submodules/<path>/`）另成一套；十条断言由 `make check` 的 `check-patch-tree` 校验 |
-| `docs/Process-02-合约编写规范.md` | 合约（投影）文件组织、写法要点、版本管理 |
-| `docs/Process-03-ADR编写规范.md` | ADR 判据、提醒义务、落点命名与模板、流程 |
-| `docs/Process-04-里程碑归档规范.md` | 里程碑达成后的任务书 / 台账归档（判据、落点、README 模板、原台账处理、验收） |
-| `docs/Process-05-里程碑TDD规范.md` | 里程碑测试驱动开发（三层向量 L1/L2/L3、规模与移植原则、反例门控、落点） |
-| `docs/Process-06-spec目录保护规范.md` | `spec/` 目录保护：上游只读册只读引用、`spec/` 改动须用户事先授权、下发 / 验收 / 提交三处固定检查、只读册 `sha256` 哈希锁门控 |
-| `docs/Process-07-门控分层规范.md` | **门控分层规范**：L1/L2/L3 分层定义与各层组成、触发点、新检查归属规则、层间不重复、每层须可达 FAIL、与 `AGENTS.md` 分工 |
-| `docs/Process-08-测试运行产物与日志组织规范.md` | **测试运行产物与日志组织规范**：一次跑一个运行目录（`run.json`/`run.log`/`meta.json`）、权威跑与 `latest`、`--json-out` 必填、日志命名 `<任务号>-<用途>.log` / `check-<name>.log`、归档与搬迁边界、L1 门控 `check-run-artifacts`（A1–A3 + 存量 epoch 豁免） |
-| `docs/Process-09-测试组织规范.md` | **测试组织规范（生效，P6 定稿）**：`inst/arch/unit/tset` 四 scope、源码目录与根级 `tests/*.yaml` 索引、生成物 scope→目录映射表 + `clean-tests`/`test-repro`、`tools/testcases` 收拢、平台、任务/L1/L2/L3/里程碑/回归运行门控、迁移分期（P1–P6 已完成） |
+| `sdd/process/Process-01-组件补丁组织与构建编排.md` | **组件补丁组织与构建编排规范**：树形补丁集 + 一文件一补丁 + `git apply`；`patches/` 为纯镜像、清单在 `hdl/<name>/series`；子模块补丁集（`hdl/<name>/submodules/<path>/`）另成一套；十条断言由 `make check` 的 `check-patch-tree` 校验 |
+| `sdd/process/Process-02-合约编写规范.md` | 合约（投影）文件组织、写法要点、版本管理 |
+| `sdd/process/Process-03-ADR编写规范.md` | ADR 判据、提醒义务、落点命名与模板、流程 |
+| `sdd/process/Process-04-里程碑归档规范.md` | 里程碑达成后的任务书 / 台账归档（判据、落点、README 模板、原台账处理、验收） |
+| `sdd/process/Process-05-里程碑TDD规范.md` | 里程碑测试驱动开发（三层向量 L1/L2/L3、规模与移植原则、反例门控、落点） |
+| `sdd/process/Process-06-spec目录保护规范.md` | `sdd/spec/` 目录保护：上游只读册只读引用、`sdd/spec/` 改动须用户事先授权、下发 / 验收 / 提交三处固定检查、只读册 `sha256` 哈希锁门控 |
+| `sdd/process/Process-07-门控分层规范.md` | **门控分层规范**：L1/L2/L3 分层定义与各层组成、触发点、新检查归属规则、层间不重复、每层须可达 FAIL、与 `AGENTS.md` 分工 |
+| `sdd/process/Process-08-测试运行产物与日志组织规范.md` | **测试运行产物与日志组织规范**：一次跑一个运行目录（`run.json`/`run.log`/`meta.json`）、权威跑与 `latest`、`--json-out` 必填、日志命名 `<任务号>-<用途>.log` / `check-<name>.log`、归档与搬迁边界、L1 门控 `check-run-artifacts`（A1–A3 + 存量 epoch 豁免） |
+| `sdd/process/Process-09-测试组织规范.md` | **测试组织规范（生效，P6 定稿）**：`inst/arch/unit/tset` 四 scope、源码目录与根级 `tests/*.yaml` 索引、生成物 scope→目录映射表 + `clean-tests`/`test-repro`、`tools/testcases` 收拢、平台、任务/L1/L2/L3/里程碑/回归运行门控、迁移分期（P1–P6 已完成） |
 
 > **不设版本号**：`Process-0x` 属**工程过程规范**（可逆、单项目），不设 `x.y.z` 版本，亦不见于根 `README.md` 版本表。
 
@@ -23,7 +23,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `docs/repository-layout.md` | **仓库布局**：纳入版本控制的目录（含三分界）、一次性工作区 `.work/`、持久对象库 `.cache/` |
-| `docs/fp-oracle-design.md` | **FP 独立 oracle 方案**（被 `contract-fp.md`、`contracts/fp_semantics.yaml` 引用） |
+| `docs/fp-oracle-design.md` | **FP 独立 oracle 方案**（被 `contract-fp.md`、`sdd/data/fp_semantics.yaml` 引用） |
 | `docs/core-implementation-tiers.md` | **核实现分层**：三型（`wuming` / `wuqing` / `wuxing`）定义、两条正交轴、平台映射、不变量（实现口径，非 ISA 规范） |
 | `docs/core-wuming-cycle-model.md` | **wuming 核的指令周期模型**：分类周期表、逐册逐族、快路径 CPI、实测回填规则（实现口径，非 ISA 规范） |
 | `docs/core-wuqing-microarch.md` | **wuqing 核的微架构规格**：五级流水线划分、DADAO 差异、Rocket 对应、与 Minor 参数同源表、频率预算（实现口径，非 ISA 规范） |

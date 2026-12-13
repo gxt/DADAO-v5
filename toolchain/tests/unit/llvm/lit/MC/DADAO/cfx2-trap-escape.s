@@ -7,17 +7,17 @@
 
 @@ L1 向量：trap / escape（ciii）+ cfx2rd / cfx2rc（crrr）。
 @@
-@@ 编码**独立派生**自 contracts/opcodes.yaml（禁从 llvm-mc 反推；见同目录
+@@ 编码**独立派生**自 sdd/data/opcodes.yaml（禁从 llvm-mc 反推；见同目录
 @@ validate_cfx_vectors.py）：trap op=0x7F、escape op=0x7E、cfx2rd op=0x7A、
 @@ cfx2rc op=0x7B，均 mask=0xFF000000。字段：
 @@   crrr: cfxha[23:18] cghb[17:12] rchc[11:6] rdhd[5:0]
 @@   ciii: cfxha[23:18] imm18[17:0]
 @@ cfx 写法 `cfx<ha>`（0..63）与 `cfx_<cfxname>`（contract-cfx-aliases）等价；
 @@ cfx2rd/cfx2rc 的 `cfx_<cfxname>_<regname>` 简写展开为 `cfxHA, cgHB, rcHC`；
-@@ 反汇编优先打印**名字**（运行时表 contracts/cfx-aliases.txt），
+@@ 反汇编优先打印**名字**（运行时表 sdd/data/cfx-aliases.txt），
 @@ 无名字（reserved cfx / 未知 cg-rc 组合）回退 `cfx<HA>, cgN, rcN`。
 @@ `escape` 汇编格式为 `escape cfxHA`：只提供 cfxha，
-@@ 机器码 `imms18` 是 SBZ 必须为 0（contracts/opcodes.yaml
+@@ 机器码 `imms18` 是 SBZ 必须为 0（sdd/data/opcodes.yaml
 @@ `escape_ciii_cfx` legality `imms18 == 0`）；反汇编只回显 cfxHA，
 @@ 不再打印偏移/帧选择（旧的 0/4/8 偏移与 cg9 帧选择位已作废）。
 @@
@@ -52,7 +52,7 @@ escape cfx_power                        @@ @enc 7efc0000
 
 @@ --- escape imms18 != 0：手工编码是架构 ILLI，解码为 <unknown> ---
 @@ SimRISC-11/ DADAO-12：imms18 是 SBZ，非 0 ⇒ ILLI
-@@ （contracts/legality_rules.yaml `encode_sbz`）。汇编器无法生成该形态
+@@ （sdd/data/legality_rules.yaml `encode_sbz`）。汇编器无法生成该形态
 @@ （见 cfx2-escape-frame-err.s），这里用原始字钉住 MC 解码判据。
 @@ word = 0x7E000000 | imms18
 @@ OBJ: {{[0-9a-f]+:}} 7e 00 00 01{{.*}}<unknown>

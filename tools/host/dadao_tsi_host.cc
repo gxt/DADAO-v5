@@ -156,7 +156,7 @@ void release_hart(dadao::dadao_memif_t& mem) {
   mem.write32(mem.mailbox_addr(), 0xDADA0000u);
 }
 
-// Multi-release (re-arm) state reset, spec/Kaiwu §5.5/§6.2.1: a session may
+// Multi-release (re-arm) state reset, sdd/spec/Kaiwu §5.5/§6.2.1: a session may
 // release several payloads.  Before the next release the host revokes the
 // previous one by clearing MAILBOX (power must observe the non-magic edge),
 // clears the per-case result words (EXIT_BLOCK +0x30 is the validity commit

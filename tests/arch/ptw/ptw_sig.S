@@ -10,7 +10,7 @@
 @@ `ptw_carrier_tlb.py` 给出，`gen_ptw_sig_tables.py --selfcheck` 与
 @@ `expected.yaml` 双向核对。
 @@
-@@ 运行模式：chipyard 的固定 BootROM（`spec/Kaiwu`）把测试体交付为
+@@ 运行模式：chipyard 的固定 BootROM（`sdd/spec/Kaiwu`）把测试体交付为
 @@ `cfx_hmon` + `hypv`，所以 PTE 的 HSJU 取 H=1（`0x8`），与 QEMU 载体的
 @@ `pte_leaf(hsju=0x8)` 相同。H/S/U 三模式见 `tests/arch/ptw/README.md`：
 @@ smon/umon 的进入链不在 RTL 的 step5 测试路径里（`tests/ee-vast/README.md`），
@@ -30,11 +30,11 @@
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
 @@ 地址）。stub 由镜像装到 PA `STUB_PA`（`.ptstub` 段，`+loadmem` 的 PA 窗口），
 @@ 经 `L1[0x1001]` 的 512 MiB 超页映射成 `STUB_VA` 后取指执行；触发方式 =
-@@ `trap` 到 reserved `cfxha`（`spec/DADAO-12`），编码由 `contracts/opcodes.yaml`
+@@ `trap` 到 reserved `cfxha`（`sdd/spec/DADAO-12`），编码由 `sdd/data/opcodes.yaml`
 @@ 现场派生（`ILLI_TRAP_WORD`）。同一次运行还对同一站点做对比面：reserved cfx 的
 @@ 普通 `ld` ⇒ `CFXMEM`、`cause_info` = 访存地址。
 @@
-@@ 016–021 = 超页 / 小页缺失：`spec/DADAO-12` 的
+@@ 016–021 = 超页 / 小页缺失：`sdd/spec/DADAO-12` 的
 @@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
 @@ 由 `ptw_geometry` 从 spec 派生、经生成器落到 `PTW_*`/`PTE_*` 符号。
 @@
@@ -174,7 +174,7 @@
 	.set	FRAME_MASK_ENTRY, 0xFFFFFFFFFFFFFFFF
 	@@ 交付时 body 的当前 cfx（`excp_prev_cfx_code` 的期望）：chipyard 的固定
 	@@ BootROM 以 **cfx_power(63)/hypv** 交付测试体（`tests/shared/asm/
-	@@ perm_hypv.inc` 头注释；`spec/Kaiwu` 的复位 cfx = cfx_power）。
+	@@ perm_hypv.inc` 头注释；`sdd/spec/Kaiwu` 的复位 cfx = cfx_power）。
 	.set	DELIVERY_CFX, 63
 
 __TEST_BEGIN
@@ -561,8 +561,8 @@ c13_ok:
 .elseif PTW_CASE == 15
 	@@ ---- 015：内存窗口页（VA[47:42]=0、ptw_enable=1）内的 ILLI ----
 	.set	PTW_HAVE_STUB, 1	@@ 下文 `.ptstub` 段的开关（与分派条件同一处）
-	@@ 判据（`spec/DADAO-12`、`contract-see`、
-	@@ `contracts/opcodes.yaml`）：reserved cfxha 的 `trap` ⇒
+	@@ 判据（`sdd/spec/DADAO-12`、`contract-see`、
+	@@ `sdd/data/opcodes.yaml`）：reserved cfxha 的 `trap` ⇒
 	@@ `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
 	@@ `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
 	@@ `CFXMEM`、`cause_info` = 访存地址（对比面）。
@@ -701,7 +701,7 @@ c21_ok:
 
 .elseif PTW_CASE == 22
 	@@ ---- 022：monitor 连续进入两次（MALIGN 后 ILLI）----
-	@@ 判据：`spec/DADAO-12` 第 3/4 步（计数 + cg4/cg5 入口记录/出口意图）、
+	@@ 判据：`sdd/spec/DADAO-12` 第 3/4 步（计数 + cg4/cg5 入口记录/出口意图）、
 	@@ （`escape` 取 cg5 rc3、cg7 rc5 递增）。自装 cfx_hmon 的 hypv 向量
 	@@ （当前 cfx = 3 ⇒ self 写），处理程序按 cause 选记录槽后 `escape` 回
 	@@ `cause_ip + 4`。记录区与 QEMU/gem5 载体同址（VA 0x2_0000 → PA 0x2700_0000）。

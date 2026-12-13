@@ -14,7 +14,7 @@ Geometry (`DADAO-12`):
   PTE: HSJU[63:60] | PPN[55:16] | frags[15:8] | R[7] W[6] X[5] G[4] A[3] D[2]
        | SP[1] | P[0]; **big endian**.
 
-Physical layout (PA, `spec/Kaiwu` PA RAM):
+Physical layout (PA, `sdd/spec/Kaiwu` PA RAM):
 
   0x0000_0000 L1 table (PTBR = 0): kernel-window entry at index 0x1000,
                superpage at 0x1002, user-space fault entries at 3..6

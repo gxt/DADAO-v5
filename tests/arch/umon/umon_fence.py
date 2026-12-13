@@ -6,13 +6,13 @@
 
 ## 判据来源（Independent oracle，现场派生，不写死）
 
-  * `cfxha` 允许集与 `hb`（`immu18[17:12]`）SBZ 规则：`contracts/opcodes.yaml`
+  * `cfxha` 允许集与 `hb`（`immu18[17:12]`）SBZ 规则：`sdd/data/opcodes.yaml`
     的 `fence_ciii_cfx.legality`（`cfxha <= 5 || cfxha == 15 || cfxha == 32 || cfxha >= 61`、`immu18[17:12] == 0`）；
   * 「`hb != 0` ⇒ ILLI」「保留 cfxha ⇒ ILLI」「`pred = succ = 0` 合法 no-op」：
-    `spec/SimRISC-11`（屏障指令）；
-  * `ILLI` 的 `excp_cause_id` 值：`.tao/contracts/contract-see.md`
+    `sdd/spec/SimRISC-11`（屏障指令）；
+  * `ILLI` 的 `excp_cause_id` 值：`sdd/contracts/contract-see.md`
     （`1 << 8`，monitor 视角同步原因表）；
-  * `pred`/`succ` 六位资源域的位号：`spec/SimRISC-11` 的位表
+  * `pred`/`succ` 六位资源域的位号：`sdd/spec/SimRISC-11` 的位表
     （bit0–5 = `cr`/`cw`/`ci`/`co`/`mr`/`mw`）。
 
 期望值的唯一真源是上述派生函数；`tests/arch/umon/expected.yaml` 的
@@ -98,14 +98,14 @@ SAVE_SLOT = 0x3ffb_0100
 ROM_BASE = P.ROM_BASE
 TIMEOUT = runlimit.DEFAULT_TIMEOUT   # 失败路径短时限
 
-# `spec/DADAO-12`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
+# `sdd/spec/DADAO-12`（R3）：`cg0`–`cg3` 的 `rc14`/`rc15` 是
 # `<mode>_switch_run_mode` / `<mode>_excp_vector`；原 `rc8`/`rc10` 归 reserved
 # （访问 ⇒ `CFXREG`）。写 reserved 槽会让每条 probe 都自陷一次。
 RC_SWITCH = 14
 RC_VECTOR = 15
 SIG = _signature.Emitter(P)     # word-builder 形态的签名机制（单一实现）
 
-# `fence` 编码（`contracts/opcodes.yaml`：opc 0x79、mask 0xFF000000、
+# `fence` 编码（`sdd/data/opcodes.yaml`：opc 0x79、mask 0xFF000000、
 # cfxha[23:18]、immu18[17:0]）。
 FENCE_OPC = 0x79
 FENCE_MASK = 0xFF000000
@@ -126,12 +126,12 @@ def _read(path: Path) -> str:
 
 
 def mode_codes() -> dict:
-    """`spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
-    text = _read(_REPO / "spec" / "Kaiwu-测试机运行环境.md")
+    """`sdd/spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
+    text = _read(_REPO / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu 模式编码句未找到")
+        raise SetupError("sdd/spec/Kaiwu 模式编码句未找到")
     codes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
     if codes != {"user": 0, "jail": 1, "supv": 2, "hypv": 3}:
@@ -141,10 +141,10 @@ def mode_codes() -> dict:
 
 
 def fence_legality() -> dict:
-    """从 `contracts/opcodes.yaml` 取 fence 的合法性与编码字段。"""
+    """从 `sdd/data/opcodes.yaml` 取 fence 的合法性与编码字段。"""
     import yaml
 
-    path = _REPO / "contracts" / "opcodes.yaml"
+    path = _REPO / "sdd" / "data" / "opcodes.yaml"
     try:
         data = yaml.safe_load(_read(path))
     except yaml.YAMLError as exc:
@@ -210,8 +210,8 @@ def hb_is_sbz(hb_rule: str) -> bool:
 
 
 def illi_cause() -> int:
-    """`.tao/contracts/contract-see.md`：`ILLI` 的 excp_cause_id。"""
-    text = _read(_REPO / ".tao" / "contracts" / "contract-see.md")
+    """`sdd/contracts/contract-see.md`：`ILLI` 的 excp_cause_id。"""
+    text = _read(_REPO / "sdd" / "contracts" / "contract-see.md")
     m = re.search(r"^\|\s*`1 << (\d+)`\s*\|\s*`ILLI`\s*\|", text, re.M)
     if not m:
         raise SetupError("contract-see 缺 ILLI 行")
@@ -219,23 +219,23 @@ def illi_cause() -> int:
 
 
 def domain_bits() -> dict:
-    """`spec/SimRISC-11` 的 pred/succ 位表：bitN -> cr/cw/ci/co/mr/mw。"""
-    text = _read(_REPO / "spec" / "SimRISC-11-核芯功能扩展指令.md")
+    """`sdd/spec/SimRISC-11` 的 pred/succ 位表：bitN -> cr/cw/ci/co/mr/mw。"""
+    text = _read(_REPO / "sdd" / "spec" / "SimRISC-11-核芯功能扩展指令.md")
     start = text.find("`pred`/`succ` 的位含义相同")
     end = text.find("汇编器为上述 12 个位提供同名宏")
     if start < 0 or end < 0:
-        raise SetupError("spec/SimRISC-11 位表未找到")
+        raise SetupError("sdd/spec/SimRISC-11 位表未找到")
     bits = {}
     for line in text[start:end].splitlines():
         m = re.match(r"^\|\s*bit(\d)\s*\|\s*`([a-z]{2})`\s*\|", line.strip())
         if m:
             bits[int(m.group(1))] = m.group(2)
     if bits != {0: "cr", 1: "cw", 2: "ci", 3: "co", 4: "mr", 5: "mw"}:
-        raise SetupError("spec/SimRISC-11 资源域位表不符: %r" % bits)
+        raise SetupError("sdd/spec/SimRISC-11 资源域位表不符: %r" % bits)
     if "`pred = 0` 且 `succ = 0` 是合法的 no-op" not in text:
-        raise SetupError("spec/SimRISC-11 缺零掩码 no-op 句")
+        raise SetupError("sdd/spec/SimRISC-11 缺零掩码 no-op 句")
     if "`hb != 0` ⇒ ILLI" not in text:
-        raise SetupError("spec/SimRISC-11 缺 hb != 0 ⇒ ILLI 句")
+        raise SetupError("sdd/spec/SimRISC-11 缺 hb != 0 ⇒ ILLI 句")
     return bits
 
 

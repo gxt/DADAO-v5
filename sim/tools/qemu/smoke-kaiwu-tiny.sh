@@ -1,6 +1,6 @@
 #!/bin/bash
 # Minimal load-rule smoke test for the DADAO Kaiwu-Tiny machine
-# (spec/Kaiwu: 8 KiB BootROM + 256 KiB SRAM).
+# (sdd/spec/Kaiwu: 8 KiB BootROM + 256 KiB SRAM).
 #
 # Verifies:
 #   * qemu-system-dadao exists and -M ? shows kaiwu-tiny / kaiwu-vast;

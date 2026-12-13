@@ -1,7 +1,7 @@
 @@ id：cfx2rc_crrr_cfx.S — cfx2rc crrr
-@@ 语义：cfx_<cfxHA>_cgHB_rcHC ← rdHD（rd 寄存器组 → cfx 寄存器；`spec/SimRISC-11`） 写不存在/只读的 cg·rc ⇒ CFXREG；reserved cfxha ⇒ ILLI；rd0 作源 ⇒ 写入 0 （rd0 恒读出 0，见 `spec/SimRISC-00`）；Tiny 上 `switch_run_mode` 写入被忽略、 `excp_vector` 写入忽略低 2 位（`spec/Kaiwu`、`spec/DADAO-13`）。
+@@ 语义：cfx_<cfxHA>_cgHB_rcHC ← rdHD（rd 寄存器组 → cfx 寄存器；`sdd/spec/SimRISC-11`） 写不存在/只读的 cg·rc ⇒ CFXREG；reserved cfxha ⇒ ILLI；rd0 作源 ⇒ 写入 0 （rd0 恒读出 0，见 `sdd/spec/SimRISC-00`）；Tiny 上 `switch_run_mode` 写入被忽略、 `excp_vector` 写入忽略低 2 位（`sdd/spec/Kaiwu`、`sdd/spec/DADAO-13`）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ 写入的读回用 `cfx2rd`（该 id 由同册独立文件单独覆盖，不借被测的写通路自证）； 期望值按 `spec/DADAO-12`、`spec/DADAO-13` 与 `spec/Kaiwu` 内联
+@@ 写入的读回用 `cfx2rd`（该 id 由同册独立文件单独覆盖，不借被测的写通路自证）； 期望值按 `sdd/spec/DADAO-12`、`sdd/spec/DADAO-13` 与 `sdd/spec/Kaiwu` 内联
 @@ cg0–cg2、cg4 入口记录、cg5 rc4+、cg6 空间描述、 cg7 计数器/scratch、cg15 rc2（`cfx_<monitor>_async_intr_mask`）在 chipyard RTL 与 IDL 模型上未实现 ⇒ 三平台不一致，待 chipyard / 补齐；cg0–cg3 rc4 已被删除（保留 ⇒ CFXREG），本文件不再覆盖该 rc
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -45,13 +45,13 @@
 	cfx2rd	cfx_hmon, cg5, rc0, rd6
 	__CHECK_RD   6, rd6, 0x0000000000000003
 
-	@@ switch_run_mode（cg3 rc14，原 rc8）：Tiny 忽略写入，读回保存值 3（`spec/Kaiwu`）
+	@@ switch_run_mode（cg3 rc14，原 rc8）：Tiny 忽略写入，读回保存值 3（`sdd/spec/Kaiwu`）
 	set.rd	rd5, 0x0000000000000000
 	cfx2rc	cfx_hmon, cg3, rc14, rd5
 	cfx2rd	cfx_hmon, cg3, rc14, rd6
 	__CHECK_RD   7, rd6, 3
 
-	@@ excp_vector（cg3 rc15，原 rc10）：写入忽略低 2 位（`spec/DADAO-13`），读回对齐值；随后复位
+	@@ excp_vector（cg3 rc15，原 rc10）：写入忽略低 2 位（`sdd/spec/DADAO-13`），读回对齐值；随后复位
 	set.rd	rd5, (HMON_BASE + 7)
 	cfx2rc	cfx_hmon, cg3, rc15, rd5
 	cfx2rd	cfx_hmon, cg3, rc15, rd6

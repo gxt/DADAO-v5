@@ -2,20 +2,20 @@
 """ probe: cg7 internal space description registers (16 blocks x 4).
 
 Expectations are derived by hand from
-  - spec/DADAO-12 (core-internal address space: smon/hmon/pmem 64 KiB
+  - sdd/spec/DADAO-12 (core-internal address space: smon/hmon/pmem 64 KiB
     SRAM at `0x3ff_0000_0000`, `start + size <= 2^42`), (cg7 = internal
     space description; 16 blocks of `rc = 4i+0..3` = desc/start/size/attr;
     `exists = 0` => start/size/attr read 0; all read-only, a write of any rc
     => `CFXREG`), and / (cause ids, exception entry flow);
-  - spec/Kaiwu (Vast test machine: 4 MiB BootROM, i.e. cfx63
+  - sdd/spec/Kaiwu (Vast test machine: 4 MiB BootROM, i.e. cfx63
     start/size = `0x3ff_ffc0_0000` / `0x40_0000`; the upstream DADAO-12
     256 KiB window is the pre-v5 baseline and does not apply to this profile);
-  - .tao/contracts/contract-see.md (cg7 block-level contract) and (核内
+  - sdd/contracts/contract-see.md (cg7 block-level contract) and (核内
     地址映射);
   .tao/tasks/integ/-*.md「已确认口径」(user-given block table,
     2026-10-31): smon/hmon `desc=0x3 attr=R|W|X`; pmem `desc=0x3 attr=R|W`
     (X=0); power `desc=0x5 attr=R|X`;
-  - spec/Kaiwu (test-machine cfx set; unimplemented cfx => CFXREG).
+  - sdd/spec/Kaiwu (test-machine cfx set; unimplemented cfx => CFXREG).
 Not from the QEMU implementation.
 
 Probe layout (one ROM per case, `-bios` window at 0xffff_ffff_0000):
@@ -45,7 +45,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -89,14 +89,14 @@ USER, JAIL, SUPV, HYPV = 0, 1, 2, 3
 # Cause ids (DADAO-12 monitor exception table)
 CFXREG = 1 << 2
 
-# cg7 block 0 per cfx (spec/DADAO-12 + ; user-given test-machine table)
+# cg7 block 0 per cfx (sdd/spec/DADAO-12 + ; user-given test-machine table)
 #   desc: bit0 exists, bit1 SRAM, bit2 ROM
 #   attr: bit0 R, bit1 W, bit2 X
 BLOCK0 = {
     2:  (0x3, 0x3FF_0000_0000, 0x1_0000, 0x7),   # smon  SRAM R|W|X
     3:  (0x3, 0x3FF_0000_0000, 0x1_0000, 0x7),   # hmon  SRAM R|W|X
     32: (0x3, 0x3FF_0000_0000, 0x1_0000, 0x3),   # pmem  SRAM R|W (X=0)
-    # spec/Kaiwu: Vast BootROM 4 MiB at 0xffff_ffc0_0000, i.e.
+    # sdd/spec/Kaiwu: Vast BootROM 4 MiB at 0xffff_ffc0_0000, i.e.
     # offset 0x3ff_ffc0_0000 with size 0x40_0000 (start+size == 2^42).
     # QEMU's current cg7 table still publishes the old 256 KiB window
     # (0x3ff_fffc_0000/0x4_0000): `space_power` is BLOCKED against this
@@ -117,7 +117,7 @@ SEMIHOST_TAG = 0x3FF00
 ADP_STOPPED_APPLICATION_EXIT = 0x20026
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm): return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)

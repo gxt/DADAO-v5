@@ -22,23 +22,23 @@
 
 ## 判据来源（现场派生，不从实现反推）
 
-  * `cfx_hmon` 的 cfxha（3）：`spec/DADAO-12` 的 cfxha 表；
+  * `cfx_hmon` 的 cfxha（3）：`sdd/spec/DADAO-12` 的 cfxha 表；
   * hmon SRAM 起始/容量（`0x0fff_0000_0000` / 64 KiB）与 `cg6` 布局：
-    `spec/Kaiwu`「核内地址空间划分（测试机约定）」；
+    `sdd/spec/Kaiwu`「核内地址空间划分（测试机约定）」；
   * `cg6` desc/attr 位号、`cg7` 计数/暂存窗口（N ∈ 2..16）、`cg4`/`cg5`
-    入口记录/出口意图、`cg3 rc14/rc15` 语义：`spec/DADAO-12` §3.4–§3.8；
+    入口记录/出口意图、`cg3 rc14/rc15` 语义：`sdd/spec/DADAO-12` §3.4–§3.8；
   * `cfx_hmon` 专有面（`cg15 rc2` 全 1、`cg15 rc3` 保留、`cg8 rc1` 保留）与
-    hmon 自身同步 mask 初值 `0x7FFF_FFFF_FFFF_FFF7`：`spec/DADAO-12` §4.4/§3.4；
-  * `CFXTRAP = 1<<0`、`CFXREG = 1<<2`：`.tao/contracts/contract-see.md`；
-  * `trap`/`cfx2rd` 的指令编码：`contracts/opcodes.yaml`（用于 `cause_info`）；
-  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu`。
+    hmon 自身同步 mask 初值 `0x7FFF_FFFF_FFFF_FFF7`：`sdd/spec/DADAO-12` §4.4/§3.4；
+  * `CFXTRAP = 1<<0`、`CFXREG = 1<<2`：`sdd/contracts/contract-see.md`；
+  * `trap`/`cfx2rd` 的指令编码：`sdd/data/opcodes.yaml`（用于 `cause_info`）；
+  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`sdd/spec/Kaiwu`。
 
 ## 与实现无关的槽
 
 `cg7 rc1`（version）是 HW 值、`cg7 rc6`（暂存个数 N）是 HW 值（2..16），
 规范不冻结 ⇒ 不写进逐槽判据（只看 N≥2 推出的 rc62/63 可读写）。
 保存-跳转槽不读 `cg4 rc1`（异常前 cfx）：QEMU 承载以 cfx_hmon 交付、RTL 承载
-以 cfx_power 交付（`spec/Kaiwu` 启动链），该值随交付方式而变，不属本 cfx 语义。
+以 cfx_power 交付（`sdd/spec/Kaiwu` 启动链），该值随交付方式而变，不属本 cfx 语义。
 """
 
 from __future__ import annotations
@@ -46,10 +46,10 @@ from __future__ import annotations
 import pathlib
 import re
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
-KAIWU = "spec/Kaiwu-测试机运行环境.md"
-CONTRACT = ".tao/contracts/contract-see.md"
-OPCODES = "contracts/opcodes.yaml"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
+CONTRACT = "sdd/contracts/contract-see.md"
+OPCODES = "sdd/data/opcodes.yaml"
 
 CASES = ("arch-hmon-001", "arch-hmon-002")
 MODES = ("hmon",)
@@ -156,7 +156,7 @@ def _opcode_value(root, entry_id):
 
 
 def facts(root=".") -> dict:
-    """从 spec/contract 现场解析 `cfx_hmon` 的整份寄存器面与语义常量。"""
+    """从 sdd/spec/contract 现场解析 `cfx_hmon` 的整份寄存器面与语义常量。"""
     spec = _read(root, SPEC)
     kaiwu = _read(root, KAIWU)
     contract = _read(root, CONTRACT)
@@ -171,11 +171,11 @@ def facts(root=".") -> dict:
     vast = re.split(r"^\*\*`Kaiwu-Vast`\*\*\s*$", kaiwu, maxsplit=1,
                     flags=re.M)
     if len(vast) != 2:
-        raise OracleError("spec/Kaiwu: Kaiwu-Vast 段未找到")
+        raise OracleError("sdd/spec/Kaiwu: Kaiwu-Vast 段未找到")
     m = re.search(r"^\|\s*\*\*hmon SRAM\*\*\s*\|\s*`(0x[0-9a-fA-F_]+)`\s*\|"
                   r"\s*(\d+)\s*KiB\s*\|", vast[1], re.M)
     if not m:
-        raise OracleError("spec/Kaiwu: Vast hmon SRAM row not found")
+        raise OracleError("sdd/spec/Kaiwu: Vast hmon SRAM row not found")
     sram_base = int(m.group(1).replace("_", ""), 16)
     sram_size = int(m.group(2)) * 1024
     start = sram_base - (hmon_ha << 42)
@@ -207,7 +207,7 @@ def facts(root=".") -> dict:
         raise OracleError("spec §4.4: async_intr_mask 全 1 句缺")
 
     # §3.4：switch_run_mode 初值 3（hypv）、deleg 初值全 1、向量写忽略低 2 位，
-    # 以及 hmon 自身的四类同步 mask 初值（`spec/DADAO-12` §3.4 表）。
+    # 以及 hmon 自身的四类同步 mask 初值（`sdd/spec/DADAO-12` §3.4 表）。
     cg3 = _section(spec, "### 3.4 cg3", "### 3.5 cg4")
     m = re.search(r"hmon 自身\s*`(0x[0-9A-Fa-f_]+)`", cg3)
     if not m:
@@ -248,11 +248,11 @@ def facts(root=".") -> dict:
         if name not in causes:
             raise OracleError("contract-see 缺原因 %s" % name)
 
-    # 运行模式编码（`spec/Kaiwu`）。
+    # 运行模式编码（`sdd/spec/Kaiwu`）。
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", kaiwu)
     if not m:
-        raise OracleError("spec/Kaiwu: 模式编码句未找到")
+        raise OracleError("sdd/spec/Kaiwu: 模式编码句未找到")
     modes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
 
@@ -333,7 +333,7 @@ def savejump_cause_info(f: dict) -> int:
     """受控 `CFXREG` 的 `cg4 rc5` 期望：触发指令（`cfx2rd hmon, cg3, rc4, rd6`）。
 
     指令字 = opc[31:24] | cfxha[23:18] | cg[17:12] | rc[11:6] | rd[5:0]
-    （`contracts/opcodes.yaml` 的 `cfx2rd_crrr_cfx` 字段位）。
+    （`sdd/data/opcodes.yaml` 的 `cfx2rd_crrr_cfx` 字段位）。
     """
     return (f["cfx2rd_op"] | (f["hmon"] << 18) | (SAVEJUMP_CG << 12)
             | (SAVEJUMP_RC << 6) | 6)

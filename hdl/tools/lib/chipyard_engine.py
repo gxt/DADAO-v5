@@ -233,7 +233,7 @@ def _read(path):
 
 
 # ---------------------------------------------------------------------------
-# Loader window (spec/Kaiwu: the application image lives in
+# Loader window (sdd/spec/Kaiwu: the application image lives in
 # [entry, entry + image_window), profile truth = tests/ee-tiny/runtime.yaml)
 # ---------------------------------------------------------------------------
 _ELF_MAGIC = b"\x7fELF"

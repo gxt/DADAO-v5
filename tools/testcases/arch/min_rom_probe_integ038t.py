@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """Min ROM probe for address-space Step 1 (PTBR / ptw_enable).
 
-Spec sources (expectations derived by hand from spec/ + the frozen ADR, never
+Spec sources (expectations derived by hand from sdd/spec/ + the frozen ADR, never
 from the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md /: CPU address 48 bits;
+  - sdd/spec/DADAO-12-SEE-主管系统运行环境.md /: CPU address 48 bits;
     addr[47:42] == 0 is the memory window (VA[41:0]); 1..63 are cfx internal
     spaces; single PTBR stores PPN[55:16] (64 KiB aligned, no valid bit);
     ptw_enable = 0 => high6=0 access/fetch => CFXMEM (current-mode cfx, never
     a pmem pass-through); write PTBR / enable=1 has no implicit TLB flush;
     reset PTBR = 0, ptw_enable = 0.
-  - spec/DADAO-12 cfx_ptw register table: cfx_ptw_enable (cg8 rc8),
+  - sdd/spec/DADAO-12 cfx_ptw register table: cfx_ptw_enable (cg8 rc8),
     cfx_ptw_ptbr (cg9 rc0); pahi/pthi/perm entries are gone.
-  - spec/DADAO-12 : reserved cfx (6-14, 16-31, 35-61) plain ld/st => CFXMEM.
+  - sdd/spec/DADAO-12 : reserved cfx (6-14, 16-31, 35-61) plain ld/st => CFXMEM.
   - .tao/adr/adr-0039-address-space-ptbr-ptw.md D1–D8（Step 1）
-  - spec/Kaiwu-测试机运行环境.md / (test-machine exit codes and the
+  - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine exit codes and the
     Step 1 implementation scope).
-  - contracts/opcodes.yaml (ld/st/jump/set.zw/or.w/cfx2rd/cfx2rc encodings).
+  - sdd/data/opcodes.yaml (ld/st/jump/set.zw/or.w/cfx2rd/cfx2rc encodings).
 
 Not covered here (explicitly out of Step 1; see the task's completion notes):
   - PTE format / page-table walk / page faults: implemented in Step 2 and
@@ -48,7 +48,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -105,7 +105,7 @@ PTBR_MASK = 0x00FF_FFFF_FFFF_0000
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):

@@ -1,13 +1,13 @@
 @@ tests/arch/hmon/hmon_rtl.S — `cfx_hmon`（cfxha 3）RTL 探针
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12` §3.4–§3.8 / §4.4 的 `cfx_hmon`：寄存器面、hypv 向量、
+@@ `sdd/spec/DADAO-12` §3.4–§3.8 / §4.4 的 `cfx_hmon`：寄存器面、hypv 向量、
 @@ 保存-跳转、四类同步 mask（`HCASE=1`）与保留 rc / RO 写的拒绝面
 @@ （`HCASE=2`）。同一份槽序与期望由 `hmon_oracle.py` 派生，QEMU 驱动
 @@ `check_hmon.py` 与 RTL 承载 `check_hmon_rtl.py` 共用。
 @@
 @@ 载体差异：RTL 的 BootROM（`bootrom_vast.bin`）以 **cfx_power/hypv** 交付
-@@ 测试体（`spec/Kaiwu` 启动链，power → hmon → 测试本体）；访问 `cfx_hmon`
+@@ 测试体（`sdd/spec/Kaiwu` 启动链，power → hmon → 测试本体）；访问 `cfx_hmon`
 @@ 的 cfx 轴由 hmon 自身 `cg3 rc2` 的源位 63 放行（复位值 `0x7FFF_..F7`）。
 @@ 故障经共享的 Tiny 保存-跳转处理器（`firmware/tiny/cfx_hmon_tiny.S`）：
 @@ 它在数据页 `+0x00/+0x08/+0x10` 记录 cause / cause_ip / cause_info，并从

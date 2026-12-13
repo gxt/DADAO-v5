@@ -15,7 +15,7 @@
     指令的区间（与执行器的归并规则一致）。
 
 指令字/助记符从**同一份镜像**读取（ELF PT_LOAD 段 + BootROM 的 hmon 段），用
-`contracts/opcodes.yaml` 的编码表译码；不使用 QEMU 反汇编、不解释语义。
+`sdd/data/opcodes.yaml` 的编码表译码；不使用 QEMU 反汇编、不解释语义。
 
 `-d cpu` 不提供内存观测，因此 trace 不含内存写回（两个模型各自
 可观测内存时再扩展；字段口径见 `idl/docs/trace-format.md`）。
@@ -226,12 +226,12 @@ class ImageMap:
 
 
 class Decoder:
-    """`contracts/opcodes.yaml` 编码表（只译码，不解释语义）。"""
+    """`sdd/data/opcodes.yaml` 编码表（只译码，不解释语义）。"""
 
     def __init__(self, path=None):
         import yaml
         records = yaml.safe_load(
-            Path(path or (REPO_ROOT / "contracts" / "opcodes.yaml"))
+            Path(path or (REPO_ROOT / "sdd" / "data" / "opcodes.yaml"))
             .read_text(encoding="utf-8"))
         self.entries = [(int(str(r["mask"]), 0), int(str(r["value"]), 0), r)
                         for r in records]

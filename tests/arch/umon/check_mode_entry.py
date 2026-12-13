@@ -3,11 +3,11 @@
 
 判据（期望值）全部**现场**从规范/合约派生，不从 RTL 或被测镜像反推：
 
-  * cause 位索引：`spec/DADAO-12-SEE-主管系统运行环境.md`（二）的
+  * cause 位索引：`sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（二）的
     “monitor 异常编号”表（`CFXTRAP`/`CFXREG`/`CFXPERM`/`ILLI` …）；
-  * `CFXPERM` 的编码：`.tao/contracts/contract-see.md`（`1 << 7`）——扁平模型下
+  * `CFXPERM` 的编码：`sdd/contracts/contract-see.md`（`1 << 7`）——扁平模型下
     cfx 来源掩码拒绝**只置 `CFXPERM`**、高位位图全 0（`/D3`）；
-    `.tao/contracts/contract-see.md` / `spec` 的权限类位图作为第二来源；
+    `sdd/contracts/contract-see.md` / `spec` 的权限类位图作为第二来源；
   * 运行模式编码（`user`/`supv`/`hypv`）与 cfx 编号（`umon`/`smon`/`hmon`）：
     `spec` 的模式表与 cfx 表；
   * `<mode>_switch_run_mode` 复位值：`spec` 的寄存器表；
@@ -32,8 +32,8 @@ import subprocess
 import sys
 import pathlib
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
-CONTRACT = ".tao/contracts/contract-see.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+CONTRACT = "sdd/contracts/contract-see.md"
 
 
 class OracleError(Exception):

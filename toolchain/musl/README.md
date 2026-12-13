@@ -5,7 +5,7 @@ DADAO 的 Linux 用户态 C 库底座（**M8**：无内核的 Linux 用户态栈
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`。
-- 规范：`docs/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0005`（多源锁）、`ADR-0006`（浅裸镜像）、`ADR-0025`（M8 路线：`P1` 静态全在 musl 上）。
+- 规范：`sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0005`（多源锁）、`ADR-0006`（浅裸镜像）、`ADR-0025`（M8 路线：`P1` 静态全在 musl 上）。
 - 范围（阶段 A2/A3）：**静态最小集**——`arch/dadao/**`（12 文件）+ `src/setjmp/dadao/**` + `src/thread/dadao/__set_thread_area.s` + `configure`（唯一被改的上游文件：加 `dadao*) ARCH=dadao` 分支）。`P2` 阶段追加 **`ldso/dlstart.c`**（`DL_DYNAMIC_FROM_LOAD_BASE`）与 **`src/thread/dadao/syscall_cp.s`**（可取消系统调用），并改 `crt_arch.h`/`reloc.h`/`arch.mak`/`bits/syscall.h.in`（共 19 补丁；再追加 `src/signal/dadao/sigsetjmp.s`）。
 
 ### 移植要点

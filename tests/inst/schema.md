@@ -9,8 +9,8 @@
 > 的内联期望。**不得**据此重建 YAML 载体。
 
 `tests/inst/base/*.yaml` 的向量 schema。所有字段与语义期望值**独立派生自**锁定的
-规范与合约（`spec/`、`.tao/contracts/contract-isa.md`、`contracts/opcodes.yaml`、
-`contracts/legality_rules.yaml`、`.tao/adr/adr-0004-test-machine.md`），
+规范与合约（`sdd/spec/`、`sdd/contracts/contract-isa.md`、`sdd/data/opcodes.yaml`、
+`sdd/data/legality_rules.yaml`、`.tao/adr/adr-0004-test-machine.md`），
 **不得**从 LLVM 汇编输出或 QEMU 运行结果反推。
 
 每个 `base/*.yaml` 文件是一个 YAML 列表，每个元素是一条 test case。
@@ -21,8 +21,8 @@
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `mnemonic` | string | 0.5.4 助记符（对应 `contracts/opcodes.yaml` 的 `mnemonic`） |
-| `id` | string | opcode 身份（对应 `contracts/opcodes.yaml` 的 `id`；**唯一**） |
+| `mnemonic` | string | 0.5.4 助记符（对应 `sdd/data/opcodes.yaml` 的 `mnemonic`） |
+| `id` | string | opcode 身份（对应 `sdd/data/opcodes.yaml` 的 `id`；**唯一**） |
 | `format` | string | 指令格式（普通字段，不入覆盖率主键） |
 | `class` | string | 向量类别：`encoding` / `legality` / `semantic` / `boundary` / `overlap` |
 | `encoding` | object | 见下「`encoding` 子结构」 |
@@ -52,7 +52,7 @@
 #### 保留编码 case（`encoding.reserved: true`）
 
 保留编码（QFC 主表 / MISC 子表空白单元格）**无** `id` 身份
-（`contracts/opcodes.yaml` 只含已定义编码），故无法满足检查 7/8。
+（`sdd/data/opcodes.yaml` 只含已定义编码），故无法满足检查 7/8。
 方案 A（已裁定）以 `encoding.reserved: true` 显式标记。
 
 ```yaml
@@ -142,10 +142,10 @@
 
 ### 机器几何、token 与 `profiles`
 
-- 几何真源：`contracts/machine.yaml`（几何/能力）+ `contracts/exec-envs.yaml`
+- 几何真源：`sdd/data/machine.yaml`（几何/能力）+ `sdd/data/exec-envs.yaml`
   （执行环境）+ `tests/ee-{tiny,vast}/runtime.yaml`（测试侧运行布局）。
   驱动统一接受 `--profile {tiny,vast}`，环境变量 `DADAO_TEST_PROFILE` 可替代，
-  缺省 `tiny`；套件开关在 `contracts/tests-matrix.yaml`。
+  缺省 `tiny`；套件开关在 `sdd/data/tests-matrix.yaml`。
 - 几何敏感字段允许符号 token：`@RAM_BASE`、`@RAM_END`、`@SP`、`@BOOTROM_BASE`、
   `@ENTRY`、`@RESET_PC`，可带**单个** `+0x…`/`-0x…` 偏移。适用于
   `input_state.rd/rb/ra`、`input_state.memory[].address/value`、
@@ -226,13 +226,13 @@
 | `IALIGN` | 取指非对齐 | 条款 |
 | `RASOF` | RegRAS 溢出 | 条款 |
 | `RASUF` | RegRAS 下溢 | 条款 |
-| `CFXMEM` | 非法核内地址访问；未映射地址也归此项（当前运行模式 monitor） | `spec/Kaiwu` |
+| `CFXMEM` | 非法核内地址访问；未映射地址也归此项（当前运行模式 monitor） | `sdd/spec/Kaiwu` |
 
 ## 覆盖率要求
 
-- **M1 scope**：`contracts/opcodes.yaml` 中 `scope == "m1"` 的 **151 条**。
+- **M1 scope**：`sdd/data/opcodes.yaml` 中 `scope == "m1"` 的 **151 条**。
   不得排除 RA 存取/块赋值或 `swym`；`fence` 属 `scope: m9`（设计决策 起为 `ciii`）；原专门非法指令已删除（设计决策）。
-- **主键 `id`**（对应 `contracts/opcodes.yaml` 的 `id`，**唯一**）。
+- **主键 `id`**（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）。
   `format` 保留为普通字段，不入覆盖率主键。
 - 每个 M1 身份 `id` 至少 1 条对应 class 的 case；算术/移位类还需
   `boundary`；条件赋值 `overlap` 按 C-27 deferred。

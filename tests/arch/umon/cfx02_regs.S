@@ -5,7 +5,7 @@
 @@ 目的：只覆盖 `DADAO-12` §3.4–§3.8 的寄存器文件语义与 `cfxreg` 轴的权限
 @@ 判定，不测 U/S 模式进入路由、不测异步中断、不测
 @@ cfx0/cfx2 的内部空间访问。所有实测值经 `__REC` 写进结果缓冲，由
-@@ `check_cfx02_regs.py` 从 `spec/` 与 `.tao/contracts/` 现场派生的期望逐条
+@@ `check_cfx02_regs.py` 从 `sdd/spec/` 与 `sdd/contracts/` 现场派生的期望逐条
 @@ 比对；本文件只按规范字段摆放地址/数据，不当判据。
 @@
 @@ 覆盖（`DADAO-12` §3.1–§3.8、`ADR-0065`、`contract-see`）：
@@ -44,7 +44,7 @@
 
 	.equ PATTERN64, 0x123456789ABCDEF0
 
-	@@ Vast 测试机几何（`spec/Kaiwu` §1.1）：本体在 hmon SRAM 运行，
+	@@ Vast 测试机几何（`sdd/spec/Kaiwu` §1.1）：本体在 hmon SRAM 运行，
 	@@ 结果缓冲 = hmon base + 0x1000、SYS_EXIT 参数块 = hmon base + 0x0030。
 	@@ `inst_test.inc` 的 `machine-tiny.inc` 给的是 Tiny 主 SRAM 地址，
 	@@ 在 Vast 上不可写（cfxha 63 的 SRAM 已迁到 0xffff_0000_0000）。

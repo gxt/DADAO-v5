@@ -3,8 +3,8 @@
 
 Two kinds of checks:
 
-  * doc (pure Python, no QEMU): parse spec/DADAO-22 / and
-    ``.tao/contracts/contract-see.md`` and assert the SBI table shape.
+  * doc (pure Python, no QEMU): parse sdd/spec/DADAO-22 / and
+    ``sdd/contracts/contract-see.md`` and assert the SBI table shape.
   * ``runtime`` (min-ROM, QEMU): the probe embeds a **test-only** cfx_pmem SBI
     provider in the ROM handler area.  It is NOT a production implementation:
     the repository has no firmware host for cfx_pmem yet (smon does not
@@ -12,10 +12,10 @@ Two kinds of checks:
     here, and the production provider is left to a separate task.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-22 (error codes; -5 = SBI_ERR_BUSY), (FID 0-8 table,
+  - sdd/spec/DADAO-22 (error codes; -5 = SBI_ERR_BUSY), (FID 0-8 table,
     START/STATUS/WAIT semantics; no SBI_PMEM_GET_SRAM).
-  - .tao/contracts/contract-see.md / (projection of the same rules).
-  - spec/DADAO-12 (cg15 DMA hardware semantics: START self-clear,
+  - sdd/contracts/contract-see.md / (projection of the same rules).
+  - sdd/spec/DADAO-12 (cg15 DMA hardware semantics: START self-clear,
     BUSY/DONE(W1C)/ERROR(W1C)/ERR_CODE one-hot, BUSY ignores writes).
   Never from the QEMU implementation.
 
@@ -56,7 +56,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -88,8 +88,8 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ047t")
 TIMEOUT = 40
 
-SPEC_SBI = os.path.join(_REPO, "spec", "DADAO-22-SBI-主管系统二进制接口.md")
-CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
+SPEC_SBI = os.path.join(_REPO, "sdd", "spec", "DADAO-22-SBI-主管系统二进制接口.md")
+CONTRACT_SEE = os.path.join(_REPO, "sdd", "contracts", "contract-see.md")
 
 # the body runs at RESET_PC + 0x1000 inside the
 # 4 MiB bootrom-image, after the shared power -> hmon identity-PTW prelude.
@@ -142,7 +142,7 @@ MAGIC2 = 0x99AA_BBCC_DDEE_FF00
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):
@@ -671,7 +671,7 @@ def main():
         QEMU = args.qemu
 
     if args.list:
-        print("%-28s %s" % (DOC_CASE, "doc: spec/contract SBI table shape (offline)"))
+        print("%-28s %s" % (DOC_CASE, "doc: sdd/spec/contract SBI table shape (offline)"))
         for n, d, _fn, _dump in CASES:
             print("%-28s %s" % (n, d))
         return 0

@@ -40,7 +40,7 @@
 | m24-testcases-007 | 2026-12-12 20:40 | tests/ 任务号 1973→0 + 注释瘦身；签名数据重生成 |
 | m24-qemu-001 | 2026-12-12 20:25 | sim/qemu+tools 任务号 254→0 + 注释瘦身（25 补丁重导出） |
 | m24-infra-007 | 2026-12-12 19:22 | 删 5 组过拟合门控（issues 计数锁/hmon/se 20 行/pte/wuming/arch），保留 manifests-guard |
-| m24-infra-003 | 2026-12-12 18:52 | docs/fpga/contracts/idl/spec 任务号 572→0 + 文档瘦身 |
+| m24-infra-003 | 2026-12-12 18:52 | docs/fpga/sdd/data/idl/spec 任务号 572→0 + 文档瘦身 |
 | m24-infra-002 | 2026-12-12 18:43 | tools/ 任务号全清（1386→0/全仓 5932）+ 注释瘦身；修复机械删号损坏 |
 | m24-infra-006 | 2026-12-12 18:05 | 删 k5/k6 的 §4a 文档锚与 retirement 表；审计 A/B/C，C 类 8 项待裁 |
 | m24-testcases-008 | 2026-12-12 17:50 | embench-iot 4 份补丁任务号 2→0 + 注释瘦身（私有树重导出） |

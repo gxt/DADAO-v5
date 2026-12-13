@@ -3,7 +3,7 @@
 # 用途：chipyard 时序任务（…020 等）的功能回归基线。每个
 # `tests/inst/**/*.S` 镜像在 chipyard `WumingTinyConfig` 上运行，签名流逐字节
 # 与「改前 RTL 钉住的 oracle」比较；镜像自身的检查点期望内联在 `.S`，由
-# `spec/` 独立派生（`tests/inst/README.md`「汇编载体」）。本文件只登记「哪些镜像
+# `sdd/spec/` 独立派生（`tests/inst/README.md`「汇编载体」）。本文件只登记「哪些镜像
 # 进时序回归」，不携带任何实测值。
 #
 # 运行时另加一个集中零号寄存器探针（由任务证据脚本生成），

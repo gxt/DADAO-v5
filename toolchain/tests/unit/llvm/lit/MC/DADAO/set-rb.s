@@ -3,7 +3,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=asm %s | %FileCheck %s --check-prefix=ASM
 @@ RUN: %llvm_objdump -d --triple=dadao-unknown-elf %t | %FileCheck %s --check-prefix=NOPSEUDO
 
-@@ `set.rb rb, imm64` / `set.rb rb, rs` (spec/SimRISC-03
+@@ `set.rb rb, imm64` / `set.rb rb, rs` (sdd/spec/SimRISC-03
 @@ §set.rb).  rb has no set.ow variant, so constants always seed with
 @@ set.zw (fill 0) and correct the other wydes with or.w; all-ones therefore
 @@ needs set.zw + 3x or.w.  Register moves select rd2rb / rb2rb.

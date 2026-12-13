@@ -1,6 +1,6 @@
 /* mcmodel_far.lds -- far code-layout link script.
  *
- * Geometry follows the tiny profile (contracts/machine.yaml + tests/ee-tiny/
+ * Geometry follows the tiny profile (sdd/data/machine.yaml + tests/ee-tiny/
  * runtime.yaml).
  * `.text.start` (crt stub) sits at the Tiny ROM base; app `.text` starts at the
  * profile entry (0xffff_ff00_2000, `MAIN_SRAM_BASE + 0x2000`).  The `.far`

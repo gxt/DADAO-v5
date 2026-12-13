@@ -1,4 +1,4 @@
-@@ power_rearm.inc — FPGA 多放核（spec/Kaiwu §5.5、§6.2.1）
+@@ power_rearm.inc — FPGA 多放核（sdd/spec/Kaiwu §5.5、§6.2.1）
 @@
 @@ runtime（crt0 / semihost_tohost 终端出口）完成 SYS_EXIT 并落定结果后，回
 @@ 放核轮询等待下一例：把 `rb3` 置为 `POWER_REARM_MAGIC`，再跳到复位向量

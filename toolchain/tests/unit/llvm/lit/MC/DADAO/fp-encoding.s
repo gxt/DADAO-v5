@@ -5,7 +5,7 @@
 @@ RUN: echo 'fosclb rf4, rf6, rf8' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=OLD-RF
 
 @@ FP (scope: fp) encoding round-trip: all 57 instructions.
-@@ Bytes are hand-computed from contracts/opcodes.yaml:
+@@ Bytes are hand-computed from sdd/data/opcodes.yaml:
 @@   32-bit big-endian word = (op<<24)|(ha<<18)|(hb<<12)|(hc<<6)|hd
 @@   rrii: ha=ra, hb=rb, [11:0]=imm12
 @@   rrri: ha=ra, hb=rb, hc=rc, hd=immu6

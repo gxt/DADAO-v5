@@ -13,7 +13,7 @@
     折叠结果；f-string 插值不折叠（不可判定）；函数体里的字面量**不算常量**
     （自测/注入用的临时树 fixture 都在函数体内，按此口径天然排除）。
   * `Makefile` —— **变量赋值**的右值（`NAME = ...` / `:=` / `+=` / `?=`），
-    注释与 recipe 里的散文不算常量（recipe 里 `docs/Process-07` 这类简称是
+    注释与 recipe 里的散文不算常量（recipe 里 `sdd/process/Process-07` 这类简称是
     文档名，不是路径）。
 
 判定口径：
@@ -26,7 +26,7 @@
   * 另排除：`/tmp/**`、URL（`scheme://`）、glob/占位（`*` `?` `[` `{` `<` `>` `$` `~`）、
     含 `:` 的 `file:line`/`refs/heads/...` 形 token、含空白或反斜杠的串；
   * 去掉行尾标点（`.` `,` `;`）与截断后缀 `-` 后再判（散文里常见的
-    「…paths.py.」「docs/Process-01-」不算候选）。
+    「…paths.py.」「sdd/process/Process-01-」不算候选）。
 
 **只报告、不修改**：不存在 ≠ 一定错（也可能是运行期才生成的产物），所以脚本只
 打印 `文件:行: 路径`，由人判断是否真死引用。
@@ -100,7 +100,7 @@ def _top_entries(root: Path) -> set[str]:
 def _candidate(text: str, top: set[str]) -> str | None:
     """把一段字符串判成「仓内路径」并归一，否则 None。"""
     text = text.strip()
-    # 散文里的行尾标点 / 前缀截断：`…paths.py.`、`docs/Process-01-`
+    # 散文里的行尾标点 / 前缀截断：`…paths.py.`、`sdd/process/Process-01-`
     while text and text[-1] in ".,;":
         text = text[:-1]
     if text.endswith("-") or len(text) < 3:

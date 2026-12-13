@@ -58,7 +58,7 @@
 	TEST_LDM  17, ldm.o,   {rd5:rd5}, rb3, TEST_DATA + 0x020, rd19, 0x000, MDUMP + 0x1C8, 1, 0x8000000000000000
 	TEST_LDM  18, ldm.o,   {rd5:rd5}, rb3, TEST_DATA + 0x088, rd19, 0x000, MDUMP + 0x1D0, 1, 0xFFFFFFFFFFFFFFFF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n_pre]
@@ -104,7 +104,7 @@ __rb0p:
 	@@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT_M        26, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0x0, rd19, 0x000
 	@@ 整段越出地址窗口（首元素在 SRAM 尾、后续元素越界）⇒ CFXMEM
-	@@ 基址字在 Tiny MemRAS 区（`spec/Kaiwu` +0x3F000..+0x40000）、镜像不装载：
+	@@ 基址字在 Tiny MemRAS 区（`sdd/spec/Kaiwu` +0x3F000..+0x40000）、镜像不装载：
 	@@ 触发前先写入已知值 0x0F1E2D3C4B5A6978（rd5 预置 0），使四侧读同一值
 	@@ ⇒ 部分写回 dst=['rd5']、val=已知值可比
 	TEST_FAULT_M        27, ldm.o, {rd5:rd6}, CFXMEM, rb3, 0xFFFFFF03FFF8, rd19, 0x000, rd5, 0x0F1E2D3C4B5A6978

@@ -34,7 +34,7 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      row closed, so the TIMER stays pending while the kernel runs; user-mode
      timer coverage is the kselftest `timers` suite.
   P 64 KiB ABI: `AT_PAGESZ` equals the page size derived from
-     the image's `.config` **and** `spec/DADAO-12 §2.2.2`, `mmap` results are
+     the image's `.config` **and** `sdd/spec/DADAO-12 §2.2.2`, `mmap` results are
      page-aligned, every `PT_LOAD` is page-aligned (count read from the built
      `/init.musl`), and `brk` maps whole pages.
   R  reverse assertions: no monitor named-termination trace, no `unknown cause`,
@@ -45,14 +45,14 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
 Every expectation is derived, never restated:
 
   * page size / shift              -> that image's ``.config`` **and**
-                                      ``spec/DADAO-12 §2.2.2`` (the two must agree)
-  * superpage size / max order     -> ``spec/DADAO-12 §2.2.1``, the Kconfig default
-  * run-mode encoding              -> ``spec/DADAO-12 §1`` (the mode table)
-  * cause ids                      -> ``spec/DADAO-13 §2`` (via the K2 probe parser)
+                                      ``sdd/spec/DADAO-12 §2.2.2`` (the two must agree)
+  * superpage size / max order     -> ``sdd/spec/DADAO-12 §2.2.1``, the Kconfig default
+  * run-mode encoding              -> ``sdd/spec/DADAO-12 §1`` (the mode table)
+  * cause ids                      -> ``sdd/spec/DADAO-13 §2`` (via the K2 probe parser)
   * errno shape                    -> ``contract-syscall §9``
   * syscall numbers                -> the locked snapshot of ``contract-syscall §1.2``
                                       (sha256-checked by the probe parser)
-  * `sc` success/failure values    -> ``spec/SimRISC-12 §1``
+  * `sc` success/failure values    -> ``sdd/spec/SimRISC-12 §1``
   * `CLONE_*` bits, `SIGSEGV`/`SIGTERM`, `EXIT_ZOMBIE`
                                    -> the image's own uapi/generic headers
   * clocksource freq / tick target -> ``contract-see §3``, ``asm/time.h``
@@ -91,7 +91,7 @@ SCRATCH = (Path(os.environ.get("K5G_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/check-k5") / "check-linux-k5")
 
-SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
+SPEC_DADAO12 = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 MAKEFILE = _REPO / "Makefile"
 L3_RUN = _REPO / "tools" / "testcases" / "l3_run.py"
 SERIES = _REPO / "kernel" / "linux" / "series"
@@ -274,9 +274,9 @@ def spec_section(path: Path, start: str, end: str, what: str) -> str:
 
 
 def page_shift_from_spec() -> int:
-    """``spec/DADAO-12 §2.2.2``: the page-offset width, in bits."""
+    """``sdd/spec/DADAO-12 §2.2.2``: the page-offset width, in bits."""
     body = spec_section(SPEC_DADAO12, "#### 2.2.2", "\n#### ",
-                        "spec/DADAO-12 §2.2.2")
+                        "sdd/spec/DADAO-12 §2.2.2")
     m = re.search(r"页内偏移为\s*(\d+)\s*位", body)
     if m:
         return int(m.group(1))
@@ -287,7 +287,7 @@ def page_shift_from_spec() -> int:
 
 
 def superpage_bytes() -> int:
-    """``spec/DADAO-12 §2.2.1``: the superpage size, in bytes."""
+    """``sdd/spec/DADAO-12 §2.2.1``: the superpage size, in bytes."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     m = re.search(r"超页\s*(\d+)\s*MiB", text)
     if not m:
@@ -296,7 +296,7 @@ def superpage_bytes() -> int:
 
 
 def run_mode(name: str) -> int:
-    """``spec/DADAO-12 §1``'s two-bit encoding of a run mode (``user``/``supv``)."""
+    """``sdd/spec/DADAO-12 §1``'s two-bit encoding of a run mode (``user``/``supv``)."""
     text = SPEC_DADAO12.read_text(encoding="utf-8")
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -306,13 +306,13 @@ def run_mode(name: str) -> int:
             m = re.search(r"0b([01]{2})", cells[0])
             if m:
                 return int(m.group(1), 2)
-    raise SystemExit(f"check_k5: spec/DADAO-12 §1 has no mode {name!r}")
+    raise SystemExit(f"check_k5: sdd/spec/DADAO-12 §1 has no mode {name!r}")
 
 
 def cause_ids() -> dict[str, int]:
     table = k2trap.spec_cause_table()
     if not table:
-        raise SystemExit("check_k5: spec/DADAO-13 §2 cause table is empty")
+        raise SystemExit("check_k5: sdd/spec/DADAO-13 §2 cause table is empty")
     return {name: cid for cid, name in table}
 
 
@@ -688,7 +688,7 @@ def judge_p(rep: Report, text: str, rc: int, config: str | None) -> None:
         rep.check(g, f"{name} 报了 {loads} 次（每段一次）", loads,
                   len([n for n in seen if n == name]))
 
-    rep.check(g, "AT_PAGESZ 现场值 == spec/.config 的页大小", hexs(size),
+    rep.check(g, "AT_PAGESZ 现场值 == sdd/spec/.config 的页大小", hexs(size),
               got_of(rows, "a1_pagesz"))
     rep.check(g, "AT_PAGESZ 只出现一次", "0x1", got_of(rows, "a1_pagesz_once"))
     rep.check(g, "512 MiB 粒度分配成功", hexs(superpage),

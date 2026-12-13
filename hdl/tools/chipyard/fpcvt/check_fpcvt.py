@@ -6,7 +6,7 @@ Observed on the Kaiwu-Tiny Verilator harness, one image per class
 the class bits), every slot compared against
 
   A1 the independent model (`idl/tools/idl_fp.py`, derived from
-     spec/SimRISC-07 -- never from this tree's RTL), and
+     sdd/spec/SimRISC-07 -- never from this tree's RTL), and
   A2 the pinned pre-change-RTL oracle (`fpcvt_oracle.json`, written only by
      `--pin` against a binary built from the pre-change patch set).
 
@@ -71,7 +71,7 @@ def expected_slots(part):
         else:
             raise ValueError(kind)
         # ft results write only the low 32 bits; the probe presets the high
-        # half of the destination (`spec/SimRISC-07 `).
+        # half of the destination (`sdd/spec/SimRISC-07 `).
         ft = (kind in ("min", "max", "i2f", "sclb") and fmt == G.FT) or \
              (kind == "f2f" and dew == 8)
         if ft:

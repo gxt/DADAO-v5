@@ -5,16 +5,16 @@
 期望值**现场**从真源派生，不从实现观测值反推：
 
   * `cfx_pmem` 的 cfxha（32）、SRAM 基址/大小、`cg15` 行号与位定义、
-    `ERR_CODE` one-hot：`spec/DADAO-12`、`spec/Kaiwu`；
+    `ERR_CODE` one-hot：`sdd/spec/DADAO-12`、`sdd/spec/Kaiwu`；
   * DMA 与 D-cache 的一致性（软件 `clean`/`invalidate` 的顺序与粒度）：
-    `spec/DADAO-12`「DMA 与 D-cache 的一致性（软件负责）」+；
+    `sdd/spec/DADAO-12`「DMA 与 D-cache 的一致性（软件负责）」+；
   * 源身份 = 源 cfxha（`TIMER` = 15、`PMEM_DMA` = 32）、monitor `cg15 rc2`
     掩码、源 `cg16` mask/pending/ack、`cg15` 捕获缓冲 / 每次进入整体覆盖 /
-    同一界多源一次进入：`spec/DADAO-12`、
+    同一界多源一次进入：`sdd/spec/DADAO-12`、
     `contract-see`；
   * `escape cfxHA` 的 `imms18` SBZ、`cg5 rc0`–`rc3` 出口意图与三类拒绝：/；
   * `CFXREG`/`CFXESC`/`ILLI` 位号：`contract-see`；
-  * `cfx2rd`/`cfx2rc`/`escape` 编码：`contracts/opcodes.yaml`；
+  * `cfx2rd`/`cfx2rc`/`escape` 编码：`sdd/data/opcodes.yaml`；
   * `cause_ip`：ELF 符号（投递发生在“下一条指令的边界”，该指令未执行）。
 
 `pmem.S`（RTL 寄存器面探针）的 `facts` 已是本节

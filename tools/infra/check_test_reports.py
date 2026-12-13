@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L1 gate: `docs/TestReports/` report hygiene.
 
-Rules = `docs/TestReports/README.md` + `docs/Process-09-测试组织规范.md`
+Rules = `docs/TestReports/README.md` + `sdd/process/Process-09-测试组织规范.md`
 「测试报告归属」.  Four static assertions (no rendering / no formatting):
 
 R1  no runtime absolute path in a report body: `/tmp/<x>`, `/home/<x>` or a

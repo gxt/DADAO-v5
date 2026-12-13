@@ -3226,7 +3226,7 @@
           "gem5_exit": null,
           "gem5_capability": "simulator/loader",
           "gem5_reason": "non-guest simulation end ((no GEM5_EXIT_CAUSE)), rc=-6: not a guest status",
-          "qemu_reason": "ISS-255: corpus regression/flockfile-list.c:31 \"void *p = buf + pos;\" over \"static unsigned char buf[1<<20]\" (byte-granular, no width rounding) => an 8-byte store can be 4 mod 8; contracts/legality_rules.yaml:158 declares the MALIGN fault \u2026"
+          "qemu_reason": "ISS-255: corpus regression/flockfile-list.c:31 \"void *p = buf + pos;\" over \"static unsigned char buf[1<<20]\" (byte-granular, no width rounding) => an 8-byte store can be 4 mod 8; sdd/data/legality_rules.yaml:158 declares the MALIGN fault \u2026"
         },
         {
           "case": "regression/fpclassify-invalid-ld80",

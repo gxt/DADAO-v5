@@ -3,8 +3,8 @@
 
 背景：重定位类型号 / 名有两个**人读正文落点**——
 
-  - .tao/contracts/contract-elf.md **「类型与编号」**（ELF 对象 ABI 侧）；
-  - .tao/contracts/contract-dynlink.md **「DADAO 重定位类型总表」**（动态链接侧）。
+  - sdd/contracts/contract-elf.md **「类型与编号」**（ELF 对象 ABI 侧）；
+  - sdd/contracts/contract-dynlink.md **「DADAO 重定位类型总表」**（动态链接侧）。
 
 两边都是**人读表**（非生成物）⇒ 会漂移。本门控把「两份现行表逐行一致」落为机械
 判据：**类型号 ↔ 名**的映射必须**完全相同**（本轮只比号与名；公式 / 场景列不在
@@ -42,8 +42,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (标签, 文件, 小节标题锚点)
 SECTIONS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
-    ("elf", ".tao/contracts/contract-elf.md", re.compile(r"^###\s*§2\.2\b")),
-    ("dynlink", ".tao/contracts/contract-dynlink.md", re.compile(r"^###\s*§4\.3\b")),
+    ("elf", "sdd/contracts/contract-elf.md", re.compile(r"^###\s*§2\.2\b")),
+    ("dynlink", "sdd/contracts/contract-dynlink.md", re.compile(r"^###\s*§4\.3\b")),
 )
 
 # 表格行：| <号> | `R_DADAO_<名>` | …

@@ -1,6 +1,6 @@
 # MEMORY — DADAO-v5 入口页（指针 + 反套用清单 + 权威文档地图）
 
-> **维护规则**：本页只承载三样——① **入口指针**（导航）；② **DADAO 反套用清单**（与主流 ISA 的硬差异，防止 AI 用其他 ISA 经验补全）；③ **权威文档地图**（职责、读取顺序、冲突处置）。**不复述规范正文**；正文以 `spec/`、`contracts/`/`.tao/contracts/`、`.tao/adr/` 为准，复制必漂移。
+> **维护规则**：本页只承载三样——① **入口指针**（导航）；② **DADAO 反套用清单**（与主流 ISA 的硬差异，防止 AI 用其他 ISA 经验补全）；③ **权威文档地图**（职责、读取顺序、冲突处置）。**不复述规范正文**；正文以 `sdd/spec/`、`sdd/data/`/`sdd/contracts/`、`.tao/adr/` 为准，复制必漂移。
 >
 > **`discussing.md` 只记未裁决项（用户 2026-11-19）**：已裁决的内容该迁到其它文档或 `docs/DDLN/` 的立即转移，没有保留价值的直接删除；裁决落定后不得留在 `discussing.md` 里堆积。
 
@@ -38,12 +38,12 @@
 | 交互目录（`$TAO_ROOT` / 结构 / 模块表） | `.tao/README.md` |
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
 | 任务文件 | `.tao/tasks/<module>/` |
-| 技术规范（上游 + v5 自定；索引 / 分册清单） | `spec/` + `spec/README.md` |
+| 技术规范（上游 + v5 自定；索引 / 分册清单） | `sdd/spec/` + `sdd/spec/README.md` |
 | 工具链层（LLVM/musl/picolibc 的补丁树、测试与脚本） | `toolchain/README.md`（`m23-toolchain-001` 起） |
 | 仿真器层（QEMU/gem5 的补丁树、测试与脚本） | `sim/README.md`（`m23-sim-001` 起；`hdl/` 只留 chipyard） |
-| 工程流程规范 + 仓库级索引 | `docs/Process-0x` + `docs/README.md` |
+| 工程流程规范 + 仓库级索引 | `sdd/process/Process-0x` + `docs/README.md` |
 | DDLN 讲义（篇目索引） | `docs/DDLN/README.md`（**讲义，不是实现判据**；`DD-*` 是唯一真源，直接编辑） |
-| 合约（归一化叙述 / 机器可读数据） | `.tao/contracts/contract-*.md` / `contracts/` |
+| 合约（归一化叙述 / 机器可读数据） | `sdd/contracts/contract-*.md` / `sdd/data/` |
 | 代码模型 / 打包规范（REL26 边 ≤ 32 MiB；单 DSO 可执行区跨度 < 30 MiB） | `.tao/adr/adr-0036-code-model.md` §D4/D7 + `make check-code-range` |
 | 构建 / 测试节点（机型 / 组网 / 软件包 / 就绪判据） | `.tao/knowledge/nodes.md` |
 | 参考仓库（只读工作树 / 锁文件） | `.cache/refs/` + 根 `.manifests.toml` 的 `[[reference]]` |
@@ -55,7 +55,7 @@
 
 ### 机型 × 平台承载方式（tiny / vast / user）
 
-真源：`contracts/machine.yaml`（几何与能力）；本表只记「各平台用哪个入口选机型」。
+真源：`sdd/data/machine.yaml`（几何与能力）；本表只记「各平台用哪个入口选机型」。
 
 | 平台 / 入口 | tiny | vast | user |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@
 
 ## DADAO 反套用清单
 
-> 以下为**硬约束**；涉及这些内容时先查 `spec/` 对应篇目与相关 ADR，不得套用 RISC-V / x86 / ARM 经验补全。
+> 以下为**硬约束**；涉及这些内容时先查 `sdd/spec/` 对应篇目与相关 ADR，不得套用 RISC-V / x86 / ARM 经验补全。
 
 - **页大小 64 KiB**，不是 4 KiB；VA 42 位 / PA 56 位，单 PTBR；不要套多级页表/4K 页。
 - **IP = 当前指令地址**，不是 PC+4；分支/相对寻址按当前 IP 计算。
@@ -86,44 +86,44 @@
 - **没有 CZSO/flags 条件码**；用 `cmp` 三值与 `br.*`/`cs.*`。
 - **立即数是 16 位 wyde-position/分片拼接**，不是 RISC-V `lui/addi` 那套。
 - **cfx 不是 CSR**：用 `trap`/`escape`/`cfx2rd`/`cfx2rc`；`escape` 的 `imms18` bit1 选帧（0=cg5、1=cg9），cg5 偏移 0/+4、cg9 只允许 0（汇编 `imms20 ∈ {0,4,8}`，其它 ILLI）；`excp_cause_ip` 可写不等于安全边界。
-- **两轴权限 + 保留 cfxha**：不要套 RISC-V 中断/CSR 模型；cfx 异常/中断按 `spec/DADAO-12` 的流程。
-- **指令「条数/功能」的判据是 id，不是助记符**（用户 2026-11-19）：id = **助记符 + 格式 + 寄存器组**（如 `ld.o` 有 `_ra`/`_rb`/`_rd`/`_rf` 四个 id，分属四节）。数指令、判覆盖、分任务、写 operation 一律以 `contracts/opcodes.yaml` 的 `id` 为准；**同一助记符在不同节/不同寄存器组出现时不得重复计数或跨节合并**（实例：按助记符统计曾把 01 册 38 条算成 90 条）。
+- **两轴权限 + 保留 cfxha**：不要套 RISC-V 中断/CSR 模型；cfx 异常/中断按 `sdd/spec/DADAO-12` 的流程。
+- **指令「条数/功能」的判据是 id，不是助记符**（用户 2026-11-19）：id = **助记符 + 格式 + 寄存器组**（如 `ld.o` 有 `_ra`/`_rb`/`_rd`/`_rf` 四个 id，分属四节）。数指令、判覆盖、分任务、写 operation 一律以 `sdd/data/opcodes.yaml` 的 `id` 为准；**同一助记符在不同节/不同寄存器组出现时不得重复计数或跨节合并**（实例：按助记符统计曾把 01 册 38 条算成 90 条）。
 - **窄读不改高位**（用户 2026-11-19，`m15-idl-012` R2）：`lr.b`/`lr.w`/`lr.t` 只写 `rd` 的低 8/16/32 位，**高位保持原值**——既不是 `ld.ub/uw/ut` 的零扩展，也不是 RISC-V `lr.w` 的符号扩展（`X[xd] = sext(load_value[31:0], 32)`）。见 `discussing.md` N24。
 - **`rb0`/`ra0` 特殊**：`rb0` 是当前 IP，`ra0` 是 DADAO MemRAS；`ret rd0, 0` 等边界不能按其他 ISA 猜。
-- **浮点/ABI**：`rf0` 状态位、`long double = binary128`、聚合/多返回值规则按 `contract-abi`/`spec/DADAO-21` 为准。
-- **浮点行为以 IEEE-754 2019 为准（用户 2026-11-12）**：浮点设计与实现过程中出现的**任何差分**（本核 / QEMU / gem5 / hardfloat / `spec/SimRISC-07` 之间），一律以 **IEEE-754 2019** 规定的行为裁决；`SimRISC` 指令系统与各模拟器须据此**更新和修订**。**「与既有实现一致」不构成保留依据**；若确有偏离，必须在 spec 里显式写明为有意偏离并给理由。
-- **测试机不是通用平台**：BootROM/RAM/复位/地址映射按 `spec/Kaiwu` + `ADR-0004`。
+- **浮点/ABI**：`rf0` 状态位、`long double = binary128`、聚合/多返回值规则按 `contract-abi`/`sdd/spec/DADAO-21` 为准。
+- **浮点行为以 IEEE-754 2019 为准（用户 2026-11-12）**：浮点设计与实现过程中出现的**任何差分**（本核 / QEMU / gem5 / hardfloat / `sdd/spec/SimRISC-07` 之间），一律以 **IEEE-754 2019** 规定的行为裁决；`SimRISC` 指令系统与各模拟器须据此**更新和修订**。**「与既有实现一致」不构成保留依据**；若确有偏离，必须在 spec 里显式写明为有意偏离并给理由。
+- **测试机不是通用平台**：BootROM/RAM/复位/地址映射按 `sdd/spec/Kaiwu` + `ADR-0004`。
 - **三层命名不互换**（`ADR-0055`）：项目/ISA = `DADAO`（三元组 `dadao-unknown-elf`）、核 = `Wuming`（generator `dadao-wuming`）、cfx 寄存器堆 = `Gewu`（generator `dadao-gewu`）、**整机 = `Kaiwu`**（机型 `tiny`/`vast`；QEMU 机器串 `kaiwu-tiny`/`kaiwu-vast`，**无旧名别名**）。改名只换名字，编码/几何/契约值不变。
-- **不确定时**：先查 `spec/` 对应篇目；不猜；spec 冲突或语义不明，直接问用户。
+- **不确定时**：先查 `sdd/spec/` 对应篇目；不猜；spec 冲突或语义不明，直接问用户。
 
 ## 权威文档地图
 
-### spec/ — 技术规范正文
+### sdd/spec/ — 技术规范正文
 
 - 承载 DADAO 的行为、编码、ABI、异常、测试机等**技术真源**。
-- 入口：`spec/README.md`（分册清单、册维护约定、规范修订流程）。
+- 入口：`sdd/spec/README.md`（分册清单、册维护约定、规范修订流程）。
 - 实现前先查对应分册；DDLN 只作讲义，不作实现判据。
 - 与其它文档冲突时，以 spec + 已 Accepted ADR 为准；冲突未消解时停下问用户。
 - **M14 已定口径（曾记于 `discussing.md`，已按「只记未决项」规则移出）**：TLB 失效=同步语义见 `m14-spec-006`；内存异常判定顺序（先看 `VA[47:42]`）与「规范不引入缺页/COW」见 `DADAO-12 §2.2.6`；semihosting 指针=PA 见 `contract-semihosting §2`；中断 mask 查当前运行模式 monitor 行见 `DADAO-12 §5.2（三）`；`cause_info` 编码见 `ADR-0056`；异常帧内禁 semihosting 见 `DADAO-12 §5.2/§5.3` + `m14-linux-017`。
 
-### contracts/ 与 .tao/contracts/ — 合约与投影
+### sdd/data/ 与 sdd/contracts/ — 合约与投影
 
-- `contracts/`：机器可读数据（`opcodes.yaml`、合法性规则、cfx 别名等）。
-- `.tao/contracts/`：人读归一化合约（`contract-isa`/`contract-abi`/`contract-see` 等）。
+- `sdd/data/`：机器可读数据（`opcodes.yaml`、合法性规则、cfx 别名等）。
+- `sdd/contracts/`：人读归一化合约（`contract-isa`/`contract-abi`/`contract-see` 等）。
 - 作用：投影 spec、门控与验收的输入；**不是第二套自由文本**。
 - spec ↔ 合约不一致时，按门控修正源/投影，不静默选择一边。
 
-### docs/Process-0x — 工程流程
+### sdd/process/Process-0x — 工程流程
 
 - 承载角色、任务状态机、门控分层、测试组织、归档、文档规范。
-- 入口：`docs/README.md`、`docs/Process-07-门控分层规范.md`。
+- 入口：`docs/README.md`、`sdd/process/Process-07-门控分层规范.md`。
 - 只回答“怎么做工程”，不回答“DADAO 语义是什么”。
 
 ### .tao/adr/ — 决策与理由
 
 - 承载架构/契约/流程决策；`Accepted` 决策有约束力。
-- 决策变更按 `docs/Process-03`：新增 ADR、标 `Superseded`，或经用户授权的就地修订。
-- ADR 与 spec/contract 冲突、或 ADR 本身不明时：**停下问用户**，不自行裁决。
+- 决策变更按 `sdd/process/Process-03`：新增 ADR、标 `Superseded`，或经用户授权的就地修订。
+- ADR 与 sdd/spec/contract 冲突、或 ADR 本身不明时：**停下问用户**，不自行裁决。
 
 ## 历史与归档
 

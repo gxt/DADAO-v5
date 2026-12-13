@@ -1,7 +1,7 @@
 @@ id：cfx2rd_crrr_cfx.S — cfx2rd crrr
-@@ 语义：rdHD ← cfx_<cfxHA>_cgHB_rcHC（cfx 寄存器 → rd 寄存器组；`spec/SimRISC-11`） 目标 cfx 为 reserved（6–14、16–31、34–60）⇒ ILLI；目标为已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32/33/34…）或已实现 cfx 的未定义/只写 cg·rc ⇒ CFXREG （`spec/Kaiwu`；`contracts/legality_rules.yamlencode_cfx_reserved`）。
+@@ 语义：rdHD ← cfx_<cfxHA>_cgHB_rcHC（cfx 寄存器 → rd 寄存器组；`sdd/spec/SimRISC-11`） 目标 cfx 为 reserved（6–14、16–31、34–60）⇒ ILLI；目标为已分配但本 profile 未实现的 cfx（Tiny：cfx0/1/2/4/5/32/33/34…）或已实现 cfx 的未定义/只写 cg·rc ⇒ CFXREG （`sdd/spec/Kaiwu`；`sdd/data/legality_rules.yamlencode_cfx_reserved`）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ 被读寄存器取 Tiny 已实现的 cfx3(hmon)/cfx63(power) 的 cg3/cg4/cg6（`spec/Kaiwu`）； 期望值按 `spec/DADAO-12`、与 `spec/Kaiwu` 的地址图内联
+@@ 被读寄存器取 Tiny 已实现的 cfx3(hmon)/cfx63(power) 的 cg3/cg4/cg6（`sdd/spec/Kaiwu`）； 期望值按 `sdd/spec/DADAO-12`、与 `sdd/spec/Kaiwu` 的地址图内联
 @@ cfx 共有寄存器 cg0–cg2、cg4 rc4/rc5（cause id/info）、 cg5（出口意图）、cg7（配置/计数/scratch）、cg15 rc2（`cfx_<monitor>_async_intr_mask`，
 
 	.include "tests/inst/macros/inst_test.inc"
@@ -36,13 +36,13 @@
 	cfx2rd	cfx_hmon, cg4, rc4, rd5
 	__CHECK_RD   7, rd5, 1                      @@ excp_cause_id = CFXTRAP（启动移交留下有效帧）
 
-	@@ ---- semantic：hmon 的 cg6 空间描述（`spec/DADAO-12`）----
+	@@ ---- semantic：hmon 的 cg6 空间描述（`sdd/spec/DADAO-12`）----
 	cfx2rd	cfx_hmon, cg6, rc0, rd5
 	__CHECK_RD   8, rd5, 3                      @@ desc：exists | SRAM
 	cfx2rd	cfx_hmon, cg6, rc1, rd5
 	__CHECK_RD   9, rd5, (HMON_BASE - (3 * 0x40000000000))   @@ start：核内偏移 0x3FF_0000_0000
 	cfx2rd	cfx_hmon, cg6, rc2, rd5
-	__CHECK_RD  10, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu，M19 几何）
+	__CHECK_RD  10, rd5, 0x2000                 @@ size：8 KiB（sdd/spec/Kaiwu，M19 几何）
 	cfx2rd	cfx_hmon, cg6, rc3, rd5
 	__CHECK_RD  11, rd5, 7                      @@ attr：R | W | X
 
@@ -52,7 +52,7 @@
 	cfx2rd	cfx_power, cg6, rc1, rd5
 	__CHECK_RD  13, rd5, (BOOTROM_BASE - (63 * 0x40000000000))
 	cfx2rd	cfx_power, cg6, rc2, rd5
-	__CHECK_RD  14, rd5, 0x2000                 @@ size：8 KiB（spec/Kaiwu，M19 几何）
+	__CHECK_RD  14, rd5, 0x2000                 @@ size：8 KiB（sdd/spec/Kaiwu，M19 几何）
 	cfx2rd	cfx_power, cg6, rc3, rd5
 	__CHECK_RD  15, rd5, 5                      @@ attr：R | X
 
@@ -75,9 +75,9 @@
 	cfx2rd	cfx_hmon, cg6, rc2, rd3
 	__CHECK_RD  21, rd3, 0x2000
 
-	@@ ---- semantic：cg4 rc1 = `prev cfx code`（入口记录，只读；`spec/DADAO-12`）----
-	@@ 期望 0x3F（= cfx_power 63）的独立 oracle：复位 cfx = cfx_power（`spec/Kaiwu`），
-	@@   boot 交接 power 以 `trap cfx_hmon` 移交（`spec/Kaiwu`），第 4 步
+	@@ ---- semantic：cg4 rc1 = `prev cfx code`（入口记录，只读；`sdd/spec/DADAO-12`）----
+	@@ 期望 0x3F（= cfx_power 63）的独立 oracle：复位 cfx = cfx_power（`sdd/spec/Kaiwu`），
+	@@   boot 交接 power 以 `trap cfx_hmon` 移交（`sdd/spec/Kaiwu`），第 4 步
 	@@   把当时的 `inner_cfx_code`（= 63）存进 hmon 帧 ⇒ rc1 = 63。
 	@@ 写 rc1 ⇒ `CFXREG`（入口记录 HW/RO），该路径由故障例 29 覆盖。
 	cfx2rd	cfx_hmon, cg4, rc1, rd5

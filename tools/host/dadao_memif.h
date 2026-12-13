@@ -7,7 +7,7 @@
 //   vast : smon SRAM [0x0bff_0000_0000, +64 KiB)
 //          hmon SRAM [0x0fff_0000_0000, +64 KiB)
 //
-// `spec/Kaiwu-测试机运行环境.md` §6.2.1: host TSI may only touch SRAM; the
+// `sdd/spec/Kaiwu-测试机运行环境.md` §6.2.1: host TSI may only touch SRAM; the
 // BootROM and every other cfx-internal window are rejected.  The per-window
 // fixed offsets (VERSION / EXIT_BLOCK / MAILBOX / tohost / fromhost / params)
 // are the same on both profiles; only the base and size differ.
@@ -32,7 +32,7 @@ constexpr addr_t kSramBase = 0xffff'ff00'0000ULL;
 constexpr size_t kSramSize = 0x4'0000;  // 256 KiB
 
 // Fixed offsets inside the load window (spec). Identical for
-// Tiny's main SRAM and the Vast smon/hmon 64 KiB mode SRAMs (spec/Kaiwu §1.1).
+// Tiny's main SRAM and the Vast smon/hmon 64 KiB mode SRAMs (sdd/spec/Kaiwu §1.1).
 constexpr addr_t kVersionOff = 0x0000;    // 8 B
 constexpr addr_t kExitBlockOff = 0x0030;  // 16 B: +0x30 reason, +0x38 code
 constexpr addr_t kMailboxOff = 0x0100;    // 8 B magic

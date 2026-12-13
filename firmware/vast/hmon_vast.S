@@ -2,7 +2,7 @@
 @@
 @@ Linked at HMON_BASE + 0x2000 (0x0fff_0000_2000; 64 KiB mode SRAM code
 @@ window) and entered by `trap cfx_hmon, <boot_magic>` from the Vast power
-@@ stage.  Per spec/Kaiwu: SIGNATURE at +0x1000, code +0x2000..+0xBFFF,
+@@ stage.  Per sdd/spec/Kaiwu: SIGNATURE at +0x1000, code +0x2000..+0xBFFF,
 @@ stack +0xC000..+0xFFFF (SP = base + 0x10000).  Scratch data (the page-table
 @@ template and the SYS_EXIT block) sits at +0xBE00 so it never clobbers the
 @@ header/DUMP/SIGNATURE regions.
@@ -15,7 +15,7 @@
 @@ 保持本固件入口，故 body 的同步异常仍由 `hmon_fault` 处理。smon 保留，本阶段
 @@ 不使用。
 @@
-@@ Page table PTE (spec/DADAO-12):
+@@ Page table PTE (sdd/spec/DADAO-12):
 @@   HSJU=0xC (H=1, S=1, U=J=0), PPN[55:29]=i, SPF=0xFF,
 @@   flags P/SP/D/A/G/X/W/R = 0xEF
 @@   i = 0..3 -> PA i*512 MiB; L1 index VA[41:29] selects entry i.
@@ -35,7 +35,7 @@
 @@       (imms18 is SBZ, no +4 offset);
 @@     * HMON_FAULT_POLICY=1 (exit, bootrom_step5_inst.bin): exit code =
 @@       monitor segment 0xC0 | (run_mode << 4) | cause_bit_index
-@@       (spec/Kaiwu) so the inst harness observes the machine fault
+@@       (sdd/spec/Kaiwu) so the inst harness observes the machine fault
 @@       exactly as the vector expects it (no 0xB7 mask).  The policy runs in
 @@       hmon, i.e. hypv (bit5:4 = 11), hence the 0xF0 base.
 @@     * An unmatched cause stays on hmon_exit_b7 (unhandled fault).
@@ -136,7 +136,7 @@ hmon_fault:
 	escape	cfx_hmon				@@ 返回点 = cg5 rc3（imms18 = 0）
 	swym	0
 	.else
-	@@ exit: explicit cause -> spec/Kaiwu monitor code.
+	@@ exit: explicit cause -> sdd/spec/Kaiwu monitor code.
 	@@ The policy runs in hmon (hypv, bit5:4 = 11): code = 0xF0 | index.
 	.macro	HMON_FAULT_CODE cause, code
 	set.rd rd7, \cause

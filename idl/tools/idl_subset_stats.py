@@ -10,7 +10,7 @@ M17 的执行器用 Python 重写 IDL 前端（用户 2026-11-20 定，不用 Ru
 
 计数口径
 --------
-* 扫描面 = `idl/SimRISC-*.idl` + `idl/lib/*.idl`（**不含** `spec/` 里的渲染结果，
+* 扫描面 = `idl/SimRISC-*.idl` + `idl/lib/*.idl`（**不含** `sdd/spec/` 里的渲染结果，
   两者逐字节相等由 `idl/tools/idl_render.py --check` 保证）。
 * 「次数」= 出现次数；一律先抹掉两处自然语言（`#` 行尾注释、`description { … }` 自由文本块）
   再统计——它们会引述伪码；只有 `S01`–`S03` 按原文统计（`S01`/`S02` 是注释、`S03` 是文件头）。
@@ -43,9 +43,9 @@ IDL_REL = "idl"
 LIB_REL = "idl/lib"
 SUBSET_DOC = "idl/docs/syntax-subset.md"
 WIDTH_DOC = "idl/docs/width-rules.md"
-OPCODES_REL = "contracts/opcodes.yaml"
-SEMANTICS_REL = "spec/IDL-ISA语义描述语言与语义库.md"
-CONTRACT_ISA_REL = ".tao/contracts/contract-isa.md"
+OPCODES_REL = "sdd/data/opcodes.yaml"
+SEMANTICS_REL = "sdd/spec/IDL-ISA语义描述语言与语义库.md"
+CONTRACT_ISA_REL = "sdd/contracts/contract-isa.md"
 
 
 class CheckError(Exception):
@@ -423,7 +423,7 @@ def check_subset_doc(root: Path, rows: list[tuple[str, str, int, tuple[str, int]
     if bad:
         raise CheckError(f"{SUBSET_DOC}: 构造计数/出处不一致:\n  " + "\n  ".join(bad))
 
-    # 总 operation 数与 contracts/opcodes.yaml 独立对账（不从 IDL 自证）
+    # 总 operation 数与 sdd/data/opcodes.yaml 独立对账（不从 IDL 自证）
     id_rows = [r for r in rows if r[0] == "S01"]
     total = id_rows[0][2]
     opcodes = opcode_ids(root)
@@ -483,24 +483,24 @@ RULES: dict[str, tuple[str, str, str]] = {
     "W19": (CONTRACT_ISA_REL, "1.5", r"rb\[47:0\]"),
     "W20": (CONTRACT_ISA_REL, "1.6", r"大端序"),
     "W21": (CONTRACT_ISA_REL, "2.5", r"octa（64 位）"),
-    "W22": ("spec/SimRISC-00-指令系统设计.md", "2.3", r"只写目的寄存器低 32 位，高 32 位保持原值"),
-    "W23": ("spec/SimRISC-04-64位数据运算.md", "1.3", r"结果（-1/0/1）写入目的寄存器全 64 位"),
-    "W24": ("spec/SimRISC-04-64位数据运算.md", "2.2", r"算术右移，高位补"),
-    "W25": ("spec/SimRISC-04-64位数据运算.md", "2.2", r"低位补零"),
-    "W26": ("spec/SimRISC-08-32位数据运算.md", "1.1", r"溢出部分静默丢弃"),
-    "W27": ("spec/SimRISC-12-其它指令.md", "1.1", r"只写低 32/16/8 位"),
+    "W22": ("sdd/spec/SimRISC-00-指令系统设计.md", "2.3", r"只写目的寄存器低 32 位，高 32 位保持原值"),
+    "W23": ("sdd/spec/SimRISC-04-64位数据运算.md", "1.3", r"结果（-1/0/1）写入目的寄存器全 64 位"),
+    "W24": ("sdd/spec/SimRISC-04-64位数据运算.md", "2.2", r"算术右移，高位补"),
+    "W25": ("sdd/spec/SimRISC-04-64位数据运算.md", "2.2", r"低位补零"),
+    "W26": ("sdd/spec/SimRISC-08-32位数据运算.md", "1.1", r"溢出部分静默丢弃"),
+    "W27": ("sdd/spec/SimRISC-12-其它指令.md", "1.1", r"只写低 32/16/8 位"),
     "W28": (SEMANTICS_REL, "2", r"imms12"),
 }
 
 @dataclass(frozen=True)
 class Undefined:
-    """一条「本仓规范未定义」：文档行须写明 anchor；`spec/` 与 `.tao/contracts/` 的散文
+    """一条「本仓规范未定义」：文档行须写明 anchor；`sdd/spec/` 与 `sdd/contracts/` 的散文
     （剥掉代码块）全文都**不出现** absent（出现 ⇒ 已有出处，不该再列「未定义」）。"""
     anchor: str
     absent: str
 
 
-# 未定义项：凡本仓 `spec/` 与 `.tao/contracts/` 都查不到定义的，一律列这里，不自行裁定。
+# 未定义项：凡本仓 `sdd/spec/` 与 `sdd/contracts/` 都查不到定义的，一律列这里，不自行裁定。
 # 只剩 3 个本仓 `.idl` 不使用的 UDB 内建转换；语言语义 U04–U10 已由语言规范 §1.1 定义，
 # 对应探测随之删除（否则会反转成「已有出处却仍列未定义」）。
 UNDEFINED: dict[str, Undefined] = {
@@ -612,7 +612,7 @@ def check_width_doc(root: Path) -> str:
     if bad:
         raise CheckError(f"{WIDTH_DOC}: 规则出处不一致:\n  " + "\n  ".join(bad))
 
-    spec_files = sorted((root / "spec").glob("*.md")) + sorted((root / ".tao/contracts").glob("*.md"))
+    spec_files = sorted((root / "sdd" / "spec").glob("*.md")) + sorted((root / "sdd/contracts").glob("*.md"))
     for uid, spec in sorted(UNDEFINED.items()):
         if spec.anchor not in undefined[uid]:
             bad.append(f"{uid}: 文档行未写明 {spec.anchor!r}")
@@ -621,7 +621,7 @@ def check_width_doc(root: Path) -> str:
         for path in spec_files:
             hits += len(re.findall(spec.absent, strip_fences(path.read_text(encoding="utf-8"))))
         if hits:
-            bad.append(f"{uid}: spec/ 或 .tao/contracts/ 散文里出现 {hits} 次 /{spec.absent}/ "
+            bad.append(f"{uid}: sdd/spec/ 或 sdd/contracts/ 散文里出现 {hits} 次 /{spec.absent}/ "
                        f"⇒ 已定义，不从「未定义」")
     if bad:
         raise CheckError(f"{WIDTH_DOC}: 未定义清单不自洽:\n  " + "\n  ".join(bad))

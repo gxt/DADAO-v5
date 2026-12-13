@@ -5,7 +5,7 @@
  * table and ``arch/dadao/wuming_latency.hh``; no gem5 headers and no gem5
  * build are needed, so the figure can be checked on its own.
  *
- * Checked contract (spec/SimRISC-12.tao/contracts/contract-isa
+ * Checked contract (sdd/spec/SimRISC-12sdd/contracts/contract-isa
  * , user ruling 2026-11-27):
  *   * N = immu18[11:0], 12 bits, no cap (0 <= N <= 4095);
  *   * total cycles = 2 + N; ``extraFromTotal`` therefore returns 1 + N, which

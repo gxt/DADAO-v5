@@ -17,7 +17,7 @@
   E3 semihosting「无返回」服务（`SYS_WRITEC`/`SYS_EXIT*`）与 `SYS_CLOCK` 的 `rd8`
      不是架构语义（QEMU 写 `0xdeadbeef` / 宿主时钟）⇒ 该步起 `rd8` 退出比对；
   E4 全 64 槽（`ra0` + `ra1..ra63`）按值比：统一环形约定（`phys(i) = 1 +
-     ((base + i) % 63)`，`spec/SimRISC-00 §2.4.3` 与各平台实现）保证窗口外
+     ((base + i) % 63)`，`sdd/spec/SimRISC-00 §2.4.3` 与各平台实现）保证窗口外
      残留槽也逐槽一致，不再有窗口过滤或跳过集。
 
 用法：

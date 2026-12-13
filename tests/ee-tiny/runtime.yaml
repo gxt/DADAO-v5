@@ -1,8 +1,8 @@
 # tests/ee-tiny/runtime.yaml — Tiny 执行环境的测试侧运行布局
 #
 # 机器几何（BootROM/RAM/reset_pc）、硬件能力（ptw/hmon/…）与 run_modes 真源在
-# `contracts/machine.yaml`；执行环境（机型/引擎/load.kind）在
-# `contracts/exec-envs.yaml`；套件开关在 `contracts/tests-matrix.yaml`。
+# `sdd/data/machine.yaml`；执行环境（机型/引擎/load.kind）在
+# `sdd/data/exec-envs.yaml`；套件开关在 `sdd/data/tests-matrix.yaml`。
 #
 # 本文件只承载**测试资产/驱动需要、契约明确不收录**的运行期布局（用户裁定
 # 2026-11-18）：应用入口、栈、装载窗口、退出记录槽等。改这些字段只改这里，
@@ -10,7 +10,7 @@
 #
 # Tiny：raw `-kernel` 与 ELF 入口统一为 `kernel_base`（`kernel_reserved = 0`，
 # 镜像前无保留字节），应用入口 = `kernel_base + kernel_reserved`
-# （spec/Kaiwu）；`tests/ee-tiny/tests_freestanding_tiny.lds`
+# （sdd/spec/Kaiwu）；`tests/ee-tiny/tests_freestanding_tiny.lds`
 # 与 `tests_inst_tiny.lds` 提供同一 entry。
 entry: 0xFFFF_FF00_2000
 sp: 0xFFFF_FF03_F000
@@ -35,9 +35,9 @@ signature_base: 0xFFFF_FF00_1000
 #   tests/inst 用 tests_inst_tiny.lds，不引入该符号。
 stack_size: 0x6000
 guard_size: 0x1000
-# Tiny 的 cfx3 hmon 是最小「保存-跳转」处理器（spec/Kaiwu），
+# Tiny 的 cfx3 hmon 是最小「保存-跳转」处理器（sdd/spec/Kaiwu），
 # 不写 RAM fault 记录槽 ⇒ null。
 fault_record: null
 # cfx0/cfx 寄存器堆在 Tiny 上不完整（arch/semihosting 套件不走 Tiny，
-# 见 `contracts/tests-matrix.yaml`）；驱动据此不要求 hypv 运行模式。
+# 见 `sdd/data/tests-matrix.yaml`）；驱动据此不要求 hypv 运行模式。
 cfx: false

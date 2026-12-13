@@ -74,7 +74,7 @@ def check_trace(records) -> list[str]:
         if not isinstance(rec["pc"], str) or not _HEX64.match(rec["pc"]):
             bad(pos, f"pc={rec['pc']!r} 不是 0x+16 位十六进制")
         # UNDI（保留编码）没有 operation id：只允许「有指令字 + 该记录是 UNDI
-        # 异常」时 id/mn 为 null（`spec/DADAO-12 §3.6`：UNDI = 1<<9）。
+        # 异常」时 id/mn 为 null（`sdd/spec/DADAO-12 §3.6`：UNDI = 1<<9）。
         exc_value = rec["exc"]
         undi_exc = False
         if isinstance(exc_value, dict) and isinstance(exc_value.get("cause"), str):

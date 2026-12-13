@@ -2,7 +2,7 @@
 """009t-audit.py — ISA 向量全量再审计：独立重推导/覆盖统计脚本。
 
 功能：
-  1. 读取 contracts/opcodes.yaml + tests/inst/base/*.yaml
+  1. 读取 sdd/data/opcodes.yaml + tests/inst/base/*.yaml
   2. 按 contract-isa.md 公式逐条重算 semantic/boundary/overlap 期望值
   3. 与向量数据比对，报告 mismatch
   4. 输出逐族统计（case 数、active/deferred、各类分布）
@@ -879,7 +879,7 @@ def recompute_expected(case, word, fields, by_key, verbose=False):
             _do_ra_push(inp_ra, expected_ra, return_addr)
 
     # ── riii ret ────────────────────────────────────────────────
-    # ISS-099: 向量 id 为 M1 身份名 `ret_riii_ra`（contracts/opcodes.yaml），
+    # ISS-099: 向量 id 为 M1 身份名 `ret_riii_ra`（sdd/data/opcodes.yaml），
     # 旧的连字符判据匹配不上导致 ctrl-ret 全部 skip；此处改用 M1 身份名。
     elif fmt == "riii" and insn == "ret_riii_ra":
         # ret: PC = ra63 low 48 bits
@@ -1251,9 +1251,9 @@ def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_dir = os.path.abspath(os.path.join(script_dir, "..", ".."))
 
-    opcodes_path = os.path.join(repo_dir, "contracts", "opcodes.yaml")
+    opcodes_path = os.path.join(repo_dir, "sdd", "data", "opcodes.yaml")
     if not os.path.exists(opcodes_path):
-        print("ERROR: contracts/opcodes.yaml not found", file=sys.stderr)
+        print("ERROR: sdd/data/opcodes.yaml not found", file=sys.stderr)
         sys.exit(1)
 
     all_records, by_key = load_opcodes(opcodes_path)

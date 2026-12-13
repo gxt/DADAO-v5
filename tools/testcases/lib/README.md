@@ -14,7 +14,7 @@
 
 > **`fp_spec_*.py` 的定位（2026-11-15）**：三探针退役（044）后，
 > 原 `tools/testcases/oracle_{fma,minmax,rnd}.py` 迁入本目录并改名 —— 它们已不是
-> 「测试 oracle」，而是 **spec 精确算术原语**（`spec/SimRISC-07`），**不是测试判据**；
+> 「测试 oracle」，而是 **spec 精确算术原语**（`sdd/spec/SimRISC-07`），**不是测试判据**；
 > 测试判据一律是 `.S` 内联期望。消费者 = `sim/tools/gem5/b7_ref.py`（B7 差分参考模型，
 > 用 `fp_spec_arith` 的 `classify`/`encode`/`floor_log2`，并与三个原语模块互证；L1
 > `check-dirs` 对其路径做存在性 + 可 import + 符号断言）。
@@ -33,7 +33,7 @@ gates consume); the QEMU runner was removed with the YAML carriers (`ISS-m20-059
 | File | Purpose |
 |------|---------|
 | `build_test_binary.py` | Builds test binary from vector YAML (single source of the binary layout) |
-| `fp_spec_arith.py` / `fp_spec_minmax.py` / `fp_spec_rnd.py` | **spec 精确算术原语**（`spec/SimRISC-07`；fma / min·max / roundToIntegral），**不是测试判据**——判据是 `.S` 内联期望；被 `sim/tools/gem5/b7_ref.py` 复用并作三实现互证 |
+| `fp_spec_arith.py` / `fp_spec_minmax.py` / `fp_spec_rnd.py` | **spec 精确算术原语**（`sdd/spec/SimRISC-07`；fma / min·max / roundToIntegral），**不是测试判据**——判据是 `.S` 内联期望；被 `sim/tools/gem5/b7_ref.py` 复用并作三实现互证 |
 | `README.md` | This file |
 
 ## Quick Start
@@ -46,7 +46,7 @@ YAML 向量执行入口（`run_qemu_test.py` 及其 `--case/--batch/--dump`）�
 ## Binary Layout
 
 The test binary is loaded at the selected profile RAM entry (`@ENTRY`, see
-`contracts/machine.yaml` + `tests/ee-<env>/runtime.yaml`):
+`sdd/data/machine.yaml` + `tests/ee-<env>/runtime.yaml`):
 
 ```
 [section 1] loader   - Set rd/rb/ra registers from input_state, write memory
@@ -89,7 +89,7 @@ Raw 4-byte encoding word from `encoding.word` field in the vector YAML.
 ### Dumper
 Dumps `rd[1..63]`, `rb[1..63]`, and `rb0` (PC) to state-dump region for diagnostics.
 
-**PC dump mechanism**: `st.o-rb` requires `rbha != rb0` (legality constraint), so `rb0` (PC) cannot be stored directly. The harness uses `rb2rd rd63, rb0, 1` to copy PC into scratch register `rd63`, then `st.o rd63, rb62, 0x400` to store it at the dump region. Encoding from `contracts/opcodes.yaml` (`rb2rd`, format `orri`, op=0x40, ha=0x36).
+**PC dump mechanism**: `st.o-rb` requires `rbha != rb0` (legality constraint), so `rb0` (PC) cannot be stored directly. The harness uses `rb2rd rd63, rb0, 1` to copy PC into scratch register `rd63`, then `st.o rd63, rb62, 0x400` to store it at the dump region. Encoding from `sdd/data/opcodes.yaml` (`rb2rd`, format `orri`, op=0x40, ha=0x36).
 
 **State-dump region** (at `0x0000_00fe_0000`, total 1032 bytes):
 
@@ -124,7 +124,7 @@ The `SYS_EXIT` epilogue writes the 64-bit argument block
 `trap` (semihosting tag).  The harness runs QEMU with
 `-semihosting-config enable=on,target=native` (ADR-0020 D7/D8).
 
-## Exit Code Protocol (spec/Kaiwu; SYS_EXIT per ADR-0020 D8)
+## Exit Code Protocol (sdd/spec/Kaiwu; SYS_EXIT per ADR-0020 D8)
 
 | Range | Source | Meaning |
 |-------|--------|---------|

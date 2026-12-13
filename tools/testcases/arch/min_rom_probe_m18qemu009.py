@@ -4,7 +4,7 @@ pending/mask/ack model (`DADAO-12` 0.8.1-rc / `ADR-0064`).
 
 Judged against the spec, never against the implementation:
 
-  * `spec/DADAO-12` / - / / /
+  * `sdd/spec/DADAO-12` / - / / /
   * `.tao/adr/adr-0064-interrupt-source-pending-mask-ack.md`
 
 Covered capability groups (task-book acceptance 1-5):
@@ -87,7 +87,7 @@ OFF_ASYNC = 0x700
 OFF_AFTER = 0x780
 
 ROM_BASE = P.ROM_BASE
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
 
 
 class OracleError(Exception):

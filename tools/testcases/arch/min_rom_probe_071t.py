@@ -2,10 +2,10 @@
 """Min ROM probe for ftmin/ftmax/fomin/fomax (754-2019 min/maxNumber).
 
 Spec sources (expectations derived from these, never from QEMU):
-  - spec/SimRISC-07: 最小最大值（minimumNumber / maximumNumber） 最小最大值（minimumNumber / maximumNumber）
-  - .tao/contracts/contract-fp.md `minmax`
-  - spec/SimRISC-00: 浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
-  - contracts/opcodes.yaml (encoding; op 0x44, ha 0x26/0x27/0x2E/0x2F)
+  - sdd/spec/SimRISC-07: 最小最大值（minimumNumber / maximumNumber） 最小最大值（minimumNumber / maximumNumber）
+  - sdd/contracts/contract-fp.md `minmax`
+  - sdd/spec/SimRISC-00: 浮点状态寄存器 (rf0[33:32] mode, rf0[4:0] flags)
+  - sdd/data/opcodes.yaml (encoding; op 0x44, ha 0x26/0x27/0x2E/0x2F)
 
 Independent oracle: every expected result is derived here from the IEEE-754
 bit patterns with exact rational arithmetic (`fractions.Fraction`), never by
@@ -39,7 +39,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -88,7 +88,7 @@ ILLI_EXIT = 0xF8
 FLAG_NV = 0x01
 FLAG_NX = 0x10
 
-# ── Instruction encoding (op / ha from contracts/opcodes.yaml) ─────────
+# ── Instruction encoding (op / ha from sdd/data/opcodes.yaml) ─────────
 
 ILLI = 0x79001000                 # fence hb=1 -> ILLI
 SWYM = 0x47880000                 # swym (padding)

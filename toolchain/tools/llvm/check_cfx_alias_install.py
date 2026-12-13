@@ -6,7 +6,7 @@ The assembler and the MCInstPrinter read the cfx alias names from
 missing copy** silently changes what assembly accepts and what disassembly
 prints -- without any build failure.  This gate makes that a hard failure:
 
-1. the source table ``contracts/cfx-aliases.txt`` exists, is non-empty and
+1. the source table ``sdd/data/cfx-aliases.txt`` exists, is non-empty and
    starts with a ``# format=1`` (legacy) or ``# format=2`` header;
 2. the build-tree copy ``.work/build/llvm/share/dadao/cfx-aliases.txt`` is
    byte-identical to the source (that is what the build-tree llvm-mc reads);
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "infra"))
 import paths  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE_REL = Path("contracts") / "cfx-aliases.txt"
+SOURCE_REL = Path("sdd/data") / "cfx-aliases.txt"
 BUILD_COPY_REL = Path(".work") / "build" / "llvm" / "share" / "dadao" / "cfx-aliases.txt"
 FORMAT_LINES = ("# format=1", "# format=2")
 
@@ -121,7 +121,7 @@ def self_test() -> int:
                "array cfx_umon_space_desc 0 7 0 16 4 canonical\n")
 
     def write_tree(base: Path, text: str = body) -> tuple[Path, Path, Path]:
-        src = base / "contracts" / "cfx-aliases.txt"
+        src = base / "sdd" / "data" / "cfx-aliases.txt"
         build = base / "build" / "share" / "dadao" / "cfx-aliases.txt"
         install = base / "install" / "share" / "dadao" / "cfx-aliases.txt"
         for path in (src, build, install):

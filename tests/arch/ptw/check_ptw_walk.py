@@ -4,8 +4,8 @@
 探针把每个检查点 / 故障帧的 8 字节实测值写进结果缓冲（`__REC`）。本脚本**不保存
 期望常量**，而是现场：
 
-  * 从 `.tao/contracts/contract-see.md` 解析 cause 大类与高位位图位号，
-    并与 `spec/DADAO-12` 逐位互校（`AGENTS.md`「Independent oracle」；扁平模型
+  * 从 `sdd/contracts/contract-see.md` 解析 cause 大类与高位位图位号，
+    并与 `sdd/spec/DADAO-12` 逐位互校（`AGENTS.md`「Independent oracle」；扁平模型
     `/D3`）；
   * 从 `tests/arch/ptw/gen_ptw_walk_tables.py`（页表几何的单一真源）取 PA/VA/
     PTE 期望值，不复制任何索引或位域。

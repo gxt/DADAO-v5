@@ -7,7 +7,7 @@ whether a failure to deliver TIMER (source cfxha 15) / PMEM_DMA (source cfxha
 no harness beyond what is needed to observe deliveries, and no
 code.
 
-Model under test (ADR-0061 R2, spec/DADAO-12):
+Model under test (ADR-0061 R2, sdd/spec/DADAO-12):
 
   * every asynchronous source is delivered to ``cfx_hart`` (cfxha 15) through
     its supv single vector ``cg15 rc15`` / ``rc6``; the source identity is the
@@ -27,10 +27,10 @@ Model under test (ADR-0061 R2, spec/DADAO-12):
     changes.  ``imms18 = 3`` and a non-zero SBZ field raise ``ILLI``.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 (cfx_hart cg15 seven slots, timer), (cfx_pmem DMA),
+  - sdd/spec/DADAO-12 (cfx_hart cg15 seven slots, timer), (cfx_pmem DMA),
      (escape frame selector), (capture buffer, mask/pending, one
     frame, every entry overwrites), (cause ids);
-  - .tao/contracts/contract-see.md «统一异步中断» (hart-first, one frame);
+  - sdd/contracts/contract-see.md «统一异步中断» (hart-first, one frame);
   - ADR-0061 R2.
 Never from the QEMU implementation.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen_isa_coverage.py — ISA↔后端覆盖矩阵（生成式，两层分列）。
 
-真源（**只读**）：``contracts/opcodes.yaml``（全部记录，不做人工挑拣）。
+真源（**只读**）：``sdd/data/opcodes.yaml``（全部记录，不做人工挑拣）。
 
 两层口径
 --------
@@ -52,7 +52,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[3]
-OPCODES_DEFAULT = REPO / "contracts" / "opcodes.yaml"
+OPCODES_DEFAULT = REPO / "sdd" / "data" / "opcodes.yaml"
 BACKEND_DIR = REPO / "toolchain/llvm-project/patches/llvm/lib/Target/DADAO"
 LIT_GEN_DIR = REPO / "toolchain/tests/unit/llvm/lit/MC/DADAO-gen"
 TSV_DEFAULT = REPO / "toolchain/tools/llvm/llvm-isa-backend-matrix.tsv"
@@ -634,7 +634,7 @@ def render_md(rows: list[dict], st: dict) -> str:
     a("# ISA↔后端覆盖矩阵（生成式，两层分列）")
     a("")
     a(f"> {RENDER}")
-    a(f"> **真源**：`contracts/opcodes.yaml`（**{st['total']}** 条 = "
+    a(f"> **真源**：`sdd/data/opcodes.yaml`（**{st['total']}** 条 = "
       f"`m1` {scope.get('m1', 0)} + `fp` {scope.get('fp', 0)} + "
       f"`excluded` {scope.get('excluded', 0)} + `m3` {scope.get('m3', 0)} + "
       f"`m8` {scope.get('m8', 0)} + `m9` {scope.get('m9', 0)}；"

@@ -4,7 +4,7 @@
 ; the f128 `log10`/`log2` libcalls, the counterparts of the
 ; `LOG_F128` entry checked in f128-codegen.ll.  `long double` is
 ; binary128 (ADR-0030) and the DADAO ISA has no `flog10`/`flog2` instruction
-; (`contracts/opcodes.yaml`, scope `fp`), so the `flog10`/`flog2` DAG nodes on
+; (`sdd/data/opcodes.yaml`, scope `fp`), so the `flog10`/`flog2` DAG nodes on
 ; f128 are `Expand`ed to out-of-line calls to the standard C `log10l`/`log2l`
 ; (RTLIB::LOG10_F128 -> RTLIB::impl_log10l_f128,
 ; RTLIB::LOG2_F128 -> RTLIB::impl_log2l_f128,

@@ -21,10 +21,10 @@ The probe checks the test-machine convention after ADR-0061 (including R2):
     it raises the current cfx's ``CFXESC`` and changes nothing.
 
 Expectations are derived by hand from the frozen spec / contract:
-  - spec/DADAO-12 - (monitor async mask), (cg15 seven slots,
+  - sdd/spec/DADAO-12 - (monitor async mask), (cg15 seven slots,
     timer), (cfx_pmem DMA), / (escape frame selector, capture),
     / (sync entry/exit, escape on cg5).
-  - .tao/contracts/contract-see.md «统一异步中断（测试机约定，hart-first）».
+  - sdd/contracts/contract-see.md «统一异步中断（测试机约定，hart-first）».
   Never from the QEMU implementation.
 
 Observation channels: everything (frame fields, pending bits, counters) is
@@ -78,7 +78,7 @@ QEMU = DEFAULT_QEMU
 WORKDIR = os.path.join(_prelude.TMP_ROOT, "min_rom_probe_integ051t")
 TIMEOUT = 120
 
-CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
+CONTRACT_SEE = os.path.join(_REPO, "sdd", "contracts", "contract-see.md")
 PATCH_DIR = os.path.join(_REPO, "sim", "qemu", "patches", "target", "dadao")
 PATCH_FILES = ("cpu.h.patch", "cpu.c.patch", "helper.c.patch")
 
@@ -129,7 +129,7 @@ ALL1 = (1 << 64) - 1
 DELEG_OPEN = 0xFFFFFFFFFFFE7FC7
 
 EXIT_PASS = 0x00
-EXIT_FAIL = 0x61   # guest FAIL segment (spec/Kaiwu)
+EXIT_FAIL = 0x61   # guest FAIL segment (sdd/spec/Kaiwu)
 
 # Timing-model-neutral bounds.
 DELTA_NS = 10_000_000
@@ -177,7 +177,7 @@ SEMI_BLOCK = EXIT_BLOCK
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):
@@ -216,7 +216,7 @@ def and_o(rdhb, rdhc, rdhd):
 
 
 def cmp_uo(rdhb, rdhc, rdhd):
-    """cmp.uo rdHB, rdHC, rdHD -> -1/0/1 (contracts/opcodes.yaml, ha 0x2A)."""
+    """cmp.uo rdHB, rdHC, rdHD -> -1/0/1 (sdd/data/opcodes.yaml, ha 0x2A)."""
     return _orrr(0x40, 0x2A, rdhb, rdhc, rdhd)
 
 

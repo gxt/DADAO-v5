@@ -311,7 +311,7 @@ board.
   leave its semihosting state (`sSemi`) without `io_semi_resp_valid`, so a
   DPI/host-style semihosting request **deadlocks on the FPGA**.  The board
   path is the `tohost`/`fromhost` polling channel in
-  `spec/Kaiwu-测试机运行环境.md` §6.4, brought up by the board flow.
+  `sdd/spec/Kaiwu-测试机运行环境.md` §6.4, brought up by the board flow.
   (TSI port), `fpga-004` (pin/wiring) and `fpga-005` (tohost result path).
   `WumingLoadMem` is likewise simulation-only: its stub never issues a
   TileLink request and only releases `initDone`.

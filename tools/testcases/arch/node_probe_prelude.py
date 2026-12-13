@@ -2,7 +2,7 @@
 """Shared Vast L3 probe prelude — one implementation for
 the 13 `ARCH_CFX_PROBES` and `min_rom_probe_046t`.
 
-Loading model (task book, spec/Kaiwu + DADAO-12):
+Loading model (task book, sdd/spec/Kaiwu + DADAO-12):
 
   * one 4 MiB `bootrom-image` (`-machine kaiwu-vast,bootrom-image=...`), **no
     `-kernel`**; the CPU resets in power (cfx63/hypv) at RESET_PC, which is
@@ -58,7 +58,7 @@ if not PROFILE.get("ptw") or not PROFILE.get("hmon"):
     raise SystemExit(
         "node_probe_prelude: profile %r has no PTW/hmon; the Vast L3 prelude "
         "only supports a profile with monitor + page-table walker "
-        "(contracts/machine.yaml)" % PROFILE.name)
+        "(sdd/data/machine.yaml)" % PROFILE.name)
 
 # 统一默认 profile（ISS-518）：下游 helper 的缺省是 tiny
 # （`machine_profile.load()` 无参；已退役的 `run_qemu_test._selected_profile()` 同），而本
@@ -67,7 +67,7 @@ if not PROFILE.get("ptw") or not PROFILE.get("hmon"):
 # 显式设成不支持的 profile 时上面的 SystemExit 已给出具名错误。
 os.environ["DADAO_TEST_PROFILE"] = PROFILE.name
 
-# --- machine geometry (single source: contracts/machine.yaml) ---
+# --- machine geometry (single source: sdd/data/machine.yaml) ---
 RAM_BASE = PROFILE.ram_base
 RAM_END = PROFILE.ram_end
 SP = PROFILE.sp
@@ -88,7 +88,7 @@ BODY_OFF = 0x1000        # probe body, reset_pc-relative
 ROM_BASE = RESET_PC + BODY_OFF
 RESET_IMAGE_OFF = RESET_PC - BOOTROM_BASE
 PT_PA = 0x3FF0_0000      # 64 KiB aligned, in RAM, below fault_record/exit
-PMEM_BASE = 0x83FF_0000_0000   # spec/Kaiwu (cfxha 32)
+PMEM_BASE = 0x83FF_0000_0000   # sdd/spec/Kaiwu (cfxha 32)
 PMEM_STAGE = PMEM_BASE + 0x1000
 
 DEFAULT_QEMU = str(_paths.host_toolchain_bin() / "qemu-system-dadao")
@@ -114,7 +114,7 @@ def default_qemu():
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml; same layout as the probe drivers)
+# Encoders (sdd/data/opcodes.yaml; same layout as the probe drivers)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm):
@@ -147,7 +147,7 @@ def add_si(rd, imms18):
 
 
 def add_si_rb(rb, imms18):
-    """add.si rb, imms18 (contracts/opcodes.yaml: opc 0x5B, riii/rb)."""
+    """add.si rb, imms18 (sdd/data/opcodes.yaml: opc 0x5B, riii/rb)."""
     return (0x5B << 24) | (rb << 18) | (imms18 & 0x3FFFF)
 
 
@@ -250,7 +250,7 @@ class Seq:
 
 
 def and_o(rdhb, rdhc, rdhd):
-    """and.o rdhb, rdhc, rdhd (contracts/opcodes.yaml: opc 0x40, ha 0x08)."""
+    """and.o rdhb, rdhc, rdhd (sdd/data/opcodes.yaml: opc 0x40, ha 0x08)."""
     return (0x40 << 24) | (0x08 << 18) | (rdhb << 12) | (rdhc << 6) | rdhd
 
 
@@ -295,7 +295,7 @@ def words_to_bytes(ws):
 
 
 def _pte(i):
-    """spec/DADAO-12 + hmon.S: HSJU=0xC (H=1,S=1,U=J=0), PPN=i, SPF=0xFF, flags=0xEF.
+    """sdd/spec/DADAO-12 + hmon.S: HSJU=0xC (H=1,S=1,U=J=0), PPN=i, SPF=0xFF, flags=0xEF.
 
     D10 base, bit-identical to firmware/vast/hmon_vast.S, for L1 0-2.
     L1 index 1 covers PA/VA [0x2000_0000, 0x4000_0000), which holds

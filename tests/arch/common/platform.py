@@ -270,14 +270,15 @@ def _run_gem5(case, ctx) -> dict:
 def _gem5_env(ctx, case_id) -> dict:
     """shim 的环境（gem5.opt / fs.py / profile / 运行期目录 / cycle table）。
 
-    `--cpu-type timing` 的访存延迟只来自生成表（`contracts/wuming-cycles.yaml`），
+    `--cpu-type timing` 的访存延迟只来自生成表（`sdd/data/wuming-cycles.yaml`），
     fs.py 的缺省路径是**相对路径**；驱动以 work-dir 为 cwd 启动 ⇒ 不设绝对路径
     时 fs.py 以 rc=2 退出，shim 把它映射成 125。这里把仓库内的
     表以绝对路径交给 gem5（timing/atomic 都无害；atomic 不读表）。
     """
     return {
         "DADAO_TEST_PROFILE": "vast",
-        "DADAO_WUMING_CYCLE_TABLE": str(Path(ctx.repo_root) / "contracts"
+        "DADAO_WUMING_CYCLE_TABLE": str(Path(ctx.repo_root) / "sdd"
+                                        / "data"
                                         / "wuming-cycles.yaml"),
         "PARITY_GEM5": str(ctx.gem5),
         "PARITY_GEM5_CONFIG": str(ctx.gem5_config),

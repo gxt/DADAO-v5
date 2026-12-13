@@ -1,4 +1,4 @@
-# DADAO cfx register coverage matrix (M20; derived from spec/DADAO-12 + .tao/contracts/contract-see + spec/Kaiwu).
+# DADAO cfx register coverage matrix (M20; derived from sdd/spec/DADAO-12 + sdd/contracts/contract-see + sdd/spec/Kaiwu).
 # Rows partition cg0-63 x rc0-63 for every non-reserved cfxha. Do not hand-tune counts; tests/data/cfx/README.md defines the rules.
 cfxha	cfx	cg	rc	regname	access	class	reset	arch	tiny	vast	qemu_user	basis	source	anchor
 0	umon	0	0	cfx_umon_user_cfxtrap	RW	sync-mask	0xFFFF_FFFF_FFFF_FFF7	implemented	not-applicable	implemented	not-applicable	—	DADAO-12 §3.1	user_cfxtrap

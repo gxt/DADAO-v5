@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_tests_index.py — `tests/*.yaml` 根级索引门控（L1）。
 
-规范来源：`docs/Process-09-测试组织规范.md` （四 scope 目录）与 （根级 case 清单）。
+规范来源：`sdd/process/Process-09-测试组织规范.md` （四 scope 目录）与 （根级 case 清单）。
 本门控只做**静态**校验，不跑被测语义（L1）。
 
 检查（全部 fail-closed；计数一律现场派生，不写死）：
@@ -79,7 +79,7 @@ TESTS_REL = "tests"
 TEST_TREE_BASES = ("tests", "toolchain/tests", "sim/tests")
 SCOPES = ("inst", "arch", "unit", "tset")
 # Process-09：unit/tset 仍用 `platforms`；inst/arch 改用 per-case `profiles`
-# （语义真源 = `contracts/exec-envs.yaml`，只读）。
+# （语义真源 = `sdd/data/exec-envs.yaml`，只读）。
 # unit 的 system = gem5 Tiny FS 承载：hmon 用例依赖 gem5
 # 构建，只做静态登记（file 存在/字段合法），`level: full` 不进 L2 `check-unit`。
 SCOPE_PLATFORMS = {
@@ -695,7 +695,7 @@ def _check_entry(
 
     # `profiles`（inst/arch）：取值 {tiny,vast,user}；
     # `user` 隐含 `vast`，`tiny` 只能裸机/内核（不得与 `user` 组合）；
-    # arch 固定 Vast（引擎/模式由 contracts/exec-envs.yaml 决定，不写用例上）。
+    # arch 固定 Vast（引擎/模式由 sdd/data/exec-envs.yaml 决定，不写用例上）。
     if "profiles" in required:
         profiles = entry.get("profiles")
         got_profiles: list[str] = []
@@ -937,7 +937,7 @@ def _write_profile_lds(root: Path, tamper: str | None = None,
         "  .bss : ALIGN(8) { __bss_start = .; *(.bss) __bss_end = .; } > RAM\n"
         "  PROVIDE(__heap_start = __end);\n", encoding="utf-8")
     (root / TESTS_REL / "ee-tiny" / "picolibc-tiny.ld").write_text(
-        # 测试侧 Tiny 布局（`spec/Kaiwu`）：BootROM 8 KiB、主 SRAM 256 KiB、
+        # 测试侧 Tiny 布局（`sdd/spec/Kaiwu`）：BootROM 8 KiB、主 SRAM 256 KiB、
         # entry 0x2000、签名 0x1000、EXIT 0x30、DUMP 0x800、栈/MemRAS 见下。
         "MEMORY { flash (rx!w) : ORIGIN = 0xffffffff0000, LENGTH = 0x2000\n"
         "         ram (rwx) : ORIGIN = 0xffffff000000, LENGTH = 0x40000 }\n"

@@ -3,7 +3,7 @@
 @@ 用途：把测试的**观测点实际值**写成一段固定宽度（8 字节/槽）的大端字节流，收尾时
 @@ 整段输出给 host；host 侧用 `tools/testcases/lib/signature.py` 解析、按槽比对。
 @@ 被 `tests/inst/macros/inst_test.inc`（`__REC` / 收尾打印）复用；判据 = 「被 ≥2 个
-@@ scope 复用」⇒ 放 `tests/shared/asm/`（`docs/Process-09/`）。
+@@ scope 复用」⇒ 放 `tests/shared/asm/`（`sdd/process/Process-09/`）。
 @@
 @@ 布局与常量（host 侧同一口径，见 `signature.py` 的 `SLOT`/`UNWRITTEN`/`ARG_TAIL`）：
 @@   * 槽宽 `SIG_SLOT` = 8 字节，大端；

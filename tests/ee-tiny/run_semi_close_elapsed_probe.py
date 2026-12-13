@@ -3,7 +3,7 @@
 
 判据来源（真源，不从实现反推）
 ------------------------------
-* `spec/Kaiwu-测试机运行环境.md §5.3` 与 `.tao/contracts/contract-semihosting.md §3`：
+* `sdd/spec/Kaiwu-测试机运行环境.md §5.3` 与 `sdd/contracts/contract-semihosting.md §3`：
   - 关闭**未打开的标准句柄 1/2** 为 **no-op**（返回 0、句柄仍可写），已打开句柄
     正常关闭；
   - `SYS_ELAPSED`/`SYS_TICKFREQ` 的 tick **由实现定义**（QEMU 可返回宿主时钟，

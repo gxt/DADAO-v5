@@ -3,7 +3,7 @@
 
 运行：``python3 tests/fuzz/test_coverage.py -v``
 
-期望值**独立派生**：op/规则宇宙现场取 `contracts/*.yaml`（不写死 263/18），
+期望值**独立派生**：op/规则宇宙现场取 `sdd/data/*.yaml`（不写死 263/18），
 计数期望由本文件自己从合成 trace/清单重算；异常归因的正例直接用契约编码
 （`swym` 的 SBZ 非零、`ld.o` 错位、全零保留字、`jump` 到 `pc+2`）。
 

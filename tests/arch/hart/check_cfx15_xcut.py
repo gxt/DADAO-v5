@@ -3,8 +3,8 @@
 （S2 异步跨切面）。
 
 期望值**现场**从真源派生，不从平台输出反推；真源解析复用 `check_cfx15.facts()`
-（`spec/DADAO-12`、`contract-see`、
-`contracts/opcodes.yaml`），本文件只补本 case 依赖的跨切面条目与槽序：
+（`sdd/spec/DADAO-12`、`contract-see`、
+`sdd/data/opcodes.yaml`），本文件只补本 case 依赖的跨切面条目与槽序：
 
   * **进入-ack-返回跨模式**（五）（七））：事件在 user 产生，异步进入
     `cfx_hart` 的 supv 单向量；`cg15 rc0`–`rc5` 记录被中断现场，`cg5 rc0`–`rc3`

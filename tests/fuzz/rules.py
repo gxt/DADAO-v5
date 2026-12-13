@@ -3,21 +3,21 @@
 
 设计口径（见 `.tao/knowledge/m21-random-diff-research.md` §2.4/§4）：
 
-* 合法性**只按 `contracts/opcodes.yaml` 的 `rule_refs` 分派**，不按 `legality[]`
+* 合法性**只按 `sdd/data/opcodes.yaml` 的 `rule_refs` 分派**，不按 `legality[]`
   文本匹配（同一文本可能对应不同规则，反例见调研 §2.4）；
 * 每条指令的**字段集合 / 位段 / bank / 合法值域**全部从契约现场解析，
   本文件不抄任何「逐指令规则表」；
 * 规则的判定阈值（寄存器槽数、cfxha 已分配集合、one-hot 档位、移位上界）
   由契约数据派生：
   - 寄存器槽数 = 个数/起始字段位宽（`immu6` 6 位 ⇒ 64 槽）；
-  - cfxha 已分配集合 = `contracts/cfx-aliases.txt` 的 `scalar` 行（机器契约
-    `contracts/machine.yaml` 的 `cfx_sram` 是其子集，作为交叉校验）；
+  - cfxha 已分配集合 = `sdd/data/cfx-aliases.txt` 的 `scalar` 行（机器契约
+    `sdd/data/machine.yaml` 的 `cfx_sram` 是其子集，作为交叉校验）；
   - one-hot 档位 = `2**i` 且 `k < S`，`S` 由助记符后缀
     （`.o/.t/.w/.b` ⇒ 64/32/16/8）给出；
   - 移位量上界 = 同上后缀位宽；
   - 数据对齐 = 后缀宽度（`.o` 8 / `.t|.st|.ut` 4 / `.w|.sw|.uw` 2 /
     `.sb|.b|.ub` 无要求）。
-  - 机器几何（RAM 窗口）= `contracts/machine.yaml` 的 `tiny` profile，
+  - 机器几何（RAM 窗口）= `sdd/data/machine.yaml` 的 `tiny` profile，
     供后续布局任务做地址范围约束（本任务只出字流，不做布局）。
 
 对外提供：`load()` → `Catalog`，以及 `encode` / `decode` / `check` /
@@ -34,10 +34,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-OPCODES_PATH = ROOT / "contracts" / "opcodes.yaml"
-LEGALITY_PATH = ROOT / "contracts" / "legality_rules.yaml"
-MACHINE_PATH = ROOT / "contracts" / "machine.yaml"
-CFX_ALIASES_PATH = ROOT / "contracts" / "cfx-aliases.txt"
+OPCODES_PATH = ROOT / "sdd" / "data" / "opcodes.yaml"
+LEGALITY_PATH = ROOT / "sdd" / "data" / "legality_rules.yaml"
+MACHINE_PATH = ROOT / "sdd" / "data" / "machine.yaml"
+CFX_ALIASES_PATH = ROOT / "sdd" / "data" / "cfx-aliases.txt"
 
 PROFILE = "tiny"
 BANKS = ("rd", "rb", "rf", "ra")

@@ -1,5 +1,5 @@
 @@ cfx15_lrsc.S — `lr` 后 **异步中断进入** 清除保留标记 ⇒ `sc` 必败且不写内存
-@@ （S3；`spec/SimRISC-12`「保留机制」+ `spec/DADAO-12`）
+@@ （S3；`sdd/spec/SimRISC-12`「保留机制」+ `sdd/spec/DADAO-12`）
 @@
 @@ 目的：补同步四路径（`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 点 22–25 的
 @@ MALIGN/CFXMEM/ILLI/trap）**之外**的异步进入路径：
@@ -7,9 +7,9 @@
 @@   1) **中断进入是清除事件**：`lr` 置保留标记后，`cfx_hart` TIMER 异步中断
 @@      在 lr→sc 之间进入（supv 单向量）⇒ 本 hart 全部保留标记被清；handler
 @@      **只 ack**（源 `cg16 rc18` W1C）+ `escape cfx_hart` 返回，`sc` 必败
-@@      （`rdHB = 1`，`spec/SimRISC-12`）且**不写内存**（目标单元保持初值）。
+@@      （`rdHB = 1`，`sdd/spec/SimRISC-12`）且**不写内存**（目标单元保持初值）。
 @@   2) **精确点 / 不重放**：异步在指令边界识别、被中断指令**已提交**
-@@      （`spec/DADAO-12（四）`）；进入点由「lr 之后才放行 user 掩码」
+@@      （`sdd/spec/DADAO-12（四）`）；进入点由「lr 之后才放行 user 掩码」
 @@      钉死为放行后的第一条边界 = `entry_point`（即 `sc` 本身）⇒ `cg15 rc2`
 @@      = 提交后的 `rb0` = `sc` 地址，`escape` 返回点相同；`sc` 只执行一次。
 @@      若返回点被前移（重放已提交指令）或 `sc` 被提前提交再重放，保留标记
@@ -18,8 +18,8 @@
 @@      `cg7 rc5 escape_num` +1（每次 escape +1，（七））。
 @@
 @@ 期望值见 `check_cfx15_lrsc.py`（复用 `check_cfx15_xcut.facts()` 的真源解析，
-@@ 再从 `spec/SimRISC-12` 派生「中断进入清除 + sc 失败不写 + lr 加载」，
-@@ 从 `spec/DADAO-12` 派生进入点/返回点/计数；`cause_ip` 用 ELF 符号精确
+@@ 再从 `sdd/spec/SimRISC-12` 派生「中断进入清除 + sc 失败不写 + lr 加载」，
+@@ 从 `sdd/spec/DADAO-12` 派生进入点/返回点/计数；`cause_ip` 用 ELF 符号精确
 @@ 断言）。**只跑 user（umon）**：S/U 的进入-ack-返回已由 `arch-hart-002/003`
 @@ 覆盖，本件只挂「lr→异步→sc」语义。
 @@

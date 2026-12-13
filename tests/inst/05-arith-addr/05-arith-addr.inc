@@ -7,7 +7,7 @@
 @@   .include "tests/inst/05-arith-addr/05-arith-addr.inc"
 @@
 @@ ---------------------------------------------------------------------------
-@@ 64 位地址运算（05-arith-addr，`spec/SimRISC-05`）：目的在 RB 银行的三条 id
+@@ 64 位地址运算（05-arith-addr，`sdd/spec/SimRISC-05`）：目的在 RB 银行的三条 id
 @@   TEST_AR_BBD(pt, 助记符, 目的RB, 源C-RB, C值, 源D-RD, D值, 期望)
 @@     orrr bbd：`add.o/sub.o rbHB, rbHC, rdHD`（目的 rbHB；源 = rbHC + rdHD）
 @@   TEST_AR_DBB(pt, 助记符, 目的RD, 源C-RB, C值, 源D-RB, D值, 期望)
@@ -38,7 +38,7 @@
 	__CHECK_RD \pt, \dst, \exp
 .endm
 
-@@ 64 位地址运算（`spec/SimRISC-05`）的故障例：源按银行分别装载
+@@ 64 位地址运算（`sdd/spec/SimRISC-05`）的故障例：源按银行分别装载
 .macro TEST_FAULT_BBD pt, mnem, fault, dst, c, d
 	__FAULT_BODY_BEGIN \pt
 	__FAULT_GUARD \pt, \fault

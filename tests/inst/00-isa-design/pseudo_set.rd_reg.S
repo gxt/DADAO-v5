@@ -1,5 +1,5 @@
 @@ id：pseudo_set.rd_reg.S — 伪指令 `set.rd rdHA, rs`（寄存器源；无 opcode 身份，`00-isa-design` 册）
-@@ 语义：`spec/Toolchain-01`（`set.rd rd, rs` → `rb2rd`/`rf2rd`/`ra2rd`/`rd2rd`） + `spec/SimRISC-02`（块复制**保持 64 位二进制不变**、源/目的范围不得重叠、`immu6`=1）。
+@@ 语义：`sdd/spec/Toolchain-01`（`set.rd rd, rs` → `rb2rd`/`rf2rd`/`ra2rd`/`rd2rd`） + `sdd/spec/SimRISC-02`（块复制**保持 64 位二进制不变**、源/目的范围不得重叠、`immu6`=1）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ rb 用 `set.rb`、rf 用 `set.rd` + `rd2rf`（都不经被测的**寄存器形态**）； ra 只能经内存给（`set.zw`/`or.w` 无 ra 形式）⇒ `__SET_MEM` 从 RDATA 装载。
 @@ 目的在 rd ⇒ `__CHECK_RD` 直接比（复制指令本体在伪指令之外的银行读回里不使用）。

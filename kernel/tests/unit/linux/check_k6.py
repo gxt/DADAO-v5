@@ -27,7 +27,7 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      shell's last prompt line is that command (PID 1's exit is the session end).
   R  reverse assertions and wiring: no named termination, no `unknown cause`,
      no panic/oops, no probe owned by the image, no `-d`; the `Makefile` wires
-     the gate into PHONY / the lock / L2 / help, and `docs/Process-07`'s
+     the gate into PHONY / the lock / L2 / help, and `sdd/process/Process-07`'s
      target-layer row still lists the gate and each representative command.
 
 Every expectation is derived, never restated:
@@ -163,12 +163,12 @@ def exercised_commands() -> list[str]:
     return names
 
 #: The command set the task口径 names — the K6 "representative commands"
-#: (目标3, `docs/Process-07` K6 行): the original five
+#: (目标3, `sdd/process/Process-07` K6 行): the original five
 #: (`echo`/`mkdir`/`cat`/`ls`/`rm`) plus the fuller-filesystem trio
 #: (`ps`/`mount`/`df`).  ``exercised_commands()`` *follows* ``COMMANDS``, so
 #: alone it cannot catch a required command being dropped from the script; this
 #: is the contract, and ``judge_c`` turns red when any of it goes missing (the
-#: R group cross-checks the same list against `docs/Process-07`).
+#: R group cross-checks the same list against `sdd/process/Process-07`).
 REQUIRED_COMMANDS = ("echo", "mkdir", "cat", "ls", "rm", "ps", "mount", "df")
 
 #: The script fed to the shell on stdin; the final line is the process status.

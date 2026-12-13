@@ -30,9 +30,9 @@ No multi-TU ELF is used (ELF loading moved to M6).
 ## Independent oracle
 
 `tools/testcases/validate_m5_vectors.py` re-derives every expectation from
-`.tao/contracts/contract-semihosting.md` (service table), the vector's own
+`sdd/contracts/contract-semihosting.md` (service table), the vector's own
 machine-readable `; @m5` header (service number, console data bytes, fault rule,
-tokens) and `.tao/contracts/contract-see.md` (cfx permission rules). It
+tokens) and `sdd/contracts/contract-see.md` (cfx permission rules). It
 never invokes `llvm-mc`, `llvm-objcopy` or QEMU.  A green validator is necessary
 but not sufficient — the end-to-end run is owned by `run_m5_e2e.py`.
 
@@ -55,8 +55,8 @@ line are in `toolchain/tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
 `cfx02_regs.S` / `cfx02_regs.lds` / `check_cfx02_regs.py` 是 **Kaiwu-Vast RTL
 （chipyard `WumingVastConfig`）** 的寄存器面探针：cfx0（umon）与 cfx2（smon）的
 模式行、`cg_reg_deleg`、`cg4` 配置/计数、`cg5 rc5`、`cg6` 暂存、`cg8 rc1`、`cg7`
-空间块，以及保留 rc / 写 RO ⇒ `CFXREG`。判据现场从 `spec/DADAO-12` 与
-`.tao/contracts/contract-see.md` 派生，模板与 `cache/cfx5_regs.*` 相同。
+空间块，以及保留 rc / 写 RO ⇒ `CFXREG`。判据现场从 `sdd/spec/DADAO-12` 与
+`sdd/contracts/contract-see.md` 派生，模板与 `cache/cfx5_regs.*` 相同。
 
 **运行模式（显式排除 smon/umon）**：本探针当前只跑 **hmon（hypv）**。原因：
 chipyard 的 BootROM 链以 `cfx_power`（cfx63）运行测试体， 的
@@ -91,11 +91,11 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
   `DIV-10` 条目随之删除。
 
 **一份 case、三个镜像**：`--defsym TMODE={0,2,3}` 在链接期选择 umon/smon/hmon，
-同一份 `.S` 与同一份期望表（`check_mode_entry.py` 现场从 `spec/` +
-`.tao/contracts/contract-see.md` 派生 cause 位号/模式编码/cfx 编号/switch 复位值/
+同一份 `.S` 与同一份期望表（`check_mode_entry.py` 现场从 `sdd/spec/` +
+`sdd/contracts/contract-see.md` 派生 cause 位号/模式编码/cfx 编号/switch 复位值/
 `[39]` 子原因）。签名槽 14（H）/14（U）/7（S），槽序是 case 定义。
 
-**运行模式口径（RTL）**：chipyard 的固定 BootROM（`spec/Kaiwu`）以
+**运行模式口径（RTL）**：chipyard 的固定 BootROM（`sdd/spec/Kaiwu`）以
 `cfx_power` 在 hypv 直接跳到 `ENTRY`，本探针在 `_start` 即 cfx_power/hypv，写目标
 cfx 的 hypv 行后 `trap` 进入目标 cfx（H 模式 `trap cfx_hmon`）。
 

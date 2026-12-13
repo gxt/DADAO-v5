@@ -1,4 +1,4 @@
-@@ hmon.S — Kaiwu-Vast K1 boot hmon (spec/Kaiwu)
+@@ hmon.S — Kaiwu-Vast K1 boot hmon (sdd/spec/Kaiwu)
 @@
 @@ Linked at HMON_BASE (0x0fff_0000_0000, 64 KiB) and entered by
 @@ `trap cfx_hmon, 0x30001` from the reused step5 power stage.
@@ -7,7 +7,7 @@
 @@   * it does NOT build a page table and does NOT write PA 0 — the first page
 @@     table belongs to smon alone (`PTBR = 0` is smon's write);
 @@   * it does NOT touch the boot info page — the host loader writes it and
-@@     power/hmon/smon only read it (spec/Kaiwu);
+@@     power/hmon/smon only read it (sdd/spec/Kaiwu);
 @@   * it copies the smon flat segment from BootROM to smon SRAM using the
 @@     build-time constants (SMON_OFF / SMON_SIZE / SMON_TARGET, injected by
 @@     `build_step5_bootrom.py` with --defsym), programs cfx_smon's hypv
@@ -25,7 +25,7 @@
 
 	.include "tests/shared/asm/machine-vast.inc"
 
-@@ Build-time segment constants (spec/Kaiwu §6.1); the builder injects the
+@@ Build-time segment constants (sdd/spec/Kaiwu §6.1); the builder injects the
 @@ computed values, the defaults keep a standalone build buildable.
 	.ifndef	SMON_OFF
 	.equ	SMON_OFF, 0
@@ -150,13 +150,13 @@ hmon_copy_smon:
 	@@ CFXPERM, and the boot chain still reaches the kernel.  The committed
 	@@ image keeps them open.
 	@@
-	@@ Only cfx this machine implements are listed.  `spec/Kaiwu §「测试机 cfx
+	@@ Only cfx this machine implements are listed.  `sdd/spec/Kaiwu §「测试机 cfx
 	@@ 实现范围（按 profile）」` fixes the Kaiwu-Vast set at
 	@@ cfx0/2/3/4/5/15/32/33/61/62/63; cfx34–60 are reserved and cfx5 is the
 	@@ cache.  cfx15 (hart) and cfx62 (time) are the K2 time sources this
-	@@ machine implements (`spec/DADAO-12`/) and are opened below.  cfx33
+	@@ machine implements (`sdd/spec/DADAO-12`/) and are opened below.  cfx33
 	@@ (`cfx_blk`, SEE 0.8.5-rc / ADR-0070) is the M23 kernel block-device
-	@@ face (`spec/DADAO-12 §4.12`); its supv row is opened below too.
+	@@ face (`sdd/spec/DADAO-12 §4.12`); its supv row is opened below too.
 	@@ cfx61 is the UART register face, but it is **not** opened here: the
 	@@ current engine routes every cfx_uart register access through its UART
 	@@ face and rejects the shared cg0–cg7 permission writes with CFXREG, so
@@ -182,7 +182,7 @@ hmon_copy_smon:
 	OPEN_SUPV_REGS cfx_time
 	.endif
 	@@ M23: the kernel's block driver reads
-	@@ cfx_blk (`spec/DADAO-12 §4.12`); hand its supv row to smon as well.
+	@@ cfx_blk (`sdd/spec/DADAO-12 §4.12`); hand its supv row to smon as well.
 	OPEN_SUPV_REGS cfx_blk
 	OPEN_SUPV_REGS cfx_power
 	.endif

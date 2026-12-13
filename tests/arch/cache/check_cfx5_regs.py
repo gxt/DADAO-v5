@@ -3,10 +3,10 @@
 
 判据**不保存**存在值/位域/指令编码常量：每次运行现场从
 
-  * `.tao/contracts/contract-cache.md`（CACHE-03/06/07/09/12/13/14/18/27）解析
+  * `sdd/contracts/contract-cache.md`（CACHE-03/06/07/09/12/13/14/18/27）解析
     寄存器行、I/D 位、`addr_start` 宽度、控制字编码与 no-op/非法规则；
-  * `.tao/contracts/contract-see.md` 解析 `CFXREG` 的大类位号；
-  * `contracts/opcodes.yaml` 解析 `cfx2rd`/`cfx2rc` 的 `opc` 与字段位域，
+  * `sdd/contracts/contract-see.md` 解析 `CFXREG` 的大类位号；
+  * `sdd/data/opcodes.yaml` 解析 `cfx2rd`/`cfx2rc` 的 `opc` 与字段位域，
 
 再构造期望记录。探针只把实测值 `__REC` 进结果缓冲，因此判据与 RTL 不共享任何
 期望常量（`AGENTS.md`「Independent oracle」）。
@@ -51,7 +51,7 @@ def _read(path: pathlib.Path) -> str:
 
 
 def parse_cache_contract(root: pathlib.Path) -> dict:
-    text = _read(root / ".tao" / "contracts" / "contract-cache.md")
+    text = _read(root / "sdd" / "contracts" / "contract-cache.md")
     m = re.search(r"cfx_cache`?\s*/\s*cfx(\d+)", text)
     if not m:
         raise SystemExit("check_cfx5_regs: contract-cache title lacks the cfx number")
@@ -143,7 +143,7 @@ def parse_cache_contract(root: pathlib.Path) -> dict:
 
 
 def parse_cfxreg_bit(root: pathlib.Path) -> int:
-    text = _read(root / ".tao" / "contracts" / "contract-see.md")
+    text = _read(root / "sdd" / "contracts" / "contract-see.md")
     m = re.search(r"\|\s*`1 << (\d+)`\s*\|\s*`CFXREG`", text)
     if not m:
         raise SystemExit("check_cfx5_regs: contract-see CFXREG row not found")
@@ -158,7 +158,7 @@ def _bits_lo_hi(spec: str) -> tuple:
 
 
 def parse_opcode(root: pathlib.Path, ident: str) -> dict:
-    path = root / "contracts" / "opcodes.yaml"
+    path = root / "sdd" / "data" / "opcodes.yaml"
     try:
         data = yaml.safe_load(_read(path))
     except yaml.YAMLError as exc:
@@ -175,7 +175,7 @@ def parse_opcode(root: pathlib.Path, ident: str) -> dict:
 
 
 def encode(op: dict, **fields) -> int:
-    """Place values by the field bit ranges declared in `contracts/opcodes.yaml`."""
+    """Place values by the field bit ranges declared in `sdd/data/opcodes.yaml`."""
     word = op["value"]
     for field in op["fields"]:
         role = field.get("role")

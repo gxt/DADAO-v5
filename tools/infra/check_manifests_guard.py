@@ -35,7 +35,7 @@
 
     [subdir_owners]               可选，**声明性**映射：`子目录名 = "模块"`；门控只打印，
                                   不判红；但**键必须属于 `subdirs`**（悬空 ⇒ FAIL，见 A8）。
-                                  未填合法（向后兼容：`spec/`、`.tao/`、`.tao/knowledge/`）。
+                                  未填合法（向后兼容：`sdd/spec/`、`.tao/`、`.tao/knowledge/`）。
 
 **清单 Schema v2（新增段；含 v2 段的清单须 `schema = 2`）**
 
@@ -81,7 +81,7 @@
      **不静默跳过**）。
 
 **实际集合**：目录内容一律取**磁盘**（遍历时剪掉 `.git`、`.work`、`.cache` 三个目录）——
-新增册即使未提交也红（`spec/` 新增逃逸正是要堵的缺口）。
+新增册即使未提交也红（`sdd/spec/` 新增逃逸正是要堵的缺口）。
 
 Usage:
     python3 tools/infra/check_manifests_guard.py [--root DIR]

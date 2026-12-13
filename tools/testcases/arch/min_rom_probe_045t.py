@@ -3,25 +3,25 @@
 `cfx2rd`/`cfx2rc` full register face (deepening/verification on the
 baseline; trigger-path wiring was delivered by 044t).
 
-Spec sources (expectations derived by hand from spec/ + contracts, never from
+Spec sources (expectations derived by hand from sdd/spec/ + contracts, never from
 the QEMU implementation):
-  - spec/DADAO-12-SEE-主管系统运行环境.md (run modes), (cg0-cg7
+  - sdd/spec/DADAO-12-SEE-主管系统运行环境.md (run modes), (cg0-cg7
     register tables, per-cfx cg4-cg7, RO/RW, scratch_regs_num), (monitor
     exception table: cause ids), 异常进入流程 steps 1-7 + 异常退出流程
     steps 0-4 (escape: prev_run_mode / escape_num++ /
     PC = excp_cause_ip + (imms18<<2); trap 保存的 global 中断掩码恢复).
-  - spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap ciii; escape ciii with
+  - sdd/spec/SimRISC-11-核芯功能扩展指令.md 「指令域与执行条件」 (trap ciii; escape ciii with
     `imms20` byte offset, legal values only 0/4 => encoding imms18 in {0,1},
     addr = excp_cause_ip + imms20 = excp_cause_ip + (imms18<<2);
     imms18[17:1] is SBZ, non-zero => ILLI; cfx2rd/cfx2rc crrr; reserved
     cfxha 6-14, 16-31, 35-61 => ILLI; non-existent register combination /
     RO-write => CFXREG).
-  - spec/Kaiwu-测试机运行环境.md / (test-machine cfx set
+  - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine cfx set
     cfx0/1/2/3/63; hypv+user only).
-  - spec/Toolchain-01 (escape byte offset is 0 or 4; assembly imms20 = imms18<<2).
+  - sdd/spec/Toolchain-01 (escape byte offset is 0 or 4; assembly imms20 = imms18<<2).
   - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11); adr-0004 (D2 reset,
     D5.8 exit codes).
-  - contracts/opcodes.yaml (trap_ciii_cfx / escape_ciii_cfx / cfx2rd_crrr_cfx /
+  - sdd/data/opcodes.yaml (trap_ciii_cfx / escape_ciii_cfx / cfx2rd_crrr_cfx /
     cfx2rc_crrr_cfx / jump_iiii_rb / st.o_rrii_rd field layouts).
 
 Observation channels:
@@ -30,7 +30,7 @@ Observation channels:
   * exception entry/return path -> process exit code (semihosting SYS_EXIT,
     ADR-0020 D8; replaces the legacy MMIO halt device).
 
-Instruction encodings (contracts/opcodes.yaml):
+Instruction encodings (sdd/data/opcodes.yaml):
   trap   ciii  op 0x7F  cfxha=ha[23:18]  immu18=(hb,hc,hd)   (unsigned)
   escape ciii  op 0x7E  cfxha=ha[23:18]  imms18=(hb,hc,hd)   (imms18[17:1] SBZ)
   cfx2rd crrr  op 0x7A  cfxha=ha[23:18] cghb=hb rchc=hc rdhd=hd
@@ -79,7 +79,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -137,7 +137,7 @@ ADP_STOPPED_APPLICATION_EXIT = 0x20026
 SEMI_BLOCK = EXIT_BLOCK       # argument block {reason, code}, in RAM
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm): return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)

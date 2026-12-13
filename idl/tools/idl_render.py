@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Render ISA operation blocks from ``idl/*.idl`` into ``spec/``.
+"""Render ISA operation blocks from ``idl/*.idl`` into ``sdd/spec/``.
 
 Why
 ---
 ``idl/`` 是 ISA 语义的**机器可读源**（每册一个 ``.idl``，每条指令以 ``# id:``
-开头）；``spec/SimRISC-*`` 里的 ```idl 块是**渲染结果**，不得手改。本脚本是该
+开头）；``sdd/spec/SimRISC-*`` 里的 ```idl 块是**渲染结果**，不得手改。本脚本是该
 渲染的**唯一生成器**与门控：块内容按 ``# id:`` 逐字节搬运，因此「规范里的块是否
 等于源」可机械判定。
 
 标记约定
 --------
-源册 ``idl/SimRISC-NN.idl`` 对应 ``spec/SimRISC-NN-*.md``；该册内每条指令的落点写作::
+源册 ``idl/SimRISC-NN.idl`` 对应 ``sdd/spec/SimRISC-NN-*.md``；该册内每条指令的落点写作::
 
     <!-- IDL:<instr-id> BEGIN -->
     ...（本脚本生成，勿手改）...
@@ -39,11 +39,11 @@ Why
 ------------------------
 A. 源：``idl/*.idl`` 的文件名形如 ``SimRISC-NN.idl``；文件头（首个 ``# id:`` 之前）
    不得有非空内容；每条 operation 以 ``# id: <instr-id>`` 开头、id 全局唯一。
-B. id 存在于 ``contracts/opcodes.yaml``（防与编码表脱节）。
+B. id 存在于 ``sdd/data/opcodes.yaml``（防与编码表脱节）。
 C. 落点：每个 id 在对应册内**恰好一对**标记（BEGIN 先于 END、期间无其它 BEGIN）；
    每个 ``# id:`` 都有落点；**每个落点都有源**（防空标记）；落点所在册 == 源文件册。
 D. 一致性：重渲染后的整册文本与磁盘**逐字节相同**（``--check``）；两次渲染同结果。
-E. 交叉断言：每条 operation 调用的函数都在语义库声明（``spec/IDL-ISA语义描述语言与语义库.md``
+E. 交叉断言：每条 operation 调用的函数都在语义库声明（``sdd/spec/IDL-ISA语义描述语言与语义库.md``
    §4 的代码块 **加 ``idl/lib/*.idl``**；含 ``?`` 后缀函数名；防「引用了不存在的语义库」——
    语义正确性由编写期 ``idlc`` oracle 另行检查，不动门控）。
 F. 解码变量不得当寄存器内容用：``rdHA``…/``rbH*``/``raH*``/``rfH*`` **紧跟 ``[``** 即 FAIL
@@ -78,10 +78,10 @@ sys.dont_write_bytecode = True       # idl/ 由 check-manifests-guard 做目录�
 from idl_paths import REPO
 
 IDL_REL = "idl"
-SPEC_REL = "spec"
-OPCODES_REL = "contracts/opcodes.yaml"
+SPEC_REL = "sdd/spec"
+OPCODES_REL = "sdd/data/opcodes.yaml"
 # 语义库正文所在册（断言 E 的扫描面之一；另一半是 `idl/lib/*.idl`）
-SEMANTICS_REL = "spec/IDL-ISA语义描述语言与语义库.md"
+SEMANTICS_REL = "sdd/spec/IDL-ISA语义描述语言与语义库.md"
 
 ID_RE = re.compile(r"^#\s*id:\s*(\S+)\s*$")
 BEGIN_RE = re.compile(r"^<!--\s*IDL:(\S+)\s+BEGIN\s*-->\s*$")
@@ -106,7 +106,7 @@ DECODE_VAR_ANY_RE = re.compile(r"(?<![\w$])(" + DECODE_VAR + r")\b")
 # 关键字/内建转换不算「调用语义库函数」
 NON_CALL = frozenset({"if", "for", "while", "return", "assert", "sizeof", "true", "false"})
 
-# 注：该串渲染进 `spec/`（各册 sha256 锁）；**故意不含生成器文件名**——生成器再改名只改
+# 注：该串渲染进 `sdd/spec/`（各册 sha256 锁）；**故意不含生成器文件名**——生成器再改名只改
 # `idl/tools/` 这一级，无需全量重渲染。改注记措辞本身仍须重渲染 spec 并同步清单。
 GENERATED_NOTE = "<!-- 本块由 IDL 源生成，禁手改；生成器见 `idl/tools/` -->"
 FENCE_OPEN = "```idl"
@@ -212,7 +212,7 @@ LIB_SUBDIR = "lib"
 def load_declared(root: Path) -> set[str]:
     """语义库声明的函数名（``function X {`` / ``builtin function X {``）。
 
-    扫描面 = ``spec/IDL-ISA语义描述语言与语义库.md`` §4 的代码块
+    扫描面 = ``sdd/spec/IDL-ISA语义描述语言与语义库.md`` §4 的代码块
     **``idl/lib/*.idl``**（浮点族等大库拆到 ``idl/lib/``）。
     """
     book = root / SEMANTICS_REL
@@ -266,7 +266,7 @@ def check_calls_declared(ops: dict[str, Op], declared: set[str]) -> int:
 def check_decode_vars(root: Path) -> int:
     """F 类：解码变量不得紧跟 ``[``（即把它当**寄存器内容**用）。
 
-    散文（``spec/SimRISC-04 §2.2``、``spec/SimRISC-10 §2``）里的 ``rdHD`` 指**该寄存器的
+    散文（``sdd/spec/SimRISC-04 §2.2``、``sdd/spec/SimRISC-10 §2``）里的 ``rdHD`` 指**该寄存器的
     内容**；``.idl`` 里它是 **6 位解码变量（寄存器号）**，取内容必须写 ``rd[rdHD]``。
     ``idlc`` 不校验位宽 ⇒ ``rdHD[2:0]`` 会静默取到寄存器号的低 3 位。
     注释一并扫描：注释紧接渲染进 spec 块，散文记号会重新制造同一歧义。
@@ -558,7 +558,7 @@ def render_all(root: Path) -> tuple[dict[Path, str], dict[str, Op], int]:
 
     missing = sorted(set(ops) - opcode_ids)
     if missing:
-        raise RenderError("源里的 id 不在 contracts/opcodes.yaml: " + ", ".join(missing))
+        raise RenderError("源里的 id 不在 sdd/data/opcodes.yaml: " + ", ".join(missing))
 
     check_calls_declared(ops, load_declared(root))
 
@@ -675,7 +675,7 @@ def self_test() -> int:
     def copy_tree(dst: Path) -> None:
         for rel in (IDL_REL, SPEC_REL):
             shutil.copytree(repo / rel, dst / rel)
-        (dst / "contracts").mkdir()
+        (dst / "sdd" / "data").mkdir(parents=True)
         shutil.copy2(repo / OPCODES_REL, dst / OPCODES_REL)
 
     def first_op_file(root: Path) -> Path:
@@ -816,7 +816,7 @@ def self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Render idl/*.idl into spec/ marker blocks")
+    ap = argparse.ArgumentParser(description="Render idl/*.idl into sdd/spec/ marker blocks")
     ap.add_argument("--check", action="store_true", help="只校验，不写盘")
     ap.add_argument("--self-test", action="store_true", help="临时树内注入自检")
     ap.add_argument("--prose-hash", action="store_true", help="打印各册剥掉生成内容后的散文哈希")

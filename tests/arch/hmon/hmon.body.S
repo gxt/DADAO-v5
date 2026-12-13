@@ -4,7 +4,7 @@
 @@ `tests/arch/common/env-hmon/env.S`。本 case 只跑 hmon（hypv），QEMU 与 RTL
 @@ 两个承载共用同一槽序与期望（`hmon_oracle.py`）。
 @@
-@@ 观测面（`DADAO-12` §4.4 / §3.4–§3.8、`spec/Kaiwu`「hmon SRAM」）：
+@@ 观测面（`DADAO-12` §4.4 / §3.4–§3.8、`sdd/spec/Kaiwu`「hmon SRAM」）：
 @@
 @@   槽 0  `cg7 rc0` cfx_id = cfx_hmon 的 cfxha（契约 cfxha 表）
 @@   槽 1..4 `cg6 rc0..rc3` 块 0（hmon 自持 64 KiB SRAM 的 desc/start/size/attr）

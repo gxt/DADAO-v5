@@ -8,9 +8,9 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## 补丁集
 
-- 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范见 `docs/Process-01-组件补丁组织与构建编排.md`。
+- 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
 - 内容（M12 起）：`generators/dadao-wuming/**` 新增文件（DADAO「wuming」Tile 外壳 + 最小启动执行器 + 参数/配置片段 + Tiny bootrom 的 hex 资源与解码 + `+loadmem=` 加载器）、两处上游文件修改（根 `build.sbt` 的 `wuming` 项目接线、`generators/chipyard/.../config/fragments/PeripheralFragments.scala` 的 BootROM 资源名参数）。M16 起另有 `generators/dadao-gewu/**`（cfx 寄存器堆 generator），根 `build.sbt` 的三个项目接线在同一份 `build.sbt.patch` 里。
-- **子模块补丁集**：子模块自身的源码改动不在本目录，而在 `submodules/<子模块 path>/{series,patches/}`，由 `一级 .manifests.toml 的 [[component]] 段` 的 `[[component.submodule_patch]]` 声明（base = 子模块 lock 的 pin）；`make apply-series` 在子模块内生成自己的 `base+1` commit，本组件 commit 记录该 gitlink。规范见 `docs/Process-01「子模块（submodule）的获取、镜像与补丁集」`。当前只有一条：`generators/testchipip`（`SimDRAM.cc` / `SimDRAM.v`，见下）。
+- **子模块补丁集**：子模块自身的源码改动不在本目录，而在 `submodules/<子模块 path>/{series,patches/}`，由 `一级 .manifests.toml 的 [[component]] 段` 的 `[[component.submodule_patch]]` 声明（base = 子模块 lock 的 pin）；`make apply-series` 在子模块内生成自己的 `base+1` commit，本组件 commit 记录该 gitlink。规范见 `sdd/process/Process-01「子模块（submodule）的获取、镜像与补丁集」`。当前只有一条：`generators/testchipip`（`SimDRAM.cc` / `SimDRAM.v`，见下）。
 - 构建与调试在主控机执行（用户裁定；`.tao/knowledge/nodes.md`）；长仿真仍归节点。
 
 ## testchipip 子模块补丁
@@ -20,15 +20,15 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - 用途：把 `+loadmem=<elf>` 的预装通路接到 DADAO 的大端 ELF；本阶段 Tiny 配置不用 stock `SimDRAM`（主存是 banked scratchpad，见下节），补丁是为后续带 AXI 后备内存的配置准备。
 - `src/main/resources/testchipip/csrc/uart.cc`：`uartpty<N>` 软链原建在**进程 cwd**，Verilator 仿真在仓库根启动就会留下垃圾。改为由 `DADAO_UARTPTY_DIR` 指定目录（缺省 `${TMPDIR:-/tmp}/dadao-uartpty`，目录不存在则创建），**不再写 cwd**，打印实际路径；需要 `./uartpty<N>` 的交互场景设 `DADAO_UARTPTY_DIR=.`。仓库根出现 `uartpty*` 由 L1 `check-dirs` 判 FAIL（检测，不用 `.gitignore` 隐藏）。firechip 的同名 bridge（`generators/firechip/bridgestubs/**`）不参与 Tiny/Vast Verilator 构建（生成物中没有它），未改。
 
-## 地址图（`Kaiwu-Tiny`，`spec/Kaiwu「核内地址空间划分（测试机约定）」`）
+## 地址图（`Kaiwu-Tiny`，`sdd/spec/Kaiwu「核内地址空间划分（测试机约定）」`）
 
-- **BootROM** `0xffff_ffff_0000` / **8 KiB** / 复位向量 = 起始；**SRAM** `0xffff_ff00_0000` / **256 KiB** / 唯一可写主存；**hmon SRAM** `0x0fff_0000_0000` / **8 KiB**。三者都是 **48 位核内地址**；核 `useVM=false`（无 MMU/TLB），无 PTW。几何按 `spec/Kaiwu` 重冻结（旧值 64 KiB / 8 MiB / 64 KiB 作废）。
+- **BootROM** `0xffff_ffff_0000` / **8 KiB** / 复位向量 = 起始；**SRAM** `0xffff_ff00_0000` / **256 KiB** / 唯一可写主存；**hmon SRAM** `0x0fff_0000_0000` / **8 KiB**。三者都是 **48 位核内地址**；核 `useVM=false`（无 MMU/TLB），无 PTW。几何按 `sdd/spec/Kaiwu` 重冻结（旧值 64 KiB / 8 MiB / 64 KiB 作废）。
 - **实现方式 = 改 fragment 的既有字段，不新增 `AddressMap`**：chipyard 的地址图由 `BootROMLocated` + `BankedScratchpadKey` + 后备内存端口 `ExtMem`/`ExtTLMem` 三个来源拼出，`generators/chipyard/src/main/scala/config/DadaoConfigs.scala` 里的 `WithDadaoTinyAddressMap` 正好重定向这三处：
   - BootROM 几何/复位向量/镜像名经 `chipyard.config.WithBootROM`（`address`/`hang`/`contentFileName`）；该 fragment 另把 `appendDTB` 关掉（Tiny 的 BootROM 只有复位/启动 stub，无 DTB、无段表）。
   - SRAM 用 testchipip 的 **banked scratchpad**（`BankedScratchpadParams`，`busWhere = MBUS`、`dtsEnabled = true`）替换 chipyard 默认的 64 KiB scratchpad（`0x0800_0000`）；它就是 TileLink 从端口，不再另设内存模型。hmon SRAM 是同类的第二个 TL 从端口（8 KiB）。
   - `ExtMem` / `ExtTLMem` 都置 `None`：不开 AXI/TL 后备内存端口（Tiny 无 DRAM），harness 里的 `SimDRAM` 也随之消失。
 - **BootROM 镜像**：补丁集不能携带二进制，故 Tiny bootrom 以 `generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex`（文本 hex）入库，`wuming` 项目的 `resourceGenerators`（根 `build.sbt`）在构建时解码成 classpath 资源 `/dadao/bootrom/bootrom.tiny.img`；镜像内容与 `loadmem` 闭环见下文。该 hex 由 `firmware/build/build_tiny_bootrom.py` 重生成（`LD64`/`LOAD_ADDR` 宏用规范伪指令 `set.rd`/`set.rb`）⇒ power 段 292 B（旧 344 B，宏展开指令数减少）、hmon 段 44 B/对齐 48 B。
-  - **现行 8 KiB 布局（`spec/Kaiwu §6.1/§6.2`）**：镜像 = power + hmon 两段 flat binary，按 8 字节对齐顺序拼接；段偏移/大小由 `firmware/build/build_tiny_bootrom.py` 计算并以 `--defsym` 写入 power，运行期不解析表。`VERSION`/`MAILBOX` 放核握手已实现（`spec/Kaiwu §6.2.1`）。hex 由该构建器 `--hex-out` 生成。
+  - **现行 8 KiB 布局（`sdd/spec/Kaiwu §6.1/§6.2`）**：镜像 = power + hmon 两段 flat binary，按 8 字节对齐顺序拼接；段偏移/大小由 `firmware/build/build_tiny_bootrom.py` 计算并以 `--defsym` 写入 power，运行期不解析表。`VERSION`/`MAILBOX` 放核握手已实现（`sdd/spec/Kaiwu §6.2.1`）。hex 由该构建器 `--hex-out` 生成。
   - **改 hex 后必须删 `.classpath_cache/chipyard.jar`**：仿真器只把 Scala/Verilog 源当依赖，资源变更不会让缓存 jar 失效 ⇒ 不删就会拿旧固件重新 elaborate（假绿）。
 - **实测**：`WumingTile` 的 elaboration 行打印协商值，`Generated Address Map` 打印全图（Tiny 行：`ffffffff0000-ffffffff2000 R X rom`、`ffffff000000-ffffff040000` 与 `fff00000000-fff000002000` 两段 `memory`）。
 - **`+loadmem` 契约（窗口表）**：`WumingLoadMem` 收到
@@ -36,7 +36,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   `readOnly = [BootROM, hmon SRAM]`。`e_entry` 必须恰等于窗口的固定入口；每条
   `PT_LOAD` 必须整段落在**一个**可装载窗口（Tiny 即整段 256 KiB SRAM）内，且不得与任何
   read-only 窗口重叠；`image_window` = 200 KiB，从 entry 起算
-  `[0xffff_ff00_2000, 0xffff_ff03_4000)`（`spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」`）。
+  `[0xffff_ff00_2000, 0xffff_ff03_4000)`（`sdd/spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」`）。
 
 ## Tiny 无一致性 L2
 
@@ -70,7 +70,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **`+loadmem` 多窗口多入口**：`WumingLoadMemParams(windows, readOnly, paBase, paSize)`，
   `LoadWindow(base, size, entry)` 每个窗口带自己的固定入口。
   Vast 实参 = `windows [(smon, smon+0x2000), (hmon, hmon+0x2000)]`
-  （64 KiB mode SRAM 入口 `base + 0x2000`，`spec/Kaiwu §6.1` 的 flat 段布局）、
+  （64 KiB mode SRAM 入口 `base + 0x2000`，`sdd/spec/Kaiwu §6.1` 的 flat 段布局）、
   `readOnly [BootROM, ptw, cache, hart, pmem, uart, time, power]`、PA `(0, 1 GiB)`。
   `parse_elf` 规则：`e_entry` 必须等于某个 `LoadWindow.entry`（报错列出全部允许入口，**不含
   机型名**）；每条 `PT_LOAD` 整段落在**一个**窗口或 PA RAM（禁跨窗口）；不得与任何
@@ -83,7 +83,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   TileLink 图判定。**延后**：`WumingSemi` 仍单窗口（包围区间
   `[0x0bff_0000_0000, 0x0fff_0001_0000)`），未按 mode SRAM 拆多窗口 DPI，待 spec 装载语义定稿。
 - **BootROM 镜像 64 KiB**：power / hmon / smon 三段 flat binary
-  按 8 字节对齐顺序拼接（`spec/Kaiwu §6.1`），段偏移/大小由
+  按 8 字节对齐顺序拼接（`sdd/spec/Kaiwu §6.1`），段偏移/大小由
   `firmware/build/build_step5_bootrom.py` 计算并以 `--defsym` 注入固件；无段表。
   `build.sbt` 的 `resourceGenerators` 解码尺寸 `4 * 1024 * 1024 → 64 * 1024`；RTL 的 power
   变体（`POWER_RTL_BODY=1`）额外装 smon，并把 hmon 保存-跳转槽 `HMON_TARGET+0xC18`
@@ -112,7 +112,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **FPGA BootROM 内容独立**：`bootrom.vast.fpga.hex` 与仿真镜像同为 flat、
   无 index table 布局（power/hmon/smon 段，8 字节对齐），
   另加 hmon 窗口 `+0x0000`/`+0x0100` 的 `VERSION`/`MAILBOX` 放核轮询
-  （`POWER_FPGA_RELEASE=1`，`spec/Kaiwu §6.2.1` 口径）。ROM 本体仍是
+  （`POWER_FPGA_RELEASE=1`，`sdd/spec/Kaiwu §6.2.1` 口径）。ROM 本体仍是
   `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同一路径）；新镜像非零内容只有几 KiB，
   稀疏 ROM 只物化约 512 个 word。
 - **`WumingVastBaseConfig`** 是把原 `WumingVastConfig` 的函数体参数化后的基类
@@ -121,8 +121,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## cfx0（umon）无 SRAM（用户裁定 N28 = C）
 
-- **口径**：`cfx0` 没有 42 位内部空间，`cg6` 16 块全 `exists = 0`（`spec/DADAO-12「cg6 - 内部空间描述寄存器」`、
-  `contract-see`、`spec/Kaiwu「cfx 与权限」`）。`0x03ff_0000_0000` 起的 64 KiB 是**内存窗口顶部的 umon
+- **口径**：`cfx0` 没有 42 位内部空间，`cg6` 16 块全 `exists = 0`（`sdd/spec/DADAO-12「cg6 - 内部空间描述寄存器」`、
+  `contract-see`、`sdd/spec/Kaiwu「cfx 与权限」`）。`0x03ff_0000_0000` 起的 64 KiB 是**内存窗口顶部的 umon
   保留区（VA，经 PTW）**，不是 cfx0 的核内 SRAM。此前的候选 A 方案给 cfx0 配的
   64 KiB SRAM（`spaceDesc = 0x3`）由本件撤销。
 - **RTL 改动**：`WumingParams` 的 cfx0 描述归零（`spaceDesc/spaceSize/spaceAttr = 0`）；
@@ -172,7 +172,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   bit0/1/2 一律**结束仿真**，复位 = 结束 + harness 重启（gem5 `DADAO_POWER_*`
   同口径）；`+verbose` 打 `WumingCore: power … action=<n>` 说明结束原因。
 - **范围**：`WumingGewuParams` 只在 `useVM`（Kaiwu-Vast）打开；`Kaiwu-Tiny` 按
-  `spec/Kaiwu「cfx 与权限」` 保持未实现 ⇒ 读写都 `CFXREG`（与 QEMU 的 profile 门控同口径）。
+  `sdd/spec/Kaiwu「cfx 与权限」` 保持未实现 ⇒ 读写都 `CFXREG`（与 QEMU 的 profile 门控同口径）。
 - **验证**：`arch-power-001` 35 → 36 槽（新增「写 0 被接受」，
   QEMU/gem5/RTL 三方逐槽）；`check_power_rtl.py --write-side` 四例：
   写 0 接受 + 读 `CFXREG`、bit0/1/2 各「写 ⇒ 仿真结束」（rc=0、无 `SYS_EXIT`、
@@ -206,7 +206,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **async mask 存储与异步模型解耦**：`cfx0`–`cfx3 cg15 rc3` 的存储不再依赖
   `cfx_hart`（Tiny 无 `cfx_hart` 也有该行，复位全 1、RW，只是不参与进入判定）。
 - **Tiny 单模式口径**：`commonRows` 在 Tiny 打开后，`cg3 rc14`
-  的写必须按 `spec/Kaiwu「运行模式」` **接受并忽略**（`modeEntry=false` 时不落盘，读回保存值
+  的写必须按 `sdd/spec/Kaiwu「运行模式」` **接受并忽略**（`modeEntry=false` 时不落盘，读回保存值
   3）；`cg4 rc3`/`cg5 rc3` 的入口 mask 快照始终取**当前运行模式 monitor 的
   `cg15 rc3`**（`DADAO-12「异常进入流程」` 第 4 步），无异步模型不等于快照恒全 1。
 - **补丁 index 行**：3 份 new-file 补丁的 `index 0000000..` 行陈旧（`ISS-left-026`）；
@@ -230,12 +230,12 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 ## semihosting 应答者
 
 - **通道 = DPI 导出端口**（不是预留 MMIO）。核内 `WumingCoreStub` 命中 `trap <any cfxha>, 0x3FF00+op`（判定只看 `immu18[17:8] == 0x3FF`，与 `cfxha` 无关）时，只把 `(op=immu18[7:0], arg=rb16, ret=rd8, pc=IP)` 抬到 tile 边界并等待一个 64 位标量；**核内没有任何宿主调用**。理由：请求/应答天然同步，无需地址图新增 MMIO 区间与轮询；应答者还要读 guest 内存（字符串/参数块），DPI 桥可像 `+loadmem` 加载器一样自带 TileLink 主端口，MMIO 方案仍需要这条总线且多一层协议。
-- **实现**：`WumingSemi.scala`（LazyModule + TL 读引擎）+ `wuming/vsrc/WumingSemi.v`（DPI 桥）+ `wuming/csrc/WumingSemi.cc`（宿主模型）。应答者与核、加载器共用 tile 的 TL 端口 xbar；返回写 `rd8` 后核自行 `IP += 4`（`spec/Kaiwu「返回机制」`，无 `escape`）。
+- **实现**：`WumingSemi.scala`（LazyModule + TL 读引擎）+ `wuming/vsrc/WumingSemi.v`（DPI 桥）+ `wuming/csrc/WumingSemi.cc`（宿主模型）。应答者与核、加载器共用 tile 的 TL 端口 xbar；返回写 `rd8` 后核自行 `IP += 4`（`sdd/spec/Kaiwu「返回机制」`，无 `escape`）。
 - **服务集（最小 5 个，table-driven）**：`SYS_WRITEC(0x03)` / `SYS_WRITE0(0x04)` / `SYS_WRITE(0x05)` / `SYS_CLOCK(0x10)` / `SYS_EXIT(0x18)`。
   - `SYS_WRITEC`/`SYS_WRITE0` 逐字节写 stdout（不截断、不重编码）；无定义返回值按 gem5/QEMU 约定写 `0xdeadbeef`。
   - `SYS_WRITE` 读参数块〔句柄, 缓冲区指针, 字节数〕；**本阶段未实现 `SYS_OPEN`**，故句柄 `1`=stdout、`2`=stderr 是本 harness 的约定（非 spec 断言），其它句柄返回 `-1` 并告警。
   - `SYS_CLOCK` = 自进程启动的宿主 CPU 百分秒（与 QEMU `clock()/(CLOCKS_PER_SEC/100)` 同式），返回值单调不减（实现内做下界钳制）。
-  - `SYS_EXIT` 读参数块〔原因码, 子码〕：原因码 `0x20026` 时宿主退出码 = 子码（分段与位域以 `spec/Kaiwu「退出码（测试机约定）」` 为准，本 harness 不复述），否则为 1；以进程退出实现**有界停机**，不依赖 TestDriver 超时。
+  - `SYS_EXIT` 读参数块〔原因码, 子码〕：原因码 `0x20026` 时宿主退出码 = 子码（分段与位域以 `sdd/spec/Kaiwu「退出码（测试机约定）」` 为准，本 harness 不复述），否则为 1；以进程退出实现**有界停机**，不依赖 TestDriver 超时。
   - **未实现服务号 ⇒ 明确报错并给出服务号（十六进制）后以非零退出**，不静默返回 0。
 - **三平台**：`tests/shared/bootrom/semihost_smoke.S` 的同一 ELF 在 QEMU `kaiwu-tiny`、gem5 FS `tiny` 与本 harness 上 stdout 逐字节一致、退出码一致；`semihost_fail.elf` 验证 guest FAIL 段映射，`semihost_unimpl.elf` 验证未实现服务号报错，`semihost_write.elf` 覆盖 `SYS_WRITE`（QEMU/gem5 的 raw stdout 句柄语义不同——gem5 未 `SYS_OPEN` 时 `files[1]` 越界崩溃、QEMU 需先开 `:tt`——故 `SYS_WRITE` 单独成像，不进入三平台比对集）。
 
@@ -249,7 +249,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 - **结构**：`WumingCoreStub` 退役，改为 `WumingCore`（取指/执行状态机）+ `WumingRegFile`（`rd`/`rb` 双 bank，各 64×64；`rd0` 读 0、写丢弃，`rb0` 读**当前指令地址**且只读）+ `WumingDecoder`（格式/合法性/操作数选择）+ `WumingALU`（组合逻辑整数运算）+ `WumingDiv`（迭代移位减除法）。
 - **覆盖**：`orrr`/`orri`/`rrrr`/`riii`/`rrii`/`rwii`；SimRISC-04 的 `and/or/xor/xnor`、`shl/rol/shr.{uo,so}`、`ext.{uo,so}`、`cmp.{uo,so}`、`add.o/sub.o`（bbd/dbb）、`div/rem.{uo,so}`、`rrrr` 的 `add/sub/mul.{uo,so}`（128 位 `{hi,lo}`）；SimRISC-05 的 `add.si`（rd/rb）、`aip.si`、`cmp.uo` dbb；SimRISC-08 的 32 位同族（`.ut`/`.st`）。语义按规范（**不套 RISC-V**）：窄位宽结果按值语义零/符号扩展、**`rrrr` 无符号加减的高半是进位/借位（0 或 1）**、有符号加减的高半是 128 位和/差的高 64 位、乘法的两个变体都是完整 128 位积的高半、除零与 `INT_MIN/−1` 取规范定值。`div`/`rem` 由 `WumingDiv` 的恢复余数循环产生（`sDiv`，每拍一位，总 `W+1` 拍），`WumingALU` 不再含组合 `/`/`%`。
-- **非实现编码 = 显式异常，不是 NOP**：`contracts/legality_rules.yaml` 的 `dst_rd0`/`dst_rb0`/`dst_dual_same`/`encode_sbz` 触发 **ILLI**；`opcodes.yaml` 已定义但本里程碑未实现的编码（其他 ld/st 宽度、分支/call/ret、16/8 位子表、FP、原子/位操作）触发 **ILLI**；QFC 主表/子表空白单元格触发 **UNDI**。核在 `printf` 中打印 `fault ... ILLI|UNDI` 并 halt（cease）。
+- **非实现编码 = 显式异常，不是 NOP**：`sdd/data/legality_rules.yaml` 的 `dst_rd0`/`dst_rb0`/`dst_dual_same`/`encode_sbz` 触发 **ILLI**；`opcodes.yaml` 已定义但本里程碑未实现的编码（其他 ld/st 宽度、分支/call/ret、16/8 位子表、FP、原子/位操作）触发 **ILLI**；QFC 主表/子表空白单元格触发 **UNDI**。核在 `printf` 中打印 `fault ... ILLI|UNDI` 并 halt（cease）。
 - **闭环不回归**：`ld.o`/`st.o`、`jump rrii`、semihosting `trap` 语义沿用；BootROM→`+loadmem`→应用→`SYS_EXIT` 的路径不变。
 
 ## 双 TL 端口与 8-beat 取指
@@ -262,34 +262,34 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## 访存
 
-- **单元素 `ld`/`st`**（`spec/SimRISC-01「存取RD寄存器」–「存取RF寄存器」`）：`ld.{ub,uw,ut,sb,sw,st}`、`st.{b,w,t}` 与 `ld.o`/`st.o` 的 rd/rb/ra 三种寄存器组（RF 寄存器组见「FP 基础设施」）；地址 = `rbHB + imms12`，按访问宽度做 `MALIGN`，写回按宽度零/符号扩展。
+- **单元素 `ld`/`st`**（`sdd/spec/SimRISC-01「存取RD寄存器」–「存取RF寄存器」`）：`ld.{ub,uw,ut,sb,sw,st}`、`st.{b,w,t}` 与 `ld.o`/`st.o` 的 rd/rb/ra 三种寄存器组（RF 寄存器组见「FP 基础设施」）；地址 = `rbHB + imms12`，按访问宽度做 `MALIGN`，写回按宽度零/符号扩展。
 - **`ldm`/`stm`**（`rrri`，1–63 个寄存器）：地址 = `rbHB + rdHC`（用**原始** `rdHC`），元素 i 在 `addr + i·W`；**按 8 字节 TileLink beat 分组**（元素自然不跨 beat）——`stm` 用整拍 `Put` + byte mask 打包，`ldm` 用整拍 `Get` 后逐元素提取。整段（对齐 + 地址窗口）在 `EXEC` **预检**、第一拍之前判定 ⇒ 精确 `MALIGN`/`CFXMEM`；中途 `denied`/`corrupt` ⇒ `CFXMEM` 进 hmon（非精确，软件可重入整条指令）。
-- **地址合法性 = Tiny 三段窗口**（`spec/Kaiwu「核内地址空间划分（测试机约定）」`：BootROM / SRAM / hmon SRAM）：窗口之外一律 `CFXMEM`。不能只看 `TLXbar` 协商出的 manager 集合——chipyard 在地址 0 还有 debug-controller 等外设，会让未映射访问被当成合法总线访问；取指/预取用同一口径。
+- **地址合法性 = Tiny 三段窗口**（`sdd/spec/Kaiwu「核内地址空间划分（测试机约定）」`：BootROM / SRAM / hmon SRAM）：窗口之外一律 `CFXMEM`。不能只看 `TLXbar` 协商出的 manager 集合——chipyard 在地址 0 还有 debug-controller 等外设，会让未映射访问被当成合法总线访问；取指/预取用同一口径。
 - **`ra` 寄存器组**：`WumingRegFile` 增加第三组 64×64 寄存器（`ra0` 可读写）；RAS 的溢出/下溢与 `call`/`ret` 语义见「控制流与 RAS」。
 - **字节序**：所有总线访问按 8 字节 beat 对齐，大端在 beat 内逐字节重组（`addressOrder`/`laneOrder`）；`st.b/.w/.t` 用 byte mask 只写目标字节，邻字节不变。
 
 ## 控制流与 RAS
 
-- **控制流全形式**（`spec/SimRISC-06`）：`br.{eq,ne}`（`rrii`，比较两个 rd）、`br.{n,nn,z,nz,p,np}`（rd 与 rb 形式）、`jump`（`iiii` 相对 / `rrii` 绝对）、`call`（`iiii`/`rrii`）、`ret rdHA, imms18`。目标地址按 `rb0 = 当前 IP` 做 64 位加法后取低 48 位；`ret` 的目的 rd 写符号扩展的 `imms18`，`rd0` 配非零立即数 ⇒ `ILLI`。
-- **返回地址 = 当前 `call` 的地址 + 4**（两种形式一致），压栈/弹栈流程是 `spec/SimRISC-00「压栈流程（call 指令）」/「弹栈流程（ret 指令）」` 的 C1/C2/C3a、D1/D2/D3，全部在 `EXEC` 组合完成（1 拍）。
+- **控制流全形式**（`sdd/spec/SimRISC-06`）：`br.{eq,ne}`（`rrii`，比较两个 rd）、`br.{n,nn,z,nz,p,np}`（rd 与 rb 形式）、`jump`（`iiii` 相对 / `rrii` 绝对）、`call`（`iiii`/`rrii`）、`ret rdHA, imms18`。目标地址按 `rb0 = 当前 IP` 做 64 位加法后取低 48 位；`ret` 的目的 rd 写符号扩展的 `imms18`，`rd0` 配非零立即数 ⇒ `ILLI`。
+- **返回地址 = 当前 `call` 的地址 + 4**（两种形式一致），压栈/弹栈流程是 `sdd/spec/SimRISC-00「压栈流程（call 指令）」/「弹栈流程（ret 指令）」` 的 C1/C2/C3a、D1/D2/D3，全部在 `EXEC` 组合完成（1 拍）。
 - **RegRAS 状态在 `WumingRegFile` 内**：`ra1`–`ra63` 为 63 槽（`ra63` 是栈顶，`[63:48]` 递归计数、`[47:0]` 返回地址），`RACNT`（6 位）与 `MRPTR`（48 位）是独立寄存器，`ra0` 读出为 `{SBZ, RACNT, MRPTR}`、写入按 `[53:48]`/`[47:0]` 拆分（`[63:54]` 写无效）。压/弹由 `WumingRasOp` 单周期语义完成（PUSH/FOLD/SPILL/POP/DEC/REFILL/CONSUME）。
 - **MemRAS**：C3b 把最旧条目写到 `MRPTR-8`（数据端口一次 8 字节 `Put`），D4b 从 `MRPTR` 读一条（一次 `Get`）再按条目递归计数决定 RASUF/consume/refill。两种情况都**先完成全部判定再改 RA 或内存**，中途 `denied`/`corrupt` 或窗口外 ⇒ `CFXMEM` 且 RAS 保持原状（精确异常）。
 - **RASOF（`1<<10`）/RASUF（`1<<11`）** 是精确同步异常进 hmon：`call` 的 `cause_info` 是压不进去的返回地址，`ret` 的为 0，`excp_cause_ip` 停在触发指令。
 
 ## 位操作 / 原子 / 杂项
 
-- **位操作**（`spec/SimRISC-04「无进位乘法」/「Bit manipulating：位操作指令」`、`SimRISC-08/09/10`、`SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」`）：`rev.o/.t/.w/.b`（块内单元顺序反转，`k` 须 one-hot 且 `k < S`，否则 `encode_onehot` ⇒ ILLI）、`rol.o/.t/.w/.b`（`orrr` 取 `rdHD` 低位 / `orri` 立即数越界 ⇒ ILLI）、`ctpop`/`ctlz`/`cttz`（`immu6` 是有效位上界 `hd`，全 0 时前导/末尾零 = `hd+1`）与 `clmul.o`（GF(2) 64×64→128，结果写 `{rdHA, rdHB}`）。`OPC-tetra/wyde/byte` 子表的 add/sub/cmp/mul/div/rem/shl/shr 一并补齐：窄位宽结果按值语义零/符号扩展，除法定值按宽度（除零 = 宽度掩码 / 全一，有符号溢出 = 宽度 `INT_MIN` 符号扩展），比较结果 −1 写 64 位全一。
-- **原子**（`spec/SimRISC-12「原子指令」`）：`lr`/`sc` 全部 24 条形式（`<lr|sc>.<b|w|t|o>.<nn|an|ar|nr>`）。地址 = `rbHD`，数据 = `rdHC`；`sc` 的成败写 `rdHB`（`rdHB = rd0` ⇒ ILLI），`lr` 的 `rdHB` 是 SBZ 字段（非零 ⇒ ILLI）。保留标记的键 = **精确地址 + 访问宽度**；`lr` 另存下读到的 8 字节字，`sc` 命中时重读该字比对，不一致即失败（spec 允许的 spurious failure，与 QEMU `ADR-0034 D6` 的字粒度+值比对一致）。异常进入、`sc` 的成败、另一条 `lr` 都清除标记；只有真正访存时才判 `CFXMEM`，对齐按访存宽度（`MALIGN`）先判。
-- **窄 `lr` 高位保持（`spec/SimRISC-12「LR-SC指令」` + 用户裁定）**：`lr.{t,w,b}`（`.nn`/`.an`/`.ar` 共 9 条）只替换 `rdHC` 的低 32/16/8 位、**高位保持原值**（既不零扩展也不符号扩展）；`lr.o` 仍整 64 位写。写在解包拍的同一拍完成：`r2` 端口读目的寄存器旧值，写回数据 = `(old & ~mask) | (elem & mask)`（`memLdElemNarrow`），不增加状态与拍数；oracle = `idl/SimRISC-12.idl` 对应 9 条 body，与 QEMU `store_rd_narrow`、gem5 `executeLr` 同式。
+- **位操作**（`sdd/spec/SimRISC-04「无进位乘法」/「Bit manipulating：位操作指令」`、`SimRISC-08/09/10`、`SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」`）：`rev.o/.t/.w/.b`（块内单元顺序反转，`k` 须 one-hot 且 `k < S`，否则 `encode_onehot` ⇒ ILLI）、`rol.o/.t/.w/.b`（`orrr` 取 `rdHD` 低位 / `orri` 立即数越界 ⇒ ILLI）、`ctpop`/`ctlz`/`cttz`（`immu6` 是有效位上界 `hd`，全 0 时前导/末尾零 = `hd+1`）与 `clmul.o`（GF(2) 64×64→128，结果写 `{rdHA, rdHB}`）。`OPC-tetra/wyde/byte` 子表的 add/sub/cmp/mul/div/rem/shl/shr 一并补齐：窄位宽结果按值语义零/符号扩展，除法定值按宽度（除零 = 宽度掩码 / 全一，有符号溢出 = 宽度 `INT_MIN` 符号扩展），比较结果 −1 写 64 位全一。
+- **原子**（`sdd/spec/SimRISC-12「原子指令」`）：`lr`/`sc` 全部 24 条形式（`<lr|sc>.<b|w|t|o>.<nn|an|ar|nr>`）。地址 = `rbHD`，数据 = `rdHC`；`sc` 的成败写 `rdHB`（`rdHB = rd0` ⇒ ILLI），`lr` 的 `rdHB` 是 SBZ 字段（非零 ⇒ ILLI）。保留标记的键 = **精确地址 + 访问宽度**；`lr` 另存下读到的 8 字节字，`sc` 命中时重读该字比对，不一致即失败（spec 允许的 spurious failure，与 QEMU `ADR-0034 D6` 的字粒度+值比对一致）。异常进入、`sc` 的成败、另一条 `lr` 都清除标记；只有真正访存时才判 `CFXMEM`，对齐按访存宽度（`MALIGN`）先判。
+- **窄 `lr` 高位保持（`sdd/spec/SimRISC-12「LR-SC指令」` + 用户裁定）**：`lr.{t,w,b}`（`.nn`/`.an`/`.ar` 共 9 条）只替换 `rdHC` 的低 32/16/8 位、**高位保持原值**（既不零扩展也不符号扩展）；`lr.o` 仍整 64 位写。写在解包拍的同一拍完成：`r2` 端口读目的寄存器旧值，写回数据 = `(old & ~mask) | (elem & mask)`（`memLdElemNarrow`），不增加状态与拍数；oracle = `idl/SimRISC-12.idl` 对应 9 条 body，与 QEMU `store_rd_narrow`、gem5 `executeLr` 同式。
 - **`swym` / `fence`**：`swym N` 是 1 拍 no-op（时延由实现定义）；`fence cfxHA, immu18` 校验 `immu18[17:12]`（SBZ）与 `cfxha` 是否保留 ⇒ ILLI，合法即 no-op（顺序单周期核天然满足屏障语义，`pred = succ = 0` 合法）。
-- **杂项 / 整数补齐**（`spec/SimRISC-02`）：`cs.n/.z/.p`（第一类：**总是**把两个源之一写进目的）与 `cs.eq/.ne`（第二类：条件成立才写）与寄存器块赋值 `rd2rd`/`ra2rd`/`rd2ra`/`rb2rb`/`rd2rb`/`rb2rd`（`immu6` 个连续寄存器，一拍一个，新增 `sCopy` 状态：12 态 → 13 态）；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/**`mreg_range_addr_overlap`**（`ldm`/`stm` 的地址寄存器落入传送范围；`stm` 允许、RA/RF 不适用）/`dst_rd0`/`dst_rb0` 全部静态判 ILLI。
+- **杂项 / 整数补齐**（`sdd/spec/SimRISC-02`）：`cs.n/.z/.p`（第一类：**总是**把两个源之一写进目的）与 `cs.eq/.ne`（第二类：条件成立才写）与寄存器块赋值 `rd2rd`/`ra2rd`/`rd2ra`/`rb2rb`/`rd2rb`/`rb2rd`（`immu6` 个连续寄存器，一拍一个，新增 `sCopy` 状态：12 态 → 13 态）；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/**`mreg_range_addr_overlap`**（`ldm`/`stm` 的地址寄存器落入传送范围；`stm` 允许、RA/RF 不适用）/`dst_rd0`/`dst_rb0` 全部静态判 ILLI。
 - **周期（trace 实测）**：`fence`/`swym`/`cs.*` 1 拍；`ctpop`/`ctlz`/`cttz`/`rev`/`rol`/`clmul` 2 拍（R1 = C 的 `SLOW` 路径）；`rd2rd` 8 个寄存器 9 拍（n + 1）；`lr.o.nn` 9 拍、`sc.o.nn` 命中 17 拍（重读 + 写）、未命中 1 拍。
 
 ## FP 基础设施
 
 - **内部表示 = recFN**（`berkeley-hardfloat` 的语义，**不引入其依赖**，代码自写）：`sign ## exp(expWidth+1) ## sig(sigWidth-1)`，比 IEEE 多一位指数 ⇒ 次正规数在内部保持规格化，只有编解码面处理反规格化。`WumingFP.scala` 提供 `recFNFromFN`/`fNFromRecFN`/`rawFloatFromFN`/`rawFloatFromRecFN`（ft = 8/24、fo = 11/53）与 `signInject`。
-- **单一舍入原语** `WumingRoundAnyRawFNToRecFN`（`spec/SimRISC-07「合法性」`）：五档方向（RNE/RTZ/RDN/RUP/RNA，编码同 hardfloat 便于逐例对照）+ `immu6` 六档解码（`0x01`/`0x02`/`0x04`/`0x08`/`0x10`/`0x20`，`0x20` 读 `rf0[33:32]`，其余值 ILLI，`ADR-0050` D2）；**tininess 取舍入后**；下溢只在「舍入后 tiny 且 inexact」置 `UF`，与 `NX` 独立；NaN 结果一律 **canonical quiet NaN**（符号 0、payload 全零；输入 payload 不传播、窄化丢弃位不 OR 进末位），sNaN 另置 `NV`。
-- **`rf0`（FCSR）**（`spec/SimRISC-00「浮点状态寄存器」`）：`WumingFcsr` 保存 `[33:32]` 与 `[4:0]`，其余位读出为固定值（只读 qNaN 位 + SBZ），写入按 `[33:32]`/`[4:0]` 掩码；FP 操作抬起的标志按 `rf0[4:0]` 顺序**累积（sticky）**，软件写 `rf0` 即清零。`rf` 寄存器组（64×64）就位，`rf0` 由 FCSR 承担。**单精写入**：写口带一位「本次写是 ft 结果」标志，只改 `[31:0]`、`[63:32]` 保持；因此 `ld.t`/`ldm.t` 写 `rf0` 只落到 `[4:0]`（`[33:32]` 舍入模式不动），见下文「单精写入宽度」。
+- **单一舍入原语** `WumingRoundAnyRawFNToRecFN`（`sdd/spec/SimRISC-07「合法性」`）：五档方向（RNE/RTZ/RDN/RUP/RNA，编码同 hardfloat 便于逐例对照）+ `immu6` 六档解码（`0x01`/`0x02`/`0x04`/`0x08`/`0x10`/`0x20`，`0x20` 读 `rf0[33:32]`，其余值 ILLI，`ADR-0050` D2）；**tininess 取舍入后**；下溢只在「舍入后 tiny 且 inexact」置 `UF`，与 `NX` 独立；NaN 结果一律 **canonical quiet NaN**（符号 0、payload 全零；输入 payload 不传播、窄化丢弃位不 OR 进末位），sNaN 另置 `NV`。
+- **`rf0`（FCSR）**（`sdd/spec/SimRISC-00「浮点状态寄存器」`）：`WumingFcsr` 保存 `[33:32]` 与 `[4:0]`，其余位读出为固定值（只读 qNaN 位 + SBZ），写入按 `[33:32]`/`[4:0]` 掩码；FP 操作抬起的标志按 `rf0[4:0]` 顺序**累积（sticky）**，软件写 `rf0` 即清零。`rf` 寄存器组（64×64）就位，`rf0` 由 FCSR 承担。**单精写入**：写口带一位「本次写是 ft 结果」标志，只改 `[31:0]`、`[63:32]` 保持；因此 `ld.t`/`ldm.t` 写 `rf0` 只落到 `[4:0]`（`[33:32]` 舍入模式不动），见下文「单精写入宽度」。
 - **分类与符号**：`ftcls`/`focls`（块形式，一拍一个元素，新增 `sCls` 状态：13 → 14 态；`SimRISC-07「浮点分类指令」` 位序 bit0 sNaN … bit9 +Inf，`[63:10]` 清零）；`ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn`（`copySign`/取反符号，`hd = rf0` 即 `abs`/`-abs`）。
 - **rf 寄存器组的形式**：`ld/st/ldm/stm` 的 `rf` 变体（`ld.t rf` 只写低 32 位、高 32 位保持原值——不符号扩展也不零填）、`set.w rf`（只替换所选 wyde；`rf0` 上 `wp2` = 舍入模式、`wp0` = 标志、`wp1`/`wp3` 写无效）、`cs.* rf`、`rd2rf`/`rf2rd`（`rf0` 作源或目的均合法，目的侧走 FCSR 掩码；64 位二进制搬移）。其余 FP 形式（算术/转换/取整/最小最大/FMA/除开方）仍 ILLI，见后文。
 - **周期（trace 实测）**：`ftcls`/`focls` = 1 + 元素个数；`ftsgnj`/`ftsgnn`/`fosgnj`/`fosgnn`、`set.w rf`、`cs.* rf` 1 拍；`rd2rf`/`rf2rd` = 1 + 个数；`ld.o rf` 13 拍（单拍数据往返）。
@@ -306,8 +306,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## FP 算术族
 
-- **单元**（`WumingFP.scala`，语义对齐 berkeley-hardfloat 的 `AddRecFN` / `MulRecFN` / `MulAddRecFN` / `CompareRecFN`，仍未引入其依赖）：`WumingAddRecFN`（加减）、`WumingMulRecFN`（乘）、`WumingMulAddRecFN`（融合乘加）、`WumingCompareRecFN`（quiet/signaling 比较）、`WumingMinMax`（最小最大），由 `WumingFPArith` 按 `kind`+`isFo` 选出。三种舍入运算都先把精确结果做成**定点整数**，再经**同一个**舍入原语 `WumingRoundAnyRawFNToRecFN` 一次舍入：加/减在对齐窗口（大于数精确、小数只丢到 sticky 位）内求和取 floor + sticky；乘法用 `2*sigWidth` 位精确积；FMA 用 `2*sigWidth+guard` 位窗口把精确积与加数对齐到同一刻度求和 —— 因此**只在最后舍入一次**（`spec/SimRISC-07「融合乘加（fusedMultiplyAdd）」`），与「先乘后加」不同（`tests/inst/fp/arith.yaml` 用 spec 的 ft 反例与其 fo 类比各留一例对照）。
-- **NaN 口径**：所有族的 NaN 结果都是 **canonical quiet NaN**（符号 0、payload 全零，`SimRISC-07「合法性」`；加/减/乘/除也不传播 qNaN payload），sNaN 或无效运算（`0×Inf`、`Inf+(−Inf)`）⇒ `NV` + canonical qNaN；FMA 的 NaN 结果按 `「融合乘加（fusedMultiplyAdd）」` **恒为 canonical qNaN**（与 QEMU 的 default-NaN 模式一致），**NaN 乘数即使另一因子是 Inf 也使积为 NaN**（Inf 规则的前提是「Inf × 有限非零数」），故 `qNaN×Inf+(−Inf)` 不置 `NV`。比较：无序 ⇒ **四种比较一律返回 canonical quiet NaN**（`spec/SimRISC-07「浮点比较指令」`；signaling 形式不再返回 sNaN）；`NV` 按 IEEE 754-2019「signaling 比较」 / 只由 signaling 形式对任何无序置、quiet 形式仅含 sNaN 时置（QEMU 同口径）。最小最大：单 NaN 返回那个数、双 NaN 返回 canonical qNaN、`−0 < +0`、sNaN 输入 ⇒ `NV`、不涉舍入（`「最小最大值（minimumNumber / maximumNumber）」`）。
+- **单元**（`WumingFP.scala`，语义对齐 berkeley-hardfloat 的 `AddRecFN` / `MulRecFN` / `MulAddRecFN` / `CompareRecFN`，仍未引入其依赖）：`WumingAddRecFN`（加减）、`WumingMulRecFN`（乘）、`WumingMulAddRecFN`（融合乘加）、`WumingCompareRecFN`（quiet/signaling 比较）、`WumingMinMax`（最小最大），由 `WumingFPArith` 按 `kind`+`isFo` 选出。三种舍入运算都先把精确结果做成**定点整数**，再经**同一个**舍入原语 `WumingRoundAnyRawFNToRecFN` 一次舍入：加/减在对齐窗口（大于数精确、小数只丢到 sticky 位）内求和取 floor + sticky；乘法用 `2*sigWidth` 位精确积；FMA 用 `2*sigWidth+guard` 位窗口把精确积与加数对齐到同一刻度求和 —— 因此**只在最后舍入一次**（`sdd/spec/SimRISC-07「融合乘加（fusedMultiplyAdd）」`），与「先乘后加」不同（`tests/inst/fp/arith.yaml` 用 spec 的 ft 反例与其 fo 类比各留一例对照）。
+- **NaN 口径**：所有族的 NaN 结果都是 **canonical quiet NaN**（符号 0、payload 全零，`SimRISC-07「合法性」`；加/减/乘/除也不传播 qNaN payload），sNaN 或无效运算（`0×Inf`、`Inf+(−Inf)`）⇒ `NV` + canonical qNaN；FMA 的 NaN 结果按 `「融合乘加（fusedMultiplyAdd）」` **恒为 canonical qNaN**（与 QEMU 的 default-NaN 模式一致），**NaN 乘数即使另一因子是 Inf 也使积为 NaN**（Inf 规则的前提是「Inf × 有限非零数」），故 `qNaN×Inf+(−Inf)` 不置 `NV`。比较：无序 ⇒ **四种比较一律返回 canonical quiet NaN**（`sdd/spec/SimRISC-07「浮点比较指令」`；signaling 形式不再返回 sNaN）；`NV` 按 IEEE 754-2019「signaling 比较」 / 只由 signaling 形式对任何无序置、quiet 形式仅含 sNaN 时置（QEMU 同口径）。最小最大：单 NaN 返回那个数、双 NaN 返回 canonical qNaN、`−0 < +0`、sNaN 输入 ⇒ `NV`、不涉舍入（`「最小最大值（minimumNumber / maximumNumber）」`）。
 - **解码**（`WumingDecoder`）：`orrr` 的 `ftadd/ftsub/ftmul`、`foadd/fosub/fomul`、`ftmin/ftmax/fomin/fomax`、`ftqcmp/ftscmp/foqcmp/foscmp`（目的 `rf0`/`rd0` ⇒ ILLI），以及 `rrrr` 单目的 `ftfma/fofma`（`opc 0x5E/0x5F`，`rfHA` 目的、三个源可与其重叠）。舍入方向恒取 `rf0[33:32]`。
 - **标志**：`WumingCore` 把算术单元的 5 位标志接到 `rf.io.fflags` —— **`OF`/`UF`/`NX` 首次由算术指令抬起**（`NV` 的算术路径随 sNaN/无效运算一并到位），sticky 累积与软件清零沿用 `WumingFcsr`。
 - **周期（trace 实测）**：`foadd`/`fomul`/`fofma`/`foqcmp`/`fomin`/`fomax` 各 **1 拍**。
@@ -325,7 +325,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## `fo2ft` 溢出按舍入方向
 
-- **条款**（`spec/SimRISC-07「合法性」` = IEEE 754-2019「overflow」）：溢出 = **以无限指数范围**按所选方向舍入后的幅值大于 `ft_max = (2 − 2^−23) × 2^127`；结果形态由方向决定 —— RNE/RNA、正向 RUP、负向 RDN ⇒ `±Inf`，其余三格（RTZ 双向、正向 RDN、负向 RUP）⇒ `±ft_max`；两种情况都置 `OF|NX`。**因此「结果变成 Inf」与「溢出」不等价**：轻微溢出（`ft_max` 之上、`2^128` 中点之下）在把幅值舍下来的方向上只置 `NX`、不置 `OF`。
+- **条款**（`sdd/spec/SimRISC-07「合法性」` = IEEE 754-2019「overflow」）：溢出 = **以无限指数范围**按所选方向舍入后的幅值大于 `ft_max = (2 − 2^−23) × 2^127`；结果形态由方向决定 —— RNE/RNA、正向 RUP、负向 RDN ⇒ `±Inf`，其余三格（RTZ 双向、正向 RDN、负向 RUP）⇒ `±ft_max`；两种情况都置 `OF|NX`。**因此「结果变成 Inf」与「溢出」不等价**：轻微溢出（`ft_max` 之上、`2^128` 中点之下）在把幅值舍下来的方向上只置 `NX`、不置 `OF`。
 - **RTL**（`WumingF2F` → 舍入原语 `WumingRoundAnyRawFNToRecFN`）：`common_overflow = sRoundedExp >> (outExpWidth − 1) >= 3`（进位后的无界指数），`val pegMaxFiniteMagOut = overflow && !overflow_roundMagUp` 把方向决定落到「Inf 还是最大有限幅值」；旧的 `forceInfOnOverflow` 覆写已删除。
 - **模型**（`idl/tools/idl_fp.py`）：`round_dyadic`/`_round_mag` 就是该条款的唯一实现，`f2f_exact` 不再有「恒 ±Inf」覆写参数。
 - **向量**：单元台 `f2f fo2ft ovf` 40 例 = 8 形状（最大 double / 中点上方 1 ulp / 中点 tie / 恰为 `ft_max`，各双符号）× 5 档，期望值是从条款**逐格抄写**的常量表（不取自 oracle），与 RTL、hardfloat 三方对照；核上 `fp_sweep.py` 的 `cvt_ff_ovf` 38 例（severe 10 + mild 10 + 中点 10 + 动态 `0x20` 四码双向 8）逐例比 `rd` 与 `rf0`。
@@ -333,7 +333,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## 融合乘加溢出按舍入方向
 
-- **条款**（`spec/SimRISC-07「融合乘加（fusedMultiplyAdd）」` = IEEE 754-2019「overflow」）：溢出 = 以**无限指数范围**按 `rf0[33:32]` 所选方向舍入后的**精确和**幅值大于该格式最大有限值（`ft_max = (2 − 2^−23) × 2^127`、`fo_max = (2 − 2^−52) × 2^1023`）。形态由「精确和的符号 × 方向」共同决定 —— RNE、正向 RUP、负向 RDN ⇒ `±Inf`；RTZ 双向、正向 RDN、负向 RUP ⇒ `±max`；两种情况都置 `OF|NX`。轻微溢出（方向把幅值舍回 `max`）**不是溢出**，给 `±max` 且**只置 `NX`**；RNE 分界为 `max + ulp/2`（ft `2^103`、fo `2^970`）。融加族无 RNA 档。
+- **条款**（`sdd/spec/SimRISC-07「融合乘加（fusedMultiplyAdd）」` = IEEE 754-2019「overflow」）：溢出 = 以**无限指数范围**按 `rf0[33:32]` 所选方向舍入后的**精确和**幅值大于该格式最大有限值（`ft_max = (2 − 2^−23) × 2^127`、`fo_max = (2 − 2^−52) × 2^1023`）。形态由「精确和的符号 × 方向」共同决定 —— RNE、正向 RUP、负向 RDN ⇒ `±Inf`；RTZ 双向、正向 RDN、负向 RUP ⇒ `±max`；两种情况都置 `OF|NX`。轻微溢出（方向把幅值舍回 `max`）**不是溢出**，给 `±max` 且**只置 `NX`**；RNE 分界为 `max + ulp/2`（ft `2^103`、fo `2^970`）。融加族无 RNA 档。
 - **RTL**（`WumingMulAddRecFN` → 舍入原语 `WumingRoundAnyRawFNToRecFN`）：精确积与加数在同一 `2*sigWidth+guard` 位窗口内求和后**一次**舍入，溢出由原语的 `common_overflow = sRoundedExp >> (outExpWidth − 1) >= 3`（进位后）与 `pegMaxFiniteMagOut = overflow && !overflow_roundMagUp` 决定 —— **RTL 不另设 Inf 覆写**（`fo2ft` 那套 `forceInfOnOverflow` 从未出现在本族），因此**无需改行为**；实测 96 格（两格式 × 12 形状 × 双符号 × 四档）与条款逐格一致。模块注释已写明该条款并禁止再加 Inf 覆写（防回退）。
 - **模型**（`idl/tools/idl_fp.py`）：`fma_exact` 走 `round_dyadic`/`_round_mag` 的同一套方向规则（无「恒 ±Inf」分支），`fma_exact` 文档注明轻微溢出只置 `NX`。
 - **向量**：单元台新增 `fma ovf` 96 例 = 12 形状（最大乘 2 的严重溢出、`max` 上方 1/4 ulp 的轻微溢出、RNE 中点上下、恰为 `max`、精确 `2^128`/`2^1024`；各双符号）× 四档，期望值从条款**逐格抄写**成常量表（不取自 oracle），与 RTL、hardfloat、`idl_fp` 四方对照；核上 `fp_sweep.py` 的 `arith_fma_ft`/`arith_fma_fo` 各增 12 个溢出三元组（同形状、四档 × 双符号），逐例比 `rd` 与 `rf0`（各 92 例）。
@@ -341,8 +341,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## 结果 NaN 统一 canonical 与 `rootn(±0,2)=+0`
 
-- **条款**（`spec/SimRISC-07「合法性」` /「S1D1」，用户裁定 R1/R2）：凡结果应为 quiet NaN 的情形一律 **canonical quiet NaN** —— 符号位 0、payload 全零（ft `0x7FC0_0000`、fo `0x7FF8_0000_0000_0000`）；`rootn(±0, 2)` 收严为 IEEE **`+0`**（`spec/SimRISC-07` 的 NOTE 明确它与 `squareRoot(−0) = −0` 不同）。IEEE 的 payload 传播只是 *should*、不规定结果符号 ⇒ canonical 是允许的实现选择，不是偏离。
-- **RTL**（`WumingFP.scala`）：舍入原语 `WumingRoundAnyRawFNToRecFN` 的 NaN 尾数只置 quiet 位（删掉 payload 计算）；`WumingAddRecFN`/`WumingMulRecFN`/`WumingRemRecFN`/`WumingDivSqrtRecFN` 不再向原语注入首 NaN 的 payload（`nanSrc`/`nanSig`/`nanSigZ` 全删）；`WumingDivSqrtRecFN` 的 root 零结果 `sign = rawA.sign && !rawA.isZero`。**不适用**（保持原状）：`ft2ft`/`fo2fo` 复制、min/max 单 NaN 返回数。比较的 signaling 形式也是 canonical quiet NaN（`spec/SimRISC-07「浮点比较指令」`）。
+- **条款**（`sdd/spec/SimRISC-07「合法性」` /「S1D1」，用户裁定 R1/R2）：凡结果应为 quiet NaN 的情形一律 **canonical quiet NaN** —— 符号位 0、payload 全零（ft `0x7FC0_0000`、fo `0x7FF8_0000_0000_0000`）；`rootn(±0, 2)` 收严为 IEEE **`+0`**（`sdd/spec/SimRISC-07` 的 NOTE 明确它与 `squareRoot(−0) = −0` 不同）。IEEE 的 payload 传播只是 *should*、不规定结果符号 ⇒ canonical 是允许的实现选择，不是偏离。
+- **RTL**（`WumingFP.scala`）：舍入原语 `WumingRoundAnyRawFNToRecFN` 的 NaN 尾数只置 quiet 位（删掉 payload 计算）；`WumingAddRecFN`/`WumingMulRecFN`/`WumingRemRecFN`/`WumingDivSqrtRecFN` 不再向原语注入首 NaN 的 payload（`nanSrc`/`nanSig`/`nanSigZ` 全删）；`WumingDivSqrtRecFN` 的 root 零结果 `sign = rawA.sign && !rawA.isZero`。**不适用**（保持原状）：`ft2ft`/`fo2fo` 复制、min/max 单 NaN 返回数。比较的 signaling 形式也是 canonical quiet NaN（`sdd/spec/SimRISC-07「浮点比较指令」`）。
 - **模型**（`idl/tools/idl_fp.py`）：`round_bits` 的 `nan_fract = quiet_bit`、`round_exact` 的 NaN 分支取 `_canon_qnan`、`add/mul/div/rem/sqrt_exact` 的 qNaN 分支取 canonical、`sqrt_exact` 的零分支返回 `+0`；自检 `selfcheck` 增「NaN 编码就是 canonical」的位级断言。
 - **验证**：单元台新增 `spec points` 20 例（期望值**逐条从条款抄写**、不取自 oracle）：root ±0（四档方向）、root(负数) ⇒ canonical + `NV`、`ftadd(0x7FC1_2345,1.0)=0x7FC0_0000`、fo 侧带 payload 且负号 qNaN 的 `foadd`、`fo2ft(0xFFF8_0000_0000_0123)=0x7FC0_0000`、`ft2fo(qNaN payload)`、`foscmp(qNaN,1.0)=canonical`+`NV`（此前为 sNaN）、`foqcmp` 无序 canonical、min 单 NaN 返回数/双 NaN canonical；核上 `fp_sweep.py` 新增 `cvt_nan` 组 18 例并扩 `arith_nan`（ft+负号 qNaN）与 `divrem_nan`（root ±0 四档 × 双格式 × 双符号、qNaN payload 各类）。
 
@@ -365,7 +365,7 @@ make check-patch-tree
 
 ## FP 取整 / 缩放 / 符号
 
-- **单元**（`WumingFP.scala`）：`WumingFpRound`（`roundToIntegral`，`spec/SimRISC-07「取整（roundToIntegral）」` / IEEE 754-2019「一般运算」）与 `WumingFpScale`（`scaleB`，`「S2D1」` / IEEE 754-2019「推荐运算」），由 `WumingFpMisc` 按 `op`+`isFo` 选出，单拍完成。
+- **单元**（`WumingFP.scala`）：`WumingFpRound`（`roundToIntegral`，`sdd/spec/SimRISC-07「取整（roundToIntegral）」` / IEEE 754-2019「一般运算」）与 `WumingFpScale`（`scaleB`，`「S2D1」` / IEEE 754-2019「推荐运算」），由 `WumingFpMisc` 按 `op`+`isFo` 选出，单拍完成。
 - **取整**：值 `sig * 2^qExp`；`qExp >= 0`（对 p 位有效数即 `|x| >= 2^p`）原样返回，否则用 `WumingFPAlu.place` 把 `2|x|` 截到整数刻度，得整数部分 + round 位 + sticky 位，按六档方向决定是否加一，再把整数精确编码回原格式（`±0` 保留输入符号）。`immu6` 是六档 one-hot（`0x01` RNE / `0x02` RNA / `0x04` RTZ / `0x08` RUP / `0x10` RDN / `0x20` 读 `rf0[33:32]`），只有 `0x20` 且结果 ≠ 输入才置 `NX`；NaN 一律 canonical qNaN（sNaN 另置 `NV`）；不置 `OF`/`UF`/`DZ`。
 - **缩放**：只把 recoded 指数加上 `rd` 组的有符号 64 位整数 `n`（饱和到远超出可表示范围的两端，故不会改变结果），有效数与其余字段原样交给**同一个**舍入原语 `WumingRoundAnyRawFNToRecFN` ⇒ 全程只舍入一次（这正是 `scaleB` 与「乘一个 2 的幂」的区别：后者在 `2^n` 不可表示时会二次舍入）。`OF`/`UF`/`NX` 是原语的 IEEE 判据；`rd0` 读作零 ⇒ 指数 0；sNaN 置 `NV`（结果 payload 归一，softfloat/QEMU 保留 quieted payload，属已声明差异）。
 - **符号**：`ftsgnj/j`、`fosgnj/j` 沿用 ALU 位操作路径（`WumingRecFN.signInject`），纯位操作、**不置任何标志**（含 sNaN 输入），`tests/inst/fp/sign.yaml` 逐例用 `rf2rd rd6, rf0` 断言 `rf0` 不动。
@@ -373,7 +373,7 @@ make check-patch-tree
 
 ## 单精写入宽度
 
-- **条款**（`spec/SimRISC-01「存取RF寄存器」` 注、`spec/SimRISC-07「异常与标志」`「单精（ft）结果的写入宽度」、`contract-fp「全局环境（FCSR 与寄存器模型）」`；用户裁定）：**凡以 ft 寄存器为目的的指令只写低 32 位、`[63:32]` 保持原值**（不符号扩展、不零填）——`ld.t`/`ldm.t`、算术/取余/开方/取整/缩放/最小最大/转换到 ft、符号注入以及 **`ft2ft`** 复制；**不适用**：`fo2fo`、跨组复制 `rd2rf`/`rf2rd`、`ld.o`/`ldm.o`（64 位二进制搬移）。写 `rf0` 时低 32 位里只有 `[4:0]` 在可写域 ⇒ `[33:32]`（舍入模式）、`[31:22]`（只读 qNaN）与 `[21:5]`（SBZ）全部保持原值。
+- **条款**（`sdd/spec/SimRISC-01「存取RF寄存器」` 注、`sdd/spec/SimRISC-07「异常与标志」`「单精（ft）结果的写入宽度」、`contract-fp「全局环境（FCSR 与寄存器模型）」`；用户裁定）：**凡以 ft 寄存器为目的的指令只写低 32 位、`[63:32]` 保持原值**（不符号扩展、不零填）——`ld.t`/`ldm.t`、算术/取余/开方/取整/缩放/最小最大/转换到 ft、符号注入以及 **`ft2ft`** 复制；**不适用**：`fo2fo`、跨组复制 `rd2rf`/`rf2rd`、`ld.o`/`ldm.o`（64 位二进制搬移）。写 `rf0` 时低 32 位里只有 `[4:0]` 在可写域 ⇒ `[33:32]`（舍入模式）、`[31:22]`（只读 qNaN）与 `[21:5]`（SBZ）全部保持原值。
 - **实现**：`WumingRegFile` 的 w0 写口新增 `w0Ft`：`sf(idx) := Cat(sf(idx)(63,32), data(31,0))`；`rf0` 侧 `WumingFcsr` 新 `writeFlagsOnly` 只更新 `[4:0]`（舍入模式不动）。`WumingDecoder` 逐族置 `w0Ft`：`ld.t`/`ldm.t`（RF 寄存器组的 tetra 装载，且 `memSigned` 改 false ⇒ 不再符号扩展）、`fpArith`/`fpFma`/`fpSlow`/`fpRoundInt`/`fpScaleB`/`signInject`/`cvtI2F` 的 ft 变体、`cvtF2F` 的 `fo2ft`、`fpCopy(false)`（`ft2ft`）；`fo2fo` 走 `fpCopy(true)` 保持 64 位。`ft2fo`（fo 结果）、`rd2rf`/`rf2rd`、`ld.o`/`ldm.o` 不置该位。
 - **验证**（`fp_sweep.py` 新增 `ftwidth` 组 29 例，期望值按条款手写、每例先把目的高半填非零图案）：`ld.t rf0 ← 0xFFFF_FFFF ⇒ 0x7FF8_0000_7FC0_001F`；`ld.t rf5 ← 0xFFFF_FFFF/0x7FFF_FFFF/0` 高半保持；`ldm.t {rf0:rf1}`；`ftadd/ftsub/ftmul/ftfma/ftdiv/ftrem/ftroot/ftrnd/ftsclb/ftmin/ftmax/it2ft/ut2ft/io2ft/fo2ft/ftsgnj/ftsgnn` 各一例；`ft2ft` 单例与三元素块复制；反向对照 `ld.o`/`ldm.o`/`fo2fo`/`rd2rf`/`rf2rd` 仍 64 位。旧实现的同一镜像 24/29 例红（5 个反向对照绿），新实现 29/29 逐字节；四册 `tests/inst` 与 `fp_unit` 全绿。
 
@@ -383,13 +383,13 @@ make check-patch-tree
 - **IO 契约**（`D3`，`GewuFileIO` 19 个字段）：cfx 读/写（`cfxha`/`cg`/`rc` 地址、`wdata`/`wEn`、`rdata`、`readOk`/`writeOk`）、异常入口（`excp.cause`/`causeIp`/`info`）、`escape`（`ha`/`off` → `escapeOk`）、重定向请求（`redirect.valid`/`target`/`cause`/`causeIp`/`info`/`isEscape`）、以及核侧要用的状态输出（`monitorHa`/`vector`/`frameValid`/`causeId`/`causeIp`/`causeInfo`/`prevMode`/`runMode`/`intrMask`）。输入**只接架构级事件**（「这条 cfx 写提交」「进入这条异常」「这条 `escape` 返回」），不接流水内部信号。
 - **重定向归核**（`D4`）：`Gewu` 只出 `redirectReq`/`redirectTarget`，`ip`/flush 仍由 `WumingCore` 驱动；异常入口的落点是 `Gewu` 的 `vector` 寄存器输出（`enterHmon` 用 `ip := gewu.io.vector`），`escape` 提交走 `finish(gewu.io.redirect.target)`。两者不共用同一个 mux 选择信号：若入口落点也走「按 `escapeOk` 选目标」的 `redirect.target`，`escape` 目标 IALIGN 失败时同一拍会跳错地址并让 `finish` 的取值与 `excp` 事件形成组合环。
 - **参数化**（`D5`）：新增 `GewuParams`（cfx 描述序列、帧归属 `monitor`、`dataBits`/`modeBits`/`sourceMaskBits`、`runModeReset`/`hypvMode`/`switchModeValue`），由 `WumingGewuParams` 从地址图注入；`gewu` 源码内**无**机器常量（无 `Seq.fill(`、无 mask 字面量、无 `cfx_hmon`/`cfx_power`/地址基址）。实现集与帧数即 `cfx` 序列长度。
-- **术语**（`D6`）：模块/文件 `Gewu`，**寄存器名保持 `cfx_*`**（`spec/Kaiwu「cfx 与权限」`、`ADR-0046`）；`GewuFile.scala` 文件头写明「Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）」；`spec/` 不改名。**范围**（`D7`）：`WumingDecoder.scala` 的 cfx 指令类解码（35 行 / 42 处 `cfx`）留在核内，作为 `Gewu` 的输入信号。
+- **术语**（`D6`）：模块/文件 `Gewu`，**寄存器名保持 `cfx_*`**（`sdd/spec/Kaiwu「cfx 与权限」`、`ADR-0046`）；`GewuFile.scala` 文件头写明「Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）」；`sdd/spec/` 不改名。**范围**（`D7`）：`WumingDecoder.scala` 的 cfx 指令类解码（35 行 / 42 处 `cfx`）留在核内，作为 `Gewu` 的输入信号。
 - **sim**：新 md5 `bd5e75b3a64044b4cb69d20c298f080d`（`make verilog CONFIG=WumingTinyConfig -j32` + `make CONFIG=WumingTinyConfig -j32`，`JOBS=32`，两次独立重建字节相同；旧基线 `4e072a71…` 作废）。
 - **验证**：改前/改后两版二进制跑同一批 **37** 个镜像（首轮 5 个 id / 29 镜像，补入 `cfx2rd_crrr_cfx` 后为 6 个 id / 37 镜像：`trap_ciii_cfx`/`escape_ciii_cfx`/`cfx2rc_crrr_cfx`/`cfx2rd_crrr_cfx`/`fodiv_orrr_rf`/`add.so_rrrr_rd`，链例 + 故障例）⇒ `semi.out` 逐字节、退出码、每一条 `cycle=` 值 **全部相同**；注入 5 路（`cfxVector` 写回 +4、`escape` 去掉当前-cfx 判据、`GewuParams` 帧归属/运行模式复位值、`redirectTarget` 接 0）均为真实重编后观测到的红，`cp`+md5 还原并重建后逐字节回绿；`escape` 的「帧有效」判据在本 profile 不可观测（帧无清零路径，`tests/inst/11-cfx/escape_ciii_cfx.S` 自记 GAP ③）。
 
 ## 寄存器复制 `rf2rf` 取代 `ft2ft`/`fo2fo`
 
-- **条款**（`spec/SimRISC-02「寄存器组之间块赋值」` + `contracts/opcodes.yaml::rf2rf_orri_rf`）：`rf2rf {rfHB:rfHB+immu6-1}, {rfHC:rfHC+immu6-1}` 是 `orri`/`rf`、`opc = 0x40`（OPC-octa）、`ha = 111-100`；**整 64 位逐位复制**（不换算、不舍入、不置标志），源 `rf0` 读出完整 64 位。ILLI（**在处理任何元素之前判定**、目的寄存器未被修改）：`immu6 = 0`（`mreg_zero`）、目的或源 `起始 + immu6 > 64`（`mreg_range_overflow`）、源/目的**任何**交集含完全重合（`mreg_range_overlap`）、**目的范围含 `rf0`**（`dst_rf0`）。同组复制 ⇒ 最多 31 个元素。
+- **条款**（`sdd/spec/SimRISC-02「寄存器组之间块赋值」` + `sdd/data/opcodes.yaml::rf2rf_orri_rf`）：`rf2rf {rfHB:rfHB+immu6-1}, {rfHC:rfHC+immu6-1}` 是 `orri`/`rf`、`opc = 0x40`（OPC-octa）、`ha = 111-100`；**整 64 位逐位复制**（不换算、不舍入、不置标志），源 `rf0` 读出完整 64 位。ILLI（**在处理任何元素之前判定**、目的寄存器未被修改）：`immu6 = 0`（`mreg_zero`）、目的或源 `起始 + immu6 > 64`（`mreg_range_overflow`）、源/目的**任何**交集含完全重合（`mreg_range_overlap`）、**目的范围含 `rf0`**（`dst_rf0`）。同组复制 ⇒ 最多 31 个元素。
 - **实现**：`WumingDecoder.blockCopy` 增 `forbidRf0Dst` 参数 —— 目的窗口自 `hb` 升序 ⇒ 含 `rf0` 当且仅当 `hb == 0`，故该规则就是对 `hb === 0` 的 ILLI；`0x40/0x3C` 用 `blockCopy(WumingBank.RF, WumingBank.RF, forbidRf0Dst = true)`。`rd2rf`/`rf2rd` 不变（`rf0` 可作目的，写入走 FCSR 掩码）。执行沿用 `sCopy`：每拍读源（r0 口）写目的（w0 口），`w0Ft` 不置 ⇒ `sf(idx) := data` 整 64 位落盘，六类非法在 `EXEC` 的 `execFault`（`d.ill`）里先于 `sCopy` 生效 ⇒ 精确、不部分生效。
 - **删两条旧译码**：`0x44/0x02`（`ft2ft`）与 `0x44/0x0A`（`fo2fo`）回到空置槽位 ⇒ **UNDI（`0xF9`）**，与 QEMU（`insn.decode` 空白单元格 ⇒ UNDI）和 gem5（`FaultUNDI`）同口径；子表位图同步为 `octaRows[7] = 0x7F`（本行 7 格已定义，`0x40/0x3F` 仍空置）、`rfRows = 0x4B, 0x4B, 0x7F, …`（前两行去掉 000-010 / 001-010）。
 - **sim**：新 md5 `4e072a711afdca8a36788f9a9958e896`（`make verilog CONFIG=WumingTinyConfig` 67 s + Verilator 增量重编 44 s，`JOBS=32`，旧基线 `079ae015…` 作废）。
@@ -397,7 +397,7 @@ make check-patch-tree
 
 ## 测试机整机名 `Kaiwu`
 
-- **补丁**：13 份随全仓改名机械替换（`Kaiwu`/`Kaiwu-Tiny`/`Kaiwu-Vast`、`spec/Kaiwu §…` 注记；`DadaoConfigs.scala` 的两处 SRAM 名 `kaiwu-tiny-sram`/`kaiwu-tiny-hmon-sram`）——**语义、几何、编码零改动**；`dadao-wuming`/`dadao-gewu` generator 名与类名不变。
+- **补丁**：13 份随全仓改名机械替换（`Kaiwu`/`Kaiwu-Tiny`/`Kaiwu-Vast`、`sdd/spec/Kaiwu §…` 注记；`DadaoConfigs.scala` 的两处 SRAM 名 `kaiwu-tiny-sram`/`kaiwu-tiny-hmon-sram`）——**语义、几何、编码零改动**；`dadao-wuming`/`dadao-gewu` generator 名与类名不变。
 - **sim 重建（必须）**：SRAM 名进 elaboration ⇒ 生成物变了，旧二进制不对应当前补丁态。`make verilog CONFIG=WumingTinyConfig -j32` + `make CONFIG=WumingTinyConfig -j32` ⇒ 新 md5 **`71574df4dbd0033b6c0a7b133239b95a`**（旧 `bd5e75b3…` 作废）。
 - **构建环境坑**：必须在 chipyard 自带 conda 环境里构建（`PATH` 前置 conda `bin`、`RISCV=<conda>/riscv-tools`）——系统 JDK 21 下 sbt 1.8.2 报 `bad constant pool index`、`RISCV` 未设时生成物含 `-I/include` 且缺 `fesvr/*.h`。
 - **验证**：`trap_ciii_cfx`/`escape_ciii_cfx` 2 个 id / 16 个镜像（链例 + 故障例）chipyard ↔ QEMU **逐字节相同**（`semi.out` + 退出码），新 sim 语义与改前一致。
@@ -415,13 +415,13 @@ make check-patch-tree
 
 ## `escape` 恢复 `inner_cfx_code`
 
-- **条款**（`spec/DADAO-12「cg5 - 退出异常现场寄存器」` + `「异常进入流程」` 步骤 5–6 + `「异常退出流程」` 步骤 0–2）：`cg5 rc1` = `cfx_⟨cfxname⟩_excp_prev_cfx_code`（RW，初值 0）；异常进入时**在改写 `inner_cfx_code` 之前**保存它；`escape` 步骤 0 通过（`cfxha == inner_cfx_code` 且当前 cfx 的帧有效）后按步骤 2 恢复 `inner_cfx_code ← excp_prev_cfx_code`；`CFXESC`（帧/目标错误）**交给当前 cfx**，不属 monitor 路由。
+- **条款**（`sdd/spec/DADAO-12「cg5 - 退出异常现场寄存器」` + `「异常进入流程」` 步骤 5–6 + `「异常退出流程」` 步骤 0–2）：`cg5 rc1` = `cfx_⟨cfxname⟩_excp_prev_cfx_code`（RW，初值 0）；异常进入时**在改写 `inner_cfx_code` 之前**保存它；`escape` 步骤 0 通过（`cfxha == inner_cfx_code` 且当前 cfx 的帧有效）后按步骤 2 恢复 `inner_cfx_code ← excp_prev_cfx_code`；`CFXESC`（帧/目标错误）**交给当前 cfx**，不属 monitor 路由。
 - **核实结论 = 部分实现**（改动前）：`GewuFile.scala` 的 cg5 只有 `rc0`（`prevMode`，`isPrevMode` 判据），`cg5 rc1` 落到 CFXREG；**没有 `inner_cfx_code` 状态**——`escapeOk` 恒以 `io.monitorHa` 为"当前 cfx"、以 monitor 的帧为判据，`escape` 只从 `prevMode` 恢复运行模式；`enterHmon` 恒跳 monitor 的 `vector`（`CFXESC` 也交 monitor）。
-- **实现**：`WumingParams`/`WumingGewuParams` 注入 `runCfxReset = cfx_power(63)`（复位地址是 `cfx_power_hypv_excp_vector`，`spec/Kaiwu「内存映射与复位」`）；`GewuFile` 新增 `curCfx`（6 位 `inner_cfx_code`）与 per-cfx `prevCfx`（64 位寄存器：软件写整 64 位、恢复时取 `[5:0]`；与 `prevMode` 同在异常帧里）；异常进入 `prevCfx(entryIdx) := curCfx` → `curCfx := entryHa`；`escapeOk = ha === curCfx && curImplemented && hasFrame(curCfx 的帧)`，恢复 `runMode ← prevMode(curIdx)`、`curCfx ← prevCfx(curIdx)`；帧视图（`frameValid`/`cause*`/`prev*`）改为**当前 cfx 的帧**（未实现的当前代码回退 monitor，只影响 trace）。
+- **实现**：`WumingParams`/`WumingGewuParams` 注入 `runCfxReset = cfx_power(63)`（复位地址是 `cfx_power_hypv_excp_vector`，`sdd/spec/Kaiwu「内存映射与复位」`）；`GewuFile` 新增 `curCfx`（6 位 `inner_cfx_code`）与 per-cfx `prevCfx`（64 位寄存器：软件写整 64 位、恢复时取 `[5:0]`；与 `prevMode` 同在异常帧里）；异常进入 `prevCfx(entryIdx) := curCfx` → `curCfx := entryHa`；`escapeOk = ha === curCfx && curImplemented && hasFrame(curCfx 的帧)`，恢复 `runMode ← prevMode(curIdx)`、`curCfx ← prevCfx(curIdx)`；帧视图（`frameValid`/`cause*`/`prev*`）改为**当前 cfx 的帧**（未实现的当前代码回退 monitor，只影响 trace）。
 - **`CFXESC` 交当前 cfx**：`GewuFileIO.excp` 增 `toCurrent`，新增输出 `entryVector`（= 入口目标 cfx 的 `cg3 rc10`）；`WumingCore.enterHmon` 增 `toCurrent` 参数并用 `entryVector` 落点（`escape` 失败那条传 `toCurrent = true`）。hmon 固件（`power → hmon → 应用`）与"应用再 `escape cfx_hmon` 必判 CFXESC"两条路径因此都按 spec 落点。
 - **同拍定序**：`escape` 提交那拍若返回地址 IALIGN，硬件在同一拍「先恢复、再进入」。`GewuFile` 在 `excp.valid && escapeOk` 时把帧写成**恢复后**的 `prevCfx/prevMode`（否则该帧会声称来自 handler，下一次 `escape` 把核留在 hmon）。QEMU 同序（先恢复再 raise）。
 - **sim 重建**：先 `export PATH=<chipyard>/.conda-env/bin:$PATH` + `export RISCV=<chipyard>/.conda-env/riscv-tools`（**必须**，见上条构建环境坑；系统 `java` 是 21，sbt 1.8.2 会报 `bad constant pool index`），再 `make verilog CONFIG=WumingTinyConfig -j32` + `make CONFIG=WumingTinyConfig -j32`（`JOBS=32`）⇒ 交付二进制 md5 **`df16728eac30323445a4e3ee5b7eca95`**（在 `.conda-env` 下重建；旧 `9b6928e0…`/`eb5220f9…` 作废；`ISS-453`：md5 只作记录，身份判据取行为——重建后 `tests/inst/11-cfx` 5/5 通过）。**坑**：`cp -p` 还原源文件会带回旧 mtime ⇒ chipyard 的 classpath 缓存按时间戳判定会**不重编**（生成物仍是注入版）；还原后必须 `touch` 再重建。
-- **验证**：`hdl/tools/chipyard/excp/prevcfx.S` + `check_prevcfx.py`（判据现场从 `spec/DADAO-12` 解析 `CFXTRAP`/`CFXESC` 位号、从 `.tao/contracts/contract-see.md` 解析 Tiny 的 `cfx_power`/`cfx_hmon` 编号）——断言 `cg5 rc1` boot 值 = 63、RW 往返、hmon 帧 `escape` 回应用、应用再 `escape cfx_hmon` 判 `CFXESC`（cause_ip = 被拦 `escape` 的地址、到达次数 = 2）；同一 ELF 在 chipyard 与 QEMU 上 **48 B 逐字节相同**。`tests/inst/11-cfx` 的 `cfx2rd`/`cfx2rc`/`trap`/`fence` 4 个载体 chipyard↔QEMU 逐字节相同；注入 2 路（不保存 `rc1`、不恢复 `curCfx`）为真实重编后的红，`cp`+md5+`touch` 还原后回绿。
+- **验证**：`hdl/tools/chipyard/excp/prevcfx.S` + `check_prevcfx.py`（判据现场从 `sdd/spec/DADAO-12` 解析 `CFXTRAP`/`CFXESC` 位号、从 `sdd/contracts/contract-see.md` 解析 Tiny 的 `cfx_power`/`cfx_hmon` 编号）——断言 `cg5 rc1` boot 值 = 63、RW 往返、hmon 帧 `escape` 回应用、应用再 `escape cfx_hmon` 判 `CFXESC`（cause_ip = 被拦 `escape` 的地址、到达次数 = 2）；同一 ELF 在 chipyard 与 QEMU 上 **48 B 逐字节相同**。`tests/inst/11-cfx` 的 `cfx2rd`/`cfx2rc`/`trap`/`fence` 4 个载体 chipyard↔QEMU 逐字节相同；注入 2 路（不保存 `rc1`、不恢复 `curCfx`）为真实重编后的红，`cp`+md5+`touch` 还原后回绿。
 - **既有差异**：`tests/inst/11-cfx/escape_ciii_cfx.S` 链例 12 把 hmon SRAM `+0xC0/+0xC8` 当"未调用/到达计数"哨兵，而本 profile 的 TLRAM 上电不为 0（实测 `+0xC8` = 随机值、QEMU = 0）⇒ 该链例在 chipyard 上结构性红；把两个槽显式清零的同一副本在 chipyard/QEMU 上 **96 B 逐字节全绿**（即语义已对齐，差别只在 SRAM 上电口径）。`hdl/tools/chipyard/excp/causeid.S` 在宏层改造（故障链 + `__TEST_SECTIONS`）后**缺 `__TEST_SECTIONS` ⇒ 链接期 `undefined symbol: __fault_chain`**（与本次改动无关；该载体的 CFXREG 例已从 `cg5 rc1` 换成明写 reserved 的 `cg5 rc63`）。`trap cfx_power` 仍报 ILLI（`tests/inst/11-cfx/trap_ciii_cfx.S` 已记 GAP），不在本件范围。
 
 ## Kaiwu-Vast ExtMem/SimDRAM
@@ -467,7 +467,7 @@ make check-patch-tree
 - **范围**：只做到「走查 + 一个直通槽」，**不是** 2×8 + 4 超页 I/D 表；每次访存仍是一次真实的两级走查（命中槽时省略）。Vast 上**不发射投机预取**（投机取指不应触发走查），逐拍需求取指。
 - **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——**现行改为 AXI4 `ExtMem` + `SimDRAM`（见上节）**，本段只保留历史背景。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（当时换 `WithBroadcastManager`；m22 起仿真恢复 LLC）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
 - **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
-- **验证**：`tests/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see` / `ADR-0056` 解析位号并与 `spec/DADAO-12「cg5 - 退出异常现场寄存器」` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb「门控建议（13 条 tests/arch 探针；本节只设计，不含实现）」` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
+- **验证**：`tests/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see` / `ADR-0056` 解析位号并与 `sdd/spec/DADAO-12「cg5 - 退出异常现场寄存器」` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb「门控建议（13 条 tests/arch 探针；本节只设计，不含实现）」` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
 - **Tiny 零增益**：`WumingPtw` 只在 `useVM` 时实例化，Tiny 的 FIRRTL 里 `WumingPtw` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上**逐字节相同**。
 
 ## Kaiwu-Vast 的 I/D TLB
@@ -502,7 +502,7 @@ make check-patch-tree
   `cfx_power` 运行测试体，规范复位掩码只允许 `cfx_hmon`（bit3），启用后
   cfx0/cfx2（以及既有 cfx4/cfx5）全部不可达；判定随进入链/环境准备落地。
 - **验证**：`tests/arch/umon/cfx02_regs.S` + `check_cfx02_regs.py`（47 条记录，
-  期望现场取自 `spec/DADAO-12`「核内地址空间」/「cg0 - user mode 寄存器」/「cg2 - supv mode 寄存器」/「cg3 - hypv mode 寄存器」/「cg5 - 退出异常现场寄存器」–「cg7 - 核芯功能扩展配置与暂存寄存器」 与
+  期望现场取自 `sdd/spec/DADAO-12`「核内地址空间」/「cg0 - user mode 寄存器」/「cg2 - supv mode 寄存器」/「cg3 - hypv mode 寄存器」/「cg5 - 退出异常现场寄存器」–「cg7 - 核芯功能扩展配置与暂存寄存器」 与
   `contract-see「cfx 与权限」/「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」`）；注入「Vast 去掉 cfx0」「Vast 去掉 cfx2」均判红，
   `cp`+md5 还原重建后回绿；Tiny `11-cfx`/`01-load-store` 与 cfx5 寄存器面/维护命令探针不回归。
 
@@ -524,7 +524,7 @@ make check-patch-tree
   `cg_reg_deleg`（S 行，位索引 = 目标 cg，无 self 豁免）判定；拒绝 ⇒
   `CFXPERM` + `[39] NCFXPERM`（`cause_info` = 指令地址）。`trap` 只查
   `<mode>_cfxtrap`。self 只绕 cfx 轴。**强制范围 = U/S 行**：固定 BootROM
-  （`spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」`）以 `cfx_power` 在 hypv 运行测试体、规范复位掩码只允许
+  （`sdd/spec/Kaiwu「Kaiwu-Tiny 的 BootROM 布局与 hmon 装载契约」`）以 `cfx_power` 在 hypv 运行测试体、规范复位掩码只允许
   `cfx_hmon`，强制 hypv 会让既有探针整体不可达（`tests/arch/expected-divergences.yaml`
   DIV-07；QEMU 的 BootROM 有 hmon 阶段故可全模式强制）。U/S 访问**无 `<mode>`
   行**的 cfx（3/4/5/63…）fail-closed ⇒ `CFXPERM`（DIV-09）。
@@ -543,7 +543,7 @@ make check-patch-tree
   继续全绿。
 - **验证**：`tests/arch/umon/mode_entry.S` + `mode_entry.lds` +
   `check_mode_entry.py`（一份 case，链接期 `--defsym TMODE=0/2/3` 出三个镜像；
-  14/21/14 条签名槽，期望现场从 `spec/` + `contract-see` 派生；H/U/S
+  14/21/14 条签名槽，期望现场从 `sdd/spec/` + `contract-see` 派生；H/U/S
   三模式各跑一次）。注入 2 路（去掉模式路由 ⇒ U 异常进 hmon 的检出器 0xE2 红；
   忽略 `switch_run_mode` ⇒ U 体在 hypv 跑、走 0xE3 红），`cp`+md5 还原并强制
   重建后回绿。
@@ -562,7 +562,7 @@ make check-patch-tree
   `cfx2rd`/`cfx2rc` 报 `CFXREG`（CACHE-28）。`GewuFile.io.cache` 只把 enable/
   addr_start/addr_size/命令脉冲交给核，当前无人消费（阵列接线见后文）。
 - **验证**：`tests/arch/cache/cfx5_regs.S` + `check_cfx5_regs.py`（22 条记录，期望
-  现场取自 `contract-cache`/`contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」`/`contracts/opcodes.yaml`；`--self-test`
+  现场取自 `contract-cache`/`contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」`/`sdd/data/opcodes.yaml`；`--self-test`
   对每条记录做可达 FAIL 证明）；注入「Vast 去掉 cfx5」/「addr_start 只存 42 位」
   均判据红，`cp`+md5 还原重建后回绿；Tiny 的 `11-cfx`（含 cfx5 ⇒ `CFXREG`）与
   `01-load-store` 改前/改后逐镜像字节相同。
@@ -624,7 +624,7 @@ make check-patch-tree
 
 ## cfx_pmem：64 KiB SRAM + SRAM↔PA DMA + PMEM_DMA 完成投递
 
-- **范围**：`DADAO-12「cfx_time - 全局时间计数器」` 的 `cfx_pmem`（cfxha 32）——寄存器面、DMA 与完成事件；地址图取 `spec/Kaiwu「核内地址空间划分（测试机约定）」`（SRAM `0x83ff_0000_0000`、内部偏移 `0x3ff_0000_0000`）。
+- **范围**：`DADAO-12「cfx_time - 全局时间计数器」` 的 `cfx_pmem`（cfxha 32）——寄存器面、DMA 与完成事件；地址图取 `sdd/spec/Kaiwu「核内地址空间划分（测试机约定）」`（SRAM `0x83ff_0000_0000`、内部偏移 `0x3ff_0000_0000`）。
 - **寄存器面**（`gewu`）：`cg8 rc0 pmem_exist`（RO，64 个 PM 区域位图）；`cg12/13/14 rc0–63` 的 `pmem_start/size/attr`（RW）；`cg15 rc0–4` 的 `dma_src/dst/size/ctrl/status`（`dma_size` 只存 30 位；`dma_ctrl` 的 START 自清、DIR/IRQ_EN 读回；`dma_status` 的 BUSY 只读、DONE/ERROR 粘滞 W1C（ERROR 一并清 ERR_CODE）、ERR_CODE one-hot `[15:3]`）。`BUSY=1` 期间 cg15 的写（含 START 与 W1C）被接受但无效果；读不受影响。cg15 其余 rc 与 `cg8 rc1` 保留 ⇒ `CFXREG`。`cfx_pmem` 打开 `commonRows`（`<mode>` 掩码/deleg/cg4/cg5 rc5/cg6），否则 U/S 访问会按两轴规则 fail-closed（`DIV-09`），SBI `PMEM_DMA` 就无法从 smon 调用。
 - **DMA**：`START` 周期做四类校验（`SIZE`（0 或 >2^29）/`CFX_RANGE`/`PA_RANGE`/`PA_FAULT`），失败**不置 BUSY**、只置 ERROR+ERR_CODE；成功则把命令交给 `WumingPmemDma`（tile 的第三个 TL client，`WumingTile.pmemMasterNode`，仅 Vast 创建）。搬运逐字节：源拍按地址取 8 B，目的拍先读、只替换本次传输的字节后整拍写回 ⇒ 非对齐起点/部分拍不破坏邻居字节；PA 侧 RAM 可读可写、BootROM 只可读，其余 PA 归 `PA_FAULT`。总线拒绝/损坏 ⇒ 立即 ERROR（`PA_FAULT`）。
 - **完成投递**：`IRQ_EN=1` 时完成（DONE 或 ERROR）置 `cfx_hart cg9 rc4` 的 bit32（源身份 = 源 cfxha 32，`ADR-0061` D2）；放行由**当前运行模式** monitor 的 `cg8 rc1` bit32 求值，投递时 `src_frame` 位图 = bit32、pending 扣除；与 TIMER 同界时一次进入、`src_frame` 位并集、`excp_async_num` 每次进入 +1（R2：无帧门控、每次进入整体覆盖 `cg9`）。`dma_status` 的 W1C 是源 ack（DONE/ERROR 都清后 pending 落）；事件在 `gewu` 内打一拍（`RegNext`）以避免 `wEn → intr.valid` 组合环。
@@ -672,10 +672,10 @@ make check-patch-tree
 
 ## `swym N`：12 位时延、1 + N 拍、原子
 
-- **条款**（`spec/SimRISC-12「空转指令」`）：`N = immu18[11:0]`（12 位）、`immu18[17:12]` 为 SBZ（非 0 ⇒ `ILLI`，`contracts/legality_rules.yaml::encode_sbz`）；`swym 0` 总时延 1 拍、`swym N` 总时延 1 + N 拍（无上限，N ≤ 4095）；执行期间不取中断，pending 中断在该指令完成后的下一个指令边界才投递。
+- **条款**（`sdd/spec/SimRISC-12「空转指令」`）：`N = immu18[11:0]`（12 位）、`immu18[17:12]` 为 SBZ（非 0 ⇒ `ILLI`，`sdd/data/legality_rules.yaml::encode_sbz`）；`swym 0` 总时延 1 拍、`swym N` 总时延 1 + N 拍（无上限，N ≤ 4095）；执行期间不取中断，pending 中断在该指令完成后的下一个指令边界才投递。
 - **RTL**：`WumingDecoder` 在 `ha = 0x22` 分支增加高位 SBZ 判定（`imm18(17,12) != 0 ⇒ d.ill`），`N` 取自 `inst[11:0]`。`WumingCore` 新增第 17 个状态 `sSwym` 与 12 位 `swymN`/`swymLeft`：`swym 0` 仍在 `sExec` 一拍 `finish`；`swym N` 进入 `sSwym` 数完 N 个额外拍后 `finish(ip+4)`。`sSwym` 不采样 `gewu.io.intr`、不置 `intrAck`，`asyncTake`/`intrFreqTake` 仍只在 `sExec`/`sFreq` ⇒ 执行期间不可能投递。trace 增 `n=` 与 `swym-done`（`done - start + 1` = 总拍数）。
-- **周期口径**：`docs/core-wuming-cycle-model.md` 同步为 `1+N（N=immu18[11:0]）`，`contracts/wuming-cycles.yaml` 由生成器重派生（`cycles: '1+N'`、`dynamic: 'N'`）；gem5 侧的周期表消费见其模型。
-- **验证**（`hdl/tools/chipyard/swym/`）：`swym.S` + `swym.lds` + `check_swym.py` 在 `WumingTinyConfig` 上以 `+verbose` trace 判：N = 0 / 1 / 4095 ⇒ **1 / 2 / 4096 拍**；三个 `immu18[17:12] != 0` 原始编码（`0x47881000` / `0x478BFFFF` / `0x478A0007`）各触发 `ILLI`，`cause_id = 1<<8`、`cause_ip`/`cause_info` 与 ELF 符号/指令字逐条相等；判据的规格值现场从 `spec/SimRISC-12`、`contracts/opcodes.yaml`、`.tao/contracts/contract-see.md` 派生（`--self-test` 5 路合成坏流全红）。**原子性**：Kaiwu-Tiny 无任何中断源（无 cfx_hart/TIMER/外部 IRQ），按披露口径以 RTL 静态检查替代（`check_swym.py` 的 E 段：`asyncTake`/`intrFreqTake` 的定义位置 + `sSwym` 块无中断采样），Vast/gem5 的行为对照待 gem5 模型。
+- **周期口径**：`docs/core-wuming-cycle-model.md` 同步为 `1+N（N=immu18[11:0]）`，`sdd/data/wuming-cycles.yaml` 由生成器重派生（`cycles: '1+N'`、`dynamic: 'N'`）；gem5 侧的周期表消费见其模型。
+- **验证**（`hdl/tools/chipyard/swym/`）：`swym.S` + `swym.lds` + `check_swym.py` 在 `WumingTinyConfig` 上以 `+verbose` trace 判：N = 0 / 1 / 4095 ⇒ **1 / 2 / 4096 拍**；三个 `immu18[17:12] != 0` 原始编码（`0x47881000` / `0x478BFFFF` / `0x478A0007`）各触发 `ILLI`，`cause_id = 1<<8`、`cause_ip`/`cause_info` 与 ELF 符号/指令字逐条相等；判据的规格值现场从 `sdd/spec/SimRISC-12`、`sdd/data/opcodes.yaml`、`sdd/contracts/contract-see.md` 派生（`--self-test` 5 路合成坏流全红）。**原子性**：Kaiwu-Tiny 无任何中断源（无 cfx_hart/TIMER/外部 IRQ），按披露口径以 RTL 静态检查替代（`check_swym.py` 的 E 段：`asyncTake`/`intrFreqTake` 的定义位置 + `sSwym` 块无中断采样），Vast/gem5 的行为对照待 gem5 模型。
 
 ## cfx 0.8.1 迁移：cg4/cg5/cg6/cg7、PTWFAULT/PTWACCERR、UART/time
 
@@ -683,4 +683,4 @@ make check-patch-tree
 - **cause/PTW**：`GewuCauseId` 只保留 `[15:0]` 的五类同步 cause 与 `PTWFAULT = 1<<15`；高位位图删除，`[63:16]` 保留。PTW 细节是独立寄存器 `cfx_ptw cg8 rc4`（16 位 one-hot，`PTWACCERR = bit15`），由核在故障拍经 `GewuFileIO.ptw.faultValid/faultDetail` 写入，软件只读。`WumingPtw`/`WumingTlb` 的响应改带 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`（页表页不在 backing 窗口），其余统一 `PTWFAULT` + detail。
 - **编号与 UART**：`cfx_time` = 62，新增 `cfx_uart` = 61（`cg8 rc1 exist`、`cg32`/`cg33` 各 64 个 64 位寄存器、`cg16` bit32/33 mask/pending/ack），异步源身份 = cfxha 61 并入 `cfx_hart` 的源并集；测试机无 UART 设备，pending 恒 0（寄存器面与源位仍在）。decoder 的可实现集 = `0–5/15/32/61–63`，保留集 = `6–14/16–31/33–60`（无 LLC cfx）。
 - **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随新槽 hmon 重生成；`firmware/vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页在 `0xC00`）。
-- **验证**：`hdl/tools/chipyard/cfx/` 的 27 槽探针在 `WumingVastConfig` 上逐槽等于现场从 `spec/`/`.tao/contracts/` 派生的期望（time 编号/配置/scratch、UART 寄存器面、PTW 故障 cause+info+detail、保留行/窗口外/保留 cfxha）；Tiny `01-load-store` 三个代表例字节流不回归。私有树 `check-patch-tree` 464 patches OK；注入旧 `cg5 rc8` 出口槽 ⇒ 红，`cp`+md5 还原重建 ⇒ 回绿。`tests/arch/**` 的旧 cfx/PTW 期望迁移见对应任务（不改其向量）。
+- **验证**：`hdl/tools/chipyard/cfx/` 的 27 槽探针在 `WumingVastConfig` 上逐槽等于现场从 `sdd/spec/`/`sdd/contracts/` 派生的期望（time 编号/配置/scratch、UART 寄存器面、PTW 故障 cause+info+detail、保留行/窗口外/保留 cfxha）；Tiny `01-load-store` 三个代表例字节流不回归。私有树 `check-patch-tree` 464 patches OK；注入旧 `cg5 rc8` 出口槽 ⇒ 红，`cp`+md5 还原重建 ⇒ 回绿。`tests/arch/**` 的旧 cfx/PTW 期望迁移见对应任务（不改其向量）。

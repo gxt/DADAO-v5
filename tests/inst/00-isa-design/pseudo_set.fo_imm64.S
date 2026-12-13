@@ -1,5 +1,5 @@
 @@ id：pseudo_set.fo_imm64.S — 伪指令 `set.fo rfHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 语义：`spec/Toolchain-01`（`set.fo rf, imm64` → `rd2rf rf, rd0`（恒 0，清零目的） + 对每个非零 wyde 的 `set.w rf, wpN, <wyde>`；**`set.fo rf, 0` ⇒ 仅 1 条 `rd2rf`**） + `spec/SimRISC-03`（双精 1.0 的四条 `set.w` 示例与「加载零 → `rd2rf {rf1}, {rd0}`」示例）。
+@@ 语义：`sdd/spec/Toolchain-01`（`set.fo rf, imm64` → `rd2rf rf, rd0`（恒 0，清零目的） + 对每个非零 wyde 的 `set.w rf, wpN, <wyde>`；**`set.fo rf, 0` ⇒ 仅 1 条 `rd2rf`**） + `sdd/spec/SimRISC-03`（双精 1.0 的四条 `set.w` 示例与「加载零 → `rd2rf {rf1}, {rd0}`」示例）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 目的在 rf ⇒ `rf2rd` 跨组读回完整 64 位再 `__CHECK_RD`（不是被测伪指令）；初值经 `set.rd` + `rd2rf` 装配（**不用** `set.fo`/`set.ft`；否则「只写低 32」的坏实现 会把旧值也写窄，`imm=0` 的清零断言与「旧值被覆盖」断言都退化恒真）。
 

@@ -11,9 +11,9 @@
 #   `ptw_carrier_tlb.py --selfcheck` 与驱动双向核对（缺项/多项/名不符即 FAIL）。
 #
 # 判据来源（不写魔数）：
-#   * cause 值与大类归属：`.tao/contracts/contract-see.md`；
-#   * 子原因位号：`.tao/contracts/contract-see.md`（与 `spec/DADAO-12` 逐位核对）；
-#   * TLB 行为：`.tao/contracts/contract-tlb.md`（TLB-nn）与 `spec/DADAO-12`。
+#   * cause 值与大类归属：`sdd/contracts/contract-see.md`；
+#   * 子原因位号：`sdd/contracts/contract-see.md`（与 `sdd/spec/DADAO-12` 逐位核对）；
+#   * TLB 行为：`sdd/contracts/contract-tlb.md`（TLB-nn）与 `sdd/spec/DADAO-12`。
 #
 # 观测通道：guest 内自检（`cfx2rd` 读 `cfx_hmon` `cg4 rc3/rc4`、`cfx_ptw cg8 rc4`、PTE 回读、数据标记），
 #   退出码 = semihosting SYS_EXIT：`0x00` 通过，`0x01`–`0x7F` = 「该镜像内第 N 条断言失败」
@@ -200,85 +200,85 @@ cases:
     cause: PTWFAULT
     subcause: NHPERM
     info: address
-    source: [contract-tlb §11 ⑩, TLB-34, spec/DADAO-12 §4.5]
+    source: [contract-tlb §11 ⑩, TLB-34, sdd/spec/DADAO-12 §4.5]
   - label: nhperm_before_nwperm
     cause: PTWFAULT
     subcause: NHPERM
     info: address
-    source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）, TLB-34]
+    source: [sdd/spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）, TLB-34]
   checks_by_mode:
     smon:
     - label: nwperm
       cause: PTWFAULT
       subcause: NWPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nrperm
       cause: PTWFAULT
       subcause: NRPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nxperm
       cause: PTWFAULT
       subcause: NXPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nsperm
       cause: PTWFAULT
       subcause: NSPERM
       info: address
-      source: ["spec/DADAO-12 §2.2.5（supv 缺 S）", "contract-see §6.1.1 [34]"]
+      source: ["sdd/spec/DADAO-12 §2.2.5（supv 缺 S）", "contract-see §6.1.1 [34]"]
     - label: nsperm_before_nwperm
       cause: PTWFAULT
       subcause: NSPERM
       info: address
-      source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]
+      source: [sdd/spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]
     - label: s_plus_u_allowed
       cause: none
       subcause: null
       info: none
-      source: [spec/DADAO-12 §2.2.5（无「S 排除 U」的隐含规则）]
+      source: [sdd/spec/DADAO-12 §2.2.5（无「S 排除 U」的隐含规则）]
     - label: s_only_allowed
       cause: none
       subcause: null
       info: none
-      source: [spec/DADAO-12 §2.2.5（非 hypv 不要求 H 位）]
+      source: [sdd/spec/DADAO-12 §2.2.5（非 hypv 不要求 H 位）]
     umon:
     - label: nwperm
       cause: PTWFAULT
       subcause: NWPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nrperm
       cause: PTWFAULT
       subcause: NRPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nxperm
       cause: PTWFAULT
       subcause: NXPERM
       info: address
-      source: [contract-tlb §11 ⑩, TLB-32, spec/DADAO-12 §2.2.5]
+      source: [contract-tlb §11 ⑩, TLB-32, sdd/spec/DADAO-12 §2.2.5]
     - label: nuperm
       cause: PTWFAULT
       subcause: NUPERM
       info: address
-      source: ["spec/DADAO-12 §2.2.5（user 缺 U）", "contract-see §6.1.1 [32]"]
+      source: ["sdd/spec/DADAO-12 §2.2.5（user 缺 U）", "contract-see §6.1.1 [32]"]
     - label: nuperm_before_nxperm
       cause: PTWFAULT
       subcause: NUPERM
       info: address
-      source: [spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]
+      source: [sdd/spec/DADAO-12 §2.2.6 优先级（HSJU 先于 R/W/X）]
     - label: u_plus_s_allowed
       cause: none
       subcause: null
       info: none
-      source: [spec/DADAO-12 §2.2.5（无「U 排除 S」的隐含规则）]
+      source: [sdd/spec/DADAO-12 §2.2.5（无「U 排除 S」的隐含规则）]
     - label: u_only_allowed
       cause: none
       subcause: null
       info: none
-      source: [spec/DADAO-12 §2.2.5（只看当前模式位）]
+      source: [sdd/spec/DADAO-12 §2.2.5（只看当前模式位）]
 
 - id: arch-ptw-012
   only: pte_change_needs_invalidate
@@ -322,14 +322,14 @@ cases:
     cause: ILLI
     subcause: null
     info: inst
-    source: [contract-see §6.1, spec/DADAO-12 §2.2.2, §4.1, §5.2, contracts/opcodes.yaml]
+    source: [contract-see §6.1, sdd/spec/DADAO-12 §2.2.2, §4.1, §5.2, sdd/data/opcodes.yaml]
   - label: reserved_cfx_mem_window
     cause: CFXMEM
     subcause: null
     info: address
-    source: [ADR-0004 D5.6, contract-see §6.1, spec/DADAO-12 §2.1, §5.2, contracts/opcodes.yaml]
+    source: [ADR-0004 D5.6, contract-see §6.1, sdd/spec/DADAO-12 §2.1, §5.2, sdd/data/opcodes.yaml]
 
-# 超页 / 小页缺失：`spec/DADAO-12` 优先级第 2/3/5 级的
+# 超页 / 小页缺失：`sdd/spec/DADAO-12` 优先级第 2/3/5 级的
 # 四类触发条件各补「数据」「取指」一条；`page_miss`（MISSDGP/MISSIGP）由 010 覆盖。
 # 细节位名清单按 `MISS{I,D}` 前缀分取指/数据（`ptw_geometry` 现场解析），
 # 本清单只登记符号名；`cause` 恒 `PTWFAULT`（`1<<15`），`info` = 访问 VA。
@@ -341,7 +341,7 @@ cases:
     cause: PTWFAULT
     subcause: MISSDSP
     info: address
-    source: [spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
+    source: [sdd/spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
 
 - id: arch-ptw-017
   only: ptw_data_super_frag_miss
@@ -351,7 +351,7 @@ cases:
     cause: PTWFAULT
     subcause: MISSDSPF
     info: address
-    source: [spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
+    source: [sdd/spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "sdd/spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
 
 - id: arch-ptw-018
   only: ptw_data_page_frag_miss
@@ -361,7 +361,7 @@ cases:
     cause: PTWFAULT
     subcause: MISSDGPF
     info: address
-    source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
+    source: [sdd/spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "sdd/spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
 
 - id: arch-ptw-019
   only: ptw_fetch_super_miss
@@ -371,7 +371,7 @@ cases:
     cause: PTWFAULT
     subcause: MISSISP
     info: address
-    source: [spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
+    source: [sdd/spec/DADAO-12 §2.2.1 第三步（P=0、SP=1）, §2.2.6 第 2 级, contract-see §6.1.1, TLB-35]
 
 - id: arch-ptw-020
   only: ptw_fetch_super_frag_miss
@@ -381,7 +381,7 @@ cases:
     cause: PTWFAULT
     subcause: MISSISPF
     info: address
-    source: [spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
+    source: [sdd/spec/DADAO-12 §2.2.1 第三步（SPF 位=0）, "sdd/spec/DADAO-12 §2.2.3（VA[28:26] 选位）", §2.2.6 第 3 级, contract-see §6.1.1]
 
 - id: arch-ptw-021
   only: ptw_fetch_page_frag_miss
@@ -391,10 +391,10 @@ cases:
     cause: PTWFAULT
     subcause: MISSIGPF
     info: address
-    source: [spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
+    source: [sdd/spec/DADAO-12 §2.2.2 第三步（GPF 位=0）, "sdd/spec/DADAO-12 §2.2.4（VA[15:13] 选位）", §2.2.6 第 5 级, contract-see §6.1.1]
 
 # monitor 异常帧：连续进入 / 嵌套进入（S1「连续/嵌套进入」缺口）
-# 判据来源：`spec/DADAO-12`（第 3/4 步的计数与 cg4/cg5）、（escape
+# 判据来源：`sdd/spec/DADAO-12`（第 3/4 步的计数与 cg4/cg5）、（escape
 # 取 cg5 rc3、cg7 rc5 递增）、「异常嵌套由软件解决」（硬件单帧、软件快照）。
 # 每个 case 有多种进入原因，`checks[].cause` 记**第一次进入**的原因（判据本身在
 # guest 内逐帧断言；本清单只登记「这个检查以哪类异常开局」，由 `--selfcheck` 双向核对）。
@@ -406,7 +406,7 @@ cases:
     cause: MALIGN
     subcause: null
     info: address
-    source: [spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §3.5, §3.6]
+    source: [sdd/spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §3.5, §3.6]
 
 - id: arch-ptw-023
   only: excp_frames_nested
@@ -416,4 +416,4 @@ cases:
     cause: PTWFAULT
     subcause: MISSDGP
     info: address
-    source: [spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §5「异常嵌套由软件解决」, §3.5, §3.6]
+    source: [sdd/spec/DADAO-12 §5.2 第 3/4/5/6 步, §5.3, §5「异常嵌套由软件解决」, §3.5, §3.6]

@@ -1,4 +1,4 @@
-@@ smon.S — Kaiwu-Vast K1 smon firmware (spec/Kaiwu)
+@@ smon.S — Kaiwu-Vast K1 smon firmware (sdd/spec/Kaiwu)
 @@
 @@ Linked at SMON_BASE (0x0bff_0000_0000, 64 KiB) and entered by
 @@ `trap cfx_smon, 0x30001` from the K1 boot hmon, which programs
@@ -15,7 +15,7 @@
 @@      mapping VA [0x0200_0000_0000, +512 MiB) -> PA [0, 512 MiB) at L1 index
 @@      VA[41:29] = 4096 (the kernel-window base segment; every other entry
 @@      stays zero) and DMA the page to PA 0 in 8 KiB chunks (cfx_pmem SRAM is
-@@      8 KiB, spec/Kaiwu; a 64 KiB transfer would be rejected);
+@@      8 KiB, sdd/spec/Kaiwu; a 64 KiB transfer would be rejected);
 @@   4. read the PTE back through the DMA, invalidate the TLB, set PTBR = 0 and
 @@      ptw_enable = 1, then read both back;
 @@   5. load rb16 = kernel_base (VA), rb17 = boot info VA, rb3 = 0;
@@ -197,7 +197,7 @@ _start:
 	@@ --- 3. clear the 8 KiB cfx_pmem staging page (page table = zeros) ---
 	@@ The store set is rd8-rd63, so every one of them must read as zero here
 	@@ (rd6/rd7 hold the clear counter and are outside the set).  18*448 +
-	@@ 16*8 = 8192 = the 8 KiB cfx_pmem SRAM (spec/Kaiwu); a 64 KiB
+	@@ 16*8 = 8192 = the 8 KiB cfx_pmem SRAM (sdd/spec/Kaiwu); a 64 KiB
 	@@ branch and 64 KiB DMA are illegal on this profile.
 	set.rd	rd8, 0
 	set.rd	rd9, 0
@@ -265,7 +265,7 @@ smon_clear:
 	stm.o	{rd8:rd23}, [rb3, rd0]
 
 	@@ --- 4. DMA the (zeroed) staging page to PA 0 in 8 KiB chunks ---
-	@@ cfx_pmem SRAM is 8 KiB (spec/Kaiwu), so the 64 KiB page table page
+	@@ cfx_pmem SRAM is 8 KiB (sdd/spec/Kaiwu), so the 64 KiB page table page
 	@@ is staged one chunk at a time; the staging page is zero, so every chunk
 	@@ writes zeros and the page table stays all-zero except the PTE below.
 	set.rb	rb5, PMEM_BASE
@@ -287,7 +287,7 @@ smon_pt_chunk:
 	br.nz	{rd12}?, [rb0, smon_pt_chunk]
 
 	@@ --- 5. one superpage PTE at L1 index PTE_INDEX, then read it back ---
-	@@ PTE bits (spec/DADAO-12): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
+	@@ PTE bits (sdd/spec/DADAO-12): HSJU = H|S (0xC), PPN[55:29] = PA(0)>>29,
 	@@ SPF = 0xFF, R=W=X=G=A=D=SP=P = 0xEF.  The staging page holds zeros, so
 	@@ only the 8-byte PTE is written into PA at PTE_INDEX*8.
 	set.rb rb3, PMEM_BASE

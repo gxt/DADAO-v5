@@ -3,7 +3,7 @@
 ;
 ; the f32 `log10` libcall, the counterpart of the f64
 ; `LOG10_F64` entry checked in p1-fp-libcall-log.ll.  The DADAO ISA has no
-; `flog10` instruction (`contracts/opcodes.yaml`, scope `fp`), so the `flog10`
+; `flog10` instruction (`sdd/data/opcodes.yaml`, scope `fp`), so the `flog10`
 ; DAG node on f32 is `Expand`ed to an out-of-line call to the standard C
 ; `log10f` (RTLIB::LOG10_F32 -> RTLIB::impl_log10f,
 ; DADAOSubtarget::initLibcallLoweringInfo).  Without that registration codegen

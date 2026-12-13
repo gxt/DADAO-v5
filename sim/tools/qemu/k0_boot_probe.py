@@ -4,16 +4,16 @@
 Builds the K1 firmware (`tests/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`: boot hmon + smon) on top of
 the reused step5 power stage, builds the minimal raw/ELF probe kernel, runs it
 on `qemu-system-dadao -machine kaiwu-vast,bootrom-image=...,-kernel ...` and
-checks the frozen startup ABI of `spec/Kaiwu` field by field.
+checks the frozen startup ABI of `sdd/spec/Kaiwu` field by field.
 
 Expectation sources (never the implementation):
-  * `contracts/linux-boot.yaml` — boot info fields/values, VA/PA bias, the
+  * `sdd/data/linux-boot.yaml` — boot info fields/values, VA/PA bias, the
     kernel-window layout, the prebuilt page table (one 512 MiB superpage) and
     the entry-state table;
-  * `spec/Kaiwu` — the load rules (ELF 7 / raw 4), the
+  * `sdd/spec/Kaiwu` — the load rules (ELF 7 / raw 4), the
     entry-state values and the failure semantics;
-  * `spec/DADAO-12 ` — L1 PTE bit layout (HSJU/PPN/SPF/flags);
-  * `contracts/linux-boot.yaml::rules[].id` — the rule names a bad image must
+  * `sdd/spec/DADAO-12 ` — L1 PTE bit layout (HSJU/PPN/SPF/flags);
+  * `sdd/data/linux-boot.yaml::rules[].id` — the rule names a bad image must
     be rejected by.
 
 What "reachable FAIL" means here: every positive assertion is a live compare
@@ -55,7 +55,7 @@ import paths as _paths  # noqa: E402
 import writer_guard  # noqa: E402
 import yaml  # noqa: E402
 
-CONTRACT = os.path.join(_REPO, "contracts", "linux-boot.yaml")
+CONTRACT = os.path.join(_REPO, "sdd", "data", "linux-boot.yaml")
 K0_DIR = os.path.join(_REPO, "tests", "ee-vast")
 STEP5_DIR = os.path.join(_REPO, "firmware", "vast")
 BUILD_STEP5 = os.path.join(_REPO, "firmware", "build",
@@ -101,7 +101,7 @@ def load_contract():
     ABI["rules"] = {r["id"] for r in spec["rules"]}
     # The page table carries one 512 MiB superpage at the kernel-window base
     # (startup_model.prebuilt_page_table); its L1 index is VA[41:29]
-    # (spec/DADAO-12), i.e. the kernel-window start >> 29 — the
+    # (sdd/spec/DADAO-12), i.e. the kernel-window start >> 29 — the
     # prose "L1 index 0" means "the first entry of the kernel window".
     ABI["pte_index"] = ABI["kernel_start"] >> 29
     pa = LAYOUT["page_table"][2]
@@ -228,7 +228,7 @@ def build_firmware(out_dir, neg_case=0, *, hmon_src=None, power_defs=(),
 
     The image is power+hmon+smon flat segments; the
     builder injects the computed ``*_OFF``/``*_SIZE`` constants with
-    ``--defsym`` (spec/Kaiwu §6.1).  The keyword arguments remain the K1 hook
+    ``--defsym`` (sdd/spec/Kaiwu §6.1).  The keyword arguments remain the K1 hook
     for variant builds (``BOOTINFO_MAGIC``/``POWER_MARK``/``SMON_NEG_CASE``).
     """
     os.makedirs(out_dir, exist_ok=True)

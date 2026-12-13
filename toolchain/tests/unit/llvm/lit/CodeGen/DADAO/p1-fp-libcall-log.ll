@@ -3,7 +3,7 @@
 ;
 ; (④): the f64 `log` libcall, the counterpart of the
 ; f32 entry.  The DADAO ISA has no `flog` instruction
-; (`contracts/opcodes.yaml`, scope `fp`), so the `flog` DAG node on f64 is
+; (`sdd/data/opcodes.yaml`, scope `fp`), so the `flog` DAG node on f64 is
 ; `Expand`ed to an out-of-line call to the standard C `log`
 ; (RTLIB::LOG_F64 -> RTLIB::impl_log, DADAOSubtarget::initLibcallLoweringInfo).
 ; Without that registration llvm-test-suite CoMD (`random.c`) and

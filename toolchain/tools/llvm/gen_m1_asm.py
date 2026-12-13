@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the M1 assembly test lines (new syntax) from contracts/opcodes.yaml.
+"""Generate the M1 assembly test lines (new syntax) from sdd/data/opcodes.yaml.
 
-The number of lines is whatever the single source of truth (contracts/opcodes.yaml)
+The number of lines is whatever the single source of truth (sdd/data/opcodes.yaml)
 yields; it is never hard-coded here or in the docstring.
 
 Each line is a valid DADAO new-syntax assembly instruction for llvm-mc.
@@ -174,8 +174,8 @@ def main():
     parser.add_argument('-o', '--output', help='Write .s to file instead of stdout')
     parser.add_argument('opcodes', nargs='?',
                         default=os.path.join(os.path.dirname(__file__),
-                                             '..', '..', 'contracts', 'opcodes.yaml'),
-                        help='Path to opcodes.yaml (default: contracts/opcodes.yaml)')
+                                             '..', '..', "sdd", "data", 'opcodes.yaml'),
+                        help='Path to opcodes.yaml (default: sdd/data/opcodes.yaml)')
     args = parser.parse_args()
 
     entries = yaml.safe_load(open(args.opcodes))

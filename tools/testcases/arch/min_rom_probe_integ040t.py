@@ -3,7 +3,7 @@
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12 / 第二步 (TLB lookup: no tlb_enable, ASID match
+  - sdd/spec/DADAO-12 / 第二步 (TLB lookup: no tlb_enable, ASID match
     with G bypass, page-granular match, hit does not re-read the PTE, only a
     successful walk fills, miss faults go to the current run-mode monitor),
      (G semantics, A/D maintenance), (cg12 interface: control
@@ -12,8 +12,8 @@ QEMU implementation:
     = PTE PA).
   - .tao/adr/adr-0041-tlb-ad.md D2-D10; .tao/adr/adr-0040-pte-pagewalk-
     permissions.md D11 (G).
-  - spec/Kaiwu-测试机运行环境.md /.
-  - contracts/cfx-aliases.txt (cfx_ptw = cfx4), contracts/opcodes.yaml.
+  - sdd/spec/Kaiwu-测试机运行环境.md /.
+  - sdd/data/cfx-aliases.txt (cfx_ptw = cfx4), sdd/data/opcodes.yaml.
 
 Out of scope here (Step 4+): DMA, boot handoff, cfx access permissions and the
 Linux user/kernel split.
@@ -49,7 +49,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -87,7 +87,7 @@ RAM_BASE = _MACH.ram_base
 RAM_SIZE = _MACH["ram_size"]
 
 EXIT_PASS = 0x00
-# Machine-fault fallback (spec/Kaiwu) for the one case whose monitor
+# Machine-fault fallback (sdd/spec/Kaiwu) for the one case whose monitor
 # vector is deliberately unreachable: hypv + CFXMEM index 1.
 EXIT_CFXMEM = 0xF1
 
@@ -188,7 +188,7 @@ SEMI_BLOCK = EXIT_BLOCK
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):

@@ -43,7 +43,7 @@
 	TEST_ST    18, st.t,    rd5,   rb6,   MSTORE + 0x1D4,   0x000,    0x00000000FFFFFFFF, 0xC0DE0000FFFFFFFF
 	@@   ^ 三条各在 MSTORE + 0x1C0/0x1C8/0x1D0 写一个数据单元（值 = TEST_DATA + 0x028/0x020/0x088 的 32 位分量）
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	set.rd	rd5, 0x1111111111111111
@@ -80,7 +80,7 @@ __rb0p_ck:
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 	TEST_FAULT        22, st.t,   rd1,   MALIGN, rb3,                TEST_DATA, 0x002  @@ EA 未按 4 B 自然对齐 ⇒ MALIGN
 	TEST_FAULT        23, st.t,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
-	@@ 未对齐存储不写目标数据单元（异常在写存储器之前 raise；`spec/SimRISC-01`）
+	@@ 未对齐存储不写目标数据单元（异常在写存储器之前 raise；`sdd/spec/SimRISC-01`）
 	TEST_FAULT_ST_MALIGN_KEEPMEM 24, st.t, rd1, 0xDEADBEEFCAFEF00D, rb3, TEST_DATA, 0x0D2, 0x0D0, 0xA5A5A5A5A5A5A5A5
 
 	__TEST_SECTIONS

@@ -73,7 +73,7 @@
       "declared": "unsupported",
       "probe": "llvm-mc -triple=dadao-unknown-elf -filetype=obj <src.s>",
       "measured": "unsupported",
-      "workaround": "改写为 DADAO 唯一数据伪指令 .dd.o64/.dd.t32/.dd.w16/.dd.b08（spec/Toolchain-01 §7.1；clang codegen 亦只用该组）",
+      "workaround": "改写为 DADAO 唯一数据伪指令 .dd.o64/.dd.t32/.dd.w16/.dd.b08（sdd/spec/Toolchain-01 §7.1；clang codegen 亦只用该组）",
       "workaround_probe": "llvm-mc -triple=dadao-unknown-elf -filetype=obj <src.s>; llvm-objcopy -O binary --only-section=.data <obj> <bin>",
       "workaround_measured": "verified",
       "k0_impact": "none",

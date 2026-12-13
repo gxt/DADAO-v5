@@ -25,12 +25,12 @@ clean.  **X** keeps the A′ exit-code segmentation of the terminating run.
 **G** judges the *frame* the two stubs build: all four
 register banks (rd/rb/ra/rf) are captured and restored on both entries, so a
 handler's own ``call``/``ret`` cannot leak into the interrupted context's
-``ra0-ra63`` and ``rf0-rf63`` (spec/SimRISC-00 §2.3/§2.4).
+``ra0-ra63`` and ``rf0-rf63`` (sdd/spec/SimRISC-00 §2.3/§2.4).
 
 Expectations are derived live — this file restates none of them:
 
-  * cause table / bit indices / exit-code segments -> ``spec/DADAO-12 §4.1`` and
-    ``spec/Kaiwu §7.1`` (through the K2 exception gate's parsers);
+  * cause table / bit indices / exit-code segments -> ``sdd/spec/DADAO-12 §4.1`` and
+    ``sdd/spec/Kaiwu §7.1`` (through the K2 exception gate's parsers);
   * ``probe_va`` -> boot info ``ram_base``/``ram_size`` + the contract superpage
     size (the first superpage past RAM, ``mm/k1_pt.c §2.2.1``);
   * the kernel text window -> the image's own program headers (``llvm-nm``);
@@ -38,7 +38,7 @@ Expectations are derived live — this file restates none of them:
     define;
   * the four-bank frame -> ``k2_selftest.c`` (tag bases, FCSR word, helper
     offsets), ``include/asm/ptrace.h`` (the layout assertions) and
-    ``spec/SimRISC-00``'s ``ra0–ra63`` for the bank width.
+    ``sdd/spec/SimRISC-00``'s ``ra0–ra63`` for the bank width.
 
 The only image is
 
@@ -226,7 +226,7 @@ class Report:
 # derived expectation context
 # ---------------------------------------------------------------------------
 
-CFX_ALIASES = _REPO / "contracts" / "cfx-aliases.txt"
+CFX_ALIASES = _REPO / "sdd" / "data" / "cfx-aliases.txt"
 
 
 def cfxha(name: str) -> int:
@@ -473,7 +473,7 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
     first = rows[0] if rows else None
     rep.check("E2", "预先声明的 PTWFAULT 命中 1 次", 1,
               first["hit"] if first else "<missing>")
-    rep.check("E3", "命中行的原因名 == spec/DADAO-12 §4.1 的表名", cause_name,
+    rep.check("E3", "命中行的原因名 == sdd/spec/DADAO-12 §4.1 的表名", cause_name,
               first["cause"] if first else "<missing>")
     rep.check("E4", "命中行的 info == probe_va", probe_va,
               first["info"] if first else "<missing>")
@@ -514,7 +514,7 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
 # ---------------------------------------------------------------------------
 # G: the four-bank frame (rd/rb/ra/rf) on both entries
 # ---------------------------------------------------------------------------
-# spec/SimRISC-00 §2.4 requires an exception entry *and* exit to leave
+# sdd/spec/SimRISC-00 §2.4 requires an exception entry *and* exit to leave
 # ra0-ra63 unchanged while the handler is free to use call/ret — the handler's
 # pushes overwrite the contents of the entries it pushes, so only a save+restore
 # of the whole bank satisfies it.  §2.3 gives rf0 (FCSR) a write port that
@@ -522,7 +522,7 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
 # kernel by its own cases: k2_selftest.c's P12 (synchronous, four passes
 # A/B/A/B).  This group judges its prints.  Everything it compares against is parsed live: the tag bases,
 # FCSR word and helper offsets out of those two sources, the per-bank register
-# count out of spec/SimRISC-00's `ra0–ra63`, and the frame layout out of the
+# count out of sdd/spec/SimRISC-00's `ra0–ra63`, and the frame layout out of the
 # entry banner the kernel itself prints.
 
 SRC_SELFTEST = "arch/dadao/kernel/k2_selftest.c"
@@ -549,12 +549,12 @@ def _src_int(pattern: str, rel: str, what: str) -> int:
 
 
 def bank_registers() -> int:
-    """Registers per bank, from spec/SimRISC-00's `ra0–ra63` (0..63)."""
-    text = (_REPO / "spec" / "SimRISC-00-指令系统设计.md").read_text(
+    """Registers per bank, from sdd/spec/SimRISC-00's `ra0–ra63` (0..63)."""
+    text = (_REPO / "sdd" / "spec" / "SimRISC-00-指令系统设计.md").read_text(
         encoding="utf-8")
     m = re.search(r"全部 ra0[–-]ra(\d+) 寄存器", text)
     if not m:
-        raise SystemExit("check_k2: spec/SimRISC-00 has no ra0–raN range")
+        raise SystemExit("check_k2: sdd/spec/SimRISC-00 has no ra0–raN range")
     return int(m.group(1)) + 1
 
 
@@ -579,7 +579,7 @@ def _p12_rows(text: str) -> tuple[list[dict], list[dict]]:
 
 
 def _ra0_decode(word: int) -> tuple[int, int]:
-    """(RACNT, MRPTR) out of the ra0 metadata word (spec/SimRISC-00 §2.4)."""
+    """(RACNT, MRPTR) out of the ra0 metadata word (sdd/spec/SimRISC-00 §2.4)."""
     return (word >> 48) & 0x3f, word & 0x0000FFFFFFFFFFFF
 
 
@@ -680,7 +680,7 @@ def check_exit_trap(rep: Report, rc: int, text: str, d: dict) -> None:
     other_low, _other_high = ranges["other"]
 
     # PTWFAULT has no row in §7.1's 11-item index table; its low nibble is 0xF
-    # (spec/Kaiwu §7.1 "PTW 故障" note).
+    # (sdd/spec/Kaiwu §7.1 "PTW 故障" note).
     want = k2trap.ptw_monitor_code(specs, "supv")
     rep.check("X6", "异常终止 rc == 0xC0|supv<<4|0xF（PTWFAULT）", hex(want),
               hex(rc))

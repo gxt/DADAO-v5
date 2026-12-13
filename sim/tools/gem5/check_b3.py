@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B3 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
+`sdd/data/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The rule_refs counts are validated against the contract
 (dst_dual_same 7, dst_rd0 31, dst_rb0 4, rev.o's encode_onehot 1).
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 B3_ID = re.compile(r"^\[PASS\] b3-id (\S+)$", re.MULTILINE)
 
-# contracts/opcodes.yaml rule_refs for the 42 B3 rows, by id.
+# sdd/data/opcodes.yaml rule_refs for the 42 B3 rows, by id.
 _RD0 = ("dst_rd0",)
 EXPECTED_RULES = {
     # 128-bit rrrr arithmetic

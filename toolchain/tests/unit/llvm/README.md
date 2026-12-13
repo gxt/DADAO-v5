@@ -8,7 +8,7 @@
 | 目录 | 是什么 | 自动入口 |
 |---|---|---|
 | `lit/MC/DADAO/` | 汇编器编码 lit 用例（含受控子集 `gen-fast.s`） | `make check-lit`（L2；`check-unit` 成员） |
-| `lit/MC/DADAO-gen/` | 由 `contracts/opcodes.yaml` 机械生成的全量 lit MC | `make check-lit-full`（L3；经 `test-m6`） |
+| `lit/MC/DADAO-gen/` | 由 `sdd/data/opcodes.yaml` 机械生成的全量 lit MC | `make check-lit-full`（L3；经 `test-m6`） |
 | `lit/CodeGen/DADAO/` | IR→汇编/MIR 结构断言（`.ll` + `.mir`） | `make check-lit`（L2） |
 | `lit/tools/DADAO/` | 占位（无测试） | — |
 | `e2e/lit/` | 工具链 E2E：编译/汇编→链接→`qemu-system-dadao` 运行（14 个 `.test`） | `make check-lit`（L2；`check-unit` 成员） |

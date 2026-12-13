@@ -11,7 +11,7 @@ musl/Linux 用户态一致性测试语料：判定 musl 移植
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见
-  `series`；规范见 `docs/Process-01-组件补丁组织与构建编排.md`。
+  `series`；规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
 - 现行补丁 **1** 个：`src/regression/malloc-brk-fail.c`。
   - 原因（64 KiB 页启动堆）：musl dynamic loader 把可写
     `PT_LOAD` 段两端按页对齐的空洞「捐赠」给 mallocng（`ldso/dynlink.c` 的
@@ -45,7 +45,7 @@ musl/Linux 用户态一致性测试语料：判定 musl 移植
   （从 `tools/testcases/tset/libc-test/` 迁入；`tools/testcases/run_libc_test_user_suite.py`
   仍是等价薄 wrapper）。
 - 运行目录 / 三件套：`<test-artifacts>/libc-test-user/<UTC>-libc-test-user-<档>/`
-  （`docs/Process-08`；目录名**未改**）。
+  （`sdd/process/Process-08`；目录名**未改**）。
 
 ## 代表集（L2）
 
@@ -58,4 +58,4 @@ musl/Linux 用户态一致性测试语料：判定 musl 移植
 
 - 期望值来自语料自身（每个 case 返回自己的 `t_status`，通过即 exit 0）；
   分类器（`pass` / `fail` / `known-fail` / `blocked`）在驱动内，**未改**。
-- 子集跑（`--filter`）不写 `authoritative/`（`docs/Process-08`）。
+- 子集跑（`--filter`）不写 `authoritative/`（`sdd/process/Process-08`）。

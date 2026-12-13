@@ -265,7 +265,7 @@ def render_power_action(name: str) -> str:
 # ---------------------------------------------------------------------------
 # 板级载荷：同一张探针表 → hmon `+0x2000` 的 ELF
 #
-# 板级没有仿真器的 semihosting 宿主：结果提交走 `spec/Kaiwu` 的
+# 板级没有仿真器的 semihosting 宿主：结果提交走 `sdd/spec/Kaiwu` 的
 # `EXIT_BLOCK`（hmon `+0x30`：+0 reason `0x20026`、+8 code），签名区仍是
 # hmon `+0x1000`；槽体与 RTL 探针**逐字节相同**（同一 `slot_asm`），只有收尾
 # 不同。故障槽沿用固件 hmon 的保存-跳转（数据页 `+0x00` cause、`+0x18`

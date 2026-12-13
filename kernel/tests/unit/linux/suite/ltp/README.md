@@ -31,7 +31,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 本身正确，不是内核缺陷。`triage.yaml` 现为空。
 
 构建器是 `kernel/tools/linux/suite/build_ltp.py`，补丁集是**组件补丁**
-`kernel/ltp/{series,patches/}`（`docs/Process-01`），由
+`kernel/ltp/{series,patches/}`（`sdd/process/Process-01`），由
 `python3 tools/infra/apply_series.py --component ltp` 落到
 `.work/source/ltp`。
 
@@ -60,7 +60,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 
 - `KERNEL_BUG`：内核行为错（复现 + 证据 + 复评条件，本任务不修）。
 - `TEST_ADAPT`：用例把别处的假设写死（4 KiB 页、大端、glibc 扩展、系统调用重启）；
-  修法在 `kernel/ltp/patches/`（一文件一补丁，`docs/Process-01`）。
+  修法在 `kernel/ltp/patches/`（一文件一补丁，`sdd/process/Process-01`）。
 - `UNSUPPORTED`：本移植**没有**该设施。
 - `SUITE_ENV`：环境暂不具备（镜像无 `/etc/passwd`、无 `PATH`、无安装树），
   写明依赖与重跑条件。

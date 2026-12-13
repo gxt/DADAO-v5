@@ -5,7 +5,7 @@ The matrix under ``tests/data`` is the
 2026-11-01 baseline snapshot; four cell families were written before the later
 contract closures and still carry "open point" wording.  This tool rewrites
 *only* those cells, using the already-effective contracts -- it adds no new
-semantics and never touches ``spec/``, ``contracts/`` or any ``tests/`` asset
+semantics and never touches ``sdd/spec/``, ``sdd/data/`` or any ``tests/`` asset
 other than this data file (the matrix itself lives under ``tests/data/``):
 
 * ``g1_note`` for the 12 ``lr.*`` rows (``hb`` is SBZ, plus the
@@ -18,7 +18,7 @@ other than this data file (the matrix itself lives under ``tests/data/``):
   ``rem`` and F5.2 C1 ``sclb`` third source ``rdHD``);
 * ``exceptions`` of the 12 ``sc.*`` rows (append the missing ILLI rule);
 * ``semantics``/``operands`` of ``ftsclb``/``fosclb`` (``rfHD`` -> ``rdHD``,
-  matching ``contracts/opcodes.yaml``).
+  matching ``sdd/data/opcodes.yaml``).
 
 Row sets are derived from live contract metadata (mnemonic families /
 ``contract_ref`` / the obsolete cell text itself), never from a hard-coded id
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[3]
 # The snapshot under tests/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
 MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
-OPCODES = ROOT / "contracts/opcodes.yaml"
+OPCODES = ROOT / "sdd/data/opcodes.yaml"
 
 TARGET_COLUMNS = ("g1_note", "exceptions", "semantics", "operands")
 

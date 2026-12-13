@@ -1,7 +1,7 @@
 @@ cfx_power_tiny.S — Kaiwu-Tiny cfx_power 启动 stub：按构建期常量把
 @@ cfx_hmon_tiny flat 段装入 hmon SRAM 并移交，从而构建最初可用的执行环境
 @@
-@@ 规范：spec/Kaiwu（核内地址空间）/（BootROM 段拼接与构建期段常量）/
+@@ 规范：sdd/spec/Kaiwu（核内地址空间）/（BootROM 段拼接与构建期段常量）/
 @@（Tiny 的 8 KiB BootROM 布局与 hmon 装载契约）/（主 SRAM 布局）。
 @@ 位置：BootROM 镜像偏移 0（复位向量 0xffff_ffff_0000）；hmon 段紧随其后，
 @@ 偏移与大小由 `build_tiny_bootrom.py` 以 HMON_OFF/HMON_SIZE 注入。
@@ -18,7 +18,7 @@
 @@   4. 写 hmon 数据页 +0x18 的默认返回地址（= 本 trap 的下一条指令）；
 @@   5. （Tiny 无 cache ⇒ 该批写入对同一 hart 的后续取指自然可见）
 @@   6. （Tiny 的 switch_run_mode 写入被忽略、保存值保持 3；异常向量初值
-@@      已等于 hmon SRAM 起始（spec/Kaiwu「同步异常进入 hmon」）⇒ 两者都不写）
+@@      已等于 hmon SRAM 起始（sdd/spec/Kaiwu「同步异常进入 hmon」）⇒ 两者都不写）
 @@   7. trap cfx_hmon, <boot_magic> 按 CFXTRAP 移交 hmon；
 @@   8. hmon 按本 stub 写入的默认返回地址 escape 回本 stub；
 @@   9. 跳固定应用入口 0xffff_ff00_2000（= ENTRY，第 9 步），不返回。
@@ -34,7 +34,7 @@
 	@@ 与 `cfx_hmon_tiny.S` 的 HMON_SLOT_REARM 及构建器常量同值（hmon 数据页 +0x78）
 	.equ	HMON_DATA_REARM, 0x78
 
-@@ 构建期 hmon 段常量（spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：
+@@ 构建期 hmon 段常量（sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：
 @@ builder 以 --defsym 注入计算值；默认值让独立 assemble/link 仍可构建。
 	.ifndef	HMON_OFF
 	.equ	HMON_OFF, 0
@@ -49,7 +49,7 @@
 	.globl	_start
 
 _start:
-	@@ ---- 多放核入口判别（spec/Kaiwu「停机」「主 SRAM 布局与放核握手」）----
+	@@ ---- 多放核入口判别（sdd/spec/Kaiwu「停机」「主 SRAM 布局与放核握手」）----
 	@@ runtime 完成一例后以 `rb3 = POWER_REARM_MAGIC` 跳到复位向量；硬件复位
 	@@ 的 rb3 = 0。rd31 = 0/1 记录「本次是首次放核 / 一例返回后的再次放核」，
 	@@ 供 power_wait 决定是否需要先观察 MAILBOX 撤销边沿。
@@ -63,7 +63,7 @@ _start:
 	@@ （rf0 写 0 = RNE/无异常，只读 NaN 位由硬件固定）、ra0 的 RACNT/MRPTR 归零、
 	@@ cfx_power 自身的 cg3/cg5 控制/权限/向量/异步掩码回复位值。SRAM/BootROM
 	@@ 内容与宿主维护的 MAILBOX/EXIT_BLOCK/tohost/fromhost 不在此列
-	@@ （spec/Kaiwu「停机」）；cg7 只读计数器无法写回，测试按入口基线取值。
+	@@ （sdd/spec/Kaiwu「停机」）；cg7 只读计数器无法写回，测试按入口基线取值。
 	@@ hmon 的寄存器只能由 hmon 自己（自 cfx 访问）复位 ⇒ 本段在 hmon 数据页
 	@@ +0x78 置请求字，hmon 入口钩子执行同样的复位。
 
@@ -295,19 +295,19 @@ _start:
 	set.zw	rd31, wp0, 0x0001		@@ 一例返回后的再次放核（power_wait 用）
 
 power_start:
-	@@ 构建期 hmon 段常量（spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：
+	@@ 构建期 hmon 段常量（sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：
 	@@ builder 注入 HMON_OFF/HMON_SIZE；运行期不解析任何表或镜像头。
 	set.zw	rd20, wp0, 0x0001		@@ 1（VERSION 判据）
 	set.rb rb6, BOOTROM_BASE + HMON_OFF	@@ src = hmon flat segment
 	set.rd rd3, HMON_SIZE			@@ length（8 字节对齐，构建器保证）
 
-	@@ ---- 放核握手（spec/Kaiwu「主 SRAM 布局与放核握手」）：VERSION == 1
+	@@ ---- 放核握手（sdd/spec/Kaiwu「主 SRAM 布局与放核握手」）：VERSION == 1
 	@@ 且 MAILBOX == magic 才放核。
 	@@ 写序由宿主 loader 保证（payload → VERSION=1 → MAILBOX 低半 → 高半）；
 	@@ power 只比较两个完整 8 B 值，且在复制/进入 hmon/跳应用之前完成检查。
 	@@ 未满足 ⇒ 原地轮询，无限等待：不设超时、不写 park 标记、不放核。
 	@@
-	@@ 多放核（spec/Kaiwu「停机」「主 SRAM 布局与放核握手」）：同一会话可多次放核。
+	@@ 多放核（sdd/spec/Kaiwu「停机」「主 SRAM 布局与放核握手」）：同一会话可多次放核。
 	@@ 一例结束、runtime 返回本循环时，MAILBOX 仍是上一例的 magic；power 必须
 	@@ **先观察到撤销边沿**（MAILBOX 非 magic，宿主清为全零）才接受下一次提交，
 	@@ 否则会凭遗留 magic 立即重放同一例。
@@ -332,7 +332,7 @@ power_arm:
 	cmp.uo	rd9, rd6, rd25			@@ == magic？
 	br.nz	{rd9}?, [rb0, power_arm]
 
-	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon 段链接基址（spec/Kaiwu「Tiny 的
+	@@ ---- 逐 8 字节复制 hmon 段：dst = hmon 段链接基址（sdd/spec/Kaiwu「Tiny 的
 	@@ BootROM 布局与 hmon 装载契约」第 3 步）
 	set.rb rb7, HMON_TARGET			@@ dst = hmon SRAM 入口
 	shr.uo	rd5, rd3, 3			@@ 8 字节字数
@@ -345,7 +345,7 @@ power_copy:
 	br.nz	{rd5}?, [rb0, power_copy]
 
 	@@ ---- hmon 默认返回地址：hmon 数据页 +0x18 = 本 trap 的下一条指令。
-	@@ 数据页在 hmon SRAM 偏移 0x0C00（spec/Kaiwu「Tiny 的 BootROM 布局与 hmon
+	@@ 数据页在 hmon SRAM 偏移 0x0C00（sdd/spec/Kaiwu「Tiny 的 BootROM 布局与 hmon
 	@@ 装载契约」），超出 rb0 相对的单条 ld/st 立即数范围（`imms12`，
 	@@ SimRISC-01「取数存数」）⇒ 用 set.rb 取数据页基址。
 	@@ 先把两个 scratch 寄存器设成已知值：hmon 必须把它们保存在数据页、退出前
@@ -376,7 +376,7 @@ boot_magic_trap:
 	trap	cfx_hmon, 0x30001
 
 	@@ ---- hmon escape 回到这里：先自检两个 scratch 寄存器已复原（否则 park），
-	@@ 再跳固定应用入口（spec/Kaiwu「Tiny 的 BootROM 布局与 hmon 装载契约」第 9 步）
+	@@ 再跳固定应用入口（sdd/spec/Kaiwu「Tiny 的 BootROM 布局与 hmon 装载契约」第 9 步）
 	set.rd	rd13, 0x0a0b000000000011
 	cmp.uo	rd9, rd63, rd13
 	br.nz	{rd9}?, [rb0, power_park]
@@ -388,6 +388,6 @@ boot_magic_trap:
 	jump	[rb2, rd0, 0]
 
 power_park:
-	@@ 失败语义（spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：停在
+	@@ 失败语义（sdd/spec/Kaiwu「BootROM 镜像的段拼接与构建期段常量」）：停在
 	@@ BootROM 的 park 循环
 	jump	[rb0, rd0, 0]

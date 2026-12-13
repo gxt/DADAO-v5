@@ -8,7 +8,7 @@ format: 1
 # class:
 #   KERNEL_BUG    the kernel's behaviour is wrong (recorded, fixed elsewhere)
 #   TEST_ADAPT    the test encodes a wrong assumption for this machine; the fix
-#                 lives in kernel/ltp/patches (docs/Process-01)
+#                 lives in kernel/ltp/patches (sdd/process/Process-01)
 #   UNSUPPORTED   this port does not implement the facility at all
 #   SUITE_ENV     the environment cannot run it yet (image contents), with the
 #                 dependency and the re-run condition named

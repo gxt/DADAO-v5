@@ -115,7 +115,7 @@ class Guest:
         self.image = image
         self.last_fromhost = 0
         # The real crt writes EXIT_BLOCK before the SYS_EXIT trap; the host
-        # validates it (spec/Kaiwu §5.5/§6.2.1).  ``skip_exit_block`` models
+        # validates it (sdd/spec/Kaiwu §5.5/§6.2.1).  ``skip_exit_block`` models
         # a direct sys_semihost_exit call (no crt0 commit): the host accepts
         # an all-zero block (re-arm cleared it) and commits the request, but
         # still rejects a non-zero mismatched block.

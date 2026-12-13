@@ -41,7 +41,7 @@
 	TEST_LD    17, ld.o,    rd5,   rb6,   TEST_DATA,          0x020,    0x8000000000000000
 	TEST_LD    18, ld.o,    rd5,   rb6,   TEST_DATA,          0x088,    0xFFFFFFFFFFFFFFFF
 
-	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
+	@@ ---- rb0 作基址：imm 负 / 零 / 正三档（`sdd/spec/SimRISC-00`：rb0 读出 = **当前指令地址**，非「下一条」）----
 	@@   槽与被测指令都由 `.org` 钉住：llvm-mc 把标签差折成 0⇒ imm 只能写字面常量；
 	@@   负档 EA = ENTRY+0x2000（死的预设数据槽）、零档 EA = 被测指令自身地址、正档 EA = ENTRY+0x2188。
 	jump	[rb0, __rb0n]
@@ -81,7 +81,7 @@ __rb0p_ck:
 	TEST_FAULT        24, ld.o,   rd1,   MALIGN, rb3,                TEST_DATA, 0x004  @@ EA 未按 8 B 自然对齐 ⇒ MALIGN
 	TEST_FAULT        25, ld.o,   rd1,   CFXMEM, rb3,                0x0,      0x000  @@ EA=0（cfxha 0 段无 RAM）⇒ CFXMEM
 	TEST_FAULT        26, ld.o,   rd1,   CFXMEM, rb3,                0x380000000000, 0x000  @@ reserved cfx 地址空间（addr[47:42]=14）上的普通访存 ⇒ CFXMEM
-	@@ 未对齐访问不写目的（异常在写 rd 之前 raise；`spec/SimRISC-01`）
+	@@ 未对齐访问不写目的（异常在写 rd 之前 raise；`sdd/spec/SimRISC-01`）
 	TEST_FAULT_LD_MALIGN_KEEPDST 27, ld.o, rd1, 0xA5A5A5A5A5A5A5A5, rb3, TEST_DATA, 0x004
 
 	__TEST_SECTIONS

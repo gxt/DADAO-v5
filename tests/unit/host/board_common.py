@@ -59,7 +59,7 @@ import machine_profile  # noqa: E402
 
 # The board loads a flat image at SRAM + 0x2000 (= the fixed application
 # entry).  Its only legal extent is the profile's application image window
-# (`tests/ee-tiny/runtime.yaml`, spec/Kaiwu).  Read the value once from the
+# (`tests/ee-tiny/runtime.yaml`, sdd/spec/Kaiwu).  Read the value once from the
 # profile; do not hardcode 128/200 KiB here.
 IMAGE_WINDOW = machine_profile.load("tiny").image_window
 

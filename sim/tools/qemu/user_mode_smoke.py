@@ -17,7 +17,7 @@ Independent oracle (contract-syscall.md / contract-dynlink.md)
 * ``-errno`` values come from the host kernel uapi headers
   (``asm-generic/errno*.h``), not from qemu or from the musl port;
 * program output is fixed by the sources embedded in this file;
-* the guest page size (64 KiB) is fixed here from spec/DADAO-12
+* the guest page size (64 KiB) is fixed here from sdd/spec/DADAO-12
   (VA[15:00] in-page offset) and contract-elf.md (p_align 0x10000),
   not read back from qemu;
 * the guest rlimit expectations (RLIMIT_AS caps every mapping, RLIMIT_DATA caps
@@ -63,7 +63,7 @@ TARGET = "dadao-unknown-elf"
 DYNAMIC_LINKER = "/lib/ld-musl-dadao.so.1"
 
 # DADAO normal page = 64 KiB: the in-page offset is VA[15:00] (16 bits),
-# spec/DADAO-12 "普通页的地址转换", and contract-elf.md makes
+# sdd/spec/DADAO-12 "普通页的地址转换", and contract-elf.md makes
 # 0x10000 the default p_align.  Fixed here independently of the emulator: the
 # assertion must fail if qemu reports anything else (4 KiB was a QEMU bug).
 PAGE_SIZE = 1 << 16
@@ -228,7 +228,7 @@ int main(void)
 # writable mappings are not data), not from qemu.
 #
 # The page size is written as 65536 here on purpose: the probe must not learn
-# it from the emulator (spec/DADAO-12).
+# it from the emulator (sdd/spec/DADAO-12).
 #
 # Not probed: brk().  The DADAO musl port's public brk() returns -ENOMEM
 # unconditionally and its syscall(SYS_brk, ...) wrapper mis-passes the

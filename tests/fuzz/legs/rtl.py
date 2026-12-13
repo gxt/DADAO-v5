@@ -7,7 +7,7 @@
 * **观测面直接复用** 的 RTL producer（`WumingTinyTraceConfig`
   的 `+trace-field=1` 输出 `WumingCore: trace-wr/trace-retire`）：字段投影、
   同值不列、`rb0`/`rd0` 排除、RA 全视图按值差、终止 semihosting exit 丢弃都在
-  RTL 补丁里；本文件只做「装配、跑、落盘、按 `contracts/opcodes.yaml` 离线译
+  RTL 补丁里；本文件只做「装配、跑、落盘、按 `sdd/data/opcodes.yaml` 离线译
   `id`/`mn`、窗口过滤、两方差分」的适配，**不重写 trace 生成**；
 * **镜像与装载**复用 `inst_sweep.assemble`（与 IDL/QEMU 腿同一装配链）与
   harness 的 `+loadmem=`（chipyard 的 TileLink 装载器，按 SoC 窗口表
@@ -184,7 +184,7 @@ def _ordered(writes) -> tuple[list[str], list[str]]:
 def _arch_writes(exc, op_id, dst, val):
     """故障的多元素访存指令的写回集合不是架构量（与 producer 的投影同口径）。
 
-    `ldm.*`/`stm.*` 可能在故障前已提交部分元素（`spec/DADAO-12 §3.6` 允许），
+    `ldm.*`/`stm.*` 可能在故障前已提交部分元素（`sdd/spec/DADAO-12 §3.6` 允许），
     逐元素值是实现数据；RTL 侧把这些记录的 `dst`/`val` 投影为空，`pc/insn/exc`
     仍严格比（本批 ldm/stm 故障记录 0 条、未触发；该不对称只可能假红、不假绿）。
     """
@@ -198,7 +198,7 @@ def parse_log(log_path) -> list[dict]:
 
     producer 是顺序单写回点：一条指令的 `trace-wr` 行排在其 `trace-retire`
     行之前；挂起的写若与退 retiring 指令的 `pc`/`insn` 不符即硬失败（不静默
-    错配）。`id`/`mn` 由 `contracts/opcodes.yaml` 离线译码（T2）。
+    错配）。`id`/`mn` 由 `sdd/data/opcodes.yaml` 离线译码（T2）。
     """
     pending = []
     records = []
@@ -338,7 +338,7 @@ def build_entry_state(workdir, toolchain, sim, timeout=DEFAULT_TIMEOUT) -> dict:
     BootROM 的 power stub 在跳转前清零并残留部分寄存器（与 QEMU 腿同一个
     「对端观测的入口态」口径），IDL 参考以它为初态起跑。
 
-    `cfx_regs` 取 `spec/DADAO-12` 的 Tiny 复位口径（Tiny 的 trace 面只观测
+    `cfx_regs` 取 `sdd/spec/DADAO-12` 的 Tiny 复位口径（Tiny 的 trace 面只观测
     `pc/insn/dst/val/exc`，不含 cfx 计数；fuzz 主体只含寄存器运算，不读 cfx）。
     """
     cat = rules.load()

@@ -16,7 +16,7 @@ Tests cover:
 - stm.o/ldm.o round-trip
 - BootROM store → CFXMEM (0xF1), cause_info = the ROM address
 
-Exit codes (ADR-0004 D5.8 / spec/Kaiwu):
+Exit codes (ADR-0004 D5.8 / sdd/spec/Kaiwu):
   0x00 = PASS, 0xF1 = CFXMEM (hypv monitor), 0xF8 = ILLI, 0xF9 = UNDI,
   0xFC = MALIGN
 
@@ -30,7 +30,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -532,7 +532,7 @@ TESTS = [
      "st.o at 4-byte offset not MALIGN"),
 
     # T22: ROM store → CFXMEM（ADR-0004 D5.6 rev. 2026-12-01）
-    # BootROM 属 cfx_power 核内地址空间，只读区写入按 spec/DADAO-12 报
+    # BootROM 属 cfx_power 核内地址空间，只读区写入按 sdd/spec/DADAO-12 报
     # CFXMEM，cause_info = 被访问地址；8B 对齐 ⇒ 不走 MALIGN。
     ("T22 st.o ROM → CFXMEM (cause_info = ROM address)",
      [set_zw_rd(20, 0x0042)]

@@ -1,5 +1,5 @@
 @@ id：pseudo_set.rd_imm.S — 伪指令 `set.rd rdHA, imm64`（立即数源；无 opcode 身份，`00-isa-design` 册）
-@@ 语义：`spec/Toolchain-01`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow` + `or.w`/`andn.w`，≤4 条）+ `spec/SimRISC-03`（wyde 级展开示例与「只能一条 `set.zw`/`set.ow`」约束）+（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
+@@ 语义：`sdd/spec/Toolchain-01`（`set.rd rd, imm64` → **最少指令数**，`set.zw`/`set.ow` + `or.w`/`andn.w`，≤4 条）+ `sdd/spec/SimRISC-03`（wyde 级展开示例与「只能一条 `set.zw`/`set.ow`」约束）+（`set.zw` 清零其余 48 位、`set.ow` 置 1）。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 目的在 rd ⇒ `__CHECK_RD` 直接比（不借任何 rwii 指令造期望）。
 

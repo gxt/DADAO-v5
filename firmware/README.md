@@ -28,7 +28,7 @@ make build-bootrom   # 生成 Tiny / Vast / Vast-FPGA 镜像与 .hex，跑 --che
 ## 与 spec 的关系
 
 - 段布局、8 KiB / 64 KiB 几何、`power → hmon → 应用` 移交与
-  `VERSION`/`MAILBOX` 放核握手见 `spec/Kaiwu-测试机运行环境.md` 的启动固件 /
+  `VERSION`/`MAILBOX` 放核握手见 `sdd/spec/Kaiwu-测试机运行环境.md` 的启动固件 /
   BootROM 布局章节；无表 flat 布局的决策见 `ADR-0043`。
 - `.S`/`.lds` 是规范伪指令写成的固件源码；改动后必须重建并重出 chipyard
   `bootrom*.hex` 资源，不能只改入库 hex（`--check-hex` 会独立比对）。

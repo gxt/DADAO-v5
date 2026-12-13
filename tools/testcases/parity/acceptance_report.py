@@ -131,7 +131,7 @@ DELTA = (
 OPEN_QUESTIONS = (
     dict(id="ISS-443", class_="spec",
          question="`sc` 的保留清除事件「异常或中断进入」是否作为可观测要求："
-                  "`spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
+                  "`sdd/spec/SimRISC-12 §1` 明列为清除事件，但三方实测分歧",
          evidence="`tests/inst/12-misc/sc.b.nn_orrr_rd.S` 文件头 GAP 段："
                   "chipyard 清 / qemu 仅同步异常清 / gem5 不清 ⇒ 载体只留 GAP、"
                   "不把任一平台行为写成期望",
@@ -140,7 +140,7 @@ OPEN_QUESTIONS = (
     dict(id="ISS-440", class_="spec",
          question="「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在 M13 "
                   "冻结判据内",
-         evidence="`spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 "
+         evidence="`sdd/spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 "
                   "chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体",
          why_not_in_matrix="单 hart 机型，多 hart 原子语义无观测载体（记 GAP，不造用例）"),
     dict(id="ISS-433", class_="implementation",
@@ -158,7 +158,7 @@ def scan_surface(tests_root: Path, opcodes: list[dict],
                  spec_dir: Path) -> dict:
     """逐册统计载体/链例点/故障例/镜像，并按 int/fp/cfx 分类。
 
-    `tests/inst/**/*.S` 全量为分母；`scope: fp`（`contracts/opcodes.yaml`）归
+    `tests/inst/**/*.S` 全量为分母；`scope: fp`（`sdd/data/opcodes.yaml`）归
     FP 段，册 `11-cfx` 归 CFX 专项（不进本矩阵），其余归整数段。
     """
     fp_ids = {r["id"] for r in opcodes if r.get("scope") == "fp"}
@@ -196,7 +196,7 @@ def scan_surface(tests_root: Path, opcodes: list[dict],
         rows.append(row)
         fam = books.setdefault(book, dict(
             book=book, chapter=f"SimRISC-{no}",
-            spec=("spec/" + chapters[no]) if no in chapters else None,
+            spec=("sdd/spec/" + chapters[no]) if no in chapters else None,
             klass=cls, carriers=0, ids=0, non_id=0, chain_points=0,
             fault_cases=0, images=0))
         fam["carriers"] += 1
@@ -982,12 +982,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--opcodes", default="contracts/opcodes.yaml")
+    ap.add_argument("--opcodes", default="sdd/data/opcodes.yaml")
     ap.add_argument("--spec-dir", default="spec")
-    ap.add_argument("--fp-spec", default="spec/SimRISC-07-浮点运算.md")
+    ap.add_argument("--fp-spec", default="sdd/spec/SimRISC-07-浮点运算.md")
     ap.add_argument("--inst-index", default="tests/inst.yaml")
     ap.add_argument("--tests-root", default="tests")
-    ap.add_argument("--contract", default=".tao/contracts/contract-isa.md")
+    ap.add_argument("--contract", default="sdd/contracts/contract-isa.md")
     ap.add_argument("--run", action="append", default=None,
                     help="LABEL=<inst-asm-suite JSON>（可重复）")
     ap.add_argument("--work", action="append", default=None,

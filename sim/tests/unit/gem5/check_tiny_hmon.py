@@ -12,7 +12,7 @@ hmon handler of m13-integ-007); the gem5 case carries no dispatch handler of
 its own.  Cause records are the four hmon SRAM data slots the application
 reads at its landing address (page base 0xC00, page offsets
 +0x00/+0x08/+0x10/+0x18) -- except the CFXESC
-record, which `spec/DADAO-12(一)` delivers to the *current* cfx (cfx63):
+record, which `sdd/spec/DADAO-12(一)` delivers to the *current* cfx (cfx63):
 that frame is read from cfx63's own cg4 (entry record) and the monitor's slots are asserted
 to be unchanged (`kind: monitor_unchanged`, the reverse assertion).  The
 BootROM digest is not hardcoded here: it is cross-checked against
@@ -366,7 +366,7 @@ def main() -> int:
           f"(code {len(hmon_code)} B), "
           f"power segment = {shared_meta['power_len']} B")
 
-    # ---- image layout (spec/Kaiwu §6.1/§6.2; no index table) -------------
+    # ---- image layout (sdd/spec/Kaiwu §6.1/§6.2; no index table) -------------
     img, meta, tag = shared_img, shared_meta, "shared"
     seg = meta["meta"]["segments"]
     report(len(img) == bld.BOOTROM_SIZE, f"{tag} image size",

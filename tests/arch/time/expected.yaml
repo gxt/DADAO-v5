@@ -1,7 +1,7 @@
 # tests/arch/time/expected.yaml — `cfx_time`（cfxha 62）用例的签名流登记
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/time/time_oracle.py` 的
-# 现场派生（`spec/DADAO-12` / `contract-see`）；本文件的
+# 现场派生（`sdd/spec/DADAO-12` / `contract-see`）；本文件的
 # `signature` 由两个承载的 `--selfcheck` / `--self-test` 与派生值**双向**核对，
 # `run_arch.py --self-check` 另做结构校验。两者不符即红（不许单侧手改）。
 #

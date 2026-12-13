@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 contracts/opcodes.yaml 生成 QEMU decodetree 文件和 trans_* 存根。
+"""从 sdd/data/opcodes.yaml 生成 QEMU decodetree 文件和 trans_* 存根。
 
 生成物：
   1. insn.decode  — decodetree 模式文件（256 条 pattern，两种格式）
@@ -34,7 +34,7 @@ except ImportError:
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
-DEFAULT_YAML = os.path.join(REPO_ROOT, "contracts", "opcodes.yaml")
+DEFAULT_YAML = os.path.join(REPO_ROOT, "sdd", "data", "opcodes.yaml")
 DEFAULT_OUT_DIR = "/tmp/opencode/qemu-decodetree"
 
 
@@ -101,7 +101,7 @@ def generate_decode_file(records, out_path):
 
     lines = []
     lines.append("# DADAO instruction decoding")
-    lines.append("# Auto-generated from contracts/opcodes.yaml")
+    lines.append("# Auto-generated from sdd/data/opcodes.yaml")
     # 计数从记录数派生（曾写死 256，随 opcodes.yaml 增删而漂移）
     lines.append(f"# {len(records)} patterns; blank cells trigger UNDI")
     lines.append("")
@@ -138,7 +138,7 @@ def generate_stubs(records, out_path):
 
     lines = []
     lines.append("/* DADAO decodetree trans_* stubs")
-    lines.append(" * Auto-generated from contracts/opcodes.yaml")
+    lines.append(" * Auto-generated from sdd/data/opcodes.yaml")
     lines.append(" * All stubs trigger ILLI except swym (NOP).")
     lines.append(" */")
     lines.append("")

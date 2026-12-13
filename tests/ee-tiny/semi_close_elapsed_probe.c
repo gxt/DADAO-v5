@@ -1,10 +1,10 @@
 /* semi_close_elapsed_probe.c — SYS_CLOSE 标准句柄 no-op + SYS_ELAPSED 自检
  *
  * 判据来源（真源）：
- *   - `spec/Kaiwu-测试机运行环境.md §5.3`：关闭未打开的标准句柄 1/2 为 no-op
+ *   - `sdd/spec/Kaiwu-测试机运行环境.md §5.3`：关闭未打开的标准句柄 1/2 为 no-op
  *     （返回 0、句柄仍可写）；`SYS_ELAPSED`/`SYS_TICKFREQ` 的 tick 由实现定义
  *     （QEMU 宿主时钟 / gem5+chipyard 仿真 tick），不得作性能或超时判据。
- *   - `.tao/contracts/contract-semihosting.md §3`：同一口径。
+ *   - `sdd/contracts/contract-semihosting.md §3`：同一口径。
  *
  * 探针只做**功能断言**，不做任何「秒」比较：
  *   1. CLOSE(1) 返回 0（未打开的标准句柄 no-op）；
@@ -18,7 +18,7 @@
  *      `SYS_WRITE(1)`，避免把观测通道和「关闭后仍可写」的断言耦合），
  *      由驱动按平台分类记录。
  *
- * 退出码 = 失败点序号（1–127；见 `spec/Kaiwu` 的 guest 退出码分段）：
+ * 退出码 = 失败点序号（1–127；见 `sdd/spec/Kaiwu` 的 guest 退出码分段）：
  *   0x31 CLOSE(1) 非 0；0x32 OPEN 失败；0x33 写打开文件失败；
  *   0x34 CLOSE(打开的句柄) 非 0；0x35 再次 CLOSE(1) 非 0；
  *   0x36 关闭后 WRITE(1) 未完整写出；0x37 TICKFREQ == 0；0x38 tick 倒退。

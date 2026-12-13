@@ -6,13 +6,13 @@ implementation:
   * tests/ee-vast/README.md + firmware/vast/{hmon_vast,power_vast}.S (the
     shipped power -> hmon -> test-body chain; smon is reserved and not
     entered -- user ruling 2026-11-02 / ADR-0043 D1/D4);
-  * spec/Kaiwu §6.1/§6.2 (flat power+hmon segments at 8-byte aligned
+  * sdd/spec/Kaiwu §6.1/§6.2 (flat power+hmon segments at 8-byte aligned
     build-time constants; no table) and the remaining failure code 0xB7
     (the table/ELF codes 0xB1-0xB6 were removed);
-  * spec/DADAO-12 + ADR-0043 D10 (identity superpage PTE:
+  * sdd/spec/DADAO-12 + ADR-0043 D10 (identity superpage PTE:
     HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags 0xEF); DADAO-13 +
     ADR-0045 D4 (hypv cg3 reset rows / cg_reg_deleg).
-  * contracts/machine.yaml (vast) + tests/ee-vast/runtime.yaml for every
+  * sdd/data/machine.yaml (vast) + tests/ee-vast/runtime.yaml for every
     address/size.
 
 Layout driven here:
@@ -76,19 +76,19 @@ TIMEOUT = 60
 QEMU = DEFAULT_QEMU
 BOOTROM_IMAGE = DEFAULT_BOOTROM
 
-# BootROM geometry / flat layout (spec/Kaiwu §6.1).
+# BootROM geometry / flat layout (sdd/spec/Kaiwu §6.1).
 # The image has no table: the builder writes a `<image>.layout.json` sidecar.
 BOOT_MAGIC = 0x30001
 POWER_WINDOW = 0x10000
 POWER_OFF = 0
 POWER_WIN = (RESET_PC, POWER_WINDOW)
 BODY_WIN = (ENTRY, IMAGE_WINDOW)
-# Monitor SRAM bases (spec/Kaiwu §1.1); hmon_vast leaves the umon/smon vectors
+# Monitor SRAM bases (sdd/spec/Kaiwu §1.1); hmon_vast leaves the umon/smon vectors
 # at their reset values (it jumps ENTRY still as cfx_hmon).
 UMON_BASE = 0x03FF_0000_0000
 SMON_BASE = 0x0BFF_0000_0000
 
-# Identity superpage PTE (spec/DADAO-12 ; ADR-0043 D10):
+# Identity superpage PTE (sdd/spec/DADAO-12 ; ADR-0043 D10):
 # HSJU=0xC (H=1,S=1,U=J=0), PPN[55:29]=i, SPF=0xFF, flags P/A/D/SP/X/W/R = 0xEF.
 PTE = [0xC000_0000_0000_FFEF | (i << 29) for i in range(4)]
 # cfx_hmon/cfx_power hypv reset rows (DADAO-13 ; ADR-0045 D4).
@@ -426,7 +426,7 @@ def _ptw_state():
     })
 
 
-@case("pte_value", "identity superpage PTEs at PA 0..0x18 match spec/DADAO-12 §2.2.3")
+@case("pte_value", "identity superpage PTEs at PA 0..0x18 match sdd/spec/DADAO-12 §2.2.3")
 def _pte_value():
     rc, blocks, _ = run(base_image(), kernel=build_kernel())
     o = last(blocks)

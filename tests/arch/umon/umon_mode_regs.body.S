@@ -7,7 +7,7 @@
 @@ 自述。
 @@
 @@ 观测面（只读 cfx_umon 自身寄存器，两轴权限的 cfx 轴被「自身」绕过，
-@@ 因此与运行模式无关；期望值由驱动现场从 `spec/` + `.tao/contracts/` 派生）：
+@@ 因此与运行模式无关；期望值由驱动现场从 `sdd/spec/` + `sdd/contracts/` 派生）：
 @@
 @@   槽 0 `cfx_umon.cg6.rc0` 写 0x0123456789ABCDEF 后回读（暂存寄存器 RW，
 @@         `DADAO-12`）
@@ -19,7 +19,7 @@
 @@ —— 替换原来读入口 trap 现场的两槽（交付改为
 @@         hmon 直接跳转后没有 trap，那两个值是交付相关量）
 @@   槽 4..7 `cfx_umon.cg7.rc0..3` space[0] 的 desc/start/size/attr
-@@         （`cfx0` 没有内部空间 ⇒ 全 0；`spec/Kaiwu`、`DADAO-12`）
+@@         （`cfx0` 没有内部空间 ⇒ 全 0；`sdd/spec/Kaiwu`、`DADAO-12`）
 @@
 @@ body 结束时跳到环境给的退出例程（`rb6`）；签名区由环境定义
 @@ （`ENV_SIG_BUF` / `ENV_SIG_SLOTS`，驱动按 profile 传入）。

@@ -1,7 +1,7 @@
 @@ semihost_tohost.inc — Kaiwu-Tiny 板上 semihosting 客户端（方案 A，M19）
 @@
-@@ 规范：spec/Kaiwu §6.4（tohost/fromhost 结果通道与参数块协议）、
-@@       .tao/contracts/contract-semihosting.md §2/§3/§4（调用约定与服务表）。
+@@ 规范：sdd/spec/Kaiwu §6.4（tohost/fromhost 结果通道与参数块协议）、
+@@       sdd/contracts/contract-semihosting.md §2/§3/§4（调用约定与服务表）。
 @@
 @@ 为什么需要它：仿真平台（QEMU/gem5/chipyard DPI）在译码阶段短路 semihosting
 @@ `trap`（immu18[17:8] == 0x3FF），根本不会进入 cfx 向量；板上没有该 DPI 通路，

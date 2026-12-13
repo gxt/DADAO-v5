@@ -2,7 +2,7 @@
 
 > **状态**：设计文档（交付物 10）。
 > **范围**：**只出方案，不写实现、不产任何期望值**。
-> **铁律**：FP 测试期望值**不得**由 LLVM / QEMU 生成或校准，**必须独立派生自 `spec/`**（同 `tests/inst/README.md` 的独立 oracle 原则）。
+> **铁律**：FP 测试期望值**不得**由 LLVM / QEMU 生成或校准，**必须独立派生自 `sdd/spec/`**（同 `tests/inst/README.md` 的独立 oracle 原则）。
 
 本方案定义「将来如何独立派生出可信 FP 期望值」，是后续 `GOLDEN-*` / `TESTCASES-*` 任务的输入；**本文不含代码、不含任何用例的输入→结果对照**。
 
@@ -12,7 +12,7 @@
 
 - 目标：为 `scope: fp` 全部 60 条指令建立**独立于实现**的参考语义模型，用于反哺 LLVM/QEMU 差分验证。
 - 铁律：
-  - 语义**只**取自 `spec/SimRISC-07` 正文与 `.tao/contracts/contract-fp.md`（经 `contracts/fp_semantics.yaml` 的 `family → semantics_ref` 分派）。
+  - 语义**只**取自 `sdd/spec/SimRISC-07` 正文与 `sdd/contracts/contract-fp.md`（经 `sdd/data/fp_semantics.yaml` 的 `family → semantics_ref` 分派）。
   - **不得**以 LLVM/QEMU 的任何输出作为语义来源、校准锚点或「对拍通过」依据。
   - spec 未明处（见「从 spec 的派生规则」末）标 `UNSPECIFIED`，**不臆造**。
 
@@ -22,7 +22,7 @@
 idl/tools/idl_fp.py
 
   eval(insn: str, ops: list[int], state: FCSRState, fmt: str) -> Result
-      # insn : contracts/opcodes.yaml 的 id（如 "ftadd_orrr_rf"）
+      # insn : sdd/data/opcodes.yaml 的 id（如 "ftadd_orrr_rf"）
       # ops  : 输入寄存器原始 64 位整数（按 fp_semantics.yaml 的族约定顺序）
       # state: FCSRState(round_mode, flags)（rf0 舍入模式 + 标志初值）
       # fmt  : 目标格式（"ft"=f32 / "fo"=f64 / "int"=整型宽度）
@@ -33,12 +33,12 @@ idl/tools/idl_fp.py
 
 - 输入 / 输出均为**原始 64 位整数**，**不依赖宿主 `float` 的四则运算**作为语义来源。
 - `FCSRState` 只含 `round_mode`（`rf0[33:32]`）与 `flags`（`rf0[4:0]`）；写回遵循 FCSR 写掩码。
-- 分派依据 `contracts/fp_semantics.yaml` 的 `id → family → semantics_ref`：同一接口覆盖 60 条；块形式（`immu6` 连续个数）在接口内逐对调用并按「先读后写」聚合。
+- 分派依据 `sdd/data/fp_semantics.yaml` 的 `id → family → semantics_ref`：同一接口覆盖 60 条；块形式（`immu6` 连续个数）在接口内逐对调用并按「先读后写」聚合。
 - 返回值区分「结果位」与「异常标志」两类，标志按累积语义合并。
 
 ## 3. 从 spec 的派生规则
 
-- 族 → spec 章节映射**严格取自** `contracts/fp_semantics.yaml`（`family → semantics_ref` → `contract-fp.md` 锚点），oracle 只实现 contract-fp.md 明文语义。
+- 族 → spec 章节映射**严格取自** `sdd/data/fp_semantics.yaml`（`family → semantics_ref` → `contract-fp.md` 锚点），oracle 只实现 contract-fp.md 明文语义。
 - 分派要点（各族语义见对应 `contract-fp.md` 锚点）：
   - 转换族（`convert_ff` / `convert_f2i` / `convert_i2f`）：格式/宽度、饱和、舍入、NaN 传播。
   - `arith`：S2D1 先读全部源再写结果；`ftrem`/`forem` 用 IEEE754 remainder（平局取偶）、`ftsclb`/`fosclb` 用 scaleB。
@@ -62,7 +62,7 @@ idl/tools/idl_fp.py
 ## 5. 标志位（NV/DZ/OF/UF/NX）与 NaN/Inf 传播
 
 - 标志须**累积**到 `rf0[4:0]`（accrued），非仅当条；sNaN → NV + qNaN；浮点→整型饱和 → NV；溢出 → ±Inf + OF；下溢按舍入模式 + UF；inexact → NX。
-- NaN/Inf 逐族实现：`convert_ff` 传播 payload、`compare` 的 unordered 编码一律 canonical quiet NaN（符号位 0、payload 全零；`spec/SimRISC-07「合法性」`，2026-11-19 裁定后 quiet 与 signaling 只差 `NV`）、`sign` 的符号注入与 `rfHD = rf0` 的 `abs()` 特例。
+- NaN/Inf 逐族实现：`convert_ff` 传播 payload、`compare` 的 unordered 编码一律 canonical quiet NaN（符号位 0、payload 全零；`sdd/spec/SimRISC-07「合法性」`，2026-11-19 裁定后 quiet 与 signaling 只差 `NV`）、`sign` 的符号注入与 `rfHD = rf0` 的 `abs()` 特例。
 - 非算术类（`sign` / `classify`）不置标志位的约定，按 `contract-fp.md` 各族锚点执行。
 
 ## 6. 独立验证方式（自证，不靠 LLVM/QEMU）
@@ -88,4 +88,4 @@ idl/tools/idl_fp.py
 
 - 本文档**不含实现**（`idl/tools/idl_fp.py` 是既有参考模型，本文不改它）、**不含任何期望值或测试向量**。
 - oracle 的期望值产出属后续 `GOLDEN-*` 任务；FP 向量/lit、LLVM/QEMU 实现分别属 `TESTCASES-*` / `LLVM-*` / `QEMU-*` / `INTEG-*`。
-- 语义真源 = `spec/SimRISC-07` 正文 + `.tao/contracts/contract-fp.md`；机器可读输入 = `contracts/fp_semantics.yaml`。
+- 语义真源 = `sdd/spec/SimRISC-07` 正文 + `sdd/contracts/contract-fp.md`；机器可读输入 = `sdd/data/fp_semantics.yaml`。

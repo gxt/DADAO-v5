@@ -188,7 +188,7 @@ def series_entries() -> list[str]:
     lock = locked_component()
     series = _REPO_ROOT / lock["patch_series"]
     if not series.is_file():
-        raise SetupError(f"{series} is missing (docs/Process-01 §2)")
+        raise SetupError(f"{series} is missing (sdd/process/Process-01 §2)")
     return [line.strip() for line in series.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.strip().startswith("#")]
 
@@ -210,7 +210,7 @@ def source_state(source: Path) -> dict:
     if dirty:
         raise SetupError(
             f"{source} is dirty (uncommitted changes); the suite must build the "
-            f"locked+patched tree — see docs/Process-01 §6.1")
+            f"locked+patched tree — see sdd/process/Process-01 §6.1")
     if not count.isdigit():
         problems.append(f"cannot count {base[:12]}..HEAD")
     elif int(count) != expected:

@@ -69,8 +69,8 @@ SCRATCH = (Path(os.environ.get("K4S_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k4-switch-probe") / "check-linux-k4-switch")
 SOURCE = linux_paths.linux_source_dir()
-CONTRACT_TLB = _REPO / ".tao" / "contracts" / "contract-tlb.md"
-CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
+CONTRACT_TLB = _REPO / "sdd" / "contracts" / "contract-tlb.md"
+CONTRACT_ABI = _REPO / "sdd" / "contracts" / "contract-abi.md"
 
 #: Every milestone boundary pinned off, and only this probe compiled in
 #: (`make check-config-pins`, ISS-470; an int pinned ``"n"`` is "left unset"
@@ -430,7 +430,7 @@ def static_recon(rep: Report, snap: dict | None) -> None:
     rep.check("S1", "thread_struct 有返回地址栈（ra0= {RACNT,MRPTR} + 63 项）",
               64, sizes.get("ras"))
 
-    # The switch itself: the block transfers of spec/SimRISC-01 §1/§2 and the
+    # The switch itself: the block transfers of sdd/spec/SimRISC-01 §1/§2 and the
     # two registers it must not touch.
     switch_src = kernel_text("arch/dadao/kernel/entry.S")
     rep.check("S1", "__switch_to_asm 用块传送搬 rd32-63 与 rb32-63", True,

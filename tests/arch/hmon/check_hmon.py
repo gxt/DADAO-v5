@@ -18,7 +18,7 @@ body 只写「测什么」（`hmon.body.S` / `hmon_reject.body.S`）。镜像布
 ## 判据（Independent oracle，现场派生）
 
   1. **运行模式**：QEMU/gem5 的 `-d cpu`（shim 映射为 `--trace-cpu`，QEMU 兼容
-     dump）里，body 窗口内出现的 `MODE:` 必须等于 hmon 的编码（`spec/Kaiwu`）；
+     dump）里，body 窗口内出现的 `MODE:` 必须等于 hmon 的编码（`sdd/spec/Kaiwu`）；
   2. **签名流**：逐槽比对 `hmon_oracle.expected()`（契约常量 + 探针算出的静态
      谓词）；长度不符、任一槽不等 ⇒ 非零。
 

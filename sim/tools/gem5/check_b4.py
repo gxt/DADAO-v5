@@ -7,7 +7,7 @@ core (the harness needs the contract-driven decode table).
 
 The B4 id set printed by the harness (an explicit list, one id per line) is
 cross-checked here against the *live* `batch_of()` set derived from
-`contracts/opcodes.yaml` + the semantic matrix, so a batch boundary change can
+`sdd/data/opcodes.yaml` + the semantic matrix, so a batch boundary change can
 never silently pass.  The rule_refs counts are validated against the contract
 (dst_rd0 63, encode_sbz 12, encode_onehot 3).
 """
@@ -27,7 +27,7 @@ _RD0 = ("dst_rd0",)
 _SBZ = ("dst_rd0", "encode_sbz")
 _ONEHOT = ("dst_rd0", "encode_onehot")
 
-# contracts/opcodes.yaml rule_refs for the 63 B4 rows, by id.  Written out one
+# sdd/data/opcodes.yaml rule_refs for the 63 B4 rows, by id.  Written out one
 # id at a time: batch membership is never guessed from a mnemonic, and
 # shl/rol/shr have both an orrr and an orri row.
 EXPECTED_RULES = {

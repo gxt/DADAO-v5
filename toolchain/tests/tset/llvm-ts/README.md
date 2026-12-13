@@ -15,7 +15,7 @@
   （从 `tools/testcases/tset/llvm-ts/` 迁入；`tools/testcases/run_llvm_ts_user.py`
   仍是等价薄 wrapper）。
 - 运行目录 / 三件套：`<test-artifacts>/llvm-ts-user/<UTC>-llvm-ts-user-<档>/`
-  （`docs/Process-08`；目录名**未改**）。
+  （`sdd/process/Process-08`；目录名**未改**）。
 
 ## 代表集（L2）
 
@@ -79,12 +79,12 @@
   其它用例编译命令逐字节不变。
 - **逐例超时**（`CASE_TIMEOUTS`）：`mafft` 实测重测（旧 1620 s 已不足），
   其余维持实测值；`DEFAULT_TIMEOUT` 不放大。
-- 子集跑（`--only` / `--limit`）不写 `authoritative/`（`docs/Process-08`）。
+- 子集跑（`--only` / `--limit`）不写 `authoritative/`（`sdd/process/Process-08`）。
 
 ## 分通道参考
 
 上游 `RunSafely.sh` 把 stdout/stderr 指向**同一文件**，`*.reference_output` 因此是
-**单条交错流**；判据按通道比对（`docs/Process-09`），**不拼接、不用 `2>&1`**：
+**单条交错流**；判据按通道比对（`sdd/process/Process-09`），**不拼接、不用 `2>&1`**：
 
 - 拆分器：`tests/ee-user/gem5se_ref_split_user.py`。依据是**源码里的
   `fprintf(stderr, …)` 格式串**（`#define X stderr` 别名、`#define NAME "text"`

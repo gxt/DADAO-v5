@@ -4,7 +4,7 @@ model.
 
 Judged against the *spec*, not against the implementation:
 
-  * `spec/DADAO-12` - (cg0-cg3 rc14/rc15, cg5 entry record / escape
+  * `sdd/spec/DADAO-12` - (cg0-cg3 rc14/rc15, cg5 entry record / escape
     intent, cg15 entry record / pending, `escape` legality and rc11 restore)
   * `.tao/adr/adr-0061-async-source-index-and-mask-ownership.md` R3
 
@@ -78,7 +78,7 @@ OFF_UMON_PROG = 0x780
 
 ROM_BASE = P.ROM_BASE
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
 
 
 class OracleError(Exception):

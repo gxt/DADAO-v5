@@ -2,7 +2,7 @@
 
 > **定位**：M17 四方差分（IDL / QEMU / gem5 / chipyard）的判据、平台集与用例清单
 > 机制。驱动 = `idl/tools/idl_four_way.py`；门控 = `make check-idl`（L2）。
-> **不做 ISA 语义**：语义仍以 `spec/SimRISC-*` + `idl/*.idl` 为准；本文只定义
+> **不做 ISA 语义**：语义仍以 `sdd/spec/SimRISC-*` + `idl/*.idl` 为准；本文只定义
 > 「同一份 ELF 在四方之间比较什么、怎么比」。
 
 ## 1. 判据
@@ -81,7 +81,7 @@ make check-idl                                                         # L2 门�
 ```
 
 退出码：`0` = 全部一致；`1` = 有 FAIL；`2` = setup/清单/输入错误；
-`75` = 共享构建树有活跃写者（`writer-guard` 拒绝，见 `docs/Process-07 §2.1`）。
+`75` = 共享构建树有活跃写者（`writer-guard` 拒绝，见 `sdd/process/Process-07 §2.1`）。
 
 ## 6. 平台分叉的处置（不静默跳过）
 

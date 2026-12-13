@@ -1,7 +1,7 @@
 @@ id：call_iiii_ra.S — call iiii
-@@ 语义：目标 = rb0 + (SX(imms24) << 2)（64 位计算，结果写回 rb0，取低 48 位为下一条地址）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入返回地址栈（RAS，`spec/SimRISC-00`）， 条目 = {[63:48] 递归计数（首次压栈 = 1）、[47:0] 返回地址}；RACNT 记在 `ra0[53:48]`
+@@ 语义：目标 = rb0 + (SX(imms24) << 2)（64 位计算，结果写回 rb0，取低 48 位为下一条地址）； 同时把**返回地址 = 该 call 指令地址 + 4** 压入返回地址栈（RAS，`sdd/spec/SimRISC-00`）， 条目 = {[63:48] 递归计数（首次压栈 = 1）、[47:0] 返回地址}；RACNT 记在 `ra0[53:48]`
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ call 与返回地址栈都是**只读**可观测（`ra2rd` 读 ra63/ra62/ra0、`aip.si` 取落点 IP）； RA 状态用 `rd2ra` 全 64 位写 **建立**（RA 组无 rd0 约束、`ra0` 的 [53:48] = RACNT、 [47:0] = MRPTR，`spec/SimRISC-00`），期望值内联（链接期地址写 `ENTRY + <偏移>`）
+@@ call 与返回地址栈都是**只读**可观测（`ra2rd` 读 ra63/ra62/ra0、`aip.si` 取落点 IP）； RA 状态用 `rd2ra` 全 64 位写 **建立**（RA 组无 rd0 约束、`ra0` 的 [53:48] = RACNT、 [47:0] = MRPTR，`sdd/spec/SimRISC-00`），期望值内联（链接期地址写 `ENTRY + <偏移>`）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/06-control-flow/06-control-flow.inc"

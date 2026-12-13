@@ -4,7 +4,7 @@ acceptance probe for the 0.8.1 SEE migration.
 
 Criterion source (independent oracle, never a gem5 observation):
 
-  * `spec/DADAO-12` – (0.8.1): cg4 = synchronous exception frame
+  * `sdd/spec/DADAO-12` – (0.8.1): cg4 = synchronous exception frame
     (`rc0`–`rc5`), cg5 = escape intent (`rc0`–`rc3`), cg6 = 16 read-only
     space blocks, cg7 = `rc0`–`rc6` config/counters + the scratch window
     (`rc6` = N in 2..16, slots `rc = 64-N .. 63`, reset N = 2);

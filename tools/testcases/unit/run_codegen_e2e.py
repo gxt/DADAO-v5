@@ -24,7 +24,7 @@ independently-derived expected value (it does NOT rely on lit exit codes):
 
 The `-bios` image is the fixed Kaiwu-Tiny BootROM firmware built by
 ``make build-bootrom`` -- the only image the Tiny `-bios` option accepts
-(spec/Kaiwu; removed the legacy 56-byte flat
+(sdd/spec/Kaiwu; removed the legacy 56-byte flat
 BootROM firmware).  The raw `-kernel` application path is unchanged.
 
 The startup stub calls ``@main`` and reports the returned value (rd8) through
@@ -88,10 +88,10 @@ _DEFSYMS = [
 
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 
-# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
+# Machine fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).  Only the cfx resources the SEE defines get a CFX<..>
-# name (spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/
+# name (sdd/spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/
 # 34-60 are reserved -- a 128+signo guest-death status such as 141 must not
 # become CFX13.
 _OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
@@ -168,7 +168,7 @@ DEFAULT_LLVM_MC = os.path.join(_TOOLCHAIN_BIN, "llvm-mc")
 DEFAULT_LLVM_OBJCOPY = os.path.join(_TOOLCHAIN_BIN, "llvm-objcopy")
 DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
 # Fixed Kaiwu-Tiny BootROM firmware (`make build-bootrom`; the same image
-# `bootrom-image` takes, spec/Kaiwu). Resolved through the single
+# `bootrom-image` takes, sdd/spec/Kaiwu). Resolved through the single
 # source of truth for test artifacts (ADR-0016 D6/D7, tools/infra/paths.py), the
 # same way toolchain/tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.
 # the legacy 56-byte `-bios` blob is no longer used by this gate.
@@ -458,7 +458,7 @@ def build_and_run(prog, tools, work_dir, timeout, verbose=False):
     if rc is None:
         res.reason = "qemu did not return an exit code"
         return res
-    # NOTE on fault detection: a machine fault (spec/Kaiwu: 0x80..0xFF
+    # NOTE on fault detection: a machine fault (sdd/spec/Kaiwu: 0x80..0xFF
     # is the other-cfx/monitor segment) is classified *before* the expected-value
     # comparison, so a faulting guest can never be a PASS even if an expected
     # value were wrong (load_programs also rejects such values).  Guest SYS_EXIT

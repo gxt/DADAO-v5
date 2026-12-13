@@ -27,7 +27,7 @@ Stages (each one re-runnable; ``all`` = build + run + report):
 
 Every number in the report is produced here from raw simulator output; the
 script carries **no cycle figure** -- class figures come from
-``contracts/wuming-cycles.yaml`` (the live parse of
+``sdd/data/wuming-cycles.yaml`` (the live parse of
 docs/core-wuming-cycle-model.md), and the wrapper refuses to run when the table
 does not match the document.
 
@@ -70,7 +70,7 @@ import machine_profile as _machine_profile                   # noqa: E402
 import paths as _paths                                       # noqa: E402
 
 DOC = ROOT / "docs/core-wuming-cycle-model.md"
-YAML = ROOT / "contracts/wuming-cycles.yaml"
+YAML = ROOT / "sdd/data/wuming-cycles.yaml"
 PROCESS_PATCH = ROOT / "sim/gem5/patches/src/arch/dadao/process.cc.patch"
 GEM5 = ROOT / ".work/source/gem5/build/DADAO/gem5.opt"
 CONFIG = ROOT / ".work/source/gem5/configs/dadao/se.py"
@@ -149,7 +149,7 @@ def write_json(path, data):
 # provenance: the machine profile and gem5's own constants
 # ---------------------------------------------------------------------------
 def machine_profile(name="tiny"):
-    """Merged machine profile (contracts/machine.yaml + tests/ee-<env>/runtime.yaml)."""
+    """Merged machine profile (sdd/data/machine.yaml + tests/ee-<env>/runtime.yaml)."""
     prof = _machine_profile.load(name)
     return prof.to_dict()
 
@@ -193,7 +193,7 @@ def tiny_layout():
 
 
 # ---------------------------------------------------------------------------
-# cycle table (contracts/wuming-cycles.yaml) -- the model's own figures
+# cycle table (sdd/data/wuming-cycles.yaml) -- the model's own figures
 # ---------------------------------------------------------------------------
 def load_table():
     import yaml
@@ -871,7 +871,7 @@ def render_report(rep):
       f"周期表 `{meta['table_sha']}`、doc `{meta['doc_sha']}`")
     w("- 复现：§6 一条命令（build 复用 embench e2e 驱动，run 双引擎，report 只读原始输出）")
     w(f"- 机器画像 `tiny`：SRAM `{layout['ram_base']:#x}` + {layout['ram_size'] // 1024 // 1024} MiB，"
-      f"SP `{layout['sp']:#x}`（`contracts/machine.yaml` + `tests/ee-tiny/runtime.yaml`）")
+      f"SP `{layout['sp']:#x}`（`sdd/data/machine.yaml` + `tests/ee-tiny/runtime.yaml`）")
     w(f"- gem5 `se.py --cpu-type timing`：TimingSimpleCPU + NoncoherentXBar + "
       f"SimpleMemory，1 GHz；"
       f"mem `{layout['mem_base']:#x}`+"

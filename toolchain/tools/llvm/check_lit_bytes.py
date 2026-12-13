@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""check_lit_bytes.py — lit @@ OBJ: 字节 ↔ contracts/opcodes.yaml 独立校验。
+"""check_lit_bytes.py — lit @@ OBJ: 字节 ↔ sdd/data/opcodes.yaml 独立校验。
 
 遍历 toolchain/tests/unit/llvm/lit/MC/DADAO/*.s，提取 `@@ OBJ:` 行的 4 字节 + mnemonic，
-在 contracts/opcodes.yaml 中查找 (word & mask) == value 的记录。
+在 sdd/data/opcodes.yaml 中查找 (word & mask) == value 的记录。
 
 纯 Python + yaml；只读；不运行 LLVM 工具。
 
@@ -21,7 +21,7 @@ import yaml
 REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 DEFAULT_LIT_DIR = os.path.join(REPO_ROOT, "toolchain", "tests", "unit", "llvm",
                         "lit", "MC", "DADAO")
-OPCODES_YAML = os.path.join(REPO_ROOT, "contracts", "opcodes.yaml")
+OPCODES_YAML = os.path.join(REPO_ROOT, "sdd", "data", "opcodes.yaml")
 
 # P1: mnemonic 提取遇 {{ 即停
 # FileCheck 模式字面量：{{[0-9a-f]+:}} 和 {{.*}} 需逐字符转义

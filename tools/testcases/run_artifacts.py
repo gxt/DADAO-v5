@@ -10,7 +10,7 @@ Every driver invocation gets its own run directory::
 
 A run directory is **never** reused: if the current-second timestamp already
 exists, the helper waits for the next second instead of appending a suffix
-(the directory-name shape is part of the contract, see docs/Process-08).
+(the directory-name shape is part of the contract, see sdd/process/Process-08).
 
 ``--json-out`` remains the caller-visible results file; ``--report-out``
 defaults to the same directory, same stem, ``.log`` extension.  The run
@@ -92,7 +92,7 @@ def subset_authoritative_error(subset: str | None,
     """
     if subset and is_authoritative_root(work_dir):
         return (f"subset run ({subset}) must not write authoritative/ "
-                f"(docs/Process-08 §1.2): "
+                f"(sdd/process/Process-08 §1.2): "
                 f"--work-dir={os.path.abspath(work_dir)}")
     return None
 

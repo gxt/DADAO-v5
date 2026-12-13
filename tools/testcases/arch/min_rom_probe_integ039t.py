@@ -4,7 +4,7 @@ permissions).
 
 Expectations are derived by hand from the frozen spec + ADRs, never from the
 QEMU implementation:
-  - spec/DADAO-12-SEE-主管系统运行环境.md –: 64-bit PTE fields
+  - sdd/spec/DADAO-12-SEE-主管系统运行环境.md –: 64-bit PTE fields
     (HSJU[63:60], PPN[55:16] / superpage PPN[55:29], SPF/GPF[15:8], flags
     [7:0] with P=0 SP=1 D=2 A=3 X=5 W=6 R=7), two-level tables (L1/L2 64 KiB,
     8192 entries, VA[41:29]/[28:16] indexes, VA[15:0] offset), 512 MiB
@@ -12,10 +12,10 @@ QEMU implementation:
     exception priority P=0 → SPF/GPF → HSJU → R/W/X, page-table faults enter
     cfx_ptw, A/D fields defined but no update point without a TLB.
   - .tao/adr/adr-0040-pte-pagewalk-permissions.md D1–D10.
-  - spec/Kaiwu-测试机运行环境.md / (test-machine scope: page tables
+  - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine scope: page tables
     live in pmem; A/D maintenance and TLB are later steps).
-  - contracts/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w/cfx2rd/cfx2rc/trap/
-    escape encodings); contracts/cfx-aliases.txt (cfx_ptw = cfx4).
+  - sdd/data/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w/cfx2rd/cfx2rc/trap/
+    escape encodings); sdd/data/cfx-aliases.txt (cfx_ptw = cfx4).
 
 Out of scope here (Step 3+): TLB (CLEAN/FLUSH/INVALID), A/D write-back, DMA,
 boot handoff, cfx access permissions and the Linux user/kernel split.
@@ -46,7 +46,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -173,7 +173,7 @@ SEMI_BLOCK = EXIT_BLOCK
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def _rwii(op, ha, wp, imm):

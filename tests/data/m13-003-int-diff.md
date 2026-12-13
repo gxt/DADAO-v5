@@ -5,7 +5,7 @@
 ## 0. 口径与分母（现场统计）
 
 - `tests/inst` 的 `.S` 载体**总数 265**（现场枚举，不写死）
-- 排除 FP：**66** 条 `scope: fp` 载体（`contracts/opcodes.yaml`；其中 52 条在 `07-floating-point`，其余散落在 01/02/03 册）——归 `fp-diff`
+- 排除 FP：**66** 条 `scope: fp` 载体（`sdd/data/opcodes.yaml`；其中 52 条在 `07-floating-point`，其余散落在 01/02/03 册）——归 `fp-diff`
 - 排除 cfx：**5** 条（册 `11-cfx`）——归 CFX 专项
 - 非 id 载体：**1** 条：`undi_reserved`（保留编码 ⇒ UNDI；以自身文件头的 spec 出处计）
 - 本报告分母：**194** 个载体（其中 193 个有 opcode id）/ **629** 个镜像（链例 193，故障例 436）
@@ -13,21 +13,21 @@
 
 ## 1. 语义依据出处（每族：spec 章节 + contract）
 
-族 = `.S` 载体所在册；册号直接对应 `spec/SimRISC-NN-*` 章节号；逐 id 的 `spec_cite`（`contracts/opcodes.yaml`）解析到该章节，并在章内核对助记符。人读契约正文统一指 `.tao/contracts/contract-isa.md`（FP 段归 `contract-fp.md`，不在范围）。
+族 = `.S` 载体所在册；册号直接对应 `sdd/spec/SimRISC-NN-*` 章节号；逐 id 的 `spec_cite`（`sdd/data/opcodes.yaml`）解析到该章节，并在章内核对助记符。人读契约正文统一指 `sdd/contracts/contract-isa.md`（FP 段归 `contract-fp.md`，不在范围）。
 
 | 族（册） | spec 章节 | id 数 | 载体 | 链例点 | 故障例 | 镜像 | spec_cite 可解析 | 缺口 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `00-isa-design` | `spec/SimRISC-00-指令系统设计.md` | 0 | 1 | 0 | 3 | 3 | 1 | 0 |
-| `01-load-store` | `spec/SimRISC-01-取数存数.md` | 30 | 30 | 433 | 159 | 189 | 30 | 0 |
-| `02-reg-copy` | `spec/SimRISC-02-寄存器复制.md` | 11 | 11 | 141 | 32 | 43 | 11 | 0 |
-| `03-wyde-imm` | `spec/SimRISC-03-16位立即数操作.md` | 7 | 7 | 98 | 7 | 14 | 7 | 0 |
-| `04-arith-logic-octa` | `spec/SimRISC-04-64位数据运算.md` | 33 | 33 | 472 | 43 | 76 | 33 | 0 |
-| `05-arith-addr` | `spec/SimRISC-05-64位地址运算.md` | 6 | 6 | 75 | 6 | 12 | 6 | 0 |
-| `06-control-flow` | `spec/SimRISC-06-控制流.md` | 15 | 15 | 184 | 20 | 35 | 15 | 0 |
-| `08-arith-logic-tetra` | `spec/SimRISC-08-32位数据运算.md` | 21 | 21 | 362 | 34 | 55 | 21 | 0 |
-| `09-arith-logic-wyde` | `spec/SimRISC-09-16位数据运算.md` | 21 | 21 | 335 | 56 | 77 | 21 | 0 |
-| `10-arith-logic-byte` | `spec/SimRISC-10-8位数据运算.md` | 21 | 21 | 293 | 31 | 52 | 21 | 0 |
-| `12-misc` | `spec/SimRISC-12-其它指令.md` | 28 | 28 | 475 | 45 | 73 | 28 | 0 |
+| `00-isa-design` | `sdd/spec/SimRISC-00-指令系统设计.md` | 0 | 1 | 0 | 3 | 3 | 1 | 0 |
+| `01-load-store` | `sdd/spec/SimRISC-01-取数存数.md` | 30 | 30 | 433 | 159 | 189 | 30 | 0 |
+| `02-reg-copy` | `sdd/spec/SimRISC-02-寄存器复制.md` | 11 | 11 | 141 | 32 | 43 | 11 | 0 |
+| `03-wyde-imm` | `sdd/spec/SimRISC-03-16位立即数操作.md` | 7 | 7 | 98 | 7 | 14 | 7 | 0 |
+| `04-arith-logic-octa` | `sdd/spec/SimRISC-04-64位数据运算.md` | 33 | 33 | 472 | 43 | 76 | 33 | 0 |
+| `05-arith-addr` | `sdd/spec/SimRISC-05-64位地址运算.md` | 6 | 6 | 75 | 6 | 12 | 6 | 0 |
+| `06-control-flow` | `sdd/spec/SimRISC-06-控制流.md` | 15 | 15 | 184 | 20 | 35 | 15 | 0 |
+| `08-arith-logic-tetra` | `sdd/spec/SimRISC-08-32位数据运算.md` | 21 | 21 | 362 | 34 | 55 | 21 | 0 |
+| `09-arith-logic-wyde` | `sdd/spec/SimRISC-09-16位数据运算.md` | 21 | 21 | 335 | 56 | 77 | 21 | 0 |
+| `10-arith-logic-byte` | `sdd/spec/SimRISC-10-8位数据运算.md` | 21 | 21 | 293 | 31 | 52 | 21 | 0 |
+| `12-misc` | `sdd/spec/SimRISC-12-其它指令.md` | 28 | 28 | 475 | 45 | 73 | 28 | 0 |
 
 ### 语义出处缺口（0）
 
@@ -256,20 +256,20 @@
 
 ## 5. 输入与可重算
 
-- `contracts/opcodes.yaml` sha256 `53e296460272d8e5`
+- `sdd/data/opcodes.yaml` sha256 `53e296460272d8e5`
 - `tests/inst.yaml` sha256 `bd27cdd8d7e1451c`
-- `.tao/contracts/contract-isa.md` sha256 `22cd75750d644dfe`
-- `spec/SimRISC-00-指令系统设计.md` sha256 `dee1c73d757650a0`
-- `spec/SimRISC-01-取数存数.md` sha256 `1a6367885643fee8`
-- `spec/SimRISC-02-寄存器复制.md` sha256 `f4883ea46e9677db`
-- `spec/SimRISC-03-16位立即数操作.md` sha256 `f7dff2ac968bc9b0`
-- `spec/SimRISC-04-64位数据运算.md` sha256 `186b375d4f586936`
-- `spec/SimRISC-05-64位地址运算.md` sha256 `5c77bdf96a9a8779`
-- `spec/SimRISC-06-控制流.md` sha256 `2549942a9a966ff5`
-- `spec/SimRISC-08-32位数据运算.md` sha256 `7c77f6419576430f`
-- `spec/SimRISC-09-16位数据运算.md` sha256 `01ceb91779631c30`
-- `spec/SimRISC-10-8位数据运算.md` sha256 `299ddc18a256bb5c`
-- `spec/SimRISC-12-其它指令.md` sha256 `3f051f49639001fa`
+- `sdd/contracts/contract-isa.md` sha256 `22cd75750d644dfe`
+- `sdd/spec/SimRISC-00-指令系统设计.md` sha256 `dee1c73d757650a0`
+- `sdd/spec/SimRISC-01-取数存数.md` sha256 `1a6367885643fee8`
+- `sdd/spec/SimRISC-02-寄存器复制.md` sha256 `f4883ea46e9677db`
+- `sdd/spec/SimRISC-03-16位立即数操作.md` sha256 `f7dff2ac968bc9b0`
+- `sdd/spec/SimRISC-04-64位数据运算.md` sha256 `186b375d4f586936`
+- `sdd/spec/SimRISC-05-64位地址运算.md` sha256 `5c77bdf96a9a8779`
+- `sdd/spec/SimRISC-06-控制流.md` sha256 `2549942a9a966ff5`
+- `sdd/spec/SimRISC-08-32位数据运算.md` sha256 `7c77f6419576430f`
+- `sdd/spec/SimRISC-09-16位数据运算.md` sha256 `01ceb91779631c30`
+- `sdd/spec/SimRISC-10-8位数据运算.md` sha256 `299ddc18a256bb5c`
+- `sdd/spec/SimRISC-12-其它指令.md` sha256 `3f051f49639001fa`
 - run `ics150`：157 条记录 sha256 `86138df79aef6c0a`
 - run `ics160`：157 条记录 sha256 `ea80d6a6f4fba64d`
 - run `ics180`：158 条记录 sha256 `d63aad1d0c2e6bc2`

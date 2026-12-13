@@ -3,7 +3,7 @@
 
 Both ``longrace.py`` (``.dadao/tests/longrace/<date>/``) and ``l3_run.py``
 (``.dadao/tests/l3/<UTC>/``) emit the same three files with the same manifest
-semantics (docs/Process-09 /):
+semantics (sdd/process/Process-09 /):
 
     manifest.tsv   scope<TAB>suite<TAB>rc<TAB>log   (one row per member)
     meta.json      command / started_utc / finished_utc / ...

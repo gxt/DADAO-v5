@@ -1,15 +1,15 @@
 # tests/ee-vast/runtime.yaml — Vast 执行环境的测试侧运行布局
 #
 # 机器几何（BootROM/RAM/reset_pc）、硬件能力（ptw/hmon/…）与 run_modes 真源在
-# `contracts/machine.yaml`；执行环境（机型/引擎/load.kind）在
-# `contracts/exec-envs.yaml`；套件开关在 `contracts/tests-matrix.yaml`。
+# `sdd/data/machine.yaml`；执行环境（机型/引擎/load.kind）在
+# `sdd/data/exec-envs.yaml`；套件开关在 `sdd/data/tests-matrix.yaml`。
 #
 # 本文件只承载**测试资产/驱动需要、契约明确不收录**的运行期布局（用户裁定
 # 2026-11-18）：应用入口、栈、装载窗口、退出记录槽等。改这些字段只改这里，
 # `tools/testcases/lib/machine_profile.py` 与链接脚本交叉核对。
 #
 # Vast：`-kernel` 装 `kernel_base`（`kernel_reserved = 0`），hmon 把
-# `cfx_umon.hypv.excp_vector` 指向 `entry`（spec/Kaiwu）。
+# `cfx_umon.hypv.excp_vector` 指向 `entry`（sdd/spec/Kaiwu）。
 # PA RAM 为 `[0, 1 GiB)`：退出/转储/fault 槽与测试栈沿用
 # 「RAM 顶部一簇」的相对布局，整体由 2 GiB 时代的地址下移到 1 GiB 内。
 entry: 0x0000_0000_0010_0000

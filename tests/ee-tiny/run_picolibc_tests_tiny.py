@@ -26,7 +26,7 @@ Design
 * **Run path.**  Two engines run the same built ELF (``--engine``):
   ``qemu`` (default) boots the fixed 8 KiB Kaiwu-Tiny BootROM firmware
   (``-machine kaiwu-tiny,bootrom-image=...``) and loads the test ELF into SRAM
-  (spec/Kaiwu: power -> hmon -> fixed entry 0xffff_ff00_2000).
+  (sdd/spec/Kaiwu: power -> hmon -> fixed entry 0xffff_ff00_2000).
   picolibc's own
   ``crt0-semihost.o`` assumes the architecture start-up code already set the
   stack, so the harness links it with ``--redefine-sym _start=_picolibc_start``
@@ -145,9 +145,9 @@ DEFAULT_MAX_CYCLES = 2_000_000_000
 # budget instead of raising every individual number.
 DEFAULT_TIMEOUT_SCALE = 4.0
 
-# Machine-fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF (run
+# Machine-fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF (run
 # mode + cause index) and other cfx 0x80-0xBF (cfxHA).  Only the cfx resources
-# the SEE actually defines get a CFX<..> name (spec/DADAO-12 section 1: cfxha
+# the SEE actually defines get a CFX<..> name (sdd/spec/DADAO-12 section 1: cfxha
 # 0-5, 15, 32, 33, 61-63); 6-14/16-31/34-60 are reserved and must never be
 # spelled as a fault name (a 128+signo guest-death status such as 141 would
 # otherwise be mislabelled CFX13).
@@ -1024,7 +1024,7 @@ def main() -> int:
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "unit/picolibc"):
         print("picolibc-tests: ERROR: profile %r does not run picolibc "
-              "(contracts/tests-matrix.yaml)" % prof.name,
+              "(sdd/data/tests-matrix.yaml)" % prof.name,
               file=sys.stderr)
         return 2
 

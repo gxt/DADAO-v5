@@ -2,7 +2,7 @@
 @@ (m13-gem5-001; m13-gem5-005 moves it onto the two-piece load contract;
 @@  m13-gem5-010 records the shared minimal handler's SRAM slots.)
 @@
-@@ Load contract (spec/Kaiwu): the host loader installs exactly two
+@@ Load contract (sdd/spec/Kaiwu): the host loader installs exactly two
 @@ artefacts — the fixed 8 KiB BootROM firmware (shared power stub + the shared
 @@ minimal hmon of firmware/tiny/cfx_hmon_tiny.S, built by
 @@ build_tiny_bootrom.py) and this application ELF, whose only PT_LOAD is in

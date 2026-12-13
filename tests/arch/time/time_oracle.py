@@ -16,14 +16,14 @@
 
 ## 判据来源（现场派生，不从实现反推）
 
-  * `cfx_time` 的 cfxha（62）：`spec/DADAO-12` 的 cfxha 表；
+  * `cfx_time` 的 cfxha（62）：`sdd/spec/DADAO-12` 的 cfxha 表；
   * `cg = 10`、`rc0 = freq`、`rc1 = value` 与两行的 **RO** 属性：
-    `spec/DADAO-12` 的专有寄存器表；
+    `sdd/spec/DADAO-12` 的专有寄存器表；
   * `time_freq = 1_000_000_000`（1 GHz ⇒ 1 count = 1 ns）与「复位后从 0 起算」、
-    「`cycle` 与之同基准、单 hart 下读数相等」：`.tao/contracts/contract-see.md`；
-  * 「per-system、不产生中断」：`spec/DADAO-12` 正文；
-  * `CFXREG = 1 << 2`：`spec/DADAO-12` / `contract-see`；
-  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`spec/Kaiwu`。
+    「`cycle` 与之同基准、单 hart 下读数相等」：`sdd/contracts/contract-see.md`；
+  * 「per-system、不产生中断」：`sdd/spec/DADAO-12` 正文；
+  * `CFXREG = 1 << 2`：`sdd/spec/DADAO-12` / `contract-see`；
+  * 运行模式编码（user/jail/supv/hypv = 0/1/2/3）：`sdd/spec/Kaiwu`。
 
 动态量（本文件的 :func:`check_time_value`）：`time_value` 的读数本身随机器
 时间变化，不能写进 `expected.yaml` 的静态槽；因此**槽里只放静态谓词**（0/1
@@ -37,10 +37,10 @@ from __future__ import annotations
 import pathlib
 import re
 
-SPEC = "spec/DADAO-12-SEE-主管系统运行环境.md"
-KAIWU = "spec/Kaiwu-测试机运行环境.md"
-CONTRACT = ".tao/contracts/contract-see.md"
-ALIASES = ".tao/contracts/contract-cfx-aliases.md"
+SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
+KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
+CONTRACT = "sdd/contracts/contract-see.md"
+ALIASES = "sdd/contracts/contract-cfx-aliases.md"
 
 CASES = ("arch-time-001", "arch-time-002")
 MODES = ("hmon", "smon", "umon")
@@ -68,7 +68,7 @@ def _read(root, rel):
 
 
 def facts(root=".") -> dict:
-    """从 spec/contract 现场解析 `cfx_time` 的整份寄存器面与语义常量。"""
+    """从 sdd/spec/contract 现场解析 `cfx_time` 的整份寄存器面与语义常量。"""
     spec = _read(root, SPEC)
     contract = _read(root, CONTRACT)
     kaiwu = _read(root, KAIWU)
@@ -147,11 +147,11 @@ def facts(root=".") -> dict:
         raise OracleError("contract-see: CFXREG bit not found")
     cfxreg = 1 << int(m.group(1))
 
-    # 运行模式编码（`spec/Kaiwu`）。
+    # 运行模式编码（`sdd/spec/Kaiwu`）。
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", kaiwu)
     if not m:
-        raise OracleError("spec/Kaiwu: mode encoding sentence not found")
+        raise OracleError("sdd/spec/Kaiwu: mode encoding sentence not found")
     modes = dict(zip(("user", "jail", "supv", "hypv"),
                      (int(g, 2) for g in m.groups())))
 

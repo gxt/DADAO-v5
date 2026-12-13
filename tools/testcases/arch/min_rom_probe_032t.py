@@ -2,7 +2,7 @@
 """Min ROM probe for ret rd0 with imms18 != 0 → ILLI 0xF8.
 
 Spec: SimRISC-06: 函数返回 / contract-isa: 1.3.1 /.
-Rule: contracts/legality_rules.yaml `dst_rd0_nonzero` (kind: static, fault: ILLI).
+Rule: sdd/data/legality_rules.yaml `dst_rd0_nonzero` (kind: static, fault: ILLI).
 Exit code: ADR-0004 D5.8 — ILLI = 0xF8.
 
 Cases:
@@ -16,7 +16,7 @@ produce 0xF8 (they fall through to RASUF 0xFB on an empty RAS) ⇒ probe FAILs.
 
 Layout convention (same as min_rom_probe_030t.py): ROM at 0xFFFFFFFF0000 with a
 6-instruction trampoline; test instructions start at TEST_BASE = ROM_BASE+0x18.
-ENCODINGS are taken from contracts/opcodes.yaml (op values), not from QEMU.
+ENCODINGS are taken from sdd/data/opcodes.yaml (op values), not from QEMU.
 """
 import os
 import struct
@@ -26,7 +26,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -75,7 +75,7 @@ def addr_of(idx):
     return TEST_BASE + idx * 4
 
 
-# ── Instruction encoding (op values from contracts/opcodes.yaml) ────────
+# ── Instruction encoding (op values from sdd/data/opcodes.yaml) ────────
 
 def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))

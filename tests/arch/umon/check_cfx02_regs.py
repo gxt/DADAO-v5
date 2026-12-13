@@ -4,11 +4,11 @@ RTL 探针判据（布局按 `ADR-0065`/`ADR-0066` 重派生）。
 
 判据**不保存**寄存器复位值/位域/cfx 编号：每次运行现场从
 
-  * `spec/DADAO-12-SEE-主管系统运行环境.md`（§3.4–§3.8：cg4 同步现场
+  * `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（§3.4–§3.8：cg4 同步现场
     rc0–rc5、cg5 出口意图 rc0–rc3、cg6 十六块空间描述、cg7 配置/计数与
     scratch 窗口、`cg0`–`cg3 rc14/rc15` 模式行；cfx0 无 42 位内部空间）；
-  * `spec/Kaiwu-测试机运行环境.md`（smon 64 KiB SRAM 的 cfxha/基址/大小）；
-  * `.tao/contracts/contract-see.md`（四类同步 mask 初值、monitor
+  * `sdd/spec/Kaiwu-测试机运行环境.md`（smon 64 KiB SRAM 的 cfxha/基址/大小）；
+  * `sdd/contracts/contract-see.md`（四类同步 mask 初值、monitor
     `cg15 rc2` 异步来源掩码初值全 1、`cg3 rc12` `cg_reg_deleg` 复位与
     bit3、`CFXREG` 位号）解析；
 
@@ -62,9 +62,9 @@ def _need(pattern: str, text: str, what: str, flags=0):
 
 
 def parse(root: pathlib.Path) -> dict:
-    see_spec = _read(root / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
-    kaiwu = _read(root / "spec" / "Kaiwu-测试机运行环境.md")
-    see = _read(root / ".tao" / "contracts" / "contract-see.md")
+    see_spec = _read(root / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
+    kaiwu = _read(root / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
+    see = _read(root / "sdd" / "contracts" / "contract-see.md")
 
     # cfx0 umon: no 42-bit internal space (`DADAO-12` §2.1).
     _need(r"`cfx0`（umon）没有 42 位内部空间", see_spec,

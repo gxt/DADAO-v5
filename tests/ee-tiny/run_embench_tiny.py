@@ -132,12 +132,12 @@ DEFAULT_ENGINE = "qemu"
 # `+loadmem=`; the runner only swaps the run step.
 MARKERS = ("[board:init]", "[board:start]", "[board:stop]")
 
-# Machine fault exit codes (spec/Kaiwu): monitor 0xC0-0xFF
+# Machine fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF
 # (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF
 # (bit5:0 = cfxHA).
 #
 # Only the cfx resources SEE defines can be an "other cfx" target
-# (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
+# (sdd/spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14, 16-31, 34-60 are
 # reserved and a reserved cfxha never names an exception target.  Naming
 # the whole 0x80-0xBF range would invent CFX6..CFX14/CFX16..CFX31/
 # CFX34..CFX60 faults the ISA cannot deliver, and 0x8D (cfxHA 13) is also
@@ -639,7 +639,7 @@ def iso_utc():
 class JsonlSink:
     """Append-on-completion JSONL (``--jsonl-out``), flushed per case.
 
-    A long batch must be observable while it runs (``docs/Process-08``);
+    A long batch must be observable while it runs (``sdd/process/Process-08``);
     the final ``--json-out`` stays the authoritative record.  A write failure
     raises ``OSError`` -- it is never swallowed into a silent partial file.
     """
@@ -803,7 +803,7 @@ def main():
     prof = machine_profile.load(args.profile)
     if not machine_profile.suite_enabled(prof, "tset/embench"):
         sys.stderr.write("ERROR: profile %r does not run embench "
-                         "(contracts/tests-matrix.yaml)\n" % prof.name)
+                         "(sdd/data/tests-matrix.yaml)\n" % prof.name)
         return 2
     if args.lds == DEFAULT_LDS:
         args.lds = ("tests/ee-tiny/tests_freestanding_tiny.lds"

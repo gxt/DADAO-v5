@@ -6,36 +6,36 @@
 > `make check-arch`（L3）；旧名 `test-semihost` 已于 P6 删除。
 
 > 内容：SEE/HEE + semihosting 向量：L1 MC 编码/往返 + L3 执行；独立 oracle。
-> 规范：`docs/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值**独立派生**、
+> 规范：`sdd/process/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值**独立派生**、
 > 反例门控、落点）。
-> 契约：`contracts/opcodes.yaml`（L1 期望编码）、`.tao/contracts/contract-see.md`（cfx 权限）、
-> `.tao/contracts/contract-semihosting.md`（服务表/调用约定/停机）、
-> `spec/Kaiwu-测试机运行环境.md`。决策：`.tao/adr/adr-0020-see-semihosting.md`、
+> 契约：`sdd/data/opcodes.yaml`（L1 期望编码）、`sdd/contracts/contract-see.md`（cfx 权限）、
+> `sdd/contracts/contract-semihosting.md`（服务表/调用约定/停机）、
+> `sdd/spec/Kaiwu-测试机运行环境.md`。决策：`.tao/adr/adr-0020-see-semihosting.md`、
 > `adr-0004`（`R1`/`R3`）。
 
 ## 1. L1 MC 向量（编码/往返）— 复用既有 MC 向量产物
 
-M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**（`docs/Process-05` 分阶段），
+M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**（`sdd/process/Process-05` 分阶段），
 本任务**复用**，不再引入重复文件（DRY）：
 
 | 向量文件 | 能力 | 期望值来源（独立派生） |
 |---|---|---|
-| `cfx2-trap-escape.s` | `trap` / `escape`（ciii）+ `cfx2rd` / `cfx2rc`（crrr）的编码与**往返**；`cfx_<name>`/`cfxHA` 等价；`cfx_<cfxname>_<regname>` 简写展开；数组寄存器单下标；`escape` 的 imms18≠0 手工字解码为 `<unknown>`（ILLI） | `contracts/opcodes.yaml`（`value`/`mask`/`fields`，行内 `; @enc` + `; OBJ:` 双写）+ `.tao/contracts/contract-cfx-aliases.md`（别名） |
-| `cfx2-trap-escape-err.s` | 反例：`escape` 旧第二操作数、`trap` 立即数越界、`cfx2rd` 裸数字/无下标/越界下标 → **硬报错（非零退出）** | `SimRISC-11` + `contracts/opcodes.yaml` |
-| `cfx2-escape-frame.s` | `escape cfxHA`（只提供 cfxha，imms18=0 SBZ）在各已分配 cfx 上的编码/回显/往返；`cfx_<name>`/`cfxHA` 等价 | `contracts/opcodes.yaml`（`escape_ciii_cfx` legality `imms18 == 0`）+ `SimRISC-11` |
+| `cfx2-trap-escape.s` | `trap` / `escape`（ciii）+ `cfx2rd` / `cfx2rc`（crrr）的编码与**往返**；`cfx_<name>`/`cfxHA` 等价；`cfx_<cfxname>_<regname>` 简写展开；数组寄存器单下标；`escape` 的 imms18≠0 手工字解码为 `<unknown>`（ILLI） | `sdd/data/opcodes.yaml`（`value`/`mask`/`fields`，行内 `; @enc` + `; OBJ:` 双写）+ `sdd/contracts/contract-cfx-aliases.md`（别名） |
+| `cfx2-trap-escape-err.s` | 反例：`escape` 旧第二操作数、`trap` 立即数越界、`cfx2rd` 裸数字/无下标/越界下标 → **硬报错（非零退出）** | `SimRISC-11` + `sdd/data/opcodes.yaml` |
+| `cfx2-escape-frame.s` | `escape cfxHA`（只提供 cfxha，imms18=0 SBZ）在各已分配 cfx 上的编码/回显/往返；`cfx_<name>`/`cfxHA` 等价 | `sdd/data/opcodes.yaml`（`escape_ciii_cfx` legality `imms18 == 0`）+ `SimRISC-11` |
 | `cfx2-escape-frame-err.s` | 反例：旧的第二操作数（`0/4/8`、`[excp_cause_ip, …]`、非常量）与尾随记号 → **硬报错（非零退出）**，提示改用 `escape cfxHA` + `cg5 rc10` | `SimRISC-11` / `DADAO-12` |
-| `cfx-alias-runtime.s` | cfx 别名**运行时表**（`contracts/cfx-aliases.txt`）：默认表名字汇编/反汇编；`DADAO_CFX_ALIAS_FILE` 改名表即时生效（不重建）；`--dadao-cfx-alias=` 优先；缺表 ⇒ 汇编名字硬报错 / 反汇编裸回退 | `contracts/cfx-aliases.txt` + （表由 spec 投影） |
-| `cfx2-space-stride.s` | `format=2` **stride 数组**：cg7 `space_{desc,start,size,attr}[N]` 汇编/反汇编（`[5]`⇒rc20、`[15]`⇒rc60/…/63）；连续数组不回归；旧 `format=1` 表兼容；`format=2` 改名 `array` 表数据驱动生效 | `contracts/opcodes.yaml` + `.tao/contracts/contract-cfx-aliases.md`（`4i+K`，`rc = rc-base + N*stride`）+ `contracts/cfx-aliases.txt` |
+| `cfx-alias-runtime.s` | cfx 别名**运行时表**（`sdd/data/cfx-aliases.txt`）：默认表名字汇编/反汇编；`DADAO_CFX_ALIAS_FILE` 改名表即时生效（不重建）；`--dadao-cfx-alias=` 优先；缺表 ⇒ 汇编名字硬报错 / 反汇编裸回退 | `sdd/data/cfx-aliases.txt` + （表由 spec 投影） |
+| `cfx2-space-stride.s` | `format=2` **stride 数组**：cg7 `space_{desc,start,size,attr}[N]` 汇编/反汇编（`[5]`⇒rc20、`[15]`⇒rc60/…/63）；连续数组不回归；旧 `format=1` 表兼容；`format=2` 改名 `array` 表数据驱动生效 | `sdd/data/opcodes.yaml` + `sdd/contracts/contract-cfx-aliases.md`（`4i+K`，`rc = rc-base + N*stride`）+ `sdd/data/cfx-aliases.txt` |
 | `cfx2-space-stride-err.s` | 反例：cg7 stride 数组下标越界（`space_desc[16]` / `space_size[16]`）⇒ 非零 + `out of range`；无下标 ⇒ 非零 + `single subscript is required` | 同上（count=16、`i=0..15`） |
 
 - 别名名字是**运行时数据**：`share/dadao/cfx-aliases.txt` 由
-  `toolchain/tools/llvm/gen_cfx_alias_table.py` 从 spec 投影生成到 `contracts/cfx-aliases.txt`
+  `toolchain/tools/llvm/gen_cfx_alias_table.py` 从 spec 投影生成到 `sdd/data/cfx-aliases.txt`
   （`make check-cfx-alias-table` 漂移门控；`make install-cfx-aliases` 只拷贝、不重建 LLVM）。
 - 独立 oracle：`toolchain/tests/unit/llvm/lit/MC/DADAO/validate_cfx_vectors.py`（从 `opcodes.yaml` + 别名表
   **独立派生** `@enc`，与行内期望比对；**不调用** `llvm-mc` 接入 L1
   `make check-cfx-vectors`）。
 - 门控：`make check-lit`（含上述三条；`main` 目标在 `Makefile` 中已接入）。
-- 编码（`contracts/opcodes.yaml`）：`trap` op `0x7F`、`escape` op `0x7E`、`cfx2rd` op `0x7A`、
+- 编码（`sdd/data/opcodes.yaml`）：`trap` op `0x7F`、`escape` op `0x7E`、`cfx2rd` op `0x7A`、
   `cfx2rc` op `0x7B`，均 `mask=0xFF000000`；`crrr` 字段 `cfxha[23:18] cghb[17:12] rchc[11:6] rdhd[5:0]`，
   `ciii` 字段 `cfxha[23:18] imm18[17:0]`。
 
@@ -93,7 +93,7 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
 
 ### 2.2 独立 oracle 与驱动
 
-- 独立 oracle：`tools/testcases/validate_m5_vectors.py` —— 从 `.tao/contracts/contract-semihosting.md`
+- 独立 oracle：`tools/testcases/validate_m5_vectors.py` —— 从 `sdd/contracts/contract-semihosting.md`
   （服务表）与 `contract-see.md`（cfx 权限规则）**独立派生**每个向量的期望（服务号/名称、
   控制台字节、cause id、pass/fail token），并与 `expected.yaml`、向量 `; @m5` 头部、向量源文本
   **三方交叉核对**；**不调用** `llvm-mc`/`llvm-objcopy`/QEMU（无子进程导入）。

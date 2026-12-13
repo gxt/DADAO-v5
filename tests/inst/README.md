@@ -1,6 +1,6 @@
 # inst scope — 指令级测试用例（`tests/inst/`）
 
-本目录是 **inst scope**（`docs/Process-09`）：单指令/短序列执行语义的**源码用例**。
+本目录是 **inst scope**（`sdd/process/Process-09`）：单指令/短序列执行语义的**源码用例**。
 C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`minmax`/`roundint`
 三探针 （边界点已抽进 `07-floating-point` 的 `.S` 载体）、`clmul` 四文件 + 驱动/oracle
 （ISA 语义由 `04-arith-logic-octa/clmul.o_rrrr_rd.S` 承担，编译器侧由
@@ -10,12 +10,12 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 > 迁入；执行 harness 在 `tools/testcases/{lib,inst}/`。`fma/minmax/roundint` 探针于
 > 退役（覆盖核对见该任务书；抽点进 `.S` 后删目录与 oracle/runner）。
 
-- 向量**独立派生自锁定的规范与合约**（`spec/`、`.tao/contracts/contract-isa.md`、
-  `contracts/opcodes.yaml`、`contracts/legality_rules.yaml`、
+- 向量**独立派生自锁定的规范与合约**（`sdd/spec/`、`sdd/contracts/contract-isa.md`、
+  `sdd/data/opcodes.yaml`、`sdd/data/legality_rules.yaml`、
   `.tao/adr/adr-0004-test-machine.md`），**不从 LLVM 汇编输出或 QEMU 运行结果生成**。
 - 每条向量记录输入状态、编码字、期望输出状态/PC/异常，期望值可回溯到 `spec_cite`。
-- 覆盖率主键为 `id`（对应 `contracts/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。M1 scope 以
-  `contracts/opcodes.yaml` 中 `scope == "m1"` 为唯一判据（**156 条**）。
+- 覆盖率主键为 `id`（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。M1 scope 以
+  `sdd/data/opcodes.yaml` 中 `scope == "m1"` 为唯一判据（**156 条**）。
 
 ## 头注释最小字段集
 
@@ -24,7 +24,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 `opc`/`mask`/`value`、合法性、数据块、链接布局、用例/点号、覆盖率矩阵等字段。
 每个 `.S` 首个 `.include` 之前只允许以下 3 个必填字段（固定顺序、各 1 行）：
 
-1. `@@ id：<stem>.S — <助记符> <格式>`——身份行；`<stem>` 与 `contracts/opcodes.yaml`
+1. `@@ id：<stem>.S — <助记符> <格式>`——身份行；`<stem>` 与 `sdd/data/opcodes.yaml`
    的 `id`、`tests/inst.yaml` 的 `file` basename、`tests/inst/inventory.md` 的 `id`
    列一致。非 opcode 载体（`NON_ID_CARRIERS`）写 `<stem>.S — <说明>`。
 2. `@@ 语义：<一句话>`——被测指令/载体的一句话语义（不回抄契约字段）。
@@ -112,7 +112,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 `set.rb rb, imm64`（rb）、`set.fo rf, imm64`（rf，整 64 位）。测试层**不再另造装载宏**
 （删除了 `__LI`/`__LI_RB`/`__LI_RF` 三个宏）：**1389 行**装载调用
 （`__LI` 1173 / `__LI_RB` 95 / `__LI_RF` 121，基线现场统计）改后全部落在**规范伪指令**上，
-测试层与规范（`spec/Toolchain-01`）单一真源。
+测试层与规范（`sdd/spec/Toolchain-01`）单一真源。
 
 - **`set.ft rf, imm32` 只用于被测指令本身的窄写场景**（写宽对照见
   `00-isa-design/pseudo_set.ft_imm32.S` / `pseudo_set.rf_reg.S`）。它是**窄写**（只写低
@@ -148,7 +148,7 @@ python3 tests/ee-tiny/run_inst_tiny.py --books-root tests/inst   # 全部册全�
 
 ### 伪指令载体（`00-isa-design/pseudo_set.*`）
 
-伪指令**不是硬件指令**（`spec/SimRISC-00`）：汇编器前端展开为一条或多条真实指令，
+伪指令**不是硬件指令**（`sdd/spec/SimRISC-00`）：汇编器前端展开为一条或多条真实指令，
 反汇编器只输出真实指令 ⇒ 载体名字不是 opcode id，按**非 id 载体**逐文件登记
 （两处 `NON_ID_CARRIERS` + `tests/inst.yaml` 索引）。7 个载体按**展开形态**分（失败归因
 可定位到具体形态），期望的**可观察结果只有一个**：目的寄存器的最终位型（由 spec 的立即数
@@ -191,7 +191,7 @@ chipyard 时序任务（`func` 判据）不跑全部 `.S`，而是用一份
   缺文件 / 越界路径均非零退出；`--self-test` 用四类注入反例证明可达 FAIL）。
 - 读取：`--list`；或在 Python 里把 `tools/testcases/` 加入 `sys.path` 后
   `from inst_representative import load`。
-- 清单只决定「跑哪些镜像」，不携带期望值；每个镜像的期望仍内联在 `.S`，由 `spec/`
+- 清单只决定「跑哪些镜像」，不携带期望值；每个镜像的期望仍内联在 `.S`，由 `sdd/spec/`
   独立派生（见上「汇编载体」）。
 - 在既有 45 张后补 4 张异常类图，使
   的 `sDec` 两段异常判定（ILLI/UNDI/CFXREG/CFXPERM）进入固定回归：
@@ -208,6 +208,6 @@ python3 tools/testcases/validate_vectors.py   # 或 make check（L1）
 同步与覆盖率；有错误时 `exit(1)` 并列出文件 + case 序号。
 
 `.S` 载体侧另有一条**身份断言**（`validate_vectors.scan_asm_carriers`）：每个
-`tests/inst/<册>/<stem>.S` 的 `stem` 必须是 `contracts/opcodes.yaml` 里的 id（非 id 载体
+`tests/inst/<册>/<stem>.S` 的 `stem` 必须是 `sdd/data/opcodes.yaml` 里的 id（非 id 载体
 须在 `NON_ID_CARRIERS` 逐文件登记）—— opcodes 删除/改名而载体未跟 ⇒ `ASM CARRIER ORPHAN`
 红（M13 起，计数与 id 集合现场派生，不写死）。

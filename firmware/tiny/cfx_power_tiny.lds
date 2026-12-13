@@ -1,7 +1,7 @@
 /*
  * cfx_power_tiny.lds — Kaiwu-Tiny BootROM cfx_power 启动 stub
  *
- * 规范：spec/Kaiwu「镜像布局」。power 段链接在复位向量
+ * 规范：sdd/spec/Kaiwu「镜像布局」。power 段链接在复位向量
  * 0xffff_ffff_0000（镜像偏移 0x0000），上限 2 KiB（0x800）；超限是链接期
  * 错误（「构建器须以链接断言/构建期检查强制上述上限」）。8 KiB BootROM 的
  * hmon 源段紧随 power 段、按 8 字节对齐；其偏移/大小由

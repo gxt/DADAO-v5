@@ -2,7 +2,7 @@
 @@
 @@ 目的：把 **整 64 位** `cfx_<monitor>_excp_cause_id` 与
 @@ `excp_cause_info` 从**异常帧**里读出来逐字节打印，供宿主逐条与
-@@ `contract-see /`（逐位等价于 `spec/DADAO-12 `）对齐，
+@@ `contract-see /`（逐位等价于 `sdd/spec/DADAO-12 `）对齐，
 @@ 并作三方（chipyard / QEMU / gem5）**字节流全宽**比较（不再掩码低 16 位）。
 @@
 @@ 载体约定（与 `tests/inst/**` 同源）：一个 ELF 在三个平台上跑同一条硬件路径 ——
@@ -119,7 +119,7 @@ c5_resume:
 	ld.o	rd5, [rb20, HMON_FRAME_CAUSE_INFO]
 	__REC	rd5
 
-	@@ ⑥ CFXREG：保留寄存器 `cg5 rc63`（`spec/DADAO-12 `：保留 ⇒ CFXREG，
+	@@ ⑥ CFXREG：保留寄存器 `cg5 rc63`（`sdd/spec/DADAO-12 `：保留 ⇒ CFXREG，
 	@@ 三个实现一致；`cause_info` = 触发指令编码）。`cg5 rc1` 自 起是
 	@@ `excp_prev_cfx_code`（RW），不再是保留寄存器，故换用表内明写 reserved 的 rc63。
 	.globl	c6_aip

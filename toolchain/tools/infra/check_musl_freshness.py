@@ -41,7 +41,7 @@ change => green, tool content change => red, legacy stamp => red + ``migrated``,
 tampered install copy => red, and every file restored by ``cp``/md5 accounting.
 
 Cost: ~1.3 s (content digest of the ~2700-file musl tree).  L1 by the
-docs/Process-07 criterion (static provenance check, runs no tested semantics).
+sdd/process/Process-07 criterion (static provenance check, runs no tested semantics).
 """
 
 from __future__ import annotations

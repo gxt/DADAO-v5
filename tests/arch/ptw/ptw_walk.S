@@ -32,7 +32,7 @@
 @@
 @@ 断言方式：A/B 段用 `__CHECK_RD`（不等即 `SYS_EXIT(点号)`）；C 段把异常帧里的
 @@ `excp_cause_id`/`excp_cause_info` 原样 `__REC` 进结果缓冲，由宿主
-@@ `check_ptw_walk.py` 现场从 `spec/DADAO-12` / `contract-tlb` 解析位号后逐条
+@@ `check_ptw_walk.py` 现场从 `sdd/spec/DADAO-12` / `contract-tlb` 解析位号后逐条
 @@ 比对（本文件不含子原因常量）。
 @@
 @@ 载体约定（与 `tests/arch/ptw/ptw_regs.S` 同源）：故障用例把回落点写进固件

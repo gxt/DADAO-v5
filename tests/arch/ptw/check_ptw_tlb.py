@@ -3,7 +3,7 @@
 
 判据不保存期望常量：页表几何、PTE 值与数据 magic 全部从
 `tests/arch/ptw/gen_ptw_tlb_tables.py` 现场取；cause 大类与高位位图位号从
-`.tao/contracts/contract-see.md` 解析并与 `spec/DADAO-12`
+`sdd/contracts/contract-see.md` 解析并与 `sdd/spec/DADAO-12`
 逐位互校（扁平模型`/D3`）。
 
 判据分两层：
@@ -51,7 +51,7 @@ def load_geometry():
 
 def bit_table(root: pathlib.Path) -> dict:
     """Cause classes + flat high-bitmap bits, parsed from the contract (reuse
-    the PTW checker's parser, which cross-checks `spec/DADAO-12` and
+    the PTW checker's parser, which cross-checks `sdd/spec/DADAO-12` and
      flat invariants)."""
     mod = _load("ptw_regs_bits", HERE / "check_ptw_regs.py")
     return mod.bit_table(root)

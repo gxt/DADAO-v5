@@ -4,11 +4,11 @@
 代表用例：**cfx_umon 寄存器面**（body `umon/umon_mode_regs.body.S`）在
 hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次。
 
-判据（Independent oracle：期望值现场从 `spec/` + `.tao/contracts/` 派生，
+判据（Independent oracle：期望值现场从 `sdd/spec/` + `sdd/contracts/` 派生，
 不从 QEMU 实现反推）：
 
   * **运行模式**：`-d cpu` 的 `MODE:` 必须等于请求模式
-    （模式编码取自 `spec/Kaiwu` monitor 段编码），且该 MODE 至少出现在
+    （模式编码取自 `sdd/spec/Kaiwu` monitor 段编码），且该 MODE 至少出现在
     body 的执行窗口内（hmon/smon：`ENTRY+0x1000` 的 PA 镜像；umon：U 页 `U_BODY`）。
   * **签名流**：8 槽，逐槽比对（槽位含义见 body 头注释）：
       槽 0 暂存寄存器写后回读（输入值 0x0123456789ABCDEF，`DADAO-12`）
@@ -16,7 +16,7 @@ hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次�
       槽 2 `cfx_id`（cg4 rc0）= cfx_umon 的 cfxha（`DADAO-12`）
       槽 3 第二个暂存寄存器 cg6.rc1 写后回读（暂存寄存器至少 2）
             —— 槽 2/3 与交付方式无关（替换原入口 trap 现场）
-      槽 4..7 cg7 space[0] = 0（`cfx0` 没有内部空间：`spec/Kaiwu`、`DADAO-12`）
+      槽 4..7 cg7 space[0] = 0（`cfx0` 没有内部空间：`sdd/spec/Kaiwu`、`DADAO-12`）
   * 退出码 0（`SYS_EXIT(0)`）；环境自己的 fail-closed 退出码（`0xE0`/`0xE1`）
     不是 PASS。
 
@@ -115,12 +115,12 @@ def _toolchain(bootrom_override=None):
 # 期望值（现场派生）
 # ---------------------------------------------------------------------------
 def mode_codes(root: Path) -> dict:
-    """`spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
-    text = (root / "spec" / "Kaiwu-测试机运行环境.md").read_text(encoding="utf-8")
+    """`sdd/spec/Kaiwu` monitor 段编码：user/jail/supv/hypv -> 0/1/2/3。"""
+    text = (root / "sdd" / "spec" / "Kaiwu-测试机运行环境.md").read_text(encoding="utf-8")
     m = re.search(r"`bit5:4` 为运行模式——`user`=`(\d+)`、`jail`=`(\d+)`、"
                   r"`supv`=`(\d+)`、`hypv`=`(\d+)`", text)
     if not m:
-        raise SetupError("spec/Kaiwu 模式编码句未找到")
+        raise SetupError("sdd/spec/Kaiwu 模式编码句未找到")
     # 该句用 2 bit 二进制写法（`10` = supv、`11` = hypv），按 base 2 解析；
     # `-d cpu` 的 `MODE:` 是同一编码的十进制值。
     codes = dict(zip(("user", "jail", "supv", "hypv"),
@@ -132,7 +132,7 @@ def mode_codes(root: Path) -> dict:
 
 def cfx_umon_code(root: Path) -> int:
     """`DADAO-12` 的 cfxha 表：`cfx_umon` 的编码（= cfx_id 期望值）。"""
-    text = (root / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
+    text = (root / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
     m = re.search(r"\|\s*(\d+)\s*\|\s*umon\s*\|[^|]*user 模式", text)
     if not m:
@@ -147,15 +147,15 @@ def expected_signature(root: Path) -> list:
     暂存寄存器写后回读）；原来的 `excp_prev_run_mode`/`excp_cause_id` 读的是
     「入口 trap」现场，而交付已改为 hmon 直接跳转（没有 trap）。
     """
-    see = (root / ".tao" / "contracts" / "contract-see.md").read_text(
+    see = (root / "sdd" / "contracts" / "contract-see.md").read_text(
         encoding="utf-8")
     if not re.search(r"`cfx0`–`cfx3` 的 `cg15 rc2`（异步来源掩码）初值全 1", see):
         raise SetupError("contract-see 缺 cg15 rc2 异步来源掩码初值句")
-    kaiwu = (root / "spec" / "Kaiwu-测试机运行环境.md").read_text(
+    kaiwu = (root / "sdd" / "spec" / "Kaiwu-测试机运行环境.md").read_text(
         encoding="utf-8")
     if "`cfx0` 没有内部空间" not in kaiwu:
-        raise SetupError("spec/Kaiwu 缺「cfx0 没有内部空间」")
-    spec = (root / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
+        raise SetupError("sdd/spec/Kaiwu 缺「cfx0 没有内部空间」")
+    spec = (root / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md").read_text(
         encoding="utf-8")
     if "范围 **2..16**" not in spec:
         raise SetupError("DADAO-12 缺「暂存寄存器范围 2..16」")
@@ -165,7 +165,7 @@ def expected_signature(root: Path) -> list:
     if str(_ARCH) not in _sys.path:
         _sys.path.insert(0, str(_ARCH))
     from common import sram as _sram
-    # 槽 4..7：cfx0 没有内部空间（spec/Kaiwu）；QEMU 与 gem5 的 cfx0
+    # 槽 4..7：cfx0 没有内部空间（sdd/spec/Kaiwu）；QEMU 与 gem5 的 cfx0
     # cg6 都读 0（按同一口径修 gem5）。
     return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
             SCRATCH_PATTERN2, 0, 0, 0, 0]  # cfx0 cg6 全 0（无内部空间）

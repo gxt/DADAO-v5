@@ -4,7 +4,7 @@
 运行：``python3 tests/fuzz/test_layout.py -v``
 
 期望值**不取自 `layout.py` 的派生结果**：本文件直接读
-``contracts/machine.yaml`` 与 ``tests/ee-tiny/runtime.yaml``，独立重算
+``sdd/data/machine.yaml`` 与 ``tests/ee-tiny/runtime.yaml``，独立重算
 「数据区上界」与槽位地址，再与被测模块对照（防止自比假绿）。
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ class LayoutTest(unittest.TestCase):
         cls.lay = layout.load(catalog=cls.cat)
         root = HERE.parents[1]
         cls.machine = yaml.safe_load(
-            (root / "contracts" / "machine.yaml").read_text(encoding="utf-8"))
+            (root / "sdd" / "data" / "machine.yaml").read_text(encoding="utf-8"))
         cls.runtime = yaml.safe_load(
             (root / "tests" / "ee-tiny" / "runtime.yaml").read_text(
                 encoding="utf-8"))

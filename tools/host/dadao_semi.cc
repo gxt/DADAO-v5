@@ -370,7 +370,7 @@ semi_result_t semihosting_t::sys_exit(const std::array<uint64_t, 8>& w,
                  static_cast<unsigned long long>(reason));
     code = 1;
   }
-  // spec/Kaiwu §5.5/§6.2.1: EXIT_BLOCK (+0x30 reason / +0x38 code) is the
+  // sdd/spec/Kaiwu §5.5/§6.2.1: EXIT_BLOCK (+0x30 reason / +0x38 code) is the
   // guest's result commit word and is normally written *before* the SYS_EXIT
   // trap (our crt0 `_exit` override).  A multi-release host judges the case by
   // it and clears it before the next release.  A direct `sys_semihost_exit`

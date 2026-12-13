@@ -48,9 +48,9 @@ LLVM_BUILD ?= .work/build/llvm
 # (and clang's inline assembler) read <exe-dir>/../share/dadao/cfx-aliases.txt,
 # so aliases are names/numbers resolved at run time -- renaming a cfx or
 # renumbering its registers needs only a copy, never an LLVM rebuild.
-# Source of truth: contracts/cfx-aliases.txt (generated from spec; drift gate
+# Source of truth: sdd/data/cfx-aliases.txt (generated from spec; drift gate
 # `check-cfx-alias-table`).
-CFX_ALIAS_TABLE_SRC     ?= contracts/cfx-aliases.txt
+CFX_ALIAS_TABLE_SRC     ?= sdd/data/cfx-aliases.txt
 CFX_ALIAS_TABLE_BUILD   ?= $(LLVM_BUILD)/share/dadao/cfx-aliases.txt
 CFX_ALIAS_TABLE_INSTALL ?= $(HOST_TOOLCHAIN_DIR)/share/dadao/cfx-aliases.txt
 GEM5_SRC   ?= $(DADAO_SOURCE_ROOT)/gem5
@@ -125,7 +125,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 # 读方侧：跑批/证据入口调 `writer_guard.start_guard/finish_guard` —— 启动时该组件
 # 有活跃写者 ⇒ **默认拒绝**（rc=75），显式 `--allow-concurrent`
 # （`DADAO_ALLOW_CONCURRENT=1`）才继续并把覆盖写进 `overrides.log`；启动/结束各记
-# 一次所读二进制的 md5，**结束 ≠ 启动 ⇒ FAIL**。规范见 docs/Process-07 §2.1。
+# 一次所读二进制的 md5，**结束 ≠ 启动 ⇒ FAIL**。规范见 sdd/process/Process-07 §2.1。
 WRITER_STATE_DIR    ?= $(SDK_DIR)/writers
 WRITER_DURATION     ?= 14400
 WRITER_GUARD_TOOL    = $(PYTHON) tools/infra/writer_guard.py
@@ -175,7 +175,7 @@ writer-wrapped    = $(if $(call writer-entry,$(1)),$(WRITER_GUARD_TOOL) run $(ad
 # `_locked-<name>`），由 tools/infra/gate_lock.py 在一个 flock(2) 上运行，锁文件
 # = $(GATE_LOCK)。这是 `ISS-229` 的机械化：L2 与 L3 并发曾读到瞬态不完整的安装根
 # ⇒ Embench 假 FAIL（`stddef.h not found`）；手动 `build-mc` 与 L2 内
-# `install-host` 并发 ⇒ 构建树写坏。规范见 docs/Process-07 §2。
+# `install-host` 并发 ⇒ 构建树写坏。规范见 sdd/process/Process-07 §2。
 #
 # 语义（细节 + 自测见 tools/infra/gate_lock.py）：
 #   * **嵌套放行**：同一 make 树内 `check-modules → check-arch-smoke → install-host →
@@ -237,7 +237,7 @@ $(foreach t,$(GATE_LOCKED_TARGETS),$(eval $(call gate-locked-rule,$(t))))
 # 回归运行跑一小时期间，L1/L2/L3 与手动构建照常拿 gate.lock，不被回归运行挡住。
 # 外层 gate_lock.py 串行化两次回归运行；子 make 用 `GATE_LOCK=$(LONGRACE_LOCK)` 继承，
 # 回归运行成员（`check-tset-*-full` / `check-arch`）经 ancestor 嵌套检测直接放行，
-# 因此成员也不会去抢共享锁。规范见 docs/Process-07 §2。
+# 因此成员也不会去抢共享锁。规范见 sdd/process/Process-07 §2。
 LONGRACE_LOCK      ?= $(REPO_ROOT)/.dadao/longrace.lock
 LONGRACE_LOCK_WAIT ?= $(GATE_LOCK_WAIT)
 # 只跑一个成员（自测/分片）：LONGRACE_MEMBERS='scope:suite=cmd'；空 = 默认 4 成员。
@@ -273,7 +273,7 @@ help:
 	@echo "  ccache               $(if $(CCACHE),$(CCACHE) (auto-detected on PATH; pass CCACHE= to disable),off — ccache not on PATH; LLVM uses the cmake compiler launcher, QEMU the CC/CXX prefix, Linux the CC wrapper)"
 	@echo "  make build-gem5      Build gem5 with the DADAO arch skeleton (SCons; GEM5_SCONS=... if not on PATH; GEM5-004t)"
 	@echo "  make check-gem5-decode  Regenerate/compare the decode table and run the 264-row decode assertions (GEM5-004t)"
-	@echo "  make check-chipyard-decode  Reconcile the WumingDecoder sub-table bitmaps with contracts/opcodes.yaml (ISS-448; build-free, in L1)"
+	@echo "  make check-chipyard-decode  Reconcile the WumingDecoder sub-table bitmaps with sdd/data/opcodes.yaml (ISS-448; build-free, in L1)"
 	@echo "  make check-tiny-hmon  Run the Tiny cfx_power + cfx3 hmon unit case on the gem5 FS profile (m19-gem5-003; needs build-gem5 + install-host; on-demand, not in L1-L3)"
 	@echo "  make build-bootrom   Assemble+link the SEE bootrom firmware and sample app (QEMU-047t; needs install-host)"
 	@echo "  make build-picolibc  Build picolibc for dadao-unknown-elf and install it into the target sysroot (INFRA-057t; needs install-host + fetch/apply-series)"
@@ -286,7 +286,7 @@ help:
 	@echo "  make linux-initramfs Build the initramfs image (M14; script lands later)"
 	@echo "  make linux-shell     Boot the K6 delivery image to a busybox shell (m20-linux-017; interactive console; LINUX_SHELL_ARGS=\"--build --command '...'\" for CI)"
 	@echo "  make check-linux-toolchain  Check the dadao cross toolchain can build the kernel (L1; M14)"
-	@echo "  make check-linux-boot-contract  Check the boot ABI contract against spec/Kaiwu (L1; M14)"
+	@echo "  make check-linux-boot-contract  Check the boot ABI contract against sdd/spec/Kaiwu (L1; M14)"
 	@echo "  make check-config-pins  Every gate's CONFIG_PINS == all config DADAO_* of Kconfig.debug (slice derived from it, fail-closed; L1; ISS-470/m15-infra-008)"
 	@echo "  make check-linux-k0  K0 closure gate: vmlinux ELF/boot-ABI + initramfs (reproducible, /init) + toolchain matrix + boot contract + apply-series idempotence (L2; m14-infra-003)"
 	@echo "  make check-linux-k1  K1 closure gate: Vast end-to-end power->hmon->smon->kernel->start_kernel->SYS_EXIT(0) before any clock; boot info + kernel-built PTBR (L2; m14-linux-005)"
@@ -306,7 +306,7 @@ help:
 	@echo "  make install-host-private COMPONENT=<llvm|qemu|gem5> TASK_ID=<id>  Install that component into the task's private install root (symlink mirror; no shared gate lock); gem5 stages source-tree products + mirrors the llvm toolchain, chipyard is refused rc=2; m20-infra-004/006"
 	@echo "  make check-module COMPONENT=<c> TASK_ID=<id>  Run that component's module gates against the task's private source/build/install (mapping: tools/infra/module_gates.toml); m20-infra-004"
 	@echo "  make check-module-gates  Validate module_gates.toml targets exist in the Makefile; m20-infra-004"
-	@echo "  make install-cfx-aliases  Copy contracts/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
+	@echo "  make install-cfx-aliases  Copy sdd/data/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
 	@echo "  make clean-work      Remove generated .work content only"
 	@echo "  make clean-evidence  Retire old-milestone run evidence (keep M19/M20; dry-run by default, APPLY=1 deletes; m20-infra-029)"
 	@echo "  make validate-vectors  Validate tests/inst vectors schema/inventory/coverage (L1)"
@@ -337,9 +337,9 @@ help:
 	@echo "  make check-writer-guards  Shared build-tree/install-root writer guard self-test: active writer refuses batch entries, replacement mid-batch FAILs, stale records cleaned, normal path unharmed + wiring assertions (L1; ISS-373)"
 	@echo "  make check-width-sizes  64-bit width + ELF64/rela/got + DWARF64 addr_size probe (L1; LLVM-130t)"
 	@echo "  make check-code-range  DADAO code-span gate: REL26 edge ≤ 32 MiB + exec_span < 30 MiB (L1; ADR-0036/INFRA-106t)"
-	@echo "  make check-contracts-dir  Whitelist gate for .tao/contracts/ + contracts/ top level (L1; INFRA-071t)"
+	@echo "  make check-contracts-dir  Whitelist gate for sdd/contracts/ + sdd/data/ top level (L1; INFRA-071t)"
 	@echo "  make check-manifests-guard  Directory manifests (.manifests.toml) gate: bidirectional file/subdir sets + sha256, recursive option (L1; m15-infra-005)"
-	@echo "  make check-idl-sync  idl/*.idl rendered into spec/ IDL markers, byte-exact (L1; m15-spec-001)"
+	@echo "  make check-idl-sync  idl/*.idl rendered into sdd/spec/ IDL markers, byte-exact (L1; m15-spec-001)"
 	@echo "  make check-idl-parse  IDL subset parser: 13 sources -> AST + frozen construct signatures + reject/accept sets (L1; m17-idl-002)"
 	@echo "  make check-idl-exec-anchor  Executor provenance lock: per-op body + idl/lib/*.idl sha256 vs @sem impls (L1; m17-idl-017)"
 	@echo "  make check-idl      IDL four-way differential (IDL+QEMU in L2; signature slots + exit codes vs expected.tsv; m17-idl-005)"
@@ -356,7 +356,7 @@ help:
 	@echo "  make check-sync-nonmaskable  Sync exception causes must not be maskable (only IPI/TIMER/UART*/… may; SPEC-175t; not L1)"
 	@echo "  make check-interface  Check cross-module interface alignment (L1)"
 	@echo "  make validate-encoding  Validate opcodes.yaml encoding consistency"
-	@echo "  make check-opcodes-repro  Re-render opcodes.yaml from tools/spec/generate_opcodes.py and compare byte for byte (L1; ISS-416)"
+	@echo "  make check-opcodes-repro  Re-render opcodes.yaml from sdd/tools/generate_opcodes.py and compare byte for byte (L1; ISS-416)"
 	@echo "  make check-scope     Check opcodes.yaml scope partition (m1/fp/excluded; SPEC-086t)"
 	@echo "  make check-spec-drift  Audit contract provenance against README versions"
 	@echo "  make check-spec-refs Audit spec references in contract-*.md (L1; INFRA-011t/058t)"
@@ -365,15 +365,15 @@ help:
 	@echo "  make check-spec-changelog  Check 21-volume appendix changelog structure (L1; SPEC-134t/INFRA-069t)"
 	@echo "  make check-spec-archive  Check SimRISC per-version archives exist (milestone closure; SPEC-154t/INFRA-109t)"
 	@echo "  make check-spec-archive-verify  Verify archive content sha256 against snapshot provenance (milestone closure; SPEC-154t/INFRA-109t)"
-	@echo "  make check-spec-purity  spec/*.md must not carry task-id/ADR/ISS/.tao/contract refs (SimRISC-* also scope/milestone/v5) (L1; SPEC-165t)"
-	@echo "  make check-spec-cite-targets  Every spec_cite book+section must exist in spec/ (L1; SPEC-165t)"
+	@echo "  make check-spec-purity  sdd/spec/*.md must not carry task-id/ADR/ISS/.tao/contract refs (SimRISC-* also scope/milestone/v5) (L1; SPEC-165t)"
+	@echo "  make check-spec-cite-targets  Every spec_cite book+section must exist in sdd/spec/ (L1; SPEC-165t)"
 	@echo "  make check-asm-list  Check spec embedded assembly table consistency"
 	@echo "  make check-asm-prose  Check prose assembly format gate (strict mode)"
 	@echo "  make check-spec-codeblocks  Check spec prose \`\`\`simrisc blocks vs opcodes.yaml (ISS-077)"
 	@echo "  make check-unit       unit scope representative set: lit + codegen/elf + ir-lli + picolibc fast (L2; TESTCASES-074t)"
 	@echo "  make check-unit-full  unit scope full set: check-unit + lit full (L3 only; TESTCASES-076t)"
 	@echo "  make check-lit        Run lit MC + CodeGen + E2E tests (requires install-host; check-unit member)"
-	@echo "  make check-lit-full   Run full generated lit MC suite from contracts/opcodes.yaml (opt-in; TESTCASES-037t)"
+	@echo "  make check-lit-full   Run full generated lit MC suite from sdd/data/opcodes.yaml (opt-in; TESTCASES-037t)"
 	@echo "  make test-codegen     Run M3 CodeGen E2E gate (llc->llvm-mc->objcopy->qemu; INTEG-012t; check-unit member)"
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
 	@echo "  make check-arch-smoke  arch smoke: tests/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
@@ -381,7 +381,7 @@ help:
 	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
 	@echo "  make test-m6          Run M6 E2E gate (lli value-level diff + Embench all benches -O0/-O2 + full lit MC suite; opt-in, INTEG-025t)"
-	@echo "  make check-patch-tree  Check component + submodule patch sets (docs/Process-01, 10 assertions)"
+	@echo "  make check-patch-tree  Check component + submodule patch sets (sdd/process/Process-01, 10 assertions)"
 	@echo "  make check-index-blobs  Check new-file patch index blob hashes (INFRA-038t/ISS-119)"
 	@echo "  make check-legality-drift  Check LEGALITY section drift gate (SPEC-074t)"
 	@echo "  make check-legality-invariants  Check ftroot/foroot n=2 + rule-rename gate (ISS-079)"
@@ -389,7 +389,7 @@ help:
 	@echo "  make check-fp-contract  Check FP semantics contract completeness (SPEC-087t)"
 	@echo "  make check-instrinfo  Cross-check DADAOInstrInfo.td against opcodes.yaml (LLVM-046t)"
 	@echo "  make check-cfx-aliases  Check cfx alias table drift gate (SPEC-075t)"
-	@echo "  make check-cfx-alias-table  contracts/cfx-aliases.txt (runtime table) == spec projection (L1; LLVM-135t)"
+	@echo "  make check-cfx-alias-table  sdd/data/cfx-aliases.txt (runtime table) == spec projection (L1; LLVM-135t)"
 	@echo "  make check-cfx-alias-install  Runtime table copies (build tree + install root) == source (needs install-host; LLVM-135t)"
 	@echo "  make check-cfx-vectors  Re-derive the cfx MC vector encodings from opcodes.yaml + alias contract (L1; LLVM-060t)"
 	@echo "  make check-asm-list-drift  Check assembly-list drift gate (INFRA-027t)"
@@ -576,7 +576,7 @@ _locked-check-gem5-decode:
 	  --out $(GEM5_BUILD)/dadao-decode-test
 
 # check-chipyard-decode (m20-chipyard-018, ISS-448): derive the WumingDecoder
-# sub-table bitmaps from contracts/opcodes.yaml and compare them with the RTL
+# sub-table bitmaps from sdd/data/opcodes.yaml and compare them with the RTL
 # patch mirror.  Build-free and read-only, so it is part of L1 but not of
 # GATE_LOCKED_TARGETS.
 check-chipyard-decode:
@@ -635,7 +635,7 @@ _locked-check-tiny-hmon:
 # under one flock(2) on $(GATE_LOCK) via tools/infra/gate_lock.py.  Independent
 # processes wait (bounded by GATE_LOCK_WAIT, rc=75 with the holder's pid/target
 # on timeout) or are refused at once with GATE_LOCK_FAILFAST=1; nested calls
-# from the same make tree pass through.  See docs/Process-07 §2.
+# from the same make tree pass through.  See sdd/process/Process-07 §2.
 HOST_LLVM_TOOLS = llvm-mc llvm-objdump llvm-objcopy llvm-readobj llvm-nm llvm-dwarfdump FileCheck not llc clang llvm-ar llvm-link llvm-config llvm-profdata llvm-size llvm-cov
 # Zero-copy aliases, `<link>:<target>` (both live in $(HOST_TOOLCHAIN_BIN)).
 # Single source of truth for the install aliases: the install recipe creates
@@ -906,7 +906,7 @@ check-module-gates:
 BOOTROM_DIR = $(TEST_ARTIFACTS_DIR)/bootrom
 STEP5_BOOTROM_DIR = $(BOOTROM_DIR)/step5
 # m12-chipyard-007: Kaiwu-Tiny fixed BootROM firmware image
-# (power + hmon flat segments, 8-byte aligned, spec/Kaiwu §6.1/§6.2); the
+# (power + hmon flat segments, 8-byte aligned, sdd/spec/Kaiwu §6.1/§6.2); the
 # chipyard `wuming` resource is the same image.
 TINY_BOOTROM_DIR = $(BOOTROM_DIR)/tiny
 TINY_BOOTROM = $(TINY_BOOTROM_DIR)/bootrom_tiny.bin
@@ -926,7 +926,7 @@ _locked-build-bootrom:
 	@mkdir -p $(BOOTROM_DIR) $(STEP5_BOOTROM_DIR) $(TINY_BOOTROM_DIR)
 	@# m22-testcases-001: flat power+hmon(+smon) images, 8-byte aligned, no
 	@# index table.  The builder computes the segment offsets/sizes and
-	@# injects them into the firmware with --defsym (spec/Kaiwu §6.1).
+	@# injects them into the firmware with --defsym (sdd/spec/Kaiwu §6.1).
 	$(PYTHON) firmware/build/build_tiny_bootrom.py \
 	  --out-dir $(TINY_BOOTROM_DIR) \
 	  --power-src firmware/tiny/cfx_power_tiny.S \
@@ -971,7 +971,7 @@ _locked-build-bootrom:
 	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast.bin \
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.hex
 	@# m22-fpga-001: FPGA board image — same flat no-table layout, plus the
-	@# hmon-window VERSION/MAILBOX release poll (`spec/Kaiwu §6.2.1`).
+	@# hmon-window VERSION/MAILBOX release poll (`sdd/spec/Kaiwu §6.2.1`).
 	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
 	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
@@ -1034,7 +1034,7 @@ _locked-check-picolibc-tests-full: build-picolibc build-bootrom
 # `run_{libc_test,llvm_ts}_smoke.py` **机械派生**
 # （libc-test: 每顶层语料类别取源码最小用例；llvm-ts: 每棵树取源码最小用例；
 # embench: 全量 benchmark，任务口径 ~1 min），计数现场统计、不写死。
-# 运行目录/三件套仍按 `docs/Process-08`（`<test-artifacts>/<suite>-user/...`）。
+# 运行目录/三件套仍按 `sdd/process/Process-08`（`<test-artifacts>/<suite>-user/...`）。
 # JSON 落 `$(TSET_GATE_JSON_DIR)`（易失汇总，非运行目录；权威记录仍是各驱动在
 # `<test-artifacts>/<suite>-user/<UTC>-.../` 下的三件套，A2 只查时间戳目录）。
 TSET_GATE_JSON_DIR = .work/tests/gates
@@ -1177,7 +1177,7 @@ _locked-build-musl-shared:
 # 加目标才改这里。路径解析唯一来源 = kernel/tools/linux/paths.py（脚本不得各自拼路径）。
 # 写者（defconfig/vmlinux/initramfs/semihosting-smoke）与会**增量构建**的
 # check-linux-k0 / check-linux-k1 / check-linux-k2 / check-linux-k5 / check-linux-k6 列入 $(GATE_LOCKED_TARGETS)
-# （docs/Process-07 §2）；三个只读门控（check-linux-toolchain /
+# （sdd/process/Process-07 §2）；三个只读门控（check-linux-toolchain /
 # check-linux-boot-contract / check-config-pins）不占锁。
 # L1/L2 成员接线（m14-infra-003 / m14-linux-005 / m14-linux-009 / m14-linux-029）：
 # L1 `_locked-check` 含 check-linux-toolchain + check-linux-boot-contract +
@@ -1194,7 +1194,7 @@ _locked-build-musl-shared:
 # 项数现场派生）、E shell 退出码、
 # R 反向断言 + §4a.3 退役（K6 收口 m18-linux-003；ps 镜像面 m20-infra-011）。
 # K3 收口门控随 K3 阶段整体退役（用户 2026-11-20 裁定；替代 = 本门控 + 各探针，
-# 记录见 docs/Process-07 §4a.2）。
+# 记录见 sdd/process/Process-07 §4a.2）。
 # 并行度经环境变量 JOBS 传给脚本；check-linux-k0 的增量构建/apply-series 超时可用
 # K0_{VMLINUX,INITRAMFS,TOOLCHAIN,BOOT_CONTRACT,SERIES}_TIMEOUT 调（`timeout` ⇒ rc 124 判 FAIL）。
 # check-linux-k1 的 QEMU/构建超时用 K1_{QEMU,BUILD}_TIMEOUT 调（同上判 FAIL）。
@@ -1292,9 +1292,9 @@ _locked-clean-work:
 #   `min(max(60,3×中位),120)` s（m20-infra-018）。
 # 回归运行 `make longrace`（小时级）     = tset full×3 + 长 arch + gem5 SE×3 + gem5 FS；报告 `.dadao/tests/longrace/<date>/`
 # tset（TESTCASES-082t）：smoke 只在 L2（`check-modules`），full 只在回归运行（`longrace`）；
-# L3 不直接列 tset smoke；`test-m6` 的 Embench E2E 属集成步骤（docs/Process-07 §4）。
+# L3 不直接列 tset smoke；`test-m6` 的 Embench E2E 属集成步骤（sdd/process/Process-07 §4）。
 # 说明（TESTCASES-076t）：`check-interface`/`check-code-range` 只做静态/合成 fixture 断言
-# ⇒ 按 docs/Process-07 §3 判据 1 归 L1（原在 L2）。FP 探针（原 rnd/minmax/fma/clmul）
+# ⇒ 按 sdd/process/Process-07 §3 判据 1 归 L1（原在 L2）。FP 探针（原 rnd/minmax/fma/clmul）
 # 已**全部退役**（前三个 `m13-testcases-044`、clmul `m15-testcases-008`）⇒ L3 不再有
 # inst scope 成员；FP 语义由 `07-floating-point` 的 `.S` 载体 + lit/e2e 承担。
 # 「层间不重复」= 同一检查只在一层「直接」列出；触发点见 AGENTS.md「门控分层与触发点」。
@@ -1304,7 +1304,7 @@ _locked-clean-work:
 # （`m13-testcases-043`）。
 # Linux（m14-infra-003）：`check-linux-toolchain`（工具链矩阵声明==实测）与
 # `check-linux-boot-contract`（§6.3 ↔ 契约 ↔ 投影三方一致）只读静态/探针、不跑被测语义
-# ⇒ 归 L1（docs/Process-07 §1.1 登记）；K0 收口 `check-linux-k0` 归 L2（见下）。
+# ⇒ 归 L1（sdd/process/Process-07 §1.1 登记）；K0 收口 `check-linux-k0` 归 L2（见下）。
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
@@ -1370,8 +1370,8 @@ _locked-check-full:
 	fi
 
 # Vector schema/inventory/coverage gate (TESTCASES-002t). Requires the M1
-# encoding table (contracts/opcodes.yaml) to exist.
-validate-vectors: contracts/opcodes.yaml
+# encoding table (sdd/data/opcodes.yaml) to exist.
+validate-vectors: sdd/data/opcodes.yaml
 	@$(PYTHON) tools/testcases/validate_vectors.py
 
 # spec drift check (INFRA-012t): fail-closed provenance audit for contract-*.md.
@@ -1381,40 +1381,40 @@ check-spec-drift:
 # 21-volume heading numbering gate (SPEC-133t; INFRA-069t 并入 L1): depth <= 4,
 # `N`/`N.M`/`N.M.K` shape, per-volume uniqueness + contiguity, no orphan parent.
 check-spec-numbering:
-	@$(PYTHON) tools/spec/check_numbering.py
+	@$(PYTHON) sdd/tools/check_numbering.py
 
 # 21-volume appendix changelog gate (SPEC-134t; INFRA-069t 并入 L1): appendix
 # exists and is last, version segments strictly reversed, header consistency,
 # no table rows / task-ids.  Counts are recomputed live, never hardcoded.
 check-spec-changelog:
-	@$(PYTHON) tools/spec/check_spec_changelog.py
+	@$(PYTHON) sdd/tools/check_spec_changelog.py
 
-# spec 纯净度门控 (SPEC-165t, L1): `spec/SimRISC-*` 只写规范内容——禁用词表
+# spec 纯净度门控 (SPEC-165t, L1): `sdd/spec/SimRISC-*` 只写规范内容——禁用词表
 # （scope / 里程碑 / 任务号 / ADR- / ISS- / contract-*.md / .tao/ / 旧表名 / v5）
 # 任一命中即红；`--self-test` 含 ≥3 类注入。
 check-spec-purity:
-	@$(PYTHON) tools/spec/check_spec_purity.py
+	@$(PYTHON) sdd/tools/check_spec_purity.py
 
-# spec_cite 目标存在性 (SPEC-165t, L1): `contracts/*.yaml` + `tests/**/*.yaml` 的
-# `spec_cite` 必须指向 `spec/` 中真实存在的「书 + 节」（数字节号或节标题）。
+# spec_cite 目标存在性 (SPEC-165t, L1): `sdd/data/*.yaml` + `tests/**/*.yaml` 的
+# `spec_cite` 必须指向 `sdd/spec/` 中真实存在的「书 + 节」（数字节号或节标题）。
 check-spec-cite-targets:
-	@$(PYTHON) tools/spec/check_spec_cite_targets.py
+	@$(PYTHON) sdd/tools/check_spec_cite_targets.py
 
-# SimRISC 版本归档门控 (SPEC-154t; 规则见 docs/Process-06 §8): 册头 ∪ 附录声明的
+# SimRISC 版本归档门控 (SPEC-154t; 规则见 sdd/process/Process-06 §8): 册头 ∪ 附录声明的
 # 每个版本须有 `.tao/archive/SimRISC-<ver>/`（非空、含 SimRISC-00*、文件数与派生清单一致）。
 # 只校验存在性与文件集，不校验内容（`-rc` 为时点快照）。派生失败 ⇒ 只查 A1/A2。
 # **里程碑收尾**专项（INFRA-109t；用户 2026-10-25 裁定）：归档是只读历史快照，只在
 # 发布/里程碑边界变化 ⇒ 结构与内容 sha 都**不入 L1**，挂 `check-milestone`。
 check-spec-archive:
-	@$(PYTHON) tools/spec/check_spec_archive.py
+	@$(PYTHON) sdd/tools/check_spec_archive.py
 
 # 归档**内容**校验 (SPEC-154t/INFRA-109t; 里程碑收尾): 以各目录 `PROVENANCE.md` 的
 # 快照提交为锚，逐文件 sha256 + 版本组合 sha256 全等；`-rc` 跳过（预发布）。
-# 判据真源 = tools/spec/gen_spec_archive.py，此处只接线、不改判据。
+# 判据真源 = sdd/tools/gen_spec_archive.py，此处只接线、不改判据。
 check-spec-archive-verify:
-	@$(PYTHON) tools/spec/gen_spec_archive.py --verify
+	@$(PYTHON) sdd/tools/gen_spec_archive.py --verify
 
-# 组件补丁集校验 (2026-09-23): 树形补丁集断言（现 9 条），见 docs/Process-01-组件补丁组织与构建编排.md。
+# 组件补丁集校验 (2026-09-23): 树形补丁集断言（现 9 条），见 sdd/process/Process-01-组件补丁组织与构建编排.md。
 check-patch-tree:
 	@$(SOURCE_ROOT_ENV)$(PYTHON) tools/infra/check_patch_tree.py
 
@@ -1429,7 +1429,7 @@ check-source-state:
 	@$(SOURCE_ROOT_ENV)$(PYTHON) tools/infra/check_patch_tree.py --source-state
 
 # 组件源文件规模报告 (INFRA-028t): 仅报告（非强制），不进门控。
-# 规则见 docs/Process-01 §11「组件源文件规模约定」。
+# 规则见 sdd/process/Process-01 §11「组件源文件规模约定」。
 size-report:
 	@$(PYTHON) tools/infra/size_report.py
 
@@ -1445,7 +1445,7 @@ check-tasks:
 # A3 `.work/log/**` 新增文件名须为 `check-<name>.log` 或
 # `<任务号>-<用途>.(log|json|txt)`（存量按 `.run-artifacts-epoch` +
 # `.run-artifacts-baseline` 豁免；标记缺失 ⇒ SKIP 并打印）。
-# 规则真源 = docs/Process-08；可达 FAIL 见 `--self-test`。
+# 规则真源 = sdd/process/Process-08；可达 FAIL 见 `--self-test`。
 check-run-artifacts:
 	@$(PYTHON) tools/infra/check_run_artifacts.py
 
@@ -1455,7 +1455,7 @@ check-run-artifacts:
 #    该标记且至少一份快照存在（全删标记 ⇒ vacuous FAIL）；R3 文件名
 #    `<M>-<主题>[-<后缀>].md`（`M` + 数字、无日期/空白）且无二级主题子目录；
 # R4 册头（前 40 行）含 生成时间/数据来源/机器指纹/复现 四项。
-# 规则真源 = docs/TestReports/README.md + docs/Process-09「测试报告归属」；
+# 规则真源 = docs/TestReports/README.md + sdd/process/Process-09「测试报告归属」；
 # `--self-test` 逐条注入可达 FAIL。`README.md` 为规则册，R1/R2/R4 不检查它。
 check-test-reports:
 	@$(PYTHON) tools/infra/check_test_reports.py
@@ -1501,7 +1501,7 @@ check-private-dirs:
 # 写者表覆盖所有 build-*/install- 门控目标、make 真把写者目标展开成 writer_guard
 # 命令、本目标在 L1 里）。**不写仓库跟踪状态、不碰真实 registry、不跑构建**（stub
 # 二进制 + 临时状态目录；唯一副作用 = 真实入口允许放行时在 gitignored 产物根的
-# `harness/` 下留临时子集文件）。规范见 docs/Process-07 §2.1。
+# `harness/` 下留临时子集文件）。规范见 sdd/process/Process-07 §2.1。
 check-writer-guards:
 	@$(PYTHON) tools/infra/check_writer_guards.py
 
@@ -1552,7 +1552,7 @@ check-milestone: check-spec-archive check-spec-archive-verify check-sync-nonmask
 # 同步异常不可屏蔽 (SPEC-175t; 里程碑层): 扫 DADAO-12/22/23 异常原因表的「是否可屏蔽」列，
 # 只有异步源（IPI / TIMER / UART* / 占位行 …）允许「可」；`--self-test` 内置注入→FAIL→还原→PASS。
 check-sync-nonmaskable:
-	@$(PYTHON) tools/spec/check_sync_nonmaskable.py
+	@$(PYTHON) sdd/tools/check_sync_nonmaskable.py
 
 # spec 引用审计 (INFRA-011t): Check 1 引用有效性 + Check 2 无引用规范断言.
 # L1 成员 (INFRA-058t): 静态引用完整性检查（改后 0 误报）。覆盖 SimRISC-/DADAO-/
@@ -1560,8 +1560,8 @@ check-sync-nonmaskable:
 check-spec-refs:
 	@$(PYTHON) tools/infra/check_spec_refs.py
 
-# 被引用 `.work/**` 材料悬空门控 (INFRA-058t / INTEG-037t): 扫 AGENTS.md/spec/
-# .tao/knowledge/.tao/contracts/.tao/tasks 中对 `.work/**` 的引用；悬空即红。L1 成员。
+# 被引用 `.work/**` 材料悬空门控 (INFRA-058t / INTEG-037t): 扫 AGENTS.md/sdd/spec/
+# .tao/knowledge/sdd/contracts/.tao/tasks 中对 `.work/**` 的引用；悬空即红。L1 成员。
 # 口径 (见 AGENTS.md「文档分层与单一真源」): 占位/通配/前缀截断跳过；
 # `.work/build`/`.work/source` 豁免；删除语境引用不校验；其余具体路径要求存在。
 check-knowledge-refs:
@@ -1570,9 +1570,9 @@ check-knowledge-refs:
 # 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `hdl/**` / `tests/**` /
 # `tools/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
 # 统计与命中，退出 0。阶段 B 收尾用 `python3 tools/infra/check_comment_refs.py --check`
-# 按阈值返回 1。`spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
+# 按阈值返回 1。`sdd/spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
 # 豁免。`--self-test` 注入一处数字引用 ⇒ `--check` rc=1、删除 ⇒ rc=0（双向可达）。
-# 规则见 docs/Process-09 第 1 节。
+# 规则见 sdd/process/Process-09 第 1 节。
 check-comment-refs:
 	@$(PYTHON) tools/infra/check_comment_refs.py
 
@@ -1583,25 +1583,25 @@ check-comment-refs:
 # 只读册 sha256 锁」门控（spec 册新增/删除/改哈希）与原「`.tao/knowledge/` 顶层白名单」门控
 # ⇒ 两者脚本与目标已删。fail-closed：注册表缺失 / 登记目录缺清单或不存在 / 游离清单 ⇒ FAIL
 # （删某份清单不关闭约束）。`--self-test` 覆盖结构/集合/递归/`ignore` 等类注入（条数现场统计）。
-# 规则见 docs/Process-06 §5 + docs/Process-07。
+# 规则见 sdd/process/Process-06 §5 + sdd/process/Process-07。
 _locked-check-manifests-guard:
 	@$(PYTHON) tools/infra/check_manifests_guard.py
 
-# ISA 语义渲染门控 (m15-spec-001, **L1 成员**): `idl/*.idl` 是语义源，`spec/SimRISC-*` 里的
+# ISA 语义渲染门控 (m15-spec-001, **L1 成员**): `idl/*.idl` 是语义源，`sdd/spec/SimRISC-*` 里的
 # ```idl 块是它的渲染结果（`<!-- IDL:<id> BEGIN/END -->` 之间）。本目标重渲染并与磁盘**逐字节**
-# 比对；源 id 不在 `contracts/opcodes.yaml`、落点缺标记/空标记/串册、块被手改 ⇒ FAIL。
-# 规则见 docs/Process-06 §9 + docs/Process-07。
+# 比对；源 id 不在 `sdd/data/opcodes.yaml`、落点缺标记/空标记/串册、块被手改 ⇒ FAIL。
+# 规则见 sdd/process/Process-06 §9 + sdd/process/Process-07。
 check-idl-sync:
 	@$(PYTHON) idl/tools/idl_render.py --check
 
 # IDL 子集解析门控 (m17-idl-002, **L1 成员**): `idl/tools/idl_parser.py` 用 Python 标准库把 13 个源
 # （12 册 + `idl/lib/fp.idl`）解析成 AST，并按 `idl/docs/syntax-subset.md` 的口径**只实现实际用到的
 # 构造**（§8 的 while/assert/sizeof/struct/bitfield/tuple/include/fetch/X[]/CSR[]/复合赋值/
-# 变量作复制次数一律显式报错）。判据：① 全量解析（operation 条数与 `contracts/opcodes.yaml` 的
+# 变量作复制次数一律显式报错）。判据：① 全量解析（operation 条数与 `sdd/data/opcodes.yaml` 的
 # `- id:` 独立对账）；② 每个 operation/function/enum/常量的构造签名与 `idl/data/idl_parse_fixture.json`
 # 逐条一致（改 `.idl` 或改 AST 形状须显式 `--update`）；③ 拒绝集每条必须按预期报错（静默跳过 = FAIL）；
 # ④ 接受集合法样例必须通过且含预期节点（防过度拒绝）。**不做语义**（求值在 m17-idl-003）。
-# 规则见 docs/Process-07 §1.1/§7。
+# 规则见 sdd/process/Process-07 §1.1/§7。
 check-idl-parse:
 	@$(PYTHON) idl/tools/idl_parser.py --check
 
@@ -1610,7 +1610,7 @@ check-idl-parse:
 # `idl_render.py`）+ `impl`（`@sem` 注册的实现函数名）+ `[[lib]]` 逐 `idl/lib/*.idl` 文件 sha256。
 # 判据：集合相等（现场派生、无重复）+ 每条 sha 命中 + `impl` 在 `@sem` 注册里；sha 差异 rc=1、
 # 集合/结构错 rc=2，逐条打印 id/book/expected/actual。改 `.idl`（含库文件）⇒ 必须 `--update`
-# 并在评审说明实现是否跟改。纯静态、无需安装根。规则见 docs/Process-07 §1.1/§7。
+# 并在评审说明实现是否跟改。纯静态、无需安装根。规则见 sdd/process/Process-07 §1.1/§7。
 check-idl-exec-anchor:
 	@$(PYTHON) idl/tools/idl_check_anchor.py --check
 
@@ -1622,7 +1622,7 @@ check-idl-exec-anchor:
 # （现场派生，脚本内 fail-closed）。全四方（+gem5/chipyard）走 longrace 成员
 # `make check-idl-full`（本文件下方；不进 L1/L2/L3）。
 # 缺 QEMU 安装根/固件 ⇒ ERROR（不静默跳过）。读方护栏：登记 qemu/bootrom/llvm。
-# 规则见 idl/docs/four-way.md + docs/Process-07。
+# 规则见 idl/docs/four-way.md + sdd/process/Process-07。
 IDL_FOUR_WAY_LOG = .work/log/idl/check-idl.log
 _locked-check-idl:
 	@mkdir -p .work/log/idl
@@ -1653,8 +1653,8 @@ check-idl-full:
 	  if [ $$rc -ne 0 ]; then echo "check-idl-full: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	  echo "check-idl-full: PASS"
 
-# 契约目录顶层白名单门控 (INFRA-071t, L1 成员; 守两处): `.tao/contracts/` 顶层只允许
-# `contract-*.md` / `README.md` / 子目录; `contracts/` 顶层只允许 `*.yaml` / `README.md` /
+# 契约目录顶层白名单门控 (INFRA-071t, L1 成员; 守两处): `sdd/contracts/` 顶层只允许
+# `contract-*.md` / `README.md` / 子目录; `sdd/data/` 顶层只允许 `*.yaml` / `README.md` /
 # 子目录（`contract-*.md` 随 Phase B 迁出作废）。白名单外文件 / 目录缺失 / vacuous 即 FAIL。
 check-contracts-dir:
 	@$(PYTHON) tools/infra/check_contracts_dir.py
@@ -1663,7 +1663,7 @@ check-contracts-dir:
 # `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
 # （工具链层，m23-toolchain-001）+ `tests/tset/*/changelog.md`
 # + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
-# 「列表式（无表格）+ 按里程碑分节」形态（体例真源 docs/Process-01 §10）——① 无表格分隔行
+# 「列表式（无表格）+ 按里程碑分节」形态（体例真源 sdd/process/Process-01 §10）——① 无表格分隔行
 # ② 条目 `- **<日期> …**` ③ 条目紧接 `  - 摘要：` 缩进行 ④ `## M<k>` 节序严格递增
 # ⑤ 覆盖六处扫描面（glob 现场派生；空集 vacuous FAIL；两个套件根里带 `series` 的 tset
 # 套件缺 changelog 即 FAIL）。**只做形态断言**，不做内容校验；计数现场统计、不写死。
@@ -1680,7 +1680,7 @@ check-syscall-abi:
 # 强制 make clean；安装副本与构建产物逐字节一致）。工具链判据 = clang/ld.lld
 # 的**内容标识**（GNU build-id，退路 sha256；INFRA-101t，mtime/size 不参与）；
 # 旧 `mtime=` 格式戳记判一次 stale 并打印 `migrated`。无构建树 / 无共享产物 ⇒
-# SKIP；有产物则缺戳记即 FAIL。成本 ~1.2 s（内容摘要），按 docs/Process-07
+# SKIP；有产物则缺戳记即 FAIL。成本 ~1.2 s（内容摘要），按 sdd/process/Process-07
 # §1.1 归 L1（静态溯源，不跑被测语义）。
 check-musl-freshness:
 	@$(PYTHON) toolchain/tools/infra/check_musl_freshness.py
@@ -1697,13 +1697,13 @@ check-builtins-freshness:
 # 构建树同一个二进制（真值源 = 本 Makefile 的 HOST_LLVM_TOOLS + HOST_LLVM_TOOL_SYMLINKS，
 # 脚本解析本文件，不另写第二份清单）。挂载点 = install-host 收尾（装完即断言），
 # 亦可 `make check-install-tools` 单独调。**不入 L1**：未跑过 install-host 的新克隆
-# 必然红（与 check-milestone 同类理由，层归属见 docs/Process-07 §1.1）。
+# 必然红（与 check-milestone 同类理由，层归属见 sdd/process/Process-07 §1.1）。
 check-install-tools:
 	@$(PYTHON) tools/infra/check_install_tools.py
 
 # 台账三分表门控 (INFRA-141t, L1；前身双表 INFRA-091t/139t): 分类（待开始 / 进行中 待验收+待返工 /
 # 已验证）== 任务书 `**状态**` / 三表并集覆盖 / 一句改动 ≤120 字符 / 仅已验证按完成时间倒序 /
-# 三表各 3 格且无状态列 / 预估时间格式 / 完成时间不带 `（登记）`；规则见 docs/Process-07 §1.1。
+# 三表各 3 格且无状态列 / 预估时间格式 / 完成时间不带 `（登记）`；规则见 sdd/process/Process-07 §1.1。
 # R1 台账一致性 (INFRA-145t)：`git worktree list` 检出的任务分支或**未合并**本地任务分支
 # ⇒ 该任务号不得在「待开始」，须在「进行中」（册已 `已验证` 则须在「已验证」表），逐条指名。
 # 台账分册（m12-infra-001 / 2026-11-15 收口后）：M1–M15 的台账均已合并进 `.tao/archive/<M>/` 并删除
@@ -1730,7 +1730,7 @@ check-milestones-fresh:
 # 归档结构门控 (INFRA-116t, L1 成员): `.tao/archive/M<i>/` 只允许三件套 + 模块子目录，
 # 每册 `**状态**` ∈ {已验证,里程碑}、`**项目里程碑**` 号 == 归档号，README §1 计数 == 目录
 # 实际册数、流水 ID == t 册或 t+m 集合（M7+）、MEMORY/指针/终局证据节、issues 快照非空。
-# 规则 = docs/Process-04 §5–§8。计数现场统计、不写死。
+# 规则 = sdd/process/Process-04 §5–§8。计数现场统计、不写死。
 # INFRA-117t 归一后 = 严格默认；INFRA-118t 起 m 册统一放模块目录（根级仅三件套）。
 check-archive:
 	@$(PYTHON) tools/infra/check_archive.py
@@ -1738,7 +1738,7 @@ check-archive:
 check-component-changelog:
 	@$(PYTHON) tools/infra/check_component_changelog.py
 
-# 契约「待定」指针门控 (2026-10-17, B4; L1 成员): `.tao/contracts/**` 出现
+# 契约「待定」指针门控 (2026-10-17, B4; L1 成员): `sdd/contracts/**` 出现
 # 「待…定 / 待裁定 / TODO / TBD」类标记时，该行须同时含 `ADR-<n>` / `ISS-<n>` 指针
 # （只认带编号的落点；光写「待后继 ADR 定」不算）；行内代码跨度与「」引用不计。
 # 计数现场统计、不写死；可达 FAIL 见 `--self-test`。
@@ -1758,14 +1758,14 @@ check-contract-relocs:
 check-contract-spec-facts:
 	@$(PYTHON) tools/infra/check_contract_spec_facts.py
 
-# cfx alias drift gate (SPEC-075t): verify .tao/contracts/contract-cfx-aliases.md is up-to-date.
+# cfx alias drift gate (SPEC-075t): verify sdd/contracts/contract-cfx-aliases.md is up-to-date.
 # 前置自检 `cfx_allocation`（m20-infra-002）：cfxha 分配派生（表达式/保留区间）的
 # 合成 + 现场往返；opcodes/legality 生成器与 invariant 门控都从这里取值。
 check-cfx-aliases:
-	@$(PYTHON) tools/spec/cfx_allocation.py --self-test
-	@$(PYTHON) tools/spec/check_cfx_aliases.py
+	@$(PYTHON) sdd/tools/cfx_allocation.py --self-test
+	@$(PYTHON) sdd/tools/check_cfx_aliases.py
 
-# cfx alias runtime-table drift gate (LLVM-135t, L1): contracts/cfx-aliases.txt
+# cfx alias runtime-table drift gate (LLVM-135t, L1): sdd/data/cfx-aliases.txt
 # (the file llvm-mc/llvm-objdump read at run time) must equal the spec
 # projection; the generator's --check names the first differing line.
 check-cfx-alias-table:
@@ -1817,7 +1817,7 @@ check-components:
 #    无法被 libObject 应用 ⇒ dwarfdump rc=1）每个 CU 的 `addr_size = 0x08` 且
 #    `format = DWARF64`（驱动默认 `-gdwarf64`；显式 `-gdwarf32` 由驱动报错，DADAO
 #    无 32 位 DWARF 重定位通道）。逐条可达 FAIL 见 `--self-test`（假工具注入，无需构建）。
-# 需要安装根（未跑 `make install-host` 时 FAIL 并给出提示）；按 docs/Process-07 §1
+# 需要安装根（未跑 `make install-host` 时 FAIL 并给出提示）；按 sdd/process/Process-07 §1
 # 归 L1（只做静态/尺寸断言，不跑被测语义）。
 check-width-sizes:
 	@$(PYTHON) toolchain/tools/llvm/check-width-sizes.py
@@ -1846,24 +1846,24 @@ check-semihosting-timebase:
 
 # Spec embedded assembly list consistency (SPEC-037t).
 check-asm-list:
-	@$(PYTHON) tools/spec/check_asm_list_consistency.py
+	@$(PYTHON) sdd/tools/check_asm_list_consistency.py
 
-# Assembly-list drift gate (INFRA-027t): verify .tao/contracts/contract-asm-list.md
+# Assembly-list drift gate (INFRA-027t): verify sdd/contracts/contract-asm-list.md
 # is up-to-date (regenerates to a temp file, byte-diff; never overwrites).
 check-asm-list-drift:
-	@$(PYTHON) tools/spec/check_asm_list_drift.py
+	@$(PYTHON) sdd/tools/check_asm_list_drift.py
 
 # Assembly prose format gate (SPEC-076t): detect old-format assembly
 # in prose fenced-code blocks.  --strict: exit 1 if any violation (baseline=0).
 check-asm-prose:
-	@$(PYTHON) tools/spec/check_asm_prose.py --strict
+	@$(PYTHON) sdd/tools/check_asm_prose.py --strict
 
 # Spec prose ```simrisc code-block gate (SPEC-103t/ISS-077): every instruction
-# line in spec/**/*.md must use a mnemonic
-# from contracts/opcodes.yaml (pseudo-instructions excepted) with a valid
+# line in sdd/spec/**/*.md must use a mnemonic
+# from sdd/data/opcodes.yaml (pseudo-instructions excepted) with a valid
 # operand count.
 check-spec-codeblocks:
-	@$(PYTHON) tools/spec/check_spec_codeblocks.py
+	@$(PYTHON) sdd/tools/check_spec_codeblocks.py
 
 # lit gate (INFRA-021t): run llvm-lit on MC (M1/M4) + CodeGen (L2) + E2E.
 # MC needs llvm-mc/llvm-objdump/FileCheck; CodeGen needs llc + FileCheck; E2E
@@ -1877,7 +1877,7 @@ _locked-check-lit: build-bootrom
 	@test -x $(LIT_BIN) || { echo "check-lit: ERROR: $(LIT_BIN) not found — run 'make install-host' first"; exit 1; }
 	$(LIT_BIN) toolchain/tests/unit/llvm/lit/MC/DADAO toolchain/tests/unit/llvm/lit/CodeGen/DADAO toolchain/tests/unit/llvm/e2e/lit -v
 
-# lit 全量档 (TESTCASES-037t): 由 contracts/opcodes.yaml 机械生成的全部 lit MC
+# lit 全量档 (TESTCASES-037t): 由 sdd/data/opcodes.yaml 机械生成的全部 lit MC
 # 编码用例（快档受控子集已随 check-lit 进 L2；本目标承载规模）。
 # INFRA-058t: 归 **L3**（经 `check-full` → `test-m6` 步骤 [1/3] 承载；本目标亦可单独调）。
 # 先跑结构+编码检查器，再跑 lit。
@@ -1987,7 +1987,7 @@ _locked-check-unit: check-lit test-codegen test-elf check-picolibc-tests
 
 # unit scope **全量**（L3 专属；TESTCASES-076t，2026-10-27 用户裁定「一个检查只在一层」）。
 # 构成 = L2 的 `check-unit`（**经前置依赖**跑到，不在 L3 直接列出）+ `check-lit-full`
-#       （由 contracts/opcodes.yaml 机械生成的全量 MC 编码档）
+#       （由 sdd/data/opcodes.yaml 机械生成的全量 MC 编码档）
 # ⇒ lit 全量 + codegen + elf + ir-lli + picolibc 全覆盖；`check-unit` 本身只归 L2。
 UNIT_FULL_LOG = .work/log/unit/check-unit-full.log
 _locked-check-unit-full: check-unit check-lit-full
@@ -2196,14 +2196,14 @@ _locked-test-m6: install-host build-bootrom
 	@echo "test-m6: PASS (lit full + lli value-level diff + Embench E2E)"
 
 # Legality drift gate (SPEC-074t): verifies LEGALITY sections in
-# spec/SimRISC-01..12 exactly match content rendered from contracts/.
+# sdd/spec/SimRISC-01..12 exactly match content rendered from sdd/data/.
 check-legality-drift:
-	@$(PYTHON) tools/spec/check_legality_drift.py
+	@$(PYTHON) sdd/tools/check_legality_drift.py
 
 # Legality invariants gate (SPEC-103t/ISS-079): ftroot/foroot n=2 constraint
-# and rule-rename registry (new id effective, old id 0 hits) per contracts/.
+# and rule-rename registry (new id effective, old id 0 hits) per sdd/data/.
 check-legality-invariants:
-	@$(PYTHON) tools/spec/check_legality_invariants.py
+	@$(PYTHON) sdd/tools/check_legality_invariants.py
 
 # Interface alignment gate (INTEG-003t / INTEG-007t): cross-module
 # contract↔implementation consistency (LLVM/QEMU/opcodes/inventory).
@@ -2212,25 +2212,25 @@ check-interface:
 
 # Encoding validation gate (INTEG-008t): opcodes.yaml encoding consistency
 # (value/mask, field overlap, bank, legality refs, decode conflicts).
-validate-encoding: contracts/opcodes.yaml
-	@$(PYTHON) tools/spec/validate_encoding.py contracts/opcodes.yaml
+validate-encoding: sdd/data/opcodes.yaml
+	@$(PYTHON) sdd/tools/validate_encoding.py sdd/data/opcodes.yaml
 
-# opcodes.yaml 生成一致性门控 (ISS-416, L1): `contracts/opcodes.yaml` 是
-# `tools/spec/generate_opcodes.py` 的**生成物**（单一写者）。本目标重新渲染并与
+# opcodes.yaml 生成一致性门控 (ISS-416, L1): `sdd/data/opcodes.yaml` 是
+# `sdd/tools/generate_opcodes.py` 的**生成物**（单一写者）。本目标重新渲染并与
 # 入库文件**逐字节**比较：手改 yaml、或改了表的生成器未重跑 ⇒ 红。只读静态
 # （不写盘、不建、不跑）⇒ 不在 $(GATE_LOCKED_TARGETS)。
 check-opcodes-repro:
-	@$(PYTHON) tools/spec/generate_opcodes.py --check
+	@$(PYTHON) sdd/tools/generate_opcodes.py --check
 
 # InstrInfo cross-check gate (LLVM-046t / ISS-103): the committed
 # DADAOInstrInfo.td (the .td truth, read from its patch) must match
-# contracts/opcodes.yaml (the encoding truth).  Hermetic: reads only repo files,
+# sdd/data/opcodes.yaml (the encoding truth).  Hermetic: reads only repo files,
 # no .work/source checkout needed.
 check-instrinfo:
 	@$(PYTHON) toolchain/tools/llvm/validate_instrinfo.py
 
 # ISA<->backend coverage matrix drift gate (LLVM-081t; INFRA-069t 并入 L1):
-# regenerates the two-layer projection from contracts/opcodes.yaml + the DADAO
+# regenerates the two-layer projection from sdd/data/opcodes.yaml + the DADAO
 # patch tree and byte-compares it against the committed matrix; drift => FAIL
 # (AGENTS.md「验证脚本反例门控」: generated projections need a drift gate).  Needs llvm-mc
 # (run 'make install-host' first); counts are recomputed live, never hardcoded.
@@ -2282,25 +2282,25 @@ check-qemu-forms:
 # {m1,fp,excluded,m3,m8,m9}；并集==全量、两两不交、每 scope 非空、
 # excluded <=> decode ILLI (m1/fp/m3/m8/m9 carry none)、fp => id endswith _rf。
 check-scope:
-	@$(PYTHON) tools/spec/check_scope.py
+	@$(PYTHON) sdd/tools/check_scope.py
 
 # Rule references bidirectional gate (SPEC-071t): checks rule_refs in opcodes.yaml
 # against legality_rules.yaml (ID existence + orphan detection with exemptions).
-check-rule-refs: contracts/opcodes.yaml
-	@$(PYTHON) tools/spec/check_rule_refs.py
+check-rule-refs: sdd/data/opcodes.yaml
+	@$(PYTHON) sdd/tools/check_rule_refs.py
 
 # FP semantics contract gate (SPEC-087t; INFRA-102t 去计数): scope: fp 语义投影
 # 完备性（id 集合双向/族集合现场双向/spec_cite/required_keys/规则引用由 legality
 # 表达式现场派生/legality 双源/锚点/版本头）——不写死条数或族计数。
 check-fp-contract:
-	@$(PYTHON) tools/spec/check_fp_contract.py
+	@$(PYTHON) sdd/tools/check_fp_contract.py
 
 # inst 语义执行：**只**由 L2 `check-inst-asm`（`.S` 载体全量、单平台 QEMU）承担。
 # `check-inst`（L3，Vast 全量 + Tiny 子集）与 `check-inst-smoke`（L2 代表集）曾以
 # `tests/inst/**/*.yaml` 为载体；YAML 于 `m13-testcases-043` 全退役（用户 2026-11-14
 # 裁定「Vast 明确放弃 ISA 级执行覆盖」）⇒ 两个目标删除，`sim/tools/qemu/semantics_gate.py`
 # 的向量执行模式标历史（仅保留 `--form-check`，由 L1 `check-qemu-forms` 使用）。
-# Vast 的 ISA 语义由 `spec/` + M13 三平台差分矩阵承担（docs/Process-07 §1）。
+# Vast 的 ISA 语义由 `sdd/spec/` + M13 三平台差分矩阵承担（sdd/process/Process-07 §1）。
 
 # `.S` 载体门控 (m13-testcases-030 / ISS-413, L2)：`tests/inst/<册>/*.S` 的**全部**
 # 迁移 id（12 册）逐镜像执行 —— 同一份 ELF 交给 QEMU `kaiwu-tiny`：链例比结果
@@ -2310,7 +2310,7 @@ check-fp-contract:
 # （分钟级~小时级），不进 L2；L2 要的是「YAML 退役后每条已迁 id 仍有可执行回归」。
 # 前置只要求**已存在**的固定 64 KiB 固件与 QEMU：不挂 `build-bootrom` 前置 ⇒ L2
 # 门控不在并行窗口里重建共享产物（`AGENTS.md`「禁边构建边测试」；分层见
-# `docs/Process-07`）。
+# `sdd/process/Process-07`）。
 INST_ASM_LOG = .work/log/qemu/check-inst-asm.log
 _locked-check-inst-asm:
 	@mkdir -p .work/log/qemu

@@ -29,7 +29,7 @@
 @@   4. `format=2` 改名 `array` 表立即可用（证明 stride 是表数据，非硬编码）。
 @@
 @@ `@enc` 由同目录 oracle（validate_cfx_vectors.py）从 opcodes.yaml +
-@@ .tao/contracts/contract-cfx-aliases.md 独立派生：cfx2rd op=0x7A，
+@@ sdd/contracts/contract-cfx-aliases.md 独立派生：cfx2rd op=0x7A，
 @@   crrr: cfxha[23:18] cghb[17:12] rchc[11:6] rdhd[5:0]。
 
 @@ --- cg6 stride 数组：desc/start/size/attr，N=0/5/15 ---

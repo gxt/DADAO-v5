@@ -87,7 +87,7 @@
 	@@! inputs: kind=lr.o;st.b@A14+1;sc.o sym=A14 k=0 init=0x0123456789ABCDEF src=0x5A5A5A5A5A5A5A5A
 	__PT_SC_STORE_PREP	17, sc.o.nn, lr.o.nn, rd2, A14, 0x0123456789ABCDEF, st.b, 0xAA, 1, 0x5A5A5A5A5A5A5A5A, 0x5A5A5A5A5A5A5A5A
 
-	@@ ---- 异常进入：MALIGN 后 sc 必失败（spec/SimRISC-12）----
+	@@ ---- 异常进入：MALIGN 后 sc 必失败（sdd/spec/SimRISC-12）----
 	@@! inputs: kind=lr.o;ld.o@LMAL;sc.o sym=B7 k=0 init=0x0F1E2D3C4B5A6978 src=0x5A
 	__PT_SC_EXC_ENTRY	18, sc.o.nn, lr.o.nn, rd2, B7, 0x0F1E2D3C4B5A6978, 0x5A, malign, 0x3000, LMAL, 0
 

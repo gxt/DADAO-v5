@@ -45,7 +45,7 @@ DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = REPO / "hdl/board-genesys2/out/top_genesys2_vast_50mhz.bit"
 
 # hmon `base + 0x2000` entry, 40 KiB code window, stack at +0xC000..+0xFFFF
-# (`spec/Kaiwu §1.1`).  The image is `llvm-objcopy -O binary` of an ELF whose
+# (`sdd/spec/Kaiwu §1.1`).  The image is `llvm-objcopy -O binary` of an ELF whose
 # e_entry is hmon+0x2000, so the flat file starts at the entry.
 VAST_IMAGE_WINDOW = 0xA000
 EXIT_BLOCK_OFF = 0x30

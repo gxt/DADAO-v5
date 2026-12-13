@@ -310,7 +310,7 @@ ISS255_SOURCE_MARKERS = (
 )
 # The misalignment must be a *fault* on this target, not just bad style: the
 # legality contract declares the MALIGN fault for unaligned data accesses.
-ISS255_ALIGN_RULE = os.path.join(REPO_ROOT, "contracts", "legality_rules.yaml")
+ISS255_ALIGN_RULE = os.path.join(REPO_ROOT, "sdd", "data", "legality_rules.yaml")
 ISS255_ALIGN_LINE = "fault: MALIGN"
 
 # The admitted causes, keyed by issue id: a case's ``known_fail_basis`` must be
@@ -442,7 +442,7 @@ CASE_NOTES = {
         "interposes malloc with a byte-granular bump allocator over `static "
         "unsigned char buf[1<<20]` (src/regression/flockfile-list.c:15,31,34), "
         "so an 8-byte block can land 4 mod 8; DADAO requires natural alignment "
-        "for an 8-byte access (contracts/legality_rules.yaml MALIGN).  "
+        "for an 8-byte access (sdd/data/legality_rules.yaml MALIGN).  "
         "qemu-user's alignment check dies on host SIGBUS before the verdict; "
         "gem5 SE delivers the fault to the guest as SIGBUS 7, "
         "which terminates it before the case's own t_status.",
@@ -563,11 +563,11 @@ API_TU_GAPS = {
          "mismatch, not a target gap"),
 }
 
-# Machine-fault exits (spec/Kaiwu §7.1): monitor 0xC0-0xFF (run mode +
+# Machine-fault exits (sdd/spec/Kaiwu §7.1): monitor 0xC0-0xFF (run mode +
 # cause index) and other cfx 0x80-0xBF (bit5:0 = cfxHA).
 #
 # Only the cfx resources SEE actually defines can be the target of an
-# "other cfx" exit (spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14,
+# "other cfx" exit (sdd/spec/DADAO-12 §1: 0-5, 15, 32, 33, 61-63); 6-14,
 # 16-31 and 34-60 are reserved and a reserved cfxha never names an
 # exception target (`escape` to one is ILLI).  Naming the whole 0x80-0xBF
 # range would claim CFX6..CFX14/CFX16..CFX31/CFX34..CFX60 faults the ISA
@@ -806,7 +806,7 @@ def iss255_evidence(case, musl_root: str):
     3. the corpus source carries the byte-granular interpose allocator: a bump
        pointer over ``static unsigned char buf[1<<20]`` with no rounding to the
        access width, so an 8-byte block can start 4 mod 8, which violates the
-       target's natural-alignment rule (contracts/legality_rules.yaml MALIGN).
+       target's natural-alignment rule (sdd/data/legality_rules.yaml MALIGN).
     """
     if case.cid != ISS255_CASE:
         return False, f"not {ISS255_CASE}"
@@ -848,7 +848,7 @@ def iss255_evidence(case, musl_root: str):
     evidence = (f"corpus {rel.replace(os.sep, '/')}:{line} "
                 f"\"void *p = buf + pos;\" over \"static unsigned char "
                 f"buf[1<<20]\" (byte-granular, no width rounding) => an "
-                f"8-byte store can be 4 mod 8; contracts/legality_rules.yaml:"
+                f"8-byte store can be 4 mod 8; sdd/data/legality_rules.yaml:"
                 f"{rule_line} declares the MALIGN fault for it; observed: "
                 f"{death}")
     return True, evidence
@@ -1651,7 +1651,7 @@ def main() -> int:
             f"ERROR: --reserved-va must be a positive size (e.g. 4G) or "
             f"'{RESERVED_VA_NONE}', got {args.reserved_va!r}\n")
         return 2
-    # docs/Process-08: a subset run (--filter) must never land in
+    # sdd/process/Process-08: a subset run (--filter) must never land in
     # authoritative/.  Reject before any directory is created.
     subset = f"--filter {args.filter!r}" if args.filter else None
     guard = _run_artifacts.subset_authoritative_error(subset, args.work_dir)

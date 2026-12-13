@@ -2,10 +2,10 @@
 """Min ROM probe for FP softfloat arithmetic + root (14 insns).
 
 Spec sources (expectations derived by hand from these, never from QEMU/LLVM):
-  - spec/SimRISC-07: S2D1 / S1D1
-  - spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
-  - .tao/contracts/contract-fp.md / / /
-Encodings: contracts/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00,
+  - sdd/spec/SimRISC-07: S2D1 / S1D1
+  - sdd/spec/SimRISC-00: 浮点寄存器 / 浮点状态寄存器
+  - sdd/contracts/contract-fp.md / / /
+Encodings: sdd/data/opcodes.yaml.  Exit codes: ADR-0004 D5.8 (PASS=0x00,
 ILLI=0xF8).
 
 Instructions under test (14):
@@ -45,7 +45,7 @@ import sys
 import os, sys
 
 # probe geometry from the single profile source
-# (contracts/machine.yaml + contracts/exec-envs.yaml); runtime execution stays BLOCKED until
+# (sdd/data/machine.yaml + sdd/data/exec-envs.yaml); runtime execution stays BLOCKED until
 # provide the Tiny/Vast machines.
 _MACH_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -107,7 +107,7 @@ SWYM = 0x47880000
 # rf0[33:32] rounding mode selectors (SimRISC-00: 浮点状态寄存器)
 RNE, RTZ, RDN, RUP = 0, 1, 2, 3
 
-# ── Instruction encoding (op / ha from contracts/opcodes.yaml) ────────────
+# ── Instruction encoding (op / ha from sdd/data/opcodes.yaml) ────────────
 
 
 def encode_rwii(op, ha, wpN, immu16):
@@ -174,7 +174,7 @@ def rf2rd(rdhb, rfhc, hd):
     return encode_orri(0x40, 0x3E, rdhb, rfhc, hd)
 
 
-# ── Instructions under test (ha from contracts/opcodes.yaml) ──────────────
+# ── Instructions under test (ha from sdd/data/opcodes.yaml) ──────────────
 # arith: orrr, op 0x44, hb = dest, hc/hd = sources.
 
 def ftadd(hb, hc, hd):

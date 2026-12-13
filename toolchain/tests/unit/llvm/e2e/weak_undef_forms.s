@@ -3,7 +3,7 @@
 @@ itself instead of reporting `R_DADAO_REL26/20/14 out of range`: a self-loop,
 @@ i.e. displacement 0.  REL26 sites that are `call` are additionally rewritten
 @@ to the non-calling `jump` opcode so no RegRAS entry is pushed for a callee
-@@ that cannot pop it (contracts/opcodes.yaml: call_iiii_ra op 0x74,
+@@ that cannot pop it (sdd/data/opcodes.yaml: call_iiii_ra op 0x74,
 @@ jump_iiii_rb op 0x70).
 @@
 @@ Run through `%ld` and inspect with `%llvm_objdump` (see lit/weak_undef.test).

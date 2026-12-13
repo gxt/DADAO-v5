@@ -16,7 +16,7 @@
 
   1. **签名流**：逐槽等于 `cache_oracle.expected()`；
   2. **运行模式**：`+verbose` 的 `cfx2 …` trace 里，`ha = cfx_cache` 的访问
-     `mode=` 必须全部等于请求模式（`spec/Kaiwu`）——不由探针自述；
+     `mode=` 必须全部等于请求模式（`sdd/spec/Kaiwu`）——不由探针自述；
   3. **缓存日志**（`GewuCache[icache|dcache]`）：
      * `I|clean` 是 no-op（CACHE-19）⇒ 日志里不得出现 `icache ... op=1`；
      * `D|flush` 写回且删除 ⇒ 有 `wb=1` 的 flush 命令，其后的同一行读必须 miss；

@@ -3,15 +3,15 @@
 
 真源（三契约 + 测试侧运行布局）：
 
-  * ``contracts/machine.yaml``      —— 机器几何（BootROM/RAM/reset_pc）、
+  * ``sdd/data/machine.yaml``      —— 机器几何（BootROM/RAM/reset_pc）、
     硬件能力（capabilities）、支持的运行模式（run_modes）；
-  * ``contracts/exec-envs.yaml``    —— 执行环境 → 机型 + 引擎 + ``load.kind``；
-  * ``contracts/tests-matrix.yaml`` —— 执行环境 → 套件（套件开关的唯一真源）；
+  * ``sdd/data/exec-envs.yaml``    —— 执行环境 → 机型 + 引擎 + ``load.kind``；
+  * ``sdd/data/tests-matrix.yaml`` —— 执行环境 → 套件（套件开关的唯一真源）；
   * ``tests/ee-<env>/runtime.yaml`` —— **测试侧运行布局**：entry / sp /
     image_window / kernel_base / kernel_reserved / exit_block / dump_base /
     fault_record / cfx，以及 pt_regs 转储布局的 dump_size / signature_base
     （用户裁定 2026-11-18：这些属测试资产/驱动参数，不写进
-    ``contracts/machine.yaml``）。
+    ``sdd/data/machine.yaml``）。
 
 本模块做四件事：
 
@@ -20,7 +20,7 @@
     解析为所选 profile 的 48/64 位数值；
   * ``resolve_case(case, profile)``：返回一份把几何敏感字段全部解析后的深拷贝，
     harness/validator 共用同一解析函数（禁止各写一份）；
-  * ``suites(env)`` / ``suite_enabled(env, suite)``：读 ``contracts/tests-matrix.yaml``。
+  * ``suites(env)`` / ``suite_enabled(env, suite)``：读 ``sdd/data/tests-matrix.yaml``。
 
 选择方式（驱动统一）：
   * 显式 ``--profile {tiny,vast}``；
@@ -53,9 +53,9 @@ import yaml
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 
-MACHINE_CONTRACT = os.path.join(REPO_ROOT, "contracts", "machine.yaml")
-EXEC_ENVS_CONTRACT = os.path.join(REPO_ROOT, "contracts", "exec-envs.yaml")
-TESTS_MATRIX_CONTRACT = os.path.join(REPO_ROOT, "contracts", "tests-matrix.yaml")
+MACHINE_CONTRACT = os.path.join(REPO_ROOT, "sdd", "data", "machine.yaml")
+EXEC_ENVS_CONTRACT = os.path.join(REPO_ROOT, "sdd", "data", "exec-envs.yaml")
+TESTS_MATRIX_CONTRACT = os.path.join(REPO_ROOT, "sdd", "data", "tests-matrix.yaml")
 
 
 def runtime_layout_path(env):
@@ -77,7 +77,7 @@ _COUNT_TOKEN_RE = re.compile(
 ADDR48_MAX = 0xFFFF_FFFF_FFFF
 COUNT_MAX = 0xFFFF
 
-# 契约侧必填（contracts/machine.yaml + contracts/exec-envs.yaml）。
+# 契约侧必填（sdd/data/machine.yaml + sdd/data/exec-envs.yaml）。
 REQUIRED_CONTRACT_FIELDS = ("bootrom", "ram", "capabilities", "run_modes", "name")
 REQUIRED_CAPABILITIES = ("ptw", "hmon", "smon", "umon", "cache", "llc")
 # 测试侧运行布局必填（tests/ee-<env>/runtime.yaml）。
@@ -85,7 +85,7 @@ REQUIRED_RUNTIME_FIELDS = (
     "entry", "sp", "image_window", "kernel_base", "kernel_reserved",
     "exit_block", "dump_base", "fault_record", "cfx",
 )
-# pt_regs 转储布局（`spec/Kaiwu`）：dump 区大小与
+# pt_regs 转储布局（`sdd/spec/Kaiwu`）：dump 区大小与
 # 紧随其后的签名区基址必须成对登记、可交叉核对。Vast 的 dump 区尚未按 pt_regs
 # 定义（`tests/ee-vast/runtime.yaml` 未登记这两项），因此只对下列环境强制。
 REQUIRED_RUNTIME_PT_REGS_FIELDS = ("dump_size", "signature_base")
@@ -104,11 +104,11 @@ _INT_FIELDS = (
     # pt_regs 转储布局（可缺省；登记时必须是整数）
     "dump_size", "signature_base",
 )
-# `spec/DADAO-13 `：cfx3 hmon 的 SRAM 基址（Tiny/Vast 同址，异常向量初值）。
+# `sdd/spec/DADAO-13 `：cfx3 hmon 的 SRAM 基址（Tiny/Vast 同址，异常向量初值）。
 # 无 monitor 的 profile 不使用该常量；执行资产（bootrom/harness）共用此值。
 HMON_BASE = 0x0FFF_0000_0000
 
-# Tiny hmon SRAM 数据页（`spec/Kaiwu`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
+# Tiny hmon SRAM 数据页（`sdd/spec/Kaiwu`：数据 `0x0C00`–`0x0CFF`，256 B，初值 0；
 # 代码区上限 `0x0C00`）。页内帧槽是**固件/框架契约**（定稿，
 # 固件真源 `firmware/tiny/cfx_hmon_tiny.S`，构建期由 `build_tiny_bootrom.py` 校验）：
 #   +0x00 cause_id、+0x08 cause_ip、+0x10 cause_info、
@@ -131,7 +131,7 @@ class ProfileError(ValueError):
     """机器 profile 缺失/非法/无法解析。"""
 
 
-# pt_regs 转储区几何（`spec/Kaiwu`）：rd/rb/ra/rf 四组、每组 64 项、每项 8 B。
+# pt_regs 转储区几何（`sdd/spec/Kaiwu`）：rd/rb/ra/rf 四组、每组 64 项、每项 8 B。
 PT_REGS_BANKS = ("rd", "rb", "ra", "rf")
 PT_REGS_REGS = 64
 PT_REGS_SLOT = 8
@@ -282,7 +282,7 @@ class Profile:
 
     @property
     def machine(self):
-        """QEMU/gem5 机器名（``contracts/exec-envs.yaml`` 的 engine 括号值）。"""
+        """QEMU/gem5 机器名（``sdd/data/exec-envs.yaml`` 的 engine 括号值）。"""
         return self._data["machine"]
 
     @property
@@ -534,7 +534,7 @@ def machine_name(profile=None):
 
 
 def suites(env="tiny"):
-    """执行环境的套件清单（``contracts/tests-matrix.yaml`` 矩阵行）。"""
+    """执行环境的套件清单（``sdd/data/tests-matrix.yaml`` 矩阵行）。"""
     matrix = _load_matrix()
     key = getattr(env, "env", env)
     key = str(key).strip().lower()

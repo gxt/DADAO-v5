@@ -673,7 +673,7 @@ def main() -> int:
     # ISS-left-016: while a live writer owns the shared kernel build tree a
     # suite boot reads a half-rewritten kernel (false red). The
     # read guard refuses to start (rc 75); --allow-concurrent is the logged
-    # escape hatch (docs/Process-07).
+    # escape hatch (sdd/process/Process-07).
     writer_guard.add_arguments(parser)
     parser.add_argument("--suite", default="kselftest",
                         choices=sorted(suite_cases.SUITES),

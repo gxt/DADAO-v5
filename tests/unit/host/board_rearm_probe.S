@@ -1,6 +1,6 @@
 @@ board_rearm_probe.S — offline re-arm probe (unit asset).
 @@
-@@ One board-form Tiny program: writes EXIT_BLOCK (spec/Kaiwu §5.5/§6.2.1),
+@@ One board-form Tiny program: writes EXIT_BLOCK (sdd/spec/Kaiwu §5.5/§6.2.1),
 @@ reports SYS_EXIT through the shared tohost client, and then takes the new
 @@ FPGA return path (`SEMI_TOHOST_EXIT` -> reset -> power_wait).  Two builds
 @@ with different `-defsym EXIT_CODE=<n>` prove that two releases on the same

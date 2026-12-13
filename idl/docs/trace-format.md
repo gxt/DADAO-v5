@@ -2,7 +2,7 @@
 
 > **定位**：一个**机器可读、模型无关**的逐指令 trace 格式，当前真源实现是 `idl/tools/idl_exec_trace.py`（IDL 执行器）与 `idl/tools/idl_qemu_trace.py`（QEMU 观测面派生）。**消费方**：QEMU 逐指令差分；gem5 Minor 与 wuqing 复用同一字段口径（M20 的 golden = wuming RTL）。
 > **样例**：[`trace-sample.jsonl`](trace-sample.jsonl) 由脚本生成（禁止手改），生成/校验命令见 §5。
-> **不引入 ISA 语义**：本文只定义「观测到的架构变化」如何记录与比较；指令语义仍以 `spec/SimRISC-*` + `idl/*.idl` 为准。
+> **不引入 ISA 语义**：本文只定义「观测到的架构变化」如何记录与比较；指令语义仍以 `sdd/spec/SimRISC-*` + `idl/*.idl` 为准。
 
 ## 1. 记录与文件
 
@@ -16,25 +16,25 @@
 - `seq`：整数，本次 trace 内 1-based 序号。
 - `pc`：`"0x" + 16 位十六进制`，该指令的地址（= 当前 IP；DADAO 的 IP 是当前指令地址）。
 - `insn`：`"0x" + 8 位十六进制`，指令字（大端取指）；`null` 表示该记录没有取到指令（正常 trace 不出现）。
-- `id`：`contracts/opcodes.yaml` 的 operation id（助记符 + 格式 + 寄存器组；例 `ld.o_rrii_rd`）。
+- `id`：`sdd/data/opcodes.yaml` 的 operation id（助记符 + 格式 + 寄存器组；例 `ld.o_rrii_rd`）。
 - `mn`：助记符（例 `ld.o`）。
 - `dst`：架构寄存器名列表（`rd0`…`ra63`），**只列值发生变化**的寄存器；顺序固定为 `rd`→`rb`→`rf`→`ra`、组内下标升序。
 - `val`：与 `dst` 并列的 64 位值列表（`"0x" + 16 位十六进制`）。
 - `exc`：`null`，或本指令触发的异常对象：
   - `cfx`：发生异常的 cfx id（Tiny 用例为 `3` hmon 或 `63` power）；
-  - `cause`：`cfx_⟨cfxname⟩_excp_cause_id` 原值（64 位；低 16 位 one-hot cause，wyde3/wyde2 为子原因，见 `spec/DADAO-12 §3.6`）；
+  - `cause`：`cfx_⟨cfxname⟩_excp_cause_id` 原值（64 位；低 16 位 one-hot cause，wyde3/wyde2 为子原因，见 `sdd/spec/DADAO-12 §3.6`）；
   - `ip`：`excp_cause_ip`；`info`：`excp_cause_info`。
 
 `dst`/`val` 是**写回集合**而不是指令操作数字段：同值写回不可观测（两侧同规则），不列出。两条不变量：
 
 - `rb0` 永不列出（`rb0` = IP，由 `pc` 承载）；`rd0` 永不列出（恒 0，写丢弃）。
 - `ra1..ra63` 是逻辑视图的**全部 64 槽**（`ra0` 另按值比）：统一环形约定（映射
-  `phys(i) = 1 + ((base + i) % 63)`，`spec/SimRISC-00 §2.4.3` 与各平台实现）保证
+  `phys(i) = 1 + ((base + i) % 63)`，`sdd/spec/SimRISC-00 §2.4.3` 与各平台实现）保证
   窗口外残留槽也逐槽一致，因此窗口内外的值变化都按值列入。
 
 ## 2. 派生口径（两侧一致）
 
-- `pc`/`insn`：来自**同一份镜像**（ELF `PT_LOAD` 段 + BootROM 的 hmon 段）；`id`/`mn` 由 `contracts/opcodes.yaml` 的编码表译码，不解释语义。
+- `pc`/`insn`：来自**同一份镜像**（ELF `PT_LOAD` 段 + BootROM 的 hmon 段）；`id`/`mn` 由 `sdd/data/opcodes.yaml` 的编码表译码，不解释语义。
 - `dst`/`val`：指令执行前后四寄存器组的差；异常进入不改寄存器组，故异常指令的写回集合通常为空。
 - `exc`：执行器取本条指令的异常帧（`cfx3`/`cfx63` 的 `cg4` 入口记录）；QEMU 侧取「记录间 `cfx3`/`cfx63` 的 `TRAPN/SYNCN/ASYNCN` 计数增量 + 新的入口记录行（`CFXnn PREVM/CID/CIP/CINFO`）」。两侧都要求 `cfx` 的大类计数确实增长，避免「帧值陈旧」误判。
 - **运行模式/cfx code**：不放进记录（字段面只到「寄存器组 + 异常」），但 QEMU 逐指令差分**逐条比较**每条指令后的 `mode` 与 `cfx`（`idl/tools/idl_check_trace.py`）。
@@ -42,7 +42,7 @@
 
 ### 2.1 已知限制（记录，M20 复用时必须知道）
 
-- **`id`/`mn` 不是独立证据**：两侧都由 `contracts/opcodes.yaml` 的**同一张**编码表译码（QEMU 侧不用其反汇编，见 `idl/tools/idl_qemu_trace.py`）。因此两侧 `id`/`mn` 相等只证明「同一指令字经同一张表译成同一 id」，**不能**证明编码表本身与 ISA 一致——该字段的证据力由此让位；编码表与语义的一致性由其它判据承担（`check-idl` 的签名槽对 `tests/data/inst-signature/expected.tsv` 逐槽比对，期望值由 `.S` 内联常量派生）。
+- **`id`/`mn` 不是独立证据**：两侧都由 `sdd/data/opcodes.yaml` 的**同一张**编码表译码（QEMU 侧不用其反汇编，见 `idl/tools/idl_qemu_trace.py`）。因此两侧 `id`/`mn` 相等只证明「同一指令字经同一张表译成同一 id」，**不能**证明编码表本身与 ISA 一致——该字段的证据力由此让位；编码表与语义的一致性由其它判据承担（`check-idl` 的签名槽对 `tests/data/inst-signature/expected.tsv` 逐槽比对，期望值由 `.S` 内联常量派生）。
 - **E3 放宽量（`rd8` 跳过覆盖率）**：`idl_check_trace.py` 逐例打印 `rd8_skip`；全清单（274 例）在 2026-11-25 实测为 **249457 条指令记录**，其中
   - `rd8_skip` = **149766/249457 条记录（60.0%）**——链例在每个检查点用 semihosting 打印，`SYS_WRITEC` 之后 `rd8` 长期处于「不可比」态（E3 的 taint 只在非 semihosting 指令重新写入 `rd8` 且值变化时解除）；
   - 口径：`rd8_skip` 计**记录数**，随用例集变化，引用须用脚本当次输出、不得写死。**覆盖率偏大的直接含义**：`rd8` 值证据力弱，M20 复用本格式时不得把它当独立功能证明，`rd8` 相关指令的功能判据须另配签名槽/定向用例。
@@ -80,7 +80,7 @@ QEMU 侧命令固定为 `-accel tcg,one-insn-per-tb=on -d cpu -D <log>`（QEMU 1
 - **E1（连续重复记录）**：QEMU TB 日志会偶发「同 PC 且状态逐字段相同」的连续记录；折叠。计数 = `dup`。
 - **E2（取指异常不出记录）**：`IALIGN`/取指 `CFXMEM` 的目标地址没有 QEMU 记录，其异常帧落在下一条（handler）记录上；执行器侧没有独立指令记录，异常归并到**前一条**指令。计数 = `ffetch`。
 - **E3（semihosting 定义值）**：`SYS_WRITEC`/`SYS_EXIT*` 无返回值，QEMU 写 `rd8=0xdeadbeef`（`common_semi_dead_cb`，实现约定）；`SYS_CLOCK` 返回宿主时钟（`contract-semihosting §3`：自启动起百分秒，运行间不可复现）。二者都不是架构语义 ⇒ 该步起 `rd8` 退出比对；后续若被非 semihosting 指令重新写入且值变化，恢复比对。计数 = `rd8_skip`（记录数）。
-- **E4（全 64 槽按值比）**：`ra0` + `ra1..ra63` 全部按逻辑视图逐槽比；统一环形约定（映射 `phys(i) = 1 + ((base + i) % 63)`，`spec/SimRISC-00 §2.4.3` 与各平台实现）保证窗口外残留槽也逐槽一致。没有窗口过滤、来源继承或跳过集；`ra_skip` 统计已删除。
+- **E4（全 64 槽按值比）**：`ra0` + `ra1..ra63` 全部按逻辑视图逐槽比；统一环形约定（映射 `phys(i) = 1 + ((base + i) % 63)`，`sdd/spec/SimRISC-00 §2.4.3` 与各平台实现）保证窗口外残留槽也逐槽一致。没有窗口过滤、来源继承或跳过集；`ra_skip` 统计已删除。
 
 除这四类外**不得**放宽：记录数、`pc/insn/id/mn/dst/val/exc`、每条后的 `mode`/`cfx`、退出码、semihosting 字节流都必须相等。
 

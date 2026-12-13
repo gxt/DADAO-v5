@@ -1,5 +1,5 @@
 @@ id：set.zw_rwii_rb.S — set.zw rwii
-@@ 语义：rbHA 的 wyde(wpN) ← immu16，其余 48 位**清 0**（含 [63:48]，`spec/SimRISC-03` 注：地址高位）
+@@ 语义：rbHA 的 wyde(wpN) ← immu16，其余 48 位**清 0**（含 [63:48]，`sdd/spec/SimRISC-03` 注：地址高位）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 目的在 rd 直接比；在 rb/rf 用同组 `st.o` 落到 SCRATCH 再逐字节比 —— 不借被测指令； 期望内联；`_MEM` 变体的期望从 WDATA 装载（不经任何 rwii 指令）⇒ 期望不由被测指令自证。
 

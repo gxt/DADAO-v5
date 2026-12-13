@@ -6,7 +6,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 
 ## 与其它 ISA 的差异盘点（参考）
 
-`gem5-diff-vs-other-isas.md`：只读盘点的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比，**覆盖 `--cpu-type {atomic,timing}` × `--profile {tiny,vast}` 四组**。**只读分析的结论汇总，不是实现判据**（判据在 `spec/` 与 `.tao/contracts/`）。
+`gem5-diff-vs-other-isas.md`：只读盘点的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比，**覆盖 `--cpu-type {atomic,timing}` × `--profile {tiny,vast}` 四组**。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。
 
 ## 当前状态（B0–B7 全部落地）
 
@@ -235,7 +235,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   路径 `ENOENT`，未知位 `EINVAL`，其余转发宿主 `faccessat2`）。**输出捕获口径
   **：guest fd1/fd2 分别落两个宿主文件
   （`--guest-stdout`/`--guest-stderr`），每次 `write`/`writev` 逐次透传、两路
-  不合并；判据按 `docs/Process-09` **分通道逐字节**比对（stdout 对
+  不合并；判据按 `sdd/process/Process-09` **分通道逐字节**比对（stdout 对
   stdout、stderr 对 stderr，各自独立），上游单流参考由拆分器按源码的 stderr
   格式串拆两路。`ISS-362`/`ISS-367`（`neural`/`pcompress2`）的「同长度不同
   内容」是旧驱动把两路按 stdout 在前拼接、而单流参考按 stderr 在前（上游
@@ -384,7 +384,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
     fd 表、信号 disposition 共享；栈、`rb3`（TP）与每线程 Linux 状态
     （`ThreadState`：阻塞掩码、pending 集合、备用栈、clear-tid、robust
     list、tid）私有。`CLONE_SETTLS` 把 `tls` 参数写进子线程 `rb3`
-    （QEMU `cpu_set_tls` 等价，spec/DADAO-21 + contract-dynlink
+    （QEMU `cpu_set_tls` 等价，sdd/spec/DADAO-21 + contract-dynlink
     既有的 `rb3=rbtp` 定义）；不分配 TLS block、不另造 TLS 模型。
   - **futex 与 gem5 事件队列**：`FUTEX_WAIT`/`WAIT_BITSET` 把该线程
     `suspend()` 并挂到模拟器自己的等待队列（键 = (进程, 地址) + bitset），
@@ -455,7 +455,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **构成**：`DadaoTimingSimpleCPU`（`BaseTimingSimpleCPU` + `DadaoCPU`，
   `mmu = DadaoMMU()`）→ `NoncoherentXBar` → 单个 `SimpleMemory`，1 GHz。
   访存延迟不写死在脚本里：从生成周期表的 `memory_system:` 段读
-  （`--cycle-table contracts/wuming-cycles.yaml`），`gen_wuming_cycles.py --check`
+  （`--cycle-table sdd/data/wuming-cycles.yaml`），`gen_wuming_cycles.py --check`
   保证它仍是文档的活解析；缺段/缺键直接退出，不回退手抄默认值。
 - **`--wuming-cycles`**：打开逐指令周期模型（`DadaoISA.enable_wuming_cycles`，
   关 = 上游 1 拍/指令 + 指令侧内存时序）；`sim/tools/gem5/compare_chipyard.py`
@@ -500,7 +500,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `ELFDATA2MSB`/`ET_EXEC`/`e_flags&0xff==1`/无 `PT_INTERP`/
   `p_vaddr==p_paddr`/`p_filesz<=p_memsz`/段与入口均在 ROM∪SRAM；ELF 与
   `--bootrom` 同给 ⇒ fatal。平台不写 SP。
-- **fault → 退出码**（无异常向量，首个 fault 锁定；spec/Kaiwu）：
+- **fault → 退出码**（无异常向量，首个 fault 锁定；sdd/spec/Kaiwu）：
   monitor 段 `0xC0 | (运行模式 << 4) | 异常位索引`（`CFXMEM`=1、
   `CFXREG`=2、`CFXPERM`=7、`ILLI`=8、`UNDI`=9、`RASOF`=10、`RASUF`=11、
   `MALIGN`=12、`IALIGN`=13；未映射归 `CFXMEM`）；`CFXTRAP`/`CFXESC` 进
@@ -534,7 +534,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   权限/委派、cfx_pmem DMA、cfx_time/cfx_hart 与异步仲裁）、
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
   命名」）。**无** cache/设备/GDB/checkpoint/多核；`mem_mode=atomic`。
-- **几何**（`--dump-geometry`，与 `contracts/machine.yaml` `vast` 逐项一致；
+- **几何**（`--dump-geometry`，与 `sdd/data/machine.yaml` `vast` 逐项一致；
   用户 2026-11-29 裁定）：
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
   `0xffff_ffff_0000`（= 起始）；PA RAM `[0, 1 GiB)`；十个核内 SRAM
@@ -546,10 +546,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   power `0xffff_0000_0000` 各 8 KiB。raw/ELF body 基址 `0x10_0000`，
   `entry=0x10_0000`、`SP=0x7fff_0000`（由 power 设置；测试侧布局）。
   ELF `PT_LOAD`/`e_entry` 允许落 PA RAM 或 umon/smon/hmon 三个 mode SRAM
-  （Vast 测试载体按运行模式落位，`spec/Kaiwu` 测试约定）。
+  （Vast 测试载体按运行模式落位，`sdd/spec/Kaiwu` 测试约定）。
 - **复位**：`PC=rb0=0xffff_ffff_0000`，`rb1..=0`、`rf0=0x7FF8_0000_7FC0_0000`、
   其余 GPR/RA=0；`inner_run_mode=hypv`、`inner_cfx_code=63`、`ptw_enable=0`、
-  `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `spec/DADAO-12` / `DADAO-13`。
+  `PTBR=0`、TLB 空、ASID=0；cfx 复位行按 `sdd/spec/DADAO-12` / `DADAO-13`。
 - **地址路由**：十个核内 SRAM 窗口先于其它规则命中（`paddr = 窗口基址 +
   内部偏移`；cfx0 的 umon 窗口从内存窗口 VA 区间中划出，**不需要页表**，与
   RTL 的 banked scratchpad 同读法）；BootROM 读/取指、写 ⇒ `ILLI`；
@@ -559,7 +559,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `PTWFAULT`（`1<<15`，`CFXPERM`/`CFXMEM` = 0），细节是 `cfx_ptw cg8 rc4` 的
   16 位 one-hot（bit0–7 `MISS*`、bit8–14 `NU/NJ/NS/NH/NR/NW/NXPERM`、bit15
   `PTWACCERR`）；`cause_info` = 访问 VA（`PTWACCERR` = PTE 物理地址），
-  `PTWFAULT` 与 `PTWACCERR` 不互换（`spec/DADAO-12`）。某 cfx 的
+  `PTWFAULT` 与 `PTWACCERR` 不互换（`sdd/spec/DADAO-12`）。某 cfx 的
   SRAM 窗口外、且不属该 cfx 其它空间（如 cfx63 的 BootROM）⇒ `CFXMEM`；
   保留 cfxha 普通 ld/st ⇒ `CFXMEM`；其它未映射 ⇒ `CFXMEM`。cfx 来源掩码拒绝
   只置 `CFXPERM`，`cause_info` 按轴取地址。
@@ -625,7 +625,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   RW）、`cg8 rc1 uart_exist`（RO，本机 1）、`cg16 rc16/17/18` mask/pending/
   ack（bit32 = UART32、bit33 = UART33，mask 复位全 1、pending RO、ack W1C）。
   UART 中断是异步源：源身份 = cfxha 61，`async_src_frame` 的 bit61；本平台
-  不接 UART 设备（`spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
+  不接 UART 设备（`sdd/spec/Kaiwu`：Vast 无 debug/UART），故没有硬件事件置
   pending——寄存器面与源接口按契约实现并在仲裁里参与判定（与 TIMER/DMA 同一
   代码路径），但本机 pending 恒为 0。
 - **cfx_blk（cfx33）**：`cg8 rc0`–`rc5`（exist / 扇区大小 /
@@ -659,14 +659,14 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   块）、`--max-ticks`、
   `--dump-geometry`、semihosting 选项同 Tiny。
 - **profile 命名**：profile 概念 `Node` → `Vast`（用户裁定 2026-11-08；
-  `spec/Kaiwu` 同版改名）。过渡别名（`--profile node`）已在
+  `sdd/spec/Kaiwu` 同版改名）。过渡别名（`--profile node`）已在
   已移除：`--profile` 只接受 `tiny`/`vast`，旧名按 argparse
   invalid choice（rc=2）拒绝，不再映射。C++ 侧机器 id
   （`fs_workload.cc` 的 `profile` 取值、`NodeState`/`node_*` 源文件名）
   不在本次改名范围，Python profile 名由 `fs.py` 映射到该内部 id。
 - **已知限制**：无 cache/时序/设备/GDB/checkpoint/多核；hmon/smon 由 BootROM
   固件在 guest 内运行，平台不单独建模；
-  `spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
+  `sdd/spec/Kaiwu` 的 `0x0200_...` 窗口未实现（依用户口径用 identity，
   冲突见 `ISS-340`）；picolibc 不跑（Vast profile）。
 
 ## semihosting 调用机制与安全边界
@@ -713,12 +713,12 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），
-  清单见 `series`；规范 `docs/Process-01-组件补丁组织与构建编排.md`。
+  清单见 `series`；规范 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
 - 规模（2026-11-25 现场统计，`series` 行数 = 磁盘补丁数）：**106 份**；
   相对 Tiny 后新增 8（Node 的 `node_{cfx,tlb,mmu}` + 3 个 Python
   子类/别名），修改 `configs/dadao/fs.py`、`DadaoFsWorkload.py`、`SConscript`、
   `fs_machine.{hh,cc}`、`fs_workload.{hh,cc}`、`inst.cc`、`isa.{hh,cc}`。
-- 解码表由 `sim/tools/gem5/gen_decode_table.py` 从 `contracts/opcodes.yaml` +
+- 解码表由 `sim/tools/gem5/gen_decode_table.py` 从 `sdd/data/opcodes.yaml` +
   语义矩阵生成；`--check` 为漂移门控（不手工编辑 `.inc`）。
   生成器内置守护：scaleB 第三操作数必须是 `rdhd/rd`（旧 `rfhd/rf`
   直接拒绝），12 条 `sc.*` 必须保留 `dst_rd0` + `rdhb != rd0`。

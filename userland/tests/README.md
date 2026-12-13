@@ -35,7 +35,7 @@ python3 userland/tests/check_userland.py --build-dir <dir> --work <dir>
 ## 门控层级
 
 **按需模块门控（L2 候选），不进 L1。** 它启动内核、跑 gem5 FS，分钟级，
-不满足 L1「仓库完整性 + 组件可用性」的秒级判据（`docs/Process-07`）。L2/L3
+不满足 L1「仓库完整性 + 组件可用性」的秒级判据（`sdd/process/Process-07`）。L2/L3
 归并留给里程碑收尾时由主会话决定；本目录只保证 `make check-userland` 可独立调。
 
 ## 已知平台限制（门控绕行）

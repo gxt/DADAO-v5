@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """spec 引用审计器 — Check 1 引用有效性 + Check 2 无引用规范断言.
 
-审计对象: .tao/contracts/contract-*.md
-引用目标: spec/*.md (SimRISC-00~12, DADAO-11~23, Toolchain-01, Machine-01/Kaiwu)
+审计对象: sdd/contracts/contract-*.md
+引用目标: sdd/spec/*.md (SimRISC-00~12, DADAO-11~23, Toolchain-01, Machine-01/Kaiwu)
 
 Check 1: 每个 [SimRISC-XX §...] / [DADAO-XX §...] / [Toolchain-01 §...] /
-         [Machine-01 §...] / [Kaiwu §...] 可解析到 spec/ 真实内容。
+         [Machine-01 §...] / [Kaiwu §...] 可解析到 sdd/spec/ 真实内容。
          前缀集按**现场实际出现**的册登记（ISS-521：非 SimRISC 册同样纳入；
          DADAO-11~23 早已在册，缺口为 `Kaiwu` 与 `Machine-01` 同册两码）。
          三类命中: 标题(#1~4) > 粗体引子(> **X**：/ **X**) > 正文行。
@@ -77,7 +77,7 @@ SPEC_PREFIX_MAP = {
     # v5 自定册: 与 SimRISC-/DADAO- 同等校验（此前缺席 ⇒ 引用不可见）。
     "Toolchain-01": "Toolchain-01-汇编语言.md",
     "Machine-01":   "Kaiwu-测试机运行环境.md",
-    # ISS-521: 同一册的现场引用码是 `Kaiwu`（`spec/README.md` 册名），与
+    # ISS-521: 同一册的现场引用码是 `Kaiwu`（`sdd/spec/README.md` 册名），与
     # `Machine-01` 并存；此前不在前缀集 ⇒ 该册标题型引用不校章号。
     "Kaiwu":        "Kaiwu-测试机运行环境.md",
 }
@@ -286,8 +286,8 @@ def _text_matches(text: str, section: str) -> bool:
     No arbitrary substring (§数据表 must NOT match 数据表示).
     Allows §版本 to match **版本：0.5.3** and §RD寄存器 to match
     RD寄存器（Data registers）.
-    Backticks are ignored: §附：与上游 spec/ 的关系 matches the
-    header `## 附：与上游 spec/ 的关系`.
+    Backticks are ignored: §附：与上游 sdd/spec/ 的关系 matches the
+    header `## 附：与上游 sdd/spec/ 的关系`.
     """
     if section == text:
         return True
@@ -889,14 +889,14 @@ def main():
     parser.add_argument(
         "--contract-dir",
         type=Path,
-        default=default_root / ".tao" / "contracts",
-        help="合约文件目录 (default: .tao/contracts)",
+        default=default_root / "sdd" / "contracts",
+        help="合约文件目录 (default: sdd/contracts)",
     )
     parser.add_argument(
         "--spec-dir",
         type=Path,
-        default=default_root / "spec",
-        help="spec 文件目录 (default: spec/)",
+        default=default_root / "sdd" / "spec",
+        help="spec 文件目录 (default: sdd/spec/)",
     )
     parser.add_argument(
         "--self-test",

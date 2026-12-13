@@ -1,7 +1,7 @@
 @@ id：ftsclb_orrr_rf.S — ftsclb orrr
 @@ 语义：缩放：ftsclb rfHB, rfHC, rdHD
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
-@@ `ft` 形式只写目的低 32 位、高 32 位保持原值（`spec/SimRISC-07`）
+@@ `ft` 形式只写目的低 32 位、高 32 位保持原值（`sdd/spec/SimRISC-07`）
 
 	.include "tests/inst/macros/inst_test.inc"
 	.include "tests/inst/07-floating-point/07-floating-point.inc"

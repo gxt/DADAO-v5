@@ -1,7 +1,7 @@
 @@ probe_kernel.S — Kaiwu-Vast K1 minimal kernel probe
 @@
 @@ This is NOT Linux: it is the smallest possible kernel-shaped payload that
-@@ proves the K1 handover (spec/Kaiwu) on QEMU.  It is entered by
+@@ proves the K1 handover (sdd/spec/Kaiwu) on QEMU.  It is entered by
 @@ smon's `escape cfx_smon`（cg5 rc2 = kernel_base）at the VA kernel_base with
 @@   rb16 = entry VA, rb17 = boot info VA, rb3 = 0, run mode supv,
 @@   cfxcode smon (2), PTW on (PTBR = 0, prebuilt page table), async masked.
@@ -18,7 +18,7 @@
 @@   rd30        self-check failure mask (bit n-1 = check n failed; 0 = pass)
 @@
 @@ Self-check: every expectation is a --defsym value derived by
-@@ sim/tools/qemu/k0_boot_probe.py from contracts/linux-boot.yaml plus the actual
+@@ sim/tools/qemu/k0_boot_probe.py from sdd/data/linux-boot.yaml plus the actual
 @@ image size, so the guest oracle never restates the implementation.
 @@ Exit: semihosting SYS_EXIT (service 0x18, block in RAM).  Code 0 = all
 @@ checks pass; 0xD0 | n = the first failing check (n as in README.md; for
@@ -31,7 +31,7 @@
 
 
 	@@ CHK64 idx, reg, exp: compare `reg` with the 64-bit constant `exp` (a
-	@@ --defsym value derived from contracts/linux-boot.yaml) and leave on the
+	@@ --defsym value derived from sdd/data/linux-boot.yaml) and leave on the
 	@@ first mismatch (rd30 bit idx-1 + exit code 0xD0|idx).
 	.macro	CHK64 idx, reg, exp
 	set.rd	rd2, \exp

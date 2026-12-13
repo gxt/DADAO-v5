@@ -4,7 +4,7 @@
 Spec sources (expectations derived from the documents, never from the QEMU
 implementation):
 
-  * spec/DADAO-12-SEE-主管系统运行环境.md §4.12 (cfx_blk):
+  * sdd/spec/DADAO-12-SEE-主管系统运行环境.md §4.12 (cfx_blk):
       cg8  INFO geometry  (exist / sector size / total sectors lo+hi / flags /
                            max transfer; all RO, refreshed by INFO)
       cg15 LBA lo+hi, count, DMA lo+hi (56-bit PA, 8-byte aligned), cmd
@@ -12,9 +12,9 @@ implementation):
            (BUSY RO / DONE W1C / ERROR W1C), err_code (RO, clear on ERROR W1C)
       cg16 irq mask/pending/ack (bit0 = command completion)
       INFO/READ/WRITE/FLUSH; one command at a time; BUSY ignores cg15 writes.
-  * .tao/contracts/contract-see.md (Tiny/Vast cfx implementation scope,
+  * sdd/contracts/contract-see.md (Tiny/Vast cfx implementation scope,
     CFXREG for an unimplemented cfx, ILLI for trap to an unimplemented cfx).
-  * spec/Kaiwu-测试机运行环境.md §3/§4.4 (Tiny: cfx register access => CFXREG,
+  * sdd/spec/Kaiwu-测试机运行环境.md §3/§4.4 (Tiny: cfx register access => CFXREG,
     trap/escape to an unimplemented cfx => ILLI; reserved cfxha => ILLI).
 
 Observation channel: self-checking guest; the semihosting SYS_EXIT code is
@@ -618,7 +618,7 @@ def _tiny_no_cfx33():
     load_rd(a, 30, 0)
     cfx_wr(a, 33, 8, 0, 20)
     eq_const(a, 30, CAUSE_CFXREG, "fail")
-    # 2. trap and escape cfx33 => ILLI (spec/Kaiwu §3/§4.4 Tiny convention)
+    # 2. trap and escape cfx33 => ILLI (sdd/spec/Kaiwu §3/§4.4 Tiny convention)
     load_rd(a, 30, 0)
     a.emit(_p.trap(33, 0))
     eq_const(a, 30, CAUSE_ILLI, "fail")

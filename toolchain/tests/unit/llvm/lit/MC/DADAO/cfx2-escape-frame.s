@@ -10,12 +10,12 @@
 @@ **`escape cfxHA`**（只提供 cfxHA 操作数）。
 @@
 @@ 机器码布局不变：op=0x7E、cfxha[23:18]、imms18[17:0]；但 imms18 是
-@@ SBZ，必须为 0（contracts/opcodes.yaml `escape_ciii_cfx` legality
+@@ SBZ，必须为 0（sdd/data/opcodes.yaml `escape_ciii_cfx` legality
 @@ `imms18 == 0`）。旧的 `escape cfxHA, [excp_cause_ip, 0/4/8]` 偏移 /
 @@ 帧选择位写法已作废（见 cfx2-escape-frame-err.s）；返回点由软件写
 @@ `cg5 rc2`（escape ip，SimRISC-11/ DADAO-12）。
 @@
-@@ 编码独立派生自 contracts/opcodes.yaml（0x7E | cfxha<<18 | imms18，
+@@ 编码独立派生自 sdd/data/opcodes.yaml（0x7E | cfxha<<18 | imms18，
 @@ imms18 = 0），由同目录 validate_cfx_vectors.py 从契约重算并比对
 @@ `@enc`/`OBJ`。反汇编只回显 `escape cfxHA`，不含偏移/帧选择。
 

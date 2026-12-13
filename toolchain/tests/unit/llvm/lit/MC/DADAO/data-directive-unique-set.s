@@ -7,7 +7,7 @@
 @@ RUN: echo '.dd.t32 (1<<24)|7'    | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 @@ RUN: echo '.dd.o64 ext'          | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 
-@@ Data-directive unique set (spec/Toolchain-01).
+@@ Data-directive unique set (sdd/spec/Toolchain-01).
 @@
 @@fixes the ONLY data directives of the DADAO assembly language to the
 @@ Knuth/MMIX data-length names `.dd.b08` / `.dd.w16` / `.dd.t32` / `.dd.o64`;
@@ -92,7 +92,7 @@
 @@ RUN: echo '.p2align 3'      | %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null
 
 @@ REJ: unsupported directive '[[NAME]]' (data directive outside the DADAO unique set
-@@ REJ-SAME: spec/Toolchain-01
+@@ REJ-SAME: sdd/spec/Toolchain-01
 @@ OCTA: unsupported directive '[[NAME]]' (GAS 16-byte octa)
 @@ WORD: unknown directive
 @@ NOTSUP: [[NAME]] not currently supported for this target

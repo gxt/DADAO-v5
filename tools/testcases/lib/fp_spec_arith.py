@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec-exact arithmetic primitives for the B7 FP family (fma + bit packing).
 
-本模块是 **spec 精确算术**（`spec/SimRISC-07`），**不是测试判据**。测试判据一律是
+本模块是 **spec 精确算术**（`sdd/spec/SimRISC-07`），**不是测试判据**。测试判据一律是
 `.S` 内联期望（`tests/inst/07-floating-point/*.S`）。这里只提供「按 spec 精确算一个
 结果」的原语，供 `sim/tools/gem5/b7_ref.py` 复用 bit 级编解码，并作为 B7 三实现互证
 （`b7_ref` 自身实现 / 本模块 / 本模块 `--selftest` 的 host-float 复算）中的一路。
@@ -12,11 +12,11 @@
 
 Spec sources (expectations are derived from these, NEVER from QEMU/LLVM and
 never from softfloat or a host ``fma``):
-  * spec/SimRISC-07 融合乘加（fusedMultiplyAdd） -- exact product,
+  * sdd/spec/SimRISC-07 融合乘加（fusedMultiplyAdd） -- exact product,
     ONE rounding of the exact sum, rf0[33:32] mode, the special-value rules
     (qNaN/sNaN, ``0 x Inf``, ``Inf + (-Inf)``, zero sign, OF/UF/NX);
-  * .tao/contracts/contract-fp.md `fma` -- the same, frozen;
-  * spec/SimRISC-00 §浮点状态寄存器 / contract-fp.md -- rf0 layout:
+  * sdd/contracts/contract-fp.md `fma` -- the same, frozen;
+  * sdd/spec/SimRISC-00 §浮点状态寄存器 / contract-fp.md -- rf0 layout:
     ``[33:32]`` round mode, ``[4:0]`` flags (NV DZ OF UF NX); writes update only
     those bits;
   * ADR-0004 D2 -- rf0 reset value ``0x7FF8_0000_7FC0_0000``.

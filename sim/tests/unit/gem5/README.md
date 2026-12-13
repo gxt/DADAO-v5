@@ -50,7 +50,7 @@ python3 sim/tests/unit/gem5/check_tiny_hmon.py \
 
 - 退出码：`0` 全部检查通过；`1` 任一检查失败（含负例探针未按预期失败）；
   `2` 缺构建输入（gem5/config/工具链）。
-- 判据来源：`tiny_hmon/expected.yaml` 独立派生自 `spec/`，对比 guest 导出的结果表、
+- 判据来源：`tiny_hmon/expected.yaml` 独立派生自 `sdd/spec/`，对比 guest 导出的结果表、
   guest 退出码 `0x21` 与 console 的 `hmon-ok` 行。
 - 耗时：一次运行含正例 + 多个负例探针（无 BootROM / BootROM 截断 / PT_LOAD 改写 /
   `e_entry` 未固定）的 gem5 启动，实际墙钟随 gem5 构建类型与主机变化；不设门控

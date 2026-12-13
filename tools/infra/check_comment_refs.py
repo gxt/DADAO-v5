@@ -11,8 +11,8 @@ Why (user 2026-12-02):
 Scope / exemptions:
   The scan surface is fixed to ``hdl/``, ``sim/``, ``kernel/``,
   ``tests/``, ``tools/``, ``docs/`` and ``toolchain/``.  Normative sources
-  (``spec/``, ``contracts/``, ``idl/``,
-  ``.tao/contracts/``), decisions (``.tao/adr/``), task books
+  (``sdd/spec/``, ``sdd/data/``, ``idl/``,
+  ``sdd/contracts/``), decisions (``.tao/adr/``), task books
   (``.tao/tasks/``) and any ``archive/`` directory are not in that surface (or
   are skipped as history), so no exemption table is needed for them.
 
@@ -20,7 +20,7 @@ Scope / exemptions:
   first five lines carry the ``现场生成，勿手改`` marker, or that is listed in
   ``EXEMPT_DOCS`` (the cycle model is parsed by
   ``sim/tools/gem5/gen_wuming_cycles.py``: any edit invalidates
-  ``contracts/wuming-cycles.yaml`` and the generated C++).  Such docs must be
+  ``sdd/data/wuming-cycles.yaml`` and the generated C++).  Such docs must be
   changed through their generator, never by hand; they are generated data and
   are outside phase B's hand-edit scope.
 
@@ -83,7 +83,7 @@ STRUCTURAL_RE = re.compile(
 TAG_RE = re.compile(r"\[[A-Za-z0-9._-]+\s*" + SIGN + r"[0-9]")
 
 # Normative sources kept as-is (for the --classify inventory only; not scanned).
-NORMATIVE_ROOTS = ("spec", ".tao/contracts", "contracts", "idl", ".tao/adr", ".tao/tasks", ".tao/archive")
+NORMATIVE_ROOTS = ("sdd/spec", "sdd/contracts", "sdd/data", "idl", ".tao/adr", ".tao/tasks", ".tao/archive")
 
 # Generated/machine data kept as-is (phase B never hand-edits these).
 GENERATED_PREFIXES = ("tests/data/",)
@@ -350,8 +350,8 @@ def self_test() -> int:
         _write(root, "docs/d.md", f"see {SIGN}3\n")
         # The next two trees are outside the fixed scan surface (not evidence);
         # docs/archive exercises the archive-segment exemption.
-        _write(root, "spec/s.md", f"{SIGN}9.9 spec keeps numbers\n")
-        _write(root, ".tao/contracts/e.md", f"{SIGN}4.4 contract keeps numbers\n")
+        _write(root, "sdd/spec/s.md", f"{SIGN}9.9 spec keeps numbers\n")
+        _write(root, "sdd/contracts/e.md", f"{SIGN}4.4 contract keeps numbers\n")
         _write(root, "docs/archive/z.md", f"{SIGN}1 history\n")
         # Generated docs are exempt: marker in the head, or explicit list.
         _write(root, "docs/TestReports/gen.md", f"<!-- {EXEMPT_DOC_MARKER} -->\n{SIGN}5.4\n")

@@ -54,17 +54,17 @@ SEMIHOST_TAG = 0x3FF00
 SYS_WRITEC = 0x03
 SYS_WRITE = 0x05
 # semihosting 的 cfxha 固定 = cfx_hmon(3)：`contract-semihosting §1` /
-# `spec/Kaiwu §5.1`（`cfxha == 3` 且 `immu18[17:8] == 0x3FF`）；别名数值见
-# `.tao/contracts/contract-cfx-aliases.md`。调用点不得写裸 3。
+# `sdd/spec/Kaiwu §5.1`（`cfxha == 3` 且 `immu18[17:8] == 0x3FF`）；别名数值见
+# `sdd/contracts/contract-cfx-aliases.md`。调用点不得写裸 3。
 SEMIHOST_CFXHA = 3
 
-# 退出码的 monitor/fault 段（`spec/Kaiwu`，原 `run_qemu_test.py`；ISS-m20-059
+# 退出码的 monitor/fault 段（`sdd/spec/Kaiwu`，原 `run_qemu_test.py`；ISS-m20-059
 # 随 YAML 载体退役迁入本模块，供 ee-tiny 驱动解释 guest 退出码）。
 EXIT_FAULT_MIN = 0x80
 EXIT_FAULT_MAX = 0xFF
 EXIT_MONITOR_MIN = 0xC0
 
-# `spec/DADAO-12 §1`：只有这些 cfxHA 有定义（其余为 reserved）。0x80–0xBF
+# `sdd/spec/DADAO-12 §1`：只有这些 cfxHA 有定义（其余为 reserved）。0x80–0xBF
 # 退出码的 bit5:0 是 cfxHA，但 reserved（6-14/16-31/34-60）不得造 `CFX<..>`
 # 名——141（128+SIGPIPE 13）不是 CFX13。
 OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
@@ -308,14 +308,14 @@ def _capture_qemu(image, bootrom, out, log, timeout, qemu="qemu-system-dadao"):
 
 
 CYCLE_TABLE = (Path(__file__).resolve().parents[2]
-               / "contracts" / "wuming-cycles.yaml")
+               / "sdd" / "data" / "wuming-cycles.yaml")
 
 
 def _with_cycle_table(extra) -> list:
     """Add an absolute ``--cycle-table`` when ``--cpu-type timing`` is used.
 
     gem5 ``fs.py``/``se.py`` exit non-zero for ``--cpu-type timing`` without a
-    cycle table, and the config default (``contracts/wuming-cycles.yaml``) is
+    cycle table, and the config default (``sdd/data/wuming-cycles.yaml``) is
     relative to gem5's ``--outdir`` cwd, so it only works when the caller
     exports ``DADAO_WUMING_CYCLE_TABLE``.  Drivers that pass timing through
     ``--gem5-args`` (l2/l3/s1) would otherwise be red; make the table explicit

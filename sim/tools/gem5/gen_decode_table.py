@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the DADAO gem5 decode table and its 263-row assertion corpus.
 
-Spec-first: the decode table is derived from ``contracts/opcodes.yaml`` (the
-machine-readable projection of ``.tao/contracts/contract-isa.md`` /
+Spec-first: the decode table is derived from ``sdd/data/opcodes.yaml`` (the
+machine-readable projection of ``sdd/contracts/contract-isa.md`` /
 ``contract-fp.md``); the assertions are derived from
 ``tests/data`` (the frozen semantic-matrix snapshot).
 The two inputs are cross-checked row by row, so a drift in either side fails
@@ -14,7 +14,7 @@ carries that the contracts have retired) are named explicitly in
 ``MATRIX_ABSENT_CONTRACT_REF`` / ``MATRIX_RETIRED_IDS`` below: an id of either
 kind that is *not* listed fails the generator, and a listed id that does not
 appear in the expected side fails too.  Every other column of an added id is
-still validated against ``contracts/opcodes.yaml``.
+still validated against ``sdd/data/opcodes.yaml``.
 
 Outputs (all generated, never hand-edited):
 
@@ -50,12 +50,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.spec.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
+from sdd.tools.cfx_allocation import allocated_expr, load_allocated  # noqa: E402
 
 # The snapshot under tests/data keeps its historical file name; resolve it
 # by pattern so no task id is repeated in code.
 MATRIX = next((ROOT / "tests/data").glob("*-semantic-matrix.tsv"))
-OPCODES = ROOT / "contracts/opcodes.yaml"
+OPCODES = ROOT / "sdd/data/opcodes.yaml"
 ASSERT_TSV = ROOT / "sim/gem5/decode-assertions.tsv"
 NEGATIVE_TSV = ROOT / "sim/gem5/decode-negative.tsv"
 
@@ -248,7 +248,7 @@ def batch_of(row: dict, entry_id: str) -> str:
         return "B4"
     if ref.startswith(("contract-isa §13", "contract-isa §14")):
         return "B6"
-    if ref.startswith("spec/SimRISC-04"):
+    if ref.startswith("sdd/spec/SimRISC-04"):
         return "B3"
     fail(f"{entry_id}: unmapped contract_ref {ref!r}")
 
@@ -256,10 +256,10 @@ def batch_of(row: dict, entry_id: str) -> str:
 def load_entries() -> list[Entry]:
     opcodes = load_yaml(OPCODES)
     if not isinstance(opcodes, list):
-        fail("contracts/opcodes.yaml is not a list")
+        fail("sdd/data/opcodes.yaml is not a list")
     contract_ids = [raw["id"] for raw in opcodes]
     if len(set(contract_ids)) != len(contract_ids):
-        fail("contracts/opcodes.yaml has duplicate ids")
+        fail("sdd/data/opcodes.yaml has duplicate ids")
 
     with MATRIX.open(newline="", encoding="utf-8") as stream:
         matrix_rows = list(csv.DictReader(stream, delimiter="\t"))
@@ -272,11 +272,11 @@ def load_entries() -> list[Entry]:
     # either side fails instead of silently producing a stale table.
     unknown = sorted(set(matrix) - set(contract_ids) - set(MATRIX_RETIRED_IDS))
     if unknown:
-        fail(f"matrix rows {unknown} are neither in contracts/opcodes.yaml nor "
+        fail(f"matrix rows {unknown} are neither in sdd/data/opcodes.yaml nor "
              "in MATRIX_RETIRED_IDS")
     revived = sorted(set(MATRIX_RETIRED_IDS) & set(contract_ids))
     if revived:
-        fail(f"retired ids {revived} are back in contracts/opcodes.yaml")
+        fail(f"retired ids {revived} are back in sdd/data/opcodes.yaml")
     missing = sorted(set(contract_ids) - set(matrix))
     if missing != sorted(MATRIX_ABSENT_CONTRACT_REF):
         fail(f"ids missing from the matrix {missing} != "
@@ -419,7 +419,7 @@ def validate_spec181t(entries: list[Entry]) -> None:
     for entry_id in SCALE_RD_EXPONENT_IDS:
         entry = by_id.get(entry_id)
         if entry is None:
-            fail(f"{entry_id}: missing from contracts/opcodes.yaml "
+            fail(f"{entry_id}: missing from sdd/data/opcodes.yaml "
                  "(F5.2 C1)")
         if len(entry.fields) != 3:
             fail(f"{entry_id}: {len(entry.fields)} fields, expected 3")
@@ -436,7 +436,7 @@ def validate_spec181t(entries: list[Entry]) -> None:
     for entry_id in SC_RD0_IDS:
         entry = by_id.get(entry_id)
         if entry is None:
-            fail(f"{entry_id}: missing from contracts/opcodes.yaml "
+            fail(f"{entry_id}: missing from sdd/data/opcodes.yaml "
                  "(F8.2)")
         if "dst_rd0" not in entry.rules:
             fail(f"{entry_id}: dst_rd0 rule reference missing "
@@ -468,7 +468,7 @@ def validate_rf2rf(entries: list[Entry]) -> None:
     by_id = {entry.id: entry for entry in entries}
     entry = by_id.get(RF2RF_ID)
     if entry is None:
-        fail(f"{RF2RF_ID}: missing from contracts/opcodes.yaml "
+        fail(f"{RF2RF_ID}: missing from sdd/data/opcodes.yaml "
              "(rf-group block copy)")
     if (entry.fmt, entry.ha) != ("orri", 0x3C):
         fail(f"{RF2RF_ID}: format/ha {entry.fmt}/0x{entry.ha:02x}, "
@@ -540,15 +540,15 @@ def cpp_str(text: str) -> str:
 def cfx_allocated_codes(entries: list[Entry]) -> tuple[set[int], str]:
     """Allocated cfxha codes (0..63) and their contract legality expression.
 
-    The allocation is derived from .tao/contracts/contract-cfx-aliases.md
-    (through ``tools/spec/cfx_allocation.py``) and cross-checked against
-    ``contracts/opcodes.yaml`` ``trap_ciii_cfx.legality``: the two projections
+    The allocation is derived from sdd/contracts/contract-cfx-aliases.md
+    (through ``sdd/tools/cfx_allocation.py``) and cross-checked against
+    ``sdd/data/opcodes.yaml`` ``trap_ciii_cfx.legality``: the two projections
     must be the same expression.  A drift on either side fails generation
     instead of emitting a stale table.
     """
     entry = next((e for e in entries if e.id == "trap_ciii_cfx"), None)
     if entry is None:
-        fail("contracts/opcodes.yaml has no trap_ciii_cfx row")
+        fail("sdd/data/opcodes.yaml has no trap_ciii_cfx row")
     if len(entry.legality) != 1:
         fail(f"trap_ciii_cfx: expected one cfxha legality expression, got "
              f"{list(entry.legality)}")
@@ -556,7 +556,7 @@ def cfx_allocated_codes(entries: list[Entry]) -> tuple[set[int], str]:
     expected = allocated_expr(codes)
     if entry.legality[0] != expected:
         fail(f"trap_ciii_cfx legality {entry.legality[0]!r} != derived "
-             f"{expected!r} (.tao/contracts/contract-cfx-aliases.md §1)")
+             f"{expected!r} (sdd/contracts/contract-cfx-aliases.md §1)")
     if any(not 0 <= code <= 63 for code in codes):
         fail(f"cfx allocation out of range (0..63): {sorted(codes)}")
     return codes, expected
@@ -569,9 +569,9 @@ def gen_cfx_alloc(entries: list[Entry]) -> str:
         # in sim/gem5/patches, so it keeps the
         # pre-migration script path.
         "// Generated by tools/gem5/gen_decode_table.py -- do not edit.",
-        "// Source: .tao/contracts/contract-cfx-aliases.md §1"
-        " (spec/DADAO-12 §1),",
-        "// projected as contracts/opcodes.yaml trap_ciii_cfx.legality:",
+        "// Source: sdd/contracts/contract-cfx-aliases.md §1"
+        " (sdd/spec/DADAO-12 §1),",
+        "// projected as sdd/data/opcodes.yaml trap_ciii_cfx.legality:",
         f"//   {expr}",
         "// A cfxha whose slot is false is reserved (encode_cfx_reserved => ILLI).",
         "// Included inside namespace gem5::DadaoISA::exec::{anonymous}.",
@@ -601,7 +601,7 @@ def gen_decode_table(entries: list[Entry], coarse: dict[int, int],
                      subtable: list[list[int]]) -> str:
     lines = [
         "// Generated by tools/gem5/gen_decode_table.py -- do not edit.",
-        f"// Source: contracts/opcodes.yaml ({len(entries)} entries) "
+        f"// Source: sdd/data/opcodes.yaml ({len(entries)} entries) "
         "+ semantic matrix.",
         "// Included inside namespace gem5::DadaoISA::decode.",
         "namespace table {",
@@ -676,7 +676,7 @@ def gen_assertions(entries: list[Entry]) -> str:
     lines = [
         "// Generated by tools/gem5/gen_decode_table.py -- do not edit.",
         f"// {len(entries)} rows: one decode assertion per "
-        "contracts/opcodes.yaml entry.",
+        "sdd/data/opcodes.yaml entry.",
         "",
     ]
     for idx, entry in enumerate(entries):

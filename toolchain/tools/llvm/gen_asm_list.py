@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate the complete DADAO assembly-instruction list.
 
-See ``.tao/contracts/contract-asm-list.md`` (generated) and
-``docs/Process-01-组件补丁组织与构建编排.md`` (spec-writing conventions).
+See ``sdd/contracts/contract-asm-list.md`` (generated) and
+``sdd/process/Process-01-组件补丁组织与构建编排.md`` (spec-writing conventions).
 
 Sources
 -------
-* ``contracts/opcodes.yaml`` -- the authoritative encoding table
+* ``sdd/data/opcodes.yaml`` -- the authoritative encoding table
   (per-record ``scope`` = m1 | fp | excluded | m3), with per-field ``role``/``bank``.
 
 Derivation rules (validated against ``toolchain/tests/unit/llvm/lit/MC/DADAO/*.s``)
@@ -31,7 +31,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-OPCODES = ROOT / "contracts/opcodes.yaml"
+OPCODES = ROOT / "sdd/data/opcodes.yaml"
 
 OPERAND_ROLES = {"dst", "src", "imm", "wyde_pos", "cfxcode", "cfx_cg", "cfx_rc"}
 
@@ -334,7 +334,7 @@ def _reg(op: dict, attempt: int, nth: int = 0, field: bool = False) -> str:
 
 
 def new_form(entry: dict, ops: list[dict], attempt: int = 0, field: bool = False) -> str:
-    """按 spec/Toolchain-01-汇编语言.md 的语法渲染一条指令。
+    """按 sdd/spec/Toolchain-01-汇编语言.md 的语法渲染一条指令。
 
     field=True 时，寄存器用字段名（rdHA/rbHB/cgHB…）、立即数用字段名（imms12/wpN/immu16…），
     供表格的「汇编形式」列使用；否则给出具体示例（rd8/rb3/…）。
@@ -485,23 +485,23 @@ def new_template(entry: dict, ops: list[dict]) -> str:
 
 
 CLASS_TO_SPEC = {
-    "取数存数":     "spec/SimRISC-01-取数存数.md",
-    "寄存器复制":   "spec/SimRISC-02-寄存器复制.md",
-    "16位立即数操作": "spec/SimRISC-03-16位立即数操作.md",
-    "64位数据运算":  "spec/SimRISC-04-64位数据运算.md",
-    "64位地址运算":  "spec/SimRISC-05-64位地址运算.md",
-    "控制流":       "spec/SimRISC-06-控制流.md",
-    "浮点运算":     "spec/SimRISC-07-浮点运算.md",
-    "32位数据运算":  "spec/SimRISC-08-32位数据运算.md",
-    "16位数据运算":  "spec/SimRISC-09-16位数据运算.md",
-    "8位数据运算":   "spec/SimRISC-10-8位数据运算.md",
-    "核芯功能扩展":  "spec/SimRISC-11-核芯功能扩展指令.md",
-    "其它指令":     "spec/SimRISC-12-其它指令.md",
+    "取数存数":     "sdd/spec/SimRISC-01-取数存数.md",
+    "寄存器复制":   "sdd/spec/SimRISC-02-寄存器复制.md",
+    "16位立即数操作": "sdd/spec/SimRISC-03-16位立即数操作.md",
+    "64位数据运算":  "sdd/spec/SimRISC-04-64位数据运算.md",
+    "64位地址运算":  "sdd/spec/SimRISC-05-64位地址运算.md",
+    "控制流":       "sdd/spec/SimRISC-06-控制流.md",
+    "浮点运算":     "sdd/spec/SimRISC-07-浮点运算.md",
+    "32位数据运算":  "sdd/spec/SimRISC-08-32位数据运算.md",
+    "16位数据运算":  "sdd/spec/SimRISC-09-16位数据运算.md",
+    "8位数据运算":   "sdd/spec/SimRISC-10-8位数据运算.md",
+    "核芯功能扩展":  "sdd/spec/SimRISC-11-核芯功能扩展指令.md",
+    "其它指令":     "sdd/spec/SimRISC-12-其它指令.md",
 }
 
 ASSEMBLY_LIST_START = "<!-- ASSEMBLY_LIST_START -->"
 ASSEMBLY_LIST_END = "<!-- ASSEMBLY_LIST_END -->"
-# 附录 B（合法性）标记，由 `tools/spec/gen_legality_list.py` 生成；附录 A 必须排在它之前。
+# 附录 B（合法性）标记，由 `sdd/tools/gen_legality_list.py` 生成；附录 A 必须排在它之前。
 LEGALITY_START = "<!-- LEGALITY_START -->"
 
 
@@ -535,7 +535,7 @@ def embed_spec(entries: list[dict]) -> int:
     The table is the volume's ``## 附录 A：汇编指令速查`` and sits at
     the **end** of the volume, but always **before** ``## 附录 B：合法性检查``
     (fixed order: 附录 A → 附录 B; enforced by ``check-legality-drift`` /
-    ``tools/spec/check_legality_drift.py``).
+    ``sdd/tools/check_legality_drift.py``).
     """
     by_class: dict[str, list[dict]] = {}
     for entry in entries:
@@ -638,12 +638,12 @@ def main() -> int:
         choices=("old", "new"),
         default="old",
         help="instruction syntax to render: 'old' (currently implemented) or "
-        "'new' (spec/Toolchain-01-汇编语言.md)",
+        "'new' (sdd/spec/Toolchain-01-汇编语言.md)",
     )
     parser.add_argument(
         "--embed-spec",
         action="store_true",
-        help="embed assembly tables into spec/SimRISC-XX-*.md files",
+        help="embed assembly tables into sdd/spec/SimRISC-XX-*.md files",
     )
     args = parser.parse_args()
 
@@ -664,11 +664,11 @@ def main() -> int:
     if args.plain:
         header = (
             f"// DADAO 指令清单（{'新语法（规范草案，待实现）' if args.syntax == 'new' else '旧语法（当前已实现）'}）\n"
-            # 冻结：本行是 `.tao/contracts/contract-asm-list.md` 的**生成物文本**，
+            # 冻结：本行是 `sdd/contracts/contract-asm-list.md` 的**生成物文本**，
             # 合约侧（本任务范围外）逐字节一致，不得随目录迁移改写。
             f"// 生成器：tools/llvm/gen_asm_list.py --plain --syntax {args.syntax}\n"
-            f"// 来源：contracts/opcodes.yaml（{total} 条 = M1 {n_m1} + scope fp {n_fp} + scope excluded {n_excluded} + scope m3 {n_m3} + scope m8 {n_m8} + scope m9 {n_m9}）\n"
-            f"// 新语法规范：spec/Toolchain-01-汇编语言.md\n\n"
+            f"// 来源：sdd/data/opcodes.yaml（{total} 条 = M1 {n_m1} + scope fp {n_fp} + scope excluded {n_excluded} + scope m3 {n_m3} + scope m8 {n_m8} + scope m9 {n_m9}）\n"
+            f"// 新语法规范：sdd/spec/Toolchain-01-汇编语言.md\n\n"
         )
         text = header + "\n".join(plain_lines(entries, args.syntax)) + "\n"
         if args.output is not None:
@@ -744,12 +744,12 @@ def main() -> int:
     header = f"""# DADAO 汇编指令表（新语法）
 
 > **生成器**：`tools/llvm/gen_asm_list.py`（生成物，勿手工编辑；改生成器后重跑）
-> **源**：`contracts/opcodes.yaml`（{total} 条 = M1 {n_m1} + `scope: fp` {n_fp} + `scope: excluded` {n_excluded} + `scope: m3` {n_m3} + `scope: m8` {n_m8} + `scope: m9` {n_m9}）
-> **语法**：`spec/Toolchain-01-汇编语言.md`（**v1 生效，待实现**）
+> **源**：`sdd/data/opcodes.yaml`（{total} 条 = M1 {n_m1} + `scope: fp` {n_fp} + `scope: excluded` {n_excluded} + `scope: m3` {n_m3} + `scope: m8` {n_m8} + `scope: m9` {n_m9}）
+> **语法**：`sdd/spec/Toolchain-01-汇编语言.md`（**v1 生效，待实现**）
 > **分章**：取数存数 / **寄存器复制**（`cs.*` 与寄存器组→寄存器组） / **16位立即数操作**（rwii 格式） / **64位数据运算** / **64位地址运算** / 控制流 / 浮点运算 / **32位数据运算** / **16位数据运算** / **8位数据运算** / 核芯功能扩展（`trap`/`escape`/`cfx2rd`/`cfx2rc`/`fence`） / 其它指令（原子 / 空转 / 位扫描与位计数）
 > **范围与状态**（用户裁定 2026-10-03：`scope` 表范围）：**浮点运算**（{_fp_chapter} 条）：{_fp_status}；`scope: m1` {n_m1} 条为当前有效书写形式；{_excluded_clause}
 > **注（`scope: fp` 范围总账 = {n_fp} 条）**：浮点运算章 {_fp_chapter_fp} 条（OPC-RF 子表）+ 取数存数 8 条（`ld.*`/`st.*`/`ldm.*`/`stm.*` 的 `rf` 形式）+ 寄存器复制 6 条（`cs.n/z/p-rf`、`rd2rf`/`rf2rd`、`rf2rf`）+ 16位立即数操作 1 条（`set.w-rf`）
-> **注（`ldm.*`/`stm.*` 的组记法）**：汇编形式列的 `{{rdHA:rdHA+immu6-1}}` 表示「以 `rdHA` 为起点、个数由 `immu6` 字段决定的连续寄存器组」（字面语法见 `spec/Toolchain-01-汇编语言.md` §4.2）
+> **注（`ldm.*`/`stm.*` 的组记法）**：汇编形式列的 `{{rdHA:rdHA+immu6-1}}` 表示「以 `rdHA` 为起点、个数由 `immu6` 字段决定的连续寄存器组」（字面语法见 `sdd/spec/Toolchain-01-汇编语言.md` §4.2）
 > **列**：助记符 ｜ format ｜ feature ｜ 汇编形式（字段名，如 `rdHA`） ｜ id（= 助记符_format_feature）
 
 ## 立即数范围速查
@@ -771,7 +771,7 @@ def main() -> int:
 | `wpN` | wyde 位置 0..3 | |
 """
 
-    out = Path(args.output) if args.output is not None else ROOT / ".tao/contracts/contract-asm-list.md"
+    out = Path(args.output) if args.output is not None else ROOT / "sdd/contracts/contract-asm-list.md"
     out.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
     print(f"gen-asm-list: {len(entries)} entries -> {out}")
     return 0

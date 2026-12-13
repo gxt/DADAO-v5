@@ -22,7 +22,7 @@ Env 机制：运行模式由
 ## 判据（Independent oracle，现场派生）
 
   1. **运行模式**：QEMU/gem5 的 `-d cpu`（shim 映射为 `--trace-cpu`）里，body
-     窗口内出现的 `MODE:` 必须等于请求模式的编码（`spec/Kaiwu`）；body
+     窗口内出现的 `MODE:` 必须等于请求模式的编码（`sdd/spec/Kaiwu`）；body
      自述不作数。
   2. **签名流**：逐槽比对 `cache_oracle.expected()`（契约常量 + 激励推出的
      值）；长度不符、任一槽不等 ⇒ 非零。

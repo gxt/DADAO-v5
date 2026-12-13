@@ -1,5 +1,5 @@
 @@ id：div.uw_orrr_rd.S — div.uw orrr
-@@ 语义：rdHB ← 零扩展16(rdHC[15:0] ÷ rdHD[15:0])（无符号、向零截断）；除零 ⇒ 定值 0xFFFF（不抛异常，`spec/SimRISC-04`）
+@@ 语义：rdHB ← 零扩展16(rdHC[15:0] ÷ rdHD[15:0])（无符号、向零截断）；除零 ⇒ 定值 0xFFFF（不抛异常，`sdd/spec/SimRISC-04`）
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 @@ 初值用 `set.rd`（set.zw/set.ow/or.w/andn.w 拼常量，被测指令不参与造初值）、期望内联
 

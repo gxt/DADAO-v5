@@ -1,7 +1,7 @@
 @@ smon.S — DADAO-v5 step5 smon stage
 @@
 @@ Linked at the smon SRAM code window 0x0bff_0000_2000 (64 KiB mode SRAM;
-@@ spec/Kaiwu: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
+@@ sdd/spec/Kaiwu: SIGNATURE +0x1000, code +0x2000..+0xBFFF, stack
 @@ +0xC000..+0xFFFF with SP = base+0x10000) and entered by
 @@ `trap cfx_smon, <boot_magic>` from hmon.  This carrier is kept buildable but
 @@ is not entered by the step5 test path.  It:
@@ -66,7 +66,7 @@ smon_clear:
 
 	@@ --- 2a2. scratch read of the power segment (sanity: readable) ---
 	@@ Source cfx2/supv; requires cfx_power.supv.cfxmem bit2 = 0 (hmon).
-	@@ The image has no table any more (spec/Kaiwu「BootROM 镜像的段拼接与
+	@@ The image has no table any more (sdd/spec/Kaiwu「BootROM 镜像的段拼接与
 	@@ 构建期段常量」), so only the power
 	@@ reset word is read and kept as a deterministic observation slot.
 	@@ rd20 is cleared first so a rejected read fails visibly, and it is read
@@ -77,7 +77,7 @@ smon_clear:
 
 	@@ --- 2b. four L1 PTEs at SRAM offset 0 (L1 index 0-3) ---
 	@@ HSJU=0xC (H=1, S=1, U=J=0), PPN[55:29]=i, SPF=0xFF,
-	@@ flags P/SP/D/A/G/X/W/R = 0xEF (spec/DADAO-12).
+	@@ flags P/SP/D/A/G/X/W/R = 0xEF (sdd/spec/DADAO-12).
 	@@ The template starts at PMEM_BASE + 0 so the 2c copy lands the PTEs at
 	@@ PA 0..0x18; a non-zero offset here would put them at that PA instead.
 	set.rb rb3, 0x000083ff00000000

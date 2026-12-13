@@ -6,7 +6,7 @@ and the **real board guest runtime** (`board_rearm_probe.S`, which uses the
 shared `semihost_tohost.inc`) on the executable reference model
 (`idl/tools/idl_exec.py`), with a Python host that plays `dadao_tsi_host`.
 
-It proves the FPGA multi-release contract (spec/Kaiwu §5.5/§6.2.1) without
+It proves the FPGA multi-release contract (sdd/spec/Kaiwu §5.5/§6.2.1) without
 the board:
 
   1. boot at the reset vector, payload 1 -> VERSION -> MAILBOX low/high;

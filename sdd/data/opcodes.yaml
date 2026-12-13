@@ -1,0 +1,7142 @@
+# SimRISC 0.5.4 指令编码表（按 scope 划分范围）
+# 自动生成自 sdd/spec/SimRISC-00（QFC 主表 + MISC 子表）与 sdd/contracts/contract-isa.md
+# M1：标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统
+# scope: fp 为原生浮点范围（RF 存取/运算/转换/比较/条件赋值），已实现；
+# scope: excluded 现 0 条（cfxld/cfxst 已删除、crii 格式撤销），
+#   词表保留：编码已定义但未实现 ⇒ ILLI（decode: ILLI）；UNDI 仅用于空白单元格
+# scope: m3 为 M3 CodeGen 新增指令（ADR-0012 D9.1），非 M1 身份
+# scope: m8 为新增 ISA 指令（ADR-0012 D10 逐块反转 rev.o/.t/.w/.b + D11 位扫描/计数 ctlz/cttz/ctpop），非 M1 身份
+# scope: m9 为新增 ISA 指令（ADR-0032 D4 逻辑循环左移 rol.o/.t/.w/.b + ADR-0035 GF(2) 无进位乘 clmul.o + fence/lr/sc 原子），非 M1 身份
+# 保留槽位（显式登记）：OPC-RF 子表 000-xxx/xxx-010 与 001-xxx/xxx-010 空置 ⇒ 执行 UNDI；同组块复制为 rf2rf（OPC-octa 111-100）
+# 共 263 条：M1 156 条 + scope fp 65 条 + scope excluded 0 条 + scope m3 1 条 + scope m8 7 条 + scope m9 34 条
+# 有 rule_refs 的指令：247 条
+
+- id: ld.ub_rrii_rd
+  mnemonic: ld.ub
+  format: rrii
+  opc: '0x10'
+  mask: '0xFF000000'
+  value: '0x10000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-01: ld.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ld.uw_rrii_rd
+  mnemonic: ld.uw
+  format: rrii
+  opc: '0x11'
+  mask: '0xFF000000'
+  value: '0x11000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  - aligned(2)
+  spec_cite: 'SimRISC-01: ld.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - excp_malign
+- id: ld.ut_rrii_rd
+  mnemonic: ld.ut
+  format: rrii
+  opc: '0x12'
+  mask: '0xFF000000'
+  value: '0x12000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  - aligned(4)
+  spec_cite: 'SimRISC-01: ld.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - excp_malign
+- id: ld.sb_rrii_rd
+  mnemonic: ld.sb
+  format: rrii
+  opc: '0x13'
+  mask: '0xFF000000'
+  value: '0x13000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-01: ld.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ld.sw_rrii_rd
+  mnemonic: ld.sw
+  format: rrii
+  opc: '0x14'
+  mask: '0xFF000000'
+  value: '0x14000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  - aligned(2)
+  spec_cite: 'SimRISC-01: ld.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - excp_malign
+- id: ld.st_rrii_rd
+  mnemonic: ld.st
+  format: rrii
+  opc: '0x15'
+  mask: '0xFF000000'
+  value: '0x15000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  - aligned(4)
+  spec_cite: 'SimRISC-01: ld.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - excp_malign
+- id: ld.t_rrii_rf
+  mnemonic: ld.t
+  format: rrii
+  opc: '0x16'
+  mask: '0xFF000000'
+  value: '0x16000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(4)
+  spec_cite: 'SimRISC-01: ld.t'
+  scope: fp
+  rule_refs:
+  - excp_malign
+- id: st.t_rrii_rf
+  mnemonic: st.t
+  format: rrii
+  opc: '0x17'
+  mask: '0xFF000000'
+  value: '0x17000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: src
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(4)
+  spec_cite: 'SimRISC-01: st.t'
+  scope: fp
+  rule_refs:
+  - excp_malign
+- id: st.b_rrii_rd
+  mnemonic: st.b
+  format: rrii
+  opc: '0x18'
+  mask: '0xFF000000'
+  value: '0x18000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-01: st.b'
+  scope: m1
+  rule_refs: []
+- id: st.w_rrii_rd
+  mnemonic: st.w
+  format: rrii
+  opc: '0x19'
+  mask: '0xFF000000'
+  value: '0x19000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(2)
+  spec_cite: 'SimRISC-01: st.w'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: st.t_rrii_rd
+  mnemonic: st.t
+  format: rrii
+  opc: '0x1A'
+  mask: '0xFF000000'
+  value: '0x1A000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(4)
+  spec_cite: 'SimRISC-01: st.t'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: ld.o_rrii_rd
+  mnemonic: ld.o
+  format: rrii
+  opc: '0x20'
+  mask: '0xFF000000'
+  value: '0x20000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ld.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - excp_malign
+- id: st.o_rrii_rd
+  mnemonic: st.o
+  format: rrii
+  opc: '0x21'
+  mask: '0xFF000000'
+  value: '0x21000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: st.o'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: ld.o_rrii_rb
+  mnemonic: ld.o
+  format: rrii
+  opc: '0x22'
+  mask: '0xFF000000'
+  value: '0x22000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rbha != rb0
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ld.o'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+  - excp_malign
+- id: st.o_rrii_rb
+  mnemonic: st.o
+  format: rrii
+  opc: '0x23'
+  mask: '0xFF000000'
+  value: '0x23000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: st.o'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: ld.o_rrii_ra
+  mnemonic: ld.o
+  format: rrii
+  opc: '0x24'
+  mask: '0xFF000000'
+  value: '0x24000000'
+  fields:
+  - name: raha
+    bits: '[23:18]'
+    role: dst
+    bank: ra
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ld.o'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: st.o_rrii_ra
+  mnemonic: st.o
+  format: rrii
+  opc: '0x25'
+  mask: '0xFF000000'
+  value: '0x25000000'
+  fields:
+  - name: raha
+    bits: '[23:18]'
+    role: src
+    bank: ra
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: st.o'
+  scope: m1
+  rule_refs:
+  - excp_malign
+- id: ld.o_rrii_rf
+  mnemonic: ld.o
+  format: rrii
+  opc: '0x26'
+  mask: '0xFF000000'
+  value: '0x26000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ld.o'
+  scope: fp
+  rule_refs:
+  - excp_malign
+- id: st.o_rrii_rf
+  mnemonic: st.o
+  format: rrii
+  opc: '0x27'
+  mask: '0xFF000000'
+  value: '0x27000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: src
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - aligned(8)
+  spec_cite: 'SimRISC-01: st.o'
+  scope: fp
+  rule_refs:
+  - excp_malign
+- id: ldm.ub_rrri_rd
+  mnemonic: ldm.ub
+  format: rrri
+  opc: '0x28'
+  mask: '0xFF000000'
+  value: '0x28000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - mreg_range_addr_overlap
+- id: ldm.uw_rrri_rd
+  mnemonic: ldm.uw
+  format: rrri
+  opc: '0x29'
+  mask: '0xFF000000'
+  value: '0x29000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(2)
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: ldm.ut_rrri_rd
+  mnemonic: ldm.ut
+  format: rrri
+  opc: '0x2A'
+  mask: '0xFF000000'
+  value: '0x2A000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(4)
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: ldm.sb_rrri_rd
+  mnemonic: ldm.sb
+  format: rrri
+  opc: '0x2B'
+  mask: '0xFF000000'
+  value: '0x2B000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - mreg_range_addr_overlap
+- id: ldm.sw_rrri_rd
+  mnemonic: ldm.sw
+  format: rrri
+  opc: '0x2C'
+  mask: '0xFF000000'
+  value: '0x2C000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(2)
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: ldm.st_rrri_rd
+  mnemonic: ldm.st
+  format: rrri
+  opc: '0x2D'
+  mask: '0xFF000000'
+  value: '0x2D000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(4)
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: ldm.t_rrri_rf
+  mnemonic: ldm.t
+  format: rrri
+  opc: '0x2E'
+  mask: '0xFF000000'
+  value: '0x2E000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rfha + immu6 <= 64
+  - aligned(4)
+  spec_cite: 'SimRISC-01: ldm.t'
+  scope: fp
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: stm.t_rrri_rf
+  mnemonic: stm.t
+  format: rrri
+  opc: '0x2F'
+  mask: '0xFF000000'
+  value: '0x2F000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: src
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rfha + immu6 <= 64
+  - aligned(4)
+  spec_cite: 'SimRISC-01: stm.t'
+  scope: fp
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: stm.b_rrri_rd
+  mnemonic: stm.b
+  format: rrri
+  opc: '0x30'
+  mask: '0xFF000000'
+  value: '0x30000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  spec_cite: 'SimRISC-01: stm.b'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+- id: stm.w_rrri_rd
+  mnemonic: stm.w
+  format: rrri
+  opc: '0x31'
+  mask: '0xFF000000'
+  value: '0x31000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(2)
+  spec_cite: 'SimRISC-01: stm.w'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: stm.t_rrri_rd
+  mnemonic: stm.t
+  format: rrri
+  opc: '0x32'
+  mask: '0xFF000000'
+  value: '0x32000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(4)
+  spec_cite: 'SimRISC-01: stm.t'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: ldm.o_rrri_rd
+  mnemonic: ldm.o
+  format: rrri
+  opc: '0x38'
+  mask: '0xFF000000'
+  value: '0x38000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(8)
+  - rdhc < rdha || rdhc >= rdha + immu6
+  spec_cite: 'SimRISC-01: ldm.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: stm.o_rrri_rd
+  mnemonic: stm.o
+  format: rrri
+  opc: '0x39'
+  mask: '0xFF000000'
+  value: '0x39000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rdha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: stm.o'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: ldm.o_rrri_rb
+  mnemonic: ldm.o
+  format: rrri
+  opc: '0x3A'
+  mask: '0xFF000000'
+  value: '0x3A000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbha != rb0
+  - immu6 != 0
+  - rbha + immu6 <= 64
+  - aligned(8)
+  - rbhb < rbha || rbhb >= rbha + immu6
+  spec_cite: 'SimRISC-01: ldm.o'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+  - mreg_range_addr_overlap
+- id: stm.o_rrri_rb
+  mnemonic: stm.o
+  format: rrri
+  opc: '0x3B'
+  mask: '0xFF000000'
+  value: '0x3B000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rbha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: stm.o'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: ldm.o_rrri_ra
+  mnemonic: ldm.o
+  format: rrri
+  opc: '0x3C'
+  mask: '0xFF000000'
+  value: '0x3C000000'
+  fields:
+  - name: raha
+    bits: '[23:18]'
+    role: dst
+    bank: ra
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - raha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ldm.o'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: stm.o_rrri_ra
+  mnemonic: stm.o
+  format: rrri
+  opc: '0x3D'
+  mask: '0xFF000000'
+  value: '0x3D000000'
+  fields:
+  - name: raha
+    bits: '[23:18]'
+    role: src
+    bank: ra
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - raha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: stm.o'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: ldm.o_rrri_rf
+  mnemonic: ldm.o
+  format: rrri
+  opc: '0x3E'
+  mask: '0xFF000000'
+  value: '0x3E000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rfha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: ldm.o'
+  scope: fp
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: stm.o_rrri_rf
+  mnemonic: stm.o
+  format: rrri
+  opc: '0x3F'
+  mask: '0xFF000000'
+  value: '0x3F000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: src
+    bank: rf
+  - name: rbhb
+    bits: '[17:12]'
+    role: src
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rfha + immu6 <= 64
+  - aligned(8)
+  spec_cite: 'SimRISC-01: stm.o'
+  scope: fp
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+  - excp_malign
+- id: or.w_rwii_rd
+  mnemonic: or.w
+  format: rwii
+  opc: '0x48'
+  mask: '0xFF000000'
+  value: '0x48000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-03: or.w'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: andn.w_rwii_rd
+  mnemonic: andn.w
+  format: rwii
+  opc: '0x49'
+  mask: '0xFF000000'
+  value: '0x49000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-03: andn.w'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: or.w_rwii_rb
+  mnemonic: or.w
+  format: rwii
+  opc: '0x4A'
+  mask: '0xFF000000'
+  value: '0x4A000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbha != rb0
+  spec_cite: 'SimRISC-03: or.w'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: andn.w_rwii_rb
+  mnemonic: andn.w
+  format: rwii
+  opc: '0x4B'
+  mask: '0xFF000000'
+  value: '0x4B000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbha != rb0
+  spec_cite: 'SimRISC-03: andn.w'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: set.zw_rwii_rd
+  mnemonic: set.zw
+  format: rwii
+  opc: '0x4C'
+  mask: '0xFF000000'
+  value: '0x4C000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-03: set.zw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: set.ow_rwii_rd
+  mnemonic: set.ow
+  format: rwii
+  opc: '0x4D'
+  mask: '0xFF000000'
+  value: '0x4D000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-03: set.ow'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: set.zw_rwii_rb
+  mnemonic: set.zw
+  format: rwii
+  opc: '0x4E'
+  mask: '0xFF000000'
+  value: '0x4E000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbha != rb0
+  spec_cite: 'SimRISC-03: set.zw'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: set.w_rwii_rf
+  mnemonic: set.w
+  format: rwii
+  opc: '0x4F'
+  mask: '0xFF000000'
+  value: '0x4F000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: wpN
+    bits: '[17:16]'
+    role: wyde_pos
+    bank: imm
+  - name: immu16
+    bits: '[15:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: []
+  spec_cite: 'SimRISC-03: set.w'
+  scope: fp
+  rule_refs: []
+- id: add.uo_rrrr_rd
+  mnemonic: add.uo
+  format: rrrr
+  opc: '0x50'
+  mask: '0xFF000000'
+  value: '0x50000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: &id001
+  - '!(rdha == rd0 && rdhb == rd0)'
+  - '!(rdha == rdhb && rdha != rd0)'
+  spec_cite: 'SimRISC-04: add.uo'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: add.so_rrrr_rd
+  mnemonic: add.so
+  format: rrrr
+  opc: '0x51'
+  mask: '0xFF000000'
+  value: '0x51000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: add.so'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: sub.uo_rrrr_rd
+  mnemonic: sub.uo
+  format: rrrr
+  opc: '0x52'
+  mask: '0xFF000000'
+  value: '0x52000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: sub.uo'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: sub.so_rrrr_rd
+  mnemonic: sub.so
+  format: rrrr
+  opc: '0x53'
+  mask: '0xFF000000'
+  value: '0x53000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: sub.so'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: mul.uo_rrrr_rd
+  mnemonic: mul.uo
+  format: rrrr
+  opc: '0x54'
+  mask: '0xFF000000'
+  value: '0x54000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: mul.uo'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: mul.so_rrrr_rd
+  mnemonic: mul.so
+  format: rrrr
+  opc: '0x55'
+  mask: '0xFF000000'
+  value: '0x55000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: mul.so'
+  scope: m1
+  rule_refs:
+  - dst_dual_same
+- id: clmul.o_rrrr_rd
+  mnemonic: clmul.o
+  format: rrrr
+  opc: '0x56'
+  mask: '0xFF000000'
+  value: '0x56000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality: *id001
+  spec_cite: 'SimRISC-04: clmul.o'
+  scope: m9
+  rule_refs:
+  - dst_dual_same
+- id: add.si_riii_rd
+  mnemonic: add.si
+  format: riii
+  opc: '0x59'
+  mask: '0xFF000000'
+  value: '0x59000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-04: add.si'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: aip.si_riii_rb
+  mnemonic: aip.si
+  format: riii
+  opc: '0x5A'
+  mask: '0xFF000000'
+  value: '0x5A000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rbha != rb0
+  spec_cite: 'SimRISC-05: aip.si'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: add.si_riii_rb
+  mnemonic: add.si
+  format: riii
+  opc: '0x5B'
+  mask: '0xFF000000'
+  value: '0x5B000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: dst
+    bank: rb
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rbha != rb0
+  spec_cite: 'SimRISC-05: add.si'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: cmp.ui_rrii_rd
+  mnemonic: cmp.ui
+  format: rrii
+  opc: '0x5C'
+  mask: '0xFF000000'
+  value: '0x5C000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: immu12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-04: cmp.ui'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.si_rrii_rd
+  mnemonic: cmp.si
+  format: rrii
+  opc: '0x5D'
+  mask: '0xFF000000'
+  value: '0x5D000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - rdha != rd0
+  spec_cite: 'SimRISC-04: cmp.si'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ftfma_rrrr_rf
+  mnemonic: ftfma
+  format: rrrr
+  opc: '0x5E'
+  mask: '0xFF000000'
+  value: '0x5E000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rfhb
+    bits: '[17:12]'
+    role: src
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfha != rf0
+  spec_cite: 'SimRISC-07: ftfma'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fofma_rrrr_rf
+  mnemonic: fofma
+  format: rrrr
+  opc: '0x5F'
+  mask: '0xFF000000'
+  value: '0x5F000000'
+  fields:
+  - name: rfha
+    bits: '[23:18]'
+    role: dst
+    bank: rf
+  - name: rfhb
+    bits: '[17:12]'
+    role: src
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfha != rf0
+  spec_cite: 'SimRISC-07: fofma'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: cs.n_rrrr_rd
+  mnemonic: cs.n
+  format: rrrr
+  opc: '0x60'
+  mask: '0xFF000000'
+  value: '0x60000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-02: cs.n'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cs.n_rrrr_rf
+  mnemonic: cs.n
+  format: rrrr
+  opc: '0x61'
+  mask: '0xFF000000'
+  value: '0x61000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-02: cs.n'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: cs.z_rrrr_rd
+  mnemonic: cs.z
+  format: rrrr
+  opc: '0x62'
+  mask: '0xFF000000'
+  value: '0x62000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-02: cs.z'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cs.z_rrrr_rf
+  mnemonic: cs.z
+  format: rrrr
+  opc: '0x63'
+  mask: '0xFF000000'
+  value: '0x63000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-02: cs.z'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: cs.p_rrrr_rd
+  mnemonic: cs.p
+  format: rrrr
+  opc: '0x64'
+  mask: '0xFF000000'
+  value: '0x64000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-02: cs.p'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cs.p_rrrr_rf
+  mnemonic: cs.p
+  format: rrrr
+  opc: '0x65'
+  mask: '0xFF000000'
+  value: '0x65000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-02: cs.p'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: cs.eq_rrrr_rd
+  mnemonic: cs.eq
+  format: rrrr
+  opc: '0x66'
+  mask: '0xFF000000'
+  value: '0x66000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: dst
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhc != rd0
+  spec_cite: 'SimRISC-02: cs.eq'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cs.ne_rrrr_rd
+  mnemonic: cs.ne
+  format: rrrr
+  opc: '0x67'
+  mask: '0xFF000000'
+  value: '0x67000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: dst
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhc != rd0
+  spec_cite: 'SimRISC-02: cs.ne'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: br.n_riii_rd
+  mnemonic: br.n
+  format: riii
+  opc: '0x68'
+  mask: '0xFF000000'
+  value: '0x68000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.n'
+  scope: m1
+  rule_refs: []
+- id: br.nn_riii_rd
+  mnemonic: br.nn
+  format: riii
+  opc: '0x69'
+  mask: '0xFF000000'
+  value: '0x69000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.nn'
+  scope: m1
+  rule_refs: []
+- id: br.z_riii_rd
+  mnemonic: br.z
+  format: riii
+  opc: '0x6A'
+  mask: '0xFF000000'
+  value: '0x6A000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.z'
+  scope: m1
+  rule_refs: []
+- id: br.nz_riii_rd
+  mnemonic: br.nz
+  format: riii
+  opc: '0x6B'
+  mask: '0xFF000000'
+  value: '0x6B000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.nz'
+  scope: m1
+  rule_refs: []
+- id: br.p_riii_rd
+  mnemonic: br.p
+  format: riii
+  opc: '0x6C'
+  mask: '0xFF000000'
+  value: '0x6C000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.p'
+  scope: m1
+  rule_refs: []
+- id: br.np_riii_rd
+  mnemonic: br.np
+  format: riii
+  opc: '0x6D'
+  mask: '0xFF000000'
+  value: '0x6D000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.np'
+  scope: m1
+  rule_refs: []
+- id: br.eq_rrii_rd
+  mnemonic: br.eq
+  format: rrii
+  opc: '0x6E'
+  mask: '0xFF000000'
+  value: '0x6E000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.eq'
+  scope: m1
+  rule_refs: []
+- id: br.ne_rrii_rd
+  mnemonic: br.ne
+  format: rrii
+  opc: '0x6F'
+  mask: '0xFF000000'
+  value: '0x6F000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: src
+    bank: rd
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.ne'
+  scope: m1
+  rule_refs: []
+- id: jump_iiii_rb
+  mnemonic: jump
+  format: iiii
+  opc: '0x70'
+  mask: '0xFF000000'
+  value: '0x70000000'
+  fields:
+  - name: imms24
+    bits: '[23:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: jump'
+  scope: m1
+  rule_refs: []
+- id: jump_rrii_rb
+  mnemonic: jump
+  format: rrii
+  opc: '0x71'
+  mask: '0xFF000000'
+  value: '0x71000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: jump'
+  scope: m1
+  rule_refs: []
+- id: br.z_riii_rb
+  mnemonic: br.z
+  format: riii
+  opc: '0x72'
+  mask: '0xFF000000'
+  value: '0x72000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.z'
+  scope: m1
+  rule_refs: []
+- id: br.nz_riii_rb
+  mnemonic: br.nz
+  format: riii
+  opc: '0x73'
+  mask: '0xFF000000'
+  value: '0x73000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: br.nz'
+  scope: m1
+  rule_refs: []
+- id: call_iiii_ra
+  mnemonic: call
+  format: iiii
+  opc: '0x74'
+  mask: '0xFF000000'
+  value: '0x74000000'
+  fields:
+  - name: imms24
+    bits: '[23:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: call'
+  scope: m1
+  rule_refs: []
+- id: call_rrii_ra
+  mnemonic: call
+  format: rrii
+  opc: '0x75'
+  mask: '0xFF000000'
+  value: '0x75000000'
+  fields:
+  - name: rbha
+    bits: '[23:18]'
+    role: src
+    bank: rb
+  - name: rdhb
+    bits: '[17:12]'
+    role: src
+    bank: rd
+  - name: imms12
+    bits: '[11:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality: []
+  spec_cite: 'SimRISC-06: call'
+  scope: m1
+  rule_refs: []
+- id: ret_riii_ra
+  mnemonic: ret
+  format: riii
+  opc: '0x76'
+  mask: '0xFF000000'
+  value: '0x76000000'
+  fields:
+  - name: rdha
+    bits: '[23:18]'
+    role: dst
+    bank: rd
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - '!(rdha == rd0 && imms18 != 0)'
+  spec_cite: 'SimRISC-06: ret'
+  scope: m1
+  rule_refs:
+  - dst_rd0_nonzero
+- id: cfx2rd_crrr_cfx
+  mnemonic: cfx2rd
+  format: crrr
+  opc: '0x7A'
+  mask: '0xFF000000'
+  value: '0x7A000000'
+  fields:
+  - name: cfxha
+    bits: '[23:18]'
+    role: cfxcode
+    bank: imm
+  - name: cghb
+    bits: '[17:12]'
+    role: cfx_cg
+    bank: rb
+  - name: rchc
+    bits: '[11:6]'
+    role: cfx_rc
+    bank: rc
+  - name: rdhd
+    bits: '[5:0]'
+    role: dst
+    bank: rd
+  legality:
+  - cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61
+  spec_cite: 'SimRISC-11: cfx2rd'
+  scope: m1
+  rule_refs:
+  - encode_cfx_reserved
+- id: cfx2rc_crrr_cfx
+  mnemonic: cfx2rc
+  format: crrr
+  opc: '0x7B'
+  mask: '0xFF000000'
+  value: '0x7B000000'
+  fields:
+  - name: cfxha
+    bits: '[23:18]'
+    role: cfxcode
+    bank: imm
+  - name: cghb
+    bits: '[17:12]'
+    role: cfx_cg
+    bank: rb
+  - name: rchc
+    bits: '[11:6]'
+    role: cfx_rc
+    bank: rc
+  - name: rdhd
+    bits: '[5:0]'
+    role: dst
+    bank: rd
+  legality:
+  - cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61
+  spec_cite: 'SimRISC-11: cfx2rc'
+  scope: m1
+  rule_refs:
+  - encode_cfx_reserved
+- id: escape_ciii_cfx
+  mnemonic: escape
+  format: ciii
+  opc: '0x7E'
+  mask: '0xFF000000'
+  value: '0x7E000000'
+  fields:
+  - name: cfxha
+    bits: '[23:18]'
+    role: cfxcode
+    bank: imm
+  - name: imms18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: true
+  legality:
+  - imms18 == 0
+  - cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61
+  spec_cite: 'SimRISC-11: escape'
+  scope: m1
+  rule_refs:
+  - encode_sbz
+  - encode_cfx_reserved
+- id: trap_ciii_cfx
+  mnemonic: trap
+  format: ciii
+  opc: '0x7F'
+  mask: '0xFF000000'
+  value: '0x7F000000'
+  fields:
+  - name: cfxha
+    bits: '[23:18]'
+    role: cfxcode
+    bank: imm
+  - name: immu18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61
+  spec_cite: 'SimRISC-11: trap'
+  scope: m1
+  rule_refs:
+  - encode_cfx_reserved
+- id: fence_ciii_cfx
+  mnemonic: fence
+  format: ciii
+  opc: '0x79'
+  mask: '0xFF000000'
+  value: '0x79000000'
+  fields:
+  - name: cfxha
+    bits: '[23:18]'
+    role: cfxcode
+    bank: imm
+  - name: immu18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu18[17:12] == 0
+  - cfxha <= 5 || cfxha == 15 || (cfxha >= 32 && cfxha <= 33) || cfxha >= 61
+  spec_cite: 'SimRISC-11: fence'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+  - encode_cfx_reserved
+- id: swym_oiii_imm
+  mnemonic: swym
+  format: oiii
+  opc: '0x47'
+  ha: '0x22'
+  mask: '0xFFFC0000'
+  value: '0x47880000'
+  fields:
+  - name: immu18
+    bits: '[17:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu18[17:12] == 0
+  spec_cite: 'SimRISC-12: swym'
+  scope: m1
+  rule_refs:
+  - encode_sbz
+- id: lr.o.nn_orrr_rd
+  mnemonic: lr.o.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x00'
+  mask: '0xFFFC0000'
+  value: '0x47000000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.o.nn'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.t.nn_orrr_rd
+  mnemonic: lr.t.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x01'
+  mask: '0xFFFC0000'
+  value: '0x47040000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.t.nn'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.w.nn_orrr_rd
+  mnemonic: lr.w.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x02'
+  mask: '0xFFFC0000'
+  value: '0x47080000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.w.nn'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.b.nn_orrr_rd
+  mnemonic: lr.b.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x03'
+  mask: '0xFFFC0000'
+  value: '0x470C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.b.nn'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.o.an_orrr_rd
+  mnemonic: lr.o.an
+  format: orrr
+  opc: '0x47'
+  ha: '0x04'
+  mask: '0xFFFC0000'
+  value: '0x47100000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.o.an'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.t.an_orrr_rd
+  mnemonic: lr.t.an
+  format: orrr
+  opc: '0x47'
+  ha: '0x05'
+  mask: '0xFFFC0000'
+  value: '0x47140000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.t.an'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.w.an_orrr_rd
+  mnemonic: lr.w.an
+  format: orrr
+  opc: '0x47'
+  ha: '0x06'
+  mask: '0xFFFC0000'
+  value: '0x47180000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.w.an'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.b.an_orrr_rd
+  mnemonic: lr.b.an
+  format: orrr
+  opc: '0x47'
+  ha: '0x07'
+  mask: '0xFFFC0000'
+  value: '0x471C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.b.an'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.o.ar_orrr_rd
+  mnemonic: lr.o.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x08'
+  mask: '0xFFFC0000'
+  value: '0x47200000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.o.ar'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.t.ar_orrr_rd
+  mnemonic: lr.t.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x09'
+  mask: '0xFFFC0000'
+  value: '0x47240000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.t.ar'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.w.ar_orrr_rd
+  mnemonic: lr.w.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x0A'
+  mask: '0xFFFC0000'
+  value: '0x47280000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.w.ar'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: lr.b.ar_orrr_rd
+  mnemonic: lr.b.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x0B'
+  mask: '0xFFFC0000'
+  value: '0x472C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb == rd0
+  spec_cite: 'SimRISC-12: lr.b.ar'
+  scope: m9
+  rule_refs:
+  - encode_sbz
+- id: sc.o.nn_orrr_rd
+  mnemonic: sc.o.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x47400000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.o.nn'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.t.nn_orrr_rd
+  mnemonic: sc.t.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x47440000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.t.nn'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.w.nn_orrr_rd
+  mnemonic: sc.w.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x47480000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.w.nn'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.b.nn_orrr_rd
+  mnemonic: sc.b.nn
+  format: orrr
+  opc: '0x47'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x474C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.b.nn'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.o.nr_orrr_rd
+  mnemonic: sc.o.nr
+  format: orrr
+  opc: '0x47'
+  ha: '0x14'
+  mask: '0xFFFC0000'
+  value: '0x47500000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.o.nr'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.t.nr_orrr_rd
+  mnemonic: sc.t.nr
+  format: orrr
+  opc: '0x47'
+  ha: '0x15'
+  mask: '0xFFFC0000'
+  value: '0x47540000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.t.nr'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.w.nr_orrr_rd
+  mnemonic: sc.w.nr
+  format: orrr
+  opc: '0x47'
+  ha: '0x16'
+  mask: '0xFFFC0000'
+  value: '0x47580000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.w.nr'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.b.nr_orrr_rd
+  mnemonic: sc.b.nr
+  format: orrr
+  opc: '0x47'
+  ha: '0x17'
+  mask: '0xFFFC0000'
+  value: '0x475C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.b.nr'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.o.ar_orrr_rd
+  mnemonic: sc.o.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x47600000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.o.ar'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.t.ar_orrr_rd
+  mnemonic: sc.t.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x47640000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.t.ar'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.w.ar_orrr_rd
+  mnemonic: sc.w.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x47680000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.w.ar'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: sc.b.ar_orrr_rd
+  mnemonic: sc.b.ar
+  format: orrr
+  opc: '0x47'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x476C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: sc.b.ar'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: ctpop_orri_rd
+  mnemonic: ctpop
+  format: orri
+  opc: '0x47'
+  ha: '0x25'
+  mask: '0xFFFC0000'
+  value: '0x47940000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: ctpop'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+- id: ctlz_orri_rd
+  mnemonic: ctlz
+  format: orri
+  opc: '0x47'
+  ha: '0x26'
+  mask: '0xFFFC0000'
+  value: '0x47980000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: ctlz'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+- id: cttz_orri_rd
+  mnemonic: cttz
+  format: orri
+  opc: '0x47'
+  ha: '0x27'
+  mask: '0xFFFC0000'
+  value: '0x479C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-12: cttz'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+- id: and.o_orrr_rd
+  mnemonic: and.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x08'
+  mask: '0xFFFC0000'
+  value: '0x40200000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: and.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: or.o_orrr_rd
+  mnemonic: or.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x09'
+  mask: '0xFFFC0000'
+  value: '0x40240000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: or.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: xor.o_orrr_rd
+  mnemonic: xor.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x0A'
+  mask: '0xFFFC0000'
+  value: '0x40280000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: xor.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: xnor.o_orrr_rd
+  mnemonic: xnor.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x0B'
+  mask: '0xFFFC0000'
+  value: '0x402C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: xnor.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shl.o_orrr_rd
+  mnemonic: shl.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x40400000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shl.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rol.o_orrr_rd
+  mnemonic: rol.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x40440000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: rol.o'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: shr.uo_orrr_rd
+  mnemonic: shr.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x40480000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shr.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shr.so_orrr_rd
+  mnemonic: shr.so
+  format: orrr
+  opc: '0x40'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x404C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shr.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shl.o_orri_rd
+  mnemonic: shl.o
+  format: orri
+  opc: '0x40'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x40600000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shl.o'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rol.o_orri_rd
+  mnemonic: rol.o
+  format: orri
+  opc: '0x40'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x40640000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: rol.o'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: shr.uo_orri_rd
+  mnemonic: shr.uo
+  format: orri
+  opc: '0x40'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x40680000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shr.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shr.so_orri_rd
+  mnemonic: shr.so
+  format: orri
+  opc: '0x40'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x406C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: shr.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ext.uo_orrr_rd
+  mnemonic: ext.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x20'
+  mask: '0xFFFC0000'
+  value: '0x40800000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: ext.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ext.so_orrr_rd
+  mnemonic: ext.so
+  format: orrr
+  opc: '0x40'
+  ha: '0x21'
+  mask: '0xFFFC0000'
+  value: '0x40840000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: ext.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ext.uo_orri_rd
+  mnemonic: ext.uo
+  format: orri
+  opc: '0x40'
+  ha: '0x28'
+  mask: '0xFFFC0000'
+  value: '0x40A00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: ext.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: ext.so_orri_rd
+  mnemonic: ext.so
+  format: orri
+  opc: '0x40'
+  ha: '0x29'
+  mask: '0xFFFC0000'
+  value: '0x40A40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: ext.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: add.o_orrr_bbd
+  mnemonic: add.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x30'
+  mask: '0xFFFC0000'
+  value: '0x40C00000'
+  fields:
+  - name: rbhb
+    bits: '[17:12]'
+    role: dst
+    bank: rb
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rbhb != rb0
+  spec_cite: 'SimRISC-05: add.o'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: sub.o_orrr_bbd
+  mnemonic: sub.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x31'
+  mask: '0xFFFC0000'
+  value: '0x40C40000'
+  fields:
+  - name: rbhb
+    bits: '[17:12]'
+    role: dst
+    bank: rb
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rbhb != rb0
+  spec_cite: 'SimRISC-05: sub.o'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+- id: cmp.uo_orrr_dbb
+  mnemonic: cmp.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x32'
+  mask: '0xFFFC0000'
+  value: '0x40C80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-05: cmp.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.o_orrr_dbb
+  mnemonic: sub.o
+  format: orrr
+  opc: '0x40'
+  ha: '0x33'
+  mask: '0xFFFC0000'
+  value: '0x40CC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: rbhd
+    bits: '[5:0]'
+    role: src
+    bank: rb
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-05: sub.o'
+  scope: m3
+  rule_refs:
+  - dst_rd0
+- id: cmp.uo_orrr_rd
+  mnemonic: cmp.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x2A'
+  mask: '0xFFFC0000'
+  value: '0x40A80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: cmp.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.so_orrr_rd
+  mnemonic: cmp.so
+  format: orrr
+  opc: '0x40'
+  ha: '0x2B'
+  mask: '0xFFFC0000'
+  value: '0x40AC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: cmp.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rd2rd_orri_rd
+  mnemonic: rd2rd
+  format: orri
+  opc: '0x40'
+  ha: '0x2C'
+  mask: '0xFFFC0000'
+  value: '0x40B00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 != 0
+  - rdhb + immu6 <= 64
+  - rdhc + immu6 <= 64
+  - no_overlap(rdhb, rdhc, immu6)
+  spec_cite: 'SimRISC-02: rd2rd'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+  - mreg_range_overlap
+- id: rd2ra_orri_ra
+  mnemonic: rd2ra
+  format: orri
+  opc: '0x40'
+  ha: '0x2D'
+  mask: '0xFFFC0000'
+  value: '0x40B40000'
+  fields:
+  - name: rahb
+    bits: '[17:12]'
+    role: dst
+    bank: ra
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rahb + immu6 <= 64
+  - rdhc + immu6 <= 64
+  spec_cite: 'SimRISC-02: rd2ra'
+  scope: m1
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+- id: ra2rd_orri_ra
+  mnemonic: ra2rd
+  format: orri
+  opc: '0x40'
+  ha: '0x2E'
+  mask: '0xFFFC0000'
+  value: '0x40B80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rahc
+    bits: '[11:6]'
+    role: src
+    bank: ra
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 != 0
+  - rdhb + immu6 <= 64
+  - rahc + immu6 <= 64
+  spec_cite: 'SimRISC-02: ra2rd'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+- id: rb2rb_orri_rb
+  mnemonic: rb2rb
+  format: orri
+  opc: '0x40'
+  ha: '0x34'
+  mask: '0xFFFC0000'
+  value: '0x40D00000'
+  fields:
+  - name: rbhb
+    bits: '[17:12]'
+    role: dst
+    bank: rb
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbhb != rb0
+  - immu6 != 0
+  - rbhb + immu6 <= 64
+  - rbhc + immu6 <= 64
+  - no_overlap(rbhb, rbhc, immu6)
+  spec_cite: 'SimRISC-02: rb2rb'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+  - mreg_zero
+  - mreg_range_overflow
+  - mreg_range_overlap
+- id: rd2rb_orri_rb
+  mnemonic: rd2rb
+  format: orri
+  opc: '0x40'
+  ha: '0x35'
+  mask: '0xFFFC0000'
+  value: '0x40D40000'
+  fields:
+  - name: rbhb
+    bits: '[17:12]'
+    role: dst
+    bank: rb
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rbhb != rb0
+  - immu6 != 0
+  - rbhb + immu6 <= 64
+  - rdhc + immu6 <= 64
+  spec_cite: 'SimRISC-02: rd2rb'
+  scope: m1
+  rule_refs:
+  - dst_rb0
+  - mreg_zero
+  - mreg_range_overflow
+- id: rb2rd_orri_rb
+  mnemonic: rb2rd
+  format: orri
+  opc: '0x40'
+  ha: '0x36'
+  mask: '0xFFFC0000'
+  value: '0x40D80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rbhc
+    bits: '[11:6]'
+    role: src
+    bank: rb
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 != 0
+  - rdhb + immu6 <= 64
+  - rbhc + immu6 <= 64
+  spec_cite: 'SimRISC-02: rb2rd'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+- id: div.uo_orrr_rd
+  mnemonic: div.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x38'
+  mask: '0xFFFC0000'
+  value: '0x40E00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: div.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.so_orrr_rd
+  mnemonic: div.so
+  format: orrr
+  opc: '0x40'
+  ha: '0x39'
+  mask: '0xFFFC0000'
+  value: '0x40E40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: div.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.uo_orrr_rd
+  mnemonic: rem.uo
+  format: orrr
+  opc: '0x40'
+  ha: '0x3A'
+  mask: '0xFFFC0000'
+  value: '0x40E80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: rem.uo'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.so_orrr_rd
+  mnemonic: rem.so
+  format: orrr
+  opc: '0x40'
+  ha: '0x3B'
+  mask: '0xFFFC0000'
+  value: '0x40EC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-04: rem.so'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rd2rf_orri_rf
+  mnemonic: rd2rf
+  format: orri
+  opc: '0x40'
+  ha: '0x3D'
+  mask: '0xFFFC0000'
+  value: '0x40F40000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - immu6 != 0
+  - rfhb + immu6 <= 64
+  - rdhc + immu6 <= 64
+  spec_cite: 'SimRISC-02: rd2rf'
+  scope: fp
+  rule_refs:
+  - mreg_zero
+  - mreg_range_overflow
+- id: rf2rd_orri_rf
+  mnemonic: rf2rd
+  format: orri
+  opc: '0x40'
+  ha: '0x3E'
+  mask: '0xFFFC0000'
+  value: '0x40F80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 != 0
+  - rdhb + immu6 <= 64
+  - rfhc + immu6 <= 64
+  spec_cite: 'SimRISC-02: rf2rd'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+- id: rf2rf_orri_rf
+  mnemonic: rf2rf
+  format: orri
+  opc: '0x40'
+  ha: '0x3C'
+  mask: '0xFFFC0000'
+  value: '0x40F00000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rfhb != rf0
+  - immu6 != 0
+  - rfhb + immu6 <= 64
+  - rfhc + immu6 <= 64
+  - no_overlap(rfhb, rfhc, immu6)
+  spec_cite: 'SimRISC-02: rf2rf'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - mreg_zero
+  - mreg_range_overflow
+  - mreg_range_overlap
+- id: rev.o_orri_rd
+  mnemonic: rev.o
+  format: orri
+  opc: '0x40'
+  ha: '0x0C'
+  mask: '0xFFFC0000'
+  value: '0x40300000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16 || immu6 ==
+    32
+  spec_cite: 'SimRISC-04: rev.o'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: shl.t_orrr_rd
+  mnemonic: shl.t
+  format: orrr
+  opc: '0x41'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x41400000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: shl.t'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rol.t_orrr_rd
+  mnemonic: rol.t
+  format: orrr
+  opc: '0x41'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x41440000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: rol.t'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: shr.ut_orrr_rd
+  mnemonic: shr.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x41480000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: shr.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shr.st_orrr_rd
+  mnemonic: shr.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x414C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: shr.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shl.t_orri_rd
+  mnemonic: shl.t
+  format: orri
+  opc: '0x41'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x41600000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 31
+  spec_cite: 'SimRISC-08: shl.t'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: rol.t_orri_rd
+  mnemonic: rol.t
+  format: orri
+  opc: '0x41'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x41640000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 31
+  spec_cite: 'SimRISC-08: rol.t'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.ut_orri_rd
+  mnemonic: shr.ut
+  format: orri
+  opc: '0x41'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x41680000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 31
+  spec_cite: 'SimRISC-08: shr.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.st_orri_rd
+  mnemonic: shr.st
+  format: orri
+  opc: '0x41'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x416C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 31
+  spec_cite: 'SimRISC-08: shr.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: add.ut_orrr_rd
+  mnemonic: add.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x20'
+  mask: '0xFFFC0000'
+  value: '0x41800000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: add.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: add.st_orrr_rd
+  mnemonic: add.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x21'
+  mask: '0xFFFC0000'
+  value: '0x41840000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: add.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.ut_orrr_rd
+  mnemonic: sub.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x28'
+  mask: '0xFFFC0000'
+  value: '0x41A00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: sub.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.st_orrr_rd
+  mnemonic: sub.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x29'
+  mask: '0xFFFC0000'
+  value: '0x41A40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: sub.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.ut_orrr_rd
+  mnemonic: cmp.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x2A'
+  mask: '0xFFFC0000'
+  value: '0x41A80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: cmp.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.st_orrr_rd
+  mnemonic: cmp.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x2B'
+  mask: '0xFFFC0000'
+  value: '0x41AC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: cmp.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.ut_orrr_rd
+  mnemonic: mul.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x30'
+  mask: '0xFFFC0000'
+  value: '0x41C00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: mul.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.st_orrr_rd
+  mnemonic: mul.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x31'
+  mask: '0xFFFC0000'
+  value: '0x41C40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: mul.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.ut_orrr_rd
+  mnemonic: div.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x38'
+  mask: '0xFFFC0000'
+  value: '0x41E00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: div.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.st_orrr_rd
+  mnemonic: div.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x39'
+  mask: '0xFFFC0000'
+  value: '0x41E40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: div.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.ut_orrr_rd
+  mnemonic: rem.ut
+  format: orrr
+  opc: '0x41'
+  ha: '0x3A'
+  mask: '0xFFFC0000'
+  value: '0x41E80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: rem.ut'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.st_orrr_rd
+  mnemonic: rem.st
+  format: orrr
+  opc: '0x41'
+  ha: '0x3B'
+  mask: '0xFFFC0000'
+  value: '0x41EC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-08: rem.st'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rev.t_orri_rd
+  mnemonic: rev.t
+  format: orri
+  opc: '0x41'
+  ha: '0x0C'
+  mask: '0xFFFC0000'
+  value: '0x41300000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16
+  spec_cite: 'SimRISC-08: rev.t'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: shl.w_orrr_rd
+  mnemonic: shl.w
+  format: orrr
+  opc: '0x42'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x42400000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: shl.w'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rol.w_orrr_rd
+  mnemonic: rol.w
+  format: orrr
+  opc: '0x42'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x42440000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: rol.w'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: shr.uw_orrr_rd
+  mnemonic: shr.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x42480000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: shr.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shr.sw_orrr_rd
+  mnemonic: shr.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x424C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: shr.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shl.w_orri_rd
+  mnemonic: shl.w
+  format: orri
+  opc: '0x42'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x42600000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 15
+  spec_cite: 'SimRISC-09: shl.w'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: rol.w_orri_rd
+  mnemonic: rol.w
+  format: orri
+  opc: '0x42'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x42640000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 15
+  spec_cite: 'SimRISC-09: rol.w'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.uw_orri_rd
+  mnemonic: shr.uw
+  format: orri
+  opc: '0x42'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x42680000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 15
+  spec_cite: 'SimRISC-09: shr.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.sw_orri_rd
+  mnemonic: shr.sw
+  format: orri
+  opc: '0x42'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x426C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 15
+  spec_cite: 'SimRISC-09: shr.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: add.uw_orrr_rd
+  mnemonic: add.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x20'
+  mask: '0xFFFC0000'
+  value: '0x42800000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: add.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: add.sw_orrr_rd
+  mnemonic: add.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x21'
+  mask: '0xFFFC0000'
+  value: '0x42840000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: add.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.uw_orrr_rd
+  mnemonic: sub.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x28'
+  mask: '0xFFFC0000'
+  value: '0x42A00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: sub.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.sw_orrr_rd
+  mnemonic: sub.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x29'
+  mask: '0xFFFC0000'
+  value: '0x42A40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: sub.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.uw_orrr_rd
+  mnemonic: cmp.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x2A'
+  mask: '0xFFFC0000'
+  value: '0x42A80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: cmp.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.sw_orrr_rd
+  mnemonic: cmp.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x2B'
+  mask: '0xFFFC0000'
+  value: '0x42AC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: cmp.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.uw_orrr_rd
+  mnemonic: mul.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x30'
+  mask: '0xFFFC0000'
+  value: '0x42C00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: mul.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.sw_orrr_rd
+  mnemonic: mul.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x31'
+  mask: '0xFFFC0000'
+  value: '0x42C40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: mul.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.uw_orrr_rd
+  mnemonic: div.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x38'
+  mask: '0xFFFC0000'
+  value: '0x42E00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: div.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.sw_orrr_rd
+  mnemonic: div.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x39'
+  mask: '0xFFFC0000'
+  value: '0x42E40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: div.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.uw_orrr_rd
+  mnemonic: rem.uw
+  format: orrr
+  opc: '0x42'
+  ha: '0x3A'
+  mask: '0xFFFC0000'
+  value: '0x42E80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: rem.uw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.sw_orrr_rd
+  mnemonic: rem.sw
+  format: orrr
+  opc: '0x42'
+  ha: '0x3B'
+  mask: '0xFFFC0000'
+  value: '0x42EC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-09: rem.sw'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rev.w_orri_rd
+  mnemonic: rev.w
+  format: orri
+  opc: '0x42'
+  ha: '0x0C'
+  mask: '0xFFFC0000'
+  value: '0x42300000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8
+  spec_cite: 'SimRISC-09: rev.w'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: shl.b_orrr_rd
+  mnemonic: shl.b
+  format: orrr
+  opc: '0x43'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x43400000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: shl.b'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rol.b_orrr_rd
+  mnemonic: rol.b
+  format: orrr
+  opc: '0x43'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x43440000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: rol.b'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+- id: shr.ub_orrr_rd
+  mnemonic: shr.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x43480000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: shr.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shr.sb_orrr_rd
+  mnemonic: shr.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x434C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: shr.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: shl.b_orri_rd
+  mnemonic: shl.b
+  format: orri
+  opc: '0x43'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x43600000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 7
+  spec_cite: 'SimRISC-10: shl.b'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: rol.b_orri_rd
+  mnemonic: rol.b
+  format: orri
+  opc: '0x43'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x43640000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 7
+  spec_cite: 'SimRISC-10: rol.b'
+  scope: m9
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.ub_orri_rd
+  mnemonic: shr.ub
+  format: orri
+  opc: '0x43'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x43680000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 7
+  spec_cite: 'SimRISC-10: shr.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: shr.sb_orri_rd
+  mnemonic: shr.sb
+  format: orri
+  opc: '0x43'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x436C0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 <= 7
+  spec_cite: 'SimRISC-10: shr.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+  - encode_sbz
+- id: add.ub_orrr_rd
+  mnemonic: add.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x20'
+  mask: '0xFFFC0000'
+  value: '0x43800000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: add.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: add.sb_orrr_rd
+  mnemonic: add.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x21'
+  mask: '0xFFFC0000'
+  value: '0x43840000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: add.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.ub_orrr_rd
+  mnemonic: sub.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x28'
+  mask: '0xFFFC0000'
+  value: '0x43A00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: sub.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: sub.sb_orrr_rd
+  mnemonic: sub.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x29'
+  mask: '0xFFFC0000'
+  value: '0x43A40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: sub.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.ub_orrr_rd
+  mnemonic: cmp.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x2A'
+  mask: '0xFFFC0000'
+  value: '0x43A80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: cmp.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: cmp.sb_orrr_rd
+  mnemonic: cmp.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x2B'
+  mask: '0xFFFC0000'
+  value: '0x43AC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: cmp.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.ub_orrr_rd
+  mnemonic: mul.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x30'
+  mask: '0xFFFC0000'
+  value: '0x43C00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: mul.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: mul.sb_orrr_rd
+  mnemonic: mul.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x31'
+  mask: '0xFFFC0000'
+  value: '0x43C40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: mul.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.ub_orrr_rd
+  mnemonic: div.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x38'
+  mask: '0xFFFC0000'
+  value: '0x43E00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: div.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: div.sb_orrr_rd
+  mnemonic: div.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x39'
+  mask: '0xFFFC0000'
+  value: '0x43E40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: div.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.ub_orrr_rd
+  mnemonic: rem.ub
+  format: orrr
+  opc: '0x43'
+  ha: '0x3A'
+  mask: '0xFFFC0000'
+  value: '0x43E80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: rem.ub'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rem.sb_orrr_rd
+  mnemonic: rem.sb
+  format: orrr
+  opc: '0x43'
+  ha: '0x3B'
+  mask: '0xFFFC0000'
+  value: '0x43EC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-10: rem.sb'
+  scope: m1
+  rule_refs:
+  - dst_rd0
+- id: rev.b_orri_rd
+  mnemonic: rev.b
+  format: orri
+  opc: '0x43'
+  ha: '0x0C'
+  mask: '0xFFFC0000'
+  value: '0x43300000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rdhb != rd0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4
+  spec_cite: 'SimRISC-10: rev.b'
+  scope: m8
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: ftcls_orri_rf
+  mnemonic: ftcls
+  format: orri
+  opc: '0x44'
+  ha: '0x00'
+  mask: '0xFFFC0000'
+  value: '0x44000000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: &id002
+  - rdhb != rd0
+  - immu6 != 0
+  - rdhb + immu6 <= 64
+  - rfhc + immu6 <= 64
+  spec_cite: 'SimRISC-07: ftcls'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+- id: ft2fo_orri_rf
+  mnemonic: ft2fo
+  format: orri
+  opc: '0x44'
+  ha: '0x01'
+  mask: '0xFFFC0000'
+  value: '0x44040000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: &id006
+  - rfhb != rf0
+  - immu6 == 0
+  spec_cite: 'SimRISC-07: ft2fo'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_sbz
+- id: ftroot_orri_rf
+  mnemonic: ftroot
+  format: orri
+  opc: '0x44'
+  ha: '0x06'
+  mask: '0xFFFC0000'
+  value: '0x44180000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: &id003
+  - rfhb != rf0
+  - immu6 == 2
+  spec_cite: 'SimRISC-07: ftroot'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_fp_root_n
+- id: focls_orri_rf
+  mnemonic: focls
+  format: orri
+  opc: '0x44'
+  ha: '0x08'
+  mask: '0xFFFC0000'
+  value: '0x44200000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id002
+  spec_cite: 'SimRISC-07: focls'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - mreg_zero
+  - mreg_range_overflow
+- id: fo2ft_orri_rf
+  mnemonic: fo2ft
+  format: orri
+  opc: '0x44'
+  ha: '0x09'
+  mask: '0xFFFC0000'
+  value: '0x44240000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: &id005
+  - rfhb != rf0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16 || immu6 ==
+    32
+  spec_cite: 'SimRISC-07: fo2ft'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: foroot_orri_rf
+  mnemonic: foroot
+  format: orri
+  opc: '0x44'
+  ha: '0x0E'
+  mask: '0xFFFC0000'
+  value: '0x44380000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id003
+  spec_cite: 'SimRISC-07: foroot'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_fp_root_n
+- id: ft2it_orri_rf
+  mnemonic: ft2it
+  format: orri
+  opc: '0x44'
+  ha: '0x30'
+  mask: '0xFFFC0000'
+  value: '0x44C00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: &id004
+  - rdhb != rd0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16 || immu6 ==
+    32
+  spec_cite: 'SimRISC-07: ft2it'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: ft2io_orri_rf
+  mnemonic: ft2io
+  format: orri
+  opc: '0x44'
+  ha: '0x31'
+  mask: '0xFFFC0000'
+  value: '0x44C40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: ft2io'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: ft2ut_orri_rf
+  mnemonic: ft2ut
+  format: orri
+  opc: '0x44'
+  ha: '0x32'
+  mask: '0xFFFC0000'
+  value: '0x44C80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: ft2ut'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: ft2uo_orri_rf
+  mnemonic: ft2uo
+  format: orri
+  opc: '0x44'
+  ha: '0x33'
+  mask: '0xFFFC0000'
+  value: '0x44CC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: ft2uo'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: it2ft_orri_rf
+  mnemonic: it2ft
+  format: orri
+  opc: '0x44'
+  ha: '0x34'
+  mask: '0xFFFC0000'
+  value: '0x44D00000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: it2ft'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: io2ft_orri_rf
+  mnemonic: io2ft
+  format: orri
+  opc: '0x44'
+  ha: '0x35'
+  mask: '0xFFFC0000'
+  value: '0x44D40000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: io2ft'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: ut2ft_orri_rf
+  mnemonic: ut2ft
+  format: orri
+  opc: '0x44'
+  ha: '0x36'
+  mask: '0xFFFC0000'
+  value: '0x44D80000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: ut2ft'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: uo2ft_orri_rf
+  mnemonic: uo2ft
+  format: orri
+  opc: '0x44'
+  ha: '0x37'
+  mask: '0xFFFC0000'
+  value: '0x44DC0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: uo2ft'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: fo2it_orri_rf
+  mnemonic: fo2it
+  format: orri
+  opc: '0x44'
+  ha: '0x38'
+  mask: '0xFFFC0000'
+  value: '0x44E00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: fo2it'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: fo2io_orri_rf
+  mnemonic: fo2io
+  format: orri
+  opc: '0x44'
+  ha: '0x39'
+  mask: '0xFFFC0000'
+  value: '0x44E40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: fo2io'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: fo2ut_orri_rf
+  mnemonic: fo2ut
+  format: orri
+  opc: '0x44'
+  ha: '0x3A'
+  mask: '0xFFFC0000'
+  value: '0x44E80000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: fo2ut'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: fo2uo_orri_rf
+  mnemonic: fo2uo
+  format: orri
+  opc: '0x44'
+  ha: '0x3B'
+  mask: '0xFFFC0000'
+  value: '0x44EC0000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id004
+  spec_cite: 'SimRISC-07: fo2uo'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+  - encode_onehot
+- id: it2fo_orri_rf
+  mnemonic: it2fo
+  format: orri
+  opc: '0x44'
+  ha: '0x3C'
+  mask: '0xFFFC0000'
+  value: '0x44F00000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id006
+  spec_cite: 'SimRISC-07: it2fo'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_sbz
+- id: io2fo_orri_rf
+  mnemonic: io2fo
+  format: orri
+  opc: '0x44'
+  ha: '0x3D'
+  mask: '0xFFFC0000'
+  value: '0x44F40000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: io2fo'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: ut2fo_orri_rf
+  mnemonic: ut2fo
+  format: orri
+  opc: '0x44'
+  ha: '0x3E'
+  mask: '0xFFFC0000'
+  value: '0x44F80000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id006
+  spec_cite: 'SimRISC-07: ut2fo'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_sbz
+- id: uo2fo_orri_rf
+  mnemonic: uo2fo
+  format: orri
+  opc: '0x44'
+  ha: '0x3F'
+  mask: '0xFFFC0000'
+  value: '0x44FC0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rdhc
+    bits: '[11:6]'
+    role: src
+    bank: rd
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality: *id005
+  spec_cite: 'SimRISC-07: uo2fo'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: ftrnd_orri_rf
+  mnemonic: ftrnd
+  format: orri
+  opc: '0x44'
+  ha: '0x03'
+  mask: '0xFFFC0000'
+  value: '0x440C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rfhb != rf0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16 || immu6 ==
+    32
+  spec_cite: 'SimRISC-07: ftrnd'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: fornd_orri_rf
+  mnemonic: fornd
+  format: orri
+  opc: '0x44'
+  ha: '0x0B'
+  mask: '0xFFFC0000'
+  value: '0x442C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: immu6
+    bits: '[5:0]'
+    role: imm
+    bank: imm
+    signed: false
+  legality:
+  - rfhb != rf0
+  - immu6 == 1 || immu6 == 2 || immu6 == 4 || immu6 == 8 || immu6 == 16 || immu6 ==
+    32
+  spec_cite: 'SimRISC-07: fornd'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+  - encode_onehot
+- id: ftadd_orrr_rf
+  mnemonic: ftadd
+  format: orrr
+  opc: '0x44'
+  ha: '0x10'
+  mask: '0xFFFC0000'
+  value: '0x44400000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftadd'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftsub_orrr_rf
+  mnemonic: ftsub
+  format: orrr
+  opc: '0x44'
+  ha: '0x11'
+  mask: '0xFFFC0000'
+  value: '0x44440000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftsub'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftmul_orrr_rf
+  mnemonic: ftmul
+  format: orrr
+  opc: '0x44'
+  ha: '0x12'
+  mask: '0xFFFC0000'
+  value: '0x44480000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftmul'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftdiv_orrr_rf
+  mnemonic: ftdiv
+  format: orrr
+  opc: '0x44'
+  ha: '0x13'
+  mask: '0xFFFC0000'
+  value: '0x444C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftdiv'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftrem_orrr_rf
+  mnemonic: ftrem
+  format: orrr
+  opc: '0x44'
+  ha: '0x14'
+  mask: '0xFFFC0000'
+  value: '0x44500000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftrem'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftsclb_orrr_rf
+  mnemonic: ftsclb
+  format: orrr
+  opc: '0x44'
+  ha: '0x15'
+  mask: '0xFFFC0000'
+  value: '0x44540000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftsclb'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftsgnn_orrr_rf
+  mnemonic: ftsgnn
+  format: orrr
+  opc: '0x44'
+  ha: '0x16'
+  mask: '0xFFFC0000'
+  value: '0x44580000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftsgnn'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftsgnj_orrr_rf
+  mnemonic: ftsgnj
+  format: orrr
+  opc: '0x44'
+  ha: '0x17'
+  mask: '0xFFFC0000'
+  value: '0x445C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftsgnj'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: foadd_orrr_rf
+  mnemonic: foadd
+  format: orrr
+  opc: '0x44'
+  ha: '0x18'
+  mask: '0xFFFC0000'
+  value: '0x44600000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: foadd'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fosub_orrr_rf
+  mnemonic: fosub
+  format: orrr
+  opc: '0x44'
+  ha: '0x19'
+  mask: '0xFFFC0000'
+  value: '0x44640000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fosub'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fomul_orrr_rf
+  mnemonic: fomul
+  format: orrr
+  opc: '0x44'
+  ha: '0x1A'
+  mask: '0xFFFC0000'
+  value: '0x44680000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fomul'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fodiv_orrr_rf
+  mnemonic: fodiv
+  format: orrr
+  opc: '0x44'
+  ha: '0x1B'
+  mask: '0xFFFC0000'
+  value: '0x446C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fodiv'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: forem_orrr_rf
+  mnemonic: forem
+  format: orrr
+  opc: '0x44'
+  ha: '0x1C'
+  mask: '0xFFFC0000'
+  value: '0x44700000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: forem'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fosclb_orrr_rf
+  mnemonic: fosclb
+  format: orrr
+  opc: '0x44'
+  ha: '0x1D'
+  mask: '0xFFFC0000'
+  value: '0x44740000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rdhd
+    bits: '[5:0]'
+    role: src
+    bank: rd
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fosclb'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fosgnn_orrr_rf
+  mnemonic: fosgnn
+  format: orrr
+  opc: '0x44'
+  ha: '0x1E'
+  mask: '0xFFFC0000'
+  value: '0x44780000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fosgnn'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fosgnj_orrr_rf
+  mnemonic: fosgnj
+  format: orrr
+  opc: '0x44'
+  ha: '0x1F'
+  mask: '0xFFFC0000'
+  value: '0x447C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fosgnj'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftqcmp_orrr_rf
+  mnemonic: ftqcmp
+  format: orrr
+  opc: '0x44'
+  ha: '0x20'
+  mask: '0xFFFC0000'
+  value: '0x44800000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-07: ftqcmp'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+- id: ftscmp_orrr_rf
+  mnemonic: ftscmp
+  format: orrr
+  opc: '0x44'
+  ha: '0x21'
+  mask: '0xFFFC0000'
+  value: '0x44840000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-07: ftscmp'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+- id: foqcmp_orrr_rf
+  mnemonic: foqcmp
+  format: orrr
+  opc: '0x44'
+  ha: '0x28'
+  mask: '0xFFFC0000'
+  value: '0x44A00000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-07: foqcmp'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+- id: foscmp_orrr_rf
+  mnemonic: foscmp
+  format: orrr
+  opc: '0x44'
+  ha: '0x29'
+  mask: '0xFFFC0000'
+  value: '0x44A40000'
+  fields:
+  - name: rdhb
+    bits: '[17:12]'
+    role: dst
+    bank: rd
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rdhb != rd0
+  spec_cite: 'SimRISC-07: foscmp'
+  scope: fp
+  rule_refs:
+  - dst_rd0
+- id: ftmin_orrr_rf
+  mnemonic: ftmin
+  format: orrr
+  opc: '0x44'
+  ha: '0x26'
+  mask: '0xFFFC0000'
+  value: '0x44980000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftmin'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: ftmax_orrr_rf
+  mnemonic: ftmax
+  format: orrr
+  opc: '0x44'
+  ha: '0x27'
+  mask: '0xFFFC0000'
+  value: '0x449C0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: ftmax'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fomin_orrr_rf
+  mnemonic: fomin
+  format: orrr
+  opc: '0x44'
+  ha: '0x2E'
+  mask: '0xFFFC0000'
+  value: '0x44B80000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fomin'
+  scope: fp
+  rule_refs:
+  - dst_rf0
+- id: fomax_orrr_rf
+  mnemonic: fomax
+  format: orrr
+  opc: '0x44'
+  ha: '0x2F'
+  mask: '0xFFFC0000'
+  value: '0x44BC0000'
+  fields:
+  - name: rfhb
+    bits: '[17:12]'
+    role: dst
+    bank: rf
+  - name: rfhc
+    bits: '[11:6]'
+    role: src
+    bank: rf
+  - name: rfhd
+    bits: '[5:0]'
+    role: src
+    bank: rf
+  legality:
+  - rfhb != rf0
+  spec_cite: 'SimRISC-07: fomax'
+  scope: fp
+  rule_refs:
+  - dst_rf0

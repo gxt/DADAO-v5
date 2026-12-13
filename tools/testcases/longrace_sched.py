@@ -2681,7 +2681,7 @@ PREFLIGHT_GROUPS = [
              "（首轮无该 member 数据；取套件代表例；timing 必须带 --cycle-table）",
      "cmd": ("mkdir -p .longrace/logs/preflight && "
              'DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing --cycle-table'
-             ' $(pwd)/contracts/wuming-cycles.yaml" python3'
+             ' $(pwd)/sdd/data/wuming-cycles.yaml" python3'
              " tests/ee-user/run_libc_test_user.py --link-mode static"
              " --engine gem5-se --jobs 8 --filter functional/basename"
              " --json-out .longrace/logs/preflight/09-user-gem5-timing.json")},

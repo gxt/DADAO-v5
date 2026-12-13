@@ -106,7 +106,7 @@ DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "ir-lli-diff")
 DEFAULT_TIMEOUT = 30
 
 # Raw `-kernel` geometry: the image loads at the profile's
-# kernel_base and the first kernel_reserved bytes must be zero (spec/Kaiwu
+# kernel_base and the first kernel_reserved bytes must be zero (sdd/spec/Kaiwu
 #); the firmware enters at kernel_base+kernel_reserved.
 _PROFILE = machine_profile.load()
 RAW_PREFIX = _PROFILE.entry - _PROFILE["kernel_base"]

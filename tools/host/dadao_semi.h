@@ -1,4 +1,4 @@
-// Semihosting dispatcher for DADAO device 0xFF (spec/Kaiwu, contract).
+// Semihosting dispatcher for DADAO device 0xFF (sdd/spec/Kaiwu, contract).
 //
 // Guest requests arrive through the tohost channel:
 //   word0 = service number, word1..word7 = parameters (or a pointer for

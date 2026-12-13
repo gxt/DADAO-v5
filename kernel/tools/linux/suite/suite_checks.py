@@ -326,7 +326,7 @@ def _ltp_locked() -> dict:
 def check_ltp_source(rep: Report) -> None:
     """The LTP programs must come from the locked commit + its patch series.
 
-    The adaptation patches are a *component* patch set (docs/Process-01), so the
+    The adaptation patches are a *component* patch set (sdd/process/Process-01), so the
     suite does not copy or patch anything itself: it builds whatever the worktree
     holds.  These three checks make that state observable in every run -- a dirty
     tree or a wrong patch count would otherwise produce unattributable binaries.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Kaiwu-Tiny 8 KiB fixed BootROM image.
 
-Spec source: ``spec/Kaiwu-测试机运行环境.md``「BootROM 镜像的段拼接与构建期段
+Spec source: ``sdd/spec/Kaiwu-测试机运行环境.md``「BootROM 镜像的段拼接与构建期段
 常量」/「Tiny 的 BootROM 布局与 hmon 装载契约」+ ``ADR-0043``:
 
   * the image is ``power`` + ``hmon`` flat binaries, each exported with
@@ -47,7 +47,7 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "testcases", "lib"))
 import machine_profile  # noqa: E402
 
 BOOTROM_SIZE = 0x2000
-HMON_SEG_MAX = 0x0C00            # hmon SRAM code region (spec/Kaiwu「Tiny 的
+HMON_SEG_MAX = 0x0C00            # hmon SRAM code region (sdd/spec/Kaiwu「Tiny 的
                                  # BootROM 布局与 hmon 装载契约」)
 HMON_CODE_MIN = 0x40
 HMON_DATA_BASE = 0xC00           # data page start == code region limit
@@ -337,7 +337,7 @@ def layout(power_src, power_lds, hmon_src, hmon_lds, tools, boot_magic,
                              "size oscillates around the aligned hmon offset)")
         if hmon_off % 8:
             raise BuildError("hmon offset %#x is not 8-byte aligned "
-                             "(spec/Kaiwu §6.1)" % hmon_off)
+                             "(sdd/spec/Kaiwu §6.1)" % hmon_off)
         if hmon_off + hmon_size > BOOTROM_SIZE:
             raise BuildError("hmon segment [%#x, %#x) overflows the %#x-byte "
                              "BootROM" % (hmon_off, hmon_off + hmon_size,

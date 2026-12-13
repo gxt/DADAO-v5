@@ -4,7 +4,7 @@
 #   id         arch-<cfx>-nnn（如 arch-umon-001；四份索引内全局唯一）
 #   file       tests/arch/ 下的相对路径（必须存在）；`kind: driver` 时指向驱动
 #   profiles   非空列表；arch 固定 `[vast]`（arch 只测 Kaiwu-Vast；引擎/模式由
-#              contracts/exec-envs.yaml 决定，不写用例上）
+#              sdd/data/exec-envs.yaml 决定，不写用例上）
 #   level      smoke | full（smoke = **QEMU** smoke 代表集：`check-arch-smoke`
 #              [1/3] 由 `run_arch --level smoke --platforms qemu` 现场派生）
 #   requires   依赖项列表（可为空）
@@ -19,7 +19,7 @@
 # 「arch 条目 profiles 必须 [vast]」与 `smoke_platforms` 取值/必填。条数由
 # `check-tests-index` 现场统计。
 # 本清单逐文件一条（`tests/arch/<cfx>/*.s` 执行向量）；驱动型条目指向
-# `tests/arch/<cfx>/check_*.py`。cfx 划分按 `spec/DADAO-12 §3` 与 bootrom 行为：
+# `tests/arch/<cfx>/check_*.py`。cfx 划分按 `sdd/spec/DADAO-12 §3` 与 bootrom 行为：
 # m5 向量由 SEE bootrom 装入 cfx_umon 用户向量后以 user 模式运行 ⇒ `umon`。
 - id: arch-umon-001
   file: arch/umon/m5_perm_badcombo_cfxreg.S

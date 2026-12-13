@@ -15,7 +15,7 @@ existing Vast TSI runner (`board_vast_smoke.run_case`: TSI write to hmon
 `+0x2000`, power-stub VERSION/MAILBOX release, `EXIT_BLOCK`/`SIGNATURE`
 readback).
 
-Payload contract (`spec/Kaiwu`):
+Payload contract (`sdd/spec/Kaiwu`):
 
 * entry `hmon base + 0x2000`, flat image (`llvm-objcopy -O binary`);
 * result commit = `EXIT_BLOCK` at `hmon + 0x0030` (reason `0x20026`, code 0 on
@@ -158,7 +158,7 @@ REGISTRY = {
         "lds": HART_LDS,
         "oracle": HART_ORACLE,
         "case_oracles": {"arch-hart-004": HART_LRSC_ORACLE},
-        # 板级交付是 cfx_power/hypv（`spec/Kaiwu`）；001 就地跑 H，004 汇编期
+        # 板级交付是 cfx_power/hypv（`sdd/spec/Kaiwu`）；001 就地跑 H，004 汇编期
         # 切到 user（`TMODE=0`）。004 的 `lr`→异步→`sc` 是否在板上可达由本
         # 任务实测，不可达则记「待裁定」，不改槽体。
         "case_modes": {"arch-hart-001": 3, "arch-hart-004": 0},
@@ -281,7 +281,7 @@ def _hart_expected(entry, case_id: str, elf: Path | None):
     mode = entry.get("case_modes", {}).get(case_id, 3)
     expected = oracle.expected(str(REPO), mode, syms)
     # The board boot chain delivers like the RTL one (fixed Vast BootROM,
-    # cfx_power/hypv; `spec/Kaiwu §6.2`), so the registered chipyard
+    # cfx_power/hypv; `sdd/spec/Kaiwu §6.2`), so the registered chipyard
     # delivery divergence (DIV-17: `prev_cfx_code`/`escape_cfx_code` = 63)
     # applies to the board too.  Slot values stay strict: an actual 3 is a
     # mismatch, only the declared 63 passes.
@@ -317,7 +317,7 @@ def _hmon_defsyms(oracle, case_id, board):
 def _time_defsyms(oracle, case_id, board):
     """`time_rtl.S` 的汇编期开关：case、运行模式、收尾形态。
 
-    板级只有 hypv（交付状态 `spec/Kaiwu`）；`TBOARD=1` 换成写 EXIT_BLOCK
+    板级只有 hypv（交付状态 `sdd/spec/Kaiwu`）；`TBOARD=1` 换成写 EXIT_BLOCK
     后自锁，槽体与仿真同一份（`TCASE`/`TMODE` 是**汇编期** `--defsym`）。
     """
     tcase = 1 if case_id == "arch-time-001" else 2
@@ -334,7 +334,7 @@ def _defsym(name, value):
 def _hart_defsyms(oracle, case_id, board):
     """`cfx15.S` / `cfx15_lrsc.S` 的汇编期开关：运行模式 + 收尾形态。
 
-    板级交付是 hypv（`spec/Kaiwu`）；`TMODE` 选 001 的 H 或 004 的 U
+    板级交付是 hypv（`sdd/spec/Kaiwu`）；`TMODE` 选 001 的 H 或 004 的 U
     （由注册表 `case_modes` 给出）。`TBOARD=1` 换写 `EXIT_BLOCK` 后自锁。
     """
     mode = REGISTRY["hart"]["case_modes"].get(case_id)

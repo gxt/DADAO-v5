@@ -11,13 +11,13 @@ the page-table milestone: the kernel builds its own L1 table, installs it in
 
 Expectation sources (never restated here):
 
-  * ``contracts/linux-boot.yaml`` — the kernel window, ``va_pa_offset``, the
+  * ``sdd/data/linux-boot.yaml`` — the kernel window, ``va_pa_offset``, the
     page/superpage sizes, the boot info VA, ``ptw_enable`` and the boot info
     field values (including the *incoming* ``ptbr``);
-  * ``contracts/cfx-aliases.txt`` — the ``cfx_smon``/``cfx_ptw`` codes the guest
+  * ``sdd/data/cfx-aliases.txt`` — the ``cfx_smon``/``cfx_ptw`` codes the guest
     must report (the same table the assembler resolves the instruction operands
     from);
-  * ``spec/DADAO-12`` §2.2.1/§2.2.3 — L1 index = ``VA[41:29]``, the PTE field
+  * ``sdd/spec/DADAO-12`` §2.2.1/§2.2.3 — L1 index = ``VA[41:29]``, the PTE field
     layout (P/SP/SPF/HSJU/R/W/X), superpage PPN alignment;
   * the image's own symbol table (``llvm-nm``) — ``swapper_pg_dir`` (the table's
     PA the PTBR must hold) and ``dadao_supv_excp`` (the vector the guest must
@@ -60,7 +60,7 @@ kernel with the corruption in place):
              is refused (0x09)
   no-expect  the deliberate unmapped access is not announced as a probe -> the
              live CFXMEM is reported by name and is fatal (supv+CFXMEM monitor
-             code, spec/Kaiwu §7.1)
+             code, sdd/spec/Kaiwu §7.1)
 
 Usage::
 
@@ -163,13 +163,13 @@ def num(text) -> int:
 
 
 def startup_model() -> dict:
-    with open(_REPO / "contracts" / "linux-boot.yaml", encoding="utf-8") as fh:
+    with open(_REPO / "sdd" / "data" / "linux-boot.yaml", encoding="utf-8") as fh:
         return yaml.safe_load(fh)["startup_model"]
 
 
 def cfx_code(name: str) -> int:
     """The cfxha the alias table assigns to `cfx_<name>` (assembler source)."""
-    path = _REPO / "contracts" / "cfx-aliases.txt"
+    path = _REPO / "sdd" / "data" / "cfx-aliases.txt"
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[0] == "scalar" and parts[1] == name:
@@ -343,7 +343,7 @@ def check_all(ctx: Ctx, rc: int, text: str, rep) -> None:
         rep.check(cid, "U（HSJU）", "0", pte2[4])
         rep.check(cid, "R / W / X", "1/1/1", f"{pte2[5]}/{pte2[6]}/{pte2[7]}")
         # A superpage entry carries PPN[55:29] only (PPN[28:16] is forced to
-        # 0, spec/DADAO-12 §2.2.3), i.e. the superpage-aligned page number.
+        # 0, sdd/spec/DADAO-12 §2.2.3), i.e. the superpage-aligned page number.
         rep.check(cid, "PPN（PTE[55:16]，超页对齐）",
                   hex((ctx.pa(va) & ~(ctx.superpage - 1)) >> ctx.page_shift),
                   pte2[11])
@@ -497,7 +497,7 @@ INJECTIONS = {
     # The live counterpart of the negative case: the *check* still looks at the
     # good base, but the value actually written is unmapped.  The very next
     # instruction fetch makes the walker read a PTE outside physical memory, so
-    # the machine stops with the model's named machine fault (spec/Kaiwu
+    # the machine stops with the model's named machine fault (sdd/spec/Kaiwu
     # §7.1; DADAO-12 §5.2 step 7 gives the guest no recovery for an unmapped
     # vector page).  Expected: named exit, and no "post"/"done"/start_kernel
     # line — it never continues silently.

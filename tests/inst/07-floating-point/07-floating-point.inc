@@ -180,7 +180,7 @@ __fpchk_\@:
 	__FAULT_BODY_END \pt
 .endm
 @@ ---------------------------------------------------------------------------
-@@ 格式转换 / 比较 / 分类（07-floating-point，`spec/SimRISC-07//`）
+@@ 格式转换 / 比较 / 分类（07-floating-point，`sdd/spec/SimRISC-07//`）
 @@
 @@ 一、转换（orri，单源单目的，`immu6` 语义分三套）：
 @@   TEST_FPCVT_F2I(pt, 助记符, 目的rd, 源rf, 源值, immu6, rf0[33:32], 期望, 期望标志)

@@ -1,6 +1,6 @@
 schema = 2
 owner = "main-session"
-subdirs = ["adr", "archive", "contracts", "knowledge", "tasks"]
+subdirs = ["adr", "archive", "knowledge", "tasks"]
 recursive = false
 
 [files."README.md"]

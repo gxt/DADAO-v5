@@ -3,7 +3,7 @@
 @@ 迁到 `DADAO-12` 0.8.2）
 @@
 @@ 目的：在 **Kaiwu-Vast RTL（chipyard `WumingVastConfig`）** 上验证
-@@ `spec/DADAO-12` 的 cfx_hart（**`cg15` 入口记录/捕获缓冲；`cg5 rc0`–`rc3` 出口意图**）：
+@@ `sdd/spec/DADAO-12` 的 cfx_hart（**`cg15` 入口记录/捕获缓冲；`cg5 rc0`–`rc3` 出口意图**）：
 @@   * cg8 管理寄存器（全 RO，D5）：rc0 current run mode / rc1 current
 @@     cfx / rc2 保留 / rc3 hart_id / rc4 cycle / rc5 insn（timer 已迁到 `cg16`）；
 @@   * `cfx_hart cg16` 中断面：rc0 timer_ctrl（仅 bit0 ENABLE）/ rc1 timer_cmp /
@@ -34,11 +34,11 @@
 @@
 @@ **一份 case、三种运行模式**：本文件是唯一载体，汇编期用 `-defsym TMODE=`
 @@ 选择目标运行模式（0 = umon/U、2 = smon/S、3 = hmon/H）；H 模式额外做寄存器面
-@@ 与非法编码探针。期望值见 `check_cfx15.py`（现场从 `spec/DADAO-12`、
+@@ 与非法编码探针。期望值见 `check_cfx15.py`（现场从 `sdd/spec/DADAO-12`、
 @@ `.tao/adr/adr-0061-*.md`、`contract-see` 与
-@@ `contracts/opcodes.yaml` 派生）。
+@@ `sdd/data/opcodes.yaml` 派生）。
 @@
-@@ 入口约定：chipyard 固定 BootROM（`spec/Kaiwu`）以 cfx_power 在 hypv 跳到
+@@ 入口约定：chipyard 固定 BootROM（`sdd/spec/Kaiwu`）以 cfx_power 在 hypv 跳到
 @@ `ENTRY`。H 模式先 `trap cfx_hmon` 进入 hmon/hypv；U/S 模式用
 @@ `trap cfx_umon` / `trap cfx_smon` + 目标 cfx 的 hypv 行向量/切换值进入。
 @@

@@ -10,7 +10,7 @@ Observed on the Kaiwu-Tiny Verilator harness:
      is run by the same evidence driver.
 
 Criteria (every slot, no sampling):
-  A1 probe slot == `ieee_arith.py` (independent model from spec/SimRISC-07);
+  A1 probe slot == `ieee_arith.py` (independent model from sdd/spec/SimRISC-07);
   A2 probe slot == the pinned oracle (`arith_oracle.json`, written once from a
      binary built from the pre-change patch set -- never from this tree);
   B  inst signature stream byte-identical to the pinned oracle.

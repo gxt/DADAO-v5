@@ -1,5 +1,5 @@
 @@ id：undi_reserved.S — 保留编码（QFC 空白格）的 UNDI 断言（无 opcode 身份，`00-isa-design` 册）
-@@ 语义：QFC 主表的空白单元格 = 保留编码 ⇒ 译码即 UNDI（`spec/SimRISC-00`； `contracts/legality_rules.yaml` 的 `undefined_encoding`）；不是「未实现」也不是 NOP。
+@@ 语义：QFC 主表的空白单元格 = 保留编码 ⇒ 译码即 UNDI（`sdd/spec/SimRISC-00`； `sdd/data/legality_rules.yaml` 的 `undefined_encoding`）；不是「未实现」也不是 NOP。
 @@ 清单：清单字段见 tests/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tests/inst/inventory.md
 
 	.include "tests/inst/macros/inst_test.inc"

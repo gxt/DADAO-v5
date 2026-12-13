@@ -16,7 +16,7 @@ Geometry (`DADAO-12` -, user ruling 2026-11-20):
 The instruction cache's group index is `PA[12:6]` (line offset `PA[5:0]`,
 6 + 7 = 13 < 16 ⇒ VIPT with no alias inside a 64 KiB page).
 
-Physical layout (PA, `spec/Kaiwu` PA RAM). Ten **instruction blocks**,
+Physical layout (PA, `sdd/spec/Kaiwu` PA RAM). Ten **instruction blocks**,
 each 16 instructions = exactly one 64 B line, live at the same line offset
 inside ten different 64 KiB pages (so the tags differ while the group index
 does not):

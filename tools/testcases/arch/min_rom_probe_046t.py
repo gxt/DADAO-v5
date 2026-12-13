@@ -13,14 +13,14 @@ NUL-terminated path, READ/WRITE compare the exact buffer bytes, GET_CMDLINE
 asserts the first 8 argv bytes, and ISERROR depends on the exact 64-bit BE
 value.
 
-Spec sources (expectations derived by hand from spec/ + contracts/, never from
+Spec sources (expectations derived by hand from sdd/spec/ + sdd/data/, never from
 the QEMU implementation):
-  - spec/Kaiwu (semihosting: cfxha==3 (cfx_hmon) and entry tag
+  - sdd/spec/Kaiwu (semihosting: cfxha==3 (cfx_hmon) and entry tag
     immu18[17:8]==0x3FF (0x3FF00-0x3FFFF), calling convention rd16/rb16/rd8, the authoritative
     25-service table, pc+=4 return, SYS_EXIT replaces the legacy MMIO halt).
   - .tao/adr/adr-0020-see-semihosting.md D1/D2/D3/D4/D5/D6/D8/D10/D14.
-  - .tao/contracts/contract-semihosting.md -.
-  - .tao/contracts/contract-abi.md (SP = rb1 / rbsp), /.
+  - sdd/contracts/contract-semihosting.md -.
+  - sdd/contracts/contract-abi.md (SP = rb1 / rbsp), /.
   - Arm Semihosting (AArch32/AArch64, Release 2.0): service numbers and
     argument-block field layouts.
 
@@ -109,7 +109,7 @@ PRESENT = Present()
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def set_zw_rd(rd, wp, imm): return (0x4C << 24) | (rd << 18) | (wp << 16) | (imm & 0xFFFF)
@@ -367,7 +367,7 @@ def _svc_close():
       "SYS_CLOSE(1) on an unopened standard handle is a no-op; WRITE(1) still works",
       services=[0x02, 0x05])
 def _svc_close_std():
-    # contract-semihosting §3 / spec/Kaiwu §5.3 (user ruling 2026-12-03):
+    # contract-semihosting §3 / sdd/spec/Kaiwu §5.3 (user ruling 2026-12-03):
     # closing an unopened standard handle 1/2 returns 0 and leaves it writable.
     # rd8 is overwritten by the following SYS_WRITE, so the CLOSE result is
     # spilled to RAM and read back into rd50 for the final dump comparison.

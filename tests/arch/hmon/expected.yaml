@@ -1,14 +1,14 @@
 # tests/arch/hmon/expected.yaml — `cfx_hmon`（cfxha 3）用例的签名流登记
 #
 # **登记，不是判据**：期望值的唯一真源是 `tests/arch/hmon/hmon_oracle.py` 的
-# 现场派生（`spec/DADAO-12` §3.4–§3.8/§4.4、`spec/Kaiwu`、`contract-see`）；
+# 现场派生（`sdd/spec/DADAO-12` §3.4–§3.8/§4.4、`sdd/spec/Kaiwu`、`contract-see`）；
 # 本文件的 `signature` 由 QEMU 驱动与 RTL 承载的 `--selfcheck`/`--self-test`
 # 与派生值**双向**核对，`run_arch.py --self-test` 另做结构校验。两者不符即红
 # （不许单侧手改）。
 #
 # 槽里只有**契约常量**与探针算出的**静态谓词**；保存-跳转的 `cause_info`
 # 是触发指令（`cfx2rd cfx_hmon, cg3, rc4, rd6`）的编码字，由
-# `contracts/opcodes.yaml` 的 `cfx2rd_crrr_cfx` 现场派生。
+# `sdd/data/opcodes.yaml` 的 `cfx2rd_crrr_cfx` 现场派生。
 schema: 1
 cases:
   - id: arch-hmon-001

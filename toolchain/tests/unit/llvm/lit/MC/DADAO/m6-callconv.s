@@ -8,7 +8,7 @@
 @@ R_DADAO_REL20 (riii) / R_DADAO_REL14 (rrii) forms.
 @@
 @@ Every expectation below is annotated inline and re-derived from
-@@ contracts/opcodes.yaml (encoding) and contract-elf.md(reloc type) by
+@@ sdd/data/opcodes.yaml (encoding) and contract-elf.md(reloc type) by
 @@ tools/testcases/validate_m6_vectors.py -- an independent oracle that never
 @@ invokes llvm-mc / llvm-readobj.
 @@

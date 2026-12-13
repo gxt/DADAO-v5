@@ -38,7 +38,7 @@ patch_dir = "hdl/chipyard/patches"
 patch_series = "hdl/chipyard/series"
 role = "RTL SoC simulation (Verilator) + DADAO core migration target"
 
-# Submodule patch sets (docs/Process-01 §14, rev. 2026-11-09): chipyard's own
+# Submodule patch sets (sdd/process/Process-01 §14, rev. 2026-11-09): chipyard's own
 # top-level patch set cannot touch a submodule's files -- the component index
 # only carries a gitlink for those paths -- so the changes live in the
 # submodule's own tree-shaped patch set, declared here one target at a time

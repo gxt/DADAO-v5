@@ -139,5 +139,5 @@ exec，避开该内核缺陷。这是**内核侧待修缺陷**，不是 rootfs �
 - **不编内核**（`BR2_LINUX_KERNEL` off）：内核来自 `kernel/linux`，本目录只提供
   启动镜像；`build_boot_kernel.py` 用**私有** build 目录，共享 `.work/build/linux`
   仍归 Linux 门控。
-- **只改 `userland/`**：不碰内核/QEMU/gem5/spec/契约。
+- **只改 `userland/`**：不碰内核/QEMU/gem5/规范/契约。
 - **manifest 是唯一记录**：镜像内容以它锁定；不写构建时间、不写宿主路径。

@@ -11,7 +11,7 @@ handler escape 后随机流继续执行 ⇒ 一次正常收尾的 SYS_EXIT 就�
 比对口径（真源 `idl/docs/trace-format.md`）：
 
 * `cause`/`ip`/`info`/`cfx` 逐字段比（`exc` 对象）；`cause` 低 16 位 one-hot
-  映射回六类（`gen.TRAP_CAUSE`，`spec/DADAO-12 §3.6`）；
+  映射回六类（`gen.TRAP_CAUSE`，`sdd/spec/DADAO-12 §3.6`）；
 * E2 取指异常：QEMU 在 IALIGN 的非法 IP（`pc % 4 != 0`）上会多打一条记录，
   `legs.qemu.fold_fetch_faults` 按格式折掉（折叠数 `ffetch` 进报表），
   执行器侧本来就归并到前一条；

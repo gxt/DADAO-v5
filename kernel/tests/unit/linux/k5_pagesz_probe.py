@@ -12,7 +12,7 @@ What each case proves, and where its expectation comes from:
       `AT_PAGESZ == PAGE_SIZE` (the probe reads it back off that stack, not from
       the kernel's copy) and `AT_ENTRY`/`AT_PHDR`/`AT_PHENT`/`AT_PHNUM` agree
       with the ELF file.  The expected page size is derived twice: from the
-      image's `.config` (`CONFIG_PAGE_SIZE_64KB`) and from `spec/DADAO-12
+      image's `.config` (`CONFIG_PAGE_SIZE_64KB`) and from `sdd/spec/DADAO-12
       §2.2.2`'s page-offset field (`VA[15:00]`, 16 bits) - the two must agree.
   A2  a non-`MAP_FIXED` `mmap` made from user mode returns a page-aligned
       address, its length is rounded up to whole pages, `munmap` releases it,
@@ -28,7 +28,7 @@ What each case proves, and where its expectation comes from:
   A5  `/proc/buddyinfo` has one column per buddy order - so the largest order
       is `ARCH_FORCE_MAX_ORDER` - and an allocation of exactly that order
       succeeds.  `PAGE_SIZE << MAX_PAGE_ORDER` must equal the spec's superpage
-      size (`spec/DADAO-12 §2.2.1`, 512 MiB): that is the user's ruling of
+      size (`sdd/spec/DADAO-12 §2.2.1`, 512 MiB): that is the user's ruling of
       2026-11-20 made measurable.
 
 The image reserves one `MAX_PAGE_ORDER`-sized chunk of RAM at boot
@@ -66,7 +66,7 @@ SCRATCH = (Path(os.environ.get("K5P_TMP")
                 or os.environ.get("DADAO_TMP")
                 or "/tmp/opencode/k5-pagesz-probe") / "check-linux-k5p")
 SOURCE = linux_paths.linux_source_dir()
-SPEC_PAGING = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
+SPEC_PAGING = _REPO / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 KCONFIG = _REPO / "kernel" / "linux" / "patches" / "arch" / "dadao" / \
     "Kconfig.patch"
 
@@ -170,7 +170,7 @@ def kernel_text(rel: str) -> str:
 
 
 def spec_paging() -> dict:
-    """`spec/DADAO-12 §2.2.2` page offset + `§2.2.1` superpage size."""
+    """`sdd/spec/DADAO-12 §2.2.2` page offset + `§2.2.1` superpage size."""
     if not SPEC_PAGING.is_file():
         raise SystemExit(f"k5_pagesz_probe: spec missing: {SPEC_PAGING.name}")
     text = SPEC_PAGING.read_text(encoding="utf-8")
@@ -202,7 +202,7 @@ def arch_max_order() -> int:
 
 def syscall_table_snapshot() -> dict:
     """`contract-syscall §1.2`: the locked table snapshot, sha256 verified."""
-    contract = _REPO / ".tao" / "contracts" / "contract-syscall.md"
+    contract = _REPO / "sdd" / "contracts" / "contract-syscall.md"
     text = contract.read_text(encoding="utf-8")
     m = re.search(r"`linux-user/riscv/syscall\.tbl`\s*\|\s*`([0-9a-f]{64})`", text)
     if not m:
@@ -488,7 +488,7 @@ def judge(rep: Report, text: str, rc: int, oracle: list[int] | None = None,
 
     # A1/A5: the page size the auxv carries is the machine's (spec + .config),
     # and the largest order really is one superpage.
-    rep.check(f"A1{s}", "AT_PAGESZ 现场值 == spec/.config 的页大小",
+    rep.check(f"A1{s}", "AT_PAGESZ 现场值 == sdd/spec/.config 的页大小",
               hex(geo["size"]), value_of(rows, "a1_pagesz"))
     rep.check(f"A1{s}", "AT_PAGESZ 只出现一次", "0x1",
               value_of(rows, "a1_pagesz_once"))
@@ -533,7 +533,7 @@ def judge(rep: Report, text: str, rc: int, oracle: list[int] | None = None,
     rep.check(f"A2{s}", "mmap 走 byte-offset 形式（sys_mmap 里 shift）", True,
               "off >> PAGE_SHIFT" in disp and "offset_in_page(off)" in disp)
     # The page-table geometry is the spec's: the L1/L2 tables are one page each
-    # and the entries are 8 bytes (spec/DADAO-12 §2.2.2 - both derived here).
+    # and the entries are 8 bytes (sdd/spec/DADAO-12 §2.2.2 - both derived here).
     pgtable = kernel_text("arch/dadao/include/asm/pgtable.h")
     rep.check(f"A1{s}", "L1/L2 索引位宽 == spec（2^13 项 × 8 B = 一页）",
               True,

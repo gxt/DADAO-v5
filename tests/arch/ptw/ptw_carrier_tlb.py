@@ -10,14 +10,14 @@ SRAM，不再内嵌 BootROM）。期望清单在 `tests/arch/ptw/expected.yaml`�
 
 页表几何（超页 512 MiB / 64 MiB 小页、普通页 64 KiB / 8 KiB 小页、SPF/GPF
 选位）与缺失类细节位名由 `ptw_geometry.py` 在运行期从
-`spec/DADAO-12` 解析（`arch-ptw-016`–`021` 用它），
+`sdd/spec/DADAO-12` 解析（`arch-ptw-016`–`021` 用它），
 解析不到即 fail-closed —— 不写 `0xFE`/`VA[28:26]` 魔数。
 
 Expectations are derived **at run time from the contracts**, never from the
 QEMU implementation (AGENTS.md "Independent oracle"):
 
-  * PTW detail bit numbers: `.tao/contracts/contract-see.md`,
-    cross-checked against `spec/DADAO-12` (two independent tables; a
+  * PTW detail bit numbers: `sdd/contracts/contract-see.md`,
+    cross-checked against `sdd/spec/DADAO-12` (two independent tables; a
     disagreement aborts the run);
   * sync cause values (`CFXMEM` = `1 << 1`, `CFXPERM` = `1 << 7`, `CFXREG` =
     `1 << 2`, `PTWFAULT` = `1 << 15`) and the reserved-bit rules
@@ -26,8 +26,8 @@ QEMU implementation (AGENTS.md "Independent oracle"):
     PTE, `invalid`/`clean`/`flush` semantics, three address scopes,
     `ASID_ANY`/`G`, A/D write-back, writes to PTBR/ASID/`ptw_enable` do not
     invalidate, `ptw_enable = 0` bypass, `VA[47:42] != 0` bypass):
-    `.tao/contracts/contract-tlb.md` TLB-05…TLB-43 and
-    `spec/DADAO-12`.
+    `sdd/contracts/contract-tlb.md` TLB-05…TLB-43 and
+    `sdd/spec/DADAO-12`.
 
 Carrier: one driver, one raw `-kernel` image per check.
 The image is loaded at the profile entry (PA `0x10_0000`) by the stock 64 KiB
@@ -53,7 +53,7 @@ then `escape cfx_hmon, [cause_ip, 4]` resumes after the faulting instruction
 (`TLB-37`: the `tlb_control` write completes synchronously, so a failed
 `clean`/`flush` leaves the entry behind for the next instruction to observe).
 
-Case ↔ contract (`.tao/contracts/contract-tlb.md`):
+Case ↔ contract (`sdd/contracts/contract-tlb.md`):
 
   001 fill + hit (TLB-08/TLB-10) — 002 hit does not re-read the PTE (TLB-07)
   — 003 `invalid`+`VA` (TLB-23) — 004 `invalid`+`range`, `range`&&`size=0` ⇒
@@ -154,15 +154,15 @@ CFX_ACCESS = []
 # Expectations parsed from the contracts
 # ---------------------------------------------------------------------------
 
-CONTRACT_SEE = os.path.join(_REPO, ".tao", "contracts", "contract-see.md")
-SPEC_SEE = os.path.join(_REPO, "spec", "DADAO-12-SEE-主管系统运行环境.md")
+CONTRACT_SEE = os.path.join(_REPO, "sdd", "contracts", "contract-see.md")
+SPEC_SEE = os.path.join(_REPO, "sdd", "spec", "DADAO-12-SEE-主管系统运行环境.md")
 EXPECTED_YAML = os.path.join(_REPO, "tests", "arch", "ptw", "expected.yaml")
 
 # `|`1 << 1`|`CFXMEM`| ...` (contract-see)
 _RE_CAUSE = re.compile(r"^\|\s*`1 << (\d+)`\s*\|\s*`([A-Z_]+)`")
 # `|`bit8`|`NUPERM`| ... |` (contract-see)
 _RE_SUB = re.compile(r"^\|\s*`bit(\d+)`\s*\|\s*`([A-Z_]+)`\s*\|")
-# `| bit8 | NUPERM | trigger ... |` (spec/DADAO-12, 3 columns)
+# `| bit8 | NUPERM | trigger ... |` (sdd/spec/DADAO-12, 3 columns)
 _RE_SPEC_SUB = re.compile(r"^\|\s*bit(\d+)\s*\|\s*([A-Z_]+)\s*\|")
 
 
@@ -206,23 +206,23 @@ def parse_contract():
                          "(%s)" % CONTRACT_SEE)
     # the contract table is the authority; DADAO-12 must agree bit by bit.
     spec_text = _section(_read(SPEC_SEE), "### 4.5 cfx_ptw", "### 4.6",
-                         "spec/DADAO-12")
+                         "sdd/spec/DADAO-12")
     spec_bits = {m.group(2): int(m.group(1))
                  for m in (_RE_SPEC_SUB.match(x)
                            for x in spec_text.splitlines()) if m}
     if not spec_bits:
-        raise SystemExit("ptw_carrier_tlb: cannot parse spec/DADAO-12")
+        raise SystemExit("ptw_carrier_tlb: cannot parse sdd/spec/DADAO-12")
     diff = sorted(set(spec_bits.items()) ^ set(sub_bits.items()))
     if diff:
         raise SystemExit("ptw_carrier_tlb: contract-see and "
-                         "spec/DADAO-12 disagree: %r" % (diff,))
+                         "sdd/spec/DADAO-12 disagree: %r" % (diff,))
     return causes, sub_bits
 
 
 CAUSE, SUB_BIT = parse_contract()
 
 # 页表几何（超页/普通页的小页存在位、选择子、尺寸）现场取自
-# `spec/DADAO-12`；缺失类细节位名取自 spec 的优先级清单
+# `sdd/spec/DADAO-12`；缺失类细节位名取自 spec 的优先级清单
 # （每个触发条件一对 `MISS{I,D}xxx`）。`arch-ptw-016`–`021` 用它算 VA 片段、
 # 要清的 SPF/GPF 位，以及在期望里选对细节位名 —— 不写 `0xFE`/`VA[28:26]` 魔数。
 GEO = ptw_geometry.parse(_REPO)
@@ -244,7 +244,7 @@ def sub_one_hot(name):
 
 
 # ---------------------------------------------------------------------------
-# Machine layout (single source: contracts/machine.yaml + step5 BootROM)
+# Machine layout (single source: sdd/data/machine.yaml + step5 BootROM)
 # ---------------------------------------------------------------------------
 
 # The step5 BootROM leaves PTBR = 0 (identity superpages over the RAM window)
@@ -283,7 +283,7 @@ M2 = 0x99AA_BBCC_DDEE_FF00
 M3 = 0x0F1E_2D3C_4B5A_6978
 M4 = 0xA1B2_C3D4_E5F6_0718
 
-# `cfx_ptw` coordinates (`spec/DADAO-12`)
+# `cfx_ptw` coordinates (`sdd/spec/DADAO-12`)
 PTW_HA = 4
 PTBR_CG, PTBR_RC = 9, 0
 PTW_ENABLE_CG, PTW_ENABLE_RC = 8, 8
@@ -331,7 +331,7 @@ MODES = ("hmon", "smon", "umon")
 MODE = "hmon"                    # 由 `--mode` 设定（`main()`）
 MODE_ROW = {"hmon": 3, "smon": 2, "umon": 0}       # `DADAO-12`–
 MONITOR_HA = {"hmon": 3, "smon": 2, "umon": 0}      # ：当前模式监视器
-MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}       # `spec/Kaiwu`
+MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}       # `sdd/spec/Kaiwu`
 
 # 测试页 PTE 的 HSJU：H|S|U（`0xD`，J 不测 —— 用户 2026-11-22 裁定）。
 # 三种运行模式各自只查自己那位（`DADAO-12`），同一页在 H/S/U 下都允许
@@ -384,7 +384,7 @@ MAX_FAIL_CODE = 0x7F
 
 def pte_leaf(pa, hsju=HSJU_ALL, r=True, w=True, x=True, g=False, a=False,
              d=False, frags=0xFF):
-    """64 KiB leaf PTE (`spec/DADAO-12`).
+    """64 KiB leaf PTE (`sdd/spec/DADAO-12`).
 
     `hsju` defaults to `H|S|U` so the same test page is allowed in all three
     run modes (: only the current mode's bit is consulted); the
@@ -412,13 +412,13 @@ def pte_table(pa):
 
 
 def pte_super(pa, hsju=HSJU_ALL, frags=0xFF):
-    """512 MiB identity superpage (`spec/DADAO-12`)."""
+    """512 MiB identity superpage (`sdd/spec/DADAO-12`)."""
     return (((hsju & 0xF) << 60) | (pa & SPPN_MASK) | ((frags & 0xFF) << 8)
             | PTE_R | PTE_W | PTE_X | PTE_SP | PTE_P)
 
 
 # ---------------------------------------------------------------------------
-# Encoders (contracts/opcodes.yaml)
+# Encoders (sdd/data/opcodes.yaml)
 # ---------------------------------------------------------------------------
 
 def xor_o(hb, hc, hd):
@@ -1597,7 +1597,7 @@ def _c013(no, cid):
 
 
 # -- 015: ILLI at an IP inside the memory window ---------------------------
-# 判据（`spec/DADAO-12`、`contract-see`、`contracts/opcodes.yaml`、
+# 判据（`sdd/spec/DADAO-12`、`contract-see`、`sdd/data/opcodes.yaml`、
 # 015：reserved cfxha 的 `trap` 在**内存窗口页内取指执行** ⇒
 # `ILLI`，`cause_info` = 该 `trap` 的 32 位编码（非 0、非访存地址），
 # `cause_ip` = 窗口内的指令地址；同一站点 reserved cfx 的普通 `ld` ⇒
@@ -1666,7 +1666,7 @@ def _c015(no, cid):
 # ---------------------------------------------------------------------------
 # 超页 / 小页缺失路径（`cg8 rc4` bit1–3/5–7）
 #
-# 四类触发条件（`spec/DADAO-12` 二级/三级/四级/五级；数值全部由
+# 四类触发条件（`sdd/spec/DADAO-12` 二级/三级/四级/五级；数值全部由
 # `ptw_geometry` 从同节解析）各给「数据」「取指」两条：
 #
 #   super_miss  L1 `P = 0`、`SP = 1`            ⇒ `MISSDSP` / `MISSISP`
@@ -1774,11 +1774,11 @@ def _c021(no, cid):
 # 022/023：monitor 异常帧的连续进入与嵌套进入
 #
 # 判据来源（不按平台输出反推）：
-#   * `spec/DADAO-12` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
+#   * `sdd/spec/DADAO-12` 第 3/4/5/6 步：计数（`trap_num` / `excp_sync_num`）、
 #     入口记录 `cg4 rc0`–`rc5`（prev run mode / prev cfx code / cause ip /
 #     prev intr mask / cause id / cause info）与出口意图 `cg5 rc0`–`rc3`；
-#   * `spec/DADAO-12`：`escape` 取 `cg5 rc3` 返回、`cg7 rc5` 递增；
-#   * `spec/DADAO-12`「异常嵌套由软件解决」：硬件只有单帧，同 cfx 再次进入
+#   * `sdd/spec/DADAO-12`：`escape` 取 `cg5 rc3` 返回、`cg7 rc5` 递增；
+#   * `sdd/spec/DADAO-12`「异常嵌套由软件解决」：硬件只有单帧，同 cfx 再次进入
 #     会覆盖上一次的现场；软件须先快照再恢复（LIFO）。
 #
 # 两个 case 都在 hmon 模式（QEMU/gem5 的 step5 把 body 以 cfx_hmon / hypv 交付；
@@ -1806,7 +1806,7 @@ FRAME_OFF_ESC_IP = 0x40
 def reserved_cfxha() -> int:
     """spec 的 reserved `cfxha` 最小值（判据现场派生）。
 
-    `spec/DADAO-12`：reserved = `6–14`、`16–31`、`33–34`、`35–60`。
+    `sdd/spec/DADAO-12`：reserved = `6–14`、`16–31`、`33–34`、`35–60`。
     只取区间集合的第一个值（最小的保留编号），不写死 7。
     """
     text = _read(SPEC_SEE)
@@ -2054,7 +2054,7 @@ def build_all():
 def decode_fail(check, rc):
     """Turn a guest FAIL code back into the assertion it names."""
     if 0xC0 <= rc <= 0xFF:
-        # Kaiwu machine-fault exit (spec/Kaiwu): the cause never entered a
+        # Kaiwu machine-fault exit (sdd/spec/Kaiwu): the cause never entered a
         # monitor, so no `cg5` frame exists to assert.  Report the encoding.
         return ("machine-fault exit 0x%02x (monitor segment: run mode %d, "
                 "cause index %d) — the exception did not enter a monitor, so "
@@ -2331,7 +2331,7 @@ def selfcheck():
             print("selfcheck: FAIL %s" % p)
         return 1
     cases = build_all()
-    print("selfcheck: PASS (contract-see == spec/DADAO-12; "
+    print("selfcheck: PASS (contract-see == sdd/spec/DADAO-12; "
           "%d PTW detail bits, %d causes; %d cases × %d modes)"
           % (len(SUB_BIT), len(CAUSE), len(cases), len(MODES)))
     return 0

@@ -40,11 +40,11 @@ make check-linux-k0         # K0 收口（L2，会增量构建）
 ## 与 spec / contracts 的关系
 
 - 内核启动 ABI（boot info 字段、ELF 布局、入口地址）的规范正文在
-  `spec/Kaiwu-测试机运行环境.md`，归一化投影是
-  `.tao/contracts/contract-linux-boot.md` 与机器可读的
-  `contracts/linux-boot.yaml`；三者的一致性由
+  `sdd/spec/Kaiwu-测试机运行环境.md`，归一化投影是
+  `sdd/contracts/contract-linux-boot.md` 与机器可读的
+  `sdd/data/linux-boot.yaml`；三者的一致性由
   `kernel/tests/unit/linux/check_boot_contract.py` 逐字段比对。
 - 体系结构（页表几何、异常/页故障、PTW/TLB）、syscall 号表与调用约定见
-  `spec/DADAO-12`、`spec/DADAO-13`、`spec/SimRISC-*` 与
-  `.tao/contracts/contract-syscall.md`、`contract-see.md`。
-- 补丁组织与构建编排规范见 `docs/Process-01`；门控分层见 `docs/Process-07`。
+  `sdd/spec/DADAO-12`、`sdd/spec/DADAO-13`、`sdd/spec/SimRISC-*` 与
+  `sdd/contracts/contract-syscall.md`、`contract-see.md`。
+- 补丁组织与构建编排规范见 `sdd/process/Process-01`；门控分层见 `sdd/process/Process-07`。

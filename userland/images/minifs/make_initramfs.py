@@ -81,7 +81,7 @@ from kernel.tools.linux import paths as linux_paths  # noqa: E402
 INIT_SOURCE = _REPO_ROOT / "tests" / "shared" / "init" / "init.c"
 TARGET = "dadao-unknown-elf"
 
-#: syscall names the MVP init is scoped to (`.tao/contracts/contract-syscall.md`
+#: syscall names the MVP init is scoped to (`sdd/contracts/contract-syscall.md`
 #: ; value comes from the kernel table, never from this list).
 SYSCALL_NAMES = ("write", "getpid", "brk", "exit_group")
 
