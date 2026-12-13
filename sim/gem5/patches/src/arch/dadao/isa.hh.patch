@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..3f3c16a
+index 0000000..e09d0e9
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,360 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -105,6 +105,23 @@ index 0000000..3f3c16a
 +     *  (CACHE-27 `cache-model` dimension). */
 +    BaseTags *cfxItags() const { return cfxITagsStore; }
 +    BaseTags *cfxDtags() const { return cfxDTagsStore; }
++
++    /** Is a physical range backed by cacheable RAM?  The classic L1 caches
++     *  front the CPU ports for every address, but only PA RAM is cacheable:
++     *  cfx SRAM, BootROM and the other device windows must stay coherent with
++     *  functional accesses (the cfx_pmem DMA is functional and does not
++     *  snoop).  Two-phase requests to a non-cacheable range are issued
++     *  uncacheable so they bypass the tags. */
++    bool
++    cacheablePaddr(Addr paddr, unsigned bytes) const
++    {
++        const Addr base = node.active ? node.ramBase
++                         : tiny.active ? tiny.sramBase : 0;
++        const Addr size = node.active ? node.ramSize
++                         : tiny.active ? tiny.sramSize : 0;
++        return size != 0 && paddr >= base && paddr - base <= size &&
++               bytes <= size - (paddr - base);
++    }
 +
 +    /** QEMU `-d cpu`-compatible trace channel (`--trace-cpu`).  A dump is
 +     *  emitted at QEMU translation-block boundaries: the first instruction,

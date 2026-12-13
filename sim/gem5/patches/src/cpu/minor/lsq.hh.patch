@@ -1,8 +1,25 @@
 diff --git a/src/cpu/minor/lsq.hh b/src/cpu/minor/lsq.hh
-index e30a615..d29631a 100644
+index e30a615..1fd0628 100644
 --- a/src/cpu/minor/lsq.hh
 +++ b/src/cpu/minor/lsq.hh
-@@ -730,6 +730,25 @@ class LSQ : public Named
+@@ -115,6 +115,16 @@ class LSQ : public Named
+         { return lsq.recvTimingSnoopReq(pkt); }
+ 
+         void recvFunctionalSnoop(PacketPtr pkt) override { }
++
++        /** An atomic access through the CPU's own port can force the D cache
++         *  to write back a dirty victim; the cache then snoops this port.  The
++         *  in-order pipeline keeps no separate modified copy (the cache is the
++         *  only copy), so only the reservation side needs the snoop. */
++        Tick recvAtomicSnoop(PacketPtr pkt) override
++        {
++            lsq.recvTimingSnoopReq(pkt);
++            return 0;
++        }
+     };
+ 
+     DcachePort dcachePort;
+@@ -730,6 +740,25 @@ class LSQ : public Named
      /** Return the raw-bindable port */
      MinorCPU::MinorCPUPort &getDcachePort() { return dcachePort; }
  

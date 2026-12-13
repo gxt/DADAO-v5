@@ -538,8 +538,17 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `DadaoFsWorkload`（`profile` 参数仍取内部机器 id `node`，见下「profile
   命名」）。**无**设备/GDB/checkpoint/多核；atomic 为 `mem_mode=atomic`，
   minor 为 `mem_mode=timing`；cache 只有 `--caches` 的结构性 L1（不作周期
-  判据），数据面 classic-cache 与 cfx_pmem DMA 之间的可见性不建模（DMA 走
-  functional 访问，guest 须自行做 cache 维护）。
+  判据）。cfx SRAM / BootROM / 其它设备窗不经过 L1 tag：两阶段访存在 PA RAM
+  之外置 `UNCACHEABLE`，因此 `cfx_pmem` 的 functional DMA 与 SRAM 写互相可见；
+  **PA RAM** 上的 classic-cache 与 DMA 仍按软件维护口径（DMA 不 snoop，
+  guest 先 `cfx_cache` clean/invalidate）。Minor 的 `cfx_cache` 维护命令在
+  有未排空 store 时重执行（`SyscallRetryFault`），且 `clean` 不把私有 L1 行降为
+  Shared。
+- **Minor 功能对拍**：`tdd/arch` 的 cfx 0/2/3/4/5/15/32/62/63 代表集与 Vast
+  `tdd/inst` 代表集在三平台（QEMU / Vast Atomic / Vast Minor）逐槽签名与退出码
+  一致。唯一登记的 KNOWN-DIFF 是 `arch-hart-004`（`lr`→异步中断→`sc`）：
+  Minor 的异步中断投递点尚未迁到 commit（`ADR-0068` D3 首期），不影响其它
+  用例的 M22 结论。
 - **几何**（`--dump-geometry`，与 `sdd/data/machine.yaml` `vast` 逐项一致；
   用户 2026-11-29 裁定）：
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..1f1a4a8
+index 0000000..a0eb254
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2488 @@
+@@ -0,0 +1,2502 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
 +
@@ -22,6 +22,7 @@ index 0000000..1f1a4a8
 +#include "base/cprintf.hh"
 +#include "base/logging.hh"
 +#include "cpu/base.hh"
++#include "cpu/minor/cpu.hh"
 +#include "cpu/thread_context.hh"
 +#include "mem/cache/cache_blk.hh"
 +#include "mem/cache/tags/base.hh"
@@ -1587,7 +1588,8 @@ index 0000000..1f1a4a8
 + * translated, and the cache matches it against its PA tags.
 + */
 +void
-+cacheMaintainLine(NodeState &s, bool inst, Addr line, Request::Flags flags)
++cacheMaintainLine(NodeState &s, bool inst, Addr line, Request::Flags flags,
++                  BaseTags *tags, bool keepWritable)
 +{
 +    BaseCPU *cpu = s.tc->getCpuPtr();
 +    auto *port = dynamic_cast<RequestPort *>(
@@ -1612,6 +1614,17 @@ index 0000000..1f1a4a8
 +
 +    Packet pkt(req, Packet::makeWriteCmd(req));
 +    port->sendAtomic(&pkt);
++
++    // A clean on a private L1 writes the line back but must not downgrade it
++    // to Shared: there is no other cache to snoop, and a later store to the
++    // same line would otherwise have to send an UpgradeReq, which the
++    // downstream SimpleMemory does not accept.  `clean` keeps the line
++    // exclusive (writable); `invalidate`/`flush` still drop it.
++    if (keepWritable) {
++        CacheBlk *blk = tags->findBlock({line, false});
++        if (blk != nullptr)
++            blk->setCoherenceBits(CacheBlk::WritableBit);
++    }
 +}
 +
 +/** Run one cfx_cache_ctrl operation over one side (CACHE-15..22).
@@ -1654,7 +1667,8 @@ index 0000000..1f1a4a8
 +    // present is the cache's business (a miss forwards the request and
 +    // nothing happens, CACHE-22).
 +    if (scope == kCacheScopeLine) {
-+        cacheMaintainLine(s, inst, first & ~lineMask, flags);
++        cacheMaintainLine(s, inst, first & ~lineMask, flags, tags,
++                          op == kCacheOpClean);
 +        return;
 +    }
 +
@@ -1675,7 +1689,7 @@ index 0000000..1f1a4a8
 +        if (scope == kCacheScopeRange &&
 +            !(line < rangeEnd && first < line + lineSize))
 +            continue;
-+        cacheMaintainLine(s, inst, line, flags);
++        cacheMaintainLine(s, inst, line, flags, tags, op == kCacheOpClean);
 +    }
 +}
 +

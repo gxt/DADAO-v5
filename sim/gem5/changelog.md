@@ -546,6 +546,11 @@
   - 摘要：**Vast FS 接入 Minor**：新增 `DadaoNodeMinorCPU`（`DadaoMinorCPU` + `mmu = DadaoNodeMMU()`，与 `DadaoNodeAtomicSimpleCPU` 同处 `DadaoNodeCPU.py`，复用现有 NodeMMU/NodeTLB，不新建第二套 TLB/MMU）；`configs/dadao/fs.py` 的 `--cpu-type minor` 按 profile 选 `DadaoNodeMinorCPU`（vast）/`DadaoFsMinorCPU`（tiny），删除「Vast×minor 拒绝」分支，`--wuming-cycles` 对 Minor 仍显式拒绝（无 `advanceInst` 钩子）。装载/入口/BootROM/PA RAM 走既有 Vast profile；`--caches` 下 I/D cache 端口与 Tiny 同接法。验收：Vast FS Minor 用 64 KiB BootROM（hmon prelude + semihosting `SYS_EXIT`）跑到退出，rc=42 与同 ELF 的 Vast Atomic 一致；`--caches` 启动 smoke（cfx_power POWEROFF）rc=0；Tiny FS Minor 304 checks / 64 records PASS（`DadaoFsMinorCPU` 路径未改）；MMU 换回 `DadaoFsMMU` 注入 ⇒ 目标退出不可达（rc=125），`cp`+md5 还原后回绿；`check-patch-tree`（私有源根）120 patches / 0 problem。
   - 执行者：engineer
 
+- **2026-12-13 `m22-gem5-003`**
+  - 摘要：**Vast FS Minor 功能对拍与专项修复**。`node_tlb.cc` 的 PTE 读叠加 Minor 已执行未写回的 store（软件写 PTE 后立即走查可见）；两阶段 B1 访存对非 PA RAM（cfx SRAM/BootROM/设备窗）置 `Request::UNCACHEABLE`，使功能访问的 `cfx_pmem` DMA 与 SRAM 写不经过 L1 tag；`node_cfx.cc` 的 cfx5 维护在 `clean` 后保持 D 行 writable（私有 L1 不降 Shared，避免下游 SimpleMemory 的 UpgradeReq），`inst.cc` 的 `cfx_cache_ctrl` 在 Minor 有未排空 store 时返回 `SyscallRetryFault` 重执行（维护命令按程序序晚于 store）；`lsq.hh` 的 D 端口补 `recvAtomicSnoop`（原子维护/PTE 写引发的 dirty victim 回写 snoop）。
+  - 摘要：**验证**：Vast arch 代表集（cfx 0/2/3/4/5/15/32/62/63，28 个 case-mode）QEMU/Atomic/Minor 逐槽签名一致，仅 `arch-hart-004`（Minor 异步投递点，D3 首期不迁）登记 KNOWN-DIFF；Vast `tdd/inst` 代表集 50 镜像三平台 rc+签名逐字节一致（其中非零 guest rc 三平台相同，非 Minor 差异）；Tiny FS Minor/Atomic 304 checks 不变；`check-patch-tree`（私有源根）120 patches / 0 problem。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

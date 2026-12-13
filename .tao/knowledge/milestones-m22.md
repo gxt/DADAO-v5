@@ -40,12 +40,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m22-chipyard-011 | 2026-12-13 21:40 | 32–48 h | wuming 重整 B：回退 M21 时序切段，简单指令执行 1 拍，乘除/FP 走 MCP |
-| m22-gem5-003 | 2026-12-13 21:27 | 16–24 h | Vast FS Minor 功能对拍：PTW translateTiming、两阶段、store 可见性、cfx 维护 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-gem5-003 | 2026-12-13 23:50 | Vast FS Minor 对拍：arch 27/28（1 KNOWN-DIFF D3）、inst 50/50；修在途 store/PTW/cfx 维护 |
 | m22-chipyard-010 | 2026-12-13 21:35 | wuming 重整 A：去 8-beat、2R1W、MemUnit MCP；实测 6/8 拍，去切段归 011 |
 | m22-gem5-002 | 2026-12-13 21:25 | Vast FS Minor 类/配置：DadaoNodeMinorCPU+NodeMMU；冒烟 rc=42 与 Atomic 一致 |
 | m22-chipyard-009 | 2026-12-13 18:05 | Gewu 外设：pmem/time 迁入 gewu、中断一根线；RTL 全绿，板级/综合 KNOWN-GAP |

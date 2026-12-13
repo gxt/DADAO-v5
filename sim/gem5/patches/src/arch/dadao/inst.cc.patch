@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..aff28d8
+index 0000000..cc126cf
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1871 @@
+@@ -0,0 +1,1900 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -1258,13 +1258,30 @@ index 0000000..aff28d8
 +             "DADAO: element %u outside access count %u", elem, access.count);
 +    const uint64_t addr = exec::b1ElementAddr(access, elem);
 +
++    // With the classic L1 caches wired, only PA RAM is cacheable.  A request to
++    // cfx SRAM, the BootROM or another device window must bypass the tags: the
++    // cfx_pmem DMA copies through the functional proxy and never snoops them.
++    Request::Flags flags(0);
++    auto *isa = dynamic_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    if (isa != nullptr && isa->cfxDtags() != nullptr) {
++        const auto mode = access.spec->access == exec::Access::Load
++                        ? BaseMMU::Read : BaseMMU::Write;
++        RequestPtr probe = std::make_shared<Request>(
++                addr, access.width, 0, tc->getCpuPtr()->dataRequestorId(),
++                tc->pcState().instAddr(), tc->contextId());
++        if (tc->getMMUPtr()->translateFunctional(probe, tc, mode) == NoFault
++                && !isa->cacheablePaddr(probe->getPaddr(), access.width)) {
++            flags.set(Request::UNCACHEABLE);
++        }
++    }
++
 +    if (access.spec->access == exec::Access::Load) {
 +        DPRINTF(DadaoTwoPhase,
 +                "initiate %s pc=%#x elem=%u addr=%#x width=%u dst=%#x "
 +                "old=%#x\n", mnemonic, tc->pcState().instAddr(), elem, addr,
 +                access.width, access.dst + elem,
 +                exec::b1DestinationRaw(ctx, access, elem));
-+        return xc->initiateMemRead(addr, access.width, Request::Flags(0),
++        return xc->initiateMemRead(addr, access.width, flags,
 +                                   allBytes(access.width));
 +    }
 +
@@ -1274,7 +1291,7 @@ index 0000000..aff28d8
 +            "initiate %s pc=%#x elem=%u addr=%#x width=%u dst=%#x src=%#x\n",
 +            mnemonic, tc->pcState().instAddr(), elem, addr, access.width,
 +            access.dst + elem, exec::b1DestinationRaw(ctx, access, elem));
-+    return xc->writeMem(buf, access.width, addr, Request::Flags(0), nullptr,
++    return xc->writeMem(buf, access.width, addr, flags, nullptr,
 +                        allBytes(access.width));
 +}
 +
@@ -1843,6 +1860,18 @@ index 0000000..aff28d8
 +                if (rd != 0)
 +                    tc->setReg(RegId(DadaoISA::intRegClass, idx), value);
 +            } else {
++                // A cfx_cache maintenance command must be ordered after the
++                // guest's prior stores.  On Minor a store can still be queued
++                // (not yet in the tags); re-execute the command once it has
++                // drained instead of maintaining stale tags.
++                if (cfxha == DadaoISA::CfxhaCache && cg == 8 && rc == 9 &&
++                    isa->cfxDtags() != nullptr) {
++                    auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
++                    if (minor != nullptr && minor->hasPendingStores(
++                            static_cast<ThreadID>(tc->threadId()))) {
++                        return std::make_shared<SyscallRetryFault>();
++                    }
++                }
 +                const uint64_t value = (rd == 0)
 +                    ? 0
 +                    : tc->getReg(RegId(DadaoISA::intRegClass, idx));
