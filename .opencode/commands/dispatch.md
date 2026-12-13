@@ -16,7 +16,7 @@ agent: build
 ### 1. 查找任务文件
 
 在 `$TAO_ROOT/tasks/` 中递归搜索匹配 `$ARGUMENTS` 的文件：
-- 搜索模式：`$TAO_ROOT/tasks/**/$ARGUMENTS*.md`（任务按模块分目录）
+- 搜索模式：`$TAO_ROOT/tasks/**/$ARGUMENTS*.md`（任务按里程碑分目录）
 - 找到多个时列出让用户选择
 - 找不到时提示用户先创建任务文件
 
@@ -53,8 +53,8 @@ agent: build
 
 路由表示例（若 `$TAO_ROOT/knowledge/registry.md` 存在，实际值以其为准；不存在则由用户提供）：
 ```
-| `远端 21 · <repo>` | `scp <file> user@host-21:~/<repo>/.tao/tasks/<module>/` | 远端执行智能体 |
-| `远端 152 · <repo>` | `scp -P 22005 <file> user@host-152:~/<repo>/.tao/tasks/<module>/` | 远端执行智能体 |
+| `远端 21 · <repo>` | `scp <file> user@host-21:~/<repo>/.tao/tasks/M<nn>/` | 远端执行智能体 |
+| `远端 152 · <repo>` | `scp -P 22005 <file> user@host-152:~/<repo>/.tao/tasks/M<nn>/` | 远端执行智能体 |
 ```
 
 将 `<file>` 替换为本地任务文件实际路径，执行传输命令。确认成功后再继续。
@@ -81,7 +81,7 @@ ln -s <主工作树>/.dadao <worktree-dir>/.dadao
 
 - **subagent_type**：`engineer`（定义见 `.opencode/agents/engineer.md`）
 - **description（用户 2026-11-20 硬要求）**：`<任务号> <任务书标题全名>`——**整行复制任务书 H1**（去掉 `# `，冒号换空格），**禁缩写代号**（如 `tc1`、`llvm-007`、`id l-001`）。这个标签是给用户看的状态标识，**不得为"短一点"自行压缩**；派单前先 `head -1` 任务书，原样粘贴。
-- **任务描述**：让子代理读取 `$TAO_ROOT/tasks/<module>/<完整文件名>.md` 并按其执行，遵守其 agent 规则
+- **任务描述**：让子代理读取 `$TAO_ROOT/tasks/M<nn>/<完整文件名>.md` 并按其执行，遵守其 agent 规则
 - 子代理执行完成后返回结果（完成区内容、自审结论、遗留问题）
 
 **远端任务**：远端由对应机器上的协作智能体执行（见路由表执行方）。本命令只负责同步任务文件到远端。

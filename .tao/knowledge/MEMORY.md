@@ -37,7 +37,7 @@
 | 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/` |
 | 交互目录（`$TAO_ROOT` / 结构 / 模块表） | `.tao/README.md` |
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
-| 任务文件 | `.tao/tasks/<module>/` |
+| 任务文件 | `.tao/tasks/M<nn>/` |
 | 技术规范（上游 + v5 自定；索引 / 分册清单） | `sdd/spec/` + `sdd/spec/README.md` |
 | 工具链层（LLVM/musl/picolibc 的补丁树、测试与脚本） | `toolchain/README.md`（`m23-toolchain-001` 起） |
 | 仿真器层（QEMU/gem5 的补丁树、测试与脚本） | `sim/README.md`（`m23-sim-001` 起；`hdl/` 只留 chipyard） |

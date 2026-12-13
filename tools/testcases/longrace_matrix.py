@@ -3,7 +3,7 @@
 
 本模块只描述“有哪些成员、怎么跑、拿什么当单例、什么结构不适用”，
 不含执行逻辑；执行在 ``longrace.py``。矩阵真源 = 用户 2026-12-05 口径
-（``.tao/tasks/infra/-longrace 重建.md`` 第 4 条）：
+（``.tao/archive/M20/infra/`` 的 longrace 重建任务书第 4 条）：
 
 * tiny  —— QEMU system / gem5 FS atomic / chipyard Tiny；
 * vast  —— QEMU system / gem5 FS timing / chipyard Vast；

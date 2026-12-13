@@ -9,7 +9,7 @@
 
 ## 目录
 
-- `tasks/<module>/` — 任务文件 `<PREFIX>-nnn<suffix>-描述.md`（按模块分子目录）——M7 及以前的活跃任务书均已归档 `archive/<里程碑>/`
+- `tasks/M<nn>/` — 任务文件 `<PREFIX>-nnn<suffix>-描述.md`（按里程碑分子目录、目录内平铺）——M7 及以前的活跃任务书均已归档 `archive/<里程碑>/`
 - 其余各子目录（`knowledge/`、`adr/`、`archive/<里程碑>/`）的**职责与真源索引**见 `.tao/knowledge/MEMORY.md`「入口指针」（`issues-{left,m16…m19}.yaml` = **issue 台账**，按里程碑分册、各自会话独占写）
 - `archive/<里程碑>/` — **历史归档**（`Process-04` 里程碑归档规范）：任务书按模块子目录（`git mv` 保留 `R`）+ `README.md` + `m<i>-retrospective.md` + `issues-closed.md`；现有 `M1`–`M11`（`M11` 为 2026-11-09 归档；`M10` 为 2026-11-01 归档；`M8` 为 2026-10-19 收尾归档；`M7` 为 2026-10-13）
 - **完成区禁止运行期路径（L1 门控）** — 任务书「完成区」「自审表」「遗留」里**不得写具体 `.work/**`、`/tmp`、`~/`、`/home/`、`/mnt/` 路径**，一律写「运行期证据目录内的 `run.sh`」或「任务树软链 `.work`/`.dadao`」；写完必须重跑 `make check-knowledge-refs`（017 教训：M20 有 4 个任务因此被判 Needs Revision）。
@@ -17,7 +17,7 @@
 
 ## 模块与任务编号
 
-任务按模块组织：`tasks/<module>/<PREFIX>-nnn<suffix>-描述.md`，`nnn` 为模块内三位递增序号（跨后缀共享，前缀保证全局唯一）；后缀 `k`=启动 / `t`=普通任务 / `m`=里程碑。规则正文（状态机 / 编号 / 头部字段）真源见 `.opencode/agents/architect.md`。
+任务书按里程碑分目录（`tasks/M<nn>/`，目录内平铺）：`tasks/M<nn>/<PREFIX>-nnn<suffix>-描述.md`，`nnn` 为模块内三位递增序号（跨后缀共享，前缀保证全局唯一）；后缀 `k`=启动 / `t`=普通任务 / `m`=里程碑。规则正文（状态机 / 编号 / 头部字段）真源见 `.opencode/agents/architect.md`。
 
 | 模块 | 前缀 | 交付物 |
 | --- | --- | --- |

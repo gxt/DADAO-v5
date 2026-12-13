@@ -15,7 +15,7 @@ agent: build
 
 ### 2. 输出任务状态
 
-遍历 `$TAO_ROOT/tasks/*/*.md`，提取每个任务文件的 `**状态**` 字段，按模块分组输出：
+遍历 `$TAO_ROOT/tasks/*/*.md`，提取每个任务文件的 `**状态**` 字段，按里程碑分组输出：
 
 ```bash
 for f in "$TAO_ROOT"/tasks/*/*.md; do

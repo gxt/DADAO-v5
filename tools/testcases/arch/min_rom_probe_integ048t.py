@@ -7,7 +7,7 @@ Expectations are derived by hand from
   - sdd/spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
     exception-entry flow; the monitor of the current run mode receives
     `CFXPERM` = 1<<7, `CFXREG` = 1<<2);
-  .tao/tasks/integ/-*.md §已裁定语义 R1-R6 (user rulings
+  .tao/archive/M10/integ/-*.md §已裁定语义 R1-R6 (user rulings
     2026-10-31): rejection = `CFXPERM` including cg3 (no cg3 exception),
     bitmap covers all 64 cg (bit index = cg number), no self exemption,
     hypv is not constrained, user/jail keep the two-axis model, and the

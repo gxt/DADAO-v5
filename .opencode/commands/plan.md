@@ -26,7 +26,7 @@ agent: build
 用 `task` 工具调起 `architect` 子代理：
 
 - **subagent_type**：`architect`（模型 = deepseek/deepseek-flash；定义见 `.opencode/agents/architect.md`）
-- **任务描述**：需求 = `$ARGUMENTS`。让架构师澄清需求、拆解任务，在 `$TAO_ROOT/tasks/<module>/` 下创建 `<PREFIX>-nnn<suffix>-描述.md` 任务文件（模块清单由项目 `.tao/README.md` 定义）；跨组件合约变更时在 `$TAO_ROOT/knowledge/` 创建 `adr-*.md`
+- **任务描述**：需求 = `$ARGUMENTS`。让架构师澄清需求、拆解任务，在 `$TAO_ROOT/tasks/M<nn>/` 下创建 `<PREFIX>-nnn<suffix>-描述.md` 任务文件（`<nn>` = 任务书 `**项目里程碑**` 的号）；跨组件合约变更时在 `$TAO_ROOT/knowledge/` 创建 `adr-*.md`
 - 架构师返回规划结果（任务文件清单、阶段划分、ADR、待确认事项）
 
 ### 2.5 计划级交叉审查（双模型相互验证）

@@ -12,7 +12,7 @@ Expectations are derived by hand from
     256 KiB window is the pre-v5 baseline and does not apply to this profile);
   - sdd/contracts/contract-see.md (cg7 block-level contract) and (核内
     地址映射);
-  .tao/tasks/integ/-*.md「已确认口径」(user-given block table,
+  .tao/archive/M10/integ/-*.md「已确认口径」(user-given block table,
     2026-10-31): smon/hmon `desc=0x3 attr=R|W|X`; pmem `desc=0x3 attr=R|W`
     (X=0); power `desc=0x5 attr=R|X`;
   - sdd/spec/Kaiwu (test-machine cfx set; unimplemented cfx => CFXREG).

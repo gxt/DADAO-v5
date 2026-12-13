@@ -162,13 +162,13 @@ def _run_audit(root: Path, ledger: Path) -> tuple[int, str]:
 
 
 def _write_tree(root: Path, ledgers: dict[str, str], files: dict[str, str]) -> None:
-    """造最小自检树：`.tao/knowledge/<台账>` + `.tao/tasks/infra/<任务书>`。"""
+    """造最小自检树：`.tao/knowledge/<台账>` + `.tao/tasks/M13/<任务书>`。"""
     (root / ".tao" / "knowledge").mkdir(parents=True)
-    (root / ".tao" / "tasks" / "infra").mkdir(parents=True)
+    (root / ".tao" / "tasks" / "M13").mkdir(parents=True)
     for name, body in ledgers.items():
         (root / ".tao" / "knowledge" / name).write_text(body + "\n", encoding="utf-8")
     for name, body in files.items():
-        (root / ".tao" / "tasks" / "infra" / name).write_text(body + "\n", encoding="utf-8")
+        (root / ".tao" / "tasks" / "M13" / name).write_text(body + "\n", encoding="utf-8")
 
 
 def _run_main(argv: list[str]) -> tuple[int, str]:
@@ -207,7 +207,7 @@ def self_test() -> int:  # @gate-fixture
                   bool(TASK_FILE_RE.match("m12-infra-901-描述.md")))
     ok &= _assert("非任务号文件名不匹配", False, bool(TASK_FILE_RE.match("README.md")))
 
-    existing = {"INFRA-085t": ".tao/tasks/infra/INFRA-085t-x.md"}
+    existing = {"INFRA-085t": ".tao/tasks/M13/INFRA-085t-x.md"}
     ok &= _assert("缺失号检出", ["SPEC-137t"], missing_ids(ids, existing))
     ok &= _assert("全部存在 ⇒ 空", [], missing_ids(["INFRA-085t"], existing))
 

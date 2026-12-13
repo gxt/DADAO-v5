@@ -609,7 +609,7 @@ def audit(root: Path, ledger_rel: Path) -> int:
         m_books = sorted((root / ARCHIVE_REL).rglob(INTEG_M_GLOB))
         m_books_src = ARCHIVE_REL.as_posix()
     if not m_books:
-        errors.append("覆盖: `.tao/tasks/integ/` 与 `.tao/archive/**` 均无 `INTEG-*m-*.md` 核验册 ⇒ vacuous")
+        errors.append("覆盖: `.tao/tasks/**` 与 `.tao/archive/**` 均无 `INTEG-*m-*.md` 核验册 ⇒ vacuous")
     m_books = [p for p in m_books if owned(tid_milestone(_file_task_id(p), index))]
     for p in m_books:
         for tid in sorted(set(TASK_ID_RE.findall(p.read_text(encoding="utf-8")))):
@@ -699,18 +699,17 @@ def write_tree(root: Path, ms: str, books: dict[str, str],  # @gate-fixture
                m_body: str = "列出 `SPEC-101t` / `INFRA-102t`。",
                ledger: str | None = None) -> None:
     (root / ".tao/knowledge").mkdir(parents=True, exist_ok=True)
-    for mod in ("infra", "spec", "qemu", "integ", "testcases"):
-        (root / ".tao/tasks" / mod).mkdir(parents=True, exist_ok=True)
+    for sub in ("M11", "M12"):
+        (root / TASKS_REL / sub).mkdir(parents=True, exist_ok=True)
     (root / KNOWLEDGE_REL / LEGACY_LEDGER_NAME).write_text(ms, encoding="utf-8")
     if ledger is not None:
         (root / KNOWLEDGE_REL / SELFTEST_M12_LEDGER_NAME).write_text(ledger, encoding="utf-8")
-    mod_of = {"SPEC": "spec", "INFRA": "infra", "QEMU": "qemu",
-              "TESTCASES": "testcases"}
     for tid, body in books.items():
-        mod = mod_of.get(tid.split("-")[0]) or tid.split("-")[1]
-        (root / ".tao/tasks" / mod / f"{tid}-x.md").write_text(
+        n = id_milestone(tid)
+        sub = f"M{n}" if n is not None else "M11"
+        (root / TASKS_REL / sub / f"{tid}-x.md").write_text(
             f"# {tid}\n\n{book_milestone_field(tid)}\n{body}\n", encoding="utf-8")
-    (root / ".tao/tasks/integ/INTEG-900m-x.md").write_text(
+    (root / TASKS_REL / "M11" / "INTEG-900m-x.md").write_text(
         f"**项目里程碑**：M11\n**状态**：待开始\n\n{m_body}\n", encoding="utf-8")
 
 
@@ -994,7 +993,7 @@ def self_test() -> int:  # @gate-fixture
         ledger11_path, 1, "未列入台账三表")
     route("A6 注入⑤ 活任务册缺 `**项目里程碑**` 字段 ⇒ FAIL", BASE_MS, M12_MS,
           m12_book, ledger11_path, 1, "无头部 `**项目里程碑**` 字段",
-          mutate=lambda root: (root / ".tao/tasks/spec/SPEC-101t-x.md").write_text(
+          mutate=lambda root: (root / TASKS_REL / "M11" / "SPEC-101t-x.md").write_text(
               "# SPEC-101t\n\n**状态**：已验证\n", encoding="utf-8"))
 
     print("-" * 72)
