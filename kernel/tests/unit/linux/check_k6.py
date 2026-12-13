@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k6.py — M18 K6 closure gate (`make check-linux-k6`; `m18-linux-003`).
+"""check_k6.py — M18 K6 closure gate (`make check-linux-k6`).
 
 K6 is where the machine runs a *program the user recognises*: the kernel hands
 PID 1 to the initramfs `/init`, which execs busybox's `sh` on the semihosting
@@ -18,7 +18,7 @@ Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
      is what the kernel execs.
   C  commands: the shell runs the representative commands (echo, mkdir, cat,
      ls, rm from the original K6 set, plus ps / mount / df from the fuller
-     filesystem, m20-infra-011) with the correct output and exit status,
+     filesystem), with the correct output and exit status,
      including the failure arms (`mkdir` on an existing path, `rm` on a missing
      one) and the `mkdir -> write -> ls -> rm -> ls` filesystem effect.  `ps`
      must list real processes (PID 1 and sh), not an empty table; `mount`/`df`
@@ -77,7 +77,7 @@ TIMEOUT_BUILD = int(os.environ.get("K6G_BUILD_TIMEOUT", "1800"))
 
 SCRATCH = (Path(os.environ.get("K6G_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m18-linux-003") / "check-linux-k6")
+                or "/tmp/opencode/check-k6") / "check-linux-k6")
 LOG_DIR = SCRATCH / "log"
 
 PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
@@ -127,7 +127,7 @@ K6_SHELL_LINE = "CONFIG_DADAO_K6_SHELL=y"
 #: (case name, shell line, exact output lines, "marker=N" the shell prints).
 #: ``mkdir`` / ``rm`` appear twice on purpose: the second call is the failure
 #: arm (already exists / already gone).  The commands the task口径 names are
-#: echo/mkdir/cat/ls/rm (original five) plus ps/mount/df (`m20-infra-011`);
+#: echo/mkdir/cat/ls/rm (original five) plus ps/mount/df;
 #: ``false`` and the second calls judge exit codes.
 COMMANDS = (
     ("echo", "echo hello; echo echo-rc=$?", ("hello",), "echo-rc=0"),
@@ -163,7 +163,7 @@ def exercised_commands() -> list[str]:
     return names
 
 #: The command set the task口径 names — the K6 "representative commands"
-#: (m20-infra-011 目标3, `docs/Process-07` K6 行): the original five
+#: (目标3, `docs/Process-07` K6 行): the original five
 #: (`echo`/`mkdir`/`cat`/`ls`/`rm`) plus the fuller-filesystem trio
 #: (`ps`/`mount`/`df`).  ``exercised_commands()`` *follows* ``COMMANDS``, so
 #: alone it cannot catch a required command being dropped from the script; this
@@ -309,7 +309,7 @@ def built_busybox_applets() -> list[str]:
 def busybox_quiet_build() -> bool:
     """``CONFIG_FEATURE_SH_EXTRA_QUIET`` in the built busybox config.
 
-    The full-applet baseline (`m20-infra-010`) turns it on, so ash prints no
+    The full-applet baseline turns it on, so ash prints no
     start-up banner; the S group derives the expected banner count from this
     symbol instead of restating a hard-coded "banner once".  Missing build
     config (a checkout that has not built busybox) means "not quiet".
@@ -373,7 +373,7 @@ _NOISE_RE = re.compile(
 #: strip SGR sequences before comparing tokens with the manifest.
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
-#: Milestone probe prefixes (`m20-linux-017`).  The delivery image boots with
+#: Milestone probe prefixes. The delivery image boots with
 #: every probe/boundary symbol off, so none of the kernel's own milestone lines
 #: may reach the console: `^K[0-6]` covers the K1..K6 evidence lines (`K5P`
 #: included), `^M4[56]` the entry/signal probes.  Generic kernel output
@@ -573,7 +573,7 @@ def judge_s(rep: Report, text: str, config: str | None,
     prompt = init_prompt()
     rep.check(g, "内核把 /init 当作 init 进程执行", True,
               "Run /init as init process" in text)
-    # m20-linux-017: the delivery boot still prints the generic kernel lines —
+    # the delivery boot still prints the generic kernel lines —
     # they are what a user recognises as "the kernel started", so they are
     # asserted rather than merely tolerated.  Both are printed once by
     # init/main.c's boot path; a missing one means the clean-up removed too much.
@@ -585,7 +585,7 @@ def judge_s(rep: Report, text: str, config: str | None,
     rep.check(g, "initmem 释放行（Freeing unused kernel image）出现", True,
               "Freeing unused kernel image" in text)
     # Fail-closed: every probe/boundary symbol is off in this image, so a line
-    # carrying a milestone prefix means a print escaped its gate (m20-linux-017).
+    # carrying a milestone prefix means a print escaped its gate.
     rep.check(g, "交付镜像无里程碑探针行（^K[0-6] / ^M4[56]）", [],
               [line for line in text.splitlines() if PROBE_LINE_RE.match(line)])
     rep.check(g, "生成器的 /init 启动行出现且只出现一次", 1,
@@ -608,7 +608,7 @@ def judge_c(rep: Report, text: str, manifest: dict | None = None) -> None:
     g = "C"
     commands = exercised_commands()
     rep.stat(f"commands={len(commands)} cases={len(COMMANDS)}")
-    # The contract set (m20-infra-011): a required command dropped from
+    # The contract set: a required command dropped from
     # `COMMANDS` must redden here instead of silently shrinking the script.
     rep.check(g, "代表命令集 == 任务口径（缺一条即红）", [],
               [name for name in REQUIRED_COMMANDS if name not in commands])
@@ -712,7 +712,7 @@ def judge_e(rep: Report, text: str, rc: int) -> None:
     # delivered after PID 1's exit prints a kernel line (`K2 async user: ...`)
     # behind the prompt, and that says nothing about what the shell received.
     # This is the same "last prompt line" the module docstring promises
-    # (m18-linux-023: it went red on that ordering, not on the shell's exit).
+    # (it went red on that ordering, not on the shell's exit).
     prompt = init_prompt()
     prompts = [line for line in text.splitlines() if line.startswith(prompt)]
     rep.check(g, "最后一条输入是 exit N（shell 收到并执行）", True,
@@ -726,7 +726,7 @@ def judge_e(rep: Report, text: str, rc: int) -> None:
 def kernel_text_base() -> int | None:
     """Kernel text base, read from the image under test (ELF ``e_entry``).
 
-    ``m20-linux-017`` gated the K1 bootinfo line, so a delivery-image check can
+    The K1 bootinfo line was gated, so a delivery-image check can
     no longer parse ``kernel_base`` out of the console.  The image's own ELF
     header is the replacement source: `contract-linux-boot` pins
     ``e_entry = kernel_base`` and the big-endian byte order, and ``VMLINUX`` is

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mode_switch_probe.py — user-return mode switch (m20-linux-009, ISS-m20-086).
+"""mode_switch_probe.py — user-return mode switch (ISS-m20-086).
 
 The kernel body runs in `cfx_umon` (ADR-0066 D1), but the hardware's
 `inner_cfx_code` is a per-hart value that software cannot write: a task that
@@ -16,7 +16,7 @@ cfx_smon through a legal supv->supv `escape cfx_umon`, enters user mode, and
 requires the program to trap back from **user** mode.  The entry record must
 say `prev_run_mode = user`.
 
-Case 9 is the same root's second instance (m20-linux-016, ISS-m20-114): a task
+Case 9 is the same root's second instance (ISS-m20-114): a task
 that *slept in the S-mode handler* resumes after another task returned to user
 and moved the hart back to cfx_umon (through the case-8 path).  Its
 `DADAO_TRAP_RESTORE_AND_ESCAPE` must re-establish cfx_smon before

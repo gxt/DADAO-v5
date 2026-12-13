@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_pagesz_probe.py — M14 user-visible 64 KiB page ABI probe (`m14-linux-028`).
+"""k5_pagesz_probe.py — M14 user-visible 64 KiB page ABI probe.
 
 The kernel half is `arch/dadao/kernel/k5_pagesz_selftest.c` (plus the trap hook
 in `kernel/process.c` and the probe-only reservation in `kernel/setup.c`),
@@ -24,7 +24,7 @@ What each case proves, and where its expectation comes from:
       image's `/init.musl` (read from the built initramfs).
   A4  `brk(0)` reads the page-aligned break, an aligned and an unaligned growth
       both map whole pages, and an access one page past the break reaches the
-      fault channel and ends the task in SIGSEGV (`m14-linux-027`'s path).
+      fault channel and ends the task in SIGSEGV (the SIGSEGV path).
   A5  `/proc/buddyinfo` has one column per buddy order - so the largest order
       is `ARCH_FORCE_MAX_ORDER` - and an allocation of exactly that order
       succeeds.  `PAGE_SIZE << MAX_PAGE_ORDER` must equal the spec's superpage
@@ -64,7 +64,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K5P_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-028") / "check-linux-k5p")
+                or "/tmp/opencode/k5-pagesz-probe") / "check-linux-k5p")
 SOURCE = linux_paths.linux_source_dir()
 SPEC_PAGING = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 KCONFIG = _REPO / "kernel" / "linux" / "patches" / "arch" / "dadao" / \

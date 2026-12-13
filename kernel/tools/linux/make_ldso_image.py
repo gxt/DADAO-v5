@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_ldso_image.py — dynamic-linkage runtime closure on system Linux.
 
-What this closes (task ``m18-infra-002``, contract ``contract-dynlink.md``):
+What this closes (contract ``contract-dynlink.md``):
 
   * kernel side: PT_INTERP = /lib/ld-musl-dadao.so.1 is honoured
     by ``binfmt_elf`` on the DADAO kernel, the interpreter is loaded from the

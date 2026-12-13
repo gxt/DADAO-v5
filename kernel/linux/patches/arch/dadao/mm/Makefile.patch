@@ -1,14 +1,14 @@
 diff --git a/arch/dadao/mm/Makefile b/arch/dadao/mm/Makefile
 new file mode 100644
-index 000000000..9bb6b7c56
+index 000000000..be07a7c3b
 --- /dev/null
 +++ b/arch/dadao/mm/Makefile
 @@ -0,0 +1,16 @@
 +# SPDX-License-Identifier: GPL-2.0
 +obj-y += init.o k1_pt.o mmu.o
-+# K3 demand paging: the CFXMEM/CFXPERM page-fault channel (m14-linux-012).
++# K3 demand paging: the CFXMEM/CFXPERM page-fault channel.
 +obj-y += fault.o
-+# Exception-table fixups: a bad user pointer becomes -EFAULT (m14-linux-044).
++# Exception-table fixups: a bad user pointer becomes -EFAULT.
 +obj-y += extable.o
 +# K4 user-stack growth self-test: probe image only, one case per image (the int
 +# symbol has no y/m spelling, so this is a make-level test).

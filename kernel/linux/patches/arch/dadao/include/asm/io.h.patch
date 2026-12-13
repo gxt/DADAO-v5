@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/io.h b/arch/dadao/include/asm/io.h
 new file mode 100644
-index 000000000..eb84e9fbe
+index 000000000..29ea98a9d
 --- /dev/null
 +++ b/arch/dadao/include/asm/io.h
 @@ -0,0 +1,44 @@
@@ -20,7 +20,7 @@ index 000000000..eb84e9fbe
 +#define iounmap(addr)		do { } while (0)
 +
 +/*
-+ * /dev/mem is bound to the machine's one RAM window (m20-linux-007).
++ * /dev/mem is bound to the machine's one RAM window.
 + *
 + * `valid_phys_addr_range()` / `valid_mmap_phys_addr_range()` are what
 + * drivers/char/mem.c asks before *every* read(), write() and mmap() of the

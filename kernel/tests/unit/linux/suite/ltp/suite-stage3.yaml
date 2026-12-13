@@ -1,4 +1,4 @@
-# Stage-3 stable PASS (m20-linux-020): the cases whose verdict was PASS in two
+# Stage-3 stable PASS: the cases whose verdict was PASS in two
 # independent rounds of run_suite.py over the same shard definitions.  This is
 # the input of the later merge task; suite.yaml itself is untouched here.
 # Every non-PASS candidate is triaged in inventory-stage3.md §6.2.

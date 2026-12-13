@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_boot_contract.py — 启动 ABI 三方一致性门控（`m14-spec-001`／`m14-spec-003`）。
+"""check_boot_contract.py — 启动 ABI 三方一致性门控。
 
 校验对象（Spec-first；期望值一律**现场派生**，不写死条数）：
   * `spec/Kaiwu-测试机运行环境.md` **§6.3**（规范正文，唯一真源）

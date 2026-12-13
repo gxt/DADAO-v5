@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""memras_probe.py — m20-linux-015: initial user stack top + 64 KiB MemRAS.
+"""memras_probe.py — initial user stack top + 64 KiB MemRAS.
 
 The kernel side is the M20 change in `arch/dadao/kernel/setup.c`
 (`start_thread` / `arch_setup_arg_pages`), `fs/exec.c` and `mm/vma_exec.c`:
@@ -54,7 +54,7 @@ TIMEOUT_BUILD = int(os.environ.get("MEMRAS_BUILD_TIMEOUT", "2400"))
 
 SCRATCH = (Path(os.environ.get("MEMRAS_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m20-linux-015") / "check-linux-memras")
+                or "/tmp/opencode/memras-probe") / "check-linux-memras")
 LOG_DIR = SCRATCH / "log"
 SOURCE = linux_paths.linux_source_dir()
 BUILD = linux_paths.linux_build_dir()
@@ -349,7 +349,7 @@ def judge_runtime(rep: Report, text: str, rc: int) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="m20-linux-015 MemRAS gate")
+    parser = argparse.ArgumentParser(description="MemRAS gate")
     parser.add_argument("--no-build", action="store_true",
                         help="judge the existing image/log (diagnostic only)")
     parser.add_argument("--tag", default="run")

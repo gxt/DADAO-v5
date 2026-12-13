@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/m45_entry_selftest.c b/arch/dadao/kernel/m45_entry_selftest.c
 new file mode 100644
-index 000000000..37b3cdd43
+index 000000000..4fd1efc2b
 --- /dev/null
 +++ b/arch/dadao/kernel/m45_entry_selftest.c
 @@ -0,0 +1,450 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * Entry/exit work-loop probe (CONFIG_DADAO_M45_ENTRY_SELFTEST, m14-linux-045).
++ * Entry/exit work-loop probe (CONFIG_DADAO_M45_ENTRY_SELFTEST).
 + *
 + * One image, one program, and the four facts the task is about — each of them
 + * only observable from inside a live kernel:
@@ -290,7 +290,7 @@ index 000000000..37b3cdd43
 +}
 +
 +/* One page of the child's address space (the shape mm/fault.c fills a fetch
-+ * from: `vm_insert_page()` on a VM_MIXEDMAP VMA, as m14-linux-023's probe). */
++ * from: `vm_insert_page` on a VM_MIXEDMAP VMA, as probe). */
 +static void m45_map_code(struct page *page)
 +{
 +	struct mm_struct *saved = current->mm;

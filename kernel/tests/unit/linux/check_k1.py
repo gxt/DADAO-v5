@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k1.py — M14 K1 closure gate (`make check-linux-k1`; `m14-linux-005`).
+"""check_k1.py — M14 K1 closure gate (`make check-linux-k1`).
 
 K1 is the boundary the user fixed on 2026-11-14: on the Vast machine the boot
 chain hands over to the kernel and the kernel **runs and stops** before any
@@ -66,7 +66,7 @@ restoring it: ``cp`` + md5):
       **in this image** (``CONFIG_DADAO_K1_EARLY_STOP=y``, no mm subsystem) the
       only ``CFXMEM`` is the single declared (and resumed) probe, and nothing
       from a post-K1 subsystem appears (init / syscall / IRQ / timer / tick).
-      §4a (`m14-linux-015`, re-pointed by `m14-linux-029`): those three
+      §4a: those three
       assertions are qualified to this image; the criterion for a page fault
       (handled, retried, no second entry) is `check-linux-k5`'s S/G groups
       (K3's closure gate retired with the stage; record: `docs/Process-07
@@ -137,7 +137,7 @@ SPEC_SRAM = {"hmon": 0x0FFF_0000_0000, "smon": 0x0BFF_0000_0000}
 
 #: The image this gate boots: the K1 stop is on and every other milestone
 #: symbol is explicitly off, so the result never depends on which gate
-#: configured the shared build tree last (m14-linux-006 config slices).  The
+#: configured the shared build tree last (config slices). The
 #: complete set is what `make check-config-pins` enforces (`ISS-470`); an int
 #: pinned ``"n"`` is "left unset" because its `depends on` is not met.
 CONFIG_PINS = {
@@ -152,20 +152,20 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
-    # m14-linux-017/019: the stack-growth probe is an int too; pin it
+    # the stack-growth probe is an int too; pin it
     # so no image inherits another gate's case (F30 class, twice seen).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`,
+    # the copy-on-write probe is an int with no `depends on`,
     # so it has no "unset" spelling: pin the concrete 0.
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
     "CONFIG_DADAO_K4_SELFTEST": "n",
-    # m14-linux-017: the context-switch probe image; pin it off so this
+    # the context-switch probe image; pin it off so this
     # image never inherits another gate's build tree state.
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -184,7 +184,7 @@ JOBS = os.environ.get("JOBS", "32")
 
 SCRATCH = (Path(os.environ.get("K1_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-005") / "check-linux-k1")
+                or "/tmp/opencode/check-k1") / "check-linux-k1")
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +236,7 @@ class Report:
 def bootrom_table(path: Path) -> dict:
     """Read the builder layout sidecar of a flat BootROM image.
 
-    m22-testcases-001: the image has no index table.  ``build_step5_bootrom.py``
+    the image has no index table. ``build_step5_bootrom.py``
     writes ``<image>.layout.json`` next to the image; this gate cross-checks it
     against the actual bytes (power at offset 0, 8-byte aligned contiguous
     segments, boot_magic = the power handoff trap immediate).
@@ -385,7 +385,7 @@ SEMI_DATA_OFF = {
     "sp_exit_block": 0x900,     # SYS_EXIT {reason, code}
     "sp_open_block": 0x940,     # SYS_OPEN {name pointer, mode, length}
     "sp_path": 0x980,           # the SYS_OPEN file name
-    "sp_long": 0x1030,          # SYS_WRITE0 long string (m14-qemu-007)
+    "sp_long": 0x1030,          # SYS_WRITE0 long string
 }
 SEMI_EXIT_BLOCK_OFF = SEMI_DATA_OFF["sp_exit_block"]
 #: The Arm semihosting console name the responder special-cases (the probe's
@@ -539,7 +539,7 @@ def check_semihost_pa(rep: Report, rc: int, console: bytes) -> None:
     rep.check("K14", "SYS_WRITE0：字符串经 PA 取出（该 PA 作为 VA 未映射）",
               True, payload in console)
     # 长串：跨 256 字节分块读、起点不在分块边界 ⇒ 长度探测必须走完整个
-    # physical map 的窗口（不是只读一块），且长度/内容都正确（m14-qemu-007）。
+    # physical map 的窗口（不是只读一块），且长度/内容都正确。
     rep.check("K14", "SYS_WRITE0：长串（>2×256 B，跨分块）经 PA 完整取出",
               True, long_payload in console)
     rep.check("K14", "SYS_WRITEC：字符经 PA 取出（该 PA 作为 VA 未映射）", True,

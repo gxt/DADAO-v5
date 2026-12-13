@@ -1,5 +1,5 @@
 diff --git a/lib/safe_macros.c b/lib/safe_macros.c
-index 1875500..eb1d8a4 100644
+index 1875500..58d3208 100644
 --- a/lib/safe_macros.c
 +++ b/lib/safe_macros.c
 @@ -821,7 +821,21 @@ pid_t safe_waitpid(const char *file, const int lineno, void (cleanup_fn)(void),
@@ -10,7 +10,7 @@ index 1875500..eb1d8a4 100644
 +	/*
 +	 * The DADAO Linux port resolves -ERESTARTSYS into EINTR for the caller
 +	 * instead of restarting the system call (arch/dadao/kernel/signal.c:
-+	 * "Syscall restart is not this file's business ... m14-linux-023").
++	 * "Syscall restart is not this file's business").
 +	 * LTP's own harness delivers SIGUSR1 (heartbeat) to the parent while it
 +	 * waits for the test child, and with no syscall restart the parent's
 +	 * waitpid() returns EINTR -- which used to abort every tst_test case as

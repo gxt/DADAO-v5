@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_toolchain.py — M14 K0 工具链缺口矩阵门控（`m14-infra-001`）。
+"""check_toolchain.py — M14 K0 工具链缺口矩阵门控。
 
 判据真源 = `kernel/tools/linux/toolchain_matrix.json`（format 1）；本脚本**现场重跑**
 每一行的探针，断言「声明 == 实测」。所有能力探针都经 `--target=dadao-unknown-elf`
@@ -154,14 +154,14 @@ def build_bin() -> Path:
 
 def tmp_root() -> Path:
     """任务临时目录（`/tmp/opencode/<任务ID>/`；可用 DADAO_TMP 覆盖）。"""
-    base = Path(os.environ.get("DADAO_TMP", "/tmp/opencode/m14-infra-001"))
+    base = Path(os.environ.get("DADAO_TMP", "/tmp/opencode/check-toolchain"))
     base.mkdir(parents=True, exist_ok=True)
     return base
 
 
 def _prune_tmp_root() -> None:
     """ISS-449: remove the empty self-made scratch root (never recursive)."""
-    base = Path(os.environ.get("DADAO_TMP", "/tmp/opencode/m14-infra-001"))
+    base = Path(os.environ.get("DADAO_TMP", "/tmp/opencode/check-toolchain"))
     try:
         base.rmdir()
     except OSError:

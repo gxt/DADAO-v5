@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/time.h b/arch/dadao/include/asm/time.h
 new file mode 100644
-index 000000000..54a74399e
+index 000000000..4fe939c5b
 --- /dev/null
 +++ b/arch/dadao/include/asm/time.h
 @@ -0,0 +1,103 @@
@@ -16,7 +16,7 @@ index 000000000..54a74399e
 + *   program  `dadao_timer_arm()` / `dadao_timer_stop()` (`cfx_hart` cg16)
 + *   confirm  `dadao_timer_pending()` (`cfx_hart` cg16 rc17)
 + *
-+ * K5 (m14-linux-026) puts the generic time subsystem on top of it: the
++ * K5 puts the generic time subsystem on top of it: the
 + * `clocksource`/`clockevent` pair below is what `time_init()` registers, and
 + * the asynchronous entry still calls `dadao_timer_interrupt()` — only what
 + * that function does changed (it forwards the delivery to the registered
@@ -69,7 +69,7 @@ index 000000000..54a74399e
 +void dadao_timer_interrupt(void);
 +
 +/*
-+ * The kernel's clock source and clock event device (m14-linux-026).
++ * The kernel's clock source and clock event device.
 + *
 + * `dadao_clocksource` reads `cfx_time` (1 count = 1 ns, contract-see) and
 + * drives `timekeeping`/`sched_clock`; `dadao_clock_event_device` programs

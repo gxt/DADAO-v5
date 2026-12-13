@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/setup.c b/arch/dadao/kernel/setup.c
 new file mode 100644
-index 000000000..212b1f32f
+index 000000000..300385b56
 --- /dev/null
 +++ b/arch/dadao/kernel/setup.c
 @@ -0,0 +1,811 @@
@@ -255,7 +255,7 @@ index 000000000..212b1f32f
 +/*
 + * The 15 fields, as the kernel read them (independently of the host's view).
 + * K1/K2 milestone evidence only: the delivery image has nothing to prove about
-+ * the handover and must not print it (m20-linux-017).
++ * the handover and must not print it.
 + */
 +static void __init dadao_report_boot_info(void)
 +{
@@ -294,7 +294,7 @@ index 000000000..212b1f32f
 +	/*
 +	 * Stack evidence: rb1 (SP) was undefined on entry; it now points into
 +	 * the early stack head.S built in .bss, and the entry VA (rb16) is
-+	 * still readable.  K1/K2 evidence only (m20-linux-017).
++	 * still readable. K1/K2 evidence only.
 +	 */
 +#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 stack sp=%#lx early_stack=%#lx..%#lx entry_va=%#lx\n",
@@ -452,7 +452,7 @@ index 000000000..212b1f32f
 +
 +#ifdef CONFIG_DADAO_K5_PAGESZ_SELFTEST
 +	/*
-+	 * The user 64 KiB ABI probe (m14-linux-028) has to *measure* the buddy
++	 * The user 64 KiB ABI probe has to *measure* the buddy
 +	 * allocator's largest order.  A boot-time order-`ARCH_FORCE_MAX_ORDER`
 +	 * request only succeeds if some 2^order-aligned chunk of RAM is still
 +	 * completely free, and the generic boot does not leave one: the slab
@@ -500,7 +500,7 @@ index 000000000..212b1f32f
 +/*
 + * The K4 boundary: the point where the generic kernel has an allocator, a
 + * scheduler data structure and a task model, but has not started a second task
-+ * (that needs the context switch of m14-linux-017) and has no initramfs yet
++ * (that needs the context switch) and has no initramfs yet
 + * (that needs kernel_init, i.e. the same switch).
 + *
 + * K4's job here: bring up the page-fault channel's *real* page source — the
@@ -519,7 +519,7 @@ index 000000000..212b1f32f
 +	 * K4: the user-mode entry rows (contract-syscall).  Installed here —
 +	 * not in `trap_init()`, whose weak body in init/main.c is inlined away,
 +	 * and not next to the supv vector, where the kernel still runs on the
-+	 * prebuilt table.  The firmware (m14-testcases-006) hands every cfx's
++	 * prebuilt table. The firmware hands every cfx's
 +	 * supv four-axis permission to smon, which is what makes the kernel's
 +	 * `cfx_umon` accesses legal; the kernel opens its own source bit in
 +	 * `cfx_smon` for the U-mode page-fault hand-over.
@@ -534,7 +534,7 @@ index 000000000..212b1f32f
 +
 +#ifdef CONFIG_DADAO_K6_SHELL
 +	/*
-+	 * K6 production boot (m18-linux-001): no probe owns the continuation,
++	 * K6 production boot: no probe owns the continuation,
 +	 * so fall through to `kernel_init()` and the initramfs `/init`.
 +	 */
 +	return;
@@ -544,12 +544,12 @@ index 000000000..212b1f32f
 +	dadao_k4_selftest();
 +#endif
 +#if CONFIG_DADAO_K4_STACK_SELFTEST
-+	/* User-stack growth cases (m14-linux-019's S1-S6): every case ends the
++	/* User-stack growth cases (S1-S6): every case ends the
 +	 * boot, because "did not grow" is a named termination. */
 +	dadao_k4_stack_selftest();
 +#endif
 +#if CONFIG_DADAO_K4_COW_SELFTEST
-+	/* Copy-on-write cases (m14-linux-018's W1-W5): the recoverable ones run
++	/* Copy-on-write cases (W1-W5): the recoverable ones run
 +	 * one boot and exit 0; W3 ends the boot by name. */
 +	dadao_k4_cow_selftest();
 +#endif
@@ -565,7 +565,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K4_KTHREAD_SELFTEST
 +	/*
-+	 * The kernel-thread probe (m14-linux-020) does not stop here either:
++	 * The kernel-thread probe does not stop here either:
 +	 * `kthreadd` and the threads it creates only exist after `rest_init()`,
 +	 * so the probe runs inside `kernel_init` (init/main.c) and owns the
 +	 * final SYS_EXIT there.
@@ -574,7 +574,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_SYSCALL_SELFTEST
 +	/*
-+	 * The syscall probe (m14-linux-023) is the same shape: its user
++	 * The syscall probe is the same shape: its user
 +	 * program needs the initramfs and the VFS, so it runs from a
 +	 * `late_initcall` inside `kernel_init` (kernel/k5_syscall_selftest.c)
 +	 * and owns the final SYS_EXIT there.
@@ -583,7 +583,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_FUTEX_SELFTEST
 +	/*
-+	 * The futex/atomic probe (m14-linux-025) runs where the clone probe
++	 * The futex/atomic probe runs where the clone probe
 +	 * does — from a `late_initcall` inside `kernel_init`, once the futex
 +	 * hash and the initramfs exist (kernel/k5_futex_selftest.c) — and owns
 +	 * the final SYS_EXIT.
@@ -592,7 +592,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_CLONE_SELFTEST
 +	/*
-+	 * The clone/thread probe (m14-linux-024) is that shape too, and for one
++	 * The clone/thread probe is that shape too, and for one
 +	 * more reason: its `clone()` calls need the futex hash, which only
 +	 * exists after the initcalls.  It runs from a `late_initcall` inside
 +	 * `kernel_init` (kernel/k5_clone_selftest.c) and owns the final SYS_EXIT.
@@ -601,7 +601,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_M45_ENTRY_SELFTEST
 +	/*
-+	 * The entry/exit work-loop probe (m14-linux-045) needs the same things
++	 * The entry/exit work-loop probe needs the same things
 +	 * the K5 probes do — a task model that can switch and an address space
 +	 * of its own — and it starts the periodic tick itself, so it also runs
 +	 * from a `late_initcall` inside `kernel_init`
@@ -611,7 +611,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_SIGNAL_SELFTEST
 +	/*
-+	 * The signal-frame probe (m14-linux-046) is the same shape: its user
++	 * The signal-frame probe is the same shape: its user
 +	 * program needs a task, an address space and the umon entry, so it runs
 +	 * from a `late_initcall` inside `kernel_init`
 +	 * (kernel/k5_signal_selftest.c) and owns the final SYS_EXIT.
@@ -620,7 +620,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_CLOCK_SELFTEST
 +	/*
-+	 * The clocksource/clockevent probe (m14-linux-026) reads the devices
++	 * The clocksource/clockevent probe reads the devices
 +	 * `time_init()` registered and the tick they drive; it needs the initcall
 +	 * machinery to be up, so it runs from a `late_initcall` inside
 +	 * `kernel_init` (kernel/k5_clock_selftest.c) and owns the final SYS_EXIT.
@@ -629,7 +629,7 @@ index 000000000..212b1f32f
 +#endif
 +#ifdef CONFIG_DADAO_K5_PAGESZ_SELFTEST
 +	/*
-+	 * The user 64 KiB ABI probe (m14-linux-028) needs the initramfs, the VFS
++	 * The user 64 KiB ABI probe needs the initramfs, the VFS
 +	 * and procfs (its allocator case reads /proc/buddyinfo), so it runs from
 +	 * a `late_initcall` inside `kernel_init`
 +	 * (kernel/k5_pagesz_selftest.c) and owns the final SYS_EXIT.
@@ -647,9 +647,9 @@ index 000000000..212b1f32f
 + * — the boot info was parsed, RAM handed to memblock, the page table adopted —
 + * and the supv synchronous-exception channel is installed and (optionally)
 + * exercised.  Nothing that needs a clock, a timer or an interrupt controller
-+ * has run yet, which is exactly the K2 boundary: m14-linux-007 attaches the
++ * has run yet, which is exactly the K2 boundary: attaches the
 + * timer (kernel/time.c + kernel/irq.c, reached through CONFIG_DADAO_K2_TIME_STOP
-+ * below), m14-linux-008 the interrupt enable/mask path.
++ * below), the interrupt enable/mask path.
 + */
 +void __init __noreturn dadao_k2_boundary(void)
 +{
@@ -750,7 +750,7 @@ index 000000000..212b1f32f
 +	regs->ip = pc;
 +	regs->rb[1] = sp;
 +	regs->rb[3] = 0;
-+	/* m14-linux-045: the frame describes a *user* context; the entry stubs
++	/* The frame describes a *user* context; the entry stubs
 +	 * refresh it from the hardware on every exception. */
 +	regs->status = DADAO_STATUS_USER;
 +
@@ -777,7 +777,7 @@ index 000000000..212b1f32f
 +	}
 +
 +	/*
-+	 * K6 (m18-linux-001): an exec from a kernel thread returns to user
++	 * K6: an exec from a kernel thread returns to user
 +	 * without a context switch, so the umon entry would otherwise pick the
 +	 * previous task's (or the boot) stack top.  Park this task's own stack
 +	 * top here, exactly as `__switch_to()`/`dadao_enter_user()` do.

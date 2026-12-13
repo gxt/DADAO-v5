@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k0.py — M14 K0 closure gate (`make check-linux-k0`; `m14-infra-003`).
+"""check_k0.py — M14 K0 closure gate (`make check-linux-k0`).
 
 Cross-product closure over the whole K0 batch: the kernel image, the initramfs,
 the toolchain matrix, the boot-ABI contract and the patch series are asserted
@@ -33,7 +33,7 @@ Assertions (each one has a reachable FAIL; ``--inject`` proves it):
   K6   ``llvm-nm -u vmlinux`` is empty
   K7   initramfs ``newc``: ``.`` first, ``TRAILER!!!`` last, ``init`` (0100755)
        payload == the delivered `/init` == the manifest sha256 (``init`` is the
-       busybox boot script since m14-linux-031; ``init.musl`` is the K0 ELF)
+       busybox boot script; ``init.musl`` is the K0 ELF)
   K8   a second generation in a scratch directory is byte-identical
   K9   initramfs size <= the initramfs area; the user-space ELFs the image
        ships (``init.musl``, ``bin/busybox``) are static (no ``PT_INTERP`` /
@@ -119,7 +119,7 @@ CPIO_TRAILER = "TRAILER!!!"
 
 #: Wall-clock guards.  `timeout` => rc 124, which is a FAIL (AGENTS.md「长任务」).
 #: The image this gate inspects: the K1 stop is on, every other milestone
-#: symbol is explicitly off (m14-linux-006 config slices keep the shared build
+#: symbol is explicitly off (config slices keep the shared build
 #: tree deterministic no matter which gate ran last; the complete set is what
 #: `make check-config-pins` enforces, ISS-470).  An int pinned ``"n"`` is
 #: "left unset" -- its `depends on` is not met, so Kconfig drops it (see
@@ -136,20 +136,20 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
-    # m14-linux-017/019: the stack-growth probe is an int too; pin it
+    # the stack-growth probe is an int too; pin it
     # so no image inherits another gate's case (F30 class, twice seen).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`,
+    # the copy-on-write probe is an int with no `depends on`,
     # so it has no "unset" spelling: pin the concrete 0.
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
     "CONFIG_DADAO_K4_SELFTEST": "n",
-    # m14-linux-017: the context-switch probe image; pin it off so this
+    # the context-switch probe image; pin it off so this
     # image never inherits another gate's build tree state.
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -542,7 +542,7 @@ class Env:
     source: Path
     base_commit: str
     build: bool = True
-    scratch: Path = field(default_factory=lambda: Path("/tmp/opencode/m14-infra-003"))
+    scratch: Path = field(default_factory=lambda: Path("/tmp/opencode/check-k0"))
     state: dict = field(default_factory=dict)
 
 
@@ -615,7 +615,7 @@ def phase_vmlinux(env: Env, rep: Report) -> int:
             return len(rep.fails) - before
         # The build tree is shared: state the image this gate builds instead of
         # inheriting whatever the previous command left in .config
-        # (m14-linux-006 config slices).
+        # (config slices).
         slice_rc = defconfig.apply_config_lines(K0_CONFIG)
         if slice_rc != 0:
             rep.bad("K1", "配置切片（K1 停止边界开、K2 边界/自检关）", 0, slice_rc)
@@ -790,7 +790,7 @@ def phase_initramfs(env: Env, rep: Report) -> int:
               names[-1] if names else "<空>")
 
     by_name = {entry.name: entry for entry in entries}
-    # `init` is the `/init` script since m14-linux-031 (busybox boot path); the
+    # `init` is the `/init` script (busybox boot path); the
     # K0 self-written ELF ships alongside it as `init.musl`, which is what the
     # static-ELF assertions below inspect.
     init_payload = init_path.read_bytes()
@@ -841,7 +841,7 @@ def phase_initramfs(env: Env, rep: Report) -> int:
     # ── K9: size limit + static user-space ELF ───────────────────────────
     rep.check("K9", f"initramfs 大小 <= initramfs 区（{proj.initramfs_limit} B）",
               True, len(raw) <= proj.initramfs_limit)
-    # m14-linux-031: `/init` is the busybox boot script, so the static-ELF
+    # `/init` is the busybox boot script, so the static-ELF
     # property is asserted on the ELF the image still ships (`init.musl`) and on
     # the busybox payload, not on the `/init` entry.
     for label, elf_bytes in (("init.musl", musl_init_bytes),
@@ -963,7 +963,7 @@ def phase_series(env: Env, rep: Report) -> int:
 
     # The gate itself is the sole writer while it runs (the Makefile export is
     # not inherited when check_k2.py re-runs this gate as a subprocess, which
-    # used to make K12 red only in the nested run -- ISS-m20-046 / m20-infra-018).
+    # used to make K12 red only in the nested run -- ISS-m20-046).
     series_env = dict(os.environ)
     series_env.setdefault("DADAO_SHARED_SOURCE_OWNER", "gate-sole-writer")
     pre = source_head_state(env.source, env.base_commit)
@@ -1291,7 +1291,7 @@ def main(argv: list[str] | None = None) -> int:
     # parent is removed again when this run created it -- a gate that runs in
     # every L2 must not leave a stale `/tmp/opencode/*` entry behind
     # (`check-temp-dirs`).
-    base = Path(os.environ.get("K0_TMP", "/tmp/opencode/m14-infra-003"))
+    base = Path(os.environ.get("K0_TMP", "/tmp/opencode/check-k0"))
     created_base = not base.exists()
     base.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="run-", dir=base))

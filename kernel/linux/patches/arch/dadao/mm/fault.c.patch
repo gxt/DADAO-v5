@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..cc78c860b
+index 000000000..e92162835
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
 @@ -0,0 +1,1178 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * DADAO demand paging: the page-table fault channel (K3, m14-linux-012).
++ * DADAO demand paging: the page-table fault channel (K3).
 + *
 + * The hardware reports a page-table failure as the single cause `PTWFAULT`
 + * in `excp_cause_id` and a 16-bit one-hot detail in `cfx_ptw cg8 rc4`
@@ -21,18 +21,18 @@ index 000000000..cc78c860b
 + *                                                 write to a read-only private
 + *                                                 page: the shared zero page
 + *                                                 becomes a private zeroed page
-+ * (m14-linux-012) and any other
++ * and any other
 + *                                                 read-only page is resolved by
 + *                                                 mm/cow.c — copied when it is
 + *                                                 shared, upgraded in place when
 + *                                                 the writer is the only user
-+ * (m14-linux-018)
++ *
 + *   HSJU permission class                      -> a verdict;
 + *   PTWACCERR                                  -> a verdict (a retry
 + *                                                 would loop: nothing about the
 + *                                                 access can change).
 + *
-+ * "A verdict" depends on *whose* access it was (m14-linux-027):
++ * "A verdict" depends on *whose* access it was:
 + *
 + *   - the kernel's own access (get_user/copy_from_user, or a probe reading a
 + *     user VA) is a kernel matter: it ends the boot by name, with
@@ -40,9 +40,9 @@ index 000000000..cc78c860b
 + *   - a user process's access is that process's business: the channel raises
 + *     SIGSEGV on it (`force_sig_fault()`), and the fault is delivered on the
 + *     way back to user mode — the default action ends the task, a handler gets
-+ *     the frame.  What is *not* allowed is the K3/K4 shape m14-linux-027
++ *     the frame. What is *not* allowed is the K3/K4 shape
 + *     replaced: a user access ending the whole boot with a monitor code (user
-+ *     ruling 2026-11-20, m14-linux-039's P0 item).
++ *     ruling 2026-11-20, P0 item).
 + *
 + * Two properties of this machine shape the code:
 + *
@@ -51,7 +51,7 @@ index 000000000..cc78c860b
 + *    shared zero page comes from the same allocator (`dadao_pf_init()`, called
 + *    once mm_core_init() has run).  A task with an address space goes through
 + *    `find_vma(current->mm, addr)`; the K3 static window registry that stood in
-+ *    for the VMA tree is retired (m14-linux-029).
++ *    for the VMA tree is retired.
 + *
 + *  - **The missing classes do not say read or write.**  MISSDGP covers a load
 + *    and a store alike (contract-see), so a missing fill maps the
@@ -97,8 +97,8 @@ index 000000000..cc78c860b
 +
 +/*
 + * The stack-growth counter is probe scaffolding, not kernel state: K4's stack
-+ * probe (m14-linux-019) asserts on it, and the signal probe's rlimit case
-+ * (m14-linux-027) reads it to show that the *inherited* `RLIMIT_STACK` — not
++ * probe asserts on it, and the signal probe's rlimit case
++ *  reads it to show that the *inherited* `RLIMIT_STACK` — not
 + * the default — is what refused the growth.  No milestone image compiles the
 + * accounting in.
 + */
@@ -155,7 +155,7 @@ index 000000000..cc78c860b
 +	 * (mm_init.c's `init_zero_page_pfn()` pins `zero_pfn` from
 +	 * `ZERO_PAGE(0)`, i.e. this very page).  A privately allocated page
 +	 * would look like ordinary data to the generic code, so `dup_mm()`
-+	 * would copy it and COW would not know it may be shared (m14-linux-018).
++	 * would copy it and COW would not know it may be shared.
 +	 */
 +	dadao_zero_pa = page_to_phys(ZERO_PAGE(0));
 +}
@@ -172,7 +172,7 @@ index 000000000..cc78c860b
 + * part of something the process owns".  A task without one has no mapping the
 + * channel could serve, so the answer is NULL (the caller names it
 + * `die-no-vma`).  The K3 static window registry that used to stand in for the
-+ * VMA tree here was retired with the K3 stage (m14-linux-029): from K5 on a
++ * VMA tree here was retired with the K3 stage: from K5 on a
 + * fault comes from a real task's address space.
 + */
 +struct vm_area_struct *dadao_pf_find_vma(unsigned long addr)
@@ -193,7 +193,7 @@ index 000000000..cc78c860b
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * Stack growth (VM_GROWSDOWN, m14-linux-019's S1-S6)
++ * Stack growth (VM_GROWSDOWN, S1-S6)
 + * ------------------------------------------------------------------------- */
 +
 +static unsigned long dadao_pf_grows;
@@ -271,7 +271,7 @@ index 000000000..cc78c860b
 + * The result name of the *last* fault's reading (`fill-zero`, `die-perm`, …).
 + *
 + * The channel already prints it on the one line it emits, but a probe has to
-+ * ask the question in C rather than parse its own console: m14-linux-027's S1
++ * ask the question in C rather than parse its own console: S1
 + * case asserts *which* reading produced the SIGSEGV (`die-no-vma` for an
 + * address with no VMA, `die-perm` for a store into a read-only window), and a
 + * regression to the old named termination has to show up as a different name,
@@ -434,10 +434,10 @@ index 000000000..cc78c860b
 +	if (dadao_ptw_is_fetch(pos)) {
 +		/*
 +		 * The faulting access was an instruction fetch ("I" prefix).  A
-+		 * *process* VMA's text is the page cache's (m14-linux-035) and
++		 * *process* VMA's text is the page cache's and
 +		 * is served by the generic arm; this arm only ever sees the
 +		 * K1-K4 probe shape, whose code page is mapped before the
-+		 * segment runs (m14-linux-017's `m14_map_active()`
++		 * segment runs (`m14_map_active`
 +		 * `vm_insert_page()`).  With no page to install here, refuse
 +		 * instead of mapping PA 0 (the `vm_private_data` PA hand-off
 +		 * was K3's and is retired).
@@ -471,7 +471,7 @@ index 000000000..cc78c860b
 + * copy-on-write of the zero page — the source is all zero, so copying a page
 + * would be pure waste (user ruling 2026-11-16).  A running process VMA never
 + * comes here: the generic arm's `do_wp_page()` already knows the zero page
-+ * (m14-linux-035).
++ *
 + */
 +static bool dadao_pf_unshare_zero(struct vm_area_struct *vma, unsigned long addr)
 +{
@@ -565,12 +565,12 @@ index 000000000..cc78c860b
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * The generic arm (m14-linux-035): a fault on the running processes's own
++ * The generic arm: a fault on the running processes's own
 + * address space is resolved by mm/, like any other architecture
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * Copy-on-write reporting (the probe surface of m14-linux-018, kept when the
++ * Copy-on-write reporting (the probe surface, kept when the
 + * write half moved to the generic `do_wp_page()`).
 + *
 + * The values are *measurements* of what the generic path did: the PTE before
@@ -655,7 +655,7 @@ index 000000000..cc78c860b
 + */
 +/*
 + * Is @mm the address space the *walker* is using?  A fault on a process VMA is
-+ * only resolved through mm/ when it is (m14-linux-035): `handle_mm_fault()`
++ * only resolved through mm/ when it is: `handle_mm_fault`
 + * fills `mm->pgd`, and a fill into a table the walker is not using would be
 + * invisible — the K1-K4 probe shape runs user code on the kernel's table with
 + * `current->mm` merely attached, and `dadao_pf_table()` is what selects the
@@ -783,7 +783,7 @@ index 000000000..cc78c860b
 +			 * mmap lock itself*: `fault_dirty_shared_page()` calls
 +			 * `maybe_unlock_mmap_for_io()`, which is allowed to drop
 +			 * the lock precisely because `FAULT_FLAG_ALLOW_RETRY`
-+			 * told it the caller can cope (m18-linux-014).  Unlocking
++			 * told it the caller can cope. Unlocking
 +			 * here as well drives the rwsem count below zero, and the
 +			 * next reader's trylock then "succeeds" at count 0 --
 +			 * WARNING at include/linux/rwsem.h:81 -- while the next
@@ -838,7 +838,7 @@ index 000000000..cc78c860b
 +	if (is_write) {
 +		if (old_pa && is_zero_pfn(old_pa >> PAGE_SHIFT)) {
 +			/* the shared zero page: nothing to copy, a private
-+			 * zeroed page replaces it (m14-linux-012's rule) */
++			 * zeroed page replaces it (rule) */
 +			return "replace-zero";
 +		}
 +		if (new_pa == old_pa) {
@@ -934,7 +934,7 @@ index 000000000..cc78c860b
 +	 * could make accessible.  CFXMEM/CFXPERM are not page faults and never
 +	 * reach this function (kernel/traps.c names them directly).
 +	 *
-+	 * A fault of the running process goes to the generic arm (m14-linux-035)
++	 * A fault of the running process goes to the generic arm
 +	 * the arm below is what is left for the K1-K4 probe shape (a task's mm is
 +	 * attached but PTBR still points at the kernel's table, so the walker
 +	 * reads hand-built tables).
@@ -949,7 +949,7 @@ index 000000000..cc78c860b
 +	} else if (!(vma = dadao_pf_find_vma(info))) {
 +		/*
 +		 * The one way a hole becomes a mapping: a missing-class fault
-+		 * below a VM_GROWSDOWN VMA grows the stack (m14-linux-019).
++		 * below a VM_GROWSDOWN VMA grows the stack.
 +		 */
 +		if (dadao_ptw_is_missing(pos) &&
 +		    (vma = dadao_pf_grow_stack(info, true)))
@@ -995,13 +995,13 @@ index 000000000..cc78c860b
 +		policy = DADAO_PF_RETRY;
 +
 +	/*
-+	 * A fault the channel cannot serve (m14-linux-027).  *Whose* access it
++	 * A fault the channel cannot serve. *Whose* access it
 +	 * was decides what it means:
 +	 *
 +	 *  - the kernel's own access is a kernel matter.  `traps.c` names it and
 +	 *    stops the boot with spec/Kaiwu 's monitor code — after
 +	 *    `fixup_exception()` had the chance to turn it into `-EFAULT` for a
-+	 *    `copy_from_user()` (m14-linux-044)
++	 *    `copy_from_user`
 +	 *  - a user process's access is that process's business.  The machine's
 +	 *    readings ("no VMA", "no permission") have exactly one Linux
 +	 *    meaning, and it is SIGSEGV — the process's default action or its
@@ -1067,7 +1067,7 @@ index 000000000..cc78c860b
 +	/*
 +	 * The fault channel's one-line verdict is milestone evidence: the K2 trap
 +	 * probe and the K4 (selftest/cow/stack) and M45 probes read it
-+	 * (m20-linux-017 keeps the delivery console free of `K[0-6]` lines).
++	 * (keeps the delivery console free of `K[0-6]` lines).
 +	 */
 +	dadao_early_printf("K3 pf: n=%lu id=%#lx cause=%s sub=%s ip=%#lx va=%#lx "
 +			   "vma=%#lx-%#lx pte=%#lx pool=%lu try=%lu result=%s\n",
@@ -1084,7 +1084,7 @@ index 000000000..cc78c860b
 +
 +
 +/*
-+ * K6 (m18-linux-001): eager COW across fork.
++ * K6: eager COW across fork.
 + *
 + * A user-fault hand-over runs on the static supv frame and must not sleep; the
 + * generic COW may allocate.  Copy every present private writable user page into
@@ -1107,7 +1107,7 @@ index 000000000..cc78c860b
 + * page-cache page looks exactly the same, and so does the shared zero page.
 + * Handing either of them `W = 1` lets the parent store into a page it does not
 + * own: the page cache of the read-only rootfs image, or the zero page every
-+ * reader shares.  Measured (m23-linux-002): such an EROFS page kept `D` after
++ * reader shares. Measured: such an EROFS page kept `D` after
 + * the re-enable, and the `mmput()` of the next execve() reached
 + * `folio_mark_dirty()` for it -- erofs is a read-only filesystem and its
 + * `a_ops` has no `dirty_folio`, so the call went to address 0 and the kernel

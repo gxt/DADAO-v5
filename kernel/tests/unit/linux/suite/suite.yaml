@@ -1,5 +1,5 @@
 format: 1
-# kselftest pilot (m18-linux-005): the cases the suite image ships, how long each
+# kselftest pilot: the cases the suite image ships, how long each
 # may run in the guest, and the **recorded baseline verdict** of the current
 # implementation.  `expect` is a record, not a wish: run_suite.py fails when a
 # run departs from it (that is how a tampered criterion becomes visible), and the
@@ -15,7 +15,7 @@ cases:
   # shorter than the faulted-in page and the MAP_POPULATE/COW handover it tests
   # never happens.  It used to wedge on the write to its MAP_SHARED file page
   # (KERNEL_BUG: the fault handler unlocked the mmap lock that
-  # VM_FAULT_COMPLETED had already released); m18-linux-014 fixed the handler
+  # VM_FAULT_COMPLETED had already released); the handler was fixed
   # and the case runs to completion, so it no longer needs a boot of its own.
   - id: mm-map-populate
     dir: mm
@@ -39,7 +39,7 @@ cases:
     dir: mm
     prog: pfnmap
     timeout: 60
-    # m20-linux-007: the image ships a static 1:1 /dev/mem node and the kernel
+    # the image ships a static 1:1 /dev/mem node and the kernel
     # restricts the node to the machine's RAM window (asm/io.h
     # ARCH_HAS_VALID_PHYS_ADDR_RANGE), so the case maps the `System RAM` window,
     # sees the `pf` flag and reads both pages.  It used to be SKIP (no node).
@@ -56,17 +56,17 @@ cases:
     dir: futex/functional
     prog: futex_wait_timeout
     timeout: 90
-    # m18-linux-016: futex_waitv landed once syscall 449 was added to the
+    # futex_waitv landed once syscall 449 was added to the
     # argument-routing table (both carriers); the case also carries the
     # boundary/return-value subtests of adaptation patch 0003.
-    # m20-testcases-046: the waitv ABI arm used to wedge the task (ISS-m20-111/
-    # 512).  m20-linux-011 fixed the timer-in-supv sleep (arch_cpu_idle poll);
+    # the waitv ABI arm used to wedge the task (ISS-m20-111/
+    # 512). The timer-in-supv sleep was fixed (arch_cpu_idle poll);
     # the case stays in its own boot so a future wedge cannot mask the rest.
     stall: true
     expect: PASS
   # Kept in its own boot as a safety net: the absolute-time
   # `clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME, now+10ns)` used to wedge the
-  # machine.  It now completes (4/4 runs PASS after the m18-linux-022/024 async
+  # machine. It now completes (4/4 runs PASS after the async
   # delivery work), so the baseline is PASS; the separate boot still protects
   # the other cases if the wedge ever reappears.
   - id: timers-nanosleep
@@ -75,7 +75,7 @@ cases:
     timeout: 60
     expect: PASS
     stall: true
-  # m20-testcases-046: the K5 T2/T3 tick delivery cases were removed with the
+  # the K5 T2/T3 tick delivery cases were removed with the
   # supv mask exception (ADR-0066 D5).  POSIX timer create/arm/overrun is the
   # user-mode replacement: timer_settime() re-arms the deadline and the
   # delivered signal advances the kernel's clock without a supv exception.
@@ -83,11 +83,11 @@ cases:
     dir: timers
     prog: nsleep-lat
     timeout: 90
-    # m20-testcases-046: same user-timer wake path as timers-nanosleep, fixed by
-    # m20-linux-011 (arch_cpu_idle poll); own boot so it cannot mask other cases.
+    # same user-timer wake path as timers-nanosleep, fixed in the timer-in-supv path
+    # (arch_cpu_idle poll); own boot so it cannot mask other cases.
     stall: true
     expect: PASS
-  # m20-testcases-046: signal delivery is generic POSIX behaviour; the DADAO
+  # signal delivery is generic POSIX behaviour; the DADAO
   # frame checks stay in check-linux-k2 G (four register banks).
   # `sas` exercises sigaltstack() end to end.
   - id: signal-mangle-uc-sigmask

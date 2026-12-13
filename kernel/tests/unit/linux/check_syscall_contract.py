@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_syscall_contract.py — syscall 契约一致性检查器（`m14-spec-002`）。
+"""check_syscall_contract.py — syscall 契约一致性检查器。
 
 校验对象（Spec-first；期望值一律**现场派生**，条数不写死）：
   * `.tao/contracts/contract-syscall.md`（0.10.0；§1–§7 = M8 用户态映射，§8–§11 = M14 内核侧）
@@ -358,7 +358,7 @@ def self_test() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="syscall 契约一致性检查器（m14-spec-002）")
+    parser = argparse.ArgumentParser(description="syscall 契约一致性检查器")
     parser.add_argument("--root", type=Path, default=ROOT, help="仓库根（默认本脚本上两级）")
     parser.add_argument("--contracts-dir", type=Path, default=None, help="契约目录（默认 <root>/.tao/contracts）")
     parser.add_argument("--self-test", action="store_true", help="5 类注入自检（临时契约目录）")

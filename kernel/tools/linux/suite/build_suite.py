@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_suite.py — cross-build the whitelisted kselftest programs (m18-linux-005).
+"""build_suite.py — cross-build the whitelisted kselftest programs.
 
 The kernel source tree is treated as read-only: the suite builds from a *suite
 copy* of ``tools/testing/selftests`` under the runtime suite root, and the
@@ -7,7 +7,7 @@ adaptation patches (``kernel/tests/unit/linux/suite/patches/kselftest``) are app
 that copy only.  Nothing here writes into ``.work/source/linux``.
 
 Link model: the DADAO guest has a static musl ``libc.a`` and no loader in the
-image yet (``m18-infra-002`` builds the dynamic-loader path), so every program is
+image yet (the dynamic-loader path is still being built), so every program is
 linked **static** through a generated ``cc`` wrapper: musl's own headers,
 ``crt1.o`` and ``libc.a`` plus the target builtins archive.  A program that
 cannot be built this way is reported per case with its compiler output — it is

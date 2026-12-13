@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """``CONFIG_DADAO_*`` pins: the Kconfig source of truth and the slice builder.
 
-Why (``ISS-470``, seen twice as ``m14-linux-017`` F30/F41): a gate that pins only
+Why (``ISS-470``, F30/F41): a gate that pins only
 the symbols it happens to know about inherits whatever the shared build tree was
 configured with last.  A symbol nobody pinned silently keeps another image's
 value (`=y` runs someone else's probe, `=6` ends the boot at a boundary) and the
@@ -165,13 +165,13 @@ def is_int(symbol: str, root: Path | str | None = None) -> bool:
 #: ``PAGE_BLOCK_MAX_ORDER`` cap for every image of this port.
 #:
 #: It is not a ``CONFIG_DADAO_*`` symbol, so it is not part of the per-script
-#: pins; the slice builder states it once instead.  ``m14-linux-028`` raised
+#: pins; the slice builder states it once instead.  The slice raises
 #: ``ARCH_FORCE_MAX_ORDER`` to 13 (512 MiB, one superpage) and generic
 #: ``mm/Kconfig`` then defaults the *pageblock* order to the same value, i.e.
 #: one pageblock per 512 MiB of RAM.  On the Vast zone that makes every
 #: migratetype fallback and every direct-compaction round operate on a whole
 #: 512 MiB region, and the K5 probe images stop making progress (measured: the
-#: m14-linux-023 image never returns from its first user trap).  The generic
+#: image never returns from its first user trap). The generic
 #: pageblock size (64 MiB, the order generic ``mm/Kconfig`` uses when
 #: ``ARCH_FORCE_MAX_ORDER`` is unset) is kept.
 PAGE_BLOCK_MAX_ORDER = 10

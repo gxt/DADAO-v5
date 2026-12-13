@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_ltp.py — cross-build the LTP subset (m18-linux-006).
+"""build_ltp.py — cross-build the LTP subset.
 
 LTP is a *locked component* (``一级 .manifests.toml 的 [[component]] 段``): the source
 tree under ``.work/source/ltp`` is read-only input, and every DADAO adaptation
@@ -66,7 +66,7 @@ CONFIG_H = suite_cases.SUITE_DIR / "ltp" / "config.h"
 #: library stamp, so dropping it forces a rebuild.
 FILTER_OUT_LIBSRCS = "tlibio.c"
 
-#: Build-time shim for LTP's ``ioctl(fd, LOOP_SET_FD, file_fd)`` (m20-linux-021).
+#: Build-time shim for LTP's ``ioctl(fd, LOOP_SET_FD, file_fd)``.
 #:
 #: GNU/Linux ``ioctl`` is variadic and LTP passes the *integer* fd as the third
 #: argument.  DADAO routes variadic arguments by their expression type (ADR-0031
@@ -407,7 +407,7 @@ def library_stamp(state: dict, prepared: dict) -> dict:
     # The musl archive is linked into libltp.a and every case; it must be part
     # of the stamp, otherwise a rebuilt libc (e.g. an ABI change merged after
     # the LTP binaries were linked) leaves every case running the old libc.
-    # m20-linux-018 hit exactly that: stale cases SIGSEGVed at exit while the
+    # A stale library hit exactly that: stale cases SIGSEGVed at exit while the
     # kernel was current.
     musl = linux_paths.component_source_dir("musl")
     return {
@@ -437,13 +437,13 @@ def build_library(source: Path, prepared: dict, state: dict, jobs: int) -> dict:
     # A changed config.mk (compiler flags, include path) does not appear in the
     # per-object dependency lists, so LTP's make would keep stale objects and
     # only re-archive them.  Wipe the out-of-tree lib output to force a real
-    # rebuild (m20-linux-021: the ioctl ABI shim is a CFLAGS-level change).
+    # rebuild (the ioctl ABI shim is a CFLAGS-level change).
     shutil.rmtree(build / "lib", ignore_errors=True)
     (build / "lib").mkdir(parents=True, exist_ok=True)
     log = suite_paths.ltp_root() / "logs" / "build-lib.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     # The ioctl ABI shim is scoped to libltp.a: its only required call site is
-    # the library's own tst_attach_device() (m20-linux-021).  Test programs are
+    # the library's own tst_attach_device. Test programs are
     # compiled with the plain CFLAGS, so this workaround cannot mask/alter an
     # unrelated case's ioctl behaviour.
     lib_cflags = ("-O2 -fno-strict-aliasing -Wall -std=gnu99 -I. -DLTPLIB "
@@ -551,7 +551,7 @@ def _case_stale(case: suite_cases.Case) -> bool:
 
     A library rebuild in an earlier invocation is invisible to the next one
     (``lib["skipped"]`` is then True), but every case statically embeds the old
-    archive; comparing mtimes catches that (m20-linux-021).
+    archive; comparing mtimes catches that.
     """
     binary = suite_paths.build_dir() / case.dir / case.prog
     library = _library_path()

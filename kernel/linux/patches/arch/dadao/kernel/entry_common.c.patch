@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/entry_common.c b/arch/dadao/kernel/entry_common.c
 new file mode 100644
-index 000000000..e0a3a7c04
+index 000000000..94999714a
 --- /dev/null
 +++ b/arch/dadao/kernel/entry_common.c
 @@ -0,0 +1,354 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * The generic entry/exit hooks this port owns (m14-linux-045).
++ * The generic entry/exit hooks this port owns.
 + *
 + * Three pieces, all of them *call sites and the one missing definition*, not a
 + * second entry framework:
@@ -16,7 +16,7 @@ index 000000000..e0a3a7c04
 + *     `_TIF_SIGPENDING`/`_TIF_NOTIFY_SIGNAL` is set; without a strong definition
 + *     the loop would consume nothing and signals would be dropped silently.
 + *     This file gets the call *made*; the handler half (`rt_sigframe`,
-+ *     `rt_sigreturn`) is kernel/signal.c (m14-linux-046).
++ *     `rt_sigreturn`) is kernel/signal.c.
 + *
 + *  2. The return-to-user tail (`dadao_syscall_exit`/`dadao_trap_exit`).
 + *     `_TIF_WORK_MASK` is consumed by `exit_to_user_mode_loop()` (called
@@ -79,7 +79,7 @@ index 000000000..e0a3a7c04
 + * `irq_enter_rcu()`/`set_irq_regs()`/`irq_exit_rcu()` — and the return-to-user
 + * work loop runs on the umon path.  A pure user-mode spin loop (no trap at all)
 + * is consequently preempted at its next trap, not by the tick itself; giving the
-+ * tick its own switch-safe frame is the per-task frame work (m14-linux-046 and
++ * tick its own switch-safe frame is the per-task frame work (and
 + * the follow-up that moves the async frame off the static `.bss`).
 + *
 + *  4. The asynchronous entry's two halves (ADR-0066 D4).  The short upper
@@ -125,7 +125,7 @@ index 000000000..e0a3a7c04
 + * as `false` and the exit loop terminates.
 + *
 + * A signal with a handler comes back as `true`; `dadao_handle_signal()`
-+ * (kernel/signal.c, m14-linux-046) then builds the `rt_sigframe`, pushes the
++ * (kernel/signal.c) then builds the `rt_sigframe`, pushes the
 + * restorer on the return-address stack and rewinds the frame onto the handler.
 + */
 +void arch_do_signal_or_restart(struct pt_regs *regs)
@@ -192,9 +192,9 @@ index 000000000..e0a3a7c04
 +
 +	/*
 +	 * Re-open this kernel's async source: `dadao_enter_user()` masks it
-+	 * across the mode switch (m18-linux-004, ISS-498), and every kernel
++	 * across the mode switch (ISS-498), and every kernel
 +	 * entry taken from user mode restores the kernel-side state.  The
-+	 * syscall half has done the same since m14-linux-045
++	 * syscall half has done the same
 +	 * (`dadao_syscall_enter()`).
 +	 */
 +	local_irq_enable();
@@ -327,7 +327,7 @@ index 000000000..e0a3a7c04
 +		 * A successful execve() has `start_thread()` rewrite the frame (entry
 +		 * IP and SP).  `regs->ip` is then no longer the trapping instruction,
 +		 * so the syscall's own +4 must not be applied to the new entry
-+		 * address (m18-linux-001: `_start`'s first instruction was skipped,
++		 * address (`_start`'s first instruction was skipped,
 +		 * leaving busybox with SP=0).
 +		 */
 +		if (policy == DADAO_TRAP_RESUME_SKIP && regs->ip == entry_ip)
@@ -336,7 +336,7 @@ index 000000000..e0a3a7c04
 +
 +	/*
 +	 * Normalise "continue after this trap" into the frame: the signal frame
-+	 * (kernel/signal.c, m14-linux-046) has to save the address the task will
++	 * (kernel/signal.c) has to save the address the task will
 +	 * resume at, and until this task the `+4` lived only in the stub's
 +	 * `escape` offset — invisible to C.  Applying it to `ip` here, once,
 +	 * before the return-to-user tail can build a frame, makes `regs->ip`

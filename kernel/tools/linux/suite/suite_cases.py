@@ -30,8 +30,8 @@ Verdict vocabulary (results, not triage classes):
   plus the LTP result classes TCONF (every sub-test was skipped: the facility or
   environment is missing) and TBROK (the test broke) for ``kind: ltp`` cases.
   OOM_PANIC means the boot ended in a kernel OOM panic before this case ran; it
-  is deliberately not folded into MISSING (m20-linux-021).  RSS_LIMIT means the
-  host RSS guard killed qemu before this case ran (m20-infra-039).
+  is deliberately not folded into MISSING. RSS_LIMIT means the
+  host RSS guard killed qemu before this case ran.
   PASS means rc=0 **and** at least one sub-test really passed; a program that
   only skips (rc=0 with ``# Totals: pass:0 skip:N`` or rc=4) is SKIP, so a
   skipped case can never be reported as a real pass.
@@ -61,7 +61,7 @@ PATCH_MANIFEST = PATCH_DIR / "manifest.yaml"
 
 #: Every suite the shared skeleton can run, by name -> its ``suite.yaml``.  The
 #: kselftest pilot keeps the in-repo ``suite.yaml`` at the directory root; a
-#: second corpus (LTP, m18-linux-006) lives in its own sub-directory with the
+#: second corpus (LTP) lives in its own sub-directory with the
 #: same file layout, so one runner and one checker serve both.
 SUITES = {
     "kselftest": SUITE_YAML,

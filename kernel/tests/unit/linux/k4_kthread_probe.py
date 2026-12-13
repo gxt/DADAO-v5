@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_kthread_probe.py — M14 K4 kernel-thread probe (`m14-linux-020`).
+"""k4_kthread_probe.py — M14 K4 kernel-thread probe.
 
 Kernel threads are the second kind of task the K4 process model has to make
 real: a task created by `kernel_thread()` that runs a kernel function, owns no
@@ -58,7 +58,7 @@ Groups (the letters ``--selfcheck``/``--inject`` flip):
      kernel-thread probe never spells `CLONE_SETTLS`/`CLONE_THREAD`), no
      `ret_from_kernel_thread` and no futex surface, and a kernel thread's frame
      carries no `rd8` return value.  The user `clone()`/TLS work arrived with
-     m14-linux-024 (K5) and lives in `copy_thread()`'s `CLONE_SETTLS` branch and
+      K5 and lives in `copy_thread`'s `CLONE_SETTLS` branch and
      in the K5 clone probe — structural, judged from the sources either way.
 
 ``--inject`` corrupts one rule, rebuilds, asserts the named group goes red,
@@ -94,7 +94,7 @@ from sim.tools.qemu import k0_boot_probe as k0               # noqa: E402  (firm
 
 SCRATCH = (Path(os.environ.get("K4KT_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-020") / "check-linux-k4-kthread")
+                or "/tmp/opencode/k4-kthread-probe") / "check-linux-k4-kthread")
 
 SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 SOURCE = linux_paths.linux_source_dir()
@@ -127,7 +127,7 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "y",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -528,7 +528,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
               "const struct kernel_clone_args *args)" in process)
 
     # K4's negative half: this milestone owns kernel threads only.  The user
-    # `clone()`/TLS surface arrived with m14-linux-024 (K5) — it lives in the
+    # `clone`/TLS surface arrived with K5 — it lives in the
     # arch's `copy_thread()` hook and in the K5 clone probe, and must stay out
     # of *this* milestone's probe; the kernel-thread shape above (S4) is what
     # this gate is about either way.
@@ -540,7 +540,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
         rep.check("S5", f"K4 探针不处理 {token}（用户 clone 归 K5）", 0,
                   kthread_probe.count(token))
     for token in ("ret_from_kernel_thread", "futex"):
-        rep.check("S5", f"arch/dadao 不实现 {token}（futex 归 K5/m14-linux-025）",
+        rep.check("S5", f"arch/dadao 不实现 {token}（futex 归 K5）",
                   0, arch.count(token))
     rep.check("S5", "用户 clone 的 SETTLS 分支在 arch 的进程钩子里（K5）", True,
               "args->flags & CLONE_SETTLS" in process)
@@ -560,7 +560,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
               [f"{name}={value:#x}" for name, value in codes.items()
                if not 1 <= value <= d["guest_max"]])
 
-    # S7 (m18-linux-009, ISS-494): the stop verdict waits for the *event*
+    # S7 (ISS-494): the stop verdict waits for the *event*
     # (do_exit() reaching TASK_DEAD), bounded, with a real hand-over point.
     check_k2_dead_wait(rep)
 
@@ -788,7 +788,7 @@ def run_selfcheck(rc: int, text: str, d: dict) -> int:
 
 INJECTIONS = {
     "no-dead-wait": {
-        # m18-linux-009 (ISS-494): drop the bounded event wait and read the
+        # (ISS-494): drop the bounded event wait and read the
         # task state immediately — the pre-fix race.  The behavioural red is
         # timing-dependent, so the source-level S7 assertion is the
         # deterministic verdict; the restored image is booted green below.

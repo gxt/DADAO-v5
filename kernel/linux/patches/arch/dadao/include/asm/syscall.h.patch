@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/syscall.h b/arch/dadao/include/asm/syscall.h
 new file mode 100644
-index 000000000..a3f87f3e6
+index 000000000..cbcc88744
 --- /dev/null
 +++ b/arch/dadao/include/asm/syscall.h
 @@ -0,0 +1,126 @@
@@ -38,7 +38,7 @@ index 000000000..a3f87f3e6
 +extern void * const sys_call_table[];
 +
 +/*
-+ * The positional argument list of a syscall (m14-linux-023, user ruling C′).
++ * The positional argument list of a syscall (user ruling C′).
 + *
 + * The generic `SYSCALL_DEFINE` chain hands the body every parameter as a
 + * `long`, in declaration order; DADAO instead assigns each argument to a bank

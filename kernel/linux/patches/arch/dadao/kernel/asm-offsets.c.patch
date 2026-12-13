@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/asm-offsets.c b/arch/dadao/kernel/asm-offsets.c
 new file mode 100644
-index 000000000..c4352ada4
+index 000000000..7b9cb1719
 --- /dev/null
 +++ b/arch/dadao/kernel/asm-offsets.c
 @@ -0,0 +1,61 @@
@@ -27,7 +27,7 @@ index 000000000..c4352ada4
 +	DEFINE(PT_REGS_EMERGENCY_OFF, 2 * sizeof(struct pt_regs));
 +	/*
 +	 * `ip`/`status` are the two words with no hardware register behind them:
-+	 * since m14-linux-046 they are members of the anonymous unions over the
++	 *  they are members of the anonymous unions over the
 +	 * `rb`/`rd` banks (the user ruling's 2048-byte layout), so `PT_IP ==
 +	 * PT_RB_BASE` and `PT_STATUS == PT_RD_BASE`.  Taking the offsets from
 +	 * these very members is what keeps every `st.o`/`ld.o` in kernel/trap.S,

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """amb_window_probe.py — async delivery in the kernel return's
-`restore -> escape` span (`m18-linux-026`, after `m18-linux-024`).
+`restore -> escape` span.
 
 What this gate is for
 ---------------------
-`m18-linux-024` fixed a rare die (1/475 boots) caused by the old R2 software
-return: it re-opened the async source before restoring the register file, and a
+A rare die (1/475 boots) came from the old R2 software
+return path: it re-opened the async source before restoring the register file, and a
 delivery in that window resumed with a clobbered `rb3` (`va=0x208`).
 
-`m18-spec-007` / ADR-0061 R3 replace that return with "write the `cfx_hart cg5
+ADR-0061 R3 replaces that return with "write the `cfx_hart cg5
 rc8`-`rc11` exit intent, restore the register file, `escape cfx_hart`".  The
 mask stays closed until the escape, whose `rc11` whole-word write restores it
 atomically with the mode/cfx switch and the jump, so there is no software
@@ -40,7 +40,7 @@ case met its expectation, 1 = a case did not, 2 = input missing.
 Side effect that must not leak: the probe builds m45 images, whose slice pins
 `CONFIG_INITRAMFS_SOURCE=""` in the shared build tree; the line is snapshotted
 before the first build and restored in `main()`'s `finally` through the
-defconfig generator (m18-linux-024 round 3).  This module declares **no**
+defconfig generator.  This module declares **no**
 `CONFIG_PINS` for the same reason.
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ from tools.infra import heartbeat                              # noqa: E402
 #: ARCH_SCRATCH lets a task archive every boot console in its own runtime
 #: evidence directory (the shared default is overwritten by concurrent runs).
 m45.SCRATCH = Path(os.environ.get("AMB_SCRATCH",
-                                 "/tmp/opencode/m18-linux-026/check-linux-amb"))
+                                 "/tmp/opencode/amb-window-probe/check-linux-amb"))
 
 ASYNC_S = "arch/dadao/kernel/async_trap.S"
 TRAP_S = "arch/dadao/kernel/trap.S"
@@ -354,7 +354,7 @@ def _soak_counts(tag: str, count: int, jobs: int) -> tuple[int, int, int, int, i
     """Boot the current image @count times.
 
     Returns ``(greens, reds, window_reds, silent_spins, softirq_dies)``.  The
-    silent stop is the m18-linux-025 load-spin shape; the `handle_softirqs`
+    silent stop is the load-spin shape; the `handle_softirqs`
     die is the pre-existing ISS-m18-001 family and is reported separately.
     """
     from concurrent.futures import ThreadPoolExecutor
@@ -372,7 +372,7 @@ def _soak_counts(tag: str, count: int, jobs: int) -> tuple[int, int, int, int, i
     iss = 0
     softirq = 0
 
-    # m20-infra-037: the soak is thousands of boots over hours; one hung boot
+    # the soak is thousands of boots over hours; one hung boot
     # must be distinguishable from a slow batch.  The qemu processes are direct
     # children of this process, so the pump samples their /proc utime without
     # changing m45.boot's signature.  Writes a side JSONL, never the console.
@@ -436,7 +436,7 @@ def soak(rep: Report, count: int, jobs: int, strict: bool = False) -> None:
               f"handle_softirqs die {softirq}）",
               window_reds == 0, 0, window_reds)
     if strict:
-        # m18-linux-025: the silent load-spin shape is what this task fixes.
+        # the silent load-spin shape is what this task fixes.
         # The pre-existing `handle_softirqs` die is a separate documented
         # ISS-m18-001 signature and is reported, not hidden; the 024/026
         # window criterion above is unchanged and never loosened.
@@ -499,7 +499,7 @@ def soak_inject(rep: Report, name: str, count: int, jobs: int) -> None:
 
 
 def source_check(rep: Report) -> None:
-    """m18-linux-025 structural guard: every user return closes the supv
+    """structural guard: every user return closes the supv
     async gate before `DADAO_GPR_RESTORE_AT` restores the user's SP.
 
     The two umon return paths are the ones the load spin hit (async taken
@@ -529,10 +529,10 @@ def main() -> int:
                     help="boot the baseline image N times (no case injection)")
     ap.add_argument("--soak-strict", action="store_true",
                     help="with --soak: also require silent load-spin reds == 0 "
-                         "(m18-linux-025 criterion; the pre-existing "
+                         "(criterion; the pre-existing "
                          "handle_softirqs die is counted separately)")
     ap.add_argument("--source-check", action="store_true",
-                    help="only run the m18-linux-025 static return-path guard")
+                    help="only run the static return-path guard")
     ap.add_argument("--soak-inject", choices=sorted(SOAK_INJECTS), default=None,
                     help="inject the restore-window pin, require the soak to "
                          "go red, then cp+md5 restore and require green")

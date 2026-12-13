@@ -1,13 +1,12 @@
 diff --git a/arch/dadao/kernel/k5_pagesz_selftest.c b/arch/dadao/kernel/k5_pagesz_selftest.c
 new file mode 100644
-index 000000000..9881bef7e
+index 000000000..412b17850
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_pagesz_selftest.c
-@@ -0,0 +1,897 @@
+@@ -0,0 +1,895 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K5 user-visible 64 KiB page ABI probe (CONFIG_DADAO_K5_PAGESZ_SELFTEST,
-+ * m14-linux-028).
++ * K5 user-visible 64 KiB page ABI probe (CONFIG_DADAO_K5_PAGESZ_SELFTEST).
 + *
 + * The page size is a property of the machine (spec/DADAO-12: 64 KiB).
 + * What this probe proves is that the *user-visible* ABI carries it everywhere
@@ -29,7 +28,7 @@ index 000000000..9881bef7e
 + *   A4  `brk(0)` reads the page-aligned break, an aligned growth maps whole
 + *       pages, an unaligned growth still maps whole pages, and an access one
 + *       page past the break reaches the page-fault channel and ends the task
-+ *       in SIGSEGV (m14-linux-027's path).
++ *       in SIGSEGV (the SIGSEGV path).
 + *   A5  `/proc/buddyinfo` reports one column per buddy order, so the largest
 + *       order is `ARCH_FORCE_MAX_ORDER`, and an allocation of exactly that
 + *       order succeeds - 2^13 x 64 KiB = 512 MiB, one `SPF` superpage.
@@ -39,7 +38,7 @@ index 000000000..9881bef7e
 + *       base is what `generic_get_unmapped_area()` can hand back as an mmap
 + *       address, and `__get_unmapped_area()` rejects a non-page address, so
 + *       the probe pins the alignment (and the value) of the live
-+ *       `mm->mmap_base` after `execve` (R1 of m14-linux-028, ISS-left-012).
++ *       `mm->mmap_base` after `execve` (R1, ISS-left-012).
 + *
 + * Everything printed is derived from `PAGE_SIZE`, `MAX_PAGE_ORDER`, the ELF
 + * file, or a live kernel structure; no page size or order is spelled out here.
@@ -403,7 +402,7 @@ index 000000000..9881bef7e
 +extern const char dadao_k5p_user_stub_end[];
 +
 +/* The probe's address space: 1 TiB, inside user space and outside every slot
-+ * the kernel maps (the window m14-linux-016/017/023 use). */
++ * the kernel maps (the window use). */
 +#define K5P_VA_BASE		(1UL << 40)
 +#define K5P_CODE_VA		(K5P_VA_BASE + 64 * PAGE_SIZE)
 +#define K5P_STACK_VA		(K5P_VA_BASE + 65 * PAGE_SIZE)
@@ -462,8 +461,7 @@ index 000000000..9881bef7e
 +	/*
 +	 * The child adopts the probe's address space.  `mmget()` first: the
 +	 * reference its exit drops (`exit_mm()` -> `mmput()`) is its own, so the
-+	 * boot task's later exec is not handed a torn-down mm (measured in
-+	 * m14-linux-046).
++	 * boot task's later exec is not handed a torn-down mm (measured earlier).
 +	 */
 +	mmget(k5p_mm);
 +	current->mm = k5p_mm;
@@ -720,7 +718,7 @@ index 000000000..9881bef7e
 +	if (rc)
 +		return;
 +	/*
-+	 * A6 (R1 of m14-linux-028, ISS-left-012): the exec has just run
++	 * A6 (R1, ISS-left-012): the exec has just run
 +	 * `arch_pick_mmap_layout()`, which on this port (no
 +	 * HAVE_ARCH_PICK_MMAP_LAYOUT, no top-down default) assigns
 +	 * `TASK_UNMAPPED_BASE` verbatim.  That value is handed back as a

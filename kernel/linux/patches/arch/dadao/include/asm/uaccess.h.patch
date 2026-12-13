@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/uaccess.h b/arch/dadao/include/asm/uaccess.h
 new file mode 100644
-index 000000000..b2d89e1f3
+index 000000000..6c89c2425
 --- /dev/null
 +++ b/arch/dadao/include/asm/uaccess.h
 @@ -0,0 +1,34 @@
@@ -9,7 +9,7 @@ index 000000000..b2d89e1f3
 +#define __ASM_UACCESS_H
 +
 +/*
-+ * User copies are exception-table backed (m14-linux-044).
++ * User copies are exception-table backed.
 + *
 + * Every load/store that may fault has an entry in __ex_table; a kernel-mode
 + * fault the page-fault channel cannot serve is handed to fixup_exception()

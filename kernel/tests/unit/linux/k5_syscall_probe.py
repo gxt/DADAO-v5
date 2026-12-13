@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_syscall_probe.py — M14 K5 user-syscall closure probe (`m14-linux-023`).
+"""k5_syscall_probe.py — M14 K5 user-syscall closure probe.
 
 The kernel side is `arch/dadao/kernel/k5_syscall_selftest.c` (+ the user program
 in `kernel/trap.S`, the dispatcher in `kernel/syscalls.c`), built as a probe
@@ -63,7 +63,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K5_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-023") / "check-linux-k5")
+                or "/tmp/opencode/k5-syscall-probe") / "check-linux-k5")
 SOURCE = linux_paths.linux_source_dir()
 CONTRACT_SYSCALL = _REPO / ".tao" / "contracts" / "contract-syscall.md"
 CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"

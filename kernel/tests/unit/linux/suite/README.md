@@ -1,4 +1,4 @@
-# kselftest suite（试点，m18-linux-005）
+# kselftest suite（试点）
 
 本目录是**套件级回归**的第一块骨架：把锁定内核树里的 kselftest 用例交叉构建、装进
 独立的 suite initramfs、在 QEMU `-M kaiwu-vast` 上逐例跑，产出机器可读结果与
@@ -11,7 +11,7 @@
 python3 kernel/tools/linux/suite/run_suite.py            # = --suite kselftest
 ```
 
-同一骨架还跑第二块套件（LTP 子集，`m18-linux-006`）：`run_suite.py --suite ltp`，
+同一骨架还跑第二块套件（LTP 子集）：`run_suite.py --suite ltp`，
 用例清单/台账/口径见 `ltp/README.md`；两套件的 `results.json` 各自带 `suite` 字段，
 校验永远重载本套件的用例与台账，互不串判。
 
@@ -53,8 +53,8 @@ python3 kernel/tools/linux/suite/run_suite.py            # = --suite kselftest
 - `TEST_ADAPT`：用例把 x86 假设写死了（4 KiB 页、glibc 扩展、x86 指令），修法在
   `patches/kselftest/`。
 - `UNSUPPORTED`：本移植根本没有该设施（如 SysV IPC、socket），需要产品决策。
-- `SUITE_ENV`：环境暂时不具备（如镜像没有 `/dev/mem`、依赖 `m18-infra-002` 的
-  动态加载器），写明依赖与重跑条件。`m18-linux-018` 已补齐 tmpfs/memfd、
+- `SUITE_ENV`：环境暂时不具备（如镜像没有 `/dev/mem`、依赖
+  动态加载器），写明依赖与重跑条件。本轮已补齐 tmpfs/memfd、
   `/etc/passwd`、`PATH` 与按用例的 `user: nobody` 降权。
 
 **「内核红」与「测试假设红」的区分办法**：先看证据里的判据来源。判据用到
@@ -85,7 +85,7 @@ python3 kernel/tests/unit/linux/suite/check_suite.py --patches-only
 
 ## 已知边界
 
-- **静态链接**：guest 目前没有动态加载器（`m18-infra-002` 在建），所有用例静态链接
+- **静态链接**：guest 目前没有动态加载器（构建中），所有用例静态链接
   musl。需要共享库/`dlopen` 的用例记 `SUITE_ENV`，不得用静态替代硬凑。
 - **单 hart、无网络**：`socketpair`/SysV IPC 等不可用，相关用例记 `SUITE_ENV`。
 - **停摆用例**：`clock_nanosleep(TIMER_ABSTIME)` 会让整机无输出，guest 侧

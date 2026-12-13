@@ -1,13 +1,13 @@
 diff --git a/arch/dadao/kernel/signal.c b/arch/dadao/kernel/signal.c
 new file mode 100644
-index 000000000..55f7b8764
+index 000000000..4fbc92b74
 --- /dev/null
 +++ b/arch/dadao/kernel/signal.c
 @@ -0,0 +1,374 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO signal delivery: the `rt_sigframe`, its handler entry and
-+ * `rt_sigreturn` (m14-linux-046).
++ * `rt_sigreturn`.
 + *
 + * What is generic and what is not
 + * -------------------------------
@@ -86,7 +86,7 @@ index 000000000..55f7b8764
 + *
 + * Syscall restart is not this file's business: `-ERESTARTSYS` and friends are
 + * already reduced to `-EINTR` in `dadao_user_syscall_post()` (kernel/syscalls.c,
-+ * m14-linux-023), so there is no "restart the syscall under the signal frame"
++ *), so there is no "restart the syscall under the signal frame"
 + * transition to resolve here.
 + */
 +#include <linux/errno.h>
@@ -139,7 +139,7 @@ index 000000000..55f7b8764
 +
 +/*
 + * The alternate-stack floor in the uapi header is the frame size (D01,
-+ * m20-infra-028): a stack smaller than one frame is accepted by
++ *): a stack smaller than one frame is accepted by
 + * `sigaltstack(2)` and then overrun by `setup_rt_frame()`.  Keep the literal
 + * there pinned to `sizeof(*frame)` here.
 + */

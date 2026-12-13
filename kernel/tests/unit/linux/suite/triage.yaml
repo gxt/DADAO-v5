@@ -1,5 +1,5 @@
 format: 1
-# In-repo triage ledger (m18-linux-005).  One row per **non-PASS** verdict of the
+# In-repo triage ledger. One row per **non-PASS** verdict of the
 # current baseline; `suite_checks.py` S3 fails when a non-PASS case has no row, a
 # row is stale, or a row's verdict differs from the run.  `case_output` is quoted
 # verbatim from the run that produced the row, so the evidence can be re-checked
@@ -15,14 +15,14 @@ format: 1
 #                 dependency and the re-run condition named
 #
 # Resolved (row removed; a PASS case must not stay in the ledger — S3c):
-#   mm-mremap-dontunmap (m18-linux-018).  Was SUITE_ENV / FAIL: the shmem arm's
+# mm-mremap-dontunmap. Was SUITE_ENV / FAIL: the shmem arm's
 #   memfd_create returned ENOENT because the suite kernel had CONFIG_TMPFS=n.
 #   The arch defconfig now sets CONFIG_TMPFS=y (which selects MEMFD_CREATE) and
 #   run_suite.py pins the same value; both arms pass.
-#   mm-on-fault-limit (m18-linux-018).  Was SUITE_ENV / SKIP ("must be run from
+# mm-on-fault-limit. Was SUITE_ENV / SKIP ("must be run from
 #   a normal user").  suite.yaml now says `user: nobody`; the supervisor's child
 #   drops to 65534:65534 (image /etc/passwd) before exec, and the case passes.
-#   mm-map-populate (m18-linux-014).  Was KERNEL_BUG / HOST_TIMEOUT, with
+# mm-map-populate. Was KERNEL_BUG / HOST_TIMEOUT, with
 #   "WARNING: include/linux/rwsem.h:81 ... Comm: map_populate".  Root cause: the
 #   port's generic fault arm ignored VM_FAULT_COMPLETED, so after
 #   `fault_dirty_shared_page()` -> `maybe_unlock_mmap_for_io()` had already
@@ -34,19 +34,19 @@ format: 1
 #   arch/riscv and arch/x86 spell it.  Re-run condition met: five consecutive
 #   `run_suite.py --only mm-map-populate` runs are PASS with SUITE CASE END and
 #   no rwsem warning; suite.yaml's baseline for this case is PASS again.
-#   futex-wait-timeout (m18-linux-016).  Was KERNEL_BUG / FAIL with
+# futex-wait-timeout. Was KERNEL_BUG / FAIL with
 #   "not ok 1 futex_waitv monotonic returned 22".  The syscall itself was
 #   present; syscall 449 was missing from the argument-routing table, so the
 #   integer arguments were read from the address bank and the kernel saw
 #   nr_futexes=0 (EINVAL).  Routing row 449=0x09 added to all carriers; the
 #   case (plus the boundary subtests of adaptation patch 0003) passes.
-#   mm-pfnmap (m20-linux-007).  Was SUITE_ENV / SKIP: the image shipped no
+# mm-pfnmap. Was SUITE_ENV / SKIP: the image shipped no
 #   /dev/mem node.  It does now (make_image.DEVICES, static 1:1 chardev, 0600
 #   root) and the kernel restricts the node to the machine's RAM window
 #   (asm/io.h ARCH_HAS_VALID_PHYS_ADDR_RANGE), so the case maps `System RAM`,
 #   sees the `pf` flag and reads both pages — suite.yaml's baseline is PASS.
-#   futex-wait-timeout / timers-nanosleep / timers-nsleep-lat (m20-linux-011,
-#   ISS-m20-111 / ISS-m20-512).  Was KERNEL_BUG / HOST_TIMEOUT: `cfx_smon cg15 rc2` stays all ones (ADR-0066
+#   futex-wait-timeout / timers-nanosleep / timers-nsleep-lat (ISS-m20-111 /
+#   ISS-m20-512).  Was KERNEL_BUG / HOST_TIMEOUT: `cfx_smon cg15 rc2` stays all ones (ADR-0066
 #   D5), so a timer that expired while no user task was on the hart stayed
 #   pending; a task blocking in a syscall slept for ever and the time wheel
 #   never advanced.  Fixed in arch/dadao/kernel/time.c: `arch_cpu_idle()` polls

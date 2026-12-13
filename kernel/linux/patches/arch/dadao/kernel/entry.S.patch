@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/entry.S b/arch/dadao/kernel/entry.S
 new file mode 100644
-index 000000000..c712c860e
+index 000000000..50aee5e07
 --- /dev/null
 +++ b/arch/dadao/kernel/entry.S
 @@ -0,0 +1,134 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO context switch (m14-linux-017).
++ * DADAO context switch.
 + *
 + * `__switch_to()`'s register half.  The C half (kernel/process.c) hands over the
 + * two `thread_struct`s; everything that touches the register file that is *not*
@@ -38,7 +38,7 @@ index 000000000..c712c860e
 + *                  frame.  Writing it here would leak user state into the
 + *                  kernel and the other way round.
 + *   rf32-rf63    — the user ruling of 2026-11-17 puts the whole FP bank in the
-+ *                  exception frame (m14-linux-022, asm/entry.h), so a suspended
++ *                  exception frame (asm/entry.h), so a suspended
 + *                  task already has it saved and a switch must not touch it.
 + *   caller-saved — `rd4-rd31`/`rb4-rb31` are the caller's to lose; the switch
 + *                  is called from C and may clobber them (contract-abi).

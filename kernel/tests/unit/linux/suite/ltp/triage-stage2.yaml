@@ -1,5 +1,5 @@
 format: 1
-# Stage-2 triage ledger (m20-linux-019): one row per non-PASS
+# Stage-2 triage ledger: one row per non-PASS
 # verdict of an executed case (build failures and image-level
 # exclusions live in candidates-stage2.yaml, they have no verdict).
 # Same four classes as triage.yaml: KERNEL_BUG / TEST_ADAPT /

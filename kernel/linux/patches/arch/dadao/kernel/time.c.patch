@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/time.c b/arch/dadao/kernel/time.c
 new file mode 100644
-index 000000000..1d497f305
+index 000000000..6227747d6
 --- /dev/null
 +++ b/arch/dadao/kernel/time.c
 @@ -0,0 +1,968 @@
@@ -18,11 +18,11 @@ index 000000000..1d497f305
 + *   - after a delivery the hardware re-kicks pending events itself (mask
 + *     write / escape / new event), so the kernel keeps no software bitmap.
 + *
-+ * The K2 gate (m14-linux-007) measured a minimal clock: `cfx_time` read as a
++ * The K2 gate measured a minimal clock: `cfx_time` read as a
 + * free-running count, `cfx_hart`'s compare register re-armed by hand and
 + * `jiffies_64 += 1` written by the arch handler.  This file keeps that surface
 + * (the five accessor functions plus `dadao_timer_interrupt()`) and now feeds
-+ * the generic time subsystem through it (m14-linux-026):
++ * the generic time subsystem through it:
 + *
 + *   clocksource  `dadao_clocksource` over `cfx_time` (rating 300: above the
 + *                HZ-resolution jiffies fallback, below the architected
@@ -430,7 +430,7 @@ index 000000000..1d497f305
 +
 +	/*
 +	 * "Read the counter -> update it -> write the compare/ctrl pair" is one
-+	 * unit (task m14-linux-008): with the source masked, no tick can
++	 * unit (task): with the source masked, no tick can
 +	 * observe the bookkeeping half-done and no re-arm can race the previous
 +	 * one.  Inside an asynchronous frame the stub has already closed the
 +	 * running mode monitor's row (kernel/async_trap.S), so nesting is
@@ -460,7 +460,7 @@ index 000000000..1d497f305
 +
 +	/*
 +	 * The scheduler's half of the tick, but only once something has asked for
-+	 * a periodic clock (m14-linux-017's clockevent): the K2 boundary delivers
++	 * a periodic clock (clockevent): the K2 boundary delivers
 +	 * isolated ticks from `setup_arch()` — before `sched_init()` — and must
 +	 * not enter the scheduler.
 +	 *
@@ -469,7 +469,7 @@ index 000000000..1d497f305
 +	 * to kernel/time/timer.c in this tree): what K4 needs from a tick is the
 +	 * scheduler's clock and the reschedule decision, while expired-timer
 +	 * processing and user/system time accounting are part of the tick
-+	 * framework that K5 (m14-linux-021) brings up.
++	 * framework that K5 brings up.
 +	 */
 +	if (dadao_tick_on) {
 +		sched_tick();
@@ -643,7 +643,7 @@ index 000000000..1d497f305
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * The source registered with sched_clock (m14-linux-044): cfx_time, which
++ * The source registered with sched_clock: cfx_time, which
 + * counts nanoseconds directly (contract-see).
 + */
 +static u64 dadao_sched_clock_read(void)
@@ -664,12 +664,12 @@ index 000000000..1d497f305
 +		dadao_k2_fail(K2_FAIL_TIME_GEOMETRY, "period = freq / HZ");
 +
 +	/*
-+	 * sched_clock() gets a real source (m14-linux-044).  Without
++	 * sched_clock gets a real source. Without
 +	 * CONFIG_GENERIC_SCHED_CLOCK the call is an empty static inline
 +	 * (include/linux/sched_clock.h:43-50) and the function silently keeps
 +	 * jiffies resolution; with it, `bits = 64` and `rate = freq` make the
 +	 * generic scaling 1 count = 1 ns, so sched_clock() and cfx_time are the
-+	 * same clock — which is what m14-linux-026 requires of the clocksource
++	 * same clock — which is what requires of the clocksource
 +	 * pair (T1 of the K5 clock gate compares the two).
 +	 */
 +	sched_clock_register(dadao_sched_clock_read, 64, freq);
@@ -685,7 +685,7 @@ index 000000000..1d497f305
 +#ifdef CONFIG_DADAO_K5_CLOCK_SELFTEST
 +	/*
 +	 * K5 clock evidence only (k5_clocksource_probe C1 reads this line and
-+	 * compares it with the `K5 time:` pair).  m20-linux-017: the delivery
++	 * compares it with the `K5 time:` pair).: the delivery
 +	 * image has no milestone line on its boot path.
 +	 */
 +	dadao_early_printf("K2 time_init: freq=%lu hz=%u period=%lu n_ticks=%u "
@@ -695,7 +695,7 @@ index 000000000..1d497f305
 +
 +#ifndef CONFIG_DADAO_K2_TIME_STOP
 +	/*
-+	 * K5 (m14-linux-026): hand the same two registers to the generic time
++	 * K5: hand the same two registers to the generic time
 +	 * subsystem.  `timekeeping_init()` ran just before this arch hook and is
 +	 * still on the jiffies fallback; a better rated clocksource switches it
 +	 * in `clocksource_select()` -> `timekeeping_notify()`, after which every
@@ -857,7 +857,7 @@ index 000000000..1d497f305
 +			   2 * dadao_period);
 +
 +	/*
-+	 * The exit sequence runs with the knob closed (task m14-linux-008):
++	 * The exit sequence runs with the knob closed (task):
 +	 * `stop` cancels the deadline and nothing may be delivered between that
 +	 * write and SYS_EXIT, so the boot cannot be perturbed while it reports and
 +	 * leaves.  The mask is deliberately never restored — there is no code

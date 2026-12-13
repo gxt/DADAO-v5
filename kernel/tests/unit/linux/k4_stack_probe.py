@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_stack_probe.py — M14 K4 user-stack growth probe (`m14-linux-019` S1-S6).
+"""k4_stack_probe.py — M14 K4 user-stack growth probe (S1-S6).
 
 The port grows a `VM_GROWSDOWN` stack inside the page-fault channel
 (`arch/dadao/mm/fault.c`): a *missing*-class fault below the VMA extends it
@@ -20,7 +20,7 @@ Cases (one image per value, because "did not grow" is a named termination):
   S6  growth that would enter `stack_guard_gap` does not happen (`die-no-vma`),
       with the neighbour placed so the gap binds before the limit;
   S7  a supv exception taken with a SP off this task's kernel stack is named by
-      the entry instead of re-entering the vector (m20-linux-007, ISS-m20-081).
+      the entry instead of re-entering the vector (ISS-m20-081).
 
 Everything is derived, never restated: the page size comes from the image's own
 `.config`, the VMA edges and counters from the kernel's print, and the verdict
@@ -54,7 +54,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K4ST_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-017") / "check-linux-k4-stack")
+                or "/tmp/opencode/k4-stack-probe") / "check-linux-k4-stack")
 SOURCE = linux_paths.linux_source_dir()
 
 #: Every milestone probe pinned off; the case is the one per-image override
@@ -74,14 +74,14 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`, so
+    # the copy-on-write probe is an int with no `depends on`, so
     # it carries a concrete value rather than "unset".
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -110,7 +110,7 @@ CASES = {1: ("S1", "S2", "S5"), 3: ("S3",), 4: ("S4",), 6: ("S6",),
 #: built the suite image (CONFIG_DADAO_K6_SHELL=y, run by devmem/suite/gates)
 #: must not hand this probe image that symbol -- `dadao_k4_boundary()` returns
 #: early under it, the case never runs, and the whole section goes red
-#: (m20-linux-007 review, blocking 1).  Same shape as k4_fork_probe's
+#: (review blocking 1). Same shape as k4_fork_probe's
 #: `K6_SHELL_OFF`: a named constant appended to every image's slice, not a
 #: literal buried in the call.
 K6_SHELL_OFF = "CONFIG_DADAO_K6_SHELL=n"

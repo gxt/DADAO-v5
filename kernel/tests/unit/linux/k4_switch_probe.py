@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_switch_probe.py — M14 K4 context-switch probe (`m14-linux-017`).
+"""k4_switch_probe.py — M14 K4 context-switch probe.
 
 The kernel side is `arch/dadao/kernel/k4_switch_selftest.c` (+ the register half
 in `k4_switch_asm.S`), built as a probe image with
@@ -29,7 +29,7 @@ What each case proves, and where its expectation comes from:
   S5  two *user* processes A/B alternating; needs the per-task user-mode frame
       (the umon entry still saves into one static frame, kernel/trap.S).
   S7  F3: `kernel_init` brings up the initramfs and the probe's syscall hook
-      sees the init chain exit.  Since m14-linux-031 the image's `/init` is a
+      sees the init chain exit. The image's `/init` is a
       **script** (`#!/bin/sh` + `exec /bin/sh`) that starts busybox's `sh`; the
       static musl ELF of the original MVP init ships as `init.musl` and is not
       what the kernel execs.  The target is therefore "script -> sh -> busybox
@@ -67,7 +67,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K4S_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-017") / "check-linux-k4-switch")
+                or "/tmp/opencode/k4-switch-probe") / "check-linux-k4-switch")
 SOURCE = linux_paths.linux_source_dir()
 CONTRACT_TLB = _REPO / ".tao" / "contracts" / "contract-tlb.md"
 CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
@@ -92,17 +92,17 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "y",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
     # The stack-growth probe is an int (0 = off); pin it off or this
     # image inherits the last stack case and ends the boot at the K4
     # boundary (F30 class: sibling config symbols are pinned in pairs).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: same reason — the COW probe is an int with no `depends on`,
+    # same reason — the COW probe is an int with no `depends on`,
     # so it carries a concrete value rather than "unset".
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -123,8 +123,7 @@ JOBS = os.environ.get("JOBS", "32")
 CASES = ("S1", "S2", "S3", "S4", "S5")
 #: Acceptance items the image cannot reach yet (they are FAIL, named).
 MISSING = {
-    # S5 left this table when the A/B round trip went green (m14-linux-017
-    # round 31): two tasks with their own address spaces, the frame checked
+    # S5 left this table when the A/B round trip went green (round 31): two tasks with their own address spaces, the frame checked
     # before and after the other one runs.
     # S7 left it in round 22 (`/init` reached `exit_group`).
 }
@@ -378,7 +377,7 @@ def judge(rep: Report, text: str, rc: int, suffix: str = "") -> None:
     # that the image is expected to stall, and `timeout` (124) is the shape of
     # that stall -- not a separate finding to double-count.
     if init is not None:
-        # The image carries the RA0 end phase (m20-linux-014) *after* S7: it
+        # The image carries the RA0 end phase *after* S7: it
         # ends the boot with the named RASOF verdict (0xea), which is the
         # expected exit of that phase, not a failed init.  Either way the
         # RA0 checks below must hold, so the end phase is judged too.
@@ -601,7 +600,7 @@ def judge_s2_only(rep: Report, text: str, rc: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# m20-linux-014: the RA0 end phase (user MRPTR / rd2-rd3 / RASOF)
+# the RA0 end phase (user MRPTR / rd2-rd3 / RASOF)
 # ---------------------------------------------------------------------------
 
 RA0_LINE = re.compile(

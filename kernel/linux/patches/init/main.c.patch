@@ -1,5 +1,5 @@
 diff --git a/init/main.c b/init/main.c
-index dd7b2a659..530ddfff5 100644
+index dd7b2a659..4e5612d5f 100644
 --- a/init/main.c
 +++ b/init/main.c
 @@ -979,6 +979,11 @@ void start_kernel(void)
@@ -19,10 +19,10 @@ index dd7b2a659..530ddfff5 100644
  	kcsan_init();
  
 +	/*
-+	 * DADAO K4 boundary (m14-linux-016): the process model and the page-fault
++	 * DADAO K4 boundary: the process model and the page-fault
 +	 * channel's real page source exist from here (mm_core_init() has run) and
 +	 * no second task has been created yet (that needs the context switch of
-+	 * m14-linux-017).  Probe images run their self-tests and stop here; the
++	 *). Probe images run their self-tests and stop here; the
 +	 * milestone image says by name that it stops here too, instead of
 +	 * pretending to continue into a scheduler that cannot switch.
 +	 */
@@ -56,7 +56,7 @@ index dd7b2a659..530ddfff5 100644
  	kernel_init_freeable();
 +#ifdef CONFIG_DADAO_K4_KTHREAD_SELFTEST
 +	/*
-+	 * K4 kernel-thread probe (m14-linux-020).  It runs here, not at the
++	 * K4 kernel-thread probe. It runs here, not at the
 +	 * `kthreadd_done` wait above: `kernel_init_freeable()` is what runs the
 +	 * initcalls, and some of them are prerequisites of the probe (the futex
 +	 * hash a CLONE_VM clone allocates for a task that has an mm is sized
@@ -128,7 +128,7 @@ index dd7b2a659..530ddfff5 100644
  	int ramdisk_command_access;
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
-+	 * Rule (b) of the m14-linux-017 task book: this probe image judges the
++	 * Rule (b) of the task book: this probe image judges the
 +	 * *static musl* init (`/init.musl`).  The image's `/init` script starts
 +	 * busybox's `sh`, which needs the syscall table K5 owns — measured on
 +	 * this port: with `/init` the boot does reach `Comm: sh`, so the kernel

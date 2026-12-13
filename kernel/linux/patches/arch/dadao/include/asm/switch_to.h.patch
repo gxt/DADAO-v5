@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/switch_to.h b/arch/dadao/include/asm/switch_to.h
 new file mode 100644
-index 000000000..1040d484d
+index 000000000..ff2aa40f7
 --- /dev/null
 +++ b/arch/dadao/include/asm/switch_to.h
 @@ -0,0 +1,41 @@
@@ -13,7 +13,7 @@ index 000000000..1040d484d
 +struct task_struct;
 +
 +/*
-+ * The context switch (m14-linux-017): `__switch_to` is the C half
++ * The context switch: `__switch_to` is the C half
 + * (kernel/process.c) that hands the two `thread_struct`s to the assembly
 + * helper, and the assembly half (kernel/entry.S) is the part that must run with
 + * the register file under its own control:

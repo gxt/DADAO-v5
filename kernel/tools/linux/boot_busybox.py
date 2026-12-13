@@ -4,7 +4,7 @@
 What it does: resolves the K6 delivery image (busybox + initramfs + vmlinux +
 BootROM firmware) through the same modules every gate uses, boots
 ``qemu-system-dadao`` on the semihosting console and hands the terminal to
-busybox's ``sh`` (``m20-linux-017`` part C).
+busybox's ``sh``.
 
 Image (all paths from ``kernel/tools/linux/paths.py`` — never a literal host path):
 
@@ -36,7 +36,7 @@ status (the shell's ``exit N`` is the QEMU process status, exactly as
 Exit status: QEMU's (0 = shell exit 0); 2 = a product/prerequisite is missing
 or the image is not the delivery configuration; 3 = the qemu process was killed
 by the RSS guard (``DADAO_QEMU_RSS_LIMIT_MB``, default 16384 MiB, ``0``/negative
-disables; smaps evidence under the boot scratch dir -- m20-infra-039).
+disables; smaps evidence under the boot scratch dir).
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ class SetupError(Exception):
     """A product or prerequisite is missing: exit 2, never a silent fallback."""
 
 
-#: The qemu process was killed by the RSS guard (m20-infra-039).
+#: The qemu process was killed by the RSS guard.
 RSS_LIMIT_RC = 3
 
 
@@ -215,7 +215,7 @@ def qemu_command(initrd: Path | None = None,
                  qemu_path: Path | None = None) -> list[str]:
     qemu = qemu_path if qemu_path is not None else \
         linux_paths.toolchain_bin() / "qemu-system-dadao"
-    # Exactly the arguments `check_k6.py` boots with (m20-linux-017 E4):
+    # Exactly the arguments `check_k6.py` boots with (E4):
     # semihosting console on the host's stdio, no display, no serial port.
     cmd = [str(qemu),
            "-machine", f"kaiwu-vast,bootrom-image={firmware()}",
@@ -264,7 +264,7 @@ def _run_guarded(cmd: list[str], stdin_text: str | None = None) -> int:
     else:
         # Interactive shell: feed the guest console from the terminal.  main()
         # refuses a non-tty stdin, so this is never /dev/null -- an EOF there
-        # would make an idle shell read spin (m20-qemu-010; the qemu root fix
+        # would make an idle shell read spin (the qemu root fix
         # is the dadao ``.cpu_exec_halt``, this is defence in depth).
         kwargs.update(stdin=sys.stdin)
     proc = subprocess.Popen(cmd, cwd=str(_REPO), **kwargs)

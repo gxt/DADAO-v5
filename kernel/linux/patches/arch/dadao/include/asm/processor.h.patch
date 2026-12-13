@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/processor.h b/arch/dadao/include/asm/processor.h
 new file mode 100644
-index 000000000..2e1f22898
+index 000000000..103133979
 --- /dev/null
 +++ b/arch/dadao/include/asm/processor.h
 @@ -0,0 +1,154 @@
@@ -19,7 +19,7 @@ index 000000000..2e1f22898
 +
 +/*
 + * The part of a task's register file that a context switch carries
-+ * (m14-linux-017), plus the fields the *frame* path owns.
++ *, plus the fields the *frame* path owns.
 + *
 + * Switched by `__switch_to` (kernel/process.c + kernel/entry.S):
 + *
@@ -49,14 +49,14 @@ index 000000000..2e1f22898
 + *           so the block transfers of asm/entry.h are the way to move it;
 + *           saving it per task is what keeps `RACNT`/`MRPTR` and the entries
 + *           consistent with the suspended chain.  See the note in the task book
-+ * (m14-linux-017 待裁定 3) for why "save the whole array" is the
++ * (待裁定 3) for why "save the whole array" is the
 + *           minimal correct shape here.
 + *
 + * Not switched, and why:
 + *
 + *   `rf[]` — `rf32-rf63` belong to the CSR set, but the user ruling of
 + *           2026-11-17 puts the whole floating-point bank in the exception
-+ *           entry/exit frame (`m14-linux-022`, asm/entry.h), so a context
++ *           entry/exit frame (asm/entry.h), so a context
 + *           switch neither saves nor restores it: the frame of the task that is
 + *           suspended always carries the FP half.  The field stays declared as
 + *           the record of that contract (contract-abi and the K4 process
@@ -137,7 +137,7 @@ index 000000000..2e1f22898
 + * legacy mmap base, and `generic_get_unmapped_area()` can return it as the
 + * address of a fresh mapping.  `TASK_SIZE / 3` is not page-aligned, and
 + * `__get_unmapped_area()` rejects a non-page address with `-EINVAL`, so an
-+ * unaligned base makes every non-`MAP_FIXED` `mmap` fail (m14-linux-028).
++ * unaligned base makes every non-`MAP_FIXED` `mmap` fail.
 + */
 +#define TASK_UNMAPPED_BASE	PAGE_ALIGN(TASK_SIZE / 3)
 +

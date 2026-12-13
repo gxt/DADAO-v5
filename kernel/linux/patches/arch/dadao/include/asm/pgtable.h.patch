@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/pgtable.h b/arch/dadao/include/asm/pgtable.h
 new file mode 100644
-index 000000000..8501b734d
+index 000000000..36d5526a3
 --- /dev/null
 +++ b/arch/dadao/include/asm/pgtable.h
 @@ -0,0 +1,395 @@
@@ -120,7 +120,7 @@ index 000000000..8501b734d
 +#define _PAGE_USER_RWX	(_PAGE_USER_RW | _PAGE_EXEC)
 +
 +/*
-+ * Private vs shared (m14-linux-035): `protection_map[]` is indexed with
++ * Private vs shared: `protection_map[]` is indexed with
 + * `VM_SHARED` included, exactly like arm64/riscv — the `__P*` half is the
 + * private mapping's protection and a writable private mapping is mapped
 + * **read-only** (`PAGE_COPY` semantics,  R/W/X are per-page bits): the
@@ -200,7 +200,7 @@ index 000000000..8501b734d
 +/*
 + * Change only the permission bits, keeping everything that describes *which*
 + * page and *how it has been used*.  Masking with `_PAGE_PFN_MASK` alone (the
-+ * pre-m14-linux-035 form) dropped `D` on every `mprotect()`: a page that had
++ * pre- form) dropped `D` on every `mprotect`: a page that had
 + * been written became "clean", so a MAP_SHARED file page would never be
 + * written back and an anonymous page would look unmodified to reclaim.
 + *
@@ -373,7 +373,7 @@ index 000000000..8501b734d
 +#define pmd_page_vaddr	pmd_page_vaddr
 +
 +/*
-+ * Copy-on-write reporting (m14-linux-018's probe surface, m14-linux-035).
++ * Copy-on-write reporting (probe surface).
 + *
 + * The *write* half of COW is the generic `do_wp_page()` now: the fault channel
 + * hands USER faults to `handle_mm_fault()` (mm/fault.c), so there is no

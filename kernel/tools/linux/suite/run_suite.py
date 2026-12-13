@@ -18,7 +18,7 @@ What it does, in order:
    killed *in the guest* by ``suite_init``'s kernel-tick alarm).  A qemu whose
    ``VmRSS`` exceeds ``DADAO_QEMU_RSS_LIMIT_MB`` (default 16384 MiB) is killed
    with its ``smaps_rollup``/``status`` kept in the run dir and the cases
-   labelled ``RSS_LIMIT`` (m20-infra-039);
+   labelled ``RSS_LIMIT``;
 5. attribute every case by its ``SUITE CASE BEGIN/END`` markers, write
    ``results.json`` + ``summary.txt``, then run the suite checks
    (``suite_checks.py``): baseline verdicts, triage ledger, patch manifest,
@@ -116,12 +116,12 @@ def embedded_archive(initrd_mode: str = "embedded") -> Path:
     """The archive ``CONFIG_INITRAMFS_SOURCE`` links into the kernel.
 
     ``embedded``: this run's own archive — the one it is about to build, so the
-    ``.config`` (shipped inside the image, m20-linux-021) names the image it
+    ``.config`` (shipped inside the image) names the image it
     will boot.
 
     ``external``: the delivered 049 landing archive, so a per-run archive never
     relinks the kernel (user ruling 2026-12-04).  A controller with no landing
-    archive yet embeds its own — the only rootfs it has (m20-infra-057; the K6
+    archive yet embeds its own — the only rootfs it has (the K6
     delivery archive is no longer part of the suite's boot path).
     """
     if initrd_mode == "external":
@@ -134,7 +134,7 @@ def embedded_archive(initrd_mode: str = "embedded") -> Path:
 def suite_image() -> tuple[Path, Path, str]:
     """The boot archive ``(cpio, manifest, origin)``, fail-closed when absent.
 
-    One resolver for every mode and every caller (m20-infra-057): this run's own
+    One resolver for every mode and every caller: this run's own
     image when it exists, otherwise the 049 landing image
     (``<test-artifacts>/linux-suite/image``) the controller builds and the nodes
     sync.  The K6 delivery tree (``linux_initramfs_dir()``) is no longer
@@ -159,7 +159,7 @@ def kernel_image_config(initrd_mode: str = "embedded") -> int:
     ``.config`` as ``/boot/config`` (LTP parses it with ``fopen``; its
     ``/proc/config.gz`` path needs a shell to run ``zcat``, which this image
     does not carry), so the payload must be the exact configuration the kernel
-    is then built with (m20-linux-021).
+    is then built with.
 
     ``embedded`` (the historical mode) points ``CONFIG_INITRAMFS_SOURCE`` at the
     suite archive, so every different archive relinks vmlinux.  ``external``
@@ -195,7 +195,7 @@ def restore_default_initramfs() -> None:
     suite owns that mutation, so it also reverts it — always, success or not.
 
     This is the shared tree's *K6 default*, not the suite's boot image: the
-    suite itself no longer reads this path (m20-infra-057), so a missing K6
+    suite itself no longer reads this path, so a missing K6
     archive never blocks a suite run — it only leaves the tree at the suite
     archive until the K6 image is built again.
     """
@@ -215,7 +215,7 @@ def build_kernel(cpio_sha: str, initrd_mode: str = "embedded") -> int:
     """Build vmlinux when the *embedded* archive or the image itself changed.
 
     ``cpio_sha`` is the archive linked into the kernel.  In both modes it is the
-    delivered suite archive (049 landing image, m20-infra-057), so rebuilding a
+    delivered suite archive (049 landing image), so rebuilding a
     per-run archive in external mode never relinks vmlinux.
     """
     record = suite_paths.suite_root() / KERNEL_RECORD
@@ -284,8 +284,7 @@ def boot(host_timeout: int,
     # ``SUITE_QEMU`` names a different qemu-system-dadao on purpose: the
     # installed binary and the kernel in the shared build tree must implement
     # the same exception-cause model.  Master currently carries an ADR-0062
-    # flat-bitmap qemu while the kernel still speaks ADR-0061 R2 (the decoder is
-    # m18-linux-023), so every boot dies in the K1 PTW probe with
+    # flat-bitmap qemu while the kernel still speaks ADR-0061 R2 (the generic decoder), so every boot dies in the K1 PTW probe with
     # ``cause=unknown(0x10000000000000)`` (bit 56, ADWBFAIL).  The override lets
     # a run pin the qemu its kernel was validated with, and the binary actually
     # used is recorded in ``results.json`` (``qemu_cmd``) — never silent.
@@ -334,7 +333,7 @@ def boot(host_timeout: int,
             # fallback.
             cmd += ["-initrd", str(initrd)]
 
-    # RSS guard (m20-infra-039): a runaway qemu can eat host memory before the
+    # RSS guard: a runaway qemu can eat host memory before the
     # wall-clock deadline; the ceiling is the shared rss_guard mechanism.
     try:
         limit_mb = rss_guard.limit_mb()
@@ -350,7 +349,7 @@ def boot(host_timeout: int,
         print("[INFO] qemu rss guard: not a qemu-system-dadao command "
               "(guard idle)", flush=True)
 
-    # m20-qemu-010 defence in depth: never hand the guest console an EOF
+    # defence in depth: never hand the guest console an EOF
     # (``rss_guard.console_stdin`` keeps a pipe open for qemu, DEVNULL for
     # everything else).  The root fix is the dadao ``.cpu_exec_halt``.
     proc = subprocess.Popen(cmd, stdin=rss_guard.console_stdin(cmd),
@@ -365,7 +364,7 @@ def boot(host_timeout: int,
             line = raw.decode("utf-8", "replace")
             lines.append(line)
             # Heartbeat case = the case the guest is inside now; the live
-            # console file gives the "semi.out mtime" (m20-infra-037).
+            # console file gives the "semi.out mtime".
             begin = BEGIN_RE.match(line)
             if begin:
                 _ACTIVE["case"] = begin.group(1)
@@ -377,7 +376,7 @@ def boot(host_timeout: int,
                 except (OSError, ValueError):
                     pass
             # A kernel panic is a boot-level stop, not a case verdict
-            # (m20-linux-021): remember which case was running so the rest of
+            # remember which case was running so the rest of
             # the batch is labelled "OOM panic during <case>", not MISSING.
             if "Kernel panic" in line or "end Kernel panic" in line:
                 panic["case"] = _ACTIVE["case"]
@@ -528,8 +527,7 @@ def verdict_of(record: dict, kind: str = "kselftest",
     if status == "missing":
         # A boot that ended in an OOM panic / rss-limit kill never reached the
         # case.  Reporting it as plain MISSING hides the boot-level cause and
-        # lets it be counted with genuinely absent cases (m20-linux-021,
-        # m20-infra-039).
+        # lets it be counted with genuinely absent cases.
         if stop_reason == "oom":
             return "OOM_PANIC"
         return "RSS_LIMIT" if stop_reason == "rss-limit" else "MISSING"
@@ -590,7 +588,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
         else:
             # The config slice lands first: the image ships the converged
             # .config as /boot/config, so it must be final before make_image
-            # packages it (m20-linux-021).
+            # packages it.
             rc = kernel_image_config(getattr(args, "initrd_mode", "embedded"))
             if rc != 0:
                 raise SetupError(f"config slice did not apply (rc={rc})")
@@ -600,7 +598,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
             if not embedded.is_file():
                 raise SetupError(
                     f"kernel initramfs {embedded} not found — build the suite "
-                    f"image first (m20-infra-057: the suite no longer embeds "
+                    f"image first (the suite no longer embeds "
                     f"the K6 delivery archive)")
             rc = build_kernel(_sha256_file(embedded),
                               getattr(args, "initrd_mode", "embedded"))
@@ -673,7 +671,7 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
 def main() -> int:
     parser = argparse.ArgumentParser(description="run a test suite once")
     # ISS-left-016: while a live writer owns the shared kernel build tree a
-    # suite boot reads a half-rewritten kernel (false red, m18-linux-006).  The
+    # suite boot reads a half-rewritten kernel (false red). The
     # read guard refuses to start (rc 75); --allow-concurrent is the logged
     # escape hatch (docs/Process-07).
     writer_guard.add_arguments(parser)
@@ -802,7 +800,7 @@ def _run(args, guard=None) -> int:
             counts[record["verdict"]] = counts.get(record["verdict"], 0) + 1
         # The manifest of the archive this run actually booted (own image or the
         # synced 049 landing one) — never the per-run ``image/`` blindly, which
-        # a node leg with a private --work-dir does not have (m20-infra-057).
+        # a node leg with a private --work-dir does not have.
         _image_cpio, image_manifest, image_origin = suite_image()
         results = {
             "format": 1,

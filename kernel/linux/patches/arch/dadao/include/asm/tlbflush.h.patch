@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/tlbflush.h b/arch/dadao/include/asm/tlbflush.h
 new file mode 100644
-index 000000000..a9800b450
+index 000000000..f00904156
 --- /dev/null
 +++ b/arch/dadao/include/asm/tlbflush.h
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,207 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_TLBFLUSH_H
 +#define __ASM_TLBFLUSH_H
@@ -78,9 +78,7 @@ index 000000000..a9800b450
 +#if CONFIG_DADAO_K4_COW_SELFTEST
 +	/*
 +	 * Probe images read back *which* command the kernel issued, with the
-+	 * operands it was issued with (m14-linux-018's W5, kept by
-+	 * m14-linux-035 after the port-side COW was replaced by the generic
-+	 * one).  Recording here — not at the call site — is what makes the
++	 * operands it was issued with (W5; after the port-side COW was replaced by the generic one).  Recording here — not at the call site — is what makes the
 +	 * record honest: a path that flushes without going through this
 +	 * function cannot leave a truthful-looking record behind.
 +	 */

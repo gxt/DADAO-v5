@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..8ea04ce2d
+index 000000000..408e0f52e
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
 @@ -0,0 +1,843 @@
@@ -52,7 +52,7 @@ index 000000000..8ea04ce2d
 +#include <asm/setup.h>
 +#include <asm/irqflags.h>
 +
-+/* m14-linux-017: no semihosting while a frame is live (待裁定 4 / C). */
++/* No semihosting while a frame is live (待裁定 4 / C). */
 +extern int dadao_in_frame;
 +
 +
@@ -378,7 +378,7 @@ index 000000000..8ea04ce2d
 + * two offsets `escape` accepts (spec/DADAO-12) — or never returns.
 + *
 + * The frame's `ip` is the read-only register `rb0` mirrored into the slot rb0
-+ * would otherwise occupy (the union layout of asm/ptrace.h, m14-linux-046), so
++ * would otherwise occupy (the union layout of asm/ptrace.h), so
 + * nothing has to copy it here.
 + */
 +/*
@@ -394,7 +394,7 @@ index 000000000..8ea04ce2d
 + * verdict about the *user process* — an illegal instruction, an in-core cfx
 + * memory/register denial, an unaligned access, a return-address stack fault —
 + * and Linux semantics turn those into a signal, not a boot termination
-+ * (m20-linux-008's mapping, kept here with the frame position it moved to).
++ * (mapping, kept here with the frame position it moved to).
 + *
 + * The `si_addr` convention follows the other Linux ports: the faulting PC for
 + * causes whose `cause_info` is an instruction encoding (ILLI/UNDI/CFXREG/
@@ -508,7 +508,7 @@ index 000000000..8ea04ce2d
 +	unsigned long raw_cause;
 +
 +	/*
-+	 * Entry-frame invariant (m20-linux-007, ISS-m20-081).  The stub stores
++	 * Entry-frame invariant (ISS-m20-081). The stub stores
 +	 * `struct pt_regs` below the interrupted SP, which is only sound while
 +	 * that SP is on this task's own kernel stack: a supv exception can also
 +	 * be taken with the *user* SP live (the register file is restored before
@@ -535,7 +535,7 @@ index 000000000..8ea04ce2d
 +	unsigned int ptw_pos = DADAO_PTW_NO_DETAIL;
 +
 +	/*
-+	 * `regs->ip` *is* the frame's `rb[0]` slot since m14-linux-046 (the union
++	 * `regs->ip` *is* the frame's `rb[0]` slot (the union
 +	 * layout: rb0 is the read-only IP register and has no slot of its own), so
 +	 * the copy this line used to make is now the field itself.
 +	 */
@@ -659,7 +659,7 @@ index 000000000..8ea04ce2d
 +		 * DADAO counterpart of riscv's `no_context()` ->
 +		 * fixup_exception() (arch/riscv/mm/fault.c:93-99): the fixup
 +		 * label leaves "bytes not copied" in the return register, which
-+		 * the uaccess caller turns into -EFAULT (m14-linux-044).
++		 * the uaccess caller turns into -EFAULT.
 +		 */
 +		if (fixup_exception(regs)) {
 +			/*
@@ -691,10 +691,10 @@ index 000000000..8ea04ce2d
 +}
 +
 +/*
-+ * The C half of the supv channel.  m14-linux-017 briefly masked the kernel's
++ * The C half of the supv channel. briefly masked the kernel's
 + * async source around it: `escape` used to leave `inner_cfx_code` at the last
 + * delivered cfx (ISS-454), so a tick inside a frame made the frame's own
-+ * `escape cfx_smon` fail with CFXESC.  `m14-spec-009` fixed that in the
++ * `escape cfx_smon` fail with CFXESC. fixed that in the
 + * architecture (trap saves `excp_prev_cfx_code`, escape restores
 + * `inner_cfx_code`), so the workaround is gone and a frame may be interrupted.
 + */
@@ -814,7 +814,7 @@ index 000000000..8ea04ce2d
 +void show_stack(struct task_struct *task, unsigned long *sp, const char *loglvl)
 +{
 +	/*
-+	 * No unwinder in K0 (frame layout and CFI land with m14-llvm-004).
++	 * No unwinder in K0 (frame layout and CFI land).
 +	 * Print the stack pointer so a crash still tells where we were.
 +	 */
 +	if (!task)

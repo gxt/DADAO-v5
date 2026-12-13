@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k2.py — M14 K2 closure gate (`make check-linux-k2`; `m14-linux-009`).
+"""check_k2.py — M14 K2 closure gate (`make check-linux-k2`).
 
 K2 delivered three things on Kaiwu-Vast: the supv synchronous-exception channel,
 a clock/timer (cfx_time + the cfx_hart TIMER), and the software interrupt-enable
@@ -15,14 +15,14 @@ The clock/timer half (T tick series, M masked window) and the asynchronous
 four-bank half (G13-G17, P4) used to run here, but they need a TIMER delivered
 while the kernel runs; ADR-0066 D5 keeps `cfx_smon cg15 rc2` all ones, so that
 delivery stays pending until a user task runs.  The test-only mask exception
-that used to open it locally is gone (`m20-testcases-046`, user ruling
+that used to open it locally is gone (user ruling
 2026-12-02).  The clocksource itself is covered end-to-end by
 `check-linux-k5`'s clock group (T1/T4) and user-mode timers by the kselftest
 `timers` suite.
 
 **B** asserts the image is the one the gate asked for and that its boot is
 clean.  **X** keeps the A′ exit-code segmentation of the terminating run.
-**G** (``m14-linux-022``) judges the *frame* the two stubs build: all four
+**G** judges the *frame* the two stubs build: all four
 register banks (rd/rb/ra/rf) are captured and restored on both entries, so a
 handler's own ``call``/``ret`` cannot leak into the interrupted context's
 ``ra0-ra63`` and ``rf0-rf63`` (spec/SimRISC-00 §2.3/§2.4).
@@ -91,11 +91,11 @@ JOBS = os.environ.get("JOBS", "32")
 
 SCRATCH = (Path(os.environ.get("K2G_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-009") / "check-linux-k2")
+                or "/tmp/opencode/check-k2") / "check-linux-k2")
 
 #: Every image pins every milestone symbol, so the shared build tree cannot leak
 #: one image's configuration into another.  The K2 image used to be "whatever
-#: `make defconfig` says"; since m14-linux-016 the delivered default image is the
+#: `make defconfig` says"; the delivered default image is the
 #: K4 one (no stop inside `setup_arch()`) and the K2 milestone image is the slice
 #: below — same image, pinned instead of inherited.  `CONFIG_PINS` is the
 #: complete set for the K2 image (enforced by `make check-config-pins`, ISS-470);
@@ -112,18 +112,18 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
-    # m14-linux-017/019: the stack-growth probe is an int too; pin it
+    # the stack-growth probe is an int too; pin it
     # so no image inherits another gate's case (F30 class, twice seen).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`,
+    # the copy-on-write probe is an int with no `depends on`,
     # so it has no "unset" spelling: pin the concrete 0.
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -512,7 +512,7 @@ def check_exception(rep: Report, rc: int, text: str, d: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# G: the four-bank frame (rd/rb/ra/rf) on both entries (m14-linux-022)
+# G: the four-bank frame (rd/rb/ra/rf) on both entries
 # ---------------------------------------------------------------------------
 # spec/SimRISC-00 §2.4 requires an exception entry *and* exit to leave
 # ra0-ra63 unchanged while the handler is free to use call/ret — the handler's
@@ -636,7 +636,7 @@ def check_four_banks_sync(rep: Report, text: str, d: dict) -> None:
                   row.get("sent", "<missing>"))
 
     # The frame the stub reports covers four banks; its size follows from the
-    # bank count and the per-bank register count.  Since m14-linux-046 (user
+    # bank count and the per-bank register count. Since then (user
     # ruling 2026-11-20) there is no word outside the banks: `status` owns the
     # rd[0] slot and `ip` the rb[0] slot, so the frame is exactly 4 x 64 x 8.
     m = re.search(r"^K2 trap: entry=\S+ frame=\S+ frame_bytes=(\d+) "
@@ -849,7 +849,7 @@ def run_selfcheck(qemu: str) -> int:
     flip("E", "E 终止码进 guest 段", lambda rep: check_exception(
         rep, 0x61, ttext, derivs["trap"]))
 
-    # G: a frame mismatch in the synchronous stub (m14-linux-022).
+    # G: a frame mismatch in the synchronous stub.
     flip("G", "G 同步帧差异", lambda rep: check_four_banks_sync(
         rep, ttext.replace("frame_mm=0", "frame_mm=1", 1), derivs["trap"]))
 
@@ -924,7 +924,7 @@ INJECTIONS = {
              if re.search(r"cfxmem=\S+", text) else "<missing>"),
         ],
     ),
-    # ⑤-⑧ m14-linux-022: the four-bank frame.  The RA/RF banks are what a
+    # ⑤-⑧: the four-bank frame. The RA/RF banks are what a
     #    handler's own call/ret corrupts, so each of the four ways to get them
     #    wrong (capture, restore, and the frame offset that addresses them) has
     #    to show up in the G group's print.  The injected text is the block

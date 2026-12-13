@@ -1,5 +1,5 @@
 format: 1
-# In-repo triage ledger of the LTP subset (m18-linux-006).  One row per
+# In-repo triage ledger of the LTP subset. One row per
 # **non-PASS** verdict of the current baseline; `suite_checks.py` S3 fails when
 # a non-PASS case has no row, a row is stale, or a row's verdict differs from
 # the run.  `case_output` quotes the run verbatim, so the evidence can be
@@ -18,7 +18,7 @@ format: 1
 # clean runs whose per-case verdicts agree.  ISS-m18-006 (`die=0xe4` /
 # `pf-va=0x10`) is counted separately too; it was 0 in this round.
 #
-# OOM panic is its own verdict (`OOM_PANIC`), not MISSING (m20-linux-021):
+# OOM panic is its own verdict (`OOM_PANIC`), not MISSING:
 # when a boot ends in `Kernel panic - System is deadlocked on memory`, every
 # case the guest never reached is recorded as `OOM_PANIC` with the case that
 # was running in `oom_during`, and the boot's `stop_reason` is `oom`.  Plain
@@ -27,10 +27,10 @@ format: 1
 # size-capped tmpfs, which is what keeps `tst_fill_fs` from consuming the
 # whole 1 GiB guest (see kernel/tools/linux/suite/suite_init.c).
 # Resolved (row removed; a PASS case must not stay in the ledger -- S3c):
-#   ltp-fcntl07 (m18-linux-018).  Was SUITE_ENV / TBROK: execlp(TCID) searched
+# ltp-fcntl07. Was SUITE_ENV / TBROK: execlp(TCID) searched
 #   an empty PATH.  The supervisor now exports PATH with the case's own image
 #   directory first, so the close-on-exec arm re-execs and passes.
-#   ltp-mlockall02 (m18-linux-018).  Was SUITE_ENV / TBROK: getpwnam("nobody")
+# ltp-mlockall02. Was SUITE_ENV / TBROK: getpwnam("nobody")
 #   returned NULL without /etc/passwd and the NULL dereference produced the
 #   `die-no-vma va=0x10` SIGSEGV.  The image now ships /etc/passwd; the test
 #   reaches its three assertions and passes (ENOMEM/EPERM/EINVAL).  The old

@@ -1,13 +1,13 @@
 diff --git a/arch/dadao/kernel/syscalls.c b/arch/dadao/kernel/syscalls.c
 new file mode 100644
-index 000000000..277c5bca4
+index 000000000..9e9c20eaf
 --- /dev/null
 +++ b/arch/dadao/kernel/syscalls.c
 @@ -0,0 +1,143 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO syscalls that the generic table expects from the architecture, plus the
-+ * umon entry's dispatch (m14-linux-023).
++ * umon entry's dispatch.
 + */
 +#include <linux/errno.h>
 +#include <linux/kernel.h>
@@ -36,7 +36,7 @@ index 000000000..277c5bca4
 +}
 +
 +/*
-+ * ---- the umon entry's trap dispatch (m14-linux-023) ----------------------
++ * ---- the umon entry's trap dispatch ----------------------
 + *
 + * A DADAO syscall takes its arguments in the ABI's parameter registers — data
 + * from `rd16`, addresses from `rb16`, floats from `rf16`, each bank counted from
@@ -88,7 +88,7 @@ index 000000000..277c5bca4
 +	nr = (unsigned long)syscall_get_nr(current, regs);
 +
 +	/*
-+	 * The syscall-entry half of the generic entry work (m14-linux-045).
++	 * The syscall-entry half of the generic entry work.
 +	 * `dadao_syscall_enter()` is `enter_from_user_mode()` + the interrupt
 +	 * enable — the two things `syscall_enter_from_user_mode()` does before
 +	 * the syscall-work step, which this port has nothing for: the
@@ -117,13 +117,13 @@ index 000000000..277c5bca4
 + *
 + *  - the internal restart codes become something a user may see.  A restarted
 + *    syscall needs signal delivery (`ERESTARTSYS` is resolved by `do_signal()`
-+ *    through the signal frame), which is m14-linux-027; K5 does not implement
++ *    through the signal frame), which is the frame; K5 does not implement
 + *    it, and `-ERESTARTSYS` must not escape into `[-4095, -1]` where a user
 + *    would read it as errno 512 (contract-syscall: 内核内部码不外泄).  The
 + *    honest reduction is `-EINTR`: the call was interrupted, and the process is
 + *    free to retry it.
 + *  - the TIF_* work of contract-syscall (reschedule / signal) is *not* here
-+ * (m14-linux-045 moved it to the entry's return path, where the generic
++ * (moved it to the entry's return path, where the generic
 + *    `syscall_exit_to_user_mode()` consumes `_TIF_WORK_MASK` — one call site
 + *    for the syscall half and for every other trap of the umon entry, see
 + *    kernel/process.c::dadao_user_excp_handler()).  What is left here is the

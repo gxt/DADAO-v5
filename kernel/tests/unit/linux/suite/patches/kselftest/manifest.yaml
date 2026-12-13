@@ -1,5 +1,5 @@
 format: 1
-# Adaptation-patch manifest (m18-linux-005).
+# Adaptation-patch manifest.
 #
 # The patches under this directory are applied **to the suite copy** of
 # `tools/testing/selftests` (never to the locked kernel tree).  This manifest is
@@ -25,7 +25,7 @@ upstream:
   commit: 7b20d05fd38de8e0be168956f6fd241d750c7d69
 patches:
   - file: 0001-mm-map-populate-page-size.patch
-    sha256: e43bea87a4c054fea24520b41c81bd669ca0397ab0f56aa71a8a65c4cc98e70f
+    sha256: 6399d0e57d9cef7703158be40bc544affa5a78a1be712d45d11f429c0da96e58
     class: TEST_ADAPT
     why: >-
       mm/map_populate.c maps `MMAP_SZ = 4096` bytes of a 4096-byte file.  That is
@@ -36,7 +36,7 @@ patches:
     files:
       - path: mm/map_populate.c
         upstream_sha256: b63ff2897aa2b085f737ec4d603b7a3976a1a937eacba122fe6f1a3085bee8f0
-        patched_sha256: 1e9a60b3cc0c497e01b28a71cab11d8937150cf3cc1611b116ef4904621d8977
+        patched_sha256: 9f06368db32ace0d26565d4f11885050980b576093743d6260976ac346da92c1
   - file: 0002-mm-map-populate-pipe-handshake.patch
     sha256: 24b7ae2fb8c3a196425130de7ab2f839f9885c6003672dbdc6b781487ea6db5d
     class: TEST_ADAPT
@@ -47,10 +47,10 @@ patches:
       the same handshake; the assertions about MAP_POPULATE/COW are untouched.
     files:
       - path: mm/map_populate.c
-        upstream_sha256: 1e9a60b3cc0c497e01b28a71cab11d8937150cf3cc1611b116ef4904621d8977
-        patched_sha256: 88887957ce7cf65dcddf303126920470220cc1c7ebf67254ae4985ec46b46e54
+        upstream_sha256: 9f06368db32ace0d26565d4f11885050980b576093743d6260976ac346da92c1
+        patched_sha256: 9da3f3c400df2909e6ee38d103f92c9aad90ea4368df5213b1a1d147fb2c50ee
   - file: 0003-futex-wait-timeout-waitv-abi.patch
-    sha256: 6a3fcd2be72e3937cd9d310d9797fcf613a07515fbfb33d4d5a015ec812e920f
+    sha256: 0eccaa657826818f4bf837948c37ffad6211cd5de3d806d0333289b53cf8c52f
     class: TEST_ADAPT
     why: >-
       Adds the futex_waitv(2) boundary/return-value coverage the triaged case
@@ -62,4 +62,4 @@ patches:
     files:
       - path: futex/functional/futex_wait_timeout.c
         upstream_sha256: 5331de59e4765098e1ea3917f8506c06f0dc235154684631fef6cbfd19795ba2
-        patched_sha256: 84b7dca31c6183e03385546ac421d72439eec938e1e43972ba70c0165b5b14cd
+        patched_sha256: 91500c2819f8ba024452d147b89ef07f4ca6059af968711caa4868c6af8af0dc

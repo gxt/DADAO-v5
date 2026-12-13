@@ -1,39 +1,39 @@
 #!/usr/bin/env python3
-"""check_k5.py — M14 K5 closure gate (`make check-linux-k5`; `m14-linux-029`).
+"""check_k5.py — M14 K5 closure gate (`make check-linux-k5`).
 
 K5 is where the kernel runs a *program*: the boot hands the machine to
 `/init.musl`, user syscalls round-trip, `clone` makes threads, the clock runs,
 signals are delivered and the ABI is 64 KiB end to end.  The generic futex
-half moved to the kselftest suite in `m20-testcases-046`.  The K5 probes judge those capabilities one at a time; this gate
+half moved to the kselftest suite. The K5 probes judge those capabilities one at a time; this gate
 asks the *stage* question — "does the K5 image the milestone delivers still meet
 every exit criterion?" — with **representative** cases only (user ruling
 2026-11-16/2026-11-17: the full sweeps stay in `k5_*_probe.py`).
 
 Groups (the group letter is what ``--selfcheck``/``--inject`` flip):
 
-  (The clone/thread group C and the signal group G were retired by
-   `m20-testcases-046`: generic clone/fork/signal semantics are exercised by
+  (The clone/thread group C and the signal group G were retired:
+   generic clone/fork/signal semantics are exercised by
    the kselftest suite (`futex-wait-timeout`, `signal-mangle-uc-sigmask`, and
    every case's own fork/exec); their probes were deleted.  The DADAO umon /
    entry frame stays in S, the 64 KiB ABI in P.)
 
-  S  user-mode closure (m14-linux-023): the image builds with only that probe,
+  S user-mode closure: the image builds with only that probe,
      `/init.musl` really runs (its own `init: pid=` / `brk` / exit lines), the
      syscall rounds trip (`write`/`exit`), errors are `rd8 = -errno` inside the
      contract's `[-4095, -1]` and `rd1` never takes part, `rb3` (`rbtp`) is the
      frame's and the user's value, and the cg5 frame fields (`CFXTRAP`,
      prev-mode user, `immu18`) agree with the spec and with the stub's own
      disassembly.
-  (The futex/atomics group F was retired by `m20-testcases-046`: FUTEX_WAIT /
+  (The futex/atomics group F was retired: FUTEX_WAIT /
    WAKE / REQUEUE / bitset and the anonymous-page rmap result are generic
    behaviour, covered by the kselftest `futex` suite — `futex-wait-timeout`
    already runs there.  `lr`…`sc` instruction semantics stay in the ISA gates.)
-  T  clock (m14-linux-026): the registered clocksource is monotone, moves, and
+  T clock: the registered clocksource is monotone, moves, and
      is `sched_clock()`'s source; `ktime_get()` left the jiffies fallback.
      The delivered-tick half is not asserted here: ADR-0066 D5 keeps the supv
      row closed, so the TIMER stays pending while the kernel runs; user-mode
-     timer coverage is the kselftest `timers` suite (`m20-testcases-046`).
-  P  64 KiB ABI (m14-linux-028): `AT_PAGESZ` equals the page size derived from
+     timer coverage is the kselftest `timers` suite.
+  P 64 KiB ABI: `AT_PAGESZ` equals the page size derived from
      the image's `.config` **and** `spec/DADAO-12 §2.2.2`, `mmap` results are
      page-aligned, every `PT_LOAD` is page-aligned (count read from the built
      `/init.musl`), and `brk` maps whole pages.
@@ -89,7 +89,7 @@ JOBS = os.environ.get("JOBS", "32")
 
 SCRATCH = (Path(os.environ.get("K5G_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-029") / "check-linux-k5")
+                or "/tmp/opencode/check-k5") / "check-linux-k5")
 
 SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 MAKEFILE = _REPO / "Makefile"
@@ -182,7 +182,7 @@ def kernel_text(rel: str) -> str:
 
 #: A VMA lookup must sit inside the mmap lock: `find_vma()` asserts it
 #: (mm/mmap.c) and a lock-free read WARNs at include/linux/rwsem.h — the k5
-#: probe did exactly that until m18-linux-019.
+#: probe did exactly that.
 VMA_LOOKUPS = re.compile(
     r"(?<![A-Za-z0-9_])(?:dadao_pf_find_vma|find_vma)\s*\(")
 MMAP_LOCKS = ("mmap_read_lock(", "mmap_write_lock(")
@@ -416,7 +416,7 @@ def boot(tag: str) -> tuple[int, str, list[str]]:
 
 
 # ---------------------------------------------------------------------------
-# S — user-mode closure (m14-linux-023)
+# S — user-mode closure
 # ---------------------------------------------------------------------------
 
 def judge_s(rep: Report, text: str, rc: int, config: str | None,
@@ -440,7 +440,7 @@ def judge_s(rep: Report, text: str, rc: int, config: str | None,
     rep.check(g, "内核没有自报 FAIL 行", [],
               [line.strip() for line in text.splitlines()
                if line.startswith("K5 selftest FAIL")])
-    # m18-linux-019: every VMA lookup of the probe is a mmap-lock guest, and
+    # every VMA lookup of the probe is a mmap-lock guest, and
     # a lookup moved out of its locked region must show up as the rwsem WARN
     # (the source-level rule catches it even before the image boots).
     rep.check(g, "VMA 查找全在 mmap 锁内（源码级）", [],
@@ -545,11 +545,11 @@ def judge_s(rep: Report, text: str, rc: int, config: str | None,
 
 
 # ---------------------------------------------------------------------------
-# C — clone / threads (m14-linux-024)
+# C — clone / threads
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# T — clocksource / clockevent (m14-linux-026)
+# T — clocksource / clockevent
 # ---------------------------------------------------------------------------
 
 def judge_t(rep: Report, text: str, rc: int, config: str | None,
@@ -634,11 +634,11 @@ def judge_t(rep: Report, text: str, rc: int, config: str | None,
 
 
 # ---------------------------------------------------------------------------
-# G — signals / exit / rlimit (m14-linux-027 + 046)
+# G — signals / exit / rlimit
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# P — 64 KiB ABI (m14-linux-028)
+# P — 64 KiB ABI
 # ---------------------------------------------------------------------------
 
 def judge_p(rep: Report, text: str, rc: int, config: str | None) -> None:

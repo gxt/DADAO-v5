@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/lib/copy_user.S b/arch/dadao/lib/copy_user.S
 new file mode 100644
-index 000000000..bcd3a9471
+index 000000000..6fec7f024
 --- /dev/null
 +++ b/arch/dadao/lib/copy_user.S
 @@ -0,0 +1,103 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * Exception-table backed user copies (m14-linux-044).
++ * Exception-table backed user copies.
 + *
 + * `raw_copy_from_user()` / `raw_copy_to_user()` / `__clear_user()` return the
 + * number of bytes **not** transferred.  Each user-side access carries an

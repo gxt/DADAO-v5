@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m45_entry_probe.py — M14 entry/exit work-loop probe (`m14-linux-045`).
+"""m45_entry_probe.py — M14 entry/exit work-loop probe.
 
 The kernel side is `arch/dadao/kernel/m45_entry_selftest.c` (plus the user
 program in `kernel/trap.S`), built as a probe image with
@@ -58,7 +58,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("M45_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-045") / "check-linux-m45")
+                or "/tmp/opencode/m45-entry-probe") / "check-linux-m45")
 SOURCE = linux_paths.linux_source_dir()
 
 #: Every milestone boundary pinned off, and only this probe compiled in
@@ -393,8 +393,8 @@ def static_recon(rep: Report, snap: dict | None) -> None:
     # E3: the asynchronous handler publishes its frame and runs in hard-IRQ
     # context.
     # The rework rule: this task must not carry a hunk in the generic entry
-    # tree.  (`mm/` is no longer a blanket ban: mm/vma_exec.c carries the
-    # accepted DADAO-21 stack-gap hunk from m20-linux-015, which is not this
+    # tree.  (`mm/` is no longer a blanket ban: mm/vma_exec.c carries
+    # the accepted DADAO-21 stack-gap hunk, which is not this
     # probe's to police.)
     series = (_REPO / "kernel" / "linux" / "series").read_text(encoding="utf-8")
     rep.check("B", "补丁集不含通用 entry 树 hunk（kernel/entry）", True,

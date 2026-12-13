@@ -1,13 +1,13 @@
 diff --git a/arch/dadao/kernel/k5_clock_selftest.c b/arch/dadao/kernel/k5_clock_selftest.c
 new file mode 100644
-index 000000000..6b462c7cb
+index 000000000..6a08bcaee
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_clock_selftest.c
 @@ -0,0 +1,144 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K5 clocksource / clockevent probe (CONFIG_DADAO_K5_CLOCK_SELFTEST,
-+ * m14-linux-026).
++ *).
 + *
 + * The closure: `time_init()` has registered `dadao_clocksource` (cfx_time) and
 + * `dadao_clock_event_device` (cfx_hart's absolute compare register) with the

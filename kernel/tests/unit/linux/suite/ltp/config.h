@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * config.h for the DADAO LTP build (m18-linux-006).
+ * config.h for the DADAO LTP build.
  *
  * LTP's Autotools `configure` writes this file after probing the target.  For a
  * cross target it cannot be run here: upstream does not ship a generated

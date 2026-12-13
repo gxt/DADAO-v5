@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k2_trap_probe.py — M14 K2 supv-exception channel gate (`m14-linux-006`).
+"""k2_trap_probe.py — M14 K2 supv-exception channel gate.
 
 K2 makes the supv synchronous-exception entry a channel instead of the K1
 one-shot probe: the entry captures the whole register file, the C half
@@ -93,7 +93,7 @@ JOBS = os.environ.get("JOBS", "32")
 
 SCRATCH = (Path(os.environ.get("K2_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-006") / "k2_trap_probe")
+                or "/tmp/opencode/k2-trap-probe") / "k2_trap_probe")
 
 #: Images the gate builds.  `CONFIG_PINS` is the complete set for the plain K2
 #: image (enforced by `make check-config-pins`, ISS-470) and `IMAGE_PINS` holds
@@ -120,18 +120,18 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
-    # m14-linux-011/012 images must not leak in either (the shared build
+    # images must not leak in either (the shared build
     # tree is configured by whichever gate ran last).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`,
+    # the copy-on-write probe is an int with no `depends on`,
     # so it has no "unset" spelling: pin the concrete 0.
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",

@@ -26,7 +26,7 @@
 @@ payloads below, in file order): [0] SYS_WRITE0 string, [1] SYS_WRITEC
 @@ characters, [2] SYS_OPEN success marker, [3] SYS_OPEN failure marker,
 @@ [4] the file name handed to SYS_OPEN, then everything after it concatenated
-@@ = the SYS_WRITE0 long string (m14-qemu-007).  Never from QEMU's own output:
+@@ = the SYS_WRITE0 long string. Never from QEMU's own output:
 @@   SYS_WRITE0 (0x04, string pointer = PAYLOAD_PA)   -> "W0PAOK\n"
 @@   SYS_WRITE0 (0x04, string pointer = LONG_PA)      -> 640 bytes (> 2 x the
 @@     responder's 256-byte block read, and the string starts 48 bytes into such
@@ -82,7 +82,7 @@ sc_b_ok:
 	set.zw	rd16, wp0, 0x0004
 	trap	cfx_hmon, 0x3FF00
 
-	@@ ---- SYS_WRITE0 (0x04) again: the long string (m14-qemu-007) -------
+	@@ ---- SYS_WRITE0 (0x04) again: the long string -------
 	@@ Same pointer rule (PA of data whose PA-as-VA is unmapped), but the text
 	@@ is longer than the responder's 256-byte block read and starts 48 bytes
 	@@ into such a block, so a page-table walk or a truncated measurement
@@ -177,7 +177,7 @@ sp_path:
 	.ascii	":tt"
 	.dd.b08	0
 
-	@@ ---- the SYS_WRITE0 long string (m14-qemu-007) ---------------------
+	@@ ---- the SYS_WRITE0 long string ---------------------
 	@@ 640 bytes = 2.5 x the responder's 256-byte block read, starting 48
 	@@ bytes into the first block: the length probe must join three block
 	@@ reads.  No "+"/"-" so the SYS_OPEN markers stay findable.

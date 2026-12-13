@@ -1,5 +1,5 @@
 format: 1
-# Stage-2 LTP candidates (m20-linux-019).  Derived mechanically
+# Stage-2 LTP candidates. Derived mechanically
 # from the locked LTP tree's runtest/syscalls; one row per runtest
 # entry (1552; the "1922" in the task book counts the 370 blank
 # lines too).  `family` is the syscall face used for batching;

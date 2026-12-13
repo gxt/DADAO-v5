@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_fork_probe.py — M14 K4 process-model probe (`m14-linux-016`).
+"""k4_fork_probe.py — M14 K4 process-model probe.
 
 K4 is where the kernel gets a *process*: an address space of its own, a task
 created by `copy_process()`, and — for the first time — a page allocator behind
@@ -9,7 +9,7 @@ the page-fault channel (`alloc_page()` instead of the K3 pool, `find_vma()` on
 The kernel side is `arch/dadao/kernel/k4_selftest.c` (probe image,
 `CONFIG_DADAO_K4_SELFTEST`), which runs at the K4 boundary — before `rest_init()`
 and before any context switch, because running a second task is the work of
-`m14-linux-017`) — and this gate builds that image, boots it on Kaiwu-Vast and
+context switching — and this gate builds that image, boots it on Kaiwu-Vast and
 judges what the kernel reports.  Every expectation is derived from its owner:
 
   * page size / shift and the counts per level -> ``spec/DADAO-12 §2.2.2``, and
@@ -33,7 +33,7 @@ Groups (the letters ``--selfcheck``/``--inject`` flip):
   F1 `kernel_clone()` created a child: it exists, it has an address space of
      its own with a *different* ASID, and its saved context is the parent's
      with `rd8 = 0` (the fork return value).
-  F2 the address space was cloned *copy-on-write* (m14-linux-018): a page the
+  F2 the address space was cloned *copy-on-write*: a page the
      parent populated is at the *same* physical address on both sides, both
      PTEs are write-protected and the page carries two references, while the
      shared zero page is shared exactly the same way.  The write that splits
@@ -45,7 +45,7 @@ Groups (the letters ``--selfcheck``/``--inject`` flip):
 
 Not covered here (and why): `execve` building the `VM_GROWSDOWN` stack VMA
 (F3) needs an initramfs, i.e. `kernel_init()` and therefore the context switch
-of `m14-linux-017`; the user-mode entry (F5) needs the boot SEE to open
+of a context switch; the user-mode entry (F5) needs the boot SEE to open
 `cfx_umon` for the kernel's cfx, which it does not do today.  Both are recorded
 in the task book rather than faked.
 
@@ -81,7 +81,7 @@ from sim.tools.qemu import k0_boot_probe as k0              # noqa: E402  (firmw
 
 SCRATCH = (Path(os.environ.get("K4F_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-016") / "check-linux-k4")
+                or "/tmp/opencode/k4-fork-probe") / "check-linux-k4")
 
 SPEC_DADAO12 = _REPO / "spec" / "DADAO-12-SEE-主管系统运行环境.md"
 CONTRACT_ABI = _REPO / ".tao" / "contracts" / "contract-abi.md"
@@ -104,20 +104,20 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
     "CONFIG_DADAO_K4_SELFTEST": "y",
-    # m14-linux-017: the context-switch probe is the mutually exclusive sibling
+    # the context-switch probe is the mutually exclusive sibling
     # of this one (Kconfig: `depends on !DADAO_K4_SELFTEST`); pin it off so the
     # shared build tree cannot hand this image the other probe's symbol.
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-017/019: the stack-growth probe is an int too; pin it
+    # the stack-growth probe is an int too; pin it
     # so no image inherits another gate's case (F30 class, twice seen).
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`, so
+    # the copy-on-write probe is an int with no `depends on`, so
     # it carries a concrete value rather than "unset".
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -309,7 +309,7 @@ def cause_sub_masks() -> dict[str, int]:
     """The PTW bitmap masks of asm/cause-sub.h (ADR-0062 D1).
 
     A page-table fault is a *flat bitmap* bit (`[38:32]` permission, `[56:48]`
-    missing), with `[15:0]` zero (m18-linux-023).  The old `1 << CFXMEM` test
+    missing), with `[15:0]` zero. The old `1 << CFXMEM` test
     is the pre-ADR-0062 two-level shape and never matches a real walk fault.
     """
     src = kernel_text("arch/dadao/include/asm/cause-sub.h")
@@ -505,7 +505,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
     rep.check("S4", "copy_thread() 设子 rd8 = 0（fork 返回值）", True,
               "childregs->rd[8] = 0" in process)
     mmu_ctx = kernel_text("arch/dadao/include/asm/mmu_context.h")
-    # m14-linux-035: the port-side COW is gone.  The fork's sharing is generic
+    # the port-side COW is gone. The fork's sharing is generic
     # `copy_page_range()` (write-protect both PTEs, same page, second reference),
     # the write half is generic `do_wp_page()` reached through
     # `handle_mm_fault()`, and `dup_mmap()` itself drops the parent's stale
@@ -537,7 +537,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
                  "dadao_user_excp_handler"):
         rep.check("S6", f"镜像含符号 {name}", True, name in syms)
 
-    # S7 (m18-linux-009, ISS-493): the F5 entry frame is the task's own slot.
+    # S7 (ISS-493): the F5 entry frame is the task's own slot.
     # A local `struct pt_regs` leaves `task_pt_regs(current)` stale, and the
     # umon escape reads its resume address from there; the injection
     # `local-f5-frame` makes exactly these checks red.
@@ -548,7 +548,7 @@ def check_static(rep: Report, rc_build: int, snap: dict | None, d: dict) -> None
 def check_f5_entry_frame(rep: Report, selftest: str) -> None:
     """S7: the F5 entry frame is the task's own saved-context slot.
 
-    Source-level (m18-linux-009, ISS-493): every check here has a reachable
+    Source-level (ISS-493): every check here has a reachable
     FAIL path through the `local-f5-frame` injection.
     """
     rep.check("S7", "F5 入口帧 = task_pt_regs(current)", True,
@@ -618,7 +618,7 @@ def check_f2(rep: Report, text: str, d: dict) -> None:
     child_pa = num(f2.get("child_pa"))
     rep.check("F2", "父页已映射（PA 非 0）", True, parent_pa > 0)
     rep.check("F2", "子页已映射（PA 非 0）", True, child_pa > 0)
-    # m14-linux-018: a fork shares the page (COW); the split happens on the
+    # a fork shares the page (COW); the split happens on the
     # first write and is mm/k4_cow_selftest.c's W1-W5, not this probe's.
     rep.check("F2", "两侧 PA 相同（写时复制共享，非私有复制）", 1,
               num(f2.get("pa_same")))
@@ -649,7 +649,7 @@ def check_f5(rep: Report, rc: int, text: str, d: dict) -> None:
     Every expectation has an owner: the run-mode numbers come from
     ``spec/DADAO-12 §1``, the entry/exit registers from ``§3.1``/``§5.2`` and
     ``contract-syscall §8`` (user row for the syscall, the kernel's own rows for
-    the hand-over), the frame shape from ``m14-linux-022``.
+    the hand-over), the frame shape.
     """
     rep.check("F5", "用户态段以 SYS_EXIT(0) 收尾（无自检失败码）", 0, rc)
     install = line_with(text, "K4 umon vec ")
@@ -890,7 +890,7 @@ def run_selfcheck(rc: int, text: str, d: dict) -> int:
 
 INJECTIONS = {
     "local-f5-frame": {
-        # m18-linux-009 (ISS-493): put the pre-fix local frame back.  The
+        # (ISS-493): put the pre-fix local frame back. The
         # behavioural half is a scheduler race (measured 2/3 red), so the
         # *source-level* assertion S7 is the deterministic verdict here; the
         # boot run still happens after the restore for the green proof.
@@ -913,8 +913,8 @@ INJECTIONS = {
         "why": "子上下文不再复制父 pt_regs",
     },
     "eager-copy": {
-        # m14-linux-018 turned the hook into COW sharing; the injection puts the
-        # m14-linux-016 eager private copy back, which is exactly what F2 says
+        # turned the hook into COW sharing; the injection puts the
+        # eager private copy back, which is exactly what F2 says
         # must not happen any more (the child's PA would differ).
         #
         # The anchor is the *early-return* branch: F2's VMA is `VM_MIXEDMAP`,

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/Kconfig b/arch/dadao/Kconfig
 new file mode 100644
-index 000000000..d91081436
+index 000000000..c07140d0e
 --- /dev/null
 +++ b/arch/dadao/Kconfig
 @@ -0,0 +1,166 @@
@@ -23,28 +23,28 @@ index 000000000..d91081436
 +	# this symbol (kernel/entry/Makefile:15).  The asynchronous vector already
 +	# enters/leaves the hard-IRQ context through irq_enter_rcu()/irq_exit_rcu()
 +	# (kernel/time.c), which is what makes in_hardirq() true; wiring the
-+	# irqentry_* call sites is the entry/exit work loop (m14-linux-045).
++	# irqentry_* call sites is the entry/exit work loop.
 +	select GENERIC_IRQ_ENTRY
 +	# sched_clock_register() is an empty `static inline` without this symbol
 +	# (include/linux/sched_clock.h:43-50), so registering the time base would
 +	# silently do nothing; time_init() registers cfx_time as the source
-+	# (m14-linux-044).  The tick chain stays with m14-linux-026.
++	# The tick chain stays.
 +	select GENERIC_SCHED_CLOCK
 +	# User copies are exception-table backed (lib/copy_user.S + mm/extable.c):
 +	# a bad user pointer is fixed up to "bytes not copied" (-EFAULT).  The
 +	# generic memcpy accessors cannot do that -- they have no __ex_table entry
 +	# -- and upstream riscv selects them only `if !MMU` (arch/riscv/Kconfig:229).
-+	# This port has an MMU, so it does not select UACCESS_MEMCPY (m14-linux-044).
++	# This port has an MMU, so it does not select UACCESS_MEMCPY.
 +	# The page-fault entry uses the generic "lock, find (and maybe grow) the
 +	# VMA" helper, which is what makes stack growth / the hole-vs-VMA verdict
-+	# generic (m14-linux-035).
++	# come from the generic helper.
 +	select LOCK_MM_AND_FIND_VMA
 +	# The syscall ABI splits arguments by type; see asm/syscall_wrapper.h.
 +	select ARCH_HAS_SYSCALL_WRAPPER
 +	# clone(2) carries `tls` as its *4th* argument (flags, newsp, parent_tidptr,
 +	# tls, child_tidptr) -- the order musl's `clone` stub sends and
 +	# contract-syscall describes; the generic table has both orders behind
-+	# this symbol (m14-linux-024).
++	# this symbol.
 +	select CLONE_BACKWARDS
 +	# CPU devices are registered by cpu_dev_register_generic(); without this
 +	# symbol no `struct cpu` exists, get_cpu_device() returns NULL and the
@@ -94,12 +94,12 @@ index 000000000..d91081436
 +	  The largest buddy order equals one superpage: 2^13 x 64 KiB = 512 MiB,
 +	  the size of the `SPF` superpage (spec/DADAO-12), so the
 +	  allocator's biggest block and the machine's biggest leaf mapping are
-+	  the same object (user ruling 2026-11-20, m14-linux-028).  arm64 makes
++	  the same object (user ruling 2026-11-20). arm64 makes
 +	  the same choice for its 64 KiB pages.
 +
 +	  The cost is bounded by the zone size: `pageblock_order` follows this
 +	  value, and a zone smaller than one pageblock clamps its `usemap_size`
-+	  to a single bitmap word (m14-linux-028 measures the Tiny image).
++	  to a single bitmap word (measures the Tiny image).
 +
 +config PAGE_OFFSET
 +	hex
@@ -129,7 +129,7 @@ index 000000000..d91081436
 +	depends on ARCH_SEMIHOSTING_CONSOLE
 +	help
 +	  The K4 boundary normally ends the boot unless a probe symbol owns
-+	  the continuation.  K6 (m18-linux-001) is the first production
++	  the continuation. K6 is the first production
 +	  image: it lets the generic boot continue to `kernel_init` and the
 +	  initramfs `/init`, which hands PID 1 to busybox `sh` on the
 +	  semihosting console (SYS_WRITEC/SYS_READC).  Off by default so no

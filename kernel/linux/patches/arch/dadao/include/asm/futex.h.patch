@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/futex.h b/arch/dadao/include/asm/futex.h
 new file mode 100644
-index 000000000..fc68d2dff
+index 000000000..085e8d223
 --- /dev/null
 +++ b/arch/dadao/include/asm/futex.h
 @@ -0,0 +1,173 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO futex atomics (m14-linux-025, contract-syscall).
++ * DADAO futex atomics (contract-syscall).
 + *
 + * These are the architecture's atomic user-memory read-modify-writes for the
 + * generic futex code.  Two facts about the callers decide their shape:
@@ -49,7 +49,7 @@ index 000000000..fc68d2dff
 +#include <linux/uaccess.h>
 +#include <linux/errno.h>
 +
-+/*: `lr`/`sc` retries before a comparison answers `-EAGAIN`.  A tick landing
++/* `lr`/`sc` retries before a comparison answers `-EAGAIN`.  A tick landing
 + *  inside the pair is the only expected spurious failure; eight consecutive
 + *  ones mean the machine is not making progress. */
 +#define DADAO_FUTEX_SC_RETRIES	8

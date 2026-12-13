@@ -1,18 +1,18 @@
 diff --git a/arch/dadao/kernel/k4_selftest.c b/arch/dadao/kernel/k4_selftest.c
 new file mode 100644
-index 000000000..88fd17c67
+index 000000000..ea7d48fa9
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_selftest.c
-@@ -0,0 +1,771 @@
+@@ -0,0 +1,770 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K4 process-model self-test (CONFIG_DADAO_K4_SELFTEST, m14-linux-016).
++ * K4 process-model self-test (CONFIG_DADAO_K4_SELFTEST).
 + *
 + * Runs at the K4 boundary (kernel/setup.c: dadao_k4_boundary()), i.e. after
 + * mm_core_init() — the buddy allocator, the VMA cache, the kmem caches and the
 + * fork machinery exist — and before rest_init() creates the first kernel thread.
 + * Nothing here runs a second task: scheduling one needs the context switch of
-+ * m14-linux-017, so every check below inspects a *created* task and its address
++ *, so every check below inspects a *created* task and its address
 + * space instead of letting it run.
 + *
 + * What each case proves, and how:
@@ -21,7 +21,7 @@ index 000000000..88fd17c67
 + *       space of its own, that address space has its own ASID, and its saved
 + *       context is the parent's with `rd8 = 0` (the fork return value).
 + *
-+ *   F2 the child's address space is a *copy-on-write copy* (m14-linux-018): a
++ *   F2 the child's address space is a *copy-on-write copy*: a
 + *       page the parent populated is at the *same* physical address on both
 + *       sides with both PTEs read-only and two references on the page, while a
 + *       mapping of the shared zero page is shared the same way (it is never
@@ -36,7 +36,7 @@ index 000000000..88fd17c67
 + * The page tables the test builds are walked through the port's own primitives
 + * (`pmd_off()`/`pte_offset_kernel()`), the same way the fault channel does.  The
 + * test never switches PTBR: the address space under test is not the one the
-+ * kernel runs on (that hand-off is m14-linux-017's switch_mm()).
++ * kernel runs on (that hand-off is switch_mm).
 + *
 + * One image, one verdict: every case prints its values and the boot ends with
 + * SYS_EXIT(0); a violated expectation ends with the guest FAIL segment
@@ -153,7 +153,7 @@ index 000000000..88fd17c67
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * F5: the user-mode entry (single frame, m14-linux-016)
++ * F5: the user-mode entry (single frame)
 + * ------------------------------------------------------------------------- */
 +
 +#define K4_F5_CODE_VA		(K4_VA_BASE + 32 * PAGE_SIZE)
@@ -173,7 +173,7 @@ index 000000000..88fd17c67
 +/*
 + * Map @pa at @va in @mm's table with @prot.  F5 maps its code page into the
 + * *task's* table and activates that table before entering user mode
-+ * (m18-linux-009): the K4 boundary used to assume the kernel's own table stayed
++ * the K4 boundary used to assume the kernel's own table stayed
 + * active, but the port has a scheduler now — a reschedule inside the later
 + * `vm_mmap()` calls switches PTBR to the task's mm, and a code page mapped only
 + * in `init_mm` then disappears (`MISSIGP`, fetch of the zero page, `UNDI`).
@@ -257,7 +257,7 @@ index 000000000..88fd17c67
 +	 * of every channel reads). */
 +	k4_expect("f5-frame-ip", ip, f->ip, K4_FAIL_UMON_NO_ZERO);
 +
-+	/* The four banks the entry saved (m14-linux-022 shape): the callee-saved
++	/* The four banks the entry saved (shape): the callee-saved
 +	 * sentinels must be there, in the frame, untouched. */
 +	for (i = 0; i < 32; i++) {
 +		if (f->rd[32 + i] != k4_f5_sentinel(K4_F5_SENTINEL_RD, i) ||
@@ -335,7 +335,7 @@ index 000000000..88fd17c67
 +
 +/*
 + * Where a child this probe creates must end up if the scheduler ever picks it
-+ * (m18-linux-009, ISS-493).  K4's F1/F2 only *inspect* a forked child; the
++ * (ISS-493). K4's F1/F2 only *inspect* a forked child; the
 + * probe used to rely on `clear_tsk_need_resched()` alone, but the port has a
 + * real scheduler now and a `cond_resched()`/mutex wait inside the later
 + * `vm_mmap()` calls can hand the CPU to the child.  Its frame is the parent's
@@ -512,7 +512,7 @@ index 000000000..88fd17c67
 +	current->active_mm = k4_mm;
 +
 +	/*
-+	 * Read-only on purpose (m18-linux-009): the VMA must stay on the
++	 * Read-only on purpose: the VMA must stay on the
 +	 * generic COW path.  K6's `dadao_fork_stack()` eagerly copies every
 +	 * present *private writable* user page (its reason: a user-fault
 +	 * hand-over cannot sleep, so a post-fork COW fault must not happen)
@@ -586,7 +586,7 @@ index 000000000..88fd17c67
 +	pid = kernel_clone(&args);
 +	/*
 +	 * `wake_up_new_task()` asked for a reschedule; drop the request.  This
-+	 * probe only *inspects* the child (it must not run — m14-linux-017's own
++	 * probe only *inspects* the child (it must not run — its own
 +	 * probe image is where tasks run), and with the real `__switch_to` a
 +	 * `cond_resched()` inside a later helper would hand the CPU to it.
 +	 * PREEMPT_NONE makes `preempt_disable()` a no-op here (CONFIG_PREEMPT_COUNT
@@ -648,10 +648,10 @@ index 000000000..88fd17c67
 +	/*
 +	 * ---- F2: the address space is a copy-on-write copy ----------------
 +	 *
-+	 * From m14-linux-018 the fork *shares* the page: both PTEs point at the
++	 * From the fork *shares* the page: both PTEs point at the
 +	 * same physical page and both are read-only, and the page has the two
 +	 * references the two mappings own.  The write that would split them is
-+	 * mm/cow.c's job (judged by mm/k4_cow_selftest.c, W1-W5); m14-linux-016
++	 * mm/cow.c's job (judged by mm/k4_cow_selftest.c, W1-W5);
 +	 * materialised a private page here, which this task replaces.
 +	 */
 +	parent_pa = k4_pte(k4_mm, k4_va(0)) & _PAGE_PFN_MASK;
@@ -709,7 +709,7 @@ index 000000000..88fd17c67
 +
 +	/*
 +	 * Map the code page into the task's own table and activate that table
-+	 * before entering user mode (m18-linux-009).  K4's original shape assumed
++	 * before entering user mode. K4's original shape assumed
 +	 * the kernel's table stayed in PTBR, but a `vm_mmap()`/`cond_resched()`
 +	 * can schedule now: `__switch_to()` writes the next task's PTBR, and a
 +	 * page mapped only in `init_mm` is then gone.  `pgd_alloc()` copies the
@@ -748,8 +748,7 @@ index 000000000..88fd17c67
 +	{
 +		/*
 +		 * The entry frame is the task's own saved-context slot, not a
-+		 * local `struct pt_regs` on this function's stack (m18-linux-009,
-+		 * ISS-493): `dadao_enter_user()` installs it and the umon entry
++		 * local `struct pt_regs` on this function's stack (ISS-493): `dadao_enter_user()` installs it and the umon entry
 +		 * adopts the trapping file back into `task_pt_regs(current)`, so
 +		 * the escape target (`dadao_umon_frame()->ip`) and this frame must
 +		 * be the same object.  A local frame leaves the task slot holding

@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/k5_syscall_selftest.c b/arch/dadao/kernel/k5_syscall_selftest.c
 new file mode 100644
-index 000000000..28129dcd0
+index 000000000..22ce4a6ac
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_syscall_selftest.c
 @@ -0,0 +1,812 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K5 user-syscall probe (CONFIG_DADAO_K5_SYSCALL_SELFTEST, m14-linux-023).
++ * K5 user-syscall probe (CONFIG_DADAO_K5_SYSCALL_SELFTEST).
 + *
 + * The closure this proves is the one the milestone is about: a user program
 + * executes `trap cfx_umon, 0` with `rd15 = nr` and its arguments in the ABI's
@@ -27,7 +27,7 @@ index 000000000..28129dcd0
 + *   - the program runs in a child task of its own, for two reasons: `exit()`
 + *     has to be a real syscall whose status the boot task can observe
 + * (`U2`), and the child gets an address space of its own for the code page
-+ *     and the buffer (the m14-linux-017 S5 shape: `mm_alloc()` + `vm_mmap()`;
++ *     and the buffer (the S5 shape: `mm_alloc` + `vm_mmap`;
 + *     the code page is the window's `vm_private_data`, the buffer is a file
 + *     mapping — see `k5_map_window()` for why the two differ).
 + *   - the program itself is `dadao_k5_user_stub` in kernel/trap.S — assembled,
@@ -55,7 +55,7 @@ index 000000000..28129dcd0
 + *       observable.
 + *   U6 the internal restart codes do not reach user mode : the conversion
 + *       is exercised directly, because raising a real `ERESTARTSYS` needs
-+ *       signal delivery (m14-linux-027).
++ *       signal delivery.
 + *   U7 the execve half of the TLS rule (user ruling 2026-11-17): after
 + *       `kernel_execve("/init.musl")` the frame the entry will load has
 + *       `rb3 = 0`, and its `ip` is the ELF header's `e_entry`, read back from
@@ -130,7 +130,7 @@ index 000000000..28129dcd0
 +
 +/*
 + * Where the probe puts the program (1 TiB, inside user space and outside every
-+ * slot the kernel maps: the same window m14-linux-016/017 use).
++ * slot the kernel maps: the same window use).
 + */
 +#define K5_VA_BASE		(1UL << 40)
 +#define K5_CODE_VA		(K5_VA_BASE + 64 * PAGE_SIZE)
@@ -202,7 +202,7 @@ index 000000000..28129dcd0
 + * The pair that hands the CPU to the child.
 + *
 + * This port has no `sched_clock()` of its own yet (the guest clock source is
-+ * K5's m14-linux-021), and the fallback is jiffies-based: in a **tickless**
++ * K5's), and the fallback is jiffies-based: in a **tickless**
 + * image the scheduler's vruntimes never advance, so a task that calls
 + * `schedule()` from the runnable state is handed the CPU straight back —
 + * measured: a fresh child with `on_rq = 1` and a frozen vruntime never ran
@@ -285,7 +285,7 @@ index 000000000..28129dcd0
 +
 +	if (!page)
 +		return;
-+	/* `vm_insert_page()` — generic code builds the PTE (m14-linux-035); the
++	/* `vm_insert_page` — generic code builds the PTE; the
 +	 * old `vm_private_data` PA hand-off only existed for the fault channel,
 +	 * which no longer serves a task's mappings. */
 +	mmap_write_lock(k5_mm);
@@ -480,7 +480,7 @@ index 000000000..28129dcd0
 +		/* The VMA lookup is the mmap lock's guest: `find_vma()` asserts
 +		 * that the lock is held (mm/mmap.c) and this probe used to read
 +		 * the tree without it, which WARNed at include/linux/rwsem.h
-+		 * (m18-linux-019).  Take the read lock around the lookup, the
++		 * Take the read lock around the lookup, the
 +		 * same rule `dadao_pf_find_vma()` follows in mm/fault.c. */
 +		{
 +			struct vm_area_struct *vma;
@@ -492,7 +492,7 @@ index 000000000..28129dcd0
 +		}
 +
 +		/* U6: the internal restart codes cannot reach the frame .
-+		 * A real `ERESTARTSYS` needs signal delivery (m14-linux-027),
++		 * A real `ERESTARTSYS` needs signal delivery,
 +		 * so the reduction is exercised on a fabricated result. */
 +		{
 +			static struct pt_regs probe;

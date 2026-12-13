@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/mm/k4_stack_selftest.c b/arch/dadao/mm/k4_stack_selftest.c
 new file mode 100644
-index 000000000..f55027455
+index 000000000..b283da1ef
 --- /dev/null
 +++ b/arch/dadao/mm/k4_stack_selftest.c
 @@ -0,0 +1,642 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K4 user-stack growth self-test (m14-linux-019's S1-S6, probe image only).
++ * K4 user-stack growth self-test (S1-S6, probe image only).
 + *
 + * The port implements stack growth in the page-fault channel: a *missing*-class
 + * fault below a `VM_GROWSDOWN` VMA extends that VMA down to the faulting page
@@ -27,11 +27,11 @@ index 000000000..f55027455
 + *   S7 a supv exception taken with a SP off this task's kernel stack: the
 + *       entry frame must not land in an unmapped page (it used to re-enter the
 + *       vector forever), and the channel names the entry instead
-+ * (m20-linux-007, ISS-m20-081).
++ * (ISS-m20-081).
 + *
 + * The fault is raised by the *kernel* (a supv load/store to a user VA), which is
-+ * the vehicle the m14-linux-019 task book allows; pressing on a stack from a
-+ * real user process needs the U-mode closure of m14-linux-016/017 (task book,
++ * the vehicle the task book allows; pressing on a stack from a
++ * real user process needs the U-mode closure of (task book,
 + * F37) and is recorded there rather than faked here.
 + *
 + * Cases 3, 4 and 6 end the boot: "did not grow" is a named termination, so each
@@ -298,7 +298,7 @@ index 000000000..f55027455
 +
 +/*
 + * S7: a supv exception taken with a SP that is *not* on this task's kernel
-+ * stack (m20-linux-007, ISS-m20-081).  The entry used to write its `pt_regs`
++ * stack (ISS-m20-081). The entry used to write its `pt_regs`
 + * frame at `align_down(SP) - PT_REGS_SIZE` unconditionally; with a user SP that
 + * lands in a page the user stack has not grown into yet, the entry's own `st.o`
 + * then takes a PTWFAULT, the vector re-enters itself with the same SP and the
@@ -353,14 +353,14 @@ index 000000000..f55027455
 +#endif /* case 7 */
 +
 +/*
-+ * S8: the user-return mode switch (m20-linux-009, ISS-m20-086).
++ * S8: the user-return mode switch (ISS-m20-086).
 + *
 + * The kernel body runs in cfx_umon, but the hardware's `inner_cfx_code` is a
 + * hart property: a task that slept in an S-mode handler (the page-fault
 + * channel takes `mmap_read_lock()` and may sleep) leaves the hart in
 + * cfx_smon.  The next task that returns to user then writes the user exit
 + * intent and finds `escape cfx_umon` refused with CFXESC *after* the register
-+ * file is already the user's — the entry can only name it (m20-linux-007).
++ * file is already the user's — the entry can only name it.
 + *
 + * This case states the hart invariant directly: leave the hart in cfx_smon
 + * (through the same supv->supv escape the one-time bootstrap uses), enter
@@ -455,14 +455,14 @@ index 000000000..f55027455
 +#if CONFIG_DADAO_K4_STACK_SELFTEST == 9
 +/* -------------------------------------------------------------------------
 + * S9: a task that slept in the S-mode handler resumes after the hart moved
-+ * back to cfx_umon (m20-linux-016, ISS-m20-114).
++ * back to cfx_umon (ISS-m20-114).
 + *
-+ * The first instance (S8, m20-linux-009) is the *returning* task: it sees the
++ * The first instance (S8) is the *returning* task: it sees the
 + * hart still in cfx_smon and re-establishes cfx_umon before escaping.  This
 + * case is the task that was left behind: a probe thread faults in kernel
 + * context, the S-mode handler parks in `schedule()` (the page-fault channel
 + * does the same), and while it sleeps the boot task returns to user — which
-+ * moves the hart to cfx_umon through the m20-linux-009 path.  Resuming the
++ * moves the hart to cfx_umon through the path. Resuming the
 + * sleeping task then reaches `DADAO_TRAP_RESTORE_AND_ESCAPE` with the hart in
 + * cfx_umon; `escape cfx_smon` is refused (CFXESC, `die code=0x82`) unless the
 + * restore path re-establishes the entry's own cfx first.

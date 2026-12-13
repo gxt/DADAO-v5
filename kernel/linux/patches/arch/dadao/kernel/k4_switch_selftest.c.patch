@@ -1,15 +1,15 @@
 diff --git a/arch/dadao/kernel/k4_switch_selftest.c b/arch/dadao/kernel/k4_switch_selftest.c
 new file mode 100644
-index 000000000..35c54f8c2
+index 000000000..74155fc6a
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_selftest.c
 @@ -0,0 +1,1214 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K4 context-switch self-test (CONFIG_DADAO_K4_SWITCH_SELFTEST, m14-linux-017).
++ * K4 context-switch self-test (CONFIG_DADAO_K4_SWITCH_SELFTEST).
 + *
 + * Runs at the K4 boundary (kernel/setup.c: dadao_k4_boundary()) and — unlike
-+ * the process-model probe of m14-linux-016 — *does* let other tasks run, which
++ * the process-model probe — *does* let other tasks run, which
 + * is the point: the context switch, the address-space switch and the tick are
 + * only real if something else executes.
 + *
@@ -125,7 +125,7 @@ index 000000000..35c54f8c2
 +}
 +
 +/*
-+ * m20-linux-014 RA0 phase state: shared between the user traps (defined with
++ *  RA0 phase state: shared between the user traps (defined with
 + * the phase below) and the exit_group path that triggers B last.
 + */
 +static struct mm_struct *k4s_ra0_mm;
@@ -281,7 +281,7 @@ index 000000000..35c54f8c2
 + * through its own `call __switch_to_asm` entry, so a body that yields must
 + * start exactly once — if `thread.ra` is not cleared after the first entry, the
 + * switch re-enters `dadao_ret_from_fork` and the body restarts (that was the
-+ * m14-linux-017 root cause of "kernel_init ran twice").
++ *  root cause of "kernel_init ran twice").
 + */
 +static volatile unsigned long k4s_starts[2];
 +/* A completion nobody ever completes: the proper way for a probe thread to park. */
@@ -476,7 +476,7 @@ index 000000000..35c54f8c2
 + * ------------------------------------------------------------------------- */
 +
 +/*
-+ * **Which program this serves** (m14-linux-031): the image's `/init` is a
++ * **Which program this serves**: the image's `/init` is a
 + * *script* that execs `/bin/sh` (busybox), and the static musl MVP init ships
 + * as `/init.musl`.  This hook answers the four calls the MVP init needs
 + * (`getpid`, `write`, `brk`, `exit_group`, contract-syscall); running
@@ -517,7 +517,7 @@ index 000000000..35c54f8c2
 +
 +	case __NR_write: {
 +		/*
-+		 * F59 regression (m14-linux-017): reading `cfx_ptw` from *inside*
++		 * F59 regression: reading `cfx_ptw` from *inside*
 +		 * the umon handler used to be refused with CFXPERM,
 +		 * because the cfx mask rows are indexed by the current cfx (0 =
 +		 * umon after a trap) and only source 2 was open.  One line, once.
@@ -554,7 +554,7 @@ index 000000000..35c54f8c2
 +		 * The probe keeps only the bookkeeping the ABI promises (the new
 +		 * break is accepted and reads back); it does not fault the pages in —
 +		 * "at least a usable heap top, growth need not be real" (the
-+		 * m14-linux-017 ruling for the probe-level syscall face).
++		 *  ruling for the probe-level syscall face).
 +		 */
 +		struct mm_struct *mm = current->mm;
 +		unsigned long want = regs->rb[16];
@@ -575,7 +575,7 @@ index 000000000..35c54f8c2
 +		dadao_early_printf("K4 switch done: initramfs /init ran under "
 +				   "kernel_init, exit=%lu\n", regs->rd[16]);
 +		/*
-+		 * m20-linux-014 B: the last phase, after S1-S7 have all run and
++		 *  B: the last phase, after S1-S7 have all run and
 +		 * printed.  A test-only recursion with `MRPTR` still zero in the
 +		 * kernel overflows the 63-entry RegRAS and must enter cfx_smon
 +		 * as RASOF (prev_mode=2) with cause_ip, not return silently.
@@ -612,7 +612,7 @@ index 000000000..35c54f8c2
 +#define K4S_S5_RB32		0x5c5c000000000000UL
 +
 +/*
-+ * m20-linux-014 RA0 phase: a user task with its own mm, data page and stack.
++ *  RA0 phase: a user task with its own mm, data page and stack.
 + * The page is filled with a pattern before entry; the user sets `RACNT = 62`
 + * and `MRPTR` to the page's end, then the deep kernel call must leave the page
 + * byte-identical.  Kept after S5 so S1-S7 keep their order and semantics.
@@ -671,7 +671,7 @@ index 000000000..35c54f8c2
 +		bad |= 1UL << 1;
 +	if (regs->rb[3] != (K4S_S5_RB3 | (unsigned long)who))
 +		bad |= 1UL << 2;
-+	/* m14-linux-045: `status` records the pre-entry run mode; a user frame
++	/* `status` records the pre-entry run mode; a user frame
 +	 * carries DADAO_STATUS_USER and it must survive the round trip. */
 +	if (regs->status != DADAO_STATUS_USER)
 +		bad |= 1UL << 3;
@@ -691,7 +691,7 @@ index 000000000..35c54f8c2
 +	int i;
 +
 +	/*
-+	 * m14-linux-047: starting to use an address space from a kernel thread
++	 * starting to use an address space from a kernel thread
 +	 * moves the lazy-TLB reference *with* the pointer — `mmgrab_lazy_tlb()`
 +	 * on the new one, `mmdrop_lazy_tlb()` on the one being given up
 +	 * (Documentation/mm/active_mm.rst: "Taking and releasing these lazy
@@ -701,9 +701,9 @@ index 000000000..35c54f8c2
 +	 * one short as soon as the scheduler switches this task out with its own
 +	 * mm in place (the switch drops the inherited reference), and the
 +	 * deficit surfaces later in `exec_mmap()`'s `mmdrop_lazy_tlb(&init_mm)`
-+	 * as `BUG_ON(mm == &init_mm)` in `__mmdrop()`.  m14-linux-017 ran this
++	 * as `BUG_ON(mm == &init_mm)` in `__mmdrop`. ran this
 +	 * sequence only because the task was never scheduled out at that moment;
-+	 * one real `sched_clock` and the preemption point moved (m14-linux-047).
++	 * one real `sched_clock` and the preemption point moved.
 +	 */
 +	mmgrab_lazy_tlb(k4s_s5_mm[who]);
 +	if (current->active_mm)
@@ -766,7 +766,7 @@ index 000000000..35c54f8c2
 +		/*
 +		 * ... and the reverse bookkeeping: take the reference on
 +		 * init_mm *before* publishing it as the borrowed mm, give the
-+		 * one this task took at entry back (m14-linux-047; the pair is
++		 * one this task took at entry back (the pair is
 +		 * what keeps `__mmdrop(&init_mm)` out of the exec path).
 +		 */
 +		mmgrab_lazy_tlb(&init_mm);
@@ -811,7 +811,7 @@ index 000000000..35c54f8c2
 +	current->mm = saved;
 +
 +	/* `vm_insert_page()`: the code page is the probe's, the PTE is generic
-+	 * code's (m14-linux-035 — a task's mappings no longer use the fault
++	 * code's — a task's mappings no longer use the fault
 +	 * channel's `vm_private_data` PA hand-off). */
 +	mmap_write_lock(mm);
 +	vma = find_vma(mm, code_va);
@@ -913,7 +913,7 @@ index 000000000..35c54f8c2
 +	 * this line is the only one (it borrowed init_mm for its kernel work), so
 +	 * the want is 2 — or 1 when the port is configured without lazy-TLB
 +	 * refcounts (arch/Kconfig: `MMU_LAZY_TLB_REFCOUNT`).  The A/B round trip
-+	 * must have left it exactly there: m14-linux-047's round trip used to
++	 * must have left it exactly there: the round trip used to
 +	 * consume the borrowed reference, and the first exec after it dropped
 +	 * init_mm to zero.
 +	 */
@@ -929,7 +929,7 @@ index 000000000..35c54f8c2
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * RA0 phase (m20-linux-014): user MRPTR isolation, rd2/rd3 round trip
++ * RA0 phase: user MRPTR isolation, rd2/rd3 round trip
 + * ------------------------------------------------------------------------- */
 +
 +/*
@@ -960,7 +960,7 @@ index 000000000..35c54f8c2
 +}
 +
 +/*
-+ * The user task.  Same mm/borrowed-reference shape as S5 (m14-linux-047); the
++ * The user task. Same mm/borrowed-reference shape as S5; the
 + * user stub writes `ra0` itself (`rd2ra ra0, {RACNT = 62, MRPTR = end}, 1`)
 + * so both the depth and the spill pointer the kernel sees are the *user's*.
 + */

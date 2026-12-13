@@ -1,4 +1,4 @@
-# Stage-3 LTP candidates (m20-linux-020): the entries of the 60 remaining
+# Stage-3 LTP candidates: the entries of the 60 remaining
 # runtest subsets that the suite supervisor can execute unchanged (no argv,
 # source present).  Subset-level selection and every dropped entry's reason are
 # in inventory-stage3.md; `expect` is the measured round-1 verdict and

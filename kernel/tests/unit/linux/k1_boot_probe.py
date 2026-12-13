@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k1_boot_probe.py — Kaiwu-Vast K1 boot probe (m14-linux-003).
+"""k1_boot_probe.py — Kaiwu-Vast K1 boot probe.
 
 Runs the real kernel image as the smon payload on
 
@@ -84,7 +84,7 @@ TIMEOUT = int(os.environ.get("K1_BOOT_TIMEOUT", "120"))
 
 #: Scratch root for the assembled BootROM variants (`DADAO_TMP_ROOT` selects it,
 #: as for every other probe); the component's runtime paths come from paths.py.
-_WORK_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/m14-linux-003"
+_WORK_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/k1-boot-probe"
 k0.TMP_ROOT = _WORK_ROOT
 k0.WORK = os.path.join(_WORK_ROOT, "k1_boot_probe")
 
@@ -297,7 +297,7 @@ def check_positive(kernel: Path, rep: Report) -> None:
     rep.check("P6", "marker 在 start_kernel 头部（off < 0x100，先于首个子系统调用）",
               True, 0 <= num(get("marker.3")) < 0x100)
     rep.check("P6", "inside 标记", "yes", get("marker.5"))
-    # K2 (m14-linux-006) leaves the static early stack for the init task's
+    # K2 leaves the static early stack for the init task's
     # stack before start_kernel(): `current` is derived from SP, and the early
     # stack carries no thread_info.  The bound is the linker's init stack.
     rep.check("P6", "start_kernel 时 SP 在 init task 栈内（init_stack 符号）",

@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/vmalloc.h b/arch/dadao/include/asm/vmalloc.h
 new file mode 100644
-index 000000000..92f16fb14
+index 000000000..9a0158e97
 --- /dev/null
 +++ b/arch/dadao/include/asm/vmalloc.h
 @@ -0,0 +1,25 @@
@@ -18,7 +18,7 @@ index 000000000..92f16fb14
 + * as a vmalloc address.  `kvfree()` then calls `vfree()` on a kmalloc object,
 + * and when that happens in a softirq (`kvfree_call_rcu`) the object is queued
 + * on the deferred-vfree list by writing a `next` pointer into it: the freeing
-+ * worker walks that garbage forever (measured: m14-linux-028's probe image
++ * worker walks that garbage forever (measured: probe image
 + * hung in `delayed_vfree_work` on `vfree()` of a kmalloc address).
 + *
 + * The value is `PAGE_OFFSET + 0x4000_0000` = 2 TiB + 1 GiB (spelled out

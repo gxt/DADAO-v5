@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/k5_signal_selftest.c b/arch/dadao/kernel/k5_signal_selftest.c
 new file mode 100644
-index 000000000..ad593fcfa
+index 000000000..6b875f90f
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_signal_selftest.c
 @@ -0,0 +1,1001 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * Signal-frame probe (CONFIG_DADAO_K5_SIGNAL_SELFTEST, m14-linux-046).
++ * Signal-frame probe (CONFIG_DADAO_K5_SIGNAL_SELFTEST).
 + *
 + * One image, one user program (`kernel/trap.S`, three scripts), and the facts
 + * the task is about — none of which a static reading of the source can show:
@@ -29,7 +29,7 @@ index 000000000..ad593fcfa
 + *       SA_ONSTACK: the frame must be built on the alternate stack, and the
 + *       handler must still see the interrupted context.
 + *
-+ * m14-linux-027 adds the *behaviour* cases around the same frame machinery
++ *  adds the *behaviour* cases around the same frame machinery
 + * (the task's S1/S3/S4; the 046 cases keep their letters, and the two new
 + * numbers are s5/s6 so no case name is shared):
 + *
@@ -46,7 +46,7 @@ index 000000000..ad593fcfa
 + *   s6  `setrlimit(RLIMIT_STACK)` and its inheritance: the value is read back
 + *       through `getrlimit`, a `fork` child reads the *same* value back (and
 + *       the kernel reads it out of the child's own `signal_struct`), and
-+ *       m14-linux-019's expansion limit uses it: the child's stack grows one
++ *        expansion limit uses it: the child's stack grows one
 + *       page when the growth is inside the inherited limit and gets SIGSEGV
 + *       when it is not, with the growth counter standing still for the second.
 + *
@@ -113,7 +113,7 @@ index 000000000..ad593fcfa
 +/*
 + * 027's own windows, all inside the user VA range [0, 2 TiB):
 + *
-+ *  - the growable stack (m14-linux-019's `VM_GROWSDOWN` shape): two pages at
++ *  - the growable stack (`VM_GROWSDOWN` shape): two pages at
 + *    `M46_STACK2_VA`, so the control fault one page below `vm_start` is inside
 + *    `RLIMIT_STACK` and the one `ST_LIMIT + 2` pages below it is not;
 + *  - a plain page for the `CLONE_THREAD` sibling's stack;
@@ -926,7 +926,7 @@ index 000000000..ad593fcfa
 +	/*
 +	 * s6 (027): `setrlimit(RLIMIT_STACK)` — the value comes back through
 +	 * `getrlimit`, a `fork` child reads the same value back, and
-+	 * m14-linux-019's expansion limit is the *inherited* one: the child's
++	 *  expansion limit is the *inherited* one: the child's
 +	 * stack grows one page when the fault is inside that value and gets
 +	 * SIGSEGV (reported through `wait4`, so the status really is
 +	 * host-visible) when it is not.

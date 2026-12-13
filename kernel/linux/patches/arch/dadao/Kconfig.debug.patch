@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/Kconfig.debug b/arch/dadao/Kconfig.debug
 new file mode 100644
-index 000000000..13e6ffc9e
+index 000000000..711bb603d
 --- /dev/null
 +++ b/arch/dadao/Kconfig.debug
-@@ -0,0 +1,465 @@
+@@ -0,0 +1,464 @@
 +# SPDX-License-Identifier: GPL-2.0
 +# DADAO debug options.
 +#
@@ -18,7 +18,7 @@ index 000000000..13e6ffc9e
 +	bool "Stop at the first line of start_kernel() (K1 boundary)"
 +	default n
 +	help
-+	  K1 (m14-linux-003/005) only proves that the kernel *reaches*
++	  K1 only proves that the kernel *reaches*
 +	  start_kernel(): the first statement of start_kernel() reports the
 +	  boot info handoff and exits through semihosting SYS_EXIT(0) before
 +	  any subsystem, clock, timer or interrupt is initialised.
@@ -31,14 +31,14 @@ index 000000000..13e6ffc9e
 +	bool "Stop at the end of setup_arch() (K2 boundary)"
 +	default n
 +	help
-+	  K2 (m14-linux-006) makes the supv synchronous-exception channel real:
++	  K2 makes the supv synchronous-exception channel real:
 +	  the entry captures the whole register file, the C half dispatches by
 +	  cause and unrecoverable exceptions stop with the spec/Kaiwu
 +	  monitor exit code.  This boundary reports the channel and exits
 +	  through semihosting SYS_EXIT(0) once setup_arch() has run — before
 +	  any clock, timer or interrupt controller exists.
 +
-+	  m14-linux-007 (timer) and m14-linux-008 (interrupt mask) move the
++	  (timer) and (interrupt mask) move the
 +	  boundary further: the default K2 image now stops at
 +	  DADAO_K2_TIME_STOP below instead.
 +
@@ -46,7 +46,7 @@ index 000000000..13e6ffc9e
 +	bool "Attach the timer and stop after the ticks (K2 time boundary)"
 +	default n
 +	help
-+	  m14-linux-007 attaches the clock: at the end of setup_arch() the
++	  attaches the clock: at the end of setup_arch the
 +	  kernel reads cfx_time, installs the cfx_hart supv vector, opens the two
 +	  interrupt mask axes, arms the single-hart timer, waits for the
 +	  configured number of TIMER ticks (jiffies advances on each) and stops
@@ -153,8 +153,8 @@ index 000000000..13e6ffc9e
 +	  Exercise the page-fault channel's stack-growth branch (see
 +	  mm/k4_stack_selftest.c): a missing-class fault below a VM_GROWSDOWN
 +	  VMA extends the VMA, and the generic rules (`stack_guard_gap`,
-+	  RLIMIT_STACK) decide how far.  This is m14-linux-019's S1-S6, plus
-+	  m20-linux-007's S7 and m20-linux-009's S8.
++	  RLIMIT_STACK) decide how far. This is S1-S6, plus
++	   S7 and S8.
 +
 +	  Each value builds one image, because a case whose verdict is a named
 +	  termination ends the boot:
@@ -169,14 +169,13 @@ index 000000000..13e6ffc9e
 +	       termination (the neighbour is placed so the gap binds first)
 +	    7 S7: a supv exception taken with a SP off the kernel stack — the
 +	       entry must not fault again, and the C half must name it
-+	       (m20-linux-007, ISS-m20-081).
++	       (ISS-m20-081).
 +	    8 S8: return to user with the hart left in cfx_smon — the return path
 +	       must re-establish cfx_umon first, and the program must trap back
-+	       from user mode (m20-linux-009, ISS-m20-086).
++	       from user mode (ISS-m20-086).
 +	    9 S9: a task that slept in the S-mode handler resumes after the hart
 +	       moved back to cfx_umon — the restore path must re-establish the
-+	       entry's own cfx before `escape cfx_smon` (m20-linux-016,
-+	       ISS-m20-114).
++	       entry's own cfx before `escape cfx_smon` (ISS-m20-114).
 +
 +	  The fault is raised in supv mode (a kernel load/store to a user VA).
 +	  A real user process pressing on its stack is the K5 closure's (s1/s6
@@ -193,7 +192,7 @@ index 000000000..13e6ffc9e
 +	  Exercise the write half of a forked address space (see
 +	  mm/k4_cow_selftest.c): a page the parent populated is shared read-only
 +	  by the fork, and the first write by either side copies it.  This is
-+	  m14-linux-018's W1-W5.
++	   W1-W5.
 +
 +	  Each value builds one image, because a case whose verdict is a named
 +	  termination ends the boot:
@@ -232,7 +231,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST
 +	help
-+	  Exercise the context switch of m14-linux-017 from inside the kernel
++	  Exercise the context switch from inside the kernel
 +	  (see kernel/k4_switch_selftest.c): the register half of __switch_to()
 +	  with a fabricated context, two kernel threads that take turns, the
 +	  four-step switch_mm(), the minimal cfx_hart clockevent, and — because
@@ -248,7 +247,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST
 +	help
-+	  Exercise the kernel-thread primitives of m14-linux-020 from inside
++	  Exercise the kernel-thread primitives from inside
 +	  `kernel_init`, after `kernel_init_freeable()` — the first point at
 +	  which the boot has both kernel threads the probe needs (`kthreadd`
 +	  itself, pid 2, created by `rest_init()` from the boot task, and the
@@ -283,7 +282,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST
 +	help
-+	  Exercise the user syscall closure of m14-linux-023 (see
++	  Exercise the user syscall closure (see
 +	  kernel/k5_syscall_selftest.c): a user program of its own issues
 +	  `trap cfx_umon, 0` with the Linux number in `rd15` and its arguments
 +	  in the ABI's parameter registers, the entry dispatches the number
@@ -306,7 +305,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST
 +	help
-+	  Exercise the user clone/thread surface of m14-linux-024 (see
++	  Exercise the user clone/thread surface (see
 +	  kernel/k5_clone_selftest.c): a user program issues `clone()` through the
 +	  umon entry and the two tasks it creates are judged from the kernel side.
 +
@@ -331,7 +330,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST && !DADAO_K5_CLONE_SELFTEST
 +	help
-+	  Exercise the futex surface and the user atomics of m14-linux-025
++	  Exercise the futex surface and the user atomics
 +	  (see kernel/k5_futex_selftest.c): one user program of its own issues
 +	  the futex calls and the lr/sc pairs, and the probe judges what the
 +	  kernel and the scheduler really saw.
@@ -354,7 +353,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST && !DADAO_K5_CLONE_SELFTEST && !DADAO_K5_FUTEX_SELFTEST
 +	help
-+	  Exercise the generic entry/exit work loop of m14-linux-045 (see
++	  Exercise the generic entry/exit work loop (see
 +	  kernel/m45_entry_selftest.c).
 +
 +	  A user program runs a long loop (a user-only spin plus one `getpid` per
@@ -368,7 +367,7 @@ index 000000000..13e6ffc9e
 +	  asynchronous delivery and `user_mode()` for both entry kinds.
 +
 +	  It runs from a `late_initcall` and ends the boot.  This is test
-+	  scaffolding (the m14-linux-045 gate builds a probe image with it); it is
++	  scaffolding (the gate builds a probe image with it); it is
 +	  not part of the image the later milestones boot.
 +
 +config DADAO_K5_SIGNAL_SELFTEST
@@ -376,8 +375,8 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST && !DADAO_K5_CLONE_SELFTEST && !DADAO_K5_FUTEX_SELFTEST && !DADAO_M45_ENTRY_SELFTEST
 +	help
-+	  Exercise signal delivery, the `rt_sigframe` of m14-linux-046 and the
-+	  signal/exit surface of m14-linux-027 (see kernel/k5_signal_selftest.c).
++	  Exercise signal delivery, the `rt_sigframe` and the
++	  signal/exit surface (see kernel/k5_signal_selftest.c).
 +
 +	  A user program installs a handler with `rt_sigaction` (SA_RESTORER, the
 +	  only restorer a vDSO-less port has), raises SIGUSR1 and, once the
@@ -392,7 +391,7 @@ index 000000000..13e6ffc9e
 +	  action must end the task) and repeats the round trip on an alternate
 +	  stack (`sigaltstack` + SA_ONSTACK).
 +
-+	  m14-linux-027's behaviour cases run in the same image: a user access the
++	   behaviour cases run in the same image: a user access the
 +	  page-fault channel cannot serve must become the process's SIGSEGV (not a
 +	  boot-ending monitor code), `exit(0)` and a thread group leader's
 +	  `exit_group(0)` must end the process/group with the right status, and
@@ -400,7 +399,7 @@ index 000000000..13e6ffc9e
 +	  inherited by a `fork` child and used as that child's stack-growth limit.
 +
 +	  It runs from a `late_initcall` and ends the boot.  This is test
-+	  scaffolding (the m14-linux-046 gate builds a probe image with it); it is
++	  scaffolding (the gate builds a probe image with it); it is
 +	  not part of the image the later milestones boot.
 +
 +config DADAO_K5_CLOCK_SELFTEST
@@ -408,7 +407,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST && !DADAO_K5_CLONE_SELFTEST && !DADAO_K5_FUTEX_SELFTEST && !DADAO_M45_ENTRY_SELFTEST && !DADAO_K5_SIGNAL_SELFTEST
 +	help
-+	  Exercise the generic time subsystem of m14-linux-026 (see
++	  Exercise the generic time subsystem (see
 +	  kernel/k5_clock_selftest.c).
 +
 +	  The image boots with `time_init()` having registered `dadao_clocksource`
@@ -427,7 +426,7 @@ index 000000000..13e6ffc9e
 +	  resolution (i.e. timekeeping is no longer on the jiffies fallback).
 +
 +	  It runs from a `late_initcall` and ends the boot.  This is test
-+	  scaffolding (the m14-linux-026 gate builds a probe image with it); it is
++	  scaffolding (the gate builds a probe image with it); it is
 +	  not part of the image the later milestones boot.
 +
 +config DADAO_K5_PAGESZ_SELFTEST
@@ -435,7 +434,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on !DADAO_K4_SELFTEST && !DADAO_K4_SWITCH_SELFTEST && !DADAO_K4_KTHREAD_SELFTEST && !DADAO_K5_SYSCALL_SELFTEST && !DADAO_K5_CLONE_SELFTEST && !DADAO_K5_FUTEX_SELFTEST && !DADAO_M45_ENTRY_SELFTEST && !DADAO_K5_SIGNAL_SELFTEST && !DADAO_K5_CLOCK_SELFTEST
 +	help
-+	  Exercise the user-visible 64 KiB page ABI of m14-linux-028 (see
++	  Exercise the user-visible 64 KiB page ABI (see
 +	  kernel/k5_pagesz_selftest.c): the auxv the kernel writes for an
 +	  `execve`d program, the ELF `PT_LOAD` mapping, `mmap`/`munmap`/
 +	  `mprotect`, `brk` and the allocator's largest order.
@@ -455,7 +454,7 @@ index 000000000..13e6ffc9e
 +	  and an allocation of exactly that order succeeds on this machine.
 +
 +	  It runs from a `late_initcall` and ends the boot.  This is test
-+	  scaffolding (the m14-linux-028 gate builds a probe image with it); it is
++	  scaffolding (the gate builds a probe image with it); it is
 +	  not part of the image the later milestones boot.
 +
 +config DADAO_MEMRAS_SELFTEST
@@ -463,7 +462,7 @@ index 000000000..13e6ffc9e
 +	default n
 +	depends on ARCH_SEMIHOSTING_CONSOLE
 +	help
-+	  M20 (m20-linux-015): make `start_thread()` report the initial user
++	  M20: make `start_thread` report the initial user
 +	  stack top it received from `setup_arg_pages()`, verify that
 +	  `ra0.MRPTR == stack_top - 8` with the sentinel slot zero, and verify
 +	  that the initial stack data (`SP` = argc) sits below the 64 KiB

@@ -1,5 +1,5 @@
 format: 1
-# Stage-2 LTP suite definition (m20-linux-019): every syscalls
+# Stage-2 LTP suite definition: every syscalls
 # candidate that builds and ran, in family order (core face first).
 # `expect` is the *measured* verdict of the recorded sweep, not a
 # wish: a later run departs from it and the checker says so.

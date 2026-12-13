@@ -14,7 +14,7 @@
  }
  
 +/*
-+ * Boundary and return-value coverage for futex_waitv (m18-linux-016).
++ * Boundary and return-value coverage for futex_waitv.
 + *
 + * Every expectation below is the Linux ABI's, not a guess: futex_waitv(2)
 + * documents EINVAL for a zero/oversized nr_futexes, non-zero system flags and

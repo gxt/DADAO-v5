@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/ptrace.h b/arch/dadao/include/asm/ptrace.h
 new file mode 100644
-index 000000000..09e8d180b
+index 000000000..85a29084b
 --- /dev/null
 +++ b/arch/dadao/include/asm/ptrace.h
 @@ -0,0 +1,203 @@
@@ -18,7 +18,7 @@ index 000000000..09e8d180b
 +/*
 + * The complete saved context of a supv exception — synchronous (kernel/trap.S)
 + * or asynchronous (kernel/async_trap.S) — and the unit the signal frame
-+ * carries (kernel/signal.c, m14-linux-046).
++ * carries (kernel/signal.c).
 + *
 + * spec/DADAO-12: the hardware saves *no* general register, only the cg5
 + * frame fields, so the kernel entry saves the register file itself
@@ -55,13 +55,13 @@ index 000000000..09e8d180b
 + * inside the frame.
 + *
 + * `ip` is `excp_cause_ip` (spec/DADAO-12, the entry record's `cg5 rc2`)
-+ * and is the software copy.  Since m14-linux-046 it is the frame's **resume
++ * and is the software copy. Since it is the frame's **resume
 + * address**: the umon entry writes `ip` (or `ip + 4` for a skip) into the exit
 + * intent `cg5 rc2` before the escape (kernel/process.c), so signal delivery
 + * can save one address.
 + *
 + * `status` carries no hardware state — there is no status register and no IE
-+ * bit (contract-abi, contract-see).  Since m14-linux-045 it is the
++ * bit (contract-abi, contract-see). Since it is the
 + * **software container for the exception's pre-entry run mode** (low 4 bits,
 + * user ruling 2026-11-20 in `discussing.md` N30): every entry stub writes it
 + * with `DADAO_SAVE_STATUS` (asm/entry.h), so `user_mode()` reads it from here
@@ -118,7 +118,7 @@ index 000000000..09e8d180b
 +	       "pt_regs: block-transferred banks must be 8-byte aligned");
 +
 +/*
-+ * Mode of the context this frame was taken from (m14-linux-045).
++ * Mode of the context this frame was taken from.
 + *
 + * `status` low 4 bits are written by the entry stubs from the hardware's
 + * `excp_prev_run_mode` (`DADAO_SAVE_STATUS`, asm/entry.h); the verdict uses the
@@ -141,7 +141,7 @@ index 000000000..09e8d180b
 +}
 +
 +/*
-+ * Interrupt-enable state of the *interrupted* context (m14-linux-044/045).
++ * Interrupt-enable state of the *interrupted* context.
 + *
 + * The frame cannot answer this — an interface limit, not an omission
 + * (user ruling B of 2026-11-20, `discussing.md` N30): `contract-see` keeps
@@ -167,7 +167,7 @@ index 000000000..09e8d180b
 +}
 +
 +/*
-+ * The page-fault channel (mm/fault.c, m14-linux-012).  kernel/traps.c extracts
++ * The page-fault channel (mm/fault.c). kernel/traps.c extracts
 + * the class (`cause_id[15:0]`) and the sub-reason (`[63:48]`/`[47:32]`,
 + * asm/cause-sub.h) and calls this for CFXMEM/CFXPERM only; the return value is
 + * a resume policy for the entry stub:
@@ -180,7 +180,7 @@ index 000000000..09e8d180b
 + *                   spec/Kaiwu 's monitor code;
 + *   DADAO_PF_SEGV nothing was installed, and the fault belongs to a *user*
 + *                   process: SIGSEGV was raised on it and is delivered on the
-+ *                   way back to user mode (m14-linux-027, mm/fault.c).  The
++ *                   way back to user mode (mm/fault.c). The
 + *                   process's own default action or handler decides what
 + *                   happens; the kernel never names it.
 + *

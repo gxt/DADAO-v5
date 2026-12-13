@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make_image.py — build the suite initramfs (m18-linux-005).
+"""make_image.py — build the suite initramfs.
 
 The suite image is **independent** of the K6 image: K6's ``/init``, ``APPLETS``
 and gate are untouched.  What it ships (lexicographic cpio order):
@@ -69,11 +69,11 @@ DEVICES = {
     # `dev/mem` is the 1:1 physical memory device the mm selftests need
     # (`mm-pfnmap` mmaps the `System RAM` window of /proc/iomem and checks the
     # `pf` flag); the kernel's own `devmem_is_allowed()`/`range_is_allowed()`
-    # still restrict what may be mapped (m20-linux-007).
+    # still restrict what may be mapped.
     "dev/mem": (1, 1, "char"),
     "dev/null": (1, 3, "char"),
     "dev/zero": (1, 5, "char"),
-    # LTP `tst_device` acquisition (m20-linux-021): it opens /dev/loop-control
+    # LTP `tst_device` acquisition: it opens /dev/loop-control
     # and asks LOOP_CTL_GET_FREE (char 10:237), then stats /dev/loop<N> as a
     # block device (block 7:N).  The kernel driver pre-creates 8 loops
     # (CONFIG_BLK_DEV_LOOP_MIN_COUNT=8); no real backing store is required for
@@ -149,7 +149,7 @@ def kernel_config_bytes() -> bytes:
     no shell, so an uncompressed copy is the path that works in-guest.  It is
     the very file the kernel is built from (``run_suite`` applies its config
     slice before calling this builder), so it cannot drift from the running
-    kernel (m20-linux-021).
+    kernel.
     """
     path = linux_paths.linux_build_dir() / ".config"
     if not path.is_file():

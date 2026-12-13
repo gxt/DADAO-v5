@@ -1,13 +1,13 @@
 diff --git a/arch/dadao/kernel/k5_futex_selftest.c b/arch/dadao/kernel/k5_futex_selftest.c
 new file mode 100644
-index 000000000..001e981ce
+index 000000000..9765a5a04
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_futex_selftest.c
 @@ -0,0 +1,1036 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * K5 futex and user-atomic probe (CONFIG_DADAO_K5_FUTEX_SELFTEST,
-+ * m14-linux-025).
++ *).
 + *
 + * What this proves, and where every expectation comes from
 + * (contract-syscall, spec/SimRISC-12, Linux futex(2)):
@@ -42,7 +42,7 @@ index 000000000..001e981ce
 + *       whose bitset shares no bit does not wake the waiter, one that shares
 + *       does.
 + *
-+ * How it runs: like the m14-linux-023/024 probes, a `late_initcall` inside
++ * How it runs: like the probes, a `late_initcall` inside
 + * `kernel_init` starts one user task of its own (`mm_alloc()`, a code page, a
 + * data page and nine stack pages) and blocks.  That user task — the *parent*
 + * program in `kernel/trap.S` (`dadao_k5f_user_stub`) — issues every futex and
@@ -136,7 +136,7 @@ index 000000000..001e981ce
 +#define K5F_W_F7		40
 +#define K5F_W_WAKEOP_A	44
 +#define K5F_W_WAKEOP_B	48
-+/* m14-linux-035: the word the shared (non-PRIVATE) futex case uses.  Inside the
++/* The word the shared (non-PRIVATE) futex case uses. Inside the
 + * stub's data page, past every word the stub itself stores. */
 +#define K5F_W_SHARED	56
 +
@@ -286,7 +286,7 @@ index 000000000..001e981ce
 +	if (!page)
 +		return;
 +	/*
-+	 * Map the page with `vm_insert_page()` (m14-linux-035): the page and its
++	 * Map the page with `vm_insert_page`: the page and its
 +	 * content are the probe's, but the *PTE* is built by generic code.  The
 +	 * old `vm_private_data = PA` hand-off was the fault channel's own
 +	 * convention, and a task's mappings no longer go through that channel.
@@ -413,7 +413,7 @@ index 000000000..001e981ce
 +/*
 + * Is @pid still asleep in its FUTEX_WAIT?  A task that has *exited* is not
 + * sleeping: a woken waiter is free to run to its report and leave before this
-+ * observation (m14-linux-045's entry/exit work loop makes the parent
++ * observation (the entry/exit work loop makes the parent
 + * preemptible at its own wake return), while a lost wake leaves the waiter
 + * asleep — it cannot make it exit.  Counting a dead task as "not sleeping"
 + * therefore keeps the check's intent ("the wake was not lost") and takes the
@@ -486,11 +486,11 @@ index 000000000..001e981ce
 +
 +/* F1: the wake found the waiter, woke it, and the waiter's wait returned 0. */
 +/*
-+ * m14-linux-035: a *shared* futex on an anonymous page.
++ * a *shared* futex on an anonymous page.
 + *
 + * Before the page fault path went through `handle_mm_fault()`, such a page had
 + * no `folio->mapping`, so `get_futex_key()` took its `!mapping` branch and every
-+ * shared futex on it returned -EFAULT (m14-linux-025's N27).  The port's own
++ * shared futex on it returned -EFAULT (N27). The port's own
 + * futex entry is used (the same `do_futex()` the syscall calls): the kernel
 + * still has `current->mm` == this probe's address space here, and the futex
 + * hash table is up because this runs from the user stub's trap, not from the
@@ -532,7 +532,7 @@ index 000000000..001e981ce
 +	/*
 +	 * The waiter must have been woken: either it is runnable *now*, or it has
 +	 * already run past its report.  Both prove the wake was not lost, and the
-+	 * second one is what the entry/exit work loop of m14-linux-045 makes
++	 * second one is what the entry/exit work loop makes
 +	 * reachable — the parent can be preempted at its own wake return, so the
 +	 * waiter may be scheduled, report and exit before this check runs.  A lost
 +	 * wake leaves the waiter asleep *and* silent, which this still rejects.
@@ -557,7 +557,7 @@ index 000000000..001e981ce
 +
 +	/*
 +	 * The child's wait returns -EAGAIN on its own schedule: with the
-+	 * entry/exit work loop (m14-linux-045) the parent is preemptible, so wait
++	 * entry/exit work loop, the parent is preemptible, so wait
 +	 * for the report instead of assuming it already happened.
 +	 */
 +	wait_for_completion(&waiter->report);
@@ -743,7 +743,7 @@ index 000000000..001e981ce
 +	k5f_expect("f7_mm_users_gt1", 1, (unsigned long)(child->mm_users > 1),
 +		   K5F_FAIL_F7);
 +	/*
-+	 * m14-linux-047: the child's exit trap — which completes
++	 * the child's exit trap — which completes
 +	 * `k5f_child_exit` — runs *before* `do_exit()` reaches `mm_release()`,
 +	 * so that completion is not a scheduling barrier: with voluntary
 +	 * preemption (`CONFIG_PREEMPT_VOLUNTARY=y`) the parent can be resumed in
@@ -789,7 +789,7 @@ index 000000000..001e981ce
 +
 +	/*
 +	 * A child can reach its first trap before the parent has run its own
-+	 * `K5F_TRAP_REG` trap: since m14-linux-045 the parent's clone return goes
++	 * `K5F_TRAP_REG` trap: the parent's clone return goes
 +	 * through the generic exit work loop, which honours the reschedule request
 +	 * `wake_up_new_task()` sets.  Yield (bounded) until the parent has
 +	 * registered this pid; the child's own frame is switch-safe, so sleeping
@@ -1032,7 +1032,7 @@ index 000000000..001e981ce
 +
 +/*
 + * `late_initcall`: inside `kernel_init`, once the initramfs is unpacked and the
-+ * futex hash exists (a clone from a task with an mm sizes it — m14-linux-020's
++ * futex hash exists (a clone from a task with an mm sizes it —
 + * note).  A milestone image does not compile this.
 + */
 +static int __init k5_futex_selftest_init(void)

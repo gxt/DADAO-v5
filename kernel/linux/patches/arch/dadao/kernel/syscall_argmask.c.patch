@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/syscall_argmask.c b/arch/dadao/kernel/syscall_argmask.c
 new file mode 100644
-index 000000000..25bb92958
+index 000000000..421994666
 --- /dev/null
 +++ b/arch/dadao/kernel/syscall_argmask.c
 @@ -0,0 +1,248 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * DADAO syscall argument routing (m14-linux-023, user ruling C′).
++ * DADAO syscall argument routing (user ruling C′).
 + *
 + * Which positional argument of a syscall is an *address* and which is *data*.
 + * The n-th address argument travels in `rb(16+n)`, the n-th data argument in

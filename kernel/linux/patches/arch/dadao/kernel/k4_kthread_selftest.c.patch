@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/k4_kthread_selftest.c b/arch/dadao/kernel/k4_kthread_selftest.c
 new file mode 100644
-index 000000000..e9d8039e4
+index 000000000..30498dfe5
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_kthread_selftest.c
 @@ -0,0 +1,502 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K4 kernel-thread self-test (CONFIG_DADAO_K4_KTHREAD_SELFTEST, m14-linux-020).
++ * K4 kernel-thread self-test (CONFIG_DADAO_K4_KTHREAD_SELFTEST).
 + *
 + * Runs inside `kernel_init` (pid 1), after `kernel_init_freeable()` — the first
 + * point at which both kernel threads this probe needs exist (`kthreadd` itself,
@@ -17,9 +17,9 @@ index 000000000..e9d8039e4
 + * `futex_hash_allocate_default()`, whose `futex_hashmask` is only set by
 + * `futex_init()` (a core_initcall, i.e. inside `kernel_init_freeable()`)
 + * before that the bucket count clamps to 1 and the allocation answers -EINVAL,
-+ * failing the whole clone.  Unlike the process-model probe of m14-linux-016
++ * failing the whole clone. Unlike the process-model probe
 + * this one therefore *does* run other tasks, and unlike the context-switch
-+ * probe of m14-linux-017 it does not need user mode at all: a kernel thread
++ * probe it does not need user mode at all: a kernel thread
 + * never has a user address space.
 + *
 + * Cases (the gate reads the `K4 kthread ...` / `K4 check ...` lines):
@@ -128,7 +128,7 @@ index 000000000..e9d8039e4
 +/*
 + * The body both creators run.  Every hand-over is a *blocking* wait: on this
 + * port a running task's `schedule()` always re-picks itself while there is no
-+ * sched_clock (m14-linux-017/021), so only a sleeping task lets the other one
++ * sched_clock, so only a sleeping task lets the other one
 + * run.  The work phase between the two rendezvous does not block (the creator
 + * is then the one waiting), and it is bounded so that "the stop request never
 + * arrived" is a verdict rather than a hang.
@@ -195,7 +195,7 @@ index 000000000..e9d8039e4
 +	 * The name and the rest of the daemon's prologue are written by
 +	 * kthreadd itself, i.e. only once it has been scheduled — and on this
 +	 * port a *running* task never yields (`schedule()` re-picks itself
-+	 * while there is no sched_clock, m14-linux-017/021), so the proof that
++	 * while there is no sched_clock), so the proof that
 +	 * the daemon ran is a blocking operation: K2's first
 +	 * `kthread_create()`, which can only return once kthreadd serviced the
 +	 * request.  The name is therefore asserted there
@@ -209,7 +209,7 @@ index 000000000..e9d8039e4
 +
 +/*
 + * Wait for the task we just stopped to be *dead*, not merely for
-+ * `kthread_stop()` to return (m18-linux-009, ISS-494).
++ * `kthread_stop` to return (ISS-494).
 + *
 + * `kthread_stop()` waits on `kthread->exited`, which `kthread_exit()` completes
 + * *before* `do_exit()` finishes on the exiting task's own stack.  Reading
@@ -453,7 +453,7 @@ index 000000000..e9d8039e4
 +	get_task_struct(fk);
 +	/*
 +	 * The child is a *user* task whose saved frame is this task's: it must
-+	 * not run (m14-linux-016's rule — 016's own probe image is where forks
++	 * not run (rule: the process-model probe image is where forks
 +	 * are inspected; running one here would re-enter kernel_init).
 +	 */
 +	clear_tsk_need_resched(current);

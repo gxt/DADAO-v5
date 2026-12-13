@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/vmlinux.lds.S b/arch/dadao/kernel/vmlinux.lds.S
 new file mode 100644
-index 000000000..307f3aa45
+index 000000000..72574d00b
 --- /dev/null
 +++ b/arch/dadao/kernel/vmlinux.lds.S
 @@ -0,0 +1,164 @@
@@ -156,7 +156,7 @@ index 000000000..307f3aa45
 +	 * this it is an *orphan* and the linker drops it wherever the section
 +	 * flags fit -- measured: after `__ex_table`, i.e. between `__init_end`
 +	 * and `__bss_start` once the exception table is non-empty
-+	 * (m14-linux-044).  It must stay at the end: `make vmlinux` removes the
++	 * It must stay at the end: `make vmlinux` removes the
 +	 * section when CONFIG_MODULES=n (scripts/Makefile.vmlinux), and removing
 +	 * anything before `__bss_start` would shift that symbol, which
 +	 * llvm-objcopy cannot express for the port's R_DADAO_ABS48 relocations

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_suite.py — verification entry of the kselftest suite (m18-linux-005).
+"""check_suite.py — verification entry of the kselftest suite.
 
 Two jobs, both pointing at in-repo records rather than at a live run:
 
@@ -39,7 +39,7 @@ def latest_results(suite: str) -> Path:
     """Newest run that covers every case of the named suite's ``suite.yaml``.
 
     ``run_suite.py --only`` writes single-case runs (the fault-path evidence of
-    m18-linux-014 makes nine of them per invocation).  A single-case run cannot
+     makes nine of them per invocation). A single-case run cannot
     satisfy S1/S3f -- the coverage checks describe the *suite*, not that run --
     so landing on one would report five failures that say nothing about the
     suite (F-R2).  ``--latest`` therefore skips those and picks the newest full

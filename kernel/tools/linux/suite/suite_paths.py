@@ -22,7 +22,7 @@ Layout (all under ``test_artifacts_dir() / "linux-suite"``):
 The *delivered* image is the one under this fixed landing even when a run uses
 its own ``DADAO_SUITE_ROOT`` (``--work-dir``): ``boot_image()`` resolves a run's
 own archive first and falls back to the landing archive the controller builds
-and the nodes sync (m20-infra-057).
+and the nodes sync.
 """
 from __future__ import annotations
 
@@ -57,9 +57,9 @@ def landing_root() -> Path:
 
     ``suite_root()`` is per invocation (``--work-dir``); the *delivered* suite
     image that the controller builds and every node syncs lives here (user
-    2026-12-06 20:39 / m20-infra-049).  A node leg runs with a private
+    2026-12-06 20:39). A node leg runs with a private
     ``--work-dir`` for image/scratch isolation, so it needs this fixed landing
-    to find the archive it was shipped (m20-infra-057).
+    to find the archive it was shipped.
     """
     return install_paths.test_artifacts_dir() / "linux-suite"
 
@@ -75,7 +75,7 @@ def landing_image_cpio() -> Path:
 def boot_image() -> tuple[Path, Path, str]:
     """``(archive, manifest, origin)`` of the initramfs handed to the guest.
 
-    Resolution order (m20-infra-057):
+    Resolution order:
 
     1. ``DADAO_SUITE_IMAGE`` — explicit override; a miss is the caller's
        setup error naming that path (no silent fallback);

@@ -1,5 +1,5 @@
 format: 1
-# Stage-1 LTP candidates (m20-linux-018).  Derived mechanically from the
+# Stage-1 LTP candidates. Derived mechanically from the
 # locked LTP tree's runtest/{mm,fs,syscalls-ipc,sched}; every entry has
 # its verdict and, when not a stable PASS, a four-class triage row.
 # `args` is the runtest parameter string: it is recorded for stage 2,

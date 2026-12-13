@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/mm/mmu.c b/arch/dadao/mm/mmu.c
 new file mode 100644
-index 000000000..9a4910854
+index 000000000..2131a554c
 --- /dev/null
 +++ b/arch/dadao/mm/mmu.c
 @@ -0,0 +1,202 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * DADAO MMU context (K3, m14-linux-011): ASID allocation.
++ * DADAO MMU context (K3): ASID allocation.
 + *
 + * A G = 0 mapping is only reachable when `cfx_ptw_tlb_asid` equals the ASID the
 + * entry was filled with (spec/DADAO-12, contract-tlb TLB-05/TLB-26).  The
@@ -153,7 +153,7 @@ index 000000000..9a4910854
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * A/D write-back (m14-linux-035)
++ * A/D write-back
 + * ------------------------------------------------------------------------- */
 +
 +/*

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_defconfig.py — configure the DADAO kernel (`make linux-defconfig`).
 
-K0 scope (`m14-linux-002`): the kernel only has to configure and link.  The
+K0 scope: the kernel only has to configure and link. The
 default configuration is `arch/dadao/configs/defconfig`: one hart, no SMP, no
 device tree, 64 KiB pages, big endian, semihosting console stub.
 
@@ -16,7 +16,7 @@ that appends `--target=dadao-unknown-elf` is written into the *build* tree
 passed on the make command line for the same reason (`scripts/Makefile.clang`
 only knows the upstream architecture list, which we do not patch).
 
-Configuration slices (`--extra-config`, m14-linux-006): the default
+Configuration slices (`--extra-config`): the default
 configuration is `arch/dadao/configs/defconfig` — the *K2* image (no
 `CONFIG_DADAO_K1_EARLY_STOP`).  An image that needs a symbol the default does
 not set states it explicitly, e.g. the K1 gate rebuilds with
@@ -77,7 +77,7 @@ def _require_executable(name: str, path: Path, hint: str) -> str:
 def resolve_ccache() -> str | None:
     """ccache to wrap the kernel compiler with, or None.
 
-    Same contract as the top-level Makefile (INFRA-119t): `CCACHE=<path>` uses
+    Same contract as the top-level Makefile: `CCACHE=<path>` uses
     that binary, `CCACHE=` (empty) disables it, unset auto-detects one on PATH.
     """
     if "CCACHE" in os.environ:
@@ -112,7 +112,7 @@ def tool_vars() -> dict[str, str]:
     """CC/LD/AR/... for the kernel build.
 
     `llvm-ar`/`llvm-ranlib`/`llvm-strip` are present in the install root
-    (m14-llvm-001 backfill).  `kernel/tools/linux/toolchain_matrix.json` keeps the
+    (backfilled). `kernel/tools/linux/toolchain_matrix.json` keeps the
     documented fallback for an install root without them; the fallback is used
     only when the tool is really absent, never silently.
     """

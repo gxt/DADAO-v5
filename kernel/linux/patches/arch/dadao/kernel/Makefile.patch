@@ -1,26 +1,26 @@
 diff --git a/arch/dadao/kernel/Makefile b/arch/dadao/kernel/Makefile
 new file mode 100644
-index 000000000..e0e31b7c8
+index 000000000..bacecb35c
 --- /dev/null
 +++ b/arch/dadao/kernel/Makefile
 @@ -0,0 +1,56 @@
 +# SPDX-License-Identifier: GPL-2.0
 +obj-y += head.o setup.o early_console.o syscall_table.o traps.o syscalls.o trap.o
-+# K6 semihosting console device (m18-linux-001): /dev/console c 240 0.
++# K6 semihosting console device: /dev/console c 240 0.
 +obj-y += semihost_tty.o
-+# The syscall argument routing table (m14-linux-023): data, read by the
++# The syscall argument routing table: data, read by the
 +# SYSCALL_DEFINE entry wrappers.
 +obj-y += syscall_argmask.o
-+# K4 process model: copy_thread / the user-mode entry rows (m14-linux-016).
++# K4 process model: copy_thread / the user-mode entry rows.
 +obj-y += process.o
-+# K4 context switch: the register half of __switch_to (m14-linux-017).
++# K4 context switch: the register half of __switch_to.
 +obj-y += entry.o
 +# K2 time base, the cfx_hart asynchronous vector and its installation.
 +obj-y += time.o async_trap.o irq.o
-+# Entry/exit work loop (m14-linux-045): the generic `_TIF_WORK_MASK` tail of the
++# Entry/exit work loop: the generic `_TIF_WORK_MASK` tail of the
 +# umon entry and `arch_do_signal_or_restart()`.
 +obj-y += entry_common.o
-+# Signal delivery (m14-linux-046): the rt_sigframe, the handler entry and
++# Signal delivery: the rt_sigframe, the handler entry and
 +# rt_sigreturn.
 +obj-y += signal.o
 +# K2 self-test scaffolding: compiled only into a probe image.
@@ -29,31 +29,31 @@ index 000000000..e0e31b7c8
 +obj-$(CONFIG_DADAO_K2_IRQ_TEST) += k2_irq_test.o
 +# K4 process-model self-test: probe image only.
 +obj-$(CONFIG_DADAO_K4_SELFTEST) += k4_selftest.o
-+# K4 context-switch self-test (m14-linux-017): probe image only, and the only
++# K4 context-switch self-test: probe image only, and the only
 +# probe that lets other tasks run.
 +obj-$(CONFIG_DADAO_K4_SWITCH_SELFTEST) += k4_switch_selftest.o k4_switch_asm.o
-+# K4 kernel-thread self-test (m14-linux-020): probe image only; runs inside
++# K4 kernel-thread self-test: probe image only; runs inside
 +# kernel_init, after kthreadd exists.
 +obj-$(CONFIG_DADAO_K4_KTHREAD_SELFTEST) += k4_kthread_selftest.o
-+# K5 user-syscall probe (m14-linux-023): probe image only; a late_initcall
++# K5 user-syscall probe: probe image only; a late_initcall
 +# that runs a user program through the umon entry and ends the boot.
 +obj-$(CONFIG_DADAO_K5_SYSCALL_SELFTEST) += k5_syscall_selftest.o
-+# K5 clone/thread probe (m14-linux-024): probe image only; a late_initcall
++# K5 clone/thread probe: probe image only; a late_initcall
 +# whose user program clones a thread and forks from user mode.
 +obj-$(CONFIG_DADAO_K5_CLONE_SELFTEST) += k5_clone_selftest.o
-+# K5 futex/atomic probe (m14-linux-025): probe image only; a late_initcall
++# K5 futex/atomic probe: probe image only; a late_initcall
 +# whose user program issues the futex calls and the lr/sc pairs.
 +obj-$(CONFIG_DADAO_K5_FUTEX_SELFTEST) += k5_futex_selftest.o
-+# Entry/exit work-loop probe (m14-linux-045): probe image only; a late_initcall
++# Entry/exit work-loop probe: probe image only; a late_initcall
 +# that preempts a user-mode loop and raises a signal at it.
 +obj-$(CONFIG_DADAO_M45_ENTRY_SELFTEST) += m45_entry_selftest.o
-+# Signal-frame probe (m14-linux-046): probe image only; a late_initcall that
++# Signal-frame probe: probe image only; a late_initcall that
 +# raises signals at a user program and checks what `rt_sigreturn` restored.
 +obj-$(CONFIG_DADAO_K5_SIGNAL_SELFTEST) += k5_signal_selftest.o
-+# K5 clocksource/clockevent probe (m14-linux-026): probe image only; a
++# K5 clocksource/clockevent probe: probe image only; a
 +# late_initcall that reads the registered devices back and ends the boot.
 +obj-$(CONFIG_DADAO_K5_CLOCK_SELFTEST) += k5_clock_selftest.o
-+# K5 user 64 KiB ABI probe (m14-linux-028): probe image only; a late_initcall
++# K5 user 64 KiB ABI probe: probe image only; a late_initcall
 +# that reads the auxv it exec'd with, the ELF mapping, mmap/brk and the
 +# allocator's largest order back, then ends the boot.
 +obj-$(CONFIG_DADAO_K5_PAGESZ_SELFTEST) += k5_pagesz_selftest.o

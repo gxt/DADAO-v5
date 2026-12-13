@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/k5_clone_selftest.c b/arch/dadao/kernel/k5_clone_selftest.c
 new file mode 100644
-index 000000000..5418ff7fd
+index 000000000..52650d27d
 --- /dev/null
 +++ b/arch/dadao/kernel/k5_clone_selftest.c
 @@ -0,0 +1,673 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K5 user clone/thread probe (CONFIG_DADAO_K5_CLONE_SELFTEST, m14-linux-024).
++ * K5 user clone/thread probe (CONFIG_DADAO_K5_CLONE_SELFTEST).
 + *
 + * What this proves, and where every expectation comes from
 + * (contract-syscall, contract-abi, spec/SimRISC-12):
@@ -40,7 +40,7 @@ index 000000000..5418ff7fd
 + *      `kernel_execve("/init.musl")` the frame the entry will load has
 + *      `rb3 = 0` and `ip` = the ELF's `e_entry`.
 + *
-+ * How it runs: like the m14-linux-023 probe, a `late_initcall` inside
++ * How it runs: like the probe, a `late_initcall` inside
 + * `kernel_init` (the VFS and the futex hash must exist) starts one user task of
 + * its own — `mm_alloc()`, a code page and two stack pages — and blocks.  That
 + * user task (the *parent* below) runs the program in `kernel/trap.S`
@@ -205,7 +205,7 @@ index 000000000..5418ff7fd
 +	if (!page)
 +		return;
 +	/* `vm_insert_page()` — the PTE is generic code's to build now
-+	 * (m14-linux-035); the old `vm_private_data` PA hand-off is gone. */
++	 *; the old `vm_private_data` PA hand-off is gone. */
 +	mmap_write_lock(k5c_mm);
 +	vma = find_vma(k5c_mm, va);
 +	if (!vma)
@@ -669,7 +669,7 @@ index 000000000..5418ff7fd
 +
 +/*
 + * `late_initcall`: inside `kernel_init`, once the initramfs is unpacked and the
-+ * futex hash exists (a clone from a task with an mm sizes it — m14-linux-020's
++ * futex hash exists (a clone from a task with an mm sizes it —
 + * note).  A milestone image does not compile this.
 + */
 +static int __init k5_clone_selftest_init(void)

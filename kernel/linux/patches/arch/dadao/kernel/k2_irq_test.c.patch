@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/k2_irq_test.c b/arch/dadao/kernel/k2_irq_test.c
 new file mode 100644
-index 000000000..c707aab37
+index 000000000..f69e455a2
 --- /dev/null
 +++ b/arch/dadao/kernel/k2_irq_test.c
 @@ -0,0 +1,618 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K2 interrupt-enable knob self-test (CONFIG_DADAO_K2_IRQ_TEST, m14-linux-008).
++ * K2 interrupt-enable knob self-test (CONFIG_DADAO_K2_IRQ_TEST).
 + *
 + * The knob itself is the five inline helpers in asm/irqflags.h.  Whether it is
 + * *real* cannot be seen from outside the kernel: the evidence is the physical
@@ -231,7 +231,7 @@ index 000000000..c707aab37
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * P6: the RA and RF banks across an asynchronous entry (m14-linux-022)
++ * P6: the RA and RF banks across an asynchronous entry
 + * ------------------------------------------------------------------------- */
 +
 +/*
@@ -451,15 +451,15 @@ index 000000000..c707aab37
 +	static unsigned int u1_reported;
 +
 +	/*
-+	 * U1 (m14-linux-044): this runs inside the TIMER handler, i.e. inside
++	 * U1: this runs inside the TIMER handler, i.e. inside
 +	 * the asynchronous frame, after irq_enter_rcu().  `in_hardirq()` must
 +	 * therefore be 1 -- it used to be 0 for ever because no entry point
 +	 * ever added HARDIRQ_OFFSET to preempt_count, regardless of
 +	 * CONFIG_GENERIC_IRQ_ENTRY (that symbol only supplies
 +	 * kernel/entry/common.o; the *call site* is what counts).  `irq_regs`
 +	 * is only non-NULL once a generic handle_irq() path calls
-+	 * set_irq_regs(); this vector is not one, which is the finding handed
-+	 * to m14-linux-045.
++	 * set_irq_regs(); this vector is not one, which is the finding
++	 * (handed over for triage).
 +	 */
 +	if (!u1_reported) {
 +		u1_reported = 1;
@@ -511,7 +511,7 @@ index 000000000..c707aab37
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * U2/U3: sched_clock and the exception-table uaccess (m14-linux-044)
++ * U2/U3: sched_clock and the exception-table uaccess
 + * ------------------------------------------------------------------------- */
 +
 +/*
@@ -547,7 +547,7 @@ index 000000000..c707aab37
 + * mapping, so it is exactly the "kernel access the page-fault channel cannot
 + * serve" case: lib/copy_user.S has the __ex_table entry, mm/extable.c resumes
 + * at its fixup label, and the count comes back as "nothing was transferred"
-+ * (-EFAULT).  Before m14-linux-044 this ended the boot in dadao_die().
++ * (-EFAULT). Before this ended the boot in dadao_die.
 + */
 +static void __init k2_irq_case_u3(void)
 +{
@@ -602,7 +602,7 @@ index 000000000..c707aab37
 +		dadao_k2_fail(K2_FAIL_IRQ_SEQUENCE, "irq test: P4 sequence");
 +
 +	/*
-+	 * U2/U3 (m14-linux-044) run in the ordinary (unmasked) context: the
++	 * U2/U3 run in the ordinary (unmasked) context: the
 +	 * earlier cases leave the knob in whatever state they tested, and both
 +	 * measurements are about the normal path.
 +	 */

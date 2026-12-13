@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * suite_init.c — PID 1 of the kselftest suite image (m18-linux-005).
+ * suite_init.c — PID 1 of the kselftest suite image.
  *
  * The K6 image hands PID 1 to busybox's `sh`; the suite image must not depend
  * on that shell, must give every test a *guest-side* per-case timeout, and must
@@ -44,7 +44,7 @@
 #include <unistd.h>
 
 /* The LTP subset grew from 14 hand-picked cases to the stage-1 runtest
- * expansion (m20-linux-018); the supervisor must carry the whole expanded
+ * expansion; the supervisor must carry the whole expanded
  * suite in one boot.  512 lines x ~100 B is well under the 64 KiB /cases
  * buffer and the guest's 1 GiB RAM. */
 #define MAX_CASES 512
@@ -105,7 +105,7 @@ static int split(char *line, char *tok[], int max_tokens)
 
 /* ramfs is always built in; tmpfs is only there if the image enabled it.
  *
- * /tmp must be **finite** (m20-linux-021): LTP's `tst_fill_fs` writes until
+ * /tmp must be **finite**: LTP's `tst_fill_fs` writes until
  * ENOSPC, and ramfs never reports ENOSPC -- it grows until the guest is out of
  * memory, which ended an entire boot in `Kernel panic - System is deadlocked on
  * memory`.  A size-capped tmpfs gives the test the ENOSPC it expects and keeps

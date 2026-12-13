@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/mm/extable.c b/arch/dadao/mm/extable.c
 new file mode 100644
-index 000000000..d9848a845
+index 000000000..c75ace292
 --- /dev/null
 +++ b/arch/dadao/mm/extable.c
 @@ -0,0 +1,33 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * Exception-table fixups (m14-linux-044).
++ * Exception-table fixups.
 + *
 + * The page-fault channel (mm/fault.c) serves faults it can make progress on.
 + * A fault on a bad user pointer cannot be served: there is no VMA and nothing

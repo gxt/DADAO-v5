@@ -7,7 +7,7 @@ index a1552f02f..b2b218f08 100644
  }
  
 +/*
-+ * P13 (m18-linux-031 probe image only; NOT part of the delivered series):
++ * P13 (probe image only; NOT part of the delivered series):
 + * the supv return path must not trust the shared `cfx_smon cg5` exit intent.
 + *
 + * Another task's supv entry (a kernel fault or the user-fault hand-over) writes

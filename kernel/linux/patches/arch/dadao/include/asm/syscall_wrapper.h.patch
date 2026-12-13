@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/include/asm/syscall_wrapper.h b/arch/dadao/include/asm/syscall_wrapper.h
 new file mode 100644
-index 000000000..8c8173bc6
+index 000000000..09f8f10a7
 --- /dev/null
 +++ b/arch/dadao/include/asm/syscall_wrapper.h
 @@ -0,0 +1,72 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
-+ * DADAO syscall definitions (m14-linux-023, user ruling C′).
++ * DADAO syscall definitions (user ruling C′).
 + *
 + * The generic `SYSCALL_DEFINE` chain flattens every parameter to `long` and
 + * hands them to the body in declaration order.  That is right for a machine

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_cow_probe.py — M14 K4 copy-on-write probe (`m14-linux-018` W1-W5).
+"""k4_cow_probe.py — M14 K4 copy-on-write probe (W1-W5).
 
 A fork no longer copies the address space: both processes keep pointing at the
 same physical pages with both PTEs write-protected, and the first write on
@@ -69,7 +69,7 @@ from sim.tools.qemu import k0_boot_probe as k0                   # noqa: E402
 
 SCRATCH = (Path(os.environ.get("K4COW_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-018") / "check-linux-k4-cow")
+                or "/tmp/opencode/k4-cow-probe") / "check-linux-k4-cow")
 SOURCE = linux_paths.linux_source_dir()
 
 SELFTEST_C = "arch/dadao/mm/k4_cow_selftest.c"
@@ -99,12 +99,12 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -127,7 +127,7 @@ CASES = (1, 3)
 
 # ---------------------------------------------------------------------------
 # fault-channel expectations (the K3 stage's parsers, kept where they are used:
-# `m14-linux-029` retired the K3 probes, and this probe is the remaining reader
+# the K3 probes were retired, and this probe is the remaining reader
 # of `contract-see §6.1.1` and `spec/Kaiwu §7.1`)
 # ---------------------------------------------------------------------------
 

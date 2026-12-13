@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k1_pt_probe.py — K1 page table + PTBR probe (`m14-linux-004`).
+"""k1_pt_probe.py — K1 page table + PTBR probe.
 
 Boots the real kernel image on the Vast machine and checks the K1 boundary of
 the page-table milestone: the kernel builds its own L1 table, installs it in
@@ -100,7 +100,7 @@ from sim.tools.qemu import k0_boot_probe as k0        # noqa: E402
 import yaml                                        # noqa: E402
 
 #: This probe boots the *K1* image: K1's stop is on and every other milestone
-#: symbol is off (m14-linux-006 config slices — the default image is the K4 one).
+#: symbol is off (config slices — the default image is the K4 one).
 #: Complete set, enforced by `make check-config-pins` (ISS-470); an int pinned
 #: ``"n"`` is "left unset" because its `depends on` is not met.
 CONFIG_PINS = {
@@ -116,15 +116,15 @@ CONFIG_PINS = {
     "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
     "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
     "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    # m14-linux-018: the copy-on-write probe is an int with no `depends on`,
+    # the copy-on-write probe is an int with no `depends on`,
     # so it has no "unset" spelling: pin the concrete 0.
     "CONFIG_DADAO_K4_COW_SELFTEST": "0",
     "CONFIG_DADAO_K4_SELFTEST": "n",
     "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    # m14-linux-020: the kernel-thread probe is an image of its own; pin it
+    # the kernel-thread probe is an image of its own; pin it
     # off so the shared build tree cannot hand this image that symbol.
     "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    # m14-linux-023: the user-syscall probe image; pin it off so no other
+    # the user-syscall probe image; pin it off so no other
     # image inherits it from the shared build tree.
     "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
     "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
@@ -139,7 +139,7 @@ K1_CONFIG = config_pins.config_lines(CONFIG_PINS)
 
 TIMEOUT = int(os.environ.get("K1_PT_TIMEOUT", "120"))
 
-_WORK_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/m14-linux-004"
+_WORK_ROOT = os.environ.get("DADAO_TMP_ROOT") or "/tmp/opencode/k1-pt-probe"
 k0.TMP_ROOT = _WORK_ROOT
 k0.WORK = os.path.join(_WORK_ROOT, "k1_pt_probe")
 

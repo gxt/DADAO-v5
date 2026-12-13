@@ -58,7 +58,7 @@ def component_source_dir(name: str) -> Path:
     """``make fetch`` worktree of any locked component (read-only for consumers).
 
     Used by the test-suite builders that consume a locked upstream corpus (the
-    LTP suite, ``m18-linux-006``) instead of the kernel tree.
+    LTP suite) instead of the kernel tree.
     """
     return _work_root() / "source" / name
 

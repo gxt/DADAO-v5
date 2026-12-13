@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""suite_checks.py — integrity checks of one suite run (m18-linux-005).
+"""suite_checks.py — integrity checks of one suite run.
 
 Checks are deliberately *not* "did every test pass": the suite exists to record
 实况.  They assert that the run is attributable and that the in-repo records agree

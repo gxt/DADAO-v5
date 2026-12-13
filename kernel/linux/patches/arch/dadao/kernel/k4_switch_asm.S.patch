@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k4_switch_asm.S b/arch/dadao/kernel/k4_switch_asm.S
 new file mode 100644
-index 000000000..a7796b998
+index 000000000..d400461af
 --- /dev/null
 +++ b/arch/dadao/kernel/k4_switch_asm.S
 @@ -0,0 +1,356 @@
@@ -155,7 +155,7 @@ index 000000000..a7796b998
 +
 +	.p2align 2
 +/*
-+ * unsigned long dadao_k4_ra0_deep(unsigned long depth) (m20-linux-014)
++ * unsigned long dadao_k4_ra0_deep(unsigned long depth)
 + *
 + * A *test-only* deep call for the RA0 phase: `depth` nested real `call`s
 + * (plus the caller's own call) so the RAS depth grows by exactly depth+1.

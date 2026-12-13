@@ -1,5 +1,5 @@
 diff --git a/usr/initramfs_data.S b/usr/initramfs_data.S
-index cd67edc38..892f3d948 100644
+index cd67edc38..2c2cdddee 100644
 --- a/usr/initramfs_data.S
 +++ b/usr/initramfs_data.S
 @@ -30,7 +30,12 @@ __irf_end:

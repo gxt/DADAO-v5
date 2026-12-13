@@ -27,12 +27,12 @@
 | --- | --- | --- | --- |
 | m24-llvm-001 | 2026-12-13 07:54 | 6–10 h | LLVM 773 处任务号清理 + 注释瘦身（私有树重导出） |
 | m24-infra-004 | 2026-12-13 07:54 | 4–6 h | musl/picolibc/toolchain 其余 652 处清理（补丁重导出） |
-| m24-linux-001 | 2026-12-13 07:54 | 3–5 h | Linux 内核 238 处任务号清理 + 注释瘦身（补丁重导出） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m24-linux-001 | 2026-12-13 08:50 | kernel/ 任务号 777→0 + 注释瘦身（75 linux/1 ltp/2 suite 补丁重导出） |
 | m24-infra-010 | 2026-12-12 23:48 | manifests 数据迁移：根/9 个一级 .manifests.toml，删 manifests 与二层清单 |
 | m24-infra-009 | 2026-12-12 22:24 | .manifests.toml schema v2（component/reference/gate/subtree）+ 统一 loader |
 | m24-infra-008 | 2026-12-12 22:22 | 删 containers/ 与 docker-image/docker-shell/DOCKER_TAG（用户裁定） |

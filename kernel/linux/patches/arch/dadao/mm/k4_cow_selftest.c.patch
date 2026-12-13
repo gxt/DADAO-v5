@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/mm/k4_cow_selftest.c b/arch/dadao/mm/k4_cow_selftest.c
 new file mode 100644
-index 000000000..7e910ef17
+index 000000000..655d57bad
 --- /dev/null
 +++ b/arch/dadao/mm/k4_cow_selftest.c
 @@ -0,0 +1,709 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * K4 copy-on-write self-test (m14-linux-018's W1-W5, probe image only).
++ * K4 copy-on-write self-test (W1-W5, probe image only).
 + *
 + * A fork shares every private writable page: generic `copy_page_range()` points
 + * both address spaces at the same physical page and write-protects both sides,
@@ -20,7 +20,7 @@ index 000000000..7e910ef17
 + *       merely allocated (zeroed) would lose the sentinel, so the check tells a
 + *       copy from a fresh page.  The child runs for real: it is a task created
 + *       by `kernel_clone()`, scheduled by the parent's `schedule()` loop, with
-+ *       its own address space activated by `switch_mm()` (m14-linux-017).
++ *       its own address space activated by `switch_mm`.
 + *
 + *   W2 non-interference: the parent's PTE still points at the original page,
 + *       its contents are unchanged (the child's write is not visible), and that
@@ -47,7 +47,7 @@ index 000000000..7e910ef17
 + *
 + * The write itself is done by kernel-side probe code (a supv store to a user
 + * VA), which the task book allows: pressing on the page from user mode is the
-+ * U-mode closure of m14-linux-016/017 and is recorded there, not faked here.
++ * U-mode closure of and is recorded there, not faked here.
 + *
 + * One image, one verdict: the recoverable cases print their values and end with
 + * SYS_EXIT(0); a violated expectation ends the boot with the guest FAIL segment
@@ -190,13 +190,13 @@ index 000000000..7e910ef17
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * The generic path's own acceptance (m14-linux-035)
++ * The generic path's own acceptance
 + *
 + * The process's pages are no longer the channel's: they are the generic
 + * anonymous/file pages, with rmap and LRU behind them.  These checks are what
 + * "generic" has to mean here — a shared futex key that exists, an rmap walk
 + * that finds the mappings, and a GUP on a page-cache page that returns instead
-+ * of spinning (all three were impossible before, m14-linux-025's record).
++ * of spinning (all three were impossible before, record).
 + * ------------------------------------------------------------------------- */
 +
 +#define COW_FILE_VA	(COW_VA_BASE + 2 * PAGE_SIZE)
@@ -236,7 +236,7 @@ index 000000000..7e910ef17
 +}
 +
 +/*
-+ * The A/D fixes (m14-linux-035): a write through an already-writable PTE leaves
++ * The A/D fixes: a write through an already-writable PTE leaves
 + * the dirty bit *pending in the TLB*, so software only learns about it when the
 + * entry is written back.  `ptep_test_and_clear_young()` must issue that
 + * write-back before it reads the PTE, and `pte_modify()` must keep D when it
@@ -276,10 +276,10 @@ index 000000000..7e910ef17
 +/*
 + * A file page must be the page cache's: a read fault fills from
 + * `mapping->a_ops->read_folio()` (ramfs: the page cache), and GUP — with and
-+ * without FOLL_WRITE — returns at once.  Before m14-linux-035 the channel
++ * without FOLL_WRITE — returns at once. Before the channel
 + * `kernel_read()` a private copy, so `follow_page_pte()` saw a page outside
 + * every mapping and `filemap_page_mkwrite()` answered VM_FAULT_NOPAGE for ever:
-+ * `__get_user_pages()` retried until the host's timeout (m14-linux-025).
++ * `__get_user_pages` retried until the host's timeout.
 + */
 +static void cow_file_gup(void)
 +{
@@ -421,7 +421,7 @@ index 000000000..7e910ef17
 +	/*
 +	 * The generic path puts the page on the LRU, and the per-CPU LRU batch
 +	 * holds its own reference until it is drained — so the reference-count
-+	 * checks below drain it first (m14-linux-035: these counts used to be
++	 * checks below drain it first (these counts used to be
 +	 * stable because the channel never registered a page anywhere).
 +	 */
 +	lru_add_drain();
@@ -459,7 +459,7 @@ index 000000000..7e910ef17
 +	/*
 +	 * The fork's share is generic `copy_page_range()` now, so what it did is
 +	 * read back from the *child's* PTEs instead of from an arch-side counter
-+	 * (m14-linux-035 removed the hook that kept one).
++	 * (removed the hook that kept one).
 +	 */
 +	{
 +		unsigned long a;
@@ -592,7 +592,7 @@ index 000000000..7e910ef17
 +	cow_expect("w5-flush-va", COW_VA_BASE,
 +		   dadao_cow_last_flush[3] & ~(PAGE_SIZE - 1), COW_FAIL_W5);
 +
-+	/* ---- the generic path's acceptance (m14-linux-035) --------------- */
++	/* ---- the generic path's acceptance  --------------- */
 +	{
 +		struct vm_area_struct *vma;
 +
@@ -653,11 +653,11 @@ index 000000000..7e910ef17
 +	 * how the page got there.
 +	 */
 +	/*
-+	 * A *read-only* mapping (m14-linux-035): the generic arm's job is to
++	 * A *read-only* mapping: the generic arm's job is to
 +	 * refuse a write the VMA does not allow, not to copy it.  Without that
 +	 * gate `do_wp_page()` would copy, `maybe_mkwrite()` would leave the PTE
 +	 * read-only because the VMA is not writable, and the retried store would
-+	 * fault for ever (the shape m14-linux-027's SIGSEGV would inherit).
++	 * fault for ever (the shape SIGSEGV would inherit).
 +	 */
 +	cow_map(COW_VA_BASE, PAGE_SIZE, PROT_READ,
 +		MAP_SHARED | MAP_ANONYMOUS);

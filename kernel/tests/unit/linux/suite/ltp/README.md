@@ -1,8 +1,8 @@
-# LTP 子集（m18-linux-006）
+# LTP 子集
 
 第二块套件：把 **Linux Test Project**（`一级 .manifests.toml 的 [[component]] 段` 锁定的
 commit `2279d708…`，tag `20260930`）按 `kernel/tests/unit/linux/suite/ltp/suite.yaml`
-选出的用例，静态构建进 `m18-linux-005` 的同一套运行骨架，在 QEMU
+选出的用例，静态构建进同一套运行骨架，在 QEMU
 `-M kaiwu-vast` 上逐例执行并在库记录分诊。
 
 一条命令（与 kselftest 试点共用 runner，只换套件名）：
@@ -24,7 +24,7 @@ python3 kernel/tools/linux/suite/run_suite.py --suite ltp
 | `config.h` | 交叉目标要用的 `config.h`（见下「为什么要自己的 config.h」） |
 | `../check_suite.py` | 校验入口，加 `--suite ltp` |
 
-本轮子集（14 例）：**14 例全部 PASS**。`m18-linux-018` 补齐了套件镜像环境：
+本轮子集（14 例）：**14 例全部 PASS**。本轮补齐了套件镜像环境：
 supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` 的 `execlp`），
 镜像带最小 `/etc/passwd`（`mlockall02` 的 `getpwnam("nobody")`）；`mlockall02`
 此前的 `die-no-vma va=0x10` 是缺 passwd 导致的 NULL 解引用，内核的 SIGSEGV 投递
@@ -75,7 +75,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 - `lib/safe_macros.c.patch`（TEST_ADAPT）：`safe_waitpid()` 对 `EINTR` 重试。
   本移植把 `-ERESTARTSYS` 直接变成用户可见的 `EINTR`、**没有系统调用重启**
   （`arch/dadao/kernel/signal.c` 明写「Syscall restart is not this file's
-  business … m14-linux-023」）。LTP 的 `tst_test` 在子进程启动时向父进程发
+  business … 」）。LTP 的 `tst_test` 在子进程启动时向父进程发
   `SIGUSR1` 心跳，父进程正在 `waitpid`，于是每个新接口用例都在第一条断言之前
   被记成 `TBROK: waitpid(...): EINTR`——这是**测试脚手架的等待**，不是断言，
   所以重试；缺系统调用重启本身仍作为内核缺口记录在「已知边界」，没有隐藏。
@@ -120,7 +120,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
 ## 运行期环境的三个前置（必须对账）
 
 - **写者互斥**：`.work/source/linux` 与 `.work/build/linux` 是共享的。别的任务
-  （本轮 `m18-linux-023`）就地改源/重建时，读方的内核是「半改写」的，会出现
+  （本轮）就地改源/重建时，读方的内核是「半改写」的，会出现
   假红（本任务实测：`cause=CFXMEM(0x10000000000002)`、随机的 `die 0xe1/0xec`）。
   跑内核相关套件前要么等写者结束，要么用 `DADAO_LINUX_SOURCE` /
   `DADAO_LINUX_BUILD` 指向自己重放的锁定树（两者会把 suite 根一起搬走）。
@@ -139,7 +139,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
 
 ## 已知边界（本轮实况 + 阻塞证据）
 
-- **用户态信号投递已恢复**（`m18-linux-024`）：上一轮 `MALIGN(0x1000)
+- **用户态信号投递已恢复**：上一轮 `MALIGN(0x1000)
   ip=0x200001533fc info=0xfffeffff7fff` → `die mode=2 code=0xec` 与
   `die 0xe1`（`va=0x208`）在本轮 17 次完整跑与 1 次单例跑中 **0 次**出现；
   `mlockall02` 的 NULL 解引用现在是正常投递（`die-no-vma` 后 LTP 捕获
@@ -154,7 +154,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
   ≤ 每轮上限 3。每次 flake 都**没有** `handle_softirqs`/`die mode=` 签名，
   `ISS-m18-006` 计数 0，归 `ISS-m18-005` 族（随机 `HOST_TIMEOUT`，已见
   `mm-pfnmap`/`mm-map-populate`/`futex-wait-timeout`）。套件基线取连续两次
-  无停摆完整跑的逐例 verdict（两轮完全相同）。`m18-linux-025` 已闭合其
+  无停摆完整跑的逐例 verdict（两轮完全相同）。 已闭合其
   `ISS-m18-001` 自旋根因（umon 返回路径关 supv 异步门），本项是残余的另一签名。
 - **系统调用重启未实现**（`-ERESTARTSYS` → `EINTR`，见上，`ISS-m18-007`）：
   适配补丁只让 LTP 脚手架的等待重试，不是内核修复；复评条件 = 内核实现系统调用
@@ -168,7 +168,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
   没有 `/dev` 块设备。
 - **`mprotect04` 的 PROT_EXEC 子例 TCONF**：`config.h` 没有 `HAVE_CLEAR_CACHE`
   （`__clear_cache` 可用性未探测），子例记 `SUITE_ENV`；补该宏 + 探针后即可运行。
-- **静态链接**：镜像内无动态加载器（`m18-infra-002` 已打通构建侧，镜像未启用），
+- **静态链接**：镜像内无动态加载器（构建侧已打通，镜像未启用），
   需要 DSO 的用例记 `SUITE_ENV`。
 
 ## 候选但未入子集（复评条件）
@@ -176,9 +176,9 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
 - `msync01/02/03`、`mmap02/03/04/11/13/17`、`mprotect01/02/03`、`munmap01/04`、
   `timerfd01`、`fcntl34`、`clone02`、`futex_wait01`、`nanosleep01`：在共享树被
   并发改写期间跑过，判定不可信；其中 `msync01`/`mmap02`/`mprotect02`/`munmap04`
-  命中上面的信号投递故障。复评：`m18-linux-024` 修复后在私人重放里逐个
+  命中上面的信号投递故障。复评： 修复后在私人重放里逐个
   `--only` 复跑，通过的再入子集。
-- `execve01`：`PATH` 已由 `m18-linux-018` 补入 supervisor，可按 `--only` 复跑确认后入子集。
+- `execve01`：`PATH` 已由 补入 supervisor，可按 `--only` 复跑确认后入子集。
 - `brk01`：见「已知边界」。
 
 ## 复现与复评

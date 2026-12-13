@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/k2_selftest.c b/arch/dadao/kernel/k2_selftest.c
 new file mode 100644
-index 000000000..875eb68ee
+index 000000000..99c7c0a75
 --- /dev/null
 +++ b/arch/dadao/kernel/k2_selftest.c
 @@ -0,0 +1,821 @@
@@ -32,7 +32,7 @@ index 000000000..875eb68ee
 + *   P12 four round trips (A, B, A, B) with different feature values in the two
 + *       *special* banks: the frame must hold ra0-ra63/rf0-rf63 exactly
 + * (checked inside the handler, after its own call/ret), and the live
-+ *       bank must be bit-identical after the exit.  m14-linux-022 — see the
++ *       bank must be bit-identical after the exit. — see the
 + *       P12 block below for what each of the three counts measures.
 + *   P3 an *unregistered* fault must terminate: the dispatcher has no default
 + *       for a page-table fault, names it, and stops with the monitor-segment
@@ -56,10 +56,10 @@ index 000000000..875eb68ee
 +#include <asm/setup.h>
 +#include <asm/trap.h>
 +
-+/*: One VA per superpage above the mapped RAM — outside the kernel's table. */
++/* One VA per superpage above the mapped RAM — outside the kernel's table. */
 +static unsigned long k2_probe_va;
 +
-+/*: The last two captured frames and their fault IPs. */
++/* The last two captured frames and their fault IPs. */
 +static struct pt_regs k2_snap[2];
 +static unsigned long k2_fault_ip[2];
 +static unsigned int k2_snap_n;
@@ -93,7 +93,7 @@ index 000000000..875eb68ee
 +
 +#define K2_MARK_COUNT	ARRAY_SIZE(k2_marks)
 +
-+/*: P5 only: how many marked slots the captured frame disagreed with. */
++/* P5 only: how many marked slots the captured frame disagreed with. */
 +static unsigned int k2_mark_mismatch;
 +static unsigned int k2_mark_check;
 +static unsigned int k2_first_mark;
@@ -310,7 +310,7 @@ index 000000000..875eb68ee
 +}
 +
 +/* -------------------------------------------------------------------------
-+ * P12: the RA and RF banks across the synchronous entry (m14-linux-022)
++ * P12: the RA and RF banks across the synchronous entry
 + * ------------------------------------------------------------------------- */
 +
 +/*

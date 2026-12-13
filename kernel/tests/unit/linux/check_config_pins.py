@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L1 gate: every ``CONFIG_DADAO_*`` symbol is pinned by every config slice.
 
-Why (``ISS-470``): the same accident happened twice in ``m14-linux-017`` (F30,
+Why (``ISS-470``): the same accident happened twice (F30,
 F41).  A new milestone symbol (`DADAO_K4_SWITCH_SELFTEST`, then
 `DADAO_K4_STACK_SELFTEST`) was added and one gate's slice did not name it, so
 that image inherited whatever the shared build tree carried: one run booted an

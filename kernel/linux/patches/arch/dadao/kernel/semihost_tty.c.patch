@@ -1,12 +1,12 @@
 diff --git a/arch/dadao/kernel/semihost_tty.c b/arch/dadao/kernel/semihost_tty.c
 new file mode 100644
-index 000000000..7284d7f64
+index 000000000..737b332a6
 --- /dev/null
 +++ b/arch/dadao/kernel/semihost_tty.c
 @@ -0,0 +1,272 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * Semihosting console character device (m18-linux-001, K6).
++ * Semihosting console character device (K6).
 + *
 + * The K6 boot path hands PID 1 to busybox `sh`, which needs a character
 + * device for stdin/stdout/stderr.  There is no UART and no VT on this
@@ -80,7 +80,7 @@ index 000000000..7284d7f64
 +}
 +
 +/*
-+ * The line being assembled (m18-linux-004, ISS-497).
++ * The line being assembled (ISS-497).
 + *
 + * Canonical mode means read() delivers at *least* one line and at most what
 + * the caller asked for: the driver keeps the unconsumed tail, so a caller with

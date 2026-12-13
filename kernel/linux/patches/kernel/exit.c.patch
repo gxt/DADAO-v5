@@ -1,5 +1,5 @@
 diff --git a/kernel/exit.c b/kernel/exit.c
-index 27e5cf81e..1ae2c1b22 100644
+index 27e5cf81e..e55e3f5f6 100644
 --- a/kernel/exit.c
 +++ b/kernel/exit.c
 @@ -43,6 +43,10 @@
@@ -8,7 +8,7 @@ index 27e5cf81e..1ae2c1b22 100644
  #include <linux/mutex.h>
 +
 +#ifdef CONFIG_DADAO
-+#include <asm/setup.h>		/* dadao_init_exit(): PID 1 exit (K6, m18-linux-001) */
++#include <asm/setup.h>		/* dadao_init_exit: PID 1 exit (K6) */
 +#endif
  #include <linux/futex.h>
  #include <linux/pipe_fs_i.h>
@@ -21,7 +21,7 @@ index 27e5cf81e..1ae2c1b22 100644
 +		if (unlikely(is_global_init(tsk))) {
 +#ifdef CONFIG_DADAO
 +			/*
-+			 * On Vast, PID 1 is the busybox shell (K6, m18-linux-001):
++			 * On Vast, PID 1 is the busybox shell (K6):
 +			 * `exit` is the normal end of the session, so return the
 +			 * status to the semihosting host instead of panicking.
 +			 */

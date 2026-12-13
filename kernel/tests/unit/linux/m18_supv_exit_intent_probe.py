@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """m18_supv_exit_intent_probe.py — supv exit-intent rewrite (ISS-m18-014).
 
-`m18-linux-029` showed that `cfx_umon cg5` is one shared frame: a task that
+The shared-frame case showed that `cfx_umon cg5` is one shared frame: a task that
 slept in the C half finds the four exit-intent words overwritten by the next
 entry, and `escape cfx_umon` then returns to the wrong mode/IP.  The supv
 return path (`DADAO_TRAP_RESTORE_AND_ESCAPE` -> `escape cfx_smon`) has the same
-single frame, so `m18-linux-031` rewrites rc8/rc9/rc10/rc11 there too.
+single frame, so the port rewrites rc8/rc9/rc10/rc11 there too.
 
 This probe is the deterministic oracle for that rewrite.  A K2 probe image
 (`kernel/tests/unit/linux/m18_supv_exit_intent_probe_kernel.patch`, applied to the

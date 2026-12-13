@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/stacktrace.h b/arch/dadao/include/asm/stacktrace.h
 new file mode 100644
-index 000000000..014579ccb
+index 000000000..b8383d667
 --- /dev/null
 +++ b/arch/dadao/include/asm/stacktrace.h
 @@ -0,0 +1,25 @@
@@ -17,7 +17,7 @@ index 000000000..014579ccb
 + * Is the live stack pointer on the current task's kernel stack?
 + *
 + * Required as soon as CONFIG_GENERIC_IRQ_ENTRY builds kernel/entry/common.o
-+ * (its exit path asks this under CONFIG_DEBUG_ENTRY), m14-linux-044.  SP is
++ * (its exit path asks this under CONFIG_DEBUG_ENTRY). SP is
 + * rb1 on this machine (asm/thread_info.h:dadao_stack_pointer()), so the test
 + * is the usual "same page frame as the task stack" one — the stack IS the
 + * thread_info here (THREAD_SIZE = PAGE_SIZE).

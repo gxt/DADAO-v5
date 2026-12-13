@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/k1_pt.c b/arch/dadao/mm/k1_pt.c
 new file mode 100644
-index 000000000..b91824e91
+index 000000000..77a3f5949
 --- /dev/null
 +++ b/arch/dadao/mm/k1_pt.c
 @@ -0,0 +1,369 @@
@@ -117,7 +117,7 @@ index 000000000..b91824e91
 +			       struct pt_regs *regs, unsigned long info)
 +{
 +#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
-+	/* K1/K2 evidence only (m20-linux-017): the delivery boot stays quiet. */
++	/* K1/K2 evidence only: the delivery boot stays quiet. */
 +	unsigned int pos = dadao_ptw_detail_pos(
 +		DADAO_CFX_READ(cfx_ptw, PTW_CG_FAULT, PTW_RC_FAULT));
 +

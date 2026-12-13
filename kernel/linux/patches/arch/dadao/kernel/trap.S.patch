@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/kernel/trap.S b/arch/dadao/kernel/trap.S
 new file mode 100644
-index 000000000..3c81d5ed1
+index 000000000..f5a06eac1
 --- /dev/null
 +++ b/arch/dadao/kernel/trap.S
 @@ -0,0 +1,2138 @@
@@ -109,7 +109,7 @@ index 000000000..3c81d5ed1
 + * `inner_cfx_code` is a hart property, not a task property: this task's C half
 + * may have slept (the page-fault channel takes `mmap_read_lock()` and
 + * allocates with `GFP_KERNEL`) while another task returned to user mode; that
-+ * task's `dadao_umon_enter_user()` re-establishes cfx_umon (m20-linux-009),
++ * task's `dadao_umon_enter_user` re-establishes cfx_umon,
 + * so the hart is no longer in the cfx_smon context this entry was running in.
 + * `escape cfx_smon` is only legal from cfx_smon, so first move the hart back
 + * with a supv->supv escape (the same transition as `dadao_umon_bootstrap`),
@@ -162,7 +162,7 @@ index 000000000..3c81d5ed1
 +	DADAO_RESTORE_CFX \tag
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
-+	 * Diagnostic (m14-linux-017 only): record the cg5 frame the escape is
++	 * Diagnostic (only): record the cg5 frame the escape is
 +	 * about to use.  rd30/rb31 are dead here (the restore below reloads
 +	 * them from the frame), so recording costs nothing but two stores.
 +	 * `dadao_supv_diag` = {cause_id, cause_ip, prev_run_mode, returns+1}.
@@ -433,7 +433,7 @@ index 000000000..3c81d5ed1
 +	.zero	8
 +
 +/*
-+ * ---- K4: the user-mode entry (m14-linux-016, contract-syscall) ----------
++ * ---- K4: the user-mode entry (contract-syscall) ----------
 + *
 + * Entering user mode is `escape cfx_umon` from the kernel's umon context
 + * (ADR-0066 D1): `dadao_umon_enter_user()` writes cfx_umon's exit intent from
@@ -453,7 +453,7 @@ index 000000000..3c81d5ed1
 +	DADAO_GPR_SAVE cfx_umon, dadao_umon_save
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
-+	 * m20-linux-014 RA0 phase: the capture just cleared the kernel's ra0
++	 *  RA0 phase: the capture just cleared the kernel's ra0
 +	 * (`rd2ra ra0, rd0, 1`).  Record that value before any C code runs, so
 +	 * the probe can prove the user's MRPTR never became the kernel's.  It is
 +	 * exactly 0 on a correct entry; removing the clear leaves the user's
@@ -479,14 +479,14 @@ index 000000000..3c81d5ed1
 +	 *
 +	 * A task's *own* kernel stack needs a per-task pointer the entry cannot
 +	 * read (it would come from `current`, i.e. from SP): that is
-+	 * m14-linux-017/020's switch_to/thread work, not single-frame K4.
++	 * 's switch_to/thread work, not single-frame K4.
 +	 */
 +	/*
 +	 * The stack this task's handler runs on: the top of its own kernel stack,
 +	 * parked in `dadao_user_stack_top` by `__switch_to()` (and again by
 +	 * `dadao_enter_user()`).  A cfx scratch slot cannot carry it — the
 +	 * capture below stages `rd4`/`rd5` through cg7 rc63/rc62 and would
-+	 * overwrite it (m14-linux-024).  A zero means no switch has run yet
++	 * overwrite it. A zero means no switch has run yet
 +	 * (early boot): fall back to the static entry stack, which is what the
 +	 * boot path used before K4 had tasks.
 +	 *
@@ -676,7 +676,7 @@ index 000000000..3c81d5ed1
 +	ret	rd0, 0
 +
 +	/*
-+	 * ---- the syscall body of the umon entry (m14-linux-023) --------------
++	 * ---- the syscall body of the umon entry --------------
 +	 *
 +	 * long dadao_call_syscall(struct pt_regs *regs, void *fn)
 +	 *
@@ -703,7 +703,7 @@ index 000000000..3c81d5ed1
 +	ret	rd0, 0
 +
 +	/*
-+	 * ---- K5 probe: the user program (m14-linux-023) ---------------------
++	 * ---- K5 probe: the user program ---------------------
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_syscall_selftest.c), so it must be
@@ -784,7 +784,7 @@ index 000000000..3c81d5ed1
 +#endif
 +
 +	/*
-+	 * ---- K5 probe: the user program for clone/thread (m14-linux-024) ----
++	 * ---- K5 probe: the user program for clone/thread ----
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_clone_selftest.c), so it must be
@@ -918,7 +918,7 @@ index 000000000..3c81d5ed1
 +
 +	/*
 +	 * ---- K5 probe: the user program for futex and user atomics ---------
-+	 * (m14-linux-025) ---------------------------------------------------
++	 *  ---------------------------------------------------
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_futex_selftest.c), so it must be assembled for
@@ -1468,7 +1468,7 @@ index 000000000..3c81d5ed1
 +#endif
 +
 +	/*
-+	 * ---- m14-linux-045 probe: the user program (work loop) --------------
++	 * ---- K5 probe: the user program (work loop) --------------
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/m45_entry_selftest.c), so it must be
@@ -1513,7 +1513,7 @@ index 000000000..3c81d5ed1
 +#endif
 +
 +	/*
-+	 * ---- K5 signal probe: the user program (m14-linux-046) --------------
++	 * ---- K5 signal probe: the user program --------------
 +	 *
 +	 * Copied into a user-accessible code page and entered at its first
 +	 * instruction (kernel/k5_signal_selftest.c), so it is position-independent
@@ -1995,7 +1995,7 @@ index 000000000..3c81d5ed1
 +#endif
 +
 +	/*
-+	 * ---- K4 probe: the user program (m14-linux-016) ---------------------
++	 * ---- K4 probe: the user program ---------------------
 +	 *
 +	 * The F5 case copies these instructions into a user-accessible page and
 +	 * enters user mode at its first instruction.  Kept in assembly so the
@@ -2020,7 +2020,7 @@ index 000000000..3c81d5ed1
 +
 +#if CONFIG_DADAO_K4_STACK_SELFTEST == 8
 +	/*
-+	 * ---- K4 stack S8: user-return mode switch (m20-linux-009) -----------
++	 * ---- K4 stack S8: user-return mode switch -----------
 +	 *
 +	 * The probe leaves the hart in cfx_smon (what a task that slept in an
 +	 * S-mode handler leaves behind) and then enters user mode.  If the
@@ -2081,7 +2081,7 @@ index 000000000..3c81d5ed1
 +
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
-+	 * ---- m20-linux-014 RA0 phase --------------------------------------
++	 * ---- RA0 phase --------------------------------------
 +	 *
 +	 * Entered at `dadao_k4_ra0_stub` (the C phase copies the whole block
 +	 * and computes the offset).  `rb10` is the user VA the hardware must
@@ -2133,7 +2133,7 @@ index 000000000..3c81d5ed1
 +
 +#ifdef CONFIG_DADAO_K4_SWITCH_SELFTEST
 +	/*
-+	 * m20-linux-014: the live kernel ra0 read immediately after the umon
++	 * the live kernel ra0 read immediately after the umon
 +	 * capture cleared it (kernel/trap.S `dadao_umon_excp`).  Zero on a
 +	 * correct entry; the RA0 probe reads it from C.
 +	 */

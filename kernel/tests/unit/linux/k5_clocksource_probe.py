@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_clocksource_probe.py — M14 K5 clock subsystem gate (`m14-linux-026`).
+"""k5_clocksource_probe.py — M14 K5 clock subsystem gate.
 
 `time_init()` now hands the two frozen registers (contract-see §3) to the
 generic Linux time subsystem: `dadao_clocksource` over `cfx_time` (1 GHz,
@@ -29,8 +29,7 @@ Everything expected are derived live, never restated:
 the named group goes red, restores with ``cp`` + md5 (never ``git checkout``),
 rebuilds and proves the image is green again.  The delivered-tick half is not
 asserted: ADR-0066 D5 keeps the supv row closed, so the TIMER stays pending
-while the kernel runs; user-mode timer coverage is the kselftest `timers` suite
-(`m20-testcases-046`).
+while the kernel runs; user-mode timer coverage is the kselftest `timers` suite.
 
 Exit status: 0 = every check passed; 1 = at least one FAIL; 2 = an input could
 not be derived (contract / image / build tree missing).
@@ -65,7 +64,7 @@ JOBS = os.environ.get("JOBS", "32")
 
 SCRATCH = (Path(os.environ.get("K5C_TMP")
                 or os.environ.get("DADAO_TMP")
-                or "/tmp/opencode/m14-linux-026") / "k5_clocksource_probe")
+                or "/tmp/opencode/k5-clocksource-probe") / "k5_clocksource_probe")
 
 CONTRACT_SEE = _REPO / ".tao" / "contracts" / "contract-see.md"
 SOURCE = linux_paths.linux_source_dir()

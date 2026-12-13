@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/mmu_context.h b/arch/dadao/include/asm/mmu_context.h
 new file mode 100644
-index 000000000..1764d7236
+index 000000000..cd1b25ba0
 --- /dev/null
 +++ b/arch/dadao/include/asm/mmu_context.h
 @@ -0,0 +1,114 @@
@@ -66,11 +66,11 @@ index 000000000..1764d7236
 + * space clone.
 + *
 + * The generic half still does the work: `copy_page_range()` write-protects both
-+ * sides and `do_wp_page()` (through `handle_mm_fault()`, m14-linux-035) makes
++ * sides and `do_wp_page` (through `handle_mm_fault`) makes
 + * the private copy on the first write; `dup_mmap()` ends with
 + * `flush_tlb_mm(oldmm)` (contract-tlb TLB-07/-11: a TLB hit is not re-walked).
 + *
-+ * K6 (m18-linux-001) adds one hook on top: `dadao_fork_stack()` eagerly copies
++ * K6 adds one hook on top: `dadao_fork_stack` eagerly copies
 + * the private writable user pages into the child and re-enables the parent's
 + * PTEs once the PFNs differ.  Why: the user-fault hand-over runs on the static
 + * supv frame and may not sleep, while a generic COW allocation can; eager copy
@@ -88,7 +88,7 @@ index 000000000..1764d7236
 +
 +static inline int arch_dup_mmap(struct mm_struct *oldmm, struct mm_struct *mm)
 +{
-+	/* K6 (m18-linux-001): eager COW for the private writable map. */
++	/* K6: eager COW for the private writable map. */
 +	dadao_fork_stack(oldmm, mm);
 +	return 0;
 +}

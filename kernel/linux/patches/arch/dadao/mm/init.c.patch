@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/mm/init.c b/arch/dadao/mm/init.c
 new file mode 100644
-index 000000000..66da44d8a
+index 000000000..5c2ba5759
 --- /dev/null
 +++ b/arch/dadao/mm/init.c
 @@ -0,0 +1,86 @@
@@ -26,7 +26,7 @@ index 000000000..66da44d8a
 +
 +/*
 + * Protection map: index = (VM_READ | VM_WRITE | VM_EXEC | VM_SHARED) bits of a
-+ * VMA (m14-linux-035, as arm64/riscv do it).  The `__P*` half is the private
++ * VMA (as arm64/riscv do it). The `__P*` half is the private
 + * mapping's protection and a writable private mapping is read-only there (the
 + * first store takes a fault and generic `do_wp_page()` copies); the `__S*` half
 + * is the shared mapping's.  DADAO PTE bits are per-permission (contract:
@@ -66,7 +66,7 @@ index 000000000..66da44d8a
 +	 * (4096) is not a page boundary here: `unmapped_area()` clamps its
 +	 * `low_limit` to `mmap_min_addr`, and `__get_unmapped_area()` then
 +	 * rejects the resulting non-page address with `-EINVAL`, so every
-+	 * non-`MAP_FIXED` `mmap` would fail (measured: m14-linux-028's A2).
++	 * non-`MAP_FIXED` `mmap` would fail (measured: A2).
 +	 * Round the minimum up to the machine's page size - the policy value is
 +	 * a floor, and the sysctl can still raise it later.
 +	 */

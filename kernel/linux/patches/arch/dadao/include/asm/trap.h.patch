@@ -1,6 +1,6 @@
 diff --git a/arch/dadao/include/asm/trap.h b/arch/dadao/include/asm/trap.h
 new file mode 100644
-index 000000000..e9398986f
+index 000000000..fda56f06d
 --- /dev/null
 +++ b/arch/dadao/include/asm/trap.h
 @@ -0,0 +1,131 @@
@@ -36,7 +36,7 @@ index 000000000..e9398986f
 +
 +/*
 + * `struct pt_regs.status` low 4 bits: the exception's *pre-entry* run mode as
-+ * the entry stubs record it (m14-linux-045).  `user_mode()` is
++ * the entry stubs record it. `user_mode` is
 + * `(status & 0x3) != 0`, so the stubs write this value for a user-mode entry and
 + * 0 for every privileged one; the raw `spec/DADAO-12` encoding (0b00 user
 + * 0b01 jail / 0b10 supv / 0b11 hypv) cannot be stored as-is (see the comment on
