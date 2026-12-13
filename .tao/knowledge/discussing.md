@@ -117,6 +117,7 @@
 
 - 事实：`tools/` 现场只剩 `infra/`（71 个门控与基础脚本，`Makefile` 91 处、29 个 Python 导入、约 90 个活文件引用）与在迁的 `host/`（`m23-hdl-002` → `hdl/host`）。
 - 用户目标：不再保留顶层 `tools/`；但 infra 作为底层设施/门控的“方法论归类”尚未定。候选：顶层 `infra/`（与 sdd/tdd 平级，需把 AGENTS 三分界补成四分界）、顶层 `ci/`（偏流水线）、`sdd/infra`（sdd 同时装规范与工程代码）、保持 `tools/infra`。
+- 待裁附带：是否增设「关键脚本 `--help` 冒烟」门控。`m23-kernel-002` 发现两类入口 `ImportError`（`build_musl` 迁移后）在 `make check` 全绿时仍静默失效；候选为对固定清单的脚本跑 `--help`/最小导入，或并入 L1。
 - 约束提醒：`.tao/infra` 不可行（隐藏目录名不是合法 Python 包名，29 处 `from tools.infra` 导入会失效）。未定前不建任务、不动目录。
 
 ## M24（仓库整理）
