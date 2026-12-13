@@ -2,12 +2,12 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-010`（取指/端口/访存 MCP 稳定）、`m22-chipyard-006`（切段分类与简单指令定义）
+**依赖**：`m22-chipyard-010`（已验证：取指/端口/访存 MCP 稳定）、`m22-chipyard-006`（切段分类与简单指令定义）
 **可并行分片**：否（`WumingCore` 主 FSM 单写者）
 **预估**：32–48 h
 **档位**：大改（微架构 + 全量回归，复核 ≤60 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-010` Accepted
+**派发条件**：`m22-chipyard-010` 已验证
 
 ## 背景
 
@@ -20,7 +20,7 @@
 1. 按 `m22-chipyard-006` 的分类，**回退纯时序切段**：写回级寄存、译码/操作数读切段、入口加拍、控制转移重排；保留功能必需的多周期（除法迭代、FP 多级/慢路径）并统一为 MCP 握手。
 2. 简单指令目标：执行 + 写回同拍（不做额外寄存级）；`cs.*`/`rrrr` 靠 `m22-chipyard-010` 的端口面保持 1 拍。
 3. 多周期单元统一 `start`/`done`：`mul`/`div`/`fpArith`/`fpSlow`/`fpMisc`；核在等待时不拆额外的写回级。
-4. 更新周期口径：`docs/core-wuming-cycle-model.md` 的逐族拍数按新实现重标；`contracts/wuming-cycles.yaml` 由既有生成器重生成（若仍被测试消费）；注明与 gem5 timing 退役无关。
+4. 更新周期口径：`docs/core-wuming-cycle-model.md` 的逐族拍数按新实现重标；`sdd/data/wuming-cycles.yaml` 由既有生成器重生成（若仍被测试消费）；注明与 gem5 timing 退役无关。
 5. 回归：`run_arch --cfx 4/5`、`tests/inst` 代表集、Tiny/TinyFPGA 等价；Vast 差异说明。
 6. **可达 FAIL ≥2 路**：① 把写回级寄存加回 ⇒ 简单指令拍数断言红；② 去掉除法的 `done` 等待 ⇒ 结果错/断言红。`cp`+md5 还原后绿。
 
@@ -37,7 +37,7 @@
 ## 约束
 
 - 独立 `git worktree`（分支 = 任务号）；chipyard 用 `private_source.sh chipyard m22-chipyard-011`；补丁只 `make_patch`。
-- 不改 ISA/ABI/`spec/`/`contracts/` 语义与版本号；不改 Gewu 语义。
+- 不改 ISA/ABI/`sdd/spec/`/`sdd/contracts/` 语义与版本号；不改 Gewu 语义。
 - 不追频率；不恢复 8-beat 队列；不新增流水级。
 - 完成区不写运行期路径。
 
