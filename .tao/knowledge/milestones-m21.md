@@ -31,7 +31,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-047 | 2026-12-13 20:05 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；canonical −0.405 基线） |
+| m21-chipyard-047 | 2026-12-13 16:20 | 8–12 h | MEM 窄 load / blkAddr 族（B 组优先；canonical −0.405 基线） |
 
 ## 已验证
 
