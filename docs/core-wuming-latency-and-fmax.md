@@ -120,6 +120,7 @@
 - `GewuCache[icache]`：**hit 616 / miss 2 / fill-done 2**；两条线路各填充 57 拍。
 - `fetchresp latency`：首访 2 个 beat 为 58（线路填充的起始 beat），其余 13 个首访 beat 与 603 个重复访问均为 **2 拍**（命中）。
 - 逐族总拍（命中）：`add.si`/`cmp.ui` 7、`shl.o`/`cs.n`/`add.uo` 8——比 hmon 直取少 1 拍；**翻译取指另有 3 拍 TLB 查表**（提交后、请求前），故 I-cache 命中相对 hmon 只省 1 拍，不是省 6 拍。
+- **口径提示（Gewu 结构重整后）**：本节的 Vast 内存窗口取指与 I-cache 数值测自重整前 RTL。重整后 `GewuTlb` 查表请求/响应各一拍寄存（`look.valid` 到 `hit.valid` 2 拍）、`GewuCache` 命中固定 4 拍（原 3 拍），内存窗口的 TLB/cache 拍数不再等于本节数值；当前拍型与变化表见 `docs/core-gewu-machine-state.md` 第 2.13 节，Tiny 与 Vast hmon SRAM 路径不受影响。
 
 ## 5. 与设计值 2/3 的差异，和两条改法的成本
 

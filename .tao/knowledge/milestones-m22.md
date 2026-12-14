@@ -34,7 +34,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-019 | 2026-12-15 03:30 | 8–16 h | Gewu 重整后时序与板上回归：50 MHz 综合 + 板上代表集（通过即接受） |
 | m22-testcases-008 | 2026-12-14 20:00 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 2026-12-14 20:00 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
 
@@ -42,6 +41,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-019 | 2026-12-15 07:50 | Gewu 重整后：50M 核组 WNS +0.249/0 failing（原 −1.9 路径已断）；板上 cfx5/9 例 PASS |
 | m22-testcases-007 | 2026-12-15 07:40 | cfx32 pmem：dma_src/dst 64 位；RTL 4 case 两平台、板上 pmem+ddr 50M PASS（板过即接受） |
 | m22-chipyard-018 | 2026-12-15 03:26 | GewuFile/Pmem/Time/外设边界 + 核接入寄存（断 ip→trapNum）；50M 核组 WNS +5.028（synth） |
 | m22-chipyard-017 | 2026-12-15 01:15 | GewuCache 重整：s1/s2 + 引擎独立队列；命中 4 拍；50M 核组 WNS +5.225（synth） |

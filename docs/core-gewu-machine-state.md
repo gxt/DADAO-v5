@@ -226,6 +226,19 @@
 - **MCP 预算**：寄存器读写 1 拍；数据面按设备参数，本期不设。
 - 两者都**没有**核内 SRAM 窗口（`cfx_blk` 的 `cg6` 16 块全 `exists=0`）；数据只经 DMA（`sdd/spec/DADAO-12`「cfx_blk - block device」）。
 
+### 2.13 结构重整后的拍数变化（实现回填）
+
+寄存器/握手边界重整不改变 ISA 语义与完成判据，但按边界数量改变固定拍与 MCP 延迟；下表是当前 RTL 的实际拍数后果（相对重整前）：
+
+| 路径 | 重整前 | 重整后（当前 RTL） | 依据 |
+| --- | --- | --- | --- |
+| `GewuCache` 命中 | 固定 3 拍（`sIdle`/`sLook`/`sResp`） | 固定 **4 拍**（含接受拍；`sIdle` → `sS1` 阵列/tag 读 → `sS2` 比较/响应寄存 → `sResp`；接受拍到 `resp.valid` 为 3 拍） | `s1`/`s2` 与响应寄存级 |
+| `GewuTlb` 查表命中 | 组合查表，同拍给 `hit` | `look.valid` 到 `hit.valid` **2 拍**（`lookReqR` 请求寄存 + `hitBitsR` 响应寄存）；`GewuPtw` 命中路径相应多 2 拍 | TLB 查表请求/响应各一拍寄存边界 |
+| `GewuPtw` / `GewuWalker` / `GewuTlbAd` | walker 组合输出直喂 A-D/页表端口 | `walkCtx` 在 `start` 拍捕获；`GewuPtw` 请求上下文先寄存；walker 的 L1/L2 地址先入 `addrReg`，PTE 缓存 tag/PLRU 命中结果寄存（命中不读内存，仍计 2 拍查表）；walker `mem.req`/`mem.resp` 与 A-D Get/Put 各一拍寄存；MCP 总拍不设固定值 | 所有跨模块组合锥由寄存请求/响应替代 |
+| `GewuFile` 异常/`escape` 入口 | 核事件同拍提交帧/计数器并组合输出 `redirect` | 输入寄存 1 拍 + `redirect` 输出寄存 1 拍；核在 `sRedir` 等 `redirect.valid`，相对同拍提交 **多 2 拍**；帧/计数器/redirect 同由寄存事件驱动 | 异常/`escape` 入口寄存与 `redirect` 寄存输出 |
+| `WumingMemUnit` 访存响应 | `resp`/`memData` 可由 cache 组合直连 | 请求在 `sIdle` 寄存；`resp`/`exc` 由响应寄存级输出，`memData` 只在寄存响应拍捕获；D-cache 命中路径随 3→4 拍同步多 1 拍 | MemUnit 请求/响应寄存与 `dataRespBeat` |
+| `GewuPmem` 命令发出 | `GewuFile` 寄存器直入引擎 | `START` 写后经 `pmemCmdValidR`/`pmemCmdR` 命令寄存器与 `Decoupled` 接受，DMA 启动多 1 拍；`busy`/`done`/`error` 寄存输出 | 命令/状态寄存边界 |
+
 ## 3. 三核参数面
 
 只定义参数与能力位，不实现。
