@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 new file mode 100644
-index 0000000..c89df24
+index 0000000..19d8c76
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,200 @@
 +// See LICENSE for license details.
 +//
 +// The wuming memory MCP boundary: one request at a time, stall until the
@@ -133,6 +133,13 @@ index 0000000..c89df24
 +  private val cacheReqFire = cache.map(_.io.core.req.fire).getOrElse(false.B)
 +  private val cacheResp = cache.map(_.io.core.resp.valid).getOrElse(false.B)
 +  for (dc <- cache) {
++    // The page-table port has its own request and response register stage so
++    // the PTW's `mem.req.bits`/cache response never cross this boundary
++    // combinationally.
++    val ptwReqValidR = RegInit(false.B)
++    val ptwReqBitsR = RegInit(0.U.asTypeOf(new GewuCacheRequest))
++    val ptwRespValidR = RegInit(false.B)
++    val ptwRespBitsR = RegInit(0.U.asTypeOf(new GewuCacheResponse))
 +    dc.io.core.req.valid := state === sCacheReq
 +    dc.io.core.req.bits.addr := reqAddr
 +    dc.io.core.req.bits.vaddr := reqVAddr
@@ -140,11 +147,20 @@ index 0000000..c89df24
 +    dc.io.core.req.bits.wdata := reqWdata
 +    dc.io.core.req.bits.wmask := reqWmask
 +    // The page-table and maintenance ports belong to the core's PTW and
-+    // `cfx5` sequencer; they are exposed unchanged.
-+    dc.io.ptw.req.valid := io.ptw.get.req.valid
-+    dc.io.ptw.req.bits := io.ptw.get.req.bits
-+    io.ptw.get.req.ready := dc.io.ptw.req.ready
-+    io.ptw.get.resp := dc.io.ptw.resp
++    // `cfx5` sequencer; the PTW request/response are captured into registers
++    // before reaching the cache or the core.
++    io.ptw.get.req.ready := !ptwReqValidR
++    when(io.ptw.get.req.valid && io.ptw.get.req.ready) {
++      ptwReqValidR := true.B
++      ptwReqBitsR := io.ptw.get.req.bits
++    }
++    dc.io.ptw.req.valid := ptwReqValidR
++    dc.io.ptw.req.bits := ptwReqBitsR
++    when(ptwReqValidR && dc.io.ptw.req.ready) { ptwReqValidR := false.B }
++    ptwRespValidR := dc.io.ptw.resp.valid
++    when(dc.io.ptw.resp.valid) { ptwRespBitsR := dc.io.ptw.resp.bits }
++    io.ptw.get.resp.valid := ptwRespValidR
++    io.ptw.get.resp.bits := ptwRespBitsR
 +    dc.io.maint.cmd.valid := io.maint.get.cmd.valid
 +    dc.io.maint.cmd.bits := io.maint.get.cmd.bits
 +    io.maint.get.cmd.ready := dc.io.maint.cmd.ready

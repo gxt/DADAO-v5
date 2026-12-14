@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
 new file mode 100644
-index 0000000..fc4188e
+index 0000000..7bff6a5
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,483 @@
 +// See LICENSE for license details.
 +//
 +// DADAO first-level TLB (`contract-tlb` TLB-01…TLB-37).
@@ -21,10 +21,12 @@ index 0000000..fc4188e
 +//   * the fetch table has no D state at all; the data table adds local D and
 +//     its pending bit.
 +//
-+// A lookup is combinational.  `nRequesters = 1` exposes one lookup port that
-+// selects the side with `isFetch`; `nRequesters = 2` exposes one port per side
-+// (port 0 = fetch, port 1 = data).  The walker parks the core, so one request
-+// is outstanding at a time.
++// A lookup request is captured into `lookReq` registers; the CAM compare runs
++// from those registers and its result (`hit` Valid) is captured into
++// `hitBits` before leaving the module.  `nRequesters = 1` exposes one lookup
++// port that selects the side with `isFetch`; `nRequesters = 2` exposes one
++// port per side (port 0 = fetch, port 1 = data).  The walker parks the core,
++// so one request is outstanding at a time.
 +//
 +// The module owns the entries, the match key, the A/D local/pending bits and
 +// the maintenance actions.  The A/D read-modify-write itself and the walk are
@@ -79,14 +81,16 @@ index 0000000..fc4188e
 +  val aPend = Bool()
 +}
 +
-+/** Lookup request: one access's virtual address and kind. */
++/** Lookup request: one access's virtual address, kind and captured context. */
 +class GewuTlbLookReq extends Bundle {
 +  val va = UInt(64.W)
 +  val isFetch = Bool()
 +  val isWrite = Bool()
++  val asid = UInt(16.W)
++  val runMode = UInt(2.W)
 +}
 +
-+/** Combinational hit answer. */
++/** Registered hit answer. */
 +class GewuTlbHit extends Bundle {
 +  val hit = Bool()
 +  val idx = UInt(8.W)
@@ -147,6 +151,8 @@ index 0000000..fc4188e
 +  val asidAny = Bool()
 +  val start = UInt(42.W)
 +  val size = UInt(64.W)
++  /** `start` zero-extended plus `size`, decoded once at command capture. */
++  val rangeEnd = UInt(64.W)
 +}
 +
 +class GewuTlbCmdResult extends Bundle {
@@ -230,13 +236,13 @@ index 0000000..fc4188e
 +  private val nTotal = p.totalEntries
 +
 +  val io = IO(new Bundle {
-+    val runMode = Input(UInt(2.W))
-+    /** `cfx_ptw_tlb_asid` . */
++    /** `cfx_ptw_tlb_asid` for the maintenance command probe. */
 +    val asid = Input(UInt(16.W))
 +
-+    /** Combinational lookup per requester. */
++    /** Registered lookup per requester: one-cycle Valid pulse in, one-cycle
++      * Valid hit out two clocks later. */
 +    val look = Vec(p.nRequesters, Input(Valid(new GewuTlbLookReq)))
-+    val hit = Vec(p.nRequesters, Output(new GewuTlbHit))
++    val hit = Vec(p.nRequesters, Output(Valid(new GewuTlbHit)))
 +
 +    /** Local A/D update of a successful hit. */
 +    val touch = Input(Valid(new GewuTlbTouch))
@@ -288,13 +294,32 @@ index 0000000..fc4188e
 +    }
 +  }
 +
-+  // ---- combinational lookup -------------------------------------------
-+  private def lookup(valid: Bool, lb: GewuTlbLookReq, side: UInt,
++  // ---- lookup request / response register boundary ----------------------
++  private val lookValidR = RegInit(VecInit(
++    Seq.fill(p.nRequesters)(false.B)))
++  private val lookReqR = RegInit(VecInit(
++    Seq.fill(p.nRequesters)(0.U.asTypeOf(new GewuTlbLookReq))))
++  private val hitValidR = RegInit(VecInit(
++    Seq.fill(p.nRequesters)(false.B)))
++  private val hitBitsR = RegInit(VecInit(
++    Seq.fill(p.nRequesters)(0.U.asTypeOf(new GewuTlbHit))))
++
++  for (r <- 0 until p.nRequesters) {
++    when(io.look(r).valid) {
++      lookReqR(r) := io.look(r).bits
++      lookValidR(r) := true.B
++    }.otherwise {
++      lookValidR(r) := false.B
++    }
++  }
++
++  // ---- lookup from the captured request -------------------------------
++  private def lookup(lb: GewuTlbLookReq, side: UInt,
 +                     isFetch: Bool): GewuTlbHit = {
 +    val la = lb.va
 +    def normalTag(va: UInt): UInt = Cat(va(41, 16), 0.U(16.W))
 +    def superTag(va: UInt): UInt = Cat(va(41, 29), 0.U(29.W))
-+    def asidMatch(e: GewuTlbEntry): Bool = e.g || e.asid === io.asid
++    def asidMatch(e: GewuTlbEntry): Bool = e.g || e.asid === lb.asid
 +
 +    val normalMatch = (0 until nNormal).map { i =>
 +      val e = entries(side)(i)
@@ -314,32 +339,38 @@ index 0000000..fc4188e
 +    val sel = entries(side)(hitIdx)
 +    val hitSuper = sel.superpage
 +    val hitFragOk = sel.pte(GewuTlbRules.fragBit(hitSuper, la))
-+    val hitHsjuOk = (sel.pte >> (60.U + io.runMode))(0)
++    val hitHsjuOk = (sel.pte >> (60.U + lb.runMode))(0)
 +    val hitRwxOk = Mux(isFetch, sel.pte(5),
 +      Mux(lb.isWrite, sel.pte(6), sel.pte(7)))
 +
 +    val res = Wire(new GewuTlbHit)
-+    res.hit := valid && hitAny
++    res.hit := hitAny
 +    res.idx := hitIdx
 +    res.pa := sel.pageBase | GewuTlbRules.pageOffset(hitSuper, la)
-+    res.fault := valid && hitAny && !(hitFragOk && hitHsjuOk && hitRwxOk)
++    res.fault := hitAny && !(hitFragOk && hitHsjuOk && hitRwxOk)
 +    // Spec order: a missing fragment is a miss class, HSJU and R/W/X are
 +    // permission classes; each produces one `cfx_ptw cg8 rc4` detail bit
 +    // (`DADAO-12「cfx_ptw - page table walker」`).  The cause is always `PTWFAULT`.
 +    res.detail := Mux(!hitFragOk,
 +      GewuTlbRules.missFragDetail(isFetch, hitSuper),
-+      Mux(!hitHsjuOk, GewuTlbRules.hsjuDetail(io.runMode),
++      Mux(!hitHsjuOk, GewuTlbRules.hsjuDetail(lb.runMode),
 +        GewuTlbRules.rwxDetail(isFetch, lb.isWrite)))
 +    res
 +  }
 +
 +  for (r <- 0 until p.nRequesters) {
-+    val side = if (p.nRequesters == 1) sideOf(io.look(0).bits.isFetch) else r.U
-+    val isFetch = if (p.nRequesters == 1) io.look(0).bits.isFetch else (r == 0).B
-+    io.hit(r) := lookup(io.look(r).valid, io.look(r).bits, side, isFetch)
-+    when(io.look(r).valid && io.hit(r).hit) {
-+      plruAccess(side, io.hit(r).idx)
++    val side = if (p.nRequesters == 1) sideOf(lookReqR(0).isFetch) else r.U
++    val isFetch = if (p.nRequesters == 1) lookReqR(0).isFetch else (r == 0).B
++    val now = lookup(lookReqR(r), side, isFetch)
++    when(lookValidR(r)) {
++      hitBitsR(r) := now
++      hitValidR(r) := true.B
++      when(now.hit) { plruAccess(side, now.idx) }
++    }.otherwise {
++      hitValidR(r) := false.B
 +    }
++    io.hit(r).valid := hitValidR(r)
++    io.hit(r).bits := hitBitsR(r)
 +  }
 +
 +  // ---- A/D update of a successful hit (the access happened) ------------
@@ -427,7 +458,7 @@ index 0000000..fc4188e
 +    Mux(ce.superpage, (BigInt(1) << 29).U(64.W), (BigInt(1) << 16).U(64.W))
 +  private val startLo: UInt = Cat(0.U(22.W), cp.start)
 +  private val pageEnd: UInt = Cat(0.U(22.W), ce.vaTag) + pageSize
-+  private val rangeEnd: UInt = startLo + cp.size
++  private val rangeEnd: UInt = cp.rangeEnd
 +  private val inScope: Bool = MuxLookup(cp.scope, false.B)(Seq(
 +    0.U -> true.B,
 +    // `VA`: the entry must *contain* `tlb_addr_start` (scope 1).

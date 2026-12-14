@@ -576,6 +576,11 @@
   - 摘要：**验证**：Tiny/Vast/TinyFPGA 由同一最终源重建 rc=0；`tdd/inst` 代表集 110/110；`run_arch --cfx 4,5 --platforms qemu,chipyard` 26 case × 2 平台 PASS（1 条既有 GAP）；同一最终源重建后 Tiny/TinyFPGA 的 `WumingCore.sv`/`WumingRegFile.sv`/`GewuFile.sv`/`WumingMemUnit.sv` 逐字节相同。相邻 EXEC 实测：`add.si` Tiny 5–6 / Vast 6（执行/写回 1 拍，`fetchresp latency` Tiny 2–3 / Vast 4–6），`cs.*`/`rrrr` 6，`ld.o` 11、`st.o` 12、`mul.uo` 11、`div.uo` 69、`ftadd` 11、`ftfma` 15、`ftdiv` 35（Tiny）。周期模型与 `sdd/data/wuming-cycles.yaml` 按执行/写回口径重标（去 `016`/`017` 两刀，保留 `018` rounder +2）。注入「恢复 M21 写回/译码两刀」⇒ `add.si` 拍数断言红、「去掉 `div.io.done` 等待」⇒ `div.uo` 结果错，均 `cp`+md5 还原重建回绿；九门控 rc=0。
   - 执行者：engineer
 
+- **2026-12-14 `m22-chipyard-016`**
+  - 摘要：**GewuPtw 重整：walkCtx/寄存边界/MCP 形态**。`GewuWalker` 在 `start` 拍捕获 `walkCtx`（`ptbr`/`asid`/`runMode`/`va`/`isFetch`/`isWrite`），L1/L2 地址从寄存器算并先入 `addrReg`，下一拍查 2×8 PLRU 叶子 PTE 缓存并把命中/数据寄存（`pteHitReg`/`pteDataReg`/`pteWayReg`）；`mem.req` 为寄存 Decoupled 输出、`mem.resp` 先入响应寄存器（`memRespValid`/`memRespData`/`memRespError`）；命中分支不调用 `enqueueGet`（PTE 缓存命中不读内存）。`GewuTlb` 查表请求入 `lookReqR`、比较结果入 `hitBitsR`（Valid 输出）；`GewuTlbCmd` 先寄存命令与 `rangeEnd` 再扫描，`done`/`error`/`errorAddr` 寄存输出；`GewuTlbAd` 拆出独立寄存的 `getReq`/`putReq` Decoupled 请求（写数据在 Put 捕获拍算并寄存）、响应寄存器与 `done`/`fault`/`pa` 寄存输出；`GewuPtw` 入口寄存请求上下文与命令，TLB 查表拆 `sLookReq`/`sLookWait`，只在寄存请求上仲裁（walker > A-D Get > A-D Put）；`WumingMemUnit.ptw` 增加请求/响应寄存器，不再把 `GewuPtw.mem.req.bits` 直连 cache；断开 `ptbr→walker→A-D→cache` 组合直达。`docs/core-gewu-machine-state.md` 同步 PTW 章节与 RTL 对账表；不改 `GewuFile.scala.patch`。
+  - 摘要：**验证**：`run_arch --cfx 4 --platforms chipyard` 22/22 PASS、`--cfx 5 --platforms chipyard` 3 PASS + 1 GAP（`arch-cache-004`）；Tiny/TinyFPGA 生成物去源位置与改前基线逐字节等价；可达 FAIL 三路（去 walker 出口寄存、PTE 命中分支读内存、`flush`→`invalid`）均 struct/用例红、`cp`+md5 还原后回绿；九门控 rc=0。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

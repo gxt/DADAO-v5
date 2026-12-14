@@ -83,16 +83,15 @@
 
 | 端口 | 方向 | 宽度 | 握手/语义 |
 | --- | --- | --- | --- |
-| `look.valid`/`look.va`/`look.isWrite` | in | 1/64/1 | 组合查表；每侧一个实例或 `side` 选择 |
-| `hit.hit`/`hit.pa`/`hit.fault`/`hit.detail`/`hit.idx` | out | 1/64/1/16/8 | 组合命中结果 |
+| `look.valid`/`look.va`/`look.isFetch`/`look.isWrite`/`look.asid`/`look.runMode` | in | 1/64/1/1/16/2 | 一拍 Valid 请求先入 `lookReqR` 寄存器；每侧一个实例或 `side` 选择 |
+| `hit.valid`/`hit.hit`/`hit.pa`/`hit.fault`/`hit.detail`/`hit.idx` | out | 1/1/64/1/16/8 | 寄存级命中结果（`hitBitsR`，Valid 在查表比较后一拍给出） |
 | `touch.valid`/`touch.idx`/`touch.isWrite` | in | 1/8/1 | 命中置 A/D（单拍） |
 | `fill.valid`/`fill.va`/`fill.superpage`/`fill.pte`/`fill.ptePa`/`fill.asid`/`fill.aPend`/`fill.dPend` | in | 1/64/1/64/64/16/1/1 | 走查成功后的填充（单拍） |
 | `victim.valid`/`victim.dirty`/`victim.idx`/`victim.pte`/`victim.ptePa` | out | 1/1/8/64/64 | 受害者；脏项由 A/D 引擎回写后再填充 |
-| `cmd.probe`/`cmd.clear`/`cmd.kill` | in | 索引+编码 | 维护命令执行体（由 `GewuTlbCmd` 驱动） |
-| `mem.req`/`mem.resp` | out/in | 64 位 beat | A/D 回写与走查共用顶层内存端口（仲裁在 `GewuPtw`） |
+| `cmd.probe`/`cmd.clear`/`cmd.kill` | in | 索引+编码 | 维护命令执行体（由 `GewuTlbCmd` 驱动）；A/D 回写端口在独立的 `GewuTlbAd` 上 |
 
-**状态机**：查表无 FSM（命中/填充都是单拍）。条目的原子 A/D 读改写是独立模块 `GewuTlbAd`（`sIdle`/`sGet`/`sGetWait`/`sPut`/`sPutWait`，失败保持条目并报 `PTWACCERR`），由 `GewuPtw` 启动；`GewuTlb` 只保存本地 A/D 位与挂起位。
-**MCP 预算**：查表 1 拍；填充 1 拍；A/D 回写每次 2 个 8 B 总线动作（读 PTE + 写回），失败即停。
+**状态机**：查表无 FSM；请求先寄存到 `lookReqR`、比较结果寄存到 `hitBitsR`（请求/响应各一拍寄存边界，CAM 比较由寄存请求驱动）；命中/填充均由寄存事件拍更新条目。条目的原子 A/D 读改写是独立模块 `GewuTlbAd`（`sIdle`/`sGet`/`sGetWait`/`sPut`/`sPutWait`，失败保持条目并报 `PTWACCERR`），由 `GewuPtw` 启动；`GewuTlb` 只保存本地 A/D 位与挂起位。
+**MCP 预算**：查表请求/响应寄存边界 2 拍（加组合 CAM）；填充 1 拍；A/D 回写每次 2 个 8 B 总线动作（读 PTE + 写回，Get/Put 请求与响应均寄存），失败即停。
 **参数**：`nSets=2`、`nWays=8`、`nSuperEntries=4`、`nRequesters`（wuming=1，wuqing=2）。表内没有 D 位开关：I 表不建 D 状态，由 `isFetch` 选表。
 
 ### 2.4 `GewuWalker`
@@ -103,14 +102,14 @@
 
 | 端口 | 方向 | 宽度 | 握手/语义 |
 | --- | --- | --- | --- |
-| `start`/`busy`/`done` | in/out | 1 | MCP：`start` 单拍，`done` 单拍 |
-| `req.va`/`req.isFetch`/`req.isWrite` | in | 64/1/1 | 走查请求 |
-| `ptbr`/`asid`/`runMode` | in | 40/16/2 | 走查上下文 |
-| `resp.pa`/`resp.fault`/`resp.detail`/`resp.info` | out | 64/1/16/64 | 叶子结果/故障 |
-| `mem.req`/`mem.resp` | out/in | 64 位 beat | PTE 读（经 `GewuPtw` 仲裁到 `GewuCache` 页表端口） |
+| `start`/`busy`/`done` | in/out | 1 | MCP：`start` 单拍并在该拍捕获 `walkCtx`，`done` 单拍寄存输出 |
+| `req.va`/`req.isFetch`/`req.isWrite` | in | 64/1/1 | 走查请求（`start` 拍捕获到 `walkCtx`） |
+| `ptbr`/`asid`/`runMode` | in | 40/16/2 | 走查上下文（只在 `start` 拍进入 `walkCtx` 寄存器） |
+| `resp.pa`/`resp.fault`/`resp.detail`/`resp.info` | out | 64/1/16/64 | 叶子结果/故障（`done` 寄存输出） |
+| `mem.req`/`mem.resp` | out/in | 64 位 beat | PTE 读：`mem.req` 为寄存/1 项 Queue 的 Decoupled 输出；`mem.resp` 先入响应寄存器（`memRespValid`/`memRespData`/`memRespError`）再进等待态；经 `GewuPtw` 仲裁到 `GewuCache` 页表端口 |
 
-**状态机**：`sIdle`、`sL1Req`、`sL1Wait`、`sLeafL1`、`sL2Req`、`sL2Wait`、`sLeafL2`（共 7 态）；超页在 `sLeafL1` 结束。
-**MCP 预算**：最多 2 次 PTE 读；每次为一次 `GewuCache` 往返（命中固定 3 拍，miss 另加 8 beat 行填充）；不设固定总拍数，`done` 为唯一完成判据。
+**状态机**：`sIdle`、`sL1Addr`、`sL1Look`、`sL1Decide`、`sL1Wait`、`sLeafL1`、`sL2Look`、`sL2Decide`、`sL2Wait`、`sLeafL2`（共 10 态）；L1/L2 地址先写入 `addrReg`，下一拍从地址寄存器读 PTE 缓存 tag/PLRU 并把命中/数据寄存（`pteHitReg`/`pteDataReg`/`pteWayReg`），叶子判定只用寄存结果；超页在 `sLeafL1` 结束。
+**MCP 预算**：最多 2 次 PTE 读；每次为一次 `GewuCache` 往返（命中固定 3 拍，miss 另加 8 beat 行填充）；PTE 缓存命中不读内存，但仍经 2 拍寄存级查 tag/PLRU 并计入 walk 多拍；不设固定总拍数，`done` 为唯一完成判据。
 **参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries=16`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存、参数不生效；Kaiwu-Vast 的 `GewuPtw` 为 2 组 × 8 路 = 16 项、PLRU、按叶子 PTE 物理地址索引、项存 PTE 原值，命令/硬件回写/条目淘汰使其失效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
 
 **术语边界**：本项目**没有 Rocket 的 L2TLB**。这里的 PTE 缓存是一个独立的小缓存（Vast 默认 **2 组 × 8 路 = 16 项、PLRU**），只缓存**叶子 PTE**；不含 Rocket L2TLB 的 non-leaf `pte_cache`、多级/分片结构或三级 PTW 流水。
@@ -123,22 +122,22 @@
 
 | 端口 | 方向 | 宽度 | 握手/语义 |
 | --- | --- | --- | --- |
-| `start`/`done`/`error`/`errorAddr` | in/out | 1/1/1/64 | 同步完成语义：`done` 在写指令返回前给出 |
-| `op`/`scope`/`asidAny`/`startAddr`/`size` | in | 2/2/1/42/64 | 已由 `GewuFile` 编码检查 |
-| `probe`/`clear`/`kill` | out | 索引+条目 | 驱动 `GewuTlb` |
+| `start`/`done`/`error`/`errorAddr` | in/out | 1/1/1/64 | 同步完成语义：`start` 捕获命令、地址、长度与 `rangeEnd` 译码到寄存器；`done`/`error`/`errorAddr` 寄存输出，在写指令返回前给出 |
+| `op`/`scope`/`asidAny`/`startAddr`/`size` | in | 2/2/1/42/64 | 已由 `GewuFile` 编码检查，先寄存再扫描 |
+| `probe`/`clear`/`kill` | out | 索引+条目 | 按寄存扫描索引（`side`/`idx`）驱动 `GewuTlb` |
 | `wb`/`wbDone` | out/in | `GewuTlbAdReq`/`GewuTlbAdDone` | 脏项 A/D 回写交给共享的 `GewuTlbAd`；页表内存端口由 `GewuPtw` 仲裁 |
 
-**状态机**：`sIdle`、`sScan`、`sWbWait`、`sDone`。
-**MCP 预算**：每条目 1 拍扫描；命中脏项时等一次 A/D 回写（2 个总线动作）；失败立即 `sDone`。
+**状态机**：`sIdle`、`sScan`、`sWbWait`、`sDone`；命令先寄存再扫描，扫描索引按寄存状态推进。
+**MCP 预算**：每条目 1 拍扫描；命中脏项时等一次 A/D 回写（2 个总线动作）；失败立即 `sDone`，条目保持、首错即停。
 **参数**：无几何参数；条目数从 `GewuTlb` 读。
 
 ### 2.6 `GewuPtw` 顶层
 
 **职责**：连接 `GewuFile.ptw` 寄存器面、`GewuTlb`（I/D）、`GewuWalker`、`GewuTlbCmd`，仲裁唯一的页表内存端口。
 
-**端口**：核侧 `req`（`va`/`isFetch`/`isWrite`）、`resp`（`pa`/`fault`/`detail`/`info`）、`cmd`/`cmdDone`；内存侧 `mem.req`/`mem.resp`（连接 `GewuCache` 的 `ptw` 端口）。
-**状态机**：`sIdle`、`sLook`、`sWalk`、`sFill`（命中在 `sLook` 内一拍应答；miss 进 `sWalk` 等走查，脏受害者先经 `GewuTlbAd` 写回再在 `sFill` 填表）。
-**MCP 预算**：查表 1 拍（命中）或走查完成（miss）；维护命令按 `GewuTlbCmd`。
+**端口**：核侧 `req`（`va`/`isFetch`/`isWrite`；入口捕获 `reqVa`/`reqFetch`/`reqWrite`/`reqAsid`/`reqRunMode`/`reqPtbr`）、`resp`（`pa`/`fault`/`detail`/`info`，寄存输出）、`cmd`/`cmdDone`（`cmd` 先入 `cmdPending`/`cmdReg` 寄存器，`cmdDone` 寄存输出）；内存侧 `mem.req`/`mem.resp`（只在寄存请求上仲裁：walker > A-D Get > A-D Put，经 `WumingMemUnit.ptw` 的请求/响应寄存边界连接 `GewuCache` 的 `ptw` 端口）。
+**状态机**：`sIdle`、`sLookReq`、`sLookWait`、`sWalk`、`sFill`（TLB 查表经 `sLookReq` 发一拍请求、`sLookWait` 等寄存 `hit.valid`；miss 进 `sWalk` 等走查，脏受害者先经 `GewuTlbAd` 写回再在 `sFill` 填表）。
+**MCP 预算**：查表经寄存边界（请求寄存器 + 响应寄存器）后应答；命中不读内存，走查完成（miss）或维护命令按 `GewuTlbCmd` / `GewuTlbAd`。
 **参数**：`maxOutstandingWalks`、`pteCacheEntries`（按机型，见 2.4）、I/D 请求者数。
 
 ### 2.7 `GewuCache`
@@ -165,7 +164,7 @@
 - **`GewuCacheRefill`**：按行 8 beat 填充（TileLink `Get`）；`start`/`done(valid,err)`/`line`；`done` 时整行已是寄存器，调用方再合并 store beat。
 - **`GewuCacheWriteback`**：脏行 8 beat 回写（TileLink `Put`）；失败保留行与脏位并报 `error`。
 - **`GewuCacheMaint`**：维护命令的查表/扫描/判定/回写；`all`/单行/区间三档；I/D 选择在核的 `cfx5` 定序器；同步完成。
-- **`GewuTlbAd`**：条目 A/D 原子 OR 回写；失败保持条目（TLB-16）。
+- **`GewuTlbAd`**：条目 A/D 原子 OR 回写；Get/Put 各自独立的寄存 Decoupled 请求（写数据在 Put 请求捕获拍由寄存读值与挂起位计算并寄存），响应先入寄存器，`done`/`fault`/`pa` 寄存输出；失败保持条目（TLB-16）。
 
 ### 2.9 `GewuLlc`
 
@@ -446,10 +445,10 @@
 <!-- RTL-RECON-BEGIN -->
 | 模块 | 源文件 | 类 | 状态机符号 |
 | --- | --- | --- | --- |
-| GewuPtw | GewuPtw.scala | GewuPtw | `sIdle` `sLook` `sWalk` `sFill` |
+| GewuPtw | GewuPtw.scala | GewuPtw | `sIdle` `sLookReq` `sLookWait` `sWalk` `sFill` |
 | GewuTlbCmd | GewuTlbCmd.scala | GewuTlbCmd | `sIdle` `sScan` `sWbWait` `sDone` |
 | GewuTlbAd | GewuPtw.scala | GewuTlbAd | `sIdle` `sGet` `sGetWait` `sPut` `sPutWait` |
-| GewuWalker | GewuWalker.scala | GewuWalker | `sIdle` `sL1Req` `sL1Wait` `sLeafL1` `sL2Req` `sL2Wait` `sLeafL2` |
+| GewuWalker | GewuWalker.scala | GewuWalker | `sIdle` `sL1Addr` `sL1Look` `sL1Decide` `sL1Wait` `sLeafL1` `sL2Look` `sL2Decide` `sL2Wait` `sLeafL2` |
 | GewuCache | GewuCache.scala | GewuCache | `sIdle` `sLook` `sResp` `sEvictWait` `sFillWait` `sMaint` |
 | GewuCacheRefill | GewuCacheRefill.scala | GewuCacheRefill | `sIdle` `sReq` `sWait` |
 | GewuCacheWriteback | GewuCacheWriteback.scala | GewuCacheWriteback | `sIdle` `sReq` `sWait` |
@@ -469,6 +468,10 @@
 | TLB 维护在 `GewuTlbCmd` | `sScan` / `sWbWait` | GewuTlbCmd.scala |
 | cache 维护在 `GewuCacheMaint` | `sLineDecide` / `sScanDecide` / `sWbWait` | GewuCacheMaint.scala |
 | TLB A/D 回写在 `GewuTlbAd` | `sGet` / `sPut` | GewuPtw.scala |
+| 走查上下文寄存与 PTE 命中寄存级 | `walkCtx` / `addrReg` / `pteHitReg` / `pteDataReg` / `memReqValid` / `memRespValid` | GewuWalker.scala |
+| TLB 查表请求/响应寄存边界 | `lookValidR` / `lookReqR` / `hitValidR` / `hitBitsR` | GewuTlb.scala |
+| 页表请求/响应在 MemUnit 寄存 | `ptwReqValidR` / `ptwReqBitsR` / `ptwRespValidR` / `ptwRespBitsR` | WumingMemUnit.scala |
+| PTE 缓存命中不读内存 | 寄存 `pteHitReg` 分支不调用 `enqueueGet`；`GewuWalker: pte-hit` | GewuWalker.scala |
 | cache 维护从核内移出 | `maint.cmd` / `maint.done` | GewuCache.scala |
 
 对照结论：TLB 与 cache 的阵列、填充/回写、维护命令已搬到 Gewu（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`/`GewuTlbAd`/`GewuCache*`），核只留 `req`/`resp` 与 `cfx5` 定序器；DMA 引擎已迁为 tile 侧 `GewuPmem`，时间基已迁为 tile 侧 `GewuTime`，核只保留命令/状态线与 trace 拍号（时间源见第 10 节）。

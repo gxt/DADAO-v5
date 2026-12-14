@@ -1,20 +1,22 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
 new file mode 100644
-index 0000000..4f49029
+index 0000000..2887029
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,185 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_ptw_tlb_control` execution (`contract-tlb` TLB-17/TLB-19/TLB-21/
 +// TLB-23/TLB-25/TLB-26/TLB-37).
 +//
-+// The command scans the fetch table first, then the data table, one entry per
-+// cycle.  A matching dirty entry under `clean`/`flush` is written back through
-+// the shared A/D engine (`GewuTlbAd`); a matching entry under `invalid` is
-+// dropped without a write-back.  The scan is entry-granular and stops at the
-+// first failed write-back: that entry keeps its state and nothing after it is
-+// processed (`TLB-37`).  `done` marks the command's final cycle; there is no
++// The command is captured into registers (`cmd` and the decoded `rangeEnd`)
++// before the scan starts.  The scan visits the fetch table first, then the data
++// table, one entry per cycle, using registered side/idx counters.  A matching
++// dirty entry under `clean`/`flush` is written back through the shared A/D
++// engine (`GewuTlbAd`); a matching entry under `invalid` is dropped without a
++// write-back.  The scan is entry-granular and stops at the first failed
++// write-back: that entry keeps its state and nothing after it is processed
++// (`TLB-37`).  `done`/`error`/`errorAddr` are registered outputs; there is no
 +// busy/done pair visible to software (the write instruction completes with
 +// it).
 +
@@ -37,7 +39,7 @@ index 0000000..4f49029
 +  val io = IO(new Bundle {
 +    /** `cfx_ptw_tlb_control` write, already encoding-checked by `GewuPtw`. */
 +    val start = Input(Valid(new GewuPtwCommand))
-+    /** Final cycle; `fault` means a write-back failed (PTWACCERR). */
++    /** Registered completion pulse; `fault` means a write-back failed (PTWACCERR). */
 +    val done = Output(Valid(new GewuPtwCmdDone))
 +
 +    // `GewuTlb` maintenance face.
@@ -55,6 +57,7 @@ index 0000000..4f49029
 +  private val state = RegInit(sIdle)
 +
 +  private val cmd = RegInit(0.U.asTypeOf(new GewuPtwCommand))
++  private val rangeEndReg = RegInit(0.U(64.W))
 +  private val side = RegInit(0.U(1.W))
 +  private val idx = RegInit(0.U(p.idxBits.W))
 +  // Probed entry state, kept for the post-write-back action.
@@ -62,12 +65,13 @@ index 0000000..4f49029
 +  private val probedAPend = RegInit(false.B)
 +  private val probedDPend = RegInit(false.B)
 +  private val probedPa = RegInit(0.U(64.W))
-+  private val failed = RegInit(false.B)
-+  private val failAddr = RegInit(0.U(64.W))
++  private val doneValid = RegInit(false.B)
++  private val doneFault = RegInit(false.B)
++  private val doneInfo = RegInit(0.U(64.W))
 +
-+  io.done.valid := state === sDone
-+  io.done.bits.fault := failed
-+  io.done.bits.info := failAddr
++  io.done.valid := doneValid
++  io.done.bits.fault := doneFault
++  io.done.bits.info := doneInfo
 +
 +  // Defaults; `sScan` drives the probe combinationally.
 +  io.probe.valid := false.B
@@ -86,6 +90,13 @@ index 0000000..4f49029
 +    printf(p"WumingPtw: tlb-kill side=${side} idx=${idx} op=${cmd.op}\n")
 +  }
 +
++  private def finish(): Unit = {
++    doneValid := true.B
++    doneFault := false.B
++    doneInfo := 0.U
++    state := sDone
++  }
++
 +  private def advance(): Unit = {
 +    when(idx + 1.U === p.entriesPerSide.U) {
 +      when(side === 0.U) {
@@ -93,7 +104,7 @@ index 0000000..4f49029
 +        idx := 0.U
 +        state := sScan
 +      }.otherwise {
-+        state := sDone
++        finish()
 +      }
 +    }.otherwise {
 +      idx := idx + 1.U
@@ -104,10 +115,12 @@ index 0000000..4f49029
 +  when(state === sIdle) {
 +    when(io.start.valid) {
 +      cmd := io.start.bits
++      rangeEndReg := Cat(0.U(22.W), io.start.bits.start) + io.start.bits.size
 +      side := 0.U
 +      idx := 0.U
-+      failed := false.B
-+      failAddr := 0.U
++      doneValid := false.B
++      doneFault := false.B
++      doneInfo := 0.U
 +      state := sScan
 +    }
 +  }
@@ -121,6 +134,7 @@ index 0000000..4f49029
 +    io.probe.bits.asidAny := cmd.asidAny
 +    io.probe.bits.start := cmd.start
 +    io.probe.bits.size := cmd.size
++    io.probe.bits.rangeEnd := rangeEndReg
 +    val r = io.probeResult
 +    when(r.match_ && r.dirty && cmd.op =/= 2.U) {
 +      // `clean`/`flush` of a dirty entry: write the pending A/D back first.
@@ -152,8 +166,9 @@ index 0000000..4f49029
 +      when(io.wbDone.bits.fault) {
 +        // Entry-level, stop at the first failure: the entry keeps its state
 +        // and nothing after it is processed (`contract-tlb` TLB-37).
-+        failed := true.B
-+        failAddr := probedPa
++        doneValid := true.B
++        doneFault := true.B
++        doneInfo := probedPa
 +        state := sDone
 +      }.otherwise {
 +        when(cmd.op === 1.U) {
@@ -170,6 +185,7 @@ index 0000000..4f49029
 +  }
 +
 +  when(state === sDone) {
++    doneValid := false.B
 +    state := sIdle
 +  }
 +}
