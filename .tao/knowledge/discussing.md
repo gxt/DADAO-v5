@@ -10,6 +10,8 @@
 
 > 已立册 `milestones-m21.md`；本节只留未裁项与实施口径（任务状态见台账）。`golden = wuming RTL`，Minor 与 wuqing 各自先对齐再对比。
 
+- **F1（待裁，2026-12-14，`m21-chipyard-049` reviewer 提出）同源参数口径**：`sdd/data/wuming-cycles.yaml` 现场 `memory_system.fetch_beats=1`、`xbar_latency=2`（M22 去切段后的 wuming 口径；周期模型 §1 R5 亦 1 beat），wuqing 当前 `WuqingParams` 为 `fetchBeats=8`（前端 8-beat 缓冲，`require(fetchBeats>=2)`）、`xbarLatency=4`（RTL 中除 dump 外未被引用）。待用户裁定：**wuqing 是否必须与 `sdd/data` 契约同值**？若同源 ⇒ S9/S11 改 2/1、`m21-chipyard-050` 前端按 1 beat 设计；若不同源 ⇒ 保留 §7“未对齐登记”，在 ADR-0069 D1 写明 DADAO 结构原因（`fetchBeats` 为前端 fq/缓冲深度、`xbarLatency` 为核侧设计值），050 按 8-beat 结构做。裁定前 050 不派。
+
 **M21（流水线）**：gem5 Minor + rtl-wuqing。M19 期间**因频率/时序而做的任务全部迁入**，编号保持 `m19-*`（历史编号不迁移，台账按任务书 `**项目里程碑**` 路由）。迁入 23 件：
 - 加拍/切段：`016` 写回级、`017` 译码/操作数读切段、`018` fpSlow 舍入切段、`023` 收敛两刀、`026` 第三刀、`041` 入口加一拍、`029` 控制转移拍重排
 - 运算单元流水化：`005` 迭代除法、`007` FMA 流水、`008` FP 加减乘切段、`010` FP 比较/转换时序、`012` 转换缩放切段、`014` 整数乘 DSP48
