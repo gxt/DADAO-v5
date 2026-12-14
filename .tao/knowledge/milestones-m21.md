@@ -22,6 +22,13 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（暂缓：本里程碑 100 MHz 不作目标） |
+| m21-chipyard-050 | 12–20 h | 前端按 Rocket 重整（s0/s1/s2 + fq + IBuf，T2） |
+| m21-chipyard-051 | 24–40 h | ID/EX 主干与冒险 Rocket 化（ID 单拍/三档前推/scoreboard WB/MEM 重定向，T3） |
+| m21-chipyard-052 | 16–24 h | MEM 拆分与迭代器（单次访存/迭代器/异常传递，退 046，T4） |
+| m21-chipyard-053 | 16–24 h | WB 提交边界/wbq 写口缓冲/MDU 统一写回（T5） |
+| m21-chipyard-054 | 16–24 h | Gewu MCP 接入与异步中断边界（架构写迁 WB，T6） |
+| m21-chipyard-055 | 8–12 h | 新结构周期重标与参数回写（T7） |
+| m21-chipyard-056 | 4–8 h | 新结构综合与结构判据验收（T8） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
