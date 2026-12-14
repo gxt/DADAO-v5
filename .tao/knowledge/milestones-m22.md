@@ -29,6 +29,11 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-015 | 8–16 h | Gewu 结构重整规格（Rocket 对齐）：模块边界/流水/MCP + 两条 21.6/1.9 ns 路径断点表 |
+| m22-chipyard-016 | 16–24 h | GewuPtw 重整：walker/A-D/维护边界寄存、PTE 缓存按 Rocket 形态 |
+| m22-chipyard-017 | 24–32 h | GewuCache 重整：Rocket s1/s2 + refill/writeback/maint 独立队列 |
+| m22-chipyard-018 | 16–24 h | GewuFile/Pmem/Time/外设边界 + 核接入寄存（断 ip→trapNum 等） |
+| m22-chipyard-019 | 8–16 h | Gewu 重整后时序与板上回归：50 MHz 综合 + 板上代表集（通过即接受） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
