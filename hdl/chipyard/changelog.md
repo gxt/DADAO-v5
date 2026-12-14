@@ -581,6 +581,11 @@
   - 摘要：**验证**：`run_arch --cfx 4 --platforms chipyard` 22/22 PASS、`--cfx 5 --platforms chipyard` 3 PASS + 1 GAP（`arch-cache-004`）；Tiny/TinyFPGA 生成物去源位置与改前基线逐字节等价；可达 FAIL 三路（去 walker 出口寄存、PTE 命中分支读内存、`flush`→`invalid`）均 struct/用例红、`cp`+md5 还原后回绿；九门控 rc=0。
   - 执行者：engineer
 
+- **2026-12-15 `m22-chipyard-017`**
+  - 摘要：**GewuCache 重整：s1/s2 请求流水、寄存响应与独立引擎边界**。`GewuCache` 的 `core`/`ptw` 请求先入 `s1Req` 寄存器（`addr`/`vaddr`/`write`/`wdata`/`wmask`/`requester`），`sS1` 只用 `s1Req` 的 VPO 索引阵列读与 tag 读，`sS2` 用 `s2Req` 的 PA tag 比较/命中判定/数据选择并把响应写入 `respValidR`/`respDataR`/`respErrorR`/`respPtwR`，`sResp` 从寄存器输出并用寄存数据完成 store hit 写阵列（命中固定 4 拍：接受 + s1 + s2 + 响应）；miss 在 `sS2` 锁存受害者行/行基址后再经 `sEvictStart`/`sFillStart` 启动引擎。`GewuCacheRefill`/`GewuCacheWriteback` 的 `start` 改为 `Decoupled` 并各自捕获请求寄存器（`reqValid`/`reqBase`、`reqBits`），`done`/`error`/`line` 保持寄存输出；`GewuCacheMaint` 的 `start` 改为 `Decoupled`，命令先入 `cmd`/`cmdPending` 再查表/扫描，脏项先锁存 `wbLine`/`wbLineBase` 再经寄存 `Decoupled` 写回请求启动，`done`/`error`/`errorAddr` 寄存输出；TL A/D 仍作用于单读口/单写口/单填充，wuming 保持单 outstanding。`docs/core-gewu-machine-state.md` 同步 Cache 章节与 RTL 对账表；不改 `GewuFile.scala.patch` 与 `sdd/spec`/`sdd/contracts`。
+  - 摘要：**验证**：`run_arch --cfx 5 --platforms chipyard` 3 PASS + 1 GAP（`arch-cache-004`）、`--cfx 4 --platforms chipyard` 22/22 PASS；Tiny/TinyFPGA 生成物去源位置与改前基线逐字节等价；实测命中接受→应答 4 拍；可达 FAIL 三路（`takeBits` 组合驱动 s1 阵列读、PA tag 比较改 VA、`invalidate` 改 `flush`）均 red、`cp`+md5 还原后回绿；50 MHz synthesis-only 资源 LUT 151569 / FF 127174 / BRAM 257 / DSP 38，50 MHz 核组 WNS +5.225 ns（0 failing），全设计 WNS −0.829 ns 落在 200 MHz MIG/AXI 组（不设门限）；九门控与文档对账 rc=0；未改 `GewuFile.scala.patch`。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

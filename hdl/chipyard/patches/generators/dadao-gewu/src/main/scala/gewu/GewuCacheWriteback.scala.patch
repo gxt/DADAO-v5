@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
 new file mode 100644
-index 0000000..0be7a2a
+index 0000000..87e96b2
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,110 @@
 +// See LICENSE for license details.
 +//
 +// Dirty-line write-back engine of `GewuCache`: eight 8-byte `Put`s on the
@@ -36,7 +36,8 @@ index 0000000..0be7a2a
 +  private val addrBits = edge.bundle.addressBits
 +
 +  val io = IO(new Bundle {
-+    val start = Input(Valid(new GewuCacheWritebackReq(p)))
++    /** Whole line to write back, captured into the request register. */
++    val start = Flipped(Decoupled(new GewuCacheWritebackReq(p)))
 +    /** One-cycle pulse; `bits` = a bus beat was refused (the line is kept). */
 +    val done = Output(Valid(Bool()))
 +    val busy = Output(Bool())
@@ -62,6 +63,16 @@ index 0000000..0be7a2a
 +  private val doneValid = RegInit(false.B)
 +  private val doneErr = RegInit(false.B)
 +
++  // One-entry request register: the start handshake is a Decoupled boundary
++  // and the FSM only starts from the captured line.
++  private val reqValid = RegInit(false.B)
++  private val reqBits = RegInit(0.U.asTypeOf(new GewuCacheWritebackReq(p)))
++  io.start.ready := !reqValid && state === sIdle
++  when(io.start.fire) {
++    reqValid := true.B
++    reqBits := io.start.bits
++  }
++
 +  io.done.valid := doneValid
 +  io.done.bits := doneErr
 +  io.busy := state =/= sIdle
@@ -75,10 +86,11 @@ index 0000000..0be7a2a
 +  io.mem.d.ready := state === sWait
 +
 +  when(state === sIdle) {
-+    when(io.start.valid) {
-+      base := io.start.bits.base
-+      buf := io.start.bits.line
++    when(reqValid) {
++      base := reqBits.base
++      buf := reqBits.line
 +      count := 0.U
++      reqValid := false.B
 +      state := sReq
 +    }
 +  }

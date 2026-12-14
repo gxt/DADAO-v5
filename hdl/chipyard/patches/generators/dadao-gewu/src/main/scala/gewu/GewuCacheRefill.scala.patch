@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
 new file mode 100644
-index 0000000..a14cbaa
+index 0000000..b004af6
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,113 @@
 +// See LICENSE for license details.
 +//
 +// Line-fill engine of `GewuCache`: eight 8-byte `Get`s on the TileLink A
@@ -23,6 +23,11 @@ index 0000000..a14cbaa
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLEdgeOut, TLBundleA, TLBundleD}
 +
++/** Cache-line base (PA) of a fill request. */
++class GewuCacheRefillReq extends Bundle {
++  val base = UInt(64.W)
++}
++
 +class GewuCacheRefill(
 +  p: GewuCacheGeometry,
 +  edge: TLEdgeOut,
@@ -31,8 +36,8 @@ index 0000000..a14cbaa
 +  private val addrBits = edge.bundle.addressBits
 +
 +  val io = IO(new Bundle {
-+    /** Cache-line base (PA). */
-+    val start = Input(Valid(UInt(64.W)))
++    /** Cache-line base (PA), captured into the request register. */
++    val start = Flipped(Decoupled(new GewuCacheRefillReq))
 +    /** One-cycle pulse; `bits` = a bus beat was refused. */
 +    val done = Output(Valid(Bool()))
 +    /** Line content of the finished fill. */
@@ -60,6 +65,16 @@ index 0000000..a14cbaa
 +  private val doneValid = RegInit(false.B)
 +  private val doneErr = RegInit(false.B)
 +
++  // One-entry request register: the start handshake is a Decoupled boundary
++  // and the FSM only starts from the captured base.
++  private val reqValid = RegInit(false.B)
++  private val reqBase = RegInit(0.U(64.W))
++  io.start.ready := !reqValid && state === sIdle
++  when(io.start.fire) {
++    reqValid := true.B
++    reqBase := io.start.bits.base
++  }
++
 +  io.done.valid := doneValid
 +  io.done.bits := doneErr
 +  io.line := buf
@@ -73,9 +88,10 @@ index 0000000..a14cbaa
 +  io.mem.d.ready := state === sWait
 +
 +  when(state === sIdle) {
-+    when(io.start.valid) {
-+      base := io.start.bits
++    when(reqValid) {
++      base := reqBase
 +      count := 0.U
++      reqValid := false.B
 +      state := sReq
 +    }
 +  }

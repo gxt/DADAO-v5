@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
 new file mode 100644
-index 0000000..17b9ba7
+index 0000000..b8de874
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
-@@ -0,0 +1,293 @@
+@@ -0,0 +1,309 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_cache_ctrl` execution: `clean`/`invalidate`/`flush` over `all`, one line
@@ -31,7 +31,7 @@ index 0000000..17b9ba7
 +class GewuCacheMaint(p: GewuCacheGeometry) extends Module {
 +  val io = IO(new Bundle {
 +    /** Command, already encoding-checked by the core (`CACHE-11…CACHE-14`). */
-+    val start = Input(Valid(new GewuCacheMaintCmd))
++    val start = Flipped(Decoupled(new GewuCacheMaintCmd))
 +    /** One-cycle completion pulse; `bits` = a write-back was refused. */
 +    val done = Output(Valid(Bool()))
 +    val errorAddr = Output(UInt(64.W))
@@ -58,15 +58,18 @@ index 0000000..17b9ba7
 +      }
 +    }
 +    val wb = new Bundle {
-+      val start = Output(Valid(new GewuCacheWritebackReq(p)))
++      val start = Decoupled(new GewuCacheWritebackReq(p))
 +      val done = Input(Valid(Bool()))
 +    }
 +  })
 +
-+  private val sIdle :: sLineLook :: sLineDecide :: sWbWait :: sScanRead :: sScanDecide :: sScanWbWait :: Nil = Enum(7)
++  private val sIdle :: sLineLook :: sLineDecide :: sLineWbStart :: sWbWait :: sScanRead :: sScanDecide :: sScanWbStart :: sScanWbWait :: Nil = Enum(9)
 +  private val state = RegInit(sIdle)
 +
++  // One-entry command register: the Decoupled handshake accepts the command
++  // and the scan starts from the captured fields.
 +  private val cmd = RegInit(0.U.asTypeOf(new GewuCacheMaintCmd))
++  private val cmdPending = RegInit(false.B)
 +  private val idx = RegInit(0.U(log2Ceil(p.sets * p.ways).W))
 +  /** Group of the array read that is being used: it stays at the command's
 +    * group (or the current scan entry) after the read cycle, because the tag
@@ -76,6 +79,7 @@ index 0000000..17b9ba7
 +  private val setNow = WireDefault(setReg)
 +  private val cmdLineBase = RegInit(0.U(64.W))
 +  private val wbLineBase = RegInit(0.U(64.W))
++  private val wbLine = RegInit(VecInit(Seq.fill(p.beats)(0.U(64.W))))
 +  private val doneValid = RegInit(false.B)
 +  private val doneErr = RegInit(false.B)
 +  private val errAddr = RegInit(0.U(64.W))
@@ -86,6 +90,12 @@ index 0000000..17b9ba7
 +  io.errorAddr := errAddr
 +  io.busy := state =/= sIdle
 +  doneValid := false.B
++
++  io.start.ready := !cmdPending && state === sIdle
++  when(io.start.fire) {
++    cmd := io.start.bits
++    cmdPending := true.B
++  }
 +
 +  // Defaults; the states below drive them.
 +  io.arr.read.en := false.B
@@ -140,15 +150,15 @@ index 0000000..17b9ba7
 +
 +  // ---- one line (`scope = 1`) -------------------------------------------
 +  when(state === sIdle) {
-+    when(io.start.valid) {
-+      cmd := io.start.bits
-+      cmdLineBase := GewuCacheRules.lineBaseOf(p, io.start.bits.addr)
-+      when(io.start.bits.scope === 1.U) {
++    when(cmdPending) {
++      cmdPending := false.B
++      cmdLineBase := GewuCacheRules.lineBaseOf(p, cmd.addr)
++      when(cmd.scope === 1.U) {
 +        // A missing line is a successful no-op (`CACHE-16`: only the line that
 +        // *contains* `addr` is affected, and there is none).
 +        io.arr.read.en := true.B
-+        setNow := GewuCacheRules.indexOf(p, io.start.bits.addr)
-+        setReg := GewuCacheRules.indexOf(p, io.start.bits.addr)
++        setNow := GewuCacheRules.indexOf(p, cmd.addr)
++        setReg := GewuCacheRules.indexOf(p, cmd.addr)
 +        state := sLineLook
 +      }.otherwise {
 +        // `all` and the PA range enumerate the table and filter by the line's
@@ -159,8 +169,8 @@ index 0000000..17b9ba7
 +    }
 +  }
 +
-+  // The array read was issued in the accept cycle; this cycle is the read
-+  // latency, the next one compares and acts.
++  // The array read was issued in the command-start cycle; this cycle is the
++  // read latency, the next one compares and acts.
 +  when(state === sLineLook) { state := sLineDecide }
 +
 +  when(state === sLineDecide) {
@@ -175,10 +185,8 @@ index 0000000..17b9ba7
 +      if (p.withDirty) {
 +        when(io.arr.tags(cmdWay).dirty.get) {
 +          wbLineBase := cmdLineBaseOf
-+          io.wb.start.valid := true.B
-+          io.wb.start.bits.base := cmdLineBaseOf
-+          io.wb.start.bits.line := io.arr.lines(cmdWay)
-+          state := sWbWait
++          wbLine := io.arr.lines(cmdWay)
++          state := sLineWbStart
 +        }.otherwise {
 +          printf(p"$tag: cmd op=1 scope=1 line=0x${Hexadecimal(cmdLineBase)} clean=1 cycle=${io.cycle}\n")
 +          complete(false.B, 0.U)
@@ -193,10 +201,8 @@ index 0000000..17b9ba7
 +      if (p.withDirty) {
 +        when(io.arr.tags(cmdWay).dirty.get) {
 +          wbLineBase := cmdLineBaseOf
-+          io.wb.start.valid := true.B
-+          io.wb.start.bits.base := cmdLineBaseOf
-+          io.wb.start.bits.line := io.arr.lines(cmdWay)
-+          state := sWbWait
++          wbLine := io.arr.lines(cmdWay)
++          state := sLineWbStart
 +        }.otherwise {
 +          dropLine(cmdIdx, cmdWay)
 +          printf(p"$tag: cmd op=3 scope=1 line=0x${Hexadecimal(cmdLineBase)} idx=${cmdIdx} way=${cmdWay} cycle=${io.cycle}\n")
@@ -253,10 +259,8 @@ index 0000000..17b9ba7
 +      if (p.withDirty) {
 +        when(scanTag.dirty.get) {
 +          wbLineBase := scanBase
-+          io.wb.start.valid := true.B
-+          io.wb.start.bits.base := scanBase
-+          io.wb.start.bits.line := io.arr.lines(scanWay)
-+          state := sScanWbWait
++          wbLine := io.arr.lines(scanWay)
++          state := sScanWbStart
 +        }.otherwise {
 +          when(cmd.op === 3.U) { dropLine(scanSet, scanWay) }
 +          printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} line=0x${Hexadecimal(scanBase)} clean=1 cycle=${io.cycle}\n")
@@ -271,7 +275,19 @@ index 0000000..17b9ba7
 +    }
 +  }
 +
-+  // ---- write-back completion --------------------------------------------
++  // ---- write-back request / completion ----------------------------------
++  when(state === sLineWbStart) {
++    io.wb.start.valid := true.B
++    io.wb.start.bits.base := wbLineBase
++    io.wb.start.bits.line := wbLine
++    when(io.wb.start.ready) { state := sWbWait }
++  }
++  when(state === sScanWbStart) {
++    io.wb.start.valid := true.B
++    io.wb.start.bits.base := wbLineBase
++    io.wb.start.bits.line := wbLine
++    when(io.wb.start.ready) { state := sScanWbWait }
++  }
 +  when(state === sWbWait && io.wb.done.valid) {
 +    when(io.wb.done.bits) {
 +      // The dirty line is the only copy: keep it (and its dirty bit) and

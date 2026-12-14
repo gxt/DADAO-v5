@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
 new file mode 100644
-index 0000000..066ee40
+index 0000000..a478e24
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
-@@ -0,0 +1,715 @@
+@@ -0,0 +1,728 @@
 +// See LICENSE for license details.
 +//
 +// DADAO first-level cache (`contract-cache` CACHE-01…CACHE-30).
@@ -29,14 +29,15 @@ index 0000000..066ee40
 +//                  the same choice as the I-TLB having no D bit.
 +//
 +// Hit latency is fixed by the structure, not by a fast path: a request is
-+// accepted in the idle cycle (the array read is issued with the VPO index),
-+// the tag compare and the data capture happen in `sLook`, and the response is
-+// presented in `sResp` — three cycles from `req.fire` to `resp.valid`,
-+// counting the acceptance cycle.  A store hit writes the merged beat in that
-+// same `sResp` cycle from the captured register, so the read-to-write cone
-+// never crosses the array write port (one write port keeps the intended
-+// 1-read/1-write block-RAM shape; two write ports are lowered to a register
-+// array that Vivado refuses).
++// accepted into the `s1_req` register in the idle cycle, the VPO-indexed array
++// and tag read run from that register in `s1`, the PA tag compare, hit/miss
++// decision and data selection happen in `s2` and write the response register,
++// and the response register is presented in `sResp` — four cycles from
++// `req.fire` to `resp.valid`, counting the acceptance cycle.  A store hit
++// writes the merged beat in `sResp` from the captured register, so the
++// read-to-write cone never crosses the array write port (one write port keeps
++// the intended 1-read/1-write block-RAM shape; two write ports are lowered to
++// a register array that Vivado refuses).
 +//
 +// The per-job engines are separate modules:
 +//   `GewuCacheArray`      tag/data arrays, LRU ages, victim selection;
@@ -149,6 +150,17 @@ index 0000000..066ee40
 +class GewuCacheResponse extends Bundle {
 +  val data = UInt(64.W)
 +  val error = Bool()
++}
++
++/** One entry of the cache request pipeline (`s1_req`/`s2_req`): the accepted
++  * request plus which port issued it (`requester` true = page-table port). */
++class GewuCacheStageReq extends Bundle {
++  val addr = UInt(64.W)
++  val vaddr = UInt(64.W)
++  val write = Bool()
++  val wdata = UInt(64.W)
++  val wmask = UInt(8.W)
++  val requester = Bool()
 +}
 +
 +/** Internal maintenance command (`cfx5`; `CACHE-09`).
@@ -365,43 +377,40 @@ index 0000000..066ee40
 +    if (!p.readOnly) Some(Module(new GewuCacheWriteback(p, edge, srcBits))) else None
 +  private val maint = Module(new GewuCacheMaint(p))
 +
-+  // ---- request context ---------------------------------------------------
-+  // Engine starts are one-cycle pulses driven by the sequences below.
-+  refill.io.start.valid := false.B
-+  refill.io.start.bits := 0.U
-+  for (w <- writeback) {
-+    w.io.start.valid := false.B
-+    w.io.start.bits := 0.U.asTypeOf(new GewuCacheWritebackReq(p))
-+  }
-+
-+  private val reqAddr = RegInit(0.U(64.W))
-+  private val reqVAddr = RegInit(0.U(64.W))
-+  private val reqWrite = RegInit(false.B)
-+  private val reqWdata = RegInit(0.U(64.W))
-+  private val reqMask = RegInit(0.U(8.W))
-+  private val reqPtw = RegInit(false.B)
-+  // Victim of the miss being served, latched with its line base while the
-+  // array read output still holds the looked-up group.
++  // ---- pipeline / response registers ------------------------------------
++  private val s1Valid = RegInit(false.B)
++  private val s1Req = RegInit(0.U.asTypeOf(new GewuCacheStageReq))
++  private val s2Valid = RegInit(false.B)
++  private val s2Req = RegInit(0.U.asTypeOf(new GewuCacheStageReq))
++  // Victim of the miss being served, latched in `s2` before the write-back
++  // engine is started.
 +  private val victimWay = RegInit(0.U(p.wayBits.W))
 +  private val victimTag = RegInit(0.U(p.tagBits.W))
++  private val victimLine = RegInit(VecInit(Seq.fill(p.beats)(0.U(64.W))))
 +  private val wbBase = RegInit(0.U(64.W))
-+  // Response stage (`sResp`).
++  // Response stage (`sResp`): the external response is driven only from these
++  // registers.
++  private val respValidR = RegInit(false.B)
++  private val respDataR = RegInit(0.U(64.W))
++  private val respErrorR = RegInit(false.B)
++  private val respPtwR = RegInit(false.B)
 +  private val respWay = RegInit(0.U(p.wayBits.W))
 +  private val respBeat = RegInit(0.U(p.beatBits.W))
 +  private val respWrite = RegInit(false.B)
-+  private val respData = RegInit(0.U(64.W))
++  private val respHit = RegInit(false.B)
 +
-+  private val reqIdx = GewuCacheRules.indexOf(p, reqVAddr)
-+  private val reqTag = GewuCacheRules.tagOf(p, reqAddr)
-+  private val reqBeat = GewuCacheRules.beatOf(p, reqAddr)
-+  private val reqLineBase = GewuCacheRules.lineBaseOf(p, reqAddr)
++  private val s1Idx = GewuCacheRules.indexOf(p, s1Req.vaddr)
++  private val s2Idx = GewuCacheRules.indexOf(p, s2Req.vaddr)
++  private val s2Tag = GewuCacheRules.tagOf(p, s2Req.addr)
++  private val s2Beat = GewuCacheRules.beatOf(p, s2Req.addr)
++  private val s2LineBase = GewuCacheRules.lineBaseOf(p, s2Req.addr)
 +  /** Address-ordered byte mask of the write (`Cat` puts byte 0 first). */
 +  private val reqByteMask = Cat((0 until 8).map(i =>
-+    Mux(reqMask(i), "hff".U(8.W), 0.U(8.W))))
++    Mux(s2Req.wmask(i), "hff".U(8.W), 0.U(8.W))))
 +
 +  /** Merge one address-ordered beat with `wdata` under `mask`. */
 +  private def mergeBeat(old: UInt): UInt =
-+    (old & ~reqByteMask) | (reqWdata & reqByteMask)
++    (old & ~reqByteMask) | (s2Req.wdata & reqByteMask)
 +
 +  // Elaboration-time simulation stamp for the evidence log (the host needs
 +  // the order of the events, not the core's cycle counter).
@@ -417,69 +426,79 @@ index 0000000..066ee40
 +    edge.manager.supportsGetSafe(a(addrBits - 1, 0), lgSize)
 +  private def putOkAt(a: UInt): Bool =
 +    edge.manager.supportsPutPartialSafe(a(addrBits - 1, 0), lgSize)
-+  private val lastBeatAddr = reqLineBase + ((p.beats - 1) * 8).U
-+  private val getOk = getOkAt(reqAddr) && getOkAt(reqLineBase) && getOkAt(lastBeatAddr)
-+  private val putOk = putOkAt(reqAddr)
++  private val lastBeatAddr = s2LineBase + ((p.beats - 1) * 8).U
++  private val getOk = getOkAt(s2Req.addr) && getOkAt(s2LineBase) && getOkAt(lastBeatAddr)
++  private val putOk = putOkAt(s2Req.addr)
 +
 +  // ---- response plumbing -------------------------------------------------
-+  io.core.resp.valid := false.B
-+  io.core.resp.bits := 0.U.asTypeOf(new GewuCacheResponse)
-+  io.ptw.resp.valid := false.B
-+  io.ptw.resp.bits := 0.U.asTypeOf(new GewuCacheResponse)
-+  private def respond(data: UInt, error: Bool): Unit = {
-+    io.core.resp.valid := !reqPtw
-+    io.core.resp.bits.error := error
-+    io.core.resp.bits.data := Mux(reqPtw, 0.U(64.W), data)
-+    io.ptw.resp.valid := reqPtw
-+    io.ptw.resp.bits.error := error
-+    io.ptw.resp.bits.data := Mux(reqPtw, data, 0.U(64.W))
-+  }
++  // Every response is presented from the register stage; `respWrite` marks a
++  // store-hit whose write data (`respDataR`) is the merged beat.
++  io.core.resp.valid := respValidR && !respPtwR
++  io.core.resp.bits.data :=
++    Mux(respPtwR, 0.U(64.W), Mux(respWrite, 0.U(64.W), respDataR))
++  io.core.resp.bits.error := respErrorR
++  io.ptw.resp.valid := respValidR && respPtwR
++  io.ptw.resp.bits.data :=
++    Mux(respPtwR, Mux(respWrite, 0.U(64.W), respDataR), 0.U(64.W))
++  io.ptw.resp.bits.error := respErrorR
 +
 +  // ---- FSM ---------------------------------------------------------------
-+  private val sIdle :: sLook :: sResp :: sEvictWait :: sFillWait :: sMaint :: Nil = Enum(6)
++  private val sIdle :: sS1 :: sS2 :: sResp :: sEvictStart :: sEvictWait :: sFillStart :: sFillWait :: sMaint :: Nil = Enum(9)
 +  private val state = RegInit(sIdle)
 +
++  private def respond(data: UInt, error: Bool, ptw: Bool): Unit = {
++    respValidR := true.B
++    respDataR := data
++    respErrorR := error
++    respPtwR := ptw
++    state := sResp
++  }
++
++  // Per-cycle defaults for the one-cycle response registers.
++  respValidR := false.B
++  respHit := false.B
++  respWrite := false.B
++  s1Valid := false.B
++  s2Valid := false.B
++
++  // ---- request acceptance ------------------------------------------------
 +  private val idle = state === sIdle
-+  private val takeCmd = idle && io.maint.cmd.valid
++  maint.io.start.valid := io.maint.cmd.valid && idle
++  maint.io.start.bits := io.maint.cmd.bits
++  io.maint.cmd.ready := maint.io.start.ready && idle
++  private val takeCmd = io.maint.cmd.valid && io.maint.cmd.ready
 +  private val takePtw = idle && !takeCmd && io.ptw.req.valid
-+  private val takeCore = idle && !takeCmd && !takePtw && io.core.req.valid
-+  io.maint.cmd.ready := idle
 +  io.ptw.req.ready := idle && !takeCmd
++  private val takeCore = idle && !takeCmd && !takePtw && io.core.req.valid
 +  io.core.req.ready := idle && !takeCmd && !takePtw
 +
 +  private val takeBits = Mux(takePtw, io.ptw.req.bits, io.core.req.bits)
-+  when(takePtw || takeCore) {
-+    reqAddr := takeBits.addr
-+    reqVAddr := takeBits.vaddr
-+    reqWrite := takeBits.write
-+    reqWdata := takeBits.wdata
-+    reqMask := takeBits.wmask
-+    reqPtw := takePtw
-+    state := sLook
++  when(takeCmd) {
++    state := sMaint
++  }.elsewhen(takePtw || takeCore) {
++    s1Valid := true.B
++    s1Req.addr := takeBits.addr
++    s1Req.vaddr := takeBits.vaddr
++    s1Req.write := takeBits.write
++    s1Req.wdata := takeBits.wdata
++    s1Req.wmask := takeBits.wmask
++    s1Req.requester := takePtw
++    state := sS1
 +  }
 +
 +  // ---- array port arbitration -------------------------------------------
-+  // Read: the maintenance engine owns it for the whole command; otherwise the
-+  // request path issues the VPO read in the acceptance cycle.  Write/tagWrite:
-+  // the request path only (the maintenance engine's tag writes are muxed in
-+  // below).
-+  private val ownReadEn = WireDefault(false.B)
-+  // The group comes from the virtual page offset; the tag is physical.  After
-+  // the acceptance cycle the address register holds it, so the tag-array read
-+  // (`io.read.tags`, a combinational read of the register file) keeps pointing
-+  // at the looked-up group while `sLook` compares.
-+  private val ownReadSet =
-+    Mux(takePtw || takeCore, GewuCacheRules.indexOf(p, takeBits.vaddr), reqIdx)
-+  when(takePtw || takeCore) { ownReadEn := true.B }
-+  // `takeCmd` is the maintenance engine's acceptance cycle (the top is still
-+  // idle there), so its first read must reach the port too.
-+  private val maintOwnsRead = state === sMaint || takeCmd
-+  array.io.read.en := Mux(maintOwnsRead, maint.io.arr.read.en, ownReadEn)
-+  array.io.read.set := Mux(maintOwnsRead, maint.io.arr.read.set, ownReadSet)
++  // The cache read is issued only in `s1` and its set comes from `s1_req`;
++  // the maintenance engine owns the read port while it scans.  The tag array
++  // is read combinationally from the same registered set, so `s2` compares
++  // against the tags of the looked-up group.
++  private val maintOwnsRead = state === sMaint
++  array.io.read.en := Mux(maintOwnsRead, maint.io.arr.read.en,
++    state === sS1 && s1Valid)
++  array.io.read.set := Mux(maintOwnsRead, maint.io.arr.read.set, s1Idx)
 +  maint.io.arr.tags := array.io.read.tags
 +  maint.io.arr.lines := array.io.read.lines
 +  maint.io.cycle := dbgCycles
-+  array.io.victimSet := reqIdx
++  array.io.victimSet := s2Idx
 +
 +  // Unconditional defaults for the array ports; the states below override them.
 +  array.io.write.en := false.B
@@ -502,14 +521,14 @@ index 0000000..066ee40
 +
 +  private def writeArray(way: UInt, data: Vec[UInt], mask: Vec[Bool]): Unit = {
 +    array.io.write.en := true.B
-+    array.io.write.set := reqIdx
++    array.io.write.set := s2Idx
 +    array.io.write.way := way
 +    array.io.write.data := data
 +    array.io.write.mask := mask
 +  }
 +  private def writeTag(way: UInt, valid: Bool, dirty: Bool, tagValue: UInt): Unit = {
 +    array.io.tagWrite.en := true.B
-+    array.io.tagWrite.set := reqIdx
++    array.io.tagWrite.set := s2Idx
 +    array.io.tagWrite.way := way
 +    array.io.tagWrite.valid := valid
 +    array.io.tagWrite.dirty := dirty
@@ -517,79 +536,66 @@ index 0000000..066ee40
 +  }
 +  private def touchAge(way: UInt): Unit = {
 +    array.io.touch.en := true.B
-+    array.io.touch.set := reqIdx
++    array.io.touch.set := s2Idx
 +    array.io.touch.way := way
 +  }
 +
 +  // ---- engine wiring -----------------------------------------------------
 +  private val wbDone = writeback.map(_.io.done).getOrElse(0.U.asTypeOf(Valid(Bool())))
-+  private val refillDone = refill.io.done
-+
-+  // Start a fill of the requested line.  A line fill needs a readable manager
-+  // for every beat; a store also needs a writable one (its line becomes dirty
-+  // the moment it is allocated).
-+  private def startFill(): Unit = {
-+    when(!getOk || (reqWrite && !putOk)) {
-+      respond(0.U, true.B)
-+      state := sIdle
-+    }.otherwise {
-+      refill.io.start.valid := true.B
-+      refill.io.start.bits := reqLineBase
-+      state := sFillWait
-+    }
++  refill.io.start.valid := false.B
++  refill.io.start.bits.base := 0.U
++  for (w <- writeback) {
++    w.io.start.valid := false.B
++    w.io.start.bits := 0.U.asTypeOf(new GewuCacheWritebackReq(p))
 +  }
++  maint.io.wb.done := wbDone
++  maint.io.wb.start.ready := false.B
 +
 +  /** One-cycle `done`/`error` registers of the maintenance port. */
 +  io.maint.done := maint.io.done.valid
 +  io.maint.error := maint.io.done.bits
 +  io.maint.errorAddr := maint.io.errorAddr
-+  maint.io.start.valid := takeCmd
-+  maint.io.start.bits := io.maint.cmd.bits
-+  maint.io.wb.done := wbDone
-+  when(takeCmd) {
-+    // A reserved scope is a caller bug: the core rejects `[3:2] = 11` as
-+    // `CFXREG` before the command is issued (`CACHE-14`).  Fail loudly here
-+    // instead of silently treating it as one of the legal scopes.
-+    assert(io.maint.cmd.bits.scope =/= 3.U,
-+      "GewuCache: reserved command scope reached the maintenance port")
-+    state := sMaint
++
++  // ---- s1: VPO-indexed array/tag read -----------------------------------
++  when(state === sS1) {
++    s2Valid := s1Valid
++    s2Req := s1Req
++    state := sS2
 +  }
 +
-+  // ---- lookup / hit / miss ----------------------------------------------
++  // ---- s2: PA tag compare, hit/miss, data selection ----------------------
 +  private val tags = array.io.read.tags
 +  private val hitVec = (0 until p.ways).map(w =>
-+    tags(w).valid && tags(w).tag === reqTag)
++    tags(w).valid && tags(w).tag === s2Tag)
 +  private val anyHit = hitVec.reduce(_ || _)
 +  private val hitWay = PriorityEncoder(hitVec)
 +  private val hitLine = array.io.read.lines(hitWay)
-+  private val hitBeat = hitLine(reqBeat)
-+  private val victimLine = array.io.read.lines(victimWay)
++  private val hitBeat = hitLine(s2Beat)
++  private val victimLineNow = array.io.read.lines(array.io.victim.way)
 +
-+  when(state === sLook) {
++  when(state === sS2 && s2Valid) {
 +    when(anyHit) {
 +      if (p.readOnly) {
 +        // The instruction side is never written: a write cannot be honoured,
 +        // and it is refused instead of being silently treated as a read.
-+        when(reqWrite) {
-+          respond(0.U, true.B)
-+          state := sIdle
++        when(s2Req.write) {
++          respond(0.U, true.B, s2Req.requester)
 +        }.otherwise {
 +          respWay := hitWay
-+          respBeat := reqBeat
-+          respWrite := false.B
-+          respData := hitBeat
-+          state := sResp
++          respBeat := s2Beat
++          respHit := true.B
++          respond(hitBeat, false.B, s2Req.requester)
 +        }
 +      } else {
-+        when(reqWrite && !putOk) {
-+          respond(0.U, true.B)
-+          state := sIdle
++        when(s2Req.write && !putOk) {
++          respond(0.U, true.B, s2Req.requester)
 +        }.otherwise {
 +          respWay := hitWay
-+          respBeat := reqBeat
-+          respWrite := reqWrite
-+          respData := Mux(reqWrite, mergeBeat(hitBeat), hitBeat)
-+          state := sResp
++          respBeat := s2Beat
++          respWrite := s2Req.write
++          respHit := true.B
++          respond(Mux(s2Req.write, mergeBeat(hitBeat), hitBeat), false.B,
++            s2Req.requester)
 +        }
 +      }
 +    }.otherwise {
@@ -597,85 +603,94 @@ index 0000000..066ee40
 +      victimTag := array.io.victim.tag
 +      if (!p.readOnly) {
 +        when(array.io.victim.dirty) {
-+          printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} dirty=1 write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+          // Capture the victim line while the read result is still on the
-+          // port, and write it back before the fill reuses the way.
-+          wbBase := Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W))
-+          writeback.get.io.start.valid := true.B
-+          writeback.get.io.start.bits.base := wbBase
-+          writeback.get.io.start.bits.line := victimLine
-+          state := sEvictWait
++          victimLine := victimLineNow
++          wbBase := Cat(array.io.victim.tag, s2Idx, 0.U(p.offsetBits.W))
++          printf(p"$tag: miss line=0x${Hexadecimal(s2LineBase)} idx=${s2Idx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, s2Idx, 0.U(p.offsetBits.W)))} dirty=1 write=${s2Req.write} req=${Mux(s2Req.requester, 1.U, 0.U)} cycle=${dbgCycles}\n")
++          state := sEvictStart
 +        }.otherwise {
-+          printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+          startFill()
++          printf(p"$tag: miss line=0x${Hexadecimal(s2LineBase)} idx=${s2Idx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, s2Idx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${s2Req.write} req=${Mux(s2Req.requester, 1.U, 0.U)} cycle=${dbgCycles}\n")
++          state := sFillStart
 +        }
 +      } else {
-+        printf(p"$tag: miss line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, reqIdx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+        startFill()
++        printf(p"$tag: miss line=0x${Hexadecimal(s2LineBase)} idx=${s2Idx} victim=${array.io.victim.way} victimLine=0x${Hexadecimal(Cat(array.io.victim.tag, s2Idx, 0.U(p.offsetBits.W)))} invalid=${array.io.victim.anyInvalid} write=${s2Req.write} req=${Mux(s2Req.requester, 1.U, 0.U)} cycle=${dbgCycles}\n")
++        state := sFillStart
 +      }
 +    }
 +  }
 +
 +  // ---- response stage ----------------------------------------------------
-+  // Fixed third cycle of every hit: the data was captured in `sLook`, the
-+  // response is presented here, and a store hit writes its merged beat from
-+  // the captured register.
++  // The data was captured in `s2`; the response is presented here, and a
++  // store hit writes its merged beat from the captured register.
 +  when(state === sResp) {
-+    when(respWrite) {
-+      val wrData = WireDefault(0.U.asTypeOf(Vec(p.beats, UInt(64.W))))
-+      val wrMask = WireInit(VecInit(Seq.fill(p.beats)(false.B)))
-+      wrData(respBeat) := respData
-+      wrMask(respBeat) := true.B
-+      writeArray(respWay, wrData, wrMask)
-+      writeTag(respWay, true.B, if (p.withDirty) true.B else false.B, reqTag)
++    when(respHit) {
++      when(respWrite) {
++        val wrData = WireDefault(0.U.asTypeOf(Vec(p.beats, UInt(64.W))))
++        val wrMask = WireInit(VecInit(Seq.fill(p.beats)(false.B)))
++        wrData(respBeat) := respDataR
++        wrMask(respBeat) := true.B
++        writeArray(respWay, wrData, wrMask)
++        writeTag(respWay, true.B, if (p.withDirty) true.B else false.B, s2Tag)
++      }
++      touchAge(respWay)
++      printf(p"$tag: hit line=0x${Hexadecimal(s2LineBase)} idx=${s2Idx} way=${respWay} beat=${respBeat} write=${respWrite} req=${Mux(s2Req.requester, 1.U, 0.U)} cycle=${dbgCycles}\n")
 +    }
-+    touchAge(respWay)
-+    printf(p"$tag: hit line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${respWay} beat=${respBeat} write=${respWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+    respond(Mux(respWrite, 0.U(64.W), respData), false.B)
 +    state := sIdle
 +  }
 +
 +  // ---- dirty victim write-back ------------------------------------------
 +  if (!p.readOnly) {
++    when(state === sEvictStart) {
++      writeback.get.io.start.valid := true.B
++      writeback.get.io.start.bits.base := wbBase
++      writeback.get.io.start.bits.line := victimLine
++      when(writeback.get.io.start.ready) { state := sEvictWait }
++    }
 +    when(state === sEvictWait && wbDone.valid) {
 +      when(wbDone.bits) {
 +        // The dirty line is the only copy: keep it and report the failure.
 +        printf(p"$tag: wb-fail kind=evict line=0x${Hexadecimal(wbBase)} cycle=${dbgCycles}\n")
-+        respond(0.U, true.B)
-+        state := sIdle
++        respond(0.U, true.B, s2Req.requester)
 +      }.otherwise {
 +        writeTag(victimWay, false.B, false.B, victimTag)
-+        printf(p"$tag: wb line=0x${Hexadecimal(wbBase)} idx=${reqIdx} way=${victimWay} beats=${p.beats.U} cycle=${dbgCycles}\n")
-+        startFill()
++        printf(p"$tag: wb line=0x${Hexadecimal(wbBase)} idx=${s2Idx} way=${victimWay} beats=${p.beats.U} cycle=${dbgCycles}\n")
++        state := sFillStart
 +      }
 +    }
 +  }
 +
 +  // ---- line fill ---------------------------------------------------------
-+  when(state === sFillWait) {
-+    when(refillDone.valid) {
-+      when(refillDone.bits) {
-+        // No allocation: the victim (if any) was already dropped, so a later
-+        // access refetches.  A store reports the failure.
-+        printf(p"$tag: fill-fail line=0x${Hexadecimal(reqLineBase)} cycle=${dbgCycles}\n")
-+        respond(0.U, true.B)
-+        state := sIdle
-+      }.otherwise {
-+        // The fetched line and, for a store miss, the merged beat.  Both are
-+        // registers, so the array write data has no combinational path back
-+        // to the read output.
-+        val finalBuf = WireDefault(refill.io.line)
-+        when(reqWrite) { finalBuf(reqBeat) := mergeBeat(refill.io.line(reqBeat)) }
-+        writeArray(victimWay, finalBuf, VecInit(Seq.fill(p.beats)(true.B)))
-+        writeTag(victimWay, true.B,
-+          if (p.withDirty) reqWrite else false.B, reqTag)
-+        array.io.fillAge.en := true.B
-+        array.io.fillAge.set := reqIdx
-+        array.io.fillAge.way := victimWay
-+        printf(p"$tag: fill-done line=0x${Hexadecimal(reqLineBase)} idx=${reqIdx} way=${victimWay} write=${reqWrite} req=${Mux(reqPtw, 1.U, 0.U)} cycle=${dbgCycles}\n")
-+        respond(Mux(reqWrite, 0.U(64.W), finalBuf(reqBeat)), false.B)
-+        state := sIdle
-+      }
++  when(state === sFillStart) {
++    // A line fill needs a readable manager for every beat; a store also needs
++    // a writable one (its line becomes dirty the moment it is allocated).
++    when(!getOk || (s2Req.write && !putOk)) {
++      respond(0.U, true.B, s2Req.requester)
++    }.otherwise {
++      refill.io.start.valid := true.B
++      refill.io.start.bits.base := s2LineBase
++      when(refill.io.start.ready) { state := sFillWait }
++    }
++  }
++  when(state === sFillWait && refill.io.done.valid) {
++    when(refill.io.done.bits) {
++      // No allocation: the victim (if any) was already dropped, so a later
++      // access refetches.  A store reports the failure.
++      printf(p"$tag: fill-fail line=0x${Hexadecimal(s2LineBase)} cycle=${dbgCycles}\n")
++      respond(0.U, true.B, s2Req.requester)
++    }.otherwise {
++      // The fetched line and, for a store miss, the merged beat.  Both are
++      // registers, so the array write data has no combinational path back to
++      // the read output.
++      val finalBuf = WireDefault(refill.io.line)
++      when(s2Req.write) { finalBuf(s2Beat) := mergeBeat(refill.io.line(s2Beat)) }
++      writeArray(victimWay, finalBuf, VecInit(Seq.fill(p.beats)(true.B)))
++      writeTag(victimWay, true.B,
++        if (p.withDirty) s2Req.write else false.B, s2Tag)
++      array.io.fillAge.en := true.B
++      array.io.fillAge.set := s2Idx
++      array.io.fillAge.way := victimWay
++      printf(p"$tag: fill-done line=0x${Hexadecimal(s2LineBase)} idx=${s2Idx} way=${victimWay} write=${s2Req.write} req=${Mux(s2Req.requester, 1.U, 0.U)} cycle=${dbgCycles}\n")
++      respond(Mux(s2Req.write, 0.U(64.W), finalBuf(s2Beat)), false.B,
++        s2Req.requester)
 +    }
 +  }
 +
@@ -687,14 +702,12 @@ index 0000000..066ee40
 +    array.io.tagWrite.valid := maint.io.arr.tagWrite.valid
 +    array.io.tagWrite.dirty := maint.io.arr.tagWrite.dirty
 +    array.io.tagWrite.tag := maint.io.arr.tagWrite.tag
-+    when(maint.io.done.valid) { state := sIdle }
-+  }
-+  private val maintWb = maint.io.wb.start
-+  if (!p.readOnly) {
-+    when(maintWb.valid) {
-+      writeback.get.io.start.valid := true.B
-+      writeback.get.io.start.bits := maintWb.bits
++    if (!p.readOnly) {
++      writeback.get.io.start.valid := maint.io.wb.start.valid
++      writeback.get.io.start.bits := maint.io.wb.start.bits
++      maint.io.wb.start.ready := writeback.get.io.start.ready
 +    }
++    when(maint.io.done.valid) { state := sIdle }
 +  }
 +
 +  // ---- TileLink A/D channels --------------------------------------------
