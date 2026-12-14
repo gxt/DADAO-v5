@@ -15,6 +15,13 @@ M21 目标已改为“清晰的流水线划分”（用户 2026-12-14 裁定）�
 
 本件只改前端与取指接口，不动 ID/EX/MEM/WB 的功能语义。
 
+## F1 裁定（2026-12-15，主会话按 Rocket 对照落实）
+
+- Rocket `Frontend.scala` 真实前端结构 = `s0/s1/s2` + `fq`（`ShiftQueue(new FrontendResp, 5, flow=true)`）+ `IBuf`，约束 `fetchWidth*coreInstBytes == icacheParams.fetchBytes`；Rocket **没有** `fetch_beats`/`xbar_latency` 这两个核内参数。
+- `sdd/data/wuming-cycles.yaml` 的 `fetch_beats=1`/`xbar_latency=2` 是 M22 去切段后的 **wuming 直接取指/内存系统建模口径**，与 Rocket 前端结构不是同一参数；`xbar_latency` 是 gem5 Minor 侧 `NoncoherentXBar` 参数，wuqing RTL 当前只在参数 dump 打印、逻辑未使用；`fetchBeats` 是 wuqing 自身为覆盖 SRAM 4 拍延迟的 outstanding fetch slot 数（`require(fetchBeats>=2)`），不等价 wuming 的 1 beat。
+- 落实：**F1 判「不同源（未对齐登记）」**，不把 S9/S11 改成 2/1；前端实现**按 Rocket 结构**（s0/s1/s2 + fq/ShiftQueue + IBuf；fq 的切字/大端重排归 fq；不保留旧 F2 切字职责）；
+- 本件开工先回填（只改文档）：`docs/core-wuqing-microarch.md` §1.3/§7/§7.1/§7.2 把 S9/S11 从“待用户裁定”改为“不同源（未对齐登记）”，写明上述 Rocket/wuming/语义差异，S9 标未使用/属 Minor 内存系统建模，S11 标 wuqing 自身 outstanding slot 结构参数；ADR-0069 D1/ADR-0068 D7 同步措辞；不动 `sdd/`。然后实现前端。
+
 ## 目标
 
 1. 按 Rocket 前端结构整理：`s0`（请求/流控）→ `s1`（地址/请求寄存）→ `s2`（响应/重排）+ `fq`（切字/大端重排）+ `IBuf`（解耦 FIFO）；`F2` 不再兼做切字职责；明确每个寄存器边界与 stall/flush/redirect 规则。
