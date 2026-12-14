@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-015 | 8–16 h | Gewu 结构重整规格（Rocket 对齐）：模块边界/流水/MCP + 两条 21.6/1.9 ns 路径断点表 |
 | m22-chipyard-016 | 16–24 h | GewuPtw 重整：walker/A-D/维护边界寄存、PTE 缓存按 Rocket 形态 |
 | m22-chipyard-017 | 24–32 h | GewuCache 重整：Rocket s1/s2 + refill/writeback/maint 独立队列 |
 | m22-chipyard-018 | 16–24 h | GewuFile/Pmem/Time/外设边界 + 核接入寄存（断 ip→trapNum 等） |
@@ -39,6 +38,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-015 | 2026-12-14 22:10 | 8–16 h | Gewu 结构重整规格（Rocket 对齐）：模块边界/流水/MCP + 两条 21.6/1.9 ns 路径断点表 |
 | m22-testcases-008 | 2026-12-14 20:00 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 2026-12-14 20:00 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
 | m22-testcases-007 | 2026-12-14 05:00 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
