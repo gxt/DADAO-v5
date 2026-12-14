@@ -70,14 +70,18 @@
 	@@ [17] 两源同名：3 << 3 = 0x18
 	TEST_AR_ORRR     17, shl.w, rd5, 0x0000000000000000, rd10, 0x0000000000000003, rd10, 0x0000000000000003, 0x0000000000000018
 
+	@@ [18] 全 1 源 @ 最大移位量 15：低 16 位全 1 << 15 = 0x8000，移出位丢弃、结果零扩展 ⇒ 0x0000000000008000
+	@@   手算：rdHC[15:0] = 0xFFFF；0xFFFF << 15（16 位内）= 0x8000；高 48 位为零
+	TEST_AR_ORRR     18, shl.w, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x000000000000000F, 0x0000000000008000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [18] （原 YAML 并入）legality shl.w: dest=rd0/rb0 → ILLI (dst_rd0)
-	TEST_FAULT_ALU3     18, shl.w, ILLI, rd0, rd0, rd0
+	@@ [19] （原 YAML 并入）legality shl.w: dest=rd0/rb0 → ILLI (dst_rd0)
+	TEST_FAULT_ALU3     19, shl.w, ILLI, rd0, rd0, rd0
 
-	@@ [19] dst_rd0：目的 rd0 ⇒ ILLI（`dst_rd0`）
-	TEST_FAULT_ALU3     19, shl.w, ILLI, rd0, rd6, rd7
+	@@ [20] dst_rd0：目的 rd0 ⇒ ILLI（`dst_rd0`）
+	TEST_FAULT_ALU3     20, shl.w, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

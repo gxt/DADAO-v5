@@ -52,11 +52,14 @@
 	@@ 目的=源C（原地）
 	TEST_AR_ORRI        12, shl.o, rd9, 0x0123456789ABCDEF, rd9, 0x0123456789ABCDEF, 8, 0x23456789ABCDEF00
 
+	@@ 全 1 左移 63 位：仅保留最低位到 bit63，其余全 0（0xFFFF...FFFF << 63 = 0x8000...0000）
+	TEST_AR_ORRI        13, shl.o, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFFFFFFFFFF, 63, 0x8000000000000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU_ORRI 13, shl.o, ILLI, rd0, rd6, 2
+	TEST_FAULT_ALU_ORRI 14, shl.o, ILLI, rd0, rd6, 2
 
 	__TEST_SECTIONS

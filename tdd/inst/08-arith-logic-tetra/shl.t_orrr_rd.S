@@ -82,11 +82,15 @@
 	@@ [21] 孤立 D=rd0：移位量 0 ⇒ 结果 = 源值（只留低 32 位并零扩展）0x00000000DEADBEEF
 	TEST_AR_ORRR       21, shl.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFDEADBEEF, rd0, 0x0000000000000000, 0x00000000DEADBEEF
 
+	@@ [22] 全 1 源 @ 最大移位量 31：低 32 位全 1 << 31 = 0x80000000，移出位丢弃、结果零扩展 ⇒ 0x0000000080000000
+	@@   手算：rdHC[31:0] = 0xFFFFFFFF；0xFFFFFFFF << 31（32 位内）= 0x80000000；rdHB[63:32] = 0
+	TEST_AR_ORRR       22, shl.t, rd5, 0x0000000000000000, rd6, 0xFFFFFFFFFFFFFFFF, rd7, 0x000000000000001F, 0x0000000080000000
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
-	@@ [22] dst_rd0：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU3       22, shl.t, ILLI, rd0, rd6, rd7
+	@@ [23] dst_rd0：目的 rd0 ⇒ ILLI
+	TEST_FAULT_ALU3       23, shl.t, ILLI, rd0, rd6, rd7
 
 	__TEST_SECTIONS

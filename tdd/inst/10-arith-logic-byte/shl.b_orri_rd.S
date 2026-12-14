@@ -53,17 +53,21 @@
 	@@ rd0 作源 C（读出 0）⇒ 0
 	TEST_AR_ORRI        12, shl.b, rd5, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, 5, 0x0000000000000000
 
+	@@ 全 1 源 @ 最大移位量 7：低 8 位全 1 << 7 = 0x80，移出位丢弃、结果零扩展 ⇒ 0x0000000000000080
+	@@   手算：rdHC[7:0] = 0xFF；0xFF << 7（8 位内）= 0x80；rdHB[63:8] = 0
+	TEST_AR_ORRI        13, shl.b, rd5, 0xFFFFFFFFFFFFFFFF, rd6, 0xFFFFFFFFFFFFFFFF, 7, 0x0000000000000080
+
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ legality（dst_rd0）：目的 rd0 ⇒ ILLI
-	TEST_FAULT_ALU_ORRI 13, shl.b, ILLI, rd0, rd6, 3
+	TEST_FAULT_ALU_ORRI 14, shl.b, ILLI, rd0, rd6, 3
 
 	@@ legality（encode_sbz）：immu6 = 8（shamt > 7）⇒ ILLI
-	TEST_FAULT_ALU_ORRI 14, shl.b, ILLI, rd5, rd6, 8
+	TEST_FAULT_ALU_ORRI 15, shl.b, ILLI, rd5, rd6, 8
 
 	@@ legality（encode_sbz）：immu6 = 63（6 位域最大）⇒ ILLI
-	TEST_FAULT_ALU_ORRI 15, shl.b, ILLI, rd5, rd6, 63
+	TEST_FAULT_ALU_ORRI 16, shl.b, ILLI, rd5, rd6, 63
 
 	__TEST_SECTIONS
