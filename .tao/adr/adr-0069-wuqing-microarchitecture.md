@@ -11,10 +11,10 @@ M21 两条线：gem5 Minor（结构时序参考）与 rtl-wuqing（真实 RTL �
 
 ## Decision（决策）
 
-- **D1 共享规格（已确认 2026-12-08）**：一份微架构规格同时约束 **Minor 配置**（gem5 参数）与 **wuqing RTL**（chipyard 参数），参数同源：**阶段数 / 发射宽度 / 旁路 / scoreboard / 分支惩罚 / SRAM 延迟 / 多周期单元延迟**。功能 golden = wuming RTL；Minor 只作结构时序参考，不承诺逐拍一致；最后比较每指令/每循环拍数的**比值与分布**，不设逐拍相等阈值。承载：`ADR-0068` D7 + `m21-chipyard-024` 的「与 Minor 参数同源表」。
-- **D2 流水线结构（参考 Rocket，已确认 2026-12-10）**：五级 **F1/F2/IBuf/ID/EX/MEM/WB**（对应 Rocket 的 fetch1/fetch2/decode/execute/memory/writeback，只结构参考）。初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）。
-- **D3 Gewu 功能边界（按 `ADR-0053` D1–D7；2026-12-10 确认，**2026-12-12 修订**）**：**Gewu = cfx 寄存器堆 + 机器控制状态 + 判权/帧/escape/power/hmon + redirect 请求**，**非流水级**；机器状态包括 TLB 与维护、I/D cache 阵列与维护、系统 LLC sideband、pmem/blk DMA 与物理主口、时间基状态与接口（`GewuTime`，tick 源参数化）、外设寄存器/中断面。这些模块**物理实例化在 tile 内**、数据通路直连核；外设经各自总线端口。**核 = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + FCSR + 冒险/冲刷**，译码留在核内；Gewu 不驱 PC/flush（`ADR-0053` D4）。核只发查表/访问/维护事件，收命中/完成/异常/重定向。首期 `cfx2rd`/`cfx2rc` 按 `ADR-0053` 组合读 + 由核写回；M22 的 request/done 握手（按完成状态判就绪）后置。
-- **D4 频率（已确认 2026-12-10）**：保 50 MHz、冲 100 MHz（M19 资源基线 LUT 68551/FF 37858/BRAM36 64/DSP 38；50 MHz WNS +3.165、100 MHz −1.569）。100 MHz 切段沿用 M19 结论（`qHead→memData` 主族、译码/写回/入口切段）。
+- **D1 共享规格（已确认 2026-12-08；**2026-12-14 修订**）**：一份微架构规格同时约束 **Minor 配置**（gem5 参数）与 **wuqing RTL**（chipyard 参数），参数同源：**功能段数 / 发射宽度 / 旁路 / scoreboard / 分支惩罚 / SRAM 延迟 / 多周期单元延迟**。功能 golden = wuming RTL；Minor 只作结构时序参考，不承诺逐拍一致；最后比较每指令/每循环拍数的**比值与分布**，不设逐拍相等阈值。承载：`ADR-0068` D7 + `m21-chipyard-024` 的「与 Minor 参数同源表」。**2026-12-14 修订**：wuqing 按 Rocket 结构重整后，**拍数/周期（S5–S7、S12–S18）按新结构实测重新标定**，重标前标「待重标」、不得以旧值作门控通过依据；`sdd/data` 契约现场同值项 S8（SRAM 延迟 4）/S10（beat 宽度 8）保持；**S9/S11 未对齐登记**（现场契约 `sdd/data/wuming-cycles.yaml` `xbar_latency=2`、`fetch_beats=1` vs wuqing 当前 `xbarLatency=4`、`fetchBeats=8`），待用户裁定是否同源，不作门控通过依据。
+- **D2 流水线结构（参考 Rocket，已确认 2026-12-10；**2026-12-14 修订**）**：Rocket 式五功能段 **`Frontend（s0/s1/s2 + fq）→ IBuf → ID → EX → MEM → WB`**；ID **单拍**（取消 `idSecondCycle`/ID1-ID2）；所有指令经 `EX→MEM→WB` 寄存边界；`cs.*`/FMA 第三源采用 **ID 显式第三源读拍**（stall 1 拍，删除 `second` 重放，不扩读口）；三档前推 `EX/MEM/WB→ID` + 显式 `id_ex`/`id_mem`/`id_wb` 冒险 + scoreboard 置位在 WB；立即数生成在 EX（ILLI 合法性 ID 用指令位/指令字段判）；控制转移 EX 算、**MEM 重定向**；异常检测在 ID/EX/MEM/WB、**提交在 WB**；`wbq` 只作 WB 写口缓冲（提交点 WB）；MDU 统一写回队列 + WB 单一退休点；所有 Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一到 WB（MEM 只检测传递），`cfx2rd` 读在 ID/EX 且走寄存/MCP；RAS 保持架构状态（ID 读、EX 判、WB 更新，不做预测 RAS）；异步中断只在指令边界进入、不 flush/abort wbq。初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）。细节以 `docs/core-wuqing-microarch.md` §1/§2/§5 为准。
+- **D3 Gewu 功能边界（按 `ADR-0053` D1–D7；2026-12-10 确认，**2026-12-12 修订**，**2026-12-14 修订**）**：**Gewu = cfx 寄存器堆 + 机器控制状态 + 判权/帧/escape/power/hmon + redirect 请求**，**非流水级**；机器状态包括 TLB 与维护、I/D cache 阵列与维护、系统 LLC sideband、pmem/blk DMA 与物理主口、时间基状态与接口（`GewuTime`，tick 源参数化）、外设寄存器/中断面。这些模块**物理实例化在 tile 内**、数据通路直连核；外设经各自总线端口。**核 = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + FCSR + 冒险/冲刷**，译码留在核内；Gewu 不驱 PC/flush（`ADR-0053` D4）。核只发查表/访问/维护事件，收命中/完成/异常/重定向。**2026-12-14 修订**：核侧所有 Gewu 交互一律 **request/response 握手（Decoupled/Valid 或 MCP，寄存边界）**，不假设单拍组合返回；**Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一在 WB**，`cfx2rd` 读在 ID/EX（走寄存/MCP）；Gewu 内部按 M22 Gewu 结构重整（Rocket 对齐）执行，wuqing 不重复修改 Gewu。
+- **D4 频率（已确认 2026-12-10；**2026-12-14 修订**）**：**100 MHz 不作目标**；**50 MHz 也不是可接受的退化目标**（不得靠降频掩盖长路径）；**频率实测只作记录**，不作目标/降档判据。结构判据 = **跨模块/长组合锥一律寄存边界或 MCP**；Gewu 侧交互按 request/response 握手对齐。旧保 50/冲 100 MHz 口径及 M19/WNS 数值仅作历史记录（见 `docs/core-wuqing-microarch.md` §6.4），不作本 ADR 目标。
 - **D5 首期范围（已确认 2026-12-10）**：**wuqing 首期只面向 Tiny，无 cache/MMU**；SRAM 主存（8 KiB BootROM + 256 KiB SRAM + 8 KiB hmon，`contracts/machine.yaml`）。**含 FPU**（`rf` 组与 FP 运算单元，wuming 已实现）。
 
 ## Rationale（理由）
@@ -34,17 +34,19 @@ M21 两条线：gem5 Minor（结构时序参考）与 rtl-wuqing（真实 RTL �
 ## Consequences（影响）
 
 - **正面**：wuqing 有明确微架构口径，与 Minor 同源、可与 wuming 比值对时序；Gewu 复用边界清晰（不重复实现 cfx 面）。
-- **负面/约束**：五级流水线需处理 DADAO 特有写回队列（`rrrr` 双目的 + `ldm`/`stm` 多写回）与 2R1W/1R1W 端口压力；大端/16 位立即数/RAS 架构状态的取指与译码路径需定制。
-- **不变**：`spec/`、`.tao/contracts/`、版本号零改动（本 ADR 不改语义）；Gewu 的 `ADR-0053` D1–D7 不变。
+- **负面/约束**：五功能段流水线需处理 DADAO 特有写回队列（`rrrr` 双目的 + `ldm`/`stm` 多写回、RA 块写）与 2R1W/1R1W 端口压力；大端/分片立即数/RAS 架构状态的取指与译码路径需定制；Gewu 全握手/MCP 与 WB 统一提交要求核侧增加等待/缓冲，周期与频率需按新结构实测重标。
+- **不变**：`sdd/spec/`、`sdd/contracts/`、`sdd/data/`、`.tao/contracts/`、版本号零改动（本 ADR 不改语义）；Gewu 的 `ADR-0053` D1–D7 不变。
 
 ## 状态说明
 
 2026-12-08 由架构师起草（触发：用户 2026-12-08 追加 4 条设计口径中的 Rocket 参考 + Gewu 边界两条）。D1 已确认（2026-12-08）；D2–D5 已确认（2026-12-10，按推荐口径）。全部确认 ⇒ `**状态**` 置 Accepted，`m21-chipyard-024`（wuqing 规格）可派。**2026-12-12 用户裁定**：Gewu 拥有机器控制状态与 cfx 实现（含 flush 与总线外设），数组实例化在 tile 内、数据通路直连核；据此就地修订 D3 措辞，D1/D2/D4/D5 不变。**RTL 实现链已拆（2026-12-10）**：`m21-chipyard-027`–`032`（骨架 → 前端/ID → EX/MEM/WB → FPU/scoreboard → 对拍 → 周期/时序），线性依赖、未派单（用户裁定「先拆链再派单」）。
 
+**2026-12-14 用户裁定**：M21 目标重定为**清晰的流水线划分**（不再以 100 MHz 为目标；50 MHz 亦不作退化目标；频率只记录）；借鉴 RocketChip 流水线划分重整 wuqing。据此修订 D1（拍数/周期待新结构实测重标）、D2（Rocket 式五功能段 Frontend(s0/s1/s2+fq)→IBuf→ID→EX→MEM→WB、ID 单拍、第三源显式读拍、wbq 写口缓冲/WB 提交、MDU 统一写回+WB 退休、Gewu 写/异常统一 WB、RAS 架构状态、异步中断边界）、D3（Gewu 核侧全 request/response 握手与 WB 提交）、D4（100/50 MHz 非目标、结构判据=寄存/MCP、频率只记录）；D5 不变。旧时序切段 036/046 由后续 RTL 任务按新结构退出，040/041/042/044/048/047 保留，045 已归档；`sdd/spec|contracts|data` 零改动、不升版本号。规格正文见 `docs/core-wuqing-microarch.md`。**2026-12-14 返工修订（F1/F2）**：现场契约 `sdd/data/wuming-cycles.yaml` 为 `xbar_latency=2`/`fetch_beats=1`，与 wuqing 当前 `xbarLatency=4`/`fetchBeats=8` 不一致 ⇒ S9/S11 改登记「未对齐（不做门控通过依据）」，不带同源声明；待用户裁定是否同源；原同源证据脚本随契约迁移不可运行（历史口径）。
+
 逐条确认进度：
 
-- D1 共享规格 —— ✅ 已确认（2026-12-08）
-- D2 流水线结构（Rocket）—— ✅ 已确认（2026-12-10：关 BP、单发射宽度 1，参数化可扩）
-- D3 Gewu 功能边界 —— ✅ 已确认（2026-12-10：cfx2rd/rc 组合读 + wuqing 写回；M22 握手后置）
-- D4 频率 —— ✅ 已确认（2026-12-10：50/100 MHz，切段沿用 M19 结论）
+- D1 共享规格 —— ✅ 已确认（2026-12-08；2026-12-14 修订：拍数/周期按新结构重标，S8/S10 同值保持、S9/S11 未对齐待裁定）
+- D2 流水线结构（Rocket）—— ✅ 已确认（2026-12-10；2026-12-14 修订：五功能段 Frontend→IBuf→ID→EX→MEM→WB、ID 单拍、显式第三源读拍、三档前推+显式冒险、wbq 写口缓冲/WB 提交、MDU 统一写回/WB 退休、Gewu 写/异常在 WB、RAS 架构状态；关 BP、单发射宽度 1）
+- D3 Gewu 功能边界 —— ✅ 已确认（2026-12-10；2026-12-14 修订：核侧全 request/response/MCP 握手，Gewu 架构写/异常统一 WB，cfx2rd 读在 ID/EX 寄存/MCP）
+- D4 频率 —— ✅ 已确认（2026-12-10；2026-12-14 修订：100 MHz 不作目标、50 MHz 不作退化目标、频率只记录、结构判据=寄存/MCP）
 - D5 首期范围 —— ✅ 已确认（2026-12-10：只 Tiny + 含 FPU）

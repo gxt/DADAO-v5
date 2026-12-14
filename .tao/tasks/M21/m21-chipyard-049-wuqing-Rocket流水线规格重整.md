@@ -6,7 +6,7 @@
 **可并行分片**：否（规格文档单写者；可与 M22 Gewu 规格并行）
 **预估**：6–10 h（只改文档，不跑 RTL/仿真/P&R）
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（只读源码/规格；文档写入独立 worktree）
 
 ## 背景
@@ -88,22 +88,80 @@
 - 观察事实/裁定/推测分开写；规格中不写“实测”没有的数据，未测定项标“待重标”。
 - 每次只改一类文档：先规格，再 ADR，再自检。
 
+## 裁定落实核对清单（机核）
+
+- 规格正文 `附录 A` 给出逐条裁定 → 章节 → 可核对术语的追溯表；证据脚本逐项检索，缺失或反例注入即 FAIL。
+- 覆盖：五功能段骨架与前端 `s0/s1/s2+fq+IBuf`、ID 单拍与显式第三源读拍、三档前推+显式 `id_ex`/`id_mem`/`id_wb` 冒险+scoreboard 置位 WB、`wbq` 写口缓冲/WB 提交、MDU 统一写回+WB 退休、Gewu 写/异常在 WB 且 MCP、异步中断不变量（不 flush wbq）、频率/MCP 结构判据、ADR-0069 D1/D2/D3/D4 与 ADR-0068 D6/D7 同步。
+- 反例扫描：`idSecondCycle` 仅允许废弃/历史说明；`second` 重放不得写成现行机制；MEM 不得写成 Gewu 架构写点；无 100/50 MHz 目标句式；旧周期值不得作判据。
+- 注入自检：删除异步中断“不 flush/abort wbq”不变量、把 Gewu 架构写改回 MEM 均须 FAIL；`cp`+md5 还原后回绿（独立 phase 目录）。
+
 ## 待裁定
 
-- 无新增：用户 2026-12-14 已裁定 1A/2A/3A/4A/5A/6A/7（`sdd` 不动）与异步中断/Gewu MCP/频率口径；执行中若发现新的结构冲突，写入本节由主会话转用户，不擅自选。
+- **F1（reviewer 第 1 轮）同源参数口径**：`sdd/data/wuming-cycles.yaml` 现场 `memory_system.xbar_latency=2`、`fetch_beats=1`（去切段后取值；周期模型 §1 R5 亦为 1 beat），而 wuqing 当前 `WuqingParams` 为 `xbarLatency=4`、`fetchBeats=8`（前端 8-beat 缓冲）。请用户裁定：**wuqing 是否必须与 `sdd/data` 契约同值**？若同源 ⇒ S9/S11 改 2/1 且 050 前端按 1 beat 设计（D1 同值口径保持）；若不同源 ⇒ 保留 S9/S11「未对齐登记」并说明 DADAO 结构原因（`fetchBeats` 为前端 fq 深度、`xbarLatency` 为核侧设计值），并相应修订 D1 表述。本轮按 reviewer 方案 (b) 仅如实登记未对齐、不改参数、不改 D1 同值口径、不改 `sdd/`，不自行选。
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：证据脚本（运行期证据目录内的 `run.sh`）第 2 轮返工后默认 doc 检查 33/33 通过、4 项门控 rc=0；`--inject` 注入自检 14/14 通过（两条注入均预期 FAIL、`cp`+md5 还原回绿）。
+**修改文件**：`docs/core-wuqing-microarch.md`（全册重整 + 附录 A；F1/F2：§1.3/§7/§7.1/§7.2 S9/S11 未对齐登记、契约路径 `sdd/data/wuming-cycles.yaml`、删同源脚本可运行假声明）；`.tao/adr/adr-0069-wuqing-microarchitecture.md`（D1/D2/D3/D4 + 状态说明；D1 同值项改 S8/S10、S9/S11 未对齐）；`.tao/adr/adr-0068-gem5-minor-integration.md`（Context/D4 路径 + D6/D7）；本任务书。
+**验收结果**：五功能段骨架、前端 s0/s1/s2+fq+IBuf、ID 单拍+第三源显式读拍、三档前推+显式冒险+scoreboard 置位 WB、wbq 写口缓冲/WB 提交、MDU 统一写回+WB 退休、Gewu 写/异常在 WB 且 MCP、异步中断不变量（不 flush wbq）、频率/MCP 结构判据全部在位；F1/F2 后 §7 S9/S11 明确未对齐（契约 2/1 vs wuqing 4/8，不做门控通过依据），§1.3 去同源标注并标待用户裁定，§7.1 仅 S8/S10 同值、S9/S11 列未对齐，契约路径统一 `sdd/data/wuming-cycles.yaml`；反例扫描 0 命中；`sdd/`、`hdl/` 变更集为空。
+**新发现/坑**：F1 属同源参数口径问题，已写任务书「待裁定」不在本件选；旧同源数值脚本随契约迁至 `sdd/data` 已不可运行，只作历史口径，不声称可运行。MDU 指令经 EX→MEM→WB 到 WB 等统一写回队列结果后单一退休；提交前由 `id_wb` 冒险跟踪目的，提交后未落地写由 WB 置 scoreboard 忙位、写口排空清位。`idSecondCycle`/`wbSecondCycle` 仅废弃说明与 §6.4 历史；`sdd/spec|contracts|data` 零改动、版本号未升。
+**遗留问题**：F1 待用户裁定（同源 ⇒ S9/S11 改 2/1 且前端按 1 beat；不同源 ⇒ 保留未对齐登记并说明 DADAO 结构原因）；其余无。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待工程师填写）
+
+- 逐行审查 `docs/core-wuqing-microarch.md`、两份 ADR、任务书与 `run.sh`：职责/寄存器边界/控制信号逐级齐备，§1.2 允许的组合直通已穷举，§5 不变量覆盖 wbq/MDU/异常/异步/Gewu/RAS；文档正文无任务号、无运行期路径。
+- 发现与处置：
+  | finding | 处置 | 改了什么 | 复验证据 |
+  |---|---|---|---|
+  | 现行机制段残留 `idSecondCycle`/`wbSecondCycle` 提及（虽为删除句，易与现行机制混淆） | ✅已修 | 正文改为「取消旧 ID1/ID2 两拍」「无 ID 第二拍」，仅 §1.3 废弃参数与 §6.4 历史保留原名 | `scan-idSecondCycle-not-current-mechanism` 0 命中 |
+  | 异步中断不变量缺少独立可检索的「不 flush wbq」短语 | ✅已修 | §5.5.2 第 2 条补「异步进入不 flush wbq」 | `spec-async-interrupt-invariants` 通过；注入删除该条后该项 FAIL |
+  | ADR-0068 Context 仍以旧“保 50/冲 100 MHz”为现行背景 | ✅已修 | Context 行标注为 2026-12-14 前背景并指向 D6 新口径 | `adr0068-d6-d7-sync` 通过 |
+  | 证据脚本 MEM 正/反例扫描过宽（误伤 ASCII 图与「不在 ID 写 Gewu」等否定句） | ✅已修 | 限定为「MEM 邻近提交/写 + Gewu」且排除否定/仅检测/历史句与图/表行 | 默认 29/29 通过；注入 2「MEM 提交 Gewu 架构写」⇒ 扫描 FAIL |
+- 判决：所有 finding ✅已修，无未修项；任务状态置「待验收」交 reviewer 独立验收。
 
 #### 第 1 轮 reviewer 验收
-（待审查者填写）
+
+**重跑记录（命令均在任务 worktree 仓库根执行；证据脚本 = 运行期证据目录内的 `run.sh`）**
+
+- `bash 运行期证据目录内的 run.sh` ⇒ `SUMMARY checks=29 failures=0`、`gate-check-knowledge-refs/manifests-guard/index-blobs/task-number-refs` 四项 `rc=0`、总 `EXIT=0`；与完成区「29/29 + 4 门控 rc=0」逐字一致。
+- `bash 运行期证据目录内的 run.sh --inject` ⇒ `=== summary: pass=14 fail=0 ===`、`EXIT=0`；两条注入均 `check-red`（`rc=1`）且 `cp` 备份还原后 md5 相等、回绿。
+- **独立注入（非 engineer 两例）**：把 `ADR-0069` D4 改回「保 50 MHz、冲 100 MHz」⇒ `FAIL: adr0069-d4-frequency`、`SUMMARY checks=29 failures=1`、`EXIT=1`；`cp` 备份还原（md5 与注入前相等）⇒ 复跑 `EXIT=0`。
+- 主工作树执行同一脚本 ⇒ `run.sh: refusing to run in the main worktree`、`EXIT=2`（仓库根判据有效，未写任何文件）。
+- `git status --porcelain -uall` = 4 文件，与完成区「修改文件」逐项对账一致；`git rev-parse HEAD` = `f36e1360089606965f886ea63ad0752e53303d10`（基线未动、无 upstream、未提交未 push）；`BASE=$(git merge-base HEAD master)` ⇒ `BASE..HEAD` 空，变更集 4 文件，`sdd/`、`hdl/` 均空。
+- `python3 tools/infra/check_task_number_refs.py --root .` ⇒ `PASS (0 hits)`；任务书/ADR/规格无 `.work/`、`/home/`、`/tmp/` 运行期路径；完成区 5 行（≤30）；`**状态**` = 待验收；临时目录仅 reviewer 注入备份（已清理）。
+
+**约束核验**：裁定 1A–7、异步中断 8 条（指令边界 / 不 flush·abort wbq / 排空含多目的·MDU·store / 按 seq 杀年轻 / swym 不取 / pending 只 ack 清）、频率与 MCP、Rocket 直接项（五段、前端 s0/s1/s2+fq+IBuf、ID 单拍、立即数 EX + ILLI ID、三档前推+显式 `id_ex/id_mem/id_wb`+scoreboard 置位 WB、控制转移 EX 算/MEM 重定向、异常与中断 WB 提交）在 §1/§2/§5/§6/§9/附录 A 逐条可定位、无矛盾；`idSecondCycle`/`second` 仅存废弃与 §6.4 历史（扫描 0 命中）；§7 S12–S18 共 7 行全「待重标」；每级职责/入口出口寄存器/stall·flush·redirect/与 Rocket 对应齐备，§1.2 穷举允许的组合直通；`ADR-0069` D1–D4、`ADR-0068` D6/D7 与规格一致、状态说明留裁定痕迹、D5 等未动；`docs/core-implementation-tiers.md` 未改（与新结构无冲突，属实）。
+
+**判决：Needs Revision**（仅下列 1 处阻断 + 1 处附带；其余交付全绿，不需改动）
+
+- **F1（阻断：写死值 vs 现场值）**：§7 S9/S11 与其自述校验源不符——`sdd/data/wuming-cycles.yaml` 自 `be901712c`（2026-12-14 02:30 合入）起为 `xbar_latency: 2`、`fetch_beats: 1`，`Makefile` 的 `MINOR_CYCLES_TABLE` 指向该表（Minor 现场即 2），`docs/core-wuming-cycle-model.md §1 R5` 亦为「取指缓冲 1 beat」；而 §7 写共享值 4 / 8 并标「门控：契约 `memory_system.xbar_latency` / `fetch_beats`」，§1.3 标「同源 S9 / S11」，§7.1 写「S8–S11 由 `sdd/data` 契约同源」「同源链闭合…不存在第二份常量」。两行数值虽与基线相同（任务书令「保留 S8–S11」），但本轮**新写的同源/门控声明为假**，且与 `ADR-0069` D1「参数同源」冲突。**最小修法（二选一，共 5 处 + 任务书）**：(a) 语义应同源 ⇒ 按现场值改 S9/S11 与 §1.3 并写明 wuqing 侧口径；(b) 语义不同（wuqing `fetchBeats` 为 fq 深度、`xbarLatency` 为核侧设计值）⇒ S9/S11 标「未对齐（与契约 2 / 1 不一致）」，删改 §7.1 两处同源/门控行表述与 §1.3「同源」标注，并在本任务书「待裁定」登记交架构师。改后重跑 `run.sh` 默认与 `--inject`。
+- **F2（附带，不单独阻断）**：§7.1「标门控的行由脚本逐行比对」所指的同源证据脚本因契约迁至 `sdd/data`（`contracts/wuming-cycles.yaml` 缺失）已不可运行（`[FAIL] source-present/cycle contract`），属基线遗留；随 F1 一并把措辞改实或注明待恢复。
+- **050（前端 Rocket 化）**：暂缓——049 是 T2–T6 的唯一设计依据，须先过本轮返工；且 F1 未定前 `fetchBeats` 口径无据。
+- **待裁定**：F1 属同源参数口径（wuqing 是否必须与 `sdd/data` 契约同值），建议架构师先裁；若改动 D1「两实现同值」口径则升用户。T1 其余无新增待裁定项。
+
+#### 第 2 轮 engineer 自审（F1/F2 返工）
+
+- F1 处置（✅已修，按 reviewer 方案 (b) 如实登记未对齐，不改参数/D1 同值口径/sdd）：§7 S9/S11 行改「未对齐（契约 2 vs wuqing 4）/（契约 1 vs wuqing 8）」、校验源列「未对齐登记（不做门控通过依据）」并说明 `fetch_beats=1` 来自 wuming 去切段直接取指、wuqing 仍 8-beat 缓冲；§1.3 `fetchBeats`/`xbarLatency` 去「同源 S11/S9」断言、标待用户裁定；§7.1 改为仅 S8/S10 同值，S9/S11 明确未对齐；任务书「待裁定」登记全文；ADR-0069 D1 与 ADR-0068 D7 同步改 S8/S10 同值、S9/S11 未对齐。
+- F2 处置（✅已修）：契约路径统一 `sdd/data/wuming-cycles.yaml`（ADR-0068 D4 旧 `contracts/wuming-cycles.yaml` 已改）；删除「同源链闭合…不存在第二份常量」「脚本逐行比对」可运行假声明，明确原同源数值脚本随契约迁移不可运行（历史口径，待恢复），当前 `run.sh` 仅做条文/对账检查。
+- 复验：`run.sh` 默认 doc 检查 33/33 通过 + 4 门控 rc=0；`run.sh --inject` 14/14 通过；F1 相关扫描（无 `同源 S9`/`同源 S11`、无 `contracts/wuming-cycles.yaml` 于现行规格/ADR-0068、无「不存在第二份常量」）0 命中；`git status` 仍 4 文件、`sdd/` 与 `hdl/` 零改动；状态保持「待验收」。
+
+#### 第 2 轮 reviewer 验收
+
+**重跑记录（任务 worktree 仓库根执行；证据脚本 = 运行期证据目录内的 `run.sh`）**
+
+- `bash 运行期证据目录内的 run.sh` ⇒ `SUMMARY checks=33 failures=0`、`gate-check-knowledge-refs/manifests-guard/index-blobs/task-number-refs` 四项 `rc=0`、总 `EXIT=0`，与完成区「33/33 + 4 门控 rc=0」一致；`bash 运行期证据目录内的 run.sh --inject` ⇒ `=== summary: pass=14 fail=0 ===`、`EXIT=0`，两注入均 `check-red` 且 `cp` 还原 md5 相等回绿。
+- **独立注入（本轮自选，非 engineer 两例）**：把 §7 S9 行共享值改回 `4`、校验源改回「门控：契约 `memory_system.xbar_latency`」⇒ `FAIL: spec-section7-s9-s11-unaligned` + `FAIL: scan-S9-S11-no-false-same-source`、`SUMMARY checks=33 failures=2`、`EXIT=1`；`cp` 备份还原（md5 与注入前相等）⇒ 复跑 `failures=0`、`EXIT=0`。
+- 主工作树执行同一脚本 ⇒ `run.sh: refusing to run in the main worktree`、`EXIT=2`（仓库根判据有效，未写文件）。
+
+**F1/F2 核验（现场对账，不采信完成区）**
+
+- §7 S9/S11 与现场相符：`sdd/data/wuming-cycles.yaml` `memory_system` 现为 `xbar_latency: 2`、`fetch_beats: 1`（`mem_latency: 4`、`beat_bytes: 8`），§7 两行写「未对齐（契约 2 vs wuqing 4）/（契约 1 vs wuqing 8）」+「未对齐登记（不做门控通过依据）」+「待用户裁定」，逐项对得上；§1.3 `fetchBeats`/`xbarLatency` 去「同源」改未对齐登记，S8/S10 保留同值并注明契约值。
+- 假声明清零：`同源 S9`/`同源 S11`/`同源链闭合`/`不存在第二份常量`/`S8–S11 由` 在现行规格与两份 ADR = 0 命中（`scan-S9-S11-no-false-same-source` PASS）；`contracts/wuming-cycles.yaml` 在现行规格 + ADR-0069/0068 = 0（仓内唯一命中是无关的 `adr-0063`）；顶部门控口径改为「`run.sh` 条文/对账 + 原同源数值脚本随契约迁移不可运行（历史，待恢复）」，§7.1/§7.2 同口径，S8/S10 门控行现场值确实相等（4/8）。
+- ADR 同步：`ADR-0069` D1 = 「S8/S10 同值保持、S9/S11 未对齐登记待裁定」并追加返工修订说明；`ADR-0068` D7 同一表述、D4/D6 旧路径已改 `sdd/data/wuming-cycles.yaml`；D5 等语义项未动。
+- 任务书「待裁定」：F1 事实准确（契约 2/1、wuqing 4/8、去切段来源、周期模型 §1 R5、`Makefile MINOR_CYCLES_TABLE` 指向该表均经我核对属实）、两选项完整（同源 ⇒ 改 2/1 且 050 按 1 beat；不同源 ⇒ 保留未对齐并改 D1 表述）、本册不自行选，可直接转用户；完成区 5 行（≤30）、第 2 轮自审在位、`**状态**` = 待验收。
+
+**边界**：`git status --porcelain -uall` = 4 文件，与完成区逐项一致；`git rev-parse HEAD` = `f36e1360089606965f886ea63ad0752e53303d10` 未动、无 upstream、未提交未 push；`BASE=$(git merge-base HEAD master)` ⇒ `BASE..HEAD` 空，变更集 4 文件，`sdd/`、`hdl/` 均空；`check_task_number_refs` `PASS (0 hits)`；注入阶段用独立 `inject/phase-*`、默认用 `run/`；四文件无运行期路径；本轮注入备份已清理。
+
+**判决：Accepted**。F1/F2 按方案 (b) 真实修到（现场对账相符、假声明 0 命中、旧路径 0 命中、脚本可运行性如实声明），第 1 轮其余验收项复验仍绿（裁定 1A–7、异步中断、频率/MCP、Rocket 直接项、ADR 一致、历史归档未回退）。**可合入**：4 文件、门控与注入全绿，F1 以「待裁定」挂任务书，不阻断文档合入。**050 必须等用户裁定 F1**——`fetchBeats` 直接决定 fq/取指缓冲结构（8-beat vs 1 beat），裁定「同源」则 050 按 1 beat 设计，裁定前派 050 会返工；T1 除 F1 外无待裁定项。
