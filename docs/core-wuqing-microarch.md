@@ -306,6 +306,7 @@
 
 
 
+- **canonical（master `8fa93d6f3`，041 合入后，2026-12-14）**：同 flow 100 MHz ⇒ **WNS −0.220 / TNS −3.078 / failing 99 / LUT 88050 / FF 48171**（`Design State: Routed`）——041 写口拆分 0 拍但本放置使 canonical 由 +0.054 退到 −0.220（−0.274，`Process-07 §5c` candidate 对齐）；100 MHz 需继续收敛。
 - **canonical（master `54b93f7f2`，048 合入后，2026-12-14）**：同 flow 100 MHz ⇒ **WNS +0.054 / TNS 0 / failing 0 / `Design State: Routed`**，**100 MHz 达标**；但余量仅 0.054 ns，未到 M19 上板判据 ≥ +0.5 ns。后续余量任务（041/045）与 FPGA 收口任务以此为基线。
 - **canonical（master `e6950f247`，047 合入后，2026-12-13）**：同 flow 100 MHz ⇒ **WNS −1.120 / TNS −1922.713 / failing 6323**；worst `id2ex_ipPlus4_reg[26] → nbusy_3_10_reg/D` **10.949 ns**（logic 1.395 / route 9.554，87%），即 **core scoreboard 写口**，不是 047 的 MEM 族（该族 40→0 已在 047 验证）。047 的 candidate +0.011 未在 canonical 复现，属放置/锥换源；当前 100 MHz 收口落在 040/041/042 的写口结构整改上。
 - **canonical（master `e2aeb4d7e`，046 合入后，2026-12-13）**：同 flow 重建 `WuqingTinyFPGAConfig`、server208 100 MHz ⇒ **WNS −0.405 / TNS −26.766 / failing 202**、`Design State: Routed`；距 100 MHz 仅 0.405 ns。后续以本条为比较基线。
