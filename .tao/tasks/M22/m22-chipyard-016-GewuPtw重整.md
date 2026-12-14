@@ -2,12 +2,12 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-015`（规格）
+**依赖**：`m22-chipyard-015`（已验证：规格）
 **可并行分片**：否（`dadao-gewu` 补丁集单写者）
 **预估**：16–24 h
 **档位**：大改（HDL，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-015` Accepted
+**派发条件**：`m22-chipyard-015` 已验证
 
 ## 背景
 
@@ -35,6 +35,7 @@
 
 - 独立 worktree；chipyard 用 `tools/infra/private_source.sh chipyard m22-chipyard-016`；补丁只 `make_patch`。
 - 不改 ISA/ABI/sdd 语义；只改 Gewu PTW 结构。
+- 与 `m22-testcases-007` 并行：不要改 `GewuFile.scala.patch`（007 有 `dma_src/dst` 64 位修复），如确需改则先在完成区报告；补丁只 `make_patch`。
 - 完成区不写运行期路径。
 
 ## 待裁定
