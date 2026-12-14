@@ -59,3 +59,19 @@ cases:
           src_frame/pending = 位并集、计数只 +1 → ack 两源后清零 → 硬件出口
           意图返回 user 被中断现场
         signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+  # RTL 寄存器面探针（`pmem.S`）：cg8/cg12-14/cg15/cg16 全量、8 KiB SRAM 边界与
+  # CPU CFXMEM、DMA 双向/部分拍、四类 setup 错误、BUSY 写忽略、DONE/ERROR W1C、
+  # pending/ack、捕获与 ack。只在 chipyard RTL 上跑（qemu/gem5 的交付态已开
+  # PTW，`pmem.S` 按 PA 直接访问，故不进 `run_arch` 索引）。
+  - id: arch-pmem-004
+    carrier: arch/pmem/check_pmem_rtl.py
+    checks:
+      - label: pmem-regs-hmon
+        note: >-
+          hmon/hypv 69 槽：寄存器面（RO/RW/保留/CFXREG）、8 KiB SRAM 末字与
+          偏移 0x2000 的 CFXMEM、DMA 双向与部分拍/跨拍、SIZE/CFX_RANGE/
+          PA_RANGE/PA_FAULT、BUSY 期写忽略、DONE/ERROR W1C、ERR_CODE
+          one-hot、cg16 mask/pending/ack、捕获与 ack 语义
+          （同界多源与覆盖由 arch-pmem-001 覆盖）
+        signature: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

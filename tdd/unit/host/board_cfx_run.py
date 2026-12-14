@@ -98,6 +98,9 @@ DDR_ORACLE = REPO / "tdd/ee-vast/check_ddr_vast.py"
 PTW_SRC = REPO / "tdd/ee-vast/ptw_vast.S" # cfx4
 PTW_LDS = REPO / "tdd/ee-vast/ptw_vast.lds"
 PTW_ORACLE = REPO / "tdd/ee-vast/check_ptw_vast.py"
+PMEM_SRC = REPO / "tdd/arch/pmem/pmem.S"  # cfx32 register face + DMA + cg16
+PMEM_LDS = REPO / "tdd/arch/pmem/pmem.lds"
+PMEM_ORACLE = REPO / "tdd/ee-vast/check_pmem_vast.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/fpga/vivado/50b1/out"
@@ -191,6 +194,20 @@ REGISTRY = {
         "oracle": PTW_ORACLE,
         "defsyms": "ptw",
     },
+    # cfx32 pmem：与 RTL 同一份 `pmem.S`（`TBOARD=1` 只换收尾）。覆盖寄存器面、
+    # 8 KiB SRAM 与 CFXMEM、DMA 双向/部分拍、四类 setup 错误、BUSY 写忽略、
+    # DONE/ERROR W1C、cg16 pending/ack。`judge="pmem"`：期望流取
+    # `check_pmem.expected()`，cause_ip 槽需要本 ELF 的符号。
+    "pmem": {
+        "cases": {
+            "arch-pmem-vast-001": "signature",
+        },
+        "source": PMEM_SRC,
+        "lds": PMEM_LDS,
+        "oracle": PMEM_ORACLE,
+        "defsyms": "pmem",
+        "judge": "pmem",
+    },
 }
 CASE_INDEX = {case: (cfx, kind)
               for cfx, entry in REGISTRY.items()
@@ -250,6 +267,10 @@ def expected_signature(case_id: str, elf: Path | None = None) -> bytes:
     if entry.get("judge") == "hart":
         return b"".join((1).to_bytes(8, "big")
                         for _ in _hart_expected(entry, case_id, elf))
+    if entry.get("judge") == "pmem":
+        oracle = _load_module(entry["oracle"], "_board_cfx_pmem_oracle")
+        values = oracle.expected(case_id, REPO, elf)
+        return b"".join(v.to_bytes(8, "big") for v in values)
     if "oracle" in entry:
         values = _load_module(entry["oracle"], "_board_cfx_oracle").expected(
             case_id, REPO)
@@ -344,6 +365,11 @@ def _hart_defsyms(oracle, case_id, board):
             + _defsym("TBOARD", 1 if board else 0))
 
 
+def _pmem_defsyms(oracle, case_id, board):  # noqa: ARG001 - registry interface
+    """`pmem.S`：板上写 `EXIT_BLOCK` + 自锁（`TBOARD=1`），仿真走 semihosting。"""
+    return _defsym("TBOARD", 1 if board else 0)
+
+
 def _ptw_defsyms(oracle, case_id, board):  # noqa: ARG001 - registry interface
     """`ptw_vast.S`: board ends with EXIT_BLOCK+spin, sim dumps + SYS_EXIT."""
     if case_id != "arch-ptw-vast-001":
@@ -364,6 +390,8 @@ def _defsyms(entry, oracle, case_id, board):
         return _hart_defsyms(oracle, case_id, board)
     if kind == "ptw":
         return _ptw_defsyms(oracle, case_id, board)
+    if kind == "pmem":
+        return _pmem_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -859,9 +887,9 @@ def selftest() -> int:
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
     # 注册表：六个 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart+ddr+ptw",
+    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart", "ddr", "ptw"},
+           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -920,6 +948,36 @@ def selftest() -> int:
                    rec["status"] == "FAIL", rec["status"])
     finally:
         shutil.rmtree(hart_work, ignore_errors=True)
+
+    # cfx32 pmem：期望流由 `check_pmem.expected()` 派生（cause_ip 槽取本 ELF
+    # 符号），board 读回必须逐字节相等；改坏槽 0 ⇒ 必红。
+    pmem_work = Path(tempfile.mkdtemp(prefix="board-cfx-pmem-", dir=tmp_base))
+    try:
+        case_id = "arch-pmem-vast-001"
+        entry, _cfx, _kind = _registry_entry(case_id)
+        flat = build(case_id, pmem_work, semihost=False)
+        elf = flat.with_suffix(".elf")
+        want = expected_signature(case_id, elf)
+        expect("pmem expected stream (%d slots)" % (len(want) // 8),
+               len(want) == 69 * 8, len(want))
+        fb = _FakeBoard([block, want])
+        rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
+                         expect_sig=want, tag="pmem-pass")
+        expect("pmem signature PASS", rec["status"] == "PASS", rec["status"])
+        bad = bytearray(want)
+        bad[7] ^= 0x1
+        fb = _FakeBoard([block, bytes(bad)])
+        rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
+                         expect_sig=want, tag="pmem-fail")
+        expect("pmem flipped slot 0 FAIL", rec["status"] == "FAIL",
+               rec["status"])
+        pmem_board = _defsyms(REGISTRY["pmem"], None, case_id, board=True)
+        pmem_sim = _defsyms(REGISTRY["pmem"], None, case_id, board=False)
+        expect("pmem defsyms TBOARD board/sim differ",
+               "TBOARD=0x1" in pmem_board and "TBOARD=0x0" in pmem_sim,
+               (pmem_board, pmem_sim))
+    finally:
+        shutil.rmtree(pmem_work, ignore_errors=True)
 
     # cfx62 time：板上关系判据的独立复核（两个方向）+ 汇编期开关接线。
     t_oracle = _time_oracle()

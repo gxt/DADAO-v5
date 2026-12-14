@@ -589,6 +589,10 @@
 - **2026-12-15 `m22-chipyard-018`**
   - 摘要：**Gewu 其余模块与核接入边界收敛**。`GewuFile` 的 `excp`/`escape` 输入先入寄存器，下一拍提交异常帧、`trapNum`/`syncNum`/`escapeNum`/`asyncNum` 计数、post-entry mask 与模式；`redirect.valid/target/cause/causeIp/info/isEscape` 改为寄存输出；异步 `intr.ack` 接受拍寄存并提交异步捕获组/模式；`cfx_pmem` 命令经 `pmemCmdValidR`/`pmemCmdR` 寄存并以 `Decoupled` 交给 `GewuPmem`，`GewuPmem` 捕获 `start` 请求、D 通道响应对齐到 `respValidR`/`respDataR`/`respErrR`；`WumingMemUnit` 的 `resp`/`exc` 改为输出寄存器，核侧 `memData` 只从寄存响应 `dataRespBeat` 捕获，`WumingCore` 新增 `sRedir` 等 `gewu.io.redirect` 寄存拍再重定向；预留 `GewuLlcIO` 维护口改为 `Flipped(Decoupled(GewuLlcMaintReq))` + 寄存 `done`，`GewuUartIO`/`GewuBlkIO` 补目标形态注释（数据面不实现），`GewuTime` 保持 tick 源参数化并由计数寄存器输出 `timeValue`。未触碰 `GewuFile` 的 `dma_src`/`dma_dst` 字段（与并行修复留待合并归并）；`docs/core-gewu-machine-state.md` 同步对应章节与 RTL 对账表。
   - 摘要：**验证**：`run_arch` chipyard 单平台 `--cfx 4` 22/22、`--cfx 5` 3 PASS + 1 GAP、`--cfx 15` hmon/smon/umon 全 PASS、`--cfx 32` hmon/smon/umon 全 PASS、`--cfx 62` 2/2 PASS；Tiny 代表集 110/110；Tiny/TinyFPGA 生成核心 Verilog 逐字节相同；注入「`trapNum` CE 恢复核事件直连」静态红、「越界不置 `PA_FAULT`」`arch-pmem-001` 红，均 `cp`+md5 还原后回绿；九门控与文档对账 rc=0。
+
+- **2026-12-14 `m22-testcases-007`**
+  - 摘要：**`cfx_pmem` 的 `dma_src`/`dma_dst` 恢复为 64 位寄存器**（`DADAO-12 §4.8` 的「64 位源地址」；QEMU/gem5 已按 64 位保存，RTL 原先在写入时截到 56 位）。寄存器宽度改为 64，引擎仍在使用时取 CFX 低 42 位、PA 低 56 位；`generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala` 一处改，补丁 1 份/`series` 不变。
+  - 摘要：**验证**：私有树 `WumingVastConfig` 重建 rc=0；`run_arch --cfx 32 --platforms qemu,chipyard` 三模式 rc=0 且逐槽签名一致；RTL 寄存器面探针 69 槽 PASS；50 MHz 综合 WNS/Fmax 见任务书运行期证据。
   - 执行者：engineer
 
 ## M23

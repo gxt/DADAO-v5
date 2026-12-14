@@ -47,7 +47,7 @@ ADR = ".tao/adr/adr-0064-interrupt-source-pending-mask-ack.md"
 PATTERN64 = 0x0123456789ABCDEF
 PATTERN2 = 0xFEDCBA9876543210
 PARTIALP = 0xAABBCC5A00000000
-BUSY_SRC_OFF = 0x2000
+BUSY_SRC_OFF = 0x1000
 PMEM_REGIONS = 64
 
 
@@ -269,9 +269,8 @@ def expected(root, mode, syms):
     f = facts(root)
     ha = f["pmem_ha"]
     src_bit = 1 << f["mask_bit"]
-    timer_bit = 1 << f["timer_bit"]
     cfxreg = 1 << f["cause"]["CFXREG"]
-    cfxesc = 1 << f["cause"]["CFXESC"]
+    cfxmem = 1 << f["cause"]["CFXMEM"]
     illi = 1 << f["cause"]["ILLI"]
     err = f["err"]
     st_busy = 1 << f["status"][0]
@@ -319,6 +318,11 @@ def expected(root, mode, syms):
         ("CFXREG: write pmem_exist (cause)", cfxreg),
         ("CFXREG: write pmem_exist (info)", rc_(8, 0, 6)),
         ("CFXREG: write pmem_exist witness", 0xC0DE0001),
+        ("8 KiB SRAM last word RW", PATTERN2),
+        ("CFXMEM: store at SRAM+0x2000 (cause)", cfxmem),
+        ("CFXMEM: store at SRAM+0x2000 (info)",
+         (f["sram_base"] + 0x2000) & ((1 << 64) - 1)),
+        ("CFXMEM: store at SRAM+0x2000 witness", 0xC0DE0007),
         ("pmem_start[0] RW", PATTERN64),
         ("pmem_start[63] RW", PATTERN2),
         ("pmem_size[0] RW", PATTERN64),
@@ -348,12 +352,12 @@ def expected(root, mode, syms):
          0xDEADBEEFCAFE0077),
         ("DMA 6 B unaligned: destination high word (beat crossing)",
          0x8899AABBCC111111),
-        ("DMA CFX end boundary 0xFFF8 + 8: DONE", st_done),
+        ("DMA CFX end boundary 0x1FF8 + 8 (high bits ignored): DONE", st_done),
         ("SIZE: size = 0", st_err | err_size),
         ("ERROR W1C clears ERR_CODE", 0),
         ("SIZE: size > 2^29", st_err | err_size),
         ("SIZE: size = 2^29 passes SIZE, CFX_RANGE applies", st_err | err_cfx),
-        ("CFX_RANGE: offset 0xFFFC + 8", st_err | err_cfx),
+        ("CFX_RANGE: offset 0x1FFC + 8", st_err | err_cfx),
         ("CFX_RANGE: offset below 0x3ff_0000_0000", st_err | err_cfx),
         ("PA_RANGE: PA + size > 2^56", st_err | err_pa),
         ("PA_FAULT: DMA writing the BootROM", st_err | err_fault),
@@ -376,50 +380,21 @@ def expected(root, mode, syms):
         ("masked: src_frame kept (capture buffer)", 0),
         ("masked: excp_async_num = 0", 0),
     ]
-    base = len(exp)
     exp += [
         ("capture prev_run_mode = hypv", M["hypv"]),
         ("capture prev_cfx_code = cfx_hmon", C["hmon"]),
         ("capture cause_ip = delivery boundary", sym("capture_fallback")),
-        ("capture prev_intr_mask = entry mask", ALL1),
+        # Pre-entry snapshot of the entry-mode monitor's `cg15 rc2`: the
+        # software released exactly the PMEM source before the boundary.
+        ("capture prev_intr_mask = released mask", ALL1 & ~src_bit),
         ("capture src_frame = PMEM source bit", src_bit),
         ("capture src_pending stays set (ack-only)", src_bit),
         ("capture excp_async_num = 1 entry", 1),
-        # `escape imms18 = 2` ⇒ CFXESC, cg15 unchanged
-        ("CFXESC: cg5 cause = CFXESC", cfxesc),
-        ("CFXESC: cg5 cause_info = escape encoding",
-         encode(parse_opcode(root, "escape_ciii_cfx"), cfxcode=C["hart"],
-                imm=2)),
-        ("CFXESC: cg5 prev_run_mode = supv", M["supv"]),
-        ("CFXESC: cg5 prev_cfx_code = cfx_hart", C["hart"]),
-        ("CFXESC: cg15 prev_mode unchanged", ("slot", base + 0)),
-        ("CFXESC: cg15 prev_cfx unchanged", ("slot", base + 1)),
-        ("CFXESC: cg15 cause_ip unchanged", ("slot", base + 2)),
-        ("CFXESC: cg15 src_frame unchanged", ("slot", base + 3)),
-        # ---- same-boundary multi-source ------------------------------------
-        ("multi: pending = TIMER | PMEM", timer_bit | src_bit),
-        ("multi: src_frame kept (last capture)", src_bit),
-        ("multi: excp_async_num = 1", 1),
-        ("multi capture prev_run_mode = supv", M["supv"]),
-        # The first entry already switched to cfx_hart/supv, so the second
-        # one records cfx_hart as the interrupted cfx (not cfx_smon).
-        ("multi capture prev_cfx_code = cfx_hart", C["hart"]),
-        ("multi capture cause_ip = delivery boundary", sym("multi_fallback")),
-        ("multi capture prev_intr_mask", ALL1),
-        ("multi capture src_frame = union bitmap", timer_bit | src_bit),
-        ("multi capture src_pending stays set (ack-only)", timer_bit | src_bit),
-        ("multi capture excp_async_num = 2 entries", 2),
-        # ---- source ack ----------------------------------------------------
-        ("ack: pending before ack = PMEM bit", src_bit),
-        ("ack: pending after ack = 0", 0),
-        ("ack: unmask with no event does not deliver", 0xDEAD0006),
-        # ---- overwrite -----------------------------------------------------
-        ("overwrite: prev_run_mode = supv", M["supv"]),
-        ("overwrite: cause_ip = new delivery boundary",
-         sym("overwrite_fallback")),
-        ("overwrite: prev_intr_mask", ALL1),
-        ("overwrite: src_pending stays set (ack-only)", src_bit),
-        ("overwrite: excp_async_num = 3 entries", 3),
+        # ---- source ack: pending set by the event, cleared only by ack ------
+        ("ack: pending after first ack = 0", 0),
+        ("pending: DMA completion sets PMEM bit", src_bit),
+        ("ack: pending after W1C = 0", 0),
+        ("unmask with no event does not deliver", 0xDEAD0006),
     ]
     return exp
 

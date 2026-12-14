@@ -45,14 +45,28 @@ import chipyard_libs                       # noqa: E402
 import pmem_oracle as oracle               # noqa: E402
 import pmem_xcut_oracle as oracle_xcut     # noqa: E402
 
+
+def _load_check_pmem():
+    """`pmem.S` 的寄存器面 oracle（与 `check_pmem.py` 同一份判据实现）。"""
+    import importlib.util
+    path = _HERE.with_name("check_pmem.py")
+    spec = importlib.util.spec_from_file_location("_pmem_regs_oracle", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 CASES = {"arch-pmem-001": ("hmon",), "arch-pmem-002": ("smon", "umon"),
-         "arch-pmem-003": ("umon",)}
-SOURCES = {"arch-pmem-003": _HERE.with_name("pmem_xcut.S")}
-ORACLES = {"arch-pmem-003": oracle_xcut}
+         "arch-pmem-003": ("umon",), "arch-pmem-004": ("hmon",)}
+SOURCES = {"arch-pmem-003": _HERE.with_name("pmem_xcut.S"),
+           "arch-pmem-004": _HERE.with_name("pmem.S")}
+ORACLES = {"arch-pmem-003": oracle_xcut,
+           "arch-pmem-004": _load_check_pmem()}
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
-SLOTS = {"arch-pmem-001": 48, "arch-pmem-002": 10, "arch-pmem-003": 26}
+SLOTS = {"arch-pmem-001": 48, "arch-pmem-002": 10, "arch-pmem-003": 26,
+         "arch-pmem-004": 69}
 SRC = _HERE.with_name("pmem_dma.S")
 LDS = _HERE.with_name("pmem_dma.lds")
+LDS_BY_CASE = {"arch-pmem-004": _HERE.with_name("pmem.lds")}
 MAX_CYCLES = 20000000
 TIMEOUT = 600
 
@@ -109,15 +123,19 @@ def build(case_id, mode, tools, work):
     src = _src(case_id)
     oracle_ = _oracle(case_id)
     obj = work / ("pmem_dma_%s_%s.o" % (case_id, mode))
+    defs = ["-defsym", "TMODE=%d" % code]
+    if src.name != "pmem.S":
+        # RTL 的固定 BootROM 不建页表；这两份载体自带首张页表段。
+        defs += ["-defsym", "RTL_PTW_TABLE=1"]
     rc, out = _run([str(tools["llvm-mc"]), "--triple=dadao-unknown-elf",
-                    "-filetype=obj", "-I", str(_REPO),
-                    "-defsym", "TMODE=%d" % code,
-                    "-defsym", "RTL_PTW_TABLE=1", str(src), "-o", str(obj)], 60)
+                    "-filetype=obj", "-I", str(_REPO)] + defs
+                   + [str(src), "-o", str(obj)], 60)
     if rc != 0:
         raise SetupError("llvm-mc %s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-800:]))
     elf = work / ("pmem_dma_%s_%s.elf" % (case_id, mode))
-    rc, out = _run([str(tools["ld.lld"]), "-T", str(LDS), str(obj),
+    lds = LDS_BY_CASE.get(case_id, LDS)
+    rc, out = _run([str(tools["ld.lld"]), "-T", str(lds), str(obj),
                     "-o", str(elf)], 60)
     if rc != 0:
         raise SetupError("ld.lld %s 失败 rc=%d: %s"
@@ -190,7 +208,10 @@ def selfcheck():
     print("=" * 72)
     print("check_pmem_rtl --selfcheck（不启动仿真器）")
     print("=" * 72)
-    for path, what in ((SRC, "case 源"), (LDS, "RTL 链接布局")):
+    sources = sorted(set(SOURCES.values()) | {SRC})
+    ldss = sorted(set(LDS_BY_CASE.values()) | {LDS})
+    for path in sources + ldss:
+        what = "case 源" if path in sources else "RTL 链接布局"
         if path.is_file():
             print("  PASS  %s: %s" % (what, path.relative_to(_REPO)))
         else:

@@ -82,6 +82,11 @@
 	.equ	ST_PA_FAULT, (1 << 6)
 	.equ	POLL_LIMIT,  4096
 
+	@@ cfx_cache D-side maintenance (`contract-cache` CACHE-07..CACHE-23):
+	@@ ctrl = selection(bit14=D) | range([3:2]=10 PA interval) | operation([1:0]).
+	.equ	CACHE_D_CLEAN_SPAN, 0x4009	@@ [1:0]=01 clean, [3:2]=10, bit14=D
+	.equ	CACHE_D_INVAL_SPAN, 0x400A	@@ [1:0]=10 invalidate, [3:2]=10, bit14=D
+
 	.equ	END_MARKER,  0x00dd0002a5a50002
 	.equ	BAD_STORE_OK, 0xbad00010
 
@@ -197,6 +202,17 @@ cb_loop\@:
 	br.nz	{rd10}?, [rb0, cb_loop\@]
 .endm
 
+@@ D-side cache maintenance over the PA interval [req addr, addr + size)
+@@ (`contract-cache` CACHE-03/CACHE-09/CACHE-20; the DMA does not snoop).
+.macro CACHE_D addr, size, ctrl
+	set.rd	rd6, \addr
+	cfx2rc	cfx_cache, cg8, rc10, rd6
+	set.rd	rd6, \size
+	cfx2rc	cfx_cache, cg8, rc11, rd6
+	set.rd	rd6, \ctrl
+	cfx2rc	cfx_cache, cg8, rc9, rd6
+.endm
+
 @@ Wait for BUSY to drop.  A dead MIG leaves BUSY high -> recorded and done.
 .macro POLL_BUSY
 	set.rd	rd10, POLL_LIMIT
@@ -261,10 +277,16 @@ _start:
 	PMR	4, rd5
 	ACK_DMA
 	SLOT	4, rd5				@@ expect DONE = 2
+	@@ The DMA writes DDR directly: drop any stale D-cache lines for the
+	@@ target interval before the CPU reads it back (`DADAO-12 §4.8`).
+	CACHE_D	DMA_PA_DST, DMA_SIZE, CACHE_D_INVAL_SPAN
 	COMPARE_BUF DMA_CFX_SRC, DMA_PA_DST, WORDS_2K
 	SLOT	5, rd0
 
 	@@ ---- 3. cfx_pmem DMA: PA (DDR) -> CFX SRAM ----
+	@@ The CPU wrote R2_BASE through the D-cache: write the source interval
+	@@ back to DDR before the DMA reads it (`DADAO-12 §4.8`).
+	CACHE_D	R2_BASE, DMA_SIZE, CACHE_D_CLEAN_SPAN
 	PMW	4, (ST_DONE | ST_ERROR)
 	set.rd	rd6, R2_BASE
 	cfx2rc	cfx_pmem, cg15, rc0, rd6
@@ -340,4 +362,5 @@ spin:
 perm_mon:
 	PERM_OPEN cfx_pmem
 	PERM_OPEN cfx_ptw
+	PERM_OPEN cfx_cache
 	PERM_MON_CLOSE

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..9c131ae
+index 0000000..2c3e655
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2660 @@
+@@ -0,0 +1,2662 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -1140,8 +1140,10 @@ index 0000000..9c131ae
 +    val size = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    val attr = RegInit(VecInit(Seq.fill(64)(0.U(gp.dataBits.W))))
 +    // cg15: DMA command registers.
-+    val dmaSrc = RegInit(0.U(gp.paBits.W))
-+    val dmaDst = RegInit(0.U(gp.paBits.W))
++    // The register is the 64-bit address the software wrote; the engine masks
++    // the CFX side to 42 bits and the PA side to 56 bits when it uses it.
++    val dmaSrc = RegInit(0.U(gp.dataBits.W))
++    val dmaDst = RegInit(0.U(gp.dataBits.W))
 +    val dmaSize = RegInit(0.U(30.W))
 +    val dmaDir = RegInit(false.B)        // bit1 DIR (0 = CFX→PA)
 +    // cg15 rc4: sticky DONE / ERROR and the one-hot ERR_CODE (`[15:3]`).
@@ -2096,9 +2098,9 @@ index 0000000..9c131ae
 +        // `BUSY` freezes the whole cg15 group (`DADAO-12`「cfx_time - 全局时间计数器」).  START itself
 +        // is not stored: reading `dma_ctrl` always shows 0 there.
 +        when(rows.isDmaSrc) {
-+          regs.dmaSrc := io.wdata(gp.paBits - 1, 0)
++          regs.dmaSrc := io.wdata
 +        }.elsewhen(rows.isDmaDst) {
-+          regs.dmaDst := io.wdata(gp.paBits - 1, 0)
++          regs.dmaDst := io.wdata
 +        }.elsewhen(rows.isDmaSize) {
 +          regs.dmaSize := io.wdata(29, 0)
 +        }.elsewhen(rows.isDmaCtrl) {
