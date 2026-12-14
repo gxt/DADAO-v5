@@ -2,12 +2,12 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-017`
+**依赖**：`m22-chipyard-017`（已验证：Cache 重整）
 **可并行分片**：否（`dadao-gewu`/`dadao-wuming` 补丁集单写者）
 **预估**：16–24 h
 **档位**：大改（HDL，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-017` Accepted
+**派发条件**：`m22-chipyard-017` 已验证
 
 ## 背景
 
@@ -35,6 +35,7 @@
 
 - 独立 worktree；chipyard 用 `tools/infra/private_source.sh chipyard m22-chipyard-018`；补丁只 `make_patch`。
 - 不改 ISA/ABI/sdd 语义；不改时间源裁定。
+- 与 `m22-testcases-007` 并行：007 在 `GewuFile.scala.patch` 有 `dma_src/dst` 64 位修复（未合入）；你只改异常/计数/外设边界相关行，勿动 `dma_src`/`dma_dst` 字段，合并时由主会话三方归并。
 - 完成区不写运行期路径。
 
 ## 待裁定
