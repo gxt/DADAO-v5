@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..cb99463
+index 0000000..538a582
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,866 @@
+@@ -0,0 +1,867 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard,
@@ -819,13 +819,14 @@ index 0000000..cb99463
 +    Cat(fpDstOld(63, 32), fpResultV(31, 0)), fpResultV)
 +  fpEntry.tag := fpSeq
 +
-+  // A unit whose `*Done` was set in the cycle the kill boundary arrives would
-+  // still push here (the `*Killed` register takes effect one cycle later), and
-+  // its write-back would land after the precise redirect.  Drop that push; the
-+  // unit then drains through the killed path below.
++  // A younger unit's result is never enqueued: the queue front drops a write
++  // whose tag is younger than the committing redirect (see above), and the
++  // unit's own `*Killed` pending check drops later ones.  The queue accepts a
++  // dropped push, so the unit must suppress the architectural side effects of
++  // that result itself.
 +  val pushTag = Mux(fpReady, fpSeq, Mux(divReady, divSeq, mulSeq))
-+  val pushKilled = io.killValid && WuqingSeq.isYounger(pushTag, io.killSeq)
-+  io.wbqPush.valid := anyReady && !pushKilled
++  val pushYoung = io.killValid && WuqingSeq.isYounger(pushTag, io.killSeq)
++  io.wbqPush.valid := anyReady
 +  io.wbqPush.bits := Mux(fpReady, fpEntry, Mux(divReady, divEntry, mulEntry))
 +  val pushFire = io.wbqPush.valid && io.wbqPush.ready
 +  private val pushDbg = PlusArg("trace-dbg", 0, "wuqing mdu push debug", width = 1) === 1.U
@@ -837,7 +838,7 @@ index 0000000..cb99463
 +      p"opW=${Mux(fpReady, 0.U, Mux(divReady, divDst0, mulDst0))}\n")
 +  }
 +
-+  io.fcsrWe := fpReady && pushFire
++  io.fcsrWe := fpReady && pushFire && !pushYoung
 +  io.fflags := Mux(fpCaptured, fpFlagsReg, fpLiveFlags)
 +
 +  io.retired := false.B
@@ -846,18 +847,18 @@ index 0000000..cb99463
 +      fpPend := false.B
 +      fpDone := false.B
 +      fpBusyReg := false.B
-+      io.retired := true.B
++      io.retired := !pushYoung
 +    }.elsewhen(divReady) {
 +      divPend := false.B
 +      divDone := false.B
-+      io.retired := true.B
++      io.retired := !pushYoung
 +    }.otherwise {
 +      when(mulWide && mulPushHi) {
 +        mulPushHi := false.B
 +      }.otherwise {
 +        mulPend := false.B
 +        mulDone := false.B
-+        io.retired := true.B
++        io.retired := !pushYoung
 +      }
 +    }
 +  }

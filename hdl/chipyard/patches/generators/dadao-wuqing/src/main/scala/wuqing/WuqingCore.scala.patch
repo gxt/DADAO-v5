@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..8e5c9c3
+index 0000000..63bdcba
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,844 @@
+@@ -0,0 +1,838 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -220,9 +220,6 @@ index 0000000..8e5c9c3
 +  val seqReg = RegInit(0.U(32.W))
 +  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
 +  val wbRedirect = wb.io.redirectValid
-+  val redirectPending = RegInit(false.B)
-+  when(mem.io.flushYoung) { redirectPending := true.B }
-+  when(wbRedirect) { redirectPending := false.B }
 +
 +  val idFire = id.io.outValid && id.io.outReady
 +  val mcFire = ex.io.in.fire && ex.io.sbSet
@@ -243,11 +240,12 @@ index 0000000..8e5c9c3
 +  // next `call`/`ret` sees the architectural `ra0`.
 +  val raBusy = nbusy(WuqingRegGrp.RA).asUInt.orR
 +  id.io.outReady := (!id2exValid || ex.io.in.ready) && !exRedirect &&
-+    !wbRedirect && !redirectPending && !mcFire && !dstBusy && !raBusy
-+  // A redirect, or the MEM exception pulse, kills the instruction in flight
-+  // between ID and EX (`id2exValid`); the payload registers are not gated by
-+  // it (see below).
-+  val id2exKill = exRedirect || wbRedirect || mem.io.flushYoung
++    !wbRedirect && !mcFire && !dstBusy && !raBusy
++  // A redirect kills the instruction in flight between ID and EX
++  // (`id2exValid`); the payload registers are not gated by it (see below).
++  // A MEM exception is not one: it only books the faulting instruction's
++  // result, whose WB commit redirects one cycle later.
++  val id2exKill = exRedirect || wbRedirect
 +  id.io.flush := id2exKill
 +  when(id2exKill) {
 +    id2exValid := false.B
@@ -257,9 +255,8 @@ index 0000000..8e5c9c3
 +    id2exValid := false.B
 +  }
 +  // The payload advances on `idFire` alone; a younger instruction accepted in
-+  // the cycle a redirect (or the MEM exception pulse) is raised is discarded
-+  // through `id2exValid` above and never reaches EX, whose inputs gate on that
-+  // valid bit.
++  // the cycle a redirect is raised is discarded through `id2exValid` above and
++  // never reaches EX, whose inputs gate on that valid bit.
 +  when(idFire) {
 +    id2ex.ip := id.io.outIp
 +    id2ex.ipPlus4 := id.io.outIp + 4.U
@@ -283,10 +280,9 @@ index 0000000..8e5c9c3
 +    id2ex.cfxPermDenied := id.io.outCfxPermDenied
 +  }
 +  when(idFire) { seqReg := seqReg + 1.U }
-+  ex.io.in.valid := id2exValid && !redirectPending && !wbRedirect
++  ex.io.in.valid := id2exValid && !wbRedirect
 +  ex.io.in.bits := id2ex
 +  ex.io.flush := wbRedirect
-+  ex.io.mcFlush := wbRedirect || mem.io.flushYoung
 +  ex.io.mc <> mdu.io.issue
 +  ex.io.fcsrMode := fcsr(33, 32)
 +  ex.io.fpBusy := mdu.io.fpBusy
@@ -316,8 +312,8 @@ index 0000000..8e5c9c3
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
 +  mem.io.flush := wbRedirect
-+  mem.io.hold := redirectPending ||
-+    (wb.io.in.valid && (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb))
++  mem.io.hold := wb.io.in.valid &&
++    (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb)
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
@@ -329,9 +325,8 @@ index 0000000..8e5c9c3
 +  // MEM finishes it (the faulting instruction carries no RAS operation, so
 +  // the queue's RAS write port cannot stall that commit), and a multi-cycle
 +  // launch cannot coincide with it (`ex.in.valid` is masked by the redirect).
-+  // A launch one cycle earlier is pending here, and the MDU drops the
-+  // write-back push of a younger unit in the commit cycle, so no result of a
-+  // killed instruction enters the queue.
++  // A younger unit already pending here is killed; a write enqueued in the
++  // commit cycle is dropped by the queue front (see `WuqingWriteback`).
 +  mdu.io.clrEn := wb.io.rfWe
 +  mdu.io.clrGrp := wb.io.rfGrp
 +  mdu.io.clrIdx := wb.io.rfIdx
@@ -453,7 +448,7 @@ index 0000000..8e5c9c3
 +  // `trap`/fault/`escape` hung after a few hundred
 +  // retirements).  Older writes still in the queue land within `wbqDepth`
 +  // cycles, before the re-fetched instruction reaches ID (>= 4 cycle penalty).
-+  when(exRedirect || wbRedirect || mem.io.flushYoung) {
++  when(exRedirect || wbRedirect) {
 +    for (g <- 0 until 4) {
 +      for (i <- 0 until 64) { nbusy(g)(i) := false.B }
 +    }
@@ -504,8 +499,7 @@ index 0000000..8e5c9c3
 +  frontend.io.redirectTarget := Mux(exRedirect, ex.io.out.bits.nextIp,
 +    wb.io.redirectTarget)
 +  // `flush` without a target would reload the reset vector; a pending
-+  // exception waits for the WB redirect instead, and the young stages are
-+  // frozen by `redirectPending`.
++  // exception waits for its own WB commit redirect instead.
 +  frontend.io.flush := false.B
 +  io.redirect.valid := wbRedirect
 +  io.redirect.target := wb.io.redirectTarget

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..b06394a
+index 0000000..dd7e097
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,702 @@
+@@ -0,0 +1,685 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage,
@@ -76,8 +76,7 @@ index 0000000..b06394a
 +  *
 +  * It used to be built inside the EX combinational block.  At 100 MHz that put
 +  * `id2ex_ctrl_dst0 -> legality OR-tree -> cause -> MEM fault dispatch` (the
-+  * `mem/res_redirectTarget` result and, through `flushYoung`, the
-+  * `mdu/busy_*` kill) on one 12.4 ns path, every top-100 path starting at a
++  * `mem/res_redirectTarget` result) on one 12.4 ns path, every top-100 path starting at a
 +  * destination-index register.  Nothing about the check needs the EX
 +  * operand values; only MALIGN does, and that one stays in EX.
 +  */
@@ -200,10 +199,6 @@ index 0000000..b06394a
 +  val mc = Decoupled(new WuqingMcIssue)
 +  /** `rf0[33:32]` (the dynamic rounding direction). */
 +  val fcsrMode = Input(UInt(2.W))
-+  /** Kill a not-yet-issued multi-cycle instruction (a younger fault/trap in
-+    * MEM or a commit redirect).  Separate from `flush` to avoid the
-+    * `mem.flushYoung -> ex.out.valid -> mem.in.valid` combinational loop. */
-+  val mcFlush = Input(Bool())
 +  /** An FP op is in flight (`rf0` is implicitly busy). */
 +  val fpBusy = Input(Bool())
 +  /** A normal `rf0` write is in MEM / in the write-back queue. */
@@ -553,15 +548,9 @@ index 0000000..b06394a
 +  // IP/RAS/redirect side effect of its own).  An invalid multi-cycle op still
 +  // travels to MEM as an ILLI so the precise-exception frame is written.
 +  //
-+  // The launch is gated by `flush` (the WB redirect only),
-+  // *not* by `mcFlush` (`wbRedirect || mem.flushYoung`).  The MEM exception
-+  // pulse used to reach the MDU through `mc.valid` here, and from there the
-+  // whole `id2ex_imm -> EX legality -> MEM accept fault -> flushYoung ->
-+  // mc.valid -> issueFire -> fpSlow/remFt start -> state CE` cone (100 MHz:
-+  // 13.096 ns, 27 levels, 84.9 % route).  The kill boundary is the WB commit
-+  // redirect instead, which masks this launch; a launch in the MEM-fault cycle
-+  // is pending in the MDU by the next cycle and is killed there.  `mcFlush`
-+  // stays on the port for the core interface but gates nothing.
++  // The launch is gated by the redirect only (`flush`).  A launch in the cycle
++  // a MEM fault is raised stays pending in the MDU and is killed by the
++  // faulting instruction's WB commit redirect.
 +  io.mc.valid := io.in.valid && useMdu && !io.flush
 +  private val mcDbgOn =
 +    PlusArg("trace-dbg", 0, "wuqing mdu issue debug", width = 1) === 1.U
@@ -607,15 +596,9 @@ index 0000000..b06394a
 +  io.dbgBlkIndex := blkIndexSel
 +  io.dbgIsBlockStore := isBlockStore
 +  io.dbgAlignMask := alignMask
-+  // `mcFlush` does not gate the multi-cycle accept either
-+  // (`in.ready`).  Keeping it here put the whole MEM exception cone
-+  // (`gewu.permDenied`/`trapDenied` -> `mem.excpValid` -> `flushYoung`) on the
-+  // `in.ready -> id.outReady -> idFire -> id2ex` CE path (100 MHz: 13.6 ns).
-+  // The two forms accept the same instructions:
-+  // `mcFlush` is exactly `wbRedirect || mem.flushYoung`, both of which clear
-+  // `id2exValid` in the core anyway, and the accept then raises `mcFire`
-+  // (`in.fire && sbSet`) which lowers `id.outReady` in that cycle.  `flush`
-+  // (the WB redirect) still blocks the accept.
++  // The accept is gated by the redirect (`flush`), not by a MEM fault: the
++  // instruction in EX when a fault is raised is discarded through
++  // `id2exValid` when the faulting instruction commits its redirect.
 +  io.in.ready := Mux(io.in.valid && useMdu,
 +    io.mc.ready && !io.flush, normalReady)
 +

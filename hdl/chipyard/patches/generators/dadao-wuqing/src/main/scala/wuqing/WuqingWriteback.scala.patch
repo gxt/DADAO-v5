@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..0943b8c
+index 0000000..4a27a5a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,183 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage,
@@ -86,7 +86,6 @@ index 0000000..0943b8c
 +  val io = IO(new WuqingWritebackIO(params))
 +
 +  val wbq = Module(new WuqingWbQueue(params))
-+  wbq.io.push.valid := io.wbqPush.valid
 +  wbq.io.push.bits := io.wbqPush.bits
 +  io.wbqPush.ready := wbq.io.push.ready
 +  wbq.io.flush := io.flush
@@ -119,6 +118,16 @@ index 0000000..0943b8c
 +  io.in.ready := !rasConflict
 +  wbq.io.pop.ready := true.B
 +
++  // The committing redirect is the single program-order kill boundary: a write
++  // of a younger instruction that reaches the queue in that cycle is discarded
++  // at its front, so no producer needs a same-cycle push gate.  A unit that
++  // reports `done` later is killed by its own pending-tag check.
++  val fire = io.in.valid && io.in.ready
++  val c = io.in.bits
++  val redirectNow = fire && c.redirectAtWb
++  val pushYoung = WuqingSeq.isYounger(io.wbqPush.bits.tag, c.seq)
++  wbq.io.push.valid := io.wbqPush.valid && !(redirectNow && pushYoung)
++
 +  // ---- write port ----------------------------------------------------------
 +  val rf0Mask = (BigInt("000000030000001f", 16)).U(64.W)
 +  val isRf0 = entry.grp === WuqingRegGrp.RF.U && entry.idx === 0.U
@@ -140,8 +149,6 @@ index 0000000..0943b8c
 +  io.popTag := entry.tag
 +
 +  // ---- commit --------------------------------------------------------------
-+  val fire = io.in.valid && io.in.ready
-+  val c = io.in.bits
 +  val op = c.rasOp
 +  val isPush = op === WuqingRasOp.PUSH.U
 +  val isFold = op === WuqingRasOp.FOLD.U

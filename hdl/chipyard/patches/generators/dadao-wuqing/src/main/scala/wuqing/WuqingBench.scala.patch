@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..055deb0
+index 0000000..9dd9ad4
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,822 @@
+@@ -0,0 +1,818 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -498,9 +498,6 @@ index 0000000..055deb0
 +  val seqReg = RegInit(0.U(32.W))
 +  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
 +  val wbRedirect = wb.io.redirectValid
-+  val redirectPending = RegInit(false.B)
-+  when(mem.io.flushYoung) { redirectPending := true.B }
-+  when(wbRedirect) { redirectPending := false.B }
 +
 +  val sbRmwDest = (dec.alu === WuqingAlu.ADD.U && dec.immKind === WuqingImm.IMMS18.U) ||
 +    (dec.alu === WuqingAlu.AIP.U)
@@ -522,9 +519,9 @@ index 0000000..055deb0
 +
 +  val idFire = io.inValid && io.inReady
 +  io.inReady := (!id2exValid || ex.io.in.ready) && !exRedirect && !wbRedirect &&
-+    !redirectPending && !(cfxRd && mem.io.cfxAddrEn) &&
++    !(cfxRd && mem.io.cfxAddrEn) &&
 +    !sbBusyA && !sbBusyB && !sbBusyC && !sbBusyDst && !mcFire
-+  val id2exKill = exRedirect || wbRedirect || mem.io.flushYoung
++  val id2exKill = exRedirect || wbRedirect
 +  when(id2exKill) {
 +    id2exValid := false.B
 +  }.elsewhen(idFire) {
@@ -562,10 +559,9 @@ index 0000000..055deb0
 +  }.elsewhen(idFire) {
 +    seqReg := seqReg + 1.U
 +  }
-+  ex.io.in.valid := id2exValid && !redirectPending && !wbRedirect
++  ex.io.in.valid := id2exValid && !wbRedirect
 +  ex.io.in.bits := id2ex
 +  ex.io.flush := wbRedirect
-+  ex.io.mcFlush := wbRedirect || mem.io.flushYoung
 +  ex.io.mc <> mdu.io.issue
 +  ex.io.fcsrMode := fcsr(33, 32)
 +  ex.io.fpBusy := mdu.io.fpBusy
@@ -599,8 +595,8 @@ index 0000000..055deb0
 +    Mux(mem.io.auxGrp === WuqingRegGrp.RF.U && mem.io.auxIdx === 0.U,
 +      fcsr, rf.io.xData))
 +  mem.io.flush := wbRedirect
-+  mem.io.hold := redirectPending ||
-+    (wb.io.in.valid && (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb))
++  mem.io.hold := wb.io.in.valid &&
++    (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb)
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr

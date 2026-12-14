@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..eecaaa7
+index 0000000..1317f9b
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,716 @@
+@@ -0,0 +1,714 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
@@ -70,9 +70,8 @@ index 0000000..eecaaa7
 +  val cfxWriteOk = Input(Bool())
 +  val cfxWEn = Output(Bool())
 +  val cfxWdata = Output(UInt(64.W))
-+  // young-instruction discard (exception / trap / escape redirect)
-+  val flushYoung = Output(Bool())
-+  /** Sequence tag of the instruction that raised `flushYoung` (kill boundary). */
++  /** Sequence tag of the instruction in MEM; its WB commit is the precise
++    * redirect boundary. */
 +  val curSeq = Output(UInt(32.W))
 +  /** The instruction in MEM writes `rf0` (FCSR serialisation). */
 +  val curRf0 = Output(Bool())
@@ -228,7 +227,6 @@ index 0000000..eecaaa7
 +  io.cfxAddrRc := cfxAddrRc
 +  io.cfxWEn := cfxWEn
 +  io.cfxWdata := Mux(state === WuqingMemState.IDLE.U, io.in.bits.cfxWdata, cur.cfxWdata)
-+  io.flushYoung := excpValid || (escapeValid && io.escapeOk)
 +  io.curSeq := Mux(state === WuqingMemState.IDLE.U, io.in.bits.seq, cur.seq)
 +  io.curRf0 := (state =/= WuqingMemState.IDLE.U) &&
 +    cur.dst0Grp === WuqingRegGrp.RF.U && cur.dst0 === 0.U

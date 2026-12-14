@@ -29,12 +29,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-048 | 2026-12-14 04:52 | 12–16 h | MEM 例外杀停改 wbq tag 丢弃（M19 worst `ipPlus4→nbusy`） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-048 | 2026-12-14 10:28 | 杀停改 wbq tag：M19 flow +0.054；杀停族 96→0 |
 | m21-chipyard-042 | 2026-12-14 04:50 | RAS entries 写口按槽拆分：0 拍、LUT −10214；M19 flow −0.245 |
 | m21-chipyard-040 | 2026-12-14 01:02 | scoreboard 写口按 bank 拆分：0 拍、LUT −6003；candidate |
 | m21-chipyard-047 | 2026-12-13 20:36 | MEM 辅助读口去对齐门：canonical 同 flow +0.011；0 拍 |
