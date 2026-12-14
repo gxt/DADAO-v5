@@ -2,7 +2,7 @@
 
 > 本册是**发展历程记录**，不是规范或判据；事实以 `sdd/`、台账与归档为准。
 
-> 本文记录 DADAO-v5 用 AI Agent 从零实现软件栈的里程碑（M1–M18）。
+> 本文记录 DADAO-v5 用 AI Agent 从零实现软件栈的里程碑（M1–M24）。
 
 ## 一句话
 
@@ -10,7 +10,7 @@ DADAO-v5 在上游规范（SimRISC 0.5.x + AEE/SEE/HEE + ABI/SBI/HBI）之上，
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M18；M11–M18 见文末）。
+> 里程碑一览（M1–M24；M11 起见文末）。状态以台账与归档为准：M19/M20 已归档，M21/M22 进行中，M23 收尾，M24 任务全部已验证。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -120,3 +120,29 @@ DADAO-v5 在上游规范（SimRISC 0.5.x + AEE/SEE/HEE + ABI/SBI/HBI）之上，
 - **M17（2026-11-27）IDL 可执行参考模型 + 四方差分**：把 M15 结构化的 `.idl` 跑起来，作 IDL/QEMU/gem5/RTL 四方差分的**参考模型（golden = IDL）**——Python 解析器覆盖 263 条 operation，执行器分阶段补齐非 FP 222 镜像与 FP 50 镜像，`tdd/inst` **274** 镜像签名槽 + 退出码四方一致；逐指令 trace 274/274；`check-idl` 进 L2、全四方 `check-idl-full` 进 night-run；权限异常编码扁平化与 `opcodes.yaml` 单一写者落地。
 
 - **M18（2026-11-28）Linux 测试集（选择与修复）+ K6**：K6 从 M14 移入作入口批次（busybox shell → 基础命令回归 → K6 收口门控）；QEMU system `kaiwu-vast` 上两套件都跑（`kselftest` 先、`LTP` 子集后），分诊四分类 `KERNEL_BUG`/`TEST_ADAPT`/`UNSUPPORTED`/`SUITE_ENV` 每条非 PASS 在库记录、禁静默跳过；交付 busybox/K6 **82/82**、kselftest 两轮一致、LTP 两轮 **14/14**、`check-syscall-abi` 86/86；异步路径关键修复链（025 自旋 → 028 `CFXESC` 主因 → 029 精确点 → 030 `trap_busy` → 031 smon 对称）；`issues-m18` open=0（关闭 3、迁 18 到 `issues-left`、新增 6）。
+
+## M19–M24（2026-12-07 – 2026-12-14）
+
+| 里程碑 | 日期 | 主题 | 关键结果 |
+| --- | --- | --- | --- |
+| M19 | 2026-12-07 | 测试搬上 FPGA 板 | `tdd/inst` 275/275、`tdd/ee-tiny` 191 例判定全 PASS；50 MHz bitstream WNS +2.075；上板 runner 与签名流闭环 |
+| M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点 longrace | gem5 SE 的 stat/timing/semihosting/fork/setuid 逐项补齐；Vast 新几何（PA RAM 1 GiB、BootROM 64 KiB、每模式 64 KiB SRAM） |
+| M21 | 进行中 | 流水线（gem5 Minor + rtl-wuqing） | Minor 四处宽度按单发射 = 1 修正；杀停改用 wbq tag（杀停族 96→0）；RAS 写口按槽拆分（LUT −10214） |
+| M22 | 进行中 | Gewu cfx 逐一完善 + Vast FPGA + DDR | VIPT 请求与 TLB 并行（−2 拍）、PTW 仲裁 22/22；定频 Tiny 简单 5 拍 / Vast hmon 8 拍、50 MHz WNS +1.515 |
+| M23 | 收尾 | userland（包与镜像） | minifs 迁 `userland/images/minifs`（4 MiB 上限）；Buildroot 外部工具链 + 最小 rootfs；`cfx_blk` 契约（cfxha 33、自带 DMA、INFO/READ/WRITE/FLUSH） |
+| M24 | 2026-12-11 起 | 仓库整理 | 任务号清理（chipyard 640→0）；`check-task-number-refs` 并入 L1；目录收敛（`sdd/spec`、`tdd/`、`hdl/host`） |
+
+### 四个值得记的变化
+
+- **上板暴露仿真看不见的问题**：M19 的 rearm 链挂死，根因是 RegRAS 逐例泄漏（每例 3 帧），仿真里的"重新加载"掩盖了它；修法是 re-arm 时清 `RACNT`。
+- **模型与 RTL 的结构参数必须同值**：M21 发现 gem5 Minor 沿用上游默认宽度 2，与单发射裁定冲突；修正后 `raise-race` 落 180 s 超时——宽度不是性能旋钮，是契约。
+- **时序收敛靠结构，不靠降频**：M21 的 RAS 写口按槽拆分拿到 LUT −10214，而"多等一拍"只换来频率下降。
+- **用户态从"能跑"到"能装配"**：M23 把 minifs / rootfs、Buildroot、`cfx_blk` 分开定契约，才有"选包 → 装配 → 镜像 → 上板"的链路。
+
+## 方法论的演进：从写代码到写约束
+
+- **M1–M10（实现驱动）**：单会话按里程碑推进，规范与实现交替改；M7 起把门控分成 L1/L2/L3，M10 用"回归四行全过"收口。
+- **M11–M18（判据驱动）**：IDL 从文档变成可执行参考模型（golden），三方/四方差分成为主判据；issue 台账按里程碑记账。
+- **M19–M24（约束驱动）**：任务并行化（子代理 + worktree 隔离）、复核分档、长跑证据按"输入绑定 + 抽样 + 注入"复核；`lessons.md` 退役，教训改写成 `AGENTS.md` 的可执行规则；对外材料沉到 `docs/DDLN/`。
+
+一句话：**前期是"让 AI 把代码写对"，后期是"把约束写对，让 AI 在约束里工作"**。这也解释了为什么仓库里 `sdd/`、`tdd/` 与门控脚本越来越多，而"某个人记得怎么做"越来越少。
