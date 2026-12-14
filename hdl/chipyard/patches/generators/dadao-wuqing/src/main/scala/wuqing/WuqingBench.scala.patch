@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..9dd9ad4
+index 0000000..06099fc
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,818 @@
+@@ -0,0 +1,822 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -174,6 +174,9 @@ index 0000000..9dd9ad4
 +  id.io.wbGrp := io.wrGrp
 +  id.io.wbIdx := io.wrIdx
 +  id.io.wbData := io.wrData
++  id.io.wbBankOh := Mux(io.wrEn && io.wrGrp =/= WuqingRegGrp.RA.U,
++    UIntToOH(io.wrGrp, 4), 0.U)
++  id.io.wbIdxOh := UIntToOH(io.wrIdx, 64)
 +  id.io.fcsr := io.fcsr
 +  id.io.racnt := io.racnt
 +  id.io.mrptr := io.mrptr
@@ -611,9 +614,10 @@ index 0000000..9dd9ad4
 +  mdu.io.killSeq := wbSeq
 +
 +  // Register-file write port: preload wins when the bench drives it.
-+  rf.io.wEn := io.wrEn || wb.io.rfWe
-+  rf.io.wGrp := Mux(io.wrEn, io.wrGrp, wb.io.rfGrp)
-+  rf.io.wIdx := Mux(io.wrEn, io.wrIdx, wb.io.rfIdx)
++  rf.io.wBankOh := Mux(io.wrEn,
++    Mux(io.wrGrp === WuqingRegGrp.RA.U, 0.U, UIntToOH(io.wrGrp, 4)),
++    wb.io.rfBankOh)
++  rf.io.wIdxOh := Mux(io.wrEn, UIntToOH(io.wrIdx, 64), wb.io.rfIdxOh)
 +  rf.io.wData := Mux(io.wrEn, io.wrData, wb.io.rfData)
 +
 +  // ---- beat memory -------------------------------------------------------

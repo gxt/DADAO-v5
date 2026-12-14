@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..63bdcba
+index 0000000..c06722a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,838 @@
+@@ -0,0 +1,839 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -168,6 +168,8 @@ index 0000000..63bdcba
 +  id.io.wbGrp := wb.io.rfGrp
 +  id.io.wbIdx := wb.io.rfIdx
 +  id.io.wbData := wb.io.rfData
++  id.io.wbBankOh := wb.io.rfBankOh
++  id.io.wbIdxOh := wb.io.rfIdxOh
 +  id.io.fcsr := fcsr
 +  id.io.racnt := ras.io.racnt
 +  id.io.mrptr := ras.io.mrptr
@@ -670,9 +672,8 @@ index 0000000..63bdcba
 +
 +    // Shadow register file: same write port as the ID's banked array.
 +    val rfTrace = Module(new WuqingRegFile)
-+    rfTrace.io.wEn := wb.io.rfWe
-+    rfTrace.io.wGrp := wb.io.rfGrp
-+    rfTrace.io.wIdx := wb.io.rfIdx
++    rfTrace.io.wBankOh := wb.io.rfBankOh
++    rfTrace.io.wIdxOh := wb.io.rfIdxOh
 +    rfTrace.io.wData := wb.io.rfData
 +    rfTrace.io.rdR0Idx := 0.U
 +    rfTrace.io.rdR1Idx := 0.U

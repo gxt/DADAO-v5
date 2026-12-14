@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..4a27a5a
+index 0000000..5519d47
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,201 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage,
@@ -33,11 +33,15 @@ index 0000000..4a27a5a
 +class WuqingWritebackIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingMemToWb))
 +  val wbqPush = Flipped(Decoupled(new WuqingWbEntry))
-+  // register file write port
++  // register file write port (logical view for the bypass/scoreboard/trace)
 +  val rfWe = Output(Bool())
 +  val rfGrp = Output(UInt(2.W))
 +  val rfIdx = Output(UInt(6.W))
 +  val rfData = Output(UInt(64.W))
++  /** Bank/slot selects of the same drain, pre-decoded one cycle ahead and
++    * registered: the register-file array write uses only these. */
++  val rfBankOh = Output(UInt(4.W))
++  val rfIdxOh = Output(UInt(64.W))
 +  // FCSR (rf0) state
 +  val fcsr = Input(UInt(64.W))
 +  val fcsrWe = Output(Bool())
@@ -128,7 +132,7 @@ index 0000000..4a27a5a
 +  val pushYoung = WuqingSeq.isYounger(io.wbqPush.bits.tag, c.seq)
 +  wbq.io.push.valid := io.wbqPush.valid && !(redirectNow && pushYoung)
 +
-+  // ---- write port ----------------------------------------------------------
++  // ---- write port (one banked array write; selects pre-decoded at the wbq head) --
 +  val rf0Mask = (BigInt("000000030000001f", 16)).U(64.W)
 +  val isRf0 = entry.grp === WuqingRegGrp.RF.U && entry.idx === 0.U
 +  val rf0Data = (io.fcsr & ~rf0Mask) | (entry.data & rf0Mask)
@@ -136,6 +140,20 @@ index 0000000..4a27a5a
 +  io.rfGrp := entry.grp
 +  io.rfIdx := entry.idx
 +  io.rfData := Mux(isRf0, rf0Data, entry.data)
++  // `popNext` is the entry the queue will present next cycle under this
++  // cycle's push/pop, so its one-hot selects registered here are exactly the
++  // write selects of that cycle's drain.  The same predicate as `rfWe`
++  // (`ra`, `rd0`/`rb0` discard, `rf0` accepted) selects no bank.
++  val nextRf0 = wbq.io.popNext.grp === WuqingRegGrp.RF.U &&
++    wbq.io.popNext.idx === 0.U
++  val nextWrites = wbq.io.countNext =/= 0.U &&
++    wbq.io.popNext.grp =/= WuqingRegGrp.RA.U &&
++    (wbq.io.popNext.idx =/= 0.U || nextRf0)
++  val rfBankOhReg = RegNext(
++    Mux(nextWrites, UIntToOH(wbq.io.popNext.grp, 4), 0.U), 0.U)
++  val rfIdxOhReg = RegNext(UIntToOH(wbq.io.popNext.idx, 64), 0.U)
++  io.rfBankOh := rfBankOhReg
++  io.rfIdxOh := rfIdxOhReg
 +  io.fcsrWe := popValid && isRf0
 +  io.fcsrData := rf0Data
 +

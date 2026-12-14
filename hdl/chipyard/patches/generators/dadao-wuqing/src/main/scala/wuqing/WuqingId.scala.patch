@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..5357a42
+index 0000000..47668df
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,400 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID,
@@ -94,6 +94,10 @@ index 0000000..5357a42
 +  val wbGrp = Input(UInt(2.W))
 +  val wbIdx = Input(UInt(6.W))
 +  val wbData = Input(UInt(64.W))
++  /** Pre-decoded bank/slot selects of the same WB drain (registered at the
++    * wbq entry). */
++  val wbBankOh = Input(UInt(4.W))
++  val wbIdxOh = Input(UInt(64.W))
 +  // special 0-register state
 +  val fcsr = Input(UInt(64.W))
 +  val racnt = Input(UInt(6.W))
@@ -137,9 +141,8 @@ index 0000000..5357a42
 +  val split = params.idSecondCycle
 +
 +  val rf = Module(new WuqingRegFile)
-+  rf.io.wEn := io.wbEn
-+  rf.io.wGrp := io.wbGrp
-+  rf.io.wIdx := io.wbIdx
++  rf.io.wBankOh := io.wbBankOh
++  rf.io.wIdxOh := io.wbIdxOh
 +  rf.io.wData := io.wbData
 +
 +  // ---- ID1 (decode) -------------------------------------------------------
