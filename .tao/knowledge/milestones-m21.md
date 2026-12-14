@@ -21,13 +21,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（等 canonical ≥ +0.5 ns） |
+| m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（暂缓：本里程碑 100 MHz 不作目标） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-045 | 2026-12-14 19:35 | 8–12 h | `d1Ctrl→id2ex_srcA` 锥（ID2 后半；并入 `id2ex_ipPlus4→srcA`） |
+| m21-chipyard-049 | 2026-12-14 22:28 | 6–10 h | wuqing 流水线按 Rocket 结构重整规格（T1：规格+ADR，不动 RTL） |
 
 ## 已验证
 
