@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..57feea1
+index 0000000..9c131ae
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2586 @@
+@@ -0,0 +1,2660 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -669,7 +669,7 @@ index 0000000..57feea1
 +  *
 +  * Inputs are architectural events only; outputs are the combinational read
 +  * data / permission of the addressed register, the frame and mode state a core
-+  * needs for its own traces, and the redirect request of D4.
++  * needs for its own traces, and the registered redirect request of D4.
 +  */
 +class GewuFileIO(val gp: GewuParams) extends Bundle {
 +  // ---- cfx register access: one cfx2 read or write per cycle --------------
@@ -884,19 +884,16 @@ index 0000000..57feea1
 +/**
 +  * The `cfx_pmem` DMA command port (`DADAO-12`「cfx_time - 全局时间计数器」).
 +  *
-+  * `start` is a one-cycle launch: it is raised only after the setup checks
-+  * (SIZE / CFX_RANGE / PA_RANGE / PA_FAULT) passed, so the engine never has to
-+  * repeat them.  `src`/`dst` are the raw 64-bit register values (the engine
++  * `cmd` is a registered Decoupled launch: it is raised only after the setup
++  * checks (SIZE / CFX_RANGE / PA_RANGE / PA_FAULT) passed, so the engine never
++  * has to repeat them.  `src`/`dst` are the raw register values (the engine
 +  * masks the CFX side to 42 bits and the PA side to 56 bits); `dir` is the
 +  * direction of *this* launch (0 = CFX→PA, 1 = PA→CFX).  The engine owns
 +  * `busy`; `done`/`error` are one-cycle completion events.
 +  */
 +class PmemState(dataBits: Int) extends Bundle {
-+  val start = Output(Bool())
-+  val src = Output(UInt(dataBits.W))
-+  val dst = Output(UInt(dataBits.W))
-+  val size = Output(UInt(30.W))
-+  val dir = Output(Bool())
++  /** Registered command from `GewuFile` to the tile's DMA engine. */
++  val cmd = Decoupled(new GewuPmemRequest)
 +  val busy = Input(Bool())
 +  val done = Input(Bool())
 +  val error = Input(Bool())
@@ -945,9 +942,10 @@ index 0000000..57feea1
 +  * The cfx register file (`DADAO-12`「共有寄存器设计规范」, `DADAO-13`「cg3 - hypv mode 寄存器」).
 +  *
 +  * One instance holds every cfx of the machine.  Nothing here is pipeline
-+  * aware: a read/write is a combinational decode of the register address, and
-+  * the three architectural events (register write, exception entry, `escape`
-+  * return) update state in the cycle they are asserted.
++  * aware: a read/write is a combinational decode of the register address;
++  * register writes commit on the write beat, while exception entry, `escape`
++  * and asynchronous entry capture the core event into an input register and
++  * commit state plus the registered redirect on the following cycle.
 +  */
 +class GewuFile(val gp: GewuParams) extends Module {
 +  val io = IO(new GewuFileIO(gp))
@@ -1004,6 +1002,31 @@ index 0000000..57feea1
 +  // exception (`DADAO-12`「异常进入流程」 step 6) and is restored from the frame on
 +  // `escape` ( step 2).
 +  val curCfx = RegInit(gp.runCfxReset.U(6.W))
++
++  // Registered cross-core event inputs: side effects commit from these
++  // registers on the following cycle.
++  private val excpValidR = RegInit(false.B)
++  private val excpTargetSelR = RegInit(0.U(2.W))
++  private val excpTargetHaR = RegInit(0.U(6.W))
++  private val excpCauseR = RegInit(0.U(gp.dataBits.W))
++  private val excpCauseIpR = RegInit(0.U(gp.dataBits.W))
++  private val excpInfoR = RegInit(0.U(gp.dataBits.W))
++  private val escapeValidR = RegInit(false.B)
++  private val escapeHaR = RegInit(0.U(6.W))
++  private val escapeLegalLatR = RegInit(false.B)
++  excpValidR := io.excp.valid
++  when(io.excp.valid) {
++    excpTargetSelR := io.excp.targetSel
++    excpTargetHaR := io.excp.targetHa
++    excpCauseR := io.excp.cause
++    excpCauseIpR := io.excp.causeIp
++    excpInfoR := io.excp.info
++  }
++  escapeValidR := io.escape.valid
++  when(io.escape.valid) {
++    escapeHaR := io.escape.ha
++    escapeLegalLatR := io.escape.legalLat
++  }
 +
 +  // ---- `cfx_ptw` architectural state (`DADAO-12`「cfx_ptw - page table walker」) ---------------------
 +  // Reset values are the spec's (`contract-tlb` TLB-03): PTBR = 0, ASID = 0,
@@ -1152,6 +1175,12 @@ index 0000000..57feea1
 +  }
 +
 +  private val uartRegs: Option[UartRegs] = uartId.map(_ => new UartRegs)
++  // Registered command edge between the cfx_pmem register face and the tile's
++  // `GewuPmem` engine.  Created only when the machine implements cfx_pmem.
++  private val pmemCmdValidR: Option[Bool] =
++    pmemId.map(_ => RegInit(false.B))
++  private val pmemCmdR: Option[GewuPmemRequest] =
++    pmemId.map(_ => RegInit(0.U.asTypeOf(new GewuPmemRequest)))
 +  /** The two UART sub-event bits inside `cg16 rc16/17/18` (bit = 32/33). */
 +  private val uartEventMask: UInt =
 +    (1.U(gp.dataBits.W) << 32) | (1.U(gp.dataBits.W) << 33)
@@ -1750,7 +1779,9 @@ index 0000000..57feea1
 +                  Cat(0.U((gp.dataBits - 2).W), regs.dmaDir, 0.U(1.W)),
 +                  Mux(rows.isDmaStatus,
 +                    Cat(0.U((gp.dataBits - 16).W), regs.errCode, regs.error,
-+                      regs.done, io.pmem.map(_.busy).getOrElse(false.B)),
++                      regs.done,
++                      io.pmem.map(_.busy).getOrElse(false.B) ||
++                        pmemCmdValidR.getOrElse(false.B)),
 +                    Mux(rows.isDmaMask,
 +                      Cat(0.U((gp.dataBits - 1).W), regs.dmaMask),
 +                      Mux(rows.isDmaPending,
@@ -2006,8 +2037,9 @@ index 0000000..57feea1
 +  // the DONE/ERROR W1C) is accepted by the row rules but has no effect; reads
 +  // are unaffected.
 +  private val pmemBusy: Bool = io.pmem.map(_.busy).getOrElse(false.B)
++  private val pmemBusyNow: Bool = pmemBusy || pmemCmdValidR.getOrElse(false.B)
 +  private val pmemStartWrite: Bool = pmemRows.map { rows =>
-+    io.wEn && io.writeOk && rows.isDmaCtrl && io.wdata(0) && !pmemBusy
++    io.wEn && io.writeOk && rows.isDmaCtrl && io.wdata(0) && !pmemBusyNow
 +  }.getOrElse(false.B)
 +  /** One-hot error code of the START-time checks (bit order =「cfx_time - 全局时间计数器」 table). */
 +  private val pmemErrNow: UInt =
@@ -2060,7 +2092,7 @@ index 0000000..57feea1
 +        regs.size(io.addr.rc) := io.wdata
 +      }.elsewhen(rows.isAttr) {
 +        regs.attr(io.addr.rc) := io.wdata
-+      }.elsewhen(!pmemBusy) {
++      }.elsewhen(!pmemBusyNow) {
 +        // `BUSY` freezes the whole cg15 group (`DADAO-12`「cfx_time - 全局时间计数器」).  START itself
 +        // is not stored: reading `dma_ctrl` always shows 0 there.
 +        when(rows.isDmaSrc) {
@@ -2092,15 +2124,23 @@ index 0000000..57feea1
 +    when(pmemStartErr) { regs.error := true.B; regs.errCode := pmemErrNow }
 +  }
 +
-+  // The DMA command port to the tile's byte mover.
-+  for (b <- io.pmem; regs <- pmemRegs) {
-+    b.start := pmemStartOk
-+    b.src := regs.dmaSrc.pad(gp.dataBits)
-+    b.dst := regs.dmaDst.pad(gp.dataBits)
-+    b.size := regs.dmaSize
-+    // The START write carries this transfer's DIR, so the launch uses the
-+    // written bit rather than the value latched a cycle earlier.
-+    b.dir := Mux(pmemStartOk, io.wdata(1), regs.dmaDir)
++  // The DMA command port to the tile's byte mover.  START captures the
++  // command into the request register; the engine accepts it through the
++  // Decoupled handshake on the following cycle.
++  for (b <- io.pmem; regs <- pmemRegs; v <- pmemCmdValidR; c <- pmemCmdR) {
++    b.cmd.valid := v
++    b.cmd.bits := c
++    when(pmemStartOk) {
++      v := true.B
++      c.src := regs.dmaSrc.pad(gp.dataBits)
++      c.dst := regs.dmaDst.pad(gp.dataBits)
++      c.size := regs.dmaSize
++      // The START write carries this transfer's DIR, so the launch uses the
++      // written bit rather than the value latched a cycle earlier.
++      c.dir := io.wdata(1)
++    }.elsewhen(v && b.cmd.ready) {
++      v := false.B
++    }
 +  }
 +
 +  // ---- entry target, per-mode vector/switch ------------------------------
@@ -2127,7 +2167,6 @@ index 0000000..57feea1
 +    Mux(io.excp.targetSel === 1.U && curImplemented, hitCur,
 +      Mux(io.excp.targetSel === 2.U && explicitImplemented, hitExplicit, modeSel))
 +  private val entryIdx = PriorityEncoder(entrySel)
-+  private val entryHa = Mux1H(entrySel, gp.cfx.map(c => c.id.U(6.W)))
 +  // The normal entry (`targetSel` 0/2) never selects the
 +  // current cfx, so its vector must not carry the `hitCur`/`curImplemented`
 +  // cone *or* the branch-condition-selected `targetSel`.  The core reads one
@@ -2167,14 +2206,23 @@ index 0000000..57feea1
 +  }
 +  private def perModeVector(idx: UInt): UInt = VecInit(perModeVectors)(idx)
 +  private def perModeSwitch(idx: UInt): UInt = VecInit(perModeSwitches)(idx)
-+  /** `inner_run_mode` after a synchronous entry (`ADR-0065` D1): the entry
-+    * target's `<mode>_switch_run_mode`, or `hypv` on a profile without mode
-+    * routing (Tiny).  The post-entry mode's monitor mask is the one the entry
-+    * masks. */
-+  private val postEntryMode: UInt =
-+    if (gp.modeEntry) perModeSwitch(entryIdx)(gp.modeBits - 1, 0)
++  // Entry selection from the registered exception payload (commit cycle).
++  private val commitHitExplicit =
++    VecInit(gp.cfx.map(c => c.id.U(6.W) === excpTargetHaR))
++  private val commitExplicitImplemented = commitHitExplicit.asUInt.orR
++  private val commitEntrySel =
++    Mux(excpTargetSelR === 1.U && curImplemented, hitCur,
++      Mux(excpTargetSelR === 2.U && commitExplicitImplemented,
++        commitHitExplicit, modeSel))
++  private val commitEntryIdx = PriorityEncoder(commitEntrySel)
++  private val commitEntryHa =
++    Mux1H(commitEntrySel, gp.cfx.map(c => c.id.U(6.W)))
++  private val commitEntryVector: UInt =
++    (if (gp.modeEntry) perModeVector(commitEntryIdx)
++      else vector(commitEntryIdx)).pad(gp.dataBits)
++  private val commitPostEntryMode: UInt =
++    if (gp.modeEntry) perModeSwitch(commitEntryIdx)(gp.modeBits - 1, 0)
 +    else gp.hypvMode.U(gp.modeBits.W)
-+
 +  private val hasFrame = causeId(viewIdx) =/= 0.U
 +  io.monitorHa := gp.cfx(monitor).id.U(6.W)
 +  io.vector := vector(monitor).pad(gp.dataBits)
@@ -2387,21 +2435,23 @@ index 0000000..57feea1
 +    VecInit(gp.cfx.map(c => c.id.U(6.W) === escapeTargetCfx)).asUInt.orR
 +  private val escapeTargetMonitorOk: Bool =
 +    VecInit(gp.cfx.map(c => c.id.U(6.W) === escapeTargetMode.pad(6))).asUInt.orR
-+  private val escapeLegal =
-+    curImplemented && io.escape.ha === curCfx &&
++  private def escapeLegalOf(ha: UInt): Bool =
++    curImplemented && ha === curCfx &&
 +      escapeTargetCfxOk && escapeTargetMonitorOk &&
 +      escapeTargetMode <= runMode
-+  private val escapeOk = io.escape.valid && escapeLegal
++  private val escapeLegal = escapeLegalOf(io.escape.ha)
++  private val escapeLegalR = escapeLegalOf(escapeHaR)
++  private val escapeCommit = escapeValidR && escapeLegalR
 +  io.escapeLegal := escapeLegal
-+  io.escapeOk := escapeOk
++  io.escapeOk := escapeCommit
 +  /** Probe arming (`ADR-0064` D4): source pending is sticky, so the entry is
 +    * only re-evaluated after a source event or a write that can unblock one
 +    * (mask/config/`escape`).  Without this the core would re-enter at every
 +    * boundary before the handler can ack. */
 +  /** `escape` restores the target monitor's `cg15 rc2` and may unblock a
-+    * pending source; registered because `escape.valid` is part of the core's
-+    * own redirect path and a combinational path would close a loop. */
-+  private val escapeKick: Bool = RegNext(escapeOk, false.B)
++    * pending source; the one-cycle registered kick follows the commit beat
++    * of the registered escape event. */
++  private val escapeKick: Bool = RegNext(escapeCommit, false.B)
 +  private val asyncKickNow: Bool = hartOpt.map { r =>
 +    timerEvent || pmemEvent || hartKickWrite || escapeKick || r.asyncKick
 +  }.getOrElse(false.B)
@@ -2413,7 +2463,8 @@ index 0000000..57feea1
 +  // nothing is lost.  On Kaiwu-Tiny `asyncModel` is false and this is tied
 +  // off.
 +  private val entryWindow: Bool =
-+    RegNext(io.excp.valid || (io.intr.ack && asyncEntryNow), false.B)
++    RegNext(io.excp.valid || io.escape.valid ||
++      (io.intr.ack && asyncEntryNow), false.B)
 +  io.intr.valid := asyncEntryNow && !entryWindow
 +  private val escapeTarget =
 +    Cat(0.U((gp.dataBits - gp.vaBits).W),
@@ -2422,17 +2473,29 @@ index 0000000..57feea1
 +  private val escapeCause: UInt = causeId(viewIdx).pad(gp.dataBits)
 +  private val escapeCauseIp: UInt = prevIp(viewIdx).pad(gp.dataBits)
 +
-+  io.redirect.valid := io.excp.valid || escapeOk
-+  // The target must not depend on `excp.valid`: the core feeds it back into its
-+  // own `enterHmon` decision (`finish` checks the low bits for IALIGN), which
-+  // would close a combinational loop.  Exception entry and a legal `escape`
-+  // never happen in the same cycle, so keying on `escapeOk` alone is exact.
-+  io.redirect.target := Mux(escapeOk, escapeTarget, io.entryVector)
-+  io.redirect.cause := Mux(io.excp.valid, io.excp.cause,
-+    Mux(escapeOk, escapeCause, 0.U(gp.dataBits.W)))
-+  io.redirect.causeIp := Mux(io.excp.valid, io.excp.causeIp, escapeCauseIp)
-+  io.redirect.info := Mux(io.excp.valid, io.excp.info, 0.U(gp.dataBits.W))
-+  io.redirect.isEscape := !io.excp.valid && escapeOk
++  // Registered redirect output: the commit cycle writes the output registers
++  // from the registered exception/escape event.
++  private val redirectValidR = RegInit(false.B)
++  private val redirectTargetR = RegInit(0.U(gp.dataBits.W))
++  private val redirectCauseR = RegInit(0.U(gp.dataBits.W))
++  private val redirectCauseIpR = RegInit(0.U(gp.dataBits.W))
++  private val redirectInfoR = RegInit(0.U(gp.dataBits.W))
++  private val redirectIsEscapeR = RegInit(false.B)
++  redirectValidR := excpValidR || escapeCommit
++  when(excpValidR || escapeCommit) {
++    redirectTargetR := Mux(excpValidR, commitEntryVector, escapeTarget)
++    redirectCauseR := Mux(excpValidR, excpCauseR,
++      Mux(escapeCommit, escapeCause, 0.U(gp.dataBits.W)))
++    redirectCauseIpR := Mux(excpValidR, excpCauseIpR, escapeCauseIp)
++    redirectInfoR := Mux(excpValidR, excpInfoR, 0.U(gp.dataBits.W))
++    redirectIsEscapeR := !excpValidR && escapeCommit
++  }
++  io.redirect.valid := redirectValidR
++  io.redirect.target := redirectTargetR
++  io.redirect.cause := redirectCauseR
++  io.redirect.causeIp := redirectCauseIpR
++  io.redirect.info := redirectInfoR
++  io.redirect.isEscape := redirectIsEscapeR
 +
 +  // Exception entry wins over an `escape` return in the same cycle: a core
 +  // either enters an exception or returns from one, never both, and making the
@@ -2447,45 +2510,41 @@ index 0000000..57feea1
 +  // The frame values are the same-cycle pre-entry state.  The escape override
 +  // keys on the core's registered legality bit rather than the live `escapeOk`
 +  // so it is available at this commit point.
-+  private val escapePrev = io.escape.valid && io.escape.legalLat
++  private val escapePrev = escapeValidR && escapeLegalLatR
 +  private val entryPrevMode = Mux(escapePrev, escapeRunMode(viewIdx), runMode)
 +  private val entryPrevCfx =
 +    Mux(escapePrev, escapeCfx(viewIdx), curCfx)
-+  private val entryPrevIp = io.excp.causeIp(gp.vaBits - 1, 0)
++  private val entryPrevIp = excpCauseIpR(gp.vaBits - 1, 0)
 +  private val entryPrevMask =
 +    Mux(escapePrev, escapeIntrMask(viewIdx), asyncMaskByMode)
 +
-+  // ---- entry commit (same cycle as detection) -----------------------------
-+  // The frame (cg4/cg5), the post-entry monitor mask and the entry counter
-+  // commit in the cycle `excp.valid` is asserted; the core redirects to
-+  // `entryVector` in the same cycle, and the vector's first instruction is at
-+  // least a fetch round trip away, so the frame is established before it
-+  // executes.
++  // ---- entry commit (registered event) -----------------------------------
++  // The frame (cg4/cg5), the post-entry monitor mask, the entry counters and
++  // the redirect output all commit from the registered `excp`/`escape` events.
 +
 +  // step 6: the new run mode is the entry target's `<mode>` switch value;
 +  // without the mode routing (Tiny) it stays hypv as before.
-+  when(io.excp.valid) {
-+    runMode := (if (gp.modeEntry) perModeSwitch(entryIdx)
-+      else gp.hypvMode.U(gp.modeBits.W))
-+    curCfx := entryHa
-+  }.elsewhen(escapeOk) {
++  when(excpValidR) {
++    runMode := commitPostEntryMode
++    curCfx := commitEntryHa
++  }.elsewhen(escapeCommit) {
 +    // steps 1/2: restore the run mode and current cfx from the exit intent.
 +    runMode := escapeRunMode(viewIdx)
 +    curCfx := escapeCfx(viewIdx)
 +  }
 +  // step 4: entry record rc0-rc5 + a hardware copy into the exit intent
 +  // rc0-rc3.  `prev_cfx_code` is sampled before step 6 rewrites it.
-+  when(io.excp.valid) {
-+    prevMode(entryIdx) := entryPrevMode
-+    prevCfx(entryIdx) := entryPrevCfx
-+    prevIp(entryIdx) := entryPrevIp
-+    prevIntrMask(entryIdx) := entryPrevMask
-+    causeId(entryIdx) := io.excp.cause(gp.causeIdBits - 1, 0)
-+    causeInfo(entryIdx) := io.excp.info
-+    escapeRunMode(entryIdx) := entryPrevMode
-+    escapeCfx(entryIdx) := entryPrevCfx
-+    escapeIp(entryIdx) := Cat(entryPrevIp(gp.vaBits - 1, 2), 0.U(2.W))
-+    escapeIntrMask(entryIdx) := entryPrevMask
++  when(excpValidR) {
++    prevMode(commitEntryIdx) := entryPrevMode
++    prevCfx(commitEntryIdx) := entryPrevCfx
++    prevIp(commitEntryIdx) := entryPrevIp
++    prevIntrMask(commitEntryIdx) := entryPrevMask
++    causeId(commitEntryIdx) := excpCauseR(gp.causeIdBits - 1, 0)
++    causeInfo(commitEntryIdx) := excpInfoR
++    escapeRunMode(commitEntryIdx) := entryPrevMode
++    escapeCfx(commitEntryIdx) := entryPrevCfx
++    escapeIp(commitEntryIdx) := Cat(entryPrevIp(gp.vaBits - 1, 2), 0.U(2.W))
++    escapeIntrMask(commitEntryIdx) := entryPrevMask
 +  }
 +
 +  // step 3: `rc2` is written **whole-word** into the target mode
@@ -2493,7 +2552,7 @@ index 0000000..57feea1
 +  // the mode/cfx switch and the jump.  A target mode without a monitor row was
 +  // rejected above, so at most one entry matches.
 +  for ((c, i) <- gp.cfx.zipWithIndex) {
-+    when(escapeOk && escapeTargetMode === c.id.U(6.W)) {
++    when(escapeCommit && escapeTargetMode === c.id.U(6.W)) {
 +      asyncIntrMask(i) := escapeIntrMask(viewIdx)
 +    }
 +  }
@@ -2505,7 +2564,7 @@ index 0000000..57feea1
 +  // IALIGN-escape cycle the mask the new entry installs wins, matching the
 +  // "restore, then raise" order above.
 +  for ((c, i) <- gp.cfx.zipWithIndex) {
-+    when(io.excp.valid && postEntryMode.pad(6) === c.id.U(6.W)) {
++    when(excpValidR && commitPostEntryMode.pad(6) === c.id.U(6.W)) {
 +      asyncIntrMask(i) := allOnes
 +    }
 +  }
@@ -2518,29 +2577,43 @@ index 0000000..57feea1
 +  // target is `cfx_hart`; the entry mode is `cg15 rc14` (reset 2 = supv), which
 +  // is also the entry upper bound.  Every entry overwrites `cg15 rc0`-`rc4` and
 +  // copies the exit intent into **hart's own `cg5 rc0`-`rc3`**.
-+  when(io.intr.ack && io.intr.valid) {
++  private val intrCommitR = RegInit(false.B)
++  private val intrFrameR = RegInit(0.U(gp.dataBits.W))
++  private val intrCauseIpR = RegInit(0.U(gp.vaBits.W))
++  private val intrPrevModeR = RegInit(0.U(gp.modeBits.W))
++  private val intrPrevCfxR = RegInit(0.U(6.W))
++  private val intrPrevMaskR = RegInit(0.U(gp.dataBits.W))
++  private val intrSwitchR = RegInit(0.U(gp.modeBits.W))
++  private val intrAckFire: Bool = io.intr.ack && io.intr.valid
++  intrCommitR := intrAckFire
++  when(intrAckFire) {
++    intrFrameR := asyncAllowed
++    intrCauseIpR := Cat(io.intr.causeIp(gp.vaBits - 1, 2), 0.U(2.W))
++    intrPrevModeR := runMode
++    intrPrevCfxR := curCfx
++    intrPrevMaskR := asyncMaskByMode
++    intrSwitchR := hartOpt.map(_.asyncSwitch).getOrElse(2.U(gp.modeBits.W))
++  }
++  when(intrCommitR) {
 +    for (r <- hartOpt) {
 +      val hartIdx = cfxIndexById(gp.hart.get.cfxId)
-+      r.asyncKick := false.B
-+      val prevMaskNow = asyncMaskByMode
-+      val causedIp = Cat(io.intr.causeIp(gp.vaBits - 1, 2), 0.U(2.W))
-+      r.asyncPrevMode := runMode
-+      r.asyncPrevCfx := curCfx
-+      r.asyncCauseIp := causedIp
-+      r.asyncPrevMask := prevMaskNow
-+      r.asyncSrcFrame := asyncAllowed
++      r.asyncPrevMode := intrPrevModeR
++      r.asyncPrevCfx := intrPrevCfxR
++      r.asyncCauseIp := intrCauseIpR
++      r.asyncPrevMask := intrPrevMaskR
++      r.asyncSrcFrame := intrFrameR
 +      // `cg15 rc5` is the live raw pending summary (`pendingSummary`); the
 +      // entry does not clear source pending (`ADR-0064` D3).
-+      escapeRunMode(hartIdx) := runMode
-+      escapeCfx(hartIdx) := curCfx.pad(gp.dataBits)
-+      escapeIp(hartIdx) := causedIp
-+      escapeIntrMask(hartIdx) := prevMaskNow
++      escapeRunMode(hartIdx) := intrPrevModeR
++      escapeCfx(hartIdx) := intrPrevCfxR.pad(gp.dataBits)
++      escapeIp(hartIdx) := intrCauseIpR
++      escapeIntrMask(hartIdx) := intrPrevMaskR
 +      // (`ADR-0065` D1): the post-entry mode is `cg15 rc14`; its monitor
-+      // `cg15 rc2` is set to all ones in the same cycle as the entry.
++      // `cg15 rc2` is set to all ones in the commit cycle.
 +      for ((c, i) <- gp.cfx.zipWithIndex) {
-+        when(r.asyncSwitch.pad(6) === c.id.U(6.W)) { asyncIntrMask(i) := allOnes }
++        when(intrSwitchR.pad(6) === c.id.U(6.W)) { asyncIntrMask(i) := allOnes }
 +      }
-+      runMode := r.asyncSwitch
++      runMode := intrSwitchR
 +      curCfx := gp.hart.get.cfxId.U(6.W)
 +    }
 +  }
@@ -2548,6 +2621,7 @@ index 0000000..57feea1
 +  // fresh event is not lost (`ADR-0064` D4).  The config write that caused
 +  // this entry must NOT re-arm, or it would re-enter before the handler acks.
 +  for (r <- hartOpt) {
++    when(intrAckFire) { r.asyncKick := false.B }
 +    when(timerEvent || pmemEvent) {
 +      r.asyncKick := true.B
 +    }
@@ -2558,17 +2632,17 @@ index 0000000..57feea1
 +  // every other synchronous entry, `excp_async_num` a delivered asynchronous
 +  // source and `escape_num` legal `escape` returns from this cfx.
 +  for (e <- cfxEntries) {
-+    // Count from the same-cycle entry commit.
-+    when(io.excp.valid && entryHa === e.c.id.U(6.W)) {
-+      when(io.excp.cause(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
++    // Count from the registered entry commit.
++    when(excpValidR && commitEntryHa === e.c.id.U(6.W)) {
++      when(excpCauseR(0)) { e.regs.trapNum := e.regs.trapNum + 1.U }
 +        .otherwise { e.regs.syncNum := e.regs.syncNum + 1.U }
 +    }
 +    // Asynchronous deliveries are always into `cfx_hart` (`ADR-0060` D1).
 +    val isHartEntry = gp.hart.exists(_.cfxId == e.c.id).B
-+    when(isHartEntry && io.intr.ack && io.intr.valid) {
++    when(isHartEntry && intrCommitR) {
 +      e.regs.asyncNum := e.regs.asyncNum + 1.U
 +    }
-+    when(escapeOk && curCfx === e.c.id.U(6.W)) {
++    when(escapeCommit && curCfx === e.c.id.U(6.W)) {
 +      e.regs.escapeNum := e.regs.escapeNum + 1.U
 +    }
 +  }
@@ -2584,9 +2658,9 @@ index 0000000..57feea1
 +  // fatal: `$error` under Verilator, independent of `+verbose`), the `printf`
 +  // carries the offending value on the `PRINTF_COND` channel the harness turns
 +  // on with `+verbose` (the same channel as every `WumingCore:` trace).
-+  assert(!(io.excp.valid && !GewuCauseId.wellFormed(io.excp.cause)),
++  assert(!(excpValidR && !GewuCauseId.wellFormed(excpCauseR)),
 +    "GewuFile: malformed excp_cause_id (DADAO-12 3.5; exactly one bit of [15:0], [63:16] reserved zero)")
-+  when(io.excp.valid && !GewuCauseId.wellFormed(io.excp.cause)) {
-+    printf(p"GewuFile: ERROR: malformed excp_cause_id 0x${Hexadecimal(io.excp.cause)}\n")
++  when(excpValidR && !GewuCauseId.wellFormed(excpCauseR)) {
++    printf(p"GewuFile: ERROR: malformed excp_cause_id 0x${Hexadecimal(excpCauseR)}\n")
 +  }
 +}

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 new file mode 100644
-index 0000000..19d8c76
+index 0000000..5b226a5
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,217 @@
 +// See LICENSE for license details.
 +//
 +// The wuming memory MCP boundary: one request at a time, stall until the
@@ -189,18 +189,35 @@ index 0000000..19d8c76
 +    io.dmem.d.ready := state === sWaitD
 +  }
 +  when(state === sWaitA && io.dmem.a.fire) { state := sWaitD }
-+  when(directResp) { state := sIdle }
 +
 +  // ---- response ----------------------------------------------------------
++  // The response and fault outputs come from registers; the bus/cache response
++  // is captured here and the core waits for the registered `resp.valid` beat.
 +  private val cacheData = cache.map(_.io.core.resp.bits.data).getOrElse(0.U(64.W))
 +  private val cacheError = cache.map(_.io.core.resp.bits.error).getOrElse(false.B)
 +  private val errResp = state === sErr
-+  io.exc.valid := errResp
-+  io.exc.bits.cause := (1.U << GewuCauseId.MEM_BIT).pad(64)
-+  io.exc.bits.info := reqAddr
-+  io.resp.valid := directResp || cacheResp || errResp
-+  io.resp.bits.data := Mux(reqCached, cacheData, directData)
-+  io.resp.bits.error := Mux(errResp, true.B, Mux(reqCached, cacheError, directError))
-+  when(cacheResp) { state := sIdle }
-+  when(errResp) { state := sIdle }
++  private val respValidR = RegInit(false.B)
++  private val respDataR = RegInit(0.U(64.W))
++  private val respErrorR = RegInit(false.B)
++  private val excValidR = RegInit(false.B)
++  private val excCauseR = RegInit(0.U(64.W))
++  private val excInfoR = RegInit(0.U(64.W))
++  respValidR := false.B
++  excValidR := false.B
++  when(directResp || cacheResp || errResp) {
++    respValidR := true.B
++    respDataR := Mux(reqCached, cacheData, directData)
++    respErrorR := Mux(errResp, true.B,
++      Mux(reqCached, cacheError, directError))
++    excValidR := errResp
++    excCauseR := (1.U << GewuCauseId.MEM_BIT).pad(64)
++    excInfoR := reqAddr
++    state := sIdle
++  }
++  io.resp.valid := respValidR
++  io.resp.bits.data := respDataR
++  io.resp.bits.error := respErrorR
++  io.exc.valid := excValidR
++  io.exc.bits.cause := excCauseR
++  io.exc.bits.info := excInfoR
 +}

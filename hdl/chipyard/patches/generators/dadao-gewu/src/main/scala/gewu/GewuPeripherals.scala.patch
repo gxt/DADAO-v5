@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
 new file mode 100644
-index 0000000..fffa60a
+index 0000000..0ba46b9
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,169 @@
 +// See LICENSE for license details.
 +//
 +// Reserved port/parameter declarations for the Gewu peripherals whose data
@@ -38,7 +38,12 @@ index 0000000..fffa60a
 +  val eventBits: BigInt = (BigInt(1) << 32) | (BigInt(1) << 33)
 +}
 +
-+/** The `cfx_uart` register/IRQ port; the data plane (TX/RX) is out of scope. */
++/** The `cfx_uart` register/IRQ port; the data plane (TX/RX) is out of scope.
++  *
++  * Target shape: register writes commit through a registered stage; `regs` and
++  * `irqMask` are registered outputs; a platform `irqEvent` is synchronized and
++  * registered before entering the `GewuFile` pending latch (clock-domain
++  * synchronization stays in the platform shell). */
 +class GewuUartIO extends Bundle {
 +  /** `cg8 rc1`: bit0 = UART32, bit1 = UART33. */
 +  val exist = Output(UInt(2.W))
@@ -50,7 +55,7 @@ index 0000000..fffa60a
 +  val irqMask = Output(UInt(64.W))
 +  val irqPending = Output(UInt(64.W))
 +  val irqAck = Input(UInt(64.W))
-+  /** Platform event strobes (bits 32/33). */
++  /** Platform event strobes (bits 32/33), synchronized/registered before pending. */
 +  val irqEvent = Input(UInt(64.W))
 +}
 +
@@ -71,7 +76,11 @@ index 0000000..fffa60a
 +  require(maxTransfer >= 0, "GewuBlk: max transfer is a sector count")
 +}
 +
-+/** `cfx_blk` register/command/DMA port; the medium protocol is out of scope. */
++/** `cfx_blk` register/command/DMA port; the medium protocol is out of scope.
++  *
++  * Target shape: command/address/length are captured into command registers
++  * through a Decoupled handshake; `busy`/`done`/`error`/`errCode` are registered
++  * outputs; `irqEvent` is synchronized/registered before entering pending. */
 +class GewuBlkIO extends Bundle {
 +  // `cg8`: INFO geometry (RO; stable only after a completed INFO).
 +  val exists = Output(Bool())
@@ -143,15 +152,20 @@ index 0000000..fffa60a
 +    "GewuLlc: line size must be a power of two")
 +}
 +
-+/** LLC maintenance/statistics port; there is no architectural `cfx_llc`. */
++/** One LLC maintenance request; the request is registered before scanning. */
++class GewuLlcMaintReq extends Bundle {
++  val op = UInt(2.W)       // 0 = clean, 1 = invalidate, 2 = flush
++  val addr = UInt(56.W)
++  val size = UInt(64.W)
++}
++
++/** LLC maintenance/statistics port; there is no architectural `cfx_llc`.
++  *
++  * Target shape: `maint` is a Decoupled/Valid boundary (the request payload is
++  * registered; `done` is a registered output); `stat` counters are registered. */
 +class GewuLlcIO extends Bundle {
-+  val maint = new Bundle {
-+    val valid = Input(Bool())
-+    val op = Input(UInt(2.W))       // 0 = clean, 1 = invalidate, 2 = flush
-+    val addr = Input(UInt(56.W))
-+    val size = Input(UInt(64.W))
-+    val done = Output(Bool())
-+  }
++  val maint = Flipped(Decoupled(new GewuLlcMaintReq))
++  val done = Output(Bool())
 +  val stat = new Bundle {
 +    val hit = Output(UInt(32.W))
 +    val miss = Output(UInt(32.W))

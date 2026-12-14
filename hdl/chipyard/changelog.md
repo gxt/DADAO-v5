@@ -586,6 +586,11 @@
   - 摘要：**验证**：`run_arch --cfx 5 --platforms chipyard` 3 PASS + 1 GAP（`arch-cache-004`）、`--cfx 4 --platforms chipyard` 22/22 PASS；Tiny/TinyFPGA 生成物去源位置与改前基线逐字节等价；实测命中接受→应答 4 拍；可达 FAIL 三路（`takeBits` 组合驱动 s1 阵列读、PA tag 比较改 VA、`invalidate` 改 `flush`）均 red、`cp`+md5 还原后回绿；50 MHz synthesis-only 资源 LUT 151569 / FF 127174 / BRAM 257 / DSP 38，50 MHz 核组 WNS +5.225 ns（0 failing），全设计 WNS −0.829 ns 落在 200 MHz MIG/AXI 组（不设门限）；九门控与文档对账 rc=0；未改 `GewuFile.scala.patch`。
   - 执行者：engineer
 
+- **2026-12-15 `m22-chipyard-018`**
+  - 摘要：**Gewu 其余模块与核接入边界收敛**。`GewuFile` 的 `excp`/`escape` 输入先入寄存器，下一拍提交异常帧、`trapNum`/`syncNum`/`escapeNum`/`asyncNum` 计数、post-entry mask 与模式；`redirect.valid/target/cause/causeIp/info/isEscape` 改为寄存输出；异步 `intr.ack` 接受拍寄存并提交异步捕获组/模式；`cfx_pmem` 命令经 `pmemCmdValidR`/`pmemCmdR` 寄存并以 `Decoupled` 交给 `GewuPmem`，`GewuPmem` 捕获 `start` 请求、D 通道响应对齐到 `respValidR`/`respDataR`/`respErrR`；`WumingMemUnit` 的 `resp`/`exc` 改为输出寄存器，核侧 `memData` 只从寄存响应 `dataRespBeat` 捕获，`WumingCore` 新增 `sRedir` 等 `gewu.io.redirect` 寄存拍再重定向；预留 `GewuLlcIO` 维护口改为 `Flipped(Decoupled(GewuLlcMaintReq))` + 寄存 `done`，`GewuUartIO`/`GewuBlkIO` 补目标形态注释（数据面不实现），`GewuTime` 保持 tick 源参数化并由计数寄存器输出 `timeValue`。未触碰 `GewuFile` 的 `dma_src`/`dma_dst` 字段（与并行修复留待合并归并）；`docs/core-gewu-machine-state.md` 同步对应章节与 RTL 对账表。
+  - 摘要：**验证**：`run_arch` chipyard 单平台 `--cfx 4` 22/22、`--cfx 5` 3 PASS + 1 GAP、`--cfx 15` hmon/smon/umon 全 PASS、`--cfx 32` hmon/smon/umon 全 PASS、`--cfx 62` 2/2 PASS；Tiny 代表集 110/110；Tiny/TinyFPGA 生成核心 Verilog 逐字节相同；注入「`trapNum` CE 恢复核事件直连」静态红、「越界不置 `PA_FAULT`」`arch-pmem-001` 红，均 `cp`+md5 还原后回绿；九门控与文档对账 rc=0。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-spec-001`**

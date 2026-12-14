@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..ea9e62f
+index 0000000..b6b4986
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,232 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile shell.
@@ -193,11 +193,9 @@ index 0000000..ea9e62f
 +    val eng = Module(new GewuPmem(
 +      GewuPmemEngineParams(sramBase = base,
 +        sramOffset = gewuParams.pmem.get.sramOffset), edge))
-+    eng.io.start := port.start
-+    eng.io.src := port.src
-+    eng.io.dst := port.dst
-+    eng.io.size := port.size
-+    eng.io.dir := port.dir
++    eng.io.start.valid := port.cmd.valid
++    eng.io.start.bits := port.cmd.bits
++    port.cmd.ready := eng.io.start.ready
 +    port.busy := eng.io.busy
 +    port.done := eng.io.done
 +    port.error := eng.io.error

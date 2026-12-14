@@ -35,7 +35,6 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-018 | 2026-12-15 01:20 | 16–24 h | GewuFile/Pmem/Time/外设边界 + 核接入寄存（断 ip→trapNum 等） |
 | m22-testcases-008 | 2026-12-14 20:00 | 8–16 h | cfx2 smon：S 态模式行/共享面/向量对账 + arch-smon 用例 + hmon→smon 板级进入链 |
 | m22-testcases-009 | 2026-12-14 20:00 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
 | m22-testcases-007 | 2026-12-14 05:00 | 8–16 h | cfx32 pmem：寄存器/8 KiB SRAM/DMA/PA_FAULT/cg16 中断面对账 + RTL 用例 + 板上 DMA |
@@ -44,6 +43,7 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-018 | 2026-12-15 03:26 | GewuFile/Pmem/Time/外设边界 + 核接入寄存（断 ip→trapNum）；50M 核组 WNS +5.028（synth） |
 | m22-chipyard-017 | 2026-12-15 01:15 | GewuCache 重整：s1/s2 + 引擎独立队列；命中 4 拍；50M 核组 WNS +5.225（synth） |
 | m22-chipyard-016 | 2026-12-15 00:15 | GewuPtw 重整：walkCtx/请求响应寄存、PTE 命中寄存级、A-D 独立请求；arch-ptw 22/22 |
 | m22-chipyard-015 | 2026-12-14 22:40 | Gewu 结构重整规格（Rocket 对齐）：17 模块对照 + P1 六断点/P2 三断点 + 016–019 拆分 |

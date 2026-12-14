@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
 new file mode 100644
-index 0000000..4e72020
+index 0000000..bc6cad4
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,223 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_pmem`'s physical-master byte mover.
@@ -12,8 +12,7 @@ index 0000000..4e72020
 +// cfx's SRAM and physical memory.  The *registers* and every architecture-visible
 +// status value live in `GewuFile` (START, DIR, BUSY/DONE/ERROR/ERR_CODE and the
 +// START-time checks).  This module is only the byte mover: it receives a
-+// validated `start` plus the raw src/dst/size and drives one TileLink client
-+// port.
++// validated `start` command and drives one TileLink client port.
 +//
 +// The port is a separate client from the core's data/fetch ports so a running
 +// transfer never competes with the core's poll loop (`dma_status.BUSY`) and the
@@ -24,6 +23,11 @@ index 0000000..4e72020
 +// address-ordered 8-byte beat, and the destination beat is read first and
 +// written back with only the transferred bytes replaced, so unaligned starts
 +// and partial beats never clobber neighbouring bytes.
++//
++// The command enters through a `Decoupled` request whose payload is captured
++// on `start.fire`; `busy`/`done`/`error` are registered outputs.  TileLink A is
++// driven only by the registered state and the captured command; a D response is
++// captured into registers before the wait state consumes it.
 +
 +package gewu
 +
@@ -39,6 +43,18 @@ index 0000000..4e72020
 +  sramOffset: BigInt
 +)
 +
++/** One validated DMA command (`GewuFile` has already checked SIZE/RANGE/FAULT). */
++class GewuPmemRequest extends Bundle {
++  /** Raw `dma_src` register value (CFX side masks to 42 bits, PA to 56). */
++  val src = UInt(64.W)
++  /** Raw `dma_dst` register value. */
++  val dst = UInt(64.W)
++  /** Byte count, `1..2^29`. */
++  val size = UInt(30.W)
++  /** 0 = CFX→PA, 1 = PA→CFX. */
++  val dir = Bool()
++}
++
 +class GewuPmem(
 +  val params: GewuPmemEngineParams,
 +  edge: TLEdgeOut
@@ -52,11 +68,7 @@ index 0000000..4e72020
 +    /** Dedicated TileLink client port. */
 +    val tl = new TLBundle(edge.bundle)
 +    // Command from `cfx_pmem` (already validated by `GewuFile`).
-+    val start = Input(Bool())
-+    val src = Input(UInt(64.W))
-+    val dst = Input(UInt(64.W))
-+    val size = Input(UInt(30.W))
-+    val dir = Input(Bool())
++    val start = Flipped(Decoupled(new GewuPmemRequest))
 +    val busy = Output(Bool())
 +    val done = Output(Bool())
 +    val error = Output(Bool())
@@ -113,19 +125,28 @@ index 0000000..4e72020
 +  io.tl.a.valid := state === sDstReq || state === sSrcReq || state === sPutReq
 +  io.tl.a.bits := Mux(reqIsPut, putBits, getBits)
 +  io.tl.d.ready := state === sDstWait || state === sSrcWait || state === sPutWait
-+  private val respFire = io.tl.d.fire
-+  private val respBad = io.tl.d.bits.denied || io.tl.d.bits.corrupt
 +
-+  when(io.start && state === sIdle) {
++  // D channel response register: the wait states consume only this stage.
++  private val respValidR = RegInit(false.B)
++  private val respDataR = RegInit(0.U(64.W))
++  private val respErrR = RegInit(false.B)
++  respValidR := io.tl.d.fire
++  when(io.tl.d.fire) {
++    respDataR := io.tl.d.bits.data
++    respErrR := io.tl.d.bits.denied || io.tl.d.bits.corrupt
++  }
++
++  io.start.ready := state === sIdle
++  when(io.start.fire) {
 +    // The CFX side is addressed by `(cfxha << 42) | offset`; the validated
 +    // offset is what selects a byte inside the SRAM.
-+    val cfxOff = (Mux(io.dir, io.dst, io.src))(41, 0) -
++    val cfxOff = (Mux(io.start.bits.dir, io.start.bits.dst, io.start.bits.src))(41, 0) -
 +      params.sramOffset.U(42.W)
 +    val cfxBus = (params.sramBase.U + cfxOff)(addrBits - 1, 0)
-+    val pa = Mux(io.dir, io.src, io.dst)(55, 0)
-+    srcR := Mux(io.dir, pa(addrBits - 1, 0), cfxBus)
-+    dstR := Mux(io.dir, cfxBus, pa(addrBits - 1, 0))
-+    sizeR := io.size
++    val pa = Mux(io.start.bits.dir, io.start.bits.src, io.start.bits.dst)(55, 0)
++    srcR := Mux(io.start.bits.dir, pa(addrBits - 1, 0), cfxBus)
++    dstR := Mux(io.start.bits.dir, cfxBus, pa(addrBits - 1, 0))
++    sizeR := io.start.bits.size
 +    idx := 0.U
 +    srcBeatValid := false.B
 +    busy := true.B
@@ -136,13 +157,13 @@ index 0000000..4e72020
 +        when(io.tl.a.ready) { state := sDstWait }
 +      }
 +      is(sDstWait) {
-+        when(respFire) {
-+          when(respBad) {
++        when(respValidR) {
++          when(respErrR) {
 +            busy := false.B
 +            errPulse := true.B
 +            state := sIdle
 +          }.otherwise {
-+            dstBeatData := io.tl.d.bits.data
++            dstBeatData := respDataR
 +            state := Mux(srcHit, sByte, sSrcReq)
 +          }
 +        }
@@ -162,13 +183,13 @@ index 0000000..4e72020
 +        when(io.tl.a.ready) { state := sSrcWait }
 +      }
 +      is(sSrcWait) {
-+        when(respFire) {
-+          when(respBad) {
++        when(respValidR) {
++          when(respErrR) {
 +            busy := false.B
 +            errPulse := true.B
 +            state := sIdle
 +          }.otherwise {
-+            srcBeatData := io.tl.d.bits.data
++            srcBeatData := respDataR
 +            srcBeatAddr := beatOf(srcByteAddr)
 +            srcBeatValid := true.B
 +            state := sByte
@@ -179,8 +200,8 @@ index 0000000..4e72020
 +        when(io.tl.a.ready) { state := sPutWait }
 +      }
 +      is(sPutWait) {
-+        when(respFire) {
-+          when(respBad) {
++        when(respValidR) {
++          when(respErrR) {
 +            busy := false.B
 +            errPulse := true.B
 +            state := sIdle
@@ -201,8 +222,6 @@ index 0000000..4e72020
 +    "GewuPmem: a source beat must be backed by a capable manager")
 +  assert(!io.tl.a.valid || !reqIsPut || putLegal,
 +    "GewuPmem: a destination beat must be writable")
-+  assert(state === sIdle || !io.start,
-+    "GewuPmem: START must not arrive while a transfer is running")
 +
 +  io.busy := busy
 +  io.done := donePulse
