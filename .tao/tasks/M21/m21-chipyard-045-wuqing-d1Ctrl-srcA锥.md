@@ -14,6 +14,7 @@
 036 把 ID 拆成 ID1（译码）/ ID2（读口+前推+scoreboard）后，ID2 后半仍超预算：
 
 - `d1Ctrl → id2ex_srcA`（ID `i1`）：**10.503 ns**（039），044 后 11.969 ns（同族）；
+- **048 后新 worst 同终点**：`id2ex_ipPlus4 → id2ex_srcA` **9.834 ns / 19 级**（032/044 flow），并入本件（同读口选择锥，不新开号）；
 - ID2 的 `i2 ibuf→d1Ctrl` 已降到 8.846；超的是 `d1Ctrl`（ID1 寄存的控制包）→ 读口/前推选择 → `id2ex`。
 
 ## 目标
@@ -32,7 +33,7 @@
 - 锥分解表 + 选型理由。
 - 功能：275/275 + trace 40/40；背靠背 RAW/WAW、WB→ID 前推、`add.si/aip.si` 读改写、`cs.*` 条件写。
 - 周期：同镜像 A/B 逐镜像相等；若选 A 改拍数，必须显式重标 S12–S18 并说明。
-- 100 MHz P&R（同 flow），g1–g8 + 新键 `d1Ctrl→id2ex_srcA`；族换源统计；与 `canonical`（当前 −1.614）比较。
+- 100 MHz P&R（同 flow），g1–g8 + 新键 `d1Ctrl→id2ex_srcA` 与 `id2ex_ipPlus4→id2ex_srcA`；族换源统计；与 canonical 最新数比较（048 postc +0.054）。
 - 注入：回退改动 ⇒ 锥回来/断言红；`cp`+md5 还原回绿。
 - 门控：私有树 `check-patch-tree` 0 problem、`--source-state` base+1 clean、changelog/index-blobs/knowledge/manifests rc=0；只改 chipyard patches + docs + 任务书；不改 `spec/`/`contracts/`/`.tao/contracts/`；不提交/不 push。
 - 完成区 ≤30、无运行期路径；`**状态**` 改 `待验收`。
