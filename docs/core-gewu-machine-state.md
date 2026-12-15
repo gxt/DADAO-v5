@@ -239,6 +239,13 @@
 | `WumingMemUnit` 访存响应 | `resp`/`memData` 可由 cache 组合直连 | 请求在 `sIdle` 寄存；`resp`/`exc` 由响应寄存级输出，`memData` 只在寄存响应拍捕获；D-cache 命中路径随 3→4 拍同步多 1 拍 | MemUnit 请求/响应寄存与 `dataRespBeat` |
 | `GewuPmem` 命令发出 | `GewuFile` 寄存器直入引擎 | `START` 写后经 `pmemCmdValidR`/`pmemCmdR` 命令寄存器与 `Decoupled` 接受，DMA 启动多 1 拍；`busy`/`done`/`error` 寄存输出 | 命令/状态寄存边界 |
 
+### 2.14 最终 50 MHz bit（master 全量 RTL 绑定）
+
+- 最终 bit 由 master 全量 RTL 生成：`WumingVastFPGAConfig`（含 DDR/MIG，50 MHz，route `RuntimeOptimized`，一次实现）。产物 `top_genesys2_vast_50mhz.bit`，8,969,704 B，md5 `6b712c8cefaec365e9280b78adf00557`，payload `4ea8c5f16f3d`。
+- 时序/资源：50 MHz 核组 `mmcm_clkout0` WNS **+0.694 ns** / TNS 0 / 0 failing（356125 endpoints，Fmax 折算 51.80 MHz，10% 余量 47.09）；全设计 WNS +0.134 ns / TNS 0 / 0 failing（386569 endpoints，最差在 200 MHz `clk_pll_i` MIG/AXI 组）；LUT 139873 / FF 126734 / BRAM 257 / DSP 38。按用户口径板上通过即接受 50 MHz。
+- 相对 019 bit（`8d4fa419…`，payload `e7a67c38f2e2`）的 RTL 差异只有 007 的 `GewuFile` `dma_src`/`dma_dst` 56→64 位存储修复与 `ddr_vast.S` 探针补 D-cache clean/invalidate；拍数与 ISA 功能不变。
+- 板上（新 attempt，代表集）：cfx5 22 槽寄存器面探针 PASS；`arch-power-001/002`、`arch-hmon-001/002`、`arch-time-001/002`、`arch-hart-001/004`、`arch-ddr-001`（修好的 clean/invalidate 版）、`arch-ptw-vast-001`、`arch-pmem-vast-001` 全部 PASS；008/009 合入后用本 bit 补跑 `arch-smon-001/002`、`arch-umon-vast-001`，registry **14/14 PASS**。
+
 ## 3. 三核参数面
 
 只定义参数与能力位，不实现。

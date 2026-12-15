@@ -38,12 +38,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m22-linux-001 | 2026-12-15 09:37 | 8–16 h | FPGA Linux TSI→DDR 装载（kernel/initramfs/boot info）与 k0 BootROM 启动链 |
-| m22-chipyard-020 | 2026-12-15 07:55 | 8–16 h | 最终 50 MHz bit（master 含 015–019+007）与板上冒烟：cfx5/32/4/62/15/ddr/smon/umon |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-020 | 2026-12-15 10:15 | 最终 50 MHz bit：全设计 WNS +0.134、核组 +0.694；板上 cfx5 + registry 14/14 PASS |
 | m22-testcases-009 | 2026-12-15 08:10 | cfx0 umon：arch-umon-011/012/013；板上 umon+ddr PASS（019 bit 50M）；cfx02_regs 入脚本 |
 | m22-testcases-008 | 2026-12-15 08:05 | cfx2 smon：arch-smon-001/002 两平台；板上 11/11 PASS（含 ddr）；019 bit 50M |
 | m22-chipyard-019 | 2026-12-15 07:50 | Gewu 重整后：50M 核组 WNS +0.249/0 failing（原 −1.9 路径已断）；板上 cfx5/9 例 PASS |

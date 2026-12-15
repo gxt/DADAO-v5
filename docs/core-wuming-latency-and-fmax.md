@@ -153,6 +153,8 @@
 
 ## 6. 综合实测（50 MHz，标准流）
 
+> **最终 50 MHz bit 来源（Vast FPGA）**：Vast FPGA 的最终 50 MHz bit 绑定 master 全量 RTL（含 015–019 重整与 007 的 `GewuFile` `dma_src`/`dma_dst` 64 位修复），WNS/资源/bit md5 与板上结果记在 `docs/core-gewu-machine-state.md` 第 2.14 节；本节 Tiny 综合数字口径不变。
+
 流程：`WumingTinyFPGAConfig` 生成物 → `hdl/board-genesys2` 非工程流（`synth_design` + `opt_design` + `place_design -directive AltSpreadLogic_high` + `route_design -directive Explore`），约束 **50 MHz（20 ns）**，器件 `xc7k325tffg900-2`（Genesys2）。**只跑一次标准流**，无额外实现轮次；按 `sdd/process/Process-07`，合并前数字为 **candidate**。
 
 <!-- SYNTH:KEY -->
