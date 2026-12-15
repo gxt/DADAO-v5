@@ -1,8 +1,8 @@
 # wuqing 核微架构规格（Rocket 式五功能段流水线，参考 Rocket）
 
 > **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：Rocket 式五功能段流水线划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、结构判据与频率记录口径。
-> **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 与 `sdd/data` 契约为源（wuqing 侧受新结构影响的项待重标）；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数，也不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`。
-> **状态**：**规格稿（M21，2026-12-14 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E）**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（`auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地），045 已归档。拍数、周期与频率按新结构实测重新判定。
+> **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 与 `sdd/data` 契约为源（wuqing 侧受新结构影响的项已按 §6.3 实测重标）；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数，也不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`。
+> **状态**：**规格稿（M21，2026-12-14 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 §6.3/§7）**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（`auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地），045 已归档。拍数与周期已按新结构实测重标（§6.3/§7）；频率只作记录（§6.1）。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；首期只面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）。
 > **门控**：§7 的同源表由运行期证据目录内的 `run.sh` 做条文/对账检查；原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复，不声称可运行）。现场契约值以 `sdd/data/wuming-cycles.yaml` 为准（`memory_system` 块）；§3 的差异清单逐条校核语义来源文件存在性。
 
@@ -12,7 +12,7 @@
 
 - **目标口径（2026-12-14 用户裁定）**：以**清晰的流水线划分与结构设计**为目标，借鉴 RocketChip 的流水线划分与结构设计重整 wuqing；**100 MHz 不作本里程碑目标**，**50 MHz 也不是可接受的退化目标**（不得靠降频掩盖长路径）。**频率实测只作记录，不作降档目标**。
 - **结构判据**：跨模块 / 长组合锥一律**寄存边界或 MCP**（MCP = 跨周期握手等待，等待期内相关阶段不前进；按 request/response 完成，不假设同拍组合返回）。Gewu 为多设计共用模块（wuqing 与 wuming 复用同一份 `dadao-gewu` 的 `GewuFile` 简单一致接口，不造私有 wrapper）：读保持**组合读**（核已寄存 `addr` → 同拍 `rdata`/`readOk`/`writeOk`/`permDenied`，终点为核寄存器），写 `wEn`/`wdata` 为提交拍输入；长路径与内部操作由 Gewu 内部 MCP/寄存承担；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，核以 holding/边界状态等待。长路径不跨模块组合直通；wuqing 不重复修改 Gewu 内部实现。
-- **D1 共享规格**（`ADR-0069` D1 / `ADR-0068` D7）：一份规格同时约束 **Minor 配置**（gem5 参数）与 **wuqing RTL**（chipyard 参数），同源项 = 功能段数 / 发射宽度 / 旁路 / scoreboard / 分支惩罚 / SRAM 延迟 / 多周期单元延迟 ⇒ 落地为 §7 的表；**wuqing 侧受 2026-12-14 新结构影响的周期项标「待重标」**，不以旧值作门控通过依据。
+- **D1 共享规格**（`ADR-0069` D1 / `ADR-0068` D7）：一份规格同时约束 **Minor 配置**（gem5 参数）与 **wuqing RTL**（chipyard 参数），同源项 = 功能段数 / 发射宽度 / 旁路 / scoreboard / 分支惩罚 / SRAM 延迟 / 多周期单元延迟 ⇒ 落地为 §7 的表；**wuqing 侧受 2026-12-14 新结构影响的周期项已按 §6.3 实测重标**（新值、偏置与口径落 §7），旧值仅 §6.4 历史、不作门控通过依据。
 - **D2 流水线结构**（`ADR-0069` D2）：Rocket 式五功能段 **Frontend（`s0/s1/s2 + fq`） → IBuf → ID → EX → MEM → WB**；ID **单拍**（取消旧 ID1/ID2 两拍机制）；所有指令经 **EX→MEM→WB** 寄存边界；初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）。
 - **D3 Gewu 边界**（`ADR-0069` D3 / `ADR-0053` D1–D7）：**Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + redirect 请求**，**不是流水级**；译码留在核内；Gewu **不驱 PC/flush**（核心驱）。Gewu 为多设计共用模块，wuqing/wuming 复用同一 `GewuFile` 接口（不新增 Gewu 端口）：读组合读（核已寄存 `addr` 同拍取 `rdata`/`readOk`/`writeOk`/`permDenied` 并捕获到核寄存器）、写 `wEn`/`wdata` 提交拍输入、单 `addr` 端口分级仲裁；`excp`/`escape` 输入经 Gewu 寄存提交，`redirect.valid/target/cause` 寄存输出，核以 holding/边界状态等待（照 wuming `sRedir`）；`intr.valid/ack/vector/causeIp` 按寄存协议；**Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一在 WB**；`cfx2rd` 读在 ID/EX（核已寄存地址同拍组合读，结果捕获到核寄存器）。
 - **D4 目标口径**（`ADR-0069` D4，2026-12-14 修订）：**100 MHz 不作目标、50 MHz 不作退化目标**；结构判据 = 跨模块/长组合锥寄存或 MCP；频率实测只记录。
@@ -71,19 +71,19 @@
 
 **废弃参数（仅历史说明）**：`idSecondCycle`、`wbSecondCycle` 已废弃，不再作为现行参数或配置开关；ID 单拍（第三源显式读拍除外），WB 不再需要第二拍占位。
 
-**周期类参数（全部「待新结构实测重标」，不得写旧值为目标或判据）**：
+**周期类参数（新结构实测重标，初值 = 参数/elaboration 打印；新实测与偏置见 §6.3）**：
 
-| 参数 | 状态 |
-|---|---|
-| `mulLatency` / `divLatency` | 待新结构实测重标（单元内部延迟结构不变；历史数值见 §6.4） |
-| `fpDivLatency` / `fmaLatency` | 待新结构实测重标（历史数值见 §6.4） |
-| `cfxLatency` | 待新结构实测重标（含 Gewu 复用接口往返：同拍组合读捕获 + 寄存提交/`redirect` 等待，重新定义后实测） |
-| `ldLatency` | 待新结构实测重标（历史数值见 §6.4） |
-| `blockModel` | 待新结构实测重标（MEM 独立迭代器子块按新结构重定） |
-| `redirectPenalty` | 待结构实测重标（MEM 重定向 + 前端 s0/s1/s2/fq/IBuf 结构） |
-| `wbToIdBypass` / 三档前推延迟 | 待结构实测重标（设计口径为三档前推 EX/MEM/WB→ID，见 §5.1） |
+| 参数 | 初值 | 新结构实测与口径 |
+|---|---|---|
+| `mulLatency` / `divLatency` | 9 / 67 | 单元内部延迟不变；S13/S14 新实测 `first_write` 最小 13 / 71（偏置 +4：WB 单一提交 + wbq push/drain）；窄 `div` 8/16/32 位 15/23/39 |
+| `fpDivLatency` / `fmaLatency` | (32, 61) / 13 | S15/S16 新实测 (34, 63) / 15（偏置 +2） |
+| `cfxLatency` | 12 | S17 新实测 `cfx2rd` `gap` 中位 12（`first_write` min 4/中位 11）；生产 Tiny 无异步源；含单 `addr` 端口仲裁/在途写 stall |
+| `ldLatency` | 10 | S12 新实测 `ld.*` 逐样本 `first_write` 中位 10（46,593 样本，min 9；窄 `ld.*` 中位 12；`ld.o rb` 长上下文 18） |
+| `blockModel` | (1, 6, 2) | S18 MEM 迭代器新模型 `1×N + 6×beats + 2`（8 B beat；窄元素按起址相位打包）；`ldm` 加 2 拍结果 push 偏置 |
+| `redirectPenalty` | 12 | S5 新实测控制转移重定向 issue gap 中位 12（`br.*` 12、`jump` 14、`call` 13、`ret` 14.5）；同步异常/`escape` 另见 §5.5.1/§6.3 |
+| `wbToIdBypass` / 三档前推延迟 | 1 | S6/S7 新实测：WB 路径依赖在写口排空后 1 拍发射；EX/MEM 前推依赖最小 issue gap 1 拍 |
 
-> 历史参数初值与实测记录一律移入 §6.4「历史记录」，只保留事实，不作门控/目标/判据。
+> 历史参数初值与实测记录（旧 S12–S18/S5–S7）一律保留在 §6.4「历史记录」，只保留事实，不作门控/目标/判据。
 
 ## 2. 逐级划分
 
@@ -156,7 +156,7 @@
 - **入口寄存器**：`ex2mem_*`。
 - **出口寄存器 `mem2wb_*`**：`ip`、`seq`、`wdata`、`dst[]`、`dst_grp`、`wb_en`、`exc`（候选/原因）、`cfx_commit`（`trap`/`escape`/`cfx2rc` 事件载荷）、`ras_op`、`next_ip`（控制转移目标/顺序）、`store_done`、`fence_done`。
 - **控制信号**：`mem_stall`（SRAM 未响应 / 迭代器未完成 / fence 排空未完成）、`flush_all`（只杀年轻）、`redirect`（控制转移，来自 MEM；WB 提交重定向优先）。MEM 的例外检测结果不直接触发提交/杀停，登记随 `mem2wb` 去 WB。
-- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位，结构保持，周期待重标；实现回填见附录 C）。
+- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位；S18 模型 `1×N + 6×beats + 2` 见 §6.3/§7，实现回填见附录 C）。
 - **与 Rocket 对应**：Rocket memory 级（`mem_reg_*`）的单次访存/对齐/分支重定向与例外候选；Rocket 的 DCache/AMO/TLB 在 Tiny 下删除，换 SRAM 直连 + `lr`/`sc` + 多元素/块复制/分类独立迭代器；Rocket 的异常最终在 WB 提交，wuqing 同构且强化为所有 Gewu 架构写也在 WB。
 
 ### 2.6 WB（唯一提交/退休点）
@@ -185,13 +185,13 @@
 | W1 | 四组寄存器各 64×64 位，`rd`/`rb`/`rf` 为 **2R1W**、`ra` 为 **1R1W** | `sdd/spec/SimRISC-00 §2`；端口结论 | ID 读口按组独立；超预算按 +1 拍串行：`cs.*`（3 rd 读）、`rrrr` 双写、FMA（3 rf 读）。**第三源显式读拍（ID stall 1 拍）**，删除 `second` 重放，不扩读口；三档前推 EX/MEM/WB→ID 覆盖单结果 |
 | W2 | `rd0` 恒 0 且写丢弃；`rb0` 只读 = IP；`rf0` = FCSR（掩码写 / sticky / ft 结果只写低 32 位）；`ra0` = `RACNT‖MRPTR` 合成 | `sdd/spec/SimRISC-00 §2.1–2.4`、`§2.3.1` | 四组各一个特殊 0 号旁路；`rf0` 与 `set.w`/窄 load 走 **WB 写口读改写**（FIFO 顺序保证旧值）；`ft` 窄写只改低 32 位（`SimRISC-07`） |
 | W3 | `rrrr` 双目的：`rdHA` 高 64 / `rdHB` 低 64，二者不得同为 `rd0` 或同一寄存器 | `sdd/spec/SimRISC-04 §1.1/§1.4/§1.5` | EX 出双结果；WB 提交后拆 2 条写口条目经 wbq 排空（占 2 拍）；ID 用指令位判定 `rdHA==rdHB` ⇒ ILLI |
-| W4 | `ldm`/`stm` 多元素：`{rdHA:rdHA+immu6-1}`，`immu6 ∈ 1..63`，`immu6=0` ⇒ ILLI | `sdd/spec/SimRISC-01 §1` | 最坏 63 个目的 ⇒ wbq 写口缓冲必需；MEM 独立迭代器子块每拍 1 元素/beat；多元素部分生效不造回滚（`DADAO-12`）；周期模型待重标 |
+| W4 | `ldm`/`stm` 多元素：`{rdHA:rdHA+immu6-1}`，`immu6 ∈ 1..63`，`immu6=0` ⇒ ILLI | `sdd/spec/SimRISC-01 §1` | 最坏 63 个目的 ⇒ wbq 写口缓冲必需；MEM 独立迭代器子块每拍 1 元素/beat；多元素部分生效不造回滚（`DADAO-12`）；周期模型见 §6.3/§7 S18 |
 | W5 | **IP = 当前指令**：`rb0` 读出「正在执行的指令地址」，控制转移把 64 位结果写回 `rb0` 并取低 48 位作下一条地址；顺序 = `ip + 4`，无 ±4 偏置 | `sdd/spec/SimRISC-00 §2.2`；`sdd/spec/SimRISC-06` 首段；`ADR-0012` D8.3/D8.7 | `rb0` 由流水线携带的 `ip` 字段提供（非现场 PC 寄存器）；控制转移目标在 EX 算、**MEM 重定向**；架构 `ip` 更新在 WB 提交 |
 | W6 | 取指/访存**大端**；指令恒 32 位、4 字节对齐（`ip[1:0]≠0` ⇒ IALIGN） | `sdd/spec/SimRISC-00 §3`；`sdd/spec/DADAO-21`（ABI 端序） | **fq** 做切字/大端重排（s2 不做切字）；MEM 按大端车道拼接；对齐例外候选检测后交 WB 提交 |
 | W7 | 立即数**分片**：`imms12`/`imms18`/`immu18`/`imms24`/`immu6`/`immu16`（4+6+6）散在 `ha/hb/hc/hd` | `sdd/spec/SimRISC-00 §3.1`；`sdd/spec/SimRISC-03`（`rwii`） | **立即数生成在 EX**（独立组合在 EX 级内）；ILLI 合法性在 ID 用指令位/译码字段判；`set.w`/`or.w`/`andn.w` 目的兼源 ⇒ WB 写口读改写 |
 | W8 | **RAS 是架构状态**：RegRAS 63 槽（`ra1`–`ra63`，`ra63` 为栈顶）+ MemRAS（`ra0.MRPTR`）；实现用**环形缓冲 + 隐藏基准** | `sdd/spec/SimRISC-00 §2.4`、`§2.4.1–2.4.3`；`ADR-0012` D7 第 5 条 | `ra` 组 1R1W + 隐藏 base；**ID 读 `ra`、EX 判 call/ret 合法性、WB 提交更新**；MemRAS 目标在 MEM 读取、重定向由 MEM 发起；不做取指侧预测 RAS，也不使用 BP 的推测 RAS；RA 块写与 RAS 提交显式 stall（§5.7） |
-| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `sdd/data/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | Frontend/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；SRAM 4 拍响应经 s1/s2 寄存 + slot/fq 队列吸收；访存代价待重标 |
-| W10 | 多周期单元集合：整数乘（5 级 DSP48）、除/取余（迭代移位减）、FP 除/开方（`fpSlow`，rounder `split=2`）、FP 加减乘/FMA/转换 | `docs/core-wuming-cycle-model.md §5`；`sdd/spec/SimRISC-07` | EX 发射到**统一写回队列**；**WB 单一退休点**，MDU 架构退休/FCSR 副作用在 WB commit；单元内部延迟结构不变，参数周期待新结构实测重标 |
+| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `sdd/data/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | Frontend/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；SRAM 4 拍响应经 s1/s2 寄存 + slot/fq 队列吸收；访存代价实测见 §6.3 |
+| W10 | 多周期单元集合：整数乘（5 级 DSP48）、除/取余（迭代移位减）、FP 除/开方（`fpSlow`，rounder `split=2`）、FP 加减乘/FMA/转换 | `docs/core-wuming-cycle-model.md §5`；`sdd/spec/SimRISC-07` | EX 发射到**统一写回队列**；**WB 单一退休点**，MDU 架构退休/FCSR 副作用在 WB commit；单元内部延迟结构不变；新结构实测见 §6.3/§7 S13–S16 |
 | W11 | 首期**含 FPU**：`rf` 组 + FP 运算单元（含 FMA 三源） | `ADR-0069` D5；`sdd/spec/SimRISC-07`；`docs/core-wuming-cycle-model.md §3` | `rf` 2R1W ⇒ FMA 第三源走 ID 显式读拍（stall 1 拍，删除 `second` 重放）；`rf0` 掩码/`fflags` sticky 在 WB 非丢弃提交执行；`rf0` 作为源（qNaN）与状态寄存器双身份 |
 | W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `sdd/spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 复用 `GewuFile` 接口：单 `addr` 端口分级仲裁（ID/EX cfx 读、WB 写），读为核已寄存 `addr` 的同拍组合读（`rdata`/`readOk`/`writeOk`/`permDenied` 捕获到核寄存器），冲突核侧 stall/排序；`cfx2rc`/`trap` 帧/`escape` 帧**统一在 WB 提交**；`excp`/`escape` 事件脉冲经 Gewu 寄存提交、`redirect.valid` 寄存输出等待；MEM 只检测/传递；长路径与内部 MCP/寄存（§8） |
 | W13 | 原子 `lr`/`sc`：保留粒度 = 精确地址 + 访问宽度；单 hart 不实现「另一 hart 同址 store 清保留」；`lr` 的 `.t`/`.w`/`.b` 只写目的低 32/16/8 位（高位保持） | `sdd/spec/SimRISC-12 §1`；`ADR-0054` D1/D2 | 1 项保留寄存器；`sc` 在 MEM 单次访存内「重读—比较—写」；`lr` 走 WB 写口 lane 写（高位保持）；结果/状态在 WB 提交 |
@@ -265,7 +265,7 @@
 
 - **解析与重定向**：`br.*` 条件与目标、`jump`/`call` 目标在 **EX** 计算（`ret` 的 RegRAS 目标同）；控制转移结果寄存到 `ex2mem`，**由 MEM 发起 redirect** 到 Frontend 并冲刷年轻指令（Frontend s1/s2/fq/IBuf + ID/EX 中年轻条目）；`ret` 走 MemRAS 时目标在 MEM 读出并由 MEM 重定向（§2.5）。
 - **优先级**：WB 提交产生的重定向/冲刷（异常/escape/异步中断）优先于 MEM 控制转移重定向（WB 指令更老）；同拍发生则 MEM 分支及其后年轻指令被冲掉。
-- **无预测器**：`bpEnable=false`，初版顺序取指到控制转移解析；`br.*` 不成立 = 顺序路径无惩罚，无条件/成立跳转重定向；不做 RAS 推测。重定向惩罚（拍）**待新结构实测重标**（不再用旧值作判据），已知构成 = 前端 s1/s2/fq/IBuf 清空与重定向目标取指（跨 beat 另付取指缺失按 `sramLatency`）。
+- **无预测器**：`bpEnable=false`，初版顺序取指到控制转移解析；`br.*` 不成立 = 顺序路径无惩罚，无条件/成立跳转重定向；不做 RAS 推测。重定向惩罚（拍）按新结构实测标定（§6.3/§7 S5：控制转移 issue gap 中位 12；`br.*` 12、`jump` 14、`call` 13、`ret` 14.5），构成 = 前端 s0/s1/s2/fq/IBuf 清空与重定向目标取指（跨 beat 另付取指缺失按 `sramLatency`）。
 - **Minor 关系**：Minor 关预测器后同样是「顺序取指 + Execute 解析 + 冲刷」，但两侧惩罚与结构不同，只作比值报告不设逐拍相等阈值（S3/S5，`ADR-0068` D7）。
 
 ### 5.5 精确异常与异步中断
@@ -274,6 +274,7 @@
 
 - **检测分级**：ID（ILLI/UNDI/保留编码等，用指令位/译码字段）、EX（MALIGN、RASOF/RASUF 等）、MEM（访存对齐/许可/地址窗口等及 `cfx` 访问权限/留存的检测结果、MemRAS 访存异常）、WB（提交前最终检查）——各级只检测并把候选与信息**寄存传递**到下一级，**最终优先级选择与提交在 WB**。
 - **提交顺序**：WB 按程序序提交；异常提交前，所有老指令已完成提交（写口已排空/老 wbq 条目已按序落地或按精确语义完成）；异常指令本身不产生架构写（不写目的/RA/FCSR/Gewu 帧）；更年轻指令按 `seq` 全部杀死（Frontend/IBuf/ID/EX/MEM/队列）。
+- **同步异常/`escape` 提交拍数（新结构实测口径）**：WB 提交路径 = `sCheck(1)+sEvent(1)+holding(≥2，等 Gewu 寄存 redirect)+wbq 排空+单拍 redirect`（旧 MEM 口径作废）；275 镜像实测 handler issue gap：`trap_ciii_cfx` 中位 20（n=847，min 18/max 25）、`escape_ciii_cfx` 中位 25（n=1228，min 18/max 25）；定向 `+trace-gewu=1` 实测 holding ≥2 拍（§6.3/§7 S5）。
 - **Gewu 异常提交**：`trap`/同步异常帧/`escape` 在 WB 提交点以事件脉冲（`excp`/`escape` 输入）声明；Gewu 寄存接受、下一拍提交帧/计数并寄存输出 `redirect.valid/target/cause`；核进入 holding/等待状态（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为重定向输出驱动 PC/flush，不在核内自算向量/帧；**MEM 只检测与传递，不做 Gewu 架构写**。
 - **多元素访存例外**：`ldm`/`stm` 部分生效不造回滚（`DADAO-12`）；其余同步异常精确；多元素异常候选在 MEM 检测后在 WB 提交，已生效元素不回滚。
 
@@ -325,13 +326,27 @@
 3. **长锥拆法**：长选择锥/比较锥由寄存边界、状态机推进或 MCP 等待切分；不以降频、不依赖旧切段点作为判据。
 4. **结构判据优先于时序数字**：若频率记录显示余量，仍须通过上述结构检查；若结构未满足，即使某次时序记录通过也不作达标。
 
-### 6.3 待新结构实测重标项
+### 6.3 新结构周期重标实测（275 镜像）
 
-- **S12–S18**（`ldLatency`、`mulLatency`、`divLatency`、`fpDivLatency`、`fmaLatency`、`cfxLatency`、`blockModel`）：待新流水结构 RTL 建起后按同一度量口径重新标定；旧值（§6.4）仅作历史参考，不作门控/判据/目标。
-- **重定向惩罚**（`redirectPenalty`）：MEM 重定向 + 前端 s0/s1/s2/fq/IBuf 结构下实测重标。
-- **前推延迟/冒险停等**：三档前推 + 显式冒险 + scoreboard + WB→ID 前推在仿真中实测重标。
-- **wbq 偏置/多目的排空**：多目的写与 MDU 队列在 WB 单一退休点下的拍数偏置实测重标。
-- **Gewu 接口延迟**：Gewu 复用接口往返（cfx 组合读同拍捕获 + 寄存提交/`redirect` 等待、异常/escape/异步入口）待 Gewu 重整后联合实测重标；`cfxLatency` 重新定义后填值。
+- **275 镜像逐镜像周期**：总 span **3501073** 拍、解码指令 **537623**；逐镜像 `n`/`span`/`CPI` 由运行期证据目录的 `cycle-record.json` 给出，文档总计数与报告逐项一致。
+- **重标口径**：只用 `WuqingTinyTraceConfig` 的 trace record 重标生产参数；`WuqingTinyAsyncConfig` 多 `cfx_hart` + 核内 `archTime` 每拍自增，其拍数不得回写生产参数；异步剖面由 `asyncIntrProfile` 参数化（默认 false，测试专用）。同步异常/`escape` 按 `sCheck(1)+sEvent(1)+holding(≥2)+wbq 排空+单拍 redirect` 计（旧 MEM 口径作废）。
+
+| 项 | 参数初值 | 新实测 | 偏置 | 口径 / 来源 |
+|---|---|---|---|---|
+| S5 `redirectPenalty` | 12 | 12 | 0 | 控制转移重定向 issue gap 中位 12（`br.*` 12 n=65707、`jump` 14 n=5381、`call` 13 n=21、`ret` 14.5 n=20；275 镜像 trace） |
+| S6 `wbToIdBypass` | 1 | 1 | 0 | WB 路径依赖对 44,949 个：消费者在产者写口排空后 1 拍发射（中位 1，n(delta=1)=40,025） |
+| S7 EX/MEM→ID 三档前推 | 开（`memToExBypass=false`） | 1 | — | 相邻依赖对（早于产者写口排空的前推路径）最小 issue gap 1 拍（early-forward 81,660 对中 gap=1 有 16,037 对；EX 档旁路标签在 EX 从 `ex2mem` 取数） |
+| S12 `ldLatency` | 10 | 10 | 0 | `ld.*`（非 `ldm`）逐样本 `first_write` 中位 10（46,593 样本，min 9/max 19；窄 `ld.*` 中位 12；`ld.o rb` 长上下文 18 由共享 SRAM 端口竞争） |
+| S13 `mulLatency` | 9 | 13 | +4 | 8 个 `mul.*` 的 `first_write` 最小 13（偏置 = WB 提交 + wbq push/drain；单元内部延迟 9 不变） |
+| S14 `divLatency` / `rem` | 67 | 71 | +4 | 64 位 `div`/`rem` 的 `first_write` 最小 71；窄 8/16/32 位 = 15/23/39（偏置同为 +4） |
+| S15 `fpDivLatency` | (32, 61) | (34, 63) | (+2, +2) | `ftdiv`/`ftroot` 最小 34、`fodiv`/`foroot` 最小 63（WB 结果队列偏置） |
+| S16 `fmaLatency` | 13 | 15 | +2 | `ftfma`/`fofma` 的 `first_write` 最小 15 |
+| S17 `cfxLatency` | 12 | 12 | 0 | `cfx2rd` `gap` 中位 12（`first_write` min 4/中位 11/max 11）；生产 Tiny 无异步源；含单 `addr` 端口仲裁/在途写 stall |
+| S18 `blockModel` | (1, 6, 2) | (1, 6, 2) | 0 | MEM 迭代器模型 `1×N + 6×beats + 2`（8 B beat，窄元素按起址相位打包）；`stm.*` 残差中位 0、`stm.b` N=1/8 中位 9/16、`stm.o` N=1/2 中位 9/16；`ldm.*` 加 2 拍结果 push 偏置；最大 N 实测/模型 ≤1.10 |
+
+- **同步异常 / `escape` 重定向（S5 新结构口径）**：WB 提交路径 = `sCheck(1)+sEvent(1)+holding(≥2，等 Gewu 寄存 redirect)+wbq 排空+单拍 redirect`（旧 MEM 口径作废）；275 镜像实测 handler issue gap：`trap_ciii_cfx` 中位 20（n=847，min 18/max 25）、`escape_ciii_cfx` 中位 25（n=1228，min 18/max 25）；定向 `+trace-gewu=1` 实测 holding ≥2 拍。
+- **结构偏置说明**：WB 单一提交点 + wbq 写口缓冲使 MDU/FP 结果 `first_write` 相对单元内部延迟多出整数 +4 / FP +2 拍；`cfx2rd` gap 中位 12 由单 `addr` 端口仲裁、在途写 stall 与测试上下文构成（生产 Tiny 无异步源）；`ld` 延迟波动来自取指/访存共享 SRAM 端口仲裁。
+- **历史**：旧 S12–S18/S5–S7 数值仍保留在 §6.4 仅作历史，不作目标/判据/门控通过依据。
 
 ### 6.4 历史记录（2026-12-14 重整前，保留事实，不作目标/判据）
 
@@ -384,7 +399,7 @@
 - **当时队列偏置**是结构性常数：多周期单元结果先入写回队列再出队 ⇒ `first_write = 参数 + 偏置`（整数 +2、FP +1）；可复现口径 = 各族 `first_write` 最小值在 id 间一致（`mul.*` 8 个全为 11、`div`/`rem` 64 位 4 个全为 69、`div.ub/uw/ut` = 13/21/37、`ftdiv`/`ftroot` = 33、`fodiv`/`foroot` = 62、`ftfma`/`fofma` = 14）；per-id 的 `max` 可高 1–2 拍。
 - **历史 S17**：`cfx2rd` 在 EX 当拍读 cfx、WB 写回（`first_write` 2），而依赖间距是 3 ⇒ 参数 3 对应 `gap`。
 - **历史 S18**：`stm.o`（8 B 元素）实测 `gap = 6N + 2`（N = 1/2/3/5/8 ⇒ 8/14/20/32/50）；`ldm.o` 实测点 **8/15/22/36/58**（同 N）⇒ 每元素 +7、截距 1，`7N+2` 只作上界口径；8 B 元素下 beats = N，与 (1,5,2) 一致（实测/模型 1.07–1.18）。
-- **历史窄元素多元素传送 >2×**：`ldm.sb`/`ldm.sw`/`ldm.ub`/`ldm.uw`/`stm.b`/`stm.w` 在最大 N 处实测/模型 = 2.83–4.27×；原因是当时 MEM 按每元素一次 SRAM 往返迭代，beats 实际 = N 而非 ⌈N·w/8⌉（新结构 MEM 独立迭代器子块仍待重标）。
+- **历史窄元素多元素传送 >2×**：`ldm.sb`/`ldm.sw`/`ldm.ub`/`ldm.uw`/`stm.b`/`stm.w` 在最大 N 处实测/模型 = 2.83–4.27×；原因是当时 MEM 按每元素一次 SRAM 往返迭代，beats 实际 = N 而非 ⌈N·w/8⌉（新结构 MEM 独立迭代器子块实测见 §6.3/附录 C）。
 - **历史与 Minor 的比值**（不设阈值，`ADR-0068` D7）：275 镜像逐镜像比「应用窗口内 CPI」（wuqing）对「Minor 全程 CPI」，按助记符聚成 223 族 ⇒ 比值中位 **0.558**（族中位范围 0.395–1.347；只有 `cfxreg` 1.02 与 `trap` 1.35 大于 1）。两侧窗口不同 ⇒ 异窗口参考值；Minor 全程 CPI 近似常数 16.000–16.071（与 wuqing 窗口 CPI 相关系数 −0.116）。代表族：`ld.o` 0.55、`st.o` 0.45、`ldm.o` 0.51、`stm.o` 0.54、`mul.uo` 0.49、`div.uo` 0.92、`ftdiv` 0.52、`ftfma` 0.40、`cfx2rd` 0.60。逐族数值在历史运行期证据的比值报告里。
 - **历史回归**：同一补丁集的 `WuqingTinyTraceConfig` 复跑基线 —— 签名槽 275/275 全等（golden = `WumingTinyTraceConfig`）、40 例逐字段 trace 40/40。
 
@@ -485,8 +500,8 @@
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
-> **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 口径登记；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（显式 SKIP 并打印原因）。**wuqing 侧受新结构影响的项标「待重标」**，不得以旧值作门控通过依据。
-> **对齐状态**：S2 已对齐；S1 改为五功能段结构对应；**S8/S10 与契约同值同源（4/8）**；**S9/S11 不同源（未对齐登记）**（Rocket `Frontend.scala` 没有这两个核内参数；`sdd/data/wuming-cycles.yaml` 的 `xbar_latency=2` 属 Minor 内存系统建模、wuqing RTL 未使用，`fetch_beats=1` 属 wuming 去切段直接取指，wuqing 用自身 outstanding fetch slot 结构参数；不做门控通过依据）；S5–S7 与 S12–S18 的 wuqing 周期项待新结构实测重标（见 §7.2）。
+> **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 口径登记；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（显式 SKIP 并打印原因）。**wuqing 侧受新结构影响的项已按 §6.3 实测重标**（新值、偏置与口径见 §6.3/§7.1），旧值仅 §6.4 历史、不得以旧值作门控通过依据。
+> **对齐状态**：S2 已对齐；S1 改为五功能段结构对应；**S8/S10 与契约同值同源（4/8）**；**S9/S11 不同源（未对齐登记）**（Rocket `Frontend.scala` 没有这两个核内参数；`sdd/data/wuming-cycles.yaml` 的 `xbar_latency=2` 属 Minor 内存系统建模、wuqing RTL 未使用，`fetch_beats=1` 属 wuming 去切段直接取指，wuqing 用自身 outstanding fetch slot 结构参数；不做门控通过依据）；S5–S7 设计/未对齐口径与 S12–S18 新结构实测见 §6.3/§7.1/§7.2（旧值仅 §6.4 历史）。
 
 | ID | 参数 | 共享值 | Minor（gem5）侧 | wuqing（RTL）侧 | 校验源 / 状态 |
 |---|---|---|---|---|---|
@@ -494,26 +509,26 @@
 | S2 | 发射/提交宽度 | 1 | `decodeInputWidth`/`executeInputWidth`/`executeIssueLimit`/`executeCommitLimit` = 1 | `issueWidth = 1` | 门控：`ADR-0069` D2 + Minor 类补丁 + 现场 `config.ini` |
 | S3 | 分支预测器 | off | `predictBranches = False` | `bpEnable = false` | 门控：`ADR-0069` D2 + Minor 类补丁 |
 | S4 | 早发访存（issue before head） | off | `executeAllowEarlyMemoryIssue = False` | `earlyMemIssue = false` | 门控：Minor 类补丁 |
-| S5 | 重定向惩罚（拍） | 待重标 | 结构决定（`executeBranchDelay = 1` + 前端 4 级） | **待新结构实测重标**（MEM 重定向 + 前端 s0/s1/s2/fq/IBuf；不写旧值） | 设计（§5.4），不作旧值门控 |
-| S6 | 写回→ID 前推（拍） | 1（设计口径） | `decodeToExecuteForwardDelay = 1` | WB→ID 前推 1 档（三档前推之一），延迟待实测重标 | 设计（§5.1） |
-| S7 | EX/MEM→ID 前推 | 未对齐（见 §7.2） | Minor 无同源参数（依赖不发布 + 早发关闭） | 三档前推 `EX/MEM→ID`：**开**（设计口径，延迟待重标） | 设计（§5.1）；登记未对齐，不作同值门控 |
+| S5 | 重定向惩罚（拍） | 12（控制转移；同步异常/escape 见 §6.3） | 结构决定（`executeBranchDelay = 1` + 前端 4 级） | `redirectPenalty = 12`（新结构实测中位；`br.*` 12、`jump` 14、`call` 13、`ret` 14.5） | 设计/实测（§5.4、§6.3），不作 Minor 同值门控 |
+| S6 | 写回→ID 前推（拍） | 1 | `decodeToExecuteForwardDelay = 1` | `wbToIdBypass = 1`（实测 WB 路径依赖 1 拍；三档前推之一） | 设计/实测（§5.1、§6.3） |
+| S7 | EX/MEM→ID 前推 | 未对齐（见 §7.2） | Minor 无同源参数（依赖不发布 + 早发关闭） | 三档前推 `EX/MEM→ID`：**开**（实测相邻依赖最小 issue gap 1 拍；`memToExBypass=false`） | 设计/实测（§5.1、§6.3）；登记未对齐，不作同值门控 |
 | S8 | SRAM 往返延迟（拍） | 4 | `SimpleMemory.latency` ← 表 `mem_latency`（现场 4） | `sramLatency = 4` | 同值登记：`sdd/data/wuming-cycles.yaml` `memory_system.mem_latency=4`（`sram_round_trip=4`）+ 周期模型 §5 |
 | S9 | 互连三档延迟（拍） | **不同源（未对齐登记）** | `NoncoherentXBar` frontend/forward/response ← 表 `xbar_latency`（现场 2，属 Minor 内存系统建模） | `xbarLatency = 4`（参数保留；wuqing RTL 未使用） | **不同源（未对齐登记，不做门控通过依据）**：Rocket `Frontend.scala` 没有该核内参数；`sdd/data/wuming-cycles.yaml` 的 `xbar_latency=2` 属 gem5 Minor `NoncoherentXBar` 内存系统建模；wuqing RTL 只在参数 dump 打印、逻辑未使用 |
 | S10 | 总线 beat 宽度（B） | 8 | `NoncoherentXBar.width` ← 表 `beat_bytes`（现场 8） | `beatBytes = 8` | 同值登记：`sdd/data/wuming-cycles.yaml` `memory_system.beat_bytes=8` |
 | S11 | 取指缓冲（beat） | **不同源（未对齐登记）** | `fetch1LineWidth` = 64 B 行 = 8×8 B | `fetchBeats = 8`（`require>=2`；wuqing 自身 outstanding fetch slot 结构参数） | **不同源（未对齐登记，不做门控通过依据）**：Rocket `Frontend.scala` 没有 `fetch_beats` 核内参数；`sdd/data/wuming-cycles.yaml` 的 `fetch_beats=1`（周期模型 §1 R5 亦为 1 beat）属 wuming 去切段后直接取指口径；wuqing 用自身 outstanding fetch slot 覆盖 SRAM 延迟 |
-| S12 | 单次访存 `ld`（拍，标定上界） | 待重标 | 表值 **0**（C/D/E 交 LSQ + 内存系统） | `ldLatency`：**待新结构实测重标**（历史值见 §6.4） | 门控（仅 wuqing）暂停：待 T5 实测，SKIP 并打印原因 |
-| S13 | 整数乘（64 位，双目的） | 待重标 | 非访存表值 9（Minor 分层册口径） | `mulLatency`：**待新结构实测重标**（单元内部延迟结构不变；历史值见 §6.4） | 门控暂停：待 T5 实测 |
-| S14 | 整数除/取余（64 位） | 待重标 | 非访存表值 67 | `divLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
-| S15 | FP 除/开方（ft/fo，拍） | 待重标 | 非访存表值 32/61 | `fpDivLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
-| S16 | FP FMA（ft/fo） | 待重标 | 非访存表值 13 | `fmaLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
-| S17 | `cfx2rd`/`cfx2rc`（拍） | 待重标 | 非访存表值 3 | `cfxLatency`：**待新结构实测重标**（含 Gewu 复用接口往返重新定义：组合读捕获 + 寄存提交/`redirect` 等待） | 门控暂停：待 T5 与 Gewu 接口后实测 |
-| S18 | 多元素块传送模型 | 待重标 | 宏操作展开 N 次往返（表值 0） | `blockModel`：**待新结构实测重标**（MEM 独立迭代器子块重定） | 门控暂停：待 T5 实测 |
+| S12 | 单次访存 `ld`（拍，标定上界） | 仅 wuqing 实测 10（Minor 表值 0，见 §7.1） | 表值 **0**（C/D/E 交 LSQ + 内存系统） | `ldLatency = 10`（新结构实测 `ld.*` 逐样本 `first_write` 中位 10） | 门控（仅 wuqing）：运行期实测 vs 参数/文档一致（§6.3/§7.1） |
+| S13 | 整数乘（64 位，双目的） | 参数 9 / 实测 13（偏置 +4） | 非访存表值 9（Minor 分层册口径，D5② 未定） | `mulLatency = 9`（单元内部延迟不变；新结构实测 `first_write` 最小 13） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 不作逐拍相等 |
+| S14 | 整数除/取余（64 位） | 参数 67 / 实测 71（偏置 +4） | 非访存表值 67 | `divLatency = 67`（单元内部延迟不变；新结构实测 64 位最小 71，窄 8/16/32 位 15/23/39） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 未定 |
+| S15 | FP 除/开方（ft/fo，拍） | 参数 (32, 61) / 实测 (34, 63)（偏置 +2） | 非访存表值 32/61 | `fpDivLatency = (32, 61)`（单元内部延迟不变；新结构实测 ft 34、fo 63） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 未定 |
+| S16 | FP FMA（ft/fo） | 参数 13 / 实测 15（偏置 +2） | 非访存表值 13 | `fmaLatency = 13`（单元内部延迟不变；新结构实测 `first_write` 最小 15） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 未定 |
+| S17 | `cfx2rd`/`cfx2rc`（拍） | 仅 wuqing 实测 12（Minor 表值 3） | 非访存表值 3 | `cfxLatency = 12`（新结构 `cfx2rd` `gap` 中位 12；`first_write` min 4/中位 11；生产 Tiny 无异步源；单 `addr` 端口/在途写 stall 口径） | 门控（仅 wuqing）：实测 vs 参数/文档一致（§6.3）；Minor 侧 D5② 未定 |
+| S18 | 多元素块传送模型 | 仅 wuqing 模型 (1, 6, 2)（Minor 宏操作展开 N 次往返，表值 0） | 宏操作展开 N 次往返（表值 0） | `blockModel = (1, 6, 2)`：`stm` `1×N + 6×beats + 2`，`ldm` 加 2 拍结果 push 偏置；窄元素按 8 B beat 打包（`beats` 含起址相位） | 门控（仅 wuqing）：实测拟合 vs 参数/文档一致（§6.3） |
 
 ### 7.1 门控与一致性口径
 
-- **仍作门控/同值登记的行**：S1（五功能段名单）、S2–S4（结构/宽度/预测器/早发）、**S8/S10**（`sdd/data/wuming-cycles.yaml` `memory_system` 的 `mem_latency=4`/`beat_bytes=8` 实际相等）。原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复），当前不以「脚本可运行」作声明；门控恢复后逐行取 `共享值` 与 `校验源` 现场值比对并双侧打印。
+- **仍作门控/同值登记的行**：S1（五功能段名单）、S2–S4（结构/宽度/预测器/早发）、**S8/S10**（`sdd/data/wuming-cycles.yaml` `memory_system` 的 `mem_latency=4`/`beat_bytes=8` 实际相等）、**S12–S18（wuqing 侧新结构重标门控）**：运行期证据目录内的 `run.sh` 从 275 镜像 trace 现场重算 S5–S18 与逐镜像周期，校验 `WuqingParams` 源码默认值 = elaboration 打印 = §1.3/§6.3 文档值，实测值 = 文档值，偏置 = 实测−参数（旧值仅 §6.4 历史）。原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复），当前不以「脚本可运行」作声明；门控恢复后逐行取 `共享值` 与 `校验源` 现场值比对并双侧打印。
 - **未对齐行**：**S9/S11 不同源（未对齐登记）**：Rocket `Frontend.scala` 没有 `fetch_beats`/`xbar_latency` 这两个核内参数；`sdd/data/wuming-cycles.yaml` 的 `xbar_latency=2` 属 gem5 Minor `NoncoherentXBar` 内存系统建模（wuqing RTL 未使用该值）、`fetch_beats=1` 属 wuming 去切段后直接取指口径，wuqing 用自身 outstanding fetch slot 结构参数 `fetchBeats`（`require>=2`，当前 8）；**不做门控通过依据**，不带同源声明。S8/S10 仍同值同源（4/8）。另有 S5/S6/S7 设计/未对齐口径（S7 三档前推与 Minor 无同源参数，记入 §7.2）。
-- **待重标行**：S12–S18 的 wuqing 周期项在新结构 T5 实测重标前**显式 SKIP 并打印「待新结构实测重标」**，不得以 §6.4 历史数值作为门控通过依据；重标后回填并恢复门控。
+- **S12–S18 重标门控（已恢复）**：旧值不得作为门控通过依据；S12–S18 以 §6.3 实测值为准，参数初值与结构偏置同批核对；`WuqingTinyAsyncConfig` 的异步测试剖面（`asyncIntrProfile`）拍数不入生产参数。
 - **S1 口径修正**：五功能段计数（Frontend/ID/EX/MEM/WB）不再展开为旧 F1/F2/IBuf/ID/EX/MEM/WB 的 7 级寄存器点计数；前端 s0/s1/s2/fq/IBuf 属 Frontend 子结构 / 相邻缓冲，不以「级寄存器点」混算阶段数。
 - **同源链范围（仅 S8/S10）**：Minor 侧的访存参数从 `configs/dadao/se.py` 的 `--cycle-table` 读 `sdd/data/wuming-cycles.yaml` 的 `memory_system` 块（`mem_latency`/`xbar_latency`/`beat_bytes`）；wuqing 侧 S8/S10 与其实际同值（`sramLatency=4`/`beatBytes=8`），按同值同源登记。**S9/S11 不同源（未对齐登记）**：Rocket 无这两个核内参数；`xbar_latency` 属 Minor 内存系统建模（wuqing RTL 未使用），`fetch_beats=1` 属 wuming 去切段直接取指、wuqing 用自身 outstanding slot 结构参数；不作同源声明、不作门控通过依据。
 - **`load` 口径差**：Minor 的 C/D/E 表值必须为 **0**（`ADR-0068` D5①）；wuqing 的 `ldLatency` 是流水线标定上界 ⇒ S12 只约束 wuqing 一侧；Minor 侧的「表值 0」由 `docs/gem5-minor-cycle-layering.md` 单独断言（脚本检查该册的 `minor` 行确为 0）。
@@ -526,7 +541,7 @@
 - **S1（结构对应、非逐边界等价）**：Minor 侧 5 功能段为 fetch2/decode/execute/lsq/commit；wuqing 侧 5 功能段为 Frontend/ID/EX/MEM/WB（Frontend 内含 s0/s1/s2+fq，IBuf 为相邻缓冲）；两侧功能段数同为 5，但分段边界与内部子结构不同，S1 只作结构对应、不要求逐段同构。
 - **S9/S11（不同源，未对齐登记）**：Rocket `Frontend.scala` 没有 `fetch_beats`/`xbar_latency` 这两个核内参数；`sdd/data/wuming-cycles.yaml` `memory_system` 现场为 `xbar_latency: 2`、`fetch_beats: 1`（2026-12-14 `be901712c` 去切段合入后；`docs/core-wuming-cycle-model.md §1 R5` 亦为取指缓冲 1 beat；`Makefile` 的 `MINOR_CYCLES_TABLE` 指向该表）：`xbar_latency=2` 属 gem5 Minor `NoncoherentXBar` 内存系统建模（wuqing 参数 `xbarLatency=4` 只在参数 dump 打印、RTL 未使用），`fetch_beats=1` 属 wuming 去切段后直接取指口径，wuqing 用自身 outstanding fetch slot 结构参数 `fetchBeats=8`（`require>=2`，覆盖 SRAM 4 拍延迟）。**判不同源（未对齐登记）**，不作门控通过依据；S8/S10 仍同值同源（4/8）。
 - **原同源证据脚本**：契约迁至 `sdd/data/wuming-cycles.yaml` 后原同源证据脚本已不可运行（历史口径，待恢复）；本册不声称存在可运行的同源数值脚本，当前文档对账以 `run.sh` 条文检查为准，现场数值对照 `sdd/data/wuming-cycles.yaml`。
-- **S12–S18（wuqing 侧待新结构实测重标）**：新流水重整后周期/偏置会变化（WB 单一退休点、统一 MDU 队列、MEM 独立迭代器、Gewu 复用接口往返）；§6.4 的历史实测与偏置仅历史参考；**不得以旧值作判据或门控通过依据**；待 T5 实测重标后更新本表与 §6.3。
+- **S12–S18（wuqing 侧已按新结构实测重标）**：新值、偏置与口径见 §6.3/§7.1；§6.4 的历史实测与偏置仅历史参考，**不得以旧值作判据或门控通过依据**。S9/S11 不同源登记保持。
 - **S13–S17（Minor 侧是分层册 T1 口径）**：Minor 侧的「非访存表值」来自 `docs/gem5-minor-cycle-layering.md` 的分层册 T1 口径——`extraExecLatency` 唯一调用点是 `src/cpu/simple/timing.cc`，`src/cpu/minor/**` 无调用点；`ADR-0068` **D5②（非访存表值在 Minor 流水线的映射）未定** ⇒ S13–S17 的 Minor 侧值是待 D5② 拍板的标定目标，不构成逐拍等价断言。
 
 ## 8. Gewu 边界与 cfx 指令
@@ -546,7 +561,7 @@
 
 1. **规格重整（本件）**：Rocket 式五功能段规格与 ADR 同步（2026-12-14）；`sdd/` 零改动、不升版本号。
 2. **RTL 重构链（T2–T6，后续任务）**：按本册 §1/§2/§5 实施：五功能段骨架（Frontend s0/s1/s2+fq + IBuf/ID 单拍/EX/MEM/WB）、ID 第三源显式读拍（删除 `second`）、三档前推 + 显式冒险 + scoreboard 置位 WB、wbq 写口缓冲/读改写/RA stall/精确杀停、MDU 统一写回队列 + WB 单一退休点、Gewu 复用接口（组合读/单 `addr` 仲裁/寄存提交/`redirect` 等待/`intr` 协议）与「Gewu 架构写/异常统一 WB」、异步中断边界不变量、RAS 架构状态（ID 读/EX 判/WB 更新）。旧时序切段处置：保留 040/041/042（写口拆分）、044/048（杀停改 WB/wbq tag）、047；**036（ID 第二拍）与 046（`auxCaptured`）已退出**（分别由 ID/EX 主干重整与 MEM 拆分落地）；045 已归档。
-3. **周期与结构参数重标（T5）**：按新结构实测重标 §6.3 的 S12–S18、重定向惩罚、前推/冒险延迟、wbq/MDU 偏置与 Gewu 复用接口往返；重标前旧值只作历史参考、不作门控/判据。
+3. **周期与结构参数重标（T5/T7，已完成）**：S5–S18、重定向惩罚、前推/冒险延迟、wbq/MDU 偏置与 Gewu 复用接口往返已按新结构实测重标（§6.3/§7）；旧值仅 §6.4 历史、不作门控/判据。
 4. **频率记录**：结构收敛后记录频率/资源实测（100 MHz 与 50 MHz 均不作目标/退化目标/达标判据）；频率只记录，不降档。
 5. **多发射扩容**：`issueWidth > 1` 需扩 ID 读口组数、IBuf 出队宽度与 S2 同步（`ADR-0069` D2 的「参数化可扩」）。
 6. **历史条目**：旧 ID 第二拍（ID1/ID2）与旧 WB 第二拍已废弃并移入 §6.4 历史记录，不再作为现行机制或未决项。
@@ -598,7 +613,7 @@
 - **`auxCaptured` 退出**：删除辅助读口切段寄存器与 `pushAuxKind`；辅助读口按当前元素/单次响应拍组合驱动 `auxGrp/auxIdx`，读回值直接用于 push/合并（0 号寄存器合成在顶层 `auxVal`，`rf0` 在 ID 读口返回 FCSR）。
 - **接口约束保持**：`io.in.ready = state===IDLE && !mem2wbValid && !io.hold`；`curValid` 覆盖 `state===SINGLE/ITER` 与 `PUSH && pushAfter!=IDLE`；`ctrlRedirectValid` 仍为接受拍/`ret` MemRAS 响应拍组合脉冲并在 Core 被 `wbRedirect` 屏蔽；Gewu 单端口 `cfxAddrEn`/`cfxWriteBusy`/`cfxPortBusy` 时序不变。
 - **Core/Bench 数据口**：`WuqingMemReq.wmask≠0` 时使用显式字节掩码（打包 beat Put），`wmask=0` 保持按 `size/addr` 推导的旧掩码；`WuqingBench` 的 beat memory 同规则。
-- **S18 新实测记录**（report-only；`retire − exec` 占用拍，模型 = `1·N + 5·ceil(N·w/8) + 2` 取相位 0 严格口径）：最大 N 处窄元素 `ldm.ub` 1.09×、`ldm.uw` 1.13×、`ldm.sb` 1.14×、`ldm.sw` 1.13×、`stm.b` 1.08×、`stm.w` 1.12×（均在 2× 内；旧逐元素实现同口径 2.8–4.3×）；8 B 元素 `ldm.o` 1.19×、`stm.o` 1.18×。周期参数待 T5/T7 按新结构实测重标。
+- **S18 新实测记录**（`retire − exec` 占用拍；新模型 `1·N + 6·ceil(N·w/8) + 2` 取相位 0 严格口径，S18 参数与实测已回填 §6.3/§7）：`stm.*` 残差中位 0（`stm.b` N=1/8 中位 9/16、`stm.o` N=1/2 中位 9/16）；`ldm.*` 同式加 2 拍结果 push 偏置（残差中位 +2）；最大 N 实测/模型比：`ldm.sb` 1.10×、`ldm.sw` 1.05×、`ldm.ub`/`ldm.o` 1.02×、`stm.o`/`stm.w` ≤1.02×（均在旧 2× 阈值内；旧逐元素实现同口径 2.8–4.3×）。
 
 ## 附录 D. T5 实现回填（WB 提交边界 / wbq 写口缓冲 / MDU 统一写回）
 
@@ -610,7 +625,7 @@
 - **RAS 显式 stall 与 FCSR 串行**：`WuqingWbQueue` 输出 `raCount`/`rf0Count`；WB 对带 RAS 操作的提交以 `rasConflict = isRasOp && raCount != 0` 显式 stall，直到队列中所有更老 RA 写排空（Core 的 `rasBusy` 同步纳入 `wb.io.raPending`）；`WB` 提交的 RAS 操作与队列 RA 写口互斥并断言。ID 新增显式 `fcsrBusy`（来自已提交 rf0 忙位、在途 rf0 目的与 FP `dstInfo.fcsr`）阻止 rf0 源/写者与 FP 指令乱序；WB 的 `rf0` 写与 FP `fflags` 提交不同拍并断言。
 - **scoreboard 边界**：`nbusy/ntag` 在 WB 提交对全部目的（单/双/块区间，经 `WuqingDst.drop` 过滤）置位，只在 WB 写口或 RAS 写口排空且 `seq` 属主匹配时清位；去掉 `ndrained`/`alreadyLanded` 兜底（提交前不排空）与 MDU 影子忙位表；RTL 断言检查清位属主匹配、无属主排空与未到排空早清。
 - **051/052 接口约束保持**：`io.in.ready = state===IDLE && !mem2wbValid && !io.hold`（`hold` 含 WB `commitBusy`/`redirWaitR`）；`curValid` 覆盖 `SINGLE/ITER/PUSH/SWYM`；`ctrlRedirectValid` 保持接受拍/`ret` MemRAS 响应拍组合脉冲并新增 `ctrlRedirectSeq`，Core 侧仍被 `wbRedirect` 屏蔽（并增异步边界源）；`WuqingMemory` 三子块边界与 `struct_check` 的 `memory-*` 断言同步；Gewu 端口已按附录 E 迁 WB、MEM 不再有 Gewu 连线。
-- **周期**：本附录结构改动后的逐镜像拍数写运行期记录（report-only）；S12–S18/重定向惩罚等仍待 T7/后续任务按实测重标，不沿用旧值作判据。
+- **周期**：本附录结构改动后的逐镜像拍数写运行期记录；S12–S18/重定向惩罚等已按新结构实测重标（§6.3/§7），旧值仅 §6.4 历史。
 
 ## 附录 E. T6 实现回填（Gewu 复用接口 / 架构写迁 WB / 异步中断边界）
 
@@ -621,4 +636,4 @@
 - **异步中断边界**：`WuqingCore` 在 WB 提交边界实现异步进入状态机：`intr.valid`（Gewu 寄存输出）到来时置 `intrStopR` 并门控 ID 发射（`intrIssueHold`），等待 `pipeEmpty`（`id2ex/ex2mem/mem.cur/mem2wb` 空、`wb.commitBusy` 与 `mduPending` 假、`wbq` 空、无同步重定向）；满足后在 `intrRedirect` 单拍拉 `gewu.io.intr.ack`（`causeIp` = 边界后继 `boundaryIpR`）并把前端/IBuf/ID/EX/MEM 重定向到 `intr.vector`（`flushYoung` 第三源），按 `boundarySeqR` 只杀年轻（`killSeq` 三选一：WB redirect、异步边界、MEM control redirect）；`boundaryIpR/boundarySeqR` 在 WB 提交与 redirect 拍更新。异步进入不 flush/abort wbq（断言 `intr taken with non-empty wbq`、WB 写口每拍排空），只杀 `isYounger` 条目，源 pending 不清（仅软件 `cfx2rc` ack 清）；`intr.ack` 后 Gewu 下一拍提交入口帧，核以 `intr.vector` 重定向 handler。所有老指令（含多目的写排空、MDU 退休、store 完成、Gewu 老写提交）在边界前提交/排空；断言覆盖未排空、WB 忙、MDU 在飞、非空 wbq、同步/异步重定向同拍冲突各情形。
 - **`swym` 原子**：指令译码/EX 标出 `swym`；MEM 新增 `SWYM` 状态（`swymLeft = immu12`，`swym 0` 当拍完成，`swym N` 占 `1+N` 拍），`curValid` 覆盖 `SWYM`，因此异步边界等待 `swym` 完成并提交后才进入；`swym` 不在取中断窗口内。
 - **Gewu 异步测试剖面（参数化）**：`WuqingParams.asyncIntrProfile`（默认 false；生产 `Tiny/TinyTrace/TinyFPGA` 不打开）为仿真测试加入 `cfx_hart`（cfxha 15）与 `GewuFile` 的 `hart` 面，由核内测试时间计数驱动 `hart.timeValue` 并以 `wb.commit && !commitExc` 计退休，使共享 Gewu 的 timer source / `cg16` pending-mask-ack / `cg15` 入口帧 / `intr.valid-ack-vector` 真实路径在 Tiny 上可被覆盖；生产 Tiny 仍 `hart=None`（`intr.valid` 恒 0），结构/断言一致支持。测试剖面配置为 `WuqingTinyAsyncConfig`。
-- **结构判据与断言**：`struct_check` 覆盖 Gewu 无 MEM 写/事件端口、WB 提交/捕获/holding/owner 断言、Core 单口仲裁与 async 边界断言、`swym` 状态、生产配置无 hart 面、生成 SV 的断言串与端口缺失；RTL `assert` 覆盖 wbq 杀/序/计数、push/pop FIFO 序、holding 长于 Gewu 寄存输出（`redirect before Gewu registered redirect.valid`）、Gewu 提交只在 WB commit 拍、cfx pending owner/早清、中断边界不变量、MDU/FCSR/RAS/scoreboard 边界。周期/等待拍数按运行期记录（report-only；参数重标仍待后续任务）。
+- **结构判据与断言**：`struct_check` 覆盖 Gewu 无 MEM 写/事件端口、WB 提交/捕获/holding/owner 断言、Core 单口仲裁与 async 边界断言、`swym` 状态、生产配置无 hart 面、生成 SV 的断言串与端口缺失；RTL `assert` 覆盖 wbq 杀/序/计数、push/pop FIFO 序、holding 长于 Gewu 寄存输出（`redirect before Gewu registered redirect.valid`）、Gewu 提交只在 WB commit 拍、cfx pending owner/早清、中断边界不变量、MDU/FCSR/RAS/scoreboard 边界。周期/等待拍数按新结构实测重标（§6.3/§7）。

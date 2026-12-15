@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..448488e
+index 0000000..f52e419
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,368 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters.
@@ -38,8 +38,9 @@ index 0000000..448488e
 +  * off, and a wider issue / a predictor are later parameter changes, not
 +  * structural rewrites.
 +  *
-+  * The multi-cycle unit latencies are the wuming measured values carried over
-+  * by the same-source table (§7 S13-S17); they are not re-measured here.
++  * The multi-cycle unit latencies are the unit-internal delays.  The
++  * issue-to-visible values in `docs/core-wuqing-microarch.md` §6.3/§7 are
++  * measured on the trace config and include the WB commit / wbq drain offset.
 +  *
 +  * `useVM` / `useCache` are the Tiny scope of ADR-0069 D5 / W9: no MMU/TLB/PTW
 +  * and no I/D cache, so an address is a core-internal address and memory is
@@ -83,21 +84,27 @@ index 0000000..448488e
 +  fpDivLatency: (Int, Int) = (32, 61),
 +  /** FP fused multiply-add latency. */
 +  fmaLatency: Int = 13,
-+  /** `cfx2rd` / `cfx2rc` latency (same-source S17). */
-+  cfxLatency: Int = 3,
-+  /** Single load calibration upper bound (same-source S12). */
-+  ldLatency: Int = 8,
-+  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)`: `ldm`/`stm`
-+    * cost `1×N + 5×beats + 2` (contract `block_model`). */
-+  blockModel: (Int, Int, Int) = (1, 5, 2),
++  /** `cfx2rd` / `cfx2rc` latency (same-source S17): measured `cfx2rd` gap
++    * median on the trace config; production Tiny has no asynchronous source. */
++  cfxLatency: Int = 12,
++  /** Single load calibration (same-source S12): per-sample `first_write`
++    * median of `ld.*` on the trace config. */
++  ldLatency: Int = 10,
++  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)` for the MEM
++    * iterator: `stm` costs `1×N + 6×beats + 2` (8 B beats, narrow elements
++    * packed); `ldm` adds 2 cycles of result-push path. */
++  blockModel: (Int, Int, Int) = (1, 6, 2),
 +  // ---- single-cycle ID ----------------------------------------------------
 +  // ID is single-cycle apart from the explicit third-source read cycle.
 +  // ---- bypass / redirect design values (§5, §7 S4-S7) ---------------------
 +  /** Issue loads before the memory head; off (§7 S4). */
 +  earlyMemIssue: Boolean = false,
-+  /** Redirect penalty in cycles (§5.4). */
-+  redirectPenalty: Int = 4,
-+  /** WB-to-ID bypass latency in cycles (§5.1). */
++  /** Redirect penalty in cycles (§5.4): measured control-transfer redirect
++    * issue gap median; synchronous exception/escape adds the WB commit and
++    * Gewu holding path (§5.5.1). */
++  redirectPenalty: Int = 12,
++  /** WB-to-ID bypass latency in cycles (§5.1): a dependent consumer issues
++    * one cycle after the producer's write-port drain. */
 +  wbToIdBypass: Int = 1,
 +  /** EX/MEM-to-EX bypass; off (§5.1). */
 +  memToExBypass: Boolean = false,

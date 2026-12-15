@@ -442,6 +442,10 @@
 
 ## M21
 
+- **2026-12-15 `m21-chipyard-055`**
+  - 摘要：**wuqing 新结构周期重标与参数回写**（`docs/core-wuqing-microarch.md` §1.3/§5/§6.3/§7/§9、附录 C/D/E）。只用生产 `WuqingTinyTraceConfig` 的 275 镜像 trace record 重标：`WuqingParams` 初值更新 `cfxLatency 3→12`、`ldLatency 8→10`、`blockModel (1,5,2)→(1,6,2)`、`redirectPenalty 4→12`；MDU/FP 单元内部延迟（`mul 9`/`div 67`/`fpDiv 32,61`/`fma 13`）不变，新结构实测 `first_write` = 参数 + 结构偏置（整数 +4、FP +2；WB 单一提交 + wbq push/drain），S15/S16 等偏置与口径回填文档。新实测：S5 控制转移重定向中位 12（`br.*` 12、`jump` 14、`call` 13、`ret` 14.5）、同步异常/`escape` handler gap `trap` 20/`escape` 25（`sCheck(1)+sEvent(1)+holding(≥2)+wbq 排空+单拍 redirect`，旧 MEM 口径作废）；S6 WB→ID 前推 1 拍、S7 EX/MEM 前推相邻依赖最小 gap 1 拍；S12 `ld` 中位 10；S13 13 / S14 71（窄 8/16/32 位 15/23/39）/ S15 (34,63) / S16 15；S17 `cfx2rd` gap 中位 12（生产 Tiny 无异步源，单 `addr` 端口/在途写 stall 口径；`first_write` min 4/中位 11）；S18 新模型 `1×N+6×beats+2`（`stm` 残差中位 0、`ldm` +2 结果 push 偏置，8 B 元素与窄元素打包最大 N 比 ≤1.10×）。275 镜像总 span 3501073 拍、解码指令 537623；40/40 trace 零差；旧值仅 §6.4 历史。证据 `run.sh` 默认段重建 verilog+sim、input-binding 证据 SV 逐 md5 对账并实跑 275/40、S5–S18/参数/文档一致门控；注入（旧参数/旧模型/删一行/改 mulLatency）对应断言红并 `cp`+md5 还原回绿；`sdd/` 零改动、不升版本号、未提交/未 push。
+  - 执行者：engineer
+
 - **2026-12-15 `m21-chipyard-054`**
   - 摘要：**wuqing 按 Gewu 复用接口接入（架构写迁 WB）与异步中断边界**。`WuqingMemory` 去掉 Gewu 端口与 `MemExcept` 判权/事件输出，只保留检测/汇总并把 cfx 指令字段与异常候选随 `mem2wb` 透传；`WuqingWriteback` 新增 `sIdle/sCheck/sEvent/sPush`：`sCheck` 以 WB 寄存地址读 Gewu 并捕获 `implemented/writeOk/permDenied/trapDenied/escapeLegal/curCfx`，`sEvent` 为唯一 Gewu 架构写/`excp`/`escape` 提交拍，`redirWaitR`/`redirGotR` holding 等待 Gewu 寄存 `redirect.valid/target` 且在写流/`wbq` 排空后发单拍 redirect；ID `cfx2rd` 组合读保留并以 `id2ex` 捕获，单 `addr` 端口由 WB pending（`cfxPending/owner`）与在途 cfx 写互锁；`WuqingCore` 增异步中断边界（`intr.valid` 停发射、`pipeEmpty` 老指令/写排空、`intr.ack`+`intr.vector` 重定向、第三 kill 源按 `boundarySeq` 只杀年轻、`wbq` 不 flush）、`swym` 在 MEM 原子（`SWYM` 状态含 `curValid`）、测试剖面参数 `asyncIntrProfile`/`WuqingTinyAsyncConfig` 接入共享 Gewu `cfx_hart` timer 面（生产 Tiny 保持无异步源）；补 `wbq` push 序、Gewu 提交拍、端口冲突、holding/owner、回调不变量与 `+trace-gewu` 报告断言。
   - 执行者：engineer
