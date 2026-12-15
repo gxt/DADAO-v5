@@ -1,0 +1,58 @@
+# m22-linux-004: FPGA Linux 基本命令板级回归与证据
+
+**模块**：linux
+**项目里程碑**：M22
+**依赖**：`m22-linux-003`（最终 bit + minifs 启动到 shell）
+**可并行分片**：否（板级 runner/单板）
+**预估**：4–8 h
+**档位**：中改（板级回归/证据，复核 ≤40 min）
+**状态**：待开始
+**派发条件**：`m22-linux-003` 合入后派单
+
+## 背景
+
+- `m22-linux-003` 已能在板上启动 minifs（完整 busybox）到 `/bin/sh`；本任务把“测试基本命令”从一次性冒烟固化为**可复跑的板级回归 runner 与证据**。
+- minifs 现状：`/init` 挂 `/proc /sys /tmp /dev`，`busybox --install -s /bin`，busybox 全量 applet；`/dev/console` 为 `c 240 0` semihost 控制台。
+- 现有板级 runner 在 `tdd/unit/host/board_*.py`，统一走 `board_common.Board`（`.dadao/board.lock` 串行、bitsream 绑定、TSI/重烧/超时/DESYNC 分类）；本任务新增 Linux 专用 runner，不重复造协议。
+- 用户口径（2026-12-15）：自测阶段用固定脚本，同时要支持交互式 shell；只做 kernel + initramfs 经 TSI 放 DDR 后的命令执行，不做 rootfs/SD。
+
+## 目标
+
+1. **板级 Linux runner**：新增 `tdd/unit/host/board_linux_run.py`（复用 `board_common.py`/`Board` 锁/TSI 装载/semihosting 宿主通道），支持：
+   - 固定脚本模式：加载 kernel + minifs initramfs + boot info，喂入命令脚本，收 stdout 与 guest 退出码，按判据给出 PASS/FAIL；
+   - 交互式模式：把宿主终端经 TSI semihosting 接到 guest `/bin/sh`，可交互输入并退出；
+   - bit 绑定（md5/RTL 来源）、新 attempt、超时/DESYNC/重烧上限、日志落盘；
+   - `--selftest` 用假板/脚本输入验证判据与错误分支（不依赖真板）。
+2. **固定命令脚本**：覆盖 minifs 基本命令的固定用例集（确定性输出，独立预期，不拿 guest 输出自证），建议至少包括：`echo`、`ls /bin`、`cat /proc/mounts`、`grep`、`cp/mv/mkdir/rm`（`/tmp` 下）、`mount`、`df`、`ps`、`busybox --list`、shell 退出码（`exit N`）；用例集放在 `tdd/unit/host/linux_cmd_suite.txt`（或同类数据文件）并与 runner 加载路径对齐。
+3. **交互式 shell 冒烟**：通过交互模式喂入 `echo interactive-ok` 与 `exit 0`（或等价脚本），核对 prompt/输出与退出码；说明当前 busybox `config.min` 无行编辑/作业控制（按行输入输出已支持）。
+4. **证据与可达 FAIL**：运行期证据目录内 `run.sh` 默认段跑 runner（新 bit/新 attempt，Board 锁），`--inject` 至少两路可达 FAIL：① 篡改期望输出/退出码 ⇒ runner 红；② 旧 bit/未绑定 RTL 的 bit 或损坏 initramfs ⇒ 绑定/装载红；`cp`+md5 还原回绿，贴真实 rc。
+5. **门控与文档**：相关门控与 `check-tests-index`/`check-dirs` 等 rc=0；README（若新增 runner 需说明用法）最小更新；完成区 ≤30 行、不写运行期路径；不提交 git。
+
+## 验收（逐条贴真实 rc/输出）
+
+1. 板上固定脚本：新 attempt、bit md5 绑定、逐命令/PASS 计数、guest 退出码、原始日志；全部 PASS。
+2. 交互式 shell：喂入命令/退出有真实输出与退出码证据。
+3. 可达 FAIL ≥2 路：注入 → 红 → `cp`+md5 还原 → 绿。
+4. `board_linux_run.py --selftest` rc=0；相关 L1 门控（`check-tests-index`、`check-dirs`、`check-no-residue`、`check-knowledge-refs` 等）rc=0。
+5. 完成区 ≤30 行、不写运行期路径；不提交 git。
+
+## 约束
+
+- 独立 worktree；不提交 git；板级按 `Process-07`：烧录/JTAG 可远程自动，上下电/拔插/复位须用户确认；板锁走 `Board`。
+- 只改 `tdd/unit/host/` 与必要说明/台账；不改 RTL/内核/minifs 语义；若发现内核/驱动缺陷另立任务，不在本任务顺手修。
+- 新文件落点：`tdd/unit/host/board_linux_run.py`、`tdd/unit/host/linux_cmd_suite.txt`（或 `.sh`）、`tdd/unit/host/README.md`（如已有则改）；运行期日志按运行期证据目录约定；不新建无关目录。
+- 完成区不写运行期路径/宿主绝对路径。
+
+## 待裁定
+
+- 无。
+
+## 完成区
+
+**测试结果**：
+**修改文件**：
+**验收结果**：
+**新发现/坑**：
+**遗留问题**：
+
+## 审阅记录
