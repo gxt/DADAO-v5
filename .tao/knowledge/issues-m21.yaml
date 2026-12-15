@@ -62,7 +62,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-019（2026-12-16：musl signal.h 类型别名修 ucontext/mcontext 2080B；api/main PASS；337 pass 334→335 blocked 1→0；共享 musl 刷新与 check-musl-freshness/tset-libc-smoke 通过）
   title: >-
     【P3】`api/main` 编译失败：`signal.c:97` `mcontext_t*` vs `struct sigcontext*`
     （工具链/libc 不匹配，非引擎缺陷）。
