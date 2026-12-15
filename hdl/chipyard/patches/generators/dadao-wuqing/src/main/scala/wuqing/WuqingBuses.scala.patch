@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..66a1872
+index 0000000..cde3839
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,318 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -214,6 +214,8 @@ index 0000000..66a1872
 +  val excInfo = UInt(64.W)
 +  /** The instruction executes in the multi-cycle unit and commits at WB. */
 +  val mdu = Bool()
++  /** `swym`: instruction-local wait whose cycles happen in MEM (atomic). */
++  val swym = Bool()
 +  /** Destination-0 write-port operation metadata: `WuqingWbKind`, mask and
 +    * data for a partial/RMW write (`set.w`/`or.w`/`andn.w`). */
 +  val wrKind = UInt(2.W)
@@ -229,11 +231,16 @@ index 0000000..66a1872
 +  val seq = UInt(32.W)
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
-+  /** The commit itself redirects and the core must flush the front end. */
-+  val redirectAtWb = Bool()
-+  val redirectTarget = UInt(64.W)
-+  /** Sequential / EX-computed next IP when `redirectAtWb` is false. */
++  /** Sequential / EX-computed next IP.  Exception and escape redirect targets
++    * come from the Gewu registered redirect output, never from MEM. */
 +  val nextIp = UInt(64.W)
++  /** cfx instruction fields handed to the WB Gewu commit point. */
++  val cfx = UInt(3.W)
++  val cfxHa = UInt(6.W)
++  val cfxCg = UInt(6.W)
++  val cfxRc = UInt(6.W)
++  val cfxWdata = UInt(64.W)
++  val cfxInfo = UInt(64.W)
 +  /** Destination descriptor and forwarded single-result value. */
 +  val dstInfo = new WuqingDstInfo
 +  val dst0Oh = UInt(64.W)

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..4f4d9dc
+index 0000000..66de250
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,878 @@
+@@ -0,0 +1,876 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -535,33 +535,34 @@ index 0000000..4f4d9dc
 +
 +  // ---- Gewu register port -------------------------------------------------
 +  val cfxRd = dec.cfx === WuqingCfx.CFX2RD.U
-+  gewu.io.addr.ha := Mux(io.cfxWrEn, io.cfxWrHa,
-+    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrHa, dec.cfxHa))
-+  gewu.io.addr.cg := Mux(io.cfxWrEn, io.cfxWrCg,
-+    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrCg, dec.cfxCg))
-+  gewu.io.addr.rc := Mux(io.cfxWrEn, io.cfxWrRc,
-+    Mux(mem.io.cfxAddrEn, mem.io.cfxAddrRc, dec.cfxRc))
-+  gewu.io.wEn := io.cfxWrEn || mem.io.cfxWEn
-+  gewu.io.wdata := Mux(io.cfxWrEn, io.cfxWrData, mem.io.cfxWdata)
-+  gewu.io.excp.valid := mem.io.excpValid
-+  gewu.io.excp.targetSel := mem.io.excpTargetSel
-+  gewu.io.excp.targetHa := mem.io.excpTargetHa
-+  gewu.io.excp.cause := mem.io.excpCause
-+  gewu.io.excp.causeIp := mem.io.excpCauseIp
-+  gewu.io.excp.info := mem.io.excpInfo
-+  gewu.io.escape.valid := mem.io.escapeValid
-+  gewu.io.escape.ha := mem.io.escapeHa
-+  gewu.io.escape.legalLat := mem.io.escapeLegal
-+  mem.io.escapeLegal := gewu.io.escapeLegal
-+  mem.io.escapeOk := gewu.io.escapeOk
-+  mem.io.escapeTarget := gewu.io.escapeTarget
-+  mem.io.entryVectorMonitor := gewu.io.entryVectorMonitor
-+  mem.io.entryVectorExplicit := gewu.io.entryVectorExplicit
-+  mem.io.entryVector := gewu.io.entryVector
-+  mem.io.trapDenied := gewu.io.trapDenied
-+  mem.io.cfxPermDenied := gewu.io.permDenied
-+  mem.io.cfxImplemented := gewu.io.implemented
-+  mem.io.cfxWriteOk := gewu.io.writeOk
++  gewu.io.addr.ha := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrHa,
++    Mux(io.cfxWrEn, io.cfxWrHa, dec.cfxHa))
++  gewu.io.addr.cg := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrCg,
++    Mux(io.cfxWrEn, io.cfxWrCg, dec.cfxCg))
++  gewu.io.addr.rc := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrRc,
++    Mux(io.cfxWrEn, io.cfxWrRc, dec.cfxRc))
++  gewu.io.wEn := io.cfxWrEn || wb.io.gewuWEn
++  gewu.io.wdata := Mux(io.cfxWrEn, io.cfxWrData, wb.io.gewuWdata)
++  gewu.io.excp.valid := wb.io.excpValid
++  gewu.io.excp.targetSel := wb.io.excpTargetSel
++  gewu.io.excp.targetHa := wb.io.excpTargetHa
++  gewu.io.excp.cause := wb.io.excpCause
++  gewu.io.excp.causeIp := wb.io.excpCauseIp
++  gewu.io.excp.info := wb.io.excpInfo
++  gewu.io.escape.valid := wb.io.escapeValid
++  gewu.io.escape.ha := wb.io.gewuEscapeHa
++  gewu.io.escape.legalLat := wb.io.escapeLegalLat
++  wb.io.gewuRdata := gewu.io.rdata
++  wb.io.gewuReadOk := gewu.io.readOk
++  wb.io.gewuWriteOk := gewu.io.writeOk
++  wb.io.gewuPermDenied := gewu.io.permDenied
++  wb.io.gewuImplemented := gewu.io.implemented
++  wb.io.gewuTrapDenied := gewu.io.trapDenied
++  wb.io.gewuEscapeLegal := gewu.io.escapeLegal
++  wb.io.gewuCurCfx := gewu.io.curCfx
++  wb.io.gewuMonitorHa := gewu.io.monitorHa
++  wb.io.gewuRedirectValid := gewu.io.redirect.valid
++  wb.io.gewuRedirectTarget := gewu.io.redirect.target
 +  gewu.io.intr.causeIp := 0.U
 +  gewu.io.intr.ack := false.B
 +
@@ -583,7 +584,7 @@ index 0000000..4f4d9dc
 +  val idFire = io.inValid && io.inReady
 +  val idDstInfo = WuqingDst.planned(dec, io.inInst)
 +  io.inReady := (!id2exValid || ex.io.in.ready) && !memRedirect && !wbRedirect &&
-+    !(cfxRd && mem.io.cfxAddrEn) &&
++    !(cfxRd && wb.io.cfxPortBusy) &&
 +    !sbBusyA && !sbBusyB && !sbBusyC && !sbBusyDst && !mcFire
 +  val id2exKill = memRedirect || wbRedirect
 +  when(id2exKill) {
@@ -658,9 +659,7 @@ index 0000000..4f4d9dc
 +    Mux(mem.io.auxGrp === WuqingRegGrp.RF.U && mem.io.auxIdx === 0.U,
 +      fcsr, rf.io.xData))
 +  mem.io.flush := wbRedirect
-+  mem.io.hold := (wb.io.in.valid &&
-+    (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb)) ||
-+    wb.io.commitBusy
++  mem.io.hold := wb.io.commitBusy
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
@@ -669,8 +668,7 @@ index 0000000..4f4d9dc
 +  wb.io.rdData := Mux(wb.io.rdGrp === WuqingRegGrp.RA.U,
 +    ras.io.wOldData, rf.io.wOldData)
 +  mdu.io.result <> wb.io.mduResult
-+  val wbSeq = wb.io.in.bits.seq
-+  val killSeq = Mux(wbRedirect, wbSeq, mem.io.ctrlRedirectSeq)
++  val killSeq = Mux(wbRedirect, wb.io.redirectSeq, mem.io.ctrlRedirectSeq)
 +  wb.io.killValid := memRedirect || wbRedirect
 +  wb.io.killSeq := killSeq
 +  mdu.io.killValid := memRedirect || wbRedirect
@@ -758,9 +756,9 @@ index 0000000..4f4d9dc
 +  io.redirectTarget := wb.io.redirectTarget
 +  io.frontRedirectValid := memRedirect || wbRedirect
 +  io.frontRedirectTarget := Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
-+  io.excCause := wb.io.in.bits.exc
-+  io.excIp := wb.io.in.bits.ip
-+  io.excInfo := wb.io.in.bits.excInfo
++  io.excCause := wb.io.commitExcCause
++  io.excIp := wb.io.commitExcIp
++  io.excInfo := wb.io.commitExcInfo
 +  io.gewuCauseId := gewu.io.causeId
 +  io.gewuCauseIp := gewu.io.causeIp
 +  io.gewuCauseInfo := gewu.io.causeInfo
@@ -817,7 +815,7 @@ index 0000000..4f4d9dc
 +  io.dbgAlignMask := ex.io.dbgAlignMask
 +  io.dbgCfxRdata := gewu.io.rdata
 +  io.dbgCfxReadOk := gewu.io.readOk
-+  io.dbgCfxPortBusy := mem.io.cfxAddrEn
++  io.dbgCfxPortBusy := wb.io.cfxPortBusy
 +  io.dbgIdSrcA := id2ex.srcA
 +  io.dbgExStData := ex.io.out.bits.stData
 +  io.dbgExMemSize := ex.io.out.bits.memSize

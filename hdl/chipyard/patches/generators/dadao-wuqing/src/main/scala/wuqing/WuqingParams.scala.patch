@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..65eec69
+index 0000000..448488e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,361 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters.
@@ -28,7 +28,7 @@ index 0000000..65eec69
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
 +import freechips.rocketchip.diplomacy._
-+import gewu.{GewuCfxParams, GewuParams}
++import gewu.{GewuCfxParams, GewuHartParams, GewuParams}
 +import wuming.common.LoadWindow
 +
 +/** DADAO `wuqing` core parameters (`docs/core-wuqing-microarch.md` §1.3).
@@ -126,6 +126,10 @@ index 0000000..65eec69
 +  /** Physical-memory window for a translating machine; Tiny has none. */
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
++  /** Simulation/test profile only: add `cfx_hart` + the shared Gewu
++    * `hart` face so the asynchronous `intr.valid/ack/vector` boundary and its
++    * timer source can be exercised on Tiny (no async source in production). */
++  asyncIntrProfile: Boolean = false,
 +  // ---- simulation-only observability --------------------------------------
 +  /** Compile in the per-instruction field trace (`pc/insn/dst/val/exc`,
 +    * `idl/docs/trace-format.md`): a shadow register file, a shadow RAS and the
@@ -163,6 +167,7 @@ index 0000000..65eec69
 +  * (`cfx_hmon`, cfx3) and the reset ROM (`cfx_power`, cfx63). */
 +object WuqingCfxHa {
 +  val hmon: Int = 3
++  val hart: Int = 15
 +  val power: Int = 63
 +}
 +
@@ -204,7 +209,18 @@ index 0000000..65eec69
 +        spaceSize = required(p.bootromSize, "bootromSize"),
 +        spaceAttr = 0x5, // R | X
 +        sourceMaskReset = maskInitCfx,
-+        commonRows = true)),
++        commonRows = true)) ++
++      (if (p.asyncIntrProfile) Seq(
++        // Test-profile cfx_hart: opens the shared Gewu asynchronous source face
++        // (`cg15` capture group, `cg16` timer mask/pending/ack).
++        GewuCfxParams(
++          id = WuqingCfxHa.hart,
++          vectorBase = 0,
++          spaceDesc = 0,
++          spaceSize = 0,
++          spaceAttr = 0,
++          sourceMaskReset = 0,
++          commonRows = true)) else Nil),
 +    monitor = 0,
 +    dataBits = 64,
 +    modeBits = 2,
@@ -216,7 +232,9 @@ index 0000000..65eec69
 +    hypvMode = 3,
 +    switchModeValue = 3,
 +    // Tiny has no cfx_ptw / cfx_cache / cfx_hart / cfx_pmem / cfx_time /
-+    // cfx_uart, so every optional Gewu face stays absent (CFXREG on access).
++    // cfx_uart, so every optional Gewu face stays absent (CFXREG on access);
++    // the test-only async profile adds cfx_hart above.
++    hart = if (p.asyncIntrProfile) Some(GewuHartParams(WuqingCfxHa.hart, 0)) else None,
 +    modeEntry = false)
 +}
 +

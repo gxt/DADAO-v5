@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..344aeb5
+index 0000000..f373e33
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,82 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny`) chipyard configurations.
@@ -23,7 +23,7 @@ index 0000000..344aeb5
 +// The machine is the same Kaiwu-Tiny SoC the `WumingTinyConfig` uses (same
 +// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology),
 +// including the DADAO fixed firmware image behind the reset vector.
-+class WuqingTinyBaseConfig(traceField: Boolean) extends Config(
++class WuqingTinyBaseConfig(traceField: Boolean, asyncIntrProfile: Boolean = false) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
@@ -57,6 +57,7 @@ index 0000000..344aeb5
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
 +                       WumingTinyAddressMap.sramBase + 0x118)),
++    asyncIntrProfile = asyncIntrProfile,
 +    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
 +
@@ -70,6 +71,11 @@ index 0000000..344aeb5
 +// `traceField = false`, so neither the shadow register file nor the shadow RAS
 +// exists in the FPGA flow; run this build with `+trace-field=1` to print.
 +class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
++
++// Simulation-only asynchronous-interrupt test profile: adds the shared Gewu
++// `cfx_hart` face so the timer source / pending / ack / vector boundary can be
++// exercised on Tiny.  Production configs keep `asyncIntrProfile = false`.
++class WuqingTinyAsyncConfig extends WuqingTinyBaseConfig(true, true)
 +
 +// The same machine on the Genesys2 board (TSI-over-UART,
 +// 50 MHz core clock) — the entity the 50/100 MHz timing and resource numbers

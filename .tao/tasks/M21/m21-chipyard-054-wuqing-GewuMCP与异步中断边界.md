@@ -6,7 +6,7 @@
 **可并行分片**：否（`WuqingCore`/`WuqingWriteback`/`WuqingMemory` 与 Gewu 接口）
 **预估**：16–24 h
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地（私有 chipyard 树）
 
 ## 背景与口径
@@ -64,16 +64,40 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内 `run.sh` 默认段 pass=47/fail=0：从交付源重建 `WuqingTinyTraceConfig`/`WuqingTinyAsyncConfig` 的 verilog+Verilator 默认目标 rc=0；input-binding 7 项 PASS（补丁=私有树 base..HEAD、证据源=交付源、两配置 SV 逐 md5 对账 mismatch=0、trace-id=0、新 sim 实跑）；`struct_check: checks=88 fail=0`；275/275 签名零差 + 40/40 逐字段 trace 零差；专项 memory 7 族 79 镜像全匹配；定向 WB 25 检查点、MEM 43 检查点、异步边界镜像 20 检查点（timer pending/valid/ack、13 次边界进入、每拍相位扫描、多目的 ldm wbq 排空、swym 原子、MDU 在飞、store 完成、单 addr 端口、同步异常+MDU）全绿；6 个 Gewu cfx/trap/escape 镜像签名 vs wuming golden 全等，`+trace-gewu` 每次 redirect 捕获自 Gewu 寄存输出且 holding ≥2 拍；拍数落 `cycle-record.json`（`total_instruction_spans=3501073`、`total_instructions=537623`、`mul_first_write_min=13`、`div_rem64_first_write_min=71`、`cfx2rd_gap_median=12.0`，report-only）。`run.sh --inject` pass=49/fail=0：6 路注入逐条红（中断 flush wbq→`interrupt taken with non-empty wbq`；未排空→`interrupt taken before older pipeline instructions committed`；Gewu 架构写留 MEM→`Gewu commit outside WB commit beat`；寄存协议→`redirect before Gewu registered redirect.valid`；MEM 写帧→`Gewu commit outside WB commit beat`；单口仲裁→`cfx pending without cfx WriteBusy`）并 `cp`+md5 还原回绿。
+**修改文件**：`docs/core-wuqing-microarch.md`；`hdl/chipyard/changelog.md`；`hdl/chipyard/patches/generators/dadao-wuqing/src/main/scala/wuqing/Wuqing{Bench,Buses,Core,Execute,Id,Memory,Params,Writeback}.scala.patch`；`hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WuqingConfigs.scala.patch`；本任务书。
+**验收结果**：交付源私有树重建 rc=0；input-binding 7 项 PASS（SV 对账 351/351 ×2 配置、patch-source-match checked=64 bad=0、证据源一致）；结构断言与监视器逐次仿真开启（`struct_check checks=88 fail=0`，SV 断言串在）；275/40/定向/专项全绿；6 路注入红并还原；门控 `check-component-changelog`/`check-index-blobs`/`check-knowledge-refs`/`check-manifests-guard` rc=0，私有树 `check-patch-tree`（13 补丁集 547 patches OK）与 `check-source-state`（chipyard base+1 clean content=OK）rc=0；`sdd/` 0 改；主仓库未提交/未 push（变更集 12 文件）。
+**新发现/坑**：① Gewu `redirect.valid` 为单拍寄存输出，WB holding 必须在其到达拍捕获目标并同时清 `cfxPending`（早清断言曾命中）；② `swym` 原子需 MEM `SWYM` 状态且纳入 `curValid`，否则异步边界会在 swym 未完成时进入；③ Tiny 无异步源，测试用 `asyncIntrProfile`/`WuqingTinyAsyncConfig` 打开共享 Gewu `cfx_hart` timer 面（核补 `hart.timeValue/retire`），生产配置保持 `hart=None`；④ 注入 mem-frame 等多文件变更须成对恢复并避免用变异生成的 SV 做还原后结构检查（改基线快照检查+末尾重建）；建议沉淀：Gewu 复用协议、异步边界第三 kill 源与 swym 原子实现口径。
+**遗留问题**：周期/偏置参数仍标待新结构实测重标（本件只 report-only 记录，T5/T7）；生产 Tiny 按约定无异步源，异步行为证据来自参数化测试剖面与定向镜像；**非阻断 finding 处置（记档，不返工）**：① `WuqingCore` 2 条（`!(wbRedirect && intrRedirect)`、`ack without intr.valid`）+ `WuqingWriteback`/`WuqingWbQueue` 4 条 kill（dropped non-young / retained young）按定义恒真（`pipeEmpty` 已含 `!wbRedirect`、`keep = !isYounger`），与 `ISS-m21-025`（053 恒真断言）同类，并入该 issue；② `async_cases_check.py` 的 `acks==13`、`checkpoint count==20` 是测试设计常量（非恒真、有可达 FAIL），后续可由 `async_cases.S` 段落现场导出。
 
 ## 审阅记录
 
 #### 第 1 轮 engineer 自审
-（待工程师填写）
+审查 `WuqingCore`/`WuqingWriteback`/`WuqingMemory`/`WuqingBuses`/`WuqingExecute`/`WuqingId`/`WuqingParams`/`WuqingBench`/`WuqingConfigs`、证据脚本与文档后的 finding 与处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| F1 WB holding 首次实现未在 `redirectPulse` 清 `cfxPendingReg`，trap/cfx2rc/escape 触发 `WuqingWriteback: cfx pending cleared early` 断言 | ✅已修 | `redirectPulse` 同时清 `redirWaitR`/`redirGotR`/`cfxPendingReg` | trap/escape/cfx2rc/cfx2rd 定向镜像 rc=0、断言 0；275/40 零差 |
+| F2 `swym` 原仅单拍、无原子等待，异步中断可在 `swym` 期间进入 | ✅已修 | `WuqingExecute` 标 `out.swym`；`WuqingMemory` 增 `SWYM` 状态（1+N 拍）并纳入 `curValid`；异步边界等 `pipeEmpty` | async 镜像 swym 检查点（causeIp≠swym_ip、后续结果一致）、`struct_check` 88 项 PASS |
+| F3 MEM 仍保留 Gewu 端口/判权与事件，`MemToWb` 缺 cfx 载荷且含 MEM 预计算 redirectTarget，不符合 3A | ✅已修 | 删 `WuqingMemory`/`WuqingMemExcept` Gewu 端口；`MemToWb` 增 `cfx*`、去 `redirectAtWb/redirectTarget`；WB 加 `sCheck/sEvent` 提交+holding 与单口仲裁 | `struct_check: checks=88 fail=0`；275/40 零差；6 个 cfx/trap/escape 定向镜像签名全等 |
+| F4 `WuqingCore`/`Memory`/`Id`/`Params` 头注释与附录 C/D 仍残留旧 MEM Gewu 写、二源 kill/`killHold` 描述 | ✅已修 | 注释改为 WB 提交/单口/异步边界口径，附录 C/D 指向附录 E；重导出补丁 | `doc_checks` PASS；`patch-source-match checked=64 bad=0`；`check-index-blobs` rc=0 |
+| F5 证据脚本首版 input-binding 变量名错误、直接 cfx 镜像未对 wuming golden 对账、注入变异 `mem-write` 不可达/`mem-frame` 多文件还原误判/还原后用变异 SV 检查 | ✅已修 | 修 `NEW_GEN` 引用；加 `direct_cfx_check.py`；`mem-write` 注入改 `mem2wb` trap 写路径并加 exact-line 结构检查；`restore_only/restore_diff` 成对还原、恢复检查用基线快照、最终重建后 fresh struct_check | `run.sh` 默认段 47/0；`--inject` 6 路逐条红并 `cp`+md5 还原回绿（pass=49 fail=0） |
+| F6 单 `addr` 端口/owner-tag/holding/异步边界断言可达 FAIL 与 `wbq` 序监视复核 | ✅已修 | 加 WB `redirGotR`/owner/端口状态断言、Core `intr` 五项/端口冲突/Gewu 提交拍断言、`wbq` push/pop 序监视；注入实测逐条触发对应 RTL assert | 6 路注入日志分别命中 `interrupt taken with non-empty wbq`、`interrupt taken before older pipeline instructions committed`、`Gewu commit outside WB commit beat`、`redirect before Gewu registered redirect.valid`、`Gewu commit outside WB commit beat`、`cfx pending without cfx WriteBusy` |
+
+自审判决：全部 finding 已修，无未修项；任务状态 `待验收`。
 
 #### 第 1 轮 reviewer 验收
-（待审查者填写）
+
+**重跑记录**（均在本 worktree 仓库根执行；证据 = 运行期证据目录内的 `run.sh`；日志 = 运行期日志目录内 `m21-chipyard-054-reviewer-{default,inject,inject2,restore}.log`，四份均我本人生成）
+1. `run.sh` → **rc=0，`=== summary: pass=47 fail=0 ===`，`^FAIL` 0 行**；实测：`struct_check: checks=88 fail=0`、`compare_signatures: 275 images, 0 failing`、`trace_report: 40 cases, 0 failing`、`patch-source-match: checked=64 bad=0`、`sv-compare(main/async): fresh=351 evidence=351 mismatch=0`、非零 `trace-id` 0 处、`cycle_record: {"total_instruction_spans":3501073,"total_instructions":537623,"mul_first_write_min":13,"div_rem64_first_write_min":71,"cfx2rd_gap_median":12.0}`、WB `source checkpoint count 25`、MEM `43`、async `20`（`acks=13`、`min_hold=2`、`captured=20 pulses=20`）、专项 7 族 `matches golden` 合计 **79**、6 个 cfx 镜像签名 vs wuming golden 与 holding 逐个 PASS；与 engineer 留存日志做哈希归一 `diff` → **完全一致**。
+2. `run.sh --inject` → **rc=0，`pass=49 fail=0`，`^FAIL` 0 行**；6 路注入红逐条命中 `interrupt taken with non-empty wbq` / `interrupt taken before older pipeline instructions committed` / `Gewu commit outside WB commit beat`(×2) / `redirect before Gewu registered redirect.valid` / `cfx pending without cfx WriteBusy`；还原 `source md5 equals baseline`、`diff name set unchanged`、`restored structural check green` 逐条 PASS；日志与 engineer 版本 diff 一致。
+3. **独立注入（我自选，非 engineer 6 路）**：交付源 `WuqingCore` `id.io.cfxRdata := gewu.io.rdata` → `0.U`（注入前 `cp`+md5 `da33a416…` → 后 `3870a40d…`）⇒ 重跑**同一** `run.sh` → **rc=1，`pass=17 fail=30`**，红跨四层：input-binding（补丁≠私有树 / 证据源≠交付源 / SV 对账 mismatch）、定向 WB/MEM/async、6 个 cfx 镜像 `rc=255`+签名不符、`275`/专项/`40` trace 全 FAIL、`check-patch-tree`/`check-source-state` rc=2；⇒ `cp` 还原、md5 复等 `da33a416…` ⇒ 再跑同一 `run.sh` → **rc=0，`pass=47 fail=0`，`^FAIL` 0 行**（回绿）。证明 275/40/定向/门控层非恒真。
+4. 主工作树执行 `run.sh` → **rc=2** + `refusing to run in the main worktree`；我自跑门控 `check-component-changelog`/`check-index-blobs`/`check-knowledge-refs`/`check-manifests-guard` **rc=0**；`check_task_number_refs.py --root .` → `PASS (0 hits)`；私有树 `check-patch-tree` → `13 patch set(s), 547 patches OK`、`check-source-state` → `chipyard: OK HEAD=596f35191952 count=1 clean=True content=OK`。
+
+**约束核验**：变更集恰 12 文件、逐文件 md5 与开工快照 `md5sum -c` **12/OK**；`sdd/` 0 改、Gewu/wuming 补丁 0 改、`git diff --cached` 空、`git log master..HEAD` 空、`git ls-remote origin m21-chipyard-054` 空（未 push）、HEAD 仍 `bdb77a08b`、主仓 status 干净。Gewu 复用：直接接共享 `GewuFile`（`addr/wEn/excp/escape/intr` 全由 WB 驱动），无 wrapper、无状态复制；`cfx2rd` 保持 ID 组合读 + `id2ex` 捕获（`cfxHold` 按 `cfxPortBusy/cfxWriteBusy` stall）；单 `addr` 口 `gewuAddrEn = state===sCheck||sEvent`，`cfxPortBusy/cfxWriteBusy` = WB pending（`cfxPending`+`cfxOwnerSeq`）∪ `id2ex/ex2mem/mem.cur/mem2wb` 在途；`intr.ack := intrRedirect`、`causeIp := boundaryIpR`（边界后继），Gewu 侧 `intrAckFire`/`entryWindow` 使 `intr.valid` 落下、源 pending 只由 `cg16 rc18` 软件 ack 清 —— 与 057 协议一致。架构写迁 WB：`WuqingMemory`/`WuqingMemExcept` Gewu 端口/判权/事件全删（源侧 `memory-no-intr-sampling`、`core-no-mem-gewu-path` 与 SV 侧 `sv-memory-no-gewu-ports` 三断言过），`MemToWb` 增 `cfx*`、删 `redirectAtWb/redirectTarget`，`faultResult` 只带 `exc/excInfo`；WB `sIdle/sCheck/sEvent/sPush` 单提交拍，holding 等 Gewu 寄存 `redirect.valid` 后在 `state===sIdle && wbq.io.empty` 发单拍 redirect，`commitBusy` 含 `redirWaitR` 经 `mem.io.hold` 挡 MEM。异步边界：`pipeEmpty` 八项 + `intrIssueHold` 停发射 → 单拍 `ack` 并按 `intr.vector` 重定向；`flushYoung`/`killSeq` 第三源齐（`Mux(intrRedirect, boundarySeqR, …)`），不 flush wbq；`SWYM`（1+N 拍）入 `curValid`；`asyncIntrProfile` 默认 false、生产 `hart=None`（`elab-gewu-prod-no-hart: cfx=3,63` 过），仅 `WuqingTinyAsyncConfig` 开 `cfx_hart`。051/052/053 接口保持（275/40/专项零差）。完成区 7 行、无运行期路径、状态 `待验收`、第 1 轮自审在案；台账「进行中」行在案（派单 2026-12-15 15:09）。未提交、未 push、未改交付文件（除本审阅记录）。
+
+**非阻断发现（记档，不返工）**：① `WuqingCore` 的 `assert(!(wbRedirect && intrRedirect))`、`assert(gewu.io.intr.valid, "…ack without intr.valid")`，以及 `WuqingWriteback`/`WuqingWbQueue` 的 kill「dropped non-young / retained young」四条，按定义恒真（`pipeEmpty` 已含 `!wbRedirect`；`keep = !isYounger`），与 `ISS-m21-025`（053 恒真断言，open/P3）同类，建议并入该 issue；② `async_cases_check.py` 的 `acks == 13`、`checkpoint count == 20` 是测试设计常量（可由 `async_cases.S` 段落现场导出），非恒真、有可达 FAIL。
+
+**判决：Accepted**。快检查（门控、静态、输入绑定、脚本审阅、注入）全部由我本人重跑取证；长跑证据按「输入绑定 + 抽样 + 注入」核过，且额外做了全量重跑（输入绑定 7 项 PASS、SV 逐 md5 对账两配置 mismatch=0、新 sim 实跑全部证据）。
+
+**055（新结构周期重标与参数回写）可派**，注意：① 重标基准只用 `WuqingTinyTraceConfig` 的 `cycle-record.json`（本次 report-only：spans=3501073 / inst=537623 / mul 13 / div 71 / `cfx2rd` gap median 12.0），**不得**把 `WuqingTinyAsyncConfig`（多 `cfx_hart`、核内 `archTime` 每拍自增）的拍数回写生产参数；② S12–S18 与重定向惩罚须按新结构重定：同步异常/escape 现为 `sCheck(1)+sEvent(1)+holding(≥2，等 Gewu 寄存 redirect)+wbq 排空+单拍 redirect`，旧 MEM 口径作废；③ `cfx2rd` gap 12 是单口仲裁/在途写 stall 的**中位实测**，回写须标为实测值并注明生产 Tiny 无异步源；④ 若 055 覆盖异步剖面，须显式标注 `asyncIntrProfile` 为测试专用、不入生产参数。

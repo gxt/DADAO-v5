@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..b111c8f
+index 0000000..1023453
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,901 @@
+@@ -0,0 +1,973 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -16,10 +16,11 @@ index 0000000..b111c8f
 +// Boundaries:
 +//
 +//   * ADR-0053 D3 / ADR-0069 D3 — Gewu is the cfx register file, not a
-+//     pipeline stage.  ID drives its read address for `cfx2rd`; MEM drives the
-+//     write port (`cfx2rc`) and the exception/escape events; the redirect
-+//     *request* it produces is turned into the core's redirect/flush at WB
-+//     (ADR-0053 D4).
++//     pipeline stage.  ID drives the `cfx2rd` read address; WB owns the single
++//     `addr` port for `cfx2rc` writes and the `excp`/`escape` events at the
++//     commit beat, then holds for the registered Gewu redirect (ADR-0053 D4).
++//     MEM only detects and forwards exception candidates; asynchronous entry
++//     uses the same WB commit boundary (`intr.valid/ack/vector`).
 +//   * ADR-0069 D2 — five function stages (Frontend/ID/EX/MEM/WB); the
 +//     Frontend contains s0/s1/s2 + fq and IBuf is the adjacent buffer.
 +//   * W5 — `rb0` is the executing instruction's own address: the pipeline
@@ -183,10 +184,61 @@ index 0000000..b111c8f
 +  val seqReg = RegInit(0.U(32.W))
 +
 +  val wbRedirect = wb.io.redirectValid
-+  val memRedirect = mem.io.ctrlRedirectValid && !wbRedirect
-+  val flushYoung = memRedirect || wbRedirect
 +  val mem2wbValid = mem.io.out.valid
 +  val mem2wbBits = mem.io.out.bits
++
++  def isCfxWriterCfx(cfx: UInt): Bool =
++    cfx === WuqingCfx.CFX2RC.U || cfx === WuqingCfx.TRAP.U ||
++      cfx === WuqingCfx.ESCAPE.U
++
++  // ---- asynchronous interrupt boundary (shared commit boundary) -----------
++  // Only at an instruction boundary after every older instruction committed
++  // and its writes drained; the ack and redirect happen on the commit beat,
++  // the source pending bits are cleared only by the software ack write.
++  val intrPending = gewu.io.intr.valid
++  val intrVector = gewu.io.intr.vector
++  val intrStopR = RegInit(false.B)
++  val boundarySeqR = RegInit(0.U(32.W))
++  val boundaryIpR = RegInit(0.U(64.W))
++  val memCtrlRedirect = mem.io.ctrlRedirectValid
++  val pipeEmpty = !id2exValid && !ex2memValid && !mem.io.curValid &&
++    !mem2wbValid && !wb.io.commitBusy && !wb.io.mduPending &&
++    wb.io.wbqEmpty && !wbRedirect
++  val intrRedirect = intrPending && intrStopR && pipeEmpty
++  val memRedirect = memCtrlRedirect && !wbRedirect && !intrRedirect
++  val flushYoung = memRedirect || wbRedirect || intrRedirect
++  val intrIssueHold = intrPending || intrStopR
++  when(intrRedirect) {
++    intrStopR := false.B
++    boundaryIpR := intrVector
++  }.elsewhen(intrPending) {
++    intrStopR := true.B
++  }.otherwise {
++    intrStopR := false.B
++  }
++  when(wb.io.commit) {
++    boundarySeqR := wb.io.commitSeq
++    when(!wb.io.commitRedirecting) {
++      boundaryIpR := wb.io.commitNextIp
++    }
++  }
++  when(wbRedirect) {
++    boundaryIpR := wb.io.redirectTarget
++  }
++  when(intrRedirect) {
++    assert(!id2exValid && !ex2memValid && !mem.io.curValid && !mem2wbValid,
++      "WuqingCore: interrupt taken before older pipeline instructions committed")
++    assert(!wb.io.commitBusy,
++      "WuqingCore: interrupt taken while WB busy")
++    assert(!wb.io.mduPending,
++      "WuqingCore: interrupt taken before MDU retired")
++    assert(wb.io.wbqEmpty,
++      "WuqingCore: interrupt taken with non-empty wbq")
++    assert(gewu.io.intr.valid,
++      "WuqingCore: interrupt ack without intr.valid")
++  }
++  assert(!(wbRedirect && intrRedirect),
++    "WuqingCore: synchronous and asynchronous redirect collide")
 +
 +  // ---- ID ----------------------------------------------------------------
 +  id.io.inValid := ibuf.io.out.valid
@@ -278,7 +330,7 @@ index 0000000..b111c8f
 +  // ---- ID -> EX register (id2ex) -----------------------------------------
 +  val idExReady = !id2exValid || ex.io.in.ready
 +  val mcFire = ex.io.in.fire && ex.io.sbSet
-+  id.io.outReady := idExReady && !flushYoung && !mcFire
++  id.io.outReady := idExReady && !flushYoung && !mcFire && !intrIssueHold
 +  val idFire = id.io.outValid && id.io.outReady
 +  id.io.flush := flushYoung
 +  when(flushYoung) {
@@ -359,10 +411,8 @@ index 0000000..b111c8f
 +  mem.io.wbqEmpty := wb.io.wbqEmpty
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
-+  mem.io.flush := wbRedirect
-+  mem.io.hold := (mem.io.out.valid &&
-+    (mem.io.out.bits.exc =/= 0.U || mem.io.out.bits.redirectAtWb)) ||
-+    wb.io.commitBusy
++  mem.io.flush := wbRedirect || intrRedirect
++  mem.io.hold := wb.io.commitBusy
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
@@ -374,8 +424,11 @@ index 0000000..b111c8f
 +    ras.io.wOldData, id.io.wbRData)
 +  // MDU completion enters the WB unified result queue
 +  mdu.io.result <> wb.io.mduResult
-+  // Precise redirect kill boundary (WB redirect or MEM control redirect)
-+  val killSeq = Mux(wbRedirect, wb.io.in.bits.seq, mem.io.ctrlRedirectSeq)
++  // Precise redirect kill boundary: WB exception/escape redirect, the
++  // asynchronous interrupt boundary, or a MEM control-transfer redirect.  Only
++  // entries younger than the boundary seq are dropped.
++  val killSeq = Mux(wbRedirect, wb.io.redirectSeq,
++    Mux(intrRedirect, boundarySeqR, mem.io.ctrlRedirectSeq))
 +  wb.io.killValid := flushYoung
 +  wb.io.killSeq := killSeq
 +  mdu.io.killValid := flushYoung
@@ -497,56 +550,96 @@ index 0000000..b111c8f
 +  }
 +
 +  // ---- Gewu --------------------------------------------------------------
-+  // The single register port is shared: ID reads for `cfx2rd`; MEM owns it for
-+  // `cfx2rc` / `trap` / `escape` (ID is stalled on a same-cycle conflict).
-+  gewu.io.addr.ha := Mux(mem.io.cfxAddrEn, mem.io.cfxAddrHa, id.io.cfxHa)
-+  gewu.io.addr.cg := Mux(mem.io.cfxAddrEn, mem.io.cfxAddrCg, id.io.cfxCg)
-+  gewu.io.addr.rc := Mux(mem.io.cfxAddrEn, mem.io.cfxAddrRc, id.io.cfxRc)
-+  gewu.io.wEn := mem.io.cfxWEn
-+  gewu.io.wdata := mem.io.cfxWdata
++  // Single `addr` port: WB owns it during its check/event states (registered
++  // address from `cur`), ID uses it for `cfx2rd`; ID stalls while WB owns it.
++  // All architecture writes/events come from WB's commit beat.
++  gewu.io.addr.ha := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrHa, id.io.cfxHa)
++  gewu.io.addr.cg := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrCg, id.io.cfxCg)
++  gewu.io.addr.rc := Mux(wb.io.gewuAddrEn, wb.io.gewuAddrRc, id.io.cfxRc)
++  gewu.io.wEn := wb.io.gewuWEn
++  gewu.io.wdata := wb.io.gewuWdata
 +  id.io.cfxRdata := gewu.io.rdata
 +  id.io.cfxReadOk := gewu.io.readOk
 +  id.io.cfxPermDenied := gewu.io.permDenied
-+  id.io.cfxPortBusy := mem.io.cfxAddrEn
-+  val id2exCfxWrite = id2exValid && (
-+    id2ex.ctrl.cfx === WuqingCfx.CFX2RC.U ||
-+      id2ex.ctrl.cfx === WuqingCfx.TRAP.U ||
-+      id2ex.ctrl.cfx === WuqingCfx.ESCAPE.U)
-+  val ex2memCfxWrite = ex2memValid && (
-+    ex2mem.cfx === WuqingCfx.CFX2RC.U ||
-+      ex2mem.cfx === WuqingCfx.TRAP.U ||
-+      ex2mem.cfx === WuqingCfx.ESCAPE.U)
-+  id.io.cfxWriteBusy := id2exCfxWrite || ex2memCfxWrite
-+  gewu.io.excp.valid := mem.io.excpValid
-+  gewu.io.excp.targetSel := mem.io.excpTargetSel
-+  gewu.io.excp.targetHa := mem.io.excpTargetHa
-+  gewu.io.excp.cause := mem.io.excpCause
-+  gewu.io.excp.causeIp := mem.io.excpCauseIp
-+  gewu.io.excp.info := mem.io.excpInfo
-+  gewu.io.escape.valid := mem.io.escapeValid
-+  gewu.io.escape.ha := mem.io.escapeHa
-+  gewu.io.escape.legalLat := mem.io.escapeLegal
-+  mem.io.escapeLegal := gewu.io.escapeLegal
-+  mem.io.escapeOk := gewu.io.escapeOk
-+  mem.io.escapeTarget := gewu.io.escapeTarget
-+  mem.io.entryVectorMonitor := gewu.io.entryVectorMonitor
-+  mem.io.entryVectorExplicit := gewu.io.entryVectorExplicit
-+  mem.io.entryVector := gewu.io.entryVector
-+  mem.io.trapDenied := gewu.io.trapDenied
-+  mem.io.cfxPermDenied := gewu.io.permDenied
-+  mem.io.cfxImplemented := gewu.io.implemented
-+  mem.io.cfxWriteOk := gewu.io.writeOk
-+  gewu.io.intr.causeIp := 0.U
-+  gewu.io.intr.ack := false.B
++  id.io.cfxPortBusy := wb.io.cfxPortBusy
++  val cfxWriteInFlight =
++    (id2exValid && isCfxWriterCfx(id2ex.ctrl.cfx)) ||
++      (ex2memValid && isCfxWriterCfx(ex2mem.cfx)) ||
++      (mem.io.curValid && mem.io.curCfxWriter) ||
++      (mem2wbValid && isCfxWriterCfx(mem2wbBits.cfx))
++  id.io.cfxWriteBusy := cfxWriteInFlight || wb.io.cfxWriteBusy
++  wb.io.gewuRdata := gewu.io.rdata
++  wb.io.gewuReadOk := gewu.io.readOk
++  wb.io.gewuWriteOk := gewu.io.writeOk
++  wb.io.gewuPermDenied := gewu.io.permDenied
++  wb.io.gewuImplemented := gewu.io.implemented
++  wb.io.gewuTrapDenied := gewu.io.trapDenied
++  wb.io.gewuEscapeLegal := gewu.io.escapeLegal
++  wb.io.gewuCurCfx := gewu.io.curCfx
++  wb.io.gewuMonitorHa := gewu.io.monitorHa
++  wb.io.gewuRedirectValid := gewu.io.redirect.valid
++  wb.io.gewuRedirectTarget := gewu.io.redirect.target
++  gewu.io.excp.valid := wb.io.excpValid
++  gewu.io.excp.targetSel := wb.io.excpTargetSel
++  gewu.io.excp.targetHa := wb.io.excpTargetHa
++  gewu.io.excp.cause := wb.io.excpCause
++  gewu.io.excp.causeIp := wb.io.excpCauseIp
++  gewu.io.excp.info := wb.io.excpInfo
++  gewu.io.escape.valid := wb.io.escapeValid
++  gewu.io.escape.ha := wb.io.gewuEscapeHa
++  gewu.io.escape.legalLat := wb.io.escapeLegalLat
++  gewu.io.intr.causeIp := boundaryIpR
++  gewu.io.intr.ack := intrRedirect
++  if (params.asyncIntrProfile) {
++    val archTime = RegInit(0.U(64.W))
++    archTime := archTime + 1.U
++    gewu.io.hart.foreach { h =>
++      h.timeValue := archTime
++      h.retire := wb.io.commit && !wb.io.commitExc
++    }
++  }
++  when(wb.io.gewuAddrEn) {
++    assert(!(id.io.outValid && id.io.outReady &&
++      id.io.outCtrl.cfx === WuqingCfx.CFX2RD.U),
++      "WuqingCore: ID cfx read collides with WB Gewu addr port")
++  }
++  when(wb.io.excpValid || wb.io.escapeValid || wb.io.gewuWEn) {
++    assert(wb.io.commit, "WuqingCore: Gewu commit outside WB commit beat")
++  }
++  when(gewu.io.wEn || gewu.io.excp.valid || gewu.io.escape.valid) {
++    assert(wb.io.commit, "WuqingCore: Gewu commit outside WB commit beat")
++  }
++  when(wb.io.cfxPending) {
++    assert(id.io.cfxWriteBusy,
++      "WuqingCore: cfx pending without cfx WriteBusy")
++  }
++  when(id.io.outValid && id.io.outReady &&
++    id.io.outCtrl.cfx === WuqingCfx.CFX2RD.U) {
++    assert(!wb.io.gewuAddrEn,
++      "WuqingCore: ID cfx read collides with WB Gewu addr port")
++  }
 +
 +  // ---- redirect / flush --------------------------------------------------
-+  frontend.io.redirectValid := memRedirect || wbRedirect
++  val traceGewu =
++    PlusArg("trace-gewu", 0, "wuqing Gewu/interrupt trace", width = 1) === 1.U
++  when(traceGewu && intrRedirect) {
++    printf(p"WuqingCore: gw-intr-ack boundary_seq=${boundarySeqR} " +
++      p"cause_ip=0x${Hexadecimal(boundaryIpR(47, 0))} " +
++      p"vector=0x${Hexadecimal(intrVector(47, 0))}\n")
++  }
++  when(traceGewu && wbRedirect) {
++    printf(p"WuqingCore: gw-sync-redirect seq=${wb.io.redirectSeq} " +
++      p"target=0x${Hexadecimal(wb.io.redirectTarget)}\n")
++  }
++  frontend.io.redirectValid := memRedirect || wbRedirect || intrRedirect
 +  frontend.io.redirectTarget :=
-+    Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
++    Mux(wbRedirect, wb.io.redirectTarget,
++      Mux(intrRedirect, intrVector, mem.io.ctrlRedirectTarget))
 +  frontend.io.flush := false.B
-+  io.redirect.valid := memRedirect || wbRedirect
++  io.redirect.valid := memRedirect || wbRedirect || intrRedirect
 +  io.redirect.target :=
-+    Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
++    Mux(wbRedirect, wb.io.redirectTarget,
++      Mux(intrRedirect, intrVector, mem.io.ctrlRedirectTarget))
 +
 +  // ---- fetch port (028) --------------------------------------------------
 +  private val fetchWindows: Seq[(BigInt, BigInt)] =
@@ -664,7 +757,7 @@ index 0000000..b111c8f
 +    PlusArg("halt-on-exc", 0, "stop the simulation at the first committed exception",
 +      width = 1) === 1.U
 +  val haltExc = RegInit(false.B)
-+  when(haltOnExc && wb.io.commit && wb.io.in.bits.exc =/= 0.U) {
++  when(haltOnExc && wb.io.commit && wb.io.commitExc) {
 +    haltExc := true.B
 +  }
 +  // A fetch fault is delivered to ID as a precise exception entry (see
@@ -681,8 +774,8 @@ index 0000000..b111c8f
 +  when(traceWb && wb.io.commit) {
 +    printf(p"WuqingCore: wb ip=0x${Hexadecimal(wb.io.commitIp)} " +
 +      p"insn=0x${Hexadecimal(wb.io.commitInst)} " +
-+      p"next=0x${Hexadecimal(wb.io.in.bits.nextIp)} " +
-+      p"exc=0x${Hexadecimal(wb.io.in.bits.exc)} " +
++      p"next=0x${Hexadecimal(wb.io.commitNextIp)} " +
++      p"exc=${wb.io.commitExc} " +
 +      p"redir=${wb.io.redirectValid} " +
 +      p"target=0x${Hexadecimal(wb.io.redirectTarget)}\n")
 +  }
@@ -695,8 +788,8 @@ index 0000000..b111c8f
 +
 +  // ---- simulation-only per-instruction field trace -------------------------
 +  // `pc`/`insn` at retirement, `dst`/`val` from the write events (only
-+  // value-changing writes are printed), `exc` from the Gewu exception frame
-+  // MEM raises.  The field projection is `idl/docs/trace-format.md`; `id`/`mn`
++  // value-changing writes are printed), `exc` from the WB Gewu exception
++  // commit.  The field projection is `idl/docs/trace-format.md`; `id`/`mn`
 +  // are decoded offline from `insn` with `contracts/opcodes.yaml`.
 +  //
 +  // Compiled only into `wuqing.WuqingTinyTraceConfig` (`params.traceField`) and
@@ -818,27 +911,6 @@ index 0000000..b111c8f
 +      }
 +    }
 +
-+    // Exception frame latch: MEM raises it, the faulting instruction commits at
-+    // WB a few cycles later.  The target cfx is resolved the same way the
-+    // Gewu entry is (`targetSel` 2 = explicit cfx, 1 = current, 0 = monitor).
-+    val excValidR = RegInit(false.B)
-+    val excSeqR = RegInit(0.U(32.W))
-+    val excCfxR = RegInit(0.U(6.W))
-+    val excCauseR = RegInit(0.U(64.W))
-+    val excIpR = RegInit(0.U(64.W))
-+    val excInfoR = RegInit(0.U(64.W))
-+    when(mem.io.excpValid) {
-+      excValidR := true.B
-+      excSeqR := mem.io.curSeq
-+      excCfxR := Mux(mem.io.excpTargetSel === 2.U, mem.io.excpTargetHa,
-+        Mux(mem.io.excpTargetSel === 1.U, gewu.io.curCfx, gewu.io.monitorHa))
-+      excCauseR := mem.io.excpCause
-+      excIpR := mem.io.excpCauseIp
-+      excInfoR := mem.io.excpInfo
-+    }.elsewhen(wb.io.commit) {
-+      excValidR := false.B
-+    }
-+
 +    // EX-entry stamp: the per-instruction issue cycle.  The structural-timing
 +    // report reads adjacent deltas of this stamp exactly like the wuming
 +    // `exec ... cycle=` trace point (`docs/core-wuming-cycle-model.md` §5);
@@ -854,24 +926,24 @@ index 0000000..b111c8f
 +    val retireSeen = RegInit(false.B)
 +    when(traceOn && wb.io.commit) {
 +      when(retireSeen) {
-+        assert(wb.io.in.bits.seq === retireSeqReg ||
-+          WuqingSeq.isYounger(wb.io.in.bits.seq, retireSeqReg),
++        assert(wb.io.commitSeq === retireSeqReg ||
++          WuqingSeq.isYounger(wb.io.commitSeq, retireSeqReg),
 +          "WuqingCore: retire order violated")
 +      }
-+      retireSeqReg := wb.io.in.bits.seq
++      retireSeqReg := wb.io.commitSeq
 +      retireSeen := true.B
 +    }
 +    when(traceOn && wb.io.commit) {
-+      val recSeq = wb.io.in.bits.seq
++      val recSeq = wb.io.commitSeq
 +      val recPc = wb.io.commitIp(47, 0)
 +      val recInsn = wb.io.commitInst
-+      when(excValidR && excSeqR === recSeq) {
++      when(wb.io.commitExc) {
 +        printf(p"WuqingCore: trace-retire seq=${recSeq} " +
 +          p"pc=0x${Hexadecimal(recPc)} insn=0x${Hexadecimal(recInsn)} " +
-+          p"exc=1 cfx=${excCfxR} " +
-+          p"cause=0x${Hexadecimal(excCauseR)} " +
-+          p"excip=0x${Hexadecimal(excIpR)} " +
-+          p"info=0x${Hexadecimal(excInfoR)} cycle=${traceCycles}\n")
++          p"exc=1 cfx=${wb.io.commitExcCfx} " +
++          p"cause=0x${Hexadecimal(wb.io.commitExcCause)} " +
++          p"excip=0x${Hexadecimal(wb.io.commitExcIp)} " +
++          p"info=0x${Hexadecimal(wb.io.commitExcInfo)} cycle=${traceCycles}\n")
 +      }.otherwise {
 +        printf(p"WuqingCore: trace-retire seq=${recSeq} " +
 +          p"pc=0x${Hexadecimal(recPc)} insn=0x${Hexadecimal(recInsn)} " +

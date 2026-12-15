@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..2559742
+index 0000000..a41a3d5
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 @@ -0,0 +1,437 @@
@@ -121,7 +121,7 @@ index 0000000..2559742
 +  val outCfxReadOk = Output(Bool())
 +  val outCfxPermDenied = Output(Bool())
 +  val cfxPortBusy = Input(Bool())
-+  /** An older in-flight instruction writes the cfx register file in MEM. */
++  /** An older in-flight instruction writes/commits the cfx file at WB. */
 +  val cfxWriteBusy = Input(Bool())
 +  // auxiliary read port for MEM (`stm` element source, `ld.t` rf old value)
 +  val auxGrp = Input(UInt(2.W))

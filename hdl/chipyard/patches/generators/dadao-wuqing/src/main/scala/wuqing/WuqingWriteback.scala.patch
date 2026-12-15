@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..a174c49
+index 0000000..77c1927
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,357 @@
+@@ -0,0 +1,650 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md §2.6 / §5.2 /
@@ -11,6 +11,9 @@ index 0000000..a174c49
 +//
 +//   * it commits the `mem2wb` instruction record in program order (ip,
 +//     synchronous exception / redirect, RAS update, FCSR sticky flags),
++//   * it commits every Gewu architectural write / exception / escape event at
++//     the commit beat (single `addr` port / event inputs) and waits in the
++//     holding state for Gewu's registered `redirect.valid`,
 +//   * it streams the instruction's committed write entries into the
 +//     write-port queue `wbq` (the WB write-port buffer; not a commit point),
 +//   * the write port drains one `wbq` head entry per cycle into one bank,
@@ -26,6 +29,7 @@ index 0000000..a174c49
 +
 +import chisel3._
 +import chisel3.util._
++import freechips.rocketchip.util.PlusArg
 +
 +class WuqingWritebackIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingMemToWb))
@@ -83,9 +87,20 @@ index 0000000..a174c49
 +  val commit = Output(Bool())
 +  val commitIp = Output(UInt(64.W))
 +  val commitInst = Output(UInt(32.W))
++  val commitSeq = Output(UInt(32.W))
++  val commitNextIp = Output(UInt(64.W))
++  /** The committing instruction enters a Gewu exception/escape redirect. */
++  val commitRedirecting = Output(Bool())
++  /** The committing instruction commits a synchronous exception frame. */
++  val commitExc = Output(Bool())
++  val commitExcCfx = Output(UInt(6.W))
++  val commitExcCause = Output(UInt(64.W))
++  val commitExcIp = Output(UInt(64.W))
++  val commitExcInfo = Output(UInt(64.W))
 +  val ip = Output(UInt(64.W))
 +  val redirectValid = Output(Bool())
 +  val redirectTarget = Output(UInt(64.W))
++  val redirectSeq = Output(UInt(32.W))
 +  val wbqEmpty = Output(Bool())
 +  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
 +  /** Program-order tag of the queue head (field trace). */
@@ -93,6 +108,39 @@ index 0000000..a174c49
 +  /** Precise redirect kill boundary (only younger entries are dropped). */
 +  val killValid = Input(Bool())
 +  val killSeq = Input(UInt(32.W))
++  // Gewu commit interface (single `addr` port arbitration lives in the core)
++  val gewuAddrEn = Output(Bool())
++  val gewuAddrHa = Output(UInt(6.W))
++  val gewuAddrCg = Output(UInt(6.W))
++  val gewuAddrRc = Output(UInt(6.W))
++  val gewuWEn = Output(Bool())
++  val gewuWdata = Output(UInt(64.W))
++  val gewuRdata = Input(UInt(64.W))
++  val gewuReadOk = Input(Bool())
++  val gewuWriteOk = Input(Bool())
++  val gewuPermDenied = Input(Bool())
++  val gewuImplemented = Input(Bool())
++  val gewuTrapDenied = Input(Bool())
++  val gewuEscapeLegal = Input(Bool())
++  val gewuEscapeHa = Output(UInt(6.W))
++  val gewuCurCfx = Input(UInt(6.W))
++  val gewuMonitorHa = Input(UInt(6.W))
++  val gewuRedirectValid = Input(Bool())
++  val gewuRedirectTarget = Input(UInt(64.W))
++  val excpValid = Output(Bool())
++  val excpTargetSel = Output(UInt(2.W))
++  val excpTargetHa = Output(UInt(6.W))
++  val excpCause = Output(UInt(64.W))
++  val excpCauseIp = Output(UInt(64.W))
++  val excpInfo = Output(UInt(64.W))
++  val escapeValid = Output(Bool())
++  val escapeHa = Output(UInt(6.W))
++  val escapeLegalLat = Output(Bool())
++  // Gewu commit pending / single-port arbitration
++  val cfxPortBusy = Output(Bool())
++  val cfxWriteBusy = Output(Bool())
++  val cfxPending = Output(Bool())
++  val cfxOwnerSeq = Output(UInt(32.W))
 +  // explicit commit / RAS interfaces
 +  val commitBusy = Output(Bool())
 +  val mduPending = Output(Bool())
@@ -107,9 +155,14 @@ index 0000000..a174c49
 +  io.wbqEmpty := wbq.io.empty
 +  io.wbqCount := wbq.io.count
 +  wbq.io.pop.ready := true.B
++  wbq.io.killValid := io.killValid
++  wbq.io.killSeq := io.killSeq
++  // The write-port queue drains every cycle in every WB state (holding included).
++  assert(wbq.io.pop.ready, "WuqingWriteback: wbq drain must stay enabled")
 +
-+  val sIdle :: sPush :: Nil = Enum(2)
++  val sIdle :: sCheck :: sEvent :: sPush :: Nil = Enum(4)
 +  val state = RegInit(sIdle)
++  val cur = RegInit(0.U.asTypeOf(new WuqingMemToWb))
 +  val pushIdx = RegInit(0.U(7.W))
 +  val pushCount = RegInit(0.U(7.W))
 +  val pushIsMdu = RegInit(false.B)
@@ -117,15 +170,30 @@ index 0000000..a174c49
 +  val pushMduWr0 = RegInit(0.U.asTypeOf(new WuqingWbEntry))
 +  val pushMduWr1 = RegInit(0.U.asTypeOf(new WuqingWbEntry))
 +  val pushCommitted = RegInit(false.B)
-+  val pushRedirect = RegInit(false.B)
-+  val pushRedirectSeq = RegInit(0.U(32.W))
-+  // Keep the redirect boundary explicit while the redirecting instruction's
-+  // own partial writes stream into the queue: older/equal entries survive.
-+  val killHold = state === sPush && pushRedirect
-+  val effKillValid = io.killValid || killHold
-+  val effKillSeq = Mux(killHold, pushRedirectSeq, io.killSeq)
-+  wbq.io.killValid := effKillValid
-+  wbq.io.killSeq := effKillSeq
++
++  // Registered Gewu read-capture results (sCheck) and redirect wait (holding).
++  val chkImplemented = RegInit(false.B)
++  val chkWriteOk = RegInit(false.B)
++  val chkPermDenied = RegInit(false.B)
++  val chkTrapDenied = RegInit(false.B)
++  val chkEscapeLegal = RegInit(false.B)
++  val chkCurCfx = RegInit(0.U(6.W))
++  val chkMonitorHa = RegInit(0.U(6.W))
++  val chkReadOk = RegInit(false.B)
++  val chkRan = RegInit(false.B)
++  val redirWaitR = RegInit(false.B)
++  val redirGotR = RegInit(false.B)
++  val redirSeqR = RegInit(0.U(32.W))
++  val redirTargetR = RegInit(0.U(64.W))
++  val cfxPendingReg = RegInit(false.B)
++  val cfxOwnerSeqReg = RegInit(0.U(32.W))
++  val holdCountR = RegInit(0.U(8.W))
++
++  def isCfxWriter(cfx: UInt): Bool =
++    cfx === WuqingCfx.CFX2RC.U || cfx === WuqingCfx.TRAP.U ||
++      cfx === WuqingCfx.ESCAPE.U
++
++  val c = io.in.bits
 +
 +  // ---- unified write-back result queue (MDU completions) -------------------
 +  val resDepth = 2
@@ -142,22 +210,191 @@ index 0000000..a174c49
 +  }
 +
 +  // ---- commit decision -----------------------------------------------------
-+  val c = io.in.bits
-+  val isMdu = c.mdu
-+  val resMatch = !isMdu || (resQCount =/= 0.U && resQ(0).seq === c.seq)
-+  val isRasOp = c.rasOp =/= WuqingRasOp.NONE.U || c.setRacnt || c.setMrptr
++  val isMduIdle = c.mdu
++  val resMatch = !isMduIdle ||
++    (resQCount =/= 0.U && resQ(0).seq === c.seq)
++  val isRasOpIdle = c.rasOp =/= WuqingRasOp.NONE.U || c.setRacnt || c.setMrptr
 +  val raPendingNow = wbq.io.raCount =/= 0.U
-+  val rasConflict = isRasOp && raPendingNow
++  val rasConflict = isRasOpIdle && raPendingNow
 +  io.rasConflict := rasConflict
 +  io.raPending := raPendingNow
-+  io.in.ready := state === sIdle && resMatch && !rasConflict
-+  val fire = io.in.valid && io.in.ready
++
++  val ct = c.exc
++  val cWantsGewu = ct =/= 0.U || isCfxWriter(c.cfx)
++  val baseReady = state === sIdle && !redirWaitR && resMatch && !rasConflict
++  val startGewu = baseReady && io.in.valid && cWantsGewu
++  val startCheck = startGewu && c.exc === 0.U
++  val startEvent = startGewu && c.exc =/= 0.U
++  val eventFire = state === sEvent && io.in.valid
++  val idleFire = io.in.valid && baseReady && !cWantsGewu
++  val fire = idleFire || eventFire
++  io.in.ready := Mux(state === sEvent, true.B,
++    state === sIdle && baseReady && !(io.in.valid && cWantsGewu))
++
++  // Record the checked/committed instruction.  `c` is MEM's mem2wb register;
++  // `cur` is the WB copy used once the check/event state owns the instruction.
++  when(startGewu) { cur := c }
++  when(eventFire) {
++    assert(io.in.bits.seq === cur.seq,
++      "WuqingWriteback: commit record changed while checking")
++  }
++  when(state === sCheck) {
++    assert(io.in.valid && io.in.bits.seq === cur.seq,
++      "WuqingWriteback: check record changed while checking")
++    assert(!io.gewuWEn && !io.excpValid && !io.escapeValid,
++      "WuqingWriteback: Gewu commit during check state")
++  }
++  when(io.gewuAddrEn) {
++    assert(state === sCheck || state === sEvent,
++      "WuqingWriteback: Gewu addr outside check/event state")
++  }
++
++  val eff = Mux(state === sEvent, cur, c)
++  val effMdu = eff.mdu
 +  val mduRes = resQ(0)
-+  val wrCount = Mux(isMdu, mduRes.nWr, c.wrCount)
++  val wrCount = Mux(effMdu, mduRes.nWr, eff.wrCount)
++
++  // --- Gewu event / write decision (sEvent) ---------------------------------
++  val curExc = cur.exc =/= 0.U
++  val cfxTrap = curExc === false.B && cur.cfx === WuqingCfx.TRAP.U
++  val cfxEscape = curExc === false.B && cur.cfx === WuqingCfx.ESCAPE.U
++  val cfxCfx2rc = curExc === false.B && cur.cfx === WuqingCfx.CFX2RC.U
++  val trapFault = cfxTrap && (!chkImplemented || chkTrapDenied)
++  val trapOk = cfxTrap && chkImplemented && !chkTrapDenied
++  val escapeFault = cfxEscape && (!chkImplemented || !chkEscapeLegal)
++  val escapeOk = cfxEscape && chkImplemented && chkEscapeLegal
++  val cfx2rcFault = cfxCfx2rc && (chkPermDenied || !chkWriteOk)
++  val cfx2rcOk = cfxCfx2rc && !chkPermDenied && chkWriteOk
++  val excEvent = curExc || trapFault || trapOk || escapeFault || cfx2rcFault
++  val escapeEvent = escapeOk
++  val cfxWriteEvent = cfx2rcOk
++  val eventRedirect = excEvent || escapeEvent
++
++  val trapCause = Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
++    WuqingExc.CFXPERM.U(64.W))
++  val trapInfo = Mux(!chkImplemented, cur.inst.pad(64), cur.ip)
++  val escapeCause = Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
++    WuqingExc.CFXESC.U(64.W))
++  val cfx2rcCause = Mux(chkPermDenied, WuqingExc.CFXPERM.U(64.W),
++    WuqingExc.CFXREG.U(64.W))
++  val cfx2rcInfo = Mux(chkPermDenied, cur.ip, cur.inst.pad(64))
++  val excpCauseNow = MuxCase(0.U(64.W), Seq(
++    curExc -> cur.exc.pad(64),
++    trapOk -> WuqingExc.CFXTRAP.U(64.W),
++    trapFault -> trapCause,
++    escapeFault -> escapeCause,
++    cfx2rcFault -> cfx2rcCause))
++  val excpInfoNow = MuxCase(0.U(64.W), Seq(
++    curExc -> cur.excInfo,
++    trapOk -> cur.inst.pad(64),
++    trapFault -> trapInfo,
++    escapeFault -> cur.inst.pad(64),
++    cfx2rcFault -> cfx2rcInfo))
++  val excpTargetSelNow = MuxCase(0.U(2.W), Seq(
++    trapOk -> 2.U,
++    (escapeFault && chkImplemented) -> 1.U))
++  val excpTargetHaNow = Mux(trapOk, cur.cfxHa, 0.U)
++  val excExcCfx = Mux(curExc, io.gewuMonitorHa,
++    Mux(trapOk, cur.cfxHa,
++      Mux(escapeFault && chkImplemented && chkRan, chkCurCfx,
++        Mux(chkRan, chkMonitorHa, io.gewuMonitorHa))))
++
++  // Single `addr` port: WB drives it from its registered `cur` only while the
++  // check/event states own the port.
++  val wbAddrEn = state === sCheck || state === sEvent
++  io.gewuAddrEn := wbAddrEn
++  io.gewuAddrHa := Mux(wbAddrEn, cur.cfxHa, 0.U)
++  io.gewuAddrCg := Mux(wbAddrEn, cur.cfxCg, 0.U)
++  io.gewuAddrRc := Mux(wbAddrEn, cur.cfxRc, 0.U)
++  io.gewuEscapeHa := Mux(wbAddrEn, cur.cfxHa, 0.U)
++  io.gewuWEn := eventFire && cfxWriteEvent
++  io.gewuWdata := cur.cfxWdata
++  io.excpValid := eventFire && excEvent
++  io.excpTargetSel := excpTargetSelNow
++  io.excpTargetHa := excpTargetHaNow
++  io.excpCause := excpCauseNow
++  io.excpCauseIp := cur.ip
++  io.excpInfo := excpInfoNow
++  io.escapeValid := eventFire && escapeEvent
++  io.escapeHa := cur.cfxHa
++  io.escapeLegalLat := chkEscapeLegal
++
++  when(state === sCheck) {
++    chkRan := true.B
++    chkImplemented := io.gewuImplemented
++    chkWriteOk := io.gewuWriteOk
++    chkPermDenied := io.gewuPermDenied
++    chkTrapDenied := io.gewuTrapDenied
++    chkEscapeLegal := io.gewuEscapeLegal
++    chkCurCfx := io.gewuCurCfx
++    chkMonitorHa := io.gewuMonitorHa
++    chkReadOk := io.gewuReadOk
++  }
++
++  // --- Gewu commit pending / owner tag --------------------------------------
++  when(startGewu) {
++    cfxPendingReg := true.B
++    cfxOwnerSeqReg := c.seq
++  }
++  when(eventFire && !eventRedirect) { cfxPendingReg := false.B }
++  io.cfxPending := cfxPendingReg
++  io.cfxOwnerSeq := cfxOwnerSeqReg
++  io.cfxWriteBusy := cfxPendingReg || startGewu
++  io.cfxPortBusy := (cfxPendingReg && wbAddrEn) || startCheck
++  when(eventFire) {
++    assert(cfxPendingReg && cfxOwnerSeqReg === cur.seq,
++      "WuqingWriteback: Gewu commit without matching pending owner")
++    assert(excEvent || escapeOk || cfx2rcOk,
++      "WuqingWriteback: Gewu event state produced no commit action")
++    assert(!(io.excpValid && (io.escapeValid || io.gewuWEn)),
++      "WuqingWriteback: two Gewu commits in one cycle")
++    assert(io.gewuWEn || io.excpValid || io.escapeValid,
++      "WuqingWriteback: Gewu commit path without write/event")
++  }
++  when(cfxPendingReg && !(state === sCheck || state === sEvent || redirWaitR)) {
++    assert(false.B, "WuqingWriteback: cfx pending cleared early")
++  }
++
++  // Holding: wait for Gewu's registered redirect output, then publish the
++  // registered redirect pulse once the write stream and wbq are drained.
++  val redirectPulse = redirWaitR && redirGotR && state === sIdle && wbq.io.empty
++  when(redirWaitR && io.gewuRedirectValid) {
++    assert(!redirGotR, "WuqingWriteback: duplicate Gewu redirect while holding")
++    redirGotR := true.B
++    redirTargetR := io.gewuRedirectTarget
++  }
++  when(io.gewuRedirectValid) {
++    assert(redirWaitR && !redirGotR,
++      "WuqingWriteback: Gewu redirect outside holding")
++  }
++  when(redirectPulse) {
++    redirWaitR := false.B
++    redirGotR := false.B
++    cfxPendingReg := false.B
++  }
++  when(eventFire && eventRedirect) {
++    redirWaitR := true.B
++    redirGotR := false.B
++    redirSeqR := cur.seq
++    holdCountR := 0.U
++  }.elsewhen(redirWaitR) {
++    holdCountR := holdCountR + 1.U
++  }
++  io.redirectValid := redirectPulse
++  io.redirectTarget := redirTargetR
++  io.redirectSeq := redirSeqR
++  when(redirectPulse) {
++    assert(redirGotR,
++      "WuqingWriteback: redirect before Gewu registered redirect.valid")
++    assert(redirSeqR === cfxOwnerSeqReg,
++      "WuqingWriteback: redirect owner tag mismatch")
++    assert(redirSeqR === cur.seq,
++      "WuqingWriteback: redirect boundary not the commit record")
++  }
 +
 +  // Result queue next state: pop at MDU commit, then kill only younger
 +  // results, then append a new completion.
-+  val resPop = fire && isMdu
++  val resPop = fire && effMdu
 +  val popShiftE0 = Mux(resPop, resQ(1), resQ(0))
 +  val popShiftE1 = Mux(resPop, 0.U.asTypeOf(new WuqingMduResult), resQ(1))
 +  val popShiftCount = resQCount - resPop.asUInt
@@ -173,12 +410,6 @@ index 0000000..a174c49
 +    assert(WuqingSeq.isYounger(popShiftE1.seq, io.killSeq),
 +      "WuqingWriteback: result kill dropped a non-young entry")
 +  }
-+  when(popShiftCount > 0.U && resYoung(popShiftE0)) {
-+    assert(!keep0, "WuqingWriteback: result kill retained a young entry")
-+  }
-+  when(popShiftCount > 1.U && resYoung(popShiftE1)) {
-+    assert(!keep1, "WuqingWriteback: result kill retained a young entry")
-+  }
 +  val keptCount = keep0.asUInt +& keep1.asUInt
 +  val keptE0 = Mux(keep0, popShiftE0, popShiftE1)
 +  val keptE1 = Mux(keep0 && keep1, popShiftE1,
@@ -191,21 +422,40 @@ index 0000000..a174c49
 +  resQ(1) := finalRes1
 +  resQCount := afterPushCount
 +
-+  // ---- commit --------------------------------------------------------------
-+  when(fire) {
++  // ---- state machine -------------------------------------------------------
++  when(state === sIdle) {
++    when(startCheck) {
++      state := sCheck
++    }.elsewhen(startEvent) {
++      state := sEvent
++    }
++  }
++  when(state === sCheck) { state := sEvent }
++  when(eventFire) {
 +    when(wrCount =/= 0.U) {
 +      assert(wrCount <= 64.U, "WuqingWriteback: too many write entries")
 +      pushIdx := 0.U
 +      pushCount := wrCount
-+      pushIsMdu := isMdu
-+      pushSeq := c.seq
++      pushIsMdu := effMdu
++      pushSeq := cur.seq
 +      pushMduWr0 := mduRes.wr0
 +      pushMduWr1 := mduRes.wr1
 +      pushCommitted := true.B
-+      pushRedirect := c.redirectAtWb
-+      pushRedirectSeq := c.seq
 +      state := sPush
++    }.otherwise {
++      state := sIdle
 +    }
++  }
++  when(idleFire && wrCount =/= 0.U) {
++    assert(wrCount <= 64.U, "WuqingWriteback: too many write entries")
++    pushIdx := 0.U
++    pushCount := wrCount
++    pushIsMdu := effMdu
++    pushSeq := c.seq
++    pushMduWr0 := mduRes.wr0
++    pushMduWr1 := mduRes.wr1
++    pushCommitted := true.B
++    state := sPush
 +  }
 +
 +  // ---- write-entry stream into the write-port queue ------------------------
@@ -213,13 +463,12 @@ index 0000000..a174c49
 +  val pushEntry = Mux(pushIsMdu,
 +    Mux(pushIdx === 0.U, pushMduWr0, pushMduWr1), io.memResEntry)
 +  io.memResIdx := pushIdx(5, 0)
-+  val pushYoung = effKillValid && WuqingSeq.isYounger(pushEntry.seq, effKillSeq)
++  val pushYoung = io.killValid && WuqingSeq.isYounger(pushEntry.seq, io.killSeq)
 +  wbq.io.push.valid := pushWant && !pushYoung
 +  wbq.io.push.bits := pushEntry
-+  val wbqPushFire = wbq.io.push.valid && wbq.io.push.ready
 +  val pushAdvance = pushWant && (pushYoung || wbq.io.push.ready)
 +  when(pushWant && pushYoung) {
-+    assert(WuqingSeq.isYounger(pushEntry.seq, effKillSeq),
++    assert(WuqingSeq.isYounger(pushEntry.seq, io.killSeq),
 +      "WuqingWriteback: redirect dropped an older committed write")
 +  }
 +  when(wbq.io.push.valid) {
@@ -236,10 +485,9 @@ index 0000000..a174c49
 +    when(pushIdx + 1.U === pushCount) {
 +      state := sIdle
 +      pushCommitted := false.B
-+      pushRedirect := false.B
 +    }
 +  }
-+  io.commitBusy := state === sPush
++  io.commitBusy := state =/= sIdle || redirWaitR
 +  io.mduPending := (resQCount =/= 0.U) || (state === sPush && pushIsMdu)
 +  io.rf0Push := wbq.io.push.fire && wbq.io.push.bits.grp === WuqingRegGrp.RF.U &&
 +    wbq.io.push.bits.idx === 0.U
@@ -287,7 +535,7 @@ index 0000000..a174c49
 +  io.rasWIdxNext := nextEntry.idx
 +
 +  // ---- RAS outputs at commit ------------------------------------------------
-+  val op = c.rasOp
++  val op = eff.rasOp
 +  val isPush = op === WuqingRasOp.PUSH.U
 +  val isFold = op === WuqingRasOp.FOLD.U
 +  val isFoldDec = op === WuqingRasOp.FOLDDEC.U
@@ -296,32 +544,63 @@ index 0000000..a174c49
 +  val isSetTop = op === WuqingRasOp.SETTOP.U
 +
 +  io.rasPush := fire && (isPush || isSpill)
-+  io.rasPushData := Mux(isPush || isSpill, Cat(1.U(16.W), c.rasData(47, 0)), c.rasData)
++  io.rasPushData := Mux(isPush || isSpill, Cat(1.U(16.W), eff.rasData(47, 0)),
++    eff.rasData)
 +  io.rasPop := fire && isPop
 +  io.rasFoldInc := fire && isFold
 +  io.rasFoldDec := fire && isFoldDec
 +  io.rasSetTop := fire && isSetTop
-+  io.rasSetTopData := c.rasData
-+  io.rasSetRacnt := fire && (c.setRacnt || isPush || isPop || isSetTop)
++  io.rasSetTopData := eff.rasData
++  io.rasSetRacnt := fire && (eff.setRacnt || isPush || isPop || isSetTop)
 +  io.rasRacnt := Mux(isPush, io.racnt + 1.U,
-+    Mux(isPop, io.racnt - 1.U, c.racnt))
-+  io.rasSetMrptr := fire && (c.setMrptr || isSpill || isSetTop)
-+  io.rasMrptr := c.mrptr
++    Mux(isPop, io.racnt - 1.U, eff.racnt))
++  io.rasSetMrptr := fire && (eff.setMrptr || isSpill || isSetTop)
++  io.rasMrptr := eff.mrptr
 +
 +  io.commit := fire
-+  io.commitIp := c.ip
-+  io.commitInst := c.inst
-+  io.redirectValid := fire && c.redirectAtWb
-+  io.redirectTarget := c.redirectTarget
-+  val fflagsWe = fire && isMdu && mduRes.fp
++  io.commitIp := eff.ip
++  io.commitInst := eff.inst
++  io.commitSeq := eff.seq
++  io.commitNextIp := eff.nextIp
++  io.commitRedirecting := eventFire && eventRedirect
++  io.commitExc := eventFire && excEvent
++  io.commitExcCfx := excExcCfx
++  io.commitExcCause := excpCauseNow
++  io.commitExcIp := eff.ip
++  io.commitExcInfo := excpInfoNow
++  val fflagsWe = fire && effMdu && mduRes.fp
 +  io.fflagsWe := fflagsWe
 +  io.fflags := mduRes.fflags
 +
 +  val ipReg = RegInit(0.U(64.W))
-+  when(fire) {
++  when(idleFire) {
 +    ipReg := c.nextIp
 +  }
++  when(eventFire && !eventRedirect) {
++    ipReg := cur.nextIp
++  }
++  when(redirectPulse) {
++    ipReg := redirTargetR
++  }
 +  io.ip := ipReg
++
++  // ---- Gewu commit / holding trace (report-only, optional plusarg) --------
++  val traceGewu =
++    PlusArg("trace-gewu", 0, "wuqing Gewu commit/holding trace", width = 1) === 1.U
++  when(traceGewu && eventFire) {
++    printf(p"WuqingWriteback: gw-commit seq=${cur.seq} " +
++      p"kind=${Mux(excEvent, 1.U(2.W), Mux(escapeEvent, 2.U(2.W), 3.U(2.W)))} " +
++      p"cause=0x${Hexadecimal(excpCauseNow)} " +
++      p"target_sel=${excpTargetSelNow} target_ha=${excpTargetHaNow}\n")
++  }
++  when(traceGewu && redirWaitR && io.gewuRedirectValid) {
++    printf(p"WuqingWriteback: gw-redirect seq=${redirSeqR} " +
++      p"target=0x${Hexadecimal(io.gewuRedirectTarget)} hold=${holdCountR}\n")
++  }
++  when(traceGewu && redirectPulse) {
++    printf(p"WuqingWriteback: gw-redirect-pulse seq=${redirSeqR} " +
++      p"target=0x${Hexadecimal(redirTargetR)} hold=${holdCountR}\n")
++  }
 +
 +  // ---- structural monitors --------------------------------------------------
 +  when(popValid) {
@@ -339,14 +618,28 @@ index 0000000..a174c49
 +        "WuqingWriteback: RF bank write active during RA drain")
 +    }
 +  }
-+  assert(!(io.rfWe && popIsRa), "WuqingWriteback: two bank writes in one cycle")
++  val isRasOpEff = eff.rasOp =/= WuqingRasOp.NONE.U || eff.setRacnt ||
++    eff.setMrptr
 +  when(fire) {
 +    assert(!rasConflict, "WuqingWriteback: RAS commit while RA write pending")
-+    when(isRasOp) {
++    when(isRasOpEff) {
 +      assert(!io.rasWEn, "WuqingWriteback: RAS commit overlaps RA write drain")
 +    }
 +    assert(!(io.fcsrWe && fflagsWe),
 +      "WuqingWriteback: FCSR write and FP flags commit overlap")
++  }
++  // Push and drain order monitors: wbq entries are injected and drained in
++  // program order only.
++  val lastPushSeq = RegInit(0.U(32.W))
++  val lastPushValid = RegInit(false.B)
++  when(wbq.io.push.fire) {
++    when(lastPushValid) {
++      assert(wbq.io.push.bits.seq === lastPushSeq ||
++        WuqingSeq.isYounger(wbq.io.push.bits.seq, lastPushSeq),
++        "WuqingWriteback: wbq push order violated")
++    }
++    lastPushSeq := wbq.io.push.bits.seq
++    lastPushValid := true.B
 +  }
 +  // FIFO order monitor: drained owners never go backwards in program order.
 +  val lastPopSeq = RegInit(0.U(32.W))

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..e6b072c
+index 0000000..c73d89c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,1165 @@
+@@ -0,0 +1,1058 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
@@ -19,8 +19,9 @@ index 0000000..e6b072c
 +//     (one SRAM beat per 8 bytes, unpacking/packing narrow elements),
 +//     block copies (`rd2rd`/`rb2rb`/`rf2rf`) and classification
 +//     (`ftcls`/`focls`), one element per cycle,
-+//   * `WuqingMemExcept` — exception detection/aggregation and the Gewu event
-+//     outputs; the observed exception is carried to WB on `mem2wb`.
++//   * `WuqingMemExcept` — exception detection/aggregation only; the observed
++//     candidate is carried to WB on `mem2wb` and committed there (Gewu ports
++//     and architecture writes live in WB).
 +//
 +// The top level owns the instruction acceptance, the write-back queue stream
 +// and the `mem2wb` register boundary.
@@ -45,31 +46,9 @@ index 0000000..e6b072c
 +  // RAS state
 +  val racnt = Input(UInt(6.W))
 +  val mrptr = Input(UInt(48.W))
-+  // Gewu ports
-+  val cfxAddrEn = Output(Bool())
-+  val cfxAddrHa = Output(UInt(6.W))
-+  val cfxAddrCg = Output(UInt(6.W))
-+  val cfxAddrRc = Output(UInt(6.W))
-+  val excpValid = Output(Bool())
-+  val excpTargetSel = Output(UInt(2.W))
-+  val excpTargetHa = Output(UInt(6.W))
-+  val excpCause = Output(UInt(64.W))
-+  val excpCauseIp = Output(UInt(64.W))
-+  val excpInfo = Output(UInt(64.W))
-+  val escapeValid = Output(Bool())
-+  val escapeHa = Output(UInt(6.W))
-+  val escapeLegal = Input(Bool())
-+  val escapeTarget = Input(UInt(64.W))
-+  val escapeOk = Input(Bool())
-+  val entryVectorMonitor = Input(UInt(64.W))
-+  val entryVectorExplicit = Input(UInt(64.W))
-+  val entryVector = Input(UInt(64.W))
-+  val trapDenied = Input(Bool())
-+  val cfxPermDenied = Input(Bool())
-+  val cfxImplemented = Input(Bool())
-+  val cfxWriteOk = Input(Bool())
-+  val cfxWEn = Output(Bool())
-+  val cfxWdata = Output(UInt(64.W))
++  /** The held instruction is a cfx architectural write (`cfx2rc`/`trap`/
++    * `escape`) that will commit at WB. */
++  val curCfxWriter = Output(Bool())
 +  /** Sequence tag of the instruction in MEM; its WB commit is the precise
 +    * redirect boundary. */
 +  val curSeq = Output(UInt(32.W))
@@ -125,6 +104,7 @@ index 0000000..e6b072c
 +  val SINGLE = 1
 +  val ITER = 2
 +  val PUSH = 3
++  val SWYM = 4
 +}
 +
 +object WuqingMemKind {
@@ -150,6 +130,7 @@ index 0000000..e6b072c
 +  val COPY = 19
 +  val NORMAL = 20
 +  val MDU = 21
++  val SWYM = 22
 +}
 +
 +/** Shared MEM value helpers (big-endian lane slicing, write-back entries and
@@ -206,9 +187,13 @@ index 0000000..e6b072c
 +    r.seq := src.seq
 +    r.exc := 0.U
 +    r.excInfo := 0.U
-+    r.redirectAtWb := false.B
-+    r.redirectTarget := 0.U
 +    r.nextIp := src.ip + 4.U
++    r.cfx := src.cfx
++    r.cfxHa := src.cfxHa
++    r.cfxCg := src.cfxCg
++    r.cfxRc := src.cfxRc
++    r.cfxWdata := src.cfxWdata
++    r.cfxInfo := src.cfxInfo
 +    r.dstInfo := src.dstInfo
 +    r.dst0Oh := UIntToOH(src.dstInfo.idx0, 64)
 +    r.dst1Oh := UIntToOH(src.dstInfo.idx1, 64)
@@ -224,14 +209,11 @@ index 0000000..e6b072c
 +    r
 +  }
 +
-+  def faultResult(src: WuqingExToMem, cause: UInt, info: UInt,
-+                  target: UInt): WuqingMemToWb = {
++  def faultResult(src: WuqingExToMem, cause: UInt, info: UInt): WuqingMemToWb = {
 +    val r = baseResult(src)
 +    r.exc := cause
 +    r.excInfo := info
-+    r.redirectAtWb := true.B
-+    r.redirectTarget := target
-+    r.nextIp := target
++    r.nextIp := src.ip
 +    r.dstInfo.en := false.B
 +    r.dstInfo.single := false.B
 +    r.dstInfo.block := false.B
@@ -675,99 +657,38 @@ index 0000000..e6b072c
 +  }
 +}
 +
-+/** Combinational exception detection/aggregation and Gewu event outputs. */
++/** Combinational exception candidate aggregation from EX and the MEM
++  * single/iterator sub-blocks; all Gewu commit decisions and events live in WB. */
 +class WuqingMemExceptIO extends Bundle {
 +  val accept = Input(Bool())
 +  val ib = Input(new WuqingExToMem)
-+  val stateIdle = Input(Bool())
-+  val curIp = Input(UInt(64.W))
-+  val curCfxWdata = Input(UInt(64.W))
 +  val singleFault = Input(Bool())
 +  val singleCause = Input(UInt(16.W))
 +  val singleInfo = Input(UInt(64.W))
 +  val iterFault = Input(Bool())
 +  val iterCause = Input(UInt(16.W))
 +  val iterInfo = Input(UInt(64.W))
-+  val cfxImplemented = Input(Bool())
-+  val trapDenied = Input(Bool())
-+  val cfxPermDenied = Input(Bool())
-+  val cfxWriteOk = Input(Bool())
-+  val escapeLegal = Input(Bool())
-+  val cfxAddrEn = Output(Bool())
-+  val cfxAddrHa = Output(UInt(6.W))
-+  val cfxAddrCg = Output(UInt(6.W))
-+  val cfxAddrRc = Output(UInt(6.W))
-+  val excpValid = Output(Bool())
-+  val excpTargetSel = Output(UInt(2.W))
-+  val excpTargetHa = Output(UInt(6.W))
-+  val excpCause = Output(UInt(64.W))
-+  val excpCauseIp = Output(UInt(64.W))
-+  val excpInfo = Output(UInt(64.W))
-+  val escapeValid = Output(Bool())
-+  val escapeHa = Output(UInt(6.W))
-+  val cfxWEn = Output(Bool())
-+  val cfxWdata = Output(UInt(64.W))
 +  val faultCause = Output(UInt(16.W))
 +  val faultInfo = Output(UInt(64.W))
-+  val faultIsCurrent = Output(Bool())
 +}
 +
 +class WuqingMemExcept extends Module {
 +  val io = IO(new WuqingMemExceptIO)
 +  val ib = io.ib
-+  val base = io.accept && ib.exc === WuqingExc.NONE.U
 +  val aExc = io.accept && ib.exc =/= WuqingExc.NONE.U
-+  val aTrap = base && ib.cfx === WuqingCfx.TRAP.U
-+  val aEscape = base && ib.cfx === WuqingCfx.ESCAPE.U
-+  val aCfx2rc = base && ib.cfx === WuqingCfx.CFX2RC.U
-+  val trapFault = aTrap && (!io.cfxImplemented || io.trapDenied)
-+  val trapOk = aTrap && io.cfxImplemented && !io.trapDenied
-+  val escapeFault = aEscape && (!io.cfxImplemented || !io.escapeLegal)
-+  val escapeOk = aEscape && io.cfxImplemented && io.escapeLegal
-+  val cfx2rcFault = aCfx2rc && (io.cfxPermDenied || !io.cfxWriteOk)
-+  val cfx2rcOk = aCfx2rc && !io.cfxPermDenied && io.cfxWriteOk
 +  val respFault = io.singleFault || io.iterFault
-+
-+  io.cfxAddrEn := aTrap || aEscape || aCfx2rc
-+  io.cfxAddrHa := Mux(io.cfxAddrEn, ib.cfxHa, 0.U)
-+  io.cfxAddrCg := Mux(io.cfxAddrEn, ib.cfxCg, 0.U)
-+  io.cfxAddrRc := Mux(io.cfxAddrEn, ib.cfxRc, 0.U)
-+  io.cfxWEn := cfx2rcOk
-+  io.cfxWdata := Mux(io.stateIdle, ib.cfxWdata, io.curCfxWdata)
-+  io.escapeValid := escapeOk
-+  io.escapeHa := Mux(aEscape, ib.cfxHa, 0.U)
-+
-+  val fCause = MuxCase(0.U(16.W), Seq(
++  io.faultCause := MuxCase(0.U(16.W), Seq(
 +    aExc -> ib.exc,
-+    trapFault -> Mux(!io.cfxImplemented, WuqingExc.ILLI.U,
-+      WuqingExc.CFXPERM.U),
-+    escapeFault -> Mux(!io.cfxImplemented, WuqingExc.ILLI.U,
-+      WuqingExc.CFXESC.U),
-+    cfx2rcFault -> Mux(io.cfxPermDenied, WuqingExc.CFXPERM.U,
-+      WuqingExc.CFXREG.U),
 +    io.singleFault -> io.singleCause,
 +    io.iterFault -> io.iterCause
 +  ))
-+  val fInfo = MuxCase(0.U(64.W), Seq(
++  io.faultInfo := MuxCase(0.U(64.W), Seq(
 +    aExc -> ib.excInfo,
-+    trapFault -> Mux(!io.cfxImplemented, ib.inst.pad(64), ib.ip),
-+    escapeFault -> ib.inst.pad(64),
-+    cfx2rcFault -> Mux(io.cfxPermDenied, ib.ip, ib.inst.pad(64)),
 +    io.singleFault -> io.singleInfo,
 +    io.iterFault -> io.iterInfo
 +  ))
-+  io.faultCause := fCause
-+  io.faultInfo := fInfo
-+  io.faultIsCurrent := escapeFault && io.cfxImplemented
-+
-+  io.excpValid := aExc || trapFault || trapOk || escapeFault ||
-+    cfx2rcFault || respFault
-+  io.excpTargetSel := Mux(trapOk, 2.U(2.W),
-+    Mux(escapeFault && io.cfxImplemented, 1.U(2.W), 0.U(2.W)))
-+  io.excpTargetHa := Mux(trapOk, ib.cfxHa, 0.U)
-+  io.excpCause := Mux(trapOk, WuqingExc.CFXTRAP.U(64.W), fCause.pad(64))
-+  io.excpCauseIp := Mux(io.stateIdle, ib.ip, io.curIp)
-+  io.excpInfo := Mux(trapOk, ib.inst.pad(64), fInfo)
++  assert(!(aExc && respFault),
++    "WuqingMemory: exception candidate raised on accept and response cycle")
 +}
 +
 +/** Top-level MEM stage: instruction acceptance, SRAM port sharing, the
@@ -791,6 +712,7 @@ index 0000000..e6b072c
 +  val resCount = RegInit(0.U(7.W))
 +  val pendingValid = RegInit(false.B)
 +  val pendingEntry = RegInit(0.U.asTypeOf(new WuqingWbEntry))
++  val swymLeft = RegInit(0.U(12.W))
 +  io.resEntry := resBuf(io.resIdx)
 +
 +  // ---- acceptance ---------------------------------------------------------
@@ -849,16 +771,8 @@ index 0000000..e6b072c
 +      kind := WuqingMemKind.MDU.U
 +    }.elsewhen(ib.exc =/= WuqingExc.NONE.U) {
 +      kind := WuqingMemKind.EXC.U
-+    }.elsewhen(ib.cfx === WuqingCfx.TRAP.U) {
-+      kind := Mux(!io.cfxImplemented || io.trapDenied,
-+        WuqingMemKind.TRAP_FAULT.U, WuqingMemKind.TRAP_OK.U)
-+    }.elsewhen(ib.cfx === WuqingCfx.ESCAPE.U) {
-+      kind := Mux(!io.cfxImplemented, WuqingMemKind.ESCAPE_FAULT.U,
-+        Mux(io.escapeLegal, WuqingMemKind.ESCAPE_OK.U,
-+          WuqingMemKind.ESCAPE_FAULT.U))
-+    }.elsewhen(ib.cfx === WuqingCfx.CFX2RC.U) {
-+      kind := Mux(io.cfxPermDenied || !io.cfxWriteOk,
-+        WuqingMemKind.CFX2RC_FAULT.U, WuqingMemKind.CFX2RC_OK.U)
++    }.elsewhen(ib.swym) {
++      kind := WuqingMemKind.SWYM.U
 +    }.elsewhen(ib.cfx === WuqingCfx.FENCE.U) {
 +      kind := WuqingMemKind.FENCE.U
 +    }.elsewhen(ib.alu === WuqingAlu.FCLASS.U) {
@@ -913,49 +827,23 @@ index 0000000..e6b072c
 +    ib.cfx === WuqingCfx.TRAP.U
 +  val escapeAccepted = effAccept && ib.exc === WuqingExc.NONE.U &&
 +    ib.cfx === WuqingCfx.ESCAPE.U
-+  val cfx2rcFaultNow = effAccept && ib.exc === WuqingExc.NONE.U &&
-+    ib.cfx === WuqingCfx.CFX2RC.U &&
-+    (io.cfxPermDenied || !io.cfxWriteOk)
 +  val excAccepted = effAccept && ib.exc =/= WuqingExc.NONE.U
 +  val singleFault = state === WuqingMemState.SINGLE.U && !io.flush &&
 +    single.io.result.valid && single.io.result.fault
 +  val iterFault = state === WuqingMemState.ITER.U && !io.flush &&
 +    iter.io.faultValid
 +  single.io.resvClear := excAccepted || trapAccepted || escapeAccepted ||
-+    cfx2rcFaultNow || scAccepted || singleFault || iterFault
++    scAccepted || singleFault || iterFault || io.flush
 +
-+  // ---- exception aggregation / Gewu events --------------------------------
++  // ---- exception candidate aggregation -------------------------------------
 +  except.io.accept := effAccept
 +  except.io.ib := ib
-+  except.io.stateIdle := state === WuqingMemState.IDLE.U
-+  except.io.curIp := cur.ip
-+  except.io.curCfxWdata := cur.cfxWdata
 +  except.io.singleFault := singleFault
 +  except.io.singleCause := single.io.result.faultCause
 +  except.io.singleInfo := single.io.result.faultInfo
 +  except.io.iterFault := iterFault
 +  except.io.iterCause := iter.io.faultCause
 +  except.io.iterInfo := iter.io.faultInfo
-+  except.io.cfxImplemented := io.cfxImplemented
-+  except.io.trapDenied := io.trapDenied
-+  except.io.cfxPermDenied := io.cfxPermDenied
-+  except.io.cfxWriteOk := io.cfxWriteOk
-+  except.io.escapeLegal := io.escapeLegal
-+
-+  io.cfxAddrEn := except.io.cfxAddrEn
-+  io.cfxAddrHa := except.io.cfxAddrHa
-+  io.cfxAddrCg := except.io.cfxAddrCg
-+  io.cfxAddrRc := except.io.cfxAddrRc
-+  io.excpValid := except.io.excpValid
-+  io.excpTargetSel := except.io.excpTargetSel
-+  io.excpTargetHa := except.io.excpTargetHa
-+  io.excpCause := except.io.excpCause
-+  io.excpCauseIp := except.io.excpCauseIp
-+  io.excpInfo := except.io.excpInfo
-+  io.escapeValid := except.io.escapeValid
-+  io.escapeHa := except.io.escapeHa
-+  io.cfxWEn := except.io.cfxWEn
-+  io.cfxWdata := except.io.cfxWdata
 +
 +  // ---- SRAM port sharing ---------------------------------------------------
 +  io.memReq.valid := Mux(state === WuqingMemState.ITER.U,
@@ -998,7 +886,12 @@ index 0000000..e6b072c
 +      memPhase === WuqingMemPhase.MEMRAS.U)
 +  io.curValid := state === WuqingMemState.SINGLE.U ||
 +    state === WuqingMemState.ITER.U ||
-+    state === WuqingMemState.PUSH.U
++    state === WuqingMemState.PUSH.U ||
++    state === WuqingMemState.SWYM.U
++  io.curCfxWriter := state =/= WuqingMemState.IDLE.U &&
++    (cur.cfx === WuqingCfx.CFX2RC.U ||
++      cur.cfx === WuqingCfx.TRAP.U ||
++      cur.cfx === WuqingCfx.ESCAPE.U)
 +  io.curDstInfo := cur.dstInfo
 +  io.curSeq := Mux(state === WuqingMemState.IDLE.U, ib.seq, cur.seq)
 +  io.curRf0 := (state =/= WuqingMemState.IDLE.U) &&
@@ -1066,20 +959,15 @@ index 0000000..e6b072c
 +          r.mdu := true.B
 +          r.nextIp := ib.ip + 4.U
 +          finish(r)
-+        }.elsewhen(kind === WuqingMemKind.EXC.U ||
-+          kind === WuqingMemKind.TRAP_FAULT.U ||
-+          kind === WuqingMemKind.ESCAPE_FAULT.U ||
-+          kind === WuqingMemKind.CFX2RC_FAULT.U) {
-+          finish(faultResult(ib, except.io.faultCause, except.io.faultInfo,
-+            Mux(except.io.faultIsCurrent, io.entryVector,
-+              io.entryVectorMonitor)))
-+        }.elsewhen(kind === WuqingMemKind.TRAP_OK.U) {
-+          finish(faultResult(ib, WuqingExc.CFXTRAP.U, ib.cfxInfo,
-+            io.entryVectorExplicit))
-+        }.elsewhen(kind === WuqingMemKind.ESCAPE_OK.U) {
-+          finish(faultResult(ib, 0.U, 0.U, io.escapeTarget))
-+        }.elsewhen(kind === WuqingMemKind.CFX2RC_OK.U) {
-+          finish(baseResult(ib))
++        }.elsewhen(kind === WuqingMemKind.SWYM.U) {
++          when(ib.inst(11, 0) === 0.U) {
++            finish(normalResult(ib))
++          }.otherwise {
++            swymLeft := ib.inst(11, 0).pad(12)
++            state := WuqingMemState.SWYM.U
++          }
++        }.elsewhen(kind === WuqingMemKind.EXC.U) {
++          finish(faultResult(ib, except.io.faultCause, except.io.faultInfo))
 +        }.elsewhen(kind === WuqingMemKind.SC_MISS.U) {
 +          val r = baseResult(ib)
 +          r.wrCount := 1.U
@@ -1113,8 +1001,7 @@ index 0000000..e6b072c
 +    }.elsewhen(state === WuqingMemState.SINGLE.U) {
 +      when(single.io.result.valid) {
 +        when(single.io.result.fault) {
-+          finish(faultResult(cur, except.io.faultCause, except.io.faultInfo,
-+            io.entryVectorMonitor))
++          finish(faultResult(cur, except.io.faultCause, except.io.faultInfo))
 +          state := WuqingMemState.IDLE.U
 +        }.otherwise {
 +          val r = Wire(new WuqingMemToWb)
@@ -1137,8 +1024,7 @@ index 0000000..e6b072c
 +        // Elements loaded before a mid-transfer fault keep their partial
 +        // effect (`DADAO-12`); the faulting instruction still commits at WB
 +        // and its buffered entries are streamed there like normal writes.
-+        val r = faultResult(cur, except.io.faultCause, except.io.faultInfo,
-+          io.entryVectorMonitor)
++        val r = faultResult(cur, except.io.faultCause, except.io.faultInfo)
 +        r.wrCount := resCount
 +        finish(r)
 +        state := WuqingMemState.IDLE.U
@@ -1159,6 +1045,13 @@ index 0000000..e6b072c
 +        state := WuqingMemState.IDLE.U
 +      }.otherwise {
 +        state := WuqingMemState.IDLE.U
++      }
++    }.elsewhen(state === WuqingMemState.SWYM.U) {
++      when(swymLeft === 1.U) {
++        finish(normalResult(cur))
++        state := WuqingMemState.IDLE.U
++      }.otherwise {
++        swymLeft := swymLeft - 1.U
 +      }
 +    }
 +  }
