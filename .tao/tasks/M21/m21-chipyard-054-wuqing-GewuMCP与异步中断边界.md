@@ -28,13 +28,13 @@
 
 1. wuqing 核侧按 Gewu 现有接口复用接入（与 wuming 同协议，不造私有 wrapper）：`cfx2rd` 组合读 + 核寄存器捕获、`cfx2rc`/写口提交、`trap`/`escape` 事件脉冲 + `redirect` 寄存等待、`intr.valid/ack/vector/causeIp` 异步进入、单 `addr` 端口分级仲裁/冲突 stall；核侧不复制 Gewu 状态、不依赖 Gewu 内部组合长路径。
 2. Gewu 架构写与异常提交统一到 WB：MEM 只产出检测/请求信息并随流水传到 WB；WB 在提交拍发出事件/写使能，等待 Gewu 寄存输出/redirect（holding 状态）；提交/退休顺序与 wbq/写口一致；不出现 MEM 直接写 Gewu 的路径。
-3. 异步中断边界实现：不变量（上述）落为 RTL 机制与断言；实现“停发射→老指令全部提交/排空→杀年轻→Gewu MCP 进入→重定向 handler”；`swym` 原子；pending/ack 语义；与同步异常/`escape` 共用提交边界。
-4. 验证无跨模块组合直通（Gewu 边界全寄存/MCP）；记录 LUT/FF 与路径统计（不作频率目标）。
+3. 异步中断边界实现：不变量（上述）落为 RTL 机制与断言；实现“停发射→老指令全部提交/排空→杀年轻→发 Gewu `intr.ack` 并按 Gewu 寄存协议重定向 handler”；`swym` 原子；pending/ack 语义；与同步异常/`escape` 共用提交边界。
+4. 验证长路径不跨模块组合直连（Gewu 内部 MCP/寄存；核侧允许已寄存 addr 的同拍组合读捕获到核寄存器）；记录 LUT/FF 与路径统计（不作频率目标）。
 
 ## 验收
 
 1. 275/275 签名 + 40/40 trace 零差；专项：`trap`/`escape`/`cfx2rd`/`cfx2rc`/`cfxreg`/`cfxperm`、同步异常、MCP 等待多拍、异步源 timer/UART/DMA/BLK（若平台源可用；至少 bench/定向注入 pending）、每拍相位来中断、多目的 wbq 排空中来中断、`swym` 期间中断、pending ack、MDU 在飞时中断/异常。
-2. 断言：tag ≤ 提交界 wbq 条目永不丢/乱序；中断不 flush wbq；handler 进入前老指令已提交；年老/年轻 kill 正确；FCSR 不被年轻写；注入（中断 flush wbq、未排空进 handler、逃漏 Gewu 组合直连、MEM 写帧）逐条红；`cp`+md5 还原回绿。
+2. 断言：tag ≤ 提交界 wbq 条目永不丢/乱序；中断不 flush wbq；handler 进入前老指令已提交；年老/年轻 kill 正确；FCSR 不被年轻写；注入（中断 flush wbq、未排空进 handler、Gewu 接口违反寄存协议/长路径组合直连、MEM 写帧）逐条红；`cp`+md5 还原回绿。
 3. 周期：逐镜像拍数记录（T7 重标）；功能零差硬判据；MCP 等待拍数按实测记录。
 4. 门控：私有树 `check-patch-tree` 0 problem、`--source-state` base+1 clean、changelog/index-blobs/knowledge/manifests rc=0；不改 `sdd/`；不提交/不 push。
 5. 完成区 ≤30、无运行期路径；`**状态**` 改 `待验收`；第 1 轮自审。
