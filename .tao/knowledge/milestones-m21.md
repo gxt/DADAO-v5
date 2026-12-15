@@ -24,6 +24,7 @@
 | m21-testcases-020 | 6–10 h | 剩余 4 处退出分类内嵌收口（018 reviewer 建议；等 019） |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
+| m21-chipyard-061 | 12–20 h | wuqing mem/state→EX/MDU 发射门→fpSlow 长锥寄存/MCP（50M 18.339ns；等 058） |
 | m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014；等 019） |
 | m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-m21-015；等 019） |
 | m21-gem5-023 | 8–12 h | Minor pending-store 辅助收敛/SE 写方向门控/field trace retry（ISS-m21-016；等 019） |
