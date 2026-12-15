@@ -84,6 +84,7 @@
   title: >-
     【P3】性能：`functional/string_memcpy` atomic 72 s vs Minor >180 s（64 上下文吞吐），
     并入 Minor `--num-threads`/吞吐评估，不单立缺陷。
+    跟进：`m21-gem5-020`（M21 补齐任务）。
 
 - id: ISS-m21-010
   scope:
@@ -137,6 +138,7 @@
   title: >-
     【P3】QEMU 与 gem5 在 `pthread_cancel`/`pthread_cond_wait-cancel_ignored`/`raise-race` 三例执行路径
     差异未查（QEMU 0 vs gem5 135）。仅记录、无任务。
+    跟进：`m21-gem5-021`（M21 补齐任务）。
 
 - id: ISS-m21-015
   scope:
@@ -145,6 +147,7 @@
   status: open
   title: >-
     【P3】IALIGN 未覆盖（`m21-gem5-013` 只修数据侧 MALIGN）。无任务。
+    跟进：`m21-gem5-022`（M21 补齐任务）。
 
 - id: ISS-m21-016
   scope:
@@ -155,6 +158,7 @@
     【P3】Minor 两套 pending-store 辅助（`overlayPendingStores`/`hasPendingStores`）三队列遍历重复；
     SE semihosting 写方向当前不可达未门控；FS field trace 激活时写方向 retry 走 `fieldTraceAbort` 丢记录。
     三项合并记录、无任务。
+    跟进：`m21-gem5-023`（M21 补齐任务）。
 
 - id: ISS-m21-017
   scope:

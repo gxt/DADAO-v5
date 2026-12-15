@@ -23,6 +23,10 @@
 | --- | --- | --- |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
+| m21-gem5-020 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-021-009；等 019） |
+| m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-021-014；等 019） |
+| m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-021-015；等 019） |
+| m21-gem5-023 | 8–12 h | Minor pending-store 辅助收敛/SE 写方向门控/field trace retry（ISS-021-016；等 019） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
