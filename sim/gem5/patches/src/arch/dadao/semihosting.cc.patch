@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.cc b/src/arch/dadao/semihosting.cc
 new file mode 100644
-index 0000000..9ae956b
+index 0000000..e9f5956
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.cc
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,277 @@
 +// DADAO FS semihosting implementation.
 +#include "arch/dadao/semihosting.hh"
 +
@@ -90,18 +90,17 @@ index 0000000..9ae956b
 +        fatal("DADAO FS: semihosting op %#x not implemented (pc=%#x)", op, pc);
 +    }
 +
-+    // Write-direction visibility (FS + Minor): a service that fills a guest
-+    // buffer writes it functionally, straight to memory (and, with caches, the
-+    // data port).  A store the in-order pipeline has executed but not yet
-+    // written back is still queued in the LSQ and would cover that buffer
-+    // when it retires, so the service must not run yet: wait for the store to
-+    // drain by re-executing the trap.  This mirrors the SE syscall gate
++    // Write-direction visibility (Minor): a service that fills a guest buffer
++    // writes it functionally, straight to memory (and, with caches, the data
++    // port).  A store the in-order pipeline has executed but not yet written
++    // back is still queued in the LSQ and would cover that buffer when it
++    // retires, so the service must not run yet: wait for the store to drain
++    // by re-executing the trap.  This mirrors the SE syscall gate
 +    // (Process::syscall + syscallRetry) and covers SYS_READ, SYS_TMPNAM,
 +    // SYS_GET_CMDLINE, SYS_HEAPINFO and SYS_ELAPSED.  A read-only service is
-+    // served through the pending-store overlay proxy instead,
-+    // so it does not wait.  atomic/timing and SE are untouched.
-+    if (writesGuestMemory(op) &&
-+        dynamic_cast<FsWorkload *>(tc->getSystemPtr()->workload) != nullptr) {
++    // served through the pending-store overlay proxy instead, so it does not
++    // wait.  atomic/timing are untouched.
++    if (writesGuestMemory(op)) {
 +        auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
 +        if (minor != nullptr &&
 +            minor->hasPendingStores(static_cast<ThreadID>(tc->threadId()))) {

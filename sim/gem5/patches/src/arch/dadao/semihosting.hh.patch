@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/semihosting.hh b/src/arch/dadao/semihosting.hh
 new file mode 100644
-index 0000000..efdd7f3
+index 0000000..04ce056
 --- /dev/null
 +++ b/src/arch/dadao/semihosting.hh
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,396 @@
 +// DADAO FS semihosting (Kaiwu-Tiny): the DADAO ISA adaptor over gem5's
 +// generic BaseSemihosting.
 +//
@@ -65,6 +65,37 @@ index 0000000..efdd7f3
 +        cpu.overlayExecutedStores(addr, static_cast<uint8_t *>(p), size,
 +                                  tid);
 +        return true;
++    }
++
++  private:
++    const MinorCPU &cpu;
++    const ThreadID tid;
++};
++
++// SE variant: service pointers are virtual addresses, so each translated
++// fragment is read functionally and then overlaid with the queued stores that
++// will write back to that physical address.
++class SemihostingSePendingStoreProxy : public TranslatingPortProxy
++{
++  public:
++    SemihostingSePendingStoreProxy(ThreadContext *tc, const MinorCPU &cpu) :
++        TranslatingPortProxy(tc), cpu(cpu),
++        tid(static_cast<ThreadID>(tc->threadId()))
++    {}
++
++    bool
++    tryReadBlob(Addr addr, void *p, uint64_t size) const override
++    {
++        auto *dst = static_cast<uint8_t *>(p);
++        return tryOnBlob(BaseMMU::Read,
++            _tc->getMMUPtr()->translateFunctional(
++                addr, size, _tc, BaseMMU::Read, flags),
++            [this, &dst](const TranslationGen::Range &range) {
++                PortProxy::readBlobPhys(range.paddr, range.flags, dst,
++                                        range.size);
++                cpu.overlayExecutedStores(range.paddr, dst, range.size, tid);
++                dst += range.size;
++            });
 +    }
 +
 +  private:
@@ -219,9 +250,24 @@ index 0000000..efdd7f3
 +            return system->physProxy;
 +        }
 +
-+        // SE keeps the translating proxy: its guest passes virtual addresses
-+        // (the signature channel and the Tiny board shims call semihosting
-+        // with VAs into the process image).
++        // SE guest pointers are virtual addresses (the signature channel and
++        // the Tiny board shims call semihosting with VAs into the process
++        // image).  With Minor the queued stores are invisible to a functional
++        // read unless overlaid, so use the translating overlay proxy;
++        // atomic/timing keep the plain translating proxy.
++        auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
++        if (minor != nullptr) {
++            static std::unique_ptr<PortProxy> proxy;
++            static const MinorCPU *proxy_cpu = nullptr;
++            static ThreadID proxy_tid = 0;
++            const ThreadID tid = static_cast<ThreadID>(tc->threadId());
++            if (!proxy || proxy_cpu != minor || proxy_tid != tid) {
++                proxy.reset(new SemihostingSePendingStoreProxy(tc, *minor));
++                proxy_cpu = minor;
++                proxy_tid = tid;
++            }
++            return *proxy;
++        }
 +        static std::unique_ptr<PortProxy> proxy(
 +                new TranslatingPortProxy(tc));
 +        return *proxy;

@@ -536,6 +536,11 @@
   - 摘要：**验证**：重建 `gem5.opt` rc=0；重建的 M11 `GEM5-025t` fork/exec/wait4 等价探针（原 59/59 探针未入库，按同一面重建 59 条命名断言）在宿主 x86-64 oracle、`qemu-dadao`、gem5 SE 三侧 **59/59 且 stdout 逐字节相同**；libc-test static `functional/vfork`（含 `/bin/sh -c` 子例）、`popen`、`spawn`、`fcntl`、`regression/daemon-failure` 在 gem5 SE atomic 全 pass，`functional/vfork` 在 **FS Minor** 也 pass（修前 85 s OOM）；新探针 `execmem`（父进程触达 32 MiB 堆后 8 轮 fork+exec `/bin/sh`）默认 256 MiB 下 pass、峰值 64.9 MiB（修前第 5 轮 OOM）；注入①去掉 `doExecve` 的归还 ⇒ `execmem` OOM；注入②去掉 clone 标记 ⇒ Minor 下 forkprobe 红；均 `cp`+md5 还原重建后回绿。`check-patch-tree --source-state`（私有树）OK、全量 534 patches OK、`check-gem5-decode` rc=0、`check_syscall_abi` 私有树/门控各 86/86。M21 基线：FS 275 Minor、libc 337 atomic 见任务书。已知边界：SE 未建模跨 fork 的 `MAP_SHARED` 页（探针改用每进程计数）。
   - 执行者：engineer
 
+- **2026-12-15 `m21-gem5-019`**
+  - 摘要：**Minor-SE 半主机 pending-store 可见性**。SE 半主机改走 `TranslatingPortProxy` 子类 `SemihostingSePendingStoreProxy`：逐翻译片段 functional 读后按物理地址叠加 Minor LSQ 中已执行未写回的 store（读方向，复用 `MinorCPU::overlayExecutedStores`；atomic/timing 与 FS 路径不变）；`semihosting.cc` 的写方向门控去掉 `FsWorkload` 限定，对 Minor 的 FS 与 SE 服务统一用 `hasPendingStores` + `SyscallRetryFault` 重试。3 份 decode 生成物（`decode_table.inc`/`decode_assertions.inc`/`cfx_alloc.inc`）按生成器重生成，仅路径前缀随 `sdd/` 迁移对齐（原 `check-gem5-decode` 基线漂移），`series` 120 不变。
+  - 摘要：**验证**：运行期证据目录内 `run.sh` 默认段 CHECK 全 PASS：最小 SE 探针 minor/timing 与 QEMU golden 一致（`SYS_WRITE` 24 B、`SYS_EXIT` rc=122；`SYS_ELAPSED` 写方向 intact）；fuzz gem5-Minor 50 例（seed 21014）IDL 逐字段一致（ex000 rc=122/24 B），前 5 例与 QEMU 签名/退出码一致；FS 275 镜像 minor/atomic/timing 各 275/275 与修前基线逐例零差异；FS `ld.o_rrii_rd` 176 B、写方向探针 minor/atomic intact；SE libc 代表例 atomic/timing/minor 一致。`--inject` 关 SE overlay/SE 写门控各红、`cp`+md5 还原重建回绿；门控 `check-patch-tree`/`check-gem5-decode`/`check-component-changelog`/`check-index-blobs`/`check-knowledge-refs`/`check-manifests-guard` rc=0。
+  - 执行者：engineer
+
 ## M22
 
 - **2026-12-12 `m22-gem5-001`**
