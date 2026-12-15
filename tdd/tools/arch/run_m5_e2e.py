@@ -67,85 +67,29 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "shared"))
 import machine_profile  # noqa: E402
 # arch 载体的失败形态上限（`-d cpu` dump 上限 + 短时限）：与 `tdd/arch` 的
 # 驱动共用同一份机制（ISS-522）。
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "arch"))
 from common import runlimit  # noqa: E402
+import signature  # noqa: E402
 
 _TOOLCHAIN_BIN = str(_dadao_paths.host_toolchain_bin())
 _TEST_ARTIFACTS = _dadao_paths.test_artifacts_dir()
 
-# Machine fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF
-# (bit5:4 = run mode, bit3:0 = cause index) and other cfx 0x80-0xBF (cfxHA).
-# Only the cfx resources the SEE defines get a CFX<..> name
-# (sdd/spec/DADAO-12 section 1: cfxha 0-5, 15, 32, 33, 61-63); 6-14/16-31/34-60
-# are reserved -- a 128+signo guest-death status such as 141 must not become
-# CFX13.  Used only to *explain* a mismatch; the primary comparison is exact.
-_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
-
-_MONITOR_FAULT_NAMES = {
-    0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
-    8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
-    13: "IALIGN",
-}
-FAULT_NAMES = {0xC0 | (mode << 4) | idx: name
-               for mode in range(4)
-               for idx, name in _MONITOR_FAULT_NAMES.items()}
-FAULT_NAMES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)
-                    if (code & 0x3F) in _OTHER_CFX_HA})
-
-#: gem5 SE ends a guest whose last process took an uncaught fatal signal with
-#: the Linux 128+signo status and names the signal in the log.  The qemu
-#: engine never prints this line (a guest fault leaves through the monitor
-#: segment, not a host signal), so on qemu it is simply "no evidence".
-GUEST_SIGNAL_RE = re.compile(
-    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
-
-
-def guest_signal_death(sim_log, rc):
-    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
-
-    ``sim_log`` may be a path or raw text; both are accepted, a
-    missing/unreadable log is "no evidence".  Only the *last*
-    signal-termination line can explain the final status.
-    """
-    if not sim_log or not 128 < rc <= 128 + 64:
-        return None
-    if os.path.isfile(sim_log):
-        try:
-            with open(sim_log, "r", encoding="utf-8",
-                      errors="replace") as fh:
-                text = fh.read()
-        except OSError:
-            return None
-    else:
-        text = sim_log
-    sig = rc - 128
-    last_sig = None
-    for m in GUEST_SIGNAL_RE.finditer(text):
-        last_sig = int(m.group(1))
-    return sig if last_sig == sig else None
+# Machine-fault / guest-signal exit classification is single-sourced in
+# tdd/shared/signature.py (sdd/spec/Kaiwu, sdd/spec/DADAO-12).  It is used
+# only to *explain* a mismatch; the primary comparison is exact.
 
 
 def classify_rc(rc, expected, sim_log=""):
     """(passed, reason) for the guest exit-status channel."""
     if rc == expected:
         return True, "match"
-    signal = guest_signal_death(sim_log, rc)
-    if signal is not None:
-        return False, f"guest died from signal {signal}"
-    if rc in FAULT_NAMES:
-        return False, f"machine fault {FAULT_NAMES[rc]} (0x{rc:02X})"
-    if rc > 128:
-        # >192 is outside 128+signo (sig > 64); a reserved cfxha code lands
-        # here too and must not be invented as a name.
-        sig = rc - 128
-        if sig <= 64:
-            return False, f"guest died from signal {sig}"
-        return False, (f"guest exit 0x{rc:02X} (unrecognised "
-                       "machine-fault code)")
+    kind, note = signature.classify_guest_exit(rc, sim_log)
+    if kind is not None:
+        return False, note
     return False, f"rc={rc} != expected {expected}"
 
 
