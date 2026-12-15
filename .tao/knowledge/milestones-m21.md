@@ -22,6 +22,7 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m21-gem5-024 | 6–10 h | SE Minor forkprobe/execmem DADAO ILLI 既有现象（020/019 新发现；等 021） |
+| m21-gem5-025 | 2–4 h | gem5 README 信号帧口径对齐与 CANCEL_GOT 死分支记录 |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
 | m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-m21-015；等 019） |
