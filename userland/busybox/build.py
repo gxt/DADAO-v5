@@ -15,7 +15,7 @@ What it does
    Kconfig resolves ``select``/depends, then **re-assert** every requested
    symbol still has its requested value.  The fragment lists every applet
    explicitly (the baseline is only the starting point); symbols that must stay
-   off (PAM, line editing, job control) are asserted absent too.
+   off (PAM) are asserted absent too.
 2. **Build** -- ``make -j.. CC=<generated wrapper> HOSTCC=<host cc>``.  The
    DADAO clang driver is *freestanding* (no implicit libc link, see
    ``clang/lib/Driver/ToolChains/DADAO.cpp``), so the wrapper appends musl's
@@ -85,12 +85,8 @@ LINUX_SRC = linux_paths.linux_source_dir()
 # fields with those names (``mkfs_vfat``'s ``uint32_t hidden`` is the canary).
 MUSL_INCLUDE_DIRS = ("arch/dadao", "arch/generic", "obj/include", "include")
 
-# Absent-by-design: no PAM; no line editing (interactive termios semantics are
-# out of M20 scope); no job control.  ash still installs its SIGCHLD handler:
-# the `wait` builtin uses waitpid(WNOHANG) + sigsuspend for a background job and
-# cannot be woken by a SIG_DFL-ignored SIGCHLD.
-FORBIDDEN = ("CONFIG_PAM", "CONFIG_FEATURE_EDITING", "CONFIG_FEATURE_TAB_COMPLETION",
-             "CONFIG_ASH_JOB_CONTROL", "CONFIG_HUSH_JOB")
+# Absent-by-design: no PAM.
+FORBIDDEN = ("CONFIG_PAM",)
 
 EM_DADAO = 0xDA0
 PT_DYNAMIC = 2

@@ -33,3 +33,7 @@
 - **2026-12-11 `m23-userland-009`**
   - 摘要：**busybox 构建入口迁入 `userland/busybox/build.py`**（`ADR-0071 D3` 勘误，用户 2026-12-11 裁定）：构建入口原在 `tools/linux/`，与本目录的补丁树/config 分处两地；迁入后与补丁/config 同处。文件路径深度不变（`Path(__file__).parents[2]` 仍解析到仓库根），构建参数/config 生成/产物布局/`--check-config` 判据全部不变；生成的 CC wrapper 标记串、Makefile 目标与帮助、`tools/linux/boot_busybox.py`、`tests/unit/linux/check_k6.py`、`tests/ee-system/system_lib.py`、`userland/images/{minifs,rootfs}` 的导入与注释引用同步改指新路径。
   - 执行者：engineer
+
+- **2026-12-15 `m23-userland-010`**
+  - 摘要：**busybox 开启交互式 shell（行编辑 + 补全 + 作业控制）**。`config.min` 打开 `FEATURE_EDITING`/`FEATURE_TAB_COMPLETION`/`ASH_JOB_CONTROL`/`HUSH_JOB`（`=y`），并显式关 `FEATURE_EDITING_SAVEHISTORY`（实测 minifs 的 `/` 可写且 init 环境 `HOME=/`，defconfig 默认 `SAVEHISTORY=y` 会生成 `/.ash_history`；关闭后 `HISTFILE` 不设、内存历史仍默认 200 条）；`build.py` 的 `FORBIDDEN` 只余 `CONFIG_PAM`；`shell/ash.c.patch`：该 `SIGCHLD` 说明注释为基线既有（上游 `init()` 已调用 `setsignal(SIGCHLD)`），本任务未改该补丁（与基线逐字节相同），作业控制下同样必需；README 关闭项理由/已知边界同步。实测 `make build-busybox` rc=0，产物 2,128,176 B、sha256 `f753d619eb415a2a485f516cfc0feb3eb43fca9e61b8710d9032795bbbe4543c`；新增 pty 交互门控 `kernel/tests/unit/linux/check_k6_interactive.py`（`make check-linux-k6-interactive`，28/28），覆盖历史/补全/行内编辑/`^C`/`^Z`+jobs+bg/fg+`kill %1`/`&`+jobs+wait，注入 `FEATURE_EDITING=n`/`ASH_JOB_CONTROL=n` 均红、`cp`+md5 还原回绿。
+  - 执行者：engineer

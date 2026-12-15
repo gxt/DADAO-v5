@@ -78,7 +78,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
         linux-defconfig linux-vmlinux linux-initramfs linux-shell \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
-        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
+        check-linux-k2 check-linux-k5 check-linux-k6 check-linux-k6-interactive check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-userland \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs check-task-number-refs \
@@ -198,7 +198,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       build-builtins build-bootrom build-picolibc build-musl build-musl-shared \
                       build-busybox \
                       linux-defconfig linux-vmlinux linux-initramfs \
-                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-switch-last check-linux-ra0 check-linux-memras \
+                      check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-k6-interactive check-linux-switch-last check-linux-ra0 check-linux-memras \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
                       check-inst-asm check-isa-fuzz check-idl check-arch check-arch-smoke \
@@ -294,6 +294,7 @@ help:
 	@echo "  make check-linux-k2  K2 closure gate: supv exception channel (declared vs undeclared CFXMEM) + clock (freq/time/interval) + IE masking (+1 release) + K0/K1 no regression (L2; m14-linux-009)"
 	@echo "  make check-linux-k5  K5 closure gate: user-mode closure (/init runs, syscall round trip, errno/TLS/frame) + clone/thread + futex/atomics (incl. shared futex on an anon page) + clock + signals/frame round trip + 64 KiB ABI + reverse assertions + §4a/K3 retirement (L2; m14-linux-029)"
 	@echo "  make check-linux-k6  K6 closure gate: busybox sh boots on the semihosting console + representative commands (echo/mkdir/cat/ls/rm + ps/mount/df, incl. failure arms) + shell exit status + initramfs size cap + reverse assertions + §4a/K6 retirement (L2; m18-linux-003/m20-infra-011)"
+	@echo "  make check-linux-k6-interactive  K6 interactive busybox ash over a pty: arrow-key history, Tab completion, line editing, ^C, ^Z/jobs/bg/fg/kill %1, cmd & + jobs + wait (L3)"
 	@echo "  make check-userland  M23 userland end-to-end: one Buildroot target + sd.img on qemu-user / gem5-SE and QEMU/gem5 Vast (mount erofs ro + tmpfs, load outputs, manifest reconciliation); on-demand, not in L1-L3; CHECK_USERLAND_ARGS=...; m23-integ-001"
 	@echo "  make test-picolibc-smoke  Compile/link/run a minimal picolibc printf program (QEMU semihosting; INFRA-057t)"
 	@echo "  make check-picolibc-tests  Run the picolibc self-test representative set (L2; TESTCASES-042t)"
@@ -1241,6 +1242,11 @@ _locked-check-linux-k5:
 
 _locked-check-linux-k6:
 	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k6.py
+
+# Interactive shell gate: reuses the K6 image build and drives the semihosting
+# console through a host pty (`-chardev pty`), so it takes the gate lock too.
+_locked-check-linux-k6-interactive:
+	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/check_k6_interactive.py
 
 _locked-check-linux-switch-last:
 	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/k4_switch_probe.py --case S2 --no-inject

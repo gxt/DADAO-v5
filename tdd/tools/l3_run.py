@@ -133,6 +133,7 @@ DEFAULT_MEMBERS: list[tuple[str, str, str]] = [
     ("linux", "k2", "make check-linux-k2"),
     ("linux", "k5", "make check-linux-k5"),
     ("linux", "k6", "make check-linux-k6"),
+    ("linux", "k6-interactive", "make check-linux-k6-interactive"),
     # 25-service table + PTW/TLB carrier probes are outside arch.yaml; keep them
     # in L3 now that L2 no longer runs check-arch-smoke.
     ("arch", "smoke-carrier", "make check-arch-smoke"),
