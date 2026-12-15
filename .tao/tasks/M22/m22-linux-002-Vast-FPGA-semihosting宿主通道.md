@@ -2,18 +2,19 @@
 
 **模块**：linux
 **项目里程碑**：M22
-**依赖**：`m22-linux-001`（TSI→DDR 装载与 k0 启动链）
-**可并行分片**：否（与 001 同改 host/固件/BootROM/chipyard，串行）
+**依赖**：`m22-linux-001`（TSI→DDR 装载与 k0 启动链）、`m22-chipyard-021`（Vast 去系统 LLC + L1 RocketChip 形 64 KiB + 唯一 Linux BootROM FPGA 配置）均已合入
+**可并行分片**：否（host/固件/BootROM/chipyard 单写者）
 **预估**：8–16 h
 **档位**：大改（semihosting 实现 + 宿主 + 板上，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：`m22-linux-001` 合入后派单
+**派发条件**：无
 
 ## 背景
 
 - 用户口径（2026-12-15）：**模拟仿真与 FPGA 板上的 semihosting 实现可以不同，但对应用和内核 ABI 必须一致**——统一走 `trap cfx_hmon`（`cfxha=3`、`immu18[17:8]=0x3FF`），服务号 `rd16`、参数 `rb16`、返回 `rd8`；**不建议把 `tohost`/`fromhost` 直接带入应用/内核**。
 - `contract-semihosting` 的统一 guest ABI 已存在：Linux 的 `arch/dadao/kernel/early_console.c`、`semihost_tty.c`、`traps.c` 通过该 trap 输出 printk、读 stdin、发 `SYS_EXIT`；QEMU/gem5 由实现层直答。
 - 板上现状：`hdl/board-genesys2/dpi_stubs.sv` 把 `WumingSemiBlackBox` 的 `resp_valid` 恒 0，Vast FPGA 配置（`semiHostDirect=true`）的 semihosting trap 在板上无应答；Tiny 的 board 路径走 hmon 转发 + TSI 宿主轮询。
+- 当前 master 已合入 `m22-chipyard-021`：Vast 全 profile pass-through（无系统 LLC）、L1 I/D 64 KiB RocketChip 形、唯一 `WumingVastFPGAConfig` 用 `bootrom.vast.linux.fpga.img`（`power → hmon_k0 → smon_k0 → kernel`，含 `hmon+0x2000` legacy 测试兼容入口），已无 `WumingVastFPGALinuxConfig`；semihosting 在板级仍是 stub，需要在本任务实现；新 bit 必须绑定本任务后的 RTL（021 bit `904063c4…` 作旧基线）。
 - 任务 3/4 需要同一份内核/应用在 QEMU/gem5 与 FPGA 上跑固定脚本与交互式 shell，因此这里只解决**实现层**的应答，不改 guest ABI。
 
 ## 目标
@@ -40,7 +41,7 @@
 - 独立 worktree；chipyard 补丁用 `private_source.sh chipyard m22-linux-002` + `make_patch`；host/固件直接改；不提交 git。
 - 不改 `sdd/spec`/`sdd/contracts` 语义与版本号；若契约正文需要补实现说明，须保持 guest ABI 语义不变，任何版本号升级先停下请示用户。
 - 禁用 `tohost`/`fromhost` 作为应用/内核接口；若实现层内部使用，不得出现在 guest 驱动/内核补丁/用户态头文件里。
-- 板级按 `Process-07`：JTAG 烧录可远程自动，上下电/拔插/复位须用户确认；板锁走 `Board`。
+- 板级按 `Process-07`：JTAG 烧录可远程自动，上下电/拔插/复位须用户确认；板锁走 `Board`；当前唯一 `WumingVastFPGAConfig`（Linux BootROM）单 bit 同时承担 Linux/cfx 回归，不新增第二 config。
 - 新文件落点：host 服务/测试在 `hdl/host/` 与 `tdd/unit/host/`（如 `check_semihost_fpga.py`）；探针在 `tdd/ee-vast/`（如 `semihost_vast.S`/`.lds`，可复用现有 `semihost_tohost_probe.*` 思路）；固件/chipyard 变体沿现有 `firmware/` 与 chipyard 补丁树；不新建无关目录。
 - 完成区不写运行期路径。
 
