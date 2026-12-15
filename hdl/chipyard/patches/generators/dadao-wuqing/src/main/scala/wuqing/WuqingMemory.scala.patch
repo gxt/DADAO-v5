@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..c73d89c
+index 0000000..b7c347a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,1058 @@
+@@ -0,0 +1,1092 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
@@ -490,6 +490,10 @@ index 0000000..c73d89c
 +  val beatWdata = RegInit(0.U(64.W))
 +  val beatMask = RegInit(0.U(8.W))
 +  val beatRdata = RegInit(0.U(64.W))
++  /** Auxiliary read response register; the classifier/packing/resBuf write
++    * consumes this registered value on the following cycle. */
++  val auxCaptured = RegInit(0.U(64.W))
++  val auxReady = RegInit(false.B)
 +
 +  val blkBase = curR.blkAddr(47, 0)
 +  val elemAddr = (curR.blkAddr + (elemCur << curR.memSize))(47, 0)
@@ -505,26 +509,29 @@ index 0000000..c73d89c
 +  val isCopy = state === itCopy
 +  val isClassify = state === itClassify
 +
-+  val placed = placeBeat(io.auxVal, curR.memSize, elemOff)
++  val readFirst = (isCopy || isClassify || state === itGather) && !auxReady
++  val readNext = !io.flush && (
++    (isCopy || isClassify) && auxReady && io.push.ready && nextElemExists ||
++      state === itGather && auxReady && nextElemExists)
++  val auxRead = !io.flush && (readFirst || readNext)
++
++  val placed = placeBeat(auxCaptured, curR.memSize, elemOff)
 +  val elemMask = beatLaneMask(curR.memSize, elemOff)
 +
-+  io.auxGrp := 0.U(2.W)
-+  io.auxIdx := 0.U(6.W)
-+  when(isCopy || isClassify || state === itGather) {
-+    io.auxGrp := curR.srcGrp
-+    io.auxIdx := curR.srcIdx + elemCur
-+  }
++  io.auxGrp := curR.srcGrp
++  io.auxIdx := Mux(auxReady, curR.srcIdx + elemCur + 1.U,
++    curR.srcIdx + elemCur)
 +
 +  classifier.io.isFo := curR.opWidth === 3.U
-+  classifier.io.in := io.auxVal
++  classifier.io.in := auxCaptured
 +
 +  io.push.valid := false.B
 +  io.push.bits := 0.U.asTypeOf(new WuqingWbEntry)
-+  when(isCopy) {
++  when(isCopy && auxReady) {
 +    io.push.valid := true.B
-+    io.push.bits := entry(curR.dst0Grp, curR.dst0 + elemCur, io.auxVal,
++    io.push.bits := entry(curR.dst0Grp, curR.dst0 + elemCur, auxCaptured,
 +      curR.seq)
-+  }.elsewhen(isClassify) {
++  }.elsewhen(isClassify && auxReady) {
 +    io.push.valid := true.B
 +    io.push.bits := entry(WuqingRegGrp.RD.U, curR.dst0 + elemCur,
 +      classifier.io.out.pad(64), curR.seq)
@@ -566,7 +573,7 @@ index 0000000..c73d89c
 +      io.faultCause := WuqingExc.CFXMEM.U
 +      io.faultInfo := Cat(0.U(16.W), beatFirstAddr)
 +    }
-+    when((isCopy || isClassify) && io.push.ready && lastElem) {
++    when((isCopy || isClassify) && auxReady && io.push.ready && lastElem) {
 +      io.done := true.B
 +    }
 +    when(state === itLdPush && io.push.ready && lastElem) {
@@ -576,6 +583,15 @@ index 0000000..c73d89c
 +      elemCur >= curR.blkCount) {
 +      io.done := true.B
 +    }
++  }
++
++  when(io.flush) {
++    auxReady := false.B
++  }.elsewhen(state === itIdle && io.start) {
++    auxReady := false.B
++  }.elsewhen(auxRead) {
++    auxCaptured := io.auxVal
++    auxReady := true.B
 +  }
 +
 +  when(io.flush) {
@@ -606,7 +622,7 @@ index 0000000..c73d89c
 +      }
 +    }
 +  }.elsewhen(state === itCopy || state === itClassify) {
-+    when(io.push.ready) {
++    when(auxReady && io.push.ready) {
 +      when(lastElem) {
 +        state := itIdle
 +      }.otherwise {
@@ -616,10 +632,12 @@ index 0000000..c73d89c
 +  }.elsewhen(state === itAlign) {
 +    state := itIdle
 +  }.elsewhen(state === itGather) {
-+    beatWdata := beatWdata | placed
-+    beatMask := beatMask | elemMask
-+    elemCur := elemCur + 1.U
-+    when(lastOfBeat) { state := itReq }
++    when(auxReady) {
++      beatWdata := beatWdata | placed
++      beatMask := beatMask | elemMask
++      elemCur := elemCur + 1.U
++      when(lastOfBeat) { state := itReq }
++    }
 +  }.elsewhen(state === itReq) {
 +    when(io.memReq.fire) { state := itWait }
 +  }.elsewhen(state === itWait) {
@@ -721,21 +739,20 @@ index 0000000..c73d89c
 +  val accept = io.in.valid && io.in.ready
 +  val effAccept = accept && !io.flush
 +
-+  // Auxiliary read port: the semihosting service number in the trap accept
-+  // cycle, the iterator source/destination read, or the single-access narrow
-+  // load old value; zero-register synthesis follows `spec/SimRISC-00
++  // Auxiliary read port: the iterator element source read into the iterator's
++  // response register, or the semihosting service number read one cycle after
++  // the trap accept; zero-register synthesis follows `spec/SimRISC-00
 +  // §2.1-§2.4`.
 +  val semiWindow = ib.cfx === WuqingCfx.TRAP.U && ib.cfxHa === 3.U &&
 +    ib.inst(17, 8) === "h3ff".U
-+  val semiExitOp = io.auxData(7, 0)
-+  val semiExitNow = semiWindow &&
-+    (semiExitOp === "h18".U || semiExitOp === "h20".U)
-+  io.semiExit := accept && semiExitNow
-+  io.semiExitSeq := ib.seq
++  val semiPending = RegInit(false.B)
++  val semiSeqR = RegInit(0.U(32.W))
++  val semiExitR = RegInit(false.B)
++  val semiExitSeqR = RegInit(0.U(32.W))
 +
 +  val auxGrp = WireDefault(0.U(2.W))
 +  val auxIdx = WireDefault(0.U(6.W))
-+  when(accept && semiWindow) {
++  when(semiPending) {
 +    auxGrp := WuqingRegGrp.RD.U
 +    auxIdx := 16.U
 +  }.elsewhen(state === WuqingMemState.ITER.U) {
@@ -753,6 +770,23 @@ index 0000000..c73d89c
 +    Mux(auxGrp === WuqingRegGrp.RB.U && auxIdx === 0.U, auxIp,
 +      Mux(auxGrp === WuqingRegGrp.RA.U && auxIdx === 0.U,
 +        Cat(0.U(10.W), io.racnt, io.mrptr), io.auxData)))
++
++  when(io.flush) {
++    semiPending := false.B
++    semiExitR := false.B
++  }.otherwise {
++    semiPending := effAccept && semiWindow
++    when(effAccept && semiWindow) { semiSeqR := ib.seq }
++    when(semiPending) {
++      val op = auxVal(7, 0)
++      semiExitR := op === "h18".U || op === "h20".U
++      semiExitSeqR := semiSeqR
++    }.otherwise {
++      semiExitR := false.B
++    }
++  }
++  io.semiExit := semiExitR
++  io.semiExitSeq := semiExitSeqR
 +
 +  single.io.auxData := auxVal
 +  iter.io.auxVal := auxVal

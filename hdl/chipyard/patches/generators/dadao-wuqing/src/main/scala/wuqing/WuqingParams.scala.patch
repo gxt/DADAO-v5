@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..f52e419
+index 0000000..4168c28
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 @@ -0,0 +1,368 @@
@@ -91,9 +91,9 @@ index 0000000..f52e419
 +    * median of `ld.*` on the trace config. */
 +  ldLatency: Int = 10,
 +  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)` for the MEM
-+    * iterator: `stm` costs `1×N + 6×beats + 2` (8 B beats, narrow elements
-+    * packed); `ldm` adds 2 cycles of result-push path. */
-+  blockModel: (Int, Int, Int) = (1, 6, 2),
++    * iterator: `stm` costs `1×N + 6×beats + 3` (8 B beats, narrow elements
++    * packed); `ldm` adds 1 cycle of result-push path. */
++  blockModel: (Int, Int, Int) = (1, 6, 3),
 +  // ---- single-cycle ID ----------------------------------------------------
 +  // ID is single-cycle apart from the explicit third-source read cycle.
 +  // ---- bypass / redirect design values (§5, §7 S4-S7) ---------------------

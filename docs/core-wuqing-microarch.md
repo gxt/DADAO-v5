@@ -2,7 +2,7 @@
 
 > **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：Rocket 式五功能段流水线划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、结构判据与频率记录口径。
 > **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；周期**数值**以 `docs/core-wuming-cycle-model.md` 与 `sdd/data` 契约为源（wuqing 侧受新结构影响的项已按 §6.3 实测重标）；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数，也不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`。
-> **状态**：**规格稿（M21，2026-12-14 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 §6.3/§7）**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（`auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地），045 已归档。拍数与周期已按新结构实测重标（§6.3/§7）；频率只作记录（§6.1）。
+> **状态**：**规格稿（M21，2026-12-14 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 §6.3/§7）**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（旧 `auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地；MEM 迭代器新的读响应寄存边界见附录 C），045 已归档。拍数与周期已按新结构实测重标（§6.3/§7）；频率只作记录（§6.1）。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；首期只面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）。
 > **门控**：§7 的同源表由运行期证据目录内的 `run.sh` 做条文/对账检查；原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复，不声称可运行）。现场契约值以 `sdd/data/wuming-cycles.yaml` 为准（`memory_system` 块）；§3 的差异清单逐条校核语义来源文件存在性。
 
@@ -49,7 +49,7 @@
   3. `WB` 提交判定（异常/中断/escape 的提交寄存器输出）→ Frontend/IBuf/ID/EX/MEM 的 flush/kill 控制与 wbq 的 seq 过滤：控制广播，不带架构数据；只杀年轻，不冲老条目。
   4. ID/scoreboard/MCP 等待 → 上游 ready/stall 控制线：纯控制信号，数据路径仍在边界寄存器。
   5. `wbq` 队头（寄存器）→ WB 写口与 WB→ID 排空前推：单层选择，终点为寄存器堆写口或 `id2ex`。
-  6. SRAM 取指/访存响应 → `s2` / MEM 响应寄存器：响应必须先入寄存器/队列，不得直通 ID/WB。
+  6. SRAM 取指/访存响应 → `s2` / MEM 响应寄存器：响应必须先入寄存器/队列，不得直通 ID/WB；MEM 辅助读口响应同样捕获到 MEM 寄存器后再供分类/打包/`resBuf` 写。
   7. 复用 `GewuFile` 简单一致接口：核已寄存 address 的同拍组合读（终点核寄存器）允许；长操作由 Gewu 内部 MCP/寄存承担；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，核以 holding/边界状态等待，不假设同拍返回。
   8. 各级异常检测 → 下一级级间寄存器（`id2ex`/`ex2mem`/`mem2wb`）：只携带候选，WB 之前不形成提交/重定向。
 
@@ -79,7 +79,7 @@
 | `fpDivLatency` / `fmaLatency` | (32, 61) / 13 | S15/S16 新实测 (34, 63) / 15（偏置 +2） |
 | `cfxLatency` | 12 | S17 新实测 `cfx2rd` `gap` 中位 12（`first_write` min 4/中位 11）；生产 Tiny 无异步源；含单 `addr` 端口仲裁/在途写 stall |
 | `ldLatency` | 10 | S12 新实测 `ld.*` 逐样本 `first_write` 中位 10（46,593 样本，min 9；窄 `ld.*` 中位 12；`ld.o rb` 长上下文 18） |
-| `blockModel` | (1, 6, 2) | S18 MEM 迭代器新模型 `1×N + 6×beats + 2`（8 B beat；窄元素按起址相位打包）；`ldm` 加 2 拍结果 push 偏置 |
+| `blockModel` | (1, 6, 3) | S18 MEM 迭代器新模型 `1×N + 6×beats + 3`（8 B beat；窄元素按起址相位打包）；`ldm` 加 1 拍结果 push 偏置 |
 | `redirectPenalty` | 12 | S5 新实测控制转移重定向 issue gap 中位 12（`br.*` 12、`jump` 14、`call` 13、`ret` 14.5）；同步异常/`escape` 另见 §5.5.1/§6.3 |
 | `wbToIdBypass` / 三档前推延迟 | 1 | S6/S7 新实测：WB 路径依赖在写口排空后 1 拍发射；EX/MEM 前推依赖最小 issue gap 1 拍 |
 
@@ -156,7 +156,7 @@
 - **入口寄存器**：`ex2mem_*`。
 - **出口寄存器 `mem2wb_*`**：`ip`、`seq`、`wdata`、`dst[]`、`dst_grp`、`wb_en`、`exc`（候选/原因）、`cfx_commit`（`trap`/`escape`/`cfx2rc` 事件载荷）、`ras_op`、`next_ip`（控制转移目标/顺序）、`store_done`、`fence_done`。
 - **控制信号**：`mem_stall`（SRAM 未响应 / 迭代器未完成 / fence 排空未完成）、`flush_all`（只杀年轻）、`redirect`（控制转移，来自 MEM；WB 提交重定向优先）。MEM 的例外检测结果不直接触发提交/杀停，登记随 `mem2wb` 去 WB。
-- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位；S18 模型 `1×N + 6×beats + 2` 见 §6.3/§7，实现回填见附录 C）。
+- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位；S18 模型 `1×N + 6×beats + 3` 见 §6.3/§7，实现回填见附录 C）。
 - **与 Rocket 对应**：Rocket memory 级（`mem_reg_*`）的单次访存/对齐/分支重定向与例外候选；Rocket 的 DCache/AMO/TLB 在 Tiny 下删除，换 SRAM 直连 + `lr`/`sc` + 多元素/块复制/分类独立迭代器；Rocket 的异常最终在 WB 提交，wuqing 同构且强化为所有 Gewu 架构写也在 WB。
 
 ### 2.6 WB（唯一提交/退休点）
@@ -328,7 +328,7 @@
 
 ### 6.3 新结构周期重标实测（275 镜像）
 
-- **275 镜像逐镜像周期**：总 span **3501073** 拍、解码指令 **537623**；逐镜像 `n`/`span`/`CPI` 由运行期证据目录的 `cycle-record.json` 给出，文档总计数与报告逐项一致。
+- **275 镜像逐镜像周期**：总 span **3507716** 拍、解码指令 **537679**；逐镜像 `n`/`span`/`CPI` 由运行期证据目录的 `cycle-record.json` 给出，文档总计数与报告逐项一致。
 - **重标口径**：只用 `WuqingTinyTraceConfig` 的 trace record 重标生产参数；`WuqingTinyAsyncConfig` 多 `cfx_hart` + 核内 `archTime` 每拍自增，其拍数不得回写生产参数；异步剖面由 `asyncIntrProfile` 参数化（默认 false，测试专用）。同步异常/`escape` 按 `sCheck(1)+sEvent(1)+holding(≥2)+wbq 排空+单拍 redirect` 计（旧 MEM 口径作废）。
 
 | 项 | 参数初值 | 新实测 | 偏置 | 口径 / 来源 |
@@ -342,7 +342,7 @@
 | S15 `fpDivLatency` | (32, 61) | (34, 63) | (+2, +2) | `ftdiv`/`ftroot` 最小 34、`fodiv`/`foroot` 最小 63（WB 结果队列偏置） |
 | S16 `fmaLatency` | 13 | 15 | +2 | `ftfma`/`fofma` 的 `first_write` 最小 15 |
 | S17 `cfxLatency` | 12 | 12 | 0 | `cfx2rd` `gap` 中位 12（`first_write` min 4/中位 11/max 11）；生产 Tiny 无异步源；含单 `addr` 端口仲裁/在途写 stall |
-| S18 `blockModel` | (1, 6, 2) | (1, 6, 2) | 0 | MEM 迭代器模型 `1×N + 6×beats + 2`（8 B beat，窄元素按起址相位打包）；`stm.*` 残差中位 0、`stm.b` N=1/8 中位 9/16、`stm.o` N=1/2 中位 9/16；`ldm.*` 加 2 拍结果 push 偏置；最大 N 实测/模型 ≤1.10 |
+| S18 `blockModel` | (1, 6, 3) | (1, 6, 3) | 0 | MEM 迭代器模型 `1×N + 6×beats + 3`（8 B beat，窄元素按起址相位打包）；`stm.*` 残差中位 0、`stm.b` N=1/8 中位 10/17、`stm.o` N=1/2 中位 10/17；`ldm.*` 加 1 拍结果 push 偏置（实测残差中位 +1）；最大 N 实测/模型 ≤1.04 |
 
 - **同步异常 / `escape` 重定向（S5 新结构口径）**：WB 提交路径 = `sCheck(1)+sEvent(1)+holding(≥2，等 Gewu 寄存 redirect)+wbq 排空+单拍 redirect`（旧 MEM 口径作废）；275 镜像实测 handler issue gap：`trap_ciii_cfx` 中位 20（n=847，min 18/max 25）、`escape_ciii_cfx` 中位 25（n=1228，min 18/max 25）；定向 `+trace-gewu=1` 实测 holding ≥2 拍。
 - **结构偏置说明**：WB 单一提交点 + wbq 写口缓冲使 MDU/FP 结果 `first_write` 相对单元内部延迟多出整数 +4 / FP +2 拍；`cfx2rd` gap 中位 12 由单 `addr` 端口仲裁、在途写 stall 与测试上下文构成（生产 Tiny 无异步源）；`ld` 延迟波动来自取指/访存共享 SRAM 端口仲裁。
@@ -509,6 +509,20 @@
   - **Gewu 边界**：`WuqingCore` 直接复用共享 `GewuFile`（无私有 wrapper、无复制状态），`id`/`wb` 读输出捕获到核寄存器（`id2ex`/`wb.chk*`/`redirTargetR`），`excp`/`escape` 经 Gewu 输入寄存器提交并寄存输出 `redirect`，`intr` 按寄存协议等待；静态结构检查 37/37 PASS。50 MHz 定向 probe：WB 寄存状态→Gewu 寄存器最差 12.541 ns（7 级，<15 ns），Gewu 寄存器→核捕获/内部寄存器最差 9.554 ns（7 级，<15 ns）；无 Gewu 组合直通/长路径。
   - **核级间**：`id2ex`/`ex2mem`/`mem2wb` 寄存边界存在，153 条模块输入赋值均落在 §1.2/附录 B/C 允许分类（含 Gewu 组合读捕获、MEM 辅助读口、MEM 重定向、WB 写口/前推回 ID、RAS 读口/影子、MDU/结果队列）；无未列入允许表的跨级组合数据直通；静态结构检查 PASS。
   - **top 路径归类与结构问题**：50 MHz top-100 全部为「跨模块（允许表 B2 辅助读口 + 分类器/结果缓冲写）」的 18.0–18.1 ns 长路径 ⇒ 按口径**归为结构问题（应寄存/MCP 缺失）**，不作通过/退化理由；100 MHz top-100 的 94 条 ID/IBuf 单拍 42–44 级为「级内组合（ID 段内长组合锥）⇒ 结构问题」，5 条为同一 resBuf 结构问题，1 条为预算内级内组合；「MCP 等待」类在 top-100 无条目。**因此不宣称结构通过**：Gewu 边界与静态允许表检查 PASS，但上述近 50 MHz 长路径、ID 长组合锥登记为结构问题，待另立 RTL 修复任务（本件不改 RTL）。
+- **MEM 辅助读口→resBuf 长锥修复后实测（只作记录；非目标/非判据，历史事实口径）**：目标长锥按寄存边界修复后重新从交付源重建 `WuqingTinyFPGAConfig` fresh gen-collateral 与两频 P&R；50/100 MHz 仍**只作记录**、**非目标/非判据**，50 MHz 也不是可接受的退化目标。
+  - **锥分解（修复前基线 worst `ex2mem_inst_reg[11] → mem/resBuf_13_data_reg[8]`，18.079 ns / 30 级 / route 15.232 ns = 84.3%）**：
+
+    | 段 | 路径/所属模块 | delay (ns) | 级数 |
+    |---|---|---|---|
+    | 1 | `ex2mem_inst` 的 `semiWindow` 译码 → `auxGrp/auxIdx` 选择（`WuqingMemory` 顶层） | 4.149 | 4 |
+    | 2 | `auxGrp/auxIdx` → `WuqingId`/`WuqingRas`/`WuqingRegFile` 辅助读口 → `auxData`/`auxVal` 0 号合成 | 6.750 | 11 |
+    | 3 | `auxVal` → `WumingClassify`/`placeBeat` → `iter.push.bits` | 5.508 | 14 |
+    | 4 | `resBuf(resCount)` 写数据选择/扇出 → `mem/resBuf_*_data_reg` | 1.413 | 1 |
+    | — | 合计（Q→D 17.820 + C→Q 0.259） | 18.079 | 30 |
+
+  - **修复结构（寄存边界，+1 拍）**：`WuqingMemIter` 读口请求由寄存状态（`curR`/`elemCur`/`auxReady`）驱动，响应捕获到 `auxCaptured` 寄存器；分类/打包与 `resBuf` 写只取 `auxCaptured`，不再把 ID/RF/RAS 读口与 `WumingClassify`/`resBuf` 写在同拍串联；`stm`/块复制/分类首元素多 1 拍填充，`blockModel` 由 `(1, 6, 2)` 变 `(1, 6, 3)`（模型 `1×N + 6×beats + 3`），275 镜像总 span **3507716** 拍、解码指令 **537679**（S5–S17 实测不变，S18 见 §6.3）；`semi` 服务号读由 `semiPending` 在 `accept` 后一拍固定读 `rd16`，`ex2mem.inst` 的输入译码不再驱动辅助读口。
+  - **输入绑定与两频记录（fresh gen-collateral、只记录）**：交付补丁集私有树 `check-patch-tree` 13 补丁集/547 patches OK、`check-source-state` chipyard `base+1 clean=True content=OK`；fresh `WuqingTinyFPGAConfig` payload `bc51e6cf9d57` 由 fresh gen + 版图壳体现场重算并与 50/100 MHz P&R 日志一致；报告均 `Design State: Routed`。50 MHz WNS `+1.578` / TNS `0.000` / failing `0/172806` / LUT `94036` / FF `62746` / BRAM36 `64`（tile `68`）/ DSP `38`；100 MHz WNS `-2.202` / TNS `-4745.034` / failing `7448/172984` / LUT `95979` / FF `62814` / BRAM36 `64`（tile `68`）/ DSP `38`。
+  - **top-100 路径族与结构归类**：目标旧族（`ex2mem_* → mem/resBuf_*`）50 MHz top-100 **100/100 → 0/100**、100 MHz top-100 **5/100 → 0/100**，fresh 两频 top-100 均消失；新 `auxCaptured`/`auxReady` 寄存边界在两频 top-100 均未出现，无新跨模块组合长锥（定向注入恢复旧组合路径/去掉寄存边界时结构断言可达 FAIL）。50 MHz top-100 现为：92 条预存 `MEM 状态/ready/redirect → EX/MDU 发射门 → fpSlow 内部` 跨模块路径（27 级，worst 18.339 ns，logic 2.309 / route 16.030，归为应寄存/MCP 遗留长路径）——该族为**结构预存**（本变更集只动 `WuqingMemory`/`WuqingParams`、未碰 `Core`/`Execute`/`Mdu`），其 18.339 ns worst 属**本次 P&R 延迟上浮**（056 50M top-100 末位 17.485、无 fpSlow 行）；故 50 MHz WNS `+1.832→+1.578` 的归因是「目标旧族 100/100→0/100 消除后，worst 由旧族 18.079 换源为预存 MEM→MDU 18.339 的路由重排上浮」，非旧族仍存。4 条 WB `pushIdx → wbq entries`（2 级 route 主导）、3 条 WB 写口/前推回 ID（允许表）、1 条 ID 段内 RAS 读口（23 级，16.993 ns）；50 MHz 放松流下 top-100 延迟 17.39–18.34 ns（均 ≥15 ns，只记录）。100 MHz top-100 为：83 条 `head_inst → ID/IBuf/Frontend` 单拍 40–44 级长组合锥（ID/IBuf 段内 54 条、Frontend 段内 29 条；最差 slack `-2.202` / 11.479 ns，属 ID 单拍长锥、另案裁定/修复）与 17 条同一预存 `MEM→EX/MDU/fpSlow` 跨模块路径（worst `-2.12`）。**不宣称整体结构通过**：目标族已按结构判据消除且无新跨模块长锥，但预存 `MEM→EX/MDU/fpSlow` 应寄存/MCP 长路径、50 MHz route 主导近周期路径与 ID 单拍 42–44 级长锥仍登记另立。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
@@ -534,7 +548,7 @@
 | S15 | FP 除/开方（ft/fo，拍） | 参数 (32, 61) / 实测 (34, 63)（偏置 +2） | 非访存表值 32/61 | `fpDivLatency = (32, 61)`（单元内部延迟不变；新结构实测 ft 34、fo 63） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 未定 |
 | S16 | FP FMA（ft/fo） | 参数 13 / 实测 15（偏置 +2） | 非访存表值 13 | `fmaLatency = 13`（单元内部延迟不变；新结构实测 `first_write` 最小 15） | 门控：wuqing 实测=参数+偏置（§6.3）；Minor 侧 D5② 未定 |
 | S17 | `cfx2rd`/`cfx2rc`（拍） | 仅 wuqing 实测 12（Minor 表值 3） | 非访存表值 3 | `cfxLatency = 12`（新结构 `cfx2rd` `gap` 中位 12；`first_write` min 4/中位 11；生产 Tiny 无异步源；单 `addr` 端口/在途写 stall 口径） | 门控（仅 wuqing）：实测 vs 参数/文档一致（§6.3）；Minor 侧 D5② 未定 |
-| S18 | 多元素块传送模型 | 仅 wuqing 模型 (1, 6, 2)（Minor 宏操作展开 N 次往返，表值 0） | 宏操作展开 N 次往返（表值 0） | `blockModel = (1, 6, 2)`：`stm` `1×N + 6×beats + 2`，`ldm` 加 2 拍结果 push 偏置；窄元素按 8 B beat 打包（`beats` 含起址相位） | 门控（仅 wuqing）：实测拟合 vs 参数/文档一致（§6.3） |
+| S18 | 多元素块传送模型 | 仅 wuqing 模型 (1, 6, 3)（Minor 宏操作展开 N 次往返，表值 0） | 宏操作展开 N 次往返（表值 0） | `blockModel = (1, 6, 3)`：`stm` `1×N + 6×beats + 3`，`ldm` 加 1 拍结果 push 偏置；窄元素按 8 B beat 打包（`beats` 含起址相位） | 门控（仅 wuqing）：实测拟合 vs 参数/文档一致（§6.3） |
 
 ### 7.1 门控与一致性口径
 
@@ -609,7 +623,7 @@
 - **互锁补充与异常**：`cfx2rd` 在 `cfxWriteBusy`（`id2ex`/`ex2mem` 存在 `CFX2RC`/`TRAP`/`ESCAPE`）时 stall，避免 Gewu 写前读旧值；多周期发射等待 `mcOlderBusy`（更老 EX/MEM/MEM-cur 指令未提交）以保程序序；异常检测分布保持 ID（ILLI/UNDI）/EX（MALIGN、RAS 等）/MEM（访存/帧相关）/WB 提交，Gewu 事件仍按现有接口收集。
 - **跨级组合直通（已登记允许表）**：除下列路径外无跨级组合数据直通；各项来源均为级间/状态寄存器：
   1. ID 读 Gewu 组合读（`cfx2rd` 的 `addr` 来自核寄存、结果同拍捕获到核寄存器/`id2ex`）；
-  2. MEM 辅助读口（`mem.io.auxGrp/auxIdx` 由 Memory 状态/`cur` 寄存组合驱动 ID 读口，读回 `auxData` 给 MEM 当拍使用，供 `stm`/`ldm`/`ld.t` 等使用）；
+  2. MEM 辅助读口（`mem.io.auxGrp/auxIdx` 由 Memory 状态/`cur`/`elemCur`/`auxReady` 寄存组合驱动 ID/RF/RAS 组合读，读回响应捕获到 MEM 的 `auxCaptured` 寄存器；分类/打包/`resBuf` 写在下一拍从捕获寄存器取值，不再当拍直入分类器/结果缓冲；`semiPending` 固定读 `rd16`）；
   3. MEM 重定向（`ex2mem` 寄存 → MEM 组合 `ctrlRedirectValid` → Frontend/ID/EX 清年轻与游标重载）；
   4. WB 写口同拍排空回 ID（`mem2wb` 寄存 → WB 写口 `rfWe/rfData` → ID `wbData`，源为 `mem2wb` 寄存）；
   5. 现有 MDU 发射/写回队列与 `ras` 影子/读口（队列与影子寄存输出），不新增跨模块数据弧；
@@ -622,10 +636,10 @@
   - `WuqingMemSingle`（单次访存级）：`sIdle/sReq/sWait/sFence` 四态；`ld.*`/`st.*`/`lr`/`sc`/spill push/`ra0` MemRAS/`fence`；`sReq` 拍发请求并捕获 `reqAddr/reqSize/reqWe`，`sWait` 拍在寄存边界消费响应；一项 `{addr,width}` 保留（`lr` 成功设，`sc`/异常清）；大端车道、自然对齐、`lr` 引擎宽度保持、MemRAS D4b 目标与 `ret` 目的写条目、spill `MRPTR` 更新、`fence` 等 `wbqEmpty`。
   - `WuqingMemIter`（迭代器子块）：`itIdle/itCopy/itClassify/itAlign/itGather/itReq/itWait/itLdPush`；`ldm`/`stm` 按 8 B beat 请求（`beatAddr` 拍对齐，`beatWdata/beatMask/beatRdata` 寄存），`ldm` 拆包每拍 1 元素、`stm` 打包每拍 1 元素后整 beat Put（`wmask` 显式字节掩码）；窄元素按起址相位跨 beat，`beats = ceil((addr%8 + N·w)/8)`；块复制与 `ftcls`/`focls` 直接 aux 组合读 → 每拍 1 元素 push；部分生效：fault 前已成功 beat 的元素保留，故障 `info` = 失败 beat 首个元素地址（`beatFirstAddr`）。
   - `WuqingMemExcept`（异常检测/汇总）：组合汇总 EX 例外候选与响应拍访存/`RASUF` 故障，仅输出 `faultCause/faultInfo`；Gewu 端口、判权/帧与架构写已统一迁到 WB（见附录 E），MEM 只随 `mem2wb` 传递载荷。
-- **`auxCaptured` 退出**：删除辅助读口切段寄存器与 `pushAuxKind`；辅助读口按当前元素/单次响应拍组合驱动 `auxGrp/auxIdx`，读回值直接用于 push/合并（0 号寄存器合成在顶层 `auxVal`，`rf0` 在 ID 读口返回 FCSR）。
+- **辅助读口寄存器边界**：052 退出旧 `auxCaptured` 切段寄存器与 `pushAuxKind`，辅助读口曾按当前元素/单次响应拍组合驱动 `auxGrp/auxIdx`、读回值直接用于 push/合并（0 号寄存器合成在顶层 `auxVal`，`rf0` 在 ID 读口返回 FCSR）。随后在迭代器读口加寄存边界：请求由 MEM 迭代器寄存状态（`curR`/`elemCur`/`auxReady`）驱动 ID/RF/RAS 组合读，响应捕获到 `auxCaptured`（`auxReady` 使能）；下一拍分类/打包与 `resBuf` 写只取 `auxCaptured`，读口不再同拍直入分类器/结果缓冲；`stm`/块复制/分类首元素多 1 拍填充（`blockModel` 的 `n_base` 由 2 变 3）。`semi` 的服务号读改在 `accept` 后一拍由 `semiPending` 固定读 `rd16`（寄存判定），`ex2mem.inst` 的选择不再驱动辅助读口。
 - **接口约束保持**：`io.in.ready = state===IDLE && !mem2wbValid && !io.hold`；`curValid` 覆盖 `state===SINGLE/ITER` 与 `PUSH && pushAfter!=IDLE`；`ctrlRedirectValid` 仍为接受拍/`ret` MemRAS 响应拍组合脉冲并在 Core 被 `wbRedirect` 屏蔽；Gewu 单端口 `cfxAddrEn`/`cfxWriteBusy`/`cfxPortBusy` 时序不变。
 - **Core/Bench 数据口**：`WuqingMemReq.wmask≠0` 时使用显式字节掩码（打包 beat Put），`wmask=0` 保持按 `size/addr` 推导的旧掩码；`WuqingBench` 的 beat memory 同规则。
-- **S18 新实测记录**（`retire − exec` 占用拍；新模型 `1·N + 6·ceil(N·w/8) + 2` 取相位 0 严格口径，S18 参数与实测已回填 §6.3/§7）：`stm.*` 残差中位 0（`stm.b` N=1/8 中位 9/16、`stm.o` N=1/2 中位 9/16）；`ldm.*` 同式加 2 拍结果 push 偏置（残差中位 +2）；最大 N 实测/模型比：`ldm.sb` 1.10×、`ldm.sw` 1.05×、`ldm.ub`/`ldm.o` 1.02×、`stm.o`/`stm.w` ≤1.02×（均在旧 2× 阈值内；旧逐元素实现同口径 2.8–4.3×）。
+- **S18 新实测记录**（`retire − exec` 占用拍；新模型 `1·N + 6·ceil(N·w/8) + 3` 取相位 0 严格口径，S18 参数与实测已回填 §6.3/§7）：`stm.*` 残差中位 0（`stm.b` N=1/8 中位 10/17、`stm.o` N=1/2 中位 10/17）；`ldm.*` 同式加 1 拍结果 push 偏置（残差中位 +1）；最大 N 实测/模型比：`ldm.sb` 1.03×、其余 ≤1.03×（均在 2× 阈值内；旧逐元素实现同口径 2.8–4.3×）。
 
 ## 附录 D. T5 实现回填（WB 提交边界 / wbq 写口缓冲 / MDU 统一写回）
 

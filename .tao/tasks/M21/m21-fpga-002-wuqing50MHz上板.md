@@ -2,7 +2,7 @@
 
 **模块**：fpga
 **项目里程碑**：M21
-**依赖**：`m21-chipyard-050`–`058`（Rocket 结构重整链 + MEM 长锥修复，058 合入后执行）、`m21-chipyard-055`/`056`（新结构周期与 50 MHz 综合记录）、`m21-fpga-001`（板锁/装载链）、`m21-testcases-016`（fuzz board 腿）
+**依赖**：`m21-chipyard-050`–`058`（Rocket 结构重整链 + MEM 长锥修复）、`m21-chipyard-061`（058 新暴露 `mem/state→EX/MDU→fpSlow` 长锥修复；合入后用最终 master）、`m21-chipyard-055`/`056`（新结构周期与 50 MHz 综合记录）、`m21-fpga-001`（板锁/装载链）、`m21-testcases-016`（fuzz board 腿）
 **可并行分片**：否（单板 + 同一 bit）
 **预估**：4–8 h（含一次 50 MHz P&R/bit + 板测批跑）
 **档位**：中改（复核 ≤40 min）
@@ -15,7 +15,7 @@
 
 ## 目标
 
-1. 用**当前 master**（含 `m21-chipyard-050`–`058`，`check-patch-tree` 0 problem、`--source-state` OK）重建 `WuqingTinyFPGAConfig` **50 MHz** bit（flow：`runtimeoptimized / AltSpreadLogic_high / Explore`；用新构建 gen-collateral，不用旧 bit/旧网表）；记录 WNS/TNS/资源与 50 MHz 结果（仅记录，不作 100 MHz 门槛）。
+1. 用**当前 master**（含 `m21-chipyard-050`–`058` + 061；`check-patch-tree` 0 problem、`--source-state` OK）重建 `WuqingTinyFPGAConfig` **50 MHz** bit（flow：`runtimeoptimized / AltSpreadLogic_high / Explore`；用新构建 gen-collateral，不用旧 bit/旧网表）；记录 WNS/TNS/资源与 50 MHz 结果（仅记录，不作 100 MHz 门槛）。
 2. 按板锁（`.dadao/board.lock`）与既有装载/烧录链把新 50 MHz bit 烧到 Genesys2（编程前 `ps` 检查；失败重烧 ≤3 次；硬件上下电/复位遵守用户在场规则，烧录/JTAG 重配置按既有流程）。
 3. 板上跑 `tdd/inst` 全量 **275**（`01-load-store` 38 是其中子集，可先作冒烟再跑全量，不重复计数）；签名/`EXIT_BLOCK` 与 wuming golden 对照。
 4. 板上跑 fuzz 主线 **30 例**（复用 `tdd/fuzz` 的 board 腿），签名/QEMU 对照。
@@ -23,7 +23,7 @@
 
 ## 验收
 
-- bit 来自当前 master 补丁集（含 058；`check-patch-tree` 0 problem、`--source-state` OK；输入绑定：fresh gen-collateral/payload id/网表清单可与交付源对账，不假设跨独立构建 md5 相同；不用旧 bit/旧网表）；记录 50 MHz WNS/TNS/资源与 bit md5。
+- bit 来自当前 master 补丁集（含 058 + 061；`check-patch-tree` 0 problem、`--source-state` OK；输入绑定：fresh gen-collateral/payload id/网表清单可与交付源对账，不假设跨独立构建 md5 相同；不用旧 bit/旧网表）；记录 50 MHz WNS/TNS/资源与 bit md5。
 - 板上 275/275（含 `01-load-store` 38/38；不把子集重复计入总数）；fuzz 30/30；每例 `EXIT_BLOCK=0x20026/<exit>`，签名逐字节；板锁使用记录；不与其它板任务并发烧录；串口日志与 `*_EXIT` 完整。
 - 可达 FAIL：翻一个签名/期望 ⇒ FAIL；`cp`+md5 还原回绿；如 bit 与当前 master 输入不一致（旧 bit/旧网表）⇒ 断言红。
 - 只改必要的 FPGA/装载脚本（登记 `hdl/chipyard/series`/changelog）+ 运行期证据 + 任务书；不改 RTL 语义；不改 `sdd/`；不提交/不 push。
