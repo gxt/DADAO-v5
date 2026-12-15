@@ -162,7 +162,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-023（2026-12-16：三队列遍历收敛 visitPendingStores；fieldTraceRetry 保记录不丢 seq；SE 写方向由 019 修并本件回归保持）
   title: >-
     【P3】Minor 两套 pending-store 辅助（`overlayPendingStores`/`hasPendingStores`）三队列遍历重复；
     SE semihosting 写方向当前不可达未门控；FS field trace 激活时写方向 retry 走 `fieldTraceAbort` 丢记录。

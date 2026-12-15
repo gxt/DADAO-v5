@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..e09d0e9
+index 0000000..c543405
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,360 @@
+@@ -0,0 +1,373 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -153,9 +153,22 @@ index 0000000..e09d0e9
 +    Addr fieldTracePc() const { return fieldTrace.pc; }
 +    void fieldTraceEnd(ThreadContext *tc, bool hasExc, uint64_t cfx,
 +                       uint64_t cause, uint64_t ip, uint64_t info);
-+    /** Drop the pending record (an instruction that will be re-executed, or
-+     *  the terminating semihosting exit both producers drop). */
++    /** Drop the pending record (an instruction with no architectural frame,
++     *  or the terminating semihosting exit both producers drop). */
 +    void fieldTraceAbort() { fieldTrace.suppress = true; }
++    /** Release the pending record of an instruction that will be re-executed:
++     *  its sequence number is returned and the next execution snapshots
++     *  afresh. */
++    void
++    fieldTraceRetry()
++    {
++        if (!fieldTrace.active)
++            return;
++        fieldTrace.active = false;
++        fieldTrace.suppress = false;
++        if (fieldTrace.seq + 1 == fieldTraceNextSeq)
++            fieldTraceNextSeq = fieldTrace.seq;
++    }
 +    /** Stop producing records after the terminating semihosting exit: both
 +     *  reference producers end at that instruction, and
 +     *  gem5 may still execute one trailing word before the exit event wins. */

@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..7db5eeb
+index 0000000..f410150
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
 @@ -0,0 +1,1886 @@
@@ -53,7 +53,8 @@ index 0000000..7db5eeb
 + *  object of `fault`.  FS faults carry their cfx/cause/ip/info
 + *  in MachineFault; the two B1 fault wrappers are mapped to the same frame
 + *  values their invoke() will publish.  A re-executed syscall owns no retired
-+ *  record, so it tombstones the pending sequence number instead. */
++ *  record yet: its pending record is released without consuming a sequence
++ *  number so the retry emits it in order. */
 +void
 +fieldTraceFinish(DadaoISA::ISA *isa, ThreadContext *tc, const Fault &fault)
 +{
@@ -91,8 +92,7 @@ index 0000000..7db5eeb
 +        return;
 +    }
 +    if (dynamic_cast<SyscallRetryFault *>(fault.get()) != nullptr) {
-+        isa->fieldTraceAbort();
-+        isa->fieldTraceEnd(tc, false, 0, 0, 0, 0);
++        isa->fieldTraceRetry();
 +        return;
 +    }
 +    // SE has no cfx monitor: a translation fault (or another gem5-side

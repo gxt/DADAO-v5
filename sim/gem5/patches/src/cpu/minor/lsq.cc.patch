@@ -1,5 +1,5 @@
 diff --git a/src/cpu/minor/lsq.cc b/src/cpu/minor/lsq.cc
-index 4b31b26..a9b1db5 100644
+index 4b31b26..d0e453e 100644
 --- a/src/cpu/minor/lsq.cc
 +++ b/src/cpu/minor/lsq.cc
 @@ -37,6 +37,8 @@
@@ -11,33 +11,63 @@ index 4b31b26..a9b1db5 100644
  #include <iomanip>
  #include <sstream>
  
-@@ -1669,6 +1671,78 @@ LSQ::pushFailedRequest(MinorDynInstPtr inst)
+@@ -1669,6 +1671,82 @@ LSQ::pushFailedRequest(MinorDynInstPtr inst)
      requests.push(request);
  }
  
++namespace
++{
++
++/** Visit every executed-but-unacknowledged store of thread `tid`, oldest
++ *  first: committed stores in the store buffer, then stores on their way
++ *  there, then requests not yet at the head of the queue.  `visitor` returns
++ *  true to stop the walk. */
++template <typename Visitor>
++bool
++visitPendingStores(const LSQ &lsq, ThreadID tid, Visitor &&visitor)
++{
++    auto visit = [&](LSQ::LSQRequestPtr request) {
++        if (request == nullptr || request->isLoad || request->skipped)
++            return false;
++        if (!request->inst || request->inst->id.threadId != tid)
++            return false;
++        return visitor(request);
++    };
++
++    for (const auto &request : lsq.storeBuffer.slots)
++        if (visit(request))
++            return true;
++    for (const auto &request : lsq.transfers.elements())
++        if (visit(request))
++            return true;
++    for (const auto &request : lsq.requests.elements())
++        if (visit(request))
++            return true;
++    return false;
++}
++
++} // anonymous namespace
++
 +void
 +LSQ::overlayPendingStores(Addr addr, uint8_t *data, size_t size,
 +                          ThreadID tid) const
 +{
-+    auto overlay = [&](LSQRequestPtr request) {
-+        if (request == nullptr || request->isLoad || request->skipped)
-+            return;
-+        if (!request->inst || request->inst->id.threadId != tid)
-+            return;
++    /* Oldest first lets a younger store win, as program order requires. */
++    visitPendingStores(*this, tid, [&](LSQRequestPtr request) {
 +        if (request->request == nullptr ||
 +            !request->request->hasPaddr() ||
 +            request->request->isCacheMaintenance() ||
 +            request->request->isAtomic())
-+            return;
++            return false;
 +        if (request->packet != nullptr && request->packet->isError())
-+            return;
++            return false;
 +
 +        /* The payload moves into the packet once it is built. */
 +        const uint8_t *store_data = request->packet != nullptr
 +            ? request->packet->getConstPtr<uint8_t>()
 +            : request->data;
 +        if (store_data == nullptr)
-+            return;
++            return false;
 +
 +        const Addr store_addr = request->request->getPaddr();
 +        const uint64_t store_size = request->request->getSize();
@@ -47,50 +77,24 @@ index 4b31b26..a9b1db5 100644
 +            std::memcpy(data + (lo - addr),
 +                        store_data + (lo - store_addr), hi - lo);
 +        }
-+    };
-+
-+    /* Oldest first: committed stores in the store buffer, then stores on
-+     * their way there, then requests not yet at the head of the queue.
-+     * Overlaying in that order lets a younger store win, as program order
-+     * requires. */
-+    for (const auto &request : storeBuffer.slots)
-+        overlay(request);
-+    for (const auto &request : transfers.elements())
-+        overlay(request);
-+    for (const auto &request : requests.elements())
-+        overlay(request);
++        return false;
++    });
 +}
 +
 +bool
 +LSQ::hasPendingStores(ThreadID tid) const
 +{
-+    auto pending = [tid](LSQRequestPtr request) {
-+        if (request == nullptr || request->isLoad || request->skipped)
-+            return false;
-+        if (!request->inst || request->inst->id.threadId != tid)
-+            return false;
-+        return true;
-+    };
-+
 +    /* A store in the store buffer has been issued but the slot only goes
 +     * away with the memory system's response, so an entry here means the
 +     * write may still land after a functional access. */
-+    for (const auto &request : storeBuffer.slots)
-+        if (pending(request))
-+            return true;
-+    for (const auto &request : transfers.elements())
-+        if (pending(request))
-+            return true;
-+    for (const auto &request : requests.elements())
-+        if (pending(request))
-+            return true;
-+    return false;
++    return visitPendingStores(*this, tid,
++                              [](LSQRequestPtr) { return true; });
 +}
 +
  void
  LSQ::minorTrace() const
  {
-@@ -1764,14 +1838,14 @@ LSQ::recvTimingSnoopReq(PacketPtr pkt)
+@@ -1764,14 +1842,14 @@ LSQ::recvTimingSnoopReq(PacketPtr pkt)
      /* LLSC operations in Minor can't be speculative and are executed from
       * the head of the requests queue.  We shouldn't need to do more than
       * this action on snoops. */
@@ -107,7 +111,7 @@ index 4b31b26..a9b1db5 100644
              cpu.getContext(tid)->getIsaPtr()->handleLockedSnoop(
                      pkt, cacheBlockMask);
          }
-@@ -1787,7 +1861,7 @@ LSQ::threadSnoop(LSQRequestPtr request)
+@@ -1787,7 +1865,7 @@ LSQ::threadSnoop(LSQRequestPtr request)
      ThreadID req_tid = request->inst->id.threadId;
      PacketPtr pkt = request->packet;
  
