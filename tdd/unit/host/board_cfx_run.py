@@ -104,6 +104,9 @@ PMEM_ORACLE = REPO / "tdd/ee-vast/check_pmem_vast.py"
 SMON_SRC = REPO / "tdd/arch/smon/smon_rtl.S"       # cfx2 (hmon -> smon)
 SMON_LDS = REPO / "tdd/arch/smon/smon_rtl.lds"
 SMON_ORACLE = REPO / "tdd/arch/smon/smon_oracle.py"
+UMON_SRC = REPO / "tdd/arch/umon/umon_rtl.S"
+UMON_LDS = REPO / "tdd/arch/umon/umon_rtl.lds"
+UMON_ORACLE = REPO / "tdd/arch/umon/umon_oracle.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/fpga/vivado/50b1/out"
@@ -223,6 +226,18 @@ REGISTRY = {
         "lds": SMON_LDS,
         "oracle": SMON_ORACLE,
         "defsyms": "smon",
+    },
+    # cfx0 umon：hmon -> smon -> umon 全链。smon 建页表/开 PTW，U 态载体在
+    # umon 保留区 VA（0x03ff_0000_0000 + 0x2000），签名先落 umon 保留区
+    # +0x1000 再由 S 态收尾拷回 hmon 窗口（host 读回）。
+    "umon": {
+        "cases": {
+            "arch-umon-vast-001": "signature",
+        },
+        "source": UMON_SRC,
+        "lds": UMON_LDS,
+        "oracle": UMON_ORACLE,
+        "defsyms": "umon",
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -398,6 +413,11 @@ def _smon_defsyms(oracle, case_id, board):
     TBOARD=1 (board) ends with EXIT_BLOCK+spin, TBOARD=0 dumps + SYS_EXIT."""
     return oracle.defsyms(case_id, REPO, tboard=1 if board else 0)
 
+def _umon_defsyms(oracle, case_id, board):
+    if case_id != "arch-umon-vast-001":
+        raise SetupError("umon case %r: no defsyms provider" % case_id)
+    return _defsym("TBOARD", 1 if board else 0)
+
 
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
@@ -416,6 +436,8 @@ def _defsyms(entry, oracle, case_id, board):
         return _pmem_defsyms(oracle, case_id, board)
     if kind == "smon":
         return _smon_defsyms(oracle, case_id, board)
+    if kind == "umon":
+        return _umon_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -872,7 +894,8 @@ def selftest() -> int:
                                     ("time", "arch-time-002", 1),
                                     ("smon", "arch-smon-001", 15),
                                     ("smon", "arch-smon-002", 2),
-                                    ("ptw", "arch-ptw-vast-001", 13)):
+                                    ("ptw", "arch-ptw-vast-001", 13),
+                                    ("umon", "arch-umon-vast-001", 5)):
         want = expected_signature(case_id)
         fb = _FakeBoard([block, want])
         rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
@@ -913,9 +936,9 @@ def selftest() -> int:
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
     # 注册表：各 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem+smon",
+    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem+smon+umon",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem", "smon"},
+           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem", "smon", "umon"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -1058,6 +1081,13 @@ def selftest() -> int:
            "TBOARD=0x1" in smon_board and "TBOARD=0x0" in smon_sim
            and "SMON_CASE=0x1" in smon_board,
            (smon_board[:6], smon_sim[:6]))
+    umon_board = _defsyms(REGISTRY["umon"], None, "arch-umon-vast-001",
+                          board=True)
+    umon_sim = _defsyms(REGISTRY["umon"], None, "arch-umon-vast-001",
+                        board=False)
+    expect("umon defsyms TBOARD board/sim differ",
+           "TBOARD=0x1" in umon_board and "TBOARD=0x0" in umon_sim,
+           (umon_board, umon_sim))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]

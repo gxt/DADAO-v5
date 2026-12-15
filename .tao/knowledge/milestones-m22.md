@@ -35,12 +35,12 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m22-chipyard-020 | 2026-12-15 07:55 | 8–16 h | 最终 50 MHz bit（master 含 015–019+007）与板上冒烟：cfx5/32/4/62/15/ddr/smon/umon |
-| m22-testcases-009 | 2026-12-14 20:00 | 8–16 h | cfx0 umon：U 态模式行/共享面/掩码对账 + arch-umon S/U 补齐 + smon→umon 板级链 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-009 | 2026-12-15 08:10 | cfx0 umon：arch-umon-011/012/013；板上 umon+ddr PASS（019 bit 50M）；cfx02_regs 入脚本 |
 | m22-testcases-008 | 2026-12-15 08:05 | cfx2 smon：arch-smon-001/002 两平台；板上 11/11 PASS（含 ddr）；019 bit 50M |
 | m22-chipyard-019 | 2026-12-15 07:50 | Gewu 重整后：50M 核组 WNS +0.249/0 failing（原 −1.9 路径已断）；板上 cfx5/9 例 PASS |
 | m22-testcases-007 | 2026-12-15 07:40 | cfx32 pmem：dma_src/dst 64 位；RTL 4 case 两平台、板上 pmem+ddr 50M PASS（板过即接受） |

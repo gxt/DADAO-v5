@@ -209,6 +209,24 @@ programs:
 # hmon（原因见 `tdd/arch/modes.yaml`）。完整 cfx × 六位组合的穷举**不做**
 # （用户 2026-11-22 裁定；未覆盖项见 `tdd/arch/README.md`）。
 cases:
+- id: arch-umon-011
+  only: mode_env
+  title: cfx_umon 寄存器面（H/S/U 三模式：共享面/模式行/mask 初值与写读）
+  checks:
+  - label: mode_env
+    cause: none
+    subcause: null
+    info: none
+    signature: [0x0123456789ABCDEF, 0xFFFFFFFFFFFFFFFF, 0, 0xFEDCBA9876543210,
+                0, 0, 0, 0,
+                0xFFFFFFFFFFFFFFF7, 0xFFFFFFFFFFFFFFF7, 0xFFFFFFFFFFFFFFF7, 0xFFFFFFFFFFFFFFF7,
+                3, 0x000056789ABCDEFC,
+                2, 0,
+                0xFFFFFFFFFFFFFFFF,
+                0,
+                0x0F1E2D3C4B5A6978, 0xFFFFFFFFFFFFFFF7]
+    source: [DADAO-12, contract-see, Kaiwu]
+
 - id: arch-umon-012
   only: fence_pass
   title: fence 放行面（cfx0=all cfx、六位资源域、指定 cfx、允许集边界）

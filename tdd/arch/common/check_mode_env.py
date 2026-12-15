@@ -10,13 +10,16 @@ hmon（hypv）/ smon（supv）/ umon（user）三种运行模式下各跑一次�
   * **运行模式**：`-d cpu` 的 `MODE:` 必须等于请求模式
     （模式编码取自 `sdd/spec/Kaiwu` monitor 段编码），且该 MODE 至少出现在
     body 的执行窗口内（hmon/smon：`ENTRY+0x1000` 的 PA 镜像；umon：U 页 `U_BODY`）。
-  * **签名流**：8 槽，逐槽比对（槽位含义见 body 头注释）：
-      槽 0 暂存寄存器写后回读（输入值 0x0123456789ABCDEF，`DADAO-12`）
-      槽 1 `cg15 rc2` 异步来源掩码初值全 1（`contract-see`，D4）
-      槽 2 `cfx_id`（cg4 rc0）= cfx_umon 的 cfxha（`DADAO-12`）
-      槽 3 第二个暂存寄存器 cg6.rc1 写后回读（暂存寄存器至少 2）
-            —— 槽 2/3 与交付方式无关（替换原入口 trap 现场）
-      槽 4..7 cg7 space[0] = 0（`cfx0` 没有内部空间：`sdd/spec/Kaiwu`、`DADAO-12`）
+  * **签名流**：20 槽，逐槽比对（槽位含义见 body 头注释）：
+      槽 0 暂存寄存器 cg7.rc62 写后回读（输入值 0x0123456789ABCDEF）
+      槽 1 `cg15 rc2` 异步来源掩码初值全 1（`contract-see`）
+      槽 2 `cfx_id`（cg7 rc0）= cfx_umon 的 cfxha（`DADAO-12`）
+      槽 3 第二个暂存寄存器 cg7.rc63 写后回读（暂存寄存器至少 2）
+      槽 4..7 cg6.rc0..3 block0 四字段 = 0（`cfx0` 没有内部空间）
+      槽 8..11 user 模式行（cg0）四类同步来源 mask 初值（`contract-see`）
+      槽 12/13 user 行 switch_run_mode 写入读回、excp_vector 写丢低 2 位
+      槽 14/15 jail 行 switch/vector 初值；槽 16 cg5 rc2 复位全 1；
+      槽 17 cg6 第 16 块 desc = 0；槽 18/19 mask 写后读回 + 还原后读回
   * 退出码 0（`SYS_EXIT(0)`）；环境自己的 fail-closed 退出码（`0xE0`/`0xE1`）
     不是 PASS。
 
@@ -62,7 +65,7 @@ ENV_DIRS = {mode: _ARCH / "common" / ("env-%s" % mode) for mode in MODES}
 ARCH_YAML = _REPO / "tdd" / "arch.yaml"
 MODES_YAML = _REPO / "tdd" / "arch" / "modes.yaml"
 
-SIG_SLOTS = 8
+SIG_SLOTS = 20
 # 签名区/栈：H/S 取本 mode SRAM；U 取 PA 上的 U 页（`common/sram.py`）。
 # 都不进镜像、运行时写。
 RANGE_SIZE = 0x1000                    # env / body / tail 各自的窗口
@@ -80,8 +83,8 @@ def stack_top(mode: str) -> int:
 BODY_OFF = 0x1000
 TAIL_OFF = 0x2000
 PERM_OFF = 0x4000                      # cfx 权限准备段（`.envperm`，不拷进 U 页）
-SCRATCH_PATTERN = 0x0123456789ABCDEF   # body 写进 cg6.rc0 的输入值
-SCRATCH_PATTERN2 = 0xFEDCBA9876543210  # body 写进 cg6.rc1 的输入值
+SCRATCH_PATTERN = 0x0123456789ABCDEF   # body 写进 cg7.rc62 的输入值
+SCRATCH_PATTERN2 = 0xFEDCBA9876543210  # body 写进 cg7.rc63 的输入值
 
 
 class SetupError(RuntimeError):
@@ -141,16 +144,18 @@ def cfx_umon_code(root: Path) -> int:
 
 
 def expected_signature(root: Path) -> list:
-    """8 槽期望值（每槽来源见模块 docstring）。
-
-槽 2/3 换成**与交付方式无关**的观测量（cfx_id 与第二个
-    暂存寄存器写后回读）；原来的 `excp_prev_run_mode`/`excp_cause_id` 读的是
-    「入口 trap」现场，而交付已改为 hmon 直接跳转（没有 trap）。
-    """
+    """20 槽期望值（每槽来源见模块 docstring）。"""
     see = (root / "sdd" / "contracts" / "contract-see.md").read_text(
         encoding="utf-8")
     if not re.search(r"`cfx0`–`cfx3` 的 `cg15 rc2`（异步来源掩码）初值全 1", see):
         raise SetupError("contract-see 缺 cg15 rc2 异步来源掩码初值句")
+    m = re.search(r"四类同步 mask 初值：power 与普通 cfx `0x([0-9a-fA-F_]+)`", see)
+    if not m:
+        raise SetupError("contract-see 缺四类同步 mask 初值句")
+    mask_reset = int(m.group(1).replace("_", ""), 16)
+    if mask_reset != 0xFFFFFFFFFFFFFFF7:
+        raise SetupError("contract-see 普通 cfx 同步 mask 初值非 ...FFF7: %#x"
+                         % mask_reset)
     kaiwu = (root / "sdd" / "spec" / "Kaiwu-测试机运行环境.md").read_text(
         encoding="utf-8")
     if "`cfx0` 没有内部空间" not in kaiwu:
@@ -167,8 +172,18 @@ def expected_signature(root: Path) -> list:
     from common import sram as _sram
     # 槽 4..7：cfx0 没有内部空间（sdd/spec/Kaiwu）；QEMU 与 gem5 的 cfx0
     # cg6 都读 0（按同一口径修 gem5）。
-    return [SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
-            SCRATCH_PATTERN2, 0, 0, 0, 0]  # cfx0 cg6 全 0（无内部空间）
+    return [
+        SCRATCH_PATTERN, 0xFFFFFFFFFFFFFFFF, cfx_umon_code(root),
+        SCRATCH_PATTERN2,
+        0, 0, 0, 0,                               # cg6 块 0 四字段（无内部空间）
+        mask_reset, mask_reset, mask_reset, mask_reset,  # cg0 rc0..rc3 初值
+        3,                                         # cg0 rc14 写 3 读回 3
+        0x000056789ABCDEFC,                       # cg0 rc15 写丢低 2 位
+        2, 0,                                      # cg1 rc14/rc15 初值
+        0xFFFFFFFFFFFFFFFF,                       # cg5 rc2 初值全 1
+        0,                                         # cg6 rc60（第 16 块 desc）
+        0x0F1E2D3C4B5A6978, mask_reset,           # cg0 rc0 写后读回 + 还原后读回
+    ]
 
 
 def body_window(mode: str) -> tuple:

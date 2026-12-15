@@ -51,8 +51,14 @@ def load_carrier():
     return module
 
 
-def render(case_id: str) -> str:
+MODE_VAL = {"hmon": 3, "smon": 2, "umon": 0}
+MODE_ROW = {"smon": 2, "umon": 0}
+
+
+def render(case_id: str, mode: str = "hmon") -> str:
     carrier = load_carrier()
+    if mode not in carrier.CASE_MODES.get(case_id, ()):
+        raise SystemExit("gen_fence_rtl: %s 不允许 mode %s" % (case_id, mode))
     probes = carrier.case_probes(case_id)
     want = carrier.expected_values(probes, carrier.illi_cause())
     lines = [
@@ -70,6 +76,40 @@ def render(case_id: str) -> str:
         "\t.set\tTEST_DATA,  0x0fff00007800",
         "",
         "\t__TEST_BEGIN",
+    ]
+    if mode != "hmon":
+        row = MODE_ROW[mode]
+        lines += [
+            "\t@@ 交付起点（cfx_power 或 cfx_hmon）/hypv -> cfx_hmon/hypv",
+            "\tset.rb rb2, rtl_entered",
+            "\trb2rd rd6, rb2, 1",
+            "\tcfx2rc cfx_hmon, cg3, rc15, rd6",
+            "\tset.rd rd6, 3",
+            "\tcfx2rc cfx_hmon, cg3, rc14, rd6",
+            "\ttrap cfx_hmon, 0",
+            "\tswym 0",
+            "rtl_entered:",
+            "\tset.rd rd6, 8\t@@ supv 访问自身 cfx_hmon 的 cg 授权",
+            "\tcfx2rc cfx_hmon, cg3, rc12, rd6",
+            "\t@@ 目标模式行：收尾 trap cfx_hmon 回 hypv_return",
+            "\tset.rb rb2, hypv_return",
+            "\trb2rd rd6, rb2, 1",
+            "\tcfx2rc cfx_hmon, cg%d, rc15, rd6" % row,
+            "\tset.rd rd6, 3",
+            "\tcfx2rc cfx_hmon, cg%d, rc14, rd6" % row,
+            "\t@@ hypv 行：进入目标模式",
+            "\tset.rb rb2, body_start",
+            "\trb2rd rd6, rb2, 1",
+            "\tcfx2rc cfx_hmon, cg3, rc15, rd6",
+            "\tset.rd rd6, %d" % MODE_VAL[mode],
+            "\tcfx2rc cfx_hmon, cg3, rc14, rd6",
+            "\ttrap cfx_hmon, 0",
+            "\tswym 0",
+            "body_start:",
+        ]
+    # mode witness (both modes): one self cfx2rd in the body; trace checks mode
+    lines.append("\tcfx2rd cfx_hmon, cg7, rc63, rd9\t@@ mode witness（trace 核 mode）")
+    lines += [
         "\tset.rb rb20, HMON_DATA_BASE\t@@ 测试链固件 hmon 的异常帧槽",
         "\tset.rb rb21, abort",
         "\tst.o rb21, [rb20, HMON_FRAME_RETURN]\t@@ 放行 probe 的意外异常 ⇒ abort（fail-closed）",
@@ -95,6 +135,16 @@ def render(case_id: str) -> str:
             lines.append("\tld.o rd5, [rb20, HMON_FRAME_CAUSE_ID]")
             lines.append("\t__REC\trd5")
         lines.append("")
+    if mode != "hmon":
+        lines += [
+            "\t@@ 回到 hypv 再输出签名/退出",
+            "\ttrap cfx_hmon, 0",
+            "\tswym 0",
+            "hypv_return:",
+            "\tset.rb rb2, HMON_BASE",
+            "\trb2rd rd6, rb2, 1",
+            "\tcfx2rc cfx_hmon, cg3, rc15, rd6",
+        ]
     lines += [
         "\t__TEST_END",
         "abort:",
@@ -108,6 +158,7 @@ def render(case_id: str) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", required=True, help="arch-umon-012 / arch-umon-013")
+    ap.add_argument("--mode", default="hmon", choices=("hmon", "smon", "umon"))
     ap.add_argument("--out", default=None, help="输出 .S（缺省 stdout）")
     args = ap.parse_args(argv)
     carrier = load_carrier()
@@ -115,7 +166,7 @@ def main(argv=None) -> int:
         print("gen_fence_rtl: 未知 case %r（允许 %s）"
               % (args.only, list(carrier.CASES)), file=sys.stderr)
         return 2
-    text = render(args.only)
+    text = render(args.only, args.mode)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
     else:

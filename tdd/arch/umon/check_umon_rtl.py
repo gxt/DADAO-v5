@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""`tdd/arch/umon/check_umon_rtl.py` — cfx0 的 RTL（chipyard）承载薄壳。
+"""`tdd/arch/umon/check_umon_rtl.py` — cfx0 的 RTL（chipyard）承载入口。
 
-`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现承载；cfx0 的
-RTL 探针是既有的 `check_fence_rtl.py`（fence 放行/保留面），本文件只做接口
-适配，不复制判据：
+`run_arch.py` 的 chipyard 后端按 `check_<cfx_dir>_rtl.py` 发现承载；本文件只做
+分派，不复制判据：
 
-  * `arch-umon-012`（fence 放行面，hmon 腿）与 `arch-umon-013`（保留面，hmon）
-    → `check_fence_rtl.py --only <id> --sim … --signature-out …`；
-  * `arch-umon-011`（三模式寄存器面）在 RTL 上没有等价承载（U/S 进入链不在
-    RTL step5 路径，且 RTL 的 cfx0 cg6 与 QEMU 尚未同口径）⇒ 返回 77（GAP），
-    由 `rtl-coverage.yaml` 的登记说明，不静默按 hmon 跑；
-  * 非 hmon 模式返回 77（`DIV-09` 同型：cfx0 的 S/U 承载未接）。
+  * `arch-umon-011`（三模式寄存器面）→ `check_mode_env_rtl.py`（同 body/同期望）；
+  * `arch-umon-012`（fence 放行面，hmon/smon/umon）与 `arch-umon-013`（保留面，
+    hmon）→ `check_fence_rtl.py`；
+  * 未登记 case 返回 77（GAP，由 `rtl-coverage.yaml` 说明）。
 
 用法（`run_arch.py` chipyard 后端契约）：
-    check_umon_rtl.py --only arch-umon-012 --sim PATH --mode hmon \\
+    check_umon_rtl.py --only arch-umon-011 --sim PATH --mode hmon \\
         --work-dir DIR --signature-out PATH [--timeout N]
 退出码：0 通过；1 判据失败；2 用法/缺件；77 已登记缺口（GAP）。
 """
@@ -33,10 +30,15 @@ sys.path.insert(0, str(_REPO / "tdd" / "shared"))
 import chipyard_libs  # noqa: E402
 
 GAP_RC = 77
+MODE_ENV_RTL = _HERE.with_name("check_mode_env_rtl.py")
 FENCE_RTL = _HERE.with_name("check_fence_rtl.py")
 DEFAULT_SIM = (_REPO / ".work" / "source" / "chipyard" / "sims" / "verilator"
                / "simulator-chipyard.harness-WumingVastConfig")
-SUPPORTED = ("arch-umon-012", "arch-umon-013")
+CASES = {
+    "arch-umon-011": (MODE_ENV_RTL, ("hmon", "smon", "umon")),
+    "arch-umon-012": (FENCE_RTL, ("hmon", "smon", "umon")),
+    "arch-umon-013": (FENCE_RTL, ("hmon",)),
+}
 
 
 def main(argv=None) -> int:
@@ -50,25 +52,32 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--selfcheck", action="store_true")
     args = ap.parse_args(argv)
-    # 子 fence 会自己 `setpgrp()` 脱组；禁掉它，SIGTERM 由本驱动的组杀覆盖。
     child_env = dict(os.environ)
     child_env[chipyard_libs.KEEP_PG_ENV] = "1"
     if args.selfcheck:
-        # `run_arch --self-test` 只调本文件：转发 fence RTL 的自检。
+        rc = subprocess.call([sys.executable, str(MODE_ENV_RTL), "--selfcheck"],
+                             env=child_env)
+        if rc != 0:
+            return rc
         return subprocess.call([sys.executable, str(FENCE_RTL), "--selfcheck"],
                                env=child_env)
-    if args.mode != "hmon":
-        print("GAP  %s --mode %s: cfx0 的 S/U RTL 承载未接（DIV-09 同型）"
-              % (args.only, args.mode))
-        return GAP_RC
-    if args.only not in SUPPORTED:
+    if args.only not in CASES:
         print("GAP  %s: cfx0 的 RTL 承载只登记 %s（其余由 QEMU/gem5 承载）"
-              % (args.only, list(SUPPORTED)))
+              % (args.only, list(CASES)))
         return GAP_RC
-    cmd = [sys.executable, str(FENCE_RTL), "--only", args.only,
+    driver, modes = CASES[args.only]
+    if args.mode not in modes:
+        print("GAP  %s --mode %s: 不在 RTL 承载支持集 %s（见 modes.yaml）"
+              % (args.only, args.mode, list(modes)))
+        return GAP_RC
+    cmd = [sys.executable, str(driver), "--only", args.only,
            "--sim", str(Path(args.sim).resolve()),
            "--work-dir", str(Path(args.work_dir).resolve()),
            "--timeout", str(args.timeout)]
+    if driver == FENCE_RTL:
+        cmd += ["--mode", args.mode]
+    elif args.mode != "hmon":
+        cmd += ["--mode", args.mode]
     if args.signature_out:
         cmd += ["--signature-out", str(Path(args.signature_out).resolve())]
     return subprocess.call(cmd, env=child_env)

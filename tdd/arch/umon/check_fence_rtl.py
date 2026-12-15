@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -42,6 +43,11 @@ LDS = _HERE.with_name("fence_rtl.lds")
 DEFAULT_SIM = (_REPO / ".work" / "source" / "chipyard" / "sims" / "verilator"
                / "simulator-chipyard.harness-WumingVastConfig")
 TIMEOUT = 900
+MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}
+CFX2_RE = re.compile(
+    r"cfx2 ip=0x(?P<ip>[0-9a-f]+) ha=\s*(?P<ha>\d+) cg=\s*(?P<cg>\d+) "
+    r"rc=\s*(?P<rc>\d+) write=\s*(?P<w>\d) ok=\s*(?P<ok>\d) "
+    r"mode=\s*(?P<mode>\d+)")
 
 
 class SetupError(RuntimeError):
@@ -69,7 +75,7 @@ def _run(cmd, timeout=120):
         return -2, (exc.stdout or b"").decode("utf-8", "replace")
 
 
-def build(case_id: str, work: Path) -> Path:
+def build(case_id: str, work: Path, mode: str = "hmon") -> Path:
     gen = _load_gen()
     carrier = gen.load_carrier()
     bin_dir = _paths.host_toolchain_bin()
@@ -79,14 +85,14 @@ def build(case_id: str, work: Path) -> Path:
         if not path.is_file():
             raise SetupError("缺件 %s（make install-host）" % path)
     work.mkdir(parents=True, exist_ok=True)
-    asm = work / ("fence_%s.S" % case_id)
-    asm.write_text(gen.render(case_id), encoding="utf-8")
-    obj = work / ("fence_%s.o" % case_id)
+    asm = work / ("fence_%s_%s.S" % (case_id, mode))
+    asm.write_text(gen.render(case_id, mode), encoding="utf-8")
+    obj = work / ("fence_%s_%s.o" % (case_id, mode))
     rc, out = _run([str(llvm_mc), "--triple=dadao-unknown-elf", "-filetype=obj",
                     "-I", str(_REPO), str(asm), "-o", str(obj)])
     if rc != 0:
         raise SetupError("llvm-mc 失败 rc=%d: %s" % (rc, out[-400:]))
-    elf = work / ("fence_%s.elf" % case_id)
+    elf = work / ("fence_%s_%s.elf" % (case_id, mode))
     rc, out = _run([str(ld_lld), "-T", str(LDS), str(obj), "-o", str(elf)])
     if rc != 0:
         raise SetupError("ld.lld 失败 rc=%d: %s" % (rc, out[-400:]))
@@ -109,26 +115,26 @@ def selfcheck() -> int:
     if not LDS.is_file():
         problems.append("缺链接脚本 %s" % LDS)
     for case_id in carrier.CASES:
-        text = gen.render(case_id)
         probes = carrier.case_probes(case_id)
         want = carrier.expected_values(probes, carrier.illi_cause())
-        n_word = text.count(".dd.t32")
-        n_rec = text.count("__REC")
-        if n_word != len(probes) or n_rec != len(probes):
-            problems.append("%s: .dd.t32 %d / __REC %d ≠ %d 个 probe"
-                            % (case_id, n_word, n_rec, len(probes)))
-            continue
-        # 每个编码值必须与 carrier 的 fence_word 一致（回读校验）
-        words = [line.split(".dd.t32")[1].split("@@")[0].strip()
-                 for line in text.splitlines() if ".dd.t32" in line]
-        got = [int(w, 16) for w in words]
         exp_words = [carrier.fence_word(p[1], p[2], p[3], p[4]) for p in probes]
-        if got != exp_words:
-            problems.append("%s: 生成编码与 fence_word 不一致" % case_id)
-        else:
-            print("  PASS  %s: %d 个 probe，编码回读一致，期望 %s"
-                  % (case_id, len(probes),
-                     ", ".join("%#x" % w for w in want)))
+        for mode in carrier.CASE_MODES.get(case_id, ("hmon",)):
+            text = gen.render(case_id, mode)
+            n_word = text.count(".dd.t32")
+            n_rec = text.count("__REC")
+            if n_word != len(probes) or n_rec != len(probes):
+                problems.append("%s/%s: .dd.t32 %d / __REC %d ≠ %d 个 probe"
+                                % (case_id, mode, n_word, n_rec, len(probes)))
+                continue
+            words = [line.split(".dd.t32")[1].split("@@")[0].strip()
+                     for line in text.splitlines() if ".dd.t32" in line]
+            got = [int(w, 16) for w in words]
+            if got != exp_words:
+                problems.append("%s/%s: 生成编码与 fence_word 不一致"
+                                % (case_id, mode))
+            else:
+                print("  PASS  %s/%s: %d 个 probe，编码回读一致"
+                      % (case_id, mode, len(probes)))
     print("-" * 72)
     if problems:
         for p in problems:
@@ -139,20 +145,39 @@ def selfcheck() -> int:
     return 0
 
 
+def observed_modes(log: Path):
+    modes = set()
+    if not log.is_file():
+        return []
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = CFX2_RE.search(line)
+        if not m:
+            continue
+        if int(m.group("ha")) == 3 and int(m.group("cg")) == 7 \
+                and int(m.group("rc")) == 63 and int(m.group("w")) == 0:
+            modes.add(int(m.group("mode")))
+    return sorted(modes)
+
+
 def run_case(case_id: str, sim: Path, work: Path, timeout: int,
-             signature_out: Path = None) -> int:
+             signature_out: Path = None, mode: str = "hmon") -> int:
     gen = _load_gen()
     carrier = gen.load_carrier()
     if case_id not in carrier.CASES:
         print("check_fence_rtl: 未知 case %r（允许 %s）"
               % (case_id, list(carrier.CASES)), file=sys.stderr)
         return 2
+    if mode not in carrier.CASE_MODES.get(case_id, ()):
+        print("check_fence_rtl: %s 不允许 mode %s（允许 %s）"
+              % (case_id, mode, list(carrier.CASE_MODES.get(case_id, ()))),
+              file=sys.stderr)
+        return 2
     if not sim.is_file():
         raise SetupError("缺 RTL 仿真器: %s（--sim 或 chipyard Vast 构建）" % sim)
-    elf = build(case_id, work)
+    elf = build(case_id, work, mode)
     outdir = work / "sim"
     result = chipyard_engine.run(str(elf), str(outdir), sim=str(sim),
-                                 timeout=timeout)
+                                 timeout=timeout, verbose=True)
     probes = carrier.case_probes(case_id)
     want = carrier.expected_values(probes, carrier.illi_cause())
     problems = []
@@ -179,11 +204,15 @@ def run_case(case_id: str, sim: Path, work: Path, timeout: int,
     else:
         problems.extend("签名流: " + p
                         for p in _signature.compare(got, want))
+    modes = observed_modes(outdir / "sim.log")
+    if modes != [MODE_CODE[mode]]:
+        problems.append("运行模式未观测到：期望 body 内 cfx2 mode=%d，实际 %r"
+                        % (MODE_CODE[mode], modes))
     if signature_out is not None:
         signature_out.parent.mkdir(parents=True, exist_ok=True)
         signature_out.write_bytes(blob)
-    print("  %-4s rtl        %-22s rc=%s slots=%s"
-          % ("PASS" if not problems else "FAIL", case_id,
+    print("  %-4s rtl        %-22s mode=%s rc=%s slots=%s"
+          % ("PASS" if not problems else "FAIL", case_id, mode,
              result.get("guest_exit"), got))
     for p in problems:
         print("  [FAIL] %s" % p)
@@ -194,6 +223,7 @@ def main(argv=None) -> int:
     chipyard_libs.guard_process_group()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None)
+    ap.add_argument("--mode", default="hmon", choices=("hmon", "smon", "umon"))
     ap.add_argument("--sim", default=str(DEFAULT_SIM))
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--timeout", type=int, default=TIMEOUT)
@@ -211,7 +241,8 @@ def main(argv=None) -> int:
     work = work.resolve()
     try:
         return run_case(args.only, Path(args.sim).resolve(), work, args.timeout,
-                        Path(args.signature_out) if args.signature_out else None)
+                        Path(args.signature_out) if args.signature_out else None,
+                        mode=args.mode)
     except SetupError as exc:
         print("check_fence_rtl: SETUP: %s" % exc, file=sys.stderr)
         return 2
