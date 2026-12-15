@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..97838e4
+index 0000000..200de0c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,781 @@
+@@ -0,0 +1,791 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard,
@@ -366,11 +366,21 @@ index 0000000..97838e4
 +  io.issue.ready := !unitBusy && !io.result.valid && (isMul || isDiv || isFp)
 +
 +  val issueFire = io.issue.fire
-+  // Operand/control image kept stable for units whose outputs/muxes read the
-+  // issue bus combinationally after `start`.
++  // Registered launch boundary: the issue handshake captures the request image
++  // and launch pulse; unit `start`/operands see only the registered `busR` on
++  // the following cycle.  The calibrated wait counters cover this cycle.
 +  val busR = RegInit(0.U.asTypeOf(new WuqingMcIssue))
++  val launchR = RegInit(false.B)
 +  when(issueFire) { busR := ib }
-+  val ub = Mux(issueFire, ib, busR)
++  launchR := issueFire
++  val lb = busR
++  val lIsMul = lb.alu === WuqingAlu.MUL.U
++  val lIsDiv = lb.alu === WuqingAlu.DIV.U || lb.alu === WuqingAlu.REM.U
++  val lFpAddOp = lb.fpOp === WuqingFpOp.ADD.U || lb.fpOp === WuqingFpOp.SUB.U
++  val lFpMulOp = lb.fpOp === WuqingFpOp.MUL.U
++  val lFpFmaOp = lb.fpOp === WuqingFpOp.FMA.U
++  val lFpSlowOp = lb.fpOp === WuqingFpOp.DIV.U || lb.fpOp === WuqingFpOp.ROOT.U ||
++    lb.fpOp === WuqingFpOp.REM.U
 +
 +  // ---- integer multiply ----------------------------------------------------
 +  /** Width-scaled divide latency: 64-bit = `divLatency`, narrow = `W + 3`. */
@@ -380,7 +390,7 @@ index 0000000..97838e4
 +  val mulLat = mulLatency.U(8.W)
 +  val fpLat = Mux(ib.isFo, fpDivFo.U(8.W), fpDivFt.U(8.W))
 +
-+  imul.io.start := issueFire && isMul
++  imul.io.start := launchR && lIsMul
 +  // `WumingMul`/`WumingDiv` latch their operands and flags at `start` but keep
 +  // using `io.opWidth` *live* for the result's width mask / sign extension, so
 +  // the bit width must stay stable until the unit reports `done`.  Driving it
@@ -417,7 +427,7 @@ index 0000000..97838e4
 +  imul.io.signed := Mux(mulPend, mulS, ib.signedOp)
 +  imul.io.wide := Mux(mulPend, mulW, ib.wide)
 +
-+  idiv.io.start := issueFire && isDiv
++  idiv.io.start := launchR && lIsDiv
 +  when(PlusArg("trace-dbg", 0, "wuqing div start debug", width = 1) === 1.U &&
 +    issueFire && isDiv) {
 +    printf(p"WuqingDivStart: a=0x${Hexadecimal(ib.a)} b=0x${Hexadecimal(ib.b)} " +
@@ -438,35 +448,35 @@ index 0000000..97838e4
 +    ib.fpOp === WuqingFpOp.REM.U
 +  val fpShallow = isFp && !(fpAddOp || fpMulOp || fpFmaOp || fpSlowOp)
 +
-+  fpAdd.io.start := issueFire && fpAddOp
-+  fpAdd.io.isFo := ub.isFo
-+  fpAdd.io.subOp := ub.fpOp === WuqingFpOp.SUB.U
-+  fpAdd.io.mode := ub.mode
-+  fpAdd.io.a := ub.a
-+  fpAdd.io.b := ub.b
++  fpAdd.io.start := launchR && lFpAddOp
++  fpAdd.io.isFo := lb.isFo
++  fpAdd.io.subOp := lb.fpOp === WuqingFpOp.SUB.U
++  fpAdd.io.mode := lb.mode
++  fpAdd.io.a := lb.a
++  fpAdd.io.b := lb.b
 +
-+  fpMul.io.start := issueFire && fpMulOp
-+  fpMul.io.isFo := ub.isFo
-+  fpMul.io.mode := ub.mode
-+  fpMul.io.a := ub.a
-+  fpMul.io.b := ub.b
++  fpMul.io.start := launchR && lFpMulOp
++  fpMul.io.isFo := lb.isFo
++  fpMul.io.mode := lb.mode
++  fpMul.io.a := lb.a
++  fpMul.io.b := lb.b
 +
-+  fpFma.io.start := issueFire && fpFmaOp
-+  fpFma.io.isFo := ub.isFo
-+  fpFma.io.mode := ub.mode
-+  fpFma.io.a := ub.a
-+  fpFma.io.b := ub.b
-+  fpFma.io.c := ub.c
++  fpFma.io.start := launchR && lFpFmaOp
++  fpFma.io.isFo := lb.isFo
++  fpFma.io.mode := lb.mode
++  fpFma.io.a := lb.a
++  fpFma.io.b := lb.b
++  fpFma.io.c := lb.c
 +
-+  fpSlow.io.start := issueFire && fpSlowOp
-+  fpSlow.io.kind := MuxLookup(ub.fpOp, WumingFpSlowKind.DIV)(Seq(
++  fpSlow.io.start := launchR && lFpSlowOp
++  fpSlow.io.kind := MuxLookup(lb.fpOp, WumingFpSlowKind.DIV)(Seq(
 +    WuqingFpOp.DIV.U -> WumingFpSlowKind.DIV,
 +    WuqingFpOp.ROOT.U -> WumingFpSlowKind.SQRT,
 +    WuqingFpOp.REM.U -> WumingFpSlowKind.REM))
-+  fpSlow.io.isFo := ub.isFo
-+  fpSlow.io.mode := ub.mode
-+  fpSlow.io.a := ub.a
-+  fpSlow.io.b := ub.b
++  fpSlow.io.isFo := lb.isFo
++  fpSlow.io.mode := lb.mode
++  fpSlow.io.a := lb.a
++  fpSlow.io.b := lb.b
 +
 +  // Shallow lanes read the latched operand image below, not the live issue bus.
 +  fpArith.io.kind := MuxLookup(fpUnitOp, WumingFPArithOp.MIN)(Seq(

@@ -137,7 +137,7 @@
   4. **控制转移目标与条件**：`ip + (imms18<<2)`、`rbHA + rdHB + (imms12<<2)`，结果整 64 位写 `rb0`（提交时）、取 `rb0[47:0]` 作下一条地址（`sdd/spec/SimRISC-06`、`ADR-0012` D8.3）；8 种条件按数据值判定（无标志寄存器，`sdd/spec/SimRISC-00 §3.2`）。控制转移结果寄存到 `ex2mem`，**由 MEM 发起重定向**（EX 不直接 redirect；`ret` 的 MemRAS 目标在 MEM 读出）。
   5. **RAS 判定**：`call`/`ret` 的 C1–C3b / D1–D4b 合法性与压/弹类型判定（`sdd/spec/SimRISC-00 §2.4.1–2.4.2`），判定通过后产生 `rasOp` 随流水到 WB，由 WB 提交更新；EX 不写 RA。
   6. **MALIGN 与例外检测**：MALIGN（唯一吃操作数地址的例外检查）；`cfx2rd` 的权限/寄存器合法性结果选择；检测到的例外候选寄存到 `ex2mem`，**提交在 WB**。
-  7. **MDU 发射**：`mul`/`div`/`fp`/`fpSlow`/FMA 经 request/ready 握手发射到统一写回队列/MDU（§5.3）；架构退休与 FCSR 副作用在 WB 提交。
+  7. **MDU 发射**：`mul`/`div`/`fp`/`fpSlow`/FMA 经 request/ready 握手发射到统一写回队列/MDU（§5.3）；架构退休与 FCSR 副作用在 WB 提交。**MDU 发射判定与单元启动分拍**：发射握手拍在 `WuqingMdu` 捕获请求镜像 `busR` 与启动脉冲 `launchR`（寄存边界），下一拍从寄存镜像驱动 `imul`/`idiv`/`fpAdd`/`fpMul`/`fpFma`/`fpSlow` 的 `start`/操作数；单元内部延迟结构不变。
   8. **不做架构写**：EX 不写寄存器堆、RAS、ip、FCSR、Gewu。
 - **入口寄存器**：`id2ex_*`（含 `law_ill`、`fp_info`、`srcC`、`seq`）。
 - **出口寄存器 `ex2mem_*`**：`ip`、`seq`、`res`（单结果）、`dst[]`、`dst_grp`、`wb_cnt`、`mem_req{en,we,size,addr[47:0],st_data}`、控制转移 `{taken, target, is_ctrl}`、`ras_op`、`mdu_issue/tag`、`exc`（候选与优先级输入）、`cfx_cmd`/`cfx_*`（供 MEM 检测、WB 提交）、`fp_info`、`inst`/`ctrl`。
@@ -253,6 +253,7 @@
 
 ### 5.3 多周期单元（MDU）写回
 
+- **发射判定与单元启动分拍（寄存边界）**：EX 的 `mc` request/ready 握手（含 `flush`/`mcOlderBusy`/`out.ready` 控制）只驱动 `WuqingMdu` 的发射请求寄存器 `busR`/`launchR`（发射握手拍捕获；`launchR` 为寄存启动脉冲）；单元 `start` 与操作数只看下一拍的寄存镜像（`lb = busR`），不从 MEM/WB 状态到多周期单元内部建立同拍组合路径。calibrated 等待计数覆盖该发射拍（各单元内部 `done` 相对等待计数有 ≥3 拍余量），指令级延迟与拍数不变。
 - **统一写回队列**：`mul`/`div`/`fp`/`fpSlow`/FMA 共用一个**统一写回队列**仲裁（MDU 完成 → 统一队列/WB 仲裁）；WB 写口只从队列/WB 提交路径取结果；**单元内部延迟结构不变**。
 - **WB 单一退休点**：MDU 指令的**架构退休与副作用统一在 WB commit 时发生**——单元完成时不直接成架构写，不直接改 `ip`/FCSR/寄存器组；结果先入队列，WB 按程序序取到对应 `seq` 的结果后才提交并拆出写口条目入 wbq。
 - **FCSR sticky**：FP 结果的累计 `fflags` 只在**非丢弃提交**时 OR 进 FCSR `[4:0]`；正常 `rf0` 掩码写也只在提交时生效；被丢弃/杀死的年轻 MDU 结果不得改 FCSR。
@@ -523,6 +524,20 @@
   - **修复结构（寄存边界，+1 拍）**：`WuqingMemIter` 读口请求由寄存状态（`curR`/`elemCur`/`auxReady`）驱动，响应捕获到 `auxCaptured` 寄存器；分类/打包与 `resBuf` 写只取 `auxCaptured`，不再把 ID/RF/RAS 读口与 `WumingClassify`/`resBuf` 写在同拍串联；`stm`/块复制/分类首元素多 1 拍填充，`blockModel` 由 `(1, 6, 2)` 变 `(1, 6, 3)`（模型 `1×N + 6×beats + 3`），275 镜像总 span **3507716** 拍、解码指令 **537679**（S5–S17 实测不变，S18 见 §6.3）；`semi` 服务号读由 `semiPending` 在 `accept` 后一拍固定读 `rd16`，`ex2mem.inst` 的输入译码不再驱动辅助读口。
   - **输入绑定与两频记录（fresh gen-collateral、只记录）**：交付补丁集私有树 `check-patch-tree` 13 补丁集/547 patches OK、`check-source-state` chipyard `base+1 clean=True content=OK`；fresh `WuqingTinyFPGAConfig` payload `bc51e6cf9d57` 由 fresh gen + 版图壳体现场重算并与 50/100 MHz P&R 日志一致；报告均 `Design State: Routed`。50 MHz WNS `+1.578` / TNS `0.000` / failing `0/172806` / LUT `94036` / FF `62746` / BRAM36 `64`（tile `68`）/ DSP `38`；100 MHz WNS `-2.202` / TNS `-4745.034` / failing `7448/172984` / LUT `95979` / FF `62814` / BRAM36 `64`（tile `68`）/ DSP `38`。
   - **top-100 路径族与结构归类**：目标旧族（`ex2mem_* → mem/resBuf_*`）50 MHz top-100 **100/100 → 0/100**、100 MHz top-100 **5/100 → 0/100**，fresh 两频 top-100 均消失；新 `auxCaptured`/`auxReady` 寄存边界在两频 top-100 均未出现，无新跨模块组合长锥（定向注入恢复旧组合路径/去掉寄存边界时结构断言可达 FAIL）。50 MHz top-100 现为：92 条预存 `MEM 状态/ready/redirect → EX/MDU 发射门 → fpSlow 内部` 跨模块路径（27 级，worst 18.339 ns，logic 2.309 / route 16.030，归为应寄存/MCP 遗留长路径）——该族为**结构预存**（本变更集只动 `WuqingMemory`/`WuqingParams`、未碰 `Core`/`Execute`/`Mdu`），其 18.339 ns worst 属**本次 P&R 延迟上浮**（056 50M top-100 末位 17.485、无 fpSlow 行）；故 50 MHz WNS `+1.832→+1.578` 的归因是「目标旧族 100/100→0/100 消除后，worst 由旧族 18.079 换源为预存 MEM→MDU 18.339 的路由重排上浮」，非旧族仍存。4 条 WB `pushIdx → wbq entries`（2 级 route 主导）、3 条 WB 写口/前推回 ID（允许表）、1 条 ID 段内 RAS 读口（23 级，16.993 ns）；50 MHz 放松流下 top-100 延迟 17.39–18.34 ns（均 ≥15 ns，只记录）。100 MHz top-100 为：83 条 `head_inst → ID/IBuf/Frontend` 单拍 40–44 级长组合锥（ID/IBuf 段内 54 条、Frontend 段内 29 条；最差 slack `-2.202` / 11.479 ns，属 ID 单拍长锥、另案裁定/修复）与 17 条同一预存 `MEM→EX/MDU/fpSlow` 跨模块路径（worst `-2.12`）。**不宣称整体结构通过**：目标族已按结构判据消除且无新跨模块长锥，但预存 `MEM→EX/MDU/fpSlow` 应寄存/MCP 长路径、50 MHz route 主导近周期路径与 ID 单拍 42–44 级长锥仍登记另立。
+
+- **MDU 发射判定与单元启动分拍修复后实测（只作记录；非目标/非判据，历史事实口径）**：修复前目标长锥 `mem/state_reg[1] → EX/MDU 发射门 → fpSlow/remFo/rmagZ_reg[43]`（基线 18.339 ns / 27 级 / logic 2.309 / route 16.030 = 87.4%，50 MHz WNS `+1.578`；target family `mem/state → fpSlow` 结构问题）逐段分解（Q→D 18.116 ns + C→Q 0.223 ns）：
+
+  | 段 | 路径/所属模块 | delay (ns) | 级数 |
+  |---|---|---|---|
+  | 1 | `mem/state_reg` → `mem/single` 响应/重定向组合 `singleRedirect`（MEM 单次状态/响应/重定向） | 4.154 | 5 |
+  | 2 | `singleRedirect` → Core `flushYoung`/`ready` → EX/MDU 发射门 `mc.valid`（跨模块控制线） | 4.322 | 3 |
+  | 3 | `mc.valid` → `fpSlow` 启动/内部状态装入（`divPend`/`passBitsZ`/`busR_a` 等） | 3.146 | 2 |
+  | 4 | `fpSlow` 内部数据通路（`maZ` → 6×CARRY4 → `rmagZ`） | 6.494 | 17 |
+  | — | 合计（Q→D 18.116 + C→Q 0.223） | 18.339 | 27 |
+
+  - **修复结构（寄存/MCP 边界，0 拍）**：`WuqingMdu` 在 `issueFire` 拍捕获请求镜像 `busR`（既有寄存器）与新增 `launchR`，下一拍从寄存镜像 `lb = busR` 驱动 `imul`/`idiv`/`fpAdd`/`fpMul`/`fpFma`/`fpSlow` 的 `start`/操作数，删除 `ub = Mux(issueFire, ib, busR)`；EX/MDU 发射判定（`mc.valid`/`mc.ready`/`mcOlderBusy`/`flush`/`out.ready`）只驱动 MDU 发射请求寄存器（`busR`/`launchR`/`*Pend`/`dst`/`seq`/`wait`），不再与单元启动同拍串联；`fpSlow` 单元内部延迟结构不变（不改 wuming/Gewu/`sdd/`）。各 MDU 单元内部 `done` 相对 calibrated 等待计数余量 ≥3 拍，发射寄存一拍由等待计数吸收 ⇒ 指令级延迟不变（**0 拍保持**）：275 镜像总 span **3507716** 拍、解码指令 **537679**，逐镜像周期与改前相等；S5–S18/参数/偏置不变（§6.3/§7）。
+  - 输入绑定与两频记录（fresh gen-collateral、只记录）：交付补丁集私有树 `check-patch-tree` 13 补丁集/548 patches OK、`check-source-state` chipyard `base+1 clean=True content=OK`；fresh `WuqingTinyFPGAConfig` payload `54fedf24c251` 由 fresh gen + 版图壳体现场重算并与 50/100 MHz P&R 日志一致；报告均 `Design State: Routed`。50 MHz WNS `+2.401` / TNS `0.000` / failing `0/172895` / LUT `94067` / FF `62786` / BRAM36 `64`（tile `68`）/ DSP `38`；100 MHz WNS `-2.040` / TNS `-5517.903` / failing `9990/173042` / LUT `95727` / FF `62837` / BRAM36 `64`（tile `68`）/ DSP `38`。
+  - **top-100 路径族与结构归类（修复后）**：目标族（`mem/state|wb/state → EX/MDU 发射门 → fpSlow`）50 MHz top-100 **0/100**、100 MHz top-100 **0/100**，两频消失；新 `launchR`/`busR` 寄存发射边界在两频 top-100 均未出现长路径，无新跨模块组合长锥。50 MHz top-100：10 条 WB 写口预译码寄存 `rfBankOhReg → id/rf/rdMem_* CE`（允许 WB 写口；最差 17.835 ns / 1 级 / route 17.569 ns = 98.5%，route 主导只记录）、26 条 RAS 读口/影子寄存器（`entries_0_idx → oldestReg`，最差 16.906 ns / 23 级）、51 条 ID 段内 + 13 条 Frontend 段内单拍组合（含 1 条预存 `head_inst → head_inst` 43 级 / 16.238 ns，归已登记 ID/Frontend 单拍长锥）；100 MHz top-100：87 条 ID 段内 + 13 条 Frontend 段内 `head_inst → ID/IBuf` 单拍（29–31 级，最差 `-2.040` / 11.908 ns / 31 级；属已取消 059/保留单拍口径，不在本件），均为 `head_inst` 起点的段内组合。**不宣称整体结构通过**：目标族已消除且无新跨模块长锥，但预存 ID/Frontend 单拍长锥与 50 MHz route 主导近周期路径仍登记另立。
 
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
