@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/faults.hh b/src/arch/dadao/faults.hh
 new file mode 100644
-index 0000000..a472fb2
+index 0000000..cc1ac37
 --- /dev/null
 +++ b/src/arch/dadao/faults.hh
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,185 @@
 +// DADAO faults (B0 decode + B1 execution).
 +#
 +// ILLI covers illegal/reserved encodings and B1 static legality violations;
@@ -99,6 +99,41 @@ index 0000000..a472fb2
 +        fatal_if(process == nullptr,
 +                 "DADAO SE: MALIGN fault on a non-DADAO process");
 +        process->malignFault(tc, address);
++    }
++};
++
++/** Instruction-fetch alignment fault (IALIGN).
++ *
++ * IP[1:0] != 00 is checked before the fetch (spec/SimRISC-00; the first entry
++ * of the exception priority order).  The exception is precise and the IP stays
++ * at the illegal address: cause_ip == cause_info == that address.
++ * FS enters the architectural IALIGN monitor; SE delivers the guest's SIGBUS
++ * (BUS_ADRALN) with si_addr = the illegal IP, as the DADAO kernel maps
++ * DADAO_CAUSE_IALIGN.
++ */
++class IalignInstruction : public FaultBase
++{
++  private:
++    const Addr ip;
++
++  public:
++    explicit IalignInstruction(Addr addr) : ip(addr) {}
++
++    FaultName name() const override { return "Misaligned instruction fetch"; }
++
++    Addr ipValue() const { return ip; }
++
++    void
++    invoke(ThreadContext *tc, const StaticInstPtr &inst) override
++    {
++        if (isFsMachine(tc)) {
++            machineFaultAt(FaultIALIGN, ip, ip)->invoke(tc, inst);
++            return;
++        }
++        auto *process = dynamic_cast<DadaoISA::Process *>(tc->getProcessPtr());
++        fatal_if(process == nullptr,
++                 "DADAO SE: IALIGN fault on a non-DADAO process");
++        process->ialignFault(tc, ip);
 +    }
 +};
 +

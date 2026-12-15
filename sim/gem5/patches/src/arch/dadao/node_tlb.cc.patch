@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..f5fe5e1
+index 0000000..f4c5285
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,672 @@
+@@ -0,0 +1,676 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -485,6 +485,10 @@ index 0000000..f5fe5e1
 +    const Addr faultPc =
 +        (fetch && req->hasPC()) ? req->getPC() : tc->pcState().instAddr();
 +    System *system = tc->getSystemPtr();
++
++    // IALIGN is checked before the fetch and before the segment/PTW checks.
++    if (fetch && ((faultPc & 0x3) != 0 || (va & 0x3) != 0))
++        return machineFaultAt(FaultIALIGN, faultPc, faultPc);
 +
 +    // Two-axis cfx permission for direct internal-space accesses
 +    // (ADR-0045 D1/D2/D6).  The memory window is not a cfx.

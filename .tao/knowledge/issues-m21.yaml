@@ -151,7 +151,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-022（2026-12-16：SE/Vast 取指 IALIGN 检查 + 投递；SE/FS×atomic/timing/minor×QEMU/RTL 对拍；4 路注入 52/52）
   title: >-
     【P3】IALIGN 未覆盖（`m21-gem5-013` 只修数据侧 MALIGN）。无任务。
     跟进：`m21-gem5-022`（M21 补齐任务）。

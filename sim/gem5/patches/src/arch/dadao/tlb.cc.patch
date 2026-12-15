@@ -1,14 +1,15 @@
 diff --git a/src/arch/dadao/tlb.cc b/src/arch/dadao/tlb.cc
 new file mode 100644
-index 0000000..3ba1985
+index 0000000..5b9d988
 --- /dev/null
 +++ b/src/arch/dadao/tlb.cc
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,148 @@
 +// DADAO SE TLB -- direct pass-through translation plus the permission shadow.
 +#include "arch/dadao/tlb.hh"
 +
 +#include <memory>
 +
++#include "arch/dadao/faults.hh"
 +#include "arch/dadao/process.hh"
 +#include "base/logging.hh"
 +#include "cpu/thread_context.hh"
@@ -53,6 +54,17 @@ index 0000000..3ba1985
 +    // The DADAO SE TLB is only ever attached to a DADAO SE process; a
 +    // dynamic_cast here would run on every memory access.
 +    auto *process = static_cast<Process *>(tc->getProcessPtr());
++
++    // IALIGN is checked before the fetch (first in the exception priority
++    // order): the unaligned IP is carried as req->pc because the CPU masks the
++    // request address to the decoder alignment.
++    if (mode == BaseMMU::Execute) {
++        const Addr pc = req->hasPC() ? req->getPC() : MaxAddr;
++        const Addr ip = (pc != MaxAddr) ? pc : req->getVaddr();
++        if ((req->getVaddr() & 0x3) != 0 ||
++            (pc != MaxAddr && (pc & 0x3) != 0))
++            return std::make_shared<IalignInstruction>(ip);
++    }
 +
 +    if (guestAccess) {
 +        uint8_t prot = 0;
