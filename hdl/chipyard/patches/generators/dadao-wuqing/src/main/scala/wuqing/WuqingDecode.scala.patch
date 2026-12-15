@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 new file mode 100644
-index 0000000..fe1cc02
+index 0000000..2d66ff7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,196 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` instruction decode.
@@ -16,9 +16,9 @@ index 0000000..fe1cc02
 +//   * destination group and count (a `rrrr` instruction retires two), write
 +//     enable, memory kind and size, control-transfer class, cfx class;
 +//   * the three source registers in contract field order (`srcA`, `srcB`,
-+//     `srcC`; `srcC` is the third source of `cs.*` / FMA, read in the ID
-+//     second cycle §5.1);
-+//   * the immediate kind and the assembled 64-bit immediate.
++//     `srcC`; `srcC` is the third source of `cs.*` / FMA, read in the
++//     explicit third-source read cycle, §5.1);
++//   * the immediate kind (`WuqingDecode.imm` assembles the value in EX).
 +//
 +// Immediate assembly (`spec/SimRISC-00 §3.1`, `spec/SimRISC-06`): the 6-bit
 +// halves are `ha/hb/hc/hd` (bits [23:18]/[17:12]/[11:6]/[5:0]).  Only the
@@ -28,7 +28,7 @@ index 0000000..fe1cc02
 +//
 +// An encoding that no table row matches is an illegal instruction: the ID
 +// raises `ill` (ILLI) instead of executing a silent NOP.  The reserved-slot
-+// / ILLI split (`UNDI`) needs the sub-table bitmap and is a later task; every
++// / ILLI split (`UNDI`) uses the sub-table bitmap; every
 +// `contracts/opcodes.yaml` instruction is implemented here.
 +
 +package wuqing
@@ -77,7 +77,14 @@ index 0000000..fe1cc02
 +  val srcBGrp = UInt(2.W)
 +  val srcCIdx = UInt(6.W)
 +  val srcCGrp = UInt(2.W)
-+  /** The instruction has a third source (`cs.*`, FMA): ID takes two cycles. */
++  /** Source field presence (the table uses the half selector 4 for an absent
++    * source; the 6-bit register value 4 is a real register and must not be
++    * confused with absence). */
++  val srcAValid = Bool()
++  val srcBValid = Bool()
++  val srcCValid = Bool()
++  /** The instruction has a third source (`cs.*`, FMA): ID takes the explicit
++    * third-source read cycle. */
 +  val useSrcC = Bool()
 +}
 +
@@ -157,7 +164,10 @@ index 0000000..fe1cc02
 +    ctrl.srcBGrp := pick(_.src1Grp.U(2.W))
 +    ctrl.srcCIdx := half(pick(_.src2.U))
 +    ctrl.srcCGrp := pick(_.src2Grp.U(2.W))
-+    ctrl.useSrcC := pick(_.src2.U) =/= 4.U
++    ctrl.srcAValid := pick(_.src0.U) =/= 4.U
++    ctrl.srcBValid := pick(_.src1.U) =/= 4.U
++    ctrl.srcCValid := pick(_.src2.U) =/= 4.U
++    ctrl.useSrcC := ctrl.srcCValid
 +    ctrl
 +  }
 +

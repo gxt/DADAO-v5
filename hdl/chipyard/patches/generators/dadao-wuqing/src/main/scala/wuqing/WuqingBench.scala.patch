@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..f375237
+index 0000000..2994f2e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,832 @@
+@@ -0,0 +1,891 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -154,21 +154,48 @@ index 0000000..f375237
 +    val outValid = Output(Bool())
 +    val inReady = Output(Bool())
 +    val stall = Output(Bool())
-+    val secondCycle = Output(Bool())
++    val thirdPhase = Output(Bool())
 +    val outCtrl = Output(new WuqingCtrl)
 +    val outIp = Output(UInt(64.W))
 +    val outInst = Output(UInt(32.W))
 +    val outSrcA = Output(UInt(64.W))
 +    val outSrcB = Output(UInt(64.W))
 +    val outSrcC = Output(UInt(64.W))
-+    val outImm = Output(UInt(64.W))
++    val outDstOld = Output(UInt(64.W))
 +    val outExcPre = Output(UInt(16.W))
++    val outIll = Output(Bool())
++    val outFpInfo = Output(new WuqingFpInfo)
++    val outDstInfo = Output(new WuqingDstInfo)
++    val outByPassExA = Output(Bool())
++    val outByPassExB = Output(Bool())
++    val outByPassExC = Output(Bool())
++    val outByPassExDstOld = Output(Bool())
 +    val raRIdx = Output(UInt(6.W))
 +    val cfxHa = Output(UInt(6.W))
 +    val cfxCg = Output(UInt(6.W))
 +    val cfxRc = Output(UInt(6.W))
 +    val cfxRdata = Output(UInt(64.W))
 +    val cfxReadOk = Output(Bool())
++    val idExHazard = Output(Bool())
++    val idMemHazard = Output(Bool())
++    val idWbHazard = Output(Bool())
++    val idSboardHazard = Output(Bool())
++    val idLoadUse = Output(Bool())
++    // stage metadata inputs (hazard / forwarding tests)
++    val exValid = Input(Bool())
++    val exDst = Input(new WuqingDstInfo)
++    val memValid = Input(Bool())
++    val memDst = Input(new WuqingDstInfo)
++    val memFwd = Input(UInt(64.W))
++    val memCurValid = Input(Bool())
++    val memCurDst = Input(new WuqingDstInfo)
++    val wbStageValid = Input(Bool())
++    val wbDst = Input(new WuqingDstInfo)
++    val wbFwd = Input(UInt(64.W))
++    val sbDstBusy = Input(Bool())
++    val rasBusy = Input(Bool())
++    val cfxPortBusy = Input(Bool())
++    val cfxWriteBusy = Input(Bool())
 +  })
 +
 +  val id = Module(new WuqingId(params))
@@ -196,7 +223,20 @@ index 0000000..f375237
 +  id.io.auxIdx := 0.U
 +  id.io.auxRaData := 0.U
 +  id.io.cfxPermDenied := gewu.io.permDenied
-+  id.io.cfxPortBusy := false.B
++  id.io.cfxPortBusy := io.cfxPortBusy
++  id.io.cfxWriteBusy := io.cfxWriteBusy
++  id.io.sbDstBusy := io.sbDstBusy
++  id.io.rasBusy := io.rasBusy
++  id.io.exValid := io.exValid
++  id.io.exDst := io.exDst
++  id.io.memValid := io.memValid
++  id.io.memDst := io.memDst
++  id.io.memFwd := io.memFwd
++  id.io.memCurValid := io.memCurValid
++  id.io.memCurDst := io.memCurDst
++  id.io.wbStageValid := io.wbStageValid
++  id.io.wbDst := io.wbDst
++  id.io.wbFwd := io.wbFwd
 +
 +  gewu.io.addr.ha := Mux(io.gewuWen, io.gewuHa, id.io.cfxHa)
 +  gewu.io.addr.cg := Mux(io.gewuWen, io.gewuCg, id.io.cfxCg)
@@ -220,21 +260,33 @@ index 0000000..f375237
 +  io.outValid := id.io.outValid
 +  io.inReady := id.io.inReady
 +  io.stall := id.io.stall
-+  io.secondCycle := id.io.secondCycle
++  io.thirdPhase := id.io.thirdPhase
 +  io.outCtrl := id.io.outCtrl
 +  io.outIp := id.io.outIp
 +  io.outInst := id.io.outInst
 +  io.outSrcA := id.io.outSrcA
 +  io.outSrcB := id.io.outSrcB
 +  io.outSrcC := id.io.outSrcC
-+  io.outImm := id.io.outImm
++  io.outDstOld := id.io.outDstOld
 +  io.outExcPre := id.io.outExcPre
++  io.outIll := id.io.outIll
++  io.outFpInfo := id.io.outFpInfo
++  io.outDstInfo := id.io.outDstInfo
++  io.outByPassExA := id.io.outByPassExA
++  io.outByPassExB := id.io.outByPassExB
++  io.outByPassExC := id.io.outByPassExC
++  io.outByPassExDstOld := id.io.outByPassExDstOld
 +  io.raRIdx := id.io.raRIdx
 +  io.cfxHa := id.io.cfxHa
 +  io.cfxCg := id.io.cfxCg
 +  io.cfxRc := id.io.cfxRc
 +  io.cfxRdata := id.io.cfxRdata
 +  io.cfxReadOk := id.io.cfxReadOk
++  io.idExHazard := id.io.idExHazard
++  io.idMemHazard := id.io.idMemHazard
++  io.idWbHazard := id.io.idWbHazard
++  io.idSboardHazard := id.io.idSboardHazard
++  io.idLoadUse := id.io.idLoadUse
 +}
 +
 +/** Decode + EX/MEM/WB with a beat memory, RAS and the real GewuFile. */
@@ -378,7 +430,6 @@ index 0000000..f375237
 +  val gewu = Module(new GewuFile(WuqingGewuParams(params)))
 +
 +  val dec = WuqingDecode(io.inInst)
-+  val immNow = WuqingDecode.imm(io.inInst, dec)
 +
 +  // ---- special state ------------------------------------------------------
 +  val fcsr = RegInit(WuqingFcsr.reset.U(64.W))
@@ -509,8 +560,8 @@ index 0000000..f375237
 +  val id2exValid = RegInit(false.B)
 +  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
 +  val seqReg = RegInit(0.U(32.W))
-+  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
 +  val wbRedirect = wb.io.redirectValid
++  val memRedirect = mem.io.ctrlRedirectValid && !wbRedirect
 +
 +  val sbRmwDest = (dec.alu === WuqingAlu.ADD.U && dec.immKind === WuqingImm.IMMS18.U) ||
 +    (dec.alu === WuqingAlu.AIP.U)
@@ -531,10 +582,11 @@ index 0000000..f375237
 +  val mcFire = ex.io.in.fire && ex.io.sbSet
 +
 +  val idFire = io.inValid && io.inReady
-+  io.inReady := (!id2exValid || ex.io.in.ready) && !exRedirect && !wbRedirect &&
++  val idDstInfo = WuqingDst.planned(dec, io.inInst)
++  io.inReady := (!id2exValid || ex.io.in.ready) && !memRedirect && !wbRedirect &&
 +    !(cfxRd && mem.io.cfxAddrEn) &&
 +    !sbBusyA && !sbBusyB && !sbBusyC && !sbBusyDst && !mcFire
-+  val id2exKill = exRedirect || wbRedirect
++  val id2exKill = memRedirect || wbRedirect
 +  when(id2exKill) {
 +    id2exValid := false.B
 +  }.elsewhen(idFire) {
@@ -553,17 +605,21 @@ index 0000000..f375237
 +    id2ex.srcA := Mux(cfxRd, gewu.io.rdata, valA)
 +    id2ex.srcB := valB
 +    id2ex.srcC := valC
-+    id2ex.imm := immNow
 +    id2ex.dstOld := dstOld
-+    id2ex.dst0 := dec.dst0
-+    id2ex.dst1 := dec.dst1
-+    id2ex.dst0Grp := dec.dst0Grp
-+    id2ex.dst1Grp := dec.dst1Grp
++    id2ex.byPassExA := false.B
++    id2ex.byPassExB := false.B
++    id2ex.byPassExC := false.B
++    id2ex.byPassExDstOld := false.B
++    id2ex.dst0 := idDstInfo.idx0
++    id2ex.dst1 := idDstInfo.idx1
++    id2ex.dst0Grp := idDstInfo.grp0
++    id2ex.dst1Grp := idDstInfo.grp1
 +    id2ex.wbCnt := dec.wbCnt
 +    id2ex.excPre := 0.U
 +    val fpNow = WuqingFpDecode(io.inInst)
 +    id2ex.fpInfo := fpNow
-+    id2ex.lawIll := WuqingLaw.ill(dec, immNow, fpNow)
++    id2ex.lawIll := WuqingLaw.ill(dec, io.inInst, fpNow)
++    id2ex.dstInfo := idDstInfo
 +    id2ex.cfxReadOk := gewu.io.readOk
 +    id2ex.cfxPermDenied := gewu.io.permDenied
 +  }
@@ -572,26 +628,29 @@ index 0000000..f375237
 +  }.elsewhen(idFire) {
 +    seqReg := seqReg + 1.U
 +  }
-+  ex.io.in.valid := id2exValid && !wbRedirect
++  ex.io.in.valid := id2exValid && !wbRedirect && !memRedirect
 +  ex.io.in.bits := id2ex
-+  ex.io.flush := wbRedirect
++  ex.io.flush := memRedirect || wbRedirect
++  ex.io.fwdExData := 0.U
 +  ex.io.mc <> mdu.io.issue
 +  ex.io.fcsrMode := fcsr(33, 32)
 +  ex.io.fpBusy := mdu.io.fpBusy
 +  ex.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
 +  mdu.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
-+  mdu.io.exDst0Grp := id2ex.dst0Grp
-+  mdu.io.exDst0Idx := id2ex.dst0
-+  mdu.io.exDst1Grp := id2ex.dst1Grp
-+  mdu.io.exDst1Idx := id2ex.dst1
++  mdu.io.exDst0Grp := id2ex.dstInfo.grp0
++  mdu.io.exDst0Idx := id2ex.dstInfo.idx0
++  mdu.io.exDst1Grp := id2ex.dstInfo.grp1
++  mdu.io.exDst1Idx := id2ex.dstInfo.idx1
 +  ex.io.sbDst0Busy := mdu.io.exDestBusy0
 +  ex.io.sbDst1Busy := mdu.io.exDestBusy1
++  ex.io.mcOlderBusy := false.B
 +  ex.io.rasTop := ras.io.top
 +  ex.io.racnt := ras.io.racnt
 +  ex.io.mrptr := ras.io.mrptr
 +  ex.io.rasBottom := ras.io.bottom
 +  ex.io.rasBusy := (mem.io.out.valid && mem.io.out.bits.rasOp =/= WuqingRasOp.NONE.U) ||
-+    (wb.io.in.valid && wb.io.in.bits.rasOp =/= WuqingRasOp.NONE.U)
++    (wb.io.in.valid && wb.io.in.bits.rasOp =/= WuqingRasOp.NONE.U) ||
++    mem.io.rasBusy
 +
 +  ex.io.out <> mem.io.in
 +  mem.io.out <> wb.io.in
@@ -700,8 +759,8 @@ index 0000000..f375237
 +  io.wbqEmpty := wb.io.wbqEmpty
 +  io.redirectValid := wb.io.redirectValid
 +  io.redirectTarget := wb.io.redirectTarget
-+  io.frontRedirectValid := exRedirect || wbRedirect
-+  io.frontRedirectTarget := Mux(exRedirect, ex.io.out.bits.nextIp, wb.io.redirectTarget)
++  io.frontRedirectValid := memRedirect || wbRedirect
++  io.frontRedirectTarget := Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
 +  io.excCause := wb.io.in.bits.exc
 +  io.excIp := wb.io.in.bits.ip
 +  io.excInfo := wb.io.in.bits.excInfo

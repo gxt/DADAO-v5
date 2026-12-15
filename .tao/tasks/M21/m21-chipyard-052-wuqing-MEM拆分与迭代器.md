@@ -15,6 +15,15 @@
 
 本件实现 T4：按规格拆分 MEM，退出 046 的 `auxCaptured` 时序切段；允许改拍数（按实测重标）。窄元素打包（S18）在本件顺带修。
 
+## 051 接口约束（必须保持；来自 051 验收）
+
+1. `io.in.ready = state===IDLE && !mem2wbValid && !io.hold` 的「WB 空才接受」语义不可破坏（三档前推 `memValid`/`wbStageValid` 分层依赖）。
+2. `curValid`/`curDstInfo` 必须覆盖拆分后全部在途子状态（含 `PUSH && pushAfter != IDLE`），否则会漏目的冒险且 `mcOlderBusy := ex2memValid || mem2wbValid || curValid` 放过多周期发射。
+3. `ctrlRedirectValid` 保持接受拍/`ret MemRAS` 响应拍的组合脉冲且被 `wbRedirect` 屏蔽；接口语义不变。
+4. Gewu 单端口 `cfxAddrEn`/`cfxWriteBusy`/`cfxPortBusy` 仲裁时序不变（复用 Gewu 现有接口，见 057 规格）。
+5. `struct_check` 中 `memory-cur-valid`/`memory-accept-redirect`/`memory-ctrl-redirect-paths>=2`/`sv-memory-mem2wb-register` 四条源码串匹配断言须随拆分同步更新。
+6. **输入绑定**：改 `WuqingMemory` 后必须从交付源重建 SoC sim 并同步证据生成 SV/elaboration 日志；证据 sim/生成 SV 必须与交付补丁同源（`trace-id` 计数一致=0、新构建 SV 与证据 SV 逐 md5 对账，`run.sh` 检查）。
+
 ## 目标
 
 1. **单次访存级**：Rocket 式单次 `ld/st`/`lr`/`sc` 请求-响应接口（寄存/MCP 边界，不组合跨级）；大端车道、对齐/MALIGN、`fence` 语义不变。

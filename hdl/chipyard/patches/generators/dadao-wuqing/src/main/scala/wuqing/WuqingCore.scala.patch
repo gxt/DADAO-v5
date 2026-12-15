@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..ec8b302
+index 0000000..37cfcd9
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,840 @@
+@@ -0,0 +1,851 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -97,10 +97,8 @@ index 0000000..ec8b302
 +      s"redirectPenalty=${params.redirectPenalty} " +
 +      s"wbToIdBypass=${params.wbToIdBypass} " +
 +      s"memToExBypass=${params.memToExBypass} " +
-+      s"idSecondCycle=${if (params.idSecondCycle) 1 else 0} " +
-+      s"wbSecondCycle=${if (params.wbSecondCycle) 1 else 0} " +
 +      s"useVM=${params.useVM} useCache=${params.useCache} " +
-+      s"stageRegs=s0,s1,s2,fq,IBuf,ID,EX,MEM,WB")
++      s"stageRegs=s0,s1,s2,fq,IBuf,ID,EX,MEM,WB,id2ex,ex2mem,mem2wb")
 +
 +  // ---- gewu (cfx register file) port (ADR-0053 D3/D5) --------------------
 +  private val gewuParams = WuqingGewuParams(params)
@@ -159,6 +157,39 @@ index 0000000..ec8b302
 +  ras.io.setMrptr := wb.io.rasSetMrptr
 +  ras.io.mrptrIn := wb.io.rasMrptr
 +
++  // ---- §5.1 scoreboard (set at WB commit, cleared at write-port drain) ----
++  // 040's banked structure is kept: one register group per bank, each with a
++  // one-hot bank/slot write port.  A committed instruction sets the busy bit
++  // for each destination that has not landed yet (single, `rrrr` pair or block
++  // range); the write-back drain clears the bit when its owner tag matches.
++  // The ID stage tracks instructions still in EX/MEM/WB explicitly.
++  val nbusy = Seq.tabulate(4) { _ =>
++    RegInit(VecInit(Seq.fill(64)(false.B)))
++  }
++  val ntag = Seq.tabulate(4) { _ =>
++    RegInit(VecInit(Seq.fill(64)(0.U(32.W))))
++  }
++  // Set when a write to an idle slot drains; lets a block write whose early
++  // elements landed before its WB commit avoid re-booking a bit that has no
++  // future drain to clear it.
++  val ndrained = Seq.tabulate(4) { _ =>
++    RegInit(VecInit(Seq.fill(64)(false.B)))
++  }
++  val nbusyView = VecInit(nbusy)
++
++  // ---- inter-stage registers ----------------------------------------------
++  val id2exValid = RegInit(false.B)
++  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
++  val ex2memValid = RegInit(false.B)
++  val ex2mem = RegInit(0.U.asTypeOf(new WuqingExToMem))
++  val seqReg = RegInit(0.U(32.W))
++
++  val wbRedirect = wb.io.redirectValid
++  val memRedirect = mem.io.ctrlRedirectValid && !wbRedirect
++  val flushYoung = memRedirect || wbRedirect
++  val mem2wbValid = mem.io.out.valid
++  val mem2wbBits = mem.io.out.bits
++
 +  // ---- ID ----------------------------------------------------------------
 +  id.io.inValid := ibuf.io.out.valid
 +  id.io.inIp := ibuf.io.out.bits.ip
@@ -184,82 +215,72 @@ index 0000000..ec8b302
 +  id.io.auxIdx := mem.io.auxIdx
 +  mem.io.auxData := id.io.auxData
 +
-+  // ---- §5.3 normal-instruction destination scoreboard ---------------------
-+  // The WB->ID bypass only makes a write visible in the cycle it drains; every
-+  // other producer is older than the ID instruction but not yet in the register
-+  // file, so its destination must read busy and the consumer stalls in ID.
-+  // Bits are set when the instruction leaves ID and cleared by the write-back
-+  // drain (write-back queue pop / RAS write); a redirected (killed) instruction
-+  // clears its own bits so a leak cannot deadlock the ID.
-+  // One register group per bank, each with its own write port: the group field
-+  // is decoded 2->4 once and the port only ANDs the index one-hot inside the
-+  // selected bank.  `nbusyView` is the read view of the four banks used by the
-+  // three query ports, the WAW interlock and the RA-in-flight check.
-+  val nbusy = Seq.tabulate(4) { _ =>
-+    RegInit(VecInit(Seq.fill(64)(false.B)))
-+  }
-+  // Owner tag per busy bit: a write-back drain clears the bit only when it
-+  // belongs to the *newest* writer of that register.  Drains arrive in issue
-+  // order, so an older writer's drain must not release a younger writer's bit.
-+  // The tag data goes straight into the addressed bank; only the write enable
-+  // (bank one-hot & index one-hot) is decoded.
-+  val ntag = Seq.tabulate(4) { _ =>
-+    RegInit(VecInit(Seq.fill(64)(0.U(32.W))))
-+  }
-+  val nbusyView = VecInit(nbusy)
-+  val idBusyCtrl = id.io.outCtrl
-+  val idBlkCount = id.io.outImm(5, 0)
-+  val idBlockDst = idBusyCtrl.mem === WuqingMem.BLOCKLOAD.U ||
-+    (idBusyCtrl.alu === WuqingAlu.PASS.U &&
-+      idBusyCtrl.immKind === WuqingImm.IMMU6.U) ||
-+    idBusyCtrl.alu === WuqingAlu.FCLASS.U
++  id.io.exValid := id2exValid
++  id.io.exDst := id2ex.dstInfo
++  id.io.memValid := ex2memValid
++  id.io.memDst := ex2mem.dstInfo
++  id.io.memFwd := ex2mem.res0
++  id.io.memCurValid := mem.io.curValid
++  id.io.memCurDst := mem.io.curDstInfo
++  id.io.wbStageValid := mem2wbValid
++  id.io.wbDst := mem2wbBits.dstInfo
++  id.io.wbFwd := mem2wbBits.res0
 +
++  // Source scoreboard queries (ID maps its three semantic sources).
++  id.io.sbBusy := Cat(
++    mdu.io.sbBusy(2) || nbusyView(id.io.sbQ2Grp)(id.io.sbQ2Idx),
++    mdu.io.sbBusy(1) || nbusyView(id.io.sbQ1Grp)(id.io.sbQ1Idx),
++    mdu.io.sbBusy(0) || nbusyView(id.io.sbQ0Grp)(id.io.sbQ0Idx))
 +
-+  // ---- id2ex register ----------------------------------------------------
-+  val id2exValid = RegInit(false.B)
-+  val id2ex = RegInit(0.U.asTypeOf(new WuqingIdToEx))
-+  // Program-order tag: the precise-redirect kill boundary compares this
-+  // instruction's tag with the redirecting instruction's tag.
-+  val seqReg = RegInit(0.U(32.W))
-+  val exRedirect = ex.io.out.valid && ex.io.out.ready && ex.io.out.bits.exRedirect
-+  val wbRedirect = wb.io.redirectValid
++  // Destination scoreboard busy (WAW interlock on committed-un-drained writes).
++  val idDst = id.io.outDstInfo
++  val dstBusy0 = nbusyView(idDst.grp0)(idDst.idx0)
++  val dstBusy1 = idDst.two && nbusyView(idDst.grp1)(idDst.idx1)
++  val blkBusy = (for (g <- 0 until 4; i <- 0 until 64) yield {
++    val inRange = i.U.pad(8) >= idDst.idx0.pad(8) &&
++      i.U.pad(8) < (idDst.idx0.pad(8) +& idDst.blkCount.pad(8))
++    idDst.grp0 === g.U && inRange && nbusy(g)(i)
++  }).reduce(_ || _)
++  id.io.sbDstBusy := idDst.en && Mux(idDst.block, blkBusy, dstBusy0 || dstBusy1)
 +
-+  val idFire = id.io.outValid && id.io.outReady
++  // RAS / RA-in-flight interlock (§5.7): ID call/ret/RA read waits for older
++  // RAS updates or RA writes; EX call/ret waits for older stages (not self).
++  def dstTouchesRa(d: WuqingDstInfo): Bool =
++    d.en && (d.grp0 === WuqingRegGrp.RA.U ||
++      (d.two && d.grp1 === WuqingRegGrp.RA.U))
++  val exRasStage = id2exValid && (
++    id2ex.ctrl.ctrl === WuqingCtrlKind.CALL.U ||
++      id2ex.ctrl.ctrl === WuqingCtrlKind.RET.U)
++  val memRasStage = ex2memValid && (
++    ex2mem.rasOp =/= WuqingRasOp.NONE.U ||
++      ex2mem.ctrl === WuqingCtrlKind.CALL.U ||
++      ex2mem.ctrl === WuqingCtrlKind.RET.U)
++  val wbRasStage = mem2wbValid && (
++    mem2wbBits.rasOp =/= WuqingRasOp.NONE.U ||
++      mem2wbBits.setRacnt || mem2wbBits.setMrptr)
++  val raNbusy = nbusyView(WuqingRegGrp.RA.U).asUInt.orR
++  val raStageEx = id2exValid && dstTouchesRa(id2ex.dstInfo)
++  val raStageMem = ex2memValid && dstTouchesRa(ex2mem.dstInfo)
++  val raStageWb = mem2wbValid && dstTouchesRa(mem2wbBits.dstInfo)
++  val raStageCur = mem.io.curValid && dstTouchesRa(mem.io.curDstInfo)
++  val rasBusyAll = exRasStage || memRasStage || wbRasStage ||
++    mem.io.rasBusy || raNbusy || raStageEx || raStageMem || raStageCur ||
++    raStageWb
++  val rasBusyForEx = memRasStage || wbRasStage || mem.io.rasBusy ||
++    raNbusy || raStageMem || raStageCur || raStageWb
++  id.io.rasBusy := rasBusyAll
++
++  // ---- ID -> EX register (id2ex) -----------------------------------------
++  val idExReady = !id2exValid || ex.io.in.ready
 +  val mcFire = ex.io.in.fire && ex.io.sbSet
-+  // WAW interlock: a second in-flight writer of the same register would make
-+  // the per-register busy bit ambiguous (which writer owns it), so the younger
-+  // writer waits for the older write to drain.
-+  // `lr`'s architectural destination is its `srcAIdx` (the table's `dst0` is a
-+  // dummy, the value is even read back as a source for the narrow merge), so
-+  // booking/checking the dummy bit let a following consumer read the stale
-+  // register (`sc.t.nn rd5, rd2` sampled the value before the `lr` wrote rd2).
-+  val idWrDst0 = Mux(idBusyCtrl.mem === WuqingMem.LR.U,
-+    idBusyCtrl.srcAIdx, idBusyCtrl.dst0)
-+  val dstBusy = idBusyCtrl.wbEn && (
-+    nbusyView(idBusyCtrl.dst0Grp)(idWrDst0) ||
-+      (idBusyCtrl.wbCnt === 2.U && nbusyView(idBusyCtrl.dst1Grp)(idBusyCtrl.dst1)))
-+  // `RACNT`/`MRPTR` are read in EX (call/ret) and written through the
-+  // write-back queue; hold issue while an RA write is still in flight so the
-+  // next `call`/`ret` sees the architectural `ra0`.
-+  val raBusy = nbusy(WuqingRegGrp.RA).asUInt.orR
-+  id.io.outReady := (!id2exValid || ex.io.in.ready) && !exRedirect &&
-+    !wbRedirect && !mcFire && !dstBusy && !raBusy
-+  // A redirect kills the instruction in flight between ID and EX
-+  // (`id2exValid`); the payload registers are not gated by it (see below).
-+  // A MEM exception is not one: it only books the faulting instruction's
-+  // result, whose WB commit redirects one cycle later.
-+  val id2exKill = exRedirect || wbRedirect
-+  id.io.flush := id2exKill
-+  when(id2exKill) {
++  id.io.outReady := idExReady && !flushYoung && !mcFire
++  val idFire = id.io.outValid && id.io.outReady
++  id.io.flush := flushYoung
++  when(flushYoung) {
 +    id2exValid := false.B
-+  }.elsewhen(idFire) {
-+    id2exValid := true.B
-+  }.elsewhen(ex.io.in.fire) {
-+    id2exValid := false.B
++  }.elsewhen(idExReady) {
++    id2exValid := idFire
 +  }
-+  // The payload advances on `idFire` alone; a younger instruction accepted in
-+  // the cycle a redirect is raised is discarded through `id2exValid` above and
-+  // never reaches EX, whose inputs gate on that valid bit.
 +  when(idFire) {
 +    id2ex.ip := id.io.outIp
 +    id2ex.ipPlus4 := id.io.outIp + 4.U
@@ -269,43 +290,66 @@ index 0000000..ec8b302
 +    id2ex.srcA := id.io.outSrcA
 +    id2ex.srcB := id.io.outSrcB
 +    id2ex.srcC := id.io.outSrcC
-+    id2ex.imm := id.io.outImm
 +    id2ex.dstOld := id.io.outDstOld
-+    id2ex.dst0 := id.io.outCtrl.dst0
-+    id2ex.dst1 := id.io.outCtrl.dst1
-+    id2ex.dst0Grp := id.io.outCtrl.dst0Grp
-+    id2ex.dst1Grp := id.io.outCtrl.dst1Grp
++    id2ex.byPassExA := id.io.outByPassExA
++    id2ex.byPassExB := id.io.outByPassExB
++    id2ex.byPassExC := id.io.outByPassExC
++    id2ex.byPassExDstOld := id.io.outByPassExDstOld
++    id2ex.dst0 := id.io.outDstInfo.idx0
++    id2ex.dst1 := id.io.outDstInfo.idx1
++    id2ex.dst0Grp := id.io.outDstInfo.grp0
++    id2ex.dst1Grp := id.io.outDstInfo.grp1
 +    id2ex.wbCnt := id.io.outCtrl.wbCnt
 +    id2ex.excPre := id.io.outExcPre
 +    id2ex.lawIll := id.io.outIll
 +    id2ex.fpInfo := id.io.outFpInfo
++    id2ex.dstInfo := id.io.outDstInfo
 +    id2ex.cfxReadOk := id.io.outCfxReadOk
 +    id2ex.cfxPermDenied := id.io.outCfxPermDenied
 +  }
 +  when(idFire) { seqReg := seqReg + 1.U }
-+  ex.io.in.valid := id2exValid && !wbRedirect
++
++  // ---- EX ----------------------------------------------------------------
++  ex.io.in.valid := id2exValid && !flushYoung
 +  ex.io.in.bits := id2ex
-+  ex.io.flush := wbRedirect
++  ex.io.flush := flushYoung
 +  ex.io.mc <> mdu.io.issue
 +  ex.io.fcsrMode := fcsr(33, 32)
 +  ex.io.fpBusy := mdu.io.fpBusy
-+  ex.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
-+  mdu.io.exDst0Grp := id2ex.dst0Grp
-+  mdu.io.exDst0Idx := id2ex.dst0
-+  mdu.io.exDst1Grp := id2ex.dst1Grp
-+  mdu.io.exDst1Idx := id2ex.dst1
++  val rf0Older = wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0 ||
++    (mem.io.curValid && WuqingDst.hit(mem.io.curDstInfo, WuqingRegGrp.RF.U, 0.U)) ||
++    (ex2memValid && WuqingDst.hit(ex2mem.dstInfo, WuqingRegGrp.RF.U, 0.U)) ||
++    (mem2wbValid && WuqingDst.hit(mem2wbBits.dstInfo, WuqingRegGrp.RF.U, 0.U))
++  ex.io.rf0InFlight := rf0Older
++  mdu.io.rf0InFlight := rf0Older
++  ex.io.fwdExData := ex2mem.res0
 +  ex.io.sbDst0Busy := mdu.io.exDestBusy0
 +  ex.io.sbDst1Busy := mdu.io.exDestBusy1
++  ex.io.mcOlderBusy := ex2memValid || mem2wbValid || mem.io.curValid
++  mdu.io.exDst0Grp := id2ex.dstInfo.grp0
++  mdu.io.exDst0Idx := id2ex.dstInfo.idx0
++  mdu.io.exDst1Grp := id2ex.dstInfo.grp1
++  mdu.io.exDst1Idx := id2ex.dstInfo.idx1
 +  ex.io.rasTop := ras.io.top
 +  ex.io.racnt := ras.io.racnt
 +  ex.io.mrptr := ras.io.mrptr
 +  ex.io.rasBottom := ras.io.bottom
-+  ex.io.rasBusy := (mem.io.out.valid && mem.io.out.bits.rasOp =/= WuqingRasOp.NONE.U) ||
-+    (wb.io.in.valid && wb.io.in.bits.rasOp =/= WuqingRasOp.NONE.U)
-+  mdu.io.rf0InFlight := wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0
++  ex.io.rasBusy := rasBusyForEx
 +
-+  // ---- EX -> MEM -> WB ---------------------------------------------------
-+  ex.io.out <> mem.io.in
++  // ---- EX -> MEM register (ex2mem) ---------------------------------------
++  ex.io.out.ready := !ex2memValid || mem.io.in.ready
++  mem.io.in.valid := ex2memValid
++  mem.io.in.bits := ex2mem
++  when(flushYoung) {
++    ex2memValid := false.B
++  }.elsewhen(ex.io.out.ready) {
++    ex2memValid := ex.io.out.valid
++  }
++  when(ex.io.out.fire) {
++    ex2mem := ex.io.out.bits
++  }
++
++  // ---- MEM -> WB (mem2wb register) ---------------------------------------
 +  mem.io.out <> wb.io.in
 +  val wbqArb = Module(new Arbiter(new WuqingWbEntry, 2))
 +  wbqArb.io.in(0) <> mem.io.wbqPush
@@ -315,153 +359,112 @@ index 0000000..ec8b302
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
 +  mem.io.flush := wbRedirect
-+  mem.io.hold := wb.io.in.valid &&
-+    (wb.io.in.bits.exc =/= 0.U || wb.io.in.bits.redirectAtWb)
++  mem.io.hold := mem.io.out.valid &&
++    (mem.io.out.bits.exc =/= 0.U || mem.io.out.bits.redirectAtWb)
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
 +  wb.io.flush := false.B
 +
-+  // Multi-cycle units: release a busy bit when WB drains the write, and kill
-+  // operations younger than a precise redirect boundary.  The boundary is the
-+  // WB commit redirect: a MEM fault commits with a redirect one cycle after
-+  // MEM finishes it (the faulting instruction carries no RAS operation, so
-+  // the queue's RAS write port cannot stall that commit), and a multi-cycle
-+  // launch cannot coincide with it (`ex.in.valid` is masked by the redirect).
-+  // A younger unit already pending here is killed; a write enqueued in the
-+  // commit cycle is dropped by the queue front (see `WuqingWriteback`).
++  // MDU kill/release boundary (048): precise redirect is the WB commit.
 +  mdu.io.clrEn := wb.io.rfWe
 +  mdu.io.clrGrp := wb.io.rfGrp
 +  mdu.io.clrIdx := wb.io.rfIdx
-+  val wbSeq = wb.io.in.bits.seq
 +  mdu.io.killValid := wbRedirect
-+  mdu.io.killSeq := wbSeq
++  mdu.io.killSeq := wb.io.in.bits.seq
 +
-+  // Drain clear first, then the issue set: when the same register is written by
-+  // two in-flight instructions, the younger (latest) writer's bit must win.
-+  val wbBank = UIntToOH(wb.io.rfGrp, 4)
-+  val wbIdxOh = UIntToOH(wb.io.rfIdx, 64)
++  // ---- scoreboard clear (WB drain) ----------------------------------------
++  // 041's registered bank/slot one-hot selects drive the clear port too.
 +  val wbTag = VecInit(ntag.map(b => b(wb.io.rfIdx)))(wb.io.rfGrp)
-+  when(wb.io.rfWe && wbTag === wb.io.popTag) {
++  when(wb.io.rfWe) {
 +    for (g <- 0 until 4) {
-+      when(wbBank(g)) {
-+        for (i <- 0 until 64) { when(wbIdxOh(i)) { nbusy(g)(i) := false.B } }
++      when(wb.io.rfBankOh(g)) {
++        for (i <- 0 until 64) {
++          when(wb.io.rfIdxOh(i)) {
++            when(wbTag === wb.io.popTag) {
++              nbusy(g)(i) := false.B
++              ntag(g)(i) := wb.io.popTag
++              ndrained(g)(i) := true.B
++            }.elsewhen(!nbusy(g)(i)) {
++              ntag(g)(i) := wb.io.popTag
++              ndrained(g)(i) := true.B
++            }
++          }
++        }
 +      }
 +    }
 +  }
 +  val rasIdxOh = UIntToOH(ras.io.wIdx, 64)
-+  when(ras.io.wEn &&
-+    ntag(WuqingRegGrp.RA)(ras.io.wIdx) === wb.io.popTag) {
++  when(ras.io.wEn) {
 +    for (i <- 0 until 64) {
-+      when(rasIdxOh(i)) { nbusy(WuqingRegGrp.RA)(i) := false.B }
-+    }
-+  }
-+  // EX-exit release for a write the decoder booked but EX suppressed.  A
-+  // conditional write (`cs.*`) whose condition is false never reaches WB, so
-+  // the bit ID set would never clear and the next consumer of that register
-+  // would stall forever (`cs.eq rd3,[...]` false left rd3
-+  // busy and `st.o rd3,[rb30,0]` hung).  The owner tag makes the release
-+  // exact; a later writer's bit is never touched.  Memory-class instructions
-+  // also leave EX with `wbEn` false but *do* write through MEM/WB (a bare
-+  // `!wbEn` release here cleared the `ld.o` destination of the boot ROM's
-+  // hmon copy loop one cycle before the load wrote it, corrupting the copy),
-+  // so the release is restricted to the CND class, whose only suppression
-+  // reason is the false condition.  `rrrr` clears both destinations.
-+  // This block is placed *before* the ID booking below: when a younger block
-+  // writer sets the same bit in the same cycle (`dstBusy` only inspects the
-+  // block's start slot), Chisel's last-connect rule must let the writer win,
-+  // exactly like the per-register tag invariant promises.
-+  val exOut = mem.io.in.bits
-+  when(mem.io.in.fire && !exOut.wbEn && exOut.alu === WuqingAlu.CND.U) {
-+    val exBank0 = UIntToOH(exOut.dst0Grp, 4)
-+    val exOh0 = UIntToOH(exOut.dst0, 64)
-+    val exTag0 = VecInit(ntag.map(b => b(exOut.dst0)))(exOut.dst0Grp)
-+    when(exTag0 === exOut.seq) {
-+      for (g <- 0 until 4) {
-+        when(exBank0(g)) {
-+          for (i <- 0 until 64) { when(exOh0(i)) { nbusy(g)(i) := false.B } }
-+        }
-+      }
-+    }
-+    val exBank1 = UIntToOH(exOut.dst1Grp, 4)
-+    val exOh1 = UIntToOH(exOut.dst1, 64)
-+    val exTag1 = VecInit(ntag.map(b => b(exOut.dst1)))(exOut.dst1Grp)
-+    when(exOut.wbCnt === 2.U && exTag1 === exOut.seq) {
-+      for (g <- 0 until 4) {
-+        when(exBank1(g)) {
-+          for (i <- 0 until 64) { when(exOh1(i)) { nbusy(g)(i) := false.B } }
++      when(rasIdxOh(i)) {
++        when(ntag(WuqingRegGrp.RA)(i) === wb.io.popTag) {
++          nbusy(WuqingRegGrp.RA)(i) := false.B
++          ntag(WuqingRegGrp.RA)(i) := wb.io.popTag
++          ndrained(WuqingRegGrp.RA)(i) := true.B
++        }.elsewhen(!nbusy(WuqingRegGrp.RA)(i)) {
++          ntag(WuqingRegGrp.RA)(i) := wb.io.popTag
++          ndrained(WuqingRegGrp.RA)(i) := true.B
 +        }
 +      }
 +    }
 +  }
-+  // A destination in the 0 slot of a bank that discards it (`rd0`, `rb0`)
-+  // never reaches the write port, so booking a busy bit would leave it set
-+  // forever (`cfx2rd ..., rd0` deadlocked the next reader of rd0).
-+  def droppedDst(grp: UInt, idx: UInt): Bool =
-+    (grp === WuqingRegGrp.RD.U || grp === WuqingRegGrp.RB.U) && idx === 0.U
-+  // The destination index arrives one-hot from ID (registered with the control
-+  // package); the port only ANDs it with the bank one-hot.
-+  val idBank0 = UIntToOH(idBusyCtrl.dst0Grp, 4)
-+  val idBank1 = UIntToOH(idBusyCtrl.dst1Grp, 4)
-+  val idDst0Oh = id.io.outDst0Onehot
-+  val idDst1Oh = id.io.outDst1Onehot
-+  when(idFire && idBusyCtrl.wbEn) {
-+    when(idBlockDst) {
-+      // A block destination is a range, not one index: the range compare stays
-+      // per bank.
++
++  // ---- scoreboard set (WB commit) -----------------------------------------
++  val wbDst = mem.io.out.bits.dstInfo
++  val wbCommitTag = mem.io.out.bits.seq
++  val wbEnd = wbDst.idx0.pad(8) +& wbDst.blkCount.pad(8)
++  val wbDrainNow = wb.io.rfWe && wb.io.popTag === wbCommitTag
++  val rasDrainNow = ras.io.wEn && wb.io.popTag === wbCommitTag
++  def alreadyLanded(g: Int, i: Int): Bool =
++    !nbusy(g)(i) && ndrained(g)(i) && ntag(g)(i) === wbCommitTag
++  def drainingNow(g: Int, i: Int): Bool =
++    (wbDrainNow && wb.io.rfGrp === g.U && wb.io.rfIdx === i.U) ||
++      (if (g == WuqingRegGrp.RA) rasDrainNow && ras.io.wIdx === i.U
++       else false.B)
++  when(wb.io.commit && wbDst.en) {
++    when(wbDst.block) {
 +      for (g <- 0 until 4) {
-+        when(idBank0(g)) {
++        when(wbDst.grp0 === g.U) {
 +          for (i <- 0 until 64) {
-+            when(idBlkCount =/= 0.U && i.U >= idBusyCtrl.dst0 &&
-+              i.U < (idBusyCtrl.dst0 +& idBlkCount) &&
-+              !droppedDst(g.U, i.U)) {
++            when(i.U.pad(8) >= wbDst.idx0.pad(8) &&
++              i.U.pad(8) < wbEnd && !WuqingDst.drop(g.U, i.U) &&
++              !alreadyLanded(g, i) && !drainingNow(g, i)) {
 +              nbusy(g)(i) := true.B
-+              ntag(g)(i) := seqReg
++              ntag(g)(i) := wbCommitTag
++              ndrained(g)(i) := false.B
 +            }
 +          }
 +        }
 +      }
 +    }.otherwise {
 +      for (g <- 0 until 4) {
-+        when(idBank0(g) && !droppedDst(g.U, idWrDst0)) {
++        when(wbDst.grp0 === g.U && !WuqingDst.drop(g.U, wbDst.idx0)) {
 +          for (i <- 0 until 64) {
-+            when(idDst0Oh(i)) {
++            when(mem.io.out.bits.dst0Oh(i) &&
++              !alreadyLanded(g, i) && !drainingNow(g, i)) {
 +              nbusy(g)(i) := true.B
-+              ntag(g)(i) := seqReg
++              ntag(g)(i) := wbCommitTag
++              ndrained(g)(i) := false.B
 +            }
 +          }
 +        }
 +      }
 +      for (g <- 0 until 4) {
-+        when(idBank1(g) && idBusyCtrl.wbCnt === 2.U &&
-+          !droppedDst(g.U, idBusyCtrl.dst1)) {
++        when(wbDst.two && wbDst.grp1 === g.U &&
++          !WuqingDst.drop(g.U, wbDst.idx1)) {
 +          for (i <- 0 until 64) {
-+            when(idDst1Oh(i)) {
++            when(mem.io.out.bits.dst1Oh(i) &&
++              !alreadyLanded(g, i) && !drainingNow(g, i)) {
 +              nbusy(g)(i) := true.B
-+              ntag(g)(i) := seqReg
++              ntag(g)(i) := wbCommitTag
++              ndrained(g)(i) := false.B
 +            }
 +          }
 +        }
 +      }
 +    }
 +  }
-+  // A redirect empties the pipeline: the redirecting instruction and every
-+  // younger one is killed, and a killed instruction never pushes its write, so
-+  // its bit must go too — otherwise the ID stalls forever (every image with a
-+  // `trap`/fault/`escape` hung after a few hundred
-+  // retirements).  Older writes still in the queue land within `wbqDepth`
-+  // cycles, before the re-fetched instruction reaches ID (>= 4 cycle penalty).
-+  when(exRedirect || wbRedirect) {
-+    for (g <- 0 until 4) {
-+      for (i <- 0 until 64) { nbusy(g)(i) := false.B }
-+    }
-+  }
-+
-+
-+  id.io.sbBusy := Cat(
-+    mdu.io.sbBusy(2) || nbusyView(id.io.sbQ2Grp)(id.io.sbQ2Idx),
-+    mdu.io.sbBusy(1) || nbusyView(id.io.sbQ1Grp)(id.io.sbQ1Idx),
-+    mdu.io.sbBusy(0) || nbusyView(id.io.sbQ0Grp)(id.io.sbQ0Idx))
 +
 +  // ---- Gewu --------------------------------------------------------------
 +  // The single register port is shared: ID reads for `cfx2rd`; MEM owns it for
@@ -475,6 +478,15 @@ index 0000000..ec8b302
 +  id.io.cfxReadOk := gewu.io.readOk
 +  id.io.cfxPermDenied := gewu.io.permDenied
 +  id.io.cfxPortBusy := mem.io.cfxAddrEn
++  val id2exCfxWrite = id2exValid && (
++    id2ex.ctrl.cfx === WuqingCfx.CFX2RC.U ||
++      id2ex.ctrl.cfx === WuqingCfx.TRAP.U ||
++      id2ex.ctrl.cfx === WuqingCfx.ESCAPE.U)
++  val ex2memCfxWrite = ex2memValid && (
++    ex2mem.cfx === WuqingCfx.CFX2RC.U ||
++      ex2mem.cfx === WuqingCfx.TRAP.U ||
++      ex2mem.cfx === WuqingCfx.ESCAPE.U)
++  id.io.cfxWriteBusy := id2exCfxWrite || ex2memCfxWrite
 +  gewu.io.excp.valid := mem.io.excpValid
 +  gewu.io.excp.targetSel := mem.io.excpTargetSel
 +  gewu.io.excp.targetHa := mem.io.excpTargetHa
@@ -498,14 +510,13 @@ index 0000000..ec8b302
 +  gewu.io.intr.ack := false.B
 +
 +  // ---- redirect / flush --------------------------------------------------
-+  frontend.io.redirectValid := exRedirect || wbRedirect
-+  frontend.io.redirectTarget := Mux(exRedirect, ex.io.out.bits.nextIp,
-+    wb.io.redirectTarget)
-+  // `flush` without a target would reload the reset vector; a pending
-+  // exception waits for its own WB commit redirect instead.
++  frontend.io.redirectValid := memRedirect || wbRedirect
++  frontend.io.redirectTarget :=
++    Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
 +  frontend.io.flush := false.B
-+  io.redirect.valid := wbRedirect
-+  io.redirect.target := wb.io.redirectTarget
++  io.redirect.valid := memRedirect || wbRedirect
++  io.redirect.target :=
++    Mux(wbRedirect, wb.io.redirectTarget, mem.io.ctrlRedirectTarget)
 +
 +  // ---- fetch port (028) --------------------------------------------------
 +  private val fetchWindows: Seq[(BigInt, BigInt)] =

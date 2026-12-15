@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..e397f40
+index 0000000..344aeb5
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,76 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny`) chipyard configurations.
@@ -57,12 +57,6 @@ index 0000000..e397f40
 +      (WumingTinyAddressMap.hmonBase, WumingTinyAddressMap.hmonSize))),
 +    semiMailbox = Some((WumingTinyAddressMap.sramBase + 0x110,
 +                       WumingTinyAddressMap.sramBase + 0x118)),
-+    // Split ID decode and operand selection into two register stages (the
-+    // 100 MHz `ibuf/head -> srcA` cone of §6.3).
-+    // Dropping this line silently reverts to single-cycle ID (275 images take
-+    // 2772506 cycles instead of 2804278) and brings the `ibuf -> srcA` cone
-+    // back.
-+    idSecondCycle = true,
 +    traceField = traceField)) ++
 +  new chipyard.config.AbstractConfig)
 +

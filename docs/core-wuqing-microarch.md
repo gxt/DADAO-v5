@@ -568,3 +568,23 @@
 | 8 异步中断边界不变量：只在指令边界、停发射排空老指令（含 wbq 空/MDU/store）、不 flush/abort wbq、按 seq 只杀年轻、swym 不取、pending 只 ack 清 | §5.5.2、§8、W14 | `只在指令边界进入`、`不 flush/不 abort wbq`、`不丢不乱`、`按 seq 只杀年轻`、`swym`、`源 pending 只在软件 ack 清除` |
 | 9 频率：100 MHz 不作目标、50 MHz 不作退化目标；结构判据=寄存/MCP；Gewu 复用接口（组合读+寄存提交/输出，长路径内部 MCP/寄存）；频率只记录 | §1.1、§6.1、§6.2、§7.1、§8 | `100 MHz 不作目标`、`50 MHz 也不是可接受的退化目标`、`跨模块/长组合锥一律寄存边界或 MCP`、`GewuFile`、`频率实测只作记录` |
 | 与 Rocket 不冲突项：立即数在 EX、ILLI 合法性 ID 用指令位判、三档前推+显式冒险+scoreboard 置位 WB、控制转移 EX 算/MEM 重定向、异常检测各级/WB 提交 | §1.2、§2.3–§2.6、§5.1、§5.4、§5.5、`ADR-0069` D2 | `ImmGen`、`ILLI 合法性在 ID`、`EX/MEM/WB → ID`、`id_ex`/`id_mem`/`id_wb`、`scoreboard 置位在 WB`、`EX 计算`、`由 MEM 发起重定向`、`提交在 WB` |
+
+## 附录 B. T3 实现偏差回填（ID/EX/MEM 主干与冒险）
+
+> 本节记录 ID/EX/MEM 主干与冒险重整（RTL 落地）相对 §1–§5 规格的实现细节与已登记直通；不改变 §1–§5 的语义口径。
+
+- **级间边界**：显式 `id2ex`（ID→EX）与 `ex2mem`（EX→MEM）寄存器；`mem2wb`（MEM→WB）寄存器位于 `WuqingMemory` 内（`mem2wbValid`/`mem2wb`），所有指令经 EX→MEM→WB；`WuqingCore` 参数 dump 增列 `id2ex,ex2mem,mem2wb`。
+- **ID 单拍与第三源**：`WuqingId` 每拍读 A/B 两源（`cs.*`/FMA 外）并完成显式冒险；`cs.*`/FMA 首拍锁存控制/源值/ILLI/FP 形式/目的描述子并强制进入 1 拍 `thirdPhase`，下一拍只从 port0 读第三源并发射，不重放首拍。`WuqingCtrl` 增加 `srcAValid`/`srcBValid`/`srcCValid`，区分源字段 4（缺省）与真实寄存器 4。删除 `idSecondCycle`/`wbSecondCycle` 参数与配置、ID1/ID2 寄存级与 `second` 重放。
+- **立即数与合法性**：`WuqingDecode.imm(inst, ctrl)` 在 `WuqingExecute` 内组合生成执行立即数；`WuqingLaw.ill(c, inst, fpInfo)` 在 ID 直接读指令位（`hd`/`hc`/`hb`/`w18`）和译码字段判 ILLI/UNDI，不依赖 EX 的立即数结果。
+- **三档前推与显式冒险**：EX 档（`byPassExA/B/C/DstOld`）在 ID 只记录标签，下一拍在 EX 从 `ex2mem.res0` 取值（不跨 ID→EX 组合直读 EX 输出）；MEM 档在 ID 直接取 `ex2mem.res0`；WB 档在 ID 取 `mem2wbBits.res0`；同拍 WB 写口排空值经 `wbEn/wbGrp/wbIdx/wbData` 直取。仅单结果普通写直接前推；多目的、MDU、load、cfx、RAS/FCSR、CND、RA 走 `idExHazard`/`idMemHazard`/`idWbHazard`/`idSboardHazard`/`idLoadUse` 显式冒险或 scoreboard。WAW 覆盖 EX/MEM/MEM-cur/WB 目的重叠；Memory 暴露 `curValid`/`curDstInfo` 覆盖多周期 MEM 在途目的（含 `PUSH` 且 `pushAfter != IDLE`）。
+- **scoreboard 边界**：忙位在 WB 提交（`when(wb.io.commit && wbDst.en)`）按单目的/双目的/块范围置位；`ndrained` 以属主 tag 记录非 busy 槽的排空（配合 `alreadyLanded`/`drainingNow` 避免块传送提前排空元素重复置位并处理同拍 drain）；清位在 WB 写口排空（沿用 041 的 bank/槽一位热码 `rfBankOh`/`rfIdxOh`）与 RAS 写口排空；MDU 忙位与 `nbusy` 按三个语义源查询。保留 040/042 的 bank/一位热码写口结构与 041 的 RegFile 写口结构。
+- **控制转移与 MEM 重定向**：EX 计算 `exRedirect`/`nextIp` 并寄存进 `ex2mem`；Memory 在接受拍顶部对 `ib.exRedirect` 统一置 `ctrlRedirectValid`/`ctrlRedirectTarget := ib.nextIp`（覆盖 C3b SPILLPUSH call 路径）；`ret` 的 MemRAS 目标在 MEM 响应拍得到后重定向，并补 push ret 目的写条目；WB 提交重定向优先于 MEM，`flushYoung` 同时清 `id2ex`/`ex2mem`/ID/EX 与前端年轻标记。
+- **互锁补充与异常**：`cfx2rd` 在 `cfxWriteBusy`（`id2ex`/`ex2mem` 存在 `CFX2RC`/`TRAP`/`ESCAPE`）时 stall，避免 Gewu 写前读旧值；多周期发射等待 `mcOlderBusy`（更老 EX/MEM/MEM-cur 指令未提交）以保程序序；异常检测分布保持 ID（ILLI/UNDI）/EX（MALIGN、RAS 等）/MEM（访存/帧相关）/WB 提交，Gewu 事件仍按现有接口收集。
+- **跨级组合直通（已登记允许表）**：除下列路径外无跨级组合数据直通；各项来源均为级间/状态寄存器：
+  1. ID 读 Gewu 组合读（`cfx2rd` 的 `addr` 来自核寄存、结果同拍捕获到核寄存器/`id2ex`）；
+  2. MEM 辅助读口（`mem.io.auxGrp/auxIdx` 由 Memory 状态/`cur` 寄存组合驱动 ID 读口，读回 `auxData` 给 MEM 当拍使用，供 `stm`/`ldm`/`ld.t` 等使用）；
+  3. MEM 重定向（`ex2mem` 寄存 → MEM 组合 `ctrlRedirectValid` → Frontend/ID/EX 清年轻与游标重载）；
+  4. WB 写口同拍排空回 ID（`mem2wb` 寄存 → WB 写口 `rfWe/rfData` → ID `wbData`，源为 `mem2wb` 寄存）；
+  5. 现有 MDU 发射/写回队列与 `ras` 影子/读口（队列与影子寄存输出），不新增跨模块数据弧；
+  6. Memory 多周期在途目的 `mem.io.curValid/curDstInfo → ID`（`cur`/`state` 寄存，用于 RAW/WAW/load-use 冒险与 WAW 重叠）；
+  7. FCSR 串行化 `ex.io.rf0InFlight ← wb.io.rf0Push/rf0Pending`（WB 写回队列寄存状态；同源含 `mem.io.curRf0` 与在途 rf0 目的比较）。

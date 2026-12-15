@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..e91ab5d
+index 0000000..f54caef
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,268 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -13,13 +13,111 @@ index 0000000..e91ab5d
 +package wuqing
 +
 +import chisel3._
++import chisel3.util._
++
++/** Destination-write descriptor carried with every pipeline stage.  It is
++  * the single source for explicit hazards (`id_ex`/`id_mem`/`id_wb`), the
++  * three-tier forwarding enable and the WB scoreboard set at commit. */
++class WuqingDstInfo extends Bundle {
++  /** The instruction writes at least one architectural register. */
++  val en = Bool()
++  /** A single ordinary result is available for EX/MEM/WB forwarding. */
++  val single = Bool()
++  /** A block destination range: `blkCount` slots from `idx0` in `grp0`. */
++  val block = Bool()
++  /** Two destinations (`rrrr`): `(grp0,idx0)` and `(grp1,idx1)`. */
++  val two = Bool()
++  val grp0 = UInt(2.W)
++  val idx0 = UInt(6.W)
++  val grp1 = UInt(2.W)
++  val idx1 = UInt(6.W)
++  val blkCount = UInt(6.W)
++  /** The result comes from a memory response (load-use interlock). */
++  val load = Bool()
++}
++
++object WuqingDst {
++  def drop(grp: UInt, idx: UInt): Bool =
++    (grp === WuqingRegGrp.RD.U || grp === WuqingRegGrp.RB.U) && idx === 0.U
++
++  /** Whether `(grp, idx)` is one of the written destinations. */
++  def hit(d: WuqingDstInfo, grp: UInt, idx: UInt): Bool = {
++    val idx7 = idx.pad(7)
++    val start7 = d.idx0.pad(7)
++    val end7 = start7 + d.blkCount.pad(7)
++    val blkHit = d.block && d.grp0 === grp &&
++      idx7 >= start7 && idx7 < end7
++    val s0 = d.grp0 === grp && d.idx0 === idx
++    val s1 = d.two && d.grp1 === grp && d.idx1 === idx
++    d.en && Mux(d.block, blkHit, s0 || s1)
++  }
++
++  private def overlaps(ga: UInt, ia: UInt, ca: UInt,
++                       gb: UInt, ib: UInt, cb: UInt): Bool = {
++    val ia7 = ia.pad(7)
++    val ib7 = ib.pad(7)
++    val ca7 = ca.pad(7)
++    val cb7 = cb.pad(7)
++    (ga === gb) && ia7 < (ib7 + cb7) && ib7 < (ia7 + ca7)
++  }
++
++  /** Whether two destination descriptors write any common register. */
++  def overlap(a: WuqingDstInfo, b: WuqingDstInfo): Bool = {
++    val aTwo = a.two && !a.block
++    val bTwo = b.two && !b.block
++    val aCnt = Mux(a.block, a.blkCount, 1.U)
++    val bCnt = Mux(b.block, b.blkCount, 1.U)
++    val a0b0 = overlaps(a.grp0, a.idx0, aCnt, b.grp0, b.idx0, bCnt)
++    val a0b1 = bTwo && overlaps(a.grp0, a.idx0, aCnt, b.grp1, b.idx1, 1.U)
++    val a1b0 = aTwo && overlaps(a.grp1, a.idx1, 1.U, b.grp0, b.idx0, bCnt)
++    val a1b1 = aTwo && bTwo &&
++      overlaps(a.grp1, a.idx1, 1.U, b.grp1, b.idx1, 1.U)
++    a.en && b.en && (a0b0 || a0b1 || a1b0 || a1b1)
++  }
++
++  /** ID-stage planned descriptor from the decoded control package. */
++  def planned(c: WuqingCtrl, inst: UInt): WuqingDstInfo = {
++    val d = WireDefault(0.U.asTypeOf(new WuqingDstInfo))
++    val isLr = c.mem === WuqingMem.LR.U
++    val d0 = Mux(isLr, c.srcAIdx, c.dst0)
++    val isBlock = c.mem === WuqingMem.BLOCKLOAD.U ||
++      (c.alu === WuqingAlu.PASS.U && c.immKind === WuqingImm.IMMU6.U &&
++        c.mem === WuqingMem.NONE.U) ||
++      c.alu === WuqingAlu.FCLASS.U
++    val isRrrr = c.wbCnt === 2.U
++    val isMc = c.alu === WuqingAlu.MUL.U || c.alu === WuqingAlu.DIV.U ||
++      c.alu === WuqingAlu.REM.U ||
++      (c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U)
++    val blockCnt = inst(5, 0)
++    val drop0 = drop(c.dst0Grp, d0)
++    val drop1 = drop(c.dst1Grp, c.dst1)
++    val en = c.wbEn && Mux(isBlock, true.B,
++      Mux(isRrrr, !(drop0 && drop1), !drop0))
++    val single = c.wbEn && !isBlock && !isRrrr && !isMc &&
++      c.mem === WuqingMem.NONE.U && c.cfx === WuqingCfx.NONE.U &&
++      c.ctrl === WuqingCtrlKind.NONE.U && c.alu =/= WuqingAlu.CND.U &&
++      c.dst0Grp =/= WuqingRegGrp.RA.U &&
++      !(c.dst0Grp === WuqingRegGrp.RF.U && d0 === 0.U) &&
++      !drop0
++    d.en := en
++    d.single := single
++    d.block := isBlock && c.wbEn
++    d.two := isRrrr && !isBlock && c.wbEn
++    d.grp0 := c.dst0Grp
++    d.idx0 := d0
++    d.grp1 := c.dst1Grp
++    d.idx1 := c.dst1
++    d.blkCount := blockCnt
++    d.load := c.mem === WuqingMem.LOAD.U || c.mem === WuqingMem.LR.U ||
++      c.mem === WuqingMem.SC.U || c.mem === WuqingMem.BLOCKLOAD.U
++    d
++  }
++}
 +
 +/** ID -> EX (`docs/core-wuqing-microarch.md` §2.4). */
 +class WuqingIdToEx extends Bundle {
 +  val ip = UInt(64.W)
-+  /** `ip + 4`: the call return address and the sequential next IP.  Registered
-+    * at the ID->EX boundary; its 48-bit increment is part of the ID cycle, not
-+    * of the EX RAS legality compare. */
++  /** `ip + 4`: the call return address and the sequential next IP. */
 +  val ipPlus4 = UInt(64.W)
 +  val inst = UInt(32.W)
 +  /** Program-order tag (precise-redirect kill boundary). */
@@ -28,9 +126,15 @@ index 0000000..e91ab5d
 +  val srcA = UInt(64.W)
 +  val srcB = UInt(64.W)
 +  val srcC = UInt(64.W)
-+  val imm = UInt(64.W)
 +  /** Old destination value for `add.si`/`aip.si` read-modify-write. */
 +  val dstOld = UInt(64.W)
++  /** Source selectors for the EX-stage (id2ex) forwarding tier: the value is
++    * resolved in the EX cycle from `ex2mem.res0` (registered), never from a
++    * combinational EX->ID path. */
++  val byPassExA = Bool()
++  val byPassExB = Bool()
++  val byPassExC = Bool()
++  val byPassExDstOld = Bool()
 +  val dst0 = UInt(6.W)
 +  val dst1 = UInt(6.W)
 +  val dst0Grp = UInt(2.W)
@@ -38,15 +142,11 @@ index 0000000..e91ab5d
 +  val wbCnt = UInt(2.W)
 +  /** Fetch-side exception candidate (WuqingFetchExc kind, 8 bits used). */
 +  val excPre = UInt(16.W)
-+  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID:
-+    * EX used to decode `inst` again for the FP form checks, the `isClassify`
-+    * exclusion of `useMdu` and the MDU operand control. */
++  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID. */
 +  val fpInfo = new WuqingFpInfo
-+  /** ILLI legality pre-computed in ID2 (`WuqingLaw.ill`): every term is a
-+    * function of the control package and the immediate, so the OR-tree is
-+    * registered here instead of sitting in the EX cycle ahead of the MEM fault
-+    * dispatch and the MDU kill. */
++  /** ILLI legality pre-computed in ID from instruction bits/control fields. */
 +  val lawIll = Bool()
++  val dstInfo = new WuqingDstInfo
 +  val cfxReadOk = Bool()
 +  val cfxPermDenied = Bool()
 +}
@@ -66,6 +166,9 @@ index 0000000..e91ab5d
 +  val dst1Grp = UInt(2.W)
 +  val wbCnt = UInt(2.W)
 +  val wbEn = Bool()
++  /** Destination metadata used by the MEM/WB forwarding tiers, hazards and the
++    * WB scoreboard set. */
++  val dstInfo = new WuqingDstInfo
 +  /** ALU class (`WuqingAlu`); MEM needs `PASS` to recognise block copies and
 +    * `FCLASS` to classify a block of `rf` registers. */
 +  val alu = UInt(6.W)
@@ -121,6 +224,11 @@ index 0000000..e91ab5d
 +  val redirectTarget = UInt(64.W)
 +  /** Sequential / EX-computed next IP when `redirectAtWb` is false. */
 +  val nextIp = UInt(64.W)
++  /** Destination descriptor and forwarded single-result value. */
++  val dstInfo = new WuqingDstInfo
++  val dst0Oh = UInt(64.W)
++  val dst1Oh = UInt(64.W)
++  val res0 = UInt(64.W)
 +  /** RAS update applied at commit. */
 +  val rasOp = UInt(3.W)
 +  val rasData = UInt(64.W)

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..dd7e097
+index 0000000..ddfe0d8
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,685 @@
+@@ -0,0 +1,727 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage,
@@ -81,9 +81,15 @@ index 0000000..dd7e097
 +  * operand values; only MALIGN does, and that one stays in EX.
 +  */
 +object WuqingLaw {
-+  def ill(c: WuqingCtrl, imm: UInt, fpInfo: WuqingFpInfo): Bool = {
-+    val blkCount = imm(5, 0)
-+    val imm6 = imm(5, 0)
++  def ill(c: WuqingCtrl, inst: UInt, fpInfo: WuqingFpInfo): Bool = {
++    // ILLI legality reads instruction bits / decode fields only; the
++    // execution immediate is generated in EX (`WuqingDecode.imm`).
++    val hd = inst(5, 0)
++    val hc = inst(11, 6)
++    val hb = inst(17, 12)
++    val w18 = Cat(hb, hc, hd)
++    val imm6 = Mux(c.immKind === WuqingImm.IMMU6.U, hd, 0.U)
++    val blkCount = imm6
 +    val d0 = c.dst0
 +    val d0g = c.dst0Grp
 +    val isRrrr = c.wbCnt === 2.U
@@ -115,7 +121,7 @@ index 0000000..dd7e097
 +    val rrrrSameIll = isRrrr && d0 === c.dst1
 +    val lrHbIll = isLr && d0 =/= 0.U
 +    val scRd0Ill = isSc && d0 === 0.U
-+    val retIll = isRet && d0 === 0.U && imm =/= 0.U
++    val retIll = isRet && d0 === 0.U && w18 =/= 0.U
 +    // A block load may start at index 0 in the RF and RA banks (rf0 is a real
 +    // register; `ra0` is read/write), but `rd0`/`rb0` are the zero/IP registers
 +    // (`ldm {rd0:rd1}` / `{rb0:rb1}` are ILLI).
@@ -136,15 +142,15 @@ index 0000000..dd7e097
 +    // Only the immediate form is shift-range checked; the register form masks
 +    // the count (`orrr` folds modulo the width), so `srcBValid` short-circuits
 +    // the comparison and `imm(5,0)` is the value compared here.
-+    val shamtOk = c.srcBIdx =/= 4.U || imm(5, 0) < widthBits
++    val shamtOk = c.srcBValid || imm6 < widthBits
 +    val shiftIll = (c.alu === WuqingAlu.SHL.U || c.alu === WuqingAlu.ROL.U ||
 +      c.alu === WuqingAlu.SHR.U) && !shamtOk
 +    // `fence` SBZ: `immu18[17:12]` (the `hb` byte) must be 0.
 +    val fenceIll = c.cfx === WuqingCfx.FENCE.U && c.cfxCg =/= 0.U
 +    val swymIll = c.immKind === WuqingImm.IMMU18.U &&
-+      c.cfx === WuqingCfx.NONE.U && imm(17, 12) =/= 0.U
++      c.cfx === WuqingCfx.NONE.U && hb =/= 0.U
 +    // `rev.<size>` unit size must be a power of two below the operand size.
-+    val revK = imm(5, 0)
++    val revK = imm6
 +    val revKOnehot = revK =/= 0.U && ((revK & (revK - 1.U)) === 0.U)
 +    val revS = MuxLookup(c.opWidth, 64.U)(Seq(
 +      0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
@@ -155,7 +161,7 @@ index 0000000..dd7e097
 +      ((c.cfxHa >= 6.U && c.cfxHa <= 14.U) ||
 +        (c.cfxHa >= 16.U && c.cfxHa <= 31.U) ||
 +        (c.cfxHa >= 34.U && c.cfxHa <= 60.U))
-+    val escapeImmIll = c.cfx === WuqingCfx.ESCAPE.U && imm =/= 0.U
++    val escapeImmIll = c.cfx === WuqingCfx.ESCAPE.U && w18 =/= 0.U
 +    // Register block copy (`rd2rd`/`rb2rb`/`rf2rf`): `PASS` with an immu6
 +    // element count and **no** memory operand.
 +    val blkCopy = c.alu === WuqingAlu.PASS.U &&
@@ -208,6 +214,12 @@ index 0000000..dd7e097
 +  val sbDst1Busy = Input(Bool())
 +  /** This firing instruction sets a scoreboard busy bit (one ID bubble). */
 +  val sbSet = Output(Bool())
++  /** An older pipeline instruction has not yet committed at WB; multi-cycle
++    * launch waits so retirement order stays program order. */
++  val mcOlderBusy = Input(Bool())
++  /** Registered EX result of the older id2ex instruction (EX-tier delayed
++    * bypass value; `ex2mem.res0`). */
++  val fwdExData = Input(UInt(64.W))
 +  /** This instruction writes `rf0` (normal path: FCSR serialisation). */
 +  val rf0Write = Output(Bool())
 +  // RAS state (architectural state lives in WuqingRas, updated by WB)
@@ -230,10 +242,12 @@ index 0000000..dd7e097
 +  val in = io.in.bits
 +  val c = in.ctrl
 +  val ip = in.ip
-+  val srcA = in.srcA
-+  val srcB = in.srcB
-+  val srcC = in.srcC
-+  val imm = in.imm
++  // Immediate generation lives in EX (the ID stage no longer assembles one).
++  val imm = WuqingDecode.imm(in.inst, c)
++  val srcA = Mux(in.byPassExA, io.fwdExData, in.srcA)
++  val srcB = Mux(in.byPassExB, io.fwdExData, in.srcB)
++  val srcC = Mux(in.byPassExC, io.fwdExData, in.srcC)
++  val dstOldV = Mux(in.byPassExDstOld, io.fwdExData, in.dstOld)
 +
 +  // ---- width helpers -------------------------------------------------------
 +  val widthBits = MuxLookup(c.opWidth, 64.U)(Seq(
@@ -251,7 +265,7 @@ index 0000000..dd7e097
 +  }
 +
 +  // ---- operand selection ---------------------------------------------------
-+  val srcBValid = c.srcBIdx =/= 4.U
++  val srcBValid = c.srcBValid
 +  /** Second ALU operand: the second source, or the immediate when absent. */
 +  val aluB = Mux(srcBValid, srcB, imm)
 +  val shiftSrc = Mux(srcBValid, srcB, imm)
@@ -338,7 +352,7 @@ index 0000000..dd7e097
 +  // separate `dstOld` field read by ID's auxiliary port.
 +  val modSrcA = Mux(
 +    (c.alu === WuqingAlu.ADD.U && c.immKind === WuqingImm.IMMS18.U) ||
-+      c.alu === WuqingAlu.AIP.U, in.dstOld, srcA)
++      c.alu === WuqingAlu.AIP.U, dstOldV, srcA)
 +  val addRes = extWidth(modSrcA + aluB, widthBits, c.signed)
 +  val subRes = extWidth(srcA - aluB, widthBits, c.signed)
 +  /** `aip.si`: `IP + (imms18 << 12)` (4 KiB units, `spec/SimRISC-05 §4`). */
@@ -551,7 +565,8 @@ index 0000000..dd7e097
 +  // The launch is gated by the redirect only (`flush`).  A launch in the cycle
 +  // a MEM fault is raised stays pending in the MDU and is killed by the
 +  // faulting instruction's WB commit redirect.
-+  io.mc.valid := io.in.valid && useMdu && !io.flush
++  val mcCan = !io.mcOlderBusy
++  io.mc.valid := io.in.valid && useMdu && !io.flush && mcCan
 +  private val mcDbgOn =
 +    PlusArg("trace-dbg", 0, "wuqing mdu issue debug", width = 1) === 1.U
 +  when(mcDbgOn && io.mc.valid) {
@@ -576,7 +591,7 @@ index 0000000..dd7e097
 +  io.mc.bits.dst0Grp := d0g
 +  io.mc.bits.dst1 := d1
 +  io.mc.bits.dst1Grp := d1g
-+  io.mc.bits.dstOld := in.dstOld
++  io.mc.bits.dstOld := dstOldV
 +  io.mc.bits.seq := in.seq
 +  io.sbSet := useMdu
 +  io.rf0Write := rf0Write
@@ -600,7 +615,7 @@ index 0000000..dd7e097
 +  // instruction in EX when a fault is raised is discarded through
 +  // `id2exValid` when the faulting instruction commits its redirect.
 +  io.in.ready := Mux(io.in.valid && useMdu,
-+    io.mc.ready && !io.flush, normalReady)
++    io.mc.ready && !io.flush && mcCan, normalReady)
 +
 +  val out = io.out.bits
 +  out.ip := ip
@@ -673,6 +688,33 @@ index 0000000..dd7e097
 +    Mux(in.excPre =/= 0.U, WuqingExc.CFXMEM.U, WuqingExc.NONE.U))
 +  out.exc := Mux(fetchExc =/= WuqingExc.NONE.U, fetchExc, crExc)
 +  out.excInfo := Mux(fetchExc =/= WuqingExc.NONE.U, ip, crExcInfo)
++
++  // Destination metadata for the MEM/WB forwarding tiers, hazards and the WB
++  // scoreboard set.  It reflects this cycle's actual suppression (`CND`
++  // false, an EX-visible exception) and is only meaningful for non-MDU
++  // instructions that leave EX through `ex2mem`.
++  val outD0 = Mux(isLr, lrDest, d0)
++  val outBlock = isBlockLoad || blkCopy || isClassify
++  val outDstEn = !useMdu && out.exc === WuqingExc.NONE.U &&
++    (out.wbEn || isLoad || isLr || isSc || isBlockLoad || blkCopy ||
++      isClassify)
++  val outSingle = out.wbEn && !useMdu && out.exc === WuqingExc.NONE.U &&
++    !outBlock && !isRrrr && !isMem &&
++    c.cfx === WuqingCfx.NONE.U && c.ctrl === WuqingCtrlKind.NONE.U &&
++    c.alu =/= WuqingAlu.CND.U && d0g =/= WuqingRegGrp.RA.U &&
++    !(d0g === WuqingRegGrp.RF.U && outD0 === 0.U) &&
++    !((d0g === WuqingRegGrp.RD.U || d0g === WuqingRegGrp.RB.U) &&
++      outD0 === 0.U)
++  out.dstInfo.en := outDstEn
++  out.dstInfo.single := outSingle
++  out.dstInfo.block := outBlock && outDstEn
++  out.dstInfo.two := isRrrr && !outBlock && outDstEn
++  out.dstInfo.grp0 := d0g
++  out.dstInfo.idx0 := outD0
++  out.dstInfo.grp1 := d1g
++  out.dstInfo.idx1 := d1
++  out.dstInfo.blkCount := blkCount
++  out.dstInfo.load := isLoad || isLr || isSc || isBlockLoad
 +
 +  // An EX redirect must not happen for an instruction that will fault, nor for
 +  // a RET whose target comes from MemRAS (MEM resolves it).
