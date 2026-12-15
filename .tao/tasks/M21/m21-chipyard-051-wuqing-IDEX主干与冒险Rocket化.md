@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m21-chipyard-049`（规格，T1）、`050`（前端，T2）；同组件串行
+**依赖**：`m21-chipyard-049`（规格，T1）、`057`（Gewu 复用接口规格）、`050`（前端，T2）；同组件串行
 **可并行分片**：否（`WuqingId`/`WuqingCore`/`WuqingExecute`）
 **预估**：24–40 h
 **档位**：大改（复核 ≤60 min）
@@ -20,6 +20,7 @@
 - 第三源（`cs.*`/FMA）用 **ID 显式第三源读拍**（stall 1 拍），删除 `second` 重放（如与 050 接口变化需同步）；
 - 保留 040/042 的写口按 bank/槽结构、041 的 RegFile 写口按 bank 结构与 WB 入口预译码（适配新的 ID 单拍/scoreboard 置位 WB 位置）；
 - 046 的 `auxCaptured` 在 MEM 本件不动，由 T5（052）退出。
+- 重定向接入沿用前端现有 `redirectValid`/`flushAll` 接口；Gewu 交互按 057 规格复用现有接口（组合读捕获、寄存提交/等待，不造 wrapper）。
 
 ## 目标
 

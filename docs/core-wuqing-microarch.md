@@ -11,10 +11,10 @@
 ### 1.1 设计目标与已确认口径
 
 - **目标口径（2026-12-14 用户裁定）**：以**清晰的流水线划分与结构设计**为目标，借鉴 RocketChip 的流水线划分与结构设计重整 wuqing；**100 MHz 不作本里程碑目标**，**50 MHz 也不是可接受的退化目标**（不得靠降频掩盖长路径）。**频率实测只作记录，不作降档目标**。
-- **结构判据**：跨模块 / 长组合锥一律**寄存边界或 MCP**（MCP = 跨周期握手等待，等待期内相关阶段不前进；按 request/response 完成，不假设同拍组合返回）。核侧所有 Gewu 交互一律 request/response 握手（Decoupled/Valid 或 MCP），与 M22 Gewu 结构重整（Rocket 对齐）对齐；wuqing 不重复修改 Gewu 内部实现。
+- **结构判据**：跨模块 / 长组合锥一律**寄存边界或 MCP**（MCP = 跨周期握手等待，等待期内相关阶段不前进；按 request/response 完成，不假设同拍组合返回）。Gewu 为多设计共用模块（wuqing 与 wuming 复用同一份 `dadao-gewu` 的 `GewuFile` 简单一致接口，不造私有 wrapper）：读保持**组合读**（核已寄存 `addr` → 同拍 `rdata`/`readOk`/`writeOk`/`permDenied`，终点为核寄存器），写 `wEn`/`wdata` 为提交拍输入；长路径与内部操作由 Gewu 内部 MCP/寄存承担；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，核以 holding/边界状态等待。长路径不跨模块组合直通；wuqing 不重复修改 Gewu 内部实现。
 - **D1 共享规格**（`ADR-0069` D1 / `ADR-0068` D7）：一份规格同时约束 **Minor 配置**（gem5 参数）与 **wuqing RTL**（chipyard 参数），同源项 = 功能段数 / 发射宽度 / 旁路 / scoreboard / 分支惩罚 / SRAM 延迟 / 多周期单元延迟 ⇒ 落地为 §7 的表；**wuqing 侧受 2026-12-14 新结构影响的周期项标「待重标」**，不以旧值作门控通过依据。
 - **D2 流水线结构**（`ADR-0069` D2）：Rocket 式五功能段 **Frontend（`s0/s1/s2 + fq`） → IBuf → ID → EX → MEM → WB**；ID **单拍**（取消旧 ID1/ID2 两拍机制）；所有指令经 **EX→MEM→WB** 寄存边界；初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）。
-- **D3 Gewu 边界**（`ADR-0069` D3 / `ADR-0053` D1–D7）：**Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + redirect 请求**，**不是流水级**；译码留在核内；Gewu **不驱 PC/flush**（核心驱）。核侧全部 Gewu 交互为 request/response 握手/MCP；**Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一在 WB**；`cfx2rd` 读在 ID/EX（走寄存/MCP 边界）。
+- **D3 Gewu 边界**（`ADR-0069` D3 / `ADR-0053` D1–D7）：**Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + redirect 请求**，**不是流水级**；译码留在核内；Gewu **不驱 PC/flush**（核心驱）。Gewu 为多设计共用模块，wuqing/wuming 复用同一 `GewuFile` 接口（不新增 Gewu 端口）：读组合读（核已寄存 `addr` 同拍取 `rdata`/`readOk`/`writeOk`/`permDenied` 并捕获到核寄存器）、写 `wEn`/`wdata` 提交拍输入、单 `addr` 端口分级仲裁；`excp`/`escape` 输入经 Gewu 寄存提交，`redirect.valid/target/cause` 寄存输出，核以 holding/边界状态等待（照 wuming `sRedir`）；`intr.valid/ack/vector/causeIp` 按寄存协议；**Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一在 WB**；`cfx2rd` 读在 ID/EX（核已寄存地址同拍组合读，结果捕获到核寄存器）。
 - **D4 目标口径**（`ADR-0069` D4，2026-12-14 修订）：**100 MHz 不作目标、50 MHz 不作退化目标**；结构判据 = 跨模块/长组合锥寄存或 MCP；频率实测只记录。
 - **D5 首期范围**（`ADR-0069` D5）：只 Tiny（无 cache / 无 MMU，SRAM 主存），**含 FPU**。
 
@@ -35,14 +35,14 @@
 - **寄存器边界（全部）**：
   1. 前端内部：`s1` 请求寄存器（`s1_valid/s1_ip` 等）、`s2` 响应寄存器（`s2_valid/s2_pc/响应/错误`）、`fq` 响应队列（`ShiftQueue` 存储 + 指针）、`IBuf` 指令队列（入口条目 `{ip, inst, exc}`）。
   2. 级间：`id2ex`、`ex2mem`、`mem2wb` 三组寄存器总线。
-  3. 写回与多周期：统一写回队列 / 写口缓冲 `wbq`（条目寄存器化，WB 写口唯一来源）；MDU 结果队列入口寄存；WB 提交到寄存器堆/RAS/ip/Gewu 的输出均寄存或握手。
-  4. Gewu 端口：核侧 request 输出寄存与 response 捕获寄存（全部 Decoupled/Valid 或 MCP）。
+  3. 写回与多周期：统一写回队列 / 写口缓冲 `wbq`（条目寄存器化，WB 写口唯一来源）；MDU 结果队列入口寄存；WB 提交到寄存器堆/RAS/ip 的输出整寄存，Gewu 走复用接口（组合读/寄存提交/寄存输出）。
+  4. Gewu 端口：单 `addr` 端口分级仲裁（ID/EX cfx 读、WB 的 `cfx2rc`/异常/`escape` 写），核侧同拍冲突 stall/排序；读为核已寄存 `addr` 的同拍组合读，结果捕获到核寄存器；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，长路径与内部操作由 Gewu 内部 MCP/寄存承担。
 - **ID 显式第三源读拍（1A）**：`cs.*`（3 个 `rd` 源）与 FMA（3 个 `rf` 源）超出 2 读预算 ⇒ 该指令在 ID **stall 1 拍**，在第二拍显式读第三源；**删除 `second` 重放机制**（不重放第一拍、不扩寄存器堆读口）。其余指令 ID 单拍。
 - **三档前推与显式冒险**：三档前推 `EX/MEM/WB → ID` + ID 显式 `id_ex` / `id_mem` / `id_wb` 冒险 + scoreboard 置位在 WB（§5.1）；`EX/MEM/WB` 结果只对**单结果指令**直接前推。
 - **立即数与合法性**：**立即数生成在 EX**（`ImmGen`）；**ILLI 合法性在 ID 用指令位/译码字段判定**（不依赖 EX 的 `ImmGen` 输出，含合法性所需的立即数字段位）。
 - **控制转移**：**EX 计算条件与目标**，结果寄存进 `ex2mem`，**由 MEM 发起重定向**（`ret` 的 MemRAS 目标在 MEM 读出，见 §2.4）；重定向只冲年轻指令。
 - **异常**：只在 ID/EX/MEM/WB **检测**，**统一在 WB 提交**（携带候选逐级寄存，不在 MEM 成架构写）。
-- **Gewu**：全部核侧交互 request/response 握手（Decoupled/Valid 或 MCP）；Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常/异步进入均在 WB 提交。
+- **Gewu**：wuqing/wuming 复用同一 `GewuFile` 简单一致接口（读组合读、写 `wEn`/`wdata` 提交拍输入、单 `addr` 端口分级仲裁）；长操作与内部以 MCP/寄存承担；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，核以 holding/边界状态等待（`excp`/`escape` 事件脉冲在 WB 提交点发出，`redirect.valid` 寄存输出）；Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常/异步进入均在 WB 提交。
 - **允许的跨级组合直通（穷举；其余跨级路径一律寄存或 MCP）**：
   1. `EX/MEM/WB` 已寄存结果与同拍 WB 排空值 → ID 前推 mux → `id2ex` 寄存器：三档前推的源选择，终点为寄存器，选择扇入按源数有界。
   2. `MEM` 控制转移判定/目标（来自 `ex2mem` 寄存）→ Frontend 的 `s0`/游标重载 mux：单层 mux 进入前端游标寄存器；重定向惩罚计入实测。
@@ -50,7 +50,7 @@
   4. ID/scoreboard/MCP 等待 → 上游 ready/stall 控制线：纯控制信号，数据路径仍在边界寄存器。
   5. `wbq` 队头（寄存器）→ WB 写口与 WB→ID 排空前推：单层选择，终点为寄存器堆写口或 `id2ex`。
   6. SRAM 取指/访存响应 → `s2` / MEM 响应寄存器：响应必须先入寄存器/队列，不得直通 ID/WB。
-  7. Gewu 端口：**禁止**同拍组合直通；request 输出与 response 捕获均寄存，等待以 MCP/握手 stall 表达。
+  7. 复用 `GewuFile` 简单一致接口：核已寄存 address 的同拍组合读（终点核寄存器）允许；长操作由 Gewu 内部 MCP/寄存承担；`excp`/`escape`/`redirect`/`intr` 按 Gewu 寄存提交/输出协议，核以 holding/边界状态等待，不假设同拍返回。
   8. 各级异常检测 → 下一级级间寄存器（`id2ex`/`ex2mem`/`mem2wb`）：只携带候选，WB 之前不形成提交/重定向。
 
 ### 1.3 参数表（wuqing generator）
@@ -77,7 +77,7 @@
 |---|---|
 | `mulLatency` / `divLatency` | 待新结构实测重标（单元内部延迟结构不变；历史数值见 §6.4） |
 | `fpDivLatency` / `fmaLatency` | 待新结构实测重标（历史数值见 §6.4） |
-| `cfxLatency` | 待新结构实测重标（含 Gewu 握手/MCP 往返，重新定义后实测） |
+| `cfxLatency` | 待新结构实测重标（含 Gewu 复用接口往返：同拍组合读捕获 + 寄存提交/`redirect` 等待，重新定义后实测） |
 | `ldLatency` | 待新结构实测重标（历史数值见 §6.4） |
 | `blockModel` | 待新结构实测重标（MEM 独立迭代器子块按新结构重定） |
 | `redirectPenalty` | 待结构实测重标（MEM 重定向 + 前端 s0/s1/s2/fq/IBuf 结构） |
@@ -121,10 +121,10 @@
   4. **三档前推源收集**：从 EX/MEM/WB 的单结果与同拍 WB 写口排空值选择源（§5.1）；源选择优先级按程序序从年轻到老（EX > MEM > WB > 寄存器堆/特殊 0 号），只前推单结果指令；多目的与 MDU 结果不从此三档直接前推，走 WB 写口排空/WB→ID 前推或由 scoreboard 挡。
   5. **显式冒险判定**：检查 `id_ex` / `id_mem` / `id_wb` 的目的寄存器（RAW/WAW、load-use、FCSR、RA 等不可前推情形）与 scoreboard 忙位；命中且不可前推 ⇒ `id_stall`。
   6. **显式第三源读拍（1A）**：`cs.*`（3 个 `rd` 源）与 FMA（3 个 `rf` 源）在首拍读前两源并锁存控制/源值后，**stall 1 拍**在下一拍显式读第三源；**删除 `second` 重放机制**（不重放首拍、不扩 RF 读口）。第三源读拍由指令译码类别触发，不依赖冒险条件；其他指令 ID 单拍。
-  7. **cfx2rd 读（MCP/寄存边界）**：`cfx2rd` 的读请求在 ID 发出（地址取自指令 cfx 字段），经 Gewu request 通道**寄存输出**；Gewu response 经握手捕获到寄存器后随 `id2ex` 进入 EX/后续级；等待期 ID stall（MCP），**不得同拍组合取回**。`cfx2rc`/`trap`/`escape` 的写数据/事件不在 ID 写 Gewu，由 EX/MEM 收集、WB 提交。
+  7. **cfx2rd 读（复用 `GewuFile` 组合读）**：`cfx2rd` 的读地址取自指令 cfx 字段、在 ID 寄存后驱动 Gewu `addr`，同拍组合读 `rdata`/`readOk`/`writeOk`/`permDenied` 并捕获到核寄存器（终点核寄存器），结果随 `id2ex` 进入 EX/后续级；单 `addr` 端口与 W 级写冲突时在核侧 stall/排序，不新增 Gewu 端口。`cfx2rc`/`trap`/`escape` 的写数据/事件不在 ID 写 Gewu，由 EX/MEM 收集、WB 提交（`wEn`/`wdata` 提交拍输入）。
 - **入口寄存器**：`ib_head_*`。
-- **出口寄存器 `id2ex_*`**：`ip`、`inst`/`ctrl`、`fpInfo`、`srcA`、`srcB`、`srcC`（第三源，显式读拍捕获）、`dst[]`、`dst_grp`、`wb_cnt`、`exc_pre`（取指侧例外候选）、`law_ill`、`seq`（程序序 tag）、`cfx2rd` 响应/状态（握手完成后有效）。
-- **控制信号**：`id_stall`（冒险 / scoreboard / 第三源读拍 / cfx MCP 等待 / 下游反压）、`flush_all`（重定向）；无 ID 第二拍，无 `second` 重放状态。
+- **出口寄存器 `id2ex_*`**：`ip`、`inst`/`ctrl`、`fpInfo`、`srcA`、`srcB`、`srcC`（第三源，显式读拍捕获）、`dst[]`、`dst_grp`、`wb_cnt`、`exc_pre`（取指侧例外候选）、`law_ill`、`seq`（程序序 tag）、`cfx2rd` 读结果/权限（同拍组合读捕获到核寄存器后有效）。
+- **控制信号**：`id_stall`（冒险 / scoreboard / 第三源读拍 / cfx 读捕获或单 `addr` 端口冲突等待 / 下游反压）、`flush_all`（重定向）；无 ID 第二拍，无 `second` 重放状态。
 - **DADAO 要点**：`rb0` 作为当前指令地址必须随流水线携带（`id_ip`），不得读现场取指游标；`ra` 读的是已提交 RAS 架构状态，若有更老 RAS 更新未提交则按 §5.7 显式 stall。
 - **与 Rocket 对应**：Rocket decode 级（`Decode`/`id_*`）的译码 + 读口 + `bypass_sources` + `id_ex/id_mem/id_wb` 冒险 + scoreboard 查询；Rocket 在 EX 做 `ImmGen`/操作数选择，wuqing 同样把立即数生成放 EX；DADAO 独有的第三源显式读拍与四组特殊 0 号/RA 语义为结构差异。
 
@@ -162,19 +162,19 @@
 ### 2.6 WB（唯一提交/退休点）
 
 - **职责（按程序序，唯一提交/退休点）**：
-  1. **提交判定**：接收 `mem2wb` 指令记录与统一写回队列结果；按程序序决定是否提交（例外/中断/escape 等待处理、MDU 结果等待、fence 排空等待、Gewu 握手等待均使其 stall；无异常/无阻塞才退休）。
+  1. **提交判定**：接收 `mem2wb` 指令记录与统一写回队列结果；按程序序决定是否提交（例外/中断/escape 等待处理、MDU 结果等待、fence 排空等待、Gewu 寄存提交/`redirect` 等待均使其 stall；无异常/无阻塞才退休）。
   2. **写口仲裁与 wbq**：`rd`/`rb`/`rf`/`ra` **每 bank 每拍 1 写**（端口结论）；**`wbq` 只作 WB 写口缓冲，不是提交点**；WB 写口只从 `wbq` 队头取条目落地；一条指令可能产生多目的（`rrrr` 2 个、`ldm` N 个、`ra2rd`/`rd2ra` 块写 N 个），在 WB 提交时按定义顺序拆成写口条目进入 wbq，摊成多拍落地。
   3. **特殊 0 号 / lane / `rf0` 读改写**：`rd0` 丢弃；`rb0` 不可作显式目的（由 `ip` 更新另路驱动）；`rf0` **掩码写**（只更 `[33:32]`/`[4:0]`，`sdd/spec/SimRISC-00 §2.3.1`）；`set.w`/`or.w`/`andn.w` 的 16 位 lane 读改写（`sdd/spec/SimRISC-03`）；窄 `ld.t/w/b` 与 `lr` 按 lane 掩码合并旧值。读改写（RMW）在 WB 写口按当前架构值（已按 FIFO 应用更老写）完成，保证写顺序（§5.2）。
   4. **RAS 更新**：`call`/`ret`/spill/fold/setTop 的 `rasOp` 在 WB 提交更新 RegRAS（63 槽环形缓冲 + 隐藏基准、`ra` 1R1W）与 `RACNT`/`MRPTR`（`sdd/spec/SimRISC-00 §2.4.3`、`ADR-0012` D7 第 5 条）；MemRAS 内存访问的数值效果在 MEM 完成，RAS 指针/计数/条目提交在 WB；`ra0` 访问按 §2.3 合成。
   5. **`ip` 更新与重定向**：提交时更新架构 `ip`（顺序 `ip+4` 或控制转移目标 64 位值）；控制转移重定向已由 MEM 发起，WB 提交确认；异常/escape/异步中断的 `redirect` 与 flush 在 WB 提交后发出。
-  6. **Gewu 提交/MCP 握手**：所有 Gewu 架构写（`trap` 帧、`escape` 帧/出口意图、`cfx2rc` 写）与异常提交、异步进入均通过 Gewu **request/response 握手**（Decoupled/Valid 或 MCP）在 WB 完成；等待期 `wb_stall`，不得提前改架构状态或发 redirect。Gewu 的 redirect 请求只在此转换为核的 redirect/flush（`ADR-0053` D4）。
+  6. **Gewu 提交/寄存协议**：所有 Gewu 架构写（`trap` 帧、`escape` 帧/出口意图、`cfx2rc` 写）与异常提交经单 `addr` 端口/事件输入在 WB 完成；`excp`/`escape` 在 WB 提交点发事件脉冲，Gewu 寄存接受、下一拍提交帧/计数并寄存输出 `redirect.valid/target/cause`；核随后进入 holding/等待状态（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为重定向输出驱动 PC/flush，不在核内自算向量/帧（`ADR-0053` D4）；等待期 `wb_stall`，不得提前改架构状态。异步进入走 `intr.valid`/`intr.ack` 协议（§5.5.2）。
   7. **MDU 退休与 FCSR 副作用**：MDU 指令结果由统一写回队列送到 WB；其**架构退休/副作用统一在 WB commit 时发生**（单元完成时不直接成架构写）。FP 结果提交时把累计 `fflags` OR 进 FCSR sticky `[4:0]`（仅非丢弃提交执行）；普通 `rf0` 写按掩码提交（§5.3）。
   8. **scoreboard 置位/清位边界**：scoreboard 忙位在 **WB 提交**置位（对尚未落地/需排空的写目的，含多目的排空与已退休但写口未落地的目的），在对应写口条目**排空**时清位；被重定向杀死的年轻指令清自身忙位；更老条目忙位永不因年轻重定向清；同拍 WB 排空值经 WB→ID 前推可直接供给 ID。
-- **入口寄存器**：`mem2wb_*` + 统一写回队列/`wbq` 条目 + Gewu response 捕获寄存。
-- **出口寄存器**：写口 `{grp, idx, en, data, lane_mask}`（寄存后落寄存器堆/RAS）；`ip`（架构）；提交事件（Gewu 请求/响应状态）；`redirect`/`flush` 输出。
-- **控制信号**：`wb_stall`（Gewu 握手未完成 / 写口冲突 / wbq 满 / MDU 未完成 / fence 未排空 / RA 冲突）、`wb_commit`、`redirect`、`flush_all`。
+- **入口寄存器**：`mem2wb_*` + 统一写回队列/`wbq` 条目 + Gewu 寄存输出（`redirect.valid/target/cause`、`intr.valid/vector`）捕获寄存。
+- **出口寄存器**：写口 `{grp, idx, en, data, lane_mask}`（寄存后落寄存器堆/RAS）；`ip`（架构）；提交事件（Gewu `excp`/`escape`/`intr.ack` 事件脉冲与单 `addr` 写）；`redirect`/`flush` 输出。
+- **控制信号**：`wb_stall`（Gewu 寄存提交/`redirect` 等待未完成 / 写口冲突 / wbq 满 / MDU 未完成 / fence 未排空 / RA 冲突）、`wb_commit`、`redirect`、`flush_all`。
 - **DADAO 要点**：**写回队列是必需的**（多目的摊拍）；与 wuming 形态等价但由队列承担，而非 FSM 状态；WB 是唯一退休点，wbq 不作为提交点。
-- **与 Rocket 对应**：Rocket writeback 级（`wb_reg_*`）的写回与 `take_pc_wb`（异常/CSR 重定向）；Rocket 在 WB 设置 scoreboard（`sboard.set`）并处理 CSRFile；wuqing 同构，但写回队列、RAS 架构状态、Gewu request/response 握手与全部 Gewu 架构写在 WB 是 DADAO 差异。
+- **与 Rocket 对应**：Rocket writeback 级（`wb_reg_*`）的写回与 `take_pc_wb`（异常/CSR 重定向）；Rocket 在 WB 设置 scoreboard（`sboard.set`）并处理 CSRFile；wuqing 同构，但写回队列、RAS 架构状态、Gewu 寄存提交/`redirect` 等待（照 wuming `sRedir`）与全部 Gewu 架构写在 WB 是 DADAO 差异。
 
 ## 3. DADAO 差异清单（相对 Rocket，逐条溯源）
 
@@ -193,9 +193,9 @@
 | W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `sdd/data/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | Frontend/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；SRAM 4 拍响应经 s1/s2 寄存 + slot/fq 队列吸收；访存代价待重标 |
 | W10 | 多周期单元集合：整数乘（5 级 DSP48）、除/取余（迭代移位减）、FP 除/开方（`fpSlow`，rounder `split=2`）、FP 加减乘/FMA/转换 | `docs/core-wuming-cycle-model.md §5`；`sdd/spec/SimRISC-07` | EX 发射到**统一写回队列**；**WB 单一退休点**，MDU 架构退休/FCSR 副作用在 WB commit；单元内部延迟结构不变，参数周期待新结构实测重标 |
 | W11 | 首期**含 FPU**：`rf` 组 + FP 运算单元（含 FMA 三源） | `ADR-0069` D5；`sdd/spec/SimRISC-07`；`docs/core-wuming-cycle-model.md §3` | `rf` 2R1W ⇒ FMA 第三源走 ID 显式读拍（stall 1 拍，删除 `second` 重放）；`rf0` 掩码/`fflags` sticky 在 WB 非丢弃提交执行；`rf0` 作为源（qNaN）与状态寄存器双身份 |
-| W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `sdd/spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 核侧 Gewu 交互**全部 request/response 握手/MCP**（寄存边界，无同拍组合）；`cfx2rd` 读在 ID/EX（请求寄存输出、响应捕获/等待）；`cfx2rc`/`trap` 帧/`escape` 帧**统一在 WB 提交**；MEM 只检测/传递；端口仲裁重写（§8） |
+| W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `sdd/spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 复用 `GewuFile` 接口：单 `addr` 端口分级仲裁（ID/EX cfx 读、WB 写），读为核已寄存 `addr` 的同拍组合读（`rdata`/`readOk`/`writeOk`/`permDenied` 捕获到核寄存器），冲突核侧 stall/排序；`cfx2rc`/`trap` 帧/`escape` 帧**统一在 WB 提交**；`excp`/`escape` 事件脉冲经 Gewu 寄存提交、`redirect.valid` 寄存输出等待；MEM 只检测/传递；长路径与内部 MCP/寄存（§8） |
 | W13 | 原子 `lr`/`sc`：保留粒度 = 精确地址 + 访问宽度；单 hart 不实现「另一 hart 同址 store 清保留」；`lr` 的 `.t`/`.w`/`.b` 只写目的低 32/16/8 位（高位保持） | `sdd/spec/SimRISC-12 §1`；`ADR-0054` D1/D2 | 1 项保留寄存器；`sc` 在 MEM 单次访存内「重读—比较—写」；`lr` 走 WB 写口 lane 写（高位保持）；结果/状态在 WB 提交 |
-| W14 | 异步中断边界与 Gewu 状态维护 | `sdd/spec/DADAO-12 §5.2–§5.4` | 只在指令边界（WB）进入；停发射并排空老指令（含 wbq 空、MDU 退休、store 完成）；不 flush/abort wbq；按 `seq` 只杀年轻；`swym` 不取中断；源 pending 只由软件 ack 清；入口经 Gewu MCP 握手 |
+| W14 | 异步中断边界与 Gewu 状态维护 | `sdd/spec/DADAO-12 §5.2–§5.4` | 只在指令边界（WB）进入；停发射并排空老指令（含 wbq 空、MDU 退休、store 完成）；不 flush/abort wbq；按 `seq` 只杀年轻；`swym` 不取中断；源 pending 只由软件 ack 清；入口走 `intr.valid`/`intr.ack` 寄存协议（边界满足 wbq 排空不变量后 ack，入口帧 ack 后一拍提交，以 `intr.vector` 重定向） |
 
 ## 4. 与 Rocket 的对应关系
 
@@ -208,12 +208,12 @@
 | ID | decode 级（`Decode.scala`、`id_*`） | 译码 + 读口 + 三档前推源收集 + `id_ex/id_mem/id_wb` 冒险 + scoreboard 查询 + ILLI 合法性；第三源显式读拍 1 拍（Rocket 3 源 FMA 有独立端口/互锁，wuqing 不扩读口）；立即数生成不在 ID |
 | EX | execute（`ex_reg_*`） | `ImmGen`/ALU/AGU/条件与目标/RAS 合法性/MALIGN/MDU 发射；`MulDiv`/FPU 换 DADAO 单元；不写架构状态；不产生 redirect |
 | MEM | memory（`mem_reg_*`） | 单次访存 + 例外检测/传递 + 控制转移重定向；Rocket DCache/AMO/TLB 删除换 SRAM + `lr`/`sc` + 独立迭代器；**不做 Gewu 架构写** |
-| WB | writeback（`wb_reg_*`） | 写口 + 唯一提交/退休点（`ip`/RAS/Gewu 提交与握手/异常/escape/异步进入）；scoreboard 置位在 WB；Rocket `take_pc_wb` 同构 |
+| WB | writeback（`wb_reg_*`） | 写口 + 唯一提交/退休点（`ip`/RAS/Gewu 寄存提交与 `redirect` 等待/异常/escape/异步进入）；scoreboard 置位在 WB；Rocket `take_pc_wb` 同构 |
 
 ### 4.2 保留 / 替换 / 删除 / 不能照搬
 
 - **保留结构**：五功能段划分与级间寄存器；`fetch(s0/s1/s2 + fq) → IBuf → decode` 的解耦；三档前推 `EX/MEM/WB→ID` + 显式 `id_ex/id_mem/id_wb` 冒险 + scoreboard 置位 WB；load-use 互锁；控制转移 EX 算、MEM 重定向；异常检测在各级、提交在 WB；单写口提交（每 bank 1 写）。
-- **替换**：`CSRFile` → **Gewu**（cfx 寄存器堆 + 判权/帧，`ADR-0053` D1/D6；但改为全 request/response 握手/MCP，无同拍组合读/写）；`FPU`（hardfloat）→ 保留算法结构，端口/延迟按 DADAO 口径（W11）；`MulDiv` → `WumingMul`（5 级 DSP48）/`WumingDiv`（迭代移位减）/`fpSlow`（W10），统一写回队列 + WB 退休。
+- **替换**：`CSRFile` → **Gewu**（cfx 寄存器堆 + 判权/帧，`ADR-0053` D1/D6；wuqing/wuming 复用同一 `GewuFile` 接口：读保持组合读、写 `wEn`/`wdata` 提交拍输入、单 `addr` 端口分级仲裁，`excp`/`escape`/`redirect`/`intr` 寄存提交/输出，长路径与内部 MCP/寄存）；`FPU`（hardfloat）→ 保留算法结构，端口/延迟按 DADAO 口径（W11）；`MulDiv` → `WumingMul`（5 级 DSP48）/`WumingDiv`（迭代移位减）/`fpSlow`（W10），统一写回队列 + WB 退休。
 - **删除**：ICache/DCache/PTW/TLB（Tiny 无 cache/MMU，W9）；BTB/预测器与推测 RAS（`bpEnable=false`，W8）；AMO 全套（`AMOALU`）→ 只留 `lr`/`sc` + 1 项保留（W13）；`fence.i`/`sfence` 的 cache/TLB 维护语义 → 只留排空屏障；ID 第二拍（ID1/ID2）与 `second` 重放机制删除。
 - **DADAO 特有 / 不能照搬 Rocket 的地方**：
   - 多目的写回队列 wbq（`rrrr` 双目的、`ldm`/块复制 N 目的、RA 块写）——Rocket 每指令最多 1 目的，无此队列；
@@ -222,7 +222,7 @@
   - WB 写口读改写（`rf0` 掩码、16 位 lane、窄 load 合并）；
   - 32 位指令 + 大端切字/重排（Rocket 小端/可变长，不能照搬）；
   - 四组寄存器 0 号旁路与 `rb0=IP`、`ra` 架构 RAS（Rocket 无 RA 组与 MemRAS）；
-  - Gewu 全握手/MCP 与「Gewu 架构写/异常在 WB 提交」（Rocket CSRFile 在核内可同拍读写）。
+  - Gewu 复用接口（组合读 + 寄存提交/`redirect` 等待 + 内部 MCP/寄存）与「Gewu 架构写/异常在 WB 提交」（Rocket CSRFile 在核内可同拍读写）。
 
 ## 5. 冒险、前推、scoreboard、wbq、异常与中断
 
@@ -274,32 +274,32 @@
 
 - **检测分级**：ID（ILLI/UNDI/保留编码等，用指令位/译码字段）、EX（MALIGN、RASOF/RASUF 等）、MEM（访存对齐/许可/地址窗口等及 `cfx` 访问权限/留存的检测结果、MemRAS 访存异常）、WB（提交前最终检查）——各级只检测并把候选与信息**寄存传递**到下一级，**最终优先级选择与提交在 WB**。
 - **提交顺序**：WB 按程序序提交；异常提交前，所有老指令已完成提交（写口已排空/老 wbq 条目已按序落地或按精确语义完成）；异常指令本身不产生架构写（不写目的/RA/FCSR/Gewu 帧）；更年轻指令按 `seq` 全部杀死（Frontend/IBuf/ID/EX/MEM/队列）。
-- **Gewu 异常提交**：`trap`/同步异常帧/`escape` 的统一在 WB 提交时经 Gewu request/response 握手写帧并取响应（MCP 等待），随后 WB 发 redirect/flush；**MEM 只检测与传递，不做 Gewu 架构写**。
+- **Gewu 异常提交**：`trap`/同步异常帧/`escape` 在 WB 提交点以事件脉冲（`excp`/`escape` 输入）声明；Gewu 寄存接受、下一拍提交帧/计数并寄存输出 `redirect.valid/target/cause`；核进入 holding/等待状态（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为重定向输出驱动 PC/flush，不在核内自算向量/帧；**MEM 只检测与传递，不做 Gewu 架构写**。
 - **多元素访存例外**：`ldm`/`stm` 部分生效不造回滚（`DADAO-12`）；其余同步异常精确；多元素异常候选在 MEM 检测后在 WB 提交，已生效元素不回滚。
 
 #### 5.5.2 异步中断边界不变量（用户裁定）
 
 以下不变量为强制约束（`DADAO-12 §5.3/§5.4`）：
 
-1. **只在指令边界进入**：异步中断仅在 **WB 提交点**的指令边界识别与进入；进入判定基于 Gewu 提供的 pending/放行握手结果，不在 ID/EX/MEM 投机取中断。
+1. **只在指令边界进入**：异步中断仅在 **WB 提交点**的指令边界识别与进入；进入判定基于 Gewu 寄存输出的 `intr.valid`（源 pending/mask 过滤后）与 `intr.vector`/`intr.causeIp`，不在 ID/EX/MEM 投机取中断。
 2. **不打断/不 flush/不 abort wbq**：进入前不整队列清空、不中止在队条目；老 wbq 条目**不丢不乱**，按 FIFO 排空；**异步进入不 flush wbq**。
-3. **边界前老指令全部完成提交**：停发射新指令；等待所有老指令提交完成，包括**多目的写排空**、**MDU 退休**（结果到 WB 提交并落地）、**store 完成**（在飞访存/`fence` 排空）、老 `wbq` 条目全部排出、Gewu 老写握手完成。
+3. **边界前老指令全部完成提交**：停发射新指令；等待所有老指令提交完成，包括**多目的写排空**、**MDU 退休**（结果到 WB 提交并落地）、**store 完成**（在飞访存/`fence` 排空）、老 `wbq` 条目全部排出、Gewu 老寄存器写提交完成。
 4. **只按 `seq` 杀年轻在飞状态**：边界确定后，仅按 `seq` 杀年轻于边界且尚未提交的 Frontend/IBuf/ID/EX/MEM/队列/年轻写口条目；老于/等于边界的已提交状态一律保留。
 5. **`swym` 期间不取中断**：`swym` 执行/等中断期间不进入异步中断；待达到指令边界（`swym` 之后/允许的边界）再判定。
-6. **源 pending 只在软件 ack 清除**：源 `cg16 rc17` pending 置位/清除语义归 Gewu；**异步进入不清 pending**，只有软件写源 `cg16 rc18` ack（W1C）才清；`cfx_hart cg15 rc5` 是 pending 汇总（`DADAO-12 §5.3/§5.4`）。核侧只在 WB 提交软件 ack 写（经 Gewu MCP）；不作硬件清 pending。
-7. **入口握手**：在边界经 Gewu MCP 请求/响应完成异步进入（写 `cfx_hart cg15` 入口记录/向量/模式、目标/返回信息），等待响应期间 WB stall；完成后 WB 发起 redirect/flush 到前端，并按 `seq` 清理年轻；不 flush/abort wbq。
+6. **源 pending 只在软件 ack 清除**：源 `cg16 rc17` pending 置位/清除语义归 Gewu；**异步进入不清 pending**，只有软件写源 `cg16 rc18` ack（W1C）才清；`cfx_hart cg15 rc5` 是 pending 汇总（`DADAO-12 §5.3/§5.4`）。核侧只在 WB 提交软件 ack 写（经 Gewu 单 `addr` 写口，`wEn`/`wdata` 提交拍输入、Gewu 寄存提交）；不作硬件清 pending。
+7. **入口协议（`intr.valid`/`intr.ack`）**：在指令边界满足上述 wbq 排空不变量后，核实 `intr.valid`（Gewu 寄存输出：源 pending/mask 过滤后）并给出 `intr.ack` 脉冲（`intr.causeIp` = 边界后继）；Gewu 在 ack 后一拍提交入口帧（`cfx_hart cg15` 入口记录/模式/向量/返回信息）；核以 `intr.vector` 发起 redirect/flush 到前端，并按 `seq` 清理年轻；等待期间 WB stall，不 flush/abort wbq。
 8. **老指令结果可见**：异步进入返回点为边界后 `rb0`（被中断指令已提交，`call` 已写 `ra63`、`ret` 已弹栈等）；不重放被中断指令。
 
-### 5.6 Gewu 边界与 MCP
+### 5.6 Gewu 复用接口边界
 
-- **Gewu 非流水级**：Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态（TLB/cache 阵列与维护、系统 sideband、pmem/blk DMA、时间基、外设寄存器/中断面）+ redirect 请求；物理实例化在 tile 内、数据通路直连核；译码留在 wuqing ID（`ADR-0053` D1–D7、`ADR-0069` D3）。
-- **全部交互 request/response**：核侧所有 Gewu 交互（cfx 读/写、`trap`/同步异常帧、`escape` 帧/意图、`cfx2rc`、异步 pending/入口/ack、权限/地址检测、redirect 请求/target 响应）均以 **request/response 握手（Decoupled/Valid 或 MCP）**完成；请求输出寄存、响应捕获寄存；**不假设同拍组合返回**；等待期以 `id_stall`/`wb_stall` 表达 MCP stall，不前进相关阶段。
-- **端口归属**：
-  - `cfx2rd` 读：请求在 **ID/EX** 发起（地址来自指令 cfx 字段），响应经寄存/MCP 捕获后随 `id2ex` 用于结果，写 `rd` 在 WB 提交；不得在 EX 组合同拍取数直喂写口。
-  - `cfx2rc`、`trap` 帧、`escape` 帧/出口意图、同步异常提交、异步进入：**统一在 WB 提交**时经 Gewu MCP 完成；MEM 仅检测与传递所需载荷。
-  - `cfx` 访问权限/实现性检测：可在 ID 用指令字段判保留编码（ILLI），涉及权限/未实现寄存器等结果以 Gewu 握手/寄存响应返回，最终在 WB 提交例外；`MEM` 不以组合路径直驱 Gewu 写。
-  - `redirect`：Gewu 只输出 redirect 请求/target，wuqing 在 WB（或 MEM 控制转移）驱动 PC/flush（`ADR-0053` D4）。
-- **对齐**：Gewu 内部结构与端口按 M22 Gewu 结构重整（Rocket 对齐）执行；wuqing 不重复修改 Gewu，只按同一 request/response 口径接核侧端口。cfx 语义（mask/pending/ack、进入/退出）以 `sdd/spec/DADAO-12 §5.3/§5.4` 与 Gewu 规格为准，本册不复制实现。
+- **Gewu 非流水级与共用**：Gewu 是多设计共用模块（`dadao-gewu`）；wuqing 与 wuming 复用同一份 `GewuFile` 接口（对外简单一致、内部以 MCP/寄存为主，满足不同频率需求，借鉴 RocketChip），不单为 wuqing 造私有 wrapper/接口；现有设计在 wuming 已跑通，如需调整由共享接口同步修订（`ADR-0053` D1–D7、`ADR-0069` D3）。Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态（TLB/cache 阵列与维护、系统 sideband、pmem/blk DMA、时间基、外设寄存器/中断面）+ redirect 请求，**非流水级**，物理实例化在 tile 内、数据通路直连核；译码留在 wuqing ID；Gewu 不驱 PC/flush。
+- **cfx 组合读与提交拍写**：`GewuFile` 读保持**组合读**（`addr.ha/cg/rc` → 同拍 `rdata`/`readOk`/`writeOk`/`permDenied`；核先把地址寄存，读结果捕获到核寄存器，不得再跨级组合）；写 `wEn`/`wdata` 为提交拍输入（Gewu 寄存提交）。访存/长操作（PTW walk、cache 命中流水/refill、TLB A-D、PMA/DMA 等）由 Gewu 内部 MCP/寄存承担；长路径不跨模块组合直通。
+- **单 `addr` 端口分级仲裁**：读/写共用同一 `addr` 端口；分级使用 = ID/EX 的 cfx 读（`cfx2rd`）、WB 的 `cfx2rc`/异常/`escape` 写；核侧同拍冲突 stall/排序，不新增 Gewu 端口。
+- **`excp`/`escape` 与 `redirect`**：`excp`/`escape` 为提交拍事件脉冲输入，Gewu 寄存接受（`excpValidR`/`escapeValidR`）并在下一拍提交帧/计数器，同时寄存输出 `redirect.valid/target/cause/causeIp/info/isEscape`；核在 WB 提交点发事件脉冲后进入 holding/等待状态（照 wuming `sRedir`，`gewu.io.redirect.valid` 到达才取 `redirect.target` 重定向），不在核内自算向量/帧（对齐 `docs/core-gewu-structure-rocket.md §3.3`）。
+- **异步中断协议**：`intr.valid` 为 Gewu 寄存输出（源 pending/mask 过滤后，含运行模式上限与 `entryWindow` 防重入）、`intr.ack` 为核输入、`intr.vector`/`intr.causeIp` 为接口载荷；核在指令边界满足 wbq 排空不变量后给 `intr.ack` 并以 `intr.vector` 重定向；入口帧由 Gewu 在 ack 后一拍提交；源 pending 仅软件 ack（W1C）清、硬件进入不清；`swym`/边界不变量不变（§5.5.2）。
+- **Gewu 架构写/异常与提交**：`cfx2rc`、`trap` 帧、`escape` 帧/出口意图、同步异常与异步入口统一在 **WB 提交点**完成（写 `wEn`/`wdata` 或事件经单 `addr` 端口/事件接口分时，Gewu 寄存提交）；MEM 只检测与传递所需载荷，不做 Gewu 架构写。
+- **权限/实现性检测**：`cfx` 访问权限/实现性由 Gewu 组合端口返回（`readOk`/`writeOk`/`permDenied`/`implemented`/`trapDenied`），核捕获到寄存器后于 WB 提交例外；ID 仍用指令字段判保留编码（ILLI）。
+- **对齐**：Gewu 内部结构与端口按 M22 Gewu 结构重整（Rocket 对齐）执行；wuqing 不重复修改 Gewu，按上述共享接口接核侧端口。cfx 语义（mask/pending/ack、进入/退出）以 `sdd/spec/DADAO-12 §5.3/§5.4` 与 Gewu 规格为准，本册不复制实现。
 
 ### 5.7 RAS（架构状态）
 
@@ -321,7 +321,7 @@
 ### 6.2 结构判据（可机械核对）
 
 1. **跨模块/长组合锥一律寄存边界或 MCP**：核内模块（Frontend/IBuf/ID/EX/MEM/WB、MDU、寄存器堆、RAS、wbq、Gewu 接口）之间不得存在未列入 §1.2 的跨级组合数据直通；允许列表之外出现跨模块数据路径即结构违规。
-2. **Gewu 全握手**：核侧所有 Gewu 交互均为 request/response（Decoupled/Valid 或 MCP），请求/响应均在寄存边界；不得用同拍组合返回的 Gewu 读/写构造组合弧。
+2. **Gewu 复用接口分层**：允许列表第 7 条（核已寄存 `addr` 的同拍组合读，终点核寄存器）之外，Gewu 交互按寄存提交/输出协议（`excp`/`escape`/`redirect`/`intr`）或内部 MCP/寄存完成；不得用 Gewu 读结果、长路径响应或寄存协议构造跨模块组合弧。
 3. **长锥拆法**：长选择锥/比较锥由寄存边界、状态机推进或 MCP 等待切分；不以降频、不依赖旧切段点作为判据。
 4. **结构判据优先于时序数字**：若频率记录显示余量，仍须通过上述结构检查；若结构未满足，即使某次时序记录通过也不作达标。
 
@@ -331,7 +331,7 @@
 - **重定向惩罚**（`redirectPenalty`）：MEM 重定向 + 前端 s0/s1/s2/fq/IBuf 结构下实测重标。
 - **前推延迟/冒险停等**：三档前推 + 显式冒险 + scoreboard + WB→ID 前推在仿真中实测重标。
 - **wbq 偏置/多目的排空**：多目的写与 MDU 队列在 WB 单一退休点下的拍数偏置实测重标。
-- **MCP 握手延迟**：Gewu request/response 握手往返（cfx 读/写、异常/escape/异步入口）待 Gewu 重整后联合实测重标；`cfxLatency` 重新定义后填值。
+- **Gewu 接口延迟**：Gewu 复用接口往返（cfx 组合读同拍捕获 + 寄存提交/`redirect` 等待、异常/escape/异步入口）待 Gewu 重整后联合实测重标；`cfxLatency` 重新定义后填值。
 
 ### 6.4 历史记录（2026-12-14 重整前，保留事实，不作目标/判据）
 
@@ -506,7 +506,7 @@
 | S14 | 整数除/取余（64 位） | 待重标 | 非访存表值 67 | `divLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
 | S15 | FP 除/开方（ft/fo，拍） | 待重标 | 非访存表值 32/61 | `fpDivLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
 | S16 | FP FMA（ft/fo） | 待重标 | 非访存表值 13 | `fmaLatency`：**待新结构实测重标** | 门控暂停：待 T5 实测 |
-| S17 | `cfx2rd`/`cfx2rc`（拍） | 待重标 | 非访存表值 3 | `cfxLatency`：**待新结构实测重标**（含 Gewu MCP 握手往返重新定义） | 门控暂停：待 T5 与 Gewu 握手后实测 |
+| S17 | `cfx2rd`/`cfx2rc`（拍） | 待重标 | 非访存表值 3 | `cfxLatency`：**待新结构实测重标**（含 Gewu 复用接口往返重新定义：组合读捕获 + 寄存提交/`redirect` 等待） | 门控暂停：待 T5 与 Gewu 接口后实测 |
 | S18 | 多元素块传送模型 | 待重标 | 宏操作展开 N 次往返（表值 0） | `blockModel`：**待新结构实测重标**（MEM 独立迭代器子块重定） | 门控暂停：待 T5 实测 |
 
 ### 7.1 门控与一致性口径
@@ -526,24 +526,27 @@
 - **S1（结构对应、非逐边界等价）**：Minor 侧 5 功能段为 fetch2/decode/execute/lsq/commit；wuqing 侧 5 功能段为 Frontend/ID/EX/MEM/WB（Frontend 内含 s0/s1/s2+fq，IBuf 为相邻缓冲）；两侧功能段数同为 5，但分段边界与内部子结构不同，S1 只作结构对应、不要求逐段同构。
 - **S9/S11（不同源，未对齐登记）**：Rocket `Frontend.scala` 没有 `fetch_beats`/`xbar_latency` 这两个核内参数；`sdd/data/wuming-cycles.yaml` `memory_system` 现场为 `xbar_latency: 2`、`fetch_beats: 1`（2026-12-14 `be901712c` 去切段合入后；`docs/core-wuming-cycle-model.md §1 R5` 亦为取指缓冲 1 beat；`Makefile` 的 `MINOR_CYCLES_TABLE` 指向该表）：`xbar_latency=2` 属 gem5 Minor `NoncoherentXBar` 内存系统建模（wuqing 参数 `xbarLatency=4` 只在参数 dump 打印、RTL 未使用），`fetch_beats=1` 属 wuming 去切段后直接取指口径，wuqing 用自身 outstanding fetch slot 结构参数 `fetchBeats=8`（`require>=2`，覆盖 SRAM 4 拍延迟）。**判不同源（未对齐登记）**，不作门控通过依据；S8/S10 仍同值同源（4/8）。
 - **原同源证据脚本**：契约迁至 `sdd/data/wuming-cycles.yaml` 后原同源证据脚本已不可运行（历史口径，待恢复）；本册不声称存在可运行的同源数值脚本，当前文档对账以 `run.sh` 条文检查为准，现场数值对照 `sdd/data/wuming-cycles.yaml`。
-- **S12–S18（wuqing 侧待新结构实测重标）**：新流水重整后周期/偏置会变化（WB 单一退休点、统一 MDU 队列、MEM 独立迭代器、Gewu MCP 握手）；§6.4 的历史实测与偏置仅历史参考；**不得以旧值作判据或门控通过依据**；待 T5 实测重标后更新本表与 §6.3。
+- **S12–S18（wuqing 侧待新结构实测重标）**：新流水重整后周期/偏置会变化（WB 单一退休点、统一 MDU 队列、MEM 独立迭代器、Gewu 复用接口往返）；§6.4 的历史实测与偏置仅历史参考；**不得以旧值作判据或门控通过依据**；待 T5 实测重标后更新本表与 §6.3。
 - **S13–S17（Minor 侧是分层册 T1 口径）**：Minor 侧的「非访存表值」来自 `docs/gem5-minor-cycle-layering.md` 的分层册 T1 口径——`extraExecLatency` 唯一调用点是 `src/cpu/simple/timing.cc`，`src/cpu/minor/**` 无调用点；`ADR-0068` **D5②（非访存表值在 Minor 流水线的映射）未定** ⇒ S13–S17 的 Minor 侧值是待 D5② 拍板的标定目标，不构成逐拍等价断言。
 
 ## 8. Gewu 边界与 cfx 指令
 
-- **归属与边界**：cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + `redirectReq` 在 **Gewu**；PC/取指/译码/执行/访存/写回/退休/四组寄存器/RAS/冒险/冲刷在 **wuqing**（`ADR-0053` D1–D7、`ADR-0069` D3）。**Gewu 非流水级**，不驱 PC/flush。
-- **接口全 request/response（MCP/寄存握手）**：核侧所有 Gewu 交互（cfx 读、cfx 写、`trap` 帧、`escape` 帧/出口意图、`cfx2rc`、权限/实现性检测、异步 pending/入口/ack、redirect 请求/target 响应）均以 **Decoupled/Valid 或 MCP** 完成；请求输出与响应捕获均在寄存器边界，**不假设单拍组合返回**；等待期相关阶段 stall（ID/EX 或 WB），不前进。
-- **Gewu 架构写/异常提交统一在 WB**：`trap` 帧写、`escape` 出口意图、`cfx2rc` 写与同步异常提交、异步中断入口均在 **WB 提交点**经 Gewu MCP 握手完成；**MEM 只检测与传递**（不做 Gewu 架构写）；`cfx2rd` 读保留在 ID/EX（请求寄存输出、响应寄存/MCP 捕获），写 `rd` 在 WB 提交；端口仲裁规则以 request/response 握手为准（同一时刻在飞请求按 Gewu 端口协议仲裁，无同拍组合读写直通）。
-- **Gewu redirect**：Gewu 只输出 redirect 请求/target，wuqing 在 WB（异常/escape/异步）或 MEM（控制转移）驱动 PC/flush（`ADR-0053` D4）。
+- **归属与边界**：cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + `redirect` 请求在 **Gewu**；PC/取指/译码/执行/访存/写回/退休/四组寄存器/RAS/冒险/冲刷在 **wuqing**（`ADR-0053` D1–D7、`ADR-0069` D3）。**Gewu 非流水级**，不驱 PC/flush。
+- **复用同一接口**：Gewu 是多设计共用模块，wuqing 与 wuming 复用同一份 `dadao-gewu` 的 `GewuFile` 接口（对外简单一致、内部以 MCP/寄存为主，借鉴 RocketChip）；不单为 wuqing 造私有 wrapper/接口，现有 wuming 设计已跑通，调整同步修订。
+- **cfx 组合读 + 提交拍写**：读保持**组合读**（核已寄存 `addr.ha/cg/rc` → 同拍 `rdata`/`readOk`/`writeOk`/`permDenied`，结果捕获到核寄存器）；写 `wEn`/`wdata` 为提交拍输入（Gewu 寄存提交）；`cfx2rd` 读在 ID/EX（同拍组合读捕获），`rd` 写回在 WB 提交。
+- **单 `addr` 端口分级仲裁**：读/写共用单一 `addr` 端口；ID/EX 的 cfx 读与 WB 的 `cfx2rc`/异常/`escape` 写按级分时使用，核侧同拍冲突 stall/排序；不新增 Gewu 多端口。
+- **`excp`/`escape` 与 `redirect`**：`excp`/`escape` 为提交拍事件脉冲（`excp.valid`/`escape.valid` + payload），Gewu 寄存接受并在下一拍提交帧/计数；`redirect.valid/target/cause/causeIp/info/isEscape` 为寄存输出；核在 WB 提交点发事件脉冲后进入 holding/等待状态（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为重定向输出驱动 PC/flush，不在核内自算向量/帧（`ADR-0053` D4）。
+- **异步中断协议**：`intr.valid`（源 pending/mask 过滤后的寄存输出）/`intr.ack`（核输入）/`intr.vector`/`intr.causeIp`；核在指令边界满足 wbq 排空不变量后 ack 并以 `intr.vector` 重定向，入口帧由 Gewu 在 ack 后一拍提交；源 pending 仅软件 ack（W1C）清、硬件进入不清；`swym`/边界不变量不变（§5.5.2）。
+- **Gewu 架构写/异常提交统一在 WB**：`trap` 帧写、`escape` 出口意图、`cfx2rc` 写与同步异常提交、异步中断入口均在 **WB 提交点**经单 `addr` 端口/事件接口完成（Gewu 寄存提交）；**MEM 只检测与传递**（不做 Gewu 架构写）；写 `rd` 在 WB 提交。
+- **长路径与内部**：长路径不跨模块组合直通；访存/长操作（PTW walk、cache 命中流水/refill、TLB A-D、PMA/DMA 等）由 Gewu 内部 MCP/寄存承担；Gewu 内部按 M22 Gewu 结构重整（Rocket 对齐）的模块边界/寄存/MCP 规格执行；本册只定核侧接口口径，不复制 Gewu 内部实现，也不重复修改 Gewu。
 - **译码不搬**：cfx 指令类解码留在 wuqing 的 ID（`ADR-0053` D7）。
-- **异步中断与 pending/ack**：源 mask/pending/ack 归 Gewu 与 `sdd/spec/DADAO-12 §5.3/§5.4`；核侧只在 WB 提交软件 ack 写（经 MCP）；源 pending 只在软件 ack 清除，硬件异步进入不清 pending；异步入口不 flush/abort wbq，按 §5.5.2 不变量执行。
-- **Gewu 内部**：按 M22 Gewu 结构重整（Rocket 对齐）的模块边界/寄存/MCP 规格执行；本册只定核侧接口口径，不复制 Gewu 内部实现，也不重复修改 Gewu。
+- **异步中断与 pending/ack**：源 mask/pending/ack 归 Gewu 与 `sdd/spec/DADAO-12 §5.3/§5.4`；核侧只在 WB 提交软件 ack 写（经单 `addr` 写口、Gewu 寄存提交）；源 pending 只在软件 ack 清除，硬件异步进入不清 pending；异步入口不 flush/abort wbq，按 §5.5.2 不变量执行。
 
 ## 9. 未决项与后续任务
 
 1. **规格重整（本件）**：Rocket 式五功能段规格与 ADR 同步（2026-12-14）；`sdd/` 零改动、不升版本号。
-2. **RTL 重构链（T2–T6，后续任务）**：按本册 §1/§2/§5 实施：五功能段骨架（Frontend s0/s1/s2+fq + IBuf/ID 单拍/EX/MEM/WB）、ID 第三源显式读拍（删除 `second`）、三档前推 + 显式冒险 + scoreboard 置位 WB、wbq 写口缓冲/读改写/RA stall/精确杀停、MDU 统一写回队列 + WB 单一退休点、Gewu 全握手与「Gewu 架构写/异常统一 WB」、异步中断边界不变量、RAS 架构状态（ID 读/EX 判/WB 更新）。旧时序切段处置：保留 040/041/042（写口拆分）、044/048（杀停改 WB/wbq tag）、047；**036（ID 第二拍）与 046（`auxCaptured`）按新结构退出**（由后续 RTL 任务落实）；045 已归档。
-3. **周期与结构参数重标（T5）**：按新结构实测重标 §6.3 的 S12–S18、重定向惩罚、前推/冒险延迟、wbq/MDU 偏置与 Gewu MCP 往返；重标前旧值只作历史参考、不作门控/判据。
+2. **RTL 重构链（T2–T6，后续任务）**：按本册 §1/§2/§5 实施：五功能段骨架（Frontend s0/s1/s2+fq + IBuf/ID 单拍/EX/MEM/WB）、ID 第三源显式读拍（删除 `second`）、三档前推 + 显式冒险 + scoreboard 置位 WB、wbq 写口缓冲/读改写/RA stall/精确杀停、MDU 统一写回队列 + WB 单一退休点、Gewu 复用接口（组合读/单 `addr` 仲裁/寄存提交/`redirect` 等待/`intr` 协议）与「Gewu 架构写/异常统一 WB」、异步中断边界不变量、RAS 架构状态（ID 读/EX 判/WB 更新）。旧时序切段处置：保留 040/041/042（写口拆分）、044/048（杀停改 WB/wbq tag）、047；**036（ID 第二拍）与 046（`auxCaptured`）按新结构退出**（由后续 RTL 任务落实）；045 已归档。
+3. **周期与结构参数重标（T5）**：按新结构实测重标 §6.3 的 S12–S18、重定向惩罚、前推/冒险延迟、wbq/MDU 偏置与 Gewu 复用接口往返；重标前旧值只作历史参考、不作门控/判据。
 4. **频率记录**：结构收敛后记录频率/资源实测（100 MHz 与 50 MHz 均不作目标/退化目标/达标判据）；频率只记录，不降档。
 5. **多发射扩容**：`issueWidth > 1` 需扩 ID 读口组数、IBuf 出队宽度与 S2 同步（`ADR-0069` D2 的「参数化可扩」）。
 6. **历史条目**：旧 ID 第二拍（ID1/ID2）与旧 WB 第二拍已废弃并移入 §6.4 历史记录，不再作为现行机制或未决项。
@@ -557,11 +560,11 @@
 | 五功能段 Rocket 式；ID 单拍；所有指令经 EX→MEM→WB | §1.2、§2.1–§2.6、`ADR-0069` D2 | `Frontend(s0/s1/s2 + fq)`、`IBuf`、`ID`、`EX`、`MEM`、`WB`、`id2ex`、`ex2mem`、`mem2wb`、`ID 单拍` |
 | 1A 第三源显式读拍（ID stall 1 拍），删除 `second` 重放，不扩读口 | §1.2、§2.3、§5.1、W1、W11 | `显式第三源读拍`、`stall 1 拍`、`删除 second 重放`（或等价「删除 `second` 重放机制」）、`不扩寄存器堆读口` |
 | 2A wbq 只作 WB 写口缓冲，提交点 WB；多目的/MDU 经 WB 写口排空/WB→ID 前推/scoreboard；写顺序/精确重定向/读改写/RA stall 不变量 | §1.1、§2.6、§5.1、§5.2、W3/W4 | `wbq`、`写口缓冲`、`不是提交点`、`WB 是唯一提交/退休点`、`WB→ID 前推`、`读改写`、`RA 块写与 RAS 提交显式 stall` |
-| 3A 所有 Gewu 架构写（trap/escape 帧、cfx2rc）与异常提交统一到 WB；MEM 只检测传递；cfx2rd 读在 ID/EX 且寄存/MCP | §2.4、§2.6、§5.5、§5.6、§8、W12 | `Gewu 架构写`、`统一在 WB`、`MEM 只检测与传递`、`cfx2rd`、`ID/EX`、`寄存/MCP` |
+| 3A 所有 Gewu 架构写（trap/escape 帧、cfx2rc）与异常提交统一到 WB；MEM 只检测传递；cfx2rd 读在 ID/EX（核已寄存 `addr` 同拍组合读，结果捕获到核寄存器）；`excp`/`escape` 寄存提交、`redirect.valid` 寄存输出/核 holding 等待；`intr.valid/ack/vector/causeIp` 协议；单 `addr` 端口分级仲裁 | §2.4、§2.6、§5.5、§5.6、§8、W12 | `Gewu 架构写`、`统一在 WB`、`MEM 只检测与传递`、`cfx2rd`、`ID/EX`、`组合读`、`redirect.valid`、`sRedir`、`intr.valid`、`单 addr` |
 | 4A MDU 统一写回队列 + WB 单一退休点；FCSR sticky 非丢弃提交；单元延迟结构不变 | §2.6、§5.3、W10 | `统一写回队列`、`WB 单一退休点`（或 `单一退休点`）、`FFlags`/`fflags`、`非丢弃提交`、`单元内部延迟结构不变` |
 | 5A RAS 保持 DADAO 架构状态（ID 读、EX 判、WB 更新），不做预测 RAS | §2.3、§2.4、§5.7、W8 | `ID 读 ra`、`EX 判`、`WB 提交更新`、`不做预测 RAS`、`MemRAS` |
 | 6A 保留 040/041/042/044/048/047；036/046 后续 RTL 任务退出；045 归档 | 顶部状态、§9 第 2 条 | `036`、`046`、`045`、`保留 040/041/042`、`044/048`、`047` |
 | 7 `sdd/spec`、`sdd/contracts`、`sdd/data` 零改动、不升版本；只改规格+ADR | 顶部真源关系、§9 第 1 条、`ADR-0069` Consequences | `sdd/spec/`、`sdd/contracts/`、`sdd/data/`、`不升版本号` |
 | 8 异步中断边界不变量：只在指令边界、停发射排空老指令（含 wbq 空/MDU/store）、不 flush/abort wbq、按 seq 只杀年轻、swym 不取、pending 只 ack 清 | §5.5.2、§8、W14 | `只在指令边界进入`、`不 flush/不 abort wbq`、`不丢不乱`、`按 seq 只杀年轻`、`swym`、`源 pending 只在软件 ack 清除` |
-| 9 频率：100 MHz 不作目标、50 MHz 不作退化目标；结构判据=寄存/MCP；Gewu 交互全握手；频率只记录 | §1.1、§6.1、§6.2、§7.1、§8 | `100 MHz 不作目标`、`50 MHz 也不是可接受的退化目标`、`跨模块/长组合锥一律寄存边界或 MCP`、`request/response`、`频率实测只作记录` |
+| 9 频率：100 MHz 不作目标、50 MHz 不作退化目标；结构判据=寄存/MCP；Gewu 复用接口（组合读+寄存提交/输出，长路径内部 MCP/寄存）；频率只记录 | §1.1、§6.1、§6.2、§7.1、§8 | `100 MHz 不作目标`、`50 MHz 也不是可接受的退化目标`、`跨模块/长组合锥一律寄存边界或 MCP`、`GewuFile`、`频率实测只作记录` |
 | 与 Rocket 不冲突项：立即数在 EX、ILLI 合法性 ID 用指令位判、三档前推+显式冒险+scoreboard 置位 WB、控制转移 EX 算/MEM 重定向、异常检测各级/WB 提交 | §1.2、§2.3–§2.6、§5.1、§5.4、§5.5、`ADR-0069` D2 | `ImmGen`、`ILLI 合法性在 ID`、`EX/MEM/WB → ID`、`id_ex`/`id_mem`/`id_wb`、`scoreboard 置位在 WB`、`EX 计算`、`由 MEM 发起重定向`、`提交在 WB` |
