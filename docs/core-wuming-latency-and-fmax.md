@@ -120,7 +120,7 @@
 - `GewuCache[icache]`：**hit 616 / miss 2 / fill-done 2**；两条线路各填充 57 拍。
 - `fetchresp latency`：首访 2 个 beat 为 58（线路填充的起始 beat），其余 13 个首访 beat 与 603 个重复访问均为 **2 拍**（命中）。
 - 逐族总拍（命中）：`add.si`/`cmp.ui` 7、`shl.o`/`cs.n`/`add.uo` 8——比 hmon 直取少 1 拍；**翻译取指另有 3 拍 TLB 查表**（提交后、请求前），故 I-cache 命中相对 hmon 只省 1 拍，不是省 6 拍。
-- **口径提示（Gewu 结构重整后）**：本节的 Vast 内存窗口取指与 I-cache 数值测自重整前 RTL。重整后 `GewuTlb` 查表请求/响应各一拍寄存（`look.valid` 到 `hit.valid` 2 拍）、`GewuCache` 命中固定 4 拍（原 3 拍），内存窗口的 TLB/cache 拍数不再等于本节数值；当前拍型与变化表见 `docs/core-gewu-machine-state.md` 第 2.13 节，Tiny 与 Vast hmon SRAM 路径不受影响。
+- **口径提示（Gewu 结构重整后）**：本节的 Vast 内存窗口取指与 I-cache 数值测自重整前 RTL。重整后 `GewuTlb` 查表请求/响应各一拍寄存（`look.valid` 到 `hit.valid` 2 拍）、`GewuCache` 命中固定 2 拍（RocketChip s0/s1 结构），内存窗口的 TLB/cache 拍数不再等于本节数值；当前拍型与变化表见 `docs/core-gewu-machine-state.md` 第 2.13 节，Tiny 与 Vast hmon SRAM 路径不受影响。
 
 ## 5. 与设计值 2/3 的差异，和两条改法的成本
 
@@ -153,7 +153,7 @@
 
 ## 6. 综合实测（50 MHz，标准流）
 
-> **最终 50 MHz bit 来源（Vast FPGA）**：Vast FPGA 的最终 50 MHz bit 绑定 master 全量 RTL（含 015–019 重整与 007 的 `GewuFile` `dma_src`/`dma_dst` 64 位修复），WNS/资源/bit md5 与板上结果记在 `docs/core-gewu-machine-state.md` 第 2.14 节；本节 Tiny 综合数字口径不变。
+> **最终 50 MHz bit 来源（Vast FPGA）**：Vast FPGA 的最终 50 MHz bit 绑定 master 全量 RTL（去系统 LLC、RocketChip 形 64 KiB/侧 L1、单一 Linux k0 BootROM 配置与 cfx 兼容入口），WNS/资源/bit md5 与板上结果记在 `docs/core-gewu-machine-state.md` 第 2.14 节；本节 Tiny 综合数字口径不变。
 
 流程：`WumingTinyFPGAConfig` 生成物 → `hdl/board-genesys2` 非工程流（`synth_design` + `opt_design` + `place_design -directive AltSpreadLogic_high` + `route_design -directive Explore`），约束 **50 MHz（20 ns）**，器件 `xc7k325tffg900-2`（Genesys2）。**只跑一次标准流**，无额外实现轮次；按 `sdd/process/Process-07`，合并前数字为 **candidate**。
 

@@ -1,5 +1,5 @@
 diff --git a/src/main/resources/testchipip/vsrc/SimDRAM.v b/src/main/resources/testchipip/vsrc/SimDRAM.v
-index fe80c5c..34b702d 100644
+index fe80c5c..4c8ac8d 100644
 --- a/src/main/resources/testchipip/vsrc/SimDRAM.v
 +++ b/src/main/resources/testchipip/vsrc/SimDRAM.v
 @@ -56,7 +56,7 @@ module SimDRAM #(
@@ -11,3 +11,58 @@ index fe80c5c..34b702d 100644
                CHIP_ID = 0)(
    input                  clock,
    input                  reset,
+@@ -150,14 +150,14 @@ module SimDRAM #(
+ 
+   always @(posedge clock) begin
+     if (reset) begin
+-      __ar_ready = 1'b0;
+-      __aw_ready = 1'b0;
++      __ar_ready = 1'b1;
++      __aw_ready = 1'b1;
+       __w_ready  = 1'b0;
+       __r_valid  = 1'b0;
+       __b_valid  = 1'b0;
+ 
+-      __ar_ready_reg <= 1'b0;
+-      __aw_ready_reg <= 1'b0;
++      __ar_ready_reg <= 1'b1;
++      __aw_ready_reg <= 1'b1;
+       __w_ready_reg  <= 1'b0;
+       __r_valid_reg  <= 1'b0;
+       __b_valid_reg  <= 1'b0;
+@@ -226,19 +226,19 @@ module SimDRAM #(
+ 
+   /* verilator lint_off WIDTH */
+ 
+-  assign __ar_valid = axi_ar_valid;
++  assign __ar_valid = axi_ar_valid & __ar_ready_reg;
+   assign __ar_addr  = axi_ar_bits_addr;
+   assign __ar_id    = axi_ar_bits_id;
+   assign __ar_size  = axi_ar_bits_size;
+   assign __ar_len   = axi_ar_bits_len;
+ 
+-  assign __aw_valid = axi_aw_valid;
++  assign __aw_valid = axi_aw_valid & __aw_ready_reg;
+   assign __aw_addr  = axi_aw_bits_addr;
+   assign __aw_id    = axi_aw_bits_id;
+   assign __aw_size  = axi_aw_bits_size;
+   assign __aw_len   = axi_aw_bits_len;
+ 
+-  assign __w_valid = axi_w_valid;
++  assign __w_valid = axi_w_valid & __w_ready_reg;
+   assign __w_strb  = axi_w_bits_strb;
+   assign __w_last  = axi_w_bits_last;
+ 
+@@ -251,9 +251,9 @@ module SimDRAM #(
+   assign __r_ready = axi_r_ready;
+   assign __b_ready = axi_b_ready;
+ 
+-  assign axi_ar_ready = __ar_ready_reg;
+-  assign axi_aw_ready = __aw_ready_reg;
+-  assign axi_w_ready = __w_ready_reg;
++  assign axi_ar_ready = __ar_ready_reg & ~reset;
++  assign axi_aw_ready = __aw_ready_reg & ~reset;
++  assign axi_w_ready = __w_ready_reg & ~reset;
+   assign axi_r_valid = __r_valid_reg;
+   assign axi_r_bits_id = __r_id_reg;
+   assign axi_r_bits_resp = __r_resp_reg;

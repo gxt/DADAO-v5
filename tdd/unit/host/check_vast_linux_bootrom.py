@@ -345,6 +345,26 @@ def check_fpga_release(bootrom_path: Path, meta: dict) -> None:
     if info:
         print(f"    (model note: {info})")
 
+    # A flat board payload is written to hmon + 0x2000 before the release.
+    # Its first word is a nonzero instruction; hmon_k0 must dispatch there
+    # with the cfx save-and-jump environment instead of entering smon.
+    m = make_machine(bootrom)
+    m.mem.write_memory(32, HMON_BASE + 0x2000, 0x70000000)  # jump [rb0, 0]
+    m.mem.write_memory(64, HMON_BASE, 1)
+    m.mem.write_memory(64, HMON_BASE + 0x100, MAGIC)
+    pcs, info = run_model(m, 20000)
+    check("fpga release: legacy payload dispatches to hmon+0x2000",
+          any(p == HMON_BASE + 0x2000 for p in pcs), True,
+          f"last=0x{pcs[-1]:x}" if pcs else "no PCs")
+    check("fpga release: legacy payload stays out of the smon chain",
+          not any(p == SMON_BASE for p in pcs), False,
+          "smon entry reached")
+    check("fpga release: legacy payload runs as cfx_power/hypv",
+          m.cfx_code == 63 and m.mode == 3,
+          "cfx=63 mode=3", f"cfx={m.cfx_code} mode={m.mode}")
+    if info:
+        print(f"    (model note: {info})")
+
 
 def idl_exec_profile() -> int:
     mp = idl_exec.load_machine_profiles()

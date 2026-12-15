@@ -37,12 +37,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-021 | 2026-12-15 21:05 | 8–16 h | Vast 去系统 LLC（pass-through）+ L1 I/D cache 扩至 64 KiB + 新 50 MHz bit 与板上回归 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-021 | 2026-12-16 03:33 | Vast 去系统 LLC + L1 按 RocketChip 结构 64 KiB（命中 2 拍）；新 bit 核组 +0.528，板 Linux/cfx 全 PASS |
 | m22-linux-001 | 2026-12-15 20:55 | FPGA Linux TSI→DDR 装载与 k0 启动链：host DDR 窗口/boot info/独立 BootROM，板上 marker/8 MiB PASS |
 | m22-chipyard-020 | 2026-12-15 10:15 | 最终 50 MHz bit：全设计 WNS +0.134、核组 +0.694；板上 cfx5 + registry 14/14 PASS |
 | m22-testcases-009 | 2026-12-15 08:10 | cfx0 umon：arch-umon-011/012/013；板上 umon+ddr PASS（019 bit 50M）；cfx02_regs 入脚本 |

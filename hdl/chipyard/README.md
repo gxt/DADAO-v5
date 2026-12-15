@@ -38,13 +38,12 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   read-only 窗口重叠；`image_window` = 200 KiB，从 entry 起算
   `[0xffff_ff00_2000, 0xffff_ff03_4000)`（`sdd/spec/Kaiwu「Kaiwu-Tiny 的主 SRAM 布局与放核握手」`）。
 
-## Tiny 无一致性 L2
+## 无一致性 L2 / LLC（Tiny 与 Vast 全 profile）
 
 - chipyard 的 `AbstractConfig` 无条件加 `WithInclusiveCache`（`AbstractConfig.scala:124`），原 Tiny 也带一个 4 bank / `nWays = 8` / 512 KiB 的 inclusive L2，综合占 **132 个 Block RAM tile**（`coh_wrapper`）。Tiny 无外存、单核、且没有任何 cache（用户裁定），这份存储没有用途。
-- `WumingTinyConfig` 混入 `WithDadaoIncoherentCoherence`（`DadaoConfigs.scala`）：把 `SubsystemBankedCoherenceKey.coherenceManager` 换成 `CoherenceManagerWrapper.incoherentManager`（`TLNameNode` 直通）。**总线拓扑不变**——TSI 仍 `FBUS → SBUS → MBUS`，SRAM 与 hmon SRAM 仍 `busWhere = MBUS`，`+loadmem` 仍走 tile 自己的装载器；只是 coherence 根不再有存储/缓冲/控制设备。
-- 后果：Tiny 的 `L2ControlAddress`（原 `0x0201_0000` 的 `cache-controller`）**不再映射**；elaboration 的 `Generated Address Map` 不再出现该行，两段 `memory` 的权限由 `RWXC` 变为 `RWX`（没有 coherence 管理器 ⇒ 不再声明 cacheable，核本身不缓存，行为不变）。软件侧无访问 `L2ControlAddress` 的路径，不改软件。
-- **`WumingVastConfig` 不受影响**：它有自己的 coherence manager，本 fragment 只混入 Tiny 链。
-- 判据：改前/改后的 `tdd/inst` 代表例逐值相同；综合 `Block RAM Tile` **200 → 68**（64 主 SRAM + 2 hmon + 2 BootROM）。
+- `WumingTinyConfig` 与全部 Vast profile（`WumingVastConfig`、`WumingVastFPGAConfig`，经 `WumingVastBaseConfig`）混入 `WithDadaoIncoherentCoherence`（`DadaoConfigs.scala`）：把 `SubsystemBankedCoherenceKey.coherenceManager` 换成 `CoherenceManagerWrapper.incoherentManager`（`TLNameNode` 直通），无 `InclusiveCache`/`TLCacheCork`、无 LLC 存储/控制设备。**总线拓扑不变**——TSI 仍 `FBUS → SBUS → MBUS`，九个核内 SRAM 仍 `busWhere = MBUS`，`+loadmem` 仍走 tile 自己的装载器；只是 coherence 根不再有存储/缓冲/控制设备。
+- 后果：两机型的 `L2ControlAddress`（原 `0x0201_0000` 的 `cache-controller`）**不再映射**；elaboration 的 `Generated Address Map` 不再出现该行。软件侧无访问 `L2ControlAddress` 的路径，不改软件。
+- 判据：Tiny 改前/改后的 `tdd/inst` 代表例逐值相同；综合 `Block RAM Tile` **200 → 68**（64 主 SRAM + 2 hmon + 2 BootROM）。Vast 各 profile 的 gen-collateral 无 `InclusiveCache.sv`/`TLCacheCork.sv`，L1 I/D 为 64 KiB/侧（`GewuCacheGeometry` 默认 128 组 × 8 路 × 64 B）。
 
 ## Tiny 无 TL 原子 / CLINT / PLIC
 
@@ -98,31 +97,28 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## Kaiwu-Vast FPGA 平台
 
-- `WumingVastFPGAConfig` = `WumingVastBaseConfig(withPaRam = false)` + `WithDadaoFPGA50MHz` +
-  `WithUARTTSIClient(115200)`（`WumingTinyFPGAConfig` 的同形）。50 MHz 下 `UARTToSerial`
-  分频 = `50e6 / 115200 = 434`。
-- **FPGA 配置不实例化 D-cache**：`WumingCoreParams.withDcache = false`（默认 true）；
-  FPGA 配置的数据通路直连数据 TileLink 端口，PTW 与核数据请求在同一端口上串行
-  （PTW 优先），地址翻译/TLB/PA 访问不变。I-cache 与 `cfx5` 寄存器面保留；D 侧
-  cache 阵列的维护在 `cfx5` 阶段再做（当前 D 侧维护命令为 no-op）。
-- **板上无 PA RAM**：1 GiB TLRAM 不能进 fabric，且本阶段没有 DDR 后端，所以
-  `withPaRam = false` 同时去掉 `BankedScratchpadKey` 的 PA RAM 设备并令
-  `WumingVastParams.paRamSize = 0`（翻译窗口关闭 ⇒ `CFXMEM`）。九个核内 SRAM
-  （smon/hmon 64 KiB + 七个 8 KiB）保留，宿主仍有 smon/hmon 两个装载窗口。
-- **FPGA BootROM 内容独立**：`bootrom.vast.fpga.hex` 与仿真镜像同为 flat、
-  无 index table 布局（power/hmon/smon 段，8 字节对齐），
-  另加 hmon 窗口 `+0x0000`/`+0x0100` 的 `VERSION`/`MAILBOX` 放核轮询
-  （`POWER_FPGA_RELEASE=1`，`sdd/spec/Kaiwu §6.2.1` 口径）。ROM 本体仍是
-  `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同一路径）；新镜像非零内容只有几 KiB，
+- **单一 FPGA 配置**：`WumingVastFPGAConfig` = `WithDadaoFPGA50MHz` +
+  `WithUARTTSIClient(115200)` + `WumingVastBaseConfig(withPaRam = true,
+  bootROMImage = linuxFpgaBootROMImage)`；50 MHz 下 `UARTToSerial` 分频 =
+  `50e6 / 115200 = 434`。不再有 `WumingVastFPGALinuxConfig` 或额外的 FPGA base
+  类。
+- **PA RAM 与 cache**：PA `[0, 1 GiB)` 是 AXI4 `MEM_AXI4` 端口，板上经
+  `top_genesys2_vast.v` 接 DDR3/MIG；九个核内 SRAM（smon/hmon 64 KiB + 七个
+  8 KiB）保留。I/D cache 均由 `GewuCache` 实例化（各 64 KiB），`cfx5` 维护命令
+  接到两侧阵列，`cfx_cache_exist = 0b11`。coherence root 为 pass-through，无 LLC。
+- **FPGA BootROM 内容**：唯一 FPGA 镜像为 `bootrom.vast.linux.fpga.img`
+  （`power → hmon_k0 → smon_k0 → kernel`，含 hmon 窗口 `+0x0000`/`+0x0100` 的
+  `VERSION`/`MAILBOX` 放核轮询，flat 无 index table 布局）。`hmon_k0` 在入口处检查
+  `hmon + 0x2000`：非零（板级 `board_cfx_run` 在 release 前装入 cfx 载荷）则用
+  `escape cfx_hmon` 把该窗口当作 **cfx_power/hypv** 交付（与旧 power 阶段一致），
+  并把 `hmon_k0` 留在 `hmon_base` 作 cfx 保存-跳转处理体；为零则走原 Linux 链。
+  旧 `bootrom.vast.fpga.hex` 仅为历史中间产物，不被任何配置引用。ROM 本体仍是
+  `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同一路径），非零内容只有几 KiB，
   稀疏 ROM 只物化约 512 个 word。
-- **`WumingVastBaseConfig`** 是把原 `WumingVastConfig` 的函数体参数化后的基类
+- **`WumingVastBaseConfig`** 是把 `WumingVastConfig` 的函数体参数化后的基类
   （`WumingVastConfig extends WumingVastBaseConfig(true)`）；`withPaRam`/`bootROMImage`
-  默认值保持仿真生成物逐字节不变。
-- **Linux 专用 FPGA 配置**：`WumingVastFPGALinuxConfig` 只把 BootROM 换成
-  `bootrom.vast.linux.fpga.img`（`power → hmon_k0 → smon_k0 → kernel`，含 hmon 窗口
-  `VERSION`/`MAILBOX` 放核轮询），并把 coherence root 换成 pass-through（单核与 TSI
-  只发 8 字节 `Get`/`PutPartial`，不 probe）；`WumingVastFPGAConfig` 的 LLC 与
-  BootROM 保持原样。
+  默认值保持仿真生成物逐字节不变；所有 Vast profile 统一混入
+  `WithDadaoIncoherentCoherence`。
 
 ## cfx0（umon）无 SRAM（用户裁定 N28 = C）
 
@@ -193,7 +189,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **`cfx5` 模式面**（`DIV-16`）：`cfx_cache` 打开 `commonRows` ⇒ `cg0`–`cg2`
   `*_cfxreg` 行、`cg3 rc12` deleg、`cg4/cg5 rc5/cg6` 共享面存在；S/U 访问要按
   `contract-see「cfx 与权限」` 的两轴放行，`cg8` 维护命令（`CACHE-*`）语义零改动。
-- **56 位 `cache_addr_start`**（`ISS-534`、`CACHE-18`）：`WumingCacheParams.tagBits`
+- **56 位 `cache_addr_start`**（`ISS-534`、`CACHE-18`）：`GewuCacheGeometry.tagBits`
   与 `tagOf`/`lineBaseOf` 改为 `PA[55:0]`（此前 `PA[47:0]`）；维护范围比较/日志
   不再丢 `PA[55:48]`。TileLink 端口仍是 48 位，只有总线请求在那里收窄。
 - **验证**：`tdd/arch/power/` 把 `cg4/cg6` 纳入 `arch-power-001`（35 槽，删
@@ -261,7 +257,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 - **两个独立 TileLink 客户端**（用户裁定「取指和访存应该用两个 tilelink」）：`WumingTile` 声明 `fetchMasterNode` 与 `dataMasterNode`（各 `IdRange(0, 3)`），都并入 tile 内 `portXbar`；`WumingCore` 对应两个 `TLBundle`（`imem` / `dmem`），各自独立 A/D 通道与状态。数据访问在 `sMreq`/`sMwait` 停多久都不影响取指端口推进。
 - **source 编号**：按端口本地分配——取指 `0` = 需求取指；访存 `0`。跨节点由 xbar 重映射，不冲突。
-- **取指（0 项，无队列/预取）**：`sFreq` 每指令发一次 8 B beat 请求，`sFwait` 锁存响应、译码并读操作数，`sExec` 执行并写回。`fetchresp latency` 实测 Tiny 2–3 拍、Vast 4–6 拍（含重取/管理器气泡）；没有 `fetchDepth`/队列/预取槽。
+- **取指（0 项，无队列/预取）**：`sFreq` 每指令发一次 8 B beat 请求，`sFwait` 锁存响应、译码并读操作数，`sExec` 执行并写回。`fetchresp latency` 实测 Tiny 2–3 拍、Vast I-cache 命中 2 拍（核内窗口直连 3 拍）；没有 `fetchDepth`/队列/预取槽。
 - **状态机**：`IDLE/FREQ/FWAIT/EXEC/TRAP/SEMI/EXC/MREQ/MWAIT/SLOW/FAULT/HALT` 加 `sCopy`/`sCls`/`sFpSlow`/`sXlate`/`sSwym`/`sDiv`/`sFma`/`sFpAdd`/`sFpMul`/`sFpCvt`/`sMul`/`sCs`/`sFmaSrc`/`sDual`。R1 = C：移位/位域运算走 `SLOW`（2 拍），简单算术 1 拍；寄存器堆 `rd`/`rb`/`rf` 2R1W、`ra` 1R1W，`cs.*`/`rrrr`/FMA 三源超预算时串行。
 - **诊断**：每条 `printf` 末尾带 `cycle=`（仿真时间戳，供周期验收直接量取）；`fault ... ILLI|UNDI|IALIGN|CFXMEM` 格式不变。
 
@@ -440,13 +436,12 @@ make check-patch-tree
   地址图 `0 - 0x4000_0000 ARWXC memory@0`）。`WumingVastParams.paRamBase/paRamSize`
   契约不变（`[0, 1 GiB)`）。`withPaRam = false`（FPGA 配置）仍取
   `ExtMem = None`，板级 MIG 由 FPGA 流程接入。
-- **一致性根换成 inclusive LLC**：为 TL 从端口选的
-  `WithBroadcastManager` 不能承受 AXI4 内存端口的响应——它的内层 `TLMonitor` 在第一条
-  ExtMem 写就报 `'D' channel acknowledged for nothing inflight`（无 C 的 ReleaseAck）。
-  仿真 profile（`withPaRam = true`）改用 Rocket 默认的 `WithInclusiveCache(ctrlAddr = None)`
-  （控制设备缺省地址 `0x0201_0000` 在 PA RAM 内，DADAO 从不用它）；FPGA profile 保持
-  broadcast 根（无 ExtMem 端口，且省 512 KiB LLC 的 BRAM）。核、PTW、pmem DMA、
-  宿主装载器与 semihosting 仍经同一个 tile 端口和 MBUS 汇聚到 `TLToAXI4`。
+- **一致性根 = pass-through**：Vast 所有 profile 混入
+  `WithDadaoIncoherentCoherence`（`TLNameNode` 直通，无 `InclusiveCache`/
+  `TLCacheCork`、无 LLC 存储/控制设备）；核、PTW、pmem DMA、宿主装载器与
+  semihosting 经同一个 tile 端口和 MBUS 汇聚到 `TLToAXI4`。单核与宿主 TSI
+  只发 8 字节 `Get`/`PutPartial`，不 probe，DMA 一致性由软件 `clean`/
+  `invalidate` 负责。
 - **仿真后端**：`AbstractConfig` 的 `WithBlackBoxSimMem` 自动把 `SimDRAM` 绑到
   `AXI4MemPort`（`mems.conf` 1 GiB）。两个宿主装载器按地址域分工：
   - `+wuming_loadmem=<elf>` → tile 的 `WumingLoadMem`（smon/hmon mode SRAM 窗口；
@@ -470,7 +465,7 @@ make check-patch-tree
 - **形态**：新增 `WumingPtw.scala`（`WumingTile` 里每核一份，**只有 `useVM` 的机器实例化**）。走查器**借用核的数据端口**：核在 `sXlate` 里停住时数据口空闲，因此没有第三条 TileLink 客户端，也不需要地址图协商新端口。L1/L2 各一次 8 字节 `Get`；A/D 只用一次整拍 `Put`（原子 OR 后的 PTE）。
 - **A/D（本地 + 回写）**：每个访问侧一个直通槽（I/D 各一），槽里保存整条叶子 PTE。填充时 `A_local = PTE.A`、`D_local = PTE.D`、挂起位清零（**填充不产生回写**）；访问（命中与触发填充同样）在 `A_local = 0` 时置本地 A 与挂起位，store 另置 D。挂起位只在 **clean / flush / 槽替换**时以原子 OR 回写内存，`invalid` 不回写；回写被总线拒绝 ⇒ `CFXMEM [56] ADWBFAIL`，`cause_info` = **PTE 物理地址**，条目与挂起位保留。`cfx_ptw_tlb_control` 的编码校验在核里（scope=`11` 或 `range`+`size=0` ⇒ `CFXREG`，`TLB-24`），`none` 无条件 no-op（`TLB-22`）；命令在写指令上同步完成（`TLB-37`）。
 - **范围**：只做到「走查 + 一个直通槽」，**不是** 2×8 + 4 超页 I/D 表；每次访存仍是一次真实的两级走查（命中槽时省略）。Vast 上**不发射投机预取**（投机取指不应触发走查），逐拍需求取指。
-- **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——**现行改为 AXI4 `ExtMem` + `SimDRAM`（见上节）**，本段只保留历史背景。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、inclusive LLC（当时换 `WithBroadcastManager`；m22 起仿真恢复 LLC）、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
+- **地址图（Vast 物理半边）**：PA RAM `[0, 1 GiB)` 作为 **TileLink 从端口**挂在 MBUS（`BankedScratchpad`，`kaiwu-vast-pa-ram`）——**现行改为 AXI4 `ExtMem` + `SimDRAM`（见上节）**，本段只保留历史背景。为把 `[0, 1 GiB)` 腾出来，RISC-V 的 CLINT/PLIC、debug 模块、bus error device、UART、boot-addr 寄存器、PRCI/clock-gater、tile-reset 控制全部移出该窗口或按 profile 去掉（DADAO 核从不访问它们，只有自己的窗口能到总线）；Vast 所有 profile 现用 pass-through coherence（无系统 LLC）。**Tiny 的地址图一字未改**（同一份 `DadaoConfigs.scala` 里另立 `WithDadaoVastAddressMap`）。
 - **装载器**：`+loadmem=` 的 PT_LOAD 落在**可装载窗口表**中的某一个窗口（Tiny 主 SRAM；Vast 的 smon/hmon mode SRAM）或 PA RAM，页表/映射目标因此能在核启动前由宿主装入；另有 `+wuming_loadmem=` 优先别名（给「`+loadmem` 同时会喂 stock SimDRAM」的机器用）。
 - **验证**：`tdd/arch/ptw/ptw_walk.S`（+ `ptw_walk.lds`）把 L1/L2/超页/故障表放在 PA 的固定地址，`gen_ptw_walk_tables.py` 是**几何与期望 PTE 值的单一真源**，`check_ptw_walk.py` 现场从 `contract-see` / `ADR-0056` 解析位号并与 `sdd/spec/DADAO-12「cg5 - 退出异常现场寄存器」` 互校（`--self-test` 19 条可达 FAIL）。判据：31 条 8 字节记录逐位相等 + 同一 PTE 上**恰好两次** A/D 回写（clean 各一次，值 A=1/D=0 与 A=1/D=1）。实测（同一 ELF）：走查 `VA = PA + 2 TiB` 普通页、512 MiB 超页两片段、经翻译取指；故障 `DGPTRAP`/`DSPTRAP`/`DSPFTRAP`/`DGPFTRAP`、`NHPERM`/`NWPERM`/`NXPERM`、`CFXREG` 逐条与 spec 一致。**`ADWBFAIL` 机器级不可达**（本机 PA RAM 全可写，`contract-tlb「门控建议（13 条 tdd/arch 探针；本节只设计，不含实现）」` ⑦），由实现层注入覆盖：强制回写失败 ⇒ 报 `CFXMEM [56]` 且 `cause_info` = PTE PA；同一注入再加「静默丢弃」⇒ 判据红。
 - **Tiny 零增益**：`WumingPtw` 只在 `useVM` 时实例化，Tiny 的 FIRRTL 里 `WumingPtw` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上**逐字节相同**。
@@ -555,8 +550,8 @@ make check-patch-tree
 
 ## Kaiwu-Vast 的 cfx5 寄存器面
 
-- **范围**：只接 `cfx_cache`（cfx5）的**寄存器文件**（`contract-cache` CACHE-03…CACHE-18/27），
-  命令到 I/D 阵列的接线是下一件任务；`WumingCache` 阵列/维护端口不改。
+- **范围**：接 `cfx_cache`（cfx5）的**寄存器文件**（`contract-cache` CACHE-03…CACHE-18/27）
+  与维护命令；命令经核的 `cfx5` 定序器下发到两侧 `GewuCache` 的 `maint` 端口。
 - **寄存器**：`cg8 rc0 cache_exist`（RO，I/D 两位，Vast 读 `0b11`）、`rc8 cache_enable`
   （RW，复位 = exist、写按 exist 掩码）、`rc9 cache_ctrl`（WO，写即执行；
   `[15:14]` 选侧 / `[1:0]` 操作 / `[3:2]` 范围，判序与 no-op 按 CACHE-11…14，
@@ -564,8 +559,8 @@ make check-patch-tree
   `PA[55:0]`）、`rc11 cache_addr_size`（RW，整 64 位）。
 - **归属**：寄存器状态在 `gewu`（`GewuCacheParams`）；`WumingParams` 只在 `useVM`
   的 Kaiwu-Vast 上把 cfx5 加入 cfx 序列，Tiny 保持 `cache = None` ⇒ 行未实现、
-  `cfx2rd`/`cfx2rc` 报 `CFXREG`（CACHE-28）。`GewuFile.io.cache` 只把 enable/
-  addr_start/addr_size/命令脉冲交给核，当前无人消费（阵列接线见后文）。
+  `cfx2rd`/`cfx2rc` 报 `CFXREG`（CACHE-28）。`GewuFile.io.cache` 把 enable/
+  addr_start/addr_size/命令脉冲交给核的 `cfx5` 定序器，再下发到两侧 `GewuCache`。
 - **验证**：`tdd/arch/cache/cfx5_regs.S` + `check_cfx5_regs.py`（22 条记录，期望
   现场取自 `contract-cache`/`contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」`/`sdd/data/opcodes.yaml`；`--self-test`
   对每条记录做可达 FAIL 证明）；注入「Vast 去掉 cfx5」/「addr_start 只存 42 位」
@@ -574,8 +569,8 @@ make check-patch-tree
 
 ## Kaiwu-Vast 的 cfx5 维护命令
 
-- **范围**：把 `cache_ctrl`（`cg8 rc9`，写即执行）接到 `WumingCache` 的 I/D
-  `cmd` 端口；**不改**填充/替换算法，**不改** cfx5 寄存器面的位域。
+- **范围**：把 `cache_ctrl`（`cg8 rc9`，写即执行）接到两侧 `GewuCache` 的
+  `maint` 端口；**不改**填充/替换算法，**不改** cfx5 寄存器面的位域。
 - **控制字**（`contract-cache`「控制字编码与判序」，`CACHE-09`…`CACHE-14`）：`[1:0]` 操作
   （none/clean/invalidate/flush）、`[3:2]` 范围（all/PA 单行/PA 区间/reserved）、
   `[15:14]` 选择（bit15 = I、bit14 = D）；非法编码仍由 `gewu` 的 `writeOk`
@@ -585,23 +580,21 @@ make check-patch-tree
   全部完成才 `finish(ip+4)`（同步完成，`CACHE-24`）。`cache_enable` 对应位为 0
   的侧**不发出命令**（`CACHE-08`），I 侧 `clean` 是 no-op、根本不发（`CACHE-19`）。
   不新增核 FSM 状态（`Enum(16)` 不变 ⇒ Tiny 的 FSM 宽度不变）。
-- **缓存侧**：`WumingCacheCmd` 增加 `scope`/`size`（`op` 语义不变）；
+- **缓存侧**：`GewuCacheMaintCmd` 带 `scope`/`size`（`op` 语义不变）；
   `scope = 1` 按 set/tag 直接查一行；`scope = 0/2` **枚举全表**并按行的
   重建 PA 过滤（`all` 全收；区间按 `[addr, addr+size)` 相交，与 gem5 的
   tag-store 枚举同法，不随操作数大小扫地址空间）；`invalidate` 只丢不写回，
   `clean` 写回并保留，`flush` 写回后丢（`CACHE-19`/`CACHE-20`）。写回被总线
   拒绝时保留脏行并抬 `cmdError`/`cmdErrorAddr`，核报 `CFXMEM [56] ADWBFAIL`
   （本机全部可缓存内存都是可写 PA RAM，该路径不可达）。
-- **维护丢弃不重排 age 列**：`dropLine` 只清 `valid`/`dirty`；被丢的 way 是下一次
-  填充的首选，`fillAge` 在分配时重置它的 age。这样避免了「按动态 set/way 索引
-  重排 1024 条 age」把生成的 age 更新逻辑放大一个数量级（实测 D 实例的
-  `WumingCache.sv` 由 2.2 GB/2176 万行降到 12 MB/9.5 万行，Verilator 不再 OOM）；
-  替换策略由实现决定（`CACHE-05`），`fill`/淘汰路径的 LRU 语义未改。
+- **维护丢弃不重排替换状态**：`dropLine` 只清 `valid`/`dirty`；被丢的 way 是下一次
+  填充的首选（无效路优先），分配时再 `touch` 更新该组 TrueLRU 三角矩阵。替换策略
+  由实现决定（`CACHE-05`），填充/淘汰路径的 LRU 语义未改。
 - **不可缓存/MMIO**（`CACHE-22`）：只有翻译后的内存窗口 beat 进缓存，
   核内窗口（SRAM/hmon/BootROM）从不成行；命令按 PA 枚举现有行，落在
   这些 PA 上自然无效果、不报异常。
 - **验证**：`tdd/arch/cache/cfx5_maint.S`（+ `gen_cfx5_maint_tables.py`
-  单一真源、`check_cfx5_maint.py` 判据）。29 条记录 + 缓存日志时序；D 侧
+  单一真源、`check_cfx5_maint.py` 判据）。31 条记录 + 缓存日志时序；D 侧
   「是否写回」以**取指端口**为独立观测量（改代码行 → 命令 → `I|invalidate` →
   跳转执行到的立即数即内存内容），日志另断言 invalidate 无 `wb`、flush 后
   重新缺失、I|clean 不进 I 侧且 I 行仍在、`enable=0` 的命令未发出。注入
@@ -611,21 +604,20 @@ make check-patch-tree
 ## Kaiwu-Vast 的 I-Cache
 
 - **口径**（用户裁定）：I/D 各 **8 路 × 128 组 × 64 B = 64 KiB**（I 侧）；**只读、无 dirty、无写回、无写穿**（与 I-TLB 无 D 位同构）；**索引位在 64 KiB 页内**（line offset 6 + 组索引 7 = 13 < 16 ⇒ VIPT 无别名、每路 8 KiB）；缺失按 **8 个 64 位 beat** 填充；阻塞式（单未决缺失）。
-- **共用类**：`WumingCache`/`WumingCacheParams`（由 `WumingDcache` 泛化而来；**类定义只有一处**，核内两处实例化参数不同）。参数 `sets/ways/lineBytes/writeBack/withDirty/readOnly/label`；`readOnly = true` 在**展开期**去掉 dirty 位（tag bundle 里没有该字段）、淘汰回写、clean 回写和写穿 Put，A 通道只剩 `Get`；对只读实例发写请求会被显式拒绝（错误响应），不静默当成读。
-- **接线**：`WumingCore` 在 `useVM` 时实例化（`WumingCacheParams(writeBack = false, withDirty = false, readOnly = true, label = "icache")`），缓存的 TileLink 主端口取代核的取指端口（`io.imem`），核的需求取指变成缓存请求；**翻译后**的取指走缓存，核内窗口（SRAM/hmon/BootROM）的取指仍直连总线（与 D 侧同一路由口径）。Vast 上仍不发射投机预取，因此同时只有一个请求在飞。缓存实例的第二请求口（PTW）与 clean/invalidate 口接空。
-- **日志**：两个实例的 `printf` 带 `label`（`WumingCache[icache]` / `WumingCache[dcache]`），判据按标签各取一侧——503 行级的两个实例在同一份日志里可分辨，这是 I 侧"取指命中不访存"能被独立观测的前提。
-- **零增益**：缓存只在 `useVM` 的机器实例化，Tiny 的 FIRRTL 里 `WumingCache` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上仍逐字节相同。
-- **验证**：`hdl/tools/chipyard/icache/vasticache.S`（+ `vasticache.lds`）在 PA 固定地址放十段**各 64 B = 一行**的代码块（A1..A8 同组 8 路、A9 同组第 9 行、C1 另一个组），`gen_vasticache_tables.py` 是几何/PTE/magic 的**单一真源**（`--check-geometry` 另核「A 行同组、C1 组 0、二者 6 位组相同」），`check_vasticache.py` 比对 12 条记录 + 日志事件（每块 1 填充 + 7 命中、8 路共存无淘汰、A9 淘汰 A1、A1 重填淘汰 A2、C1 不淘汰 A 行、组索引 64/0、无写事件、核内 SRAM 行 0 事件；`--self-test` 13 条可达 FAIL、`--structure` 结构断言、`--structure-test` 判据自检）。**命中不访存**的独立证据 = 核自己的 `fetchresp latency=`：块首拍（缺失）≥ 10 拍、其余拍（命中）≤ 4 拍。
-- **结构断言**：Vast FIRRTL 里 `icache` 实例的模块 **0** 个 dirty 寄存器、**0** 条写回路径（`wb` 打印/状态不生成），`dcache` 实例两者都有（对照，防恒真）；两实例都是 8 个深度 128 的数据阵列。注入「I 侧改 `withDirty = true, writeBack = true`」⇒ 结构断言红（可达 FAIL）。
+- **类与参数**：`GewuCache`/`GewuCacheGeometry`（`dadao-gewu`；**类定义只有一处**，核内两处实例化参数不同），默认 `sets = 128, ways = 8, lineBytes = 64`（tagBits = 43，VIPT 索引 + 行偏移 13 < 16）。参数 `sets/ways/lineBytes/writeBack/withDirty/readOnly/label`；`readOnly = true` 在**展开期**去掉 dirty 位（tag bundle 里没有该字段）、淘汰回写、clean 回写和写穿 Put，A 通道只剩 `Get`；对只读实例发写请求会被显式拒绝（错误响应），不静默当成读。
+- **接线**：`WumingCore` 在 `useVM` 时实例化（`GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64, writeBack = false, withDirty = false, readOnly = true, label = "icache")`），缓存的 TileLink 主端口取代核的取指端口（`io.imem`），核的需求取指变成缓存请求；**翻译后**的取指走缓存，核内窗口（SRAM/hmon/BootROM）的取指仍直连总线（与 D 侧同一路由口径）。Vast 上仍不发射投机预取，因此同时只有一个请求在飞。缓存实例的第二请求口（PTW）与 clean/invalidate 口接空。
+- **日志**：两个实例的 `printf` 带 `label`（`GewuCache[icache]` / `GewuCache[dcache]`），判据按标签各取一侧——两个实例在同一份日志里可分辨，这是 I 侧"取指命中不访存"能被独立观测的前提。
+- **零增益**：缓存只在 `useVM` 的机器实例化，Tiny 的 FIRRTL 里 `GewuCache` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上仍逐字节相同。
+- **验证**：`hdl/tools/chipyard/icache/vasticache.S`（+ `vasticache.lds`）在 PA 固定地址放十段**各 64 B = 一行**的代码块（A1..A8 同组 8 路、A9 同组第 9 行、C1 另一个组），`gen_vasticache_tables.py` 是几何/PTE/magic 的**单一真源**（`--check-geometry` 另核「A 行同组、C1 组 0、二者 6 位组相同」），`check_vasticache.py` 比对 12 条记录 + 日志事件（每条 4 B 指令一次 8 B 取指 ⇒ 每块每次访问 1 填充 + 15 命中、8 路共存无淘汰、A9 淘汰 A1、A1 重填淘汰 A2、C1 不淘汰 A 行、组索引 64/0、无写事件、核内 SRAM 行 0 事件；`--self-test` 14 条可达 FAIL、`--structure` 结构断言、`--structure-test` 判据自检）。**命中不访存**的独立证据 = 核自己的 `fetchresp latency=`：块首条（缺失）≥ 10 拍，命中访问与其余取指 ≤ 2 拍。
+- **结构断言**：Vast FIRRTL 里两侧都是 RocketChip 形 SRAM 阵列：tag `UInt<43>[8][128]` `DescribedSRAM`、8 个按 beat 分 bank 的 `UInt<64>[8][128]` 数据 `DescribedSRAM`、`validBits : UInt<1024>`、`lruStates : UInt<28>[128]`（TrueLRU 三角矩阵，按组）；I 侧模块 **0** 个 `dirtyBits`、**0** 条写回路径（`wb` 打印/状态不生成），D 侧有 `dirtyBits` 与写回路径（对照，防恒真）；无 `tagStore`/`ages` 寄存器阵列。注入「I 侧改 `withDirty = true, writeBack = true`」或几何缩回 64 组 ⇒ 结构断言红（可达 FAIL）。
 
-## Kaiwu-Vast 的 D-Cache（类名为 `WumingCache`）
+## Kaiwu-Vast 的 D-Cache
 
-- **口径**（用户裁定）：I/D 各 **8 路 × 128 组 × 64 B = 64 KiB**（D 侧）；**索引位在 64 KiB 页内**（line offset 6 + 组索引 7 = 13 < 16 ⇒ VIPT 无别名、每路 8 KiB）；**写回 + 写分配**、每行一个 dirty 位；**PTW 的页表读走 D-Cache 端口**；阻塞式（单未决缺失）首版；设计参照 `WumingTlb`（参数化类 + 每核实例 + Tiny 不实例化）。
-- **形态**：新增 `WumingCache.scala`（`WumingCacheParams(sets/ways/lineBytes/writeBack/withDirty/readOnly/label)`；`WumingDcache`/`WumingDcacheParams` 已泛化为 I/D 共用类，D 侧参数不变）。数据阵列每路一个 `SyncReadMem`（行宽读端口 + 按 beat 的写掩码），tag/valid/dirty 与 LRU age 在寄存器里；查找 = 1 拍读组 + 1 拍比 tag，命中即答复，缺失按 8 个 64 位 beat 填充（填充只写整行）。写命中只改行并置 dirty；写缺失先写分配（填充后合并）；脏行在**淘汰或 clean** 时整行写回。写操作先看 manager 是否支持 `PutPartialSafe`（只读目标如 BootROM ⇒ 错误返回、不静默进缓存）。`writeBack = false` 走同一数据路径的写穿分支（证据注入用）。
-- **接线**：`WumingCore` 在 `useVM` 时实例化，缓存的 TileLink 主端口取代核的数据端口（`io.dmem`），核的数据访问经请求/响应端口；**翻译后**的 beat 走缓存，核内窗口（SRAM/hmon/BootROM，`addr[47:42] ≠ 0`）直连总线——semihosting 应答者用自己的主端口读这些窗口，缓存它们会让宿主读到旧值。`WumingPtw` 的页表读与 A/D 读—改—写改走缓存的第二个端口（PTW 不再有 TileLink 主端口，也不再处理总线字节序）；核与 PTW 因此共享每一条物理行的唯一缓存副本——核经缓存写入的 PTE，走查立即读到。
-- **内部 clean/invalidate**：缓存带 `cmd` 端口（`op` 1 = 按 PA 单行 clean【回写+保留】、2 = 单行 invalidate【不回写】、3 = 全表 flush【回写+失效】），`cmdDone`/`cmdError` 单拍返回；`cfx5` 接线另立任务，核当前把它驱动为空闲。
-- **零增益**：缓存只在 `useVM` 的机器实例化，Tiny 的 FIRRTL 里 `WumingCache` 出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上仍逐字节相同。
-- **验证**：`hdl/tools/chipyard/dcache/vastdcache.S`（+ `vastdcache.lds`）把页表、同组 8 行数据、代码页与 PTW 新旧目标放在 PA 固定地址；`gen_vastdcache_tables.py` 是几何/PTE/magic/组索引的**单一真源**（cause one-hot 从 `contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」` 现场解析），`check_vastdcache.py` 比对 35 条 8 字节记录 + 日志事件（组索引、受害者序列、写回顺序、PTW 命中；`--self-test` 11 条可达 FAIL）。覆盖：同址 1 缺失 + 4 命中；同组 8 行共存、第 9/10 行按 LRU 淘汰（受害者 B1→B2）；写后读命中不回内存；**写回时机以取指端口为独立观测量**（当时无 I-Cache）：把 `trap cfx_hmon` 指令字经缓存写入代码页后，淘汰前取指仍读到内存里的旧值（UNDI），强制淘汰（同组 8 次填充）后取指读到 `trap`（CFXTRAP）；PTW 读到核内经缓存写入的新 PTE（改 L2 PTE → `invalid/all` → 重走查 ⇒ 新映射的数据）。注入：替换策略改 MRU / `writeBack = false` / 组索引 6 位 ⇒ 均判据红；`cp`+md5 还原并强制重建后回绿。
+- **口径**（用户裁定）：I/D 各 **8 路 × 128 组 × 64 B = 64 KiB**（D 侧）；**索引位在 64 KiB 页内**（line offset 6 + 组索引 7 = 13 < 16 ⇒ VIPT 无别名、每路 8 KiB；tagBits = 43）；**写回 + 写分配**、每行一个 dirty 位；**PTW 的页表读走 D-Cache 端口**；阻塞式（单未决缺失）；Tiny 不实例化。
+- **形态**：`GewuCache`（`GewuCache.scala`，`GewuCacheGeometry(sets=128, ways=8, lineBytes=64, writeBack/withDirty/readOnly, ...)`；I/D 共用同一参数化类，D 侧 `writeBack = true, withDirty = true`）。按 RocketChip 结构组织：tag 与 8 个数据 bank（每 bank 每组 8 路 × 64 bit）用 `DescribedSRAM` 同步读；valid/dirty 是每侧 `UInt<1024>` 位图，替换用 RocketChip `TrueLRU` 每组的 28-bit 三角矩阵（无效路优先）；无 ECC、无 AMO、无 coherence/probe。s0 接受请求并同拍发 SRAM 读，s1 比较 PA tag/选路并寄存响应（**命中 2 拍**），缺失按 8 个 64 位 beat **流式**写入对应 bank、末拍后写 tag/valid/LRU；写命中只改 beat 并置 dirty；写缺失先写分配（填充后合并）；脏行在**淘汰或 clean** 时整行写回；写操作先看 manager 是否支持 `PutPartialSafe`（只读目标如 BootROM ⇒ 错误返回、不静默进缓存）。
+- **接线**：`WumingMemUnit` 拥有数据 TileLink 端口与 D-cache（`GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64, writeBack = true, withDirty = true, label = "dcache")`）；核只经 `req`/`resp` 访问，翻译后 beat 走缓存、核内窗口（SRAM/hmon/BootROM，`addr[47:42] ≠ 0`）直连总线。PTW 页表读与 A/D 读—改—写走 `ptw` 端口，核与 PTW 共享每条物理行的唯一缓存副本。
+- **维护**：`GewuCacheMaint` 实现 `cfx5` 的 `clean`/`invalidate`/`flush` × `all`/单行/PA 区间，命令先入命令寄存器再查表/扫描，同步完成；`all`/区间按 `p.sets * p.ways`（128×8=1024）枚举全表并按行的重建 PA 过滤；维护丢弃不重排 TrueLRU 状态，无效路仍是下一次填充的首选。
+- **验证**：`hdl/tools/chipyard/dcache/vastdcache.S`（+ `vastdcache.lds`）把页表、同组 8 行数据、代码页与 PTW 新旧目标放在 PA 固定地址；`gen_vastdcache_tables.py` 是几何/PTE/magic/组索引的**单一真源**（cause one-hot 从 `contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」` 现场解析），`check_vastdcache.py` 比对 35 条 8 字节记录 + 日志事件（组索引、受害者序列、写回顺序、PTW 命中；`--self-test` 11 条可达 FAIL）。覆盖：同址 1 缺失 + 4 命中；同组 8 行共存、第 9/10 行按 LRU 淘汰（受害者 B1→B2）；写后读命中不回内存；**写回时机以取指端口为独立观测量**（写回落地后先按 LRU 把取指行挤出 I-Cache 再跳）：把 `trap cfx_hmon` 指令字经缓存写入代码页后，淘汰前取指仍读到旧值（UNDI），强制淘汰（同组 8 次填充）后取指读到 `trap`（CFXTRAP）；PTW 读到核内经缓存写入的新 PTE（改 L2 PTE → `invalid/all` → 重走查 ⇒ 新映射的数据）。注入：替换策略改 MRU / `writeBack = false` / 组索引 6 位 ⇒ 均判据红；`cp`+md5 还原并强制重建后回绿。
 
 ## cfx_pmem：64 KiB SRAM + SRAM↔PA DMA + PMEM_DMA 完成投递
 

@@ -13,7 +13,7 @@
 ### 1.1 三类状态
 
 - **程序可见（架构）状态**：指令语义直接读写的状态——PC/IP、四组寄存器 `rd`/`rb`/`rf`/`ra`、RAS 指针与项、FCSR、cfx 寄存器行、异常帧与原因字段、TLB/cache 的软件可观测效果、时间读数。ISA 语义见 `sdd/spec/SimRISC-00`–`sdd/spec/SimRISC-12`；cfx 行语义见 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`「共有寄存器设计规范」「专有寄存器设计规范」与 `sdd/spec/DADAO-13-HEE-超管系统运行环境.md`「cg3 - hypv mode 寄存器」。
-- **机器控制状态**：只由硬件维护、软件通过 cfx 维护命令或设备寄存器间接影响的状态——TLB 条目与 A/D 挂起位、cache 行/脏位/LRU、LLC 目录、DMA 引擎与完成状态、时间计数器、每源 pending/mask/ack、外设寄存器面。归属见 `contract-tlb` TLB-01/TLB-02、`contract-cache` CACHE-01/CACHE-05、`contract-see`「cfx_pmem DMA 控制/状态与中断面」「异步源接口（源侧 cg16 + monitor 掩码 cg15 rc2）」。
+- **机器控制状态**：只由硬件维护、软件通过 cfx 维护命令或设备寄存器间接影响的状态——TLB 条目与 A/D 挂起位、cache 行/脏位/LRU、LLC 目录（`GewuLlc` 预留，不实例化）、DMA 引擎与完成状态、时间计数器、每源 pending/mask/ack、外设寄存器面。归属见 `contract-tlb` TLB-01/TLB-02、`contract-cache` CACHE-01/CACHE-05、`contract-see`「cfx_pmem DMA 控制/状态与中断面」「异步源接口（源侧 cg16 + monitor 掩码 cg15 rc2）」。
 - **存储内容**：BootROM、核内 SRAM、PA RAM、PMEM SRAM、块设备介质。它们是机器存储，不是 Gewu 的内部状态；Gewu 只提供地址译码、访问端口与维护命令。
 
 ### 1.2 归属表
@@ -26,7 +26,7 @@
 | 各 cfx 的寄存器行与判权/分发 | `GewuFile` | `ADR-0053` D3；`sdd/spec/Kaiwu-测试机运行环境.md`「cfx 与权限」 |
 | TLB 条目、匹配键、命中检查、填充、A/D、维护命令 | `GewuTlb`/`GewuWalker`/`GewuTlbCmd` | `contract-tlb` TLB-01/TLB-02/TLB-12/TLB-17/TLB-19/TLB-21/TLB-23/TLB-37 |
 | I/D cache 阵列、填充、回写、维护命令 | `GewuCache` | `contract-cache` CACHE-01/CACHE-05/CACHE-09/CACHE-19/CACHE-20/CACHE-24 |
-| 系统级 LLC 的维护/统计端口 | `GewuLlc`（预留） | 无架构 `cfx_llc`：`sdd/spec/DADAO-12` 变更记录已删除 `cfx_llc`；LLC 只作系统缓存 |
+| 系统级 LLC 的维护/统计端口 | `GewuLlc`（预留，未实例化） | 无架构 `cfx_llc`：`sdd/spec/DADAO-12` 变更记录已删除 `cfx_llc`；Kaiwu-Tiny/Vast 均无系统 LLC（coherence root 为 pass-through `TLNameNode`），本模块只定义端口与参数 |
 | `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `sdd/spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
 | `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `sdd/spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
 | 每源中断 pending/mask/ack、monitor 异步掩码、`cfx_hart` 异步帧 | `GewuFile` | `contract-see`「统一异步中断（测试机约定，hart-first）」「cfx_hart（cfxha 15，单 hart）」 |
@@ -39,7 +39,7 @@
 - **PC 与流水冲刷**：Gewu 只输出 `redirect.valid/target`；PC 更新与冲刷由核执行（`ADR-0053` D4）。
 - **TSI over UART 与 semihosting 宿主通道**：是宿主调试/系统调用链路，不是 `cfx_uart`，不迁入 Gewu（`sdd/spec/Kaiwu-测试机运行环境.md`「semihosting」）。
 - **BootROM/SRAM/PA RAM 的内容**：机器存储，不是 Gewu 状态；Gewu 只提供端口与维护命令。
-- **物理实例化**：TLB/cache/LLC 数组与维护引擎实例化在 tile 内，数据通路直连核；外设经各自总线端口接入；Gewu 只发 `redirect.valid/target`，不驱 PC/冲刷（`ADR-0053` D4）。Gewu 内部可有寄存级/队列与 `Decoupled`/`Valid` 边界，但不作为核的流水级。
+- **物理实例化**：TLB/cache 数组与维护引擎实例化在 tile 内（`GewuLlc` 仅预留端口，不实例化数组），数据通路直连核；外设经各自总线端口接入；Gewu 只发 `redirect.valid/target`，不驱 PC/冲刷（`ADR-0053` D4）。Gewu 内部可有寄存级/队列与 `Decoupled`/`Valid` 边界，但不作为核的流水级。
 
 ## 2. Gewu 模块与接口
 
@@ -110,7 +110,7 @@
 | `mem.req`/`mem.resp` | out/in | 64 位 beat | PTE 读：`mem.req` 为寄存/1 项 Queue 的 Decoupled 输出；`mem.resp` 先入响应寄存器（`memRespValid`/`memRespData`/`memRespError`）再进等待态；经 `GewuPtw` 仲裁到 `GewuCache` 页表端口 |
 
 **状态机**：`sIdle`、`sL1Addr`、`sL1Look`、`sL1Decide`、`sL1Wait`、`sLeafL1`、`sL2Look`、`sL2Decide`、`sL2Wait`、`sLeafL2`（共 10 态）；L1/L2 地址先写入 `addrReg`，下一拍从地址寄存器读 PTE 缓存 tag/PLRU 并把命中/数据寄存（`pteHitReg`/`pteDataReg`/`pteWayReg`），叶子判定只用寄存结果；超页在 `sLeafL1` 结束。
-**MCP 预算**：最多 2 次 PTE 读；每次为一次 `GewuCache` 往返（命中固定 4 拍，miss 另加 8 beat 行填充）；PTE 缓存命中不读内存，但仍经 2 拍寄存级查 tag/PLRU 并计入 walk 多拍；不设固定总拍数，`done` 为唯一完成判据。
+**MCP 预算**：最多 2 次 PTE 读；每次为一次 `GewuCache` 往返（命中固定 2 拍，miss 另加 8 beat 行填充）；PTE 缓存命中不读内存，但仍经 2 拍寄存级查 tag/PLRU 并计入 walk 多拍；不设固定总拍数，`done` 为唯一完成判据。
 **参数**：`maxOutstandingWalks=1`（wuming）、`pteCacheEntries=16`（按机型：Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存、参数不生效；Kaiwu-Vast 的 `GewuPtw` 为 2 组 × 8 路 = 16 项、PLRU、按叶子 PTE 物理地址索引、项存 PTE 原值，命令/硬件回写/条目淘汰使其失效；wuming/wuqing/wuxing 的核类型不改变该事实）、`paRamBase/paRamSize/romBase/romSize`。
 
 **术语边界**：本项目**没有 Rocket 的 L2TLB**。这里的 PTE 缓存是一个独立的小缓存（Vast 默认 **2 组 × 8 路 = 16 项、PLRU**），只缓存**叶子 PTE**；不含 Rocket L2TLB 的 non-leaf `pte_cache`、多级/分片结构或三级 PTW 流水。
@@ -143,7 +143,7 @@
 
 ### 2.7 `GewuCache`
 
-**职责**：I/D 两个实例（`GewuCache` 按参数实例化两次，不是两个类），16 KiB/侧（32 组 × 8 路 × 64 B），VPO 索引、PA tag（VIPT 结构，索引不跨页 ⇒ 无别名、无 ASID 依赖）；D 侧 write-back + write-allocate + 脏位，I 侧 read-only；维护 `clean`/`invalidate`/`flush` × `all`/单行/区间（`contract-cache` CACHE-19/CACHE-20/CACHE-24），I/D 选择留在核的 `cfx5` 定序器（CACHE-21 先 I 后 D，`cache_enable` 为 0 的一侧不下发）。
+**职责**：I/D 两个实例（`GewuCache` 按参数实例化两次，不是两个类），64 KiB/侧（128 组 × 8 路 × 64 B，tagBits = 43），VPO 索引、PA tag（VIPT 结构，索引 + 行偏移 13 < 16 ⇒ 在 64 KiB 页内、无别名、无 ASID 依赖）；D 侧 write-back + write-allocate + 脏位，I 侧 read-only；维护 `clean`/`invalidate`/`flush` × `all`/单行/区间（`contract-cache` CACHE-19/CACHE-20/CACHE-24），I/D 选择留在核的 `cfx5` 定序器（CACHE-21 先 I 后 D，`cache_enable` 为 0 的一侧不下发）。
 
 **端口**：
 
@@ -153,23 +153,23 @@
 | `core.resp` | out | Valid | `data`/`error`；寄存输出（`respValidR`/`respDataR`/`respErrorR`/`respPtwR`），单拍脉冲 |
 | `ptw.req`/`ptw.resp` | in/out | Decoupled/Valid | 页表端口（优先级高于核请求：走查本身要用这个 cache）；响应同样来自响应寄存器 |
 | `maint.cmd`/`maint.done`/`maint.error`/`maint.errorAddr` | in/out | Decoupled + 1/1/64 | 维护命令先入 `GewuCacheMaint` 的命令寄存器再扫描，同步完成（CACHE-24）；`done`/`error`/`errorAddr` 寄存输出 |
-| `tl` | out | TileLink | 访存主口（LLC/PA）；A/D 通道由填充与回写引擎的寄存状态驱动并仲裁 |
+| `tl` | out | TileLink | 访存主口（PA）；A/D 通道由填充与回写引擎的寄存状态驱动并仲裁 |
 
-**状态机**：`sIdle`、`sS1`、`sS2`、`sResp`、`sEvictStart`、`sEvictWait`、`sFillStart`、`sFillWait`、`sMaint`（9 态；`sHitWr`/`sPreWaitPa`/`sWt*` 已删，维护序列在 `GewuCacheMaint` 内）。`sIdle` 接受请求写入 `s1Req`/`s1Valid`；`sS1` 只用 `s1Req` 的 VPO 索引阵列读与 tag 读；`sS2` 用 `s2Req` 的 PA tag 比较、判定命中/缺失、选择数据并把响应写入寄存级；`sResp` 从寄存器输出响应并在 store hit 时用寄存数据写阵列；miss 在 `sS2` 锁存受害者行与行基址，经 `sEvictStart`/`sFillStart` 以 `Decoupled` 握手启动引擎。
-**MCP 预算**：命中**固定 4 拍**（接受拍 `sIdle` → `sS1` 阵列/tag 读 → `sS2` 比较/响应寄存 → `sResp` 应答拍；store hit 在 `sResp` 用捕获寄存器写回），miss 另加 8 beat 行填充（脏受害者先锁存行数据再 8 beat 回写，填充/回写请求各经引擎请求寄存器）；维护单行先寄存命令，再读口 1 拍 + 判定 1 拍，必要时经寄存写回请求 8 beat 回写，扫描每项读 + 判定各 1 拍。
-**参数**：`GewuCacheGeometry(sets=32, ways=8, lineBytes=64, writeBack/withDirty/readOnly, readPorts=1, writePorts=1, maxOutstandingMiss=1)`；只实现 1 读口/1 写口/1 未完成填充，其它取值在 elaboration 期显式失败。
+**状态机**：`sIdle`、`sS1`、`sEvictStart`、`sEvictWait`、`sFillStart`、`sFillWait`、`sMaint`（7 态；命中在 `sS1` 比较/选路后直接写响应寄存器并回 `sIdle`，填充/维护子状态在引擎内）。`sIdle` 接受请求写入 `s1Req`/`s1Valid` 并把 VPO 组号同拍送阵列同步读；`sS1` 用 PA tag 比较/选路、命中写响应寄存器并在 store hit 合并写一个 beat；miss 在 `sS1` 锁存受害者路/tag 与（脏时的）整行，经 `sEvictStart`/`sFillStart` 以 `Decoupled` 握手启动引擎；填充按 D beat 流式写数据 bank，末拍后写 tag/valid/dirty/TrueLRU。
+**MCP 预算**：命中**固定 2 拍**（接受拍 `sIdle` 发同步 SRAM 读 → `sS1` 比较/选路并写响应寄存器，下一拍 `resp.valid` 可见；store hit 在 `sS1` 写一个数据 beat），miss 另加 8 beat 行填充（脏受害者先锁存行数据再 8 beat 回写，填充/回写请求各经引擎请求寄存器）；维护单行先寄存命令，再读口 1 拍 + 判定 1 拍，必要时经寄存写回请求 8 beat 回写，扫描每项读 + 判定各 1 拍。
+**参数**：`GewuCacheGeometry(sets=128, ways=8, lineBytes=64, writeBack/withDirty/readOnly, readPorts=1, writePorts=1, maxOutstandingMiss=1)`；只实现 1 读口/1 写口/1 未完成填充，其它取值在 elaboration 期显式失败。
 
 ### 2.8 子引擎
 
-- **`GewuCacheArray`**：tag 阵列（寄存器堆，组合读）+ 每 way 一个同步读写的 line RAM（1 读口 1 写口）+ 每路 LRU 年龄与受害者选择；读口 `en`/`set` 只由 `s1_req` 寄存器（或维护扫描索引）驱动，`victim` 在 `s2` 采样并锁存到寄存器；写口由填充与 store hit 共用（数据来自寄存级），tag 写口承载填充/置脏/维护丢弃。
-- **`GewuCacheRefill`**：按行 8 beat 填充（TileLink `Get`）；`Decoupled` 请求口先捕获行基址到请求寄存器；TL A 通道由寄存状态发出、D 响应先入行缓冲寄存器；`done`/`error`/`line` 为寄存输出，行数据只在 `done` 寄存拍由调用方写阵列。
+- **`GewuCacheArray`**：RocketChip 形 SRAM 阵列：tag `DescribedSRAM`（每组 8 路 × 43 bit）、8 个按 beat 分的 `DescribedSRAM` 数据 bank（每组 8 路 × 64 bit，单写口每次一个 beat）；valid/dirty 是 `UInt<1024>` 位图（I 侧无 dirty 位图）；替换为每组 28-bit 三角矩阵的 RocketChip `TrueLRU` `lruStates`（无效路优先）；读口 `en`/`set` 由接受拍（或维护扫描索引）驱动，命中/填充更新 `touch`；写口由填充流式 beat 与 store hit 共用，tag 写口承载填充/置脏/维护丢弃。
+- **`GewuCacheRefill`**：按行 8 beat 填充（TileLink `Get`）；`Decoupled` 请求口先捕获行基址到请求寄存器；TL A 通道由寄存状态发出、每拍 D 响应既写入行缓冲寄存器又通过 `beat` 流式交给 cache 写对应数据 bank；`done`/`error`/`line` 为寄存输出。
 - **`GewuCacheWriteback`**：脏行 8 beat 回写（TileLink `Put`）；`Decoupled` 请求口先捕获行基址与行数据到请求寄存器；失败保留行与脏位并报 `error`（`done`/`error` 寄存输出）。
 - **`GewuCacheMaint`**：维护命令先捕获到命令寄存器再查表/扫描/判定；写回请求先锁存行数据/行基址再经 `Decoupled` 请求启动；`done`/`error`/`errorAddr` 寄存输出；`all`/单行/区间三档；I/D 选择在核的 `cfx5` 定序器；同步完成。
 - **`GewuTlbAd`**：条目 A/D 原子 OR 回写；Get/Put 各自独立的寄存 Decoupled 请求（写数据在 Put 请求捕获拍由寄存读值与挂起位计算并寄存），响应先入寄存器，`done`/`fault`/`pa` 寄存输出；失败保持条目（TLB-16）。
 
 ### 2.9 `GewuLlc`
 
-**职责**：系统级 LLC（Rocket inclusive cache，256 KiB）的 Gewu 侧维护/统计端口。**没有架构 cfx**：`sdd/spec/DADAO-12` 的变更记录已删除 `cfx_llc`；本模块只预留 sideband 维护（clean/invalidate 范围）与命中/缺失计数，不进入 cfx 寄存器映射。本期只在 `GewuPeripherals.scala` 定义 `GewuLlcParams` 与 `GewuLlcIO`，不实例化数据面。
+**职责**：LLC 的预留维护/统计端口，**未实例化**。Kaiwu-Tiny 与全部 Kaiwu-Vast profile 都不带系统 LLC（coherence root 为 pass-through `TLNameNode`，无 LLC 存储/控制设备）；本模块只在 `GewuPeripherals.scala` 定义 `GewuLlcParams` 与 `GewuLlcIO`（预留 sideband 维护 clean/invalidate 范围与命中/缺失计数），不实例化数据面、不进入 cfx 寄存器映射。**没有架构 cfx**：`sdd/spec/DADAO-12` 的变更记录已删除 `cfx_llc`。
 
 **端口**（`GewuLlcIO`，本期只定义、不实现）：
 
@@ -220,7 +220,7 @@
 | `GewuBlkParams` | `exists`、`sectorSize`、`totalSectors`、`flags`、`maxTransfer` | `INFO` 几何参数 |
 | `GewuBlkIO` | `exists`、`sectorSize`、`totalSectorsLo/Hi`、`flags`、`maxTransfer`、`lbaLo/Hi`、`count`、`dmaAddr`、`cmdOp/start`、`busy/done/error/errCode`、`irqMask/Pending/Ack/Event` | `cg8`/`cg15`/`cg16` 端口；介质协议不在本模块；目标形态：命令/地址/长度经命令寄存器捕获，状态寄存输出，`irqEvent` 同步/寄存后进 pending |
 | `GewuBlkLayout` | `cgInfo=8`、`cgCmd=15`、`cgIrq=16`、`rc*`/opcode/START 位 | `cfx_blk` 寄存器映射常量 |
-| `GewuLlcParams`/`GewuLlcIO` | `sets/ways/lineBytes/label`；`maint`（`Flipped(Decoupled(GewuLlcMaintReq))`）/`done`/`stat.*` | LLC sideband 维护/统计（无 cfx）；请求入寄存器、`done`/统计寄存输出 |
+| `GewuLlcParams`/`GewuLlcIO` | `sets/ways/lineBytes/label`；`maint`（`Flipped(Decoupled(GewuLlcMaintReq))`）/`done`/`stat.*` | LLC sideband 维护/统计（无 cfx，预留未实例化）；请求入寄存器、`done`/统计寄存输出 |
 
 - **状态机**：本期无（预留）；实现时 `GewuUart` 无命令 FSM（纯寄存器 + 中断），`GewuBlk` 按 `sIdle`、`sInfo`、`sRead`、`sWrite`、`sFlush`、`sDone` 六态。
 - **MCP 预算**：寄存器读写 1 拍；数据面按设备参数，本期不设。
@@ -232,19 +232,19 @@
 
 | 路径 | 重整前 | 重整后（当前 RTL） | 依据 |
 | --- | --- | --- | --- |
-| `GewuCache` 命中 | 固定 3 拍（`sIdle`/`sLook`/`sResp`） | 固定 **4 拍**（含接受拍；`sIdle` → `sS1` 阵列/tag 读 → `sS2` 比较/响应寄存 → `sResp`；接受拍到 `resp.valid` 为 3 拍） | `s1`/`s2` 与响应寄存级 |
+| `GewuCache` 命中 | 固定 3 拍（`sIdle`/`sLook`/`sResp`） | 固定 **2 拍**（`sIdle` 接收并同拍发 SRAM 读 → `sS1` 比较/选路并寄存响应，`resp.valid` 下一拍可见） | `s1Req`/`s1Valid` 与响应寄存器（RocketChip s0/s1） |
 | `GewuTlb` 查表命中 | 组合查表，同拍给 `hit` | `look.valid` 到 `hit.valid` **2 拍**（`lookReqR` 请求寄存 + `hitBitsR` 响应寄存）；`GewuPtw` 命中路径相应多 2 拍 | TLB 查表请求/响应各一拍寄存边界 |
 | `GewuPtw` / `GewuWalker` / `GewuTlbAd` | walker 组合输出直喂 A-D/页表端口 | `walkCtx` 在 `start` 拍捕获；`GewuPtw` 请求上下文先寄存；walker 的 L1/L2 地址先入 `addrReg`，PTE 缓存 tag/PLRU 命中结果寄存（命中不读内存，仍计 2 拍查表）；walker `mem.req`/`mem.resp` 与 A-D Get/Put 各一拍寄存；MCP 总拍不设固定值 | 所有跨模块组合锥由寄存请求/响应替代 |
 | `GewuFile` 异常/`escape` 入口 | 核事件同拍提交帧/计数器并组合输出 `redirect` | 输入寄存 1 拍 + `redirect` 输出寄存 1 拍；核在 `sRedir` 等 `redirect.valid`，相对同拍提交 **多 2 拍**；帧/计数器/redirect 同由寄存事件驱动 | 异常/`escape` 入口寄存与 `redirect` 寄存输出 |
-| `WumingMemUnit` 访存响应 | `resp`/`memData` 可由 cache 组合直连 | 请求在 `sIdle` 寄存；`resp`/`exc` 由响应寄存级输出，`memData` 只在寄存响应拍捕获；D-cache 命中路径随 3→4 拍同步多 1 拍 | MemUnit 请求/响应寄存与 `dataRespBeat` |
+| `WumingMemUnit` 访存响应 | `resp`/`memData` 可由 cache 组合直连 | 请求在 `sIdle` 寄存；`resp`/`exc` 由响应寄存级输出，`memData` 只在寄存响应拍捕获；D-cache 命中路径随 2 拍 cache 响应同步变化 | MemUnit 请求/响应寄存与 `dataRespBeat` |
 | `GewuPmem` 命令发出 | `GewuFile` 寄存器直入引擎 | `START` 写后经 `pmemCmdValidR`/`pmemCmdR` 命令寄存器与 `Decoupled` 接受，DMA 启动多 1 拍；`busy`/`done`/`error` 寄存输出 | 命令/状态寄存边界 |
 
 ### 2.14 最终 50 MHz bit（master 全量 RTL 绑定）
 
-- 最终 bit 由 master 全量 RTL 生成：`WumingVastFPGAConfig`（含 DDR/MIG，50 MHz，route `RuntimeOptimized`，一次实现）。产物 `top_genesys2_vast_50mhz.bit`，8,969,704 B，md5 `6b712c8cefaec365e9280b78adf00557`，payload `4ea8c5f16f3d`。
-- 时序/资源：50 MHz 核组 `mmcm_clkout0` WNS **+0.694 ns** / TNS 0 / 0 failing（356125 endpoints，Fmax 折算 51.80 MHz，10% 余量 47.09）；全设计 WNS +0.134 ns / TNS 0 / 0 failing（386569 endpoints，最差在 200 MHz `clk_pll_i` MIG/AXI 组）；LUT 139873 / FF 126734 / BRAM 257 / DSP 38。按用户口径板上通过即接受 50 MHz。
-- 相对 019 bit（`8d4fa419…`，payload `e7a67c38f2e2`）的 RTL 差异只有 007 的 `GewuFile` `dma_src`/`dma_dst` 56→64 位存储修复与 `ddr_vast.S` 探针补 D-cache clean/invalidate；拍数与 ISA 功能不变。
-- 板上（新 attempt，代表集）：cfx5 22 槽寄存器面探针 PASS；`arch-power-001/002`、`arch-hmon-001/002`、`arch-time-001/002`、`arch-hart-001/004`、`arch-ddr-001`（修好的 clean/invalidate 版）、`arch-ptw-vast-001`、`arch-pmem-vast-001` 全部 PASS；008/009 合入后用本 bit 补跑 `arch-smon-001/002`、`arch-umon-vast-001`，registry **14/14 PASS**。
+- 最终 bit 由 master 全量 RTL 生成：唯一 `WumingVastFPGAConfig`（去系统 LLC + 64 KiB/侧 RocketChip 形 L1 + Linux k0 BootROM 单一配置，含 DDR/MIG，50 MHz，route `RuntimeOptimized`，一次实现）。产物 `top_genesys2_vast_50mhz.bit`，8,958,444 B，md5 `904063c4181f694e96fd3b442d36befc`，payload `408f5eb70f70`（manifest md5 `408f5eb70f70db144fd3c380b53086e3`），实现耗时 7206 s。
+- 时序/资源：50 MHz 核组 `mmcm_clkout0` WNS **+0.528 ns** / TNS 0 / 0 failing（304872 endpoints，Fmax 折算 51.36 MHz，10% 余量 46.69；最差路径 `core/gewu/runMode_reg[1]_rep/C → core/memData_reg[56]/D` 19.255 ns，logic 2.758 / route 16.497，37 级）；全设计 WNS **−0.067 ns** / TNS −0.102 / 4 failing（335304 endpoints，4 条端点全在 200 MHz `clk_pll_i` MIG/AXI 组，最差 `u_axi_dw/...aw.aw_pipe/m_payload_i_reg[45]/C → u_mig/...axi_mc_b_channel_0/bid_fifo_0/cnt_read_reg[0]/CE` slack −0.067）；LUT 127433 / FF 108870 / BRAM 205 / DSP 38。按用户口径板上通过即接受 50 MHz。
+- 相对 020 bit（`6b712c8cefaec365e9280b78adf00557`，payload `4ea8c5f16f3d`，LUT 139873 / FF 126734 / BRAM 257 / DSP 38，核组 WNS +0.694 / 全设计 +0.134）的变化：LUT −12440、FF −17864、BRAM −52、DSP 0；核组 WNS +0.528，全设计 WNS −0.067（仅 200 MHz MIG/AXI 组 4 条端点）；bit 小 11260 B。RTL 差异为去系统 LLC、RocketChip 形 64 KiB L1（命中 2 拍）、TL 侧 `TLSourceShrinker` 源修复、SimDRAM 握手修复、单一 Linux BootROM 配置与 `hmon+0x2000` cfx_power/hypv 兼容入口。
+- 板上（同一最终 bit，新 attempt）：cfx5 22 槽寄存器面探针 PASS（176 B 签名全等合约 oracle）；registry **14/14 PASS**（`arch-power-001/002`、`arch-hmon-001/002`、`arch-time-001/002`、`arch-hart-001/004`、`arch-ddr-001`、`arch-ptw-vast-001`、`arch-pmem-vast-001`、`arch-smon-001/002`、`arch-umon-vast-001`）；Linux k0 marker PASS（`marker_got == marker_want`，32 B boot info 前缀）；三次板级运行 bit md5 均 `904063c4…`。
 
 ## 3. 三核参数面
 
@@ -274,7 +274,7 @@
 
 ### 4.1 口径
 
-- **取指字** = 一个 8 B beat（含 2 条 4 B 指令）。`F_w` = 取指字代价：Tiny 同步 SRAM `fetchresp latency` 实测 **2–3 拍**；Vast hmon/I-cache 路径实测 **4–6 拍**（含重取/管理器气泡；miss 的 refill 属存储相关，另行划拍）。
+- **取指字** = 一个 8 B beat（含 2 条 4 B 指令）。`F_w` = 取指字代价：Tiny 同步 SRAM `fetchresp latency` 实测 **2–3 拍**；Vast I-cache 命中实测 **2 拍**、核内窗口直连路径 **3 拍**（miss 的 refill 属存储相关，另行划拍）。
 - **执行** = 简单指令的执行/写回目标 **1 拍**（去时序切段后；见第 7 节）。
 - **单条延迟** = 冷启动首条从开始取指到写回完成；**稳态吞吐** = 顺序流中相邻指令进入 EXEC 的平均拍差。
 - **无重叠假设**：无预取/无缓冲时，取指拍与执行拍不重叠，按 `fetch → exec` 串行计数；只有 2 项双缓冲/8-beat 才把下一字的取指与当前字的执行重叠。
@@ -305,9 +305,9 @@
 
 ### 4.4 数据与结论
 
-- **已定选 0 项直接取指**：无缓冲、每指令直接取指；取指往返实测 Tiny **2–3** / Vast **4–6** 拍，执行/写回 **1** 拍；单条相邻 EXEC 实测 Tiny **5–6** / Vast **6**（含取指发射/管理器气泡，见 4.4）。
+- **已定选 0 项直接取指**：无缓冲、每指令直接取指；取指往返实测 Tiny **2–3** / Vast I-cache 命中 **2**（核内窗口直连 **3**）拍，执行/写回 **1** 拍；单条相邻 EXEC 按取指往返 + 执行 1 拍计。
 - 1 项无预取、2 项双缓冲、8-beat 队列只作对照，不选；其拍数、资源与分支代价见 4.2/4.3 表。
-- **实现回填**：取指状态机只有 `sFreq`（发一次 8 B beat 请求）与 `sFwait`（锁存响应、译码并读操作数），8-beat 队列、预取槽与 `fetchDepth` 已删；写回 mux 在 `sExec` 直接驱动寄存器堆写口。Tiny 的同步 SRAM 需求取指 `fetchresp latency` 实测 2–3 拍，Vast 的 hmon/I-cache 路径实测 4–6 拍；`add.si` 相邻 EXEC 实测 Tiny 5–6 拍、Vast 6 拍（hmon 核内窗口）。执行/写回 1 拍已达成；2/3 的旧设计值假定取指 1/2 拍，与实测往返不符。
+- **实现回填**：取指状态机只有 `sFreq`（发一次 8 B beat 请求）与 `sFwait`（锁存响应、译码并读操作数），8-beat 队列、预取槽与 `fetchDepth` 已删；写回 mux 在 `sExec` 直接驱动寄存器堆写口。Tiny 的同步 SRAM 需求取指 `fetchresp latency` 实测 2–3 拍，Vast I-cache 命中 2 拍、核内窗口直连路径 3 拍（`vasticache` 日志）；`add.si` 相邻 EXEC 仍按取指往返 + 执行 1 拍计。执行/写回 1 拍已达成；2/3 的旧设计值假定取指 1/2 拍，与实测往返不符。
 - 所有数字为**实测**（相邻 EXEC，含取指）或由实现常量给出的**可配**值；频率不由此表反推（见第 12 节）。
 
 ## 5. 寄存器端口面
@@ -344,7 +344,7 @@
 
 ### 6.1 接口
 
-`MemUnit` 是核与存储之间的唯一 MCP 接口；Tiny 接 SRAM 从口，Vast 接 `GewuCache` 的 `core` 端口，两侧同构。实现为 `wuming.common.WumingMemUnit`：它拥有数据 TileLink 端口与 D-cache（8 路 × 32 组 × 64 B，写回/写分配），核只驱动 `req` 并等待 `resp`；页表端口与维护命令由核的 `GewuPtw` 与 `cfx5` 序列器透传。
+`MemUnit` 是核与存储之间的唯一 MCP 接口；Tiny 接 SRAM 从口，Vast 接 `GewuCache` 的 `core` 端口，两侧同构。实现为 `wuming.common.WumingMemUnit`：它拥有数据 TileLink 端口与 D-cache（8 路 × 128 组 × 64 B，写回/写分配），核只驱动 `req` 并等待 `resp`；页表端口与维护命令由核的 `GewuPtw` 与 `cfx5` 序列器透传。
 
 | 端口 | 方向 | 宽度 | 语义 |
 | --- | --- | --- | --- |
@@ -369,8 +369,8 @@
 | 路径 | 预算 | 说明 |
 | --- | --- | --- |
 | Tiny SRAM beat | 请求 1 + 响应 2 拍 + MemUnit 响应寄存 1 拍 | 同步 SRAM 的 TileLink 往返；宽度无关 |
-| Vast D-cache 命中 | 固定 4 拍（接受 + `s1` 阵列/tag 读 + `s2` 比较/响应寄存 + 应答）+ MemUnit 响应寄存 1 拍；不含 miss | 参数固定 |
-| Vast D-cache miss | 命中预算 + 行填充（8 beat + LLC/PA 延迟） | 由 `GewuCache` 完成 |
+| Vast D-cache 命中 | `GewuCache` 固定 2 拍（接受/阵列读 + `sS1` 比较与响应寄存）+ MemUnit 响应寄存 1 拍；不含 miss | 参数固定 |
+| Vast D-cache miss | 命中预算 + 行填充（8 beat + PA 延迟） | 由 `GewuCache` 完成 |
 | `ldm`/`stm` | 1×N + 5×beats | 固定偏置 0（写回/译码两刀已回退）；每 beat 5 拍 |
 
 `ld/st`/`ldm`/`stm` 不计入第 7 节的简单指令表；它们的拍数由 `MemUnit` + 存储侧决定。
@@ -397,7 +397,7 @@
 | `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | 见第 6 节 |
 | `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | 走 `GewuFile` 事件 |
 
-> 单条 = 0 项直接取指下的相邻 EXEC 实测（含下一条的取指往返与执行）。取指往返 Tiny 2–3 / Vast 4–6 拍；`add.si` 实测 Tiny 5–6 / Vast 6，`cs.*`/`rrrr` 相对简单指令 +1 拍，`shl` 等 +1（`sSlow`）。`ftfma`/`fofma` 在 2R1W 下多 1 拍。执行/写回 1 拍已达成；2/3 是取指 1/2 拍假设下的旧设计值，与实测不符。
+> 单条 = 0 项直接取指下的相邻 EXEC 实测（含下一条的取指往返与执行）。取指往返 Tiny 2–3 / Vast I-cache 命中 2（核内窗口直连 3）拍；`add.si` 旧实测 Tiny 5–6 / Vast 6，`cs.*`/`rrrr` 相对简单指令 +1 拍，`shl` 等 +1（`sSlow`）。`ftfma`/`fofma` 在 2R1W 下多 1 拍。执行/写回 1 拍已达成；2/3 是取指 1/2 拍假设下的旧设计值，与实测不符。
 
 ## 8. flush/冲刷术语
 
@@ -445,7 +445,7 @@
 | `WumingCore.cycles` 时基（已删除） | `GewuTime`（`GewuTime.scala`，tick 源参数化） | 计数器归 tile；核只给 trace 拍号；来源见第 10 节 |
 | `WumingCore.CacheMaint` | `GewuCacheMaint` | 维护序列从核内移出 |
 | `WumingCore.pmemDma` 接线（已删除） | `GewuPmem` | 核只留 `io.pmem` 命令/状态线 |
-| `WumingCache.sHitWr` 与 `hitWr*` | 删除（已完成） | 命中改为固定拍（`s1`/`s2` 流水后 4 拍，`sResp` 应答拍用寄存数据写回），不再有 store-only 寄存级 |
+| `WumingCache.sHitWr` 与 `hitWr*` | 删除（已完成） | 命中在 `sS1` 用寄存器响应、store hit 同拍写一个 beat，不再有 store-only 寄存级 |
 | `WumingCache.pre`/`pa`/`preAbort`/`preCancel`/`sPreWaitPa` | 删除（已完成） | 提前查表补丁不进入 Gewu 接口 |
 | `WumingPtw.sEv*`（淘汰写回） | `GewuTlb` 的 A/D 回写引擎 | 走查不做淘汰写回 |
 | `WumingRegFile` / `WumingRas` / `WumingFcsr` | 留在核 | 端口面按第 5 节调整 |
@@ -469,7 +469,7 @@
 | GewuTlbCmd | GewuTlbCmd.scala | GewuTlbCmd | `sIdle` `sScan` `sWbWait` `sDone` |
 | GewuTlbAd | GewuPtw.scala | GewuTlbAd | `sIdle` `sGet` `sGetWait` `sPut` `sPutWait` |
 | GewuWalker | GewuWalker.scala | GewuWalker | `sIdle` `sL1Addr` `sL1Look` `sL1Decide` `sL1Wait` `sLeafL1` `sL2Look` `sL2Decide` `sL2Wait` `sLeafL2` |
-| GewuCache | GewuCache.scala | GewuCache | `sIdle` `sS1` `sS2` `sResp` `sEvictStart` `sEvictWait` `sFillStart` `sFillWait` `sMaint` |
+| GewuCache | GewuCache.scala | GewuCache | `sIdle` `sS1` `sEvictStart` `sEvictWait` `sFillStart` `sFillWait` `sMaint` |
 | GewuCacheRefill | GewuCacheRefill.scala | GewuCacheRefill | `sIdle` `sReq` `sWait` |
 | GewuCacheWriteback | GewuCacheWriteback.scala | GewuCacheWriteback | `sIdle` `sReq` `sWait` |
 | GewuCacheMaint | GewuCacheMaint.scala | GewuCacheMaint | `sIdle` `sLineLook` `sLineDecide` `sLineWbStart` `sWbWait` `sScanRead` `sScanDecide` `sScanWbStart` `sScanWbWait` |
@@ -493,7 +493,8 @@
 | 页表请求/响应在 MemUnit 寄存 | `ptwReqValidR` / `ptwReqBitsR` / `ptwRespValidR` / `ptwRespBitsR` | WumingMemUnit.scala |
 | PTE 缓存命中不读内存 | 寄存 `pteHitReg` 分支不调用 `enqueueGet`；`GewuWalker: pte-hit` | GewuWalker.scala |
 | cache 维护从核内移出 | `maint.cmd` / `maint.done` | GewuCache.scala |
-| cache 请求两级寄存与响应寄存 | `s1Valid` / `s1Req` / `s2Valid` / `s2Req` / `respValidR` / `respDataR` / `respPtwR` | GewuCache.scala |
+| cache 请求寄存、流式填充与响应寄存 | `s1Valid` / `s1Req` / `respValidR` / `respDataR` / `respPtwR`；`refill.io.beat` 逐拍写数据 bank | GewuCache.scala / GewuCacheRefill.scala |
+| cache 阵列组织 | `DescribedSRAM` tag/8 data bank、`validBits`/`dirtyBits` `UInt<1024>`、`lruStates` TrueLRU `UInt<28>[128]` | GewuCache.scala |
 | cache 引擎请求/响应寄存 | `refill`/`writeback` 的 `reqValid`/`reqBits`/`reqBase` 与 `done`/`line`；`maint` 的 `cmd`/`cmdPending`/`wbLine` | GewuCache.scala / GewuCacheRefill.scala / GewuCacheWriteback.scala / GewuCacheMaint.scala |
 | cache 受害者行先锁存再写回 | `victimLine` / `wbBase` / `sEvictStart` | GewuCache.scala |
 | 异常/`escape` 输入寄存后提交 | `excpValidR` / `excpCauseR` / `excpTargetSelR` / `escapeValidR` / `escapeHaR` / `escapeCommit` | GewuFile.scala |
@@ -503,7 +504,7 @@
 | MemUnit 请求寄存与响应寄存 | `reqAddr` / `reqVAddr` / ... 与 `respValidR` / `respDataR` / `respErrorR` / `excValidR` / `excCauseR` / `excInfoR` | WumingMemUnit.scala |
 | 核侧 `memData` 来自寄存响应 | `dataRespBeat` ← `memUnit.io.resp.bits.data`；核 `sRedir` 消费 `gewu.io.redirect` | WumingCore.scala |
 | pmem 命令寄存与引擎 `Decoupled` | `pmemCmdValidR` / `pmemCmdR`；`GewuPmem.start`（Flipped Decoupled）+ `respValidR` | GewuFile.scala / GewuPmem.scala |
-| 预留 LLC 维护边界 | `GewuLlcIO.maint`（Flipped Decoupled）+ 寄存 `done` | GewuPeripherals.scala |
+| 预留 LLC 维护边界（不实例化；Kaiwu 无系统 LLC） | `GewuLlcIO.maint`（Flipped Decoupled）+ 寄存 `done` | GewuPeripherals.scala |
 
 对照结论：TLB 与 cache 的阵列、填充/回写、维护命令已搬到 Gewu（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`/`GewuTlbAd`/`GewuCache*`），核只留 `req`/`resp` 与 `cfx5` 定序器；DMA 引擎已迁为 tile 侧 `GewuPmem`，时间基已迁为 tile 侧 `GewuTime`，核只保留命令/状态线与 trace 拍号（时间源见第 10 节）。
 
@@ -535,7 +536,7 @@
 
 共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。其中已定 5 项、待定 2 项。
 
-1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；实测相邻 EXEC Tiny 5–6 / Vast 6 拍/条（执行/写回 1 拍，取指往返 2–3 / 4–6）。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
+1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；实测相邻 EXEC Tiny 5–6 / Vast 6 拍/条（旧核内窗口口径；执行/写回 1 拍，取指往返 Tiny 2–3 / Vast I-cache 命中 2）。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
 2. **寄存器端口面（已定）**：`rd`/`rf` 均 2R1W；`cs.n/z/p` 两次单读共 2 拍，`cs.eq/ne` 源与条件重合时 1 拍、否则 2 拍，`rrrr` 两个目的都非 `rd0` 时多一拍，`ftfma`/`fofma` 三源读多一拍；见第 5 节。
 3. **访存完成语义（已定）**：核 stall 到 `resp`；wuqing 用 `maxOutstandingLoads` 参数化。
 4. **时间基来源（待定；实现已默认核时钟并保留备选）**：`GewuTime` 默认 `GewuTimeCoreCycle`（每核时钟 1 count），备选 `GewuTimeDivider(n)`（专用计数器）；最终 tick 上游仍由用户裁定，两种方案的影响见第 10 节。
@@ -549,7 +550,7 @@
 
 **D3（修订）Gewu 功能边界**：
 
-> **Gewu = cfx 寄存器堆 + 机器状态 + 判权/帧/`escape`/`power`/`hmon` + `redirect` 请求**，**非流水级**。机器状态包括：TLB 条目与维护（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`）、I/D cache 阵列与维护（`GewuCache`）、系统 LLC 的维护/统计端口（`GewuLlc`，无架构 cfx）、`cfx_pmem`/`cfx_blk` 的 DMA 引擎与物理主口（`GewuPmem`/`GewuBlk`）、时间基状态与接口（`GewuTime`，tick 源参数化）、外设寄存器面与中断面（`GewuUart`、`GewuBlk`）。
+> **Gewu = cfx 寄存器堆 + 机器状态 + 判权/帧/`escape`/`power`/`hmon` + `redirect` 请求**，**非流水级**。机器状态包括：TLB 条目与维护（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`）、I/D cache 阵列与维护（`GewuCache`）、系统 LLC 的维护/统计端口（`GewuLlc`，预留未实例化，无架构 cfx）、`cfx_pmem`/`cfx_blk` 的 DMA 引擎与物理主口（`GewuPmem`/`GewuBlk`）、时间基状态与接口（`GewuTime`，tick 源参数化）、外设寄存器面与中断面（`GewuUart`、`GewuBlk`）。
 >
 > **核 = PC/取指/译码/执行/访存/写回/退休 + 四组寄存器 + RAS + FCSR + 冒险/冲刷**；译码留在核内；Gewu 不驱 PC/flush（D4 不变）；核只向 Gewu 发查表/访问/维护事件，接收命中/完成/异常/重定向请求。
 >

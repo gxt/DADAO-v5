@@ -1,0 +1,12 @@
+diff --git a/src/main/scala/subsystem/Ports.scala b/src/main/scala/subsystem/Ports.scala
+index 7a9fda1ca..6e0b67b9b 100644
+--- a/src/main/scala/subsystem/Ports.scala
++++ b/src/main/scala/subsystem/Ports.scala
+@@ -110,6 +110,7 @@ trait CanHaveMasterAXI4MemPort { this: BaseSubsystem =>
+       (DisableMonitors { implicit p => memAXI4Node := AXI4UserYanker() }
+         := AXI4IdIndexer(idBits)
+         := TLToAXI4()
++        := TLSourceShrinker(1 << idBits)
+         := TLWidthWidget(mbus.beatBytes)
+         := mem_bypass_xbar
+         := _

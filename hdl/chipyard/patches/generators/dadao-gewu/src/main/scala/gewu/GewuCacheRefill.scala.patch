@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
 new file mode 100644
-index 0000000..b004af6
+index 0000000..639d46a
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,125 @@
 +// See LICENSE for license details.
 +//
 +// Line-fill engine of `GewuCache`: eight 8-byte `Get`s on the TileLink A
@@ -28,6 +28,12 @@ index 0000000..b004af6
 +  val base = UInt(64.W)
 +}
 +
++/** One accepted D-channel beat of a line fill. */
++class GewuCacheRefillBeat(p: GewuCacheGeometry) extends Bundle {
++  val index = UInt(p.beatBits.W)
++  val data = UInt(64.W)
++}
++
 +class GewuCacheRefill(
 +  p: GewuCacheGeometry,
 +  edge: TLEdgeOut,
@@ -42,6 +48,8 @@ index 0000000..b004af6
 +    val done = Output(Valid(Bool()))
 +    /** Line content of the finished fill. */
 +    val line = Output(Vec(p.beats, UInt(64.W)))
++    /** Streamed D-channel beat accepted this cycle. */
++    val beat = Output(Valid(new GewuCacheRefillBeat(p)))
 +    val busy = Output(Bool())
 +    val mem = new Bundle {
 +      val a = new Bundle {
@@ -78,6 +86,10 @@ index 0000000..b004af6
 +  io.done.valid := doneValid
 +  io.done.bits := doneErr
 +  io.line := buf
++  io.beat.valid := state === sWait && io.mem.d.valid &&
++    !io.mem.d.bits.denied && !io.mem.d.bits.corrupt
++  io.beat.bits.index := count
++  io.beat.bits.data := GewuCacheRules.addressOrder(io.mem.d.bits.data)
 +  io.busy := state =/= sIdle
 +  doneValid := false.B
 +

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 new file mode 100644
-index 0000000..5b226a5
+index 0000000..6d8d8cc
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 @@ -0,0 +1,217 @@
@@ -75,7 +75,7 @@ index 0000000..5b226a5
 +  })
 +
 +  private val dcache = if (params.withDcache) Some(Module(new GewuCache(
-+    GewuCacheGeometry(writeBack = true, withDirty = true, label = "dcache"),
++    GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64, writeBack = true, withDirty = true, label = "dcache"),
 +    dataEdge, srcBits))) else None
 +
 +  // State: idle / direct A / direct D / cache request / cache response / error.

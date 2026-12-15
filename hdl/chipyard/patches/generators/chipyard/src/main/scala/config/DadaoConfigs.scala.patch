@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..967e3c2
+index 0000000..ce31292
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,372 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -129,21 +129,18 @@ index 0000000..967e3c2
 +})
 +
 +/**
-+  * Kaiwu-Tiny coherence root.
++  * Kaiwu coherence root (Tiny and every Vast profile).
 +  *
 +  * chipyard's `AbstractConfig` unconditionally adds `WithInclusiveCache`
 +  * (`AbstractConfig.scala:124`), so a stock config pays for a 4-bank inclusive
-+  * L2 (`nWays = 8`, 512 KiB) even though Tiny has no caches, no external memory
-+  * and a single tile.  Replacing the coherence manager
-+  * with `CoherenceManagerWrapper.incoherentManager` keeps the bus topology
-+  * (`TSI -> FBUS -> SBUS -> MBUS -> SRAM`; the SRAM and hmon SRAM stay on the
-+  * MBUS) but makes the coherence root a `TLNameNode` pass-through: no L2
-+  * storage and no L2 control device.  `L2ControlAddress` is therefore unmapped
-+  * on Tiny; no software in the project touches it
-+  * (`hdl/chipyard/README.md`).
-+  *
-+  * Mixed into `WumingTinyConfig` and the Linux FPGA profile; the simulation
-+  * Vast and cfx FPGA profiles keep their own coherence manager untouched.
++  * L2 (`nWays = 8`, 512 KiB) even though the single core and host TSI master
++  * issue only non-coherent 8-byte Get/PutPartial beats and never probe.
++  * Replacing the coherence manager with
++  * `CoherenceManagerWrapper.incoherentManager` keeps the bus topology
++  * (`TSI -> FBUS -> SBUS -> MBUS`; the SRAMs stay on the MBUS) but makes the
++  * coherence root a `TLNameNode` pass-through: no L2/LLC storage and no
++  * control device.  `L2ControlAddress` is therefore unmapped on both machines;
++  * no software in the project touches it (`hdl/chipyard/README.md`).
 +  */
 +class WithDadaoIncoherentCoherence extends Config((site, here, up) => {
 +  case SubsystemBankedCoherenceKey => up(SubsystemBankedCoherenceKey, site).copy(
@@ -240,13 +237,9 @@ index 0000000..967e3c2
 +    * generator, exactly like Tiny's. */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
-+  /** FPGA board image: same 64 KiB layout/protocol as the
-+    * simulation image, plus the `VERSION`/`MAILBOX` release poll. */
-+  val fpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.fpga.img"
-+
-+  /** FPGA Linux k0 image: `power -> hmon_k0 -> smon_k0 -> kernel` chain with
-+    * the same `VERSION`/`MAILBOX` release poll; the cfx board image above stays
-+    * the default. */
++  /** FPGA board image: `power -> hmon_k0 -> smon_k0 -> kernel` chain with the
++    * `VERSION`/`MAILBOX` release poll.  The single FPGA configuration uses it
++    * for both Linux and cfx board payloads. */
 +  val linuxFpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.linux.fpga.img"
 +
 +  /**
@@ -303,11 +296,11 @@ index 0000000..967e3c2
 +      idBits = 4), 1, None)) else None
 +  case ExtTLMem => None
 +
-+  // The RISC-V CLINT/PLIC and the inclusive LLC's control device sit inside PA
-+  // RAM at their stock addresses (0x0200_0000 / 0x0c00_0000 / 0x0201_0000).
-+  // The DADAO machine never accesses them (only its own windows reach a bus),
-+  // but their address sets must not overlap the physical memory window, so
-+  // they move to the core-internal part of the 48-bit space.
++  // The RISC-V CLINT/PLIC sit inside PA RAM at their stock addresses
++  // (0x0200_0000 / 0x0c00_0000).  The DADAO machine never accesses them
++  // (only its own windows reach a bus), but their address sets must not
++  // overlap the physical memory window, so they move to the core-internal
++  // part of the 48-bit space.
 +  case CLINTKey => up(CLINTKey, site).map(_.copy(baseAddress = WumingVastAddressMap.clintBase))
 +  case PLICKey => up(PLICKey, site).map(_.copy(baseAddress = WumingVastAddressMap.plicBase))
 +

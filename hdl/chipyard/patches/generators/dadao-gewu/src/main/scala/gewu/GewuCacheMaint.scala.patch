@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
 new file mode 100644
-index 0000000..b8de874
+index 0000000..9ac533a
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
 @@ -0,0 +1,309 @@
@@ -72,9 +72,9 @@ index 0000000..b8de874
 +  private val cmdPending = RegInit(false.B)
 +  private val idx = RegInit(0.U(log2Ceil(p.sets * p.ways).W))
 +  /** Group of the array read that is being used: it stays at the command's
-+    * group (or the current scan entry) after the read cycle, because the tag
-+    * array is read combinationally by group and the decisions happen one cycle
-+    * after the read. */
++    * group (or the current scan entry) through the synchronous SRAM read
++    * cycle so the tag/data outputs match the decision state; this is the
++    * group sampled by the array's registered read output. */
 +  private val setReg = RegInit(0.U(p.indexBits.W))
 +  private val setNow = WireDefault(setReg)
 +  private val cmdLineBase = RegInit(0.U(64.W))
@@ -118,11 +118,11 @@ index 0000000..b8de874
 +  private val cmdWay = PriorityEncoder(cmdHits)
 +
 +  /** Drop one line (invalidate / the drop half of flush): clear `valid` (and
-+    * `dirty`).  The age column is deliberately **not** renumbered: an invalid
-+    * way is always the first fill target, and the fill re-establishes its age
-+    * when the line is allocated again (replacement is implementation-defined,
-+    * `CACHE-05`); shifting every age through the dynamic set/way index would
-+    * multiply the generated age-update logic for no architectural gain. */
++    * `dirty`).  The per-set TrueLRU triangular state is left unchanged; an
++    * invalid way is still the first fill target, and a later fill records its
++    * recency when the line is allocated (replacement is implementation-defined,
++    * `CACHE-05`).  Rewriting a whole set's LRU bits for a dynamic set/way
++    * index would add logic for no architectural gain. */
 +  private def dropLine(group: UInt, way: UInt): Unit = {
 +    io.arr.tagWrite.en := true.B
 +    io.arr.tagWrite.set := group

@@ -27,6 +27,16 @@
 @@   ld.lld -T cfx5_maint.lds cfx5_maint.o -o cfx5_maint.elf
 
 	.include "tdd/inst/macros/inst_test.inc"
+	@@ Vast hmon mode-SRAM layout (`sdd/spec/Kaiwu`): the shared macro file
+	@@ defaults to the Tiny main-SRAM base; override the probe/signature/exit
+	@@ addresses to the hmon window this probe is linked into.
+	.set	PROBE_ENTRY, HMON_BASE + 0x2000
+	.set	TEST_BUF,    HMON_BASE + 0x1000
+	.set	TEST_EXITB,  HMON_BASE + 0x30
+	.set	TEST_PAD,    PROBE_ENTRY + 0x4000
+	.set	TEST_DATA,   PROBE_ENTRY + 0x5800
+	.set	TEST_FAULTV, PROBE_ENTRY + 0x4200
+	.set	FAULTTAB,    PROBE_ENTRY + 0x4300
 	.include "cfx5_maint_tables.inc"
 	.include "tdd/shared/asm/perm_hypv.inc"
 

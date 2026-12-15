@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..cf18f0b
+index 0000000..318a56c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 @@ -0,0 +1,3229 @@
@@ -325,7 +325,7 @@ index 0000000..cf18f0b
 +
 +  // ---- memory MCP boundary -----------------------------------------------
 +  // `WumingMemUnit` owns the data TileLink port and (Vast) the D-cache
-+  // (`GewuCache`: 8 ways x 32 groups x 64 B, VPO index / PA tag, write-back +
++  // (`GewuCache`: 8 ways x 128 groups x 64 B, VPO index / PA tag, write-back +
 +  // write-allocate, one dirty bit per line).  The core drives one beat at a
 +  // time and stalls on `resp`; the walker's page-table reads and A/D
 +  // read-modify-writes use the cache's second port, so there is exactly one
@@ -554,8 +554,8 @@ index 0000000..cf18f0b
 +  val imemFire = io.imem.d.valid && io.imem.d.ready
 +  val imemD = io.imem.d.bits
 +  private val icache = if (params.useVM) Some(Module(new GewuCache(
-+    GewuCacheGeometry(writeBack = false, withDirty = false, readOnly = true,
-+      label = "icache"),
++    GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64, writeBack = false,
++      withDirty = false, readOnly = true, label = "icache"),
 +    fetchEdge, srcBits))) else None
 +  /** Route of this cycle's fetch handshake, latched for the response. */
 +  private val fetchRouteReg = if (params.useVM) Some(RegInit(false.B)) else None
@@ -1739,8 +1739,8 @@ index 0000000..cf18f0b
 +  val atDemand = (if (params.useVM) state === sFreq && (!vastFetchNow || vx.get.fetchDone) else state === sFreq) && !intrFreqTake  // address must be final
 +
 +  // ---- instruction cache -------------------------------------------------
-+  // The same `GewuCache` with `readOnly = true` (8 ways x 32 groups x 64 B =
-+  // 16 KiB, VPO index / PA tag): one 8-beat line fill on a miss, no dirty
++  // The same `GewuCache` with `readOnly = true` (8 ways x 128 groups x 64 B =
++  // 64 KiB, VPO index / PA tag): one 8-beat line fill on a miss, no dirty
 +  // bit, no write-back and no Put on the bus.  The cache owns the fetch
 +  // TileLink master; the core's single demand beat becomes a cache request.
 +  // The instance itself is declared with the response view above.

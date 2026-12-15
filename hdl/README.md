@@ -155,11 +155,15 @@ The Vast FPGA configuration (`WumingVastFPGAConfig`) has no debug module, no
 port set is `sys_clk_{p,n}` / `reset_btn_n` / `fan_en` / `usb_uart_{txd,rxd}` /
 `ddr3_*` (`genesys2.xdc` covers the first five; the DDR3 pins are constrained
 by the MIG's own selection, see below).  PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4`
-port, backed on this board by DDR3.  The nine core-internal
-SRAMs are kept.  The D-cache is not instantiated (`withDcache = false`): the
-core data path and the PTW share the data TileLink port directly, the I-cache
-and the `cfx5` register face stay.  The D-cache array/maintenance is deferred
-to the `cfx5` stage (D-side commands are accepted as no-ops).
+port, backed on this board by DDR3.  The nine core-internal SRAMs are kept.
+Both L1 caches are `GewuCache` instances of 8 ways x 128 sets x 64 B = 64 KiB
+per side; `cfx5` maintenance drives both arrays (`cfx_cache_exist = 0b11`), and
+the coherence root is the pass-through (`WithDadaoIncoherentCoherence`, no
+system LLC).  The single FPGA configuration uses the Linux k0 BootROM image
+(`bootrom.vast.linux.fpga.img`); its `hmon_k0` also dispatches the legacy cfx
+board payload at `hmon + 0x2000` when that window is populated, so Linux marker
+and cfx board tests share one bitstream.  The old `bootrom.vast.fpga.img` is
+historical only and referenced by no configuration.
 
 ```sh
 # private chipyard tree (Process-07 §5c)
@@ -169,11 +173,12 @@ hdl/board-genesys2/build.sh --gen-dir <...>/WumingVastFPGAConfig/gen-collateral 
   --out-dir <evidence>/vivado/50
 ```
 
-The bitstream is `top_genesys2_vast_50mhz.bit`.  The boot image is the separate
-`bootrom.vast.fpga.hex` resource: same **flat, no-index-table** layout as the
-simulation image (power/hmon/smon flat segments, 8-byte aligned), plus the
-`VERSION`/`MAILBOX` release poll at the hmon window (`make build-bootrom`
-builds both).  The ROM itself is the same `DadaoSparseBootROM`/`SparseTLROM`
+The bitstream is `top_genesys2_vast_50mhz.bit`.  The boot image is the
+`bootrom.vast.linux.fpga.hex` resource: **flat, no-index-table** layout
+(power/hmon/smon flat segments, 8-byte aligned), the `VERSION`/`MAILBOX`
+release poll at the hmon window, and the `power -> hmon_k0 -> smon_k0 -> kernel`
+chain plus the `hmon+0x2000` legacy board-payload dispatch (`make build-bootrom`
+builds it).  The ROM itself is the same `DadaoSparseBootROM`/`SparseTLROM`
 path as the simulation profile; the new image is only a few KiB of nonzero
 content, so the sparse ROM materialises ~512 words instead of a 64 KiB mux.
 
@@ -236,10 +241,9 @@ mem_axi4_0 --(64b @ 50 MHz)--> axi_clock_converter_0  (50 -> ui_clk 200 MHz)
   OOC.
 * **Every AXI channel must be connected, read IDs included.**  The first
   version left `s_axi_rid`/`m_axi_rid` off both converters; writes still looked
-  fine, but the inclusive LLC reads a memory line before merging a partial
-  write, so the first 8-byte store in DDR deadlocked the whole bus (the UART
-  TSI link stopped answering too).  A partial write into DDR therefore tests
-  the *read* path as well; the evidence script checks the ID connections.
+  fine, but the first read from DDR deadlocked the whole bus (the UART TSI link
+  stopped answering too).  The board DDR self-check covers both read and write
+  directions; the evidence script checks the ID connections.
 * **The board clock needs `CLOCK_DEDICATED_ROUTE BACKBONE`.**  With the MIG's
   CMT column fixed, the 200 MHz IBUFDS cannot share a clock region with this
   shell's MMCM and the placer stops with `Place 30-575` / "IO Clock Placer

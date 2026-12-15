@@ -52,6 +52,11 @@ path = "generators/testchipip"
 patch_dir = "hdl/chipyard/submodules/testchipip/patches"
 patch_series = "hdl/chipyard/submodules/testchipip/series"
 
+[[component.submodule_patch]]
+path = "generators/rocket-chip"
+patch_dir = "hdl/chipyard/submodules/rocket-chip/patches"
+patch_series = "hdl/chipyard/submodules/rocket-chip/series"
+
 [[component.source]]
 name = "gitclone"
 url = "https://gitclone.com/github.com/ucb-bar/chipyard"

@@ -9,8 +9,9 @@
   * **结果缓冲**：12 条 8 字节记录逐条等于被调代码块的 magic
     （证明 fill/命中取回的是正确的指令字节，而不是别的行）；
   * **仿真日志**（`GewuCache[icache]:` 事件，只取指令侧实例）：
-      - 每个代码块（64 B = 8 beat）恰好 1 次 `fill-done`、7 次 `hit`
-        （A1 被淘汰后重填 ⇒ 2 次填充；A3 末尾再访 ⇒ 命中 14 次）；
+      - 每个代码块（64 B = 16 条指令，每条指令一次取指）每次访问恰好
+        1 次 `fill-done`、15 次 `hit`（A1 被淘汰后重填 ⇒ 2 次填充；A3 末尾
+        再访 ⇒ 该次访问 16 次全命中）；
       - A1..A8 的缺失全部 `invalid=1`（8 路共存，无淘汰）；
         A9 的缺失 `victimLine` = A1、A1 重填的 `victimLine` = A2（LRU）；
       - 所有 A 行填充的 `idx` = 64；C1（PA[12:6] = 0）的 `idx` = 0，
@@ -19,7 +20,8 @@
       - 没有任何 `write=1` / `wb` / `wt-fail` 事件（只读、无 dirty）；
       - 没有任何事件落在核内 SRAM 行（探针自身的取指不进缓存）；
   * **取指往返拍数**（`WumingCore: fetchresp ... latency=`，**不读缓存自己的
-    日志**）：块首拍（缺失）≥ 10 拍，其余拍（命中）≤ 4 拍 —— 命中不访存。
+    日志**）：每次块访问的第一条取指在缺失时 ≥ 10 拍、命中时 ≤ 2 拍，
+    其余 15 条取指一律 ≤ 2 拍 —— 命中不访存。
 """
 
 from __future__ import annotations
@@ -33,10 +35,12 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parents[3]
 
-#: 每块 8 beat：1 次缺失 + 7 次命中；A1 被淘汰后重填一次，A3 末尾再访一次。
+#: 每块 16 条指令（8 beat，每条指令一次取指）：1 次缺失 + 15 次命中；
+#: A1 被淘汰后重填一次，A3 末尾再访一次（再访 16 次全命中）。
+INSNS = 16
 BEATS = 8
-HITS_PER_VISIT = BEATS - 1
-HIT_LATENCY_MAX = 4
+HITS_PER_VISIT = INSNS - 1
+HIT_LATENCY_MAX = 2
 MISS_LATENCY_MIN = 10
 
 
@@ -147,7 +151,7 @@ def check(records, events, latencies, g) -> list:
     exp_hit = {pa: HITS_PER_VISIT for pa in a}
     exp_fill[a[0]] = 2                # A1：首次填充 + 淘汰后重填
     exp_hit[a[0]] = 2 * HITS_PER_VISIT
-    exp_hit[a[2]] = HITS_PER_VISIT + BEATS  # A3：首次 7 命中 + 末尾再访 8 拍全命中
+    exp_hit[a[2]] = HITS_PER_VISIT + INSNS  # A3：首次 15 命中 + 末尾再访 16 条全命中
     exp_fill[c] = 1
     exp_hit[c] = HITS_PER_VISIT
 
@@ -230,35 +234,41 @@ def check(records, events, latencies, g) -> list:
             fails.append("cache event for a core-internal line: %s" % text)
             break
 
-    # 取指往返拍数（核自己的计数器，不读缓存日志）：块首拍在「该行不在缓存里」
-    # 的访问上慢（≥ MISS_LATENCY_MIN），其余拍一律快（≤ HIT_LATENCY_MAX）。
-    # 每次访问是缺失还是命中由 `visit_plan` 的 LRU 模型按几何算出。
+    # 取指往返拍数（核自己的计数器，不读缓存日志）：每次块访问取指 16 条
+    # （8 beat × 2 条 4 字节指令/beat；日志地址为 8 字节 beat 基址）。第一条
+    # 在该次访问缺失时必须 ≥ MISS_LATENCY_MIN，命中及所有后续取指必须 ≤
+    # HIT_LATENCY_MAX；访问是缺失还是命中由 `visit_plan` 的 LRU 模型按几何算出。
     plan = visit_plan(g)
-    per_line = {}
-    for pa, hit in plan:
-        per_line.setdefault(pa, []).append(hit)
     all_blocks = list(g.VA_A) + [g.VA_C]
     if not latencies:
         fails.append("no fetchresp latency records")
-    seen = {}
-    for addr, lat in latencies:
-        base = next((b for b in all_blocks if 0 <= addr - b < 64), None)
-        if base is None:
+    filtered = [(addr, lat) for addr, lat in latencies
+                if any(base <= addr < base + 64 for base in all_blocks)]
+    want_n = len(plan) * INSNS
+    if len(filtered) != want_n:
+        fails.append("block fetch records %d != %d (visits %d x %d insns)"
+                     % (len(filtered), want_n, len(plan), INSNS))
+    for v, (base, is_hit) in enumerate(plan):
+        chunk = filtered[v * INSNS:(v + 1) * INSNS]
+        if not chunk:
             continue
-        if addr == base:
-            k = seen.get(base, 0)
-            seen[base] = k + 1
-            classes = per_line.get(base, [])
-            is_hit = classes[k] if k < len(classes) else None
-            if is_hit is True and lat > HIT_LATENCY_MAX:
+        addr0, lat0 = chunk[0]
+        if addr0 != base:
+            fails.append("visit %d starts at 0x%x != 0x%x" % (v + 1, addr0, base))
+        if is_hit:
+            if lat0 > HIT_LATENCY_MAX:
                 fails.append("hit visit fetch 0x%x (visit %d) latency %d > %d"
-                             % (addr, k + 1, lat, HIT_LATENCY_MAX))
-            elif is_hit is False and lat < MISS_LATENCY_MIN:
-                fails.append("miss visit fetch 0x%x (visit %d) latency %d < %d"
-                             % (addr, k + 1, lat, MISS_LATENCY_MIN))
-        elif lat > HIT_LATENCY_MAX:
-            fails.append("beat fetch 0x%x latency %d > %d"
-                         % (addr, lat, HIT_LATENCY_MAX))
+                             % (addr0, v + 1, lat0, HIT_LATENCY_MAX))
+        elif lat0 < MISS_LATENCY_MIN:
+            fails.append("miss visit fetch 0x%x (visit %d) latency %d < %d"
+                         % (addr0, v + 1, lat0, MISS_LATENCY_MIN))
+        for idx, (addr, lat) in enumerate(chunk):
+            if idx == 0:
+                continue
+            if lat > HIT_LATENCY_MAX:
+                fails.append("beat fetch 0x%x latency %d > %d"
+                             % (addr, lat, HIT_LATENCY_MAX))
+                break
     return fails
 
 
@@ -269,9 +279,20 @@ def parse_stream(path: pathlib.Path) -> list:
 
 
 # ---- 结构断言（Vast FIRRTL）------------------------------------------------
+def _module_body(text: str, name: str) -> str:
+    m = re.search(r"^\s*module %s :" % re.escape(name), text, re.M)
+    if not m:
+        return ""
+    start = m.end()
+    nxt = re.search(r"^\s*module \S+ :", text[start:], re.M)
+    return text[start:start + (nxt.start() if nxt else len(text) - start)]
+
+
 def structure(fir: pathlib.Path) -> list:
     """The I instance has no dirty state and no write-back datapath, the D
-    instance has both, and both are 8 x 128 arrays of the same class."""
+    instance has both; both use RocketChip-shaped SRAM arrays (128 sets x 8
+    ways x 64 B, tagBits 43), packed valid/dirty bitmaps and per-set TrueLRU
+    state; no register tagStore/ages arrays remain."""
     text = fir.read_text(errors="replace")
     fails = []
     mi = re.search(r"inst icache of (\S+)", text)
@@ -281,46 +302,66 @@ def structure(fir: pathlib.Path) -> list:
     if mi.group(1) == md.group(1):
         fails.append("icache and dcache are the same module (not parameterised)")
 
-    def module_text(name):
-        m = re.search(r"^\s*module %s :" % re.escape(name), text, re.M)
-        if not m:
-            return ""
-        start = m.end()
-        nxt = re.search(r"^\s*module \S+ :", text[start:], re.M)
-        return text[start:start + (nxt.start() if nxt else len(text) - start)]
-
-    i_body, d_body = module_text(mi.group(1)), module_text(md.group(1))
+    i_body = _module_body(text, mi.group(1))
+    d_body = _module_body(text, md.group(1))
     if not i_body or not d_body:
         return fails + ["module body not found for icache/dcache"]
 
-    # 结构：I 实例里 `dirty` 出现 0 次（tag bundle 没有该字段）；D 实例有
-    # （bundle 字段类型里可见 `dirty : UInt<1>`）。写回路径 = `GewuCache[...]:
-    # wb` / `wb-fail` 打印，I 实例里一条都不生成。
-    def dirty_mentions(body):
-        return len(re.findall(r"\bdirty\b", body))
+    ai = re.search(r"inst array of (\S+)", i_body)
+    ad = re.search(r"inst array of (\S+)", d_body)
+    if not ai or not ad:
+        return fails + ["array instance not found in icache/dcache module"]
+    if ai.group(1) == ad.group(1):
+        fails.append("icache and dcache share the same array module "
+                     "(parameterisation lost)")
+    i_arr = _module_body(text, ai.group(1))
+    d_arr = _module_body(text, ad.group(1))
+    if not i_arr or not d_arr:
+        return fails + ["array module body not found"]
 
     def wb_printfs(body):
         return len(re.findall(r"GewuCache\[[a-z]+\]: wb", body))
 
-    if dirty_mentions(i_body) != 0:
-        fails.append("I instance mentions `dirty` %d time(s) (must be 0: no dirty bit)"
-                     % dirty_mentions(i_body))
-    if dirty_mentions(d_body) == 0:
-        fails.append("D instance has no dirty state (control failed)")
     if wb_printfs(i_body) != 0:
         fails.append("I instance still generates the write-back datapath (%d printf(s))"
                      % wb_printfs(i_body))
     if wb_printfs(d_body) == 0:
         fails.append("D instance has no write-back datapath (control failed)")
-    # 8 路 x 128 组：两个实例都是 8 个 `UInt<64>[8] [128]` 数据阵列
-    for label, body in (("icache", i_body), ("dcache", d_body)):
-        dims = re.findall(r"^\s*smem lineStore_\d+ : UInt<\d+>\[(\d+)\] \[(\d+)\]",
-                          body, re.M)
+
+    for label, body, want_dirty in (("icache", i_arr, False),
+                                    ("dcache", d_arr, True)):
+        # tag SRAM: UInt<43>[8 ways] [128 sets]
+        tm = re.search(r"^\s*smem gewu_%s_tag_array : UInt<(\d+)>\[(\d+)\] \[(\d+)\]"
+                       % label, body, re.M)
+        if not tm:
+            fails.append("%s: tag SRAM gewu_%s_tag_array not found" % (label, label))
+        else:
+            tbits, ways, sets = int(tm.group(1)), int(tm.group(2)), int(tm.group(3))
+            if (ways, sets) != (8, 128):
+                fails.append("%s: tag SRAM shape [%d][%d] != [8][128]"
+                             % (label, ways, sets))
+            if tbits != 43:
+                fails.append("%s: tag SRAM width %d != 43" % (label, tbits))
+        dims = re.findall(r"^\s*smem gewu_%s_data_array_\d+ : UInt<64>\[(\d+)\] \[(\d+)\]"
+                          % label, body, re.M)
         if len(dims) != 8:
-            fails.append("%s: %d line arrays (expected 8 ways)" % (label, len(dims)))
-        elif any(int(w) != 8 or int(sets) != 128 for w, sets in dims):
-            fails.append("%s: line array shape %r != [8 ways] [128 groups]"
+            fails.append("%s: %d data banks (expected 8 beats)" % (label, len(dims)))
+        elif any(int(w) != 8 or int(s) != 128 for w, s in dims):
+            fails.append("%s: data bank shape %r != [8 ways] [128 sets]"
                          % (label, sorted(set(dims))))
+        if not re.search(r"^\s*regreset validBits : UInt<1024>", body, re.M):
+            fails.append("%s: validBits bitmap UInt<1024> not found" % label)
+        has_dirty = re.search(r"^\s*regreset dirtyBits : UInt<1024>", body, re.M)
+        if want_dirty and not has_dirty:
+            fails.append("D array has no dirtyBits bitmap (control failed)")
+        if not want_dirty and has_dirty:
+            fails.append("I array has a dirtyBits bitmap (must not exist)")
+        if not re.search(r"^\s*regreset lruStates : UInt<28>\[128\]", body, re.M):
+            fails.append("%s: TrueLRU state array UInt<28>[128] not found" % label)
+        if re.search(r"^\s*regreset tagStore\b", body, re.M):
+            fails.append("%s: register tagStore array still present" % label)
+        if re.search(r"^\s*regreset ages\b", body, re.M):
+            fails.append("%s: register ages array still present" % label)
     return fails
 
 
@@ -354,18 +395,19 @@ def self_test(g) -> int:
     fill(a[8], 64, 0, a[0], 0); visit(a[8], 64)      # A9 淘汰 A1
     fill(a[0], 64, 1, a[1], 0); visit(a[0], 64)      # A1 重填，淘汰 A2
     fill(g.PA_C, 0); visit(g.PA_C, 0)                # C1：另一个组
-    visit(a[2], 64, BEATS)                           # A3 仍命中（8 拍全命中）
+    visit(a[2], 64, INSNS)                           # A3 仍命中（16 条全命中）
 
     log = pathlib.Path("/tmp/opencode/check-vasticache-selftest/selftest.log")
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text("\n".join(lines) + "\n")
 
-    # 取指拍数：按 LRU 模型生成每次访问的块首拍（缺失慢、命中快）+ 其余拍
+    # 取指拍数：每次访问 16 条取指（8 beat × 2 指令/beat）；首条按缺失/命中，
+    # 其余一律命中拍数。
     lat = []
     for base, is_hit in visit_plan(g):
-        lat.append("WumingCore: fetchresp 0x%x latency=%d" % (base, 1 if is_hit else 41))
-        for b in range(1, BEATS):
-            lat.append("WumingCore: fetchresp 0x%x latency=1" % (base + 8 * b))
+        lat.append("WumingCore: fetchresp 0x%x latency=%d" % (base, 2 if is_hit else 41))
+        for i in range(1, INSNS):
+            lat.append("WumingCore: fetchresp 0x%x latency=2" % (base + 8 * (i // 2)))
     latlog = log.parent / "selftest-lat.log"
     latlog.write_text("\n".join(lat) + "\n")
 
@@ -431,12 +473,16 @@ def self_test(g) -> int:
               % g.SRAM_LINE, {"kind": "fill-done", "line": g.SRAM_LINE, "idx": 64}))
     cases.append(("core-internal line cached", run(evs=e), True))
 
-    lats = [(addr, 40 if addr == g.VA_A[1] + 8 else lat) for addr, lat in base_lat]
+    # 第 2 次访问（A2）第 2 条取指改成慢拍；第 3 次访问（A3）首条改成快拍；
+    # 第 1 次访问（A1 缺失）首条改成快拍。
+    lats = [(addr, 40 if i == INSNS + 1 else lat)
+            for i, (addr, lat) in enumerate(base_lat)]
     cases.append(("hit latency as slow as a miss", run(lats=lats), True))
-    lats = [(addr, 1 if addr == g.VA_A[2] else lat) for addr, lat in base_lat]
+    lats = [(addr, 1 if i == 2 * INSNS else lat)
+            for i, (addr, lat) in enumerate(base_lat)]
     cases.append(("miss visit as fast as a hit", run(lats=lats), True))
-
-    lats = [(addr, 1 if addr == g.VA_A[0] else lat) for addr, lat in base_lat]
+    lats = [(addr, 1 if i == 0 else lat)
+            for i, (addr, lat) in enumerate(base_lat)]
     cases.append(("miss latency as fast as a hit", run(lats=lats), True))
 
     bad_n = 0
@@ -454,36 +500,45 @@ def self_test(g) -> int:
 
 
 def structure_self_test(g) -> int:
-    """`--structure` 的判据自检：合成两份 FIRRTL，一份正确、一份 I 侧带 dirty。
-
-    这是「结构断言可达 FAIL」的**判据侧**证据；真 RTL 侧的可达 FAIL 由证据
-    脚本的注入（I 侧改 `withDirty = true`）给出。
-    """
-    arrays = "".join(
-        "    smem lineStore_%d : UInt<64>[8] [128] @[x]\n" % i for i in range(8))
+    """`--structure` 的判据自检：合成 FIRRTL，好样本通过；I 侧带 dirty
+    位图或数组几何缩回 64 组的分支必须被点名拒绝。"""
+    def arrays(label):
+        out = ""
+        for i in range(8):
+            out += "    smem gewu_%s_data_array_%d : UInt<64>[8] [128] @[x]\n" % (label, i)
+        out += "    regreset validBits : UInt<1024>, clock, reset, x\n"
+        out += "    regreset lruStates : UInt<28>[128], clock, reset, x\n"
+        return out
     good = """\
   module WumingCore :
     inst dcache of GewuCache @[x]
     inst icache of GewuCache_1 @[x]
 
   module GewuCache :
-""" + arrays + """\
-    regreset tagStore_0_0 : { valid : UInt<1>, dirty : UInt<1>, tag : UInt<35>}, clock, reset, UInt<1>(0h0)
+    inst array of GewuCacheArray @[x]
     printf(clock, UInt<1>(0h1), "GewuCache[dcache]: wb line=0x%x")
 
   module GewuCache_1 :
-""" + arrays + """\
-    regreset tagStore_0_0 : { valid : UInt<1>, tag : UInt<35>}, clock, reset, UInt<1>(0h0)
-"""
-    bad = good.replace(
-        "    regreset tagStore_0_0 : { valid : UInt<1>, tag : UInt<35>}",
-        "    regreset tagStore_0_0 : { valid : UInt<1>, dirty : UInt<1>, tag : UInt<35>}")
+    inst array of GewuCacheArray_1 @[x]
+    printf(clock, UInt<1>(0h1), "GewuCache[icache]: hit line=0x%x")
+
+  module GewuCacheArray :
+    smem gewu_dcache_tag_array : UInt<43>[8] [128] @[x]
+""" + arrays("dcache") + """\
+    regreset dirtyBits : UInt<1024>, clock, reset, x
+
+  module GewuCacheArray_1 :
+    smem gewu_icache_tag_array : UInt<43>[8] [128] @[x]
+""" + arrays("icache")
+    bad_dirty = good.replace(
+        "    smem gewu_icache_tag_array : UInt<43>[8] [128] @[x]\n",
+        "    smem gewu_icache_tag_array : UInt<43>[8] [128] @[x]\n"
+        "    regreset dirtyBits : UInt<1024>, clock, reset, x\n", 1)
+    bad_geom = good.replace("UInt<43>[8] [128]", "UInt<43>[8] [64]")
     import tempfile
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="vasticache-struct-"))
-    fg = tmp / "good.fir"
-    fb = tmp / "bad.fir"
-    fg.write_text(good)
-    fb.write_text(bad)
+    fg = tmp / "good.fir"; fb = tmp / "bad.fir"; fgeo = tmp / "bad-geom.fir"
+    fg.write_text(good); fb.write_text(bad_dirty); fgeo.write_text(bad_geom)
     bad_n = 0
     fails = structure(fg)
     if fails:
@@ -495,12 +550,21 @@ def structure_self_test(g) -> int:
     if not fails:
         bad_n += 1
         print("  [SURPRISE] dirty-on-I FIRRTL not flagged")
-    elif not any("mentions `dirty`" in f for f in fails):
+    elif not any("dirty" in f for f in fails):
         bad_n += 1
         print("  [SURPRISE] dirty-on-I flagged for the wrong reason: %r" % fails)
     else:
         print("  [ok] dirty-on-I flagged: %s" % fails[0])
-    print("check_vasticache --structure-test: 2 case(s), %d surprise(s)" % bad_n)
+    fails = structure(fgeo)
+    if not fails:
+        bad_n += 1
+        print("  [SURPRISE] 64-group geometry not flagged")
+    elif not any("tag SRAM shape" in f for f in fails):
+        bad_n += 1
+        print("  [SURPRISE] 64-group geometry flagged for the wrong reason: %r" % fails)
+    else:
+        print("  [ok] 64-group geometry flagged: %s" % fails[0])
+    print("check_vasticache --structure-test: 3 case(s), %d surprise(s)" % bad_n)
     return 0 if bad_n == 0 else 1
 
 

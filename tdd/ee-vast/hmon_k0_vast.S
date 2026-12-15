@@ -68,13 +68,20 @@ _start:
 	cfx2rd	cfx_hmon, cg4, rc4, rd6		@@ excp_cause_id（新布局 rc4）
 	set.rd rd7, 0x0000000000000001
 	cmp.uo	rd8, rd6, rd7
-	br.nz	{rd8}?, [rb0, hmon_exit_b8]
+	br.nz	{rd8}?, [rb0, hmon_dispatch]
 	cfx2rd	cfx_hmon, cg4, rc5, rd6		@@ excp_cause_info（新布局 rc5）
 	set.rd rd7, 0x000000000003ffff
 	and.o	rd6, rd6, rd7
 	set.rd rd7, 0x0000000000030001	@@ 0x0003_0001
 	cmp.uo	rd8, rd6, rd7
-	br.nz	{rd8}?, [rb0, hmon_exit_b8]
+	br.nz	{rd8}?, [rb0, hmon_dispatch]
+
+	@@ A legacy board payload at hmon + 0x2000 (loaded before the release
+	@@ handshake) selects the cfx save-and-jump environment; the Linux chain
+	@@ leaves that window zero and continues to smon below.
+	set.rb	rb4, HMON_BASE + 0x2000
+	ld.o	rd6, [rb4, 0]
+	br.nz	{rd6}?, [rb0, hmon_legacy_entry]
 
 	@@ --- 2. copy the smon flat segment (build-time constants; 8-byte ld/st) ---
 	set.rb rb6, RESET_PC + SMON_OFF
@@ -244,6 +251,28 @@ hmon_neg_poll:
 	swym	0
 	jump	[rb0, hmon_exit_b8]	@@ smon must not return; park loudly
 
+hmon_dispatch:
+	set.rb	rb4, HMON_BASE + 0x2000
+	ld.o	rd6, [rb4, 0]
+	br.nz	{rd6}?, [rb0, hmon_legacy_fault]
+	jump	[rb0, hmon_exit_b8]
+
+hmon_legacy_entry:
+	@@ Deliver the payload as cfx_power/hypv, matching the old power stage:
+	@@ escape cfx_hmon restores run mode/cfx from cg5 and takes the target IP
+	@@ from cg5 rc3.  The payload then sees cfx_power (63) as its current cfx
+	@@ and the legacy hmon save-and-jump body below catches its faults.
+	set.rb	rb1, 0xffffff03f000
+	set.rd	rd5, 0x0000000000000003
+	cfx2rc	cfx_hmon, cg5, rc0, rd5
+	set.rd	rd5, 0x000000000000003f
+	cfx2rc	cfx_hmon, cg5, rc1, rd5
+	set.rb	rb2, HMON_BASE + 0x2000
+	rb2rd	rd5, rb2, 1
+	cfx2rc	cfx_hmon, cg5, rc3, rd5
+	escape	cfx_hmon
+	swym	0
+
 hmon_exit_rd8:
 	rd2rd	rd9, rd8, 1
 	jump	[rb0, hmon_exit]
@@ -266,3 +295,30 @@ hmon_exit:
 hmon_mark_msg:
 	.asciz	"K1 stage hmon\n"
 	.endif
+
+	@@ Legacy cfx-hmon save-and-jump frame (`firmware/tiny/cfx_hmon_tiny.S`
+	@@ semantics) for board payloads at hmon + 0x2000.  It is placed at
+	@@ hmon + 0x500 so the rb0-relative store of the original rb63 reaches the
+	@@ data page at +0xC28 with a signed 12-bit immediate.
+	.section .legacy, "ax"
+	.globl	hmon_legacy_fault
+hmon_legacy_fault:
+	st.o	rb63, [rb0, 0x728]		@@ hmon data +0x28
+	set.rb	rb63, HMON_BASE + 0x0c00
+	st.o	rd63, [rb63, 0x20]
+	st.o	rd8, [rb63, 0x70]
+	cfx2rd	cfx_hmon, cg4, rc4, rd63
+	st.o	rd63, [rb63, 0x00]
+	cfx2rd	cfx_hmon, cg4, rc3, rd63
+	st.o	rd63, [rb63, 0x08]
+	cfx2rd	cfx_hmon, cg4, rc5, rd63
+	st.o	rd63, [rb63, 0x10]
+	cfx2rd	cfx_hmon, cg15, rc2, rd63
+	st.o	rd63, [rb63, 0x30]
+	ld.o	rd8, [rb63, 0x70]
+	ld.o	rd63, [rb63, 0x18]
+	cfx2rc	cfx_hmon, cg5, rc3, rd63
+	ld.o	rd63, [rb63, 0x20]
+	ld.o	rb63, [rb63, 0x28]
+	escape	cfx_hmon
+	swym	0
