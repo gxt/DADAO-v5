@@ -1,5 +1,5 @@
 diff --git a/src/cpu/minor/fetch2.cc b/src/cpu/minor/fetch2.cc
-index 5a557a2..8b49884 100644
+index 5a557a2..5636085 100644
 --- a/src/cpu/minor/fetch2.cc
 +++ b/src/cpu/minor/fetch2.cc
 @@ -72,6 +72,7 @@ Fetch2::Fetch2(const std::string &name,
@@ -24,3 +24,68 @@ index 5a557a2..8b49884 100644
      Fetch2ThreadInfo &thread = fetchInfo[inst->id.threadId];
  
      assert(!inst->predictedTaken);
+@@ -265,7 +273,7 @@ Fetch2::evaluate()
+     assert(insts_out.isBubble());
+     /* Even when blocked, clear out input lines with the wrong
+      *  prediction sequence number */
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++) {
++    for (ThreadID tid : cpu.activatedContexts()) {
+         Fetch2ThreadInfo &thread = fetchInfo[tid];
+ 
+         thread.blocked = !nextStageReserve[tid].canReserve();
+@@ -549,7 +557,7 @@ Fetch2::evaluate()
+ 
+     /* If we still have input to process and somewhere to put it,
+      *  mark stage as active */
+-    for (ThreadID i = 0; i < cpu.numThreads; i++)
++    for (ThreadID i : cpu.activatedContexts())
+     {
+         if (getInput(i) && nextStageReserve[i].canReserve()) {
+             cpu.activityRecorder->activateStage(Pipeline::Fetch2StageId);
+@@ -566,30 +574,34 @@ inline ThreadID
+ Fetch2::getScheduledThread()
+ {
+     /* Select thread via policy. */
+-    std::vector<ThreadID> priority_list;
++    auto eligible = [this](ThreadID tid) {
++        return getInput(tid) && !fetchInfo[tid].blocked;
++    };
+ 
++    ThreadID found = InvalidThreadID;
+     switch (cpu.threadPolicy) {
+       case enums::SingleThreaded:
+-        priority_list.push_back(0);
++        if (eligible(0))
++            found = 0;
+         break;
+       case enums::RoundRobin:
+-        priority_list = cpu.roundRobinPriority(threadPriority);
++        found = cpu.findRoundRobin(threadPriority, eligible);
+         break;
+       case enums::Random:
+-        priority_list = cpu.randomPriority();
++        for (auto tid : cpu.randomPriority()) {
++            if (eligible(tid)) {
++                found = tid;
++                break;
++            }
++        }
+         break;
+       default:
+         panic("Unknown fetch policy");
+     }
+ 
+-    for (auto tid : priority_list) {
+-        if (getInput(tid) && !fetchInfo[tid].blocked) {
+-            threadPriority = tid;
+-            return tid;
+-        }
+-    }
+-
+-   return InvalidThreadID;
++    if (found != InvalidThreadID)
++        threadPriority = found;
++    return found;
+ }
+ 
+ bool

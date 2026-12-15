@@ -1,0 +1,69 @@
+diff --git a/src/cpu/minor/decode.cc b/src/cpu/minor/decode.cc
+index a2ee032..1d43b10 100644
+--- a/src/cpu/minor/decode.cc
++++ b/src/cpu/minor/decode.cc
+@@ -135,7 +135,7 @@ Decode::evaluate()
+ 
+     assert(insts_out.isBubble());
+ 
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++)
++    for (ThreadID tid : cpu.activatedContexts())
+         decodeInfo[tid].blocked = !nextStageReserve[tid].canReserve();
+ 
+     ThreadID tid = getScheduledThread();
+@@ -291,7 +291,7 @@ Decode::evaluate()
+ 
+     /* If we still have input to process and somewhere to put it,
+      *  mark stage as active */
+-    for (ThreadID i = 0; i < cpu.numThreads; i++)
++    for (ThreadID i : cpu.activatedContexts())
+     {
+         if (getInput(i) && nextStageReserve[i].canReserve()) {
+             cpu.activityRecorder->activateStage(Pipeline::DecodeStageId);
+@@ -308,30 +308,34 @@ inline ThreadID
+ Decode::getScheduledThread()
+ {
+     /* Select thread via policy. */
+-    std::vector<ThreadID> priority_list;
++    auto eligible = [this](ThreadID tid) {
++        return getInput(tid) && !decodeInfo[tid].blocked;
++    };
+ 
++    ThreadID found = InvalidThreadID;
+     switch (cpu.threadPolicy) {
+       case enums::SingleThreaded:
+-        priority_list.push_back(0);
++        if (eligible(0))
++            found = 0;
+         break;
+       case enums::RoundRobin:
+-        priority_list = cpu.roundRobinPriority(threadPriority);
++        found = cpu.findRoundRobin(threadPriority, eligible);
+         break;
+       case enums::Random:
+-        priority_list = cpu.randomPriority();
++        for (auto tid : cpu.randomPriority()) {
++            if (eligible(tid)) {
++                found = tid;
++                break;
++            }
++        }
+         break;
+       default:
+         panic("Unknown fetch policy");
+     }
+ 
+-    for (auto tid : priority_list) {
+-        if (getInput(tid) && !decodeInfo[tid].blocked) {
+-            threadPriority = tid;
+-            return tid;
+-        }
+-    }
+-
+-   return InvalidThreadID;
++    if (found != InvalidThreadID)
++        threadPriority = found;
++    return found;
+ }
+ 
+ bool

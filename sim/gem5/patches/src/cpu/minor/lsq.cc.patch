@@ -1,5 +1,5 @@
 diff --git a/src/cpu/minor/lsq.cc b/src/cpu/minor/lsq.cc
-index 4b31b26..44bf0fd 100644
+index 4b31b26..a9b1db5 100644
 --- a/src/cpu/minor/lsq.cc
 +++ b/src/cpu/minor/lsq.cc
 @@ -37,6 +37,8 @@
@@ -90,3 +90,29 @@ index 4b31b26..44bf0fd 100644
  void
  LSQ::minorTrace() const
  {
+@@ -1764,14 +1838,14 @@ LSQ::recvTimingSnoopReq(PacketPtr pkt)
+     /* LLSC operations in Minor can't be speculative and are executed from
+      * the head of the requests queue.  We shouldn't need to do more than
+      * this action on snoops. */
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++) {
++    for (ThreadID tid : cpu.activatedContexts()) {
+         if (cpu.getCpuAddrMonitor(tid)->doMonitor(pkt)) {
+             cpu.wakeup(tid);
+         }
+     }
+ 
+     if (pkt->isInvalidate() || pkt->isWrite()) {
+-        for (ThreadID tid = 0; tid < cpu.numThreads; tid++) {
++        for (ThreadID tid : cpu.activatedContexts()) {
+             cpu.getContext(tid)->getIsaPtr()->handleLockedSnoop(
+                     pkt, cacheBlockMask);
+         }
+@@ -1787,7 +1861,7 @@ LSQ::threadSnoop(LSQRequestPtr request)
+     ThreadID req_tid = request->inst->id.threadId;
+     PacketPtr pkt = request->packet;
+ 
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++) {
++    for (ThreadID tid : cpu.activatedContexts()) {
+         if (tid != req_tid) {
+             if (cpu.getCpuAddrMonitor(tid)->doMonitor(pkt)) {
+                 cpu.wakeup(tid);

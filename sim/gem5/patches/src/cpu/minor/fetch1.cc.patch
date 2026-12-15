@@ -1,0 +1,76 @@
+diff --git a/src/cpu/minor/fetch1.cc b/src/cpu/minor/fetch1.cc
+index dd427b7..feee39b 100644
+--- a/src/cpu/minor/fetch1.cc
++++ b/src/cpu/minor/fetch1.cc
+@@ -123,32 +123,36 @@ inline ThreadID
+ Fetch1::getScheduledThread()
+ {
+     /* Select thread via policy. */
+-    std::vector<ThreadID> priority_list;
++    auto eligible = [this](ThreadID tid) {
++        return cpu.getContext(tid)->status() == ThreadContext::Active &&
++               !fetchInfo[tid].blocked &&
++               fetchInfo[tid].state == FetchRunning;
++    };
+ 
++    ThreadID found = InvalidThreadID;
+     switch (cpu.threadPolicy) {
+       case enums::SingleThreaded:
+-        priority_list.push_back(0);
++        if (eligible(0))
++            found = 0;
+         break;
+       case enums::RoundRobin:
+-        priority_list = cpu.roundRobinPriority(threadPriority);
++        found = cpu.findRoundRobin(threadPriority, eligible);
+         break;
+       case enums::Random:
+-        priority_list = cpu.randomPriority();
++        for (auto tid : cpu.randomPriority()) {
++            if (eligible(tid)) {
++                found = tid;
++                break;
++            }
++        }
+         break;
+       default:
+         panic("Unknown fetch policy");
+     }
+ 
+-    for (auto tid : priority_list) {
+-        if (cpu.getContext(tid)->status() == ThreadContext::Active &&
+-            !fetchInfo[tid].blocked &&
+-            fetchInfo[tid].state == FetchRunning) {
+-            threadPriority = tid;
+-            return tid;
+-        }
+-    }
+-
+-   return InvalidThreadID;
++    if (found != InvalidThreadID)
++        threadPriority = found;
++    return found;
+ }
+ 
+ void
+@@ -581,7 +585,7 @@ Fetch1::evaluate()
+ 
+     assert(line_out.isBubble());
+ 
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++)
++    for (ThreadID tid : cpu.activatedContexts())
+         fetchInfo[tid].blocked = !nextStageReserve[tid].canReserve();
+ 
+     /** Are both branches from later stages valid and for the same thread? */
+@@ -708,9 +712,8 @@ Fetch1::evaluate()
+      * may occur between cycles from the memory system.  Thus wakeup guard
+      * prevents us from suspending in that case. */
+ 
+-    for (auto& thread : fetchInfo) {
+-        thread.wakeupGuard = false;
+-    }
++    for (ThreadID tid : cpu.activatedContexts())
++        fetchInfo[tid].wakeupGuard = false;
+ }
+ 
+ void

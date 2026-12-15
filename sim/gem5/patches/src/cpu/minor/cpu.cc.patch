@@ -1,8 +1,46 @@
 diff --git a/src/cpu/minor/cpu.cc b/src/cpu/minor/cpu.cc
-index 2e554aa..6ba81b7 100644
+index 2e554aa..c0a9b29 100644
 --- a/src/cpu/minor/cpu.cc
 +++ b/src/cpu/minor/cpu.cc
-@@ -309,6 +309,20 @@ MinorCPU::getDataPort()
+@@ -82,6 +82,15 @@ MinorCPU::MinorCPU(const BaseMinorCPUParams &params) :
+     fetchEventWrapper = NULL;
+ }
+ 
++void
++MinorCPU::noteContextActivated(ThreadID tid)
++{
++    auto it = std::lower_bound(activatedThreads.begin(),
++                               activatedThreads.end(), tid);
++    if (it == activatedThreads.end() || *it != tid)
++        activatedThreads.insert(it, tid);
++}
++
+ MinorCPU::~MinorCPU()
+ {
+     delete pipeline;
+@@ -157,8 +166,11 @@ MinorCPU::startup()
+ 
+     BaseCPU::startup();
+ 
+-    for (ThreadID tid = 0; tid < numThreads; tid++)
++    for (ThreadID tid = 0; tid < numThreads; tid++) {
++        if (threads[tid]->status() != ThreadContext::Halted)
++            noteContextActivated(tid);
+         pipeline->wakeupFetch(tid);
++    }
+ }
+ 
+ DrainState
+@@ -253,6 +265,8 @@ MinorCPU::activateContext(ThreadID thread_id)
+ {
+     DPRINTF(MinorCPU, "ActivateContext thread: %d\n", thread_id);
+ 
++    noteContextActivated(thread_id);
++
+     /* Do some cycle accounting.  lastStopped is reset to stop the
+      *  wakeup call on the pipeline from adding the quiesce period
+      *  to BaseCPU::numCycles */
+@@ -309,6 +323,20 @@ MinorCPU::getDataPort()
      return pipeline->getDataPort();
  }
  

@@ -106,6 +106,9 @@ src/cpu/minor/BaseMinorCPU.py.patch
 src/cpu/minor/buffers.hh.patch
 src/cpu/minor/cpu.cc.patch
 src/cpu/minor/cpu.hh.patch
+src/cpu/minor/decode.cc.patch
+src/cpu/minor/execute.cc.patch
+src/cpu/minor/fetch1.cc.patch
 src/cpu/minor/fetch2.cc.patch
 src/cpu/minor/fetch2.hh.patch
 src/cpu/minor/lsq.cc.patch

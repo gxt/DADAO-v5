@@ -1,8 +1,62 @@
 diff --git a/src/cpu/minor/cpu.hh b/src/cpu/minor/cpu.hh
-index 2d31dbb..102c861 100644
+index 2d31dbb..1f30d11 100644
 --- a/src/cpu/minor/cpu.hh
 +++ b/src/cpu/minor/cpu.hh
-@@ -131,6 +131,21 @@ class MinorCPU : public BaseCPU
+@@ -44,6 +44,8 @@
+ #ifndef __CPU_MINOR_CPU_HH__
+ #define __CPU_MINOR_CPU_HH__
+ 
++#include <algorithm>
++
+ #include "base/compiler.hh"
+ #include "base/random.hh"
+ #include "cpu/base.hh"
+@@ -119,6 +121,44 @@ class MinorCPU : public BaseCPU
+ 
+     /** Thread Scheduling Policy (RoundRobin, Random, etc) */
+     enums::ThreadPolicy threadPolicy;
++
++  protected:
++    /** Thread contexts that have ever become Active, sorted by ThreadID.
++     *  A context that never became Active stays Halted and cannot own
++     *  pipeline state, so per-cycle stage scans walk this set instead of
++     *  all numThreads (the SE default is 64 contexts, one active thread). */
++    std::vector<ThreadID> activatedThreads;
++
++    void noteContextActivated(ThreadID tid);
++
++  public:
++    const std::vector<ThreadID> &
++    activatedContexts() const
++    {
++        return activatedThreads;
++    }
++
++    /** Visit activated contexts in roundRobinPriority() order, filtered to
++     *  them, without allocating a vector.  `priority` may itself be an
++     *  inactive context (the last selected one). */
++    template <typename Pred>
++    ThreadID
++    findRoundRobin(ThreadID priority, Pred &&pred) const
++    {
++        const size_t n = activatedThreads.size();
++        if (n == 0)
++            return InvalidThreadID;
++        auto it = std::upper_bound(activatedThreads.begin(),
++                                   activatedThreads.end(), priority);
++        for (size_t i = 0; i < n; i++) {
++            if (it == activatedThreads.end())
++                it = activatedThreads.begin();
++            ThreadID tid = *it++;
++            if (pred(tid))
++                return tid;
++        }
++        return InvalidThreadID;
++    }
+   protected:
+      /** Return a reference to the data port. */
+     Port &getDataPort() override;
+@@ -131,6 +171,21 @@ class MinorCPU : public BaseCPU
  
      ~MinorCPU();
  

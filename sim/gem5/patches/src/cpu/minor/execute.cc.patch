@@ -1,0 +1,141 @@
+diff --git a/src/cpu/minor/execute.cc b/src/cpu/minor/execute.cc
+index b12ae4b..9df369a 100644
+--- a/src/cpu/minor/execute.cc
++++ b/src/cpu/minor/execute.cc
+@@ -1576,7 +1576,7 @@ Execute::evaluate()
+     std::vector<MinorDynInstPtr> next_issuable_insts;
+     bool can_issue_next = false;
+ 
+-    for (ThreadID tid = 0; tid < cpu.numThreads; tid++) {
++    for (ThreadID tid : cpu.activatedContexts()) {
+         /* Find the next issuable instruction for each thread and see if it can
+            be issued */
+         if (getInput(tid)) {
+@@ -1621,7 +1621,8 @@ Execute::evaluate()
+     bool head_inst_might_commit = false;
+ 
+     /* Could the head in flight insts be committed */
+-    for (auto const &info : executeInfo) {
++    for (ThreadID tid : cpu.activatedContexts()) {
++        const ExecuteThreadInfo &info = executeInfo[tid];
+         if (!info.inFlightInsts->empty()) {
+             const QueuedInst &head_inst = info.inFlightInsts->front();
+ 
+@@ -1677,6 +1678,12 @@ Execute::evaluate()
+ ThreadID
+ Execute::checkInterrupts(BranchData& branch, bool& interrupted)
+ {
++    /* BaseCPU::checkInterrupts() is FullSystem && interrupts[tid]->...;
++     * in SE mode the controller is never consulted, so the scan below can
++     * only walk every context and return InvalidThreadID. */
++    if (!FullSystem)
++        return InvalidThreadID;
++
+     ThreadID tid = interruptPriority;
+     /* Evaluate interrupts in round-robin based upon service */
+     do {
+@@ -1756,22 +1763,7 @@ Execute::minorTrace() const
+ inline ThreadID
+ Execute::getCommittingThread()
+ {
+-    std::vector<ThreadID> priority_list;
+-
+-    switch (cpu.threadPolicy) {
+-      case enums::SingleThreaded:
+-          return 0;
+-      case enums::RoundRobin:
+-          priority_list = cpu.roundRobinPriority(commitPriority);
+-          break;
+-      case enums::Random:
+-          priority_list = cpu.randomPriority();
+-          break;
+-      default:
+-          panic("Invalid thread policy");
+-    }
+-
+-    for (auto tid : priority_list) {
++    auto canCommit = [this](ThreadID tid) {
+         ExecuteThreadInfo &ex_info = executeInfo[tid];
+         bool can_commit_insts = !ex_info.inFlightInsts->empty();
+         if (can_commit_insts) {
+@@ -1809,43 +1801,58 @@ Execute::getCommittingThread()
+                     (can_transfer_mem_inst || can_execute_fu_inst);
+             }
+         }
++        return can_commit_insts;
++    };
+ 
+-
+-        if (can_commit_insts) {
+-            commitPriority = tid;
+-            return tid;
+-        }
++    switch (cpu.threadPolicy) {
++      case enums::SingleThreaded:
++          return 0;
++      case enums::RoundRobin: {
++          ThreadID tid = cpu.findRoundRobin(commitPriority, canCommit);
++          if (tid != InvalidThreadID)
++              commitPriority = tid;
++          return tid;
++      }
++      case enums::Random:
++          for (ThreadID tid : cpu.randomPriority()) {
++              if (canCommit(tid)) {
++                  commitPriority = tid;
++                  return tid;
++              }
++          }
++          return InvalidThreadID;
++      default:
++          panic("Invalid thread policy");
+     }
+-
+-    return InvalidThreadID;
+ }
+ 
+ inline ThreadID
+ Execute::getIssuingThread()
+ {
+-    std::vector<ThreadID> priority_list;
++    auto canIssue = [this](ThreadID tid) {
++        return getInput(tid) != NULL;
++    };
+ 
+     switch (cpu.threadPolicy) {
+       case enums::SingleThreaded:
+           return 0;
+-      case enums::RoundRobin:
+-          priority_list = cpu.roundRobinPriority(issuePriority);
+-          break;
++      case enums::RoundRobin: {
++          ThreadID tid = cpu.findRoundRobin(issuePriority, canIssue);
++          if (tid != InvalidThreadID)
++              issuePriority = tid;
++          return tid;
++      }
+       case enums::Random:
+-          priority_list = cpu.randomPriority();
+-          break;
++          for (ThreadID tid : cpu.randomPriority()) {
++              if (canIssue(tid)) {
++                  issuePriority = tid;
++                  return tid;
++              }
++          }
++          return InvalidThreadID;
+       default:
+           panic("Invalid thread scheduling policy.");
+     }
+-
+-    for (auto tid : priority_list) {
+-        if (getInput(tid)) {
+-            issuePriority = tid;
+-            return tid;
+-        }
+-    }
+-
+-    return InvalidThreadID;
+ }
+ 
+ void

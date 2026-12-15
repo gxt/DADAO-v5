@@ -83,7 +83,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-020（2026-12-16：激活线程集去 host 遍历开销，n1/n64 1.00×；cycles/insts 不变；剩余为 Minor 模型预期差异）
   title: >-
     【P3】性能：`functional/string_memcpy` atomic 72 s vs Minor >180 s（64 上下文吞吐），
     并入 Minor `--num-threads`/吞吐评估，不单立缺陷。
@@ -268,3 +270,13 @@
     `WuqingCore` 的 `when(rfWe) assert(PopCount(rfIdxOh)===1)`）；验收点名的 6 条不变量
     与 5 路注入均有可达 FAIL，故不阻断。后续：`m21-chipyard-054` 又有 Core 2 条 + WB/WbQueue 4 条
     kill 断言按定义恒真（同源，已并入本 issue）；后续清理或改为可达条件。
+
+- id: ISS-m21-026
+  scope:
+  - gem5
+  milestone: M21
+  status: open
+  title: >-
+    【P3】SE Minor 下 `m21-gem5-017` 的 `forkprobe`/`execmem` 在基线与 019/020 修后同点
+    `panic: DADAO ILLI`（既有现象，非 019/020 引入；017 探针按 atomic 回归）。
+    跟进：`m21-gem5-024`。

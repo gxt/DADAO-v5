@@ -21,9 +21,9 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-024 | 6–10 h | SE Minor forkprobe/execmem DADAO ILLI 既有现象（020/019 新发现；等 021） |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
-| m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014；等 019） |
 | m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-m21-015；等 019） |
 | m21-gem5-023 | 8–12 h | Minor pending-store 辅助收敛/SE 写方向门控/field trace retry（ISS-m21-016；等 019） |
 
@@ -31,14 +31,15 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-gem5-021 | 2026-12-16 00:53 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014） |
 | m21-testcases-021 | 2026-12-16 00:40 | 4–8 h | musl sigframe 探针与 2048 几何断言更新 |
 | m21-chipyard-061 | 2026-12-15 23:59 | 12–20 h | wuqing mem/state→EX/MDU 发射门→fpSlow 长锥寄存/MCP（50M 18.339ns） |
-| m21-gem5-020 | 2026-12-15 23:18 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-m21-009） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-020 | 2026-12-16 00:52 | Minor 激活线程集：string_memcpy n1/n64 1.00×、probe-spin 1.01×、IntMM 1.02×（ISS-m21-009 关闭） |
 | m21-testcases-020 | 2026-12-16 00:40 | 剩余 4 处退出分类内嵌收口（共享 classify_guest_exit；A/B 54,540 格零差异） |
 | m21-testcases-019 | 2026-12-16 00:19 | musl ucontext/mcontext ABI 类型修复（api/main PASS；337 pass 334→335 blocked 1→0） |
 | m21-chipyard-058 | 2026-12-15 23:59 | MEM 辅助读口寄存边界（50M 旧族 100→0；100M 5→0；S18=(1,6,3)） |
