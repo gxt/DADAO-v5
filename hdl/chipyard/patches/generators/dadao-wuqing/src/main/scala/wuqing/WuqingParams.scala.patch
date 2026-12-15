@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..39d2a20
+index 0000000..8181bc5
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,350 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters.
@@ -49,23 +49,26 @@ index 0000000..39d2a20
 +  */
 +case class WuqingParams(
 +  // ---- §1.3 parameter table ------------------------------------------------
-+  /** §7 S1: pipeline register-point count (F1/F2/IBuf/ID/EX/MEM/WB).  Five
-+    * function stages expand to seven register points (§1.2); it is a parameter
-+    * so the same-source table can be checked from the elaboration dump. */
-+  stages: Int = 7,
++  /** §7 S1: function-stage count (Frontend/ID/EX/MEM/WB).  Frontend contains
++    * s0/s1/s2/fq and IBuf is the adjacent buffer (§1.2/§2.1); it is a
++    * parameter so the same-source table can be checked from the dump. */
++  stages: Int = 5,
 +  /** Instructions issued per cycle; widening needs ID read ports and IBuf
 +    * dequeue width to grow with it (ADR-0069 D2). */
 +  issueWidth: Int = 1,
 +  /** Branch predictor enable; off for the first version.  RAS is architectural
 +    * state and independent of this flag (§1.3). */
 +  bpEnable: Boolean = false,
-+  /** Fetch buffer depth in `beatBytes` beats (same-source S11). */
++  /** Outstanding fetch slots (`require(fetchBeats>=2)`): the wuqing front-end
++    * structural parameter that covers the SRAM 4-cycle latency (S11 不同源,
++    * `docs/core-wuqing-microarch.md` §7). */
 +  fetchBeats: Int = 8,
 +  /** Fetch / memory bus beat width in bytes (same-source S10). */
 +  beatBytes: Int = 8,
 +  /** SRAM round-trip latency in cycles (same-source S8). */
 +  sramLatency: Int = 4,
-+  /** Interconnect latency in cycles (same-source S9). */
++  /** Interconnect latency parameter; wuqing RTL does not use it (S9 不同源,
++    * `docs/core-wuqing-microarch.md` §7). */
 +  xbarLatency: Int = 4,
 +  /** Write-back queue depth; `sbEntries = wbqDepth` (§5.2). */
 +  wbqDepth: Int = 4,
@@ -151,8 +154,8 @@ index 0000000..39d2a20
 +    "WuqingParams: RegRAS is a 63-slot architectural state (spec/SimRISC-00 §2.4)")
 +  require(sramLatency >= 1 && xbarLatency >= 0,
 +    "WuqingParams: memory latencies must be non-negative")
-+  require(stages == 7,
-+    "WuqingParams: the pipeline has seven register points (docs/core-wuqing-microarch.md §1.2)")
++  require(stages == 5,
++    "WuqingParams: the pipeline has five function stages (docs/core-wuqing-microarch.md §7 S1)")
 +  require(blockModel._1 >= 0 && blockModel._2 >= 0 && blockModel._3 >= 0,
 +    "WuqingParams: block_model components must be non-negative")
 +  require(!useVM && !useCache,

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..06099fc
+index 0000000..f375237
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,822 @@
+@@ -0,0 +1,832 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -11,7 +11,7 @@ index 0000000..06099fc
 +// Nothing in the SoC instantiates these modules.  They are emitted on their
 +// own and driven by the Verilator benches of the evidence directory:
 +//
-+//   WuqingFrontHarness  F1/F2/IBuf + beat memory (028).
++//   WuqingFrontHarness  Frontend s0/s1/s2/fq + IBuf + beat memory.
 +//   WuqingIdHarness     ID + the real GewuFile (028).
 +//   WuqingPipeHarness   decode + EX/MEM/WB + RAS + Gewu + a beat memory (029).
 +//                       One instruction at a time: the bench preloads state,
@@ -24,7 +24,7 @@ index 0000000..06099fc
 +import chisel3.util._
 +import gewu.GewuFile
 +
-+/** F1/F2/IBuf with a `sramLatency` beat memory. */
++/** Frontend s0/s1/s2/fq + IBuf with a `sramLatency` beat memory. */
 +class WuqingFrontHarness(params: WuqingParams) extends Module {
 +  val beats = 1024
 +  val io = IO(new Bundle {
@@ -39,6 +39,8 @@ index 0000000..06099fc
 +    val flush = Input(Bool())
 +    val outReady = Input(Bool())
 +    val holdResp = Input(Bool())
++    /** Return pending responses newest-first (out-of-order source tags). */
++    val oooResp = Input(Bool())
 +    val outValid = Output(Bool())
 +    val outIp = Output(UInt(64.W))
 +    val outInst = Output(UInt(32.W))
@@ -49,8 +51,10 @@ index 0000000..06099fc
 +    val reqAddr = Output(UInt(48.W))
 +    val reqSource = Output(UInt(3.W))
 +    val fill = Output(UInt(4.W))
-+    val f1Ip = Output(UInt(64.W))
-+    val f2Ip = Output(UInt(64.W))
++    val s0Ip = Output(UInt(64.W))
++    val s1Ip = Output(UInt(64.W))
++    val s2Ip = Output(UInt(64.W))
++    val fqIp = Output(UInt(64.W))
 +  })
 +
 +  val fe = Module(new WuqingFrontend(params))
@@ -85,22 +89,26 @@ index 0000000..06099fc
 +    wrPtr := wrPtr + 1.U
 +  }
 +  val busy = count =/= 0.U
++  val ptrW = log2Ceil(pend)
++  val revValid = (0 until pend).map(i => pendValid(pend - 1 - i))
++  val oooIdx = (pend - 1).U(ptrW.W) - PriorityEncoder(revValid).pad(ptrW)
++  val selIdx = Mux(io.oooResp, oooIdx, rdPtr)
 +  val serve = busy && timer === 0.U && !io.holdResp
 +  when(serve) {
-+    pendValid(rdPtr) := false.B
-+    rdPtr := rdPtr + 1.U
++    pendValid(selIdx) := false.B
++    when(!io.oooResp) { rdPtr := rdPtr + 1.U }
 +    timer := (params.sramLatency - 1).U
 +  }.elsewhen(timer =/= 0.U && !io.holdResp) {
 +    timer := timer - 1.U
 +  }
 +  count := count + accept.asUInt - serve.asUInt
 +
-+  val respAddr = pendAddr(rdPtr)
++  val respAddr = pendAddr(selIdx)
 +  val respIdx = (respAddr >> 3) - (io.memBase >> 3)
 +  val inWin = respAddr >= io.memBase && respIdx < beats.U
 +  fe.io.reqReady := true.B
 +  fe.io.respValid := serve
-+  fe.io.respBits.source := pendSource(rdPtr)
++  fe.io.respBits.source := pendSource(selIdx)
 +  fe.io.respBits.data := Mux(inWin, mem(respIdx(9, 0)), 0.U)
 +  fe.io.respBits.denied := !inWin
 +  fe.io.respBits.corrupt := false.B
@@ -115,8 +123,10 @@ index 0000000..06099fc
 +  io.reqAddr := fe.io.reqBits.addr
 +  io.reqSource := fe.io.reqBits.source
 +  io.fill := fe.io.fill
-+  io.f1Ip := fe.io.f1Ip
-+  io.f2Ip := fe.io.f2Ip
++  io.s0Ip := fe.io.s0Ip
++  io.s1Ip := fe.io.s1Ip
++  io.s2Ip := fe.io.s2Ip
++  io.fqIp := fe.io.fqIp
 +}
 +
 +/** ID with the real `GewuFile`. */

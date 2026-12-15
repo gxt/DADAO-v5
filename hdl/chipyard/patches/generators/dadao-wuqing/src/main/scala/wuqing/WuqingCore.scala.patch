@@ -1,16 +1,17 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..c06722a
+index 0000000..ec8b302
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,839 @@
+@@ -0,0 +1,840 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
 +//
 +// This file is the *structure* of `docs/core-wuqing-microarch.md` §1.2 and §2:
-+// seven stage-register points (F1 / F2 / IBuf / ID / EX / MEM / WB) with the
-+// inter-stage buses between them, plus the `gewu` (cfx register file) port.
++// the front end (`s0` / `s1` / `s2` / `fq`) + IBuf and the ID / EX / MEM / WB
++// stage registers, with the inter-stage buses between them, plus the `gewu`
++// (cfx register file) port.
 +//
 +// Boundaries:
 +//
@@ -19,11 +20,11 @@ index 0000000..c06722a
 +//     write port (`cfx2rc`) and the exception/escape events; the redirect
 +//     *request* it produces is turned into the core's redirect/flush at WB
 +//     (ADR-0053 D4).
-+//   * ADR-0069 D2 — five function stages (fetch/decode/execute/memory/
-+//     writeback) expanded into seven register points.
++//   * ADR-0069 D2 — five function stages (Frontend/ID/EX/MEM/WB); the
++//     Frontend contains s0/s1/s2 + fq and IBuf is the adjacent buffer.
 +//   * W5 — `rb0` is the executing instruction's own address: the pipeline
 +//     carries `ip` (IBuf entry -> id2ex), not a live PC register.
-+//   * W6 — instructions are big-endian in memory; F2 reorders the bytes and
++//   * W6 — instructions are big-endian in memory; fq reorders the bytes and
 +//     MEM uses big-endian byte lanes.
 +//   * W9 — the Tiny machine has no cache / MMU; both ports are plain TileLink
 +//     clients, and the core denies an address outside the machine windows
@@ -99,7 +100,7 @@ index 0000000..c06722a
 +      s"idSecondCycle=${if (params.idSecondCycle) 1 else 0} " +
 +      s"wbSecondCycle=${if (params.wbSecondCycle) 1 else 0} " +
 +      s"useVM=${params.useVM} useCache=${params.useCache} " +
-+      s"stageRegs=F1,F2,IBuf,ID,EX,MEM,WB")
++      s"stageRegs=s0,s1,s2,fq,IBuf,ID,EX,MEM,WB")
 +
 +  // ---- gewu (cfx register file) port (ADR-0053 D3/D5) --------------------
 +  private val gewuParams = WuqingGewuParams(params)
@@ -110,7 +111,7 @@ index 0000000..c06722a
 +      s"monitor=${gewuParams.monitor} runModeReset=${gewuParams.runModeReset} " +
 +      s"runCfxReset=${gewuParams.runCfxReset}")
 +
-+  // ---- front end: F1 / F2 / IBuf -----------------------------------------
++  // ---- front end: s0/s1/s2/fq + IBuf -------------------------------------
 +  val frontend = Module(new WuqingFrontend(params))
 +  val ibuf = Module(new WuqingIBuf)
 +  val id = Module(new WuqingId(params))

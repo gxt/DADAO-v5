@@ -1,44 +1,58 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..f366e64
+index 0000000..51bfa38
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,380 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` front end: F1 (fetch request) + F2 (word extract) + IBuf,
-+// `docs/core-wuqing-microarch.md` §2.1-§2.3.
++// DADAO `wuqing` front end, `docs/core-wuqing-microarch.md` §2.1/§2.2:
 +//
-+// F1
-+//   Holds the fetch cursor `f1Ip` and turns it into one `beatBytes`-wide
-+//   fetch request per cycle, filling a `fetchBeats`-deep beat buffer.  Every
-+//   beat has its own source id, so up to `fetchBeats` requests may be in
-+//   flight and a response may come back in any order; the beat is tagged with
-+//   its address at request time and a response only fills its slot.  `f1_exc`
-+//   covers a misaligned `ip[1:0] != 0` (IALIGN, spec/SimRISC-00 §3) and a
-+//   denied / corrupt bus response.
++//   s0 (fetch cursor / request select) -> s1 (request register) ->
++//   s2 (response register) -> fq (ShiftQueue response queue: 32-bit word
++//   select, big-endian byte reorder, 4-byte alignment check) -> IBuf.
 +//
-+// F2
-+//   Waits for the beat holding the instruction at `f2Ip`, extracts the 32-bit
-+//   word selected by `f2Ip[2:0]` and performs the big-endian byte reorder
-+//   (`spec/SimRISC-00 §3`: bits[31:24] is the lowest address).  Instructions
-+//   are always 32-bit and 4-byte aligned, so a word never crosses a beat.
++// s0
++//   Holds the fetch cursor and generates one `beatBytes`-wide request per
++//   cycle while an outstanding slot and the s1 register are free.  It keeps no
++//   architectural IP register: the architectural IP travels with the
++//   instruction (`rb0` = the instruction's own address, W5).
 +//
-+// IBuf
-+//   A two-entry queue that absorbs fetch jitter and back-pressure from ID; it
-+//   delivers one instruction per cycle (issueWidth = 1,
-+//   `docs/core-wuqing-microarch.md` §2.3).
++// s1
++//   Registers the request address and its allocated source slot before the
++//   fetch port sees it; the s0 cursor selection and the bus request are
++//   separated by this register boundary.
 +//
-+// The front end keeps no architectural IP register: the architectural IP is
-+// carried by the pipeline (`rb0` = the instruction's own address, W5).  A
-+// redirect (control transfer / exception, driven by WB later) or a flush
-+// reloads both cursors and empties the beat buffer; a redirect target with
-+// `ip[1:0] != 0` raises IALIGN and stops fetching.
++// s2
++//   Registers every fetch response (source tag -> beat address, data,
++//   denied/corrupt).  Tiny has no ICache/TLB, so s2 performs no cache/TLB
++//   lookup; the SRAM's 4-cycle latency is absorbed by the outstanding slot
++//   table below plus the fq queue, and a response may return out of order.
++//
++// Slot table
++//   `fetchBeats` slots are reserved by s0 and indexed by the request source
++//   id.  A response fills its slot from s2 with the address recorded at
++//   request time; the collector moves the next beat address's ready slot into
++//   fq in fetch order.  A reload stops issuing until every stale in-flight
++//   response has drained (`drain`), so source ids are never reused early.
++//
++// fq
++//   A ShiftQueue of fetch beats.  At its head the word selected by `fqIp[2]`
++//   is byte-reordered big-endian (`spec/SimRISC-00 §3`: bits[31:24] is the
++//   lowest address) and `fqIp[1:0] != 0` raises the IALIGN candidate
++//   (`spec/SimRISC-00 §3`).  The instruction stream leaves to IBuf one entry
++//   per cycle.
++//
++// A redirect (control transfer / exception, driven by WB later) or a flush
++// reloads the cursors, empties s1/s2/fq/slots and discards the responses of
++// the old path.  A fetch bus error is handed to ID as one synthetic entry at
++// the faulting beat address (ID/EX turn it into the precise CFXMEM frame).
 +
 +package wuqing
 +
 +import chisel3._
 +import chisel3.util._
++import freechips.rocketchip.util.ShiftQueue
 +
 +/** One instruction as it leaves the front end (IBuf entry). */
 +class WuqingFetchEntry extends Bundle {
@@ -63,6 +77,13 @@ index 0000000..f366e64
 +  val corrupt = Bool()
 +}
 +
++/** One beat held in the fq response queue. */
++class WuqingFetchBeat extends Bundle {
++  val ip = UInt(64.W)
++  val data = UInt(64.W)
++  val err = Bool()
++}
++
 +object WuqingFetchExc {
 +  val NONE = 0
 +  val IALIGN = 1
@@ -75,7 +96,7 @@ index 0000000..f366e64
 +  val redirectValid = Input(Bool())
 +  val redirectTarget = Input(UInt(64.W))
 +  val flush = Input(Bool())
-+  /** Every stage below F2 must drop in-flight work (IBuf uses this). */
++  /** Every stage below the front end must drop in-flight work. */
 +  val flushAll = Output(Bool())
 +  // fetch port (the core wraps it into a TileLink Get)
 +  val reqValid = Output(Bool())
@@ -85,13 +106,15 @@ index 0000000..f366e64
 +  val respBits = Input(new WuqingFetchResp)
 +  // to IBuf
 +  val out = Decoupled(new WuqingFetchEntry)
-+  // F1 exception (IALIGN / bus)
++  // fetch exception (IALIGN / bus)
 +  val excValid = Output(Bool())
 +  val excKind = Output(UInt(2.W))
 +  val excIp = Output(UInt(64.W))
 +  // debug / evidence
-+  val f1Ip = Output(UInt(64.W))
-+  val f2Ip = Output(UInt(64.W))
++  val s0Ip = Output(UInt(64.W))
++  val s1Ip = Output(UInt(64.W))
++  val s2Ip = Output(UInt(64.W))
++  val fqIp = Output(UInt(64.W))
 +  val fill = Output(UInt(log2Ceil(params.fetchBeats + 1).W))
 +}
 +
@@ -99,149 +122,219 @@ index 0000000..f366e64
 +  val io = IO(new WuqingFrontendIO(params))
 +
 +  require(params.beatBytes == 8,
-+    "WuqingFrontend: the 32-bit word extract reads one 8-byte beat (S10 beatBytes)")
++    "WuqingFrontend: fq extracts one 32-bit word from an 8-byte beat (S10 beatBytes)")
++  require(params.fetchBeats >= 2,
++    "WuqingFrontend: the fetch slot table needs at least two slots")
 +  val lgBeat = log2Ceil(params.beatBytes) // 3
 +  val depth = params.fetchBeats
 +  val srcBits = math.max(1, log2Ceil(depth))
 +  require(srcBits <= 3, "WuqingFrontend: the fetch source id must fit WuqingFetchReq")
 +
 +  val booted = RegInit(false.B)
-+  val f1Ip = RegInit(0.U(64.W))
-+  val f2Ip = RegInit(0.U(64.W))
-+  val slotValid = RegInit(VecInit(Seq.fill(depth)(false.B)))
-+  val slotOut = RegInit(VecInit(Seq.fill(depth)(false.B)))
-+  // Requests that were in flight when the cursors were reloaded: their
-+  // responses arrive without an address and their source ids must not be
-+  // reused before they land, so a reload stops issuing until `drain` responses
-+  // have been discarded (a redirect pays the drain, §5.4).
-+  val drain = RegInit(0.U(log2Ceil(depth + 1).W))
-+  // Outstanding requests, counted independently of the slot bits: the reload
-+  // must discard exactly the requests that are still in flight, and a slot bit
-+  // can already be cleared while its response is still on the bus.
-+  val inflight = RegInit(0.U(log2Ceil(depth + 2).W))
-+  val slotTag = Reg(Vec(depth, UInt(45.W)))   // beat address (addr[47:3])
++  val reload = io.redirectValid || io.flush
++  val loadIp = Mux(io.redirectValid, io.redirectTarget, io.resetVector)
++  val load = reload || (!booted && io.bootEnable)
++
++  // ---- stage registers and front-end state ---------------------------------
++  // s0 fetch cursor (next beat request address), s1 request register, s2
++  // response register, fq instruction cursor.
++  val s0Ip = RegInit(0.U(64.W))
++  val s1Valid = RegInit(false.B)
++  val s1Ip = RegInit(0.U(64.W))
++  val s1Source = RegInit(0.U(srcBits.W))
++  val s2Valid = RegInit(false.B)
++  val s2Ip = RegInit(0.U(64.W))
++  val s2Data = RegInit(0.U(64.W))
++  val s2Err = RegInit(false.B)
++  val s2Source = RegInit(0.U(srcBits.W))
++  val fqIp = RegInit(0.U(64.W))
++  // Next beat address expected into fq (addr[47:3]).
++  val fqEnqIp = RegInit(0.U(45.W))
++
++  // Outstanding slot table, indexed by source id.  `alloc` is reserved by s0
++  // and kept until the beat is moved into fq; `slotReady` marks a captured
++  // response.
++  val alloc = RegInit(VecInit(Seq.fill(depth)(false.B)))
++  val slotReady = RegInit(VecInit(Seq.fill(depth)(false.B)))
++  val slotTag = Reg(Vec(depth, UInt(45.W)))
 +  val slotData = Reg(Vec(depth, UInt(64.W)))
++  val slotErr = Reg(Vec(depth, Bool()))
++
++  // Stale responses of a reloaded path: stop issuing until `drain` responses
++  // are discarded.  `inflight` counts every accepted bus request until its
++  // response lands.
++  val drain = RegInit(0.U(log2Ceil(depth + 1).W))
++  val inflight = RegInit(0.U(log2Ceil(depth + 2).W))
 +  val excValid = RegInit(false.B)
 +  val excKind = RegInit(WuqingFetchExc.NONE.U(2.W))
 +  val excIp = RegInit(0.U(64.W))
-+  // The fetch fault is handed to ID as one synthetic pipeline entry at the
-+  // faulting instruction address (ID/EX turn `exc` into the precise
-+  // CFXMEM/IALIGN frame); `excDone` keeps it from being delivered twice.
 +  val excDone = RegInit(false.B)
 +
-+  // ---- F1: beat requests -------------------------------------------------
-+  val fill = PopCount(slotValid) +& PopCount(slotOut)
-+  // A slot is reusable only when it neither holds a beat nor has a request in
-+  // flight; `fill < depth` guarantees one exists.
-+  val slotFree = (0 until depth).map(i => !slotOut(i) && !slotValid(i))
-+  val freeSlot = PriorityEncoder(slotFree)
-+  require(depth >= 2, "WuqingFrontend: the beat buffer needs at least two slots")
-+  // No request starts on the cycle the cursors are reloaded: a request issued
-+  // for the old cursor would fill a slot nobody consumes.
-+  val reload = io.redirectValid || io.flush
-+  val canIssue = booted && !excValid && fill < depth.U && !reload &&
-+    drain === 0.U
-+  io.reqValid := canIssue
-+  io.reqBits.addr := Cat(f1Ip(47, lgBeat), 0.U(lgBeat.W))
-+  io.reqBits.lgSize := lgBeat.U
-+  io.reqBits.source := freeSlot.pad(3)
-+  val issue = io.reqValid && io.reqReady
-+  when(issue) {
-+    slotOut(freeSlot) := true.B
-+    slotValid(freeSlot) := false.B
-+    slotTag(freeSlot) := f1Ip(47, lgBeat)
-+    f1Ip := Cat(f1Ip(47, lgBeat) + 1.U, 0.U(lgBeat.W))
++  // fq: a registered ShiftQueue of fetch beats; a reload empties it.
++  val fq = withReset(reset.asBool || reload) {
++    Module(new ShiftQueue(new WuqingFetchBeat, 5, flow = false))
 +  }
-+  // One update, both terms: separate `when`s would drop one of them in a cycle
-+  // that issues and answers together (the count then drifts and the redirect
-+  // drain bookkeeping desynchronises).
-+  inflight := Mux(io.respValid && !issue,
-+    Mux(inflight === 0.U, 0.U, inflight - 1.U),
-+    Mux(issue && !io.respValid, inflight + 1.U, inflight))
 +
-+  // ---- fetch responses ----------------------------------------------------
++  // ---- s0: request selection + slot reservation ----------------------------
++  val fill = PopCount(alloc)
++  val freeVec = (0 until depth).map(i => !alloc(i))
++  val freeAvail = freeVec.reduce(_ || _)
++  val freeSlot = PriorityEncoder(freeVec)
++
++  // ---- s1: request register -> fetch port ----------------------------------
++  io.reqValid := s1Valid && !reload && !excValid
++  io.reqBits.addr := Cat(s1Ip(47, lgBeat), 0.U(lgBeat.W))
++  io.reqBits.lgSize := lgBeat.U
++  io.reqBits.source := s1Source.pad(3)
++  val reqFire = io.reqValid && io.reqReady
++  val s1CanAccept = !s1Valid || reqFire
++  val s0Valid = booted && !excValid && !reload && drain === 0.U && freeAvail
++  val s0Fire = s0Valid && s1CanAccept
++  val s1Cancel = s1Valid && excValid && !reload
++
++  when(reload) {
++    s1Valid := false.B
++  }.elsewhen(s0Fire) {
++    s1Valid := true.B
++    s1Ip := s0Ip
++    s1Source := freeSlot
++  }.elsewhen(reqFire || s1Cancel) {
++    s1Valid := false.B
++  }
++
++  when(reload) {
++    s0Ip := loadIp
++  }.elsewhen(s0Fire) {
++    s0Ip := Cat(s0Ip(47, lgBeat) + 1.U, 0.U(lgBeat.W))
++  }
++
++  // One update, both terms: a cycle that issues and answers together keeps
++  // the in-flight count exact.
++  inflight := Mux(io.respValid && !reqFire,
++    Mux(inflight === 0.U, 0.U, inflight - 1.U),
++    Mux(reqFire && !io.respValid, inflight + 1.U, inflight))
++
++  // ---- s2: response register ---------------------------------------------
++  // A pre-reload response is discarded and counted out of `drain`; the one
++  // answering on the reload cycle itself is already outside the drain count.
++  val respTake = io.respValid && drain === 0.U && !reload
++  val respSlot = io.respBits.source(srcBits - 1, 0)
++  s2Valid := respTake
++  when(respTake) {
++    s2Source := respSlot
++    s2Ip := Cat(slotTag(respSlot), 0.U(lgBeat.W)).pad(64)
++    s2Data := io.respBits.data
++    s2Err := io.respBits.denied || io.respBits.corrupt
++  }
++
 +  when(io.respValid && drain =/= 0.U) {
-+    // A pre-reload response: discard it and count it out.
 +    drain := drain - 1.U
-+  }.elsewhen(io.respValid) {
-+    slotOut(io.respBits.source) := false.B
-+    when(io.respBits.denied || io.respBits.corrupt) {
-+      // A bus error on fetch is an f1 exception (no data to buffer).
-+      slotValid(io.respBits.source) := false.B
++  }
++
++  // Response -> slot table.  The earliest faulting beat (lowest address) is
++  // the precise fetch exception; later beats on the same path do not move it.
++  when(s2Valid && !reload) {
++    slotData(s2Source) := s2Data
++    slotErr(s2Source) := s2Err
++    slotReady(s2Source) := true.B
++    when(s2Err && (!excValid ||
++        (excKind === WuqingFetchExc.BUS.U &&
++          s2Ip(47, lgBeat) < excIp(47, lgBeat)))) {
 +      excValid := true.B
 +      excKind := WuqingFetchExc.BUS.U
-+      excIp := Cat(slotTag(io.respBits.source), 0.U(lgBeat.W))
-+    }.otherwise {
-+      slotValid(io.respBits.source) := true.B
-+      slotData(io.respBits.source) := io.respBits.data
++      excIp := s2Ip
 +    }
 +  }
 +
-+  // ---- F2: wait for the beat and extract the big-endian word --------------
-+  val wantTag = f2Ip(47, lgBeat)
-+  val present = VecInit((0 until depth).map(i =>
-+    slotValid(i) && slotTag(i) === wantTag))
-+  val hit = present.asUInt.orR
-+  val beat = Mux1H(present, slotData)
-+  // bits[31:24] of the word is the lowest address byte (`spec/SimRISC-00 §3`).
-+  val lo = Cat(beat(7, 0), beat(15, 8), beat(23, 16), beat(31, 24))
-+  val hi = Cat(beat(39, 32), beat(47, 40), beat(55, 48), beat(63, 56))
-+  val word = Mux(f2Ip(2), hi, lo)
++  // ---- slot table -> fq: in fetch order, responses may arrive any order ----
++  val hitSeq = (0 until depth).map(i =>
++    alloc(i) && slotReady(i) && slotTag(i) === fqEnqIp)
++  val hit = hitSeq.reduce(_ || _)
++  val matchIdx = PriorityEncoder(hitSeq)
++  fq.io.enq.valid := booted && !reload && hit
++  fq.io.enq.bits.ip := Cat(fqEnqIp, 0.U(lgBeat.W)).pad(64)
++  fq.io.enq.bits.data := slotData(matchIdx)
++  fq.io.enq.bits.err := slotErr(matchIdx)
++  val fqEnqFire = fq.io.enq.valid && fq.io.enq.ready
++  when(fqEnqFire) {
++    fqEnqIp := fqEnqIp + 1.U
++    alloc(matchIdx) := false.B
++    slotReady(matchIdx) := false.B
++  }
 +
-+  // A fetch exception stops new requests (F1) but the beats already buffered
-+  // are still delivered, so every fetched instruction reaches ID.  Once F2
-+  // reaches the faulting beat it emits one synthetic entry whose `exc` tells
-+  // ID/EX to raise the precise CFXMEM/IALIGN exception (the address is the
-+  // faulting IP); the trap redirect then reloads the front end.
-+  val excHere = booted && excValid && !excDone &&
-+    f2Ip(47, lgBeat) === excIp(47, lgBeat)
-+  io.out.valid := (booted && hit && !excHere) || excHere
-+  io.out.bits.ip := f2Ip
-+  io.out.bits.inst := word
++  // Slot table writes from the request and exception paths.
++  when(s1Cancel) {
++    alloc(s1Source) := false.B
++    slotReady(s1Source) := false.B
++  }
++  when(s0Fire) {
++    alloc(freeSlot) := true.B
++    slotReady(freeSlot) := false.B
++    slotTag(freeSlot) := s0Ip(47, lgBeat)
++    slotErr(freeSlot) := false.B
++  }
++
++  // ---- fq: 32-bit word select + big-endian reorder + IALIGN check ----------
++  val fqHead = fq.io.deq.bits
++  // bits[31:24] of the word is the lowest address byte (`spec/SimRISC-00 §3`).
++  val lo = Cat(fqHead.data(7, 0), fqHead.data(15, 8),
++    fqHead.data(23, 16), fqHead.data(31, 24))
++  val hi = Cat(fqHead.data(39, 32), fqHead.data(47, 40),
++    fqHead.data(55, 48), fqHead.data(63, 56))
++  val word = Mux(fqIp(2), hi, lo)
++  val fqMisaligned = fqIp(1, 0) =/= 0.U
++  val excHere = booted && !excDone && !reload && excValid && (
++    (excKind === WuqingFetchExc.IALIGN.U && fqMisaligned) ||
++    (excKind === WuqingFetchExc.BUS.U &&
++      fqIp(47, lgBeat) === excIp(47, lgBeat)))
++
++  val normalValid = booted && !reload && !excDone && fq.io.deq.valid &&
++    !fqHead.err && !excHere
++  io.out.valid := normalValid || excHere
++  io.out.bits.ip := fqIp
++  io.out.bits.inst := Mux(normalValid, word, 0.U)
 +  io.out.bits.exc := Mux(excHere,
 +    Mux(excKind === WuqingFetchExc.IALIGN.U,
 +      WuqingFetchExc.IALIGN.U(8.W), WuqingFetchExc.BUS.U(8.W)), 0.U(8.W))
-+  when(io.out.valid && io.out.ready) {
-+    when(excHere) {
-+      excDone := true.B
++  val outFire = io.out.valid && io.out.ready
++  // The upper word of a beat is the last instruction of that beat: pop it.
++  fq.io.deq.ready := normalValid && io.out.ready && fqIp(2, 0) === 4.U
++  when(outFire) {
++    when(normalValid) {
++      fqIp := fqIp + 4.U
 +    }.otherwise {
-+      f2Ip := f2Ip + 4.U
-+      when(f2Ip(2, 0) === 4.U) {
-+        // The last instruction of this beat left: free its slot.
-+        for (i <- 0 until depth) {
-+          when(present(i)) { slotValid(i) := false.B }
-+        }
-+      }
++      excDone := true.B
 +    }
 +  }
 +
-+  // ---- cursor load: boot, redirect, flush ---------------------------------
-+  val loadIp = Mux(io.redirectValid, io.redirectTarget, io.resetVector)
-+  when(reload || (!booted && io.bootEnable)) {
++  // ---- cursor load: boot, redirect, flush ----------------------------------
++  when(load) {
 +    booted := true.B
-+    f1Ip := loadIp
-+    f2Ip := loadIp
++    s0Ip := loadIp
++    fqIp := loadIp
++    fqEnqIp := loadIp(47, lgBeat)
++    s1Valid := false.B
++    s2Valid := false.B
 +    for (i <- 0 until depth) {
-+      slotValid(i) := false.B
-+      slotOut(i) := false.B
++      alloc(i) := false.B
++      slotReady(i) := false.B
 +    }
-+    // Every in-flight request answers after the reload and is discarded; the
-+    // one answering in this very cycle is already outside the count.
 +    drain := Mux(io.respValid,
 +      Mux(inflight === 0.U, 0.U, inflight - 1.U), inflight)
-+    // A redirect target must be 4-byte aligned; a misaligned IP is IALIGN.
 +    excValid := loadIp(1, 0) =/= 0.U
 +    excKind := WuqingFetchExc.IALIGN.U
 +    excIp := loadIp
 +    excDone := false.B
 +  }
 +
-+  io.flushAll := io.redirectValid || io.flush
++  io.flushAll := reload
 +  io.excValid := excValid
 +  io.excKind := excKind
 +  io.excIp := excIp
-+  io.f1Ip := f1Ip
-+  io.f2Ip := f2Ip
++  io.s0Ip := s0Ip
++  io.s1Ip := s1Ip
++  io.s2Ip := s2Ip
++  io.fqIp := fqIp
 +  io.fill := fill
 +}
 +
