@@ -229,3 +229,13 @@
     【P3】`m21-chipyard-050` 前端 `s0Valid` 的 `drain === 0.U` 门无定向断言覆盖：
     去掉该门后 125+188 前端套件与 275/40 仍全绿（仅首条输出 209→229、reqCount 19→22 的时序差）；
     需补 HOLD+OOO 响应+重定向的在飞响应污染断言（恢复该门应 FAIL）。跟进：后续前端/051 回归或单立小件。
+
+- id: ISS-m21-024
+  scope:
+  - chipyard
+  milestone: M21
+  status: open
+  title: >-
+    【P3】`m21-chipyard-051` 第三源读拍结构断言缺口：把 `io.outSrcC` 的 thirdPhase mux 改恒 0
+    后行为 bench 红（third srcC 期望 0x55 实际 0），但 struct_check 仍绿（`id-third-source-explicit-read`
+    未钉输出 mux）；补结构断言/并入后续回归。
