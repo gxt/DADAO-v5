@@ -1,29 +1,26 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..5519d47
+index 0000000..a174c49
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,357 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` WB stage,
-+// `docs/core-wuqing-microarch.md` §2.7 / §5.2 / §5.5.
++// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md §2.6 / §5.2 /
++// §5.3`).  WB is the only commit / retirement point of the core:
 +//
-+// WB is the only stage that changes architectural state:
++//   * it commits the `mem2wb` instruction record in program order (ip,
++//     synchronous exception / redirect, RAS update, FCSR sticky flags),
++//   * it streams the instruction's committed write entries into the
++//     write-port queue `wbq` (the WB write-port buffer; not a commit point),
++//   * the write port drains one `wbq` head entry per cycle into one bank,
++//     performing the `rf0` / lane read-modify-write against the current
++//     architectural value,
++//   * a multi-cycle unit completion enters the WB result queue; the result is
++//     only architecturally committed when its instruction retires here.
 +//
-+//   * it drains the write-back queue one entry per cycle into the single
-+//     write port of each bank (rd/rb/rf), including the special 0-register
-+//     rules (`rd0`/`rb0` discard, `rf0` masked write, `ra0` = RACNT||MRPTR),
-+//   * it applies the RAS push/pop/fold operation at commit,
-+//   * it commits the architectural `ip` (`+4` or the control-transfer target)
-+//     and raises the redirect/flush for an exception / trap / escape commit,
-+//   * it turns the Gewu `redirect` request into the core redirect
-+//     (`ADR-0053` D4: PC/flush stay in the core; this is where they are
-+//     driven).
-+//
-+// The write-back queue is what makes `rrrr` (2 destinations) and `ldm`/block
-+// copies (N destinations) possible with one write port per bank: MEM pushes,
-+// WB pops, the instruction commits once.
++// The write-port queue is what makes `rrrr` (2 destinations) and `ldm`/block
++// copies (N destinations) possible with one write port per bank.
 +
 +package wuqing
 +
@@ -32,8 +29,12 @@ index 0000000..5519d47
 +
 +class WuqingWritebackIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingMemToWb))
-+  val wbqPush = Flipped(Decoupled(new WuqingWbEntry))
-+  // register file write port (logical view for the bypass/scoreboard/trace)
++  /** MEM result-buffer read port (entries of the committing instruction). */
++  val memResIdx = Output(UInt(6.W))
++  val memResEntry = Input(new WuqingWbEntry)
++  /** Unified MDU completion result queue input. */
++  val mduResult = Flipped(Decoupled(new WuqingMduResult))
++  // register file write port (logical view for bypass/scoreboard/trace)
 +  val rfWe = Output(Bool())
 +  val rfGrp = Output(UInt(2.W))
 +  val rfIdx = Output(UInt(6.W))
@@ -42,10 +43,17 @@ index 0000000..5519d47
 +    * registered: the register-file array write uses only these. */
 +  val rfBankOh = Output(UInt(4.W))
 +  val rfIdxOh = Output(UInt(64.W))
++  /** Old-value read port for write-port RMW (current architectural value). */
++  val rdGrp = Output(UInt(2.W))
++  val rdIdx = Output(UInt(6.W))
++  val rdData = Input(UInt(64.W))
 +  // FCSR (rf0) state
 +  val fcsr = Input(UInt(64.W))
 +  val fcsrWe = Output(Bool())
 +  val fcsrData = Output(UInt(64.W))
++  /** An FP multi-cycle result commits its accrued flags at WB commit. */
++  val fflagsWe = Output(Bool())
++  val fflags = Output(UInt(5.W))
 +  /** A normal `rf0` write enters the queue this cycle. */
 +  val rf0Push = Output(Bool())
 +  /** A normal `rf0` write is queued (not yet drained). */
@@ -80,93 +88,205 @@ index 0000000..5519d47
 +  val redirectTarget = Output(UInt(64.W))
 +  val wbqEmpty = Output(Bool())
 +  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  /** Program-order tag of the queue head (field trace: every
-+    * write the write-back queue drains belongs to that instruction). */
++  /** Program-order tag of the queue head (field trace). */
 +  val popTag = Output(UInt(32.W))
-+  val flush = Input(Bool())
++  /** Precise redirect kill boundary (only younger entries are dropped). */
++  val killValid = Input(Bool())
++  val killSeq = Input(UInt(32.W))
++  // explicit commit / RAS interfaces
++  val commitBusy = Output(Bool())
++  val mduPending = Output(Bool())
++  val rasConflict = Output(Bool())
++  val raPending = Output(Bool())
 +}
 +
 +class WuqingWriteback(params: WuqingParams) extends Module {
 +  val io = IO(new WuqingWritebackIO(params))
 +
 +  val wbq = Module(new WuqingWbQueue(params))
-+  wbq.io.push.bits := io.wbqPush.bits
-+  io.wbqPush.ready := wbq.io.push.ready
-+  wbq.io.flush := io.flush
 +  io.wbqEmpty := wbq.io.empty
 +  io.wbqCount := wbq.io.count
++  wbq.io.pop.ready := true.B
 +
-+  // A normal instruction's `rf0` write is architectural FCSR state: it stays
-+  // "in flight" from the queue push until the write drains, so an FP
-+  // instruction behind it reads a stable rounding mode / flag field.
-+  val rf0PushNow = wbq.io.push.fire &&
-+    wbq.io.push.bits.grp === WuqingRegGrp.RF.U && wbq.io.push.bits.idx === 0.U
-+  val rf0PopNow = wbq.io.pop.fire &&
-+    wbq.io.pop.bits.grp === WuqingRegGrp.RF.U && wbq.io.pop.bits.idx === 0.U
-+  val rf0Queued = RegInit(false.B)
-+  when(rf0PopNow) {
-+    rf0Queued := rf0PushNow
-+  }.elsewhen(rf0PushNow) {
-+    rf0Queued := true.B
++  val sIdle :: sPush :: Nil = Enum(2)
++  val state = RegInit(sIdle)
++  val pushIdx = RegInit(0.U(7.W))
++  val pushCount = RegInit(0.U(7.W))
++  val pushIsMdu = RegInit(false.B)
++  val pushSeq = RegInit(0.U(32.W))
++  val pushMduWr0 = RegInit(0.U.asTypeOf(new WuqingWbEntry))
++  val pushMduWr1 = RegInit(0.U.asTypeOf(new WuqingWbEntry))
++  val pushCommitted = RegInit(false.B)
++  val pushRedirect = RegInit(false.B)
++  val pushRedirectSeq = RegInit(0.U(32.W))
++  // Keep the redirect boundary explicit while the redirecting instruction's
++  // own partial writes stream into the queue: older/equal entries survive.
++  val killHold = state === sPush && pushRedirect
++  val effKillValid = io.killValid || killHold
++  val effKillSeq = Mux(killHold, pushRedirectSeq, io.killSeq)
++  wbq.io.killValid := effKillValid
++  wbq.io.killSeq := effKillSeq
++
++  // ---- unified write-back result queue (MDU completions) -------------------
++  val resDepth = 2
++  val resQ = RegInit(VecInit(Seq.fill(resDepth)(0.U.asTypeOf(new WuqingMduResult))))
++  val resQCount = RegInit(0.U(2.W))
++  val inRes = io.mduResult.bits
++  val inYoung = io.killValid && WuqingSeq.isYounger(inRes.seq, io.killSeq)
++  io.mduResult.ready := resQCount < resDepth.U
++  val mduResFire = io.mduResult.valid && io.mduResult.ready
++  val resStore = mduResFire && !inYoung
++  when(mduResFire && inYoung) {
++    assert(WuqingSeq.isYounger(inRes.seq, io.killSeq),
++      "WuqingWriteback: result queue drop of a non-young result")
 +  }
-+  io.rf0Push := rf0PushNow
-+  io.rf0Pending := rf0Queued
 +
++  // ---- commit decision -----------------------------------------------------
++  val c = io.in.bits
++  val isMdu = c.mdu
++  val resMatch = !isMdu || (resQCount =/= 0.U && resQ(0).seq === c.seq)
++  val isRasOp = c.rasOp =/= WuqingRasOp.NONE.U || c.setRacnt || c.setMrptr
++  val raPendingNow = wbq.io.raCount =/= 0.U
++  val rasConflict = isRasOp && raPendingNow
++  io.rasConflict := rasConflict
++  io.raPending := raPendingNow
++  io.in.ready := state === sIdle && resMatch && !rasConflict
++  val fire = io.in.valid && io.in.ready
++  val mduRes = resQ(0)
++  val wrCount = Mux(isMdu, mduRes.nWr, c.wrCount)
++
++  // Result queue next state: pop at MDU commit, then kill only younger
++  // results, then append a new completion.
++  val resPop = fire && isMdu
++  val popShiftE0 = Mux(resPop, resQ(1), resQ(0))
++  val popShiftE1 = Mux(resPop, 0.U.asTypeOf(new WuqingMduResult), resQ(1))
++  val popShiftCount = resQCount - resPop.asUInt
++  def resYoung(e: WuqingMduResult): Bool =
++    io.killValid && WuqingSeq.isYounger(e.seq, io.killSeq)
++  val keep0 = popShiftCount > 0.U && !resYoung(popShiftE0)
++  val keep1 = popShiftCount > 1.U && !resYoung(popShiftE1)
++  when(popShiftCount > 0.U && !keep0) {
++    assert(WuqingSeq.isYounger(popShiftE0.seq, io.killSeq),
++      "WuqingWriteback: result kill dropped a non-young entry")
++  }
++  when(popShiftCount > 1.U && !keep1) {
++    assert(WuqingSeq.isYounger(popShiftE1.seq, io.killSeq),
++      "WuqingWriteback: result kill dropped a non-young entry")
++  }
++  when(popShiftCount > 0.U && resYoung(popShiftE0)) {
++    assert(!keep0, "WuqingWriteback: result kill retained a young entry")
++  }
++  when(popShiftCount > 1.U && resYoung(popShiftE1)) {
++    assert(!keep1, "WuqingWriteback: result kill retained a young entry")
++  }
++  val keptCount = keep0.asUInt +& keep1.asUInt
++  val keptE0 = Mux(keep0, popShiftE0, popShiftE1)
++  val keptE1 = Mux(keep0 && keep1, popShiftE1,
++    0.U.asTypeOf(new WuqingMduResult))
++  val afterPushCount = keptCount + resStore.asUInt
++  assert(afterPushCount <= resDepth.U, "WuqingWriteback: result queue overflow")
++  val finalRes0 = Mux(resStore && keptCount === 0.U, inRes, keptE0)
++  val finalRes1 = Mux(resStore && keptCount === 1.U, inRes, keptE1)
++  resQ(0) := finalRes0
++  resQ(1) := finalRes1
++  resQCount := afterPushCount
++
++  // ---- commit --------------------------------------------------------------
++  when(fire) {
++    when(wrCount =/= 0.U) {
++      assert(wrCount <= 64.U, "WuqingWriteback: too many write entries")
++      pushIdx := 0.U
++      pushCount := wrCount
++      pushIsMdu := isMdu
++      pushSeq := c.seq
++      pushMduWr0 := mduRes.wr0
++      pushMduWr1 := mduRes.wr1
++      pushCommitted := true.B
++      pushRedirect := c.redirectAtWb
++      pushRedirectSeq := c.seq
++      state := sPush
++    }
++  }
++
++  // ---- write-entry stream into the write-port queue ------------------------
++  val pushWant = state === sPush && pushIdx < pushCount
++  val pushEntry = Mux(pushIsMdu,
++    Mux(pushIdx === 0.U, pushMduWr0, pushMduWr1), io.memResEntry)
++  io.memResIdx := pushIdx(5, 0)
++  val pushYoung = effKillValid && WuqingSeq.isYounger(pushEntry.seq, effKillSeq)
++  wbq.io.push.valid := pushWant && !pushYoung
++  wbq.io.push.bits := pushEntry
++  val wbqPushFire = wbq.io.push.valid && wbq.io.push.ready
++  val pushAdvance = pushWant && (pushYoung || wbq.io.push.ready)
++  when(pushWant && pushYoung) {
++    assert(WuqingSeq.isYounger(pushEntry.seq, effKillSeq),
++      "WuqingWriteback: redirect dropped an older committed write")
++  }
++  when(wbq.io.push.valid) {
++    assert(state === sPush, "WuqingWriteback: wbq push outside commit stream")
++    assert(pushCommitted, "WuqingWriteback: wbq push before WB commit")
++    assert(wbq.io.push.bits.seq === pushSeq,
++      "WuqingWriteback: wbq push owner tag mismatch")
++  }
++  when(state === sPush) {
++    assert(pushCommitted, "WuqingWriteback: commit stream without commit")
++  }
++  when(state === sPush && pushWant && pushAdvance) {
++    pushIdx := pushIdx + 1.U
++    when(pushIdx + 1.U === pushCount) {
++      state := sIdle
++      pushCommitted := false.B
++      pushRedirect := false.B
++    }
++  }
++  io.commitBusy := state === sPush
++  io.mduPending := (resQCount =/= 0.U) || (state === sPush && pushIsMdu)
++  io.rf0Push := wbq.io.push.fire && wbq.io.push.bits.grp === WuqingRegGrp.RF.U &&
++    wbq.io.push.bits.idx === 0.U
++  io.rf0Pending := wbq.io.rf0Count =/= 0.U || io.rf0Push
++
++  // ---- write port (one banked write; RMW at the write port) ----------------
 +  val entry = wbq.io.pop.bits
 +  val popValid = wbq.io.pop.valid
 +  val popIsRa = entry.grp === WuqingRegGrp.RA.U
-+  val commitRas = io.in.valid && io.in.bits.rasOp =/= WuqingRasOp.NONE.U
-+  // An older RA-block write at the queue head must be applied before the
-+  // committing instruction's RAS operation; stall the commit for that cycle.
-+  val rasConflict = popValid && popIsRa && commitRas
-+  io.in.ready := !rasConflict
-+  wbq.io.pop.ready := true.B
-+
-+  // The committing redirect is the single program-order kill boundary: a write
-+  // of a younger instruction that reaches the queue in that cycle is discarded
-+  // at its front, so no producer needs a same-cycle push gate.  A unit that
-+  // reports `done` later is killed by its own pending-tag check.
-+  val fire = io.in.valid && io.in.ready
-+  val c = io.in.bits
-+  val redirectNow = fire && c.redirectAtWb
-+  val pushYoung = WuqingSeq.isYounger(io.wbqPush.bits.tag, c.seq)
-+  wbq.io.push.valid := io.wbqPush.valid && !(redirectNow && pushYoung)
-+
-+  // ---- write port (one banked array write; selects pre-decoded at the wbq head) --
-+  val rf0Mask = (BigInt("000000030000001f", 16)).U(64.W)
 +  val isRf0 = entry.grp === WuqingRegGrp.RF.U && entry.idx === 0.U
-+  val rf0Data = (io.fcsr & ~rf0Mask) | (entry.data & rf0Mask)
++  io.rdGrp := entry.grp
++  io.rdIdx := entry.idx
++  val oldVal = Mux(isRf0, io.fcsr, io.rdData)
++  val merged = MuxLookup(entry.kind, entry.data)(Seq(
++    WuqingWbKind.WRITE.U -> entry.data,
++    WuqingWbKind.MASK.U -> ((oldVal & ~entry.mask) | (entry.data & entry.mask)),
++    WuqingWbKind.OR.U -> (oldVal | entry.data),
++    WuqingWbKind.ANDN.U -> (oldVal & ~entry.data)))
++  val rf0Mask = "h000000030000001f".U(64.W)
++  val finalData = Mux(isRf0, (io.fcsr & ~rf0Mask) | (merged & rf0Mask), merged)
++
 +  io.rfWe := popValid && !popIsRa && (entry.idx =/= 0.U || isRf0)
 +  io.rfGrp := entry.grp
 +  io.rfIdx := entry.idx
-+  io.rfData := Mux(isRf0, rf0Data, entry.data)
-+  // `popNext` is the entry the queue will present next cycle under this
-+  // cycle's push/pop, so its one-hot selects registered here are exactly the
-+  // write selects of that cycle's drain.  The same predicate as `rfWe`
-+  // (`ra`, `rd0`/`rb0` discard, `rf0` accepted) selects no bank.
-+  val nextRf0 = wbq.io.popNext.grp === WuqingRegGrp.RF.U &&
-+    wbq.io.popNext.idx === 0.U
-+  val nextWrites = wbq.io.countNext =/= 0.U &&
-+    wbq.io.popNext.grp =/= WuqingRegGrp.RA.U &&
-+    (wbq.io.popNext.idx =/= 0.U || nextRf0)
-+  val rfBankOhReg = RegNext(
-+    Mux(nextWrites, UIntToOH(wbq.io.popNext.grp, 4), 0.U), 0.U)
-+  val rfIdxOhReg = RegNext(UIntToOH(wbq.io.popNext.idx, 64), 0.U)
-+  io.rfBankOh := rfBankOhReg
-+  io.rfIdxOh := rfIdxOhReg
++  io.rfData := finalData
 +  io.fcsrWe := popValid && isRf0
-+  io.fcsrData := rf0Data
-+
-+  // ---- RAS write port from the queue (raN / ra0) --------------------------
++  io.fcsrData := finalData
 +  io.rasWEn := popValid && popIsRa
 +  io.rasWIdx := entry.idx
-+  io.rasWData := entry.data
-+  io.rasWEnNext := wbq.io.countNext =/= 0.U &&
-+    wbq.io.popNext.grp === WuqingRegGrp.RA.U
-+  io.rasWIdxNext := wbq.io.popNext.idx
-+  io.popTag := entry.tag
++  io.rasWData := finalData
++  io.popTag := entry.seq
 +
-+  // ---- commit --------------------------------------------------------------
++  val nextEntry = wbq.io.popNext
++  val nextCount = wbq.io.countNext
++  val nextRf0 = nextEntry.grp === WuqingRegGrp.RF.U && nextEntry.idx === 0.U
++  val nextWrites = nextCount =/= 0.U && nextEntry.grp =/= WuqingRegGrp.RA.U &&
++    (nextEntry.idx =/= 0.U || nextRf0)
++  val rfBankOhReg = RegNext(
++    Mux(nextWrites, UIntToOH(nextEntry.grp, 4), 0.U), 0.U)
++  val rfIdxOhReg = RegNext(UIntToOH(nextEntry.idx, 64), 0.U)
++  io.rfBankOh := rfBankOhReg
++  io.rfIdxOh := rfIdxOhReg
++  io.rasWEnNext := nextCount =/= 0.U &&
++    nextEntry.grp === WuqingRegGrp.RA.U
++  io.rasWIdxNext := nextEntry.idx
++
++  // ---- RAS outputs at commit ------------------------------------------------
 +  val op = c.rasOp
 +  val isPush = op === WuqingRasOp.PUSH.U
 +  val isFold = op === WuqingRasOp.FOLD.U
@@ -176,17 +296,12 @@ index 0000000..5519d47
 +  val isSetTop = op === WuqingRasOp.SETTOP.U
 +
 +  io.rasPush := fire && (isPush || isSpill)
-+  // A freshly pushed entry starts with recursive count = 1
-+  // (`spec/SimRISC-00 §2.4.1 C1/C3a`); a spilled entry keeps its own count.
 +  io.rasPushData := Mux(isPush || isSpill, Cat(1.U(16.W), c.rasData(47, 0)), c.rasData)
 +  io.rasPop := fire && isPop
 +  io.rasFoldInc := fire && isFold
 +  io.rasFoldDec := fire && isFoldDec
 +  io.rasSetTop := fire && isSetTop
 +  io.rasSetTopData := c.rasData
-+  // The instruction's own request (`MemToWb.setMrptr/setRacnt`) also covers the
-+  // `spec/SimRISC-00 §2.4.2 D4b` MemRAS consume, which is neither a spill nor a
-+  // SETTOP: it only advances `MRPTR`.
 +  io.rasSetRacnt := fire && (c.setRacnt || isPush || isPop || isSetTop)
 +  io.rasRacnt := Mux(isPush, io.racnt + 1.U,
 +    Mux(isPop, io.racnt - 1.U, c.racnt))
@@ -198,10 +313,51 @@ index 0000000..5519d47
 +  io.commitInst := c.inst
 +  io.redirectValid := fire && c.redirectAtWb
 +  io.redirectTarget := c.redirectTarget
++  val fflagsWe = fire && isMdu && mduRes.fp
++  io.fflagsWe := fflagsWe
++  io.fflags := mduRes.fflags
 +
 +  val ipReg = RegInit(0.U(64.W))
 +  when(fire) {
 +    ipReg := c.nextIp
 +  }
 +  io.ip := ipReg
++
++  // ---- structural monitors --------------------------------------------------
++  when(popValid) {
++    when(io.rfWe) {
++      assert(io.rfBankOh === UIntToOH(entry.grp, 4),
++        "WuqingWriteback: predecoded bank does not match drained entry")
++      assert(io.rfIdxOh === UIntToOH(entry.idx, 64),
++        "WuqingWriteback: predecoded slot does not match drained entry")
++    }.otherwise {
++      assert(io.rfBankOh === 0.U,
++        "WuqingWriteback: bank write select active for a discarded entry")
++    }
++    when(popIsRa) {
++      assert(io.rfBankOh === 0.U,
++        "WuqingWriteback: RF bank write active during RA drain")
++    }
++  }
++  assert(!(io.rfWe && popIsRa), "WuqingWriteback: two bank writes in one cycle")
++  when(fire) {
++    assert(!rasConflict, "WuqingWriteback: RAS commit while RA write pending")
++    when(isRasOp) {
++      assert(!io.rasWEn, "WuqingWriteback: RAS commit overlaps RA write drain")
++    }
++    assert(!(io.fcsrWe && fflagsWe),
++      "WuqingWriteback: FCSR write and FP flags commit overlap")
++  }
++  // FIFO order monitor: drained owners never go backwards in program order.
++  val lastPopSeq = RegInit(0.U(32.W))
++  val lastPopValid = RegInit(false.B)
++  when(popValid) {
++    when(lastPopValid) {
++      assert(entry.seq === lastPopSeq ||
++        WuqingSeq.isYounger(entry.seq, lastPopSeq),
++        "WuqingWriteback: wbq FIFO order violated")
++    }
++    lastPopSeq := entry.seq
++    lastPopValid := true.B
++  }
 +}

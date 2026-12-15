@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..9f2695a
+index 0000000..2559742
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,415 @@
+@@ -0,0 +1,437 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID,
@@ -87,8 +87,14 @@ index 0000000..9f2695a
 +  val wbData = Input(UInt(64.W))
 +  val wbBankOh = Input(UInt(4.W))
 +  val wbIdxOh = Input(UInt(64.W))
++  // WB write-port RMW old-value read port
++  val wbRGrp = Input(UInt(2.W))
++  val wbRIdx = Input(UInt(6.W))
++  val wbRData = Output(UInt(64.W))
 +  // special 0-register state
 +  val fcsr = Input(UInt(64.W))
++  /** An older FCSR write or FP result is in flight (explicit FCSR hazard). */
++  val fcsrBusy = Input(Bool())
 +  val racnt = Input(UInt(6.W))
 +  val mrptr = Input(UInt(48.W))
 +  val raRIdx = Output(UInt(6.W))
@@ -152,6 +158,9 @@ index 0000000..9f2695a
 +  rf.io.wBankOh := io.wbBankOh
 +  rf.io.wIdxOh := io.wbIdxOh
 +  rf.io.wData := io.wbData
++  rf.io.wOldGrp := io.wbRGrp
++  rf.io.wOldIdx := io.wbRIdx
++  io.wbRData := rf.io.wOldData
 +  rf.io.xGrp := io.auxGrp
 +  rf.io.xIdx := io.auxIdx
 +  io.auxRaIdx := io.auxIdx
@@ -266,7 +275,7 @@ index 0000000..9f2695a
 +    val raHaz = exHit || memHit || curHit || wbHitS || sbBusyBit ||
 +      io.rasBusy
 +    val fcsrHaz = exHit || memHit || curHit || wbHitS ||
-+      (sbBusyBit && !wbDrainHit)
++      (io.fcsrBusy && !wbDrainHit) || (sbBusyBit && !wbDrainHit)
 +
 +    val hazard = Mux(!valid, false.B,
 +      Mux(isZeroReg, false.B,
@@ -337,8 +346,20 @@ index 0000000..9f2695a
 +  val cfxHold = phaseCtrl.cfx === WuqingCfx.CFX2RD.U &&
 +    (io.cfxPortBusy || io.cfxWriteBusy)
 +
-+  val liveCan = !(liveSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold)
-+  val thirdCan = !(thirdSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold)
++  val isFpData = phaseCtrl.alu >= WuqingAlu.FADD.U &&
++    phaseCtrl.alu <= WuqingAlu.FMA.U && phaseCtrl.alu =/= WuqingAlu.FCLASS.U
++  val writesRf0 = phaseDstInfo.en && (
++    (phaseDstInfo.grp0 === WuqingRegGrp.RF.U && phaseDstInfo.idx0 === 0.U) ||
++      (phaseDstInfo.two && phaseDstInfo.grp1 === WuqingRegGrp.RF.U &&
++        phaseDstInfo.idx1 === 0.U) ||
++      (phaseDstInfo.block && phaseDstInfo.grp0 === WuqingRegGrp.RF.U &&
++        phaseDstInfo.idx0 === 0.U))
++  val wbRf0Drain = io.wbEn && io.wbGrp === WuqingRegGrp.RF.U && io.wbIdx === 0.U
++  val fcsrOrderHaz = (isFpData || writesRf0) && io.fcsrBusy && !wbRf0Drain
++  val liveCan = !(liveSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold ||
++    fcsrOrderHaz)
++  val thirdCan = !(thirdSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold ||
++    fcsrOrderHaz)
 +
 +  // ---- scoreboard query mapping -------------------------------------------
 +  val dummyGrp = WuqingRegGrp.RD.U
@@ -361,7 +382,8 @@ index 0000000..9f2695a
 +  val canIssue = Mux(thirdPhase, thirdCan, !dec.useSrcC && liveCan)
 +  io.outValid := io.inValid && canIssue
 +  io.inReady := io.outValid && io.outReady
-+  io.stall := issueSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold
++  io.stall := issueSrcHaz || wawHaz || sbDstHaz || rasHaz || cfxHold ||
++    fcsrOrderHaz
 +
 +  io.idExHazard := wawEx || Mux(thirdPhase, resC._4,
 +    resA._4 || resB._4 || resDst._4)

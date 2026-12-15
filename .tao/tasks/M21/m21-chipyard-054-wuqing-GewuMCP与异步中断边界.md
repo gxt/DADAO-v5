@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m21-chipyard-049`（规格 T1）、`053`（WB 提交边界）；M22 `m22-chipyard-015`/`018`（Gewu 结构重整/核侧接口）；同组件串行
+**依赖**：`m21-chipyard-049`（规格 T1）、`057`（Gewu 复用接口规格）、`051`/`052`/`053`（主干/MEM/WB 提交边界）；M22 `m22-chipyard-015`/`018`/`019`（Gewu 结构重整已合入）；同组件串行
 **可并行分片**：否（`WuqingCore`/`WuqingWriteback`/`WuqingMemory` 与 Gewu 接口）
 **预估**：16–24 h
 **档位**：大改（复核 ≤60 min）
@@ -23,6 +23,20 @@
   - 单 `addr` 端口（读/写共用）由核按级分时使用（ID/EX cfx 读、WB 的 `cfx2rc`/异常/escape 写），核侧同拍冲突 stall/排序，不新增 Gewu 端口；
   - Gewu 内部长路径一律 MCP/寄存；wuming 与 wuqing 共同复用；如需为共享性/频率同步调整 Gewu（及 wuming 回归），走协调任务，保持两核接口一致。
 - **异步中断**：只在指令边界进入；**不打断/不 flush/不 abort wbq**（老条目 FIFO 排空不丢不乱）；边界前老指令全部提交（含多目的写排空、MDU 退休、store 完成）；只按 `seq` 杀年轻状态；`swym` 期间不取中断；源 pending 仅软件 ack 清除（`DADAO-12 §5.3/§5.4`）；Tiny 目前 `gewu.io.intr` 绑死 0，但结构与规格须支持。
+
+## 053/057 接口挂点与约束（必须保持；来自 053 验收与 057 规格）
+
+1. **Gewu 写口挂点**：Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）以 053 的 WB `commit/commitBusy`、`resMatch`、`rasConflict` 为挂点：WB 提交拍发事件/写使能；holding 期间保持 `mem.io.hold` 含 `commitBusy` 继续挡住 MEM；Gewu 写口仍受 WB 写口「每 bank 每拍一写」约束，不绕过。
+2. `cfxPortBusy`/`cfxWriteBusy` 从 MEM 侧改由 WB 侧 pending 驱动（参照 `fcsrBusy`/`raPending` 模板），并补 owner-tag/早清类断言。
+3. `flushYoung/killSeq` 现为 `wbRedirect ? wb.io.in.bits.seq : mem.io.ctrlRedirectSeq` 二选一；异步中断需**第三源**（队列/仲裁）；只按 `seq` 杀年轻、不得 drop 已提交 wbq 条目（`wbq.io.pop.ready` 恒真，holding 态仍逐拍排空，可作「中断不 flush wbq」断言基线）；需保持只杀 `isYounger`。
+4. **Gewu 复用协议（057 已合入规格）**：
+   - `GewuFile` 读保持组合读（核已寄存 addr → 同拍 rdata/readOk/writeOk/permDenied 捕获到核寄存器）；写 `wEn`/`wdata` 提交拍输入；
+   - `excp`/`escape` 输入经 Gewu 寄存提交，`redirect.valid/target/cause` 为寄存输出：核在 WB 提交点发事件脉冲后进入 holding 等待（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为准，不在核内自算向量/帧；
+   - `intr.valid/ack/vector/causeIp`：核在指令边界满足 wbq 排空不变量后 ack/重定向；入口帧 ack 后一拍提交；源 pending 仅软件 ack 清；`swym` 不取中断；
+   - 单 `addr` 端口读/写共用，核按级分时仲裁/冲突 stall，不新增 Gewu 端口；不造 wuqing 私有 wrapper/不复制 Gewu 状态；Gewu 内部长路径 MCP/寄存；如需改 Gewu（共享接口/内部）须协调同步修订并回归 wuming，不单方面改私有接口。
+5. **输入绑定**：改 `WuqingMemory`/`WuqingCore`/`WuqingWriteback` 后必须从交付源重建 verilog+SoC sim，证据生成 SV/elab 日志同步；`run.sh` 必须做私有树新构建 SV 与证据 SV 逐 md5 对账（禁同源自比）与新建 sim 实跑全部证据。
+6. 051/052/053 约束继续守住：`in.ready` WB 空才接受、`curValid/curDstInfo` 覆盖、`ctrlRedirectValid` 被 `wbRedirect` 屏蔽、三子块边界/struct_check 保持；`WuqingPipeHarness` 可保编译。
+7. Tiny 无异步源（`gewu.io.intr.valid` 恒 0），结构与断言须支持：用 bench/harness 注入 pending/valid 或参数化测试验证，不得只测 Tiny 绑死路径。
 
 ## 目标
 

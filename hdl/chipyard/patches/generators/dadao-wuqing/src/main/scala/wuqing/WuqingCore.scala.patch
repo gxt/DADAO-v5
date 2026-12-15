@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..d1f7982
+index 0000000..b111c8f
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,853 @@
+@@ -0,0 +1,901 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -126,10 +126,13 @@ index 0000000..d1f7982
 +  // A normal write replaces the writable fields; a committed FP result only
 +  // ORs its accrued flags into `[4:0]` (`spec/SimRISC-07 §1.3`).
 +  val fcsr = RegInit(WuqingFcsr.reset.U(64.W))
-+  when(wb.io.fcsrWe) {
-+    fcsr := wb.io.fcsrData
-+  }.elsewhen(mdu.io.fcsrWe) {
-+    fcsr := (fcsr & ~0x1f.U(64.W)) | (fcsr(4, 0) | mdu.io.fflags).pad(64)
++  val fcsrAfterWrite = Mux(wb.io.fcsrWe, wb.io.fcsrData, fcsr)
++  val fcsrNext = Mux(wb.io.fflagsWe,
++    (fcsrAfterWrite & ~0x1f.U(64.W)) |
++      (fcsrAfterWrite(4, 0) | wb.io.fflags).pad(64),
++    fcsrAfterWrite)
++  when(wb.io.fcsrWe || wb.io.fflagsWe) {
++    fcsr := fcsrNext
 +  }
 +
 +  // ---- RAS ---------------------------------------------------------------
@@ -149,6 +152,7 @@ index 0000000..d1f7982
 +  ras.io.wData := wb.io.rasWData
 +  ras.io.wEnNext := wb.io.rasWEnNext
 +  ras.io.wIdxNext := wb.io.rasWIdxNext
++  ras.io.wOldIdx := wb.io.rdIdx
 +  ras.io.directWEn := false.B
 +  ras.io.directWIdx := 0.U
 +  ras.io.directWData := 0.U
@@ -168,12 +172,6 @@ index 0000000..d1f7982
 +  }
 +  val ntag = Seq.tabulate(4) { _ =>
 +    RegInit(VecInit(Seq.fill(64)(0.U(32.W))))
-+  }
-+  // Set when a write to an idle slot drains; lets a block write whose early
-+  // elements landed before its WB commit avoid re-booking a bit that has no
-+  // future drain to clear it.
-+  val ndrained = Seq.tabulate(4) { _ =>
-+    RegInit(VecInit(Seq.fill(64)(false.B)))
 +  }
 +  val nbusyView = VecInit(nbusy)
 +
@@ -202,15 +200,11 @@ index 0000000..d1f7982
 +  id.io.wbData := wb.io.rfData
 +  id.io.wbBankOh := wb.io.rfBankOh
 +  id.io.wbIdxOh := wb.io.rfIdxOh
++  id.io.wbRGrp := wb.io.rdGrp
++  id.io.wbRIdx := wb.io.rdIdx
 +  id.io.fcsr := fcsr
 +  id.io.racnt := ras.io.racnt
 +  id.io.mrptr := ras.io.mrptr
-+  mdu.io.sbQ0Grp := id.io.sbQ0Grp
-+  mdu.io.sbQ0Idx := id.io.sbQ0Idx
-+  mdu.io.sbQ1Grp := id.io.sbQ1Grp
-+  mdu.io.sbQ1Idx := id.io.sbQ1Idx
-+  mdu.io.sbQ2Grp := id.io.sbQ2Grp
-+  mdu.io.sbQ2Idx := id.io.sbQ2Idx
 +  id.io.auxGrp := mem.io.auxGrp
 +  id.io.auxIdx := mem.io.auxIdx
 +  mem.io.auxData := id.io.auxData
@@ -228,9 +222,9 @@ index 0000000..d1f7982
 +
 +  // Source scoreboard queries (ID maps its three semantic sources).
 +  id.io.sbBusy := Cat(
-+    mdu.io.sbBusy(2) || nbusyView(id.io.sbQ2Grp)(id.io.sbQ2Idx),
-+    mdu.io.sbBusy(1) || nbusyView(id.io.sbQ1Grp)(id.io.sbQ1Idx),
-+    mdu.io.sbBusy(0) || nbusyView(id.io.sbQ0Grp)(id.io.sbQ0Idx))
++    nbusyView(id.io.sbQ2Grp)(id.io.sbQ2Idx),
++    nbusyView(id.io.sbQ1Grp)(id.io.sbQ1Idx),
++    nbusyView(id.io.sbQ0Grp)(id.io.sbQ0Idx))
 +
 +  // Destination scoreboard busy (WAW interlock on committed-un-drained writes).
 +  val idDst = id.io.outDstInfo
@@ -242,6 +236,17 @@ index 0000000..d1f7982
 +    idDst.grp0 === g.U && inRange && nbusy(g)(i)
 +  }).reduce(_ || _)
 +  id.io.sbDstBusy := idDst.en && Mux(idDst.block, blkBusy, dstBusy0 || dstBusy1)
++
++  // Explicit FCSR busy: an older FCSR write or FP result in flight blocks
++  // FCSR sources/writers/FP instructions (sticky flags and rounding mode).
++  val rf0DstHit = (d: WuqingDstInfo) =>
++    WuqingDst.hit(d, WuqingRegGrp.RF.U, 0.U) || d.fcsr
++  val fcsrBusy = nbusyView(WuqingRegGrp.RF.U)(0) ||
++    (id2exValid && rf0DstHit(id2ex.dstInfo)) ||
++    (ex2memValid && rf0DstHit(ex2mem.dstInfo)) ||
++    (mem2wbValid && rf0DstHit(mem2wbBits.dstInfo)) ||
++    (mem.io.curValid && rf0DstHit(mem.io.curDstInfo))
++  id.io.fcsrBusy := fcsrBusy
 +
 +  // RAS / RA-in-flight interlock (§5.7): ID call/ret/RA read waits for older
 +  // RAS updates or RA writes; EX call/ret waits for older stages (not self).
@@ -265,9 +270,9 @@ index 0000000..d1f7982
 +  val raStageCur = mem.io.curValid && dstTouchesRa(mem.io.curDstInfo)
 +  val rasBusyAll = exRasStage || memRasStage || wbRasStage ||
 +    mem.io.rasBusy || raNbusy || raStageEx || raStageMem || raStageCur ||
-+    raStageWb
++    raStageWb || wb.io.raPending
 +  val rasBusyForEx = memRasStage || wbRasStage || mem.io.rasBusy ||
-+    raNbusy || raStageMem || raStageCur || raStageWb
++    raNbusy || raStageMem || raStageCur || raStageWb || wb.io.raPending
 +  id.io.rasBusy := rasBusyAll
 +
 +  // ---- ID -> EX register (id2ex) -----------------------------------------
@@ -315,21 +320,21 @@ index 0000000..d1f7982
 +  ex.io.flush := flushYoung
 +  ex.io.mc <> mdu.io.issue
 +  ex.io.fcsrMode := fcsr(33, 32)
-+  ex.io.fpBusy := mdu.io.fpBusy
-+  val rf0Older = wb.io.rf0Push || wb.io.rf0Pending || mem.io.curRf0 ||
-+    (mem.io.curValid && WuqingDst.hit(mem.io.curDstInfo, WuqingRegGrp.RF.U, 0.U)) ||
-+    (ex2memValid && WuqingDst.hit(ex2mem.dstInfo, WuqingRegGrp.RF.U, 0.U)) ||
-+    (mem2wbValid && WuqingDst.hit(mem2wbBits.dstInfo, WuqingRegGrp.RF.U, 0.U))
++  val fpOlder = (ex2memValid && ex2mem.dstInfo.fcsr) ||
++    (mem2wbValid && mem2wbBits.dstInfo.fcsr) ||
++    (mem.io.curValid && mem.io.curDstInfo.fcsr)
++  val rf0Older = (ex2memValid && rf0DstHit(ex2mem.dstInfo)) ||
++    (mem2wbValid && rf0DstHit(mem2wbBits.dstInfo)) ||
++    (mem.io.curValid && rf0DstHit(mem.io.curDstInfo)) ||
++    nbusyView(WuqingRegGrp.RF.U)(0)
++  ex.io.fpBusy := fpOlder
 +  ex.io.rf0InFlight := rf0Older
-+  mdu.io.rf0InFlight := rf0Older
 +  ex.io.fwdExData := ex2mem.res0
-+  ex.io.sbDst0Busy := mdu.io.exDestBusy0
-+  ex.io.sbDst1Busy := mdu.io.exDestBusy1
-+  ex.io.mcOlderBusy := ex2memValid || mem2wbValid || mem.io.curValid
-+  mdu.io.exDst0Grp := id2ex.dstInfo.grp0
-+  mdu.io.exDst0Idx := id2ex.dstInfo.idx0
-+  mdu.io.exDst1Grp := id2ex.dstInfo.grp1
-+  mdu.io.exDst1Idx := id2ex.dstInfo.idx1
++  ex.io.sbDst0Busy := nbusyView(id2ex.dstInfo.grp0)(id2ex.dstInfo.idx0)
++  ex.io.sbDst1Busy := id2ex.dstInfo.two &&
++    nbusyView(id2ex.dstInfo.grp1)(id2ex.dstInfo.idx1)
++  ex.io.mcOlderBusy := (ex2memValid && ex2mem.mdu) ||
++    (mem2wbValid && mem2wbBits.mdu) || wb.io.mduPending
 +  ex.io.rasTop := ras.io.top
 +  ex.io.racnt := ras.io.racnt
 +  ex.io.mrptr := ras.io.mrptr
@@ -351,62 +356,61 @@ index 0000000..d1f7982
 +
 +  // ---- MEM -> WB (mem2wb register) ---------------------------------------
 +  mem.io.out <> wb.io.in
-+  val wbqArb = Module(new Arbiter(new WuqingWbEntry, 2))
-+  wbqArb.io.in(0) <> mem.io.wbqPush
-+  wbqArb.io.in(1) <> mdu.io.wbqPush
-+  wbqArb.io.out <> wb.io.wbqPush
 +  mem.io.wbqEmpty := wb.io.wbqEmpty
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
 +  mem.io.flush := wbRedirect
-+  mem.io.hold := mem.io.out.valid &&
-+    (mem.io.out.bits.exc =/= 0.U || mem.io.out.bits.redirectAtWb)
++  mem.io.hold := (mem.io.out.valid &&
++    (mem.io.out.bits.exc =/= 0.U || mem.io.out.bits.redirectAtWb)) ||
++    wb.io.commitBusy
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
-+  wb.io.flush := false.B
++  // MEM result-buffer read port (WB commits and streams entries)
++  mem.io.resIdx := wb.io.memResIdx
++  wb.io.memResEntry := mem.io.resEntry
++  // write-port RMW old-value read (RF from ID, RA/ra0 from RAS)
++  wb.io.rdData := Mux(wb.io.rdGrp === WuqingRegGrp.RA.U,
++    ras.io.wOldData, id.io.wbRData)
++  // MDU completion enters the WB unified result queue
++  mdu.io.result <> wb.io.mduResult
++  // Precise redirect kill boundary (WB redirect or MEM control redirect)
++  val killSeq = Mux(wbRedirect, wb.io.in.bits.seq, mem.io.ctrlRedirectSeq)
++  wb.io.killValid := flushYoung
++  wb.io.killSeq := killSeq
++  mdu.io.killValid := flushYoung
++  mdu.io.killSeq := killSeq
 +
-+  // MDU kill/release boundary (048): precise redirect is the WB commit.
-+  mdu.io.clrEn := wb.io.rfWe
-+  mdu.io.clrGrp := wb.io.rfGrp
-+  mdu.io.clrIdx := wb.io.rfIdx
-+  mdu.io.killValid := wbRedirect
-+  mdu.io.killSeq := wb.io.in.bits.seq
-+
-+  // ---- scoreboard clear (WB drain) ----------------------------------------
++  // ---- scoreboard clear (WB drain, owner tag match only) -------------------
 +  // 041's registered bank/slot one-hot selects drive the clear port too.
 +  val wbTag = VecInit(ntag.map(b => b(wb.io.rfIdx)))(wb.io.rfGrp)
-+  when(wb.io.rfWe) {
-+    for (g <- 0 until 4) {
-+      when(wb.io.rfBankOh(g)) {
-+        for (i <- 0 until 64) {
-+          when(wb.io.rfIdxOh(i)) {
-+            when(wbTag === wb.io.popTag) {
-+              nbusy(g)(i) := false.B
-+              ntag(g)(i) := wb.io.popTag
-+              ndrained(g)(i) := true.B
-+            }.elsewhen(!nbusy(g)(i)) {
-+              ntag(g)(i) := wb.io.popTag
-+              ndrained(g)(i) := true.B
-+            }
-+          }
-+        }
++  val rasIdxOh = UIntToOH(ras.io.wIdx, 64)
++  val wbClearA = Wire(Vec(4, Vec(64, Bool())))
++  val rasClear = Wire(Vec(64, Bool()))
++  for (g <- 0 until 4) {
++    for (i <- 0 until 64) {
++      val hit = wb.io.rfWe && wb.io.rfBankOh(g) && wb.io.rfIdxOh(i)
++      val ownerOk = wbTag === wb.io.popTag
++      wbClearA(g)(i) := hit && ownerOk
++      when(hit && nbusy(g)(i) && !ownerOk) {
++        assert(false.B,
++          "WuqingCore: scoreboard clear tag mismatch (busy bit not owner)")
++      }
++      when(hit && ownerOk) {
++        nbusy(g)(i) := false.B
 +      }
 +    }
 +  }
-+  val rasIdxOh = UIntToOH(ras.io.wIdx, 64)
-+  when(ras.io.wEn) {
-+    for (i <- 0 until 64) {
-+      when(rasIdxOh(i)) {
-+        when(ntag(WuqingRegGrp.RA)(i) === wb.io.popTag) {
-+          nbusy(WuqingRegGrp.RA)(i) := false.B
-+          ntag(WuqingRegGrp.RA)(i) := wb.io.popTag
-+          ndrained(WuqingRegGrp.RA)(i) := true.B
-+        }.elsewhen(!nbusy(WuqingRegGrp.RA)(i)) {
-+          ntag(WuqingRegGrp.RA)(i) := wb.io.popTag
-+          ndrained(WuqingRegGrp.RA)(i) := true.B
-+        }
-+      }
++  for (i <- 0 until 64) {
++    val hit = ras.io.wEn && rasIdxOh(i)
++    val ownerOk = ntag(WuqingRegGrp.RA)(i) === wb.io.popTag
++    rasClear(i) := hit && ownerOk
++    when(hit && nbusy(WuqingRegGrp.RA)(i) && !ownerOk) {
++      assert(false.B,
++        "WuqingCore: RA scoreboard clear tag mismatch")
++    }
++    when(hit && ownerOk) {
++      nbusy(WuqingRegGrp.RA)(i) := false.B
 +    }
 +  }
 +
@@ -414,25 +418,20 @@ index 0000000..d1f7982
 +  val wbDst = mem.io.out.bits.dstInfo
 +  val wbCommitTag = mem.io.out.bits.seq
 +  val wbEnd = wbDst.idx0.pad(8) +& wbDst.blkCount.pad(8)
-+  val wbDrainNow = wb.io.rfWe && wb.io.popTag === wbCommitTag
-+  val rasDrainNow = ras.io.wEn && wb.io.popTag === wbCommitTag
-+  def alreadyLanded(g: Int, i: Int): Bool =
-+    !nbusy(g)(i) && ndrained(g)(i) && ntag(g)(i) === wbCommitTag
-+  def drainingNow(g: Int, i: Int): Bool =
-+    (wbDrainNow && wb.io.rfGrp === g.U && wb.io.rfIdx === i.U) ||
-+      (if (g == WuqingRegGrp.RA) rasDrainNow && ras.io.wIdx === i.U
-+       else false.B)
++  val setNow = Wire(Vec(4, Vec(64, Bool())))
++  for (g <- 0 until 4) {
++    for (i <- 0 until 64) {
++      setNow(g)(i) := false.B
++    }
++  }
 +  when(wb.io.commit && wbDst.en) {
 +    when(wbDst.block) {
 +      for (g <- 0 until 4) {
 +        when(wbDst.grp0 === g.U) {
 +          for (i <- 0 until 64) {
 +            when(i.U.pad(8) >= wbDst.idx0.pad(8) &&
-+              i.U.pad(8) < wbEnd && !WuqingDst.drop(g.U, i.U) &&
-+              !alreadyLanded(g, i) && !drainingNow(g, i)) {
-+              nbusy(g)(i) := true.B
-+              ntag(g)(i) := wbCommitTag
-+              ndrained(g)(i) := false.B
++              i.U.pad(8) < wbEnd && !WuqingDst.drop(g.U, i.U)) {
++              setNow(g)(i) := true.B
 +            }
 +          }
 +        }
@@ -441,27 +440,58 @@ index 0000000..d1f7982
 +      for (g <- 0 until 4) {
 +        when(wbDst.grp0 === g.U && !WuqingDst.drop(g.U, wbDst.idx0)) {
 +          for (i <- 0 until 64) {
-+            when(mem.io.out.bits.dst0Oh(i) &&
-+              !alreadyLanded(g, i) && !drainingNow(g, i)) {
-+              nbusy(g)(i) := true.B
-+              ntag(g)(i) := wbCommitTag
-+              ndrained(g)(i) := false.B
-+            }
++            when(mem.io.out.bits.dst0Oh(i)) { setNow(g)(i) := true.B }
 +          }
 +        }
-+      }
-+      for (g <- 0 until 4) {
 +        when(wbDst.two && wbDst.grp1 === g.U &&
 +          !WuqingDst.drop(g.U, wbDst.idx1)) {
 +          for (i <- 0 until 64) {
-+            when(mem.io.out.bits.dst1Oh(i) &&
-+              !alreadyLanded(g, i) && !drainingNow(g, i)) {
-+              nbusy(g)(i) := true.B
-+              ntag(g)(i) := wbCommitTag
-+              ndrained(g)(i) := false.B
-+            }
++            when(mem.io.out.bits.dst1Oh(i)) { setNow(g)(i) := true.B }
 +          }
 +        }
++      }
++    }
++    for (g <- 0 until 4) {
++      for (i <- 0 until 64) {
++        when(setNow(g)(i)) {
++          nbusy(g)(i) := true.B
++          ntag(g)(i) := wbCommitTag
++        }
++      }
++    }
++  }
++
++  // Busy-bit invariants: set only at WB commit; cleared only by its owner's
++  // drain; a 1->0 transition without a matching owner drain is an error.
++  val monitorValid = RegInit(false.B)
++  monitorValid := true.B
++  val busyPrev = Seq.tabulate(4) { g => RegNext(nbusy(g)) }
++  val clearEvtVec = Seq.tabulate(4) { g =>
++    VecInit((0 until 64).map { i =>
++      if (g == WuqingRegGrp.RA) rasClear(i)
++      else wbClearA(g)(i)
++    })
++  }
++  val clearEvtPrev = clearEvtVec.map(v => RegNext(v))
++  val setNowVec = VecInit((0 until 4).flatMap(g =>
++    (0 until 64).map(i => setNow(g)(i))))
++  val setNowPrev = RegNext(setNowVec)
++  val nbusyVec = VecInit((0 until 4).flatMap(g =>
++    (0 until 64).map(i => nbusy(g)(i))))
++  for (g <- 0 until 4) {
++    for (i <- 0 until 64) {
++      val flat = g * 64 + i
++      when(monitorValid && busyPrev(g)(i) && !nbusy(g)(i)) {
++        assert(clearEvtPrev(g)(i),
++          "WuqingCore: busy bit cleared without owner drain")
++      }
++      when(monitorValid && setNowPrev(flat)) {
++        assert(nbusyVec(flat),
++          "WuqingCore: busy bit cleared before owner drain")
++      }
++      when(setNow(g)(i)) {
++        assert(!WuqingDst.drop(g.U, i.U),
++          "WuqingCore: scoreboard set for a dropped destination")
 +      }
 +    }
 +  }
@@ -689,6 +719,8 @@ index 0000000..d1f7982
 +    rfTrace.io.wBankOh := wb.io.rfBankOh
 +    rfTrace.io.wIdxOh := wb.io.rfIdxOh
 +    rfTrace.io.wData := wb.io.rfData
++    rfTrace.io.wOldGrp := 0.U
++    rfTrace.io.wOldIdx := 0.U
 +    rfTrace.io.rdR0Idx := 0.U
 +    rfTrace.io.rdR1Idx := 0.U
 +    rfTrace.io.rbR0Idx := 0.U
@@ -724,13 +756,9 @@ index 0000000..d1f7982
 +      wb.io.rfWe && wb.io.rfGrp === 3.U && wb.io.rfIdx =/= 0.U,
 +      wb.io.rfIdx, rfTrace.io.xData, wb.io.rfData)
 +
-+    // FCSR (`rf0`) changes on a queued explicit write or on an FP result's
-+    // accrued flags.  Same priority as the state update above.
-+    val fcsrNext = Mux(wb.io.fcsrWe, wb.io.fcsrData,
-+      Mux(mdu.io.fcsrWe,
-+        ((fcsr & ~0x1f.U(64.W)) | (fcsr(4, 0) | mdu.io.fflags).pad(64)),
-+        fcsr))
-+    val fcsrTag = Mux(wb.io.fcsrWe, wbPopTag, mdu.io.wbqPush.bits.tag)
++    // FCSR (`rf0`) changes on a drained explicit write or on an FP result's
++    // accrued flags at WB commit.
++    val fcsrTag = Mux(wb.io.fcsrWe, wbPopTag, wb.io.in.bits.seq)
 +    when(traceOn && fcsrNext =/= fcsr) {
 +      printf(p"WuqingCore: trace-wr seq=${fcsrTag} bank=rf idx=0 " +
 +        p"old=0x${Hexadecimal(fcsr)} val=0x${Hexadecimal(fcsrNext)} " +
@@ -755,6 +783,7 @@ index 0000000..d1f7982
 +    rasTrace.io.wData := ras.io.wData
 +    rasTrace.io.wEnNext := ras.io.wEnNext
 +    rasTrace.io.wIdxNext := ras.io.wIdxNext
++    rasTrace.io.wOldIdx := 0.U
 +    rasTrace.io.directWEn := false.B
 +    rasTrace.io.directWIdx := 0.U
 +    rasTrace.io.directWData := 0.U
@@ -819,18 +848,18 @@ index 0000000..d1f7982
 +        p"ip=0x${Hexadecimal(ex.io.in.bits.ip(47, 0))} " +
 +        p"insn=0x${Hexadecimal(ex.io.in.bits.inst)} cycle=${traceCycles}\n")
 +    }
-+    // One record per retirement.  `seq` lets the offline producer attach the
-+    // writes that drain later; `pc` is masked to 48 bits like the wuming
-+    // producer (`ip(47, 0)`).
-+    // A multi-cycle instruction leaves the EX/MEM flow at issue and commits
-+    // through the write-back queue; its retirement record is emitted here so
-+    // the record order stays program order (its writes drain later and are
-+    // attached by `seq`).
-+    when(traceOn && ex.io.mc.fire) {
-+      val mcPc = ex.io.in.bits.ip(47, 0)
-+      printf(p"WuqingCore: trace-retire seq=${ex.io.in.bits.seq} " +
-+        p"pc=0x${Hexadecimal(mcPc)} insn=0x${Hexadecimal(ex.io.in.bits.inst)} " +
-+        p"exc=0 cycle=${traceCycles}\n")
++    // One record per retirement, emitted only by the WB commit point; `seq`
++    // lets the offline producer attach the writes that drain later.
++    val retireSeqReg = RegInit(0.U(32.W))
++    val retireSeen = RegInit(false.B)
++    when(traceOn && wb.io.commit) {
++      when(retireSeen) {
++        assert(wb.io.in.bits.seq === retireSeqReg ||
++          WuqingSeq.isYounger(wb.io.in.bits.seq, retireSeqReg),
++          "WuqingCore: retire order violated")
++      }
++      retireSeqReg := wb.io.in.bits.seq
++      retireSeen := true.B
 +    }
 +    when(traceOn && wb.io.commit) {
 +      val recSeq = wb.io.in.bits.seq
@@ -856,4 +885,23 @@ index 0000000..d1f7982
 +      printf(p"WuqingCore: trace-semi seq=${mem.io.semiExitSeq}\n")
 +    }
 +  }
++  // ---- write-port / commit-boundary structural monitors --------------------
++  when(wb.io.rfWe) {
++    assert(PopCount(wb.io.rfBankOh) === 1.U,
++      "WuqingCore: more than one RF bank select in one cycle")
++    assert(PopCount(wb.io.rfIdxOh) === 1.U,
++      "WuqingCore: more than one slot select in one cycle")
++    assert(wb.io.rfBankOh(2) === 0.U,
++      "WuqingCore: RA bank written through RF write port")
++  }
++  assert(!(ras.io.wEn &&
++    (ras.io.push || ras.io.pop || ras.io.foldInc || ras.io.foldDec ||
++      ras.io.setTop)),
++    "WuqingCore: two RAS writes in one cycle")
++  when(wb.io.fflagsWe) {
++    assert(wb.io.commit && wb.io.in.bits.mdu,
++      "WuqingCore: FCSR flags committed outside MDU WB commit")
++    assert(!wb.io.fcsrWe, "WuqingCore: FCSR flags and FCSR write same cycle")
++  }
++
 +}

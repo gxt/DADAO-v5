@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..538a582
+index 0000000..97838e4
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,867 @@
+@@ -0,0 +1,781 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard,
@@ -253,48 +253,14 @@ index 0000000..538a582
 +
 +class WuqingMduIO(params: WuqingParams) extends Bundle {
 +  val issue = Flipped(Decoupled(new WuqingMcIssue))
-+
-+  // ID scoreboard queries (three semantic sources).
-+  val sbQ0Grp = Input(UInt(2.W))
-+  val sbQ0Idx = Input(UInt(6.W))
-+  val sbQ1Grp = Input(UInt(2.W))
-+  val sbQ1Idx = Input(UInt(6.W))
-+  val sbQ2Grp = Input(UInt(2.W))
-+  val sbQ2Idx = Input(UInt(6.W))
-+  val sbBusy = Output(UInt(3.W))
-+
-+  // EX destination (WAW) queries.
-+  val exDst0Grp = Input(UInt(2.W))
-+  val exDst0Idx = Input(UInt(6.W))
-+  val exDst1Grp = Input(UInt(2.W))
-+  val exDst1Idx = Input(UInt(6.W))
-+  val exDestBusy0 = Output(Bool())
-+  val exDestBusy1 = Output(Bool())
-+
-+  // Interlocks visible to EX.
-+  val fpBusy = Output(Bool())
-+  /** A normal `rf0` write is in MEM / in the write-back queue (from WB/MEM). */
-+  val rf0InFlight = Input(Bool())
-+
-+  // Result completion: one write-back queue entry per cycle.
-+  val wbqPush = Decoupled(new WuqingWbEntry)
-+
-+  // FCSR sticky flags of the FP result committed this cycle.
-+  val fcsrWe = Output(Bool())
-+  val fflags = Output(UInt(5.W))
-+
-+  // Busy-bit release when WB drains a write.
-+  val clrEn = Input(Bool())
-+  val clrGrp = Input(UInt(2.W))
-+  val clrIdx = Input(UInt(6.W))
-+
-+  // Kill operations younger than `killSeq` (precise redirect boundary).
++  /** Completed result into the WB unified write-back result queue. */
++  val result = Decoupled(new WuqingMduResult)
++  /** Precise redirect boundary: operations younger than `killSeq` are killed;
++    * older operations complete and commit at WB. */
 +  val killValid = Input(Bool())
 +  val killSeq = Input(UInt(32.W))
-+
-+  // Status / evidence.
 +  val idle = Output(Bool())
-+  /** Pulse when a multi-cycle instruction's last result enters the wbq. */
++  /** Pulse when a non-killed result is accepted by the WB result queue. */
 +  val retired = Output(Bool())
 +  val mulBusy = Output(Bool())
 +  val divBusy = Output(Bool())
@@ -322,30 +288,10 @@ index 0000000..538a582
 +  private val fpClassLatency = 4
 +  private val fpShortLatency = 3
 +
-+  // ---- scoreboard busy table ----------------------------------------------
-+  val busy = RegInit(VecInit(Seq.fill(4)(VecInit(Seq.fill(64)(false.B)))))
-+  val fpBusyReg = RegInit(false.B)
-+
-+  /** Architectural destination is written (rd0/rb0 writes are discarded). */
-+  def validDst(grp: UInt, idx: UInt): Bool =
-+    idx =/= 0.U || grp === WuqingRegGrp.RF.U
-+
-+  def rawBusy(grp: UInt, idx: UInt): Bool = busy(grp)(idx)
-+
-+  /** Source busy answer: an FP instruction accumulates `rf0[4:0]`, and a
-+    * normal `rf0` write in the wbq is the same architectural state, so both
-+    * make `rf0` a busy source even though neither is a plain table entry. */
-+  def srcBusy(grp: UInt, idx: UInt): Bool = {
-+    val rf0 = grp === WuqingRegGrp.RF.U && idx === 0.U
-+    rawBusy(grp, idx) || (rf0 && (fpBusyReg || io.rf0InFlight))
-+  }
-+
-+  io.sbBusy := Cat(srcBusy(io.sbQ2Grp, io.sbQ2Idx),
-+    srcBusy(io.sbQ1Grp, io.sbQ1Idx),
-+    srcBusy(io.sbQ0Grp, io.sbQ0Idx))
-+  io.exDestBusy0 := rawBusy(io.exDst0Grp, io.exDst0Idx)
-+  io.exDestBusy1 := rawBusy(io.exDst1Grp, io.exDst1Idx)
-+  io.fpBusy := fpBusyReg
++  // ---- scoreboard ----------------------------------------------------------
++  // Destination busy bits live in the core scoreboard (set at WB commit,
++  // cleared only by the owning write-port drain); the unit block tracks only
++  // its in-flight operation and the completed result it hands to WB.
 +
 +  // ---- per-unit pending state ---------------------------------------------
 +  // integer multiply
@@ -363,7 +309,6 @@ index 0000000..538a582
 +  val mulDst1Grp = RegInit(0.U(2.W))
 +  val mulLo = RegInit(0.U(64.W))
 +  val mulHi = RegInit(0.U(64.W))
-+  val mulPushHi = RegInit(false.B)
 +
 +  // integer divide / remainder
 +  val idiv = Module(new WumingDiv)
@@ -417,15 +362,15 @@ index 0000000..538a582
 +  val isDiv = ib.alu === WuqingAlu.DIV.U || ib.alu === WuqingAlu.REM.U
 +  val isFp = ib.alu >= WuqingAlu.FADD.U && ib.alu <= WuqingAlu.FMA.U
 +
-+  val dst0Busy = rawBusy(ib.dst0Grp, ib.dst0) && validDst(ib.dst0Grp, ib.dst0)
-+  val dst1Busy = rawBusy(ib.dst1Grp, ib.dst1) && validDst(ib.dst1Grp, ib.dst1)
-+  val mulFree = !mulPend && !dst0Busy && !(ib.wide && dst1Busy)
-+  val divFree = !divPend && !dst0Busy
-+  val fpFree = !fpPend && !fpBusyReg && !io.rf0InFlight && !dst0Busy
-+  io.issue.ready := Mux(isMul, mulFree, Mux(isDiv, divFree,
-+    Mux(isFp, fpFree, false.B)))
++  val unitBusy = mulPend || divPend || fpPend
++  io.issue.ready := !unitBusy && !io.result.valid && (isMul || isDiv || isFp)
 +
 +  val issueFire = io.issue.fire
++  // Operand/control image kept stable for units whose outputs/muxes read the
++  // issue bus combinationally after `start`.
++  val busR = RegInit(0.U.asTypeOf(new WuqingMcIssue))
++  when(issueFire) { busR := ib }
++  val ub = Mux(issueFire, ib, busR)
 +
 +  // ---- integer multiply ----------------------------------------------------
 +  /** Width-scaled divide latency: 64-bit = `divLatency`, narrow = `W + 3`. */
@@ -494,34 +439,34 @@ index 0000000..538a582
 +  val fpShallow = isFp && !(fpAddOp || fpMulOp || fpFmaOp || fpSlowOp)
 +
 +  fpAdd.io.start := issueFire && fpAddOp
-+  fpAdd.io.isFo := ib.isFo
-+  fpAdd.io.subOp := ib.fpOp === WuqingFpOp.SUB.U
-+  fpAdd.io.mode := ib.mode
-+  fpAdd.io.a := ib.a
-+  fpAdd.io.b := ib.b
++  fpAdd.io.isFo := ub.isFo
++  fpAdd.io.subOp := ub.fpOp === WuqingFpOp.SUB.U
++  fpAdd.io.mode := ub.mode
++  fpAdd.io.a := ub.a
++  fpAdd.io.b := ub.b
 +
 +  fpMul.io.start := issueFire && fpMulOp
-+  fpMul.io.isFo := ib.isFo
-+  fpMul.io.mode := ib.mode
-+  fpMul.io.a := ib.a
-+  fpMul.io.b := ib.b
++  fpMul.io.isFo := ub.isFo
++  fpMul.io.mode := ub.mode
++  fpMul.io.a := ub.a
++  fpMul.io.b := ub.b
 +
 +  fpFma.io.start := issueFire && fpFmaOp
-+  fpFma.io.isFo := ib.isFo
-+  fpFma.io.mode := ib.mode
-+  fpFma.io.a := ib.a
-+  fpFma.io.b := ib.b
-+  fpFma.io.c := ib.c
++  fpFma.io.isFo := ub.isFo
++  fpFma.io.mode := ub.mode
++  fpFma.io.a := ub.a
++  fpFma.io.b := ub.b
++  fpFma.io.c := ub.c
 +
 +  fpSlow.io.start := issueFire && fpSlowOp
-+  fpSlow.io.kind := MuxLookup(ib.fpOp, WumingFpSlowKind.DIV)(Seq(
++  fpSlow.io.kind := MuxLookup(ub.fpOp, WumingFpSlowKind.DIV)(Seq(
 +    WuqingFpOp.DIV.U -> WumingFpSlowKind.DIV,
 +    WuqingFpOp.ROOT.U -> WumingFpSlowKind.SQRT,
 +    WuqingFpOp.REM.U -> WumingFpSlowKind.REM))
-+  fpSlow.io.isFo := ib.isFo
-+  fpSlow.io.mode := ib.mode
-+  fpSlow.io.a := ib.a
-+  fpSlow.io.b := ib.b
++  fpSlow.io.isFo := ub.isFo
++  fpSlow.io.mode := ub.mode
++  fpSlow.io.a := ub.a
++  fpSlow.io.b := ub.b
 +
 +  // Shallow lanes read the latched operand image below, not the live issue bus.
 +  fpArith.io.kind := MuxLookup(fpUnitOp, WumingFPArithOp.MIN)(Seq(
@@ -638,7 +583,6 @@ index 0000000..538a582
 +      mulDst0Grp := ib.dst0Grp
 +      mulDst1 := ib.dst1
 +      mulDst1Grp := ib.dst1Grp
-+      mulPushHi := true.B
 +    }.elsewhen(isDiv) {
 +      divPend := true.B
 +      divDone := false.B
@@ -661,7 +605,6 @@ index 0000000..538a582
 +      fpUnitOp := ib.fpOp
 +      fpUnitAlu := ib.alu
 +      fpFlagsReg := 0.U
-+      fpBusyReg := true.B
 +      fpAR := ib.a
 +      fpBR := ib.b
 +      fpModeR := ib.mode
@@ -674,43 +617,24 @@ index 0000000..538a582
 +          fpLat)) - 1.U
 +      fpShallowR := fpShallow
 +    }
-+    // busy table: destination(s) of this multi-cycle instruction
-+    when(validDst(ib.dst0Grp, ib.dst0)) {
-+      busy(ib.dst0Grp)(ib.dst0) := true.B
-+    }
-+    when(ib.wide && validDst(ib.dst1Grp, ib.dst1)) {
-+      busy(ib.dst1Grp)(ib.dst1) := true.B
-+    }
 +  }
 +
 +  // ---- kill younger work on a precise redirect -----------------------------
 +  when(io.killValid) {
 +    when(mulPend && WuqingSeq.isYounger(mulSeq, io.killSeq) && !mulKilled) {
 +      mulKilled := true.B
-+      when(validDst(mulDst0Grp, mulDst0)) { busy(mulDst0Grp)(mulDst0) := false.B }
-+      when(mulWide && validDst(mulDst1Grp, mulDst1)) {
-+        busy(mulDst1Grp)(mulDst1) := false.B
-+      }
 +    }
 +    when(divPend && WuqingSeq.isYounger(divSeq, io.killSeq) && !divKilled) {
 +      divKilled := true.B
-+      when(validDst(divDst0Grp, divDst0)) { busy(divDst0Grp)(divDst0) := false.B }
 +    }
 +    when(fpPend && WuqingSeq.isYounger(fpSeq, io.killSeq) && !fpKilled) {
 +      fpKilled := true.B
-+      fpBusyReg := false.B
-+      when(validDst(fpDst0Grp, fpDst0)) { busy(fpDst0Grp)(fpDst0) := false.B }
 +    }
 +    // A launch that coincides with the kill cycle is not visible to the
 +    // `*Pend` reads above (they are the pre-issue register values).  The kill
 +    // boundary is the WB commit redirect, which masks the EX accept, so a
 +    // launch never coincides with it; a launch one cycle earlier is already
 +    // pending here and is caught by the tests above.
-+  }
-+
-+  // ---- WB release ----------------------------------------------------------
-+  when(io.clrEn && validDst(io.clrGrp, io.clrIdx)) {
-+    busy(io.clrGrp)(io.clrIdx) := false.B
 +  }
 +
 +  // ---- unit countdown / completion ----------------------------------------
@@ -780,91 +704,81 @@ index 0000000..538a582
 +    }
 +  }
 +
-+  // ---- write-back queue arbitration ---------------------------------------
-+  // Fixed priority is enough: each unit holds at most two entries and the wbq
-+  // drains one per cycle, so a higher-priority unit cannot starve the others.
++  // ---- unified write-back result ------------------------------------------
++  // A completed unit result enters the WB result queue; no architectural
++  // write or FCSR update happens here.  WB commits it in program order.
 +  val mulReady = mulDone && !mulKilled
 +  val divReady = divDone && !divKilled
 +  val fpReady = fpDone && !fpKilled
 +  val anyReady = mulReady || divReady || fpReady
 +
-+  // The push can happen in the very cycle the unit reports `done` (the fixed
-+  // `*Latency` countdown and the unit's own `width`-cycle done coincide).  The
-+  // captured registers only hold the value from the *next* cycle, so the entry
-+  // takes the live result when it has not been captured yet
-+  // (`div.st INT_MIN/-1` and the narrow `mul.*` forms wrote a stale zero).
++  def mkEntry(grp: UInt, idx: UInt, data: UInt, seq: UInt,
++              mask: UInt, kind: UInt): WuqingWbEntry = {
++    val e = Wire(new WuqingWbEntry)
++    e.grp := grp
++    e.idx := idx
++    e.data := data
++    e.seq := seq
++    e.mask := mask
++    e.kind := kind
++    e
++  }
++
++  // The captured registers only hold the value from the *next* cycle, so the
++  // entry takes the live result when it has not been captured yet.
 +  val mulLoV = Mux(mulCaptured, mulLo, imul.io.lo)
 +  val mulHiV = Mux(mulCaptured, mulHi, imul.io.hi)
-+  val mulEntry = Wire(new WuqingWbEntry)
-+  val mulPushDst1 = mulWide && !mulPushHi
-+  mulEntry.grp := Mux(mulPushDst1, mulDst1Grp, mulDst0Grp)
-+  mulEntry.idx := Mux(mulPushDst1, mulDst1, mulDst0)
-+  mulEntry.data := Mux(mulPushDst1, mulLoV, Mux(mulWide, mulHiV, mulLoV))
-+  mulEntry.tag := mulSeq
-+
 +  val divResultV = Mux(divCaptured, divResult, idiv.io.result)
-+  val divEntry = Wire(new WuqingWbEntry)
-+  divEntry.grp := divDst0Grp
-+  divEntry.idx := divDst0
-+  divEntry.data := divResultV
-+  divEntry.tag := divSeq
-+
 +  val fpLiveOut = Mux(fpShallowR, fpShallowOut, fpStartedOut)
 +  val fpLiveFlags = Mux(fpShallowR, fpShallowFlags, fpStartedFlags)
 +  val fpResultV = Mux(fpCaptured, fpResult, fpLiveOut)
-+  val fpEntry = Wire(new WuqingWbEntry)
-+  fpEntry.grp := fpDst0Grp
-+  fpEntry.idx := fpDst0
-+  fpEntry.data := Mux(fpFtMask,
-+    Cat(fpDstOld(63, 32), fpResultV(31, 0)), fpResultV)
-+  fpEntry.tag := fpSeq
++  val fpFlagsV = Mux(fpCaptured, fpFlagsReg, fpLiveFlags)
 +
-+  // A younger unit's result is never enqueued: the queue front drops a write
-+  // whose tag is younger than the committing redirect (see above), and the
-+  // unit's own `*Killed` pending check drops later ones.  The queue accepts a
-+  // dropped push, so the unit must suppress the architectural side effects of
-+  // that result itself.
-+  val pushTag = Mux(fpReady, fpSeq, Mux(divReady, divSeq, mulSeq))
-+  val pushYoung = io.killValid && WuqingSeq.isYounger(pushTag, io.killSeq)
-+  io.wbqPush.valid := anyReady
-+  io.wbqPush.bits := Mux(fpReady, fpEntry, Mux(divReady, divEntry, mulEntry))
-+  val pushFire = io.wbqPush.valid && io.wbqPush.ready
++  val fpWr0 = mkEntry(fpDst0Grp, fpDst0, fpResultV, fpSeq,
++    Mux(fpFtMask, "h00000000ffffffff".U(64.W), ~0.U(64.W)),
++    Mux(fpFtMask, WuqingWbKind.MASK.U, WuqingWbKind.WRITE.U))
++  val divWr0 = mkEntry(divDst0Grp, divDst0, divResultV, divSeq,
++    ~0.U(64.W), WuqingWbKind.WRITE.U)
++  val mulWr0 = mkEntry(mulDst0Grp, mulDst0,
++    Mux(mulWide, mulHiV, mulLoV), mulSeq, ~0.U(64.W),
++    WuqingWbKind.WRITE.U)
++  val mulWr1 = mkEntry(mulDst1Grp, mulDst1, mulLoV, mulSeq,
++    ~0.U(64.W), WuqingWbKind.WRITE.U)
++
++  val res = WireDefault(0.U.asTypeOf(new WuqingMduResult))
++  res.seq := Mux(fpReady, fpSeq, Mux(divReady, divSeq, mulSeq))
++  res.fp := fpReady
++  res.fflags := fpFlagsV
++  res.nWr := Mux(fpReady, 1.U, Mux(divReady, 1.U, Mux(mulWide, 2.U, 1.U)))
++  res.wr0 := Mux(fpReady, fpWr0, Mux(divReady, divWr0, mulWr0))
++  res.wr1 := mulWr1
++  io.result.valid := anyReady
++  io.result.bits := res
++  val resultFire = io.result.valid && io.result.ready
 +  private val pushDbg = PlusArg("trace-dbg", 0, "wuqing mdu push debug", width = 1) === 1.U
-+  when(pushDbg && pushFire) {
++  when(pushDbg && resultFire) {
 +    printf(p"WuqingMduPush: fp=${fpReady} div=${divReady} mul=${mulReady} " +
 +      p"divCap=${divCaptured} raw=0x${Hexadecimal(idiv.io.result)} " +
-+      p"out=0x${Hexadecimal(Mux(fpReady, fpEntry.data, Mux(divReady, divEntry.data, mulEntry.data)))} " +
-+      p"seq=${Mux(fpReady, fpSeq, Mux(divReady, divSeq, mulSeq))} " +
-+      p"opW=${Mux(fpReady, 0.U, Mux(divReady, divDst0, mulDst0))}\n")
++      p"out=0x${Hexadecimal(res.wr0.data)} seq=${res.seq} " +
++      p"idx=${res.wr0.idx}\n")
 +  }
 +
-+  io.fcsrWe := fpReady && pushFire && !pushYoung
-+  io.fflags := Mux(fpCaptured, fpFlagsReg, fpLiveFlags)
-+
-+  io.retired := false.B
-+  when(pushFire) {
++  io.retired := resultFire
++  when(resultFire) {
 +    when(fpReady) {
 +      fpPend := false.B
 +      fpDone := false.B
-+      fpBusyReg := false.B
-+      io.retired := !pushYoung
 +    }.elsewhen(divReady) {
 +      divPend := false.B
 +      divDone := false.B
-+      io.retired := !pushYoung
 +    }.otherwise {
-+      when(mulWide && mulPushHi) {
-+        mulPushHi := false.B
-+      }.otherwise {
-+        mulPend := false.B
-+        mulDone := false.B
-+        io.retired := !pushYoung
-+      }
++      mulPend := false.B
++      mulDone := false.B
 +    }
 +  }
 +
 +  // ---- status --------------------------------------------------------------
-+  io.idle := !mulPend && !divPend && !fpPend
++  io.idle := !mulPend && !divPend && !fpPend && !io.result.valid
 +  io.mulBusy := mulPend
 +  io.divBusy := divPend
 +  io.fpUnitBusy := fpPend && !fpShallow

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
 new file mode 100644
-index 0000000..2e6392b
+index 0000000..10a003e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,262 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` return-address stack,
@@ -65,6 +65,9 @@ index 0000000..2e6392b
 +  val racntIn = Input(UInt(6.W))
 +  val setMrptr = Input(Bool())
 +  val mrptrIn = Input(UInt(48.W))
++  /** WB write-port RMW old-value read (logical slot, or `ra0`). */
++  val wOldIdx = Input(UInt(6.W))
++  val wOldData = Output(UInt(64.W))
 +}
 +
 +class WuqingRas extends Module {
@@ -131,6 +134,7 @@ index 0000000..2e6392b
 +  }
 +  io.top := topReg
 +  io.bottom := Mux(racntReg === 0.U, 0.U, oldestReg)
++  io.wOldData := Mux(io.wOldIdx === 0.U, io.ra0, entries(phys(io.wOldIdx)))
 +
 +  // ---- pointer movement ----------------------------------------------------
 +  val pushNext = topPtr + 1.U

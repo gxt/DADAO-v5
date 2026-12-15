@@ -1,20 +1,18 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 new file mode 100644
-index 0000000..d45d06b
+index 0000000..5162450
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,146 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` write-back queue,
-+// `docs/core-wuqing-microarch.md §5.2`: a `wbqDepth`-entry FIFO of
-+// `{grp, idx, data}` writes.  One instruction may retire several destinations
-+// (`rrrr` 2, `ldm`/block copy N); MEM pushes them and WB drains one per cycle
-+// into the single write port of each bank, so multi-destination instructions
-+// are spread over N cycles instead of widening the write mux.
-+//
-+// A full queue back-pressures MEM (`wbqPush.ready` low), which in turn stalls
-+// EX/ID: the pipeline is single-issue and strictly in order (§5.2).
++// DADAO `wuqing` write-port queue (`wbq`),
++// `docs/core-wuqing-microarch.md §5.2`: a `wbqDepth`-entry FIFO of committed
++// write-port entries.  It is the **WB write-port buffer**, not a commit point:
++// WB commit streams the committed instruction's entries into it (one per
++// cycle), and the write port drains one entry per cycle into one bank.  A
++// precise redirect kills only entries younger than its `seq`; older entries
++// are retained in order.
 +
 +package wuqing
 +
@@ -25,58 +23,130 @@ index 0000000..d45d06b
 +  val depth = params.wbqDepth
 +  val push = Flipped(Decoupled(new WuqingWbEntry))
 +  val pop = Decoupled(new WuqingWbEntry)
-+  /** The entry `pop` will present next cycle under this cycle's push/pop. */
++  /** The entry `pop` will present next cycle under this cycle's push/pop/kill. */
 +  val popNext = Output(new WuqingWbEntry)
 +  val countNext = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
 +  val empty = Output(Bool())
 +  val full = Output(Bool())
 +  val count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  val flush = Input(Bool())
++  /** Number of queued RA-bank and RF0 entries (explicit RAS / FCSR interlocks). */
++  val raCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++  val rf0Count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
++  /** Precise redirect boundary: drop only entries younger than `killSeq`. */
++  val killValid = Input(Bool())
++  val killSeq = Input(UInt(32.W))
 +}
 +
 +class WuqingWbQueue(params: WuqingParams) extends Module {
 +  val io = IO(new WuqingWbQueueIO(params))
 +  val depth = params.wbqDepth
 +  require(depth >= 1, "WuqingWbQueue: depth must be >= 1")
-+  val ptrBits = math.max(1, log2Ceil(depth))
 +  val cntBits = log2Ceil(depth + 1)
 +
 +  val entries = Reg(Vec(depth, new WuqingWbEntry))
-+  val head = RegInit(0.U(ptrBits.W))
-+  val tail = RegInit(0.U(ptrBits.W))
 +  val count = RegInit(0.U(cntBits.W))
 +
 +  io.empty := count === 0.U
 +  io.full := count === depth.U
 +  io.count := count
 +  io.pop.valid := count =/= 0.U
-+  io.pop.bits := entries(head)
++  io.pop.bits := entries(0)
 +
-+  val doPush = io.push.valid && io.push.ready
 +  val doPop = io.pop.valid && io.pop.ready
-+  io.push.ready := count < depth.U && !io.flush
++  io.push.ready := count < depth.U
++  val doPush = io.push.valid && io.push.ready
 +
-+  val headNext = Mux(io.flush, 0.U,
-+    Mux(doPop, Mux(head === (depth - 1).U, 0.U, head + 1.U), head))
-+  io.countNext := Mux(io.flush, 0.U,
-+    count + doPush.asUInt - doPop.asUInt)
-+  // The pushed entry can land exactly on the next head (empty queue, or a
-+  // one-entry queue that pops and pushes in the same cycle).
-+  io.popNext := Mux(doPush && tail === headNext, io.push.bits,
-+    entries(headNext))
-+
-+  when(io.flush) {
-+    head := 0.U
-+    tail := 0.U
-+    count := 0.U
-+  }.otherwise {
-+    when(doPush) {
-+      entries(tail) := io.push.bits
-+      tail := Mux(tail === (depth - 1).U, 0.U, tail + 1.U)
-+    }
-+    when(doPop) {
-+      head := Mux(head === (depth - 1).U, 0.U, head + 1.U)
-+    }
-+    count := count + doPush.asUInt - doPop.asUInt
++  var raSum: UInt = 0.U(cntBits.W)
++  var rf0Sum: UInt = 0.U(cntBits.W)
++  for (i <- 0 until depth) {
++    raSum = raSum + (i.U(cntBits.W) < count &&
++      entries(i).grp === WuqingRegGrp.RA.U).asUInt
++    rf0Sum = rf0Sum + (i.U(cntBits.W) < count &&
++      entries(i).grp === WuqingRegGrp.RF.U &&
++      entries(i).idx === 0.U).asUInt
 +  }
++  io.raCount := raSum
++  io.rf0Count := rf0Sum
++
++  // 1. pop the head and append the pushed entry (FIFO order).
++  val afterPop = Wire(Vec(depth, new WuqingWbEntry))
++  val afterPopValid = Wire(Vec(depth, Bool()))
++  for (j <- 0 until depth) {
++    afterPopValid(j) := false.B
++    afterPop(j) := 0.U.asTypeOf(new WuqingWbEntry)
++    when(doPop) {
++      when((j + 1).U(cntBits.W) < count) {
++        if (j + 1 < depth) {
++          afterPopValid(j) := true.B
++          afterPop(j) := entries(j + 1)
++        }
++      }
++    }.otherwise {
++      when(j.U(cntBits.W) < count) {
++        afterPopValid(j) := true.B
++        afterPop(j) := entries(j)
++      }
++    }
++  }
++  val baseCount = count - doPop.asUInt
++  val preEntries = Wire(Vec(depth, new WuqingWbEntry))
++  val preValid = Wire(Vec(depth, Bool()))
++  for (j <- 0 until depth) {
++    val pushHere = doPush && baseCount === j.U(cntBits.W)
++    preEntries(j) := Mux(pushHere, io.push.bits, afterPop(j))
++    preValid(j) := afterPopValid(j) || pushHere
++  }
++
++  // 2. redirect kill: only entries younger than the boundary are dropped.
++  val keep = (0 until depth).map { i =>
++    val young = WuqingSeq.isYounger(preEntries(i).seq, io.killSeq)
++    preValid(i) && !(io.killValid && young)
++  }
++
++  // Assertion independent of the keep expression: any entry actually removed
++  // by the kill filter must be strictly younger than `killSeq`.
++  val prefix = Wire(Vec(depth + 1, UInt(cntBits.W)))
++  prefix(0) := 0.U
++  for (i <- 0 until depth) {
++    prefix(i + 1) := prefix(i) + keep(i).asUInt
++  }
++  val nextEntries = Wire(Vec(depth, new WuqingWbEntry))
++  for (j <- 0 until depth) {
++    nextEntries(j) := 0.U.asTypeOf(new WuqingWbEntry)
++    for (i <- 0 until depth) {
++      when(keep(i) && prefix(i) === j.U(cntBits.W)) {
++        nextEntries(j) := preEntries(i)
++      }
++    }
++  }
++  val nextCount = prefix(depth)
++
++  // Structural monitors, active in every simulation.
++  for (i <- 0 until depth) {
++    when(preValid(i) && !keep(i)) {
++      assert(WuqingSeq.isYounger(preEntries(i).seq, io.killSeq),
++        "WuqingWbQueue: kill removed a non-young entry")
++    }
++    when(io.killValid && preValid(i) &&
++      WuqingSeq.isYounger(preEntries(i).seq, io.killSeq)) {
++      assert(!keep(i), "WuqingWbQueue: kill retained a young entry")
++    }
++  }
++  assert(nextCount <= depth.U, "WuqingWbQueue: count overflow")
++  var dropCount: UInt = 0.U(cntBits.W)
++  for (i <- 0 until depth) {
++    dropCount = dropCount + (preValid(i) && !keep(i)).asUInt
++  }
++  val expectedCount = count - doPop.asUInt + doPush.asUInt - dropCount
++  assert(nextCount === expectedCount,
++    "WuqingWbQueue: count accounting mismatch")
++
++  for (i <- 0 until depth) {
++    entries(i) := nextEntries(i)
++  }
++  count := nextCount
++
++  io.popNext := Mux(nextCount =/= 0.U, nextEntries(0),
++    0.U.asTypeOf(new WuqingWbEntry))
++  io.countNext := nextCount
 +}

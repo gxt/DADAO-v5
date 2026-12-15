@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..ddfe0d8
+index 0000000..28dbe42
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,727 @@
+@@ -0,0 +1,741 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage,
@@ -468,6 +468,8 @@ index 0000000..ddfe0d8
 +  val isIdiv = c.alu === WuqingAlu.DIV.U || c.alu === WuqingAlu.REM.U
 +  val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
 +  val isMc = isImul || isIdiv || isFp
++  val fetchExc = Mux(in.excPre === 1.U, WuqingExc.IALIGN.U,
++    Mux(in.excPre =/= 0.U, WuqingExc.CFXMEM.U, WuqingExc.NONE.U))
 +
 +  /** ILLI legality, evaluated in ID (`WuqingLaw`) and registered at the
 +    * ID->EX boundary.  Register indices and the immediate are the only inputs,
@@ -486,7 +488,7 @@ index 0000000..ddfe0d8
 +  // lost (every `mul/div/rem ... rd0` fault case ran).
 +  // `ill` already contains every destination/FP-form term, so `!ill` subsumes
 +  // the explicit `!c.ill`/`!dstRd0Ill`/... list this test used to spell out.
-+  val useMdu = isMc && !ill && !isClassify
++  val useMdu = isMc && !ill && !isClassify && fetchExc === WuqingExc.NONE.U
 +
 +  val fpMode = Mux(fpInfo.exact, WumingRoundMode.RNE,
 +    Mux(fpInfo.rounded, oneHotDir, fpModeFromFcsr))
@@ -566,7 +568,7 @@ index 0000000..ddfe0d8
 +  // a MEM fault is raised stays pending in the MDU and is killed by the
 +  // faulting instruction's WB commit redirect.
 +  val mcCan = !io.mcOlderBusy
-+  io.mc.valid := io.in.valid && useMdu && !io.flush && mcCan
++  io.mc.valid := io.in.valid && useMdu && !io.flush && mcCan && io.out.ready
 +  private val mcDbgOn =
 +    PlusArg("trace-dbg", 0, "wuqing mdu issue debug", width = 1) === 1.U
 +  when(mcDbgOn && io.mc.valid) {
@@ -602,10 +604,11 @@ index 0000000..ddfe0d8
 +  val dstStall = io.sbDst0Busy ||
 +    (c.wbCnt === 2.U && io.sbDst1Busy)
 +  val rf0Stall = rf0Write && (io.fpBusy || io.rf0InFlight)
-+  val normalReady = io.out.ready && !(io.rasBusy && (isCall || isRet)) &&
-+    !dstStall && !rf0Stall
++  val normalOk = !(io.rasBusy && (isCall || isRet)) && !dstStall && !rf0Stall
++  val normalReady = io.out.ready && normalOk
 +
-+  io.out.valid := io.in.valid && !useMdu && !io.flush
++  io.out.valid := io.in.valid && !io.flush &&
++    Mux(useMdu, io.mc.ready && mcCan, normalOk)
 +  io.dbgBlkAddr := blkAddr
 +  io.dbgBlkBase := blkBaseSel
 +  io.dbgBlkIndex := blkIndexSel
@@ -615,7 +618,7 @@ index 0000000..ddfe0d8
 +  // instruction in EX when a fault is raised is discarded through
 +  // `id2exValid` when the faulting instruction commits its redirect.
 +  io.in.ready := Mux(io.in.valid && useMdu,
-+    io.mc.ready && !io.flush && mcCan, normalReady)
++    io.out.ready && io.mc.ready && !io.flush && mcCan, normalReady)
 +
 +  val out = io.out.bits
 +  out.ip := ip
@@ -624,8 +627,20 @@ index 0000000..ddfe0d8
 +  val cfxRead = c.cfx === WuqingCfx.CFX2RD.U
 +  // `ret rdHA, imms18` writes the sign-extended immediate to the return-value
 +  // register in the same instruction that pops the RAS (`spec/SimRISC-06 §4`).
-+  out.res0 := Mux(isRet, imm, Mux(cfxRead, srcA, Mux(isRrrr, wideHi, aluRes)))
++  val res0Val = Mux(isRet, imm, Mux(cfxRead, srcA, Mux(isRrrr, wideHi, aluRes)))
++  out.res0 := res0Val
 +  out.res1 := Mux(isRrrr, wideLo, aluRes)
++  out.mdu := useMdu
++  // Partial-destination operations are merged at the WB write port against
++  // the current architectural value (`docs/core-wuqing-microarch.md §5.2`).
++  val isSetw = c.alu === WuqingAlu.SETW.U
++  val isOrw = c.alu === WuqingAlu.ORW.U
++  val isAndNw = c.alu === WuqingAlu.ANDN.U && c.immKind === WuqingImm.IMMU16.U
++  out.wrKind := Mux(isSetw, WuqingWbKind.MASK.U,
++    Mux(isOrw, WuqingWbKind.OR.U,
++      Mux(isAndNw, WuqingWbKind.ANDN.U, WuqingWbKind.WRITE.U)))
++  out.wrMask := Mux(isSetw, laneMask, ~0.U(64.W))
++  out.wrData := Mux(isSetw || isOrw || isAndNw, lane, res0Val)
 +  out.dst0 := Mux(isLr, lrDest, d0)
 +  out.dst1 := d1
 +  out.dst0Grp := d0g
@@ -684,8 +699,6 @@ index 0000000..ddfe0d8
 +      Mux(singleMalign, Cat(0.U(16.W), singleAddr),
 +        Mux(blkMalignNow, Cat(0.U(16.W), blkAddr(47, 0)),
 +          Mux(cfxReadExc === WuqingExc.CFXPERM.U, ip, in.inst.pad(64))))))
-+  val fetchExc = Mux(in.excPre === 1.U, WuqingExc.IALIGN.U,
-+    Mux(in.excPre =/= 0.U, WuqingExc.CFXMEM.U, WuqingExc.NONE.U))
 +  out.exc := Mux(fetchExc =/= WuqingExc.NONE.U, fetchExc, crExc)
 +  out.excInfo := Mux(fetchExc =/= WuqingExc.NONE.U, ip, crExcInfo)
 +
@@ -695,9 +708,9 @@ index 0000000..ddfe0d8
 +  // instructions that leave EX through `ex2mem`.
 +  val outD0 = Mux(isLr, lrDest, d0)
 +  val outBlock = isBlockLoad || blkCopy || isClassify
-+  val outDstEn = !useMdu && out.exc === WuqingExc.NONE.U &&
++  val outDstEn = out.exc === WuqingExc.NONE.U &&
 +    (out.wbEn || isLoad || isLr || isSc || isBlockLoad || blkCopy ||
-+      isClassify)
++      isClassify || useMdu)
 +  val outSingle = out.wbEn && !useMdu && out.exc === WuqingExc.NONE.U &&
 +    !outBlock && !isRrrr && !isMem &&
 +    c.cfx === WuqingCfx.NONE.U && c.ctrl === WuqingCtrlKind.NONE.U &&
@@ -715,6 +728,7 @@ index 0000000..ddfe0d8
 +  out.dstInfo.idx1 := d1
 +  out.dstInfo.blkCount := blkCount
 +  out.dstInfo.load := isLoad || isLr || isSc || isBlockLoad
++  out.dstInfo.fcsr := useMdu && isFp
 +
 +  // An EX redirect must not happen for an instruction that will fault, nor for
 +  // a RET whose target comes from MemRAS (MEM resolves it).

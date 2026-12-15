@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
 new file mode 100644
-index 0000000..cd4981e
+index 0000000..ff1db62
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,96 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` register file.
@@ -51,6 +51,10 @@ index 0000000..cd4981e
 +  /** Slot select of the write port, one-hot and registered at the wbq entry. */
 +  val wIdxOh = Input(UInt(64.W))
 +  val wData = Input(UInt(64.W))
++  /** WB write-port RMW old-value read (current architectural value). */
++  val wOldGrp = Input(UInt(2.W))
++  val wOldIdx = Input(UInt(6.W))
++  val wOldData = Output(UInt(64.W))
 +  /** Auxiliary read port used by MEM (`stm` source, `ld.t` rf old value). */
 +  val xGrp = Input(UInt(2.W))
 +  val xIdx = Input(UInt(6.W))
@@ -85,6 +89,10 @@ index 0000000..cd4981e
 +    0.U -> rdMem(io.zIdx),
 +    1.U -> rbMem(io.zIdx),
 +    3.U -> rfMem(io.zIdx)))
++  io.wOldData := MuxLookup(io.wOldGrp, rdMem(io.wOldIdx))(Seq(
++    0.U -> rdMem(io.wOldIdx),
++    1.U -> rbMem(io.wOldIdx),
++    3.U -> rfMem(io.wOldIdx)))
 +
 +  for (i <- 0 until 64) {
 +    when(io.wBankOh(0) && io.wIdxOh(i)) { rdMem(i) := io.wData }

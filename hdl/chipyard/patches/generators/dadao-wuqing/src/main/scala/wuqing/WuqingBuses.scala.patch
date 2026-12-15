@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..f54caef
+index 0000000..66a1872
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,311 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -34,6 +34,9 @@ index 0000000..f54caef
 +  val blkCount = UInt(6.W)
 +  /** The result comes from a memory response (load-use interlock). */
 +  val load = Bool()
++  /** The instruction changes the FCSR (FP result sticky flags); an older
++    * instruction with this flag makes the FCSR a busy source/destination. */
++  val fcsr = Bool()
 +}
 +
 +object WuqingDst {
@@ -209,6 +212,13 @@ index 0000000..f54caef
 +  /** Pre-detected exception (16-bit one-hot cause) and its info word. */
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
++  /** The instruction executes in the multi-cycle unit and commits at WB. */
++  val mdu = Bool()
++  /** Destination-0 write-port operation metadata: `WuqingWbKind`, mask and
++    * data for a partial/RMW write (`set.w`/`or.w`/`andn.w`). */
++  val wrKind = UInt(2.W)
++  val wrMask = UInt(64.W)
++  val wrData = UInt(64.W)
 +}
 +
 +/** MEM -> WB (`docs/core-wuqing-microarch.md` §2.6). */
@@ -237,17 +247,50 @@ index 0000000..f54caef
 +  val mrptr = UInt(48.W)
 +  val setRacnt = Bool()
 +  val racnt = UInt(6.W)
++  /** Number of architectural write entries buffered in MEM for this
++    * instruction; WB commit streams them into the write-port queue. */
++  val wrCount = UInt(7.W)
++  /** The instruction is a multi-cycle unit record; WB waits for its result in
++    * the unified write-back result queue before committing. */
++  val mdu = Bool()
 +}
 +
-+/** One write-back queue entry. */
++/** Write-port entry operation kinds (`docs/core-wuqing-microarch.md §5.2`). */
++object WuqingWbKind {
++  /** Full destination overwrite. */
++  val WRITE = 0
++  /** Read-modify-write: `(old & ~mask) | (data & mask)`. */
++  val MASK = 1
++  /** Read-modify-write: `old | data`. */
++  val OR = 2
++  /** Read-modify-write: `old & ~data`. */
++  val ANDN = 3
++}
++
++/** One write-back queue entry: the WB write-port buffer record. */
 +class WuqingWbEntry extends Bundle {
 +  val grp = UInt(2.W)
 +  val idx = UInt(6.W)
 +  val data = UInt(64.W)
-+  /** Program-order tag of the writing instruction (field trace:
-+    * a multi-cycle unit's result drains after the instruction retires, so the
-+    * field trace needs the owner tag).  Functional consumers ignore it. */
-+  val tag = UInt(32.W)
++  /** Program-order tag of the owning instruction (commit boundary, scoreboard
++    * owner check, and field-trace attachment). */
++  val seq = UInt(32.W)
++  /** Bit mask of a partial write (`WuqingWbKind.MASK`). */
++  val mask = UInt(64.W)
++  /** Write-port RMW operation (`WuqingWbKind`). */
++  val kind = UInt(2.W)
++}
++
++/** A completed multi-cycle result accepted by the WB result queue. */
++class WuqingMduResult extends Bundle {
++  val seq = UInt(32.W)
++  /** FP instruction: its accrued flags commit to the FCSR at WB commit. */
++  val fp = Bool()
++  val fflags = UInt(5.W)
++  /** Number of write entries (1, or 2 for a `rrrr` wide multiply). */
++  val nWr = UInt(2.W)
++  val wr0 = new WuqingWbEntry
++  val wr1 = new WuqingWbEntry
 +}
 +
 +/** Core-level memory request; the core wraps it into TileLink. */
