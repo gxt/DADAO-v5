@@ -66,6 +66,7 @@
   title: >-
     【P3】`api/main` 编译失败：`signal.c:97` `mcontext_t*` vs `struct sigcontext*`
     （工具链/libc 不匹配，非引擎缺陷）。
+    跟进：`m21-testcases-019`（M21 补齐任务）。
 
 - id: ISS-m21-008
   scope:
@@ -181,6 +182,7 @@
   title: >-
     【P3】gem5 SE signal 行在 `gem5.log` 而非调用方 console，0x8F 等在 gem5 下按无证据 CFX15；
     后续需把 log 传入 judge（与 005 F-c 同条）。无任务。
+    跟进：`m21-testcases-017`（M21 补齐任务）。
 
 - id: ISS-m21-019
   scope:
@@ -189,6 +191,7 @@
   status: open
   title: >-
     【P3】共享 `guest_signal_death`/`classify_exit` 与 005 的 4 driver 内嵌实现同口径未合并（DRY）。无任务。
+    跟进：`m21-testcases-018`（M21 补齐任务）。
 
 - id: ISS-m21-020
   scope:
