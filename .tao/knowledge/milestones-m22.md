@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-linux-001 | 8–16 h | FPGA Linux TSI→DDR 装载（kernel/initramfs/boot info）与 k0 BootROM 启动链 |
 | m22-linux-002 | 8–16 h | Vast FPGA semihosting 宿主通道：guest ABI 不变，经 TSI 支持脚本与交互 shell |
 | m22-linux-003 | 8–16 h | minifs 外部 initramfs + 最终 50 MHz Linux bit：板上启动到 busybox shell |
 | m22-linux-004 | 4–8 h | FPGA Linux 基本命令板级回归：固定脚本 + 交互式 shell + 可达 FAIL |
@@ -38,6 +37,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-linux-001 | 2026-12-15 09:37 | 8–16 h | FPGA Linux TSI→DDR 装载（kernel/initramfs/boot info）与 k0 BootROM 启动链 |
 | m22-chipyard-020 | 2026-12-15 07:55 | 8–16 h | 最终 50 MHz bit（master 含 015–019+007）与板上冒烟：cfx5/32/4/62/15/ddr/smon/umon |
 
 ## 已验证
