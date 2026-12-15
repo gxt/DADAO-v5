@@ -1,0 +1,17 @@
+diff --git a/src/cpu/minor/fetch1.hh b/src/cpu/minor/fetch1.hh
+index b65bb70..7388080 100644
+--- a/src/cpu/minor/fetch1.hh
++++ b/src/cpu/minor/fetch1.hh
+@@ -401,6 +401,12 @@ class Fetch1 : public Named
+     /** Initiate fetch1 fetching */
+     void wakeupFetch(ThreadID tid);
+ 
++    /** Stop fetching from a context until the next wakeupFetch() installs
++     *  its PC.  A fork child is activated inside initState() before the
++     *  clone path writes its PC, so a fetch must not start from the stale
++     *  fetchInfo PC in the meantime. */
++    void holdFetch(ThreadID tid) { fetchInfo[tid].state = FetchWaitingForPC; }
++
+     void minorTrace() const;
+ 
+     /** Is this stage drained?  For Fetch1, draining is initiated by

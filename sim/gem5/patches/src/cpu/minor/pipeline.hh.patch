@@ -1,8 +1,19 @@
 diff --git a/src/cpu/minor/pipeline.hh b/src/cpu/minor/pipeline.hh
-index b1c85e3..22914bd 100644
+index b1c85e3..5d6eb26 100644
 --- a/src/cpu/minor/pipeline.hh
 +++ b/src/cpu/minor/pipeline.hh
-@@ -137,6 +137,10 @@ class Pipeline : public Ticked
+@@ -115,6 +115,10 @@ class Pipeline : public Ticked
+      *  after quiesce wakeup */
+     void wakeupFetch(ThreadID tid);
+ 
++    /** Stop fetching from a context until a deferred wakeupFetch() supplies
++     *  its PC. */
++    void holdFetch(ThreadID tid) { fetch1.holdFetch(tid); }
++
+     /** Try to drain the CPU */
+     bool drain();
+ 
+@@ -137,6 +141,10 @@ class Pipeline : public Ticked
      /** Return the DcachePort belonging to Execute for the CPU */
      MinorCPU::MinorCPUPort &getDataPort();
  

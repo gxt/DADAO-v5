@@ -281,7 +281,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-024（2026-12-16：clone 激活前 Fetch1::holdFetch 置 FetchWaitingForPC；forkprobe 59/59+execmem ok 三 CPU；非插桩独立注入复现根因 trace）
   title: >-
     【P3】SE Minor 下 `m21-gem5-017` 的 `forkprobe`/`execmem` 在基线与 019/020 修后同点
     `panic: DADAO ILLI`（既有现象，非 019/020 引入；017 探针按 atomic 回归）。

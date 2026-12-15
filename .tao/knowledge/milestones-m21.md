@@ -21,7 +21,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-gem5-025 | 2–4 h | gem5 README 信号帧口径对齐与 CANCEL_GOT 死分支记录 |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
 
@@ -29,13 +28,14 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-024 | 2026-12-16 05:41 | 6–10 h | SE Minor forkprobe/execmem DADAO ILLI 既有现象 |
+| m21-gem5-025 | 2026-12-16 06:58 | 2–4 h | gem5 README 信号帧口径对齐与 CANCEL_GOT 死分支记录 |
 | m21-chipyard-061 | 2026-12-15 23:59 | 12–20 h | wuqing mem/state→EX/MDU 发射门→fpSlow 长锥寄存/MCP（50M 18.339ns） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-024 | 2026-12-16 06:57 | clone 激活前 holdFetch 修 SE Minor forkprobe/execmem ILLI（ISS-m21-026 关闭） |
 | m21-gem5-023 | 2026-12-16 05:40 | pending-store 辅助收敛 + fieldTraceRetry（1319→1345 seq 连续；ISS-m21-016 关闭） |
 | m21-gem5-022 | 2026-12-16 04:07 | IALIGN 覆盖与 SE/Vast 取指对齐检查（QEMU/RTL/gem5 对拍；ISS-m21-015 关闭） |
 | m21-gem5-021 | 2026-12-16 02:52 | Minor 信号投递/SE 信号帧修复（三例 QEMU/gem5 三 CPU 一致；ISS-m21-014 关闭） |
