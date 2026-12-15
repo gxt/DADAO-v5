@@ -250,4 +250,5 @@
     `when(mduResFire&&inYoung) assert(isYounger)`、`when(fire) assert(!rasConflict)`、
     `when(fire){when(isRasOp) assert(!rasWEn)}`、`assert(!(rfWe&&popIsRa))` 与
     `WuqingCore` 的 `when(rfWe) assert(PopCount(rfIdxOh)===1)`）；验收点名的 6 条不变量
-    与 5 路注入均有可达 FAIL，故不阻断。跟进：后续清理或改为可达条件。
+    与 5 路注入均有可达 FAIL，故不阻断。后续：`m21-chipyard-054` 又有 Core 2 条 + WB/WbQueue 4 条
+    kill 断言按定义恒真（同源，已并入本 issue）；后续清理或改为可达条件。
