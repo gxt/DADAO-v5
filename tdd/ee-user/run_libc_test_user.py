@@ -338,19 +338,6 @@ GEM5_SE_SYSCALL_CASES = {
 GEM5_SE_SYSCALL_RE = re.compile(
     r"DADAO SE: syscall (\d+) \((\w+)\) not implemented")
 
-# ``api/main`` is the corpus' POSIX type-conformance
-# executable.  It no longer compiles because the DADAO port deliberately
-# deviates from POSIX here (D01/D02): ``ucontext_t.uc_mcontext``
-# is the kernel-shaped ``struct sigcontext`` (2080 B) while ``mcontext_t``
-# remains the 2048 B register image, so libc-test's ``F(mcontext_t,
-# uc_mcontext)`` cannot type-check.  Not a toolchain/corpus bug and not
-# fixable by a local patch: the conflict is the documented ABI.
-ABI_UCONTEXT_ID = "ucontext.uc_mcontext ABI deviation"
-ABI_UCONTEXT_CASE = "api/main"
-ABI_UCONTEXT_DIAGNOSTIC = "incompatible pointer types initializing 'mcontext_t *'"
-ABI_UCONTEXT_HEADER = os.path.join("arch", "dadao", "bits", "signal.h")
-ABI_UCONTEXT_DECL = "struct sigcontext uc_mcontext;"
-
 # Live scan basis for the known-fail table (the task's rule 1: scan every
 # enumerable case's sources for TLS declarations, print the hit list and the
 # count).  A case's *extra* upstream-declared TUs are part of its sources, so
@@ -876,34 +863,6 @@ def gem5_se_syscall_evidence(case, musl_root: str):
                   f"qemu-user")
 
 
-def abi_ucontext_evidence(case, musl_root: str):
-    """Recompute the basis for the ``api/main`` compile-time ABI conflict.
-
-    Facts: the case is ``api/main``, the first diagnostic is the
-    ``mcontext_t *`` / ``struct sigcontext *`` type conflict, and the live
-    musl header really declares ``uc_mcontext`` as ``struct sigcontext``
-    (D01/D02). That is the documented deviation, not a
-    toolchain or corpus bug.
-    """
-    if case.cid != ABI_UCONTEXT_CASE:
-        return False, f"not {ABI_UCONTEXT_CASE}"
-    if ABI_UCONTEXT_DIAGNOSTIC not in (case.first_error or ""):
-        return False, (f"no mcontext_t diagnostic: "
-                       f"{case.first_error or '(none)'}")
-    header = os.path.join(musl_root, ABI_UCONTEXT_HEADER)
-    try:
-        text = read_text(header)
-    except OSError:
-        return False, f"musl header missing: {header}"
-    if ABI_UCONTEXT_DECL not in text:
-        return False, (f"{header} no longer declares {ABI_UCONTEXT_DECL!r}")
-    return True, (f"musl {ABI_UCONTEXT_HEADER} declares "
-                  f"'{ABI_UCONTEXT_DECL}' while libc-test's api/signal.c "
-                  f"conformance check assigns it to 'mcontext_t *' "
-                  f"(kernel-shaped ucontext; deliberate ABI "
-                  f"deviation, not a build bug)")
-
-
 def attribute_known_fail_bases(case, musl_root: str):
     """Promote a *genuine* failure to ``known-fail`` when a registered basis
     explains it, with that basis' evidence recomputed live.
@@ -918,17 +877,16 @@ def attribute_known_fail_bases(case, musl_root: str):
     guest as SIGBUS 7 after (a guest signal death, i.e. fail).
     In both cases the traceability requirement is met by the basis itself
     (exact case + termination on the alignment fault + corpus allocator).
-    `` adds two more blocked bases of the same shape: the
-    gem5 SE syscall-table gap and the documented ``ucontext`` ABI deviation
-    behind ``api/main``'s compile error.  Every other blocked row stays blocked.
+    The gem5 SE syscall-table gap is admitted on the same shape (engine +
+    exact case + fatal line naming the missing syscall).  Every other
+    blocked row stays blocked.
     """
     if case.klass == "fail":
         bases = ((ISS251_ID, iss251_evidence),
                  (ISS255_ID, iss255_evidence))
     elif case.klass == "blocked":
         bases = ((ISS255_ID, iss255_evidence),
-                 (GEM5_SE_SYSCALL_ID, gem5_se_syscall_evidence),
-                 (ABI_UCONTEXT_ID, abi_ucontext_evidence))
+                 (GEM5_SE_SYSCALL_ID, gem5_se_syscall_evidence))
     else:
         return
     for basis, evidence_fn in bases:
@@ -1948,8 +1906,6 @@ def main() -> int:
             basis_ok, _ev = iss255_evidence(r, musl)
         elif r.known_fail_basis == GEM5_SE_SYSCALL_ID:
             basis_ok, _ev = gem5_se_syscall_evidence(r, musl)
-        elif r.known_fail_basis == ABI_UCONTEXT_ID:
-            basis_ok, _ev = abi_ucontext_evidence(r, musl)
         else:
             basis_ok = False
         if not basis_ok:

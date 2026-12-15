@@ -132,3 +132,9 @@
 - **2026-12-04 `m20-infra-028`**
   - 摘要：**`ucontext_t` 对齐内核 2248 B（D02）**。`arch/dadao/bits/signal.h`：`struct sigcontext`（`mcontext_t` 2048 B + `__unused[4]` 32 B）移出 `_GNU_SOURCE` 条件并作为 `ucontext_t.uc_mcontext` 的类型（offset 仍 168，`sizeof(ucontext_t)` 2216 → **2248**，与内核 `struct ucontext` 同大；`mcontext_t` 仍是 2048 B 寄存器文件）；`src/thread/pthread_cancel.c` 随 `uc_mcontext.regs.MC_PC` 取 PC（新增第 29 份补丁）。`sigset_t`/`sigaltstack`/MINSIGSTKSZ 2376 不动。
   - 执行者：engineer
+
+## M21
+
+- **2026-12-15 `m21-testcases-019`**
+  - 摘要：**POSIX `ucontext_t.uc_mcontext` 类型恢复为 `mcontext_t`（`api/main` 恢复 PASS）**。`arch/dadao/bits/signal.h`：2048 B 寄存器文件改名为 `__dadao_user_regs`，`struct sigcontext`（寄存器文件 + 4 个保留字，2080 B）的别名为 `mcontext_t`，`ucontext_t.uc_mcontext` 的类型由 `struct sigcontext` 改为 `mcontext_t`。布局零变化：`sizeof(struct sigcontext)` = 2080、`uc_mcontext` 偏移 168、`sizeof(ucontext_t)` = 2248（与内核 `struct ucontext` 一致）；`pthread_cancel.c` 的 `uc_mcontext.regs.MC_PC` 不变。`series` 29 不变。
+  - 执行者：engineer

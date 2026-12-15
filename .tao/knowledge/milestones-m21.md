@@ -21,7 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m21-testcases-020 | 6–10 h | 剩余 4 处退出分类内嵌收口（018 reviewer 建议；等 019） |
+| m21-testcases-021 | 4–8 h | musl sigframe 探针与 2048 几何断言更新（等 020） |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
 | m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014；等 019） |
@@ -32,14 +32,15 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-020 | 2026-12-16 00:20 | 6–10 h | 剩余 4 处退出分类内嵌收口（018 reviewer 建议） |
 | m21-chipyard-061 | 2026-12-15 23:59 | 12–20 h | wuqing mem/state→EX/MDU 发射门→fpSlow 长锥寄存/MCP（50M 18.339ns） |
-| m21-testcases-019 | 2026-12-15 23:38 | 8–12 h | api/main ucontext ABI 冲突处置（ISS-m21-007） |
 | m21-gem5-020 | 2026-12-15 23:18 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-m21-009） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-019 | 2026-12-16 00:19 | musl ucontext/mcontext ABI 类型修复（api/main PASS；337 pass 334→335 blocked 1→0） |
 | m21-chipyard-058 | 2026-12-15 23:59 | MEM 辅助读口寄存边界（50M 旧族 100→0；100M 5→0；S18=(1,6,3)） |
 | m21-testcases-018 | 2026-12-15 23:37 | guest_signal_death/classify_exit 与 4 driver 合并（DRY；A/B 18,187 格零差异） |
 | m21-gem5-019 | 2026-12-15 23:17 | Minor-SE 半主机 pending-store 读/写 overlay（ISS-m21-021 关闭；FS275×3 零回归） |
