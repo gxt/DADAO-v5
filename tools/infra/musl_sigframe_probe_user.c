@@ -8,11 +8,16 @@
  * sentinel, raises the signal with a bare `trap cfx_umon, 0` whose following
  * instruction is a global label, and reports what the handler was handed:
  *
- *   - rd[32] / rb[32] / rf[32]  (sentinel values, one per group)
- *   - status                    (the frame's mode word; DADAO_STATUS_USER)
- *   - ra[0]                     ({RACNT, MRPTR}, must be a live RAS state)
- *   - ip                        (must equal the label right after the trap:
- *                                the kernel resumes 4 bytes on)
+ *   - regs.rd[32] / regs.rb[32] / regs.rf[32] (sentinel values, one per group)
+ *   - regs.status               (the frame's mode word; DADAO_STATUS_USER)
+ *   - regs.ra[0]                ({RACNT, MRPTR}, must be a live RAS state)
+ *   - regs.MC_PC                (rb[0]; must equal the label right after the
+ *                                trap: the kernel resumes 4 bytes on)
+ *
+ * Frame layout (arch/dadao/bits/signal.h, kernel uapi): the 2048 B register
+ * file is `__dadao_user_regs`; `mcontext_t` aliases `struct sigcontext`
+ * (`regs` + four reserved words, 2080 B); `ucontext_t` is 2248 B with
+ * `uc_mcontext` at offset 168.  Fields live under `uc_mcontext.regs`.
  *
  * Then the handler returns through musl's __restore_rt (SA_SIGINFO selects
  * it in src/signal/sigaction.c) and the main flow must continue; a second
@@ -26,11 +31,13 @@
  * directly, so a phase that dies still leaves its lines behind); the gate
  * parses those lines.  Exit status 0 = every phase reached its end.
  */
+#include <stdint.h>
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
 #include <sys/syscall.h>
+#include "pthread_arch.h"
 
 #define SENT_RD 0x1234UL
 #define SENT_RB 0x5678UL
@@ -126,12 +133,12 @@ static void siginfo_handler(int sig, siginfo_t *info, void *ctx)
 
 	(void)sig;
 	(void)info;
-	frame_ip = uc->uc_mcontext.ip;
-	frame_rd32 = uc->uc_mcontext.rd[32];
-	frame_rb32 = uc->uc_mcontext.rb[32];
-	frame_rf32 = uc->uc_mcontext.rf[32];
-	frame_status = uc->uc_mcontext.status;
-	frame_ra0 = uc->uc_mcontext.ra[0];
+	frame_ip = uc->uc_mcontext.regs.MC_PC;
+	frame_rd32 = uc->uc_mcontext.regs.rd[32];
+	frame_rb32 = uc->uc_mcontext.regs.rb[32];
+	frame_rf32 = uc->uc_mcontext.regs.rf[32];
+	frame_status = uc->uc_mcontext.regs.status;
+	frame_ra0 = uc->uc_mcontext.regs.ra[0];
 	frame_alt = (unsigned long)uc->uc_stack.ss_sp;
 	handler_sp = read_sp();
 
@@ -179,6 +186,18 @@ static void raise_with_sentinels(int sig)
 static char altstack[SIGSTKSZ] __attribute__((aligned(16)));
 static char smallstack[2048] __attribute__((aligned(16)));
 
+_Static_assert(sizeof(__dadao_user_regs) == 2048,
+	       "register file must stay 2048 B");
+_Static_assert(sizeof(struct sigcontext) == 2080, "sigcontext size");
+_Static_assert(sizeof(mcontext_t) == 2080, "mcontext_t aliases sigcontext");
+_Static_assert(sizeof(ucontext_t) == 2248, "ucontext size");
+_Static_assert(__builtin_offsetof(ucontext_t, uc_mcontext) == 168,
+	       "uc_mcontext offset");
+_Static_assert(__builtin_offsetof(struct sigcontext, regs) == 0,
+	       "regs offset");
+_Static_assert(__builtin_offsetof(ucontext_t, uc_mcontext.regs.MC_PC) == 168 + 512,
+	       "MC_PC (rb[0]) offset");
+
 int main(void)
 {
 	struct sigaction sa;
@@ -199,16 +218,24 @@ int main(void)
 	emit_key("SIGFRAME minsigstksz", MINSIGSTKSZ);
 	emit_key("SIGFRAME sigstksz", SIGSTKSZ);
 	emit_key("SIGFRAME frame-size", sizeof(ucontext_t));
+	emit_key("SIGFRAME mc-size", sizeof(mcontext_t));
+	emit_key("SIGFRAME sigcontext-size", sizeof(struct sigcontext));
+	emit_key("SIGFRAME userregs-size", sizeof(__dadao_user_regs));
 	emit_key("SIGFRAME mc-off",
 		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext));
+	emit_key("SIGFRAME regs-off",
+		 (unsigned long)__builtin_offsetof(struct sigcontext, regs));
 	emit_key("SIGFRAME ip-off",
-		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.ip));
+		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.regs.ip));
+	emit_key("SIGFRAME mc-pc-off",
+		 (unsigned long)__builtin_offsetof(ucontext_t,
+						   uc_mcontext.regs.MC_PC));
 	emit_key("SIGFRAME rd-off",
-		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.rd));
+		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.regs.rd));
 	emit_key("SIGFRAME ra-off",
-		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.ra));
+		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.regs.ra));
 	emit_key("SIGFRAME rf-off",
-		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.rf));
+		 (unsigned long)__builtin_offsetof(ucontext_t, uc_mcontext.regs.rf));
 	emit_key("SIGFRAME sigmask-off",
 		 (unsigned long)__builtin_offsetof(ucontext_t, uc_sigmask));
 	emit_key("SIGFRAME sigmask-size", sizeof(sigset_t));

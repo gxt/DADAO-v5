@@ -101,3 +101,7 @@
 **findings（不阻断）**：① 完成区「`.dadao` 无 11:40 后写入」字面不准（同期他会有 harness/gate.lock/bootrom 写入），应收窄为「本任务未写」；② F5 用 `git cat-file blob HEAD:…` 还原 8 份无关补丁 index 行，属 AGENTS.md 禁用的还原形式（本例 worktree 由本任务独占、还原后 13 项对账无损，建议改 cp 备份+md5）；③ musl 全树无 `getcontext/setcontext` 实现（POSIX.1-2008 已删该接口，spec/契约 0 提及）⇒ 以「信号帧捕获→`rt_sigreturn`」验 D02 **判据充分**（直接对内核读写面），能力面缺口仅记于完成区，是否立任务由 architect 定；④ 证据脚本把 embench 基线红写成「必须存在」，基线修好后会假红，建议改纯 ⊆ 判据。
 
 **判决：Accepted** —— 验收命令在本人重跑下全绿（2 次 58/58）、两路独立注入均红且 `cp`+md5 还原回绿、门控与基线红逐条实测、约束无违反。
+
+## 现状说明（后续变更）
+
+本册完成区「musl guest `... mcontext_t=2048`」为 D02 当时的历史快照。后续 musl 头类型修复后：2048 B 寄存器文件名为 `__dadao_user_regs`，`mcontext_t` 别名 `struct sigcontext`（2080 B），`ucontext_t` 2248 B（`uc_mcontext@168`、`regs@0`），取 PC 走 `uc_mcontext.regs.MC_PC`（`rb[0]` @512）。后继复跑以现行 musl 头与 `tools/infra/musl_sigframe_probe*` 为准。

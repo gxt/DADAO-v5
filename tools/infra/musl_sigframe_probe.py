@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """musl_sigframe_probe.py — end-to-end signal frame on K5.
 
-The musl-side signal frame (arch/dadao/bits/signal.h, 2048 B / four 64-slot
-寄存器组, `SA_RESTORER` + `__restore_rt`) is only real if a *musl-linked*
+The musl-side signal frame (arch/dadao/bits/signal.h: 2048 B
+`__dadao_user_regs` in four 64-slot 寄存器组, `mcontext_t` aliasing the
+2080 B `struct sigcontext`, 2248 B `ucontext_t` with `uc_mcontext` at 168,
+`SA_RESTORER` + `__restore_rt`) is only real if a *musl-linked*
 program can install a handler, be interrupted, run it, and come back through
 `rt_sigreturn` on the real kernel.  This probe builds exactly that program
 (tools/infra/musl_sigframe_probe_user.c) against the freshly built static musl,
@@ -13,10 +15,11 @@ dispatcher (its shim only routes write()/exit_group() to the console).
 
 Facts judged (each from a `SIGFRAME <key>=<value>` line; a missing line FAILs):
 
-  * the saved register file the handler is handed: `rd[32]`/`rb[32]`/`rf[32]`
-    sentinels, `status` = DADAO_STATUS_USER (1), a live `ra[0]` ({RACNT,
-    MRPTR}), and `ip` exactly at the label 4 bytes past the `trap` that raised
-    the signal;
+  * the saved register file the handler is handed (all under
+    `uc_mcontext.regs`): `rd[32]`/`rb[32]`/`rf[32]` sentinels, `status` =
+    DADAO_STATUS_USER (1), a live `ra[0]` ({RACNT, MRPTR}), and `MC_PC`
+    (`rb[0]`) exactly at the label 4 bytes past the `trap` that raised the
+    signal;
   * the two restorer entries: `SA_SIGINFO` (→ __restore_rt) and a plain handler
     (→ __restore) both return and the main flow continues;
   * `sigaltstack` + `SA_ONSTACK`: the frame is built inside the alternate
@@ -24,8 +27,10 @@ Facts judged (each from a `SIGFRAME <key>=<value>` line; a missing line FAILs):
   * the libc-side sigaltstack floor: musl's wrapper refuses `ss_size` 1024 and
     2375 with ENOMEM before the syscall, while 2376 (the frame size, i.e.
     musl's MINSIGSTKSZ) and 8192 are accepted;
-  * header constants: uc_mcontext offset 168, `ip` at 512, MINSIGSTKSZ 2376,
-    sigset_t 128 B, SA_RESTORER 0x04000000.
+  * header constants: `__dadao_user_regs` 2048, `struct sigcontext`/`mcontext_t`
+    2080, `ucontext_t` 2248, `uc_mcontext` offset 168, `regs` offset 0,
+    `ip`/`MC_PC` at 168 + 512, MINSIGSTKSZ 2376, sigset_t 128 B, SA_RESTORER
+    0x04000000.
 
 The user program is compiled and linked here (musl's own flags from
 userland/images/minifs/make_initramfs.py); the kernel is configured with
@@ -262,13 +267,18 @@ def judge(rep: Report, text: str, rc: int) -> None:
     want("sigmask-off", 40)
     want("sigmask-size", 128)
     want("mc-off", 168)
+    want("regs-off", 0)
     want("ip-off", 168 + 512)
+    want("mc-pc-off", 168 + 512)
     want("rd-off", 168)
     want("ra-off", 168 + 1024)
     want("rf-off", 168 + 1536)
-    # mcontext_t is the 2048-byte register file; sigcontext adds the uapi's
-    # four reserved words, so the kernel frame is 32 B larger than ours.
-    want("frame-size", 168 + 2048)
+    # The kernel uapi's sigcontext (= mcontext_t) is the 2048-byte register file
+    # plus four reserved words: 2080 B; ucontext_t is 168 + 2080 = 2248 B.
+    want("mc-size", 2080)
+    want("sigcontext-size", 2080)
+    want("userregs-size", 2048)
+    want("frame-size", 168 + 2080)
     want("sa-restorer-flag", 0x04000000)
 
     # Round 1: the frame image the handler was handed.
