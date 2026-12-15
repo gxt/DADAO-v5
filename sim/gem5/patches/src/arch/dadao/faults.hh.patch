@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/faults.hh b/src/arch/dadao/faults.hh
 new file mode 100644
-index 0000000..be7aa21
+index 0000000..a472fb2
 --- /dev/null
 +++ b/src/arch/dadao/faults.hh
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,150 @@
 +// DADAO faults (B0 decode + B1 execution).
 +#
 +// ILLI covers illegal/reserved encodings and B1 static legality violations;
@@ -17,6 +17,7 @@ index 0000000..be7aa21
 +#include <string>
 +
 +#include "arch/dadao/fs_machine.hh"
++#include "arch/dadao/pcstate.hh"
 +#include "arch/dadao/process.hh"
 +#include "arch/dadao/types.hh"
 +#include "base/logging.hh"
@@ -98,6 +99,33 @@ index 0000000..be7aa21
 +        fatal_if(process == nullptr,
 +                 "DADAO SE: MALIGN fault on a non-DADAO process");
 +        process->malignFault(tc, address);
++    }
++};
++
++/** Signal-handler entry taken at an instruction boundary inside
++ *  initiateAcc().
++ *
++ *  initiateAcc() cannot simply leave the redirected PC in ThreadContext: the
++ *  CPU's memory path (Minor's Execute::executeMemRefInst) snapshots the thread
++ *  PC around initiateAcc() and restores it afterwards.  Returning this fault
++ *  makes the CPU invoke it after that restore; the redirect then lands on the
++ *  handler with the exact sequential next PC (fault paths do not advance PC).
++ */
++class SignalTakenFault : public FaultBase
++{
++  private:
++    const Addr target;
++
++  public:
++    explicit SignalTakenFault(Addr addr) : target(addr) {}
++
++    FaultName name() const override { return "Signal handler entry"; }
++
++    void
++    invoke(ThreadContext *tc, const StaticInstPtr &) override
++    {
++        DadaoISA::PCState state(target);
++        tc->pcState(state);
 +    }
 +};
 +

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..c47722a
+index 0000000..d4d3561
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8676 @@
+@@ -0,0 +1,8705 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -437,16 +437,20 @@ index 0000000..c47722a
 +// struct sigaltstack: ss_sp(8), ss_flags(4)+pad(4), ss_size(8) = 24 B.
 +constexpr size_t GuestStacktSize = 24;
 +
-+// Signal frame: siginfo_t (128 B) then ucontext_t (1200 B).  Inside the
-+// ucontext, uc_mcontext sits at 168 and holds __gregs[129] = {pc, rd[0..63],
-+// rb[0..63]} -- exactly what musl's mcontext_t names.
++// Signal frame: siginfo_t (128 B) then ucontext_t (2248 B: 168 B header +
++// mcontext_t 2080 B, the kernel uapi's struct sigcontext).  uc_mcontext holds
++// four 64-slot register groups -- rd, rb, ra, rf at 0/512/1024/1536 -- plus
++// four reserved words; rb[0] is the saved IP (MC_PC).
 +constexpr size_t GuestSiginfoSize = 128;
-+constexpr size_t GuestUcontextSize = 1200;
++constexpr size_t GuestUcontextSize = 2248;
 +constexpr size_t GuestSigframeSize = GuestSiginfoSize + GuestUcontextSize;
++static_assert(GuestSigframeSize == MinSigStkSz,
++              "sigframe must fit in the minimum alternate-signal stack");
 +constexpr size_t GuestUcMcontext = 168;
-+constexpr size_t GuestMcPc = 0;
-+constexpr size_t GuestMcRd = 8;
-+constexpr size_t GuestMcRb = 8 + 8 * 64;
++constexpr size_t GuestMcRd = 0;
++constexpr size_t GuestMcRb = 8 * 64;
++constexpr size_t GuestMcRa = 2 * 8 * 64;
++constexpr size_t GuestMcRf = 3 * 8 * 64;
 +
 +// struct utsname (6 x 65 bytes) and the asm-generic 64-bit struct sysinfo
 +// payload (the 112 bytes the kernel fills; musl's struct has reserved room
@@ -4265,12 +4269,22 @@ index 0000000..c47722a
 +    return mode | (thread.altStackFlags & SsFlagBits);
 +}
 +
-+/** Redirect the guest PC (the same full-width write B5 branches use). */
++/** Redirect the guest PC (the same full-width write B5 branches use).
++ *
++ *  `pendingAdvance` is for a redirect issued inside the current instruction's
++ *  execute(), where the CPU's post-execute advancePC() (or Minor's
++ *  tryToBranch) will move pc from npc to target; setting npc = target makes
++ *  that single advance land on the handler/saved PC with npc = target + 4.
++ *  A redirect that is not followed by an advance of this thread (a parked
++ *  target thread woken by another thread's kill, or a fault delivery, which
++ *  does not advance PC) must leave pc = target with npc = target + 4.
++ */
 +void
-+redirectTo(ThreadContext *tc, Addr target)
++redirectTo(ThreadContext *tc, Addr target, bool pendingAdvance = true)
 +{
 +    DadaoISA::PCState state(target);
-+    state.npc(target);
++    if (pendingAdvance)
++        state.npc(target);
 +    tc->pcState(state);
 +}
 +
@@ -4380,7 +4394,8 @@ index 0000000..c47722a
 + */
 +bool
 +deliverSignal(ThreadContext *tc, DadaoISA::Process *process, int sig,
-+              Addr resumePc, int siCode, Addr faultAddr = 0)
++              Addr resumePc, int siCode, Addr faultAddr = 0,
++              bool pendingAdvance = true)
 +{
 +    auto &state = process->signals;
 +    DadaoISA::ThreadState &thread = threadOf(process, tc);
@@ -4447,12 +4462,17 @@ index 0000000..c47722a
 +    // handler runs with old | sa_mask | sig instead.
 +    writeBigEndian64(uc + 40, thread.blocked);
 +
-+    writeBigEndian64(uc + GuestUcMcontext + GuestMcPc, resumePc);
 +    for (unsigned i = 0; i < 64; ++i) {
 +        const uint64_t rdValue = (i == 0) ? 0 : tc->getReg(rd(i));
 +        const uint64_t rbValue = (i == 0) ? resumePc : tc->getReg(rb(i));
++        const uint64_t raValue =
++            tc->getReg(intReg(DadaoISA::int_reg::RaBase + i));
++        const uint64_t rfValue =
++            tc->getReg(RegId(DadaoISA::floatRegClass, i));
 +        writeBigEndian64(uc + GuestUcMcontext + GuestMcRd + 8 * i, rdValue);
 +        writeBigEndian64(uc + GuestUcMcontext + GuestMcRb + 8 * i, rbValue);
++        writeBigEndian64(uc + GuestUcMcontext + GuestMcRa + 8 * i, raValue);
++        writeBigEndian64(uc + GuestUcMcontext + GuestMcRf + 8 * i, rfValue);
 +    }
 +
 +    if (!writeGuestBlob(tc, frame, raw.data(), raw.size())) {
@@ -4491,7 +4511,7 @@ index 0000000..c47722a
 +    tc->setReg(rd(16), sig);
 +    tc->setReg(rb(16), frame);
 +    tc->setReg(rb(17), frame + GuestSiginfoSize);
-+    redirectTo(tc, action.handler);
++    redirectTo(tc, action.handler, pendingAdvance);
 +    return true;
 +}
 +
@@ -4699,7 +4719,7 @@ index 0000000..c47722a
 +    }
 +    const uint8_t *uc = raw.data() + GuestSiginfoSize;
 +
-+    const Addr pc = readBigEndian64(uc + GuestUcMcontext + GuestMcPc);
++    const Addr pc = readBigEndian64(uc + GuestUcMcontext + GuestMcRb);
 +    const uint64_t mask = readBigEndian64(uc + 40);
 +    if ((pc & 3) != 0) {
 +        warn("DADAO SE: rt_sigreturn with a corrupt frame at %#x", frame);
@@ -4731,6 +4751,15 @@ index 0000000..c47722a
 +                   readBigEndian64(uc + GuestUcMcontext + GuestMcRd + 8 * i));
 +        tc->setReg(rb(i),
 +                   readBigEndian64(uc + GuestUcMcontext + GuestMcRb + 8 * i));
++    }
++    for (unsigned i = 0; i < 64; ++i) {
++        uint64_t raValue =
++            readBigEndian64(uc + GuestUcMcontext + GuestMcRa + 8 * i);
++        if (i == 0)
++            raValue &= 0x003FFFFFFFFFFFFFULL;
++        tc->setReg(intReg(DadaoISA::int_reg::RaBase + i), raValue);
++        tc->setReg(RegId(DadaoISA::floatRegClass, i),
++                   readBigEndian64(uc + GuestUcMcontext + GuestMcRf + 8 * i));
 +    }
 +    redirectTo(tc, pc);
 +
@@ -5198,7 +5227,7 @@ index 0000000..c47722a
 +        if (thread.pendingCount[sig] == 0)
 +            thread.pending &= ~signalBit(sig);
 +        const Addr resumePc = tc->pcState().instAddr();
-+        deliverSignal(tc, process, sig, resumePc, siCode);
++        deliverSignal(tc, process, sig, resumePc, siCode, 0, false);
 +    } else if (interruptNanosleep(tc, process, thread) ||
 +               interruptPoll(tc, process, thread)) {
 +        // Same shape for nanosleep(2) and a parked ppoll/pselect6: EINTR (plus
@@ -5209,7 +5238,7 @@ index 0000000..c47722a
 +        if (thread.pendingCount[sig] == 0)
 +            thread.pending &= ~signalBit(sig);
 +        const Addr resumePc = tc->pcState().instAddr() + 4;
-+        deliverSignal(tc, process, sig, resumePc, siCode);
++        deliverSignal(tc, process, sig, resumePc, siCode, 0, false);
 +    }
 +    if (tc->status() == ThreadContext::Suspended)
 +        tc->activate();
@@ -7720,7 +7749,7 @@ index 0000000..c47722a
 +    // signal: build the frame, redirect the PC and return.  sigreturn resumes
 +    // at the faulting instruction, which faults again -- the same loop Linux
 +    // has for a handler that returns.
-+    if (!deliverSignal(tc, this, SigSegv, resumePc, siCode, vaddr)) {
++    if (!deliverSignal(tc, this, SigSegv, resumePc, siCode, vaddr, false)) {
 +        // SIG_DFL already terminated inside deliverSignal(); SIG_IGN is
 +        // undefined for SIGSEGV on Linux, so fail closed rather than let the
 +        // instruction silently retry forever.
@@ -7740,7 +7769,7 @@ index 0000000..c47722a
 +    // the same guest signal.  A handler may return (sigreturn resumes at the
 +    // faulting instruction, which faults again, as on Linux); SIG_DFL
 +    // terminates the guest with signal 7.
-+    if (!deliverSignal(tc, this, SigBus, resumePc, SiBusAdraln, vaddr)) {
++    if (!deliverSignal(tc, this, SigBus, resumePc, SiBusAdraln, vaddr, false)) {
 +        // SIG_DFL already terminated inside deliverSignal(); ignoring SIGBUS
 +        // is undefined on this ABI, so fail closed rather than let the
 +        // instruction silently re-fault forever.

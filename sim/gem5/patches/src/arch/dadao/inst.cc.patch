@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..cc126cf
+index 0000000..7db5eeb
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1900 @@
+@@ -0,0 +1,1886 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -1489,24 +1489,11 @@ index 0000000..cc126cf
 +        }
 +        if (done) {
 +            // A boundary interrupt/signal consumed the instruction before it
-+            // ran.  On an LSQ CPU a packet-less initiateAcc still reaches
-+            // completeAcc through the failed-request path; remember to skip
-+            // it there.  TimingSimpleCPU has no such completion: the
-+            // interrupt already redirected the PC.
-+            if (lsqOrderedCpu(tc)) {
-+                if (isa != nullptr)
-+                    isa->addRetSkip();
-+                // Minor only raises completeAcc(nullptr) for a packet-less
-+                // access when the memory predicate is false; that is exactly
-+                // the failed-request path used to advance the pop.
-+                xc->setMemAccPredicate(false);
-+            }
-+            // A Simple CPU's memref path does not call countInst() for a
-+            // packet-less initiateAcc, so mirror the instruction count here.
-+            // On an LSQ CPU this is a no-op (its ExecContext is not
-+            // SimpleExecContext) and completeAcc()/commit still count once.
++            // ran.  Hand the redirected PC to the CPU through a fault so the
++            // memory path's PC restore cannot drop it.
 +            countInstMirror(xc);
-+            return NoFault;
++            return std::make_shared<DadaoISA::SignalTakenFault>(
++                tc->pcState().instAddr());
 +        }
 +
 +        Gem5B1Context ctx(xc);
@@ -1574,7 +1561,8 @@ index 0000000..cc126cf
 +            // The interrupt/signal consumed the instruction: no packet, so no
 +            // register may be written and completeAcc() must not run.
 +            countInstMirror(xc);
-+            return NoFault;
++            return std::make_shared<DadaoISA::SignalTakenFault>(
++                tc->pcState().instAddr());
 +        }
 +        const Fault fault = initiateAtomic(xc, tc);
 +        if (fault != NoFault && isa != nullptr && isa->fieldTracing())
@@ -1601,16 +1589,13 @@ index 0000000..cc126cf
 +            if (fault != NoFault)
 +                return fault;
 +            if (done) {
-+                // An interrupt/signal was taken before the first element; the
-+                // CPU gets NoFault back with no packet, so the framework's
-+                // countInst() never runs: mirror it here (same rule as the
-+                // synchronous fallback and completeAcc).
++                // An interrupt/signal was taken before the first element: a
++                // fault stops the rest of the macroop through the CPU's
++                // stream change, and hands the redirected PC across the
++                // memory path's PC restore.
 +                countInstMirror(xc);
-+                if (isa != nullptr)
-+                    isa->setMacroAborted(true);
-+                if (isLastMicroop() && isa != nullptr)
-+                    isa->setMacroAborted(false);
-+                return NoFault;
++                return std::make_shared<DadaoISA::SignalTakenFault>(
++                    tc->pcState().instAddr());
 +            }
 +        } else if (isa != nullptr && isa->macroAborted()) {
 +            // Remaining elements of an aborted macroop: no packet either, so
@@ -1627,7 +1612,8 @@ index 0000000..cc126cf
 +            return fault;
 +        if (done) {
 +            countInstMirror(xc);
-+            return NoFault;
++            return std::make_shared<DadaoISA::SignalTakenFault>(
++                tc->pcState().instAddr());
 +        }
 +    }
 +

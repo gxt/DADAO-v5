@@ -139,7 +139,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-021（2026-12-16：Minor redirectTo/pendingAdvance + SignalTakenFault + SE 信号帧 2376/2248/2080 对齐；三例 QEMU/gem5 三 CPU 全 0，无 known-diff）
   title: >-
     【P3】QEMU 与 gem5 在 `pthread_cancel`/`pthread_cond_wait-cancel_ignored`/`raise-race` 三例执行路径
     差异未查（QEMU 0 vs gem5 135）。仅记录、无任务。

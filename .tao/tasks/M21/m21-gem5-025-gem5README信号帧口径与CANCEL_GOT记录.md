@@ -12,7 +12,7 @@
 ## 背景
 
 `m21-testcases-021` reviewer 发现：
-1. `sim/gem5/README.md` 仍描述旧 1200 B 信号帧与 `uc_mcontext.MC_PC`（实际 musl `ucontext_t` 2248 B、`uc_mcontext@168` 2080 B、`mcontext_t`/`sigcontext` 2080 B、`__dadao_user_regs` 2048 B、字段 `uc_mcontext.regs.MC_PC` 等，已由 `m21-testcases-019` 修正头）。
+1. `sim/gem5/README.md` 仍描述旧 1200 B 信号帧/`__gregs[129]`/`uc_mcontext.MC_PC`；`m21-gem5-021` 合入后 SE 信号帧实际为 **2376 B**（`ucontext` 2248、`mcontext_t` 2080、`uc_mcontext@168`，`rd/rb/ra/rf@0/512/1024/1536`，`MC_PC=rb[0]`），musl 头已由 `m21-testcases-019` 修正（`__dadao_user_regs` 2048）。
 2. `pthread_cancel.c` 的 `#ifdef CANCEL_GOT` 分支（`uc_mcontext.MC_GOT`）仅 `arch/sh` 定义，DADAO 未定义、未编译到；属既有死分支，记录口径（不擅自改 musl 源）。
 
 ## 目标
