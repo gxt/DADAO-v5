@@ -38,11 +38,11 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-021 | 2026-12-16 02:52 | Minor 信号投递/SE 信号帧修复（三例 QEMU/gem5 三 CPU 一致；ISS-m21-014 关闭） |
 | m21-testcases-021 | 2026-12-16 01:00 | musl sigframe 探针与 2048 几何断言更新（2248/168/2080/2048/680；K5 41/41） |
 | m21-gem5-020 | 2026-12-16 00:52 | Minor 激活线程集：string_memcpy n1/n64 1.00×、probe-spin 1.01×、IntMM 1.02×（ISS-m21-009 关闭） |
 | m21-testcases-020 | 2026-12-16 00:40 | 剩余 4 处退出分类内嵌收口（共享 classify_guest_exit；A/B 54,540 格零差异） |
 | m21-testcases-019 | 2026-12-16 00:19 | musl ucontext/mcontext ABI 类型修复（api/main PASS；337 pass 334→335 blocked 1→0） |
-| m21-gem5-021 | 2026-12-16 02:52 | Minor 信号投递/SE 信号帧修复（三例 QEMU/gem5 三 CPU 一致；ISS-m21-014 关闭） |
 | m21-chipyard-058 | 2026-12-15 23:59 | MEM 辅助读口寄存边界（50M 旧族 100→0；100M 5→0；S18=(1,6,3)） |
 | m21-testcases-018 | 2026-12-15 23:37 | guest_signal_death/classify_exit 与 4 driver 合并（DRY；A/B 18,187 格零差异） |
 | m21-gem5-019 | 2026-12-15 23:17 | Minor-SE 半主机 pending-store 读/写 overlay（ISS-m21-021 关闭；FS275×3 零回归） |
