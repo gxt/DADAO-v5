@@ -2,7 +2,7 @@
 
 **模块**：chipyard
 **项目里程碑**：M21
-**依赖**：`m21-chipyard-049`（规格 T1）、`051`（主干 T3）；同组件串行
+**依赖**：`m21-chipyard-049`（规格 T1）、`051`（主干 T3）、`052`（MEM 拆分 T4）；同组件串行
 **可并行分片**：否（`WuqingWriteback`/`WuqingWbQueue`/`WuqingMdu`/`WuqingCore`）
 **预估**：16–24 h
 **档位**：大改（复核 ≤60 min）
@@ -17,6 +17,16 @@
 - **4A**：MDU 完成 → 统一写回队列（wbq/WB 仲裁），WB 写口只从队列取；MDU 指令的架构退休/FCSR sticky 统一在 WB commit（不得完成即架构写/发射即退休）；单元延迟结构不变。
 - **5A**：RAS 保持 DADAO 架构状态（ID 读、EX 判定、WB 提交更新），读改写与提交顺序显式。
 - 保留 041/042/048 已落地的 RegFile/RAS 写口与 tag 丢弃机制，但把 `pushYoung`/`rasConflict` 等隐式兜底改成显式接口；拍数按实测重标。
+
+## 052/051 接口约束（必须保持；来自 051/052 验收）
+
+1. `io.in.ready = state===IDLE && !mem2wbValid && !io.hold` 的「WB 空才接受」不可破（三档前推 `memValid`/`wbStageValid` 分层依赖）。
+2. `curValid/curDstInfo` 覆盖全部在途子状态（`SINGLE/ITER/(PUSH && pushAfter != IDLE)`）；本件若让 `PUSH` 回流其他子状态，须同步扩 `curValid` 并更新 `struct_check` 的 `memory-cur-valid`；`mcOlderBusy := ex2memValid || mem2wbValid || curValid` 保持。
+3. `ctrlRedirectValid` 保持接受拍/`ret MemRAS` 响应拍组合脉冲且被 `wbRedirect` 屏蔽。
+4. Gewu 单口 `cfxAddrEn`/`cfxWEn`/`excp*`/`escape*` 仲裁时序本件不动（架构写迁 WB 归 054）。
+5. `struct_check` 四条 `memory-*` 断言与 `WuqingMemory` 三子块边界断言继续成立/同步更新。
+6. **输入绑定**：改 `WuqingMemory`/`WuqingCore`/`WuqingWriteback` 后必须从交付源重建 SoC sim 并同步证据生成 SV/elaboration 日志；`run.sh` 必须做**私有树新构建 SV vs 证据 SV 逐 md5 对账**（右端不得是证据快照自身，禁同源自比）与新建 sim 实跑全部证据。
+7. 允许 `WuqingPipeHarness` 维持保编译（历史 bench 未接新链，已在 051 遗留登记），但 SoC 证据须完整。
 
 ## 目标
 

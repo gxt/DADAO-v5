@@ -1,32 +1,29 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..5c8ebd2
+index 0000000..c11a024
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,761 @@
+@@ -0,0 +1,1140 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
-+// `docs/core-wuqing-microarch.md` §2.6 / §5.5.
++// `docs/core-wuqing-microarch.md` §2.5 / §5.5.
 +//
-+// MEM owns
++// MEM is split into three cooperating blocks:
 +//
-+//   * the single-element `ld.*` / `st.*` access (big-endian byte lanes,
-+//     natural alignment, MALIGN),
-+//   * `ldm` / `stm` block transfers, one element per SRAM round trip, with the
-+//     spec's "partial effect" rule (an exception after k elements leaves those
-+//     k elements effective, `spec/SimRISC-01 §1`),
-+//   * `lr` / `sc` with the one-entry `{addr, width}` reservation
-+//     (`spec/SimRISC-12 §1`, `ADR-0054` D1/D2),
-+//   * `fence` as a drain barrier,
-+//   * the `trap` frame / `escape` exit-intent / `cfx2rc` write Gewu ports,
-+//   * the MemRAS read (`ra0.MRPTR != 0`, `ret` target arrives here),
-+//   * pushes every destination into the write-back queue (`rrrr` two entries,
-+//     `ldm`/block copies N), so WB can spread them one per cycle.
++//   * `WuqingMemSingle` — the single-access level: `ld.*` / `st.*`, `lr`/`sc`,
++//     spill push, `ra0` MemRAS read and `fence`, one request/response
++//     handshake per instruction (big-endian byte lanes, natural alignment,
++//     the one-entry `{addr, width}` reservation),
++//   * `WuqingMemIter` — the iterator sub-block: `ldm`/`stm` block transfers
++//     (one SRAM beat per 8 bytes, unpacking/packing narrow elements),
++//     block copies (`rd2rd`/`rb2rb`/`rf2rf`) and classification
++//     (`ftcls`/`focls`), one element per cycle,
++//   * `WuqingMemExcept` — exception detection/aggregation and the Gewu event
++//     outputs; the observed exception is carried to WB on `mem2wb`.
 +//
-+// Exceptions are detected here for the memory path; the frame itself is
-+// written by `gewu` on `excp.valid` (the "MEM writes the frame" leg of the
-+// three-way split) and WB performs the redirect/flush at commit.
++// The top level owns the instruction acceptance, the write-back queue stream
++// and the `mem2wb` register boundary.
 +
 +package wuqing
 +
@@ -78,7 +75,8 @@ index 0000000..5c8ebd2
 +  val flush = Input(Bool())
 +  /** An older instruction is committing a redirect; do not start new work. */
 +  val hold = Input(Bool())
-+  // auxiliary register read (stm element source, ld.t-rf old value, block copy)
++  // auxiliary register read (stm element source, ldm/narrow load old value,
++  // block copy / classify source)
 +  val auxGrp = Output(UInt(2.W))
 +  val auxIdx = Output(UInt(6.W))
 +  val auxData = Input(UInt(64.W))
@@ -106,7 +104,7 @@ index 0000000..5c8ebd2
 +  val ctrlRedirectTarget = Output(UInt(64.W))
 +  /** The MEM stage currently holds an instruction that updates RAS state. */
 +  val rasBusy = Output(Bool())
-+  /** A multi-cycle instruction is held in MEM (`cur`) with a destination. */
++  /** A multi-cycle instruction is held in MEM with a destination. */
 +  val curValid = Output(Bool())
 +  val curDstInfo = Output(new WuqingDstInfo)
 +}
@@ -119,154 +117,38 @@ index 0000000..5c8ebd2
 +
 +object WuqingMemState {
 +  val IDLE = 0
-+  val MEM = 1
-+  val BLK = 2
-+  val COPY = 3
-+  val FENCE = 4
-+  val PUSH = 5
-+  val CLASSIFY = 6
++  val SINGLE = 1
++  val ITER = 2
++  val PUSH = 3
 +}
 +
-+class WuqingMemory(params: WuqingParams) extends Module {
-+  val io = IO(new WuqingMemoryIO(params))
-+  // `ftcls`/`focls` classify one `rf` element per cycle into `rd`
-+  // (`spec/SimRISC-07 §5`); the auxiliary read port is free while MEM owns the
-+  // instruction.  The input is the captured element: the class code is produced
-+  // in the push cycle, one cycle after the read.
-+  val classifier = Module(new WumingClassify)
++object WuqingMemKind {
++  val NONE = 0
++  val EXC = 1
++  val TRAP_FAULT = 2
++  val TRAP_OK = 3
++  val ESCAPE_FAULT = 4
++  val ESCAPE_OK = 5
++  val CFX2RC_FAULT = 6
++  val CFX2RC_OK = 7
++  val FENCE = 8
++  val FCLASS = 9
++  val SC_HIT = 10
++  val SC_MISS = 11
++  val SPILL = 12
++  val MEMRAS = 13
++  val LOAD = 14
++  val STORE = 15
++  val LR = 16
++  val BLKLOAD = 17
++  val BLKSTORE = 18
++  val COPY = 19
++  val NORMAL = 20
++}
 +
-+  // ---- architectural reservation (lr/sc) ----------------------------------
-+  val resvValid = RegInit(false.B)
-+  val resvAddr = RegInit(0.U(48.W))
-+  val resvWidth = RegInit(0.U(2.W))
-+
-+  // ---- FSM ----------------------------------------------------------------
-+  val state = RegInit(WuqingMemState.IDLE.U(3.W))
-+  val cur = RegInit(0.U.asTypeOf(new WuqingExToMem))
-+  val memPhase = RegInit(WuqingMemPhase.SINGLE.U(2.W))
-+  val blkIdx = RegInit(0.U(6.W))
-+  val mem2wb = RegInit(0.U.asTypeOf(new WuqingMemToWb))
-+  val mem2wbValid = RegInit(false.B)
-+
-+  // One memory request at a time; the response has no address, so the
-+  // request parameters are captured at the A handshake.
-+  val reqIssued = RegInit(false.B)
-+  val reqAddr = RegInit(0.U(48.W))
-+  val reqSize = RegInit(0.U(2.W))
-+  val reqWe = RegInit(false.B)
-+
-+  // Write-back queue push handshake.
-+  val pushValid = RegInit(false.B)
-+  val pushEntry = RegInit(0.U.asTypeOf(new WuqingWbEntry))
-+  val pushAfter = RegInit(WuqingMemState.IDLE.U(3.W))
-+  val pendingValid = RegInit(false.B)
-+  val pendingEntry = RegInit(0.U.asTypeOf(new WuqingWbEntry))
-+
-+  val reqValid = WireDefault(false.B)
-+  val reqBits = WireDefault(0.U.asTypeOf(new WuqingMemReq))
-+  val auxGrp = WireDefault(0.U(2.W))
-+  val auxIdx = WireDefault(0.U(6.W))
-+  io.auxGrp := auxGrp
-+  io.auxIdx := auxIdx
-+  // The auxiliary read must obey the 0-register rules of `spec/SimRISC-00
-+  // §2.1-§2.4` (the ID mux only owns `rf0`): a block copy / block store whose
-+  // source is `rb0` reads *this* instruction's IP, `ra0` reads
-+  // `RACNT || MRPTR`, and `rd0` reads 0.
-+  val auxVal = Mux(auxGrp === WuqingRegGrp.RD.U && auxIdx === 0.U, 0.U(64.W),
-+    Mux(auxGrp === WuqingRegGrp.RB.U && auxIdx === 0.U, cur.ip,
-+      Mux(auxGrp === WuqingRegGrp.RA.U && auxIdx === 0.U,
-+        Cat(0.U(10.W), io.racnt, io.mrptr), io.auxData)))
-+
-+  // Auxiliary read value of the cycle that drove `auxGrp`/`auxIdx` (not of the
-+  // push cycle).  Written only in the copy/classify read cycle, so a push that
-+  // waits for the write-back queue keeps its element.  The value is the one
-+  // ID/RAS returned, 0-register synthesis included
-+  // (`spec/SimRISC-00 §2.1-§2.4`).
-+  val auxCaptured = RegInit(0.U(64.W))
-+  // 0 = `pushEntry.data`, 1 = `auxCaptured`, 2 = the captured element's class.
-+  val pushAuxKind = RegInit(0.U(2.W))
-+  classifier.io.isFo := cur.opWidth === 3.U
-+  classifier.io.in := auxCaptured
-+
-+  io.memReq.valid := reqValid && !reqIssued
-+  io.memReq.bits := reqBits
-+  io.memResp.ready := reqIssued
-+  val respFire = io.memResp.valid && io.memResp.ready
-+  when(io.memReq.fire) {
-+    reqIssued := true.B
-+    reqAddr := reqBits.addr
-+    reqSize := reqBits.size
-+    reqWe := reqBits.we
-+  }
-+  when(respFire) { reqIssued := false.B }
-+
-+  io.wbqPush.valid := pushValid
-+  io.wbqPush.bits := pushEntry
-+  // Block copy / classify pushes carry the captured value (or its class code),
-+  // not `pushEntry.data`: the value exists only after the read cycle, and the
-+  // push may wait for the queue.
-+  when(pushAuxKind === 1.U) { io.wbqPush.bits.data := auxCaptured }
-+  when(pushAuxKind === 2.U) { io.wbqPush.bits.data := classifier.io.out.pad(64) }
-+
-+  // ---- event / Gewu wires --------------------------------------------------
-+  val excpValid = WireDefault(false.B)
-+  val excpTargetSel = WireDefault(0.U(2.W))
-+  val excpTargetHa = WireDefault(0.U(6.W))
-+  val excpCause = WireDefault(0.U(64.W))
-+  val excpInfo = WireDefault(0.U(64.W))
-+  val escapeValid = WireDefault(false.B)
-+  val escapeHa = WireDefault(0.U(6.W))
-+  val cfxAddrEn = WireDefault(false.B)
-+  val cfxAddrHa = WireDefault(0.U(6.W))
-+  val cfxAddrCg = WireDefault(0.U(6.W))
-+  val cfxAddrRc = WireDefault(0.U(6.W))
-+  val cfxWEn = WireDefault(false.B)
-+  val ctrlRedirectValid = WireDefault(false.B)
-+  val ctrlRedirectTarget = WireDefault(0.U(64.W))
-+
-+  io.excpValid := excpValid
-+  io.excpTargetSel := excpTargetSel
-+  io.excpTargetHa := excpTargetHa
-+  io.excpCause := excpCause
-+  io.excpCauseIp := Mux(state === WuqingMemState.IDLE.U, io.in.bits.ip, cur.ip)
-+  io.excpInfo := excpInfo
-+  io.escapeValid := escapeValid
-+  io.escapeHa := escapeHa
-+  io.cfxAddrEn := cfxAddrEn
-+  io.cfxAddrHa := cfxAddrHa
-+  io.cfxAddrCg := cfxAddrCg
-+  io.cfxAddrRc := cfxAddrRc
-+  io.cfxWEn := cfxWEn
-+  io.cfxWdata := Mux(state === WuqingMemState.IDLE.U, io.in.bits.cfxWdata, cur.cfxWdata)
-+  io.ctrlRedirectValid := ctrlRedirectValid
-+  io.ctrlRedirectTarget := ctrlRedirectTarget
-+  io.rasBusy := state =/= WuqingMemState.IDLE.U &&
-+    (cur.ctrl === WuqingCtrlKind.CALL.U || cur.ctrl === WuqingCtrlKind.RET.U ||
-+      cur.rasOp =/= WuqingRasOp.NONE.U || memPhase === WuqingMemPhase.SPILL.U ||
-+      memPhase === WuqingMemPhase.MEMRAS.U)
-+  io.curValid := state === WuqingMemState.MEM.U ||
-+    state === WuqingMemState.BLK.U || state === WuqingMemState.FENCE.U ||
-+    state === WuqingMemState.COPY.U || state === WuqingMemState.CLASSIFY.U ||
-+    (state === WuqingMemState.PUSH.U && pushAfter =/= WuqingMemState.IDLE.U)
-+  io.curDstInfo := cur.dstInfo
-+  io.curSeq := Mux(state === WuqingMemState.IDLE.U, io.in.bits.seq, cur.seq)
-+  io.curRf0 := (state =/= WuqingMemState.IDLE.U) &&
-+    cur.dst0Grp === WuqingRegGrp.RF.U && cur.dst0 === 0.U
-+  io.dbgCurMem := cur.mem
-+  io.dbgCurSize := cur.memSize
-+  io.dbgCurDst := cur.dst0
-+  io.dbgCurDstGrp := cur.dst0Grp
-+  io.dbgLoadVal := loadValue(io.memResp.bits.rdata, reqAddr(2, 0), cur.memSize,
-+    cur.inst(26, 24) >= 3.U && cur.inst(26, 24) <= 5.U)
-+  io.dbgBeatVal := beatValue(io.memResp.bits.rdata, reqAddr(2, 0), cur.memSize)
-+  io.dbgOff := reqAddr(2, 0)
-+  io.dbgBlkCount := cur.blkCount
-+  io.dbgBlkIdx := blkIdx
-+  io.dbgState := state
-+  io.dbgCurStData := cur.stData
-+  io.dbgReqWdata := reqBits.wdata
-+
-+  // ---- helpers -------------------------------------------------------------
++/** Shared MEM value helpers (big-endian lane slicing, write-back entries and
++  * the `WuqingMemToWb` result builders). */
++trait WuqingMemHelpers {
 +  /** Slice of a full beat at `off`, big-endian byte order. */
 +  def beatValue(data: UInt, off: UInt, size: UInt): UInt = {
 +    val shifted = (data >> (off << 3))(63, 0)
@@ -304,24 +186,6 @@ index 0000000..5c8ebd2
 +    e.tag := tag
 +    e
 +  }
-+
-+  def startPush(first: WuqingWbEntry, after: UInt,
-+                secondEntry: Option[WuqingWbEntry] = None, auxKind: Int = 0): Unit = {
-+    pushValid := true.B
-+    pushEntry := first
-+    pushAfter := after
-+    pendingValid := secondEntry.isDefined.B
-+    secondEntry.foreach(e => pendingEntry := e)
-+    pushAuxKind := auxKind.U
-+    state := WuqingMemState.PUSH.U
-+  }
-+
-+  /** Record the architectural result; not the state (see `done`). */
-+  def finish(r: WuqingMemToWb): Unit = {
-+    mem2wb := r
-+    mem2wbValid := true.B
-+  }
-+  def done(): Unit = { state := WuqingMemState.IDLE.U }
 +
 +  def baseResult(src: WuqingExToMem): WuqingMemToWb = {
 +    val r = WireDefault(0.U.asTypeOf(new WuqingMemToWb))
@@ -366,277 +230,157 @@ index 0000000..5c8ebd2
 +    r
 +  }
 +
-+  /** Fault: frame to the run-mode monitor, redirect to its vector. */
-+  def raiseFault(src: WuqingExToMem, cause: UInt, info: UInt): Unit = {
-+    excpValid := true.B
-+    excpTargetSel := 0.U
-+    excpCause := cause.pad(64)
-+    excpInfo := info
-+    resvValid := false.B
-+    finish(faultResult(src, cause, info, io.entryVectorMonitor))
-+    done()
++  def wBytes(size: UInt): UInt = MuxLookup(size, 1.U(4.W))(Seq(
++    0.U -> 1.U(4.W), 1.U -> 2.U(4.W), 2.U -> 4.U(4.W), 3.U -> 8.U(4.W)))
++
++  /** Element value's big-endian bytes aligned to the top of a 64-bit beat
++    * word (byte 0 at `[63:56]`). */
++  def alignBeatTop(v: UInt, size: UInt): UInt = MuxLookup(size, v)(Seq(
++    0.U -> Cat(v(7, 0), 0.U(56.W)),
++    1.U -> Cat(v(15, 0), 0.U(48.W)),
++    2.U -> Cat(v(31, 0), 0.U(32.W)),
++    3.U -> v))
++
++  /** Place one element's big-endian bytes at beat byte offset `off`. */
++  def placeBeat(v: UInt, size: UInt, off: UInt): UInt =
++    (alignBeatTop(v, size) >> (off << 3))(63, 0)
++
++  /** Byte-lane mask of one element at beat byte offset `off`. */
++  def beatLaneMask(size: UInt, off: UInt): UInt = {
++    val ones = ((1.U(9.W) << wBytes(size)) - 1.U)(7, 0)
++    (ones << off)(7, 0)
++  }
++}
++
++/** Single-access level (`ld.*` / `st.*`, `lr`/`sc`, spill push, MemRAS read,
++  * `fence`).  One SRAM request/response handshake per instruction; the
++  * response is consumed at the register boundary and the result is registered
++  * by the caller. */
++class WuqingMemSingleResult extends Bundle {
++  val valid = Bool()
++  val fault = Bool()
++  val faultCause = UInt(16.W)
++  val faultInfo = UInt(64.W)
++  val wb = new WuqingMemToWb
++  val pushValid = Bool()
++  val pushEntry = new WuqingWbEntry
++  val redirect = Bool()
++  val redirectTarget = UInt(64.W)
++  val resvSet = Bool()
++  val resvAddr = UInt(48.W)
++  val resvWidth = UInt(2.W)
++}
++
++class WuqingMemSingleIO extends Bundle {
++  val start = Input(Bool())
++  val startBits = Input(new WuqingExToMem)
++  val startFence = Input(Bool())
++  val startPhase = Input(UInt(2.W))
++  val flush = Input(Bool())
++  val wbqEmpty = Input(Bool())
++  val racnt = Input(UInt(6.W))
++  val mrptr = Input(UInt(48.W))
++  val auxData = Input(UInt(64.W))
++  val auxGrp = Output(UInt(2.W))
++  val auxIdx = Output(UInt(6.W))
++  val memReq = Decoupled(new WuqingMemReq)
++  val memResp = Flipped(Decoupled(new WuqingMemResp))
++  val resvClear = Input(Bool())
++  val scCheckAddr = Input(UInt(48.W))
++  val scCheckSize = Input(UInt(2.W))
++  val scHit = Output(Bool())
++  val result = Output(new WuqingMemSingleResult)
++  val dbgOff = Output(UInt(3.W))
++  val dbgLoadVal = Output(UInt(64.W))
++  val dbgBeatVal = Output(UInt(64.W))
++}
++
++class WuqingMemSingle extends Module with WuqingMemHelpers {
++  val io = IO(new WuqingMemSingleIO)
++
++  val sIdle :: sReq :: sWait :: sFence :: Nil = Enum(4)
++  val state = RegInit(sIdle)
++  val curR = RegInit(0.U.asTypeOf(new WuqingExToMem))
++  val phaseR = RegInit(WuqingMemPhase.SINGLE.U(2.W))
++  val reqAddr = RegInit(0.U(48.W))
++  val reqSize = RegInit(0.U(2.W))
++  val reqWe = RegInit(false.B)
++
++  // One-entry reservation `{addr, width}` (`spec/SimRISC-12 §1`).
++  val resvValid = RegInit(false.B)
++  val resvAddr = RegInit(0.U(48.W))
++  val resvWidth = RegInit(0.U(2.W))
++  io.scHit := resvValid && resvAddr === io.scCheckAddr &&
++    resvWidth === io.scCheckSize
++
++  val isSpill = phaseR === WuqingMemPhase.SPILL.U
++  val isMemRas = phaseR === WuqingMemPhase.MEMRAS.U
++  val isStore = curR.mem === WuqingMem.STORE.U || curR.mem === WuqingMem.SC.U
++  val reqAddrSel = Mux(isSpill, curR.rasSpillAddr,
++    Mux(isMemRas, io.mrptr, curR.singleAddr))
++  val reqSizeSel = Mux(isSpill || isMemRas, 3.U(2.W), curR.memSize)
++  val reqWeSel = isSpill || isStore
++  val reqWdataSel = Mux(isSpill, curR.rasSpill, curR.stData)
++
++  io.memReq.valid := state === sReq
++  io.memReq.bits.we := reqWeSel
++  io.memReq.bits.size := reqSizeSel
++  io.memReq.bits.addr := reqAddrSel
++  io.memReq.bits.wdata := reqWdataSel
++  io.memReq.bits.wmask := 0.U
++  io.memResp.ready := state === sWait
++
++  io.auxGrp := 0.U(2.W)
++  io.auxIdx := 0.U(6.W)
++  when(state === sWait && curR.mem === WuqingMem.LOAD.U &&
++    curR.dst0Grp === WuqingRegGrp.RF.U && curR.memSize < 3.U) {
++    io.auxGrp := curR.dst0Grp
++    io.auxIdx := curR.dst0
 +  }
 +
-+  /** An exception whose entry target is the current cfx (`CFXESC`). */
-+  def raiseCurrentFault(src: WuqingExToMem, cause: UInt, info: UInt): Unit = {
-+    excpValid := true.B
-+    excpTargetSel := 1.U
-+    excpCause := cause.pad(64)
-+    excpInfo := info
-+    resvValid := false.B
-+    finish(faultResult(src, cause, info, io.entryVector))
-+    done()
++  io.dbgOff := reqAddr(2, 0)
++  io.dbgLoadVal := loadValue(io.memResp.bits.rdata, reqAddr(2, 0),
++    curR.memSize, curR.inst(26, 24) >= 3.U && curR.inst(26, 24) <= 5.U)
++  io.dbgBeatVal := beatValue(io.memResp.bits.rdata, reqAddr(2, 0),
++    curR.memSize)
++
++  val result = WireDefault(0.U.asTypeOf(new WuqingMemSingleResult))
++
++  val respFire = state === sWait && io.memResp.valid
++  when(state === sFence && io.wbqEmpty && !io.flush) {
++    result.valid := true.B
++    result.wb := baseResult(curR)
 +  }
-+
-+  // ---- input acceptance ----------------------------------------------------
-+  io.in.ready := state === WuqingMemState.IDLE.U && !mem2wbValid && !io.hold
-+  val ib = io.in.bits
-+  val accept = io.in.valid && io.in.ready
-+
-+  // The semihosting `trap` carries its service number in
-+  // rd16 (contract-semihosting §2).  A trap uses no source operand, so the
-+  // auxiliary read port is free to fetch it in the accept cycle; the two exit
-+  // services mark the record the reference producers stop before.
-+  val semiWindow = ib.cfx === WuqingCfx.TRAP.U && ib.cfxHa === 3.U &&
-+    ib.inst(17, 8) === "h3ff".U
-+  val semiExitOp = io.auxData(7, 0)
-+  val semiExitNow = semiWindow &&
-+    (semiExitOp === "h18".U || semiExitOp === "h20".U)
-+  io.semiExit := accept && semiExitNow
-+  io.semiExitSeq := ib.seq
-+  when(accept && semiWindow) {
-+    auxGrp := WuqingRegGrp.RD.U
-+    auxIdx := 16.U
-+  }
-+
-+  when(io.flush) {
-+    state := WuqingMemState.IDLE.U
-+    mem2wbValid := false.B
-+    reqIssued := false.B
-+    pushValid := false.B
-+    pendingValid := false.B
-+    pushAuxKind := 0.U
-+    blkIdx := 0.U
-+  }.elsewhen(accept) {
-+    blkIdx := 0.U
-+    // Any control transfer whose EX-resolved target is carried in ex2mem
-+    // redirects from MEM when it is accepted, independent of which MEM path
-+    // (e.g. a C3b spill call) it takes.
-+    when(ib.exRedirect) {
-+      ctrlRedirectValid := true.B
-+      ctrlRedirectTarget := ib.nextIp
-+    }
-+    when(ib.exc =/= WuqingExc.NONE.U) {
-+      raiseFault(ib, ib.exc, ib.excInfo)
-+    }.elsewhen(ib.cfx === WuqingCfx.TRAP.U) {
-+      cfxAddrEn := true.B
-+      cfxAddrHa := ib.cfxHa
-+      cfxAddrCg := ib.cfxCg
-+      cfxAddrRc := ib.cfxRc
-+      // `trap` to a cfx this profile does not implement is ILLI, not CFXREG
-+      // (`spec/Kaiwu`; `trap_ciii_cfx` cfx0/5/32 fault cases).
-+      when(!io.cfxImplemented) {
-+        raiseFault(ib, WuqingExc.ILLI.U, ib.inst)
-+      }.elsewhen(io.trapDenied) {
-+        raiseFault(ib, WuqingExc.CFXPERM.U, ib.ip)
-+      }.otherwise {
-+        excpValid := true.B
-+        excpTargetSel := 2.U
-+        excpTargetHa := ib.cfxHa
-+        excpCause := WuqingExc.CFXTRAP.U(64.W)
-+        excpInfo := ib.inst.pad(64)   // cause_info = 指令编码 (DADAO-12 §3.5)
-+        resvValid := false.B
-+        finish(faultResult(ib, WuqingExc.CFXTRAP.U, ib.cfxInfo,
-+          io.entryVectorExplicit))
-+        done()
-+      }
-+    }.elsewhen(ib.cfx === WuqingCfx.ESCAPE.U) {
-+      cfxAddrEn := true.B
-+      cfxAddrHa := ib.cfxHa
-+      cfxAddrCg := ib.cfxCg
-+      cfxAddrRc := ib.cfxRc
-+      escapeHa := ib.cfxHa
-+      // The `cfxha` operand must name a cfx this profile implements; an
-+      // allocated-but-unimplemented one is ILLI (not CFXESC, which is for a
-+      // mode/target/exit-intent problem of an implemented current cfx).
-+      when(!io.cfxImplemented) {
-+        raiseFault(ib, WuqingExc.ILLI.U, ib.inst)
-+      }.elsewhen(io.escapeLegal) {
-+        escapeValid := true.B
-+        resvValid := false.B
-+        finish(faultResult(ib, 0.U, 0.U, io.escapeTarget))
-+        mem2wb.exc := 0.U
-+        mem2wb.redirectAtWb := true.B
-+        mem2wb.redirectTarget := io.escapeTarget
-+        mem2wb.nextIp := io.escapeTarget
-+        done()
-+      }.otherwise {
-+        raiseCurrentFault(ib, WuqingExc.CFXESC.U, ib.inst)
-+      }
-+    }.elsewhen(ib.cfx === WuqingCfx.CFX2RC.U) {
-+      cfxAddrEn := true.B
-+      cfxAddrHa := ib.cfxHa
-+      cfxAddrCg := ib.cfxCg
-+      cfxAddrRc := ib.cfxRc
-+      when(io.cfxPermDenied) {
-+        raiseFault(ib, WuqingExc.CFXPERM.U, ib.ip)
-+      }.elsewhen(!io.cfxWriteOk) {
-+        raiseFault(ib, WuqingExc.CFXREG.U, ib.inst)
-+      }.otherwise {
-+        cfxWEn := true.B
-+        finish(baseResult(ib))
-+        done()
-+      }
-+    }.elsewhen(ib.cfx === WuqingCfx.FENCE.U) {
-+      cur := ib
-+      state := WuqingMemState.FENCE.U
-+    }.elsewhen(ib.alu === WuqingAlu.FCLASS.U) {
-+      // Block classification: `immu6` 1-63 elements, rd <- class(rf).
-+      cur := ib
-+      finish(baseResult(ib))
-+      state := WuqingMemState.CLASSIFY.U
-+    }.elsewhen(ib.mem === WuqingMem.SC.U) {
-+      val hit = resvValid && resvAddr === ib.singleAddr && resvWidth === ib.memSize
-+      resvValid := false.B
-+      when(hit) {
-+        cur := ib
-+        memPhase := WuqingMemPhase.SINGLE.U
-+        state := WuqingMemState.MEM.U
-+      }.otherwise {
-+        finish(baseResult(ib))
-+        startPush(entry(WuqingRegGrp.RD.U, ib.dst0, 1.U, ib.seq), WuqingMemState.IDLE.U)
-+      }
-+    }.elsewhen(ib.rasOp === WuqingRasOp.SPILLPUSH.U) {
-+      cur := ib
-+      memPhase := WuqingMemPhase.SPILL.U
-+      state := WuqingMemState.MEM.U
-+    }.elsewhen(ib.ctrl === WuqingCtrlKind.RET.U &&
-+      ib.rasOp === WuqingRasOp.NONE.U) {
-+      cur := ib
-+      memPhase := WuqingMemPhase.MEMRAS.U
-+      state := WuqingMemState.MEM.U
-+    }.elsewhen(ib.mem === WuqingMem.LOAD.U || ib.mem === WuqingMem.STORE.U ||
-+      ib.mem === WuqingMem.LR.U) {
-+      cur := ib
-+      memPhase := WuqingMemPhase.SINGLE.U
-+      state := WuqingMemState.MEM.U
-+    }.elsewhen(ib.mem === WuqingMem.BLOCKLOAD.U ||
-+      ib.mem === WuqingMem.BLOCKSTORE.U) {
-+      cur := ib
-+      state := WuqingMemState.BLK.U
-+    }.elsewhen(ib.alu === WuqingAlu.PASS.U && ib.blkCount =/= 0.U) {
-+      cur := ib
-+      finish(baseResult(ib))
-+      state := WuqingMemState.COPY.U
-+    }.otherwise {
-+      val r = baseResult(ib)
-+      r.nextIp := ib.nextIp
-+      r.rasOp := ib.rasOp
-+      r.rasData := ib.rasData
-+      finish(r)
-+      when(ib.wbEn) {
-+        when(ib.wbCnt === 2.U) {
-+          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq), WuqingMemState.IDLE.U,
-+            Some(entry(ib.dst1Grp, ib.dst1, ib.res1, ib.seq)))
-+        }.otherwise {
-+          startPush(entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq), WuqingMemState.IDLE.U)
-+        }
-+      }.otherwise {
-+        done()
-+      }
-+    }
-+  }
-+
-+  // ---- sPUSH ---------------------------------------------------------------
-+  when(state === WuqingMemState.PUSH.U) {
-+    when(io.wbqPush.fire) {
-+      when(pendingValid) {
-+        pushEntry := pendingEntry
-+        pendingValid := false.B
-+        pushAuxKind := 0.U
-+      }.otherwise {
-+        pushValid := false.B
-+        pushAuxKind := 0.U
-+        state := pushAfter
-+      }
-+    }
-+  }
-+
-+  // ---- sFENCE --------------------------------------------------------------
-+  when(state === WuqingMemState.FENCE.U && !mem2wbValid) {
-+    when(io.wbqEmpty) {
-+      finish(baseResult(cur))
-+      done()
-+    }
-+  }
-+
-+  // ---- sCOPY (PASS block copy, one destination per cycle) ------------------
-+  when(state === WuqingMemState.COPY.U && !pushValid) {
-+    auxGrp := cur.srcGrp
-+    auxIdx := cur.srcIdx + blkIdx
-+    auxCaptured := auxVal
-+    val last = blkIdx === (cur.blkCount - 1.U)
-+    startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, 0.U, cur.seq),
-+      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.COPY.U), auxKind = 1)
-+    blkIdx := blkIdx + 1.U
-+  }
-+
-+  // ---- sCLASSIFY (`ftcls`/`focls`, one element per cycle) ------------------
-+  when(state === WuqingMemState.CLASSIFY.U && !pushValid) {
-+    auxGrp := cur.srcGrp
-+    auxIdx := cur.srcIdx + blkIdx
-+    auxCaptured := auxVal
-+    val last = blkIdx === (cur.blkCount - 1.U)
-+    startPush(entry(WuqingRegGrp.RD.U, cur.dst0 + blkIdx, 0.U, cur.seq),
-+      Mux(last, WuqingMemState.IDLE.U, WuqingMemState.CLASSIFY.U), auxKind = 2)
-+    blkIdx := blkIdx + 1.U
-+  }
-+
-+  // ---- sMEM (single access / spill / MemRAS) -------------------------------
-+  when(state === WuqingMemState.MEM.U && !reqIssued && !pushValid) {
-+    val isSpill = memPhase === WuqingMemPhase.SPILL.U
-+    val isMemRas = memPhase === WuqingMemPhase.MEMRAS.U
-+    val isStore = cur.mem === WuqingMem.STORE.U || cur.mem === WuqingMem.SC.U
-+    val addr = Mux(isSpill, cur.rasSpillAddr,
-+      Mux(isMemRas, io.mrptr, cur.singleAddr))
-+    val size = Mux(isSpill || isMemRas, 3.U(2.W), cur.memSize)
-+    val we = isSpill || isStore
-+    val wdata = Mux(isSpill, cur.rasSpill, cur.stData)
-+    reqValid := true.B
-+    reqBits.we := we
-+    reqBits.size := size
-+    reqBits.addr := addr
-+    reqBits.wdata := wdata
-+    reqBits.wmask := 0.U
-+  }
-+
-+  when(state === WuqingMemState.MEM.U && respFire) {
-+    val isSpill = memPhase === WuqingMemPhase.SPILL.U
-+    val isMemRas = memPhase === WuqingMemPhase.MEMRAS.U
-+    val isLr = cur.mem === WuqingMem.LR.U
-+    val isLoad = cur.mem === WuqingMem.LOAD.U
++  when(respFire && !io.flush) {
 +    val off = reqAddr(2, 0)
++    val isLr = curR.mem === WuqingMem.LR.U
++    val isLoad = curR.mem === WuqingMem.LOAD.U
 +    when(io.memResp.bits.error) {
-+      raiseFault(cur, WuqingExc.CFXMEM.U, Cat(0.U(16.W), reqAddr))
++      result.valid := true.B
++      result.fault := true.B
++      result.faultCause := WuqingExc.CFXMEM.U
++      result.faultInfo := Cat(0.U(16.W), reqAddr)
 +    }.elsewhen(isSpill) {
-+      val r = baseResult(cur)
++      val r = baseResult(curR)
 +      r.rasOp := WuqingRasOp.SPILLPUSH.U
-+      r.rasData := cur.rasData
++      r.rasData := curR.rasData
 +      r.setMrptr := true.B
-+      r.mrptr := cur.rasSpillAddr
-+      finish(r)
-+      done()
++      r.mrptr := curR.rasSpillAddr
++      result.valid := true.B
++      result.wb := r
 +    }.elsewhen(isMemRas) {
 +      val v = beatValue(io.memResp.bits.rdata, 0.U, 3.U)
 +      val cnt = v(63, 48)
 +      val target = Cat(0.U(16.W), v(47, 0))
 +      when(cnt === 0.U) {
-+        raiseFault(cur, WuqingExc.RASUF.U, 0.U)
++        result.valid := true.B
++        result.fault := true.B
++        result.faultCause := WuqingExc.RASUF.U
++        result.faultInfo := 0.U
 +      }.otherwise {
-+        // `spec/SimRISC-00 §2.4.2 D4b`: count == 1 consumes the entry (return
-+        // address = its low 48, `MRPTR += 8`, `RACNT` stays 0); count > 1
-+        // pushes the entry back as the top with the count decremented.
-+        val r = baseResult(cur)
++        // `spec/SimRISC-00 §2.4.2 D4b`: count == 1 consumes the entry;
++        // count > 1 pushes it back with the count decremented.
++        val r = baseResult(curR)
 +        val pushBack = cnt =/= 1.U
 +        r.rasOp := Mux(pushBack, WuqingRasOp.SETTOP.U, WuqingRasOp.NONE.U)
 +        r.rasData := v - (1.U << 48)
@@ -645,120 +389,755 @@ index 0000000..5c8ebd2
 +        r.setMrptr := true.B
 +        r.mrptr := (io.mrptr + 8.U).pad(48)
 +        r.nextIp := target
-+        ctrlRedirectValid := true.B
-+        ctrlRedirectTarget := target
-+        finish(r)
-+        when(cur.wbEn) {
-+          startPush(entry(cur.dst0Grp, cur.dst0, cur.res0, cur.seq),
-+            WuqingMemState.IDLE.U)
-+        }.otherwise {
-+          done()
-+        }
++        result.valid := true.B
++        result.wb := r
++        result.redirect := true.B
++        result.redirectTarget := target
++        result.pushValid := curR.wbEn
++        result.pushEntry := entry(curR.dst0Grp, curR.dst0, curR.res0,
++          curR.seq)
 +      }
 +    }.elsewhen(isLr) {
-+      val v = beatValue(io.memResp.bits.rdata, off, cur.memSize)
-+      val m = widthMask(cur.memSize)
-+      val merged = Mux(cur.memSize === 3.U, v, (cur.stData & ~m) | (v & m))
-+      resvValid := true.B
-+      resvAddr := reqAddr
-+      resvWidth := cur.memSize
-+      finish(baseResult(cur))
-+      startPush(entry(cur.dst0Grp, cur.dst0, merged, cur.seq), WuqingMemState.IDLE.U)
++      val v = beatValue(io.memResp.bits.rdata, off, curR.memSize)
++      val m = widthMask(curR.memSize)
++      val merged = Mux(curR.memSize === 3.U, v,
++        (curR.stData & ~m) | (v & m))
++      result.valid := true.B
++      result.wb := baseResult(curR)
++      result.pushValid := true.B
++      result.pushEntry := entry(curR.dst0Grp, curR.dst0, merged, curR.seq)
++      result.resvSet := true.B
++      result.resvAddr := reqAddr
++      result.resvWidth := curR.memSize
 +    }.elsewhen(isLoad) {
-+      val signedLoad = cur.inst(26, 24) >= 3.U && cur.inst(26, 24) <= 5.U
-+      val v = loadValue(io.memResp.bits.rdata, off, cur.memSize, signedLoad)
-+      val narrowRf = cur.dst0Grp === WuqingRegGrp.RF.U && cur.memSize < 3.U
-+      val m = widthMask(cur.memSize)
++      val signedLoad = curR.inst(26, 24) >= 3.U && curR.inst(26, 24) <= 5.U
++      val v = loadValue(io.memResp.bits.rdata, off, curR.memSize, signedLoad)
++      val narrowRf = curR.dst0Grp === WuqingRegGrp.RF.U && curR.memSize < 3.U
++      val m = widthMask(curR.memSize)
 +      val data = Mux(narrowRf, (io.auxData & ~m) | (v & m), v)
-+      finish(baseResult(cur))
-+      startPush(entry(cur.dst0Grp, cur.dst0, data, cur.seq), WuqingMemState.IDLE.U)
++      result.valid := true.B
++      result.wb := baseResult(curR)
++      result.pushValid := true.B
++      result.pushEntry := entry(curR.dst0Grp, curR.dst0, data, curR.seq)
 +    }.otherwise {
-+      finish(baseResult(cur))
-+      when(cur.mem === WuqingMem.SC.U) {
-+        startPush(entry(WuqingRegGrp.RD.U, cur.dst0, 0.U, cur.seq), WuqingMemState.IDLE.U)
-+      }.otherwise {
-+        done()
++      result.valid := true.B
++      result.wb := baseResult(curR)
++      when(curR.mem === WuqingMem.SC.U) {
++        result.pushValid := true.B
++        result.pushEntry := entry(WuqingRegGrp.RD.U, curR.dst0, 0.U,
++          curR.seq)
 +      }
 +    }
 +  }
++  io.result := result
 +
-+  // Narrow `ld.t` / `ldm.t` into the rf bank needs the old destination value
-+  // on the auxiliary port while the load response is processed.
-+  when((state === WuqingMemState.MEM.U || state === WuqingMemState.BLK.U) &&
-+    (cur.mem === WuqingMem.LOAD.U || cur.mem === WuqingMem.BLOCKLOAD.U) &&
-+    cur.dst0Grp === WuqingRegGrp.RF.U && cur.memSize < 3.U) {
-+    auxGrp := cur.dst0Grp
-+    auxIdx := Mux(state === WuqingMemState.BLK.U, cur.dst0 + blkIdx, cur.dst0)
++  when(io.flush) {
++    state := sIdle
++  }.elsewhen(state === sIdle) {
++    when(io.start) {
++      curR := io.startBits
++      phaseR := io.startPhase
++      state := Mux(io.startFence, sFence, sReq)
++    }
++  }.elsewhen(state === sReq) {
++    when(io.memReq.fire) {
++      reqAddr := reqAddrSel
++      reqSize := reqSizeSel
++      reqWe := reqWeSel
++      state := sWait
++    }
++  }.elsewhen(state === sFence) {
++    when(io.wbqEmpty) { state := sIdle }
++  }.otherwise {
++    when(io.memResp.valid) { state := sIdle }
 +  }
 +
-+  // ---- sBLK ----------------------------------------------------------------
-+  when(state === WuqingMemState.BLK.U && !reqIssued && !pushValid) {
-+    val store = cur.mem === WuqingMem.BLOCKSTORE.U
-+    val ea = (cur.blkAddr + (blkIdx << cur.memSize))(47, 0)
-+    val alignMask = (1.U << cur.memSize) - 1.U
-+    val aligned = (ea & alignMask) === 0.U
-+    // `auxIdx` must not depend on `aligned` (an AND-reduce over the 48-bit
-+    // element address).
-+    when(store) {
-+      auxGrp := cur.srcGrp
-+      auxIdx := cur.srcIdx + blkIdx
-+    }
-+    when(!aligned) {
-+      raiseFault(cur, WuqingExc.MALIGN.U, Cat(0.U(16.W), ea))
-+    }.otherwise {
-+      reqValid := true.B
-+      reqBits.we := store
-+      reqBits.size := cur.memSize
-+      reqBits.addr := ea
-+      // A load carries no write data (`WuqingCore` selects `getBits` when
-+      // `we` is low).
-+      reqBits.wdata := Mux(store, auxVal, 0.U(64.W))
++  when(io.resvClear) {
++    resvValid := false.B
++  }.otherwise {
++    when(result.valid && result.resvSet) {
++      resvValid := true.B
++      resvAddr := result.resvAddr
++      resvWidth := result.resvWidth
 +    }
 +  }
++}
 +
-+  private val tracePipe =
-+    PlusArg("trace-pipe", 0, "wuqing MEM block trace", width = 1) === 1.U
-+  when(tracePipe && state === WuqingMemState.BLK.U && respFire) {
-+    printf(p"WuqingMem: blk resp idx=${blkIdx} count=${cur.blkCount} " +
-+      p"dst=${cur.dst0} data=0x${Hexadecimal(io.memResp.bits.rdata)}\n")
++/** Iterator sub-block: `ldm`/`stm` block transfers, block copies and
++  * classification.  Narrow elements are packed into 8-byte SRAM beats: one
++  * request per beat, one element per cycle for unpacking, packing or pushing.
++  * Elements already transferred before a fault keep their effect. */
++class WuqingMemIterIO extends Bundle {
++  val start = Input(Bool())
++  val startBits = Input(new WuqingExToMem)
++  val flush = Input(Bool())
++  val push = Decoupled(new WuqingWbEntry)
++  val memReq = Decoupled(new WuqingMemReq)
++  val memResp = Flipped(Decoupled(new WuqingMemResp))
++  val auxGrp = Output(UInt(2.W))
++  val auxIdx = Output(UInt(6.W))
++  val auxVal = Input(UInt(64.W))
++  val busy = Output(Bool())
++  val done = Output(Bool())
++  val faultValid = Output(Bool())
++  val faultCause = Output(UInt(16.W))
++  val faultInfo = Output(UInt(64.W))
++  val dbgBlkIdx = Output(UInt(6.W))
++  val dbgState = Output(UInt(3.W))
++}
++
++class WuqingMemIter extends Module with WuqingMemHelpers {
++  val io = IO(new WuqingMemIterIO)
++  val classifier = Module(new WumingClassify)
++
++  val itIdle :: itCopy :: itClassify :: itAlign :: itGather :: itReq :: itWait :: itLdPush :: Nil = Enum(8)
++  val state = RegInit(itIdle)
++  val curR = RegInit(0.U.asTypeOf(new WuqingExToMem))
++  val elemCur = RegInit(0.U(6.W))
++  val beatAddr = RegInit(0.U(48.W))
++  val beatFirstAddr = RegInit(0.U(48.W))
++  val beatWdata = RegInit(0.U(64.W))
++  val beatMask = RegInit(0.U(8.W))
++  val beatRdata = RegInit(0.U(64.W))
++
++  val blkBase = curR.blkAddr(47, 0)
++  val elemAddr = (curR.blkAddr + (elemCur << curR.memSize))(47, 0)
++  val elemOff = elemAddr(2, 0)
++  val nextElemExists = (elemCur + 1.U) < curR.blkCount
++  val nextAddr = (curR.blkAddr + ((elemCur + 1.U) << curR.memSize))(47, 0)
++  val lastOfBeat = !nextElemExists || nextAddr(2, 0) === 0.U
++  val lastElem = elemCur === (curR.blkCount - 1.U)
++  val signedLoad = curR.inst(26, 24) >= 3.U && curR.inst(26, 24) <= 5.U
++  val aligned = (curR.blkAddr(47, 0) & ((1.U << curR.memSize) - 1.U)) === 0.U
++  val isBlkStore = curR.mem === WuqingMem.BLOCKSTORE.U
++  val isBlkLoad = curR.mem === WuqingMem.BLOCKLOAD.U
++  val isCopy = state === itCopy
++  val isClassify = state === itClassify
++
++  val placed = placeBeat(io.auxVal, curR.memSize, elemOff)
++  val elemMask = beatLaneMask(curR.memSize, elemOff)
++
++  io.auxGrp := 0.U(2.W)
++  io.auxIdx := 0.U(6.W)
++  when(isCopy || isClassify || state === itGather) {
++    io.auxGrp := curR.srcGrp
++    io.auxIdx := curR.srcIdx + elemCur
++  }.elsewhen(state === itLdPush) {
++    io.auxGrp := curR.dst0Grp
++    io.auxIdx := curR.dst0 + elemCur
 +  }
-+  when(tracePipe && state === WuqingMemState.BLK.U && !reqIssued && !pushValid) {
-+    printf(p"WuqingMem: blk req idx=${blkIdx} count=${cur.blkCount} " +
-+      p"addr=0x${Hexadecimal(cur.blkAddr)} size=${cur.memSize}\n")
++
++  classifier.io.isFo := curR.opWidth === 3.U
++  classifier.io.in := io.auxVal
++
++  io.push.valid := false.B
++  io.push.bits := 0.U.asTypeOf(new WuqingWbEntry)
++  when(isCopy) {
++    io.push.valid := true.B
++    io.push.bits := entry(curR.dst0Grp, curR.dst0 + elemCur, io.auxVal,
++      curR.seq)
++  }.elsewhen(isClassify) {
++    io.push.valid := true.B
++    io.push.bits := entry(WuqingRegGrp.RD.U, curR.dst0 + elemCur,
++      classifier.io.out.pad(64), curR.seq)
++  }.elsewhen(state === itLdPush) {
++    val v = loadValue(beatRdata, elemOff, curR.memSize, signedLoad)
++    val narrowRf = curR.dst0Grp === WuqingRegGrp.RF.U && curR.memSize < 3.U
++    val m = widthMask(curR.memSize)
++    val data = Mux(narrowRf, (io.auxVal & ~m) | (v & m), v)
++    io.push.valid := true.B
++    io.push.bits := entry(curR.dst0Grp, curR.dst0 + elemCur, data, curR.seq)
 +  }
-+  when(tracePipe && state === WuqingMemState.PUSH.U && io.wbqPush.fire) {
-+    printf(p"WuqingMem: push idx=${pushEntry.idx} data=0x${Hexadecimal(io.wbqPush.bits.data)} " +
-+      p"after=${pushAfter}\n")
++
++  io.memReq.valid := state === itReq
++  io.memReq.bits.we := isBlkStore
++  io.memReq.bits.size := 3.U
++  io.memReq.bits.addr := beatAddr
++  io.memReq.bits.wdata := Mux(isBlkStore, beatWdata, 0.U(64.W))
++  io.memReq.bits.wmask := Mux(isBlkStore, beatMask, 0.U(8.W))
++  io.memResp.ready := state === itWait
++
++  val respFire = state === itWait && io.memResp.valid
++  val respError = respFire && io.memResp.bits.error
++
++  io.busy := state =/= itIdle
++  io.dbgBlkIdx := elemCur
++  io.dbgState := state
++  io.done := false.B
++  io.faultValid := false.B
++  io.faultCause := 0.U
++  io.faultInfo := 0.U
++  when(!io.flush) {
++    when(state === itAlign) {
++      io.faultValid := true.B
++      io.faultCause := WuqingExc.MALIGN.U
++      io.faultInfo := Cat(0.U(16.W), curR.blkAddr(47, 0))
++    }
++    when(respError) {
++      io.faultValid := true.B
++      io.faultCause := WuqingExc.CFXMEM.U
++      io.faultInfo := Cat(0.U(16.W), beatFirstAddr)
++    }
++    when((isCopy || isClassify) && io.push.ready && lastElem) {
++      io.done := true.B
++    }
++    when(state === itLdPush && io.push.ready && lastElem) {
++      io.done := true.B
++    }
++    when(respFire && !io.memResp.bits.error && isBlkStore &&
++      elemCur >= curR.blkCount) {
++      io.done := true.B
++    }
 +  }
-+  when(state === WuqingMemState.BLK.U && respFire) {
-+    val store = cur.mem === WuqingMem.BLOCKSTORE.U
-+    val ea = reqAddr
-+    val off = ea(2, 0)
-+    when(io.memResp.bits.error) {
-+      raiseFault(cur, WuqingExc.CFXMEM.U, Cat(0.U(16.W), ea))
-+    }.otherwise {
-+      val last = blkIdx === (cur.blkCount - 1.U)
-+      when(store) {
-+        blkIdx := blkIdx + 1.U
-+        when(last) {
-+          finish(baseResult(cur))
-+          done()
++
++  when(io.flush) {
++    state := itIdle
++  }.elsewhen(state === itIdle) {
++    when(io.start) {
++      curR := io.startBits
++      elemCur := 0.U
++      beatAddr := Cat(io.startBits.blkAddr(47, 3), 0.U(3.W))
++      beatFirstAddr := io.startBits.blkAddr(47, 0)
++      beatWdata := 0.U
++      beatMask := 0.U
++      beatRdata := 0.U
++      val bitAlign = (io.startBits.blkAddr(47, 0) &
++        ((1.U << io.startBits.memSize) - 1.U)) === 0.U
++      when(io.startBits.alu === WuqingAlu.FCLASS.U) {
++        state := itClassify
++      }.elsewhen(io.startBits.alu === WuqingAlu.PASS.U &&
++        io.startBits.blkCount =/= 0.U) {
++        state := itCopy
++      }.elsewhen((io.startBits.mem === WuqingMem.BLOCKLOAD.U ||
++        io.startBits.mem === WuqingMem.BLOCKSTORE.U) && !bitAlign) {
++        state := itAlign
++      }.elsewhen(io.startBits.mem === WuqingMem.BLOCKSTORE.U) {
++        state := itGather
++      }.otherwise {
++        state := itReq
++      }
++    }
++  }.elsewhen(state === itCopy || state === itClassify) {
++    when(io.push.ready) {
++      when(lastElem) {
++        state := itIdle
++      }.otherwise {
++        elemCur := elemCur + 1.U
++      }
++    }
++  }.elsewhen(state === itAlign) {
++    state := itIdle
++  }.elsewhen(state === itGather) {
++    beatWdata := beatWdata | placed
++    beatMask := beatMask | elemMask
++    elemCur := elemCur + 1.U
++    when(lastOfBeat) { state := itReq }
++  }.elsewhen(state === itReq) {
++    when(io.memReq.fire) { state := itWait }
++  }.elsewhen(state === itWait) {
++    when(respFire) {
++      when(io.memResp.bits.error) {
++        state := itIdle
++      }.elsewhen(isBlkStore) {
++        when(elemCur >= curR.blkCount) {
++          state := itIdle
++        }.otherwise {
++          beatAddr := beatAddr + 8.U
++          beatFirstAddr := beatAddr + 8.U
++          beatWdata := 0.U
++          beatMask := 0.U
++          state := itGather
 +        }
 +      }.otherwise {
-+        val signedLoad = cur.inst(26, 24) >= 3.U && cur.inst(26, 24) <= 5.U
-+        val v = loadValue(io.memResp.bits.rdata, off, cur.memSize, signedLoad)
-+        val narrowRf = cur.dst0Grp === WuqingRegGrp.RF.U && cur.memSize < 3.U
-+        val m = widthMask(cur.memSize)
-+        val data = Mux(narrowRf, (io.auxData & ~m) | (v & m), v)
-+        when(last) { finish(baseResult(cur)) }
-+        startPush(entry(cur.dst0Grp, cur.dst0 + blkIdx, data, cur.seq),
-+          Mux(last, WuqingMemState.IDLE.U, WuqingMemState.BLK.U))
-+        blkIdx := blkIdx + 1.U
++        beatRdata := io.memResp.bits.rdata
++        state := itLdPush
++      }
++    }
++  }.elsewhen(state === itLdPush) {
++    when(io.push.ready) {
++      when(lastElem) {
++        state := itIdle
++      }.otherwise {
++        elemCur := elemCur + 1.U
++        when(lastOfBeat) {
++          beatAddr := beatAddr + 8.U
++          beatFirstAddr := beatAddr + 8.U
++          state := itReq
++        }
++      }
++    }
++  }
++}
++
++/** Combinational exception detection/aggregation and Gewu event outputs. */
++class WuqingMemExceptIO extends Bundle {
++  val accept = Input(Bool())
++  val ib = Input(new WuqingExToMem)
++  val stateIdle = Input(Bool())
++  val curIp = Input(UInt(64.W))
++  val curCfxWdata = Input(UInt(64.W))
++  val singleFault = Input(Bool())
++  val singleCause = Input(UInt(16.W))
++  val singleInfo = Input(UInt(64.W))
++  val iterFault = Input(Bool())
++  val iterCause = Input(UInt(16.W))
++  val iterInfo = Input(UInt(64.W))
++  val cfxImplemented = Input(Bool())
++  val trapDenied = Input(Bool())
++  val cfxPermDenied = Input(Bool())
++  val cfxWriteOk = Input(Bool())
++  val escapeLegal = Input(Bool())
++  val cfxAddrEn = Output(Bool())
++  val cfxAddrHa = Output(UInt(6.W))
++  val cfxAddrCg = Output(UInt(6.W))
++  val cfxAddrRc = Output(UInt(6.W))
++  val excpValid = Output(Bool())
++  val excpTargetSel = Output(UInt(2.W))
++  val excpTargetHa = Output(UInt(6.W))
++  val excpCause = Output(UInt(64.W))
++  val excpCauseIp = Output(UInt(64.W))
++  val excpInfo = Output(UInt(64.W))
++  val escapeValid = Output(Bool())
++  val escapeHa = Output(UInt(6.W))
++  val cfxWEn = Output(Bool())
++  val cfxWdata = Output(UInt(64.W))
++  val faultCause = Output(UInt(16.W))
++  val faultInfo = Output(UInt(64.W))
++  val faultIsCurrent = Output(Bool())
++}
++
++class WuqingMemExcept extends Module {
++  val io = IO(new WuqingMemExceptIO)
++  val ib = io.ib
++  val base = io.accept && ib.exc === WuqingExc.NONE.U
++  val aExc = io.accept && ib.exc =/= WuqingExc.NONE.U
++  val aTrap = base && ib.cfx === WuqingCfx.TRAP.U
++  val aEscape = base && ib.cfx === WuqingCfx.ESCAPE.U
++  val aCfx2rc = base && ib.cfx === WuqingCfx.CFX2RC.U
++  val trapFault = aTrap && (!io.cfxImplemented || io.trapDenied)
++  val trapOk = aTrap && io.cfxImplemented && !io.trapDenied
++  val escapeFault = aEscape && (!io.cfxImplemented || !io.escapeLegal)
++  val escapeOk = aEscape && io.cfxImplemented && io.escapeLegal
++  val cfx2rcFault = aCfx2rc && (io.cfxPermDenied || !io.cfxWriteOk)
++  val cfx2rcOk = aCfx2rc && !io.cfxPermDenied && io.cfxWriteOk
++  val respFault = io.singleFault || io.iterFault
++
++  io.cfxAddrEn := aTrap || aEscape || aCfx2rc
++  io.cfxAddrHa := Mux(io.cfxAddrEn, ib.cfxHa, 0.U)
++  io.cfxAddrCg := Mux(io.cfxAddrEn, ib.cfxCg, 0.U)
++  io.cfxAddrRc := Mux(io.cfxAddrEn, ib.cfxRc, 0.U)
++  io.cfxWEn := cfx2rcOk
++  io.cfxWdata := Mux(io.stateIdle, ib.cfxWdata, io.curCfxWdata)
++  io.escapeValid := escapeOk
++  io.escapeHa := Mux(aEscape, ib.cfxHa, 0.U)
++
++  val fCause = MuxCase(0.U(16.W), Seq(
++    aExc -> ib.exc,
++    trapFault -> Mux(!io.cfxImplemented, WuqingExc.ILLI.U,
++      WuqingExc.CFXPERM.U),
++    escapeFault -> Mux(!io.cfxImplemented, WuqingExc.ILLI.U,
++      WuqingExc.CFXESC.U),
++    cfx2rcFault -> Mux(io.cfxPermDenied, WuqingExc.CFXPERM.U,
++      WuqingExc.CFXREG.U),
++    io.singleFault -> io.singleCause,
++    io.iterFault -> io.iterCause
++  ))
++  val fInfo = MuxCase(0.U(64.W), Seq(
++    aExc -> ib.excInfo,
++    trapFault -> Mux(!io.cfxImplemented, ib.inst.pad(64), ib.ip),
++    escapeFault -> ib.inst.pad(64),
++    cfx2rcFault -> Mux(io.cfxPermDenied, ib.ip, ib.inst.pad(64)),
++    io.singleFault -> io.singleInfo,
++    io.iterFault -> io.iterInfo
++  ))
++  io.faultCause := fCause
++  io.faultInfo := fInfo
++  io.faultIsCurrent := escapeFault && io.cfxImplemented
++
++  io.excpValid := aExc || trapFault || trapOk || escapeFault ||
++    cfx2rcFault || respFault
++  io.excpTargetSel := Mux(trapOk, 2.U(2.W),
++    Mux(escapeFault && io.cfxImplemented, 1.U(2.W), 0.U(2.W)))
++  io.excpTargetHa := Mux(trapOk, ib.cfxHa, 0.U)
++  io.excpCause := Mux(trapOk, WuqingExc.CFXTRAP.U(64.W), fCause.pad(64))
++  io.excpCauseIp := Mux(io.stateIdle, ib.ip, io.curIp)
++  io.excpInfo := Mux(trapOk, ib.inst.pad(64), fInfo)
++}
++
++/** Top-level MEM stage: instruction acceptance, SRAM port sharing, the
++  * write-back queue push stream and the `mem2wb` register boundary. */
++class WuqingMemory(params: WuqingParams) extends Module with WuqingMemHelpers {
++  val io = IO(new WuqingMemoryIO(params))
++
++  val single = Module(new WuqingMemSingle)
++  val iter = Module(new WuqingMemIter)
++  val except = Module(new WuqingMemExcept)
++
++  val state = RegInit(WuqingMemState.IDLE.U(3.W))
++  val cur = RegInit(0.U.asTypeOf(new WuqingExToMem))
++  val memPhase = RegInit(WuqingMemPhase.SINGLE.U(2.W))
++  val mem2wb = RegInit(0.U.asTypeOf(new WuqingMemToWb))
++  val mem2wbValid = RegInit(false.B)
++
++  // Top-level write-back queue push state (normal / immediate results and the
++  // `rrrr` second entry).
++  val pushValid = RegInit(false.B)
++  val pushEntry = RegInit(0.U.asTypeOf(new WuqingWbEntry))
++  val pushAfter = RegInit(WuqingMemState.IDLE.U(3.W))
++  val pendingValid = RegInit(false.B)
++  val pendingEntry = RegInit(0.U.asTypeOf(new WuqingWbEntry))
++
++  // ---- acceptance ---------------------------------------------------------
++  io.in.ready := state === WuqingMemState.IDLE.U && !mem2wbValid && !io.hold
++  val ib = io.in.bits
++  val accept = io.in.valid && io.in.ready
++  val effAccept = accept && !io.flush
++
++  // Auxiliary read port: the semihosting service number in the trap accept
++  // cycle, the iterator source/destination read, or the single-access narrow
++  // load old value; zero-register synthesis follows `spec/SimRISC-00
++  // §2.1-§2.4`.
++  val semiWindow = ib.cfx === WuqingCfx.TRAP.U && ib.cfxHa === 3.U &&
++    ib.inst(17, 8) === "h3ff".U
++  val semiExitOp = io.auxData(7, 0)
++  val semiExitNow = semiWindow &&
++    (semiExitOp === "h18".U || semiExitOp === "h20".U)
++  io.semiExit := accept && semiExitNow
++  io.semiExitSeq := ib.seq
++
++  val auxGrp = WireDefault(0.U(2.W))
++  val auxIdx = WireDefault(0.U(6.W))
++  when(accept && semiWindow) {
++    auxGrp := WuqingRegGrp.RD.U
++    auxIdx := 16.U
++  }.elsewhen(state === WuqingMemState.ITER.U) {
++    auxGrp := iter.io.auxGrp
++    auxIdx := iter.io.auxIdx
++  }.elsewhen(state === WuqingMemState.SINGLE.U) {
++    auxGrp := single.io.auxGrp
++    auxIdx := single.io.auxIdx
++  }
++  io.auxGrp := auxGrp
++  io.auxIdx := auxIdx
++  val auxIp = Mux(state === WuqingMemState.IDLE.U, ib.ip, cur.ip)
++  val auxVal = Mux(auxGrp === WuqingRegGrp.RD.U && auxIdx === 0.U,
++    0.U(64.W),
++    Mux(auxGrp === WuqingRegGrp.RB.U && auxIdx === 0.U, auxIp,
++      Mux(auxGrp === WuqingRegGrp.RA.U && auxIdx === 0.U,
++        Cat(0.U(10.W), io.racnt, io.mrptr), io.auxData)))
++
++  single.io.auxData := auxVal
++  iter.io.auxVal := auxVal
++  single.io.scCheckAddr := ib.singleAddr
++  single.io.scCheckSize := ib.memSize
++  single.io.racnt := io.racnt
++  single.io.mrptr := io.mrptr
++  single.io.wbqEmpty := io.wbqEmpty
++  single.io.flush := io.flush
++  iter.io.flush := io.flush
++
++  // ---- accept classification ---------------------------------------------
++  val kind = WireDefault(WuqingMemKind.NONE.U(5.W))
++  when(effAccept) {
++    when(ib.exc =/= WuqingExc.NONE.U) {
++      kind := WuqingMemKind.EXC.U
++    }.elsewhen(ib.cfx === WuqingCfx.TRAP.U) {
++      kind := Mux(!io.cfxImplemented || io.trapDenied,
++        WuqingMemKind.TRAP_FAULT.U, WuqingMemKind.TRAP_OK.U)
++    }.elsewhen(ib.cfx === WuqingCfx.ESCAPE.U) {
++      kind := Mux(!io.cfxImplemented, WuqingMemKind.ESCAPE_FAULT.U,
++        Mux(io.escapeLegal, WuqingMemKind.ESCAPE_OK.U,
++          WuqingMemKind.ESCAPE_FAULT.U))
++    }.elsewhen(ib.cfx === WuqingCfx.CFX2RC.U) {
++      kind := Mux(io.cfxPermDenied || !io.cfxWriteOk,
++        WuqingMemKind.CFX2RC_FAULT.U, WuqingMemKind.CFX2RC_OK.U)
++    }.elsewhen(ib.cfx === WuqingCfx.FENCE.U) {
++      kind := WuqingMemKind.FENCE.U
++    }.elsewhen(ib.alu === WuqingAlu.FCLASS.U) {
++      kind := WuqingMemKind.FCLASS.U
++    }.elsewhen(ib.mem === WuqingMem.SC.U) {
++      kind := Mux(single.io.scHit, WuqingMemKind.SC_HIT.U,
++        WuqingMemKind.SC_MISS.U)
++    }.elsewhen(ib.rasOp === WuqingRasOp.SPILLPUSH.U) {
++      kind := WuqingMemKind.SPILL.U
++    }.elsewhen(ib.ctrl === WuqingCtrlKind.RET.U &&
++      ib.rasOp === WuqingRasOp.NONE.U) {
++      kind := WuqingMemKind.MEMRAS.U
++    }.elsewhen(ib.mem === WuqingMem.LOAD.U) {
++      kind := WuqingMemKind.LOAD.U
++    }.elsewhen(ib.mem === WuqingMem.STORE.U) {
++      kind := WuqingMemKind.STORE.U
++    }.elsewhen(ib.mem === WuqingMem.LR.U) {
++      kind := WuqingMemKind.LR.U
++    }.elsewhen(ib.mem === WuqingMem.BLOCKLOAD.U) {
++      kind := WuqingMemKind.BLKLOAD.U
++    }.elsewhen(ib.mem === WuqingMem.BLOCKSTORE.U) {
++      kind := WuqingMemKind.BLKSTORE.U
++    }.elsewhen(ib.alu === WuqingAlu.PASS.U && ib.blkCount =/= 0.U) {
++      kind := WuqingMemKind.COPY.U
++    }.otherwise {
++      kind := WuqingMemKind.NORMAL.U
++    }
++  }
++
++  val isSingleKind = kind === WuqingMemKind.FENCE.U ||
++    kind === WuqingMemKind.SC_HIT.U || kind === WuqingMemKind.SPILL.U ||
++    kind === WuqingMemKind.MEMRAS.U || kind === WuqingMemKind.LOAD.U ||
++    kind === WuqingMemKind.STORE.U || kind === WuqingMemKind.LR.U
++  val isIterKind = kind === WuqingMemKind.FCLASS.U ||
++    kind === WuqingMemKind.BLKLOAD.U || kind === WuqingMemKind.BLKSTORE.U ||
++    kind === WuqingMemKind.COPY.U
++  val startPhase = Mux(kind === WuqingMemKind.SPILL.U,
++    WuqingMemPhase.SPILL.U,
++    Mux(kind === WuqingMemKind.MEMRAS.U, WuqingMemPhase.MEMRAS.U,
++      WuqingMemPhase.SINGLE.U))
++
++  single.io.start := effAccept && isSingleKind
++  single.io.startBits := ib
++  single.io.startFence := kind === WuqingMemKind.FENCE.U
++  single.io.startPhase := startPhase
++  iter.io.start := effAccept && isIterKind
++  iter.io.startBits := ib
++
++  val scAccepted = effAccept && (kind === WuqingMemKind.SC_HIT.U ||
++    kind === WuqingMemKind.SC_MISS.U)
++  val trapAccepted = effAccept && ib.exc === WuqingExc.NONE.U &&
++    ib.cfx === WuqingCfx.TRAP.U
++  val escapeAccepted = effAccept && ib.exc === WuqingExc.NONE.U &&
++    ib.cfx === WuqingCfx.ESCAPE.U
++  val cfx2rcFaultNow = effAccept && ib.exc === WuqingExc.NONE.U &&
++    ib.cfx === WuqingCfx.CFX2RC.U &&
++    (io.cfxPermDenied || !io.cfxWriteOk)
++  val excAccepted = effAccept && ib.exc =/= WuqingExc.NONE.U
++  val singleFault = state === WuqingMemState.SINGLE.U && !io.flush &&
++    single.io.result.valid && single.io.result.fault
++  val iterFault = state === WuqingMemState.ITER.U && !io.flush &&
++    iter.io.faultValid
++  single.io.resvClear := excAccepted || trapAccepted || escapeAccepted ||
++    cfx2rcFaultNow || scAccepted || singleFault || iterFault
++
++  // ---- exception aggregation / Gewu events --------------------------------
++  except.io.accept := effAccept
++  except.io.ib := ib
++  except.io.stateIdle := state === WuqingMemState.IDLE.U
++  except.io.curIp := cur.ip
++  except.io.curCfxWdata := cur.cfxWdata
++  except.io.singleFault := singleFault
++  except.io.singleCause := single.io.result.faultCause
++  except.io.singleInfo := single.io.result.faultInfo
++  except.io.iterFault := iterFault
++  except.io.iterCause := iter.io.faultCause
++  except.io.iterInfo := iter.io.faultInfo
++  except.io.cfxImplemented := io.cfxImplemented
++  except.io.trapDenied := io.trapDenied
++  except.io.cfxPermDenied := io.cfxPermDenied
++  except.io.cfxWriteOk := io.cfxWriteOk
++  except.io.escapeLegal := io.escapeLegal
++
++  io.cfxAddrEn := except.io.cfxAddrEn
++  io.cfxAddrHa := except.io.cfxAddrHa
++  io.cfxAddrCg := except.io.cfxAddrCg
++  io.cfxAddrRc := except.io.cfxAddrRc
++  io.excpValid := except.io.excpValid
++  io.excpTargetSel := except.io.excpTargetSel
++  io.excpTargetHa := except.io.excpTargetHa
++  io.excpCause := except.io.excpCause
++  io.excpCauseIp := except.io.excpCauseIp
++  io.excpInfo := except.io.excpInfo
++  io.escapeValid := except.io.escapeValid
++  io.escapeHa := except.io.escapeHa
++  io.cfxWEn := except.io.cfxWEn
++  io.cfxWdata := except.io.cfxWdata
++
++  // ---- SRAM port sharing ---------------------------------------------------
++  io.memReq.valid := Mux(state === WuqingMemState.ITER.U,
++    iter.io.memReq.valid,
++    Mux(state === WuqingMemState.SINGLE.U, single.io.memReq.valid, false.B))
++  io.memReq.bits := Mux(state === WuqingMemState.ITER.U,
++    iter.io.memReq.bits, single.io.memReq.bits)
++  iter.io.memReq.ready := state === WuqingMemState.ITER.U && io.memReq.ready
++  single.io.memReq.ready := state === WuqingMemState.SINGLE.U && io.memReq.ready
++  single.io.memResp.valid := state === WuqingMemState.SINGLE.U &&
++    io.memResp.valid
++  single.io.memResp.bits := io.memResp.bits
++  iter.io.memResp.valid := state === WuqingMemState.ITER.U &&
++    io.memResp.valid
++  iter.io.memResp.bits := io.memResp.bits
++  io.memResp.ready := Mux(state === WuqingMemState.ITER.U,
++    iter.io.memResp.ready,
++    Mux(state === WuqingMemState.SINGLE.U, single.io.memResp.ready, true.B))
++
++  // ---- write-back queue push stream ---------------------------------------
++  val iterPush = state === WuqingMemState.ITER.U && iter.io.push.valid
++  val topPush = state === WuqingMemState.PUSH.U && pushValid
++  io.wbqPush.valid := iterPush || topPush
++  io.wbqPush.bits := Mux(iterPush, iter.io.push.bits, pushEntry)
++  iter.io.push.ready := iterPush && io.wbqPush.ready
++  val topPushFire = topPush && !iterPush && io.wbqPush.ready
++
++  // ---- control-transfer redirects -----------------------------------------
++  val acceptRedirect = effAccept && ib.exRedirect
++  val singleRedirect = state === WuqingMemState.SINGLE.U && !io.flush &&
++    single.io.result.valid && !single.io.result.fault &&
++    single.io.result.redirect
++  io.ctrlRedirectValid := acceptRedirect || singleRedirect
++  io.ctrlRedirectTarget := Mux(singleRedirect,
++    single.io.result.redirectTarget, ib.nextIp)
++
++  // ---- status / debug ------------------------------------------------------
++  io.rasBusy := state =/= WuqingMemState.IDLE.U &&
++    (cur.ctrl === WuqingCtrlKind.CALL.U || cur.ctrl === WuqingCtrlKind.RET.U ||
++      cur.rasOp =/= WuqingRasOp.NONE.U ||
++      memPhase === WuqingMemPhase.SPILL.U ||
++      memPhase === WuqingMemPhase.MEMRAS.U)
++  io.curValid := state === WuqingMemState.SINGLE.U ||
++    state === WuqingMemState.ITER.U ||
++    (state === WuqingMemState.PUSH.U && pushAfter =/= WuqingMemState.IDLE.U)
++  io.curDstInfo := cur.dstInfo
++  io.curSeq := Mux(state === WuqingMemState.IDLE.U, ib.seq, cur.seq)
++  io.curRf0 := (state =/= WuqingMemState.IDLE.U) &&
++    cur.dst0Grp === WuqingRegGrp.RF.U && cur.dst0 === 0.U
++  io.dbgCurMem := cur.mem
++  io.dbgCurSize := cur.memSize
++  io.dbgCurDst := cur.dst0
++  io.dbgCurDstGrp := cur.dst0Grp
++  io.dbgLoadVal := single.io.dbgLoadVal
++  io.dbgBeatVal := single.io.dbgBeatVal
++  io.dbgOff := single.io.dbgOff
++  io.dbgBlkCount := cur.blkCount
++  io.dbgBlkIdx := iter.io.dbgBlkIdx
++  io.dbgState := state
++  io.dbgCurStData := cur.stData
++  io.dbgReqWdata := Mux(state === WuqingMemState.ITER.U,
++    iter.io.memReq.bits.wdata, single.io.memReq.bits.wdata)
++
++  val tracePipe =
++    PlusArg("trace-pipe", 0, "wuqing MEM block trace", width = 1) === 1.U
++  when(tracePipe && state === WuqingMemState.ITER.U &&
++    iter.io.memResp.valid && io.memResp.ready) {
++    printf(p"WuqingMem: blk resp idx=${iter.io.dbgBlkIdx} " +
++      p"dst=${cur.dst0} data=0x${Hexadecimal(io.memResp.bits.rdata)}\n")
++  }
++  when(tracePipe && state === WuqingMemState.ITER.U &&
++    iter.io.memReq.valid && io.memReq.ready) {
++    printf(p"WuqingMem: blk req idx=${iter.io.dbgBlkIdx} " +
++      p"count=${cur.blkCount} addr=0x${Hexadecimal(iter.io.memReq.bits.addr)} " +
++      p"size=${cur.memSize}\n")
++  }
++  when(tracePipe && topPushFire) {
++    printf(p"WuqingMem: push idx=${pushEntry.idx} " +
++      p"data=0x${Hexadecimal(io.wbqPush.bits.data)} after=${pushAfter}\n")
++  }
++
++  def finish(r: WuqingMemToWb): Unit = {
++    mem2wb := r
++    mem2wbValid := true.B
++  }
++
++  // ---- state machine -------------------------------------------------------
++  when(io.flush) {
++    state := WuqingMemState.IDLE.U
++    mem2wbValid := false.B
++    pushValid := false.B
++    pendingValid := false.B
++  }.otherwise {
++    when(state === WuqingMemState.IDLE.U) {
++      when(effAccept) {
++        cur := ib
++        pushValid := false.B
++        pendingValid := false.B
++        memPhase := WuqingMemPhase.SINGLE.U
++        when(kind === WuqingMemKind.EXC.U ||
++          kind === WuqingMemKind.TRAP_FAULT.U ||
++          kind === WuqingMemKind.ESCAPE_FAULT.U ||
++          kind === WuqingMemKind.CFX2RC_FAULT.U) {
++          finish(faultResult(ib, except.io.faultCause, except.io.faultInfo,
++            Mux(except.io.faultIsCurrent, io.entryVector,
++              io.entryVectorMonitor)))
++        }.elsewhen(kind === WuqingMemKind.TRAP_OK.U) {
++          finish(faultResult(ib, WuqingExc.CFXTRAP.U, ib.cfxInfo,
++            io.entryVectorExplicit))
++        }.elsewhen(kind === WuqingMemKind.ESCAPE_OK.U) {
++          finish(faultResult(ib, 0.U, 0.U, io.escapeTarget))
++        }.elsewhen(kind === WuqingMemKind.CFX2RC_OK.U) {
++          finish(baseResult(ib))
++        }.elsewhen(kind === WuqingMemKind.SC_MISS.U) {
++          finish(baseResult(ib))
++          pushValid := true.B
++          pushEntry := entry(WuqingRegGrp.RD.U, ib.dst0, 1.U, ib.seq)
++          pushAfter := WuqingMemState.IDLE.U
++          state := WuqingMemState.PUSH.U
++        }.elsewhen(kind === WuqingMemKind.NORMAL.U) {
++          val r = baseResult(ib)
++          r.nextIp := ib.nextIp
++          r.rasOp := ib.rasOp
++          r.rasData := ib.rasData
++          finish(r)
++          when(ib.wbEn) {
++            when(ib.wbCnt === 2.U) {
++              pushValid := true.B
++              pushEntry := entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq)
++              pendingValid := true.B
++              pendingEntry := entry(ib.dst1Grp, ib.dst1, ib.res1, ib.seq)
++              pushAfter := WuqingMemState.IDLE.U
++              state := WuqingMemState.PUSH.U
++            }.otherwise {
++              pushValid := true.B
++              pushEntry := entry(ib.dst0Grp, ib.dst0, ib.res0, ib.seq)
++              pushAfter := WuqingMemState.IDLE.U
++              state := WuqingMemState.PUSH.U
++            }
++          }.otherwise {
++            state := WuqingMemState.IDLE.U
++          }
++        }.elsewhen(isSingleKind) {
++          memPhase := startPhase
++          state := WuqingMemState.SINGLE.U
++        }.otherwise {
++          state := WuqingMemState.ITER.U
++        }
++      }
++    }.elsewhen(state === WuqingMemState.SINGLE.U) {
++      when(single.io.result.valid) {
++        when(single.io.result.fault) {
++          finish(faultResult(cur, except.io.faultCause, except.io.faultInfo,
++            io.entryVectorMonitor))
++          state := WuqingMemState.IDLE.U
++        }.otherwise {
++          finish(single.io.result.wb)
++          when(single.io.result.pushValid) {
++            pushValid := true.B
++            pushEntry := single.io.result.pushEntry
++            pushAfter := WuqingMemState.IDLE.U
++            pendingValid := false.B
++            state := WuqingMemState.PUSH.U
++          }.otherwise {
++            state := WuqingMemState.IDLE.U
++          }
++        }
++      }
++    }.elsewhen(state === WuqingMemState.ITER.U) {
++      when(iter.io.faultValid) {
++        finish(faultResult(cur, except.io.faultCause, except.io.faultInfo,
++          io.entryVectorMonitor))
++        state := WuqingMemState.IDLE.U
++      }.elsewhen(iter.io.done) {
++        finish(baseResult(cur))
++        state := WuqingMemState.IDLE.U
++      }
++    }.elsewhen(state === WuqingMemState.PUSH.U) {
++      when(topPushFire) {
++        when(pendingValid) {
++          pushEntry := pendingEntry
++          pendingValid := false.B
++        }.otherwise {
++          pushValid := false.B
++          state := pushAfter
++        }
 +      }
 +    }
 +  }
 +
-+  // ---- output / status -----------------------------------------------------
 +  io.out.valid := mem2wbValid
 +  io.out.bits := mem2wb
 +  when(io.out.fire) {

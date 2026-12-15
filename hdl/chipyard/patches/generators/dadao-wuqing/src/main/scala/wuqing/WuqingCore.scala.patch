@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..37cfcd9
+index 0000000..d1f7982
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,851 @@
+@@ -0,0 +1,853 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -574,7 +574,9 @@ index 0000000..37cfcd9
 +    val bytes = 1.U << r.size
 +    val off = r.addr(2, 0)
 +    val ones = (1.U(9.W) << bytes) - 1.U
-+    val mask = (ones(7, 0) << off)
++    // A non-zero `wmask` is the explicit byte-lane mask of a packed beat Put.
++    val sizeMask = (ones(7, 0) << off)
++    val mask = Mux(r.wmask =/= 0.U, r.wmask, sizeMask)
 +    // big-endian value bytes -> little-endian beat lanes
 +    val v = r.wdata
 +    val swapped = MuxLookup(r.size, v)(Seq(
