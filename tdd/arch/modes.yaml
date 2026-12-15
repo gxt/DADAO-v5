@@ -347,6 +347,24 @@ cases:
       smon: "supv 的单源 DMA 投递由 arch-pmem-002 覆盖；同界多源跨源的跨模式面只定义 U 实例"
 
 
+  # cfx_smon（cfxha 2）S 态进入链 / 寄存器面 / 共享面 / S 态向量 / 页表建立。
+  # body 由 `common/env-smon` 交付为 supv，再在 supv 里 `trap cfx_smon`
+  # 进入 smon SRAM 入口执行共享 S 探针；cfx_access 打开 smon、hart（读
+  # 当前运行模式）、ptw/pmem（DMA 播种页表 + PTBR/ptw_enable）。
+  # hmon = 交付/入口段（BootROM 以 hypv 交付，hmon → smon 进入链）；smon =
+  # S 态本体。两种调用跑同一条 hmon → smon 链，签名一致。
+  arch-smon-001:
+    modes: [hmon, smon]
+    cfx_access: [smon, hart, ptw, pmem]
+    reasons:
+      umon: "U 态（user）进入链与 umon 面由 arch-umon 用例覆盖；本 case 只测 hmon → smon"
+
+  arch-smon-002:
+    modes: [hmon, smon]
+    cfx_access: [smon]
+    reasons:
+      umon: "本 case 的 cg3 CFXPERM 判据由 supv 的 cg_reg_deleg bit3 决定；user 走另一套权限行"
+
   arch-hmon-001:
     modes: [hmon]
     reasons:

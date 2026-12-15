@@ -1,0 +1,72 @@
+# tdd/arch/smon/expected.yaml — `cfx_smon`（cfxha 2）用例的签名流登记
+#
+# 登记，不是判据：期望值的唯一真源是 `tdd/arch/smon/smon_oracle.py` 的现场
+# 派生（`sdd/spec/DADAO-12`、`sdd/spec/Kaiwu`、`sdd/contracts/contract-see.md`）；
+# QEMU/gem5 驱动与 RTL 承载的 `--selfcheck` 与派生值双向核对。
+schema: 1
+cases:
+  - id: arch-smon-001
+    carrier: arch/smon/check_smon.py
+    checks:
+      - label: entry_sram
+        note: S 态进入：入口 IP = smon SRAM + 0x2000、栈顶 = +0x10000、栈与 SRAM 读写
+        signature: [0xbff00002000, 0xbff00010000, 0x535441434b4d4147, 0x534d4f4e5352414d]
+      - label: face
+        note: cfx_id、cg6 块 0（64 KiB SRAM）/块 1/块 15、入口帧（cg4）与出口意图（cg5）、当前运行模式
+        signature:
+          - 0x2
+          - 0x3
+          - 0x3ff00000000
+          - 0x10000
+          - 0x7
+          - 0x0
+          - 0x0
+          - 0x1
+          - 0x7f080000
+          - 0xffffffffffffffff
+          - 0x3
+          - 0xffffffffffffffff
+      - label: mode_rows
+        note: cg0/cg1/cg2 的 switch_run_mode 与 cg2 四类同步 mask 读写/复位
+        signature:
+          - 0x2
+          - 0x2
+          - 0x2
+          - 0x2
+          - 0xf1e2d3c4b5a6900
+          - 0xfffffffffffffff7
+      - label: async_mask
+        note: cg15 rc2 异步来源掩码初值/读写/还原
+        signature: [0xffffffffffffffff, 0x1e2d3c4b5a697800, 0xffffffffffffffff]
+      - label: scratch
+        note: cg7 暂存窗口 rc63/rc62
+        signature: [0xa5c35a3cc3a53c5a, 0x5a3cc3a53c5aa5c3]
+      - label: vector
+        note: S 态异常向量（cg2 rc15）低 2 位清零与安装
+        signature: [0xbff00002000, 0xbff00002800]
+      - label: ptw
+        note: smon 自建首张页表：DMA DONE、PTBR、ptw_enable、VA 读写
+        signature: [0x2, 0x10000, 0x1, 0x1122334455667788]
+      - label: end
+        note: 收尾标记
+        signature: [0xdd0005a5a50005]
+  - id: arch-smon-002
+    carrier: arch/smon/check_smon.py
+    checks:
+      - label: entry_sram
+        note: S 态入口 IP 与 cfx_id
+        signature: [0xbff00002000, 0x2]
+      - label: reject
+        note: 保留 rc / HW-RO 写 / cg6 RO 写 ⇒ CFXREG；supv 读 cg3 ⇒ CFXPERM
+        signature:
+          - 0x4
+          - 0x4
+          - 0x4
+          - 0x4
+          - 0x4
+          - 0x4
+          - 0x4
+          - 0x80
+      - label: face_after
+        note: 被拒访问不改 cfx_id
+        signature: [0x2]

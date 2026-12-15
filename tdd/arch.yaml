@@ -397,6 +397,25 @@
   requires:
   - qemu
 
+# cfx2 smon 基础用例：载体 `arch/smon/check_smon.py`（QEMU/gem5）与
+# `arch/smon/check_smon_rtl.py`（chipyard RTL），同一 `smon_oracle.py` 槽序。
+- id: arch-smon-001
+  file: arch/smon/check_smon.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - bootrom
+- id: arch-smon-002
+  file: arch/smon/check_smon.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - bootrom
+
 # cfx_time 基础用例：载体 `arch/time/check_time.py`，
 # body 走 env 机制（`arch/time/time{,_reject}.body.S` + `common/env-{hmon,smon,umon}`），
 # QEMU 与 gem5 同一份源码；RTL 承载 `arch/time/check_time_rtl.py`（同一 case、

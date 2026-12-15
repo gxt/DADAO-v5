@@ -101,6 +101,9 @@ PTW_ORACLE = REPO / "tdd/ee-vast/check_ptw_vast.py"
 PMEM_SRC = REPO / "tdd/arch/pmem/pmem.S"  # cfx32 register face + DMA + cg16
 PMEM_LDS = REPO / "tdd/arch/pmem/pmem.lds"
 PMEM_ORACLE = REPO / "tdd/ee-vast/check_pmem_vast.py"
+SMON_SRC = REPO / "tdd/arch/smon/smon_rtl.S"       # cfx2 (hmon -> smon)
+SMON_LDS = REPO / "tdd/arch/smon/smon_rtl.lds"
+SMON_ORACLE = REPO / "tdd/arch/smon/smon_oracle.py"
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 DEFAULT_BIT = (REPO / ".work/evidence/fpga/vivado/50b1/out"
@@ -207,6 +210,19 @@ REGISTRY = {
         "oracle": PMEM_ORACLE,
         "defsyms": "pmem",
         "judge": "pmem",
+    },
+    # cfx2 smon 的板级探针：power -> hmon -> smon（trap cfx_smon），S 态里做
+    # 入口/栈/SRAM/模式行/共享面/cg15 rc2/向量，并自建首张页表后开 PTW；
+    # 槽序与 QEMU/RTL 逐字节相同（`smon_oracle.py`）。TBOARD 只切换收尾。
+    "smon": {
+        "cases": {
+            "arch-smon-001": "signature",
+            "arch-smon-002": "signature",
+        },
+        "source": SMON_SRC,
+        "lds": SMON_LDS,
+        "oracle": SMON_ORACLE,
+        "defsyms": "smon",
     },
 }
 CASE_INDEX = {case: (cfx, kind)
@@ -377,6 +393,12 @@ def _ptw_defsyms(oracle, case_id, board):  # noqa: ARG001 - registry interface
     return _defsym("TBOARD", 1 if board else 0)
 
 
+def _smon_defsyms(oracle, case_id, board):
+    """`smon_rtl.S`: geometry/mode/PTE constants from `smon_oracle.defsyms`;
+    TBOARD=1 (board) ends with EXIT_BLOCK+spin, TBOARD=0 dumps + SYS_EXIT."""
+    return oracle.defsyms(case_id, REPO, tboard=1 if board else 0)
+
+
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
     if kind == "none":
@@ -392,6 +414,8 @@ def _defsyms(entry, oracle, case_id, board):
         return _ptw_defsyms(oracle, case_id, board)
     if kind == "pmem":
         return _pmem_defsyms(oracle, case_id, board)
+    if kind == "smon":
+        return _smon_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -846,6 +870,8 @@ def selftest() -> int:
                                     ("hmon", "arch-hmon-002", 1),
                                     ("time", "arch-time-001", 3),
                                     ("time", "arch-time-002", 1),
+                                    ("smon", "arch-smon-001", 15),
+                                    ("smon", "arch-smon-002", 2),
                                     ("ptw", "arch-ptw-vast-001", 13)):
         want = expected_signature(case_id)
         fb = _FakeBoard([block, want])
@@ -886,10 +912,10 @@ def selftest() -> int:
     rec = run_halt_case(fb, _cfg(), image="a.bin", tag="halt-abort")
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
-    # 注册表：六个 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem",
+    # 注册表：各 cfx 的用例都能在 --list 的同一张表里解析。
+    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem+smon",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem"},
+           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem", "smon"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -1023,6 +1049,15 @@ def selftest() -> int:
     expect("ptw defsyms TBOARD board/sim differ",
            "TBOARD=0x1" in ptw_board and "TBOARD=0x0" in ptw_sim,
            (ptw_board, ptw_sim))
+    smon_oracle = _load_module(SMON_ORACLE, "_board_cfx_smon_oracle")
+    smon_board = _defsyms(REGISTRY["smon"], smon_oracle, "arch-smon-001",
+                          board=True)
+    smon_sim = _defsyms(REGISTRY["smon"], smon_oracle, "arch-smon-001",
+                        board=False)
+    expect("smon defsyms TBOARD board/sim differ",
+           "TBOARD=0x1" in smon_board and "TBOARD=0x0" in smon_sim
+           and "SMON_CASE=0x1" in smon_board,
+           (smon_board[:6], smon_sim[:6]))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]

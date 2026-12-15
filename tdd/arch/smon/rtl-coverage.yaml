@@ -1,0 +1,17 @@
+# tdd/arch/smon/rtl-coverage.yaml — cfx2 smon 在 RTL 承载上的覆盖登记
+#
+# 两条用例在 `WumingVastConfig`（chipyard RTL）上已接：`check_smon_rtl.py`
+# 以 `smon_rtl.S` 跑同一槽序（`smon_oracle.py`），与 QEMU/gem5 逐槽一致。
+schema: 1
+cases:
+  - case: arch-smon-001
+    verdict: signature
+    note: >-
+      与 QEMU/gem5 同一槽序（29 槽）：S 态入口/栈/SRAM、模式行、共享面、
+      cg15 rc2、S 态向量、smon 自建页表与 PTW；RTL 另由 `+verbose` 核实
+      smon SRAM 窗口内的 cfx_smon 访问全部为 supv(2)
+  - case: arch-smon-002
+    verdict: signature
+    note: >-
+      与 QEMU/gem5 同一槽序（11 槽）：cg15 rc3 等保留 rc / RO 写 ⇒ CFXREG、
+      supv 读 cg3 ⇒ CFXPERM；被拒访问不改 cfx_id
