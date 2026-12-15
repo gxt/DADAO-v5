@@ -40,9 +40,9 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-testcases-018 | 2026-12-15 23:37 | guest_signal_death/classify_exit 与 4 driver 合并（DRY；A/B 18,187 格零差异） |
 | m21-gem5-019 | 2026-12-15 23:17 | Minor-SE 半主机 pending-store 读/写 overlay（ISS-m21-021 关闭；FS275×3 零回归） |
 | m21-testcases-017 | 2026-12-15 23:17 | gem5 SE signal 日志接入 judge（ISS-m21-018 关闭；0x8F→signal 15） |
-| m21-testcases-018 | 2026-12-15 23:37 | guest_signal_death/classify_exit 与 4 driver 合并（DRY；A/B 18,187 格零差异） |
 | m21-chipyard-056 | 2026-12-15 20:41 | 新结构综合记录与结构判据：50M +1.832；50/100M 长锥已登记（非通过） |
 | m21-chipyard-055 | 2026-12-15 18:29 | 新结构周期重标与参数回写（S5–S18/275 新实测；sdd 不改） |
 | m21-chipyard-054 | 2026-12-15 17:43 | Gewu 复用接入+架构写/异常迁 WB+异步中断边界（Gewu/wuming/sdd 零改） |
