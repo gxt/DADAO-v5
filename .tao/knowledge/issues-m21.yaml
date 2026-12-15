@@ -179,7 +179,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-017（2026-12-15：gem5 SE signal 日志接入 judge；0x8F 有日志证据判 signal 15，无证据仍 CFX15；QEMU/005/007 不回归）
   title: >-
     【P3】gem5 SE signal 行在 `gem5.log` 而非调用方 console，0x8F 等在 gem5 下按无证据 CFX15；
     后续需把 log 传入 judge（与 005 F-c 同条）。无任务。

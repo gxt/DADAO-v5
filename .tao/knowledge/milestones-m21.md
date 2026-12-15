@@ -26,15 +26,14 @@
 | m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014；等 019） |
 | m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-m21-015；等 019） |
 | m21-gem5-023 | 8–12 h | Minor pending-store 辅助收敛/SE 写方向门控/field trace retry（ISS-m21-016；等 019） |
-| m21-testcases-018 | 6–10 h | guest_signal_death/classify_exit 与 4 driver 合并（ISS-m21-019；等 017） |
 | m21-testcases-019 | 8–12 h | api/main ucontext ABI 冲突处置（ISS-m21-007；等 018） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-testcases-018 | 2026-12-15 23:19 | 6–10 h | guest_signal_death/classify_exit 与 4 driver 合并（ISS-m21-019） |
 | m21-gem5-020 | 2026-12-15 23:18 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-m21-009） |
-| m21-testcases-017 | 2026-12-15 22:11 | 6–10 h | gem5 SE signal 日志接入 judge（ISS-m21-018） |
 | m21-chipyard-058 | 2026-12-15 20:42 | 12–20 h | MEM 辅助读口→resBuf 长锥寄存/MCP（50M 18.079ns 族） |
 
 ## 已验证
@@ -42,6 +41,7 @@
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
 | m21-gem5-019 | 2026-12-15 23:17 | Minor-SE 半主机 pending-store 读/写 overlay（ISS-m21-021 关闭；FS275×3 零回归） |
+| m21-testcases-017 | 2026-12-15 23:17 | gem5 SE signal 日志接入 judge（ISS-m21-018 关闭；0x8F→signal 15） |
 | m21-chipyard-056 | 2026-12-15 20:41 | 新结构综合记录与结构判据：50M +1.832；50/100M 长锥已登记（非通过） |
 | m21-chipyard-055 | 2026-12-15 18:29 | 新结构周期重标与参数回写（S5–S18/275 新实测；sdd 不改） |
 | m21-chipyard-054 | 2026-12-15 17:43 | Gewu 复用接入+架构写/异常迁 WB+异步中断边界（Gewu/wuming/sdd 零改） |

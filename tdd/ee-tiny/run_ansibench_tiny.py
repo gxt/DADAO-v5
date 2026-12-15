@@ -278,6 +278,7 @@ class Result:
     records: list[str] = field(default_factory=list)
     caps: str = ""
     symbols: set[str] = field(default_factory=set)
+    sim_log: str = ""
 
     @property
     def ok(self) -> bool:
@@ -476,9 +477,13 @@ def relative_reasons(name: str | None, out: str) -> list[str]:
 
 
 def judge(case: Case, rc, out: str, symbols: set[str], size: int | None,
-          window: int, expect_override=None) -> tuple[str, list[str], list[str]]:
+          window: int, expect_override=None,
+          sim_log: str = "") -> tuple[str, list[str], list[str]]:
     """单件判定（唯一真源，``--inject`` 走同一函数）。
 
+    ``sim_log`` 是模拟器日志（路径或文本）：gem5 的 ``DADAO SE: signal``
+    终止行写在该日志而非 guest console，退出分类以它为信号证据源；QEMU
+    无该日志时沿用 console 流。
     Returns ``(status, reasons, evidence)``.
     """
     expect = case.expect if expect_override is None else expect_override
@@ -488,7 +493,8 @@ def judge(case: Case, rc, out: str, symbols: set[str], size: int | None,
     if rc is None:
         return "TIMEOUT", ["主机超时：guest 没给出退出码"], evidence
     if rc != 0:
-        why = signature.classify_exit(rc, out) if rc > 0 else "signal %d" % -rc
+        source = sim_log or out
+        why = signature.classify_exit(rc, source) if rc > 0 else "signal %d" % -rc
         reasons.append("guest exit %s (%s)" % (rc, why))
     for line in expect:
         if line in out:
@@ -538,19 +544,21 @@ def run_qemu(elf: Path, argv: tuple[str, ...], timeout: int):
 
 def run_gem5(elf: Path, argv: tuple[str, ...], timeout: int, gem5: Path,
              gem5_config: Path, out_dir: Path):
-    """gem5 FS Tiny + semihosting；返回与 ``run_qemu`` 相同的三元组。"""
+    """gem5 FS Tiny + semihosting；返回 ``(rc, console, timed_out, log_path)``。"""
     sys.path.insert(0, str(REPO_ROOT / "tdd" / "shared"))
     import signature  # noqa: E402
 
     d = out_dir / "gem5"
     d.mkdir(parents=True, exist_ok=True)
+    log_path = d / "gem5.log"
     rc, blob, _ = signature.capture(
         "gem5", image=elf, config=gem5_config, bootrom=TINY_BOOTROM,
-        out=d / "console.out", log=d / "gem5.log", outdir=d / "m5out",
+        out=d / "console.out", log=log_path, outdir=d / "m5out",
         timeout=timeout, gem5=gem5, semihost_args=tuple(argv))
     if rc == -2:
-        return None, "", True
-    return rc, (blob.decode("utf-8", "replace") if blob else ""), False
+        return None, "", True, str(log_path)
+    return (rc, (blob.decode("utf-8", "replace") if blob else ""), False,
+            str(log_path))
 
 
 def run_case(case: Case, prelude: list[Path], obj_dir: Path,
@@ -574,16 +582,18 @@ def run_case(case: Case, prelude: list[Path], obj_dir: Path,
     run_argv = tuple(argv) if argv is not None else case.argv
     t0 = time.monotonic()
     if engine == "gem5":
-        rc, out, _ = run_gem5(elf, run_argv, timeout,
-                              gem5 or DEFAULT_GEM5,
-                              gem5_config or DEFAULT_GEM5_CONFIG,
-                              obj_dir / case.name)
+        rc, out, _, sim_log = run_gem5(elf, run_argv, timeout,
+                                       gem5 or DEFAULT_GEM5,
+                                       gem5_config or DEFAULT_GEM5_CONFIG,
+                                       obj_dir / case.name)
     else:
         rc, out, _ = run_qemu(elf, run_argv, timeout)
+        sim_log = ""
     res.wall = time.monotonic() - t0
     res.rc = rc
+    res.sim_log = sim_log
     res.status, res.reasons, res.evidence = judge(
-        case, rc, out, res.symbols, res.size, image_window())
+        case, rc, out, res.symbols, res.size, image_window(), sim_log=sim_log)
     res.records = record_lines(case, out)
     if res.status == "TIMEOUT":
         res.reasons = ["主机超时 %ds：guest 没给出退出码" % timeout]
@@ -735,7 +745,7 @@ def main() -> int:
                             gem5_config=Path(args.gem5_config))
         report(res, window)
         results.append(res)
-        raw[case.name] = (res.rc, out, res.symbols, res.size)
+        raw[case.name] = (res.rc, out, res.symbols, res.size, res.sim_log)
 
     passed = [r for r in results if r.ok]
     sys.stdout.write("\nansibench-tiny: %d/%d PASS (逐项现场统计)\n"
@@ -764,10 +774,10 @@ def main() -> int:
             sys.stderr.write("INJECT: FAIL —— 没有 PASS 的用例可注入\n")
             return 2
         case = next(c for c in CASES if c.name == target.name)
-        rc, out, syms, size = raw[case.name]
+        rc, out, syms, size, sim_log = raw[case.name]
         wrong = (case.expect[0] + " (injected-wrong)",) + case.expect[1:]
         status, reasons, _ = judge(case, rc, out, syms, size, window,
-                                   expect_override=wrong)
+                                   expect_override=wrong, sim_log=sim_log)
         sys.stdout.write("INJECT: %s 首条期望 -> %r\n"
                          % (case.name, wrong[0]))
         if status == "FAIL":

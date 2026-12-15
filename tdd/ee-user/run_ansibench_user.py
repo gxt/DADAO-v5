@@ -44,6 +44,7 @@ for _sub in ("tools/infra", "tdd/tools/lib", "sim/tools/gem5",
 import paths  # noqa: E402
 import writer_guard  # noqa: E402
 import gem5_se_engine  # noqa: E402
+import signature  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN = paths.host_toolchain_bin()
@@ -231,7 +232,10 @@ def build(bench: Bench, mode: str, work: Path, timeout: int):
     return elf, ""
 
 
-def judge(bench: Bench, rc: int | None, stdout: str) -> tuple[str, list[str]]:
+def judge(bench: Bench, rc: int | None, stdout: str,
+          sim_log: str = "") -> tuple[str, list[str]]:
+    """Per-bench verdict; ``sim_log`` (path or text) is the signal evidence
+    source, guest stdout is the fallback for engines without a sim log."""
     evidence = []
     reasons = []
     for line in bench.expect:
@@ -248,7 +252,11 @@ def judge(bench: Bench, rc: int | None, stdout: str) -> tuple[str, list[str]]:
     if rc is None:
         return "blocked", ["主机超时：guest 没给出退出码"]
     if rc != 0:
-        reasons.append(f"guest exit {rc}（期望 0）")
+        if rc >= 0x80:
+            why = signature.classify_exit(rc, sim_log or stdout)
+            reasons.append(f"guest exit {rc}（期望 0；{why}）")
+        else:
+            reasons.append(f"guest exit {rc}（期望 0）")
     return ("fail" if reasons else "pass"), reasons
 
 
@@ -288,7 +296,9 @@ def run_one(bench: Bench, cfg: dict) -> Result:
             return res
         rc = out["exit"]
         stdout = out["stdout"].decode("utf-8", "replace")
+        sim_log = out["sim_log"] or ""
     else:
+        sim_log = ""
         cmd = [str(QEMU)]
         if cfg["mode"] == "dynamic":
             cmd += ["-L", cfg["guest_root"]]
@@ -311,7 +321,7 @@ def run_one(bench: Bench, cfg: dict) -> Result:
             return res
     res.exit = rc
     res.stdout = stdout
-    res.klass, reasons = judge(bench, rc, stdout)
+    res.klass, reasons = judge(bench, rc, stdout, sim_log)
     res.reason = "; ".join(reasons) if reasons else "guest exit 0 + corpus lines"
     return res
 

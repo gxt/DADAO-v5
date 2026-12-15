@@ -233,9 +233,12 @@ def elf_symbols(elf: Path) -> list[str]:
 
 
 def judge(rc, out: str, tolerance: float = PROBE_TOLERANCE,
-          min_wall: float = PROBE_MIN_WALL) -> tuple[str, list[str], list[str]]:
+          min_wall: float = PROBE_MIN_WALL,
+          sim_log: str = "") -> tuple[str, list[str], list[str]]:
     """判定唯一真源（``--inject`` 走同一函数，只换容差）。
 
+    ``sim_log``（路径或文本）是模拟器日志证据源；QEMU 无该日志时沿用
+    console 流。
     Returns ``(status, reasons, evidence)``.
     """
     reasons: list[str] = []
@@ -243,7 +246,8 @@ def judge(rc, out: str, tolerance: float = PROBE_TOLERANCE,
     if rc is None:
         return "TIMEOUT", ["主机超时：guest 没给出退出码"], evidence
     if rc != 0:
-        why = signature.classify_exit(rc, out) if rc > 0 else "signal %d" % -rc
+        source = sim_log or out
+        why = signature.classify_exit(rc, source) if rc > 0 else "signal %d" % -rc
         reasons.append("guest exit %s (%s)" % (rc, why))
     m = RESULT_RE.search(out)
     if m is None:
