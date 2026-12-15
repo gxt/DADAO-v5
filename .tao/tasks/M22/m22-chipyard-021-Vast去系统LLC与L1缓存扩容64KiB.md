@@ -21,9 +21,10 @@
 
 1. **Vast 统一去系统 LLC**：让所有 Vast 配置（`WumingVastConfig` 仿真、`WumingVastFPGAConfig` cfx FPGA、`WumingVastFPGALinuxConfig`/替代配置）都用 `WithDadaoIncoherentCoherence`（pass-through `TLNameNode`，无 `InclusiveCache`/`TLCacheCork`/LLC 控制设备/LLC 存储）；Tiny 保持现状；生成物中不再出现 `InclusiveCache.sv`/`TLCacheCork.sv`（结构断言可核）。
 2. **配置去重（单一 Vast FPGA 配置）**：把 `WithDadaoIncoherentCoherence` 移入 `WumingVastBaseConfig` 的 Vast 路径；`WumingVastFPGAConfig` 改用 `bootrom.vast.linux.fpga.img`（`linuxFpgaBootROMImage`/等价单一字段），**删除** `WumingVastFPGALinuxConfig` 类与多余的 linux 专用 config；旧 `bootrom.vast.fpga.img` 不再被任何配置引用（中间测试历史产物）。Linux BootROM 必须继续能跑 cfx 板级测试所需功能；若旧 `board_cfx_run` 载荷入口与 Linux BootROM 的 hmon_k0/smon_k0 链不同，在单一配置内做 BootROM 兼容入口或测试侧适配，**不得新增第二 config**；不改 `m22-linux-001` 已通过的 Linux 启动链语义。
-3. **L1 缓存完全参考 RocketChip 实现并扩至 64 KiB/侧**：用户 2026-12-15 裁定 L1 I-cache/D-cache **完全参考 RocketChip 实现**（不再采用当前 GewuCacheArray 把 tagStore/ages 全做成寄存器阵列再直接放大的做法）；目标 64 KiB/侧（128 sets × 8 ways × 64 B，或与 RocketChip 结构一致的等价几何），数据/tag/metadata 按 RocketChip 的 SRAM/DescribedSRAM/SyncReadMem、valid/dirty/metadata 位图与 replacement 存储方式组织，保持 DADAO 契约（56 位 PA、64 KiB 页 VIPT 索引、cfx5 软件维护 `clean`/`invalidate`/`flush`、无 probe/无硬件 DMA 一致性）。先产出 RocketChip ICache/DCache 与本设计结构对照/实施计划（含流水级/命中拍数、接口、PTW/cfx5 维护、ECC/AMO 取舍），再实现；若命中拍数/接口变化须同步测试与文档口径；若“直接复用 RocketChip 类”会导致跨 WumingCore/MemUnit 的大改或影响 50 MHz，保留数据停下请示。Tiny 仍不实例化 cache。
+3. **L1 缓存完全参考 RocketChip 实现并扩至 64 KiB/侧**：用户 2026-12-15 裁定 L1 I-cache/D-cache **完全参考 RocketChip 实现**（不再采用当前 GewuCacheArray 把 tagStore/ages 全做成寄存器阵列再直接放大的做法）；目标 64 KiB/侧（128 sets × 8 ways × 64 B，或与 RocketChip 结构一致的等价几何），数据/tag/metadata 按 RocketChip 的 SRAM/DescribedSRAM/SyncReadMem、valid/dirty/metadata 位图与 replacement 存储方式组织，保持 DADAO 契约（56 位 PA、64 KiB 页 VIPT 索引、cfx5 软件维护 `clean`/`invalidate`/`flush`、无 probe/无硬件 DMA 一致性）。用户已确认：按 RocketChip 流水执行（s0/s1/s2，命中拍数随结构变化，同步更新 `check_vasticache`/`check_vastdcache`/周期文档/期望）；替换默认用 RocketChip `TrueLRU`（保留既有 LRU 判据；不采用 random）；ECC/AMO/coherence/probe 按 DADAO 规格不引入。先产出 RocketChip ICache/DCache 与本设计结构对照/实施计划（含接口、PTW/cfx5 维护、拍数变化），再实现；若导致跨 WumingCore/MemUnit 大改或 50 MHz 风险，保留数据停下请示。Tiny 仍不实例化 cache。
 4. **测试更新**：更新受几何影响的 Vast cache 驱动/期望/表生成器（如 `hdl/tools/chipyard/{i,d}cache/*`：现有 32 组/6 位组索引假设需扩到 128 组/7 位索引，仍验证同组 8 路、LRU 淘汰、跨组不干扰、命中不访存/写回时机）；更新 `tdd/arch/cache` 的 cfx5 寄存器/维护用例若受几何影响；不得改 `sdd/spec`/`sdd/contracts` 语义与版本号（capacity 本身由实现决定；若发现规范冲突停下写待裁定）。
 5. **综合/bit 与板上回归**：在 server208（或空闲节点）以唯一的 `WumingVastFPGAConfig`（Linux BootROM）做 50 MHz 全实现（`--route-dir RuntimeOptimized`），记录 50 MHz 核组与全设计 WNS/TNS/资源（LUT/FF/BRAM/DSP）/关键路径/bit md5/payload；板上用同一新 bit 跑 Linux marker（`board_vast_linux.py`）以及既有 cfx 板级回归（registry 14 例 + cfx5 22 槽探针；通过 Linux BootROM 所需兼容入口/测试适配实现，不保留第二 config）；通过即接受 50 MHz；失败留现场。若 50 MHz 或资源不可接受，**保留数据停下请示**，不自行降 L1 容量或降频。
+   - 去 LLC 后 Vast 仿真出现的 TLMonitor source 错位（ExtMem AXI idBits=4 相关）**不得通过改 AXI ID 位宽/板壳/MIG 解决**（用户明确不改 AXI ID）；必须在 TL 侧修复（如 `TLSourceShrinker`/源重映射/echo 还原等），保持 ExtMem/板壳 AXI ID 4 bit 不变；若需改上游 rocket-chip 适配，按组件补丁流程并给注入/回归证据。
 6. **可达 FAIL ≥1 路**：例如恢复 LLC 或把 I/D 几何改回 32 组 ⇒ 结构/几何/cf5 测试红；`cp`+md5 还原后绿。提交证据脚本（运行期证据目录内 `run.sh`：RTL/几何、综合/bit 绑定、板上、门控、注入）。
 7. **文档**：更新 `hdl/chipyard/README.md`、`hdl/chipyard/changelog.md`、`docs/core-gewu-machine-state.md`（去掉“系统级 LLC 256 KiB”为现役的描述；L1 改为 64 KiB/侧；`GewuLlc` 保留为未实例化/预留并说明）；其它相关文档如被引用同步；完成区 ≤30 行、不写运行期路径。
 
@@ -46,7 +47,8 @@
 ## 待裁定
 
 - 无（按用户 2026-12-15 裁定：单一 `WumingVastFPGAConfig` 用 `bootrom.vast.linux.fpga.img`，Linux BootROM 覆盖旧测试功能，旧 cfx BootROM 仅历史中间产物、不留 config；若需改 BootROM/测试入口以兼容旧 cfx 载荷，应在单一配置内解决）。
-- L1 **完全参考 RocketChip 实现**的具体边界：若直接复用 RocketChip `ICache`/`DCache` 类会跨 WumingCore/MemUnit 大改，先给结构对照/实施计划；命中拍数变化是否接受、64 KiB 在 50 MHz 失败时的选项（32 KiB/改结构/频率）由用户裁定；不自行决定。
+- L1 已定按 RocketChip 流水（s0/s1/s2）执行，允许命中拍数变化并同步测试/文档；替换默认 TrueLRU；若 64 KiB 在 50 MHz/资源失败，保留数据停下请示（32 KiB/改结构/频率由用户裁定）。
+- 不改 AXI ID 位宽（用户已定）；TL 侧修复方案由 engineer 先给最小验证。
 
 ## 完成区
 
