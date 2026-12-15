@@ -29,8 +29,19 @@ void throw_errno(const std::string& what) {
 class mock_transport_t : public tsi_transport_t {
  public:
   mock_transport_t(const std::string& path, const transport_options& options)
-      : path_(path), desc_("mock:" + path),
-        base_(options.mock_base), size_(options.mock_size) {
+      : path_(path), desc_("mock:" + path) {
+    if (options.mock_regions.empty()) {
+      regions_.push_back(mock_region_t{options.mock_base, options.mock_size, 0});
+    } else {
+      regions_ = options.mock_regions;
+    }
+    uint64_t required = 0;
+    for (const auto& r : regions_) {
+      if (r.size == 0 || r.file_offset > UINT64_MAX - r.size) {
+        throw std::runtime_error("mock: invalid region size/offset");
+      }
+      required = std::max(required, r.file_offset + r.size);
+    }
     fd_ = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     if (fd_ < 0) throw_errno("mock: cannot open " + path);
     struct stat st {};
@@ -42,13 +53,13 @@ class mock_transport_t : public tsi_transport_t {
       throw_errno("mock: fstat " + path);
     }
     if (st.st_size == 0) {
-      if (::ftruncate(fd_, static_cast<off_t>(options.mock_size)) != 0)
+      if (::ftruncate(fd_, static_cast<off_t>(required)) != 0)
         throw_errno("mock: ftruncate " + path);
-    } else if (static_cast<uint64_t>(st.st_size) < options.mock_size) {
+    } else if (static_cast<uint64_t>(st.st_size) < required) {
       ::close(fd_);
       fd_ = -1;
       throw std::runtime_error("mock: " + path + " is smaller than the " +
-                               std::to_string(options.mock_size) +
+                               std::to_string(required) +
                                "-byte mock window image");
     }
   }
@@ -67,12 +78,20 @@ class mock_transport_t : public tsi_transport_t {
 
  private:
   void transfer(bool write, addr_t taddr, size_t nbytes, void* buf) {
-    if (taddr < base_ || taddr - base_ > size_ ||
-        nbytes > size_ - (taddr - base_)) {
+    const mock_region_t* hit = nullptr;
+    for (const auto& r : regions_) {
+      if (taddr < r.base) continue;
+      uint64_t off = taddr - r.base;
+      if (off <= r.size && nbytes <= r.size - off) {
+        hit = &r;
+        break;
+      }
+    }
+    if (!hit) {
       throw std::runtime_error("mock: address " + std::to_string(taddr) +
                                " outside the file image");
     }
-    off_t file_off = static_cast<off_t>(taddr - base_);
+    off_t file_off = static_cast<off_t>(hit->file_offset + (taddr - hit->base));
     uint8_t* p = static_cast<uint8_t*>(buf);
     size_t done = 0;
     while (done < nbytes) {
@@ -96,8 +115,7 @@ class mock_transport_t : public tsi_transport_t {
 
   std::string path_;
   std::string desc_;
-  uint64_t base_;
-  size_t size_;
+  std::vector<mock_region_t> regions_;
   int fd_ = -1;
 };
 

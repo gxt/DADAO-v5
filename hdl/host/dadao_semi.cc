@@ -89,7 +89,7 @@ int semihosting_t::fd_for(uint64_t handle) {
 }
 
 std::string semihosting_t::read_string(uint64_t addr, uint64_t len) {
-  if (len > mem_.max_window_size()) throw address_error("semihosting: string too long");
+  if (len > mem_.semihost_max_size()) throw address_error("semihosting: string too long");
   std::string out(static_cast<size_t>(len), '\0');
   if (len) mem_.read_bytes(static_cast<addr_t>(addr), static_cast<size_t>(len),
                            out.data());
@@ -180,7 +180,7 @@ int64_t semihosting_t::sys_write(const std::array<uint64_t, 8>& w) {
     return -1;
   }
   size_t len = static_cast<size_t>(w[3]);
-  if (len > mem_.max_window_size()) throw address_error("SYS_WRITE: length outside SRAM");
+  if (len > mem_.semihost_max_size()) throw address_error("SYS_WRITE: length outside SRAM");
   std::string buf(len, '\0');
   if (len) mem_.read_bytes(static_cast<addr_t>(w[2]), len, buf.data());
   size_t done = 0;
@@ -203,7 +203,7 @@ int64_t semihosting_t::sys_read(const std::array<uint64_t, 8>& w) {
     return -1;
   }
   size_t len = static_cast<size_t>(w[3]);
-  if (len > mem_.max_window_size()) throw address_error("SYS_READ: length outside SRAM");
+  if (len > mem_.semihost_max_size()) throw address_error("SYS_READ: length outside SRAM");
   std::string buf(len, '\0');
   size_t done = 0;
   while (done < len) {

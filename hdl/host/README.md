@@ -27,16 +27,28 @@ dadao_tsi_host --transport=mock:<file> [options]
 dadao_tsi_host --transport=uart:<tty>:<baud> [options]
 
   --profile=<tiny|vast>    可写窗口 profile（默认 tiny）；
-                           vast = smon/hmon 两个 64 KiB mode SRAM
+                           vast = smon/hmon 两个 64 KiB mode SRAM + DDR PA [0,1 GiB)
   --window=<name>          profile 内用于 --load/--read/--write 的窗口
-                           （vast: smon|hmon，默认 hmon）
+                           （vast: smon|hmon|ddr，默认 hmon）
   --mock-base=<addr>       mock 传输的基址（测试；默认 Tiny SRAM 基址）
   --mock-size=<n>          mock 传输的大小（测试；默认 256 KiB）
-  --load=<file>@<offset>   装载 payload 到窗口基址+offset 并放核（可重复）
-  --write=<file>@<offset>  原样写 SRAM_BASE+offset，不放核（可重复；4 字节对齐）
-  --read=<offset>@<len>    读 SRAM_BASE+offset 的 len 字节，打印一行
+  --mock-region=<base>:<size>:<file_off>  mock 多窗口映射（可重复；替换单窗口）
+  --load=<file>@<offset>   装载 payload 到窗口基址+offset 并放核（可重复；
+                           --window=ddr 时放核仍写 hmon 窗口）
+  --write=<file>@<offset>  原样写窗口基址+offset，不放核（可重复；4 字节对齐）
+  --read=<offset>@<len>    读窗口基址+offset 的 len 字节，打印一行
                            `READ <绝对地址> <len> <hex>` 后退出 0
                            （4 字节对齐；可重复）
+  --read-md5=<offset>@<len>  同 --read 但打印 `MD5 <地址> <len> <md5>`（可重复）
+  --verify                 写后读回比对每个写入区间，打印 `VERIFY ... OK md5=...`
+                           （不一致非零退出；`--load` 在放核前校验）
+  --linux-kernel=<file>    按 contract-linux-boot 装载裸核/ELF 内核到 PA 0x100000，
+                           写 15 字段 boot info 到 PA 0x10000（清零整页），放核
+                           （需 --profile=vast；ELF 校验全部装载规则）
+  --linux-initramfs=<file> cpio newc 归档写 PA 0x4000000（≤64 MiB）
+  --linux-no-release       只写/校验，不写 VERSION/MAILBOX
+  --wait-word=<off>@<len>@<ms>  轮询所选窗口基址+off 至任一字节非零，打印
+                           `WORD <地址> <len> <hex>`（超时 rc=3）
   --trace=<file>           逐条记录 TSI 访存（`R/W <addr> <len>`）
   --uart-timeout-ms=<n>    UART 每字读超时（默认 10000）
   --allow-system 放开 SYS_SYSTEM（spec 已登记风险，默认拒绝）
@@ -46,10 +58,13 @@ dadao_tsi_host --transport=uart:<tty>:<baud> [options]
 
 profile 决定 host 的**可写窗口白名单**（见下「地址白名单」）与
 `--load/--read/--write` 的基址。`vast` 的默认窗口是 hmon（Vast 启动链把控制权
-交给 `hmon + 0x2000`）；`--window=smon` 选择另一个 64 KiB mode SRAM。
+交给 `hmon + 0x2000`）；`--window=smon` 选择另一个 64 KiB mode SRAM；`--window=ddr`
+选择 PA RAM `[0, 1 GiB)`（Linux 装载目标，`--load` 的放核仍走 hmon 窗口）。
 
 `mock:<file>` 是一份平坦窗口镜像（文件偏移 = TSI 地址 − `--mock-base`），
-默认基址 = Tiny 主 SRAM `0xffff_ff00_0000`、默认 256 KiB，供测试与无板验证。`uart:<tty>:<baud>` 是真实板上通道；
+默认基址 = Tiny 主 SRAM `0xffff_ff00_0000`、默认 256 KiB，供测试与无板验证；
+`--mock-region=<base>:<size>:<file_off>` 可声明多个互不相邻的窗口（DDR + hmon）。
+`uart:<tty>:<baud>` 是真实板上通道；
 Genesys2 上板流程 `hdl/board-genesys2/uart_bringup.sh` 用 `--read` 连续读
 `VERSION`、用 `--write` + `--read` 做写-读回（≥256 B），并用 SRAM 外地址触发
 白名单拒绝（`--trace` 为空证明没有发起事务）。
@@ -106,11 +121,24 @@ guest 以 `fromhost != 0` 判断完成。
 `dadao_memif_t` 对**每一次** TSI 读写按 profile 检查可写窗口：
 
 - `tiny`：`[0xffff_ff00_0000, 0xffff_ff04_0000)`（256 KiB 主 SRAM）；
-- `vast`：smon `[0x0bff_0000_0000, +64 KiB)`、hmon `[0x0fff_0000_0000, +64 KiB)`。
+- `vast`：smon `[0x0bff_0000_0000, +64 KiB)`、hmon `[0x0fff_0000_0000, +64 KiB)`、
+  DDR PA `[0, 0x4000_0000)`。
 
 BootROM、其它 cfx 内部窗口与 CLINT/PLIC 一律抛错，工具 rc≠0，且不发起该次
 传输（`--trace` 为空）。`tohost` 的 payload 越界时在读参数块之前
-就失败（参数块本身也必须是 SRAM 内 8 字节对齐的 8 字块）。
+就失败（参数块本身也必须是 SRAM 内 8 字节对齐的 8 字块）。Vast 的页表页
+PA `[0, 0x10000)` 只由 smon 写，宿主写入（含清页）一律抛错、不发起传输。
+
+## Linux 装载（Vast）
+
+`--linux-kernel=<file>` / `--linux-initramfs=<file>` 按 `contract-linux-boot` 装载：
+内核（magic `7f 45 4c 46` 判 ELF，否则 raw）到 PA `0x100000`（ELF 校验
+ELF-FORMAT/PT-LOAD/VA-TO-PA/ALIGN/RANGE/NO-OVERLAP/ENTRY，`.bss` 零填充；
+raw 上限 63 MiB），initramfs（cpio newc `070701`，上限 64 MiB）到 PA `0x4000000`，
+boot info 15 个大端字段到 PA `0x10000`（整页 64 KiB 先清零），最后在 hmon 窗口
+写 `VERSION`/`MAILBOX` 放核。`--verify` 在放核前逐区间读回校验并打印 md5；
+`--read-md5` 只读并打印 md5（大载荷回读用）。任何格式/范围/越界/截断错误在发起
+对应传输前显式失败（rc=2），不会截断或改址。
 
 ## 放核顺序
 
@@ -129,6 +157,7 @@ BootROM、其它 cfx 内部窗口与 CLINT/PLIC 一律抛错，工具 rc≠0，�
 
 ```sh
 python3 tdd/unit/host/check_dadao_tsi_host.py
+python3 tdd/unit/host/check_vast_ddr_load.py
 ```
 
 只用 `mock:` 后端，覆盖：大端请求触发服务 / 同一逻辑值小端不触发（对照）、

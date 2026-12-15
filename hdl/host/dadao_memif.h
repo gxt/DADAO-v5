@@ -6,11 +6,15 @@
 //   tiny : main SRAM [0xffff_ff00_0000, 0xffff_ff04_0000)        (256 KiB)
 //   vast : smon SRAM [0x0bff_0000_0000, +64 KiB)
 //          hmon SRAM [0x0fff_0000_0000, +64 KiB)
+//          PA RAM (DDR) [0, 0x4000_0000)                         (1 GiB)
 //
-// `sdd/spec/Kaiwu-测试机运行环境.md` §6.2.1: host TSI may only touch SRAM; the
-// BootROM and every other cfx-internal window are rejected.  The per-window
-// fixed offsets (VERSION / EXIT_BLOCK / MAILBOX / tohost / fromhost / params)
-// are the same on both profiles; only the base and size differ.
+// `sdd/spec/Kaiwu-测试机运行环境.md` §6.2.1: host TSI may only touch the
+// profile windows below (mode SRAMs; the Vast PA RAM window is the Linux
+// loader target, `contract-linux-boot`); the BootROM and every other
+// cfx-internal window are rejected.  The per-window fixed offsets (VERSION /
+// EXIT_BLOCK / MAILBOX / tohost / fromhost / params) are the same on both
+// profiles; only the base and size differ.  The first page-table page
+// [0, 0x10000) is smon-owned and host writes to it are rejected.
 #ifndef DADAO_HOST_DADAO_MEMIF_H
 #define DADAO_HOST_DADAO_MEMIF_H
 
@@ -55,11 +59,18 @@ struct machine_profile_t {
   std::string name;
   std::vector<memory_window_t> windows;
   size_t default_window = 0;
+  // Largest guest buffer the semihosting services may read/write.  Kept
+  // separate from the bulk loader window so adding the Vast DDR window does
+  // not widen the semihosting bounds of the pre-existing profiles.
+  uint64_t semihost_max = 0;
 
   const memory_window_t& window() const { return windows.at(default_window); }
   addr_t base() const { return window().base; }
   uint64_t size() const { return window().size; }
   uint64_t max_window_size() const;
+  uint64_t semihost_max_size() const {
+    return semihost_max ? semihost_max : max_window_size();
+  }
 
   addr_t version_addr() const { return base() + kVersionOff; }
   addr_t exit_block_addr() const { return base() + kExitBlockOff; }
@@ -135,6 +146,7 @@ class dadao_memif_t : public chunked_memif_t {
   addr_t window_base() const { return profile_.base(); }
   uint64_t window_size() const { return profile_.size(); }
   uint64_t max_window_size() const { return profile_.max_window_size(); }
+  uint64_t semihost_max_size() const { return profile_.semihost_max_size(); }
   addr_t version_addr() const { return profile_.version_addr(); }
   addr_t exit_block_addr() const { return profile_.exit_block_addr(); }
   addr_t mailbox_addr() const { return profile_.mailbox_addr(); }

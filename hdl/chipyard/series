@@ -25,6 +25,7 @@ generators/dadao-wuming/build.sbt.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.tiny.hex.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.fpga.hex.patch
 generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.hex.patch
+generators/dadao-wuming/src/main/resources/dadao/bootrom/bootrom.vast.linux.fpga.hex.patch
 generators/dadao-wuming/src/main/resources/wuming/csrc/WumingLoadMem.cc.patch
 generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc.patch
 generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingLoadMem.v.patch

@@ -11,13 +11,16 @@ const std::vector<machine_profile_t>& profiles() {
       // sdd/spec/Kaiwu §6.2.1: Tiny's only host-visible memory is the main SRAM.
       {"tiny",
        {{"main", kSramBase, kSramSize}},
-       0},
-      // sdd/spec/Kaiwu §1.1: Vast's two 64 KiB mode SRAMs.  hmon is the default
-      // (the board boot chain hands control to hmon `base + 0x2000`).
+       0, kSramSize},
+      // sdd/spec/Kaiwu §1.1: Vast's two 64 KiB mode SRAMs plus the 1 GiB PA
+      // RAM (DDR) window used by the Linux loader (contract-linux-boot).
+      // hmon stays the default (the board boot chain hands control to hmon
+      // `base + 0x2000`).
       {"vast",
        {{"smon", 0x0bff'0000'0000ULL, 0x1'0000},
-        {"hmon", 0x0fff'0000'0000ULL, 0x1'0000}},
-       1},
+        {"hmon", 0x0fff'0000'0000ULL, 0x1'0000},
+        {"ddr", 0x0, 0x4000'0000ULL}},
+       1, 0x1'0000},
   };
   return kProfiles;
 }
@@ -125,6 +128,17 @@ void dadao_memif_t::read_chunk(addr_t taddr, size_t len, void* dst) {
 
 void dadao_memif_t::write_chunk(addr_t taddr, size_t len, const void* src) {
   require_sram(taddr, len, "TSI write");
+  // contract-linux-boot: the first page-table page at PA [0, 0x10000) is
+  // written only by smon; the host loader must not write it (reads stay legal
+  // so the host can inspect it).
+  if (profile_.name == "vast" && len > 0 && taddr < 0x1'0000) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%016llx",
+                  static_cast<unsigned long long>(taddr));
+    throw address_error(std::string("TSI write: address 0x") + buf + " len " +
+                        std::to_string(len) +
+                        " overlaps the smon-owned page-table page PA [0, 0x10000)");
+  }
   trace('W', taddr, len);
   transport_.write_chunk(taddr, len, src);
 }

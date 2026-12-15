@@ -43,6 +43,10 @@ host-side probes; firmware never reads it.
   (cfx2/supv); kept buildable, not entered by the step5 test path.
 - `smon_k0_vast.S` — K1 smon: builds the first page table, enables PTW and
   enters the kernel.
+- `marker_kernel_k0_vast.S` — board marker kernel for the FPGA k0 chain
+  (`probe_kernel_k0_vast.lds`, raw at VA `0x0200_0010_0000`): copies the
+  first 32 bytes of boot info from the mapped VA to PA `0x20_0000` via
+  `cfx_pmem` DMA and locks in a self-loop (no semihosting).
 - `firmware/vast/power_vast.lds` / `hmon_vast.lds` / `smon_vast.lds` — link
   windows with size `ASSERT`s.  No fixed image offsets are asserted any more.
 - `firmware/build/build_step5_bootrom.py` links the three segments, computes
@@ -70,7 +74,8 @@ make build-bootrom   # install-root toolchain required
 ```
 
 Outputs under `.dadao/tests/bootrom/step5/`:
-`bootrom_step5.bin`, `bootrom_step5_inst.bin`, `bootrom_vast.bin` (each exactly
-65536 bytes) plus `bootrom.vast.hex` and `<image>.layout.json`.  The builder is
+`bootrom_step5.bin`, `bootrom_step5_inst.bin`, `bootrom_vast.bin`,
+`bootrom_vast_fpga.bin`, `bootrom_vast_linux.bin`, `bootrom_vast_linux_fpga.bin`
+(each exactly 65536 bytes) plus the `.hex` files and `<image>.layout.json`.  The builder is
 also run with `--self-test` (hex round-trip, size-limit injection and an
 injected non-8-byte-aligned segment offset rejection).

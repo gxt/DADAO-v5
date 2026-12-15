@@ -989,6 +989,31 @@ _locked-build-bootrom:
 	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast_fpga.bin \
 	              $(STEP5_BOOTROM_DIR)/bootrom.vast.fpga.hex
+	@# Linux k0 chain image (power -> hmon_k0 -> smon_k0 -> kernel); the
+	@# QEMU variant has no release poll, the FPGA variant reuses the same
+	@# hmon/smon sources plus the hmon-window VERSION/MAILBOX release poll.
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
+	  --out-dir $(STEP5_BOOTROM_DIR) \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src tdd/ee-vast/hmon_k0_vast.S --hmon-lds tdd/ee-vast/hmon_k0_vast.lds \
+	  --smon-src tdd/ee-vast/smon_k0_vast.S --smon-lds tdd/ee-vast/smon_k0_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
+	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --out-name bootrom_vast_linux.bin
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
+	  --out-dir $(STEP5_BOOTROM_DIR) \
+	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \
+	  --hmon-src tdd/ee-vast/hmon_k0_vast.S --hmon-lds tdd/ee-vast/hmon_k0_vast.lds \
+	  --smon-src tdd/ee-vast/smon_k0_vast.S --smon-lds tdd/ee-vast/smon_k0_vast.lds \
+	  --llvm-mc $(LLVM_MC_BIN) --ld-lld $(LLD_BIN) \
+	  --llvm-objcopy $(LLVM_OBJCOPY_BIN) --llvm-nm $(LLVM_NM_BIN) \
+	  --power-defsym POWER_FPGA_RELEASE=1 \
+	  --hmon-defsym OPEN_SUPV_BLK=0 \
+	  --out-name bootrom_vast_linux_fpga.bin \
+	  --hex-out $(STEP5_BOOTROM_DIR)/bootrom.vast.linux.fpga.hex
+	$(PYTHON) firmware/build/build_step5_bootrom.py \
+	  --check-hex $(STEP5_BOOTROM_DIR)/bootrom_vast_linux_fpga.bin \
+	              $(STEP5_BOOTROM_DIR)/bootrom.vast.linux.fpga.hex
 	$(PYTHON) firmware/build/build_step5_bootrom.py \
 	  --out-dir $(STEP5_BOOTROM_DIR) \
 	  --power-src firmware/vast/power_vast.S --power-lds firmware/vast/power_vast.lds \

@@ -640,3 +640,7 @@
   - 摘要：**补丁集任务号清理 + 注释瘦身（语义零变化）**：61 份顶层补丁与 3 份 testchipip 子模块补丁从私有源树重导出，源码内任务号由 640 处降到 0（含 `mNN-chipyard-NNN` 与 `mNN-NNN` 简写），并按 `AGENTS.md`「注释与出处」删去辩解型与历史叙述；`hdl/chipyard/README.md` 与 `chipyard-diff-vs-rocket.md` 同步去任务号并修掉失效路径（`components/chipyard` → `hdl/chipyard`）。不改 RTL 逻辑/参数/配置类名/decode 表/内存映射/时序约束：与改动前共享树的逐文件比较 753 对改动行全部是注释（代码部分零变化）。
   - 摘要：**验证**：Tiny/Vast 私有树重建 `%Error` = 0；Tiny 代表集 6/6、Vast `arch-ptw-006`/`arch-hart-004` PASS，且与改动前模拟器的输出逐字节相同；`check-patch-tree`（私有树源）= 13 个补丁集 544 份全 OK、`check-index-blobs` rc=0、`check_task_number_refs --check hdl/chipyard/` rc=0。注入（`WumingALU` 的 `ADD128_U` 低半 `+0` → `+1`）⇒ 重建后 `add.uo_rrrr_rd` FAIL，`cp`+md5 还原重建后回绿且输出与注入前相同。
   - 执行者：engineer
+
+- **2026-12-15 `m22-linux-001`**
+  - 摘要：**Vast FPGA Linux k0 BootROM 镜像与配置**。新增 `bootrom.vast.linux.fpga.hex`（`power → hmon_k0 → smon_k0 → kernel` 链，hmon 窗口 `VERSION`/`MAILBOX` 放核轮询，64 KiB flat 无表）；`build.sbt` 资源解码增补该镜像；`WumingVastAddressMap.linuxFpgaBootROMImage` 与 `WumingVastFPGALinuxConfig` 新增（coherence root 用 pass-through：单核与 TSI 只发 8 字节 `Get`/`PutPartial`、不 probe）；既有 `bootrom.vast.fpga`/`WumingVastFPGAConfig` 与仿真配置未改动。
+  - 执行者：engineer

@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WumingConfigs.scala b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
 new file mode 100644
-index 0000000..3e13bcc
+index 0000000..8ed5893
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,211 @@
 +// See LICENSE for license details.
 +//
 +// Wuming (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
@@ -200,3 +200,18 @@ index 0000000..3e13bcc
 +  new WumingVastBaseConfig(
 +    withPaRam = true,
 +    bootROMImage = WumingVastAddressMap.fpgaBootROMImage))
++
++/** Kaiwu-Vast FPGA board profile with the Linux k0 BootROM image
++  * (`power -> hmon_k0 -> smon_k0 -> kernel`, plus the hmon-window release
++  * poll).  The cfx board profile above (`WumingVastFPGAConfig`) is unchanged.
++  *
++  * Its coherence root is the pass-through rather than the inclusive LLC: the
++  * single core and the host TSI master issue only 8-byte Get/PutPartial beats
++  * and never probe. */
++class WumingVastFPGALinuxConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new WithDadaoIncoherentCoherence ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WumingVastBaseConfig(
++    withPaRam = true,
++    bootROMImage = WumingVastAddressMap.linuxFpgaBootROMImage))

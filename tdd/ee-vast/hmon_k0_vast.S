@@ -181,9 +181,17 @@ hmon_copy_smon:
 	OPEN_SUPV_REGS cfx_hart
 	OPEN_SUPV_REGS cfx_time
 	.endif
-	@@ M23: the kernel's block driver reads
-	@@ cfx_blk (`sdd/spec/DADAO-12 §4.12`); hand its supv row to smon as well.
+	@@ cfx_blk (`sdd/spec/DADAO-12「cfx_blk - block device」`): hand its supv row to smon as
+	@@ well where the platform implements it.  The FPGA RTL profile does not
+	@@ implement cfx33 yet; touching it from hmon faults CFXREG into the hmon
+	@@ vector (entry sees a non-handoff cause), so that build passes
+	@@ OPEN_SUPV_BLK=0; QEMU/gem5 keep the default 1.
+	.ifndef	OPEN_SUPV_BLK
+	.equ	OPEN_SUPV_BLK, 1
+	.endif
+	.if OPEN_SUPV_BLK
 	OPEN_SUPV_REGS cfx_blk
+	.endif
 	OPEN_SUPV_REGS cfx_power
 	.endif
 

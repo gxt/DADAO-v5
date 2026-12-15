@@ -22,7 +22,10 @@ make build-bootrom   # 生成 Tiny / Vast / Vast-FPGA 镜像与 .hex，跑 --che
 
 `build_tiny_bootrom.py` 产出 8 KiB `bootrom_tiny.bin`；`build_step5_bootrom.py`
 产出 64 KiB `bootrom_step5.bin`、`bootrom_step5_inst.bin`（`HMON_FAULT_POLICY=1`）
-以及 chipyard RTL 用的 `bootrom_vast.bin` / FPGA 用的 `bootrom_vast_fpga.bin`。
+以及 chipyard RTL 用的 `bootrom_vast.bin` / cfx FPGA 用的 `bootrom_vast_fpga.bin`；
+另有 Linux k0 链镜像：`bootrom_vast_linux.bin`（QEMU/gem5：`tdd/ee-vast/hmon_k0_vast.S`
++ `smon_k0_vast.S`）与 `bootrom_vast_linux_fpga.bin` + `bootrom.vast.linux.fpga.hex`
+（同一链 + hmon 窗口 `VERSION`/`MAILBOX` 放核轮询，供 `WumingVastFPGALinuxConfig`）。
 两个构建器都按 `--defsym` 把段偏移/大小注入固件，运行期不解析镜像表。
 
 ## 与 spec 的关系

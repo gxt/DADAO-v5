@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..334492a
+index 0000000..967e3c2
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,374 @@
+@@ -0,0 +1,379 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
@@ -142,8 +142,8 @@ index 0000000..334492a
 +  * on Tiny; no software in the project touches it
 +  * (`hdl/chipyard/README.md`).
 +  *
-+  * This fragment is mixed into `WumingTinyConfig` only: `WumingVastConfig`
-+  * keeps its own coherence manager untouched.
++  * Mixed into `WumingTinyConfig` and the Linux FPGA profile; the simulation
++  * Vast and cfx FPGA profiles keep their own coherence manager untouched.
 +  */
 +class WithDadaoIncoherentCoherence extends Config((site, here, up) => {
 +  case SubsystemBankedCoherenceKey => up(SubsystemBankedCoherenceKey, site).copy(
@@ -243,6 +243,11 @@ index 0000000..334492a
 +  /** FPGA board image: same 64 KiB layout/protocol as the
 +    * simulation image, plus the `VERSION`/`MAILBOX` release poll. */
 +  val fpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.fpga.img"
++
++  /** FPGA Linux k0 image: `power -> hmon_k0 -> smon_k0 -> kernel` chain with
++    * the same `VERSION`/`MAILBOX` release poll; the cfx board image above stays
++    * the default. */
++  val linuxFpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.linux.fpga.img"
 +
 +  /**
 +   * Physical memory behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM

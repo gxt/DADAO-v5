@@ -20,6 +20,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <fesvr/memif.h>  // addr_t
 
@@ -42,9 +43,20 @@ class tsi_transport_t {
   virtual const std::string& describe() const = 0;
 };
 
+// One address window mapped into the flat mock file at `file_offset`.
+struct mock_region_t {
+  uint64_t base;
+  uint64_t size;
+  uint64_t file_offset;
+};
+
 struct transport_options {
   size_t mock_size = 0x4'0000;  // 256 KiB
   uint64_t mock_base = 0xffff'ff00'0000ULL;  // file offset = TSI addr - base
+  // Optional multi-window mock map (empty = the single mock_base/mock_size
+  // region at file offset 0).  Used for profiles whose windows are far apart
+  // (Vast DDR PA + hmon SRAM).
+  std::vector<mock_region_t> mock_regions;
   int uart_timeout_ms = 10000;  // per-word read timeout
 };
 

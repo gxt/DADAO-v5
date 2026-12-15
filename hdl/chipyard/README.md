@@ -118,6 +118,11 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **`WumingVastBaseConfig`** 是把原 `WumingVastConfig` 的函数体参数化后的基类
   （`WumingVastConfig extends WumingVastBaseConfig(true)`）；`withPaRam`/`bootROMImage`
   默认值保持仿真生成物逐字节不变。
+- **Linux 专用 FPGA 配置**：`WumingVastFPGALinuxConfig` 只把 BootROM 换成
+  `bootrom.vast.linux.fpga.img`（`power → hmon_k0 → smon_k0 → kernel`，含 hmon 窗口
+  `VERSION`/`MAILBOX` 放核轮询），并把 coherence root 换成 pass-through（单核与 TSI
+  只发 8 字节 `Get`/`PutPartial`，不 probe）；`WumingVastFPGAConfig` 的 LLC 与
+  BootROM 保持原样。
 
 ## cfx0（umon）无 SRAM（用户裁定 N28 = C）
 
