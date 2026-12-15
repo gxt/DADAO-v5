@@ -219,3 +219,13 @@
     【P3】`m21-chipyard-044` 把 MDU 杀停边界改到 WB 后新增的 `pushKilled` 入队门
     **无测试覆盖**（删门后同一 pipe 脚本仍 176/0）；按期序论证必要但缺定向用例
     （浅算单元恰在 `wbRedirect` 当拍 `*Done` ⇒ 断言不写回）。跟进：并入 037 或单立小件。
+
+- id: ISS-m21-023
+  scope:
+  - chipyard
+  milestone: M21
+  status: open
+  title: >-
+    【P3】`m21-chipyard-050` 前端 `s0Valid` 的 `drain === 0.U` 门无定向断言覆盖：
+    去掉该门后 125+188 前端套件与 275/40 仍全绿（仅首条输出 209→229、reqCount 19→22 的时序差）；
+    需补 HOLD+OOO 响应+重定向的在飞响应污染断言（恢复该门应 FAIL）。跟进：后续前端/051 回归或单立小件。
