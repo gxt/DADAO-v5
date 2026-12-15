@@ -100,7 +100,7 @@ c46ab25150ebada78e7cca888cc50f68351020ae8b97f13d9983173e85c72fb1  tdd/inst/04-ar
 42db87e6d40f5e0a5e3fdc584a887b350fcc09a2a6f8da92a990ce1f837c19ba  tdd/inst/04-arith-logic-octa/rol.o_orri_rd.S
 4494bf36e1e1fd5ddadeb594f4cdeeb8b9983b769ccbf7b425a743fa8f452aad  tdd/inst/04-arith-logic-octa/rol.o_orrr_rd.S
 c87c7eca5b58bec92f0143721f8e981320f6fdebbfb46d9f5f196d8ea66a7f69  tdd/inst/04-arith-logic-octa/shl.o_orri_rd.S
-1bc2d30fa2bf2f9ab51b1cb70c249e92ec2b6c7328e2e599cdf6752b7d411642  tdd/inst/04-arith-logic-octa/shl.o_orrr_rd.S
+0eb648e85c90d7f45ea773b968c67323481c47d9b3f7763874d4b457161f6d06  tdd/inst/04-arith-logic-octa/shl.o_orrr_rd.S
 90d3b532def9a5a2775b1ce6a309e68444be4b39bbb149abf6ffd007046924fe  tdd/inst/04-arith-logic-octa/shr.so_orri_rd.S
 a314ca97745f84d7028451605a7c1154fdfd8edff289658324627c0f6dc97eb1  tdd/inst/04-arith-logic-octa/shr.so_orrr_rd.S
 646a31beb4ab3b96fe9e57a0aa605519e734ef2d88e98fb8b7dbe8c39fda972f  tdd/inst/04-arith-logic-octa/shr.uo_orri_rd.S
@@ -199,7 +199,7 @@ dd65d88201b4195599e4dba39bc41737cce54b3e23de2f1845d4e5686b072acb  tdd/inst/08-ar
 94581b75b58c0b0a953e66123ff391ddd0cb49b925bf7e20d52b4a768146545e  tdd/inst/08-arith-logic-tetra/shl.t_orri_rd.S
 73dc5e1c342d494b678f8a461c3459af7a9ef6e002d93caf97a0dd32d0167625  tdd/inst/08-arith-logic-tetra/shl.t_orrr_rd.S
 13c3a3c7eaefd6d2e94b02d4eb08ffc21a3f95f940e8ce0f440505168267570d  tdd/inst/08-arith-logic-tetra/shr.st_orri_rd.S
-b059d4e0fb321d6a5d9e3d14e0a500738564a03960716fb93b3c1d0339e67bc3  tdd/inst/08-arith-logic-tetra/shr.st_orrr_rd.S
+ad4ea430b77b7713157834d113f436fe76eb81980b34e6796f8f6c9ac23ff353  tdd/inst/08-arith-logic-tetra/shr.st_orrr_rd.S
 a1e654d4f29e848a18c854264527c55509079f3a2bd228a3d4e86dbcbface348  tdd/inst/08-arith-logic-tetra/shr.ut_orri_rd.S
 8ebb53d68487789e4cab7b466e518dc9b38086b4def6581c56f02bf9481467e2  tdd/inst/08-arith-logic-tetra/shr.ut_orrr_rd.S
 c377c13f44ba8a27dfddd255a9258fda145fc5220d65e8d1fbf2c03cf29da972  tdd/inst/08-arith-logic-tetra/sub.st_orrr_rd.S
