@@ -21,6 +21,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-057 | 2–4 h | wuqing 规格按 Gewu 复用接口对齐（T1 修订：组合读/寄存提交/单口/intr，2–4 h） |
 | m21-fpga-002 | 8–12 h | wuqing 100 MHz bit 重建 + 板上 275/fuzz（暂缓：本里程碑 100 MHz 不作目标） |
 | m21-chipyard-051 | 24–40 h | ID/EX 主干与冒险 Rocket 化（ID 单拍/三档前推/scoreboard WB/MEM 重定向，T3） |
 | m21-chipyard-052 | 16–24 h | MEM 拆分与迭代器（单次访存/迭代器/异常传递，退 046，T4） |

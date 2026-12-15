@@ -1,4 +1,4 @@
-# m21-chipyard-054: wuqing Gewu MCP 接入与异步中断边界（架构写迁 WB）
+# m21-chipyard-054: wuqing Gewu 复用接入与异步中断边界（架构写迁 WB）
 
 **模块**：chipyard
 **项目里程碑**：M21
@@ -11,16 +11,23 @@
 
 ## 背景与口径
 
+用户 2026-12-15 补充裁定：**Gewu 是多设计共用模块**，wuqing 与 wuming 都复用同一份 `dadao-gewu` 设计；**对外接口应简单一致**，内部以 **MCP/寄存为主**（满足不同频率需求），尽量借鉴 RocketChip 设计；现有设计虽在 wuming 已跑通，如需调整可同步修订（不单为 wuqing 改私有接口）。据此本件按 Gewu 现有 `GewuFile`/外设接口复用接入（与 wuming 同协议），不另做 wuqing 专用 wrapper，不复制 Gewu 状态；发现接口/内部冲突时登记并协调（可同步改 Gewu + wuming 回归）。
+
 用户 2026-12-14 裁定 3A 与异步中断/Gewu 口径：
 
 - **3A**：照 Rocket 将**所有 Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一到 WB**；MEM 只检测与传递；`cfx2rd` 读保留在 ID/EX；端口仲裁规则重写。
-- **Gewu MCP**：Gewu 代码在 M22（`m22-chipyard-015`–`018`）按 Rocket 重整，长路径改寄存/MCP；wuqing 不重复改 Gewu，核侧所有 Gewu 交互走 request/response（Decoupled/Valid 或 MCP）握手，不假设单拍组合返回；等待期按 MCP stall；不出现跨模块长组合路径。
+- **Gewu 复用（2026-12-15 裁定修正）**：Gewu 由 M22（`m22-chipyard-015`–`019`）重整，内部以寄存/MCP 为主（PTW/cache/DMA 等），对外接口简单一致、wuming 已跑通。wuqing **复用同一 `GewuFile` 协议**（不另造 wrapper）：
+  - `GewuFile` 读保持组合读（核已寄存的 `addr` → `rdata`/`readOk`/`writeOk`/`permDenied`，同拍捕获到核寄存器；cfx 读属短路径，不强制 MCP）；写 `wEn`/`wdata` 在提交拍给出（GewuFile 寄存/提交）；
+  - `excp`/`escape` 输入经 Gewu 寄存提交，`redirect.valid/target/cause` 为寄存输出：核在 WB 提交点发事件脉冲后进入 **holding/等待状态**（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 的重定向输出为准，不在核内自算向量/帧；
+  - `intr.valid`（源 pending/mask 过滤、寄存输出）/`intr.ack`/`intr.vector`/`intr.causeIp`：核在指令边界采样、满足边界不变量后给 `intr.ack` 并重定向到 `intr.vector`；入口帧 ack 后一拍提交；源 pending 仅软件 ack 清；
+  - 单 `addr` 端口（读/写共用）由核按级分时使用（ID/EX cfx 读、WB 的 `cfx2rc`/异常/escape 写），核侧同拍冲突 stall/排序，不新增 Gewu 端口；
+  - Gewu 内部长路径一律 MCP/寄存；wuming 与 wuqing 共同复用；如需为共享性/频率同步调整 Gewu（及 wuming 回归），走协调任务，保持两核接口一致。
 - **异步中断**：只在指令边界进入；**不打断/不 flush/不 abort wbq**（老条目 FIFO 排空不丢不乱）；边界前老指令全部提交（含多目的写排空、MDU 退休、store 完成）；只按 `seq` 杀年轻状态；`swym` 期间不取中断；源 pending 仅软件 ack 清除（`DADAO-12 §5.3/§5.4`）；Tiny 目前 `gewu.io.intr` 绑死 0，但结构与规格须支持。
 
 ## 目标
 
-1. 核侧 Gewu 接口统一为寄存/MCP 请求-响应：`cfx2rd`（ID/EX 发起，等待响应）、`cfx2rc`、`trap`/`escape` 帧、异常入口、异步进入、中断 pending/ack 采样；按 M22 015–018 的接口口径对齐（若接口未定，按规格定义核侧侧契约并标待对齐点）。
-2. Gewu 架构写与异常提交统一到 WB：MEM 只产出检测/请求信息并随流水传到 WB；WB 在提交拍发出握手；提交/退休顺序与 wbq/写口一致；不出现 MEM 直接写 Gewu 的路径。
+1. wuqing 核侧按 Gewu 现有接口复用接入（与 wuming 同协议，不造私有 wrapper）：`cfx2rd` 组合读 + 核寄存器捕获、`cfx2rc`/写口提交、`trap`/`escape` 事件脉冲 + `redirect` 寄存等待、`intr.valid/ack/vector/causeIp` 异步进入、单 `addr` 端口分级仲裁/冲突 stall；核侧不复制 Gewu 状态、不依赖 Gewu 内部组合长路径。
+2. Gewu 架构写与异常提交统一到 WB：MEM 只产出检测/请求信息并随流水传到 WB；WB 在提交拍发出事件/写使能，等待 Gewu 寄存输出/redirect（holding 状态）；提交/退休顺序与 wbq/写口一致；不出现 MEM 直接写 Gewu 的路径。
 3. 异步中断边界实现：不变量（上述）落为 RTL 机制与断言；实现“停发射→老指令全部提交/排空→杀年轻→Gewu MCP 进入→重定向 handler”；`swym` 原子；pending/ack 语义；与同步异常/`escape` 共用提交边界。
 4. 验证无跨模块组合直通（Gewu 边界全寄存/MCP）；记录 LUT/FF 与路径统计（不作频率目标）。
 
@@ -39,7 +46,7 @@
 
 ## 待裁定
 
-- 依赖 M22 `m22-chipyard-015` 最终 Gewu 核侧接口形态；若接口与 T1 规格冲突，写「待裁定」由主会话协调，不擅自改 Gewu。
+- 无（2026-12-15 用户已裁定复用 Gewu 现有设计；若实现中发现必须调整 Gewu 接口/内部以兼容 wuqing 与 wuming，登记后由主会话协调同步修订，不单方面改私有接口）。
 
 ## 完成区
 
