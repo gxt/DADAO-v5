@@ -2,7 +2,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-010（2026-12-16 核实：FS semihosting pending-store overlay 修复；274/275 pass、196 sig0→0）
   title: >-
     【P1】gem5 Minor FS semihosting store 可见性：`m21-gem5-009` 275 镜像全量 196 个
     `fail_sig0`（rc=0 但签名 0 B）；`ld.o_rrii_rd` minor 0 B vs atomic/timing 176 B；
@@ -14,7 +16,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-011（2026-12-16 核实：Minor LR/SC 走 LSQ；atomic_rmw 120B；275×3 各 275/275）
   title: >-
     【P2】`atomic_rmw` 在 gem5 Minor 下 `__CHECK_RD 4` 失败（rc=4，点号 4 = fetch_sub），
     atomic/timing 通过（120 B）。先验是否与 ISS-m21-001（semihosting store 可见性）同源，
@@ -24,7 +28,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-012（2026-12-16 核实：Minor SE statvfs：syscallRetry 等 pending store；307 pass）
   title: >-
     【P1】Minor SE `regression/statvfs` 失败：Minor 下 `f_bsize=0`/`f_blocks=0`，
     atomic 通过（reviewer 双侧各 2 次复现）。跟进：`m21-gem5-012`。
@@ -45,7 +51,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-016（2026-12-16 核实：SE ppoll/pselect6 + linkat 实现；libc 330/0）
   title: >-
     【P2】SE syscall 缺口：`ppoll`(73)、`linkat`(37) 未实现（minor/atomic 同）。
     跟进：`m21-gem5-016`。
@@ -54,7 +62,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-017（2026-12-16 核实：SE fork/exec 内存模型修复；vfork 85s OOM→2s；331/0）
   title: >-
     【P2】`vfork` 触 `mem_pool.cc:100` 默认 256 MiB OOM。跟进：`m21-gem5-017`。
 
@@ -74,7 +84,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-003（2026-12-16 核实：run_libc_test_user.py FAULT_NAMES/rc>128 修复；popen 141→signal 13）
   title: >-
     【P2】`tdd/ee-user/run_libc_test_user.py` 的 `FAULT_NAMES` 覆盖 128–255 全域，
     `elif rc > 128` 为死分支，所有 guest signal 死亡被标 `CFX<..>`。跟进：`m21-testcases-003`。
@@ -95,7 +107,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-004（2026-12-16 核实：3 driver FAULT_NAMES 收缩；探针 69/69；A/B 零差异）
   title: >-
     【P2】其它 3 个 driver 仍是 `range(0x80,0xC0)` 全域 `FAULT_NAMES`：`tdd/ee-tiny/run_embench_tiny.py`、
     `tdd/ee-user/run_embench_user.py`、`tdd/ee-user/run_llvm_ts_user.py`，guest signal 可能被误标 `CFX<..>`
@@ -105,7 +119,9 @@
   scope:
   - gem5
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-gem5-014（2026-12-16 核实：FS semihosting 写方向 writesGuestMemory+SyscallRetry；275×3 全绿）
   title: >-
     【P1/P2】FS semihosting **写**方向同类风险：`m21-gem5-010` 只对 FS semihosting **读**
     （参数块/缓冲区）做 pending-store overlay；**写**方向（semihosting 写 guest 缓冲被 pending
@@ -116,7 +132,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-005（2026-12-16 核实：剩余 4 站 FAULT_CODES/NAMES 收缩；探针 111/111）
   title: >-
     【P2】剩余 4 站同模式 `FAULT_NAMES`/`FAULT_CODES` 全域或误标：`tdd/ee-tiny/run_picolibc_tests_tiny.py`
     （`FAULT_CODES` 全域，733 行按 `machine fault CFX<..>` 判 blocked，注释把 0x86 当 CFX6）、
