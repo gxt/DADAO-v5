@@ -80,7 +80,7 @@ SCRATCH = (Path(os.environ.get("K6G_TMP")
                 or "/tmp/opencode/check-k6") / "check-linux-k6")
 LOG_DIR = SCRATCH / "log"
 
-PROCESS_07 = _REPO / "docs" / "Process-07-门控分层规范.md"
+PROCESS_07 = _REPO / "sdd" / "process" / "Process-07-门控分层规范.md"
 MAKEFILE = _REPO / "Makefile"
 L3_RUN = _REPO / "tdd" / "tools" / "l3_run.py"
 SOURCE = linux_paths.linux_source_dir()

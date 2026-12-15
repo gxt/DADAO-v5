@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/semihost_tty.c b/arch/dadao/kernel/semihost_tty.c
 new file mode 100644
-index 000000000..737b332a6
+index 000000000..ae2aa0f87
 --- /dev/null
 +++ b/arch/dadao/kernel/semihost_tty.c
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,657 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Semihosting console character device (K6).
@@ -11,7 +11,7 @@ index 000000000..737b332a6
 + * The K6 boot path hands PID 1 to busybox `sh`, which needs a character
 + * device for stdin/stdout/stderr.  There is no UART and no VT on this
 + * machine: the console *is* the semihosting channel (contract-semihosting
-+ *, so `/dev/console` is a plain char device whose read/write are the
++ *), so `/dev/console` is a plain char device whose read/write are the
 + * SYS_READC / SYS_WRITEC traps.
 + *
 + * Why not a `struct tty_driver`?  TTY input is push-based: a driver feeds
@@ -22,21 +22,27 @@ index 000000000..737b332a6
 + * runnable while a child (`ls`, ...) executes: the shell only calls read()
 + * when it is waiting for the next command line.
 + *
-+ * Canonical-mode behaviour (the only mode this device implements) is done
-+ * here: echo input, translate CR to NL, handle backspace/Ctrl-D, and return
-+ * at the first newline.  The line discipline is deliberately not involved
-+ * (`isatty(0)` is still true: TCGETS succeeds with a sane termios).
++ * The device keeps one `struct termios`, the foreground process group and the
++ * session that opened it, and implements the line discipline subset the
++ * interactive shell uses: canonical line editing/echo, non-canonical
++ * VMIN-driven reads, ISIG signals to the foreground pgrp, OPOST/ONLCR output,
++ * and background access checks (SIGTTIN / TOSTOP SIGTTOU).
 + *
 + * Device node: `/dev/console` in the initramfs is `c 240 0`; the initramfs
-+ * generator (`tools/linux/make_initramfs.py`) writes that node.
++ * generator (`userland/images/minifs/make_initramfs.py`) writes that node.
 + */
++#include <linux/errno.h>
 +#include <linux/fs.h>
 +#include <linux/init.h>
 +#include <linux/kernel.h>
 +#include <linux/mutex.h>
++#include <linux/pid.h>
++#include <linux/rcupdate.h>
++#include <linux/sched.h>
 +#include <linux/sched/signal.h>
 +#include <linux/signal.h>
 +#include <linux/termios.h>
++#include <linux/thread_info.h>
 +#include <linux/tty.h>
 +#include <linux/uaccess.h>
 +
@@ -46,13 +52,22 @@ index 000000000..737b332a6
 +#define SEMIHOST_CONSOLE_MINOR	0
 +#define SEMIHOST_CONSOLE_NAME	"semihost-console"
 +
-+/* Ctrl-C has no line discipline to interpret it, so read() does. */
-+#define CH_CTRL_C	0x03
-+#define CH_CTRL_D	0x04
-+#define CH_BS		0x08
-+#define CH_DEL		0x7f
++#define SEMIHOST_INPUT_MAX	256
++
++/* The legacy erase byte the pre-termios driver accepted in canonical mode. */
++#define CH_BS			0x08
++#define CH_DEL			0x7f
 +
 +static DEFINE_MUTEX(semihost_console_lock);
++static DEFINE_MUTEX(semihost_console_read_lock);
++static DEFINE_MUTEX(semihost_console_out_lock);
++
++static struct termios semihost_tio;
++static struct pid *semihost_session;
++static struct pid *semihost_fg_pgrp;
++static char semihost_in[SEMIHOST_INPUT_MAX];
++static size_t semihost_in_len;
++static bool semihost_eof;
 +
 +/*
 + * One semihosting write.  `dadao_early_write()` walks a NUL-terminated kernel
@@ -74,101 +89,350 @@ index 000000000..737b332a6
 +	}
 +}
 +
-+static void emit_char(char c)
++/* Output path: OPOST|ONLCR maps NL to CR-NL; the semihosting sink is raw. */
++static void semihost_emit_bytes(const char *s, size_t len,
++				const struct termios *t)
 +{
-+	emit(&c, 1);
++	char buf[128];
++	size_t o = 0;
++	bool onlcr = (t->c_oflag & OPOST) && (t->c_oflag & ONLCR);
++
++	if (!len)
++		return;
++	mutex_lock(&semihost_console_out_lock);
++	while (len--) {
++		char c = *s++;
++
++		if (onlcr && c == '\n') {
++			if (o > sizeof(buf) - 2) {
++				emit(buf, o);
++				o = 0;
++			}
++			buf[o++] = '\r';
++			buf[o++] = '\n';
++		} else {
++			if (o >= sizeof(buf) - 1) {
++				emit(buf, o);
++				o = 0;
++			}
++			buf[o++] = c;
++		}
++	}
++	if (o)
++		emit(buf, o);
++	mutex_unlock(&semihost_console_out_lock);
++}
++
++static void semihost_echo_char(const struct termios *t, unsigned char c)
++{
++	char out[2];
++	size_t n = 1;
++
++	if (!(t->c_lflag & ECHO))
++		return;
++	if ((t->c_lflag & ECHOCTL) && c == CH_DEL) {
++		out[0] = '^';
++		out[1] = '?';
++		n = 2;
++	} else if ((t->c_lflag & ECHOCTL) && c < 0x20 &&
++		   c != '\t' && c != '\n' && c != '\r') {
++		out[0] = '^';
++		out[1] = c + 0x40;
++		n = 2;
++	} else {
++		out[0] = c;
++	}
++	semihost_emit_bytes(out, n, t);
++}
++
++static void semihost_echo_erase(const struct termios *t)
++{
++	if (!(t->c_lflag & ECHO))
++		return;
++	if (t->c_lflag & ECHOE) {
++		semihost_emit_bytes("\b \b", 3, t);
++	} else {
++		semihost_echo_char(t, t->c_cc[VERASE]);
++	}
++}
++
++static void semihost_echo_kill(const struct termios *t, size_t count)
++{
++	if (!(t->c_lflag & ECHO))
++		return;
++	if ((t->c_lflag & ECHOKE) && (t->c_lflag & ECHOE)) {
++		while (count--)
++			semihost_emit_bytes("\b \b", 3, t);
++	} else if (t->c_lflag & ECHOK) {
++		semihost_emit_bytes("\n", 1, t);
++	}
++}
++
++static void semihost_signal_echo(const struct termios *t, unsigned char c)
++{
++	if (!(t->c_lflag & ECHO))
++		return;
++	semihost_echo_char(t, c);
++	semihost_emit_bytes("\n", 1, t);
++}
++
++static int semihost_sig_ignored(int sig)
++{
++	return sigismember(&current->blocked, sig) ||
++	       current->sighand->action[sig - 1].sa.sa_handler == SIG_IGN;
 +}
 +
 +/*
-+ * The line being assembled (ISS-497).
-+ *
-+ * Canonical mode means read() delivers at *least* one line and at most what
-+ * the caller asked for: the driver keeps the unconsumed tail, so a caller with
-+ * a one-byte buffer (`read_key`, a tty line editor) still gets one byte per
-+ * call while the shell's 1 KiB `read()` gets the whole line.
-+ *
-+ * Why the driver and not the caller: `sh` reads its script with a 1 KiB
-+ * `read()`; delivering the input one byte at a time made every command line a
-+ * sequence of hundreds of separate read() returns, and that interleaving drove
-+ * busybox's `_`-variable update into a mallocng double free (measured:
-+ * `die-no-vma` inside `free()` after ~180 characters; the same command
-+ * sequence read from a script file or a pipe — i.e. in line-sized returns —
-+ * runs clean).  A tty never delivers a line that way, so the driver assembles
-+ * it and hands it over whole.
++ * POSIX terminal change check: a process whose pgrp is not the foreground
++ * pgrp gets @sig unless it blocks/ignores it (SIGTTIN fails with -EIO, the
++ * others proceed), and an orphaned pgrp fails with -EIO.
 + */
-+#define SEMIHOST_LINE_MAX	256
++static int semihost_check_change(int sig)
++{
++	struct pid *pgrp = task_pgrp(current);
++	struct pid *fg;
++	int ret = 0;
 +
-+static char semihost_line[SEMIHOST_LINE_MAX];
-+static size_t semihost_line_len;
-+static bool semihost_eof;
++	mutex_lock(&semihost_console_lock);
++	fg = semihost_fg_pgrp ? get_pid(semihost_fg_pgrp) : NULL;
++	mutex_unlock(&semihost_console_lock);
++
++	if (!fg)
++		return 0;
++	if (pgrp == fg) {
++		put_pid(fg);
++		return 0;
++	}
++
++	rcu_read_lock();
++	if (semihost_sig_ignored(sig)) {
++		if (sig == SIGTTIN)
++			ret = -EIO;
++	} else if (is_current_pgrp_orphaned()) {
++		ret = -EIO;
++	} else {
++		kill_pgrp(pgrp, sig, 1);
++		set_thread_flag(TIF_SIGPENDING);
++		ret = -ERESTARTSYS;
++	}
++	rcu_read_unlock();
++	put_pid(fg);
++	return ret;
++}
++
++/* Caller holds semihost_console_lock. */
++static void semihost_send_fg_signal_locked(int sig)
++{
++	struct pid *pgrp = semihost_fg_pgrp ? semihost_fg_pgrp :
++					     task_pgrp(current);
++
++	kill_pgrp(pgrp, sig, 1);
++	set_thread_flag(TIF_SIGPENDING);
++}
++
++static bool semihost_cc_match(const struct termios *t, int index,
++			      unsigned char c)
++{
++	return t->c_cc[index] != 0 && c == t->c_cc[index];
++}
++
++/* Caller holds semihost_console_lock. */
++static int semihost_gather_canon(const struct termios *t)
++{
++	while (semihost_in_len < SEMIHOST_INPUT_MAX) {
++		int r = dadao_semihost_readc();
++		unsigned char c;
++
++		if (r < 0)
++			return -EIO;
++		c = (unsigned char)r;
++
++		if ((t->c_iflag & IXON) &&
++		    (semihost_cc_match(t, VSTOP, c) ||
++		     semihost_cc_match(t, VSTART, c)))
++			continue;
++
++		if (t->c_lflag & ISIG) {
++			int sig = 0;
++
++			if (semihost_cc_match(t, VINTR, c))
++				sig = SIGINT;
++			else if (semihost_cc_match(t, VQUIT, c))
++				sig = SIGQUIT;
++			else if (semihost_cc_match(t, VSUSP, c))
++				sig = SIGTSTP;
++			if (sig) {
++				if (!(t->c_lflag & NOFLSH))
++					semihost_in_len = 0;
++				semihost_signal_echo(t, c);
++				semihost_send_fg_signal_locked(sig);
++				if (signal_pending(current))
++					return -ERESTARTSYS;
++				continue;
++			}
++		}
++
++		if (c == '\r') {
++			if (t->c_iflag & IGNCR)
++				continue;
++			if (t->c_iflag & ICRNL)
++				c = '\n';
++		} else if (c == '\n' && (t->c_iflag & INLCR)) {
++			c = '\r';
++		}
++
++		if (semihost_cc_match(t, VERASE, c) ||
++		    (c == CH_BS && t->c_cc[VERASE] == CH_DEL)) {
++			if (semihost_in_len) {
++				semihost_in_len--;
++				semihost_echo_erase(t);
++			}
++			continue;
++		}
++		if (semihost_cc_match(t, VKILL, c)) {
++			if (semihost_in_len) {
++				size_t count = semihost_in_len;
++
++				semihost_in_len = 0;
++				semihost_echo_kill(t, count);
++			}
++			continue;
++		}
++		if (semihost_cc_match(t, VEOF, c)) {
++			semihost_eof = true;
++			return 0;
++		}
++		if (c == '\n') {
++			if (t->c_lflag & ECHO)
++				semihost_echo_char(t, c);
++			else if (t->c_lflag & ECHONL)
++				semihost_emit_bytes("\n", 1, t);
++			semihost_in[semihost_in_len++] = '\n';
++			return 0;
++		}
++		if (t->c_lflag & ECHO)
++			semihost_echo_char(t, c);
++		semihost_in[semihost_in_len++] = (char)c;
++	}
++	return 0;
++}
++
++/*
++ * Non-canonical reads.  VMIN is honoured; VTIME cannot time out while the
++ * responder blocks SYS_READC (the vCPU is halted), so VMIN=0 returns what is
++ * buffered (0 when empty) and VMIN>0 blocks for min(VMIN, count) bytes.
++ *
++ * Caller holds semihost_console_lock.
++ */
++static int semihost_gather_raw(const struct termios *t, size_t count)
++{
++	unsigned char vmin = t->c_cc[VMIN];
++	size_t target;
++
++	if (!vmin)
++		return 0;
++	target = min_t(size_t, vmin, count);
++	target = min_t(size_t, target, sizeof(semihost_in));
++	while (semihost_in_len < target) {
++		int r = dadao_semihost_readc();
++		unsigned char c;
++
++		if (signal_pending(current))
++			return -ERESTARTSYS;
++		if (r < 0)
++			return -EIO;
++		c = (unsigned char)r;
++
++		if ((t->c_iflag & IXON) &&
++		    (semihost_cc_match(t, VSTOP, c) ||
++		     semihost_cc_match(t, VSTART, c)))
++			continue;
++
++		if (t->c_lflag & ISIG) {
++			int sig = 0;
++
++			if (semihost_cc_match(t, VINTR, c))
++				sig = SIGINT;
++			else if (semihost_cc_match(t, VQUIT, c))
++				sig = SIGQUIT;
++			else if (semihost_cc_match(t, VSUSP, c))
++				sig = SIGTSTP;
++			if (sig) {
++				if (!(t->c_lflag & NOFLSH))
++					semihost_in_len = 0;
++				semihost_signal_echo(t, c);
++				semihost_send_fg_signal_locked(sig);
++				if (signal_pending(current))
++					return -ERESTARTSYS;
++				continue;
++			}
++		}
++
++		if (c == '\r') {
++			if (t->c_iflag & IGNCR)
++				continue;
++			if (t->c_iflag & ICRNL)
++				c = '\n';
++		} else if (c == '\n' && (t->c_iflag & INLCR)) {
++			c = '\r';
++		}
++
++		if (t->c_lflag & ECHO)
++			semihost_echo_char(t, c);
++		semihost_in[semihost_in_len++] = (char)c;
++	}
++	return 0;
++}
 +
 +static ssize_t semihost_console_read(struct file *file, char __user *ubuf,
 +				     size_t count, loff_t *ppos)
 +{
-+	size_t n;
-+	int c;
++	struct termios tio;
 +	ssize_t ret;
++	size_t n;
 +
 +	if (!count)
 +		return 0;
-+	if (mutex_lock_interruptible(&semihost_console_lock))
++
++	ret = semihost_check_change(SIGTTIN);
++	if (ret)
++		return ret;
++	if (signal_pending(current))
 +		return -ERESTARTSYS;
 +
-+	/* Assemble one line unless a previous read left part of one behind. */
-+	if (!semihost_line_len) {
-+		while (!semihost_eof) {
-+			c = dadao_semihost_readc();
-+			if (c < 0) {
-+				ret = -EIO;
++	if (mutex_lock_interruptible(&semihost_console_read_lock))
++		return -ERESTARTSYS;
++
++	mutex_lock(&semihost_console_lock);
++	tio = semihost_tio;
++	if (tio.c_lflag & ICANON) {
++		if (!semihost_in_len && !semihost_eof) {
++			ret = semihost_gather_canon(&tio);
++			if (ret)
 +				goto out;
-+			}
-+			if (c == CH_CTRL_D) {
-+				/* End of input: deliver what is pending, then EOF. */
-+				semihost_eof = true;
-+				break;
-+			}
-+			if (c == CH_CTRL_C) {
-+				/* ^C discards the pending line, exactly like a tty. */
-+				semihost_line_len = 0;
-+				emit("^C\n", 3);
-+				kill_pgrp(task_pgrp(current), SIGINT, 1);
-+				ret = -ERESTARTSYS;
-+				goto out;
-+			}
-+			if (c == CH_BS || c == CH_DEL) {
-+				/* Editing is the line discipline's job here, not the
-+				 * reader's: erase the last byte and echo the erase. */
-+				if (semihost_line_len) {
-+					semihost_line_len--;
-+					emit("\b \b", 3);
-+				}
-+				continue;
-+			}
-+			if (c == '\r')
-+				c = '\n';
-+			emit_char((char)c);
-+			semihost_line[semihost_line_len++] = (char)c;
-+			if (c == '\n' || semihost_line_len == sizeof(semihost_line))
-+				break;
 +		}
++	} else if (!semihost_in_len) {
++		ret = semihost_gather_raw(&tio, count);
++		if (ret)
++			goto out;
 +	}
 +
-+	if (!semihost_line_len) {
-+		ret = 0;			/* EOF (or a bare ^C/^D) */
++	if (!semihost_in_len) {
++		ret = 0;
 +		goto out;
 +	}
-+	n = min(count, semihost_line_len);
-+	if (copy_to_user(ubuf, semihost_line, n)) {
++	n = min(count, semihost_in_len);
++	if (copy_to_user(ubuf, semihost_in, n)) {
 +		ret = -EFAULT;
 +		goto out;
 +	}
-+	if (n < semihost_line_len)
-+		memmove(semihost_line, semihost_line + n,
-+			semihost_line_len - n);
-+	semihost_line_len -= n;
++	if (n < semihost_in_len)
++		memmove(semihost_in, semihost_in + n, semihost_in_len - n);
++	semihost_in_len -= n;
 +	ret = (ssize_t)n;
 +out:
 +	mutex_unlock(&semihost_console_lock);
++	mutex_unlock(&semihost_console_read_lock);
 +	return ret;
 +}
 +
@@ -176,19 +440,76 @@ index 000000000..737b332a6
 +				      const char __user *ubuf, size_t count,
 +				      loff_t *ppos)
 +{
++	struct termios tio;
 +	char buf[128];
 +	size_t done = 0;
++	int ret;
++
++	mutex_lock(&semihost_console_lock);
++	tio = semihost_tio;
++	mutex_unlock(&semihost_console_lock);
++
++	if (tio.c_lflag & TOSTOP) {
++		ret = semihost_check_change(SIGTTOU);
++		if (ret)
++			return ret;
++	}
 +
 +	while (done < count) {
-+		size_t chunk = min(count - done, sizeof(buf) - 1);
++		size_t chunk = min(count - done, sizeof(buf));
 +
 +		if (copy_from_user(buf, ubuf + done, chunk))
 +			return done ? (ssize_t)done : -EFAULT;
-+		buf[chunk] = '\0';
-+		dadao_early_write(buf);
++		semihost_emit_bytes(buf, chunk, &tio);
 +		done += chunk;
 +	}
 +	return done;
++}
++
++static int semihost_tiocspgrp(unsigned long arg)
++{
++	struct pid *pgrp;
++	struct task_struct *p;
++	pid_t nr;
++	int ret;
++
++	ret = semihost_check_change(SIGTTOU);
++	if (ret)
++		return ret;
++	if (get_user(nr, (pid_t __user *)arg))
++		return -EFAULT;
++	if (nr < 0)
++		return -EINVAL;
++
++	mutex_lock(&semihost_console_lock);
++	if (!semihost_session || task_session(current) != semihost_session) {
++		ret = -ENOTTY;
++		goto out;
++	}
++	rcu_read_lock();
++	pgrp = find_vpid(nr);
++	if (!pgrp) {
++		ret = -ESRCH;
++		goto out_rcu;
++	}
++	p = pid_task(pgrp, PIDTYPE_PGID);
++	if (!p)
++		p = pid_task(pgrp, PIDTYPE_PID);
++	if (!p || task_session(p) != task_session(current)) {
++		ret = -EPERM;
++		goto out_rcu;
++	}
++	pgrp = get_pid(pgrp);
++	rcu_read_unlock();
++	put_pid(semihost_fg_pgrp);
++	semihost_fg_pgrp = pgrp;
++	ret = 0;
++	goto out;
++out_rcu:
++	rcu_read_unlock();
++out:
++	mutex_unlock(&semihost_console_lock);
++	return ret;
 +}
 +
 +static long semihost_console_ioctl(struct file *file, unsigned int cmd,
@@ -200,22 +521,32 @@ index 000000000..737b332a6
 +
 +	switch (cmd) {
 +	case TCGETS:
-+		memset(&t, 0, sizeof(t));
-+		t.c_iflag = ICRNL | IXON;
-+		t.c_oflag = OPOST | ONLCR;
-+		t.c_cflag = CS8 | CREAD | B9600;
-+		t.c_lflag = ISIG | ICANON | ECHO | ECHOE | ECHOK |
-+			    ECHOCTL | ECHOKE | IEXTEN;
-+		t.c_cc[VMIN] = 1;
-+		t.c_cc[VTIME] = 0;
++		mutex_lock(&semihost_console_lock);
++		t = semihost_tio;
++		mutex_unlock(&semihost_console_lock);
 +		if (copy_to_user((void __user *)arg, &t, sizeof(t)))
 +			return -EFAULT;
 +		return 0;
 +	case TCSETS:
 +	case TCSETSW:
-+	case TCSETSF:
-+		/* One fixed mode; accept the user's copy silently. */
++	case TCSETSF: {
++		int ret = semihost_check_change(SIGTTOU);
++
++		if (ret)
++			return ret;
++		if (copy_from_user(&t, (void __user *)arg, sizeof(t)))
++			return -EFAULT;
++		mutex_lock(&semihost_console_lock);
++		semihost_tio = t;
++		if (cmd == TCSETSF) {
++			semihost_in_len = 0;
++			semihost_eof = false;
++		}
++		if (!(t.c_lflag & ICANON))
++			semihost_eof = false;
++		mutex_unlock(&semihost_console_lock);
 +		return 0;
++	}
 +	case TIOCGWINSZ:
 +		ws.ws_row = 24;
 +		ws.ws_col = 80;
@@ -225,26 +556,78 @@ index 000000000..737b332a6
 +			return -EFAULT;
 +		return 0;
 +	case TIOCGPGRP:
-+		pgrp = pid_vnr(task_pgrp(current));
++		mutex_lock(&semihost_console_lock);
++		if (!semihost_fg_pgrp)
++			semihost_fg_pgrp = get_pid(task_pgrp(current));
++		pgrp = pid_vnr(semihost_fg_pgrp);
++		mutex_unlock(&semihost_console_lock);
 +		if (put_user(pgrp, (int __user *)arg))
 +			return -EFAULT;
 +		return 0;
 +	case TIOCSPGRP:
-+		/* No job control: accept and ignore (K6 is foreground-only). */
-+		return 0;
++		return semihost_tiocspgrp(arg);
 +	case FIONREAD:
-+		if (put_user(0, (int __user *)arg))
++		mutex_lock(&semihost_console_lock);
++		pgrp = (int)semihost_in_len;
++		mutex_unlock(&semihost_console_lock);
++		if (put_user(pgrp, (int __user *)arg))
 +			return -EFAULT;
 +		return 0;
-+	case TCFLSH:
++	case TCFLSH: {
++		int ret = semihost_check_change(SIGTTOU);
++
++		if (ret)
++			return ret;
++		if (arg != TCIFLUSH && arg != TCOFLUSH && arg != TCIOFLUSH)
++			return -EINVAL;
++		if (arg != TCOFLUSH) {
++			mutex_lock(&semihost_console_lock);
++			semihost_in_len = 0;
++			semihost_eof = false;
++			mutex_unlock(&semihost_console_lock);
++		}
 +		return 0;
++	}
 +	default:
 +		return -ENOTTY;
 +	}
 +}
 +
++static struct termios semihost_default_termios(void)
++{
++	struct termios t;
++
++	memset(&t, 0, sizeof(t));
++	t.c_iflag = ICRNL | IXON;
++	t.c_oflag = OPOST | ONLCR;
++	t.c_cflag = CS8 | CREAD | B9600;
++	t.c_lflag = ISIG | ICANON | ECHO | ECHOE | ECHOK |
++		    ECHOCTL | ECHOKE | IEXTEN;
++	t.c_cc[VINTR] = 'C' - 0x40;
++	t.c_cc[VQUIT] = '\\' - 0x40;
++	t.c_cc[VERASE] = CH_DEL;
++	t.c_cc[VKILL] = 'U' - 0x40;
++	t.c_cc[VEOF] = 'D' - 0x40;
++	t.c_cc[VSTART] = 'Q' - 0x40;
++	t.c_cc[VSTOP] = 'S' - 0x40;
++	t.c_cc[VSUSP] = 'Z' - 0x40;
++	t.c_cc[VREPRINT] = 'R' - 0x40;
++	t.c_cc[VDISCARD] = 'O' - 0x40;
++	t.c_cc[VWERASE] = 'W' - 0x40;
++	t.c_cc[VLNEXT] = 'V' - 0x40;
++	t.c_cc[VMIN] = 1;
++	t.c_cc[VTIME] = 0;
++	return t;
++}
++
 +static int semihost_console_open(struct inode *inode, struct file *file)
 +{
++	mutex_lock(&semihost_console_lock);
++	if (!semihost_session)
++		semihost_session = get_pid(task_session(current));
++	if (!semihost_fg_pgrp)
++		semihost_fg_pgrp = get_pid(task_pgrp(current));
++	mutex_unlock(&semihost_console_lock);
 +	return 0;
 +}
 +
@@ -265,9 +648,11 @@ index 000000000..737b332a6
 +
 +static int __init semihost_console_dev_init(void)
 +{
-+	int ret = register_chrdev(SEMIHOST_CONSOLE_MAJOR, SEMIHOST_CONSOLE_NAME,
-+				  &semihost_console_fops);
++	int ret;
 +
++	semihost_tio = semihost_default_termios();
++	ret = register_chrdev(SEMIHOST_CONSOLE_MAJOR, SEMIHOST_CONSOLE_NAME,
++			      &semihost_console_fops);
 +	if (ret < 0) {
 +		pr_err("semihost-console: register_chrdev(%d) failed: %d\n",
 +		       SEMIHOST_CONSOLE_MAJOR, ret);
