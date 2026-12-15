@@ -23,7 +23,6 @@
 | --- | --- | --- |
 | m21-fpga-002 | 4–8 h | wuqing 50 MHz bit 重建 + 板上 275/fuzz（等 058 合入） |
 | m21-chipyard-060 | 8–12 h | wuqing 收尾验证断言/定向覆盖与文档清理（等 058 合入） |
-| m21-gem5-020 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-m21-009；等 019） |
 | m21-gem5-021 | 6–10 h | QEMU/gem5 三例执行路径差异（pthread_cancel 等，ISS-m21-014；等 019） |
 | m21-gem5-022 | 6–10 h | IALIGN 覆盖与校验（ISS-m21-015；等 019） |
 | m21-gem5-023 | 8–12 h | Minor pending-store 辅助收敛/SE 写方向门控/field trace retry（ISS-m21-016；等 019） |
@@ -34,6 +33,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m21-gem5-020 | 2026-12-15 23:18 | 8–12 h | Minor 吞吐评估（string_memcpy/--num-threads，ISS-m21-009） |
 | m21-testcases-017 | 2026-12-15 22:11 | 6–10 h | gem5 SE signal 日志接入 judge（ISS-m21-018） |
 | m21-chipyard-058 | 2026-12-15 20:42 | 12–20 h | MEM 辅助读口→resBuf 长锥寄存/MCP（50M 18.079ns 族） |
 
