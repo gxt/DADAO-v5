@@ -28,13 +28,13 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-gem5-025 | 2026-12-16 06:58 | 2–4 h | gem5 README 信号帧口径对齐与 CANCEL_GOT 死分支记录 |
 | m21-chipyard-061 | 2026-12-15 23:59 | 12–20 h | wuqing mem/state→EX/MDU 发射门→fpSlow 长锥寄存/MCP（50M 18.339ns） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-gem5-025 | 2026-12-16 07:17 | gem5 README 信号帧口径对齐（2376/2248/2080）与 CANCEL_GOT 记录 |
 | m21-gem5-024 | 2026-12-16 06:57 | clone 激活前 holdFetch 修 SE Minor forkprobe/execmem ILLI（ISS-m21-026 关闭） |
 | m21-gem5-023 | 2026-12-16 05:40 | pending-store 辅助收敛 + fieldTraceRetry（1319→1345 seq 连续；ISS-m21-016 关闭） |
 | m21-gem5-022 | 2026-12-16 04:07 | IALIGN 覆盖与 SE/Vast 取指对齐检查（QEMU/RTL/gem5 对拍；ISS-m21-015 关闭） |

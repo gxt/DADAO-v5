@@ -277,13 +277,23 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   屏蔽/挂起/解除后投递、`SIG_IGN`、默认动作（`SIGCHLD`/`SIGURG`/`SIGWINCH`/
   `SIGCONT` 忽略，其余终止并以 `128+N` 结束仿真）、`SA_ONSTACK`/
   `SA_NODEFER`/`SA_RESETHAND`/`SA_SIGINFO`。信号帧写在 guest 栈（或备用栈）
-  上并按 guest ABI 布局：128 B `siginfo_t` + 1200 B `ucontext_t`
-  （`uc_mcontext` 在 168，`__gregs[129] = {pc, rd[0..63], rb[0..63]}`，
-  musl `arch/dadao/bits/signal.h`），全部大端；handler 入口 `rb1=frame`、
-  `rd16=sig`、`rb16=&siginfo`、`rb17=&ucontext`，返回地址压入 RegRAS/MemRAS
-  指向 sigtramp 页（`set.zw rd15,wp0,139; trap cfx0,0`）。`sigreturn` 从
-  `rb1` 的帧恢复 PC/rd/rb/掩码/备用栈——handler 可原地改写帧（musl 的取消
-  处理依赖 `uc_mcontext.MC_PC` 与 `uc_sigmask` 可写）。进程信息：`uname`(160，
+  上并按 guest ABI 布局：帧体 2376 B = 128 B `siginfo_t` + 2248 B `ucontext_t`
+  （`uc_flags`/`uc_link`/`uc_stack`/128 B `uc_sigmask` 共 168 B，`uc_mcontext`
+  在偏移 168）。`uc_mcontext` 为 `mcontext_t`（= 内核 uapi 的
+  `struct sigcontext`）2080 B：2048 B 寄存器文件 `__dadao_user_regs`（四组
+  各 64 槽 `rd/rb/ra/rf`，偏移 0/512/1024/1536；PC 槽为 `rb[0]`）+ 4 个保留
+  字；musl `arch/dadao/bits/signal.h` 与 `arch/dadao/pthread_arch.h`
+  （`#define MC_PC rb[0]`）、内核 uapi `asm/{sigcontext,ucontext}.h` 同此。
+  全部大端；handler 入口 `rb1=frame`、`rd16=sig`、`rb16=&siginfo`、
+  `rb17=&ucontext`，返回地址压入 RegRAS/MemRAS 指向 sigtramp 页
+  （`set.zw rd15,wp0,139; trap cfx0,0`）。`sigreturn` 按投递时记录的帧栈
+  （缺记录回退 `rb1`）恢复 PC（`rb[0]`）/`rd[1..63]`/`rb[1..63]`/ra/rf/掩码/备用栈（`rd[0]` status 不回读、由内核显式置 `DADAO_STATUS_USER`；`ra[0]`
+  掩 `0x003F_FFFF_FFFF_FFFF`）——handler 可原地改写帧（musl 的取消处理依赖
+  `uc_mcontext.regs.MC_PC` 与 `uc_sigmask` 可写）。`pthread_cancel.c` 的
+  `#ifdef CANCEL_GOT` 分支只有 `arch/sh` 定义 `CANCEL_GOT`；DADAO 未定义、
+  该分支未编译到，`mcontext_t` 也没有 `MC_GOT` 字段（若将来启用须给寄存器
+  文件扩槽并改 `regs.MC_GOT`）。`sigaltstack`
+  下限 `MINSIGSTKSZ = 2376`（与帧长一致）。进程信息：`uname`(160，
   宿主身份 + `machine="dadao"`，同 QEMU)、`sysinfo`(179，宿主值按
   asm-generic 64-bit 布局)、`getpid`/`gettid`（SE 进程 id）、`getppid`、
   `getuid`/`geteuid`/`getgid`/`getegid`（宿主身份，与 `stat` 报告的
@@ -296,8 +306,9 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   其它未知位才 `EINVAL`；`SIGSTOP`/`SIGTSTP` 等 stop 系按终止处理（无作业控制）；
   `rt_sigsuspend` 未实现（显式 `fatal`）；访问权限违例已按 guest `SIGSEGV`
   投递（`si_code=SEGV_ACCERR`）；无映射的页错误仍是
-  simulator/loader 的 panic（SE 平台既有行为，guest 空指针即此）；RAS 不在信号
-  帧内（同 QEMU linux-user 口径）。
+  simulator/loader 的 panic（SE 平台既有行为，guest 空指针即此）；信号帧镜像
+  四组寄存器（含 `ra` 组与 `ra0`），隐藏 `rasBase` 仍依赖 handler 的
+  push/pop 平衡（同 QEMU linux-user 口径）。
 - **资源限制**：`prlimit64`(261)（musl 的 `getrlimit`/
   `setrlimit` 也走它；旧号 163/164 同样实现）。16 个 `RLIMIT_*` 按进程保存，
   初值 `RLIM_INFINITY`；`RLIMIT_NOFILE` 初值 = guest fd 表大小 1024，并在 fd
