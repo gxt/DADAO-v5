@@ -498,6 +498,18 @@
 - **历史族换源**：pre 违例 top-100 起始是 RAS 状态/杀停族——当时文档上一版基线（zzx202）`fpDone → ntag` 97；本件 pre（server207）`racntReg → {escapeIntrMask 56, syncNum 12, escapeIp 10, nbusy 7, res_redirectTarget 5}` 96。post 的违例 top-100 里 `fpDone → ntag`、`nbusy`、`ntag` 终点全为 0（`fpDone→ntag` 只剩 +0.222 的非违例路径），换源到 `id2ex_ipPlus4_reg[3] → id2ex_srcA_reg[5]_rep/D` 9.834 ns / 19 级（−0.212）；M19 postc 全设计 0 违例（pre 起始 `id2ex_ipPlus4 → nbusy` 96→0），新 worst `fbus/tsi2tl/addr → buffer RAMA_D1`（+0.054）。
 - **历史功能/周期**：275/275 签名（golden = wuming RTL）+ 40/40 逐字段 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 ldm/stm/块复制/分类/RAS（1713 检查点、321 故障槽）+ `trap`/`escape`/`cfx2rd`/`cfx2rc` 5 例在 post / 源回退 / `cp`+md5 还原三态全绿；同镜像 A/B 275/275 逐镜像零拍差（exec `{0: 103262}`、gap `{0: 102987}`、末条退休拍合计 13061617），S12–S18 20/20 且三态 asserted families 全等，还原态模拟器与 post 逐字节相同。
 
+### 6.5 新结构频率实测记录（2026-12-15，只作记录；非目标/非判据，历史事实口径）
+
+> 本节记录 2026-12-14 流水结构重整后（050–054 合入、Gewu 共享接口复用）在 `WuqingTinyFPGAConfig`（生产 `traceField=false`）上的 50/100 MHz 实测。**100 MHz 不作目标、50 MHz 也不是可接受的退化目标**；频率实测**只作记录**，**非目标、非判据、无降档目标**，不以本节数字作为目标或通过阈值；重整前数字见 §6.4 历史对照，不作依据。运行期证据目录内的 `run.sh` 保存结构检查、输入绑定、路径分类、文档/状态核对与注入还原复验。
+
+- **输入与流程**：交付补丁集私有树 `check-patch-tree` 13 补丁集/547 patches OK、`check-source-state` chipyard `base+1 clean=True content=OK`；从交付源重建 `WuqingTinyFPGAConfig` fresh gen-collateral（357 文件；321 payload 网表 + 版图壳体），elab 打印 `WuqingCore: params`/`WuqingGewu`；payload `06a5dd677657`（由 fresh gen + 版图壳体现场重算，与两频 P&R 日志一致）；flow = `synth=runtimeoptimized / place=AltSpreadLogic_high / route=Explore / threads=32`，50 MHz 节点 zzx202、100 MHz 节点 server208，报告均为路由后（`Design State: Routed`）；不重建 bit 上板。
+- **资源与时序（只记录）**：50 MHz WNS `+1.832` / TNS `0.000` / failing `0/172646` / LUT `93923` / FF `62699` / BRAM36 `64`（tile `68`）/ DSP `38`；100 MHz WNS `-3.113` / TNS `-19627.555` / failing `27018/172764` / LUT `95732` / FF `62737` / BRAM36 `64`（tile `68`）/ DSP `38`。
+- **top-100 路径族（按报告现场统计）**：50 MHz top-100 100/100 为同一族 `ex2mem_inst_reg → MEM 辅助读口（经 ID/RF/RAS 读口）→ WumingClassify/打包 → mem/resBuf_*_data_reg`（58 个按位/目的展开子族）；最差 18.079 ns（logic 2.847 / route 15.232 = 84.3%，30 级，slack `+1.832`），路径形如 `semiWindow` 等输入译码驱动 `auxGrp/auxIdx` 选择 → ID 辅助读口 → `auxVal` → 分类器/迭代打包 → `resBuf_*_data` 写。100 MHz top-100：94 条为 `ibuf/head_inst → ID 译码/四组读口/前推/第三源锁存` 的 42–44 级单拍 ID 长组合锥（36 条 43 级最差 slack `-3.113` / 12.350 ns；55 条 42 级 worst `-3.024`；另 3 条 `head_inst → head_inst` 44 级 worst `-2.907`），5 条为上述 `ex2mem_cfx → mem/resBuf_*_data` 族（28 级 worst `-2.969` / 12.593 ns），1 条为 ID 段内经 RAS 读口的捕获路径 `head_inst → id/qValB`（25 级，12.404 ns，预算内级内组合）。
+- **结构归类（对照 §1.2/附录 B/C 允许表）**：
+  - **Gewu 边界**：`WuqingCore` 直接复用共享 `GewuFile`（无私有 wrapper、无复制状态），`id`/`wb` 读输出捕获到核寄存器（`id2ex`/`wb.chk*`/`redirTargetR`），`excp`/`escape` 经 Gewu 输入寄存器提交并寄存输出 `redirect`，`intr` 按寄存协议等待；静态结构检查 37/37 PASS。50 MHz 定向 probe：WB 寄存状态→Gewu 寄存器最差 12.541 ns（7 级，<15 ns），Gewu 寄存器→核捕获/内部寄存器最差 9.554 ns（7 级，<15 ns）；无 Gewu 组合直通/长路径。
+  - **核级间**：`id2ex`/`ex2mem`/`mem2wb` 寄存边界存在，153 条模块输入赋值均落在 §1.2/附录 B/C 允许分类（含 Gewu 组合读捕获、MEM 辅助读口、MEM 重定向、WB 写口/前推回 ID、RAS 读口/影子、MDU/结果队列）；无未列入允许表的跨级组合数据直通；静态结构检查 PASS。
+  - **top 路径归类与结构问题**：50 MHz top-100 全部为「跨模块（允许表 B2 辅助读口 + 分类器/结果缓冲写）」的 18.0–18.1 ns 长路径 ⇒ 按口径**归为结构问题（应寄存/MCP 缺失）**，不作通过/退化理由；100 MHz top-100 的 94 条 ID/IBuf 单拍 42–44 级为「级内组合（ID 段内长组合锥）⇒ 结构问题」，5 条为同一 resBuf 结构问题，1 条为预算内级内组合；「MCP 等待」类在 top-100 无条目。**因此不宣称结构通过**：Gewu 边界与静态允许表检查 PASS，但上述近 50 MHz 长路径、ID 长组合锥登记为结构问题，待另立 RTL 修复任务（本件不改 RTL）。
+
 ## 7. 与 Minor 参数同源表（`ADR-0068` D7 落地）
 
 > **读法**：`共享值` = 两侧都必须取的值（唯一约束）；`校验源` = 该值的现场来源。标「门控」的行由 §7.1 口径登记；标「设计」的行无独立数据源，由本册 §5 定义、不机械校验（显式 SKIP 并打印原因）。**wuqing 侧受新结构影响的项已按 §6.3 实测重标**（新值、偏置与口径见 §6.3/§7.1），旧值仅 §6.4 历史、不得以旧值作门控通过依据。
