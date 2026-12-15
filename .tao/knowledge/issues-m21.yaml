@@ -191,7 +191,9 @@
   scope:
   - testcases
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-testcases-018（2026-12-15：4 driver 收敛共享 classify_guest_exit；A/B 18,187 格逐格零差异；范围外 4 处交 m21-testcases-020）
   title: >-
     【P3】共享 `guest_signal_death`/`classify_exit` 与 005 的 4 driver 内嵌实现同口径未合并（DRY）。无任务。
     跟进：`m21-testcases-018`（M21 补齐任务）。

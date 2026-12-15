@@ -26,6 +26,7 @@
   fault_name(code)        -> str | None（实有 cfxHA / monitor cause ⇒ 名）
   guest_signal_death(log, rc) -> int | None（128+signo 且 sim log 有证据）
   classify_exit(rc, log)  -> str（退出码的人类可读分类，供 reason 串）
+  classify_guest_exit(rc, log) -> (kind, note)（driver 判分类用；note="" 表示非故障/信号窗口）
 
 `capture` 的 platform：`qemu`（Tiny `-bios`/`-kernel`）、`gem5`（FS
 `--console-out`）、`chipyard`（Verilator harness `+semiout`）、`qemu-bootrom`
@@ -146,6 +147,29 @@ def classify_exit(rc, sim_log=""):
     if GUEST_SIGNAL_RC_MIN < rc <= GUEST_SIGNAL_RC_MAX:
         return "signal %d" % (rc - GUEST_SIGNAL_RC_MIN)
     return "unrecognised machine-fault code (0x%02X)" % rc
+
+
+def classify_guest_exit(rc, sim_log=""):
+    """把 guest 退出码归类为信号死亡 / 机器故障，返回 ``(kind, note)``。
+
+    ``kind``：``"signal"`` / ``"fault"`` / ``"unrecognised"``；``rc`` 不在
+    故障/信号窗口时为 ``None``，``note`` 为 ``""``。``note`` 是各 driver
+    reason 串使用的固定措辞：先看 sim log 的 signal 证据，再查实有 cfxHA /
+    monitor cause 名，最后按 128+signo 窗口兜底（>192 不再造名）。
+    """
+    sig = guest_signal_death(sim_log, rc)
+    if sig is not None:
+        return "signal", "guest died from signal %d" % sig
+    name = fault_name(rc)
+    if name is not None:
+        return "fault", "machine fault %s (0x%02X)" % (name, rc)
+    if rc > GUEST_SIGNAL_RC_MIN:
+        sig = rc - GUEST_SIGNAL_RC_MIN
+        if sig <= 64:
+            return "signal", "guest died from signal %d" % sig
+        return "unrecognised", (
+            "guest exit 0x%02X (unrecognised machine-fault code)" % rc)
+    return None, ""
 
 
 class SignatureError(Exception):

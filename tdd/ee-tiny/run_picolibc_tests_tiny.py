@@ -110,8 +110,10 @@ import paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "tools" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "hdl" / "tools" / "lib"))
+sys.path.insert(0, str(_REPO_ROOT / "tdd" / "shared"))
 import chipyard_engine  # noqa: E402
 import machine_profile  # noqa: E402
+import signature  # noqa: E402
 import suite_build_cache # noqa: E402 (shared crt0 prelude)
 
 REPO_ROOT = paths.repo_root()
@@ -144,57 +146,6 @@ DEFAULT_MAX_CYCLES = 2_000_000_000
 # The Verilator harness runs ~10-50x slower than qemu TCG: scale the per-test
 # budget instead of raising every individual number.
 DEFAULT_TIMEOUT_SCALE = 4.0
-
-# Machine-fault exit codes (sdd/spec/Kaiwu): monitor 0xC0-0xFF (run
-# mode + cause index) and other cfx 0x80-0xBF (cfxHA).  Only the cfx resources
-# the SEE actually defines get a CFX<..> name (sdd/spec/DADAO-12 section 1: cfxha
-# 0-5, 15, 32, 33, 61-63); 6-14/16-31/34-60 are reserved and must never be
-# spelled as a fault name (a 128+signo guest-death status such as 141 would
-# otherwise be mislabelled CFX13).
-_OTHER_CFX_HA = frozenset((0, 1, 2, 3, 4, 5, 15, 32, 33, 61, 62, 63))
-
-_MONITOR_FAULT_NAMES = {
-    0: "CFXTRAP", 1: "CFXMEM", 2: "CFXREG", 3: "CFXESC", 7: "CFXPERM",
-    8: "ILLI", 9: "UNDI", 10: "RASOF", 11: "RASUF", 12: "MALIGN",
-    13: "IALIGN",
-}
-FAULT_CODES = {0xC0 | (mode << 4) | idx: name
-               for mode in range(4)
-               for idx, name in _MONITOR_FAULT_NAMES.items()}
-FAULT_CODES.update({code: "CFX%d" % (code & 0x3F)
-                    for code in range(0x80, 0xC0)
-                    if (code & 0x3F) in _OTHER_CFX_HA})
-
-#: gem5 SE ends a guest whose last process took an uncaught fatal signal with
-#: the Linux 128+signo status and names the signal in the log.
-GUEST_SIGNAL_RE = re.compile(
-    r"DADAO SE: signal (\d+) terminates the guest \(default action\)")
-
-
-def guest_signal_death(sim_log, rc):
-    """Signal number when ``rc`` is the SE ``128+signo`` guest-death status.
-
-    ``sim_log`` may be a path (the gem5 SE engine stores the file name) or raw
-    text; both are accepted, a missing/unreadable log is "no evidence".  Only
-    the *last* signal-termination line can explain the final status.
-    """
-    if not sim_log or not 128 < rc <= 128 + 64:
-        return None
-    if os.path.isfile(sim_log):
-        try:
-            with open(sim_log, "r", encoding="utf-8",
-                      errors="replace") as fh:
-                text = fh.read()
-        except OSError:
-            return None
-    else:
-        text = sim_log
-    sig = rc - 128
-    last_sig = None
-    for m in GUEST_SIGNAL_RE.finditer(text):
-        last_sig = int(m.group(1))
-    return sig if last_sig == sig else None
-
 
 # Meson SKIP convention: a test returning 77 declares itself not applicable.
 SKIP_CODE = 77
@@ -799,20 +750,11 @@ def classify_status(name, actual_rc, out, should_fail=False, expected_rc=None):
                 "should_fail: non-zero exit as expected" if actual_rc != 0 else "should_fail test exited 0")
     if name in UNSUPPORTED_TESTS and actual_rc == 134:
         return "blocked", UNSUPPORTED_TESTS[name]
-    signal = guest_signal_death(out, actual_rc)
-    if signal is not None:
-        return "fail", f"guest died from signal {signal}"
-    if actual_rc in FAULT_CODES:
-        return "blocked", f"machine fault {FAULT_CODES[actual_rc]} (0x{actual_rc:02X})"
-    if actual_rc > 128:
-        # 128+signo and the 0x80-0xBF cfx segment overlap; the named
-        # faults above win, everything else in 129..192 is a signal
-        # death and >192 cannot be a signal number (sig > 64).
-        sig = actual_rc - 128
-        if sig <= 64:
-            return "fail", f"guest died from signal {sig}"
-        return "fail", (f"guest exit 0x{actual_rc:02X} "
-                        "(unrecognised machine-fault code)")
+    kind, note = signature.classify_guest_exit(actual_rc, out)
+    if kind == "fault":
+        return "blocked", note
+    if kind is not None:
+        return "fail", note
     if actual_rc == 0:
         return "pass", "exit 0"
     return "fail", f"exit {actual_rc}"
