@@ -239,3 +239,15 @@
     【P3】`m21-chipyard-051` 第三源读拍结构断言缺口：把 `io.outSrcC` 的 thirdPhase mux 改恒 0
     后行为 bench 红（third srcC 期望 0x55 实际 0），但 struct_check 仍绿（`id-third-source-explicit-read`
     未钉输出 mux）；补结构断言/并入后续回归。
+
+- id: ISS-m21-025
+  scope:
+  - chipyard
+  milestone: M21
+  status: open
+  title: >-
+    【P3】`m21-chipyard-053` 有 5 条恒真/冗余 RTL 断言（`WuqingWriteback` 的
+    `when(mduResFire&&inYoung) assert(isYounger)`、`when(fire) assert(!rasConflict)`、
+    `when(fire){when(isRasOp) assert(!rasWEn)}`、`assert(!(rfWe&&popIsRa))` 与
+    `WuqingCore` 的 `when(rfWe) assert(PopCount(rfIdxOh)===1)`）；验收点名的 6 条不变量
+    与 5 路注入均有可达 FAIL，故不阻断。跟进：后续清理或改为可达条件。
