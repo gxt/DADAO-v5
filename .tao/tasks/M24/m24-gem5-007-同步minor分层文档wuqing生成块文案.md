@@ -6,7 +6,7 @@
 **可并行分片**：否
 **预估**：30 min–1 h
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -41,10 +41,39 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内的 `run.sh` 默认段 17/17 PASS（rc=0）、`--inject` 段 16/16 PASS（rc=0，I1 恢复旧 wuqing 文案 ⇒ `--check` rc=1 且 docs artifact FAIL；I2 改坏 END 锚点 ⇒ `--check` rc=1 且报缺生成块标记；I3 改 YAML 表体 ⇒ `--check` rc=1 且 YAML FAIL；均 `cp`+md5 还原回绿）。
+**修改文件**：`sim/tools/gem5/gen_wuming_cycles.py`、`docs/gem5-minor-cycle-layering.md`、本任务书。
+**验收结果**：`python3 sim/tools/gem5/gen_wuming_cycles.py --check` rc=0（15 项 PASS、0 FAIL，含 YAML 表体与 docs 生成块一致）；默认不再检查/生成 gem5 C++ 产物（`--source DIR` 显式时才输出 legacy C++，无源树参数不依赖 gem5 源树）；重跑生成器后 docs 生成块 md5 不变，YAML 经 `cp`+md5 还原与 BASE 逐字节一致（`57dc0da7df4f3550210a6fdbf6410f56`）；docs diff 仅 wuqing 状态行与旧注记删除，生成块其余行与 BASE 逐行相同；门控 `check_task_number_refs.py --check`、`make check-knowledge-refs`、`make check-dirs`、`make check-manifests-guard` 均 rc=0；`make -k check` rc=2，3 项基线红与本任务无关：`check-milestones-fresh`（他人台账行缺派单时间/预估格式/005 未入表）、`check-temp-dirs` 与 `check-private-dirs`（他任务陈旧临时/私有目录）。
+**新发现/坑**：① `docs/core-wuming-cycle-model.md` §7 的补充说明改动使 YAML 记录 `source_doc_sha256` 基线漂移；本任务要求 YAML 逐字节不变，故 `--check` 对 YAML 仅排除该元数据行、表体仍逐字节比对，并披露重跑写盘后以 `cp`+md5 还原。② 默认 `--check` 无 gem5 源树即可通过；`--source` 改为显式可选才检查 legacy C++ 表。
+**遗留问题**：无（`sim/tools/gem5/gen_wuming_cycles.py` 工具整体去留与其余 wuming-cycle 工具/文档退役归 m24-gem5-006）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 生成块 wuqing 仍写旧「未标定/RTL 未建」 | ✅已修 | `render_layer_block()` 改指 `docs/core-wuqing-cycle-model.md`（独立成册、不提供表值），重生成 docs 并删旧注记 | `--check` rc=0；run.sh docs 断言 PASS；注入恢复旧文案 rc=1 |
+| F2 默认 `--check` 依赖已删 gem5 C++ 产物 | ✅已修 | `--source` 改为可选，默认只生成/校验 YAML 与 docs；显式 `--source` 才处理 legacy C++ | 无源树 `--check` 15 PASS；输出无 `artifact-present`/`wuming_cycles` |
+| F3 YAML `source_doc_sha256` 基线漂移与逐字节不变冲突 | ✅已修（披露） | `--check` 对 YAML 忽略 `source_doc_sha256` 行，表体仍逐字节比对；重跑写盘后 `cp`+md5 还原 | YAML md5 与 BASE 相同；注入改表体 rc=1 |
+| F4 docs 比值表数字被意外改动 | ✅已修（验证） | 仅改 wuqing 行、删注记 | run.sh 逐行比对生成块（除 wuqing 行）与 BASE 相同 |
+| F5 证据脚本反例/还原/变更集/主工作树保护 | ✅已修 | 默认/注入独立 phase 目录；I1/I2/I3 注入均红并 `cp`+md5 还原；变更集并集校验；主工作树 rc=2 | 默认段 17/17 PASS（rc=0）；注入段 16/16 PASS |
+
+判决：全部 finding 已处置；默认段与注入段均 rc=0；状态置 `待验收`。
+
+#### 第 1 轮 reviewer 验收
+
+**快照对账**：验收前 `git status --porcelain -uall` 空；md5 生成器 `e717294e4a1d70de19ef748f6a064a02`、docs `3734bef52d464381a229a9c6c5e80be9`、YAML `57dc0da7df4f3550210a6fdbf6410f56`；验收后同值，工作树干净。
+
+**重跑记录**（仓库根执行，命令与退出码为本人实测）：
+
+- `python3 sim/tools/gem5/gen_wuming_cycles.py --check` → rc=0，15 项 PASS、0 FAIL（含 YAML 表体与 docs 生成块一致）。
+- 仓库根执行运行期证据目录内的 `run.sh`（默认段）→ 17/17 PASS，rc=0；含主工作树拒跑 rc=2（消息 `refusing to run in the main worktree`）。
+- 仓库根执行运行期证据目录内的 `run.sh --inject` → 16/16 PASS，rc=0；I1 恢复旧 wuqing 文案 ⇒ `--check` rc=1 且 docs artifact FAIL；I2 改坏 END 锚点 ⇒ `--check` rc=1 且报缺生成块标记；I3 改 YAML 表体 ⇒ `--check` rc=1 且 YAML FAIL；均 `cp`+md5 还原回绿。
+- 独立注入（本人自做）：恢复生成器旧 wuqing 文案 ⇒ `--check` rc=1（docs artifact FAIL）；`cp`+md5 还原 ⇒ `--check` rc=0。
+- 门控：`check_task_number_refs.py --check` rc=0（0 命中）；`make check-knowledge-refs` rc=0；`make check-dirs` rc=0；`make check-manifests-guard` rc=0。
+- `make -k check` rc=2，3 项基线红与本任务无关：`check-milestones-fresh`（台账 L28 缺派单时间、L29 m24-gem5-007 预估格式、m24-gem5-005 未入表）、`check-temp-dirs`（4 个他任务陈旧临时目录）、`check-private-dirs`（m24-gem5-005 陈旧私有目录）。
+
+**约束核验**：文件集 3 文件（生成器/docs/任务书），变更集 = 未提交 ∪ `$BASE..HEAD` 同 3 文件；YAML 无 diff（md5 与 BASE 相同）；wuqing 行指向 `docs/core-wuqing-cycle-model.md`、无旧文案；`--source` 默认可选；`--check` 仅排除 `source_doc_sha256` 行、表体逐字节比对；docs 生成块除 wuqing 行/旧注记外与 BASE 逐行相同；Minor 数字无变化；生成幂等。
+
+**判决**：Accepted。

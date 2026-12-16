@@ -36,7 +36,7 @@
 
 - 源表：`sdd/data/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（基线，开关默认 off 不变）。
 - `minor` 层：访存类 **C/D/E** 表值 = **0**（62 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。
-- `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用 `wuming`/`minor` 数字。
+- `wuqing` 层：自有周期模型见 `docs/core-wuqing-cycle-model.md`（独立成册）；本册不提供表值，不得借用 `wuming`/`minor` 数字。
 
 ### 比值报告（Minor 表值 / RTL 表值，单位 numCycles/指令；不设阈值）
 
@@ -95,8 +95,6 @@
 > 比值 = Minor 生效表值 / RTL 实测表值（静态行求和；动态行是参数化拍数，不计入和）。访存族 C/D/E 的 0.00 即「交 LSQ + 内存系统」后的重标结果。
 > 整跑 `stats.numCycles` 的 Minor/RTL 比值需 Minor 消费本分层表后再测（`ADR-0068` D5② 未定）；本件按 T1 最小口径记录**表值比**，不设阈值。
 <!-- END GENERATED: minor-layering -->
-
-> 注：上方机器生成块由 wuming/minor 周期表生成器产出，其 `wuqing` 状态行是生成器旧文案；wuqing 周期模型以 `docs/core-wuqing-cycle-model.md` 为准（本册只改分层状态指针，不改 Minor 口径，生成器文案同步另列）。
 
 ## 5. T2 参考重测口径（仅记录，不作废 off 基线）
 

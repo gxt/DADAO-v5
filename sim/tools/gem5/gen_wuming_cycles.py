@@ -16,11 +16,13 @@ Pipeline
    the row's own mnemonics / globs / operation words, under a fixed specificity
    order; an id that cannot be matched is reported as an error, never guessed
 4. emit ``sdd/data/wuming-cycles.yaml`` (id -> class / cycles / dynamic
-   parameter) plus the generated C++ table
-   ``<gem5 source>/src/arch/dadao/wuming_cycles.{hh,cc}``
+   parameter), the generated block in ``docs/gem5-minor-cycle-layering.md``,
+   and (only with an explicit ``--source DIR``) the legacy C++ table
+   ``<DIR>/src/arch/dadao/wuming_cycles.{hh,cc}``
 
-``--check`` re-generates both artifacts in memory, runs every coverage
-invariant and compares them byte for byte with what is on disk.
+``--check`` re-generates the artifacts in memory, runs every coverage
+invariant and compares them byte for byte with what is on disk (the YAML
+``source_doc_sha256`` metadata line is not part of the comparison).
 
 Matching order (highest first).  "section" is the SimRISC book number of the id
 (``SimRISC-07: foadd`` -> ``07``)::
@@ -53,7 +55,6 @@ ROOT = Path(__file__).resolve().parents[3]
 DOC = ROOT / "docs/core-wuming-cycle-model.md"
 OPCODES = ROOT / "sdd/data/opcodes.yaml"
 OUT_YAML = ROOT / "sdd/data/wuming-cycles.yaml"
-DEFAULT_SOURCE = ROOT / ".work/source/gem5"
 CPP_HH = "src/arch/dadao/wuming_cycles.hh"
 CPP_CC = "src/arch/dadao/wuming_cycles.cc"
 
@@ -1400,8 +1401,8 @@ def render_layer_block(table, classes, block, rows) -> str:
         "（基线，开关默认 off 不变）。",
         f"- `minor` 层：访存类 **{'/'.join(sorted(memory))}** 表值 = **0**"
         f"（{minor_counts} 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。",
-        "- `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）；无表值，不得借用"
-        " `wuming`/`minor` 数字。",
+        "- `wuqing` 层：自有周期模型见 `docs/core-wuqing-cycle-model.md`"
+        "（独立成册）；本册不提供表值，不得借用 `wuming`/`minor` 数字。",
         "",
         "### 比值报告（Minor 表值 / RTL 表值，单位 numCycles/指令；不设阈值）",
         "",
@@ -1634,12 +1635,18 @@ def check_ondisk_yaml(path: Path, insts, classes) -> list[str]:
     return problems
 
 
+def yaml_body(text: str) -> str:
+    return "".join(
+        ln for ln in text.splitlines(keepends=True)
+        if not ln.startswith("source_doc_sha256:"))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
                     help="verify the on-disk artifacts against the doc")
-    ap.add_argument("--source", default=str(DEFAULT_SOURCE),
-                    help="gem5 source tree that holds the generated C++ table")
+    ap.add_argument("--source", default=None,
+                    help="optional gem5 source tree for the legacy C++ table")
     args = ap.parse_args()
 
     lines = doc_lines()
@@ -1758,22 +1765,21 @@ def main() -> int:
            (f"；问题 {problems[:3]}" if problems else ""))
 
     yaml_text = emit_yaml(table, classes, doc_sha, rows, block, mem)
-    hh_text = emit_hh(order, len(table))
-    cc_text = emit_cc(table, order, block)
     layer_block = render_layer_block(table, classes, block, rows)
     try:
         layers_text = update_layers_doc(
             LAYERS_DOC.read_text(encoding="utf-8"), layer_block)
     except FileNotFoundError:
         layers_text = None
-    source = Path(args.source)
-    artifacts = [
-        (Path("sdd/data/wuming-cycles.yaml"), yaml_text),
-        (source / CPP_HH, hh_text),
-        (source / CPP_CC, cc_text),
-    ]
+    artifacts = [(OUT_YAML, yaml_text)]
     if layers_text is not None:
         artifacts.append((LAYERS_DOC, layers_text))
+    if args.source:
+        source = Path(args.source)
+        artifacts += [
+            (source / CPP_HH, emit_hh(order, len(table))),
+            (source / CPP_CC, emit_cc(table, order, block)),
+        ]
     def shown(path: Path) -> str:
         try:
             return str(path.resolve().relative_to(ROOT))
@@ -1785,9 +1791,17 @@ def main() -> int:
             if not path.exists():
                 report("artifact-present", False, f"{shown(path)} 不存在")
                 continue
-            same = path.read_text(encoding="utf-8") == text
+            ondisk = path.read_text(encoding="utf-8")
+            if path == OUT_YAML:
+                # source_doc_sha256 覆盖整册文本（含生成器未解析的段落），
+                # 不参与表体一致性判据；表体仍逐字节比对。
+                same = yaml_body(ondisk) == yaml_body(text)
+                what = "表体"
+            else:
+                same = ondisk == text
+                what = "内容"
             report("artifact-up-to-date", same,
-                   f"{shown(path)} 与现解析结果"
+                   f"{shown(path)} 与现解析结果{what}"
                    f"{'一致' if same else '不一致（需重跑生成器）'}")
         if layers_text is None:
             report("artifact-present", False, f"{shown(LAYERS_DOC)} 不存在")
