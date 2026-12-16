@@ -18,8 +18,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-gem5-003 | 3–6 h | 非 longrace 测试/工具调用点 timing→Minor（Makefile/L2/L3/fuzz/inst/cost-model） |
-| m24-gem5-004 | 2–4 h | longrace 切 Minor + gem5 timeout 拉长到与 RTL 相同（不改剔除策略） |
 | m24-gem5-005 | 4–8 h | 删除 gem5 TimingSimpleCPU 与 wuming-cycle 补丁/配置/生成表 |
 | m24-gem5-006 | 2–4 h | 退役 wuming-cycle 工具与文档/ADR 收尾、最终门控 |
 
@@ -28,6 +26,8 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m24-gem5-002 | 2026-12-16 11:12 | 4–8 h | Minor 承接原 TimingSimpleCPU 测试面验证与偏差修复 |
+| m24-gem5-003 | 2026-12-16 11:33 | 3–6 h | 非 longrace 测试/工具调用点 timing→Minor（Makefile/L2/L3/fuzz/inst/cost-model） |
+| m24-gem5-004 | 2026-12-16 11:33 | 2–4 h | longrace 切 Minor + gem5 timeout 拉长到与 RTL 相同（不改剔除策略） |
 
 ## 已验证
 
