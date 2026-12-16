@@ -18,7 +18,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-chipyard-002 | 待裁（A 6–12 h / B 1–2 h） | WuqingMdu FP 加减乘等待误用 fpDivLatency（待用户裁定 A/B/C） |
 | m24-gem5-007 | 30 min–1 h | 同步 `docs/gem5-minor-cycle-layering.md` 生成块 wuqing 旧文案与生成器 |
 | m24-gem5-006 | 2–4 h | 退役 wuming-cycle 工具与文档/ADR 收尾、最终门控 |
 
@@ -27,6 +26,7 @@
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
 | m24-gem5-005 | 2026-12-16 14:22 | 4–8 h | 删除 gem5 TimingSimpleCPU 与 wuming-cycle 补丁/配置/生成表 + 调用点去 cycle-table |
+| m24-chipyard-002 | 2026-12-16 15:03 | 6–12 h | WuqingMdu FP 加减乘等待改走独立参数 + 275 镜像重标/文档同步（用户选 A） |
 
 ## 已验证
 

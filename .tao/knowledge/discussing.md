@@ -6,10 +6,6 @@
 >
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
-## 跨里程碑待裁事项（待其它会话收尾）
-
-> 原 `m21-chipyard-062` 移交的两项已转 M24 任务书/台账：`m24-chipyard-002`（WuqingMdu FP 等待参数，待用户裁定 A/B/C）、`m24-gem5-007`（`docs/gem5-minor-cycle-layering.md` 生成块 wuqing 旧文案同步）。
-
 ## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
 
 > 已立册 `milestones-m22.md`；**2026-12-09 重定**（取代 2026-12-07 的 FPGA-Vast 边界）：先把 Gewu 的 cfx 逐一完善，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux。**现阶段不从 TSI 改为 UART（保留 TSI）**。本节只留未裁技术项。
