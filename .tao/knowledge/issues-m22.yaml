@@ -1,0 +1,23 @@
+- id: ISS-m22-001
+  scope:
+  - linux
+  - chipyard
+  milestone: M22
+  status: open
+  title: >-
+    【P2】`smon_k0_vast.S` 的 `cfx_pmem` DMA START 竞态：每次 START 未清 sticky
+    DONE/ERROR 且只等 BUSY=0，板上多轮 k0 启动约 3/40 次在进内核前以 0xC5 退出，
+    重试可通过（`m22-linux-002` 遗留；缺原始抽样日志，需补可复现记录）。
+    跟进：`m22-chipyard-022`（清 DONE/ERROR、按 DONE/ERROR 等待并重建 BootROM/bit）。
+
+- id: ISS-m22-002
+  scope:
+  - linux
+  - chipyard
+  milestone: M22
+  status: open
+  title: >-
+    【P3】Vast FPGA semihosting 实现层内部邮箱占 hmon SRAM `0x1800–0x1828`
+    （`m22-linux-002`；`bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，测试侧
+    `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；
+    后续需裁定登记/更新契约与 spec（版本号升级须用户认可），本任务未改 pen。
