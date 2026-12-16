@@ -2,8 +2,9 @@
 // (Originally introduced for the FPGA payload; kept here so the FPGA payload is
 // self-contained.)
 //
-// chipyard's WumingTile instantiates WumingLoadMem (host-side +loadmem ELF
-// streamer) and WumingSemi (DPI semihosting responder).  Their firtool wrappers
+// chipyard's WumingTile and WuqingTile instantiate WumingLoadMem (host-side
+// +loadmem ELF streamer) and WumingSemi (DPI semihosting responder).  Their
+// firtool wrappers
 // contain the real TileLink logic (synthesizable), but each calls a DPI-C black
 // box (WumingLoadMemBlackBox / WumingSemiBlackBox) that has no hardware
 // equivalent.  Vivado cannot synthesize DPI-C imports, so this file supplies

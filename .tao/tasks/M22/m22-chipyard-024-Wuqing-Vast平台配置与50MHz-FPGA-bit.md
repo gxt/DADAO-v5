@@ -6,7 +6,7 @@
 **可并行分片**：否（FPGA 配置/综合/板上单写者；与 010 可部分并行但共享 config 改动须协调）
 **预估**：8–16 h
 **档位**：大改（综合 + 板上，复核 ≤90 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：无
 
 ## 背景
@@ -47,10 +47,38 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内 `run.sh` 默认段 rc=0：4 个配置 `make verilog` rc=0、`run_arch` 2 case rc=0、`board_cfx_run --sim-preflight` 2/2、check.py 109/109、9 门控+manifest-check/task-number-refs/scope/git-diff-check rc=0；`run.sh --inject` rc=0（旧 022 bit bind 红；`WuqingVastFPGAConfig` BootROM 换仿真镜像重建后 config 红→`cp`+md5 还原重建回绿且 `SparseTLROM.sv` 相同）；主工作树执行拒绝 rc=2；私有树 `check-patch-tree`（14 集 67 patches chipyard）与 `--source-state` rc=0。
+**修改文件**：`docs/core-wuqing-microarch.md`；`hdl/board-genesys2/{dpi_stubs.sv,top_genesys2_vast.v}`；`hdl/chipyard/{README.md,changelog.md}`；`hdl/chipyard/patches/generators/chipyard/src/main/scala/Subsystem.scala.patch`；`hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WuqingConfigs.scala.patch`；`hdl/tools/chipyard/cfx/check_moderows.py`；`hdl/tools/lib/chipyard_engine.py`；`tdd/arch/run_arch.py`；本任务书。
+**验收结果**：① `WuqingVastBaseConfig(withPaRam, bootROMImage)` 补齐 `WithDadaoNoAtomicNoInterrupts` 与 Vast 公共配置；`WuqingVastConfig` 仿真基线、唯一 `WuqingVastFPGAConfig`（50 MHz/TSI 115200/Linux FPGA BootROM/DDR-MIG/无 LLC），无第二 Linux config/BootROM；`Subsystem.scala` 在无源 PLIC-less 中断总线接 `NullIntSource`。生成物 `GewuFile/Ptw/Cache(I/D 64 KiB)/Pmem/Time` + `WuqingVastFetch/Mem` 齐全、无 LLC/CLINT/TLPLIC/TLAtomicAutomata，Tiny 配置不回归（Tiny 7/7 PASS）；Vast 仿真 16/16 carrier PASS；`chipyard_engine` 认 `WuqingVast*` 选 `+wuming_loadmem=`，`run_arch --chipyard-config` 可用。② 50 MHz 全实现（server208，payload `befe1d0d37d7`/manifest `befe1d0d37d74a45c0763fffd0800dba`，synth runtimeoptimized/place ExtraTimingOpt/route RuntimeOptimized，9323 s，EXIT 0/FLOW_OK）：核组 `mmcm_clkout0` WNS +1.925/TNS 0/0 failing（373857 端点，最差 `timeGen/count_reg[0]→core/ras/selWrOh_reg[45]` 17.775 ns/39 级）；全设计 WNS +0.126/TNS 0/0 failing（404291 端点，最差在 200 MHz `clk_pll_i` MIG/AXI 组）；LUT 154349/FF 136430/BRAM 205/DSP 38；DRC 0 error/0 critical；bit 8,977,892 B md5 `a0d2203e7f7ed5f6fcdc307007f36eed`；较 003 payload gen +28/−35/改 135，共享 `GewuPtw/Pmem/Time` 生成物不变。③ 板上同一 bit（板端 md5=本地，PROGRAM OK；marker attempt 2、semihost/cfx attempt 1）：Linux k0 marker PASS（32 B 合约前缀）、Vast semihost script PASS（`semihost-vast\n!hello\nOK\n` rc0）、cfx `arch-power-001`/`arch-hmon-001` PASS（各 attempts=1）。④ 交接：010 用 `--chipyard-config WuqingVastConfig`（共享树未建时用 `--chipyard-sim` 指私有仿真器）与 `chipyard_engine`；005 用同一 Linux FPGA 镜像链与 bit md5 `a0d2203e7f7ed5f6fcdc307007f36eed`，`board_linux_run.py --core wuqing --bit <bit> --expect-bit-md5 <md5>` 可跑完整 Linux。
+**新发现/坑**：① Vast 无 UART/外部中断源时 `WithDadaoNoAtomicNoInterrupts` 会让 `Subsystem` 的 PLIC-less `intSink` 无向内绑定，需补常量 0 `NullIntSource`；② 本地共享固件产物可能滞后于交付 hex 补丁，BootROM 绑定判据应解交付 hex 补丁按 ROM 有效窗口比对；③ 板级运行前须查 `fire` Board 锁占用（本任务首次 marker 等待期间被交互 shell 占用，未烧录即终止并改用新 attempt）；④ `run_arch --chipyard-config` 默认解析共享源树，任务私有仿真器用 `--chipyard-sim`。
+**遗留问题**：未提交 git（由主会话提交/合并）；完整 Linux 到 shell/基本命令归 `m22-linux-005`；完整 Vast 代表集与新增向量归 `m22-testcases-010`；`board_linux_run.py` 的 `wuqing` bit md5 pin 仍为空（005 可填 `a0d2203e7f7ed5f6fcdc307007f36eed`）；无未修自审 finding。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 合并 `WithDadaoNoAtomicNoInterrupts` 后 Vast 无 UART/外部中断源，`Subsystem` 的 PLIC-less `intSink` diplomacy 报 0 向内绑定 | ✅已修 | `Subsystem.scala` 在无 UART 且无外部中断时向 `ibus` 接 `NullIntSource` | `WuqingVastConfig`/`WuqingVastFPGAConfig` elab rc=0，Vast 16/16、Tiny 7/7 |
+| F2 BootROM 绑定判据初版用本地共享 canonical 产物（滞后于交付 hex 补丁）导致假红 | ✅已修 | 改为解交付 hex 补丁并按 ROM 有效窗口比对内嵌 `SparseTLROM.sv` | config 54/54 PASS；注入换仿真 BootROM 重建后红、还原回绿 |
+| F3 `run.sh` 对 `changelog.md` 误加无任务号断言（changelog 应留任务号） | ✅已修 | 只对 README/microarch 断言无任务号 | docs 5/5 PASS；`run.sh` 默认段 rc=0 |
+| F4 板级 remote 抓取 `PROGRAM ERROR` 匹配到 Tcl 源行注释 | ✅已修 | 改为仅匹配行首 `PROGRAM OK/ERROR`，重新抓取 remote 记录 | board 14/14 PASS |
+| F5 首次板上 marker 等待 Board 锁时被用户交互 shell 占用，残留 attempt-1 目录 | ✅已修 | 未烧录即终止自身进程，锁释放后以新 attempt-2 完成 | marker attempt 2 PASS（板端与本地 bit md5 一致、PROGRAM OK） |
+
+**自主审查结论**：改动限定在 chipyard 配置/Subsystem 补丁、测试入口两处 Vast 判定与 `run_arch` 选项、板壳/DPI stub 注释、文档/changelog 与本任务书；未改 `sdd/spec`/`sdd/contracts`、共享 Gewu 语义/接口、Linux 镜像/BootROM/guest ABI；无第二 Vast FPGA config；代码注释无任务号与运行期路径；配置/仿真/综合/板上/注入均经真实执行与还原复验；未提交 git；状态置待验收。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（均在任务 worktree 内执行，rc 为命令自身退出码）：
+- `check.py --group config` → rc=0，54 checks 0 failed（含 4 config 生成物、无 LLC/CLINT/PLIC/atomics、UART 分频 434、BootROM 窗口=交付 hex、Tiny 无 Vast 模块）。
+- `check.py --group bind` → rc=0，6 checks 0 failed（payload manifest=暂存文件/私有 gen/板壳 RTL；bit md5 `a0d2203e7f7ed5f6fcdc307007f36eed` 与记录一致；较 003 gen +28/−35/改 135，共享 GewuPtw/Pmem/Time 不变）。
+- `check.py --group board` → rc=0，14 checks 0 failed（marker/semihost/cfx 板端 md5=本地、PROGRAM OK 无 ERROR、attempt 目录齐全）。
+- `check.py --group synth` → rc=0，24 checks 0 failed（EXIT=0/FLOW_OK、50MHz 核组 WNS +1.925/TNS 0/0 failing 373857 端点、全设计 WNS +0.126/TNS 0/0 failing 404291 端点、LUT 154349/FF 136430/BRAM 205/DSP 38、DRC 0 error/0 critical、bit 8,977,892 B）。
+- `check.py --group docs` → rc=0，5 checks 0 failed；`check.py --group entry` → rc=0，6 checks 0 failed。
+- `make -s check-patch-tree`（私有源树）→ rc=0，14 patch set(s) 550 patches OK；`make -s check-source-state` → rc=0。
+- 抽样 `make verilog CONFIG=WuqingVastFPGAConfig` → rc=0（增量无待做）；抽样 `run_arch --case arch-hmon-001 --chipyard-sim <WuqingVastConfig>` → rc=0，PASS（27 槽）。
+- 9 门控+manifest-check/task-number-refs/scope/git-diff-check 全 rc=0（run.sh gates.log 实录）；`run.sh --inject` rc=0（旧 022 bit bind 红→绿；FPGA BootROM 换仿真镜像重建 config 红→`cp`+md5 还原重建回绿且 `SparseTLROM.sv` 相同）；主工作树执行 rc=2 拒绝。
+
+**约束核验**：① 唯一 `WuqingVastFPGAConfig`（无第二 Linux config/BootROM）✅；② 无 LLC/CLINT/TLPLIC/TLAtomicAutomata ✅；③ BootROM 唯一且为 `bootrom.vast.linux.fpga.img` ✅；④ 50 MHz/TSI 115200/MIG PA RAM/semihost 与 Wuming Vast 平台一致 ✅；⑤ Tiny/Wuming 默认不回归 ✅；⑥ `chipyard_engine`/`run_arch` 改动最小无误 ✅；⑦ 无越界改共享 Gewu/BootROM/ABI/sdd ✅；⑧ 11 变更文件与「修改文件」对账一致 ✅；⑨ 完成区 ≤30 行、无运行期路径 ✅；⑩ 未提交 git ✅。
+
+**判决**：**Accepted**。所有快检查全量重跑通过，长跑证据（综合/板上）输入绑定+抽样+注入全过，约束无违反。非阻断 finding：首次 marker attempt 1 未烧录即终止换 attempt 2 的说明仅见叙述、无 attempt-1 独立日志（boarddir 仅 marker-2），与「未烧录」自洽但不可独立复核；boarddir 引用的 `~/fpga/...` 目录已清理，证据以 worktree 内文件为准。

@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..a9f23e7
+index 0000000..6d18567
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,162 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
@@ -99,23 +99,29 @@ index 0000000..a9f23e7
 +  new WuqingTinyConfig)
 +
 +// ---------------------------------------------------------------------------
-+// wuqing (Kaiwu-Vast simulation profile)
++// wuqing (Kaiwu-Vast)
 +// ---------------------------------------------------------------------------
 +//
-+// The same Vast SoC shape `WumingVastConfig` uses: Vast address map, PA RAM
-+// behind the translation window, pass-through coherence (no system LLC), and
-+// the shared `GewuPtw`/`GewuCache` L1 path.  The FPGA profile is the 024
-+// task's single Vast FPGA config; this class is the simulation baseline.
-+class WuqingVastConfig extends Config(
++// The same Vast SoC shape `WumingVastBaseConfig` uses: Vast address map, PA RAM
++// behind the translation window, pass-through coherence (no system LLC), the
++// CLINT/PLIC/atomics-less interrupt topology (`WithDadaoNoAtomicNoInterrupts`,
++// as on Wuqing Tiny), and the shared `GewuPtw`/`GewuCache` L1 path.
++// `withPaRam` selects the AXI4 external-memory port (simulation binds
++// `SimDRAM`, the FPGA board binds DDR3/MIG); `bootROMImage` selects the k0
++// image (simulation service image or the single Linux FPGA board image).
++class WuqingVastBaseConfig(
++    withPaRam: Boolean,
++    bootROMImage: String = WumingVastAddressMap.bootROMImage) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingVastAddressMap.bootROMBase,
 +    size = WumingVastAddressMap.bootROMSize,
 +    hang = WumingVastAddressMap.bootROMBase,
-+    contentFileName = Some(WumingVastAddressMap.bootROMImage)) ++
++    contentFileName = Some(bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
-+  new WithDadaoVastAddressMap(true) ++
++  new WithDadaoVastAddressMap(withPaRam) ++
 +  new WithDadaoIncoherentCoherence ++
++  new WithDadaoNoAtomicNoInterrupts ++
 +  new testchipip.boot.WithNoBootAddrReg ++
 +  new testchipip.boot.WithNoCustomBootPin ++
 +  new chipyard.config.WithNoUART ++
@@ -144,5 +150,19 @@ index 0000000..a9f23e7
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,
-+    paRamSize = WumingVastAddressMap.paRamSize)) ++
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)))) ++
 +  new chipyard.config.AbstractConfig)
++
++class WuqingVastConfig extends WuqingVastBaseConfig(true)
++
++// The single Kaiwu-Vast Genesys2 profile: 50 MHz uniform bus, TSI-over-UART
++// (50 MHz / 115200 = 434), PA `[0, 1 GiB)` on the DDR3/MIG AXI4 port, and the
++// shared Linux k0 BootROM image (`power -> hmon_k0 -> smon_k0 -> kernel`,
++// including the hmon `+0x2000` legacy cfx_power/hypv dispatch).  No second
++// FPGA profile or BootROM image.
++class WuqingVastFPGAConfig extends Config(
++  new WithDadaoFPGA50MHz ++
++  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
++  new WuqingVastBaseConfig(
++    withPaRam = true,
++    bootROMImage = WumingVastAddressMap.linuxFpgaBootROMImage))

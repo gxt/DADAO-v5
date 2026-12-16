@@ -435,10 +435,11 @@ def _default_paths(args):
                    else Path(os.environ.get("PARITY_GEM5_CONFIG")
                              or ROOT / ".work/source/gem5/configs/dadao/fs.py"))
     gem5_shim = ROOT / "tdd" / "tools" / "parity" / "qemu_gem5_shim.py"
+    chipyard_config = getattr(args, "chipyard_config", None) or "WumingVastConfig"
     chipyard_sim = (Path(args.chipyard_sim) if args.chipyard_sim
                     else ROOT / ".work" / "source" / "chipyard" / "sims"
                     / "verilator"
-                    / "simulator-chipyard.harness-WumingVastConfig")
+                    / ("simulator-chipyard.harness-%s" % chipyard_config))
     return (qemu, llvm_mc, llvm_objcopy, bootrom, work,
             gem5, gem5_config, gem5_shim, chipyard_sim)
 
@@ -886,6 +887,9 @@ def main(argv=None) -> int:
     ap.add_argument("--chipyard-sim", default=None,
                     help="Vast RTL Verilator 仿真器（缺省 = 构建树的 "
                          "WumingVastConfig）")
+    ap.add_argument("--chipyard-config", default=None,
+                    help="Vast RTL 配置名（缺省 WumingVastConfig；"
+                         "可用 WuqingVastConfig；被 --chipyard-sim 覆盖）")
     ap.add_argument("--timeout", type=int, default=None,
                     help="所有平台统一超时（秒）；缺省按平台：qemu 10s、gem5 "
                          "60s、chipyard 600s")

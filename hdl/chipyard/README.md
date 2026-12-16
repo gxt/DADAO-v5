@@ -52,7 +52,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **悬空中断源显式 tie-off**：chipyard 的 `TLUART` 仍保留（上板控制台候选），但 `UARTAttachParams` 把它经 `ibus.fromSync` 挂到子系统中断总线；没有 PLIC 时 `ibus.toPLIC` 无人消费。`Subsystem.scala` 在「有 tile 且 `PLICKey = None`」时给中断总线加 `IntSinkNode` 终止（显式 tie-off），`WithNMITiedOff` 同时把 PLIC-less 根上下文暴露的 `meip`/`seip` 输入接 0。⇒ **Tiny 无 PLIC，TLUART 中断不可用，控制台按轮询**（软件不得依赖 UART 中断）。CLINT 的 `msip` 写路径在 `testchipip` 的 custom-boot-pin 里，故 Tiny 同时 `WithNoCustomBootPin`（启动走固定 BootROM 入口）。
 - **eager 时钟域**：没有 CLINT/PLIC 时 `CanAttachTile.connectInterrupts` 的 `msipDomain`/`meipDomain` 会回落到没有隐式时钟的根子系统；`WumingTileAttachParams` 在「CLINT 与 PLIC 都为空」时把这几组（常量）同步器放进 tile 自己的时钟域，Vast 仍走原路径。
 - 后果：原 CLINT（`0x0200_0000`）与 PLIC（`0x0C00_0000`）地址**不再映射**，核访问它们按 `CFXMEM` 报错（`cause_info` = 地址），不会静默别名到 SRAM/UART；UART（`0x1002_0000`）仍映射但 manager 不支持原子（`a=false`），且总线上已无原子自动机。Tiny `2^42` 以下的地址本来就被核判 `CFXMEM`（`addr[47:42]=0`），本条保证的是 SoC 端也不再存在这两块设备。
-- **`WumingVastConfig` 不受影响**：fragment 只混入 Tiny；Vast 的 `CLINT`/`TLPLIC`/`TLAtomicAutomata_cbus` 仍在层级里、地址图仍有 `clint@ff0000000000` 与 `plic@ff0100000000`。
+- **`WumingVastConfig` 不受影响**：fragment 只混入 Tiny；Wuming Vast 的 `CLINT`/`TLPLIC`/`TLAtomicAutomata_cbus` 仍在层级里、地址图仍有 `clint@ff0000000000` 与 `plic@ff0100000000`。Wuqing Vast 与 Wuqing Tiny 同口径也混入该 fragment（Vast 没有中断源时 `Subsystem.scala` 给 `ibus` 接一级常量 0 的 `NullIntSource`，避免无源 PLIC-less 中断总线让 `intSink` 无向内绑定）。
 - 判据：改前 RTL 钉 oracle，49 个 `tdd/inst`（含 8 个 `lr`/`sc`）+ 特殊 0 号探针签名流逐字节相同；`ldm.o`/`stm.o` 仍 18/19 拍；综合 Tiny 层级 0 处 `TLAtomicAutomata`/`CLINT`/`TLPLIC`。
 
 ## Kaiwu-Vast 地址图重定
@@ -130,6 +130,16 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   （`WumingVastConfig extends WumingVastBaseConfig(true)`）；`withPaRam`/`bootROMImage`
   默认值保持仿真生成物逐字节不变；所有 Vast profile 统一混入
   `WithDadaoIncoherentCoherence`。
+- **Wuqing Vast 平台配置**：`WuqingVastBaseConfig(withPaRam, bootROMImage = bootrom.vast.img)`
+  与 `WuqingVastConfig extends WuqingVastBaseConfig(true)` 是仿真基线，
+  `WuqingVastFPGAConfig` 是**唯一** Wuqing Vast FPGA 配置（`WithDadaoFPGA50MHz` +
+  `WithUARTTSIClient(115200)` + `WuqingVastBaseConfig(withPaRam = true,
+  bootROMImage = linuxFpgaBootROMImage)`；无 `WuqingVastFPGALinuxConfig` 或第二 BootROM
+  镜像）。它与 Wuming Vast 同构：PA `[0, 1 GiB)` 为 AXI4 `MEM_AXI4`（板上 DDR3/MIG）、
+  pass-through coherence 无 LLC、64 KiB/侧 `GewuCache`、同一 `bootrom.vast.linux.fpga.img`
+  与 `hmon+0x2000` legacy cfx 入口、同一 `top_genesys2_vast.v` 板壳和 `dpi_stubs.sv`
+  的 Vast semihost 邮箱；差异是 Wuqing core/TLB/PTW 端口、`WithDadaoNoAtomicNoInterrupts`
+  与 Wuqing 的 Vast Gewu cfx 面。
 
 ## cfx0（umon）无 SRAM（用户裁定 N28 = C）
 
@@ -695,6 +705,7 @@ make check-patch-tree
 
 ## wuqing（Kaiwu-Tiny / Kaiwu-Vast）
 
-- **配置**：`WuqingConfigs.scala` 的 `WuqingTiny*`（Tiny）与 `WuqingVastConfig`（Kaiwu-Vast 仿真基线）。`WuqingVastConfig` 使用 `WithDadaoVastAddressMap(true)`（PA RAM `[0,1 GiB)` 为 AXI4 `ExtMem`/`SimDRAM`）、`WithDadaoIncoherentCoherence`（pass-through，无系统 LLC）、`WithNoUART`/`WithNoDebug`/`WithNoBusErrorDevices`/`WithSerialTLTiedOff`/`WithNoBootAddrReg`/`WithNoCustomBootPin`、`bootrom.vast.img`、`WuqingVastParams`（smon/hmon load 窗口、只读 SRAM/BootROM、PA RAM、direct semihost）。FPGA 唯一 Vast 配置由后续平台任务提供；Tiny/TinyTrace/TinyAsync/TinyFPGA 保持原地址图与行为。
+- **配置**：`WuqingConfigs.scala` 的 `WuqingTiny*`（Tiny）、`WuqingVastBaseConfig`/`WuqingVastConfig`（Kaiwu-Vast 仿真基线）与唯一 `WuqingVastFPGAConfig`（50 MHz/TSI-over-UART/DDR-MIG/Linux BootROM）。`WuqingVastBaseConfig` 使用 `WithDadaoVastAddressMap(withPaRam)`（PA RAM `[0,1 GiB)` 为 AXI4 `ExtMem`/`SimDRAM` 或板上 DDR3/MIG）、`WithDadaoIncoherentCoherence`（pass-through，无系统 LLC）、`WithDadaoNoAtomicNoInterrupts`（无 TL 原子/CLINT/PLIC）、`WithNoUART`/`WithNoDebug`/`WithNoBusErrorDevices`/`WithSerialTLTiedOff`/`WithNoBootAddrReg`/`WithNoCustomBootPin`、`WuqingVastParams`（smon/hmon load 窗口、只读 SRAM/BootROM、PA RAM、direct semihost）；`bootROMImage` 选仿真镜像 `bootrom.vast.img` 或唯一 Linux FPGA 镜像 `bootrom.vast.linux.fpga.img`。Tiny/TinyTrace/TinyAsync/TinyFPGA 保持原地址图与行为。
 - **核**：`WuqingParams` 的 `useVM`/`useCache` 在 Vast 为 true（Tiny 配置期 require false）。Vast 取指/访存分别由 `WuqingVastFetch`/`WuqingVastMem` 适配：核内窗口直连 TileLink，内存窗口经共享 `GewuPtw` 翻译，再经 64 KiB/侧 RocketChip 形 `GewuCache`（I 只读、D 写回+写分配、PTW 第二请求口）；取指/访存/`tlb_control` 共享单 `GewuPtw` 请求仲裁。`WuqingMemory` 单次/迭代器透传 `cause/info/ptwDetail`，异常在 WB 精确提交。`WuqingGewuParams` 在 Vast 配齐 cfx0/2/3/4/5/15/32/61/62/63 及 `cfx_power` power SRAM/`powerCtrl`/`modeEntry`（cfx33 blk 不实现，访问 `CFXREG`）；`WuqingTile` 实例化 `GewuTime`/`GewuPmem`（`pmemMasterNode`）并对核提供 PMEM/time 端口，`cfx5` 维护与 `cfx4`/`cfx5` 写即执行由核内序列器在 WB 提交前完成，Vast semihost 走 direct 请求/应答（`rd16`/`rb16`/`rd8`）。
-- **生成物核对**：`make -C sims/verilator verilog CONFIG=WuqingVastConfig` 产出 `GewuPtw`/`GewuCache`（I/D 两实例）/`GewuPmem`/`GewuTime`/`WuqingVastFetch`/`WuqingVastMem`，`WuqingTile` 含 `GewuTime`/`GewuPmem` 实例，gen-collateral 无 `InclusiveCache`/`TLCacheCork`。`run_arch.py` 的 chipyard 承载使用 `--chipyard-sim` 指向 Wuqing 仿真器时，需在 Vast 机器上使用 `+wuming_loadmem=`（测试侧 `hdl/tools/lib/chipyard_engine.py` 的 Vast 判定当前按 `WumingVast` 配置名，接入 Wuqing Vast 时由测试入口任务补齐）。
+- **生成物核对**：`make -C sims/verilator verilog CONFIG=WuqingVastConfig` 与 `CONFIG=WuqingVastFPGAConfig` 产出 `GewuFile`/`GewuPtw`/`GewuCache`（I/D 两实例）/`GewuPmem`/`GewuTime`/`WuqingVastFetch`/`WuqingVastMem`，`WuqingTile` 含 `GewuTime`/`GewuPmem` 实例，gen-collateral 无 `InclusiveCache`/`TLCacheCork`/`CLINT`/`TLPLIC`/`TLAtomicAutomata`；FPGA 生成的 `UARTToSerial` 分频 `434`（50 MHz/115200）且地址图为 PA `[0,1 GiB)` + 9 个核内 SRAM。
+- **测试入口**：`hdl/tools/lib/chipyard_engine.py` 的 `loadmem_plusarg` 对 `WumingVast`/`WuqingVast` 都选 `+wuming_loadmem=`（Tiny 保持 `+loadmem=`）；`tdd/arch/run_arch.py` 增加 `--chipyard-config <Config>`（缺省 `WumingVastConfig`，可传 `WuqingVastConfig`；`--chipyard-sim` 仍直接覆盖路径）。`board_cfx_run.py --sim-preflight` 走 `chipyard_engine`，对 Wuqing 仿真器可用。

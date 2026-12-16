@@ -166,6 +166,9 @@ def default_sim(repo_root):
     return abspath(repo_root, os.path.join(DEFAULT_CHIPYARD_ROOT, DEFAULT_SIM))
 
 
+_VAST_CONFIG_NAMES = ("WumingVast", "WuqingVast")
+
+
 def loadmem_plusarg(sim):
     """Which plusarg the RTL `WumingLoadMem` must be fed through.
 
@@ -177,7 +180,8 @@ def loadmem_plusarg(sim):
     ). Tiny has no `SimDRAM`, so its historical `+loadmem=`
     command line stays byte-identical.
     """
-    return ("+wuming_loadmem=" if "WumingVast" in os.path.basename(str(sim))
+    name = os.path.basename(str(sim))
+    return ("+wuming_loadmem=" if any(k in name for k in _VAST_CONFIG_NAMES)
             else "+loadmem=")
 
 

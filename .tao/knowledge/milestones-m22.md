@@ -36,12 +36,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-024 | 2026-12-17 04:25 | 8–16 h | Wuqing Vast 平台配置与唯一 50 MHz FPGA bit：TSI/DDR/BootROM/semihost + 板上冒烟 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-024 | 2026-12-17 07:50 | Wuqing Vast 唯一 FPGA config + 50MHz bit（WNS 核组+1.925/全+0.126）+ 板上 marker/semihost/arch 冒烟 PASS |
 | m22-chipyard-023 | 2026-12-17 04:25 | Wuqing Vast 核心接入：VM/TLB/PTW + 64KiB L1/Gewu Vast 面；elab/structure/smoke/Tiny 7/7 PASS |
 | m22-linux-004 | 2026-12-17 01:40 | FPGA Linux 基本命令板级回归 + 显式交互 shell 入口（wuming 20/20、真 tty rc=7、--print-plan/Make 目标；wuqing 待 005 接通） |
 | m22-linux-003 | 2026-12-16 23:42 | minifs 外部 initramfs + 50MHz Linux bit（RTL 异步入口修复/cfx_cache 权限）：板上 shell/交互/坏镜像全 PASS |

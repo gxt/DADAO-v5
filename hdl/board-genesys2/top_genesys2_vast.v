@@ -1,8 +1,9 @@
 // Genesys2 board wrapper for the chipyard Kaiwu-Vast `DigitalTop` with DDR3.
 //
-// The Vast FPGA configuration (`WumingVastFPGAConfig`) now has
-// the AXI4 external-memory port (`mem_axi4_0_*`, 64-bit data, 30-bit address,
-// 4-bit ID) that the generator introduced, and PA `[0, 1 GiB)` must be
+// The Vast FPGA configurations (`WumingVastFPGAConfig` and
+// `WuqingVastFPGAConfig`) have the AXI4 external-memory port
+// (`mem_axi4_0_*`, 64-bit data, 30-bit address, 4-bit ID) that the generator
+// introduced, and PA `[0, 1 GiB)` must be
 // backed by the board's DDR3.  This wrapper is the board shell:
 //
 //   mem_axi4_0 (64b @ clk_core)
