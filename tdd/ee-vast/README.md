@@ -38,11 +38,15 @@ host-side probes; firmware never reads it.
   (cfx3/hypv): builds four 512 MiB superpage PTEs, enables PTW and jumps
   `ENTRY` still as `cfx_hmon`.
 - `hmon_k0_vast.S` — K1 boot hmon: copies the smon flat segment (build-time
-  constants), opens smon's supv permissions, `trap cfx_smon`.
+  constants), opens smon's supv permissions, `trap cfx_smon`.  Test-only
+  `SMON_NEG_CASE=1|2|3` and `HMON_STALE_DMA=1` variants patch boot info or
+  leave a stale `dma_status` ERROR before the trap.
 - `firmware/vast/smon_vast.S` — smon carrier at `0x0bff_0000_2000`
   (cfx2/supv); kept buildable, not entered by the step5 test path.
 - `smon_k0_vast.S` — K1 smon: builds the first page table, enables PTW and
-  enters the kernel.
+  enters the kernel.  Every `cfx_pmem` DMA clears sticky `DONE`/`ERROR` by
+  W1C before `START` and waits for `BUSY=0` with a new `DONE`/`ERROR`
+  (`DADAO-12「cfx_pmem - physical memory management」`).
 - `semihost_vast.S` + `semihost_vast.lds` — k0-chain semihosting probe using
   only `trap cfx_hmon, 0x3FF00` (SYS_WRITE0/SYS_WRITEC/SYS_READC and
   SYS_EXIT or SYS_EXIT_EXTENDED per `PROBE_EXIT_EXTENDED`); same raw image on
@@ -65,7 +69,8 @@ at `hmon + 0x2000`; physical memory is only reachable through the PTW, so any
 PA the probe needs is seeded with the `cfx_pmem` DMA before `ptw_enable = 1`.
 
 - `ddr_vast.S` + `check_ddr_vast.py` (`arch-ddr-001`) — DDR3/MIG
-  pattern checks and `cfx_pmem` DMA in both directions.
+  pattern checks and `cfx_pmem` DMA in both directions (clears sticky
+  `DONE`/`ERROR` before each `START`; waits for `BUSY=0` and `DONE`/`ERROR`).
 - `ptw_vast.S` + `check_ptw_vast.py` (`arch-ptw-vast-001`)
   — cfx4: page-table DMA seed, PTBR, TLB miss/fill/hit, VA→PA, A/D writeback,
   `PTWFAULT`, `ptw_enable = 0` ⇒ `CFXMEM`, PTBR alignment.  PTE reads/edits go

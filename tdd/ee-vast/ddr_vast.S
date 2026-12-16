@@ -213,7 +213,8 @@ cb_loop\@:
 	cfx2rc	cfx_cache, cg8, rc9, rd6
 .endm
 
-@@ Wait for BUSY to drop.  A dead MIG leaves BUSY high -> recorded and done.
+@@ Wait for the transfer to report completion (BUSY=0 AND DONE|ERROR set).
+@@ A dead MIG leaves BUSY high -> recorded and done.
 .macro POLL_BUSY
 	set.rd	rd10, POLL_LIMIT
 pb_loop\@:
@@ -221,7 +222,11 @@ pb_loop\@:
 	PMR	4, rd5
 	set.rd	rd6, 1
 	and.o	rd7, rd5, rd6
-	br.z	{rd7}?, [rb0, pb_ok\@]
+	br.nz	{rd7}?, [rb0, pb_next\@]
+	set.rd	rd6, (ST_DONE | ST_ERROR)
+	and.o	rd7, rd5, rd6
+	br.nz	{rd7}?, [rb0, pb_ok\@]
+pb_next\@:
 	add.si	rd10, -1
 	br.nz	{rd10}?, [rb0, pb_loop\@]
 	set.rd	rd5, 0xbad00004

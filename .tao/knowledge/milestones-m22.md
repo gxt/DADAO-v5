@@ -36,12 +36,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-chipyard-022 | 2026-12-16 08:20 | 4–8 h | smon_k0 cfx_pmem DMA START 竞态修复（清 sticky/按 DONE/ERROR 等待）+ 新 50 MHz bit/重复启动回归 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-chipyard-022 | 2026-12-16 12:45 | smon_k0 DMA 竞态修复：旧 3/60 0xC5→新 60/60；新 bit 核组 +0.535，板 semihost/marker/cfx5/registry 全 PASS |
 | m22-linux-002 | 2026-12-16 08:18 | Vast FPGA semihosting 宿主通道：guest ABI 不变，hmon 邮箱+TSI；QEMU/gem5/FPGA 输出一致，新 bit 全绿 |
 | m22-chipyard-021 | 2026-12-16 03:33 | Vast 去系统 LLC + L1 按 RocketChip 结构 64 KiB（命中 2 拍）；新 bit 核组 +0.528，板 Linux/cfx 全 PASS |
 | m22-linux-001 | 2026-12-15 20:55 | FPGA Linux TSI→DDR 装载与 k0 启动链：host DDR 窗口/boot info/独立 BootROM，板上 marker/8 MiB PASS |

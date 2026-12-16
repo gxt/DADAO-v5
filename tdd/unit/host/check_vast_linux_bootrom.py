@@ -17,7 +17,10 @@ and checks:
      probe kernel (ELF and raw), all boot-ABI / handover assertions green;
   3. smon's fixed failure code rejects a patched boot info (SMON_NEG_CASE=1
      yields 0xC2) and never reaches the kernel;
-  4. the FPGA variant's release poll gates hmon copy on the IDL model: no /
+  4. smon's cfx_pmem DMA protocol clears sticky DONE/ERROR before each START
+     and waits for BUSY=0 with a new DONE/ERROR (source check + a QEMU run
+     where hmon leaves a stale ERROR in dma_status before the smon trap);
+  5. the FPGA variant's release poll gates hmon copy on the IDL model: no /
      partial / wrong-magic handshake stays in the power segment; VERSION=1 +
      MAILBOX magic copies hmon and leaves the power segment.
 
@@ -371,13 +374,65 @@ def idl_exec_profile() -> int:
     return mp.load("vast").reset_pc
 
 
+def check_smon_dma_protocol() -> None:
+    """smon's cg15 DMA accesses follow the sticky DONE/ERROR rules."""
+    code_lines = []
+    for raw in SMON_SRC.read_text().splitlines():
+        code = raw.split("@@", 1)[0].strip()
+        if code:
+            code_lines.append(code)
+    starts = [i for i, ln in enumerate(code_lines)
+              if re.match(r"cfx2rc\s+cfx_pmem,\s*cg15,\s*rc3\b", ln)]
+    preps = [i for i, ln in enumerate(code_lines)
+             if re.match(r"call\s+\[rb0,\s*smon_dma_prepare\]", ln)]
+    check("smon_k0_vast.S has four cfx_pmem DMA START sites",
+          len(starts) == 4, 4, len(starts))
+    check("smon_k0_vast.S calls smon_dma_prepare before every START",
+          len(preps) == len(starts)
+          and all(any(0 < s - p <= 4 for p in preps) for s in starts),
+          "prepare within 4 code lines before each START", (preps, starts))
+    flat = re.sub(r"\s+", " ", "\n".join(code_lines))
+    check("smon_dma_prepare W1C-clears DONE|ERROR (cg15 rc4 <- 0x6)",
+          "set.rd rd6, 0x6 cfx2rc cfx_pmem, cg15, rc4, rd6" in flat)
+    check("smon_dma_wait requires BUSY=0 and a new DONE|ERROR",
+          ("smon_dma_wait: set.rd rd2, 0x1 smon_dma_poll: "
+           "cfx2rd cfx_pmem, cg15, rc4, rd6 and.o rd7, rd6, rd2 "
+           "br.nz {rd7}?, [rb0, smon_dma_poll] "
+           "set.rd rd7, 0x6 and.o rd7, rd6, rd7 "
+           "br.z {rd7}?, [rb0, smon_dma_poll]") in flat)
+    check("smon_dma_wait maps ERROR (and missing DONE) to 0xC5",
+          ("set.rd rd7, 0x4 and.o rd7, rd6, rd7 "
+           "br.nz {rd7}?, [rb0, smon_exit_c5] "
+           "set.rd rd7, 0x2 and.o rd7, rd6, rd7 "
+           "br.z {rd7}?, [rb0, smon_exit_c5]") in flat)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--work-dir", default=None)
+    ap.add_argument("--stale-only", action="store_true",
+                    help="only run the smon cfx_pmem sticky-status checks")
     args = ap.parse_args()
     work = Path(args.work_dir) if args.work_dir else Path(
         f"/tmp/opencode/vast-linux-bootrom/check-{os.getpid()}")
     work.mkdir(parents=True, exist_ok=True)
+    if args.stale_only:
+        print("[case] smon cfx_pmem DMA sticky-status protocol")
+        check_smon_dma_protocol()
+        stale_rom, stale_meta = build_bootrom(
+            work / "stale", "bootrom_vast_linux_stale.bin", False,
+            hmon_defs=["HMON_STALE_DMA=1"])
+        check_layout(stale_rom, stale_meta, fpga=False)
+        k0.load_contract()
+        k0.WORK = str(work / "k0")
+        os.makedirs(k0.WORK, exist_ok=True)
+        kernel_elf, kernel_raw = k0.build_kernel(k0.WORK)
+        elf_size = k0.elf_kernel_size(k0.elf_read(kernel_elf))
+        run_qemu_chain(work, stale_rom, Path(kernel_elf), Path(kernel_raw),
+                       elf_size, "stale_dma_status")
+        print(f"\nsummary: {CHECKS - FAILS}/{CHECKS} checks passed, "
+              f"{FAILS} failed")
+        return 0 if FAILS == 0 else 1
     qemu_rom, qemu_meta = build_bootrom(work, "bootrom_vast_linux.bin", False)
     fpga_rom, fpga_meta = build_bootrom(
         work, "bootrom_vast_linux_fpga.bin", True,
@@ -420,6 +475,15 @@ def main() -> int:
     check_layout(neg_rom, neg_meta, fpga=False)
     run_qemu_chain(work, neg_rom, Path(kernel_elf), Path(kernel_raw), elf_size,
                    "smon_neg_size", want_rc=0xC2)
+
+    print("[case] smon cfx_pmem DMA sticky-status protocol")
+    check_smon_dma_protocol()
+    stale_rom, stale_meta = build_bootrom(
+        work / "stale", "bootrom_vast_linux_stale.bin", False,
+        hmon_defs=["HMON_STALE_DMA=1"])
+    check_layout(stale_rom, stale_meta, fpga=False)
+    run_qemu_chain(work, stale_rom, Path(kernel_elf), Path(kernel_raw),
+                   elf_size, "stale_dma_status")
 
     print("[case] FPGA release poll on the IDL model")
     check_fpga_release(fpga_rom, fpga_meta)

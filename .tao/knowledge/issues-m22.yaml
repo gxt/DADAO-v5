@@ -3,12 +3,9 @@
   - linux
   - chipyard
   milestone: M22
-  status: open
-  title: >-
-    【P2】`smon_k0_vast.S` 的 `cfx_pmem` DMA START 竞态：每次 START 未清 sticky
-    DONE/ERROR 且只等 BUSY=0，板上多轮 k0 启动约 3/40 次在进内核前以 0xC5 退出，
-    重试可通过（`m22-linux-002` 遗留；缺原始抽样日志，需补可复现记录）。
-    跟进：`m22-chipyard-022`（清 DONE/ERROR、按 DONE/ERROR 等待并重建 BootROM/bit）。
+  status: closed
+  closed_in: M22
+  resolved_by: m22-chipyard-022（2026-12-16：smon_dma_prepare 清 sticky DONE/ERROR + 按 DONE/ERROR 等待；旧 bit semihost 3/60 0xC5 → 新 bit 60/60 PASS，marker 60/60；BootROM/bit 重建）
 
 - id: ISS-m22-002
   scope:

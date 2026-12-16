@@ -134,6 +134,7 @@ _start:
 	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = pmem SRAM
 	set.rd	rd9, 0x60
 	cfx2rc	cfx_pmem, cg15, rc2, rd9	@@ dma_size
+	call	[rb0, smon_dma_prepare]
 	set.rd	rd9, 0x3			@@ START, DIR=1 (PA -> cfx)
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 	call	[rb0, smon_dma_wait]
@@ -278,6 +279,7 @@ smon_pt_chunk:
 	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = PA offset
 	set.rd	rd9, 0x2000
 	cfx2rc	cfx_pmem, cg15, rc2, rd9	@@ 8 KiB
+	call	[rb0, smon_dma_prepare]
 	set.rd	rd9, 0x1			@@ START, DIR=0 (cfx -> PA)
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 	call	[rb0, smon_dma_wait]
@@ -299,6 +301,7 @@ smon_pt_chunk:
 	cfx2rc	cfx_pmem, cg15, rc1, rd9	@@ dma_dst = PA 0x8000
 	set.rd	rd9, 0x8
 	cfx2rc	cfx_pmem, cg15, rc2, rd9
+	call	[rb0, smon_dma_prepare]
 	set.rd	rd9, 0x1			@@ START, DIR=0
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 	call	[rb0, smon_dma_wait]
@@ -310,6 +313,7 @@ smon_pt_chunk:
 	cfx2rc	cfx_pmem, cg15, rc1, rd9
 	set.rd	rd9, 0x8
 	cfx2rc	cfx_pmem, cg15, rc2, rd9
+	call	[rb0, smon_dma_prepare]
 	set.rd	rd9, 0x3			@@ START, DIR=1
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 	call	[rb0, smon_dma_wait]
@@ -351,13 +355,35 @@ smon_pt_chunk:
 	swym	0
 	jump	[rb0, smon_exit_b8]		@@ unreachable: escape never returns
 
-@@ smon_dma_wait — wait for BUSY=0, require DONE and no ERROR (0xC5).
+@@ smon_dma_prepare — wait idle, W1C stale DONE/ERROR until status reads clear.
+@@ `DADAO-12「cfx_pmem - physical memory management」`: DONE/ERROR are sticky,
+@@ cleared only by dma_status W1C (START does not clear them; BUSY ignores W1C).
+smon_dma_prepare:
+	set.rd	rd2, 0x1			@@ BUSY
+	set.rd	rd7, 0x6			@@ DONE | ERROR
+smon_dma_prep_loop:
+	cfx2rd	cfx_pmem, cg15, rc4, rd6
+	and.o	rd6, rd6, rd2
+	br.nz	{rd6}?, [rb0, smon_dma_prep_loop]
+	cfx2rd	cfx_pmem, cg15, rc4, rd6
+	and.o	rd6, rd6, rd7
+	br.z	{rd6}?, [rb0, smon_dma_prep_ok]
+	set.rd	rd6, 0x6
+	cfx2rc	cfx_pmem, cg15, rc4, rd6	@@ W1C DONE | ERROR
+	jump	[rb0, smon_dma_prep_loop]
+smon_dma_prep_ok:
+	ret	rd0, 0
+
+@@ smon_dma_wait — wait for BUSY=0 and this transfer's DONE/ERROR; ERROR -> 0xC5.
 smon_dma_wait:
 	set.rd	rd2, 0x1			@@ BUSY
 smon_dma_poll:
 	cfx2rd	cfx_pmem, cg15, rc4, rd6
 	and.o	rd7, rd6, rd2
 	br.nz	{rd7}?, [rb0, smon_dma_poll]
+	set.rd	rd7, 0x6			@@ DONE | ERROR
+	and.o	rd7, rd6, rd7
+	br.z	{rd7}?, [rb0, smon_dma_poll]
 	set.rd	rd7, 0x4			@@ ERROR
 	and.o	rd7, rd6, rd7
 	br.nz	{rd7}?, [rb0, smon_exit_c5]

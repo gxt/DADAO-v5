@@ -40,6 +40,9 @@
 	.ifndef	SMON_NEG_CASE
 	.equ	SMON_NEG_CASE, 0
 	.endif
+	.ifndef	HMON_STALE_DMA
+	.equ	HMON_STALE_DMA, 0
+	.endif
 	.ifndef	BOOT_INFO_PA
 	.equ	BOOT_INFO_PA, 0x10000
 	.endif
@@ -234,16 +237,45 @@ hmon_copy_smon:
 	cfx2rc	cfx_pmem, cg15, rc0, rd9	@@ dma_src (pmem staging word)
 	cfx2rc	cfx_pmem, cg15, rc1, rd10	@@ dma_dst
 	cfx2rc	cfx_pmem, cg15, rc2, rd11	@@ dma_size
+	@@ `DADAO-12「cfx_pmem - physical memory management」`: wait idle and
+	@@ W1C DONE/ERROR before START; they are sticky and START preserves them.
+hmon_neg_clear:
+	cfx2rd	cfx_pmem, cg15, rc4, rd9
+	set.rd rd7, 0x0000000000000001
+	and.o	rd8, rd9, rd7
+	br.nz	{rd8}?, [rb0, hmon_neg_clear]
+	set.rd rd7, 0x0000000000000006	@@ DONE | ERROR
+	and.o	rd8, rd9, rd7
+	br.z	{rd8}?, [rb0, hmon_neg_clear_ok]
+	cfx2rc	cfx_pmem, cg15, rc4, rd7	@@ W1C DONE | ERROR
+	jump	[rb0, hmon_neg_clear]
+hmon_neg_clear_ok:
 	set.rd rd9, 0x0000000000000001	@@ START, DIR=0
 	cfx2rc	cfx_pmem, cg15, rc3, rd9
 hmon_neg_poll:
 	cfx2rd	cfx_pmem, cg15, rc4, rd9
-	set.rd rd7, 0x0000000000000001
+	set.rd rd7, 0x0000000000000001	@@ BUSY
 	and.o	rd8, rd9, rd7
 	br.nz	{rd8}?, [rb0, hmon_neg_poll]
+	set.rd rd7, 0x0000000000000006	@@ DONE | ERROR
+	and.o	rd8, rd9, rd7
+	br.z	{rd8}?, [rb0, hmon_neg_poll]
 	set.rd rd7, 0x0000000000000004	@@ ERROR
 	and.o	rd8, rd9, rd7
 	br.nz	{rd8}?, [rb0, hmon_exit_b8]
+	set.rd rd7, 0x0000000000000002	@@ DONE
+	and.o	rd8, rd9, rd7
+	br.z	{rd8}?, [rb0, hmon_exit_b8]
+	.endif
+
+	@@ --- 6b. test-only stale dma_status (HMON_STALE_DMA=1) ---
+	.if HMON_STALE_DMA != 0
+	@@ Rejected START (size 0) leaves dma_status.ERROR + ERR_CODE sticky and
+	@@ BUSY=0; smon must clear it before its own START.
+	set.rd	rd7, 0
+	cfx2rc	cfx_pmem, cg15, rc2, rd7	@@ dma_size = 0
+	set.rd	rd7, 0x1
+	cfx2rc	cfx_pmem, cg15, rc3, rd7	@@ START -> ERROR sticky
 	.endif
 
 	@@ --- 7. hand over to smon (runs in supv, cfxcode 2) ---

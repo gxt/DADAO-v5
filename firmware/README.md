@@ -27,7 +27,9 @@ make build-bootrom   # 生成 Tiny / Vast / Vast-FPGA 镜像与 .hex，跑 --che
 （QEMU/gem5：`tdd/ee-vast/hmon_k0_vast.S` + `smon_k0_vast.S`）与
 `bootrom_vast_linux_fpga.bin` + `bootrom.vast.linux.fpga.hex`（同一链 + hmon 窗口
 `VERSION`/`MAILBOX` 放核轮询 + `hmon+0x2000` 旧板级载荷分派，供单一
-`WumingVastFPGAConfig`）。
+`WumingVastFPGAConfig`）。`smon_k0` 的 `cfx_pmem` DMA 在每次 `START` 前 W1C 清
+sticky `DONE`/`ERROR`，`START` 后等 `BUSY=0` 且 `DONE`/`ERROR` 置位
+（`DADAO-12「cfx_pmem - physical memory management」`）。
 两个构建器都按 `--defsym` 把段偏移/大小注入固件，运行期不解析镜像表。
 
 ## 与 spec 的关系
