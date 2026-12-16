@@ -2,18 +2,19 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-023`（Wuqing Vast 核心接入）合入；`m22-chipyard-021/022`、`m22-linux-002`、`m22-linux-003` 的 Vast 平台/bit/BootROM/semihost 基线可用
+**依赖**：`m22-chipyard-023`（Wuqing Vast 核心接入）已合入；`m22-chipyard-021/022`、`m22-linux-001/002/003/004` 的 Vast 平台/bit/BootROM/semihost 基线可用
 **可并行分片**：否（FPGA 配置/综合/板上单写者；与 010 可部分并行但共享 config 改动须协调）
 **预估**：8–16 h
 **档位**：大改（综合 + 板上，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-023` 合入后派单
+**派发条件**：无
 
 ## 背景
 
 - 023 负责 Wuqing Vast core 的 VM/TLB/PTW/cache/Gewu Vast 面接入；本任务把 Wuqing Vast 接入实际 FPGA 平台：唯一 Vast FPGA config、50 MHz TSI/DDR/MIG bit、BootROM、semihosting 宿主通道，并做板上最小冒烟。
 - 继承 M22 已定口径：Vast 全 profile 用 `WithDadaoIncoherentCoherence`（无系统 LLC）；唯一 `WumingVastFPGAConfig` 使用 `bootrom.vast.linux.fpga.img` + `hmon+0x2000` legacy 兼容入口；Wuqing Vast 不自造第二套 BootROM/Linux 链，直接复用 `bootrom.vast.linux.fpga.img`、TSI→DDR host loader、`dpi_stubs.sv` 的 Vast semihost 邮箱实现与 003 的 Linux 镜像/内核维护口径。
-- 当前 `WuqingConfigs.scala` 只有 Tiny/TinyTrace/TinyAsync/TinyFPGA；本任务新增 **`WuqingVastConfig`（sim）** 与 **唯一的 `WuqingVastFPGAConfig`**（不保留 `WuqingVastFPGALinuxConfig` 一类冗余 config）。
+- 当前 `WuqingConfigs.scala` 已由 023 加入 `WuqingVastConfig`（sim 基线；reviewer finding③指出当前缺 `WithDadaoNoAtomicNoInterrupts`，本任务在共享 Wuqing Vast 配置补齐）；本任务新增 **唯一的 `WuqingVastFPGAConfig`**（不保留 `WuqingVastFPGALinuxConfig` 一类冗余 config），并复用/整理 `WuqingVastConfig`。
+- 当前 master 的 Vast 平台基线：bit 生产/板级用唯一 `WumingVastFPGAConfig` + `bootrom.vast.linux.fpga.img`（legacy cfx 入口）、无系统 LLC、64 KiB L1、semihost hmon 邮箱、003/004 的镜像/显式 shell 入口；Wuqing 应复用这些平台组件与 003 镜像（内核/ABI 与核无关）做最小板级冒烟，不改 Linux 镜像/BootROM。
 
 ## 目标
 
