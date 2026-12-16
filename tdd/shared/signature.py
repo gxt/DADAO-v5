@@ -336,19 +336,20 @@ CYCLE_TABLE = (Path(__file__).resolve().parents[2]
 
 
 def _with_cycle_table(extra) -> list:
-    """Add an absolute ``--cycle-table`` when ``--cpu-type timing`` is used.
+    """Add an absolute ``--cycle-table`` for a timed CPU (``timing``/``minor``).
 
-    gem5 ``fs.py``/``se.py`` exit non-zero for ``--cpu-type timing`` without a
-    cycle table, and the config default (``sdd/data/wuming-cycles.yaml``) is
+    gem5 ``fs.py``/``se.py`` exit non-zero for a timed CPU without a cycle
+    table, and the config default (``sdd/data/wuming-cycles.yaml``) is
     relative to gem5's ``--outdir`` cwd, so it only works when the caller
-    exports ``DADAO_WUMING_CYCLE_TABLE``.  Drivers that pass timing through
+    exports ``DADAO_WUMING_CYCLE_TABLE``.  Drivers that pass the CPU through
     ``--gem5-args`` (l2/l3/s1) would otherwise be red; make the table explicit
     and absolute (path is derived from this file, not from the cwd).
     """
     args = list(extra)
-    timing = ("timing" in args
-              or any(a == "--cpu-type=timing" for a in args))
-    if not timing:
+    timed = ("timing" in args or "minor" in args
+             or any(a in ("--cpu-type=timing", "--cpu-type=minor")
+                    for a in args))
+    if not timed:
         return args
     if ("--cycle-table" in args
             or any(a.startswith("--cycle-table=") for a in args)):

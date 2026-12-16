@@ -4,7 +4,7 @@
 背景
 ----
 夜跑覆盖矩阵的 user 成员要求 libc-test / llvm-ts / embench / **ansibench 全量**
-跑在 QEMU user 与 gem5 SE（atomic/timing）上；现只有 tiny 版四件驱动
+跑在 QEMU user 与 gem5 SE（atomic/minor）上；现只有 tiny 版四件驱动
 （``tdd/ee-tiny/run_ansibench_tiny.py``）。本驱动按用户 2026-12-05 口径新建
 user 版，覆盖 ansibench 的全部语料：
 

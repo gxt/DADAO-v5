@@ -447,7 +447,7 @@ def main() -> int:
     ap.add_argument("--gem5", default=str(_REPO / DEFAULT_GEM5))
     ap.add_argument("--gem5-config", default=str(_REPO / DEFAULT_GEM5_CONFIG))
     ap.add_argument("--gem5-args", default="",
-                    help="附加给 gem5 配置的 argv（如 '--cpu-type timing'），"
+                    help="附加给 gem5 配置的 argv（如 '--cpu-type minor'），"
                          "用来在同一份配置上比较 CPU 模型")
     ap.add_argument("--chipyard", default=None)
     ap.add_argument("--bootrom", default=None)

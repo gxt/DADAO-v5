@@ -32,17 +32,17 @@ def _abs(path: str) -> str:
     return str(REPO_ROOT / path)
 
 
-BIN = _abs(".dadao/cross-toolchain/bin/")
+BIN = _abs(".dadao/cross-toolchain/bin") + "/"
 CHIPYARD = _abs(".work/source/chipyard/sims/verilator/"
                 "simulator-chipyard.harness-Wuming%sConfig")
 APPLICABLE = [
     ("inst", "qemu", "system"),
     ("inst", "gem5", "fs-atomic"),
-    ("inst", "gem5", "fs-timing"),
+    ("inst", "gem5", "fs-minor"),
     ("inst", "chipyard", "tiny"),
     ("arch", "qemu", "system"),
     ("arch", "gem5", "fs-atomic"),
-    ("arch", "gem5", "fs-timing"),
+    ("arch", "gem5", "fs-minor"),
     ("arch", "chipyard", "vast"),
 ]
 SE_PROBES = {
@@ -63,7 +63,7 @@ def inst_case(cid, engine, variant, work):
     if engine == "qemu":
         argv += ["--platforms", "qemu"]
     elif engine == "gem5":
-        cpu = "atomic" if variant == "fs-atomic" else "timing"
+        cpu = "atomic" if variant == "fs-atomic" else "minor"
         argv += ["--platforms", "gem5",
                  "--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
                  "--gem5-config", _abs(".work/source/gem5/configs/dadao/fs.py"),
@@ -85,7 +85,7 @@ def arch_case(cid, engine, variant, work):
     if engine == "qemu":
         argv += ["--platforms", "qemu", "--cache-model", "off"]
     elif engine == "gem5":
-        cpu = "atomic" if variant == "fs-atomic" else "timing"
+        cpu = "atomic" if variant == "fs-atomic" else "minor"
         argv += ["--platforms", "gem5",
                  "--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
                  "--gem5-config", _abs(".work/source/gem5/configs/dadao/fs.py")]

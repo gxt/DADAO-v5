@@ -380,7 +380,7 @@ help:
 	@echo "  make test-codegen     Run M3 CodeGen E2E gate (llc->llvm-mc->objcopy->qemu; INTEG-012t; check-unit member)"
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
 	@echo "  make check-arch-smoke  arch smoke: tdd/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
-	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type timing (按需; m20-testcases-056)"
+	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type minor (按需; m20-testcases-056)"
 	@echo "  make check-gem5-fs-minor  Vast FS Minor cycle report: 3 arch cases on Minor (numCycles/每指令/表值) + Minor table zero audit; WITH_RTL=1 adds Vast RTL ratio (按需, 分钟级)"
 	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
@@ -2112,8 +2112,8 @@ _locked-check-arch-smoke: install-host build-bootrom
 # 同一集合）。派生源 = `tdd/arch.yaml` 的 `smoke_platforms`（条数现场派生，
 # 不写死）：
 #   * QEMU   = `level: smoke`（[1/3] 已派生；`smoke_platforms` 必含 qemu）；
-#   * gem5   = `smoke_platforms` 含 gem5 的条目，按 `--cpu-type timing` 跑；
-#              PTW 走 timing，cache 用例由 modes.yaml 的 `cache_model: on`
+#   * gem5   = `smoke_platforms` 含 gem5 的条目，按 `--cpu-type minor` 跑；
+#              PTW 走 minor，cache 用例由 modes.yaml 的 `cache_model: on`
 #              打开 `--caches`（gem5 独有的时序/TLB/cache 建模）；
 #   * chipyard = 含 chipyard 的条目，跑真实 cfx 通道（RTL 仿真不进 L2/L3）。
 # 每条用例的运行模式按 `tdd/arch/modes.yaml` **现场派生**（`m20-testcases-060`：
@@ -2137,8 +2137,8 @@ _locked-check-arch-smoke-gem5: install-host build-bootrom
 	rc=0; n=0; for cid in $$ids; do \
 	  n=$$((n+1)); \
 	  cmode=$$($(PYTHON) -c 'import sys,yaml;m=yaml.safe_load(open("tdd/arch/modes.yaml"))["cases"][sys.argv[1]]["modes"];print("hmon" if "hmon" in m else m[0])' $$cid) || exit 2; \
-	  echo "check-arch-smoke-gem5: [$$n] $$cid (--mode $$cmode; --cpu-type timing; cache 用例带 caches)"; \
-	  DADAO_TEST_PROFILE=vast PARITY_GEM5_ARGS="--cpu-type timing" \
+	  echo "check-arch-smoke-gem5: [$$n] $$cid (--mode $$cmode; --cpu-type minor; cache 用例带 caches)"; \
+	  DADAO_TEST_PROFILE=vast PARITY_GEM5_ARGS="--cpu-type minor" \
 	    $(PYTHON) $(ARCH_DRIVER) --level all --case $$cid --mode $$cmode --platforms gem5 \
 	      --gem5 $(GEM5_OPT) --gem5-config $(GEM5_FS_CONFIG) \
 	      --qemu $(QEMU_BIN) --llvm-mc $(LLVM_MC_BIN) --llvm-objcopy $(LLVM_OBJCOPY_BIN) \
@@ -2148,7 +2148,7 @@ _locked-check-arch-smoke-gem5: install-host build-bootrom
 	  tail -n 3 $(ARCH_SMOKE_LOG_DIR)/m20-testcases-056-gem5-$$cid.log; \
 	done; \
 	if [ $$rc -ne 0 ]; then echo "check-arch-smoke-gem5: FAIL (rc=$$rc)"; exit $$rc; fi; \
-	echo "check-arch-smoke-gem5: PASS ($$n case(s); gem5 timing/caches)"
+	echo "check-arch-smoke-gem5: PASS ($$n case(s); gem5 minor/caches)"
 
 _locked-check-arch-smoke-chipyard: install-host build-bootrom
 	@test -f $(ARCH_DRIVER) || { echo "check-arch-smoke-chipyard: ERROR: $(ARCH_DRIVER) not found"; exit 1; }

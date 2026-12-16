@@ -327,7 +327,7 @@ python3 tdd/arch/run_arch.py \
 的 `profiles: [vast]` 新 schema 保持不变，本字段是额外的承载代表集），按需目标：
 
 - `make check-arch-smoke-gem5`：`smoke_platforms` 含 `gem5` 的条目，按
-  `--cpu-type timing` 跑（cache 用例由 `modes.yaml` 的 `cache_model: on`
+  `--cpu-type minor` 跑（cache 用例由 `modes.yaml` 的 `cache_model: on`
   打开 `--caches`）；
 - `make check-arch-smoke-chipyard`：含 `chipyard` 的条目，跑 Vast RTL 承载。
 
@@ -337,7 +337,7 @@ python3 tdd/arch/run_arch.py \
   权限/semihosting/trap、cfx0 模式环境、cfx4 PTW/权限、cfx5 cache 功能、cfx15
   hart、cfx32 pmem、cfx62 time。已知红（`arch-cache-003/004` 等）改为
   `level: full`，全量仍覆盖，smoke 不背红。
-- **gem5**（含 `gem5`）：保留 cfx4 PTW（命中/权限，timing/TLB 建模）+ 异步中断
+- **gem5**（含 `gem5`）：保留 cfx4 PTW（命中/权限，Minor/TLB 建模）+ 异步中断
   `arch-hart-003`（进入-ack-返回跨模式 + `jump` 精确点，32 槽）与
   `arch-hart-004`（`lr`→进入→`sc`，25 槽），均只出 umon。异步中断面是三方承载
   最易分叉的语义面，此前 gem5/RTL smoke 均缺（QEMU 由 `arch-hart-001` 的 TIMER

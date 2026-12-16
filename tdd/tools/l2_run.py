@@ -13,7 +13,7 @@ Paths and rotation axes
 * **gem5-SE**     : seeded 2-of-3 user-mode probes (path/chmod/futex) run on
                     qemu-user + gem5 SE; the probe's own oracle decides pass.
 * **gem5-FS**     : inst/arch samples, split between ``--cpu-type atomic`` and
-                    ``timing`` (route-internal rotation axis).
+                    ``minor`` (route-internal rotation axis).
 * **chipyard**    : inst sample on Tiny, arch sample on Vast (the corpora are
                     Tiny-only / Vast-only; the cross pairs are structural N/A).
 
@@ -149,7 +149,7 @@ def plan_paths(cost: dict, seed: str, scale: int, measure: dict | None) -> dict:
 
 
 def _split_rotation(ids: list[str], seed: str, tag: str) -> tuple[list[str], list[str]]:
-    """Split ids into (atomic, timing) halves deterministically from the seed."""
+    """Split ids into (atomic, minor) halves deterministically from the seed."""
     if len(ids) <= 1:
         return list(ids), []
     rot = sampling.select_ids(ids, len(ids), seed, "rotation-" + tag)
@@ -191,7 +191,7 @@ def run_paths(plan: dict, logs: Path, jobs: int, seed: str) -> dict:
         t0 = time.time()
         rc = 0
         arch_jobs = []
-        for variant, cpu in (("atomic", "atomic"), ("timing", "timing")):
+        for variant, cpu in (("atomic", "atomic"), ("minor", "minor")):
             ids = plan["gem5-fs"]["inst"][variant + "_ids"]
             if ids:
                 argv, env = _inst_cmd(
@@ -232,11 +232,11 @@ def run_paths(plan: dict, logs: Path, jobs: int, seed: str) -> dict:
         rc |= _run_many(arch_jobs)
         return rc, time.time() - t0
 
-    # Rotate gem5-FS samples across atomic/timing (route-internal axis).
-    a, t = _split_rotation(plan["gem5-fs"]["inst"]["selected"], seed, "inst")
-    plan["gem5-fs"]["inst"]["atomic_ids"], plan["gem5-fs"]["inst"]["timing_ids"] = a, t
-    a, t = _split_rotation(plan["gem5-fs"]["arch"]["selected"], seed, "arch")
-    plan["gem5-fs"]["arch"]["atomic_ids"], plan["gem5-fs"]["arch"]["timing_ids"] = a, t
+    # Rotate gem5-FS samples across atomic/minor (route-internal axis).
+    a, m = _split_rotation(plan["gem5-fs"]["inst"]["selected"], seed, "inst")
+    plan["gem5-fs"]["inst"]["atomic_ids"], plan["gem5-fs"]["inst"]["minor_ids"] = a, m
+    a, m = _split_rotation(plan["gem5-fs"]["arch"]["selected"], seed, "arch")
+    plan["gem5-fs"]["arch"]["atomic_ids"], plan["gem5-fs"]["arch"]["minor_ids"] = a, m
 
     fns = {"qemu": qemu, "gem5-se": gem5_se, "gem5-fs": gem5_fs,
            "chipyard": chipyard}
@@ -304,16 +304,16 @@ def cmd_selftest(args) -> int:
                    str(p1["gem5-se"]["probes"])))
     checks.append(("chipyard inst uses Tiny corpus sample",
                    len(p1["chipyard"]["inst"]["selected"]) > 0, "ok"))
-    checks.append(("gem5-FS arch sample >= 1 (atomic/timing rotation)",
+    checks.append(("gem5-FS arch sample >= 1 (atomic/minor rotation)",
                    len(p1["gem5-fs"]["arch"]["selected"]) >= 1,
                    str(p1["gem5-fs"]["arch"]["selected"])))
     checks.append(("chipyard Vast arch sample >= 1",
                    len(p1["chipyard"]["arch"]["selected"]) >= 1,
                    str(p1["chipyard"]["arch"]["selected"])))
-    a, t = _split_rotation([str(i) for i in range(10)], "s", "x")
+    a, m = _split_rotation([str(i) for i in range(10)], "s", "x")
     checks.append(("rotation splits ids without loss",
-                   sorted(a + t) == sorted(str(i) for i in range(10)),
-                   "%d+%d" % (len(a), len(t))))
+                   sorted(a + m) == sorted(str(i) for i in range(10)),
+                   "%d+%d" % (len(a), len(m))))
     # budget guard is reachable: a zero budget marks the wall as over.
     over = 2 > 0
     checks.append(("budget guard reachable (wall > 0 budget)", over, "2 > 0"))

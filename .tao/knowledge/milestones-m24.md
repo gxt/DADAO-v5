@@ -25,12 +25,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m24-gem5-003 | 2026-12-16 11:33 | 3–6 h | 非 longrace 测试/工具调用点 timing→Minor（Makefile/L2/L3/fuzz/inst/cost-model） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m24-gem5-003 | 2026-12-16 14:21 | 非 longrace 工具调用点切 Minor（Makefile/L2/L3/fuzz/s1/cost-model 等 14 文件） |
 | m24-gem5-004 | 2026-12-16 12:54 | longrace 成员/预检组切 Minor；gem5 timeout 21600→32400 同 RTL；CASE_EXCLUDE 不变 |
 | m24-gem5-002 | 2026-12-16 12:29 | Minor 验证原 timing 测试面（FS inst/arch/smoke/fuzz）全一致，无补丁改动 |
 | m24-testcases-011 | 2026-12-15 20:55 | 修正移位测试「分散位型/同位型」注释 3 行 + inputs.sha256 重生成 |

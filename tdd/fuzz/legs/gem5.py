@@ -27,8 +27,8 @@
   未登记差异一律 FAIL 并定位到 `seq` + 字段；
 * **CPU**：SE 的 semihosting 只在 timed 配置下挂接（`se.py`），而 Minor 的 LSQ 在
   SE 下不等 store 落盘（producer 的 wait 只覆盖 FS workload）⇒ `SYS_WRITE`/
-  `SYS_EXIT` 会读到旧参数块；本腿用 `--cpu-type timing`（store 单条完成，参数块
-  对 trap 可见）。
+  `SYS_EXIT` 会读到旧参数块；Minor SE 的 pending-store 可见性已由
+  `src/arch/dadao` SE 补丁修复，本腿用 `--cpu-type minor`。
 
 本模块不引入 ISA/机器常量：RAM 窗口、结果槽、退出块、服务号全部从 `layout.py`
 （契约 + runtime.yaml）派生，期望退出码从清单来。
@@ -63,9 +63,9 @@ DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_CONFIG = ".work/source/gem5/configs/dadao/se.py"
 DEFAULT_CYCLE_TABLE = ROOT / "sdd" / "data" / "wuming-cycles.yaml"
 DEFAULT_TIMEOUT = 300
-# SE 的 semihosting 只在 timed 配置下挂接；Minor 在 SE 下不能让 trap 看到本指令
-# 之前 store 的参数块（见模块注释）⇒ 用 timing（store 单条完成）。
-CPU_TYPE = "timing"
+# SE 的 semihosting 只在 timed 配置下挂接；本腿用 Minor（pending-store 可见性
+# 由 SE 补丁保证，见模块注释）。
+CPU_TYPE = "minor"
 # 安全上限：命中它 se.py 以 rc=125 收尾，不会被当成 guest 退出。
 MAX_INSTS = 2_000_000
 
@@ -147,7 +147,7 @@ def assemble(words, outdir, stem, toolchain, expected_entry) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 运行：gem5 SE（timing）+ producer（字段 trace / 签名 / 退出码）
+# 运行：gem5 SE（minor）+ producer（字段 trace / 签名 / 退出码）
 # ---------------------------------------------------------------------------
 def _run_gem5(elf, outdir, stem, gem5, config, cycle_table, run_no,
               timeout, trace_name=None) -> dict:
@@ -176,7 +176,7 @@ def _run_gem5(elf, outdir, stem, gem5, config, cycle_table, run_no,
         proc = subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT,
                               stdin=subprocess.DEVNULL, cwd=str(outdir),
                               timeout=timeout)
-    # gem5 timing 的 stats.txt 每跑约 48 MB（64 线程上下文的逐桶统计），与功能
+    # gem5 minor 的 stats.txt 每跑约 48 MB（64 线程上下文的逐桶统计），与功能
     # 判据无关；只保留 config.ini/config.json 与退出原因日志，避免批跑把磁盘吃满。
     stats = m5dir / "stats.txt"
     if stats.is_file():

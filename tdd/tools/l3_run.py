@@ -5,7 +5,7 @@ Coverage contract (user 2026-11-30 ruling)
 ------------------------------------------------------------
 * **QEMU is full**: ``tdd/inst`` (one image per ``.S``) and
   ``tdd/arch`` (``--level all``) run every case on qemu-system.
-* **gem5 / chipyard are sampled**: gem5 FS ``{atomic,timing}`` and chipyard
+* **gem5 / chipyard are sampled**: gem5 FS ``{atomic,minor}`` and chipyard
   ``{Tiny,Vast}`` run a seeded sample (default inst 20 / arch 8 per applicable
   model, never 0).  The seed and every selected id are written to the report
   and printed, so a run is replayable.
@@ -114,11 +114,11 @@ SSH_TIMEOUT = 10
 DEFAULT_MEMBERS: list[tuple[str, str, str]] = [
     ("inst", "qemu-system", "l3 cell inst x qemu-system (full)"),
     ("inst", "gem5-fs-atomic", "l3 cell inst x gem5 FS atomic (seed sample)"),
-    ("inst", "gem5-fs-timing", "l3 cell inst x gem5 FS timing (seed sample)"),
+    ("inst", "gem5-fs-minor", "l3 cell inst x gem5 FS minor (seed sample)"),
     ("inst", "chipyard-tiny", "l3 cell inst x chipyard Tiny (seed sample)"),
     ("arch", "qemu-system", "l3 cell arch x qemu-system (full)"),
     ("arch", "gem5-fs-atomic", "l3 cell arch x gem5 FS atomic (seed sample)"),
-    ("arch", "gem5-fs-timing", "l3 cell arch x gem5 FS timing (seed sample)"),
+    ("arch", "gem5-fs-minor", "l3 cell arch x gem5 FS minor (seed sample)"),
     ("arch", "chipyard-vast", "l3 cell arch x chipyard Vast (seed sample)"),
     ("unit", "full", "make check-unit-full"),
     ("inst", "idl", "make check-idl"),
@@ -143,22 +143,22 @@ DEFAULT_MEMBERS: list[tuple[str, str, str]] = [
 CELLS = [
     ("inst", "qemu", "system", "full"),
     ("inst", "gem5", "fs-atomic", "sample"),
-    ("inst", "gem5", "fs-timing", "sample"),
+    ("inst", "gem5", "fs-minor", "sample"),
     ("inst", "chipyard", "tiny", "sample"),
     ("arch", "qemu", "system", "full"),
     ("arch", "gem5", "fs-atomic", "sample"),
-    ("arch", "gem5", "fs-timing", "sample"),
+    ("arch", "gem5", "fs-minor", "sample"),
     ("arch", "chipyard", "vast", "sample"),
 ]
 
 SUITE = {
     ("inst", "qemu", "system"): "qemu-system",
     ("inst", "gem5", "fs-atomic"): "gem5-fs-atomic",
-    ("inst", "gem5", "fs-timing"): "gem5-fs-timing",
+    ("inst", "gem5", "fs-minor"): "gem5-fs-minor",
     ("inst", "chipyard", "tiny"): "chipyard-tiny",
     ("arch", "qemu", "system"): "qemu-system",
     ("arch", "gem5", "fs-atomic"): "gem5-fs-atomic",
-    ("arch", "gem5", "fs-timing"): "gem5-fs-timing",
+    ("arch", "gem5", "fs-minor"): "gem5-fs-minor",
     ("arch", "chipyard", "vast"): "chipyard-vast",
 }
 CELL_SUITES = set(SUITE.values())
@@ -677,7 +677,7 @@ def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
                                               ["--timeout-qemu", str(timeout_s)],
                                               {"DADAO_TEST_PROFILE": "tiny"}))
                 elif engine == "gem5":
-                    cpu = "atomic" if variant == "fs-atomic" else "timing"
+                    cpu = "atomic" if variant == "fs-atomic" else "minor"
                     commands.append(_inst_cmd(
                         ids, "gem5", base, jobs_h,
                         ["--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
@@ -705,7 +705,7 @@ def build_jobs(cells: dict, hosts: list[dict], cost: dict, seed: str,
                             ["--timeout", str(case_t)],
                             {"DADAO_TEST_PROFILE": "vast"}))
                     elif engine == "gem5":
-                        cpu = "atomic" if variant == "fs-atomic" else "timing"
+                        cpu = "atomic" if variant == "fs-atomic" else "minor"
                         commands.append(_arch_cmd(
                             cid, "gem5", base + "/" + cid,
                             ["--gem5", _abs(".work/source/gem5/build/DADAO/gem5.opt"),
@@ -1099,7 +1099,7 @@ _CHIPYARD_SIM = (".work/source/chipyard/sims/verilator/"
                  "simulator-chipyard.harness-Wuming%sConfig")
 ENGINE_BINS = {
     "gem5-fs-atomic": (GEM5_OPT,),
-    "gem5-fs-timing": (GEM5_OPT,),
+    "gem5-fs-minor": (GEM5_OPT,),
     "chipyard-tiny": (_CHIPYARD_SIM % "Tiny",),
     "chipyard-vast": (_CHIPYARD_SIM % "Vast",),
 }
@@ -2248,7 +2248,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     driver_ids = set(sampling.enumerate_arch(kind="driver"))
     asm_ids = set(sampling.enumerate_arch()) - driver_ids
     carrier_keys = (("arch", "gem5", "fs-atomic"),
-                    ("arch", "gem5", "fs-timing"),
+                    ("arch", "gem5", "fs-minor"),
                     ("arch", "chipyard", "vast"))
     bad = sorted(cid for key in carrier_keys for cid in cells[key]["ids"]
                  if cid not in driver_ids)
