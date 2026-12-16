@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..1023453
+index 0000000..9f9333e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,973 @@
+@@ -0,0 +1,965 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -234,11 +234,7 @@ index 0000000..1023453
 +      "WuqingCore: interrupt taken before MDU retired")
 +    assert(wb.io.wbqEmpty,
 +      "WuqingCore: interrupt taken with non-empty wbq")
-+    assert(gewu.io.intr.valid,
-+      "WuqingCore: interrupt ack without intr.valid")
 +  }
-+  assert(!(wbRedirect && intrRedirect),
-+    "WuqingCore: synchronous and asynchronous redirect collide")
 +
 +  // ---- ID ----------------------------------------------------------------
 +  id.io.inValid := ibuf.io.out.valid
@@ -959,10 +955,6 @@ index 0000000..1023453
 +  }
 +  // ---- write-port / commit-boundary structural monitors --------------------
 +  when(wb.io.rfWe) {
-+    assert(PopCount(wb.io.rfBankOh) === 1.U,
-+      "WuqingCore: more than one RF bank select in one cycle")
-+    assert(PopCount(wb.io.rfIdxOh) === 1.U,
-+      "WuqingCore: more than one slot select in one cycle")
 +    assert(wb.io.rfBankOh(2) === 0.U,
 +      "WuqingCore: RA bank written through RF write port")
 +  }

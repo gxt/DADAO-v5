@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 new file mode 100644
-index 0000000..5162450
+index 0000000..915bd17
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,147 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` write-port queue (`wbq`),
@@ -121,25 +121,26 @@ index 0000000..5162450
 +  }
 +  val nextCount = prefix(depth)
 +
-+  // Structural monitors, active in every simulation.
-+  for (i <- 0 until depth) {
-+    when(preValid(i) && !keep(i)) {
-+      assert(WuqingSeq.isYounger(preEntries(i).seq, io.killSeq),
-+        "WuqingWbQueue: kill removed a non-young entry")
-+    }
-+    when(io.killValid && preValid(i) &&
-+      WuqingSeq.isYounger(preEntries(i).seq, io.killSeq)) {
-+      assert(!keep(i), "WuqingWbQueue: kill retained a young entry")
-+    }
-+  }
++  // Structural monitors, active in every simulation.  The expected count is
++  // derived from the pre-state independently of the `keep` filter, and the
++  // post-state must contain no entry younger than the kill boundary.
 +  assert(nextCount <= depth.U, "WuqingWbQueue: count overflow")
-+  var dropCount: UInt = 0.U(cntBits.W)
++  var youngCount: UInt = 0.U(cntBits.W)
 +  for (i <- 0 until depth) {
-+    dropCount = dropCount + (preValid(i) && !keep(i)).asUInt
++    youngCount = youngCount + (preValid(i) && io.killValid &&
++      WuqingSeq.isYounger(preEntries(i).seq, io.killSeq)).asUInt
 +  }
-+  val expectedCount = count - doPop.asUInt + doPush.asUInt - dropCount
++  val expectedCount = count - doPop.asUInt + doPush.asUInt - youngCount
 +  assert(nextCount === expectedCount,
-+    "WuqingWbQueue: count accounting mismatch")
++    "WuqingWbQueue: kill count mismatch (dropped non-young or retained young)")
++  when(io.killValid) {
++    for (i <- 0 until depth) {
++      when(i.U(cntBits.W) < nextCount &&
++        WuqingSeq.isYounger(nextEntries(i).seq, io.killSeq)) {
++        assert(false.B, "WuqingWbQueue: kill retained a young entry")
++      }
++    }
++  }
 +
 +  for (i <- 0 until depth) {
 +    entries(i) := nextEntries(i)

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..77c1927
+index 0000000..b266b3d
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,642 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md §2.6 / §5.2 /
@@ -154,11 +154,10 @@ index 0000000..77c1927
 +  val wbq = Module(new WuqingWbQueue(params))
 +  io.wbqEmpty := wbq.io.empty
 +  io.wbqCount := wbq.io.count
++  // The write-port queue drains every cycle in every WB state (holding included).
 +  wbq.io.pop.ready := true.B
 +  wbq.io.killValid := io.killValid
 +  wbq.io.killSeq := io.killSeq
-+  // The write-port queue drains every cycle in every WB state (holding included).
-+  assert(wbq.io.pop.ready, "WuqingWriteback: wbq drain must stay enabled")
 +
 +  val sIdle :: sCheck :: sEvent :: sPush :: Nil = Enum(4)
 +  val state = RegInit(sIdle)
@@ -204,10 +203,6 @@ index 0000000..77c1927
 +  io.mduResult.ready := resQCount < resDepth.U
 +  val mduResFire = io.mduResult.valid && io.mduResult.ready
 +  val resStore = mduResFire && !inYoung
-+  when(mduResFire && inYoung) {
-+    assert(WuqingSeq.isYounger(inRes.seq, io.killSeq),
-+      "WuqingWriteback: result queue drop of a non-young result")
-+  }
 +
 +  // ---- commit decision -----------------------------------------------------
 +  val isMduIdle = c.mdu
@@ -402,22 +397,29 @@ index 0000000..77c1927
 +    io.killValid && WuqingSeq.isYounger(e.seq, io.killSeq)
 +  val keep0 = popShiftCount > 0.U && !resYoung(popShiftE0)
 +  val keep1 = popShiftCount > 1.U && !resYoung(popShiftE1)
-+  when(popShiftCount > 0.U && !keep0) {
-+    assert(WuqingSeq.isYounger(popShiftE0.seq, io.killSeq),
-+      "WuqingWriteback: result kill dropped a non-young entry")
-+  }
-+  when(popShiftCount > 1.U && !keep1) {
-+    assert(WuqingSeq.isYounger(popShiftE1.seq, io.killSeq),
-+      "WuqingWriteback: result kill dropped a non-young entry")
-+  }
++  val popYoung0 = popShiftCount > 0.U && resYoung(popShiftE0)
++  val popYoung1 = popShiftCount > 1.U && resYoung(popShiftE1)
++  val expectedKept = popShiftCount - popYoung0.asUInt - popYoung1.asUInt
 +  val keptCount = keep0.asUInt +& keep1.asUInt
 +  val keptE0 = Mux(keep0, popShiftE0, popShiftE1)
 +  val keptE1 = Mux(keep0 && keep1, popShiftE1,
 +    0.U.asTypeOf(new WuqingMduResult))
 +  val afterPushCount = keptCount + resStore.asUInt
 +  assert(afterPushCount <= resDepth.U, "WuqingWriteback: result queue overflow")
++  assert(keptCount === expectedKept,
++    "WuqingWriteback: result kill count mismatch (dropped non-young or retained young)")
 +  val finalRes0 = Mux(resStore && keptCount === 0.U, inRes, keptE0)
 +  val finalRes1 = Mux(resStore && keptCount === 1.U, inRes, keptE1)
++  when(io.killValid) {
++    when(afterPushCount > 0.U) {
++      assert(!resYoung(finalRes0),
++        "WuqingWriteback: result kill retained a young entry")
++    }
++    when(afterPushCount > 1.U) {
++      assert(!resYoung(finalRes1),
++        "WuqingWriteback: result kill retained a young entry")
++    }
++  }
 +  resQ(0) := finalRes0
 +  resQ(1) := finalRes1
 +  resQCount := afterPushCount
@@ -467,10 +469,6 @@ index 0000000..77c1927
 +  wbq.io.push.valid := pushWant && !pushYoung
 +  wbq.io.push.bits := pushEntry
 +  val pushAdvance = pushWant && (pushYoung || wbq.io.push.ready)
-+  when(pushWant && pushYoung) {
-+    assert(WuqingSeq.isYounger(pushEntry.seq, io.killSeq),
-+      "WuqingWriteback: redirect dropped an older committed write")
-+  }
 +  when(wbq.io.push.valid) {
 +    assert(state === sPush, "WuqingWriteback: wbq push outside commit stream")
 +    assert(pushCommitted, "WuqingWriteback: wbq push before WB commit")
@@ -618,13 +616,7 @@ index 0000000..77c1927
 +        "WuqingWriteback: RF bank write active during RA drain")
 +    }
 +  }
-+  val isRasOpEff = eff.rasOp =/= WuqingRasOp.NONE.U || eff.setRacnt ||
-+    eff.setMrptr
 +  when(fire) {
-+    assert(!rasConflict, "WuqingWriteback: RAS commit while RA write pending")
-+    when(isRasOpEff) {
-+      assert(!io.rasWEn, "WuqingWriteback: RAS commit overlaps RA write drain")
-+    }
 +    assert(!(io.fcsrWe && fflagsWe),
 +      "WuqingWriteback: FCSR write and FP flags commit overlap")
 +  }

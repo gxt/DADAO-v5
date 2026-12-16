@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..51bfa38
+index 0000000..74f57a7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,380 @@
+@@ -0,0 +1,385 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` front end, `docs/core-wuqing-microarch.md` §2.1/§2.2:
@@ -191,6 +191,11 @@ index 0000000..51bfa38
 +  val s0Valid = booted && !excValid && !reload && drain === 0.U && freeAvail
 +  val s0Fire = s0Valid && s1CanAccept
 +  val s1Cancel = s1Valid && excValid && !reload
++  // A reload discards stale responses while reusing source slots only after
++  // `drain` reaches zero; issuing during drain can land old data in a new slot.
++  when(drain =/= 0.U) {
++    assert(!s0Fire, "WuqingFrontend: fetch issued while stale responses drain")
++  }
 +
 +  when(reload) {
 +    s1Valid := false.B

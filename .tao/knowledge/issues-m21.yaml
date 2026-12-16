@@ -256,7 +256,9 @@
   scope:
   - chipyard
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-chipyard-060（2026-12-16：pushKilled 0 残留；由 053 WB resMatch + result 队列 seq kill 替代；fault50/51/52 行为覆盖）
   title: >-
     【P3】`m21-chipyard-044` 把 MDU 杀停边界改到 WB 后新增的 `pushKilled` 入队门
     **无测试覆盖**（删门后同一 pipe 脚本仍 176/0）；按期序论证必要但缺定向用例
@@ -266,7 +268,9 @@
   scope:
   - chipyard
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-chipyard-060（2026-12-16：前端 drain 门断言 + drain_ooo_redir 定向，去门注入红/还原绿）
   title: >-
     【P3】`m21-chipyard-050` 前端 `s0Valid` 的 `drain === 0.U` 门无定向断言覆盖：
     去掉该门后 125+188 前端套件与 275/40 仍全绿（仅首条输出 209→229、reqCount 19→22 的时序差）；
@@ -276,7 +280,9 @@
   scope:
   - chipyard
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-chipyard-060（2026-12-16：outSrcC 源码/SV 双结构断言，改 0 注入红/还原绿）
   title: >-
     【P3】`m21-chipyard-051` 第三源读拍结构断言缺口：把 `io.outSrcC` 的 thirdPhase mux 改恒 0
     后行为 bench 红（third srcC 期望 0x55 实际 0），但 struct_check 仍绿（`id-third-source-explicit-read`
@@ -286,7 +292,9 @@
   scope:
   - chipyard
   milestone: M21
-  status: open
+  status: closed
+  closed_in: M21
+  resolved_by: m21-chipyard-060（2026-12-16：恒真/冗余断言清理；resQ 补 fault52 定向例 + arm6 破 keep 红；wbq keep 破坏 arm3 红）
   title: >-
     【P3】`m21-chipyard-053` 有 5 条恒真/冗余 RTL 断言（`WuqingWriteback` 的
     `when(mduResFire&&inYoung) assert(isYounger)`、`when(fire) assert(!rasConflict)`、
