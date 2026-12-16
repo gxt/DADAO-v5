@@ -6,7 +6,7 @@
 **可并行分片**：否
 **预估**：2–4 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -42,10 +42,44 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：切换前 Minor vs timing 代表集：libc-test `functional/basename` rc=0/pass（guest stdout md5 相同）；llvm-ts `SingleSource/Benchmarks/Shootout/hello` rc=0/pass（stdout md5 相同）；embench `embench/crc32-O2` rc=0/pass（stdout md5 相同）；ansibench `dhrystone` rc=0/pass（stdout md5 相同，Minor 361.75 s / timing 92.58 s）；vast gem5-fs `arch-cache-001` rc=0/PASS（21 槽签名 md5 相同）；预检 `09-user-gem5-minor-libc` 代表例 PASS（counts pass=1）。`longrace_sched.py --self-test` 151/151 rc=0（输出含 `case timeout gem5 = 32400 s`）；`longrace.py --self-test` 49/49 rc=0；矩阵构建与 CASE_EXCLUDE 迁移前后 38 条键/理由逐条相等（user 23→minor 23）。`make check` rc=2 仅基线红 `check-run-artifacts`（并行任务 m21-fpga-002 遗留的非法 `.pid` 命名，非本任务文件）。
+**修改文件**：`tdd/tools/longrace_matrix.py`、`tdd/tools/longrace_sched.py`、`sim/tools/gem5/gem5_se_engine.py`、本任务书。
+**验收结果**：运行期证据目录内的 `run.sh` 默认段 49/49 rc=0、`--inject` 段 23/23 rc=0；注入 timeout 21600⇒sched 自测 rc=1 且报 `case timeout gem5 = 32400 s` 红，成员改回 timing⇒grep/矩阵校验红，`cp`+md5 还原后均回绿并 md5 相等；主工作树执行 rc=2；变更集 = 未提交 ∪ `$BASE..HEAD` 仅上述 4 文件；`check_task_number_refs.py --check`、`make check-knowledge-refs`、`make check-dirs` rc=0，`check-run-artifacts` 唯一红为并行任务 m21-fpga-002 遗留的非法 `.pid` 命名（本任务日志命名合法，run.sh 仅对该外部基线红做归因）。
+**新发现/坑**：并行任务在共享源树重建 gem5 期间会短暂替换 gem5 可执行文件，并行跑 gem5 代表例会因 PermissionError 假红（环境红，构建完成后重跑即绿）；longrace 矩阵无 user picolibc 成员（tiny gem5-fs picolibc 为 STRUCTURAL 不支持）；ansibench coremark 在 Minor 上自动迭代 17+ min 未完成，代表例改取 dhrystone。
+**遗留问题**：picolibc 用户态代表例不适用（矩阵 STRUCTURAL 未支持 gem5-fs picolibc）；`make check`/`check-run-artifacts` 当前唯一红归因并行任务 m21-fpga-002 的非法 `.pid` 日志命名，待其清理后复跑应绿。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 超时及注释/self-test 期望 21600 残留 | ✅已修 | `PLATFORM_CASE_TIMEOUT_S` gem5 21600→32400；docstring、注释、selftest 期望同步 | sched selftest 151/151；`grep 21600 tdd/tools/longrace_sched.py` 0 |
+| F2 CASE_EXCLUDE 键改名须保持集合/理由逐条不变 | ✅已修 | 23 个 `user-gem5-se-timing` 键改 `user-gem5-se-minor`，值未动 | 矩阵校验旧/新键+理由相等（38→38，user 23→23） |
+| F3 成员/预检切 Minor 且过渡期保留 `--cycle-table` | ✅已修 | matrix 4 个 user 成员 + vast gem5-fs arch；sched 09 预检组名/desc/json/cmd | 矩阵校验；live 预检 09 rc=0 PASS；arch timing/Minor 签名一致 |
+| F4 picolibc 用户态代表例缺失 | ❌不修 | 无（矩阵无 user picolibc 成员，tiny gem5-fs picolibc 为 STRUCTURAL） | 矩阵 scopes/suites 现场统计；完成区披露 |
+| F5 注入/还原/主工作树/变更集证据 | ✅已修 | `run.sh` 默认与注入独立 phase、`cp`+md5 还原、变更集并集校验；外部基线红归因校验 | `run.sh` 默认 49/49 rc=0、`--inject` 23/23 rc=0 |
+
+### 提交留痕（architect）
+
+- 档位：**WIP**（reviewer 未验收，任务 `待验收`）
+- 提交：`5093e21f129236101f0f896134c5638af1046c45`（`WIP: m24-gem5-004 longrace 切 Minor 与 gem5 超时同 RTL`）
+- 文件集对账：staged 4 文件与完成区「修改文件」逐项一致，无越界；`tdd/`、`sim/`、`.tao/` 顶层 manifest 存在，`check-manifests-guard` PASS（PASS，双向集合一致）；`--cpu-type timing`/`user-gem5-se-timing`/`gem5-se-timing`/`09-user-gem5-timing` 残留 0；`CASE_EXCLUDE` `user-gem5-se-minor` 键 23 条、值/理由逐条不变；`DEFAULT_THRESHOLDS` 在 diff 中 0 命中（未改）；`--cpu-type minor` 过渡保留 `--cycle-table`。
+- 档位：**正常提交**（reviewer Accepted，任务 `已验证`）
+- 提交：`7dcf3f7083b55a39f7d382ee43c35e877e39b2ac`（`m24-gem5-004 longrace 切 Minor 与 gem5 超时同 RTL（reviewer Accepted）`）
+- 文件集对账：staged 1 文件（任务书）＝状态 `待验收`→`已验证` + 追加「第 1 轮 reviewer 验收」；`git status --porcelain -uall` 除任务书外无任何改动，无源码改动、无越界。
+
+#### 第 1 轮 reviewer 验收
+
+**重跑记录**（workdir=任务 worktree，命令本人执行）：
+- `git show --stat 5093e21f1` = 4 文件（matrix/sched/gem5_se_engine/任务书）；`git diff --stat 7c6225063..HEAD` 同 4 文件；`git status --porcelain -uall` 空；变更集 = 未提交 ∪ `$BASE..HEAD` = 上述 4 文件，无越界。
+- `python3 tdd/tools/longrace_sched.py --self-test` rc=0，151/151，输出含 `case timeout qemu = 10800 s`/`gem5 = 32400 s`/`rtl = 32400 s` 各 1 次。
+- `python3 tdd/tools/longrace.py --self-test` rc=0，49/49。
+- 运行期证据目录内 `run.sh` 默认段 rc=0，49/49（含 live 预检 09 minor rc=0 pass=1、arch timing/minor 均 PASS、签名 md5 相等、主工作树 rc=2、变更集 4 文件）。
+- 运行期证据目录内 `run.sh --inject` rc=0，23/23：timeout 21600 注入⇒sched 自测 rc=1 且报 `case timeout gem5 = 32400 s` 红；成员改回 timing⇒grep/矩阵校验红；`cp`+md5 还原后均回绿，md5 与注入前相等。
+- 独立抽查：libc `functional/basename` timing 与 minor 各跑一次，均 rc=0/pass，guest.stdout md5 相同（d41d8cd…）；arch timing/minor 签名 md5 相同（147e1df…）。
+- 门控：`check_task_number_refs.py --check` rc=0；`make check-knowledge-refs` rc=0；`make check-dirs` rc=0；`make check-manifests-guard` rc=0；`make check` rc=2，唯一 `[FAIL]` 为 `check-run-artifacts` 外部基线红（并行任务 m21-fpga-002 遗留 `.pid` 命名，mtime 早于本任务，非本任务文件）。
+
+**约束核验**：`CASE_EXCLUDE` 38→38、user 23→23、理由逐条相等（独立脚本对照 BASE 验证）；`DEFAULT_THRESHOLDS` 未改；qemu/rtl 超时未改；`gem5_se_engine.py` 仅注释；`sim/gem5/**` 未改；grep 5 类残留 0；`--cpu-type minor` 过渡保留 `--cycle-table`。
+
+**判决**：**Accepted**。

@@ -6,8 +6,8 @@
 （``.tao/archive/M20/infra/`` 的 longrace 重建任务书第 4 条）：
 
 * tiny  —— QEMU system / gem5 FS atomic / chipyard Tiny；
-* vast  —— QEMU system / gem5 FS timing / chipyard Vast；
-* user  —— QEMU user / gem5 SE atomic / gem5 SE timing。
+* vast  —— QEMU system / gem5 FS minor / chipyard Vast；
+* user  —— QEMU user / gem5 SE atomic / gem5 SE minor。
 
 每条成员都显式给出环境、引擎、套件、引擎类别（决定单例阈值）与命令。
 **结构不适用**的格子也显式列出（``STRUCTURAL``），不静默消失；依赖未完成的
@@ -108,21 +108,21 @@ CASE_EXCLUDE = {
      "SingleSource/Benchmarks/BenchmarkGame/fannkuch"): _EXC_068_6H,
     ("user-gem5-se-atomic", "linpack"): _EXC_068_6H,
     # timing 10
-    ("user-gem5-se-timing", "MultiSource/Applications/aha"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor", "MultiSource/Applications/aha"): _EXC_068_6H,
+    ("user-gem5-se-minor",
      "MultiSource/Benchmarks/DOE-ProxyApps-C/Pathfinder"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor",
      "MultiSource/Benchmarks/DOE-ProxyApps-C/miniGMG"): _EXC_068_6H,
-    ("user-gem5-se-timing", "MultiSource/Benchmarks/Ptrdist/ks"): _EXC_068_6H,
-    ("user-gem5-se-timing", "MultiSource/Benchmarks/SciMark2-C"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor", "MultiSource/Benchmarks/Ptrdist/ks"): _EXC_068_6H,
+    ("user-gem5-se-minor", "MultiSource/Benchmarks/SciMark2-C"): _EXC_068_6H,
+    ("user-gem5-se-minor",
      "SingleSource/Benchmarks/BenchmarkGame/fannkuch"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor",
      "SingleSource/Benchmarks/BenchmarkGame/puzzle"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor",
      "SingleSource/Benchmarks/Linpack/linpack-pc"): _EXC_068_6H,
-    ("user-gem5-se-timing", "SingleSource/Benchmarks/Misc/fbench"): _EXC_068_6H,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor", "SingleSource/Benchmarks/Misc/fbench"): _EXC_068_6H,
+    ("user-gem5-se-minor",
      "SingleSource/Benchmarks/Misc/fp-convert"): _EXC_068_6H,
     # 第七轮（2026-12-09）实测 6 h 仍超时的 gem5 用例
     ("user-gem5-se-atomic", "MultiSource/Benchmarks/nbench"): _EXC_067_SLOW,
@@ -133,28 +133,28 @@ CASE_EXCLUDE = {
     ("user-gem5-se-atomic",
      "MultiSource/Benchmarks/DOE-ProxyApps-C/SimpleMOC"): _EXC_067_SLOW,
     ("user-gem5-se-atomic", "nbench"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "MultiSource/Benchmarks/nbench"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "MultiSource/Applications/lua"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "MultiSource/Benchmarks/mafft"): _EXC_067_SLOW,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor", "MultiSource/Benchmarks/nbench"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "MultiSource/Applications/lua"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "MultiSource/Benchmarks/mafft"): _EXC_067_SLOW,
+    ("user-gem5-se-minor",
      "MultiSource/Benchmarks/DOE-ProxyApps-C/XSBench"): _EXC_067_SLOW,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor",
      "MultiSource/Benchmarks/DOE-ProxyApps-C/SimpleMOC"): _EXC_067_SLOW,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor",
      "SingleSource/Benchmarks/BenchmarkGame/recursive"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "nbench"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "nbench"): _EXC_067_SLOW,
     ("tiny-gem5-fs", "linpack"): _EXC_067_SLOW,
     # 第九轮（2026-12-10）6 h 超时（lencod/automotive 已列，此处补 lemon timing）
-    ("user-gem5-se-timing", "MultiSource/Applications/lemon"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "MultiSource/Applications/lemon"): _EXC_067_SLOW,
     # 第八轮（2026-12-09）实测 6 h 超时（025 修复后才真正执行的长例）
-    ("user-gem5-se-timing", "MultiSource/Benchmarks/MallocBench/cfrac"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "MultiSource/Applications/JM/lencod"): _EXC_067_SLOW,
-    ("user-gem5-se-timing",
+    ("user-gem5-se-minor", "MultiSource/Benchmarks/MallocBench/cfrac"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "MultiSource/Applications/JM/lencod"): _EXC_067_SLOW,
+    ("user-gem5-se-minor",
      "MultiSource/Benchmarks/MiBench/automotive-basicmath"): _EXC_067_SLOW,
-    ("user-gem5-se-timing", "stream"): _EXC_067_SLOW,
+    ("user-gem5-se-minor", "stream"): _EXC_067_SLOW,
     ("user-gem5-se-atomic", "coremark"): _EXC_067_SLOW,
     # timing 补 1（修复后才可跑，实测仍超 6 h）
-    ("user-gem5-se-timing", "MultiSource/Applications/obsequi"): _EXC_025_6H,
+    ("user-gem5-se-minor", "MultiSource/Applications/obsequi"): _EXC_025_6H,
 }
 
 
@@ -259,18 +259,19 @@ def _tiny_picolibc(engine: str, engine_class: str,
 
 def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
                 extra: str = "") -> Member:
-    """user 环境 tset 成员：qemu-user / gem5 SE（atomic|timing）。"""
+    """user 环境 tset 成员：qemu-user / gem5 SE（atomic|minor）。"""
     wd = f"{WORK}/user-{engine}/{suite}"
     json_out = f"{wd}.json"
     if engine.startswith("gem5-se"):
         ename = "gem5-se"
-        if engine.endswith("timing"):
-            # gem5 SE timing exits 1 without a cycle table (se.py requires
-            # --cycle-table or the three explicit latencies).  The value must be
-            # an **absolute** path expanded at run time: the worker runs
-            # `cd <repo> && bash -c <cmd>`, so $(pwd) is the repo root.  Double
-            # quotes (not single) are required for $(pwd) to expand.
-            prefix = ('DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing'
+        if engine.endswith("minor"):
+            # gem5 SE minor is a timed model and exits 1 without a cycle
+            # table (se.py requires --cycle-table or the three explicit
+            # latencies).  The value must be an **absolute** path expanded at
+            # run time: the worker runs `cd <repo> && bash -c <cmd>`, so
+            # $(pwd) is the repo root.  Double quotes (not single) are
+            # required for $(pwd) to expand.
+            prefix = ('DADAO_GEM5_SE_SIM_ARGS="--cpu-type minor'
                       ' --cycle-table $(pwd)/sdd/data/wuming-cycles.yaml" ')
         else:
             prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type atomic' "
@@ -392,7 +393,7 @@ def build_matrix() -> list[Member]:
     members.append(_vast_linux("ltp", "ltp-fcntl01",
                                "qemu-system", "qemu", ""))
     members.append(_vast_arch("gem5-fs", "gem5", "gem5",
-                              env_prefix="PARITY_GEM5_ARGS='--cpu-type timing' "))
+                              env_prefix="PARITY_GEM5_ARGS='--cpu-type minor' "))
     members.append(_vast_arch("chipyard", "chipyard", "rtl"))
     members.append(_vast_linux("kselftest", "mm-map-fixed-noreplace",
                                "gem5-fs", "gem5", _PENDING_GEM5,
@@ -411,10 +412,10 @@ def build_matrix() -> list[Member]:
     for suite, driver in USER_DRIVERS.items():
         members.append(_user_suite(suite, driver, "qemu-user", "qemu"))
         members.append(_user_suite(suite, driver, "gem5-se-atomic", "gem5"))
-        members.append(_user_suite(suite, driver, "gem5-se-timing", "gem5"))
+        members.append(_user_suite(suite, driver, "gem5-se-minor", "gem5"))
     members.append(_user_suite("ansibench", "", "qemu-user", "qemu"))
     members.append(_user_suite("ansibench", "", "gem5-se-atomic", "gem5"))
-    members.append(_user_suite("ansibench", "", "gem5-se-timing", "gem5"))
+    members.append(_user_suite("ansibench", "", "gem5-se-minor", "gem5"))
     # HINT 已移出 longrace 阵容（用户 2026-12-06 22:47）：实测 qemu-user 单例
     # `--only hint -DRUNTM=0.01` 跑到 30 min 仍未结束（> qemu case 超时 1800 s），
     # gem5/RTL 只会更慢；按「超时就不放进 longrace」的裁定整体移除，不设超时例外。

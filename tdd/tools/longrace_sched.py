@@ -33,8 +33,8 @@ marathon 与预构建。
   ``--work-dir`` 时 LTP 构建与镜像写共享 suite 根）在同一节点上**同时最多一个**；
   被挡住的 item 留在中心队列里按原顺序等 lane 释放后再派，**不是**失败后重试。
   不同节点、不同 lane 仍并行。
-* **case 级超时分档（三平台分开）**：QEMU = 10800 s、gem5 = 21600 s、
-  RTL（chipyard）= 32400 s（用户 2026-12-07 两次扩大，当前 3/6/9 h）。平台判定：以成员
+* **case 级超时分档（三平台分开）**：QEMU = 10800 s、gem5 = 32400 s、
+  RTL（chipyard）= 32400 s（gem5 与 RTL 同，当前 3/9/9 h）。平台判定：以成员
   ``engine_class`` 为准，同时用命令文本（``chipyard``/``verilator`` ⇒ rtl，
   ``gem5`` ⇒ gem5，其余 ⇒ qemu）交叉校验，二者不一致时以命令文本为准并在
   报告里记录（可复现）。
@@ -104,8 +104,8 @@ HEARTBEAT_MISS_LIMIT = 5
 NODE_PROBE_INTERVAL_S = 30          # 失联节点的恢复探测间隔
 NODE_LOST_WAIT_S = 1800             # 节点长时间不可用后把 parked case 定为 NODE_LOST
 
-# --- case 级超时分档（2026-12-06 立，2026-12-07 扩为 qemu 3 h / gem5 6 h / RTL 9 h）---
-PLATFORM_CASE_TIMEOUT_S = {"qemu": 10800, "gem5": 21600, "rtl": 32400}
+# --- case 级超时分档（qemu 3 h / gem5 9 h / RTL 9 h）---
+PLATFORM_CASE_TIMEOUT_S = {"qemu": 10800, "gem5": 32400, "rtl": 32400}
 PLATFORM_FALLBACK_ORDER = ("rtl", "gem5", "qemu")
 
 MEMBER_EST_FALLBACK_S = 1800.0     # 无历史墙钟时，派单顺序的保守估计
@@ -161,7 +161,7 @@ _SELECTOR = {
 _REGEX_SELECTOR_SCHEMAS = frozenset({"libc", "llvm"})
 
 # 平台 case 超时下发给驱动的单例预算。这 7 个驱动把单例
-# 预算默认成 60/300/600 s，而调度器按平台给 10800/21600/32400 s；逐 case 命令
+# 预算默认成 60/300/600 s，而调度器按平台给 10800/32400/32400 s；逐 case 命令
 # 不传就会被驱动自己的默认值掐死（第三轮 38 个 embench 60.0 s TIMEOUT）。
 _TIMEOUT_SCHEMAS = frozenset({"embench", "ansibench", "libc", "llvm"})
 _TIMEOUT_SCALE_SCHEMAS = frozenset({"picolibc"})
@@ -170,7 +170,7 @@ PICOLIBC_CASE_BASE_S = 60   # picolibc 的 `--timeout-scale` 基线（每例 60 
 # `inst`/`idl` 驱动按平台各有一把预算标志（`run_inst_tiny.py` 缺省 1800/
 # 3600/7200 s，`idl_four_way.py` 120/300/900 s）；`arch` 用统一 `--timeout`
 # （缺省 qemu/gem5 10 s、rtl 600 s）。逐 case 命令不显式传值，驱动内部就会
-# 用自带默认值先杀掉长例，与调度器 10800/21600/32400 s 的口径不一致
+# 用自带默认值先杀掉长例，与调度器 10800/32400/32400 s 的口径不一致
 #
 _PLATFORM_TIMEOUT_FLAGS = {"qemu": "--timeout-qemu", "gem5": "--timeout-gem5",
                            "rtl": "--timeout-chipyard"}
@@ -2606,7 +2606,7 @@ def case_summary(results: list[dict], items: list["Item"]) -> list[dict]:
 #   ② tiny × gem5-fs × inst      ③ tiny × chipyard × inst
 #   ④ vast × qemu-system × arch  ⑤ vast × gem5-fs × arch
 #   ⑥ vast × chipyard × arch     ⑦ user × qemu-user × libc-test
-#   ⑧ user × gem5-se-atomic × libc-test  ⑨ user × gem5-se-timing × libc-test
+#   ⑧ user × gem5-se-atomic × libc-test  ⑨ user × gem5-se-minor × libc-test
 #   ⑩ vast × qemu-system × Linux(ltp)    ⑪ vast × gem5-fs × Linux(ltp)
 # 用例选择：首轮报告（2026-12-06-06）同 member 墙钟最短且 PASS 的例；无数据
 # 取该套件字母序第一例（blocked 例改取套件代表例），依据写在每组 desc 里。
@@ -2676,15 +2676,15 @@ PREFLIGHT_GROUPS = [
              " --engine gem5-se --jobs 8"
              " --filter regression/wcsstr-false-negative"
              " --json-out .longrace/logs/preflight/08-user-gem5-atomic.json")},
-    {"group": "09-user-gem5-timing-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 900,
-     "desc": "user × gem5-se-timing × libc-test case=functional/basename"
-             "（首轮无该 member 数据；取套件代表例；timing 必须带 --cycle-table）",
+    {"group": "09-user-gem5-minor-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 900,
+     "desc": "user × gem5-se-minor × libc-test case=functional/basename"
+             "（首轮无该 member 数据；取套件代表例；minor 必须带 --cycle-table）",
      "cmd": ("mkdir -p .longrace/logs/preflight && "
-             'DADAO_GEM5_SE_SIM_ARGS="--cpu-type timing --cycle-table'
+             'DADAO_GEM5_SE_SIM_ARGS="--cpu-type minor --cycle-table'
              ' $(pwd)/sdd/data/wuming-cycles.yaml" python3'
              " tdd/ee-user/run_libc_test_user.py --link-mode static"
              " --engine gem5-se --jobs 8 --filter functional/basename"
-             " --json-out .longrace/logs/preflight/09-user-gem5-timing.json")},
+             " --json-out .longrace/logs/preflight/09-user-gem5-minor.json")},
     {"group": "10-vast-qemu-linux", "res": "linux-suite", "work": ".dadao/tests/linux-suite", "timeout": 1800,
      "desc": "vast × qemu-system × Linux ltp case=ltp-clock-gettime01"
              "（首轮无数据；ltp 套件字母序第一例）",
@@ -3009,8 +3009,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    {n.name: n.workers for n in ledger} == want_workers,
                    str({n.name: n.workers for n in ledger})))
 
-    # 2) platform case timeouts: QEMU 10800 / gem5 21600 / RTL 32400.
-    for platform, want in (("qemu", 10800), ("gem5", 21600), ("rtl", 32400)):
+    # 2) platform case timeouts: QEMU 10800 / gem5 32400 / RTL 32400.
+    for platform, want in (("qemu", 10800), ("gem5", 32400), ("rtl", 32400)):
         got = case_timeout_s(platform)
         checks.append(("case timeout %s = %d s" % (platform, want),
                        got == want, "got=%d" % got))
@@ -3236,12 +3236,12 @@ def cmd_selftest(args: argparse.Namespace) -> int:
              "--timeout 32400"),
             ("ansibench", "gem5",
              "python3 tdd/ee-tiny/run_ansibench_tiny.py --engine gem5",
-             "--timeout 21600"),
+             "--timeout 32400"),
             ("libc", "qemu", "python3 tdd/ee-user/run_libc_test_user.py",
              "--timeout 10800"),
             ("llvm", "gem5",
              "python3 tdd/ee-user/run_llvm_ts_user.py --engine gem5-se",
-             "--timeout 21600")):
+             "--timeout 32400")):
         built = _tmo_cmd(schema, cmd, engine_class=ec, selector="--filter")
         checks.append(("%s/%s per-case carries %s" % (schema, ec, want),
                        want in built and built.count("--timeout ") == 1,
@@ -3265,13 +3265,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                   "python3 tdd/ee-tiny/run_ansibench_tiny.py --engine gem5",
                   engine_class="gem5")
     checks.append(("gem5 ansibench aligns its own --timeout-gem5",
-                   "--timeout-gem5 21600" in g5
+                   "--timeout-gem5 32400" in g5
                    and "--timeout-gem5" in g5, g5[-110:]))
     g5u = _tmo_cmd("embench",
                    "python3 tdd/ee-user/run_embench_user.py --engine gem5-se",
                    engine_class="gem5")
     checks.append(("gem5 user embench aligns its own --gem5-timeout",
-                   "--gem5-timeout 21600" in g5u, g5u[-110:]))
+                   "--gem5-timeout 32400" in g5u, g5u[-110:]))
     checks.append(("qemu member gets no gem5-specific budget",
                    "--gem5-timeout" not in _tmo_cmd(
                        "embench", "python3 tdd/ee-user/run_embench_user.py")
@@ -3284,12 +3284,12 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    "--timeout " not in built
                    and "--timeout-scale" not in built, built[-50:]))
     # `inst` maps the platform to its own flag (the driver's
-    # defaults 1800/3600/7200 s are narrower than 10800/21600/32400 s).
+    # defaults 1800/3600/7200 s are narrower than 10800/32400/32400 s).
     for ec, cmd, want in (
             ("qemu", "python3 tdd/ee-tiny/run_inst_tiny.py",
              "--timeout-qemu 10800"),
             ("gem5", "python3 tdd/ee-tiny/run_inst_tiny.py --platforms gem5",
-             "--timeout-gem5 21600"),
+             "--timeout-gem5 32400"),
             ("rtl",
              "python3 tdd/ee-tiny/run_inst_tiny.py --platforms chipyard",
              "--timeout-chipyard 32400")):
@@ -3301,7 +3301,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     for ec, cmd, want in (
             ("qemu", "python3 tdd/arch/run_arch.py", "--timeout 10800"),
             ("gem5", "python3 tdd/arch/run_arch.py --platforms gem5",
-             "--timeout 21600"),
+             "--timeout 32400"),
             ("rtl", "python3 tdd/arch/run_arch.py --platforms chipyard",
              "--timeout 32400")):
         built = _tmo_cmd("arch", cmd, case="arch-umon-001",
