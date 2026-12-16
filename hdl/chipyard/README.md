@@ -4,7 +4,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## 与其它 generator 的差异盘点（参考）
 
-`chipyard-diff-vs-rocket.md`：只读盘点的结论索引——`dadao-gewu`/`dadao-wuming` 对照 **`rocket`**，**覆盖 tiny / vast 两机型**；`wuqing` 仓内未实现，将来到位按同一口径补。**只读分析的结论汇总，不是实现判据**。
+`chipyard-diff-vs-rocket.md`：只读盘点的结论索引——`dadao-gewu`/`dadao-wuming` 对照 **`rocket`**，**覆盖 tiny / vast 两机型**；`wuqing` 按同一口径接入共享 `GewuFile`/`GewuPtw`/`GewuCache`/`GewuPmem`/`GewuTime` 与 `WumingLoadMem`/`WumingSemi`。**只读分析的结论汇总，不是实现判据**。
 
 ## 补丁集
 
@@ -692,3 +692,9 @@ make check-patch-tree
 - **编号与 UART**：`cfx_time` = 62，新增 `cfx_uart` = 61（`cg8 rc1 exist`、`cg32`/`cg33` 各 64 个 64 位寄存器、`cg16` bit32/33 mask/pending/ack），异步源身份 = cfxha 61 并入 `cfx_hart` 的源并集；测试机无 UART 设备，pending 恒 0（寄存器面与源位仍在）。decoder 的可实现集 = `0–5/15/32/61–63`，保留集 = `6–14/16–31/33–60`（无 LLC cfx）。
 - **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随新槽 hmon 重生成；`firmware/vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页在 `0xC00`）。
 - **验证**：`hdl/tools/chipyard/cfx/` 的 27 槽探针在 `WumingVastConfig` 上逐槽等于现场从 `sdd/spec/`/`sdd/contracts/` 派生的期望（time 编号/配置/scratch、UART 寄存器面、PTW 故障 cause+info+detail、保留行/窗口外/保留 cfxha）；Tiny `01-load-store` 三个代表例字节流不回归。私有树 `check-patch-tree` 464 patches OK；注入旧 `cg5 rc8` 出口槽 ⇒ 红，`cp`+md5 还原重建 ⇒ 回绿。`tdd/arch/**` 的旧 cfx/PTW 期望迁移见对应任务（不改其向量）。
+
+## wuqing（Kaiwu-Tiny / Kaiwu-Vast）
+
+- **配置**：`WuqingConfigs.scala` 的 `WuqingTiny*`（Tiny）与 `WuqingVastConfig`（Kaiwu-Vast 仿真基线）。`WuqingVastConfig` 使用 `WithDadaoVastAddressMap(true)`（PA RAM `[0,1 GiB)` 为 AXI4 `ExtMem`/`SimDRAM`）、`WithDadaoIncoherentCoherence`（pass-through，无系统 LLC）、`WithNoUART`/`WithNoDebug`/`WithNoBusErrorDevices`/`WithSerialTLTiedOff`/`WithNoBootAddrReg`/`WithNoCustomBootPin`、`bootrom.vast.img`、`WuqingVastParams`（smon/hmon load 窗口、只读 SRAM/BootROM、PA RAM、direct semihost）。FPGA 唯一 Vast 配置由后续平台任务提供；Tiny/TinyTrace/TinyAsync/TinyFPGA 保持原地址图与行为。
+- **核**：`WuqingParams` 的 `useVM`/`useCache` 在 Vast 为 true（Tiny 配置期 require false）。Vast 取指/访存分别由 `WuqingVastFetch`/`WuqingVastMem` 适配：核内窗口直连 TileLink，内存窗口经共享 `GewuPtw` 翻译，再经 64 KiB/侧 RocketChip 形 `GewuCache`（I 只读、D 写回+写分配、PTW 第二请求口）；取指/访存/`tlb_control` 共享单 `GewuPtw` 请求仲裁。`WuqingMemory` 单次/迭代器透传 `cause/info/ptwDetail`，异常在 WB 精确提交。`WuqingGewuParams` 在 Vast 配齐 cfx0/2/3/4/5/15/32/61/62/63 及 `cfx_power` power SRAM/`powerCtrl`/`modeEntry`（cfx33 blk 不实现，访问 `CFXREG`）；`WuqingTile` 实例化 `GewuTime`/`GewuPmem`（`pmemMasterNode`）并对核提供 PMEM/time 端口，`cfx5` 维护与 `cfx4`/`cfx5` 写即执行由核内序列器在 WB 提交前完成，Vast semihost 走 direct 请求/应答（`rd16`/`rb16`/`rd8`）。
+- **生成物核对**：`make -C sims/verilator verilog CONFIG=WuqingVastConfig` 产出 `GewuPtw`/`GewuCache`（I/D 两实例）/`GewuPmem`/`GewuTime`/`WuqingVastFetch`/`WuqingVastMem`，`WuqingTile` 含 `GewuTime`/`GewuPmem` 实例，gen-collateral 无 `InclusiveCache`/`TLCacheCork`。`run_arch.py` 的 chipyard 承载使用 `--chipyard-sim` 指向 Wuqing 仿真器时，需在 Vast 机器上使用 `+wuming_loadmem=`（测试侧 `hdl/tools/lib/chipyard_engine.py` 的 Vast 判定当前按 `WumingVast` 配置名，接入 Wuqing Vast 时由测试入口任务补齐）。

@@ -6,7 +6,7 @@
 **可并行分片**：否（wuqing RTL/Gewu 核接口单写者）
 **预估**：16–24 h
 **档位**：大改（RTL/Gewu/核接入，复核 ≤90 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：无
 
 ## 背景
@@ -51,10 +51,37 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内 `run.sh` 默认段 rc=0：三配置 `make verilog` rc=0、Vast/Tiny sim 构建 rc=0、结构检查 34/34；既有 arch carrier 功能 smoke Vast 16/16（`arch-ptw-002/006/010/013/016/022`、`arch-cache-001/002/003`、`arch-hart-004(umon)`、`arch-hmon-001`、`arch-smon-001(smon)`、`arch-pmem-001`、`arch-time-001/002`、`arch-power-001`）；Tiny 同源回归 `run_inst_tiny --books-root tdd/inst` 7/7（ld/st、cs/br、cfx2rd、trap，chipyard==qemu）；9 门控（含 manifests-guard）与 scope 检查 rc=0；`run.sh --inject` rc=0（注入 `WuqingVastParams` 改 `useVM=false/useCache=false`：elab rc=2 且 structure rc=1 红；`cp`+md5 `17b4e74b6fa00c6e19b53ca34b40c441` 还原、重建 structure 34/34 绿且 `WuqingCore.sv` 与注入前逐字节相同）；主工作树执行 `run.sh` 拒绝 rc=2；`manifest-check`/`check-task-number-refs` rc=0；私有源树本任务文件 `git diff --check` rc=0。
+**修改文件**：`docs/core-wuqing-microarch.md`；`hdl/chipyard/{README.md,changelog.md,series}`；`hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WuqingConfigs.scala.patch`；`hdl/chipyard/patches/generators/dadao-wuqing/src/main/scala/wuqing/{WuqingBench,WuqingBuses,WuqingCore,WuqingExecute,WuqingFrontend,WuqingId,WuqingMemory,WuqingParams,WuqingTile,WuqingWriteback,WuqingVastFetch,WuqingVastMem}.scala.patch`；本任务书。
+**验收结果**：① Vast 生成物含 `GewuFile`/`GewuPtw`/`GewuCache`（I/D 两实例，各 128 sets×8 ways×64 B=64 KiB，PTW 第二请求口）/`GewuPmem`/`GewuTime`/`WuqingVastFetch`/`WuqingVastMem`，`WuqingTile` 实例化 `GewuTime`/`GewuPmem`，无 `InclusiveCache`/`TLCacheCork`；Tiny/TinyFPGA 生成物无 Vast 模块/实例，elab 参数 `useVM=false useCache=false cfx=3,63`。② 参数/接口对照 `docs/core-wuqing-microarch.md` 附录 F 与 ADR-0069 D3：单共享 `GewuPtw` 仲裁（fetch/data/`tlb_control` 命令优先）、I-cache 只读、D-cache 写回+写分配、核内窗口直连、内存窗口翻译后 PA 后备检查、WB 精确提交 `PTWFAULT`+`PTWACCERR`/`CFXMEM`/`CFXPERM`/`CFXESC`/`MALIGN`、`cfx5` 维护 I→D 顺序与失败报告、Vast trap/escape 模式路由、direct semihost `rd16/rb16/rd8`、最早未提交边界异步中断；Tiny 路径按 `useVM` 门控保持。③ 私有树 `check-patch-tree`（14 集 67 patches）与 `--source-state` chipyard base+1 clean content=OK；未改 `sdd/spec`/`sdd/contracts`、未改共享 `dadao-gewu` 模块接口/语义、无第二 Vast FPGA config、未改 BootROM/guest ABI、未提交 git；代码注释无任务号。④ 交接：`024` 从 `WuqingVastConfig` 派生唯一 `WuqingVastFPGAConfig`（50 MHz/UART-TSI/Linux BootROM，保留 `WuqingVastParams`）；`010` 的 chipyard 承载需让 `hdl/tools/lib/chipyard_engine.py` 识别 `WuqingVast` 配置名（当前按 `WumingVast` 判 `+wuming_loadmem=`），Vast cache/time 用例依赖 WB `cfx2` trace 的 `mode=` 字段，新增 Vast 向量须独立派生；`005` 可复用 `WuqingVastConfig` 与 direct semihost，FPGA 镜像链由 024/005 接。
+**新发现/坑**：① `WuqingVastConfig` 在现有 `run_arch.py` 下需以 `WumingVastConfig` 名包装仿真器（`chipyard_engine.py` 按配置名决定 `+wuming_loadmem=`），本任务证据脚本用运行期副本规避、未改仓库驱动；② `arch-cache-001` 依赖 `cfx2` trace 含 `mode=`，已在 WB 补打印；③ 异步中断取最早未提交边界需杀 younger ID/EX/MEM 并保持 ack 同拍提交，否则 `arch-hart-004`/`arch-pmem-001` 的 `cause_ip` 偏 4；Tiny 分支按 `useVM` 门控；④ `run_inst_tiny.py` 默认 books root 仅 `01-load-store` 且静默忽略未知 id，跨册需 `--books-root tdd/inst` 且应现场校验请求 id 数=PASS 数；⑤ `make_patch.py` E1 要求私有树 HEAD=base+1（须 amend 补丁集提交）、门控工具需 Python 3.12（conda 3.10 无 `tomllib`）。
+**遗留问题**：未提交 git（由主会话提交/合并）；`WuqingVastConfig` 未包含 `WithDadaoNoAtomicNoInterrupts`（与 `WumingVastBaseConfig` 同口径，交 024 决定 FPGA 配置是否加）；`hdl/tools/lib/chipyard_engine.py` 的 Vast 配置名识别交 010/024 补齐；`arch-*` 功能 smoke 为既有 carrier 冒烟，完整 Vast 代表集与新增向量归 010；无未修自审 finding。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 首版 `run.sh` Tiny 回归传 4 个 id，其中 `br.eq_rrii_rd` 不在默认 books root，工具静默忽略只跑 3 个 | ✅已修 | 改用 `--books-root tdd/inst`，扩为 load/store+条件设置/分支+`cfx2rd`+`trap` 7 个 id，并现场校验请求 id 数=PASS 数、FAIL=0 | Tiny 7/7 PASS、`TINY ids=7 pass=7 fail=0` |
+| F2 结构检查对 `GewuCache` 64 KiB 仅匹配数组名，未证明 128×8×64 B 几何 | ✅已修 | `check.py` 按每实例校验 7-bit set 索引、344-bit tag 行（8×43-bit）、8×512-bit 数据行、8×64-bit 行字 | structure 34/34，I/D 两实例 64 KiB 校验 PASS |
+| F3 新配置文件头注释仍写 Tiny-only、Tile 头注释描述无 loader/semihost/pmem 与现状不符 | ✅已修 | 更新两处注释并 amend 私有源树补丁集、重新 `make_patch` | make_patch 2 written/65 unchanged；重跑默认/注入段 rc=0 |
+| F4 首版 `run.sh` 门控阶段未建目录且 conda Python 3.10 缺 `tomllib`，9 门控误红 | ✅已修 | 门控前建证据子目录，门控命令显式用系统 Python 调用 Makefile | 9 门控+scope rc=0 |
+| F5 首版最早异步边界无条件启用会改变 TinyAsync 行为 | ✅已修 | `intrBoundaryNow` 与 `mem.io.hold` 中 intr hold 按 `params.useVM` 门控，Tiny 保留原 `pipeEmpty` 条件与 hold 语义 | Tiny 7/7 PASS；代码对照旧补丁 pipeEmpty 等价 |
+
+**自主审查结论**：改动限定在 Wuqing 生成器补丁、`WuqingVastConfig`、文档/README/changelog 与任务书，未改 `sdd/spec`/`sdd/contracts`、共享 Gewu 模块、BootROM/guest ABI 或 Tiny 行为；未新增第二 Vast FPGA config；注释仅留规范指针/事实/不变量，无任务号与运行期路径；功能与结构检查均经真实重建并带可达 FAIL 注入（红→`cp`+md5 还原→绿）；未提交 git；状态置待验收。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（仓库根执行运行期证据目录内的 run.sh；长日志重定向到运行期日志目录）：
+- `check-patch-tree` rc=0（14 集 550 patches；chipyard 67）；`check-source-state` rc=0。
+- `run.sh` 默认段 rc=0：ELAB 3 配置、SIM-BUILD 2、STRUCTURE 34/34、FUNCTIONAL 16/16、TINY 7/7、9 门控、SCOPE 18 changed。
+- `run.sh --inject` rc=0：注入 elab_rc=2/structure_rc=1 红，还原 elab_rc=0/structure_rc=0/core_sv_cmp=0 绿。
+- 独立反例注入（改生成物 `GewuCacheArray.sv` set 索引 `[6:0]`→`[5:0]`）：check.py rc=1（`vast-cache-icache-64KiB-array` FAIL）；`cp`+md5 还原（md5 `8dd0cd688d3d732e6a1fb1a6aa0b99d4`）后 check.py rc=0。
+- 主工作树执行 run.sh rc=2（拒绝）；`check-task-number-refs` rc=0；`manifest-check` rc=0。
+
+**约束核验**：① 18 变更文件（16 修改+2 新增 patch）与完成区一致；② 未改 `sdd/spec`/`sdd/contracts`、共享 Gewu 模块、BootROM/guest ABI；③ 无第二 Vast FPGA config；④ 注释无任务号/运行期路径；⑤ 完成区 7 行 ≤30；⑥ 分支基点 `2975e72b8`，master `1831cdc09` 仅改台账，无重叠。
+
+**判决：Accepted**（快检查全量重跑 + 长跑证据输入绑定/抽样/注入全过；约束无违反）。
+
+**非阻断 finding**：① `hdl/tools/lib/chipyard_engine.py:180` 按 `WumingVast` 判 `+wuming_loadmem=`，`WuqingVastConfig` 不被识别，交 010；② WB `cfx2` trace 的 `mode=` 依赖交 010；③ `WuqingVastConfig` 缺 `WithDadaoNoAtomicNoInterrupts`，交 024；④ `arch-*` 为既有 carrier 冒烟，完整代表集归 010；⑤ 合并无重叠，可 squash。

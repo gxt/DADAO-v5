@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..74f57a7
+index 0000000..7faaf35
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,385 @@
+@@ -0,0 +1,408 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` front end, `docs/core-wuqing-microarch.md` §2.1/§2.2:
@@ -58,8 +58,10 @@ index 0000000..74f57a7
 +class WuqingFetchEntry extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
-+  /** Pre-execution exception candidate (0 for a clean fetch). */
-+  val exc = UInt(8.W)
++  /** Pre-execution exception candidate cause (0 for a clean fetch). */
++  val excCause = UInt(16.W)
++  val excInfo = UInt(64.W)
++  val excDetail = UInt(16.W)
 +}
 +
 +/** Fetch request (address is the 48-bit architectural window, ADR-0012 D8.7). */
@@ -75,6 +77,9 @@ index 0000000..74f57a7
 +  val data = UInt(64.W)
 +  val denied = Bool()
 +  val corrupt = Bool()
++  val cause = UInt(16.W)
++  val info = UInt(64.W)
++  val detail = UInt(16.W)
 +}
 +
 +/** One beat held in the fq response queue. */
@@ -146,6 +151,9 @@ index 0000000..74f57a7
 +  val s2Ip = RegInit(0.U(64.W))
 +  val s2Data = RegInit(0.U(64.W))
 +  val s2Err = RegInit(false.B)
++  val s2Cause = RegInit(0.U(16.W))
++  val s2Info = RegInit(0.U(64.W))
++  val s2Detail = RegInit(0.U(16.W))
 +  val s2Source = RegInit(0.U(srcBits.W))
 +  val fqIp = RegInit(0.U(64.W))
 +  // Next beat address expected into fq (addr[47:3]).
@@ -168,6 +176,9 @@ index 0000000..74f57a7
 +  val excValid = RegInit(false.B)
 +  val excKind = RegInit(WuqingFetchExc.NONE.U(2.W))
 +  val excIp = RegInit(0.U(64.W))
++  val excCause = RegInit(0.U(16.W))
++  val excInfo = RegInit(0.U(64.W))
++  val excDetail = RegInit(0.U(16.W))
 +  val excDone = RegInit(false.B)
 +
 +  // fq: a registered ShiftQueue of fetch beats; a reload empties it.
@@ -229,7 +240,12 @@ index 0000000..74f57a7
 +    s2Source := respSlot
 +    s2Ip := Cat(slotTag(respSlot), 0.U(lgBeat.W)).pad(64)
 +    s2Data := io.respBits.data
-+    s2Err := io.respBits.denied || io.respBits.corrupt
++    s2Err := io.respBits.denied || io.respBits.corrupt ||
++      io.respBits.cause =/= 0.U
++    s2Cause := Mux(io.respBits.cause =/= 0.U, io.respBits.cause,
++      WuqingExc.CFXMEM.U(16.W))
++    s2Info := io.respBits.info
++    s2Detail := io.respBits.detail
 +  }
 +
 +  when(io.respValid && drain =/= 0.U) {
@@ -248,6 +264,9 @@ index 0000000..74f57a7
 +      excValid := true.B
 +      excKind := WuqingFetchExc.BUS.U
 +      excIp := s2Ip
++      excCause := s2Cause
++      excInfo := s2Info
++      excDetail := s2Detail
 +    }
 +  }
 +
@@ -298,9 +317,10 @@ index 0000000..74f57a7
 +  io.out.valid := normalValid || excHere
 +  io.out.bits.ip := fqIp
 +  io.out.bits.inst := Mux(normalValid, word, 0.U)
-+  io.out.bits.exc := Mux(excHere,
-+    Mux(excKind === WuqingFetchExc.IALIGN.U,
-+      WuqingFetchExc.IALIGN.U(8.W), WuqingFetchExc.BUS.U(8.W)), 0.U(8.W))
++  io.out.bits.excCause := Mux(excHere, excCause, 0.U)
++  io.out.bits.excInfo := Mux(excHere,
++    Mux(excDetail(15), excInfo, fqIp), 0.U(64.W))
++  io.out.bits.excDetail := Mux(excHere, excDetail, 0.U)
 +  val outFire = io.out.valid && io.out.ready
 +  // The upper word of a beat is the last instruction of that beat: pop it.
 +  fq.io.deq.ready := normalValid && io.out.ready && fqIp(2, 0) === 4.U
@@ -329,6 +349,9 @@ index 0000000..74f57a7
 +    excValid := loadIp(1, 0) =/= 0.U
 +    excKind := WuqingFetchExc.IALIGN.U
 +    excIp := loadIp
++    excCause := WuqingExc.IALIGN.U(16.W)
++    excInfo := loadIp
++    excDetail := 0.U(16.W)
 +    excDone := false.B
 +  }
 +

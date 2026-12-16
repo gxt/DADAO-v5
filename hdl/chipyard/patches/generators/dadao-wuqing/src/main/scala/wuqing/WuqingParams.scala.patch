@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..4168c28
+index 0000000..6db2cc5
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,555 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters.
@@ -28,7 +28,7 @@ index 0000000..4168c28
 +import freechips.rocketchip.devices.tilelink.{CLINTKey, PLICKey}
 +import freechips.rocketchip.interrupts.IntSyncAsyncCrossingSink
 +import freechips.rocketchip.diplomacy._
-+import gewu.{GewuCfxParams, GewuHartParams, GewuParams}
++import gewu.{GewuCacheParams, GewuCfxParams, GewuCfxSpace, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeCoreCycle, GewuTimeParams, GewuTimeTickSource, GewuUartParams}
 +import wuming.common.LoadWindow
 +
 +/** DADAO `wuqing` core parameters (`docs/core-wuqing-microarch.md` §1.3).
@@ -42,11 +42,9 @@ index 0000000..4168c28
 +  * issue-to-visible values in `docs/core-wuqing-microarch.md` §6.3/§7 are
 +  * measured on the trace config and include the WB commit / wbq drain offset.
 +  *
-+  * `useVM` / `useCache` are the Tiny scope of ADR-0069 D5 / W9: no MMU/TLB/PTW
-+  * and no I/D cache, so an address is a core-internal address and memory is
-+  * the SRAM.  They are parameters (not compile-time constants) so the later
-+  * Vast scope can switch them without touching the core skeleton, but the
-+  * Tiny machine requires both false.
++  * `useVM` / `useCache` select the memory system: Tiny has neither the
++  * translation window nor the L1 caches; Kaiwu-Vast enables the shared
++  * `GewuPtw`/`GewuCache` path.
 +  */
 +case class WuqingParams(
 +  // ---- §1.3 parameter table ------------------------------------------------
@@ -108,10 +106,10 @@ index 0000000..4168c28
 +  wbToIdBypass: Int = 1,
 +  /** EX/MEM-to-EX bypass; off (§5.1). */
 +  memToExBypass: Boolean = false,
-+  // ---- Tiny scope (ADR-0069 D5 / W9) --------------------------------------
-+  /** Translation window enable; the Tiny machine has no MMU/TLB/PTW. */
++  // ---- memory system -------------------------------------------------------
++  /** Translation window enable (`cfx_ptw`, `contract-tlb`). */
 +  useVM: Boolean = false,
-+  /** I/D cache enable; the Tiny machine has no cache. */
++  /** I/D L1 cache enable (`cfx_cache`, `contract-cache`). */
 +  useCache: Boolean = false,
 +  // ---- machine address map for the Gewu profile (no defaults) -------------
 +  /** hmon SRAM base/size (cfx_hmon's vector/space anchor). */
@@ -120,6 +118,28 @@ index 0000000..4168c28
 +  /** BootROM base/size (cfx_power's vector/space anchor). */
 +  bootromBase: Option[BigInt] = None,
 +  bootromSize: Option[BigInt] = None,
++  // ---- Kaiwu-Vast core-internal windows (no defaults) ---------------------
++  smonBase: Option[BigInt] = None,
++  smonSize: Option[BigInt] = None,
++  ptwBase: Option[BigInt] = None,
++  ptwSize: Option[BigInt] = None,
++  cacheBase: Option[BigInt] = None,
++  cacheSize: Option[BigInt] = None,
++  hartBase: Option[BigInt] = None,
++  hartSize: Option[BigInt] = None,
++  pmemBase: Option[BigInt] = None,
++  pmemSize: Option[BigInt] = None,
++  uartBase: Option[BigInt] = None,
++  uartSize: Option[BigInt] = None,
++  timeBase: Option[BigInt] = None,
++  timeSize: Option[BigInt] = None,
++  /** cfx_power's 8 KiB SRAM second block (Vast only). */
++  powerBase: Option[BigInt] = None,
++  powerSize: Option[BigInt] = None,
++  /** `cfx_time` tick source (`GewuTime` counter). */
++  timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle,
++  /** Vast direct semihosting answer channel (`contract-semihosting`). */
++  semiHostDirect: Boolean = false,
 +  // ---- application-load + semihosting contract (T2a: wuming reuse) --------
 +  /** Loadable windows with their fixed entries (`WumingLoadMemParams`).  No
 +    * default: an absent table is an elaboration error, never a silently
@@ -164,17 +184,23 @@ index 0000000..4168c28
 +    "WuqingParams: the pipeline has five function stages (docs/core-wuqing-microarch.md §7 S1)")
 +  require(blockModel._1 >= 0 && blockModel._2 >= 0 && blockModel._3 >= 0,
 +    "WuqingParams: block_model components must be non-negative")
-+  require(!useVM && !useCache,
-+    "WuqingParams: the Tiny first version has no MMU/TLB/PTW and no cache " +
-+      "(ADR-0069 D5 / docs/core-wuqing-microarch.md W9)")
++  require(!useCache || useVM,
++    "WuqingParams: the L1 cache path requires the translation window")
 +}
 +
 +/** The `cfxha` values this machine implements (`DADAO-12`「cg7 - …」).
 +  * Tiny has only the two cfx the wuming Tiny profile has: the monitor
 +  * (`cfx_hmon`, cfx3) and the reset ROM (`cfx_power`, cfx63). */
 +object WuqingCfxHa {
++  val umon: Int = 0
++  val smon: Int = 2
 +  val hmon: Int = 3
++  val ptw: Int = 4
++  val cache: Int = 5
 +  val hart: Int = 15
++  val pmem: Int = 32
++  val uart: Int = 61
++  val time: Int = 62
 +  val power: Int = 63
 +}
 +
@@ -196,30 +222,100 @@ index 0000000..4168c28
 +
 +  private val maskInitHmon = BigInt("7ffffffffffffff7", 16)
 +  private val maskInitCfx = BigInt("fffffffffffffff7", 16)
++  private val timeFreqHz = BigInt(1000000000)
++  /** Memory-window-top umon reserved area (VA, not a cfx SRAM). */
++  private val umonVectorBase = BigInt("03ff00000000", 16)
 +
 +  def apply(p: WuqingParams): GewuParams = GewuParams(
 +    cfx = Seq(
-+      // cfx_hmon: 8 KiB SRAM, R|W|X; hmon owns the exception frame.
 +      GewuCfxParams(
 +        id = WuqingCfxHa.hmon,
 +        vectorBase = required(p.hmonBase, "hmonBase"),
-+        spaceDesc = 0x3, // exists | SRAM
++        spaceDesc = 0x3,
 +        spaceSize = required(p.hmonSize, "hmonSize"),
-+        spaceAttr = 0x7, // R | W | X
++        spaceAttr = 0x7,
 +        sourceMaskReset = maskInitHmon,
 +        commonRows = true),
-+      // cfx_power: the BootROM, R|X; the reset vector lives at its base.
 +      GewuCfxParams(
 +        id = WuqingCfxHa.power,
 +        vectorBase = required(p.bootromBase, "bootromBase"),
-+        spaceDesc = 0x5, // exists | ROM
++        spaceDesc = 0x5,
 +        spaceSize = required(p.bootromSize, "bootromSize"),
-+        spaceAttr = 0x5, // R | X
++        spaceAttr = 0x5,
 +        sourceMaskReset = maskInitCfx,
-+        commonRows = true)) ++
-+      (if (p.asyncIntrProfile) Seq(
-+        // Test-profile cfx_hart: opens the shared Gewu asynchronous source face
-+        // (`cg15` capture group, `cg16` timer mask/pending/ack).
++        commonRows = true,
++        powerCtrl = p.useVM,
++        space1 = p.powerBase.map(b => GewuCfxSpace(
++          base = b,
++          desc = 0x3,
++          size = required(p.powerSize, "powerSize"),
++          attr = 0x7)))) ++
++      (if (p.useVM) Seq(
++        GewuCfxParams(
++          id = WuqingCfxHa.umon,
++          vectorBase = umonVectorBase,
++          spaceDesc = 0x0,
++          spaceSize = 0x0,
++          spaceAttr = 0x0,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.smon,
++          vectorBase = required(p.smonBase, "smonBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.smonSize, "smonSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.ptw,
++          vectorBase = required(p.ptwBase, "ptwBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.ptwSize, "ptwSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.cache,
++          vectorBase = required(p.cacheBase, "cacheBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.cacheSize, "cacheSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.hart,
++          vectorBase = required(p.hartBase, "hartBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.hartSize, "hartSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.pmem,
++          vectorBase = required(p.pmemBase, "pmemBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.pmemSize, "pmemSize"),
++          spaceAttr = 0x3,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.uart,
++          vectorBase = required(p.uartBase, "uartBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.uartSize, "uartSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true),
++        GewuCfxParams(
++          id = WuqingCfxHa.time,
++          vectorBase = required(p.timeBase, "timeBase"),
++          spaceDesc = 0x3,
++          spaceSize = required(p.timeSize, "timeSize"),
++          spaceAttr = 0x7,
++          sourceMaskReset = maskInitCfx,
++          commonRows = true))
++      else if (p.asyncIntrProfile) Seq(
 +        GewuCfxParams(
 +          id = WuqingCfxHa.hart,
 +          vectorBase = 0,
@@ -227,22 +323,113 @@ index 0000000..4168c28
 +          spaceSize = 0,
 +          spaceAttr = 0,
 +          sourceMaskReset = 0,
-+          commonRows = true)) else Nil),
++          commonRows = true))
++      else Nil),
 +    monitor = 0,
 +    dataBits = 64,
 +    modeBits = 2,
 +    sourceMaskBits = 64,
-+    // The Tiny machine starts in hypv and runs as cfx_power until the BootROM
-+    // hands over to cfx_hmon (spec/Kaiwu「内存映射与复位」).
 +    runModeReset = 3,
 +    runCfxReset = WuqingCfxHa.power,
 +    hypvMode = 3,
 +    switchModeValue = 3,
-+    // Tiny has no cfx_ptw / cfx_cache / cfx_hart / cfx_pmem / cfx_time /
-+    // cfx_uart, so every optional Gewu face stays absent (CFXREG on access);
-+    // the test-only async profile adds cfx_hart above.
-+    hart = if (p.asyncIntrProfile) Some(GewuHartParams(WuqingCfxHa.hart, 0)) else None,
-+    modeEntry = false)
++    ptw = if (p.useVM) Some(GewuPtwParams(
++      cfxId = WuqingCfxHa.ptw,
++      nSets = 2,
++      nWays = 8,
++      nSuperEntries = 4,
++      nRequesters = 1,
++      maxOutstandingWalks = 1,
++      pteCacheEntries = 16,
++      paRamBase = required(p.paRamBase, "paRamBase"),
++      paRamSize = required(p.paRamSize, "paRamSize"),
++      romBase = required(p.bootromBase, "bootromBase"),
++      romSize = required(p.bootromSize, "bootromSize"))) else None,
++    cache = if (p.useVM) Some(GewuCacheParams(
++      WuqingCfxHa.cache, if (p.useCache) 0x3 else 0x0)) else None,
++    hart = if (p.useVM || p.asyncIntrProfile)
++      Some(GewuHartParams(WuqingCfxHa.hart, 0)) else None,
++    pmem = if (p.useVM) Some(GewuPmemParams(
++      cfxId = WuqingCfxHa.pmem,
++      sramBase = required(p.pmemBase, "pmemBase"),
++      sramSize = required(p.pmemSize, "pmemSize"),
++      sramOffset = BigInt("3ff00000000", 16),
++      paBase = required(p.paRamBase, "paRamBase"),
++      paSize = required(p.paRamSize, "paRamSize"),
++      romBase = required(p.bootromBase, "bootromBase"),
++      romSize = required(p.bootromSize, "bootromSize"))) else None,
++    time = if (p.useVM) Some(GewuTimeParams(
++      WuqingCfxHa.time, timeFreqHz, p.timeTickSource)) else None,
++    uart = if (p.useVM) Some(GewuUartParams(WuqingCfxHa.uart, 0x3)) else None,
++    modeEntry = p.useVM)
++}
++
++object WuqingVastParams {
++  private val ModeEntryOffset: BigInt = 0x2000
++
++  def apply(
++    smonBase: BigInt,
++    smonSize: BigInt,
++    hmonBase: BigInt,
++    hmonSize: BigInt,
++    ptwBase: BigInt,
++    ptwSize: BigInt,
++    cacheBase: BigInt,
++    cacheSize: BigInt,
++    hartBase: BigInt,
++    hartSize: BigInt,
++    pmemBase: BigInt,
++    pmemSize: BigInt,
++    uartBase: BigInt,
++    uartSize: BigInt,
++    timeBase: BigInt,
++    timeSize: BigInt,
++    powerBase: BigInt,
++    powerSize: BigInt,
++    bootromBase: BigInt,
++    bootromSize: BigInt,
++    paRamBase: BigInt,
++    paRamSize: BigInt,
++    timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle
++  ): WuqingParams = WuqingParams(
++    useVM = true,
++    useCache = true,
++    loadWindows = Some(Seq(
++      LoadWindow(smonBase, smonSize, smonBase + ModeEntryOffset),
++      LoadWindow(hmonBase, hmonSize, hmonBase + ModeEntryOffset))),
++    loadReadOnly = Some(Seq(
++      (bootromBase, bootromSize),
++      (ptwBase, ptwSize),
++      (cacheBase, cacheSize),
++      (hartBase, hartSize),
++      (pmemBase, pmemSize),
++      (uartBase, uartSize),
++      (timeBase, timeSize),
++      (powerBase, powerSize))),
++    hmonBase = Some(hmonBase),
++    hmonSize = Some(hmonSize),
++    smonBase = Some(smonBase),
++    smonSize = Some(smonSize),
++    bootromBase = Some(bootromBase),
++    bootromSize = Some(bootromSize),
++    ptwBase = Some(ptwBase),
++    ptwSize = Some(ptwSize),
++    cacheBase = Some(cacheBase),
++    cacheSize = Some(cacheSize),
++    hartBase = Some(hartBase),
++    hartSize = Some(hartSize),
++    pmemBase = Some(pmemBase),
++    pmemSize = Some(pmemSize),
++    uartBase = Some(uartBase),
++    uartSize = Some(uartSize),
++    timeBase = Some(timeBase),
++    timeSize = Some(timeSize),
++    powerBase = Some(powerBase),
++    powerSize = Some(powerSize),
++    semiHostDirect = true,
++    paRamBase = Some(paRamBase),
++    paRamSize = Some(paRamSize),
++    timeTickSource = timeTickSource)
 +}
 +
 +/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`.  The core

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..cde3839
+index 0000000..c278d59
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,331 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
@@ -143,8 +143,10 @@ index 0000000..cde3839
 +  val dst0Grp = UInt(2.W)
 +  val dst1Grp = UInt(2.W)
 +  val wbCnt = UInt(2.W)
-+  /** Fetch-side exception candidate (WuqingFetchExc kind, 8 bits used). */
++  /** Fetch-side exception candidate cause (one-hot low wyde). */
 +  val excPre = UInt(16.W)
++  val excInfo = UInt(64.W)
++  val excDetail = UInt(16.W)
 +  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID. */
 +  val fpInfo = new WuqingFpInfo
 +  /** ILLI legality pre-computed in ID from instruction bits/control fields. */
@@ -212,6 +214,7 @@ index 0000000..cde3839
 +  /** Pre-detected exception (16-bit one-hot cause) and its info word. */
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
++  val excDetail = UInt(16.W)
 +  /** The instruction executes in the multi-cycle unit and commits at WB. */
 +  val mdu = Bool()
 +  /** `swym`: instruction-local wait whose cycles happen in MEM (atomic). */
@@ -231,6 +234,7 @@ index 0000000..cde3839
 +  val seq = UInt(32.W)
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
++  val excDetail = UInt(16.W)
 +  /** Sequential / EX-computed next IP.  Exception and escape redirect targets
 +    * come from the Gewu registered redirect output, never from MEM. */
 +  val nextIp = UInt(64.W)
@@ -304,7 +308,10 @@ index 0000000..cde3839
 +class WuqingMemReq extends Bundle {
 +  val we = Bool()
 +  val size = UInt(2.W)
++  /** Bus beat / access address. */
 +  val addr = UInt(48.W)
++  /** Architectural access address carried for fault reporting. */
++  val vaddr = UInt(48.W)
 +  val wdata = UInt(64.W)
 +  val wmask = UInt(8.W)
 +}
@@ -313,6 +320,12 @@ index 0000000..cde3839
 +class WuqingMemResp extends Bundle {
 +  val rdata = UInt(64.W)
 +  val error = Bool()
++  /** Exception cause on error (CFXMEM or PTWFAULT). */
++  val cause = UInt(16.W)
++  /** `excp_cause_info` for that cause. */
++  val info = UInt(64.W)
++  /** PTW fault detail (`cfx_ptw cg8 rc4` bitmap). */
++  val ptwDetail = UInt(16.W)
 +}
 +
 +/** One register-file write port value (used by the WB unit). */

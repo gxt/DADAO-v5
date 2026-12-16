@@ -1,0 +1,273 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala
+new file mode 100644
+index 0000000..dde06f6
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala
+@@ -0,0 +1,267 @@
++// See LICENSE for license details.
++//
++// Kaiwu-Vast fetch path for `wuqing`: address-class routing, PTW translation
++// and the shared `GewuCache` instruction side.  Core-internal windows
++// (`addr[47:42] != 0`) take the same direct TileLink beat as Tiny; the memory
++// window (`addr[47:42] = 0`) enters `GewuPtw` and then the I-cache (or a direct
++// physical beat when the cache is disabled).
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
++import gewu.{GewuCache, GewuCacheGeometry, GewuCacheMaintCmd,
++  GewuCacheRules, GewuPtwRequest, GewuPtwResponse}
++
++class WuqingVastFetch(
++  fetchEdge: TLEdgeOut,
++  params: WuqingParams
++) extends Module {
++  private val addrBits = fetchEdge.bundle.addressBits
++  private val srcBits = fetchEdge.bundle.sourceBits
++  require(addrBits >= 48, "WuqingVastFetch: 48-bit fetch addresses")
++
++  val io = IO(new Bundle {
++    val feReqValid = Input(Bool())
++    val feReqReady = Output(Bool())
++    val feReqBits = Input(new WuqingFetchReq)
++    val feRespValid = Output(Bool())
++    val feRespBits = Output(new WuqingFetchResp)
++    val imem = new TLBundle(fetchEdge.bundle)
++    val xlateReq = Decoupled(new GewuPtwRequest)
++    val xlateResp = Flipped(Valid(new GewuPtwResponse))
++    val ptwEnable = Input(Bool())
++    val maint = new Bundle {
++      val cmd = Flipped(Decoupled(new GewuCacheMaintCmd))
++      val done = Output(Bool())
++      val error = Output(Bool())
++      val errorAddr = Output(UInt(64.W))
++    }
++  })
++
++  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
++    throw new IllegalArgumentException(
++      s"WuqingVastFetch: $what must be configured from the machine address map"))
++  private val hmonBaseValue = required(params.hmonBase, "hmonBase")
++  private val hmonSizeValue = required(params.hmonSize, "hmonSize")
++  private val bootromBaseValue = required(params.bootromBase, "bootromBase")
++  private val bootromSizeValue = required(params.bootromSize, "bootromSize")
++  private val paRamBaseValue = required(params.paRamBase, "paRamBase")
++  private val paRamSizeValue = required(params.paRamSize, "paRamSize")
++  private val loadWindows = required(params.loadWindows, "loadWindows")
++    .map(w => (w.base, w.size))
++  private val vastSramValues: Seq[(BigInt, BigInt)] = if (params.useVM) Seq(
++    (params.smonBase, params.smonSize),
++    (params.ptwBase, params.ptwSize),
++    (params.cacheBase, params.cacheSize),
++    (params.hartBase, params.hartSize),
++    (params.pmemBase, params.pmemSize),
++    (params.uartBase, params.uartSize),
++    (params.timeBase, params.timeSize),
++    (params.powerBase, params.powerSize)
++  ).zipWithIndex.map { case ((b, z), i) =>
++    (required(b, s"sumBase$i"), required(z, s"sumSize$i"))
++  } else Seq.empty
++  private val specWindows: Seq[(BigInt, BigInt)] =
++    loadWindows ++ vastSramValues :+
++      (bootromBaseValue, bootromSizeValue) :+ (hmonBaseValue, hmonSizeValue)
++
++  private def inWindow(x: UInt, base: BigInt, size: BigInt): Bool =
++    x >= base.U(64.W) && x < (base + size).U(64.W)
++  private def inSpecWindow(x: UInt): Bool =
++    specWindows.map { case (b, z) => inWindow(x, b, z) }.reduce(_ || _)
++  private def memWindow(x: UInt): Bool = x(47, 42) === 0.U
++  private def paBacked(x: UInt): Bool =
++    inWindow(x, paRamBaseValue, paRamSizeValue) ||
++      inWindow(x, bootromBaseValue, bootromSizeValue)
++
++  private val icache: Option[GewuCache] =
++    if (params.useCache) Some(Module(new GewuCache(
++      GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64,
++        writeBack = false, withDirty = false, readOnly = true,
++        label = "icache"),
++      fetchEdge, srcBits)))
++    else None
++
++  for (ic <- icache) {
++    ic.io.ptw.req.valid := false.B
++    ic.io.ptw.req.bits := 0.U.asTypeOf(ic.io.ptw.req.bits)
++    ic.io.core.req.valid := false.B
++    ic.io.core.req.bits := 0.U.asTypeOf(ic.io.core.req.bits)
++    ic.io.maint.cmd.valid := io.maint.cmd.valid
++    ic.io.maint.cmd.bits := io.maint.cmd.bits
++    io.maint.cmd.ready := ic.io.maint.cmd.ready
++    io.maint.done := ic.io.maint.done
++    io.maint.error := ic.io.maint.error
++    io.maint.errorAddr := ic.io.maint.errorAddr
++  }
++  if (icache.isEmpty) {
++    io.maint.cmd.ready := false.B
++    io.maint.done := false.B
++    io.maint.error := false.B
++    io.maint.errorAddr := 0.U(64.W)
++  }
++
++  private val sIdle :: sDirectA :: sDirectD :: sXlateReq :: sXlateWait :: sCacheReq :: sCacheWait :: sResp :: Nil = Enum(8)
++  val state = RegInit(sIdle)
++
++  val reqSourceR = RegInit(0.U(3.W))
++  val reqAddrR = RegInit(0.U(48.W))
++  val reqAddr64R = RegInit(0.U(64.W))
++  val fetchBusR = RegInit(0.U(64.W))
++  val vaBeatR = RegInit(0.U(64.W))
++  val respDataR = RegInit(0.U(64.W))
++  val respDeniedR = RegInit(false.B)
++  val respCorruptR = RegInit(false.B)
++  val respCauseR = RegInit(0.U(16.W))
++  val respInfoR = RegInit(0.U(64.W))
++  val respDetailR = RegInit(0.U(16.W))
++
++  io.feReqReady := state === sIdle
++  io.feRespValid := state === sResp
++  io.feRespBits.source := reqSourceR
++  io.feRespBits.data := respDataR
++  io.feRespBits.denied := respDeniedR
++  io.feRespBits.corrupt := respCorruptR
++  io.feRespBits.cause := respCauseR
++  io.feRespBits.info := respInfoR
++  io.feRespBits.detail := respDetailR
++
++  io.xlateReq.valid := state === sXlateReq
++  io.xlateReq.bits.va := reqAddr64R
++  io.xlateReq.bits.isFetch := true.B
++  io.xlateReq.bits.isWrite := false.B
++
++  io.imem.a.valid := false.B
++  io.imem.a.bits := 0.U.asTypeOf(io.imem.a.bits)
++  io.imem.d.ready := false.B
++
++  for (ic <- icache) {
++    ic.io.core.req.valid := state === sCacheReq
++    ic.io.core.req.bits.addr := fetchBusR
++    ic.io.core.req.bits.vaddr := vaBeatR
++    ic.io.core.req.bits.write := false.B
++    ic.io.core.req.bits.wdata := 0.U(64.W)
++    ic.io.core.req.bits.wmask := 0.U(8.W)
++  }
++  private val directAValid = state === sDirectA
++  private val directGet = fetchEdge.Get(reqSourceR.pad(srcBits),
++    fetchBusR(addrBits - 1, 0), 3.U)._2
++  private val directABits = directGet
++  if (params.useCache) {
++    val ic = icache.get
++    val directBusy = state === sDirectA || state === sDirectD
++    // Direct core-internal fetch and I-cache TL share the port; the adapter is
++    // single-outstanding, so a direct beat locks the port until its response.
++    io.imem.a.valid := Mux(directBusy, directAValid, ic.io.tl.a.valid)
++    io.imem.a.bits := Mux(directBusy, directABits, ic.io.tl.a.bits)
++    ic.io.tl.a.ready := !directBusy && io.imem.a.ready
++    io.imem.d.ready := Mux(state === sDirectD, true.B, ic.io.tl.d.ready)
++    ic.io.tl.d.valid := io.imem.d.valid && state =/= sDirectD
++    ic.io.tl.d.bits := io.imem.d.bits
++  }
++
++  private def emit(cause: UInt, info: UInt, detail: UInt,
++                   data: UInt = 0.U(64.W),
++                   denied: Bool = true.B): Unit = {
++    respDataR := data
++    respDeniedR := denied
++    respCorruptR := false.B
++    respCauseR := cause
++    respInfoR := info
++    respDetailR := detail
++    state := sResp
++  }
++
++  when(state === sIdle) {
++    when(io.feReqValid && io.feReqReady) {
++      val a48 = io.feReqBits.addr
++      val a64 = Cat(0.U(16.W), a48)
++      reqSourceR := io.feReqBits.source
++      reqAddrR := a48
++      reqAddr64R := a64
++      when(!memWindow(a64)) {
++        when(!inSpecWindow(a64)) {
++          emit(WuqingExc.CFXMEM.U(16.W), a64, 0.U(16.W))
++        }.otherwise {
++          fetchBusR := Cat(0.U(16.W), a48(47, 3), 0.U(3.W))
++          state := sDirectA
++        }
++      }.otherwise {
++        when(!io.ptwEnable) {
++          emit(WuqingExc.CFXMEM.U(16.W), a64, 0.U(16.W))
++        }.otherwise {
++          state := sXlateReq
++        }
++      }
++    }
++  }
++
++  when(state === sXlateReq) {
++    when(io.xlateReq.ready) { state := sXlateWait }
++  }
++
++  when(state === sXlateWait) {
++    when(io.xlateResp.valid) {
++      val r = io.xlateResp.bits
++      when(r.fault) {
++        when(r.detail === 0.U) {
++          emit(WuqingExc.CFXMEM.U(16.W), r.info, 0.U(16.W))
++        }.otherwise {
++          emit(WuqingExc.PTWFAULT.U(16.W), r.info, r.detail)
++        }
++      }.otherwise {
++        val paBeat = Cat(r.pa(63, 3), 0.U(3.W))
++        when(!paBacked(paBeat) ||
++          !fetchEdge.manager.supportsGetSafe(paBeat(addrBits - 1, 0), 3.U)) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqAddr64R, 0.U(16.W))
++        }.otherwise {
++          fetchBusR := paBeat
++          vaBeatR := Cat(0.U(16.W), reqAddrR(47, 3), 0.U(3.W))
++          state := (if (params.useCache) sCacheReq else sDirectA)
++        }
++      }
++    }
++  }
++
++  if (params.useCache) {
++    val ic = icache.get
++    when(state === sCacheReq) {
++      when(ic.io.core.req.ready) { state := sCacheWait }
++    }
++    when(state === sCacheWait) {
++      when(ic.io.core.resp.valid) {
++        when(ic.io.core.resp.bits.error) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqAddr64R, 0.U(16.W))
++        }.otherwise {
++          // The cache stores beats in address order; the front end expects the
++          // TileLink lane order of a direct beat.
++          emit(0.U(16.W), 0.U(64.W), 0.U(16.W),
++            data = GewuCacheRules.addressOrder(ic.io.core.resp.bits.data),
++            denied = false.B)
++        }
++      }
++    }
++  }
++
++  when(state === sDirectA) {
++    io.imem.a.valid := directAValid
++    io.imem.a.bits := directABits
++    when(io.imem.a.ready) { state := sDirectD }
++  }
++
++  when(state === sDirectD) {
++    io.imem.d.ready := true.B
++    when(io.imem.d.valid) {
++      when(io.imem.d.bits.denied || io.imem.d.bits.corrupt) {
++        emit(WuqingExc.CFXMEM.U(16.W), reqAddr64R, 0.U(16.W))
++      }.otherwise {
++        emit(0.U(16.W), 0.U(64.W), 0.U(16.W),
++          data = io.imem.d.bits.data, denied = false.B)
++      }
++    }
++  }
++
++  when(state === sResp) { state := sIdle }
++}

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..b7c347a
+index 0000000..227f40a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,1092 @@
+@@ -0,0 +1,1156 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` MEM stage,
@@ -31,13 +31,16 @@ index 0000000..b7c347a
 +import chisel3._
 +import chisel3.util._
 +import freechips.rocketchip.util.PlusArg
-+import wuming.common.WumingClassify
++import wuming.common.{WumingClassify, WumingSemiReq, WumingSemiResp}
 +
 +class WuqingMemoryIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingExToMem))
 +  val out = Decoupled(new WuqingMemToWb)
 +  val memReq = Decoupled(new WuqingMemReq)
 +  val memResp = Flipped(Decoupled(new WuqingMemResp))
++  /** Direct semihosting request/answer (`Kaiwu-Vast` direct answer). */
++  val semiReq = Output(new WumingSemiReq)
++  val semiResp = Input(new WumingSemiResp)
 +  /** Read port of the committed-instruction result buffer (WB streams the
 +    * buffered entries into the write-port queue at commit). */
 +  val resIdx = Input(UInt(6.W))
@@ -105,6 +108,7 @@ index 0000000..b7c347a
 +  val ITER = 2
 +  val PUSH = 3
 +  val SWYM = 4
++  val SEMI = 5
 +}
 +
 +object WuqingMemKind {
@@ -131,6 +135,7 @@ index 0000000..b7c347a
 +  val NORMAL = 20
 +  val MDU = 21
 +  val SWYM = 22
++  val SEMI = 23
 +}
 +
 +/** Shared MEM value helpers (big-endian lane slicing, write-back entries and
@@ -187,6 +192,7 @@ index 0000000..b7c347a
 +    r.seq := src.seq
 +    r.exc := 0.U
 +    r.excInfo := 0.U
++    r.excDetail := 0.U
 +    r.nextIp := src.ip + 4.U
 +    r.cfx := src.cfx
 +    r.cfxHa := src.cfxHa
@@ -209,10 +215,12 @@ index 0000000..b7c347a
 +    r
 +  }
 +
-+  def faultResult(src: WuqingExToMem, cause: UInt, info: UInt): WuqingMemToWb = {
++  def faultResult(src: WuqingExToMem, cause: UInt, info: UInt,
++                  detail: UInt = 0.U(16.W)): WuqingMemToWb = {
 +    val r = baseResult(src)
 +    r.exc := cause
 +    r.excInfo := info
++    r.excDetail := detail
 +    r.nextIp := src.ip
 +    r.dstInfo.en := false.B
 +    r.dstInfo.single := false.B
@@ -257,6 +265,7 @@ index 0000000..b7c347a
 +  val fault = Bool()
 +  val faultCause = UInt(16.W)
 +  val faultInfo = UInt(64.W)
++  val faultDetail = UInt(16.W)
 +  val wb = new WuqingMemToWb
 +  val pushValid = Bool()
 +  val pushEntry = new WuqingWbEntry
@@ -322,6 +331,7 @@ index 0000000..b7c347a
 +  io.memReq.bits.we := reqWeSel
 +  io.memReq.bits.size := reqSizeSel
 +  io.memReq.bits.addr := reqAddrSel
++  io.memReq.bits.vaddr := reqAddrSel
 +  io.memReq.bits.wdata := reqWdataSel
 +  io.memReq.bits.wmask := 0.U
 +  io.memResp.ready := state === sWait
@@ -349,8 +359,11 @@ index 0000000..b7c347a
 +    when(io.memResp.bits.error) {
 +      result.valid := true.B
 +      result.fault := true.B
-+      result.faultCause := WuqingExc.CFXMEM.U
-+      result.faultInfo := Cat(0.U(16.W), reqAddr)
++      result.faultCause := Mux(io.memResp.bits.cause =/= 0.U,
++        io.memResp.bits.cause, WuqingExc.CFXMEM.U(16.W))
++      result.faultInfo := Mux(io.memResp.bits.cause =/= 0.U,
++        io.memResp.bits.info, Cat(0.U(16.W), reqAddr))
++      result.faultDetail := io.memResp.bits.ptwDetail
 +    }.elsewhen(isSpill) {
 +      val r = baseResult(curR)
 +      r.rasOp := WuqingRasOp.SPILLPUSH.U
@@ -473,6 +486,7 @@ index 0000000..b7c347a
 +  val faultValid = Output(Bool())
 +  val faultCause = Output(UInt(16.W))
 +  val faultInfo = Output(UInt(64.W))
++  val faultDetail = Output(UInt(16.W))
 +  val dbgBlkIdx = Output(UInt(6.W))
 +  val dbgState = Output(UInt(3.W))
 +}
@@ -548,6 +562,7 @@ index 0000000..b7c347a
 +  io.memReq.bits.we := isBlkStore
 +  io.memReq.bits.size := 3.U
 +  io.memReq.bits.addr := beatAddr
++  io.memReq.bits.vaddr := beatFirstAddr
 +  io.memReq.bits.wdata := Mux(isBlkStore, beatWdata, 0.U(64.W))
 +  io.memReq.bits.wmask := Mux(isBlkStore, beatMask, 0.U(8.W))
 +  io.memResp.ready := state === itWait
@@ -562,6 +577,7 @@ index 0000000..b7c347a
 +  io.faultValid := false.B
 +  io.faultCause := 0.U
 +  io.faultInfo := 0.U
++  io.faultDetail := 0.U
 +  when(!io.flush) {
 +    when(state === itAlign) {
 +      io.faultValid := true.B
@@ -570,8 +586,11 @@ index 0000000..b7c347a
 +    }
 +    when(respError) {
 +      io.faultValid := true.B
-+      io.faultCause := WuqingExc.CFXMEM.U
-+      io.faultInfo := Cat(0.U(16.W), beatFirstAddr)
++      io.faultCause := Mux(io.memResp.bits.cause =/= 0.U,
++        io.memResp.bits.cause, WuqingExc.CFXMEM.U(16.W))
++      io.faultInfo := Mux(io.memResp.bits.cause =/= 0.U,
++        io.memResp.bits.info, Cat(0.U(16.W), beatFirstAddr))
++      io.faultDetail := io.memResp.bits.ptwDetail
 +    }
 +    when((isCopy || isClassify) && auxReady && io.push.ready && lastElem) {
 +      io.done := true.B
@@ -686,8 +705,11 @@ index 0000000..b7c347a
 +  val iterFault = Input(Bool())
 +  val iterCause = Input(UInt(16.W))
 +  val iterInfo = Input(UInt(64.W))
++  val singleDetail = Input(UInt(16.W))
++  val iterDetail = Input(UInt(16.W))
 +  val faultCause = Output(UInt(16.W))
 +  val faultInfo = Output(UInt(64.W))
++  val faultDetail = Output(UInt(16.W))
 +}
 +
 +class WuqingMemExcept extends Module {
@@ -704,6 +726,11 @@ index 0000000..b7c347a
 +    aExc -> ib.excInfo,
 +    io.singleFault -> io.singleInfo,
 +    io.iterFault -> io.iterInfo
++  ))
++  io.faultDetail := MuxCase(0.U(16.W), Seq(
++    aExc -> ib.excDetail,
++    io.singleFault -> io.singleDetail,
++    io.iterFault -> io.iterDetail
 +  ))
 +  assert(!(aExc && respFault),
 +    "WuqingMemory: exception candidate raised on accept and response cycle")
@@ -807,6 +834,8 @@ index 0000000..b7c347a
 +      kind := WuqingMemKind.EXC.U
 +    }.elsewhen(ib.swym) {
 +      kind := WuqingMemKind.SWYM.U
++    }.elsewhen(params.useVM.B && semiWindow) {
++      kind := WuqingMemKind.SEMI.U
 +    }.elsewhen(ib.cfx === WuqingCfx.FENCE.U) {
 +      kind := WuqingMemKind.FENCE.U
 +    }.elsewhen(ib.alu === WuqingAlu.FCLASS.U) {
@@ -878,6 +907,8 @@ index 0000000..b7c347a
 +  except.io.iterFault := iterFault
 +  except.io.iterCause := iter.io.faultCause
 +  except.io.iterInfo := iter.io.faultInfo
++  except.io.singleDetail := single.io.result.faultDetail
++  except.io.iterDetail := iter.io.faultDetail
 +
 +  // ---- SRAM port sharing ---------------------------------------------------
 +  io.memReq.valid := Mux(state === WuqingMemState.ITER.U,
@@ -921,7 +952,8 @@ index 0000000..b7c347a
 +  io.curValid := state === WuqingMemState.SINGLE.U ||
 +    state === WuqingMemState.ITER.U ||
 +    state === WuqingMemState.PUSH.U ||
-+    state === WuqingMemState.SWYM.U
++    state === WuqingMemState.SWYM.U ||
++    state === WuqingMemState.SEMI.U
 +  io.curCfxWriter := state =/= WuqingMemState.IDLE.U &&
 +    (cur.cfx === WuqingCfx.CFX2RC.U ||
 +      cur.cfx === WuqingCfx.TRAP.U ||
@@ -1000,8 +1032,11 @@ index 0000000..b7c347a
 +            swymLeft := ib.inst(11, 0).pad(12)
 +            state := WuqingMemState.SWYM.U
 +          }
++        }.elsewhen(kind === WuqingMemKind.SEMI.U) {
++          state := WuqingMemState.SEMI.U
 +        }.elsewhen(kind === WuqingMemKind.EXC.U) {
-+          finish(faultResult(ib, except.io.faultCause, except.io.faultInfo))
++          finish(faultResult(ib, except.io.faultCause, except.io.faultInfo,
++            except.io.faultDetail))
 +        }.elsewhen(kind === WuqingMemKind.SC_MISS.U) {
 +          val r = baseResult(ib)
 +          r.wrCount := 1.U
@@ -1035,7 +1070,8 @@ index 0000000..b7c347a
 +    }.elsewhen(state === WuqingMemState.SINGLE.U) {
 +      when(single.io.result.valid) {
 +        when(single.io.result.fault) {
-+          finish(faultResult(cur, except.io.faultCause, except.io.faultInfo))
++          finish(faultResult(cur, except.io.faultCause, except.io.faultInfo,
++            except.io.faultDetail))
 +          state := WuqingMemState.IDLE.U
 +        }.otherwise {
 +          val r = Wire(new WuqingMemToWb)
@@ -1058,7 +1094,8 @@ index 0000000..b7c347a
 +        // Elements loaded before a mid-transfer fault keep their partial
 +        // effect (`DADAO-12`); the faulting instruction still commits at WB
 +        // and its buffered entries are streamed there like normal writes.
-+        val r = faultResult(cur, except.io.faultCause, except.io.faultInfo)
++        val r = faultResult(cur, except.io.faultCause, except.io.faultInfo,
++          except.io.faultDetail)
 +        r.wrCount := resCount
 +        finish(r)
 +        state := WuqingMemState.IDLE.U
@@ -1087,7 +1124,34 @@ index 0000000..b7c347a
 +      }.otherwise {
 +        swymLeft := swymLeft - 1.U
 +      }
++    }.elsewhen(state === WuqingMemState.SEMI.U) {
++      when(io.semiResp.valid) {
++        val r = baseResult(cur)
++        r.cfx := 0.U
++        r.cfxHa := 0.U
++        r.cfxCg := 0.U
++        r.cfxRc := 0.U
++        r.nextIp := cur.ip + 4.U
++        r.wrCount := 1.U
++        resBuf(0) := entry(WuqingRegGrp.RD.U, 8.U, io.semiResp.value, cur.seq)
++        resCount := 1.U
++        finish(r)
++        state := WuqingMemState.IDLE.U
++      }
 +    }
++  }
++
++  val semiCyc = RegInit(0.U(64.W))
++  semiCyc := semiCyc + 1.U
++  if (params.useVM) {
++    io.semiReq.valid := state === WuqingMemState.SEMI.U
++    io.semiReq.op := cur.base(7, 0)
++    io.semiReq.arg := cur.index
++    io.semiReq.ret := 8.U
++    io.semiReq.pc := cur.ip
++    io.semiReq.cycle := semiCyc
++  } else {
++    io.semiReq := 0.U.asTypeOf(new WumingSemiReq)
 +  }
 +
 +  io.out.valid := mem2wbValid

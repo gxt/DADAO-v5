@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..9f9333e
+index 0000000..0f6ef51
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,965 @@
+@@ -0,0 +1,1219 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -37,15 +37,21 @@ index 0000000..9f9333e
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLBundleParameters, TLEdgeOut}
 +import freechips.rocketchip.util.{DontTouch, PlusArg}
-+import gewu.GewuFile
++import gewu.{GewuCacheMaintCmd, GewuFile, GewuPtw, GewuPtwCommand,
++  GewuPtwDetail, GewuPtwRequest, GewuPtwResponse, PmemState}
 +import wuming.common.{WumingSemiReq, WumingSemiResp}
 +
 +/** The `wuqing` core IO: two TileLink client ports, the machine handshake and
 +  * the one control output the core owns (the Gewu redirect). */
 +class WuqingCoreIO(fetchParams: TLBundleParameters, dataParams: TLBundleParameters,
-+                   hartidBits: Int, resetVectorBits: Int) extends Bundle {
++                   hartidBits: Int, resetVectorBits: Int,
++                   useVM: Boolean = false) extends Bundle {
 +  val imem = new TLBundle(fetchParams)
 +  val dmem = new TLBundle(dataParams)
++  /** Architectural time base from `GewuTime` (Vast); 0 on Tiny. */
++  val timeValue = Input(UInt(64.W))
++  /** `cfx_pmem` command/status port (Vast). */
++  val pmem = if (useVM) Some(new PmemState(64)) else None
 +  val hartid = Input(UInt((hartidBits max 1).W))
 +  val resetVector = Input(UInt(resetVectorBits.W))
 +  val bootEnable = Input(Bool())
@@ -78,7 +84,7 @@ index 0000000..9f9333e
 +    "WuqingCore: the negotiated TileLink beat must equal the configured beatBytes")
 +
 +  val io = IO(new WuqingCoreIO(fetchEdge.bundle, dataEdge.bundle,
-+    hartidBits, resetVectorBits))
++    hartidBits, resetVectorBits, params.useVM))
 +  dontTouch(io)
 +
 +  // ---- elaboration-time parameter dump (evidence: §1.3 values) -----------
@@ -110,6 +116,16 @@ index 0000000..9f9333e
 +      s"monitor=${gewuParams.monitor} runModeReset=${gewuParams.runModeReset} " +
 +      s"runCfxReset=${gewuParams.runCfxReset}")
 +
++  for (port <- io.pmem; regs <- gewu.io.pmem) {
++    port.cmd.valid := regs.cmd.valid
++    port.cmd.bits := regs.cmd.bits
++    regs.cmd.ready := port.cmd.ready
++    regs.busy := port.busy
++    regs.done := port.done
++    regs.error := port.error
++  }
++  private val ptwEnable = gewu.io.ptw.map(_.enable).getOrElse(false.B)
++
 +  // ---- front end: s0/s1/s2/fq + IBuf -------------------------------------
 +  val frontend = Module(new WuqingFrontend(params))
 +  val ibuf = Module(new WuqingIBuf)
@@ -119,6 +135,199 @@ index 0000000..9f9333e
 +  val mem = Module(new WuqingMemory(params))
 +  val wb = Module(new WuqingWriteback(params))
 +  val mdu = Module(new WuqingMdu(params))
++  private val ptw =
++    if (params.useVM) Some(Module(new GewuPtw(gewuParams.ptw.get))) else None
++  private val vastFetch =
++    if (params.useVM) Some(Module(new WuqingVastFetch(fetchEdge, params))) else None
++  private val vastMem =
++    if (params.useVM) Some(Module(new WuqingVastMem(dataEdge, params))) else None
++
++  private val ptwReqValid = WireDefault(false.B)
++  private val ptwReqBits = WireDefault(0.U.asTypeOf(new GewuPtwRequest))
++  private val ptwCmdValid = WireDefault(false.B)
++  private val ptwCmdBits = WireDefault(0.U.asTypeOf(new GewuPtwCommand))
++  for (m <- ptw) {
++    m.io.runMode := gewu.io.runMode
++    m.io.ptbr := gewu.io.ptw.get.ptbr
++    m.io.asid := gewu.io.ptw.get.tlbAsid
++    m.io.req.valid := ptwReqValid
++    m.io.req.bits := ptwReqBits
++    m.io.cmd.valid := ptwCmdValid
++    m.io.cmd.bits := ptwCmdBits
++  }
++  for (m <- ptw; vm <- vastMem) {
++    vm.io.ptwMem.req <> m.io.mem.req
++    m.io.mem.resp <> vm.io.ptwMem.resp
++  }
++
++  if (params.useVM) {
++    val vf = vastFetch.get
++    val vm = vastMem.get
++    val m = ptw.get
++    vf.io.ptwEnable := ptwEnable
++    vm.io.ptwEnable := ptwEnable
++
++    wb.io.tlbAddrSize := gewu.io.ptw.get.tlbAddrSize
++
++    val ptwReqInFlight = RegInit(false.B)
++    val ptwCmdInFlight = RegInit(false.B)
++    val ptwOwner = RegInit(0.U(2.W))
++    val ptwRr = RegInit(false.B)
++
++    val cmdSIdle :: cmdSTlbReq :: cmdSTlbWait :: cmdSCachePick :: cmdSCacheIssue :: cmdSCacheWait :: Nil = Enum(6)
++    val cmdState = RegInit(cmdSIdle)
++    val ctlR = RegInit(0.U(64.W))
++    val startR = RegInit(0.U(64.W))
++    val sizeR = RegInit(0.U(64.W))
++    val pendIR = RegInit(false.B)
++    val pendDR = RegInit(false.B)
++    val toIR = RegInit(false.B)
++
++    val cmdDoneW = WireDefault(false.B)
++    val cmdFaultW = WireDefault(false.B)
++    val cmdInfoW = WireDefault(0.U(64.W))
++    wb.io.cfxCmdDone := cmdDoneW
++    wb.io.cfxCmdFault := cmdFaultW
++    wb.io.cfxCmdInfo := cmdInfoW
++
++    val tlbCmdWant = cmdState === cmdSTlbReq
++    val tlbCmdWait = cmdState === cmdSTlbWait
++    val ptwFree = !ptwReqInFlight && !ptwCmdInFlight
++    val grantFetch = ptwFree && !tlbCmdWant && !tlbCmdWait &&
++      vf.io.xlateReq.valid && (!vm.io.xlateReq.valid || !ptwRr)
++    val grantData = ptwFree && !tlbCmdWant && !tlbCmdWait &&
++      vm.io.xlateReq.valid && (!vf.io.xlateReq.valid || ptwRr)
++    vf.io.xlateReq.ready := grantFetch
++    vm.io.xlateReq.ready := grantData
++    ptwReqValid := grantFetch || grantData
++    ptwReqBits := Mux(grantFetch, vf.io.xlateReq.bits, vm.io.xlateReq.bits)
++    when(grantFetch || grantData) {
++      ptwReqInFlight := true.B
++      ptwOwner := Mux(grantFetch, 1.U(2.W), 2.U(2.W))
++      ptwRr := grantFetch
++    }
++    ptwCmdValid := ptwFree && tlbCmdWant
++    ptwCmdBits.op := ctlR(1, 0)
++    ptwCmdBits.scope := ctlR(3, 2)
++    ptwCmdBits.asidAny := ctlR(4)
++    ptwCmdBits.start := gewu.io.ptw.get.tlbAddrStart
++    ptwCmdBits.size := gewu.io.ptw.get.tlbAddrSize
++    when(ptwCmdValid) { ptwCmdInFlight := true.B }
++
++    vf.io.xlateResp.valid := m.io.resp.valid && ptwOwner === 1.U
++    vf.io.xlateResp.bits := m.io.resp.bits
++    vm.io.xlateResp.valid := m.io.resp.valid && ptwOwner === 2.U
++    vm.io.xlateResp.bits := m.io.resp.bits
++    when(m.io.resp.valid) {
++      ptwReqInFlight := false.B
++      ptwOwner := 0.U
++    }
++    when(m.io.cmdDone.valid) {
++      ptwCmdInFlight := false.B
++    }
++
++    val cacheEnable = gewu.io.cache.get.enable
++    val cacheStart = gewu.io.cache.get.addrStart
++    val cacheSize = gewu.io.cache.get.addrSize
++    val ctlIn = wb.io.cfxCmdData
++    val opIn = ctlIn(1, 0)
++    val selIn = ctlIn(15, 14)
++    val pendINow = selIn(1) && cacheEnable(0) && opIn =/= 1.U
++    val pendDNow = selIn(0) && cacheEnable(1) && params.useCache.B
++    val cacheNoop = opIn === 0.U || selIn === 0.U ||
++      (!pendINow && !pendDNow)
++
++    val icMaintBits = WireDefault(0.U.asTypeOf(new GewuCacheMaintCmd))
++    val dcMaintBits = WireDefault(0.U.asTypeOf(new GewuCacheMaintCmd))
++    icMaintBits.op := ctlR(1, 0)
++    icMaintBits.scope := ctlR(3, 2)
++    icMaintBits.addr := startR
++    icMaintBits.size := sizeR
++    dcMaintBits.op := ctlR(1, 0)
++    dcMaintBits.scope := ctlR(3, 2)
++    dcMaintBits.addr := startR
++    dcMaintBits.size := sizeR
++    val icMaintValid = cmdState === cmdSCacheIssue && toIR
++    val dcMaintValid = cmdState === cmdSCacheIssue && !toIR
++    vf.io.maint.cmd.valid := icMaintValid
++    vf.io.maint.cmd.bits := icMaintBits
++    vm.io.maint.cmd.valid := dcMaintValid
++    vm.io.maint.cmd.bits := dcMaintBits
++
++    when(cmdState === cmdSIdle) {
++      when(wb.io.cfxCmdValid) {
++        ctlR := wb.io.cfxCmdData
++        when(wb.io.cfxCmdKind) {
++          startR := cacheStart.pad(64)
++          sizeR := cacheSize
++          when(cacheNoop) {
++            cmdDoneW := true.B
++          }.otherwise {
++            pendIR := pendINow
++            pendDR := pendDNow
++            toIR := false.B
++            cmdState := cmdSCachePick
++          }
++        }.otherwise {
++          when(wb.io.cfxCmdData(1, 0) === 0.U) {
++            // `tlb_control` op = none is an unconditional no-op.
++            cmdDoneW := true.B
++          }.otherwise {
++            cmdState := cmdSTlbReq
++          }
++        }
++      }
++    }
++    when(cmdState === cmdSTlbReq) {
++      when(ptwFree) { cmdState := cmdSTlbWait }
++    }
++    when(cmdState === cmdSTlbWait) {
++      when(m.io.cmdDone.valid) {
++        cmdDoneW := true.B
++        cmdFaultW := m.io.cmdDone.bits.fault
++        cmdInfoW := m.io.cmdDone.bits.info
++        cmdState := cmdSIdle
++      }
++    }
++    when(cmdState === cmdSCachePick) {
++      when(pendIR) {
++        pendIR := false.B
++        toIR := true.B
++        cmdState := cmdSCacheIssue
++      }.elsewhen(pendDR) {
++        pendDR := false.B
++        toIR := false.B
++        cmdState := cmdSCacheIssue
++      }.otherwise {
++        cmdDoneW := true.B
++        cmdState := cmdSIdle
++      }
++    }
++    when(cmdState === cmdSCacheIssue) {
++      val ready = Mux(toIR, vf.io.maint.cmd.ready, vm.io.maint.cmd.ready)
++      when(ready) { cmdState := cmdSCacheWait }
++    }
++    when(cmdState === cmdSCacheWait) {
++      val done = Mux(toIR, vf.io.maint.done, vm.io.maint.done)
++      val err = Mux(toIR, vf.io.maint.error, vm.io.maint.error)
++      val errAddr = Mux(toIR, vf.io.maint.errorAddr, vm.io.maint.errorAddr)
++      when(done) {
++        when(err) {
++          cmdDoneW := true.B
++          cmdFaultW := true.B
++          cmdInfoW := errAddr
++          cmdState := cmdSIdle
++        }.otherwise {
++          cmdState := cmdSCachePick
++        }
++      }
++    }
++  } else {
++    wb.io.cfxCmdDone := false.B
++    wb.io.cfxCmdFault := false.B
++    wb.io.cfxCmdInfo := 0.U(64.W)
++    wb.io.tlbAddrSize := 0.U(64.W)
++  }
 +
 +  frontend.io.bootEnable := io.bootEnable
 +  frontend.io.resetVector := io.resetVector
@@ -201,10 +410,15 @@ index 0000000..9f9333e
 +  val boundarySeqR = RegInit(0.U(32.W))
 +  val boundaryIpR = RegInit(0.U(64.W))
 +  val memCtrlRedirect = mem.io.ctrlRedirectValid
-+  val pipeEmpty = !id2exValid && !ex2memValid && !mem.io.curValid &&
-+    !mem2wbValid && !wb.io.commitBusy && !wb.io.mduPending &&
-+    wb.io.wbqEmpty && !wbRedirect
-+  val intrRedirect = intrPending && intrStopR && pipeEmpty
++  val olderDrained = !mem.io.curValid && !mem2wbValid &&
++    !wb.io.commitBusy && !wb.io.mduPending && wb.io.wbqEmpty && !wbRedirect
++  val pipeEmpty = !id2exValid && !ex2memValid && olderDrained
++  // The interrupt boundary is the oldest uncommitted instruction: once every
++  // older instruction is drained, younger ID/EX entries are killed here rather
++  // than allowed to commit ahead of the handler.
++  val intrBoundaryNow =
++    if (params.useVM) intrPending && olderDrained else false.B
++  val intrRedirect = intrBoundaryNow || (intrPending && intrStopR && pipeEmpty)
 +  val memRedirect = memCtrlRedirect && !wbRedirect && !intrRedirect
 +  val flushYoung = memRedirect || wbRedirect || intrRedirect
 +  val intrIssueHold = intrPending || intrStopR
@@ -226,21 +440,18 @@ index 0000000..9f9333e
 +    boundaryIpR := wb.io.redirectTarget
 +  }
 +  when(intrRedirect) {
-+    assert(!id2exValid && !ex2memValid && !mem.io.curValid && !mem2wbValid,
++    assert(!mem.io.curValid && !mem2wbValid && !wb.io.commitBusy &&
++      !wb.io.mduPending && wb.io.wbqEmpty && !wbRedirect,
 +      "WuqingCore: interrupt taken before older pipeline instructions committed")
-+    assert(!wb.io.commitBusy,
-+      "WuqingCore: interrupt taken while WB busy")
-+    assert(!wb.io.mduPending,
-+      "WuqingCore: interrupt taken before MDU retired")
-+    assert(wb.io.wbqEmpty,
-+      "WuqingCore: interrupt taken with non-empty wbq")
 +  }
 +
 +  // ---- ID ----------------------------------------------------------------
 +  id.io.inValid := ibuf.io.out.valid
 +  id.io.inIp := ibuf.io.out.bits.ip
 +  id.io.inInst := ibuf.io.out.bits.inst
-+  id.io.inExc := ibuf.io.out.bits.exc.pad(16)
++  id.io.inExc := ibuf.io.out.bits.excCause
++  id.io.inExcInfo := ibuf.io.out.bits.excInfo
++  id.io.inExcDetail := ibuf.io.out.bits.excDetail
 +  ibuf.io.out.ready := id.io.inReady
 +  id.io.wbEn := wb.io.rfWe
 +  id.io.wbGrp := wb.io.rfGrp
@@ -354,6 +565,8 @@ index 0000000..9f9333e
 +    id2ex.dst1Grp := id.io.outDstInfo.grp1
 +    id2ex.wbCnt := id.io.outCtrl.wbCnt
 +    id2ex.excPre := id.io.outExcPre
++    id2ex.excInfo := id.io.outExcInfo
++    id2ex.excDetail := id.io.outExcDetail
 +    id2ex.lawIll := id.io.outIll
 +    id2ex.fpInfo := id.io.outFpInfo
 +    id2ex.dstInfo := id.io.outDstInfo
@@ -408,7 +621,7 @@ index 0000000..9f9333e
 +  mem.io.racnt := ras.io.racnt
 +  mem.io.mrptr := ras.io.mrptr
 +  mem.io.flush := wbRedirect || intrRedirect
-+  mem.io.hold := wb.io.commitBusy
++  mem.io.hold := wb.io.commitBusy || (if (params.useVM) intrIssueHold else false.B)
 +  wb.io.fcsr := fcsr
 +  wb.io.racnt := ras.io.racnt
 +  wb.io.mrptr := ras.io.mrptr
@@ -584,16 +797,21 @@ index 0000000..9f9333e
 +  gewu.io.escape.valid := wb.io.escapeValid
 +  gewu.io.escape.ha := wb.io.gewuEscapeHa
 +  gewu.io.escape.legalLat := wb.io.escapeLegalLat
++  wb.io.runMode := gewu.io.runMode
 +  gewu.io.intr.causeIp := boundaryIpR
 +  gewu.io.intr.ack := intrRedirect
-+  if (params.asyncIntrProfile) {
-+    val archTime = RegInit(0.U(64.W))
-+    archTime := archTime + 1.U
-+    gewu.io.hart.foreach { h =>
-+      h.timeValue := archTime
-+      h.retire := wb.io.commit && !wb.io.commitExc
-+    }
++  for (g <- gewu.io.ptw) {
++    g.faultValid := wb.io.ptwFaultValid
++    g.faultDetail := wb.io.ptwFaultDetail
 +  }
++  private val archTime = RegInit(0.U(64.W))
++  archTime := archTime + 1.U
++  private val hartTimeValue = if (params.useVM) io.timeValue else archTime
++  gewu.io.hart.foreach { h =>
++    h.timeValue := hartTimeValue
++    h.retire := wb.io.commit && !wb.io.commitExc
++  }
++  gewu.io.time.foreach { t => t.timeValue := io.timeValue }
 +  when(wb.io.gewuAddrEn) {
 +    assert(!(id.io.outValid && id.io.outReady &&
 +      id.io.outCtrl.cfx === WuqingCfx.CFX2RD.U),
@@ -637,112 +855,145 @@ index 0000000..9f9333e
 +    Mux(wbRedirect, wb.io.redirectTarget,
 +      Mux(intrRedirect, intrVector, mem.io.ctrlRedirectTarget))
 +
-+  // ---- fetch port (028) --------------------------------------------------
-+  private val fetchWindows: Seq[(BigInt, BigInt)] =
-+    params.bootromBase.zip(params.bootromSize).toSeq ++
-+      params.hmonBase.zip(params.hmonSize).toSeq ++
-+      params.loadWindows.getOrElse(Nil).map(w => (w.base, w.size))
-+  private val fetchAddr = frontend.io.reqBits.addr
-+  private val inWindow = fetchWindows.map { case (base, size) =>
-+    fetchAddr >= base.U(48.W) && fetchAddr < (base + size).U(48.W)
-+  }
-+  private val fetchOk =
-+    if (inWindow.isEmpty) false.B else VecInit(inWindow).asUInt.orR
-+  val (_, fetchBits) = fetchEdge.Get(
-+    frontend.io.reqBits.source, frontend.io.reqBits.addr,
-+    frontend.io.reqBits.lgSize)
-+  val fetchDenied = frontend.io.reqValid && !fetchOk
-+  io.imem.a.valid := frontend.io.reqValid && fetchOk
-+  io.imem.a.bits := fetchBits
-+  frontend.io.reqReady := Mux(fetchOk, io.imem.a.ready, true.B)
-+  val denyPend = RegInit(false.B)
-+  val denySource = RegInit(0.U(3.W))
-+  val denyFire = denyPend && !io.imem.d.valid
-+  when(fetchDenied) {
-+    denyPend := true.B
-+    denySource := frontend.io.reqBits.source
-+  }.elsewhen(denyFire) {
-+    denyPend := false.B
-+  }
-+  frontend.io.respValid := io.imem.d.valid || denyFire
-+  frontend.io.respBits.source :=
-+    Mux(io.imem.d.valid, io.imem.d.bits.source, denySource)
-+  frontend.io.respBits.data := Mux(io.imem.d.valid, io.imem.d.bits.data, 0.U)
-+  frontend.io.respBits.denied := Mux(io.imem.d.valid, io.imem.d.bits.denied, true.B)
-+  frontend.io.respBits.corrupt := Mux(io.imem.d.valid, io.imem.d.bits.corrupt, false.B)
-+  io.imem.d.ready := true.B
-+
++  // ---- fetch and data ports ------------------------------------------------
 +  ibuf.io.in <> frontend.io.out
 +  ibuf.io.flush := frontend.io.flushAll
 +
-+  // ---- data port ---------------------------------------------------------
-+  private val dataWindows: Seq[(BigInt, BigInt)] = fetchWindows
-+  private val dIdle :: dA :: dD :: Nil = Enum(3)
-+  val dState = RegInit(dIdle)
-+  val dReq = RegInit(0.U.asTypeOf(new WuqingMemReq))
-+  val dBeatAddr = RegInit(0.U(48.W))
-+  val dMask = RegInit(0.U(8.W))
-+  val dData = RegInit(0.U(64.W))
-+  val dDeny = RegInit(false.B)
-+  val dRespValid = RegInit(false.B)
-+  val dRespBits = RegInit(0.U.asTypeOf(new WuqingMemResp))
++  if (params.useVM) {
++    val vf = vastFetch.get
++    val vm = vastMem.get
++    vf.io.feReqValid := frontend.io.reqValid
++    vf.io.feReqBits := frontend.io.reqBits
++    frontend.io.reqReady := vf.io.feReqReady
++    frontend.io.respValid := vf.io.feRespValid
++    frontend.io.respBits := vf.io.feRespBits
++    io.imem <> vf.io.imem
 +
-+  mem.io.memReq.ready := dState === dIdle && !dRespValid
-+  when(mem.io.memReq.fire) {
-+    val r = mem.io.memReq.bits
-+    val bytes = 1.U << r.size
-+    val off = r.addr(2, 0)
-+    val ones = (1.U(9.W) << bytes) - 1.U
-+    // A non-zero `wmask` is the explicit byte-lane mask of a packed beat Put.
-+    val sizeMask = (ones(7, 0) << off)
-+    val mask = Mux(r.wmask =/= 0.U, r.wmask, sizeMask)
-+    // big-endian value bytes -> little-endian beat lanes
-+    val v = r.wdata
-+    val swapped = MuxLookup(r.size, v)(Seq(
-+      0.U -> v,
-+      1.U -> Cat(v(7, 0), v(15, 8)).pad(64),
-+      2.U -> Cat(v(7, 0), v(15, 8), v(23, 16), v(31, 24)).pad(64),
-+      3.U -> Cat(v(7, 0), v(15, 8), v(23, 16), v(31, 24),
-+        v(39, 32), v(47, 40), v(55, 48), v(63, 56))))
-+    val ok = if (dataWindows.isEmpty) false.B else VecInit(dataWindows.map {
-+      case (base, size) => r.addr >= base.U(48.W) && r.addr < (base + size).U(48.W)
-+    }).asUInt.orR
-+    dReq := r
-+    dBeatAddr := Cat(r.addr(47, 3), 0.U(3.W))
-+    dMask := mask
-+    dData := swapped << (off << 3)
-+    dDeny := !ok
-+    dState := Mux(ok, dA, dD)
-+    when(!ok) { dState := dD }
-+  }
-+  when(dState === dA) {
-+    val (getLegal, getBits) = dataEdge.Get(0.U, dBeatAddr, 3.U)
-+    val (putLegal, putBits) = dataEdge.Put(
-+      0.U, dBeatAddr, 3.U, dData, dMask)
-+    io.dmem.a.valid := true.B
-+    io.dmem.a.bits := Mux(dReq.we, putBits, getBits)
-+    when(io.dmem.a.ready) { dState := dD }
-+  }.otherwise {
-+    io.dmem.a.valid := false.B
-+    io.dmem.a.bits := 0.U.asTypeOf(io.dmem.a.bits)
-+  }
-+  io.dmem.d.ready := true.B
-+  when(dState === dD) {
-+    when(dDeny) {
-+      dRespBits.rdata := 0.U
-+      dRespBits.error := true.B
-+      dRespValid := true.B
-+      dState := dIdle
-+    }.elsewhen(io.dmem.d.valid) {
-+      dRespBits.rdata := io.dmem.d.bits.data
-+      dRespBits.error := io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
-+      dRespValid := true.B
-+      dState := dIdle
++    vm.io.req.valid := mem.io.memReq.valid
++    vm.io.req.bits := mem.io.memReq.bits
++    mem.io.memReq.ready := vm.io.req.ready
++    mem.io.memResp.valid := vm.io.resp.valid
++    mem.io.memResp.bits := vm.io.resp.bits
++    vm.io.resp.ready := mem.io.memResp.ready
++    io.dmem <> vm.io.dmem
++
++    mem.io.semiResp := io.semi.resp
++    io.semi.req := mem.io.semiReq
++  } else {
++    val fetchWindows: Seq[(BigInt, BigInt)] =
++      params.bootromBase.zip(params.bootromSize).toSeq ++
++        params.hmonBase.zip(params.hmonSize).toSeq ++
++        params.loadWindows.getOrElse(Nil).map(w => (w.base, w.size))
++    val fetchAddr = frontend.io.reqBits.addr
++    val inWindow = fetchWindows.map { case (base, size) =>
++      fetchAddr >= base.U(48.W) && fetchAddr < (base + size).U(48.W)
 +    }
++    val fetchOk =
++      if (inWindow.isEmpty) false.B else VecInit(inWindow).asUInt.orR
++    val (_, fetchBits) = fetchEdge.Get(
++      frontend.io.reqBits.source, frontend.io.reqBits.addr,
++      frontend.io.reqBits.lgSize)
++    val fetchDenied = frontend.io.reqValid && !fetchOk
++    io.imem.a.valid := frontend.io.reqValid && fetchOk
++    io.imem.a.bits := fetchBits
++    frontend.io.reqReady := Mux(fetchOk, io.imem.a.ready, true.B)
++    val denyPend = RegInit(false.B)
++    val denySource = RegInit(0.U(3.W))
++    val denyFire = denyPend && !io.imem.d.valid
++    when(fetchDenied) {
++      denyPend := true.B
++      denySource := frontend.io.reqBits.source
++    }.elsewhen(denyFire) {
++      denyPend := false.B
++    }
++    frontend.io.respValid := io.imem.d.valid || denyFire
++    frontend.io.respBits.source :=
++      Mux(io.imem.d.valid, io.imem.d.bits.source, denySource)
++    frontend.io.respBits.data := Mux(io.imem.d.valid, io.imem.d.bits.data, 0.U)
++    frontend.io.respBits.denied := Mux(io.imem.d.valid, io.imem.d.bits.denied, true.B)
++    frontend.io.respBits.corrupt := Mux(io.imem.d.valid, io.imem.d.bits.corrupt, false.B)
++    frontend.io.respBits.cause := 0.U(16.W)
++    frontend.io.respBits.info := 0.U(64.W)
++    frontend.io.respBits.detail := 0.U(16.W)
++    io.imem.d.ready := true.B
++
++    val dataWindows: Seq[(BigInt, BigInt)] = fetchWindows
++    val dIdle :: dA :: dD :: Nil = Enum(3)
++    val dState = RegInit(dIdle)
++    val dReq = RegInit(0.U.asTypeOf(new WuqingMemReq))
++    val dBeatAddr = RegInit(0.U(48.W))
++    val dMask = RegInit(0.U(8.W))
++    val dData = RegInit(0.U(64.W))
++    val dDeny = RegInit(false.B)
++    val dRespValid = RegInit(false.B)
++    val dRespBits = RegInit(0.U.asTypeOf(new WuqingMemResp))
++
++    mem.io.memReq.ready := dState === dIdle && !dRespValid
++    when(mem.io.memReq.fire) {
++      val r = mem.io.memReq.bits
++      val bytes = 1.U << r.size
++      val off = r.addr(2, 0)
++      val ones = (1.U(9.W) << bytes) - 1.U
++      val sizeMask = (ones(7, 0) << off)
++      val mask = Mux(r.wmask =/= 0.U, r.wmask, sizeMask)
++      val v = r.wdata
++      val swapped = MuxLookup(r.size, v)(Seq(
++        0.U -> v,
++        1.U -> Cat(v(7, 0), v(15, 8)).pad(64),
++        2.U -> Cat(v(7, 0), v(15, 8), v(23, 16), v(31, 24)).pad(64),
++        3.U -> Cat(v(7, 0), v(15, 8), v(23, 16), v(31, 24),
++          v(39, 32), v(47, 40), v(55, 48), v(63, 56))))
++      val ok = if (dataWindows.isEmpty) false.B else VecInit(dataWindows.map {
++        case (base, size) => r.addr >= base.U(48.W) && r.addr < (base + size).U(48.W)
++      }).asUInt.orR
++      dReq := r
++      dBeatAddr := Cat(r.addr(47, 3), 0.U(3.W))
++      dMask := mask
++      dData := swapped << (off << 3)
++      dDeny := !ok
++      dState := Mux(ok, dA, dD)
++      when(!ok) { dState := dD }
++    }
++    when(dState === dA) {
++      val (getLegal, getBits) = dataEdge.Get(0.U, dBeatAddr, 3.U)
++      val (putLegal, putBits) = dataEdge.Put(
++        0.U, dBeatAddr, 3.U, dData, dMask)
++      io.dmem.a.valid := true.B
++      io.dmem.a.bits := Mux(dReq.we, putBits, getBits)
++      when(io.dmem.a.ready) { dState := dD }
++    }.otherwise {
++      io.dmem.a.valid := false.B
++      io.dmem.a.bits := 0.U.asTypeOf(io.dmem.a.bits)
++    }
++    io.dmem.d.ready := true.B
++    when(dState === dD) {
++      when(dDeny) {
++        dRespBits.rdata := 0.U
++        dRespBits.error := true.B
++        dRespBits.cause := WuqingExc.CFXMEM.U(16.W)
++        dRespBits.info := Cat(0.U(16.W), dReq.vaddr)
++        dRespBits.ptwDetail := 0.U
++        dRespValid := true.B
++        dState := dIdle
++      }.elsewhen(io.dmem.d.valid) {
++        dRespBits.rdata := io.dmem.d.bits.data
++        dRespBits.error := io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
++        dRespBits.cause := Mux(io.dmem.d.bits.denied || io.dmem.d.bits.corrupt,
++          WuqingExc.CFXMEM.U(16.W), 0.U)
++        dRespBits.info := Mux(io.dmem.d.bits.denied || io.dmem.d.bits.corrupt,
++          Cat(0.U(16.W), dReq.vaddr), 0.U)
++        dRespBits.ptwDetail := 0.U
++        dRespValid := true.B
++        dState := dIdle
++      }
++    }
++    mem.io.memResp.valid := dRespValid
++    mem.io.memResp.bits := dRespBits
++    when(mem.io.memResp.fire) { dRespValid := false.B }
++
++    mem.io.semiResp := io.semi.resp
++    io.semi.req := mem.io.semiReq
 +  }
-+  mem.io.memResp.valid := dRespValid
-+  mem.io.memResp.bits := dRespBits
-+  when(mem.io.memResp.fire) { dRespValid := false.B }
 +
 +  // ---- halt --------------------------------------------------------------
 +  // `+halt-on-exc=1` is a simulation smoke cease: the Tiny BootROM's hmon
@@ -756,11 +1007,14 @@ index 0000000..9f9333e
 +  when(haltOnExc && wb.io.commit && wb.io.commitExc) {
 +    haltExc := true.B
 +  }
++  val powerHaltR = RegInit(false.B)
++  if (params.useVM) {
++    when(gewu.io.power.valid) { powerHaltR := true.B }
++  }
 +  // A fetch fault is delivered to ID as a precise exception entry (see
 +  // `WuqingFrontend`), so the core no longer stops here: the trap redirect
 +  // runs the handler.  `halt-exc` remains a simulation-only debug stop.
-+  io.halted := haltExc
-+  io.semi.req := 0.U.asTypeOf(new WumingSemiReq)
++  io.halted := haltExc || powerHaltR
 +
 +  // ---- simulation traces -------------------------------------------------
 +  private val traceWb =

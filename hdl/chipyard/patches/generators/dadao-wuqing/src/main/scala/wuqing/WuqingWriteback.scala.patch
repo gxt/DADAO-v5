@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..b266b3d
+index 0000000..cb5c6bd
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
-@@ -0,0 +1,642 @@
+@@ -0,0 +1,741 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md §2.6 / §5.2 /
@@ -30,6 +30,7 @@ index 0000000..b266b3d
 +import chisel3._
 +import chisel3.util._
 +import freechips.rocketchip.util.PlusArg
++import gewu.GewuPtwDetail
 +
 +class WuqingWritebackIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingMemToWb))
@@ -136,6 +137,20 @@ index 0000000..b266b3d
 +  val escapeValid = Output(Bool())
 +  val escapeHa = Output(UInt(6.W))
 +  val escapeLegalLat = Output(Bool())
++  /** Write-execute command handoff (`cfx_ptw_tlb_control` / `cfx_cache_ctrl`). */
++  val cfxCmdValid = Output(Bool())
++  val cfxCmdKind = Output(Bool())
++  val cfxCmdData = Output(UInt(64.W))
++  val cfxCmdDone = Input(Bool())
++  val cfxCmdFault = Input(Bool())
++  val cfxCmdInfo = Input(UInt(64.W))
++  /** PTW fault detail pulse for `cfx_ptw cg8 rc4` at exception commit. */
++  val ptwFaultValid = Output(Bool())
++  val ptwFaultDetail = Output(UInt(16.W))
++  /** `cfx_ptw_tlb_addr_size` for the `tlb_control` encoding check. */
++  val tlbAddrSize = Input(UInt(64.W))
++  /** Current run mode (cfx2 trace, matches the `cfx2 ... mode=` log face). */
++  val runMode = Input(UInt(2.W))
 +  // Gewu commit pending / single-port arbitration
 +  val cfxPortBusy = Output(Bool())
 +  val cfxWriteBusy = Output(Bool())
@@ -159,7 +174,7 @@ index 0000000..b266b3d
 +  wbq.io.killValid := io.killValid
 +  wbq.io.killSeq := io.killSeq
 +
-+  val sIdle :: sCheck :: sEvent :: sPush :: Nil = Enum(4)
++  val sIdle :: sCheck :: sCmd :: sEvent :: sPush :: Nil = Enum(5)
 +  val state = RegInit(sIdle)
 +  val cur = RegInit(0.U.asTypeOf(new WuqingMemToWb))
 +  val pushIdx = RegInit(0.U(7.W))
@@ -187,12 +202,32 @@ index 0000000..b266b3d
 +  val cfxPendingReg = RegInit(false.B)
 +  val cfxOwnerSeqReg = RegInit(0.U(32.W))
 +  val holdCountR = RegInit(0.U(8.W))
++  val cmdFaultR = RegInit(false.B)
++  val cmdInfoR = RegInit(0.U(64.W))
++  val cmdOkR = RegInit(false.B)
++  val localRedirR = RegInit(false.B)
++  val localTargetR = RegInit(0.U(64.W))
++  val localSeqR = RegInit(0.U(32.W))
 +
 +  def isCfxWriter(cfx: UInt): Bool =
 +    cfx === WuqingCfx.CFX2RC.U || cfx === WuqingCfx.TRAP.U ||
 +      cfx === WuqingCfx.ESCAPE.U
 +
 +  val c = io.in.bits
++
++  // ---- write-execute cfx registers ----------------------------------------
++  val isTlbCtrlInstr = cur.cfx === WuqingCfx.CFX2RC.U &&
++    cur.cfxHa === WuqingCfxHa.ptw.U && cur.cfxCg === 12.U && cur.cfxRc === 0.U
++  val isCacheCtrlInstr = cur.cfx === WuqingCfx.CFX2RC.U &&
++    cur.cfxHa === WuqingCfxHa.cache.U && cur.cfxCg === 8.U && cur.cfxRc === 9.U
++  val tlbCtlWord = cur.cfxWdata
++  val tlbCtlIllegal = isTlbCtrlInstr && tlbCtlWord(1, 0) =/= 0.U &&
++    (tlbCtlWord(3, 2) === 3.U ||
++      (tlbCtlWord(3, 2) === 2.U && io.tlbAddrSize === 0.U))
++  val writeExecInstr = params.useVM.B && (isTlbCtrlInstr || isCacheCtrlInstr)
++  io.cfxCmdValid := state === sCmd
++  io.cfxCmdKind := isCacheCtrlInstr
++  io.cfxCmdData := cur.cfxWdata
 +
 +  // ---- unified write-back result queue (MDU completions) -------------------
 +  val resDepth = 2
@@ -228,7 +263,12 @@ index 0000000..b266b3d
 +
 +  // Record the checked/committed instruction.  `c` is MEM's mem2wb register;
 +  // `cur` is the WB copy used once the check/event state owns the instruction.
-+  when(startGewu) { cur := c }
++  when(startGewu) {
++    cur := c
++    cmdFaultR := false.B
++    cmdInfoR := 0.U
++    cmdOkR := false.B
++  }
 +  when(eventFire) {
 +    assert(io.in.bits.seq === cur.seq,
 +      "WuqingWriteback: commit record changed while checking")
@@ -242,6 +282,10 @@ index 0000000..b266b3d
 +  when(io.gewuAddrEn) {
 +    assert(state === sCheck || state === sEvent,
 +      "WuqingWriteback: Gewu addr outside check/event state")
++  }
++  when(state === sCmd) {
++    assert(cfxPendingReg,
++      "WuqingWriteback: write-execute command without pending owner")
 +  }
 +
 +  val eff = Mux(state === sEvent, cur, c)
@@ -258,28 +302,39 @@ index 0000000..b266b3d
 +  val trapOk = cfxTrap && chkImplemented && !chkTrapDenied
 +  val escapeFault = cfxEscape && (!chkImplemented || !chkEscapeLegal)
 +  val escapeOk = cfxEscape && chkImplemented && chkEscapeLegal
-+  val cfx2rcFault = cfxCfx2rc && (chkPermDenied || !chkWriteOk)
-+  val cfx2rcOk = cfxCfx2rc && !chkPermDenied && chkWriteOk
-+  val excEvent = curExc || trapFault || trapOk || escapeFault || cfx2rcFault
++  val cmdFault = cmdFaultR
++  val cfx2rcFault = cfxCfx2rc && (chkPermDenied || !chkWriteOk || tlbCtlIllegal)
++  val cfx2rcOk = cfxCfx2rc && !chkPermDenied && chkWriteOk &&
++    !tlbCtlIllegal && !cmdFault
++  val cmdExc = cmdFault
++  val excEvent = curExc || trapFault || trapOk || escapeFault || cfx2rcFault ||
++    cmdExc
 +  val escapeEvent = escapeOk
 +  val cfxWriteEvent = cfx2rcOk
 +  val eventRedirect = excEvent || escapeEvent
 +
-+  val trapCause = Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
-+    WuqingExc.CFXPERM.U(64.W))
++  val trapCause =
++    if (params.useVM) Mux(!chkImplemented, WuqingExc.CFXREG.U(64.W),
++      WuqingExc.CFXPERM.U(64.W))
++    else Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
++      WuqingExc.CFXPERM.U(64.W))
 +  val trapInfo = Mux(!chkImplemented, cur.inst.pad(64), cur.ip)
-+  val escapeCause = Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
-+    WuqingExc.CFXESC.U(64.W))
++  val escapeCause =
++    if (params.useVM) WuqingExc.CFXESC.U(64.W)
++    else Mux(!chkImplemented, WuqingExc.ILLI.U(64.W),
++      WuqingExc.CFXESC.U(64.W))
 +  val cfx2rcCause = Mux(chkPermDenied, WuqingExc.CFXPERM.U(64.W),
 +    WuqingExc.CFXREG.U(64.W))
 +  val cfx2rcInfo = Mux(chkPermDenied, cur.ip, cur.inst.pad(64))
 +  val excpCauseNow = MuxCase(0.U(64.W), Seq(
++    cmdExc -> WuqingExc.PTWFAULT.U(64.W),
 +    curExc -> cur.exc.pad(64),
 +    trapOk -> WuqingExc.CFXTRAP.U(64.W),
 +    trapFault -> trapCause,
 +    escapeFault -> escapeCause,
 +    cfx2rcFault -> cfx2rcCause))
 +  val excpInfoNow = MuxCase(0.U(64.W), Seq(
++    cmdExc -> cmdInfoR,
 +    curExc -> cur.excInfo,
 +    trapOk -> cur.inst.pad(64),
 +    trapFault -> trapInfo,
@@ -287,11 +342,16 @@ index 0000000..b266b3d
 +    cfx2rcFault -> cfx2rcInfo))
 +  val excpTargetSelNow = MuxCase(0.U(2.W), Seq(
 +    trapOk -> 2.U,
-+    (escapeFault && chkImplemented) -> 1.U))
++    (escapeFault && (params.useVM.B || chkImplemented)) -> 1.U))
 +  val excpTargetHaNow = Mux(trapOk, cur.cfxHa, 0.U)
++  val excpPtwFaultNow = excEvent &&
++    ((excpCauseNow & WuqingExc.PTWFAULT.U(64.W)) =/= 0.U)
++  val excpPtwDetailNow =
++    Mux(cmdExc, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR),
++      cur.excDetail)
 +  val excExcCfx = Mux(curExc, io.gewuMonitorHa,
 +    Mux(trapOk, cur.cfxHa,
-+      Mux(escapeFault && chkImplemented && chkRan, chkCurCfx,
++      Mux(escapeFault && (params.useVM.B || chkImplemented) && chkRan, chkCurCfx,
 +        Mux(chkRan, chkMonitorHa, io.gewuMonitorHa))))
 +
 +  // Single `addr` port: WB drives it from its registered `cur` only while the
@@ -313,6 +373,8 @@ index 0000000..b266b3d
 +  io.escapeValid := eventFire && escapeEvent
 +  io.escapeHa := cur.cfxHa
 +  io.escapeLegalLat := chkEscapeLegal
++  io.ptwFaultValid := eventFire && excpPtwFaultNow
++  io.ptwFaultDetail := excpPtwDetailNow
 +
 +  when(state === sCheck) {
 +    chkRan := true.B
@@ -346,7 +408,8 @@ index 0000000..b266b3d
 +    assert(io.gewuWEn || io.excpValid || io.escapeValid,
 +      "WuqingWriteback: Gewu commit path without write/event")
 +  }
-+  when(cfxPendingReg && !(state === sCheck || state === sEvent || redirWaitR)) {
++  when(cfxPendingReg && !(state === sCheck || state === sCmd ||
++      state === sEvent || redirWaitR)) {
 +    assert(false.B, "WuqingWriteback: cfx pending cleared early")
 +  }
 +
@@ -375,9 +438,12 @@ index 0000000..b266b3d
 +  }.elsewhen(redirWaitR) {
 +    holdCountR := holdCountR + 1.U
 +  }
-+  io.redirectValid := redirectPulse
-+  io.redirectTarget := redirTargetR
-+  io.redirectSeq := redirSeqR
++  val localRedirectPulse = localRedirR && state === sIdle && !redirWaitR &&
++    wbq.io.empty
++  io.redirectValid := redirectPulse || localRedirectPulse
++  io.redirectTarget := Mux(localRedirectPulse, localTargetR, redirTargetR)
++  io.redirectSeq := Mux(localRedirectPulse, localSeqR, redirSeqR)
++  when(localRedirectPulse) { localRedirR := false.B }
 +  when(redirectPulse) {
 +    assert(redirGotR,
 +      "WuqingWriteback: redirect before Gewu registered redirect.valid")
@@ -432,8 +498,26 @@ index 0000000..b266b3d
 +      state := sEvent
 +    }
 +  }
-+  when(state === sCheck) { state := sEvent }
++  when(state === sCheck) {
++    state := Mux(writeExecInstr && io.gewuWriteOk && !io.gewuPermDenied &&
++      !tlbCtlIllegal, sCmd, sEvent)
++  }
++  when(state === sCmd) {
++    when(io.cfxCmdDone) {
++      cmdFaultR := io.cfxCmdFault
++      cmdInfoR := io.cfxCmdInfo
++      cmdOkR := !io.cfxCmdFault
++      state := sEvent
++    }
++  }
 +  when(eventFire) {
++    cmdFaultR := false.B
++    when(cmdOkR) {
++      localRedirR := true.B
++      localTargetR := cur.ip + 4.U
++      localSeqR := cur.seq
++      cmdOkR := false.B
++    }
 +    when(wrCount =/= 0.U) {
 +      assert(wrCount <= 64.U, "WuqingWriteback: too many write entries")
 +      pushIdx := 0.U
@@ -485,7 +569,7 @@ index 0000000..b266b3d
 +      pushCommitted := false.B
 +    }
 +  }
-+  io.commitBusy := state =/= sIdle || redirWaitR
++  io.commitBusy := state =/= sIdle || redirWaitR || localRedirR
 +  io.mduPending := (resQCount =/= 0.U) || (state === sPush && pushIsMdu)
 +  io.rf0Push := wbq.io.push.fire && wbq.io.push.bits.grp === WuqingRegGrp.RF.U &&
 +    wbq.io.push.bits.idx === 0.U
@@ -580,7 +664,22 @@ index 0000000..b266b3d
 +  when(redirectPulse) {
 +    ipReg := redirTargetR
 +  }
++  when(localRedirectPulse) {
++    ipReg := localTargetR
++  }
 +  io.ip := ipReg
++
++  // ---- cfx2 access trace (consumed by the RTL arch carriers) --------------
++  when(fire && (eff.cfx === WuqingCfx.CFX2RD.U ||
++    eff.cfx === WuqingCfx.CFX2RC.U)) {
++    val isW = eff.cfx === WuqingCfx.CFX2RC.U
++    val okNow = Mux(isW, chkWriteOk && !chkPermDenied && !cmdFault,
++      eff.exc === 0.U)
++    printf(p"WuqingCore: cfx2 ip=0x${Hexadecimal(eff.ip(47, 0))} " +
++      p"ha=${eff.cfxHa} cg=${eff.cfxCg} rc=${eff.cfxRc} " +
++      p"write=${isW} ok=${okNow} mode=${io.runMode} " +
++      p"data=0x${Hexadecimal(eff.res0)} wdata=0x${Hexadecimal(eff.cfxWdata)}\n")
++  }
 +
 +  // ---- Gewu commit / holding trace (report-only, optional plusarg) --------
 +  val traceGewu =

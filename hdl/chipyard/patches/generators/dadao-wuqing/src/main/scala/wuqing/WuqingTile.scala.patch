@@ -1,18 +1,19 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
 new file mode 100644
-index 0000000..fcf5fed
+index 0000000..7db1272
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,190 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" tile shell.
 +//
 +// `WuqingTile` borrows `BaseTile`'s wiring abstractions (hartid / reset vector
 +// / interrupt / TileLink ports) exactly like `WumingTile`; the core inside is
-+// the sequential pipeline of `WuqingCore`.  The tile has no loader and no
-+// semihosting responder yet (the skeleton does not execute instructions); the
-+// core's two TileLink client ports go straight to the tile's port xbar.
++// the sequential pipeline of `WuqingCore`.  The tile carries the shared
++// `WumingLoadMem` loader, `WumingSemi` responder and, when translating, the
++// `GewuPmem` engine on its own TileLink client port; the core's ports join
++// the tile's port xbar alongside them.
 +
 +package wuqing
 +
@@ -24,6 +25,7 @@ index 0000000..fcf5fed
 +import freechips.rocketchip.subsystem._
 +import freechips.rocketchip.tile._
 +import freechips.rocketchip.tilelink._
++import gewu.{GewuPmem, GewuPmemEngineParams, GewuTime}
 +import wuming.common.{WumingLoadMem, WumingLoadMemParams, WumingSemi, WumingSemiParams}
 +
 +class WuqingTile(
@@ -48,14 +50,11 @@ index 0000000..fcf5fed
 +  intSinkNode := intXbar.intnode
 +  val intOutwardNode: Option[IntOutwardNode] = None
 +
-+  // ---- the core's two TileLink master ports -----------------------------
-+  // Fetch and data are separate clients (the wuming ruling "取指和访存应该用
-+  // 两个 tilelink" carries over): a stalled data access never blocks fetch.
-+  // Both are independent *clients*, so their client-local source IDs may both
-+  // start at 0; the port xbar remaps them.
-+  // The fetch port carries one source id per fetch beat so
-+  // the front end can keep `fetchBeats` requests in flight (§2.1); the data
-+  // port stays single-id until the MEM task.
++  // ---- the core's TileLink master ports ---------------------------------
++  // Fetch and data are separate clients: a stalled data access never blocks
++  // fetch.  The fetch port carries one source id per fetch beat so the front
++  // end can keep `fetchBeats` requests in flight (§2.1); the data port stays
++  // single-id.
 +  private val fetchSources = wuqingTileParams.wuqingParams.fetchBeats
 +  val fetchMasterNode: TLClientNode = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(
 +    TLMasterParameters.v1(
@@ -68,9 +67,18 @@ index 0000000..fcf5fed
 +      sourceId = IdRange(0, 1),
 +      requestFifo = true)))))
 +
++  // The cfx_pmem DMA client, present only on the translating machine.
++  val pmemMasterNode: Option[TLClientNode] =
++    if (wuqingTileParams.wuqingParams.useVM) Some(TLClientNode(Seq(
++      TLMasterPortParameters.v1(Seq(TLMasterParameters.v1(
++        name = s"WuqingCorePmem ${tileId}",
++        sourceId = IdRange(0, 1),
++        requestFifo = true)))))) else None
++
 +  private val portXbar = TLXbar()
 +  portXbar := fetchMasterNode
 +  portXbar := dataMasterNode
++  pmemMasterNode.foreach(n => portXbar := n)
 +
 +  // ---- `+loadmem=` boot loader (T2a: reuse `wuming.common.WumingLoadMem`) --
 +  // The DADAO machine has no SimDRAM: the loader streams the ELF to the SRAM
@@ -114,6 +122,7 @@ index 0000000..fcf5fed
 +class WuqingTileModuleImp(outer: WuqingTile) extends BaseTileModuleImp(outer) {
 +  val (fetchTl, fetchEdge) = outer.fetchMasterNode.out(0)
 +  val (dataTl, dataEdge) = outer.dataMasterNode.out(0)
++  val pmemOut: Option[(TLBundle, TLEdgeOut)] = outer.pmemMasterNode.map(_.out(0))
 +
 +  val hartidBits = outer.hartIdSinkNode.bundle.getWidth
 +  val resetVectorBits = outer.resetVectorSinkNode.bundle.getWidth
@@ -127,6 +136,36 @@ index 0000000..fcf5fed
 +  val core = Module(new WuqingCore(
 +    fetchEdge, dataEdge, outer.wuqingTileParams.wuqingParams,
 +    hartidBits, resetVectorBits))
++
++  private val gewuParams = WuqingGewuParams(outer.wuqingTileParams.wuqingParams)
++  val timeGen: Option[GewuTime] =
++    if (outer.wuqingTileParams.wuqingParams.useVM)
++      Some(Module(new GewuTime(gewuParams.time.get)))
++    else None
++  core.io.timeValue := timeGen.map(_.io.timeValue).getOrElse(0.U(64.W))
++
++  require(pmemOut.isDefined == core.io.pmem.isDefined,
++    "WuqingTile: the cfx_pmem client and the core's command port must exist together")
++  for ((tl, edge) <- pmemOut; port <- core.io.pmem) {
++    val base = outer.wuqingTileParams.wuqingParams.pmemBase.getOrElse(
++      throw new IllegalArgumentException(
++        "WuqingTile: cfx_pmem needs a pmemBase from the address map"))
++    val eng = Module(new GewuPmem(
++      GewuPmemEngineParams(sramBase = base,
++        sramOffset = gewuParams.pmem.get.sramOffset), edge))
++    eng.io.start.valid := port.cmd.valid
++    eng.io.start.bits := port.cmd.bits
++    port.cmd.ready := eng.io.start.ready
++    port.busy := eng.io.busy
++    port.done := eng.io.done
++    port.error := eng.io.error
++    tl.a.valid := eng.io.tl.a.valid
++    tl.a.bits := eng.io.tl.a.bits
++    eng.io.tl.a.ready := tl.a.ready
++    eng.io.tl.d.valid := tl.d.valid
++    eng.io.tl.d.bits := tl.d.bits
++    tl.d.ready := eng.io.tl.d.ready
++  }
 +
 +  fetchTl.a.valid := core.io.imem.a.valid
 +  fetchTl.a.bits := core.io.imem.a.bits

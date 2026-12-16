@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..a41a3d5
+index 0000000..1946a3c
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,437 @@
+@@ -0,0 +1,463 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID,
@@ -57,6 +57,8 @@ index 0000000..a41a3d5
 +  val inIp = Input(UInt(64.W))
 +  val inInst = Input(UInt(32.W))
 +  val inExc = Input(UInt(16.W))
++  val inExcInfo = Input(UInt(64.W))
++  val inExcDetail = Input(UInt(16.W))
 +  val flush = Input(Bool())
 +  // to EX (captured by the id2ex register)
 +  val outValid = Output(Bool())
@@ -74,6 +76,8 @@ index 0000000..a41a3d5
 +  val outByPassExC = Output(Bool())
 +  val outByPassExDstOld = Output(Bool())
 +  val outExcPre = Output(UInt(16.W))
++  val outExcInfo = Output(UInt(64.W))
++  val outExcDetail = Output(UInt(16.W))
 +  /** ILLI legality of the instruction in this ID cycle (`WuqingLaw.ill`). */
 +  val outIll = Output(Bool())
 +  /** FP form decode of the instruction in this ID cycle. */
@@ -174,6 +178,8 @@ index 0000000..a41a3d5
 +  val qIp = RegInit(0.U(64.W))
 +  val qInst = RegInit(0.U(32.W))
 +  val qExc = RegInit(0.U(16.W))
++  val qExcInfo = RegInit(0.U(64.W))
++  val qExcDetail = RegInit(0.U(16.W))
 +  val qValA = RegInit(0.U(64.W))
 +  val qValB = RegInit(0.U(64.W))
 +  val qDstOld = RegInit(0.U(64.W))
@@ -186,10 +192,26 @@ index 0000000..a41a3d5
 +  val illNow = WuqingLaw.ill(dec, io.inInst, fpNow)
 +  val dstInfoNow = WuqingDst.planned(dec, io.inInst)
 +
-+  val phaseCtrl = Mux(thirdPhase, qCtrl, dec)
++  // Kaiwu-Vast semihosting trap: service number in rd16, block pointer in
++  // rb16 (`contract-semihosting` calling convention).
++  val semiWin = params.useVM.B && dec.cfx === WuqingCfx.TRAP.U &&
++    dec.cfxHa === 3.U && io.inInst(17, 8) === "h3ff".U(10.W)
++  val decEff = WireDefault(dec)
++  when(semiWin) {
++    decEff.srcAValid := true.B
++    decEff.srcAGrp := WuqingRegGrp.RD.U
++    decEff.srcAIdx := 16.U
++    decEff.srcBValid := true.B
++    decEff.srcBGrp := WuqingRegGrp.RB.U
++    decEff.srcBIdx := 16.U
++  }
++
++  val phaseCtrl = Mux(thirdPhase, qCtrl, decEff)
 +  val phaseIp = Mux(thirdPhase, qIp, io.inIp)
 +  val phaseInst = Mux(thirdPhase, qInst, io.inInst)
 +  val phaseExc = Mux(thirdPhase, qExc, io.inExc)
++  val phaseExcInfo = Mux(thirdPhase, qExcInfo, io.inExcInfo)
++  val phaseExcDetail = Mux(thirdPhase, qExcDetail, io.inExcDetail)
 +  val phaseFpInfo = Mux(thirdPhase, qFpInfo, fpNow)
 +  val phaseIll = Mux(thirdPhase, qIll, illNow)
 +  val phaseDstInfo = Mux(thirdPhase, qDstInfo, dstInfoNow)
@@ -407,6 +429,8 @@ index 0000000..a41a3d5
 +    qIp := io.inIp
 +    qInst := io.inInst
 +    qExc := io.inExc
++    qExcInfo := io.inExcInfo
++    qExcDetail := io.inExcDetail
 +    qValA := resA._1
 +    qValB := resB._1
 +    qDstOld := resDst._1
@@ -421,6 +445,8 @@ index 0000000..a41a3d5
 +  io.outIp := phaseIp
 +  io.outInst := phaseInst
 +  io.outExcPre := phaseExc
++  io.outExcInfo := phaseExcInfo
++  io.outExcDetail := phaseExcDetail
 +  io.outFpInfo := phaseFpInfo
 +  io.outIll := phaseIll
 +  io.outDstInfo := phaseDstInfo

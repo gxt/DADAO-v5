@@ -61,5 +61,7 @@ generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingRas.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingTile.scala.patch
+generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala.patch
+generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala.patch
 generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala.patch

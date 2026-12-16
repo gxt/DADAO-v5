@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..bd3ea6b
+index 0000000..60e4ef7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,742 @@
+@@ -0,0 +1,743 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage,
@@ -468,8 +468,7 @@ index 0000000..bd3ea6b
 +  val isIdiv = c.alu === WuqingAlu.DIV.U || c.alu === WuqingAlu.REM.U
 +  val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
 +  val isMc = isImul || isIdiv || isFp
-+  val fetchExc = Mux(in.excPre === 1.U, WuqingExc.IALIGN.U,
-+    Mux(in.excPre =/= 0.U, WuqingExc.CFXMEM.U, WuqingExc.NONE.U))
++  val fetchExc = in.excPre
 +
 +  /** ILLI legality, evaluated in ID (`WuqingLaw`) and registered at the
 +    * ID->EX boundary.  Register indices and the immediate are the only inputs,
@@ -701,7 +700,9 @@ index 0000000..bd3ea6b
 +        Mux(blkMalignNow, Cat(0.U(16.W), blkAddr(47, 0)),
 +          Mux(cfxReadExc === WuqingExc.CFXPERM.U, ip, in.inst.pad(64))))))
 +  out.exc := Mux(fetchExc =/= WuqingExc.NONE.U, fetchExc, crExc)
-+  out.excInfo := Mux(fetchExc =/= WuqingExc.NONE.U, ip, crExcInfo)
++  out.excInfo := Mux(fetchExc =/= WuqingExc.NONE.U, in.excInfo, crExcInfo)
++  out.excDetail := Mux(fetchExc =/= WuqingExc.NONE.U, in.excDetail,
++    0.U(16.W))
 +
 +  // Destination metadata for the MEM/WB forwarding tiers, hazards and the WB
 +  // scoreboard set.  It reflects this cycle's actual suppression (`CND`

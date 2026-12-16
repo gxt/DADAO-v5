@@ -1,0 +1,426 @@
+diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala
+new file mode 100644
+index 0000000..88283e3
+--- /dev/null
++++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala
+@@ -0,0 +1,420 @@
++// See LICENSE for license details.
++//
++// Kaiwu-Vast data path for `wuqing`: address-class routing, PTW translation,
++// the shared `GewuCache` data side, the PTW page-table cache port and the
++// `cfx5` maintenance port.  The core-internal windows keep the Tiny direct
++// TileLink beat; translated beats use the cache (write-back / write-allocate)
++// or a direct physical beat when the cache is disabled.
++
++package wuqing
++
++import chisel3._
++import chisel3.util._
++import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
++import gewu.{GewuCache, GewuCacheGeometry, GewuCacheMaintCmd,
++  GewuCacheRequest, GewuCacheResponse, GewuPtwMemReq, GewuPtwMemResp,
++  GewuPtwRequest, GewuPtwResponse}
++
++class WuqingVastMem(
++  dataEdge: TLEdgeOut,
++  params: WuqingParams
++) extends Module {
++  private val addrBits = dataEdge.bundle.addressBits
++  private val srcBits = dataEdge.bundle.sourceBits
++  require(addrBits >= 48, "WuqingVastMem: 48-bit memory addresses")
++
++  val io = IO(new Bundle {
++    val req = Flipped(Decoupled(new WuqingMemReq))
++    val resp = Decoupled(new WuqingMemResp)
++    val dmem = new TLBundle(dataEdge.bundle)
++    val xlateReq = Decoupled(new GewuPtwRequest)
++    val xlateResp = Flipped(Valid(new GewuPtwResponse))
++    val ptwEnable = Input(Bool())
++    val ptwMem = new Bundle {
++      val req = Flipped(Decoupled(new GewuPtwMemReq))
++      val resp = Valid(new GewuPtwMemResp)
++    }
++    val maint = new Bundle {
++      val cmd = Flipped(Decoupled(new GewuCacheMaintCmd))
++      val done = Output(Bool())
++      val error = Output(Bool())
++      val errorAddr = Output(UInt(64.W))
++    }
++  })
++
++  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
++    throw new IllegalArgumentException(
++      s"WuqingVastMem: $what must be configured from the machine address map"))
++  private val hmonBaseValue = required(params.hmonBase, "hmonBase")
++  private val hmonSizeValue = required(params.hmonSize, "hmonSize")
++  private val bootromBaseValue = required(params.bootromBase, "bootromBase")
++  private val bootromSizeValue = required(params.bootromSize, "bootromSize")
++  private val paRamBaseValue = required(params.paRamBase, "paRamBase")
++  private val paRamSizeValue = required(params.paRamSize, "paRamSize")
++  private val loadWindows = required(params.loadWindows, "loadWindows")
++    .map(w => (w.base, w.size))
++  private val vastSramValues: Seq[(BigInt, BigInt)] = if (params.useVM) Seq(
++    (params.smonBase, params.smonSize),
++    (params.ptwBase, params.ptwSize),
++    (params.cacheBase, params.cacheSize),
++    (params.hartBase, params.hartSize),
++    (params.pmemBase, params.pmemSize),
++    (params.uartBase, params.uartSize),
++    (params.timeBase, params.timeSize),
++    (params.powerBase, params.powerSize)
++  ).zipWithIndex.map { case ((b, z), i) =>
++    (required(b, s"sumBase$i"), required(z, s"sumSize$i"))
++  } else Seq.empty
++  private val specWindows: Seq[(BigInt, BigInt)] =
++    loadWindows ++ vastSramValues :+
++      (bootromBaseValue, bootromSizeValue) :+ (hmonBaseValue, hmonSizeValue)
++
++  private def inWindow(x: UInt, base: BigInt, size: BigInt): Bool =
++    x >= base.U(64.W) && x < (base + size).U(64.W)
++  private def inSpecWindow(x: UInt): Bool =
++    specWindows.map { case (b, z) => inWindow(x, b, z) }.reduce(_ || _)
++  private def memWindow(x: UInt): Bool = x(47, 42) === 0.U
++  private def paBacked(x: UInt): Bool =
++    inWindow(x, paRamBaseValue, paRamSizeValue) ||
++      inWindow(x, bootromBaseValue, bootromSizeValue)
++  private def byteSwap(v: UInt): UInt =
++    Cat((0 until 8).map(i => v(8 * i + 7, 8 * i)))
++
++  private val dcache: Option[GewuCache] =
++    if (params.useCache) Some(Module(new GewuCache(
++      GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64,
++        writeBack = true, withDirty = true, label = "dcache"),
++      dataEdge, srcBits)))
++    else None
++
++  private val sIdle :: sXlateReq :: sXlateWait :: sCacheReq :: sCacheWait :: sDirectA :: sDirectD :: sResp :: Nil = Enum(8)
++  val state = RegInit(sIdle)
++  private val pIdle :: pReq :: pWait :: pResp :: Nil = Enum(4)
++  val ptwState = RegInit(pIdle)
++
++  val reqAddrR = RegInit(0.U(48.W))
++  val reqVAddrR = RegInit(0.U(64.W))
++  val reqAddr64R = RegInit(0.U(64.W))
++  val reqWeR = RegInit(false.B)
++  val dataR = RegInit(0.U(64.W))
++  val maskR = RegInit(0.U(8.W))
++  val busAddrR = RegInit(0.U(64.W))
++  val vaBeatR = RegInit(0.U(64.W))
++
++  val respDataR = RegInit(0.U(64.W))
++  val respErrorR = RegInit(false.B)
++  val respCauseR = RegInit(0.U(16.W))
++  val respInfoR = RegInit(0.U(64.W))
++  val respDetailR = RegInit(0.U(16.W))
++
++  val ptwAddrR = RegInit(0.U(64.W))
++  val ptwWriteR = RegInit(false.B)
++  val ptwWdataR = RegInit(0.U(64.W))
++  val ptwWmaskR = RegInit(0.U(8.W))
++  val ptwRespDataR = RegInit(0.U(64.W))
++  val ptwRespErrR = RegInit(false.B)
++
++  io.req.ready := state === sIdle
++  io.resp.valid := state === sResp
++  io.resp.bits.rdata := respDataR
++  io.resp.bits.error := respErrorR
++  io.resp.bits.cause := respCauseR
++  io.resp.bits.info := respInfoR
++  io.resp.bits.ptwDetail := respDetailR
++
++  io.xlateReq.valid := state === sXlateReq
++  io.xlateReq.bits.va := reqAddr64R
++  io.xlateReq.bits.isFetch := false.B
++  io.xlateReq.bits.isWrite := reqWeR
++
++  private def emit(cause: UInt, info: UInt, detail: UInt,
++                   data: UInt = 0.U(64.W),
++                   error: Bool = true.B): Unit = {
++    respDataR := data
++    respErrorR := error
++    respCauseR := cause
++    respInfoR := info
++    respDetailR := detail
++    state := sResp
++  }
++
++  // ---- request decode (same lane convention as the Tiny data path) --------
++  private val reqBits = io.req.bits
++  private val reqBytes = 1.U(4.W) << reqBits.size
++  private val reqOff = reqBits.addr(2, 0)
++  private val reqOnes = (1.U(9.W) << reqBytes) - 1.U
++  private val reqMaskSize = (reqOnes(7, 0) << reqOff)(7, 0)
++  private val reqMaskNow = Mux(reqBits.wmask =/= 0.U, reqBits.wmask, reqMaskSize)
++  private val rv = reqBits.wdata
++  private val reqSwapped = MuxLookup(reqBits.size, rv)(Seq(
++    0.U -> rv,
++    1.U -> Cat(rv(7, 0), rv(15, 8)).pad(64),
++    2.U -> Cat(rv(7, 0), rv(15, 8), rv(23, 16), rv(31, 24)).pad(64),
++    3.U -> Cat(rv(7, 0), rv(15, 8), rv(23, 16), rv(31, 24),
++      rv(39, 32), rv(47, 40), rv(55, 48), rv(63, 56))))
++  private val reqDataNow = (reqSwapped << (reqOff << 3))(63, 0)
++  private val reqAddr64Now = Cat(0.U(16.W), reqBits.addr)
++  private val reqVAddr64Now = Cat(0.U(16.W), reqBits.vaddr)
++  private val reqBeatNow = Cat(0.U(16.W), reqBits.addr(47, 3), 0.U(3.W))
++  private val reqCoreInternal = !memWindow(reqAddr64Now)
++  private val reqCoreOk = inSpecWindow(reqAddr64Now) &&
++    Mux(reqBits.we,
++      dataEdge.manager.supportsPutPartialSafe(reqBeatNow(addrBits - 1, 0), 3.U),
++      dataEdge.manager.supportsGetSafe(reqBeatNow(addrBits - 1, 0), 3.U))
++
++  // ---- D-cache vs PTW-memory auxiliary master ------------------------------
++  private val cacheAValid = dcache.map(_.io.tl.a.valid).getOrElse(false.B)
++  private val cacheABits = dcache.map(_.io.tl.a.bits)
++    .getOrElse(0.U.asTypeOf(io.dmem.a.bits))
++  private val cacheDValid = dcache.map(_.io.tl.d.valid).getOrElse(false.B)
++  private val cacheDBits = dcache.map(_.io.tl.d.bits)
++    .getOrElse(0.U.asTypeOf(io.dmem.d.bits))
++  private val cacheDReady = dcache.map(_.io.tl.d.ready).getOrElse(false.B)
++
++  private val (_, ptwGetBits) = dataEdge.Get(0.U(srcBits.W),
++    ptwAddrR(addrBits - 1, 0), 3.U)
++  private val (_, ptwPutBits) = dataEdge.Put(0.U(srcBits.W),
++    ptwAddrR(addrBits - 1, 0), 3.U,
++    byteSwap(ptwWdataR), ptwWmaskR)
++  private val ptwDirectAValid =
++    if (params.useCache) false.B else ptwState === pReq
++  private val ptwDirectABits = Mux(ptwWriteR, ptwPutBits, ptwGetBits)
++  private val ptwDirectDReady =
++    if (params.useCache) false.B else ptwState === pWait
++
++  private val auxAValid = if (params.useCache) cacheAValid else ptwDirectAValid
++  private val auxABits =
++    if (params.useCache) cacheABits else ptwDirectABits
++  private val auxDReady = if (params.useCache) cacheDReady else ptwDirectDReady
++
++  // ---- direct core beat -----------------------------------------------------
++  private val (_, dirGetBits) = dataEdge.Get(0.U(srcBits.W),
++    busAddrR(addrBits - 1, 0), 3.U)
++  private val (_, dirPutBits) = dataEdge.Put(0.U(srcBits.W),
++    busAddrR(addrBits - 1, 0), 3.U, dataR, maskR)
++  private val coreAValid = state === sDirectA
++  private val coreABits = Mux(reqWeR, dirPutBits, dirGetBits)
++  private val coreDReady = state === sDirectD
++
++  // ---- TileLink A/D arbiter ------------------------------------------------
++  // One transaction at a time between the direct core beat and the auxiliary
++  // master (D-cache fill/write-back, or the no-cache PTW beat).  The A owner
++  // is locked while the beat waits for `ready`, so the A payload is stable.
++  val aLock = RegInit(0.U(2.W))
++  val dOwner = RegInit(0.U(2.W))
++  val sel = Mux(dOwner =/= 0.U, 0.U(2.W),
++    Mux(aLock === 1.U, 1.U(2.W), Mux(aLock === 2.U, 2.U(2.W),
++      Mux(coreAValid, 1.U(2.W), Mux(auxAValid, 2.U(2.W), 0.U(2.W))))))
++
++  io.dmem.a.valid := Mux(sel === 1.U, coreAValid,
++    Mux(sel === 2.U, auxAValid, false.B))
++  io.dmem.a.bits := Mux(sel === 1.U, coreABits,
++    Mux(sel === 2.U, auxABits, 0.U.asTypeOf(io.dmem.a.bits)))
++  val aFire = io.dmem.a.valid && io.dmem.a.ready
++  val coreAFire = aFire && sel === 1.U
++  val auxAFire = aFire && sel === 2.U
++
++  when(aLock === 0.U) {
++    when(sel =/= 0.U && !aFire) { aLock := sel }
++  }.otherwise {
++    when(aFire) { aLock := 0.U }
++  }
++  when(aFire) { dOwner := sel }
++  when(io.dmem.d.valid && io.dmem.d.ready && dOwner =/= 0.U) {
++    dOwner := 0.U
++  }
++
++  io.dmem.d.ready := Mux(dOwner === 1.U, coreDReady,
++    Mux(dOwner === 2.U, auxDReady, false.B))
++  val dFire = io.dmem.d.valid && io.dmem.d.ready
++  val coreDFire = dFire && dOwner === 1.U
++  val auxDFire = dFire && dOwner === 2.U
++
++  // Cache master connection (A ready + D visible only while it owns the bus).
++  for (dc <- dcache) {
++    dc.io.tl.a.ready := sel === 2.U && io.dmem.a.ready
++    dc.io.tl.d.valid := io.dmem.d.valid && dOwner === 2.U
++    dc.io.tl.d.bits := io.dmem.d.bits
++  }
++
++  // PTW memory bridge.
++  if (params.useCache) {
++    val dc = dcache.get
++    val ptwReqValidR = RegInit(false.B)
++    val ptwReqBitsR = RegInit(0.U.asTypeOf(new GewuCacheRequest))
++    val ptwRespValidR = RegInit(false.B)
++    val ptwRespBitsR = RegInit(0.U.asTypeOf(new GewuCacheResponse))
++    io.ptwMem.req.ready := !ptwReqValidR
++    when(io.ptwMem.req.valid && io.ptwMem.req.ready) {
++      ptwReqValidR := true.B
++      ptwReqBitsR.addr := io.ptwMem.req.bits.addr
++      ptwReqBitsR.vaddr := io.ptwMem.req.bits.vaddr
++      ptwReqBitsR.write := io.ptwMem.req.bits.write
++      ptwReqBitsR.wdata := io.ptwMem.req.bits.wdata
++      ptwReqBitsR.wmask := io.ptwMem.req.bits.wmask
++    }
++    dc.io.ptw.req.valid := ptwReqValidR
++    dc.io.ptw.req.bits := ptwReqBitsR
++    when(ptwReqValidR && dc.io.ptw.req.ready) { ptwReqValidR := false.B }
++    ptwRespValidR := dc.io.ptw.resp.valid
++    when(dc.io.ptw.resp.valid) { ptwRespBitsR := dc.io.ptw.resp.bits }
++    io.ptwMem.resp.valid := ptwRespValidR
++    io.ptwMem.resp.bits := 0.U.asTypeOf(io.ptwMem.resp.bits)
++    io.ptwMem.resp.bits.data := ptwRespBitsR.data
++    io.ptwMem.resp.bits.error := ptwRespBitsR.error
++  } else {
++    io.ptwMem.req.ready := ptwState === pIdle
++    io.ptwMem.resp.valid := ptwState === pResp
++    io.ptwMem.resp.bits.data := ptwRespDataR
++    io.ptwMem.resp.bits.error := ptwRespErrR
++  }
++
++  // Cache maintenance port.
++  for (dc <- dcache) {
++    dc.io.maint.cmd.valid := io.maint.cmd.valid
++    dc.io.maint.cmd.bits := io.maint.cmd.bits
++    io.maint.cmd.ready := dc.io.maint.cmd.ready
++    io.maint.done := dc.io.maint.done
++    io.maint.error := dc.io.maint.error
++    io.maint.errorAddr := dc.io.maint.errorAddr
++  }
++  if (dcache.isEmpty) {
++    io.maint.cmd.ready := false.B
++    io.maint.done := false.B
++    io.maint.error := false.B
++    io.maint.errorAddr := 0.U(64.W)
++  }
++
++  // Cache core request driver.
++  for (dc <- dcache) {
++    dc.io.core.req.valid := state === sCacheReq
++    dc.io.core.req.bits.addr := busAddrR
++    dc.io.core.req.bits.vaddr := vaBeatR
++    dc.io.core.req.bits.write := reqWeR
++    dc.io.core.req.bits.wdata := byteSwap(dataR)
++    dc.io.core.req.bits.wmask := maskR
++  }
++
++  // ---- state machine -------------------------------------------------------
++  when(state === sIdle) {
++    when(io.req.valid && io.req.ready) {
++      reqAddrR := reqBits.addr
++      reqVAddrR := reqVAddr64Now
++      reqAddr64R := reqAddr64Now
++      reqWeR := reqBits.we
++      dataR := reqDataNow
++      maskR := reqMaskNow
++      when(reqCoreInternal) {
++        when(!reqCoreOk) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqVAddr64Now, 0.U(16.W))
++        }.otherwise {
++          busAddrR := reqBeatNow
++          state := sDirectA
++        }
++      }.otherwise {
++        when(!io.ptwEnable) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqVAddr64Now, 0.U(16.W))
++        }.otherwise {
++          state := sXlateReq
++        }
++      }
++    }
++  }
++
++  when(state === sXlateReq) {
++    when(io.xlateReq.ready) { state := sXlateWait }
++  }
++
++  when(state === sXlateWait) {
++    when(io.xlateResp.valid) {
++      val r = io.xlateResp.bits
++      when(r.fault) {
++        when(r.detail === 0.U) {
++          emit(WuqingExc.CFXMEM.U(16.W), r.info, 0.U(16.W))
++        }.otherwise {
++          emit(WuqingExc.PTWFAULT.U(16.W),
++            Mux(r.detail(15), r.info, reqVAddrR), r.detail)
++        }
++      }.otherwise {
++        val paBeat = Cat(r.pa(63, 3), 0.U(3.W))
++        val paOk = paBacked(paBeat) &&
++          Mux(reqWeR,
++            dataEdge.manager.supportsPutPartialSafe(
++              paBeat(addrBits - 1, 0), 3.U),
++            dataEdge.manager.supportsGetSafe(
++              paBeat(addrBits - 1, 0), 3.U))
++        when(!paOk) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqVAddrR, 0.U(16.W))
++        }.otherwise {
++          busAddrR := paBeat
++          vaBeatR := Cat(0.U(16.W), reqAddrR(47, 3), 0.U(3.W))
++          state := (if (params.useCache) sCacheReq else sDirectA)
++        }
++      }
++    }
++  }
++
++  if (params.useCache) {
++    val dc = dcache.get
++    when(state === sCacheReq) {
++      when(dc.io.core.req.ready) { state := sCacheWait }
++    }
++    when(state === sCacheWait) {
++      when(dc.io.core.resp.valid) {
++        when(dc.io.core.resp.bits.error) {
++          emit(WuqingExc.CFXMEM.U(16.W), reqVAddrR, 0.U(16.W))
++        }.otherwise {
++          emit(0.U(16.W), 0.U(64.W), 0.U(16.W),
++            data = byteSwap(dc.io.core.resp.bits.data), error = false.B)
++        }
++      }
++    }
++  }
++
++  when(state === sDirectA) {
++    when(coreAFire) { state := sDirectD }
++  }
++
++  when(state === sDirectD) {
++    when(coreDFire) {
++      when(io.dmem.d.bits.denied || io.dmem.d.bits.corrupt) {
++        emit(WuqingExc.CFXMEM.U(16.W), reqVAddrR, 0.U(16.W))
++      }.otherwise {
++        emit(WuqingExc.NONE.U, 0.U(64.W), 0.U(16.W),
++          data = io.dmem.d.bits.data, error = false.B)
++      }
++    }
++  }
++
++  when(state === sResp) {
++    when(io.resp.ready) { state := sIdle }
++  }
++
++  // No-cache PTW page-table beat (independent of the core request FSM so a
++  // walk can make progress while the core waits for the translation answer).
++  if (!params.useCache) {
++    when(ptwState === pIdle) {
++      when(io.ptwMem.req.valid && io.ptwMem.req.ready) {
++        ptwAddrR := Cat(0.U(16.W),
++          io.ptwMem.req.bits.addr(addrBits - 1, 3), 0.U(3.W))
++        ptwWriteR := io.ptwMem.req.bits.write
++        ptwWdataR := io.ptwMem.req.bits.wdata
++        ptwWmaskR := io.ptwMem.req.bits.wmask
++        ptwState := pReq
++      }
++    }
++    when(ptwState === pReq) {
++      when(auxAFire) { ptwState := pWait }
++    }
++    when(ptwState === pWait) {
++      when(auxDFire) {
++        ptwRespDataR := byteSwap(io.dmem.d.bits.data)
++        ptwRespErrR := io.dmem.d.bits.denied || io.dmem.d.bits.corrupt
++        ptwState := pResp
++      }
++    }
++    when(ptwState === pResp) {
++      ptwState := pIdle
++    }
++  }
++}

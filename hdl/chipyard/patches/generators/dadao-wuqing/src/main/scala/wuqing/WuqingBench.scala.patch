@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..29f18d7
+index 0000000..0c08bde
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,316 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -111,6 +111,9 @@ index 0000000..29f18d7
 +  fe.io.respBits.data := Mux(inWin, mem(respIdx(9, 0)), 0.U)
 +  fe.io.respBits.denied := !inWin
 +  fe.io.respBits.corrupt := false.B
++  fe.io.respBits.cause := 0.U(16.W)
++  fe.io.respBits.info := 0.U(64.W)
++  fe.io.respBits.detail := 0.U(16.W)
 +
 +  io.outValid := ib.io.out.valid
 +  io.outIp := ib.io.out.bits.ip
@@ -205,6 +208,8 @@ index 0000000..29f18d7
 +  id.io.inIp := io.inIp
 +  id.io.inInst := io.inInst
 +  id.io.inExc := io.inExc
++  id.io.inExcInfo := 0.U(64.W)
++  id.io.inExcDetail := 0.U(16.W)
 +  id.io.flush := false.B
 +  id.io.outReady := io.outReady
 +  id.io.wbEn := io.wrEn
