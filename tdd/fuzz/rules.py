@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """DADAO 随机指令流生成器的**规则派生层**。
 
-设计口径（见 `.tao/knowledge/m21-random-diff-research.md` §2.4/§4）：
+设计口径：
 
 * 合法性**只按 `sdd/data/opcodes.yaml` 的 `rule_refs` 分派**，不按 `legality[]`
-  文本匹配（同一文本可能对应不同规则，反例见调研 §2.4）；
+  文本匹配（同一文本可能对应不同规则，例如 `lr.*` 的 `rd0` 约束实为 SBZ）；
 * 每条指令的**字段集合 / 位段 / bank / 合法值域**全部从契约现场解析，
   本文件不抄任何「逐指令规则表」；
 * 规则的判定阈值（寄存器槽数、cfxha 已分配集合、one-hot 档位、移位上界）

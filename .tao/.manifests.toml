@@ -14,9 +14,6 @@ recursive = false
 [subtree.files."MEMORY.md"]
 owner = "main-session"
 
-[subtree.files."m21-random-diff-research.md"]
-owner = "testcases"
-
 [subtree.files."discussing.md"]
 owner = "main-session"
 

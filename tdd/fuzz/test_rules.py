@@ -4,8 +4,8 @@
 运行：`python3 tdd/fuzz/test_rules.py -v`
 
 覆盖：
-* 契约覆盖：263 条 op / 18 条规则 / 每条规则的指令数（取自调研 §4.1 的
-  独立表，不读被测实现的派生结果）；
+* 契约覆盖：263 条 op / 18 条规则 / 每条规则的指令数（独立期望表，
+  不读被测实现的派生结果）；
 * 编码闭环：263 条 op 的 `decode(encode(x)) == id`，1000 条随机字反查；
 * 18 条规则各自「合法样例通过 + 反例失败」；
 * one-hot / SBZ / cfxha / 对齐 / 窗口 / 双目的 / RAS / UNDI / IALIGN 的边界；
@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 import gen  # noqa: E402
 import rules  # noqa: E402
 
-# 调研 `m21-random-diff-research.md` §4.1 的独立表（不来自 rules.py）
+# 独立期望表（不来自 rules.py，防同源自比）
 EXPECTED_RULE_INSTRS = {
     "dst_rd0": 147,
     "dst_rd0_nonzero": 1,
