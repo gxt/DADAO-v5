@@ -13,6 +13,12 @@
 
 前序任务已把测试入口/ longrace 切到 Minor，并在 gem5 内删除 `TimingSimpleCPU` 与 wuming-cycle 消费。本任务完成仓库外围收尾：退役 gem5 侧 wuming-cycle 工具/文档口径、更新 ADR/知识/说明文档、清理引用与受管目录清单，跑最终门控并给出清退汇总。
 
+## 现状更新（005/007 合入后）
+
+- 005 已删除 gem5 `TimingSimpleCPU`、`--wuming-cycles`/`--cycle-table`/`--two-phase`、`extraExecLatency`/`wuming_latency`/`wuming_cycles.{hh,cc}` 补丁；访存时延默认常量 4/2/8；`sim/gem5/patches` 118、shared 已 replay/重建/install-host。
+- 007 已同步 `gen_wuming_cycles.py` 的 wuqing 文案与 `docs/gem5-minor-cycle-layering.md` 生成块，并让生成器默认只生成/校验 YAML+docs（不再依赖 gem5 C++ 生成表）；`sdd/data/wuming-cycles.yaml` 仍在。
+- 本任务只需完成外围工具/文档/ADR 退役与最终门控；不要重新引入 gem5 wuming-cycle 消费。
+
 ## 目标 / 范围
 
 1. **工具退役**：处理仅服务 TimingSimpleCPU/wuming-cycle 的 `sim/tools/gem5/` 资产：
