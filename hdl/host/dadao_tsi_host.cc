@@ -734,6 +734,28 @@ kernel_plan_t validate_kernel(const std::string& path) {
 }
 
 
+bool newc_hex8(const uint8_t* field, uint64_t* out) {
+  uint64_t value = 0;
+  for (int i = 0; i < 8; i++) {
+    uint8_t c = field[i];
+    uint64_t digit;
+    if (c >= '0' && c <= '9')
+      digit = c - '0';
+    else if (c >= 'a' && c <= 'f')
+      digit = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F')
+      digit = c - 'A' + 10;
+    else
+      return false;
+    value = (value << 4) | digit;
+  }
+  *out = value;
+  return true;
+}
+
+// cpio newc archive structure, matching the kernel's boot-info validation:
+// every header, name, body and 4-byte alignment pad must fit inside [0, size),
+// the archive ends at a TRAILER!!! entry and only zero padding may follow it.
 uint64_t validate_initramfs(const std::string& path) {
   uint64_t size = file_size(path);
   uint64_t limit = kLinuxInitramfsEnd - kLinuxInitramfsBase;
@@ -742,16 +764,70 @@ uint64_t validate_initramfs(const std::string& path) {
         "INITRAMFS-LIMIT: " + path + " is " + std::to_string(size) +
         " bytes, exceeds the 64 MiB initramfs window");
   }
+  if (size < 110) {
+    throw std::runtime_error(
+        "INITRAMFS-FORMAT: " + path + ": archive is shorter than one newc "
+        "header");
+  }
   std::ifstream in(path, std::ios::binary);
   if (!in) throw std::runtime_error("INITRAMFS-FORMAT: cannot open " + path);
-  char magic[6] = {0};
-  in.read(magic, sizeof(magic));
-  if (in.gcount() != static_cast<std::streamsize>(sizeof(magic)) ||
-      std::memcmp(magic, "070701", sizeof(magic)) != 0) {
-    throw std::runtime_error(
-        "INITRAMFS-FORMAT: " + path + ": expected the cpio newc magic 070701");
+  uint64_t off = 0;
+  for (;;) {
+    if (off + 110 > size) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path +
+          ": truncated before TRAILER!!! at offset " + std::to_string(off));
+    }
+    uint8_t hdr[110];
+    read_exact_at(in, off, hdr, sizeof(hdr), path, "INITRAMFS-FORMAT");
+    if (std::memcmp(hdr, "070701", 6) != 0) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path + ": header at offset " +
+          std::to_string(off) + " is not the cpio newc magic 070701");
+    }
+    uint64_t filesize = 0, namesize = 0;
+    if (!newc_hex8(hdr + 54, &filesize) || !newc_hex8(hdr + 94, &namesize)) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path + ": non-hex newc field at offset " +
+          std::to_string(off));
+    }
+    if (namesize == 0 || namesize > 256 || off + 110 + namesize > size) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path + ": invalid name field at offset " +
+          std::to_string(off));
+    }
+    std::string name(namesize, '\0');
+    read_exact_at(in, off + 110, reinterpret_cast<uint8_t*>(&name[0]),
+                  namesize, path, "INITRAMFS-FORMAT");
+    uint64_t hdr_end = (off + 110 + namesize + 3) & ~uint64_t(3);
+    if (hdr_end > size || filesize > size - hdr_end) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path + ": entry '" +
+          name.substr(0, namesize - 1) + "' at offset " + std::to_string(off) +
+          " is truncated");
+    }
+    uint64_t data_end = (hdr_end + filesize + 3) & ~uint64_t(3);
+    if (data_end > size) {
+      throw std::runtime_error(
+          "INITRAMFS-FORMAT: " + path + ": entry '" +
+          name.substr(0, namesize - 1) + "' padding is truncated");
+    }
+    if (namesize == sizeof("TRAILER!!!") &&
+        name.compare(0, sizeof("TRAILER!!!") - 1, "TRAILER!!!") == 0) {
+      for (uint64_t tail = data_end; tail < size; tail++) {
+        uint8_t byte = 0;
+        read_exact_at(in, tail, &byte, 1, path, "INITRAMFS-FORMAT");
+        if (byte != 0) {
+          throw std::runtime_error(
+              "INITRAMFS-FORMAT: " + path +
+              ": non-zero byte after TRAILER!!! at offset " +
+              std::to_string(tail));
+        }
+      }
+      return size;
+    }
+    off = data_end;
   }
-  return size;
 }
 
 std::array<uint8_t, kLinuxBootInfoSize> build_boot_info(uint64_t kernel_size,

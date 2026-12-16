@@ -79,6 +79,28 @@ def md5_bytes(data: bytes) -> str:
     return hashlib.md5(data).hexdigest()
 
 
+def _newc_entry(name: str, data: bytes, *, ino: int, mode: int = 0o100755) -> bytes:
+    encoded = name.encode() + b"\0"
+    header = b"070701" + b"".join(
+        f"{value:08X}".encode() for value in (
+            ino, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(encoded), 0
+        ))
+    body = header + encoded
+    body += b"\0" * (-len(body) % 4)
+    body += data
+    body += b"\0" * (-len(data) % 4)
+    return body
+
+
+def make_newc(files: dict[str, bytes]) -> bytes:
+    """A valid cpio newc archive (entries + TRAILER!!!)."""
+    out = bytearray()
+    for index, (name, data) in enumerate(files.items(), start=1):
+        out += _newc_entry(name, data, ino=index)
+    out += _newc_entry("TRAILER!!!", b"", ino=0, mode=0)
+    return bytes(out)
+
+
 def expected_boot_info(kernel_size: int, initramfs_size: int) -> bytes:
     buf = bytearray(BI_SIZE)
     runtime = {"kernel_size": kernel_size, "initramfs_size": initramfs_size}
@@ -331,7 +353,7 @@ def case_linux_raw_and_initramfs(host: Path, work: Path) -> None:
     kbytes = bytes((i * 13 + 7) & 0xFF for i in range(4099))
     kernel.write_bytes(kbytes)
     initrd = d / "initramfs.cpio"
-    ibytes = b"070701" + bytes((i * 5) & 0xFF for i in range(517))
+    ibytes = make_newc({"payload.bin": bytes((i * 5) & 0xFF for i in range(517))})
     initrd.write_bytes(ibytes)
     mock = Mock(d / "mock.img")
     trace = d / "trace.txt"
@@ -445,7 +467,7 @@ def case_linux_negatives(host: Path, work: Path) -> None:
     kernel = d / "kernel.bin"
     kernel.write_bytes(b"\x01\x02\x03\x04" * 8)
     good_init = d / "good.cpio"
-    good_init.write_bytes(b"070701" + b"0" * 64)
+    good_init.write_bytes(make_newc({"good.txt": b"good"}))
 
     def expect_fail(name: str, extra, need: bytes):
         mock = Mock(d / f"mock-{name}.img", size=0x200_000 + HMON_SIZE,
@@ -484,6 +506,22 @@ def case_linux_negatives(host: Path, work: Path) -> None:
     expect_fail("initramfs-bad-magic",
                 ["--window=ddr", f"--linux-kernel={kernel}",
                  f"--linux-initramfs={bad_init}"], b"INITRAMFS-FORMAT")
+    valid = make_newc({"payload.bin": bytes(range(64))})
+    trunc_body = d / "trunc-body.cpio"
+    trunc_body.write_bytes(valid[:len(valid) - 24])
+    expect_fail("initramfs-truncated-entry",
+                ["--window=ddr", f"--linux-kernel={kernel}",
+                 f"--linux-initramfs={trunc_body}"], b"INITRAMFS-FORMAT")
+    missing_trailer = d / "missing-trailer.cpio"
+    missing_trailer.write_bytes(_newc_entry("payload.bin", b"ok", ino=1))
+    expect_fail("initramfs-missing-trailer",
+                ["--window=ddr", f"--linux-kernel={kernel}",
+                 f"--linux-initramfs={missing_trailer}"], b"TRAILER")
+    tail_garbage = d / "tail-garbage.cpio"
+    tail_garbage.write_bytes(valid + b"\x01")
+    expect_fail("initramfs-nonzero-tail",
+                ["--window=ddr", f"--linux-kernel={kernel}",
+                 f"--linux-initramfs={tail_garbage}"], b"TRAILER")
     expect_fail("initramfs-without-kernel",
                 ["--window=ddr", f"--linux-initramfs={good_init}"], b"requires")
     expect_fail("kernel-on-tiny",

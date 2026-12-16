@@ -256,6 +256,12 @@
   - 摘要：**`MINSIGSTKSZ` 2048 → 2376（D01，altstack 越界写回归）**。`arch/dadao/include/uapi/asm/signal.h` 在 `<asm-generic/signal.h>` 之前覆写 `MINSIGSTKSZ` = 2376 与 `SIGSTKSZ` = 8192（`arch/dadao/kernel/signal.c` 的 `_Static_assert(MINSIGSTKSZ >= sizeof(struct rt_sigframe))` 钉住：128 B siginfo + 2248 B ucontext = 2376 恰为一帧）；`sigaltstack(2)` 不再接受会被 `setup_rt_frame()` 越界 328 B 的小栈（裸 syscall 实测 2375 ⇒ `-ENOMEM`、2376 ⇒ 0）。`signal.c` 补 9 行注释 + 断言；补丁改 2（`series` 108 不变）；spec/契约未改。
   - 执行者：engineer
 
+## M22
+
+- **2026-12-16 `m22-linux-003`**
+  - 摘要：**FPGA Linux 启动的 cfx_cache 维护（TSI 宿主与 PTW 不 snoop D-cache）**。`early_console.c` 新增 `dadao_semihost_clean_dcache()`，用 `cfx_cache`（cfx5）`cg8` 的 D 侧 `clean` + PA 区间对 `dadao_early_write`/`early_write_pa`/`early_exit` 与 `traps.c` 的 `semihost_exit` 参数块写回缓存行后再发 `trap cfx_hmon`；`process.c` 的 `DADAO_OPEN_SUPV` 表加入 `cfx_cache`（内核主体在 `cfx_umon`，须开 source 0）。新增 `cache.h`/`cache.c`/`cacheflush.h` 实装 PA 型 I/D 维护与通用 MM 钩子（`flush_dcache_page`/`flush_icache_*`/`flush_cache_page`），`pgtable.h`/`pgalloc.h`/`k1_pt.c`/`mmu.c` 在 PTE/PMD/PGD/页表填充写入后清理对应行（`set_pte`/`pte_clear`/`ptep_get_and_clear`/A-clear/`set_pmd`/`pgd_alloc`/`k1_pt_fill`/`update_mmu_cache`），使页表步进与取指可见。补丁改 12（`series` 112）；不改 guest ABI。
+  - 执行者：engineer
+
 ## M23
 
 - **2026-12-09 `m23-linux-001`**

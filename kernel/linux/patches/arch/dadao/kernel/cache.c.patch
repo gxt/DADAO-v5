@@ -1,0 +1,93 @@
+diff --git a/arch/dadao/kernel/cache.c b/arch/dadao/kernel/cache.c
+new file mode 100644
+index 000000000..20cf5625c
+--- /dev/null
++++ b/arch/dadao/kernel/cache.c
+@@ -0,0 +1,87 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Cache maintenance for non-snooping observers (spec/DADAO-12 cfx_cache,
++ * contract-cache).
++ *
++ * The PTW reads page tables from memory and the I-cache fetches instructions
++ * from memory; neither snoops the D-cache.  Page-table writes are cleaned at
++ * the write sites (asm/pgtable.h, asm/pgalloc.h); the hooks here cover the
++ * generic MM's data/code publication points.
++ */
++#include <linux/kernel.h>
++#include <linux/mm.h>
++#include <linux/pagemap.h>
++
++#include <asm/cache.h>
++#include <asm/cacheflush.h>
++#include <asm/page.h>
++
++static unsigned long page_pa(struct page *page)
++{
++	return (unsigned long)page_to_pfn(page) << PAGE_SHIFT;
++}
++
++void dadao_flush_cache_all(void)
++{
++	dadao_dcache_clean_invalidate_all();
++	dadao_icache_invalidate_all();
++}
++
++void dadao_flush_dcache_page(struct page *page)
++{
++	if (!page)
++		return;
++	dadao_dcache_clean_pa(page_pa(page), PAGE_SIZE);
++}
++
++void dadao_flush_icache_pages(struct vm_area_struct *vma,
++			      struct page *page, unsigned int nr)
++{
++	unsigned int i;
++
++	if (!page)
++		return;
++	for (i = 0; i < nr; i++) {
++		unsigned long pa = page_pa(page + i);
++
++		dadao_dcache_clean_pa(pa, PAGE_SIZE);
++		dadao_icache_invalidate_pa(pa, PAGE_SIZE);
++	}
++}
++
++void dadao_flush_icache_range(unsigned long start, unsigned long end)
++{
++	if (end <= start)
++		return;
++	if (start >= PAGE_OFFSET) {
++		unsigned long pa = __pa(start);
++		unsigned long len = end - start;
++
++		dadao_dcache_clean_pa(pa, len);
++		dadao_icache_invalidate_pa(pa, len);
++		return;
++	}
++	dadao_dcache_clean_invalidate_all();
++}
++
++void dadao_flush_icache_user_page(struct vm_area_struct *vma,
++				  struct page *page,
++				  unsigned long addr, int len)
++{
++	(void)vma;
++	(void)addr;
++	(void)len;
++	if (page)
++		dadao_flush_icache_pages(vma, page, 1);
++}
++
++void dadao_flush_cache_page(struct vm_area_struct *vma,
++			    unsigned long vmaddr, unsigned long pfn)
++{
++	unsigned long pa = pfn << PAGE_SHIFT;
++
++	(void)vma;
++	(void)vmaddr;
++	dadao_dcache_clean_pa(pa, PAGE_SIZE);
++	dadao_icache_invalidate_pa(pa, PAGE_SIZE);
++}

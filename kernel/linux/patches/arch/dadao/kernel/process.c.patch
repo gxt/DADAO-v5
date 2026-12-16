@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..0788aa326
+index 000000000..974164c2a
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,912 @@
+@@ -0,0 +1,917 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4).
@@ -522,6 +522,11 @@ index 000000000..0788aa326
 +	DADAO_OPEN_SUPV(cfx_ptw);
 +	DADAO_OPEN_SUPV(cfx_hart);
 +	DADAO_OPEN_SUPV(cfx_time);
++	/* cfx_cache: the kernel cleans the D-cache lines behind semihosting
++	 * console/exit buffers before the responder reads them (its host memory
++	 * path does not snoop the CPU D-cache); the kernel body runs in
++	 * cfx_umon, so source 0 has to be open on the cache's supv row. */
++	DADAO_OPEN_SUPV(cfx_cache);
 +#if IS_ENABLED(CONFIG_DADAO_BLK)
 +	/* cfx_blk block device (M23): the driver runs with the kernel body in
 +	 * cfx_umon, so its supv register face must allow source 0 before the

@@ -16,8 +16,8 @@ kernel/
                 check_boot_contract、k1/k2/k4/k5/m18/m45 探针）+ suite/（kselftest 与
                 LTP 的用例清单、分诊台账、适配补丁）
   tools/        构建与运行脚本（make_defconfig / make_vmlinux / boot_busybox /
-                make_ldso_image / config_pins / paths）+ suite/（镜像构建、用例加载、
-                套件运行）
+                make_ldso_image / make_fpga_linux_image / check_vast_linux_image /
+                config_pins / paths）+ suite/（镜像构建、用例加载、套件运行）
 ```
 
 ## 构建与验证入口
@@ -27,6 +27,8 @@ make linux-defconfig        # 生成 DADAO defconfig（写者，持 gate.lock）
 make linux-vmlinux          # 构建 vmlinux + 产物断言 + 代码跨度护栏（写者）
 make linux-initramfs        # 构建 initramfs（写者）
 make linux-shell            # 启动到 busybox shell（K6 交付镜像）
+python3 kernel/tools/linux/make_fpga_linux_image.py   # 外部 minifs initramfs 的 FPGA Linux 镜像
+python3 kernel/tools/linux/check_vast_linux_image.py  # 同一镜像 QEMU/gem5 Vast 最小脚本
 make check-linux-toolchain  # 交叉工具链可用性（L1，只读）
 make check-linux-boot-contract  # 启动 ABI 契约三方比对（L1，只读）
 make check-config-pins      # CONFIG_DADAO_* 钉子全集（L1，只读）

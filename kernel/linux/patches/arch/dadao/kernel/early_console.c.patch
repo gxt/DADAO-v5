@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/early_console.c b/arch/dadao/kernel/early_console.c
 new file mode 100644
-index 000000000..9d979f0c9
+index 000000000..3cb6a6091
 --- /dev/null
 +++ b/arch/dadao/kernel/early_console.c
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,285 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO semihosting console — K1 early console (contract-semihosting -).
@@ -31,6 +31,8 @@ index 000000000..9d979f0c9
 +#include <linux/string.h>
 +#include <linux/types.h>
 +
++#include <asm/cache.h>
++#include <asm/cfx.h>
 +#include <asm/page.h>
 +#include <asm/setup.h>
 +
@@ -39,6 +41,17 @@ index 000000000..9d979f0c9
 +#define SEMIHOST_SYS_READC	0x07
 +#define SEMIHOST_SYS_EXIT	0x18
 +#define ADP_STOPPED_APP_EXIT	0x20026
++
++/*
++ * Clean the D-cache lines intersecting [pa, pa+len) before a semihosting
++ * pointer is handed to the responder.  The responder reads guest memory
++ * through the host memory path (TSI on the FPGA), which does not snoop the
++ * CPU D-cache (contract-cache).
++ */
++void dadao_semihost_clean_dcache(unsigned long pa, unsigned long len)
++{
++	dadao_dcache_clean_pa(pa, len);
++}
 +
 +/* One semihosting call; @nr -> rd16, @arg -> rb16, result <- rd8. */
 +static unsigned long semihost_call(unsigned long nr, const void *arg)
@@ -76,6 +89,10 @@ index 000000000..9d979f0c9
 + */
 +void dadao_early_write(const char *s)
 +{
++	size_t len = strlen(s);
++
++	if (len)
++		dadao_semihost_clean_dcache((unsigned long)__pa(s), len);
 +	while (*s)
 +		semihost_call(SEMIHOST_SYS_WRITEC, DADAO_SEMIHOST_PA(s++));
 +}
@@ -110,6 +127,7 @@ index 000000000..9d979f0c9
 + */
 +void dadao_early_write_pa(unsigned long pa)
 +{
++	dadao_semihost_clean_dcache(pa & 0x0000ffffffffffffUL, 1);
 +	semihost_call(SEMIHOST_SYS_WRITEC,
 +		      (const void *)(pa & 0x0000ffffffffffffUL));
 +}
@@ -211,6 +229,8 @@ index 000000000..9d979f0c9
 +	dadao_in_frame = 0;
 +	dadao_flog_report();
 +
++	dadao_semihost_clean_dcache((unsigned long)__pa(block),
++				    sizeof(block));
 +	semihost_call(SEMIHOST_SYS_EXIT, DADAO_SEMIHOST_PA(block));
 +	for (;;)
 +		;

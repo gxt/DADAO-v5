@@ -39,12 +39,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-linux-003 | 2026-12-16 12:46 | 8–16 h | minifs 外部 initramfs + 最终 50 MHz Linux bit：板上启动到 busybox shell |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-linux-003 | 2026-12-16 23:42 | minifs 外部 initramfs + 50MHz Linux bit（RTL 异步入口修复/cfx_cache 权限）：板上 shell/交互/坏镜像全 PASS |
 | m22-chipyard-022 | 2026-12-16 12:45 | smon_k0 DMA 竞态修复：旧 3/60 0xC5→新 60/60；新 bit 核组 +0.535，板 semihost/marker/cfx5/registry 全 PASS |
 | m22-linux-002 | 2026-12-16 08:18 | Vast FPGA semihosting 宿主通道：guest ABI 不变，hmon 邮箱+TSI；QEMU/gem5/FPGA 输出一致，新 bit 全绿 |
 | m22-chipyard-021 | 2026-12-16 03:33 | Vast 去系统 LLC + L1 按 RocketChip 结构 64 KiB（命中 2 拍）；新 bit 核组 +0.528，板 Linux/cfx 全 PASS |

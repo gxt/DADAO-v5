@@ -1,18 +1,109 @@
 diff --git a/arch/dadao/include/asm/cache.h b/arch/dadao/include/asm/cache.h
 new file mode 100644
-index 000000000..2f50a6c25
+index 000000000..1771e1c77
 --- /dev/null
 +++ b/arch/dadao/include/asm/cache.h
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,103 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_CACHE_H
 +#define __ASM_CACHE_H
 +
-+/* K0 introduces no cache/LLC (contract-linux-boot: cache/LLC 不引入). */
 +#define L1_CACHE_SHIFT		7
 +#define L1_CACHE_BYTES		(1 << L1_CACHE_SHIFT)
 +
 +#define SMP_CACHE_BYTES		L1_CACHE_BYTES
 +#define ARCH_DMA_MINALIGN	L1_CACHE_BYTES
++
++#ifndef __ASSEMBLY__
++#include <asm/cfx.h>
++
++/*
++ * cfx_cache (cfx5, spec/DADAO-12 and contract-cache): the cache is keyed by
++ * PA, so maintenance uses physical addresses.  `cache_ctrl` is a synchronous
++ * write-executes command (no status bit).
++ */
++#define DADAO_CACHE_CG_CTRL		8
++#define DADAO_CACHE_RC_CTRL		9
++#define DADAO_CACHE_RC_ADDR_START	10
++#define DADAO_CACHE_RC_ADDR_SIZE	11
++#define DADAO_CACHE_OP_CLEAN		1UL
++#define DADAO_CACHE_OP_INVALID		2UL
++#define DADAO_CACHE_OP_FLUSH		3UL
++#define DADAO_CACHE_RANGE_ALL		0UL
++#define DADAO_CACHE_RANGE_LINE		(1UL << 2)
++#define DADAO_CACHE_RANGE_PA		(2UL << 2)
++#define DADAO_CACHE_SEL_D		(1UL << 14)
++#define DADAO_CACHE_SEL_I		(1UL << 15)
++
++static inline void dadao_cache_op(unsigned long pa, unsigned long len,
++				  unsigned long sel, unsigned long op,
++				  unsigned long range)
++{
++	unsigned long ctrl = sel | range | op;
++
++	if (range != DADAO_CACHE_RANGE_ALL) {
++		if (!len || pa + len < pa)
++			return;
++		__asm__ __volatile__("" ::: "memory");
++		DADAO_CFX_WRITE(cfx_cache, DADAO_CACHE_CG_CTRL,
++				DADAO_CACHE_RC_ADDR_START,
++				pa & 0x00ffffffffffffffUL);
++		DADAO_CFX_WRITE(cfx_cache, DADAO_CACHE_CG_CTRL,
++				DADAO_CACHE_RC_ADDR_SIZE, len);
++		DADAO_CFX_WRITE(cfx_cache, DADAO_CACHE_CG_CTRL,
++				DADAO_CACHE_RC_CTRL, ctrl);
++		__asm__ __volatile__("" ::: "memory");
++		return;
++	}
++	__asm__ __volatile__("" ::: "memory");
++	DADAO_CFX_WRITE(cfx_cache, DADAO_CACHE_CG_CTRL,
++			DADAO_CACHE_RC_CTRL, ctrl);
++	__asm__ __volatile__("" ::: "memory");
++}
++
++static inline void dadao_dcache_clean_pa(unsigned long pa, unsigned long len)
++{
++	dadao_cache_op(pa, len, DADAO_CACHE_SEL_D, DADAO_CACHE_OP_CLEAN,
++		       DADAO_CACHE_RANGE_PA);
++}
++
++static inline void dadao_dcache_invalidate_pa(unsigned long pa,
++					      unsigned long len)
++{
++	dadao_cache_op(pa, len, DADAO_CACHE_SEL_D, DADAO_CACHE_OP_INVALID,
++		       DADAO_CACHE_RANGE_PA);
++}
++
++static inline void dadao_dcache_flush_pa(unsigned long pa, unsigned long len)
++{
++	dadao_cache_op(pa, len, DADAO_CACHE_SEL_D, DADAO_CACHE_OP_FLUSH,
++		       DADAO_CACHE_RANGE_PA);
++}
++
++static inline void dadao_icache_invalidate_pa(unsigned long pa,
++					      unsigned long len)
++{
++	dadao_cache_op(pa, len, DADAO_CACHE_SEL_I, DADAO_CACHE_OP_INVALID,
++		       DADAO_CACHE_RANGE_PA);
++}
++
++static inline void dadao_dcache_clean_all(void)
++{
++	dadao_cache_op(0, 0, DADAO_CACHE_SEL_D, DADAO_CACHE_OP_CLEAN,
++		       DADAO_CACHE_RANGE_ALL);
++}
++
++static inline void dadao_dcache_clean_invalidate_all(void)
++{
++	dadao_cache_op(0, 0, DADAO_CACHE_SEL_D | DADAO_CACHE_SEL_I,
++		       DADAO_CACHE_OP_FLUSH, DADAO_CACHE_RANGE_ALL);
++}
++
++static inline void dadao_icache_invalidate_all(void)
++{
++	dadao_cache_op(0, 0, DADAO_CACHE_SEL_I, DADAO_CACHE_OP_INVALID,
++		       DADAO_CACHE_RANGE_ALL);
++}
++#endif /* !__ASSEMBLY__ */
 +
 +#endif

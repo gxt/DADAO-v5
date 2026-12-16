@@ -45,7 +45,9 @@ dadao_tsi_host --transport=uart:<tty>:<baud> [options]
   --linux-kernel=<file>    按 contract-linux-boot 装载裸核/ELF 内核到 PA 0x100000，
                            写 15 字段 boot info 到 PA 0x10000（清零整页），放核
                            （需 --profile=vast；ELF 校验全部装载规则）
-  --linux-initramfs=<file> cpio newc 归档写 PA 0x4000000（≤64 MiB）
+  --linux-initramfs=<file> cpio newc 归档写 PA 0x4000000（≤64 MiB；校验完整
+                           newc 结构、TRAILER 与尾零，截断/损坏报 INITRAMFS-FORMAT
+                           且不发事务）
   --linux-no-release       只写/校验，不写 VERSION/MAILBOX
   --wait-word=<off>@<len>@<ms>  轮询所选窗口基址+off 至任一字节非零，打印
                            `WORD <地址> <len> <hex>`（超时 rc=3）
@@ -186,7 +188,8 @@ python3 tdd/unit/host/board_vast_semihost.py --mode script|interactive|timeout .
 
 ## Linux 装载（Vast）
 
-`--linux-kernel=<file>` / `--linux-initramfs=<file>` 按 `contract-linux-boot` 装载：
+`--linux-kernel=<file>` / `--linux-initramfs=<file>` 按 `contract-linux-boot` 装载
+（initramfs 归档在写入前按 newc 结构逐项校验，截断/缺 TRAILER 直接拒绝）：
 内核（magic `7f 45 4c 46` 判 ELF，否则 raw）到 PA `0x100000`（ELF 校验
 ELF-FORMAT/PT-LOAD/VA-TO-PA/ALIGN/RANGE/NO-OVERLAP/ENTRY，`.bss` 零填充；
 raw 上限 63 MiB），initramfs（cpio newc `070701`，上限 64 MiB）到 PA `0x4000000`，

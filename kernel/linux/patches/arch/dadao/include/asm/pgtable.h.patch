@@ -1,13 +1,14 @@
 diff --git a/arch/dadao/include/asm/pgtable.h b/arch/dadao/include/asm/pgtable.h
 new file mode 100644
-index 000000000..36d5526a3
+index 000000000..77ecda8a3
 --- /dev/null
 +++ b/arch/dadao/include/asm/pgtable.h
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,411 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_PGTABLE_H
 +#define __ASM_PGTABLE_H
 +
++#include <asm/cache.h>
 +#include <asm/page.h>
 +#include <asm-generic/pgtable-nopmd.h>
 +
@@ -216,10 +217,15 @@ index 000000000..36d5526a3
 +	return __pte((pte_val(pte) & _PAGE_CHG_MASK) | pgprot_val(newprot));
 +}
 +
-+static inline void set_pte(pte_t *ptep, pte_t pte)	{ *ptep = pte; }
++static inline void set_pte(pte_t *ptep, pte_t pte)
++{
++	*ptep = pte;
++	dadao_dcache_clean_pa(__pa(ptep), sizeof(pte_t));
++}
 +static inline void pte_clear(struct mm_struct *mm, unsigned long addr, pte_t *ptep)
 +{
 +	*ptep = __pte(0);
++	dadao_dcache_clean_pa(__pa(ptep), sizeof(pte_t));
 +}
 +
 +/*
@@ -244,8 +250,10 @@ index 000000000..36d5526a3
 +	pte_t pte;
 +
 +	dadao_tlb_clean_addr(mm, addr);
++	dadao_dcache_invalidate_pa(__pa(ptep), sizeof(pte_t));
 +	pte = *ptep;
 +	*ptep = __pte(0);
++	dadao_dcache_clean_pa(__pa(ptep), sizeof(pte_t));
 +	return pte;
 +}
 +
@@ -331,9 +339,12 @@ index 000000000..36d5526a3
 +	pfn_to_page((pgd_val((pmd).pud.p4d.pgd) & _PAGE_PFN_MASK) >>	\
 +		    _PAGE_PFN_SHIFT)
 +
++static inline void set_pmd(pmd_t *pmdp, pmd_t pmdval)
++{
++	*pmdp = pmdval;
++	dadao_dcache_clean_pa(__pa(pmdp), sizeof(pmd_t));
++}
 +#define pmd_clear(pmdp)		set_pmd((pmdp), __pmd(0))
-+
-+#define set_pmd(pmdptr, pmdval)		(*(pmdptr) = (pmdval))
 +
 +/* Tell the generic headers these are implemented here, not to be replaced. */
 +#define pte_present	pte_present
@@ -361,8 +372,13 @@ index 000000000..36d5526a3
 + * kernel does have to do is invalidate after changing a mapping — asm/tlbflush.h
 + * carries those commands (contract-tlb).
 + */
-+#define update_mmu_cache_range(vmf, vma, addr, ptep, nr)	do { } while (0)
-+#define update_mmu_cache(vma, addr, ptep)			do { } while (0)
++#define update_mmu_cache_range(vmf, vma, addr, ptep, nr)		\
++	do {								\
++		dadao_dcache_clean_pa(__pa(ptep),				\
++				      (unsigned long)(nr) * sizeof(pte_t));	\
++	} while (0)
++#define update_mmu_cache(vma, addr, ptep)				\
++	do { dadao_dcache_clean_pa(__pa(ptep), sizeof(pte_t)); } while (0)
 +
 +#define pmd_pfn(pmd)		(pgd_val((pmd).pud.p4d.pgd) >> _PAGE_PFN_SHIFT)
 +

@@ -106,15 +106,23 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
   `top_genesys2_vast.v` 接 DDR3/MIG；九个核内 SRAM（smon/hmon 64 KiB + 七个
   8 KiB）保留。I/D cache 均由 `GewuCache` 实例化（各 64 KiB），`cfx5` 维护命令
   接到两侧阵列，`cfx_cache_exist = 0b11`。coherence root 为 pass-through，无 LLC。
+- **异步入口模式时序**：`GewuFile` 在 `intr.valid && intr.ack` 当拍即写入
+  `runMode`/`curCfx`（不再延后到 `intrCommitR`），使核下一拍对异步向量的首次
+  取指翻译已用入口模式（`cfx_hart`/supv）；否则用户态定时器中断时首取指按旧
+  U 模式检查内核页 ⇒ `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `NUPERM`。帧写入与
+  `cg7` 异步计数仍按 `intrCommitR` 保持原语义。
 - **FPGA BootROM 内容**：唯一 FPGA 镜像为 `bootrom.vast.linux.fpga.img`
   （`power → hmon_k0 → smon_k0 → kernel`，含 hmon 窗口 `+0x0000`/`+0x0100` 的
   `VERSION`/`MAILBOX` 放核轮询，flat 无 index table 布局）。`hmon_k0` 在入口处检查
   `hmon + 0x2000`：非零（板级 `board_cfx_run` 在 release 前装入 cfx 载荷）则用
   `escape cfx_hmon` 把该窗口当作 **cfx_power/hypv** 交付（与旧 power 阶段一致），
   并把 `hmon_k0` 留在 `hmon_base` 作 cfx 保存-跳转处理体；为零则走原 Linux 链。
-  `smon_k0` 的 `cfx_pmem` DMA 每次 `START` 前 W1C 清 sticky `DONE`/`ERROR`，`START`
-  后等 `BUSY=0` 且 `DONE`/`ERROR` 置位（`DADAO-12「cfx_pmem - physical memory
-  management」`）；`bootrom.vast.linux.fpga.hex` 随固件源重建并重导补丁。
+  `hmon_k0` 为 smon/kernel 打开 `cfx_cache`（cfx5）supv 权限，使内核可在
+  semihosting 指针交给宿主前用 `cfx_cache_ctrl` 清理 D-cache 行（FPGA TSI
+  宿主内存路径不 snoop CPU D-cache）；`smon_k0` 的 `cfx_pmem` DMA 每次 `START`
+  前 W1C 清 sticky `DONE`/`ERROR`，`START` 后等 `BUSY=0` 且 `DONE`/`ERROR`
+  置位（`DADAO-12「cfx_pmem - physical memory management」`）；
+  `bootrom.vast.linux.fpga.hex` 随固件源重建并重导补丁。
   旧 `bootrom.vast.fpga.hex` 仅为历史中间产物，不被任何配置引用。ROM 本体仍是
   `DadaoSparseBootROM`/`SparseTLROM`（Vast/Tiny 同一路径），非零内容只有几 KiB，
   稀疏 ROM 只物化约 512 个 word。

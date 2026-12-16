@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/pgalloc.h b/arch/dadao/include/asm/pgalloc.h
 new file mode 100644
-index 000000000..225a74966
+index 000000000..3795e64cb
 --- /dev/null
 +++ b/arch/dadao/include/asm/pgalloc.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,79 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_PGALLOC_H
 +#define __ASM_PGALLOC_H
@@ -40,6 +40,7 @@ index 000000000..225a74966
 +		return NULL;
 +	memcpy(pgd + USER_PTRS_PER_PGD, swapper_pg_dir + USER_PTRS_PER_PGD,
 +	       (PTRS_PER_PGD - USER_PTRS_PER_PGD) * sizeof(pgd_t));
++	dadao_dcache_clean_pa(__pa(pgd), PAGE_SIZE);
 +	return pgd;
 +}
 +
@@ -67,12 +68,14 @@ index 000000000..225a74966
 +static inline void pmd_populate(struct mm_struct *mm, pmd_t *pmd,
 +				pgtable_t pte)
 +{
++	dadao_dcache_clean_pa(__pa(page_to_virt(pte)), PAGE_SIZE);
 +	set_pmd(pmd, __pmd(__dadao_l1_entry(page_to_virt(pte))));
 +}
 +
 +static inline void pmd_populate_kernel(struct mm_struct *mm, pmd_t *pmd,
 +				       pte_t *pte)
 +{
++	dadao_dcache_clean_pa(__pa(pte), PAGE_SIZE);
 +	set_pmd(pmd, __pmd(__dadao_l1_entry(pte)));
 +}
 +

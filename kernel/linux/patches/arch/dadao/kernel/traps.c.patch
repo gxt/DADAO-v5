@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/traps.c b/arch/dadao/kernel/traps.c
 new file mode 100644
-index 000000000..408e0f52e
+index 000000000..58961277b
 --- /dev/null
 +++ b/arch/dadao/kernel/traps.c
-@@ -0,0 +1,843 @@
+@@ -0,0 +1,846 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO traps — the supv synchronous-exception channel (K2).
@@ -70,13 +70,16 @@ index 000000000..408e0f52e
 +#define SEMIHOST_TAG		0x3ff00
 +#define ADP_STOPPED_APP_EXIT	0x20026
 +
++extern void dadao_semihost_clean_dcache(unsigned long pa, unsigned long len);
++
 +static void __noreturn semihost_exit(unsigned long reason, unsigned long code)
 +{
 +	unsigned long block[2] = { reason, code };
++	unsigned long pa = (unsigned long)__pa(block) & 0x0000ffffffffffffUL;
 +	register unsigned long nr __asm__("rd16") = SEMIHOST_SYS_EXIT;
-+	register const void *addr __asm__("rb16") =
-+		(const void *)((unsigned long)__pa(block) & 0x0000ffffffffffffUL);
++	register const void *addr __asm__("rb16") = (const void *)pa;
 +
++	dadao_semihost_clean_dcache(pa, sizeof(block));
 +	__asm__ __volatile__("trap cfx_hmon, %0" : : "i"(SEMIHOST_TAG),
 +			     "r"(nr), "r"(addr) : "memory");
 +

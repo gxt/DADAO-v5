@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/k1_pt.c b/arch/dadao/mm/k1_pt.c
 new file mode 100644
-index 000000000..77a3f5949
+index 000000000..279445ee1
 --- /dev/null
 +++ b/arch/dadao/mm/k1_pt.c
-@@ -0,0 +1,369 @@
+@@ -0,0 +1,371 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO K1: build the first-level page table and install it in cfx_ptw_ptbr
@@ -51,6 +51,7 @@ index 000000000..77a3f5949
 +#include <linux/pgtable.h>
 +#include <linux/types.h>
 +
++#include <asm/cache.h>
 +#include <asm/cause-sub.h>
 +#include <asm/cfx.h>
 +#include <asm/page.h>
@@ -160,6 +161,7 @@ index 000000000..77a3f5949
 +	for (i = 0; i < pages; i++)
 +		swapper_pg_dir[first + i] =
 +			__pgd(k1_pte_super(dadao_ram_base + i * SUPERPAGE_SIZE));
++	dadao_dcache_clean_pa(__pa(swapper_pg_dir), K1_PT_TABLE_BYTES);
 +
 +#if defined(CONFIG_DADAO_K1_EARLY_STOP) || defined(CONFIG_DADAO_K2_EARLY_STOP)
 +	dadao_early_printf("K1 ptw map  ram_pa=%#lx ram_size=%#lx superpages=%lu l1_index=%lu..%lu\n",

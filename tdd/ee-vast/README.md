@@ -38,7 +38,8 @@ host-side probes; firmware never reads it.
   (cfx3/hypv): builds four 512 MiB superpage PTEs, enables PTW and jumps
   `ENTRY` still as `cfx_hmon`.
 - `hmon_k0_vast.S` — K1 boot hmon: copies the smon flat segment (build-time
-  constants), opens smon's supv permissions, `trap cfx_smon`.  Test-only
+  constants), opens smon's supv permissions (including `cfx_cache` for the
+  kernel's semihosting D-cache clean), `trap cfx_smon`.  Test-only
   `SMON_NEG_CASE=1|2|3` and `HMON_STALE_DMA=1` variants patch boot info or
   leave a stale `dma_status` ERROR before the trap.
 - `firmware/vast/smon_vast.S` — smon carrier at `0x0bff_0000_2000`

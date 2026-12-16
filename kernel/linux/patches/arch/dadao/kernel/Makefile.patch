@@ -1,11 +1,11 @@
 diff --git a/arch/dadao/kernel/Makefile b/arch/dadao/kernel/Makefile
 new file mode 100644
-index 000000000..bacecb35c
+index 000000000..4abc72e4a
 --- /dev/null
 +++ b/arch/dadao/kernel/Makefile
 @@ -0,0 +1,56 @@
 +# SPDX-License-Identifier: GPL-2.0
-+obj-y += head.o setup.o early_console.o syscall_table.o traps.o syscalls.o trap.o
++obj-y += head.o setup.o early_console.o cache.o syscall_table.o traps.o syscalls.o trap.o
 +# K6 semihosting console device: /dev/console c 240 0.
 +obj-y += semihost_tty.o
 +# The syscall argument routing table: data, read by the

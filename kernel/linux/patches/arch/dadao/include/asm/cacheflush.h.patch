@@ -1,30 +1,48 @@
 diff --git a/arch/dadao/include/asm/cacheflush.h b/arch/dadao/include/asm/cacheflush.h
 new file mode 100644
-index 000000000..b46d5d9d5
+index 000000000..8a1838830
 --- /dev/null
 +++ b/arch/dadao/include/asm/cacheflush.h
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,42 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef __ASM_CACHEFLUSH_H
 +#define __ASM_CACHEFLUSH_H
 +
 +/*
-+ * No cache is introduced in K0 (contract-linux-boot), so the flush
-+ * hooks are compile-level no-ops by design, not by omission.
++ * DADAO caches are physically indexed (spec/DADAO-12), so VA aliases do not
++ * exist; the maintenance hooks that matter are the ones that make data visible
++ * to non-snooping observers (PTW page-table walks, I-cache fetch) and the
++ * page-table/code paths below (contract-cache).
 + */
-+#define flush_cache_all()			do { } while (0)
-+#define flush_cache_mm(mm)			do { } while (0)
-+#define flush_cache_dup_mm(mm)			do { } while (0)
++struct page;
++struct folio;
++struct mm_struct;
++struct vm_area_struct;
++
++extern void dadao_flush_cache_all(void);
++extern void dadao_flush_dcache_page(struct page *page);
++extern void dadao_flush_icache_pages(struct vm_area_struct *vma,
++				     struct page *page, unsigned int nr);
++extern void dadao_flush_icache_range(unsigned long start, unsigned long end);
++extern void dadao_flush_icache_user_page(struct vm_area_struct *vma,
++					 struct page *page,
++					 unsigned long addr, int len);
++extern void dadao_flush_cache_page(struct vm_area_struct *vma,
++				   unsigned long vmaddr, unsigned long pfn);
++
++#define flush_cache_all			dadao_flush_cache_all
++#define flush_cache_mm(mm)		do { } while (0)
++#define flush_cache_dup_mm(mm)		do { } while (0)
 +#define flush_cache_range(vma, start, end)	do { } while (0)
-+#define flush_cache_page(vma, vmaddr, pfn)	do { } while (0)
-+#define flush_dcache_page(page)			do { } while (0)
++#define flush_cache_page		dadao_flush_cache_page
++#define flush_dcache_page		dadao_flush_dcache_page
++#define ARCH_IMPLEMENTS_FLUSH_DCACHE_PAGE 1
 +#define flush_dcache_mmap_lock(mapping)		do { } while (0)
 +#define flush_dcache_mmap_unlock(mapping)	do { } while (0)
-+#define flush_icache_range(start, end)		do { } while (0)
-+/* The generic layer owns flush_icache_page()/flush_icache_pages(). */
-+#define ARCH_IMPLEMENTS_FLUSH_DCACHE_PAGE 0
++#define flush_icache_range		dadao_flush_icache_range
++#define flush_icache_pages		dadao_flush_icache_pages
 +#define flush_cache_vmap(start, end)		do { } while (0)
 +#define flush_cache_vunmap(start, end)		do { } while (0)
-+#define flush_icache_user_page(vma, page, addr, len)	do { } while (0)
++#define flush_icache_user_page		dadao_flush_icache_user_page
 +
 +#endif

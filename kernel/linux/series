@@ -62,6 +62,7 @@ arch/dadao/kernel/Makefile.patch
 arch/dadao/kernel/Makefile.syscalls.patch
 arch/dadao/kernel/asm-offsets.c.patch
 arch/dadao/kernel/async_trap.S.patch
+arch/dadao/kernel/cache.c.patch
 arch/dadao/kernel/early_console.c.patch
 arch/dadao/kernel/entry.S.patch
 arch/dadao/kernel/entry_common.c.patch

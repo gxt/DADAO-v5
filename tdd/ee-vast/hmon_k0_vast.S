@@ -191,6 +191,10 @@ hmon_copy_smon:
 	OPEN_SUPV_REGS cfx_hart
 	OPEN_SUPV_REGS cfx_time
 	.endif
+	@@ cfx_cache (cfx5): the kernel cleans the D-cache lines behind
+	@@ semihosting console/exit buffers before the host memory path reads
+	@@ them (the FPGA TSI path does not snoop the CPU D-cache).
+	OPEN_SUPV_REGS cfx_cache
 	@@ cfx_blk (`sdd/spec/DADAO-12「cfx_blk - block device」`): hand its supv row to smon as
 	@@ well where the platform implements it.  The FPGA RTL profile does not
 	@@ implement cfx33 yet; touching it from hmon faults CFXREG into the hmon

@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/mmu.c b/arch/dadao/mm/mmu.c
 new file mode 100644
-index 000000000..2131a554c
+index 000000000..c8b9b0c45
 --- /dev/null
 +++ b/arch/dadao/mm/mmu.c
-@@ -0,0 +1,202 @@
+@@ -0,0 +1,205 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO MMU context (K3): ASID allocation.
@@ -28,6 +28,7 @@ index 000000000..2131a554c
 +#include <linux/mm.h>
 +#include <linux/sched.h>
 +
++#include <asm/cache.h>
 +#include <asm/mmu_context.h>
 +#include <asm/page.h>
 +#include <asm/pgalloc.h>
@@ -200,9 +201,11 @@ index 000000000..2131a554c
 +	pte_t pte;
 +
 +	dadao_tlb_clean_addr(vma->vm_mm, addr);
++	dadao_dcache_invalidate_pa(__pa(ptep), sizeof(pte_t));
 +	pte = *ptep;
 +	if (!pte_young(pte))
 +		return 0;
 +	*ptep = pte_mkold(pte);
++	dadao_dcache_clean_pa(__pa(ptep), sizeof(pte_t));
 +	return 1;
 +}

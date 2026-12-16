@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..2c3e655
+index 0000000..03cfb81
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2662 @@
+@@ -0,0 +1,2667 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -2595,6 +2595,13 @@ index 0000000..2c3e655
 +    intrPrevCfxR := curCfx
 +    intrPrevMaskR := asyncMaskByMode
 +    intrSwitchR := hartOpt.map(_.asyncSwitch).getOrElse(2.U(gp.modeBits.W))
++    // The core restarts the demand fetch for the vector on the next cycle;
++    // the entry run mode and cfx must already be in effect for that fetch's
++    // translation (`DADAO-12「异步中断进入与退出」`, `ADR-0064` D3).
++    for (r <- hartOpt) {
++      runMode := r.asyncSwitch
++      curCfx := gp.hart.get.cfxId.U(6.W)
++    }
 +  }
 +  when(intrCommitR) {
 +    for (r <- hartOpt) {
@@ -2615,8 +2622,6 @@ index 0000000..2c3e655
 +      for ((c, i) <- gp.cfx.zipWithIndex) {
 +        when(intrSwitchR.pad(6) === c.id.U(6.W)) { asyncIntrMask(i) := allOnes }
 +      }
-+      runMode := intrSwitchR
-+      curCfx := gp.hart.get.cfxId.U(6.W)
 +    }
 +  }
 +  // A new source event in the same cycle as an entry re-arms the probe so the
