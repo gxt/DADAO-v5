@@ -75,7 +75,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
         build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-chipyard-decode check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates check \
-        linux-defconfig linux-vmlinux linux-initramfs linux-shell \
+        linux-defconfig linux-vmlinux linux-initramfs linux-shell fpga-linux-shell \
         check-linux-toolchain check-linux-boot-contract check-config-pins \
         check-linux-k0 check-linux-k1 \
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-k6-interactive check-linux-switch-last check-linux-ra0 check-linux-memras \
@@ -286,6 +286,7 @@ help:
 	@echo "  make linux-vmlinux   Build the Linux kernel image (M14; JOBS= parallel make; script lands later)"
 	@echo "  make linux-initramfs Build the initramfs image (M14; script lands later)"
 	@echo "  make linux-shell     Boot the K6 delivery image to a busybox shell (m20-linux-017; interactive console; LINUX_SHELL_ARGS=\"--build --command '...'\" for CI)"
+	@echo "  make fpga-linux-shell CORE=wuming|wuqing  Explicit controller-side FPGA Linux + interactive guest /bin/sh entry (ssh -tt fire, Board lock, TSI DDR load; FPGA_LINUX_SHELL_ARGS=\"--print-plan\" / \"--help\" for the controller/scp/fire plan; CORE=wuqing uses the Wuqing bit delivered by that bring-up or --bit/--expect-bit-md5)"
 	@echo "  make check-linux-toolchain  Check the dadao cross toolchain can build the kernel (L1; M14)"
 	@echo "  make check-linux-boot-contract  Check the boot ABI contract against sdd/spec/Kaiwu (L1; M14)"
 	@echo "  make check-config-pins  Every gate's CONFIG_PINS == all config DADAO_* of Kconfig.debug (slice derived from it, fail-closed; L1; ISS-470/m15-infra-008)"
@@ -1245,6 +1246,18 @@ _locked-linux-initramfs:
 # （与门控并行时把 DADAO_LINUX_SOURCE/DADAO_LINUX_BUILD 指到私有树）。
 linux-shell:
 	@$(PYTHON) kernel/tools/linux/boot_busybox.py $(LINUX_SHELL_ARGS)
+
+# fpga-linux-shell: explicit FPGA Linux + interactive guest /bin/sh entry.
+# Runs on the controller (repo checkout): holds .dadao/board.lock locally,
+# stages host/bit/program.tcl/vmlinux/initramfs to fire with scp, programs the
+# bit with Vivado Lab (unless --no-program) and bridges the local terminal via
+# `ssh -tt fire` into `dadao_tsi_host --semihost-interactive`.  CORE=wuqing
+# shares this target/script and uses the Wuqing Linux bit (explicit --bit /
+# --expect-bit-md5 until its profile pin lands).  `--print-plan` prints the
+# complete controller/scp/fire/lock commands without touching hardware.
+CORE ?= wuming
+fpga-linux-shell:
+	@$(PYTHON) tdd/unit/host/fpga_linux_shell.py --core $(CORE) $(FPGA_LINUX_SHELL_ARGS)
 
 # build-busybox（m14-linux-030）：K6 的静态 musl busybox（最小 applet 集，真源
 # = userland/busybox/config.min）。前置：install-host 工具链 + build-musl 的

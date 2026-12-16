@@ -1,0 +1,148 @@
+# Fixed command suite for the FPGA Linux minifs board regression.
+#
+# Syntax (one directive per line; blank lines and lines starting with '#' are
+# ignored):
+#   case <name>              starts a case; names are diagnostic only
+#   cmd <shell line>         one line fed to the guest /bin/sh
+#   expect <text>            exact output line (leading/trailing spaces ignored)
+#   expect-re <regex>        Python regex searched in one output line
+#   rc <N>                   expected "$?" of cmd (default 0)
+#   guest-exit <N>           terminal case: guest shell exits with this status
+#
+# All expectations are fixed here and derived from the kernel/busybox image
+# contract (minifs /init mounts, busybox applet set, POSIX command behaviour);
+# the runner never compares guest output with itself.
+
+case echo-basic
+cmd echo DADAO-LINUX-ECHO-OK
+expect DADAO-LINUX-ECHO-OK
+rc 0
+
+case ls-bin
+cmd ls -1 /bin
+expect busybox
+expect sh
+expect ls
+expect cp
+expect mv
+expect mkdir
+expect rm
+expect grep
+expect mount
+expect df
+expect ps
+expect stty
+expect test
+rc 0
+
+case cat-proc-mounts
+cmd cat /proc/mounts
+expect-re ^proc /proc proc
+expect-re ^sysfs /sys sysfs
+expect-re ^tmpfs /tmp tmpfs
+expect-re \s/dev\s+devtmpfs\s
+rc 0
+
+case grep-match
+cmd echo alpha > /tmp/dadao-grep.txt; echo beta >> /tmp/dadao-grep.txt; grep beta /tmp/dadao-grep.txt
+expect beta
+rc 0
+
+case grep-miss
+cmd grep -q zeta /tmp/dadao-grep.txt
+rc 1
+
+case mkdir-tmp
+cmd mkdir /tmp/dadao-suite
+rc 0
+
+case cp-tmp
+cmd echo payload-cp > /tmp/dadao-suite/a; cp /tmp/dadao-suite/a /tmp/dadao-suite/b; cat /tmp/dadao-suite/b
+expect payload-cp
+rc 0
+
+case mv-tmp
+cmd mv /tmp/dadao-suite/b /tmp/dadao-suite/c; cat /tmp/dadao-suite/c
+expect payload-cp
+rc 0
+
+case ls-tmp
+cmd ls -1 /tmp/dadao-suite
+expect a
+expect c
+rc 0
+
+case rm-tmp
+cmd rm /tmp/dadao-suite/a; test ! -e /tmp/dadao-suite/a && echo RM-A-GONE
+expect RM-A-GONE
+rc 0
+
+case tmpfs-write
+cmd echo tmpfs-ok > /tmp/dadao-tmpfs && cat /tmp/dadao-tmpfs
+expect tmpfs-ok
+rc 0
+
+case mount
+cmd mount
+expect-re on /proc type proc
+expect-re on /sys type sysfs
+expect-re on /tmp type tmpfs
+expect-re on /dev type devtmpfs
+rc 0
+
+case df
+cmd df
+expect-re Mounted on
+expect-re \s/tmp\s*$
+expect-re \s/dev\s*$
+rc 0
+
+case ps
+cmd ps
+expect-re PID
+expect-re ^\s*1\s
+expect-re (^|[\s/])sh(\s|$)
+expect-re (^|\s)ps(\s|$)
+rc 0
+
+case busybox-list
+cmd busybox --list
+expect ash
+expect cp
+expect df
+expect echo
+expect false
+expect grep
+expect ls
+expect mkdir
+expect mount
+expect mv
+expect ps
+expect rm
+expect sh
+expect stty
+expect test
+expect tr
+expect wc
+rc 0
+
+case busybox-count
+cmd busybox --list | wc -l | tr -d ' '
+expect 425
+rc 0
+
+case false-status
+cmd false
+rc 1
+
+case child-exit-status
+cmd sh -c 'exit 3'
+rc 3
+
+case cleanup
+cmd rm -rf /tmp/dadao-suite /tmp/dadao-grep.txt /tmp/dadao-tmpfs
+rc 0
+
+case exit-status
+cmd exit 7
+guest-exit 7

@@ -6,7 +6,7 @@
 **可并行分片**：否（板级 runner/单板）
 **预估**：4–8 h
 **档位**：中改（板级回归/证据，复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：`m22-linux-003` 合入后派单
 
 ## 背景
@@ -56,10 +56,56 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内 `run.sh` 默认段 rc=0（60/60 checks）：`board_linux_run.py --selftest` 19/19 rc=0；`--core wuming --preflight` PASS；`fpga_linux_shell.py --print-plan` rc=0（CONTROLLER COMMAND / SCP STAGING / FIRE PROGRAM / FIRE HOST / CONTROLLER TTY BRIDGE / board_lock / remote+tty+baud / bit+image+initramfs 路径与 md5）；`make fpga-linux-shell CORE=wuming` 的 `--print-plan` rc=0、`--help` rc=0、`--core wuqing --print-plan` rc=2 且清晰报缺 Wuqing bit；11 门控 rc=0；`git diff --check` rc=0。
+**测试结果（板级固定脚本）**：新 attempt（Board 锁，未重建 bit）20/20 用例 PASS、guest exit=7、attempts=1、bit 本地=板端 md5 `d05fb2a58b29e40ed00bbd4e6115c6ef`、vmlinux md5 `61f85ccce2401f5cf2813445a8f0b226`、initramfs md5 `77b655f6ebd3ed20710efa93173ff97e`；覆盖 echo/ls /bin/cat /proc/mounts/grep/cp/mv/mkdir/rm/tmpfs/mount/df/ps/busybox --list/425 applets/失败码/exit 7；load `total_write_s=938.11`（kernel 739.18+initramfs 193.06+bootinfo 5.87，wall 1835.8 s）。
+**测试结果（交互）**：真实 pty 会话经 `fpga_linux_shell.py --core wuming` 经 `ssh -tt fire` 进入 guest `/bin/sh`：prompt/回显/`echo DADAO-LINUX-SHELL-OK` 输出、`busybox --list | grep -x sh` 输出 `sh`，`exit 7` 返回 guest rc=7（pty 与脚本 rc 均 7）；transcript 含 bit/image/initramfs md5 与 `entering guest /bin/sh`。
+**测试结果（注入）**：`run.sh --inject` rc=0：篡改期望输出与篡改 guest-exit 均 selftest rc=1→`cp`+md5 还原→rc=0；篡改 bit md5 rc=1→还原→rc=0；截断 initramfs rc=1（`INITRAMFS-FORMAT`）→还原→rc=0；各注入用独立 phase 目录。`run.sh --verify` rc=0（60/60）。
+**修改文件**：`Makefile`；`tdd/unit/host/README.md`；`tdd/unit/host/board_linux_run.py`；`tdd/unit/host/fpga_linux_shell.py`；`tdd/unit/host/linux_cmd_suite.txt`。
+**验收结果**：固定命令板级回归 20/20 PASS 且 guest rc=7；交互 shell 真实 pty 会话 rc=7；`--print-plan`/`make fpga-linux-shell CORE=wuming` 可用，Wuqing 入口预留并清晰报告缺 bit/支持显式参数；四路注入红→cp+md5 还原→绿；selftest 19/19、11 门控与门控相关 `check-tests-index`/`check-dirs`/`check-no-residue`/`check-knowledge-refs`/`check-manifests-guard` rc=0。
+**新发现/坑**：1) 板上 guest busybox `printf '%s%s\n' ...` 输出异常（marker 变 `.*.*`），suite 改为 `echo 'a''b'` 邻接引号拼接生成 marker；`ls` 输出含 ANSI 色码，判据统一剥离。2) 板级 semihost 控制台输出慢：固定 suite 输出约 19 KB 使 wall 从 load 938 s 增至 1836 s，后续大输出套件需预估。3) 共享默认 `dadao_tsi_host` 曾缺 semihost 标志，脚本按已绑定 md5 动态发现产物并在缺宿主时显式报错（`--host` 或 `hdl/host/build.sh`）；QEMU 验证需用当前源码重建的 BootROM（默认安装根旧 BootROM 会挂）。
+**遗留问题**：1) Wuqing Vast Linux bit 及 `CORE=wuqing` 默认产物/md5 pin 由 Wuqing Linux bring-up 接通，当前需 `--bit/--expect-bit-md5` 显式传入；2) `board_linux_run.py --mode interactive` 与 shell 入口共用同一 pty 桥接实现，本轮板上交互实际通过 shell 入口一次会话验证；3) `check-temp-dirs`/`check-private-dirs` 当前报告的陈旧目录属其它已验证任务残留（非本任务产生，未清理）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| `board_linux_run.py` 含未使用 `plan_board_dir` 与 `shlex` 导入 | ✅已修 | 删除死代码与未用导入 | `py_compile` rc=0；`--selftest` 19/19 rc=0 |
+| suite marker 用 guest `printf '%s%s\n'` 输出变 `.*.*`，判据无法解析 | ✅已修 | `build_script` 改 `echo 'a''b'` 邻接引号拼接生成 marker/end | 同镜像 QEMU 20/20；板上固定脚本 20/20 PASS |
+| `ls` 在 tty 上带 ANSI 色码导致期望行不匹配 | ✅已修 | `judge_script` 逐行剥离 ANSI 转义后再判 | 板上 `ls-bin`/`ls-tmp` PASS；20/20 |
+| selftest 篡改 guest-exit 复用同一 Suite 拷贝，未隔离输出篡改 | ✅已修 | 输出篡改与退出码篡改各用独立 `Suite` 副本 | `--selftest` 19/19（含 tampered expected guest exit FAIL） |
+| `--print-plan` 的 fire `cd` 对 `~/...` 单引号引用不展开 tilde | ✅已修 | 新增 `_remote_cd` 输出 `cd "$HOME"/...` | plan rc=0；make plan rc=0；`verify` 60/60 |
+| 证据 verifier 有一处 `... or True` 恒真断言 | ✅已修 | 改为检查真实入口 banner + `entering guest /bin/sh` | 交互 evidence-check shell 组 11/11 |
+| 证据 `run.sh` 远端 bit md5 命令未去 `~/` 前缀，路径变 `$HOME/~/...` | ✅已修 | Python 解析 `board_dir` 并去掉 `~/` 前缀 | 修复后 `--verify` 60/60 rc=0；默认段重跑 rc=0 |
+
+结论：全部 finding 已修，无未修项；状态置待验收。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（均在任务 worktree 根执行；长输出落运行期日志目录，此处只贴摘要/rc）：
+
+- `python3 tdd/unit/host/board_linux_run.py --selftest` → rc=0，`board_linux_run selftest: 19/19 checks passed`。
+- `python3 tdd/unit/host/board_linux_run.py --core wuming --preflight` → rc=0，`preflight: PASS`（含 `initramfs accepted by host loader (newc/mock)`）。
+- `python3 tdd/unit/host/fpga_linux_shell.py --core wuming --print-plan` → rc=0；输出含 `core=wuming`、`remote=fire`、`tty=/dev/ttyUSB0`、`baud=115200`、`board_lock=.dadao/board.lock`、bit/vmlinux/initramfs 路径+md5、`CONTROLLER COMMAND`/`SCP STAGING`/`FIRE PROGRAM COMMAND`/`FIRE HOST COMMAND`/`CONTROLLER TTY BRIDGE`。
+- `python3 tdd/unit/host/fpga_linux_shell.py --core wuqing --print-plan` → rc=2，`PLAN ERRORS: bit: no artifact and no md5 pin for core wuqing (the Wuqing Vast FPGA Linux bring-up delivers this bit; pass --bit <path> --expect-bit-md5 <md5>)`；`bit=MISSING (unbound: no md5 pin for this core)`，未用 Wuming bit 冒充。
+- `python3 tdd/unit/host/fpga_linux_shell.py --help` → rc=0，Examples 含 `make fpga-linux-shell CORE=wuming`、`CORE=wuqing`、`--print-plan`。
+- `make -s fpga-linux-shell CORE=wuming FPGA_LINUX_SHELL_ARGS="--print-plan"` → rc=0；`make -s help | grep -c fpga-linux-shell` → 1。
+- 运行期证据目录 `run.sh --verify` → rc=0，`SUMMARY: 60/60 checks passed, 0 failed`。
+- 运行期证据目录 `run.sh --inject` → rc=0，`INJECT SUMMARY: PASS`（suite-output/suite-exit/bit-bind/bad-initramfs 四路红→cp+md5 还原→绿）。
+- 主工作树保护：在主工作树执行运行期证据目录 `run.sh` → rc=2，`run.sh: refusing to run in the main worktree`。
+- `make -s check-patch-tree` → rc=0（14 patch set(s), 548 patches OK）；`make -s check-source-state` → rc=0（musl/picolibc/libc-test/busybox/buildroot 全 OK）。
+- 板端独立核对：`ssh fire md5sum .../top_genesys2_vast_50mhz.bit` → `d05fb2a58b29e40ed00bbd4e6115c6ef`，与本地 bit md5 一致；本地 vmlinux `61f85ccce2401f5cf2813445a8f0b226`、initramfs `77b655f6ebd3ed20710efa93173ff97e` 与完成区一致。
+- 证据 JSON 核对：`status=PASS`、`guest_exit=7`、`attempts=1`、`wall_s=1835.8`、`total_write_s=938.11`（kernel 739.18 + initramfs 193.06）、`verdict PASS checked 20 failed 0`、`problems=[]`。
+- 交互 transcript 核对：`fpga_linux_shell: core=wuming remote=fire board_dir=~/fpga/fpga-linux-shell-wuming-1-2026-12-17`、`entering guest /bin/sh`、`echo DADAO-LINUX-SHELL-OK`→`DADAO-LINUX-SHELL-OK`、`busybox --list | grep -x sh`→`sh`、`exit 7`；`interactive.rc`/`pty.rc` 均 7。
+- 门控：`check-patch-tree`/`check-source-state`/`check-component-changelog`/`check-index-blobs`/`check-dirs`/`check-no-residue`/`check-knowledge-refs`/`check-tasks`/`check-manifests-guard`/`check-tests-index`/`check-root-entries` 全部 rc=0；`git diff --check` rc=0；`check_task_number_refs.py --root .` → PASS (0 hits)。
+
+**约束核验**：
+
+- 独立 worktree、未提交 git：`git status --porcelain -uall` 仅 6 项（任务书、Makefile、4 个 `tdd/unit/host/` 新文件），与完成区「修改文件」一致；无 RTL/内核/minifs 改动，bit 未重建（md5 仍 `d05fb2a5…`）。
+- 显式入口/运行位置：`fpga_linux_shell.py` 从主控机执行，持 `.dadao/board.lock`，scp stage host/bit/program.tcl/vmlinux/initramfs 到 fire，`ssh -tt fire` 透传真实终端；`--print-plan` 分列主控机/scp/fire program/fire host/tty bridge 命令，与实现一致。
+- 固定命令 runner：`board_linux_run.py` 复用 `board_vast_linux_boot`/`board_vast_linux`/`board_common` 的 loader/锁/semihost，无第二套 loader；`linux_cmd_suite.txt` 期望独立固定，非自证。
+- 证据脚本仓库根判据：`run.sh` 以 `git rev-parse --show-toplevel` 推根并与 `git worktree list` 主树比较，主树执行 rc=2 拒绝；注入阶段用独立 phase 目录（`inject/<label>`），未复用默认段目录。
+- 完成区 ≤30 行、无运行期路径/宿主绝对路径；`CORE=wuqing` 明确报缺 bit，不误导。
+
+**判决**：Accepted。无阻断 finding。非阻断 finding：完成区「修改文件」未列任务书自身（任务书属任务本体，非阻断）；`CORE=wuqing` 默认 bit/md5 pin 待 005 接通，当前需显式 `--bit/--expect-bit-md5`，已在遗留问题记录。
