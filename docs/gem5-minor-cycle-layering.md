@@ -1,7 +1,7 @@
 # gem5 周期表分层（wuming / minor / wuqing）
 
 > **定位**：把 `docs/core-wuming-cycle-model.md` 的 263 id 周期表按「**核型号 × 指令族**」分层，写明 gem5 各 CPU 型号**用哪一份表值**。本册是实现口径，不是 ISA 规范。
-> **数值真源**：所有拍数仍只来自 `docs/core-wuming-cycle-model.md`； **不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
+> **数值真源**：wuming/minor 层拍数只来自 `docs/core-wuming-cycle-model.md`；wuqing 层自有 RTL 周期模型见 `docs/core-wuqing-cycle-model.md`（不借用本册/wuming 数字）；**不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
 > **生成器**：`sim/tools/gem5/gen_wuming_cycles.py` 现场解析本册与周期模型 §2/§3，生成下方「机器生成」块；改本册必须重跑生成器。
 > **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）、（开关 + C/D 清零钩子）。
 
@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | `wuming`（`TimingSimpleCPU`） | `sdd/data/wuming-cycles.yaml` 全表 | 表值（functionalMem + 表值记账） | 表值（`extraExecLatency`） | 基线：开关默认 off 不变 |
 | `minor`（`DadaoMinorCPU`） | 非访存子集 | **0**（交 LSQ + 内存系统） | 表值（T1 最小口径） | 本件 |
-| `wuqing`（RTL，`ADR-0069`） | 未标定 | 未标定 | 未标定 | 待 RTL；不得借用 |
+| `wuqing`（RTL，`ADR-0069`） | 自有周期模型 `docs/core-wuqing-cycle-model.md`（独立成册） | 自有 RTL 实测（不借本表/wuming 值） | 自有 RTL 实测（不借本表/wuming 值） | 已独立成册；本册 `minor` 口径不变 |
 
 - **访存类 = C（单次 `ld`/`st`）、D（多元素 `ldm`/`stm`）、E（原子 `lr`/`sc`）**。这三类在 Minor 上由 LSQ + 内存系统计费，周期表必须写 **0**，否则就是「真实往返 + 表值」双重计费（`ADR-0068` D5① / `ADR-0057` D4 的同一理由）。
 - **非访存类**（A/A2/A3/A4/B1/B2/B3/B4/B5/D′/F/G1/G2/G3/G4）保留 RTL 实测表值。
@@ -96,6 +96,8 @@
 > 整跑 `stats.numCycles` 的 Minor/RTL 比值需 Minor 消费本分层表后再测（`ADR-0068` D5② 未定）；本件按 T1 最小口径记录**表值比**，不设阈值。
 <!-- END GENERATED: minor-layering -->
 
+> 注：上方机器生成块由 wuming/minor 周期表生成器产出，其 `wuqing` 状态行是生成器旧文案；wuqing 周期模型以 `docs/core-wuqing-cycle-model.md` 为准（本册只改分层状态指针，不改 Minor 口径，生成器文案同步另列）。
+
 ## 5. T2 参考重测口径（仅记录，不作废 off 基线）
 
 - **开关 off（默认）**：`wuming` 用全表 + functionalMem， 基线逐值保留。
@@ -106,4 +108,4 @@
 
 - **谁改**：周期模型 §2/§3 或分层策略变化时，改 `sim/tools/gem5/gen_wuming_cycles.py` 与本节，重跑生成器同步下方块。
 - **怎么改**：只改「分层策略 / 清零类」与生成块；**不得**在本册新增拍数（拍数归周期模型）。任何拍数变化必须回周期模型 §5 登记。
-- **生成器**：`sim/tools/gem5/gen_wuming_cycles.py --check` 校验本册生成块 + `minor-memory-zero` 断言；`wuqing` 层无表值，任何借用即违约。
+- **生成器**：`sim/tools/gem5/gen_wuming_cycles.py --check` 校验本册生成块 + `minor-memory-zero` 断言；本册不为 `wuqing` 层提供 wuming/minor 表值（自有模型见 `docs/core-wuqing-cycle-model.md`），不得借用。

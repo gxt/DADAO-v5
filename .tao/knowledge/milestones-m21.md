@@ -26,12 +26,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m21-chipyard-062 | 2026-12-16 13:33 | 4–8 h | wuqing 周期模型独立成册（docs/core-wuqing-cycle-model.md）与微架构规格修订 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m21-chipyard-062 | 2026-12-16 14:25 | wuqing 周期模型独立成册（docs/core-wuqing-cycle-model.md）+ microarch 修订 |
 | m21-fpga-002 | 2026-12-16 12:33 | 50 MHz bit + 板上 275/275 + fuzz 30/30（50M WNS +2.215；bit md5 315904f0…） |
 | m21-chipyard-060 | 2026-12-16 10:38 | 收尾断言/定向覆盖（fault52/arm6）、PipeHarness 退役与文档清理（022–025 关闭） |
 | m21-chipyard-061 | 2026-12-16 07:36 | MDU 发射判定与 fpSlow 启动分拍（50M +2.401；目标族 0/100；0 拍） |

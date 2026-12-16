@@ -203,4 +203,4 @@ M22 把 M21 的纯时序切段回退，只保留功能/端口/多周期单元必
 
 ## 7. 核型号分层
 
-本册的 263 id 拍数是 **wuming 核（`TimingSimpleCPU`）** 口径。gem5 另两种核型号（`minor` / `wuqing`）如何取用本册表值，见 `docs/gem5-minor-cycle-layering.md`：Minor 只保留**非访存**表值，访存类 **C/D/E** 交 LSQ + 内存系统（表值写 0）；wuqing 待 RTL 标定。分层不新增/改动本册任何拍数。
+本册的 263 id 拍数是 **wuming 核（`TimingSimpleCPU`）** 口径。gem5 另两种核型号（`minor` / `wuqing`）如何取用本册表值，见 `docs/gem5-minor-cycle-layering.md`：Minor 只保留**非访存**表值，访存类 **C/D/E** 交 LSQ + 内存系统（表值写 0）；wuqing 自有 RTL 周期模型见 `docs/core-wuqing-cycle-model.md`（独立成册，不借用本册表值）。分层不新增/改动本册任何拍数。

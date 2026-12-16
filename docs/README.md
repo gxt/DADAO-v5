@@ -27,7 +27,8 @@
 | `docs/core-implementation-tiers.md` | **核实现分层**：三型（`wuming` / `wuqing` / `wuxing`）定义、两条正交轴、平台映射、不变量（实现口径，非 ISA 规范） |
 | `docs/core-wuming-cycle-model.md` | **wuming 核的指令周期模型**：分类周期表、逐册逐族、快路径 CPI、实测回填规则（实现口径，非 ISA 规范） |
 | `docs/core-wuming-latency-and-fmax.md` | **wuming 评测与定频报告**：逐族「取指 / 执行 / 总拍」（Tiny/Vast 三取指路径）、50 MHz 标准流实测 Fmax 折算、20/40/50 MHz 建议、与旧周期表对照（实现口径，非 ISA 规范） |
-| `docs/core-wuqing-microarch.md` | **wuqing 核的微架构规格**：五级流水线划分、DADAO 差异、Rocket 对应、与 Minor 参数同源表、频率预算（实现口径，非 ISA 规范） |
+| `docs/core-wuqing-cycle-model.md` | **wuqing 核的指令周期模型**：`WuqingTinyTraceConfig` RTL trace 实测口径、S5–S18 新结构重标与结构偏置、275 镜像/263 id 逐 id 实测、聚合 CPI、复测与同步规则、与 Minor 分层关系（实现口径，非 ISA 规范） |
+| `docs/core-wuqing-microarch.md` | **wuqing 核的微架构规格**：五级流水线划分、DADAO 差异、Rocket 对应、与 Minor 参数同源表、结构判据与频率记录（周期模型见 `docs/core-wuqing-cycle-model.md`）（实现口径，非 ISA 规范） |
 | `docs/gem5-minor-cycle-layering.md` | **gem5 Minor 周期表分层**：`wuming` / `minor` / `wuqing` 三层口径 + 机器生成的比值报告块（实现口径，非 ISA 规范） |
 | `docs/execution-environment-tiers.md` | **执行环境分层**（Draft）：C 库 / syscall 接口 / 内核行为 / 平台四层的分工与选择、平台 × 能力矩阵、测试与基准矩阵（M7 快照，M14 后复审） |
 | `idl/docs/trace-format.md` | **逐指令 trace 格式**：JSONL 记录字段、写回/异常口径、与 QEMU `-d cpu` 的比对与四类文档化等价、M20 Minor/wuqing 复用约定；样例 `idl/docs/trace-sample.jsonl` 由脚本生成 |
