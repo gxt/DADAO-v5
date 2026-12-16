@@ -101,13 +101,22 @@ void usage(FILE* out) {
       "  --wait-word=<off>@<len>@<ms> poll window+off until any byte is non-zero;\n"
       "                               print 'WORD <addr> <len> <hex>' (timeout 3)\n"
       "  --allow-system               enable SYS_SYSTEM (documented risk)\n"
+      "  --semihost-vast              serve the Vast FPGA semihosting mailbox\n"
+      "                               (hmon SRAM +0x1800) over TSI until exit\n"
+      "  --semihost-input=<file>      fixed script mode: feed READC from <file>\n"
+      "                               (set '--semihost-vast'; default is\n"
+      "                               interactive terminal stdio)\n"
+      "  --semihost-interactive       force interactive terminal stdio\n"
+      "  --semihost-timeout-ms=<n>    idle-request timeout (0=off); timeout\n"
+      "                               exits 5 with an explicit TIMEOUT line\n"
       "  --exit-after-release         load + VERSION + MAILBOX, then exit 0\n"
       "  -h, --help                   show this help\n"
       "\n"
       "Exit status: SYS_EXIT/SYS_EXIT_EXTENDED propagate the guest code;\n"
       "host-side protocol/address errors exit 1 or 2 with a message;\n"
       "a DESYNC (uart timeout / tty closed / response overrun) exits 4 --\n"
-      "the frame is never retried; the runner must re-program the bitstream.\n");
+      "the frame is never retried; the runner must re-program the bitstream;\n"
+      "a semihost idle timeout exits 5 (see --semihost-timeout-ms).\n");
 }
 
 uint64_t parse_number(const std::string& text, const char* what) {
@@ -1068,6 +1077,10 @@ int run(int argc, char** argv) {
   std::string linux_initramfs;
   bool linux_no_release = false;
   bool verify_writes = false;
+  bool semihost_vast = false;
+  std::string semihost_input;
+  bool semihost_interactive = false;
+  int semihost_timeout_ms = 0;
   int settle_timeout_ms = 120000;
   int settle_interval_ms = 20;
 
@@ -1118,6 +1131,19 @@ int run(int argc, char** argv) {
           parse_number(arg.substr(18), "--uart-timeout-ms"));
     } else if (arg == "--allow-system") {
       allow_system = true;
+    } else if (arg == "--semihost-vast") {
+      semihost_vast = true;
+    } else if (arg.rfind("--semihost-input=", 0) == 0) {
+      semihost_input = arg.substr(17);
+      if (semihost_input.empty())
+        throw std::runtime_error("--semihost-input: empty path");
+    } else if (arg == "--semihost-interactive") {
+      semihost_interactive = true;
+    } else if (arg.rfind("--semihost-timeout-ms=", 0) == 0) {
+      uint64_t v = parse_number(arg.substr(22), "--semihost-timeout-ms");
+      if (v > 86400000ULL)
+        throw std::runtime_error("--semihost-timeout-ms out of range");
+      semihost_timeout_ms = static_cast<int>(v);
     } else if (arg == "--exit-after-release") {
       exit_after_release = true;
     } else if (arg == "--rearm") {
@@ -1166,6 +1192,23 @@ int run(int argc, char** argv) {
   if (linux_mode && profile.name != "vast") {
     std::fprintf(stderr,
                  "dadao_tsi_host: --linux-kernel requires --profile=vast\n");
+    return 2;
+  }
+  if (semihost_vast && profile.name != "vast") {
+    std::fprintf(stderr,
+                 "dadao_tsi_host: --semihost-vast requires --profile=vast\n");
+    return 2;
+  }
+  if (semihost_interactive && !semihost_input.empty()) {
+    std::fprintf(stderr,
+                 "dadao_tsi_host: --semihost-interactive conflicts with "
+                 "--semihost-input\n");
+    return 2;
+  }
+  if (semihost_vast && exit_after_release) {
+    std::fprintf(stderr,
+                 "dadao_tsi_host: --semihost-vast conflicts with "
+                 "--exit-after-release\n");
     return 2;
   }
   if (have_settle_probe) {
@@ -1292,6 +1335,20 @@ int run(int argc, char** argv) {
     if (rc != 0) return rc;
   }
   if (!wait_words.empty()) return 0;
+  if (semihost_vast) {
+    dadao::vast_semi_options_t sopt;
+    sopt.mailbox_addr = dadao::with_window(profile, "hmon").base() +
+                        dadao::kVastSemiMailboxOff;
+    sopt.input_path = semihost_input;
+    sopt.interactive = semihost_input.empty();
+    sopt.timeout_ms = semihost_timeout_ms;
+    std::fprintf(stderr,
+                 "dadao_tsi_host: semihost-vast mailbox=0x%llx mode=%s%s\n",
+                 static_cast<unsigned long long>(sopt.mailbox_addr),
+                 sopt.interactive ? "interactive" : "script",
+                 semihost_timeout_ms > 0 ? " (timeout armed)" : "");
+    return dadao::run_vast_semihost(memif, sopt);
+  }
   // A standalone raw write is a complete operation; do not fall into the
   // semihosting poll loop (only --load / --exit-after-release release).
   if (!writes.empty() && loads.empty() && !linux_mode) return 0;

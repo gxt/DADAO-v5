@@ -8,6 +8,7 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <termios.h>
 #include <unistd.h>
 
 namespace dadao {
@@ -412,5 +413,274 @@ int64_t semihosting_t::sys_elapsed(const std::array<uint64_t, 8>& w,
 }
 
 int64_t semihosting_t::sys_tickfreq() { return 1'000'000'000LL; }
+
+namespace {
+
+constexpr uint64_t kVastReqMagic = 0x5345'4d49ULL;  // "SEMI" in the high word
+constexpr uint64_t kVastNoReturnMark = 0xdeadbeefULL;
+constexpr uint64_t kVastAdpStoppedApplicationExit = 0x20026ULL;
+constexpr size_t kVastStringLimit = 1u << 20;
+
+uint64_t be64_load(const uint8_t* p) {
+  uint64_t v = 0;
+  for (int i = 0; i < 8; i++) v = (v << 8) | p[i];
+  return v;
+}
+
+void be64_store(uint8_t* p, uint64_t v) {
+  for (int i = 0; i < 8; i++)
+    p[i] = static_cast<uint8_t>(v >> (56 - 8 * i));
+}
+
+class semi_input_t {
+ public:
+  explicit semi_input_t(const vast_semi_options_t& options)
+      : interactive_(options.interactive) {
+    if (!options.input_path.empty()) {
+      fd_ = ::open(options.input_path.c_str(), O_RDONLY | O_CLOEXEC);
+      if (fd_ < 0)
+        throw std::runtime_error("semihost: cannot open input script " +
+                                 options.input_path + ": " +
+                                 std::strerror(errno));
+      owns_fd_ = true;
+      interactive_ = false;
+      return;
+    }
+    fd_ = STDIN_FILENO;
+    if (interactive_ && ::isatty(fd_) == 1) {
+      if (::tcgetattr(fd_, &saved_) != 0)
+        throw std::runtime_error(std::string("semihost: tcgetattr: ") +
+                                 std::strerror(errno));
+      struct termios raw = saved_;
+      raw.c_lflag &= ~(ICANON | ECHO | ECHOE | ECHOK | ECHONL | ISIG | IEXTEN);
+      raw.c_iflag &= ~(IXON | IXOFF | IXANY | ICRNL | INLCR | IGNCR | ISTRIP |
+                       BRKINT | PARMRK);
+      raw.c_cc[VMIN] = 1;
+      raw.c_cc[VTIME] = 0;
+      if (::tcsetattr(fd_, TCSANOW, &raw) != 0)
+        throw std::runtime_error(std::string("semihost: tcsetattr: ") +
+                                 std::strerror(errno));
+      raw_active_ = true;
+    }
+  }
+
+  ~semi_input_t() {
+    if (raw_active_) ::tcsetattr(fd_, TCSANOW, &saved_);
+    if (owns_fd_ && fd_ >= 0) ::close(fd_);
+  }
+
+  int next() {
+    if (eof_) return -1;
+    unsigned char c = 0;
+    for (;;) {
+      ssize_t n = ::read(fd_, &c, 1);
+      if (n == 1) return c;
+      if (n == 0) {
+        eof_ = true;
+        std::fprintf(stderr,
+                     "dadao_tsi_host: semihost EOF: %s exhausted "
+                     "(SYS_READC -> -1)\n",
+                     interactive_ ? "stdin" : "input script");
+        return -1;
+      }
+      if (errno == EINTR) continue;
+      eof_ = true;
+      std::fprintf(stderr,
+                   "dadao_tsi_host: semihost EOF: input %s "
+                   "(SYS_READC -> -1)\n",
+                   std::strerror(errno));
+      return -1;
+    }
+  }
+
+ private:
+  int fd_ = -1;
+  bool owns_fd_ = false;
+  bool interactive_ = false;
+  bool eof_ = false;
+  bool raw_active_ = false;
+  struct termios saved_ {};
+};
+
+void write_console(FILE* sink, const void* data, size_t len) {
+  const uint8_t* p = static_cast<const uint8_t*>(data);
+  int fd = ::fileno(sink);
+  size_t done = 0;
+  while (done < len) {
+    ssize_t w = ::write(fd, p + done, len - done);
+    if (w < 0) {
+      if (errno == EINTR) continue;
+      throw std::runtime_error(std::string("semihost: console write: ") +
+                               std::strerror(errno));
+    }
+    done += static_cast<size_t>(w);
+  }
+}
+
+void read_guest_exact(dadao_memif_t& mem, uint64_t pa, size_t len, void* dst) {
+  if (len == 0) return;
+  mem.read_bytes(static_cast<addr_t>(pa), len, dst);
+}
+
+struct vast_service_outcome_t {
+  uint64_t value = 0;
+  bool exited = false;
+  int exit_code = 0;
+  bool fatal = false;
+  std::string error;
+};
+
+vast_service_outcome_t serve_vast(dadao_memif_t& mem, uint64_t op,
+                                  uint64_t arg, semi_input_t& input) {
+  vast_service_outcome_t out;
+  try {
+    switch (op) {
+      case 0x03: {  // SYS_WRITEC: arg = character pointer (PA)
+        char c = 0;
+        read_guest_exact(mem, arg, 1, &c);
+        write_console(stdout, &c, 1);
+        out.value = kVastNoReturnMark;
+        break;
+      }
+      case 0x04: {  // SYS_WRITE0: arg = NUL-terminated string pointer (PA)
+        const uint64_t base = arg;
+        if (base == 0) throw address_error("SYS_WRITE0: null pointer");
+        char chunk[4] = {};
+        uint64_t cached_word = ~uint64_t(0);
+        bool done = false;
+        for (size_t produced = 0; produced < kVastStringLimit; produced++) {
+          const uint64_t addr = base + produced;
+          const uint64_t word = addr & ~uint64_t(3);
+          if (word != cached_word) {
+            read_guest_exact(mem, word, sizeof(chunk), chunk);
+            cached_word = word;
+          }
+          const char c = chunk[addr & 3];
+          if (c == '\0') {
+            done = true;
+            break;
+          }
+          write_console(stdout, &c, 1);
+        }
+        if (!done)
+          throw std::runtime_error("SYS_WRITE0: string exceeds the host limit");
+        out.value = kVastNoReturnMark;
+        break;
+      }
+      case 0x07: {  // SYS_READC
+        int c = input.next();
+        out.value = (c < 0) ? ~uint64_t(0) : static_cast<uint64_t>(c);
+        break;
+      }
+      case 0x18:
+      case 0x20: {  // SYS_EXIT / SYS_EXIT_EXTENDED: block {reason, code}
+        uint8_t block[16];
+        read_guest_exact(mem, arg, sizeof(block), block);
+        uint64_t reason = be64_load(block);
+        uint64_t status = be64_load(block + 8);
+        int code;
+        if (op == 0x20) {
+          code = static_cast<int>(status);
+          if (reason != kVastAdpStoppedApplicationExit)
+            std::fprintf(stderr,
+                         "dadao_tsi_host: SYS_EXIT_EXTENDED with non-standard "
+                         "reason 0x%llx\n",
+                         static_cast<unsigned long long>(reason));
+        } else if (reason == kVastAdpStoppedApplicationExit) {
+          code = static_cast<int>(status);
+        } else {
+          std::fprintf(stderr,
+                       "dadao_tsi_host: SYS_EXIT with non-standard reason "
+                       "0x%llx (exit status 1)\n",
+                       static_cast<unsigned long long>(reason));
+          code = 1;
+        }
+        out.exited = true;
+        out.exit_code = code & 0xff;
+        out.value = 0;
+        break;
+      }
+      default:
+        out.fatal = true;
+        out.value = ~uint64_t(0);
+        {
+          char buf[192];
+          std::snprintf(buf, sizeof(buf),
+                        "semihost service 0x%llx is not implemented on the "
+                        "FPGA channel (fail-closed; supported: 0x03 WRITEC, "
+                        "0x04 WRITE0, 0x07 READC, 0x18 EXIT, 0x20 "
+                        "EXIT_EXTENDED)",
+                        static_cast<unsigned long long>(op));
+          out.error = buf;
+        }
+        break;
+    }
+  } catch (const std::exception& e) {
+    out.fatal = true;
+    out.value = ~uint64_t(0);
+    char head[64];
+    std::snprintf(head, sizeof(head), "semihost service 0x%llx failed: ",
+                  static_cast<unsigned long long>(op));
+    out.error = std::string(head) + e.what();
+  }
+  return out;
+}
+
+}  // namespace
+
+int run_vast_semihost(dadao_memif_t& mem,
+                      const vast_semi_options_t& options) {
+  if (options.mailbox_addr == 0 || (options.mailbox_addr & 7) != 0)
+    throw std::runtime_error("vast semihost: mailbox address is invalid");
+  semi_input_t input(options);
+  const uint64_t mailbox = options.mailbox_addr;
+  uint64_t last_req = 0;
+  auto last_progress = std::chrono::steady_clock::now();
+  std::array<uint8_t, 24> poll_buf{};
+  std::array<uint8_t, 16> reply_buf{};
+
+  for (;;) {
+    mem.read_bytes(static_cast<addr_t>(mailbox), poll_buf.size(),
+                   poll_buf.data());
+    uint64_t req = be64_load(poll_buf.data());
+    uint64_t op = be64_load(poll_buf.data() + 8);
+    uint64_t arg = be64_load(poll_buf.data() + 16);
+    const bool valid = ((req >> 32) == kVastReqMagic) &&
+                       ((req & 0xffff'ffffULL) != 0);
+    if (!valid || req == last_req) {
+      if (options.timeout_ms > 0) {
+        auto now = std::chrono::steady_clock::now();
+        auto idle = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        now - last_progress)
+                        .count();
+        if (idle >= options.timeout_ms) {
+          std::fprintf(stderr,
+                       "dadao_tsi_host: semihost TIMEOUT: no mailbox request "
+                       "for %d ms (mailbox 0x%llx)\n",
+                       options.timeout_ms,
+                       static_cast<unsigned long long>(mailbox));
+          return 5;
+        }
+      }
+      ::usleep(500);
+      continue;
+    }
+    last_req = req;
+    vast_service_outcome_t outcome = serve_vast(mem, op, arg, input);
+    be64_store(reply_buf.data(), outcome.value);
+    be64_store(reply_buf.data() + 8, req);
+    // RESULT at +0x18 and ACK at +0x20 in one 16-byte TSI write: the engine
+    // reads ACK only, then reads RESULT; order inside the frame is RESULT
+    // first, ACK second.
+    mem.write_bytes(static_cast<addr_t>(mailbox + 0x18), reply_buf.size(),
+                    reply_buf.data());
+    last_progress = std::chrono::steady_clock::now();
+    if (outcome.fatal) {
+      std::fprintf(stderr, "dadao_tsi_host: %s\n", outcome.error.c_str());
+      return 1;
+    }
+    if (outcome.exited) return outcome.exit_code;
+  }
+}
 
 }  // namespace dadao

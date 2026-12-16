@@ -43,6 +43,11 @@ host-side probes; firmware never reads it.
   (cfx2/supv); kept buildable, not entered by the step5 test path.
 - `smon_k0_vast.S` — K1 smon: builds the first page table, enables PTW and
   enters the kernel.
+- `semihost_vast.S` + `semihost_vast.lds` — k0-chain semihosting probe using
+  only `trap cfx_hmon, 0x3FF00` (SYS_WRITE0/SYS_WRITEC/SYS_READC and
+  SYS_EXIT or SYS_EXIT_EXTENDED per `PROBE_EXIT_EXTENDED`); same raw image on
+  QEMU, gem5 and the FPGA.  `PROBE_SPIN=1` stops after the intro so the host
+  idle-timeout classification can be exercised.
 - `marker_kernel_k0_vast.S` — board marker kernel for the FPGA k0 chain
   (`probe_kernel_k0_vast.lds`, raw at VA `0x0200_0010_0000`): copies the
   first 32 bytes of boot info from the mapped VA to PA `0x20_0000` via

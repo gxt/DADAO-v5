@@ -310,13 +310,17 @@ board.
   simulation-only black boxes; `dpi_stubs.sv` replaces the black boxes, while
   their firtool wrappers are synthesised unchanged.  The stub parameter list
   must track the generated wrapper, or `synth_design` aborts.
-- **On-board semihosting must use the `tohost` channel, not the DPI path.**
-  `dpi_stubs.sv` ties `WumingSemi.resp_valid` to 0, but `WumingCore` cannot
-  leave its semihosting state (`sSemi`) without `io_semi_resp_valid`, so a
-  DPI/host-style semihosting request **deadlocks on the FPGA**.  The board
-  path is the `tohost`/`fromhost` polling channel in
-  `sdd/spec/Kaiwu-测试机运行环境.md` §6.4, brought up by the board flow.
-  (TSI port), `fpga-004` (pin/wiring) and `fpga-005` (tohost result path).
+- **On-board semihosting differs by profile, with the same guest ABI.**
+  Tiny keeps the hmon-forwarded `tohost`/`fromhost` channel
+  (`sdd/spec/Kaiwu-测试机运行环境.md` §6.4, `dpi_stubs.sv` `HOST_MODE != 0`
+  stays inert).  Vast FPGA (`HOST_MODE == 0`, `semiHostDirect`) uses the
+  hardware engine in `dpi_stubs.sv`: it relays the core's `sSemi` request
+  through a 5-word mailbox in hmon mode SRAM (`+0x1800`) over its TileLink
+  client, and the TSI host (`hdl/host`, `--semihost-vast`) answers with
+  console/exit services.  The guest still executes the unified
+  `trap cfx_hmon, 0x3FF00` call; the mailbox is implementation-layer only.
+  A board build without the Vast engine leaves `resp_valid` at 0 and the
+  core stays in `sSemi` (the host reports its idle timeout).
   `WumingLoadMem` is likewise simulation-only: its stub never issues a
   TileLink request and only releases `initDone`.
 - At 100 MHz the plain `Default` placer does not converge (measured on the

@@ -24,6 +24,31 @@ struct semi_result_t {
   int exit_code = 0;     // propagation to the host process exit status
 };
 
+// Internal FPGA-side handshake between the board semihosting engine
+// (`hdl/board-genesys2/dpi_stubs.sv`, WumingSemiBlackBox) and this host:
+// a 5-word mailbox in the hmon mode SRAM (`hmon base + 0x1800`):
+//   +0x00 REQ    {0x53454d49, seq} written last by the engine
+//   +0x08 OP     service number (low 8 bits)
+//   +0x10 ARG    service argument (PA pointer / scalar)
+//   +0x18 RESULT scalar return value written by the host
+//   +0x20 ACK    host echoes REQ after writing RESULT
+// The mailbox is implementation-layer only: guests never see it and still use
+// `trap cfx_hmon` (contract-semihosting).
+constexpr uint64_t kVastSemiMailboxOff = 0x1800;
+
+struct vast_semi_options_t {
+  uint64_t mailbox_addr = 0;
+  std::string input_path;  // empty: interactive stdio; else fixed script file
+  bool interactive = true;
+  int timeout_ms = 0;      // 0 disables the idle-request timeout
+};
+
+// Serve Vast FPGA semihosting requests over TSI until SYS_EXIT/EXIT_EXTENDED
+// (returns the guest exit code), a host-side fatal service error (1), or an
+// idle timeout (5).  Transport failures throw desync_error (handled by main).
+int run_vast_semihost(dadao_memif_t& mem,
+                      const vast_semi_options_t& options);
+
 class semihosting_t {
  public:
   semihosting_t(dadao_memif_t& memif, bool allow_system,

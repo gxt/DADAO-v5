@@ -129,6 +129,61 @@ BootROM、其它 cfx 内部窗口与 CLINT/PLIC 一律抛错，工具 rc≠0，�
 就失败（参数块本身也必须是 SRAM 内 8 字节对齐的 8 字块）。Vast 的页表页
 PA `[0, 0x10000)` 只由 smon 写，宿主写入（含清页）一律抛错、不发起传输。
 
+## Vast FPGA semihosting（内部 TSI 邮箱）
+
+Vast FPGA 配置的 `trap cfx_hmon, 0x3FF00` 由核的 `sSemi` 状态举起到
+`WumingSemiBlackBox`；板上可用实现位于 `hdl/board-genesys2/dpi_stubs.sv`
+（`HOST_MODE == 0` 分支）。guest ABI 仍是 `contract-semihosting`：
+服务号 `rd16`、参数 `rb16`（指针为 PA）、返回 `rd8`、服务完成后核自行
+`IP += 4` —— 与 QEMU/gem5 及仿真路径同一份探针/内核二进制，不需要
+`tohost`/`fromhost` 或任何 FPGA 专用 guest 分支。
+
+内部握手只存在于实现层（硬件引擎 ↔ 宿主工具，经 TSI-over-UART）：
+
+- 位置：hmon mode SRAM `hmon base + 0x1800`，5 个 64 位大端字；
+- 布局：`+0x00 REQ = {0x53454d49, seq}`、`+0x08 OP`、`+0x10 ARG`、
+  `+0x18 RESULT`、`+0x20 ACK = REQ`；
+- 流程：引擎写 `OP`/`ARG` 后写 `REQ`（最后提交）→ 宿主轮询邮箱（一次
+  24 B TSI 读）→ 执行服务并一次 16 B TSI 写回 `RESULT`+`ACK` → 引擎读
+  `RESULT`、清 `REQ`/`ACK` 并返回 `rd8`。邮箱只在实现层，不进 guest 头文件、
+  驱动或内核补丁；`dpi_stubs.sv` 启动时清 `REQ`/`ACK`。
+
+服务集（FPGA 通道路径，其余 20 个服务号 **fail-closed**：写回 `-1`、
+stderr 报服务号、宿主 rc=1，不静默成功）：
+
+| 服务号 | 名称 | Vast 宿主语义 |
+| --- | --- | --- |
+| `0x03` | `SYS_WRITEC` | 读 PA 单字节；写 stdout；返回值 `0xdeadbeef`（与 QEMU/gem5 一致） |
+| `0x04` | `SYS_WRITE0` | 读 PA NUL 字符串（4 B 对齐块读取，上限 1 MiB）；写 stdout |
+| `0x07` | `SYS_READC` | 从 `--semihost-input` 脚本或终端 stdio 读一字节；EOF 返回 `-1` |
+| `0x18` | `SYS_EXIT` | 读 PA 块 `{reason, subcode}`；`0x20026` 时 rc=subcode 低 8 位，其它 reason rc=1 |
+| `0x20` | `SYS_EXIT_EXTENDED` | 读 PA 块 `{reason, exit code}`；rc=exit code 低 8 位 |
+
+CLI：
+
+- `--semihost-vast`：装载/放核后（或纯轮询）进入 Vast 邮箱服务循环；
+- `--semihost-input=<file>`：固定脚本模式（stdin 字符由文件提供，guest
+  stdout 写宿主 stdout；EOF 后 `SYS_READC` 返回 `-1`）；
+- `--semihost-interactive` / 无 `--semihost-input`：交互式终端 stdio；
+  若 stdin 是 tty 则关闭 ICANON/ECHO/ISIG 并保留原样输出，退出时恢复；
+- `--semihost-timeout-ms=<n>`：无新邮箱请求的空闲超时（0=关闭）；超时
+  stderr 打印 `semihost TIMEOUT` 并 rc=5。
+
+宿主 rc 分类：guest 退出码（低 8 位）· `1` 服务 fatal / 未实现服务 ·
+`2` 选项/协议错误 · `4` DESYNC（串口超时/断开/响应越界，不重试半帧）·
+`5` semihost 空闲超时。板级 runner
+`tdd/unit/host/board_vast_semihost.py` 在共享 `Board` 锁下编程/放核/
+`--settle-probe`，DESYNC 时按上限重编程，并把状态分类为
+`PASS`/`FAIL`/`TIMEOUT`/`DESYNC`；脚本模式比对 stdout 字节与退出码，
+交互式模式经 ssh pty 转发终端 stdio（可用 `--interactive-input` 自动喂行）。
+
+板上验证入口：
+
+```sh
+python3 tdd/unit/host/check_semihost_fpga.py   # QEMU/gem5 同一探针 + 宿主 mock
+python3 tdd/unit/host/board_vast_semihost.py --mode script|interactive|timeout ...
+```
+
 ## Linux 装载（Vast）
 
 `--linux-kernel=<file>` / `--linux-initramfs=<file>` 按 `contract-linux-boot` 装载：
@@ -178,5 +233,6 @@ UART 后端的 termios 配置与 16-bit 半字帧格式取自 chipyard
 
 - 不启用 `--enable-dual-endian`，不装载 ELF（只接受平坦镜像 + 偏移）。
 - 不实现 device `0xFF` 以外的 HTIF 设备（显式报错）。
-- 不接板、不烧录；`uart:` 通道已就绪（`hdl/board-genesys2/uart_bringup.sh`），
-  真实板卡往返等用户在场时执行。
+- 不接板、不烧录；`uart:` 通道已就绪（`hdl/board-genesys2/uart_bringup.sh`）。
+- Vast FPGA 通道只覆盖上表 5 个服务；文件/时钟/命令行等服务不在此通道上
+  静默降级实现（fail-closed），需要时在 `dadao_semi.cc` 的 Vast 分支扩展。
