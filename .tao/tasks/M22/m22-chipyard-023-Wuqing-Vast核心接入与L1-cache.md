@@ -2,18 +2,19 @@
 
 **模块**：chipyard
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-021`、`m22-chipyard-022` 已验证；`m22-linux-003`（共享 GewuFile/BootROM/Linux 基线）合入后派单；与 `m22-linux-004` 可并行（文件不相交）
+**依赖**：`m22-chipyard-021/022`、`m22-linux-001/002/003/004` 均已合入 master；本任务可派单
 **可并行分片**：否（wuqing RTL/Gewu 核接口单写者）
 **预估**：16–24 h
 **档位**：大改（RTL/Gewu/核接入，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：`m22-linux-003` 合入后派单
+**派发条件**：无
 
 ## 背景
 
 - rtl-wuqing 已在 Kaiwu-Tiny 上验证完成（M21 归档）；当前 `WuqingParams` 仍硬编码 Tiny-only：`require(!useVM && !useCache)`，`useVM/icache/dcache` 固定为 None；`WuqingGewuParams` 只配 `cfx_hmon`/`cfx_power`（加测试用 `cfx_hart`）；`WuqingTile` 只有取指/访存两个 TileLink 主口，无 `GewuCache`/`GewuPtw`/`GewuPmem`/`GewuTime` 等 Vast 面。
 - M22 已有可复用的共享 Gewu 实现：`GewuFile`、`GewuPtw`（TLB/walker/PTE 缓存）、RocketChip 形 64 KiB/侧 `GewuCache`（命中 2 拍、TrueLRU）、`GewuPmem`、`GewuTime` 等；Vast 无系统 LLC、pass-through coherence（021 已定）；Vast `hmon_k0`/`smon_k0`、Linux ABI、semihosting 宿主通道和外部 initramfs 镜像链已在 M22 打通。
 - 本任务只做 **Wuqing core 的 Vast RTL 接入**（仿真可 elaborate/跑通），不建 FPGA bit、不改 Linux 镜像/宿主链；FPGA bit/板上冒烟归 `m22-chipyard-024`，Vast RTL 覆盖率归 `m22-testcases-010`，Linux 启动归 `m22-linux-005`。
+- 当前 master 已合入 003/004：Wuming 已能在 Vast FPGA 启动 Linux 到 shell（bit `d05fb2a5…`/vmlinux `61f85ccc…`/minifs 425 applets，显式 `fpga-linux-shell` 入口可用）；003 的 `GewuFile` 异步入口 `intr.valid&&ack` 同拍 `runMode/curCfx` 修复、`cfx_cache` supv 权限/内核 cache 维护、smon_k0 DMA 修复等共享基线与 021（去 LLC、64 KiB L1）均已落地；Wuqing Vast 应复用这些 Gewu/BootROM/镜像链，不重复实现。
 
 ## 目标
 
