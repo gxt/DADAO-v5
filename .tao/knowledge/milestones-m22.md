@@ -33,7 +33,7 @@
 | m22-chipyard-024 | 8–16 h | Wuqing Vast 平台配置与唯一 50 MHz FPGA bit：TSI/DDR/BootROM/semihost + 板上冒烟 |
 | m22-testcases-010 | 8–16 h | Wuqing Vast RTL 功能验证：Vast ISA/cfx/PTW/cache/异步/权限与 QEMU/gem5 对拍 |
 | m22-linux-005 | 8–16 h | Wuqing Vast FPGA 启动 Linux 到 busybox shell：复用 minifs/镜像 + 基本命令/交互 |
-| m22-linux-004 | 4–8 h | FPGA Linux 基本命令板级回归：固定脚本 + 交互式 shell + 可达 FAIL |
+| m22-linux-004 | 4–8 h | FPGA Linux 基本命令板级回归 + 显式可查看交互 shell 入口（wuming/wuqing 共用；--print-plan/Make 目标） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
