@@ -8,17 +8,7 @@
 
 ## 跨里程碑待裁事项（待其它会话收尾）
 
-> 来源：`m21-chipyard-062`（已随 M21 归档，见 `.tao/archive/M21/chipyard/m21-chipyard-062-wuqing-cycle-model文档.md`「待裁定」与「遗留问题」）；M21 归档提交 `03f069af100205230041468819f2fb9337ac02a9`。两项均未改 RTL / 未改生成器，以下为交接收尾依据。
-
-- **【待裁】`WuqingMdu` 的 FP 加减乘等待误用 `fpDivLatency`（`fpAddMulLatency=9` 未使用）**
-  - **代码位置**：`hdl/chipyard/patches/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala.patch` 的 `fpWait`：非浅层、非 FMA 的 FP 操作取 `fpLat = Mux(ib.isFo, fpDivFo, fpDivFt)`；`fpAddMulLatency = 9` 仅声明、未参与等待计数。
-  - **实测证据**（最终 275 镜像 `WuqingTinyTraceConfig`，见 `docs/core-wuqing-cycle-model.md` §2.5）：`ftadd`/`ftsub`/`ftmul` `first_write` 最小 34（中位 36，n=25/18/15）；`foadd`/`fosub`/`fomul` 最小 63（中位 65，n=26/18/15）；与 `ftdiv`/`fodiv` 同值；wuming 模型 B4 的 FP 加减乘为 7。
-  - **待裁选项**：A. 修 RTL：FP 加减乘改走独立/预期等待参数，重跑 275 镜像重标并同步 `docs/core-wuqing-cycle-model.md` §2/§2.5/§3/附录 与 `docs/core-wuqing-microarch.md` §1.3/§7（chipyard 组件补丁走私有树/replay/重建）；B. 接受当前实现为口径，仅保留 §2.5 已知偏差说明与文档口径；C. 其它（由用户指定）。不得从 gem5/QEMU 反填周期、不改 `sdd/` 语义/版本号。
-  - **当前状态**：待用户裁定；RTL 未改，周期模型册按现实现记录。
-- **【待办/口径】`docs/gem5-minor-cycle-layering.md` 机器生成块 wuqing 行仍输出旧文案「未标定」**
-  - **现状**：`sim/tools/gem5/gen_wuming_cycles.py` 第 1403 行仍产出 ``- `wuqing` 层：**未标定**（RTL 未建，`ADR-0069`）``；M21 已产出独立周期模型 `docs/core-wuqing-cycle-model.md`。`m21-chipyard-062` 因范围约束未改 `sim/` 生成器，仅在 `docs/gem5-minor-cycle-layering.md` §1 表格行改为指向 `docs/core-wuqing-cycle-model.md`，并在机器生成块后（第 99 行）加注说明；`docs/README.md` 已登记新册。
-  - **待办**：立任务/并入后续整理同步 `gen_wuming_cycles.py` 的 wuqing 状态文案并重生成 `docs/gem5-minor-cycle-layering.md` 生成块（让生成块不再与 §1 指针矛盾），保持 Minor 口径不变、不新增/不借用拍数，重生成后校验生成器 `--check` 与生成块锚点。
-  - **当前状态**：待用户裁定是否单独立任务；生成器未改。
+> 原 `m21-chipyard-062` 移交的两项已转 M24 任务书/台账：`m24-chipyard-002`（WuqingMdu FP 等待参数，待用户裁定 A/B/C）、`m24-gem5-007`（`docs/gem5-minor-cycle-layering.md` 生成块 wuqing 旧文案同步）。
 
 ## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
 

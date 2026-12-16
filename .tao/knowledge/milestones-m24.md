@@ -18,6 +18,8 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m24-chipyard-002 | 待裁（A 6–12 h / B 1–2 h） | WuqingMdu FP 加减乘等待误用 fpDivLatency（待用户裁定 A/B/C） |
+| m24-gem5-007 | 30 min–1 h | 同步 `docs/gem5-minor-cycle-layering.md` 生成块 wuqing 旧文案与生成器 |
 | m24-gem5-006 | 2–4 h | 退役 wuming-cycle 工具与文档/ADR 收尾、最终门控 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
