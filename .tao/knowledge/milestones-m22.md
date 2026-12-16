@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-023 | 16–24 h | Wuqing Vast 核心接入：VM/TLB/PTW/cache/Gewu Vast 面与 Vast config（Tiny 不回归） |
 | m22-chipyard-024 | 8–16 h | Wuqing Vast 平台配置与唯一 50 MHz FPGA bit：TSI/DDR/BootROM/semihost + 板上冒烟 |
 | m22-testcases-010 | 8–16 h | Wuqing Vast RTL 功能验证：Vast ISA/cfx/PTW/cache/异步/权限与 QEMU/gem5 对拍 |
 | m22-linux-005 | 8–16 h | Wuqing Vast FPGA 启动 Linux 到 busybox shell：复用 minifs/镜像 + 基本命令/交互 |
@@ -38,6 +37,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-023 | 2026-12-17 01:40 | 16–24 h | Wuqing Vast 核心接入：VM/TLB/PTW/cache/Gewu Vast 面与 Vast config（Tiny 不回归） |
 
 ## 已验证
 
