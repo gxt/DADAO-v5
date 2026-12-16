@@ -1,6 +1,6 @@
 # DADAO for SimRISC 0.5.7
 
-基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M19）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m20.md`–`milestones-m23.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
+基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M21）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m22.md`–`milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
 
 ## 当前版本号
 
@@ -17,7 +17,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M20 已归档）；**进行中**：M21（流水线，任务已完成、待归档）、M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，已立册）、M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M21 已归档）；**进行中**：M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，已立册）、M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）、M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -41,6 +41,7 @@
 | M18 | 2026-11-28 | Linux 测试集（选择与修复）+ K6：busybox/K6 82/82、kselftest 两轮一致、LTP 两轮 14/14 |
 | M19 | 2026-12-07 | 测试搬上 FPGA 板：`tdd/inst` 275/275、`tdd/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
 | M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点全平台 longrace：gem5 SE stat/timing/semihosting/fork/setuid 等修复、同源寄存器用例补齐、L1/L2/L3 全绿 |
+| M21 | 2026-12-16 | 流水线（gem5 Minor + rtl-wuqing）：Rocket 化五级流水线、Gewu 复用、50 MHz 上板 275/275 + fuzz 30/30、周期模型独立成册 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 

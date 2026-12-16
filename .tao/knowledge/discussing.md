@@ -6,9 +6,14 @@
 >
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
+## 跨里程碑待裁事项（M21 归档带入）
+
+- **【待裁】`WuqingMdu` FP 加减乘等待走 `fpDivLatency`（`docs/core-wuqing-cycle-model.md` §2.5 观察）**：`WuqingMdu.scala.patch` 的 `fpWait` 对非浅层、非 FMA 的 FP 操作取 `fpLat = Mux(ib.isFo, fpDivFo, fpDivFt)`，`fpAddMulLatency = 9` 仅声明未使用；最终 275 镜像实测 `ftadd`/`ftsub`/`ftmul` `first_write` 最小 34（中位 36，n=25/18/15）、`foadd`/`fosub`/`fomul` 最小 63（中位 65，n=26/18/15），与 `ftdiv`/`fodiv` 同值，而 wuming 模型 B4 FP 加减乘为 7。是否改用独立参数/修 RTL，或接受为当前口径，待用户裁定；文档按现实现记录，未改 RTL。
+- **【待办/口径】`docs/gem5-minor-cycle-layering.md` 机器生成块 wuqing 状态行**：生成块内 `wuqing` 行仍由 `sim/tools/gem5/gen_wuming_cycles.py` 输出「未标定」；`m21-chipyard-062` 已在 §1 行改指向 `docs/core-wuqing-cycle-model.md` 并在生成块后加注，未改生成器。后续同步生成器文案（不改 Minor 口径）待立任务或并入后续整理。
+
 ## M21（流水线：gem5 Minor + rtl-wuqing）
 
-> 已立册 `milestones-m21.md`；本节只留未裁项与实施口径（任务状态见台账）。`golden = wuming RTL`，Minor 与 wuqing 各自先对齐再对比。
+> 已归档 `.tao/archive/M21/`（2026-12-16）；本节保留实施口径，未裁项见上「跨里程碑待裁事项」。`golden = wuming RTL`，Minor 与 wuqing 各自先对齐再对比。
 
 
 **M21（流水线）**：gem5 Minor + rtl-wuqing。M19 期间**因频率/时序而做的任务全部迁入**，编号保持 `m19-*`（历史编号不迁移，台账按任务书 `**项目里程碑**` 路由）。迁入 23 件：

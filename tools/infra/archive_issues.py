@@ -60,6 +60,12 @@ def render(milestone: str, rows: list[dict]) -> str:
         lines.append(f"| {r['id']} | [{scope}] | {r.get('resolved_by')} | {title} |")
     if not rows:
         lines.append("| — | — | — | 本里程碑无关闭项 |")
+    lines += [
+        "",
+        "| 项 | 数量 |",
+        "| --- | --- |",
+        f"| 本里程碑关闭 issue | {len(rows)} |",
+    ]
     return "\n".join(lines) + "\n"
 
 

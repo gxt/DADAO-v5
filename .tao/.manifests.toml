@@ -20,14 +20,8 @@ owner = "testcases"
 [subtree.files."discussing.md"]
 owner = "main-session"
 
-[subtree.files."issues-m21.yaml"]
-owner = "m21-session"
-
 [subtree.files."issues-m22.yaml"]
 owner = "m22-session"
-
-[subtree.files."milestones-m21.md"]
-owner = "main-session"
 
 [subtree.files."milestones-m22.md"]
 owner = "m22-session"
