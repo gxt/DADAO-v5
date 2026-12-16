@@ -2,7 +2,7 @@
 
 **模块**：linux
 **项目里程碑**：M22
-**依赖**：`m22-linux-003`（最终 bit + minifs 启动到 shell）
+**依赖**：`m22-linux-003`（已验证：最终 bit + minifs 外部 initramfs 启动到 shell）
 **可并行分片**：否（板级 runner/单板）
 **预估**：4–8 h
 **档位**：中改（板级回归/证据，复核 ≤40 min）
@@ -15,6 +15,7 @@
 - minifs 现状：`/init` 挂 `/proc /sys /tmp /dev`，`busybox --install -s /bin`，busybox 全量 applet；`/dev/console` 为 `c 240 0` semihost 控制台。
 - 现有板级 runner 在 `tdd/unit/host/board_*.py`，统一走 `board_common.Board`（`.dadao/board.lock` 串行、bitsream 绑定、TSI/重烧/超时/DESYNC 分类）；本任务新增 Linux 专用 runner，不重复造协议。
 - 用户口径（2026-12-15）：自测阶段用固定脚本，同时要支持交互式 shell；只做 kernel + initramfs 经 TSI 放 DDR 后的命令执行，不做 rootfs/SD。
+- 当前 master 已有 003 产物与脚本：bit md5 `d05fb2a58b29e40ed00bbd4e6115c6ef`（payload `3d51bd1a8419`）、外部 initramfs 内核 vmlinux md5 `61f85ccce2401f5cf2813445a8f0b226`、minifs cpio md5 `77b655f6ebd3ed20710efa93173ff97e`（425 applets）；已有 `tdd/unit/host/board_vast_linux_boot.py`、`board_vast_linux.py`、`board_vast_semihost.py`、`hdl/host/dadao_tsi_host --semihost-vast` 等路径。004 应复用这些装载/semihost/Board 协议实现，不重复造第二套 loader；显式 shell 入口 `fpga_linux_shell.py` 可与它们共享代码。
 
 ## 目标
 
