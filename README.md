@@ -211,3 +211,14 @@
 - **测试资产**：inst 向量补单源 rd0 与同源寄存器（24 组）并接入 L1（`--check-inst-same-source`）；longrace 逐 case 分发、按平台超时、长尾剔除、marathon 隔离、节点语料源树门控。
 - **终局证据**：271 任务全部「已验证」、`issues-m20` 209 条全 closed；L1 PASS、L2 PASS、L3 PASS（`2026-12-10T202319Z` rc=0）；longrace 第十轮 3388 items（PASS 3233 / TIMEOUT 0，22 条 FAIL 由节点缺 `cfx-aliases.txt` 引起，修复后定向复验 PASS）。
 - **归档**：`.tao/archive/M20/`（三件套 + 271 册，`check-archive` PASS）。
+
+### M21（2026-12-16）流水线：gem5 Minor + rtl-wuqing
+
+- **定位**：用户 2026-12-14 重定：以清晰的流水线划分为目标（gem5 Minor 与 rtl-wuqing 并行）；100 MHz 不作目标，时序数据只作记录；50 MHz 作为最终上板目标。
+- **rtl-wuqing**：按 Rocket 结构重整五级流水线（s0/s1/s2+fq+IBuf、ID/EX 主干与冒险、MEM 拆分、WB 唯一提交点+wbq、Gewu 复用 MCP、异步中断边界）；275/275 签名与 wuming golden 一致、40/40 trace 零差；最终 50 MHz WNS +2.215 / TNS 0 / failing 0，LUT 94064 / FF 62726 / BRAM36 64 / DSP 38；板上 275/275 + fuzz 30/30。
+- **周期模型**：`docs/core-wuqing-cycle-model.md` 独立成册（S5–S18 新结构重标、275 镜像/263 id 逐 id 实测、537679 指令/总 span 3507716/CPI≈6.524、复测与 Minor 分层规则）。
+- **gem5 Minor**：单发射宽度对齐 1；功能对拍与完整度收口（FS/SE semihosting pending-store 读写可见性、LR/SC LSQ、MALIGN/IALIGN、信号投递与 SE 信号帧 2376/2248/2080、clone holdFetch、激活线程集吞吐）；SE libc 330/0、FS 275×3 各 275/275。
+- **testcases**：随机差分 fuzz 五腿（IDL/QEMU/gem5/RTL/board）；退出分类共享收口；musl ucontext/mcontext ABI 与 sigframe 几何更新。
+- **终局证据**：107 任务全部「已验证」；`issues-m21` 26 条全 closed；L1 PASS、`check-archive` PASS（L3 报告为 M20 期，见归档 README §3）；`issues-m21` 已随归档冻结。
+- **遗留/待裁**：`WuqingMdu` FP 加减乘等待参数与 `gem5-minor-cycle-layering.md` 生成块 wuqing 文案待收尾，已记入 `.tao/knowledge/discussing.md`；50/100 MHz 长锥只记录。
+- **归档**：`.tao/archive/M21/`（三件套 + 107 册，`check-archive` PASS）。
