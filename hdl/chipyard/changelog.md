@@ -664,6 +664,11 @@
 
 ## M24
 
+- **2026-12-16 `m24-chipyard-002`**
+  - 摘要：**`WuqingMdu` FP 加减乘等待走独立 `fpAddMulLatency`**（`docs/core-wuqing-microarch.md` §1.3/§7、`docs/core-wuqing-cycle-model.md` §2/§2.5/§3/附录同步；用户裁定选 A）。`fpWait` 对 `ADD`/`SUB`/`MUL` 取 `fpAddMulLatency = 9`（= wuming B4 7 + wuqing 发射到结果寄存偏置 2，与 `fpCvtLatency`/`fpClassLatency`/`fpShortLatency` 同口径），FMA 保持 `fmaLatency = 13`、DIV/ROOT/REM 保持 `fpDivLatency = (32, 61)`、浅层 FP 保持 `fpShallowLat`；不改功能数据通路。补丁经私有源树重导出（1 份）。
+  - 摘要：**验证**：275 镜像 `WuqingTinyTraceConfig` 重标 `ftadd`/`ftsub`/`ftmul`、`foadd`/`fosub`/`fomul` `first_write` 最小 11、中位 13（n=117），latency 中位 13（旧 34/36 与 63/65 作废）；总 span 3507716→3503093、解码 537679→537680（`ftsub` `SYS_EXIT` 后 1 条未退休 EX 记录）、平均 CPI 6.524→6.515；275/275 功能签名与旧基线/wuming golden 逐槽相同；注入恢复 `fpDivLatency` 误用经重建重标判红、`cp`+md5 还原重建回绿；`check-patch-tree` 0 problem、`make_patch` 幂等、L1 门控 rc=0。
+  - 执行者：engineer
+
 - **2026-12-13 `m24-chipyard-001`**
   - 摘要：**补丁集任务号清理 + 注释瘦身（语义零变化）**：61 份顶层补丁与 3 份 testchipip 子模块补丁从私有源树重导出，源码内任务号由 640 处降到 0（含 `mNN-chipyard-NNN` 与 `mNN-NNN` 简写），并按 `AGENTS.md`「注释与出处」删去辩解型与历史叙述；`hdl/chipyard/README.md` 与 `chipyard-diff-vs-rocket.md` 同步去任务号并修掉失效路径（`components/chipyard` → `hdl/chipyard`）。不改 RTL 逻辑/参数/配置类名/decode 表/内存映射/时序约束：与改动前共享树的逐文件比较 753 对改动行全部是注释（代码部分零变化）。
   - 摘要：**验证**：Tiny/Vast 私有树重建 `%Error` = 0；Tiny 代表集 6/6、Vast `arch-ptw-006`/`arch-hart-004` PASS，且与改动前模拟器的输出逐字节相同；`check-patch-tree`（私有树源）= 13 个补丁集 544 份全 OK、`check-index-blobs` rc=0、`check_task_number_refs --check hdl/chipyard/` rc=0。注入（`WumingALU` 的 `ADD128_U` 低半 `+0` → `+1`）⇒ 重建后 `add.uo_rrrr_rd` FAIL，`cp`+md5 还原重建后回绿且输出与注入前相同。

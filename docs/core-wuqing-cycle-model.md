@@ -3,8 +3,8 @@
 > **定位**：本册记录 `dadao-wuqing` 核（Rocket 式五功能段顺序流水线、单发射）每条（族）指令的**周期实测模型**，是**实现口径**，不是 ISA 规范。
 > **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；**流水线结构、级间边界与结构判据**以 `docs/core-wuqing-microarch.md` 为准；**周期数值仅以本册为权威**（微架构册 §6.3 只保留摘要并指向本册，§7 是与 Minor 的参数同源面；`WuqingParams` 的周期类初值与本册 S 表同步）。`sdd/data/wuming-cycles.yaml` 属 wuming/gem5 侧契约，不是 wuqing 的周期来源。本册不改任何语义、不新增拍数规格，也不改 `sdd/`。
 > **口径**：`latency` = 该指令 **EX 入口**（`trace-ex`）到**最后一次**写口排空（`trace-wr`）的拍差；`first_write` = 到**首次**写口排空的拍差；`gap` = 顺序后继的 EX 拍差（仅保留「顺序后继且两侧均非控制转移」的样本）；块传送用 `retire − exec` 占用拍。逐 id 取值给样本**中位**，并附 `min–max/n` 表示上下文方差。
-> **状态**：**新结构实测重标（2026-12-14 Rocket 结构重整后的最终 275 镜像校准）**；S5–S18、逐 id 实测与聚合 CPI 均来自最终结构。旧结构数值仅作历史，见 `docs/core-wuqing-microarch.md` §6.4（不作目标/判据/门控通过依据）。
-> **数值来源（唯一权威口径）**：本册数值取自 **chipyard wuqing RTL 仿真**的 `WuqingTinyTraceConfig` + trace producer 实测（275 镜像、263 个 ISA id、537679 条解码指令）；gem5/QEMU 的数字不得反填本册（三平台一致只作功能旁证）。`WuqingTinyAsyncConfig` 的异步剖面（`asyncIntrProfile=true`：额外加入 `cfx_hart` 与核内 `archTime` 每拍自增）**测试专用，不入生产参数，也不作为本册标定输入**。
+> **状态**：**新结构实测重标（2026-12-14 Rocket 结构重整后的 275 镜像校准；2026-12-16 FP 加减乘独立等待参数对齐）**；S5–S18（含 S16b `fpAddMulLatency`）、逐 id 实测与聚合 CPI 均来自最终结构。旧结构数值仅作历史，见 `docs/core-wuqing-microarch.md` §6.4（不作目标/判据/门控通过依据）。
+> **数值来源（唯一权威口径）**：本册数值取自 **chipyard wuqing RTL 仿真**的 `WuqingTinyTraceConfig` + trace producer 实测（275 镜像、263 个 ISA id、537680 条解码指令）；gem5/QEMU 的数字不得反填本册（三平台一致只作功能旁证）。`WuqingTinyAsyncConfig` 的异步剖面（`asyncIntrProfile=true`：额外加入 `cfx_hart` 与核内 `archTime` 每拍自增）**测试专用，不入生产参数，也不作为本册标定输入**。
 
 ## 1. 测量方法与口径
 
@@ -16,7 +16,7 @@
   - `trace-ex seq ip insn cycle`：指令进入 **EX** 的拍（EX 入口）。
   - `trace-wr seq bank idx old val cycle`：**WB 写口排空**一条目的拍（多目的指令每个写口条目各一条；按 `seq` 归并到指令）。
   - `trace-retire seq pc insn exc cycle`：**WB 提交/退休**拍（`commit`，含 `exc`）；多周期单元结果晚于退休落库时按 `seq` 标签归并。
-- **统计范围**：275 镜像合计解码 **537679** 条指令；总 span **3507716** 拍（逐镜像 `last EX − first EX` 之和）。逐镜像 `n`/`span`/`CPI` 清单见运行期证据目录的 `cycle-record.json`。
+- **统计范围**：275 镜像合计解码 **537680** 条指令；总 span **3503093** 拍（逐镜像 `last EX − first EX` 之和）。较上次重标 +1 条解码记录来自 `ftsub_orrr_rf` 在 `SYS_EXIT` 后一拍进入 EX 的 1 条未退休记录（275/275 功能签名与旧基线逐槽相同）。逐镜像 `n`/`span`/`CPI` 清单见运行期证据目录的 `cycle-record.json`。
 
 ### 1.2 度量定义
 
@@ -50,7 +50,7 @@
 | 简单整数/逻辑/比较/条件写/移位位操作/扩展 | `add.*`/`sub.*`/`aip.*`/`cmp.*`/逻辑与移位/轮转/`rev.*`/`ext.*`/`ctlz`/`ctpop`/`cttz`/`clmul`/`orr*`/`set.*`/`or.w`/`andn.w`/`cs.*`（`rd`） | `latency` 中位 4–11、`gap` 中位 1–8；单目的 `first_write` 最小 4；`rrrr` 双目的 `latency` 5–8（第二目的多一拍排空） | 单拍 EX + EX→MEM→WB 寄存边界；结果经 WB 写口入 `wbq` 排空，WB→ID 前推同拍可见；1A 第三源（`cs.*`/FMA）在 ID stall 1 拍 |
 | 控制转移 | `br.*`/`jump`/`call`/`ret` | 逐 id `gap` 被过滤为 `—`；S5 控制转移重定向 issue gap 中位 **12**（`br.*` 12、`jump` 14、`call` 13、`ret` 15） | EX 算条件/目标 → 寄存进 `ex2mem` → **由 MEM 发起 redirect**（`ret` MemRAS 目标在 MEM 读出），重定向清前端 s1/s2/fq/IBuf/ID/EX；`ret` 逐 id `latency` 仅 2 个样本（4 拍），控制代价以 S5 为准 |
 | 多周期整数 `mul`/`div`/`rem` | `mul.*`/`div.*`/`rem.*` | `mul` `first_write` 最小 13（中位 14）、`gap` 中位 3；`div`/`rem` `first_write` 15/23/39/71（8/16/32/64 位）、`gap` 中位 3 | EX 发射到统一写回队列（MDU）；单元内部延迟 9/67（窄 `W+3` = 11/19/35/67）不变；WB 单一提交 + `wbq` push/drain 偏置 **+4** |
-| FPU 各单元 | `ft*`/`fo*`（`ftfma`/`fofma`、`ftdiv`/`fodiv`、`ftroot`/`foroot`、`ftrem`/`forem`、FP 加减乘、转换、分类、比较、min/max、符号、缩放/取整）、`cs.* rf`、`set.w rf` | FMA `first_write` 最小 15；`ftdiv`/`ftroot` 34、`fodiv`/`foroot`/`forem` 63；FP 加减乘实测 34/63（见 §2.5 观察）；转换/缩放/取整 11；min/max/cmp 5–7；分类 6–14；符号 7；`gap` 中位 1–65 | 统一写回队列 + WB 单一退休点；FP 结果队列偏置 **+2**；`ft` 窄写只改低 32 位（`MASK` 条目）；`fpSlow` rounder `split=2` 结构不变 |
+| FPU 各单元 | `ft*`/`fo*`（`ftfma`/`fofma`、`ftdiv`/`fodiv`、`ftroot`/`foroot`、`ftrem`/`forem`、FP 加减乘、转换、分类、比较、min/max、符号、缩放/取整）、`cs.* rf`、`set.w rf` | FMA `first_write` 最小 15；`ftdiv`/`ftroot` 34、`fodiv`/`foroot`/`forem` 63；FP 加减乘 `first_write` 最小 11（latency 中位 13）；转换/缩放/取整 11；min/max/cmp 5–7；分类 6–14；符号 7；`gap` 中位 1–65 | 统一写回队列 + WB 单一退休点；FP 结果队列偏置 **+2**；FP 加减乘独立等待参数 `fpAddMulLatency`（= wuming B4 7 + wuqing 发射到结果寄存偏置 2）；`ft` 窄写只改低 32 位（`MASK` 条目）；`fpSlow` rounder `split=2` 结构不变 |
 | 单次访存 `ld`/`st` | `ld.*`/`st.*`（非 `ldm`/`stm`） | `ld` `first_write` 中位 10（逐样本 46593 个，min 9/max 19；窄 `ld` 中位 12；`ld.o rb` 18）；`st` 无写目的 `latency` 为 `—`；`gap` 中位 1–14 | MEM 单次访存子块直连 SRAM（`sramLatency=4`），响应入寄存边界；取指与访存共享 SRAM 端口仲裁造成上下文波动；`ldLatency=10` 为标定上界 |
 | 多元素/块传送/复制/分类 | `ldm.*`/`stm.*`、块复制 `rd2rd`/`rb2rb`/`rb2rd`/`rd2rb`/`rf2rd`/`rd2rf`/`rf2rf`/`ra2rd`/`rd2ra`、`ftcls`/`focls` | S18 模型 `1×N + 6×beats + 3`（`stm` 残差中位 0；`ldm` +1 拍 push 偏置）；`ldm` `latency` 中位 14–21.5（最大 N=63 可达 515）；复制 `latency` 6–10、分类 8；`gap` 中位 1–10 | MEM 独立迭代器子块每拍 1 元素/beat，按 8 B beat 打包/拆包（起址相位）；`wbq` 多目的按序落地；分类/打包只取 `auxCaptured` 寄存 |
 | 原子 `lr`/`sc` | `lr.*`/`sc.*` | `lr` `latency` 中位 12（min 12/max 18）、`gap` 中位 3–13；`sc` `latency` 中位 10（4–12）、`gap` 中位 3 | MEM 单次访存内「重读—比较—写」；`lr` 走写口 lane 写；1 项保留寄存器 |
@@ -58,7 +58,7 @@
 
 ### 2.2 S5–S18 新结构实测表
 
-> 参数初值 = `WuqingParams.scala` 源码默认值 = elaboration 打印的 `WuqingCore: params`；实测 = 最终 275 镜像 `WuqingTinyTraceConfig` trace（§1）；偏置 = 实测 − 参数（多值按位）。微架构册 §6.3 只保留本表摘要，§7 为同源参数面。
+> 参数初值 = `WuqingParams.scala` 源码默认值 = elaboration 打印的 `WuqingCore: params`（S16b `fpAddMulLatency` 为 `WuqingMdu` 源码常量 9，不在 `WuqingParams`）；实测 = 最终 275 镜像 `WuqingTinyTraceConfig` trace（§1）；偏置 = 实测 − 参数（多值按位）。微架构册 §6.3 只保留本表摘要，§7 为同源参数面。
 
 | 项 | 参数初值 | 新实测 | 偏置 | 口径 / 来源 |
 |---|---|---|---|---|
@@ -70,6 +70,7 @@
 | S14 `divLatency` / `rem` | 67 | 71 | +4 | 64 位 `div`/`rem` 的 `first_write` 最小 71；窄 8/16/32 位 = 15/23/39（偏置同为 +4；单元内部延迟 `W+3` = 11/19/35/67） |
 | S15 `fpDivLatency` | (32, 61) | (34, 63) | (+2, +2) | `ftdiv`/`ftroot` 最小 34、`fodiv`/`foroot` 最小 63（WB 结果队列偏置） |
 | S16 `fmaLatency` | 13 | 15 | +2 | `ftfma`/`fofma` 的 `first_write` 最小 15 |
+| S16b `fpAddMulLatency` | 9 | 11 | +2 | `ftadd`/`ftsub`/`ftmul` 与 `foadd`/`fosub`/`fomul` 的 `first_write` 最小 11（中位 13，n=117）、latency 中位 13；参数 = wuming B4 7 + wuqing 发射到结果寄存偏置 2，实测偏置为 WB 结果队列 +2 |
 | S17 `cfxLatency` | 12 | 12 | 0 | `cfx2rd` `gap` 中位 12（n=5508，min 1/max 12；`first_write` min 4/中位 11/max 11）；生产 Tiny 无异步源；含单 `addr` 端口仲裁/在途写 stall |
 | S18 `blockModel` | (1, 6, 3) | (1, 6, 3) | 0 | MEM 迭代器模型 `1×N + 6×beats + 3`（8 B beat，窄元素按起址相位打包）；`stm.*` 残差中位 0、`stm.b` N=1/8 中位 10/17、`stm.o` N=1/2 中位 10/17；`ldm.*` 加 1 拍结果 push 偏置（实测残差中位 +1）；最大 N 实测/模型 ≤1.04 |
 
@@ -77,7 +78,7 @@
 
 - **S5 控制转移**：重定向由 MEM 在控制转移结果（EX 计算、寄存进 `ex2mem`）后发起，清前端 s1/s2/fq/IBuf 与 ID/EX 年轻条目，目标取指重新走 s0/s1/s2/fq/IBuf；`br.*` 不成立走顺序路径无惩罚。`jump` 比 `br.*` 多约 2 拍来自取指目标/前端重填上下文；`call`/`ret` 样本少（n=21/20），中位只作观测。
 - **同步异常 / `escape` 提交路径**：WB 提交路径 = `sCheck(1)+sEvent(1)+holding(≥2，等 Gewu 寄存 redirect)+wbq 排空+单拍 redirect`（旧 MEM 提交口径作废）；275 镜像实测 handler issue gap：`trap_ciii_cfx` 中位 20（n=847，min 18/max 25）、`escape_ciii_cfx` 中位 25（n=1228，min 18/max 25）；定向 `+trace-gewu=1` 实测 holding ≥2 拍。同步异常不产生架构写；`ldm`/`stm` 已生效元素按 `DADAO-12` 保留。
-- **结构偏置（WB 单一提交 + `wbq`）**：整数 MDU 单元内部延迟 `mulLatency=9`/`divLatency=67`（`W+3` 窄）不变，但结果经统一结果队列到 WB commit，再由 `wbq` push/排空 ⇒ `first_write = 参数 + 4`（S13/S14）。FP 单元结果经 WB 结果队列/提交 ⇒ 偏置 +2（S15/S16）。`ldLatency` 是标定上界/中位（S12）而不是额外等待参数；`cfxLatency` 反映 `gap` 中位（S17）而不是单次组合读延迟。
+- **结构偏置（WB 单一提交 + `wbq`）**：整数 MDU 单元内部延迟 `mulLatency=9`/`divLatency=67`（`W+3` 窄）不变，但结果经统一结果队列到 WB commit，再由 `wbq` push/排空 ⇒ `first_write = 参数 + 4`（S13/S14）。FP 单元结果经 WB 结果队列/提交 ⇒ 偏置 +2（S15/S16/S16b；S16b 的 FP 加减乘独立走 `fpAddMulLatency`）。`ldLatency` 是标定上界/中位（S12）而不是额外等待参数；`cfxLatency` 反映 `gap` 中位（S17）而不是单次组合读延迟。
 - **块模型偏置（S18）**：`stm.*` 占用 `1×N + 6×beats + 3`；`ldm.*` 加 1 拍结果 push（残差中位 +1）；窄元素按 8 B beat 打包时 `beats` 含起址相位，非 8 B 相位组可能多 1 beat；最大 N 实测/模型比最大 1.032（≤1.04）。`ldm`/`stm` 部分生效元素不回滚。
 - **异步中断边界**：只在 **WB 提交点的指令边界**进入；进入前停发射并等待所有老指令提交/排空（多目的写、MDU 退休、store/fence、wbq 空、Gewu 老写提交）；**不 flush/abort `wbq`**，只按 `seq` 杀年轻；`swym` 期间不取中断；源 pending 只在软件 ack（W1C）清；入口走 `intr.valid`/`intr.ack`/`intr.vector` 寄存协议。生产 Tiny 无异步源（`intr.valid` 恒 0），异步入口拍数不进入生产参数；`WuqingTinyAsyncConfig`（`asyncIntrProfile=true`）只用于覆盖 Gewu timer/pending/ack/入口帧真实路径的测试剖面。
 
@@ -87,9 +88,9 @@
 - **结构不同**：wuqing 为 Rocket 式五功能段，所有指令经 `EX→MEM→WB` 寄存边界（无跳过 MEM 直通）；WB 是唯一提交点，结果经 `wbq` 按 bank 每拍 1 写落地，依赖可见性受 WB→ID 旁路与 scoreboard 约束；wuming 执行/写回结构更短、无双目的 `wbq` 摊拍与 MEM 独立迭代器等。例如：wuming `add` 执行/写回 1 拍，wuqing 单条 `latency` 中位 4–11、`gap` 中位 1–8（上下文依赖）；wuming `ld` 6 / `st` 7，wuqing `ld` 中位 10（含 SRAM 往返与 EX→MEM→WB 寄存边界）；wuming `mul` 7 / `div` 65，wuqing `mul` 13 / `div` 71（单元内部延迟同源参数 + 新结构 WB/wbq 偏置）；wuming 块传送 `1×N + 5×beats`，wuqing `1×N + 6×beats + 3` + `ldm` 1 拍 push。
 - 因此不得用 wuming 表值反填 wuqing，也不得把 wuming 的相邻 EXEC 差与本册 `gap` 直接逐拍相等比较；两侧只作参考比值（见 `docs/gem5-minor-cycle-layering.md`，不设阈值）。
 
-### 2.5 已知偏差与观察（不改 RTL）
+### 2.5 已知观察与参数口径
 
-1. **FP 加/减/乘等待走 `fpDivLatency`**：`WuqingMdu` 中 `fpWait` 对非浅层、非 FMA 的 FP 操作使用 `fpLat = Mux(ib.isFo, fpDivFo, fpDivFt)`，而 `fpAddMulLatency = 9` 仅声明未使用；因此实测 `ftadd`/`ftsub`/`ftmul` `first_write` 最小 34（中位 36）、`foadd`/`fosub`/`fomul` 最小 63（中位 65），与 `ftdiv`/`fodiv` 相同，而 wuming 模型 B4 的 FP 加减乘为 7 拍。该现象记录为观察，不在本册改 RTL，交由任务书待裁定。
+1. **FP 加/减/乘独立等待参数**：`WuqingMdu` 的 `fpWait` 对 FP 加减乘取 `fpAddMulLatency`（源码常量 9）；该值 = wuming 模型 B4 的加减乘 7 + wuqing 发射到结果寄存边界 2（与 `WuqingParams` 的 `mulLatency`/`divLatency`/`fpDivLatency`/`fmaLatency` 及 `fpCvtLatency`/`fpClassLatency`/`fpShortLatency` 同一口径）。新结构 275 镜像实测 `ftadd`/`ftsub`/`ftmul` 与 `foadd`/`fosub`/`fomul` 的 `first_write` 最小 11（中位 13，n=117）、latency 中位 13，偏置 +2 来自 WB 结果队列/提交；FMA 保持 `fmaLatency`（实测 15）、DIV/ROOT/REM 保持 `fpDivLatency`（实测 34/63）、浅层 FP 保持 `fpShallowLat`。
 2. **标定参数面与 RTL 等待计数输入的区别**：`WuqingParams` 的 `mulLatency`/`divLatency`/`fpDivLatency`/`fmaLatency` 进入 `WuqingMdu` 等待计数；`ldLatency`/`cfxLatency`/`redirectPenalty`/`wbToIdBypass`/`blockModel` 只出现在参数定义与 `WuqingCore: params` dump（标定值/文档对齐面），RTL 逻辑不读取它们作等待计数；`sramLatency` 出现在参数面及 `WuqingBench` 的仿真 beat memory 模型，核心流水逻辑不读取它作等待计数。实际拍数由流水线结构决定，参数面须与实测/文档保持一致。
 3. **S5 分族 `ret` 中位**：最终 275 镜像（含最终校准）实测 `ret` 重定向 gap 中位 15（n=20，min 11/max 31）；旧摘要中的 14.5 是前一次校准值，已按最终实测更新。
 4. **`ld.o rb` 中位 18**：由共享 SRAM 端口竞争/上下文造成（`ld.o rd` 中位 10、n=43498；`ld.o rb` n=2776），不是按目的 bank 分档的独立参数，统一由 S12 的逐样本中位 10 与上下文范围描述。
@@ -121,7 +122,7 @@
 - **简单整数/逻辑/比较/移位/位操作/条件写**：`latency` 中位 4–11，多数单目的 `first_write` 4；`gap` 中位 1–8（上下文依赖）。
 - **控制转移**：`br.*` 重定向 gap 中位 12、`jump` 14、`call` 13、`ret` 15（§2.2 S5）；逐 id `gap` 被过滤为 `—`。
 - **整数乘/除/取余**：`mul` `first_write` 13–14、`gap` 中位 3；`div`/`rem` 按宽度 15/23/39/71、`gap` 中位 3（§2.2 S13/S14）。
-- **FPU**：FMA 15–17；`ft`/`fo` 除开方/取余 34/63；FP 加减乘同为 34/63（§2.5 观察）；转换/缩放/取整 11；min/max/cmp 5–7；分类 6–14；`gap` 随单元且与延迟近似同步。
+- **FPU**：FMA 15–17；`ft`/`fo` 除开方/取余 34/63；FP 加减乘 `first_write` 最小 11（latency 中位 13，§2.5）；转换/缩放/取整 11；min/max/cmp 5–7；分类 6–14；`gap` 随单元且与延迟近似同步。
 - **单次访存**：`ld` 10–18（逐样本中位 10）、`st` 无写目的 `latency` `—`；`gap` 1–14。
 - **多元素/块传送/复制/分类**：S18 模型 `1×N+6×beats+3`（`ldm` +1 push 偏置），最大 N 实测/模型 ≤1.04；块复制 6–10、分类 8；`gap` 1–10。
 - **原子 `lr`/`sc`**：`lr` 12、`sc` 10；`gap` 3–13。
@@ -129,8 +130,8 @@
 
 ## 4. 聚合 CPI 与逐镜像分布
 
-- **总计数**：275 镜像总 span **3507716** 拍、解码指令 **537679** 条；平均 CPI = `3507716 / 537679 = 6.5238 ≈ 6.524`（**记录值，不是阈值/判据**；逐镜像 CPI 按 `span/(n−1)` 定义，与总口径有细微差别）。
-- **逐镜像 CPI 分布（275 个镜像）**：min **6.327**（`clmul.o_rrrr_rd`）、p25 **6.408**、中位 **6.459**、p75 **6.524**、max **12.756**（`swym_oiii_imm`，含 `swym` 等待）；均值 **6.523**。除 `swym_oiii_imm` 外最高约 **7.173**（`div.so_orrr_rd`）、**7.106**（`foadd_orrr_rf`）、**7.101**（`div.uo_orrr_rd`）、**7.085**（`rem.so_orrr_rd`）。镜像指令数 `n` 范围 1581–2726、中位 1890；逐镜像 `n`/`span`/`CPI` 清单见运行期证据目录的 `cycle-record.json`（275 项与总计数逐项一致）。
+- **总计数**：275 镜像总 span **3503093** 拍、解码指令 **537680** 条；平均 CPI = `3503093 / 537680 = 6.5152 ≈ 6.515`（**记录值，不是阈值/判据**；逐镜像 CPI 按 `span/(n−1)` 定义，与总口径有细微差别）。
+- **逐镜像 CPI 分布（275 个镜像）**：min **6.327**（`clmul.o_rrrr_rd`）、p25 **6.408**、中位 **6.457**、p75 **6.512**、max **12.756**（`swym_oiii_imm`，含 `swym` 等待）；均值 **6.515**。除 `swym_oiii_imm` 外最高约 **7.173**（`div.so_orrr_rd`）、**7.101**（`div.uo_orrr_rd`）、**7.085**（`rem.so_orrr_rd`）、**7.034**（`rem.uo_orrr_rd`）。镜像指令数 `n` 范围 1581–2726、中位 1890（`ftsub_orrr_rf` 1932→1933 含 1 条 `SYS_EXIT` 后未退休 `trace-ex`）；逐镜像 `n`/`span`/`CPI` 清单见运行期证据目录的 `cycle-record.json`（275 项与总计数逐项一致）。
 - **口径区别**：逐镜像 CPI 是整段应用窗口（含每个镜像的公共序言/尾声、循环、控制转移重定向、取指与访存共享 SRAM 端口仲裁）的 `span/(n−1)`，与 §1 的单条 `latency`/`gap` 不同口径，不能把 CPI 当作某条指令拍数；同样，wuming/ Minor 的全程 CPI 与本窗口 CPI 不是同窗口比值（见 `docs/gem5-minor-cycle-layering.md`，不设阈值）。
 
 ## 5. 维护、复测与同步规则
@@ -141,16 +142,16 @@
   - 所有数值必须以 **chipyard wuqing RTL trace 实测**为准（唯一权威）；**不得**从 gem5/QEMU 反填，不得把 `WuqingTinyAsyncConfig` 异步剖面拍数写进生产参数/本册标定。
   - 若实测与参数/预期不一致（如 §2.5 的观察），记入「已知偏差/观察」并在任务书「待裁定」列出，**不擅自改 RTL 或口径**；旧值/旧结构只留在 `docs/core-wuqing-microarch.md` §6.4 历史。
   - 每批全量复测须注明**镜像数（275）、解码指令数、id 数（263）、样本数、取值口径**；与旧值差异须说明上下文/结构原因，不得静默改数字。
-- **复测与对账**：在 `WuqingTinyTraceConfig` 上跑 275 镜像（`+trace-field=1`）→ 生成逐镜像 `cycle-record` 与逐 id 统计（`latency`/`first_write`/`gap`/块样本）→ 现场重算 S5–S18 → 核对 `WuqingParams.scala` 源码默认值 = elaboration 打印 `WuqingCore: params` = 微架构册 §1.3/§7 = 本册 §2.2 S 表与附录 A；核对总计数（3507716/537679/6.524）与 `cycle-record` 逐项一致。
+- **复测与对账**：在 `WuqingTinyTraceConfig` 上跑 275 镜像（`+trace-field=1`）→ 生成逐镜像 `cycle-record` 与逐 id 统计（`latency`/`first_write`/`gap`/块样本）→ 现场重算 S5–S18（含 S16b）→ 核对 `WuqingParams.scala` 源码默认值与 `WuqingMdu` `fpAddMulLatency` = elaboration 打印 `WuqingCore: params` = 微架构册 §1.3/§6.3/§7 = 本册 §2.2 S 表与附录 A；核对总计数（3503093/537680/6.515）与 `cycle-record` 逐项一致。
 - **门控**：运行期证据目录内的 `run.sh`（默认段 + 注入段，注入改动数值/删除 id 行/删除引用须 FAIL，`cp`+md5 还原回绿）校验本册 263 id 覆盖、S 表与 `WuqingParams`/elab/§7 一致、聚合数、无运行期路径/任务号、索引与引用；L1 门控 `check-knowledge-refs`、`check-index-blobs`、`check-manifests-guard`、`check-task-number-refs`、`check-comment-refs` 须 rc=0。
-- **与微架构册/参数同步**：本册是周期数值权威；`docs/core-wuqing-microarch.md` §6.3 保持摘要并指向本册，§7 为与 Minor 的参数同源面（S1–S18，其中 S12–S18 仅 wuqing 侧门控），§1.3 给参数初始值；`WuqingParams` 的周期类默认值必须与 §2.2 S 表、微架构册 §7 同值。
+- **与微架构册/参数同步**：本册是周期数值权威；`docs/core-wuqing-microarch.md` §6.3 保持摘要并指向本册，§7 为与 Minor 的参数同源面（S1–S18，含 S16b；其中 S12–S18 仅 wuqing 侧门控），§1.3 给参数初始值；`WuqingParams` 的周期类默认值与 `WuqingMdu` `fpAddMulLatency` 必须与 §2.2 S 表、微架构册 §7 同值。
 
 ## 6. 核型号分层与 gem5 Minor 关系
 
 - **wuqing（RTL，`WuqingTiny*`）**：周期数值以本册为权威（自有 RTL trace 实测）；不借用 `wuming` 表的 263 id 拍数，也不借用 Minor 的周期表值。异步剖面 `WuqingTinyAsyncConfig` 仅测试用。
 - **wuming（`TimingSimpleCPU`）**：以 `docs/core-wuming-cycle-model.md` 的 263 id 表为源（基线；gem5 开关默认 off 不变）。
 - **Minor（`DadaoMinorCPU`）**：跨核型号分层见 `docs/gem5-minor-cycle-layering.md`——Minor 只保留非访存表值（T1 口径），访存类 C/D/E 表值写 0（交 LSQ + 内存系统），`ADR-0068` D5②（非访存表值在 Minor 流水线的映射）未定；Minor 是功能/时序参考，不承诺逐拍与 wuqing 相等、不做逐拍回填、比值不设阈值。
-- **共享参数面**：两侧共享的参数同源表在 `docs/core-wuqing-microarch.md` §7（S1–S18；S8/S10 与契约同值同源，S9/S11 不同源登记，S5–S7 设计/未对齐口径，S12–S18 仅 wuqing 门控）。本册改变只更新 wuqing 侧周期实测，不改 Minor 的表值或分层口径。
+- **共享参数面**：两侧共享的参数同源表在 `docs/core-wuqing-microarch.md` §7（S1–S18，含 S16b；S8/S10 与契约同值同源，S9/S11 不同源登记，S5–S7 设计/未对齐口径，S12–S18 仅 wuqing 门控）。本册改变只更新 wuqing 侧周期实测，不改 Minor 的表值或分层口径。
 
 ## 附录 A 逐 id 实测（全部 263 id）
 
@@ -314,13 +315,13 @@
 | `fo2it_orri_rf` | `fo2it` | 11/9–11/24 | 11/8–11/28 |
 | `fo2uo_orri_rf` | `fo2uo` | 11/9–11/25 | 11/8–11/30 |
 | `fo2ut_orri_rf` | `fo2ut` | 11/9–11/25 | 11/8–11/29 |
-| `foadd_orrr_rf` | `foadd` | 65/63–65/26 | 65/9–65/28 |
+| `foadd_orrr_rf` | `foadd` | 13/11–13/26 | 13/9–13/28 |
 | `focls_orri_rf` | `focls` | 8/6–14/17 | 3/1–9/22 |
 | `fodiv_orrr_rf` | `fodiv` | 65/63–65/20 | 65/8–65/22 |
 | `fofma_rrrr_rf` | `fofma` | 17/15–17/31 | 17/8–17/35 |
 | `fomax_orrr_rf` | `fomax` | 7/5–7/19 | 7/7–8/23 |
 | `fomin_orrr_rf` | `fomin` | 7/5–7/17 | 7/7–8/23 |
-| `fomul_orrr_rf` | `fomul` | 65/63–65/15 | 65/8–65/17 |
+| `fomul_orrr_rf` | `fomul` | 13/11–13/15 | 13/8–13/17 |
 | `foqcmp_orrr_rf` | `foqcmp` | 7/5–7/13 | 7/7–9/19 |
 | `forem_orrr_rf` | `forem` | 65/63–65/17 | 65/8–65/21 |
 | `fornd_orri_rf` | `fornd` | 11/11–11/31 | 11/8–11/35 |
@@ -329,19 +330,19 @@
 | `foscmp_orrr_rf` | `foscmp` | 7/5–7/16 | 7/7–9/19 |
 | `fosgnj_orrr_rf` | `fosgnj` | 7/7–7/15 | 7/7–8/16 |
 | `fosgnn_orrr_rf` | `fosgnn` | 7/7–7/14 | 7/7–8/16 |
-| `fosub_orrr_rf` | `fosub` | 65/63–65/18 | 65/9–65/20 |
+| `fosub_orrr_rf` | `fosub` | 13/11–13/18 | 13/9–13/20 |
 | `ft2fo_orri_rf` | `ft2fo` | 11/9–11/15 | 11/8–11/18 |
 | `ft2io_orri_rf` | `ft2io` | 11/9–11/24 | 11/8–11/28 |
 | `ft2it_orri_rf` | `ft2it` | 11/9–11/30 | 11/8–11/34 |
 | `ft2uo_orri_rf` | `ft2uo` | 11/9–11/25 | 11/8–11/30 |
 | `ft2ut_orri_rf` | `ft2ut` | 11/9–11/26 | 11/8–11/30 |
-| `ftadd_orrr_rf` | `ftadd` | 36/34–36/25 | 36/8–36/28 |
+| `ftadd_orrr_rf` | `ftadd` | 13/11–13/25 | 13/8–13/28 |
 | `ftcls_orri_rf` | `ftcls` | 8/6–14/21 | 3/1–8/27 |
 | `ftdiv_orrr_rf` | `ftdiv` | 36/34–36/20 | 36/8–36/22 |
 | `ftfma_rrrr_rf` | `ftfma` | 17/15–17/29 | 17/9–17/33 |
 | `ftmax_orrr_rf` | `ftmax` | 7/5–7/18 | 7/7–9/22 |
 | `ftmin_orrr_rf` | `ftmin` | 7/5–7/16 | 7/7–8/22 |
-| `ftmul_orrr_rf` | `ftmul` | 36/34–36/15 | 36/8–36/17 |
+| `ftmul_orrr_rf` | `ftmul` | 13/11–13/15 | 13/9–13/17 |
 | `ftqcmp_orrr_rf` | `ftqcmp` | 7/5–7/13 | 7/7–9/19 |
 | `ftrem_orrr_rf` | `ftrem` | 36/34–36/15 | 36/9–36/21 |
 | `ftrnd_orri_rf` | `ftrnd` | 11/11–11/28 | 11/8–11/32 |
@@ -350,7 +351,7 @@
 | `ftscmp_orrr_rf` | `ftscmp` | 7/5–7/16 | 7/7–8/19 |
 | `ftsgnj_orrr_rf` | `ftsgnj` | 7/7–7/15 | 7/7–8/16 |
 | `ftsgnn_orrr_rf` | `ftsgnn` | 7/7–7/14 | 7/7–8/16 |
-| `ftsub_orrr_rf` | `ftsub` | 36/34–36/18 | 36/8–36/20 |
+| `ftsub_orrr_rf` | `ftsub` | 13/11–13/18 | 13/8–13/20 |
 | `io2fo_orri_rf` | `io2fo` | 11/9–11/17 | 11/8–11/21 |
 | `io2ft_orri_rf` | `io2ft` | 11/9–11/17 | 11/8–11/21 |
 | `it2fo_orri_rf` | `it2fo` | 11/11–11/11 | 11/8–11/14 |

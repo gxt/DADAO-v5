@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..200de0c
+index 0000000..a9319ed
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,791 @@
+@@ -0,0 +1,793 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` multi-cycle unit block + scoreboard,
@@ -282,7 +282,8 @@ index 0000000..200de0c
 +  private val fpDivFt = params.fpDivLatency._1
 +  private val fpDivFo = params.fpDivLatency._2
 +  private val fmaLatency = params.fmaLatency
-+  /** `docs/core-wuming-cycle-model.md §3` B4 values not named by §1.3. */
++  /** `docs/core-wuming-cycle-model.md` §3 B4 values not named by §1.3, plus
++    * the wuqing issue-to-result register offset (2 cycles, as `WuqingParams`). */
 +  private val fpAddMulLatency = 9
 +  private val fpCvtLatency = 7
 +  private val fpClassLatency = 4
@@ -623,8 +624,9 @@ index 0000000..200de0c
 +      fpIsFoR := ib.isFo
 +      fpCvtKindR := ib.cvtKind
 +      fpWait := Mux(fpShallow, fpShallowLat(ib.fpOp),
-+        Mux(ib.fpOp === WuqingFpOp.FMA.U, fmaLatency.U(8.W),
-+          fpLat)) - 1.U
++        Mux(fpAddOp || fpMulOp, fpAddMulLatency.U(8.W),
++          Mux(ib.fpOp === WuqingFpOp.FMA.U, fmaLatency.U(8.W),
++            fpLat))) - 1.U
 +      fpShallowR := fpShallow
 +    }
 +  }
