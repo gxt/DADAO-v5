@@ -44,6 +44,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import time
@@ -66,6 +67,18 @@ DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
 # EXIT_BLOCK (reason non-zero) and reads the signature from +0x1000.
 EXIT_BLOCK_OFF = 0x30
 EXIT_REASON = 0x20026
+PS_CMD = ("ps -eo pid=,args= | grep -E '[v]ivado_lab|[d]adao_tsi_host' "
+          "| grep -v 'bash -c' || true")
+
+
+def ps_check(board) -> None:
+    """编程前排除其它会话遗留的板访问进程（板锁只约束守约者）。"""
+    res = board.run(PS_CMD)
+    lines = [line.strip() for line in
+             res.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
+    if lines:
+        raise SetupError("board 忙：板锁外的 vivado_lab/dadao_tsi_host 进程："
+                         + " | ".join(lines[:5]))
 
 
 def load_scan_source():
@@ -379,6 +392,10 @@ def main() -> int:
     # reprogram the FPGA between two cases (it would change the bitstream our
     # next case assumes).  Per-case locks inside `run_loaded_case` nest.
     with board_lock(board):
+        ps_check(board)
+        inode = os.stat(board.lock_path).st_ino
+        print(f"board_inst_run: lock {board.lock_path} inode={inode}；"
+              f"ps 检查无其它 vivado_lab/dadao_tsi_host 进程", flush=True)
         for src in src_paths:
             try:
                 rec = run_case(cfg, board, src, records)
