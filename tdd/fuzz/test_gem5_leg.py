@@ -102,8 +102,7 @@ def _gem5_ready() -> bool:
                 ("llvm-mc", "ld.lld", "llvm-objcopy"))
             and bootrom.is_file()
             and (root / gem5_leg.DEFAULT_GEM5).is_file()
-            and (root / gem5_leg.DEFAULT_CONFIG).is_file()
-            and gem5_leg.DEFAULT_CYCLE_TABLE.is_file())
+            and (root / gem5_leg.DEFAULT_CONFIG).is_file())
 
 
 @unittest.skipUnless(_gem5_ready(), "gem5/工具链/bootrom 不存在：跳过真实两方差分")
@@ -122,7 +121,7 @@ class RealTwoWayTest(unittest.TestCase):
             cls.workdir, cls.bootrom, cls.tb,
             HERE.parents[1] / gem5_leg.DEFAULT_GEM5,
             HERE.parents[1] / gem5_leg.DEFAULT_CONFIG,
-            gem5_leg.DEFAULT_CYCLE_TABLE, timeout=300)
+            timeout=300)
         cls.entry_file = cls.workdir / "entry.json"
 
     @classmethod

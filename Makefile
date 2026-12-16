@@ -1375,7 +1375,7 @@ _locked-check-modules:
 
 # L3（m20-infra-012）= QEMU 全量 + gem5/chipyard 抽样 + unit/test-m6，扇出到 8 台。
 #   inst/arch : 由 `l3_run.py` 的 cell 承担——qemu-system **全量**（inst 每 `.S` 一镜像、
-#               arch `--level all`），gem5 FS {atomic,timing} / chipyard {Tiny,Vast}
+#               arch `--level all`），gem5 FS {atomic,minor} / chipyard {Tiny,Vast}
 #               按 seed 抽样（缺省每型号 inst 20 / arch 8，不得为 0）；gem5-SE / qemu-user
 #               对裸机 corpus 结构性不适用（覆盖矩阵逐格写理由）。
 #   arch 全量 : `check-arch` 现在真的跑 `run_arch.py --level all`（不再是 smoke+echo）。
@@ -2175,7 +2175,7 @@ _locked-check-arch-smoke-chipyard: install-host build-bootrom
 # WITH_RTL=1 adds the same kernel's Vast RTL cycle count for the ratio.
 MINOR_CYCLES_CASES ?= arch-ptw-002,arch-ptw-007,arch-ptw-022
 MINOR_CYCLES_WORK ?= $(TEST_ARTIFACTS_DIR)/gem5-minor-cycles
-MINOR_CYCLES_TABLE ?= sdd/data/wuming-cycles.yaml
+MINOR_AUDIT_TABLE ?= sdd/data/wuming-cycles.yaml
 WITH_RTL ?= 0
 MINOR_CYCLES_RTL_FLAG = $(if $(filter 1,$(WITH_RTL)),--with-rtl,)
 _locked-check-gem5-fs-minor: install-host build-bootrom
@@ -2188,7 +2188,7 @@ _locked-check-gem5-fs-minor: install-host build-bootrom
 	  --gem5 $(GEM5_OPT) --config $(GEM5_FS_CONFIG) \
 	  --bootrom $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
 	  --toolbin $(HOST_TOOLCHAIN_BIN) --chipyard-sim $(CHIPYARD_SIM) \
-	  --cycle-table $(MINOR_CYCLES_TABLE) $(MINOR_CYCLES_RTL_FLAG) \
+	  --table $(MINOR_AUDIT_TABLE) $(MINOR_CYCLES_RTL_FLAG) \
 	  > .work/log/m22-gem5-004-minor-cycles.log 2>&1; \
 	rc=$$?; tail -n 20 .work/log/m22-gem5-004-minor-cycles.log; \
 	if [ $$rc -ne 0 ]; then echo "check-gem5-fs-minor: FAIL (rc=$$rc)"; exit $$rc; fi; \

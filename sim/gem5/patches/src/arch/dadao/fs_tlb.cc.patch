@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/fs_tlb.cc b/src/arch/dadao/fs_tlb.cc
 new file mode 100644
-index 0000000..fb5f01f
+index 0000000..685afd0
 --- /dev/null
 +++ b/src/arch/dadao/fs_tlb.cc
 @@ -0,0 +1,121 @@
@@ -101,11 +101,11 @@ index 0000000..fb5f01f
 +FsTLB::translateTiming(const RequestPtr &req, ThreadContext *tc,
 +                       BaseMMU::Translation *translation, BaseMMU::Mode mode)
 +{
-+    // Timed access (instruction fetch under a TimingSimpleCPU): the identity
-+    // map has no walk, so the translation completes inline.  This is the
-+    // entry point a future Tiny PTW would make asynchronous: charge the walk
-+    // and call `finish` from a scheduled event instead of inline
-+    // (the walk cost must then come from the RTL).
++    // Timed access (instruction fetch / Minor LSQ): the identity map has no
++    // walk, so the translation completes inline.  This is the entry point a
++    // future Tiny PTW would make asynchronous: charge the walk and call
++    // `finish` from a scheduled event instead of inline (the walk cost must
++    // then come from the RTL).
 +    translation->finish(translate(req, tc, mode), req, tc, mode);
 +}
 +

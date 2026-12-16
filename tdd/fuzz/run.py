@@ -81,7 +81,7 @@ ENGINE_NAMES = ("idl", "qemu", "gem5", "rtl", "board")
 _LEG_KEYS = {
     "qemu": (("qemu", "qemu"), ("qemu_timeout", "timeout")),
     "gem5": (("gem5", "gem5"), ("gem5_config", "gem5_config"),
-             ("cycle_table", "cycle_table"), ("entry_state", "entry_state"),
+             ("entry_state", "entry_state"),
              ("gem5_timeout", "timeout"), ("ids", "ids")),
     "rtl": (("rtl_sim", "rtl_sim"), ("rtl_timeout", "timeout"),
             ("entry_state", "entry_state"), ("ids", "ids")),
@@ -215,8 +215,6 @@ def main(argv: list[str] | None = None) -> int:
                     help="gem5.opt 路径（缺省 = 组件源树 build/DADAO/gem5.opt）")
     ap.add_argument("--gem5-config", default=None,
                     help="gem5 SE 配置路径（缺省 = configs/dadao/se.py）")
-    ap.add_argument("--cycle-table", default=None,
-                    help="gem5 timed 配置（--cpu-type minor）的周期表（过渡期必需，缺省 = sdd/data/wuming-cycles.yaml）")
     ap.add_argument("--gem5-timeout", type=int, default=300,
                     help="单次 gem5 超时秒（gem5 腿）")
     ap.add_argument("--entry-state", default=None,
@@ -339,7 +337,6 @@ def main(argv: list[str] | None = None) -> int:
     qemu = Path(args.qemu) if args.qemu else toolchain / "qemu-system-dadao"
     gem5 = Path(args.gem5) if args.gem5 else None
     gem5_config = Path(args.gem5_config) if args.gem5_config else None
-    cycle_table = Path(args.cycle_table) if args.cycle_table else None
     needed = [("bootrom", bootrom), ("llvm-mc", toolchain / "llvm-mc"),
               ("ld.lld", toolchain / "ld.lld"),
               ("llvm-objcopy", toolchain / "llvm-objcopy")]
@@ -352,9 +349,7 @@ def main(argv: list[str] | None = None) -> int:
         gem5_leg = _load_engine("gem5")
         gem5 = gem5 or ROOT / gem5_leg.DEFAULT_GEM5
         gem5_config = gem5_config or ROOT / gem5_leg.DEFAULT_CONFIG
-        cycle_table = cycle_table or gem5_leg.DEFAULT_CYCLE_TABLE
-        needed += [("gem5", gem5), ("gem5 config", gem5_config),
-                   ("cycle table", cycle_table)]
+        needed += [("gem5", gem5), ("gem5 config", gem5_config)]
         if args.entry_state and not Path(args.entry_state).is_file():
             gem5_missing.append(("entry state", Path(args.entry_state)))
     rtl_sim = None
@@ -447,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.engine == "gem5":
                     state = gem5_leg.build_entry_state(
                         workdir, bootrom, toolchain, gem5, gem5_config,
-                        cycle_table, timeout=args.gem5_timeout)
+                        timeout=args.gem5_timeout)
                 else:
                     state = rtl_leg.build_entry_state(
                         workdir, toolchain, rtl_sim,
@@ -482,7 +477,6 @@ def main(argv: list[str] | None = None) -> int:
             "qemu_timeout": args.qemu_timeout,
             "gem5": str(gem5) if gem5 else None,
             "gem5_config": str(gem5_config) if gem5_config else None,
-            "cycle_table": str(cycle_table) if cycle_table else None,
             "gem5_timeout": args.gem5_timeout,
             "entry_state": str(entry_state) if entry_state else None,
             "rtl_sim": str(rtl_sim) if rtl_sim else None,
@@ -572,7 +566,6 @@ def main(argv: list[str] | None = None) -> int:
         "qemu": str(qemu) if args.engine == "qemu" else None,
         "gem5": str(gem5) if args.engine == "gem5" else None,
         "gem5_config": str(gem5_config) if args.engine == "gem5" else None,
-        "cycle_table": str(cycle_table) if args.engine == "gem5" else None,
         "entry_state": str(entry_state) if entry_state else None,
         "rtl_sim": str(rtl_sim) if args.engine == "rtl" else None,
         "board": ({"remote": board_cfg["remote"], "dir": board_cfg["dir"],

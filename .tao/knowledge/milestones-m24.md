@@ -25,8 +25,8 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m24-gem5-005 | 2026-12-16 14:22 | 4–8 h | 删除 gem5 TimingSimpleCPU 与 wuming-cycle 补丁/配置/生成表 + 调用点去 cycle-table |
 | m24-chipyard-002 | 2026-12-16 15:03 | 6–12 h | WuqingMdu FP 加减乘等待改走独立参数 + 275 镜像重标/文档同步（用户选 A） |
+| m24-gem5-005 | 2026-12-16 16:12 | 删 gem5 TimingSimpleCPU 与 wuming-cycle（补丁 124→118、调用点去 cycle-table、重建+冒烟） |
 
 ## 已验证
 

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/SConscript b/src/arch/dadao/SConscript
 new file mode 100644
-index 0000000..60b622c
+index 0000000..5bb3e49
 --- /dev/null
 +++ b/src/arch/dadao/SConscript
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,88 @@
 +# DADAO ISA build description (B0 decode + B1/B2/B3/B4/B5/B6/B7 execution).
 +Import('*')
 +
@@ -64,13 +64,7 @@ index 0000000..60b622c
 +# Tiny cfx_power/cfx3 hmon model (M13 preamble): separate from the Vast
 +# (Node) register file; SE and Vast behaviour is unchanged.
 +Source('tiny_cfx.cc', tags=['dadao isa'])
-+# wuming per-instruction cycle table (M16): generated from
-+# docs/core-wuming-cycle-model.md by tools/gem5/gen_wuming_cycles.py -- never
-+# edited by hand.  It only carries data; nothing calls it until the hook lands,
-+# so the default (zero extra latency) behaviour is unchanged.
-+Source('wuming_cycles.cc', tags=['dadao isa'])
-+
-+# Two-phase data-path trace (M21): initiateAcc/completeAcc destination values.
++# Two-phase data-path trace: initiateAcc/completeAcc destination values.
 +# Off unless --debug-flags=DadaoTwoPhase; dumps the destination register on
 +# both sides of the split access.
 +DebugFlag('DadaoTwoPhase')

@@ -1,43 +1,28 @@
 diff --git a/configs/dadao/se.py b/configs/dadao/se.py
 new file mode 100644
-index 0000000..f0906de
+index 0000000..bd1efd7
 --- /dev/null
 +++ b/configs/dadao/se.py
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,362 @@
 +#!/usr/bin/env python3
 +# DADAO syscall-emulation configuration.
 +#
-+# One script per simulation mode, CPU type chosen with --cpu-type (same shape as
-+# upstream configs/example/se.py):
++# One script per simulation mode, CPU model chosen with --cpu-type (same shape
++# as upstream configs/example/se.py):
 +#
 +#   --cpu-type atomic   AtomicSimpleCPU + SystemXBar (the reference; default)
-+#   --cpu-type timing   TimingSimpleCPU behind a NoncoherentXBar and one flat
-+#                       SimpleMemory; --wuming-cycles turns the
-+#                       per-instruction cycle model on
 +#   --cpu-type minor    gem5's in-order MinorCPU pipeline (DadaoMinorCPU) over
-+#                       the same timed memory system; the two-phase data path
-+#                       is always on, the branch predictor is off and the
-+#                       wuming cycle-table hook does not exist (ADR-0068 D1/D5)
++#                       a NoncoherentXBar and one flat SimpleMemory; the
++#                       two-phase data path is always on, the branch predictor
++#                       is off (ADR-0068 D1/D5)
 +#
 +# Guest virtual addresses are the ELF p_vaddr values; translation is done by the
 +# DADAO SE TLB through the host page table.  The FS machine model (boot ROM,
 +# memory window, page-table walker) is not part of this configuration.
 +#
-+# In the timing configuration the memory-system latencies are *not* written
-+# here: they are read from the ``memory_system:`` block of the generated cycle
-+# table (contracts/wuming-cycles.yaml), which
-+# tools/gem5/gen_wuming_cycles.py parses out of
-+# docs/core-wuming-cycle-model.md.  ``gen_wuming_cycles.py --check`` fails as soon
-+# as that block drifts from the document, so a hand-copied latency cannot come
-+# back unnoticed.
-+#
-+# Scope note: the DADAO exec cores read memory synchronously in
-+# the middle of execute(), which a timed access cannot provide; the data path
-+# therefore reaches the same memory through a functional access
-+# (src/arch/dadao/inst.cc) and the ld/st round trip is charged by the wuming
-+# cycle model.  The memory system here is real for instruction fetch (and for
-+# any future cache model), and ``--wuming-cycles`` turns the per-instruction
-+# model on.
++# The timed memory-system latencies are explicit constants below (same values
++# as the memory_system block of sdd/data/wuming-cycles.yaml) and may be
++# overridden with --mem-latency/--xbar-latency/--beat-bytes.
 +
 +import argparse
 +import json
@@ -48,21 +33,22 @@ index 0000000..f0906de
 +
 +import m5
 +from m5.objects import *
-+from m5.objects.BaseTimingSimpleCPU import BaseTimingSimpleCPU
 +from m5.objects.DadaoCPU import DadaoCPU, DadaoMinorCPU
 +from m5.objects.DadaoMMU import DadaoMMU
 +
 +
-+class DadaoTimingSimpleCPU(BaseTimingSimpleCPU, DadaoCPU):
-+    mmu = DadaoMMU()
-+
-+
 +EXIT_CAUSE = "exiting with last active thread context"
 +
-+# The clock the derived latencies are expressed in; the cycle table counts
-+# cycles, and one cycle is one nanosecond here.
++# One cycle is one nanosecond at 1 GHz.
 +CLOCK = "1GHz"
 +CYCLE_NS = 1.0
++
++# Timed memory system of --cpu-type minor: SimpleMemory round trip, XBar
++# latency, and beat width.  Same values as the memory_system block of
++# sdd/data/wuming-cycles.yaml; explicit CLI options override them.
++MEM_LATENCY = 4
++XBAR_LATENCY = 2
++BEAT_BYTES = 8
 +
 +
 +def parse_redirect(spec):
@@ -74,51 +60,16 @@ index 0000000..f0906de
 +    return (app, host)
 +
 +
-+def read_memory_system(path):
-+    """Read the ``memory_system:`` block of the generated cycle table.
-+
-+    The file is generated and gated, so a deliberately small parser is enough;
-+    it fails loudly on a missing key instead of falling back to a default.
-+    """
-+    wanted = ("mem_latency", "xbar_latency", "fetch_beats",
-+              "sram_round_trip", "beat_bytes")
-+    found = {}
-+    inside = False
-+    with open(path, encoding="utf-8") as f:
-+        for line in f:
-+            if not line.strip() or line.lstrip().startswith("#"):
-+                continue
-+            if not line[0].isspace():
-+                inside = line.split(":", 1)[0].strip() == "memory_system"
-+                continue
-+            if not inside:
-+                continue
-+            key, _, value = line.strip().partition(":")
-+            key = key.strip()
-+            if key in wanted:
-+                found[key] = value.strip()
-+    missing = [k for k in wanted if k not in found]
-+    if missing:
-+        # A plain `sys.exit(str)` aborts inside gem5's pybind11 exit handler
-+        # (cast_error); print and exit with an int instead.
-+        print(f"{path}: memory_system 段缺少 {missing}；请重跑 "
-+              f"tools/gem5/gen_wuming_cycles.py", file=sys.stderr)
-+        sys.exit(1)
-+    return {k: int(v) for k, v in found.items()}
-+
-+
 +def parse_args():
 +    parser = argparse.ArgumentParser(description=__doc__)
 +    parser.add_argument("--profile", choices=("user",), default="user",
 +                        help="SE machine profile; `user` is the only one "
 +                             "(the default) and may be omitted")
-+    parser.add_argument("--cpu-type", choices=("atomic", "timing", "minor"),
++    parser.add_argument("--cpu-type", choices=("atomic", "minor"),
 +                        default="atomic",
 +                        help="CPU/memory system model: `atomic` is the "
-+                             "AtomicSimpleCPU reference (default), `timing` "
-+                             "runs a DadaoTimingSimpleCPU behind a "
-+                             "NoncoherentXBar + SimpleMemory, `minor` runs "
-+                             "the in-order MinorCPU pipeline over the same "
++                             "AtomicSimpleCPU reference (default), `minor` "
++                             "runs the in-order MinorCPU pipeline over a "
 +                             "timed memory system")
 +    parser.add_argument("--binary", required=True,
 +                        help="DADAO ELF to run (ET_EXEC; a PT_INTERP "
@@ -164,7 +115,7 @@ index 0000000..f0906de
 +                             "trace (JSONL: pc/insn/id/mn/dst/val/exc); empty "
 +                             "keeps the producer off")
 +    parser.add_argument("--sim-chunk-ticks", type=int, default=None,
-+                        help="[timing] run m5.simulate() in chunks of this many "
++                        help="[minor] run m5.simulate() in chunks of this many "
 +                             "ticks and print a heartbeat per chunk; default "
 +                             "16000000000 (16 s at 1 GHz), 0 disables chunking")
 +    parser.add_argument("--num-threads", type=int, default=None,
@@ -175,57 +126,42 @@ index 0000000..f0906de
 +                             "live threads (pthread_cond-smasher) and ~100 "
 +                             "short-lived fork children (raise-race), so the "
 +                             "default is 64 for both --cpu-type atomic and "
-+                             "--cpu-type timing")
-+    # --- timing-only options ------------------------------------------------
-+    parser.add_argument("--cycle-table", default=None,
-+                        help="[timing] generated cycle table that carries the "
-+                             "memory_system latencies "
-+                             "(contracts/wuming-cycles.yaml)")
++                             "--cpu-type minor")
++    # --- minor-only options -------------------------------------------------
 +    parser.add_argument("--mem-latency", type=int, default=None,
-+                        help="[timing] SimpleMemory round trip in cycles; "
-+                             "default from the cycle table")
++                        help=f"[minor] SimpleMemory round trip in cycles; "
++                             f"default {MEM_LATENCY}")
 +    parser.add_argument("--xbar-latency", type=int, default=None,
-+                        help="[timing] NonCoherentXBar latency in cycles; "
-+                             "default from the cycle table")
++                        help=f"[minor] NonCoherentXBar latency in cycles; "
++                             f"default {XBAR_LATENCY}")
 +    parser.add_argument("--beat-bytes", type=int, default=None,
-+                        help="[timing] bus width in bytes; default from the "
-+                             "cycle table (the doc's 8-byte beat)")
-+    parser.add_argument("--wuming-cycles", action="store_true",
-+                        help="[timing] enable the wuming cycle table (DadaoISA "
-+                             "enable_wuming_cycles); off = upstream 1-cycle")
-+    parser.add_argument("--two-phase", action="store_true",
-+                        help="[timing] enable the real two-phase data path "
-+                             "(DadaoISA enable_two_phase): single ld/st and the "
-+                             "ldm/stm microops issue initiateAcc/completeAcc "
-+                             "packets and the cycle table's C/D memory rows are "
-+                             "zeroed; off = functional data + table (M16 "
-+                             "baseline)")
++                        help=f"[minor] bus width in bytes; default "
++                             f"{BEAT_BYTES} (the 8-byte beat)")
 +    parser.add_argument("--mem-base", default="0",
-+                        help="[timing] physical base of the flat memory "
++                        help="[minor] physical base of the flat memory "
 +                             "(default 0). A Kaiwu-Tiny image is linked at the "
 +                             "Tiny SRAM base, so a same-ELF comparison against "
 +                             "the chipyard harness passes that base here")
 +    parser.add_argument("--semihost", choices=("off", "on"), default=None,
-+                        help="[timing] serve the Kaiwu-Tiny semihosting trap "
++                        help="[minor] serve the Kaiwu-Tiny semihosting trap "
 +                             "(`trap cfx<any>, 0x3FFxx`) in SE mode; off "
 +                             "(default) keeps the SE trap path exactly as it "
 +                             "was")
 +    parser.add_argument("--semihost-argv", default=None,
-+                        help="[timing] SYS_GET_CMDLINE answer, split like a "
++                        help="[minor] SYS_GET_CMDLINE answer, split like a "
 +                             "shell would")
 +    parser.add_argument("--console-out", default=None,
-+                        help="[timing] file for the semihosting console; empty "
++                        help="[minor] file for the semihosting console; empty "
 +                             "= the simulator's stdout")
 +    args = parser.parse_args()
 +    if args.sim_chunk_ticks is not None and args.sim_chunk_ticks < 0:
 +        parser.error("--sim-chunk-ticks must be >= 0 (0 disables chunking)")
 +
-+    timed = args.cpu_type in ("timing", "minor")
++    timed = args.cpu_type == "minor"
 +    if not timed:
 +        # These knobs describe the timed memory system; accepting them under
 +        # atomic and ignoring them would be a silent success.
 +        given = [name for name, value in (
-+            ("--cycle-table", args.cycle_table),
 +            ("--mem-latency", args.mem_latency),
 +            ("--xbar-latency", args.xbar_latency),
 +            ("--beat-bytes", args.beat_bytes),
@@ -236,33 +172,12 @@ index 0000000..f0906de
 +        ) if value is not None]
 +        if args.mem_base != "0":
 +            given.insert(0, "--mem-base")
-+        if args.wuming_cycles:
-+            given.insert(0, "--wuming-cycles")
-+        if args.two_phase:
-+            given.insert(0, "--two-phase")
 +        if given:
-+            parser.error("--cpu-type atomic does not take the timing options: "
-+                         + ", ".join(given))
-+
-+    if args.cpu_type == "minor":
-+        # The two-phase data path is not a switch for Minor (ADR-0068 D5) and
-+        # the per-instruction cycle table is scheduled by timing.cc, which
-+        # Minor does not run; accepting either switch would be a silent no-op.
-+        given = [name for name, value in (
-+            ("--wuming-cycles", args.wuming_cycles),
-+            ("--two-phase", args.two_phase),
-+        ) if value]
-+        if given:
-+            parser.error("--cpu-type minor always runs the real two-phase data "
-+                         "path and has no wuming cycle-table hook: "
++            parser.error("--cpu-type atomic does not take the timed options: "
 +                         + ", ".join(given))
 +
 +    if args.num_threads is None:
-+        # fork(2)/clone(2) need a free ThreadContext for the child; the old
-+        # timing default of 1 turned every fork into EAGAIN.  Timing once
-+        # could not run a forked child (activateContext scheduled a second
-+        # fetch while the clone syscall's instruction was still completing);
-+        # with that fixed it uses the same pool as atomic.
++        # fork(2)/clone(2) need a free ThreadContext for the child.
 +        args.num_threads = 64
 +    if args.semihost is None:
 +        args.semihost = "off"
@@ -275,35 +190,22 @@ index 0000000..f0906de
 +
 +def main():
 +    args = parse_args()
-+    timing = args.cpu_type == "timing"
-+    timed = args.cpu_type in ("timing", "minor")
++    timed = args.cpu_type == "minor"
 +
 +    if timed:
-+        mem_cycles = args.mem_latency
-+        xbar_cycles = args.xbar_latency
-+        beat_bytes = None
-+        if mem_cycles is None or xbar_cycles is None or args.beat_bytes is None:
-+            if args.cycle_table is None:
-+                print("se.py --cpu-type timing: --cycle-table is required "
-+                      "unless --mem-latency, --xbar-latency and --beat-bytes "
-+                      "are all given (no hand-copied latency default)",
-+                      file=sys.stderr)
-+                sys.exit(1)
-+            table = read_memory_system(args.cycle_table)
-+            if mem_cycles is None:
-+                mem_cycles = table["mem_latency"]
-+            if xbar_cycles is None:
-+                xbar_cycles = table["xbar_latency"]
-+            beat_bytes = table["beat_bytes"]
-+        if args.beat_bytes is not None:
-+            beat_bytes = args.beat_bytes
++        mem_cycles = (MEM_LATENCY if args.mem_latency is None
++                      else args.mem_latency)
++        xbar_cycles = (XBAR_LATENCY if args.xbar_latency is None
++                       else args.xbar_latency)
++        beat_bytes = (BEAT_BYTES if args.beat_bytes is None
++                      else args.beat_bytes)
 +
 +        def latency(cycles):
 +            return f"{cycles * CYCLE_NS:g}ns"
 +
 +    system = System()
-+    # Minor has no memory mode of its own: both models run the timed memory
-+    # system (BaseMinorCPU.memory_mode() == "timing").
++    # Minor has no memory mode of its own (BaseMinorCPU.memory_mode() ==
++    # "timing").
 +    system.mem_mode = "timing" if timed else "atomic"
 +    if timed:
 +        mem_base = int(str(args.mem_base), 0)
@@ -384,8 +286,6 @@ index 0000000..f0906de
 +
 +    if args.cpu_type == "minor":
 +        system.cpu = DadaoMinorCPU(numThreads=args.num_threads)
-+    elif timing:
-+        system.cpu = DadaoTimingSimpleCPU(numThreads=args.num_threads)
 +    else:
 +        system.cpu = DadaoAtomicSimpleCPU(numThreads=args.num_threads)
 +    # SE associates one Process with each thread context.  They all start on
@@ -395,16 +295,6 @@ index 0000000..f0906de
 +    system.cpu.icache_port = system.membus.cpu_side_ports
 +    system.cpu.dcache_port = system.membus.cpu_side_ports
 +    system.cpu.createThreads()
-+
-+    if timing and args.wuming_cycles:
-+        # createThreads() builds the per-thread ISA vector; set the parameters
-+        # before m5.instantiate() constructs the C++ objects.
-+        for isa in system.cpu.isa:
-+            isa.enable_wuming_cycles = True
-+
-+    if timing and args.two_phase:
-+        for isa in system.cpu.isa:
-+            isa.enable_two_phase = True
 +
 +    if args.trace_field:
 +        for isa in system.cpu.isa:
@@ -466,7 +356,7 @@ index 0000000..f0906de
 +        # A non-guest exit (max-insts, panic unwinding, ...) must never be
 +        # mistaken for the guest's own status.
 +        label = ("gem5 SE minor" if args.cpu_type == "minor" else
-+                 "gem5 SE timing" if timing else "gem5 SE")
++                 "gem5 SE")
 +        print(f"{label}: simulation ended without a guest exit: {cause}",
 +              file=sys.stderr)
 +        sys.exit(125)

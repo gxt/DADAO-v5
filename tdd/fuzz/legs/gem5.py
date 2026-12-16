@@ -61,7 +61,6 @@ import rules  # noqa: E402
 
 DEFAULT_GEM5 = ".work/source/gem5/build/DADAO/gem5.opt"
 DEFAULT_CONFIG = ".work/source/gem5/configs/dadao/se.py"
-DEFAULT_CYCLE_TABLE = ROOT / "sdd" / "data" / "wuming-cycles.yaml"
 DEFAULT_TIMEOUT = 300
 # SE 的 semihosting 只在 timed 配置下挂接；本腿用 Minor（pending-store 可见性
 # 由 SE 补丁保证，见模块注释）。
@@ -149,7 +148,7 @@ def assemble(words, outdir, stem, toolchain, expected_entry) -> Path:
 # ---------------------------------------------------------------------------
 # 运行：gem5 SE（minor）+ producer（字段 trace / 签名 / 退出码）
 # ---------------------------------------------------------------------------
-def _run_gem5(elf, outdir, stem, gem5, config, cycle_table, run_no,
+def _run_gem5(elf, outdir, stem, gem5, config, run_no,
               timeout, trace_name=None) -> dict:
     """跑一次 gem5 SE；返回 rc/日志路径/字段 trace 路径/签名路径。"""
     outdir = Path(outdir)
@@ -163,7 +162,6 @@ def _run_gem5(elf, outdir, stem, gem5, config, cycle_table, run_no,
     lay = _layout()
     cmd = [str(gem5), f"--outdir={m5dir}", str(config),
            "--cpu-type", CPU_TYPE,
-           "--cycle-table", str(cycle_table),
            "--binary", "./run.elf",
            "--mem-base", hex(lay.ram_base),
            "--mem-size", "256MiB",
@@ -196,10 +194,10 @@ def _log_excerpt(log: Path, lines: int = 3) -> str:
     return " | ".join(hits[-lines:])
 
 
-def observe(elf, outdir, stem, gem5, config, cycle_table, run_no=0,
+def observe(elf, outdir, stem, gem5, config, run_no=0,
             timeout=DEFAULT_TIMEOUT, trace_name=None) -> dict:
     """跑一次 gem5 SE，返回记录/退出码/签名（trace 形状校验由调用方做）。"""
-    run = _run_gem5(elf, outdir, stem, gem5, config, cycle_table, run_no,
+    run = _run_gem5(elf, outdir, stem, gem5, config, run_no,
                     timeout, trace_name)
     result = {"rc": run["rc"], "log": run["log"], "cmd": run["cmd"]}
     if not run["trace"].is_file():
@@ -267,7 +265,7 @@ def _probe_words(catalog, base_reg: int, dump_base: int,
     return words, slots
 
 
-def _run_probe(workdir, base_reg, cat, gem5, config, cycle_table, toolchain,
+def _run_probe(workdir, base_reg, cat, gem5, config, toolchain,
                timeout) -> dict:
     lay = _layout()
     stem = f"probe-b{base_reg}"
@@ -275,7 +273,7 @@ def _run_probe(workdir, base_reg, cat, gem5, config, cycle_table, toolchain,
     out.mkdir(parents=True, exist_ok=True)
     words, slots = _probe_words(cat, base_reg, lay.dump_base, lay.result_base)
     elf = assemble(words, out, stem, toolchain, lay.entry)
-    run = _run_gem5(elf, out, stem, gem5, config, cycle_table, 0, timeout,
+    run = _run_gem5(elf, out, stem, gem5, config, 0, timeout,
                     trace_name=f"{stem}.trace.jsonl")
     expect = 8 * len(slots)
     if run["rc"] != 0:
@@ -291,7 +289,7 @@ def _run_probe(workdir, base_reg, cat, gem5, config, cycle_table, toolchain,
     return values
 
 
-def build_entry_state(workdir, bootrom, toolchain, gem5, config, cycle_table,
+def build_entry_state(workdir, bootrom, toolchain, gem5, config,
                       timeout=DEFAULT_TIMEOUT) -> dict:
     """在同一 gem5 上观测 SE 入口态，写 `entry.json` 并返回状态字典。
 
@@ -299,9 +297,9 @@ def build_entry_state(workdir, bootrom, toolchain, gem5, config, cycle_table,
     可转储槽（`rd0`/`rb0` 恒零，不转储）；公共槽两侧必须逐槽相等（同机同配置的独立两次观测）。
     """
     cat = rules.load()
-    first = _run_probe(workdir, 63, cat, gem5, config, cycle_table, toolchain,
+    first = _run_probe(workdir, 63, cat, gem5, config, toolchain,
                        timeout)
-    second = _run_probe(workdir, 62, cat, gem5, config, cycle_table, toolchain,
+    second = _run_probe(workdir, 62, cat, gem5, config, toolchain,
                         timeout)
     shared = sorted(set(first) & set(second))
     if not shared:
@@ -353,7 +351,7 @@ def _cfx_ops(ids) -> list[str]:
 def run_case(*, index: int, words, exit_code: int, entry: int, workdir,
              bootrom, toolchain, repeat: int = 1, max_records=None,
              reference=None, shrink: bool = False, gem5=None,
-             gem5_config=None, cycle_table=None,
+             gem5_config=None,
              entry_state=None, timeout: int = DEFAULT_TIMEOUT,
              ids=None) -> dict:
     """跑一个例子：gem5 观测 → IDL 参考（gem5 入口态）→ 逐字段差分。"""
@@ -371,7 +369,6 @@ def run_case(*, index: int, words, exit_code: int, entry: int, workdir,
     toolchain = Path(toolchain)
     gem5 = Path(gem5) if gem5 else ROOT / DEFAULT_GEM5
     gem5_config = Path(gem5_config) if gem5_config else ROOT / DEFAULT_CONFIG
-    cycle_table = Path(cycle_table) if cycle_table else DEFAULT_CYCLE_TABLE
 
     if shrink:
         return _result(index, stem, ["shrink: gem5 腿未接收缩判据"], records=0,
@@ -401,7 +398,7 @@ def run_case(*, index: int, words, exit_code: int, entry: int, workdir,
 
     for run_no in range(repeat):
         try:
-            obs = observe(elf, out, stem, gem5, gem5_config, cycle_table,
+            obs = observe(elf, out, stem, gem5, gem5_config,
                           run_no, timeout)
             records = obs["records"]
             if max_records is not None:

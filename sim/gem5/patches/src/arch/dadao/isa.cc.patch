@@ -1,15 +1,14 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..88210a9
+index 0000000..e8cd123
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,800 @@
+@@ -0,0 +1,609 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
 +#include <cstdio>
 +#include <iterator>
-+#include <string_view>
 +
 +#include "arch/dadao/exec/common.hh"
 +#include "arch/dadao/fs_machine.hh"
@@ -18,14 +17,11 @@ index 0000000..88210a9
 +#include "arch/dadao/node_cfx.hh"
 +#include "arch/dadao/regs/float.hh"
 +#include "arch/dadao/regs/int.hh"
-+#include "arch/dadao/wuming_latency.hh"
 +#include "base/cprintf.hh"
 +#include "base/logging.hh"
 +#include "cpu/simple/base.hh"
 +#include "cpu/thread_context.hh"
-+#include "cpu/timing_expr.hh"
 +#include "debug/CCRegs.hh"
-+#include "debug/DadaoTwoPhase.hh"
 +#include "debug/MatRegs.hh"
 +#include "debug/VecPredRegs.hh"
 +#include "debug/VecRegs.hh"
@@ -60,94 +56,6 @@ index 0000000..88210a9
 +// cfx_cache (5) is appended last in kCfxhaMap and is not part of the dump.
 +constexpr int kTraceCfxha[9] = {0, 2, 3, 4, 15, 32, 61, 62, 63};
 +
-+/** Runtime inputs of one dynamic cycle row.  False means the
-+ *  class has no executable model in this milestone (memory ranges); the hook
-+ *  then keeps the one-cycle placeholder instead of guessing. */
-+bool
-+fillDynamicState(const DadaoISAInst::DadaoInst &inst,
-+                 const wuming::CycleRow &row, ThreadContext *tc, Addr instAddr,
-+                 wuming::DynamicState &state)
-+{
-+    const std::string_view dyn(row.dynamic);
-+    const std::string_view mnemonic(row.mnemonic);
-+    if (dyn == "ras-kind") {
-+        // `state.rasMem` is set by the hook from the MRPTR before/after diff;
-+        // a shallow stack uses RegRAS even though MRPTR is non-zero.
-+        return tc != nullptr;
-+    }
-+    if (dyn == "trap-target")
-+        return inst.fieldValue("immu18", state.immu18) &&
-+               inst.fieldValue("cfxha", state.cfxha);
-+    if (dyn == "range") {
-+        if (mnemonic == "escape")
-+            return inst.fieldValue("imms18", state.imms18);
-+        // C class (one `ld`/`st`): the model evaluates the document's solved
-+        // element+beat model at one element, which needs no runtime input
-+        // (see wuming_latency.hh |dynamicCycles|).
-+        return wuming::memoryRow(row);
-+    }
-+    if (dyn == "exponent-diff") {
-+        if (tc == nullptr)
-+            return false;
-+        uint64_t reg1 = 0, reg2 = 0;
-+        if (!inst.fieldValue("rfhc", reg1) || !inst.fieldValue("rfhd", reg2))
-+            return false;
-+        const RegVal a =
-+            tc->getReg(RegId(floatRegClass, static_cast<RegIndex>(reg1)));
-+        const RegVal b =
-+            tc->getReg(RegId(floatRegClass, static_cast<RegIndex>(reg2)));
-+        state.expDiff = wuming::fpExponentDiff(a, b, mnemonic == "forem");
-+        return true;
-+    }
-+    if (dyn == "N" || dyn == "beats") {
-+        // Block transfer (D ldm/stm, D′ register copy): the element count is
-+        // the decoded immu6 field (1..63, already legality-checked), so the
-+        // policy can expand one cycle per element (plus, for the memory forms,
-+        // one bus beat per 8-byte element group).  Only the timing is
-+        // per-element; execute() still moves the whole block as one
-+        // StaticInst, so simInsts counts one instruction per architectural
-+        // instruction (see DadaoISA.py).
-+        uint64_t count = 0;
-+        if (!inst.fieldValue("immu6", count))
-+            return false;
-+        state.elements = static_cast<unsigned>(count);
-+        if ((row.classMask & wuming::kDClassMask) == 0)
-+            return true; // D′ register copy: instruction-side only, no beats
-+        // D memory forms: the bus beats are counted from the group's start
-+        // address, so the policy needs the EA.  It is the same
-+        // EA the exec core forms -- rb[rbhb] + rd[rdhc] (SimRISC-01) -
-+        // and both registers still hold their pre-instruction values here:
-+        // `ldm` rejects a destination block that overlaps its address
-+        // register, and `stm` writes no register at all.  `rb0` is not a
-+        // register but the current IP, which is why the hook is handed the
-+        // address of the instruction that just executed.
-+        if (tc == nullptr)
-+            return false;
-+        uint64_t base = 0, off = 0;
-+        if (!inst.fieldValue("rbhb", base) || !inst.fieldValue("rdhc", off))
-+            return false;
-+        if (base >= 64 || off >= 64)
-+            return false;
-+        const RegVal baseValue =
-+            base == 0
-+                ? instAddr
-+                : tc->getReg(RegId(intRegClass,
-+                                   int_reg::RbBase +
-+                                       static_cast<RegIndex>(base)));
-+        const RegVal offValue =
-+            off == 0 ? 0
-+                     : tc->getReg(RegId(intRegClass,
-+                                        int_reg::RdBase +
-+                                            static_cast<RegIndex>(off)));
-+        // The group's start EA.  The policy only reads its low three bits
-+        // (the beat phase); the exec core's 48-bit virtual wrap (exec/b1.cc)
-+        // is a multiple of 8, so it cannot change them.
-+        state.addr = baseValue + offValue;
-+        return true;
-+    }
-+    return true; // mul-config: the optional TimingExpr is handled by the hook
-+}
-+
 +} // anonymous namespace
 +
 +ISA::ISA(const Params &p)
@@ -156,9 +64,6 @@ index 0000000..88210a9
 +               "guest data-memory reads retired by the exec cores"),
 +      ADD_STAT(dataMemWrites,
 +               "guest data-memory writes retired by the exec cores"),
-+      wumingCycles(p.enable_wuming_cycles),
-+      wumingMulExpr(p.wuming_mul_expr),
-+      twoPhase(p.enable_two_phase),
 +      cfxITagsStore(p.cfx_itags),
 +      cfxDTagsStore(p.cfx_dtags)
 +{
@@ -310,108 +215,12 @@ index 0000000..88210a9
 +ISA::twoPhaseAccess(ThreadContext *tc) const
 +{
 +    if (tc == nullptr)
-+        return twoPhase;
++        return false;
 +    if (tc->getSystemPtr()->getMemoryMode() != enums::timing)
 +        return false;
-+    if (twoPhase)
-+        return true;
 +    // Minor/O3: the LSQ calls initiateAcc/completeAcc, so the ISA must use the
-+    // real two-phase path even without the explicit parameter (and the C/D
-+    // cycle rows are zeroed by the same predicate below).  Any non-simple
-+    // timing CPU is in that class.
++    // real two-phase path.  Any non-simple timing CPU is in that class.
 +    return dynamic_cast<BaseSimpleCPU *>(tc->getCpuPtr()) == nullptr;
-+}
-+
-+Cycles
-+ISA::extraExecLatency(const StaticInst *inst) const
-+{
-+    if (!wumingCycles || inst == nullptr)
-+        return Cycles(0);
-+
-+    // The hook is handed the generic StaticInst; only DADAO instructions carry
-+    // a contract id, and anything else keeps the upstream one-cycle model.
-+    const auto *dadao = dynamic_cast<const DadaoISAInst::DadaoInst *>(inst);
-+    if (dadao == nullptr)
-+        return Cycles(0);
-+    // A block transfer is expanded into one microop per element (ADR-0057
-+    // D3): the whole instruction still charges once, on its last microop.
-+    // The earlier microops run in the same tick and must not add the D/D'
-+    // figure again (otherwise the m16 timing baseline would multiply by N).
-+    if (dadao->isMicroop() && !dadao->isLastMicroop())
-+        return Cycles(0);
-+    const char *id = dadao->contractId();
-+    if (id == nullptr)
-+        return Cycles(0);
-+    const wuming::CycleRow *row = wuming::byId(std::string_view(id));
-+    if (row == nullptr)
-+        return Cycles(0);
-+
-+    // Two-phase (M21): the memory system now accounts for the data round trip,
-+    // so the C (single ld/st) and D (ldm/stm) rows must not be charged as well.
-+    // Non-memory rows keep the model; D' (register block copy) is not a memory
-+    // access and stays.
-+    if (twoPhaseAccess(tc) &&
-+        (row->classMask &
-+         ((1u << static_cast<unsigned>(wuming::CycleClass::C)) |
-+          wuming::kDClassMask)) != 0) {
-+        DPRINTF(DadaoTwoPhase, "cycle-zero %s class=0x%x\n", id,
-+                row->classMask);
-+        return Cycles(0);
-+    }
-+
-+    // RAS kind: the document's MemRAS figures are the overflow/underflow
-+    // paths, i.e. the call/ret that actually touched MemRAS.  Compare the
-+    // architectural MRPTR before and after the instruction instead of merely
-+    // testing MRPTR != 0 (a shallow stack still uses RegRAS).
-+    uint64_t mrptr = 0;
-+    bool rasHistory = false;
-+    if (tc != nullptr) {
-+        const RegVal ra0 = tc->getReg(RegId(intRegClass, int_reg::RaBase));
-+        mrptr = ra0 & 0x0000ffffffffffffULL;
-+        rasHistory = wumingRasSeen;
-+    }
-+    const bool mrptrDropped = rasHistory && mrptr < wumingLastMrptr;
-+    const bool mrptrGrew = rasHistory && mrptr > wumingLastMrptr;
-+
-+    unsigned total = 0;
-+    const std::string_view dyn(row->dynamic);
-+    const std::string_view mnemonic(row->mnemonic);
-+    if (wuming::provisional(*row)) {
-+        // Provisional rows (推断 / 未测 / 待实测, user ruling 2026-11-14) never
-+        // drive the timing model: gem5 keeps its one-cycle execute()
-+        // placeholder.  The RAS bookkeeping below still runs so that a later
-+        // call/ret sees the same MRPTR sequence it saw before this gate.
-+        total = 0;
-+    } else if (dyn == "mul-config" && wumingMulExpr != nullptr) {
-+        // B1/B2 latency is a hardware configuration (R2): evaluate the gem5
-+        // TimingExpr the platform attached (uses a literal 1/2/3).
-+        StaticInstPtr self(const_cast<StaticInst *>(inst));
-+        TimingExprEvalContext context(self, tc, nullptr);
-+        total = static_cast<unsigned>(wumingMulExpr->eval(context));
-+    } else if (mnemonic == "swym") {
-+        // swym N: total = 2 + N with N = immu18[11:0] (SimRISC-12「空转指令」 counts
-+        // 1 + N; M19 adds the decode cycle, contract swym = 2 + N).  The whole
-+        // figure is charged once, after execute(); timing.cc reschedules the
-+        // next fetch by that amount, so no instruction-boundary interrupt
-+        // point exists inside the 2 + N window (swym is atomic).
-+        uint64_t immu18 = 0;
-+        if (dadao->fieldValue("immu18", immu18))
-+            total = wuming::swymCycles(*row, immu18);
-+    } else if (!dyn.empty()) {
-+        wuming::DynamicState state;
-+        state.rasMem = mnemonic == "call" ? mrptrDropped
-+                     : mnemonic == "ret"  ? mrptrGrew : false;
-+        if (fillDynamicState(*dadao, *row, tc, wumingInstAddr, state))
-+            total = wuming::dynamicCycles(*row, state);
-+    } else {
-+        total = wuming::staticCycles(*row);
-+    }
-+
-+    if (tc != nullptr) {
-+        wumingLastMrptr = mrptr;
-+        wumingRasSeen = true;
-+    }
-+    return Cycles(wuming::extraFromTotal(total));
 +}
 +
 +void

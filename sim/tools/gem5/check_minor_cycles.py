@@ -88,7 +88,8 @@ def main() -> int:
     ap.add_argument("--bootrom", default=DEFAULT_BOOTROM)
     ap.add_argument("--toolbin", default=DEFAULT_TOOLBIN)
     ap.add_argument("--chipyard-sim", default=DEFAULT_CHIPYARD)
-    ap.add_argument("--cycle-table", default=DEFAULT_TABLE)
+    ap.add_argument("--table", default=DEFAULT_TABLE,
+                    help="cycle data table for the Minor audit report")
     ap.add_argument("--with-rtl", action="store_true",
                     help="also run the Vast RTL harness (one sampled cycle "
                          "count per case; slow)")
@@ -101,7 +102,7 @@ def main() -> int:
 
     work = ROOT / args.work_dir
     work.mkdir(parents=True, exist_ok=True)
-    table = audit.load_table(Path(args.cycle_table))
+    table = audit.load_table(Path(args.table))
     zeroed = set(args.zeroed_classes.split(",")) if args.zeroed_classes else set()
     problems = audit.check_table(table, zeroed)
 
@@ -130,7 +131,7 @@ def main() -> int:
                   "--kernel", str(kernel), "--semihost", "on",
                   "--semihost-system", "native",
                   "--console-out", str(outdir / "console.out"),
-                  "--cpu-type", "minor", "--cycle-table", args.cycle_table,
+                  "--cpu-type", "minor",
                   "--trace-field", str(trace), "--dump-stats"],
                  work / (case + ".minor.log"), args.timeout)
         stats = outdir / "stats.txt"

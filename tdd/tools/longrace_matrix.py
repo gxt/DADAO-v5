@@ -265,14 +265,7 @@ def _user_suite(suite: str, driver: str, engine: str, engine_class: str,
     if engine.startswith("gem5-se"):
         ename = "gem5-se"
         if engine.endswith("minor"):
-            # gem5 SE minor is a timed model and exits 1 without a cycle
-            # table (se.py requires --cycle-table or the three explicit
-            # latencies).  The value must be an **absolute** path expanded at
-            # run time: the worker runs `cd <repo> && bash -c <cmd>`, so
-            # $(pwd) is the repo root.  Double quotes (not single) are
-            # required for $(pwd) to expand.
-            prefix = ('DADAO_GEM5_SE_SIM_ARGS="--cpu-type minor'
-                      ' --cycle-table $(pwd)/sdd/data/wuming-cycles.yaml" ')
+            prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type minor' "
         else:
             prefix = "DADAO_GEM5_SE_SIM_ARGS='--cpu-type atomic' "
     else:

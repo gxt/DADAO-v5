@@ -1,6 +1,6 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..f4c5285
+index 0000000..327420f
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
 @@ -0,0 +1,676 @@
@@ -653,9 +653,9 @@ index 0000000..f4c5285
 +                         BaseMMU::Translation *translation,
 +                         BaseMMU::Mode mode)
 +{
-+    // Timed access (instruction fetch under a TimingSimpleCPU).  The TLB
-+    // lookup and, on a miss, the two-level walk run inline: the walk costs
-+    // **0 cycles** (configs/dadao/fs.py, --cpu-type timing).  This call is the insert point
++    // Timed access (instruction fetch / Minor LSQ).  The TLB lookup and, on a
++    // miss, the two-level walk run inline: the walk costs **0 cycles**
++    // (configs/dadao/fs.py, --cpu-type minor).  This call is the insert point
 +    // for a walk latency: schedule `translation->finish(...)` after the walk
 +    // cost instead of calling it inline, with the cost taken from the RTL.
 +    translation->finish(translate(req, tc, mode, true), req, tc, mode);

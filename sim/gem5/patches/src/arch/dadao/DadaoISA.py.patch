@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/DadaoISA.py b/src/arch/dadao/DadaoISA.py
 new file mode 100644
-index 0000000..ecaaa4d
+index 0000000..d727394
 --- /dev/null
 +++ b/src/arch/dadao/DadaoISA.py
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,23 @@
 +from m5.objects.BaseISA import BaseISA
 +from m5.params import *
 +
@@ -13,54 +13,16 @@ index 0000000..ecaaa4d
 +    cxx_class = "gem5::DadaoISA::ISA"
 +    cxx_header = "arch/dadao/isa.hh"
 +
-+    # Wuming per-instruction execution latency (M16: docs/core-wuming-cycle-model.md
-+    # parsed into arch/dadao/wuming_cycles.{hh,cc}).  Off by default: the DADAO
-+    # ISA then keeps gem5's upstream one-cycle execution model bit for bit, so
-+    # every pre-M16 run stays byte-identical.  The static and width/mode
-+    # classes and the block transfers are modelled (D `ldm`/`stm`: one micro-op
-+    # per element plus one bus beat per 8-byte element group; D' register
-+    # copies: 1+N).
-+    #
-+    # Instruction counting: the per-element cost lives entirely in the *cycle*
-+    # model.  execute() still retires one StaticInst per contract instruction,
-+    # so `simInsts` counts an `ldm`/`stm`/`rd2rd` once (a literal N-micro-op
-+    # expansion would not change `simInsts` either -- gem5 counts the
-+    # macro-instruction).  Chipyard has no instruction counter to align with:
-+    # the two engines are compared cycle per instruction, not instruction per
-+    # instruction.
-+    enable_wuming_cycles = Param.Bool(
-+        False, "Drive ISA::extraExecLatency from the wuming cycle table (M16)")
-+
-+    # M21 two-phase data access (ADR-0057 D1-D3, ADR-0068 D5①).  Off by
-+    # default: the TimingSimpleCPU keeps the functional data path and the cycle
-+    # table's C/D memory rows, so the baseline is
-+    # unchanged.  On: single ld/st and the ldm/stm microops issue real
-+    # initiateAcc/completeAcc packets and the C/D memory rows are zeroed (the
-+    # memory system accounts for the round trip), avoiding double counting.
-+    # A MinorCPU/O3CPU forces the two-phase path regardless of this parameter
-+    # (its LSQ calls initiateAcc/completeAcc); only TimingSimpleCPU consults it.
-+    enable_two_phase = Param.Bool(
-+        False, "Enable the real two-phase ld/st + ldm/stm data path (M21)")
-+
-+    # M21 functional cross-check (golden = wuming RTL): one JSONL record per
-+    # retired instruction with the idl/docs/trace-format.md fields
-+    # pc/insn/id/mn/dst/val/exc.  Empty (default) keeps the producer off.
++    # One JSONL record per retired instruction with the idl/docs/trace-format.md
++    # fields pc/insn/id/mn/dst/val/exc.  Empty (default) keeps the producer off.
 +    trace_field = Param.String(
 +        "", "Write the per-instruction architectural field trace (JSONL)")
-+
-+    # B1/B2 multiplication latency is a hardware configuration (R2: initial 3,
-+    # configurable 1/2/3).  When set, this gem5 TimingExpr overrides the table
-+    # default (3 for B1, 1 for B2 -- both are read from the generated table, never
-+    # hand-copied).  NULL keeps the table default.  Any gem5 TimingExpr works,
-+    # e.g. TimingExprLiteral for the 1/2/3 configurations.
-+    wuming_mul_expr = Param.TimingExpr(
-+        NULL, "B1/B2 multiplier latency as a gem5 TimingExpr (NULL = table default)")
 +
 +    # cfx_cache (cfx5) maintenance targets: the tag stores of
 +    # the classic L1 I/D caches this hart drives.  fs.py wires them only
 +    # together with `--caches`; NULL (the default, and the whole
 +    # cache-model=off path) means cfx5 does not exist on this hart and every
-+    # cfx5 register access raises CFXREG, exactly as before the task.
++    # cfx5 register access raises CFXREG.
 +    cfx_itags = Param.BaseTags(
 +        NULL, "I-cache tag store driven by cfx_cache_ctrl (NULL = no L1)")
 +    cfx_dtags = Param.BaseTags(

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..c543405
+index 0000000..d074d53
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,325 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -26,7 +26,6 @@ index 0000000..c543405
 +{
 +
 +struct DadaoISAParams;
-+class TimingExpr;
 +class BaseTags;
 +
 +namespace DadaoISA
@@ -59,13 +58,6 @@ index 0000000..c543405
 +    void setMiscReg(RegIndex idx, RegVal val) override;
 +
 +    bool inUserMode() const override;
-+
-+    /** Extra cycles the timing CPU adds after ``inst`` before fetching the next
-+     *  instruction (M16 wuming cycle model).  Zero unless the ISA was
-+     *  configured with ``enable_wuming_cycles``; see wuming_latency.hh for the
-+     *  row policy (static classes only, table value minus the one cycle the
-+     *  TimingSimpleCPU already spends in execute()). */
-+    Cycles extraExecLatency(const StaticInst *inst) const override;
 +
 +    /** Node architectural state (cfx register file, PTW, DMA, counters).
 +     *  Only meaningful when nodeActive(); the SE and Tiny paths never read it. */
@@ -210,7 +202,7 @@ index 0000000..c543405
 +
 +    /** Guest data-memory accesses retired by the exec cores.
 +     *
-+     *  Counted on every CPU model, so an Atomic-vs-Timing run of the same
++     *  Counted on every CPU model, so an Atomic-vs-Minor run of the same
 +     *  corpus must report the same numbers: the two models differ in the
 +     *  timing of a load/store, not in whether it happened. */
 +    void noteDataAccess(bool write)
@@ -221,31 +213,11 @@ index 0000000..c543405
 +            dataMemReads++;
 +    }
 +
-+    /** Address of the instruction entering `execute()`.
++    /** Unified two-phase predicate used by `DadaoInst::initiateAcc`/`completeAcc`.
 +     *
-+     *  The latency hook runs from `advanceInst()`, after `advancePC()`, so the
-+     *  thread's pc state no longer names the executed instruction.  A block
-+     *  transfer may use `rb0` (= current IP) as its base, and only the
-+     *  instruction address can reconstruct that operand; `DadaoInst::execute`
-+     *  records it before the instruction can move any register. */
-+    void noteWumingInstAddr(Addr addr) { wumingInstAddr = addr; }
-+
-+    /** Two-phase data access switch (M21).  Off by default: the
-+     *  TimingSimpleCPU keeps the functional data path + cycle-table figures
-+     *  (the baseline).  On: single ld/st and the
-+     *  ldm/stm microops issue real memory packets and the cycle hook zeroes
-+     *  the C/D memory rows (the memory system accounts for them). */
-+    bool twoPhaseEnabled() const { return twoPhase; }
-+    void setTwoPhase(bool enabled) { twoPhase = enabled; }
-+
-+    /** Unified two-phase predicate used by `DadaoInst::initiateAcc` and by the
-+     *  cycle-table C/D zeroing hook in `extraExecLatency`.
-+     *
-+     *  True on a timing-mode thread when `enable_two_phase` is set, or when the
-+     *  CPU is not one of gem5's simple CPUs (Minor/O3: their LSQ drives
-+     *  `initiateAcc`/`completeAcc`, so the ISA must not fall back to the
-+     *  synchronous functional path).  Using one predicate on both sides keeps
-+     *  a Minor CPU from paying both the real packet and the C/D table rows. */
++     *  True on a timing-mode thread when the CPU is not one of gem5's simple
++     *  CPUs (Minor/O3: their LSQ drives `initiateAcc`/`completeAcc`, so the ISA
++     *  must not fall back to the synchronous functional path). */
 +    bool twoPhaseAccess(ThreadContext *tc) const;
 +
 +    /** A macroop's remaining elements are skipped after an instruction-boundary
@@ -265,13 +237,6 @@ index 0000000..c543405
 +
 +    /** Hidden RegRAS ring base (0..62, reset 0); see rasBase(). */
 +    unsigned rasBaseIdx = 0;
-+
-+    /** Wuming per-instruction cycle table switch (M16, off by default). */
-+    bool wumingCycles = false;
-+
-+    /** Two-phase data access switch (M21, off by default).  See
-+     *  twoPhaseEnabled(). */
-+    bool twoPhase = false;
 +
 +    /** A macroop's remaining elements are skipped after a boundary
 +     *  interrupt/signal (see macroAborted()). */
@@ -294,19 +259,6 @@ index 0000000..c543405
 +    }
 +
 +  private:
-+
-+    /** Optional gem5 TimingExpr for the B1/B2 multiplier latency;
-+     *  NULL keeps the generated table default). */
-+    TimingExpr *wumingMulExpr = nullptr;
-+
-+    /** MRPTR of the previous completed instruction (RAS kind:
-+     *  a call that pushed to MemRAS lowers MRPTR, a ret that popped from it
-+     *  raises MRPTR; unchanged MRPTR means the RegRAS path). */
-+    mutable uint64_t wumingLastMrptr = 0;
-+    mutable bool wumingRasSeen = false;
-+
-+    /** Address of the instruction that entered `execute()`. */
-+    Addr wumingInstAddr = 0;
 +
 +    /** Harts that currently hold a reservation (store-side invalidation). */
 +    static std::vector<ISA *> holders;

@@ -2678,10 +2678,9 @@ PREFLIGHT_GROUPS = [
              " --json-out .longrace/logs/preflight/08-user-gem5-atomic.json")},
     {"group": "09-user-gem5-minor-libc", "res": "libc-test-user", "work": ".dadao/tests/libc-test-user", "timeout": 900,
      "desc": "user × gem5-se-minor × libc-test case=functional/basename"
-             "（首轮无该 member 数据；取套件代表例；minor 必须带 --cycle-table）",
+             "（首轮无该 member 数据；取套件代表例）",
      "cmd": ("mkdir -p .longrace/logs/preflight && "
-             'DADAO_GEM5_SE_SIM_ARGS="--cpu-type minor --cycle-table'
-             ' $(pwd)/sdd/data/wuming-cycles.yaml" python3'
+             "DADAO_GEM5_SE_SIM_ARGS='--cpu-type minor' python3"
              " tdd/ee-user/run_libc_test_user.py --link-mode static"
              " --engine gem5-se --jobs 8 --filter functional/basename"
              " --json-out .longrace/logs/preflight/09-user-gem5-minor.json")},

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.hh b/src/arch/dadao/inst.hh
 new file mode 100644
-index 0000000..6d43b9b
+index 0000000..eed2905
 --- /dev/null
 +++ b/src/arch/dadao/inst.hh
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,168 @@
 +// DADAO StaticInst (B0 decode + B1/B2/B3/B4/B5/B6/B7 execution).
 +#
 +// One instruction class carries the decode result.  Batches B1 (load/store),
@@ -102,7 +102,7 @@ index 0000000..6d43b9b
 +    /** Mirror `BaseSimpleCPU::countInst()` for an `initiateAcc` path that
 +     *  returns NoFault without a packet.
 +     *
-+     *  TimingSimpleCPU's memory branch calls postExecute() but not countInst()
++     *  The simple CPU's memory branch calls postExecute() but not countInst()
 +     *  (an upstream ISA completes later in completeAcc()); a packet-less
 +     *  return therefore has to count here, exactly like the legacy synchronous
 +     *  fallback.  numInst counts once per architectural instruction (only the
@@ -117,11 +117,9 @@ index 0000000..6d43b9b
 +
 +    Fault execute(ExecContext *xc, trace::InstRecord *traceData) const override;
 +
-+    /** TimingSimpleCPU/Minor run a memory reference through initiateAcc() and
-+     *  completeAcc().  With the two-phase switch off (default) the data side
-+     *  stays functional and the whole instruction completes in execute()
-+     *  With it on, initiateAcc sends the packet and the
-+     *  destination register is written only in completeAcc(). */
++    /** Minor runs a memory reference through initiateAcc() and completeAcc():
++     *  initiateAcc sends the packet and the destination register is written
++     *  only in completeAcc().  AtomicSimpleCPU never calls initiateAcc. */
 +    Fault initiateAcc(ExecContext *xc,
 +                      trace::InstRecord *traceData) const override;
 +    Fault completeAcc(Packet *pkt, ExecContext *xc,
@@ -158,8 +156,7 @@ index 0000000..6d43b9b
 +    }
 +
 +    /** Contract id of the decoded instruction (``contracts/opcodes.yaml``,
-+     *  e.g. "shl.o_orrr_rd"), or nullptr for an illegal encoding.  Used by the
-+     *  ISA latency hook (M16). */
++     *  e.g. "shl.o_orrr_rd"), or nullptr for an illegal encoding. */
 +    const char *
 +    contractId() const
 +    {
@@ -167,8 +164,7 @@ index 0000000..6d43b9b
 +    }
 +
 +    /** One decoded field by name (``immu18``, ``imms18``, ``cfxha``, ``rfhc``,
-+     *  ...).  False when the instruction/encoding has no such field; the
-+     *  latency policy treats that as "no dynamic model", never as zero. */
++     *  ...).  False when the instruction/encoding has no such field. */
 +    bool fieldValue(const char *name, uint64_t &value) const;
 +};
 +
