@@ -381,7 +381,7 @@ help:
 	@echo "  make test-elf         Run M4 multi-TU/multi-section ELF E2E gate (llc->ld.lld->qemu; INTEG-016t; check-unit member)"
 	@echo "  make check-arch-smoke  arch smoke: tdd/arch.yaml level=smoke rep set (QEMU, run_arch.py) + 25 svc + ptw/tlb carrier (L2; m16-testcases-007; probe root under TEST_ARTIFACTS_DIR — INFRA-146t)"
 	@echo "  make check-arch-smoke-gem5  arch gem5 smoke reps (smoke_platforms contains gem5): run_arch --platforms gem5 --cpu-type minor (按需; m20-testcases-056)"
-	@echo "  make check-gem5-fs-minor  Vast FS Minor cycle report: 3 arch cases on Minor (numCycles/每指令/表值) + Minor table zero audit; WITH_RTL=1 adds Vast RTL ratio (按需, 分钟级)"
+	@echo "  make check-gem5-fs-minor  Vast FS Minor cycle report: 3 arch cases on Minor (numCycles/每指令); WITH_RTL=1 adds Vast RTL ratio (不读周期表; 按需, 分钟级)"
 	@echo "  make check-arch-smoke-chipyard  arch chipyard RTL smoke reps (smoke_platforms contains chipyard): run_arch --platforms chipyard --chipyard-sim (按需; m20-testcases-056)"
 	@echo "  make check-arch      arch L3 member: run_arch.py --level all full corpus (45 cases, QEMU; m20-infra-012 replaces the old smoke+echo shell)"
 	@echo "  make test-m6          Run M6 E2E gate (lli value-level diff + Embench all benches -O0/-O2 + full lit MC suite; opt-in, INTEG-025t)"
@@ -2173,9 +2173,9 @@ _locked-check-arch-smoke-chipyard: install-host build-bootrom
 # Not in L1/L2/L3: the RTL leg is minutes per case and only the Vast arch
 # subset is applicable; the L2 300 s budget keeps the four engine paths.
 # WITH_RTL=1 adds the same kernel's Vast RTL cycle count for the ratio.
+# The report reads no cycle table (Minor numCycles is structural).
 MINOR_CYCLES_CASES ?= arch-ptw-002,arch-ptw-007,arch-ptw-022
 MINOR_CYCLES_WORK ?= $(TEST_ARTIFACTS_DIR)/gem5-minor-cycles
-MINOR_AUDIT_TABLE ?= sdd/data/wuming-cycles.yaml
 WITH_RTL ?= 0
 MINOR_CYCLES_RTL_FLAG = $(if $(filter 1,$(WITH_RTL)),--with-rtl,)
 _locked-check-gem5-fs-minor: install-host build-bootrom
@@ -2188,9 +2188,9 @@ _locked-check-gem5-fs-minor: install-host build-bootrom
 	  --gem5 $(GEM5_OPT) --config $(GEM5_FS_CONFIG) \
 	  --bootrom $(STEP5_BOOTROM_DIR)/bootrom_step5.bin \
 	  --toolbin $(HOST_TOOLCHAIN_BIN) --chipyard-sim $(CHIPYARD_SIM) \
-	  --table $(MINOR_AUDIT_TABLE) $(MINOR_CYCLES_RTL_FLAG) \
-	  > .work/log/m22-gem5-004-minor-cycles.log 2>&1; \
-	rc=$$?; tail -n 20 .work/log/m22-gem5-004-minor-cycles.log; \
+	  $(MINOR_CYCLES_RTL_FLAG) \
+	  > .work/log/m24-gem5-006-minor-cycles.log 2>&1; \
+	rc=$$?; tail -n 20 .work/log/m24-gem5-006-minor-cycles.log; \
 	if [ $$rc -ne 0 ]; then echo "check-gem5-fs-minor: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	echo "check-gem5-fs-minor: PASS"
 

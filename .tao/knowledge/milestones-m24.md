@@ -26,7 +26,7 @@
 | m24-gem5-005 | 2026-12-16 16:12 | 删 gem5 TimingSimpleCPU 与 wuming-cycle（补丁 124→118、调用点去 cycle-table、重建+冒烟） |
 | m24-chipyard-002 | 2026-12-16 16:32 | WuqingMdu FP 加减乘等待改独立参数 fpAddMulLatency=9；275 重标 span 3503093/CPI 6.515；文档同步 |
 | m24-gem5-007 | 2026-12-16 17:11 | 分层文档 wuqing 生成块文案指向 core-wuqing-cycle-model；--check 不再依赖 gem5 C++ 生成表 |
-| m24-gem5-006 | 2026-12-16 17:12 | 2–4 h | 退役 wuming-cycle 工具与文档/ADR 收尾、最终门控 |
+| m24-gem5-006 | 2026-12-16 18:14 | 退役 wuming-cycle 工具与文档/ADR 收尾；Minor 周期报告去表；文档口径同步 |
 
 ## 已验证
 

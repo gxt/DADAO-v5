@@ -2,6 +2,8 @@
 
 # M17 — wuming 时序：chipyard 实测 vs gem5 模型
 
+> **历史报告（2026-12-16 标注）**：本文件是 M16/M17 的 gem5 旧 timing CPU 与 wuming 周期表对标快照；生成工具 `sim/tools/gem5/compare_chipyard.py`、所测的 gem5 timing CPU 与 wuming-cycle 消费已按用户 2026-12-16 裁定退役（gem5 现行功能参考为 AtomicSimpleCPU，时序参考为 MinorCPU；周期模型保留为 RTL/契约历史口径）。文中数字仅作历史记录，不作现行基线或判据。
+
 > 本文件由 `sim/tools/gem5/compare_chipyard.py report` 生成，**禁手改**：表里每个数字
 > 都来自同一次运行的两个引擎原始输出，改数据就重跑。
 

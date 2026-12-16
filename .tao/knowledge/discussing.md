@@ -84,15 +84,6 @@
 - 现场偏差：11 个 Vast `board=missing` 格因 `WumingVastFPGAConfig`/`board_cfx_run.py` 落地已过时；2 条 `absent` 证据（`arch-hmon`、`board_common vast`）基线后已落地。
 - 待裁：① 保持纯历史快照（现状，只在头部标注过期）；② 另立任务按当前树刷新语义（状态/汇总会变，快照基线需改）；③ 改为「持续矩阵」并由门控定期重算（成本最高）。
 
-## M24（仓库整理）
-
-> 已立册 `milestones-m24.md`；本节只登记待立任务与实施口径，任务状态见台账。
-
-- **gem5 `TimingSimpleCPU` 清退（用户 2026-12-16 新口径，已拆任务）**
-  - **裁定**：`AtomicSimpleCPU` 继续承担功能测试；原 `TimingSimpleCPU` 位置（含 longrun）改为 `MinorCPU`（Tiny/Vast FS、Vast SE 已支持）。gem5 内不再维护 `wuming-cycle` 相关内容。清退逐步进行，每步先确认 Minor 通过原 timing 负责的测试用例，偏差立刻修复。longrace 超时不做其它改动，只把 gem5 timeout 拉长到与 RTL 相同（32400 s）。
-  - **任务链（`milestones-m24.md`）**：`m24-gem5-002`（Minor 测试面验证与偏差修复）→ `m24-gem5-003`（非 longrace 工具切 Minor）/ `m24-gem5-004`（longrace 切 Minor + gem5 超时同 RTL）→ `m24-gem5-005`（删 gem5 TimingSimpleCPU + wuming-cycle 补丁/配置）→ `m24-gem5-006`（退役 wuming-cycle 工具与文档/ADR 收尾、最终门控）。
-  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004`）与 gem5 侧 cache 填充覆盖须由 Minor 或 RTL 用例承接（004 前的验证须逐项确认）；`sdd/data/wuming-cycles.yaml` 保留为 RTL/历史口径，gem5 不再消费。
-
 # 待立册
 
 > 两类：**方向**（还缺里程碑或前置条件）与**待立任务**（已定方向/已批准，只差任务书）。

@@ -1356,9 +1356,9 @@ def attribute_guest_exit(case, rc, stdout, stderr):
 #: fork children alive at once while it waits for the last RT signal, and the
 #: SE atomic default of 64 thread contexts turns the 65th fork(2) into EAGAIN
 #: (ISS-m20-380).  ``pthread_cond-smasher`` starts its worker threads at phase
-#: 0 and blocks forever when timing has only one ThreadContext (default
-#: timing --num-threads=1, 64 makes it pass); declaring it here
-#: keeps the blast radius to this case instead of widening every timing run.
+#: 0 and blocks forever when the SE configuration has only one ThreadContext
+#: (the old timed default was 1; atomic/minor now default to 64, explicitly
+#: declaring 64 here keeps the blast radius to this case).
 GEM5_SE_SIM_ARGS = {
     "regression/raise-race": ("--num-threads", "128"),
     "regression/pthread_cond-smasher": ("--num-threads", "64"),

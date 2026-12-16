@@ -1,41 +1,40 @@
-# gem5 周期表分层（wuming / minor / wuqing）
+# gem5 周期表分层（wuming / minor / wuqing）——历史口径
 
-> **定位**：把 `docs/core-wuming-cycle-model.md` 的 263 id 周期表按「**核型号 × 指令族**」分层，写明 gem5 各 CPU 型号**用哪一份表值**。本册是实现口径，不是 ISA 规范。
-> **数值真源**：wuming/minor 层拍数只来自 `docs/core-wuming-cycle-model.md`；wuqing 层自有 RTL 周期模型见 `docs/core-wuqing-cycle-model.md`（不借用本册/wuming 数字）；**不新增、不改动任何拍数**，只改「哪些行在哪个核上生效」。
+> **状态（2026-12-16 用户裁定）**：gem5 不再维护/消费 `wuming-cycle`：原时序 CPU、周期表/逐指令时延选项、逐指令时延钩子与生成的 C++ 周期表均已删除；功能测试用 `AtomicSimpleCPU`，时序参考用 `MinorCPU`。本册保留为 **RTL/契约侧的历史分层与比值口径**；gem5 Minor 的运行期周期只来自结构时序与内存系统，不读本表。
+> **数值真源**：wuming/minor 层拍数只来自 `docs/core-wuming-cycle-model.md`；wuqing 层自有 RTL 周期模型见 `docs/core-wuqing-cycle-model.md`（不借用本册/wuming 数字）；**不新增、不改动任何拍数**，只记录「哪些行在哪个核上」的历史分层口径。
 > **生成器**：`sim/tools/gem5/gen_wuming_cycles.py` 现场解析本册与周期模型 §2/§3，生成下方「机器生成」块；改本册必须重跑生成器。
-> **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）、（开关 + C/D 清零钩子）。
+> **关联**：`ADR-0068` D5①/D5②（开关式默认 off；Minor 只保留非访存表值）——历史口径；现行 gem5 不消费本表。
 
 ## 1. 分层口径（核型号 × 指令族）
 
 | 核型号 | 周期表 | 访存类（C/D/E）表值 | 非访存类表值 | 状态 |
 |---|---|---|---|---|
-| `wuming`（`TimingSimpleCPU`） | `sdd/data/wuming-cycles.yaml` 全表 | 表值（functionalMem + 表值记账） | 表值（`extraExecLatency`） | 基线：开关默认 off 不变 |
-| `minor`（`DadaoMinorCPU`） | 非访存子集 | **0**（交 LSQ + 内存系统） | 表值（T1 最小口径） | 本件 |
+| `wuming`（RTL） | `sdd/data/wuming-cycles.yaml` 全表 | 表值（RTL 实测口径） | 表值（RTL 实测口径） | RTL/契约口径；gem5 不再消费 |
+| `minor`（历史参考层） | 非访存子集 | **0**（交 LSQ + 内存系统） | 表值（历史 T1 口径） | 历史分层口径；gem5 Minor 不读表、不施加 |
 | `wuqing`（RTL，`ADR-0069`） | 自有周期模型 `docs/core-wuqing-cycle-model.md`（独立成册） | 自有 RTL 实测（不借本表/wuming 值） | 自有 RTL 实测（不借本表/wuming 值） | 已独立成册；本册 `minor` 口径不变 |
 
-- **访存类 = C（单次 `ld`/`st`）、D（多元素 `ldm`/`stm`）、E（原子 `lr`/`sc`）**。这三类在 Minor 上由 LSQ + 内存系统计费，周期表必须写 **0**，否则就是「真实往返 + 表值」双重计费（`ADR-0068` D5① / `ADR-0057` D4 的同一理由）。
+- **访存类 = C（单次 `ld`/`st`）、D（多元素 `ldm`/`stm`）、E（原子 `lr`/`sc`）**。这三类在历史 Minor 分层里由 LSQ + 内存系统计费，表值写 **0**（`ADR-0068` D5① / `ADR-0057` D4 的同一理由）。
 - **非访存类**（A/A2/A3/A4/B1/B2/B3/B4/B5/D′/F/G1/G2/G3/G4）保留 RTL 实测表值。
-- **无双重计费路径**：Minor 的访存往返由 LSQ 发 `initiateAcc`/`completeAcc` 真实记账，周期表这侧归零；非访存指令不产生内存包，只有表值一条路径。
+- **gem5 现行**：`configs/dadao/{fs,se}.py` 的 `--cpu-type` 只有 `atomic` / `minor`，无周期表选项；Minor 的访存由 LSQ 发两阶段请求、内存系统真实记拍。
 
-## 2. T1 取舍：非访存表值不在 Minor 流水级重标
+## 2. T1 取舍：非访存表值不在 Minor 流水级重标（历史口径）
 
-- **背景**：Minor 有 fetch/decode/execute/commit 流水级，单条指令的 exec 拍数 ≠ 流水线吞吐；如何把 `extraExecLatency` 映射进 Minor 的流水线属于 `ADR-0068` D5②（未定）。
-- **本件取舍（T1 最小口径）**：只做「**访存清零** + **非访存沿用表值**」——非访存族在 `TimingSimpleCPU` 上仍以 `extraExecLatency` 承载（与 RTL 同一份实测表），**不新造** Minor 流水线映射、不改 `src/cpu/minor/**` 结构。Minor 运行期是否施加非访存表值见下条 D5② 现状；比值报告只记录、不设阈值。
-- **E 类运行期缺口（T1 遗留）**：运行期清零钩子当前只清 **C/D**；`lr`/`sc` 在 Minor 下仍走同步功能访问，待 T1（`lr`/`sc` 原子语义）确认后再接 LSQ。本册 Minor 层把 **E 表值写 0 是目标口径**，运行期清零随 T1 落地，不静默假装已完成。
-- **D5② 现状（未定，不替用户裁定）**：`configs/dadao/fs.py` 对 `--cpu-type minor --wuming-cycles` **显式拒绝**；`ISA::extraExecLatency` 的唯一调用点是 `src/cpu/simple/timing.cc`，Minor 不经过它。故 Minor 运行期**没有消费任何表值**（含非访存），`numCycles` 只是流水线/LSQ/内存系统的结构时序。上面的「Minor 非访存表值」是**目标口径与比值报告**，不代表运行期已施加；D5② 拍板后若要施加，须另设 Minor 钩子并保持 C/D/E 取 0。
-- **D5① 运行期路径**：两阶段与 C/D 清零共用 `ISA::twoPhaseAccess()`（`isa.cc`）——Minor 命中该谓词，`extraExecLatency` 对 C 类与 `kDClassMask` 返回 0；这是「真实 LSQ 往返 + 表值」双重计费的拦截面。E 类同上待 T1。
+- **背景**：Minor 有 fetch/decode/execute/commit 流水级，单条指令的 exec 拍数 ≠ 流水线吞吐；如何把逐指令表值映射进 Minor 的流水线属于 `ADR-0068` D5②，未定即被用户 2026-12-16 的新裁定（gem5 不再维护 wuming-cycle）收束。
+- **本件历史取舍（T1 最小口径）**：只做「**访存清零** + **非访存沿用表值**」；不新造 Minor 流水线映射、不改 `src/cpu/minor/**` 结构。比值报告只记录、不设阈值。
+- **D5② 历史现状（未定，不替用户裁定）**：原实现下 Minor 运行期不消费任何表值，`numCycles` 只是流水线/LSQ/内存系统的结构时序；上面「Minor 非访存表值」只是历史目标口径与比值报告。
+- **D5① 历史运行期路径**：两阶段与 C/D 清零曾共用 `ISA::twoPhaseAccess()`；该钩子已随 wuming-cycle 删除，Minor 保留两阶段 LSQ 路径（`initiateAcc`/`completeAcc`）。
 
-## 3. 为什么不把整表原样搬到 Minor
+## 3. 为什么不把整表原样搬到 Minor（历史理由）
 
-`wuming` 的表是「EXEC→写回、访存含一次总线往返」口径，绑定 `TimingSimpleCPU` + wuming SRAM（functionalMem 数据侧 + 表值记账）。Minor 的访存由 LSQ 发真实 packet、内存系统计费；若整表照搬，C/D/E 会同时付「真实往返 + 表里的 8 拍」，`numCycles` 系统性偏大且无法解释。故按「核型号 × 指令族」分层，Minor 只取非访存子集。
+原 `wuming` 表是「EXEC→写回、访存含一次总线往返」口径，绑定旧时序 CPU + wuming SRAM。Minor 的访存由 LSQ 发真实 packet、内存系统计费；若整表照搬，C/D/E 会同时付「真实往返 + 表里的 8 拍」，`numCycles` 系统性偏大且无法解释。故历史分层为 Minor 只取非访存子集；现行口径是 gem5 不再消费本表。
 
 ## 4. 机器生成：分层总览 + 比值报告
 
 <!-- BEGIN GENERATED: minor-layering -->
 ### 分层总览（机器生成，勿手改）
 
-- 源表：`sdd/data/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（基线，开关默认 off 不变）。
-- `minor` 层：访存类 **C/D/E** 表值 = **0**（62 行交 LSQ + 内存系统）；其余类保留 RTL 实测表值。
+- 源表：`sdd/data/opcodes.yaml` **263 条 id**；`wuming` 层 = 原表（RTL/契约口径；gem5 不再消费）。
+- `minor` 层：访存类 **C/D/E** 表值 = **0**（62 行交 LSQ + 内存系统；历史分层口径，gem5 Minor 不消费表值）。其余类保留 RTL 实测表值。
 - `wuqing` 层：自有周期模型见 `docs/core-wuqing-cycle-model.md`（独立成册）；本册不提供表值，不得借用 `wuming`/`minor` 数字。
 
 ### 比值报告（Minor 表值 / RTL 表值，单位 numCycles/指令；不设阈值）
@@ -92,18 +91,17 @@
 | 100 | ctlz/cttz/ctpop | A | 3 | 3 | 6 | 6 | 1.00 |
 | 101 | clmul.o | A | 1 | 1 | 3 | 3 | 1.00 |
 
-> 比值 = Minor 生效表值 / RTL 实测表值（静态行求和；动态行是参数化拍数，不计入和）。访存族 C/D/E 的 0.00 即「交 LSQ + 内存系统」后的重标结果。
-> 整跑 `stats.numCycles` 的 Minor/RTL 比值需 Minor 消费本分层表后再测（`ADR-0068` D5② 未定）；本件按 T1 最小口径记录**表值比**，不设阈值。
+> 比值 = Minor 生效表值 / RTL 实测表值（静态列求和；动态行是参数化拍数，不计入和）。访存族 C/D/E 的 0.00 即「交 LSQ + 内存系统」后的重标结果。
+> 本表只作 RTL/契约侧历史分层口径；gem5 不再维护 wuming-cycle，Minor 周期报告由 `sim/tools/gem5/check_minor_cycles.py` 现场从 gem5/RTL 输出派生，不读本表、不设阈值。
 <!-- END GENERATED: minor-layering -->
 
-## 5. T2 参考重测口径（仅记录，不作废 off 基线）
+## 5. T2 参考重测口径（历史，不再重跑）
 
-- **开关 off（默认）**：`wuming` 用全表 + functionalMem， 基线逐值保留。
-- **开关 on（参考）**：同一 ELF 在 `--cpu-type timing --two-phase` 下重测一次，只记录 `numCycles` 差值，作为「访存类清零」的参考样本；**不作废** off 基线。
-- 本件的 T2 参考样本见完成区；未重跑则注明原因，不臆造数字。
+- 原「开关 off/on」对照（旧时序 CPU 全表 + functionalMem vs 旧两阶段开关）已随旧时序 CPU 退役，条目作废；不再作为基线或重测依据。
+- 现行 Minor/RTL 周期比值由 `make check-gem5-fs-minor`（`sim/tools/gem5/check_minor_cycles.py`）现场从 gem5/RTL 输出派生，不读本表、不设逐拍阈值。
 
 ## 6. 维护
 
 - **谁改**：周期模型 §2/§3 或分层策略变化时，改 `sim/tools/gem5/gen_wuming_cycles.py` 与本节，重跑生成器同步下方块。
 - **怎么改**：只改「分层策略 / 清零类」与生成块；**不得**在本册新增拍数（拍数归周期模型）。任何拍数变化必须回周期模型 §5 登记。
-- **生成器**：`sim/tools/gem5/gen_wuming_cycles.py --check` 校验本册生成块 + `minor-memory-zero` 断言；本册不为 `wuqing` 层提供 wuming/minor 表值（自有模型见 `docs/core-wuqing-cycle-model.md`），不得借用。
+- **生成器**：`sim/tools/gem5/gen_wuming_cycles.py --check` 校验本册生成块 + `minor-memory-zero` 断言；生成器只产 `sdd/data/wuming-cycles.yaml` 与本册生成块，不再生成 C++ 表。本册不为 `wuqing` 层提供 wuming/minor 表值（自有模型见 `docs/core-wuqing-cycle-model.md`），不得借用。

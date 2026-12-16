@@ -11,7 +11,7 @@
 | `legality_rules.yaml` | 非法编码组合、非对齐访问规则 | `contract-isa.md` 异常条款 |
 | `fp_semantics.yaml` | FP（`scope: fp`）语义投影：FCSR 环境、12 族、`id→family→spec_cite→semantics_ref→legality_refs`（不含编码、不含期望值；条数以 `contract-fp.md`/`opcodes.yaml` 为准） | `contract-fp.md` |
 | `linux-boot.yaml` | 启动 ABI 投影：boot info 15 字段（偏移/宽度/`kind`）、内存分区、进入状态、装载规则；与 `Kaiwu §6.3` 逐字段一致 | `contract-linux-boot.md` |
-| `wuming-cycles.yaml` | **chipyard ↔ gem5 的周期对照源**：263 条指令 → 类 / 周期 / 动态参数（`ld`/`st`/`ldm`/`stm` 分行给值），gem5 时序模型与对标脚手架共用 | `docs/core-wuming-cycle-model.md` + `opcodes.yaml`（生成器 `sim/tools/gem5/gen_wuming_cycles.py` 重生成） |
+| `wuming-cycles.yaml` | **RTL/契约侧周期模型数据（历史口径）**：263 条指令 → 类 / 周期 / 动态参数（`ld`/`st`/`ldm`/`stm` 分行给值）；gem5 不再消费 wuming-cycle（2026-12-16 用户裁定），仅由生成器与 `docs/gem5-minor-cycle-layering.md` 生成块保持可复现 | `docs/core-wuming-cycle-model.md` + `opcodes.yaml`（生成器 `sim/tools/gem5/gen_wuming_cycles.py` 重生成） |
 
 ## 原则
 

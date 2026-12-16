@@ -6,7 +6,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 
 ## 与其它 ISA 的差异盘点（参考）
 
-`gem5-diff-vs-other-isas.md`：只读盘点的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比，**覆盖 `--cpu-type {atomic,timing}` × `--profile {tiny,vast}` 四组**。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。
+`gem5-diff-vs-other-isas.md`：只读盘点（M16 历史快照，四组 `atomic/旧时序 CPU` × `{tiny,vast}`）的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。现行 CPU 模型只有 `atomic`（功能）与 `minor`（Vast FS/SE 时序参考）；原时序 CPU 与 wuming-cycle 已退役（历史见 `changelog.md` 与 `gem5-diff-vs-other-isas.md` 头部说明）。
 
 ## 当前状态（B0–B7 全部落地）
 
@@ -105,9 +105,8 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `sim/tools/gem5/check_b5.py`、B6 执行断言 `exec/b6_test.cc`（30/30、non-B6
   233/233、`rule_refs` 5/15/12、swym/fence 掩码 4096×2/`lr` 窄写高位保持+MALIGN+
   hb、`sc` 成功失败+宽度截断+精确 fault、CFXREG/CFXESC、保留单槽覆盖与消费）
-  由 `sim/tools/gem5/check_b6.py` 编译运行；swym 的 `2 + N` 策略由
-  `sim/tools/gem5/check_swym.py`、Vast FS timing 下的周期差与「2 + N 期间不取中断」
-  由 `sim/tools/gem5/check_swym_atomic.py` 断言；B7 执行断言 `exec/b7_test.cc`
+  由 `sim/tools/gem5/check_b6.py` 编译运行（`swym` 合法性/立即数由 `exec/b6_test.cc`，
+  RTL 原子性由 `hdl/tools/chipyard/swym/check_swym.py`）；B7 执行断言 `exec/b7_test.cc`
   （53/53、non-B7 210/210、静态 ILLI 零读写、各族边界/标志/舍入/NaN/Inf/±0/rem/
   sclb/f2i/fma/minmax/compare、FCSR sticky、ft 高 32 位、`rdHD` 字段陷阱）由
   `sim/tools/gem5/check_b7.py` 编译运行，并由 `sim/tools/gem5/b7_ref.py`（独立
@@ -447,44 +446,39 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 - **页大小**：`PageShift = 16`（64 KiB），`AT_PAGESZ = 65536`（与架构页一致）。
 - **初始状态**：PC = `e_entry`、SP = `rb1`、`rf0 = 0x7FF800007FC00000`、
   `ra0` 指向 1 MiB 预置 MemRAS（`MRPTR = 区顶 − 8`，invalid entry = 0）。
-- **CLI**：`configs/dadao/se.py --profile user --cpu-type {atomic,timing}
+- **CLI**：`configs/dadao/se.py --profile user --cpu-type {atomic,minor}
   --binary <elf> [--args "a b"] [--env K=V] [--mem-size] [--max-stack]
   [--guest-stdout/-stderr/-stdin] [--cwd] [--max-insts] [--num-threads]`；
   `--profile user` 是唯一机型（默认，可省略），`--cpu-type` 默认 `atomic`
-  （见下「SE Timing 平台」）；退出码 = guest `status & 0xff`，非 guest
+  （`minor` 见下「SE Minor 时序平台」）；退出码 = guest `status & 0xff`，非 guest
   退出为 125。
-- **已知限制**：无 gdb/checkpoint/多核/cache 模型/`atomic|timing` 之外的
+- **已知限制**：无 gdb/checkpoint/多核/cache 模型/`atomic|minor` 之外的
   CPU；SEE 异常帧仍 panic。
 - **页大小对照**：`qemu-dadao` 的 4 KiB 页是 QEMU 侧缺陷，已由 QEMU 改为 `TARGET_PAGE_BITS=16`；本任务现场 `pagesz` 在 gem5 与 qemu 两侧均
   `$?==0`（65536）。
 
-## SE Timing 平台（并入 `se.py`）
+## SE Minor 平台（并入 `se.py`）
 
-- **入口**：`configs/dadao/se.py --cpu-type timing`（与上游
-  `configs/deprecated/example/se.py --cpu-type` 同构（本版 gem5 的 `configs/example/{se,fs}.py` 已是 29 行 `fatal` 存根，真身迁到 `configs/deprecated/example/`）；脚本按**模式**命名，CPU 类型是参数）。
-  `--cpu-type atomic`（默认）就是上面的 SE 参考配置，行为逐字节不变。
-- **构成**：`DadaoTimingSimpleCPU`（`BaseTimingSimpleCPU` + `DadaoCPU`，
-  `mmu = DadaoMMU()`）→ `NoncoherentXBar` → 单个 `SimpleMemory`，1 GHz。
-  访存延迟不写死在脚本里：从生成周期表的 `memory_system:` 段读
-  （`--cycle-table sdd/data/wuming-cycles.yaml`），`gen_wuming_cycles.py --check`
-  保证它仍是文档的活解析；缺段/缺键直接退出，不回退手抄默认值。
-- **`--wuming-cycles`**：打开逐指令周期模型（`DadaoISA.enable_wuming_cycles`，
-  关 = 上游 1 拍/指令 + 指令侧内存时序）；`sim/tools/gem5/compare_chipyard.py`
-  用同一 ELF 的 on/off 两次实测差值对账周期表。
-- **数据路径边界**：执行核在 `execute()` 内同步读内存 ⇒ 数据面经
-  functional access（`src/arch/dadao/inst.cc`），ld/st 往返由 wuming 周期模型
-  记账；内存系统对取指（及将来的 cache 模型）是真实时序的。
-- **CLI（timing 专属，`atomic` 下传即报错）**：`--cycle-table`、
-  `--mem-latency`/`--xbar-latency`/`--beat-bytes`（覆盖表值）、
-  `--mem-base`（Tiny SRAM 窗口；默认 0）、`--semihost {off,on}`（默认 off）+
-  `--semihost-argv`/`--console-out`、`--wuming-cycles`。
-  `--num-threads` 默认 64（atomic/timing 相同；fork(2)/clone(2) 的子进程需要空闲
-  ThreadContext，timing 不再用 1）。
+- **历史说明（2026-12-16 用户裁定）**：gem5 不再维护 `wuming-cycle` 与旧时序
+  CPU；原 timing CPU 类、周期表/逐指令时延选项与逐指令时延钩子均已删除
+  （历史见 `changelog.md`）。SE 仅保留 `--cpu-type atomic`（默认，功能基线）与
+  `--cpu-type minor`（结构时序参考）。
+- **入口**：`configs/dadao/se.py --cpu-type minor`；脚本按**模式**命名，CPU 类型是参数
+  （与上游 `configs/deprecated/example/se.py --cpu-type` 同构）。
+- **构成**：`DadaoMinorCPU`（`BaseMinorCPU` + `DadaoCPU`，`mmu = DadaoMMU()`）→
+  `NoncoherentXBar` → 单个 `SimpleMemory`，1 GHz。访存延迟为脚本显式常量
+  （`MEM_LATENCY=4`/`XBAR_LATENCY=2`/`BEAT_BYTES=8`，与
+  `sdd/data/wuming-cycles.yaml` 的 `memory_system` 块同值），可用
+  `--mem-latency`/`--xbar-latency`/`--beat-bytes` 覆盖；不读周期表。
+- **两阶段数据路径**：Minor 的 LSQ 调 `initiateAcc`/`completeAcc`，普通访存与
+  `ldm/stm` 宏操作各元素都走真实请求/响应；非访存指令按 Minor 流水线结构计时。
+- **CLI（minor 专属，`atomic` 下传即报错）**：`--mem-latency`/`--xbar-latency`/
+  `--beat-bytes`、`--mem-base`（Tiny SRAM 窗口；默认 0）、
+  `--semihost {off,on}`（默认 off）+ `--semihost-argv`/`--console-out`、
+  `--trace-field`、`--sim-chunk-ticks`。`--num-threads` 默认 64
+  （atomic/minor 相同；fork(2)/clone(2) 的子进程需要空闲 ThreadContext）。
 - **退出因**：guest 退出（`exiting with last active thread context`）与
   semihosting `SYS_EXIT`（`semi:<ADP code>`）按 guest 码退出，其余 125。
-- **命名迁移（用户 2026-11-19 裁定）**：原先独立成文件的 SE
-  timing 配置（文件名曾编码了 CPU 类型）已全部并入
-  `se.py` 的 timing 分支并删除；同一 ELF 在新旧入口下逐指令拍数逐项一致。
 
 ## FS 平台（Kaiwu-Tiny）
 
@@ -495,11 +489,10 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `DadaoSemihosting`（v5 25 服务、`rd16`/`rb16`/`rd8`、大端 64 位）、
   `configs/dadao/fs.py`。**无** cache/PTW/PTBR/cfx/user/hmon/smon/设备/GDB/
   checkpoint/多核。
-- **`--cpu-type {atomic,timing}`**（默认 `atomic` 保持原状）：
-  `timing` 用 `se.py --cpu-type timing` 的 `DadaoTimingSimpleCPU`（MMU 换成本 profile 的），
-  挂 `NoncoherentXBar` + 每段一个 `SimpleMemory`，**取指**走真实内存系统；
-  数据侧仍是 functional（执行核在 `execute()` 中同步取数），ld/st 由周期模型
-  记账；TLB miss 的 PTW 走查**按 0 延迟**（`fs_tlb.cc`/`node_tlb.cc` 的
+- **`--cpu-type {atomic,minor}`**（默认 `atomic` 保持原状）：
+  `minor` 用 `DadaoFsMinorCPU`（MMU 换成本 profile 的 `DadaoFsMMU`），
+  挂 `NoncoherentXBar` + 每段一个 `SimpleMemory`，访存两阶段走真实内存系统；
+  TLB miss 的 PTW 走查**按 0 延迟**（`fs_tlb.cc`/`node_tlb.cc` 的
   `translateTiming` 就地 `finish`，是后续接走查延迟的接入点）。
 - **几何**（与 `tdd/shared/machine-profiles.yaml` `tiny` 逐项一致）：
   BootROM `0xffff_ffff_0000` 64 KiB（读/取指；写 ⇒ ILLI）；SRAM
@@ -555,11 +548,11 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   guest 先 `cfx_cache` clean/invalidate）。Minor 的 `cfx_cache` 维护命令在
   有未排空 store 时重执行（`SyscallRetryFault`），且 `clean` 不把私有 L1 行降为
   Shared。
-- **Minor 功能对拍**：`tdd/arch` 的 cfx 0/2/3/4/5/15/32/62/63 代表集与 Vast
-  `tdd/inst` 代表集在三平台（QEMU / Vast Atomic / Vast Minor）逐槽签名与退出码
-  一致。唯一登记的 KNOWN-DIFF 是 `arch-hart-004`（`lr`→异步中断→`sc`）：
-  Minor 的异步中断投递点尚未迁到 commit（`ADR-0068` D3 首期），不影响其它
-  用例的 M22 结论。
+- **Minor 功能对拍**：`tdd/arch` 的 cfx 0/2/3/4/5/15/32/62/63 代表集（含
+  `arch-hart-004` 的 `lr`→异步中断→`sc`）与 Vast `tdd/inst` 代表集在三平台
+  （QEMU / Vast Atomic / Vast Minor）逐槽签名与退出码一致；原 `arch-hart-004`
+  KNOWN-DIFF 已消解（Minor 25 槽 PASS）。Minor 的异步中断投递点仍按
+  `ADR-0068` D3 首期口径；其它用例无登记 KNOWN-DIFF。
 - **几何**（`--dump-geometry`，与 `sdd/data/machine.yaml` `vast` 逐项一致；
   用户 2026-11-29 裁定）：
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
@@ -699,20 +692,19 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
 
 - **周期来源**：`--cpu-type minor` 的 `system.cpu.numCycles` 是 MinorCPU 的
   结构时序（fetch/decode/execute/lsq/commit）+ `NoncoherentXBar`/`SimpleMemory`
-  的真实往返；**不叠加**逐指令周期表。`--wuming-cycles` 对 Minor 显式拒绝
-  （`--wuming-cycles has no effect with --cpu-type minor`，rc=2）——`ISA::
-  extraExecLatency` 的唯一调用点是 `src/cpu/simple/timing.cc`。
-- **D5① 清零面**：`ISA::twoPhaseAccess()` 同时驱动两阶段与 C/D 类表值清零；
-  Minor 命中该谓词，即使将来给 Minor 接上非访存表值，C/D 仍取 0，不会与
-  LSQ 真实往返双重计费。E（`lr`/`sc`）的 0 是目标口径，运行期随 T1 落地。
-- **报告口径**：`sim/tools/gem5/minor_cycle_audit.py` 从
-  `sdd/data/wuming-cycles.yaml` 派生 Minor 层并断言 C/D/E 有效值为 0，同时按
-  `--stats-dir`/`--trace` 打印 `numCycles`、每指令拍数、非访存表值贡献与
-  Vast RTL 的比值；只报告不设逐拍阈值（`ADR-0068` D6）。
+  的真实往返；**不叠加**逐指令周期表，也不读 `sdd/data/wuming-cycles.yaml`
+  （gem5 不再维护 wuming-cycle；原周期表/时延选项已删除并被 argparse 拒绝）。
+  非访存指令不再有逐指令时延钩子。
+- **数据路径**：`initiateAcc`/`completeAcc` 两阶段；普通访存与 `ldm/stm` 宏操作
+  各元素都由 LSQ 发真实请求，内存系统记拍；TLB miss 走查仍按 0 延迟。
+- **报告口径**：`sim/tools/gem5/minor_cycle_audit.py` 按 `--stats-dir`/`--trace`
+  打印 `numCycles`、每指令拍数、`trace` 指令/id 计数与 Vast RTL 的比值（不读
+  周期表）；`sim/tools/gem5/check_minor_cycles.py` 批量跑代表例并汇总比值；
+  只报告不设逐拍阈值（`ADR-0068` D6）。
 - **按需目标**：`make check-gem5-fs-minor`（不进 L1/L2/L3）。默认构建并运行
   `tdd/arch` 的 3 个代表用例（ptw 002/007/022）的 Vast Minor 时序（实测约
   6 s，含镜像构建）；`WITH_RTL=1` 追加同一 kernel 的 Vast RTL 采样（3 例合计
-  约 1.5–2 min）。L2/L3 的 gem5-FS 采样仍只跑 atomic/timing：把 RTL 腿放进
+  约 1.5–2 min）。L2/L3 的 gem5-FS 采样跑 atomic/minor：把 RTL 腿放进
   300 s 的 L2 会挤掉其它三条引擎路径。
 
 ## semihosting 调用机制与安全边界
@@ -749,12 +741,11 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   2009-01-01，加模拟 tick；**不读宿主挂钟**），`SYS_ELAPSED`/`SYS_TICKFREQ` 同用
   模拟 tick（1e9 基准，M11 裁定）；`SYS_SYSTEM` 默认 **deny**（`EPERM`、不执行
   宿主命令），只有 `--semihost-system native` 才 `std::system()` 执行。
-- **默认关**：`configs/dadao/se.py`（`--cpu-type timing`）与
+- **默认关**：`configs/dadao/se.py`（仅 `--cpu-type minor` 提供该选项）与
   `configs/dadao/fs.py` 的 `--semihost` 默认都是 **`off`**（与 gem5 上游
   ARM `--semi-enable`、RISC-V `--semihosting` 一致），必须显式
-  `--semihost on`；现有调用方
-  （`sim/tools/gem5/compare_chipyard.py`、`tdd/tools/parity/qemu_gem5_shim.py`）
-  均显式传 `on`，改默认值不改变它们的行为。
+  `--semihost on`；现有调用方（`tdd/tools/parity/qemu_gem5_shim.py`）
+  显式传 `on`，改默认值不改变它们的行为。
 
 ## 补丁集
 
@@ -788,8 +779,10 @@ python3 sim/tools/gem5/check_node_tlb_plru.py --gem5 <gem5.opt> --gem5-config <f
                                              --source <gem5 源树>
                                              # TLB 替换策略：同组 9 页/5 超页的淘汰页
                                              # 按 tree-PLRU 预测（走查次数差分）
-python3 sim/tools/gem5/minor_cycle_audit.py --check
-                                             # Minor 层 C/D/E 表值=0 与类集一致
+python3 sim/tools/gem5/gen_wuming_cycles.py --check
+                                             # 周期模型文档 → YAML/分层册生成块一致
+python3 sim/tools/gem5/minor_cycle_audit.py --stats-dir <outdir> --trace <jsonl>
+                                             # Minor 单例周期报告（不读周期表）
 make check-gem5-fs-minor                    # 按需：Vast FS Minor 周期报告
                                             # （WITH_RTL=1 追加 Vast RTL 采样）
 make check-patch-tree

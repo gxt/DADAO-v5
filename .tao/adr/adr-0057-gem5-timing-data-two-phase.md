@@ -1,6 +1,6 @@
 # ADR-0057: gem5 Timing 的数据侧两阶段（`initiateAcc`/`completeAcc`）与周期表边界
 
-**状态**：Accepted（2026-11-29；范围收窄为 Kaiwu-Tiny）
+**状态**：Accepted（2026-11-29；范围收窄为 Kaiwu-Tiny）；**2026-12-16 用户裁定后为历史决策记录**（gem5 内不再维护 wuming-cycle，旧时序 CPU、周期表钩子与两阶段 Timing 路径已退役；现行 Minor 保留 `initiateAcc`/`completeAcc` 两阶段 LSQ 路径，见 `ADR-0068`）
 **日期**：2026-11-16
 **关联**：`m16-gem5-001`（钩子）/`-005`（块传送）/`-006`（访存时序，本 ADR 的直接触发者）/`-007`（对标）/`m16-chipyard-001`（周期模型权威复测）；`docs/core-wuming-cycle-model.md`；`M16 定位`（`milestones-m16.md` 头部）
 **适用范围（2026-11-29 用户裁定）**：本 ADR **只覆盖 Kaiwu-Tiny**（`TimingSimpleCPU` + SRAM 主存，无 icache/dcache）。Vast 的 icache/cache、DDR3、TL 取指与数据路径**不在本 ADR 范围**，另立 ADR（拟用下一个空号）讨论；在 Vast ADR 定稿前，不得据本 ADR 实施 Vast 时序模型。
@@ -62,3 +62,5 @@ M16 的定位是「gem5 时序模型对齐 chipyard-wuming，范围只做 Timing
 - **D7 表述边界（Tiny）** —— ✅ 已确认（2026-11-29，随 D5 收窄）
 
 **范围收窄记录（2026-11-29 用户裁定）**：原 D5 的争议点是 Vast 是否有 icache/cache；该问题与 Tiny 时序对齐无关。本 ADR 收窄为 **Tiny 型号的时序模型对齐**（`TimingSimpleCPU` + SRAM、无 cache）；Vast 的 cache/DDR/TL 时序另立 ADR，编号取当时下一个空号（`0058` 已被 time-measurement 占用），定稿前不据此实施。
+
+**2026-12-16 用户裁定（状态变化，不改上方 Decision 原文）**：`AtomicSimpleCPU` 继续承担功能测试，原 `TimingSimpleCPU` 位置（含 longrun）改为 `MinorCPU`；gem5 内不再维护 `wuming-cycle`。据此旧时序 CPU、`--wuming-cycles`/`--cycle-table`/`--two-phase`、`extraExecLatency` 钩子与生成的 C++ 周期表已删除；`ldm/stm` 两阶段 LSQ 微操作路径在 Minor 保留。本 ADR 的 D1–D7 是历史决策记录；现行时序口径见 `ADR-0068` 状态说明。

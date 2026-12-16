@@ -1,6 +1,6 @@
 # ADR-0068: gem5 Minor 接入的流水线结构边界与周期表口径
 
-**状态**：Proposed（D1/D3/D4/D5①/D7 已确认；D2/D5②/D6 待确认；**不自行标 Accepted**）
+**状态**：Proposed（D1/D3/D4/D5①/D7 已确认；D2/D5②/D6 待确认；**不自行标 Accepted**）；**2026-12-16 用户裁定**：gem5 不再维护 wuming-cycle —— D5①/D5② 不再适用，旧时序 CPU 与周期表消费已退役（只记状态/范围变化，不擅改已确认 Decision 原文）
 **日期**：2026-12-08
 **关联**：`ADR-0057`（两阶段访存，范围收窄为 Kaiwu-Tiny 的 `TimingSimpleCPU`）；`docs/core-implementation-tiers.md §2`（`wuqing` 顺序流水线 / `wuming` 多周期 FSM）；`docs/core-wuming-cycle-model.md`（263 id 周期表）；`components/gem5/gem5-diff-vs-other-isas.md`（D07/D16/D17/D21）；`idl/docs/trace-format.md`（逐指令 trace）；任务 `m21-gem5-001..004`、`m21-chipyard-024`、`m21-chipyard-025`、`m21-testcases-001`；`ADR-0069`（wuqing 微架构）。
 **范围**：M21 流水线里程碑的 **gem5 Minor 线**；`rtl-wuqing` 线见 `ADR-0069`（wuqing 首期只面向 Tiny，无 cache/MMU——用户 2026-12-08 裁定）。
@@ -61,6 +61,12 @@ M21 定位为「gem5 Minor + rtl-wuqing 两条线」，`golden = wuming RTL`，M
 - D2 两阶段 + 宏操作语义 —— ⏳ 待确认（`lr`/`sc` 原子语义）
 - D3 精确异常 / 中断入口 —— ✅ 已确认（2026-12-09：首期不迁投递点，Vast/异步后置）
 - D4 SE/FS 复用边界 —— ✅ 已确认（2026-12-09 首期只 Tiny；**2026-12-13 修订：Vast FS Minor 纳入本期，拆 `m22-gem5-002/003/004`**）；xbar 时延共用 ⏳ 待确认
-- D5 周期表口径 —— D5① ✅ 已确认（2026-12-08 开关式默认 off）；D5② ⏳ 待确认
-- D6 频率/时序口径 —— ⏳ 待确认
+- D5 周期表口径 —— D5① ✅ 已确认（2026-12-08 开关式默认 off）；D5② ⏳ 待确认；**2026-12-16 用户裁定后整体不再适用（superseded）**：gem5 不再维护 wuming-cycle，Minor 不读/不施加周期表，原 `--wuming-cycles`/`--cycle-table`/`--two-phase` 与 `extraExecLatency` 已删除
+- D6 频率/时序口径 —— ⏳ 待确认（现行 Minor 周期只报告结构时序与 RTL 比值，不设阈值）
 - D7 Minor/wuqing 关系 —— ✅ 已确认（2026-12-08）
+
+**2026-12-16 用户裁定记录（只写状态与范围变化，Decision 语义变更须用户另行确认）**：`AtomicSimpleCPU` 继续承担功能测试；原 `TimingSimpleCPU` 位置（含 longrun）改为 `MinorCPU`（Tiny/Vast FS、Vast SE）；gem5 内不再维护 `wuming-cycle`（`sdd/data/wuming-cycles.yaml` 保留为 RTL/历史口径）。因此：
+- D5①/D5② 的分层/清零/非访存表值口径不再适用（Minor 运行期只计结构时序 + 内存系统）；
+- D4 的「xbar 时延与 `memory_system` 块共用」改为显式常量 `MEM_LATENCY=4`/`XBAR_LATENCY=2`/`BEAT_BYTES=8`（同值、不读表，可用 CLI 覆盖）；
+- D2 的 `ldm/stm` 宏操作展开与两阶段 LSQ 路径已在 Minor 落地；D3 异步中断投递点仍为首期口径（原 `arch-hart-004` KNOWN-DIFF 已由 Minor PASS 消解）；
+- D1/D2/D3/D4/D6/D7 其余语义未被本次裁定改写。

@@ -16,7 +16,8 @@ QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目
 - `sim/tools/qemu/`：QEMU 侧驱动与检查脚本（构建、解码树、语义门控、
   syscall ABI 等）。
 - `sim/tools/gem5/`：gem5 侧驱动与检查脚本（构建、解码表、执行核断言、
-  周期表生成、对标脚本等）。
+  Minor 周期报告、RTL/契约侧周期模型 YAML/文档生成等；gem5 侧 wuming-cycle
+  工具与旧时序探针已退役）。
 - `sim/tests/unit/gem5/`：gem5 单元测试（Tiny hmon 载体与独立 oracle）。
 
 ## 构建与校验入口
@@ -25,9 +26,8 @@ QEMU 与 gem5 的组件补丁树、驱动脚本与单元测试统一归入本目
 make build-qemu          # QEMU 构建（树外）
 make build-gem5          # gem5 SCons 构建
 make check-gem5-decode   # 解码表 + 断言
-python3 sim/tools/gem5/gen_wuming_cycles.py --check # 周期表活解析
-python3 sim/tools/gem5/minor_cycle_audit.py --check # Minor 层访存表值=0
-make check-gem5-fs-minor # Vast FS Minor 周期报告（按需；WITH_RTL=1 加 RTL 比值）
+python3 sim/tools/gem5/gen_wuming_cycles.py --check # 周期模型 → YAML/分层册生成块一致（不产 C++ 表）
+make check-gem5-fs-minor # Vast FS Minor 周期报告（按需；不读周期表；WITH_RTL=1 加 RTL 比值）
 make check-tiny-hmon     # Tiny hmon 单元用例（按需）
 make check-inst-asm      # .S 载体（单平台 QEMU）
 make check-patch-tree    # 补丁树门控

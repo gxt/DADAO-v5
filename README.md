@@ -168,7 +168,7 @@
 
 ### M16（2026-11-27）gem5 Timing / chipyard wuming 与 `tdd/arch` 三方载体对齐
 
-- **定位**：对齐 gem5 `TimingSimpleCPU` 与 `chipyard-wuming`（RTL），覆盖 `tiny`/`vast` 两机型；只做 Timing（`Minor`/`O3` 待 `wuqing`/`wuxing` RTL）；另含 ISA 语义对齐（`ADR-0056` 子原因编码、`DADAO-12 §5.2` 同步异常路由）。
+- **定位（历史；M24 已退役旧 timing CPU 与 wuming-cycle）**：对齐 gem5 旧时序 CPU 与 `chipyard-wuming`（RTL），覆盖 `tiny`/`vast` 两机型；只做 Timing（`Minor`/`O3` 待 `wuqing`/`wuxing` RTL）；另含 ISA 语义对齐（`ADR-0056` 子原因编码、`DADAO-12 §5.2` 同步异常路由）。现行 gem5：功能参考 `AtomicSimpleCPU`，时序参考 `MinorCPU`。
 - **gem5 / chipyard**：Timing 钩子（默认 0 延迟）、Tiny/Vast 机型面、cfx 寄存器面与异常、PTW/TLB、D/I cache、pmem、power、time、异步 escape 出口帧与源接口；RTL 侧 `dadao-gewu` 独立 generator、`cfx_power_ctrl` 写侧、`WumingRegFile` RegRAS 改环形缓冲（`phys(i)=1+((base+i)%63)`，C1 空栈 PUSH 不推进 base）。
 - **`tdd/arch`**：23 条用例（umon/ptw/cache/hart/pmem/time/power）+ QEMU/gem5/RTL 三承载、`expected-divergences.yaml`、`rtl-coverage.yaml`、`run_arch.py`（`--self-test`/单平台/多平台）；`make check-arch-smoke` 进 L2。
 - **闭环要点**：`m16-chipyard-030` 把 `cfx15.S`「偶发挂死」定位为 `+max-cycles=200000` 截断（harness 时钟 = 2× core + 786）的测量伪影；`m16-chipyard-033` 去掉 RegRAS 每周期 62 槽搬移。

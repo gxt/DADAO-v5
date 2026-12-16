@@ -341,10 +341,11 @@ python3 tdd/arch/run_arch.py \
   `arch-hart-003`（进入-ack-返回跨模式 + `jump` 精确点，32 槽）与
   `arch-hart-004`（`lr`→进入→`sc`，25 槽），均只出 umon。异步中断面是三方承载
   最易分叉的语义面，此前 gem5/RTL smoke 均缺（QEMU 由 `arch-hart-001` 的 TIMER
-  异步进入/escape 覆盖）；003 在 gem5 timing 的 `0xBAD00002` 已由
-   定位为载体重试窗口不足（gem5 timing 取指 16 cycle/指令，
-  读 cycle→jump 目标约 80 cycle）并修至 4096，003/004 语义面不同、timing 实测
-  各 <1 s，故并存。cfx5 cache 由 QEMU smoke + `check-arch` 全量兜底。
+  异步进入/escape 覆盖）；003 当时在 gem5 旧时序 CPU 上的 `0xBAD00002` 已定位
+  为载体重试窗口不足（历史取指节奏 16 cycle/指令，读 cycle→jump 目标约
+  80 cycle）并修至 4096；现行 gem5 承载为 `--cpu-type minor`（两例均 PASS，
+  无 KNOWN-DIFF），003/004 语义面不同，故并存。cfx5 cache 由 QEMU smoke +
+  `check-arch` 全量兜底。
 - **chipyard**（含 `chipyard`）：保留 cfx4 PTW（clean A/D 回写签名）+ 异步中断
   `arch-hart-004`（25 槽，只出 umon；RTL 承载 `check_hart_rtl.py` 已接 003/004，
   无需新载体）。cfx5 cache 由 QEMU smoke + `check-arch` 全量兜底，RTL 侧

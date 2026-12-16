@@ -149,8 +149,8 @@
 ## 6. 核型号分层与 gem5 Minor 关系
 
 - **wuqing（RTL，`WuqingTiny*`）**：周期数值以本册为权威（自有 RTL trace 实测）；不借用 `wuming` 表的 263 id 拍数，也不借用 Minor 的周期表值。异步剖面 `WuqingTinyAsyncConfig` 仅测试用。
-- **wuming（`TimingSimpleCPU`）**：以 `docs/core-wuming-cycle-model.md` 的 263 id 表为源（基线；gem5 开关默认 off 不变）。
-- **Minor（`DadaoMinorCPU`）**：跨核型号分层见 `docs/gem5-minor-cycle-layering.md`——Minor 只保留非访存表值（T1 口径），访存类 C/D/E 表值写 0（交 LSQ + 内存系统），`ADR-0068` D5②（非访存表值在 Minor 流水线的映射）未定；Minor 是功能/时序参考，不承诺逐拍与 wuqing 相等、不做逐拍回填、比值不设阈值。
+- **wuming（RTL）**：以 `docs/core-wuming-cycle-model.md` 的 263 id 表为源（RTL/契约历史口径；gem5 不再消费该表，2026-12-16 用户裁定）。
+- **Minor（`DadaoMinorCPU`）**：跨核型号分层见 `docs/gem5-minor-cycle-layering.md`（RTL/契约历史分层口径；gem5 Minor 运行期只计结构时序与内存系统，不读表、不施加表值）；Minor 是功能/时序参考，不承诺逐拍与 wuqing 相等、不做逐拍回填、比值不设阈值。
 - **共享参数面**：两侧共享的参数同源表在 `docs/core-wuqing-microarch.md` §7（S1–S18，含 S16b；S8/S10 与契约同值同源，S9/S11 不同源登记，S5–S7 设计/未对齐口径，S12–S18 仅 wuqing 门控）。本册改变只更新 wuqing 侧周期实测，不改 Minor 的表值或分层口径。
 
 ## 附录 A 逐 id 实测（全部 263 id）

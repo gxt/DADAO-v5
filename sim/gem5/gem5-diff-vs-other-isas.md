@@ -1,8 +1,9 @@
 # gem5 实现与其它 ISA 的差异盘点（结论索引）
 
 > **性质**：gem5 实现差异盘点的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `sdd/spec/` 与 `sdd/contracts/`。逐条原文（两侧 `文件:行号` + 影响组合 + 优先级）留档在 `.tao/`（该次盘点任务书）。
+> **状态（2026-12-16 用户裁定）**：本文是 **M16/M17 历史快照**。gem5 不再维护 wuming-cycle 与旧时序 CPU（原时序 CPU 类已删除，`--cpu-type` 现只有 `atomic` 功能与 `minor` 结构时序）；文中「四组（`atomic/timing` × `tiny/vast`）」中的两组 timing 描述与 D16/D17 的 timing 旁路均为历史记录，不代表现行实现或判据。
 > **对照物**：其它 ISA 在 gem5 中的实现——主参照 `src/arch/riscv/**`，强参照 `arm/**`，补参照 `x86`/`mips`/`power`/`sparc`。
-> **范围**：**2 个 CPU 类型 × 2 个机型 = 4 组**（`--cpu-type {atomic,timing}` × `--profile {tiny,vast}`）。
+> **范围**：**历史 2 个 CPU 类型 × 2 个机型 = 4 组**（历史 `atomic/timing` × `--profile {tiny,vast}`；现行只剩 `atomic/minor` 两类，见 `README.md`）。
 > **整改权**：由用户逐项决定；本页只做索引与分流。
 
 ### 口径与覆盖（现场派生）
@@ -49,15 +50,15 @@
 - D24 [配置⑫] `configs/dadao/se.py:285`（SE semihosting 只在 timing 分支生效，且 `:186-205` 在 atomic 下显式拒绝 `--semihost`（入表 `:195`、`parser.error` `:204`））↔ `src/arch/riscv/semihosting.hh:55`（semihosting 对象与 CPU 型号无关，FS/SE 均可挂）｜ atomic×SE ｜ P2
 - D25 [配置⑪] `configs/dadao/fs.py:113-200`（无 `--num-threads`，`system.multi_thread` 从不置位）↔ `configs/common/Options.py:114` ｜ FS 两组 ｜ P2
 
-### 五、四组配置逐一说明
+### 五、四组配置逐一说明（M16 历史快照）
 
-- **tiny × atomic**：CPU=`DadaoFsAtomicSimpleCPU`（`src/arch/dadao/DadaoFsCPU.py:7`）+`DadaoFsMMU/FsTLB`。**共用代码+参数**：与 tiny×timing 同一执行核、同一 TLB、同一 Workload，只换 CPU 模型与内存系统。访存：数据走 `xc->readMem/writeMem` 原子包过 `SystemXBar`→`SimpleMemory`（`configs/dadao/fs.py:360`），取指同路；无 cache。机型参数：64 KiB BootROM + 8 MiB SRAM + 64 KiB hmon、页 64 KiB（`src/arch/dadao/page_size.hh:18`），来自 `configs/dadao/fs.py:70-84` 且与 TLB Param 默认值重复（D08）。MMU：identity + ROM/SRAM/hmon 段检查（`src/arch/dadao/fs_tlb.cc:17-72`），**无 entry、无 PTW、`demapPage` 空**。差异：无 stage2/PMP/walker/serialize；故障直入 tiny cfx3 hmon（`src/arch/dadao/fs_machine.cc:113`），不经 gem5 异常框架。
-- **tiny × timing**：CPU=`DadaoTimingSimpleCPU`（`configs/dadao/se.py:44`），`system.cpu.mmu = DadaoFsMMU`（`configs/dadao/fs.py:393`）⇒ **共用代码+参数**。访存：**取指**经 `NoncoherentXBar`+`SimpleMemory` 真实计时（`fs.py:355`）；**数据 functional**（`src/arch/dadao/inst.cc:307-343`），ld/st 周期全靠 `sdd/data/wuming-cycles.yaml`；PTW 本来就没有 walker，0 延迟无意义（D17 只在 vast 侧成立）。
+- **tiny × atomic**：CPU=`DadaoFsAtomicSimpleCPU`（`src/arch/dadao/DadaoFsCPU.py:7`）+`DadaoFsMMU/FsTLB`。**共用代码+参数**：与旧 tiny×timing 同一执行核、同一 TLB、同一 Workload，只换 CPU 模型与内存系统。访存：数据走 `xc->readMem/writeMem` 原子包过 `SystemXBar`→`SimpleMemory`（`configs/dadao/fs.py:360`），取指同路；无 cache。机型参数：64 KiB BootROM + 8 MiB SRAM + 64 KiB hmon、页 64 KiB（`src/arch/dadao/page_size.hh:18`），来自 `configs/dadao/fs.py:70-84` 且与 TLB Param 默认值重复（D08）。MMU：identity + ROM/SRAM/hmon 段检查（`src/arch/dadao/fs_tlb.cc:17-72`），**无 entry、无 PTW、`demapPage` 空**。差异：无 stage2/PMP/walker/serialize；故障直入 tiny cfx3 hmon（`src/arch/dadao/fs_machine.cc:113`），不经 gem5 异常框架。
+- **tiny × timing（已退役）**：当时 CPU=旧时序类（`configs/dadao/se.py`），`system.cpu.mmu = DadaoFsMMU` ⇒ 共用代码+参数。访存：取指经 `NoncoherentXBar`+`SimpleMemory` 真实计时；数据 functional，ld/st 周期靠 `sdd/data/wuming-cycles.yaml`；PTW 本来就没有 walker，0 延迟无意义（D17 只在 vast 侧成立）。现行由 `atomic`（功能）与 `minor`（结构时序）替代。
 - **vast × atomic**：CPU=`DadaoNodeAtomicSimpleCPU`（`src/arch/dadao/DadaoNodeCPU.py:7`）+`DadaoNodeMMU/NodeTLB`。**两套代码**（相对 tiny）：guest TLB 阵列与两级步进在 `NodeState` 内（`src/arch/dadao/node_tlb.cc:344-500`），命中/缺失/权限/A/D 回写全在此。机型参数：64 KiB BootROM + 1 GiB PA RAM + umon/smon/hmon 各 64 KiB、ptw/cache/hart/pmem/uart/time/power 各 8 KiB（`configs/dadao/fs.py`）、页 64 KiB + 512 MiB 超页（8 个 64 MiB 片段位，`src/arch/dadao/node_cfx.hh:87`）、guest TLB 2 组 × 8 路 + 超级页条目（`src/arch/dadao/node_cfx.hh:95-96`）。访存：取指与数据都过 `SystemXBar` 原子包。差异：无 PMP/PMA，权限是 cfx 两轴（`node_tlb.cc:364`）；TLB 失效走 `cfx_ptw_tlb_control`（`node_cfx.cc:788`），框架 `demapPage`/`flushAll` 空（D11）。
-- **vast × timing**：同一个 `DadaoTimingSimpleCPU`，只把 `mmu` 换成 `DadaoNodeMMU`（`configs/dadao/fs.py:387-393`）⇒ **共用代码+参数**。访存：取指计时；数据 functional，但**仍过 `NodeTLB::translateFunctional`**（`src/arch/dadao/inst.cc:314`），段检查/PTW 异常/权限与 atomic 逐项一致，只有时间不进内存系统。关键风险：miss 走查在 `translateTiming` 里 inline（`node_tlb.cc:527`）⇒ **vast×timing 是唯一「有 PTW 语义、无 PTW 时序」的组合**（D17）。
+- **vast × timing（已退役）**：当时复用同一个旧时序类，只把 `mmu` 换成 `DadaoNodeMMU` ⇒ 共用代码+参数。访存：取指计时；数据 functional，但**仍过 `NodeTLB::translateFunctional`**，段检查/PTW 异常/权限与 atomic 逐项一致，只有时间不进内存系统。关键风险：miss 走查在 `translateTiming` 里 inline ⇒ 当时的 vast×timing 是唯一「有 PTW 语义、无 PTW 时序」的组合（D17）。现行 Vast `--cpu-type minor` 用两阶段 LSQ + timed 内存系统。
 
-### 六、结论与建议
+### 六、结论与建议（历史）
 
-- 影响**数字可信度**的只有 D16（P0）与 D17（P1）：timing 的 ld/st 与页表走查都不进内存系统，因此「gem5 timing 与 chipyard 的周期差」目前完全由 wuming 周期表承担。**D16 与约束 1（其待裁定 1）、数据侧折衷是同一件事 ⇒ 已知设计、非新缺陷**，仅作为差异最高级保留；D16/D17 若要开任务须用户裁定（不与本次盘点新增缺陷混谈）。其余 23 条是能力/可维护性缺口。
+- 影响**数字可信度**的只有 D16（P0）与 D17（P1）：旧 timing 的 ld/st 与页表走查都不进内存系统，因此当年的「gem5 timing 与 chipyard 的周期差」由 wuming 周期表承担。**D16 与约束 1（其待裁定 1）、数据侧折衷是同一件事 ⇒ 已知设计、非新缺陷**，仅作为差异最高级保留；D16/D17 若要开任务须用户裁定（不与本次盘点新增缺陷混谈）。其余 23 条是能力/可维护性缺口。现行 gem5 已删除旧时序 CPU 与 wuming-cycle，Minor 采用两阶段访存（`ADR-0068`）。
 - 建议（未开任务书，待用户裁定优先级）：① 数据面两段式（D16+D17 同批）；② checkpoint（DADAO 特有状态序列化，D04）+ `--param`（D23，可扫 TLB/延迟参数）；③ tiny/vast 合并为参数化 TLB（D22，消除双份语义）。
 - 本盘点未比对 chipyard RTL（属 chipyard 侧的范围），未重建、未跑仿真。

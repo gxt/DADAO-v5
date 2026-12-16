@@ -4,8 +4,9 @@
 On-demand gate (not a member of L1/L2/L3): one arch image is built once through
 the normal QEMU/gem5 driver path, then the same raw kernel is run directly on
 ``gem5 --cpu-type minor`` with ``--dump-stats`` and the field trace, and on the
-Vast RTL Verilator harness.  The Minor table audit (``minor_cycle_audit.py``)
-checks the memory-class zeroing and prints the table contribution.
+Vast RTL Verilator harness.  The report reads no cycle table: Minor's
+``system.cpu.numCycles`` is the structural pipeline + LSQ/memory-system time
+(``gem5`` no longer consumes the wuming-cycle table).
 
 The RTL run is sampled: it is the only slow step, so ``--with-rtl`` is explicit
 and the default case set stays small.  The ratio is reported, never asserted to
@@ -35,7 +36,6 @@ DEFAULT_BOOTROM = ".dadao/tests/bootrom/step5/bootrom_step5.bin"
 DEFAULT_TOOLBIN = ".dadao/cross-toolchain/bin"
 DEFAULT_CHIPYARD = (".work/source/chipyard/sims/verilator/"
                     "simulator-chipyard.harness-WumingVastConfig")
-DEFAULT_TABLE = "sdd/data/wuming-cycles.yaml"
 
 
 def run(cmd: list[str], log: Path, timeout: int = 1800) -> int:
@@ -88,25 +88,17 @@ def main() -> int:
     ap.add_argument("--bootrom", default=DEFAULT_BOOTROM)
     ap.add_argument("--toolbin", default=DEFAULT_TOOLBIN)
     ap.add_argument("--chipyard-sim", default=DEFAULT_CHIPYARD)
-    ap.add_argument("--table", default=DEFAULT_TABLE,
-                    help="cycle data table for the Minor audit report")
     ap.add_argument("--with-rtl", action="store_true",
                     help="also run the Vast RTL harness (one sampled cycle "
                          "count per case; slow)")
     ap.add_argument("--reuse-kernels", action="store_true",
                     help="skip the driver build if kernel_*.bin already exists")
-    ap.add_argument("--zeroed-classes", default=",".join(audit.DEFAULT_ZEROED),
-                    help="Minor zeroing policy passed to the table audit")
     ap.add_argument("--timeout", type=int, default=900)
     args = ap.parse_args()
 
     work = ROOT / args.work_dir
     work.mkdir(parents=True, exist_ok=True)
-    table = audit.load_table(Path(args.table))
-    zeroed = set(args.zeroed_classes.split(",")) if args.zeroed_classes else set()
-    problems = audit.check_table(table, zeroed)
-
-    print(audit.report_table(table, zeroed))
+    problems: list[str] = []
     results = []
     for case in [c for c in args.cases.split(",") if c]:
         build_dir = work / ("build-" + case)
@@ -139,13 +131,10 @@ def main() -> int:
             print("[FAIL] %s: Minor run rc=%d" % (case, rc))
             problems.append("%s: Minor run rc=%d" % (case, rc))
             continue
-        values = audit.parse_stats(stats)
         if not trace.is_file():
             print("[FAIL] %s: no field trace" % case)
             problems.append("%s: no field trace" % case)
             continue
-        counts = audit.parse_trace(trace)
-        nonmem, mem, dynamic = audit.table_contribution(table, zeroed, counts)
         rtl = None
         if args.with_rtl:
             rtl_dir = work / ("rtl-" + case)
@@ -157,34 +146,34 @@ def main() -> int:
                 problems.append("%s: RTL run rc=%d" % (case, rrc))
             else:
                 rtl = audit.parse_rtl_cycle(rlog)
-        cycles = values.get("system.cpu.numCycles")
-        insts = values.get("simInsts")
-        cpi = (cycles / insts) if cycles and insts else None
-        rtl_cpi = (rtl / insts) if rtl and insts else None
-        row = {"case": case, "num_cycles": cycles, "sim_insts": insts,
-               "cycles_per_inst": cpi, "rtl_cycles": rtl,
-               "rtl_cycles_per_inst": rtl_cpi,
-               "table_non_memory": nonmem, "table_memory": mem,
-               "dynamic_skipped": dynamic,
-               "minor_over_rtl": (cycles / rtl) if cycles and rtl else None}
+                if rtl is None:
+                    print("[FAIL] %s: RTL log has no cycle=<n>" % case)
+                    problems.append("%s: RTL log has no cycle=<n>" % case)
+
+        row = audit.build_report(case, audit.parse_stats(stats),
+                                 audit.parse_trace(trace), rtl)
+        case_problems = audit.report_problems(row, trace_given=True)
+        problems.extend("%s: %s" % (case, p) for p in case_problems)
         results.append(row)
         print("%-16s cycles=%-10s insts=%-8s cpi=%-7s RTL=%-8s rtl_cpi=%-7s "
-              "nonmem=%-5d mem=%d ratio=%s"
-              % (case, int(cycles) if cycles else "-",
-                 int(insts) if insts else "-",
-                 ("%.3f" % cpi) if cpi else "-",
-                 rtl if rtl is not None else "-",
-                 ("%.3f" % rtl_cpi) if rtl_cpi else "-",
-                 nonmem, mem,
-                 ("%.4f" % row["minor_over_rtl"])
-                 if row["minor_over_rtl"] else "-"))
-        if mem:
-            problems.append("%s: memory rows add %d cycles" % (case, mem))
+              "ratio=%s"
+              % (case,
+                 ("%d" % row["num_cycles"])
+                 if row["num_cycles"] is not None else "-",
+                 ("%d" % row["sim_insts"])
+                 if row["sim_insts"] is not None else "-",
+                 ("%.3f" % row["cycles_per_inst"])
+                 if row["cycles_per_inst"] else "-",
+                 row["rtl_cycles"] if row["rtl_cycles"] is not None else "-",
+                 ("%.3f" % row["rtl_cycles_per_inst"])
+                 if row["rtl_cycles_per_inst"] else "-",
+                 ("%.4f" % row["ratio_minor_over_rtl"])
+                 if row["ratio_minor_over_rtl"] else "-"))
 
     (work / "cycles.json").write_text(json.dumps(results, indent=1) + "\n",
                                       encoding="utf-8")
-    ratios = [r["minor_over_rtl"] for r in results
-              if r["minor_over_rtl"] is not None]
+    ratios = [r["ratio_minor_over_rtl"] for r in results
+              if r["ratio_minor_over_rtl"] is not None]
     if ratios:
         print("ratio distribution: n=%d min=%.4f median=%.4f max=%.4f"
               % (len(ratios), min(ratios), statistics.median(ratios),

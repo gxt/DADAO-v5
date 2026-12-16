@@ -16,6 +16,7 @@
   - **队列（2026-12-02 15:36，顺序由主会话定）**：迁移期。已合入 `spec-008/009`、`llvm-009`、`qemu-007`、`gem5-013`、`chipyard-009/010`、`spec-010 阶段 A`、`infra-022 阶段 A`、`linux-012`、`testcases-027 阶段 A`；在跑 `m20-linux-013`（rd2/rd3 退出内核、`switch_to` 汇编化、`ra0`/MemRAS/RASOF、补 `last` 门控）。**顺序**：`linux-013` → `spec-010 阶段 B` → `testcases-027 B` → `infra-022 B` → `spec-011`（第五章换序）→ L2/L3 + 节点同步 + 真 L3。`gem5-012` 的 4 个 48 h 长尾在跑（11:53 以正确 `--suites llvm-ts` 重启）；raise-race 在 ics180。**教训**：组件补丁只能由私有树 `make_patch` 重导出，禁手改 `.patch`（linux-012 收尾时手改注释导致 trap.S 补丁头行数错、replay 失败，已修）。
   - **Vast 新几何（`m20-spec-003`）要点**：PA RAM 1 GiB；BootROM 64 KiB；umon/smon/hmon 各 64 KiB SRAM、ptw/cache/hart/pmem/uart/time/power 各 8 KiB；测试载体按运行模式落 U→umon / S→smon / H→hmon；系统态栈 16 KiB 无 guard 无 MemRAS，U 态栈 16 MiB + MemRAS 64 KiB。
 - **M24 立册（2026-12-11）**：**仓库整理**（`milestones-m24.md`，用户逐件安排范围）；`m24-testcases-001`–`006` 已验证（rd0 源补齐全套）；**2026-12-12 立瘦身批 18 件**（规则/门控 + 按模块清任务号与辩解型注释：tools/tests/llvm/toolchain/qemu/gem5/linux/chipyard/userland/docs/sdd 迁移；任务号门控已并入 L1）——**全部已验证**（2026-12-13）。
+- **gem5 TimingSimpleCPU/wuming-cycle 清退（用户 2026-12-16 裁定；链 m24-gem5-002–007）**：功能参考 = `AtomicSimpleCPU`，时序参考 = `MinorCPU`（Tiny/Vast FS、Vast SE）；gem5 不再消费 wuming-cycle（旧时序 CPU、周期表选项/钩子/生成 C++ 表已删；`sim/tools/gem5/` 旧对标/探针退役，`gen_wuming_cycles.py` 仅生成 YAML/分层文档块）；`sdd/data/wuming-cycles.yaml` 与 `docs/core-wuming-cycle-model.md` 保留为 RTL/契约/历史口径。
 
 ## 入口指针
 
