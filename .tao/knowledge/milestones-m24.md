@@ -18,13 +18,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-gem5-005 | 4–8 h | 删除 gem5 TimingSimpleCPU 与 wuming-cycle 补丁/配置/生成表 |
 | m24-gem5-006 | 2–4 h | 退役 wuming-cycle 工具与文档/ADR 收尾、最终门控 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m24-gem5-005 | 2026-12-16 14:22 | 4–8 h | 删除 gem5 TimingSimpleCPU 与 wuming-cycle 补丁/配置/生成表 + 调用点去 cycle-table |
 
 ## 已验证
 
