@@ -16,12 +16,14 @@
 - minifs 现状：`userland/images/minifs/make_initramfs.py` 使用 `userland/busybox/config.min`（全量 busybox applet，仅关 `tc`/SELinux/行编辑/作业控制），产物 `initramfs.cpio` 约 2.1 MB；`/init` 挂 `/proc /sys /tmp /dev`、`busybox --install -s /bin` 后 `exec /bin/sh`；`dev/console` 为 `c 240 0` semihost 控制台。
 - kernel 已支持外部 initramfs：`setup.c` 在 `initramfs_size > 0` 时校验并注册 boot info 的 `initramfs_base`（VA `0x0200_0400_0000`）为 initrd；当前交付内核产物内嵌 Buildroot boot initramfs，不能直接当本任务的 minifs 内核用。
 - 板上频率口径（用户 2026-12-14）：**50 MHz 板上测试通过即接受，不纠结 WNS**；综合用 `WumingVastFPGAConfig`（含 TSI/DDR/MIG）与 `--route-dir RuntimeOptimized`。
+- 当前 master 已合入 001/002/021/022：唯一 `WumingVastFPGAConfig` + `bootrom.vast.linux.fpga.img`（含 legacy cfx 入口）、无系统 LLC、L1 64 KiB RocketChip 形、Vast semihost hmon 邮箱+TSI、smon_k0 DMA 竞态已修；022 交付 bit md5 `80ee8d4f8209457e7ab75e32322b35e7`（payload `6de41b5a98f0`，50 MHz 核组 +0.535/0 failing）绑定当前 RTL/BootROM/semihost。
+- 装载耗时/校验口径：reviewer F2 指出 8 MiB 写 12.5 min 在 6–25 min 内、写+校验 26.7 min 超上限；本任务默认 **只写 kernel+initramfs（`--load`，不默认全量 `--verify`）**，记录实际 wall time 并要求在用户 6–25 min 口径内；小样本/启动后校验另做；若需全量 `--verify` 先停下请示。
 
 ## 目标
 
 1. **FPGA Linux 镜像**：用 K6 交付配置（与 minifs 兼容）构建**外部 initramfs 版内核**（不把 Buildroot boot initramfs 编进 vmlinux；`initramfs.cpio` 由宿主装载到 boot info 指定 DDR 区间）；直接复用 minifs 产物，不 fork/裁剪 busybox；若 minifs 有必需小修须单独说明最小改动与独立性。
-2. **最终 50 MHz bit**：在合并任务 1/2 后的 master 上综合/实现 Linux 用 Vast FPGA bit（含 TSI、DDR/MIG、k0 BootROM、semihosting 实现），server208、`--route-dir RuntimeOptimized`；记录 `50 MHz` 核组与全设计 WNS/TNS/资源/关键路径、bit 大小/md5/payload，bit 绑定当前 RTL。
-3. **板上启动到 shell**：用 TSI 把内核、minifs `initramfs.cpio`、boot info 写入 DDR 并放核；板上串口日志可见 `/init` 挂载与进入 busybox shell；执行一个最小固定脚本（如 `echo ...; exit 0`）并收到 guest 退出码；交互式 shell 喂一行命令可见回显/输出。
+2. **最终 50 MHz bit**：若本任务只改内核/initramfs/镜像/宿主脚本、**不改 RTL/BootROM/chipyard 补丁**，可直接复用 022 交付 bit `80ee8d4f8209457e7ab75e32322b35e7`（payload `6de41b5a98f0`）作为最终 bit，重新做 bit 绑定与板上验证并记录其 WNS/资源；若必须改 RTL/BootROM/chipyard 补丁，则按 `WumingVastFPGAConfig`（含 TSI、DDR/MIG、Linux BootROM、semihost）在 server208 `--route-dir RuntimeOptimized` 重建并记录 `50 MHz` 核组/全设计 WNS/TNS/资源/关键路径、bit 大小/md5/payload，bit 必须绑定当前 RTL。
+3. **板上启动到 shell**：用 TSI 把内核、minifs `initramfs.cpio`、boot info 写入 DDR 并放核（默认只写不 `--verify`，记录 wall time）；板上日志可见 `/init` 挂载与进入 busybox shell；执行一个最小固定脚本（如 `echo ...; exit 0`）并收到 guest 退出码；交互式 shell 喂一行命令可见回显/输出。
 4. **同镜像跨平台**：同一份内核镜像 + minifs cpio 在 QEMU/gem5 Vast 上也可启动并执行相同最小脚本（作为独立参照，不复用 FPGA 证据自证）。
 5. **证据脚本**：运行期证据目录内 `run.sh` 覆盖综合、bit 绑定、板上启动/脚本/交互、门控与注入；至少一路可达 FAIL（旧 bit/坏 initramfs 长度或篡改 boot info ⇒ 红，`cp`+md5 还原后绿）；9 门控 + manifests rc=0。
 6. 相关说明按现有文档落点更新（如有必要：`docs/` 或 `hdl/board-genesys2/` 现有说明）；不新建无必要文档；完成区 ≤30 行且不写运行期路径。
