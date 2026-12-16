@@ -2,18 +2,19 @@
 
 **模块**：testcases
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-023`（Wuqing Vast core 接入）、`m22-chipyard-024`（Wuqing Vast sim/FPGA config；板级项可在 024 bit 后补）
+**依赖**：`m22-chipyard-023`、`m22-chipyard-024` 均已合入 master（Wuqing Vast core + `WuqingVastConfig`/唯一 `WuqingVastFPGAConfig` + 50MHz bit `a0d2203e…`）
 **可并行分片**：是（仅测试驱动/用例/tdd 数据与验证脚本，和 024 的 chipyard config/综合文件不相交；若需改 `run_arch`/驱动公共入口须串行协调）
 **预估**：8–16 h
 **档位**：大改（RTL 功能验证/用例，复核 ≤60 min）
 **状态**：待开始
-**派发条件**：`m22-chipyard-023` 合入后派单（024 的 bit 完成后再补板级项）
+**派发条件**：无
 
 ## 背景
 
 - Wuqing 已在 Kaiwu-Tiny 上通过 M21 验证；Vast 范围新增 VM/PTW/TLB/cache、Gewu cfx Vast 面、S 态/U 态/异步中断、PA RAM/DDR、semihost 等，Tiny 测试不能覆盖。
 - 共享 Gewu 模块（GewuPtw/Cache/Pmem/Time/File）已在 Wuming Vast 通过逐 cfx 验证（M22 007–009、021/022/003）；Wuqing 需验证自己在 Vast 配置下通过同一 Gewu 接口与 QEMU/gem5 语义一致，重点抓 Wuqing 流水线与 Vast 存储/异常/异步边界的组合缺陷。
 - 本任务只做 **RTL/chipyard 仿真功能验证**（必要时补板级单例由 024/005 的 bit 承接）；不改 Linux 镜像/应用，不新增 Gewu 语义。
+- 当前 master 已合入 023/024：`WuqingVastConfig`（sim）与唯一 `WuqingVastFPGAConfig`（50MHz bit md5 `a0d2203e7f7ed5f6fcdc307007f36eed`/payload `befe1d0d37d7`，50MHz 核组 WNS +1.925/全设计 +0.126）可用；`chipyard_engine.loadmem_plusarg` 已识别 `WuqingVast*`，`run_arch` 支持 `--chipyard-config WuqingVastConfig`（缺省仍 `WumingVastConfig`）；测试入口/驱动既有 carrier 可复用，具体交接见 023/024 任务书完成区。
 
 ## 目标
 
