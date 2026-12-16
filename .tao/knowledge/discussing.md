@@ -134,12 +134,10 @@
 
 > 已立册 `milestones-m24.md`；本节只登记待立任务与实施口径，任务状态见台账。
 
-- **gem5 `TimingSimpleCPU` 退役（本条目只登记，任务在 M24 立，未立册前不派单）**
-  - **依据（用户 2026-12-12 裁定）**：gem5 只做功能对拍，QEMU ↔ gem5 atomic 互校、RTL ↔ gem5 atomic 对签名；周期只由 chipyard RTL 对周期模型；`DadaoTimingSimpleCPU` 在功能轴与时序轴均无独立职责（数据面 functional、EXEC 周期查表回放，表源为 RTL 实测）。见「M21」节「gem5 模型定位」条。
-  - **范围**：删 `sim/gem5` 的 `DadaoTimingSimpleCPU`（`configs/dadao/se.py`）、`se.py`/`fs.py` 的 `--cpu-type timing` 分支、`src/arch/dadao/inst.cc` 的 `functionalMem` 路径；`twoPhaseActive`（Minor 用）保留。测试/工具切 atomic：共 22 处引用、12 个文件（`Makefile`、`tdd/arch/common/platform.py`、`tdd/fuzz/legs/gem5.py`、`tdd/ee-tiny/run_inst_tiny.py`、`tdd/shared/signature.py`、`tdd/tools/{l2_run,l3_run,longrace_sched,longrace_matrix,measure_case_walls,s1_measure}.py`、`tdd/tools/parity/qemu_gem5_shim.py`）。L2/L3 的 timing 采样轴（`l3_run` 的 `gem5-fs-timing` 单元、`l2_run` 的 atomic/timing 各半轮换）收敛为 atomic-only；`longrace` 的 `09-user-gem5-timing-libc` 组改 atomic 或删。
-  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004` 的 4096 重试窗口口径）与 gem5 侧 cache 填充覆盖，改由 RTL 用例承接，任务书须写明对应用例；`sdd/data/wuming-cycles.yaml` + `check-wuming-cycles` 保留（RTL 口径），gem5 不再消费。
-  - **约束**：`sim/gem5` 与 M24 瘦身批的 gem5 注释/任务号清理同模块 ⇒ 单写者串行；代码/文档正文禁任务号（`check_task_number_refs.py` 口径）；受管目录同批改 `.manifests.toml`；运行期日志按 `<任务号>-<用途>.log` 命名。
-  - **预估**：8–16 h（中改）；验收须给「切 atomic 前后同批用例功能签名一致」与至少一路可达 FAIL（如 timing 专用参数残留 ⇒ 用例/门控红），并说明哪些原 timing 用例改由 RTL 覆盖。
+- **gem5 `TimingSimpleCPU` 清退（用户 2026-12-16 新口径，已拆任务）**
+  - **裁定**：`AtomicSimpleCPU` 继续承担功能测试；原 `TimingSimpleCPU` 位置（含 longrun）改为 `MinorCPU`（Tiny/Vast FS、Vast SE 已支持）。gem5 内不再维护 `wuming-cycle` 相关内容。清退逐步进行，每步先确认 Minor 通过原 timing 负责的测试用例，偏差立刻修复。longrace 超时不做其它改动，只把 gem5 timeout 拉长到与 RTL 相同（32400 s）。
+  - **任务链（`milestones-m24.md`）**：`m24-gem5-002`（Minor 测试面验证与偏差修复）→ `m24-gem5-003`（非 longrace 工具切 Minor）/ `m24-gem5-004`（longrace 切 Minor + gem5 超时同 RTL）→ `m24-gem5-005`（删 gem5 TimingSimpleCPU + wuming-cycle 补丁/配置）→ `m24-gem5-006`（退役 wuming-cycle 工具与文档/ADR 收尾、最终门控）。
+  - **移交（不得直接删掉）**：异步中断进入窗口（`arch-hart-003/004`）与 gem5 侧 cache 填充覆盖须由 Minor 或 RTL 用例承接（004 前的验证须逐项确认）；`sdd/data/wuming-cycles.yaml` 保留为 RTL/历史口径，gem5 不再消费。
 
 # 待立册
 
