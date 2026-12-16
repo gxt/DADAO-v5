@@ -29,7 +29,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-chipyard-022 | 4–8 h | smon_k0 cfx_pmem DMA START 竞态修复（清 sticky/按 DONE/ERROR 等待）+ 新 50 MHz bit/重复启动回归 |
 | m22-linux-003 | 8–16 h | minifs 外部 initramfs + 最终 50 MHz Linux bit：板上启动到 busybox shell |
 | m22-linux-004 | 4–8 h | FPGA Linux 基本命令板级回归：固定脚本 + 交互式 shell + 可达 FAIL |
 
@@ -37,6 +36,7 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-chipyard-022 | 2026-12-16 08:20 | 4–8 h | smon_k0 cfx_pmem DMA START 竞态修复（清 sticky/按 DONE/ERROR 等待）+ 新 50 MHz bit/重复启动回归 |
 
 ## 已验证
 
