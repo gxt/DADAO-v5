@@ -144,6 +144,7 @@
 - **归档授权（MUST，用户 2026-12-16 裁定）**：归档必须经用户明确同意；未获同意不得执行归档（不得先归档后补报）；同意前仅可做归档前遗留梳理、运行期清理与盘点。
 - **运行期现场（MUST）**：归档前清理已归档任务的 `/tmp/opencode/<任务ID>/`、`.work/private/<任务ID>/` 与陈旧未归属运行期目录（按 §3 步骤 8，排除在跑任务）；`make check`（含 `check-temp-dirs`/`check-private-dirs`/`check-run-artifacts`/`check-test-artifacts`）须 EXIT 0。
 - **根 README 描述段（MUST）**：仓库根 `README.md` 除里程碑表行外，必须有该里程碑的详细描述段（不只表格；内容见 §7）；旧归档以历史为准，新归档按此执行。
+- **里程碑号/任务名残留扫描（MUST，用户 2026-12-16 裁定）**：归档验收须扫描全仓入库文件（排除 `.git`/`.work`/`.cache`/`.dadao`/`.longrace` 等运行期目录）：① 文件名/目录名含里程碑号（如 `M<nn>`、`milestones-m<nn>.md`、`issues-m<nn>.yaml`、`m<nn>-*`）的条目——逐项核对归属，归档后不得残留指向已删活册/归档册的失效引用；② 除特定文件（封闭白名单：`.tao/**`、`**/changelog.md`、根 `README.md`、历史快照/讲义 `docs/TestReports/**` 与 `docs/DDLN/**`、历史数据 `tdd/data/**`、规则/流程示例 `AGENTS.md`/`.opencode/**`/`sdd/process/**`）外，其它文档和文件不得带里程碑号（`M<nn>`）及具体任务名（`mNN-<module>-NNN`、旧式大写任务号、`ISS-mNN-NNN` 等）。扫描命令/命中清单/判定与处置须随归档留痕（归档任务书或回顾附录）；非白名单命中须清理或登记遗留/另立任务，不得静默忽略。
 - `make check` **EXIT 0**。
 - `git mv` 后 `git status` 显示 `R`（rename）。
 - **不误伤并行未提交工作**：只 `git add` 归档相关文件；并行任务书/补丁一律不动（本例曾遇 QEMU FP 并行工作，归档提交只含归档文件）。
