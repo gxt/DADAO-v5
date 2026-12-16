@@ -28,10 +28,10 @@
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
-| m24-gem5-005 | 2026-12-16 16:12 | 删 gem5 TimingSimpleCPU 与 wuming-cycle（补丁 124→118、调用点去 cycle-table、重建+冒烟） |
-| m24-chipyard-002 | 2026-12-16 16:32 | WuqingMdu FP 加减乘等待改独立参数 fpAddMulLatency=9；275 重标 span 3503093/CPI 6.515；文档同步 |
-| m24-gem5-007 | 2026-12-16 17:11 | 分层文档 wuqing 生成块文案指向 core-wuqing-cycle-model；--check 不再依赖 gem5 C++ 生成表 |
 | m24-gem5-006 | 2026-12-16 18:14 | 退役 wuming-cycle 工具与文档/ADR 收尾；Minor 周期报告去表；文档口径同步 |
+| m24-gem5-007 | 2026-12-16 17:11 | 分层文档 wuqing 生成块文案指向 core-wuqing-cycle-model；--check 不再依赖 gem5 C++ 生成表 |
+| m24-chipyard-002 | 2026-12-16 16:32 | WuqingMdu FP 加减乘等待改独立参数 fpAddMulLatency=9；275 重标 span 3503093/CPI 6.515；文档同步 |
+| m24-gem5-005 | 2026-12-16 16:12 | 删 gem5 TimingSimpleCPU 与 wuming-cycle（补丁 124→118、调用点去 cycle-table、重建+冒烟） |
 | m24-gem5-003 | 2026-12-16 14:21 | 非 longrace 工具调用点切 Minor（Makefile/L2/L3/fuzz/s1/cost-model 等 14 文件） |
 | m24-gem5-004 | 2026-12-16 12:54 | longrace 成员/预检组切 Minor；gem5 timeout 21600→32400 同 RTL；CASE_EXCLUDE 不变 |
 | m24-gem5-002 | 2026-12-16 12:29 | Minor 验证原 timing 测试面（FS inst/arch/smoke/fuzz）全一致，无补丁改动 |
