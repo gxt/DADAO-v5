@@ -16,11 +16,13 @@
 - `hdl/chipyard/patches/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala.patch` 的 `fpWait`：非浅层、非 FMA 的 FP 操作取 `fpLat = Mux(ib.isFo, fpDivFo, fpDivFt)`；`fpAddMulLatency = 9` 仅声明、未参与等待计数（各 FP 加减乘与 `ftdiv`/`fodiv` 同等待）。
 - 实测证据（最终 275 镜像 `WuqingTinyTraceConfig`，见 `docs/core-wuqing-cycle-model.md` §2.5）：`ftadd`/`ftsub`/`ftmul` `first_write` 最小 34（中位 36，n=25/18/15）；`foadd`/`fosub`/`fomul` 最小 63（中位 65，n=26/18/15）；与 `ftdiv`/`fodiv` 同值；wuming 模型 B4 的 FP 加减乘为 7。
 
-## 待裁定（必须先由用户选择后方可派单）
+## 用户裁定（2026-12-16）
 
-- **A. 修 RTL**：FP 加减乘改走独立/预期等待参数，重跑 275 镜像重标并同步 `docs/core-wuqing-cycle-model.md` §2/§2.5/§3/附录 与 `docs/core-wuqing-microarch.md` §1.3/§7；chipyard 组件补丁走私有树 `private_source.sh` → `replay_source.sh`/重建；补可达 FAIL/还原证据。
-- **B. 接受当前实现为口径**：仅保留 §2.5 已知偏差说明与文档口径。
-- **C. 其它**（由用户指定）。
+**选 A：修 RTL。** `WuqingMdu` 的 FP 加减乘 `fpWait` 改走独立加法/乘法等待参数 `fpAddMulLatency`（不再误用 `fpDivLatency`；FMA 保持 `fmaLatency`，DIV/ROOT/REM 保持 `fpDivLatency`，浅层 FP 操作保持 `fpShallowLat`）；不改功能数据通路/运算本身。
+
+`fpAddMulLatency` 的预期值需核定：当前源码声明 `9`，`docs/core-wuming-cycle-model.md` §3 B4 的 wuming 参考值为 7，且 wuqing WB 结果队列实测偏置为 +2；由实现按 RTL 结构/重标实测核定最终取值并在完成区记录依据（不得从 gem5/QEMU 反填）。
+
+改后重跑 `WuqingTinyTraceConfig` 275 镜像重标，同步 `docs/core-wuqing-cycle-model.md` §2/§2.5/§3/附录 与 `docs/core-wuqing-microarch.md` §1.3/§7（含删除「FP 加减乘等待走 fpDivLatency」旧偏差说明），chipyard 补丁走私有树 `private_source.sh` → `make_patch` 重导出、重建，补 275 镜像功能签名不变（只改等待拍数）与注入/还原证据。
 
 ## 目标 / 范围（按用户裁定分支执行）
 
