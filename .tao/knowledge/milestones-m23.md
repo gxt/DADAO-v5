@@ -48,12 +48,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m23-hdl-004 | 2026-12-17 09:43 | 30–60 min | 修复 hdl/fesvr/apply.sh 的 manifest commit 解析 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m23-hdl-004 | 2026-12-17 10:28 | 修复 hdl/fesvr/apply.sh 的 manifest commit 解析 |
 | m23-hdl-003 | 2026-12-17 09:42 | 重导出 3 份补丁 4 行旧 fpga/ 注释（changelog 追加） |
 | m23-userland-010 | 2026-12-15 12:50 | busybox 交互式 shell：行编辑 + 补全 + 作业控制（pty 门控 28/28） |
 | m23-kernel-003 | 2026-12-15 11:12 | semihost 控制台 termios + 作业控制（K5/K6 回归） |

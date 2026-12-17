@@ -50,10 +50,28 @@ SRC=$(find_source) || die "no riscv-isa-sim source tree with $SUBTREE/, riscv/ a
 
 manifest_commit() {
   awk -v want="$SUBMODULE_PATH" '
-    /^\[\[submodule\]\]/ { p = ""; c = "" }
-    /^path[[:space:]]*=/   { p = $0; sub(/^[^"]*"/, "", p); sub(/".*$/, "", p) }
-    /^commit[[:space:]]*=/ { c = $0; sub(/^[^"]*"/, "", c); sub(/".*$/, "", c) }
-    p == want && c != "" { print c; exit }
+    function value() {
+      val = $0
+      sub(/^[^=]*=[[:space:]]*/, "", val)
+      if (val ~ /^"/) { sub(/^"/, "", val); sub(/".*$/, "", val) }
+      else { sub(/[[:space:]]*(#.*)?$/, "", val) }
+    }
+    function flush() {
+      if (!found && inblk && p == want && c != "") {
+        print c
+        found = 1
+      }
+    }
+    /^\[/ {
+      flush()
+      if (found) exit
+      inblk = 0; p = ""; c = ""
+      if ($0 ~ /^\[\[submodules\.submodule\]\][[:space:]]*$/) inblk = 1
+      next
+    }
+    inblk && /^path[[:space:]]*=/   { value(); p = val; next }
+    inblk && /^commit[[:space:]]*=/ { value(); c = val; next }
+    END { flush() }
   ' "$ROOT/$MANIFEST"
 }
 
