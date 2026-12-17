@@ -30,9 +30,9 @@ config.test_format = lit.formats.ShTest(False)
 here = os.path.dirname(os.path.abspath(__file__))
 root = here
 while (root != os.path.dirname(root)
-       and not os.path.isfile(os.path.join(root, "tools", "infra", "paths.py"))):
+       and not os.path.isfile(os.path.join(root, "sdd", "flow", "paths.py"))):
     root = os.path.dirname(root)
-sys.path.insert(0, os.path.join(root, 'tools', 'infra'))
+sys.path.insert(0, os.path.join(root, 'sdd', 'flow'))
 import paths as dadao_paths
 
 # Locate tools: prefer config.llvm_tools_dir (set by a site config) and the
@@ -71,6 +71,6 @@ config.substitutions.append(("%not", not_tool))
 
 # test_exec_root: lit's scratch output goes under the SDK test-artifacts root
 # (.dadao/tests/lit-output/<name>), resolved through
-# tools/infra/paths.py, so tests never pollute the source tree.
+# sdd/flow/paths.py, so tests never pollute the source tree.
 config.test_exec_root = str(dadao_paths.test_artifacts_dir() / "lit-output" / config.name)
 os.makedirs(config.test_exec_root, exist_ok=True)

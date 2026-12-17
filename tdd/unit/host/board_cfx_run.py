@@ -70,7 +70,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(REPO / "tools" / "infra"))
+sys.path.insert(0, str(REPO / "sdd" / "flow"))
 # `check_cfx15_lrsc.py` imports `check_cfx15`; keep the hart oracle dir on the
 # path so the registry can load either oracle by file.
 sys.path.insert(0, str(REPO / "tdd" / "arch" / "hart"))

@@ -56,7 +56,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from tools.infra import manifest_data  # noqa: E402
+from sdd.flow import manifest_data  # noqa: E402
 from kernel.tools.linux import config_pins                          # noqa: E402  (pins)
 from kernel.tools.linux import make_defconfig as defconfig          # noqa: E402
 from kernel.tools.linux import paths as linux_paths                 # noqa: E402

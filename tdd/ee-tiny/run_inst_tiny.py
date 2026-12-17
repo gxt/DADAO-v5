@@ -62,7 +62,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[2]
-sys.path.insert(0, str(_REPO / "tools" / "infra"))
+sys.path.insert(0, str(_REPO / "sdd" / "flow"))
 sys.path.insert(0, str(_REPO / "tdd" / "tools" / "lib"))
 sys.path.insert(0, str(_REPO / "firmware" / "lib"))
 sys.path.insert(0, str(_REPO / "tdd" / "shared"))

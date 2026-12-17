@@ -64,7 +64,7 @@ from pathlib import Path
 
 # `tdd/ee-tiny/run_picolibc_clock_probe.py` ⇒ 仓库根在 2 层之上。
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(_REPO_ROOT / "sdd" / "flow"))
 import paths  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "tools" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "shared"))

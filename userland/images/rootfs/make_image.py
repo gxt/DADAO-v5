@@ -49,7 +49,7 @@ if str(_REPO) not in sys.path:
 sys.path.insert(0, str(_HERE))
 
 from build_rootfs import build_manifest  # noqa: E402
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 
 #: EROFS start inside sd.img.  0 = the whole block device is the filesystem
 #: (no partition table, no FAT, no reserved area).  Kept as a named constant so

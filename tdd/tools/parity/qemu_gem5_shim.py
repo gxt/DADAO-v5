@@ -53,7 +53,7 @@ _REPO_FOR_IMPORT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 if _REPO_FOR_IMPORT not in sys.path:
     sys.path.insert(0, _REPO_FOR_IMPORT)
-from tools.infra import heartbeat  # noqa: E402
+from sdd.flow import heartbeat  # noqa: E402
 
 USAGE = """usage: qemu_gem5_shim.py [QEMU system argv subset]
   -M|-machine kaiwu-tiny | kaiwu-vast[,bootrom-image=PATH][,cache-model=on|off]

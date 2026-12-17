@@ -14,5 +14,5 @@ DADAO 的 LLVM 后端（MC 层 + 后续 CodeGen）。上游基线与补丁序列
 
 ```
 make check              # 含 check-patch-tree（五断言）
-python3 tools/infra/check_patch_tree.py
+python3 sdd/flow/check_patch_tree.py
 ```

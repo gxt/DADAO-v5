@@ -36,7 +36,7 @@
 ## 3. 并行与资源
 
 - **写者互斥**：同一 **worktree** 同一时刻一个写者；同一**组件**（`.work/source/<name>` 与 `hdl/<name>/`）同一时刻一个写者；**台账与 `master` 合并只有主会话写**。
-- **共享源树单写者**：`.work/source/<c>` 只由**合并**动作（主会话）或**节点引导**（单写者，`bootstrap_node.sh` 自证 token）写；任务在 `tools/infra/private_source.sh <c> <task-id>` 的私有树里 apply/导出/构建（尚无私有覆盖的构建脚本会显式拒绝，见 Process-01 §7.1），共享树只读。
+- **共享源树单写者**：`.work/source/<c>` 只由**合并**动作（主会话）或**节点引导**（单写者，`bootstrap_node.sh` 自证 token）写；任务在 `sdd/flow/private_source.sh <c> <task-id>` 的私有树里 apply/导出/构建（尚无私有覆盖的构建脚本会显式拒绝，见 Process-01 §7.1），共享树只读。
 - **多会话并行**：同一主仓可能有别的会话在派单/合并。改共享文件（台账、`issues-*.yaml`、根 `README`、`Makefile`、`MEMORY`）前先 `git log --oneline -5` + `git worktree list`；发现非本会话 worktree ⇒ 这些文件串行、合并前 rebase、合并后重跑受影响门控。
 - **默认可并行（用户 2026-12-03）**：派单前先按「文件/组件不相交」切片，**能并行的一律同时派**；大件（>100 文件）按组件/目录拆成多个 shard 分支并行做，完成后合并；依赖链用 **stacked**（上游 engineer 完成即基于其分支开工），不等复核/合并。串行只允许三类理由：同一 worktree、同一组件、同改共享文件；「等测试空窗」必须写出具体冲突路径（共享 sysroot/安装根/源树），否则视为无据串行。**「参照物」（期望值/基线/差分基准）的变更与「用它验收」的任务必须串行**（ISS-395）。
 - **并发上限**：同时在跑的子代理 **≤ 8**；同改共享文件（`sdd/data/`、`Makefile`、`tdd/inst/`、`sdd/spec/SimRISC-0x` 等）的任务**一律串行**。
@@ -66,7 +66,7 @@
 - **复核分档**：小改（≤3 文件/单点语义）≤**20 min**、中改 ≤**40 min**、大改/组件/契约 ≤**60 min**、**HDL/长跑（RTL 仿真 / 全量 274 / 综合实现 / 板上批）≤90 min**；派单必须写档位与时限；超时主会话按档位收窄或改派，不得静默等待。
 - **长跑证据不重跑全量**：reviewer 对长跑类证据做「**输入绑定**（`check-patch-tree` 该组件 0 problem、`--source-state` E1、sim/BootROM/工具链 md5 与记录一致）+ **随机抽样 1–2 例**（reviewer 自选，不接受 engineer 指定）+ **一次反例注入**」；**全量复跑交 `longrace`（夜间）**。输入不一致 ⇒ 证据无效、退回重跑；只有触及「共享 sim / 补丁集输入 / 契约语义」时才要求全量或重建后单例冒烟。
 - **重建成本**：仅「编译输入」变化才重建（组件补丁/源码变更）；改 MC（`.td`/InstrInfo）后**必须 `make install-host`**；禁只重建不装、禁手工 `cp` 进制安装根（例外须记理由+md5+补装）。
-- **组件补丁重建**：合入组件补丁后增量 `build-<c>` **不重放**补丁；须 `tools/infra/replay_source.sh <c>`（重置源树到 manifest base → 应用 master 补丁集 → `--source-state <c>` 复核；该脚本自证单写者 token）→ rebuild，判据 `check-patch-tree` 该组件段 0 problem。
+- **组件补丁重建**：合入组件补丁后增量 `build-<c>` **不重放**补丁；须 `sdd/flow/replay_source.sh <c>`（重置源树到 manifest base → 应用 master 补丁集 → `--source-state <c>` 复核；该脚本自证单写者 token）→ rebuild，判据 `check-patch-tree` 该组件段 0 problem。
 - **大文件下载**：国外站较大软件先查教育网镜像、逐候选测速、给出建议，由**用户确定**下载源；有 release/tag 默认浅下载但仍先问。
 
 ## 5. 文档与知识
@@ -126,4 +126,4 @@
 - **禁辩解型注释**：为现状找理由的句子（「这样更合理 / 已够用 / 与 X 一致 / 以后可… / 为了…才…」）一律删；代码改了就改注释，不替旧行为辩护。
 - **禁复述语义**：照抄代码的注释（`i++ // 自增`、`// 返回结果`）删。
 - **禁出处装饰**：注释与文档正文不写任务号、人名、日期；审计链只留 `.tao/**` 与组件 `changelog.md`。
-- **任务号禁令**：代码/工具/测试/文档正文内不得出现 `mNN-<module>-NNN` 与 `(INFRA|SPEC|TESTCASES|LLVM|QEMU|INTEG|GEM5|USERLAND|LINUX|GOLDEN)-NNN`；`tools/infra/check_task_number_refs.py` 盘查（默认 report-only，`--check` 命中 rc=1；接入 L1 由瘦身批收尾任务执行）。
+- **任务号禁令**：代码/工具/测试/文档正文内不得出现 `mNN-<module>-NNN` 与 `(INFRA|SPEC|TESTCASES|LLVM|QEMU|INTEG|GEM5|USERLAND|LINUX|GOLDEN)-NNN`；`sdd/flow/check_task_number_refs.py` 盘查（默认 report-only，`--check` 命中 rc=1；接入 L1 由瘦身批收尾任务执行）。

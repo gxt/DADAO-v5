@@ -70,8 +70,8 @@ REPO_ROOT = os.path.normpath(
 )
 
 # Install root (ADR-0016 D9): resolve the host toolchain bin from the single
-# source of truth (D7, tools/infra/paths.py) instead of hardcoding .work/build.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+# source of truth (D7, sdd/flow/paths.py) instead of hardcoding .work/build.
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))
@@ -115,7 +115,7 @@ DEFAULT_LLVM_OBJCOPY = os.path.join(_TOOLCHAIN_BIN, "llvm-objcopy")
 DEFAULT_QEMU = os.path.join(_TOOLCHAIN_BIN, "qemu-system-dadao")
 # Fixed Kaiwu-Tiny BootROM firmware (`make build-bootrom`; the same image
 # `bootrom-image` takes, sdd/spec/Kaiwu). Resolved through the single
-# source of truth for test artifacts (ADR-0016 D6/D7, tools/infra/paths.py), the
+# source of truth for test artifacts (ADR-0016 D6/D7, sdd/flow/paths.py), the
 # same way toolchain/tests/unit/llvm/e2e/lit/lit.cfg.py's `%bootrom` is.
 # the legacy 56-byte `-bios` blob is no longer used by this gate.
 DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir() / "bootrom" / "tiny"
@@ -124,7 +124,7 @@ DEFAULT_CRT0 = "tdd/ee-user/crt0_user.s"
 DEFAULT_VECTORS_DIR = "toolchain/tests/unit/llvm/codegen"
 DEFAULT_EXPECTED = "toolchain/tests/unit/llvm/codegen/expected.yaml"
 # Work dir under the SDK test-artifacts root (ADR-0016 D6), resolved through
-# the single source of truth (D7, tools/infra/paths.py); never hardcoded.
+# the single source of truth (D7, sdd/flow/paths.py); never hardcoded.
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "codegen-e2e")
 DEFAULT_TIMEOUT = 30
 

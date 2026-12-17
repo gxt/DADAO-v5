@@ -24,7 +24,7 @@ cd "$ROOT"
 BUILD=.work/build/rootfs
 JOBS=${JOBS:-32}
 BUSYBOX_SRC=${BUSYBOX_SRC:-.work/source/busybox}
-IMAGES=$(python3 tools/infra/paths.py images_dir)
+IMAGES=$(python3 sdd/flow/paths.py images_dir)
 BUILDROOT_SRC=""
 DL_DIR=""
 SKIP_TARGET=0

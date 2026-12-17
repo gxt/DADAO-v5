@@ -1,7 +1,7 @@
 # 里程碑归档规范
 
 > **状态**：生效（2026-12-16 修订）｜**上位依据**：无——属**工程过程规范**（可逆、单模块、无外部契约，不命中 ADR 判据，见 `sdd/process/Process-03`）。
-> **机器门控**：`tools/infra/check_archive.py`（`make check-archive`，**L1**）——结构 / 册字段 / README 三节对应 / issues 快照逐项机械判定，`--self-test` 提供可达 FAIL；判定口径以脚本为准，本规范给规则与理由。
+> **机器门控**：`sdd/flow/check_archive.py`（`make check-archive`，**L1**）——结构 / 册字段 / README 三节对应 / issues 快照逐项机械判定，`--self-test` 提供可达 FAIL；判定口径以脚本为准，本规范给规则与理由。
 > **首个实例**：M1 归档，见 `.tao/archive/M1/`；**模板实例**：M9/M10（五节齐全）。
 > **关键词**：本规范用「**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）」表达规范性等级。
 
@@ -61,7 +61,7 @@
    - **归档任务自归档**（用户裁定 2026-10-05）：**归档任务自身归入其所归档的里程碑**——最后一步 `git mv` 自身入该里程碑 archive；历史遗漏回溯补入。
 2. **任务流水**：日期 ≤ 该里程碑**达成日**的「已验证」表行（活台账列 `| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |`；原名 `changelog.md` 条目）**冻结到归档 README 的「任务流水（冻结）」**（归档流水表列固定 `| 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |`，搬入时补状态 `已验证` 并规范化），并从 `milestones.md` 删除（「原台账处理」），不得保留 `（登记）`。**「待开始（未开工）」与「进行中（已提交待验收 / 待返工）」表的行不归档**——前者无完成时间、不属历史；后者尚未落地，随里程碑迁移后在新里程碑重判。
 3. **`MEMORY.md` 行**：内容「纯该里程碑」的行（如「M<i> 实现」「M<i> 任务规划」及纯里程碑期的模块状态行）；**混合**了后续里程碑内容的行（如「M1 完成 + M2 过渡」）**不整行归档**，只归档其中纯里程碑部分（必要时人工拆分，不机械切行）。摘要进 README 的「MEMORY 摘录」。
-4. **`issues-*.yaml` 的 `closed` 项**：以 `closed_in` 字段（形如 `M13`）**直接取集**——关闭时即写定所属里程碑，归档时按 `closed_in == M<i>` 过滤，**不再靠 `resolved_by` 的提交日反推**；`resolved_by` 只作溯源。`closed` 缺 `closed_in` 或非法 ⇒ `check_issues` FAIL（L1）。抽取工具：`tools/infra/archive_issues.py --milestone M<i> [--write PATH | --check PATH]`。原文：`resolved_by` 对应任务**提交日 ≤ 该里程碑达成日**的 `closed` issue（即**里程碑阶段**关闭项）。提取为 archive 的**台账快照**（「落点与结构」/「原台账处理」）；**达成日之后**（含过渡期 `M<i>→M<i+1>`、由后续任务关闭）的项**不归档**，留在活台账。
+4. **`issues-*.yaml` 的 `closed` 项**：以 `closed_in` 字段（形如 `M13`）**直接取集**——关闭时即写定所属里程碑，归档时按 `closed_in == M<i>` 过滤，**不再靠 `resolved_by` 的提交日反推**；`resolved_by` 只作溯源。`closed` 缺 `closed_in` 或非法 ⇒ `check_issues` FAIL（L1）。抽取工具：`sdd/flow/archive_issues.py --milestone M<i> [--write PATH | --check PATH]`。原文：`resolved_by` 对应任务**提交日 ≤ 该里程碑达成日**的 `closed` issue（即**里程碑阶段**关闭项）。提取为 archive 的**台账快照**（「落点与结构」/「原台账处理」）；**达成日之后**（含过渡期 `M<i>→M<i+1>`、由后续任务关闭）的项**不归档**，留在活台账。
 > **拆册后的清理顺序（用户 2026-11-25）**：① `--check PATH` 在**删除前**做一次性逐字节核对；② 核对通过后把该里程碑的 `closed` 项**从活台账删除**（`issues-left` 只留未解决项；其余各 `issues-mNN` 在收尾时同样清空）；③ 删除后用 `--verify PATH` 对快照做离线自检（行数 / ID 唯一 / 计数行一致）——`--check` 已不再适用于清理过的里程碑。
    - **判据来源**：`resolved_by` 内嵌任务 ID（旧式编号）；其提交日以 `git log --grep <taskID>` 或该 ID 的侧记日期确定，**不得**凭印象；边界（达成日当天）以「≤ 达成日」为准。
    - **灰区不计**：达成日之后、但属「上一里程碑范围收窄」的关闭项（如 M1 的 `fence` 移出、`rela.si` 删除，均 2026-09-23~30）**不计**里程碑阶段（用户裁定：灰区不算）。
@@ -140,7 +140,7 @@
 ## 8. 验收与纪律
 
 - **门控**：`make check-archive` 已挂 **L1**（`make check` 默认包含）；`--self-test` 必须 rc=0（基线 PASS + 13 类注入 FAIL，各自可达）。
-- **最终态（归一后）**：`python3 tools/infra/check_archive.py` **严格默认**、无过渡 flag；**须 rc=0**（M1–M10 全部归档结构/册字段/五节/流水/issue 快照齐备）。M2 两册状态括注已移入 `> **状态注记**`；原 `notes/` 5 份已并入 `m7-retrospective.md` 附录 A–E；M9/M10 README 五节齐全、流水已冻结。
+- **最终态（归一后）**：`python3 sdd/flow/check_archive.py` **严格默认**、无过渡 flag；**须 rc=0**（M1–M10 全部归档结构/册字段/五节/流水/issue 快照齐备）。M2 两册状态括注已移入 `> **状态注记**`；原 `notes/` 5 份已并入 `m7-retrospective.md` 附录 A–E；M9/M10 README 五节齐全、流水已冻结。
 - **归档授权（MUST，用户 2026-12-16 裁定）**：归档必须经用户明确同意；未获同意不得执行归档（不得先归档后补报）；同意前仅可做归档前遗留梳理、运行期清理与盘点。
 - **运行期现场（MUST）**：归档前清理已归档任务的 `/tmp/opencode/<任务ID>/`、`.work/private/<任务ID>/` 与陈旧未归属运行期目录（按 §3 步骤 8，排除在跑任务）；`make check`（含 `check-temp-dirs`/`check-private-dirs`/`check-run-artifacts`/`check-test-artifacts`）须 EXIT 0。
 - **根 README 描述段（MUST）**：仓库根 `README.md` 除里程碑表行外，必须有该里程碑的详细描述段（不只表格；内容见 §7）；旧归档以历史为准，新归档按此执行。

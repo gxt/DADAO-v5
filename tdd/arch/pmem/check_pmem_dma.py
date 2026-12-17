@@ -42,7 +42,7 @@ _ARCH = _HERE.parents[1]               # tdd/arch
 _REPO = _HERE.parents[3]               # 仓库根
 
 for _sub in (("tdd", "shared"), ("tdd", "arch"), ("tdd", "tools", "lib"),
-             ("tools", "infra"), ("tdd", "arch", "pmem")):
+             ("sdd", "flow"), ("tdd", "arch", "pmem")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)

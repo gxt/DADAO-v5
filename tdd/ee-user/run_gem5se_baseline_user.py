@@ -59,7 +59,7 @@ import types
 
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 import manifest_data  # noqa: E402
 
 SUITES = ("libc-test", "llvm-ts", "embench")

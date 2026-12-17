@@ -24,7 +24,7 @@
   `tdd/tset/embench/`；门控 `check-tset-{libc,llvm,embench}-smoke`。
 - **P6 收口**：删旧入口三目录与旧 Make 目标名；共享 glue →
   `tdd/shared/{crt0,linker,runtime}/`；集成驱动 → `tdd/tools/{unit,tset}/` +
-  `tools/infra/`；门控重写（L2/L3）+ `longrace` / `clean-tests` / `test-repro`。
+  `sdd/flow/`；门控重写（L2/L3）+ `longrace` / `clean-tests` / `test-repro`。
   原顶层 `e2e/` 于 P6 未动；该目录已归 `toolchain/tests/unit/llvm/e2e/`（工具链 E2E 属 unit）。
 - **执行环境资产（2026-11-17）**：按执行环境重新归口——Tiny 专属脚本/固件/lds →
   `tdd/ee-tiny/`；qemu-user / gem5 SE 的脚本、crt0、runtime、
@@ -189,7 +189,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 ## 3. 生成物去哪
 
-**现状**：全部落 `.dadao/tests/`（`userland/.manifests.toml 的 [install_dirs]` 的 `test_artifacts_dir`，经 `tools/infra/paths.py` 解析；**禁硬编码**）。
+**现状**：全部落 `.dadao/tests/`（`userland/.manifests.toml 的 [install_dirs]` 的 `test_artifacts_dir`，经 `sdd/flow/paths.py` 解析；**禁硬编码**）。
 
 | 产物 | 目录 |
 |---|---|

@@ -36,7 +36,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 for _p in (_ROOT / "tdd" / "tools" / "lib",
            _ROOT / "tdd" / "shared",
            _ROOT / "tdd" / "ee-tiny",
-           _ROOT / "tools" / "infra"):
+           _ROOT / "sdd" / "flow"):
     sys.path.insert(0, str(_p))
 
 import inst_expected  # noqa: E402

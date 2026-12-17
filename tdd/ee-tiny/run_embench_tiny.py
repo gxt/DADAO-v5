@@ -92,8 +92,8 @@ REPO_ROOT = os.path.normpath(
 )
 
 # Install root: resolve tools from the single source of truth
-# (tools/infra/paths.py) instead of hardcoding .dadao/.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+# (sdd/flow/paths.py) instead of hardcoding .dadao/.
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))

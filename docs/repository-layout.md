@@ -15,7 +15,7 @@ DADAO-v5 仓库布局与一次性工作区（`.work/`）约定。
 - `hdl/`：**硬件描述层**——`chipyard/`（**树形补丁集** `patches/<上游相对路径>.patch`，一文件一补丁；子模块补丁集在 `chipyard/submodules/<子模块 path>/{series,patches/}`，manifest `[[component.submodule_patch]]` 声明，规范见 `sdd/process/Process-01「子模块（submodule）的获取、镜像与补丁集」`）、`board-genesys2/`（板级外壳）、`fesvr/`（主机前端补丁树）、`hdl/tools/chipyard/`（平台探针/生成器/判据）与 `hdl/tools/lib/chipyard_engine.py`（Verilator-harness 运行入口）；入口见 `hdl/README.md`。**测试集补丁集**（只改测试语料的套件）随套件落在 `tdd/tset/<suite>/`（同形态 `patches/` + `series` + `README.md`/`changelog.md`；台账 = `hdl/*/changelog.md` + `tdd/tset/*/changelog.md`）。**镜像层自有组件**（busybox、Buildroot）的补丁树在 `userland/<name>/{patches,series,README.md,changelog.md}`（同形态同规，`ADR-0071` D2/D3），台账并入 `userland/*/changelog.md`。规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
 - `toolchain/`：**工具链层**（LLVM/musl/picolibc）——组件补丁树（`llvm-project/`、`musl/`、`picolibc/`）、测试资产（`toolchain/tests/unit/{llvm,picolibc}/`、`toolchain/tests/tset/{libc-test,llvm-ts}/`）与专用脚本（`toolchain/tools/llvm/`、`toolchain/tools/infra/{build_musl,build_picolibc,check_musl_freshness,test_picolibc_smoke}.py`）；入口见 `toolchain/README.md`。`hdl/` 只保留平台/系统类组件（chipyard）。
 - `sim/`：**仿真器层**（QEMU/gem5）——组件补丁树（`sim/qemu/`、`sim/gem5/`）、驱动与检查脚本（`sim/tools/{qemu,gem5}/`）、单元测试（`sim/tests/unit/gem5/`）；入口见 `sim/README.md`。上游基线与补丁序列仍由 `一级 .manifests.toml 的 [[component]] 段` 锁定，`patch_dir`/`patch_series` 指向 `sim/`。
-- `tools/<module>/`：各模块工具脚本（`tools/infra/` 含 fetch / 准备 / 校验 / 状态等，Python 标准库）；平台专属脚本在 `hdl/tools/`。
+- `sdd/flow/`：流程与治理工具（fetch / 准备 / 校验 / 状态等，Python 标准库）；测试域与规范域工具分别在 `tdd/tools/`、`sdd/tools/`，平台专属脚本在 `hdl/tools/`。
 - `sdd/data/`：**规范派生的机器可读数据**（编码表、合法性规则、ABI）；**人读契约正文在 `sdd/contracts/`（归一化叙述，为其源）——本目录是它的派生投影**。
 - `sdd/tools/`：规范校验 / 生成工具（`check_*` / `gen_*`）；`sdd/process/`：工程流程规范 `Process-01`–`Process-09`。
 - `docs/`：**仓库级索引（如本布局说明）+ `DDLN/` 讲义素材**——面向「**给别人看**」；技术规范在 `sdd/spec/`、结论/口径在 `.tao/knowledge/`（三分界口径见 `AGENTS.md`）。索引 `docs/README.md`。
@@ -39,7 +39,7 @@ DADAO-v5 仓库布局与一次性工作区（`.work/`）约定。
 
 ## 持久对象库 `.cache/`（整体忽略，不入库）
 
-`.cache/<name>.git` 存放上游组件的 **bare mirror（本地对象库）**，`.cache/refs/<id>.git` 存放参考仓库的 bare mirror，分别由 `tools/infra/fetch.py` / `tools/infra/fetch_refs.py`
+`.cache/<name>.git` 存放上游组件的 **bare mirror（本地对象库）**，`.cache/refs/<id>.git` 存放参考仓库的 bare mirror，分别由 `sdd/flow/fetch.py` / `sdd/flow/fetch_refs.py`
 `.cache/submodules/<由 path 派生的名字>.git` 存放**带子模块组件所需的子模块镜像**（当前为 chipyard 的 `lite ∪ dadao_extra` 并集：29 个上游最小集 + `toolchains/riscv-tools/riscv-isa-sim`，由 `hdl/.manifests.toml 的 [submodules]` 锁定），由 `fetch.py --populate-submodules` 建立、`sync_cache.py` 校验并在节点间分发；子模块的获取与镜像规则见 `sdd/process/Process-01「子模块（submodule）的获取、镜像与补丁集」`。
 首次 `git clone --mirror` 下载一次、以后只增量 `git fetch`。`.cache/` **持久保留**（`clean_work`
 不删除），使 `.work/` 下的工作树即使被清空也能从本地 mirror 重建、无需重新下载大仓库。
@@ -47,7 +47,7 @@ DADAO-v5 仓库布局与一次性工作区（`.work/`）约定。
 ## 参考仓库工作树 `.cache/refs/`（整体忽略，不入库）
 
 `.cache/refs/<id>/` 存放**参考仓库的只读工作树**（`DADAO-0628`、`DADAO`），由
-`tools/infra/fetch_refs.py` 按 `根 .manifests.toml 的 [[reference]]` 的 `path` 从
+`sdd/flow/fetch_refs.py` 按 `根 .manifests.toml 的 [[reference]]` 的 `path` 从
 `.cache/refs/<id>.git` 本地克隆并 detach 到锁定 `head`；`make fetch-refs` 幂等重建。
 
 - 定位：**长期只读**的工程经验参考（上游已停止更新），**不随 `clean-work` 删除**，与一次性工作区 `.work/` 明确区分。

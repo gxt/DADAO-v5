@@ -196,7 +196,7 @@ def default_env(repo_root):
 
 
 def _shared_guard_available():
-    """True when ``tools/infra/writer_guard.py`` provides the run-wide guard.
+    """True when ``sdd/flow/writer_guard.py`` provides the run-wide guard.
 
     adds a *read* guard (`start_guard`/`finish_guard`) that hashes
     every binary a batch reads at start and at end and fails when one changed --

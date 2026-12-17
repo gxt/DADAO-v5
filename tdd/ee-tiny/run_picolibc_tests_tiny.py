@@ -105,7 +105,7 @@ from pathlib import Path
 # `tdd/ee-tiny/run_picolibc_tests_tiny.py`（从 `tdd/tools/` 迁入）
 # ⇒ 仓库根在 2 层之上；驱动仍复用 `tools/{infra,testcases/lib}` 的共享件。
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(_REPO_ROOT / "sdd" / "flow"))
 import paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "tools" / "lib"))

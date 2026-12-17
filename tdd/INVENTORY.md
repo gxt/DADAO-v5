@@ -24,7 +24,7 @@
 > `check-tset-{libc,llvm,embench}-smoke`（L2）。
 > **P6 收口**：`tdd/scripts/`、`tdd/qemu/` 已删除；共享
 > glue → `tdd/shared/{crt0,linker,runtime}/`；集成驱动 → `tdd/tools/{unit,tset}/` +
-> `tools/infra/`；旧 Make 目标名已删。
+> `sdd/flow/`；旧 Make 目标名已删。
 > **P6 后清理**：顶层 `e2e/` → `toolchain/tests/unit/llvm/e2e/`；
 > 旧 `llvm/` 迁移期符号链接与旧 `min_rom_probe_*` 薄 wrapper 已删除；
 > 5 个用例目录的 `.gitkeep` 与 `__pycache__` 已清。
@@ -162,7 +162,7 @@
 | `libc-argv-dynamic/` | 14 | 1.1 M | **无脚本**（同上） | **否** | 孤儿 |
 | `probes/` | 0 | 4 K | `min_rom_probe_*.py` 的 `--work-dir` 默认 | 是 | 空目录 |
 
-**清理现状（事实）**：`make clean-work`（`tools/infra/clean_work.py`）**只删 `.work/`**，**不碰 `.dadao/tests/`**；仓库**没有** `clean-tests` 一类目标 ⇒ 1.2 G 只能手工 `rm -rf`，且无「哪些可安全删」的清单（本表即候选清单）。
+**清理现状（事实）**：`make clean-work`（`sdd/flow/clean_work.py`）**只删 `.work/`**，**不碰 `.dadao/tests/`**；仓库**没有** `clean-tests` 一类目标 ⇒ 1.2 G 只能手工 `rm -rf`，且无「哪些可安全删」的清单（本表即候选清单）。
 
 ---
 

@@ -82,7 +82,7 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
 ```
 
 - `<bootrom.bin>` = `make build-bootrom` 产物 `.dadao/tests/bootrom/bootrom.bin`，经
-  `tools/infra/paths.py::test_artifacts_dir()` 解析（**禁硬编码**）。
+  `sdd/flow/paths.py::test_artifacts_dir()` 解析（**禁硬编码**）。
 - `<vector>.bin` 由**自有工具链** `llvm-mc` + `llvm-objcopy -O binary --only-section=.text` 产生。
 - `-chardev file,...` + `chardev=semi`：把 semihosting 控制台（`WRITEC`/`WRITE0`）落到文件供
   比对（`target=native` 无 chardev 时输出到 stderr，不可直接判定）。

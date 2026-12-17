@@ -109,8 +109,8 @@ if _ARCH_SHARED not in sys.path:
     sys.path.insert(0, _ARCH_SHARED)      # `node_probe_prelude.py`（跨 scope 共享）
 if os.path.join(_REPO, "tdd", "tools", "lib") not in sys.path:
     sys.path.insert(0, os.path.join(_REPO, "tdd", "tools", "lib"))
-if os.path.join(_REPO, "tools", "infra") not in sys.path:
-    sys.path.insert(0, os.path.join(_REPO, "tools", "infra"))
+if os.path.join(_REPO, "sdd", "flow") not in sys.path:
+    sys.path.insert(0, os.path.join(_REPO, "sdd", "flow"))
 if os.path.join(_REPO, "tdd", "shared") not in sys.path:
     sys.path.insert(0, os.path.join(_REPO, "tdd", "shared"))
 if os.path.join(_REPO, "tdd", "arch") not in sys.path:

@@ -41,7 +41,7 @@ import sys
 REPO_ROOT = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 )
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))
 import machine_profile  # noqa: E402
 import paths  # noqa: E402

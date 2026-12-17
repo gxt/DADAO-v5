@@ -100,7 +100,7 @@ from pathlib import Path
 import report_io
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
 sys.path.insert(0, str(REPO_ROOT / "tdd" / "tools"))
 import sampling  # noqa: E402
 import writer_guard  # noqa: E402
@@ -207,7 +207,7 @@ def _tool_entry(path: Path) -> dict:
     if not path.is_file():
         entry["id"] = None
         return entry
-    sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+    sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
     import toolchain_id  # noqa: PLC0415
 
     kind, value = toolchain_id.content_id(path)
@@ -216,7 +216,7 @@ def _tool_entry(path: Path) -> dict:
 
 
 def toolchain_summary() -> dict:
-    sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+    sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
     import paths  # noqa: PLC0415
 
     bin_dir = paths.host_toolchain_bin()

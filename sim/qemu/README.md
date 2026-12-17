@@ -28,5 +28,5 @@ DADAO 的 QEMU 目标（CPU 模型 + 解码 + 标量执行 + 裸机测试机）�
 
 ```
 make check              # 含 check-patch-tree（五断言）
-python3 tools/infra/check_patch_tree.py
+python3 sdd/flow/check_patch_tree.py
 ```

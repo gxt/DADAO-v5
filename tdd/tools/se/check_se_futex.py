@@ -36,7 +36,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
-sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
 import paths as _paths  # noqa: E402
 
 PROBE = Path(__file__).resolve().parent / "futex_probe.c"

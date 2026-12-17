@@ -39,7 +39,7 @@ vmlinux（内嵌 boot initramfs：/init 挂 /dev/dadao-blk0、switch_root）┘
 ```sh
 # 一次性：工具链与源树
 make install-host && make fetch
-tools/infra/private_source.sh busybox <task-id>   # 带 v5 补丁集的私有 busybox 树
+sdd/flow/private_source.sh busybox <task-id>   # 带 v5 补丁集的私有 busybox 树
 
 # 镜像 + 启动内核
 userland/images/rootfs/build.sh \
@@ -54,7 +54,7 @@ python3 userland/images/rootfs/boot.py --engine qemu \
 **产物与构建树分离**：五个最终产物——`rootfs.erofs`、
 `sd.img`、`manifest.json`（镜像）、`initramfs.cpio`、`vmlinux`——默认写到
 `images_dir`（`userland/.manifests.toml 的 [install_dirs]` 的 `.dadao/images`，经
-`tools/infra/paths.py` 解析，构建脚本不硬编码），可用 `build.sh --out DIR` 覆盖。
+`sdd/flow/paths.py` 解析，构建脚本不硬编码），可用 `build.sh --out DIR` 覆盖。
 `--build-dir`（默认 `.work/build/rootfs`）只留运行期中间物：Buildroot 树/`output`、
 boot initramfs 的 manifest、内核构建树与 mkfs/fsck 日志。
 

@@ -32,7 +32,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DRIVER = os.path.join(HERE, "run_llvm_ts_user.py")
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools"))
 # HERE 最后插入 ⇒ 优先于旧路径薄 wrapper（同名模块）
 sys.path.insert(0, HERE)

@@ -55,7 +55,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _R = _HERE.parents[2]
-sys.path.insert(0, str(_R / "tools" / "infra"))
+sys.path.insert(0, str(_R / "sdd" / "flow"))
 sys.path.insert(0, str(_R / "tdd" / "shared"))
 
 import paths  # noqa: E402

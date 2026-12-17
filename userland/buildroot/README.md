@@ -8,7 +8,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
 
 - **本目录不是上游源码树**（`ADR-0071 D2`：不建 `hdl/buildroot`）。上游只存在于
   运行期的 `.cache/buildroot.git`（裸镜像）与 `.work/source/buildroot`（一次性工作树），
-  由 `make fetch` / `python3 tools/infra/fetch.py` 建立（`shallow = true`，`--depth 1`
+  由 `make fetch` / `python3 sdd/flow/fetch.py` 建立（`shallow = true`，`--depth 1`
   取 tag `2025.02.20`）。
 - 版本锁定只在 `一级 .manifests.toml 的 [[component]] 段` 的 `buildroot` 条目（`repository` /
   `commit` / `shallow_ref`），本目录不重复记录版本。
@@ -23,7 +23,7 @@ M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 Git
 - 形态：`patches/<上游相对路径>.patch`（一文件一补丁、纯镜像），清单 `series`
   一行一个、按路径字典序；manifest 的 `patch_dir` / `patch_series` 指向本目录。
 - 规范正文：`sdd/process/Process-01-组件补丁组织与构建编排.md`；导出用
-  `tools/infra/make_patch.py buildroot`（从私有源树生成，**禁手改 `.patch`**），
+  `sdd/flow/make_patch.py buildroot`（从私有源树生成，**禁手改 `.patch`**），
   应用用 `apply_series.py`，校验用 `check_patch_tree.py`（三者不区分
   `hdl/` 与 `userland/`，路径全取自 manifest）。
 - **当前补丁**（`series` 18 条）：

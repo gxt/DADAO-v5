@@ -63,7 +63,7 @@ for _p in (_REPO, _REPO / "tdd" / "tools" / "lib",
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from tools.infra import paths as install_paths          # noqa: E402
+from sdd.flow import paths as install_paths          # noqa: E402
 from kernel.tools.linux import paths as linux_paths           # noqa: E402
 import gem5_se_engine as se                              # noqa: E402
 

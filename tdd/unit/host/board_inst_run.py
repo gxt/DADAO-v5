@@ -51,7 +51,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "tools" / "infra"))
+sys.path.insert(0, str(REPO / "sdd" / "flow"))
 sys.path.insert(0, str(REPO / "tdd" / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402

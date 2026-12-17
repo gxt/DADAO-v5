@@ -1,28 +1,28 @@
 # DADAO-v5 top-level orchestration.
 #
 # Make is the stable user interface (ADR-0002: .tao/adr/adr-0002-build-orchestration.md); the actual manifest/fetch/patch
-# logic is delegated to Python standard-library scripts under tools/infra/. All
+# logic is delegated to Python standard-library scripts under sdd/flow/. All
 # disposable data lives under .work/ (gitignored); persistent upstream mirrors
 # live under .cache/ and are never touched by clean-work.
 
 PYTHON ?= python3
 
 # Install/product directory paths — single source of truth from
-# userland/.manifests.toml [install_dirs] via tools/infra/paths.py.
+# userland/.manifests.toml [install_dirs] via sdd/flow/paths.py.
 # These are absolute, realpath-resolved paths.  To change them, edit the
 # manifest; do NOT hardcode paths here.
-REPO_ROOT          := $(shell $(PYTHON) tools/infra/paths.py repo_root)
-SDK_DIR            := $(shell $(PYTHON) tools/infra/paths.py sdk_dir)
-HOST_TOOLCHAIN_DIR := $(shell $(PYTHON) tools/infra/paths.py host_toolchain_dir)
-HOST_TOOLCHAIN_BIN := $(shell $(PYTHON) tools/infra/paths.py host_toolchain_bin)
-HOST_TOOLS_BIN     := $(shell $(PYTHON) tools/infra/paths.py host_tools_bin)
-TARGET_SYSROOT_DIR := $(shell $(PYTHON) tools/infra/paths.py target_sysroot_dir)
-PICOLIBC_SYSROOT_DIR := $(shell $(PYTHON) tools/infra/paths.py picolibc_sysroot_dir)
-TEST_ARTIFACTS_DIR := $(shell $(PYTHON) tools/infra/paths.py test_artifacts_dir)
+REPO_ROOT          := $(shell $(PYTHON) sdd/flow/paths.py repo_root)
+SDK_DIR            := $(shell $(PYTHON) sdd/flow/paths.py sdk_dir)
+HOST_TOOLCHAIN_DIR := $(shell $(PYTHON) sdd/flow/paths.py host_toolchain_dir)
+HOST_TOOLCHAIN_BIN := $(shell $(PYTHON) sdd/flow/paths.py host_toolchain_bin)
+HOST_TOOLS_BIN     := $(shell $(PYTHON) sdd/flow/paths.py host_tools_bin)
+TARGET_SYSROOT_DIR := $(shell $(PYTHON) sdd/flow/paths.py target_sysroot_dir)
+PICOLIBC_SYSROOT_DIR := $(shell $(PYTHON) sdd/flow/paths.py picolibc_sysroot_dir)
+TEST_ARTIFACTS_DIR := $(shell $(PYTHON) sdd/flow/paths.py test_artifacts_dir)
 
 # Non-empty guard: abort if any path variable is empty (manifest missing/corrupt).
 _install_dir_vars = REPO_ROOT SDK_DIR HOST_TOOLCHAIN_DIR HOST_TOOLCHAIN_BIN HOST_TOOLS_BIN TARGET_SYSROOT_DIR PICOLIBC_SYSROOT_DIR TEST_ARTIFACTS_DIR
-$(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check userland/.manifests.toml [install_dirs] and tools/infra/paths.py)))
+$(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check userland/.manifests.toml [install_dirs] and sdd/flow/paths.py)))
 
 # Component source/build trees (all under the disposable .work/ root). The
 # llvm source is the monorepo checkout with its `llvm/` project subdirectory.
@@ -30,7 +30,7 @@ $(foreach v,$(_install_dir_vars),$(if $($v),,$(error $v is empty — check userl
 # DADAO_SOURCE_ROOT is the shared component checkout root and has a single
 # write owner: the merge action (main session, AGENTS.md §3).  Every component
 # source path below derives from it; a task points it at its private tree
-# (`tools/infra/private_source.sh <c> <task-id>` prints the export line) rather
+# (`sdd/flow/private_source.sh <c> <task-id>` prints the export line) rather
 # than writing the shared one.  The default value is unchanged.
 DADAO_SOURCE_ROOT ?= .work/source
 # Python tools read the same override; pass it only when it differs from the
@@ -117,7 +117,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 # `python3 tdd/tools/...`）一无所知。
 #
 # 写者侧：`WRITER_TARGET_COMPONENTS`（**单一真源**：目标 → 组件）里的每个目标由
-# `tools/infra/writer_guard.py run` 包一层 —— 在**持锁开始写之后**落状态文件
+# `sdd/flow/writer_guard.py run` 包一层 —— 在**持锁开始写之后**落状态文件
 # `$(WRITER_STATE_DIR)/<component>.json`（target/pid/host/start/duration/git_head），
 # 结束（finally + SIGTERM/INT/HUP）删除。同一 make 树内的嵌套写者（记录持有者
 # pid 是本进程祖先）直接放行、不重复登记、不覆盖外层记录。异常退出（SIGKILL /
@@ -128,10 +128,10 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 # 一次所读二进制的 md5，**结束 ≠ 启动 ⇒ FAIL**。规范见 sdd/process/Process-07 §2.1。
 WRITER_STATE_DIR    ?= $(SDK_DIR)/writers
 WRITER_DURATION     ?= 14400
-WRITER_GUARD_TOOL    = $(PYTHON) tools/infra/writer_guard.py
+WRITER_GUARD_TOOL    = $(PYTHON) sdd/flow/writer_guard.py
 comma               := ,
 # 目标 → 写者组件（`<target>:<component>[,<component>...]`）。组件集合 =
-# tools/infra/writer_guard.py 的 COMPONENTS；`install-host` 同时写安装根的 LLVM
+# sdd/flow/writer_guard.py 的 COMPONENTS；`install-host` 同时写安装根的 LLVM
 # 工具与 QEMU 二进制 ⇒ 两个组件。`check-writer-guards` 机械断言「所有写共享树的
 # 门控目标（build-*/install-*）都在本表里」「本表里的目标都在
 # $(GATE_LOCKED_TARGETS) 里」「组件名都真实存在」。
@@ -172,12 +172,12 @@ writer-wrapped    = $(if $(call writer-entry,$(1)),$(WRITER_GUARD_TOOL) run $(ad
 # 同一工作树内会写共享状态的目标 —— 构建树 `.work/build/**`、安装根 $(SDK_DIR)、
 # SDK 产物目录 $(TEST_ARTIFACTS_DIR) —— 以及跑这些写者的门控，全部**串行化**：
 # `GATE_LOCKED_TARGETS` 里每个名字都是**门控目标**（目标体 + 其前置在
-# `_locked-<name>`），由 tools/infra/gate_lock.py 在一个 flock(2) 上运行，锁文件
+# `_locked-<name>`），由 sdd/flow/gate_lock.py 在一个 flock(2) 上运行，锁文件
 # = $(GATE_LOCK)。这是 `ISS-229` 的机械化：L2 与 L3 并发曾读到瞬态不完整的安装根
 # ⇒ Embench 假 FAIL（`stddef.h not found`）；手动 `build-mc` 与 L2 内
 # `install-host` 并发 ⇒ 构建树写坏。规范见 sdd/process/Process-07 §2。
 #
-# 语义（细节 + 自测见 tools/infra/gate_lock.py）：
+# 语义（细节 + 自测见 sdd/flow/gate_lock.py）：
 #   * **嵌套放行**：同一 make 树内 `check-modules → check-arch-smoke → install-host →
 #     build-mc` 通过 DADAO_GATE_LOCK_HELD 直接通过（并由「持有者 pid 是本进程祖先」
 #     校验，环境标记本身不能关掉互斥），不会自锁。
@@ -189,7 +189,7 @@ writer-wrapped    = $(if $(call writer-entry,$(1)),$(WRITER_GUARD_TOOL) run $(ad
 GATE_LOCK          ?= $(REPO_ROOT)/.dadao/gate.lock
 GATE_LOCK_WAIT     ?= 3600
 GATE_LOCK_FAILFAST ?= 0
-GATE_LOCK_TOOL      = $(PYTHON) tools/infra/gate_lock.py
+GATE_LOCK_TOOL      = $(PYTHON) sdd/flow/gate_lock.py
 
 # 互斥面的**单一真源**（文档只指这里，不另列清单，避免漂移）。
 GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
@@ -251,7 +251,7 @@ longrace:
 # $(call component-enabled,<name>) exits 0 only when <name> is enabled in
 # first-level .manifests.toml [[component]] entries. Build targets use it to refuse to pretend
 # they built a component whose upstream commit is still pending.
-component-enabled = $(PYTHON) -c "import sys;sys.path.insert(0,'tools/infra');import manifest_data as m;c=m.load_components('.').get('$(1)');sys.exit(0 if c and c.get('enabled') else 1)"
+component-enabled = $(PYTHON) -c "import sys;sys.path.insert(0,'sdd/flow');import manifest_data as m;c=m.load_components('.').get('$(1)');sys.exit(0 if c and c.get('enabled') else 1)"
 
 help:
 	@echo "DADAO-v5 orchestration"
@@ -307,7 +307,7 @@ help:
 	@echo "  make check-builtins-freshness  compiler-rt builtins archive must be the one the current clang built (build-id sidecar), in every consumer copy (L1; ISS-293/INFRA-101t)"
 	@echo "  make install-host    Install needed tools: cross toolchain (clang/llc/ld.lld …) into \$$(HOST_TOOLCHAIN_BIN) + host lli into \$$(HOST_TOOLS_BIN); adr-0016 D3/D4/D5/D11"
 	@echo "  make install-host-private COMPONENT=<llvm|qemu|gem5> TASK_ID=<id>  Install that component into the task's private install root (symlink mirror; no shared gate lock); gem5 stages source-tree products + mirrors the llvm toolchain, chipyard is refused rc=2; m20-infra-004/006"
-	@echo "  make check-module COMPONENT=<c> TASK_ID=<id>  Run that component's module gates against the task's private source/build/install (mapping: tools/infra/module_gates.toml); m20-infra-004"
+	@echo "  make check-module COMPONENT=<c> TASK_ID=<id>  Run that component's module gates against the task's private source/build/install (mapping: sdd/flow/module_gates.toml); m20-infra-004"
 	@echo "  make check-module-gates  Validate module_gates.toml targets exist in the Makefile; m20-infra-004"
 	@echo "  make install-cfx-aliases  Copy sdd/data/cfx-aliases.txt to the build tree + install root only (no rebuild; LLVM-135t)"
 	@echo "  make clean-work      Remove generated .work content only"
@@ -405,29 +405,29 @@ help:
 	@echo "  make check-tasks  Report tasks with filled 完成区 but status still 待验收 (advisory; --strict to fail)"
 
 manifest-check:
-	@$(PYTHON) tools/infra/manifest_check.py
+	@$(PYTHON) sdd/flow/manifest_check.py
 
 doctor:
-	@$(PYTHON) tools/infra/doctor.py
+	@$(PYTHON) sdd/flow/doctor.py
 
 status:
-	@$(PYTHON) tools/infra/status.py
+	@$(PYTHON) sdd/flow/status.py
 
 fetch: manifest-check
-	@$(PYTHON) tools/infra/fetch.py
+	@$(PYTHON) sdd/flow/fetch.py
 
 fetch-refs: manifest-check
-	@$(PYTHON) tools/infra/fetch_refs.py
+	@$(PYTHON) sdd/flow/fetch_refs.py
 
 # E5: after applying, apply_series.py commits locally (message
 # "dadao: <component> patch series") so the worktree ends clean at base+1.
 apply-series: manifest-check
-	@$(SOURCE_ROOT_ENV)$(PYTHON) tools/infra/apply_series.py
+	@$(SOURCE_ROOT_ENV)$(PYTHON) sdd/flow/apply_series.py
 
 # 节点仓库同步（用户 2026-11-09）：每次远程任务后把 master 推到节点并恢复干净工作树。
 # 节点清单来自 DADAO_NODES；仓库路径来自 REPO（默认 ~/DADAO-v5）。
 sync-node-repo:
-	@tools/infra/sync_node_repo.sh
+	@sdd/flow/sync_node_repo.sh
 
 prepare: fetch apply-series
 
@@ -637,14 +637,14 @@ _locked-check-tiny-hmon:
 # mechanically rather than by convention (INFRA-099t / ISS-229): every target in
 # $(GATE_LOCKED_TARGETS) — install-host and the build-*/test-*/check* targets
 # that share the build trees, this install root and $(TEST_ARTIFACTS_DIR) — runs
-# under one flock(2) on $(GATE_LOCK) via tools/infra/gate_lock.py.  Independent
+# under one flock(2) on $(GATE_LOCK) via sdd/flow/gate_lock.py.  Independent
 # processes wait (bounded by GATE_LOCK_WAIT, rc=75 with the holder's pid/target
 # on timeout) or are refused at once with GATE_LOCK_FAILFAST=1; nested calls
 # from the same make tree pass through.  See sdd/process/Process-07 §2.
 HOST_LLVM_TOOLS = llvm-mc llvm-objdump llvm-objcopy llvm-readobj llvm-nm llvm-dwarfdump FileCheck not llc clang llvm-ar llvm-link llvm-config llvm-profdata llvm-size llvm-cov
 # Zero-copy aliases, `<link>:<target>` (both live in $(HOST_TOOLCHAIN_BIN)).
 # Single source of truth for the install aliases: the install recipe creates
-# them and tools/infra/check_install_tools.py asserts their shape.  Relative
+# them and sdd/flow/check_install_tools.py asserts their shape.  Relative
 # symlinks resolve inside the install root and cost no bytes, unlike
 # atomic-install (cp -aL) which would copy the (multi-GB) target again.
 #
@@ -729,7 +729,7 @@ COMPILER_RT_BUILD     ?= .work/build/compiler-rt-builtins
 # `<llvm-build>/<resource-rel>` -- a directory no consumer reads -- while the
 # copy the clang actually links stayed stale (and the freshness gate went red).
 # Every consumer below (build-builtins stage target, install-host destination,
-# and tools/infra/check_builtins_freshness.py, which splits the same probe) now
+# and sdd/flow/check_builtins_freshness.py, which splits the same probe) now
 # derives from this one variable, so the three copies cannot drift apart again.
 # The probe answers with an absolute path; it is reduced to the part below
 # `lib/clang/` (`<ver>/lib/<triple>/libclang_rt.builtins.a`), which is byte-for-
@@ -763,7 +763,7 @@ BUILTINS_ARCHIVE_SRC   = $(if $(BUILTINS_BUILD_REL),$(COMPILER_RT_BUILD)/$(BUILT
 # Why a producer sidecar (INFRA-101t): the gate used to order mtimes (archive
 # >= clang).  A deterministic relink after `touch one .td` moves clang's mtime
 # without changing its bytes, so the proxy demanded a full builtins rebuild
-# (LLVM-122t).  `tools/infra/toolchain_id.py --write` records the clang/ld.lld
+# (LLVM-122t).  `sdd/flow/toolchain_id.py --write` records the clang/ld.lld
 # **content identity** (GNU build-id) + the archive sha256 next to the build
 # product; `check-builtins-freshness` compares identity, not time.
 #
@@ -786,7 +786,7 @@ _locked-build-builtins: manifest-check build-mc build-lld
 	@test -f $(BUILTINS_ARCHIVE_SRC) || { echo "build-builtins: ERROR: archive not produced at $(BUILTINS_ARCHIVE_SRC)"; exit 1; }
 	@mkdir -p $(dir $(BUILTINS_BUILD_DST))
 	@$(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_BUILD_DST))
-	@$(PYTHON) tools/infra/toolchain_id.py --write $(COMPILER_RT_BUILD)/.dadao-builtins-toolchain --tool-dir $(LLVM_BUILD)/bin --archive $(BUILTINS_ARCHIVE_SRC)
+	@$(PYTHON) sdd/flow/toolchain_id.py --write $(COMPILER_RT_BUILD)/.dadao-builtins-toolchain --tool-dir $(LLVM_BUILD)/bin --archive $(BUILTINS_ARCHIVE_SRC)
 	@echo "build-builtins: PASS"
 
 # clang++ (INFRA-056t): the C++ driver is the *same binary* as the C driver
@@ -798,7 +798,7 @@ _locked-build-builtins: manifest-check build-mc build-lld
 # Same reasoning for llvm-readelf (INFRA-098t): upstream builds it as a symlink
 # to llvm-readobj, so it must not be copied as a 319 MB standalone file.
 # All three aliases are enumerated in $(HOST_LLVM_TOOL_SYMLINKS) (one variable,
-# consumed by the recipe below and by tools/infra/check_install_tools.py).
+# consumed by the recipe below and by sdd/flow/check_install_tools.py).
 # Module run (m20-infra-004): check-module exports DADAO_MODULE_INSTALL_ROOT =
 # the private install root it already prepared with install-host-private.  Then
 # install-host must NOT run its build-* prerequisites (they write the shared
@@ -837,11 +837,11 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@case "$(BUILTINS_BUILD_REL)" in lib/*) ;; *) echo "install-host: ERROR: cannot resolve the builtins install path from '$(LLVM_BUILD)/bin/clang --target=dadao-unknown-elf -rtlib=compiler-rt -print-libgcc-file-name' (got '$(BUILTINS_RESOURCE_PATH)')"; exit 1 ;; esac
 	@mkdir -p $(dir $(BUILTINS_ARCHIVE_DST))
 	@$(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_ARCHIVE_DST))
-	@$(PYTHON) tools/infra/check_install_tools.py
+	@$(PYTHON) sdd/flow/check_install_tools.py
 	@$(PYTHON) toolchain/tools/llvm/check_cfx_alias_install.py
 	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib $(PICOLIBC_SYSROOT_DIR)/include $(PICOLIBC_SYSROOT_DIR)/lib
-	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from userland/.manifests.toml [install_dirs] via' 'tools/infra/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
-	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'userland/.manifests.toml [install_dirs] via tools/infra/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from userland/.manifests.toml [install_dirs] via' 'sdd/flow/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'userland/.manifests.toml [install_dirs] via sdd/flow/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
 	@echo "install-host: PASS"
 else
 _locked-install-host:
@@ -867,10 +867,10 @@ _locked-install-cfx-aliases:
 #
 # install-host-private：装指定组件到 .work/private/<id>/install；**不进**
 # $(GATE_LOCKED_TARGETS)（不拿共享 gate.lock；只读共享根、只写私有根）。共享根写
-# 守卫在 tools/infra/private_install.py（目标是共享根且 DADAO_SHARED_INSTALL_OWNER
+# 守卫在 sdd/flow/private_install.py（目标是共享根且 DADAO_SHARED_INSTALL_OWNER
 # 为空 ⇒ rc=2，同 m20-infra-003 的 token 风格）。
 # check-module：解析私有源/构建/安装根 + 私有 gate.lock，按数据映射
-# tools/infra/module_gates.toml 跑该组件门控；映射里每个 target 必须真实存在
+# sdd/flow/module_gates.toml 跑该组件门控；映射里每个 target 必须真实存在
 # （check-module-gates 机械校验，缺失 rc=2）。
 COMPONENT ?=
 TASK_ID   ?=
@@ -884,7 +884,7 @@ _private_gem5_build = $(if $(filter .work/build/gem5,$(GEM5_BUILD)),,$(GEM5_BUIL
 install-host-private:
 	@test -n "$(COMPONENT)" || $(call _private_usage)
 	@test -n "$(TASK_ID)" || $(call _private_usage)
-	+@$(PYTHON) tools/infra/private_install.py --component "$(COMPONENT)" --task-id "$(TASK_ID)" \
+	+@$(PYTHON) sdd/flow/private_install.py --component "$(COMPONENT)" --task-id "$(TASK_ID)" \
 	  --llvm-build "$(LLVM_BUILD)" --qemu-build "$(QEMU_BUILD)" \
 	  --gem5-src "$(_private_gem5_src)" --gem5-build "$(_private_gem5_build)" \
 	  --llvm-tools "$(HOST_LLVM_TOOLS)" --llvm-symlinks "$(HOST_LLVM_TOOL_SYMLINKS)" \
@@ -895,10 +895,10 @@ install-host-private:
 check-module:
 	@test -n "$(COMPONENT)" || $(call _private_usage)
 	@test -n "$(TASK_ID)" || $(call _private_usage)
-	+@$(PYTHON) tools/infra/check_module.py run --component "$(COMPONENT)" --task-id "$(TASK_ID)"
+	+@$(PYTHON) sdd/flow/check_module.py run --component "$(COMPONENT)" --task-id "$(TASK_ID)"
 
 check-module-gates:
-	@$(PYTHON) tools/infra/check_module.py validate
+	@$(PYTHON) sdd/flow/check_module.py validate
 
 # build-bootrom (QEMU-047t / ADR-0020 D12): assemble and link the SEE bootrom
 # firmware with the project toolchain (llvm-mc + ld.lld + tdd/ee-tiny/ sources;
@@ -1326,7 +1326,7 @@ check-config-pins:
 	@$(PYTHON) kernel/tests/unit/linux/check_config_pins.py
 
 _locked-clean-work:
-	@$(PYTHON) tools/infra/clean_work.py
+	@$(PYTHON) sdd/flow/clean_work.py
 
 # ── 门控分层 (INFRA-058t；用户 2026-10-09 裁定，落 milestones「规划中」) ─────────
 # L1 `make check`（实测 ≈1–2 min）      = 仓库完整性（静态检查）+ 组件可用性冒烟
@@ -1357,8 +1357,8 @@ _locked-clean-work:
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
 _locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
-	@$(PYTHON) tools/infra/check_issues.py
-	@$(PYTHON) -m compileall -q tools
+	@$(PYTHON) sdd/flow/check_issues.py
+	@$(PYTHON) -m compileall -q sdd/flow
 	@echo "repository checks (L1): PASS"
 
 # L2 = 四 scope 的 **smoke** 集（TESTCASES-076t 收口；2026-10-27 用户裁定「L2 只保留四 scope
@@ -1464,27 +1464,27 @@ check-spec-archive-verify:
 
 # 组件补丁集校验 (2026-09-23): 树形补丁集断言（现 9 条），见 sdd/process/Process-01-组件补丁组织与构建编排.md。
 check-patch-tree:
-	@$(SOURCE_ROOT_ENV)$(PYTHON) tools/infra/check_patch_tree.py
+	@$(SOURCE_ROOT_ENV)$(PYTHON) sdd/flow/check_patch_tree.py
 
 # new-file 补丁 index blob hash 卫生 (INFRA-038t/ISS-119): 按补丁自身内容用
 # `git hash-object --stdin` 重算 new-file 补丁的 index 新 hash；失配 ⇒ FAIL。
 # 修改类补丁（有 old hash）不在此检查范围内，明确跳过。
 check-index-blobs:
-	@$(PYTHON) tools/infra/check_index_blobs.py
+	@$(PYTHON) sdd/flow/check_index_blobs.py
 
 # E7 模块自检 (2026-10-03): 报告每个源树的 E1 状态（worktree 干净 + base+1）。
 check-source-state:
-	@$(SOURCE_ROOT_ENV)$(PYTHON) tools/infra/check_patch_tree.py --source-state
+	@$(SOURCE_ROOT_ENV)$(PYTHON) sdd/flow/check_patch_tree.py --source-state
 
 # 组件源文件规模报告 (INFRA-028t): 仅报告（非强制），不进门控。
 # 规则见 sdd/process/Process-01 §11「组件源文件规模约定」。
 size-report:
-	@$(PYTHON) tools/infra/size_report.py
+	@$(PYTHON) sdd/flow/size_report.py
 
 # 待收尾任务自查 (INFRA-029t): 报告型，列出「完成区已填 + 待验收」的漏 /complete 任务。
 # 默认退出码 0，不并入 `make check` 阻断路径；--strict 时命中 >0 则失败。
 check-tasks:
-	@$(PYTHON) tools/infra/check_tasks.py
+	@$(PYTHON) sdd/flow/check_tasks.py
 
 # 测试运行产物与日志命名门控 (INFRA-093t, L1): A1 三个 user-mode 驱动无固定
 # 默认输出（`--json-out` 必填、无 DEFAULT_LOG_DIR 回落）；A2 `.work/tests/**`
@@ -1528,10 +1528,10 @@ check-test-artifacts:
 # clean-stale-tmp（2026-12-01）：清理 >2h 且未被在跑任务引用的 /tmp/opencode 与
 # .work/private 目录。门控只报告不删除，收尾用它（默认 dry-run，--APPLY=1 才删）。
 clean-stale-tmp:
-	@$(PYTHON) tools/infra/clean_stale_tmp.py $(if $(filter 1,$(APPLY)),--apply,)
+	@$(PYTHON) sdd/flow/clean_stale_tmp.py $(if $(filter 1,$(APPLY)),--apply,)
 
 check-temp-dirs:
-	@$(PYTHON) tools/infra/check_temp_dirs.py
+	@$(PYTHON) sdd/flow/check_temp_dirs.py
 
 # 任务私有目录陈旧门控 (m20-infra-005, L1): 扫 `.work/private/` 的**直接子目录**，目录名
 # 须为现行任务号 `mNN-<module>-<NNN[N]>`（允许 `-<后缀>`）；任务书 `**状态**` ∈
@@ -1541,7 +1541,7 @@ check-temp-dirs:
 # ⇒ PASS（不 vacuous 失败）。`--self-test` 覆盖：陈旧 FAIL / 在用豁免 / 已验证 FAIL /
 # 未知任务号 FAIL / 非任务号 FAIL / 缺根 PASS / 阈值注入 / 只列前 5 大 / 只报告不删除。
 check-private-dirs:
-	@$(PYTHON) tools/infra/check_private_dirs.py
+	@$(PYTHON) sdd/flow/check_private_dirs.py
 
 # 共享构建树/安装根写者护栏自测 (ISS-373, L1): 临时树里跑四类（写者活跃 ⇒ 真实
 # 跑批入口拒绝且不执行二进制 / 跑批中替换二进制 ⇒ FAIL / stale 可清理且不拦读方 /
@@ -1551,26 +1551,26 @@ check-private-dirs:
 # 二进制 + 临时状态目录；唯一副作用 = 真实入口允许放行时在 gitignored 产物根的
 # `harness/` 下留临时子集文件）。规范见 sdd/process/Process-07 §2.1。
 check-writer-guards:
-	@$(PYTHON) tools/infra/check_writer_guards.py
+	@$(PYTHON) sdd/flow/check_writer_guards.py
 
 # 磁盘水位（用户 2026-11-10）：主控机与节点在**安排评测类任务前**先查磁盘，
-# **> 90% 报警**（`check-disk` 对主控机；节点用 `tools/infra/remote.py status`
+# **> 90% 报警**（`check-disk` 对主控机；节点用 `sdd/flow/remote.py status`
 # 的 `disk_use_pct`/`disk_alert` 行）。本目标**不删**任何东西。
 check-disk:
-	@$(PYTHON) tools/infra/check_disk.py --path .
+	@$(PYTHON) sdd/flow/check_disk.py --path .
 
 # ISS-464: 运行期证据按里程碑归档。默认 dry-run（只列计划）；`MILESTONE=M19 APPLY=1`
 # 才把 M19 及更早的证据移到运行期归档根（不删除，引用材料仍有副本）。
 # 构建目标的前置预检见上方 `DISK_PREFLIGHT_TARGETS`。
 archive-evidence:
-	@$(PYTHON) tools/infra/archive_evidence.py $(if $(MILESTONE),--milestone $(MILESTONE),) $(if $(APPLY),--apply,)
+	@$(PYTHON) sdd/flow/archive_evidence.py $(if $(MILESTONE),--milestone $(MILESTONE),) $(if $(APPLY),--apply,)
 
 # 用户 2026-12-03 裁定：`.work/evidence` 只保留当前在跑的里程碑（默认 M19/M20），
 # 更早的到期即删（不再搬归档）。默认 dry-run（只报告，有候选时 rc=1）；
 # `APPLY=1` 才真删。可选 `KEEP_MILESTONES=M19,M20` / `MAX_AGE_DAYS=7`。
 # **不入** L1/L2/L3；在跑任务（活跃 worktree / 台账进行中）与 unmapped 无条件保留。
 clean-evidence:
-	@$(PYTHON) tools/infra/clean_evidence.py $(if $(KEEP_MILESTONES),--keep-milestones $(KEEP_MILESTONES),) $(if $(MAX_AGE_DAYS),--max-age-days $(MAX_AGE_DAYS),) $(if $(APPLY),--apply,)
+	@$(PYTHON) sdd/flow/clean_evidence.py $(if $(KEEP_MILESTONES),--keep-milestones $(KEEP_MILESTONES),) $(if $(MAX_AGE_DAYS),--max-age-days $(MAX_AGE_DAYS),) $(if $(APPLY),--apply,)
 
 # 里程碑收尾门控 (2026-10-17, A2; 归 **L2 层 / 里程碑收尾专项**，**不入** `check-modules`):
 # ⓪ SimRISC 归档：结构（`check-spec-archive`）+ 内容 sha256（`check-spec-archive-verify`）
@@ -1593,8 +1593,8 @@ clean-evidence:
 # 不并入 L1 的理由：收尾专项依赖归档 / L3 报告等收口产物（日常不存在）⇒ 必然红，
 # 日常 L1 不应常态红。
 check-milestone: check-spec-archive check-spec-archive-verify check-sync-nonmaskable check-l3-report
-	@$(PYTHON) tools/infra/check_milestone_tasks.py
-	@$(PYTHON) tools/infra/check_tasks.py --strict
+	@$(PYTHON) sdd/flow/check_milestone_tasks.py
+	@$(PYTHON) sdd/flow/check_tasks.py --strict
 	@echo "check-milestone: PASS (归档结构 + 内容 sha + 同步不可屏蔽 + L3 报告 + 台账任务号存在 + 漏收尾 = 0)"
 
 # 同步异常不可屏蔽 (SPEC-175t; 里程碑层): 扫 DADAO-12/22/23 异常原因表的「是否可屏蔽」列，
@@ -1613,23 +1613,23 @@ check-spec-refs:
 # 口径 (见 AGENTS.md「文档分层与单一真源」): 占位/通配/前缀截断跳过；
 # `.work/build`/`.work/source` 豁免；删除语境引用不校验；其余具体路径要求存在。
 check-knowledge-refs:
-	@$(PYTHON) tools/infra/check_knowledge_refs.py
+	@$(PYTHON) sdd/flow/check_knowledge_refs.py
 
 # 注释交叉引用盘查 (m20-infra-022, **报告式，不入 L1**): `hdl/**` / `tdd/**` /
-# `tools/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
-# 统计与命中，退出 0。阶段 B 收尾用 `python3 tools/infra/check_comment_refs.py --check`
+# `sdd/flow/**` / `docs/**` 的数字章节引用（`§N`）会随规范换序全仓失效；本目标只打印分目录
+# 统计与命中，退出 0。阶段 B 收尾用 `python3 sdd/flow/check_comment_refs.py --check`
 # 按阈值返回 1。`sdd/spec/`、契约、`idl/`、ADR、任务书与 `archive/` 与规范同源或属历史事实 ⇒
 # 豁免。`--self-test` 注入一处数字引用 ⇒ `--check` rc=1、删除 ⇒ rc=0（双向可达）。
 # 规则见 sdd/process/Process-09 第 1 节。
 check-comment-refs:
-	@$(PYTHON) tools/infra/check_comment_refs.py
+	@$(PYTHON) sdd/flow/check_comment_refs.py
 
 # 任务号门控 (**L1 成员**): 代码/工具/测试/文档正文不得引用任务号（审计链只在
 # `.tao/**` 与组件 `changelog.md`；`AGENTS.md`「注释与出处」）。报告按扫描根给
 # 文件数/次数与样例命中，`--check` 命中即 rc=1；`--self-test` 现代/旧式两种形态
 # 与各根分别注入、各自可达 FAIL。规则见 `AGENTS.md`「注释与出处」。
 _locked-check-task-number-refs:
-	@$(PYTHON) tools/infra/check_task_number_refs.py --check
+	@$(PYTHON) sdd/flow/check_task_number_refs.py --check
 
 # 目录清单门控 (m15-infra-005, **L1 成员**): 按必需清单注册表
 # 根 `.manifests.toml` 的 `[gate].dir_guard_roots` 逐个校验——目录的**直接子文件**（清单自身不计）== `files`
@@ -1640,7 +1640,7 @@ _locked-check-task-number-refs:
 # （删某份清单不关闭约束）。`--self-test` 覆盖结构/集合/递归/`ignore` 等类注入（条数现场统计）。
 # 规则见 sdd/process/Process-06 §5 + sdd/process/Process-07。
 _locked-check-manifests-guard:
-	@$(PYTHON) tools/infra/check_manifests_guard.py
+	@$(PYTHON) sdd/flow/check_manifests_guard.py
 
 # ISA 语义渲染门控 (m15-spec-001, **L1 成员**): `idl/*.idl` 是语义源，`sdd/spec/SimRISC-*` 里的
 # ```idl 块是它的渲染结果（`<!-- IDL:<id> BEGIN/END -->` 之间）。本目标重渲染并与磁盘**逐字节**
@@ -1746,7 +1746,7 @@ check-musl-freshness:
 # 工具链；逐成员按**内容**对 .c.o，不看 mtime（INFRA-101t）。旧编码残留 → 新
 # qemu 按 ILLI 打 SIGILL。`--self-test`：内容变必红 / 仅 mtime 变不假红。
 check-builtins-freshness:
-	@$(PYTHON) tools/infra/check_builtins_freshness.py --build-dir $(COMPILER_RT_BUILD)
+	@$(PYTHON) sdd/flow/check_builtins_freshness.py --build-dir $(COMPILER_RT_BUILD)
 
 # 安装集断言 (ISS-261 / INFRA-098t): 安装根须带上门控/执行器要用的工具，且每个都仍是
 # 构建树同一个二进制（真值源 = 本 Makefile 的 HOST_LLVM_TOOLS + HOST_LLVM_TOOL_SYMLINKS，
@@ -1754,7 +1754,7 @@ check-builtins-freshness:
 # 亦可 `make check-install-tools` 单独调。**不入 L1**：未跑过 install-host 的新克隆
 # 必然红（与 check-milestone 同类理由，层归属见 sdd/process/Process-07 §1.1）。
 check-install-tools:
-	@$(PYTHON) tools/infra/check_install_tools.py
+	@$(PYTHON) sdd/flow/check_install_tools.py
 
 # 台账三分表门控 (INFRA-141t, L1；前身双表 INFRA-091t/139t): 分类（待开始 / 进行中 待验收+待返工 /
 # 已验证）== 任务书 `**状态**` / 三表并集覆盖 / 一句改动 ≤120 字符 / 仅已验证按完成时间倒序 /
@@ -1775,7 +1775,7 @@ MILESTONES_M24 := .tao/knowledge/milestones-m24.md
 check-milestones-fresh:
 	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)" "$(MILESTONES_M22)" "$(MILESTONES_M23)" "$(MILESTONES_M24)"; do \
 	  if [ -f "$$f" ]; then \
-	    $(PYTHON) tools/infra/check_milestones_fresh.py --file "$$f"; rc=$$?; \
+	    $(PYTHON) sdd/flow/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \
 	  else \
 	    echo "check-milestones-fresh: $$f 不存在 ⇒ 跳过（只校验存在的台账）"; \
@@ -1788,10 +1788,10 @@ check-milestones-fresh:
 # 规则 = sdd/process/Process-04 §5–§8。计数现场统计、不写死。
 # INFRA-117t 归一后 = 严格默认；INFRA-118t 起 m 册统一放模块目录（根级仅三件套）。
 check-archive:
-	@$(PYTHON) tools/infra/check_archive.py
+	@$(PYTHON) sdd/flow/check_archive.py
 
 check-component-changelog:
-	@$(PYTHON) tools/infra/check_component_changelog.py
+	@$(PYTHON) sdd/flow/check_component_changelog.py
 
 # 契约「待定」指针门控 (2026-10-17, B4; L1 成员): `sdd/contracts/**` 出现
 # 「待…定 / 待裁定 / TODO / TBD」类标记时，该行须同时含 `ADR-<n>` / `ISS-<n>` 指针
@@ -1839,28 +1839,28 @@ check-cfx-vectors:
 # Install/product directory path guard (INFRA-019t): validates
 # userland/.manifests.toml [install_dirs] and scans for symlink prefix violations.
 check-dirs:
-	@$(PYTHON) tools/infra/check_dirs.py --strict-worktrees
+	@$(PYTHON) sdd/flow/check_dirs.py --strict-worktrees
 
 # Repository-root entry guard (m20-infra-038): every direct entry at the repo
 # root must be git-tracked or listed in root .manifests.toml [gate].repo_root_allow; a name
 # containing ':' is an unconditional failure (remote `host:path` leak).
 check-root-entries:
-	@$(PYTHON) tools/infra/check_root_entries.py
+	@$(PYTHON) sdd/flow/check_root_entries.py
 
 # ISS-389: build/install precondition -- the current task worktree must share the
 # main tree's `.work`/`.dadao`; otherwise a from-zero LLVM build fills tmpfs.
 .PHONY: check-worktree-links
 check-worktree-links:
-	@$(PYTHON) tools/infra/check_dirs.py --require-current-links
+	@$(PYTHON) sdd/flow/check_dirs.py --require-current-links
 
 # Residue gate (INFRA-025t): detect unexpected untracked temp files.
 check-no-residue:
-	@$(PYTHON) tools/infra/check_dirs.py --residue
+	@$(PYTHON) sdd/flow/check_dirs.py --residue
 
 # 组件可用性冒烟 (INFRA-058t, L1): llc / clang --print-targets / qemu-system-dadao
 # 可执行且确实认识 `dadao` 目标；不跑被测语义（那是 L2/L3）。
 check-components:
-	@$(PYTHON) tools/infra/check_components.py
+	@$(PYTHON) sdd/flow/check_components.py
 
 # 位宽 / DWARF64 探针 (LLVM-130t, L1): DADAO 是 64 位原生目标（ADR-0036 D1）——
 # ① 逐条静态断言编译 sizeof(void*/long/size_t)==8、_Alignof(max_align_t)==16、
@@ -1880,11 +1880,11 @@ check-width-sizes:
 # 代码跨度门控 (INFRA-106t, L2; ADR-0036 D4/D7): 读链接后 DADAO ELF 的
 # `--emit-relocs` 重定位，报告每个产物的最远 REL26 边 + 余量、REL20/REL14 边、
 # 全部 SHF_EXECINSTR 段的 exec_span。判据：任一 REL26 边 > 32 MiB 或
-# exec_span ≥ 30 MiB ⇒ 红（阈值单一真源在 tools/infra/check_code_range.py）。
+# exec_span ≥ 30 MiB ⇒ 红（阈值单一真源在 sdd/flow/check_code_range.py）。
 # 目标体用合成 fixture 自检（正常绿 / 远距红 / 缺 --emit-relocs fail-closed），
 # 不依赖 toolchain 重建；可达 FAIL 见脚本 `--self-test`。
 check-code-range:
-	@$(PYTHON) tools/infra/check_code_range.py --self-test
+	@$(PYTHON) sdd/flow/check_code_range.py --self-test
 
 # check-runner-reap (TESTCASES-085t, L1): runner 被外部信号杀死后不留 qemu/子进程
 # 孤儿。合成驱动 + 伪 qemu，不编译、不跑被测语义；可达 FAIL 见任务证据注入。

@@ -393,7 +393,7 @@ def resolve_llvm_mc(explicit: str | None) -> Path:
             raise SystemExit(f"ERROR: --llvm-mc 不存在: {p}")
         return p
     try:
-        sys.path.insert(0, str(REPO / "tools/infra"))
+        sys.path.insert(0, str(REPO / "sdd/flow"))
         import paths as dadao_paths  # noqa: WPS433 (repo 内工具模块)
         cand = Path(dadao_paths.host_toolchain_bin()) / "llvm-mc"
     except Exception:

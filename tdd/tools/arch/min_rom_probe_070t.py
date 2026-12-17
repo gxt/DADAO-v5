@@ -70,7 +70,7 @@ import tempfile
 from fractions import Fraction
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(_REPO_ROOT, 'tools', 'infra'))
+sys.path.insert(0, os.path.join(_REPO_ROOT, 'sdd', 'flow'))
 import paths as _paths  # noqa: E402
 
 

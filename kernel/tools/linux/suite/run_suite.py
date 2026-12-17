@@ -46,8 +46,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import heartbeat                    # noqa: E402
-from tools.infra import writer_guard                 # noqa: E402
+from sdd.flow import heartbeat                    # noqa: E402
+from sdd.flow import writer_guard                 # noqa: E402
 from kernel.tools.linux import config_pins                  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from kernel.tools.linux import paths as linux_paths         # noqa: E402
@@ -148,7 +148,7 @@ def suite_image() -> tuple[Path, Path, str]:
             f"{expected} (this run's own image would be {cpio}) — build it on "
             f"the controller with 'python3 kernel/tools/linux/suite/run_suite.py "
             f"--suite <suite> --only <case>', and sync it to a node with "
-            f"'tools/infra/sync_node_artifacts.sh <nodes>'")
+            f"'sdd/flow/sync_node_artifacts.sh <nodes>'")
     return cpio, manifest, origin
 
 

@@ -74,7 +74,7 @@ _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_HERE / "lib"))
-sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(_REPO_ROOT / "sdd" / "flow"))
 
 import case_ids  # noqa: E402  (canonical embench case id)
 import l3_run  # noqa: E402  (node inventory + worker protocol single source)
@@ -357,7 +357,7 @@ def sync_node_artifacts(repo, nodes, log_dir, timeout: int = 3600) -> dict:
     names = [n.name for n in nodes if n.transport != "local"]
     if not names:
         return {"ran": False, "reason": "local-only"}
-    script = Path(repo) / "tools" / "infra" / "sync_node_artifacts.sh"
+    script = Path(repo) / "sdd" / "flow" / "sync_node_artifacts.sh"
     log = Path(log_dir) / "longrace-sync-artifacts.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -485,7 +485,7 @@ def _source_state_script(corpus: "node_corpora.Corpus", base: str) -> str:
             "if [ ! -d %s ]; then echo CORPUS-ABSENT; exit 0; fi"
             % shlex.quote(corpus.source_rel + "/" + corpus.probe))
     lines.append(
-        "DADAO_SOURCE_ROOT=%s python3 tools/infra/check_patch_tree.py "
+        "DADAO_SOURCE_ROOT=%s python3 sdd/flow/check_patch_tree.py "
         "--source-state %s"
         % (shlex.quote(corpus.source_root), shlex.quote(corpus.component)))
     return "\n".join(lines)
@@ -3967,8 +3967,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     # 8c) node corpus source-state gate: present => content
     # check, absent => NOT-APPLICABLE, mismatch => FAIL naming node+corpus.
     corpus_repo = base / "corpus-repo"
-    (corpus_repo / "tools" / "infra").mkdir(parents=True)
-    (corpus_repo / "tools" / "infra" / "check_patch_tree.py").write_text(
+    (corpus_repo / "sdd" / "flow").mkdir(parents=True)
+    (corpus_repo / "sdd" / "flow" / "check_patch_tree.py").write_text(
         "#!/usr/bin/env python3\n"
         "import sys\n"
         "from pathlib import Path\n"

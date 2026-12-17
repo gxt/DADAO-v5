@@ -62,8 +62,8 @@ REPO_ROOT = os.path.normpath(
 
 # Install root (ADR-0016 D9): resolve the host toolchain bin and the test
 # artifact (bootrom) directory from the single source of truth
-# (tools/infra/paths.py, ADR-0016 D7) instead of hardcoding .work/build.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+# (sdd/flow/paths.py, ADR-0016 D7) instead of hardcoding .work/build.
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "tools", "lib"))

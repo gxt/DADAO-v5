@@ -73,7 +73,7 @@ from typing import NamedTuple
 _REPO_ROOT = Path(__file__).resolve().parents[3]  # userland/images/minifs/<this file>
 sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import writer_guard  # noqa: E402
+from sdd.flow import writer_guard  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 # `tdd/linux/init` 迁到 `tdd/shared/init`：这里若仍指旧路径，K0 门控的

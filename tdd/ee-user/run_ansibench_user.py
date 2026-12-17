@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
-for _sub in ("tools/infra", "tdd/tools/lib", "sim/tools/gem5",
+for _sub in ("sdd/flow", "tdd/tools/lib", "sim/tools/gem5",
              "tdd/shared"):
     sys.path.insert(0, str(_REPO / _sub))
 import paths  # noqa: E402

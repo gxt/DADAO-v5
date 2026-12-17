@@ -71,8 +71,8 @@ REPO_ROOT = os.path.normpath(
 )
 
 # Install root (ADR-0016 D9): resolve the host toolchain bin from the single
-# source of truth (D7, tools/infra/paths.py) instead of hardcoding .work/build.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+# source of truth (D7, sdd/flow/paths.py) instead of hardcoding .work/build.
+sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tdd", "shared"))
 import paths as _dadao_paths  # noqa: E402
 import writer_guard  # noqa: E402
@@ -108,7 +108,7 @@ DEFAULT_BOOTROM = str(_dadao_paths.test_artifacts_dir()
 DEFAULT_VECTORS_DIR = "toolchain/tests/unit/llvm/codegen/m4"
 DEFAULT_EXPECTED = "toolchain/tests/unit/llvm/codegen/m4/expected.yaml"
 # Work dir under the SDK test-artifacts root (ADR-0016 D6), resolved through
-# the single source of truth (D7, tools/infra/paths.py); never hardcoded.
+# the single source of truth (D7, sdd/flow/paths.py); never hardcoded.
 DEFAULT_WORK_DIR = str(_dadao_paths.test_artifacts_dir() / "elf-e2e")
 DEFAULT_TIMEOUT = 30
 

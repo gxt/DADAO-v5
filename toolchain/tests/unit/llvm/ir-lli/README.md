@@ -94,7 +94,7 @@ python3 tdd/tools/diff_ir_lli.py --work-dir /tmp/opencode/ir-lli/work
 python3 tdd/tools/diff_ir_lli.py --inject --work-dir /tmp/opencode/ir-lli/work
 ```
 
-Tools are resolved from the install root via `tools/infra/paths.py`
+Tools are resolved from the install root via `sdd/flow/paths.py`
 ; override with `--lli/--llc/--llvm-mc/--llvm-objcopy/--qemu`.
 `--manifest` / `--corpus-root` allow running against a copy of the manifest
 (used by the evidence script to inject counter-examples in a temp tree).

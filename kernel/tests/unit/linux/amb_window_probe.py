@@ -60,7 +60,7 @@ if str(_REPO) not in sys.path:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import m45_entry_probe as m45                                  # noqa: E402
-from tools.infra import heartbeat                              # noqa: E402
+from sdd.flow import heartbeat                              # noqa: E402
 
 #: The image is m45's (a user task that traps and returns), so the build/boot
 #: helpers and the config slice are its; only the scratch directory differs.

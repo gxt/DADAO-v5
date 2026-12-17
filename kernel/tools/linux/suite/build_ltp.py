@@ -4,7 +4,7 @@
 LTP is a *locked component* (``一级 .manifests.toml 的 [[component]] 段``): the source
 tree under ``.work/source/ltp`` is read-only input, and every DADAO adaptation
 is a reviewable patch of ``kernel/ltp/patches`` applied by
-``tools/infra/apply_series.py``.  This module never edits the source tree; it
+``sdd/flow/apply_series.py``.  This module never edits the source tree; it
 builds the subset out of tree, the way upstream's own build system supports:
 
     <suite root>/ltp/build            # top_builddir (this module writes it)
@@ -50,8 +50,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import manifest_data                # noqa: E402
-from tools.infra import paths as infra_paths       # noqa: E402
+from sdd.flow import manifest_data                # noqa: E402
+from sdd.flow import paths as infra_paths       # noqa: E402
 from kernel.tools.linux import paths as linux_paths        # noqa: E402
 from kernel.tools.linux.suite import suite_cases           # noqa: E402
 from kernel.tools.linux.suite import suite_paths           # noqa: E402

@@ -54,7 +54,7 @@ _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
 
 for _sub in (("tdd", "tools", "lib"), ("tdd", "tools", "arch"),
-             ("tools", "infra")):
+             ("sdd", "flow")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)

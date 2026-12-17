@@ -130,8 +130,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.infra import paths  # noqa: E402
-from tools.infra import toolchain_id as tid  # noqa: E402
+from sdd.flow import paths  # noqa: E402
+from sdd.flow import toolchain_id as tid  # noqa: E402
 
 REPO_ROOT = paths.repo_root()
 TOOLCHAIN_BIN = paths.host_toolchain_bin()

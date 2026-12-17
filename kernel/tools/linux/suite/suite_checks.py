@@ -43,7 +43,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import manifest_data                # noqa: E402
+from sdd.flow import manifest_data                # noqa: E402
 from kernel.tools.linux import paths as linux_paths   # noqa: E402
 from kernel.tools.linux.suite import suite_cases       # noqa: E402
 from kernel.tools.linux.suite import suite_paths       # noqa: E402

@@ -20,7 +20,7 @@ chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 | `toolchain/tests/tset/libc-test/` | libc-test 套件的**补丁集**（`patches/**` + `series`）与说明；语料本体在 `.work/source/libc-test` |
 | `toolchain/tests/tset/llvm-ts/` | llvm-test-suite 的补丁集、glue 与 `refs/` 索引；语料本体在 `.work/source/llvm-test-suite` |
 | `toolchain/tools/llvm/` | 后端相关机械工具（`gen_isa_coverage.py`、`validate_instrinfo.py`、`gen_cfx_alias_table.py`、`check-width-sizes.py` 等）与覆盖矩阵 `llvm-isa-backend-matrix.{tsv,md}` |
-| `toolchain/tools/infra/` | 工具链专用构建/新鲜度脚本：`build_musl.py`、`build_picolibc.py`、`check_musl_freshness.py`、`test_picolibc_smoke.py`（共用 `tools/infra/` 的 `paths.py`/`toolchain_id.py`） |
+| `toolchain/tools/infra/` | 工具链专用构建/新鲜度脚本：`build_musl.py`、`build_picolibc.py`、`check_musl_freshness.py`、`test_picolibc_smoke.py`（共用 `sdd/flow/` 的 `paths.py`/`toolchain_id.py`） |
 
 ## 与 `一级 .manifests.toml` 的关系
 
@@ -53,6 +53,6 @@ chipyard/gem5/qemu/linux/ltp 这类**平台与系统**组件。
 3. **测试资产随套件走**：`toolchain/tests/` 下的资产自指必须写**仓库根相对**全路径
    （`toolchain/tests/unit/llvm/...`），门控脚本按仓库根相对路径派生。
 4. **脚本的仓库根**：本目录下的脚本用 `Path(__file__).resolve().parents[3]` 取仓库根（多一层
-   `toolchain/`）；导入仓库公共模块写 `from tools.infra import paths`（`tools/` 仍是唯一实现）。
+   `toolchain/`）；导入仓库公共模块写 `from sdd.flow import paths`（`sdd/flow/` 仍是唯一实现）。
 5. **目录迁入不改判据**：本目录自迁移而来——补丁内容、测试判据、脚本逻辑除
    路径/导入外逐字节不变。

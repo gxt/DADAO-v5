@@ -41,7 +41,7 @@ role = "Linux kernel port target (arch/dadao) + syscall numbering-table referenc
 
 # Primary mirror = TUNA (user ruling 2026-10-14: TUNA 主). It is listed as an
 # explicit source[0] -- not just via `repository` -- because
-# tools/infra/fetch.py::select_source prefers source[0] over `repository` when
+# sdd/flow/fetch.py::select_source prefers source[0] over `repository` when
 # a source list is present. The URL is identical to `repository` above.
 [[component.source]]
 name = "tuna"

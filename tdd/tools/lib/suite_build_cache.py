@@ -60,7 +60,7 @@ def cache_root() -> Path:
     root = str(repo_root())
     if root not in sys.path:
         sys.path.insert(0, root)
-    from tools.infra import paths  # local import: keeps the module light
+    from sdd.flow import paths  # local import: keeps the module light
 
     return Path(paths.test_artifacts_dir()) / CACHE_DIRNAME
 

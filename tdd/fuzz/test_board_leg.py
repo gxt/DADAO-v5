@@ -24,7 +24,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "tools" / "infra"))
+sys.path.insert(0, str(HERE.parents[1] / "sdd" / "flow"))
 
 import layout  # noqa: E402
 import legs.board as board_leg  # noqa: E402

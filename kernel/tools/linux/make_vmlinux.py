@@ -15,7 +15,7 @@ What it does, in order:
      * `llvm-nm -u vmlinux` is empty.
 3. Code-range guard (ADR-0036 D4/D7, user ruling 2026-11-13): relink once with
    `--emit-relocs` to expose the REL26 edges, run
-   `tools/infra/check_code_range.py`, and stop if the executable span reaches
+   `sdd/flow/check_code_range.py`, and stop if the executable span reaches
    30 MiB or the REL26 margin drops below 2 MiB.  The model is **not** switched
    to `-mcmodel=large` automatically: that needs a user ruling.
 
@@ -38,7 +38,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import writer_guard  # noqa: E402
+from sdd.flow import writer_guard  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
@@ -185,7 +185,7 @@ def check_code_range(cmd: list[str], tools: dict[str, str], workdir: Path) -> No
             raise CheckError(f"restoring the plain vmlinux failed (exit {rc})")
 
         report = subprocess.run(
-            [sys.executable, str(_REPO_ROOT / "tools" / "infra" / "check_code_range.py"),
+            [sys.executable, str(_REPO_ROOT / "sdd" / "flow" / "check_code_range.py"),
              str(reloc)],
             capture_output=True, text=True,
         )

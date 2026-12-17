@@ -90,7 +90,7 @@ ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-sys.path.insert(0, str(ROOT / "tools" / "infra"))
+sys.path.insert(0, str(ROOT / "sdd" / "flow"))
 from kernel.tools.linux import config_pins  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from userland.images.minifs import make_initramfs  # noqa: E402
@@ -101,7 +101,7 @@ MATRIX_REL = Path("kernel/tools/linux/toolchain_matrix.json")
 
 TOOLCHAIN_SCRIPT_REL = Path("kernel/tests/unit/linux/check_toolchain.py")
 BOOT_CONTRACT_SCRIPT_REL = Path("kernel/tests/unit/linux/check_boot_contract.py")
-APPLY_SERIES_SCRIPT_REL = Path("tools/infra/apply_series.py")
+APPLY_SERIES_SCRIPT_REL = Path("sdd/flow/apply_series.py")
 INITRAMFS_SCRIPT_REL = Path("userland/images/minifs/make_initramfs.py")
 
 #: ELF constants the contract names by symbol (the numbers are the ELF ones, the

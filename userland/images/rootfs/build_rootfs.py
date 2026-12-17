@@ -3,7 +3,7 @@
 
 This is the one build entry point (ADR-0071 D4).  It is deliberately a thin
 driver: the *recipes* live in ``userland/buildroot/external/``, the *patches* in
-``userland/buildroot/patches`` (managed by ``tools/infra/make_patch.py``), and
+``userland/buildroot/patches`` (managed by ``sdd/flow/make_patch.py``), and
 the *toolchain* is this repo's clang + musl sysroot, exposed to Buildroot as a
 GCC-shaped external toolchain generated at run time (absolute host paths never
 enter the committed tree).
@@ -47,8 +47,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
-from tools.infra import manifest_data  # noqa: E402
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import manifest_data  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 from userland.busybox import build as bb  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
@@ -151,7 +151,7 @@ def make_toolchain_root(root: Path, uapi_include: Path | None) -> Path:
 def make_busybox_config(busybox_src: Path, work: Path) -> Path:
     if not (busybox_src / "Makefile").is_file():
         raise BuildError(f"busybox source not found: {busybox_src} "
-                         f"(run tools/infra/private_source.sh busybox <task>)")
+                         f"(run sdd/flow/private_source.sh busybox <task>)")
     scratch = work / "busybox-config"
     if scratch.exists():
         shutil.rmtree(scratch)
@@ -281,7 +281,7 @@ def prepare_buildroot_src(work: Path, explicit: Path | None) -> Path:
     The shared checkout ``.work/source/buildroot`` is read-only for tasks
     (AGENTS.md write-mutex), so the default is a private clone under the build
     dir, checked out at the manifest commit and patched with the exported
-    series (``tools/infra/apply_series.py --source``, idempotent).  An explicit
+    series (``sdd/flow/apply_series.py --source``, idempotent).  An explicit
     ``--buildroot-src`` is used as-is and must already carry the series.
     """
     if explicit is not None:
@@ -298,7 +298,7 @@ def prepare_buildroot_src(work: Path, explicit: Path | None) -> Path:
             log=work / "buildroot-clone.log", what="buildroot clone")
         run(["git", "-C", str(tree), "checkout", "--detach", component["commit"]],
             log=work / "buildroot-checkout.log", what="buildroot checkout")
-    run([sys.executable, str(REPO / "tools" / "infra" / "apply_series.py"),
+    run([sys.executable, str(REPO / "sdd" / "flow" / "apply_series.py"),
          "--component", "buildroot", "--source", str(tree)],
         log=work / "buildroot-patch.log", what="buildroot apply-series")
     return tree

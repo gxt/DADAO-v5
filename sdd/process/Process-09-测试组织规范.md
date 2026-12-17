@@ -24,7 +24,7 @@
 - **boot**（Linux/busybox）**预留**：整系统启动到用户态；下一里程碑再建，本册不排。原顶层 `e2e/` 已归 **unit**（`toolchain/tests/unit/llvm/e2e/`，工具链编译/链接/运行用例），不构成 `boot` scope。
 - 判据：**上游/组件自己的测试套件 → `unit/<组件>`**；**跑在成品系统上的外部套件 → `tset`**。
 - 本册只定**组织与门控**；运行目录/日志细节仍按 `Process-08`。
-- **注释引用**：`hdl/`、`tdd/`、`tools/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`sdd/spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
+- **注释引用**：`hdl/`、`tdd/`、`sdd/flow/`、`docs/` 的代码/测试/工具/文档注释**不写数字章节引用**（`§N` 形）；要指规范写**章节标题**或稳定锚点（盘查用 `make check-comment-refs`，报告式；阶段 B 收尾用其 `--check`；`sdd/spec/`、契约、`idl/`、ADR、任务书、`archive/` 豁免）。
 - **arch 的 cfx 范围与机型**（2026-11-22）：只测 Kaiwu-Vast 的 cfx0/2/3/4/5/15/32/34/63；UART / J / 多核不在本 scope，具体落点见 `tdd/arch/PLAN.md`。
 
 ---
@@ -151,7 +151,7 @@ tdd/
 ```
 
 - **生成物根** = `userland/.manifests.toml 的 [install_dirs]` 的 `test_artifacts_dir`（当前
-  `.dadao/tests`），经 `tools/infra/paths.py` 解析，禁硬编码。
+  `.dadao/tests`），经 `sdd/flow/paths.py` 解析，禁硬编码。
 - **scope → 目录的映射表**（单一真源 = `tdd/tools/manage_tests.py::SCOPE_MAP`；
   文档与门控都指它，不另列清单）。**现状（P6）**仍沿用历史目录名 —— 统一改名到
   `{inst,arch,unit,tset}/` 需先定 `e2e`/`boot` 归属，**留到 `boot` 立项时一次性做**：
@@ -234,7 +234,7 @@ tdd/
 ## 6. 工具与 runner（先分解，再整理）
 
 目标：**跨 scope 共享的 runner/driver/generator 收拢到 `tdd/tools/`；scope 专用
-脚本随 scope**（`tdd/<scope>/`）。`tools/` 只放跨 scope 共享，`tdd/` 放用例、
+脚本随 scope**（`tdd/<scope>/`）。`tdd/tools/` 只放跨 scope 共享，`tdd/` 放用例、
 scope 专用驱动与 `shared/`：
 
 ```text
@@ -259,7 +259,7 @@ tdd/tools/
 - **scope 专用脚本随 scope**（2026-11-22）：只服务一个 scope 的
   驱动/生成器/判据放该 scope 内（arch → `tdd/arch/<cfx>/`、`tdd/arch/run_arch.py`、
   `tdd/arch/common/`）；`tdd/tools/` 保留被 ≥2 scope 复用的 `lib/` 与跨 scope
-  套件驱动。判据：**第二个 scope 也开始用**才上移 `tools/`。
+  套件驱动。判据：**第二个 scope 也开始用**才上移 `tdd/tools/`。
 
 - 仓库级**静态**一致性检查（`check_interface_alignment.py`）归 `sdd/tools/`，不属测试驱动。
 
@@ -380,7 +380,7 @@ cmd: python3 tdd/ee-tiny/run_inst_tiny.py --id add.si_riii_rd --platforms qemu
 - 旧 `llvm/` 的 `lit/MC`、`lit/CodeGen`、`codegen/m3/m4/m6`、`ir-lli` → **unit/llvm**
 - 旧 `llvm/` 的 `codegen/m5`（semihosting/CFX 权限）+ min-ROM 探针 → **arch**
 - 工具链 E2E（原顶层 `e2e/lit`，现 `toolchain/tests/unit/llvm/e2e/`）→ **unit/llvm**（落定）
-- 旧薄 wrapper 区（bootrom/lds/crt0/harness）→ **`tdd/shared/`** + **`tdd/tools/lib`**；其中 `embench_runtime.c`/`embench_user_boardsupport.c`/`embench_include/` → **`tdd/tset/embench/`**；集成驱动 → **`tdd/tools/{unit,tset}`** + **`tools/infra/`**（P6 已完成）
+- 旧薄 wrapper 区（bootrom/lds/crt0/harness）→ **`tdd/shared/`** + **`tdd/tools/lib`**；其中 `embench_runtime.c`/`embench_user_boardsupport.c`/`embench_include/` → **`tdd/tset/embench/`**；集成驱动 → **`tdd/tools/{unit,tset}`** + **`sdd/flow/`**（P6 已完成）
 - libc-test / llvm-ts / Embench → **tset**（ansibench 不保留：源码集合，非门控套件）
 - picolibc 自测（仅 picolibc 下跑）→ **unit/picolibc**
 - `case-ledger.tsv` → 根级（身份清单）

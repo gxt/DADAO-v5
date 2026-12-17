@@ -4,7 +4,7 @@
 The Verilator harness records the **build machine's** conda libraries as an
 absolute DT_RPATH.  The controller builds under
 ``<repo>/.work/conda/chipyard/{riscv-tools/lib,lib}``; a node that receives the
-binary through ``tools/infra/sync_node_artifacts.sh`` keeps the same libraries
+binary through ``sdd/flow/sync_node_artifacts.sh`` keeps the same libraries
 under its own checkout at
 ``<repo>/.work/source/chipyard/.conda-env/{riscv-tools/lib,lib}``.
 

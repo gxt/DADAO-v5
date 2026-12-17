@@ -61,7 +61,7 @@ _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_HERE / "lib"))
-sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(_REPO_ROOT / "sdd" / "flow"))
 import case_ids  # noqa: E402
 import longrace_matrix as matrix  # noqa: E402
 import longrace_sched  # noqa: E402

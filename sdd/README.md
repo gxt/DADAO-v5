@@ -12,6 +12,7 @@
 | `sdd/contracts/` | 人读契约正文（`contract-*.md`，归一化叙述） | 规范正文的归一化投影；契约「待定」须带 ADR/ISS 指针（`make check-contracts-pending`） |
 | `sdd/data/` | 机器可读合约数据（`opcodes.yaml`、`machine.yaml`、`cfx-aliases.txt`、`legality_rules.yaml` 等） | 由 `sdd/contracts/` 与 ADR 派生；生成物只由生成器写（`make check-opcodes-repro` 等逐字节守漂移） |
 | `sdd/tools/` | 规范校验与生成工具（`check_*.py` / `gen_*.py` / `generate_*.py`） | 判据真源；由 `make check` 的规范门控调用，各工具自带 `--self-test` |
+| `sdd/flow/` | 流程与治理工具（fetch / apply / 补丁 / 清单 / 台账 / 节点 / 运维，Python 标准库） | 判据真源；由 `Makefile` 与 L1 门控调用，各工具自带 `--self-test` |
 | `sdd/process/` | 工程流程规范 `Process-01`–`Process-09` | 流程真源（组件补丁、合约编写、ADR、归档、TDD、spec 保护、门控分层、运行产物、测试组织） |
 
 ## 约定

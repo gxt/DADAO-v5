@@ -175,7 +175,7 @@ def load_machine_profiles():
 
 def test_artifacts_bin():
     """`bootrom_tiny.bin` 的默认位置（构建产物根；由 paths.py 解析）。"""
-    sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+    sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
     import paths  # noqa: E402
     return paths.test_artifacts_dir() / "bootrom" / "tiny" / "bootrom_tiny.bin"
 

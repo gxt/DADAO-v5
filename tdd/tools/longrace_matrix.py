@@ -462,17 +462,17 @@ PREBUILD_COMPONENTS = (
              "make build-busybox JOBS=32"),
      "artifacts": [f"{PRIVATE}/build/busybox/busybox"]},
     {"name": "qemu", "kind": "component", "private": True,
-     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh qemu {_SESSION} && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace sdd/flow/private_source.sh qemu {_SESSION} && "
              "DADAO_SOURCE_ROOT=" + PRIVATE + "/source "
              "make build-qemu QEMU_BUILD=" + PRIVATE + "/build/qemu JOBS=32"),
      "artifacts": [f"{PRIVATE}/build/qemu/qemu-system-dadao",
                    f"{PRIVATE}/build/qemu/qemu-dadao"]},
     {"name": "gem5", "kind": "component", "private": True,
-     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 {_SESSION} && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace sdd/flow/private_source.sh gem5 {_SESSION} && "
              "python3 sim/tools/gem5/build_gem5.py --source "
              + PRIVATE + "/source/gem5 --build " + PRIVATE
              + "/build/gem5 --jobs 32"),
-     "cmd_fast": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh gem5 {_SESSION} && "
+     "cmd_fast": (f"DADAO_PRIVATE_ROOT=.longrace sdd/flow/private_source.sh gem5 {_SESSION} && "
                   "python3 sim/tools/gem5/build_gem5.py --source "
                   + PRIVATE + "/source/gem5 --build " + PRIVATE
                   + "/build/gem5 --jobs 32 --variant fast"),
@@ -489,7 +489,7 @@ PREBUILD_COMPONENTS = (
                    f"{PRIVATE}/source/chipyard/sims/verilator/"
                    "simulator-chipyard.harness-WumingVastConfig"]},
     {"name": "linux-vmlinux", "kind": "component", "private": True,
-     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace tools/infra/private_source.sh linux {_SESSION} && "
+     "cmd": (f"DADAO_PRIVATE_ROOT=.longrace sdd/flow/private_source.sh linux {_SESSION} && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
              "python3 kernel/tools/linux/make_defconfig.py && "

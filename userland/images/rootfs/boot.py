@@ -32,7 +32,7 @@ _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 from sim.tools.qemu import k0_boot_probe as k0  # noqa: E402
 

@@ -41,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.dont_write_bytecode = True
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
-for _extra in ("tools/infra", "hdl/tools/chipyard", "tdd/tools/lib", "idl/tools"):
+for _extra in ("sdd/flow", "hdl/tools/chipyard", "tdd/tools/lib", "idl/tools"):
     sys.path.insert(0, str(ROOT / _extra))
 sys.path.insert(0, str(HERE))
 

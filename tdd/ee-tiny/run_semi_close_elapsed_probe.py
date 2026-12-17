@@ -43,7 +43,7 @@ import time
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(_REPO_ROOT / "sdd" / "flow"))
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "tools" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "firmware" / "lib"))
 sys.path.insert(0, str(_REPO_ROOT / "tdd" / "shared"))

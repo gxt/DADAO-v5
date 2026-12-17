@@ -32,7 +32,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 
 构建器是 `kernel/tools/linux/suite/build_ltp.py`，补丁集是**组件补丁**
 `kernel/ltp/{series,patches/}`（`sdd/process/Process-01`），由
-`python3 tools/infra/apply_series.py --component ltp` 落到
+`python3 sdd/flow/apply_series.py --component ltp` 落到
 `.work/source/ltp`。
 
 ## 子集怎么选、怎么扩
@@ -135,7 +135,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
   `run_suite.py` 支持 `SUITE_QEMU=<path>` 固定二进制并把它写进
   `results.json` 的 `qemu_cmd`；本任务两轮均用该私有二进制。
 - **`make fetch` 只把组件拉到锁定 commit，不打补丁集**：构建/门控前必须
-  `python3 tools/infra/apply_series.py`（全组件）或 `--component ltp`。
+  `python3 sdd/flow/apply_series.py`（全组件）或 `--component ltp`。
 
 ## 已知边界（本轮实况 + 阻塞证据）
 
@@ -185,7 +185,7 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
 
 ```sh
 make fetch                                   # 取到锁定 commit（.work/source/ltp）
-python3 tools/infra/apply_series.py --component ltp
+python3 sdd/flow/apply_series.py --component ltp
 python3 kernel/tools/linux/suite/run_suite.py --suite ltp
 python3 kernel/tools/linux/suite/run_suite.py --suite ltp --only ltp-mmap01   # 单例调试
 python3 kernel/tests/unit/linux/suite/check_suite.py --suite ltp --latest

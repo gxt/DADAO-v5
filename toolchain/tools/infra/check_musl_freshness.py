@@ -55,8 +55,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tools.infra import paths  # noqa: E402
-from tools.infra import toolchain_id as tid  # noqa: E402
+from sdd.flow import paths  # noqa: E402
+from sdd.flow import toolchain_id as tid  # noqa: E402
 import build_musl as bm  # noqa: E402  (同目录同伴：随本脚本一起迁到 toolchain/tools/infra/)
 
 REMEDY_STATIC = ("run 'make build-musl JOBS=8' (it rebuilds lib/crt*.o and "

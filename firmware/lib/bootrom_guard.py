@@ -248,7 +248,7 @@ def verify(sim, bootrom=None, artifacts_root=None) -> dict:
     参数：
       sim             : `…/simulator-chipyard.harness-<Config>`
       bootrom         : 显式指定 canonical 固件（默认按配置名派生）
-      artifacts_root  : 默认固件根（默认由 `tools/infra/paths.py` 解析）
+      artifacts_root  : 默认固件根（默认由 `sdd/flow/paths.py` 解析）
 
     返回 dict：
       ok             : 窗口内逐字节相等
@@ -276,8 +276,8 @@ def verify(sim, bootrom=None, artifacts_root=None) -> dict:
     if artifacts_root is None and bootrom is None:
         import sys
         repo = Path(__file__).resolve().parents[2]
-        sys.path.insert(0, str(repo / "tools" / "infra"))
-        import paths  # noqa: E402  (tools/infra/paths.py：固件根的唯一真源)
+        sys.path.insert(0, str(repo / "sdd" / "flow"))
+        import paths  # noqa: E402  (sdd/flow/paths.py：固件根的唯一真源)
         artifacts_root = paths.test_artifacts_dir()
     try:
         rep["bootrom"] = Path(bootrom) if bootrom else default_bootrom(

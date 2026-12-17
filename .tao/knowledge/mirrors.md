@@ -25,7 +25,7 @@
 - 目标有**明确的 release 版本或 tag** 时，**默认浅下载**（如 `git clone --depth 1 --branch <tag>`，或只取该 commit 的树），以省时省流量。
 - **仍须先询问用户**再确定：是否浅下载、下载范围（浅/全）、落到哪个目录。
 
-### `tools/infra/fetch.py` 浅取支持（INFRA-015t）
+### `sdd/flow/fetch.py` 浅取支持（INFRA-015t）
 
 `fetch.py` 已支持**组件级浅取**，按 `一级 .manifests.toml 的 [[component]] 段` 中的配置执行：
 

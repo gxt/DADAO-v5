@@ -63,7 +63,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _REPO = _HERE.parents[2]
-for _p in (str(_HERE), str(_REPO / "tools" / "infra"),
+for _p in (str(_HERE), str(_REPO / "sdd" / "flow"),
            str(_REPO / "tdd" / "ee-tiny"),
            str(_REPO / "tdd" / "ee-user")):
     if _p not in sys.path:

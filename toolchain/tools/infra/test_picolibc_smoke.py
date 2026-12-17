@@ -67,7 +67,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tools.infra import paths  # noqa: E402
+from sdd.flow import paths  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tdd" / "tools" / "lib"))
 import machine_profile  # noqa: E402
 

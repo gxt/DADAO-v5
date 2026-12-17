@@ -25,7 +25,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[3]
-for _sub in (("tdd", "shared"), ("tools", "infra")):
+for _sub in (("tdd", "shared"), ("sdd", "flow")):
     _p = str(_REPO / Path(*_sub))
     if _p not in sys.path:
         sys.path.insert(0, _p)

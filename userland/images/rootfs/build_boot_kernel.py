@@ -39,7 +39,7 @@ _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 from kernel.tools.linux import boot_busybox as delivery  # noqa: E402
 from kernel.tools.linux import config_pins  # noqa: E402
 
@@ -63,7 +63,7 @@ class SetupError(RuntimeError):
 
 def _shared_build_dir() -> Path:
     """The shared kernel build tree, derived from the manifest (env independent)."""
-    from tools.infra import manifest_data
+    from sdd.flow import manifest_data
     return (_REPO / manifest_data.load_work_root(_REPO) / "build" / "linux").resolve()
 
 

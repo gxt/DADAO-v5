@@ -2,7 +2,7 @@
 """Runtime paths of the kselftest suite (``kernel/tools/linux/suite/**``).
 
 Every suite artefact is disposable and lives under the test-artifacts root
-(``.dadao/tests/linux-suite``, resolved by ``tools/infra/paths.py`` from
+(``.dadao/tests/linux-suite``, resolved by ``sdd/flow/paths.py`` from
 ``userland/.manifests.toml 的 [install_dirs]``); nothing here is a repo file and no host
 path is written into a delivered document.  The *record* of a suite image is
 its manifest (``manifest.json`` next to the archive), exactly like the K6 image
@@ -34,7 +34,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 
 
 def suite_root() -> Path:
@@ -83,7 +83,7 @@ def boot_image() -> tuple[Path, Path, str]:
        here (controller prebuild, ``--only`` evidence runs);
     3. the 049 landing archive (``<test-artifacts>/linux-suite/image``) — the
        node leg reuses the archive synced by
-       ``tools/infra/sync_node_artifacts.sh``;
+       ``sdd/flow/sync_node_artifacts.sh``;
     4. this run's own path, so the caller's setup error names what to build.
 
     ``origin`` is ``DADAO_SUITE_IMAGE`` / ``run`` / ``landing`` / ``missing``.

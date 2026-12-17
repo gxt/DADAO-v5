@@ -93,7 +93,7 @@ The RTL payload is produced in a task-private chipyard tree (Process-07 §5c),
 never in the shared source tree:
 
 ```sh
-tools/infra/private_source.sh chipyard <task-id>
+sdd/flow/private_source.sh chipyard <task-id>
 # in that private tree:
 make verilog CONFIG=WumingTinyFPGAConfig
 ```

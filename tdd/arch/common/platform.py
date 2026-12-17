@@ -222,7 +222,7 @@ def _ensure_chipyard_ready(ctx) -> None:
     if not rep["ok"]:
         raise PlatformError(
             "chipyard: BootROM 一致性校验失败（配置 %s，仿真器 %s）：\n%s\n"
-            "  ⇒ 节点请重新 `tools/infra/sync_node_artifacts.sh <host>` 同步"
+            "  ⇒ 节点请重新 `sdd/flow/sync_node_artifacts.sh <host>` 同步"
             "主控机已验证的仿真器（含成对 generated-src/.../gen-collateral）；"
             "不为跑批装 JDK、不自建/不 elab sim。"
             % (rep["config"], sim, rep["message"]))

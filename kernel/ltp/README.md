@@ -3,7 +3,7 @@
 DADAO Linux 的**系统调用/ABI 广度测试语料**（M18：`kselftest` 之后
 的第二块套件）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定
 （`shallow_ref = "20260930"`，精确 commit `2279d708…`）；工作树由 `make fetch`
-+ `python3 tools/infra/apply_series.py --component ltp` 在 `.work/source/ltp`
++ `python3 sdd/flow/apply_series.py --component ltp` 在 `.work/source/ltp`
 建立（浅裸镜像 `.cache/ltp.git`）。
 
 本组件是**语料组件**：上游树只读，任何 DADAO 适配都是一份可审计的树形补丁

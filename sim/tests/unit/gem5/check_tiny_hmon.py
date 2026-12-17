@@ -55,7 +55,7 @@ GEOMETRY_KEYS = (
     "signature_base", "signature_size", "exit_block",
 )
 
-sys.path.insert(0, str(ROOT / "tools" / "infra"))
+sys.path.insert(0, str(ROOT / "sdd" / "flow"))
 import paths  # noqa: E402
 import writer_guard  # noqa: E402
 

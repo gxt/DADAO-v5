@@ -1,7 +1,7 @@
 # nodes — 构建 / 测试节点台账
 
 > **维护规则**：只记**可复用的口径与事实**（机型、角色、组网、软件包、就绪判据、已知坑），不写节点地址与登录凭据（用户 2026-11-07 裁定：只写主机名 + 角色，地址现场 `tailscale status` 查）。
-> **新增节点**：先用 `tools/infra/bootstrap_node.sh` 引导，验收通过后在「清单」与「新增流程」补一行；不手工散跑命令（见「已知坑」）。
+> **新增节点**：先用 `sdd/flow/bootstrap_node.sh` 引导，验收通过后在「清单」与「新增流程」补一行；不手工散跑命令（见「已知坑」）。
 
 ## 1. 当前清单
 
@@ -16,7 +16,7 @@
 | `ics180` | 40 | 125 G | 30 | 构建 / 测试节点（纯执行；经端口转发访问） | 就绪 |
 | `zzx202`（2026-12-03 由 `zzx-NF5280` 改名） | 16 | 62 G | 12 | 评测节点（纯执行；**反向隧道**访问，用户 `ubuntu`；2026-11-22 `m16-infra-001` 引导：仓库+自制工具链就绪，L1 红集与主控机相同；**未建** chipyard conda 环境） | **就绪** |
 
-- **看板**：`python3 tools/infra/nodetop.py`（**2×3 分屏**、默认 5 s 刷新；每栏 = 单行指标 + **按窗格高度自适应**的最热进程（每行：`CPU% ｜ 虚存(VSZ) ｜ 已运行 ｜ 进程名`，**不造缩写**；名字超宽只保留**尾段**（如 `…WumingTinyConfig`），窗口够宽时整名+ELF 都显示；`--procs N` 可显式限流）；`server207`/`server208` 固定同一列）。字段：`L`=1 分钟负载（括号内为占核数 %）、`M`=**可用**内存、`D`=磁盘使用率、`T`=测试进程数、`ssh`=采样往返延迟。`q` 退出、`p` 暂停、`+/-` 调刷新；`--once`/`--procs`/`--hosts`/`--layout list` 可调。
+- **看板**：`python3 sdd/flow/nodetop.py`（**2×3 分屏**、默认 5 s 刷新；每栏 = 单行指标 + **按窗格高度自适应**的最热进程（每行：`CPU% ｜ 虚存(VSZ) ｜ 已运行 ｜ 进程名`，**不造缩写**；名字超宽只保留**尾段**（如 `…WumingTinyConfig`），窗口够宽时整名+ELF 都显示；`--procs N` 可显式限流）；`server207`/`server208` 固定同一列）。字段：`L`=1 分钟负载（括号内为占核数 %）、`M`=**可用**内存、`D`=磁盘使用率、`T`=测试进程数、`ssh`=采样往返延迟。`q` 退出、`p` 暂停、`+/-` 调刷新；`--once`/`--procs`/`--hosts`/`--layout list` 可调。
 - **并行度（用户 2026-11-30 修订，取代 2026-11-14 的「全量核 − 2」）**：构建一律 **32**；测试 = **核数 × 3/4**（64⇒48、40⇒30、16⇒12；本表「测试 `--jobs`」列）。工具默认已按此实现（`Makefile` 的 `JOBS`/`TEST_JOBS`、`run_asm_suite.py`、`picolibc_tests.py`），**不要手写** 8/16/20/32 之类经验值。
 - 核数/内存为 2026-11-14 现场实测（`nproc` + `/proc/meminfo`）；新增或重装节点须重新核并更新本表。
 - **2026-12-03 起这台机器统一叫 `zzx202`**：机器 hostname（`hostnamectl` + `/etc/hosts` 的 `127.0.1.1`）、ssh 别名（`Host zzx202`，端口 22202）、`remote.py --hosts` 的取值、`tdd/tools/l3_run.py` 的 host 标签、`nodetop.py` 的别名映射**全部改为 `zzx202`**；旧名 `zzx-NF5280` 已不可解析（`.tao/archive/` 内的历史记录保留旧名，不改写）。节点 `reverse-tunnel.service` 仍在运行。
@@ -27,7 +27,7 @@
 ### 网络（2026-11-12 实测，用户提醒后核）
 
 - **`ics150`–`ics180` 无外网**：`https://github.com`、`https://pypi.org` 均不可达（curl 无响应）；**apt 有内部镜像**（`archive.ubuntu.com` 返回 302，装包正常）。
-- 因此引导链**只能**走：主控机 `git bundle` → 节点 `git clone`；`.cache/<name>.git` 由 `tools/infra/sync_cache.py` 推送后 `make fetch` 走本地镜像。
+- 因此引导链**只能**走：主控机 `git bundle` → 节点 `git clone`；`.cache/<name>.git` 由 `sdd/flow/sync_cache.py` 推送后 `make fetch` 走本地镜像。
 - **禁**：节点上 `make fetch` 直连 GitHub、`pip install` 从 PyPI、任何 `git clone https://…`。仓库侧已无此类调用（`Makefile`/`bootstrap_node.sh` 实测无 `pip install`/`clone https`）。
 - 已实测通过：四台 `[step 4] make fetch` 与 `[step 5] apply-series` 均 **rc=0**（全程未触网）。
 - **已踩坑：QEMU 的 meson subproject 不走 `.cache`**。`make install-host` 在无外网节点上失败于
@@ -119,7 +119,7 @@
 
 ### 3.4 组件源树重置与 k0 探针复跑（ISS-left-017 / ISS-left-018，待节点窗口）
 
-- **组件树重置（left-017）**：`tools/infra/sync_node_repo.sh --reset-components <host>`。**前置**：节点上每个 enabled 且非 patchless 组件的 `.work/source/<c>` 都必须已存在——缺任一即整体失败并报 `missing shared source … run 'make fetch' first`；先 `make fetch`（`.cache` 镜像由 `sync_cache.py --hosts <node> --repo '~/DADAO-v5'` 同步），再重置；`apply_series`/`--source-state` 同样依赖已 fetch 的源树。仓库同步后对每个组件跑 `replay_source.sh <c>`（按 `组件清单` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。**内容一致性（`ISS-m20-762`，2026-12-04 起）**：`check_patch_tree.py --source-state <c>` 直接判定——验「worktree clean + `base+expected` 提交 + 补丁集应用到 base 后逐路径 blob 与源树一致」；缺失/内容不符点名路径且 rc≠0（旧版只验 clean+count，ics160 上缺 6 个 k0 退出文件仍打印 OK）。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
+- **组件树重置（left-017）**：`sdd/flow/sync_node_repo.sh --reset-components <host>`。**前置**：节点上每个 enabled 且非 patchless 组件的 `.work/source/<c>` 都必须已存在——缺任一即整体失败并报 `missing shared source … run 'make fetch' first`；先 `make fetch`（`.cache` 镜像由 `sync_cache.py --hosts <node> --repo '~/DADAO-v5'` 同步），再重置；`apply_series`/`--source-state` 同样依赖已 fetch 的源树。仓库同步后对每个组件跑 `replay_source.sh <c>`（按 `组件清单` base 重置 + 重放 master 补丁集 + 自检）。判据：远端打印 `[reset] <c>` 且整体 rc=0，随后 `apply_series --component <c>` 不再报 `HEAD is neither base nor base+1`。**内容一致性（`ISS-m20-762`，2026-12-04 起）**：`check_patch_tree.py --source-state <c>` 直接判定——验「worktree clean + `base+expected` 提交 + 补丁集应用到 base 后逐路径 blob 与源树一致」；缺失/内容不符点名路径且 rc≠0（旧版只验 clean+count，ics160 上缺 6 个 k0 退出文件仍打印 OK）。需重建时加 `REBUILD=1`（chipyard Verilator 只提示手工跑）。
 - **并发同步（`ISS-m20-763`）**：`sync_node_repo.sh` 的 bundle 名带 PID+纳秒时间戳（本地与节点侧同名，退出即删），节点侧 fetch/reset/replay 用 `flock` 串行化；两会话同跑同一节点均 rc=0，不靠重试。
 - **k0 探针复跑（left-018）**：`ssh <node> 'cd ~/DADAO-v5 && python3 sim/tools/qemu/k0_boot_probe.py'`，判据 = `result: <N> passed, 0 failed` 且非绿时打印的 `*.stderr.log`（正例已保留 QEMU stderr）。主控机同探针当前 **99 passed / 0 failed**（2026-12-04 实跑 49 s）。节点若仍失败，抓 `*.stderr.log` 与 `-d cpu` dump 的首末行，对比 `bootrom-image` / `-kernel` 路径与 semihosting 退出。
 
@@ -137,7 +137,7 @@
 
 - 安装方式：`apt-get update` + `apt-get install -y`（两机并行），两台均 rc=0；`dpkg -s` 抽查关键包（`build-essential`/`cmake`/`ninja-build`/`scons`/`ccache`/`bison`/`flex`/`libglib2.0-dev`/`libpixman-1-dev`）全部 `install ok installed`。
 - **未装**：OpenCode、任何 AI 会话运行时（节点纯执行）。
-- 这些包名与版本判据已固化进 `tools/infra/bootstrap_node.sh` 的 step 1 预检；缺包时脚本只**报告待安装清单**并退出非零，不擅自 `apt install`。
+- 这些包名与版本判据已固化进 `sdd/flow/bootstrap_node.sh` 的 step 1 预检；缺包时脚本只**报告待安装清单**并退出非零，不擅自 `apt install`。
 
 ### 4.2.1 ccache
 
@@ -199,17 +199,17 @@
 2. 装 4.2 的包（或让 `bootstrap_node.sh` step 1 报清单后照单安装）。
 3. 同步仓库（bundle 或内网 rsync）+ 本地 `.cache/*.git`。
    - **无外网节点还要带 QEMU 的 meson subprojects**：从主控机 `rsync` 整个 `.work/source/qemu/subprojects/`（约 6.5 MB）到节点同路径，否则 `install-host` 会逐个去 gitlab 拉（先 `keycodemapdb`、再 `berkeley-softfloat-3`），在无网环境必然失败。详见 §1.1「网络」末条。
-4. `tools/infra/bootstrap_node.sh`：`fetch → apply-series → compiler-rt configure → install-host → make check`。
+4. `sdd/flow/bootstrap_node.sh`：`fetch → apply-series → compiler-rt configure → install-host → make check`。
    - **单写者凭据（m20-infra-003）**：节点整机只有它一个写者，引导即为单写者、可写本机共享源树；`bootstrap_node.sh` 的 step 5 已自动带 `DADAO_SHARED_SOURCE_OWNER=node-single-writer`（token 只表示「本机共享树无第二个写者」，不是账号/权限语义）。手工 `make apply-series` 时同样先 `export DADAO_SHARED_SOURCE_OWNER=node-single-writer`。节点**不建**任务私有树；主控机上的**任务**不得写共享树。
-   - **补丁集变更后必须先 reset**：`apply-series` 只接受「base」或「base+1 且内容等于补丁集」；上游 v5 的补丁集更新后，节点源树仍是旧的 base+1 ⇒ 它会拒绝并退出非零。做法：`git -C .work/source/<组件> reset --hard <manifests 里的 commit>`，再 `make apply-series`（主控机侧同一动作已封装为 `tools/infra/replay_source.sh <组件>`）。
-5. 验收：`make -k -j14 check`（L1）与主控机**同 commit 同红集**（基线红按逐行同集判，不要求 rc=0）、`make check-inst-asm`/`check-idl` PASS（`check-inst`/`check-inst-sig` 已退役）；用 `tools/infra/remote.py status/preflight` 确认。
+   - **补丁集变更后必须先 reset**：`apply-series` 只接受「base」或「base+1 且内容等于补丁集」；上游 v5 的补丁集更新后，节点源树仍是旧的 base+1 ⇒ 它会拒绝并退出非零。做法：`git -C .work/source/<组件> reset --hard <manifests 里的 commit>`，再 `make apply-series`（主控机侧同一动作已封装为 `sdd/flow/replay_source.sh <组件>`）。
+5. 验收：`make -k -j14 check`（L1）与主控机**同 commit 同红集**（基线红按逐行同集判，不要求 rc=0）、`make check-inst-asm`/`check-idl` PASS（`check-inst`/`check-inst-sig` 已退役）；用 `sdd/flow/remote.py status/preflight` 确认。
    - **先装系统 `clang`**：`check-linux-toolchain` 的报告含「宿主 x86 对照」一行，宿主没有 `clang` 时该行变成「不可用」而与仓内报告不符 ⇒ 门控红（`ISS-512`）。
    - 首次引导若 step 6 报 `Error 75`：是 `build-mc`/`build-lld` 并发抢 `gate.lock`（§6 第 5 条），重跑即补齐；脚本已改为顺序调用。
 6. 在本文件「1. 当前清单」与「5. 就绪判据」补一行实测值。
 
 ## 9. 缓存维护（主控机 → 节点 `.cache`）
 
-- **同步 + 校验一条命令**：`python3 tools/infra/sync_cache.py --hosts 'gxt@<node>,gxt@<node2>' --repo '~/DADAO-v5'`（节点清单也可从 `DADAO_NODES` 取；**无内置清单**）。`--dry-run` 只打印计划、不写远端；`--jobs` 控制并发。
+- **同步 + 校验一条命令**：`python3 sdd/flow/sync_cache.py --hosts 'gxt@<node>,gxt@<node2>' --repo '~/DADAO-v5'`（节点清单也可从 `DADAO_NODES` 取；**无内置清单**）。`--dry-run` 只打印计划、不写远端；`--jobs` 控制并发。
 - **增量**：`rsync -a` 推送 `.cache/`（裸仓库对象 append-only，第二次运行应近似 0 字节）。**不用 `--delete`**：节点可能持有主控机没有的对象，静默删除比留残留更危险。
 - **校验判据**：对 `一级 .manifests.toml 的 [[component]] 段` 每个 enabled 组件，在节点执行 `git -C <repo>/.cache/<name>.git cat-file -e <commit>^{commit}`；缺任一 commit（或整个裸仓库缺失）即该节点 FAIL，提示「缓存过期，请重新同步」。组件的 `[submodules]` 所列必需子模块（`lite or dadao_extra`，与 `fetch.py` 同一并集）镜像同样逐个校验（§11.5）。逐节点汇总 `host -> rc`，任一非零整体非零。
 - **前提**：同步期间主控机与节点都不要跑 `make fetch`（rsync 读的是活仓库，正在写的 pack 可能被复制半截；partial transfer rc 23/24 会保留为非零，不做兜底）。
@@ -243,7 +243,7 @@
 
 **动作与留痕**：
 
-- 派单命令：`python3 tools/infra/remote.py run --hosts 'gxt@<node>,…' --repo '~/DADAO-v5' --log-prefix <任务号> -- <命令>`；日志落 `<运行期日志目录>/<任务号>/remote/<任务号>-run-<主机>.log`。
+- 派单命令：`python3 sdd/flow/remote.py run --hosts 'gxt@<node>,…' --repo '~/DADAO-v5' --log-prefix <任务号> -- <命令>`；日志落 `<运行期日志目录>/<任务号>/remote/<任务号>-run-<主机>.log`。
 - 结果核对**不看单一 rc**：rc + 计数 + 失败集合逐条对齐；`gem5_only_fail` / `qemu_only_fail` 要列名归因。
 - 长任务（>10 min）：主控机后台启动、落 PID/日志/`*_EXIT`，主会话监督；子代理不得在会话内等长跑。
 
@@ -329,14 +329,14 @@
 
 ### 11.8 节点 JDK 与 chipyard 自建（`m20-infra-016`，2026-12-01）
 
-- **口径（用户 2026-12-01 裁定 `ISS-429` A+B 都要）**：**优先 A** —— 同步主控机已验证的 chipyard 仿真器/运行库（`tools/infra/sync_node_artifacts.sh`，逐件 md5 判据）；**只有 A 不可用**（要改 RTL、调试迭代、主控机产物与固件不符）时才走 **B 自建**。节点仍不做仓库修改（§10.1）。
+- **口径（用户 2026-12-01 裁定 `ISS-429` A+B 都要）**：**优先 A** —— 同步主控机已验证的 chipyard 仿真器/运行库（`sdd/flow/sync_node_artifacts.sh`，逐件 md5 判据）；**只有 A 不可用**（要改 RTL、调试迭代、主控机产物与固件不符）时才走 **B 自建**。节点仍不做仓库修改（§10.1）。
 - **A 的同步清单**：`sims/verilator/simulator-chipyard.harness-{WumingTinyConfig,WumingVastConfig}`、`generated-src/chipyard.harness.TestHarness.<Config>/gen-collateral/{TLROM.sv,SparseTLROM.sv}`、`.dadao/tests/bootrom/{tiny/bootrom_tiny.bin,step5/bootrom_vast.bin}`、运行库 `libriscv.so`/`libdramsim.so`/`libatomic.so.1*`（`ISS-m20-140`）。节点 chipyard env 根可能是**树内** `.conda-env`（ics150–180/207/208/zzx 现状）或 `<repo>/.work/conda/<env>`（主控机，`<env>` = `chipyard`），脚本逐节点探测后落到该节点实际用的根。
 - **TLROM 守卫（`ISS-429`）**：`tdd/ee-tiny/run_inst_tiny.py` 与 `tdd/ee-tiny` 的 chipyard 驱动的共用入口 `chipyard_engine.evaluate()` 在开跑前解析 `gen-collateral` 内嵌镜像，**按 ROM 有效窗口**（`assign auto_in_d_bits_data` 的地址上下界；无上界 = 全长，如 Tiny）与 canonical `bootrom_*.bin` 比；窗口内不等即 rc=2 / 判 `FAIL` 并打印两侧窗口内 md5 与路径，仅窗口外不等（`SparseTLROM` 的稀疏填充，硬件不读）通过但打印差字节数。固件变更后必须重建仿真器（`rm -rf generated-src/<cfg> .classpath_cache/chipyard.jar` → `make verilog` → `make`）或重跑 A 同步。`chipyard_engine.run()` 保持原始观测，不自动守卫（Vast 的 RTL 探针走它）。
-- **Vast arch 跑批也校验（`m20-testcases-054`）**：`tdd/arch/common/platform.py` 的 chipyard 分支在逐 case 前调一次 `bootrom_guard.verify()`；canonical 固件用 `default_bootrom`（Vast → `bootrom_vast.bin`），**不是** `run_arch.py` 默认的 `bootrom_step5.bin`；不一致 ⇒ `PlatformError`、rc≠0 并点名配置/文件。**节点只同步主控机已验证的 chipyard Verilator 二进制（含成对 `generated-src/.../gen-collateral/`），跑批前校验 TLROM；不为跑批装 JDK、不自建/不 elab sim**，不一致重新 `tools/infra/sync_node_artifacts.sh <host>`；qemu/gem5 不受此约束。
+- **Vast arch 跑批也校验（`m20-testcases-054`）**：`tdd/arch/common/platform.py` 的 chipyard 分支在逐 case 前调一次 `bootrom_guard.verify()`；canonical 固件用 `default_bootrom`（Vast → `bootrom_vast.bin`），**不是** `run_arch.py` 默认的 `bootrom_step5.bin`；不一致 ⇒ `PlatformError`、rc≠0 并点名配置/文件。**节点只同步主控机已验证的 chipyard Verilator 二进制（含成对 `generated-src/.../gen-collateral/`），跑批前校验 TLROM；不为跑批装 JDK、不自建/不 elab sim**，不一致重新 `sdd/flow/sync_node_artifacts.sh <host>`；qemu/gem5 不受此约束。
 - **JDK**：7 台均可用（`java -version` / `javac -version` 同为 **17.0.21.1**）。`ics150`–`ics180` 与 `server207`/`server208` 用 apt 装 `openjdk-17-jdk-headless`（ics 走内网镜像，207/208 走官方源；`dpkg -s` = `install ok installed`）；`zzx202` 原已装（`/usr/bin/java → /usr/lib/jvm/java-17-openjdk-amd64`），未重装。
 - **构建必须用 chipyard conda env 的 JDK/sbt，不是系统 JDK**：`sbt 1.8.2` 在 JDK 21 下报 `bad constant pool index`（§11 既有口径）；env 自带 `openjdk 20.0.2` + `sbt`，系统 17 只提供通用 `java/javac` 能力。
 - **B 自建流程**（节点单写者，**不碰共享树**）：
-  1. `tools/infra/private_source.sh chipyard <task-id>` 建出 `<repo>/.work/private/<task>/source/chipyard`（从 `.cache/chipyard.git` 的 base + manifest 补丁集）。
+  1. `sdd/flow/private_source.sh chipyard <task-id>` 建出 `<repo>/.work/private/<task>/source/chipyard`（从 `.cache/chipyard.git` 的 base + manifest 补丁集）。
   2. **把共享树的 `.sbt`（含 `boot/scala-*`、`sbt.boot.lock`）整份拷进私有树**：私有树是新目录，sbt 启动器要的 boot 目录不在，会去 maven 解析（无外网节点就此挂起）；`.ivy2` 近空即可，依赖走 `~/.cache/coursier`。
   3. `export PATH=<共享树>/.conda-env/bin:$PATH; export RISCV=<共享树>/.conda-env/riscv-tools`，然后 `make -C sims/verilator verilog CONFIG=WumingTinyConfig -j32` + `make -C sims/verilator CONFIG=WumingTinyConfig -j32`（`JOBS=32`）。
   4. 自建产物先用 TLROM 守卫核内嵌固件，再与主控机预构建做**行为**等价（同一 ELF 比 `+semiout` 字节 + 退出码；`ISS-453`：md5 只作记录）。

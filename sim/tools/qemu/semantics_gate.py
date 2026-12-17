@@ -26,7 +26,7 @@
 形态门控（ISS-225，`--form-check` 可单独跑、无需 qemu 二进制）：
   - `sim/qemu/patches/target/dadao/helper.c.patch` 必须存在且可读
     （「文件被引用」断言；缺文件 ⇒ FAIL，不得静默跳过）；
-  - 该补丁与 `sim/qemu/patches/**`、`tools/**` 中**不得**出现
+  - 该补丁与 `sim/qemu/patches/**`、`sdd/flow/**` 中**不得**出现
     `dadao-v5` 的 umon syscall 接管实现符号（已裁定「不在 dadao-v5 上实现另一套 syscall 模拟」⇒ 需要形态哨兵）。
     符号名在代码中以拼接构造，避免本文件自身命中被扫。
 
@@ -62,7 +62,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_SCRIPT_DIR)))
 # harness / 冒烟驱动在 `tdd/tools/{lib,inst}`。
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tdd", "tools", "lib"))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "tdd", "ee-tiny"))
-sys.path.insert(0, os.path.join(_REPO_ROOT, "tools", "infra"))
+sys.path.insert(0, os.path.join(_REPO_ROOT, "sdd", "flow"))
 import writer_guard  # noqa: E402
 
 # 载体目录（相对 --vectors）。`base` = 全量现场派生；其余为非 base 载体。
@@ -111,8 +111,8 @@ _UMON_FORBIDDEN = (
     "umon" + "_host_",
     "umon" + "_set_",
 )
-# `toolchain/tools` = 从 `tools/` 迁出的同一批脚本。
-_UMON_SCAN_DIRS = ("sim/qemu/patches", "tools", "toolchain/tools")
+# `sdd/flow` 与 `toolchain/tools` = 同批仓库脚本。
+_UMON_SCAN_DIRS = ("sim/qemu/patches", "sdd/flow", "toolchain/tools")
 _UMON_TEXT_SUFFIXES = {".patch", ".py", ".sh", ".c", ".h", ".inc"}
 # 必须存在的「被引用」文件（形态断言的落点）。
 _UMON_REQUIRED_FILE = "sim/qemu/patches/target/dadao/helper.c.patch"

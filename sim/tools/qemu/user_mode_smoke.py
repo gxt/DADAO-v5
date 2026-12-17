@@ -55,7 +55,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 MUSL = ROOT / ".work" / "source" / "musl"
 QEMU_BUILD = ROOT / ".work" / "build" / "qemu"
-sys.path.insert(0, str(ROOT / "tools" / "infra"))
+sys.path.insert(0, str(ROOT / "sdd" / "flow"))
 import writer_guard  # noqa: E402
 DEFAULT_WORK = Path("/tmp/opencode/qemu-user-mode-smoke")
 

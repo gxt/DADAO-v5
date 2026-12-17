@@ -40,7 +40,7 @@ Prerequisites (missing ones are hard errors, never silent fallbacks)
 --------------------------------------------------------------------
 * ``make fetch`` -- the component checkout ``.work/source/busybox`` at the
   ``busybox`` commit pinned in ``一级 .manifests.toml 的 [[component]] 段``.
-* ``tools/infra/apply_series.py --component busybox`` -- the v5 patch set
+* ``sdd/flow/apply_series.py --component busybox`` -- the v5 patch set
   (source tree then sits at pinned-commit + 1, tree clean).
 * ``make install-host`` -- ``.dadao/cross-toolchain/bin/clang``/``ld.lld``.
 * ``make build-musl`` -- ``.work/source/musl/lib/{crt1.o,libc.a}``.
@@ -71,7 +71,7 @@ FRAGMENT = REPO_ROOT / "userland" / "busybox" / "config.min"
 # Single source of truth for the toolchain bin/ and the musl build tree
 # (`toolchain/tools/infra/build_musl.py` owns both paths; no second copy here).
 sys.path.insert(0, str(REPO_ROOT))
-from tools.infra import manifest_data  # noqa: E402
+from sdd.flow import manifest_data  # noqa: E402
 from toolchain.tools.infra import build_musl  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
@@ -189,7 +189,7 @@ def check_source_state(src: Path, commit: str) -> None:
     if status.strip():
         raise SetupError(
             f"{src}: worktree is not clean (patch series not applied, or local edits):\n"
-            f"{status.rstrip()}\nrun `tools/infra/apply_series.py --component {COMPONENT}`")
+            f"{status.rstrip()}\nrun `sdd/flow/apply_series.py --component {COMPONENT}`")
 
 
 def toolchain_env(epoch: int) -> dict:
@@ -213,7 +213,7 @@ def uapi_source_state() -> str:
     if not (LINUX_SRC / "Makefile").is_file():
         raise SetupError(
             f"{LINUX_SRC} is not a kernel checkout -- run `make fetch` and "
-            f"`tools/infra/apply_series.py --component linux` first "
+            f"`sdd/flow/apply_series.py --component linux` first "
             f"(the full applet set includes <linux/...>/<mtd/...> users)")
     head = run_checked(["git", "rev-parse", "HEAD"], cwd=LINUX_SRC,
                        what="git rev-parse (linux)").stdout.strip()

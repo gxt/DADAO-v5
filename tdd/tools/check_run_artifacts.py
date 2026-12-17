@@ -293,7 +293,7 @@ def _run_roots(root: str | None) -> list[str]:
         return [os.path.join(root, ".work", "tests")]
     roots = [os.path.join(REPO_ROOT, ".work", "tests")]
     try:
-        sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "infra"))
+        sys.path.insert(0, os.path.join(REPO_ROOT, "sdd", "flow"))
         import paths  # noqa: PLC0415
         roots.append(str(paths.test_artifacts_dir()))
     except Exception:

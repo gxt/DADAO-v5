@@ -42,7 +42,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
 
-for _sub in (("tdd", "tools", "lib"), ("tools", "infra"),
+for _sub in (("tdd", "tools", "lib"), ("sdd", "flow"),
              ("tdd", "shared"), ("tdd", "arch")):
     _p = os.path.join(_REPO, *_sub)
     if _p not in sys.path:

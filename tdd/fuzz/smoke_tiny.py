@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-for extra in ("tools/infra", "tdd/tools/lib", "hdl/tools/chipyard",
+for extra in ("sdd/flow", "tdd/tools/lib", "hdl/tools/chipyard",
               "tdd/shared"):
     sys.path.insert(0, str(ROOT / extra))
 sys.path.insert(0, str(HERE))

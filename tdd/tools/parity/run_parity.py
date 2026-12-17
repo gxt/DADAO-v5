@@ -67,7 +67,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
 for _sub in (("tdd", "tools", "lib"), ("tdd", "tools"),
              ("sim", "tools", "qemu"), ("tdd", "tools", "arch"),
-             ("tools", "infra"), ("tdd", "ee-tiny")):
+             ("sdd", "flow"), ("tdd", "ee-tiny")):
     _p = os.path.join(_REPO_ROOT, *_sub)
     if _p not in sys.path:
         sys.path.insert(0, _p)

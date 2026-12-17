@@ -27,10 +27,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
 sys.path.insert(0, str(REPO_ROOT / "tdd" / "tools"))
 
-from tools.infra import paths as install_paths  # noqa: E402
+from sdd.flow import paths as install_paths  # noqa: E402
 
 TEST_ROOT = install_paths.test_artifacts_dir()
 COMPONENT_WORK_ROOT = install_paths.repo_root() / ".work"

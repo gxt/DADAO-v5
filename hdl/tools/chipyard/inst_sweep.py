@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "infra"))
+sys.path.insert(0, str(ROOT / "sdd" / "flow"))
 import paths as _paths  # noqa: E402
 
 ENTRY = 0xFFFF_FF00_2000

@@ -94,7 +94,7 @@ permissions:
 ### 6.6 注释与出处（判据 = `AGENTS.md`「注释与出处」）
 
 - 抽检本次**新增/改动**的注释与文档正文：辩解型（为现状找理由）、复述语义、出处装饰（任务号/人名/日期）、`mNN-<module>-NNN` 或大写遗留任务号 ⇒ **Needs Revision**，指名文件与行。
-- 变更文件上的任务号用 `python3 tools/infra/check_task_number_refs.py --root .`（report-only）抽查；本门控尚未入 L1 时不得要求全仓归零，只看**本任务变更集**。
+- 变更文件上的任务号用 `python3 sdd/flow/check_task_number_refs.py --root .`（report-only）抽查；本门控尚未入 L1 时不得要求全仓归零，只看**本任务变更集**。
 
 ### 7. 判决要带证据
 

@@ -45,7 +45,7 @@ from pathlib import Path
 import report_io
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "tools" / "infra"))
+sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
 sys.path.insert(0, str(REPO_ROOT / "tdd" / "tools"))
 import sampling  # noqa: E402
 import writer_guard  # noqa: E402

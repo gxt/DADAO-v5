@@ -27,8 +27,8 @@ DADAO Linux 的**用户态最小外壳**（M14 `K6`：`ADR-0052`，M14 出口含
 
 ```
 make fetch                                            # .work/source/{busybox,linux} @ 锁定 commit
-python3 tools/infra/apply_series.py --component busybox
-python3 tools/infra/apply_series.py --component linux   # uapi 头来源（arch/dadao/include/uapi）
+python3 sdd/flow/apply_series.py --component busybox
+python3 sdd/flow/apply_series.py --component linux   # uapi 头来源（arch/dadao/include/uapi）
 make build-busybox                                    # = userland/busybox/build.py
 ```
 

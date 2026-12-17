@@ -49,7 +49,7 @@ import sys
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 for _sub in (("tdd", "tools", "lib"), ("tdd", "tools", "arch"),
-             ("tools", "infra")):
+             ("sdd", "flow")):
     _p = os.path.join(_REPO, *_sub)
     if _p not in sys.path:
         sys.path.insert(0, _p)

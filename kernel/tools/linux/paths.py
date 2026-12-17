@@ -24,8 +24,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from tools.infra import manifest_data as _manifest_data  # noqa: E402
-from tools.infra import paths as _install_dirs  # noqa: E402
+from sdd.flow import manifest_data as _manifest_data  # noqa: E402
+from sdd.flow import paths as _install_dirs  # noqa: E402
 
 _COMPONENT = "linux"
 

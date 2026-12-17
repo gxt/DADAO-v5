@@ -413,11 +413,11 @@ def _split_csv(values, allowed, label):
 
 
 def _default_paths(args):
-    sys.path.insert(0, str(ROOT / "tools" / "infra"))
+    sys.path.insert(0, str(ROOT / "sdd" / "flow"))
     try:
         import paths  # noqa: WPS433
     except Exception as exc:  # pragma: no cover - 环境异常
-        raise ConfigError("无法加载 tools/infra/paths.py: %s" % exc)
+        raise ConfigError("无法加载 sdd/flow/paths.py: %s" % exc)
     toolchain = paths.host_toolchain_bin()
     qemu = Path(args.qemu) if args.qemu else toolchain / "qemu-system-dadao"
     llvm_mc = Path(args.llvm_mc) if args.llvm_mc else toolchain / "llvm-mc"

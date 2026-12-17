@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
-for _sub in (("tools", "infra"), ("tdd", "tools"), ("tools", "linux"),
+for _sub in (("sdd", "flow"), ("tdd", "tools"), ("tools", "linux"),
              ("toolchain", "tools", "infra")):
     _p = str(_REPO.joinpath(*_sub))
     if _p not in sys.path:
