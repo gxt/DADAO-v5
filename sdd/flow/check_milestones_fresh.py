@@ -30,13 +30,15 @@
      预估时间格式 `N h` / `N–M h` / `N 天` / `N–M 天`（亦允许 `min`）；
      实际运行时间格式 `N min`（<60 min）/ `H h M min` 或 `H h`（<24 h）/
      `D 天 H h`（可带 `M min`），且须等于 `完成时间 − 开始时间`（分钟粒度，≥0）。
+     **无更早源同分钟占位**（已验证/归档表）：开始时间写 `—` 且实际运行时间写 `未知`
+     （须成对，不得与数值混配）；进行中表开始时间允许 `—`。
   4. 三表「一句改动」均 ≤120 字符，且不得含 `.work/<具体路径>`；细节写各任务书。
   5. 表位置映射（**可判定性**：`待开始` 册可出现在前两表任一）：
      待开始表 ⇒ 任务书 `待开始`（未派单）；
      进行中表 ⇒ 任务书 ∈ {`待开始`（已派单、实现中）, `待验收`, `待返工`}
      **且派单时间必填**；已验证表 ⇒ 任务书 `已验证`。
 
-六断言（每条均有可达 FAIL，见 `--self-test`：十七类注入 + A6 双台账八类 + R1 六类）：
+六断言（每条均有可达 FAIL，见 `--self-test`：十九类注入 + A6 双台账八类 + R1 六类）：
   A1 **分类一致**：表行所属表 == 任务书 `**状态**` 的映射（见上）；不一致 ⇒ FAIL。
   A2 **覆盖**：三表并集覆盖 `.tao/tasks/**` 的每份任务书、`INTEG-*m` 册列出的任务号、
      `milestones.md` 正文出现的任务号；**已归档**任务号（`.tao/archive/**` 有册）豁免，
@@ -45,9 +47,10 @@
   A4 **次序**：**只对已验证表**按完成时间**倒序**（同一时间按编号升序）；前两表不判。
   A5 **格式**：待开始表恰好 3 格，进行中 / 已验证表各恰好 5 格；三表须按
      `待开始 → 进行中 → 已验证` 排列；待开始表**不得含派单时间**（未派单）；
-     进行中表派单时间/开始时间 `YYYY-MM-DD HH:MM` + 预估格式；已验证表完成时间/
-     开始时间 = `YYYY-MM-DD HH:MM`（完成时间不带 `（登记）`）、实际运行时间格式合法
-     且等于 `完成时间 − 开始时间`（≥0）；**任何表不得出现状态列/状态值**；
+     进行中表派单时间/开始时间 `YYYY-MM-DD HH:MM`（开始时间可 `—`）+ 预估格式；已验证表
+     完成时间 = `YYYY-MM-DD HH:MM`（不带 `（登记）`）、开始时间 = `YYYY-MM-DD HH:MM` 或
+     `—`（须配实际运行时间 `未知`）、实际运行时间格式合法且等于 `完成时间 − 开始时间`（≥0）；
+     **任何表不得出现状态列/状态值**；
      同一编号不重复、且不得跨表重复；「一句改动」不得含 `.work/`。
 
 A6 **台账路由（双台账；用户 2026-11-08「milestones.md 改为 milestones-m12.md」）**：
@@ -131,6 +134,8 @@ _NEW_ID = r"m\d{2}-[a-z][a-z0-9]*-\d{3,4}"
 TASK_ID_RE = re.compile(rf"\b(?:{_OLD_ID}|{_NEW_ID})\b")
 ROW_ID_RE = re.compile(rf"^(?:{_OLD_ID}|{_NEW_ID})$")
 TIME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(（登记）)?$")
+UNKNOWN_CELL = "—"
+UNKNOWN_DUR = "未知"
 DISPATCH_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$")
 EST_RE = re.compile(r"^\d+(?:\.\d+)?(?:–\d+(?:\.\d+)?)?\s*(?:h|天|min)$")
 DUR_MIN_RE = re.compile(r"^(\d+) min$")
@@ -470,11 +475,10 @@ def check_rows(
             if parse_dispatch(dcell) is None:
                 errors.append(f"`{heading}` L{lineno} {tid}: 派单时间 `{dcell}`"
                               f"须为 `YYYY-MM-DD HH:MM`")
-        if kind in ("todo", "wip", "done"):
-            if kind != "todo":
-                if parse_dispatch(scell) is None:
-                    errors.append(f"`{heading}` L{lineno} {tid}: 开始时间 `{scell}`"
-                                  f"须为 `YYYY-MM-DD HH:MM`")
+        if kind == "wip":
+            if scell != UNKNOWN_CELL and parse_dispatch(scell) is None:
+                errors.append(f"`{heading}` L{lineno} {tid}: 开始时间 `{scell}`"
+                              f"须为 `YYYY-MM-DD HH:MM` 或 `—`")
         if kind in ("todo", "wip"):
             if not EST_RE.match(tcell):
                 errors.append(f"`{heading}` L{lineno} {tid}: 预估时间 `{tcell}` 不合格式"
@@ -483,7 +487,23 @@ def check_rows(
         else:
             got = parse_time(tcell)
             start_dt = parse_dispatch(scell) if scell is not None else None
-            dur_min = parse_duration(durcell) if kind == "done" else None
+            dur_min = None
+            if scell == UNKNOWN_CELL:
+                if durcell != UNKNOWN_DUR:
+                    errors.append(f"`{heading}` L{lineno} {tid}: 开始时间 `—`"
+                                  f" 须配实际运行时间 `未知`（实得 `{durcell}`）")
+            elif durcell == UNKNOWN_DUR:
+                errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `未知`"
+                              f" 须配开始时间 `—`（实得 `{scell}`）")
+            else:
+                if start_dt is None:
+                    errors.append(f"`{heading}` L{lineno} {tid}: 开始时间 `{scell}`"
+                                  f"须为 `YYYY-MM-DD HH:MM` 或 `—`")
+                dur_min = parse_duration(durcell)
+                if dur_min is None:
+                    errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
+                                  f" 不合格式（`N min` / `H h M min` / `H h` / "
+                                  f"`D 天 H h` / `D 天 H h M min`）")
             if got is None:
                 errors.append(f"`{heading}` L{lineno} {tid}: 完成时间 `{tcell}`"
                               f"须为 `YYYY-MM-DD HH:MM`")
@@ -492,21 +512,14 @@ def check_rows(
                 if registered:
                     errors.append(f"`{heading}` L{lineno} {tid}: `已验证` 完成时间不得带"
                                   f" `（登记）`（须为落地时间）")
-                if kind == "done" and start_dt is not None:
+                if scell != UNKNOWN_CELL and durcell != UNKNOWN_DUR and start_dt is not None and dur_min is not None:
                     expected = int((dt - start_dt).total_seconds() // 60)
                     if expected < 0:
                         errors.append(f"`{heading}` L{lineno} {tid}: 完成时间 `{tcell}`"
                                       f" 早于开始时间 `{scell}`（实际运行时间须 ≥0）")
-                    elif dur_min is None:
-                        errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
-                                      f" 不合格式（`N min` / `H h M min` / `H h` / "
-                                      f"`D 天 H h` / `D 天 H h M min`）")
                     elif dur_min != expected:
                         errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
                                       f"（{dur_min} min）!= 完成时间 − 开始时间（{expected} min）")
-                elif kind == "done" and start_dt is None:
-                    errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
-                                  f" 无法校验（开始时间非法）")
                 parsed.append((lineno, tid, dt))
         if len(summary) > MAX_SUMMARY:
             errors.append(f"`{heading}` L{lineno} {tid}: 一句改动 {len(summary)} 字符 > {MAX_SUMMARY}")
@@ -740,6 +753,7 @@ BASE_MS = """# 项目里程碑
 | --- | --- | --- | --- | --- |
 | SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |
 | INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |
+| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 | 无更早源：未知标记 |
 """
 
 # @gate-fixture
@@ -748,6 +762,7 @@ BOOKS = {
     "INFRA-102t": "**状态**：待验收\n",
     "QEMU-103t": "**状态**：待开始\n",
     "INFRA-104t": "**状态**：已验证\n",
+    "TESTCASES-106t": "**状态**：已验证\n",
     "QEMU-105t": "**状态**：待开始\n",
 }
 
@@ -925,7 +940,7 @@ def r1_self_test() -> bool:  # @gate-fixture
 
 def self_test() -> int:  # @gate-fixture
     print("=" * 72)
-    print("check-milestones-fresh --self-test（十七类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
+    print("check-milestones-fresh --self-test（十九类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
     print("=" * 72)
     ok = True
     ledger11_path = KNOWLEDGE_REL / LEGACY_LEDGER_NAME        # fixture：单册（M11）
@@ -1000,6 +1015,26 @@ def self_test() -> int:  # @gate-fixture
         "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
         "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 2 h |"),
         "!= 完成时间 − 开始时间")
+    case("注入⑱ 开始时间 — 配数值时长（错配）", BASE_MS.replace(
+        "| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
+        "| TESTCASES-106t | 2026-10-01 09:00 | — | 1 h |"),
+        "须配实际运行时间 `未知`")
+    case("注入⑲ 实际运行时间 未知 配数值开始（错配）", BASE_MS.replace(
+        "| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
+        "| TESTCASES-106t | 2026-10-01 09:00 | 2026-10-01 08:00 | 未知 |"),
+        "须配开始时间 `—`")
+
+    def ok_case(name: str, ms: str, marker: str = "结果: PASS") -> None:
+        nonlocal ok
+        with tempfile.TemporaryDirectory(prefix="milestones-fresh-") as td:
+            root = Path(td)
+            write_tree(root, ms, BOOKS)
+            rc, out = _run(root, ledger11_path)
+        good = rc == 0 and marker in out
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  {name}: rc={rc} marker={marker!r}")
+    ok_case("基线② 进行中开始时间 — 允许", BASE_MS.replace(
+        wip_row, "| INFRA-102t | 2026-10-01 08:00 | — | 2–3 h | 待验收：进行中短句 |"))
 
     print("-" * 72)
     print("  A6 双台账路由（M11 → milestones.md；M12 → milestones-m12.md；跨台账错放 FAIL）")
@@ -1093,7 +1128,7 @@ def main() -> int:
     ap.add_argument("--root", type=Path, default=None, help="检查另一棵树（默认仓库根）")
     ap.add_argument("--file", type=Path, default=None,
                     help="台账相对路径（默认：自动发现 `.tao/knowledge/milestones*.md` 逐本校验）")
-    ap.add_argument("--self-test", action="store_true", help="跑内置十四类注入自检")
+    ap.add_argument("--self-test", action="store_true", help="跑内置十九类注入自检")
     args = ap.parse_args()
     if args.self_test:
         return self_test()

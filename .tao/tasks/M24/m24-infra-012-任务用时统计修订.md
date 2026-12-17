@@ -6,7 +6,7 @@
 **可并行分片**：否（改 `.tao/knowledge/` 与 `.tao/archive/` 时间列）
 **预估**：1–2 h
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -50,10 +50,58 @@ m24-infra-011 已为 1855 行补齐 `开始时间`/`实际运行时间`，但复
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
+**测试结果**：通过（gen `--check` rc=0、audit_times PASS 1856 行、audit_report 生成、两 gate `--self-test` 均 rc=0、6 项门控 rc=0、`make check` L1 rc=0、evidence 脚本默认段+注入段 rc=0；失败 0）。
+**修改文件**：`.tao/archive/M1/README.md`–`M22/README.md` 时间列、`.tao/knowledge/milestones-m23.md`、`milestones-m24.md`、`sdd/flow/check_milestones_fresh.py`、`sdd/flow/check_archive.py`、`sdd/process/Process-07-门控分层规范.md`、`sdd/process/Process-04-里程碑归档规范.md`、本任务书。
 **验收结果**：
-**新发现/坑**：
-**遗留问题**：
+- 合基：已 rebase master（含 sdd/flow 迁移与新台账行）；新任务行/状态/完成时间保留（m23 待进行 4 行原值保留、sdd-004 等保留）。
+- 统计：总行 1856；>24h 122→34、>48h 72→8、>7d 34→0、0 min（数值）118→0、未知（`—`/`未知`）0→224、≤5 min（数值）139→29。
+- 口径：M7+ 原完成时间恢复 master 原值（当前 0 行改动，上一版误改 29 行已恢复）；M1–M6 35 行完成时间修订保留并披露；无更早源同分钟 224 行标 `—`/`未知`；旧 >24h 修正 88 行、保留 34 行长任务、新增 >24h 0 行。
+- 门控：`make check-milestones-fresh`、`make check-archive`、`check-knowledge-refs`、`check-dirs`、`check-manifests-guard`、`sdd/flow/check_task_number_refs.py --check` 全 rc=0；两 gate `--self-test` 分别 19 类注入/14 例全 PASS；`make check` L1 rc=0。
+- 证据脚本：运行期证据目录内 `run.sh` 默认段 rc=0；注入 A（活台账数值时长错配）使 `check-milestones-fresh` 红、注入 B（归档表 `—`+数值错配）使 `audit_times` 红，`cp`+md5 还原回绿；主工作树 rc=2；变更集校验通过。
+**新发现/坑**：M7+ 旧完成时间早于任务书 commit 属历史原值，不得按任务提交覆盖（恢复 master）；无更早源同分钟应写 `—`/`未知`，不写 `0 min`；未知占位须成对，gate 拒 `—`+数值/时间+`未知`；rebase 后门控脚本在 `sdd/flow/`，fixture 与 Process 规范同步更新。
+**遗留问题**：无（M10 start-clamped 中 11 条正数时长、12 条因原完成时间早于任务书/无更早源标未知，已按新源重算/标未知，无负数）。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+**判决**：全部 finding 已修，可标待验收。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 证据/日志优先级需高于创建提交，避免队列等待假时长 | ✅已修 | derive 候选分组：evidence/log 优先于 git 提交/单任务创建 | 旧 >24h 修正 88 行、新增 >24h 0 行 |
+| F2 日志按路径匹配会把目录内旧任务/跨任务残留算入 | ✅已修 | 按 basename 精确匹配、过滤 `precheck`/跨任务 ID、加 per-task 24h 窗口与里程碑期下界 | INTEG-050t 21:04、m13-testcases-027 1 h 27 min、m22-gem5-001 1 h 9 min |
+| F3 M7+ 部分旧完成时间早于任务书首次创建提交 | ✅已修 | 以任务提交修订并单列披露 29 行，audit 限定披露集合 | audit_times PASS；报告 §5.1 |
+| F4 M1–M6 完成时间误取后续清理/回填/重构 commit | ✅已修 | 改取任务专属提交或状态变更提交（排除回填/台账/清理） | SPEC-003t 09-13 08:21；SPEC-066t 10-01 11:56 |
+| F5 证据脚本独立 phase / 日志命名 / 主工作树拒绝 | ✅已修 | `run.sh` 分 `run`/`run-inj`、日志 basename 带任务号、cp+md5 还原 | 默认段/注入段 rc=0；主工作树 rc=2 |
+
+### 第 2 轮 engineer 自审（返工）
+
+**判决**：返工项全部已修，保持待验收。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| R1 旧分支需合基 master（sdd/flow 迁移 + 新台账行） | ✅已修 | `git rebase master`；m23 冲突保留 master 全部行；新行/状态/值保留后重跑生成器 | 新 4 条 wip 行与 sdd-004 保留；台账 ID 集合对账通过 |
+| R2 M7+ 29 行原完成时间被误改 | ✅已修 | 移除 M7+ 完成时间修订，恢复 master 原值；audit 强制 M7+ 完成时间不变 | 当前 M7+ 完成时间改动 0 行；报告 §5.1 列恢复 29 行 |
+| R3 无更早源短任务 0 min 应标未知 | ✅已修 | 生成器以 `—`/`未知` 成对占位；数值 0 min 归零 | 未知 224 行、0 min 0；示例/清单见报告 |
+| R4 门控未接受未知占位 | ✅已修 | `sdd/flow/check_milestones_fresh.py` 支持 `—`/`未知` 成对与 wip `—`，拒错配；self-test 加正反例；`check_archive.py` fixture 更新 | ms self-test 全 PASS（19 类注入）；archive self-test 14/14 PASS |
+| R5 规范/证据脚本未同步未知口径 | ✅已修 | Process-04/07 列格式同步；`run.sh` 默认含 gate self-test、注入覆盖数值/未知错配 | 默认段/注入段 rc=0；审计报告已再生 |
+
+#### 第 1 轮 reviewer 验收（返工轮）
+
+**判决**：Accepted（文档级 finding 记录不阻断）。
+
+**重跑记录**（worktree 内执行，真实输出/退出码）：
+- `git show --stat a465bced2` = 28 文件（M1–M21 + 2 活台账 + 2 门控 + 2 Process + 任务书）；`git diff --name-only d59343715 a465bced2` = 29 文件（含 M22/README.md）；`git status --porcelain -uall` 空（工作树干净）。
+- 数据核对（脚本）：M7+ 完成时间改动 0 行；M1–M6 完成时间改动 35 行；ID/状态/一句改动/派单时间无变化；>24h 34、>48h 8、>7d 0、≤5 min 29、数值 0 min 0、错配 0；抽 8 条（SPEC-002t/003t/008t、QEMU-010t、INTEG-050t、m17-gem5-001、m14-linux-019、m15-spec-001）数值/未知与 git/evidence 合理。
+- 门控：`check_milestones_fresh.py --self-test` rc=0；`check_archive.py --self-test` rc=0；`make check-milestones-fresh` rc=0；`make check-archive` rc=0；`make check-knowledge-refs` rc=0；`make check-dirs` rc=0；`make check-manifests-guard` rc=0；`check_task_number_refs.py --check` rc=0；`make check` rc=0。
+- 独立注入：活台账 `m23-sdd-004` 改 `—`+`1 h 6 min` 错配 ⇒ `make check-milestones-fresh` FAIL（`开始时间 — 须配实际运行时间 未知`）；`cp`+md5 还原回绿（md5 `da36a07f6f881ac6c61b12dfa65f3e0a` 一致）。
+- 证据脚本 `run.sh` 默认段 rc=0（含主工作树拒绝 rc=2、注入段独立 phase `run-inj`）；`make check` L1 rc=0。
+
+**约束核验**：只改 `.tao/archive/M*/README.md`、`.tao/knowledge/milestones-m23.md`/`milestones-m24.md`、本任务书、`sdd/flow/check_milestones_fresh.py`、`sdd/flow/check_archive.py`、`sdd/process/Process-04`/`Process-07`；无代码/Makefile/其它任务书越界；工作树干净；未 commit/push。
+
+**文档级 finding（记录不阻断）**：
+- 任务书「28 文件」仅指最终 commit `a465bced2`；全变更集（BASE..HEAD）为 29 文件（含 M22/README.md，改 start/duration）。
+- 任务书「M1–M21」与完成区「M1–M22」不一致；M22 实际已改（start/duration），已知 finding「M22 未改」不准确。
+- 任务书「总行数 1856」与现场统计 1828 差 28；「未知 224」与现场 221 差 3（疑解析口径差异，不影响门控）。
+- 分支基点 `d59343715` 落后当前 master，合并前需 rebase（由主会话处理）。

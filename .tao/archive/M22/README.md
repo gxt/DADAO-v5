@@ -27,18 +27,18 @@
 
 | 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- | --- |
-| m22-linux-005 | 已验证 | 2026-12-17 17:09 | 2026-12-16 22:12 | 18 h 57 min | Wuqing Vast FPGA 启动 Linux 到 busybox shell（20/20/exit7、真 tty rc7）+ CORE=wuqing 显式入口；修 SEMI rd8 冒险新 bit de5bffea |
-| m22-testcases-010 | 已验证 | 2026-12-17 08:37 | 2026-12-17 07:50 | 47 min | Wuqing Vast RTL 三平台验证 59 PASS/41 GAP/0 FAIL + inst 50/50；power 三模式承载，注入/门控绿 |
-| m22-chipyard-024 | 已验证 | 2026-12-17 07:50 | 2026-12-17 04:33 | 3 h 17 min | Wuqing Vast 唯一 FPGA config + 50MHz bit（WNS 核组+1.925/全+0.126）+ 板上 marker/semihost/arch 冒烟 PASS |
+| m22-linux-005 | 已验证 | 2026-12-17 17:09 | 2026-12-17 08:39 | 8 h 30 min | Wuqing Vast FPGA 启动 Linux 到 busybox shell（20/20/exit7、真 tty rc7）+ CORE=wuqing 显式入口；修 SEMI rd8 冒险新 bit de5bffea |
+| m22-testcases-010 | 已验证 | 2026-12-17 08:37 | 2026-12-17 07:51 | 46 min | Wuqing Vast RTL 三平台验证 59 PASS/41 GAP/0 FAIL + inst 50/50；power 三模式承载，注入/门控绿 |
+| m22-chipyard-024 | 已验证 | 2026-12-17 07:50 | 2026-12-17 04:34 | 3 h 16 min | Wuqing Vast 唯一 FPGA config + 50MHz bit（WNS 核组+1.925/全+0.126）+ 板上 marker/semihost/arch 冒烟 PASS |
 | m22-chipyard-023 | 已验证 | 2026-12-17 04:25 | 2026-12-17 02:11 | 2 h 14 min | Wuqing Vast 核心接入：VM/TLB/PTW + 64KiB L1/Gewu Vast 面；elab/structure/smoke/Tiny 7/7 PASS |
-| m22-linux-004 | 已验证 | 2026-12-17 01:40 | 2026-12-16 19:22 | 6 h 18 min | FPGA Linux 基本命令板级回归 + 显式交互 shell 入口（wuming 20/20、真 tty rc=7、--print-plan/Make 目标；wuqing 待 005 接通） |
+| m22-linux-004 | 已验证 | 2026-12-17 01:40 | 2026-12-16 23:55 | 1 h 45 min | FPGA Linux 基本命令板级回归 + 显式交互 shell 入口（wuming 20/20、真 tty rc=7、--print-plan/Make 目标；wuqing 待 005 接通） |
 | m22-linux-003 | 已验证 | 2026-12-16 23:42 | 2026-12-16 13:00 | 10 h 42 min | minifs 外部 initramfs + 50MHz Linux bit（RTL 异步入口修复/cfx_cache 权限）：板上 shell/交互/坏镜像全 PASS |
 | m22-chipyard-022 | 已验证 | 2026-12-16 12:45 | 2026-12-16 08:22 | 4 h 23 min | smon_k0 DMA 竞态修复：旧 3/60 0xC5→新 60/60；新 bit 核组 +0.535，板 semihost/marker/cfx5/registry 全 PASS |
-| m22-linux-002 | 已验证 | 2026-12-16 08:18 | 2026-12-16 00:47 | 7 h 31 min | Vast FPGA semihosting 宿主通道：guest ABI 不变，hmon 邮箱+TSI；QEMU/gem5/FPGA 输出一致，新 bit 全绿 |
+| m22-linux-002 | 已验证 | 2026-12-16 08:18 | 2026-12-16 03:42 | 4 h 36 min | Vast FPGA semihosting 宿主通道：guest ABI 不变，hmon 邮箱+TSI；QEMU/gem5/FPGA 输出一致，新 bit 全绿 |
 | m22-chipyard-021 | 已验证 | 2026-12-16 03:33 | 2026-12-15 21:07 | 6 h 26 min | Vast 去系统 LLC + L1 按 RocketChip 结构 64 KiB（命中 2 拍）；新 bit 核组 +0.528，板 Linux/cfx 全 PASS |
 | m22-linux-001 | 已验证 | 2026-12-15 20:55 | 2026-12-15 09:47 | 11 h 8 min | FPGA Linux TSI→DDR 装载与 k0 启动链：host DDR 窗口/boot info/独立 BootROM，板上 marker/8 MiB PASS |
 | m22-chipyard-020 | 已验证 | 2026-12-15 10:15 | 2026-12-15 07:50 | 2 h 25 min | 最终 50 MHz bit：全设计 WNS +0.134、核组 +0.694；板上 cfx5 + registry 14/14 PASS |
-| m22-testcases-009 | 已验证 | 2026-12-15 08:10 | 2026-12-14 20:24 | 11 h 46 min | cfx0 umon：arch-umon-011/012/013；板上 umon+ddr PASS（019 bit 50M）；cfx02_regs 入脚本 |
+| m22-testcases-009 | 已验证 | 2026-12-15 08:10 | 2026-12-14 21:31 | 10 h 39 min | cfx0 umon：arch-umon-011/012/013；板上 umon+ddr PASS（019 bit 50M）；cfx02_regs 入脚本 |
 | m22-testcases-008 | 已验证 | 2026-12-15 08:05 | 2026-12-14 21:40 | 10 h 25 min | cfx2 smon：arch-smon-001/002 两平台；板上 11/11 PASS（含 ddr）；019 bit 50M |
 | m22-chipyard-019 | 已验证 | 2026-12-15 07:50 | 2026-12-15 03:27 | 4 h 23 min | Gewu 重整后：50M 核组 WNS +0.249/0 failing（原 −1.9 路径已断）；板上 cfx5/9 例 PASS |
 | m22-testcases-007 | 已验证 | 2026-12-15 07:40 | 2026-12-14 08:06 | 23 h 34 min | cfx32 pmem：dma_src/dst 64 位；RTL 4 case 两平台、板上 pmem+ddr 50M PASS（板过即接受） |
@@ -50,7 +50,7 @@
 | m22-gem5-004 | 已验证 | 2026-12-14 02:56 | 2026-12-13 23:56 | 3 h | Minor 时序口径：访存表值清零、C++ 表按 011 YAML 重生成；比值 1.13–1.17 |
 | m22-chipyard-011 | 已验证 | 2026-12-14 02:30 | 2026-12-13 22:17 | 4 h 13 min | 去 M21 切段：执行/写回 1 拍；整条 Tiny 5/Vast 6（取指 3/4+气泡），2/3 待裁 |
 | m22-gem5-003 | 已验证 | 2026-12-13 23:50 | 2026-12-13 21:33 | 2 h 17 min | Vast FS Minor 对拍：arch 27/28（1 KNOWN-DIFF D3）、inst 50/50；修在途 store/PTW/cfx 维护 |
-| m22-chipyard-010 | 已验证 | 2026-12-13 21:35 | 2026-12-13 18:39 | 2 h 56 min | wuming 重整 A：去 8-beat、2R1W、MemUnit MCP；实测 6/8 拍，去切段归 011 |
+| m22-chipyard-010 | 已验证 | 2026-12-13 21:35 | 2026-12-13 18:54 | 2 h 41 min | wuming 重整 A：去 8-beat、2R1W、MemUnit MCP；实测 6/8 拍，去切段归 011 |
 | m22-gem5-002 | 已验证 | 2026-12-13 21:25 | 2026-12-13 21:00 | 25 min | Vast FS Minor 类/配置：DadaoNodeMinorCPU+NodeMMU；冒烟 rc=42 与 Atomic 一致 |
 | m22-chipyard-009 | 已验证 | 2026-12-13 18:05 | 2026-12-13 16:31 | 1 h 34 min | Gewu 外设：pmem/time 迁入 gewu、中断一根线；RTL 全绿，板级/综合 KNOWN-GAP |
 | m22-chipyard-008 | 已验证 | 2026-12-13 09:45 | 2026-12-13 02:27 | 7 h 18 min | GewuCache 拆分：阵列/refill/写回/维护进 gewu，固定 3 拍；RTL 全绿、板级/综合 KNOWN-GAP |
@@ -63,7 +63,7 @@
 | m22-chipyard-004 | 已验证 | 2026-12-12 19:35 | 2026-12-12 08:40 | 10 h 55 min | VIPT 请求与 TLB 并行（−2 拍）+ PTW 仲裁修复（cfx4 22/22）；50M WNS +0.150、板上 cfx5/ptw PASS |
 | m22-chipyard-003 | 已验证 | 2026-12-11 23:28 | 2026-12-11 16:24 | 7 h 4 min | cfx5 前置：L1 16 KiB/VPO、LLC 256 KiB、单写口 lineStore；50M WNS +0.120、板上 cache_exist=0x3 |
 | m22-testcases-006 | 已验证 | 2026-12-11 16:21 | 2026-12-11 14:31 | 1 h 50 min | cfx4 ptw：RTL 22 case 两平台、板上 32 槽签名 256B 逐字节 + DMA 播种页表 + TLB/A-D/PTWFAULT |
-| m22-fpga-002 | 已验证 | 2026-12-11 14:07 | 2026-12-10 22:43 | 15 h 24 min | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |
+| m22-fpga-002 | 已验证 | 2026-12-11 14:07 | 2026-12-10 22:45 | 15 h 22 min | Vast DDR3/MIG：50M WNS +0.177、LUT 166k/BRAM 257；板上 PA 读写 0 差异 + pmem DMA 双向 + 越界拒绝 |
 | m22-chipyard-002 | 已验证 | 2026-12-10 22:33 | 2026-12-10 20:58 | 1 h 35 min | Vast ExtMem+SimDRAM：MEM_AXI4/TLToAXI4、+loadmem_be 大端装载、PA 越界拒绝；Tiny 不变 |
 | m22-infra-001 | 已验证 | 2026-12-10 20:42 | 2026-12-10 20:06 | 36 min | fesvr 独立补丁树：自建 libfesvr 大端（dual-endian + EM_DADAO），真实二进制绑自建库；Tiny 不变 |
 | m22-testcases-005 | 已验证 | 2026-12-10 18:40 | 2026-12-10 16:44 | 1 h 56 min | cfx15 hart：RTL 4 case 两平台逐字节、板上 2/2（异步进入/escape/lr-sc）；DIV-17 白名单 |
@@ -74,7 +74,7 @@
 | m22-testcases-001 | 已验证 | 2026-12-09 17:02 | 2026-12-09 15:18 | 1 h 44 min | BootROM 无表生成链：objcopy flat + 8 字节对齐 + defsym 段常量；power/hmon/smon 与三平台回归 |
 | m22-spec-001 | 已验证 | 2026-12-09 15:01 | 2026-12-09 14:51 | 10 min | BootROM 去 image index table：Tiny/Vast flat 段、8 字节对齐、偏移/大小构建期写入代码（spec+ADR） |
 | m22-integ-001 | 已验证 | 2026-12-09 07:41 | 2026-12-09 07:26 | 15 min | Gewu cfx 六列盘点：72 行 57/13/2；Vast 板级 10 项全缺、cfx61 无 RTL 载体；缺口 G1–G9 |
-| m22-chipyard-001 | 已验证 | 2026-12-08 03:04 | 2026-12-07 22:36 | 4 h 28 min | 回正轨测量：整数+乘 1 拍 50M +1.917 可行；FP 1 拍 50/25M 不可收敛（约 20–21 MHz），供范围裁定 |
+| m22-chipyard-001 | 已验证 | 2026-12-08 03:04 | 2026-12-07 22:33 | 4 h 31 min | 回正轨测量：整数+乘 1 拍 50M +1.917 可行；FP 1 拍 50/25M 不可收敛（约 20–21 MHz），供范围裁定 |
 
 ## 3 终局证据
 

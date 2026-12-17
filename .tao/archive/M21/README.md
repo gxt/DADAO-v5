@@ -25,14 +25,14 @@
 | --- | --- | --- | --- | --- | --- |
 | m21-chipyard-062 | 已验证 | 2026-12-16 14:25 | 2026-12-16 13:40 | 45 min | wuqing 周期模型独立成册（docs/core-wuqing-cycle-model.md）+ microarch 修订 |
 | m21-fpga-002 | 已验证 | 2026-12-16 12:33 | 2026-12-16 10:39 | 1 h 54 min | 50 MHz bit + 板上 275/275 + fuzz 30/30（50M WNS +2.215；bit md5 315904f0…） |
-| m21-chipyard-060 | 已验证 | 2026-12-16 10:38 | 2026-12-16 00:07 | 10 h 31 min | 收尾断言/定向覆盖（fault52/arm6）、PipeHarness 退役与文档清理（022–025 关闭） |
-| m21-chipyard-061 | 已验证 | 2026-12-16 07:36 | 2026-12-16 00:02 | 7 h 34 min | MDU 发射判定与 fpSlow 启动分拍（50M +2.401；目标族 0/100；0 拍） |
+| m21-chipyard-060 | 已验证 | 2026-12-16 10:38 | 2026-12-16 07:40 | 2 h 58 min | 收尾断言/定向覆盖（fault52/arm6）、PipeHarness 退役与文档清理（022–025 关闭） |
+| m21-chipyard-061 | 已验证 | 2026-12-16 07:36 | 2026-12-16 00:03 | 7 h 33 min | MDU 发射判定与 fpSlow 启动分拍（50M +2.401；目标族 0/100；0 拍） |
 | m21-gem5-025 | 已验证 | 2026-12-16 07:17 | 2026-12-16 06:59 | 18 min | gem5 README 信号帧口径对齐（2376/2248/2080）与 CANCEL_GOT 记录 |
 | m21-gem5-024 | 已验证 | 2026-12-16 06:57 | 2026-12-16 05:41 | 1 h 16 min | clone 激活前 holdFetch 修 SE Minor forkprobe/execmem ILLI（ISS-m21-026 关闭） |
 | m21-gem5-023 | 已验证 | 2026-12-16 05:40 | 2026-12-16 04:08 | 1 h 32 min | pending-store 辅助收敛 + fieldTraceRetry（1319→1345 seq 连续；ISS-m21-016 关闭） |
 | m21-gem5-022 | 已验证 | 2026-12-16 04:07 | 2026-12-16 02:54 | 1 h 13 min | IALIGN 覆盖与 SE/Vast 取指对齐检查（QEMU/RTL/gem5 对拍；ISS-m21-015 关闭） |
 | m21-gem5-021 | 已验证 | 2026-12-16 02:52 | 2026-12-16 00:53 | 1 h 59 min | Minor 信号投递/SE 信号帧修复（三例 QEMU/gem5 三 CPU 一致；ISS-m21-014 关闭） |
-| m21-testcases-021 | 已验证 | 2026-12-16 01:00 | 2026-12-16 00:19 | 41 min | musl sigframe 探针与 2048 几何断言更新（2248/168/2080/2048/680；K5 41/41） |
+| m21-testcases-021 | 已验证 | 2026-12-16 01:00 | 2026-12-16 00:41 | 19 min | musl sigframe 探针与 2048 几何断言更新（2248/168/2080/2048/680；K5 41/41） |
 | m21-gem5-020 | 已验证 | 2026-12-16 00:52 | 2026-12-15 23:18 | 1 h 34 min | Minor 激活线程集：string_memcpy n1/n64 1.00×、probe-spin 1.01×、IntMM 1.02×（ISS-m21-009 关闭） |
 | m21-testcases-020 | 已验证 | 2026-12-16 00:40 | 2026-12-16 00:20 | 20 min | 剩余 4 处退出分类内嵌收口（共享 classify_guest_exit；A/B 54,540 格零差异） |
 | m21-testcases-019 | 已验证 | 2026-12-16 00:19 | 2026-12-15 23:43 | 36 min | musl ucontext/mcontext ABI 类型修复（api/main PASS；337 pass 334→335 blocked 1→0） |
@@ -41,18 +41,18 @@
 | m21-gem5-019 | 已验证 | 2026-12-15 23:17 | 2026-12-15 22:01 | 1 h 16 min | Minor-SE 半主机 pending-store 读/写 overlay（ISS-m21-021 关闭；FS275×3 零回归） |
 | m21-testcases-017 | 已验证 | 2026-12-15 23:17 | 2026-12-15 22:18 | 59 min | gem5 SE signal 日志接入 judge（ISS-m21-018 关闭；0x8F→signal 15） |
 | m21-chipyard-056 | 已验证 | 2026-12-15 20:41 | 2026-12-15 18:29 | 2 h 12 min | 新结构综合记录与结构判据：50M +1.832；50/100M 长锥已登记（非通过） |
-| m21-chipyard-055 | 已验证 | 2026-12-15 18:29 | 2026-12-15 12:06 | 6 h 23 min | 新结构周期重标与参数回写（S5–S18/275 新实测；sdd 不改） |
-| m21-chipyard-054 | 已验证 | 2026-12-15 17:43 | 2026-12-15 12:06 | 5 h 37 min | Gewu 复用接入+架构写/异常迁 WB+异步中断边界（Gewu/wuming/sdd 零改） |
-| m21-chipyard-053 | 已验证 | 2026-12-15 15:08 | 2026-12-15 12:06 | 3 h 2 min | WB 唯一提交点/wbq 写口缓冲/MDU 统一写回（seq kill/drop、FCSR WB 提交；周期记录） |
+| m21-chipyard-055 | 已验证 | 2026-12-15 18:29 | 2026-12-15 17:50 | 39 min | 新结构周期重标与参数回写（S5–S18/275 新实测；sdd 不改） |
+| m21-chipyard-054 | 已验证 | 2026-12-15 17:43 | 2026-12-15 15:17 | 2 h 26 min | Gewu 复用接入+架构写/异常迁 WB+异步中断边界（Gewu/wuming/sdd 零改） |
+| m21-chipyard-053 | 已验证 | 2026-12-15 15:08 | 2026-12-15 13:32 | 1 h 36 min | WB 唯一提交点/wbq 写口缓冲/MDU 统一写回（seq kill/drop、FCSR WB 提交；周期记录） |
 | m21-chipyard-052 | 已验证 | 2026-12-15 13:18 | 2026-12-15 11:57 | 1 h 21 min | MEM 拆分为单次访存/迭代器/异常汇总（退 046；窄元素打包 1.08–1.19×） |
 | m21-chipyard-051 | 已验证 | 2026-12-15 11:55 | 2026-12-15 08:43 | 3 h 12 min | ID/EX 主干与冒险 Rocket 化：ID 单拍/第三源读拍/三档前推/scoreboard WB/MEM 重定向 |
-| m21-chipyard-057 | 已验证 | 2026-12-15 08:36 | 2026-12-15 08:26 | 10 min | wuqing 规格按 Gewu 复用接口对齐（组合读/寄存提交/单口/intr；T1 修订） |
+| m21-chipyard-057 | 已验证 | 2026-12-15 08:36 | 2026-12-15 08:27 | 9 min | wuqing 规格按 Gewu 复用接口对齐（组合读/寄存提交/单口/intr；T1 修订） |
 | m21-chipyard-050 | 已验证 | 2026-12-15 08:25 | 2026-12-15 07:33 | 52 min | 前端按 Rocket 重整：s0/s1/s2 + fq + IBuf（275/40 零差；span 记录） |
 | m21-chipyard-049 | 已验证 | 2026-12-14 23:07 | 2026-12-14 22:33 | 34 min | Rocket 流水线规格重整：五段/前推/冒险/wbq/MDU/Gewu MCP/异步中断（T1） |
-| m21-chipyard-041 | 已验证 | 2026-12-14 19:35 | 2026-12-12 22:54 | 1 天 20 h 41 min | RegFile 写口按 bank 拆分（0 拍；结构整改；candidate −0.220） |
-| m21-chipyard-048 | 已验证 | 2026-12-14 10:28 | 2026-12-14 01:07 | 9 h 21 min | 杀停改 wbq tag：M19 flow +0.054；杀停族 96→0 |
-| m21-chipyard-042 | 已验证 | 2026-12-14 04:50 | 2026-12-12 22:54 | 1 天 5 h 56 min | RAS entries 写口按槽拆分：0 拍、LUT −10214；M19 flow −0.245 |
-| m21-chipyard-040 | 已验证 | 2026-12-14 01:02 | 2026-12-12 22:54 | 1 天 2 h 8 min | scoreboard 写口按 bank 拆分：0 拍、LUT −6003；candidate |
+| m21-chipyard-041 | 已验证 | 2026-12-14 19:35 | 2026-12-14 10:32 | 9 h 3 min | RegFile 写口按 bank 拆分（0 拍；结构整改；candidate −0.220） |
+| m21-chipyard-048 | 已验证 | 2026-12-14 10:28 | 2026-12-14 04:53 | 5 h 35 min | 杀停改 wbq tag：M19 flow +0.054；杀停族 96→0 |
+| m21-chipyard-042 | 已验证 | 2026-12-14 04:50 | 2026-12-14 01:06 | 3 h 44 min | RAS entries 写口按槽拆分：0 拍、LUT −10214；M19 flow −0.245 |
+| m21-chipyard-040 | 已验证 | 2026-12-14 01:02 | 2026-12-13 20:58 | 4 h 4 min | scoreboard 写口按 bank 拆分：0 拍、LUT −6003；candidate |
 | m21-chipyard-047 | 已验证 | 2026-12-13 20:36 | 2026-12-13 09:07 | 11 h 29 min | MEM 辅助读口去对齐门：canonical 同 flow +0.011；0 拍 |
 | m21-testcases-016 | 已验证 | 2026-12-13 20:00 | 2026-12-13 18:59 | 1 h 1 min | fuzz 上板：30/30、60 次板跑、1 次编程 |
 | m21-chipyard-046 | 已验证 | 2026-12-13 09:12 | 2026-12-13 02:49 | 6 h 23 min | auxCaptured 切段：100M −2.960→−1.188；0 拍 |
@@ -73,9 +73,9 @@
 | m21-testcases-009 | 已验证 | 2026-12-11 22:16 | 2026-12-11 21:57 | 19 min | fuzz 布局 + `swym 0` 收缩：10/10；256 槽→1 |
 | m21-testcases-008 | 已验证 | 2026-12-11 21:52 | 2026-12-11 21:27 | 25 min | fuzz 规则派生 + 骨架：263 op/18 规则；1000 反查 0 失败 |
 | m21-gem5-018 | 已验证 | 2026-12-11 18:45 | 2026-12-11 18:34 | 11 min | gem5 changelog 回填 m21-gem5-001..015：M21 节 17 条 |
-| m21-fpga-001 | 已验证 | 2026-12-11 16:05 | 2026-12-11 08:22 | 7 h 43 min | wuqing 上板 + tdd/inst：板上 275/275、01 册 38/38；板锁下沉 |
+| m21-fpga-001 | 已验证 | 2026-12-11 16:05 | — | 未知 | wuqing 上板 + tdd/inst：板上 275/275、01 册 38/38；板锁下沉 |
 | m21-gem5-017 | 已验证 | 2026-12-11 13:40 | 2026-12-11 11:11 | 2 h 29 min | SE fork/exec 内存模型：vfork 85s OOM → 2s；execmem 8 轮；331/0 |
-| m21-gem5-016 | 已验证 | 2026-12-11 11:05 | 2026-12-11 08:22 | 2 h 43 min | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
+| m21-gem5-016 | 已验证 | 2026-12-11 11:05 | — | 未知 | SE ppoll/pselect6 + linkat：libc 330/0；三引擎探针 31 行一致 |
 | m21-chipyard-032 | 已验证 | 2026-12-11 08:23 | 2026-12-11 04:50 | 3 h 33 min | wuqing 周期标定 + 50/100 MHz：S12–S18；50 MHz WNS +0.645；比值中位 0.558 |
 | m21-chipyard-031 | 已验证 | 2026-12-11 04:50 | 2026-12-10 22:55 | 5 h 55 min | wuqing 功能对拍：275/275、01 册 38/38、trace 40/40；修 ⑱–㉚ |
 | m21-chipyard-030 | 已验证 | 2026-12-10 22:54 | 2026-12-10 18:10 | 4 h 44 min | wuqing FPU + 多周期 scoreboard：189/0、176 定向；seq 32 位回绕 |
@@ -89,21 +89,21 @@
 | m21-gem5-014 | 已验证 | 2026-12-09 22:46 | 2026-12-09 21:41 | 1 h 5 min | FS semihosting 写方向：writesGuestMemory + SyscallRetry；275×3 全绿；注入 226/228 |
 | m21-testcases-006 | 已验证 | 2026-12-09 22:44 | 2026-12-09 21:41 | 1 h 3 min | ISS255 容纳 gem5 guest SIGBUS 7：flockfile-list known-fail；337 known-fail 5=5 |
 | m21-gem5-013 | 已验证 | 2026-12-09 21:38 | 2026-12-09 20:37 | 1 h 1 min | SE 未对齐 MALIGN 投 SIGBUS/BUS_ADRALN；4 例 135/1、无 host panic；105/105 |
-| m21-testcases-004 | 已验证 | 2026-12-09 20:58 | 2026-12-09 20:35 | 23 min | 其它 3 driver `FAULT_NAMES`：探针 69/69；embench/llvm-ts A/B 零差异 |
+| m21-testcases-004 | 已验证 | 2026-12-09 20:58 | 2026-12-09 20:36 | 22 min | 其它 3 driver `FAULT_NAMES`：探针 69/69；embench/llvm-ts A/B 零差异 |
 | m21-gem5-012 | 已验证 | 2026-12-09 20:34 | 2026-12-09 19:26 | 1 h 8 min | Minor SE `statvfs`：syscallRetry 等 pending store；337 308/8/5/16（仅 statvfs fail→pass） |
 | m21-testcases-003 | 已验证 | 2026-12-09 19:57 | 2026-12-09 19:20 | 37 min | libc driver `FAULT_NAMES`/`rc>128`：`popen` 141→signal 13；CFX 例保持；337 分类对照 |
 | m21-gem5-011 | 已验证 | 2026-12-09 19:16 | 2026-12-09 17:45 | 1 h 31 min | Minor LR/SC 走 LSQ：`atomic_rmw` 120 B；275 镜像三 CPU 各 275/275（196 sig0=0） |
 | m21-gem5-008 | 已验证 | 2026-12-09 17:58 | 2026-12-09 15:16 | 2 h 42 min | Minor SE：libc 307/9/1/20、llvm 20/10、embench 24/14、ansibench 0/6；7 条 issue 已落账 |
 | m21-gem5-010 | 已验证 | 2026-12-09 17:42 | 2026-12-09 15:56 | 1 h 46 min | Minor FS semihosting pending-store overlay：196 sig0→0、274/275；atomic/timing 275/275 |
-| m21-gem5-009 | 已验证 | 2026-12-09 15:48 | 2026-12-09 15:15 | 33 min | Minor FS 275 镜像：78 pass/197 fail（196 sig0 根因 semihosting store 可见性；1 atomic_rmw） |
+| m21-gem5-009 | 已验证 | 2026-12-09 15:48 | 2026-12-09 15:16 | 32 min | Minor FS 275 镜像：78 pass/197 fail（196 sig0 根因 semihosting store 可见性；1 atomic_rmw） |
 | m21-gem5-004 | 已验证 | 2026-12-09 15:11 | 2026-12-09 14:43 | 28 min | Minor 周期表分层：访存 C/D/E 表值=0、非访存 1.00；minor-memory-zero 机械断言；比值无阈值 |
 | m21-gem5-007 | 已验证 | 2026-12-09 14:42 | 2026-12-09 13:44 | 58 min | `escape` CFXESC trace 投影：快照全部 Tiny cfx；pos370/478 与 IDL 全同 |
 | m21-testcases-002 | 已验证 | 2026-12-09 14:14 | 2026-12-09 13:15 | 59 min | MemRAS 故障基址初始化：四侧 `dst/val/info` 全等、`ldm` 值可比（case-ledger 重生成） |
 | m21-gem5-006 | 已验证 | 2026-12-09 13:41 | 2026-12-09 12:17 | 1 h 24 min | `ret` D4b/MemRAS：Minor 走 LSQ；app 410=410、完整 PC 序列一致（RTL/Atomic 对、Minor 错） |
 | m21-chipyard-026 | 已验证 | 2026-12-09 13:15 | 2026-12-09 12:45 | 30 min | RTL `ldm/stm` CFXMEM：逐元素预检 + `info`=首个失败元素地址；RTL aligned（ldm 值比较交 testcases-002） |
-| m21-gem5-005 | 已验证 | 2026-12-09 12:17 | 2026-12-09 10:52 | 1 h 25 min | `ldm/stm` CFXMEM 判定：gem5 对、RTL 错（info=首个失败元素地址）；gem5 0 改，RTL 交 026 |
+| m21-gem5-005 | 已验证 | 2026-12-09 12:17 | 2026-12-09 09:47 | 2 h 30 min | `ldm/stm` CFXMEM 判定：gem5 对、RTL 错（info=首个失败元素地址）；gem5 0 改，RTL 交 026 |
 | m21-gem5-003 | 已验证 | 2026-12-09 10:46 | 2026-12-09 08:04 | 2 h 42 min | Minor 逐指令 trace + 22/26 FS PASS（4 KNOWN-DIFF/3 根因）+ SE 26/26；137 checks |
-| m21-gem5-002 | 已验证 | 2026-12-09 08:07 | 2026-12-09 07:20 | 47 min | DadaoMinorCPU/DadaoFsMinorCPU + `mem_mode` 接线 + BP off（3 个通用 minor 预测开关补丁；series 113） |
+| m21-gem5-002 | 已验证 | 2026-12-09 08:07 | 2026-12-09 06:58 | 1 h 9 min | DadaoMinorCPU/DadaoFsMinorCPU + `mem_mode` 接线 + BP off（3 个通用 minor 预测开关补丁；series 113） |
 | m21-chipyard-025 | 已验证 | 2026-12-09 07:20 | 2026-12-08 21:54 | 9 h 26 min | wuming RTL 逐指令 trace producer（影子 RF；exc/val 三侧交叉验证；+16384 FF/+0 BRAM） |
 | m21-gem5-001 | 已验证 | 2026-12-09 07:17 | 2026-12-08 21:54 | 9 h 23 min | 两阶段访存 + `ldm/stm` 宏操作 + 开关/清零钩子（默认 off；F1–F3 已收） |
 | m21-testcases-001 | 已验证 | 2026-12-08 22:27 | 2026-12-08 21:54 | 33 min | 随机差分调研：IDL=语义 golden、wuming RTL=参考；结构化随机 + `swym 0` 收缩；18 条规则逐条溯源 |
@@ -111,7 +111,7 @@
 | m21-chipyard-022 | 已验证 | 2026-12-07 16:00 | 2026-12-07 05:53 | 10 h 7 min | 入口帧影子自由运行 + `escape` 用 `sDec` 寄存合法性：100M −0.868、50M +2.998；本族 54→0 |
 | m21-chipyard-021 | 已验证 | 2026-12-07 13:20 | 2026-12-07 01:30 | 11 h 50 min | semihost 第三操作数 `sDec`→`sExec`（删 `readCLat`）：100M −0.712、50M +2.981；`qHead→memData` 19→0 |
 | m21-chipyard-020 | 已验证 | 2026-12-07 06:35 | 2026-12-07 01:19 | 5 h 16 min | `curCfx→pfBeatV/CE` 78→0；post-place +0.251；50M +2.908；总账 −1.086（qHead/entryPrev 顶上） |
-| m21-chipyard-018 | 已验证 | 2026-12-07 01:29 | 2026-12-06 19:34 | 5 h 55 min | 合入后族表：curCfx→pfBeatV/CE 52、qHead→memData 22、nextBeatHigh/CE 17；只读 |
+| m21-chipyard-018 | 已验证 | 2026-12-07 01:29 | — | 未知 | 合入后族表：curCfx→pfBeatV/CE 52、qHead→memData 22、nextBeatHigh/CE 17；只读 |
 | m21-chipyard-019 | 已验证 | 2026-12-07 01:26 | 2026-12-06 20:57 | 4 h 29 min | 合并实测：100M −0.960（worst qHead→memData）、50M +2.498；主族 curCfx→pfBeatV/CE |
 | m21-chipyard-014 | 已验证 | 2026-12-06 23:46 | 2026-12-06 11:28 | 12 h 18 min | 前端控制族：CE 0/100；B Default place −1.831、50M +2.420；合并补丁功能 57/58 |
 | m21-chipyard-015 | 已验证 | 2026-12-06 20:49 | 2026-12-06 11:28 | 9 h 21 min | 数据通路族：nextBeat 3→0/100、100M −1.877→−0.838、50M +2.357 |
@@ -120,7 +120,7 @@
 | m21-chipyard-016 | 已验证 | 2026-12-06 12:04 | 2026-12-06 11:38 | 26 min | 异常/中断入口 10ns 分析：A 后主族 asyncIntrMask/trapNum（21 级、route 87.6%）；C1–C5 交接 |
 | m21-chipyard-012 | 已验证 | 2026-12-05 06:18 | 2026-12-04 13:08 | 17 h 10 min | 100 MHz 第三刀：50 **+2.280**、100 **−3.142**（差 3.142，锥到 `qBeat→nextBeatReg`）；扇出是 runtimeoptimized 造成 |
 | m21-chipyard-011 | 已验证 | 2026-12-04 13:00 | 2026-12-03 20:31 | 16 h 29 min | 100 MHz 两刀：50 MHz **+1.627**；100 MHz **−3.455**（未达标，缺口 3.455，锥在 stm 打包读口） |
-| m21-chipyard-010 | 已验证 | 2026-12-03 12:05 | 2026-12-02 23:56 | 12 h 9 min | **负结论·不合并**：写回 mux 压平无时序收益（50 MHz −0.058、100 MHz −0.372、LUT +374），瓶颈在扇出/布局 |
+| m21-chipyard-010 | 已验证 | 2026-12-03 12:05 | — | 未知 | **负结论·不合并**：写回 mux 压平无时序收益（50 MHz −0.058、100 MHz −0.372、LUT +374），瓶颈在扇出/布局 |
 | m21-chipyard-009 | 已验证 | 2026-12-03 01:05 | 2026-12-02 08:29 | 16 h 36 min | fpSlow rounder split=2：50 MHz +0.147（TNS 0）、100 MHz −7.702；fpSlow 锥离开 top-100 |
 | m21-chipyard-008 | 已验证 | 2026-12-02 09:04 | 2026-12-02 05:39 | 3 h 25 min | 译码/操作数读切段：100 MHz −13.991→−10.590、50 MHz −0.636；取指/异常锥离开 top-100 |
 | m21-chipyard-007 | 已验证 | 2026-12-02 05:40 | 2026-12-01 21:43 | 7 h 57 min | 写回级寄存：100 MHz −15.631→−13.991、50 MHz −4.920；写回锥离开 top-100 |

@@ -28,56 +28,56 @@
 | m15-integ-001 | 已验证 | 2026-11-22 12:44 | 2026-11-22 12:41 | 3 min | M15 归档（66 册迁 `.tao/archive/M15/`；台账/MEMORY/README/issue 快照收口） |
 | m15-testcases-023 | 已验证 | 2026-11-22 12:41 | 2026-11-22 10:51 | 1 h 50 min | ansibench 四件（coremark/dhrystone/linpack/whetstone）Tiny+picolibc 5/5；clock 修后 probe 差 0.1% |
 | m15-infra-010 | 已验证 | 2026-11-22 11:37 | 2026-11-22 10:51 | 46 min | `times()` 按 `SYS_TICKFREQ` 缩放（ISS-502 闭合）；补 lds `.text.start` 段首（009 漏项） |
-| m15-infra-009 | 已验证 | 2026-11-21 20:44 | 2026-11-20 20:27 | 1 天 0 h 17 min | picolibc Tiny 地址图 + `.stack :NONE`（删 513 行 lds 副本；PT_LOAD memsz 0x7dfe00→0xa70） |
+| m15-infra-009 | 已验证 | 2026-11-21 20:44 | — | 未知 | picolibc Tiny 地址图 + `.stack :NONE`（删 513 行 lds 副本；PT_LOAD memsz 0x7dfe00→0xa70） |
 | m15-testcases-022 | 已验证 | 2026-11-21 11:03 | 2026-11-21 10:59 | 4 min | Tiny 执行环境命名：`power_tiny`/`hmon_tiny` → `cfx_power_tiny`/`cfx_hmon_tiny`（4 文件 + 引用；镜像字节不变 `a5d78816…`） |
 | m15-testcases-021 | 已验证 | 2026-11-20 23:29 | 2026-11-20 22:29 | 1 h | 伪指令收口（`LOAD_ADDR`→`set.rb/set.rd` 528 处、`LD64` 168 处；删两个 `.inc`；bootrom `a5d78816…`） |
-| m15-spec-009 | 已验证 | 2026-11-20 23:12 | 2026-11-20 22:44 | 28 min | SimRISC 0.5.7 发布投影（README 版本表、契约版本头与引用、`archive/SimRISC-0.5.7` 快照） |
+| m15-spec-009 | 已验证 | 2026-11-20 23:12 | 2026-11-20 22:06 | 1 h 6 min | SimRISC 0.5.7 发布投影（README 版本表、契约版本头与引用、`archive/SimRISC-0.5.7` 快照） |
 | m15-spec-008 | 已验证 | 2026-11-20 22:44 | 2026-11-20 21:55 | 49 min | SimRISC 0.5.7 发布（13 册去 `-rc`；变更记录按主题重排 21→5 组；清单 sha256） |
 | m15-gem5-002 | 已验证 | 2026-11-20 16:16 | 2026-11-20 15:35 | 41 min | 窄 `lr` 高位保持（`exec/b6.cc` 切片写；单测 30/30、12 检查点逐字节） |
-| m15-qemu-002 | 已验证 | 2026-11-20 16:14 | 2026-11-20 15:28 | 46 min | 窄 `lr` 高位保持（`store_rd_narrow`；9 载体期望订正 + case-ledger；272/272） |
-| m15-idl-021 | 已验证 | 2026-11-20 16:05 | 2026-11-20 15:28 | 37 min | IDL 修复批（D1 `jump` 写 64 位；D2 8 条 rf 对齐守卫；补回丢失守卫；清 spec-006 遗留） |
+| m15-qemu-002 | 已验证 | 2026-11-20 16:14 | 2026-11-20 15:37 | 37 min | 窄 `lr` 高位保持（`store_rd_narrow`；9 载体期望订正 + case-ledger；272/272） |
+| m15-idl-021 | 已验证 | 2026-11-20 16:05 | 2026-11-20 15:37 | 28 min | IDL 修复批（D1 `jump` 写 64 位；D2 8 条 rf 对齐守卫；补回丢失守卫；清 spec-006 遗留） |
 | m15-spec-006 | 已验证 | 2026-11-20 15:37 | 2026-11-20 13:50 | 1 h 47 min | IDL 语言规范迁 `spec/IDL-ISA语义描述语言与语义库.md`（`idl/README` 428→22 行） |
 | m15-idl-020 | 已验证 | 2026-11-20 13:02 | 2026-11-20 12:03 | 59 min | IDL 差异盘点（263 条；一致 100/偏离 68/特有 95；D1/D2 应改 IDL） |
-| m15-spec-005 | 已验证 | 2026-11-20 10:52 | 2026-11-19 10:48 | 1 天 0 h 4 min | IDL 块布局改造（节末集中 + 三级标题 + 导语；12 册散文零改动） |
-| m15-idl-019 | 已验证 | 2026-11-20 09:08 | 2026-11-19 21:31 | 11 h 37 min | `ftsclb` 改调库 `ft_scale`（260 个 n 下溢→溢出=修 bug；等价 11875 例 0 失配） |
+| m15-spec-005 | 已验证 | 2026-11-20 10:52 | 2026-11-20 10:22 | 30 min | IDL 块布局改造（节末集中 + 三级标题 + 导语；12 册散文零改动） |
+| m15-idl-019 | 已验证 | 2026-11-20 09:08 | 2026-11-19 22:48 | 10 h 20 min | `ftsclb` 改调库 `ft_scale`（260 个 n 下溢→溢出=修 bug；等价 11875 例 0 失配） |
 | m15-testcases-020 | 已验证 | 2026-11-20 00:05 | 2026-11-19 23:18 | 47 min | `scmp` 无序向量改 canonical（18 检查点/144 B 双 lane 0；死宏与旧口径清理） |
-| m15-qemu-001 | 已验证 | 2026-11-19 23:10 | 2026-11-19 20:08 | 3 h 2 min | `scmp` 无序结果改 canonical quiet NaN（QEMU 侧；20/20 含可达 FAIL） |
-| m15-idl-007 | 已验证 | 2026-11-19 21:40 | 2026-11-19 07:18 | 14 h 22 min | `SimRISC-07` 全册 50 条（±0 相等修复、scmp canonical、oracle 特殊值池；93/93） |
+| m15-qemu-001 | 已验证 | 2026-11-19 23:10 | 2026-11-19 20:09 | 3 h 1 min | `scmp` 无序结果改 canonical quiet NaN（QEMU 侧；20/20 含可达 FAIL） |
+| m15-idl-007 | 已验证 | 2026-11-19 21:40 | 2026-11-19 20:40 | 1 h | `SimRISC-07` 全册 50 条（±0 相等修复、scmp canonical、oracle 特殊值池；93/93） |
 | m15-spec-007 | 已验证 | 2026-11-19 21:25 | 2026-11-19 20:22 | 1 h 3 min | `contract-fp.md` 对齐 spec（scmp 无序 canonical；11 处 sNaN 逐条处置） |
 | m15-gem5-001 | 已验证 | 2026-11-19 21:05 | 2026-11-19 20:21 | 44 min | gem5 `scmp` 无序结果改 canonical quiet NaN（`check_b7` 3946 vectors） |
-| m15-idl-017 | 已验证 | 2026-11-19 18:02 | 2026-11-19 15:28 | 2 h 34 min | ft 族补正（tininess 后判、类型缺陷、i32/u32→fo、ft_scale；108 函数 0 例外） |
+| m15-idl-017 | 已验证 | 2026-11-19 18:02 | 2026-11-19 17:31 | 31 min | ft 族补正（tininess 后判、类型缺陷、i32/u32→fo、ft_scale；108 函数 0 例外） |
 | m15-idl-016 | 已验证 | 2026-11-19 17:20 | 2026-11-19 14:35 | 2 h 45 min | 浮点库 fo 族 + remainder（105 函数；oracle 30698 例） |
 | m15-idl-015 | 已验证 | 2026-11-19 13:00 | 2026-11-19 11:04 | 1 h 56 min | 浮点语义库 ft 族 53 函数（`idl/lib/fp.idl`；oracle 10478 例） |
-| m15-infra-008 | 已验证 | 2026-11-19 12:52 | 2026-11-18 21:06 | 15 h 46 min | CONFIG_DADAO_* 钉子全集门控（13 脚本×15 符号×41 镜像；C2 逃逸口） |
+| m15-infra-008 | 已验证 | 2026-11-19 12:52 | 2026-11-19 12:15 | 37 min | CONFIG_DADAO_* 钉子全集门控（13 脚本×15 符号×41 镜像；C2 逃逸口） |
 | m15-idl-014 | 已验证 | 2026-11-19 12:05 | 2026-11-19 10:59 | 1 h 6 min | 解码变量 7 处代码修正 + 04/08/09 注释 61 处统一记号 + 门控 |
-| m15-idl-008 | 已验证 | 2026-11-19 11:40 | 2026-11-19 10:32 | 1 h 8 min | `SimRISC-08` 21 条 operation（sem 改从 `.idl` 取语句；155 条/10 册） |
-| m15-idl-001 | 已验证 | 2026-11-19 11:25 | 2026-11-19 11:01 | 24 min | `SimRISC-01` 38 条 operation（rf 对齐按裁定、静态先；68/68） |
-| m15-idl-009 | 已验证 | 2026-11-19 11:23 | 2026-11-19 10:54 | 29 min | `SimRISC-09` 21 条 operation（shamt 取内容低 4 位；96 条/10 册一致） |
-| m15-idl-004 | 已验证 | 2026-11-19 11:04 | 2026-11-19 10:25 | 39 min | `SimRISC-04` 33 条 operation（52/52、18 路反例） |
-| m15-idl-012 | 已验证 | 2026-11-19 10:53 | 2026-11-19 10:26 | 27 min | `SimRISC-12` 28 条 operation（sc 用 `store_conditional`；lr 窄读只写低位；83/83） |
-| m15-idl-006 | 已验证 | 2026-11-19 10:44 | 2026-11-19 07:18 | 3 h 26 min | `SimRISC-06` 15 条 operation（call/ret 走 `ras_*`；52 检查项） |
-| m15-idl-010 | 已验证 | 2026-11-19 10:44 | 2026-11-19 07:18 | 3 h 26 min | `SimRISC-10` 21 条 operation（`rev.b` 逐块反转；62/62） |
-| m15-idl-002 | 已验证 | 2026-11-19 10:43 | 2026-11-19 07:18 | 3 h 25 min | `SimRISC-02` 17 条 operation（cs.* 条件按 §3.2 位级；38/38） |
-| m15-idl-011 | 已验证 | 2026-11-19 10:06 | 2026-11-19 07:18 | 2 h 48 min | `SimRISC-11` 5 条 operation（escape/cfx2rd/cfx2rc/fence 按语义库 v1；37/37） |
-| m15-idl-003 | 已验证 | 2026-11-19 09:52 | 2026-11-19 07:18 | 2 h 34 min | `SimRISC-03` 8 条 operation（wyde 切片写；30/30、384 向量） |
-| m15-idl-005 | 已验证 | 2026-11-19 09:42 | 2026-11-19 07:18 | 2 h 24 min | `SimRISC-05` 6 条 operation（`aip.si` 用 `ip()`；13/13、4 路注入） |
+| m15-idl-008 | 已验证 | 2026-11-19 11:40 | — | 未知 | `SimRISC-08` 21 条 operation（sem 改从 `.idl` 取语句；155 条/10 册） |
+| m15-idl-001 | 已验证 | 2026-11-19 11:25 | — | 未知 | `SimRISC-01` 38 条 operation（rf 对齐按裁定、静态先；68/68） |
+| m15-idl-009 | 已验证 | 2026-11-19 11:23 | 2026-11-19 11:22 | 1 min | `SimRISC-09` 21 条 operation（shamt 取内容低 4 位；96 条/10 册一致） |
+| m15-idl-004 | 已验证 | 2026-11-19 11:04 | — | 未知 | `SimRISC-04` 33 条 operation（52/52、18 路反例） |
+| m15-idl-012 | 已验证 | 2026-11-19 10:53 | — | 未知 | `SimRISC-12` 28 条 operation（sc 用 `store_conditional`；lr 窄读只写低位；83/83） |
+| m15-idl-006 | 已验证 | 2026-11-19 10:44 | — | 未知 | `SimRISC-06` 15 条 operation（call/ret 走 `ras_*`；52 检查项） |
+| m15-idl-010 | 已验证 | 2026-11-19 10:44 | — | 未知 | `SimRISC-10` 21 条 operation（`rev.b` 逐块反转；62/62） |
+| m15-idl-002 | 已验证 | 2026-11-19 10:43 | — | 未知 | `SimRISC-02` 17 条 operation（cs.* 条件按 §3.2 位级；38/38） |
+| m15-idl-011 | 已验证 | 2026-11-19 10:06 | — | 未知 | `SimRISC-11` 5 条 operation（escape/cfx2rd/cfx2rc/fence 按语义库 v1；37/37） |
+| m15-idl-003 | 已验证 | 2026-11-19 09:52 | 2026-11-19 09:45 | 7 min | `SimRISC-03` 8 条 operation（wyde 切片写；30/30、384 向量） |
+| m15-idl-005 | 已验证 | 2026-11-19 09:42 | 2026-11-19 09:40 | 2 min | `SimRISC-05` 6 条 operation（`aip.si` 用 `ip()`；13/13、4 路注入） |
 | m15-idl-013 | 已验证 | 2026-11-19 09:14 | 2026-11-19 08:46 | 28 min | 语义库 v1（`ip()` 64 位、cfx 访问/escape/fence、rf 专用表述）；T1–T7 落地 |
 | m15-testcases-018 | 已验证 | 2026-11-19 03:05 | 2026-11-19 01:02 | 2 h 3 min | gem5 lane 补 `--semihost on`（`run_inst_tiny`/`check_tiny_hmon`/`run_parity --direct-check`；21/21、42/42） |
 | m15-testcases-019 | 已验证 | 2026-11-19 02:15 | 2026-11-19 01:52 | 23 min | 11-cfx 链例12 SRAM 哨兵显式清零（chipyard TLRAM 上电非 0；双 lane 96 B 相同） |
 | m15-spec-001 | 已验证 | 2026-11-19 00:38 | 2026-11-13 22:02 | 5 天 2 h 36 min | ISA 语义源迁 `idl/`（`.idl` 为源 + `render.py` 生成 spec 块；5 条样板、4 路注入） |
 | m15-testcases-017 | 已验证 | 2026-11-18 23:11 | 2026-11-18 21:37 | 1 h 34 min | RF 窄写补测（`ld.t`/`ldm.t` 高 32 位保持）+ 11-cfx 两载体按新 escape 语义（272/272） |
-| m15-infra-007 | 已验证 | 2026-11-18 19:02 | 2026-11-18 18:30 | 32 min | 死引用收口（台账改自动发现、删退役 `check_005t_coverage`；NON_LIVE 11→3） |
-| m15-infra-006 | 已验证 | 2026-11-18 18:44 | 2026-11-18 18:30 | 14 min | `components/` 目录防护（8 目录 + `[subdir_owners]`；新增目录须用户同意） |
+| m15-infra-007 | 已验证 | 2026-11-18 19:02 | 2026-11-18 18:58 | 4 min | 死引用收口（台账改自动发现、删退役 `check_005t_coverage`；NON_LIVE 11→3） |
+| m15-infra-006 | 已验证 | 2026-11-18 18:44 | — | 未知 | `components/` 目录防护（8 目录 + `[subdir_owners]`；新增目录须用户同意） |
 | m15-infra-005 | 已验证 | 2026-11-18 16:05 | 2026-11-18 12:13 | 3 h 52 min | `.manifests.toml` 第一波（spec/.tao/.tao-knowledge + 必需清单注册表；删清单/删注册表/游离清单即红） |
 | m15-infra-002 | 已验证 | 2026-11-18 11:42 | 2026-11-18 10:43 | 59 min | refs 清空（9 孤儿删除；其余 20 份由 004 承接：迁 13 + 删 7） |
 | m15-infra-004 | 已验证 | 2026-11-18 11:42 | 2026-11-18 10:52 | 50 min | refs 13 份活数据源迁 `tests/data/` + refs 清空 + `check_dead_refs`（未接门控） |
 | m15-infra-003 | 已验证 | 2026-11-18 11:09 | 2026-11-18 10:45 | 24 min | 文件防护门控盘点（64 行清单 + 缺口：spec 新增册逃锁 / 6 目录无白名单） |
-| m15-testcases-016 | 已验证 | 2026-11-18 10:01 | 2026-11-18 08:56 | 1 h 5 min | `tests/ee-*` 统一 `<role>_<ee>`（51 mv + 删 `k0_README`；272/272、k0 101/101） |
-| m15-infra-001 | 已验证 | 2026-11-18 09:00 | 2026-11-18 06:51 | 2 h 9 min | 三契约消费点迁移（machine_profile 拆读 machine/exec-envs/tests-matrix + `ee-*/runtime.yaml`；删旧 machine-profiles） |
+| m15-testcases-016 | 已验证 | 2026-11-18 10:01 | 2026-11-18 09:00 | 1 h 1 min | `tests/ee-*` 统一 `<role>_<ee>`（51 mv + 删 `k0_README`；272/272、k0 101/101） |
+| m15-infra-001 | 已验证 | 2026-11-18 09:00 | 2026-11-18 08:28 | 32 min | 三契约消费点迁移（machine_profile 拆读 machine/exec-envs/tests-matrix + `ee-*/runtime.yaml`；删旧 machine-profiles） |
 | m15-testcases-015 | 已验证 | 2026-11-18 08:27 | 2026-11-18 07:32 | 55 min | 剩余 bootrom：`k0_*` 7 件 → `tests/ee-vast/`、4 散件 → `tests/ee-tiny/`（k0 101/101、k0/k1 119/112） |
 | m15-testcases-014 | 已验证 | 2026-11-18 07:30 | 2026-11-18 07:00 | 30 min | `inst-tiny.lds` 移入 `tests/ee-tiny/`（202 .S 头注释同步；272/272） |
 | m15-testcases-013 | 已验证 | 2026-11-18 07:05 | 2026-11-18 06:51 | 14 min | vast 资产集中到 `tests/ee-vast/`（step5 bootrom 7 + kaiwu-vast.lds；md5 8/8） |
-| m15-testcases-012 | 已验证 | 2026-11-18 06:41 | 2026-11-17 23:09 | 7 h 32 min | user 资产集中到 `tests/ee-user/`（12 脚本 + 5 crt/lds/runtime；与 011 双 `-L` 并存） |
+| m15-testcases-012 | 已验证 | 2026-11-18 06:41 | — | 未知 | user 资产集中到 `tests/ee-user/`（12 脚本 + 5 crt/lds/runtime；与 011 双 `-L` 并存） |
 | m15-testcases-011 | 已验证 | 2026-11-17 23:33 | 2026-11-17 20:37 | 2 h 56 min | tiny 资产集中到 `tests/ee-tiny/`（4 脚本 + 10 bootrom + 3 lds；272/272、bootrom md5 不变） |
 | m15-testcases-010 | 已验证 | 2026-11-17 21:51 | 2026-11-17 20:19 | 1 h 32 min | 01 册 38 文件：opc 0x16→0x20、boundary 正/负/全1、rb0 imm 负/零/正；272/272 |
 | m15-testcases-009 | 已验证 | 2026-11-17 08:56 | 2026-11-17 08:31 | 25 min | 「一例一镜像」→「每 `.S` 一镜像」（209 文件 248 行注释 + 6 文档）；`__PRINT` 零长硬化双保险（注入必红 rc=124） |

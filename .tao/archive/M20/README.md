@@ -29,11 +29,11 @@
 | m20-chipyard-021 | 已验证 | 2026-12-10 11:40 | 2026-12-10 09:53 | 1 h 47 min | hmon 共享客户端补 `DADAO_SEMIHOST_OUTPUT_BLOCK`（0x16/0x30 按 ABI 传 rb16 地址）+ 三份 BootROM hex 重出 |
 | m20-llvm-012 | 已验证 | 2026-12-10 11:33 | 2026-12-10 09:31 | 2 h 2 min | 注册 5 条 f128 libcall（ceill/nearbyintl/fminl/fmaxl/modfl）+ lit/E2E；Tiny RAM 上限的 3 例结构性 EXCLUDED |
 | m20-gem5-028 | 已验证 | 2026-12-10 04:15 | 2026-12-10 03:34 | 41 min | 线程切换清空 `curMacroStaticInst`（修 m21-gem5-001 引入的 SE fork 宏操作跨线程；popen/spawn/fcntl 回绿） |
-| m20-testcases-077 | 已验证 | 2026-12-09 21:22 | 2026-12-09 21:02 | 20 min | 同源寄存器检测接 L1：`--check-reg` 只卡 reg 缺口（现状 reg 0 / imm 2 / note 4） |
-| m20-testcases-074 | 已验证 | 2026-12-09 21:00 | 2026-12-09 20:13 | 47 min | 02/04 10 个同源寄存器用例（cs 系 8 + clmul/rol） |
+| m20-testcases-077 | 已验证 | 2026-12-09 21:22 | 2026-12-09 21:04 | 18 min | 同源寄存器检测接 L1：`--check-reg` 只卡 reg 缺口（现状 reg 0 / imm 2 / note 4） |
+| m20-testcases-074 | 已验证 | 2026-12-09 21:00 | 2026-12-09 20:15 | 45 min | 02/04 10 个同源寄存器用例（cs 系 8 + clmul/rol） |
 | m20-testcases-076 | 已验证 | 2026-12-09 20:44 | 2026-12-09 20:14 | 30 min | 10-byte 4 个同源寄存器用例（div/rem sb/ub） |
 | m20-testcases-075 | 已验证 | 2026-12-09 20:42 | 2026-12-09 20:14 | 28 min | 07 浮点 10 个同源寄存器用例（fofma/ftfma/max/min/rem/sub） |
-| m20-testcases-073 | 已验证 | 2026-12-09 20:14 | 2026-12-09 19:22 | 52 min | inst 同源寄存器覆盖检测器（113 组 / 24 reg 缺口 / 2 imm / 4 note） |
+| m20-testcases-073 | 已验证 | 2026-12-09 20:14 | 2026-12-09 19:25 | 49 min | inst 同源寄存器覆盖检测器（113 组 / 24 reg 缺口 / 2 imm / 4 note） |
 | m20-testcases-072 | 已验证 | 2026-12-09 17:55 | 2026-12-09 16:48 | 1 h 7 min | 七轮 FAIL/BLOCKED triage：test-stat/死 claim/should_fail 修复，11 条声明 + gem5 libc 4 known-fail |
 | m20-testcases-071 | 已验证 | 2026-12-08 22:50 | 2026-12-08 20:29 | 2 h 21 min | ClamAV 参考分通道修正（`cli_warnmsg/cli_errmsg` 派生；仅 ClamAV 两份变化，两引擎 PASS） |
 | m20-gem5-027 | 已验证 | 2026-12-08 20:43 | 2026-12-08 20:30 | 13 min | 重导出 `cfx_alloc.inc`（仅来源注释），`check-gem5-decode` 恢复 rc=0 |
@@ -42,7 +42,7 @@
 | m20-gem5-025 | 已验证 | 2026-12-08 18:55 | 2026-12-08 11:39 | 7 h 16 min | SE timing 数据读改 `translateAtomic`（惰性 fixup）+ 删 panic；13 例 0 panic（obsequi 6 h 超时） |
 | m20-testcases-069 | 已验证 | 2026-12-08 14:15 | 2026-12-08 11:58 | 2 h 17 min | gem5 SE guest root 提供 DADAO `/bin`（最小静态 sh/echo），修 5 例 environment 失败 |
 | m20-infra-067 | 已验证 | 2026-12-08 12:46 | 2026-12-08 12:34 | 12 min | `check-run-artifacts` A1 接受 `required=True` 或 `required=False`+AST 守卫（修 049 引入的 L1 红） |
-| m20-infra-066 | 已验证 | 2026-12-08 12:36 | 2026-12-08 11:57 | 39 min | longrace 按引擎逐 case 剔除（gem5 17 条，excluded.tsv；items 3655→3638） |
+| m20-infra-066 | 已验证 | 2026-12-08 12:36 | 2026-12-08 12:01 | 35 min | longrace 按引擎逐 case 剔除（gem5 17 条，excluded.tsv；items 3655→3638） |
 | m20-testcases-068 | 已验证 | 2026-12-08 11:50 | 2026-12-08 05:15 | 6 h 35 min | 6 h 复测：84 条，54 完成、17 仍超 6 h、13 例 timing panic（`inst.cc:494`，另立 025） |
 | m20-testcases-067 | 已验证 | 2026-12-08 05:15 | 2026-12-07 20:30 | 8 h 45 min | gem5 实测墙钟：422 条，4h 内 393、超时 29、≥4h 23 例、3–4h 16 条、timing SIGABRT 12 例 |
 | m20-gem5-022 | 已验证 | 2026-12-07 23:40 | 2026-12-07 20:54 | 2 h 46 min | gem5 SE stat 144 B/64-bit nlink + doDup3 原地替换（7 例 + pcompress2 随修） |
@@ -54,7 +54,7 @@
 | m20-infra-064 | 已验证 | 2026-12-07 21:37 | 2026-12-07 21:18 | 19 min | `inst`/`arch`/`idl` 逐 case 命令补平台超时（10800/21600/32400） |
 | m20-infra-062 | 已验证 | 2026-12-07 21:20 | 2026-12-07 20:56 | 24 min | 夹具：arch gem5 单例预算 10→60 s；cond-smasher per-case `--num-threads 64` |
 | m20-infra-063 | 已验证 | 2026-12-07 21:15 | 2026-12-07 20:56 | 19 min | 平台 case 超时再放大：qemu 3h / gem5 6h / RTL 9h（picolibc scale 180/540） |
-| m20-infra-057 | 已验证 | 2026-12-07 20:48 | 2026-12-07 19:40 | 1 h 8 min | Linux 套件引导镜像统到 `.dadao/tests/linux-suite`（external 不再强制 K6 路径；节点腿 reuse kernel） |
+| m20-infra-057 | 已验证 | 2026-12-07 20:48 | 2026-12-07 19:44 | 1 h 4 min | Linux 套件引导镜像统到 `.dadao/tests/linux-suite`（external 不再强制 K6 路径；节点腿 reuse kernel） |
 | m20-infra-060 | 已验证 | 2026-12-07 20:47 | 2026-12-07 20:16 | 31 min | 报告一致性：qemu-user libc 墙钟回传 + embench canonical id（`embench/<bench>-<opt>`）+ 跨引擎 id 集合断言 |
 | m20-infra-058 | 已验证 | 2026-12-07 20:45 | 2026-12-07 19:44 | 1 h 1 min | chipyard 引擎路径绝对化（修 +loadmem 相对路径打不开 → 140 例 blocked） |
 | m20-infra-059 | 已验证 | 2026-12-07 20:45 | 2026-12-07 20:09 | 36 min | 平台 case 超时扩为 qemu 2h / gem5 4h / RTL 8h（picolibc scale 120/480） |
@@ -70,11 +70,11 @@
 | m20-infra-052 | 已验证 | 2026-12-07 02:52 | 2026-12-07 00:30 | 2 h 22 min | 逐 case 派单三处缺陷：inst 载体根、逐 item work-dir（picolibc 加 meson 锁）、verdict 归一（pass/blocked 不再误红） |
 | m20-infra-051 | 已验证 | 2026-12-06 22:48 | 2026-12-06 22:47 | 1 min | `ansibench:hint` 移出 longrace（qemu 实测 30 min 未完成，超 case 超时，不设例外） |
 | m20-infra-049 | 已验证 | 2026-12-06 22:40 | 2026-12-06 20:53 | 1 h 47 min | longrace 逐 case 分发（3656 items，无整成员项）+ 前置 8 lanes 并行（456→224 s）+ 测试产物落 .dadao/tests |
-| m20-infra-048 | 已验证 | 2026-12-06 20:20 | 2026-12-06 20:20 | 0 min | sync_node_repo 在脏节点静默失败（pipefail+SIGPIPE），补容错；7 节点同步 PASS |
+| m20-infra-048 | 已验证 | 2026-12-06 20:20 | — | 未知 | sync_node_repo 在脏节点静默失败（pipefail+SIGPIPE），补容错；7 节点同步 PASS |
 | m20-infra-046 | 已验证 | 2026-12-06 19:49 | 2026-12-06 15:56 | 3 h 53 min | longrace worker 池调度：116 worker 中心队列 + 心跳 5×180 s 失联自退 + 平台超时 + 前置 11 组 smoke + timing cycle-table |
-| m20-infra-047 | 已验证 | 2026-12-06 16:08 | 2026-12-06 16:08 | 0 min | nodetop 红状态不恢复（按格配色 + CJK 宽感知 + 满帧重绘 + 失联不判红） |
+| m20-infra-047 | 已验证 | 2026-12-06 16:08 | 2026-12-06 16:07 | 1 min | nodetop 红状态不恢复（按格配色 + CJK 宽感知 + 满帧重绘 + 失联不判红） |
 | m20-infra-044 | 已验证 | 2026-12-06 11:35 | 2026-12-06 07:47 | 3 h 48 min | longrace 首轮修复（每节点 slots 并发 + 节点同步 + per-case 全覆盖） |
-| m20-chipyard-020 | 已验证 | 2026-12-06 11:32 | 2026-12-06 10:13 | 1 h 19 min | 签名 dump 批量化（SIG_DUMP 块写，四例 ≤1.3×） |
+| m20-chipyard-020 | 已验证 | 2026-12-06 11:32 | 2026-12-06 10:28 | 1 h 4 min | 签名 dump 批量化（SIG_DUMP 块写，四例 ≤1.3×） |
 | m20-infra-045 | 已验证 | 2026-12-06 09:37 | 2026-12-06 09:09 | 28 min | sysroot 改名：musl→dadao-linux-musl、picolibc→dadao-unknown-elf（修覆盖） |
 | m20-infra-043 | 已验证 | 2026-12-06 03:24 | 2026-12-06 01:42 | 1 h 42 min | longrace 节点调度（case 级队列 ≤15 min 组 + Vivado 感知 slot） |
 | m20-infra-042 | 已验证 | 2026-12-06 01:32 | 2026-12-05 17:30 | 8 h 2 min | longrace/marathon 重建（.longrace 私有树 + 全平台矩阵 + 单例筛选 + timeout×3） |
@@ -92,7 +92,7 @@
 | m20-linux-018 | 已验证 | 2026-12-05 01:47 | 2026-12-04 18:03 | 7 h 44 min | LTP 阶段 1（218 候选 / 154 例两轮 / 80 条稳定 PASS 入 suite 94） |
 | m20-linux-021 | 已验证 | 2026-12-04 23:59 | 2026-12-04 21:27 | 2 h 32 min | LTP 镜像环境补全（loop/config/argv/OOM 分类） |
 | m20-testcases-060 | 已验证 | 2026-12-04 23:45 | 2026-12-04 21:40 | 2 h 5 min | smoke gem5/RTL 换入异步中断例（hart-004，保留 PTW；cache 留 QEMU） |
-| m20-integ-016 | 已验证 | 2026-12-04 23:18 | 2026-12-04 20:25 | 2 h 53 min | 外部 initramfs：QEMU `-initrd` + gem5 initrd + 内核注册（换 cpio 不重链） |
+| m20-integ-016 | 已验证 | 2026-12-04 23:18 | 2026-12-04 20:53 | 2 h 25 min | 外部 initramfs：QEMU `-initrd` + gem5 initrd + 内核注册（换 cpio 不重链） |
 | m20-linux-019 | 已验证 | 2026-12-04 21:03 | 2026-12-04 19:26 | 1 h 37 min | LTP 阶段 2（syscalls 1173 实跑 / 692 PASS / 481 行分诊） |
 | m20-spec-017 | 已验证 | 2026-12-04 20:55 | 2026-12-04 20:35 | 20 min | initramfs 规格：PA 0x400_0000、上限 64 MiB、保留语义（不升号） |
 | m20-linux-020 | 已验证 | 2026-12-04 20:51 | 2026-12-04 19:14 | 1 h 37 min | LTP 阶段 3（60 子集盘点 + 128 例） |
@@ -106,13 +106,13 @@
 | m20-infra-027 | 已验证 | 2026-12-04 15:53 | 2026-12-04 10:16 | 5 h 37 min | qemu/gem5 ABI D16–D20 |
 | m20-infra-028 | 已验证 | 2026-12-04 12:44 | 2026-12-04 11:29 | 1 h 15 min | kernel/musl/picolibc ABI 收尾（MINSIGSTKSZ/ucontext/rusage） |
 | m20-infra-037 | 已验证 | 2026-12-04 12:40 | 2026-12-04 10:54 | 1 h 46 min | 长仿真心跳 A+C（marginal 成本判据） |
-| m20-spec-016 | 已验证 | 2026-12-04 12:08 | 2026-12-04 11:44 | 24 min | DADAO-12 第 5 章重排 + 变更记录去章节号 |
+| m20-spec-016 | 已验证 | 2026-12-04 12:08 | 2026-12-04 11:46 | 22 min | DADAO-12 第 5 章重排 + 变更记录去章节号 |
 | m20-spec-015 | 已验证 | 2026-12-04 11:34 | 2026-12-04 11:08 | 26 min | pmem_exist 位图 + 条件 CFXREG（删 64 不连续） |
 | m20-infra-026 | 已验证 | 2026-12-04 11:22 | 2026-12-04 10:18 | 1 h 4 min | stat64 落地（kernel/musl/picolibc + qemu target_stat） |
 | m20-infra-036 | 已验证 | 2026-12-04 09:40 | 2026-12-04 09:15 | 25 min | --source-state 内容校验 + node bundle 并发（关 762/763） |
 | m20-integ-014 | 已验证 | 2026-12-04 09:20 | 2026-12-04 07:52 | 1 h 28 min | handle2→宿主 stderr（裁定 B，关 554） |
 | m20-infra-035 | 已验证 | 2026-12-04 09:18 | 2026-12-04 07:54 | 1 h 24 min | 节点验证 left-017/018（ics160 重建后 k0 99/0） |
-| m20-linux-016 | 已验证 | 2026-12-04 09:12 | 2026-12-04 02:35 | 6 h 37 min | 114/380/760/761 收口（mode-switch 再建立、gem5 信号排队） |
+| m20-linux-016 | 已验证 | 2026-12-04 09:12 | 2026-12-04 02:43 | 6 h 29 min | 114/380/760/761 收口（mode-switch 再建立、gem5 信号排队） |
 | m20-infra-034 | 已验证 | 2026-12-04 08:38 | 2026-12-04 07:43 | 55 min | writer_guard run 按 build root 派生 + S1/S6（关 552） |
 | m20-qemu-009 | 已验证 | 2026-12-04 08:22 | 2026-12-04 07:36 | 46 min | 共享 qemu 重建核验 + 450 bit32 复测（关 720） |
 | m20-idl-005 | 已验证 | 2026-12-04 07:32 | 2026-12-04 07:03 | 29 min | signature 去 uuid 依赖，修 platform 遮蔽回归 |
@@ -123,10 +123,10 @@
 | m20-infra-033 | 已验证 | 2026-12-04 03:31 | 2026-12-03 23:38 | 3 h 53 min | 跑批与构建基础设施批（10 条关闭，left-017/018 无节点窗口保留） |
 | m20-integ-012 | 已验证 | 2026-12-04 03:31 | 2026-12-04 02:32 | 59 min | SYS_CLOSE no-op / SYS_ELAPSED 宿主时钟；SEE/SBI 0.8.4、Kaiwu 0.4.11 |
 | m20-llvm-011 | 已验证 | 2026-12-04 03:22 | 2026-12-04 02:58 | 24 min | symdiff lit 期望按现场 mc 输出修正（ISS-m20-553） |
-| m20-integ-013 | 已验证 | 2026-12-04 03:00 | 2026-12-04 00:26 | 2 h 34 min | 引擎与测试一致性批（506/800/left-002/left-014/545/425） |
+| m20-integ-013 | 已验证 | 2026-12-04 03:00 | 2026-12-04 00:30 | 2 h 30 min | 引擎与测试一致性批（506/800/left-002/left-014/545/425） |
 | m20-chipyard-013 | 已验证 | 2026-12-04 02:09 | 2026-12-03 21:47 | 4 h 22 min | cfx0 无 SRAM（N28=C）+ Kaiwu 0.4.10（ISS-m20-540） |
 | m20-gem5-018 | 已验证 | 2026-12-04 01:54 | 2026-12-04 00:22 | 1 h 32 min | semihosting SYS_WRITE(handle 1) 落 console（ISS-m20-190） |
-| m20-testcases-055 | 已验证 | 2026-12-04 01:42 | 2026-12-03 23:23 | 2 h 19 min | testcases 剩余工具批（407/left-003/058/155/461/156） |
+| m20-testcases-055 | 已验证 | 2026-12-04 01:42 | 2026-12-03 23:30 | 2 h 12 min | testcases 剩余工具批（407/left-003/058/155/461/156） |
 | m20-llvm-010 | 已验证 | 2026-12-04 01:12 | 2026-12-03 23:55 | 1 h 17 min | va_arg 128 位（fp128/int128）+ SigAtomicType=int（ABI 0.9.5） |
 | m20-testcases-054 | 已验证 | 2026-12-04 00:41 | 2026-12-03 22:57 | 1 h 44 min | chipyard TLROM 一致性校验（ISS-429） |
 | m20-infra-032 | 已验证 | 2026-12-04 00:35 | 2026-12-03 23:17 | 1 h 18 min | linux 构建树写者登记（入口自登记 + 构建树粒度，ISS-462） |
@@ -146,8 +146,8 @@
 | m20-spec-014 | 已验证 | 2026-12-03 19:58 | 2026-12-03 19:43 | 15 min | SYS_ISTTY 口径判定（缺口；用户选 B） |
 | m20-infra-024 | 已验证 | 2026-12-03 19:53 | 2026-12-03 16:48 | 3 h 5 min | SysV IPC ABI（musl/QEMU/gem5-SE；ipc64_perm 48B） |
 | m20-testcases-049 | 已验证 | 2026-12-03 19:45 | 2026-12-03 19:40 | 5 min | 注入独立 phase 目录（ISS-m20-161） |
-| m20-spec-013 | 已验证 | 2026-12-03 18:27 | 2026-12-03 18:08 | 19 min | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
-| m20-gem5-016 | 已验证 | 2026-12-03 18:07 | 2026-12-03 16:45 | 1 h 22 min | semihosting 服务指针按 PA（ISS-120） |
+| m20-spec-013 | 已验证 | 2026-12-03 18:27 | — | 未知 | ABI 0.9.5：stat64/类型口径/__int128（ADR-0067 Accepted） |
+| m20-gem5-016 | 已验证 | 2026-12-03 18:07 | 2026-12-03 16:46 | 1 h 21 min | semihosting 服务指针按 PA（ISS-120） |
 | m20-linux-009 | 已验证 | 2026-12-03 17:53 | 2026-12-03 16:47 | 1 h 6 min | umon enter 前重建 cfx（ISS-086；110 用户返回实例消解） |
 | m20-linux-010 | 已验证 | 2026-12-03 17:05 | 2026-12-03 16:24 | 41 min | defconfig 补 SYSVIPC/NET（ISS-100） |
 | m20-testcases-048 | 已验证 | 2026-12-03 17:03 | 2026-12-03 16:41 | 22 min | libc smoke 代表集断言 + 关 ISS-034 |
@@ -164,7 +164,7 @@
 | m20-spec-010 | 已验证 | 2026-12-03 03:59 | 2026-12-02 10:59 | 17 h | 保留口径统一；三引擎 cg8 rc2/cg15 rc3 ⇒ CFXREG |
 | m20-gem5-015 | 已验证 | 2026-12-03 03:58 | 2026-12-03 02:56 | 1 h 2 min | timing arch 修探针/BootROM 与 ADR-0065 D1 同步 |
 | m20-gem5-014 | 已验证 | 2026-12-03 01:25 | 2026-12-02 23:15 | 2 h 10 min | SE 顶端 64K MemRAS + ASLR（sp_top） |
-| m20-spec-012 | 已验证 | 2026-12-03 00:57 | 2026-12-02 23:11 | 1 h 46 min | ABI 0.9.4：Vast 初始 SP/MemRAS/ra0（§3.5/§2.4） |
+| m20-spec-012 | 已验证 | 2026-12-03 00:57 | — | 未知 | ABI 0.9.4：Vast 初始 SP/MemRAS/ra0（§3.5/§2.4） |
 | m20-qemu-008 | 已验证 | 2026-12-03 00:08 | 2026-12-02 23:14 | 54 min | linux-user 顶端 64K MemRAS + ASLR（sp_top） |
 | m20-chipyard-008 | 已验证 | 2026-12-02 22:55 | 2026-12-02 21:38 | 1 h 17 min | Vast power 超时与 verilator 孤儿（窗口/rc3/组杀） |
 | m20-linux-014 | 已验证 | 2026-12-02 20:27 | 2026-12-02 19:18 | 1 h 9 min | ra0/MemRAS 运行时回归 + 用户 rd2/rd3 往返（K4 镜像） |
@@ -187,7 +187,7 @@
 | m20-infra-021 | 已验证 | 2026-12-01 22:13 | 2026-12-01 21:43 | 30 min | 安装根与 L3 互斥 + 跨机工具链 md5 入 meta（340） |
 | m20-spec-007 | 已验证 | 2026-12-01 21:49 | 2026-12-01 21:32 | 17 min | N1 逐条复核（8 moot / 1 文本随 spec-006 修正） |
 | m20-spec-005 | 已验证 | 2026-12-01 21:20 | 2026-12-01 12:05 | 9 h 15 min | BootROM store 归 CFXMEM（ADR/契约/qemu/gem5/ptw） |
-| m20-infra-019 | 已验证 | 2026-12-01 21:04 | 2026-12-01 18:35 | 2 h 29 min | LPT 蛇形再平衡（根因由 020 消除；实现不采用） |
+| m20-infra-019 | 已验证 | 2026-12-01 21:04 | 2026-12-01 16:43 | 4 h 21 min | LPT 蛇形再平衡（根因由 020 消除；实现不采用） |
 | m20-infra-020 | 已验证 | 2026-12-01 21:02 | 2026-12-01 17:50 | 3 h 12 min | 节点 chipyard 零槽（LD_LIBRARY_PATH）+ 节点侧成本标定 |
 | m20-testcases-044 | 已验证 | 2026-12-01 20:38 | 2026-12-01 19:05 | 1 h 33 min | S/U 故障处理程序取指（env 统一清源 cfx 位） |
 | m20-testcases-043 | 已验证 | 2026-12-01 18:54 | 2026-12-01 16:53 | 2 h 1 min | run_arch 按例隔离 + 白名单仅登记槽（含新鲜度门） |
@@ -204,12 +204,12 @@
 | m20-integ-010 | 已验证 | 2026-12-01 10:44 | 2026-12-01 09:34 | 1 h 10 min | cfx3 按 cfx 分组 + 2 KiB 分箱 + reserved 不占槽 + 三腿签名统一；路径迁出 tools/integ |
 | m20-infra-015 | 已验证 | 2026-12-01 10:13 | 2026-12-01 08:21 | 1 h 52 min | 节点 gem5 源重同步与重建（7/7 就绪；ISS-m20-133） |
 | m20-testcases-039 | 已验证 | 2026-12-01 07:23 | 2026-12-01 01:36 | 5 h 47 min | libc-test + ansibench + embench 在 qemu-system 上对齐（29 内核差异；镜像补 kill//dev/shm） |
-| m20-infra-012 | 已验证 | 2026-12-01 06:55 | 2026-12-01 02:23 | 4 h 32 min | L2/L3 纳入 gem5+chipyard（四引擎抽样 / L3 扇出与覆盖三态 / check-arch 去壳） |
+| m20-infra-012 | 已验证 | 2026-12-01 06:55 | 2026-11-30 21:58 | 8 h 57 min | L2/L3 纳入 gem5+chipyard（四引擎抽样 / L3 扇出与覆盖三态 / check-arch 去壳） |
 | m20-linux-007 | 已验证 | 2026-12-01 04:15 | 2026-12-01 01:15 | 3 h | `/dev/mem` 落地 + 后端窄原子零扩展 + supv 入口帧（mm-pfnmap PASS） |
 | m20-infra-013 | 已验证 | 2026-12-01 01:19 | 2026-11-30 22:18 | 3 h 1 min | 节点就绪与二进制等价性（7 节点 77/77 md5 + 4 例冒烟；ISS-m20-140） |
 | m20-infra-014 | 已验证 | 2026-12-01 01:08 | 2026-11-30 22:42 | 2 h 26 min | 全型号 inst/arch 扫描（时间账 + 8 条缺口 issue） |
 | m20-testcases-035 | 已验证 | 2026-11-30 23:10 | 2026-11-30 17:49 | 5 h 21 min | issue 收口尾批（RA 统一 ra63 / swym 注释订正 / gem5 futex EFAULT / k0 probe stderr） |
-| m20-linux-006 | 已验证 | 2026-11-30 21:52 | 2026-11-30 19:31 | 2 h 21 min | `/dev/mem` mmap 卡死定位：R1 窄原子零扩展 + R2 trap 入口帧（只定位） |
+| m20-linux-006 | 已验证 | 2026-11-30 21:52 | 2026-11-30 19:33 | 2 h 19 min | `/dev/mem` mmap 卡死定位：R1 窄原子零扩展 + R2 trap 入口帧（只定位） |
 | m20-gem5-010 | 已验证 | 2026-11-30 21:18 | 2026-11-30 20:24 | 54 min | gem5 FS 启动 Linux 探针（GO 有条件：3 处 host 侧缺口 + semihosting PA 偏离契约） |
 | m20-infra-011 | 已验证 | 2026-11-30 21:10 | 2026-11-30 20:30 | 40 min | 完整 initramfs（/proc /sys /dev /tmp + 交互集）+ K6 门控；ISS-left-028 关闭 |
 | m20-infra-010 | 已验证 | 2026-11-30 20:16 | 2026-11-30 19:44 | 32 min | busybox 全 applet（12→425）+ 内核 devtmpfs；ISS-left-028 选 A 组件侧 |
@@ -221,7 +221,7 @@
 | m20-integ-007 | 已验证 | 2026-11-30 16:31 | 2026-11-30 16:19 | 12 min | 全量 issue 二次复核（closed 3 / 可自动处理 45 / 待裁 7 / 留 M19 3） |
 | m20-integ-005 | 已验证 | 2026-11-30 15:54 | 2026-11-30 13:49 | 2 h 5 min | 三方探针新几何复核（vast-qemu→PA 0x3FF8_0000 / vast-rtl→hmon SRAM；ACCEPTED_DIFFS 清零） |
 | m20-integ-006 | 已验证 | 2026-11-30 13:57 | 2026-11-30 13:13 | 44 min | 空签名与槽数守卫（platform/run_arch/idl_four_way 的 0 槽路径 fail-closed） |
-| m20-gem5-009 | 已验证 | 2026-11-30 12:43 | 2026-11-30 10:02 | 2 h 41 min | cfx 保留集从契约派生（!cfxAllocated），修 fence cfx61 误判 ILLI |
+| m20-gem5-009 | 已验证 | 2026-11-30 12:43 | 2026-11-30 10:04 | 2 h 39 min | cfx 保留集从契约派生（!cfxAllocated），修 fence cfx61 误判 ILLI |
 | m20-infra-009 | 已验证 | 2026-11-30 12:32 | 2026-11-30 10:54 | 1 h 38 min | contract↔spec 内容级一致性门控（A1–A9 现场派生 + 代码手抄区间扫描） |
 | m20-testcases-032 | 已验证 | 2026-11-30 11:53 | 2026-11-30 11:25 | 28 min | env-smon/umon 向量寄存器迁 0.8.1 + harness 二级阻塞（cfx2 声明 / TLB 失效） |
 | m20-chipyard-006 | 已验证 | 2026-11-30 11:34 | 2026-11-30 09:38 | 1 h 56 min | Tiny cg3 rc14 写忽略 + 入口 mask 快照按运行模式（修 escape/cfx2rc 四方差分） |
@@ -230,8 +230,8 @@
 | m20-testcases-029 | 已验证 | 2026-11-30 06:44 | 2026-11-30 04:03 | 2 h 41 min | arch 载体按运行模式落位（H→hmon / S→smon / U→umon 页）+ PA>1 GiB 迁移 |
 | m20-chipyard-005 | 已验证 | 2026-11-30 03:19 | 2026-11-30 01:27 | 1 h 52 min | Vast BootROM hex 与 028 规范固件同步（RTL 变体 power+hmon） |
 | m20-testcases-030 | 已验证 | 2026-11-30 01:56 | 2026-11-30 01:34 | 22 min | Vast K0/Linux 载体迁 1 GiB/64 KiB（表@0xE000 / pmem 8 KiB 分块） |
-| m20-gem5-008 | 已验证 | 2026-11-30 01:52 | 2026-11-29 23:39 | 2 h 13 min | gem5 Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM 表 / cg6 块值） |
-| m20-linux-004 | 已验证 | 2026-11-30 01:45 | 2026-11-30 00:27 | 1 h 18 min | Vast RAM 1 GiB（vmalloc 上界 + K5P 预留修复 + 单源 ram_size） |
+| m20-gem5-008 | 已验证 | 2026-11-30 01:52 | 2026-11-29 23:43 | 2 h 9 min | gem5 Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM 表 / cg6 块值） |
+| m20-linux-004 | 已验证 | 2026-11-30 01:45 | 2026-11-30 00:30 | 1 h 15 min | Vast RAM 1 GiB（vmalloc 上界 + K5P 预留修复 + 单源 ram_size） |
 | m20-testcases-028 | 已验证 | 2026-11-30 01:26 | 2026-11-30 00:59 | 27 min | Vast BootROM 64 KiB（power@0 / hmon@0x2800 / smon@0x4420 / 表@0xE000）+ runtime.yaml 1 GiB |
 | m20-chipyard-004 | 已验证 | 2026-11-30 01:02 | 2026-11-29 23:18 | 1 h 44 min | Vast 地址图重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / loader 多窗口） |
 | m20-qemu-004 | 已验证 | 2026-11-30 00:55 | 2026-11-29 23:19 | 1 h 36 min | QEMU Vast 几何重定（PA 1 GiB / ROM 64 KiB / 10 SRAM / 装载窗口表） |
@@ -242,13 +242,13 @@
 | m20-linux-003 | 已验证 | 2026-11-29 18:19 | 2026-11-29 17:05 | 1 h 14 min | cancellation 根因：QEMU sigcontext 未对齐（musl 改帧后未同步）；修复另立 m20-qemu-003 |
 | m20-integ-004 | 已验证 | 2026-11-29 17:39 | 2026-11-29 17:20 | 19 min | issues-left 逐条复核：关闭 11（含 moot 4）、保留 33（待裁 2） |
 | m20-testcases-021 | 已验证 | 2026-11-29 17:22 | 2026-11-29 17:00 | 22 min | pmem RTL selfcheck 槽数 55→48（三源派生）+ arch.yaml 注释同步 |
-| m20-chipyard-003 | 已验证 | 2026-11-29 16:56 | 2026-11-29 14:36 | 2 h 20 min | RTL mode/共享面缺口（hmon/ptw/power commonRows）+ chipyard index 收口 |
+| m20-chipyard-003 | 已验证 | 2026-11-29 16:56 | 2026-11-29 14:54 | 2 h 2 min | RTL mode/共享面缺口（hmon/ptw/power commonRows）+ chipyard index 收口 |
 | m20-gem5-007 | 已验证 | 2026-11-29 15:44 | 2026-11-29 15:08 | 36 min | Vast 不实现 cfx1（jmon）⇒ CFXREG |
 | m20-integ-003 | 已验证 | 2026-11-29 15:41 | 2026-11-29 15:03 | 38 min | cfx 白名单死条目收口（gem5 reset + vast jmon，4 条） |
 | m20-testcases-019 | 已验证 | 2026-11-29 14:54 | 2026-11-29 13:29 | 1 h 25 min | scan_source 故障宏 + picolibc EXCLUDED basis + check_converge 基线 |
 | m20-infra-008 | 已验证 | 2026-11-29 14:32 | 2026-11-29 14:15 | 17 min | 临时目录治理（arch 清理 + check-temp-dirs 现行任务号） |
 | m20-linux-002 | 已验证 | 2026-11-29 14:07 | 2026-11-29 13:15 | 52 min | async_trap 读序先刷新后读（K6 50/68→82/82） |
-| m20-gem5-006 | 已验证 | 2026-11-29 13:56 | 2026-11-29 13:16 | 40 min | gem5 Tiny cfx3/cfx63 复位值对齐（58/58；ISS-m20-019） |
+| m20-gem5-006 | 已验证 | 2026-11-29 13:56 | 2026-11-29 13:21 | 35 min | gem5 Tiny cfx3/cfx63 复位值对齐（58/58；ISS-m20-019） |
 | m20-llvm-008 | 已验证 | 2026-11-29 13:51 | 2026-11-29 13:10 | 41 min | fence 反汇编 SBZ + swym/fence 符号操作数诊断（lit 190/190） |
 | m20-infra-007 | 已验证 | 2026-11-29 13:31 | 2026-11-29 13:09 | 22 min | infra 小修批（写守卫/tset 守卫/ld.lld/日志归档/lit 计数） |
 | m20-testcases-020 | 已验证 | 2026-11-29 13:15 | 2026-11-29 13:09 | 6 min | cfx1 jmon Vast 改 not-applicable（用户裁定） |
@@ -257,16 +257,16 @@
 | m20-llvm-006 | 已验证 | 2026-11-29 11:27 | 2026-11-29 11:05 | 22 min | E2E smoke 四例新几何迁移（check-lit 188/188） |
 | m20-testcases-006 | 已验证 | 2026-11-29 10:52 | 2026-11-29 09:44 | 1 h 8 min | cfx 向量/签名/四方迁移（274/274；arch smoke 27/27） |
 | m20-testcases-016 | 已验证 | 2026-11-29 10:45 | 2026-11-29 10:25 | 20 min | integ042t 探针 0.8.1 迁移（26/26；cg5→cg4、删 NONPTW） |
-| m20-integ-002 | 已验证 | 2026-11-29 09:11 | 2026-11-29 06:05 | 3 h 6 min | 三方 cfx/cg/rc 一致性实测（758 行×三引擎；477 条差异全归 owner） |
+| m20-integ-002 | 已验证 | 2026-11-29 09:11 | 2026-11-29 06:12 | 2 h 59 min | 三方 cfx/cg/rc 一致性实测（758 行×三引擎；477 条差异全归 owner） |
 | m20-chipyard-002 | 已验证 | 2026-11-29 05:49 | 2026-11-29 02:55 | 2 h 54 min | RTL cfx 寄存器/decoder/异常/UART 迁移（0.8.1；探针 27/27） |
 | m20-testcases-015 | 已验证 | 2026-11-29 05:05 | 2026-11-29 04:29 | 36 min | stm/ldm 边界地址迁 256 KiB（19 文件 45 处；红集 12→4） |
 | m20-testcases-014 | 已验证 | 2026-11-29 04:10 | 2026-11-29 03:45 | 25 min | Vast 固件 cfx 槽迁移（hmon/smon/perm_hypv；cg5 rc2 双语义） |
 | m20-qemu-002 | 已验证 | 2026-11-29 04:03 | 2026-11-29 03:24 | 39 min | `cfx_uart` 通用寄存器面回落（ISS-m20-014，Vast 探针 44 项） |
-| m20-linux-001 | 已验证 | 2026-11-29 03:20 | 2026-11-29 02:27 | 53 min | Linux/SEE cfx 访问/PTW/UART/time 迁移（0.8.1） |
+| m20-linux-001 | 已验证 | 2026-11-29 03:20 | 2026-11-29 02:44 | 36 min | Linux/SEE cfx 访问/PTW/UART/time 迁移（0.8.1） |
 | m20-infra-006 | 已验证 | 2026-11-29 02:40 | 2026-11-29 02:05 | 35 min | `check-module` 支持 gem5（内容级判据），chipyard 显式拒绝 |
-| m20-gem5-005 | 已验证 | 2026-11-29 01:50 | 2026-11-28 23:52 | 1 h 58 min | gem5 cfx 寄存器/异常/PTW/UART 迁移（0.8.1） |
+| m20-gem5-005 | 已验证 | 2026-11-29 01:50 | 2026-11-29 00:18 | 1 h 32 min | gem5 cfx 寄存器/异常/PTW/UART 迁移（0.8.1） |
 | m20-qemu-001 | 已验证 | 2026-11-29 01:17 | 2026-11-29 00:00 | 1 h 17 min | QEMU cfx 寄存器/异常/PTW/UART 迁移（0.8.1） |
-| m20-testcases-013 | 已验证 | 2026-11-29 00:52 | 2026-11-29 00:00 | 52 min | Tiny 固件 cfx 槽迁移（hmon cg4 rc4/rc2/rc5 + cg5 rc2） |
+| m20-testcases-013 | 已验证 | 2026-11-29 00:52 | 2026-11-29 00:03 | 49 min | Tiny 固件 cfx 槽迁移（hmon cg4 rc4/rc2/rc5 + cg5 rc2） |
 | m20-infra-002 | 已验证 | 2026-11-29 00:35 | 2026-11-28 23:26 | 1 h 9 min | cfx 生成器单一真源（合约派生 + R1 源码级守卫） |
 | m20-idl-001 | 已验证 | 2026-11-29 00:05 | 2026-11-28 21:51 | 2 h 14 min | IDL cfx 语义/cause 迁移（cg4/5/6/7、scratch N、61/62/63） |
 | m20-llvm-004 | 已验证 | 2026-11-28 23:28 | 2026-11-28 22:05 | 1 h 23 min | LLVM cfx 别名/汇编反汇编迁移（数据表驱动；lit + ledger +5） |
@@ -275,7 +275,7 @@
 | m20-spec-001 | 已验证 | 2026-11-28 20:36 | 2026-11-26 16:31 | 2 天 4 h 5 min | cfx 寄存器布局与异常原因总纲修订（已决口径；W1 起按此执行） |
 | m20-infra-005 | 已验证 | 2026-11-28 16:52 | 2026-11-28 16:17 | 35 min | 私有目录清理门控（L1，只报警；已验证/未知/非任务号/超 2 h 判红） |
 | m20-infra-004 | 已验证 | 2026-11-28 15:36 | 2026-11-28 15:11 | 25 min | 私有安装根 + `check-module`（按组件；私有/继承二分，共享根只读） |
-| m20-infra-003 | 已验证 | 2026-11-28 12:20 | 2026-11-28 12:08 | 12 min | 共享源树写权收归合并（强规则）：任务用 `private_source.sh` 私有树、合并用 `replay_source.sh`、写守卫（token=单写者自证）；节点引导自动带 token |
+| m20-infra-003 | 已验证 | 2026-11-28 12:20 | 2026-11-28 11:20 | 1 h | 共享源树写权收归合并（强规则）：任务用 `private_source.sh` 私有树、合并用 `replay_source.sh`、写守卫（token=单写者自证）；节点引导自动带 token |
 | m20-llvm-005 | 已验证 | 2026-11-28 10:47 | 2026-11-28 10:03 | 44 min | swym 的 immu18[17:12] SBZ：汇编拒绝 4096..262143、反汇编判 ILLI 字 + lit |
 | m20-testcases-012 | 已验证 | 2026-11-27 21:36 | 2026-11-27 20:49 | 47 min | A1–A3 + A10 边界补齐（进位/极值、移位量、分支极距、立即数拼装） |
 | m20-testcases-011 | 已验证 | 2026-11-27 20:41 | 2026-11-27 19:35 | 1 h 6 min | A4 乘除余 + A5 存取边界补齐（逐宽度除零/溢出定值、宽度扩展、MALIGN 无副作用、大端） |
