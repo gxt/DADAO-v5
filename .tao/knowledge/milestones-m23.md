@@ -43,6 +43,10 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m23-tdd-005 | 2–4 h | 按当前树刷新 cfx 覆盖矩阵语义（选②） |
+| m23-sdd-005 | 1–2 h | 修复 check_contract_spec_facts --self-test 18/19 |
+| m23-infra-006 | 1–2 h | 清理 check_dead_refs 9 缺失 + M23 台账旧口径 |
+| m23-hdl-005 | 2–4 h | 重导出 chipyard 补丁 3 处 tools/host 注释 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
