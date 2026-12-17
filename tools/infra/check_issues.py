@@ -7,7 +7,7 @@ former single ``issues.yaml``, user ruling 2026-11-25) and checks the
 that every entry sits in the ledger that owns its milestone.  The M1 stage's issue-blocking gate is retired: M1 was
 reached 2026-09-22 and no gate is in force, so the `blocks` field stays a
 descriptive slot that takes no part in the verdict.
-Fail-closed: if the file is missing, exit 1.
+Fail-closed on malformed ledgers; an empty `issues-*.yaml` set (all milestones archived) is valid (0 entries).
 
 字段约束（本文件头声明，机械校验；用户 2026-10-14 裁定「A」= 两条都补、并入 L1）：
   - `status: closed` ⇒ `resolved_by` **必填**（非 null、非空串、非纯空白；任务号或明确文本均可）；

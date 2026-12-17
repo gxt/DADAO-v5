@@ -38,11 +38,12 @@ MILESTONES = ("M16", "M17", "M18", "M19", "M20")
 
 
 def paths() -> list[Path]:
-    """Every per-milestone ledger, sorted (left first, then m16…)."""
-    found = sorted(KNOWLEDGE.glob(GLOB))
-    if not found:
-        raise SystemExit(f"issues_store: no {GLOB} under {KNOWLEDGE}")
-    return found
+    """Every per-milestone ledger, sorted (left first, then m16…).
+
+    An empty list is valid once every ledger has been archived: callers must
+    treat the absence of live issue files as zero entries, not as an error.
+    """
+    return sorted(KNOWLEDGE.glob(GLOB))
 
 
 def file_key(path: Path) -> str:

@@ -101,5 +101,5 @@
 - 里程碑定义/达成：`.tao/knowledge/milestones-m22.md`（已随归档删除；历史见本目录）
 - 里程碑回顾：本目录 `m22-retrospective.md`
 - 关闭 issue 快照：本目录 `issues-closed.md`（1 条；`tools/infra/archive_issues.py --milestone M22 --verify` 可离线自检）
-- 遗留台账：`.tao/knowledge/issues-m22.yaml`（仅归档指针）、`.tao/knowledge/discussing.md`
+- 遗留台账：`.tao/knowledge/discussing.md`（当前无活 `issues-*.yaml` 分册；M24 未决项见 discussing）
 - 归档规范与门控：`sdd/process/Process-04-里程碑归档规范.md`、`tools/infra/check_archive.py`
