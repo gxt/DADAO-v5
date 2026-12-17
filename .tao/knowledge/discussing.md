@@ -61,6 +61,12 @@
 
 **注意**：`tdd/**` 的多数是审计数据（如 `kernel/tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
 
+## M24（仓库整理）
+
+- **semihost 内部邮箱占 hmon SRAM `0x1800–0x1828`（P3；原 `ISS-m22-002`，用户 2026-12-17 转 M24 收尾）**：
+  `bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，Vast FPGA semihosting 实现层内部邮箱占用 `0x1800–0x1828`（`m22-linux-002`；测试侧 `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；Linux（Wuming/Wuqing）板上功能已通过。
+  **M24 收尾裁定**：接受现状并登记/更新对应契约与 spec（版本号升级须用户认可），或迁址内部邮箱并重建 BootROM/bit。
+
 ## M23（userland）
 
 > 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
