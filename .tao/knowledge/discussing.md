@@ -2,64 +2,9 @@
 
 > **维护规则（2026-11-13 立；用户 2026-11-19、2026-11-29 重申）**：本文件**只记未裁决项**。裁定一旦落成 `sdd/spec/`、ADR、任务书、`AGENTS.md` 或 `docs/DDLN/`，**从本文件删除**（git 历史可回溯）——该迁的迁、无保留价值的直接删；过程快照、已完成任务的方案叙述、过期队列状态一律不留。issue 一律进 `issues-*.yaml`，本文件不复述。
 >
-> **组织**：顶部的 `##` 节（M22 / M23 / M24 / 跨里程碑待裁事项 / 任务号清理等）只放**已立册里程碑的未裁项、跨里程碑待裁事项与技术口径**（任务状态见台账）；`# 待立册` 只放**尚未立册的方向**——已批准但没立任务书的，当天必须转任务或删；裁定/约束分别进 AGENTS、任务书、台账，不在此重复。
+> **组织**：顶部的 `##` 节（M23 / M24 / 跨里程碑待裁事项等）只放**已立册里程碑的未裁项、跨里程碑待裁事项与技术口径**（任务状态见台账）；`# 待立册` 只放**尚未立册的方向**——已批准但没立任务书的，当天必须转任务或删；裁定/约束分别进 AGENTS、任务书、台账，不在此重复。
 >
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
-
-## M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux）
-
-> 已立册 `milestones-m22.md`；**2026-12-09 重定**（取代 2026-12-07 的 FPGA-Vast 边界）：先把 Gewu 的 cfx 逐一完善，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux。**现阶段不从 TSI 改为 UART（保留 TSI）**。本节只留未裁技术项。
-
-**顺序**：① 盘点（六列对账）→ ② 逐 cfx 完善（寄存器/异常/中断/权限/复位）→ ③ RTL 验证（chipyard，补 fail-closed 承载）→ ④ FPGA 验证（Vast FPGA 配置带 TSI + 板级 cfx runner）→ ⑤ DDR/MIG 独立阶段 → ⑥ Linux 启动（终态）。
-
-**暂挂**：wuming 回正轨（1 拍运算等）——`m22-chipyard-001` 已测（窄档 50M +1.917 可行；中/宽约 20–21 MHz），范围仍待裁；1 拍与 100 MHz 不能同时成立（切段前 25.6 ns ≈ 39 MHz）。
-
-**范围**：Vast cfx 0/2/3/4/5/15/32/61/62/63 + Tiny cfx3/63。
-
-**待议（立任务前定）**：
-
-- **盘点口径与落点**：六列（spec / RTL / QEMU / gem5 / `tdd/arch` / 板级）怎么记、落哪个文件；已知漂移：`tdd/arch/time` 仍写 cfxha 34 而 sdd/spec/RTL 是 62。
-- **每 cfx「完善」判据**：寄存器面/异常/中断/权限/复位，spec-first；`cfx_uart` 的寄存器表（见下）与 `cfx_time` 编号先修。
-- **RTL 验证载体**：`tdd/arch` 的 RTL driver 目前只覆盖 cfx4/5/15/32/34/63（cfx61 缺），需补齐清单与 fail-closed 例外。
-- **FPGA 验证载体**：Vast FPGA 配置带 TSI（M19 `WithUARTTSIClient` 先例）、板级 cfx runner（复用 M19）、U/S/H 载体落点（umon VA / smon / hmon）。
-- **DDR/MIG**：N36 A/B（见下）；DDR 阶段验收点 = `cfx_ptw`/`cfx_cache`/`cfx_pmem` 过 DDR。
-- **BootROM 去 image index table（用户 2026-12-09）**：Tiny/Vast 都删除表；hmon/smon 不用固定偏移/大小，`objcopy` 生成 flat binary、8 字节对齐拼接，实际偏移/大小构建期写入代码（defsym/常量头）；`m22-spec-001`（sdd/spec/ADR）→ `m22-testcases-001`（生成链/固件/回归）串行。
-- **Linux 启动深度**：到用户态（`dadao#` + 执行命令）还是含 rootfs；rootfs 是否归 M23（userland 已立册）。
-
-**Gewu 边界与重构链（用户 2026-12-12 裁定）**：Gewu 拥有**机器控制状态与 cfx 实现**——cfx 寄存器、模式/异常控制、TLB/cache/LLC 内容与维护（clean/invalid/flush）、cfx 总线外设（pmem/time/uart/blk/llc）；核只保留**程序可见状态与执行时序**（PC、四组寄存器、FP/RAS、访存与执行）。数组物理上实例化在 tile 内、数据通路直连核，外设经各自总线端口；Gewu 不驱 PC/冲刷。重构链（`m22-chipyard-004` 合入后串行）：`m22-chipyard-005`（写口 CE 扇出 probe，结果交 006/010）→ `m22-chipyard-013`（chipyard 配置拆分：Wuming 配置类独立成 `WumingConfigs.scala`）→ `m22-chipyard-006`（Gewu + wuming 重整规格）→ `007`（GewuPtw）→ `008`（GewuCache）→ `009`（Gewu 外设）→ `010`（wuming 重整 A：删 8-beat、`rd` 3R2W、访存 MemUnit MCP）→ `011`（重整 B：去 M21 切段、简单指令执行 1 拍、乘除/FP 走 MCP）→ `012`（指令级延迟 + 实测 Fmax + 定频建议）。**定频在 `012` 之后按实测决定**（20/40/50 只作候选），`m22-fpga-003`（40 MHz 基线）已作废。**已裁（2026-12-12）**：取指 **0 项（无缓冲、每指令直接取指，Tiny 2 / Vast 3 拍/条）**；`cs.n/z/p` 先读条件再读被选源（2 拍），`cs.eq/ne` 先同拍读两个条件再读源（2 拍；源与条件重合时 1 拍）；`rd`/`rf` 均 **2R1W**（`rrrr` 仅两个目的都非 `rd0` 时多一拍；`ftfma` 三源读 +1 拍）；`MemUnit` **stall 到 `resp`**；`GewuUart`/`GewuBlk`/`GewuLlc` 本期**只定义端口**（TSI 可加载 kernel+initramfs，约 6–25 分钟，用户接受）；`ADR-0069` D3 **就地修订**（已改）。**gem5 Minor 的 FS Vast（2026-12-13 用户裁定）**：拆三件串行——`m22-gem5-002`（`DadaoNodeMinorCPU` + `DadaoNodeMMU`、`fs.py` 允许 `--profile vast --cpu-type minor`、最小冒烟）→ `003`（Vast 功能对拍：PTW `translateTiming`、`ldm/stm` 两阶段、store 在途可见性、cfx5 维护/cfx_pmem）→ `004`（Minor 周期口径：访存表值清零、与 RTL 比值报告、L2/L3 按需门控）。`ADR-0068` D4 已就地修订（Vast FS 纳入本期），D2/D5② 仍待确认。
-**板上频率（2026-12-14 用户裁定）**：M22 剩余 cfx testcases（007/008/009）统一用 **50 MHz**；**板上测试通过即接受，不纠结 WNS/理论余量**（Vast 50 MHz 时序估计 WNS −2 级，仍以板上实测为准；测试失败再商讨 40/20）。 **007/008/009 可并行**（用户 2026-12-14）；板级共用 `fire`，靠 `.dadao/board.lock` 串行；若 008/009 改 RTL 则各自需匹配 RTL 的 bit。`012` 的 2/3 口径（Tiny 5 / Vast 8）**未加 fetch-word 缓冲**；是否另立缓冲任务仍待用户后续决定。
-**Gewu 结构重整（用户 2026-12-14 裁定）**：借鉴 RocketChip 结构重整 Gewu 内部（加寄存/流水/MCP 均可照搬 Rocket）；针对 Vast 50 MHz 最差路径 `gewu/ptbr→walker→ad→cache→core memData` 21.613 ns（−1.92）与 `ip→gewu/trapNum CE` −1.90。链：`m22-chipyard-015`（规格）→`016`（PTW）→`017`（Cache s1/s2）→`018`（File/Pmem/Time/外设+核接入）→`019`（50 MHz 综合+板上）；与 testcases 007/008/009 并行。
-**PTE 缓存（2026-12-12 定）**：Tiny 无 PTW/无缓存；Vast 的 `GewuPtw` 有独立 PTE 缓存（2 组 × 8 路、PLRU、只叶子 PTE）；**本项目没有 Rocket L2TLB**（无 non-leaf `pte_cache`/多级结构）。**待裁**：`cfx_time` 时间源（核 cycle vs 专用计数器；现实现为核 cycle）。
-
-- **前端/IBuf（用户 2026-12-06 记录）**：Vast 将带 **ICache（256/512 KiB）**；届时可借鉴 Rocket `IBuf` 的形态——**浅 fetch-word 缓冲 + 计数/valid + 单写口**，替代 Tiny 当前的「8 项宽寄存器队列 + 全局 CE」。Tiny 无 cache，仍保留深队列；当前 100 MHz 的 CE 锥（`d_cfxHa → qData/qBeat/CE`，900+ 扇出）先用 **per-entry CE**（方案 A）收敛，不改微架构。
-- **存储划分（用户 2026-11-19 纠正）**：Vast **不设主 SRAM**——主存就是 DDR3（PA RAM 从 2 GiB 缩到 **1 GiB**），BootROM 从 4 MiB 缩到 **64 KiB**；片上 SRAM 只给各 cfx 使用（合计约 **512 KiB**）；此外要加 **TLB + cache**（256 或 512 KiB）。
-- **BRAM 记账**：BootROM 64 KiB = 16 块；cfx SRAM 512 KiB = 128 块；cache 256 KiB = 64 块 ⇒ 208/445（47%）；cache 512 KiB = 128 块 ⇒ 272/445（61%）。余量还要容纳核（~2 万 LUT）、**MIG**（DDR3 控制器 + FIFO）、UART、调试。
-- **地址图改造（原条目不编号；是否立 ADR 待详细讨论）**：`m16-chipyard-007` 已把 Vast 的 PA RAM `[0,2 GiB)` 从 AXI4 + `SimDRAM` 改为 **TileLink 从端口**（理由：`+loadmem` 同时喂 fesvr；TL→AXI 单拍写会触发 ToAXI4 计数断言），RISC-V 外设移出/去掉（Vast 侧已无 debug/UART），`+loadmem` 改为双窗口装载（实测 9 段、7925/7925 字回读一致）。改动本身照现状保留；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）等你得空讨论后再定。
-- **N36 待裁：Vast 的 DDR 怎么接**（用户 2026-11-20「今天不讨论」）：
-  - 现状：仿真侧核心看到的是 **TileLink 从端口**（`m16-chipyard-007`），PA RAM 已从 AXI4+`SimDRAM` 改 TL（理由：`+loadmem` 同时喂 fesvr、TL→AXI 单拍写触发 ToAXI4 断言）；
-  - 上板约束：Genesys2 的 DDR3 只能经 **MIG**（AXI4 slave）⇒ 必然要有一段 TL→AXI4；
-  - 两条候选（未裁）：A = 核心保持 TL、桥放 FPGA harness（`TLToAXI4` + 位宽/burst 适配 → MIG），核与仿真同构；B = 核心改回 AXI4（与 `m16-chipyard-007` 结论冲突）；
-  - 若选 A 还需定：DDR 映射 PA `[0,1 GiB)`、MIG UI 位宽（32/64）与时钟比、outstanding 深度、DMA 是否共用端口、板上加载通道（UART/JTAG/Flash）。
-
-- **`cfx_uart` 寄存器表（Vast；原条目不编号）**：开启已定（Vast 实现 `cfx61`，Tiny 不实现）。
-  2026-12-04 审计：开启决定已落地——Vast 实现 `cfx61`（UART32/33 + `cg16` 中断面）、Tiny 不实现；`exist=1` 与矩阵一致；物理 USB-UART 归 TSI，Tiny 不实例化 `cfx_uart`，无复用冲突。
-
-  - **仍成立**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，**无寄存器字段/波特率/status 定义**，也没有对应的 UART 契约。Linux 驱动已迁（`m20-linux-001`），但 spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
-
-## 代码/工具里的任务号是否清理（**待裁**；用户 2026-12-07 提出）
-
-**现象**：全仓约 5046 处任务号（`m19-/m20-/m21-<module>-NNN`）。分布：`.tao/tasks` 2776、`.tao/knowledge` 795（含台账/issue，属审计链）；`components/**/*.patch` **391**、`tools/**` **352**（105 文件）、`tdd/**` **440**、`components/*/changelog.md` **155**、`docs` 49、`fpga` 22、`adr` 16。
-
-**由来**：上一轮 `m20-infra-022` 只清了数字章节引用（`§5.x`），规则里明确排除 `.patch` 源注释；任务号从未清理，且 M19 每个任务都按惯例在代码/脚本里加 `m19-chipyard-0NN: 为什么`。`2026-12-07` 的 M21 重编号把 23 个号在 86 个文件里全部改写，正是这种耦��的代价。
-
-**两种价值**：`.tao`（任务书/台账/issue/changelog）里的号是**审计链**，可追责回溯；代码/工具注释里的号只是**出处装饰**，读者打不开任务书，删掉只留"为什么/坑"更好。
-
-**候选方案**：
-- A（建议）：清掉装饰性任务号（patch 391 + tools 352 + docs 49 + fpga 22 ≈ 814 处），保留 `.tao/**`、changelog、tests 的审计数据；并加一条门控（`check-comment-refs` 扩展或 L1 断言）禁止代码/工具注释再写任务号。
-- B：只加门控，存量不动。
-- C：连 changelog/tests 也清（不建议，切断审计链）。
-
-**注意**：`tdd/**` 的多数是审计数据（如 `kernel/tests/unit/linux/suite/ltp/suite.yaml` 81 处记录"用例为何排除/已知失败"），不能盲删；裸三位数字（全仓 7257 处）混有字节数/地址/寄存器号，禁止脚本盲替。
 
 ## M24（仓库整理）
 
@@ -67,22 +12,12 @@
   `bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，Vast FPGA semihosting 实现层内部邮箱占用 `0x1800–0x1828`（`m22-linux-002`；测试侧 `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；Linux（Wuming/Wuqing）板上功能已通过。
   **M24 收尾裁定**：接受现状并登记/更新对应契约与 spec（版本号升级须用户认可），或迁址内部邮箱并重建 BootROM/bit。
 
-## M23（userland）
+## 跨里程碑待裁事项
 
-> 已立册 `milestones-m23.md`（边界：组装层 + QEMU/gem5 可启动 rootfs；minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot；只读 erofs + tmpfs overlay；user 模式宿主目录直挂；Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）。本节只留未裁技术项；**立任务前逐个裁定，不预先拆全链任务**。
-
-- **派发顺序（用户 2026-12-13）**：`m23-sdd-001`（在跑）→ `m23-infra-005` → `m23-tdd-001`，**三者依次完成前不派发其它任务**；完成后再恢复暂停队列。依赖已在任务书写明：`infra-005` 等 `sdd-001` 合入，`tdd-001` 等前两者合入。
-- **Buildroot 接入**：版本/下载源/补丁树归属/rootfs 形态已定（`ADR-0071` D1–D6，2026-12-10；Buildroot 2025.02.20 LTS @ GitLab，补丁树落 `userland/buildroot`，busybox 已迁 `userland/busybox`）；剩余实现风险 = 大端 custom arch + clang/musl 外部工具链的探测/包装适配（`m23-userland-002` 内先做最小验证）。
-- **rootfs init 形态与 overlay**：busybox init + inittab，还是沿用 `/init` 脚本；`/tmp`、`/var` 的 tmpfs overlay 结构（单 overlay vs 分挂）。
-- **内核新配置**：`EROFS`、`OVERLAY_FS` 与 `cfx_blk` 驱动的最小配置集（内核源树已含 erofs；宿主当前无 `mkfs.erofs`）。
-- **`cfx_blk` 落 spec 的机械细节**：rc 编号、错误位名、命令字编码、DMA/D-cache 条款并入 `§4.8` 的写法；随 `m23-spec-001` 草案化确认（已定口径见台账）。
-
-## 顶层 `tools/` 去留与 infra 归层（**待裁**；用户 2026-12-13 提出）
-
-- 事实：`tools/` 现场只剩 `infra/`（71 个门控与基础脚本，`Makefile` 91 处、29 个 Python 导入、约 90 个活文件引用）与在迁的 `host/`（`m23-hdl-002` → `hdl/host`）。
-- 用户目标：不再保留顶层 `tools/`；但 infra 作为底层设施/门控的“方法论归类”尚未定。候选：顶层 `infra/`（与 sdd/tdd 平级，需把 AGENTS 三分界补成四分界）、顶层 `ci/`（偏流水线）、`sdd/infra`（sdd 同时装规范与工程代码）、保持 `tools/infra`。
-- 待裁附带：是否增设「关键脚本 `--help` 冒烟」门控。`m23-kernel-002` 发现两类入口 `ImportError`（`build_musl` 迁移后）在 `make check` 全绿时仍静默失效；候选为对固定清单的脚本跑 `--help`/最小导入，或并入 L1。
-- 约束提醒：`.tao/infra` 不可行（隐藏目录名不是合法 Python 包名，29 处 `from tools.infra` 导入会失效）。未定前不建任务、不动目录。
+- **wuming 回正轨「1 拍运算」范围（暂挂；来源 `m22-chipyard-001` 测量）**：窄档（整数 ALU+乘 1 拍）50 MHz WNS +1.917 可行；中档（含 FP 加减乘/FMA 1 拍）约 20–21 MHz（50 MHz WNS −29.956）；宽档约 21 MHz（50 MHz −29.113）；1 拍与 100 MHz 不能同时成立。范围仍待裁。
+- **`cfx_uart` 寄存器表与 UART 契约（来源 M22 审计）**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，无寄存器字段/波特率/status 定义，也无对应 UART 契约；Linux 驱动已迁（`m20-linux-001`），Vast 实现 `cfx61`（UART32/33 + `cg16`），spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
+- **`cfx_time` 时间源（来源 M22 `GewuTime`）**：核 cycle vs 专用计数器未裁；现实现默认核 cycle（`GewuTimeCoreCycle`），`GewuTimeDivider(n)` 备选，最终上源待裁。
+- **Vast 地址图改造是否立 ADR（来源 `m16-chipyard-007`）**：PA RAM 已改 TileLink 从端口、`+loadmem` 双窗口已实现并沿用；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）未定。
 
 ## `tdd/arch/cfx-coverage` 快照语义是否刷新（**待裁**；2026-12-13 `m23-tdd-003` 发现）
 
