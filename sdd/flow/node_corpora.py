@@ -24,8 +24,10 @@ class Corpus:
     * ``component`` -- the manifest component whose patch set defines it;
     * ``source_root`` -- repo-relative source root (``.work/source`` shared, or
       ``.longrace/source`` for the controller-built linux/kselftest tree);
-    * ``probe`` -- an extra directory inside ``<root>/<component>`` that must
-      exist (kselftest lives inside the linux tree);
+    * ``probe`` -- an extra directory relative to the component's source-tree
+      root inside ``<root>/<component>`` that must exist (kselftest lives
+      inside the linux tree); not a repo-root path, excluded by
+      ``check_dead_refs.py`` (``SOURCE_TREE_RELATIVE_FIELDS``);
     * ``replay`` -- whether ``replay_source.sh <component>`` may reset/replay
       it.  Patchless trees (llvm-test-suite) and private trees (linux) cannot
       be replayed by the shared-tree merge tool.

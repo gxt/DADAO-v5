@@ -72,6 +72,10 @@ NON_LIVE = {
          "自测 fixture：文件写在临时树里，真树不该有"),
 }
 
+#: 组件源树内相对路径字段（`(构造器名, 关键字字段)`）：这些值相对组件源树根，
+#: 不是仓根路径常量（`Corpus.probe` 见 `sdd/flow/node_corpora.py`）。
+SOURCE_TREE_RELATIVE_FIELDS = {("Corpus", "probe")}
+
 # 整体排除的子树（构建/参考/安装运行期树，均不在 git 里）。
 EXCLUDED_PREFIXES = (".work/", ".cache/", ".dadao/")
 EXCLUDED_ABSOLUTE = ("/tmp/", "/dev/", "/proc/", "/sys/")
@@ -169,6 +173,29 @@ def _module_constants(tree: ast.Module):
     return nodes
 
 
+def _call_name(node: ast.Call) -> str:
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    return ""
+
+
+def _scannable_nodes(root_node: ast.AST):
+    """遍历候选节点，跳过 SOURCE_TREE_RELATIVE_FIELDS 指定字段的整棵子树。"""
+    skipped: set[int] = set()
+    for node in ast.walk(root_node):
+        if isinstance(node, ast.Call):
+            owner = _call_name(node)
+            for kw in node.keywords:
+                if (kw.arg is not None
+                        and (owner, kw.arg) in SOURCE_TREE_RELATIVE_FIELDS):
+                    skipped.update(id(n) for n in ast.walk(kw.value))
+    for node in ast.walk(root_node):
+        if id(node) not in skipped:
+            yield node
+
+
 def scan_python(path: Path, top: set[str]) -> list[tuple[int, str]]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -177,7 +204,7 @@ def scan_python(path: Path, top: set[str]) -> list[tuple[int, str]]:
         return []
     found: set[tuple[int, str]] = set()
     for root_node in _module_constants(tree):
-        for node in ast.walk(root_node):
+        for node in _scannable_nodes(root_node):
             value = _fold(node)
             if value is None:
                 continue

@@ -354,7 +354,7 @@ help:
 	@echo "  make check-contract-relocs  contract-elf §2.2 vs contract-dynlink §4.3 relocation type-table agreement (L1; 2026-10-17)"
 	@echo "  make check-contract-spec-facts  Content-level facts: reserved cfx set / cause bitmap / exit-code segments / run modes / address windows / PTE fields / async cfxha / code hand-copied intervals, two-sided derived (L1; m20-infra-009)"
 	@echo "  make check-semihosting-timebase  Tests must not compare SYS_ELAPSED/SYS_TICKFREQ against seconds/timeouts (ADR-0058 D1; L1; m20-spec-004)"
-	@echo "  make check-milestones-fresh  milestone ledgers three-table gate: class/coverage/length/order/format + per-milestone ledger routing (milestones-m14/15/16.md 存在则校验；M1–M13 台账已归档删除) (L1; INFRA-091t/INFRA-141t/m12-infra-001)"
+	@echo "  make check-milestones-fresh  milestone ledgers three-table gate: class/coverage/length/order/format + per-milestone ledger routing (现存活册存在则校验；归档册已删除) (L1; INFRA-091t/INFRA-141t/m12-infra-001)"
 	@echo "  make check-archive   .tao/archive/M<i>/ structure + task-book fields + README five sections + issues snapshot (L1; INFRA-116t)"
 	@echo "  make check-milestone  Milestone closure: SIMRISC archive + sha + sync-nonmaskable + ledger-listed task ids exist (m-book mechanism removed 2026-11-10) + L3 report + check-tasks --strict (not L1; longrace run is observation only)"
 	@echo "  make check-sync-nonmaskable  Sync exception causes must not be maskable (only IPI/TIMER/UART*/… may; SPEC-175t; not L1)"
@@ -1761,19 +1761,14 @@ check-install-tools:
 # 三表各 3 格且无状态列 / 预估时间格式 / 完成时间不带 `（登记）`；规则见 sdd/process/Process-07 §1.1。
 # R1 台账一致性 (INFRA-145t)：`git worktree list` 检出的任务分支或**未合并**本地任务分支
 # ⇒ 该任务号不得在「待开始」，须在「进行中」（册已 `已验证` 则须在「已验证」表），逐条指名。
-# 台账分册（m12-infra-001 / 2026-11-15 收口后）：M1–M15 的台账均已合并进 `.tao/archive/<M>/` 并删除
-# （M15 于 2026-11-22 归档，`m15-integ-001`；M16 于 2026-11-27 归档，`m16-integ-001`；
-# M17 于 2026-11-27 归档，`m17-integ-001`；M18 于 2026-11-28 归档，`m18-integ-002`；
-# M19 于 2026-12-07 归档（主会话直接执行）），现只剩 M20 起的分册；**存在则校验**
-# （一本都没有 ⇒ 本目标 vacuous，由 `check_archive` 承担归档校验）；`--file` 选台账，任一红即红。
-MILESTONES_M20 := .tao/knowledge/milestones-m20.md
-MILESTONES_M21 := .tao/knowledge/milestones-m21.md
-MILESTONES_M22 := .tao/knowledge/milestones-m22.md
+# 台账分册：M1–M22 的台账均已合并进 `.tao/archive/<M>/` 并删除（M20–M22 已归档），
+# 现只剩 M23/M24 活册；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
+# 承担归档校验）；`--file` 选台账，任一红即红。
 MILESTONES_M23 := .tao/knowledge/milestones-m23.md
 MILESTONES_M24 := .tao/knowledge/milestones-m24.md
 
 check-milestones-fresh:
-	@for f in "$(MILESTONES_M20)" "$(MILESTONES_M21)" "$(MILESTONES_M22)" "$(MILESTONES_M23)" "$(MILESTONES_M24)"; do \
+	@for f in "$(MILESTONES_M23)" "$(MILESTONES_M24)"; do \
 	  if [ -f "$$f" ]; then \
 	    $(PYTHON) sdd/flow/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \

@@ -341,22 +341,24 @@ def check(root, stream=sys.stdout, allow=None):
     return 0
 
 
+# 夹具路径带临时树占位前缀，避免被 `check_dead_refs` 当作仓根路径常量。
+SELF_TEST_TMP_PREFIX = "<tmp>/"
 SELF_TEST_GOOD = {
-    "tdd/probe/log.c": (
+    "<tmp>/tdd/probe/log.c": (
         "printf(\"elapsed ticks=%llu\\n\", t1 - t0);\n"
         "/* if (SYS_ELAPSED > 10 s) fail(); — 注释不算 */\n"
         "expect_tickfreq(1000000000ULL);\n"
         "if (sys_semihost_elapsed(&t) == 0) ok();  /* 功能断言，无时间阈值 */\n"),
-    "tdd/probe/log.py": (
+    "<tmp>/tdd/probe/log.py": (
         "print(\"elapsed_ticks=%d\" % ticks)\n"
         "exp = {\"rd8\": 1000000000}  # TICKFREQ 返回值断言\n"),
 }
 SELF_TEST_BAD = {
-    "tdd/probe/bad.c": (
+    "<tmp>/tdd/probe/bad.c": (
         "if (sys_semihost_elapsed() / (double)sys_semihost_tickfreq()\n"
         "        > timeout_s)  // 尾注释不得吃掉上一行\n"
         "        fail();\n"),
-    "tdd/probe/bad.py": (
+    "<tmp>/tdd/probe/bad.py": (
         "if elapsed_ticks / 1e9 >= 0.5:  # 尾注释不得吃掉这一行\n"
         "    fail(\"超时\")\n"),
 }
@@ -366,13 +368,13 @@ def self_test():
     tmp = tempfile.mkdtemp(prefix="check-semihosting-timebase-")
     try:
         for rel, body in SELF_TEST_GOOD.items():
-            p = os.path.join(tmp, rel)
+            p = os.path.join(tmp, rel[len(SELF_TEST_TMP_PREFIX):])
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(body)
         bad_paths = []
         for rel, body in SELF_TEST_BAD.items():
-            p = os.path.join(tmp, rel)
+            p = os.path.join(tmp, rel[len(SELF_TEST_TMP_PREFIX):])
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(body)

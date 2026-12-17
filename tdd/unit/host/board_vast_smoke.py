@@ -42,7 +42,6 @@ from board_common import (  # noqa: E402
 
 DEFAULT_HOST = REPO / ".work/build/host/dadao_tsi_host"
 DEFAULT_VIVADO_LAB = "/tools/Xilinx/2025.1.1/Vivado_Lab/bin/vivado_lab"
-DEFAULT_BIT = REPO / "hdl/board-genesys2/out/top_genesys2_vast_50mhz.bit"
 
 # hmon `base + 0x2000` entry, 40 KiB code window, stack at +0xC000..+0xFFFF
 # (`sdd/spec/Kaiwu §1.1`).  The image is `llvm-objcopy -O binary` of an ELF whose
@@ -329,7 +328,7 @@ def main() -> int:
     ap.add_argument("--proc-timeout-s", type=int, default=60)
     ap.add_argument("--case-timeout-s", type=int, default=120,
                     help="EXIT_BLOCK poll deadline after release")
-    ap.add_argument("--bit", default=str(DEFAULT_BIT))
+    ap.add_argument("--bit", default=None, help="bitstream path (required)")
     ap.add_argument("--bit-name", default="top_genesys2_vast_50mhz.bit")
     ap.add_argument("--program-tcl", default=str(REPO / "hdl/board-genesys2/program.tcl"))
     ap.add_argument("--vivado-lab", default=DEFAULT_VIVADO_LAB)
@@ -351,6 +350,8 @@ def main() -> int:
               "(or --selftest)", file=sys.stderr)
         return 2
     try:
+        if not args.bit:
+            raise SetupError("--bit is required: no default bitstream path")
         image = Path(args.image)
         check_image_size(image)
         expect_sig = (Path(args.expect_sig).read_bytes()

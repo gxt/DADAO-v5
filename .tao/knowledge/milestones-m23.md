@@ -30,7 +30,7 @@
 > - INFO 结果 = **固定字段寄存器**（INFO START 后设备把 4 个值装入 `cg8` 的固定 rc，CPU 直接读）。
 > - `FLUSH` = **介质 flush**（之前的写落介质后 DONE；无写缓存可立即 DONE）。
 > - LBA = **64 位**（`cg15` 两个 rc：lo/hi）。
-> **已定**：Buildroot = 2025.02.20 LTS（GitLab，`ADR-0071` D1），busybox/Buildroot 补丁树落 `userland/`（busybox 已迁 `userland/busybox`）。**未定（见 `discussing.md`）**：rootfs init 形态与 overlay 结构、内核配置集；`cfx_blk` 只剩 rc 编号/位名等机械细节，随 `m23-spec-001` 草案化确认。
+> **已定**：Buildroot = 2025.02.20 LTS（GitLab，`ADR-0071` D1），busybox/Buildroot 补丁树落 `userland/`（busybox 已迁 `userland/busybox`）；rootfs = 只读 erofs + tmpfs overlay（`/tmp`、`/var` 在 overlay 上），`/init` 为纯脚本（boot initramfs 在新根完成挂载后校验并 `exec /bin/sh`）；内核配置集含 `CONFIG_DADAO_BLK`、`CONFIG_EROFS_FS`、`CONFIG_OVERLAY_FS`、`CONFIG_TMPFS`；`cfx_blk` 寄存器/命令语义已定稿（`DADAO-12` 0.8.5-rc，`m23-spec-001`）。
 > **前置**：M22 Linux 启动级（minifs 启动到 shell）；musl/busybox 组件已跑通；QEMU `kaiwu-vast` / gem5 FS 可用。
 
 本页分三张**任务表**，**表位置 = 任务状态**（不另设状态列）：
@@ -52,13 +52,13 @@
 | --- | --- | --- | --- | --- |
 | m23-tdd-005 | 2026-12-17 22:20 | 2026-12-17 22:20 | 2–4 h | 按当前树刷新 cfx 覆盖矩阵语义（选②） |
 | m23-sdd-005 | 2026-12-17 22:39 | 2026-12-17 22:39 | 1–2 h | 修复 check_contract_spec_facts --self-test 18/19 |
-| m23-infra-006 | 2026-12-17 22:39 | 2026-12-17 22:39 | 1–2 h | 清理 check_dead_refs 9 缺失 + M23 台账旧口径 |
 | m23-hdl-005 | 2026-12-17 22:39 | 2026-12-17 22:39 | 2–4 h | 重导出 chipyard 补丁 3 处 tools/host 注释 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
+| m23-infra-006 | 2026-12-17 22:59 | 2026-12-17 22:39 | 20 min | 清理 check_dead_refs 9 缺失 + M23 台账旧口径 |
 | m23-sdd-004 | 2026-12-17 22:39 | 2026-12-17 21:27 | 1 h 12 min | 余下 infra 迁入 sdd/flow，去掉顶层 tools/（59 rename） |
 | m23-sdd-003 | 2026-12-17 20:12 | 2026-12-17 18:03 | 2 h 9 min | 规范/契约域检查迁入 sdd/tools（8 文件） |
 | m23-tdd-004 | 2026-12-17 17:59 | 2026-12-17 17:30 | 29 min | 测试域检查迁入 tdd/tools（3 脚本 + 8 待派任务书路径） |
