@@ -31,7 +31,7 @@
 
 1. `git diff -M --summary <BASE>` 显示上述文件 rename；`tools/infra/` 不再有它们。
 2. 各脚本直接调用与 `--self-test` rc 与迁移前一致；`make check` rc=0（环境红按基线错误集逐行 diff 证明）；`check-dirs`、`check-task-number-refs`、`check-knowledge-refs`、`check-run-artifacts`、`check-manifests-guard` rc=0。
-3. 活文件旧路径（`tools/infra/<迁走文件名>`）0 命中（豁免逐条登记、无通配）。
+3. 活文件旧路径（`tools/infra/<迁走文件名>`）0 命中；豁免仅「已验证/归档任务书、归档、ADR、补丁、changelog」逐条登记、无通配；**待派/未完成任务书（如 `.tao/tasks/M24/`）里的旧路径须同批改指**，不得按 `.tao/tasks/**` 通配豁免。
 4. 注入：把 `Makefile` 一处目标改回 `tools/infra/...` ⇒ 红；`cp`+md5 还原回绿；另把某 self-test 夹具改坏 ⇒ 对应自检红、还原回绿。
 5. 完成区 ≤30 行、不写运行期路径；证据脚本放运行期证据目录。
 

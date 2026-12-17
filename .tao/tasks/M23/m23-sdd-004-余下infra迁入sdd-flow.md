@@ -33,7 +33,7 @@
 1. `git diff -M --summary <BASE>`：余下文件 rename 到 `sdd/flow/`；`tools/` 不存在；`sdd/flow` 可执行位（`.sh` 100755）保留。
 2. 导入冒烟：`python3 -c "from sdd.flow import paths, manifest_data, writer_guard, heartbeat"` rc=0；`python3 sdd/flow/paths.py repo_root` 输出仓库根；`private_source.sh`/`replay_source.sh`/`bootstrap_node.sh` 等 `bash -n` rc=0。
 3. `make check` rc=0（环境红按基线错误集逐行 diff 证明）；`check-dirs`、`check-root-entries`、`check-manifests-guard`、`check-knowledge-refs`、`check-comment-refs`、`check-task-number-refs`、`check-run-artifacts`、`check-tests-index`、`check-temp-dirs` rc=0（环境项单独证明）。
-4. 活文件旧路径 `tools/infra` / 点模块 `tools.infra` 0 命中（豁免：`.tao/archive/**`、`.tao/tasks/**`、`.tao/adr/**`、`*/changelog.md`、`*.patch`，逐条登记）；`tools/` 顶层条目仅剩 0 个。
+4. 活文件旧路径 `tools/infra` / 点模块 `tools.infra` 0 命中（豁免仅：`.tao/archive/**`、**已验证/归档**任务书、`.tao/adr/**`、`*/changelog.md`、`*.patch`，逐条登记、无通配）；**待派/未完成任务书（如 `.tao/tasks/M24/` 内引用 `tools/infra/...` 的件）须同批改指**；`tools/` 顶层条目仅剩 0 个。
 5. 注入：`Makefile` 任一 `sdd/flow` 改回 `tools/infra` ⇒ 门控红；改坏一处导入/`sys.path` ⇒ 对应命令红；`cp`+md5 还原回绿。
 6. 完成区 ≤30 行、不写运行期路径；证据脚本放运行期证据目录。
 
