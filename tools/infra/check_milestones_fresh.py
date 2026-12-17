@@ -23,27 +23,31 @@
      `## 待开始（未开工）`、
      `## 进行中（已派单：待开始 / 待验收 / 待返工）`、`## 已验证`。
   2. 待开始表列 = `| 编号 | 预估时间 | 一句改动 |`；进行中表列 =
-     `| 编号 | 派单时间 | 预估时间 | 一句改动 |`；已验证表列 =
-     `| 编号 | 完成时间 | 一句改动 |`。**无状态列**——表位置即状态。
-  3. 派单时间 / 完成时间格式 `YYYY-MM-DD HH:MM`（完成时间**不得带 `（登记）`**）；
-     预估时间格式 `N h` / `N–M h` / `N 天` / `N–M 天`（亦允许 `min`）。
+     `| 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |`；已验证表列 =
+     `| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |`。
+     **无状态列**——表位置即状态。
+  3. 派单时间 / 开始时间 / 完成时间格式 `YYYY-MM-DD HH:MM`（完成时间**不得带 `（登记）`**）；
+     预估时间格式 `N h` / `N–M h` / `N 天` / `N–M 天`（亦允许 `min`）；
+     实际运行时间格式 `N min`（<60 min）/ `H h M min` 或 `H h`（<24 h）/
+     `D 天 H h`（可带 `M min`），且须等于 `完成时间 − 开始时间`（分钟粒度，≥0）。
   4. 三表「一句改动」均 ≤120 字符，且不得含 `.work/<具体路径>`；细节写各任务书。
   5. 表位置映射（**可判定性**：`待开始` 册可出现在前两表任一）：
      待开始表 ⇒ 任务书 `待开始`（未派单）；
      进行中表 ⇒ 任务书 ∈ {`待开始`（已派单、实现中）, `待验收`, `待返工`}
      **且派单时间必填**；已验证表 ⇒ 任务书 `已验证`。
 
-六断言（每条均有可达 FAIL，见 `--self-test`：十四类注入 + A6 双台账八类 + R1 六类）：
+六断言（每条均有可达 FAIL，见 `--self-test`：十七类注入 + A6 双台账八类 + R1 六类）：
   A1 **分类一致**：表行所属表 == 任务书 `**状态**` 的映射（见上）；不一致 ⇒ FAIL。
   A2 **覆盖**：三表并集覆盖 `.tao/tasks/**` 的每份任务书、`INTEG-*m` 册列出的任务号、
      `milestones.md` 正文出现的任务号；**已归档**任务号（`.tao/archive/**` 有册）豁免，
      正文出现但全仓无册的任务号 ⇒ FAIL（悬空号）。
   A3 **长度**：三表每行「一句改动」≤ 120 字符（中文按 1 字符计）。
   A4 **次序**：**只对已验证表**按完成时间**倒序**（同一时间按编号升序）；前两表不判。
-  A5 **格式**：待开始 / 已验证表各恰好 3 格，进行中表恰好 4 格；三表须按
+  A5 **格式**：待开始表恰好 3 格，进行中 / 已验证表各恰好 5 格；三表须按
      `待开始 → 进行中 → 已验证` 排列；待开始表**不得含派单时间**（未派单）；
-     进行中表派单时间 `YYYY-MM-DD HH:MM` + 预估格式；已验证表时间列 =
-     `YYYY-MM-DD HH:MM` 且不带 `（登记）`；**任何表不得出现状态列/状态值**；
+     进行中表派单时间/开始时间 `YYYY-MM-DD HH:MM` + 预估格式；已验证表完成时间/
+     开始时间 = `YYYY-MM-DD HH:MM`（完成时间不带 `（登记）`）、实际运行时间格式合法
+     且等于 `完成时间 − 开始时间`（≥0）；**任何表不得出现状态列/状态值**；
      同一编号不重复、且不得跨表重复；「一句改动」不得含 `.work/`。
 
 A6 **台账路由（双台账；用户 2026-11-08「milestones.md 改为 milestones-m12.md」）**：
@@ -98,8 +102,8 @@ WIP_HEADING = "## 进行中（已派单：待开始 / 待验收 / 待返工）"
 DONE_HEADING = "## 已验证"
 
 TODO_HEADER = ("编号", "预估时间", "一句改动")
-WIP_HEADER = ("编号", "派单时间", "预估时间", "一句改动")
-DONE_HEADER = ("编号", "完成时间", "一句改动")
+WIP_HEADER = ("编号", "派单时间", "开始时间", "预估时间", "一句改动")
+DONE_HEADER = ("编号", "完成时间", "开始时间", "实际运行时间", "一句改动")
 
 # `待开始` 可出现在前两表任一：表位置区分「未派单 / 已派单」（不引入新状态）。
 TODO_STATUSES = ("待开始",)
@@ -129,6 +133,9 @@ ROW_ID_RE = re.compile(rf"^(?:{_OLD_ID}|{_NEW_ID})$")
 TIME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(（登记）)?$")
 DISPATCH_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$")
 EST_RE = re.compile(r"^\d+(?:\.\d+)?(?:–\d+(?:\.\d+)?)?\s*(?:h|天|min)$")
+DUR_MIN_RE = re.compile(r"^(\d+) min$")
+DUR_H_RE = re.compile(r"^(\d+) h(?: (\d+) min)?$")
+DUR_D_RE = re.compile(r"^(\d+) 天 (\d+) h(?: (\d+) min)?$")
 STATUS_RE = re.compile(r"^\*\*状态\*\*[：:]\s*([^\s*]+)", re.MULTILINE)
 TASK_FILE_RE = re.compile(
     rf"^((?:{_OLD_ID}|{_NEW_ID}))-.*\.md$")
@@ -392,6 +399,26 @@ def parse_dispatch(cell: str) -> datetime | None:
         return None
 
 
+def parse_duration(cell: str) -> int | None:
+    """实际运行时间格式 → 分钟数；格式非法/区间越界 ⇒ None。"""
+    m = DUR_MIN_RE.match(cell)
+    if m:
+        n = int(m.group(1))
+        return n if n < 60 else None
+    m = DUR_H_RE.match(cell)
+    if m:
+        h = int(m.group(1))
+        mm = int(m.group(2)) if m.group(2) is not None else 0
+        return h * 60 + mm if h < 24 and mm < 60 else None
+    m = DUR_D_RE.match(cell)
+    if m:
+        d = int(m.group(1))
+        h = int(m.group(2))
+        mm = int(m.group(3)) if m.group(3) is not None else 0
+        return d * 1440 + h * 60 + mm if d >= 1 and h < 24 and mm < 60 else None
+    return None
+
+
 def check_rows(
     heading: str,
     rows: list[tuple[int, str, list[str]]],
@@ -401,12 +428,16 @@ def check_rows(
 ) -> list[tuple[int, str, datetime | None]]:
     """逐行格式 / 长度 / 状态列 / 重复检查；返回 `(行号, 编号, 完成时间|None)`。"""
     parsed: list[tuple[int, str, datetime | None]] = []
-    width = 4 if kind == "wip" else 3
+    width = 3 if kind == "todo" else 5
     for lineno, _raw, cells in rows:
         if len(cells) != width:
             hint = ""
-            if kind == "wip" and len(cells) == 3:
-                hint = "（缺派单时间：进行中行必须填 `YYYY-MM-DD HH:MM`）"
+            if kind == "wip" and len(cells) == 4:
+                hint = "（缺派单时间或开始时间：进行中行须填 `YYYY-MM-DD HH:MM`）"
+            elif kind == "wip" and len(cells) == 3:
+                hint = "（缺派单时间/开始时间：进行中行须填 `YYYY-MM-DD HH:MM`）"
+            elif kind == "done" and len(cells) == 3:
+                hint = "（缺开始时间/实际运行时间列）"
             elif kind == "todo" and len(cells) == 4:
                 hint = "（「待开始」表行不得含派单时间：派单后须移入进行中表）"
             errors.append(f"`{heading}` L{lineno}: 行须恰好 {width} 格"
@@ -414,10 +445,14 @@ def check_rows(
                           f"实得 {len(cells)} 格{hint}")
             continue
         if kind == "wip":
-            tid, dcell, tcell, summary = cells
+            tid, dcell, scell, tcell, summary = cells
+        elif kind == "done":
+            tid, ccell, scell, durcell, summary = cells
+            tcell = ccell
         else:
             tid, tcell, summary = cells
             dcell = None
+            scell = None
         if not ROW_ID_RE.match(tid):
             errors.append(f"`{heading}` L{lineno}: 编号 `{tid}` 不合"
                           f"`<PREFIX>-nnn<suffix>` / `mNN-<module>-NNNN`")
@@ -435,6 +470,11 @@ def check_rows(
             if parse_dispatch(dcell) is None:
                 errors.append(f"`{heading}` L{lineno} {tid}: 派单时间 `{dcell}`"
                               f"须为 `YYYY-MM-DD HH:MM`")
+        if kind in ("todo", "wip", "done"):
+            if kind != "todo":
+                if parse_dispatch(scell) is None:
+                    errors.append(f"`{heading}` L{lineno} {tid}: 开始时间 `{scell}`"
+                                  f"须为 `YYYY-MM-DD HH:MM`")
         if kind in ("todo", "wip"):
             if not EST_RE.match(tcell):
                 errors.append(f"`{heading}` L{lineno} {tid}: 预估时间 `{tcell}` 不合格式"
@@ -442,6 +482,8 @@ def check_rows(
             parsed.append((lineno, tid, None))
         else:
             got = parse_time(tcell)
+            start_dt = parse_dispatch(scell) if scell is not None else None
+            dur_min = parse_duration(durcell) if kind == "done" else None
             if got is None:
                 errors.append(f"`{heading}` L{lineno} {tid}: 完成时间 `{tcell}`"
                               f"须为 `YYYY-MM-DD HH:MM`")
@@ -450,6 +492,21 @@ def check_rows(
                 if registered:
                     errors.append(f"`{heading}` L{lineno} {tid}: `已验证` 完成时间不得带"
                                   f" `（登记）`（须为落地时间）")
+                if kind == "done" and start_dt is not None:
+                    expected = int((dt - start_dt).total_seconds() // 60)
+                    if expected < 0:
+                        errors.append(f"`{heading}` L{lineno} {tid}: 完成时间 `{tcell}`"
+                                      f" 早于开始时间 `{scell}`（实际运行时间须 ≥0）")
+                    elif dur_min is None:
+                        errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
+                                      f" 不合格式（`N min` / `H h M min` / `H h` / "
+                                      f"`D 天 H h` / `D 天 H h M min`）")
+                    elif dur_min != expected:
+                        errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
+                                      f"（{dur_min} min）!= 完成时间 − 开始时间（{expected} min）")
+                elif kind == "done" and start_dt is None:
+                    errors.append(f"`{heading}` L{lineno} {tid}: 实际运行时间 `{durcell}`"
+                                  f" 无法校验（开始时间非法）")
                 parsed.append((lineno, tid, dt))
         if len(summary) > MAX_SUMMARY:
             errors.append(f"`{heading}` L{lineno} {tid}: 一句改动 {len(summary)} 字符 > {MAX_SUMMARY}")
@@ -672,17 +729,17 @@ BASE_MS = """# 项目里程碑
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
-| 编号 | 派单时间 | 预估时间 | 一句改动 |
-| --- | --- | --- | --- |
-| INFRA-102t | 2026-10-01 08:00 | 2–3 h | 待验收：进行中短句 |
-| QEMU-105t | 2026-10-02 09:00 | 1 h | 待开始：已派单实现中 |
+| 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
+| INFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |
+| QEMU-105t | 2026-10-02 09:00 | 2026-10-02 09:15 | 1 h | 待开始：已派单实现中 |
 
 ## 已验证
 
-| 编号 | 完成时间 | 一句改动 |
-| --- | --- | --- |
-| SPEC-101t | 2026-10-02 10:00 | 第二新：完成，短句 |
-| INFRA-104t | 2026-10-01 09:00 | 更早：完成，短句 |
+| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
+| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |
+| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |
 """
 
 # @gate-fixture
@@ -749,14 +806,14 @@ R1_MS = """# 项目里程碑
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
-| 编号 | 派单时间 | 预估时间 | 一句改动 |
-| --- | --- | --- | --- |
+| 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
 {wip}
 
 ## 已验证
 
-| 编号 | 完成时间 | 一句改动 |
-| --- | --- | --- |
+| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
 {done}
 """
 
@@ -800,8 +857,8 @@ def r1_self_test() -> bool:  # @gate-fixture
         print(f"  {'PASS' if good else 'FAIL'}  {name}: rc={rc} 期望 {want_rc}"
               f" marker={marker!r}")
 
-    spec_done = "| SPEC-101t | 2026-10-02 10:00 | 完成短句 |"
-    wip_row = "| TESTCASES-901t | 2026-11-08 10:00 | 1 h | 已派单实现中 |"
+    spec_done = "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 完成短句 |"
+    wip_row = "| TESTCASES-901t | 2026-11-08 10:00 | 2026-11-08 10:05 | 1 h | 已派单实现中 |"
     todo_row = "| TESTCASES-901t | 1 h | 在跑却留待开始 |"
     book_open = {"TESTCASES-901t": "**状态**：待开始\n",
                  "SPEC-101t": "**状态**：已验证\n"}
@@ -848,14 +905,14 @@ def r1_self_test() -> bool:  # @gate-fixture
          _r1_ms(todo=todo_row, done=spec_done), book_open, branch("TESTCASES-901t"),
          1, "有 未合并分支 但台账在「待开始」")
     case("R1 基线② 已并入 master 的分支 ⇒ 豁免（已验证行 PASS）",
-         _r1_ms(done="| QEMU-903t | 2026-10-03 10:00 | 合并后已删 |\n" + spec_done),
+         _r1_ms(done="| QEMU-903t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 合并后已删 |\n" + spec_done),
          {"QEMU-903t": "**状态**：已验证\n", "SPEC-101t": "**状态**：已验证\n"},
          merged("QEMU-903t"), 0, "R1 在跑任务号")
     case("R1 注入③ 册已 `已验证` 但行留「进行中」⇒ FAIL",
          _r1_ms(wip=wip_row, done=spec_done), book_done, wt("TESTCASES-901t"),
          1, "任务书 `**状态**` 已 `已验证`")
     case("R1 基线③ 册已 `已验证` 且在「已验证」表 ⇒ PASS",
-         _r1_ms(done="| TESTCASES-901t | 2026-10-03 10:00 | 完成短句 |\n" + spec_done),
+         _r1_ms(done="| TESTCASES-901t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 完成短句 |\n" + spec_done),
          book_done, wt("TESTCASES-901t"), 0, "R1 在跑任务号")
     case("R2 注入① worktree 内缺该任务书 ⇒ FAIL 指名（先建树后提交任务书）",
          _r1_ms(wip=wip_row, done=spec_done), book_open, wt_nobook("TESTCASES-901t"),
@@ -868,7 +925,7 @@ def r1_self_test() -> bool:  # @gate-fixture
 
 def self_test() -> int:  # @gate-fixture
     print("=" * 72)
-    print("check-milestones-fresh --self-test（十四类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
+    print("check-milestones-fresh --self-test（十七类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
     print("=" * 72)
     ok = True
     ledger11_path = KNOWLEDGE_REL / LEGACY_LEDGER_NAME        # fixture：单册（M11）
@@ -892,35 +949,36 @@ def self_test() -> int:  # @gate-fixture
     print(f"  {'PASS' if rc == 0 else 'FAIL'}  干净基线: rc={rc}")
     ok &= rc == 0
 
-    wip_row = "| INFRA-102t | 2026-10-01 08:00 | 2–3 h | 待验收：进行中短句 |"
+    wip_row = "| INFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"
     case("注入① 进行中行缺派单时间", BASE_MS.replace(
-        wip_row, "| INFRA-102t | 2–3 h | 待验收：进行中短句 |"), "缺派单时间")
+        wip_row, "| INFRA-102t | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"), "缺派单时间")
     case("注入② 待开始表行带派单时间", BASE_MS.replace(
         "| QEMU-103t | 1 h | 未开工：待开始表 |",
         "| QEMU-103t | 2026-11-01 10:00 | 1 h | 未开工：待开始表 |"),
         "不得含派单时间")
     case("注入③ 派单时间格式非法", BASE_MS.replace(
-        wip_row, "| INFRA-102t | 2026/10/01 08:00 | 2–3 h | 待验收：进行中短句 |"),
+        wip_row, "| INFRA-102t | 2026/10/01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"),
         "须为 `YYYY-MM-DD HH:MM`")
     case("注入④ 状态映射不符（已验证行留进行中）", BASE_MS.replace(
-        "| INFRA-104t | 2026-10-01 09:00 | 更早：完成，短句 |\n", "").replace(
-        wip_row, wip_row + "\n| INFRA-104t | 2026-10-03 10:00 | 1 h | 已验证却留进行中 |"),
+        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n", "").replace(
+        wip_row, wip_row + "\n| INFRA-104t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 已验证却留进行中 |"),
         "MISMATCH")
     case("注入⑤ 已验证表次序打乱", BASE_MS.replace(
-        "| SPEC-101t | 2026-10-02 10:00 | 第二新：完成，短句 |\n"
-        "| INFRA-104t | 2026-10-01 09:00 | 更早：完成，短句 |",
-        "| INFRA-104t | 2026-10-01 09:00 | 更早：完成，短句 |\n"
-        "| SPEC-101t | 2026-10-02 10:00 | 第二新：完成，短句 |"), "逆序")
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |\n"
+        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |",
+        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n"
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |"), "逆序")
     case("注入⑥ 预估时间格式非法", BASE_MS.replace(
         "| QEMU-103t | 1 h |", "| QEMU-103t | soon |"), "预估时间")
     case("注入⑦ 完成时间带（登记）", BASE_MS.replace(
         "2026-10-02 10:00 |", "2026-10-02 10:00（登记） |"), "不得带")
     case("注入⑧ 同号跨表重复", BASE_MS.replace(
         wip_row, wip_row + "\n"
-        "| QEMU-103t | 2026-10-03 11:00 | 1 h | 重复行 |"), "跨表重复")
+        "| QEMU-103t | 2026-10-03 11:00 | 2026-10-03 10:00 | 1 h | 重复行 |"), "跨表重复")
     case("注入⑨ 已验证表加回状态列", BASE_MS.replace(
-        "| 编号 | 完成时间 | 一句改动 |\n| --- | --- | --- |\n",
-        "| 编号 | 状态 | 完成时间 | 一句改动 |\n| --- | --- | --- | --- |\n"), "状态列")
+        "| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |\n| --- | --- | --- | --- | --- |\n",
+        "| 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"), "状态列")
     case("注入⑩ 三表次序打乱（已验证置前）", _swap_done_first(BASE_MS), "三表须按")
     case("注入⑪ 待开始行缺失（覆盖）", BASE_MS.replace(
         "| QEMU-103t | 1 h | 未开工：待开始表 |\n", ""), "未列入台账三表")
@@ -932,6 +990,16 @@ def self_test() -> int:  # @gate-fixture
     case("注入⑭ 一句改动含 `.work` 路径", BASE_MS.replace(
         "| QEMU-103t | 1 h | 未开工：待开始表 |",
         "| QEMU-103t | 1 h | 见 .work/log/x |"), "`.work/` 路径")
+    case("注入⑮ 开始时间格式非法", BASE_MS.replace(
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 9:00 | 1 h |"), "开始时间")
+    case("注入⑯ 实际运行时间格式非法", BASE_MS.replace(
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1.5 h |"), "实际运行时间")
+    case("注入⑰ 实际运行时间 != 完成−开始", BASE_MS.replace(
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 2 h |"),
+        "!= 完成时间 − 开始时间")
 
     print("-" * 72)
     print("  A6 双台账路由（M11 → milestones.md；M12 → milestones-m12.md；跨台账错放 FAIL）")
@@ -962,16 +1030,16 @@ def self_test() -> int:  # @gate-fixture
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
-| 编号 | 派单时间 | 预估时间 | 一句改动 |
-| --- | --- | --- | --- |
-| m12-infra-901 | 2026-11-08 21:00 | 1 h | M12 进行中行 |
+| 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
+| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M12 进行中行 |
 
 ## 已验证
 
-| 编号 | 完成时间 | 一句改动 |
-| --- | --- | --- |
+| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
+| --- | --- | --- | --- | --- |
 """
-    m12_wip = "| m12-infra-901 | 2026-11-08 21:00 | 1 h | M12 进行中行 |"
+    m12_wip = "| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M12 进行中行 |"
     m12_book = {**BOOKS, "m12-infra-901": "**状态**：待开始\n",
                 "m12-infra-902": "**状态**：待开始\n"}
     route("A6 基线① M11 台账 PASS", BASE_MS, M12_MS, m12_book,
@@ -979,10 +1047,10 @@ def self_test() -> int:  # @gate-fixture
     route("A6 基线② M12 台账（--file）PASS", BASE_MS, M12_MS, m12_book,
           ledger12_path, 0, "结果: PASS")
     route("A6 注入① M12 行写进 M11 台账 ⇒ 跨台账 FAIL", BASE_MS.replace(
-        wip_row, wip_row + "\n| m12-infra-901 | 2026-11-08 21:00 | 1 h | 错放 M11 |"),
+        wip_row, wip_row + "\n| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M11 |"),
         M12_MS, m12_book, ledger11_path, 1, "跨台账错放")
     route("A6 注入② M11 行写进 M12 台账 ⇒ 跨台账 FAIL", BASE_MS, M12_MS.replace(
-        m12_wip, m12_wip + "\n| QEMU-103t | 2026-11-08 21:00 | 1 h | 错放 M12 |"),
+        m12_wip, m12_wip + "\n| QEMU-103t | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M12 |"),
         m12_book, ledger12_path, 1, "跨台账错放")
     route("A6 注入③ M12 活册未列入 M12 台账 ⇒ 覆盖 FAIL", BASE_MS, M12_MS.replace(
         m12_wip + "\n", ""), m12_book, ledger12_path, 1, "未列入台账三表")

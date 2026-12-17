@@ -6,14 +6,14 @@
 **可并行分片**：否（同改 `.tao/knowledge/`、`.tao/archive/` 与门控）
 **预估**：4–8 h
 **档位**：大改（复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
 
-用户 2026-12-17 要求：根据 `.work/evidence` 和其它日志目录，尽量补全**每个任务**的开始时间、结束时间和实际运行时间；进行中/已验证表格增加相关列，`.tao/archive/` 每个里程碑 `README.md` 也增加相关列；很多历史记录可通过 `git log` 时间戳预估，尽量不要空着；同步更新 `check-milestones-fresh` 的表格式校验。
+用户 2026-12-17 要求：根据运行期证据目录和其它日志目录，尽量补全**每个任务**的开始时间、结束时间和实际运行时间；进行中/已验证表格增加相关列，`.tao/archive/` 每个里程碑 `README.md` 也增加相关列；很多历史记录可通过 `git log` 时间戳预估，尽量不要空着；同步更新 `check-milestones-fresh` 的表格式校验。
 
-已核查：`.work/evidence` / `.work/log` 覆盖不全或存在旧残留 mtime（如 `m24-chipyard-002` 目录含 12-13 旧文件，实际任务 12-16），不能单靠 mtime；应以 **git 历史（任务书创建/派单 commit、合入/完成时间）为主**，evidence/log 时间窗口仅作辅助（须过滤落在 `[任务书创建, 完成时间]` 外的脏 mtime）。
+已核查：运行期证据目录 / 运行期日志目录覆盖不全或存在旧残留 mtime（如 `m24-chipyard-002` 目录含 12-13 旧文件，实际任务 12-16），不能单靠 mtime；应以 **git 历史（任务书创建/派单 commit、合入/完成时间）为主**，evidence/log 时间窗口仅作辅助（须过滤落在 `[任务书创建, 完成时间]` 外的脏 mtime）。
 
 ## 目标 / 范围
 
@@ -65,10 +65,66 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
+**测试结果**：`check_milestones_fresh.py --self-test` rc=0（17 类注入 + A6 + R1/R2）；`check_archive.py --self-test` rc=0（14/14）；`make check-milestones-fresh` rc=0；`make check-archive` rc=0（M1–M22）；`make check` 全部 L1 通过、仅 `check-temp-dirs` 红（见遗留问题）；独立列/算术/覆盖/旧值审计 PASS（活台账 94 + 归档 M7–M22 1388 + M1–M6 补录 373 = 1855 行）；生成器 `--check` 幂等 rc=0；运行期证据目录 `run.sh` 默认段+独立注入段 PASS（0 failed；注入改时长/列头均门控红、cp+md5 还原回绿、主工作树拒绝 rc=2）。
+**修改文件**：`tools/infra/check_milestones_fresh.py`、`tools/infra/check_archive.py`、`sdd/process/Process-04-里程碑归档规范.md`、`sdd/process/Process-07-门控分层规范.md`、`.tao/knowledge/milestones-m23.md`、`.tao/knowledge/milestones-m24.md`、`.tao/archive/M1/README.md`–`M22/README.md`（22 份）、本任务书。
+**验收结果**：`结果: PASS`（check-milestones-fresh M23/M24）；`结果: PASS`（check-archive 22 归档 1762 册）；`audit_times: PASS（列格式/算术一致/行覆盖/排序/旧值保留）`；`m24-infra-011 evidence: PASS (0 failed)`；`check_changeset: PASS`。
 **新发现/坑**：
-**遗留问题**：
+- 回溯口径：开始时间证据/日志 1274 行、派单 commit 227 行、任务书创建 commit 331 行、23 行因创建分钟晚于账面完成分钟回退至完成（0 min）；结束时间归档/活台账原值 1388+92 行、M1–M6 git 相关提交 373 行（含 6 行 1 min 抬时）、M14 2 行日期补时分。
+- M14 两条原「完成时间」仅日期（`m14-integ-001`/`m14-linux-021`），按同日归档提交补 `03:39`（保留日期原值，唯一两处格式补全）。
+- 并发：本任务期间 `m23-sdd-003` 已由并行会话合入 `master`（`938a55cc6`）并转「已验证」，其行按完成时间补开始/时长（2 h 9 min）；本任务基线已 ff 到该 commit。
+- 坑：生成器根目录不可用脚本软链路径 `resolve()` 推（会落到主工作树），须按 cwd/`git rev-parse --show-toplevel` 推；`check-knowledge-refs` 原基线红来自本任务书背景 3 处具体运行期路径，已改措辞归零。
+**遗留问题**：`make check` 仅 `check-temp-dirs` 红：非活动旧临时目录 `INFRA-102t`（0 B，mtime 2.3 h），属他任务旧残留、与本任务改动无关（基线红逐行归因）；未删他任务目录。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+**判决**：通过（状态改 `待验收`）
+
+**审查范围**：2 门控脚本、2 规范文档、2 活台账、22 归档 README、生成/审计/证据脚本（运行期证据目录）。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| 生成器误用 `__file__.resolve()` 经软链定位主工作树（会写主树） | ✅已修 | 改由 cwd + `git rev-parse --show-toplevel` 推根；主工作树复核 clean | 主工作树 `git status` 0 项；`run.sh` 主树拒绝 rc=2 |
+| M14 两条日期级完成时间初版时分取到非同日提交（06:41） | ✅已修 | 限定取同日（2026-11-22）路径提交，得 03:39 | M14 两行复验 03:39、算术一致；`audit_times.py` PASS |
+| 注入段未断言注入后文件确已变化 | ✅已修 | 加注入前后 md5 变化与 `git diff --name-only` 非空断言 | 注入段复跑 PASS；改时长/改列头均门控红→还原回绿 |
+| `check_archive.py` 自检 fixture 仍为旧 4 列且无 M1–M6 新表 | ✅已修 | fixture 改 6 列并在历史 fixture 增新表 | `check_archive.py --self-test` 14/14 PASS |
+| `check-knowledge-refs` 基线红 3 处（本任务书背景具体运行期路径） | ✅已修 | 改措辞「运行期证据目录/日志目录」 | `check-knowledge-refs` PASS（0 具体引用） |
+| M1–M6 摘要 `INFRA-002t` 标题含具体运行期路径 | ✅已修 | 摘要清洗为「运行期目录」 | `audit_times.py` PASS（0 非法一句改动） |
+
+#### 第 1 轮 reviewer 验收
+
+**判决**：Accepted
+
+**重跑记录**（均本人执行，workdir=任务 worktree）：
+- `git show --stat 28c0da19a` = 29 文件（22 归档 README + m23/m24 台账 + 2 process 文档 + 2 gate 脚本 + 任务书）；变更集 = 未提交 ∪ `$BASE..HEAD` = 29 文件，无越界。
+- 独立审计脚本（运行期证据目录内 `audit.py`）：1855 行（活台账 94 + 归档 M7–M22 1388 + M1–M6 补录 373），0 格式/算术/旧值/排序错误，0 空白。
+- `check_milestones_fresh.py --self-test` rc=0（17 类注入 + A6 + R1/R2）；`check_archive.py --self-test` rc=0（14/14）。
+- `make check-milestones-fresh` rc=0；`make check-archive` rc=0（M1–M22）。
+- M1–M6 新表覆盖：M1=76/76、M2=150/150、M3=41/41、M4=32/32、M5=27/27、M6=47/47，无缺无多。
+- 证据脚本 `run.sh` 默认段 rc=0（7 项全绿）；主工作树拒绝 rc=2；注入段（改时长/改列头）均门控红→cp+md5 还原→回绿。
+- 独立注入（m23 台账）：改 `m23-sdd-003` 时长 `2 h 9 min`→`3 h 9 min` ⇒ 门控红（rc=1，`!= 完成时间 − 开始时间`）→ cp+md5 还原 → 回绿（rc=0）；改列头去 `开始时间/实际运行时间` ⇒ 门控红（rc=1，`表头须为`）→ 还原 → 回绿。
+- `check-task-number-refs --check` rc=0；`check-knowledge-refs` rc=0；`check-manifests-guard` rc=0；`check-dirs` rc=0。
+- `make check` rc=2：仅 `check-temp-dirs` 红（`INFRA-102t` 0 B，mtime 2.7 h，他任务旧残留，基线红，与本任务无关）。
+
+**约束核验**：
+- 文件集 29 文件，无 `Makefile`/`sdd/tools`/`tdd`/其它越界。✓
+- 旧值（编号/状态/完成时间/一句改动）与 BASE 逐行一致（仅 M14 两条日期补 `03:39` 已披露）。✓
+- 空白/`—` 统计 0。✓
+- 排序保持（活台账倒序、归档原序）。✓
+- 门控新增校验可达 FAIL（独立注入验证）。✓
+- `Process-04`/`Process-07` 列格式描述与 gate 实现一致。✓
+- 未触碰 `m23-sdd-003` 迁移文件。✓
+
+**抽样验证**（≥8 条跨 M1/M7/M14/M16/M20/M21/M22/M23/M24）：
+- M14 `m14-integ-001`：start 2026-11-21 22:28 = 立 commit 22:28:17；end 2026-11-22 03:39 = 合入 commit 03:39:55。✓
+- M16 `m16-chipyard-030`：start 2026-11-27 07:50 ≈ 派单 commit 07:49:40；end 2026-11-27 09:57 = 合入 commit 09:57:13。✓
+- M20 `m20-gem5-030`：start 2026-12-11 00:45 ≈ 派单 commit 00:42:57；end 2026-12-11 01:42（原值保留）。✓
+- M21 `m21-chipyard-062`：start 2026-12-16 13:40（evidence 13:40）；end 2026-12-16 14:25 = 合入 commit 14:25:15。✓
+- M22 `m22-linux-005`：start 2026-12-16 22:12 = evidence 最早 mtime 22:12:09；end 2026-12-17 17:09 = 合入 commit 17:09:44。✓
+- M23 `m23-sdd-003`：start 2026-12-17 18:03 = evidence 18:03；end 2026-12-17 20:12（原值保留）。✓
+- M24 `m24-gem5-006`：start 2026-12-16 17:14 ≈ 派单 commit 17:10:34；end 2026-12-16 18:14 = 合入 commit 18:13:47。✓
+- M7 `INFRA-056t`：start 2026-10-11 18:11；end 2026-10-11 18:43 = 合入 commit 18:43:17。✓
+- M1 `LLVM-001k`：start 2026-09-11 20:16（git-created 12:16 + 8 h，无源可核，属 git-created 回退）；end 2026-09-23 16:47 = 合入 commit 16:47:12。✓
+
+**遗留**：`make check` 仅 `check-temp-dirs` 红（`INFRA-102t` 0 B，他任务旧残留，基线红，与本任务无关）。
