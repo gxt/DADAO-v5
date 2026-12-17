@@ -5,7 +5,7 @@
 验证 exit=1。退出码 0 = 全部 4 类检测正确，非 0 = 失败。
 
 Usage:
-    python3 tools/infra/test_spec_drift_fixtures.py
+    python3 sdd/tools/test_spec_drift_fixtures.py
 """
 
 import subprocess

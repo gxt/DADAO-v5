@@ -2,7 +2,7 @@
 
 **机器可读投影在 `../data/`**（`opcodes.yaml` / `abi.yaml` / `legality_rules.yaml` / `fp_semantics.yaml` / `linux-boot.yaml`）——本目录是**源**（叙述型正文），`sdd/data/` 是**派生**（机器数据）。
 
-本目录由 `INFRA-071t`（Phase B，2026-10-14）自 `.tao/knowledge/` 迁入（`INFRA-070t` 为 Phase A）；顶层白名单门控 = `check-contracts-dir`（`tools/infra/check_contracts_dir.py`，L1 成员）。
+本目录由 `INFRA-071t`（Phase B，2026-10-14）自 `.tao/knowledge/` 迁入（`INFRA-070t` 为 Phase A）；顶层白名单门控 = `check-contracts-dir`（`sdd/tools/check_contracts_dir.py`，L1 成员）。
 
 ## 文件说明
 

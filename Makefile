@@ -1424,7 +1424,7 @@ validate-vectors: sdd/data/opcodes.yaml
 
 # spec drift check (INFRA-012t): fail-closed provenance audit for contract-*.md.
 check-spec-drift:
-	@$(PYTHON) tools/infra/check_spec_drift.py
+	@$(PYTHON) sdd/tools/check_spec_drift.py
 
 # 21-volume heading numbering gate (SPEC-133t; INFRA-069t 并入 L1): depth <= 4,
 # `N`/`N.M`/`N.M.K` shape, per-volume uniqueness + contiguity, no orphan parent.
@@ -1606,7 +1606,7 @@ check-sync-nonmaskable:
 # L1 成员 (INFRA-058t): 静态引用完整性检查（改后 0 误报）。覆盖 SimRISC-/DADAO-/
 # Toolchain-01/Machine-01；数值节号 (§7.2) 命中标题 `7.2 …`；模板占位 (§x/§N) 跳过。
 check-spec-refs:
-	@$(PYTHON) tools/infra/check_spec_refs.py
+	@$(PYTHON) sdd/tools/check_spec_refs.py
 
 # 被引用 `.work/**` 材料悬空门控 (INFRA-058t / INTEG-037t): 扫 AGENTS.md/sdd/spec/
 # .tao/knowledge/sdd/contracts/.tao/tasks 中对 `.work/**` 的引用；悬空即红。L1 成员。
@@ -1712,7 +1712,7 @@ check-idl-full:
 # `contract-*.md` / `README.md` / 子目录; `sdd/data/` 顶层只允许 `*.yaml` / `README.md` /
 # 子目录（`contract-*.md` 随 Phase B 迁出作废）。白名单外文件 / 目录缺失 / vacuous 即 FAIL。
 check-contracts-dir:
-	@$(PYTHON) tools/infra/check_contracts_dir.py
+	@$(PYTHON) sdd/tools/check_contracts_dir.py
 
 # 组件 changelog 形态门控 (INFRA-084t, L1 成员): `hdl/*/changelog.md` +
 # `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
@@ -1798,20 +1798,20 @@ check-component-changelog:
 # （只认带编号的落点；光写「待后继 ADR 定」不算）；行内代码跨度与「」引用不计。
 # 计数现场统计、不写死；可达 FAIL 见 `--self-test`。
 check-contracts-pending:
-	@$(PYTHON) tools/infra/check_contracts_pending.py
+	@$(PYTHON) sdd/tools/check_contracts_pending.py
 
 # 契约重定位类型表一致门控 (2026-10-17, B5; L1 成员): `contract-elf.md §2.2` 与
 # `contract-dynlink.md §4.3` 的**现行表**逐行比对（类型号 ↔ 名）；只解析两小节内的
 # 表格行 ⇒ 历史注记 / 其它小节的历史表不参与（旧值可留在注记里，以现行表为准）。
 # 附加自洽：表非空、号/名唯一、号 0 起密集；可达 FAIL 见 `--self-test`。
 check-contract-relocs:
-	@$(PYTHON) tools/infra/check_contract_relocs.py
+	@$(PYTHON) sdd/tools/check_contract_relocs.py
 
 # 契约↔spec↔yaml 内容级事实双向比对 + 代码手抄保留集扫描（m20-infra-009）。
 # A 类现场派生后比对（不内置期望表）；C 类冲突只登记；spec 附录与 .tao/archive/
 # .tao/tasks 历史值排除。`--self-test` 含 16 类注入；`--strict` 忽略临时豁免。
 check-contract-spec-facts:
-	@$(PYTHON) tools/infra/check_contract_spec_facts.py
+	@$(PYTHON) sdd/tools/check_contract_spec_facts.py
 
 # cfx alias drift gate (SPEC-075t): verify sdd/contracts/contract-cfx-aliases.md is up-to-date.
 # 前置自检 `cfx_allocation`（m20-infra-002）：cfxha 分配派生（表达式/保留区间）的
@@ -2288,7 +2288,7 @@ check-legality-invariants:
 # Interface alignment gate (INTEG-003t / INTEG-007t): cross-module
 # contract↔implementation consistency (LLVM/QEMU/opcodes/inventory).
 check-interface:
-	@$(PYTHON) tools/infra/check_interface_alignment.py
+	@$(PYTHON) sdd/tools/check_interface_alignment.py
 
 # Encoding validation gate (INTEG-008t): opcodes.yaml encoding consistency
 # (value/mask, field overlap, bank, legality refs, decode conflicts).

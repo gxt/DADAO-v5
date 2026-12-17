@@ -300,7 +300,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-linux-toolchain` | L1 | `kernel/tools/linux/toolchain_matrix.json` + 能力探针 | 覆盖（矩阵行集合==覆盖表） | 一致性（declared==measured==实测） | `kernel/tests/unit/linux/check_toolchain.py`（矩阵行集合断言） | 无白名单 |
 | `check-linux-boot-contract` | L1 | `sdd/spec/Kaiwu「`Kaiwu-Vast` 内核装载与启动 ABI」` ↔ `contract-linux-boot` ↔ `sdd/data/linux-boot.yaml` | — | 一致性（三方逐字段） | `kernel/tests/unit/linux/check_boot_contract.py` | 无 |
 | `check-config-pins` | L1 | `kernel/linux/patches/arch/dadao/Kconfig.debug.patch` + `kernel/tools/linux/*.py` | 覆盖（每个切片脚本的 `CONFIG_PINS` 键集合 == Kconfig 全集；调 `apply_config_lines` 的脚本必须有该字典） | 一致性（键集合 / int 的 `depends on` 可见性 / `IMAGE_CONFIG`·`IMAGE_ON` 期望表 == 钉子 / 无写死切片） | `kernel/tests/unit/linux/check_config_pins.py`（`run_checks`/`audit_scripts`） | 只扫 `kernel/tools/linux/`；不核内核侧 Kconfig 语义、不跑构建 |
-| `check-spec-drift` | L1 | `sdd/contracts/contract-*.md` + `README.md` 版本表 + `.tao/adr/` | — | 一致性（版本号/ADR 状态） | `tools/infra/check_spec_drift.py:5-11` | 只核版本头与 ADR 状态，**不核契约正文内容** |
+| `check-spec-drift` | L1 | `sdd/contracts/contract-*.md` + `README.md` 版本表 + `.tao/adr/` | — | 一致性（版本号/ADR 状态） | `sdd/tools/check_spec_drift.py:5-11` | 只核版本头与 ADR 状态，**不核契约正文内容** |
 | `check-spec-numbering` | L1 | `sdd/spec/*.md` 标题 | — | 一致性（章节号结构） | `sdd/tools/check_numbering.py:5-23` | 无 |
 | `check-spec-changelog` | L1 | `sdd/spec/*.md` 附录变更记录 | — | 一致性（逆序/册头一致/无表格） | `sdd/tools/check_spec_changelog.py:8-23` | 无 |
 | `check-spec-purity` | L1 | `sdd/spec/*.md` 禁用词 | **黑名单**（禁用词表，拦项目痕迹混入规范；非新增白名单） | — | `sdd/tools/check_spec_purity.py:38-45` | 只拦禁用词，**不拦新增 spec 册**（见「缺口分析」③） |
@@ -319,7 +319,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-disk` | 按需（运维） | 文件系统占用 | — | — | `tools/infra/check_disk.py:2-13` | 运维守卫，非门控 |
 | `check-milestone` | 里程碑 | 归档 + 台账 + L3 报告 + 同步异常 | 覆盖（台账任务号必须存在） | sha256 锁（归档内容）+ 一致性（报告） | `Makefile:1351` | 收尾专项 |
 | `check-sync-nonmaskable` | 里程碑 | `sdd/spec/DADAO-12/22/23` 异常原因表 | — | 一致性（异步源白名单） | `sdd/tools/check_sync_nonmaskable.py:41-45` | 无 |
-| `check-spec-refs` | L1 | `sdd/contracts/contract-*.md` 的 spec 引用（前缀集 = 现场出现的 `SimRISC-*`/`DADAO-*`/`Toolchain-01`/`Machine-01`/`Kaiwu`，`ISS-521`） | — | 一致性（引用可解析；**标题型引用同时校章号**，章号须等于标题实际所在节，`ISS-447`） | `tools/infra/check_spec_refs.py:4-26` | 只校 spec 册前缀（`ADR-*`/`contract-*` 引用不校）；占位/范围/纯字母附录/空节名引用显式跳过并逐条打印原因（不静默、不计入失败） |
+| `check-spec-refs` | L1 | `sdd/contracts/contract-*.md` 的 spec 引用（前缀集 = 现场出现的 `SimRISC-*`/`DADAO-*`/`Toolchain-01`/`Machine-01`/`Kaiwu`，`ISS-521`） | — | 一致性（引用可解析；**标题型引用同时校章号**，章号须等于标题实际所在节，`ISS-447`） | `sdd/tools/check_spec_refs.py:4-26` | 只校 spec 册前缀（`ADR-*`/`contract-*` 引用不校）；占位/范围/纯字母附录/空节名引用显式跳过并逐条打印原因（不静默、不计入失败） |
 | `check-knowledge-refs` | L1 | `AGENTS.md`/`spec`/`knowledge`/`tasks`/`contracts` 的 `.work/**` 引用 | 白名单（具体 `.work/**` 引用一律 FAIL） | —（悬空引用） | `tools/infra/check_knowledge_refs.py:12-52` | 无 |
 | `check-manifests-guard` | L1 | 全仓 `.manifests.toml` 所在目录（根清单 `[gate].dir_guard_roots` 登记：`sdd/spec/`、`idl/`、`.tao/`、`hdl/`、`tdd/`、`toolchain/`、`sim/`、`kernel/`、`userland/`） | 双向白名单（直接子文件 == `files`、直接子目录 == `subdirs`；`[[subtree]]` 逐子树同办；可选 `ignore` 只放行被 git 忽略的直接子项） | sha256 锁（条目可带）+ 递归（`recursive=true` 单向 ⊆） | `tools/infra/check_manifests_guard.py` | 清单自身可被改（加/删条目不红）⇒ 变更依据看 `git log`；`owner` 只打印；元数据-only（v2 组件/参考/门控段）不做目录集合校验 |
 | `check-idl-sync` | L1 | `idl/*.idl` + `sdd/spec/SimRISC-*` 的 IDL 标记段 | 覆盖（源 operation ↔ 落点双向）+ 命名规则（`SimRISC-NN.idl`、id ∈ `opcodes.yaml`） | 逐字节（重渲染比对） | `idl/tools/idl_render.py`（`render_all`/`run`） | 只核标记段内的块；标记外的散文不核 |
@@ -327,7 +327,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-idl-exec-anchor` | L1 | `idl/*.idl` 的 operation 正文 + `idl/lib/*.idl` + `idl/tools/idl_exec.py` 的 `@sem` 注册 | 覆盖（现场派生 operation/库文件 ↔ 表条目、`impl` ↔ 注册，条数不写死）+ 无重复 | sha256 锁（逐 op 正文 + 逐库文件全文）+ 一致性（`impl`/`book` ↔ 现场） | `idl/tools/idl_check_anchor.py:check` | 只锁「实现所依据的正文」，不做语义等价；表可被 `--update` 改（变更依据看 `git log`） |
 | `check-idl` | L2 | `idl/data/idl_exec_cases.toml` 主清单镜像 + `tdd/inst/**` 现场派生集 | —（主清单须 == 现场派生 − `07-floating-point` − `pending`） | 一致性（IDL/QEMU 签名槽流逐槽 + 退出码；每方再对 `tdd/data/inst-signature/expected.tsv` 逐槽） | `idl/tools/idl_four_way.py` | 默认两方（`--platforms qemu`）；全四方是 longrace 成员 `check-idl-full` |
 | `check-idl-full` | **longrace**（`longrace` 成员；**不入** L1/L2/L3） | 同 `check-idl` 的主清单 + 现场派生集 | —（同 `check-idl`；缺主清单/派生不一致 ⇒ rc=2） | 一致性（IDL/QEMU/gem5/chipyard 四方签名槽流逐槽 + 退出码；每方再对 `expected.tsv` 逐槽） | `idl/tools/idl_four_way.py --platforms qemu,gem5,chipyard` | 缺任一引擎/固件 ⇒ rc=2（不静默跳过）；只读产物 ⇒ 不在 `GATE_LOCKED_TARGETS`； |
-| `check-contracts-dir` | L1 | `sdd/contracts/` + `sdd/data/` 顶层 | 白名单（glob + 显式名） | — | `tools/infra/check_contracts_dir.py:41-50` | **子目录不限** |
+| `check-contracts-dir` | L1 | `sdd/contracts/` + `sdd/data/` 顶层 | 白名单（glob + 显式名） | — | `sdd/tools/check_contracts_dir.py:41-50` | **子目录不限** |
 | `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `sim/tools/qemu/check_syscall_abi.py:6-40` | 无 |
 | `check-musl-freshness` | L1 | musl 构建树 + 安装根 | — | sha256 锁 + 戳记（源/toolchain/builtins） | `toolchain/tools/infra/check_musl_freshness.py:16-36,160` | 无 |
 | `check-builtins-freshness` | L1 | compiler-rt 归档三副本 + sidecar | — | sha256 锁 + 逐成员 `.c.o` | `tools/infra/check_builtins_freshness.py:27-48` | 无 |
@@ -335,9 +335,9 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-milestones-fresh` | L1 | `.tao/knowledge/milestones*.md` | 覆盖（三表并集覆盖任务书） | 一致性（分类/状态/格式） | `tools/infra/check_milestones_fresh.py:36-64` | 无 |
 | `check-archive` | L1 | `.tao/archive/M<i>/` | 白名单（三件套 + 模块子目录封闭） | —（结构） | `tools/infra/check_archive.py:7-27,51` | 无 |
 | `check-component-changelog` | L1 | `hdl/*/changelog.md` + `userland/*/changelog.md` + `tdd/tset/*/changelog.md` | 覆盖（带补丁集套件必须有） | —（形态） | `tools/infra/check_component_changelog.py:14-18,44` | 无 |
-| `check-contracts-pending` | L1 | `sdd/contracts/**` | — | —（待定标记须带 ADR/ISS 指针） | `tools/infra/check_contracts_pending.py:43-50` | 无 |
-| `check-contract-relocs` | L1 | `contract-elf「类型与编号」` ↔ `contract-dynlink「DADAO 重定位类型总表」` | — | 一致性（两表逐行） | `tools/infra/check_contract_relocs.py:9-24` | 无 |
-| `check-contract-spec-facts` | L1 | `contract-see`（A 类正文；分配真源 `contract-cfx-aliases「标量别名」`）+ `sdd/spec/DADAO-12`/`sdd/spec/Kaiwu` 现行正文（附录排除）+ `sdd/data/{machine,legality_rules,opcodes}.yaml` + 代码 `hdl/**/*.patch`（仅 `+` 行）/`tools/**`/`tdd/**` | —（不建文件白名单；代码侧只扫既有 `cfx*Reserved` 定义） | 一致性（两侧现场派生后双向比对：集合/字典/区间/位域/几何；代码手抄保留集 ↔ 合约派生；历史/附录按路径前缀排除并计数） | `tools/infra/check_contract_spec_facts.py`（A1–A9；`--self-test` 16 类注入） | C1/C2（`contract-see「核内地址空间与复位」` 的 Tiny 几何冲突）**只报不判**；A9 临时豁免 `ISS-m20-048`（gem5 `b6.cc`， 在修）合入后须删；`qemu/tools/tests` 尚有 8 处注记性旧值，只在 `--strict-comments` 下红 |
+| `check-contracts-pending` | L1 | `sdd/contracts/**` | — | —（待定标记须带 ADR/ISS 指针） | `sdd/tools/check_contracts_pending.py:43-50` | 无 |
+| `check-contract-relocs` | L1 | `contract-elf「类型与编号」` ↔ `contract-dynlink「DADAO 重定位类型总表」` | — | 一致性（两表逐行） | `sdd/tools/check_contract_relocs.py:9-24` | 无 |
+| `check-contract-spec-facts` | L1 | `contract-see`（A 类正文；分配真源 `contract-cfx-aliases「标量别名」`）+ `sdd/spec/DADAO-12`/`sdd/spec/Kaiwu` 现行正文（附录排除）+ `sdd/data/{machine,legality_rules,opcodes}.yaml` + 代码 `hdl/**/*.patch`（仅 `+` 行）/`tools/**`/`tdd/**` | —（不建文件白名单；代码侧只扫既有 `cfx*Reserved` 定义） | 一致性（两侧现场派生后双向比对：集合/字典/区间/位域/几何；代码手抄保留集 ↔ 合约派生；历史/附录按路径前缀排除并计数） | `sdd/tools/check_contract_spec_facts.py`（A1–A9；`--self-test` 16 类注入） | C1/C2（`contract-see「核内地址空间与复位」` 的 Tiny 几何冲突）**只报不判**；A9 临时豁免 `ISS-m20-048`（gem5 `b6.cc`， 在修）合入后须删；`qemu/tools/tests` 尚有 8 处注记性旧值，只在 `--strict-comments` 下红 |
 | `check-cfx-aliases` | L1 | `sdd/contracts/contract-cfx-aliases.md` | — | 逐字节（重生成比对） | `sdd/tools/check_cfx_aliases.py:2-12` | 无 |
 | `check-cfx-alias-table` | L1 | `sdd/data/cfx-aliases.txt` | — | 逐字节（spec 投影） | `toolchain/tools/llvm/gen_cfx_alias_table.py:37-41` | 无 |
 | `check-cfx-alias-install` | 按需（需 install-host） | 三副本（源/构建树/安装根） | — | sha256 锁（逐字节） | `toolchain/tools/llvm/check_cfx_alias_install.py:9-19,46-51` | 需 install-host，不入 L1 |
@@ -354,7 +354,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-spec-codeblocks` | L1 | `sdd/spec/**/*.md` ```simrisc 代码块 | — | 一致性（mnemonic/operand 计数） | `sdd/tools/check_spec_codeblocks.py:19-40` | 无 |
 | `check-legality-drift` | L1 | `sdd/spec/SimRISC-01..12` LEGALITY 块 | — | 逐字节（整块比对） | `sdd/tools/check_legality_drift.py:9-16` | 无 |
 | `check-legality-invariants` | L1 | `sdd/data/*.yaml` | — | 一致性（规则改名旧 id 0 命中） | `sdd/tools/check_legality_invariants.py:6-24,57-59` | 无 |
-| `check-interface` | L1 | 跨模块 ADR/contract/patch 接口 | — | 一致性（内联期望值） | `tools/infra/check_interface_alignment.py:4-14` | 无 |
+| `check-interface` | L1 | 跨模块 ADR/contract/patch 接口 | — | 一致性（内联期望值） | `sdd/tools/check_interface_alignment.py:4-14` | 无 |
 | `check-instrinfo` | L1 | `DADAOInstrInfo*.td.patch` ↔ `opcodes.yaml` | — | 一致性（编码身份 join） | `toolchain/tools/llvm/validate_instrinfo.py:26-39` | 无 |
 | `check-isa-coverage` | L1 | 覆盖矩阵 `tsv`/`md` | — | 逐字节（重派生比对） | `toolchain/tools/llvm/gen_isa_coverage.py:33-34` | 无 |
 | `check-case-ledger` | L1 | `tdd/case-ledger.tsv` | —（删除哨兵） | 逐字节（身份清单） | `tdd/tools/check_case_ledger.py:13-27,137-165` | 无 |

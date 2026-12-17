@@ -26,7 +26,7 @@
 本工具**只读**，不改任何契约（不一致由 architect 决定以哪边为准 + 补授权）。
 
 Usage:
-    python3 tools/infra/check_contract_relocs.py [--root DIR] [--self-test]
+    python3 sdd/tools/check_contract_relocs.py [--root DIR] [--self-test]
 
 ``--root DIR`` 检查另一棵树（默认仓库根）。
 Exit code: 不一致 / 表缺失 / vacuous / 自洽断言失败 ⇒ 非零。

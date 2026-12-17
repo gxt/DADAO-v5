@@ -22,7 +22,7 @@
   - **自证命中**：每个目录须至少见到一个白名单文件，否则判「空转」FAIL。
 
 Usage:
-    python3 tools/infra/check_contracts_dir.py [--root DIR]
+    python3 sdd/tools/check_contracts_dir.py [--root DIR]
 
 ``--root DIR`` 检查另一棵树（默认仓库根）；白名单相对 ``<root>/sdd/contracts``
 与 ``<root>/sdd/data``。

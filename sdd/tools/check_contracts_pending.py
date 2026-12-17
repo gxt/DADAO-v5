@@ -24,7 +24,7 @@
   - **可达 FAIL**：`--self-test` 内置「反例 ⇒ 期望 FAIL」用例（不写死真实文件内容）。
 
 Usage:
-    python3 tools/infra/check_contracts_pending.py [--root DIR] [--self-test]
+    python3 sdd/tools/check_contracts_pending.py [--root DIR] [--self-test]
 
 ``--root DIR`` 检查另一棵树（默认仓库根）；契约目录 = ``<root>/sdd/contracts``。
 Exit code: 有未带指针的待定标记 / 扫描面 vacuous ⇒ 非零；``--self-test`` 有断言

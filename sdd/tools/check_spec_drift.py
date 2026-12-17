@@ -11,7 +11,7 @@ fail-closed: 缺来源 / 来源格式损坏 / 未知 ADR / 版本不匹配 → e
 全通过 → 输出 "spec drift check: PASS" 并返回 0。
 
 Usage:
-    python3 tools/infra/check_spec_drift.py [--contract-dir DIR] [--knowledge-dir DIR]
+    python3 sdd/tools/check_spec_drift.py [--contract-dir DIR] [--knowledge-dir DIR]
                                              [--adr-dir DIR] [--spec-dir DIR] [--repo-root DIR]
 """
 

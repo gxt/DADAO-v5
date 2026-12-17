@@ -43,9 +43,9 @@ C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_add
 （合入后应删行），不会静默扩大。
 
 用法：
-    python3 tools/infra/check_contract_spec_facts.py [--root DIR] [--strict]
+    python3 sdd/tools/check_contract_spec_facts.py [--root DIR] [--strict]
         [--strict-comments] [--emit-b-checklist PATH]
-    python3 tools/infra/check_contract_spec_facts.py --self-test
+    python3 sdd/tools/check_contract_spec_facts.py --self-test
 
 退出码：A 类断言失败 / 非豁免代码定义失败 / 自检有未达预期 ⇒ 1；否则 0。
 C 类冲突与注记性提及（注释/文档里的旧值）默认不判红；`--strict-comments` 把
@@ -98,7 +98,7 @@ COMPONENT_TREE_PREFIXES = (
     "toolchain/musl/",
     "toolchain/picolibc/",
 )
-SELF_REL = "tools/infra/check_contract_spec_facts.py"
+SELF_REL = "sdd/tools/check_contract_spec_facts.py"
 
 # 临时豁免：仅限「写者独占、他任务在修」的行为定义。`--strict` 不读本表。
 # 合入后若命不中，门控打印 STALE 告警（提醒删行），但不判红。

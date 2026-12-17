@@ -261,14 +261,14 @@ tdd/tools/
   `tdd/arch/common/`）；`tdd/tools/` 保留被 ≥2 scope 复用的 `lib/` 与跨 scope
   套件驱动。判据：**第二个 scope 也开始用**才上移 `tools/`。
 
-- 仓库级**静态**一致性检查（`check_interface_alignment.py`）归 `tools/infra/`，不属测试驱动。
+- 仓库级**静态**一致性检查（`check_interface_alignment.py`）归 `sdd/tools/`，不属测试驱动。
 
 - `tdd/scripts/`：**已删除**（P6）。去向：Python harness →
   `tdd/tools/{lib,inst}/`；共享 glue → `tdd/shared/{bootrom,linker,crt0,runtime}/`；
   套件独有 glue → `tdd/tset/<suite>/`。
 - `tools/integ/`：**已删除**。去向：codegen/elf 端到端驱动 →
   `tdd/tools/unit/`；embench 系统态端到端驱动 → `tdd/tools/tset/embench/`；
-  跨模块接口一致性检查 `check_interface_alignment.py` → `tools/infra/`（静态检查，归 L1）。
+  跨模块接口一致性检查 `check_interface_alignment.py` → `sdd/tools/`（静态检查，归 L1）。
 - 旧 `tdd/scripts/embench_*`（P6 已删除）与旧 `tdd/tools/run_embench_user_suite.py` 已合并为
   `tdd/ee-user/run_embench_user.py` 一份（迁入 `tdd/ee-user/`）；套件独有 glue → `tdd/tset/embench/`，共享运行时 →
   `tdd/ee-user/mem_runtime_user.ll`。

@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from tools.infra.check_spec_refs import _header_matches  # noqa: E402
+from sdd.tools.check_spec_refs import _header_matches  # noqa: E402
 
 CASES = [
     # (header, section, expected)
