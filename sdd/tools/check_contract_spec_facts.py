@@ -21,8 +21,9 @@ A 类（可机械判，判红）：
   A6 PTE 位域 contract-see ↔ DADAO-12 /
   A7 异步源 cfxha 表 contract-see ↔ DADAO-12 / ↔ 合约分配
   A8 profile 能力 machine.yaml ↔ 合约 分配
-  A9 代码手抄保留集      `hdl/**/*.patch`, `toolchain/{llvm-project,musl,picolibc}/**/*.patch`,
-                         `sdd/flow/**`, `tdd/**`, `toolchain/{tools,tests}/**` 中的
+  A9 代码手抄保留集      `hdl/**/*.patch`, `sim/{gem5,qemu}/**/*.patch`,
+                         `toolchain/{llvm-project,musl,picolibc}/**/*.patch`,
+                         `sim/**`, `sdd/flow/**`, `tdd/**`, `toolchain/{tools,tests}/**` 中的
                          `cfxReserved`/`IS_RESERVED` 谓词 ↔ 合约派生保留集
 
 C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_address_windows()` 现场打印。
@@ -33,13 +34,14 @@ C 类（两侧冲突、待用户裁定，**只登记不判红**）：`assert_add
   契约：`sdd/contracts/contract-see.md`（A 类正文；生成投影 contract-cfx-aliases.md
         仅作分配真源）；spec：`DADAO-12`、`Kaiwu`；yaml：`machine.yaml`、
         `legality_rules.yaml`、`opcodes.yaml`（分配表达式交叉引用）。
-  代码：`hdl/**/*.patch` + `toolchain/{llvm-project,musl,picolibc}/**/*.patch`
-        （只扫 `+` 新增行）、`sdd/flow/**`、`tdd/**`、`toolchain/{tools,tests}/**`。
+  代码：`hdl/**/*.patch` + `sim/{gem5,qemu}/**/*.patch`
+        + `toolchain/{llvm-project,musl,picolibc}/**/*.patch`
+        （只扫 `+` 新增行）、`sim/**`、`sdd/flow/**`、`tdd/**`、`toolchain/{tools,tests}/**`。
   排除：`.tao/archive/**`、`.tao/tasks/**`、`sdd/spec/`（非代码根，附录另计）、
         `docs/`、`.work/`、组件 README/changelog（非 `*.patch`）、本脚本自身。
 
 豁免（`--strict` 关闭）：`CODE_EXEMPTIONS` 只允许「写者独占且他任务在修」的行为
-定义，逐条带 issue/任务号并打印；**新增手抄值不得加豁免**。豁免命不中只告警
+定义，逐条带 issue 并打印；**新增手抄值不得加豁免**。豁免命不中只告警
 （合入后应删行），不会静默扩大。
 
 用法：
@@ -81,19 +83,22 @@ MACHINE = "sdd/data/machine.yaml"
 OPCODES = "sdd/data/opcodes.yaml"
 LEGALITY = "sdd/data/legality_rules.yaml"
 
-CODE_ROOTS = ("hdl", "sdd/flow", "tdd", "toolchain")
+CODE_ROOTS = ("hdl", "sim", "sdd/flow", "tdd", "toolchain")
 CODE_EXTS = frozenset({
     ".patch", ".py", ".sh", ".yaml", ".yml", ".toml",
     ".c", ".cc", ".hh", ".h", ".inc", ".scala", ".md",
 })
 # 代码根内仍排除的目录（生成/缓存/第三方）。sdd/spec/.tao/docs 不在代码根内。
 CODE_EXCLUDE_PREFIXES = (
-    "sdd/flow/__pycache__", "tdd/__pycache__", "toolchain/__pycache__",
+    "sim/__pycache__", "sdd/flow/__pycache__", "tdd/__pycache__",
+    "toolchain/__pycache__",
 )
 # 组件补丁树只扫 `*.patch`（README/changelog/series 不是代码；与 `hdl/`
-# 同一口径）。`toolchain/` 下的组件树随 从 `hdl/` 迁入。
+# 同一口径）。`sim/`、`toolchain/` 下的组件树随目录归位迁出。
 COMPONENT_TREE_PREFIXES = (
     "hdl/",
+    "sim/gem5/",
+    "sim/qemu/",
     "toolchain/llvm-project/",
     "toolchain/musl/",
     "toolchain/picolibc/",
@@ -102,12 +107,7 @@ SELF_REL = "sdd/tools/check_contract_spec_facts.py"
 
 # 临时豁免：仅限「写者独占、他任务在修」的行为定义。`--strict` 不读本表。
 # 合入后若命不中，门控打印 STALE 告警（提醒删行），但不判红。
-CODE_EXEMPTIONS = (
-    {
-        "path": "sim/gem5/patches/src/arch/dadao/exec/b6.cc.patch",
-        "issue": "ISS-m20-048",    # 写者独占：cfxReserved 改为从生成表派生
-    },
-)
+CODE_EXEMPTIONS = ()
 
 # 契约正文覆盖表：每份契约的「本件 A 类」或「既有门控/叙述承担」落点。
 # 14 份正文 + 生成投影逐条登记，避免「只扫了 contract-see」的静默漏扫。
@@ -951,8 +951,7 @@ def assert_code_literals(root: Path, rep: Report) -> CodeScan:
         rep.check("A9", f"{rel}:{lineno} 保留谓词无法核验（无区间/无派生标记）", False,
                   "return 既非数值谓词也未读 cfx_allocation")
     for rel, lineno, found, ex in scan.exempted:
-        rep.info(f"A9 豁免 {rel}:{lineno} found={_ranges(found)} "
-                 f"[{ex['issue']} / {ex['task']}] {ex['reason']}")
+        rep.info(f"A9 豁免 {rel}:{lineno} found={_ranges(found)} [{ex['issue']}]")
     for ex in scan.stale_exemptions:
         rep.info(f"A9 STALE 豁免未命中：{ex['path']}（{ex['issue']}；合入后请删行）")
     if not scan.violations and not scan.unverifiable:
@@ -1072,7 +1071,7 @@ def _copy_tree_files(dst: Path) -> None:
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
-    for sub in ("hdl", "sdd/flow", "tdd", "toolchain"):
+    for sub in ("hdl", "sim", "sdd/flow", "tdd", "toolchain"):
         (dst / sub).mkdir(parents=True, exist_ok=True)
 
 
@@ -1173,19 +1172,30 @@ def self_test() -> int:
         rc, _ = _run_quiet(tree, strict_comments=True)
         case("注记性旧值 --strict-comments rc=1", rc == 1)
 
-        # 豁免：gem5 写者独占路径命中 ⇒ 默认 rc=0；--strict 下 rc=1（不静默）。
+        # 豁免：合成条目指向扫描根内（`sim/` 补丁树）夹具 ⇒ 默认 rc=0 且打印
+        # 豁免命中；--strict 忽略豁免 ⇒ rc=1（不静默）。
+        global CODE_EXEMPTIONS
         tree = Path(tmp) / "exempt"
         shutil.copytree(base, tree)
-        gem = tree / CODE_EXEMPTIONS[0]["path"]
+        ex_rel = "sim/gem5/patches/zz_self_test_exempt.patch"
+        gem = tree / ex_rel
         gem.parent.mkdir(parents=True, exist_ok=True)
         gem.write_text("+bool cfxReserved(uint64_t cfxha)\n"
                        "+{\n"
                        "+    return (cfxha >= 35 && cfxha <= 61);\n"
                        "+}\n", encoding="utf-8")
-        rc, out = _run_quiet(tree)
-        case("豁免命中 ⇒ 默认 rc=0 且打印 ISS", rc == 0 and "ISS-m20-048" in out)
-        rc, out = _run_quiet(tree, strict=True)
-        case("--strict 忽略豁免 ⇒ rc=1", rc == 1)
+        saved_exemptions = CODE_EXEMPTIONS
+        CODE_EXEMPTIONS = ({"path": ex_rel, "issue": "ISS-m20-048"},)
+        try:
+            rc, out = _run_quiet(tree)
+            case("豁免命中 ⇒ 默认 rc=0 且打印 ISS",
+                 rc == 0 and f"A9 豁免 {ex_rel}:1" in out
+                 and "ISS-m20-048" in out and "STALE" not in out)
+            rc, out = _run_quiet(tree, strict=True)
+            case("--strict 忽略豁免 ⇒ rc=1",
+                 rc == 1 and f"[FAIL] A9 {ex_rel}:1" in out)
+        finally:
+            CODE_EXEMPTIONS = saved_exemptions
 
     bad = [n for n, ok in cases if not ok]
     print("-" * 78)
