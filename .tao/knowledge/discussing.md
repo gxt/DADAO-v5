@@ -8,6 +8,15 @@
 
 ## M24（仓库整理）
 
+
+- **M23 归档残留扫描登记的遗留清理（M23 归档发现，2026-12-18；待裁/待立任务）**：
+  背景：`Process-04 §8`「里程碑号/任务名残留扫描」落地后，M23 归档时发现非白名单文件仍有大量既有命中（已在 `.tao/archive/M23/m23-retrospective.md` 附录 A 登记）。根因：`check_task_number_refs.py` 的 `SCAN_ROOTS` 不含 `Makefile` 与 `sdd/contracts`，自检夹具/样例带豁免标记；M24 任务号清理只覆盖了它的扫描根，历史合约引用、Makefile 帮助/注释、测试夹具样例与测试向量命名未纳入。
+  - 旧式大写任务号（`INFRA-*t`/`LLVM-*t` 等）：非白名单 25 文件 / 372 行（`Makefile` 177 行、`sdd/contracts` 8 文件、`sdd/flow` 7 文件、`sdd/tools` 7 文件、`tdd/tools` 2 文件；后三类多为自检夹具/样例）。
+  - `sdd/contracts/contract-see.md:192`：`[m23-spec-003]` 1 处（已发布合约变更记录引用）。
+  - `M<nn>` 字样历史提及：非白名单 281 文件（多为 M1–M6 指令/用例标签、历史说明，非均失效引用）。
+  - 文件名含 `m10-*`/`m20-*`：`toolchain/tests/**/m10-*.{ll,mir}` 与 `m20-i128-pair.ll` 共 10 个（LLVM 测试向量命名）。
+  待裁：① 是否立任务清理 `Makefile`/`sdd/contracts`/自检夹具中的旧任务号与合约 `[m23-spec-003]` 引用（改合约/夹具是否需权限）；② 是否扩大 `check_task_number_refs` 扫描根或增设残留扫描门控以防回归；③ `m10-*`/`m20-*` 测试向量是否改名或登记豁免。
+
 - **semihost 内部邮箱占 hmon SRAM `0x1800–0x1828`（P3；原 `ISS-m22-002`，用户 2026-12-17 转 M24 收尾）**：
   `bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，Vast FPGA semihosting 实现层内部邮箱占用 `0x1800–0x1828`（`m22-linux-002`；测试侧 `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；Linux（Wuming/Wuqing）板上功能已通过。
   **M24 收尾裁定**：接受现状并登记/更新对应契约与 spec（版本号升级须用户认可），或迁址内部邮箱并重建 BootROM/bit。
