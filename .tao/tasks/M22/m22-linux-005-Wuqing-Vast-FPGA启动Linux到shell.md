@@ -2,17 +2,18 @@
 
 **模块**：linux
 **项目里程碑**：M22
-**依赖**：`m22-chipyard-023`（Wuqing Vast core）、`m22-chipyard-024`（Wuqing Vast 50 MHz FPGA bit）、`m22-testcases-010`（Vast RTL 验证）、`m22-linux-003`（外部 initramfs 镜像/BootROM/semihost 基线）、`m22-linux-004`（基本命令 runner，若已合入）
+**依赖**：`m22-chipyard-023`、`m22-chipyard-024`、`m22-testcases-010`、`m22-linux-003`、`m22-linux-004` 均已合入 master
 **可并行分片**：否（Wuqing FPGA bit 板上/运行期单写者）
 **预估**：8–16 h
 **档位**：大改（板级 Linux bring-up + 证据，复核 ≤90 min）
 **状态**：待开始
-**派发条件**：023/024/003 合入后派单
+**派发条件**：无
 
 ## 背景
 
 - Wuming Vast 已通过 `m22-linux-001/002/003/004` 打通「TSI→DDR 装载 + Linux BootROM + semihost 宿主通道 + minifs 外部 initramfs + busybox shell」；Wuqing Vast 在 023/024/010 后应复用同一套 Linux 镜像、minifs、BootROM、semihost ABI 和板级工具，只换 Wuqing core 配置。
 - 重点风险是 Wuqing 在 Vast/Linux 下的实机行为：用户态定时器中断入口/`GewuFile` 异步边界、I/D cache + PTW/页表维护与 semihosting D-cache clean、TSI/DDR 大流装载、S/U 模式切换及 `cfx_cache` supv 权限；这些需要 Wuqing 新 bit 上板实测，不能只用 Wuming 结果替代。
+- 当前 master 已交付 Wuqing Vast 50 MHz bit：md5 `a0d2203e7f7ed5f6fcdc307007f36eed` / payload `befe1d0d37d7` / 8,977,892 B（50 MHz 核组 WNS +1.925、全设计 +0.126、0 failing）；024 板上已过 Linux k0 marker、Vast semihost script（`semihost-vast\n!hello\nOK\n` rc=0）、`arch-power-001`、`arch-hmon-001`。`tdd/unit/host/board_linux_run.py` 的 `wuqing` profile 当前 `bit_md5=None`（交本任务填 pin）；`fpga_linux_shell.py --core wuqing` 当前缺默认 bit 报 rc=2，支持 `--bit/--expect-bit-md5` 显式传入。
 
 ## 目标
 
