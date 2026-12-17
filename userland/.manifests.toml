@@ -59,7 +59,7 @@ name = "official"
 url = "https://git.busybox.net/busybox"
 
 
-# Buildroot -- the rootfs *assembly* system for M23 (ADR-0071 D1/D2).  It is
+# Buildroot -- the rootfs *assembly* system (ADR-0071 D1/D2).  It is
 # deliberately NOT a `hdl/` tree: Buildroot is a one-shot image builder,
 # not a library/tool we link, so no `hdl/buildroot` source directory
 # exists.  The upstream tree lives only in `.cache/buildroot.git` (bare mirror)
@@ -85,7 +85,7 @@ shallow = true
 shallow_ref = "2025.02.20"
 patch_dir = "userland/buildroot/patches"
 patch_series = "userland/buildroot/series"
-role = "rootfs assembly system (M23: external tree + clang/musl external toolchain; upstream only in .cache/.work/source, patch tree in userland/buildroot)"
+role = "rootfs assembly system (external tree + clang/musl external toolchain; upstream only in .cache/.work/source, patch tree in userland/buildroot)"
 
 [install_dirs]
 format = 1
@@ -96,4 +96,4 @@ host_tools_dir       = ".dadao/host-tools"          # host 专用工具（lli �
 target_sysroot_dir   = ".dadao/dadao-linux-musl"    # D5：target sysroot（Linux + musl）
 picolibc_sysroot_dir = ".dadao/dadao-unknown-elf"   # D5：裸机/金属（picolibc）sysroot
 test_artifacts_dir   = ".dadao/tests"               # D6：测试向量运行产物
-images_dir           = ".dadao/images"              # M23：最终镜像产物（rootfs/sd/vmlinux/initramfs）
+images_dir           = ".dadao/images"              # 最终镜像产物（rootfs/sd/vmlinux/initramfs）

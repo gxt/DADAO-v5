@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M23 userland end-to-end gate (``make check-userland``).
+"""userland end-to-end gate (``make check-userland``).
 
 One Buildroot ``output/target`` and one ``sd.img`` are exercised on the two
 user-mode engines and the two Vast engines, and the content record is

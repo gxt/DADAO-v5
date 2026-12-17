@@ -1120,7 +1120,7 @@ def self_test() -> int:  # @gate-fixture
              extra_files={"unit/gem5/check_tiny_hmon.py": "#!/usr/bin/env python3\n"},
              expect_rc=0)
 
-        # 两棵测试树（m23-toolchain-001）：`file` 只在 toolchain/tests 下解析也算命中；
+        # 两棵测试树：`file` 只在 toolchain/tests 下解析也算命中；
         # 两棵同时命中 ⇒ 歧义 FAIL（注册项必须唯一落点）。
         second = _empty_indexes()
         second["unit"] = VALID_UNIT_DRIVER_ENTRY.replace(

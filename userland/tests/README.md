@@ -1,6 +1,6 @@
-# userland 端到端门控（M23）
+# userland 端到端门控
 
-`make check-userland` 用**同一份** Buildroot `output/target` 与 `sd.img`，把 M23
+`make check-userland` 用**同一份** Buildroot `output/target` 与 `sd.img`，把 userland
 rootfs 负载分别放到两个 user 模式引擎和两个 Vast 引擎上跑，并做 manifest 对账：
 
 - **user 模式**（无块设备）：`qemu-dadao -L <target>` 与 gem5 SE

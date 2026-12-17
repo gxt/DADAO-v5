@@ -296,7 +296,7 @@ help:
 	@echo "  make check-linux-k5  K5 closure gate: user-mode closure (/init runs, syscall round trip, errno/TLS/frame) + clone/thread + futex/atomics (incl. shared futex on an anon page) + clock + signals/frame round trip + 64 KiB ABI + reverse assertions + §4a/K3 retirement (L2; m14-linux-029)"
 	@echo "  make check-linux-k6  K6 closure gate: busybox sh boots on the semihosting console + representative commands (echo/mkdir/cat/ls/rm + ps/mount/df, incl. failure arms) + shell exit status + initramfs size cap + reverse assertions + §4a/K6 retirement (L2; m18-linux-003/m20-infra-011)"
 	@echo "  make check-linux-k6-interactive  K6 interactive busybox ash over a pty: arrow-key history, Tab completion, line editing, ^C, ^Z/jobs/bg/fg/kill %1, cmd & + jobs + wait (L3)"
-	@echo "  make check-userland  M23 userland end-to-end: one Buildroot target + sd.img on qemu-user / gem5-SE and QEMU/gem5 Vast (mount erofs ro + tmpfs, load outputs, manifest reconciliation); on-demand, not in L1-L3; CHECK_USERLAND_ARGS=...; m23-integ-001"
+	@echo "  make check-userland  userland end-to-end: one Buildroot target + sd.img on qemu-user / gem5-SE and QEMU/gem5 Vast (mount erofs ro + tmpfs, load outputs, manifest reconciliation); on-demand, not in L1-L3; CHECK_USERLAND_ARGS=..."
 	@echo "  make test-picolibc-smoke  Compile/link/run a minimal picolibc printf program (QEMU semihosting; INFRA-057t)"
 	@echo "  make check-picolibc-tests  Run the picolibc self-test representative set (L2; TESTCASES-042t)"
 	@echo "  make check-picolibc-tests-full  Run the full picolibc self-test set (opt-in/L3-like; TESTCASES-042t)"
@@ -1301,7 +1301,7 @@ _locked-check-linux-ra0:
 _locked-check-linux-memras:
 	@JOBS=$(JOBS) $(PYTHON) kernel/tests/unit/linux/memras_probe.py
 
-# ── userland 端到端（M23；m23-integ-001）────────────────────────────────────
+# ── userland 端到端 ─────────────────────────────────────────────────────
 # 按需模块门控（L2 候选，**不进 L1**）：同一 Buildroot target + sd.img 跑
 # user 模式两引擎（qemu-dadao -L / gem5 SE --interp-dir）与 Vast 两引擎
 # （boot.py 的 QEMU -M kaiwu-vast / gem5 FS），并做 manifest 逐文件对账。
@@ -1715,8 +1715,8 @@ check-contracts-dir:
 	@$(PYTHON) sdd/tools/check_contracts_dir.py
 
 # 组件 changelog 形态门控 (INFRA-084t, L1 成员): `hdl/*/changelog.md` +
-# `sim/*/changelog.md`（仿真器层，m23-sim-001）+ `toolchain/*/changelog.md`
-# （工具链层，m23-toolchain-001）+ `tdd/tset/*/changelog.md`
+# `sim/*/changelog.md`（仿真器层）+ `toolchain/*/changelog.md`
+# （工具链层）+ `tdd/tset/*/changelog.md`
 # + `toolchain/tests/tset/*/changelog.md`（测试集补丁台账在 tset 目录）下的变更记录必须为
 # 「列表式（无表格）+ 按里程碑分节」形态（体例真源 sdd/process/Process-01 §10）——① 无表格分隔行
 # ② 条目 `- **<日期> …**` ③ 条目紧接 `  - 摘要：` 缩进行 ④ `## M<k>` 节序严格递增
@@ -1725,8 +1725,8 @@ check-contracts-dir:
 # 可达 FAIL 见 `--self-test`。
 # syscall 参数银行三载体一致性 (ISS-249, L1): musl __dadao_argmask / 可取消 asm 派发 /
 # QEMU dadao_argmask 逐项一致 + 完整性（musl 能发出的 syscall 名全覆盖）。
-# 有 .work/source 时读工作树，否则退回工具链层的补丁树（toolchain/musl/patches；
-# m23-toolchain-001）——新克隆也能跑。
+# 有 .work/source 时读工作树，否则退回工具链层的补丁树（toolchain/musl/patches）
+# ——新克隆也能跑。
 check-syscall-abi:
 	@$(PYTHON) sim/tools/qemu/check_syscall_abi.py
 
@@ -1761,14 +1761,13 @@ check-install-tools:
 # 三表各 3 格且无状态列 / 预估时间格式 / 完成时间不带 `（登记）`；规则见 sdd/process/Process-07 §1.1。
 # R1 台账一致性 (INFRA-145t)：`git worktree list` 检出的任务分支或**未合并**本地任务分支
 # ⇒ 该任务号不得在「待开始」，须在「进行中」（册已 `已验证` 则须在「已验证」表），逐条指名。
-# 台账分册：M1–M22 的台账均已合并进 `.tao/archive/<M>/` 并删除（M20–M22 已归档），
-# 现只剩 M23/M24 活册；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
+# 台账分册：已归档台账均已合并进 `.tao/archive/<M>/` 并删除；
+# 现只剩当前活册；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
 # 承担归档校验）；`--file` 选台账，任一红即红。
-MILESTONES_M23 := .tao/knowledge/milestones-m23.md
 MILESTONES_M24 := .tao/knowledge/milestones-m24.md
 
 check-milestones-fresh:
-	@for f in "$(MILESTONES_M23)" "$(MILESTONES_M24)"; do \
+	@for f in "$(MILESTONES_M24)"; do \
 	  if [ -f "$$f" ]; then \
 	    $(PYTHON) sdd/flow/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \

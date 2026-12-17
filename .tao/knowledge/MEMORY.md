@@ -6,7 +6,7 @@
 
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
-- **里程碑重切（用户 2026-12-07 / 12-08）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁入 M21（已归档 `.tao/archive/M21/`，流水线：gem5 Minor + rtl-wuqing）；**M22**（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，2026-12-17 达成）已归档 `.tao/archive/M22/`；**M23** = userland，**已立册 `milestones-m23.md`**（minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot + 只读 erofs + tmpfs overlay；user 模式宿主目录直挂、Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）；工具链层（LLVM/musl/picolibc 的补丁树 + 测试 + 脚本）已收拢到 `toolchain/`（`m23-toolchain-001`）。
+- **里程碑重切（用户 2026-12-07 / 12-08）**：M19 = Vivado 流程 + 板上签名回传 + 周期/资源实测（只 wuming+tiny，不再新增任务）；M19 期间 23 件时序任务迁入 M21（已归档 `.tao/archive/M21/`，流水线：gem5 Minor + rtl-wuqing）；**M22**（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，2026-12-17 达成）已归档 `.tao/archive/M22/`；**M23** = userland（2026-12-17 达成）已归档 `.tao/archive/M23/`（minifs 已迁入 `userland/images/minifs`；rootfs 用 Buildroot + 只读 erofs + tmpfs overlay；user 模式宿主目录直挂、Vast 走 SD + `cfx_blk`（cfxha 33），FPGA 通道后置）；工具链层（LLVM/musl/picolibc 的补丁树 + 测试 + 脚本）已收拢到 `toolchain/`。
 - **2026-11-27 基线**：
   - **已归档**：M14（76 册）、M15（66 册）、**M16（95 册，2026-11-27）**、**M17（46 册，2026-11-27）**、**M18（73 册，2026-11-28；Linux 测试集 + K6）**、**M19（95 册，2026-12-07；FPGA-Tiny 流程/上板/实测）**、**M20（271 册，2026-12-11；引擎缺陷收口 + 7 节点 longrace）**、**M21（107 册，2026-12-16；wuqing 流水线 + gem5 Minor + 50 MHz 上板）**、**M22（48 册，2026-12-17；Gewu cfx + RTL/FPGA 验证 → Linux，Wuming/Wuqing 到 shell）** → `.tao/archive/M14/`…`M22/`。
   - **三方差分收口归 M20**（用户 2026-11-27）：矩阵与三方实测见 `tdd/data/cfx/three-way-report.md` 与 `m20-integ-001/002`；`run_arch` 的 4 处工具链缺口已随 `m20-integ-002` 修完（`ISS-left-003` 仍记 `check_power_rtl` 参数面）。
@@ -23,12 +23,13 @@
 | 主题 | 真源 |
 | --- | --- |
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
-| 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m23.md`–`milestones-m24.md`（活册）；M22 及以前已归档（`.tao/archive/M22/`…`M11/`） |
+| 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m24.md`（活册）；M23 及以前已归档（`.tao/archive/M23/`…`M11/`） |
 | M18 归档 / 回顾 / 关闭 issue（Linux 测试集 + K6） | `.tao/archive/M18/`（`README.md` / `m18-retrospective.md` / `issues-closed.md`） |
 | M19 归档 / 回顾 / 关闭 issue（FPGA-Tiny 上板 + 周期/资源实测） | `.tao/archive/M19/`（`README.md` / `m19-retrospective.md` / `issues-closed.md`） |
 | M20 归档 / 回顾 / 关闭 issue（引擎缺陷收口 + 7 节点 longrace + 同源寄存器用例） | `.tao/archive/M20/`（`README.md` / `m20-retrospective.md` / `issues-closed.md`） |
 | M21 归档 / 回顾 / 关闭 issue（wuqing 流水线 + gem5 Minor + 50 MHz 上板 + 周期模型册） | `.tao/archive/M21/`（`README.md` / `m21-retrospective.md` / `issues-closed.md`） |
 | M22 归档 / 回顾 / 关闭 issue（Gewu cfx 完善 + RTL/FPGA 验证 → Linux + Wuqing Vast） | `.tao/archive/M22/`（`README.md` / `m22-retrospective.md` / `issues-closed.md`） |
+| M23 归档 / 回顾 / 关闭 issue（userland：目录归位 + Buildroot rootfs/minifs + busybox 交互式 shell + cfx_blk） | `.tao/archive/M23/`（`README.md` / `m23-retrospective.md` / `issues-closed.md`） |
 | M17 归档 / 回顾 / 关闭 issue（IDL 可执行参考模型 + 四方差分，golden = IDL） | `.tao/archive/M17/`（`README.md` / `m17-retrospective.md` / `issues-closed.md`） |
 | M16 归档 / 回顾 / 关闭 issue（gem5 Timing + chipyard wuming + `tdd/arch` 三方载体） | `.tao/archive/M16/`（`README.md` / `m16-retrospective.md` / `issues-closed.md`） |
 | M15 归档 / 回顾 / 关闭 issue（ISA 语义结构化：IDL v0 + 12 册 operation + 渲染/门控） | `.tao/archive/M15/`（`README.md` / `m15-retrospective.md` / `issues-closed.md`） |
@@ -129,7 +130,7 @@
 
 ## 历史与归档
 
-- 任务台账：`.tao/knowledge/milestones-m23.md`–`milestones-m24.md`（活册；三分表：待开始 / 进行中 / 已验证；按任务书 `**项目里程碑**` 分派）；**M12–M18 台账已合并进 `.tao/archive/M12/`、`M13/`、`M14/`、`M15/`（2026-11-22，`m15-integ-001`）、`M16/`（2026-11-27，`m16-integ-001`）、`M17/`（2026-11-27，`m17-integ-001`）、`M18/`（2026-11-28，`m18-integ-002`）并删除**，M11 及以前同；M19–M22 亦已归档（`.tao/archive/M19/`、`M20/`、`M21/`、`M22/`）。
+- 任务台账：`.tao/knowledge/milestones-m24.md`（活册；三分表：待开始 / 进行中 / 已验证；按任务书 `**项目里程碑**` 分派）；**M12–M18 台账已合并进 `.tao/archive/M12/`、`M13/`、`M14/`、`M15/`（2026-11-22，`m15-integ-001`）、`M16/`（2026-11-27，`m16-integ-001`）、`M17/`（2026-11-27，`m17-integ-001`）、`M18/`（2026-11-28，`m18-integ-002`）并删除**，M11 及以前同；M19–M23 亦已归档（`.tao/archive/M19/`、`M20/`、`M21/`、`M22/`、`M23/`）。
 - M10 完成任务书与 issue 快照：`.tao/archive/M10/`。
 - 已归档 issue：`.tao/archive/M*/issues-closed.md`（按 `closed_in` 取集）；**收尾后活台账不再保留已归档的 `closed` 项**（用户 2026-11-25）：`--check` 在删除前一次性核对、`--verify` 在删除后自检快照；`issues-left` 只放未解决项。
 - 一次性过程与长日志：运行期日志目录（可删、未归档）；临时产物：`/tmp/opencode/<任务ID>/`。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the DADAO rootfs with Buildroot's external-tree machinery (M23).
+"""Build the DADAO rootfs with Buildroot's external-tree machinery.
 
 This is the one build entry point (ADR-0071 D4).  It is deliberately a thin
 driver: the *recipes* live in ``userland/buildroot/external/``, the *patches* in

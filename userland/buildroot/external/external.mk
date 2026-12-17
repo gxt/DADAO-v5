@@ -10,7 +10,7 @@
 include $(sort $(wildcard $(BR2_EXTERNAL_DADAO_PATH)/package/*/*.mk))
 
 ################################################################################
-# coremark: user-mode link flags (M23 end-to-end)
+# coremark: user-mode link flags
 #
 # Buildroot's coremark recipe passes TARGET_CFLAGS as PORT_CFLAGS for both the
 # compile and the link, so the two flags below reach the final ld.lld call.  The

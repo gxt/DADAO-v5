@@ -1,6 +1,6 @@
 # Buildroot（userland/buildroot）
 
-M23 的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 GitLab）负责把
+本层的 **rootfs 组装系统**：Buildroot 上游（2025.02.20 LTS，官方 GitLab）负责把
 `userland/busybox` + musl + 本仓 clang 工具链组装成镜像；决策见 `ADR-0071`
 （D1/D2/D4）。
 

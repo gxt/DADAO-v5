@@ -1,6 +1,6 @@
 # rootfs（Buildroot target → 只读 EROFS 镜像）
 
-M23 的 **rootfs**：Buildroot 产出 `output/target`（`ADR-0071` D4），本目录把它打成
+本层的 **rootfs**：Buildroot 产出 `output/target`（`ADR-0071` D4），本目录把它打成
 **只读 EROFS 块设备镜像**，并定义 Vast 启动链与 SD 原始布局。
 
 ```

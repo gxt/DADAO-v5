@@ -1,6 +1,6 @@
 # DADAO for SimRISC 0.5.7
 
-基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M22）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m23.md`–`milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
+基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M23）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
 
 ## 当前版本号
 
@@ -17,7 +17,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M22 已归档）；**进行中**：M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）、M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M23 已归档）；**进行中**：M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -43,6 +43,7 @@
 | M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点全平台 longrace：gem5 SE stat/timing/semihosting/fork/setuid 等修复、同源寄存器用例补齐、L1/L2/L3 全绿 |
 | M21 | 2026-12-16 | 流水线（gem5 Minor + rtl-wuqing）：Rocket 化五级流水线、Gewu 复用、50 MHz 上板 275/275 + fuzz 30/30、周期模型独立成册 |
 | M22 | 2026-12-17 | Gewu cfx 完善 + RTL/FPGA 验证 → Linux：Vast 去 LLC + 64 KiB L1、DDR/MIG、Vast semihosting；Wuming/Wuqing Vast FPGA 启动 Linux 到 busybox shell 与显式交互入口 |
+| M23 | 2026-12-17 | userland：`sdd/`/`tdd/` 与各层目录归位、顶层 `tools/` 消除；Buildroot rootfs（erofs+tmpfs overlay）+ minifs；busybox 交互式 shell（行编辑/补全/作业控制）；`cfx_blk` 规范/QEMU/gem5/内核驱动 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -232,3 +233,14 @@
 - **终局证据**：48 任务全部「已验证」；`issues-m22` 1 条 closed（`ISS-m22-001`）；L1/`check-archive` PASS；Wuqing 50 MHz 核组 WNS +1.693、全设计/200 MHz MIG/AXI 组 −0.182/11 failing 如实记录。
 - **遗留/待裁**：`ISS-m22-002`（semihost 邮箱占 hmon SRAM 保留区）转 M24；200 MHz 时序闭合另立；跨里程碑待裁见 `.tao/knowledge/discussing.md`。
 - **归档**：`.tao/archive/M22/`（三件套 + 48 册，`check-archive` PASS）。
+
+### M23（2026-12-17）userland：目录归位 + 镜像组装 + 交互式 shell
+
+- **定位**：用户 2026-12-08 裁定：**userland（用户态软件包与镜像）**；`userland/` 管组装层与两产物——**minifs**（ramfs/initramfs，常驻内存，验「核与 ISA 对不对」）与 **rootfs**（Buildroot 外部工具链 + 只读 erofs + tmpfs overlay，验「真实程序能不能跑」，仅 Vast）；载体 QEMU/gem5 user 模式直挂宿主目录、Vast 走 SD + `cfx_blk`（FPGA SD 物理通道后置）。
+- **目录与基础设施归位**：`spec`/`contracts`/`process` → `sdd/`（`spec`/`data`/`contracts`/`tools`/`process`/`flow`）；`tests` → `tdd/`（testcases 并入 `tdd/tools`）；`components` → `hdl/`（chipyard 工具、fpga→board-genesys2/fesvr）；`sim/`、`kernel/`、`toolchain/`、`firmware/`、`userland/` 各自收拢；`.tao/tasks/` 按里程碑分目录；`tools/infra` 按域三分入 `tdd/tools`/`sdd/tools`/`sdd/flow`，顶层 `tools/` 消除。
+- **userland 产物**：minifs 迁移并保持 4 MiB 上限；Buildroot rootfs 从最小镜像到工具集+基准（71→30 MB 瘦身）；erofs 只读根 + 纯净 `/init`（纯脚本挂载校验后 `exec /bin/sh`）+ tmpfs overlay + SD 原始布局；user 模式（qemu-user/gem5-SE）与 QEMU/gem5 Vast 端到端同一产物。
+- **交互式 shell 全链路**：semihost 控制台 `/dev/console` 重建真 termios（非规范逐字节读、ECHO/ISIG、TIOCSPGRP/GPGRP、SIGINT/SIGTSTP/SIGTTIN/SIGTTOU）并修内核孤儿 pgrp 判定；busybox 开 `FEATURE_EDITING`/`FEATURE_TAB_COMPLETION`/`ASH_JOB_CONTROL`/`HUSH_JOB`；pty 门控 `check-linux-k6-interactive` 28/28（历史/补全/编辑/`^C`/`^Z`+`jobs`/`fg`/`bg`/`kill %1`/`&`+`wait`）。
+- **其它交付**：`cfx_blk`（cfxha 33）契约/寄存器表（`DADAO-12`/`DADAO-22` 0.8.5-rc）、QEMU/gem5 设备模型、内核驱动；LLVM lld 并发堆损坏/BlockAddress PIC/libcall/readelf 修复；`tdd/arch/cfx-coverage` 刷新为 `implemented 67 / missing 3 / n-a 2`。
+- **终局证据**：63 任务全部「已验证」；无 M23 issue 册（0 条 closed_in: M23）；`make check` L1 PASS、`check-archive` PASS、`check-patch-tree` 14 sets/550 patches OK、`check-linux-k5` 133/133、`check-linux-k6` 90/90、`check-linux-k6-interactive` 28/28。
+- **遗留/待裁**：cfx-coverage 仍 missing 3 格（Vast cfx5 board、cfx61 tests-arch/board）；`check_contract_spec_facts --strict-comments` 13 处注记性旧区间（非门控）；跨里程碑待裁见 `.tao/knowledge/discussing.md`。
+- **归档**：`.tao/archive/M23/`（三件套 + 16 模块子目录 63 册，`check-archive` PASS）。

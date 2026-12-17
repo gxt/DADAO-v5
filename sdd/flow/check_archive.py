@@ -8,8 +8,9 @@
      存在且非空。
   2. **根文件封闭**：只允许三件套 ``README.md`` / ``m<i>-retrospective.md`` /
      ``issues-closed.md``；所有任务书（含 ``INTEG-*m`` 核验册）一律放模块子目录。
-  3. **子目录封闭**：只允许 ``MODULES`` 中列出的模块名（``chipyard``/``gem5``/``idl``/
-     ``infra``/``integ``/``linux``/``llvm``/``qemu``/``spec``/``testcases``）；``notes/`` 等一律 FAIL。
+  3. **子目录封闭**：只允许 ``MODULES`` 中列出的模块名（``chipyard``/``firmware``/``fpga``/``gem5``/
+     ``hdl``/``idl``/``infra``/``integ``/``kernel``/``linux``/``llvm``/``qemu``/``sdd``/``sim``/``spec``/
+     ``tdd``/``testcases``/``toolchain``/``userland``）；``notes/`` 等一律 FAIL。
   4. **任务书字段**：模块子目录的每份 ``*.md`` 须有 ``**状态**``
      ∈ {``已验证``,``里程碑``}，``**项目里程碑**`` 的里程碑号 == 所在归档号
      （尾随历史括注按编号判定、不计错；**新归档应写裸 ``M<i>``**）。
@@ -50,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_REL = Path(".tao") / "archive"
 
 # 模块子目录封闭集合（sdd/process/Process-04）。
-MODULES = ("chipyard", "fpga", "gem5", "idl", "infra", "integ", "linux", "llvm", "qemu", "spec", "testcases")
+MODULES = ("chipyard", "firmware", "fpga", "gem5", "hdl", "idl", "infra", "integ", "kernel", "linux", "llvm", "qemu", "sdd", "sim", "spec", "tdd", "testcases", "toolchain", "userland")
 # 归档册终态（sdd/process/Process-04）：`已验证` / `里程碑`，精确值、不带括注
 # （不做 t/k/m 后缀映射：历史 记为 `已验证`）。
 TERMINAL_STATUS = ("已验证", "里程碑")

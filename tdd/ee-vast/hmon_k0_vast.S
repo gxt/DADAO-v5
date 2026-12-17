@@ -165,7 +165,7 @@ hmon_copy_smon:
 	@@ cfx0/2/3/4/5/15/32/33/61/62/63; cfx34–60 are reserved and cfx5 is the
 	@@ cache.  cfx15 (hart) and cfx62 (time) are the K2 time sources this
 	@@ machine implements (`sdd/spec/DADAO-12`/) and are opened below.  cfx33
-	@@ (`cfx_blk`, SEE 0.8.5-rc / ADR-0070) is the M23 kernel block-device
+	@@ (`cfx_blk`, SEE 0.8.5-rc / ADR-0070) is the kernel block-device
 	@@ face (`sdd/spec/DADAO-12 §4.12`); its supv row is opened below too.
 	@@ cfx61 is the UART register face, but it is **not** opened here: the
 	@@ current engine routes every cfx_uart register access through its UART

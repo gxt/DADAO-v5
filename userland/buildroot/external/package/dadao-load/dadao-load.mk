@@ -6,7 +6,7 @@
 # interpreter is /lib/ld-musl-dadao.so.1 (supplied by the target post-build
 # step from the external toolchain's libc.so).
 #
-# `-fPIC -no-pie` (M23 end-to-end): the same binaries must run
+# `-fPIC -no-pie`: the same binaries must run
 # under both user-mode engines.  gem5 SE loads only ET_EXEC (a PIE/ET_DYN main
 # program is refused), while a non-PIC program that addresses a
 # libc.so data object (stdout/stderr) needs an R_DADAO_COPY copy relocation,
