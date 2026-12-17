@@ -58,7 +58,7 @@ SSH_BASE = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 # so the prefix is a *task id*, not a tool name: name the logs after the task
 # dispatching the run.  The pattern is imported from the gate so the two cannot
 # drift; `DEFAULT_LOG_PREFIX` is only the fallback for ad-hoc runs.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(REPO_ROOT / "tdd" / "tools"))
 from check_run_artifacts import TASK_ID as _TASK_ID_RE  # noqa: E402  (gate is the single source)
 
 DEFAULT_LOG_PREFIX = "INFRA-" + "130t"

@@ -1495,7 +1495,7 @@ check-tasks:
 # `.run-artifacts-baseline` 豁免；标记缺失 ⇒ SKIP 并打印）。
 # 规则真源 = sdd/process/Process-08；可达 FAIL 见 `--self-test`。
 check-run-artifacts:
-	@$(PYTHON) tools/infra/check_run_artifacts.py
+	@$(PYTHON) tdd/tools/check_run_artifacts.py
 
 # 测试报告目录门控 (m13-testcases-004, L1)：`docs/TestReports/` 下报告须满足
 # R1 无运行期绝对路径（`/tmp/**`、`/home/**`、具体 `.work/**`；规则文本里的
@@ -1506,7 +1506,7 @@ check-run-artifacts:
 # 规则真源 = docs/TestReports/README.md + sdd/process/Process-09「测试报告归属」；
 # `--self-test` 逐条注入可达 FAIL。`README.md` 为规则册，R1/R2/R4 不检查它。
 check-test-reports:
-	@$(PYTHON) tools/infra/check_test_reports.py
+	@$(PYTHON) tdd/tools/check_test_reports.py
 
 # 测试程序/产物落点门控 (m20-infra-049, L1; 用户 2026-12-06 20:39): 4 类驱动
 # （picolibc-tests / ansibench-tiny / ansibench-user / linux-suite）的默认 work-dir
@@ -2322,7 +2322,7 @@ check-isa-coverage:
 # 删任一 vector 用例 / 任一 lit @@ OBJ: pattern ⇒ 少一行 ⇒ FAIL。
 # 清单是生成物（--write 重生成），不含任何计数，无手写期望。
 check-case-ledger:
-	@$(PYTHON) tools/infra/check_case_ledger.py
+	@$(PYTHON) tdd/tools/check_case_ledger.py
 
 # 测试根级索引门控 (TESTCASES-071t, L1): tdd/{inst,arch,unit,tset}.yaml
 # 只做静态校验（不跑 guest）：ID 全局唯一、file 存在于本 scope 目录、字段/

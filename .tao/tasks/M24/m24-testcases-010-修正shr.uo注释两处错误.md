@@ -30,7 +30,7 @@
 注释改动不改行数，但改 `.S` 文件内容 ⇒ 须重生成：
 
 - `make inst-signature-data`（更新 `tdd/data/inst-signature/inputs.sha256` 中对应哈希；`expected.tsv` 行号/期望不变）
-- 若 `tdd/case-ledger.tsv` 依赖哈希则一并重生成 `python3 tools/infra/check_case_ledger.py --write`
+- 若 `tdd/case-ledger.tsv` 依赖哈希则一并重生成 `python3 tdd/tools/check_case_ledger.py --write`
 
 ## 验收标准
 

@@ -3,7 +3,7 @@
 > **状态**：生效（2026-10-19）｜**上位依据**：无——属**工程过程规范**（可逆、单项目、无外部契约，不命中 ADR 判据，见 `sdd/process/Process-03`）。
 > **缘起**：用户 2026-10-19 当场质问「`.work/log` 乱成这样，还有文件是公用的」，见 `ISS-278`。
 > **关键词**：**必须**（MUST）／**应当**（SHOULD）／**可以**（MAY）。
-> **分工**：门控的**层归属**见 `sdd/process/Process-07`「门控登记：契约口径与里程碑收尾」；本规范只定**产物与日志的组织规矩**。`check-run-artifacts` 的实现真源 = `tools/infra/check_run_artifacts.py`。
+> **分工**：门控的**层归属**见 `sdd/process/Process-07`「门控登记：契约口径与里程碑收尾」；本规范只定**产物与日志的组织规矩**。`check-run-artifacts` 的实现真源 = `tdd/tools/check_run_artifacts.py`。
 
 ---
 
@@ -109,7 +109,7 @@
 - **降速验证口径**：不得用「ON/OFF 两次独立运行相减」当门控（同机噪声带可达 ±2%）。A 用 `Pump` 微基准（线程起停/写出）÷ 代表用例总时长；C 用同一分块路径「K 次边界 vs 1 次边界」的 CPU 时间差 ÷ (K−1) 得每次 `m5.simulate()` 边界成本，再 × 默认 chunk 的代表用例边界数。ON/OFF 配对中位差只作 `MEASURE` 参考，并同时打印 ON/ON 对照噪声带。
 - **结果不变**：心跳只写旁路 JSONL；gem5 SE 分块经配置层 `m5.simulate(chunk)`（零 C++ 改动、不重建 `gem5.opt`），块间只向 stderr 打印，guest stdout/console 与退出码不变。默认 chunk = **16×10⁹ ticks**（1 GHz 下 16 s 模拟时间），`--sim-chunk-ticks 0` 关闭（开/关对比）；实测 19.2×10⁹ tick 用例分 2 块，门控用 marginal 成本 < 1%（A ≈0.04%、C ≈0.01%），ON/OFF 配对中位差仅作参考并贴噪声带。
 
-## 2. 门控口径（`tools/infra/check_run_artifacts.py`）
+## 2. 门控口径（`tdd/tools/check_run_artifacts.py`）
 
 ### A1 驱动无固定默认输出（源码级）
 

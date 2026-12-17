@@ -35,13 +35,13 @@
 
 另需重生成入库数据（禁止手改）：
 - `make inst-signature-data`（`expected.tsv`、`inputs.sha256`）
-- `python3 tools/infra/check_case_ledger.py --write`（`tests/case-ledger.tsv`）
+- `python3 tdd/tools/check_case_ledger.py --write`（`tests/case-ledger.tsv`）
 
 ## 验收标准（逐条贴真实 rc / 输出）
 
 1. `make validate-vectors` rc=0。
 2. `make inst-signature-data` 后 `python3 tools/testcases/inst/check_inst_sig.py --data-only` rc=0；`sha256sum -c tests/data/inst-signature/inputs.sha256` 全 OK。
-3. `python3 tools/infra/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
+3. `python3 tdd/tools/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
 4. `make check-inst-asm` rc=0（275/275 镜像，检查点计数含新增 18 点）。
 5. 本任务 18 个镜像在 **qemu、gem5** 实跑 PASS；chipyard 单例 <5 min 时同样实跑，超时记 `NOT-APPLICABLE` + 原因。
 6. 可达 FAIL：至少抽 3 个文件（1 个 cmp、1 个 div/rem、1 个移位）把新增期望改错 ⇒ 对应镜像 rc=1 且退出码点名该点；`cp` 备份 + md5 对账还原后回绿（禁 `git checkout/restore`）。证据脚本固定写「运行期证据目录内的 `run.sh`」，主工作树执行 rc=2 拒跑。

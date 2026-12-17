@@ -311,8 +311,8 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-index-blobs` | L1 | `hdl/*/patches/*.patch` 的 new-file index | — | git blob（`hash-object --stdin` 重算） | `tools/infra/check_index_blobs.py:124-132` | 只覆盖 new-file，修改类 patch 跳过 |
 | `check-source-state` | 按需（E7，不入 L1） | `.work/source/<name>` | — | git 状态（clean + base+expected） | `tools/infra/check_patch_tree.py:489-544` | 不入 L1，手动跑 |
 | `check-tasks` | 报告（默认 rc=0；`check-tasks --strict` 由 `check-milestone` 与 `check-full` 调用，漏收尾即红） | `.tao/tasks/**` | — | 一致性（任务书↔台账/收尾） | `tools/infra/check_tasks.py:11-31` | 默认不阻断，`--strict` 才拦 |
-| `check-run-artifacts` | L1 | `tdd/ee-user` 驱动 + `.work/tests/**` + `.work/log/**` | 命名规则（运行目录三件套 + log 新名） | —（meta 的 sha256 只核非空） | `tools/infra/check_run_artifacts.py:6-25,299-347` | 无 |
-| `check-test-reports` | L1 | `docs/TestReports/*.md` | 命名规则（`<M>-主题`；无二级子目录） | —（快照首行标记） | `tools/infra/check_test_reports.py:44-47` | 无 |
+| `check-run-artifacts` | L1 | `tdd/ee-user` 驱动 + `.work/tests/**` + `.work/log/**` | 命名规则（运行目录三件套 + log 新名） | —（meta 的 sha256 只核非空） | `tdd/tools/check_run_artifacts.py:6-25,299-347` | 无 |
+| `check-test-reports` | L1 | `docs/TestReports/*.md` | 命名规则（`<M>-主题`；无二级子目录） | —（快照首行标记） | `tdd/tools/check_test_reports.py:44-47` | 无 |
 | `check-temp-dirs` | L1 | `/tmp/opencode` + `$TMPDIR/opencode` | —（只报陈旧、不删） | — | `tools/infra/check_temp_dirs.py:11-26` | 只报告不删除；不扫仓库内 |
 | `check-private-dirs` | L1 | `.work/private/<任务号>/` 直接子目录 | 命名规则（现行任务号 `mNN-<module>-<NNN[N]>`，允许 `-<后缀>`）+ 覆盖（须有任务书） | —（只报陈旧、不删） | `tools/infra/check_private_dirs.py:1-30` | 只报告不删除；只扫 `.work/private` 一层 |
 | `check-writer-guards` | L1 | 临时树 stub 二进制 | — | 一致性（读方 md5 结束≠启动 FAIL） | `tools/infra/check_writer_guards.py:11-38` | 自测型，不扫真实 registry |
@@ -357,7 +357,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-interface` | L1 | 跨模块 ADR/contract/patch 接口 | — | 一致性（内联期望值） | `tools/infra/check_interface_alignment.py:4-14` | 无 |
 | `check-instrinfo` | L1 | `DADAOInstrInfo*.td.patch` ↔ `opcodes.yaml` | — | 一致性（编码身份 join） | `toolchain/tools/llvm/validate_instrinfo.py:26-39` | 无 |
 | `check-isa-coverage` | L1 | 覆盖矩阵 `tsv`/`md` | — | 逐字节（重派生比对） | `toolchain/tools/llvm/gen_isa_coverage.py:33-34` | 无 |
-| `check-case-ledger` | L1 | `tdd/case-ledger.tsv` | —（删除哨兵） | 逐字节（身份清单） | `tools/infra/check_case_ledger.py:13-27,137-165` | 无 |
+| `check-case-ledger` | L1 | `tdd/case-ledger.tsv` | —（删除哨兵） | 逐字节（身份清单） | `tdd/tools/check_case_ledger.py:13-27,137-165` | 无 |
 | `check-tests-index` | L1 | `tdd/*.yaml` + 载体 | 白名单（scope 合法 / 载体↔索引双向 / YAML 残留禁止 / 非 id 逐文件登记） | — | `tdd/tools/check_tests_index.py:7-35,421-494` | 无 |
 | `check-inst-macro-scope` | L1 | `tdd/inst/**` | 白名单（宏三层作用域 / 死宏 0） | — | `tdd/tools/check_inst_macro_scope.py:7-38` | 无 |
 | `check-decodetree-repro` | L1 | `Makefile` build-qemu recipe + decodetree 两 seed | — | 一致性（PYTHONHASHSEED 可复现） | `sim/tools/qemu/check_decodetree_repro.py:2-19` | 无 |

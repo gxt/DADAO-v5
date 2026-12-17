@@ -23,14 +23,14 @@
 2. fault 段 `TEST_FAULT_ALU_ORRI 13` → `14`（保持点号连续唯一）。
 3. 重生成入库数据（禁手改）：
    - `make inst-signature-data`（`tdd/data/inst-signature/{expected.tsv,inputs.sha256}`）
-   - `python3 tools/infra/check_case_ledger.py --write`（`tdd/case-ledger.tsv`）
+   - `python3 tdd/tools/check_case_ledger.py --write`（`tdd/case-ledger.tsv`）
 
 期望值按 `spec/SimRISC-04`（`shl.o` 左移、immu6=0..63）独立计算，不从实测反推。
 
 ## 验收标准
 
 1. `make validate-vectors` rc=0；`check-inst-sig.py --data-only`（或当前等价命令）rc=0；`sha256sum -c tdd/data/inst-signature/inputs.sha256` 全 OK。
-2. `python3 tools/infra/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
+2. `python3 tdd/tools/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
 3. `make check-inst-asm` rc=0（275/275；本镜像检查点 13→14、字节数加 8）。
 4. 该镜像 qemu + gem5 实跑 PASS；chipyard 可用则跑（记 rc）。
 5. 可达 FAIL：把新点期望改错（如 `0x8000000000000000`→`0x8000000000000001`）⇒ 镜像 rc=1 点名 13；`cp`+md5 还原后回绿。

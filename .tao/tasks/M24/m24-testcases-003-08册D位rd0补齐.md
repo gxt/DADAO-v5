@@ -32,13 +32,13 @@
 
 另需重生成入库数据（禁止手改）：
 - `make inst-signature-data`（`expected.tsv`、`inputs.sha256`）
-- `python3 tools/infra/check_case_ledger.py --write`（`tests/case-ledger.tsv`）
+- `python3 tdd/tools/check_case_ledger.py --write`（`tests/case-ledger.tsv`）
 
 ## 验收标准（逐条贴真实 rc / 输出）
 
 1. `make validate-vectors` rc=0。
 2. `make inst-signature-data` 后 `python3 tools/testcases/inst/check_inst_sig.py --data-only` rc=0；`sha256sum -c tests/data/inst-signature/inputs.sha256` 全 OK。
-3. `python3 tools/infra/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
+3. `python3 tdd/tools/check_case_ledger.py --write` 后 `make check-case-ledger` rc=0。
 4. `make check-inst-asm` rc=0（275/275 镜像，检查点计数含新增 12 点）。
 5. 本任务 12 个镜像在 **qemu、gem5** 实跑 PASS；chipyard 单例 <5 min 时同样实跑，超时记 `NOT-APPLICABLE` + 原因。
 6. 可达 FAIL：至少抽 2 个文件（含 1 个算术、1 个移位）把新增期望改错 ⇒ 对应镜像 rc=1 且退出码点名该点；`cp` 备份 + md5 对账还原后回绿（禁 `git checkout/restore`）。证据脚本固定写「运行期证据目录内的 `run.sh`」，主工作树执行 rc=2 拒跑。
@@ -102,7 +102,7 @@
 - `make validate-vectors` **rc=0**（156/156 M1 identities、275 `.S` 载体）。
 - `make inst-signature-data` **rc=0**（275 镜像 / 4768 槽）；与审查起始快照比对，`expected.tsv`、`inputs.sha256`、`case-ledger.tsv` 三者重跑前后 **md5 全等** ⇒ 生成物由命令产出、非手改。
 - `python3 tools/testcases/inst/check_inst_sig.py --data-only` **rc=0**（4768 槽 = 静态 4729 / 运行期关系 39）；`sha256sum -c tests/data/inst-signature/inputs.sha256` **rc=0，287/287 OK**。
-- `python3 tools/infra/check_case_ledger.py --write` **rc=0** ⇒ `make check-case-ledger` **rc=0**（现场 5980 条 = asm 5414 / lit 566；BASE 版 5968 +12 对账相符）。
+- `python3 tdd/tools/check_case_ledger.py --write` **rc=0** ⇒ `make check-case-ledger` **rc=0**（现场 5980 条 = asm 5414 / lit 566；BASE 版 5968 +12 对账相符）。
 - `make check-inst-asm` **rc=0**：275/275 镜像、链例+故障链 646 例；`check-inst-headers` / `check-inst-macro-scope` / `check-tests-index` / `check-knowledge-refs` **均 rc=0**。
 - 12 镜像实跑：`DADAO_TEST_PROFILE=tiny python3 tests/ee-tiny/run_inst_tiny.py --books-root tests/inst --platforms qemu,gem5 --id <12 stem>` **rc=0、12/12 PASS**，检查点 `18/18/18/17/18/18/21/21/22/20/17/17`；chipyard 另跑 **rc=0、12/12 PASS（10 s < 300 s）**。
 - **独立反例注入**（`cp -p` 备份 + md5 对账，禁 checkout）：`add.st` 点 18 期望 → `0xFFFFFFFF80000001` ⇒ **rc=1**、日志 `rc {'qemu': 18}`；`shl.t` 点 21 → `0x00000000DEADBEEE` ⇒ **rc=1**、`rc {'qemu': 21}`；`cp` 还原 md5 `OK`、复跑 **rc=0** 双 PASS。
