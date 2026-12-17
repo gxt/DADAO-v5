@@ -7,7 +7,7 @@
 -#ifndef RISCV_ENABLE_DUAL_ENDIAN
 -    throw std::invalid_argument("Specified ELF is big endian.  Configure with --enable-dual-endian to enable support");
 -#else
-+    // DADAO (fpga/fesvr): this tree is the `configure --enable-dual-endian`
++    // DADAO (hdl/fesvr): this tree is the `configure --enable-dual-endian`
 +    // equivalent.  The Kaiwu-Vast SimDRAM loadmem memif reports
 +    // `endianness_big` (`+loadmem_be`), so a big-endian ELF is the matching
 +    // input; the bytes in the file are already in target order.

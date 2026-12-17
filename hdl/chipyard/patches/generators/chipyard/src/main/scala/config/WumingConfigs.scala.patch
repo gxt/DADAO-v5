@@ -1,6 +1,6 @@
 diff --git a/generators/chipyard/src/main/scala/config/WumingConfigs.scala b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
 new file mode 100644
-index 0000000..e0c656e
+index 0000000..57debcb
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
 @@ -0,0 +1,186 @@
@@ -73,7 +73,7 @@ index 0000000..e0c656e
 +// Kaiwu-Tiny for the Genesys2 board (TSI-over-UART)
 +// ---------------------------------------------------------------------------
 +//
-+// The board shell (`fpga/genesys2`) drives the whole `DigitalTop` from one
++// The board shell (`hdl/board-genesys2`) drives the whole `DigitalTop` from one
 +// MMCM output, 50 MHz by default, so the design's advertised bus frequency must
 +// be that clock.  `UARTToSerial` derives its 8N1 divider from the front bus
 +// frequency (`testchipip/uart/UARTToSerial.scala`: `freqHz / initBaudRate`);
@@ -171,7 +171,7 @@ index 0000000..e0c656e
 +//
 +// PA `[0, 1 GiB)` is the AXI4 `MEM_AXI4` port, bound on the
 +// board to SmartConnect-free AXI clock/width converters in front of the DDR3
-+// MIG controller (`fpga/genesys2`).  The nine core-internal SRAMs
++// MIG controller (`hdl/board-genesys2`).  The nine core-internal SRAMs
 +// (smon/hmon 64 KiB, seven 8 KiB) and the two 64 KiB mode-SRAM host windows
 +// are unchanged.
 +//

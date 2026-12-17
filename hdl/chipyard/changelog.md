@@ -677,6 +677,11 @@
   - 摘要：**验证**：私有树 `make -C sims/verilator CONFIG=WumingTinyConfig -j32` rc=0（产物 `sims/verilator/simulator-chipyard.harness-WumingTinyConfig`，md5 `08556af3…`）；`run_inst_tiny.py --books-root tests/inst --platforms chipyard --id fence_ciii_cfx` PASS（1/1 镜像、14 检查点、112 B、rc=0；故障链含 `cfx34` 保留 ⇒ ILLI）；`make_patch.py` 重导出 1 written / 34 unchanged。
   - 执行者：engineer
 
+- **2026-12-17 `m23-hdl-003`**
+  - 摘要：**重导出补丁注释中的旧 `fpga/` 路径**：`DadaoConfigs.scala`（1 行）与 `WumingConfigs.scala`（2 行）的旧 `fpga/genesys2` 注释改为 `hdl/board-genesys2`，从私有源树经 `make_patch.py` 重导出；`hdl/fesvr` 的 `0001` 补丁注释 `fpga/fesvr` 改为 `hdl/fesvr`。仅 4 行注释变化，不改 RTL/生成器逻辑、配置、`series` 与子模块补丁。
+  - 摘要：**验证**：`check-patch-tree`（私有树口径）0 problem、`--source-state` OK；补丁 diff 仅 4 行注释（另含必然的 2 处 chipyard 补丁 `index` 新 blob 行）；`git grep` 补丁正文旧路径 0 命中；新/旧/还原三态 `gen-collateral` md5 相同，Tiny 冒烟 PASS；`libfesvr.a` 重建 rc=0 且改动前后 sha256 相同；注入旧注释 ⇒ `check-patch-tree`/grep 红，`cp`+md5 还原回绿。
+  - 执行者：engineer
+
 ## M24
 
 - **2026-12-16 `m24-chipyard-002`**
