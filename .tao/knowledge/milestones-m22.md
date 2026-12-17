@@ -29,12 +29,12 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m22-linux-005 | 8–16 h | Wuqing Vast FPGA 启动 Linux 到 busybox shell：复用 minifs/镜像 + 基本命令/交互 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
+| m22-linux-005 | 2026-12-17 08:37 | 8–16 h | Wuqing Vast FPGA 启动 Linux 到 busybox shell + CORE=wuqing 显式交互入口与命令回归 |
 
 ## 已验证
 
