@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v
 new file mode 100644
-index 0000000..19924a9
+index 0000000..e604380
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/vsrc/WumingSemi.v
 @@ -0,0 +1,182 @@
@@ -14,7 +14,7 @@ index 0000000..19924a9
 +//     command whose payload is the 8-byte-aligned parameter block; the engine
 +//     runs the service, writes the scalar result to block word 0, clears
 +//     `tohost` and publishes `fromhost`.  This is the board protocol
-+//     (`tools/host/dadao_tsi_host.cc`), so simulation and FPGA agree.
++//     (`hdl/host/dadao_tsi_host.cc`), so simulation and FPGA agree.
 +//
 +//   * HOST_MODE == 0 (Kaiwu-Vast, no hmon tohost forwarder yet): the core
 +//     lifts `req_*` (op / argument pointer / return register / IP) and waits

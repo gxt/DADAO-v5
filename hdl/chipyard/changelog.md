@@ -687,6 +687,11 @@
   - 摘要：**验证**：`check-patch-tree`（私有树口径）0 problem、`--source-state` OK；补丁 diff 仅 4 行注释（另含必然的 2 处 chipyard 补丁 `index` 新 blob 行）；`git grep` 补丁正文旧路径 0 命中；新/旧/还原三态 `gen-collateral` md5 相同，Tiny 冒烟 PASS；`libfesvr.a` 重建 rc=0 且改动前后 sha256 相同；注入旧注释 ⇒ `check-patch-tree`/grep 红，`cp`+md5 还原回绿。
   - 执行者：engineer
 
+- **2026-12-17 `m23-hdl-005`**
+  - 摘要：**重导出 chipyard 补丁注释中的旧 `tools/host` 路径**：`WumingSemi.cc`（1 行）、`WumingSemi.v`（1 行）、`WumingSemi.scala`（1 行）的 3 处注释 `tools/host/dadao_tsi_host.cc` 改为 `hdl/host/dadao_tsi_host.cc`，从私有源树经 `make_patch.py` 重导出。仅 3 行注释变化（另含 3 处 `index` 新 blob 行），不改 RTL/生成器/半宿主协议逻辑、配置、`series` 与子模块补丁。
+  - 摘要：**验证**：私有树 `check_patch_tree.py` 0 problem、`--source-state chipyard` OK；补丁 diff 仅 3 行注释 + 3 处 `index` 重算；`git grep` 补丁正文 `tools/host` 0 命中；注入旧注释 ⇒ grep/`check_patch_tree.py` 红，`cp`+md5 还原回绿。
+  - 执行者：engineer
+
 ## M24
 
 - **2026-12-16 `m24-chipyard-002`**

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
 new file mode 100644
-index 0000000..7f1c801
+index 0000000..16b764a
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
 @@ -0,0 +1,175 @@
@@ -19,7 +19,7 @@ index 0000000..7f1c801
 +//     fills the SRAM parameter block and writes `tohost`; this bridge polls
 +//     `tohost` over its TileLink client, runs the service, writes the scalar
 +//     result into the block, clears `tohost` and publishes `fromhost`.  This
-+//     is the same protocol the board host (`tools/host/dadao_tsi_host.cc`)
++//     is the same protocol the board host (`hdl/host/dadao_tsi_host.cc`)
 +//     speaks, so the harness and the FPGA follow one delivery path.
 +//
 +//   * `semiMailbox = None` (Kaiwu-Vast, whose hmon stage has no tohost

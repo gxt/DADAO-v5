@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
 new file mode 100644
-index 0000000..dcb38af
+index 0000000..0e9f464
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/resources/wuming/csrc/WumingSemi.cc
 @@ -0,0 +1,1097 @@
@@ -954,7 +954,7 @@ index 0000000..dcb38af
 +// so a *block* service's parameter block lives at `payload + 8`, while the
 +// char/string pointer of SYS_WRITEC/SYS_WRITE0 and the output-block pointer of
 +// SYS_ELAPSED are the value of word 1 (one extra word read).  This mirrors
-+// `tools/host/dadao_tsi_host.cc` / `dadao_semi.cc`.
++// `hdl/host/dadao_tsi_host.cc` / `dadao_semi.cc`.
 +extern "C" int wuming_semi_host_step(long long cycle) {
 +  if (!host_mode) return 0;
 +  host_cycle = static_cast<uint64_t>(cycle);
