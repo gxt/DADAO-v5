@@ -6,28 +6,9 @@
 >
 > 标记：**待裁** = 需用户拍板；**待办** = 方向已定、只差执行；**暂缓** = 用户明确要求以后再说。
 
-## M24（仓库整理）
-
-
-- **M23 归档残留扫描登记的遗留清理（M23 归档发现，2026-12-18；待裁/待立任务）**：
-  背景：`Process-04 §8`「里程碑号/任务名残留扫描」落地后，M23 归档时发现非白名单文件仍有大量既有命中（已在 `.tao/archive/M23/m23-retrospective.md` 附录 A 登记）。根因：`check_task_number_refs.py` 的 `SCAN_ROOTS` 不含 `Makefile` 与 `sdd/contracts`，自检夹具/样例带豁免标记；M24 任务号清理只覆盖了它的扫描根，历史合约引用、Makefile 帮助/注释、测试夹具样例与测试向量命名未纳入。
-  - 旧式大写任务号（`INFRA-*t`/`LLVM-*t` 等）：非白名单 25 文件 / 372 行（`Makefile` 177 行、`sdd/contracts` 8 文件、`sdd/flow` 7 文件、`sdd/tools` 7 文件、`tdd/tools` 2 文件；后三类多为自检夹具/样例）。
-  - `sdd/contracts/contract-see.md:192`：`[m23-spec-003]` 1 处（已发布合约变更记录引用）。
-  - `M<nn>` 字样历史提及：非白名单 281 文件（多为 M1–M6 指令/用例标签、历史说明，非均失效引用）。
-  - 文件名含 `m10-*`/`m20-*`：`toolchain/tests/**/m10-*.{ll,mir}` 与 `m20-i128-pair.ll` 共 10 个（LLVM 测试向量命名）。
-  待裁：① 是否立任务清理 `Makefile`/`sdd/contracts`/自检夹具中的旧任务号与合约 `[m23-spec-003]` 引用（改合约/夹具是否需权限）；② 是否扩大 `check_task_number_refs` 扫描根或增设残留扫描门控以防回归；③ `m10-*`/`m20-*` 测试向量是否改名或登记豁免。
-
-- **semihost 内部邮箱占 hmon SRAM `0x1800–0x1828`（P3；原 `ISS-m22-002`，用户 2026-12-17 转 M24 收尾）**：
-  `bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，Vast FPGA semihosting 实现层内部邮箱占用 `0x1800–0x1828`（`m22-linux-002`；测试侧 `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；Linux（Wuming/Wuqing）板上功能已通过。
-  **M24 收尾裁定**：接受现状并登记/更新对应契约与 spec（版本号升级须用户认可），或迁址内部邮箱并重建 BootROM/bit。
-
 ## 跨里程碑待裁事项
 
-- **wuming 回正轨「1 拍运算」范围（暂挂；来源 `m22-chipyard-001` 测量）**：窄档（整数 ALU+乘 1 拍）50 MHz WNS +1.917 可行；中档（含 FP 加减乘/FMA 1 拍）约 20–21 MHz（50 MHz WNS −29.956）；宽档约 21 MHz（50 MHz −29.113）；1 拍与 100 MHz 不能同时成立。范围仍待裁。
-- **`cfx_uart` 寄存器表与 UART 契约（来源 M22 审计）**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，无寄存器字段/波特率/status 定义，也无对应 UART 契约；Linux 驱动已迁（`m20-linux-001`），Vast 实现 `cfx61`（UART32/33 + `cg16`），spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
-- **`cfx_time` 时间源（来源 M22 `GewuTime`）**：核 cycle vs 专用计数器未裁；现实现默认核 cycle（`GewuTimeCoreCycle`），`GewuTimeDivider(n)` 备选，最终上源待裁。
 - **Vast 地址图改造是否立 ADR（来源 `m16-chipyard-007`）**：PA RAM 已改 TileLink 从端口、`+loadmem` 双窗口已实现并沿用；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）未定。
-- **Wuqing Vast 50 MHz bit 的 200 MHz MIG/AXI 时序闭合（来源 `m22-linux-005` 新 bit；待裁是否立任务）**：50 MHz 核组 WNS +1.693 / TNS 0 / 0 failing，全设计 200 MHz `clk_pll_i` 组 WNS −0.182 / TNS −1.186 / 11 failing（最差 `u_axi_dw` → MIG `ar_cmd_fsm_0/axready_reg`，5.112 ns/10 级）；前版 `m22-chipyard-024` bit 全设计 +0.126/0 failing，本次 RTL 只改 Wuqing 核内逻辑，200 MHz 路径逻辑未变（疑似 P&R/布线变化）。板上功能已通过；是否另立任务重跑实现/检查约束/加流水以闭合待裁。
 
 ## 方向（等里程碑）
 
