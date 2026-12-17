@@ -112,7 +112,7 @@ aedbd6cc3a6d930a027f1424f186822c6f3f956fea5f87df1a8eff6c980b8977  tdd/inst/04-ar
 71d8e4a4a2572bade1580a5f6a450b7620a1c2d3ac08554a7e781ce300aaa6cc  tdd/inst/05-arith-addr/05-arith-addr.inc
 e395e3cef0b3114adeff5fa613c8b95481cd39ceda24516234979e3751b34ff0  tdd/inst/05-arith-addr/add.o_orrr_bbd.S
 89a97c31a657e9cc87446c39b3afcdce0cc3497d6a46fcba7297ac2ea07aef84  tdd/inst/05-arith-addr/add.si_riii_rb.S
-106f7d25af5b2aac521cf660764839e681b5240ddf1a165b4b60d989017d1e6a  tdd/inst/05-arith-addr/aip.si_riii_rb.S
+07b08286bd0e85d6fc52ed0a46a986f7494a97d15906fb9a9ae897603c72ba9c  tdd/inst/05-arith-addr/aip.si_riii_rb.S
 ce4a61d9e3a47938da3b169c3db1d657a6e392403b087abdec93c0c52932319b  tdd/inst/05-arith-addr/cmp.uo_orrr_dbb.S
 7dca722552cb60782b517f9888a55d1ca73925c7b2bd89853212a36baeed2e8d  tdd/inst/05-arith-addr/sub.o_orrr_bbd.S
 d61fafbc42e29cedb5e5506674546d59dec6a6f68a108e1a76105a05b58f080b  tdd/inst/05-arith-addr/sub.o_orrr_dbb.S
