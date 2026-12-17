@@ -18,6 +18,7 @@
 - **`cfx_uart` 寄存器表与 UART 契约（来源 M22 审计）**：`DADAO-12 §4.10` 对 UART32/33 只写「参照硬件协议」，无寄存器字段/波特率/status 定义，也无对应 UART 契约；Linux 驱动已迁（`m20-linux-001`），Vast 实现 `cfx61`（UART32/33 + `cg16`），spec 正文仍空。需补寄存器表并考虑是否新立 UART 契约。
 - **`cfx_time` 时间源（来源 M22 `GewuTime`）**：核 cycle vs 专用计数器未裁；现实现默认核 cycle（`GewuTimeCoreCycle`），`GewuTimeDivider(n)` 备选，最终上源待裁。
 - **Vast 地址图改造是否立 ADR（来源 `m16-chipyard-007`）**：PA RAM 已改 TileLink 从端口、`+loadmem` 双窗口已实现并沿用；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）未定。
+- **Wuqing Vast 50 MHz bit 的 200 MHz MIG/AXI 时序闭合（来源 `m22-linux-005` 新 bit；待裁是否立任务）**：50 MHz 核组 WNS +1.693 / TNS 0 / 0 failing，全设计 200 MHz `clk_pll_i` 组 WNS −0.182 / TNS −1.186 / 11 failing（最差 `u_axi_dw` → MIG `ar_cmd_fsm_0/axready_reg`，5.112 ns/10 级）；前版 `m22-chipyard-024` bit 全设计 +0.126/0 failing，本次 RTL 只改 Wuqing 核内逻辑，200 MHz 路径逻辑未变（疑似 P&R/布线变化）。板上功能已通过；是否另立任务重跑实现/检查约束/加流水以闭合待裁。
 
 ## `tdd/arch/cfx-coverage` 快照语义是否刷新（**待裁**；2026-12-13 `m23-tdd-003` 发现）
 
