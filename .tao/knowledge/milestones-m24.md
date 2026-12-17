@@ -18,6 +18,7 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
+| m24-chipyard-005 | 1–2 h | docs/core-* 区分 Kaiwu-Tiny/Kaiwu-Vast 存储差异与指令实际拍数 |
 | m24-spec-001 | 30–60 min | Vast semihost 内部邮箱登记入 Kaiwu 规范（接受现状，不升版） |
 | m24-chipyard-003 | 2–4 h | wuming 回正轨窄档 1 拍运算（整数 ALU+乘 1 拍） |
 | m24-chipyard-004 | 1–2 h | cfx_time 时基定为核 cycle（口径固化/文档同步） |
