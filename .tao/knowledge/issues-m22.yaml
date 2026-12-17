@@ -1,8 +1,2 @@
-- id: ISS-m22-001
-  scope:
-  - linux
-  - chipyard
-  milestone: M22
-  status: closed
-  closed_in: M22
-  resolved_by: m22-chipyard-022（2026-12-16：smon_dma_prepare 清 sticky DONE/ERROR + 按 DONE/ERROR 等待；旧 bit semihost 3/60 0xC5 → 新 bit 60/60 PASS，marker 60/60；BootROM/bit 重建）
+# M22 已归档（`.tao/archive/M22/`）；本册已清空，历史关闭项见 `.tao/archive/M22/issues-closed.md`。
+[]

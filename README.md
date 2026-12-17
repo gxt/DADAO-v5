@@ -1,6 +1,6 @@
 # DADAO for SimRISC 0.5.7
 
-基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M21）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m22.md`–`milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
+基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M22）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m23.md`–`milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
 
 ## 当前版本号
 
@@ -17,7 +17,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M21 已归档）；**进行中**：M22（Gewu cfx 完善 + RTL/FPGA 验证 → Linux，已立册）、M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）、M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M22 已归档）；**进行中**：M23（userland：minifs 迁移 + Buildroot rootfs，已立册、首件已验证）、M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -42,6 +42,7 @@
 | M19 | 2026-12-07 | 测试搬上 FPGA 板：`tdd/inst` 275/275、`tdd/ee-tiny` 191 例判定全 PASS，签名流与 QEMU 逐字节一致；50 MHz +3.165、100 MHz −1.569（转 M21） |
 | M20 | 2026-12-11 | 引擎缺陷收口 + 7 节点全平台 longrace：gem5 SE stat/timing/semihosting/fork/setuid 等修复、同源寄存器用例补齐、L1/L2/L3 全绿 |
 | M21 | 2026-12-16 | 流水线（gem5 Minor + rtl-wuqing）：Rocket 化五级流水线、Gewu 复用、50 MHz 上板 275/275 + fuzz 30/30、周期模型独立成册 |
+| M22 | 2026-12-17 | Gewu cfx 完善 + RTL/FPGA 验证 → Linux：Vast 去 LLC + 64 KiB L1、DDR/MIG、Vast semihosting；Wuming/Wuqing Vast FPGA 启动 Linux 到 busybox shell 与显式交互入口 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -222,3 +223,12 @@
 - **终局证据**：107 任务全部「已验证」；`issues-m21` 26 条全 closed；L1 PASS、`check-archive` PASS（L3 报告为 M20 期，见归档 README §3）；`issues-m21` 已随归档冻结。
 - **遗留/待裁**：`WuqingMdu` FP 加减乘等待参数与 `gem5-minor-cycle-layering.md` 生成块 wuqing 文案待收尾，已记入 `.tao/knowledge/discussing.md`；50/100 MHz 长锥只记录。
 - **归档**：`.tao/archive/M21/`（三件套 + 107 册，`check-archive` PASS）。
+
+### M22（2026-12-17）Gewu cfx 完善 + RTL/FPGA 验证 → Linux
+
+- **定位**：用户 2026-12-09 重定：先完善 Gewu cfx，再在 RTL 与 FPGA 上分别验证各 cfx，最后启动 Linux；保留 TSI，不做 TSI→UART；DDR/MIG 独立阶段；Linux 到用户态 shell 为终态。
+- **Gewu/平台**：Vast cfx `0/2/3/4/5/15/32/61/62/63` 与 Tiny cfx `3/63`；Gewu 结构重整（PTW/Cache/File/Pmem/Time）；Vast 去系统 LLC、L1 RocketChip 形 64 KiB/侧、DDR3/MIG 与 TSI→DDR 装载、Vast FPGA semihosting（guest ABI 不变）。
+- **Linux 与显式入口**：Wuming 外部 initramfs 内核（`vmlinux` `61f85ccc…`，minifs 425 applets）+ 最终 50 MHz bit `d05fb2a5…` 启动到 busybox shell（固定命令 20/20、真 tty 交互 rc=7）；Wuqing Vast 核心接入与唯一 `WuqingVastFPGAConfig` 50 MHz bit `de5bffeafe…`（修 semihost `rd8` 冒险）同样启动到 shell（固定命令 20/20、真 tty 交互 rc=7）；`make fpga-linux-shell CORE=wuming|wuqing` 显式交互入口。
+- **终局证据**：48 任务全部「已验证」；`issues-m22` 1 条 closed（`ISS-m22-001`）；L1/`check-archive` PASS；Wuqing 50 MHz 核组 WNS +1.693、全设计/200 MHz MIG/AXI 组 −0.182/11 failing 如实记录。
+- **遗留/待裁**：`ISS-m22-002`（semihost 邮箱占 hmon SRAM 保留区）转 M24；200 MHz 时序闭合另立；跨里程碑待裁见 `.tao/knowledge/discussing.md`。
+- **归档**：`.tao/archive/M22/`（三件套 + 48 册，`check-archive` PASS）。
