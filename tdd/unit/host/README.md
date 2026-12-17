@@ -30,8 +30,10 @@ python3 tdd/unit/host/board_linux_run.py --mode interactive --core wuming \
   --board-dir ~/fpga/fpga-linux-run-interactive-1-$(date +%F)
 ```
 
-`--core wuqing` selects the same runner/interface once the Wuqing Vast Linux
-bit is delivered; explicit `--bit/--image/--initramfs` and
+`--core wuqing` selects the same runner/interface for the Wuqing Vast Linux
+bit: the runner profile pins the WuqingVastFPGAConfig bit md5
+(`de5bffeafec4608bb76693b4bf80e262`) and shares the Wuming minifs kernel +
+initramfs image; explicit `--bit/--image/--initramfs` and
 `--expect-bit-md5/--expect-image-md5/--expect-initramfs-md5` override the
 profile defaults. `--preflight` fails closed on an unbound bit, md5 mismatch or
 a bad newc initramfs (validated by the real host loader on a mock transport).
@@ -53,11 +55,13 @@ busybox `config.min` supports line input/output (no line editing/job control).
 make fpga-linux-shell CORE=wuming
 python3 tdd/unit/host/fpga_linux_shell.py --core wuming
 
-# Wuqing uses the same script/target; its bit is delivered by the Wuqing
-# bring-up.  Until its profile pin is wired, either pass the bit explicitly or
-# the entry reports the missing artifact clearly:
+# Wuqing uses the same script/target and shares the minifs image; its profile
+# pins the Wuqing Vast bit md5 (de5bffeafec4608bb76693b4bf80e262):
 make fpga-linux-shell CORE=wuqing
 python3 tdd/unit/host/fpga_linux_shell.py --core wuqing
+make fpga-linux-shell CORE=wuqing FPGA_LINUX_SHELL_ARGS="--print-plan"
+python3 tdd/unit/host/fpga_linux_shell.py --core wuqing --print-plan
+# explicit override (still fails closed on a pin mismatch):
 python3 tdd/unit/host/fpga_linux_shell.py --core wuqing \
   --bit <wuqing-bit> --expect-bit-md5 <md5> --print-plan
 

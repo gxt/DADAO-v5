@@ -34,12 +34,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-linux-005 | 2026-12-17 08:37 | 8–16 h | Wuqing Vast FPGA 启动 Linux 到 busybox shell + CORE=wuqing 显式交互入口与命令回归 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-linux-005 | 2026-12-17 17:09 | Wuqing Vast FPGA 启动 Linux 到 busybox shell（20/20/exit7、真 tty rc7）+ CORE=wuqing 显式入口；修 SEMI rd8 冒险新 bit de5bffea |
 | m22-testcases-010 | 2026-12-17 08:37 | Wuqing Vast RTL 三平台验证 59 PASS/41 GAP/0 FAIL + inst 50/50；power 三模式承载，注入/门控绿 |
 | m22-chipyard-024 | 2026-12-17 07:50 | Wuqing Vast 唯一 FPGA config + 50MHz bit（WNS 核组+1.925/全+0.126）+ 板上 marker/semihost/arch 冒烟 PASS |
 | m22-chipyard-023 | 2026-12-17 04:25 | Wuqing Vast 核心接入：VM/TLB/PTW + 64KiB L1/Gewu Vast 面；elab/structure/smoke/Tiny 7/7 PASS |

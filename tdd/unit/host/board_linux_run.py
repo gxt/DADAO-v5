@@ -65,10 +65,9 @@ DEFAULT_HOST_FLAGS = ("--linux-kernel=", "--linux-initramfs=",
                       "--semihost-vast", "--semihost-interactive")
 
 # Profiles bind the core name to the artifact baseline it is validated against.
-# The Wuming pin is the delivered WumingVastFPGAConfig Vast Linux bit; the
-# Wuqing bit is delivered with that core's bring-up and must be bound by an
-# explicit override (or by filling the pin here when it lands).  The kernel and
-# initramfs are shared between both cores.
+# Each core pins its own Vast Linux bit (the WuqingVastFPGAConfig bit for
+# wuqing, the WumingVastFPGAConfig bit for wuming); the kernel and initramfs
+# are shared between both cores.
 PROFILES = {
     "wuming": {
         "bit_name": "top_genesys2_vast_50mhz.bit",
@@ -82,7 +81,7 @@ PROFILES = {
         "bit_name": "top_genesys2_vast_50mhz.bit",
         "image_name": "vmlinux",
         "initramfs_name": "initramfs.cpio",
-        "bit_md5": None,
+        "bit_md5": "de5bffeafec4608bb76693b4bf80e262",
         "image_md5": "61f85ccce2401f5cf2813445a8f0b226",
         "initramfs_md5": "77b655f6ebd3ed20710efa93173ff97e",
     },
@@ -424,13 +423,9 @@ def _artifact_problems(artifacts: dict) -> list[str]:
             if e.get("missing_path"):
                 problems.append(f"{kind}: file not found: {e['missing_path']}")
             elif e["expected_md5"] is None:
-                hint = ""
-                if core == "wuqing" and kind == "bit":
-                    hint = (" (the Wuqing Vast FPGA Linux bring-up delivers this "
-                            "bit; pass --bit <path> --expect-bit-md5 <md5>)")
                 problems.append(
-                    f"{kind}: no artifact and no md5 pin for core {core}"
-                    f"{hint}")
+                    f"{kind}: no artifact and no md5 pin for core {core} "
+                    f"(pass --{kind} <path> --expect-{kind}-md5 <md5>)")
             else:
                 problems.append(
                     f"{kind}: no file in .work/evidence/* matching pinned md5 "
@@ -994,21 +989,68 @@ def selftest(suite_path: str | os.PathLike) -> int:
                pf_bit["status"] == "FAIL" and
                any("bit: md5" in p for p in pf_bit["problems"]),
                "; ".join(pf_bit["problems"][:1]))
-        art_unpinned = resolve_artifacts(
-            "wuqing", bit=str(bit), image=str(image), initramfs=str(cpio),
-            expect_bit_md5=None,
-            expect_image_md5=md5(image.read_bytes()),
-            expect_initramfs_md5=md5(cpio.read_bytes()))
-        pf_unpinned = preflight(art_unpinned, suite, host, tcl, tmp)
-        expect("missing bit md5 pin fails preflight",
-               pf_unpinned["status"] == "FAIL" and
-               any("md5 pin missing" in p for p in pf_unpinned["problems"]),
-               "; ".join(pf_unpinned["problems"][:1]))
-        wuqing_default = resolve_artifacts("wuqing")
-        expect("wuqing default bit reports a clear missing/unbound error",
-               wuqing_default["artifacts"]["bit"]["path"] is None and
-               any("Wuqing" in p for p in _artifact_problems(wuqing_default)),
-               "; ".join(_artifact_problems(wuqing_default)[:1]))
+        expect("wuqing profile pins its own Vast Linux bit",
+               isinstance(PROFILES["wuqing"]["bit_md5"], str) and
+               bool(re.fullmatch(r"[0-9a-f]{32}",
+                                 PROFILES["wuqing"]["bit_md5"])) and
+               PROFILES["wuqing"]["bit_md5"] !=
+               PROFILES["wuming"]["bit_md5"],
+               str(PROFILES["wuqing"]["bit_md5"]))
+        saved_wq_pin = PROFILES["wuqing"]["bit_md5"]
+        search = tmp / "evidence"
+        wq_dir = search / "wuqing-005"
+        wq_bit = wq_dir / "bit" / PROFILES["wuqing"]["bit_name"]
+        wq_img = wq_dir / "image" / PROFILES["wuqing"]["image_name"]
+        wq_cpio = wq_dir / "image" / PROFILES["wuqing"]["initramfs_name"]
+        foreign = (search / "wuming-003" / "bit" /
+                   PROFILES["wuqing"]["bit_name"])
+        for path, data in ((wq_bit, b"WUQING-BIT-BYTES"),
+                           (wq_img, image.read_bytes()),
+                           (wq_cpio, cpio.read_bytes()),
+                           (foreign, b"WUMING-BIT-BYTES")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        try:
+            PROFILES["wuqing"]["bit_md5"] = md5(wq_bit.read_bytes())
+            art_disc = resolve_artifacts(
+                "wuqing",
+                expect_image_md5=md5(image.read_bytes()),
+                expect_initramfs_md5=md5(cpio.read_bytes()),
+                search_root=search)
+            expect("wuqing discovery picks the pinned bit, not a foreign bit",
+                   art_disc["artifacts"]["bit"]["path"] == wq_bit and
+                   not _artifact_problems(art_disc),
+                   str(art_disc["artifacts"]["bit"]["path"]))
+            PROFILES["wuqing"]["bit_md5"] = md5(b"OTHER-PIN")
+            art_rej = resolve_artifacts(
+                "wuqing",
+                expect_image_md5=md5(image.read_bytes()),
+                expect_initramfs_md5=md5(cpio.read_bytes()),
+                search_root=search)
+            expect("wuqing discovery rejects bits not matching the pin",
+                   art_rej["artifacts"]["bit"]["path"] is None and
+                   any("matching pinned md5" in p
+                       for p in _artifact_problems(art_rej)),
+                   "; ".join(_artifact_problems(art_rej)[:1]))
+            PROFILES["wuqing"]["bit_md5"] = None
+            art_unpinned = resolve_artifacts(
+                "wuqing", bit=str(bit), image=str(image), initramfs=str(cpio),
+                expect_bit_md5=None,
+                expect_image_md5=md5(image.read_bytes()),
+                expect_initramfs_md5=md5(cpio.read_bytes()))
+            pf_unpinned = preflight(art_unpinned, suite, host, tcl, tmp)
+            expect("missing bit md5 pin fails preflight",
+                   pf_unpinned["status"] == "FAIL" and
+                   any("md5 pin missing" in p for p in pf_unpinned["problems"]),
+                   "; ".join(pf_unpinned["problems"][:1]))
+            wuqing_unbound = resolve_artifacts("wuqing", search_root=search)
+            expect("unbound wuqing bit reports a clear missing error",
+                   wuqing_unbound["artifacts"]["bit"]["path"] is None and
+                   any("no artifact and no md5 pin" in p
+                       for p in _artifact_problems(wuqing_unbound)),
+                   "; ".join(_artifact_problems(wuqing_unbound)[:1]))
+        finally:
+            PROFILES["wuqing"]["bit_md5"] = saved_wq_pin
         bad_cpio = tmp / "bad.cpio"
         bad_cpio.write_bytes(b"070701truncated")
         art_bad_cpio = resolve_artifacts(

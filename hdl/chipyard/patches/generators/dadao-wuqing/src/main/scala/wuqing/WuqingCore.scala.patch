@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..0f6ef51
+index 0000000..b2e8c10
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 @@ -0,0 +1,1219 @@
@@ -131,7 +131,7 @@ index 0000000..0f6ef51
 +  val ibuf = Module(new WuqingIBuf)
 +  val id = Module(new WuqingId(params))
 +  val ras = Module(new WuqingRas)
-+  val ex = Module(new WuqingExecute)
++  val ex = Module(new WuqingExecute(params.useVM))
 +  val mem = Module(new WuqingMemory(params))
 +  val wb = Module(new WuqingWriteback(params))
 +  val mdu = Module(new WuqingMdu(params))

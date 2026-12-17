@@ -286,7 +286,7 @@ help:
 	@echo "  make linux-vmlinux   Build the Linux kernel image (M14; JOBS= parallel make; script lands later)"
 	@echo "  make linux-initramfs Build the initramfs image (M14; script lands later)"
 	@echo "  make linux-shell     Boot the K6 delivery image to a busybox shell (m20-linux-017; interactive console; LINUX_SHELL_ARGS=\"--build --command '...'\" for CI)"
-	@echo "  make fpga-linux-shell CORE=wuming|wuqing  Explicit controller-side FPGA Linux + interactive guest /bin/sh entry (ssh -tt fire, Board lock, TSI DDR load; FPGA_LINUX_SHELL_ARGS=\"--print-plan\" / \"--help\" for the controller/scp/fire plan; CORE=wuqing uses the Wuqing bit delivered by that bring-up or --bit/--expect-bit-md5)"
+	@echo "  make fpga-linux-shell CORE=wuming|wuqing  Explicit controller-side FPGA Linux + interactive guest /bin/sh entry (ssh -tt fire, Board lock, TSI DDR load; FPGA_LINUX_SHELL_ARGS=\"--print-plan\" / \"--help\" for the controller/scp/fire plan; CORE=wuming pins the Wuming bit and CORE=wuqing pins the Wuqing Vast bit; --bit/--expect-bit-md5 override)"
 	@echo "  make check-linux-toolchain  Check the dadao cross toolchain can build the kernel (L1; M14)"
 	@echo "  make check-linux-boot-contract  Check the boot ABI contract against sdd/spec/Kaiwu (L1; M14)"
 	@echo "  make check-config-pins  Every gate's CONFIG_PINS == all config DADAO_* of Kconfig.debug (slice derived from it, fail-closed; L1; ISS-470/m15-infra-008)"
@@ -1251,10 +1251,11 @@ linux-shell:
 # Runs on the controller (repo checkout): holds .dadao/board.lock locally,
 # stages host/bit/program.tcl/vmlinux/initramfs to fire with scp, programs the
 # bit with Vivado Lab (unless --no-program) and bridges the local terminal via
-# `ssh -tt fire` into `dadao_tsi_host --semihost-interactive`.  CORE=wuqing
-# shares this target/script and uses the Wuqing Linux bit (explicit --bit /
-# --expect-bit-md5 until its profile pin lands).  `--print-plan` prints the
-# complete controller/scp/fire/lock commands without touching hardware.
+# `ssh -tt fire` into `dadao_tsi_host --semihost-interactive`.  CORE=wuming
+# and CORE=wuqing share this target/script and each pin their own Vast Linux
+# bit in the runner profile (explicit --bit/--expect-bit-md5 override).
+# `--print-plan` prints the complete controller/scp/fire/lock commands without
+# touching hardware.
 CORE ?= wuming
 fpga-linux-shell:
 	@$(PYTHON) tdd/unit/host/fpga_linux_shell.py --core $(CORE) $(FPGA_LINUX_SHELL_ARGS)

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..1946a3c
+index 0000000..2376439
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,477 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` decode stage: ID,
@@ -190,12 +190,26 @@ index 0000000..1946a3c
 +  val dec = WuqingDecode(io.inInst)
 +  val fpNow = WuqingFpDecode(io.inInst)
 +  val illNow = WuqingLaw.ill(dec, io.inInst, fpNow)
-+  val dstInfoNow = WuqingDst.planned(dec, io.inInst)
 +
 +  // Kaiwu-Vast semihosting trap: service number in rd16, block pointer in
-+  // rb16 (`contract-semihosting` calling convention).
++  // rb16 (`contract-semihosting` calling convention).  The MEM SEMI state
++  // returns the scalar result in rd8, so the trap also declares rd8 as a
++  // non-single destination: younger instructions reading rd8 wait for the
++  // SEMI response instead of consuming the pre-trap value.
 +  val semiWin = params.useVM.B && dec.cfx === WuqingCfx.TRAP.U &&
 +    dec.cfxHa === 3.U && io.inInst(17, 8) === "h3ff".U(10.W)
++  val plannedDst = WuqingDst.planned(dec, io.inInst)
++  val dstInfoNow = WireDefault(plannedDst)
++  when(semiWin) {
++    dstInfoNow.en := true.B
++    dstInfoNow.grp0 := WuqingRegGrp.RD.U
++    dstInfoNow.idx0 := 8.U
++    dstInfoNow.single := false.B
++    dstInfoNow.block := false.B
++    dstInfoNow.two := false.B
++    dstInfoNow.load := false.B
++    dstInfoNow.blkCount := 0.U
++  }
 +  val decEff = WireDefault(dec)
 +  when(semiWin) {
 +    decEff.srcAValid := true.B

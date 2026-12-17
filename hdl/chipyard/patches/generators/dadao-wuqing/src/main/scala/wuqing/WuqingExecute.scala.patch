@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..60e4ef7
+index 0000000..fb32c2a
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,743 @@
+@@ -0,0 +1,750 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` EX stage,
@@ -236,12 +236,19 @@ index 0000000..60e4ef7
 +  val dbgAlignMask = Output(UInt(64.W))
 +}
 +
-+class WuqingExecute extends Module {
++class WuqingExecute(useVM: Boolean = false) extends Module {
 +  val io = IO(new WuqingExecuteIO)
 +
 +  val in = io.in.bits
 +  val c = in.ctrl
 +  val ip = in.ip
++  // Vast direct-semihosting trap: its MEM SEMI state returns the scalar in
++  // rd8, so EX must declare that destination for the MEM/WB hazards and the
++  // WB scoreboard.
++  val isSemiTrap = if (useVM)
++    c.cfx === WuqingCfx.TRAP.U && c.cfxHa === 3.U &&
++      in.inst(17, 8) === "h3ff".U(10.W)
++  else false.B
 +  // Immediate generation lives in EX (the ID stage no longer assembles one).
 +  val imm = WuqingDecode.imm(in.inst, c)
 +  val srcA = Mux(in.byPassExA, io.fwdExData, in.srcA)
@@ -712,7 +719,7 @@ index 0000000..60e4ef7
 +  val outBlock = isBlockLoad || blkCopy || isClassify
 +  val outDstEn = out.exc === WuqingExc.NONE.U &&
 +    (out.wbEn || isLoad || isLr || isSc || isBlockLoad || blkCopy ||
-+      isClassify || useMdu)
++      isClassify || useMdu || isSemiTrap)
 +  val outSingle = out.wbEn && !useMdu && out.exc === WuqingExc.NONE.U &&
 +    !outBlock && !isRrrr && !isMem &&
 +    c.cfx === WuqingCfx.NONE.U && c.ctrl === WuqingCtrlKind.NONE.U &&
@@ -724,8 +731,8 @@ index 0000000..60e4ef7
 +  out.dstInfo.single := outSingle
 +  out.dstInfo.block := outBlock && outDstEn
 +  out.dstInfo.two := isRrrr && !outBlock && outDstEn
-+  out.dstInfo.grp0 := d0g
-+  out.dstInfo.idx0 := outD0
++  out.dstInfo.grp0 := Mux(isSemiTrap, WuqingRegGrp.RD.U, d0g)
++  out.dstInfo.idx0 := Mux(isSemiTrap, 8.U, outD0)
 +  out.dstInfo.grp1 := d1g
 +  out.dstInfo.idx1 := d1
 +  out.dstInfo.blkCount := blkCount

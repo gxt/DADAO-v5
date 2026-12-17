@@ -16,13 +16,13 @@ The session is a real interactive terminal (not a pre-scripted pty command);
 the shell's ``exit N`` is propagated as this program's exit status.
 
 Core profiles:
-  wuming   uses the delivered Wuming Vast Linux artifact baseline; image and
-           initramfs default to the pinned minifs Linux image.
-  wuqing   same interface, reserved for the Wuqing Vast FPGA Linux bit.  That
-           bit is delivered with the Wuqing bring-up: until it is wired into
-           the profile, pass ``--bit <path> --expect-bit-md5 <md5>`` (and the
-           image/initramfs if different).  Missing artifacts are reported
-           explicitly.
+  wuming   uses the delivered Wuming Vast Linux bit and shared minifs image
+           baseline pinned in the board runner profile.
+  wuqing   same interface and same shared image/initramfs, pinned to the
+           Wuqing Vast FPGA Linux bit (WuqingVastFPGAConfig).  ``--bit`` /
+           ``--expect-bit-md5`` (and the image/initramfs overrides) remain
+           available; missing or mismatched artifacts are reported explicitly
+           without falling back to another core's bit.
 
 ``--print-plan`` performs no hardware/ssh action: it prints the controller
 command, the scp staging list, the fire-side program and host commands, the
@@ -208,15 +208,16 @@ def _make_parser() -> argparse.ArgumentParser:
     epilog = (
         "Examples:\n"
         "  make fpga-linux-shell CORE=wuming\n"
-        "  make fpga-linux-shell CORE=wuming FPGA_LINUX_SHELL_ARGS=\"--print-plan\"\n"
+        "  make fpga-linux-shell CORE=wuqing\n"
+        "  make fpga-linux-shell CORE=wuqing FPGA_LINUX_SHELL_ARGS=\"--print-plan\"\n"
         "  python3 tdd/unit/host/fpga_linux_shell.py --core wuming --print-plan\n"
-        "  python3 tdd/unit/host/fpga_linux_shell.py --core wuqing \\\n"
-        "      --bit <wuqing-bit> --expect-bit-md5 <md5> --print-plan\n"
+        "  python3 tdd/unit/host/fpga_linux_shell.py --core wuqing --print-plan\n"
+        "  python3 tdd/unit/host/fpga_linux_shell.py --help\n"
         "\n"
-        "Run from the controller checkout.  CORE=wuming uses the delivered\n"
-        "Wuming Vast Linux artifacts; CORE=wuqing has the same interface and\n"
-        "requires the Wuqing Vast Linux bit (the Wuqing bring-up wires the\n"
-        "profile default, or pass --bit/--expect-bit-md5 explicitly).")
+        "Run from the controller checkout.  CORE=wuming pins the delivered\n"
+        "Wuming Vast Linux bit; CORE=wuqing pins the Wuqing Vast Linux bit.\n"
+        "Both share the pinned minifs Linux image/initramfs; --bit/--image/\n"
+        "--initramfs and --expect-*-md5 override the profile defaults.")
     ap = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
         epilog=epilog,
