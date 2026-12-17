@@ -8,8 +8,9 @@
 `power_vast.py` 的**同一张探针表**生成，签名流与 QEMU/gem5 逐槽同源比对。
 
 RTL 侧的差异（`gen_power_rtl.py` 文件头）：故障走固件 hmon
-（hmon 数据页 `+0x00` / `+0x18`，`HMON_FRAME_*`），测试体固定交付为
-`cfx_power`（cfx63）/hypv（无 U/S 进入链）⇒ `arch-power-001` 只跑一次。
+（hmon 数据页 `+0x00` / `+0x18`，`HMON_FRAME_*`），测试体以 cfx_power（cfx63）
+/hypv 交付；`arch-power-001` 的 hmon/smon/umon 三模式由生成文本经 `cfx_hmon`
+模式行降模式（`gen_power_rtl.py:_mode_enter`）。
 
 `--write-side`跑 `cfx_power ctrl` 的写侧：写 0 被接受 +
 读 ⇒ `CFXREG`，以及 bit0/1/2 ⇒ 结束仿真（复位 = 结束 + harness 重启）。
@@ -76,7 +77,8 @@ def _run(cmd, timeout=120):
         return -2, (exc.stdout or b"").decode("utf-8", "replace")
 
 
-def build(case_id: str, work: Path, bin_dir: Path = None) -> Path:
+def build(case_id: str, work: Path, bin_dir: Path = None,
+          mode: str = "hmon") -> Path:
     gen = _load_gen()
     carrier = gen.load_carrier()
     if (case_id != "diagnose" and case_id != "write0"
@@ -91,7 +93,8 @@ def build(case_id: str, work: Path, bin_dir: Path = None) -> Path:
         if not path.is_file():
             raise SetupError("缺件 %s（make install-host）" % path)
     work.mkdir(parents=True, exist_ok=True)
-    asm = work / ("power_%s.S" % case_id)
+    suffix = "" if mode == "hmon" else "_%s" % mode
+    asm = work / ("power_%s%s.S" % (case_id, suffix))
     if case_id == "diagnose":
         text = gen.render_diagnose()
     elif case_id == "write0":
@@ -99,14 +102,14 @@ def build(case_id: str, work: Path, bin_dir: Path = None) -> Path:
     elif case_id in [e[0] for e in gen.POWER_ACTIONS]:
         text = gen.render_power_action(case_id)
     else:
-        text = gen.render(case_id)
+        text = gen.render(case_id, mode)
     asm.write_text(text, encoding="utf-8")
-    obj = work / ("power_%s.o" % case_id)
+    obj = work / ("power_%s%s.o" % (case_id, suffix))
     rc, out = _run([str(llvm_mc), "--triple=dadao-unknown-elf", "-filetype=obj",
                     "-I", str(_REPO), str(asm), "-o", str(obj)])
     if rc != 0:
         raise SetupError("llvm-mc 失败 rc=%d: %s" % (rc, out[-600:]))
-    elf = work / ("power_%s.elf" % case_id)
+    elf = work / ("power_%s%s.elf" % (case_id, suffix))
     rc, out = _run([str(ld_lld), "-T", str(LDS), str(obj), "-o", str(elf)])
     if rc != 0:
         raise SetupError("ld.lld 失败 rc=%d: %s" % (rc, out[-600:]))
@@ -156,64 +159,97 @@ def selfcheck() -> int:
     names = {carrier.cfx_codes()["power"]: "cfx_power",
              carrier.cfx_codes()["hmon"]: "cfx_hmon"}
     for case_id in carrier.CASES:
-        text = gen.render(case_id)
         table = carrier.slot_table(case_id)
         want = carrier.expected_values(case_id)
-        n_rec = text.count("__REC")
-        if n_rec != len(table):
-            problems.append("%s: __REC %d ≠ %d 个槽" % (case_id, n_rec,
-                                                        len(table)))
-            continue
-        # 槽序核对：把生成文本里的 cfx2rd/cfx2rc 目标按顺序抽出来比对。
-        reads, writes = [], []
-        for line in text.splitlines():
-            items = line.strip().split("\t")
-            if len(items) < 2:
+        for mode in carrier.CASE_MODES[case_id]:
+            text = gen.render(case_id, mode)
+            n_rec = text.count("__REC")
+            if n_rec != len(table):
+                problems.append("%s/%s: __REC %d ≠ %d 个槽"
+                                % (case_id, mode, n_rec, len(table)))
                 continue
-            mnemonic = items[0]
-            operands = [x.strip() for x in items[1].split(",")]
-            if len(operands) < 4:       # 只关心 cfx2rd/cfx2rc 的四操作数形式
-                continue
-            target = ", ".join(operands[:3])
-            if mnemonic == "cfx2rd" and (
-                    "cfx_power" in target or "cfx_hmon" in target):
-                reads.append(target)
-            elif mnemonic == "cfx2rc" and (
-                    "cfx_power" in target or "cfx_hmon" in target):
-                writes.append(target)
-        exp_reads, exp_writes = [], []
-        for _, _, spec in table:
-            target = "%s, cg%d, rc%d" % (names[spec[1]], spec[2], spec[3])
-            if spec[0] == "rw":
-                exp_writes.append(target)
-                exp_reads.append(target)
-            elif spec[0] in ("fault_wr", "wr_ok"):
-                exp_writes.append(target)
-            else:                       # reg / ip_in_rom / fault_rd
-                exp_reads.append(target)
-        if reads != exp_reads or writes != exp_writes:
-            problems.append("%s: 生成文本的 cfx2rd/cfx2rc 目标与探针表不一致"
-                            "（读 %r vs %r；写 %r vs %r）"
-                            % (case_id, reads, exp_reads, writes, exp_writes))
-        else:
-            print("  PASS  %s: %d 槽，__REC 与 cfx2rd/cfx2rc 目标逐一对应；"
-                  "期望 %s" % (case_id, len(table),
-                               ", ".join("%#x" % v for v in want)))
-        # 故障面每槽必须「清 cause 槽 + 读 cause 槽」各一次（不靠残留值），
-        # 且入口把回落点设成 abort（意外异常 ⇒ __EXIT 126，不是 PASS）。
-        # `wr_ok`（写被接受）也走同一条原因槽通道。
-        n_fault = sum(1 for _, _, s in table
-                      if s[0] in ("fault_rd", "fault_wr", "wr_ok"))
-        if text.count("[rb20, HMON_FRAME_CAUSE_ID]") != 2 * n_fault:
-            problems.append("%s: cause 槽访问 %d 次 ≠ 2 × %d 个故障槽"
-                            % (case_id, text.count("[rb20, HMON_FRAME_CAUSE_ID]"), n_fault))
-        if text.count("[rb20, HMON_FRAME_RETURN]") != n_fault + 1:
-            problems.append("%s: 回落点写入 %d 次 ≠ %d 个故障槽 + 1（入口 abort）"
-                            % (case_id, text.count("[rb20, HMON_FRAME_RETURN]"), n_fault))
-        if n_fault and "abort:" not in text:
-            problems.append("%s: 有故障槽但缺 `abort` 回落点" % case_id)
-        if "__EXIT\t126" not in text:
-            problems.append("%s: 缺 fail-closed 退出（__EXIT 126）" % case_id)
+            # 槽序核对：把生成文本里的 cfx2rd/cfx2rc 目标按顺序抽出来比对。
+            reads, writes = [], []
+            for line in text.splitlines():
+                items = line.strip().split("\t")
+                if len(items) < 2:
+                    continue
+                mnemonic = items[0]
+                operands = [x.strip() for x in items[1].split(",")]
+                if len(operands) < 4:       # 只关心 cfx2rd/cfx2rc 的四操作数形式
+                    continue
+                target = ", ".join(operands[:3])
+                if mnemonic == "cfx2rd" and (
+                        "cfx_power" in target or "cfx_hmon" in target):
+                    reads.append(target)
+                elif mnemonic == "cfx2rc" and (
+                        "cfx_power" in target or "cfx_hmon" in target):
+                    writes.append(target)
+            exp_reads, exp_writes = [], []
+            for _, _, spec in table:
+                target = "%s, cg%d, rc%d" % (names[spec[1]], spec[2], spec[3])
+                if spec[0] == "rw":
+                    exp_writes.append(target)
+                    exp_reads.append(target)
+                elif spec[0] in ("fault_wr", "wr_ok"):
+                    exp_writes.append(target)
+                else:                       # reg / ip_in_rom / fault_rd
+                    exp_reads.append(target)
+            if mode != "hmon":
+                # 模式切换自身的 cfx_hmon/cfx_power 写读（cg3 rc12/rc14/rc15）
+                extra_r = ["cfx_power, cg3, rc12"] if mode == "smon" else []
+                extra_w = ["cfx_hmon, cg2, rc15" if mode == "smon"
+                           else "cfx_hmon, cg0, rc15",
+                           "cfx_hmon, cg2, rc14" if mode == "smon"
+                           else "cfx_hmon, cg0, rc14",
+                           "cfx_hmon, cg3, rc15", "cfx_hmon, cg3, rc14"]
+                if mode == "smon":
+                    extra_w += ["cfx_power, cg3, rc12"]
+                # 校验不依赖顺序细节：比槽面必须逐项出现且计数正确
+                for t in exp_reads + extra_r:
+                    if reads.count(t) < exp_reads.count(t) + extra_r.count(t):
+                        problems.append("%s/%s: 生成文本缺读 %s"
+                                        % (case_id, mode, t))
+                for t in exp_writes + extra_w:
+                    if writes.count(t) < exp_writes.count(t) + extra_w.count(t):
+                        problems.append("%s/%s: 生成文本缺写 %s"
+                                        % (case_id, mode, t))
+                if ("pwr_mode_entry" not in text
+                        or "pwr_hypv_ret" not in text):
+                    problems.append("%s/%s: 缺模式切换入口/返回标签"
+                                    % (case_id, mode))
+                if mode == "smon" and "cfx_power, cg3, rc12" not in text:
+                    problems.append("%s/smon: 缺 cg_reg_deleg 放行" % case_id)
+            elif reads != exp_reads or writes != exp_writes:
+                problems.append("%s/%s: 生成文本的 cfx2rd/cfx2rc 目标与探针表"
+                                "不一致（读 %r vs %r；写 %r vs %r）"
+                                % (case_id, mode, reads, exp_reads, writes,
+                                   exp_writes))
+            else:
+                print("  PASS  %s/%s: %d 槽，__REC 与 cfx2rd/cfx2rc 目标逐一对应；"
+                      "期望 %s" % (case_id, mode, len(table),
+                                   ", ".join("%#x" % v for v in want)))
+            # 故障面每槽必须「清 cause 槽 + 读 cause 槽」各一次（不靠残留值），
+            # 且入口把回落点设成 abort（意外异常 ⇒ __EXIT 126，不是 PASS）。
+            # `wr_ok`（写被接受）也走同一条原因槽通道。
+            n_fault = sum(1 for _, _, s in table
+                          if s[0] in ("fault_rd", "fault_wr", "wr_ok"))
+            if text.count("[rb20, HMON_FRAME_CAUSE_ID]") != 2 * n_fault:
+                problems.append("%s/%s: cause 槽访问 %d 次 ≠ 2 × %d 个故障槽"
+                                % (case_id, mode,
+                                   text.count("[rb20, HMON_FRAME_CAUSE_ID]"),
+                                   n_fault))
+            if text.count("[rb20, HMON_FRAME_RETURN]") != n_fault + 1:
+                problems.append("%s/%s: 回落点写入 %d 次 ≠ %d 个故障槽 + 1（入口 abort）"
+                                % (case_id, mode,
+                                   text.count("[rb20, HMON_FRAME_RETURN]"),
+                                   n_fault))
+            if n_fault and "abort:" not in text:
+                problems.append("%s/%s: 有故障槽但缺 `abort` 回落点"
+                                % (case_id, mode))
+            if "__EXIT\t126" not in text:
+                problems.append("%s/%s: 缺 fail-closed 退出（__EXIT 126）"
+                                % (case_id, mode))
 
         # 板级载荷：同一槽表、**无 semihosting** 的收尾
         # （写 EXIT_BLOCK 后自锁）；semihost 变体只用于上板前仿真预演。
@@ -332,19 +368,24 @@ def declared_divergences(case_id: str) -> dict:
 
 
 def run_case(case_id: str, sim: Path, work: Path, timeout: int,
-             bin_dir: Path = None) -> int:
+             bin_dir: Path = None, mode: str = "hmon") -> int:
     gen = _load_gen()
     carrier = gen.load_carrier()
     if case_id not in carrier.CASES:
         print("check_power_rtl: 未知 case %r（允许 %s）"
               % (case_id, list(carrier.CASES)), file=sys.stderr)
         return 2
+    if mode not in carrier.CASE_MODES[case_id]:
+        print("check_power_rtl: %s 不允许 --mode %s（允许 %s）"
+              % (case_id, mode, list(carrier.CASE_MODES[case_id])),
+              file=sys.stderr)
+        return 2
     if not sim.is_file():
         raise SetupError("缺 RTL 仿真器: %s（--sim 或 chipyard Vast 构建）" % sim)
-    elf = build(case_id, work, bin_dir)
+    elf = build(case_id, work, bin_dir, mode)
     outdir = work / "sim"
     result = chipyard_engine.run(str(elf), str(outdir), sim=str(sim),
-                                 timeout=timeout)
+                                 timeout=timeout, verbose=True)
     want = carrier.expected_values(case_id)
     problems = []
     if result.get("timed_out"):
@@ -361,6 +402,23 @@ def run_case(case_id: str, sim: Path, work: Path, timeout: int,
         problems.append("仿真器二进制 md5 前后不一致: %r -> %r"
                         % (result.get("sim_md5_before"),
                            result.get("sim_md5_after")))
+    # 运行模式由 `+verbose` 的 cfx2 trace 现场观测（不由探针自述）：
+    # cfx_power（ha=63）的访问只出现在 mid 槽（pre/post 只访问 cfx_hmon），
+    # 其 mode= 必须等于请求模式（`sdd/spec/Kaiwu` 的 2 bit 编码）。
+    mode_code = {"hmon": 3, "smon": 2, "umon": 0}[mode]
+    sim_text = result.get("sim_text") or ""
+    power_modes = set()
+    for ha, cg, rc, traced in re.findall(
+            r"(?:WumingCore|WuqingCore): cfx2 .*?\bha=\s*(\d+)\s+cg=\s*(\d+) "
+            r"rc=\s*(\d+).*?\bmode=\s*(\d+)", sim_text):
+        # cg3 rc12 是 smon 的 cg_reg_deleg 放行/还原（仍在 hypv 执行）,
+        # 不属于探针槽；其它 cfx_power 访问（cg6/7/8）全在目标模式。
+        if int(ha) == 63 and not (int(cg) == 3 and int(rc) == 12):
+            power_modes.add(int(traced))
+    if power_modes != {mode_code}:
+        problems.append("运行模式未观测到：期望 cfx_power 槽访问 mode=%d"
+                        "（至少一条），实际 %r" % (mode_code,
+                                                sorted(power_modes)))
     blob = result.get("semiout") or b""
     # 落一份签名流给逐槽比对用（QEMU/gem5 侧的流在 run_arch 的
     # `<work>/<case>/<platform>/signature.bin`）。
@@ -411,8 +469,9 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
        与 QEMU/gem5 的 `power_ctrl_write0_ok` 槽同场景）；
     2. `poweroff`/`hard-reset`/`soft-reset`：写 bit0/1/2 ⇒ **结束仿真**
        （rc=0、无 `*** FAILED ***`、无 `SYS_EXIT`；`+verbose` 的
-       `WumingCore: power ... action=<n>` 指明动作）。复位 = 结束 + harness
-       重启（gem5 同口径）。
+       `WumingCore: power ... action=<n>` 指明动作；Wuqing Vast 无该事件行，
+       改由 `+verbose` 的 cfx2 写 trace（写被接受 + wdata）+ 干净停核断言）。
+       复位 = 结束 + harness 重启（gem5 同口径）。
 
     退出码：0 全过；1 判据失败；2 缺件/配置。
     """
@@ -471,11 +530,12 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
         # `+verbose` 的 cfx2 行现场断言（`ok=true` 就是 `writeOk`）。
         # `WumingCore: cfx2 ... ha=<n> cg= 8 rc= 1 write=1 ok=1 ...`
         accepted = re.compile(
-            r"WumingCore: cfx2 .*\bha=\s*%d cg=\s*8 rc=\s*1 "
-            r"write=1 ok=1\b" % power)
+            r"(?:WumingCore|WuqingCore): cfx2 .*\bha=\s*%d cg=\s*8 rc=\s*1 "
+            r"write=1 ok=1\b.*\bwdata=0x0*%x\b" % (power, value))
         if not accepted.search(text):
             problems.append("%s: 缺「写被接受」的 cfx2 trace（ha=%d cg=8 "
-                            "rc=1 write=1 ok=1）" % (name, power))
+                            "rc=1 write=1 ok=1 wdata=%#x）"
+                            % (name, power, value))
         if res.get("timed_out"):
             problems.append("%s: 仿真超时（%ds，仿真没结束）" % (name, timeout))
         if res.get("rc") != 0:
@@ -486,18 +546,28 @@ def run_write_probes(sim: Path, work: Path, timeout: int,
                             % name)
         if "[WumingSemi] SYS_EXIT" in text:
             problems.append("%s: 走了 SYS_EXIT（不是 power 动作结束）" % name)
-        if "WumingCore: power" not in text:
+        events = [int(x) for x in re.findall(
+            r"(?:WumingCore|WuqingCore): power .*\baction=(\d+)", text)]
+        if events:
+            if events != [action]:
+                problems.append("%s: 事件行的 action 不是 %d（内部编码 0/1/2）"
+                                % (name, action))
+        elif "WuqingCore:" in text:
+            # Wuqing Vast 未输出 power 事件行；cfx2 写 trace + 干净停核
+            # （无 SYS_EXIT / 无 FAILED / rc=0）已证明动作生效，映射沿用
+            # Wuming 侧同一 GewuFile 实现的核对结果。
+            print("  NOTE   rtl        %-22s WuqingCore 无 power 事件行；"
+                  "以 cfx2 写 trace（wdata=%#x）+ 干净停核判" % (name, value))
+        else:
             problems.append("%s: 缺 `WumingCore: power` 事件行（+verbose）"
                             % name)
-        elif "action=%d" % action not in text:
-            problems.append("%s: 事件行的 action 不是 %d（内部编码 0/1/2）"
-                            % (name, action))
         print("  %-4s rtl        %-22s rc=%s ended=%s action=%s"
               % ("PASS" if len(problems) == n_before else "FAIL", name,
                  res.get("rc"),
                  "no-SYS_EXIT" if "[WumingSemi] SYS_EXIT" not in text
                  else "SYS_EXIT",
-                 "yes" if "WumingCore: power" in text else "missing"))
+                 "yes" if events else ("cfx2-wdata" if "WuqingCore:" in text
+                                       else "missing")))
 
     print("-" * 72)
     if problems:
@@ -525,19 +595,20 @@ def main(argv=None) -> int:
                          "结束仿真）")
     ap.add_argument("--selfcheck", action="store_true")
     # `run_arch --platforms chipyard` 的 driver 承载固定传 `--signature-out`，
-    # 多模式用例再传 `--mode`（`tdd/arch/common/platform.py:210/224`）。本载体
-    # 只有 hypv 一条腿（无 U/S 进入链）⇒ `--mode hmon` 接受；其它模式显式拒绝，
-    # 不得静默按 hmon 跑。
+    # 多模式用例再传 `--mode`（`tdd/arch/common/platform.py:210/224`）。
+    # `arch-power-001` 支持 hmon/smon/umon；`--diagnose`/`--write-side` 与
+    # `arch-power-002` 只定义在 hypv，其它模式显式拒绝，不得静默按 hmon 跑。
     ap.add_argument("--signature-out", default=None,
                     help="把本平台的签名流复制到该路径（run_arch 的契约）")
     ap.add_argument("--mode", default="hmon",
-                    help="运行模式；本载体只有 hmon（hypv），其它模式显式失败")
+                    help="运行模式（arch-power-001 支持 hmon/smon/umon；"
+                         "arch-power-002 与 --diagnose/--write-side 只 hmon）")
     args = ap.parse_args(argv)
     if args.selfcheck:
         return selfcheck()
-    if args.mode != "hmon":
-        print("check_power_rtl: 本 RTL 载体只有 hmon（cfx_power/hypv，无 "
-              "U/S 进入链）；--mode %s 不可承载" % args.mode, file=sys.stderr)
+    if args.mode != "hmon" and (args.diagnose or args.write_side):
+        print("check_power_rtl: --diagnose/--write-side 只定义在 hmon；"
+              "--mode %s 不可承载" % args.mode, file=sys.stderr)
         return 2
     if not args.only and not args.diagnose and not args.write_side:
         print("check_power_rtl: --only / --diagnose / --write-side 必填",
@@ -557,7 +628,7 @@ def main(argv=None) -> int:
             return run_write_probes(Path(args.sim).resolve(), work,
                                     args.timeout, bin_dir)
         rc = run_case(args.only, Path(args.sim).resolve(), work, args.timeout,
-                      bin_dir=bin_dir)
+                      bin_dir=bin_dir, mode=args.mode)
         if args.signature_out and (work / "signature.bin").is_file():
             import shutil
             shutil.copyfile(work / "signature.bin", args.signature_out)

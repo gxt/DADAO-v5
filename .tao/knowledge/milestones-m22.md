@@ -35,12 +35,12 @@
 
 | 编号 | 派单时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m22-testcases-010 | 2026-12-17 07:50 | 8–16 h | Wuqing Vast RTL 功能验证：Vast 代表集/cfx/权限/异步/缓存与 QEMU 对拍 + 继承用例 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 一句改动 |
 | --- | --- | --- |
+| m22-testcases-010 | 2026-12-17 08:37 | Wuqing Vast RTL 三平台验证 59 PASS/41 GAP/0 FAIL + inst 50/50；power 三模式承载，注入/门控绿 |
 | m22-chipyard-024 | 2026-12-17 07:50 | Wuqing Vast 唯一 FPGA config + 50MHz bit（WNS 核组+1.925/全+0.126）+ 板上 marker/semihost/arch 冒烟 PASS |
 | m22-chipyard-023 | 2026-12-17 04:25 | Wuqing Vast 核心接入：VM/TLB/PTW + 64KiB L1/Gewu Vast 面；elab/structure/smoke/Tiny 7/7 PASS |
 | m22-linux-004 | 2026-12-17 01:40 | FPGA Linux 基本命令板级回归 + 显式交互 shell 入口（wuming 20/20、真 tty rc=7、--print-plan/Make 目标；wuqing 待 005 接通） |

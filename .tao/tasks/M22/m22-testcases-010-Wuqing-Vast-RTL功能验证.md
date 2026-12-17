@@ -6,7 +6,7 @@
 **可并行分片**：是（仅测试驱动/用例/tdd 数据与验证脚本，和 024 的 chipyard config/综合文件不相交；若需改 `run_arch`/驱动公共入口须串行协调）
 **预估**：8–16 h
 **档位**：大改（RTL 功能验证/用例，复核 ≤60 min）
-**状态**：待开始
+**状态**：已验证
 **派发条件**：无
 
 ## 背景
@@ -47,10 +47,38 @@
 
 ## 完成区
 
-**测试结果**：
-**修改文件**：
-**验收结果**：
-**新发现/坑**：
-**遗留问题**：
+**测试结果**：运行期证据目录内 `run.sh` 默认段 28/28 PASS、rc=0：`run_arch --self-test`/`check_power_rtl --selfcheck`；QEMU hmon 全量 49/49；三平台矩阵（`WuqingVastConfig` chipyard + QEMU + gem5）100 case-mode 全 PASS（59 三平台一致 PASS + 41 登记 GAP：`arch-cache-004` 1 + `arch-ptw-*` smon/umon 各 20 的 DIV-09/RTL 模式缺口；0 FAIL）；`tdd/inst` 代表集 50/50 镜像（WuqingTiny+QEMU，含链例+故障链）逐字节一致；按需探针 cfx02_regs 179 记录、cfx5_regs 22、cfx5_maint 31 记录/131 缓存事件、escape、cfx_blk 边界（RTL CFXREG=0x4）、`check_power_rtl --write-side` 全 PASS；`board_cfx_run --selftest` 与 `--sim-preflight`（power/hmon）PASS；L1 9 门控 + manifests/patch-tree/source-state/scope/task-number/git-diff-check rc=0。`run.sh --inject` rc=0：I1 破坏 `cache_oracle` 期望→`arch-cache-001` 红（槽 6/7）→`cp`+md5 还原→绿；I2 破坏 power smon deleg→`arch-power-001 --mode smon` 红→还原→绿；默认/注入 phase 目录与备份独立。
+**修改文件**：`tdd/arch/power/gen_power_rtl.py`、`tdd/arch/power/check_power_rtl.py`、`tdd/arch/README.md`、`tdd/arch/cache/README.md`、本任务书。
+**验收结果**：① Wuqing Vast 代表集逐类 PASS/rc：cfx0/2/3/4/5/15/32/62/63 及 cfx33 边界；`tdd/arch.yaml` 驱动用例在 hmon/smon/umon 允许集逐条 `run.json` 三平台对照（qemu/gem5/chipyard），期望取自 `expected.yaml`/`cache_oracle.py`/`power_vast.py` 契约派生，无 Wuqing 单独期望。② 启动链/权限/异步重点：`arch-smon-001/002`（hmon→smon/窗口/页表/权限）、`arch-umon-011/012/013`（S/U/H 模式转换）、`arch-hart-004`（lr→异步 TIMER→sc、runMode/prev_cfx）、`arch-pmem-001/002/003`（DMA+D-cache 维护/同界源）、`arch-cache-001/002/003` 三模式（I/D 64KiB 维护+PTW 协同）、`arch-ptw-022/023`（连续/嵌套 monitor 进入）、`arch-power-001` 三模式（RTL 新增，模式由 cfx2 trace 现场观测）；`cfx2rd/cfx2rc` 仲裁由 cfx02_regs 与三模式用例覆盖；cfx_blk（cfxha 33）实测 RTL 未实现 ⇒ CFXREG。③ 可达 FAIL/门控：I1/I2 均红→`cp`+md5 还原→绿，`check-patch-tree`/`--source-state`（私有源）rc=0，9 门控+manifests rc=0；未改 `sdd/spec`/`sdd/contracts`、RTL/Gewu、Linux 镜像/guest ABI；未提交 git。④ 板级：本任务未新增烧录；024 的唯一 50MHz bit（md5 `a0d2203e7f7ed5f6fcdc307007f36eed`）已完成 power/hmon/semihost 最小冒烟，完整 Wuqing Vast Linux/基本命令由 `m22-linux-005` 承接，必要时板级单例可由 005/024 carrier 复用 `board_cfx_run.py`。
+**新发现/坑**：① 既有 RTL power 载体只出 hmon，本次补 smon/umon（经 `cfx_hmon` 模式行降模式、smon 放行 `cfx_power cg3 rc12`、收尾还原），并用 `+verbose` cfx2 `mode=` 现场观测（排除 deleg 放行/还原的 cg3 rc12 行）；② Wuqing Vast `+verbose` 无 `WumingCore: power` 事件行，`check_power_rtl --write-side` 改为接受 `(?:WumingCore|WuqingCore): cfx2` 并核 `wdata` + 干净停核判（不改 RTL，保持 024 bit 绑定）；③ Wuqing Vast RTL 无 cfx33/cfx_blk（按 023/024 实现范围），访问实测 `CFXREG`，QEMU/gem5 已实现属实现范围 KNOWN-DIFF；④ 既有按需探针 `tdd/arch/umon/mode_entry.S` 仍用旧 `escape cfxHA, [..]` 语法、`check_mode_entry.py` 仍引用已删 `contract-see` 位图行，未纳入本次验证（S/U/H 由 arch-umon-011/012/013 等三模式覆盖）；⑤ `run_arch --list` 末行汇总会被按首列数字误计，证据脚本按 `NF>=7` 过滤（未改产品工具）。
+**遗留问题**：① cfx_blk 在 Wuqing Vast RTL 未实现（交 M23/后续，非本任务缺陷）；② `mode_entry.S`/`check_mode_entry.py` 旧语法/旧契约位图未适配（非本任务引入，建议后续清理）；③ Wuqing Vast 无 power action 事件 trace（写侧已用写 trace+干净停核覆盖，未改 RTL 以避免 024 bit 绑定漂移）；④ 未提交 git；板级完整链路归 `m22-linux-005`。
 
 ## 审阅记录
+
+### 第 1 轮 engineer 自审
+
+逐行审查 `gen_power_rtl.py` 的 `_mode_enter`/三阶段槽发射与寄存器/权限/标签、`check_power_rtl.py` 的 mode 参数/驱动/selfcheck/写侧 trace 判据、README 变更与证据脚本（矩阵并行、Tiny 校验、探针、注入备份与还原），并核对期望来源、注释与门控。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 RTL power 三模式初版只比签名、未现场观测运行模式（smon/umon 可能仍以 hypv 跑而假绿） | ✅已修 | `check_power_rtl.run_case` 加 `verbose=True`，解析 `(?:WumingCore\|WuqingCore): cfx2 ... mode=`，要求 cfx_power 非 deleg 槽访问的 mode 恰为请求模式 | `arch-power-001` hmon/smon/umon（Wuqing 与 Wuming）全 PASS；运行期日志 `mode=2/0` |
+| F2 I2 注入写 `0x0` 到 `cg_reg_deleg` 因 bit3 固定 1 读回仍 `0x8`，红路不可达（red_rc=0） | ✅已修 | 注入改写入 `0x18`（读回 `0x18` ≠ 期望 `0x8`），触发 `pwr_perm_fail` | 注入段 I2 red_rc=1、`cp`+md5 还原后 green_rc=0（md5 `ac81f3be…`） |
+| F3 `run.sh` 的 QEMU hmon 清单把 `--list` 末端汇总行计为 case（expected 50 vs 49） | ✅已修 | 列表 awk 加 `NF>=7` 过滤 | `qemu-hmon-count` PASS（49/49），默认段 rc=0 |
+| F4 `check_power_rtl --write-side` 硬编码 `WumingCore` 前缀/要求 `WumingCore: power`，Wuqing 上 6 项误红 | ✅已修 | 接受 `(?:WumingCore\|WuqingCore): cfx2` 并校验 `wdata`；Wuqing 无 power 事件行时以写 trace+干净停核判并打印 NOTE | Wuqing/Wuming `--write-side` 均 rc=0 |
+| F5 README/code docstring 仍写 RTL power 只跑一次、cfx63 未接 run_arch | ✅已修 | 更新 `tdd/arch/README.md`、`tdd/arch/cache/README.md`、两文件头注与 `--mode` 帮助 | `run_arch --self-test`、`check_power_rtl --selfcheck`、门控全 rc=0 |
+
+**自主审查结论**：改动限定在 `tdd/arch/power` 的 RTL 承载/驱动与两份 README、本任务书；新增 cfx_power RTL smon/umon 覆盖并现场观测模式，未改 `sdd/spec`/`sdd/contracts`、RTL/Gewu、Linux/BootROM；期望仍由契约派生；注释按规范只留契约指针/事实/不变量，无任务号与运行期路径；默认段、注入段、门控与私有源 patch/source-state 均真实执行且可失败；未提交 git；状态置待验收。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（均在任务 worktree 内执行，rc 为命令自身退出码）：
+- `run_arch --self-test` rc=0；`check_power_rtl --selfcheck` rc=0（含 arch-power-002/write0/diagnose/poweroff/hard-reset/soft-reset 全 PASS）。
+- 9 L1 门控（check-tests-index/check-dirs/check-no-residue/check-knowledge-refs/check-tasks/check-manifests-guard/check-index-blobs/check-component-changelog/check-run-artifacts）全 rc=0；`check-patch-tree`/`check-source-state`/`manifest-check`/`check_task_number_refs --check`/`git diff --check` 全 rc=0。
+- 独立反例注入（改 `check_power_rtl.py` 的 `mode_code` smon 2→3）：`arch-power-001 --mode smon` 红 rc=1 → `cp`+md5 还原（md5 `e3f1cd09…` 相等）→ 绿 rc=0。模式观测断言可达 FAIL。
+- 三平台矩阵抽样：`arch-power-001` hmon/smon/umon 三平台签名 md5 一致（`4f91aee3…`，312 B）；sim.log 现场观测 smon `mode=2`（35 条）/umon `mode=0`（35 条），非自述。
+- GAP 登记来源：`arch-cache-004` 在 `tdd/arch/cache/rtl-coverage.yaml`、`arch-ptw-*` smon/umon 在 `expected-divergences.yaml` DIV-09，均为既有登记（`m23-tdd-001` 引入），非本任务新增；GAP 只豁免 chipyard 侧，QEMU/gem5 仍逐槽判。
+- `cfx_blk` 探针：从 `contract-see.md` 现场派生 CFXREG bit，实测 slots=[0x4,0x4]，KNOWN-DIFF 在 `tdd/arch/README.md` 登记，未静默忽略。
+
+**约束核验**：5 变更文件与完成区一致（`git status -uall` ∪ `BASE..HEAD` 对账）；完成区 9 行 ≤30；无运行期路径（仅约束段提及临时目录）；无任务号注释；未改 `sdd/spec`/`sdd/contracts`（scope 检查 forbidden=[]）；未改 RTL/Gewu/Linux/ABI；未提交 git。
+
+**判决**：Accepted。非阻断 finding：`cfx_blk` KNOWN-DIFF 仅在 README 登记，未入 `expected-divergences.yaml`（因非矩阵 case，不阻断）；`mode_entry.S`/`check_mode_entry.py` 旧语法属既有遗留，非本任务引入。合并注意：BASE `6a7e63461` 与 master `c1ced5516` 仅 ledger 派单差异，无文件重叠，无需回放/重建；005 交接无重叠（本任务未改 50MHz bit）。

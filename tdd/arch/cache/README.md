@@ -4,7 +4,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `cfx5_regs.S` | `WumingVastConfig` 上的 cfx5 寄存器面探针：读 `cache_exist`/`cache_enable`，写读 `cache_enable`/`cache_addr_start`/`cache_addr_size`，`cache_ctrl` 的 no-op / 合法 / 非法编码，以及读 WO、写 RO、保留 rc 的 `CFXREG` |
+| `cfx5_regs.S` | Vast RTL（`WumingVastConfig`/`WuqingVastConfig`）上的 cfx5 寄存器面探针：读 `cache_exist`/`cache_enable`，写读 `cache_enable`/`cache_addr_start`/`cache_addr_size`，`cache_ctrl` 的 no-op / 合法 / 非法编码，以及读 WO、写 RO、保留 rc 的 `CFXREG` |
 | `cfx5_regs.lds` | 固定 `ENTRY` 布局 + 四个故障例的「回落点 = aip + 16」链接器回读断言 |
 | `check_cfx5_regs.py` | 独立判据：期望值现场取自 `sdd/contracts/contract-cache.md` / `contract-see.md` / `sdd/data/opcodes.yaml`；`--self-test` 对每条记录做可达 FAIL 证明 |
 | `cfx5_maint.S` | 维护命令探针：I 侧（clean no-op / invalidate 单行与区间 / flush）、D 侧（invalidate 丢弃脏行 / clean 写回 / flush 写回+删除；PA 单行、PA 区间、all）、`cache_enable=0` 不维护、无行/不可缓存 PA 无效果、非法编码 ⇒ `CFXREG`；D 侧真值以**取指端口**独立观测 |
@@ -26,7 +26,7 @@ python3 tdd/arch/cache/check_cfx5_maint.py \
     --stream cfx5_maint.out --log <sim log> --root <repo>
 ```
 
-`cfx5_maint.S` **只能**在 `WumingVastConfig` 上跑：`Kaiwu-Tiny` 不实现 cfx5
+`cfx5_maint.S` 在 Vast RTL（`WumingVastConfig`/`WuqingVastConfig`）上跑：`Kaiwu-Tiny` 不实现 cfx5
 （`contract-cache` CACHE-28）。探针自身在核内 SRAM（不经翻译、不进缓存），
 所以整侧 invalidate/flush 不会打断探针；代码行与数据行按 PA 落在 PA RAM，
 `+loadmem=` 装入初值。

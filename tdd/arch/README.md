@@ -7,6 +7,10 @@
   不含 Tiny、linux-user、jmon/llc/uart。
 - 判据：**同一用例在三平台逐槽签名一致**；期望值独立派生自 `sdd/spec/` 与
   `sdd/contracts/`，不从实现反推。
+- Wuqing Vast RTL（`WuqingVastConfig`）与 Wuming Vast 共用本目录 cfx 载体与期望；
+  `cfx_blk`（cfxha 33）在 Wuqing Vast RTL 未实现（访问 ⇒ `CFXREG`，与
+  `hdl/chipyard/README.md` 的实现范围一致），QEMU/gem5 已实现属 KNOWN-DIFF；
+  本目录不登记 cfx33 用例。
 - 门控：`tdd/arch.yaml` 的 `level: smoke` 代表集由 `run_arch.py` 在 L2/L3
   （`check-arch-smoke` / `check-arch`）现场派生并执行；full 与三平台差分按需/里程碑收口。
 
@@ -24,6 +28,8 @@ python3 tdd/arch/run_arch.py --list
 - `--cfx`：0/2/3/4/5/15/32/62/63，可逗号分隔；非法值退出 2。
 - `--level`：`smoke` / `full` / `all`（缺省）。按 `tdd/arch.yaml` 的 `level`
   **现场派生**代表集；所选集合为空 ⇒ 退出 2（fail-closed，不当作 vacuous 通过）。
+- `--chipyard-config`：Vast RTL 配置名（缺省 `WumingVastConfig`；可传
+  `WuqingVastConfig` 选 Wuqing Vast 仿真基线；`--chipyard-sim` 仍直接覆盖路径）。
 - `--platforms`：`qemu` / `gem5` / `chipyard` 逗号列表。`qemu` 与 `gem5`（driver 经
   `tdd/tools/parity/qemu_gem5_shim.py`，`-machine kaiwu-vast`）已接；
   `chipyard`（RTL）由 cfx 目录内的 `check_<cfx>_rtl.py` 承载（`kind: driver`，
@@ -183,16 +189,20 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
   （缺省 128 MiB，`DADAO_ARCH_DUMP_MAX` 调整，运行中即终止）+ 失败后截断
  （的教训：不复制「60 s + 全量 dump 写爆磁盘」的形态）。
 - **RTL 按需**：`gen_power_rtl.py` 从同一张探针表生成 `.S`，
-  `check_power_rtl.py` 经 `chipyard_engine` 在 `WumingVastConfig` 上跑并逐槽比对
-  （RTL 测试体固定 `cfx_power`/hypv ⇒ `arch-power-001` 只跑一次）。`run_arch.py`
-  的 chipyard 后端未接 cfx63，故 cfx63 的 RTL 仍不进 `run_arch` 的常规路径。
+  `check_power_rtl.py` 经 `chipyard_engine` 在 Vast RTL 上跑并逐槽比对
+  （测试体以 cfx_power/hypv 交付；`arch-power-001` 三模式：non-hmon 经
+  `cfx_hmon` 模式行降模式，smon 放行 `cfx_power cg3 rc12`，收尾回 hypv 并还原）。
+  该承载已接入 `run_arch.py` 的 chipyard 后端（`arch-power-001/002`；
+  `--chipyard-config WuqingVastConfig` 同口径）。
   `hdl/tools/chipyard/excp/prevcfx.S` 的检查点（`cfx_hmon cg5 rc1` 的 boot 保存值 =
   `cfx_power` 编号、RW 回读、还原）已并入同一张探针表（槽 0/34/35），不再有两套判据。
 - **RTL 写侧探针**：`check_power_rtl.py --write-side` 两条
   场景——`write0`（写 0 被接受、读同一寄存器 ⇒ `CFXREG`，两槽）与
   `poweroff`/`hard-reset`/`soft-reset`（写 bit0/1/2 ⇒ 仿真结束：rc=0、无
   `*** FAILED ***`、无 `SYS_EXIT`，`+verbose` 的 `WumingCore: power … action=<n>`
-  指明动作）。测试机没有真复位：bit1/2 与 gem5 `DADAO_POWER_*` 同口径 =
+  指明动作；Wuqing Vast 无该事件行，改以 `WuqingCore: cfx2` 写 trace
+  （写被接受 + `wdata`）+ 干净停核判）。测试机没有真复位：bit1/2 与 gem5
+  `DADAO_POWER_*` 同口径 =
   「结束仿真 + harness 重启」。`power_ctrl_tiny.S` 是同一行的 **Tiny profile
   门控**探针：`sdd/spec/Kaiwu` 明写 Tiny 未实现 ⇒ 写 0 也走故障链判 `CFXREG`
   （写被接受则 `SYS_EXIT(1)` 判红）。

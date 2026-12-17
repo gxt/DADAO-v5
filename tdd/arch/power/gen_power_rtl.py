@@ -12,8 +12,10 @@ RTL 与 QEMU/gem5 的差异只有「故障观察通道」与「运行模式」�
     hmon（cause 在 hmon 数据页 `+0x00`、回落点 `+0x18`；常量 = `machine-tiny.inc`
     的 `HMON_DATA_BASE`/`HMON_FRAME_*`，与 `tdd/arch/umon/cfx02_regs.S` /
     `hdl/tools/chipyard/excp/prevcfx.S` 同一约定）；
-  * 运行模式：RTL 的 BootROM 把测试体交付为 `cfx_power`（cfx63）/hypv，没有
-    U/S 进入链 ⇒ `arch-power-001` 只跑一次（相当于 hmon 那个镜像）。
+  * 运行模式：RTL 的 BootROM 把测试体交付为 cfx_power（cfx63）/hypv；
+    非 hmon 模式由生成文本在 pre 槽之后经 `cfx_hmon` 的模式行降模式（与
+    `power_vast.py` 同一协议：smon 放行 `cfx_power cg3 rc12` deleg，收尾回
+    hypv 后还原），mid 槽在目标模式执行、post 槽回 hypv 执行。
 
 用法：
   gen_power_rtl.py --only arch-power-001 --out PATH
@@ -85,16 +87,88 @@ def load_carrier():
     return module
 
 
-def render(case_id: str) -> str:
+def _mode_enter(mode: str) -> list:
+    """`hmon` 之外的运行模式切换（与 QEMU 载体同一协议）。
+
+    从 hypv（源 cfx = cfx_power）经 `trap cfx_hmon` 降模式；目标模式行的向量指回
+    `pwr_hypv_ret`（切回 hypv），hypv 行的向量指 `pwr_mode_entry`。smon 的
+    `cg` 访问需要 `cfx_power cg3 rc12`（`cg_reg_deleg`）放行（`DADAO-12`），
+    原值存 hmon 数据页 `+0x40`，回到 hypv 后还原并回读校验。
+    返回 `(入口块, 收尾块)`；失败路径跳 `pwr_perm_fail`（退出码 0xE3）。
+    """
+    row = 2 if mode == "smon" else 0
+    value = 2 if mode == "smon" else 0
+    head = []
+    if mode == "smon":
+        head += [
+            "\t@@ smon：打开 cfx_power cg3 rc12（cg_reg_deleg），保存原值",
+            "\tset.rb rb5, HMON_DATA_BASE + 0x40",
+            "\tcfx2rd\tcfx_power, cg3, rc12, rd5",
+            "\tst.o rd5, [rb5, 0]",
+            "\tset.rd rd6, 0x8",
+            "\tcfx2rc\tcfx_power, cg3, rc12, rd6",
+            "\tcfx2rd\tcfx_power, cg3, rc12, rd5",
+            "\tset.rd rd6, 0x8",
+            "\tcmp.uo\trd7, rd5, rd6",
+            "\tbr.nz {rd7}?, [rb0, pwr_perm_fail]",
+            "",
+        ]
+    head += [
+        "\t@@ cfx_hmon.%s 行：收尾回到 hypv 的 pwr_hypv_ret" % mode,
+        "\tset.rb rb2, pwr_hypv_ret",
+        "\trb2rd rd6, rb2, 1",
+        "\tcfx2rc\tcfx_hmon, cg%d, rc15, rd6" % row,
+        "\tset.rd rd6, 3",
+        "\tcfx2rc\tcfx_hmon, cg%d, rc14, rd6" % row,
+        "",
+        "\t@@ cfx_hmon.hypv 行：进入目标模式",
+        "\tset.rb rb2, pwr_mode_entry",
+        "\trb2rd rd6, rb2, 1",
+        "\tcfx2rc\tcfx_hmon, cg3, rc15, rd6",
+        "\tset.rd rd6, %d" % value,
+        "\tcfx2rc\tcfx_hmon, cg3, rc14, rd6",
+        "\ttrap cfx_hmon, 0",
+        "\tswym 0",
+        "pwr_mode_entry:",
+        "",
+    ]
+    tail = [
+        "\t@@ 回到 hypv：恢复平台 hmon 向量与 switch_run_mode，再还原 deleg",
+        "\ttrap cfx_hmon, 0",
+        "\tswym 0",
+        "pwr_hypv_ret:",
+        "\tset.rb rb2, HMON_BASE",
+        "\trb2rd rd6, rb2, 1",
+        "\tcfx2rc\tcfx_hmon, cg3, rc15, rd6",
+        "\tset.rd rd6, 3",
+        "\tcfx2rc\tcfx_hmon, cg3, rc14, rd6",
+    ]
+    if mode == "smon":
+        tail += [
+            "\tset.rb rb5, HMON_DATA_BASE + 0x40",
+            "\tld.o rd6, [rb5, 0]",
+            "\tcfx2rc\tcfx_power, cg3, rc12, rd6",
+            "\tcfx2rd\tcfx_power, cg3, rc12, rd5",
+            "\tcmp.uo\trd7, rd5, rd6",
+            "\tbr.nz {rd7}?, [rb0, pwr_perm_fail]",
+        ]
+    tail.append("")
+    return head, tail
+
+
+def render(case_id: str, mode: str = "hmon") -> str:
     carrier = load_carrier()
+    if mode not in carrier.MODES:
+        raise SystemExit("gen_power_rtl: 未知模式 %r（允许 %s）"
+                         % (mode, list(carrier.MODES)))
     table = carrier.slot_table(case_id)
     values = carrier.expected_values(case_id)
     lines = [
         "@@ 自动生成（tdd/arch/power/gen_power_rtl.py）"
         "——禁止手改。",
         "@@ 源：tdd/arch/power/power_vast.py 的探针表（与 QEMU/gem5 同一份）。",
-        "@@ case %s：%d 个槽，期望 %s" % (
-            case_id, len(values),
+        "@@ case %s mode %s：%d 个槽，期望 %s" % (
+            case_id, mode, len(values),
             ", ".join("%s=%#x" % (label, value)
                       for label, value in zip(carrier.slot_labels(case_id),
                                               values))),
@@ -108,13 +182,28 @@ def render(case_id: str) -> str:
         "\tst.o rb21, [rb20, HMON_FRAME_RETURN]\t@@ 任何未预期异常 ⇒ abort（fail-closed）",
         "",
     ]
-    for idx, (_, label, spec) in enumerate(table):
-        lines.append("\t@@ 槽 %d：%s（期望 %#x）"
-                     % (idx, label, values[idx]))
-        lines.extend(carrier.slot_asm(spec, idx))
-        lines.append("")
+
+    def emit_phase(phase: str) -> None:
+        for idx, (ph, label, spec) in enumerate(table):
+            if ph != phase:
+                continue
+            lines.append("\t@@ 槽 %d：%s（期望 %#x）"
+                         % (idx, label, values[idx]))
+            lines.extend(carrier.slot_asm(spec, idx))
+            lines.append("")
+
+    emit_phase("pre")
+    if mode != "hmon":
+        head, tail = _mode_enter(mode)
+        lines.extend(head)
+    emit_phase("mid")
+    if mode != "hmon":
+        lines.extend(tail)
+    emit_phase("post")
     lines += [
         "\t__TEST_END",
+        "pwr_perm_fail:",
+        "\t__EXIT\t0xE3",
         "abort:",
         "\t__EXIT\t126",
         "\t__TEST_SECTIONS",
