@@ -6,15 +6,3 @@
   status: closed
   closed_in: M22
   resolved_by: m22-chipyard-022（2026-12-16：smon_dma_prepare 清 sticky DONE/ERROR + 按 DONE/ERROR 等待；旧 bit semihost 3/60 0xC5 → 新 bit 60/60 PASS，marker 60/60；BootROM/bit 重建）
-
-- id: ISS-m22-002
-  scope:
-  - linux
-  - chipyard
-  milestone: M22
-  status: open
-  title: >-
-    【P3】Vast FPGA semihosting 实现层内部邮箱占 hmon SRAM `0x1800–0x1828`
-    （`m22-linux-002`；`bio`/spec 布局表把 `0x1800–0x1FFF` 列为保留全零，测试侧
-    `ENV_PERM_SAVE` 同偏移有先例，无零区门控断言）。属实现层偏离、未入规范；
-    后续需裁定登记/更新契约与 spec（版本号升级须用户认可），本任务未改 pen。
