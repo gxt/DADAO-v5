@@ -23,12 +23,12 @@
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
-| m24-fpga-002 | 2026-12-18 17:40 | 2026-12-18 17:40 | 1–2 h | Wuqing 候选 200MHz bit 上板测试（Linux 套件 + CFX，用户 2026-12-18 要求） |
 
 ## 已验证
 
 | 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
+| m24-fpga-002 | 2026-12-18 18:33 | 2026-12-18 17:40 | 53 min | Wuqing 候选 bit 上板：Linux 20/20 PASS、CFX arch-power/hmon PASS、md5 一致、pin 未改 |
 | m24-fpga-001 | 2026-12-18 13:29 | 2026-12-18 10:26 | 3 h 3 min | Wuqing Vast 200MHz MIG/AXI 时序诊断+重跑：全设计/200M +0.028/0 failing、50M +0.294；候选 bit 未替换交付 |
 | m24-chipyard-005 | 2026-12-18 11:40 | 2026-12-18 10:25 | 1 h 15 min | docs/core-* 区分 Kaiwu-Tiny/Vast 存储与拍数口径；修正 gem5 CPU/Wuqing RTL 过时描述 |
 | m24-chipyard-004 | 2026-12-18 10:52 | 2026-12-18 10:01 | 51 min | cfx_time 时基定为核 cycle（Vast 4 配置显式 CoreCycle，Divider 仅备选，文档口径同步） |
