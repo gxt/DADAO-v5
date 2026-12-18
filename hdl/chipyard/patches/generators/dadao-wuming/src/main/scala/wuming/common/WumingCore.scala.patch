@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..91d7832
+index 0000000..7c5e338
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3182 @@
+@@ -0,0 +1,3185 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -1407,8 +1407,11 @@ index 0000000..91d7832
 +  fpSlow.io.b := srcB
 +  // `execFault` is defined with the write-back block below; the same decode
 +  // test is spelled out here (a forward reference would read as null).
++  // An asynchronous delivery at this instruction boundary cancels the
++  // dispatch: the unit must not latch operands for an instruction that is
++  // abandoned, or its late `done` would be consumed by a later `sFpSlow`.
 +  fpSlow.io.start := state === sExec && d.isFpSlow &&
-+    !(d.ill || d.undi) && !cfxFault
++    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +
 +  // ---- roundToIntegral / scaleB -----------------------
 +  // Both are single-cycle, like the conversion and arithmetic families.  The
@@ -3118,7 +3121,7 @@ index 0000000..91d7832
 +  }
 +  // The multi-cycle FP operations report their dispatch and their
 +  // completion, so the instruction's cost is measurable from the trace.
-+  when(state === sExec && d.isFpSlow && !execFault && !cfxFault) {
++  when(state === sExec && d.isFpSlow && !execFault && !cfxFault && !asyncTake) {
 +    printf(p"WumingCore: fpslow ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} fo=${d.fpFo} start cycle=${traceCycle}\n")
 +  }
 +  // Start/done of the pipelined FMA.  The instruction's cost
