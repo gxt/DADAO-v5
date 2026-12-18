@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..95a05dd
+index 0000000..02346e3
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4815 @@
+@@ -0,0 +1,4841 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -405,11 +405,29 @@ index 0000000..95a05dd
 +#define DADAO_PTE_W          (1ULL << 6)
 +#define DADAO_PTE_R          (1ULL << 7)
 +
-+/* Page sizes (DADAO-12「超页的地址转换」/「普通页的地址转换」): 512 MiB superpage / 64 KiB page. */
++/* Page sizes (DADAO-12「超页的地址转换」/「普通页的地址转换」/「一级页表条目格式」): 512 MiB superpage / 64 KiB page / 8 KiB GPF fragment. */
 +#define DADAO_PAGE_SHIFT_SUPER   29
 +#define DADAO_PAGE_SHIFT_NORMAL  16
++#define DADAO_PAGE_SHIFT_FRAG    13
 +
 +#define DADAO_SIZE_MASK(log2)    ((1ULL << (log2)) - 1)
++
++/*
++ * Translation granularity handed to QEMU's softmmu TLB.  A QEMU TLB entry is
++ * one TARGET_PAGE_SIZE (64 KiB), while a DADAO normal page's GPF present bits
++ * are per 8 KiB fragment (DADAO-12「一级页表条目格式」).  A partial GPF is
++ * filled as a sub-page entry so QEMU re-enters tlb_fill on every access and
++ * the hit path checks the selected fragment instead of serving a missing
++ * fragment from the page-level fill.  A full GPF or a superpage (64 MiB SPF
++ * fragments, coarser than TARGET_PAGE_SIZE) keeps the whole-page fill.
++ */
++static vaddr dadao_tlb_fill_size(bool superpage, uint8_t frags)
++{
++    if (!superpage && frags != 0xFF) {
++        return 1u << DADAO_PAGE_SHIFT_FRAG;
++    }
++    return TARGET_PAGE_SIZE;
++}
 +
 +/* ── shadow D-cache data path (contract-cache CACHE-05/27/30) ──
 + *
@@ -1089,6 +1107,7 @@ index 0000000..95a05dd
 +    int ret;
 +    int prot;
 +    hwaddr paddr;
++    vaddr fill_size = TARGET_PAGE_SIZE;
 +
 +    /* IALIGN (DADAO-12「异常检查优先级」 item 1, checked *before* the fetch;「异常进入与异常退出」:
 +     * "IP 停留在非法地址").  The instruction-fetch path reaches this function
@@ -1214,6 +1233,8 @@ index 0000000..95a05dd
 +            }
 +            paddr = e->pa | (addr & DADAO_SIZE_MASK(e->size_log2));
 +            prot = dadao_tlb_prot(e);
++            fill_size = dadao_tlb_fill_size(
++                e->size_log2 == DADAO_PAGE_SHIFT_SUPER, e->frags);
 +            goto map;
 +        }
 +
@@ -1256,6 +1277,9 @@ index 0000000..95a05dd
 +            prot = ((leaf_pte & DADAO_PTE_R) ? PAGE_READ : 0) |
 +                   ((leaf_pte & DADAO_PTE_W) ? PAGE_WRITE : 0) |
 +                   ((leaf_pte & DADAO_PTE_X) ? PAGE_EXEC : 0);
++            fill_size = dadao_tlb_fill_size(
++                superpage,
++                (leaf_pte >> DADAO_PTE_FRAG_SHIFT) & 0xFF);
 +            goto map;
 +        }
 +        {
@@ -1279,6 +1303,8 @@ index 0000000..95a05dd
 +         * a load/fetch sets A, a store sets A/D. */
 +        dadao_tlb_touch(e, access_type);
 +        prot = dadao_tlb_prot(e);
++        fill_size = dadao_tlb_fill_size(
++            e->size_log2 == DADAO_PAGE_SHIFT_SUPER, e->frags);
 +        goto map;
 +    }
 +
@@ -1352,7 +1378,7 @@ index 0000000..95a05dd
 +    if (access_type != MMU_INST_FETCH) {
 +        paddr = dadao_dcache_redirect(env, paddr);
 +    }
-+    tlb_set_page(cs, address, paddr, prot, mmu_idx, TARGET_PAGE_SIZE);
++    tlb_set_page(cs, address, paddr, prot, mmu_idx, fill_size);
 +    return true;
 +}
 +#endif /* !CONFIG_USER_ONLY */

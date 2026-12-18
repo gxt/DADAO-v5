@@ -586,3 +586,7 @@
 - **2026-12-18 `m24-qemu-002`**
   - 摘要：**修复 GCC 14 构建缺 `CONFIG_DEVICES` 包含（审查 #67）**。`target/dadao/helper.c`：系统模式包含块（`#ifndef CONFIG_USER_ONLY`）加 `#include CONFIG_DEVICES`，使 `CONFIG_ARM_COMPATIBLE_SEMIHOSTING` 生效并声明 `do_common_semihosting()`；user-only 构建不包含该配置头。补丁 1 份改（`target/dadao/helper.c.patch`），`series` 72 不变。
   - 执行者：engineer
+
+- **2026-12-18 `m24-qemu-004`**
+  - 摘要：**修复 64 KiB 软 TLB 掩盖 8 KiB GPF 小页缺失（审查 #6）**。根因：QEMU softmmu TLB 条目按 `TARGET_PAGE_SIZE`（64 KiB）填充，而 DADAO 普通页 GPF 存在位按 8 KiB 小页（`DADAO-12「一级页表条目格式」`）判定 ⇒ 命中同页已存在小页后，缺失小页被整页缓存掩盖。`target/dadao/helper.c`：新增 `dadao_tlb_fill_size()`；普通页 `frags != 0xFF` 时向 `tlb_set_page` 传 8 KiB（QEMU 子页条目每访问重经 `tlb_fill`，由 `dadao_tlb_check` 按当前 VA 小页位检查），全存在 GPF 与超页（64 MiB SPF 粗于页粒度）保持 64 KiB 整页填充；命中/探测/步进三路统一计算 `fill_size`。新增 `sim/tests/unit/qemu/check_gpf_fragment.py`（数据 load→load、取指 fetch→fetch 两例，期望 `PTWFAULT`+`cg8 rc4` `MISSDGPF`/`MISSIGPF`）。补丁 1 份改（`target/dadao/helper.c.patch`），`series` 72 不变。
+  - 执行者：engineer
