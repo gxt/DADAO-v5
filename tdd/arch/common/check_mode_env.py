@@ -211,9 +211,7 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_SIG_BUF=%#x" % sig_buf(mode),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
            "--defsym", "ENV_STACK=%#x" % stack_top(mode),
-           "--defsym", "ENV_PERM_SAVE=%#x" % (
-               sram.U_SIG_BUF + 0x1000 if mode == "umon"
-               else sram.base(mode) + 0x1800),
+           "--defsym", "ENV_PERM_SAVE=%#x" % sram.perm_save(mode),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
@@ -430,6 +428,15 @@ def selfcheck() -> int:
         else:
             print("  PASS  sram.entry(%s) = %#x（base+0x2000）"
                   % (mode, sram.entry(mode)))
+
+    layout_problems = sram.perm_save_problems()
+    if layout_problems:
+        problems.extend(layout_problems)
+        print("  FAIL  权限保存区布局: %s" % "; ".join(layout_problems))
+    else:
+        print("  PASS  权限保存区布局: hmon/smon=base+%#x、umon=U_SIG_BUF+%#x"
+              "（与邮箱/SIGNATURE/DUMP/ENTRY/栈无重叠）"
+              % (sram.PERM_SAVE_OFF, sram.PERM_SAVE_REL))
 
     profile = machine_profile.load("vast")
     missing = [m for m in ("user", "supv", "hypv")

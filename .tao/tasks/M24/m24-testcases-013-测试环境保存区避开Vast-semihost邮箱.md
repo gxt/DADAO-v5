@@ -6,7 +6,7 @@
 **可并行分片**：否（统一改 arch 测试环境公共宏与驱动 defsym）
 **预估**：30–60 min
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -36,8 +36,33 @@
 
 ## 完成区
 
-（待填写）
+**测试结果**：通过 16/16 QEMU 受影响用例（hmon-001/002、smon-001/002、time-001 三模式、time-002、cache-001 三模式、cache-003、umon-011 三模式、ptw-002）+ 3/3 chipyard RTL 代表（hmon-001、smon-001/smon、umon-011/umon）；`run_arch --self-test` 与 5 个驱动 `--selfcheck` 全 PASS；失败 0。
+**修改文件**：`tdd/arch/common/sram.py`（新几何/`perm_save`/布局自检）、`tdd/arch/common/env/cfx_perm.inc`（默认 `ENV_SIG_BUF+0x900` 与注释）、`tdd/arch/hmon/check_hmon.py`、`tdd/arch/smon/check_smon.py`、`tdd/arch/time/check_time.py`、`tdd/arch/cache/check_cache.py`、`tdd/arch/common/check_mode_env.py`、`tdd/arch/ptw/ptw_carrier_tlb.py`（显式保持原保存区）、`tdd/arch/run_arch.py`（自检）、`tdd/arch/common/env-README.md`、本任务书。
+**验收结果**：运行期证据目录内的 `run.sh` 默认+注入 rc=0（独立断言 + H1/H2/H3 注入红、`cp`+md5 还原回绿 + 主工作树拒绝 rc=2 + 变更集=未提交∪`$BASE..HEAD`）；H/S 保存区 = `base+0x1900..+0x1BFF`（0x300 B，避开 hmon 邮箱 `+0x1800..+0x1827`、SIGNATURE/DUMP/ENTRY/STACK，且在 64 KiB 与 Tiny 8 KiB 内），umon = `U_SIG_BUF+0x900`；全部 6 处 defsym 统一（5 处 `sram.perm_save` + ptw 显式 `SIG_BUF+0x1000`）；门控 `check-knowledge-refs`/`check-dirs`/`check-manifests-guard`/`check_task_number_refs --check`/`check_milestone_residue --check`/`make check` 全 rc=0。
+**新发现/坑**：① `ENV_PERM_NARROW` 实际按 8 B/cfx 步进（写-only 良性），最大写偏移仅 `+0x258`，但按 8×32 B 的上界 `+0x300` 规划并校验更稳妥；② ptw 载体原先依赖 `cfx_perm.inc` 缺省值（`SIG_BUF+0x1000`），改缺省为 `+0x900` 须显式保留其落点；③ hmon/smon 的 `+0x1900` 同时落在 Tiny hmon SRAM 8 KiB 的 `+0x2000` 之前。
+**遗留问题**：无。
 
 ## 审阅记录
 
-（待填写）
+### 第 1 轮 engineer 自审
+
+- 逐行核对 `sram.py` 布局自检：hmon/smon 区间对 DUMP/SIGNATURE/ENTRY/STACK/Tiny 8 KiB，hmon 另对邮箱；umon 对代码/签名区、栈、MemRAS；子段 open/vec/narrow 均不越界。边界取半开区间，None 情况不静默跳过。
+- 注释与文档按 `AGENTS.md §9` 只留契约指针/不变量/踩坑事实，无任务号/日期/辩解句；`check_task_number_refs --check` rc=0。
+- 防造假：注入均验证 md5 变化、diff 内容变化与 `git diff --name-only` 非空，`cp`+md5 还原并比对整仓 diff 一致；未用 `git checkout/restore`；主工作树拒绝 rc=2。
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---------|------|---------|---------|
+| F1 缺省宏改 `+0x900` 会让 ptw 隐式改址 | ✅已修 | `ptw_carrier_tlb.py` 增加 `PERM_SAVE=SIG_BUF+0x1000` 并显式传 defsym | 独立断言 + arch-ptw-002 PASS |
+| F2 umon 保存区随统一宏从 `U_SIG_BUF+0x1000` 移到 `+0x900` | ✅已修 | umon 调用点统一 `sram.perm_save(mode)`，区间断言无重叠 | umon-011/time-001/cache-001 三模式 PASS |
+| F3 仅常量断言无法覆盖驱动 defsym 改回 `+0x1800` | ✅已修 | 证据脚本独立解析 spec/`cfx_perm.inc`/驱动 defsym，并做 H1/H2/H3 注入 | 注入红 → `cp`+md5 还原回绿 |
+| F4 旧文档写“`ENV_SIG_BUF + 0x1000` 起 `0x120` B”与结构不符 | ✅已修 | `env-README.md`/`cfx_perm.inc` 注释改为实际 0x300 B 布局 | check-knowledge-refs rc=0 |
+
+判决：所有 finding 已修，无未修项；状态置 `待验收`。
+
+### 第 1 轮 reviewer 验收
+
+- 文件集：`git status --short -uall` 空；`git diff --name-only d5c99e8fb..HEAD` = 11 文件（sram.py、cfx_perm.inc、5 驱动、ptw_carrier_tlb.py、run_arch.py、env-README.md、任务书）；无 spec/contracts/RTL/越界；任务书无具体 `.work/**`/宿主路径。
+- 布局事实：`sram.py` 的 `perm_save(mode)`/常量/`perm_save_problems()`：H/S=`base+0x1900`、U=`U_SIG_BUF+0x900`；保存区占用 `+0x1900..+0x1BFF`（0x300 B）与 Vast hmon 邮箱 `+0x1800..+0x1827`、SIGNATURE/DUMP/ENTRY/STACK 无重叠，且 Tiny 8 KiB hmon SRAM 内；`cfx_perm.inc` 默认 `ENV_SIG_BUF+0x900` 与驱动 defsym 一致；`env-README.md` 注释同步；ptw_carrier_tlb.py 保留旧常量 `SIG_BUF+0x1000`，与载体内存布局无冲突（签名缓冲 0x800 B 之后独立区间）。
+- 独立运行：`run_arch.py --self-test` rc=0；`check_mode_env.py --selfcheck` 及 hmon/smon/time/cache 驱动 `--selfcheck` 全 rc=0；独立调用 `perm_save_problems()` 返回空，回退到旧 0x1800 的错误几何能被判出（不依赖同源自比）；抽跑代表用例：QEMU 16/16 PASS + chipyard RTL 3/3 PASS（hmon-001、smon-001/smon、umon-011/umon）。
+- 门控与证据：`check-knowledge-refs`、`check-dirs`、`check-manifests-guard`、`check_task_number_refs --check`、`check_milestone_residue --check`、`check_run_artifacts.py` 全 rc=0；证据脚本 `run.sh` 默认段 rc=0（67 checks PASS）；注入 3 路（H1/H2/H3）均红，`cp`+md5 还原回绿，工作树无残留。
+- 判决：Accepted。

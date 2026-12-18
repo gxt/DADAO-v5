@@ -138,6 +138,8 @@ def _timeout():
 # 恢复后都可读写；预填数 > 每镜像观测点数，删一条观测 ⇒ 槽保持 0xdeadbeef。
 SIG_BUF = 0x3000_0000
 SIG_PREFILL = 8
+# 权限准备原值保存区：签名缓冲（容量 0x800，SIG_DUMP 参数块在 +0x7F8）之后的独立区间。
+PERM_SAVE = SIG_BUF + 0x1000
 SIG = signature.Emitter(P)
 
 ROM_BASE = P.ROM_BASE
@@ -551,6 +553,7 @@ def assemble_env(mode, tools, work, sig_slots, octas=None):
            "-I", ENV_INC,
            "--defsym", "ENV_SIG_BUF=%#x" % SIG_BUF,
            "--defsym", "ENV_SIG_SLOTS=%d" % sig_slots,
+           "--defsym", "ENV_PERM_SAVE=%#x" % PERM_SAVE,
            "--defsym", "ENV_STACK=%#x" % ENV_STACK,
            "--defsym", "ENV_BODY_SRC=%#x" % BODY_BASE,
            "--defsym", "ENV_TAIL=%#x" % (ENV_BASE + ENV_TAIL_OFF)]

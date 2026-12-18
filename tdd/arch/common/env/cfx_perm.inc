@@ -42,8 +42,12 @@
 	.equ	ENV_PERM_DELEG, 0x0000000000000008	@@ deleg 整组开放（唯一置位为恒 1 的 bit3）
 	.equ	ENV_PERM_SENT,  0xDEADBEEF0BADF00D	@@ 回读哨兵（读被拒时保留）
 	.equ	ENV_PERM_FAIL,  0xE2			@@ 权限准备失败（fail-closed）
+	@@ 保存区（0x300 B）：打开项 9×40 B @+0x000、向量槽 8 B @+0x170、收窄项 8×32 B @+0x200。
+	@@ 缺省相对 ENV_SIG_BUF 后 0x900：H/S 的 ENV_SIG_BUF = base+0x1000 ⇒ base+0x1900
+	@@ （避开 hmon 的 Vast FPGA semihost 邮箱 base+0x1800–+0x1827，止于 ENTRY 前），
+	@@ U 的 U_SIG_BUF+0x900。
 	.ifndef	ENV_PERM_SAVE
-	.equ	ENV_PERM_SAVE, ENV_SIG_BUF + 0x1000	@@ 打开项原值（9 cfx × 40 B）
+	.equ	ENV_PERM_SAVE, ENV_SIG_BUF + 0x900
 	.endif
 	.equ	ENV_PERM_VEC_SLOT,    ENV_PERM_SAVE + 0x170	@@ cfx_hmon.hypv.excp_vector 保存槽
 	.equ	ENV_PERM_NARROW_SAVE, ENV_PERM_SAVE + 0x200	@@ 收窄项原值（8 cfx × 32 B）

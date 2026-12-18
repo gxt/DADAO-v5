@@ -143,7 +143,7 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_SIG_BUF=%#x" % (sram.U_SIG_BUF if mode == "umon" else sram.signature(mode)),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
            "--defsym", "ENV_STACK=%#x" % (sram.U_STACK_TOP if mode == "umon" else sram.stack_top(mode)),
-           "--defsym", "ENV_PERM_SAVE=%#x" % (sram.U_SIG_BUF + 0x1000 if mode == "umon" else sram.base(mode) + 0x1800),
+           "--defsym", "ENV_PERM_SAVE=%#x" % sram.perm_save(mode),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry

@@ -151,9 +151,7 @@ def assemble_env(mode, tools, work, octas=None):
                UBODY if mode == "umon"
                else machine_profile.load("vast").entry + BODY_OFF),
            "--defsym", "ENV_STACK=%#x" % stack_top(mode),
-           "--defsym", "ENV_PERM_SAVE=%#x" % (
-               sram.U_SIG_BUF + 0x1000 if mode == "umon"
-               else sram.base(mode) + 0x1800),
+           "--defsym", "ENV_PERM_SAVE=%#x" % sram.perm_save(mode),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry

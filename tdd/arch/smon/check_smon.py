@@ -51,7 +51,7 @@ import machine_profile                     # noqa: E402
 import paths as _paths                     # noqa: E402
 import signature as _signature             # noqa: E402
 import smon_oracle as oracle               # noqa: E402
-from common import runlimit                # noqa: E402
+from common import runlimit, sram          # noqa: E402
 
 CASES = oracle.CASES
 MODES = oracle.MODES
@@ -119,7 +119,7 @@ def assemble_env(tools, work):
            "--defsym", "ENV_SIG_BUF=%#x" % f["sig_buf"],
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
            "--defsym", "ENV_STACK=%#x" % f["stack_top"],
-           "--defsym", "ENV_PERM_SAVE=%#x" % (f["sram_base"] + 0x1800),
+           "--defsym", "ENV_PERM_SAVE=%#x" % sram.perm_save("smon"),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry

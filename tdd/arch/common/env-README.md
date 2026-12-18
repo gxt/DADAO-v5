@@ -34,8 +34,12 @@ common/
   `tdd/shared/asm/signature.inc` 的 `SIG_BEGIN` 预填并 `SIGUPD` 逐槽写；
 - body 末尾 `jump [rb6, rd0, 0]`：环境负责整段输出签名（`SIG_DUMP`：先一次
   semihosting `SYS_WRITE` 块写，宿主未打开 handle 1 时回退 `SYS_WRITEC` 逐字节）并 `SYS_EXIT(0)`。
-- `ENV_SIG_BUF + 0x1000` 起 `0x120` 字节是**权限准备的原值保存区**（每 cfx
-  40 B + 1 个 8 B 的向量槽），body 不得使用（未声明 `cfx_access` 时不写）。
+- `ENV_PERM_SAVE`（缺省 `ENV_SIG_BUF + 0x900`：H/S = 本 mode SRAM `+0x1900`、
+  U = `U_SIG_BUF + 0x900`）起 `0x300` 字节是**权限准备的原值保存区**：
+  `+0x000` 打开项（9 cfx × 40 B）、`+0x170` 向量槽（8 B）、`+0x200` 收窄项
+  （8 cfx × 32 B），body 不得使用（未声明 `cfx_access` 时不写）。H/S 的
+  `+0x1900`–`+0x1BFF` 避开 `hmon` 的 Vast FPGA semihost 邮箱 `+0x1800`–`+0x1827`，
+  止于 `ENTRY` `+0x2000` 之前。
 
 `rb0` 是 IP（只读语义），`rb30` 是签名写指针（`signature.inc` 约定），body 不得
 另作他用。

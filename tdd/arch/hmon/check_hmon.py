@@ -136,7 +136,7 @@ def assemble_env(mode, tools, work, octas=None):
            "--defsym", "ENV_SIG_BUF=%#x" % _sram_sig(mode),
            "--defsym", "ENV_SIG_SLOTS=%d" % SIG_SLOTS,
            "--defsym", "ENV_STACK=%#x" % _sram_stack(mode),
-           "--defsym", "ENV_PERM_SAVE=%#x" % (_sram_base(mode) + 0x1800),
+           "--defsym", "ENV_PERM_SAVE=%#x" % sram.perm_save(mode),
            "--defsym", "ENV_BODY_SRC=%#x" % (machine_profile.load("vast").entry
                                              + BODY_OFF),
            "--defsym", "ENV_TAIL=%#x" % (machine_profile.load("vast").entry
@@ -153,10 +153,6 @@ def assemble_env(mode, tools, work, octas=None):
         raise SetupError("llvm-mc env-%s 失败 rc=%d: %s"
                          % (mode, rc, out.decode("utf-8", "replace")[-400:]))
     return obj
-
-
-def _sram_base(mode):
-    return sram.base(mode)
 
 
 def _sram_sig(mode):

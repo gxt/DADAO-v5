@@ -41,6 +41,7 @@ sys.path.insert(0, str(ARCH))
 
 from common import platform as arch_platform   # noqa: E402
 from common import signature as arch_sig       # noqa: E402
+from common import sram                        # noqa: E402
 
 DIR_CFX = {
     "umon": 0, "smon": 2, "hmon": 3, "ptw": 4, "cache": 5,
@@ -336,6 +337,20 @@ def self_test() -> int:
         print("  FAIL  权限准备宏块: %s" % "; ".join(perm_problems))
     else:
         print("  PASS  权限准备宏块: hmon/smon/umon 共用 common/env/cfx_perm.inc")
+
+    layout_problems = sram.perm_save_problems()
+    if layout_problems:
+        problems.extend(layout_problems)
+        print("  FAIL  权限保存区布局: %s" % "; ".join(layout_problems))
+    else:
+        print("  PASS  权限保存区布局: hmon/smon=base+%#x..+%#x（避开 hmon 邮箱 "
+              "%#x..%#x）、umon=U_SIG_BUF+%#x"
+              % (sram.PERM_SAVE_OFF,
+                 sram.PERM_SAVE_OFF + sram.PERM_SAVE_SIZE,
+                 sram.HMON_SEMIHOST_MAILBOX_OFF,
+                 sram.HMON_SEMIHOST_MAILBOX_OFF
+                 + sram.HMON_SEMIHOST_MAILBOX_SIZE - 1,
+                 sram.PERM_SAVE_REL))
 
     by_dir = {}
     for case in cases:
