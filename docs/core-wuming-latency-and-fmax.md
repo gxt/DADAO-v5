@@ -16,9 +16,18 @@
 
 **载体与样本**：Tiny 用 `tdd/inst` 的 26 个镜像（一个 opcode id 一个镜像，含 semantic/boundary/overlap 多个操作数）；Vast 用一个 hmon 汇编探针（每族 4–8 条连续指令）与一个**翻译后循环**探针。取值 = 该族样本的**主峰**（stall 只会让差值变大），样本数见表。
 
-- **「执行 1 拍」≠「整条 1 拍」**：简单整数指令的执行/写回是 1 拍，但整条（取指 + 执行）是 5 拍（Tiny）/ 6–8 拍（Vast）。gem5 的静态表值取**执行拍**，整条时延由取指模型补；本册两列都列。
+- **「执行 1 拍」≠「整条 1 拍」**：简单整数指令的执行/写回是 1 拍，但整条（取指 + 执行）是 5 拍（Tiny）/ 6–8 拍（Vast，按取指路径）。gem5 不再消费 wuming 周期表（时序参考为 `MinorCPU` 结构时序，见 `docs/core-implementation-tiers.md`）；本册两列都列。
 
-**平台差别**：Tiny 无 cache/MMU；Vast 的取指有三条路——BootROM（ROM 器件）、hmon/mode SRAM（`VA[47:42]≠0`，旁路 I-cache）、内存窗口（`VA[47:42]=0` 且 `ptw_enable=1`，经 `GewuCache[icache]` 与 TLB）。三者的取指拍数不同，故 Vast 的「总拍」必须注明路径。
+**平台差别**：Tiny 无 cache/MMU/TLB/PTW，取指与访存直连同步 SRAM；Vast 存储与翻译/缓存路径完全不同，逐族取指/访存拍数差别大，不能把 Tiny 表当 Vast 通用值。
+
+| 项 | Kaiwu-Tiny | Kaiwu-Vast |
+| --- | --- | --- |
+| 存储组成 | BootROM 8 KiB + 主 SRAM 256 KiB + hmon SRAM 8 KiB | BootROM 64 KiB + PA RAM 1 GiB（VA 经 PTW）+ smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM（ptw/cache/hart/pmem/uart/time/power） |
+| cache / MMU / PTW | 无 cache / 无 MMU / 无 PTW / 无 TLB | 每侧 64 KiB L1 I/D `GewuCache`（VPO 索引/PA tag，I 只读、D 写回+写分配，8 beat 行填充/回写）；共享 `GewuPtw`/TLB/叶子 PTE 缓存（2×8 PLRU） |
+| 取指路径 | 直连同步 SRAM | 四路径：BootROM（ROM 器件）；hmon/mode SRAM（`VA[47:42]≠0`，旁路 I-cache）；内存窗口（`VA[47:42]=0` 且 `ptw_enable=1`）TLB+I-cache 命中；I-cache 缺失行填充（页表走查经 A/D 另计） |
+| 访存路径 | 直连同步 SRAM | 内存窗口 TLB+D-cache 命中/缺失/回写或直接物理 beat；核内窗口直连；页表 A/D 经 D-cache/PTW |
+
+四条取指路径的拍数不同，故 Vast 的「总拍」必须注明路径；第 3 节全族表仅覆盖 hmon SRAM 路径。平台存储集中对照另见 `docs/core-gewu-machine-state.md` §1.4。
 
 ## 2. Tiny：逐族拍数
 
@@ -102,7 +111,7 @@
 
 - **执行/写回与 Tiny 的相同项**（整数、乘除、FP、分支）**逐项相等**；`ld`/`st`/`ldm`/`stm` 的 Vast 值比 Tiny 多 3–9 拍：同一 `MemUnit` 在 Vast 上要经翻译/cache 旁路与更长的 TL 往返，属存储路径差异，不是核内执行级。
 - `ftdiv` 12 个样本中 8 个定长 31 拍、4 个特殊操作数 5 拍；表中取定长值。
-- Vast 取指延迟 6（hmon SRAM，上轮测量）。表中 `mul.*` 行为窄档改动后的重测值：当前 hmon SRAM 取指 4 拍、`fetchresp latency` 3，执行/写回与 Tiny 相同；其余行沿用上轮测量。其余两条取指路径见第 4 节。
+- **第 3 节仅覆盖 Vast hmon SRAM 取指路径**：表中除 `mul.*` 行外沿用上轮 hmon SRAM 实测（取指 7、延迟 6）；`mul.*` 行为窄档改动后重测（当前 hmon 取指 4、`fetchresp latency` 3），执行/写回与 Tiny 相同。BootROM 仅有 §4 简单指令样本；内存窗口 I-cache 命中/缺失（§4）为 Gewu 结构重整前实测，重整后 `GewuTlb` 查表 2 拍与 `GewuCache` 命中 2 拍的拍型变化见 `docs/core-gewu-machine-state.md` 第 2.13 节，**内存窗口拍数未重测**，不得把第 3 节当 Vast 通用表。
 
 ## 4. 取指分类
 
@@ -120,7 +129,7 @@
 - `GewuCache[icache]`：**hit 616 / miss 2 / fill-done 2**；两条线路各填充 57 拍。
 - `fetchresp latency`：首访 2 个 beat 为 58（线路填充的起始 beat），其余 13 个首访 beat 与 603 个重复访问均为 **2 拍**（命中）。
 - 逐族总拍（命中）：`add.si`/`cmp.ui` 7、`shl.o`/`cs.n`/`add.uo` 8——比 hmon 直取少 1 拍；**翻译取指另有 3 拍 TLB 查表**（提交后、请求前），故 I-cache 命中相对 hmon 只省 1 拍，不是省 6 拍。
-- **口径提示（Gewu 结构重整后）**：本节的 Vast 内存窗口取指与 I-cache 数值测自重整前 RTL。重整后 `GewuTlb` 查表请求/响应各一拍寄存（`look.valid` 到 `hit.valid` 2 拍）、`GewuCache` 命中固定 2 拍（RocketChip s0/s1 结构），内存窗口的 TLB/cache 拍数不再等于本节数值；当前拍型与变化表见 `docs/core-gewu-machine-state.md` 第 2.13 节，Tiny 与 Vast hmon SRAM 路径不受影响。
+- **口径提示（Gewu 结构重整后）**：本节的 Vast 内存窗口取指与 I-cache 数值测自重整前 RTL，整条内存窗口拍数在重整后**未重测**。重整后 `GewuTlb` 查表请求/响应各一拍寄存（`look.valid` 到 `hit.valid` 2 拍）、`GewuCache` 命中固定 2 拍（RocketChip s0/s1 结构），内存窗口的 TLB/cache 拍数不再等于本节数值；当前拍型与变化表见 `docs/core-gewu-machine-state.md` 第 2.13 节，Tiny 与 Vast hmon SRAM 路径不受影响。
 
 ## 5. 与设计值 2/3 的差异，和两条改法的成本
 
@@ -135,7 +144,7 @@
 
 **方案 A：接受 5/6（Tiny 5、Vast BootROM 6 / hmon 8）**
 
-- RTL/时序/验证成本 **0**；gem5 周期表已按上一轮实测重标（简单指令 5、访存/多周期按 §2）。
+- RTL/时序/验证成本 **0**；chipyard RTL 周期模型已按上一轮实测重标（简单指令 5、访存/多周期按 §2；gem5 已不消费该表）。
 - 代价：顺序简单代码的 CPI 下限 5（Tiny）/ 6–8（Vast），相对设计值 2/3 慢 2–2.7 倍；访存/多周期族本来就占主导，实际混合负载的放大没有这么大。
 
 **方案 B：加 1 项 fetch-word 缓冲（保存当前 8 B word 的另半 + 预取下一 beat）**
@@ -212,11 +221,12 @@
 | `ftfma` | 13 | — | 15 | **15 / 18** | FMA 11 拍 |
 | `ftdiv` | 32 | — | 35 | **35 / 38** | 定长 31 拍（含 `018` rounder +2） |
 
-**口径差（必须与 011 册并读）**：011 的 `docs/core-wuming-cycle-model.md` 对 C 类写 `ld 6 / st 7`，是「`EXEC` 之后到写回完成」的拍数（不含 `EXEC` 拍）；本报告统一**含 `EXEC` 拍**，故 `ld` 7、`st` 8，差 1 恰为 `EXEC` 拍。B3/B4/B5（`div`/FP）两册一致（含 `EXEC` 拍）。本次**没有**沿用旧表的任何拍数：第 2/3 节所有行由本次 trace 现场产生。
+**口径差（必须与 `docs/core-wuming-cycle-model.md` §8 并读）**：该册 §3 对 C 类写 `ld 6 / st 7`，是「`EXEC` 之后到写回完成」的拍数（不含 `EXEC` 拍）；本报告统一**含 `EXEC` 拍**，故 `ld` 7、`st` 8，差 1 恰为 `EXEC` 拍。D 类同理：该册 `1×N+5×beats` 为模型本体（`ldm.o` N=1 6、N=3 18），本报告含 `EXEC` 实测为 `ldm.o` N=1 7、N=3 21，`stm.o` N=1 8、N=3 22（两样本 22/23，含起址相位/写回落地差异）；跨平台对照以本报告含 `EXEC` 实测为准。B3/B4/B5（`div`/FP）两册一致（含 `EXEC` 拍）。本次**没有**沿用旧表的任何拍数：第 2/3 节所有行由本次 trace 现场产生。
 
 ## 9. 限制与已知差异
 
 - 拍数为**仿真拍数**，不含时序收敛验证；综合 Fmax 来自一次标准流实现（candidate）；窄档 50 MHz 综合未重跑（KNOWN-GAP，见 §6）。
 - Vast 的 `ld`/`st`/`ldm`/`stm` 执行拍比 Tiny 多（存储路径差异），**不是**核内执行级差异；两平台整数/乘除/FP 的执行拍逐项相等。
-- Vast 三条取指路径并存；只引用「Vast 6」而不注明 BootROM 会把 hmon/内存窗口的 8/7 拍误当成 6。
+- Vast 四条取指路径并存；只引用「Vast 6」而不注明 BootROM 会把 hmon 8 / 重整前内存窗口 7 拍误当成 6。第 3 节仅 hmon SRAM 全族实测；BootROM 仅简单指令样本；内存窗口 I-cache 命中/缺失为重整前实测、重整后**未重测**（见机器状态册第 2.13 节）。
+- 典型族平台对照摘要（取指 / 执行写回 / 总拍）：`add.si` Tiny 4/1/5、Vast hmon 7/1/8（BootROM 5/1/6）；`shl.o` 4/2/6 与 7/2/9；`mul.uo` 4/2/6 与 4/2/6（当前 hmon 重测）；`div.uo` 4/65/69 与 7/65/72；`ftadd` 4/7/11 与 7/7/14；`ftdiv` 4/31/35 与 7/31/38；`ld.o` 4/7/11 与 7/10/17；`st.o` 4/8/12 与 7/11/18；`ldm.o` N=1 4/7/11 与 7/10/17、N=3 4/21/25 与 7/30/37；`stm.o` N=1 4/8/12 与 7/11/18、N=3 4/22/26 与 7/31/38；块复制与 `call`/`ret` Vast 未测。集中对照见 `docs/core-gewu-machine-state.md` §1.4 与 `docs/core-wuming-cycle-model.md` §8。
 - 20/40 MHz 未实现、未上板（本次只做 50 MHz）；`Fmax_raw` 为单次放置布线的结果，按 `Process-07` 不作验收结论。

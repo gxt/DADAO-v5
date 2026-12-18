@@ -1,10 +1,22 @@
-# wuqing 核的指令周期模型（`WuqingTinyTraceConfig` / chipyard RTL trace）
+# wuqing 核的指令周期模型（`WuqingTinyTraceConfig` / Kaiwu-Tiny 实测；Kaiwu-Vast 未测）
 
-> **定位**：本册记录 `dadao-wuqing` 核（Rocket 式五功能段顺序流水线、单发射）每条（族）指令的**周期实测模型**，是**实现口径**，不是 ISA 规范。
+> **定位**：本册记录 `dadao-wuqing` 核（Rocket 式五功能段顺序流水线、单发射）在 **`Kaiwu-Tiny`（无 cache / 无 MMU / 无 PTW，SRAM 直连）平台**每条（族）指令的**周期实测模型**，是**实现口径**，不是 ISA 规范；`Kaiwu-Vast`（PA RAM + PTW/TLB/PTE 缓存 + 64 KiB/侧 L1 I/D `GewuCache` + 64 KiB smon/hmon）不同，本册 Tiny 拍数不套用 Vast，Vast 逐指令周期**未测、不得外推**（平台口径见 §0、结构见 `docs/core-wuqing-microarch.md` 附录 F）。
 > **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；**流水线结构、级间边界与结构判据**以 `docs/core-wuqing-microarch.md` 为准；**周期数值仅以本册为权威**（微架构册 §6.3 只保留摘要并指向本册，§7 是与 Minor 的参数同源面；`WuqingParams` 的周期类初值与本册 S 表同步）。`sdd/data/wuming-cycles.yaml` 属 wuming/gem5 侧契约，不是 wuqing 的周期来源。本册不改任何语义、不新增拍数规格，也不改 `sdd/`。
-> **口径**：`latency` = 该指令 **EX 入口**（`trace-ex`）到**最后一次**写口排空（`trace-wr`）的拍差；`first_write` = 到**首次**写口排空的拍差；`gap` = 顺序后继的 EX 拍差（仅保留「顺序后继且两侧均非控制转移」的样本）；块传送用 `retire − exec` 占用拍。逐 id 取值给样本**中位**，并附 `min–max/n` 表示上下文方差。
+> **口径**：测量配置为 `WuqingTinyTraceConfig`（Tiny，无 cache/MMU，取指/访存直连 SRAM、共享 SRAM 端口仲裁）；`latency` = 该指令 **EX 入口**（`trace-ex`）到**最后一次**写口排空（`trace-wr`）的拍差；`first_write` = 到**首次**写口排空的拍差；`gap` = 顺序后继的 EX 拍差（仅保留「顺序后继且两侧均非控制转移」的样本）；块传送用 `retire − exec` 占用拍。逐 id 取值给样本**中位**，并附 `min–max/n` 表示上下文方差。
 > **状态**：**新结构实测重标（2026-12-14 Rocket 结构重整后的 275 镜像校准；2026-12-16 FP 加减乘独立等待参数对齐）**；S5–S18（含 S16b `fpAddMulLatency`）、逐 id 实测与聚合 CPI 均来自最终结构。旧结构数值仅作历史，见 `docs/core-wuqing-microarch.md` §6.4（不作目标/判据/门控通过依据）。
-> **数值来源（唯一权威口径）**：本册数值取自 **chipyard wuqing RTL 仿真**的 `WuqingTinyTraceConfig` + trace producer 实测（275 镜像、263 个 ISA id、537680 条解码指令）；gem5/QEMU 的数字不得反填本册（三平台一致只作功能旁证）。`WuqingTinyAsyncConfig` 的异步剖面（`asyncIntrProfile=true`：额外加入 `cfx_hart` 与核内 `archTime` 每拍自增）**测试专用，不入生产参数，也不作为本册标定输入**。
+> **数值来源（唯一权威口径）**：本册数值取自 **chipyard wuqing RTL 仿真**的 `WuqingTinyTraceConfig` + trace producer 实测（275 镜像、263 个 ISA id、537680 条解码指令）；仅 Kaiwu-Tiny 平台，`WuqingVastConfig` 的 Vast 逐指令周期**无实测、不得用 Tiny 值外推**；gem5/QEMU 的数字不得反填本册（三平台一致只作功能旁证）。`WuqingTinyAsyncConfig` 的异步剖面（`asyncIntrProfile=true`：额外加入 `cfx_hart` 与核内 `archTime` 每拍自增）**测试专用，不入生产参数，也不作为本册标定输入**。
+
+## 0. 平台口径（Kaiwu-Tiny / Kaiwu-Vast）
+
+| 项 | Kaiwu-Tiny | Kaiwu-Vast |
+| --- | --- | --- |
+| 存储组成 | BootROM 8 KiB + 主 SRAM 256 KiB + hmon SRAM 8 KiB | BootROM 64 KiB + PA RAM 1 GiB（VA 经 PTW）+ smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM（ptw/cache/hart/pmem/uart/time/power） |
+| cache / MMU / PTW | 无 cache / 无 MMU / 无 PTW / 无 TLB | 每侧 64 KiB L1 I/D `GewuCache`（VPO 索引/PA tag，I 只读、D 写回+写分配，8 beat 行填充/回写）；共享 `GewuPtw`/TLB/叶子 PTE 缓存（2×8 PLRU） |
+| 取指 / 访存路径 | 直连同步 SRAM（`sramLatency=4`；取指与访存共享 SRAM 端口仲裁） | 取指四路径：BootROM、hmon/mode SRAM 旁路（`VA[47:42]≠0`）、内存窗口 TLB+I-cache 命中、I-cache 缺失行填充（页表走查经 A/D）；访存经 TLB+D-cache 命中/缺失/写回或直接物理 beat；核内窗口直连 |
+| 本册适用性 | 实测（`WuqingTinyTraceConfig`，275 镜像） | **未测、不得外推**（无 Vast 逐指令周期实测；Tiny 的 `latency`/`gap`/S5–S18 不适用于 Vast） |
+
+- 本册 §1–§6、§2.2 S5–S18 与附录 A 的全部数值均来自 `WuqingTinyTraceConfig`（Tiny 无 cache/MMU/SRAM 直连）；`Kaiwu-Vast` 的 PTW 走查、TLB 查表、I-cache 缺失/8 beat 填充、D-cache 命中/写回与 PA RAM 往返都会改变拍数，当前无 Vast 周期实测，**不得用 Tiny 值外推**。
+- Vast 接入的存储/流水行为见 `docs/core-wuqing-microarch.md` 附录 F（`WuqingVastFetch`/`WuqingVastMem`）；平台存储集中对照见 `docs/core-gewu-machine-state.md` §1.4，wuming 平台拍数对照见 `docs/core-wuming-cycle-model.md` §8。
 
 ## 1. 测量方法与口径
 
@@ -85,7 +97,7 @@
 ### 2.4 为什么 wuqing 的 `latency`/`gap` 与 wuming 执行拍数不同
 
 - **口径不同**：`docs/core-wuming-cycle-model.md` 的 §3 给的是 **wuming 执行/写回拍数**（`EXEC`→`wb-apply`/单元 `done`），其相邻 `EXEC` 差另含取指往返（从 `EXEC` 到写回完成，不含下一条取指；取指单独列 §5）。本册 `latency` 从 **EX 入口到 `wbq` 写口排空**，`gap` 是相邻 EX 入口差（吞吐间距，含结构冒险/上下文，不是单条执行拍）。
-- **结构不同**：wuqing 为 Rocket 式五功能段，所有指令经 `EX→MEM→WB` 寄存边界（无跳过 MEM 直通）；WB 是唯一提交点，结果经 `wbq` 按 bank 每拍 1 写落地，依赖可见性受 WB→ID 旁路与 scoreboard 约束；wuming 执行/写回结构更短、无双目的 `wbq` 摊拍与 MEM 独立迭代器等。例如：wuming `add` 执行/写回 1 拍，wuqing 单条 `latency` 中位 4–11、`gap` 中位 1–8（上下文依赖）；wuming `ld` 6 / `st` 7，wuqing `ld` 中位 10（含 SRAM 往返与 EX→MEM→WB 寄存边界）；wuming `mul` 7 / `div` 65，wuqing `mul` 13 / `div` 71（单元内部延迟同源参数 + 新结构 WB/wbq 偏置）；wuming 块传送 `1×N + 5×beats`，wuqing `1×N + 6×beats + 3` + `ldm` 1 拍 push。
+- **结构不同**：wuqing 为 Rocket 式五功能段，所有指令经 `EX→MEM→WB` 寄存边界（无跳过 MEM 直通）；WB 是唯一提交点，结果经 `wbq` 按 bank 每拍 1 写落地，依赖可见性受 WB→ID 旁路与 scoreboard 约束；wuming 执行/写回结构更短、无双目的 `wbq` 摊拍与 MEM 独立迭代器等。例如：wuming `add` 执行/写回 1 拍，wuqing 单条 `latency` 中位 4–11、`gap` 中位 1–8（上下文依赖）；wuming `ld` 6 / `st` 7（`EXEC` 之后到写回完成，不含 `EXEC` 拍；含 `EXEC` 为 7/8，取指另计），wuqing `ld` 中位 10（含 SRAM 往返与 EX→MEM→WB 寄存边界）；wuming `mul` 执行 1 拍（双目的 2；整条 Tiny 5–6）/ `div` 65（执行；整条 Tiny 69），wuqing `mul` 13 / `div` 71（单元内部延迟同源参数 + 新结构 WB/wbq 偏置）；wuming 块传送 `1×N + 5×beats`，wuqing `1×N + 6×beats + 3` + `ldm` 1 拍 push。
 - 因此不得用 wuming 表值反填 wuqing，也不得把 wuming 的相邻 EXEC 差与本册 `gap` 直接逐拍相等比较；两侧只作参考比值（见 `docs/gem5-minor-cycle-layering.md`，不设阈值）。
 
 ### 2.5 已知观察与参数口径
@@ -148,7 +160,7 @@
 
 ## 6. 核型号分层与 gem5 Minor 关系
 
-- **wuqing（RTL，`WuqingTiny*`）**：周期数值以本册为权威（自有 RTL trace 实测）；不借用 `wuming` 表的 263 id 拍数，也不借用 Minor 的周期表值。异步剖面 `WuqingTinyAsyncConfig` 仅测试用。
+- **wuqing（RTL，`WuqingTiny*`）**：周期数值以本册为权威（自有 `WuqingTinyTraceConfig` RTL trace 实测，**仅 Tiny 平台**）；不借用 `wuming` 表的 263 id 拍数，也不借用 Minor 的周期表值；Kaiwu-Vast（`WuqingVastConfig`）有 RTL 配置但**无逐指令周期实测、不得用本册 Tiny 值外推**（结构见 `docs/core-wuqing-microarch.md` 附录 F）。异步剖面 `WuqingTinyAsyncConfig` 仅测试用。
 - **wuming（RTL）**：以 `docs/core-wuming-cycle-model.md` 的 263 id 表为源（RTL/契约历史口径；gem5 不再消费该表，2026-12-16 用户裁定）。
 - **Minor（`DadaoMinorCPU`）**：跨核型号分层见 `docs/gem5-minor-cycle-layering.md`（RTL/契约历史分层口径；gem5 Minor 运行期只计结构时序与内存系统，不读表、不施加表值）；Minor 是功能/时序参考，不承诺逐拍与 wuqing 相等、不做逐拍回填、比值不设阈值。
 - **共享参数面**：两侧共享的参数同源表在 `docs/core-wuqing-microarch.md` §7（S1–S18，含 S16b；S8/S10 与契约同值同源，S9/S11 不同源登记，S5–S7 设计/未对齐口径，S12–S18 仅 wuqing 门控）。本册改变只更新 wuqing 侧周期实测，不改 Minor 的表值或分层口径。

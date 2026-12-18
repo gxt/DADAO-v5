@@ -7,6 +7,8 @@
 > **门控**：模块覆盖表、断点表、拆分任务表与同步章节表由 `docs/check_gewu_rocket_structure.py` 与 RTL 补丁树、`docs/core-gewu-machine-state.md` 现场对账；证据脚本可注入「删模块行 / 删断点行」反例。
 >
 > **设计口径**：用户裁定借鉴 RocketChip 的结构设计重整 Gewu 内部；Gewu 的功能分块不变，重点是模块边界的寄存、队列、流水与 MCP 形态。涉及结构变化的默认以 Rocket 形态为准，需用户确认处统一列在第 8 节。
+>
+> **平台范围与存储前提**：本册结构重整与实测最差路径针对 **Kaiwu-Vast**（BootROM 64 KiB + PA RAM 1 GiB + smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM；每侧 64 KiB L1 I/D `GewuCache`；共享 `GewuPtw`/TLB/叶子 PTE 缓存 2×8 PLRU；PA RAM 经 PTW）。Kaiwu-Tiny 无 cache / MMU / PTW / TLB（BootROM 8 KiB + 主 SRAM 256 KiB + hmon SRAM 8 KiB，取指/访存直连 SRAM），不经过本册的 PTW/TLB/cache 路径，本册结构结论不改变 Tiny 语义与 Tiny 拍数口径。两平台存储与拍数集中对照见 `docs/core-gewu-machine-state.md` §1.4、`docs/core-wuming-latency-and-fmax.md` 与 `docs/core-wuqing-microarch.md` 附录 F。
 
 ## 1. 问题与实测断点
 

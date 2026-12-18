@@ -1,10 +1,22 @@
 # wuqing 核微架构规格（Rocket 式五功能段流水线，参考 Rocket）
 
-> **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：Rocket 式五功能段流水线划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、结构判据与频率记录口径。
+> **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：Rocket 式五功能段流水线划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、结构判据与频率记录口径；Kaiwu-Tiny 与 Kaiwu-Vast 两套平台存储/流水口径见 §0 与附录 F。
 > **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；**wuqing 周期数值**以 `docs/core-wuqing-cycle-model.md` 为准（本册 §6.3 只保留摘要、§7 为与 Minor 的参数同源面；wuming 周期以 `docs/core-wuming-cycle-model.md` 与 `sdd/data` 契约为源）；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数，也不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`。
 > **状态**：**规格稿（早期阶段 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要/§7 参数面））**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（旧 `auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地；MEM 迭代器新的读响应寄存边界见附录 C），045 已归档。拍数与周期已按新结构实测重标（权威见 `docs/core-wuqing-cycle-model.md`；§6.3/§7 为摘要与同源面）；频率只作记录（§6.1）。
-> **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；§1–§7 的度量与参数口径面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）；Kaiwu-Vast 的核内接入（VM/TLB/PTW、I/D L1 cache、Vast cfx 面）见附录 F，不改变 Tiny 口径与语义。
+> **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；§1–§7 的度量与参数口径面向 **Kaiwu-Tiny**（无 cache / 无 MMU / 无 PTW / 无 TLB，8 KiB BootROM + 256 KiB 主 SRAM + 8 KiB hmon SRAM，SRAM 直连），含 FPU（`ADR-0069` D5），**不得把 §1–§7 的 Tiny 口径当作 Kaiwu-Vast 通用值**；Kaiwu-Vast（64 KiB BootROM + 1 GiB PA RAM + smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM；每侧 64 KiB L1 I/D `GewuCache`；共享 `GewuPtw`/TLB/叶子 PTE 缓存）的接入见 §0 与附录 F，不改变 Tiny 口径与语义，且 Vast 无逐指令周期实测。
 > **门控**：§7 的同源表由运行期证据目录内的 `run.sh` 做条文/对账检查；原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复，不声称可运行）。现场契约值以 `sdd/data/wuming-cycles.yaml` 为准（`memory_system` 块）；§3 的差异清单逐条校核语义来源文件存在性。
+
+## 0. 平台存储与口径（Kaiwu-Tiny / Kaiwu-Vast）
+
+| 项 | Kaiwu-Tiny | Kaiwu-Vast |
+| --- | --- | --- |
+| 存储组成 | BootROM 8 KiB + 主 SRAM 256 KiB + hmon SRAM 8 KiB | BootROM 64 KiB + PA RAM 1 GiB（VA 经 PTW）+ smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM（ptw/cache/hart/pmem/uart/time/power） |
+| cache / MMU / PTW | 无 cache / 无 MMU / 无 PTW / 无 TLB | 每侧 64 KiB L1 I/D `GewuCache`（VPO 索引/PA tag，I 只读、D 写回+写分配，8 beat 行填充/回写）；共享 `GewuPtw`/TLB/叶子 PTE 缓存（2×8 PLRU） |
+| 取指 / 访存 | Frontend `s0/s1/s2` + MEM 直连 SRAM（`sramLatency=4`；取指/访存共享 SRAM 端口仲裁）；无 `fence.i`/`sfence` 维护语义，`fence` 仅排空屏障 | 取指四路径（BootROM、hmon/mode SRAM 旁路、内存窗口 TLB+I-cache 命中、I-cache 缺失行填充，页表走查经 A/D）；访存 TLB+D-cache 命中/缺失/写回或直接物理 beat；核内窗口直连；共享 PTW 翻译/维护、DMA、cfx 面见附录 F |
+| 流水/拍数影响 | §1–§7 的 `latency`/`gap`/S5–S18 均在此平台用 `WuqingTinyTraceConfig` 实测 | 取指/访存另加 TLB 查表、I/D cache 命中/缺失/行填充、PTW walk MCP 与同步维护；**无逐指令周期实测、不得套用 Tiny 周期**（`docs/core-wuqing-cycle-model.md` §0） |
+
+- §1–§7 的 Tiny 流水（s1/s2 只做请求/响应寄存、无 ICache/TLB；MEM 单次访存直连 SRAM）与 Vast 接入（`WuqingVastFetch`/`WuqingVastMem`、`useVM`/`useCache` 分支）是两套 elaboration 期选择；读拍数前先看平台。
+- 平台存储集中对照见 `docs/core-gewu-machine-state.md` §1.4；wuming 平台拍数对照见 `docs/core-wuming-cycle-model.md` §8 与 `docs/core-wuming-latency-and-fmax.md` §3/§9。
 
 ## 1. 总览
 
@@ -16,7 +28,7 @@
 - **D2 流水线结构**（`ADR-0069` D2）：Rocket 式五功能段 **Frontend（`s0/s1/s2 + fq`） → IBuf → ID → EX → MEM → WB**；ID **单拍**（取消旧 ID1/ID2 两拍机制）；所有指令经 **EX→MEM→WB** 寄存边界；初版**关分支预测器**、**单发射宽度 1**（参数化，可扩多发射）。
 - **D3 Gewu 边界**（`ADR-0069` D3 / `ADR-0053` D1–D7）：**Gewu = cfx 寄存器堆 + 判权/帧/escape/power/hmon + 机器控制状态 + redirect 请求**，**不是流水级**；译码留在核内；Gewu **不驱 PC/flush**（核心驱）。Gewu 为多设计共用模块，wuqing/wuming 复用同一 `GewuFile` 接口（不新增 Gewu 端口）：读组合读（核已寄存 `addr` 同拍取 `rdata`/`readOk`/`writeOk`/`permDenied` 并捕获到核寄存器）、写 `wEn`/`wdata` 提交拍输入、单 `addr` 端口分级仲裁；`excp`/`escape` 输入经 Gewu 寄存提交，`redirect.valid/target/cause` 寄存输出，核以 holding/边界状态等待（照 wuming `sRedir`）；`intr.valid/ack/vector/causeIp` 按寄存协议；**Gewu 架构写（`trap`/`escape` 帧、`cfx2rc`）与异常提交统一在 WB**；`cfx2rd` 读在 ID/EX（核已寄存地址同拍组合读，结果捕获到核寄存器）。
 - **D4 目标口径**（`ADR-0069` D4，2026-12-14 修订）：**100 MHz 不作目标、50 MHz 不作退化目标**；结构判据 = 跨模块/长组合锥寄存或 MCP；频率实测只记录。
-- **D5 首期范围**（`ADR-0069` D5）：只 Tiny（无 cache / 无 MMU，SRAM 主存），**含 FPU**。
+- **D5 首期范围**（`ADR-0069` D5）：只 Tiny（无 cache / 无 MMU，SRAM 主存），**含 FPU**；周期与参数标定仍仅面向 Tiny，Kaiwu-Vast 接入（VM/TLB/PTW、I/D L1 cache）见附录 F，无 Vast 周期实测。
 
 ### 1.2 流水线骨架
 
@@ -95,7 +107,7 @@
 - **结构**：
   - **s0（取指请求生成）**：持有取指游标，从 `resetVector`/重定向目标/顺序 `+4` 选择地址，向 SRAM 主存发 `beatBytes` 取指请求；无架构 IP 寄存器（架构 IP 随指令携带，W5）。`s0_valid` 表示可发请求（受 fq/IBuf 空间与 redirect/drain 反压）。
   - **s1（请求寄存）**：寄存请求地址/控制（`s1_ip`、`s1_valid`），隔离 s0 选择与上游请求发出。
-  - **s2（响应寄存）**：寄存 SRAM 响应（`s2_ip`、数据、denied/corrupt 错误、`s2_valid`）；**不兼做切字/大端重排**。Tiny 无 ICache/TLB，s2 不查 TLB/cache；SRAM 4 拍响应由 outstanding slot 表 + source tag + `fq` 队列吸收（可同时在飞 `fetchBeats` 个 beat，响应按 tag 落槽，非顺序返回不乱序）。
+  - **s2（响应寄存）**：寄存 SRAM 响应（`s2_ip`、数据、denied/corrupt 错误、`s2_valid`）；**不兼做切字/大端重排**。Tiny 无 ICache/TLB，s2 不查 TLB/cache；SRAM 4 拍响应由 outstanding slot 表 + source tag + `fq` 队列吸收（可同时在飞 `fetchBeats` 个 beat，响应按 tag 落槽，非顺序返回不乱序）。Kaiwu-Vast 的核内窗口直取/内存窗口 PTW+I-cache 分支见附录 F（`WuqingVastFetch`），不改变本节 Tiny 结构。
   - **fq（响应队列 + 切字/大端重排）**：响应队列（ShiftQueue 形态）保存 fetch beat；在队头按 `ip[2:0]` 选出 32 位指令字并完成**大端**字节重排（`sdd/spec/SimRISC-00 §3`：`bits[31:24]` 在最低地址），同时做 4 字节对齐检查（`ip[1:0] ≠ 0` ⇒ IALIGN）。**原 F2（s2）不再兼做切字职责**。
   - **IBuf**：位于 fq 之后、ID 之前的指令队列（每拍向 ID 供 1 条，`issueWidth=1`）；入口条目 `{ip, inst, exc}`；吸收取指抖动与 ID stall 反压；redirect 时清空。
 - **入口/出口寄存器**：入口 = `ip` 游标（来自 WB/MEM 重定向或 `resetVector`/顺序推进）；出口 = `IBuf` 队头条目 `{ib_head_ip, ib_head_inst, ib_head_exc}`。
@@ -157,7 +169,7 @@
 - **入口寄存器**：`ex2mem_*`。
 - **出口寄存器 `mem2wb_*`**：`ip`、`seq`、`wdata`、`dst[]`、`dst_grp`、`wb_en`、`exc`（候选/原因）、`cfx_commit`（`trap`/`escape`/`cfx2rc` 事件载荷）、`ras_op`、`next_ip`（控制转移目标/顺序）、`store_done`、`fence_done`。
 - **控制信号**：`mem_stall`（SRAM 未响应 / 迭代器未完成 / fence 排空未完成）、`flush_all`（只杀年轻）、`redirect`（控制转移，来自 MEM；WB 提交重定向优先）。MEM 的例外检测结果不直接触发提交/杀停，登记随 `mem2wb` 去 WB。
-- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位；S18 模型 `1×N + 6×beats + 3` 见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要/§7），实现回填见附录 C）。
+- **DADAO 要点**：Tiny **无 cache / 无 PTW / 无 TLB**（`sdd/data/machine.yaml`：`tiny.capabilities.ptw=false`、`cache=false`），MEM 直连 SRAM：8 KiB BootROM + 256 KiB 主存 + 8 KiB hmon；`ldm`/`stm` 窄元素打包：按 8 B beat 打包/拆包迭代（每 beat 一次 SRAM 往返，`beats` 含起址相位；S18 模型 `1×N + 6×beats + 3` 见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要/§7），实现回填见附录 C）。Kaiwu-Vast 的 MEM 经 PTW/TLB 与 D-cache 或直接物理 beat（§0、附录 F），拍数未测。
 - **与 Rocket 对应**：Rocket memory 级（`mem_reg_*`）的单次访存/对齐/分支重定向与例外候选；Rocket 的 DCache/AMO/TLB 在 Tiny 下删除，换 SRAM 直连 + `lr`/`sc` + 多元素/块复制/分类独立迭代器；Rocket 的异常最终在 WB 提交，wuqing 同构且强化为所有 Gewu 架构写也在 WB。
 
 ### 2.6 WB（唯一提交/退休点）
@@ -191,7 +203,7 @@
 | W6 | 取指/访存**大端**；指令恒 32 位、4 字节对齐（`ip[1:0]≠0` ⇒ IALIGN） | `sdd/spec/SimRISC-00 §3`；`sdd/spec/DADAO-21`（ABI 端序） | **fq** 做切字/大端重排（s2 不做切字）；MEM 按大端车道拼接；对齐例外候选检测后交 WB 提交 |
 | W7 | 立即数**分片**：`imms12`/`imms18`/`immu18`/`imms24`/`immu6`/`immu16`（4+6+6）散在 `ha/hb/hc/hd` | `sdd/spec/SimRISC-00 §3.1`；`sdd/spec/SimRISC-03`（`rwii`） | **立即数生成在 EX**（独立组合在 EX 级内）；ILLI 合法性在 ID 用指令位/译码字段判；`set.w`/`or.w`/`andn.w` 目的兼源 ⇒ WB 写口读改写 |
 | W8 | **RAS 是架构状态**：RegRAS 63 槽（`ra1`–`ra63`，`ra63` 为栈顶）+ MemRAS（`ra0.MRPTR`）；实现用**环形缓冲 + 隐藏基准** | `sdd/spec/SimRISC-00 §2.4`、`§2.4.1–2.4.3`；`ADR-0012` D7 第 5 条 | `ra` 组 1R1W + 隐藏 base；**ID 读 `ra`、EX 判 call/ret 合法性、WB 提交更新**；MemRAS 目标在 MEM 读取、重定向由 MEM 发起；不做取指侧预测 RAS，也不使用 BP 的推测 RAS；RA 块写与 RAS 提交显式 stall（§5.7） |
-| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon） | `sdd/data/machine.yaml`（`tiny.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | Frontend/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；SRAM 4 拍响应经 s1/s2 寄存 + slot/fq 队列吸收；访存代价实测见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要） |
+| W9 | Tiny **无 cache / 无 MMU / 无 PTW**，主存 = SRAM（8 KiB BootROM + 256 KiB + 8 KiB hmon）；Kaiwu-Vast 另为 PA RAM 1 GiB + PTW/TLB + 64 KiB/侧 L1 I/D + smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM | `sdd/data/machine.yaml`（`tiny`/`vast.capabilities`、`bootrom`/`ram`/`cfx_sram`）；`ADR-0069` D5 | Frontend/MEM 直连 SRAM；无 I/D cache、无 TLB ⇒ 无 `fence.i`/`sfence` 语义，`fence` 只作排空屏障；SRAM 4 拍响应经 s1/s2 寄存 + slot/fq 队列吸收；访存代价实测见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要）；Vast 接入见附录 F、无周期实测 |
 | W10 | 多周期单元集合：整数乘（5 级 DSP48）、除/取余（迭代移位减）、FP 除/开方（`fpSlow`，rounder `split=2`）、FP 加减乘/FMA/转换 | `docs/core-wuming-cycle-model.md §5`；`sdd/spec/SimRISC-07` | EX 发射到**统一写回队列**；**WB 单一退休点**，MDU 架构退休/FCSR 副作用在 WB commit；单元内部延迟结构不变；新结构实测见 `docs/core-wuqing-cycle-model.md`（§7 S13–S16） |
 | W11 | 首期**含 FPU**：`rf` 组 + FP 运算单元（含 FMA 三源） | `ADR-0069` D5；`sdd/spec/SimRISC-07`；`docs/core-wuming-cycle-model.md §3` | `rf` 2R1W ⇒ FMA 第三源走 ID 显式读拍（stall 1 拍，删除 `second` 重放）；`rf0` 掩码/`fflags` sticky 在 WB 非丢弃提交执行；`rf0` 作为源（qNaN）与状态寄存器双身份 |
 | W12 | `cfx2rd`/`cfx2rc`：数据通路**只连 `rd` 组**；读写不存在/无权限的 cfx 寄存器 ⇒ CFXREG | `sdd/spec/SimRISC-11 §4`；`ADR-0053` D1–D3、D7 | 复用 `GewuFile` 接口：单 `addr` 端口分级仲裁（ID/EX cfx 读、WB 写），读为核已寄存 `addr` 的同拍组合读（`rdata`/`readOk`/`writeOk`/`permDenied` 捕获到核寄存器），冲突核侧 stall/排序；`cfx2rc`/`trap` 帧/`escape` 帧**统一在 WB 提交**；`excp`/`escape` 事件脉冲经 Gewu 寄存提交、`redirect.valid` 寄存输出等待；MEM 只检测/传递；长路径与内部 MCP/寄存（§8） |
@@ -679,6 +691,8 @@
 - **结构判据与断言**：`struct_check` 覆盖 Gewu 无 MEM 写/事件端口、WB 提交/捕获/holding/owner 断言、Core 单口仲裁与 async 边界断言、`swym` 状态、生产配置无 hart 面、生成 SV 的断言串与端口缺失；RTL `assert` 覆盖 wbq 杀/序/计数、push/pop FIFO 序、holding 长于 Gewu 寄存输出（`redirect before Gewu registered redirect.valid`）、Gewu 提交只在 WB commit 拍、cfx pending owner/早清、中断边界不变量、MDU/FCSR/RAS/scoreboard 边界。周期/等待拍数按新结构实测重标（权威见 `docs/core-wuqing-cycle-model.md`；§6.3 摘要/§7）。
 
 ## 附录 F. Kaiwu-Vast 接入（实现回填）
+
+- **平台口径（Tiny / Vast 两套存储与流水）**：Tiny 无 cache / 无 MMU / 无 PTW / 无 TLB，8 KiB BootROM + 256 KiB 主 SRAM + 8 KiB hmon SRAM，Frontend/MEM 直连 SRAM（§1–§7 的流水与 `latency`/`gap`/S5–S18 仅在此平台实测）。Vast 为 64 KiB BootROM + 1 GiB PA RAM（VA 经 PTW）+ smon/hmon 各 64 KiB + 7×8 KiB cfx SRAM（ptw/cache/hart/pmem/uart/time/power），每侧 64 KiB L1 I/D `GewuCache`（VPO 索引/PA tag，I 只读、D 写回+写分配，8 beat 行填充/回写），共享 `GewuPtw`/TLB/叶子 PTE 缓存（2×8 PLRU、只叶子）；取指走 `WuqingVastFetch` 四路径（核内窗口直连；内存窗口 `useVM=1` 时经 `GewuPtw` 翻译后走 `useCache=1` 的 64 KiB I-cache 或直接物理 beat），访存走 `WuqingVastMem`（核内窗口直连 Get/Put；内存窗口经 PTW 后走 D-cache 写回+写分配或直接物理 beat；页表 A/D 经 D-cache/PTW），单一 TileLink A/D 仲裁器串行化直连 beat 与缓存/PTW 访问。**拍数影响**：Vast 取指/访存另加 TLB 查表、I/D cache 命中/缺失与 8 beat 行填充/回写、PTW walk MCP、同步维护命令扫描/回写；这些拍数在 Vast **未做逐指令周期实测**，`docs/core-wuqing-cycle-model.md` 的 Tiny 数值不得外推或套用为 Vast 值。
 
 - **参数面（`WuqingParams`）**：`useVM` 选择翻译窗口（`cfx_ptw`），`useCache` 选择 I/D L1（`cfx_cache`）；Tiny 配置要求两者为 false（`WuqingTinyBaseConfig` 配置期 `require`），Kaiwu-Vast 两者为 true。`WuqingParams` 增加 Vast 核内窗口地址（smon/ptw/cache/hart/pmem/uart/time/power 基址/大小）、PA RAM 窗口、`timeTickSource` 与 `semiHostDirect`；`WuqingVastParams` 构造 Vast 的 load 窗口表（smon/hmon，入口 `+0x2000`）、只读窗口（BootROM/7 个 8 KiB cfx 窗口与 power SRAM）、PA RAM 与 direct semihosting。缺省无地址默认值，缺失即 elaborate 失败。
 - **配置基座（`WuqingConfigs.scala`）**：`WuqingVastBaseConfig(withPaRam, bootROMImage)` 统一仿真与 FPGA 的 Vast SoC 形状：`WithDadaoVastAddressMap(withPaRam)`、`WithDadaoIncoherentCoherence`（无系统 LLC）、`WithDadaoNoAtomicNoInterrupts`（无 TL 原子/CLINT/PLIC，与 Wuqing Tiny 同口径）、`WithNoUART`/`WithNoDebug`/`WithNoBusErrorDevices`/`WithSerialTLTiedOff`/`WithNoBootAddrReg`/`WithNoCustomBootPin`、`WuqingVastParams` 与 `AbstractConfig`。`WuqingVastConfig` 取 `withPaRam = true` 与 `bootrom.vast.img`（仿真基线）；唯一 `WuqingVastFPGAConfig` 取 `WithDadaoFPGA50MHz` + `WithUARTTSIClient(115200)` + `withPaRam = true` + `bootrom.vast.linux.fpga.img`（板上无第二 FPGA/Linux 配置或第二 BootROM 镜像）。无中断源时 `Subsystem.scala` 向 `ibus` 接常量 0 的 `NullIntSource` 以满足 PLIC-less 中断总线的 sink 绑定。`WuqingTinyConfig`/`WuqingTinyTraceConfig`/`WuqingTinyAsyncConfig`/`WuqingTinyFPGAConfig` 保持 Tiny 参数与地址图。测试入口：`chipyard_engine` 对 `WuqingVast` 前缀选择 `+wuming_loadmem=`，`run_arch.py --chipyard-config WuqingVastConfig`（或 `--chipyard-sim`）选择 Wuqing Vast 仿真器。
