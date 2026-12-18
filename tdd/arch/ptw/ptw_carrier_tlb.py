@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""arch-ptw-001…013 / 015 / 016…021 — TLB / page-table-walk probes
+"""arch-ptw-001…013 / 015 / 016…025 — TLB / page-table-walk probes
 (`contract-tlb`, K3；superpage/fragment faults).
 
 本文件是 `tdd/arch/ptw/` 的**载体/生成器**（由
-`tdd/tools/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、20 个 case、
+`tdd/tools/arch/min_rom_probe_tlb.py` 迁入）：一个驱动、24 个 case、
 每个检查一个 `-kernel` 原始镜像（env/body 落 hmon mode
 SRAM，不再内嵌 BootROM）。期望清单在 `tdd/arch/ptw/expected.yaml`；
 `check_tlb.py` 是 `run_arch.py` 的驱动入口（`kind: driver`）。
 
 页表几何（超页 512 MiB / 64 MiB 小页、普通页 64 KiB / 8 KiB 小页、SPF/GPF
 选位）与缺失类细节位名由 `ptw_geometry.py` 在运行期从
-`sdd/spec/DADAO-12` 解析（`arch-ptw-016`–`021` 用它），
+`sdd/spec/DADAO-12` 解析（`arch-ptw-016`–`025` 用它），
 解析不到即 fail-closed —— 不写 `0xFE`/`VA[28:26]` 魔数。
 
 Expectations are derived **at run time from the contracts**, never from the
@@ -84,7 +84,7 @@ exercised by any case here: `arch-ptw-007` covers only the successful `flush`
 (write-back + delete), and `DIV-04` records why no PTWACCERR case is built.
 
 Usage:
-  ptw_carrier_tlb.py # all 20 cases, all checks
+  ptw_carrier_tlb.py # all 24 cases, all checks
   ptw_carrier_tlb.py --only arch-ptw-005
   ptw_carrier_tlb.py --list
   ptw_carrier_tlb.py --selfcheck # contract tables + expected.yaml
@@ -225,7 +225,7 @@ CAUSE, SUB_BIT = parse_contract()
 
 # 页表几何（超页/普通页的小页存在位、选择子、尺寸）现场取自
 # `sdd/spec/DADAO-12`；缺失类细节位名取自 spec 的优先级清单
-# （每个触发条件一对 `MISS{I,D}xxx`）。`arch-ptw-016`–`021` 用它算 VA 片段、
+# （每个触发条件一对 `MISS{I,D}xxx`）。`arch-ptw-016`–`025` 用它算 VA 片段、
 # 要清的 SPF/GPF 位，以及在期望里选对细节位名 —— 不写 `0xFE`/`VA[28:26]` 魔数。
 GEO = ptw_geometry.parse(_REPO)
 
@@ -279,6 +279,11 @@ SS_VA = GEO.superpage_va(SS_L1, SS_FRAG)
 # 普通页小页缺失（018/021）用页内 1 号片段（VA[15:13] = 1 ⇒ GPF bit 9）。
 PF_FRAG = 1
 PF_VA = GEO.page_frag_va(VA0, PF_FRAG)
+# warm→missing（024/025）：同一 64 KiB 页里先访问存在片段 1，再访问缺失片段 2
+# （非最低位，验证 GPF 按 VA[15:13] 选位）。
+PF_WARM_FRAG, PF_MISS_FRAG = 1, 2
+PF_WARM_VA = GEO.page_frag_va(VA0, PF_WARM_FRAG)
+PF_MISS_VA = GEO.page_frag_va(VA0, PF_MISS_FRAG)
 
 MARK1 = 0x1122_3344_5566_7788
 MARK2 = 0x99AA_BBCC_DDEE_FF00
@@ -1613,13 +1618,18 @@ RESERVED_HA = 6                  # 保留 cfxha 集合最小值（DADAO-12）
 TRAP_WORD = P.trap(RESERVED_HA, 0)   # 触发 ILLI 的指令本身（cause_info）
 
 
+def _write_words(c, pa, words):
+    """把 32 位指令字写到物理地址 `pa`（经恒等映射的 PA 别名）。"""
+    ws = list(words)
+    if len(ws) % 2:
+        ws.append(P.swym())
+    for i in range(0, len(ws), 2):
+        st64(c, pa + 4 * i, (ws[i] << 32) | ws[i + 1])
+
+
 def _stub(c, words, fall):
     """把 `words` 装到 STUB_PA（经 VA_P 映射后取指）。"""
-    stub = list(words) + P.exit_seq(fall)
-    if len(stub) % 2:
-        stub += [P.swym()]
-    for i in range(0, len(stub), 2):
-        st64(c, STUB_PA + 4 * i, (stub[i] << 32) | stub[i + 1])
+    _write_words(c, STUB_PA, list(words) + P.exit_seq(fall))
 
 
 def _map_va_p(c):
@@ -2046,6 +2056,123 @@ def _c023(no, cid):
 
 
 # ---------------------------------------------------------------------------
+# 024/025：普通页 GPF 片段 warm→missing
+#
+# 同一 64 KiB 普通页 L2 `P=1`、GPF 仅缺失片段 2（由 `ptw_geometry` 派生的
+# `PF_MISS_VA`；非最低位），存在片段 1（`PF_WARM_VA`）。先访问存在片段
+# 填充翻译缓存，再访问缺失片段必须仍报 `PTWFAULT` + `MISSDGPF`/`MISSIGPF`；
+# 缺失访问两次都触发；存在片段随后仍可访问。判据来自 `sdd/spec/DADAO-12`
+# 「普通页的地址转换」「二级页表条目格式」的 GPF 选位。
+# ---------------------------------------------------------------------------
+def _warm_miss_pte():
+    return pte_leaf(DA, frags=GEO.frags("GPF", PF_MISS_VA))
+
+
+def _fetch_fault_resume_handler(chk, sub, va, resume_ip):
+    """取指侧故障 handler：断言 cause/细节/info/ip，再 `escape` 回 `resume_ip`。"""
+    chk.expect = ("PTWFAULT", sub)
+    h = P.Seq()
+    h.e(P.add_si(RD_FAULTS, 1))
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_ID_RC, RD_CID))
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_INFO_RC, RD_INFO))
+    h.e(P.cfx2rd(monitor_cfx(), 4, CAUSE_IP_RC, RD_IP))
+    a_eq(chk, h, RD_CID, CAUSE["PTWFAULT"], "cause == PTWFAULT")
+    a_masked(chk, h, RD_CID, RESERVED, 0,
+             "cause_id reserved bits ([31:16]/[63:32]) == 0")
+    h.e(P.cfx2rd(PTW_HA, 8, 4, RD_DETAIL))
+    a_eq(chk, h, RD_DETAIL, sub_one_hot(sub),
+         "cfx_ptw cg8 rc4 == %s alone" % sub)
+    a_eq(chk, h, RD_INFO, va, "cause_info == 0x%x" % va)
+    a_eq(chk, h, RD_IP, va, "cause_ip == 0x%x" % va)
+    h.e(*load_rd(RD_SCRATCH, resume_ip))
+    h.e(P.cfx2rc(monitor_cfx(), 5, 3, RD_SCRATCH))
+    h.e(P.escape(monitor_cfx(), 0))
+    return h.resolve()
+
+
+@case(24, "arch-ptw-024", "ptw_data_page_frag_warm_to_miss",
+      "data: warm present fragment then missing fragment => PTWFAULT + MISSDGPF")
+def _c024(no, cid):
+    c = _new(no, cid, "data_page_frag_warm_to_miss",
+             "warm read of a present fragment, then one missing fragment twice")
+    install_table(c, {0: _warm_miss_pte()})
+    st64(c, DA + (PF_WARM_FRAG << GEO.frag_shift), MARK1)
+    set_handler(c, fault_handler(
+        c, "PTWFAULT", GEO.missing_symbol("page_frag", "data"),
+        info=PF_MISS_VA))
+    arm_fault(c)
+    ld_va(c, PF_WARM_VA, rd=5)
+    a_eq(c, c.s, 5, MARK1, "the present fragment reads its marker (warm fill)")
+    a_fault_count(c, 0)
+    for n, rd in ((1, 6), (2, 7)):
+        c.s.e(*load_rb(3, PF_MISS_VA))
+        ip = BODY_BASE + 4 * len(c.s.w)
+        c.s.e(P.ld_o(rd, 3, 0))
+        a_fault_count(c, n)
+        a_eq(c, c.s, RD_IP, ip,
+             "missing access %d: cause_ip == the triggering ld" % n)
+    ld_va(c, PF_WARM_VA, rd=8)
+    a_eq(c, c.s, 8, MARK1, "the present fragment stays readable after the faults")
+    a_fault_count(c, 2)
+    return [_finish(c)]
+
+
+@case(25, "arch-ptw-025", "ptw_fetch_page_frag_warm_to_miss",
+      "fetch: warm present fragment then missing fragment => PTWFAULT + MISSIGPF")
+def _c025(no, cid):
+    c = _new(no, cid, "fetch_page_frag_warm_to_miss",
+             "warm fetch of a present fragment, then a fetch of a missing one")
+    install_table(c, {0: _warm_miss_pte()})
+    st64(c, DB, MARK4)
+    warm_pa = DA + (PF_WARM_FRAG << GEO.frag_shift)
+    miss_pa = DA + (PF_MISS_FRAG << GEO.frag_shift)
+    warm_stub = (load_rb(4, DB) + load_rd(5, MARK1)
+                 + [P.st_o(5, 4, 0)]
+                 + load_rb(3, PF_MISS_VA) + load_rd(5, 0)
+                 + [jump_rrii(3, 5, 0)])
+    warm2_stub = (load_rb(4, DB) + load_rd(5, MARK2)
+                  + [P.st_o(5, 4, 0), jump_rrii(6, 0, 0)])
+    _write_words(c, warm_pa, warm_stub)
+    _write_words(c, warm_pa + 0x100, warm2_stub)
+    _write_words(c, miss_pa, P.exit_seq(0x41))
+    set_handler(c, [])
+    arm_fault(c)
+    c.s.e(*load_rb(3, PF_WARM_VA))
+    c.s.e(*load_rd(CREG, 0))
+    resume1 = BODY_BASE + 4 * (len(c.s.w) + 1)
+    c.s.e(jump_rrii(3, CREG, 0))
+    c.handlers = {HAND_OFF: _fetch_fault_resume_handler(
+        c, GEO.missing_symbol("page_frag", "fetch"), PF_MISS_VA, resume1)}
+    a_fault_count(c, 1)
+    a_mem_eq(c, DB, MARK1, "warm fetch ran the present-fragment stub")
+    # 故障后已存在片段仍可用：取同一片段内第二个 stub（经 rb6 返回）。
+    # handler 保持同一个：若这一取指意外故障，其 info/ip 断言（期望缺失 VA）
+    # 会直接判红；`arm_fault` 重新计数后 `a_fault_count(0)` 再兜一层。
+    arm_fault(c)
+    c.s.e(*load_rb(3, PF_WARM_VA + 0x100))
+    c.s.e(*load_rd(CREG, 0))
+    resume2 = None
+    n_load = 1
+    for _ in range(8):
+        cand = BODY_BASE + 4 * (len(c.s.w) + n_load + 1)
+        n_load = len(load_rb(6, cand))
+        if BODY_BASE + 4 * (len(c.s.w) + n_load + 1) == cand:
+            resume2 = cand
+            break
+    if resume2 is None:
+        raise SystemExit("ptw_carrier_tlb: resume2 fixed point not reached")
+    c.s.e(*load_rb(6, resume2))
+    c.s.e(jump_rrii(3, CREG, 0))
+    if resume2 != BODY_BASE + 4 * len(c.s.w):
+        raise SystemExit("ptw_carrier_tlb: resume2 %#x != body end %#x"
+                         % (resume2, BODY_BASE + 4 * len(c.s.w)))
+    a_mem_eq(c, DB, MARK2,
+             "the present fragment stays executable after the fetch fault")
+    a_fault_count(c, 0)
+    return [_finish(c)]
+
+
+# ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
 
@@ -2192,6 +2319,22 @@ def selfcheck():
             or GEO.frag_index("GPF", PF_VA) != PF_FRAG:
         problems.append("普通页片段 VA %#x 不在 L1[0] 窗口或未选中 GPF 片段"
                         % PF_VA)
+    if PF_MISS_FRAG == 0 or PF_MISS_FRAG >= GEO.frag_count \
+            or PF_WARM_FRAG == PF_MISS_FRAG \
+            or PF_WARM_VA >> GEO.superpage_shift != 0 \
+            or PF_MISS_VA >> GEO.superpage_shift != 0 \
+            or GEO.frag_index("GPF", PF_WARM_VA) != PF_WARM_FRAG \
+            or GEO.frag_index("GPF", PF_MISS_VA) != PF_MISS_FRAG:
+        problems.append("普通页 warm→missing 片段 VA/片段号不成立: %r/%r / %r/%r"
+                        % (PF_WARM_FRAG, PF_WARM_VA,
+                           PF_MISS_FRAG, PF_MISS_VA))
+    warm_frags = GEO.frags("GPF", PF_MISS_VA)
+    warm_bit = GEO.frag_bit("GPF", PF_WARM_VA) - GEO.field["GPF"][1]
+    miss_bit = GEO.frag_bit("GPF", PF_MISS_VA) - GEO.field["GPF"][1]
+    if miss_bit == 0 or ((warm_frags >> miss_bit) & 1) \
+            or not ((warm_frags >> warm_bit) & 1):
+        problems.append("普通页 warm→missing PTE 的 GPF 位不符合派生: %#x"
+                        % warm_frags)
     # The old flat-bitmap names are gone (0.8.1: PTWFAULT + cg8 rc4 detail).
     for dead in ("NCFXPERM", "NONPTW", "DGPTRAP", "IGPTRAP",
                  "ISPTRAP", "IGPFTRAP", "ISPFTRAP", "DSPTRAP", "DGPFTRAP",

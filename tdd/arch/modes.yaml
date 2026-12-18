@@ -197,6 +197,16 @@ cases:
       umon: "monitor 帧在 cfx_umon，handler 住 U 页需单独授予执行权限；U 面另立用例"
     cfx_access: [umon, smon, ptw, pmem, power]
 
+  # 普通页 GPF 片段 warm→missing：同一载体/同一 cfx 访问面；PTE 的 HSJU = H|S|U
+  # ⇒ 同一故障向量与运行模式无关，三模式共用一份声明。
+  arch-ptw-024:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
+  arch-ptw-025:
+    modes: [hmon, smon, umon]
+    cfx_access: [umon, smon, ptw, pmem, power]
+
   arch-umon-011:
     modes: [hmon, smon, umon]
     cfx_access: [umon]

@@ -1,8 +1,8 @@
 # tdd/arch/ptw/rtl-coverage.yaml — cfx4 的 RTL（chipyard `WumingVastConfig`）
 # 覆盖清单
 #
-# 目的：把 14 条、6 条与
-# 2 条 `arch-ptw-*` 与 RTL 承载**机械**对起来，
+# 目的：把 24 条 `arch-ptw-*`（14 条 TLB/PTW + 6 条超页/小页缺失 +
+# 2 条 monitor 异常帧 + 2 条普通页 warm→missing）与 RTL 承载**机械**对起来，
 # 让「没跑」不能冒充「通过」。每条的 `status`：
 #
 #   signature  RTL 产出与 QEMU/gem5 同一组签名槽（逐槽比较；登记差异见
@@ -129,3 +129,16 @@ cases:
     status: guest
     rtl_case: 23
     note: "嵌套进入（外层 PTWFAULT + 处理程序内 CFXTRAP）：软件快照/LIFO 逐层 escape/无帧丢失"
+
+  # 普通页小页 warm→missing：`ptw_sig.S` 的 PTW_CASE 24/25（guest 断言：
+  # 预热存在片段成功、缺失片段两次触发 PTWFAULT + MISSDGPF/MISSIGPF、
+  # cause_info/cause_ip、故障后存在片段仍可用）。
+  arch-ptw-024:
+    status: guest
+    rtl_case: 24
+    note: "数据 warm→missing 普通页小页缺失（先读存在片段，再读同页缺失片段两次）⇒ PTWFAULT + MISSDGPF"
+
+  arch-ptw-025:
+    status: guest
+    rtl_case: 25
+    note: "取指 warm→missing 普通页小页缺失（先取存在片段，再取同页缺失片段）⇒ PTWFAULT + MISSIGPF"

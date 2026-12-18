@@ -171,12 +171,19 @@ SS_L1, SS_FRAG = 1, 1
 SS_VA = GEO.superpage_va(SS_L1, SS_FRAG)
 PF_FRAG = 1
 PF_VA = GEO.page_frag_va(0, PF_FRAG)
+# 024/025：同一 64 KiB 页，存在片段 1、缺失片段 2（非最低位，验 VA[15:13] 选位）
+PF_WARM_FRAG, PF_MISS_FRAG = 1, 2
+PF_WARM_VA = GEO.page_frag_va(0, PF_WARM_FRAG)
+PF_MISS_VA = GEO.page_frag_va(0, PF_MISS_FRAG)
+PF_WARM2_OFF = 0x100
 
 # 超页 PTE：P=0、SP=1（超页缺失）；P=1、SP=1 且 SS_VA 的 SPF 位为 0（小页缺失）
 PTE_SUPER_MISS = pte_super(0) & ~PTE_P
 PTE_SUPER_FRAG_MISS = pte_super(0, frags=GEO.frags("SPF", SS_VA))
 # 普通页叶 PTE：GPF 中 PF_VA 的片段位为 0（小页缺失）
 PTE_DA_GPF_MISS = pte_leaf(DA, frags=GEO.frags("GPF", PF_VA))
+# 普通页 warm→missing：GPF 仅缺失 PF_MISS_VA 的片段（PF_WARM_VA 存在）
+PTE_DA_GPF_WARM_MISS = pte_leaf(DA, frags=GEO.frags("GPF", PF_MISS_VA))
 
 
 # 初始 L1：VA 0 → L2；VA 2 TiB → PA 0（超页，供探针自己的表页之外使用）；
@@ -230,6 +237,9 @@ L2_INIT = {
     # （外层 PTWFAULT 用 VA1）；页 2 映射帧记录页 FRAME_REC → FRAME_PA。
     22: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
     23: {0: PTE_DA_A0D0, 2: pte_leaf(FRAME_PA)},
+    # 024/025：普通页 GPF 仅缺失片段（warm→missing）
+    24: {0: PTE_DA_GPF_WARM_MISS},
+    25: {0: PTE_DA_GPF_WARM_MISS},
 }
 
 CASES = tuple(sorted(L2_INIT))
@@ -478,6 +488,11 @@ def emit_inc() -> str:
         _equ("PTE_SUPER_MISS", PTE_SUPER_MISS),
         _equ("PTE_SUPER_FRAG_MISS", PTE_SUPER_FRAG_MISS),
         _equ("PTE_DA_GPF_MISS", PTE_DA_GPF_MISS),
+        _equ("VA_PW", PF_WARM_VA),
+        _equ("VA_PW2", PF_WARM_VA + PF_WARM2_OFF),
+        _equ("VA_PM", PF_MISS_VA),
+        _equ("VA_DA_PW", VA_BASE + DA + PF_WARM_VA),
+        _equ("PTE_DA_GPF_WARM_MISS", PTE_DA_GPF_WARM_MISS),
     ]
     out += [
         "",
@@ -607,6 +622,21 @@ def selfcheck() -> int:
             if name not in sub:
                 problems.append("%s/%s 的细节位名 %s 不在 contract-see"
                                 % (kind, access, name))
+    # ②b 024/025 的 warm/missing 片段几何（非最低位、位选与 PTE 互校）；
+    if PF_MISS_FRAG == 0 or PF_MISS_FRAG >= GEO.frag_count \
+            or PF_WARM_FRAG == PF_MISS_FRAG \
+            or GEO.frag_index("GPF", PF_WARM_VA) != PF_WARM_FRAG \
+            or GEO.frag_index("GPF", PF_MISS_VA) != PF_MISS_FRAG:
+        problems.append("024/025 的 warm/missing 片段几何不成立: %r/%r / %r/%r"
+                        % (PF_WARM_FRAG, PF_WARM_VA,
+                           PF_MISS_FRAG, PF_MISS_VA))
+    miss_bit = GEO.frag_bit("GPF", PF_MISS_VA) - GEO.field["GPF"][1]
+    warm_bit = GEO.frag_bit("GPF", PF_WARM_VA) - GEO.field["GPF"][1]
+    gpf_warm_miss = (PTE_DA_GPF_WARM_MISS >> GEO.field["GPF"][1]) & 0xFF
+    if miss_bit == 0 or ((gpf_warm_miss >> miss_bit) & 1) \
+            or not ((gpf_warm_miss >> warm_bit) & 1):
+        problems.append("PTE_DA_GPF_WARM_MISS 的 GPF 位不符合派生: %#x"
+                        % gpf_warm_miss)
     # ③ `ptw_sig.S` 的 `PTW_CASE` 分派块 == 本文件给出页表的 case 集
     #    （一边加块、另一边忘补表 ⇒ 红；RTL 构建不会静默跑空表）。
     asm_cases = sorted(int(n) for n in re.findall(
@@ -662,13 +692,31 @@ def selfcheck() -> int:
         problems.append("013 的 RESERVED_CFX cfxha %d 与派生值 %d 不一致"
                         % (RESERVED_CFX >> 42, ILLI_TRAP_HA))
     # ⑥ `.lds` 必须把 stub 段放在 `STUB_PA`（链接布局与生成器互校）。
+    lds_text = (HERE / "ptw_sig.lds").read_text(encoding="utf-8")
     m = re.search(r"ASSERT\(ADDR\(\.ptstub\)\s*==\s*(0x[0-9a-fA-F]+)",
-                  (HERE / "ptw_sig.lds").read_text(encoding="utf-8"))
+                  lds_text)
     if not m:
         problems.append("ptw_sig.lds 缺 `ASSERT(ADDR(.ptstub) == …)`")
     elif int(m.group(1), 16) != STUB_PA:
         problems.append("ptw_sig.lds 的 .ptstub 地址 %s ≠ STUB_PA %#x"
                         % (m.group(1), STUB_PA))
+    # ⑥b 024/025 的 warm/missing 片段段地址与派生几何互校。
+    for sec, want in ((".ptda", DA + PF_WARM_VA),
+                      (".ptda_m", DA + PF_MISS_VA)):
+        m = re.search(r"ASSERT\(ADDR\(%s\)\s*==\s*(0x[0-9a-fA-F]+)"
+                      % re.escape(sec), lds_text)
+        if not m:
+            problems.append("ptw_sig.lds 缺 `ASSERT(ADDR(%s) == …)`" % sec)
+        elif int(m.group(1), 16) != want:
+            problems.append("ptw_sig.lds 的 %s 地址 %s ≠ 派生 %#x"
+                            % (sec, m.group(1), want))
+    if PF_WARM2_OFF >= 1 << GEO.frag_shift:
+        problems.append("PF_WARM2_OFF %#x 越过小页尺寸" % PF_WARM2_OFF)
+    orgs = [int(v, 16) for v in re.findall(
+        r"^\s*\.org\s+(0x[0-9a-fA-F]+)", asm_text, re.MULTILINE)]
+    if orgs != [PF_WARM2_OFF]:
+        problems.append("ptw_sig.S 的 `.org` 偏移 %r ≠ PF_WARM2_OFF %#x"
+                        % (orgs, PF_WARM2_OFF))
     if problems:
         for p in problems:
             print("  [FAIL] %s" % p)

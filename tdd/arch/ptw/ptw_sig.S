@@ -1,6 +1,6 @@
 @@ ptw_sig.S — cfx4 的 RTL 签名承载
 @@
-@@ 目的：把 14 条与 6 条
+@@ 目的：把 24 条
 @@ `arch-ptw-*` 中的 cfx4 语义搬到
 @@ `WumingVastConfig` 上跑，并与 QEMU/gem5 的**同一组**数据地址/PTE 值对齐
 @@ ⇒ 已接线签名流（`arch-ptw-002/006/007`）可以逐字节比较。
@@ -17,14 +17,14 @@
 @@ 由 `modes.yaml` 显式排除并登记原因。
 @@
 @@ 布局（与 `ptw_carrier_tlb.py` 的 QEMU 场景同一组 PA/VA）：
-@@   PT_L1  0x7FF0_0000  L1（L1[0] → L2；L1[0x1001] 映射 PA 0.5–1 GiB）
-@@   PT_L2  0x7FF2_0000  L2（L2[i] 由 case 决定，见生成器）
-@@   PT_L1B 0x7FF4_0000  第二张 L1（case 008：换 PTBR 不隐含失效）
+@@   PT_L1  0x3FF0_0000  L1（L1[0] → L2；L1[0x1001] 映射 PA 0.5–1 GiB）
+@@   PT_L2  0x3FF2_0000  L2（L2[i] 由 case 决定，见生成器）
+@@   PT_L1B 0x3FF4_0000  第二张 L1（case 008：换 PTBR 不隐含失效）
 @@   DA/DB/DC/DD = 0x2000_0000/0x2100_0000/0x2200_0000/0x2300_0000
 @@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1001]）。
 @@
-@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..21，编号 = case 号
-@@ 001–013 / 015 / 016–021）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
+@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..25，编号 = case 号
+@@ 001–013 / 015 / 016–025）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
 @@
 @@ 015：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
@@ -37,6 +37,11 @@
 @@ 016–021 = 超页 / 小页缺失：`sdd/spec/DADAO-12` 的
 @@ 第 2/3/5 级触发条件 × {数据, 取指}。几何（SPF/GPF 选位、尺寸、要清的片段位）
 @@ 由 `ptw_geometry` 从 spec 派生、经生成器落到 `PTW_*`/`PTE_*` 符号。
+@@
+@@ 024/025 = 普通页 GPF 片段 warm→missing：同一 64 KiB 页先访问存在片段 1
+@@ （填翻译缓存），再访问/取指缺失片段 2（非最低位）；缺失访问两次都须触发
+@@ `PTWFAULT` + `MISSDGPF`/`MISSIGPF`，存在片段随后仍可用。取指 stub 与缺失
+@@ 片段 guard 在 `.ptda`/`.ptda_m` 段（PA = DA + 片段偏移，经 L2 映射取指）。
 @@
 @@ PTW 故障口径（0.8.1）：`excp_cause_id` 恒为 `PTWFAULT`（`1<<15`），细节在
 @@ `cfx_ptw cg8 rc4`（16 位 one-hot）——本文件对每个故障都同时核对两者。
@@ -833,8 +838,96 @@ c23_fault:
 	cfx2rc	cfx_hmon, cg3, rc15, rd21
 	__EXIT	0
 
+.elseif PTW_CASE == 24
+	@@ ---- 024：数据 warm→missing 普通页小页缺失 ----
+	@@ L2[0] 由生成器预置为 PTE_DA_GPF_WARM_MISS（仅缺失片段 2）。
+	set.rd	rd5, MARK1
+	STV	rd5, VA_DA_PW		@@ 存在片段 1 的 marker
+	@@ 预热：存在片段 1 正常读（不触发异常）
+	ARM_FAULT	c24_warm_after
+	LDV	rd5, VA_PW
+c24_warm_after:
+	READ_CAUSE	rd6
+	__VERIFY_RD	1, rd6, 0
+	__VERIFY_RD	2, rd5, MARK1
+	@@ 第一次读缺失片段 2 ⇒ PTWFAULT + MISSDGPF + info/ip
+	ARM_FAULT	c24_miss1_after
+	set.rb	rb4, VA_PM
+c24_miss1:
+	ld.o	rd6, [rb4, 0]
+c24_miss1_after:
+	READ_CAUSE	rd5
+	__VERIFY_RD	3, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	4, rd6, PTW_MISSDGPF
+	READ_INFO	rd6
+	__VERIFY_RD	5, rd6, VA_PM
+	READ_IP		rd6
+	__VERIFY_RD	6, rd6, c24_miss1
+	@@ 第二次读缺失片段 2 仍须触发
+	ARM_FAULT	c24_miss2_after
+	set.rb	rb4, VA_PM
+c24_miss2:
+	ld.o	rd6, [rb4, 0]
+c24_miss2_after:
+	READ_CAUSE	rd5
+	__VERIFY_RD	7, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	8, rd6, PTW_MISSDGPF
+	READ_INFO	rd6
+	__VERIFY_RD	9, rd6, VA_PM
+	READ_IP		rd6
+	__VERIFY_RD	10, rd6, c24_miss2
+	@@ 故障后存在片段 1 仍可读
+	ARM_FAULT	c24_warm2_after
+	LDV	rd6, VA_PW
+c24_warm2_after:
+	READ_CAUSE	rd5
+	__VERIFY_RD	11, rd5, 0
+	__VERIFY_RD	12, rd6, MARK1
+	__EXIT	0
+
+.elseif PTW_CASE == 25
+	.set	PTW_HAVE_DA, 1		@@ 下文 `.ptda`/`.ptda_m` 段的开关
+	@@ ---- 025：取指 warm→missing 普通页小页缺失 ----
+	@@ `.ptda` 的首 stub 预热存在片段 1、写 DB 后跳到缺失片段 2；
+	@@ `.ptda` 的第二 stub（+0x100）写 DB 后经 rb6 返回；`.ptda_m` 是缺失片段
+	@@ guard（被错取即 `__EXIT 0x41`）。
+	ARM_FAULT	c25_fault_after
+	set.rb	rb8, VA_PW
+	set.rd	rd6, 0
+c25_jump1:
+	jump	[rb8, rd6, 0]
+c25_fault_after:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_MISSIGPF
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, VA_PM
+	READ_IP		rd6
+	__VERIFY_RD	4, rd6, VA_PM
+	@@ 预热片段已执行（DB 写入 MARK1）
+	set.rb	rb8, VA_DB
+	ld.o	rd6, [rb8, 0]
+	__VERIFY_RD	5, rd6, MARK1
+	@@ 故障后存在片段 1 仍可执行：取同片段第二个 stub 并返回 body
+	ARM_FAULT	c25_warm2_after
+	set.rb	rb8, VA_PW2
+	set.rd	rd6, 0
+	set.rb	rb6, c25_warm2_after
+c25_jump2:
+	jump	[rb8, rd6, 0]
+c25_warm2_after:
+	READ_CAUSE	rd5
+	__VERIFY_RD	6, rd5, 0
+	set.rb	rb8, VA_DB
+	ld.o	rd6, [rb8, 0]
+	__VERIFY_RD	7, rd6, MARK2
+	__EXIT	0
+
 .else
-	.error	"PTW_CASE must be 1..13, 15..23"
+	.error	"PTW_CASE must be 1..13, 15..25"
 .endif
 
 	@@ 015 的 stub：镜像装到 PA `STUB_PA`（`.ptstub` 段），经超页映射成
@@ -848,6 +941,30 @@ stub_ld:
 	ld.o	rd5, [rb4, 0]		@@ +4：reserved cfx 的普通 ld ⇒ CFXMEM
 	__EXIT	0x41			@@ +8：两条都没触发 ⇒ 判红
 	.equ	STUB_LD_OFF, stub_ld - stub_base
+.endif
+	.text
+
+	@@ 024/025 的 warm→missing 取指 stub（PA = DA + 片段偏移）
+	.section .ptda, "ax"
+.ifdef PTW_HAVE_DA
+ptw_warm_frag:
+	set.rb	rb4, VA_DB
+	set.rd	rd5, MARK1
+	st.o	rd5, [rb4, 0]
+	set.rb	rb4, VA_PM
+	set.rd	rd5, 0
+	jump	[rb4, rd5, 0]		@@ 预热后跳到缺失片段 ⇒ fetch fault
+	.org	0x100
+ptw_warm2_frag:
+	set.rb	rb4, VA_DB
+	set.rd	rd5, MARK2
+	st.o	rd5, [rb4, 0]
+	jump	[rb6, rd0, 0]		@@ 返回 body 的 c25_warm2_after
+.endif
+	.section .ptda_m, "ax"
+.ifdef PTW_HAVE_DA
+ptw_miss_guard:
+	__EXIT	0x41			@@ 缺失片段被错取 ⇒ 判红
 .endif
 	.text
 

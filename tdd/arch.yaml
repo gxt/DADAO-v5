@@ -310,6 +310,24 @@
   level: full
   requires:
   - qemu
+# 普通页 GPF 片段 warm→missing：先访问存在片段（填翻译缓存），再访问/取指
+# 同页缺失片段（非最低位）；几何由 ptw_geometry 从 spec 派生。
+- id: arch-ptw-024
+  file: arch/ptw/check_tlb.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - qemu
+- id: arch-ptw-025
+  file: arch/ptw/check_tlb.py
+  kind: driver
+  profiles:
+  - vast
+  level: full
+  requires:
+  - qemu
 
 # 运行模式环境代表用例：同一份 body
 # （`tdd/arch/umon/umon_mode_regs.body.S`）在 hmon/smon/umon 三种模式下各跑一次；

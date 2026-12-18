@@ -23,6 +23,8 @@ PHDRS
   ptl2b PT_LOAD FLAGS(6);
   ptl2  PT_LOAD FLAGS(6);
   ptstub PT_LOAD FLAGS(7);
+  ptda  PT_LOAD FLAGS(7);
+  ptda_m PT_LOAD FLAGS(7);
 }
 
 SECTIONS
@@ -52,6 +54,14 @@ SECTIONS
   . = 0x2e000000;
   .ptstub : { *(.ptstub) } : ptstub
 
+  /* 024/025：普通页 warm→missing 的两个取指 stub 与缺失片段 guard
+   * （PA = DA + 片段偏移；经 L2 普通页映射成 VA 后取指）。 */
+  . = 0x20002000;
+  .ptda : { *(.ptda) } : ptda
+
+  . = 0x20004000;
+  .ptda_m : { *(.ptda_m) } : ptda_m
+
   /DISCARD/ : {
     *(.note.GNU-stack)
     *(.comment)
@@ -64,3 +74,7 @@ ASSERT(ADDR(.ptl2b) == 0x3ff60000, "ptw_sig: L2B must be at 0x3ff60000")
 ASSERT(ADDR(.ptl2) == 0x3ff20000, "ptw_sig: L2 must be at 0x3ff20000")
 ASSERT(ADDR(.ptstub) == 0x2e000000, "ptw_sig: stub must be at 0x2e000000")
 ASSERT(SIZEOF(.ptstub) <= 0x40, "ptw_sig: stub 越过 64 B")
+ASSERT(ADDR(.ptda) == 0x20002000, "ptw_sig: warm fragment stub must be at 0x20002000")
+ASSERT(ADDR(.ptda_m) == 0x20004000, "ptw_sig: missing fragment guard must be at 0x20004000")
+ASSERT(SIZEOF(.ptda) <= 0x200, "ptw_sig: .ptda 越过存在片段内的 stub 区")
+ASSERT(SIZEOF(.ptda_m) <= 0x40, "ptw_sig: .ptda_m 越过 64 B")

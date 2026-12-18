@@ -1,18 +1,18 @@
 # tdd/arch/ptw — cfx4（TLB/PTW）用例与 RTL 承载
 
-本目录是 cfx4 的 arch scope：22 条 `arch-ptw-*`（14 条 +
+本目录是 cfx4 的 arch scope：24 条 `arch-ptw-*`（14 条 +
 超页/小页缺失 6 条 + monitor
-连续/嵌套进入 2 条；QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载。
+连续/嵌套进入 2 条 + 普通页 warm→missing 2 条；QEMU/gem5 期望在 `expected.yaml`），以及 cfx4 的 RTL 承载。
 
 ## 文件
 
 | 文件 | 作用 |
 |------|------|
 | `ptw_carrier_tlb.py` / `check_tlb.py` | QEMU/gem5 的载体与驱动入口（`kind: driver`，`--only <case>`） |
-| `expected.yaml` | 22 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
+| `expected.yaml` | 24 条 case 的期望清单（大类/子原因/`cause_info` 语义/已接线签名槽/来源 §） |
 | `ptw_geometry.py` | 页表几何与缺失位名：从 `sdd/spec/DADAO-12` 现场派生（`--selfcheck`） |
-| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..23` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指） |
-| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 22 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
+| `ptw_sig.S` + `ptw_sig.lds` + `gen_ptw_sig_tables.py` | **RTL 承载**：同一组 case id/期望；`--defsym PTW_CASE=1..13、15 与 16..25` 选场景（015 的 stub 在 `.ptstub` 段，装到 PA RAM 后经超页映射取指；024/025 的 warm→missing 取指 stub 在 `.ptda`/`.ptda_m` 段，经 L2 普通页映射取指） |
+| `check_ptw_rtl.py` + `rtl-coverage.yaml` | RTL 驱动与 24 条 case 的覆盖清单（`signature`/`guest`/`partial`/`gap`） |
 | `ptw_regs.S` / `check_ptw_regs.py` | cfx4 寄存器面 + 地址路由（由原 `hdl/tools/chipyard/ptw/` 迁入） |
 | `ptw_walk.S` + `gen_ptw_walk_tables.py` / `check_ptw_walk.py` | 两级步查 + A/D + 故障（由原 `hdl/tools/chipyard/ptw/` 迁入） |
 | `ptw_tlb.S` + `gen_ptw_tlb_tables.py` / `check_ptw_tlb.py` | I/D TLB（由原 `hdl/tools/chipyard/tlb/` 迁入） |
@@ -45,8 +45,8 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 
 `rtl-coverage.yaml` 是机器可读清单，`check_ptw_rtl.py --selfcheck` 与
 `tdd/arch.yaml` 的全部 `arch-ptw-*` 双向核对。当前：`signature` 4 条
-（002/006/007/**013**）、`guest` 18 条（001/003/004/005/008/009/010/011/012、
-**015**、016–021 与 **022/023**）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
+（002/006/007/**013**）、`guest` 20 条（001/003/004/005/008/009/010/011/012、
+**015**、016–021、**022/023** 与 **024/025**）、`gap` **0** 条。`gap` 返回 77（`GAP`），不当作通过；
 `run_arch` 只对清单登记过的 gap 放行。
 
 **超页/小页缺失**：`arch-ptw-016`–`021` 逐位补齐
@@ -57,6 +57,15 @@ guest 内断言（非零退出 = 该镜像内第 N 条断言失败）。
 bit9，证明「按 VA 选位」而不只是最低位）。RTL 侧同一组 case 写在 `ptw_sig.S`
 的 `PTW_CASE=16..21`，逐个断言 `excp_cause_id = PTWFAULT`、`cg8 rc4` 恰好一位、
 `cause_info` = 访问 VA。
+
+**普通页小页 warm→missing**：`arch-ptw-024`（数据）与 `arch-ptw-025`（取指）
+覆盖「先访问同页存在片段 1 填好翻译缓存，再访问/取指同页缺失片段 2」的
+warm→missing 序列。几何与缺位由 `ptw_geometry.py` 从 `sdd/spec/DADAO-12`
+现场派生（缺失片段 2 非最低位，验证 `VA[15:13]` 选位；存在片段 1 位保持 1）；
+期望：缺失访问两次均报 `PTWFAULT` + `cg8 rc4` `MISSDGPF`/`MISSIGPF`，
+`cause_info`/`cause_ip` 正确，存在片段随后仍可访问/执行。RTL 侧在 `ptw_sig.S`
+的 `PTW_CASE=24/25`（取指 stub 由 `.ptda`/`.ptda_m` 段装入 PA RAM 后经 L2
+普通页映射取指），QEMU/gem5/RTL 三方一致。
 
 **013 从 gap 提升为 signature**：补齐
 RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表清零仍能
@@ -99,11 +108,11 @@ reserved cfx 的普通 `ld` 为 `CFXMEM` 对比面）——不再用「store 到
 
 - bit0 `MISSIGP`（取指普通页缺失）— 已测：`arch-ptw-010`
 - bit1 `MISSISP`（取指超页缺失）— 已测：`019`
-- bit2 `MISSIGPF`（取指普通页小页缺失）— 已测：`021`
+- bit2 `MISSIGPF`（取指普通页小页缺失）— 已测：`021`（warm→missing：`025`）
 - bit3 `MISSISPF`（取指超页小页缺失）— 已测：`020`
 - bit4 `MISSDGP`（数据普通页缺失）— 已测：`010`
 - bit5 `MISSDSP`（数据超页缺失）— 已测：`016`
-- bit6 `MISSDGPF`（数据普通页小页缺失）— 已测：`018`
+- bit6 `MISSDGPF`（数据普通页小页缺失）— 已测：`018`（warm→missing：`024`）
 - bit7 `MISSDSPF`（数据超页小页缺失）— 已测：`017`
 - bit8 `NUPERM`（user 缺 `U`）— 已测：`011` 的 `checks_by_mode[umon]`
 - bit9 `NJPERM`（jail 缺 `J`）— **moot**：`J` 不测（用户 2026-11-22 裁定；
@@ -165,7 +174,7 @@ S/U 的同一语义在 cfx_smon/cfx_umon，另立用例）。022 的两次进入
 
 ## H/S/U（J 不测）
 
-20 条 case（001–013、015–021）在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的
+22 条 case（001–013、015–021、024/025）在 **hmon/smon/umon** 各跑一次（`modes.yaml` 的
 `modes: [hmon, smon, umon]`）；022/023 见上（只 hmon，`reasons` 逐模式登记）。镜像由「**step5 64 KiB BootROM**（`--bootrom`；power→hmon→
 PTW on）+ `-kernel` 原始镜像」组成：镜像头是载体生成的拷贝 stub（step5 的 hmon
 跳到 profile ENTRY 后，把 env/body 四段拷进 **hmon mode SRAM** 并以绝对 `jump`

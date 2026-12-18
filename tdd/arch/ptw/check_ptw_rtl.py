@@ -3,14 +3,14 @@
 `WumingVastConfig`）承载驱动（`kind: driver`）。
 
 **同一 case id、同一期望**：本文件按 `tdd/arch/ptw/rtl-coverage.yaml` 把
-14 条与 6 条 `arch-ptw-*`
+24 条 `arch-ptw-*`
 映射到 RTL 承载：
 
   * `signature`（002/006/007/013）：跑 `ptw_sig.S` 的同一 case，签名流与
     QEMU/gem5 逐槽比较；期望值来自 `expected.yaml`（唯一真源），登记的 RTL
     差异来自 `tdd/arch/expected-divergences.yaml` 的 `slots`（当前无条目：
     ADWBFAIL 不做用例，`DIV-04`）；
-  * `guest`（001/003/004/005/008/009/010/011/012、015 与 016–021）：同一
+  * `guest`（001/003/004/005/008/009/010/011/012、015、016–025）：同一
     `ptw_sig.S` 的 case，
     由 guest 内断言判（非零退出 = 该检查失败）；签名流 0 槽（QEMU/gem5 侧也是
     0 槽，跨平台比较按空流登记）；
@@ -326,7 +326,7 @@ def selfcheck() -> int:
     except OSError as exc:
         problems.append("无法运行生成器: %s" % exc)
 
-    # 2) 覆盖清单 == arch.yaml 的 cfx4 20 条；signature 集 == expected.yaml 的
+    # 2) 覆盖清单 == arch.yaml 的 cfx4 全部 case；signature 集 == expected.yaml 的
     #    `signature:` 集（机械核对，不靠人记）。
     table = coverage()
     arch = yaml.safe_load((_REPO / "tdd" / "arch.yaml").read_text(encoding="utf-8"))
