@@ -18,7 +18,13 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-linux-003 | 2–4 h | 修复缺页计数/二次 fork COW 隔离/SIGBUS–OOM 信号类型（审查 #8/#16/#31） |
+| m24-linux-003 | 3–5 h | 修复 fault.c：缺页计数/COW 隔离/信号类型/原子区缺页/VM_FAULT_NOPAGE（审查 #8/#16/#31/#9/#17） |
+| m24-qemu-004 | 1–2 h | 修复 QEMU 64 KiB 地址缓存掩盖 8 KiB 小页缺失（审查 #6） |
+| m24-linux-005 | 1–2 h | 块设备拒绝非整扇区分段并设 dma_alignment（审查 #10） |
+| m24-chipyard-006 | 2–4 h | 修复 escape 后中断补投脉冲锁存（审查 #11，需 RTL 仿真） |
+| m24-chipyard-007 | 2–4 h | 修复 Wuming 异步中断时 FP 长延迟运算取消（审查 #19，需 RTL 仿真） |
+| m24-llvm-003 | 1–2 h | 修复带帧指针函数在 SP 之下保存 rb2（无 red zone，#18） |
+| m24-infra-020 | 2–4 h | LLVM ABI 修复合入后重编 musl/picolibc/BusyBox/内核并回归 |
 | m24-toolchain-002 | 2–4 h | musl 线程栈分配保留 64 KiB MemRAS（#20 实现链，依赖 spec-004） |
 | m24-linux-004 | 1–2 h | Linux clone 子线程按线程栈顶初始化 ra0/MemRAS（#20 实现链） |
 | m24-qemu-003 | 1–2 h | QEMU linux-user 线程 clone 初始化子线程 ra0/MemRAS（#20 实现链） |
