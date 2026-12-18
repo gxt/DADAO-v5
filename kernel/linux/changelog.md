@@ -281,3 +281,7 @@
 - **2026-12-19 `m24-linux-004`**
   - 摘要：**`copy_thread()` 为带新栈的 `CLONE_THREAD` 子线程初始化线程栈 MemRAS**。`arch/dadao/kernel/process.c`：`args->stack` 非零且 `CLONE_THREAD` 时按 `sp_top = newsp + 0x10010` 设子帧 `ra[0] = sp_top - 8`（`RACNT=0`、`[63:54]=0`）、清 `ra[1..63]`，并向 `sp_top - 8` 槽尽力写 0（映射由线程栈分配器负责，无映射时不因 seed 失败拒绝 clone）；`newsp` 非 16 字节对齐或 `sp_top > TASK_SIZE` 显式 `-EINVAL`（不猜 8/16 字节误差）；fork、不带新栈及非 `CLONE_THREAD`（含带新栈 `CLONE_VM`）沿用父 `ra`，父线程与内核 `ra0` 不变。`kernel/tests/unit/linux/m18_pthread_probe.py` 扩展：pthread 线程检查 `MRPTR == sp_top-8`/顶槽 0/高 10 位 0 及 `sp_top` 互异、父线程不变；raw clone 探针检查子线程 `ra0`/`ra1..ra63`/顶槽零写、父 `ra` 不变、fork 与非线程 clone 继承父 `ra` 且不改栈顶槽、非对齐 `newsp` 返回 `-EINVAL`。补丁改 1（`series` 112 不变）。
   - 执行者：engineer
+
+- **2026-12-19 `m24-linux-005`**
+  - 摘要：**块设备拒绝非整扇区分段并设 `dma_alignment = sector_size - 1`**。`arch/dadao/drivers/dadao_blk.c` 的 `dadao_blk_rw()` 拒绝起始 LBA（512 字节单位折算到设备扇区）、每个 segment 的长度与物理地址不是整扇区的请求（`BLK_STS_IOERR`），不再把 LBA/count 向下取整后静默读写错数据；队列 `dma_alignment` 由 `CFX_BLK_DMA_ALIGN - 1` 改为 `sector_size - 1`，使块层保证 bvec 偏移与长度为整扇区。新增 `kernel/tests/unit/linux/blk_sector_probe.py`（QEMU Vast + `blk-drive`，O_DIRECT 合法单/多扇区读写与回读、非整扇区长度/偏移/缓冲/多 iovec 拒绝且介质不变、越界写失败、`dma_alignment` sysfs 断言）。补丁改 1（`series` 112 不变）。
+  - 执行者：engineer

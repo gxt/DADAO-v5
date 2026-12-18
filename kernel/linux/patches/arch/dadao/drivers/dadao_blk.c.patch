@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/drivers/dadao_blk.c b/arch/dadao/drivers/dadao_blk.c
 new file mode 100644
-index 000000000..86853c32a
+index 000000000..52ff9851e
 --- /dev/null
 +++ b/arch/dadao/drivers/dadao_blk.c
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,386 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO cfx_blk block device driver.
@@ -167,8 +167,11 @@ index 000000000..86853c32a
 + * Map one READ/WRITE request to device commands.  `blk_rq_pos()` counts
 + * 512-byte units, but the device counts its own sectors (INFO's sector size),
 + * so both the LBA and the per-command byte length are scaled by the sector
-+ * size.  Segments are already split at page boundaries; a command is further
-+ * capped by the device's single-transfer limit.
++ * size.  The queue's dma_alignment keeps every segment a whole number of
++ * sectors; an unaligned LBA, segment length or physical address is rejected
++ * instead of rounding the LBA or sector count down.  Segments are already
++ * split at page boundaries; a command is further capped by the device's
++ * single-transfer limit.
 + */
 +static blk_status_t dadao_blk_rw(struct dadao_blk *d, struct request *rq)
 +{
@@ -179,23 +182,29 @@ index 000000000..86853c32a
 +	struct req_iterator iter;
 +	struct bio_vec bv;
 +
++	if (sector512_pos % sector512) {
++		pr_err(DRV_NAME ": unaligned LBA %llu (sector512=%u)\n",
++		       (unsigned long long)sector512_pos, sector512);
++		return BLK_STS_IOERR;
++	}
++
 +	rq_for_each_segment(bv, rq, iter) {
 +		phys_addr_t pa = page_to_phys(bv.bv_page) + bv.bv_offset;
 +		unsigned int left = bv.bv_len;
++
++		if (left % d->sector_size || pa % d->sector_size ||
++		    (pa >> CFX_BLK_PA_BITS)) {
++			pr_err(DRV_NAME ": unaligned segment pa=%#llx len=%u "
++			       "(sector_size=%u)\n",
++			       (unsigned long long)pa, left, d->sector_size);
++			return BLK_STS_IOERR;
++		}
 +
 +		while (left) {
 +			u32 chunk = min_t(u64, left, max_bytes);
 +			u64 lba = sector512_pos / sector512;
 +			u64 err = 0;
 +			int ret;
-+
-+			if (pa & (CFX_BLK_DMA_ALIGN - 1) ||
-+			    (pa >> CFX_BLK_PA_BITS)) {
-+				pr_err(DRV_NAME ": bad DMA address %#llx "
-+				       "(%u bytes)\n",
-+				       (unsigned long long)pa, chunk);
-+				return BLK_STS_IOERR;
-+			}
 +
 +			ret = dadao_blk_exec(d, op, lba,
 +					     chunk / d->sector_size, pa, &err);
@@ -331,7 +340,8 @@ index 000000000..86853c32a
 +
 +	lim.logical_block_size = d->sector_size;
 +	lim.physical_block_size = d->sector_size;
-+	lim.dma_alignment = CFX_BLK_DMA_ALIGN - 1;
++	/* bvec offset/length must be sector-aligned (block layer driver contract). */
++	lim.dma_alignment = d->sector_size - 1;
 +	lim.max_hw_sectors = (unsigned int)min_t(u64,
 +						 (u64)d->max_transfer * sector512,
 +						 UINT_MAX);
