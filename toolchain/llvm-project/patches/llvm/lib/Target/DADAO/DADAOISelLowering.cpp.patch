@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..873996848
+index 000000000..8b19d1ffa
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
-@@ -0,0 +1,3222 @@
+@@ -0,0 +1,3245 @@
 +//===-- DADAOISelLowering.cpp - DADAO DAG Lowering Impl ---------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -1657,6 +1657,29 @@ index 000000000..873996848
 +                         "call needs stack arguments, is variadic, or has a "
 +                         "byval/indirect/sret argument");
 +    CLI.IsTailCall = false;
++  }
++
++  // A byval argument is a pointer to a caller-owned copy (spec/DADAO-21): the
++  // caller allocates the temporary in its frame and copies the object before
++  // the call, so writes through the pointer cannot reach the original object.
++  for (unsigned I = 0, E = Outs.size(); I != E; ++I) {
++    const ISD::ArgFlagsTy &Flags = Outs[I].Flags;
++    if (!Flags.isByVal())
++      continue;
++    const unsigned Size = Flags.getByValSize();
++    if (Size == 0)
++      continue;
++    const Align Alignment = Flags.getNonZeroByValAlign();
++    const int FI = MF.getFrameInfo().CreateStackObject(
++        Size, Alignment, /*isSpillSlot=*/false);
++    SDValue FIPtr = DAG.getFrameIndex(FI, getPointerTy(DAG.getDataLayout()));
++    SDValue SizeNode =
++        DAG.getConstant(Size, DL, getPointerTy(DAG.getDataLayout()));
++    Chain = DAG.getMemcpy(Chain, DL, FIPtr, OutVals[I], SizeNode, Alignment,
++                          Alignment, /*isVolatile=*/false,
++                          /*AlwaysInline=*/true, /*CI=*/nullptr, std::nullopt,
++                          MachinePointerInfo(), MachinePointerInfo());
++    OutVals[I] = FIPtr;
 +  }
 +
 +  // The caller writes no variadic save area (ADR-0031 D2): the callee

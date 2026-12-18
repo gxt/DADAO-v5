@@ -1,0 +1,24 @@
+# _Complex classification shapes (caller and va_arg).
+#
+# Integer complex values and _Complex long double are general aggregates:
+# slots = ceil(size / 64) (int -> 1, long -> 2, long double -> 4), with the
+# two-slot case using even-slot pairing.  _Complex float/double stay HFA.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -S -emit-llvm %e2e_dir/va_arg_classify.c -o %t.ll
+# RUN: %FileCheck %s < %t.ll
+
+# CHECK-LABEL: define dso_local void @complex_callers(
+# CHECK:       call void (i32, ...) @sink(i32 noundef signext 0, [1 x i64] noundef %{{[0-9]+}}, [2 x i64] noundef %{{[0-9]+}}, [4 x i64] noundef %{{[0-9]+}})
+# CHECK-LABEL: define dso_local { i32, i32 } @va_ci(
+# CHECK:       icmp sge i64 %va.left, 1
+# CHECK:       getelementptr inbounds i8, ptr %va.next, i64 8
+# CHECK:       sub i64 %va.left, 1
+# CHECK-LABEL: define dso_local { i64, i64 } @va_cl(
+# CHECK:       %va.odd = icmp ne i64 %{{[0-9]+}}, 0
+# CHECK:       %va.need = select i1 %va.odd, i64 3, i64 2
+# CHECK:       %va.skip = select i1 %va.odd, i64 8, i64 0
+# CHECK:       %va.left_new = sub i64 %va.left, %va.need
+# CHECK-LABEL: define dso_local void @va_cld(
+# CHECK:       icmp sge i64 %va.left, 4
+# CHECK:       getelementptr inbounds i8, ptr %va.next, i64 32
+# CHECK:       sub i64 %va.left, 4

@@ -1,9 +1,9 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..8940e6eb1
+index 000000000..b36be4003
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
-@@ -0,0 +1,590 @@
+@@ -0,0 +1,594 @@
 +//===--- DADAO.cpp - DADAO ABI Implementation -----------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -141,18 +141,20 @@ index 000000000..8940e6eb1
 +      return C;
 +    }
 +
-+    // _Complex float/double: two homogeneous floating leaves (RF); _Complex
-+    // integer: two 8-byte blocks in RD.
++    // _Complex float/double: two homogeneous floating leaves (RF).  Other
++    // complex element types (integer, long double) are general aggregates:
++    // they fall through to the 8-byte-block classification below.
 +    if (const auto *CT = Ty->getAs<ComplexType>()) {
 +      QualType Elem = CT->getElementType();
-+      C.Slots = 2;
-+      if (Elem->isFloatingType()) {
++      if (Elem->isSpecificBuiltinType(BuiltinType::Float) ||
++          Elem->isSpecificBuiltinType(BuiltinType::Double)) {
 +        C.Bank = ValBank::RF;
 +        C.HFA = true;
 +        C.LeafTy = Elem;
 +        C.Leaves = 2;
++        C.Slots = 2;
++        return C;
 +      }
-+      return C;
 +    }
 +
 +    if (!isAggregateTypeForABI(Ty)) {
@@ -250,10 +252,12 @@ index 000000000..8940e6eb1
 +    // _Complex float/double: two homogeneous floating leaves.  Coerce to an
 +    // array so it stays ONE IR argument (ABIArgInfo::getDirect() with the
 +    // struct type would expand it into separate arguments and lose the
-+    // allocation group needed by ADR-0031 D4).
++    // allocation group needed by ADR-0031 D4).  Other complex element types
++    // (integer, long double) use the general-aggregate block path below.
 +    if (const auto *CT = Ty->getAs<ComplexType>()) {
 +      QualType Elem = CT->getElementType();
-+      if (Elem->isFloatingType())
++      if (Elem->isSpecificBuiltinType(BuiltinType::Float) ||
++          Elem->isSpecificBuiltinType(BuiltinType::Double))
 +        return ABIArgInfo::getDirect(llvm::ArrayType::get(
 +            CGT.ConvertType(Elem), 2));
 +    }

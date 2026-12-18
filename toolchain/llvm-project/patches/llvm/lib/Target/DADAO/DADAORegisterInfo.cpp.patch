@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 new file mode 100644
-index 000000000..b338ec309
+index 000000000..8633e4476
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,287 @@
 +//===-- DADAORegisterInfo.cpp - DADAO Register Information -------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -128,7 +128,7 @@ index 000000000..b338ec309
 +}
 +
 +BitVector
-+DADAORegisterInfo::getReservedRegs(const MachineFunction &/*MF*/) const {
++DADAORegisterInfo::getReservedRegs(const MachineFunction &MF) const {
 +  BitVector Reserved(getNumRegs());
 +  // rd0 = hardwired zero (contract-isa.md)
 +  Reserved.set(DADAO::rd0);
@@ -140,10 +140,12 @@ index 000000000..b338ec309
 +  // rev. 2026-10-19; contract-abi.md). When hasFP it holds the
 +  // frame base; otherwise it is simply never allocated ("rb2：不做帧指针的时
 +  // 候，建议不做分配" — user ruling 2026-10-19).  rb2 has no ABI name alias.
-+  //
-+  // rb63 is NOT reserved: it is an ordinary callee-saved member of the
-+  // rb32..rb63 pool (no conditional reservation, no FP dedicated slot).
 +  Reserved.set(DADAO::rb2);
++  // rb63 is normally an ordinary callee-saved member of the rb32..rb63 pool;
++  // it becomes the frame lowering's base pointer only for a re-aligned stack
++  // with variable-sized objects (the prologue saves and restores it).
++  if (MF.getSubtarget<DADAOSubtarget>().getFrameLowering()->hasBasePointer(MF))
++    Reserved.set(DADAO::rb63);
 +  // rb3 = TP (thread pointer): reserved, not allocatable (contract-abi.md).
 +  Reserved.set(DADAO::rb3);
 +  // rd1 = error number (rderrno); rd2–rd3 = reserved (debug/test only).

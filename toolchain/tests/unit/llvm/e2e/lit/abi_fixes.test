@@ -1,0 +1,11 @@
+# ABI runtime vectors for byval copies, over-aligned locals and integer
+# _Complex va_arg.  Both -O0 and -O2 must exit 0 (the program returns 11/22/33
+# for the first failing group).
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/abi_fixes_e2e.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/abi_fixes_e2e.c -o %t.o2.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic

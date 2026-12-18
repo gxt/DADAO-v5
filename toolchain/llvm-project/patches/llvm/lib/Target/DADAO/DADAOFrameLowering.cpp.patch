@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 new file mode 100644
-index 000000000..10f529548
+index 000000000..f73da9d50
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,571 @@
 +//===-- DADAOFrameLowering.cpp - DADAO Frame Information --------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -17,14 +17,16 @@ index 000000000..10f529548
 +// Frame layout (StackGrowsDown, LocalAreaOffset = 0):
 +//   entry SP ─┬─ [FP]          rb2 = entry SP (only when hasFP)
 +//             │  [saved FP]    reserved slot at -8 (only when hasFP)
++//             │  [saved BP]    reserved slot at -16 (when base pointer used)
 +//             │  locals / spill slots
-+//   current SP┴─
++//   current SP┴─   (aligned down to MaxAlign when stack realignment is needed)
 +//
 +// Prologue (SP-only):  add.si rbsp, -StackSize
 +// Prologue (FP):       st.o rb2, [rbsp, -8]       ; save the caller's FP
 +//                      add.si rbsp, -StackSize    ; allocate the frame
 +//                      rb2rb rb2, rbsp            ; rb2 = entry SP
 +//                      add.si rb2, StackSize
++// Prologue (realign):  SP &= -MaxAlign            ; locals shift to aligned base
 +// Epilogue (SP-only):  add.si rbsp, +StackSize
 +// Epilogue (FP):       rb2rb rbsp, rb2            ; rbsp = entry SP
 +//                      ld.o rb2, [rbsp, -8]       ; restore the caller's FP
@@ -86,6 +88,11 @@ index 000000000..10f529548
 +// an MFI object: `determineFrameLayout` reserves the 8 bytes (see there).
 +static constexpr int64_t FPSaveSlotOffset = -8;
 +
++// When a stable base pointer is required (over-aligned stack plus variable
++// sized objects) it is saved at [entry SP - 16], below the saved FP.
++static constexpr int64_t BPSaveSlotOffset = -16;
++static constexpr uint64_t BasePointerHeaderSize = 16;
++
 +// `add.si` immediate field is imms18: [-2^17, 2^17-1].
 +static constexpr int64_t AddSI_Max = (int64_t(1) << 17) - 1;
 +static constexpr int64_t AddSI_Min = -(int64_t(1) << 17);
@@ -100,15 +107,33 @@ index 000000000..10f529548
 +         TRI->hasStackRealignment(MF);
 +}
 +
++bool DADAOFrameLowering::hasBasePointer(const MachineFunction &MF) const {
++  const MachineFrameInfo &MFI = MF.getFrameInfo();
++  return MFI.shouldRealignStack() && MFI.isStackRealignable() &&
++         MFI.hasVarSizedObjects();
++}
++
 +StackOffset DADAOFrameLowering::getFrameIndexReference(
 +    const MachineFunction &MF, int FI, Register &FrameReg) const {
 +  const MachineFrameInfo &MFI = MF.getFrameInfo();
 +  const TargetRegisterInfo *TRI = MF.getSubtarget().getRegisterInfo();
 +
 +  FrameReg = TRI->getFrameRegister(MF); // rb2 with FP, rb1 SP-only
-+  if (hasFP(MF)) {
++  const bool Realign = TRI->hasStackRealignment(MF);
++  if (hasFP(MF) && !Realign) {
 +    // FP points at the entry SP, so the object offset is taken directly.
 +    return StackOffset::getFixed(MFI.getObjectOffset(FI));
++  }
++  if (hasFP(MF) && Realign) {
++    // Fixed objects (incoming stack arguments) stay relative to entry SP;
++    // locals and spill slots are relative to the re-aligned base (SP, or the
++    // base pointer when variable-sized objects make SP dynamic).
++    if (MFI.isFixedObjectIndex(FI)) {
++      FrameReg = TRI->getFrameRegister(MF);
++      return StackOffset::getFixed(MFI.getObjectOffset(FI));
++    }
++    FrameReg = hasBasePointer(MF) ? DADAO::rb63 : DADAO::rb1;
++    return StackOffset::getFixed(MFI.getObjectOffset(FI) + MFI.getStackSize());
 +  }
 +  // SP-only: SP has already been decremented by the frame size, so add it
 +  // back to address an object relative to the current SP.
@@ -123,18 +148,17 @@ index 000000000..10f529548
 +  Align StackAlign = std::max(getStackAlign(), MFI.getMaxAlign());
 +  uint64_t StackSize = MFI.getStackSize();
 +  if (hasFP(MF)) {
-+    // Reserve [entry SP - 8, entry SP) for the caller's FP (saved/restored with
-+    // the constant offset FPSaveSlotOffset).  There is no fixed stack object
-+    // for it anymore, and PEI assigned the object offsets starting at 0, so the
-+    // whole object area is 8 bytes too high and would overlap that slot.
++    // Reserve the frame header below entry SP: the caller's FP at -8, plus
++    // the base pointer at -16 when one is used.  There is no fixed stack
++    // object for either slot, and PEI assigned the object offsets starting at
++    // 0, so the object area must be re-placed below the header.
 +    //
-+    // Re-derive the offsets exactly as PEI would with an 8-byte saved-FP slot:
-+    // walk the objects in allocation order (PEI assigns them sequentially
-+    // downwards, so descending current offsets) and re-place each one from
-+    // Offset = 8.  Object offsets are unchanged, including objects whose
-+    // alignment is > 8 (a plain
-+    // `offset -= 8` would break those).  The *total* frame size is then
-+    // rounded up to the 16-byte stack alignment below, so the objects need not
++    // Re-derive the offsets exactly as PEI would with the header: walk the
++    // objects in allocation order (PEI assigns them sequentially downwards, so
++    // descending current offsets) and re-place each one from Offset = header.
++    // Object offsets are unchanged, including objects whose alignment is > 8
++    // (a plain `offset -= header` would break those).  The *total* frame size
++    // is then rounded up to the stack alignment below, so the objects need not
 +    // move: only SP (= entry SP - StackSize) is affected.  Must run before
 +    // anything resolves a frame index / reads a slot; emitPrologue is the only
 +    // caller.
@@ -151,7 +175,7 @@ index 000000000..10f529548
 +    llvm::sort(Objects, [&MFI](int A, int B) {
 +      return MFI.getObjectOffset(A) > MFI.getObjectOffset(B);
 +    });
-+    int64_t Offset = 8; // size of the saved-FP slot
++    int64_t Offset = hasBasePointer(MF) ? BasePointerHeaderSize : 8;
 +    for (int FI : Objects) {
 +      Offset += (int64_t)MFI.getObjectSize(FI);
 +      Offset = alignTo(Offset, MFI.getObjectAlign(FI));
@@ -406,6 +430,9 @@ index 000000000..10f529548
 +  determineFrameLayout(MF);
 +  const uint64_t StackSize = MFI.getStackSize();
 +  const bool HasFP = hasFP(MF);
++  const TargetRegisterInfo *TRI = MF.getSubtarget().getRegisterInfo();
++  const bool Realign = TRI->hasStackRealignment(MF);
++  const bool HasBP = hasBasePointer(MF);
 +
 +  DebugLoc DL;
 +  MachineBasicBlock::iterator MBBI = MBB.begin();
@@ -421,6 +448,14 @@ index 000000000..10f529548
 +        .addImm(FPSaveSlotOffset)
 +        .setMIFlag(MachineInstr::FrameSetup);
 +  }
++  if (HasBP) {
++    // Save the caller's base-pointer value (rb63, callee-saved by ABI).
++    BuildMI(MBB, MBBI, DL, TII.get(DADAO::st_o_rb))
++        .addReg(DADAO::rb63)
++        .addReg(DADAO::rb1)
++        .addImm(BPSaveSlotOffset)
++        .setMIFlag(MachineInstr::FrameSetup);
++  }
 +
 +  // Allocate the frame: SP -= StackSize.
 +  emitAddImm(MBB, MBBI, DL, DADAO::rb1, -(int64_t)StackSize,
@@ -434,6 +469,38 @@ index 000000000..10f529548
 +        .setMIFlag(MachineInstr::FrameSetup);
 +    emitAddImm(MBB, MBBI, DL, DADAO::rb2, (int64_t)StackSize,
 +               /*IsEpilogue=*/false);
++  }
++
++  if (Realign) {
++    // Align SP down to MaxAlign: SP = SP >> k << k.  The frame size is a
++    // multiple of MaxAlign, so every object offset relative to the aligned
++    // base keeps the alignment PEI assigned it.
++    const unsigned Shift = Log2_64(MFI.getMaxAlign().value());
++    if (Shift) {
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::rb2rd), DADAO::rd4)
++          .addReg(DADAO::rb1)
++          .addImm(1)
++          .setMIFlag(MachineInstr::FrameSetup);
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::shr_uo_orri), DADAO::rd4)
++          .addReg(DADAO::rd4)
++          .addImm(Shift)
++          .setMIFlag(MachineInstr::FrameSetup);
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::shl_o_orri), DADAO::rd4)
++          .addReg(DADAO::rd4)
++          .addImm(Shift)
++          .setMIFlag(MachineInstr::FrameSetup);
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::rd2rb), DADAO::rb1)
++          .addReg(DADAO::rd4)
++          .addImm(1)
++          .setMIFlag(MachineInstr::FrameSetup);
++    }
++    if (HasBP) {
++      // rb63 holds the stable base for locals when SP moves for VLA objects.
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::rb2rb), DADAO::rb63)
++          .addReg(DADAO::rb1)
++          .addImm(1)
++          .setMIFlag(MachineInstr::FrameSetup);
++    }
 +  }
 +
 +  // Callee-saved register saves (ADR-0018 C7 D4 form 4).  Emitted here, after
@@ -467,6 +534,12 @@ index 000000000..10f529548
 +        .addReg(DADAO::rb1)
 +        .addImm(FPSaveSlotOffset)
 +        .setMIFlag(MachineInstr::FrameDestroy);
++    if (hasBasePointer(MF)) {
++      BuildMI(MBB, MBBI, DL, TII.get(DADAO::ld_o_rb), DADAO::rb63)
++          .addReg(DADAO::rb1)
++          .addImm(BPSaveSlotOffset)
++          .setMIFlag(MachineInstr::FrameDestroy);
++    }
 +  } else {
 +    // Deallocate the frame: SP += StackSize.
 +    emitAddImm(MBB, MBBI, DL, DADAO::rb1, (int64_t)MFI.getStackSize(),

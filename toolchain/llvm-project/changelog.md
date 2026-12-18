@@ -646,3 +646,9 @@
 - **2026-12-11 m23-llvm-006**
   - 摘要：**PIC 下 `&&label` 改经 `.got` 取址（修 PIE / shared 里 `R_DADAO_ABS48` 指令形态被 lld 拒绝）**：`DADAOISelDAGToDAG.cpp` 的 `ISD::BlockAddress` 在 `Reloc::PIC_` 下改发 `PCREL_LOAD`（`aip.si` + 配对 `ld.o`，操作数带 `MO_GOT_ADDR`），`DADAOMCInstLower.cpp` 的 `MO_BlockAddress` 认 `MO_GOT_ADDR` 时改用 `.got` 槽标签（偏移留在槽内，不落指令），`DADAOAsmPrinter.{h,cpp}` 新增 `getGOTSlotSymbolForBlockAddress` 发 8 字节 ABS48 数据槽（非可抢占标签由 ld.lld 转 `R_DADAO_RELATIVE`）；`Reloc::Static`（`-fno-pic`）仍用原 3 片 `set.zw/or.w` 绝对形态。根因：块地址在 PIC 下走“代码内绝对地址”，而 `contract-dynlink.md §2.3` 要求代码/数据不得含链期绝对地址，且动态重定位集无法补 16 位指令字段（§4.3 落点 = 8 字节槽）。边界：非 PIC 代码引用 DSO 数据对象仍需 `R_DADAO_COPY`，`contract-elf.md §2.2` 规定不发射 ⇒ 保持链接期报错（诊断提示 `-fPIC`）；非 PIE 动态可执行须 `-fPIC -no-pie`（userland 既有口径）。补丁 4 份改，`series` 100 不变。
   - 执行者：engineer
+
+## M24
+
+- **2026-12-18 m24-llvm-002**
+  - 摘要：**修复聚合 byval 传参副本、>16 字节栈对齐与 `_Complex` `va_arg` 分类**：① `DADAOISelLowering::LowerCall` 在 `CALLSEQ_START` 前为每个 byval 参数在调用者帧内建栈对象并以内联 `memcpy` 复制原对象，再把副本地址交给 RB 参数槽；callee 经指针写入不再改到调用者局部/全局对象（Clang 侧 `getNaturalAlignIndirect` 已按 byval 指针下发，核对无需改）。② `DADAOFrameLowering` 在 `hasStackRealignment` 时于序言把 SP 下对齐到 `MaxAlign`（`rb2rd`/`shr.uo`/`shl.o`/`rd2rb`），`getFrameIndexReference` 将局部对象与 spill 槽改由 SP 寻址（同时存在可变尺寸对象时由 rb63 基址寄存器寻址并保存/恢复），固定入参栈对象仍由 FP（rb2）寻址；`determineFrameLayout` 按 header（8 或 16 字节）重排对象偏移。③ Clang `classifyVAArg`/`classifyArgumentType` 仅对 `_Complex float/double` 走 HFA，整型 `_Complex` 与 `_Complex long double` 走通用聚合分支，`Slots=(Size+63)/64`、两槽按偶号配对；`_Complex int` 取 1 槽、`_Complex long` 取偶号双槽、`_Complex long double` 取 4 槽，后续参数不再错位。测试：新增 CodeGen lit `byval-copy.ll`、`stack-realign.ll`、`stack-realign-vla.ll` 与 E2E `abi_fixes_e2e.c`/`abi_fixes.test`、`va_arg_classify.c`/`va_arg_complex_ir.test`（O0/O2 运行与 IR 形状）；`byval*`/`align`/`vacx` 及 `_Complex long double` 复现程序 O0/O2 输出全部 OK。补丁 5 份改，`series` 100 不变。
+  - 执行者：engineer
