@@ -22,9 +22,10 @@ FAIL path:
                          cleared after; a reader nested inside its own writer
                          (same make tree: ``install-host -> check-install-tools``)
                          is *not* refused.
-  W5  state-dir override is never silent: ``--state-dir`` /
+  W5  state-dir override is never silent: a non-default ``--state-dir`` /
                          ``DADAO_WRITER_STATE_DIR`` prints a WARNING on stderr
-                         and logs it; the default path stays quiet.
+                         and logs it; the default path (implicit or explicit)
+                         stays quiet.
 
 Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
 
@@ -37,7 +38,8 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
       target that writes the shared trees (``build-*`` / ``install-*``), names
       only known components, and every guarded target is gate-locked;
   S3  ``make`` really expands a guarded target into a ``writer_guard.py run``
-      command (and an unguarded one without it);
+      command (and an unguarded one without it); the default state dir is not
+      exported or passed (only a non-default ``WRITER_STATE_DIR`` is);
   S4  ``check-writer-guards`` is wired into ``_locked-check`` (L1);
   S5  the linux build-tree entries (``make_defconfig.py`` / ``make_vmlinux.py``
       / ``make_initramfs.py``) still call ``writer_guard.register_writer`` and
@@ -316,6 +318,52 @@ def static_checks(rep: Report) -> None:
                   out.returncode == 0 and "writer_guard.py run" not in line
                   and "_locked-check-inst-asm" in line,
                   f"rc={out.returncode}, wrapped={'writer_guard.py run' in line}")
+
+        # Default state dir must stay implicit (neither exported nor passed);
+        # a non-default WRITER_STATE_DIR must still reach both the wrapper and
+        # the reader environment.
+        probe_env = {k: v for k, v in os.environ.items()
+                     if k not in (ENV_STATE, "WRITER_STATE_DIR")}
+        mk.write_text(
+            "include %s\n"
+            "probe-state-env:\n"
+            "\t@printf 'STATE_ENV=%%s\\n' \"$$DADAO_WRITER_STATE_DIR\"\n"
+            "probe-wrapped:\n"
+            "\t@echo '$(call writer-wrapped,install-host)'\n" % MAKEFILE,
+            encoding="utf-8")
+        d_env = _run(["make", "-f", str(mk), "--no-print-directory",
+                      "probe-state-env"], probe_env)
+        d_wrap = _run(["make", "-f", str(mk), "--no-print-directory",
+                       "probe-wrapped"], probe_env)
+        d_line = d_wrap.stdout.strip()
+        default_quiet = (d_env.returncode == 0
+                         and d_env.stdout.strip() == "STATE_ENV="
+                         and d_wrap.returncode == 0
+                         and "--component llvm" in d_line
+                         and "--state-dir" not in d_line)
+        override = probe / "override-writers"
+        o_env = _run(["make", "-f", str(mk), "--no-print-directory",
+                      "probe-state-env", f"WRITER_STATE_DIR={override}"],
+                     probe_env)
+        o_wrap = _run(["make", "-f", str(mk), "--no-print-directory",
+                       "probe-wrapped", f"WRITER_STATE_DIR={override}"],
+                      probe_env)
+        o_line = o_wrap.stdout.strip()
+        override_forwarded = (
+            o_env.returncode == 0
+            and o_env.stdout.strip() == f"STATE_ENV={override}"
+            and o_wrap.returncode == 0
+            and f'--state-dir "{override}"' in o_line)
+        rep.check("S3c default-state-dir-not-exported-or-passed",
+                  default_quiet,
+                  f"env-rc={d_env.returncode}, env-out={d_env.stdout.strip()!r}, "
+                  f"wrap-rc={d_wrap.returncode}, "
+                  f"has-state-dir={'--state-dir' in d_line}")
+        rep.check("S3d non-default-state-dir-forwarded",
+                  override_forwarded,
+                  f"env-rc={o_env.returncode}, "
+                  f"env-out={o_env.stdout.strip()!r}, wrap-rc={o_wrap.returncode}, "
+                  f"has-state-dir={'--state-dir' in o_line}")
     finally:
         shutil.rmtree(probe, ignore_errors=True)
 
@@ -579,6 +627,24 @@ def check_w5(rep: Report, tmp: Path, env: dict) -> None:
               and "writer-state-dir overridden" not in r.stderr,
               f"rc={r.returncode}, "
               f"warning={'writer-state-dir overridden' in r.stderr}")
+
+    # explicit default path (via either hook) is not an override: keep quiet
+    probe = _run([sys.executable, "-c",
+                  "import sys; sys.path.insert(0, 'sdd/flow'); import writer_guard; "
+                  "print(writer_guard.state_dir_source()[0])"], plain_env)
+    default_dir = probe.stdout.strip()
+    d1 = _run([sys.executable, "sdd/flow/writer_guard.py", "status",
+               "--state-dir", default_dir], plain_env)
+    d2 = _run([sys.executable, "sdd/flow/writer_guard.py", "status"],
+              dict(plain_env, **{ENV_STATE: default_dir}))
+    quiet = (probe.returncode == 0 and bool(default_dir)
+             and d1.returncode == 0 and d2.returncode == 0
+             and "writer-state-dir overridden" not in d1.stderr
+             and "writer-state-dir overridden" not in d2.stderr)
+    rep.check("W5d explicit-default-state-dir-is-not-override", quiet,
+              f"probe-rc={probe.returncode}, "
+              f"arg-warning={'writer-state-dir overridden' in d1.stderr}, "
+              f"env-warning={'writer-state-dir overridden' in d2.stderr}")
 
 
 def check_w4(rep: Report, tmp: Path, env: dict) -> None:

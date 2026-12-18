@@ -126,7 +126,8 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 # 有活跃写者 ⇒ **默认拒绝**（rc=75），显式 `--allow-concurrent`
 # （`DADAO_ALLOW_CONCURRENT=1`）才继续并把覆盖写进 `overrides.log`；启动/结束各记
 # 一次所读二进制的 md5，**结束 ≠ 启动 ⇒ FAIL**。规范见 sdd/process/Process-07 §2.1。
-WRITER_STATE_DIR    ?= $(SDK_DIR)/writers
+WRITER_STATE_DIR_DEFAULT := $(SDK_DIR)/writers
+WRITER_STATE_DIR    ?= $(WRITER_STATE_DIR_DEFAULT)
 WRITER_DURATION     ?= 14400
 WRITER_GUARD_TOOL    = $(PYTHON) sdd/flow/writer_guard.py
 comma               := ,
@@ -143,8 +144,12 @@ WRITER_TARGET_COMPONENTS = install-host:llvm,qemu install-cfx-aliases:llvm \
                            build-picolibc:sysroot build-musl:sysroot build-musl-shared:sysroot \
                            build-busybox:busybox \
                            linux-defconfig:linux linux-vmlinux:linux linux-initramfs:linux
-# 读方（Python 脚本）用同一个状态目录：显式导出，`WRITER_STATE_DIR` 覆盖也生效。
+# 读方（Python 脚本）用同一个状态目录：仅非默认目录才显式导出/传 `--state-dir`，
+# 默认路径由 writer_guard.py 自解析（与 SDK 默认目录相同，不构成覆盖）。
+WRITER_STATE_OVERRIDE = $(if $(filter-out $(abspath $(WRITER_STATE_DIR_DEFAULT)),$(abspath $(WRITER_STATE_DIR))),1)
+ifneq ($(strip $(WRITER_STATE_OVERRIDE)),)
 export DADAO_WRITER_STATE_DIR := $(WRITER_STATE_DIR)
+endif
 
 # ── 构建前磁盘预检 (ISS-464) ─────────────────────────────────────────────────
 # 实测：共享构建树 + 运行期证据把盘写满，一次 qemu 增量构建就因
@@ -166,7 +171,7 @@ $(DISK_PREFLIGHT_TARGETS): check-worktree-links
 # $(call writer-wrapped,<target>)    -> 实际写命令（写者目标先登记再重入 make）
 writer-entry      = $(filter $(1):%,$(WRITER_TARGET_COMPONENTS))
 writer-components = $(patsubst $(1):%,%,$(call writer-entry,$(1)))
-writer-wrapped    = $(if $(call writer-entry,$(1)),$(WRITER_GUARD_TOOL) run $(addprefix --component ,$(subst $(comma), ,$(call writer-components,$(1)))) --target $(1) --duration $(WRITER_DURATION) --state-dir "$(WRITER_STATE_DIR)" -- ,)$(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory _locked-$(1)
+writer-wrapped    = $(if $(call writer-entry,$(1)),$(WRITER_GUARD_TOOL) run $(addprefix --component ,$(subst $(comma), ,$(call writer-components,$(1)))) --target $(1) --duration $(WRITER_DURATION) $(if $(strip $(WRITER_STATE_OVERRIDE)),--state-dir "$(WRITER_STATE_DIR)" )-- ,)$(MAKE) -f $(firstword $(MAKEFILE_LIST)) --no-print-directory _locked-$(1)
 
 # ── 工作树互斥锁 (ISS-229) ─────────────────────────────────────────
 # 同一工作树内会写共享状态的目标 —— 构建树 `.work/build/**`、安装根 $(SDK_DIR)、
@@ -451,7 +456,7 @@ prepare: fetch apply-series
 # because it disables PCH and hard-fails when ccache is missing).
 LLVM_TARGETS ?= DADAO;X86
 LLVM_PROJECTS ?= clang;lld
-LLVM_BUILD_CONFIG = targets=$(LLVM_TARGETS) projects=$(LLVM_PROJECTS) build_type=RelWithDebInfo assertions=ON ccache=$(if $(CCACHE),$(CCACHE),off)
+LLVM_BUILD_CONFIG = source=$(abspath $(LLVM_SRC)) targets=$(LLVM_TARGETS) projects=$(LLVM_PROJECTS) build_type=RelWithDebInfo assertions=ON ccache=$(if $(CCACHE),$(CCACHE),off)
 
 # Single-line shell snippet: (re)configure $(LLVM_BUILD) only when its stamped
 # configuration differs.  A failing cmake aborts before the stamp is written.
@@ -532,7 +537,7 @@ _locked-build-lld: manifest-check
 # Use build-qemu-reconfig to force a full configure (e.g. after changing
 # meson.build or configure options).
 QEMU_CONFIGURE_ARGS = --target-list=dadao-softmmu,dadao-linux-user --enable-tcg --disable-werror
-QEMU_BUILD_CONFIG = ccache=$(if $(CCACHE),$(CCACHE),off) args=$(QEMU_CONFIGURE_ARGS) cc=$(if $(CCACHE),$(CCACHE) gcc,default) cxx=$(if $(CCACHE),$(CCACHE) g++,default)
+QEMU_BUILD_CONFIG = source=$(abspath $(QEMU_SRC)) ccache=$(if $(CCACHE),$(CCACHE),off) args=$(QEMU_CONFIGURE_ARGS) cc=$(if $(CCACHE),$(CCACHE) gcc,default) cxx=$(if $(CCACHE),$(CCACHE) g++,default)
 QEMU_STAMP = $(abspath $(QEMU_BUILD)/.dadao-qemu-config)
 
 # Single-line shell snippet, same shape as $(LLVM_CONFIGURE): (re)configure
@@ -540,7 +545,7 @@ QEMU_STAMP = $(abspath $(QEMU_BUILD)/.dadao-qemu-config)
 # through the environment variables QEMU's configure reads (CC/CXX); its
 # meson_quote splits `ccache gcc` into ['ccache','gcc'], so no quoting trap.
 # A failing configure aborts before the stamp is written.
-QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/null || { echo "qemu: configuring $(QEMU_BUILD) [$(QEMU_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; mkdir -p $(QEMU_BUILD) && cd $(QEMU_BUILD) && $(if $(CCACHE),CC="$(CCACHE) gcc" CXX="$(CCACHE) g++") $(CURDIR)/$(QEMU_SRC)/configure $(QEMU_CONFIGURE_ARGS) || exit 1; echo '$(QEMU_BUILD_CONFIG)' > $(QEMU_STAMP); }
+QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/null || { echo "qemu: configuring $(QEMU_BUILD) [$(QEMU_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; mkdir -p $(QEMU_BUILD) && cd $(QEMU_BUILD) && $(if $(CCACHE),CC="$(CCACHE) gcc" CXX="$(CCACHE) g++") $(abspath $(QEMU_SRC))/configure $(QEMU_CONFIGURE_ARGS) || exit 1; echo '$(QEMU_BUILD_CONFIG)' > $(QEMU_STAMP); }
 
 _locked-build-qemu: manifest-check
 	@$(call component-enabled,qemu) || { \
@@ -702,7 +707,7 @@ endef
 # archive ( below), which the driver links itself.  These headers and
 # that archive belong to the *host* compiler (D3), not to the target sysroot
 # (D5) — ADR-0016 D3/D5/D11 scope is unchanged.
-CLANG_RESOURCE_VER := $(shell ls -1 $(LLVM_BUILD)/lib/clang 2>/dev/null | head -n1)
+CLANG_RESOURCE_VER = $(shell ls -1 $(LLVM_BUILD)/lib/clang 2>/dev/null | head -n1)
 CLANG_HEADERS_SRC  = $(LLVM_BUILD)/lib/clang/$(CLANG_RESOURCE_VER)/include
 CLANG_RESOURCE_DIR = $(HOST_TOOLCHAIN_DIR)/lib/clang/$(CLANG_RESOURCE_VER)
 
@@ -831,6 +836,7 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@rm -rf $(HOST_LIT_DIR)/lit/__pycache__
 	@printf '%s\n' '#!/usr/bin/env python3' '# DADAO install-root lit launcher: the lit package is installed in ../share/lit' 'import os' 'import sys' '' '_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))' 'sys.path.insert(0, os.path.join(_prefix, "share", "lit"))' '' 'from lit.main import main' '' 'if __name__ == "__main__":' '    main' > $(HOST_TOOLCHAIN_BIN)/llvm-lit
 	@chmod +x $(HOST_TOOLCHAIN_BIN)/llvm-lit
+	@test -n "$(CLANG_RESOURCE_VER)" || { echo "install-host: ERROR: clang resource version not found under $(LLVM_BUILD)/lib/clang (clang not built? run 'make build-mc')"; exit 1; }
 	@test -d $(CLANG_HEADERS_SRC) || { echo "install-host: ERROR: clang builtin headers not found at $(CLANG_HEADERS_SRC) — build tree incomplete (run 'make build-mc')"; exit 1; }
 	@mkdir -p $(CLANG_RESOURCE_DIR)
 	@$(call atomic-install-dir,$(CLANG_HEADERS_SRC),$(CLANG_RESOURCE_DIR)/include)

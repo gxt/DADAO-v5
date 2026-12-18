@@ -61,10 +61,11 @@ still rely on their task book's md5 assertions.
 
 The registry path can be overridden for self-tests / diagnosis
 (``--state-dir`` or ``DADAO_WRITER_STATE_DIR``).  That hook can bypass the
-guard, so whenever it is in effect the process prints
+guard, so whenever it resolves to a non-default path the process prints
 ``WARNING: writer-state-dir overridden via …; the writer registry (and therefore
 the read guard) may be bypassed`` to stderr and appends the same fact to
-``<state>/state-dir-override.log`` (never silent).
+``<state>/state-dir-override.log`` (never silent).  An explicit path equal to
+the default ``<sdk>/writers`` is not an override and stays quiet.
 
 CLI::
 
@@ -232,25 +233,33 @@ def _ancestors() -> list[int]:
     return out
 
 
+def _default_state_dir() -> Path:
+    try:
+        sys.path.insert(0, str(_REPO / "sdd" / "flow"))
+        import paths  # noqa: WPS433 (local import keeps --help independent)
+
+        return (paths.sdk_dir() / "writers").resolve()
+    except (Exception, SystemExit):  # manifest missing/corrupt
+        return (_REPO / ".dadao" / "writers").resolve()
+
+
 def state_dir_source(override: str | os.PathLike | None = None) -> tuple[Path, str]:
     """Resolve the writer state dir and report where it came from.
 
     The override is a *test/diagnostic* hook only: pointing the registry
     somewhere else silently weakens the read guard, so every user of it warns
-    (``_warn_state_override``).
+    (``_warn_state_override``).  A path equal to the SDK default is reported as
+    ``sdk default`` so callers passing the default explicitly stay quiet.
     """
+    default = _default_state_dir()
     if override:
-        return Path(override).resolve(), "--state-dir"
+        path = Path(override).resolve()
+        return path, ("sdk default" if path == default else "--state-dir")
     env = os.environ.get(ENV_STATE_DIR, "")
     if env:
-        return Path(env).resolve(), f"env {ENV_STATE_DIR}"
-    try:
-        sys.path.insert(0, str(_REPO / "sdd" / "flow"))
-        import paths  # noqa: WPS433 (local import keeps --help independent)
-
-        return (paths.sdk_dir() / "writers").resolve(), "sdk default"
-    except (Exception, SystemExit):  # manifest missing/corrupt
-        return (_REPO / ".dadao" / "writers").resolve(), "sdk default"
+        path = Path(env).resolve()
+        return path, ("sdk default" if path == default else f"env {ENV_STATE_DIR}")
+    return default, "sdk default"
 
 
 _WARNED_OVERRIDE = False
