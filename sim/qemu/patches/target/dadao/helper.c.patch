@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..bc7d735
+index 0000000..95a05dd
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4814 @@
+@@ -0,0 +1,4815 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -30,6 +30,7 @@ index 0000000..bc7d735
 +#include "hw/core/cpu.h"
 +#include "cpu.h"
 +#ifndef CONFIG_USER_ONLY
++#include CONFIG_DEVICES
 +#include "system/runstate.h"
 +#include "system/address-spaces.h"
 +#include "system/memory.h"

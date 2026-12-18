@@ -580,3 +580,9 @@
   - 摘要：**cfx 保留集随 SEE 0.8.5-rc 收为 `34–60`**（`spec/DADAO-12` 新增 `cfx_blk` = cfxha 33）。`target/dadao/cpu.h` 的 `DADAO_CFX_IS_RESERVED` 由 `33–60` 改为 `34–60`（33 已分配、不再 ILLI；未实现行为按 spec「未实现 cfx」处理），注释同步为当前 cfxha 表（32 pmem / 33 blk / 61 uart / 62 time / 63 power）。补丁 1 份改（`target/dadao/cpu.h`），`series` 72 不变。
   - 摘要：**验证**：私有树 `make -j32`（configure + 全量构建）rc=0；`tests/ee-tiny/run_inst_tiny.py --platforms qemu --id ld.o_rrii_ra`（私有 `qemu-system-dadao`）PASS（1/1 镜像，链例 28 检查点 / 224 B / rc=0）；`make_patch.py` 重导出 1 written / 71 unchanged；`check-patch-tree`（私有源根）见完成区。
   - 执行者：engineer
+
+## M24
+
+- **2026-12-18 `m24-qemu-002`**
+  - 摘要：**修复 GCC 14 构建缺 `CONFIG_DEVICES` 包含（审查 #67）**。`target/dadao/helper.c`：系统模式包含块（`#ifndef CONFIG_USER_ONLY`）加 `#include CONFIG_DEVICES`，使 `CONFIG_ARM_COMPATIBLE_SEMIHOSTING` 生效并声明 `do_common_semihosting()`；user-only 构建不包含该配置头。补丁 1 份改（`target/dadao/helper.c.patch`），`series` 72 不变。
+  - 执行者：engineer
