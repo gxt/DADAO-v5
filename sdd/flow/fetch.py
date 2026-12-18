@@ -43,6 +43,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import manifest_data
@@ -50,10 +51,40 @@ import manifest_data
 ROOT = Path(__file__).resolve().parents[2]
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
 SUBMODULE_MIRROR_DIR = "submodules"
+RUNTIME_REF_PREFIX = "refs/dadao/"
 
 
 def run(*args: str, cwd: Path | None = None) -> None:
     subprocess.run(args, cwd=cwd, check=True)
+
+
+def fetch_prune_keep_runtime_refs(repo: Path) -> int:
+    """``git fetch --prune`` while restoring local ``refs/dadao/*`` refs.
+
+    A mirror's ``+refs/*:refs/*`` fetch refspec makes prune delete locally
+    exported ``refs/dadao/patched/*`` refs; snapshot and re-create them.
+    """
+    saved: list[tuple[str, str]] = []
+    listing = subprocess.run(
+        ["git", "-C", str(repo), "for-each-ref",
+         "--format=%(refname) %(objectname)", RUNTIME_REF_PREFIX],
+        capture_output=True, text=True,
+    )
+    if listing.returncode == 0:
+        for line in listing.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                saved.append((parts[0], parts[1]))
+    proc = subprocess.run(["git", "-C", str(repo), "fetch", "--prune"])
+    for ref, oid in saved:
+        present = subprocess.run(
+            ["git", "-C", str(repo), "show-ref", "--verify", "--quiet", ref]
+        ).returncode == 0
+        if not present:
+            subprocess.run(
+                ["git", "-C", str(repo), "update-ref", ref, oid], check=True
+            )
+    return proc.returncode
 
 
 def has_commit(repo: Path, commit: str) -> bool:
@@ -168,7 +199,7 @@ def prepare_submodule_mirror(
     if populate:
         attempts = max(1, retries)
         for attempt in range(1, attempts + 1):
-            rc = subprocess.run(["git", "-C", str(mirror), "fetch", "--prune"]).returncode
+            rc = fetch_prune_keep_runtime_refs(mirror)
             if rc == 0 or has_commit(mirror, commit):
                 break
             print(
@@ -358,7 +389,11 @@ def sync_mirror(
         # keeps re-running `make fetch` from touching the network.
         print(f"fetch: mirror {mirror.name} already has {commit[:12]}; skipping fetch")
         return
-    run("git", "-C", str(mirror), "fetch", "--prune")
+    rc = fetch_prune_keep_runtime_refs(mirror)
+    if rc != 0:
+        raise subprocess.CalledProcessError(
+            rc, ["git", "-C", str(mirror), "fetch", "--prune"]
+        )
     print(f"fetch: mirror {mirror.name} updated (incremental)")
 
 
@@ -476,6 +511,73 @@ def sync_component(component: dict, source_root: Path, mirror_root: Path) -> Pat
     return target
 
 
+def self_test() -> int:
+    """Fetch-prune self-check: local refs/dadao/* survive while prune works."""
+    print("fetch --self-test")
+    ok = True
+
+    def case(name: str, good: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  {name}{(': ' + detail) if detail else ''}")
+
+    with tempfile.TemporaryDirectory(prefix="fetch-selftest-") as td:
+        base = Path(td)
+        upstream = base / "upstream"
+        mirror = base / "mirror.git"
+
+        def git(cwd: Path, *args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", str(cwd), *args], check=True,
+                capture_output=True, text=True,
+            ).stdout
+
+        upstream.mkdir()
+        git(upstream, "init", "-q")
+        git(upstream, "symbolic-ref", "HEAD", "refs/heads/master")
+        (upstream / "seed.txt").write_text("seed\n", encoding="utf-8")
+        git(upstream, "add", "seed.txt")
+        git(upstream, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+            "commit", "-q", "-m", "seed")
+        git(upstream, "branch", "temp-branch")
+        subprocess.run(
+            ["git", "clone", "-q", "--mirror", str(upstream), str(mirror)],
+            check=True, capture_output=True,
+        )
+        head = git(mirror, "rev-parse", "refs/heads/master").strip()
+        git(mirror, "update-ref", "refs/dadao/patched/m/fixture", head)
+        git(upstream, "branch", "-D", "temp-branch")
+
+        rc = fetch_prune_keep_runtime_refs(mirror)
+        keeps = subprocess.run(
+            ["git", "-C", str(mirror), "show-ref", "--verify", "--quiet",
+             "refs/dadao/patched/m/fixture"]
+        ).returncode == 0
+        pruned = subprocess.run(
+            ["git", "-C", str(mirror), "show-ref", "--verify", "--quiet",
+             "refs/heads/temp-branch"]
+        ).returncode != 0
+        case("prune keeps local refs/dadao/* ref", rc == 0 and keeps,
+             f"rc={rc} kept={keeps}")
+        case("prune still removes stale upstream branch", pruned,
+             f"stale_branch_removed={pruned}")
+
+        # Sanity: raw fetch --prune really removes the local ref (the bug).
+        git(mirror, "update-ref", "refs/dadao/patched/m/fixture", head)
+        subprocess.run(
+            ["git", "-C", str(mirror), "fetch", "--prune"],
+            check=True, capture_output=True,
+        )
+        raw_dropped = subprocess.run(
+            ["git", "-C", str(mirror), "show-ref", "--verify", "--quiet",
+             "refs/dadao/patched/m/fixture"]
+        ).returncode != 0
+        case("raw `git fetch --prune` drops local runtime ref (repro)",
+             raw_dropped, f"dropped={raw_dropped}")
+    print("fetch --self-test: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="mirror the pinned component submodules into .cache/ and "
@@ -501,11 +603,15 @@ def build_parser() -> argparse.ArgumentParser:
              "unknown/disabled name is a caller error, never a silent empty "
              "selection (same contract as apply_series.py --component)",
     )
+    parser.add_argument("--self-test", action="store_true",
+                        help="run the fetch/prune self-test")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.self_test:
+        return self_test()
     components = manifest_data.load_components(ROOT)
     work_root = ROOT / manifest_data.load_work_root(ROOT)
     source_root = work_root / "source"

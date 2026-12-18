@@ -71,6 +71,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -256,27 +257,46 @@ def export_patchset_gitlinks(
             )
         ref = f"{PATCHSET_REF_PREFIX}{mirror_name}/{commit}"
         have = git(mirror, "cat-file", "-e", f"{commit}^{{commit}}")
-        if have.returncode == 0:
+        has_ref = git(mirror, "show-ref", "--verify", "--quiet", ref)
+        if have.returncode == 0 and has_ref.returncode == 0:
             lines.append(
                 f"patch-set {path} {commit}: already in submodules/{mirror_name}.git"
             )
             continue
         if dry_run:
-            lines.append(f"dry-run: would export patch-set {path} {commit} -> {ref}")
+            if have.returncode == 0:
+                lines.append(
+                    f"dry-run: would restore patch-set ref {ref} "
+                    "(object already in mirror)"
+                )
+            else:
+                lines.append(f"dry-run: would export patch-set {path} {commit} -> {ref}")
             continue
-        push = git(worktree, "push", "--quiet", str(mirror), f"{commit}:{ref}")
-        if push.returncode != 0:
-            fail(
-                f"cannot export patch-set commit {commit} ({path}) to {mirror}: "
-                f"{push.stderr.strip() or 'git push failed'}"
-            )
+        if have.returncode == 0:
+            update = git(mirror, "update-ref", ref, commit)
+            if update.returncode != 0:
+                fail(
+                    f"cannot restore patch-set ref {ref} in {mirror}: "
+                    f"{update.stderr.strip() or 'git update-ref failed'}"
+                )
+            action = "restored"
+        else:
+            push = git(worktree, "push", "--quiet", str(mirror), f"{commit}:{ref}")
+            if push.returncode != 0:
+                fail(
+                    f"cannot export patch-set commit {commit} ({path}) to {mirror}: "
+                    f"{push.stderr.strip() or 'git push failed'}"
+                )
+            action = "exported"
         if git(mirror, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
             fail(
                 f"{ref} exists in {mirror} but object {commit} is missing (the "
                 "mirror is corrupt): re-run the sync so rsync restores the "
                 "object files, or delete the stale ref and re-run"
             )
-        lines.append(f"exported patch-set {path} {commit} -> {ref}")
+        if git(mirror, "show-ref", "--verify", "--quiet", ref).returncode != 0:
+            fail(f"patch-set ref {ref} missing in {mirror} after export")
+        lines.append(f"{action} patch-set {path} {commit} -> {ref}")
     return lines
 
 
@@ -529,6 +549,80 @@ def parallel(
     return [(host, *results[host]) for host in hosts]
 
 
+def self_test() -> int:
+    """Export self-check: prune-dropped ref is recreated while object exists."""
+    print("sync_cache --self-test")
+    ok = True
+
+    def case(name: str, good: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  {name}{(': ' + detail) if detail else ''}")
+
+    with tempfile.TemporaryDirectory(prefix="sync-cache-selftest-") as td:
+        base = Path(td)
+        worktree = base / "worktree"
+        cache = base / "cache"
+        mirror = cache / "submodules" / "fixture__sub.git"
+        mirror.parent.mkdir(parents=True)
+        worktree.mkdir()
+
+        def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                check=check,
+            )
+
+        git(worktree, "init", "-q")
+        git(worktree, "symbolic-ref", "HEAD", "refs/heads/master")
+        (worktree / "seed.txt").write_text("patched\n", encoding="utf-8")
+        git(worktree, "add", "seed.txt")
+        git(worktree, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+            "commit", "-q", "-m", "patched")
+        commit = git(worktree, "rev-parse", "HEAD").stdout.strip()
+        subprocess.run(
+            ["git", "init", "-q", "--bare", str(mirror)],
+            check=True, capture_output=True,
+        )
+        entries = [("fixture/sub", "fixture__sub", commit, worktree)]
+        ref = f"{PATCHSET_REF_PREFIX}fixture__sub/{commit}"
+
+        lines = export_patchset_gitlinks(entries, cache=cache)
+        created = git(mirror, "show-ref", "--verify", "--quiet", ref,
+                      check=False).returncode == 0
+        case("initial export creates ref and object",
+             created and git(mirror, "cat-file", "-e", f"{commit}^{{commit}}",
+                             check=False).returncode == 0,
+             f"lines={lines}")
+
+        again = export_patchset_gitlinks(entries, cache=cache)
+        case("second export is idempotent (already in)",
+             any("already in" in line for line in again), f"lines={again}")
+
+        # Simulate fetch prune: ref removed but object still present.
+        git(mirror, "update-ref", "-d", ref)
+        recreated = export_patchset_gitlinks(entries, cache=cache)
+        ref_back = git(mirror, "show-ref", "--verify", "--quiet", ref,
+                       check=False).returncode == 0
+        case("prune-dropped ref recreated while object exists",
+             ref_back and any("restored" in line for line in recreated),
+             f"ref_back={ref_back} lines={recreated}")
+
+        # Object gone too: push from the worktree recovers it.
+        git(mirror, "update-ref", "-d", ref)
+        git(mirror, "gc", "--prune=now")
+        recovered = export_patchset_gitlinks(entries, cache=cache)
+        ref_again = git(mirror, "show-ref", "--verify", "--quiet", ref,
+                        check=False).returncode == 0
+        obj_again = git(mirror, "cat-file", "-e", f"{commit}^{{commit}}",
+                        check=False).returncode == 0
+        case("ref and object recovered after gc when absent",
+             ref_again and obj_again and any("exported" in line for line in recovered),
+             f"ref={ref_again} obj={obj_again} lines={recovered}")
+    print("sync_cache --self-test: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -544,11 +638,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--export-only", action="store_true",
         help="only export the recorded patch-set gitlinks of the applied tree "
              "into the local submodule mirrors (no --hosts/--repo needed)")
+    parser.add_argument("--self-test", action="store_true",
+                        help="run the patch-set export self-test")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.self_test:
+        return self_test()
     if args.export_only:
         if not LOCAL_CACHE.is_dir():
             fail(f"local cache not found: {LOCAL_CACHE} (run `make fetch` first)")

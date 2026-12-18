@@ -80,10 +80,10 @@ pass , so the content verdict is now part of E7. It takes an
 optional component name (``--source-state <component>``) so a
 merge replay can check just the component it touched.  ``DADAO_SOURCE_ROOT``
 overrides the source root (private-tree checks); without it the root is exactly
-``<work_root>/source``.  ``--self-test`` runs only the built-in balance /
-imbalance cases of the structural check (positive and negative, each with a
-reachable failure) and exits 0 iff every case matches its expectation; it is
-not part of ``_locked-check``.
+``<work_root>/source``.  ``--self-test`` runs the built-in balance /
+imbalance cases of the structural check and the rename export/consistency
+cases (positive and negative, each with a reachable failure) and exits 0 iff
+every case matches its expectation; it is not part of ``_locked-check``.
 """
 from __future__ import annotations
 
@@ -383,8 +383,10 @@ def check_commit_matches_patches(
         # ⑧ already reported the wrong count; a net diff comparison is only
         # meaningful at the expected commit count.
         return
+    # Rename detection would report only the new path and hide the deletion;
+    # the tree-shaped patch set represents a rename as delete + create.
     commit_paths = set(
-        git("diff", "--name-only", base, "HEAD", cwd=source).stdout.splitlines()
+        git("diff", "--no-renames", "--name-only", base, "HEAD", cwd=source).stdout.splitlines()
     ) - set(skip_paths)
     patch_paths = {entry[: -len(".patch")] for entry in entries}
     for extra in sorted(commit_paths - patch_paths):
@@ -401,7 +403,7 @@ def check_commit_matches_patches(
             continue
         patch_text = normalize_index((patches_dir / entry).read_text(encoding="utf-8", errors="replace"))
         head_text = normalize_index(
-            git("diff", base, "HEAD", "--", rel, cwd=source).stdout
+            git("diff", "--no-renames", base, "HEAD", "--", rel, cwd=source).stdout
         )
         if patch_text != head_text:
             errors.append(
@@ -833,6 +835,68 @@ def run_source_state(enabled: list[dict], root: Path) -> int:
     return 1 if failed else 0
 
 
+def rename_self_test() -> int:
+    """Rename cases: check_commit_matches_patches sees delete + create paths."""
+    print("check-patch-tree --self-test: rename consistency cases")
+    ok = True
+    with tempfile.TemporaryDirectory(prefix="patch-tree-rename-") as td:
+        base_dir = Path(td)
+        source = base_dir / "source"
+        source.mkdir()
+
+        def git_run(*args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", str(source), "-c", "user.name=t",
+                 "-c", "user.email=t@example.invalid", *args],
+                check=True, capture_output=True, text=True,
+            ).stdout
+
+        git_run("init", "-q")
+        git_run("symbolic-ref", "HEAD", "refs/heads/master")
+        (source / "old.txt").write_text("line1\nline2\nline3\n", encoding="utf-8")
+        git_run("add", "old.txt")
+        git_run("commit", "-q", "-m", "base")
+        base = git_run("rev-parse", "HEAD").strip()
+        git_run("mv", "old.txt", "new.txt")
+        (source / "new.txt").write_text("line1\nline2\nline3\nline4\n", encoding="utf-8")
+        git_run("add", "new.txt")
+        git_run("commit", "-q", "-m", "rename")
+
+        paths = git_run(
+            "diff", "--no-renames", "--name-only", base, "HEAD"
+        ).splitlines()
+        patches_dir = base_dir / "patches-ok"
+        patches_dir.mkdir()
+        entries = []
+        for rel in sorted(paths):
+            body = git_run("diff", "--no-renames", base, "HEAD", "--", rel)
+            (patches_dir / f"{rel}.patch").write_text(body, encoding="utf-8")
+            entries.append(f"{rel}.patch")
+        errors: list[str] = []
+        check_commit_matches_patches(
+            "selftest", base, sorted(entries), patches_dir, errors, source
+        )
+        good = not errors and "old.txt.patch" in entries
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  rename delete+create set accepted "
+              f"(entries={sorted(entries)}, errors={errors})")
+
+        # A rename-only set misses the old path and must be reported.
+        patches_bad = base_dir / "patches-bad"
+        patches_bad.mkdir()
+        rename_body = git_run("diff", base, "HEAD")
+        (patches_bad / "new.txt.patch").write_text(rename_body, encoding="utf-8")
+        bad_errors: list[str] = []
+        check_commit_matches_patches(
+            "selftest", base, ["new.txt.patch"], patches_bad, bad_errors, source
+        )
+        good = any("old.txt" in e for e in bad_errors)
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  rename-only set reported as missing "
+              f"old path (errors={bad_errors})")
+    return 0 if ok else 1
+
+
 def run_self_test() -> int:
     """Built-in positive/negative cases for :func:`code_structure_problems`.
 
@@ -883,7 +947,10 @@ def run_self_test() -> int:
         f"check-patch-tree --self-test: {len(cases) - failed}/{len(cases)} "
         "case(s) as expected"
     )
-    return 1 if failed else 0
+    rename_rc = rename_self_test()
+    print("check-patch-tree --self-test: " +
+          ("PASS" if (failed == 0 and rename_rc == 0) else "FAIL"))
+    return 1 if failed or rename_rc else 0
 
 
 def main() -> int:

@@ -48,6 +48,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import manifest_data
@@ -152,7 +153,10 @@ def changed_paths(source: Path, commit: str, skip_paths: frozenset[str]) -> list
     # E1 guarantees the worktree is clean and the changes are committed, so a
     # plain `git diff <base>` (against the worktree, which equals HEAD) already
     # includes newly created files.  No `git add -N` is needed (nor allowed).
-    out = git("diff", "--name-only", commit, cwd=source)
+    # Rename detection would emit only the new path and drop the deletion;
+    # the tree-shaped patch model needs one patch per upstream path, so
+    # renames are expressed as delete + create (`--no-renames`).
+    out = git("diff", "--no-renames", "--name-only", commit, cwd=source)
     return [
         line
         for line in out.splitlines()
@@ -193,7 +197,7 @@ def export(
     skipped = 0
     written = 0
     for rel in rel_paths:
-        body = git("diff", commit, "--", rel, cwd=source)
+        body = git("diff", "--no-renames", commit, "--", rel, cwd=source)
         target = patches_dir / f"{rel}.patch"
         # idempotent write: compare before writing
         # Normalize index line for comparison (core.abbrev varies).
@@ -267,11 +271,67 @@ def export_set(
     return len(series)
 
 
+def self_test() -> int:
+    """Rename export self-check: delete + create patches, no rename metadata."""
+    print("make_patch --self-test")
+    ok = True
+
+    def case(name: str, good: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  {name}{(': ' + detail) if detail else ''}")
+
+    with tempfile.TemporaryDirectory(prefix="make-patch-selftest-") as td:
+        source = Path(td) / "source"
+        source.mkdir()
+
+        def git_run(*args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", str(source), "-c", "user.name=t",
+                 "-c", "user.email=t@example.invalid", *args],
+                check=True, capture_output=True, text=True,
+            ).stdout
+
+        git_run("init", "-q")
+        git_run("symbolic-ref", "HEAD", "refs/heads/master")
+        (source / "old.txt").write_text("same content\n", encoding="utf-8")
+        (source / "keep.txt").write_text("keep\n", encoding="utf-8")
+        git_run("add", "old.txt", "keep.txt")
+        git_run("commit", "-q", "-m", "base")
+        base = git_run("rev-parse", "HEAD").strip()
+        git_run("mv", "old.txt", "new.txt")
+        git_run("commit", "-q", "-m", "rename")
+
+        paths = changed_paths(source, base, frozenset())
+        case("rename lists old and new paths",
+             "old.txt" in paths and "new.txt" in paths, f"paths={paths}")
+
+        patches_dir = Path(td) / "patches"
+        series, _ = export(source, base, paths, patches_dir)
+        old_patch = patches_dir / "old.txt.patch"
+        new_patch = patches_dir / "new.txt.patch"
+        old_text = old_patch.read_text(encoding="utf-8") if old_patch.is_file() else ""
+        new_text = new_patch.read_text(encoding="utf-8") if new_patch.is_file() else ""
+        case("old path patch deletes the file",
+             "deleted file mode" in old_text and "--- a/old.txt" in old_text
+             and "+++ /dev/null" in old_text)
+        case("new path patch creates the file",
+             "new file mode" in new_text and "--- /dev/null" in new_text
+             and "+++ b/new.txt" in new_text)
+        case("no rename metadata in exported patches",
+             "rename from" not in old_text and "rename from" not in new_text
+             and "similarity index" not in old_text and "similarity index" not in new_text)
+        case("series lists both paths",
+             series == sorted(["old.txt.patch", "new.txt.patch"]), f"series={series}")
+    print("make_patch --self-test: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Export a component worktree as a tree-shaped patch set."
     )
-    parser.add_argument("component", help="component name from 组件清单")
+    parser.add_argument("component", nargs="?", help="component name from 组件清单")
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -282,7 +342,13 @@ def main() -> int:
         help="export from this component worktree instead of the source root's "
              "<component> (private tree; see sdd/flow/private_source.sh)",
     )
+    parser.add_argument("--self-test", action="store_true",
+                        help="run the rename export self-test")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    if not args.component:
+        parser.error("the following arguments are required: component")
 
     manifest = load_manifest()
     components = {c.get("name"): c for c in manifest.get("component", [])}

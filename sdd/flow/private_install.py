@@ -49,11 +49,14 @@ Exit: 0 = installed, 2 = usage/guard refusal, 1 = install failure.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import errno
+import io
 import os
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import manifest_data
@@ -298,12 +301,153 @@ def install_gem5(args: argparse.Namespace, root: Path) -> list[str]:
     return steps
 
 
+def guard_install_root(
+    root: Path, shared: Path, task_private: Path, *, sandbox: bool
+) -> None:
+    """Refuse dangerous install roots before any staging/removal happens."""
+    repo = REPO.resolve()
+    home = Path.home().resolve()
+    if root.parent == root:
+        fail(f"refusing dangerous install root {root} (filesystem root)", 2)
+    if root == home:
+        fail(f"refusing dangerous install root {root} (home directory)", 2)
+    if root == repo or root in repo.parents:
+        fail(
+            f"refusing dangerous install root {root}: equals or is an ancestor "
+            "of the repository",
+            2,
+        )
+    if root == shared:
+        return
+    if shared in root.parents:
+        # A root *inside* the shared root would mirror the shared tree into
+        # itself; no token can make that meaningful.
+        fail(f"private install root {root} must not be inside the shared root {shared}", 2)
+    if root in shared.parents:
+        # An ancestor target would be removed wholesale and take the shared
+        # root (and possibly the repository) with it.
+        fail(
+            f"refusing install root {root}: it is an ancestor of the shared "
+            f"root {shared}",
+            2,
+        )
+    if sandbox:
+        return
+    if task_private not in root.parents:
+        fail(
+            f"refusing install root {root}: only paths inside the task-private "
+            f"root {task_private} are allowed (or the shared root with {TOKEN_ENV})",
+            2,
+        )
+
+
+def self_test() -> int:
+    """Guard/install self-check on an isolated sandbox tree."""
+    print("private_install --self-test")
+    ok = True
+
+    def case(name: str, good: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= good
+        print(f"  {'PASS' if good else 'FAIL'}  {name}{(': ' + detail) if detail else ''}")
+
+    def call(argv: list[str]) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                rc = main(argv)
+            except SystemExit as exc:
+                rc = exc.code if isinstance(exc.code, int) else 1
+        return rc, err.getvalue()
+
+    with tempfile.TemporaryDirectory(prefix="private-install-selftest-") as td:
+        base = Path(td).resolve() / "work"
+        base.mkdir()
+        shared = base / "shared"
+        shared.mkdir()
+        (shared / "keep.txt").write_text("shared\n", encoding="utf-8")
+        build = base / "qemu-build"
+        build.mkdir()
+        for tool in ("qemu-system-dadao", "qemu-dadao"):
+            (build / tool).write_text("bin\n", encoding="utf-8")
+            (build / tool).chmod(0o755)
+        common = ["--component", "qemu", "--task-id", "selftest",
+                  "--shared-root", str(shared), "--qemu-build", str(build)]
+
+        rc, err = call([*common, "--install-root", str(base)])
+        case("ancestor of shared root refused (rc=2, tree intact)",
+             rc == 2 and (shared / "keep.txt").is_file() and "ancestor" in err,
+             f"rc={rc} err={err.strip()!r}")
+        rc, err = call([*common, "--install-root", str(shared / "inside")])
+        case("inside shared root refused (rc=2)",
+             rc == 2 and "inside the shared root" in err,
+             f"rc={rc} err={err.strip()!r}")
+        rc, err = call([*common, "--install-root", str(shared)])
+        case("shared root without token refused (rc=2)",
+             rc == 2 and "refusing to install into the shared install root" in err,
+             f"rc={rc} err={err.strip()!r}")
+
+        guard_errors = io.StringIO()
+        with contextlib.redirect_stderr(guard_errors):
+            for label, root in (
+                ("repository", REPO.resolve()),
+                ("repo ancestor", REPO.resolve().parent),
+                ("filesystem root", Path("/")),
+            ):
+                try:
+                    guard_install_root(root, shared, base / "task-private", sandbox=True)
+                    case(f"dangerous root refused: {label}", False, f"root={root}")
+                except SystemExit as exc:
+                    case(f"dangerous root refused: {label}",
+                         exc.code == 2, f"rc={exc.code}")
+
+        task_private = base / "task-private"
+        nonprivate_err = io.StringIO()
+        with contextlib.redirect_stderr(nonprivate_err):
+            try:
+                guard_install_root(base / "other", shared, task_private, sandbox=False)
+                case("non-task-private root refused outside sandbox", False)
+            except SystemExit as exc:
+                case("non-task-private root refused outside sandbox",
+                     exc.code == 2, f"rc={exc.code}")
+            try:
+                guard_install_root(task_private, shared, task_private, sandbox=False)
+                case("task-private root itself refused (strictly inside)", False)
+            except SystemExit as exc:
+                case("task-private root itself refused (strictly inside)",
+                     exc.code == 2, f"rc={exc.code}")
+
+        install_root = task_private / "install"
+        rc, err = call([*common, "--install-root", str(install_root)])
+        installed = install_root / "cross-toolchain" / "bin" / "qemu-system-dadao"
+        inherited = install_root / "keep.txt"
+        case("valid sandbox install succeeds",
+             rc == 0 and installed.is_file() and inherited.is_symlink(),
+             f"rc={rc} err={err.strip()!r}")
+
+        old_env = os.environ.get(TOKEN_ENV)
+        os.environ[TOKEN_ENV] = "self-test"
+        try:
+            rc, err = call([*common, "--install-root", str(shared)])
+        finally:
+            if old_env is None:
+                os.environ.pop(TOKEN_ENV, None)
+            else:
+                os.environ[TOKEN_ENV] = old_env
+        case("shared root with owner token still allowed",
+             rc == 0 and (shared / "cross-toolchain" / "bin" / "qemu-system-dadao").is_file(),
+             f"rc={rc} err={err.strip()!r}")
+
+    print("private_install --self-test: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--component", choices=("llvm", "qemu", "gem5", "chipyard"),
                     help="required unless --print-root")
-    ap.add_argument("--task-id", required=True)
+    ap.add_argument("--task-id", default="")
     ap.add_argument("--install-root", default=None,
                     help="default: <work_root>/private/<task-id>/install")
     ap.add_argument("--shared-root", default=None,
@@ -327,7 +471,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lit-src", default="")
     ap.add_argument("--cfx-src", default="")
     ap.add_argument("--print-root", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if not args.task_id:
+        ap.error("the following arguments are required: --task-id")
     args.llvm_tools = args.llvm_tools.split()
     args.llvm_symlinks = args.llvm_symlinks.split()
 
@@ -364,10 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     if not shared.is_dir():
         fail(f"shared install root {shared} does not exist", 2)
 
-    if shared in root.parents:
-        # A root *inside* the shared root would mirror the shared tree into
-        # itself; no token can make that meaningful.
-        fail(f"private install root {root} must not be inside the shared root {shared}", 2)
+    task_private = (REPO / work_root() / "private" / args.task_id).resolve()
+    guard_install_root(root, shared, task_private, sandbox=bool(args.shared_root))
     writes_shared = root == shared
     token = os.environ.get(TOKEN_ENV, "").strip()
     if writes_shared and not token:

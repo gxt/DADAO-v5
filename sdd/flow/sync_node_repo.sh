@@ -37,15 +37,126 @@
 #   sdd/flow/sync_node_repo.sh --reset-components    # 同步 + 组件源树重置
 #   REBUILD=1 sdd/flow/sync_node_repo.sh --reset-components gxt@host1
 #   REPO=~/DADAO-v5 sdd/flow/sync_node_repo.sh       # 节点仓库路径（默认 ~/DADAO-v5）
+#   sdd/flow/sync_node_repo.sh --self-test           # 隔离 stub 自检（不连节点）
 #
 # 退出码: 0 = 全部节点 HEAD 与主控机一致且工作树干净（含要求的组件重置/重建）；
 #         非零 = 任一节点失败。
 set -euo pipefail
 
 usage() {
-    sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    awk 'NR > 1 && /^#/ {sub(/^# ?/, ""); print; next} NR > 1 {exit}' "${BASH_SOURCE[0]}" >&2
     exit 2
 }
+
+# 逐节点失败不中断其余节点：scp 失败记入失败列表并继续，ssh 失败同样记录；
+# 最终汇总全部失败节点后非零退出。
+self_test() {
+    local self_script base stub fixture fail st_rc st_out st_stub
+    self_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+    base=$(mktemp -d "${TMPDIR:-/tmp}/sync-node-repo-selftest-XXXXXX") || return 1
+    trap 'rm -rf "$base"' RETURN
+    stub="$base/stub"
+    mkdir -p "$stub" "$base/fixture"
+    cat > "$stub/scp" <<'STUB'
+#!/usr/bin/env bash
+set -u
+last="${!#}"
+host="${last%%:*}"
+echo "scp:$host" >> "$STUB_LOG"
+if [ -n "${STUB_SCP_FAIL:-}" ] && [ "$host" = "$STUB_SCP_FAIL" ]; then
+    echo "stub scp failure for $host" >&2
+    exit 1
+fi
+exit 0
+STUB
+    cat > "$stub/ssh" <<'STUB'
+#!/usr/bin/env bash
+set -u
+host=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -o) shift 2 ;;
+        -*) shift ;;
+        *) host="$1"; break ;;
+    esac
+done
+echo "ssh:$host" >> "$STUB_LOG"
+if [ -n "${STUB_SSH_FAIL:-}" ] && [ "$host" = "$STUB_SSH_FAIL" ]; then
+    echo "stub ssh failure for $host" >&2
+    exit 1
+fi
+exit 0
+STUB
+    chmod +x "$stub/scp" "$stub/ssh"
+
+    fixture="$base/fixture/repo"
+    mkdir -p "$fixture/sdd/flow"
+    cp "$self_script" "$fixture/sdd/flow/sync_node_repo.sh"
+    cat > "$fixture/sdd/flow/node_corpora.py" <<'PYSTUB'
+def shared_replayable():
+    return []
+PYSTUB
+    git init -q "$fixture"
+    git -C "$fixture" symbolic-ref HEAD refs/heads/master
+    printf 'seed\n' > "$fixture/seed.txt"
+    git -C "$fixture" -c user.name=t -c user.email=t@example.invalid add seed.txt
+    git -C "$fixture" -c user.name=t -c user.email=t@example.invalid commit -q -m seed
+
+    fail=0
+    st_check() {
+        if [ "$2" = "$3" ]; then
+            echo "  PASS  $1"
+        else
+            echo "  FAIL  $1 (expected=$2 actual=$3)" >&2
+            fail=1
+        fi
+    }
+    st_run() { # <name> <hosts> <scp_fail> <ssh_fail>
+        st_out="$base/$1.out"
+        st_stub="$base/$1.stub.log"
+        : > "$st_stub"
+        st_rc=0
+        env -u DADAO_NODES -u REPO -u REBUILD \
+            STUB_LOG="$st_stub" STUB_SCP_FAIL="$3" STUB_SSH_FAIL="$4" \
+            PATH="$stub:$PATH" \
+            bash "$fixture/sdd/flow/sync_node_repo.sh" "$2" > "$st_out" 2>&1 || st_rc=$?
+    }
+
+    st_run all-good good1,good2 "" ""
+    st_check "all-good: rc" 0 "$st_rc"
+    st_check "all-good: PASS printed" 1 "$(grep -c '^sync-node-repo: PASS' "$st_out" || true)"
+    st_check "all-good: scp both hosts" 2 "$(grep -c '^scp:' "$st_stub" || true)"
+    st_check "all-good: ssh good1" 1 "$(grep -c '^ssh:good1$' "$st_stub" || true)"
+    st_check "all-good: ssh good2" 1 "$(grep -c '^ssh:good2$' "$st_stub" || true)"
+
+    st_run scp-fail good1,badscp,good2 badscp ""
+    st_check "scp-fail: rc non-zero" 1 "$st_rc"
+    st_check "scp-fail: no PASS line" 0 "$(grep -c '^sync-node-repo: PASS' "$st_out" || true)"
+    st_check "scp-fail: failure named" 1 "$(grep -q 'badscp' "$st_out" && echo 1 || echo 0)"
+    st_check "scp-fail: good1 ssh ran" 1 "$(grep -c '^ssh:good1$' "$st_stub" || true)"
+    st_check "scp-fail: good2 ssh ran after failure" 1 "$(grep -c '^ssh:good2$' "$st_stub" || true)"
+    st_check "scp-fail: failed host not ssh'd" 0 "$(grep -c '^ssh:badscp$' "$st_stub" || true)"
+    st_check "scp-fail: summary FAIL" 1 "$(grep -c 'sync-node-repo: FAIL' "$st_out" || true)"
+
+    st_run ssh-fail good1,badssh,good2 "" badssh
+    st_check "ssh-fail: rc non-zero" 1 "$st_rc"
+    st_check "ssh-fail: good1 ssh ran" 1 "$(grep -c '^ssh:good1$' "$st_stub" || true)"
+    st_check "ssh-fail: badssh ssh attempted" 1 "$(grep -c '^ssh:badssh$' "$st_stub" || true)"
+    st_check "ssh-fail: good2 ssh ran after failure" 1 "$(grep -c '^ssh:good2$' "$st_stub" || true)"
+    st_check "ssh-fail: summary names badssh" 1 "$(grep -c 'sync-node-repo: FAIL.*badssh' "$st_out" || true)"
+
+    if [ "$fail" = "0" ]; then
+        echo "sync_node_repo --self-test: PASS"
+        return 0
+    fi
+    echo "sync_node_repo --self-test: FAIL" >&2
+    return 1
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+    self_test
+    exit $?
+fi
 
 RESET_COMPONENTS=0
 HOSTS_ARG=""
@@ -121,12 +232,26 @@ git bundle create "$BUNDLE" master >/dev/null
 echo "sync-node-repo: bundle = $BUNDLE ($(du -h "$BUNDLE" | cut -f1)) head=$(git bundle list-heads "$BUNDLE" | awk '{print $1}')"
 
 fail=0
+FAILED_HOSTS=""
+record_failed() {
+    failed_host="$1"
+    if [ -n "$FAILED_HOSTS" ]; then
+        FAILED_HOSTS="$FAILED_HOSTS, $failed_host"
+    else
+        FAILED_HOSTS="$failed_host"
+    fi
+}
 IFS=',' read -ra ARR <<< "$HOSTS"
 for host in "${ARR[@]}"; do
     host="${host// /}"
     [ -n "$host" ] || continue
     echo "---- $host"
-    scp -q "$BUNDLE" "$host:$BUNDLE_BASENAME"
+    if ! scp -q "$BUNDLE" "$host:$BUNDLE_BASENAME"; then
+        echo "  [fail] $host: bundle scp failed" >&2
+        record_failed "$host"
+        fail=1
+        continue
+    fi
     if ! ssh -o BatchMode=yes "$host" \
         "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' BUNDLE='$BUNDLE_BASENAME' COMPONENTS='$COMPONENTS' CORPUS_COMPONENTS='$CORPUS_COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
 set -euo pipefail
@@ -197,13 +322,14 @@ done
 EOF
     then
         echo "  [fail] $host"
+        record_failed "$host"
         fail=1
         continue
     fi
 done
 
 if [ "$fail" -ne 0 ]; then
-    echo "sync-node-repo: FAIL（至少一个节点失败）" >&2
+    echo "sync-node-repo: FAIL（节点失败: $FAILED_HOSTS）" >&2
     exit 1
 fi
 echo "sync-node-repo: PASS（全部节点 = $LOCAL_HEAD 且工作树干净）"
