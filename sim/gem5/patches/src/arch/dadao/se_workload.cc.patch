@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..f7ad0ed
+index 0000000..646dc1c
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8717 @@
+@@ -0,0 +1,8729 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -6601,16 +6601,28 @@ index 0000000..f7ad0ed
 +                    tc->getReg(intReg(DadaoISA::int_reg::RdBase + i)));
 +        ctc->setReg(intReg(DadaoISA::int_reg::RbBase + i),
 +                    tc->getReg(intReg(DadaoISA::int_reg::RbBase + i)));
-+        ctc->setReg(intReg(DadaoISA::int_reg::RaBase + i),
-+                    tc->getReg(intReg(DadaoISA::int_reg::RaBase + i)));
 +        const RegId rf(DadaoISA::floatRegClass, i);
 +        ctc->setReg(rf, tc->getReg(rf));
 +    }
-+    // The child inherits the physical RA slots above; the hidden ring base
-+    // must travel with them or its logical RA view would change (D7.5).
-+    if (auto *parentIsa = dynamic_cast<DadaoISA::ISA *>(tc->getIsaPtr()))
-+        static_cast<DadaoISA::ISA *>(ctc->getIsaPtr())
-+            ->setRasBase(parentIsa->rasBase());
++    // A new-stack thread starts with a fresh RegRAS and the MemRAS under its
++    // stack top (DADAO-21 ABI, contract-abi): __clone passes
++    // newsp = sp_top - 0x10010, so sp_top = newsp + 0x10010; RACNT = 0,
++    // MRPTR = sp_top - 8, ra1-ra63 = 0.  The hidden ring base is reset with
++    // the zeroed entries.
++    constexpr uint64_t Mask48 = (uint64_t(1) << 48) - 1;
++    constexpr Addr ThreadCloneStackOffset = 0x10010;
++    const Addr spTop = newsp + ThreadCloneStackOffset;
++    const uint64_t mrptr = (spTop - 8) & Mask48;
++    if (auto *childIsa = dynamic_cast<DadaoISA::ISA *>(ctc->getIsaPtr()))
++        childIsa->setRasBase(0);
++    for (unsigned i = 1; i < 64; ++i)
++        ctc->setReg(intReg(DadaoISA::int_reg::RaBase + i), RegVal(0));
++    ctc->setReg(intReg(DadaoISA::int_reg::RaBase), mrptr);
++    // MemRAS sentinel: the sp_top - 8 slot must hold the invalid entry 0 that
++    // a RACNT == 0 `ret` reads before RASUF.  The thread stack allocator owns
++    // the mapping; a raw clone whose slot has no guest VMA is outside the ABI.
++    const uint64_t zeroSentinel = 0;
++    (void)writeGuestBlob(tc, spTop - 8, &zeroSentinel, sizeof(zeroSentinel));
 +    const Addr trapPc = tc->pcState().instAddr();
 +    ctc->pcState(DadaoISA::PCState(trapPc + 4));
 +    ctc->setReg(rb(1), newsp);
