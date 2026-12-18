@@ -1,9 +1,9 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..e2888e2e2
+index 000000000..62ebba9ca
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,594 @@
 +//===--- DADAO.cpp - DADAO ABI Implementation -----------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -372,8 +372,8 @@ index 000000000..e2888e2e2
 +    uint64_t StackBytes = uint64_t(StackSlots) * 8;
 +
 +    // The value's source image in each path.  Aggregates load once from the
-+    // merged address; scalars produce a value in each path (their register and
-+    // stack encodings differ for f32, see below).
++    // merged address; scalars produce a value in each path (f32 uses the
++    // slot's bytes 4..7 on both paths, see below).
 +    // A 16-byte scalar (binary128 or __int128) is not read through
 +    // scalarFromSlot: its value spans two slots and is loaded as one 16-byte
 +    // memory image (the register save area / stack holds it in big-endian
@@ -387,17 +387,14 @@ index 000000000..e2888e2e2
 +    Address StackAddr = Address::invalid();
 +    llvm::Value *InVal = nullptr, *StackVal = nullptr;
 +
-+    auto scalarFromSlot = [&](Address SlotAddr, bool InRegister) -> llvm::Value * {
++    auto scalarFromSlot = [&](Address SlotAddr) -> llvm::Value * {
 +      llvm::Type *ValTy = CGF.ConvertType(Ty);
 +      if (Ty->isSpecificBuiltinType(BuiltinType::Float)) {
-+        // RF keeps the f32 in the low 32 bits: after stm.o the big-endian
-+        // bytes 4..7 hold it.  On the stack the caller stores 4 bytes at the
-+        // slot start.  These are different offsets, so load per path.
-+        Address Base =
-+            InRegister
-+                ? B.CreateConstInBoundsByteGEP(SlotAddr,
-+                                               CharUnits::fromQuantity(4))
-+                : SlotAddr;
++        // A float lives in the low 32 bits of its slot on both paths: after
++        // big-endian stm.o the RF save slot holds it in bytes 4..7, and a
++        // stack float is right-aligned to bytes 4..7 (DADAO-21).
++        Address Base = B.CreateConstInBoundsByteGEP(
++            SlotAddr, CharUnits::fromQuantity(4));
 +        Address FA(Base.emitRawPointer(CGF), CGF.FloatTy,
 +                   CharUnits::fromQuantity(4));
 +        return B.CreateLoad(FA, "va.f32");
@@ -425,14 +422,14 @@ index 000000000..e2888e2e2
 +                                                "va.reg_src");
 +      Address Src(SrcPtr, CGF.Int8Ty, CharUnits::fromQuantity(8));
 +      if (C.HFA) {
-+        InAddr = emitHFATemp(CGF, Src, /*InRegister=*/true, Ty, C);
++        InAddr = emitHFATemp(CGF, Src, Ty, C);
 +      } else if (C.Indirect) {
 +        llvm::Value *Ptr =
 +            B.CreateLoad(Src.withElementType(PtrTy), "va.indirect");
 +        InAddr = Address(Ptr, CGF.Int8Ty,
 +                         std::max(C.TyAlign, CharUnits::fromQuantity(8)));
 +      } else if (IsScalar) {
-+        InVal = scalarFromSlot(Src, /*InRegister=*/true);
++        InVal = scalarFromSlot(Src);
 +      } else {
 +        InAddr = Src;
 +      }
@@ -464,13 +461,13 @@ index 000000000..e2888e2e2
 +      }
 +      Address Src(StackNext, CGF.Int8Ty, CharUnits::fromQuantity(8));
 +      if (C.HFA) {
-+        StackAddr = emitHFATemp(CGF, Src, /*InRegister=*/false, Ty, C);
++        StackAddr = emitHFATemp(CGF, Src, Ty, C);
 +      } else if (C.Indirect) {
 +        llvm::Value *Ptr = B.CreateLoad(Src.withElementType(PtrTy), "va.ind_ptr");
 +        StackAddr = Address(Ptr, CGF.Int8Ty,
 +                            std::max(C.TyAlign, CharUnits::fromQuantity(8)));
 +      } else if (IsScalar) {
-+        StackVal = scalarFromSlot(Src, /*InRegister=*/false);
++        StackVal = scalarFromSlot(Src);
 +      } else {
 +        StackAddr = Src;
 +      }
@@ -514,10 +511,10 @@ index 000000000..e2888e2e2
 +  /// Build a temporary with the aggregate's canonical memory image from the
 +  /// per-leaf slots of an HFA's register save area (or its stack slots).  A
 +  /// float leaf lives in the low 32 bits of an RF register, which big-endian
-+  /// `stm.o` puts at bytes 4..7; on the stack the caller stores the 4-byte
-+  /// float at the slot start.
-+  Address emitHFATemp(CodeGenFunction &CGF, Address Base, bool InRegister,
-+                      QualType Ty, const VAArgClass &C) const {
++  /// `stm.o` puts at bytes 4..7; a stack float leaf is right-aligned to
++  /// bytes 4..7 as well (DADAO-21).
++  Address emitHFATemp(CodeGenFunction &CGF, Address Base, QualType Ty,
++                      const VAArgClass &C) const {
 +    ASTContext &Ctx = getContext();
 +    CGBuilderTy &B = CGF.Builder;
 +    QualType LeafTy = C.LeafTy;
@@ -534,12 +531,9 @@ index 000000000..e2888e2e2
 +                   CGF.Int8Ty, CharUnits::fromQuantity(8));
 +      llvm::Value *Leaf;
 +      if (LeafTy->isSpecificBuiltinType(BuiltinType::Float)) {
-+        Address Base =
-+            InRegister
-+                ? B.CreateConstInBoundsByteGEP(Slot,
-+                                               CharUnits::fromQuantity(4))
-+                : Slot;
-+        Address FA(Base.emitRawPointer(CGF), CGF.FloatTy,
++        Address FloatSlot = B.CreateConstInBoundsByteGEP(
++            Slot, CharUnits::fromQuantity(4));
++        Address FA(FloatSlot.emitRawPointer(CGF), CGF.FloatTy,
 +                   CharUnits::fromQuantity(4));
 +        Leaf = B.CreateLoad(FA, "va.leaf.f32");
 +      } else {

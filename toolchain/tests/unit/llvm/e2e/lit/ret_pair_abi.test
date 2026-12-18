@@ -1,0 +1,15 @@
+# 128-bit return pairing ABI vectors (DADAO-21).
+#
+# Runtime: the assembly helpers call the C callees and check the return
+# registers; the hand-written IR function checks the no-pair sret demotion.
+# Both -O0 and -O2 must exit 0.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/ret_pair_abi.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/ret_pair_abi.c -o %t.o2.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -x ir -c %e2e_dir/ret_pair_sret.ll -o %t.ir.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/ret_pair_abi_probe.s -o %t.probe.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o %t.ir.o %t.probe.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o %t.ir.o %t.probe.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic

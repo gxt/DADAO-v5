@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..8361f38b1
+index 000000000..ab12c3897
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
-@@ -0,0 +1,3273 @@
+@@ -0,0 +1,3312 @@
 +//===-- DADAOISelLowering.cpp - DADAO DAG Lowering Impl ---------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -194,10 +194,11 @@ index 000000000..8361f38b1
 +}
 +
 +/// CCAssignFn (CCCustom) rule shared by the 16-byte even/odd returns.
-+/// Parts arrive in [high, low] order, so the first slot gets the high half and
-+/// the second the low half (ADR-0030 D2 / ADR-0031 D6).  Exhausting the
-+/// return slots fails, which makes CanLowerReturn demote the return to a
-+/// hidden sret pointer.
++/// Parts arrive in [high, low] order, so an even/odd slot pair is allocated
++/// with the high half in the even slot and the low half in the odd slot
++/// (DADAO-21).  A cursor left on an odd slot skips it for the
++/// whole return sequence (it is not backfilled); no complete pair fails, which
++/// makes CanLowerReturn demote the return to a hidden sret pointer.
 +static bool retDADAOEvenPair(unsigned &ValNo, MVT &ValVT, MVT &LocVT,
 +                             CCValAssign::LocInfo &LocInfo,
 +                             ISD::ArgFlagsTy &ArgFlags, CCState &State,
@@ -205,10 +206,31 @@ index 000000000..8361f38b1
 +  (void)ArgFlags;
 +  LocVT = MVT::i64;
 +  LocInfo = CCValAssign::Full;
-+  MCRegister Reg = State.AllocateReg(Regs);
-+  if (!Reg)
++
++  SmallVectorImpl<CCValAssign> &Pending = State.getPendingLocs();
++  if (!Pending.empty()) {
++    State.addLoc(Pending.front());
++    Pending.erase(Pending.begin());
++    return true;
++  }
++
++  const unsigned Num = Regs.size();
++  unsigned Even = Num;
++  for (unsigned I = 0; I + 1 < Num; I += 2)
++    if (!State.isAllocated(Regs[I]) && !State.isAllocated(Regs[I + 1])) {
++      Even = I;
++      break;
++    }
++  if (Even == Num)
 +    return false;
-+  State.addLoc(CCValAssign::getReg(ValNo, ValVT, Reg, LocVT, LocInfo));
++  for (unsigned I = 0; I != Even; ++I)
++    if (!State.isAllocated(Regs[I]))
++      State.AllocateReg(Regs[I]);
++  MCRegister EvenReg = State.AllocateReg(Regs[Even]);
++  MCRegister OddReg = State.AllocateReg(Regs[Even + 1]);
++  State.addLoc(CCValAssign::getReg(ValNo, ValVT, EvenReg, LocVT, LocInfo));
++  Pending.push_back(
++      CCValAssign::getReg(ValNo + 1, ValVT, OddReg, LocVT, LocInfo));
 +  return true;
 +}
 +
@@ -897,30 +919,41 @@ index 000000000..8361f38b1
 +    const SmallVectorImpl<ISD::OutputArg> &Outs, LLVMContext & /*Context*/,
 +    const Type * /*RetTy*/) const {
 +  // M6 (contract-abi.md): the return registers are rd8..rd15 / rb8..rb15,
-+  // i.e. at most K = 8 values per bank.  Each bank is counted independently;
-+  // as soon as any bank would need a 9th value the whole return is demoted to
-+  // a hidden sret pointer (SelectionDAGBuilder inserts it as the first address
-+  // argument, which lands in rb16 through CC_DADAO's CCIfSRet rule).
++  // i.e. at most K = 8 slots per bank.  Each bank is counted independently;
++  // a 16-byte value needs an even/odd pair, an odd cursor skips one slot, and
++  // no complete pair demotes the whole return to a hidden sret pointer
++  // (SelectionDAGBuilder inserts it as the first address argument, which lands
++  // in rb16 through CC_DADAO's CCIfSRet rule).
 +  //
 +  // Outs here comes from GetReturnInfo (FunctionLoweringInfo::CanLowerReturn
 +  // and SelectionDAGBuilder::LowerCallTo), whose ArgFlags do *not* carry the
 +  // pointer bit; the per-element OrigTy is the authoritative bank witness
-+  // (GetReturnInfo sets OrigTy to the flattened element type).  The three
-+  // return banks rd/rb/rf (contract-abi.md) are counted independently.
-+  unsigned NumInt = 0, NumPtr = 0, NumFP = 0;
-+  for (const ISD::OutputArg &Arg : Outs) {
-+    const Type *Ty = Arg.OrigTy;
-+    if (Ty && Ty->isPointerTy()) {
-+      if (++NumPtr > 8)
++  // (GetReturnInfo sets OrigTy to the flattened element type).  Both halves of
++  // one fp128/i128 share OrigTy and consume the pair together.
++  unsigned Used[3] = {0, 0, 0}; // RD, RB, RF slots consumed from index 8
++  for (size_t I = 0, E = Outs.size(); I < E;) {
++    const Type *Ty = Outs[I].OrigTy;
++    const bool IsF128 = Ty && Ty->isFP128Ty();
++    const bool IsI128 = Ty && Ty->isIntegerTy(128);
++    if (IsF128 || IsI128) {
++      if (I + 1 >= E || Outs[I + 1].OrigTy != Ty)
 +        return false;
-+    } else if (Ty && Ty->isFloatingPointTy()) {
-+      // rf8..rf15 (M6, contract-abi.md).
-+      if (++NumFP > 8)
++      unsigned &N = Used[IsF128 ? 2 : 0];
++      const unsigned Start = (N & 1) ? N + 1 : N;
++      if (Start + 2 > 8)
 +        return false;
-+    } else {
-+      if (++NumInt > 8)
-+        return false;
++      N = Start + 2;
++      I += 2;
++      continue;
 +    }
++    unsigned Bank = 0;
++    if (Ty && Ty->isPointerTy())
++      Bank = 1;
++    else if (Ty && Ty->isFloatingPointTy())
++      Bank = 2;
++    if (++Used[Bank] > 8)
++      return false;
++    ++I;
 +  }
 +  return true;
 +}
@@ -1233,7 +1266,11 @@ index 000000000..8361f38b1
 +      assert(VA.isMemLoc() && "expected a register or stack argument");
 +      // Shared stack overflow area: incoming_sp + LocMemOffset (C4 D1).  The
 +      // fixed object offset is relative to the entry SP; PEI resolves it.
-+      int FI = MFI.CreateFixedObject(8, VA.getLocMemOffset(),
++      // A stack float is right-aligned to bytes 4..7 of the 8-byte slot
++      // (DADAO-21).
++      const bool IsStackF32 = LocVT == MVT::f32;
++      const int64_t Off = VA.getLocMemOffset() + (IsStackF32 ? 4 : 0);
++      int FI = MFI.CreateFixedObject(IsStackF32 ? 4 : 8, Off,
 +                                     /*IsImmutable=*/true);
 +      SDValue FIN = DAG.getFrameIndex(FI, getPointerTy(DAG.getDataLayout()));
 +      SDValue L = DAG.getLoad(LocVT, DL, Chain, FIN,
@@ -1750,14 +1787,16 @@ index 000000000..8361f38b1
 +
 +    assert(VA.isMemLoc() && "expected a register or stack argument");
 +    // Outgoing stack argument: SP + getLocMemOffset().  The Address complex
-+    // pattern folds `SP + simm12` into `[rbsp, off]`.
++    // pattern folds `SP + simm12` into `[rbsp, off]`.  A stack float is
++    // right-aligned to bytes 4..7 of the 8-byte slot (DADAO-21).
++    const bool IsStackF32 = VA.getValVT() == MVT::f32;
++    const int64_t Off = VA.getLocMemOffset() + (IsStackF32 ? 4 : 0);
 +    SDValue StackPtr = DAG.getRegister(DADAO::rb1, MVT::i64);
 +    SDValue DstAddr = DAG.getNode(
 +        ISD::ADD, DL, MVT::i64, StackPtr,
-+        DAG.getIntPtrConstant(VA.getLocMemOffset(), DL));
++        DAG.getIntPtrConstant(Off, DL));
 +    MemOpChains.push_back(DAG.getStore(
-+        Chain, DL, Arg, DstAddr,
-+        MachinePointerInfo::getStack(MF, VA.getLocMemOffset())));
++        Chain, DL, Arg, DstAddr, MachinePointerInfo::getStack(MF, Off)));
 +  }
 +
 +  if (!MemOpChains.empty())
