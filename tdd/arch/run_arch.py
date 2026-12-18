@@ -520,6 +520,7 @@ def run(args) -> int:
                              m5_runner=ROOT / "tdd" / "tools" / "arch"
                              / "run_m5_e2e.py",
                              mode=args.mode,
+                             cache_model=args.cache_model,
                              timeout=args.timeout)
     work.mkdir(parents=True, exist_ok=True)
 

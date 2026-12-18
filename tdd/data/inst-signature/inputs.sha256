@@ -284,4 +284,4 @@ dd61768ff07c9204f5b517dae24c674194e7110a0d3dfdcdd820a58f6974e29e  tdd/inst/12-mi
 7d71481a0aea5caff874cbe58e243e443922f62c0ef2ca07bafdbc3decca1579  tdd/inst/12-misc/swym_oiii_imm.S
 98307e1dfa7003c05c6f712344b78dea0f4a65127337222fba3ed2c5ba9e52f0  tdd/inst/macros/inst_test.inc
 7c70aa4afda4bd54f18f6905c0f41c5c010339ee3b93fe6ce18da4e375b44a94  tdd/shared/asm/machine-tiny.inc
-24ebf1e1776e93a8831b98cbdd20657ac17267483cd660480beac855556e6b55  tdd/shared/asm/signature.inc
+5697ff0b9112fd38be936c05690184d45aab2260674a8877bab708286e2754e3  tdd/shared/asm/signature.inc

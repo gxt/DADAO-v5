@@ -285,13 +285,14 @@ def _run_driver(case, ctx, platform, engine, extra_env=None) -> dict:
     `--mode`，这样既有单模式驱动（如 ptw 的 `check_tlb.py`）的命令行不变；
     单模式用例仍按 `hmon` 语义运行。
 
-    env 载体另收三件，门槛 = **声明了 `cfx_access` 或
+    env 载体另收两件，门槛 = **声明了 `cfx_access` 或
     多模式**（单模式的 `arch-time-002` 也要做权限准备）：
       * `--cfx-access <cfxha,...>`：`modes.yaml` 的 `cfx_access` 声明，驱动据此
         逐 cfx 传 `--defsym ENV_CFX_ACCESS_<cfxha>=1` 给环境做权限准备；
       * `--bootrom <path>`：本驱动用显式 BootROM（`run_arch --bootrom`），保证
-        asm 与 driver 两条路径跑同一份固件；
-      * `--cache-model on|off`。
+        asm 与 driver 两条路径跑同一份固件。
+    `--cache-model on|off` 总是透传：取值 = 用例 `cache_model` 覆盖，否则 ctx
+    的全局 `--cache-model`（与报告打印一致）。
     """
     case_dir = Path(ctx.work) / case["id"] / platform
     driver_dir = case_dir / "driver"
@@ -305,15 +306,15 @@ def _run_driver(case, ctx, platform, engine, extra_env=None) -> dict:
     if len(modes) > 1:
         cmd += ["--mode", getattr(ctx, "mode", "hmon")]
     access = case.get("cfx_access") or []
-    model = case.get("cache_model") or getattr(ctx, "cache_model", None)
     if access or len(modes) > 1 or case.get("cache_model"):
         if access:
             cmd += ["--cfx-access", ",".join(str(c) for c in access)]
         bootrom = getattr(ctx, "bootrom", None)
         if bootrom:
             cmd += ["--bootrom", str(bootrom)]
-        if model:
-            cmd += ["--cache-model", str(model)]
+    model = case.get("cache_model") or getattr(ctx, "cache_model", None)
+    if model:
+        cmd += ["--cache-model", str(model)]
     return _finish(case, ctx, case_dir, cmd, signature,
                    "driver(%s): %s" % (platform, case["file"]),
                    platform=platform, extra_env=extra_env)

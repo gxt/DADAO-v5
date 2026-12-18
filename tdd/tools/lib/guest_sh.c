@@ -196,16 +196,27 @@ tokenize(const char *s, Toks *ts)
                 continue;
             }
             if (c == '"') {
-                const char *start = ++s;
-                while (*s && *s != '"')
-                    s++;
-                word_append(&w, start, (size_t)(s - start), 1);
+                s++;
+                while (*s && *s != '"') {
+                    if (*s == '\\' && s[1] &&
+                        (s[1] == '$' || s[1] == '"' || s[1] == '\\')) {
+                        word_append(&w, s + 1, 1, 0);
+                        s += 2;
+                        continue;
+                    }
+                    const char *start = s;
+                    while (*s && *s != '"' &&
+                           !(*s == '\\' && s[1] &&
+                             (s[1] == '$' || s[1] == '"' || s[1] == '\\')))
+                        s++;
+                    word_append(&w, start, (size_t)(s - start), 1);
+                }
                 if (*s == '"')
                     s++;
                 continue;
             }
             if (c == '\\' && s[1]) {
-                word_append(&w, s + 1, 1, 1);
+                word_append(&w, s + 1, 1, 0);
                 s += 2;
                 continue;
             }
@@ -479,6 +490,7 @@ static int
 run_external(int argc, char **argv)
 {
     (void)argc;
+    fflush(NULL);
     pid_t pid = fork();
     if (pid < 0) {
         fprintf(stderr, "sh: fork: %s\n", strerror(errno));

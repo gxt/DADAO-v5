@@ -102,7 +102,7 @@ __sig_pc_\@:
 	br.z	{rd8}?, [rb0, __sig_dn_\@]	@@ 全部写完
 	set.rd	rd20, (SIG_SLOT * (\count))
 	br.eq	{rd8, rd20}?, [rb0, __sig_fb_\@]	@@ 整段未写 ⇒ 回退
-	br.nn	{rd8}?, [rb0, __sig_fb_\@]		@@ 句柄无效 ⇒ 回退
+	br.n	{rd8}?, [rb0, __sig_fb_\@]		@@ 句柄无效 ⇒ 回退
 	jump	[rb0, __sig_dn_\@]		@@ 部分写：不重复写
 __sig_fb_\@:
 	SIG_DUMP_CHARS \buf, \count

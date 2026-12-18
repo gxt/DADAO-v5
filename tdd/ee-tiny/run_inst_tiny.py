@@ -71,6 +71,7 @@ import paths  # noqa: E402
 import signature  # noqa: E402
 import writer_guard  # noqa: E402
 
+PLATFORMS = ("chipyard", "qemu", "gem5")
 FAULT_CODE = {"CFXMEM": 0xF1, "CFXREG": 0xF2, "ILLI": 0xF8,
               "MALIGN": 0xFC, "IALIGN": 0xFD,
               # 控制流（06）额外用到：保留编码 UNDI、RAS 上溢/下溢（`sdd/spec/Kaiwu`）
@@ -306,7 +307,7 @@ def check_variant(task, cfg) -> dict:
         return rec
     rec["elf"] = elf.name
 
-    want = ["chipyard", "qemu", "gem5"]
+    want = list(PLATFORMS)
     if cfg["platforms"]:
         want = [p for p in want if p in cfg["platforms"]]
     for plat in want:
@@ -475,7 +476,12 @@ def main() -> int:
     bootrom = (Path(args.bootrom) if args.bootrom
                else paths.test_artifacts_dir() / "bootrom" / "tiny" /
                "bootrom_tiny.bin")
-    plats = [p for p in args.platforms.split(",") if p]
+    plats = [p.strip() for p in args.platforms.split(",") if p.strip()]
+    unknown = [p for p in plats if p not in PLATFORMS]
+    if not plats or unknown:
+        print("run_asm_suite: ERROR: --platforms 非法 %r（允许 %s，且非空）"
+              % (args.platforms, list(PLATFORMS)), file=sys.stderr)
+        return 2
     need = []
     if not args.scan_only:
         need += [("qemu", qemu), ("llvm-mc", toolbody / "llvm-mc"),

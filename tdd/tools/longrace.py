@@ -1610,6 +1610,10 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
     if na_reasons:
         sched_lines.append("  not-applicable (not red): "
                            + " | ".join(na_reasons))
+    empty_surface = not manifest_rows and not (marathon_rows or [])
+    if empty_surface:
+        sched_lines.append("  empty member set (fail-closed): "
+                           "0 runnable members, 0 marathon rows")
     (report / "run.log").write_text("\n".join([
         f"check-longrace {report.name}  ({started_utc} .. {finished_utc})",
         f"  total_wall={total_wall}s budget={budget_s}s status={budget_status}",
@@ -1623,6 +1627,12 @@ def run_longrace(repo: Path, report: Path, members: list[matrix.Member],
            if int(r[2]) not in (0, TIMEOUT_RC)]
     timed_out = [f"{r[0]}:{r[1]}" for r in manifest_rows
                  if int(r[2]) == TIMEOUT_RC]
+    if empty_surface:
+        print("check-longrace: FAIL — 空成员集（0 个运行成员、0 条 marathon；"
+              "空扫描面不算成功）")
+        print(f"check-longrace: report {report}")
+        print("[exit marker] rc=1")
+        return 1
     if noted:
         # 点名（不算红）：只有 BLOCKED/EXCLUDED 的成员必须在报告里出现。
         print(f"check-longrace: NOTED — {len(noted)} member(s) with "
@@ -1824,6 +1834,26 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("red member => rc=1", rc == 1, f"rc={rc}"))
     row = (base / "reports2" / "manifest.tsv").read_text().splitlines()[1]
     checks.append(("manifest records rc=1", row.split("\t")[2] == "1", row))
+
+    # 4b) empty member set: an empty scan surface must fail, never PASS.
+    empty_report = base / "reports" / "longrace" / "2026-12-05-30"
+    out_empty = io.StringIO()
+    with contextlib.redirect_stdout(out_empty):
+        rc_empty = run_longrace(repo, empty_report, [], None, thresholds,
+                                3600, None, "", "selftest",
+                                base / "logs-empty", True, [])
+    checks.append(("empty member list => FAIL/nonzero (not PASS)",
+                   rc_empty != 0 and "PASS" not in out_empty.getvalue(),
+                   f"rc={rc_empty}"))
+    none_report = base / "reports" / "longrace" / "2026-12-05-31"
+    out_none = io.StringIO()
+    with contextlib.redirect_stdout(out_none):
+        rc_none = run_longrace(repo, none_report, [fake], set(), thresholds,
+                               3600, None, "", "selftest",
+                               base / "logs-empty2", True, [])
+    checks.append(("empty selected member set => FAIL/nonzero (not PASS)",
+                   rc_none != 0 and "PASS" not in out_none.getvalue(),
+                   f"rc={rc_none}"))
 
     # 5) workqueue integration: two local fake nodes, same fake member.
     wq_report = base / "reports" / "longrace" / "2026-12-05-04"
