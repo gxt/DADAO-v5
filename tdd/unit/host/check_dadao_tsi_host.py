@@ -810,6 +810,83 @@ def case_settle_probe(host: Path, work: Path, big: bool) -> None:
     image.close()
 
 
+def case_settle_probe_actions(host: Path, work: Path, big: bool) -> None:
+    print("[case] --settle-probe continues into follow-up actions")
+    d = work / "settle-actions"
+    d.mkdir(parents=True, exist_ok=True)
+
+    committed = d / "committed.img"
+    img = MockImage(committed, big)
+    img.put64(VERSION_OFF, 0x1122334455667788)
+    img.put64(EXIT_BLOCK_OFF, ADP_STOPPED_APPLICATION_EXIT)
+    rc, out, err = run_host_once(host, committed, extra=[
+        "--settle-probe=0x0@8", "--wait-exit=0x30@1000"], timeout=5.0)
+    lines = out.decode("utf-8", "replace").splitlines()
+    settle = [ln for ln in lines if ln.startswith("SETTLE ")]
+    exit_lines = [ln for ln in lines if ln.startswith("EXITBLOCK ")]
+    check("settle-probe + wait-exit committed rc", rc == 0, 0, rc)
+    check("settle-probe + wait-exit ran both actions",
+          len(settle) == 1 and len(exit_lines) == 1,
+          "1 SETTLE + 1 EXITBLOCK", lines)
+
+    rc, out, err = run_host_once(host, committed, extra=[
+        "--settle-probe=0x0@8", "--read=0x0@8"], timeout=5.0)
+    lines = out.decode("utf-8", "replace").splitlines()
+    settle = [ln for ln in lines if ln.startswith("SETTLE ")]
+    reads = [ln for ln in lines if ln.startswith("READ ")]
+    check("settle-probe + read rc", rc == 0, 0, rc)
+    check("settle-probe + read ran both actions",
+          len(settle) == 1 and len(reads) == 1,
+          "1 SETTLE + 1 READ", lines)
+    img.close()
+
+    zero = d / "zero.img"
+    img = MockImage(zero, big)
+    t0 = time.monotonic()
+    rc, out, err = run_host_once(host, zero, extra=[
+        "--settle-probe=0x0@8", "--wait-exit=0x30@300"], timeout=5.0)
+    elapsed_ms = (time.monotonic() - t0) * 1000
+    check("settle-probe + wait-exit zero rc == 3", rc == 3, 3, rc)
+    check("settle-probe + wait-exit zero waited >= 280 ms",
+          elapsed_ms >= 280, ">=280 ms", round(elapsed_ms, 1))
+    img.close()
+
+    rc, out, err = run_host_once(host, committed, extra=[
+        "--settle-probe=0x0@8", "--wait-exit=0x40000@100"], timeout=5.0)
+    check("settle-probe + out-of-range wait-exit rc == 2", rc == 2, 2, rc)
+    check("settle-probe + out-of-range wait-exit names the range",
+          b"outside the Tiny SRAM" in err, True,
+          err.decode("utf-8", "replace").strip())
+
+    rearm_img = d / "rearm.img"
+    img = MockImage(rearm_img, big)
+    img.put64(VERSION_OFF, 1)
+    img.put64(MAILBOX_OFF, MAILBOX_MAGIC)
+    rc, out, err = run_host_once(host, rearm_img, extra=[
+        "--settle-probe=0x0@8", "--rearm"], timeout=5.0)
+    check("settle-probe + rearm rc", rc == 0, 0, rc)
+    check("settle-probe + rearm cleared VERSION/MAILBOX",
+          img.get64(VERSION_OFF) == 0 and img.get64(MAILBOX_OFF) == 0,
+          "0/0", (img.get64(VERSION_OFF), img.get64(MAILBOX_OFF)))
+    check("settle-probe + rearm printed rearm line",
+          b"rearm:" in err, True, err.decode("utf-8", "replace").strip())
+    img.close()
+
+    semi = d / "semihost.img"
+    img = MockImage(semi, big)
+    script = d / "input.txt"
+    script.write_bytes(b"")
+    rc, out, err = run_host_once(host, semi, extra=[
+        "--profile=vast", "--mock-base=0xfff00000000", "--mock-size=0x10000",
+        "--settle-probe=0x0@8", "--semihost-vast",
+        f"--semihost-input={script}", "--semihost-timeout-ms=300"], timeout=5.0)
+    check("settle-probe + semihost-vast idle timeout rc == 5", rc == 5, 5, rc)
+    check("settle-probe + semihost-vast printed TIMEOUT",
+          b"semihost TIMEOUT" in err, True,
+          err.decode("utf-8", "replace").strip())
+    img.close()
+
+
 def case_vast_profile(host: Path, work: Path, big: bool) -> None:
     print("[case] Vast profile: hmon/smon windows, boundaries, load window")
     del big
@@ -932,6 +1009,7 @@ CASES = {
     "rearm": lambda h, w, b: case_rearm(h, w, b),
     "exit-block-missing": lambda h, w, b: case_exit_block_missing(h, w, b),
     "settle-probe": lambda h, w, b: case_settle_probe(h, w, b),
+    "settle-probe-actions": lambda h, w, b: case_settle_probe_actions(h, w, b),
     "be-decode": lambda h, w, b: case_be_decode(h, w, b),
     "le-no-trigger": lambda h, w, b: case_little_contrast(h, w, b),
     "write": lambda h, w, b: case_write(h, w, b),

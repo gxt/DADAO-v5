@@ -1292,11 +1292,12 @@ int run(int argc, char** argv) {
                           settle_probe_spec.offset, settle_probe_spec.len,
                           settle_timeout_ms, settle_interval_ms);
     if (rc != 0) return rc;
-    // A pure settle probe (no work after it) is a complete operation.
-    if (loads.empty() && writes.empty() && reads.empty() &&
-        read_md5s.empty() && wait_words.empty() && !linux_mode &&
-        !exit_after_release)
-      return 0;
+    // A pure settle probe (no follow-up action) is a complete operation.
+    bool has_followup_action =
+        !loads.empty() || !writes.empty() || !reads.empty() ||
+        !read_md5s.empty() || !wait_words.empty() || have_wait_exit ||
+        linux_mode || exit_after_release || semihost_vast || rearm;
+    if (!has_followup_action) return 0;
   }
 
   std::unique_ptr<dadao::tsi_transport_t> transport =
