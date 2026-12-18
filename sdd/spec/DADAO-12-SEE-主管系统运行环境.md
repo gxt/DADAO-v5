@@ -68,7 +68,7 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 
 说明：
 
-- 每个 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 `cg6`（§3.7）描述；**具体值由平台规范规定**。`cg6` 的 16 块表是软件可见空间的唯一描述，平台须保证软件可见的每个空间都被某个块描述（`start + size ≤ 2^42`）；凡需 CPU 直接取指的空间块，其 `attr` 必须含 `X=1`。
+- 每个 cfx 的内部空间（起始偏移、字节大小、空间类型）由该 cfx 自身的 `cg6`（§3.7）描述；**具体值由平台规范规定**。`cg6` 的 16 块表是软件可见空间的唯一描述，平台须保证软件可见的每个空间都被某个块描述（`start` 低 16 位为 0（64 KiB 对齐）、`start + size ≤ 2^42`）；凡需 CPU 直接取指的空间块，其 `attr` 必须含 `X=1`。
 - 对核内地址空间进行非法访问时，会触发对应核芯功能扩展的 CFXMEM 异常。核芯功能扩展由地址高 6 位 `addr[47:42]`（即 cfxha）确定。
 - 保留 cfx（6–14、16–31、34–60）的普通 `ld/st` 触发 CFXMEM；`trap`/`escape` 到保留 cfx 触发 ILLI。
 - cfxha 5 为 `cfx_cache`；未实现的已分配 cfx 由实现约定其未实现行为（测试机按未实现 cfx 处理）。
@@ -421,6 +421,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 - `rc4i+1`（start）：42 位内部起始偏移；该空间的完整核内地址 = `(cfxha << 42) | start`。
 - `rc4i+2`（size）：空间字节数；须满足 `start + size ≤ 2^42`。
 - `rc4i+3`（attr）：`bit0 = R`、`bit1 = W`、`bit2 = X`、`bit3 = cacheable`、`bit4 = shareable`、`bit5 = volatile/device`；其余位保留、读 0。
+- `exists = 1` 时 `start` 的**低 16 位必须为 0**（64 KiB 对齐）；该约束是对软件可见空间块描述的静态要求，平台分配的每个空间块起始偏移都须满足。
 - `exists = 0` 时 `start`/`size`/`attr` 读 0；`exists = 1` 时类型位恰好一个为 1（实现须静态保证，不存在软件可写的非法编码）。
 - 未实现的空间填 `exists = 0`；实现须静态给出 16 块表。
 - cg6 **全部只读**；对任意 cg6 rc 的写访问触发 `CFXREG`。
@@ -429,7 +430,7 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 | cg | rc | 寄存器名 | regname | 初始值 | 访问 | 说明 |
 |----|----|---------|---------|--------|------|------|
 | 6 | 4i+0 | space desc | cfx_⟨cfxname⟩_space_desc[i] | HW | RO | 空间块 `i`（`i = 0..15`）描述字：bit0=exists；bit1=SRAM；bit2=ROM；bit3=MMIO；bit4=DRAM；bit5=OTHER（exists=1 时 one-hot）；其余位保留读 0 |
-| 6 | 4i+1 | space start | cfx_⟨cfxname⟩_space_start[i] | HW | RO | 空间块 `i` 的 42 位内部起始偏移；完整核内地址由 (cfxha << 42) 与该 start 拼接；exists=0 时读 0 |
+| 6 | 4i+1 | space start | cfx_⟨cfxname⟩_space_start[i] | HW | RO | 空间块 `i` 的 42 位内部起始偏移；完整核内地址由 (cfxha << 42) 与该 start 拼接；exists=1 时低 16 位必须为 0（64 KiB 对齐）；exists=0 时读 0 |
 | 6 | 4i+2 | space size | cfx_⟨cfxname⟩_space_size[i] | HW | RO | 空间块 `i` 的字节数；须满足 start + size ≤ 2^42；exists=0 时读 0 |
 | 6 | 4i+3 | space attr | cfx_⟨cfxname⟩_space_attr[i] | HW | RO | 空间块 `i` 的属性：bit0=R；bit1=W；bit2=X；bit3=cacheable；bit4=shareable；bit5=volatile/device；其余位保留读 0；exists=0 时读 0 |
 
@@ -1335,6 +1336,7 @@ temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
 - **保留 cfx 区间由 `33–60` 改为 `34–60`**（`cfx_blk` 占用 33）；异步源新增块设备命令完成（源 cfxha 33）。
 - **随 SEE/SBI 互锁组升 0.8.5-rc**（与 SBI 同号）：本册既有运行模式、异常、寄存器与地址空间语义不变。
 - **异常退出补测试机例外注记**：`Kaiwu-Tiny` 对已分配但未实现的 cfx 执行 `escape`（指令 `cfxha` 指向该 cfx）⇒ `ILLI`（依据 `Kaiwu` 测试机约定，与 `trap` 到未实现 cfx 同规）；出口意图返回目标 cfx 未实现不属该例外，仍 `CFXESC`；`Kaiwu-Vast` 不适用；reserved 的 `ILLI` 判定不变。本册版本号不变。
+- **`cg6` 空间起始偏移对齐规定**：`exists = 1` 的空间块 `space_start` 低 16 位必须为 0（64 KiB 对齐）；该约束是软件可见空间块描述的静态要求，平台分配的每个空间块起始偏移都须满足，与 `start + size ≤ 2^42` 及 `exists = 0` 时读 0 一致。内容同步，版本仍 0.8.5-rc。
 
 ### 0.8.4（2026-12-04）
 
