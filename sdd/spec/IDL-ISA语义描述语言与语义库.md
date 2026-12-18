@@ -386,8 +386,8 @@ ft 族同构（`fo_*` 指令级、`is_dp_*` 谓词、`softfloat_*` 原语）。*
 **实现口径差异**（语义仍按 IEEE 754-2019）：① `ft_sqrt` 用精确整数平方根（`ft_isqrt64`）
 而非 softfloat 的 32 位倒数平方根近似宏（该近似在 C 里依赖 `uint_fast32_t` 的平台宽度）；
 ② `ft_muladd` 的 `op` 取反口径也贯穿「加数为 ±Inf / 乘积为 ±0」两条早退路径（UDB 只服务
-RISC-V 的 addC）；③ 标志的 tininess 口径统一为「**舍入后**检测」（IEEE 754-2019 §7.5、
-`SimRISC-07 §1.3`）：`softfloat_roundPackToF32`/`…F64` 都用打包结果的指数域判 tiny
+RISC-V 的 addC）；③ 标志的 tininess 口径统一为「**舍入后**检测」（IEEE 754-2019 §7.5 允许 binary 格式
+在舍入前或舍入后二者择一、同一实现须一致；本 ISA 选择舍入后，`SimRISC-07 §1.3`）：`softfloat_roundPackToF32`/`…F64` 都用打包结果的指数域判 tiny
 （f32 侧的舍入前预判已改为舍入后）；`fo_to_ft` 仍用 `softfloat_roundPackToF32_no_flag`
 再**在 fo 侧自判标志**（OF 用同一溢出不等式、UF 取「舍入后结果 tiny 且 inexact」），因为它的
 NX 口径是「转回 fo 后逐位比较无损」而不是 f32 的 `roundBits` 判据；④ 精确转换 `ft_to_fo`/
@@ -451,6 +451,8 @@ UDB 本身若干转写错误（溢出判据、无符号比较、qNaN 置 NV、�
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期；`-rc` 段只在确有未发布改动时新开。
 
 ### 0.1.1-rc（未发布）
+
+- **浮点下溢 tininess 口径**：明确 IEEE 754-2019 对 binary 格式允许 tininess 在舍入前或舍入后二者择一、同一实现须一致；本 ISA 与语义库均选择舍入后检测（不改变实现行为）。
 
 - **随 SEE 现场寄存器重排同步引用**：`cfx_escape_enter` 的出口意图改为 `cg5 rc0`–`rc3`（`rc0`/`rc1`/`rc2`/`rc3`），同步入口记录/原因字段为 `cg4 rc0`–`rc5`；异步源增加 `UART`（cfxha 61，`cg16` bit32/33）。语义不变，仅寄存器编号与源集合对齐 SEE 0.8.1。
 

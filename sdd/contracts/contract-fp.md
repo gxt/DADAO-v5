@@ -21,7 +21,7 @@
 - FCSR 位布局：`[63:51]` 只读 qNaN(fo)、`[50:34]` SBZ、`[33:32]` 舍入模式、`[31:22]` 只读 qNaN(ft)、`[21:5]` SBZ、`[4:0]` 异常状态。[SimRISC-00 §浮点状态寄存器]
 - 写 `rf0` 只更新 `[33:32]` 与 `[4:0]`；其余位（只读 qNaN 位、SBZ）写无效、保持原值。[SimRISC-00 §浮点状态寄存器]
 - 舍入模式 `rf0[33:32]`：`00` RNE（就近取偶）、`01` RTZ（向零）、`10` RDN（向下）、`11` RUP（向上）。[SimRISC-00 §浮点状态寄存器]
-- 异常标志 `rf0[4:0]` 按 IEEE754 累积（accrued、**sticky**：置位后保持到软件清零）：bit0 NV、bit1 DZ、bit2 OF、bit3 UF、bit4 NX；`UF` 仅在结果 **tiny 且 inexact** 时置位（**tininess 检测点 = 舍入后**），`UF ⇒ NX`，反之不成立。[SimRISC-00 §浮点状态寄存器][SimRISC-07 §格式转换指令]
+- 异常标志 `rf0[4:0]` 按 IEEE754 累积（accrued、**sticky**：置位后保持到软件清零）：bit0 NV、bit1 DZ、bit2 OF、bit3 UF、bit4 NX；`UF` 仅在结果 **tiny 且 inexact** 时置位（IEEE 754-2019 §7.5 对 binary 格式允许 tininess 在舍入前或舍入后二者择一、同一实现须一致；**本 ISA 选择舍入后检测**，属 IEEE 允许的实现选择），`UF ⇒ NX`，反之不成立。[SimRISC-00 §浮点状态寄存器][SimRISC-07 §异常与标志]
 - 浮点格式符合 IEEE754；浮点指令**不触发异常**，始终按 IEEE754 返回结果（NaN/Inf 等）。[SimRISC-00 §浮点状态寄存器]
 - **结果 NaN 一律 canonical quiet NaN**：凡结果应为 quiet NaN 的情形（算术、缩放、开方、取余、融合乘加、取整、最小最大、格式转换、比较的无序结果，以及一切无效操作产生的 qNaN）一律取符号位 0、payload 全零（ft `0x7FC0_0000`、fo `0x7FF8_0000_0000_0000`）；IEEE 754-2019 §6.2.3 对 payload 传播只是 *should*、§6.3 不规定 NaN 结果的符号位 ⇒ 取 canonical 属 IEEE 允许的实现选择，**不是**有意偏离。**不适用**：rf 组块复制 `rf2rf` 等纯位搬移（不改位、不置标志）；`ftmin`/`ftmax`/`fomin`/`fomax` 的单 NaN 情形（返回那个数）。sNaN 作输入仍按各节规则置 `NV`，结果同样取 canonical quiet NaN。quiet 与 signaling 的差别只体现在 `NV` 标志（signaling 无序即置 `NV`，quiet 仅 sNaN 置 `NV`）。[SimRISC-07 §异常与标志][SimRISC-07 §浮点比较指令]
 - `immu6` 多重语义：作**连续个数**（1–63）用于块复制（`rf2rf`/`rd2rf`/`rf2rd`）/ 分类 / RF 多寄存器；作**舍入方向六档**用于 15 条结果依赖舍入的格式转换；作 **SBZ**（必须为 0）用于 3 条精确格式转换；作 **n** 用于 `root`（仅 2）。[SimRISC-07 §格式转换指令][SimRISC-07 §取整（roundToIntegral）][SimRISC-07 §S1D1]
@@ -35,7 +35,7 @@
 - `fo2ft` 的 `immu6` = 舍入方向 one-hot 六档：`0x01` RNE / `0x02` RNA / `0x04` RTZ / `0x08` RUP / `0x10` RDN / `0x20` 动态（读 `rf0[33:32]`）；其他取值（含 `0x00`）⇒ ILLI，5 个静态档不受 `rf0[33:32]` 影响。[SimRISC-07 §格式转换指令][SimRISC-07 §取整（roundToIntegral）]
 - `ft2fo`（f32→f64）结果恒可精确表示 ⇒ 不涉舍入、不置 NX；`immu6` 为 SBZ（必须为 0，非 0 ⇒ ILLI）。[SimRISC-07 §格式转换指令]
 - rf 组内的连续寄存器复制不属本族：见 §12 `rf_move`（`rf2rf`）。[SimRISC-02 §寄存器组之间块赋值]
-- `fo2ft` **溢出**按 IEEE 754-2019 §7.4 由**舍入方向**决定并置 **OF** + **NX**：RNE/RNA ⇒ `±Inf`；RTZ ⇒ `±最大有限值`；RUP ⇒ 正溢出 `+Inf`、负溢出 `−最大有限值`；RDN ⇒ 正溢出 `+最大有限值`、负溢出 `−Inf`（动态档 `0x20` 按 `rf0[33:32]` 取对应方向；`ft` 最大有限值 = `0x7F7F_FFFF`）。下溢（结果 tiny 且 inexact）按舍入方向处理并置 UF（并置 NX）；NaN 结果取 canonical quiet NaN；sNaN 作为算术输入置 NV 并返回 canonical qNaN。[SimRISC-07 §格式转换指令][SimRISC-07 §异常与标志]
+- `fo2ft` **溢出**按 IEEE 754-2019 §7.4 由**舍入方向**决定并置 **OF** + **NX**：RNE/RNA ⇒ `±Inf`；RTZ ⇒ `±最大有限值`；RUP ⇒ 正溢出 `+Inf`、负溢出 `−最大有限值`；RDN ⇒ 正溢出 `+最大有限值`、负溢出 `−Inf`（动态档 `0x20` 按 `rf0[33:32]` 取对应方向；`ft` 最大有限值 = `0x7F7F_FFFF`）。下溢（结果 tiny 且 inexact，tininess 检测点 = 舍入后）按舍入方向处理并置 UF（并置 NX）；NaN 结果取 canonical quiet NaN；sNaN 作为算术输入置 NV 并返回 canonical qNaN。[SimRISC-07 §格式转换指令][SimRISC-07 §异常与标志]
 - 目的 `rfHB` 为 `rf0` → ILLI。[SimRISC-00 §浮点寄存器]
 
 ## §3 `convert_f2i`（浮点→整型）<a id="convert_f2i"></a>
@@ -51,7 +51,7 @@
 - 指令：`it2ft`/`io2ft`/`ut2ft`/`uo2ft`/`it2fo`/`io2fo`/`ut2fo`/`uo2fo`（orri：`rfHB` 目的、`rdHC` 源）。低 6 位分两类：6 条不精确转换（`it2ft`/`io2ft`/`ut2ft`/`uo2ft`/`io2fo`/`uo2fo`）为**舍入方向**，2 条精确转换（`it2fo`/`ut2fo`）为 **SBZ**。[SimRISC-07 §格式转换指令]
 - 舍入方向为 6 位 one-hot 六档（`0x01` RNE / `0x02` RNA / `0x04` RTZ / `0x08` RUP / `0x10` RDN / `0x20` 动态读 `rf0[33:32]`）；其他取值（含 `0x00`）⇒ ILLI。[SimRISC-07 §格式转换指令][SimRISC-07 §取整（roundToIntegral）]
 - 32 位整数可精确装入 fo ⇒ `it2fo`/`ut2fo` 不涉舍入，`immu6` 必须为 0（非 0 ⇒ ILLI），不置 NX。[SimRISC-07 §格式转换指令]
-- 不精确转换：精度损失 ⇒ 置 NX；结果超出目标格式范围 ⇒ ±Inf 并置 OF；下溢（tiny 且 inexact）⇒ 置 UF（并置 NX）。[SimRISC-07 §格式转换指令]
+- 不精确转换：精度损失 ⇒ 置 NX；结果超出目标格式范围 ⇒ ±Inf 并置 OF；下溢（tiny 且 inexact，tininess 检测点 = 舍入后）⇒ 置 UF（并置 NX）。[SimRISC-07 §格式转换指令]
 - `immu6` 不是寄存器个数、指令只访问单寄存器 ⇒ 无 `mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap` 约束。[SimRISC-07 §格式转换指令]
 - 目的 `rfHB` 为 `rf0` → ILLI。[SimRISC-00 §浮点寄存器]
 
@@ -197,6 +197,6 @@
 - NaN：qNaN ⇒ 返回 qNaN（canonical 化）；**sNaN ⇒ 置 NV**、返回 qNaN。`0 × ±Inf` ⇒ **NV** + qNaN（即使 `rfHD` 为 qNaN 也置 NV）。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 - Inf：`±Inf × 有限非零数` ⇒ 同号 Inf；`Inf + (−Inf)`（积与加数异号）⇒ **NV** + qNaN；同号 ⇒ 该 Inf。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 - 精确和为零 ⇒ 依 IEEE 754-2019 §6.3 零符号规则（RDN ⇒ `−0`，其余 ⇒ `+0`）。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
-- 标志（IEEE 754-2019 §7.4，与 §2 `fo2ft` 同口径）：**溢出判据** = 以**无限指数范围**按 `rf0[33:32]` 舍入后的精确和，其绝对值**大于**最大有限值（`ftfma` 为 `ft_max = 0x7F7F_FFFF`、`fofma` 为 `fo_max = 0x7FEF_FFFF_FFFF_FFFF`）⇒ 置 **OF** + **NX**，结果形态由「精确和符号 × 舍入方向」决定：RNE ⇒ 正 `+Inf` / 负 `−Inf`；RTZ ⇒ 正 `+max` / 负 `−max`；RUP（向 +∞）⇒ 正 `+Inf` / 负 `−max`；RDN（向 −∞）⇒ 正 `+max` / 负 `−Inf`（有限结果符号恒为精确和符号；本族方向仅 `rf0[33:32]` 四档、**无** RNA）。**轻微溢出**（精确和略超 `max`、但无限指数舍入结果仍为 `max`）⇒ `±max` + **仅 NX**、**不置 OF**：正向 RNE（未达下述分界时）/RTZ/RDN、负向 RNE（同）/RTZ/RUP 属此列；正向 RUP、负向 RDN 已舍到 `2^(emax+1)` ⇒ 溢出。RNE 分界 = `max` + 半个 ulp（ft `+2^103`、fo `+2^970`），达到或超过即溢出。溢出结果非 tiny ⇒ 不置 `UF`；下溢（tiny 且 inexact、检测点 = 舍入后）⇒ 次正规数或 `±0` + **UF**（并 NX）；**NX 最多置一次**；不触发陷阱，只累积 `rf0[4:0]`。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
+- 标志（IEEE 754-2019 §7.4，与 §2 `fo2ft` 同口径）：**溢出判据** = 以**无限指数范围**按 `rf0[33:32]` 舍入后的精确和，其绝对值**大于**最大有限值（`ftfma` 为 `ft_max = 0x7F7F_FFFF`、`fofma` 为 `fo_max = 0x7FEF_FFFF_FFFF_FFFF`）⇒ 置 **OF** + **NX**，结果形态由「精确和符号 × 舍入方向」决定：RNE ⇒ 正 `+Inf` / 负 `−Inf`；RTZ ⇒ 正 `+max` / 负 `−max`；RUP（向 +∞）⇒ 正 `+Inf` / 负 `−max`；RDN（向 −∞）⇒ 正 `+max` / 负 `−Inf`（有限结果符号恒为精确和符号；本族方向仅 `rf0[33:32]` 四档、**无** RNA）。**轻微溢出**（精确和略超 `max`、但无限指数舍入结果仍为 `max`）⇒ `±max` + **仅 NX**、**不置 OF**：正向 RNE（未达下述分界时）/RTZ/RDN、负向 RNE（同）/RTZ/RUP 属此列；正向 RUP、负向 RDN 已舍到 `2^(emax+1)` ⇒ 溢出。RNE 分界 = `max` + 半个 ulp（ft `+2^103`、fo `+2^970`），达到或超过即溢出。溢出结果非 tiny ⇒ 不置 `UF`；下溢（tiny 且 inexact、tininess 检测点 = 舍入后）⇒ 次正规数或 `±0` + **UF**（并 NX）；**NX 最多置一次**；不触发陷阱，只累积 `rf0[4:0]`。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 - 目的 `rfHA = rf0` ⇒ ILLI（`dst_rf0`）；源可为 `rf0`（读出 FCSR 中的 qNaN）；**不采用**双目的形态（无 `dst_dual_same`）。[SimRISC-07 §融合乘加（fusedMultiplyAdd）][SimRISC-00 §浮点寄存器]
 - **负向约束**：不提供 `fmsub`/`fnmadd`/`fnmsub` 独立编码；`a × b − c` 等形态用 `ftsgnn`/`fosgnn` 对 `rfHD` 取负后执行本族（符号位取反逐位精确、不涉舍入）。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
