@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..4d41f29
+index 0000000..94b1925
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1881 @@
+@@ -0,0 +1,1892 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -727,11 +727,15 @@ index 0000000..4d41f29
 +    readCfx(uint8_t cfxha, uint8_t cg, uint8_t rc, uint64_t &out) override
 +    {
 +        // Node: the cfx register file lives in the ISA state.  Architectural
-+        // faults (CFXREG/CFXPERM/ILLI) enter the current monitor and return
-+        // true with the PC already redirected.
-+        if (DadaoISA::ISA *isa = dadaoIsa(); isa != nullptr && nodeActive(isa))
-+            return DadaoISA::nodeCfxRead(tc, isa->nodeState(), cfxha, cg, rc,
-+                                         out, currentWord);
++        // faults (CFXREG/CFXPERM/ILLI) enter the current monitor with the PC
++        // already redirected; Node cfx2rd is pre-handled in
++        // DadaoInst::execute(), so return true here to keep the generic B6
++        // path from raising a second fault.
++        if (DadaoISA::ISA *isa = dadaoIsa(); isa != nullptr && nodeActive(isa)) {
++            (void)DadaoISA::nodeCfxRead(tc, isa->nodeState(), cfxha, cg, rc,
++                                        out, currentWord);
++            return true;
++        }
 +        if (DadaoISA::ISA *isa = dadaoIsa();
 +            isa != nullptr && isa->tinyState().active) {
 +            // Tiny cfx2rd is pre-handled in DadaoInst::execute(); this hook
@@ -1836,16 +1840,23 @@ index 0000000..4d41f29
 +            const RegIndex idx = DadaoISA::int_reg::RdBase + unsigned(rd);
 +            if (id == "cfx2rd_crrr_cfx") {
 +                uint64_t value = 0;
-+                DadaoISA::nodeCfxRead(tc, node, uint8_t(cfxha), uint8_t(cg),
-+                                      uint8_t(rc), value, word);
-+                if (rd != 0)
++                if (DadaoISA::nodeCfxRead(tc, node, uint8_t(cfxha),
++                                          uint8_t(cg), uint8_t(rc), value,
++                                          word) &&
++                    rd != 0)
 +                    tc->setReg(RegId(DadaoISA::intRegClass, idx), value);
 +            } else {
-+                // A cfx_cache maintenance command must be ordered after the
-+                // guest's prior stores.  On Minor a store can still be queued
-+                // (not yet in the tags); re-execute the command once it has
-+                // drained instead of maintaining stale tags.
-+                if (cfxha == DadaoISA::CfxhaCache && cg == 8 && rc == 9 &&
++                // A cache or TLB maintenance command must be ordered after
++                // the guest's prior stores.  On Minor a store can still be
++                // queued (not yet in the tags, or in flight to the cache);
++                // re-execute the command once it has drained instead of
++                // maintaining stale tags or letting the store overwrite the
++                // A/D write-back.
++                const bool cacheMaint =
++                    cfxha == DadaoISA::CfxhaCache && cg == 8 && rc == 9;
++                const bool tlbMaint =
++                    cfxha == DadaoISA::CfxhaPtw && cg == 12 && rc == 0;
++                if ((cacheMaint || tlbMaint) &&
 +                    isa->cfxDtags() != nullptr) {
 +                    auto *minor = dynamic_cast<MinorCPU *>(tc->getCpuPtr());
 +                    if (minor != nullptr && minor->hasPendingStores(

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..646dc1c
+index 0000000..1412a32
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8729 @@
+@@ -0,0 +1,8736 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -4462,11 +4462,14 @@ index 0000000..646dc1c
 +    // handler runs with old | sa_mask | sig instead.
 +    writeBigEndian64(uc + 40, thread.blocked);
 +
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    const unsigned rasBase = isa->rasBase();
 +    for (unsigned i = 0; i < 64; ++i) {
 +        const uint64_t rdValue = (i == 0) ? 0 : tc->getReg(rd(i));
 +        const uint64_t rbValue = (i == 0) ? resumePc : tc->getReg(rb(i));
-+        const uint64_t raValue =
-+            tc->getReg(intReg(DadaoISA::int_reg::RaBase + i));
++        const uint64_t raValue = tc->getReg(intReg(
++            DadaoISA::int_reg::RaBase +
++            DadaoISA::exec::ras::phys(rasBase, i)));
 +        const uint64_t rfValue =
 +            tc->getReg(RegId(DadaoISA::floatRegClass, i));
 +        writeBigEndian64(uc + GuestUcMcontext + GuestMcRd + 8 * i, rdValue);
@@ -4750,12 +4753,16 @@ index 0000000..646dc1c
 +        tc->setReg(rb(i),
 +                   readBigEndian64(uc + GuestUcMcontext + GuestMcRb + 8 * i));
 +    }
++    auto *isa = static_cast<DadaoISA::ISA *>(tc->getIsaPtr());
++    const unsigned rasBase = isa->rasBase();
 +    for (unsigned i = 0; i < 64; ++i) {
 +        uint64_t raValue =
 +            readBigEndian64(uc + GuestUcMcontext + GuestMcRa + 8 * i);
 +        if (i == 0)
 +            raValue &= 0x003FFFFFFFFFFFFFULL;
-+        tc->setReg(intReg(DadaoISA::int_reg::RaBase + i), raValue);
++        tc->setReg(intReg(DadaoISA::int_reg::RaBase +
++                          DadaoISA::exec::ras::phys(rasBase, i)),
++                   raValue);
 +        tc->setReg(RegId(DadaoISA::floatRegClass, i),
 +                   readBigEndian64(uc + GuestUcMcontext + GuestMcRf + 8 * i));
 +    }

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.cc b/src/arch/dadao/node_tlb.cc
 new file mode 100644
-index 0000000..327420f
+index 0000000..b39ed39
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.cc
-@@ -0,0 +1,676 @@
+@@ -0,0 +1,679 @@
 +// DADAO Node TLB/PTW implementation.
 +#include "arch/dadao/node_tlb.hh"
 +
@@ -176,6 +176,8 @@ index 0000000..327420f
 +    return pte;
 +}
 +
++} // anonymous namespace
++
 +void
 +writePteOr(System *system, ThreadContext *tc, Addr pa, uint64_t bits)
 +{
@@ -206,6 +208,8 @@ index 0000000..327420f
 +        system->physProxy.writeBlobPhys(pa, 0, bytes, 8);
 +    }
 +}
++
++namespace {
 +
 +bool
 +writablePte(Addr ramBase, Addr ramSize, Addr pa)
@@ -542,8 +546,7 @@ index 0000000..327420f
 +            (s.ptbr & NodePtbrMask) + (((va >> 29) & 0x1FFF) << 3);
 +        if (!inRegion(ramBase, ramSize, l1pa, 8) &&
 +            !inRegion(romBase, romSize, l1pa, 8)) {
-+            fatal("DADAO Node: page-table access outside physical memory "
-+                  "(VA=%#llx, PTBR=%#llx)", va, s.ptbr);
++            return std::make_shared<NodePtwFault>(PtwAccErr, l1pa, faultPc);
 +        }
 +        uint64_t pte = readPte(system, tc, l1pa);
 +        uint64_t leafPa = l1pa;
@@ -567,8 +570,8 @@ index 0000000..327420f
 +                (pte & NodePpnMask) + (((va >> 16) & 0x1FFF) << 3);
 +            if (!inRegion(ramBase, ramSize, l2pa, 8) &&
 +                !inRegion(romBase, romSize, l2pa, 8)) {
-+                fatal("DADAO Node: page-table access outside physical memory "
-+                      "(VA=%#llx, PTBR=%#llx)", va, s.ptbr);
++                return std::make_shared<NodePtwFault>(PtwAccErr, l2pa,
++                                                      faultPc);
 +            }
 +            pte = readPte(system, tc, l2pa);
 +            leafPa = l2pa;

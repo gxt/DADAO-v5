@@ -8,14 +8,17 @@ shared ``sim.tools.qemu.k0_boot_probe`` builder, and ``sd.img`` attached to
 ``-drive if=none,...``; gem5: ``configs/dadao/fs.py --sd-image``).
 
 The guest exit status is the process status: QEMU returns the shell's `exit N`
-and gem5 prints ``GEM5_EXIT_CODE=N`` on stderr (the FS config's own contract).
+and gem5 prints ``GEM5_EXIT_CODE=N`` on stderr for a guest exit (the FS
+config's own contract).  A non-guest gem5 stop (e.g. max ticks) reports no
+guest code and keeps its failure status.
 
 Usage:
   python3 userland/images/rootfs/boot.py --engine qemu \
       --command 'echo hi; exit 0'
   # --kernel / --sd default to <images_dir>/vmlinux and <images_dir>/sd.img
 
-Exit status: the guest status (0 = its `exit 0`); 2 = setup error; 124 = timeout.
+Exit status: the guest status (0 = its `exit 0`); 2 = setup error; 124 =
+timeout; 125 = non-guest gem5 stop.
 """
 from __future__ import annotations
 
@@ -42,6 +45,32 @@ CONSOLE_ARGS = ["-display", "none", "-serial", "none",
                 "-semihosting-config", "enable=on,target=native,chardev=semi"]
 
 GEM5_EXIT_RE = re.compile(r"GEM5_EXIT_CODE=(-?\d+)")
+GEM5_CAUSE_RE = re.compile(r"GEM5_EXIT_CAUSE=([^\r\n]*)")
+NON_GUEST_EXIT = 125
+LAST_THREAD_CAUSE = "exiting with last active thread context"
+SEMI_PREFIX = "semi:"
+FAULT_PREFIX = "DADAO_FS_FAULT_"
+POWER_PREFIX = "DADAO_POWER_"
+
+
+def gem5_exit_status(status: int, output: str) -> int:
+    """Resolve the host status of a gem5 FS run from its output and process rc.
+
+    The FS config's guest-exit causes are LAST_THREAD_CAUSE and the
+    SEMI_/FAULT_/POWER_ prefixes; only those report GEM5_EXIT_CODE.  Any other
+    stop keeps a non-zero failure status (NON_GUEST_EXIT when the process
+    itself exited 0).
+    """
+    match = GEM5_CAUSE_RE.search(output)
+    cause = match.group(1).strip() if match else ""
+    guest_exit = (cause == LAST_THREAD_CAUSE or
+                  cause.startswith(SEMI_PREFIX) or
+                  cause.startswith(FAULT_PREFIX) or
+                  cause.startswith(POWER_PREFIX))
+    if not guest_exit:
+        return status if status != 0 else NON_GUEST_EXIT
+    code = GEM5_EXIT_RE.search(output)
+    return int(code.group(1)) if code else status
 
 
 class SetupError(RuntimeError):
@@ -218,9 +247,7 @@ def main() -> int:
 
     status, output = run_guarded(cmd, script, args.timeout, log, outdir)
     if args.engine == "gem5":
-        match = GEM5_EXIT_RE.search(output)
-        if match:
-            status = int(match.group(1))
+        status = gem5_exit_status(status, output)
     print(f"boot: engine={args.engine} guest_status={status} log={log}")
     return status
 

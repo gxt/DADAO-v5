@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_cfx.hh b/src/arch/dadao/node_cfx.hh
 new file mode 100644
-index 0000000..dadf644
+index 0000000..1076145
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.hh
-@@ -0,0 +1,620 @@
+@@ -0,0 +1,622 @@
 +// DADAO Node machine model: cfx register file, run modes, monitor entry/exit,
 +// the cfx_pmem DMA engine, cfx_time/cfx_hart counters and async arbitration.
 +//
@@ -575,9 +575,11 @@ index 0000000..dadf644
 +                   uint64_t causeIp, uint64_t causeInfo);
 +
 +/** cfx2rd / cfx2rc (spec/DADAO-12).
-+ *  Both return false only when the platform cannot service the access at all
-+ *  (never for an architectural fault: those enter the monitor and return
-+ *  true with the PC already redirected). */
++ *  nodeCfxRead returns false when the access raised an architectural fault
++ *  (out is untouched and the PC is already redirected) and true with the
++ *  register value on success.  nodeCfxWrite returns false only when the
++ *  platform cannot service the access at all; an architectural fault enters
++ *  the monitor and returns true with the PC redirected. */
 +bool nodeCfxRead(ThreadContext *tc, NodeState &s, uint8_t cfxha, uint8_t cg,
 +                 uint8_t rc, uint64_t &out, uint64_t instWord);
 +bool nodeCfxWrite(ThreadContext *tc, NodeState &s, uint8_t cfxha, uint8_t cg,

@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/node_tlb.hh b/src/arch/dadao/node_tlb.hh
 new file mode 100644
-index 0000000..5f3ff0f
+index 0000000..17cf27c
 --- /dev/null
 +++ b/src/arch/dadao/node_tlb.hh
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,95 @@
 +// DADAO Node TLB/PTW (Kaiwu-Node): guest-visible TLB plus a two-level
 +// page-table walk, address routing and cfx_ptw exception delivery.
 +//
@@ -22,12 +22,17 @@ index 0000000..5f3ff0f
 +namespace gem5
 +{
 +
++class System;
 +class ThreadContext;
 +
 +namespace DadaoISA
 +{
 +
 +struct NodeState;
++
++/** Atomically OR `bits` into the 8-byte big-endian PTE at PA `pa` on the
++ *  coherent CPU data path (or the physical proxy when no D cache is wired). */
++void writePteOr(System *system, ThreadContext *tc, Addr pa, uint64_t bits);
 +
 +class NodeTLB : public BaseTLB
 +{

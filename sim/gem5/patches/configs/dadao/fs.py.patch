@@ -1,6 +1,6 @@
 diff --git a/configs/dadao/fs.py b/configs/dadao/fs.py
 new file mode 100644
-index 0000000..d879228
+index 0000000..9f887f6
 --- /dev/null
 +++ b/configs/dadao/fs.py
 @@ -0,0 +1,574 @@
@@ -546,7 +546,6 @@ index 0000000..d879228
 +        exit_event = m5.simulate()
 +    cause = exit_event.getCause()
 +    print(f"GEM5_EXIT_CAUSE={cause}", file=sys.stderr)
-+    print(f"GEM5_EXIT_CODE={exit_event.getCode()}", file=sys.stderr)
 +
 +    if args.dump_stats:
 +        m5.stats.dump()
@@ -568,11 +567,12 @@ index 0000000..d879228
 +                  cause.startswith(POWER_PREFIX))
 +    if not guest_exit:
 +        # A non-guest stop (max ticks, panic, ...) must never be mistaken for
-+        # the guest's own status.
++        # the guest's own status: no GEM5_EXIT_CODE is reported.
 +        print(f"gem5 FS: simulation ended without a guest exit: {cause}",
 +              file=sys.stderr)
 +        return NON_GUEST_EXIT
 +
++    print(f"GEM5_EXIT_CODE={exit_event.getCode()}", file=sys.stderr)
 +    return exit_event.getCode() & 0xFF
 +
 +

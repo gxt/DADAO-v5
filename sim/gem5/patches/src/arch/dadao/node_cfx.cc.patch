@@ -1,11 +1,12 @@
 diff --git a/src/arch/dadao/node_cfx.cc b/src/arch/dadao/node_cfx.cc
 new file mode 100644
-index 0000000..a0eb254
+index 0000000..0c7f50f
 --- /dev/null
 +++ b/src/arch/dadao/node_cfx.cc
-@@ -0,0 +1,2502 @@
+@@ -0,0 +1,2495 @@
 +// DADAO Node machine model -- cfx register file, monitor flow, DMA, counters.
 +#include "arch/dadao/node_cfx.hh"
++#include "arch/dadao/node_tlb.hh"
 +
 +#include <cerrno>
 +#include <cstring>
@@ -1498,24 +1499,17 @@ index 0000000..a0eb254
 +        if ((op & 0x1) && nodeTlbDirty(e)) {
 +            if (!regionCovers(s.ramBase, s.ramSize, e.ptePa, 8)) {
 +                // The backing store is not writable (e.g. a page table in
-+                // the BootROM): monitor CFXMEM, entry kept (ADR-0041 D7/D10).
++                // the BootROM): PTWFAULT + PTWACCERR, entry kept (ADR-0041
++                // D7/D10).
 +                *errPa = e.ptePa;
 +                return 2;
 +            }
-+            System *system = s.tc->getSystemPtr();
-+            uint64_t pte = 0;
-+            for (unsigned b = 0; b < 8; ++b) {
-+                uint8_t byte = 0;
-+                system->physProxy.readBlobPhys(e.ptePa + b, 0, &byte, 1);
-+                pte = (pte << 8) | byte;
-+            }
-+            // Atomic OR: the I and D tables may each hold pending bits for
-+            // the same PTE, so never overwrite the word (TLB-15).
-+            pte |= nodeTlbDirtyBits(e);
-+            uint8_t bytes[8];
-+            for (unsigned b = 0; b < 8; ++b)
-+                bytes[b] = (pte >> (56 - 8 * b)) & 0xFF;
-+            system->physProxy.writeBlobPhys(e.ptePa, 0, bytes, 8);
++            // Atomic OR through the coherent PTE path: the I and D tables
++            // may each hold pending bits for the same PTE, so never overwrite
++            // the word (TLB-15), and with --caches the D-cache line must be
++            // updated rather than bypassed.
++            writePteOr(s.tc->getSystemPtr(), s.tc, e.ptePa,
++                       nodeTlbDirtyBits(e));
 +            nodeTlbClearDirty(e);
 +        }
 +        if (op & 0x2)
@@ -1526,9 +1520,9 @@ index 0000000..a0eb254
 +
 +/** cfx_ptw cg12 rc0 command (DADAO-12; ADR-0041 D3/D6/D7).
 + *  Returns 0 (ok), 1 (CFXREG operand) or 2 (A/D write-back failure with
-+ *  *errPa; delivered to the current monitor as CFXMEM).  The spec has one
-+ *  TLB (no I/D selector), so every command walks the I table and then the D
-+ *  table; a failure stops the whole command. */
++ *  *errPa; delivered to the current monitor as PTWFAULT + PTWACCERR).
++ *  The spec has one TLB (no I/D selector), so every command walks the I
++ *  table and then the D table; a failure stops the whole command. */
 +int
 +tlbControlExec(NodeState &s, uint64_t val, uint64_t *errPa)
 +{
@@ -1748,8 +1742,8 @@ index 0000000..a0eb254
 + *  `cache_exist` simply reads 0 when `cache-model=off`, so the
 + *  access never raises CFXREG.  Everything outside them is reserved, and a
 + *  reserved rc (including the write-only rc9) still raises CFXREG here
-+ *  (CACHE-04). */
-+void
++ *  (CACHE-04).  Returns true with the value, false after raising CFXREG. */
++bool
 +cacheRegRead(ThreadContext *tc, NodeState &s, uint8_t cg, uint8_t rc,
 +             uint64_t &out, uint64_t info)
 +{
@@ -1757,15 +1751,16 @@ index 0000000..a0eb254
 +
 +    if (cg == 8) {
 +        switch (rc) {
-+          case 0:  out = s.cache.exist; return;
-+          case 8:  out = s.cache.enable; return;
++          case 0:  out = s.cache.exist; return true;
++          case 8:  out = s.cache.enable; return true;
 +          // rc9 (`cache_ctrl`) is write-only: it executes on the write.
-+          case 10: out = s.cache.addrStart; return;
-+          case 11: out = s.cache.addrSize; return;
++          case 10: out = s.cache.addrStart; return true;
++          case 11: out = s.cache.addrSize; return true;
 +          default: break;
 +        }
 +    }
 +    nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
++    return false;
 +}
 +
 +/** cfx5 cg8 register write (CACHE-03/07/09/18/24, CACHE-27 `cache-model`
@@ -2191,38 +2186,36 @@ index 0000000..a0eb254
 +
 +    if (nodeCfxReserved(cfxha)) {
 +        nodeCfxRaise(tc, s, CauseIlli, s.runMode, pc, info);
-+        return true;
++        return false;
 +    }
 +    const int ci = nodeCfxIndex(cfxha);
 +    if (ci < 0) {
 +        nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+        return true;
++        return false;
 +    }
 +    if (nodePermDenied(s, cfxha, 2)) {
 +        nodeCfxRaise(tc, s, CauseCfxPerm, s.runMode, pc,
 +                     pc);
-+        return true;
++        return false;
 +    }
 +    if (delegDenied(s, ci, cg)) {
 +        nodeCfxRaise(tc, s, CauseCfxPerm, s.runMode, pc,
 +                     pc);
-+        return true;
++        return false;
 +    }
 +    // cfx_cache (cfx5) keeps the generic cg0-cg7 rows (trap vector, frame,
 +    // both-axis masks; contract-see) and adds its own cg8 register face.
 +    // The permission and delegation checks above therefore run *before*
 +    // cfx5's register decode; every other cg8 rc is still
 +    // CFXREG inside cacheRegRead (CACHE-04).
-+    if (cfxha == CfxhaCache && cg == 8) {
-+        cacheRegRead(tc, s, cg, rc, out, info);
-+        return true;
-+    }
++    if (cfxha == CfxhaCache && cg == 8)
++        return cacheRegRead(tc, s, cg, rc, out, info);
 +
 +    if (cg == 15 && cfxha == CfxhaPmem) {
 +        uint64_t value = 0;
 +        if (!dmaRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2233,7 +2226,7 @@ index 0000000..a0eb254
 +        uint64_t value = 0;
 +        if (!pmemIrqRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2252,7 +2245,7 @@ index 0000000..a0eb254
 +            ok = blkIrqRegRead(s, rc, &value);
 +        if (!ok) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2261,7 +2254,7 @@ index 0000000..a0eb254
 +        uint64_t value = 0;
 +        if (!timeRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2274,7 +2267,7 @@ index 0000000..a0eb254
 +                                   : uartRegRead(s, cg, rc, &value);
 +        if (!ok) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2283,7 +2276,7 @@ index 0000000..a0eb254
 +        uint64_t value = 0;
 +        if (!hartRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2294,7 +2287,7 @@ index 0000000..a0eb254
 +        uint64_t value = 0;
 +        if (!hartTimerRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2306,7 +2299,7 @@ index 0000000..a0eb254
 +        uint64_t value = 0;
 +        if (!hartAsyncRegRead(s, rc, &value)) {
 +            nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+            return true;
++            return false;
 +        }
 +        out = value;
 +        return true;
@@ -2322,7 +2315,7 @@ index 0000000..a0eb254
 +    uint64_t *p = cfxRegPtr(s, ci, cg, rc, false);
 +    if (p == nullptr) {
 +        nodeCfxRaise(tc, s, CauseCfxReg, s.runMode, pc, info);
-+        return true;
++        return false;
 +    }
 +    out = *p;
 +    return true;
