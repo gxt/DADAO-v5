@@ -1,9 +1,9 @@
 diff --git a/linux-user/dadao/signal.c b/linux-user/dadao/signal.c
 new file mode 100644
-index 0000000..15a044e
+index 0000000..8f90fe9
 --- /dev/null
 +++ b/linux-user/dadao/signal.c
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,284 @@
 +/*
 + * DADAO signal frames for linux-user.
 + *
@@ -117,11 +117,13 @@ index 0000000..15a044e
 +    int i;
 +
 +    /* Save all four groups; rt_sigreturn restores the interrupted context
-+     * bit for bit (ra stack and FCSR included). */
++     * bit for bit (ra stack and FCSR included).  The RA group is stored in
++     * logical register order: the RAS ring buffer maps logical ra[n] through
++     * ras_base, so the physical array index is not the frame index. */
 +    for (i = 0; i < 64; i++) {
 +        __put_user(env->rd[i], &sc->rd[i]);
 +        __put_user(env->rb[i], &sc->rb[i]);
-+        __put_user(env->ra[i], &sc->ra[i]);
++        __put_user(helper_ra_load(env, (uint64_t)i), &sc->ra[i]);
 +        __put_user(env->rf[i], &sc->rf[i]);
 +    }
 +    /*
@@ -142,9 +144,12 @@ index 0000000..15a044e
 +    int i;
 +
 +    for (i = 0; i < 64; i++) {
++        abi_ulong ra_val = 0;
++
 +        __get_user(env->rd[i], &sc->rd[i]);
 +        __get_user(env->rb[i], &sc->rb[i]);
-+        __get_user(env->ra[i], &sc->ra[i]);
++        __get_user(ra_val, &sc->ra[i]);
++        helper_ra_store(env, (uint64_t)i, ra_val);
 +        __get_user(env->rf[i], &sc->rf[i]);
 +    }
 +    /* sc->rb[0] carries the IP; rb0 is its alias (cpu.h / dadao_cpu_set_pc). */

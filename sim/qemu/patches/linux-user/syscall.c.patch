@@ -1,5 +1,5 @@
 diff --git a/linux-user/syscall.c b/linux-user/syscall.c
-index cfa68df..74ebbc5 100644
+index cfa68df..42f25de 100644
 --- a/linux-user/syscall.c
 +++ b/linux-user/syscall.c
 @@ -1767,7 +1767,10 @@ static inline abi_long host_to_target_sockaddr(abi_ulong target_addr,
@@ -92,102 +92,218 @@ index cfa68df..74ebbc5 100644
      unlock_user_struct(target_shminfo, target_addr, 1);
      return 0;
  }
-@@ -8212,6 +8234,73 @@ static int do_safe_futex(int *uaddr, int op, int val,
+@@ -8212,6 +8234,197 @@ static int do_safe_futex(int *uaddr, int op, int val,
      return -TARGET_ENOSYS;
  }
  
 +/*
-+ * PI futexes keep the *owner TID* in the futex word (ISS-296).
++ * PI futexes keep the owner TID and the WAITERS/OWNER_DIED flags in the futex
++ * word.  The host kernel reads that word in host byte order; on a big-endian
++ * target running on a little-endian host a direct host PI futex call would
++ * interpret the guest image as a different numeric word (ISS-296).
 + *
-+ * qemu-user hands the guest address (and only that address) to the host kernel,
-+ * which reads and writes the word in HOST byte order.  On a big-endian target
-+ * running on a little-endian host that is the wrong image: musl writes
-+ * `self->tid` (e.g. 0x00395754) big-endian, the kernel reads back 0x54573900,
-+ * finds no task with that pid and fails FUTEX_LOCK_PI with ESRCH (measured:
-+ * `futex(uaddr,FUTEX_PRIVATE_FLAG|FUTEX_LOCK_PI,0,NULL) = -1 ESRCH` on a word
-+ * the guest itself had written).  musl then falls into its 100 ms __timedwait
-+ * fallback and reports "got deadlock" instead of EDEADLK.
-+ *
-+ * The fix is a value-preserving byte-order conversion of the word around the
-+ * host call: the guest keeps seeing the guest-order image, the kernel sees the
-+ * host-order image, and both describe the same numeric tid/flags word (a whole
-+ * word swap keeps FUTEX_WAITERS / FUTEX_OWNER_DIED / FUTEX_TID_MASK in the same
-+ * numeric positions, unlike a raw memcpy).
-+ *
-+ * Scope, deliberately: only the four ops whose futex word *is* the owner tid
-+ * (LOCK_PI, LOCK_PI2, TRYLOCK_PI, UNLOCK_PI).  FUTEX_WAIT_REQUEUE_PI /
-+ * FUTEX_CMP_REQUEUE_PI are left untouched: musl never issues them (its
-+ * condition variables use plain FUTEX_WAIT/FUTEX_WAKE, see
-+ * src/internal/futex.h), and the requeue protocol would need the PI word to
-+ * stay host-order across a *blocking* wait, which would corrupt the owner's
-+ * view of its own mutex for no consumer's benefit.
-+ *
-+ * Known limitation (documented, not papered over): because the word is
-+ * converted in place, a thread that actually *blocks* inside a contended
-+ * FUTEX_LOCK_PI leaves the word in host order for the duration of that wait.
-+ * Uncontended acquires, EDEADLK, trylock and unlock -- i.e. every operation
-+ * where the guest is not sitting inside the kernel -- are converted around the
-+ * call.
++ * Converting the word in place around a blocking FUTEX_LOCK_PI leaves the
++ * host-order image visible to the other guest threads for the duration of
++ * the wait.  The four PI operations are therefore implemented here on the
++ * guest word itself, which always stays in target byte order:
++ *   - owner TID / flags are read, tested and updated with atomic target-order
++ *     compare-exchange;
++ *   - waiting uses the host plain FUTEX_WAIT_BITSET / FUTEX_WAKE on the same
++ *     address, whose expected value is converted (tswap32) and which never
++ *     modifies the guest word.
++ * Scope: LOCK_PI, LOCK_PI2, TRYLOCK_PI, UNLOCK_PI.  FUTEX_WAIT_REQUEUE_PI and
++ * FUTEX_CMP_REQUEUE_PI are not issued by musl's PI mutexes and are left alone.
 + */
-+static abi_long pi_futex_word_to_host(target_ulong uaddr)
-+{
-+    void *p;
++#define PI_FUTEX_WAITERS     0x80000000U
++#define PI_FUTEX_OWNER_DIED  0x40000000U
++#define PI_FUTEX_TID_MASK    0x3fffffffU
++#define PI_FUTEX_BITSET_ANY  0xffffffffU
 +
-+    if (!target_needs_bswap()) {
-+        return 0;
-+    }
-+    p = lock_user(VERIFY_WRITE, uaddr, sizeof(uint32_t), 1);
++static int pi_futex_load_word(target_ulong uaddr, uint32_t *out)
++{
++    void *p = lock_user(VERIFY_WRITE, uaddr, sizeof(uint32_t), 1);
++    uint32_t raw;
++
 +    if (!p) {
 +        return -TARGET_EFAULT;
 +    }
-+    stl_he_p(p, ldl_p(p));
++    raw = __atomic_load_n((uint32_t *)p, __ATOMIC_SEQ_CST);
++    unlock_user(p, uaddr, sizeof(uint32_t));
++    *out = tswap32(raw);
++    return 0;
++}
++
++static int pi_futex_cas_word(target_ulong uaddr, uint32_t oldv,
++                             uint32_t newv, bool *ok)
++{
++    void *p = lock_user(VERIFY_WRITE, uaddr, sizeof(uint32_t), 1);
++    uint32_t cmp;
++    uint32_t nv;
++
++    if (!p) {
++        return -TARGET_EFAULT;
++    }
++    /* Futex words are 32-bit aligned; the host atomic operates on the raw
++     * target-endian image. */
++    cmp = tswap32(oldv);
++    nv = tswap32(newv);
++    *ok = __atomic_compare_exchange_n((uint32_t *)p, &cmp, nv, false,
++                                      __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
 +    unlock_user(p, uaddr, sizeof(uint32_t));
 +    return 0;
 +}
 +
-+static void pi_futex_word_to_target(target_ulong uaddr)
++static bool pi_futex_tid_alive(uint32_t tid)
 +{
-+    void *p;
++    int r;
 +
-+    if (!target_needs_bswap()) {
-+        return;
++    if (tid == 0) {
++        return false;
 +    }
-+    p = lock_user(VERIFY_WRITE, uaddr, sizeof(uint32_t), 1);
-+    if (!p) {
-+        /* The matching pi_futex_word_to_host() just locked the same word; if it
-+         * cannot be locked now the syscall result is already the best answer we
-+         * have, so there is nothing to report. */
-+        return;
++    /* Guest TIDs are the host TIDs (linux-user gettid passes the host value
++     * through), so the host task lookup is the same one the kernel uses. */
++    r = safe_kill((pid_t)tid, 0);
++    return r == 0 || errno != ESRCH;
++}
++
++static abi_long do_futex_pi(CPUState *cpu, int op, int base_op,
++                            target_ulong uaddr, const struct timespec *pts)
++{
++    uint32_t my_tid = (uint32_t)sys_gettid();
++    int priv = op & FUTEX_PRIVATE_FLAG;
++    uint32_t uval;
++    int err;
++
++    if (uaddr & (sizeof(uint32_t) - 1)) {
++        return -TARGET_EINVAL;
 +    }
-+    stl_p(p, ldl_he_p(p));
-+    unlock_user(p, uaddr, sizeof(uint32_t));
++
++    if (base_op == FUTEX_UNLOCK_PI) {
++        for (;;) {
++            bool ok;
++
++            err = pi_futex_load_word(uaddr, &uval);
++            if (err) {
++                return err;
++            }
++            if ((uval & PI_FUTEX_TID_MASK) != my_tid) {
++                return -TARGET_EPERM;
++            }
++            err = pi_futex_cas_word(uaddr, uval, 0, &ok);
++            if (err) {
++                return err;
++            }
++            if (ok) {
++                break;
++            }
++        }
++        do_safe_futex((int *)g2h(cpu, uaddr), FUTEX_WAKE | priv, 1, NULL,
++                      NULL, 0);
++        return 0;
++    }
++
++    /* FUTEX_LOCK_PI / FUTEX_LOCK_PI2 / FUTEX_TRYLOCK_PI */
++    for (;;) {
++        uint32_t tid;
++        uint32_t newv;
++        bool ok;
++
++        err = pi_futex_load_word(uaddr, &uval);
++        if (err) {
++            return err;
++        }
++        tid = uval & PI_FUTEX_TID_MASK;
++        if (tid == 0) {
++            newv = my_tid |
++                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED));
++            err = pi_futex_cas_word(uaddr, uval, newv, &ok);
++            if (err) {
++                return err;
++            }
++            if (ok) {
++                return 0;
++            }
++            continue;
++        }
++        if (tid == my_tid) {
++            return -TARGET_EDEADLK;
++        }
++        if (uval & PI_FUTEX_OWNER_DIED) {
++            /* Stale state left by a dead owner: take it, keeping the flag so
++             * the caller's trylock reports EOWNERDEAD (Linux PI futex ABI). */
++            newv = my_tid |
++                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED));
++            err = pi_futex_cas_word(uaddr, uval, newv, &ok);
++            if (err) {
++                return err;
++            }
++            if (ok) {
++                return 0;
++            }
++            continue;
++        }
++        if (!pi_futex_tid_alive(tid)) {
++            return -TARGET_ESRCH;
++        }
++        if (base_op == FUTEX_TRYLOCK_PI) {
++            return -TARGET_EAGAIN;
++        }
++
++        newv = uval | PI_FUTEX_WAITERS;
++        if (newv != uval) {
++            err = pi_futex_cas_word(uaddr, uval, newv, &ok);
++            if (err) {
++                return err;
++            }
++            if (!ok) {
++                continue;
++            }
++            uval = newv;
++        }
++        {
++            int wait_op = FUTEX_WAIT_BITSET | priv;
++            abi_long ret;
++
++            /* LOCK_PI's timeout is absolute CLOCK_REALTIME; LOCK_PI2 selects
++             * CLOCK_MONOTONIC unless FUTEX_CLOCK_REALTIME is set. */
++            if (base_op == FUTEX_LOCK_PI ||
++                (base_op == FUTEX_LOCK_PI2 && (op & FUTEX_CLOCK_REALTIME))) {
++                wait_op |= FUTEX_CLOCK_REALTIME;
++            }
++            ret = do_safe_futex((int *)g2h(cpu, uaddr), wait_op,
++                                (int)tswap32(uval), pts, NULL,
++                                (int)PI_FUTEX_BITSET_ANY);
++            if (ret == 0 || ret == -EAGAIN) {
++                continue;
++            }
++            if (ret == -EINTR) {
++                return -TARGET_EINTR;
++            }
++            if (ret == -ETIMEDOUT) {
++                return -TARGET_ETIMEDOUT;
++            }
++            return ret;
++        }
++    }
 +}
 +
  /* ??? Using host futex calls even when target atomic operations
     are not really atomic probably breaks things.  However implementing
     futexes locally would make futexes shared between multiple processes
-@@ -8281,6 +8370,20 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
+@@ -8281,6 +8494,12 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
              return -TARGET_EFAULT;
          }
      }
-+    /* See pi_futex_word_to_host(): the PI ops carry the owner tid in the word,
-+     * and the host kernel must see it in host byte order. */
++    /* PI futexes: operate on the target-order guest word (do_futex_pi). */
 +    if (base_op == FUTEX_LOCK_PI || base_op == FUTEX_LOCK_PI2 ||
 +        base_op == FUTEX_TRYLOCK_PI || base_op == FUTEX_UNLOCK_PI) {
-+        abi_long ret = pi_futex_word_to_host(uaddr);
-+
-+        if (ret) {
-+            return ret;
-+        }
-+        ret = do_safe_futex(g2h(cpu, uaddr), op, val, pts, haddr2, val3);
-+        pi_futex_word_to_target(uaddr);
-+        return ret;
++        return do_futex_pi(cpu, op, base_op, uaddr, pts);
 +    }
 +
      return do_safe_futex(g2h(cpu, uaddr), op, val, pts, haddr2, val3);
  }
  #endif
-@@ -9378,7 +9481,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
+@@ -9378,7 +9597,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
  }
  #endif /* TARGET_NR_getdents64 */
  
@@ -196,7 +312,7 @@ index cfa68df..74ebbc5 100644
  
  #define RISCV_HWPROBE_KEY_MVENDORID     0
  #define RISCV_HWPROBE_KEY_MARCHID       1
-@@ -10973,11 +11076,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10973,11 +11192,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              /*
               * If we just passed through resource limit settings for memory then
               * they would also apply to QEMU's own allocations, and QEMU will
@@ -225,7 +341,7 @@ index cfa68df..74ebbc5 100644
              if (resource != RLIMIT_AS &&
                  resource != RLIMIT_DATA &&
                  resource != RLIMIT_STACK) {
-@@ -10993,6 +11109,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10993,6 +11225,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              int resource = target_to_host_resource(arg1);
              struct target_rlimit *target_rlim;
              struct rlimit rlim;
@@ -244,7 +360,7 @@ index cfa68df..74ebbc5 100644
  
              ret = get_errno(getrlimit(resource, &rlim));
              if (!is_error(ret)) {
-@@ -13550,6 +13678,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13550,6 +13794,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
                           target_to_host_signal(arg3)));
  
  #ifdef TARGET_NR_set_robust_list
@@ -304,7 +420,7 @@ index cfa68df..74ebbc5 100644
      case TARGET_NR_set_robust_list:
      case TARGET_NR_get_robust_list:
          /* The ABI for supporting robust futexes has userspace pass
-@@ -13566,6 +13747,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13566,6 +13863,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
           */
          return -TARGET_ENOSYS;
  #endif
@@ -312,7 +428,7 @@ index cfa68df..74ebbc5 100644
  
  #if defined(TARGET_NR_utimensat)
      case TARGET_NR_utimensat:
-@@ -14059,6 +14241,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14059,6 +14357,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          struct target_rlimit64 *target_rnew, *target_rold;
          struct host_rlimit64 rnew, rold, *rnewp = 0;
          int resource = target_to_host_resource(arg2);
@@ -364,7 +480,7 @@ index cfa68df..74ebbc5 100644
  
          if (arg3 && (resource != RLIMIT_AS &&
                       resource != RLIMIT_DATA &&
-@@ -14477,10 +14704,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14477,10 +14820,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          return ret;
  #endif
  

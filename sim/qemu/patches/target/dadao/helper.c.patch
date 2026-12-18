@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..02346e3
+index 0000000..cb33c23
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4841 @@
+@@ -0,0 +1,4851 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -651,8 +651,10 @@ index 0000000..02346e3
 +};
 +
 +/* Page-table walk result: 1 = mapped, 0 = fault (*cause set), -1 = the PTE
-+ * itself could not be read from memory (outside pmem; undefined by the
-+ * architecture, so the caller fails explicitly rather than inventing a cause).
++ * itself could not be read from memory (the walk records the failing PTE
++ * physical address in *err_pa; reported as PTWFAULT + cfx_ptw cg8 rc4
++ * PTWACCERR per DADAO-12「cfx_ptw - page table walker」 / contract-tlb
++ * TLB-16/TLB-32).
 + */
 +static int dadao_ptw_read_pte(CPUDADAOState *env, hwaddr pa, uint64_t *pte)
 +{
@@ -970,7 +972,8 @@ index 0000000..02346e3
 +static int dadao_ptw_walk(CPUDADAOState *env, uint64_t va,
 +                          MMUAccessType access_type, hwaddr *paddr,
 +                          uint64_t *cause, int *prot,
-+                          uint64_t *leaf_pte, hwaddr *leaf_pa)
++                          uint64_t *leaf_pte, hwaddr *leaf_pa,
++                          hwaddr *err_pa)
 +{
 +    bool fetch = (access_type == MMU_INST_FETCH);
 +    uint64_t l1pa = (env->ptbr & DADAO_PTBR_MASK) + (((va >> 29) & 0x1FFF) << 3);
@@ -979,6 +982,7 @@ index 0000000..02346e3
 +    int frag;
 +
 +    if (dadao_ptw_read_pte(env, l1pa, &pte) < 0) {
++        *err_pa = l1pa;
 +        return -1;
 +    }
 +
@@ -1008,6 +1012,7 @@ index 0000000..02346e3
 +                        (((va >> 16) & 0x1FFF) << 3);
 +
 +        if (dadao_ptw_read_pte(env, l2pa, &pte) < 0) {
++            *err_pa = l2pa;
 +            return -1;
 +        }
 +        if (!(pte & DADAO_PTE_P)) {
@@ -1057,6 +1062,7 @@ index 0000000..02346e3
 +    uint64_t cause = 0;
 +    uint64_t leaf_pte = 0;
 +    hwaddr leaf_pa = 0;
++    hwaddr err_pa = 0;
 +    int prot = 0;
 +
 +    /*
@@ -1074,7 +1080,7 @@ index 0000000..02346e3
 +     * silently overwritten: a mapped-but-read-only page is "not writable".
 +     */
 +    if (dadao_ptw_walk(env, va & DADAO_ADDR_MASK, MMU_DATA_STORE, pa, &cause,
-+                       &prot, &leaf_pte, &leaf_pa) != 1) {
++                       &prot, &leaf_pte, &leaf_pa, &err_pa) != 1) {
 +        return false;
 +    }
 +    return (prot & PAGE_WRITE) != 0;
@@ -1107,6 +1113,7 @@ index 0000000..02346e3
 +    int ret;
 +    int prot;
 +    hwaddr paddr;
++    hwaddr ptw_err_pa = 0;
 +    vaddr fill_size = TARGET_PAGE_SIZE;
 +
 +    /* IALIGN (DADAO-12「异常检查优先级」 item 1, checked *before* the fetch;「异常进入与异常退出」:
@@ -1242,18 +1249,21 @@ index 0000000..02346e3
 +         * read with physical addresses through the address space, never
 +         * through this function, so the walk cannot recurse. */
 +        ret = dadao_ptw_walk(env, addr, access_type, &paddr, &cause, &prot,
-+                             &leaf_pte, &leaf_pa);
++                             &leaf_pte, &leaf_pa, &ptw_err_pa);
 +        if (ret < 0) {
-+            /* Architecture does not define a page-table page outside pmem
-+             * (Machine-01: page tables live in pmem).  Fail loudly instead of
-+             * inventing a page-fault cause. */
++            /* PTE physical read failure: PTWFAULT + cfx_ptw cg8 rc4 PTWACCERR,
++             * cause_info = the failing PTE physical address (DADAO-12「cfx_ptw
++             * - page table walker」 / contract-tlb TLB-16/TLB-33). */
 +            if (probe) {
 +                return false;
 +            }
-+            error_report("dadao: page-table access outside physical memory "
-+                         "(VA=%016" PRIx64 ", PTBR=%016" PRIx64 ")",
-+                         addr, env->ptbr);
-+            exit(1);
++            env->ptw_fault_cause = DADAO_CAUSE_PTWFAULT;
++            env->ptw_fault_detail = DADAO_PTW_PTWACCERR;
++            env->ptw_fault_info = ptw_err_pa;
++            cs->exception_index = DADAO_EXCP_PTW_FAULT;
++            cpu_loop_exit_restore(cs, retaddr);
++            /* not reached */
++            return false;
 +        }
 +        if (ret == 0) {
 +            /* Missing page / permission failure: no fill, no A/D update. */

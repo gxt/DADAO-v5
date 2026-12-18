@@ -48,9 +48,14 @@ Sources: the live component trees under ``.work/source/`` when they exist,
 otherwise the committed patch set under ``hdl/`` -- so the gate also
 runs on a fresh clone that has never executed ``make prepare`` (checks 1-3 and
 6 work from patches; check 4 needs the musl sources and check 5 the qemu ones,
-and either is reported SKIP).
+and either is reported SKIP).  The kernel routing width check reads the live
+Linux source header when present, otherwise the committed patch
+``kernel/linux/patches/arch/dadao/include/asm/syscall.h.patch`` (origin is
+printed); when both are missing the script prints a clear error and exits 2
+instead of raising a traceback.
 
-Exit status: 0 only when every check passes.
+Exit status: 0 only when every check passes; 1 on any failed check; 2 when the
+kernel width header is absent from both the live tree and its patch.
 """
 from __future__ import annotations
 
@@ -424,12 +429,26 @@ def main() -> int:
     width = [f"{nr}: {kern[nr][1]:#04x}" for nr in sorted(kern)
              if kern[nr][1] == 0 or kern[nr][1] > 0x3f]
     check("kernel routing: masks are 1..6 bits wide", "[]", str(width))
+    kernel_syscall_h = LINUX / "arch/dadao/include/asm/syscall.h"
+    kernel_syscall_patch = LINUX_PATCHES / "arch/dadao/include/asm/syscall.h.patch"
+    if kernel_syscall_h.is_file():
+        kern_width_text, kern_width_origin = kernel_syscall_h.read_text(), "tree"
+    elif kernel_syscall_patch.is_file():
+        kern_width_text = patch_added_lines(kernel_syscall_patch)
+        kern_width_origin = "patch"
+    else:
+        print(
+            "check_syscall_abi: ERROR: Linux source header not found: "
+            f"{kernel_syscall_h}; and its patch is missing too: "
+            f"{kernel_syscall_patch}; check out/prepare the Linux source tree "
+            "before running this gate",
+            file=sys.stderr,
+        )
+        return 2
+    print(f"# kernel width header: {kern_width_origin}")
     check("kernel routing: the entry's width constant is 6", "6",
-          "6" if "DADAO_SYSCALL_ARGMASK_BITS	6" in Path(
-              LINUX / "arch/dadao/include/asm/syscall.h").read_text()
-          or "DADAO_SYSCALL_ARGMASK_BITS	6" in (
-              LINUX_PATCHES / "arch/dadao/include/asm/syscall.h.patch"
-          ).read_text() else "missing")
+          "6" if "DADAO_SYSCALL_ARGMASK_BITS	6" in kern_width_text
+          else "missing")
 
     dispatch, se_body = parse_se_dispatch(se_text)
     check("gem5 dispatch: case list non-empty", "True", str(bool(dispatch)))
