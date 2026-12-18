@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
 new file mode 100644
-index 0000000..941ccf6
+index 0000000..c3c7825
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
 @@ -0,0 +1,438 @@
@@ -55,7 +55,8 @@ index 0000000..941ccf6
 +  /** PTE cache (an independent small leaf cache, not an L2TLB):
 +    * `pteCacheSets` groups x `pteCacheEntries / pteCacheSets` ways, indexed by
 +    * the PTE physical address, replaced by RocketChip `PseudoLRU` with invalid
-+    * entries first.  Only leaf PTEs are stored.  0 disables the cache. */
++    * entries first.  Only leaf PTEs that pass the leaf checks are stored.
++    * 0 disables the cache. */
 +  pteCacheEntries: Int = 16,
 +  pteCacheSets: Int = 2
 +) {
@@ -189,8 +190,8 @@ index 0000000..941ccf6
 +  // `pteCacheSets` groups x `pteCacheWays` ways.  Set index = the leaf PTE
 +  // physical address bits [3 + log2(sets) - 1 : 3]; tag = the remaining high
 +  // bits; the line stores the 64-bit leaf PTE as read.  Replacement is
-+  // RocketChip `PseudoLRU` with invalid entries first.  Only leaf PTEs are
-+  // stored (non-leaf table reads are not cached).
++  // RocketChip `PseudoLRU` with invalid entries first.  Only leaf PTEs that
++  // pass the leaf checks are stored (non-leaf table reads are not cached).
 +  private val cachePlru = if (cacheOn) Some(new PseudoLRU(cacheWays)) else None
 +  private val pteValid =
 +    if (cacheOn) Some(RegInit(VecInit(Seq.fill(cacheSets)(
@@ -302,6 +303,8 @@ index 0000000..941ccf6
 +      respond(0.U, true.B, GewuTlbRules.rwxDetail(walkCtx.isFetch, walkCtx.isWrite),
 +        v, superpage, pte, leafPtePa, aPend, dPend)
 +    }.otherwise {
++      // Only a leaf that passes every check enters the PTE cache.
++      cacheWrite(leafPtePa, pte)
 +      respond(GewuTlbRules.pageBaseOf(pte, superpage) |
 +        GewuTlbRules.pageOffset(superpage, v),
 +        false.B, 0.U(16.W), v, superpage, pte, leafPtePa, aPend, dPend)
@@ -373,9 +376,7 @@ index 0000000..941ccf6
 +      respond(0.U, true.B, GewuTlbRules.missPageDetail(walkCtx.isFetch, pte(1)),
 +        walkCtx.va)
 +    }.elsewhen(pte(1)) {
-+      // Superpage: the walk ends here, `SPF` decides the fragment.  This is a
-+      // leaf PTE, so it is cached.
-+      cacheWrite(leafPtePa, pte)
++      // Superpage: the walk ends here, `SPF` decides the fragment.
 +      decideLeaf(pte, true.B)
 +    }.otherwise {
 +      // L2 address = `PTE[55:16]` page + VA[28:16]*8, from registered values.
@@ -416,8 +417,7 @@ index 0000000..941ccf6
 +      respond(0.U, true.B, GewuTlbRules.missPageDetail(walkCtx.isFetch, false.B),
 +        walkCtx.va)
 +    }.otherwise {
-+      // An L2 entry is a leaf PTE; cache it before the leaf decision.
-+      cacheWrite(leafPtePa, pte)
++      // An L2 entry is a leaf PTE.
 +      decideLeaf(pte, false.B)
 +    }
 +  }

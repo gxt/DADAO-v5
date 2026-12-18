@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
 new file mode 100644
-index 0000000..a0c2c28
+index 0000000..a02515b
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
-@@ -0,0 +1,618 @@
+@@ -0,0 +1,639 @@
 +// See LICENSE for license details.
 +//
 +// DADAO first-level cache (`contract-cache` CACHE-01…CACHE-30).
@@ -29,8 +29,9 @@ index 0000000..a0c2c28
 +// same response register.  Hit latency is therefore 2 cycles from request
 +// acceptance to response.  A store hit writes the merged beat into its data
 +// bank in s1 (one read port for lookups and one write port for store/fill).
-+// A fill streams each D-channel beat into its bank and writes the tag/valid
-+// state when the last beat has arrived.
++// A fill buffers the D-channel beats in `GewuCacheRefill` and commits the
++// completed line and tag/valid state together; a failed fill leaves the
++// victim line untouched.
 +//
 +// One `GewuCache` instance per side; the side is a parameter set and never a
 +// code branch:
@@ -171,13 +172,20 @@ index 0000000..a0c2c28
 +      val tags = Output(Vec(p.ways, new GewuCacheTag(p.tagBits, p.withDirty)))
 +      val lines = Output(Vec(p.ways, Vec(p.beats, UInt(64.W))))
 +    }
-+    /** One 64-bit beat write (store hit or streaming fill). */
++    /** One 64-bit beat write (store hit). */
 +    val write = new Bundle {
 +      val en = Input(Bool())
 +      val set = Input(UInt(p.indexBits.W))
 +      val way = Input(UInt(p.wayBits.W))
 +      val beat = Input(UInt(p.beatBits.W))
 +      val data = Input(UInt(64.W))
++    }
++    /** Whole-line write committed after a completed fill. */
++    val lineWrite = new Bundle {
++      val en = Input(Bool())
++      val set = Input(UInt(p.indexBits.W))
++      val way = Input(UInt(p.wayBits.W))
++      val lines = Input(Vec(p.beats, UInt(64.W)))
 +    }
 +    /** Tag/valid/dirty update (fill or maintenance). */
 +    val tagWrite = new Bundle {
@@ -242,6 +250,12 @@ index 0000000..a0c2c28
 +        io.write.set,
 +        VecInit(Seq.fill(p.ways)(io.write.data)),
 +        VecInit((0 until p.ways).map(w => io.write.way === w.U)))
++    }
++    when(io.lineWrite.en) {
++      dataArrays(b).write(
++        io.lineWrite.set,
++        VecInit(Seq.fill(p.ways)(io.lineWrite.lines(b))),
++        VecInit((0 until p.ways).map(w => io.lineWrite.way === w.U)))
 +    }
 +  }
 +
@@ -396,6 +410,10 @@ index 0000000..a0c2c28
 +  array.io.write.way := 0.U
 +  array.io.write.beat := 0.U
 +  array.io.write.data := 0.U
++  array.io.lineWrite.en := false.B
++  array.io.lineWrite.set := 0.U
++  array.io.lineWrite.way := 0.U
++  array.io.lineWrite.lines := 0.U.asTypeOf(Vec(p.beats, UInt(64.W)))
 +  array.io.tagWrite.en := false.B
 +  array.io.tagWrite.set := 0.U
 +  array.io.tagWrite.way := 0.U
@@ -559,17 +577,20 @@ index 0000000..a0c2c28
 +    }
 +  }
 +  when(state === sFillWait) {
-+    when(refill.io.beat.valid) {
-+      val fillBeat = refill.io.beat.bits
-+      val fillData = Mux(s1Req.write && fillBeat.index === s1Beat,
-+        mergeBeat(fillBeat.data), fillBeat.data)
-+      writeBeat(s1Idx, victimWay, fillBeat.index, fillData)
-+    }
 +    when(refill.io.done.valid) {
 +      when(refill.io.done.bits) {
++        // A rejected fill leaves the victim line untouched.
 +        printf(p"$tag: fill-fail line=0x${Hexadecimal(s1LineBase)} cycle=${dbgCycles}\n")
 +        emitResponse(0.U, true.B, s1Req.requester)
 +      }.otherwise {
++        val commitLine = VecInit((0 until p.beats).map { b =>
++          Mux(s1Req.write && b.U === s1Beat,
++            mergeBeat(refill.io.line(b)), refill.io.line(b))
++        })
++        array.io.lineWrite.en := true.B
++        array.io.lineWrite.set := s1Idx
++        array.io.lineWrite.way := victimWay
++        array.io.lineWrite.lines := commitLine
 +        writeTag(s1Idx, victimWay, true.B,
 +          if (p.withDirty) s1Req.write else false.B, s1Tag)
 +        touch(s1Idx, victimWay)

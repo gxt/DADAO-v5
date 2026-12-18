@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
 new file mode 100644
-index 0000000..2887029
+index 0000000..307d572
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,190 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_ptw_tlb_control` execution (`contract-tlb` TLB-17/TLB-19/TLB-21/
@@ -115,7 +115,12 @@ index 0000000..2887029
 +  when(state === sIdle) {
 +    when(io.start.valid) {
 +      cmd := io.start.bits
-+      rangeEndReg := Cat(0.U(22.W), io.start.bits.start) + io.start.bits.size
++      // `[start, start + size)` saturates to the top of the 64-bit address
++      // space on overflow (`contract-tlb` TLB-23).
++      val startLo = Cat(0.U(22.W), io.start.bits.start)
++      val rawRangeEnd = startLo + io.start.bits.size
++      rangeEndReg := Mux(rawRangeEnd < startLo, "hffffffffffffffff".U(64.W),
++        rawRangeEnd)
 +      side := 0.U
 +      idx := 0.U
 +      doneValid := false.B
