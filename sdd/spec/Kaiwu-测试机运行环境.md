@@ -97,11 +97,13 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 | `0x0180`–`0x07FF` | 1664 B | 保留（全零） |
 | `0x0800` | 2 KiB | `DUMP`（`..+0x0FFF`） |
 | `0x1000` | 2 KiB | `SIGNATURE`（`..+0x17FF`） |
-| `0x1800`–`0x1FFF` | 2 KiB | 保留（全零） |
+| `0x1800`–`0x1827` | 40 B | Vast FPGA semihost 内部邮箱（仅 `hmon` SRAM：5 × 64 位内部握手字 `REQ`/`OP`/`ARG`/`RESULT`/`ACK`；实现层专用，guest 不可见） |
+| `0x1828`–`0x1FFF` | 2008 B | 保留（全零） |
 | `0x2000` | 40 KiB | `ENTRY` / 代码窗口（`..+0xBFFF`） |
 | `0xC000` | 16 KiB | `STACK`（`..+0xFFFF`；`SP = SRAM_BASE + 0x10000`） |
 
-- **两个 mode SRAM 各一份，umon 保留区同一套偏移**：`smon`（`0x0bff_0000_0000`）、`hmon`（`0x0fff_0000_0000`）两个 64 KiB SRAM **各自独立**持有上表的同一套偏移布局（含 `MAILBOX`、`tohost`、`fromhost` 与参数块），三者不共享、不互相映射；`umon` 保留区（`0x03ff_0000_0000`，内存窗口顶部 **VA**，不是 SRAM）按同一套偏移使用；`MAILBOX` magic 与 Tiny 同值，`tohost`/`fromhost` 协议见 `§6.4`。
+- **两个 mode SRAM 各一份，umon 保留区同一套偏移**：`smon`（`0x0bff_0000_0000`）、`hmon`（`0x0fff_0000_0000`）两个 64 KiB SRAM **各自独立**持有上表的同一套偏移布局（含 `MAILBOX`、`tohost`、`fromhost` 与参数块；`0x1800`–`0x1827` 的 Vast FPGA semihost 内部邮箱仅 `hmon` 一侧，见下条），三者不共享、不互相映射；`umon` 保留区（`0x03ff_0000_0000`，内存窗口顶部 **VA**，不是 SRAM）按同一套偏移使用（不含该邮箱）；`MAILBOX` magic 与 Tiny 同值，`tohost`/`fromhost` 协议见 `§6.4`。
+- **`Kaiwu-Vast` FPGA semihost 内部邮箱（仅 `hmon` SRAM）**：`hmon` SRAM `+0x1800`–`+0x1827`（绝对地址 `0x0fff_0000_1800`–`0x0fff_0000_1827`）为 **Vast FPGA semihosting 实现层邮箱**，5 个 64 位大端字：`+0x00` `REQ`（`{0x53454d49, seq}`，引擎最后写入）、`+0x08` `OP`（服务号）、`+0x10` `ARG`（参数/PA 指针）、`+0x18` `RESULT`（宿主写回）、`+0x20` `ACK`（宿主回显 `REQ`）。仅用于 Kaiwu-Vast FPGA 形态的硬件引擎经 TSI 与宿主工具握手；属**实现层专用**，guest 不可见，guest ABI 仍为 `trap cfx_hmon, 0x3FF00`（`§5.1`/`§5.4`），且仅该形态使用（QEMU/gem5 等模拟器不经此邮箱）。`smon` SRAM 与 `umon` 保留区的 `0x1800`–`0x1FFF` 均为保留（全零）；`hmon` SRAM 的 `0x1828`–`0x1FFF` 亦为保留（全零）。
 - **不设 guard**：系统态没有 page fault，栈向下溢出不设不映射的 guard 区间。
 - 各段是否再细分交给该 cfx 的实现/用例，本册只定上述偏移与容量。
 
@@ -439,7 +441,7 @@ BootROM 为 **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），镜像由�
 
   四段合计 `4 × 64 × 8 = 0x800`，故 `DUMP_BASE + 0x800 = +0x1000` = `SIGNATURE` 起始。写入方与写入时机属实现/测试框架，本册只固定区域、大小与组序。
 
-- **`SIGNATURE`（`+0x1000`，0x800）**：测试签名区——测试程序按固定格式写入签名记录，宿主读回用于跨平台逐字节比对；记录格式属测试资产，本册只固定地址与容量。`SIGNATURE + 0x800 = +0x1800`，其后至 `ENTRY` 为保留区。
+- **`SIGNATURE`（`+0x1000`，0x800）**：测试签名区——测试程序按固定格式写入签名记录，宿主读回用于跨平台逐字节比对；记录格式属测试资产，本册只固定地址与容量。`SIGNATURE + 0x800 = +0x1800`，其后至 `ENTRY` 为保留区（仅 `Kaiwu-Tiny` 主 SRAM；`Kaiwu-Vast` 的 `hmon` SRAM 在同偏移有 `§1.1` 布局表登记的 Vast FPGA semihost 内部邮箱）。
 - **`guard_lo`（`+0x38000`，4 KiB）**：**保留区**，软件不得读写/取指；主 SRAM 连续、不做地址解码，访问/取指按普通 SRAM 行为（正常落入 SRAM，不报异常），硬件不提供栈下溢保护。栈区与 `MemRAS` 之间**不设 `guard_hi`**。
 - **`STACK`（`+0x39000`，24 KiB）**：应用栈，向下增长；`SP = MAIN_SRAM_BASE + 0x3F000`（栈区上界，由 `crt` 在入口设置）。栈区下界 `+0x39000` 紧邻 `guard_lo`。
 - **`MemRAS`（`+0x3F000`，4 KiB）**：返回地址栈的存储溢出区（`SimRISC-00 §2.4`），4 KiB = 512 个 8 B 条目；`ra0` 的 `MRPTR` = `MAIN_SRAM_BASE + 0x40000`（区上界，条目向下占用，首个溢出条目落在 `+0x3FFF8`）。`MRPTR` 初值为 0 表示未启用 MemRAS，由 `crt`/测试框架按需置位。
@@ -636,6 +638,8 @@ boot info 位于内核 VA 窗口的 **VA** `0x0200_0001_0000`（PA 侧 = VA − 
 > **发布动作**：把顶部 `-rc` 段去 `-rc` 并补发布日期，再于其上方新开空 `-rc` 段。
 
 ### 0.4.11（未发布）
+
+- **`Kaiwu-Vast` FPGA semihost 内部邮箱登记入布局表（内容改，版本仍 0.4.11）**：`Kaiwu-Vast` 64 KiB mode SRAM 布局表将 `hmon` SRAM `0x1800`–`0x1827` 登记为 **Vast FPGA semihost 内部邮箱**（5 个 64 位大端内部握手字：`REQ`/`OP`/`ARG`/`RESULT`/`ACK`），并明确仅 `hmon` SRAM 使用、限于实现层握手，guest 不可见、guest ABI 不变；`smon` SRAM 与 `umon` 保留区的 `0x1800`–`0x1FFF` 保持保留（全零），`hmon` SRAM 的其余 `0x1828`–`0x1FFF` 亦保留（全零）。用户 2026-12-18 裁定：接受实现现状并补规范，版本号不升。
 
 - **`Kaiwu-Vast` 实现范围补 `cfx33`（`blk`）（内容改，版本仍 0.4.11）**：「测试机 cfx 实现范围」的 Vast 条目补 `cfx33`（`blk`）的 `cg8` 几何、`cg15` 命令与自带 DMA、`cg16` 中断面（`INFO`/`READ`/`WRITE`/`FLUSH`），并明确其**无核内 SRAM 窗口**——`cg6` 16 块全 `exists=0`、数据只经 DMA；`cg6` 一节的「无核内空间」口径同步补 `cfx33`。与上游块设备专有节及契约投影一致；版本号不变。
 
