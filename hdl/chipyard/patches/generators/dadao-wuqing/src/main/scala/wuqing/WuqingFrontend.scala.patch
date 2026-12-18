@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..7faaf35
+index 0000000..b6ed4e7
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,410 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` front end, `docs/core-wuqing-microarch.md` §2.1/§2.2:
@@ -101,6 +101,8 @@ index 0000000..7faaf35
 +  val redirectValid = Input(Bool())
 +  val redirectTarget = Input(UInt(64.W))
 +  val flush = Input(Bool())
++  /** Hold request issue while cache maintenance owns the I side. */
++  val hold = Input(Bool())
 +  /** Every stage below the front end must drop in-flight work. */
 +  val flushAll = Output(Bool())
 +  // fetch port (the core wraps it into a TileLink Get)
@@ -193,13 +195,13 @@ index 0000000..7faaf35
 +  val freeSlot = PriorityEncoder(freeVec)
 +
 +  // ---- s1: request register -> fetch port ----------------------------------
-+  io.reqValid := s1Valid && !reload && !excValid
++  io.reqValid := s1Valid && !reload && !excValid && !io.hold
 +  io.reqBits.addr := Cat(s1Ip(47, lgBeat), 0.U(lgBeat.W))
 +  io.reqBits.lgSize := lgBeat.U
 +  io.reqBits.source := s1Source.pad(3)
 +  val reqFire = io.reqValid && io.reqReady
 +  val s1CanAccept = !s1Valid || reqFire
-+  val s0Valid = booted && !excValid && !reload && drain === 0.U && freeAvail
++  val s0Valid = booted && !excValid && !reload && drain === 0.U && freeAvail && !io.hold
 +  val s0Fire = s0Valid && s1CanAccept
 +  val s1Cancel = s1Valid && excValid && !reload
 +  // A reload discards stale responses while reusing source slots only after

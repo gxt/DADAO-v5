@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..0c08bde
+index 0000000..9b53317
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,316 @@
+@@ -0,0 +1,317 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
@@ -64,6 +64,7 @@ index 0000000..0c08bde
 +  fe.io.redirectValid := io.redirectValid
 +  fe.io.redirectTarget := io.redirectTarget
 +  fe.io.flush := io.flush
++  fe.io.hold := false.B
 +  ib.io.in <> fe.io.out
 +  ib.io.flush := fe.io.flushAll
 +  ib.io.out.ready := io.outReady

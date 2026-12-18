@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..b2e8c10
+index 0000000..7348834
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,1219 @@
+@@ -0,0 +1,1231 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
@@ -160,6 +160,8 @@ index 0000000..b2e8c10
 +    m.io.mem.resp <> vm.io.ptwMem.resp
 +  }
 +
++  val cacheHold = WireDefault(false.B)
++
 +  if (params.useVM) {
 +    val vf = vastFetch.get
 +    val vm = vastMem.get
@@ -247,7 +249,15 @@ index 0000000..b2e8c10
 +    dcMaintBits.scope := ctlR(3, 2)
 +    dcMaintBits.addr := startR
 +    dcMaintBits.size := sizeR
-+    val icMaintValid = cmdState === cmdSCacheIssue && toIR
++    // Keep the front end quiescent from command acceptance through the D
++    // side, and let any in-flight fetch finish before the I side drops
++    // lines: otherwise a fetch in the I->D window refills an old line
++    // before the D write-back reaches memory (`contract-cache` CACHE-21/
++    // CACHE-24).
++    cacheHold := cmdState =/= cmdSIdle ||
++      (wb.io.cfxCmdValid && wb.io.cfxCmdKind && !cacheNoop)
++    val icMaintValid =
++      cmdState === cmdSCacheIssue && toIR && vf.io.feReqReady
 +    val dcMaintValid = cmdState === cmdSCacheIssue && !toIR
 +    vf.io.maint.cmd.valid := icMaintValid
 +    vf.io.maint.cmd.bits := icMaintBits
@@ -304,8 +314,9 @@ index 0000000..b2e8c10
 +      }
 +    }
 +    when(cmdState === cmdSCacheIssue) {
-+      val ready = Mux(toIR, vf.io.maint.cmd.ready, vm.io.maint.cmd.ready)
-+      when(ready) { cmdState := cmdSCacheWait }
++      val fired = Mux(toIR, icMaintValid && vf.io.maint.cmd.ready,
++        dcMaintValid && vm.io.maint.cmd.ready)
++      when(fired) { cmdState := cmdSCacheWait }
 +    }
 +    when(cmdState === cmdSCacheWait) {
 +      val done = Mux(toIR, vf.io.maint.done, vm.io.maint.done)
@@ -850,6 +861,7 @@ index 0000000..b2e8c10
 +    Mux(wbRedirect, wb.io.redirectTarget,
 +      Mux(intrRedirect, intrVector, mem.io.ctrlRedirectTarget))
 +  frontend.io.flush := false.B
++  frontend.io.hold := cacheHold
 +  io.redirect.valid := memRedirect || wbRedirect || intrRedirect
 +  io.redirect.target :=
 +    Mux(wbRedirect, wb.io.redirectTarget,

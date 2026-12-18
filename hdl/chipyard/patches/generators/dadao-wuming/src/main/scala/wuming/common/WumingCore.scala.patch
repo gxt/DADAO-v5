@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..7c5e338
+index 0000000..ee3bb50
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3185 @@
+@@ -0,0 +1,3186 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -1006,7 +1006,8 @@ index 0000000..7c5e338
 +  val memBeatValid = RegInit(false.B)
 +
 +  val isMulti = d.isLdm || d.isStm
-+  val memAddrNow = (srcA + Mux(isMulti, srcB, d.memOff))(63, 0)
++  // Effective address is the low 48 bits (`spec/SimRISC-01`「形式化语义（IDL）」).
++  val memAddrNow = (srcA + Mux(isMulti, srcB, d.memOff))(47, 0).pad(64)
 +  val memCountNow = Mux(isMulti, d.mregCount, 1.U(6.W))
 +  val memBytesNow = (1.U << d.memWidth)(3, 0)
 +  val memAlignMask = (memBytesNow - 1.U)(2, 0)
