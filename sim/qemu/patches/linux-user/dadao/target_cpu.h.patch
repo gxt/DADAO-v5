@@ -1,9 +1,9 @@
 diff --git a/linux-user/dadao/target_cpu.h b/linux-user/dadao/target_cpu.h
 new file mode 100644
-index 0000000..73b6113
+index 0000000..5dad689
 --- /dev/null
 +++ b/linux-user/dadao/target_cpu.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,79 @@
 +/*
 + * DADAO CPU ABI for linux-user (P3).
 + *
@@ -13,6 +13,17 @@ index 0000000..73b6113
 + */
 +#ifndef DADAO_TARGET_CPU_H
 +#define DADAO_TARGET_CPU_H
++
++#include <sched.h>
++#include "exec/mmap-lock.h"
++
++/*
++ * New-stack CLONE_THREAD stack top: the thread stack allocator reserves the
++ * top 64 KiB [sp_top-0x10000, sp_top) as MemRAS and __clone keeps the 16-byte
++ * func/arg slot below it, so sp_top = newsp + 0x10010
++ * (spec/DADAO-21「线程栈与 MemRAS」, contract-abi.md「进程与线程初始上下文（Kaiwu-Vast Linux）」).
++ */
++#define DADAO_CLONE_THREAD_SP_TOP_DELTA 0x10010ULL
 +
 +static inline void cpu_clone_regs_child(CPUDADAOState *env, target_ulong newsp,
 +                                        unsigned flags)
@@ -27,6 +38,34 @@ index 0000000..73b6113
 +    /* A new hart starts with no LR/SC reservation: env is copied
 +     * from the parent, whose reservation must not leak into the child. */
 +    env->lock_valid = 0;
++
++    /*
++     * A new-stack CLONE_THREAD child starts with RACNT = 0, MRPTR = sp_top - 8
++     * and ra1..ra63 zeroed; fork and non-CLONE_THREAD clone keep the parent's
++     * ra (spec/DADAO-21「线程栈与 MemRAS」, contract-abi.md「进程与线程初始上下文（Kaiwu-Vast Linux）」).
++     */
++    if (newsp && (flags & CLONE_THREAD)) {
++        target_ulong sp_top = newsp + DADAO_CLONE_THREAD_SP_TOP_DELTA;
++        target_ulong mrptr = (sp_top - 8) & 0x0000FFFFFFFFFFFFULL;
++        unsigned i;
++
++        env->ra[0] = mrptr;
++        for (i = 1; i < sizeof(env->ra) / sizeof(env->ra[0]); i++) {
++            env->ra[i] = 0;
++        }
++        env->ras_base = 0;
++
++        /*
++         * sp_top - 8 holds the invalid-entry sentinel that makes a RACNT == 0
++         * ret report RASUF; the mapping is normally zero-filled, and a
++         * pre-ABI stack may not include the MemRAS window at all.
++         */
++        mmap_lock();
++        if (page_check_range(mrptr, 8, PAGE_WRITE)) {
++            cpu_stq_be_data(env, mrptr, 0);
++        }
++        mmap_unlock();
++    }
 +}
 +
 +static inline void cpu_clone_regs_parent(CPUDADAOState *env, unsigned flags)
