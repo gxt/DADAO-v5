@@ -41,6 +41,10 @@ Checks (each has a reachable FAIL path, see ``--self-test``)
 7. ``llvm-strip --strip-all`` keeps the object usable: still big-endian DADAO
    (``llvm-readelf -h``) and ``llvm-objdump -d`` still disassembles it.
    (kernel build's ``STRIP``.)
+8. the ``llvm-lit`` launcher actually runs lit: ``--version`` prints the
+   ``lit <version>`` line and a path with no lit tests exits non-zero.  A
+   launcher whose ``__main__`` block binds ``main`` without calling it exits 0
+   with empty stdout, turning lit failures into a silent pass.
 
 The functional group (5-7) uses the same probe object and is SKIPped when it is
 missing; all scratch files live under ``/tmp/opencode/check-install-tools/`` and
@@ -401,6 +405,39 @@ def check_strip(root: Path, probe: Path, work: Path, rep: Report) -> None:
         print(f"       llvm-objdump stderr: {err.strip()[:200]}")
 
 
+def check_lit_launcher(root: Path, rep: Report) -> None:
+    """The install-root llvm-lit launcher must actually invoke lit.main.main."""
+    launcher = root / "llvm-lit"
+    present = launcher.is_file() and os.access(launcher, os.X_OK)
+    rep.check("llvm-lit launcher installed and executable", "executable file",
+              f"{launcher} executable={present}", present)
+    if not present:
+        return
+    missing = root / "llvm-lit-no-such-suite"
+    try:
+        ver = subprocess.run([str(launcher), "--version"], capture_output=True,
+                             text=True, timeout=VERSION_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as exc:
+        rep.check("llvm-lit --version runs", "rc=0", type(exc).__name__, False)
+    else:
+        out = ver.stdout.strip()
+        rep.check("llvm-lit --version rc", "0", ver.returncode,
+                  ver.returncode == 0)
+        ran = ver.returncode == 0 and out.startswith("lit ")
+        rep.check("llvm-lit --version ran lit", "stdout 'lit <version>'",
+                  out or "<empty>", ran)
+    try:
+        bad = subprocess.run([str(launcher), str(missing)],
+                             capture_output=True, text=True,
+                             timeout=VERSION_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as exc:
+        rep.check("llvm-lit missing test path exits non-zero", "rc!=0",
+                  type(exc).__name__, False)
+    else:
+        rep.check("llvm-lit missing test path exits non-zero", "rc!=0",
+                  bad.returncode, bad.returncode != 0)
+
+
 def functional_checks(root: Path, probe: Path, rep: Report) -> None:
     """Run the functional group on the big-endian DADAO probe."""
     if not probe.is_file():
@@ -454,6 +491,7 @@ def run_checks(root: Path, build_bin: Path, probe: Path,
     for link, target in aliases:
         check_alias(link, target, root, build_bin, sha_set, rep)
 
+    check_lit_launcher(root, rep)
     check_elf_probe(root, probe, rep)
     functional_checks(root, probe, rep)
     return rep.failures
@@ -552,6 +590,34 @@ def self_test() -> int:  # @gate-fixture
             link, target = spec.split(":", 1)
             (inst_bin / link).unlink()
             (inst_bin / link).symlink_to(target)
+        lit_pkg = root / "share" / "lit" / "lit"
+        lit_pkg.mkdir(parents=True)
+        (lit_pkg / "main.py").write_text(
+            "import sys\n"
+            "\n"
+            "\n"
+            "def main():\n"
+            "    if '--version' in sys.argv[1:]:\n"
+            "        print('lit 0.0.0')\n"
+            "        sys.exit(0)\n"
+            "    print('error: did not discover any tests', file=sys.stderr)\n"
+            "    sys.exit(2)\n",
+            encoding="utf-8")
+        lit_launcher = inst_bin / "llvm-lit"
+        lit_launcher_text = (
+            "#!/usr/bin/env python3\n"
+            "import os\n"
+            "import sys\n"
+            "\n"
+            "_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+            "sys.path.insert(0, os.path.join(_prefix, 'share', 'lit'))\n"
+            "\n"
+            "from lit.main import main\n"
+            "\n"
+            "if __name__ == '__main__':\n"
+            "    main()\n")
+        lit_launcher.write_text(lit_launcher_text, encoding="utf-8")
+        lit_launcher.chmod(0o755)
         os.environ["FAKE_ELF_HEADER"] = str(good_header)
 
         def run(sha_set=None) -> tuple[int, Report]:
@@ -654,6 +720,19 @@ def self_test() -> int:  # @gate-fixture
         verdict("inject-8 (llvm-strip exits 1)", True, run())
         os.environ.pop("FAKE_STRIP_MODE", None)
         verdict("restore-8 (llvm-strip --strip-all)", False, run())
+
+        # 9: llvm-lit launcher that binds main without calling it must be red.
+        saved_text = lit_launcher.read_text(encoding="utf-8")
+        saved_md5 = md5(lit_launcher)
+        lit_launcher.write_text(saved_text.replace("    main()\n", "    main\n"),
+                                encoding="utf-8")
+        lit_launcher.chmod(0o755)
+        verdict("inject-9 (llvm-lit launcher binds main without calling it)",
+                True, run())
+        lit_launcher.write_text(saved_text, encoding="utf-8")
+        lit_launcher.chmod(0o755)
+        restore_md5(lit_launcher, saved_md5, "inject-9")
+        verdict("restore-9 (llvm-lit launcher calls main())", False, run())
     finally:
         os.environ.pop("FAKE_ELF_HEADER", None)
         os.environ.pop("FAKE_AR_MODE", None)

@@ -834,7 +834,7 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@mkdir -p $(HOST_LIT_DIR)
 	@cp -a $(LLVM_SRC)/utils/lit/lit $(HOST_LIT_DIR)/lit
 	@rm -rf $(HOST_LIT_DIR)/lit/__pycache__
-	@printf '%s\n' '#!/usr/bin/env python3' '# DADAO install-root lit launcher: the lit package is installed in ../share/lit' 'import os' 'import sys' '' '_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))' 'sys.path.insert(0, os.path.join(_prefix, "share", "lit"))' '' 'from lit.main import main' '' 'if __name__ == "__main__":' '    main' > $(HOST_TOOLCHAIN_BIN)/llvm-lit
+	@printf '%s\n' '#!/usr/bin/env python3' '# DADAO install-root lit launcher: the lit package is installed in ../share/lit' 'import os' 'import sys' '' '_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))' 'sys.path.insert(0, os.path.join(_prefix, "share", "lit"))' '' 'from lit.main import main' '' 'if __name__ == "__main__":' '    main()' > $(HOST_TOOLCHAIN_BIN)/llvm-lit
 	@chmod +x $(HOST_TOOLCHAIN_BIN)/llvm-lit
 	@test -n "$(CLANG_RESOURCE_VER)" || { echo "install-host: ERROR: clang resource version not found under $(LLVM_BUILD)/lib/clang (clang not built? run 'make build-mc')"; exit 1; }
 	@test -d $(CLANG_HEADERS_SRC) || { echo "install-host: ERROR: clang builtin headers not found at $(CLANG_HEADERS_SRC) — build tree incomplete (run 'make build-mc')"; exit 1; }
