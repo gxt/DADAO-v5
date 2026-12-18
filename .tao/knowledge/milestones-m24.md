@@ -19,6 +19,12 @@
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
 | m24-linux-003 | 2–4 h | 修复缺页计数/二次 fork COW 隔离/SIGBUS–OOM 信号类型（审查 #8/#16/#31） |
+| m24-spec-003 | 30–60 min | 按 IEEE 754-2019 修订浮点下溢 tininess 口径（#21 裁定，改 spec+contract，不升版） |
+| m24-spec-004 | 30–60 min | 规范线程栈 MemRAS 分配与初始化（#20 裁定，栈顶下方 64 KiB 随 sp_top 随机化） |
+| m24-toolchain-002 | 2–4 h | musl 线程栈分配保留 64 KiB MemRAS（#20 实现链，依赖 spec-004） |
+| m24-linux-004 | 1–2 h | Linux clone 子线程按线程栈顶初始化 ra0/MemRAS（#20 实现链） |
+| m24-qemu-003 | 1–2 h | QEMU linux-user 线程 clone 初始化子线程 ra0/MemRAS（#20 实现链） |
+| m24-gem5-009 | 1–2 h | gem5 SE 线程 clone 初始化子线程 ra0/MemRAS（#20 实现链） |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
