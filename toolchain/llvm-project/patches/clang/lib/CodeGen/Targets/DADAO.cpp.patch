@@ -1,9 +1,9 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..b36be4003
+index 000000000..e2888e2e2
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
-@@ -0,0 +1,594 @@
+@@ -0,0 +1,600 @@
 +//===--- DADAO.cpp - DADAO ABI Implementation -----------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -249,6 +249,12 @@ index 000000000..b36be4003
 +
 +  ABIArgInfo classifyArgumentType(QualType Ty) const {
 +    Ty = useFirstFieldIfTransparentUnion(Ty);
++    // A record that is non-trivial for calls (non-trivial copy constructor or
++    // destructor) is passed by invisible reference to a caller-made temporary
++    // copy (Itanium C++ ABI; DADAO-21 aggregate parameters).
++    if (CGCXXABI::RecordArgABI RAA = getRecordArgABI(Ty, getCXXABI()))
++      return getNaturalAlignIndirect(Ty, getDataLayout().getAllocaAddrSpace(),
++                                     RAA == CGCXXABI::RAA_DirectInMemory);
 +    // _Complex float/double: two homogeneous floating leaves.  Coerce to an
 +    // array so it stays ONE IR argument (ABIArgInfo::getDirect() with the
 +    // struct type would expand it into separate arguments and lose the

@@ -1,9 +1,9 @@
 diff --git a/lld/ELF/Arch/DADAO.cpp b/lld/ELF/Arch/DADAO.cpp
 new file mode 100644
-index 000000000..636f35e18
+index 000000000..f78143d18
 --- /dev/null
 +++ b/lld/ELF/Arch/DADAO.cpp
-@@ -0,0 +1,858 @@
+@@ -0,0 +1,866 @@
 +//===- DADAO.cpp - DADAO ELF Linker Target ----------------------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -722,6 +722,14 @@ index 000000000..636f35e18
 +      continue;
 +    }
 +    uint64_t val = sec.getRelocTargetVA(ctx, rel, secAddr + rel.offset);
++    // Local-exec TLS addresses are ABS48 relocations against an STT_TLS
++    // symbol: the resolved value is TPOFF(sym), i.e. the symbol's TLS-block
++    // offset plus the same PT_TLS vaddr/align padding that getTlsTpOffset()
++    // applies to R_DADAO_TLS_TPREL (contract-dynlink.md TLS; musl
++    // arch/dadao/pthread_arch.h).
++    if (rel.type == R_DADAO_ABS48 && rel.sym && rel.sym->isTls() &&
++        ctx.tlsPhdr)
++      val += ctx.tlsPhdr->p_vaddr & (ctx.tlsPhdr->p_align - 1);
 +    relocateInSection(loc, rel, val, isExec);
 +  }
 +}

@@ -1,0 +1,16 @@
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/tls_unaligned.s -o %t.o
+# RUN: %ld -T %e2e_dir/tls_unaligned.lds %t.o -o %t.elf 2> %t.ld.err
+# RUN: %llvm_readelf -l %t.elf | %FileCheck %s --check-prefix=PHDR
+# RUN: %llvm_objdump -d %t.elf | %FileCheck %s --check-prefix=ASM
+# RUN: %llvm_objdump -s --section=.got %t.elf | %FileCheck %s --check-prefix=GOT
+#
+# The PT_TLS segment has p_align 0x40 and p_vaddr 0x10008, so its alignment
+# padding is 8.  With .tdata at output section offset 0x10008, the symbol's
+# DTPOFF is 0x38 and the TP-relative offset is 0x38 + 8 = 0x40 for both the
+# local-exec immediate sequence and the initial-exec %tls_tprel slot.
+#
+# PHDR: TLS{{.*}}0x0000000000010008 0x0000000000010008 0x000040 0x000040 R{{.*}}0x40
+# ASM: set.zw rd4, wp0, 0x40
+# ASM: or.w rd4, wp1, 0x0
+# ASM: or.w rd4, wp2, 0x0
+# GOT: 00000000 00000040

@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h b/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h
 new file mode 100644
-index 000000000..4576c7678
+index 000000000..5106ade55
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOMachineFunctionInfo.h
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,69 @@
 +//===-- DADAOMachineFunctionInfo.h - DADAO per-function info ---*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -37,6 +37,11 @@ index 000000000..4576c7678
 +  /// Frame index of the first variadic stack slot (incoming_sp + named stack
 +  /// bytes), created once per function by LowerVASTART.
 +  int VarArgStackFI = -1;
++
++  /// Frame index of the saved incoming sret pointer (rb16), or -1 when the
++  /// function has no hidden sret argument.  Reloaded into rb16 at every return
++  /// (DADAO-21 / contract-abi.md: rb16 still holds the address on return).
++  int SRetSaveFI = -1;
 +
 +  /// First saved slot of each bank (the first slot *after* the named
 +  /// arguments), 16..32.  `left = 32 - start`.

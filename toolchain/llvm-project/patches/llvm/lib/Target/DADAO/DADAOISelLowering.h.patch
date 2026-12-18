@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.h b/llvm/lib/Target/DADAO/DADAOISelLowering.h
 new file mode 100644
-index 000000000..5b233939c
+index 000000000..7de5daaf8
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.h
 @@ -0,0 +1,462 @@
@@ -105,11 +105,11 @@ index 000000000..5b233939c
 +
 +  /// Local-exec TLS address: (TargetGlobalAddress) -> i64 in GPRB.
 +  /// The address of a `__thread` object is TP + TPOFF, with TP = `rb3`
-+  /// (contract-abi.md) and TPOFF the symbol's TLS-block offset
-+  /// (contract-dynlink.md: TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0
-+  /// => TPOFF(sym) == DTPOFF(sym) == the linker's value for the STT_TLS
-+  /// symbol).  Selected by DADAOISelDAGToDAG to TLS_OFFSET (the ABS48
-+  /// materialization of TPOFF, in GPRD) plus `add.o rb, rb3, rd`.
++  /// (contract-abi.md) and TPOFF the symbol's TLS-block offset plus the
++  /// PT_TLS vaddr/align padding (contract-dynlink.md TLS: TLS_ABOVE_TP,
++  /// GAP_ABOVE_TP 0, TP_OFFSET 0).  Selected by DADAOISelDAGToDAG to
++  /// TLS_OFFSET (the ABS48 materialization of TPOFF, in GPRD) plus
++  /// `add.o rb, rb3, rd`.
 +  TLS_ADDR,
 +
 +  /// Initial-exec TLS address: (TargetGlobalAddress carrying

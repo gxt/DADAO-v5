@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..8b19d1ffa
+index 000000000..8361f38b1
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
-@@ -0,0 +1,3245 @@
+@@ -0,0 +1,3273 @@
 +//===-- DADAOISelLowering.cpp - DADAO DAG Lowering Impl ---------*- C++ -*-===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -1255,6 +1255,20 @@ index 000000000..8b19d1ffa
 +        ArgValue = DAG.getNode(ISD::TRUNCATE, DL, VA.getValVT(), ArgValue);
 +    }
 +
++    // Preserve the hidden sret pointer so LowerReturn can put it back into
++    // rb16 (DADAO-21 / contract-abi.md: rb16 still holds the address on
++    // return).
++    if (i < Ins.size() && Ins[i].Flags.isSRet()) {
++      auto *Info = MF.getInfo<DADAOMachineFunctionInfo>();
++      const MVT PtrVT = getPointerTy(DAG.getDataLayout());
++      Info->SRetSaveFI =
++          MFI.CreateStackObject(8, Align(8), /*isSpillSlot=*/false);
++      SDValue FIPtr = DAG.getFrameIndex(Info->SRetSaveFI, PtrVT);
++      Chain = DAG.getStore(
++          Chain, DL, ArgValue, FIPtr,
++          MachinePointerInfo::getFixedStack(MF, Info->SRetSaveFI));
++    }
++
 +    InVals.push_back(ArgValue);
 +  }
 +
@@ -1367,6 +1381,19 @@ index 000000000..8b19d1ffa
 +    Chain = DAG.getCopyToReg(Chain, DL, VA.getLocReg(), Val, Glue);
 +    Glue = Chain.getValue(1);
 +    RetOps.push_back(DAG.getRegister(VA.getLocReg(), VA.getLocVT()));
++  }
++  MachineFunction &MF = DAG.getMachineFunction();
++  auto *Info = MF.getInfo<DADAOMachineFunctionInfo>();
++  if (Info && Info->SRetSaveFI != -1) {
++    const MVT PtrVT = getPointerTy(DAG.getDataLayout());
++    SDValue FIPtr = DAG.getFrameIndex(Info->SRetSaveFI, PtrVT);
++    SDValue Ptr =
++        DAG.getLoad(PtrVT, DL, Chain, FIPtr,
++                    MachinePointerInfo::getFixedStack(MF, Info->SRetSaveFI));
++    Chain = Ptr.getValue(1);
++    Chain = DAG.getCopyToReg(Chain, DL, DADAO::rb16, Ptr, Glue);
++    Glue = Chain.getValue(1);
++    RetOps.push_back(DAG.getRegister(DADAO::rb16, MVT::i64));
 +  }
 +  RetOps[0] = Chain;
 +  if (Glue.getNode())
@@ -2120,8 +2147,9 @@ index 000000000..8b19d1ffa
 +
 +  // musl arch macros (contract-dynlink.md; arch/dadao/pthread_arch.h):
 +  // TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0, DTP_OFFSET 0, TPOFF_K 0.  The
-+  // block therefore starts exactly at TP = rb3 (contract-abi.md), so
-+  // TPOFF(sym) == DTPOFF(sym): the frozen formulas
++  // block starts at TP = rb3 (contract-abi.md) plus the PT_TLS vaddr/align
++  // padding (musl static TLS layout), so TPOFF(sym) is DTPOFF(sym) plus that
++  // padding: the frozen formulas
 +  //   R_DADAO_TLS_DTPREL = DTPOFF(sym) + A      (type 11)
 +  //   R_DADAO_TLS_TPREL  = TPOFF(sym)  + A      (type 12)
 +  // (contract-dynlink.md) carry no extra bias.
@@ -2142,12 +2170,12 @@ index 000000000..8b19d1ffa
 +          "loader; use -ftls-model=initial-exec or global-dynamic");
 +      return DAG.getUNDEF(Op.getValueType());
 +    }
-+    // The offset is a link-time constant (the linker assigns TLS-block
-+    // offsets) and is materialized through the ABS48 sequence on the STT_TLS
-+    // symbol: an ABS48 relocation's S is the symbol's TLS offset (the linker's
-+    // `getVA()` returns `va - PT_TLS.firstSection` for TLS symbols), exactly
-+    // TPOFF here.  No dynamic TLS relocation is involved (types 10/11/12 stay
-+    // for the dynamic models below).
++    // The offset is a link-time constant and is materialized through the ABS48
++    // sequence on the STT_TLS symbol: the linker resolves each slice to
++    // TPOFF(sym), the symbol's TLS-block offset plus the PT_TLS vaddr/align
++    // padding, matching R_DADAO_TLS_TPREL (contract-dynlink.md TLS).  No
++    // dynamic TLS relocation is involved (types 10/11/12 stay for the dynamic
++    // models below).
 +    SDValue Sym = DAG.getTargetGlobalAddress(GV, DL, MVT::i64, Offset);
 +    return DAG.getNode(DADAOISD::TLS_ADDR, DL, MVT::i64, Sym);
 +  }

@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 new file mode 100644
-index 000000000..3c908e33f
+index 000000000..42dbb2bb3
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelDAGToDAG.cpp
 @@ -0,0 +1,963 @@
@@ -594,10 +594,10 @@ index 000000000..3c908e33f
 +    //                                                each slice R_DADAO_ABS48)
 +    //   rb     = rb3 + rd_off                       (add.o rb, rb, rd)
 +    //
-+    // The offset is a *link-time* value: an ABS48 relocation's S is the
-+    // symbol's TLS-block offset for an STT_TLS symbol, which -- with
-+    // TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0 (contract-dynlink.md) -
-+    // is exactly TPOFF(sym) (contract-dynlink.md). No dynamic TLS
++    // The offset is a *link-time* value: the linker resolves the ABS48
++    // relocations against the STT_TLS symbol to TPOFF(sym), i.e. the symbol's
++    // TLS-block offset plus the PT_TLS vaddr/align padding (contract-dynlink.md
++    // TLS; TLS_ABOVE_TP, GAP_ABOVE_TP 0, TP_OFFSET 0).  No dynamic TLS
 +    // relocation (10/11/12/13) is emitted; those stay for D2.
 +    const SDLoc DL(Node);
 +    SDValue Off = SDValue(

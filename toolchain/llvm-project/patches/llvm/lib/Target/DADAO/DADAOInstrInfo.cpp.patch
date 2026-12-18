@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 new file mode 100644
-index 000000000..d09bde5ac
+index 000000000..6dfc1e25b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOInstrInfo.cpp
 @@ -0,0 +1,835 @@
@@ -408,8 +408,8 @@ index 000000000..d09bde5ac
 +    // Same fixed 3-slice ABS48 sequence as GLOBAL_ADDR, but with the data-bank
 +    // forms (set.zw.rd / or.w.rd) because the following add.o takes the offset
 +    // as its rd operand.  The symbol operand is the STT_TLS object, so the
-+    // linker's ABS48 S is the symbol's TLS-block offset == TPOFF(sym)
-+    // (TLS_ABOVE_TP / GAP_ABOVE_TP 0 / TP_OFFSET 0; contract-dynlink).
++    // linker resolves the ABS48 slices to TPOFF(sym): TLS-block offset plus the
++    // PT_TLS vaddr/align padding (contract-dynlink.md TLS).
 +    Register Dst = MI.getOperand(0).getReg();
 +    const MachineOperand &Sym = MI.getOperand(1);
 +    auto AddSym = [&](MachineInstrBuilder MIB) {

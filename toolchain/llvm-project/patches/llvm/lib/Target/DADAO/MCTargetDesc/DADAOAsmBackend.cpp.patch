@@ -1,9 +1,9 @@
 diff --git a/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
 new file mode 100644
-index 000000000..81ccb49ac
+index 000000000..fadfbd8b0
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/MCTargetDesc/DADAOAsmBackend.cpp
-@@ -0,0 +1,542 @@
+@@ -0,0 +1,544 @@
 +//===-- DADAOAsmBackend.cpp - DADAO Assembler Backend ----------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -321,8 +321,10 @@ index 000000000..81ccb49ac
 +            "use '.dd.o64'/'.quad' (8-byte field)");
 +        return;
 +      }
-+      // A resolved (absolute) value must still fit the field width.
-+      if (!isUIntN(8 * NB, Value)) {
++      // A resolved value must fit the field width as unsigned or signed:
++      // symbol differences such as `a - b` are two's-complement values.
++      if (!isUIntN(8 * NB, Value) &&
++          !isIntN(8 * NB, static_cast<int64_t>(Value))) {
 +        Asm->getContext().reportError(
 +            Fixup.getLoc(), Twine("data value 0x") +
 +                                Twine::utohexstr(Value) +

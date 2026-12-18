@@ -1,0 +1,6 @@
+# RUN: %clang --target=dadao-unknown-elf -x ir -c %e2e_dir/negative_data_diff.ll -o %t.o
+# RUN: %llvm_objdump -s --section=.data %t.o | %FileCheck %s
+#
+# a at 0, b at 4, d = a - b = -4 = 0xfffffffc (big-endian 4-byte field).
+# CHECK: Contents of section .data:
+# CHECK-NEXT: 0000 00000001 00000002 fffffffc
