@@ -25,7 +25,9 @@ Two mechanisms, both mechanical:
    ``writer_guard.py run``, which writes
    ``{schema, component, target, pid, pid_start, host, started, duration,
    expires, git_head, cwd, cmd}`` before the build starts and deletes the file
-   after it ends (``finally`` + ``SIGTERM/SIGINT/SIGHUP`` handlers).
+   after it ends (``finally`` + ``SIGTERM/SIGINT/SIGHUP`` handlers); wrapped
+   runs also record ``child_pid``/``child_pid_start`` so a hard-killed wrapper
+   leaves a detectable orphan.
    Nested writers (same make tree) pass through: the recorded holder's pid is an
    *ancestor* of this process, so it is the same write in progress.
 2. **Read guard** (``ReadGuard`` / ``start_guard``/``finish_guard``): a batch or
@@ -38,7 +40,9 @@ Two mechanisms, both mechanical:
 Stale records (writer killed with SIGKILL, host rebooted, record garbled) are
 detected mechanically -- never by memory:
 
-* ``pid`` no longer exists (``kill(pid, 0)`` => ESRCH) => stale;
+* ``pid`` no longer exists (``kill(pid, 0)`` => ESRCH) => stale, unless the
+  recorded wrapped child (``child_pid`` + matching ``child_pid_start``) is
+  still alive => live (orphaned child still writing, fail closed);
 * ``pid`` alive but ``/proc/<pid>/stat`` start-time differs from the recorded
   ``pid_start`` => pid reuse => stale;
 * record host != this host, or ``/proc`` unavailable => pid cannot be checked,
@@ -116,6 +120,7 @@ _REPO = Path(__file__).resolve().parents[2]
 
 EXIT_BUSY = 75          # a live writer holds the component (EX_TEMPFAIL)
 EXIT_UNAVAILABLE = 69   # state dir unusable (EX_UNAVAILABLE)
+SIGNAL_GRACE = 2.0      # bounded wait for the child tree after TERM/INT/HUP
 EXIT_MISMATCH = 1       # binary changed between start and finish
 SCHEMA = "dadao-writer/1"
 ENV_STATE_DIR = "DADAO_WRITER_STATE_DIR"
@@ -563,6 +568,19 @@ def read_record(path: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _orphan_child(record: dict) -> int | None:
+    """The recorded wrapped child pid if it is still alive (not recycled)."""
+    child = record.get("child_pid")
+    if not isinstance(child, int) or not _pid_alive(child):
+        return None
+    recorded_start = record.get("child_pid_start")
+    if PROC_AVAILABLE and isinstance(recorded_start, int):
+        actual = _pid_start(child)
+        if actual is None or actual != recorded_start:
+            return None
+    return child
+
+
 def evaluate(record: dict | None, path: Path, now: datetime | None = None) -> dict:
     """Mechanical status of one record: ``live`` / ``stale`` / ``unknown``."""
     now = now or _utc_now()
@@ -585,6 +603,12 @@ def evaluate(record: dict | None, path: Path, now: datetime | None = None) -> di
                 "reason": f"record from host {host!r} (pid not checkable here)",
                 "record": record, "path": path}
     if not _pid_alive(pid):
+        orphan = _orphan_child(record)
+        if orphan is not None:
+            return {"state": "live",
+                    "reason": f"writer pid {pid} is gone; orphaned child pid {orphan} "
+                              f"is still running",
+                    "record": record, "path": path}
         return {"state": "stale", "reason": f"pid {pid} is gone",
                 "record": record, "path": path}
     recorded_start = record.get("pid_start")
@@ -992,6 +1016,82 @@ def _clean_components(values: list[str]) -> list[str]:
     return values
 
 
+def _group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _signal_group(pgid: int, signum: int) -> None:
+    try:
+        os.killpg(pgid, signum)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _run_child(cmd: list[str], env: dict, close_fds: bool = False,
+               on_spawn=None) -> tuple[int, int | None]:
+    """Run CMD in its own process group; forward TERM/INT/HUP to the group.
+
+    Returns (child_rc, signal_received); the caller removes the writer record
+    only after the whole child group has drained (bounded by SIGNAL_GRACE).
+    """
+    received: list[int | None] = [None]
+    deadline = [0.0]
+    proc: subprocess.Popen | None = None
+
+    def forward(signum, _frame):
+        if received[0] is None:
+            received[0] = signum
+            deadline[0] = time.monotonic() + SIGNAL_GRACE
+        if proc is not None and proc.returncode is None:
+            _signal_group(proc.pid, signum)
+
+    previous = {}
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        previous[sig] = signal.getsignal(sig)
+        signal.signal(sig, forward)
+    try:
+        proc = subprocess.Popen(cmd, env=env, close_fds=close_fds,
+                                start_new_session=True)
+        if on_spawn is not None:
+            on_spawn(proc)
+        if received[0] is not None:
+            _signal_group(proc.pid, received[0])
+        escalated = False
+        while True:
+            try:
+                rc = proc.wait(timeout=0.05)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            if (received[0] is not None and not escalated
+                    and time.monotonic() >= deadline[0]):
+                escalated = True
+                _signal_group(proc.pid, signal.SIGKILL)
+        if received[0] is not None:
+            kill_sent = False
+            drain_deadline = time.monotonic() + SIGNAL_GRACE
+            while _group_alive(proc.pid):
+                if time.monotonic() >= drain_deadline:
+                    if kill_sent:
+                        _say(f"warning: child process group {proc.pid} still alive "
+                             f"after SIGKILL; continuing cleanup")
+                        break
+                    _signal_group(proc.pid, signal.SIGKILL)
+                    kill_sent = True
+                    drain_deadline = time.monotonic() + SIGNAL_GRACE
+                time.sleep(0.02)
+        return rc, received[0]
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     cmd = list(args.cmd)
     if cmd and cmd[0] == "--":
@@ -1037,27 +1137,30 @@ def cmd_run(args: argparse.Namespace) -> int:
             _say(f"UNAVAILABLE {state}: {exc} -- refusing to run '{args.target}' "
                  f"without a writer registry (rc={EXIT_UNAVAILABLE})")
             return EXIT_UNAVAILABLE
-    previous = {}
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        previous[sig] = signal.getsignal(sig)
-        signal.signal(sig, _signalled)
+    def remember_child(proc: subprocess.Popen) -> None:
+        for path in paths:
+            record = read_record(path)
+            if not record:
+                continue
+            record["child_pid"] = proc.pid
+            record["child_pid_start"] = _pid_start(proc.pid)
+            try:
+                _write_record(path, record)
+            except OSError as exc:
+                _say(f"warning: cannot record child pid in {path}: {exc}")
+
     try:
-        env = dict(os.environ)
         # close_fds=False keeps make's jobserver pipe alive for the re-entered
         # make (same reason as gate_lock.py).
-        proc = subprocess.run(cmd, env=env, close_fds=False)
-        return proc.returncode
-    except FileNotFoundError:
-        _say(f"cannot run {cmd[0]!r}: not found (rc={EXIT_UNAVAILABLE})")
-        return EXIT_UNAVAILABLE
+        try:
+            rc, received = _run_child(cmd, dict(os.environ), close_fds=False,
+                                      on_spawn=remember_child)
+        except FileNotFoundError:
+            _say(f"cannot run {cmd[0]!r}: not found (rc={EXIT_UNAVAILABLE})")
+            return EXIT_UNAVAILABLE
+        return 128 + received if received is not None else rc
     finally:
         end(paths)
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
-
-
-def _signalled(signum, _frame):
-    raise SystemExit(128 + signum)
 
 
 def cmd_begin(args: argparse.Namespace) -> int:
@@ -1207,6 +1310,51 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
         proc.kill()
         raise RuntimeError("writer record never appeared")
 
+    def wait_for(path: Path, timeout: float = 10.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if path.exists():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def wait_pid_gone(pid: int, pgid: int = 0, timeout: float = 5.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not _pid_alive(pid) and (pgid <= 0 or not _group_alive(pgid)):
+                return True
+            time.sleep(0.02)
+        return (not _pid_alive(pid)
+                and (pgid <= 0 or not _group_alive(pgid)))
+
+    def wait_child_record(path: Path, timeout: float = 5.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            record = read_record(path) or {}
+            if isinstance(record.get("child_pid"), int):
+                return True
+            time.sleep(0.02)
+        return False
+
+    cleanup: list[tuple[int, int]] = []
+
+    def note_pid(path: Path) -> tuple[int, int]:
+        raw = path.read_text().split()
+        pid, pgid = int(raw[0]), int(raw[1])
+        cleanup.append((pid, pgid))
+        return pid, pgid
+
+    def reap(pid: int, pgid: int) -> None:
+        if pgid == pid:
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except OSError:
+                pass
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
     try:
         # 1) registry lifecycle: record present while the writer runs, gone after.
         holder = spawn_writer("gem5", 2.0)
@@ -1346,7 +1494,174 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
         report("digest-cache-refresh-bypasses",
                poisoned == "md5:" + "0" * 32 and refreshed == d3,
                f"cached({poisoned}) refreshed({refreshed}) want {d3}")
+
+        # 9) TERM to the wrapper: the record stays until the child tree exits.
+        record = state / "qemu.json"
+        ready1 = tmp / "sig-delay-ready"
+        exited1 = tmp / "sig-delay-exited"
+        delay_code = (
+            "import os, signal, sys, time\n"
+            "ready, exited = %r, %r\n"
+            "got = []\n"
+            "signal.signal(signal.SIGTERM, lambda *_: got.append(1))\n"
+            "open(ready, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "t0 = time.monotonic()\n"
+            "while not got and time.monotonic() - t0 < 20: time.sleep(0.02)\n"
+            "time.sleep(1.5)\n"
+            "open(exited, 'w').write('1')\n"
+        ) % (str(ready1), str(exited1))
+        holder = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-delay", "--",
+             sys.executable, "-c", delay_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready1)
+        if started:
+            child_pid, child_pgid = note_pid(ready1)
+        else:
+            child_pid = child_pgid = 0
+        holder.send_signal(signal.SIGTERM)
+        time.sleep(0.25)
+        still_holding = holder.poll() is None and record.is_file() and not exited1.exists()
+        check = run(["check", "--component", "qemu"])
+        holder_rc = holder.wait(timeout=10)
+        child_exited = exited1.exists()
+        pid_gone = (child_pid > 0 and not _pid_alive(child_pid)
+                    and not _group_alive(child_pgid))
+        report("signal-forward-record-held-until-child-exit",
+               started and still_holding
+               and check.returncode == EXIT_BUSY and "ACTIVE" in check.stderr
+               and holder_rc == 128 + signal.SIGTERM
+               and child_exited and pid_gone and not record.exists(),
+               f"started={started}, holding={still_holding}, "
+               f"check-rc={check.returncode} (want {EXIT_BUSY}), "
+               f"holder-rc={holder_rc} (want {128 + signal.SIGTERM}), "
+               f"child-exited={child_exited}, child-gone={pid_gone}, "
+               f"record-gone={not record.exists()}")
+        p = run(["check", "--component", "qemu"])
+        report("signal-cleanup-record-removed",
+               p.returncode == 0,
+               f"rc={p.returncode} (want 0)")
+
+        # 10) child ignoring TERM keeps the record until bounded SIGKILL.
+        ready2 = tmp / "sig-ignore-ready"
+        ignore_code = (
+            "import os, signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "open(%r, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "time.sleep(30)\n"
+        ) % str(ready2)
+        holder = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-ignore", "--",
+             sys.executable, "-c", ignore_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready2)
+        if started:
+            child_pid2, pgid2 = note_pid(ready2)
+        else:
+            child_pid2 = pgid2 = 0
+        t0 = time.monotonic()
+        holder.send_signal(signal.SIGTERM)
+        time.sleep(0.3)
+        holding = holder.poll() is None and record.is_file()
+        check = run(["check", "--component", "qemu"])
+        holder_rc = holder.wait(timeout=10)
+        elapsed = time.monotonic() - t0
+        child_dead = (child_pid2 > 0 and not _pid_alive(child_pid2)
+                      and not _group_alive(pgid2))
+        report("term-ignoring-child-escalates-after-grace",
+               started and holding
+               and check.returncode == EXIT_BUSY
+               and holder_rc == 128 + signal.SIGTERM
+               and child_dead and not record.exists() and elapsed < 8.0,
+               f"started={started}, holding={holding}, "
+               f"check-rc={check.returncode} (want {EXIT_BUSY}), "
+               f"holder-rc={holder_rc} (want {128 + signal.SIGTERM}), "
+               f"child-gone={child_dead}, record-gone={not record.exists()}, "
+               f"elapsed={elapsed:.2f}s")
+
+        # 11) SIGHUP is forwarded too.
+        ready3 = tmp / "sig-hup-ready"
+        hup_code = (
+            "import os, signal, sys, time\n"
+            "stop = []\n"
+            "signal.signal(signal.SIGHUP, lambda *_: stop.append(1))\n"
+            "open(%r, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "t0 = time.monotonic()\n"
+            "while not stop and time.monotonic() - t0 < 20: time.sleep(0.02)\n"
+            "sys.exit(0)\n"
+        ) % str(ready3)
+        holder = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-hup", "--",
+             sys.executable, "-c", hup_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready3)
+        if started:
+            child_pid3, pgid3 = note_pid(ready3)
+        else:
+            child_pid3 = pgid3 = 0
+        holder.send_signal(signal.SIGHUP)
+        holder_rc = holder.wait(timeout=10)
+        gone3 = (child_pid3 > 0 and not _pid_alive(child_pid3)
+                 and not _group_alive(pgid3))
+        report("sighup-forwarded-to-child",
+               started and holder_rc == 128 + signal.SIGHUP
+               and gone3 and not record.exists(),
+               f"started={started}, holder-rc={holder_rc} (want {128 + signal.SIGHUP}), "
+               f"child-gone={gone3}, record-gone={not record.exists()}")
+
+        # 12) normal exit-code propagation is unchanged.
+        p = run(["run", "--component", "qemu", "--target", "rc", "--",
+                 sys.executable, "-c", "import sys; sys.exit(7)"])
+        report("normal-exit-code-preserved",
+               p.returncode == 7 and not record.exists(),
+               f"rc={p.returncode} (want 7), record-gone={not record.exists()}")
+
+        # 13) hard-killed wrapper: the recorded orphan child keeps the record
+        # live (fail closed) until it exits, then the record turns stale.
+        ready4 = tmp / "kill-ready"
+        exited4 = tmp / "kill-exited"
+        kill_code = (
+            "import os, time\n"
+            "ready, exited = %r, %r\n"
+            "open(ready, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "time.sleep(1.5)\n"
+            "open(exited, 'w').write('1')\n"
+        ) % (str(ready4), str(exited4))
+        holder = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-kill", "--",
+             sys.executable, "-c", kill_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready4) and wait_child_record(record)
+        if started:
+            child_pid4, pgid4 = note_pid(ready4)
+        else:
+            child_pid4 = pgid4 = 0
+        holder.kill()
+        holder.wait(timeout=10)
+        while_alive = run(["check", "--component", "qemu"])
+        child_done = (wait_for(exited4, 5.0) and child_pid4 > 0
+                      and wait_pid_gone(child_pid4, pgid4))
+        while_dead = run(["check", "--component", "qemu"])
+        status = run(["status"])
+        clean = run(["clean"])
+        report("hard-killed-wrapper-orphan-child-keeps-record-live",
+               started and while_alive.returncode == EXIT_BUSY
+               and "orphaned child" in while_alive.stderr
+               and child_done and while_dead.returncode == 0
+               and "stale" in status.stdout
+               and "removed 1 record" in clean.stdout and not record.exists(),
+               f"started={started}, alive-rc={while_alive.returncode} "
+               f"(want {EXIT_BUSY}), orphan-msg={'orphaned child' in while_alive.stderr}, "
+               f"child-done={child_done}, dead-rc={while_dead.returncode}, "
+               f"stale-status={'stale' in status.stdout}, "
+               f"clean={clean.stdout.strip()!r}")
     finally:
+        for pid, pgid in cleanup:
+            reap(pid, pgid)
         _reset_digest_state()
         if keep:
             print(f"self-test tmp kept: {tmp}", flush=True)

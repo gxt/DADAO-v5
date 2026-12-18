@@ -51,6 +51,7 @@ import argparse
 import errno
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -68,6 +69,7 @@ EXIT_UNAVAILABLE = 69   # lock unusable (EX_UNAVAILABLE)
 ENV_HELD = "DADAO_GATE_LOCK_HELD"
 ENV_VERBOSE = "DADAO_GATE_LOCK_VERBOSE"
 POLL_INTERVAL = 0.2
+SIGNAL_GRACE = 2.0      # bounded wait for the child tree after TERM/INT/HUP
 # Ancestor inspection needs /proc; without it the nesting check degrades to the
 # environment marker only (documented in the docstring) -- otherwise a nested
 # call could never prove it is nested and would deadlock on its own lock.
@@ -161,6 +163,79 @@ def _same_path(value: str, lock_path: Path) -> bool:
         return False
 
 
+def _group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _signal_group(pgid: int, signum: int) -> None:
+    try:
+        os.killpg(pgid, signum)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _run_child(cmd: list[str], env: dict, close_fds: bool = False) -> tuple[int, int | None]:
+    """Run CMD in its own process group; forward TERM/INT/HUP to the group.
+
+    The wrapper keeps the lock held until the child tree drains (bounded by
+    SIGNAL_GRACE, then SIGKILL).  Returns (child_rc, signal_received).
+    """
+    received: list[int | None] = [None]
+    deadline = [0.0]
+    proc: subprocess.Popen | None = None
+
+    def forward(signum, _frame):
+        if received[0] is None:
+            received[0] = signum
+            deadline[0] = time.monotonic() + SIGNAL_GRACE
+        if proc is not None and proc.returncode is None:
+            _signal_group(proc.pid, signum)
+
+    previous = {}
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        previous[sig] = signal.getsignal(sig)
+        signal.signal(sig, forward)
+    try:
+        proc = subprocess.Popen(cmd, env=env, close_fds=close_fds,
+                                start_new_session=True)
+        if received[0] is not None:
+            _signal_group(proc.pid, received[0])
+        escalated = False
+        while True:
+            try:
+                rc = proc.wait(timeout=0.05)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            if (received[0] is not None and not escalated
+                    and time.monotonic() >= deadline[0]):
+                escalated = True
+                _signal_group(proc.pid, signal.SIGKILL)
+        if received[0] is not None:
+            kill_sent = False
+            drain_deadline = time.monotonic() + SIGNAL_GRACE
+            while _group_alive(proc.pid):
+                if time.monotonic() >= drain_deadline:
+                    if kill_sent:
+                        _say(f"warning: child process group {proc.pid} still alive "
+                             f"after SIGKILL; continuing cleanup")
+                        break
+                    _signal_group(proc.pid, signal.SIGKILL)
+                    kill_sent = True
+                    drain_deadline = time.monotonic() + SIGNAL_GRACE
+                time.sleep(0.02)
+        return rc, received[0]
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 def _spawn(cmd: list[str], env: dict, lock_path: Path) -> int:
     env = dict(env)
     env[ENV_HELD] = str(lock_path)
@@ -168,11 +243,13 @@ def _spawn(cmd: list[str], env: dict, lock_path: Path) -> int:
         # close_fds=False keeps the parent make's jobserver pipe (an fd > 2 that
         # make marked inheritable) alive for the re-entered make; otherwise a
         # `make -jN` gate degenerates into "jobserver unavailable: using -j1".
-        # The lock fd itself is NOT leaked: Python opens it non-inheritable.
-        return subprocess.call(cmd, env=env, close_fds=False)
+        # The lock fd is marked inheritable by the caller so a hard-killed
+        # wrapper cannot silently release the flock while the child writes.
+        rc, received = _run_child(cmd, env, close_fds=False)
     except FileNotFoundError:
         _say(f"cannot run {cmd[0]!r}: not found (rc={EXIT_UNAVAILABLE})")
         return EXIT_UNAVAILABLE
+    return 128 + received if received is not None else rc
 
 
 def _open_lock(lock_path: Path, target: str):
@@ -288,6 +365,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
 
     try:
+        try:
+            # Inherited fd keeps the flock held by the child tree even if this
+            # wrapper is SIGKILLed; the lock frees only when the tree exits.
+            os.set_inheritable(fd, True)
+        except OSError as exc:
+            _say(f"warning: cannot make lock fd inheritable: {exc}")
         return _spawn(cmd, os.environ, lock_path)
     finally:
         try:
@@ -327,6 +410,45 @@ def cmd_self_test(keep: bool) -> int:
 
     def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
         return subprocess.run(cmd, capture_output=True, text=True, env=env, **kw)
+
+    def wait_for(path: Path, timeout: float = 10.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if path.exists():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def wait_pid_gone(pid: int, pgid: int = 0, timeout: float = 5.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not _pid_alive(pid) and (pgid <= 0 or not _group_alive(pgid)):
+                return True
+            time.sleep(0.02)
+        return (not _pid_alive(pid)
+                and (pgid <= 0 or not _group_alive(pgid)))
+
+    def read_pid_group(path: Path) -> tuple[int, int]:
+        raw = path.read_text().split()
+        return int(raw[0]), int(raw[1])
+
+    cleanup: list[tuple[int, int]] = []
+
+    def note_pid(path: Path) -> tuple[int, int]:
+        pid, pgid = read_pid_group(path)
+        cleanup.append((pid, pgid))
+        return pid, pgid
+
+    def reap(pid: int, pgid: int) -> None:
+        if pgid == pid:
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except OSError:
+                pass
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
 
     try:
         # S1 -- same-tree nesting is allowed (and verified as such).
@@ -435,7 +557,193 @@ def cmd_self_test(keep: bool) -> int:
             p.returncode == 0 and "final-ran" in p.stdout,
             f"rc={p.returncode}",
         )
+
+        # S6 -- TERM to the wrapper: lock held until the delayed child exits.
+        lock_sig = tmp / "sig.lock"
+        ready1 = tmp / "delay-ready"
+        exited1 = tmp / "delay-exited"
+        delay_code = (
+            "import os, signal, sys, time\n"
+            "ready, exited = %r, %r\n"
+            "got = []\n"
+            "signal.signal(signal.SIGTERM, lambda *_: got.append(1))\n"
+            "open(ready, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "t0 = time.monotonic()\n"
+            "while not got and time.monotonic() - t0 < 20: time.sleep(0.02)\n"
+            "time.sleep(1.5)\n"
+            "open(exited, 'w').write('1')\n"
+        ) % (str(ready1), str(exited1))
+        holder = subprocess.Popen(
+            [py, script, "run", "--lock", str(lock_sig), "--wait", "10",
+             "--target", "sig-delay", "--", py, "-c", delay_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready1)
+        if started:
+            child_pid, child_pgid = note_pid(ready1)
+        else:
+            child_pid = child_pgid = 0
+        holder.send_signal(signal.SIGTERM)
+        time.sleep(0.25)
+        still_holding = holder.poll() is None and not exited1.exists()
+        intruder = run([py, script, "run", "--lock", str(lock_sig), "--wait", "0.5",
+                        "--target", "intruder", "--", py, "-c", "print('intruder-ran')"])
+        holder_rc = holder.wait(timeout=10)
+        child_exited = exited1.exists()
+        pid_gone = (child_pid > 0 and not _pid_alive(child_pid)
+                    and not _group_alive(child_pgid))
+        report(
+            "S6 signal-forward-lock-held-until-child-exit",
+            started and still_holding
+            and intruder.returncode == EXIT_BUSY
+            and "intruder-ran" not in intruder.stdout
+            and holder_rc == 128 + signal.SIGTERM
+            and child_exited and pid_gone,
+            f"started={started}, holding={still_holding}, "
+            f"intruder-rc={intruder.returncode} (want {EXIT_BUSY}), "
+            f"holder-rc={holder_rc} (want {128 + signal.SIGTERM}), "
+            f"child-exited={child_exited}, child-gone={pid_gone}",
+        )
+        after = run([py, script, "run", "--lock", str(lock_sig), "--wait", "5",
+                     "--target", "after", "--", py, "-c", "print('after-ran')"])
+        report(
+            "S6b lock-reacquired-after-sigterm-cleanup",
+            after.returncode == 0 and "after-ran" in after.stdout,
+            f"rc={after.returncode}",
+        )
+
+        # S7 -- a child ignoring TERM keeps the lock held until bounded SIGKILL.
+        lock_ign = tmp / "ign.lock"
+        ready2 = tmp / "ign-ready"
+        ignore_code = (
+            "import os, signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "open(%r, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            % str(ready2)
+            + "time.sleep(30)\n"
+        )
+        holder = subprocess.Popen(
+            [py, script, "run", "--lock", str(lock_ign), "--wait", "10",
+             "--target", "sig-ignore", "--", py, "-c", ignore_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready2)
+        if started:
+            child_pid2, pgid2 = note_pid(ready2)
+        else:
+            child_pid2 = pgid2 = 0
+        t0 = time.monotonic()
+        holder.send_signal(signal.SIGTERM)
+        time.sleep(0.3)
+        holding = holder.poll() is None
+        intruder = run([py, script, "run", "--lock", str(lock_ign), "--wait", "0.4",
+                        "--target", "intruder", "--", py, "-c", "print('intruder-ran')"])
+        holder_rc = holder.wait(timeout=10)
+        elapsed = time.monotonic() - t0
+        child_dead = (child_pid2 > 0 and not _pid_alive(child_pid2)
+                      and not _group_alive(pgid2))
+        report(
+            "S7 term-ignoring-child-escalates-after-grace",
+            started and holding
+            and intruder.returncode == EXIT_BUSY
+            and "intruder-ran" not in intruder.stdout
+            and holder_rc == 128 + signal.SIGTERM
+            and child_dead and elapsed < 8.0,
+            f"started={started}, holding={holding}, "
+            f"intruder-rc={intruder.returncode} (want {EXIT_BUSY}), "
+            f"holder-rc={holder_rc} (want {128 + signal.SIGTERM}), "
+            f"child-gone={child_dead}, elapsed={elapsed:.2f}s",
+        )
+        p = run([py, script, "run", "--lock", str(lock_ign), "--wait", "2",
+                 "--target", "after-ign", "--", py, "-c", "print('after-ign-ran')"])
+        report(
+            "S7b lock-reacquired-after-escalation",
+            p.returncode == 0 and "after-ign-ran" in p.stdout,
+            f"rc={p.returncode}",
+        )
+
+        # S8 -- SIGHUP is forwarded too.
+        lock_hup = tmp / "hup.lock"
+        ready3 = tmp / "hup-ready"
+        hup_code = (
+            "import os, signal, sys, time\n"
+            "stop = []\n"
+            "signal.signal(signal.SIGHUP, lambda *_: stop.append(1))\n"
+            "open(%r, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            % str(ready3)
+            + "t0 = time.monotonic()\n"
+            "while not stop and time.monotonic() - t0 < 20: time.sleep(0.02)\n"
+            "sys.exit(0)\n"
+        )
+        holder = subprocess.Popen(
+            [py, script, "run", "--lock", str(lock_hup), "--wait", "10",
+             "--target", "sig-hup", "--", py, "-c", hup_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready3)
+        if started:
+            child_pid3, pgid3 = note_pid(ready3)
+        else:
+            child_pid3 = pgid3 = 0
+        holder.send_signal(signal.SIGHUP)
+        holder_rc = holder.wait(timeout=10)
+        gone3 = (child_pid3 > 0 and not _pid_alive(child_pid3)
+                 and not _group_alive(pgid3))
+        report(
+            "S8 sighup-forwarded-to-child",
+            started and holder_rc == 128 + signal.SIGHUP and gone3,
+            f"started={started}, holder-rc={holder_rc} (want {128 + signal.SIGHUP}), "
+            f"child-gone={gone3}",
+        )
+
+        # S9 -- normal exit-code propagation is unchanged.
+        p = run([py, script, "run", "--lock", str(tmp / "rc.lock"), "--wait", "1",
+                 "--target", "rc", "--", py, "-c", "import sys; sys.exit(7)"])
+        report(
+            "S9 normal-exit-code-preserved",
+            p.returncode == 7,
+            f"rc={p.returncode} (want 7)",
+        )
+
+        # S10 -- hard-killed wrapper: the inherited fd keeps the flock held
+        # until the orphaned child exits (no silent early release).
+        lock_kill = tmp / "kill.lock"
+        ready4 = tmp / "kill-ready"
+        exited4 = tmp / "kill-exited"
+        kill_code = (
+            "import os, time\n"
+            "ready, exited = %r, %r\n"
+            "open(ready, 'w').write('%%d %%d' %% (os.getpid(), os.getpgrp()))\n"
+            "time.sleep(1.5)\n"
+            "open(exited, 'w').write('1')\n"
+        ) % (str(ready4), str(exited4))
+        holder = subprocess.Popen(
+            [py, script, "run", "--lock", str(lock_kill), "--wait", "10",
+             "--target", "sig-kill", "--", py, "-c", kill_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        started = wait_for(ready4)
+        if started:
+            child_pid4, pgid4 = note_pid(ready4)
+        else:
+            child_pid4 = pgid4 = 0
+        holder.kill()
+        holder.wait(timeout=10)
+        intruder = run([py, script, "run", "--lock", str(lock_kill), "--wait", "0.5",
+                        "--target", "intruder", "--", py, "-c", "print('intruder-ran')"])
+        child_exited4 = (wait_for(exited4, 5.0) and child_pid4 > 0
+                         and wait_pid_gone(child_pid4, pgid4))
+        after = run([py, script, "run", "--lock", str(lock_kill), "--wait", "5",
+                     "--target", "after-kill", "--", py, "-c", "print('after-kill-ran')"])
+        report(
+            "S10 hard-killed-wrapper-keeps-lock-until-child-exit",
+            started
+            and intruder.returncode == EXIT_BUSY
+            and "intruder-ran" not in intruder.stdout
+            and child_exited4
+            and after.returncode == 0 and "after-kill-ran" in after.stdout,
+            f"started={started}, intruder-rc={intruder.returncode} (want {EXIT_BUSY}), "
+            f"child-exited={child_exited4}, after-rc={after.returncode}",
+        )
     finally:
+        for pid, pgid in cleanup:
+            reap(pid, pgid)
         if keep:
             print(f"self-test tmp kept: {tmp}", flush=True)
         else:

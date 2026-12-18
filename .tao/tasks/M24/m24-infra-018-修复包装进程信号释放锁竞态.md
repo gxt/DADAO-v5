@@ -6,7 +6,7 @@
 **可并行分片**：否（同改 `gate_lock.py` / `writer_guard.py`）
 **预估**：30–60 min
 **档位**：中改（复核 ≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -40,8 +40,68 @@
 
 ## 完成区
 
-（待填写）
+**测试结果**：通过 5/5 组：`gate_lock.py --self-test` 15/15 PASS；`writer_guard.py --self-test` 21/21 PASS；`check_writer_guards.py` 35/35 PASS；`check-knowledge-refs` / `check-dirs --strict-worktrees` / `check_task_number_refs.py --check` / `check_milestone_residue.py --check` rc=0。`make -k check` 红项均为既有/他任务基线：check-patch-tree 20 problem 与 master 基线逐行相同，check-run-artifacts 命中他任务非法日志名，check-temp-dirs/check-private-dirs 为他任务陈旧目录；本任务相关门控全绿。
+**修改文件**：sdd/flow/gate_lock.py、sdd/flow/writer_guard.py、本任务书
+**验收结果**：运行期证据目录内的 `run.sh` 默认段 44 PASS/0 FAIL（rc=0）：两自测与写者护栏、四静态门控、主工作树拒绝 rc=2、变更集仅声明文件、注入段独立 phase 目录红→`cp`+md5 还原→回绿（注入后 `git diff --name-only` 非空）、无临时残留；`make check` 基线红逐行对照记录见运行期日志目录。
+**新发现/坑**：① gate_lock 锁 fd 继承使包装器被 SIGKILL 后 flock 仍由子进程树持有；② writer record 增可选 `child_pid`/`child_pid_start` 以在包装器强杀后把仍存活的孤儿 child 判为 live（fail-closed），子进程退出后才转 stale；③ 证据脚本临时目录必须用任务目录下的子目录，不能清理任务目录本身（会连带删除同目录 worktree）；已修正并全量重跑。
+**遗留问题**：`make check` 未全绿（既有基线红 check-patch-tree 及他任务/共享陈旧项 check-run-artifacts、check-temp-dirs、check-private-dirs，均非本任务范围，未处置）；本任务无未决项。
 
 ## 审阅记录
 
-（待填写）
+### 第 1 轮 engineer 自审
+
+| finding | 处置 | 改了什么 | 复验证据 |
+|---|---|---|---|
+| 子进程清理只核 pid，未按进程组核验 | ✅已修 | 自测用 `pid pgid` 写 ready 文件，断言 `_pid_alive` 与 `_group_alive` 均为假；清理仅按自有 pgid/pid `SIGKILL` | 两自测全绿且无残留进程 |
+| 强杀包装器可能静默释锁/误判 stale | ✅已修 | gate_lock 标记锁 fd 可继承；writer record 记录子进程 pid/start 并让 evaluate 对存活孤儿判 live；各加硬杀自测 | 自测 S10 / 硬杀孤儿用例 PASS |
+| 注入证据需防空注入与还原漂移 | ✅已修 | 注入段核对两文件 md5 改变、`git diff --name-only` 非空、独立 phase 目录；还原用 `cp`+md5；比对变更集摘要 | 注入段全绿（两文件 md5 还原一致） |
+| 注释与出处审查 | ✅无问题 | 仅保留契约/不变量/踩坑事实，无任务号、日期、辩解型注释 | 自审逐行复查通过，静态门控 rc=0 |
+| 是否仍有未修 finding | ✅无 | — | 状态可改 `待验收` |
+
+### 第 1 轮 architect 提交与文件集审核
+
+- 档位：`WIP:`（reviewer 未验收，任务状态 `待验收`）
+- H1 = `be04ef659b1100e79f02ac5dda6ad6f6a1853fd0`（提交 `WIP: m24-infra-018 修复包装进程信号释放锁竞态`）
+- 文件集对账：`git diff --name-only fefafdf8c` 与 `git status --short -uall` 均仅 3 文件——`sdd/flow/gate_lock.py`、`sdd/flow/writer_guard.py`、本任务书；与完成区「修改文件」逐项一致，无越界/漏提/多提，未触碰其它共享文件；`sdd/flow/` 无 `.manifests.toml`（仅修改既有文件，非增删改名，无清单变更）。
+- 门控/抽核：`check_knowledge_refs.py` rc=0（0 具体 `.work/**` 引用、0 悬空小节级互指）；`py_compile gate_lock.py writer_guard.py` rc=0；`gate_lock.py --self-test` rc=0（15/15 PASS）；`writer_guard.py --self-test` rc=0（21/21 PASS）。
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（均在任务 worktree 根执行，退出码为命令自身）：
+
+- `python3 -m py_compile sdd/flow/gate_lock.py sdd/flow/writer_guard.py` → rc=0
+- `python3 sdd/flow/gate_lock.py --self-test` → rc=0，`self-test: 15/15 PASS`（S6/S7/S8/S9/S10 全 PASS）
+- `python3 sdd/flow/writer_guard.py --self-test` → rc=0，`self-test: 21/21 PASS`（signal-forward/TERM-ignore/SIGHUP/normal-rc/hard-kill 全 PASS）
+- `python3 sdd/flow/check_writer_guards.py` → rc=0，`check-writer-guards: 35/35 PASS`
+- `make check-knowledge-refs` → rc=0（0 具体 `.work/**` 引用、0 悬空小节级互指）
+- `python3 sdd/flow/check_task_number_refs.py --check` → rc=0（0 hits）
+- `python3 sdd/flow/check_milestone_residue.py --check` → rc=0（0 hits）
+- 运行期证据目录内的 `run.sh`（默认+注入）→ rc=0，`summary: PASS=44 FAIL=0`；默认段 44 项全 PASS（含主工作树拒绝 rc=2、变更集仅声明文件、无临时残留）；注入段独立 phase 目录红→`cp`+md5 还原→回绿
+- 主工作树执行同一 `run.sh` → rc=2（`refusing to run in the main worktree`）
+- reviewer 独立注入（改 `gate_lock.py` `_run_child` 收信号即 break、跳过 drain）→ `gate_lock.py --self-test` rc=1（12/15 PASS，S6/S7/S7b FAIL）；`cp`+md5 还原后 md5 一致，`gate_lock.py --self-test` rc=0（15/15 PASS）
+
+**约束核验**：
+
+- 变更集仅 `sdd/flow/gate_lock.py`、`sdd/flow/writer_guard.py`、本任务书（`git status --porcelain -uall` ∪ `$BASE..HEAD` 实测 3 文件，与完成区「修改文件」逐项一致）✅
+- 进程组启动（`start_new_session=True`）、TERM/INT/HUP 转发与有界等待（`SIGNAL_GRACE=2.0`，超时升级 SIGKILL）、清理后释锁/删记录（`finally` 在 `_run_child` 返回后执行）✅
+- 锁 fd 可继承（`os.set_inheritable(fd, True)`）、writer child pid 存活判定（`_orphan_child` + `child_pid_start`）✅
+- 正常 rc 传播（S9/12）、nested（S1）、`--allow-concurrent`（W1b）不回归 ✅
+- 按 PID/进程组精确清理（`reap` 用 `os.killpg(pgid, SIGKILL)` + `os.kill(pid, SIGKILL)`）✅
+- 无任务号/日期/辩解型注释（`git diff` 新增行 grep 无命中）✅
+- 无运行期路径（任务书 `check_knowledge_refs` rc=0）✅
+- 不 commit/push ✅
+
+**判决**：Accepted
+
+### 第 1 轮 architect 交叉复核
+
+- 独立重跑（均在任务 worktree 根执行，退出码为命令自身）：
+  - `python3 sdd/flow/gate_lock.py --self-test` → rc=0，`self-test: 15/15 PASS`
+  - `python3 sdd/flow/writer_guard.py --self-test` → rc=0，`self-test: 21/21 PASS`
+  - `python3 sdd/flow/check_writer_guards.py` → rc=0，`check-writer-guards: 35/35 PASS`
+  - `make check-knowledge-refs` → rc=0（0 具体 `.work/**` 引用、0 悬空小节级互指）
+  - `python3 sdd/flow/check_task_number_refs.py --check` → rc=0
+  - `python3 sdd/flow/check_milestone_residue.py --check` → rc=0
+- 变更集对账：`git diff --name-only fefafdf8c..HEAD` 与 `git status --porcelain -uall` 均仅 3 文件（`sdd/flow/gate_lock.py`、`sdd/flow/writer_guard.py`、本任务书），与完成区「修改文件」逐项一致；`sdd/flow/` 无 `.manifests.toml`（仅改既有文件，无清单变更），根 `[gate].dir_guard_roots` 不含 `sdd/flow`，无越界/共享产物影响。
+- 补丁内容抽核：`start_new_session=True` 建进程组、TERM/INT/HUP 转发 + `SIGNAL_GRACE=2.0` 有界 drain 后 SIGKILL、锁 fd `os.set_inheritable(True)`、writer record 记 `child_pid`/`child_pid_start` 且 `_orphan_child` fail-closed、按 pid/pgid 精确清理；与验收标准逐条对应，reviewer 判决未遗漏关键项。
+- 判决：Accepted（未发现阻断问题，确认 reviewer 第 1 轮验收 Accepted 有效）。
