@@ -29,7 +29,7 @@
 | `buildmi` | 任意后端 C++ 补丁中 `BuildMI(...)` 调用里的 `DADAO::<def>` 常量（含帧处理/寄存器分配等 post-ISel 发射，ISS-327 ③） | `DADAO*.cpp.patch` |
 | `synonym` | `.td` def 与记录**编码身份相同但助记符不同**时按编码身份互认（ISS-327 ②） | 全 `.td` 补丁 |
 
-现场统计：证据条数 = buildmi 64 + isel-cpp 65 + pat 293 + pat-args 8 + pseudo 19；判「用得上」的记录 **202** 条。
+现场统计：证据条数 = buildmi 75 + isel-cpp 65 + pat 293 + pat-args 8 + pseudo 19；判「用得上」的记录 **203** 条。
 
 ### 提取方法的局限（盲区披露）
 
@@ -48,9 +48,9 @@
 
 | id | mnemonic | format | scope | ①汇编器 | ②ISel | 证据 |
 |---|---|---|---|---|---|---|
-| `add.o_orrr_bbd` | `add.o` | `orrr` | `m1` | accept | yes | buildmi:DADAORegisterInfo.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:167:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:609:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:636:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:690:add_o_bbd |
+| `add.o_orrr_bbd` | `add.o` | `orrr` | `m1` | accept | yes | buildmi:DADAORegisterInfo.cpp.patch:205:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:167:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:203:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:609:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:636:add_o_bbd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:690:add_o_bbd |
 | `add.sb_orrr_rd` | `add.sb` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:568:add_sb;pat:DADAOCodeGen.td.patch:615:add_sb |
-| `add.si_riii_rb` | `add.si` | `riii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:194:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:373:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:498:add_si_rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:272:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:222:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:272:add_si_rb |
+| `add.si_riii_rb` | `add.si` | `riii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:221:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:400:add_si_rb;buildmi:DADAOFrameLowering.cpp.patch:601:add_si_rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:272:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:224:add_si_rb;buildmi:DADAORegisterInfo.cpp.patch:274:add_si_rb |
 | `add.si_riii_rd` | `add.si` | `riii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:316:add_si_rd;pseudo:DADAOCodeGen.td.patch:363:add_si_rd:ADD_IMM_PSEUDO |
 | `add.so_rrrr_rd` | `add.so` | `rrrr` | `m1` | accept | no | — |
 | `add.st_orrr_rd` | `add.st` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:566:add_st;pat:DADAOCodeGen.td.patch:595:add_st |
@@ -65,11 +65,11 @@
 | `andn.w_rwii_rd` | `andn.w` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:366:andn_w_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:andn_w_rd:CONST_WYDE |
 | `br.eq_rrii_rd` | `br.eq` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:916:br_eq_rd |
 | `br.n_riii_rd` | `br.n` | `riii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:910:br_n_rd |
-| `br.ne_rrii_rd` | `br.ne` | `rrii` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3185:br_ne_rd;isel-cpp:DADAOISelLowering.cpp.patch:3185:br_ne_rd;pat:DADAOCodeGen.td.patch:917:br_ne_rd |
+| `br.ne_rrii_rd` | `br.ne` | `rrii` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3275:br_ne_rd;isel-cpp:DADAOISelLowering.cpp.patch:3275:br_ne_rd;pat:DADAOCodeGen.td.patch:917:br_ne_rd |
 | `br.nn_riii_rd` | `br.nn` | `riii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:911:br_nn_rd |
 | `br.np_riii_rd` | `br.np` | `riii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:913:br_np_rd |
 | `br.nz_riii_rb` | `br.nz` | `riii` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:883:br_nz_rb |
-| `br.nz_riii_rd` | `br.nz` | `riii` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3196:br_nz_rd;isel-cpp:DADAOISelLowering.cpp.patch:3196:br_nz_rd;pat:DADAOCodeGen.td.patch:909:br_nz_rd |
+| `br.nz_riii_rd` | `br.nz` | `riii` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3286:br_nz_rd;isel-cpp:DADAOISelLowering.cpp.patch:3286:br_nz_rd;pat:DADAOCodeGen.td.patch:909:br_nz_rd |
 | `br.p_riii_rd` | `br.p` | `riii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:912:br_p_rd |
 | `br.z_riii_rb` | `br.z` | `riii` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:882:br_z_rb |
 | `br.z_riii_rd` | `br.z` | `riii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:908:br_z_rd |
@@ -111,7 +111,7 @@
 | `escape_ciii_cfx` | `escape` | `ciii` | `m1` | accept | no | — |
 | `ext.so_orri_rd` | `ext.so` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:334:ext_so_orri;pat:DADAOCodeGen.td.patch:686:ext_so_orri;pat:DADAOCodeGen.td.patch:687:ext_so_orri;pat:DADAOCodeGen.td.patch:688:ext_so_orri;pat:DADAOCodeGen.td.patch:689:ext_so_orri;pat:DADAOCodeGen.td.patch:690:ext_so_orri;pat:DADAOCodeGen.td.patch:691:ext_so_orri;pat:DADAOCodeGen.td.patch:733:ext_so_orri;pat:DADAOCodeGen.td.patch:734:ext_so_orri;pat:DADAOCodeGen.td.patch:735:ext_so_orri;pat:DADAOCodeGen.td.patch:740:ext_so_orri;pat:DADAOCodeGen.td.patch:744:ext_so_orri;pat:DADAOCodeGen.td.patch:746:ext_so_orri;pat:DADAOCodeGen.td.patch:748:ext_so_orri;pat:DADAOCodeGen.td.patch:754:ext_so_orri;pat:DADAOCodeGen.td.patch:756:ext_so_orri;pat:DADAOCodeGen.td.patch:758:ext_so_orri |
 | `ext.so_orrr_rd` | `ext.so` | `orrr` | `m1` | accept | no | — |
-| `ext.uo_orri_rd` | `ext.uo` | `orri` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3177:ext_uo_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:335:ext_uo_orri;isel-cpp:DADAOISelLowering.cpp.patch:3177:ext_uo_orri;pat:DADAOCodeGen.td.patch:672:ext_uo_orri;pat:DADAOCodeGen.td.patch:673:ext_uo_orri;pat:DADAOCodeGen.td.patch:674:ext_uo_orri;pat:DADAOCodeGen.td.patch:675:ext_uo_orri;pat:DADAOCodeGen.td.patch:676:ext_uo_orri;pat:DADAOCodeGen.td.patch:677:ext_uo_orri;pat:DADAOCodeGen.td.patch:679:ext_uo_orri;pat:DADAOCodeGen.td.patch:680:ext_uo_orri;pat:DADAOCodeGen.td.patch:681:ext_uo_orri;pat:DADAOCodeGen.td.patch:682:ext_uo_orri;pat:DADAOCodeGen.td.patch:683:ext_uo_orri;pat:DADAOCodeGen.td.patch:684:ext_uo_orri;pat:DADAOCodeGen.td.patch:695:ext_uo_orri;pat:DADAOCodeGen.td.patch:696:ext_uo_orri;pat:DADAOCodeGen.td.patch:697:ext_uo_orri;pat:DADAOCodeGen.td.patch:698:ext_uo_orri;pat:DADAOCodeGen.td.patch:699:ext_uo_orri;pat:DADAOCodeGen.td.patch:700:ext_uo_orri;pat:DADAOCodeGen.td.patch:706:ext_uo_orri;pat:DADAOCodeGen.td.patch:708:ext_uo_orri;pat:DADAOCodeGen.td.patch:710:ext_uo_orri |
+| `ext.uo_orri_rd` | `ext.uo` | `orri` | `m1` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3267:ext_uo_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:335:ext_uo_orri;isel-cpp:DADAOISelLowering.cpp.patch:3267:ext_uo_orri;pat:DADAOCodeGen.td.patch:672:ext_uo_orri;pat:DADAOCodeGen.td.patch:673:ext_uo_orri;pat:DADAOCodeGen.td.patch:674:ext_uo_orri;pat:DADAOCodeGen.td.patch:675:ext_uo_orri;pat:DADAOCodeGen.td.patch:676:ext_uo_orri;pat:DADAOCodeGen.td.patch:677:ext_uo_orri;pat:DADAOCodeGen.td.patch:679:ext_uo_orri;pat:DADAOCodeGen.td.patch:680:ext_uo_orri;pat:DADAOCodeGen.td.patch:681:ext_uo_orri;pat:DADAOCodeGen.td.patch:682:ext_uo_orri;pat:DADAOCodeGen.td.patch:683:ext_uo_orri;pat:DADAOCodeGen.td.patch:684:ext_uo_orri;pat:DADAOCodeGen.td.patch:695:ext_uo_orri;pat:DADAOCodeGen.td.patch:696:ext_uo_orri;pat:DADAOCodeGen.td.patch:697:ext_uo_orri;pat:DADAOCodeGen.td.patch:698:ext_uo_orri;pat:DADAOCodeGen.td.patch:699:ext_uo_orri;pat:DADAOCodeGen.td.patch:700:ext_uo_orri;pat:DADAOCodeGen.td.patch:706:ext_uo_orri;pat:DADAOCodeGen.td.patch:708:ext_uo_orri;pat:DADAOCodeGen.td.patch:710:ext_uo_orri |
 | `ext.uo_orrr_rd` | `ext.uo` | `orrr` | `m1` | accept | no | — |
 | `fence_ciii_cfx` | `fence` | `ciii` | `m9` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:826:fence |
 | `fo2ft_orri_rf` | `fo2ft` | `orri` | `fp` | accept | yes | pat:DADAOCodeGen.td.patch:1187:fo2ft_orri_rf |
@@ -163,7 +163,7 @@
 | `jump_iiii_rb` | `jump` | `iiii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:743:jump_iiii;buildmi:DADAOInstrInfo.cpp.patch:763:jump_iiii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:811:tailjmp_iiii;pat:DADAOCodeGen.td.patch:968:jump_iiii |
 | `jump_rrii_rb` | `jump` | `rrii` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:699:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:721:jump_rrii;isel-cpp:DADAOISelDAGToDAG.cpp.patch:811:tailjmp_rrii |
 | `ld.o_rrii_ra` | `ld.o` | `rrii` | `m1` | accept | no | — |
-| `ld.o_rrii_rb` | `ld.o` | `rrii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:466:ld_o_rb;buildmi:DADAOInstrInfo.cpp.patch:493:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:175:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:692:ld_o_rb |
+| `ld.o_rrii_rb` | `ld.o` | `rrii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:554:ld_o_rb;buildmi:DADAOFrameLowering.cpp.patch:559:ld_o_rb;buildmi:DADAOInstrInfo.cpp.patch:493:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:175:ld_o_rb;isel-cpp:DADAOISelDAGToDAG.cpp.patch:692:ld_o_rb |
 | `ld.o_rrii_rd` | `ld.o` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:804:ld_o_rd |
 | `ld.o_rrii_rf` | `ld.o` | `rrii` | `fp` | accept | yes | pat:DADAOCodeGen.td.patch:1175:ld_o_rrii_rf |
 | `ld.sb_rrii_rd` | `ld.sb` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:811:ld_sb_rd;pat:DADAOCodeGen.td.patch:848:ld_sb_rd;pat:DADAOCodeGen.td.patch:849:ld_sb_rd |
@@ -184,16 +184,16 @@
 | `ldm.ub_rrri_rd` | `ldm.ub` | `rrri` | `m1` | accept | no | — |
 | `ldm.ut_rrri_rd` | `ldm.ut` | `rrri` | `m1` | accept | no | — |
 | `ldm.uw_rrri_rd` | `ldm.uw` | `rrri` | `m1` | accept | no | — |
-| `lr.b.an_orrr_rd` | `lr.b.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3093:lr_b_an |
+| `lr.b.an_orrr_rd` | `lr.b.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3183:lr_b_an |
 | `lr.b.ar_orrr_rd` | `lr.b.ar` | `orrr` | `m9` | accept | no | — |
 | `lr.b.nn_orrr_rd` | `lr.b.nn` | `orrr` | `m9` | accept | no | — |
-| `lr.o.an_orrr_rd` | `lr.o.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3108:lr_o_an |
+| `lr.o.an_orrr_rd` | `lr.o.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3198:lr_o_an |
 | `lr.o.ar_orrr_rd` | `lr.o.ar` | `orrr` | `m9` | accept | no | — |
 | `lr.o.nn_orrr_rd` | `lr.o.nn` | `orrr` | `m9` | accept | no | — |
-| `lr.t.an_orrr_rd` | `lr.t.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3103:lr_t_an |
+| `lr.t.an_orrr_rd` | `lr.t.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3193:lr_t_an |
 | `lr.t.ar_orrr_rd` | `lr.t.ar` | `orrr` | `m9` | accept | no | — |
 | `lr.t.nn_orrr_rd` | `lr.t.nn` | `orrr` | `m9` | accept | no | — |
-| `lr.w.an_orrr_rd` | `lr.w.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3098:lr_w_an |
+| `lr.w.an_orrr_rd` | `lr.w.an` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3188:lr_w_an |
 | `lr.w.ar_orrr_rd` | `lr.w.ar` | `orrr` | `m9` | accept | no | — |
 | `lr.w.nn_orrr_rd` | `lr.w.nn` | `orrr` | `m9` | accept | no | — |
 | `mul.sb_orrr_rd` | `mul.sb` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:574:mul_sb;pat:DADAOCodeGen.td.patch:619:mul_sb |
@@ -208,12 +208,12 @@
 | `or.w_rwii_rb` | `or.w` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:401:or_w_rb;buildmi:DADAOInstrInfo.cpp.patch:402:or_w_rb;buildmi:DADAOInstrInfo.cpp.patch:439:or_w_rb;buildmi:DADAOInstrInfo.cpp.patch:440:or_w_rb;buildmi:DADAOInstrInfo.cpp.patch:458:or_w_rb;buildmi:DADAOInstrInfo.cpp.patch:459:or_w_rb |
 | `or.w_rwii_rd` | `or.w` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:133:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:372:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:420:or_w_rd;buildmi:DADAOInstrInfo.cpp.patch:421:or_w_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:or_w_rd:CONST_WYDE |
 | `ra2rd_orri_ra` | `ra2rd` | `orri` | `m1` | accept | no | — |
-| `rb2rb_orri_rb` | `rb2rb` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:369:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:431:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:462:rb2rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:269:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:218:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:227:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:269:rb2rb |
-| `rb2rd_orri_rb` | `rb2rd` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:633:rb2rd |
+| `rb2rb_orri_rb` | `rb2rb` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:396:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:471:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:491:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:524:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:565:rb2rb;buildmi:DADAOFrameLowering.cpp.patch:569:rb2rb;buildmi:DADAOLoadStoreOptimizer.cpp.patch:269:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:220:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:229:rb2rb;buildmi:DADAORegisterInfo.cpp.patch:271:rb2rb |
+| `rb2rd_orri_rb` | `rb2rd` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:505:rb2rd;isel-cpp:DADAOISelDAGToDAG.cpp.patch:633:rb2rd |
 | `rd2ra_orri_ra` | `rd2ra` | `orri` | `m1` | accept | no | — |
-| `rd2rb_orri_rb` | `rd2rb` | `orri` | `m1` | accept | no | — |
+| `rd2rb_orri_rb` | `rd2rb` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:517:rd2rb |
 | `rd2rd_orri_rd` | `rd2rd` | `orri` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:315:rd2rd;pseudo:DADAOCodeGen.td.patch:363:rd2rd:ADD_IMM_PSEUDO |
-| `rd2rf_orri_rf` | `rd2rf` | `orri` | `fp` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3069:rd2rf_orri_rf;isel-cpp:DADAOISelDAGToDAG.cpp.patch:375:rd2rf_orri_rf;isel-cpp:DADAOISelLowering.cpp.patch:3069:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:715:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1009:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1025:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1213:rd2rf_orri_rf |
+| `rd2rf_orri_rf` | `rd2rf` | `orri` | `fp` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3159:rd2rf_orri_rf;isel-cpp:DADAOISelDAGToDAG.cpp.patch:375:rd2rf_orri_rf;isel-cpp:DADAOISelLowering.cpp.patch:3159:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:715:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1009:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1025:rd2rf_orri_rf;pat:DADAOCodeGen.td.patch:1213:rd2rf_orri_rf |
 | `rem.sb_orrr_rd` | `rem.sb` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:587:rem_sb;pat:DADAOCodeGen.td.patch:624:rem_sb |
 | `rem.so_orrr_rd` | `rem.so` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:552:rem_so |
 | `rem.st_orrr_rd` | `rem.st` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:585:rem_st;pat:DADAOCodeGen.td.patch:604:rem_st |
@@ -237,25 +237,25 @@
 | `rol.t_orrr_rd` | `rol.t` | `orrr` | `m9` | accept | no | — |
 | `rol.w_orri_rd` | `rol.w` | `orri` | `m9` | accept | no | — |
 | `rol.w_orrr_rd` | `rol.w` | `orrr` | `m9` | accept | no | — |
-| `sc.b.ar_orrr_rd` | `sc.b.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3094:sc_b_ar |
+| `sc.b.ar_orrr_rd` | `sc.b.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3184:sc_b_ar |
 | `sc.b.nn_orrr_rd` | `sc.b.nn` | `orrr` | `m9` | accept | no | — |
 | `sc.b.nr_orrr_rd` | `sc.b.nr` | `orrr` | `m9` | accept | no | — |
-| `sc.o.ar_orrr_rd` | `sc.o.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3109:sc_o_ar |
+| `sc.o.ar_orrr_rd` | `sc.o.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3199:sc_o_ar |
 | `sc.o.nn_orrr_rd` | `sc.o.nn` | `orrr` | `m9` | accept | no | — |
 | `sc.o.nr_orrr_rd` | `sc.o.nr` | `orrr` | `m9` | accept | no | — |
-| `sc.t.ar_orrr_rd` | `sc.t.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3104:sc_t_ar |
+| `sc.t.ar_orrr_rd` | `sc.t.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3194:sc_t_ar |
 | `sc.t.nn_orrr_rd` | `sc.t.nn` | `orrr` | `m9` | accept | no | — |
 | `sc.t.nr_orrr_rd` | `sc.t.nr` | `orrr` | `m9` | accept | no | — |
-| `sc.w.ar_orrr_rd` | `sc.w.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3099:sc_w_ar |
+| `sc.w.ar_orrr_rd` | `sc.w.ar` | `orrr` | `m9` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:3189:sc_w_ar |
 | `sc.w.nn_orrr_rd` | `sc.w.nn` | `orrr` | `m9` | accept | no | — |
 | `sc.w.nr_orrr_rd` | `sc.w.nr` | `orrr` | `m9` | accept | no | — |
 | `set.ow_rwii_rd` | `set.ow` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:348:set_ow_rd;buildmi:DADAOInstrInfo.cpp.patch:356:set_ow_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:set_ow_rd:CONST_WYDE |
-| `set.w_rwii_rf` | `set.w` | `rwii` | `fp` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3065:set_w_rwii_rf;isel-cpp:DADAOISelLowering.cpp.patch:3065:set_w_rwii_rf |
+| `set.w_rwii_rf` | `set.w` | `rwii` | `fp` | accept | yes | buildmi:DADAOISelLowering.cpp.patch:3155:set_w_rwii_rf;isel-cpp:DADAOISelLowering.cpp.patch:3155:set_w_rwii_rf |
 | `set.zw_rwii_rb` | `set.zw` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:400:set_zw_rb;buildmi:DADAOInstrInfo.cpp.patch:438:set_zw_rb;buildmi:DADAOInstrInfo.cpp.patch:457:set_zw_rb |
 | `set.zw_rwii_rd` | `set.zw` | `rwii` | `m1` | accept | yes | buildmi:DADAOInstrInfo.cpp.patch:133:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:351:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:356:set_zw_rd;buildmi:DADAOInstrInfo.cpp.patch:419:set_zw_rd;buildmi:DADAOPointerPHIBank.cpp.patch:301:set_zw_rd:CONST_WYDE |
 | `shl.b_orri_rd` | `shl.b` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:518:shl_b_orri |
 | `shl.b_orrr_rd` | `shl.b` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:631:shl_b_orrr;pat:DADAOCodeGen.td.patch:645:shl_b_orrr |
-| `shl.o_orri_rd` | `shl.o` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:516:shl_o_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:688:shl_o_orri |
+| `shl.o_orri_rd` | `shl.o` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:513:shl_o_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:516:shl_o_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:688:shl_o_orri |
 | `shl.o_orrr_rd` | `shl.o` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:482:shl_o_orrr |
 | `shl.t_orri_rd` | `shl.t` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:517:shl_t_orri |
 | `shl.t_orrr_rd` | `shl.t` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:625:shl_t_orrr;pat:DADAOCodeGen.td.patch:643:shl_t_orrr |
@@ -271,7 +271,7 @@
 | `shr.sw_orrr_rd` | `shr.sw` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:630:shr_sw_orrr;pat:DADAOCodeGen.td.patch:650:shr_sw_orrr |
 | `shr.ub_orri_rd` | `shr.ub` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:523:shr_ub_orri |
 | `shr.ub_orrr_rd` | `shr.ub` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:632:shr_ub_orrr;pat:DADAOCodeGen.td.patch:648:shr_ub_orrr |
-| `shr.uo_orri_rd` | `shr.uo` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:521:shr_uo_orri |
+| `shr.uo_orri_rd` | `shr.uo` | `orri` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:509:shr_uo_orri;isel-cpp:DADAOISelDAGToDAG.cpp.patch:521:shr_uo_orri |
 | `shr.uo_orrr_rd` | `shr.uo` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:483:shr_uo_orrr |
 | `shr.ut_orri_rd` | `shr.ut` | `orri` | `m1` | accept | yes | isel-cpp:DADAOISelDAGToDAG.cpp.patch:522:shr_ut_orri |
 | `shr.ut_orrr_rd` | `shr.ut` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:626:shr_ut_orrr;pat:DADAOCodeGen.td.patch:646:shr_ut_orrr |
@@ -279,7 +279,7 @@
 | `shr.uw_orrr_rd` | `shr.uw` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:629:shr_uw_orrr;pat:DADAOCodeGen.td.patch:647:shr_uw_orrr |
 | `st.b_rrii_rd` | `st.b` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:812:st_b_rd;pat:DADAOCodeGen.td.patch:813:st_b_rd;pat:DADAOCodeGen.td.patch:814:st_b_rd;pat:DADAOCodeGen.td.patch:840:st_b_rd |
 | `st.o_rrii_ra` | `st.o` | `rrii` | `m1` | accept | no | — |
-| `st.o_rrii_rb` | `st.o` | `rrii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:418:st_o_rb |
+| `st.o_rrii_rb` | `st.o` | `rrii` | `m1` | accept | yes | buildmi:DADAOFrameLowering.cpp.patch:455:st_o_rb;buildmi:DADAOFrameLowering.cpp.patch:462:st_o_rb;buildmi:DADAOFrameLowering.cpp.patch:477:st_o_rb;buildmi:DADAOFrameLowering.cpp.patch:483:st_o_rb |
 | `st.o_rrii_rd` | `st.o` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:805:st_o_rd |
 | `st.o_rrii_rf` | `st.o` | `rrii` | `fp` | accept | yes | pat:DADAOCodeGen.td.patch:1177:st_o_rrii_rf |
 | `st.t_rrii_rd` | `st.t` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:827:st_t_rd;pat:DADAOCodeGen.td.patch:842:st_t_rd |
@@ -287,9 +287,9 @@
 | `st.w_rrii_rd` | `st.w` | `rrii` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:820:st_w_rd;pat:DADAOCodeGen.td.patch:821:st_w_rd;pat:DADAOCodeGen.td.patch:841:st_w_rd |
 | `stm.b_rrri_rd` | `stm.b` | `rrri` | `m1` | accept | no | — |
 | `stm.o_rrri_ra` | `stm.o` | `rrri` | `m1` | accept | no | — |
-| `stm.o_rrri_rb` | `stm.o` | `rrri` | `m1` | accept | yes | buildmi:DADAOLoadStoreOptimizer.cpp.patch:286:stm_o_rb;isel-cpp:DADAOISelLowering.cpp.patch:1322:stm_o_rb |
-| `stm.o_rrri_rd` | `stm.o` | `rrri` | `m1` | accept | yes | buildmi:DADAOLoadStoreOptimizer.cpp.patch:285:stm_o_rd;isel-cpp:DADAOISelLowering.cpp.patch:1320:stm_o_rd |
-| `stm.o_rrri_rf` | `stm.o` | `rrri` | `fp` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:1324:stm_o_rrri_rf |
+| `stm.o_rrri_rb` | `stm.o` | `rrri` | `m1` | accept | yes | buildmi:DADAOLoadStoreOptimizer.cpp.patch:286:stm_o_rb;isel-cpp:DADAOISelLowering.cpp.patch:1373:stm_o_rb |
+| `stm.o_rrri_rd` | `stm.o` | `rrri` | `m1` | accept | yes | buildmi:DADAOLoadStoreOptimizer.cpp.patch:285:stm_o_rd;isel-cpp:DADAOISelLowering.cpp.patch:1371:stm_o_rd |
+| `stm.o_rrri_rf` | `stm.o` | `rrri` | `fp` | accept | yes | isel-cpp:DADAOISelLowering.cpp.patch:1375:stm_o_rrri_rf |
 | `stm.t_rrri_rd` | `stm.t` | `rrri` | `m1` | accept | no | — |
 | `stm.t_rrri_rf` | `stm.t` | `rrri` | `fp` | accept | no | — |
 | `stm.w_rrri_rd` | `stm.w` | `rrri` | `m1` | accept | no | — |
@@ -312,13 +312,13 @@
 | `xnor.o_orrr_rd` | `xnor.o` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:464:xnor_o |
 | `xor.o_orrr_rd` | `xor.o` | `orrr` | `m1` | accept | yes | pat:DADAOCodeGen.td.patch:455:xor_o |
 
-## 3. 缺口汇总（未被 ISel 使用，61 条）
+## 3. 缺口汇总（未被 ISel 使用，60 条）
 
 候选优化面（供后续里程碑参考）。按性质分四类（现场统计）：
 
 1. **真缺口·候补优化面**（`scope != excluded`，且后端 ISel/post-ISel 均未引用，且非汇编层/特权族）：**54** 条 —— ISA 有、后端一次都没发射，最有价值。
 2. **真缺口·汇编层/特权族**（同上但 `format ∈ {crrr, ciii}` 或助记符 ∈ {fence, swym}，机械判据）：**5** 条 —— 经 cfx 访问/内联汇编/占位语义使用，不经 ISel 选入属预期。
-3. **仅 post-ISel 引用**（伪指令展开/帧/寄存器分配会发射，非 ISel 选入）：**2** 条。
+3. **仅 post-ISel 引用**（伪指令展开/帧/寄存器分配会发射，非 ISel 选入）：**1** 条。
 
 ### 3.1 真缺口·候补优化面（54 条）
 
@@ -389,11 +389,10 @@
 | `swym_oiii_imm` | `swym` | `oiii` | `m1` |
 | `trap_ciii_cfx` | `trap` | `ciii` | `m1` |
 
-### 3.3 仅 post-ISel 引用（2 条）
+### 3.3 仅 post-ISel 引用（1 条）
 
 | id | mnemonic | format | scope |
 |---|---|---|---|
-| `rd2rb_orri_rb` | `rd2rb` | `orri` | `m1` |
 | `rf2rf_orri_rf` | `rf2rf` | `orri` | `fp` |
 
 ### 3.4 scope: excluded（未实现）（0 条）
