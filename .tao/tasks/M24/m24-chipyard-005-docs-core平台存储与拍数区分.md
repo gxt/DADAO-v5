@@ -25,7 +25,7 @@
    - `docs/core-wuqing-microarch.md`：前言/约束/附录 F 明确 Tiny/Vast 两套存储与流水行为；补平台存储能力对照表（Tiny SRAM 直连 vs Vast PA RAM + PTW + 64 KiB L1 I/D + 64 KiB mode SRAM 等）与拍数影响说明；确保 §1–§7 的 Tiny 口径不被误读为 Vast。
    - `docs/core-gewu-machine-state.md`：补/校正平台存储与拍数章节（Tiny vs Vast 存储、cache/PTW、取指/访存差异与实测引用；与 `core-wuming-*`、`core-wuqing-*` 一致；时间源待裁口径若 `m24-chipyard-004` 已改则随其口径）。
    - `docs/core-gewu-structure-rocket.md`：如涉及 Vast 约束/路径，明确平台范围与存储前提；补指针到平台对照，不改结构设计结论。
-   - `docs/core-implementation-tiers.md`：把平台轴（Tiny/Vast）存储能力（cache/MMU/PTW/SRAM 几何）与拍数差异指向对应周期册，避免读者只看核型号不看平台。
+   - `docs/core-implementation-tiers.md`：把平台轴（Tiny/Vast）存储能力（cache/MMU/PTW/SRAM 几何）与拍数差异指向对应周期册，避免读者只看核型号不看平台；同时修正过时状态描述（gem5 现行为 `AtomicSimpleCPU` 功能参考 + `MinorCPU` 时序参考，`TimingSimpleCPU` 已退役；`wuqing` 已有 RTL，`wuxing` 尚无 RTL）。
 3. **数值与真源纪律**：所有拍数只引用现有实测/文档来源（`docs/core-wuming-latency-and-fmax.md`、`docs/core-wuqing-cycle-model.md`、`docs/core-gewu-machine-state.md` 现有实测/任务证据）并标口径/平台；没有实测的（如 Wuqing Vast 逐指令周期、Gewu 重整后 Vast 内存窗口拍数）明确写「未测/不得外推」，不编造；若发现现有文档数值互相矛盾，按最强实测证据统一并在任务书列出修正。
 4. **验证**：文档门控（`make check-knowledge-refs`、`check-index-blobs`、`check-dirs`、`check-manifests-guard`、`check_task_number_refs.py --check`、`docs/check_gewu_rocket_structure.py` 如涉及）rc=0；证据脚本落运行期证据目录 `run.sh` 默认段 rc=0（检查各册平台存储/拍数锚点、关键矛盾词已清除如「Vast 同 RTL」、无任务号/运行期路径）、注入（删/改一处平台区分或恢复旧矛盾表述 ⇒ 检查红）`cp`+md5 还原回绿、主工作树拒绝 rc=2、变更集 = 未提交 ∪ `$BASE..HEAD`。
 
