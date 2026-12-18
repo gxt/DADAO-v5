@@ -27,9 +27,179 @@
 #   sdd/flow/sync_node_artifacts.sh ics150,ics160,...
 #   REPO=/home/ubuntu/DADAO-v5 TOOLCHAIN=0 sdd/flow/sync_node_artifacts.sh ...
 #   DRY_RUN=1 ...                                            # 只打印计划
+#   sdd/flow/sync_node_artifacts.sh --self-test              # 隔离 stub 自检，不连节点
 #
 # 退出码: 0 = 全部节点逐件 md5 与主控机相同；非零 = 任一失败。
 set -euo pipefail
+
+# 每个节点后台 job 必须同时满足：退出码 0、日志非空、完成标记存在；
+# 完成标记只在整节点同步/校验/运行库检查全部通过后写入。
+self_test() {
+    local self_script base stub
+    self_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+    base=$(mktemp -d "${TMPDIR:-/tmp}/sync-node-selftest-XXXXXX")
+    trap 'rm -rf "$base"' RETURN
+    stub="$base/stub"
+    mkdir -p "$stub" "$base/tmp"
+
+    cat > "$stub/ssh" <<'STUB'
+#!/usr/bin/env bash
+set -u
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -o) shift 2 ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
+host="$1"; shift
+cmd="$*"
+if [ -n "${STUB_ABORT_HOST:-}" ] && [ "$host" = "$STUB_ABORT_HOST" ] && \
+   [ -n "${STUB_ABORT_PATTERN:-}" ] && [[ "$cmd" == *"$STUB_ABORT_PATTERN"* ]]; then
+    exit 255
+fi
+if [ -n "${STUB_KILL_HOST:-}" ] && [ "$host" = "$STUB_KILL_HOST" ] && \
+   [ -n "${STUB_KILL_PATTERN:-}" ] && [[ "$cmd" == *"$STUB_KILL_PATTERN"* ]]; then
+    kill -9 "$PPID"
+    exit 137
+fi
+cmd="${cmd//"$STUB_FAKE_REMOTE"/"$STUB_STATE/remote/$host"}"
+bash -c "$cmd"
+STUB
+    cat > "$stub/rsync" <<'STUB'
+#!/usr/bin/env bash
+set -u
+echo "$*" >> "$STUB_STATE/rsync.calls"
+args=("$@")
+src=""; dst=""
+for ((i = 0; i < ${#args[@]}; i++)); do
+    a="${args[$i]}"
+    case "$a" in
+        --exclude) i=$((i + 1)) ;;
+        --exclude=*|-a|--checksum|--delete) ;;
+        -*) ;;
+        *) if [ -z "$src" ]; then src="$a"; else dst="$a"; fi ;;
+    esac
+done
+host="${dst%%:*}"
+rpath="${dst#*:}"
+if [ -n "${STUB_RSYNC_FAIL_HOST:-}" ] && [ "$host" = "$STUB_RSYNC_FAIL_HOST" ]; then
+    exit 1
+fi
+target="${rpath/#"$STUB_FAKE_REMOTE"/"$STUB_STATE/remote/$host"}"
+if [ -d "$src" ]; then
+    mkdir -p "$target"
+    cp -a "$src"/. "$target"/
+else
+    mkdir -p "$target"
+    cp -a "$src" "$target"/
+fi
+STUB
+    chmod +x "$stub/ssh" "$stub/rsync"
+
+    ST_FAIL=0
+    st_check() {
+        if [ "$2" = "$3" ]; then
+            echo "self-test: OK $1"
+        else
+            echo "self-test: FAIL $1 (expected=$2 actual=$3)" >&2
+            ST_FAIL=1
+        fi
+    }
+    st_fixture() {
+        local name="$1" hosts="$2" h
+        local root="$base/$name"
+        mkdir -p "$root/repo/sdd/flow" "$root/state/remote"
+        cp "$self_script" "$root/repo/sdd/flow/sync_node_artifacts.sh"
+        chmod +x "$root/repo/sdd/flow/sync_node_artifacts.sh"
+        mkdir -p "$root/repo/.work/source/chipyard/sims/verilator"
+        printf 'tiny\n' > "$root/repo/.work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingTinyConfig"
+        printf 'vast\n' > "$root/repo/.work/source/chipyard/sims/verilator/simulator-chipyard.harness-WumingVastConfig"
+        mkdir -p "$root/repo/.dadao/tests/bootrom/tiny"
+        printf 'bootrom\n' > "$root/repo/.dadao/tests/bootrom/tiny/bootrom_tiny.bin"
+        mkdir -p "$root/repo/.dadao/host-tools" "$root/repo/.longrace/build" \
+            "$root/repo/.dadao/cross-toolchain/bin"
+        printf 'ht\n' > "$root/repo/.dadao/host-tools/keep.txt"
+        printf 'lr\n' > "$root/repo/.longrace/build/keep.txt"
+        printf 'tc\n' > "$root/repo/.dadao/cross-toolchain/bin/keep.txt"
+        IFS=',' read -ra st_hosts <<< "$hosts"
+        for h in "${st_hosts[@]}"; do
+            mkdir -p "$root/state/remote/$h/.work/conda/chipyard/riscv-tools/lib"
+        done
+        printf '%s\n' "$root"
+    }
+    st_run() {
+        local label="$1" root="$2" hosts="$3"; shift 3
+        local out="$base/$label.out"
+        ST_RC=0
+        env REPO=/fake-remote-node \
+            STUB_FAKE_REMOTE=/fake-remote-node \
+            STUB_STATE="$root/state" \
+            PATH="$stub:$PATH" \
+            TMPDIR="$base/tmp" \
+            "$@" \
+            bash "$root/repo/sdd/flow/sync_node_artifacts.sh" "$hosts" \
+            > "$out" 2>&1 || ST_RC=$?
+        ST_OUT="$out"
+    }
+    st_count() { grep -c "$1" "$ST_OUT" 2>/dev/null || true; }
+
+    local root loc_md5 rem_md5
+    root=$(st_fixture ok good1,good2)
+    st_run ok "$root" good1,good2
+    st_check "success:rc" 0 "$ST_RC"
+    st_check "success:PASS" 1 "$(st_count '^sync_node_artifacts: PASS$')"
+    loc_md5=$(md5sum "$root/repo/.dadao/tests/bootrom/tiny/bootrom_tiny.bin" | cut -d' ' -f1)
+    rem_md5=$(md5sum "$root/state/remote/good1/.dadao/tests/bootrom/tiny/bootrom_tiny.bin" 2>/dev/null | cut -d' ' -f1 || true)
+    st_check "success:remote-md5" "$loc_md5" "$rem_md5"
+    st_check "success:default-dirs" yes "$([ -f "$root/state/remote/good2/.longrace/build/keep.txt" ] && [ -f "$root/state/remote/good2/.dadao/cross-toolchain/bin/keep.txt" ] && echo yes || echo no)"
+
+    root=$(st_fixture sshfail bad,good)
+    st_run sshfail "$root" bad,good STUB_ABORT_HOST=bad STUB_ABORT_PATTERN='mkdir -p'
+    st_check "ssh-mid-fail:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "ssh-mid-fail:no-PASS" 0 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "ssh-mid-fail:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+    st_check "ssh-mid-fail:marker-missing" 1 "$(st_count 'completion marker missing: bad')"
+
+    root=$(st_fixture rsyncfail bad,good)
+    st_run rsyncfail "$root" bad,good STUB_RSYNC_FAIL_HOST=bad
+    st_check "rsync-fail:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "rsync-fail:no-PASS" 0 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "rsync-fail:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+
+    root=$(st_fixture killed killed,good)
+    st_run killed "$root" killed,good STUB_KILL_HOST=killed STUB_KILL_PATTERN='mkdir -p'
+    st_check "killed:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "killed:no-PASS" 0 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "killed:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+    st_check "killed:marker-missing" 1 "$(st_count 'completion marker missing: killed')"
+    st_check "killed:nonzero-exit" 1 "$(st_count 'node job exit: killed rc=137')"
+
+    root=$(st_fixture dryrun good1)
+    st_run dryrun "$root" good1 DRY_RUN=1
+    st_check "dryrun:rc" 0 "$ST_RC"
+    st_check "dryrun:PASS" 1 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "dryrun:no-rsync" 0 "$(if [ -f "$root/state/rsync.calls" ]; then wc -l < "$root/state/rsync.calls"; else echo 0; fi)"
+
+    root=$(st_fixture switches good1)
+    st_run switches "$root" good1 TOOLCHAIN=0 LONGRACE_PRIVATE=0
+    st_check "switches:rc" 0 "$ST_RC"
+    st_check "switches:PASS" 1 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "switches:no-longrace" no "$([ -e "$root/state/remote/good1/.longrace/build/keep.txt" ] && echo yes || echo no)"
+    st_check "switches:no-toolchain" no "$([ -e "$root/state/remote/good1/.dadao/cross-toolchain" ] && echo yes || echo no)"
+
+    if [ "$ST_FAIL" = "0" ]; then
+        echo "sync_node_artifacts --self-test: PASS"
+        return 0
+    fi
+    echo "sync_node_artifacts --self-test: FAIL" >&2
+    return 1
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+    self_test
+    exit $?
+fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -137,14 +307,15 @@ IFS=',' read -ra ARR <<< "$HOSTS"
 LOG_DIR=$(mktemp -d "${TMPDIR:-/tmp}/sync-node-XXXXXX")
 sync_one() {
     local host="$1"
+    local node_fail=0
     echo "---- $host"
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" true 2>/dev/null; then
-        echo "  ssh FAIL"; return
+        echo "  ssh FAIL"; return 1
     fi
     # 节点 chipyard env 根：优先 .work/conda/chipyard，否则树内 .conda-env
     env_rel=$(ssh -o BatchMode=yes "$host" \
         "if [ -d '$REMOTE_REPO/.work/conda/chipyard/riscv-tools/lib' ]; then echo .work/conda/chipyard; else echo $CY/.conda-env; fi" </dev/null) || env_rel=""
-    if [ -z "$env_rel" ]; then echo "  env probe FAIL"; return; fi
+    if [ -z "$env_rel" ]; then echo "  env probe FAIL"; return 1; fi
     echo "  chipyard env: $env_rel"
     mapfile -t ENTRIES < <(entries_for "$env_rel")
     # 只建真正要写的目录（逐件 rsync 不会自建父目录）
@@ -153,7 +324,9 @@ sync_one() {
         d="${e#*|}"; d="${d%/*}"
         case " ${dirs[*]-} " in *" $d "*) ;; *) dirs+=("$d");; esac
     done
-    ssh -o BatchMode=yes "$host" "mkdir -p $(printf "'$REMOTE_REPO/%s' " "${dirs[@]}")" </dev/null
+    if ! ssh -o BatchMode=yes "$host" "mkdir -p $(printf "'$REMOTE_REPO/%s' " "${dirs[@]}")" </dev/null; then
+        echo "  mkdir FAIL"; return 1
+    fi
     for e in "${ENTRIES[@]}"; do
         f="${e%%|*}"; dst="${e#*|}"
         src_md5=$(md5_local "$f")
@@ -166,9 +339,9 @@ sync_one() {
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $f -> $host:$REMOTE_REPO/${dst%/*}/"; continue; fi
         if rsync -a --checksum "$f" "$host:$REMOTE_REPO/${dst%/*}/" >/dev/null 2>&1; then
             after=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' | cut -d' ' -f1")
-            if [ "$after" = "$src_md5" ]; then echo "  synced+md5 OK: $dst"; else echo "  md5 MISMATCH: $dst"; fail=1; fi
+            if [ "$after" = "$src_md5" ]; then echo "  synced+md5 OK: $dst"; else echo "  md5 MISMATCH: $dst"; node_fail=1; fi
         else
-            echo "  rsync FAIL: $f"; fail=1
+            echo "  rsync FAIL: $f"; node_fail=1
         fi
     done
     for d in "${DIRS[@]}"; do
@@ -179,7 +352,7 @@ sync_one() {
         if rsync -a --checksum --delete "${RSYNC_EXCLUDES[@]}" "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
             echo "  synced dir: $d"
         else
-            echo "  rsync FAIL (dir): $d"; fail=1
+            echo "  rsync FAIL (dir): $d"; node_fail=1
         fi
     done
     # 逐件最终校验
@@ -190,7 +363,7 @@ sync_one() {
             a=$(md5_local "$f"); b=$(ssh -o BatchMode=yes "$host" "md5sum '$REMOTE_REPO/$dst' 2>/dev/null | cut -d' ' -f1" || true)
             [ -n "$a" ] && [ "$a" != "$b" ] && { echo "  verify FAIL: $dst"; ok=0; }
         done
-        [ "$ok" = "1" ] && echo "  verify: OK" || fail=1
+        [ "$ok" = "1" ] && echo "  verify: OK" || node_fail=1
         # 运行时库判据：仿真器内嵌的是**构建机**的绝对 RPATH，
         # 节点上必须用本机 env 目录的 LD_LIBRARY_PATH 才能解析。ldd 仍报
         # `not found` ⇒ chipyard 在 guest 跑起来前就以 rc=127 退出，arch 驱动读
@@ -200,12 +373,14 @@ sync_one() {
             miss=$(ssh -o BatchMode=yes "$host" \
                 "LD_LIBRARY_PATH='$REMOTE_REPO/$env_rel/riscv-tools/lib:$REMOTE_REPO/$env_rel/lib' ldd '$REMOTE_REPO/$sim' 2>&1 | grep -E 'not found|No such file'" || true)
             if [ -n "$miss" ]; then
-                echo "  runtime libs FAIL: $(basename "$sim"): $miss"; fail=1
+                echo "  runtime libs FAIL: $(basename "$sim"): $miss"; node_fail=1
             else
                 echo "  runtime libs OK: $(basename "$sim")"
             fi
         done
     fi
+    [ "$node_fail" = "0" ] || return 1
+    : > "$LOG_DIR/$host.done"
 }
 
 pids=()
@@ -213,10 +388,28 @@ for host in "${ARR[@]}"; do
     sync_one "$host" > "$LOG_DIR/$host.log" 2>&1 &
     pids+=($!)
 done
-wait "${pids[@]}"
-for host in "${ARR[@]}"; do
-    cat "$LOG_DIR/$host.log"
-    grep -q "FAIL" "$LOG_DIR/$host.log" && fail=1
+for i in "${!ARR[@]}"; do
+    host="${ARR[$i]}"
+    pid="${pids[$i]}"
+    log="$LOG_DIR/$host.log"
+    rc=0
+    wait "$pid" || rc=$?
+    if [ -f "$log" ]; then cat "$log"; fi
+    if [ ! -s "$log" ]; then
+        echo "  log missing/empty: $host"
+        fail=1
+    fi
+    if [ "$rc" != "0" ]; then
+        echo "  node job exit: $host rc=$rc"
+        fail=1
+    fi
+    if [ ! -f "$LOG_DIR/$host.done" ]; then
+        echo "  completion marker missing: $host"
+        fail=1
+    fi
+    if [ -f "$log" ] && grep -q "FAIL" "$log"; then
+        fail=1
+    fi
 done
 rm -rf "$LOG_DIR"
 
