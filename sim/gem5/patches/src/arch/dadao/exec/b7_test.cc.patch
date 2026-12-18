@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b7_test.cc b/src/arch/dadao/exec/b7_test.cc
 new file mode 100644
-index 0000000..fffe53f
+index 0000000..c381e35
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7_test.cc
-@@ -0,0 +1,2296 @@
+@@ -0,0 +1,2326 @@
 +/*
 + * DADAO gem5 B7 execution assertions.
 + *
@@ -1688,6 +1688,36 @@ index 0000000..fffe53f
 +    // 5 rem 2 = 1.
 +    ok = runRem("ftrem_orrr_rf", 0x40A00000ull, kFtTwo, r, f);
 +    check(ok && (r & 0xFFFFFFFF) == kFtOne, "ftrem 5 rem 2 = 1");
++    // |y|/2 < |x| < |y|: the nearest quotient is +-1 (sign flip).
++    ok = runRem("ftrem_orrr_rf", 0x3F400000ull, kFtOne, r, f);  // 0.75, 1
++    check(ok && (r & 0xFFFFFFFF) == 0xBE800000ull && f == 0,
++          "ftrem 0.75 rem 1 = -0.25");
++    ok = runRem("ftrem_orrr_rf", 0x40400000ull, 0x40800000ull, r, f);
++    check(ok && (r & 0xFFFFFFFF) == (kFtSign | kFtOne) && f == 0,
++          "ftrem 3 rem 4 = -1");
++    ok = runRem("ftrem_orrr_rf", 0x3F400000ull, 0xBF800000ull, r, f);
++    check(ok && (r & 0xFFFFFFFF) == 0xBE800000ull && f == 0,
++          "ftrem 0.75 rem -1 = -0.25");
++    // |x| == |y|/2 is a tie and n stays even (0): the result is x.
++    ok = runRem("ftrem_orrr_rf", 0x3F000000ull, kFtOne, r, f);
++    check(ok && (r & 0xFFFFFFFF) == 0x3F000000ull && f == 0,
++          "ftrem 0.5 rem 1 = 0.5 (tie to even n=0)");
++    ok = runRem("forem_orrr_rf", 0x3FE8000000000000ull,
++                0x3FF0000000000000ull, r, f);
++    check(ok && r == 0xBFD0000000000000ull && f == 0,
++          "forem 0.75 rem 1 = -0.25");
++    ok = runRem("forem_orrr_rf", 0x4008000000000000ull,
++                0x4010000000000000ull, r, f);
++    check(ok && r == 0xBFF0000000000000ull && f == 0,
++          "forem 3 rem 4 = -1");
++    ok = runRem("forem_orrr_rf", 0x4016000000000000ull,
++                0x4000000000000000ull, r, f);
++    check(ok && r == 0xBFE0000000000000ull && f == 0,
++          "forem 5.5 rem 2 = -0.5");
++    ok = runRem("forem_orrr_rf", 0x3FE0000000000000ull,
++                0x3FF0000000000000ull, r, f);
++    check(ok && r == 0x3FE0000000000000ull && f == 0,
++          "forem 0.5 rem 1 = 0.5 (tie to even n=0)");
 +    ok = runRem("ftrem_orrr_rf", kFtOne, kFtInf, r, f);
 +    check(ok && (r & 0xFFFFFFFF) == kFtOne && f == 0,
 +          "ftrem x rem Inf = x (no flags)");

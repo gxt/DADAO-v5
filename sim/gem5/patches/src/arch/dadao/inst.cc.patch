@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/inst.cc b/src/arch/dadao/inst.cc
 new file mode 100644
-index 0000000..5028282
+index 0000000..4d41f29
 --- /dev/null
 +++ b/src/arch/dadao/inst.cc
-@@ -0,0 +1,1874 @@
+@@ -0,0 +1,1881 @@
 +// DADAO StaticInst: B0 skeleton + the B1-B7 execution dispatcher.
 +// execute() guards the batch and hands off to exec::dispatchBatch(),
 +// the single batch -> core mapping (exec/dispatch.cc).
@@ -709,8 +709,11 @@ index 0000000..5028282
 +    bool
 +    writeMem(uint64_t addr, const uint8_t *in, unsigned bytes) override
 +    {
-+        return accessMem(addr, const_cast<uint8_t *>(in), bytes, true,
-+                         Request::Flags(0));
++        if (!accessMem(addr, const_cast<uint8_t *>(in), bytes, true,
++                       Request::Flags(0)))
++            return false;
++        invalidatePeerReservations(tc, addr, bytes);
++        return true;
 +    }
 +
 +    void
@@ -1313,6 +1316,10 @@ index 0000000..5028282
 +                "complete %s pc=%#x elem=%u dst=%#x old=%#x new=%#x\n",
 +                mnemonic, tc->pcState().instAddr(), elem, access.dst + elem,
 +                old, value);
++    } else if (pkt != nullptr) {
++        // A committed store clears every other hart's reservation for the
++        // same exact address and width (contract-isa §LR-SC).
++        invalidatePeerReservations(tc, pkt->req->getVaddr(), access.width);
 +    }
 +
 +    if (isLastMicroop() && isa != nullptr)

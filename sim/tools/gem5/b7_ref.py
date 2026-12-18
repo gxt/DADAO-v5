@@ -1341,6 +1341,29 @@ def edge_vectors():
                       3: a, 4: b, 2: 0xAAAA000000000000}
                 add(inst_id, f"m{mode}-{pos}", {"rfhb": 2, "rfhc": 3,
                                                 "rfhd": 4}, rf)
+    # |y|/2 < |x| < |y| (nearest quotient +-1) and the exact |x| == |y|/2
+    # tie (n = 0).
+    for fmt, inst_id, pairs in (
+            ("ft", "ftrem_orrr_rf", [
+                (0x3F400000, 0x3F800000),           # 0.75 rem 1
+                (0x40400000, 0x40800000),           # 3 rem 4
+                (0x40B00000, 0x40000000),           # 5.5 rem 2
+                (0x3F000000, 0x3F800000),           # 0.5 rem 1 (tie)
+                (0x3F400000, 0xBF800000),           # 0.75 rem -1
+            ]),
+            ("fo", "forem_orrr_rf", [
+                (0x3FE8000000000000, 0x3FF0000000000000),
+                (0x4008000000000000, 0x4010000000000000),
+                (0x4016000000000000, 0x4000000000000000),
+                (0x3FE0000000000000, 0x3FF0000000000000),
+                (0x3FE8000000000000, 0xBFF0000000000000),
+            ])):
+        for mode in range(4):
+            for pos, (a, b) in enumerate(pairs):
+                rf = {0: (RF0_RESET & ~RF0_WRITABLE) | (mode << 32),
+                      3: a, 4: b, 2: 0xAAAA000000000000}
+                add(inst_id, f"band-m{mode}-{pos}", {"rfhb": 2, "rfhc": 3,
+                                                     "rfhd": 4}, rf)
     # ---- scaleB: the exponent range and the rdHD decoy -------------------
     for fmt, inst_id in (("ft", "ftsclb_orrr_rf"), ("fo", "fosclb_orrr_rf")):
         pool = edge_bits(fmt)
