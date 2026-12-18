@@ -377,7 +377,7 @@
 
 ## 7. 简单指令定义与拍数表
 
-**定义**：简单指令 = 取指 + 执行/写回，**不含**访存、乘除、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 0 项直接取指。
+**定义**：简单指令 = 取指 + 执行/写回，**不含**访存、除/余、FP、系统/cfx、RAS MemRAS。执行目标 1 拍（本册重整后的形态）；取指按第 4 节的 0 项直接取指。
 
 | 指令族 | 取指往返（Tiny/Vast） | 执行 | 单条实测 Tiny/Vast（0 项） | 备注 |
 | --- | --- | --- | --- | --- |
@@ -392,7 +392,8 @@
 | `swym N` | 3 / 4 | 1+N | 5+N / 6+N | 执行期不取中断 |
 | `call`/`ret`（RegRAS） | 3 / 4 | 1 | 5–6 / 6 | MemRAS 归访存，不在此表 |
 | `rd2rd`/`rb2rb`/`rf2rf` 等块复制 | 3 / 4 | 1+N | 5+N / 6+N | 逐拍写 1 个 |
-| 乘/除/余 | 不在此表 | 多周期 MCP | — | `mul`/`div`/`rem` 走 `start`/`done` |
+| 整数乘 `mul.*`（窄档） | 3 / 4 | 1（`mul.uo`/`mul.so` 双目的 2） | 5–6 / 5–6 | 组合 `WumingMul` 与 ALU 同在 `EXEC` 写回；双目的低半走 `sDual` |
+| 除/余 `div.*`/`rem.*` | 不在此表 | 多周期 MCP | — | `WumingDiv` 迭代移位减（`W+1`，走 `start`/`done`） |
 | FP 加减乘/FMA/转换/慢路径 | 不在此表 | 多周期 MCP | — | `ftfma`/`fofma` 三源在 2R1W 下读第三源多一拍 |
 | `ld`/`st`/`ldm`/`stm` | 不在此表 | `MemUnit` MCP | — | 见第 6 节 |
 | `trap`/`escape`/`cfx2rd`/`cfx2rc` | 不在此表 | 系统/cfx | — | 走 `GewuFile` 事件 |
@@ -475,7 +476,7 @@
 | GewuCacheMaint | GewuCacheMaint.scala | GewuCacheMaint | `sIdle` `sLineLook` `sLineDecide` `sLineWbStart` `sWbWait` `sScanRead` `sScanDecide` `sScanWbStart` `sScanWbWait` |
 | GewuPmem | GewuPmem.scala | GewuPmem | `sIdle` `sDstReq` `sDstWait` `sByte` `sSrcReq` `sSrcWait` `sPutReq` `sPutWait` |
 | GewuTime | GewuTime.scala | GewuTime | 无（自由运行计数器） |
-| WumingCore | WumingCore.scala | WumingCore | `sIdle` `sFreq` `sFwait` `sExec` `sTrap` `sSemi` `sExc` `sMreq` `sMwait` `sSlow` `sCopy` `sCls` `sFpSlow` `sXlate` `sFault` `sHalt` `sSwym` `sDiv` `sFma` `sFpAdd` `sFpMul` `sFpCvt` `sMul` `sCs` `sFmaSrc` `sDual` `sRedir` |
+| WumingCore | WumingCore.scala | WumingCore | `sIdle` `sFreq` `sFwait` `sExec` `sTrap` `sSemi` `sExc` `sMreq` `sMwait` `sSlow` `sCopy` `sCls` `sFpSlow` `sXlate` `sFault` `sHalt` `sSwym` `sDiv` `sFma` `sFpAdd` `sFpMul` `sFpCvt` `sCs` `sFmaSrc` `sDual` `sRedir` |
 <!-- RTL-RECON-END -->
 
 ### 11.4 现状事实

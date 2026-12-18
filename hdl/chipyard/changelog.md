@@ -694,6 +694,11 @@
 
 ## M24
 
+- **2026-12-18 `m24-chipyard-003`**
+  - 摘要：**wuming 回正轨窄档 1 拍运算（整数 ALU + 整数乘 `mul.*` 1 拍）**。`WumingMul` 由 5 级流水改为组合单拍（`Latency = 0`、`done := start`）；`WumingCore` 删除 `sMul` 状态与 `mulW*` 寄存（`Enum(27) → Enum(26)`），整数乘在 `EXEC` 经既有写回 mux 提交；`mul.uo`/`mul.so` 双目的在 `EXEC` 写高半、`sDual` 写低半（`dualW1Data` 按 `imulOp` 选低半），单目的/窄位 1 拍退休；`div/rem` 迭代 `WumingDiv`、FP 管线、转换与 `MemUnit` MCP 不变。`WumingALU` 注释同步。文档同步 `docs/core-wuming-cycle-model.md`、`docs/core-wuming-latency-and-fmax.md`（Tiny/Vast：`mul.uo` 7→2、窄位 6→1 执行拍；整条取指+执行 11→6/5），`docs/core-gewu-machine-state.md`（简单指令表与状态清单去 `sMul`）、`hdl/chipyard/README.md`；`sdd/data/wuming-cycles.yaml` 由生成器重同步。
+  - 摘要：**验证**：私有源树 Tiny/Vast 重建 rc=0；Tiny `tdd/inst` 全册 275/275 PASS；Vast `run_arch --cfx 4,5 --platforms qemu,chipyard` 26 case×2 PASS（1 既有 GAP）；`mul` 单元探针+扩展 962 PASS（8 个 `.S` 镜像与陈旧 oracle 的 6 项差异在改前共享仿真器同现属既有）；相邻 EXEC 实测：`mul.uo` Tiny 11→6、Vast hmon 11→6，`mul.uw/ub/ut` Tiny 10→5、Vast 10→5，执行/写回 7/6→2/1；`add.si`/`div.uo`/`ftadd`/`ftfma`/`ftdiv`/`ld.o`/`st.o` 不回归；注入「乘改回多周期」拍数红与「乘积位翻转」功能红均经重建红、`cp`+md5 还原重建回绿；`check-patch-tree`/`--source-state`/`check-index-blobs`/`check-component-changelog`/`check-dirs`/`check-knowledge-refs`/`check-manifests-guard`/`check_task_number_refs --check`/`check_milestone_residue --check` 均 rc=0；50 MHz 综合未重跑（KNOWN-GAP，沿用既有窄档 what-if 核组 +1.917 ns / 0 failing / LUT +357 / DSP +12 并记录可复现命令）。
+  - 执行者：engineer
+
 - **2026-12-16 `m24-chipyard-002`**
   - 摘要：**`WuqingMdu` FP 加减乘等待走独立 `fpAddMulLatency`**（`docs/core-wuqing-microarch.md` §1.3/§7、`docs/core-wuqing-cycle-model.md` §2/§2.5/§3/附录同步；用户裁定选 A）。`fpWait` 对 `ADD`/`SUB`/`MUL` 取 `fpAddMulLatency = 9`（= wuming B4 7 + wuqing 发射到结果寄存偏置 2，与 `fpCvtLatency`/`fpClassLatency`/`fpShortLatency` 同口径），FMA 保持 `fmaLatency = 13`、DIV/ROOT/REM 保持 `fpDivLatency = (32, 61)`、浅层 FP 保持 `fpShallowLat`；不改功能数据通路。补丁经私有源树重导出（1 份）。
   - 摘要：**验证**：275 镜像 `WuqingTinyTraceConfig` 重标 `ftadd`/`ftsub`/`ftmul`、`foadd`/`fosub`/`fomul` `first_write` 最小 11、中位 13（n=117），latency 中位 13（旧 34/36 与 63/65 作废）；总 span 3507716→3503093、解码 537679→537680（`ftsub` `SYS_EXIT` 后 1 条未退休 EX 记录）、平均 CPI 6.524→6.515；275/275 功能签名与旧基线/wuming golden 逐槽相同；注入恢复 `fpDivLatency` 误用经重建重标判红、`cp`+md5 还原重建回绿；`check-patch-tree` 0 problem、`make_patch` 幂等、L1 门控 rc=0。

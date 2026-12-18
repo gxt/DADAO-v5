@@ -270,7 +270,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 ## 整数执行
 
 - **结构**：`WumingCoreStub` 退役，改为 `WumingCore`（取指/执行状态机）+ `WumingRegFile`（`rd`/`rb` 双 bank，各 64×64；`rd0` 读 0、写丢弃，`rb0` 读**当前指令地址**且只读）+ `WumingDecoder`（格式/合法性/操作数选择）+ `WumingALU`（组合逻辑整数运算）+ `WumingDiv`（迭代移位减除法）。
-- **覆盖**：`orrr`/`orri`/`rrrr`/`riii`/`rrii`/`rwii`；SimRISC-04 的 `and/or/xor/xnor`、`shl/rol/shr.{uo,so}`、`ext.{uo,so}`、`cmp.{uo,so}`、`add.o/sub.o`（bbd/dbb）、`div/rem.{uo,so}`、`rrrr` 的 `add/sub/mul.{uo,so}`（128 位 `{hi,lo}`）；SimRISC-05 的 `add.si`（rd/rb）、`aip.si`、`cmp.uo` dbb；SimRISC-08 的 32 位同族（`.ut`/`.st`）。语义按规范（**不套 RISC-V**）：窄位宽结果按值语义零/符号扩展、**`rrrr` 无符号加减的高半是进位/借位（0 或 1）**、有符号加减的高半是 128 位和/差的高 64 位、乘法的两个变体都是完整 128 位积的高半、除零与 `INT_MIN/−1` 取规范定值。`div`/`rem` 由 `WumingDiv` 的恢复余数循环产生（`sDiv`，每拍一位，总 `W+1` 拍），`WumingALU` 不再含组合 `/`/`%`。
+- **覆盖**：`orrr`/`orri`/`rrrr`/`riii`/`rrii`/`rwii`；SimRISC-04 的 `and/or/xor/xnor`、`shl/rol/shr.{uo,so}`、`ext.{uo,so}`、`cmp.{uo,so}`、`add.o/sub.o`（bbd/dbb）、`div/rem.{uo,so}`、`rrrr` 的 `add/sub/mul.{uo,so}`（128 位 `{hi,lo}`）；SimRISC-05 的 `add.si`（rd/rb）、`aip.si`、`cmp.uo` dbb；SimRISC-08 的 32 位同族（`.ut`/`.st`）。语义按规范（**不套 RISC-V**）：窄位宽结果按值语义零/符号扩展、**`rrrr` 无符号加减的高半是进位/借位（0 或 1）**、有符号加减的高半是 128 位和/差的高 64 位、乘法的两个变体都是完整 128 位积的高半、除零与 `INT_MIN/−1` 取规范定值。`div`/`rem` 由 `WumingDiv` 的恢复余数循环产生（`sDiv`，每拍一位，总 `W+1` 拍），`WumingALU` 不再含组合 `/`/`%`；整数乘由组合 `WumingMul` 在 `EXEC` 拍产生（窄档单拍，`mul.uo`/`mul.so` 双目的低半走 `sDual`）。
 - **非实现编码 = 显式异常，不是 NOP**：`sdd/data/legality_rules.yaml` 的 `dst_rd0`/`dst_rb0`/`dst_dual_same`/`encode_sbz` 触发 **ILLI**；`opcodes.yaml` 已定义但本里程碑未实现的编码（其他 ld/st 宽度、分支/call/ret、16/8 位子表、FP、原子/位操作）触发 **ILLI**；QFC 主表/子表空白单元格触发 **UNDI**。核在 `printf` 中打印 `fault ... ILLI|UNDI` 并 halt（cease）。
 - **闭环不回归**：`ld.o`/`st.o`、`jump rrii`、semihosting `trap` 语义沿用；BootROM→`+loadmem`→应用→`SYS_EXIT` 的路径不变。
 
@@ -279,7 +279,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **两个独立 TileLink 客户端**（用户裁定「取指和访存应该用两个 tilelink」）：`WumingTile` 声明 `fetchMasterNode` 与 `dataMasterNode`（各 `IdRange(0, 3)`），都并入 tile 内 `portXbar`；`WumingCore` 对应两个 `TLBundle`（`imem` / `dmem`），各自独立 A/D 通道与状态。数据访问在 `sMreq`/`sMwait` 停多久都不影响取指端口推进。
 - **source 编号**：按端口本地分配——取指 `0` = 需求取指；访存 `0`。跨节点由 xbar 重映射，不冲突。
 - **取指（0 项，无队列/预取）**：`sFreq` 每指令发一次 8 B beat 请求，`sFwait` 锁存响应、译码并读操作数，`sExec` 执行并写回。`fetchresp latency` 实测 Tiny 2–3 拍、Vast I-cache 命中 2 拍（核内窗口直连 3 拍）；没有 `fetchDepth`/队列/预取槽。
-- **状态机**：`IDLE/FREQ/FWAIT/EXEC/TRAP/SEMI/EXC/MREQ/MWAIT/SLOW/FAULT/HALT` 加 `sCopy`/`sCls`/`sFpSlow`/`sXlate`/`sSwym`/`sDiv`/`sFma`/`sFpAdd`/`sFpMul`/`sFpCvt`/`sMul`/`sCs`/`sFmaSrc`/`sDual`。R1 = C：移位/位域运算走 `SLOW`（2 拍），简单算术 1 拍；寄存器堆 `rd`/`rb`/`rf` 2R1W、`ra` 1R1W，`cs.*`/`rrrr`/FMA 三源超预算时串行。
+- **状态机**：`IDLE/FREQ/FWAIT/EXEC/TRAP/SEMI/EXC/MREQ/MWAIT/SLOW/FAULT/HALT` 加 `sCopy`/`sCls`/`sFpSlow`/`sXlate`/`sSwym`/`sDiv`/`sFma`/`sFpAdd`/`sFpMul`/`sFpCvt`/`sCs`/`sFmaSrc`/`sDual`。R1 = C：移位/位域运算走 `SLOW`（2 拍），简单算术 1 拍；整数乘窄档与简单算术同拍（`mul.uo`/`mul.so` 双目的低半走 `sDual`）；寄存器堆 `rd`/`rb`/`rf` 2R1W、`ra` 1R1W，`cs.*`/`rrrr`/FMA 三源超预算时串行。
 - **诊断**：每条 `printf` 末尾带 `cycle=`（仿真时间戳，供周期验收直接量取）；`fault ... ILLI|UNDI|IALIGN|CFXMEM` 格式不变。
 
 ## 访存
@@ -305,7 +305,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **窄 `lr` 高位保持（`sdd/spec/SimRISC-12「LR-SC指令」` + 用户裁定）**：`lr.{t,w,b}`（`.nn`/`.an`/`.ar` 共 9 条）只替换 `rdHC` 的低 32/16/8 位、**高位保持原值**（既不零扩展也不符号扩展）；`lr.o` 仍整 64 位写。写在解包拍的同一拍完成：`r2` 端口读目的寄存器旧值，写回数据 = `(old & ~mask) | (elem & mask)`（`memLdElemNarrow`），不增加状态与拍数；oracle = `idl/SimRISC-12.idl` 对应 9 条 body，与 QEMU `store_rd_narrow`、gem5 `executeLr` 同式。
 - **`swym` / `fence`**：`swym N` 是 1 拍 no-op（时延由实现定义）；`fence cfxHA, immu18` 校验 `immu18[17:12]`（SBZ）与 `cfxha` 是否保留 ⇒ ILLI，合法即 no-op（顺序单周期核天然满足屏障语义，`pred = succ = 0` 合法）。
 - **杂项 / 整数补齐**（`sdd/spec/SimRISC-02`）：`cs.n/.z/.p`（第一类：**总是**把两个源之一写进目的）与 `cs.eq/.ne`（第二类：条件成立才写）与寄存器块赋值 `rd2rd`/`ra2rd`/`rd2ra`/`rb2rb`/`rd2rb`/`rb2rd`（`immu6` 个连续寄存器，一拍一个，新增 `sCopy` 状态：12 态 → 13 态）；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/**`mreg_range_addr_overlap`**（`ldm`/`stm` 的地址寄存器落入传送范围；`stm` 允许、RA/RF 不适用）/`dst_rd0`/`dst_rb0` 全部静态判 ILLI。
-- **周期**：执行/写回拍数与相邻 EXEC 实测见 `docs/core-wuming-cycle-model.md`（去切段后简单指令执行/写回 1 拍；`ld`/`st` 走 `MemUnit` MCP，`mul`/`div`/FP 走 `start`/`done`）。
+- **周期**：执行/写回拍数与相邻 EXEC 实测见 `docs/core-wuming-cycle-model.md`（去切段后简单指令执行/写回 1 拍；`ld`/`st` 走 `MemUnit` MCP；整数乘 `mul.*` 组合单拍在 `EXEC` 写回，双目的 +1 `sDual`；`div`/FP 走 `start`/`done`）。
 
 ## FP 基础设施
 

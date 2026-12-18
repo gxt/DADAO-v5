@@ -5,7 +5,7 @@
 schema: 1
 generated_by: tools/gem5/gen_wuming_cycles.py
 source_doc: docs/core-wuming-cycle-model.md
-source_doc_sha256: 'f3a2c36e2c3917b271d37a5c0d135ddfba77b8c40129e6c74303663b89592e99'
+source_doc_sha256: '8ae3f7d51ef042fabab99239c32fbb435659aa55090740f81c5cb1f7c94ed98c'
 instruction_count: 263
 static_rows: 206
 dynamic_rows: 57
@@ -139,8 +139,8 @@ instructions:
 - {id: 'add.so_rrrr_rd', mnemonic: 'add.so', section: '04', klass: ['A'], cycles: '2', value: 2, range: null, dynamic: null, doc: 65, source: '§3 04', provenance: '实测'}
 - {id: 'sub.uo_rrrr_rd', mnemonic: 'sub.uo', section: '04', klass: ['A'], cycles: '2', value: 2, range: null, dynamic: null, doc: 65, source: '§3 04', provenance: '实测'}
 - {id: 'sub.so_rrrr_rd', mnemonic: 'sub.so', section: '04', klass: ['A'], cycles: '2', value: 2, range: null, dynamic: null, doc: 65, source: '§3 04', provenance: '实测'}
-- {id: 'mul.uo_rrrr_rd', mnemonic: 'mul.uo', section: '04', klass: ['B1'], cycles: '7', value: null, range: null, dynamic: 'mul-config', doc: 66, source: '§3 04', provenance: '可配', default_cycles: 7}
-- {id: 'mul.so_rrrr_rd', mnemonic: 'mul.so', section: '04', klass: ['B1'], cycles: '7', value: null, range: null, dynamic: 'mul-config', doc: 66, source: '§3 04', provenance: '可配', default_cycles: 7}
+- {id: 'mul.uo_rrrr_rd', mnemonic: 'mul.uo', section: '04', klass: ['B1'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 66, source: '§3 04', provenance: '实测', default_cycles: 1}
+- {id: 'mul.so_rrrr_rd', mnemonic: 'mul.so', section: '04', klass: ['B1'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 66, source: '§3 04', provenance: '实测', default_cycles: 1}
 - {id: 'clmul.o_rrrr_rd', mnemonic: 'clmul.o', section: '04', klass: ['A'], cycles: '3', value: 3, range: null, dynamic: null, doc: 101, source: '§3 12', provenance: '实测（双目的：`013` 端口 +1）'}
 - {id: 'add.si_riii_rd', mnemonic: 'add.si', section: '04', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 61, source: '§3 04', provenance: '实测'}
 - {id: 'aip.si_riii_rb', mnemonic: 'aip.si', section: '05', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 68, source: '§3 05', provenance: '实测'}
@@ -255,8 +255,8 @@ instructions:
 - {id: 'sub.st_orrr_rd', mnemonic: 'sub.st', section: '08', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 08 全套）', provenance: '实测'}
 - {id: 'cmp.ut_orrr_rd', mnemonic: 'cmp.ut', section: '08', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 08 全套）', provenance: '实测'}
 - {id: 'cmp.st_orrr_rd', mnemonic: 'cmp.st', section: '08', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 08 全套）', provenance: '实测'}
-- {id: 'mul.ut_orrr_rd', mnemonic: 'mul.ut', section: '08', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 85, source: '§3 08 全套', provenance: '实测', default_cycles: 6}
-- {id: 'mul.st_orrr_rd', mnemonic: 'mul.st', section: '08', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 85, source: '§3 08 全套', provenance: '实测', default_cycles: 6}
+- {id: 'mul.ut_orrr_rd', mnemonic: 'mul.ut', section: '08', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 85, source: '§3 08 全套', provenance: '实测', default_cycles: 1}
+- {id: 'mul.st_orrr_rd', mnemonic: 'mul.st', section: '08', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 85, source: '§3 08 全套', provenance: '实测', default_cycles: 1}
 - {id: 'div.ut_orrr_rd', mnemonic: 'div.ut', section: '08', klass: ['B3'], cycles: '17', value: 17, range: null, dynamic: null, doc: 85, source: '§3 08 全套', provenance: '实测'}
 - {id: 'div.st_orrr_rd', mnemonic: 'div.st', section: '08', klass: ['B3'], cycles: '17', value: 17, range: null, dynamic: null, doc: 85, source: '§3 08 全套', provenance: '实测'}
 - {id: 'rem.ut_orrr_rd', mnemonic: 'rem.ut', section: '08', klass: ['B3'], cycles: '17', value: 17, range: null, dynamic: null, doc: 85, source: '§3 08 全套', provenance: '实测'}
@@ -276,8 +276,8 @@ instructions:
 - {id: 'sub.sw_orrr_rd', mnemonic: 'sub.sw', section: '09', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 09 全套）', provenance: '实测'}
 - {id: 'cmp.uw_orrr_rd', mnemonic: 'cmp.uw', section: '09', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 09 全套）', provenance: '实测'}
 - {id: 'cmp.sw_orrr_rd', mnemonic: 'cmp.sw', section: '09', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 09 全套）', provenance: '实测'}
-- {id: 'mul.uw_orrr_rd', mnemonic: 'mul.uw', section: '09', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 87, source: '§3 09 全套', provenance: '实测', default_cycles: 6}
-- {id: 'mul.sw_orrr_rd', mnemonic: 'mul.sw', section: '09', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 87, source: '§3 09 全套', provenance: '实测', default_cycles: 6}
+- {id: 'mul.uw_orrr_rd', mnemonic: 'mul.uw', section: '09', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 87, source: '§3 09 全套', provenance: '实测', default_cycles: 1}
+- {id: 'mul.sw_orrr_rd', mnemonic: 'mul.sw', section: '09', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 87, source: '§3 09 全套', provenance: '实测', default_cycles: 1}
 - {id: 'div.uw_orrr_rd', mnemonic: 'div.uw', section: '09', klass: ['B3'], cycles: '33', value: 33, range: null, dynamic: null, doc: 87, source: '§3 09 全套', provenance: '实测'}
 - {id: 'div.sw_orrr_rd', mnemonic: 'div.sw', section: '09', klass: ['B3'], cycles: '33', value: 33, range: null, dynamic: null, doc: 87, source: '§3 09 全套', provenance: '实测'}
 - {id: 'rem.uw_orrr_rd', mnemonic: 'rem.uw', section: '09', klass: ['B3'], cycles: '33', value: 33, range: null, dynamic: null, doc: 87, source: '§3 09 全套', provenance: '实测'}
@@ -297,8 +297,8 @@ instructions:
 - {id: 'sub.sb_orrr_rd', mnemonic: 'sub.sb', section: '10', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 10 全套）', provenance: '实测'}
 - {id: 'cmp.ub_orrr_rd', mnemonic: 'cmp.ub', section: '10', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 10 全套）', provenance: '实测'}
 - {id: 'cmp.sb_orrr_rd', mnemonic: 'cmp.sb', section: '10', klass: ['A'], cycles: '1', value: 1, range: null, dynamic: null, doc: 27, source: '§2 A（§3 10 全套）', provenance: '实测'}
-- {id: 'mul.ub_orrr_rd', mnemonic: 'mul.ub', section: '10', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 89, source: '§3 10 全套', provenance: '实测', default_cycles: 6}
-- {id: 'mul.sb_orrr_rd', mnemonic: 'mul.sb', section: '10', klass: ['B2'], cycles: '6', value: null, range: null, dynamic: 'mul-config', doc: 89, source: '§3 10 全套', provenance: '实测', default_cycles: 6}
+- {id: 'mul.ub_orrr_rd', mnemonic: 'mul.ub', section: '10', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 89, source: '§3 10 全套', provenance: '实测', default_cycles: 1}
+- {id: 'mul.sb_orrr_rd', mnemonic: 'mul.sb', section: '10', klass: ['B2'], cycles: '1', value: null, range: null, dynamic: 'mul-config', doc: 89, source: '§3 10 全套', provenance: '实测', default_cycles: 1}
 - {id: 'div.ub_orrr_rd', mnemonic: 'div.ub', section: '10', klass: ['B3'], cycles: '9', value: 9, range: null, dynamic: null, doc: 89, source: '§3 10 全套', provenance: '实测'}
 - {id: 'div.sb_orrr_rd', mnemonic: 'div.sb', section: '10', klass: ['B3'], cycles: '9', value: 9, range: null, dynamic: null, doc: 89, source: '§3 10 全套', provenance: '实测'}
 - {id: 'rem.ub_orrr_rd', mnemonic: 'rem.ub', section: '10', klass: ['B3'], cycles: '9', value: 9, range: null, dynamic: null, doc: 89, source: '§3 10 全套', provenance: '实测'}

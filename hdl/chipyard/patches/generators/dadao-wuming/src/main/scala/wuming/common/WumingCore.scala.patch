@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..318a56c
+index 0000000..91d7832
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3229 @@
+@@ -0,0 +1,3182 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -143,14 +143,11 @@ index 0000000..318a56c
 +// (`WumingFpAdd`/`WumingFpMul`) and adds `sFpAdd`/`sFpMul` (19 states -> 21);
 +// both wait states are atomic for the same reason.
 +//
-+// The integer product is off the single-cycle register-file write cone: the
-+// 64x64 `*` in `WumingALU` was a 30.751 ns / 51-level operand -> rf path, four
-+// cascaded `DSP48E1`.  `EXEC`
-+// starts the fixed-latency `WumingMul` pipeline and the core waits in the new
-+// `sMul` state (21 states -> 22) for `done`, which is the write-back cycle of
-+// both halves (`mul.uo`/`mul.so`) or of the narrowed low half.  Every
-+// width/sign form costs `WumingMul.Latency + 1` cycles, and `sMul` samples no
-+// asynchronous source, so the instruction is atomic like `sDiv`/`sFma`.
++// The integer product runs in the combinational `WumingMul` unit inside
++// `EXEC`: integer ALU and integer multiply (all width/sign forms) write back
++// in the same cycle.  `mul.uo`/`mul.so` with two real destinations write the
++// high half in `EXEC` and the low half in `sDual`; single-destination and
++// narrow forms retire in `EXEC`.
 +//
 +// The execution and write-back mux drive the register-file write port in the
 +// same cycle: an instruction that writes a register applies the write and
@@ -445,10 +442,10 @@ index 0000000..318a56c
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 34.U && ha <= 60.U)
 +
-+  // `sMul` (integer multiply); `sCs`/`sFmaSrc`/`sDual` (conditional store and
-+  // dual-destination writes).  The fetch response and the decode/operand read
-+  // merge into `sFwait`; execution and the register write commit in `sExec`.
-+  private val states = Enum(27)
++  // `sCs`/`sFmaSrc`/`sDual` (conditional store and dual-destination writes).
++  // The fetch response and the decode/operand read merge into `sFwait`;
++  // execution and the register write commit in `sExec`.
++  private val states = Enum(26)
 +  val sIdle = states(0); val sFreq = states(1); val sFwait = states(2)
 +  val sExec = states(3); val sTrap = states(4); val sSemi = states(5)
 +  val sExc = states(6); val sMreq = states(7); val sMwait = states(8)
@@ -456,9 +453,9 @@ index 0000000..318a56c
 +  val sFpSlow = states(12); val sXlate = states(13); val sFault = states(14)
 +  val sHalt = states(15); val sSwym = states(16); val sDiv = states(17)
 +  val sFma = states(18); val sFpAdd = states(19); val sFpMul = states(20)
-+  val sFpCvt = states(21); val sMul = states(22); val sCs = states(23)
-+  val sFmaSrc = states(24); val sDual = states(25)
-+  val sRedir = states(26)
++  val sFpCvt = states(21); val sCs = states(22)
++  val sFmaSrc = states(23); val sDual = states(24)
++  val sRedir = states(25)
 +  val state = RegInit(sIdle)
 +
 +  // `swym N` multi-cycle wait (spec/SimRISC-12「空转指令」):
@@ -934,12 +931,11 @@ index 0000000..318a56c
 +  val fpmW0Bank = RegInit(WumingBank.RF)
 +  val fpmW0Ft = RegInit(false.B)
 +
-+  // ---- pipelined integer multiply ----------------------
-+  // `mul.*` no longer runs in the ALU: the same shape as the FP pipelines, a
-+  // fixed-latency unit started in `EXEC` and written back in its `done` cycle.
-+  // The four forms share the pipeline (one `Latency` for every width/sign), and
-+  // `sMul` samples no asynchronous source, so the instruction is atomic like
-+  // `sDiv`/`sFma`.
++  // ---- combinational integer multiply ------------------
++  // `mul.*` runs in `WumingMul` in the `EXEC` cycle (`done` == `start`) and
++  // writes back through the EXEC write-back mux like the ALU.  A dual
++  // `mul.uo`/`mul.so` with two real destinations writes the low half in
++  // `sDual`; `div.*`/`rem.*` remain the iterative `WumingDiv` MCP.
 +  val imul = Module(new WumingMul)
 +  val imulWide = d.aluOp === WumingAluOp.MUL128_U ||
 +    d.aluOp === WumingAluOp.MUL128_S
@@ -954,14 +950,6 @@ index 0000000..318a56c
 +  imul.io.opWidth := d.opWidth
 +  imul.io.a := srcA
 +  imul.io.b := Mux(d.useImmB, d.imm, srcB)
-+
-+  val mulW0Idx = RegInit(0.U(6.W))
-+  val mulW0Bank = RegInit(WumingBank.RD)
-+  val mulW0Ft = RegInit(false.B)
-+  val mulW0Sel = RegInit(0.U(1.W))
-+  val mulW1En = RegInit(false.B)
-+  val mulW1Idx = RegInit(0.U(6.W))
-+  val mulW1Bank = RegInit(WumingBank.RD)
 +
 +  // Every arithmetic lane that left the combinational wrapper takes the
 +  // multi-cycle path; the wrapper only serves min/max/compare now.
@@ -1519,7 +1507,7 @@ index 0000000..318a56c
 +
 +  val execW0 = state === sExec && !execFault && !cfxFault && !aluIsSlow && !divIsSlow &&
 +    d.w0En && !rasExecFault && !retDeferred && !d.isSc && !d.isCopy && !d.isCs &&
-+    !d.isFpSlow && !fpPipeOp && !cvtOp && !imulOp && !asyncTake
++    !d.isFpSlow && !fpPipeOp && !cvtOp && !asyncTake
 +  val slowW0 = state === sSlow && slowW0En
 +  val divW0  = state === sDiv && div.io.done
 +  val semiW0 = state === sSemi && io.semi.resp.valid
@@ -1529,9 +1517,8 @@ index 0000000..318a56c
 +  val fmaW0 = state === sFma && fma.io.done
 +  val fpaW0 = state === sFpAdd && fpa.io.done
 +  val fpmW0 = state === sFpMul && fpm.io.done
-+  // Integer multiply done.
-+  val mulW0 = state === sMul && imul.io.done
-+  val mulW1 = mulW0 && mulW1En
++  // Combinational integer multiply writes back in its EXEC cycle.
++  val mulW0 = execW0 && imulOp
 +  // The conversion family's last pipeline cycle.
 +  val cvtW0 = cvtLast
 +  // Second write of a dual `rrrr` destination.
@@ -1544,10 +1531,12 @@ index 0000000..318a56c
 +
 +  val w0EnLog = execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
 +    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 || cvtW0 ||
-+    mulW0 || scFailExec || scStoreDone || csW0 || dualW0
++    scFailExec || scStoreDone || csW0 || dualW0
 +  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
-+  val w0SelData = Mux(d.w0Sel === 1.U, alu.io.hi, alu.io.lo)
++  val w0SelData = Mux(imulOp,
++    Mux(d.w0Sel === 1.U, imul.io.hi, imul.io.lo),
++    Mux(d.w0Sel === 1.U, alu.io.hi, alu.io.lo))
 +  val w0LoopData = Mux(slowW0, Mux(slowW0Sel === 1.U, alu.io.hi, alu.io.lo), w0SelData)
 +  val w0IdxLog = Mux(dualW0, dualW1Idx,
 +    Mux(w0Cls, (clsDstStart + clsIdx)(5, 0),
@@ -1556,12 +1545,11 @@ index 0000000..318a56c
 +          Mux(rasRetW0, retRdIdx,
 +            Mux(memElemWrite, (memStart + memElem)(5, 0),
 +              Mux(semiW0, semiRetReg,
-+                Mux(mulW0, mulW0Idx,
-+                  Mux(divW0, divW0Idx,
-+                    Mux(fmaW0, fmaW0Idx,
-+                      Mux(fpaW0, fpaW0Idx,
-+                        Mux(fpmW0, fpmW0Idx,
-+                          Mux(slowW0, slowW0Idx, d.w0Idx)))))))))))))
++                Mux(divW0, divW0Idx,
++                  Mux(fmaW0, fmaW0Idx,
++                    Mux(fpaW0, fpaW0Idx,
++                      Mux(fpmW0, fpmW0Idx,
++                        Mux(slowW0, slowW0Idx, d.w0Idx))))))))))))
 +  val w0BankLog = Mux(dualW0, dualW1Bank,
 +    Mux(w0Cls, WumingBank.RD,
 +      Mux(w0Copy, copyDstBankL,
@@ -1569,12 +1557,11 @@ index 0000000..318a56c
 +          Mux(rasRetW0, WumingBank.RD,
 +            Mux(memElemWrite, memBank,
 +              Mux(semiW0, WumingBank.RD,
-+                Mux(mulW0, mulW0Bank,
-+                  Mux(divW0, divW0Bank,
-+                    Mux(fmaW0, fmaW0Bank,
-+                      Mux(fpaW0, fpaW0Bank,
-+                        Mux(fpmW0, fpmW0Bank,
-+                          Mux(slowW0, slowW0Bank, d.w0Bank)))))))))))))
++                Mux(divW0, divW0Bank,
++                  Mux(fmaW0, fmaW0Bank,
++                    Mux(fpaW0, fpaW0Bank,
++                      Mux(fpmW0, fpmW0Bank,
++                        Mux(slowW0, slowW0Bank, d.w0Bank))))))))))))
 +  val w0DataLog = Mux(dualW0, dualW1Data,
 +    Mux(csW0, csSecondData,
 +      Mux(w0Cls, fpClassify.io.out.pad(64),
@@ -1592,37 +1579,31 @@ index 0000000..318a56c
 +                              Mux(d.isFpArith && !fpPipeOp, fpArith.io.out,
 +                                Mux(d.isFpRnd || d.isFpSclb, fpMisc.io.out,
 +                                  Mux(fpSlowW0, fpSlow.io.out,
-+                                    Mux(mulW0, Mux(mulW0Sel === 1.U, imul.io.hi, imul.io.lo),
-+                                      Mux(divW0, div.io.result,
-+                                        w0LoopData)))))))))))))))))))
++                                    Mux(divW0, div.io.result,
++                                      w0LoopData))))))))))))))))))
 +
 +  // An ft result only writes the destination's low 32 bits
 +  // (spec/SimRISC-07「异常与标志」, `ld.t`/`ldm.t` per SimRISC-01「存取RF寄存器」).  The decoder
 +  // marks every such write (`w0Ft`); the write-back layer only merges the low
 +  // 32 bits for a stored rf destination, and `rf0` (FCSR) keeps its mode.
-+  val w0FtLog = !dualW0 && (Mux(mulW0, mulW0Ft,
-+    Mux(divW0, divW0Ft,
-+      Mux(fmaW0, fmaW0Ft,
-+        Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft))))))
++  val w0FtLog = !dualW0 && (Mux(divW0, divW0Ft,
++    Mux(fmaW0, fmaW0Ft,
++      Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft)))))
 +
 +  // rrrr: w0 = high half (w0Sel = 1), w1 = low half.  When
 +  // both destinations are real the second write is deferred to `sDual`
 +  // (rd has a single write port); a `rd0` destination is dropped and costs no
 +  // extra cycle.  The integer multiply uses the same rule.
 +  val dualBothExec = state === sExec && !execFault && !cfxFault && !aluIsSlow &&
-+    !divIsSlow && !imulOp && !asyncTake && d.w1En && d.w0Idx =/= 0.U && d.w1Idx =/= 0.U
++    !divIsSlow && !asyncTake && d.w1En && d.w0Idx =/= 0.U && d.w1Idx =/= 0.U
 +  val slowDual = state === sSlow && slowW0En && slowW1En &&
 +    slowW0Idx =/= 0.U && slowW1Idx =/= 0.U
-+  val mulDual = mulW0 && mulW1En && mulW0Idx =/= 0.U && mulW1Idx =/= 0.U
 +  val w1EnLog = (state === sExec && !execFault && !cfxFault && !aluIsSlow &&
-+    !divIsSlow && !imulOp && d.w1En && !asyncTake && !dualBothExec) ||
-+    (state === sSlow && slowW1En && !slowDual) ||
-+    (mulW1 && !mulDual)
-+  val w1IdxLog = Mux(state === sMul, mulW1Idx,
-+    Mux(state === sSlow, slowW1Idx, d.w1Idx))
-+  val w1BankLog = Mux(state === sMul, mulW1Bank,
-+    Mux(state === sSlow, slowW1Bank, d.w1Bank))
-+  val w1DataLog = Mux(state === sMul, imul.io.lo, alu.io.lo)
++    !divIsSlow && d.w1En && !asyncTake && !dualBothExec) ||
++    (state === sSlow && slowW1En && !slowDual)
++  val w1IdxLog = Mux(state === sSlow, slowW1Idx, d.w1Idx)
++  val w1BankLog = Mux(state === sSlow, slowW1Bank, d.w1Bank)
++  val w1DataLog = Mux(imulOp, imul.io.lo, alu.io.lo)
 +
 +  // ---- write-back -> bank-dedicated write ports --------------------------
 +  // The write mux drives the register-file write port in the same cycle the
@@ -2148,18 +2129,6 @@ index 0000000..318a56c
 +        fpmW0Bank := d.w0Bank
 +        fpmW0Ft := d.w0Ft
 +        state := sFpMul
-+      }.elsewhen(imulOp) {
-+        // Pipelined integer multiply: the unit was started
-+        // this cycle; the write-back fields of both `rd` halves are latched
-+        // with it, because `sMul` only re-reads them when `done` arrives.
-+        mulW0Idx := d.w0Idx
-+        mulW0Bank := d.w0Bank
-+        mulW0Ft := d.w0Ft
-+        mulW0Sel := d.w0Sel
-+        mulW1En := d.w1En
-+        mulW1Idx := d.w1Idx
-+        mulW1Bank := d.w1Bank
-+        state := sMul
 +      }.elsewhen(cvtOp) {
 +        // The conversion family is a 4-stage pipeline; the
 +        // operands stay in place while `sFpCvt` counts down and the write-back
@@ -2513,7 +2482,7 @@ index 0000000..318a56c
 +        dualW1En := true.B
 +        dualW1Idx := d.w1Idx
 +        dualW1Bank := d.w1Bank
-+        dualW1Data := alu.io.lo
++        dualW1Data := Mux(imulOp, imul.io.lo, alu.io.lo)
 +        state := sDual
 +      }.otherwise {
 +        finish(Mux(d.isJump, jumpTarget, ip + 4.U))
@@ -2871,22 +2840,6 @@ index 0000000..318a56c
 +      // Pipelined multiply: same shape as `sFma`.
 +      when(fpm.io.done) { finish(ip + 4.U) }
 +    }
-+    is(sMul) {
-+      // Pipelined integer multiply: `done` is the last
-+      // stage.  The high/low halves share the single rd write port, so a
-+      // dual `mul.uo`/`mul.so` with two real destinations writes the first
-+      // half here and the second in `sDual`.  Like
-+      // `sDiv`/`sFma`, `sMul` has no `gewu.io.intr` sampling and no `intrAck`.
-+      when(imul.io.done) {
-+        when(mulDual) {
-+          dualW1En := true.B
-+          dualW1Idx := mulW1Idx
-+          dualW1Bank := mulW1Bank
-+          dualW1Data := imul.io.lo
-+          state := sDual
-+        }.otherwise { finish(ip + 4.U) }
-+      }
-+    }
 +    is(sFpSlow) {
 +      // Multi-cycle FP: the result is written through w0 in the `done` cycle
 +      // (its own write-back path), then the next instruction is fetched.
@@ -3199,7 +3152,7 @@ index 0000000..318a56c
 +    printf(p"WumingCore: mul ip=0x${Hexadecimal(ip(47, 0))} op=${d.aluOp} width=${d.opWidth} wide=${imulWide} signed=${imulSigned} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(Mux(d.useImmB, d.imm, srcB))} cycle=${traceCycle}\n")
 +  }
 +  when(mulW0) {
-+    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${mulW0Idx} bank=${mulW0Bank} lowhalf=${mulW1} cycle=${traceCycle}\n")
++    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${d.w0Idx} bank=${d.w0Bank} lowhalf=${d.w1En} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && !execFault && !cfxFault && (d.isJump || d.isCall || d.isRet)) {
 +    // Control-flow trace for the timing/return-address evidence.  `target` is

@@ -1,16 +1,16 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..fb1ef67
+index 0000000..35258c8
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,255 @@
 +// See LICENSE for license details.
 +//
 +// DADAO integer ALU.
 +//
 +// Combinational, one operation per instruction (except `div.*`/`rem.*`, which
 +// run in the iterative `WumingDiv` unit, and `mul.*`, which run in the
-+// pipelined `WumingMul` unit).  Semantics are
++// separate combinational `WumingMul` unit in the same EXEC cycle).  Semantics are
 +// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
 +// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
 +// spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」 (bit scan / bit count); nothing is borrowed from RISC-V:
@@ -129,10 +129,9 @@ index 0000000..fb1ef67
 +  val subS  = (a128s - b128s)(127, 0).asUInt
 +
 +  // ---- 128-bit multiply and narrow multiply -----------------------------
-+  // The products are NOT here.  `mul.uo`/`mul.so` and the narrow
-+  // `mul.{u,s}{w,t,b}` run in the pipelined `WumingMul` unit (the ALU's 64x64
-+  // `*` was a 30.751 ns register-file write cone: four cascaded `DSP48E1` on
-+  // one combinational path).
++  // The products are NOT here: `mul.uo`/`mul.so` and the narrow
++  // `mul.{u,s}{w,t,b}` run in the combinational `WumingMul` unit in the same
++  // EXEC cycle.
 +
 +  // ---- carry-less multiply (clmul.o) -----------------------------------
 +  // sum over i of (b[i] ? a << i : 0) with XOR between the terms: bit i of b
