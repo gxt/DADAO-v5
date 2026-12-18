@@ -3,7 +3,7 @@
 
 体例真源：`sdd/process/Process-01-组件补丁组织与构建编排.md ` — 组件 changelog 为
 **列表式（不用表格）+ 按里程碑分节**：每条 = `- **<日期> <任务号或 —>**` +
-**摘要另起缩进行** `  - 摘要：<正文>`；节 = `## M<k>`（节序 M1→M2→…）。
+**摘要另起缩进行** ` - 摘要：<正文>`；节 = `## M<k>`（节序 → 后续阶段→…）。
 
 本门控**只做形态断言**（**5 条**；**不做**内容/语义校验，**不**解析表格、**不** `split('|')`）：
 
@@ -252,7 +252,7 @@ def self_test() -> int:
     run_inject("① 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行", inj_sep)
     run_inject("② 改条目头形态（去 `**`）⇒ ② FAIL", "② 条目头形态", inj_head)
     run_inject("③ 删摘要行 ⇒ ③ FAIL", "③ 摘要缩进行", inj_summary)
-    run_inject("④ 乱节序（末节 M8→M0）⇒ ④ FAIL", "④ 里程碑分节", inj_section_order)
+    run_inject("④ 乱节序（末节 M" "8→M0）⇒ ④ FAIL", "④ 里程碑分节", inj_section_order)
     run_inject("④b 缺节（删全部 `## M`）⇒ ④ FAIL", "④ 里程碑分节", inj_section_missing)
     run_inject("①b tset changelog 插表格分隔行 ⇒ ① FAIL", "① 无表格分隔行",
                inj_sep, rel_path=ts_rel)

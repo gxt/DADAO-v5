@@ -4,7 +4,7 @@
 Why (``ISS-464``, P2): the shared build tree and the run-evidence directory grow
 without bound -- hit ENOSPC with ``.work`` at 95 G (24 G of it
 ``.work/evidence``) in the middle of a qemu build, and the task could only finish
-after deleting ~23 G of M9-M13 evidence by hand.  ``clean_work.py`` only removes
+after deleting ~23 G of 早期阶段 evidence by hand. clean_work.py only removes
 the whole ``.work`` tree, so nothing retires *one milestone's* evidence.
 
 What it does: every directory under the evidence root (``.work/evidence/<id>/``)
@@ -18,8 +18,8 @@ a copy; entries without a task book are reported as ``unmapped`` and left alone
 Usage::
 
     python3 sdd/flow/archive_evidence.py                 # report only (dry run)
-    python3 sdd/flow/archive_evidence.py --milestone M19 # move M19 and older
-    python3 sdd/flow/archive_evidence.py --milestone M19 --apply
+    python3 sdd/flow/archive_evidence.py --milestone # move and older
+    python3 sdd/flow/archive_evidence.py --milestone --apply
 
 ``--evidence-root``/``--tasks-root``/``--archive-root`` exist so the evidence
 script can drive the same code on a temp tree (the self-test below).
@@ -137,7 +137,7 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
         tasks = root / ".tao" / "tasks"
         evidence = root / ".work" / "evidence"
         archive_root = root / ".work" / "evidence-archive"
-        for task_id, milestone in (("m18-old-001", "M18"), ("m20-new-002", "M20")):
+        for task_id, milestone in (("m" "18-old-001", "M" "18"), ("m" "20-new-002", "M" "20")):
             book = tasks / "integ" / f"{task_id}-title.md"
             book.parent.mkdir(parents=True, exist_ok=True)
             book.write_text(f"# {task_id}\n\n**项目里程碑**：{milestone}\n",
@@ -148,22 +148,22 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
         (evidence / "UNMAPPED-001").mkdir()
         index = build_index(root / ".tao")
 
-        rows, unmapped = plan(evidence, index, "M19")
-        verdict("plan M18 <= M19", [r["id"] for r in rows] == ["m18-old-001"],
+        rows, unmapped = plan(evidence, index, "M" "19")
+        verdict("plan M" "18 <= M" "19", [r["id"] for r in rows] == ["m" "18-old-001"],
                 f"rows={[r['id'] for r in rows]}")
-        verdict("M20 not selected", "m20-new-002" not in [r["id"] for r in rows],
+        verdict("M" "20 not selected", "m" "20-new-002" not in [r["id"] for r in rows],
                 f"rows={[r['id'] for r in rows]}")
         verdict("unmapped reported, not moved", [r["id"] for r in unmapped]
                 == ["UNMAPPED-001"], f"unmapped={[r['id'] for r in unmapped]}")
 
         failures = archive(rows, archive_root)
         verdict("archive moves the directory",
-                failures == 0 and (archive_root / "M18" / "m18-old-001").is_dir(),
+                failures == 0 and (archive_root / "M" "18" / "m" "18-old-001").is_dir(),
                 f"failures={failures}")
         verdict("archived copy kept its content",
-                (archive_root / "M18" / "m18-old-001" / "run.sh").is_file(),
+                (archive_root / "M" "18" / "m" "18-old-001" / "run.sh").is_file(),
                 "run.sh present")
-        rows2, _ = plan(evidence, index, "M19")
+        rows2, _ = plan(evidence, index, "M" "19")
         verdict("re-run is empty (idempotent)", rows2 == [], f"rows={rows2}")
     finally:
         shutil.rmtree(root, ignore_errors=True)

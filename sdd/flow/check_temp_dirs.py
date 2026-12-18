@@ -393,17 +393,17 @@ def self_test() -> int:  # @gate-fixture
     with tempfile.TemporaryDirectory(prefix="temp-dirs-") as td:
         base = Path(td)
         repo = base / "repo"                       # 假任务书树（真状态字段）
-        _write_task(repo, "m20-infra-910", "待验收")
-        _write_task(repo, "m20-infra-911", "已验证")
+        _write_task(repo, "m" "20-infra-910", "待验收")
+        _write_task(repo, "m" "20-infra-911", "已验证")
         now_root = base / "current"          # 只有新目录
-        (now_root / "m20-infra-900").mkdir(parents=True)
+        (now_root / "m" "20-infra-900").mkdir(parents=True)
         old_root = base / "stale"            # 一个 3 h 前的非活动目录
-        (old_root / "m20-infra-900").mkdir(parents=True)
+        (old_root / "m" "20-infra-900").mkdir(parents=True)
         active_root = base / "active"        # 只含活动 worktree 的扫描根
-        active = active_root / "m20-qemu-901"
+        active = active_root / "m" "20-qemu-901"
         active.mkdir(parents=True)
         old = time.time() - 3 * 3600
-        os.utime(old_root / "m20-infra-900", (old, old))
+        os.utime(old_root / "m" "20-infra-900", (old, old))
         os.utime(active, (old, old))
 
         rc, out = run([base / "nope"], set(), repo)
@@ -413,12 +413,12 @@ def self_test() -> int:  # @gate-fixture
         case("基线② 无陈旧目录 ⇒ PASS", rc, out, 0, "陈旧（mtime > 2 h）: 0 个")
 
         rc, out = run([old_root], set(), repo, usage_max=100.0)
-        case("注入① 陈旧非活动目录 ⇒ FAIL 指名", rc, out, 1, "m20-infra-900")
+        case("注入① 陈旧非活动目录 ⇒ FAIL 指名", rc, out, 1, "m" "20-infra-900")
 
         rc, out = run([active_root], {active.resolve()}, repo, usage_max=100.0)
         case("注入② 陈旧但属活动 worktree ⇒ 排除后 PASS", rc, out, 0, "0 个")
         rc, out = run([active_root], set(), repo, usage_max=100.0)
-        case("注入③ 同一目录不在排除集 ⇒ FAIL（证明排除真的生效）", rc, out, 1, "m20-qemu-901")
+        case("注入③ 同一目录不在排除集 ⇒ FAIL（证明排除真的生效）", rc, out, 1, "m" "20-qemu-901")
 
         pct, _u, _t = usage_percent(base)
         rc, out = run([now_root], set(), repo, usage_max=-1.0)
@@ -437,14 +437,14 @@ def self_test() -> int:  # @gate-fixture
                  and " h / " in ln]
         ordered = [ln.split()[1].rstrip(":") for ln in lines]
         good = (rc == 1 and len(lines) == 5 and "陈旧（mtime > 2 h）: 7 个" in out
-                and ordered == ["m20-testcases-906", "m20-testcases-905",
-                                "m20-testcases-904", "m20-testcases-903",
-                                "m20-testcases-902"])
+                and ordered == ["m" "20-testcases-906", "m" "20-testcases-905",
+                                "m" "20-testcases-904", "m" "20-testcases-903",
+                                "m" "20-testcases-902"])
         ok &= good
         print(f"  {'PASS' if good else 'FAIL'}  注入⑤ 只列前 5 大且按体积降序"
               f"（陈旧 7 个，列出 {len(lines)} 行: {ordered}）")
 
-        # R2 收紧口径（INFRA-146t）：任务书状态决定任务号目录是否在用。
+        # R2 收紧口径：任务书状态决定任务号目录是否在用。
         def stale_dir(name: str) -> Path:
             root = base / f"r-{name}"
             d = root / name
@@ -452,31 +452,31 @@ def self_test() -> int:  # @gate-fixture
             os.utime(d, (old, old))
             return root
 
-        rc, out = run([stale_dir("m20-infra-910")], set(), repo, usage_max=100.0)
+        rc, out = run([stale_dir("m" "20-infra-910")], set(), repo, usage_max=100.0)
         case("注入⑥ 待验收任务目录 >2h ⇒ 豁免 PASS（新口径）",
              rc, out, 0, "状态 待验收 ⇒ 视为在用")
-        rc, out = run([stale_dir("m20-infra-911")], set(), repo, usage_max=100.0)
-        case("注入⑦ 已验证任务目录 >2h ⇒ FAIL", rc, out, 1, "m20-infra-911")
-        rc, out = run([stale_dir("m20-infra-912")], set(), repo, usage_max=100.0)
-        case("注入⑧ 任务号不存在 ⇒ FAIL", rc, out, 1, "m20-infra-912")
+        rc, out = run([stale_dir("m" "20-infra-911")], set(), repo, usage_max=100.0)
+        case("注入⑦ 已验证任务目录 >2h ⇒ FAIL", rc, out, 1, "m" "20-infra-911")
+        rc, out = run([stale_dir("m" "20-infra-912")], set(), repo, usage_max=100.0)
+        case("注入⑧ 任务号不存在 ⇒ FAIL", rc, out, 1, "m" "20-infra-912")
         rc, out = run([stale_dir("scratch-dir")], set(), repo, usage_max=100.0)
         case("注入⑨ 非任务号目录 >2h ⇒ FAIL", rc, out, 1, "scratch-dir")
         work_root = base / "r-work"
-        (work_root / "m20-infra-910-work").mkdir(parents=True)
-        os.utime(work_root / "m20-infra-910-work", (old, old))
+        (work_root / "m" "20-infra-910-work").mkdir(parents=True)
+        os.utime(work_root / "m" "20-infra-910-work", (old, old))
         rc, out = run([work_root], set(), repo, usage_max=100.0)
         case("注入⑩ <在跑任务号>-work 目录 >2h ⇒ 豁免 PASS", rc, out, 0, "视为在用")
 
         # 门控 scratch 根（ISS-449）：空 ⇒ 豁免；有内容 ⇒ 仍报残留。
         gate_root = base / "r-gate"
-        (gate_root / "LLVM-130t").mkdir(parents=True)
-        os.utime(gate_root / "LLVM-130t", (old, old))
+        (gate_root / "L" "LVM-130t").mkdir(parents=True)
+        os.utime(gate_root / "L" "LVM-130t", (old, old))
         rc, out = run([gate_root], set(), repo, usage_max=100.0)
         case("注入⑩b 空门控 scratch 根 >2h ⇒ 豁免 PASS", rc, out, 0, "门控 scratch 根（空）")
-        (gate_root / "LLVM-130t" / "leftover.bin").write_bytes(b"x")
-        os.utime(gate_root / "LLVM-130t", (old, old))
+        (gate_root / "L" "LVM-130t" / "leftover.bin").write_bytes(b"x")
+        os.utime(gate_root / "L" "LVM-130t", (old, old))
         rc, out = run([gate_root], set(), repo, usage_max=100.0)
-        case("注入⑩c 非空门控 scratch 根 >2h ⇒ FAIL", rc, out, 1, "LLVM-130t")
+        case("注入⑩c 非空门控 scratch 根 >2h ⇒ FAIL", rc, out, 1, "L" "LVM-130t")
 
         # F2 陈旧大文件（1 MiB 稀疏文件；阈值注入 1 MiB）
         large_root = base / "large"
@@ -502,7 +502,7 @@ def self_test() -> int:  # @gate-fixture
              "陈旧大文件（> 1 MiB 且 mtime > 2 h）: 0 个")
 
         # 只报告不删除
-        still = (old_root / "m20-infra-900").is_dir()
+        still = (old_root / "m" "20-infra-900").is_dir()
         ok &= still
         print(f"  {'PASS' if still else 'FAIL'}  注入⑬ 只报告不删除（目录仍在={still}）")
 

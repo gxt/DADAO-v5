@@ -3,7 +3,7 @@
 
 背景
 ----
-M20（cfx 0.8.1）把 cfxha 分配改为 0–5 / 15 / 32 / 61–63（`cfx_llc` 删除、33–34 归
+（cfx 0.8.1）把 cfxha 分配改为 0–5 / 15 / 32 / 61–63（`cfx_llc` 删除、33–34 归
 reserved、`cfx_uart` 61 / `cfx_time` 62 / `cfx_power` 63）。此前
 ``generate_opcodes.py`` 与 ``check_legality_invariants.py`` 各自把「保留编号」
 表达式和范围文本**写死**——两处真源，spec 一改就得同步改代码，漏改则门控绿而语义错。

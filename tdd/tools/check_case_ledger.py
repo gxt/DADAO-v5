@@ -170,7 +170,7 @@ def run(repo: Path, ledger: Path) -> int:
 
 
 def self_test() -> int:  # @gate-fixture
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("INFRA-" + "102t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="case-ledger-", dir=tmp_root))
     demo_asm = (

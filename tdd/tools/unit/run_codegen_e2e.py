@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""run_codegen_e2e.py -- M3 CodeGen end-to-end gate.
+"""run_codegen_e2e.py -- CodeGen end-to-end gate.
 
-Runs every program in ``toolchain/tests/unit/llvm/codegen/expected.yaml`` through the frozen M3
+Runs every program in toolchain/tests/unit/llvm/codegen/expected.yaml through the frozen
 single-TU pipeline and compares the **guest process exit code** against the
 independently-derived expected value (it does NOT rely on lit exit codes):
 
@@ -15,7 +15,7 @@ independently-derived expected value (it does NOT rely on lit exit codes):
     llvm-mc --triple=dadao -filetype=obj       -> <prog>.o
     llvm-objcopy -O binary --only-section=.text.start --only-section=.text
                                                -> <prog>.bin
-    prepend profile.kernel_reserved zero bytes (Tiny M19: reserved = 0)
+    prepend profile.kernel_reserved zero bytes (Tiny : reserved = 0)
     timeout N qemu-system-dadao -M kaiwu-tiny \
             -bios <fixed 8 KiB BootROM firmware> -kernel <prog>.bin \
             -semihosting-config enable=on,target=native \
@@ -433,7 +433,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="M3 CodeGen end-to-end gate")
+    ap = argparse.ArgumentParser(description="CodeGen end-to-end gate")
     ap.add_argument("--llc", default=os.environ.get("LLC", DEFAULT_LLC))
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))

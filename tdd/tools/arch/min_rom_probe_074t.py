@@ -21,7 +21,7 @@ value assertion with a `br.n` decision assertion: the value alone cannot show
 Case model (every assertion has a reachable FAIL path; all checks end in a
 guest exit code, so no `-d cpu` dump parsing is involved):
   * value cases: the guest itself compares the stored result against the
-    expected 64-bit constant (`xor.o` + `br.z`, both trusted M1 ops): equal ->
+    expected 64-bit constant (`xor.o` + `br.z`, both trusted ops): equal ->
     PASS block, different -> mismatch exit code 0x13.  Covers -1/0/+1 across
     ut/uw/ub, source-truncation witnesses (a 64-bit-bigger left operand must
     still compare as smaller after truncation), and cmp.st/cmp.uo
@@ -98,7 +98,7 @@ CMP_ST = 0x41AC0000   # cmp.st (unchanged by ADR-0037)
 CMP_SW = 0x42AC0000   # cmp.sw (unchanged)
 CMP_SB = 0x43AC0000   # cmp.sb (unchanged)
 CMP_UO = 0x40A80000   # cmp.uo (unchanged)
-XOR_O = 0x40280000    # xor.o rdhb, rdhc, rdhd (trusted M1 op; ha=0x0A)
+XOR_O = 0x40280000 # xor.o rdhb, rdhc, rdhd (trusted op; ha=0x0A)
 
 ALL_ONES = 0xFFFFFFFFFFFFFFFF
 
@@ -127,7 +127,7 @@ def encode_oiii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))
 
 
-# M1 setup instructions (trusted, not under test)
+# setup instructions (trusted, not under test)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 

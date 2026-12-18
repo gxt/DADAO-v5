@@ -123,7 +123,7 @@ def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))
 
 
-# M1 integer instructions, used only for setup / assertion (trusted)
+# integer instructions, used only for setup / assertion (trusted)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 
@@ -230,7 +230,7 @@ def cs_ne_rf(rdha, rdhb, rfhc, rfhd):
 
 
 def load_imm64_rd(rd, val):
-    """Build an arbitrary 64-bit value in rd using set.zw + or.w (trusted M1)."""
+    """Build an arbitrary 64-bit value in rd using set.zw + or.w (trusted )."""
     insns = [set_zw_rd(rd, val & 0xFFFF)]
     for wp in range(1, 4):
         w = (val >> (16 * wp)) & 0xFFFF
@@ -437,20 +437,20 @@ CASES.append(value_case(
 _RD2 = 0x1111222233334444
 _RD3 = 0x5555666677778888
 CASES.append(value_case(
-    "M1 rd2rf {rf10:rf11},{rd2:rd3},2 -> per-element full word",
+    "T1 rd2rf {rf10:rf11},{rd2:rd3},2 -> per-element full word",
     load_imm64_rd(2, _RD2) + load_imm64_rd(3, _RD3) + [rd2rf(10, 2, 2)],
     expect_rf={10: _RD2, 11: _RD3}))
 CASES.append(value_case(
-    "M2 rd2rf dest rf0 -> FCSR write mask, rf1 full",
+    "T2 rd2rf dest rf0 -> FCSR write mask, rf1 full",
     load_imm64_rd(6, 0xFFFFFFFFFFFFFFFF) + load_imm64_rd(7, 0x00000000000000AA) +
     [rd2rf(0, 6, 2)],
     expect_rf={0: RESET0 | (0xFFFFFFFFFFFFFFFF & FCSR_MASK), 1: 0xAA}))
 CASES.append(value_case(
-    "M3 rf2rd {rd20:rd21},{rf0:rf1},2 -> full 64-bit rf0 read",
+    "T3 rf2rd {rd20:rd21},{rf0:rf1},2 -> full 64-bit rf0 read",
     [set_w_rf(0, 2, 0x0003), rf2rd(20, 0, 2)],
     expect_rd={20: RESET0 | (0x3 << 32), 21: 0x0000000000000000}))
 CASES.append(value_case(
-    "M4 rf2rd {rd20:rd21},{rf10:rf11},2 -> per-element full word",
+    "T4 rf2rd {rd20:rd21},{rf10:rf11},2 -> per-element full word",
     load_imm64_rd(2, _RD2) + load_imm64_rd(3, _RD3) + [rd2rf(10, 2, 2), rf2rd(20, 10, 2)],
     expect_rd={20: _RD2, 21: _RD3}))
 

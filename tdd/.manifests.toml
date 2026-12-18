@@ -11,10 +11,10 @@ commit = "09c2ed8c3b7008c95d08b038de4a3f6dc103ed70"
 # unchanged).
 patch_dir = "tdd/tset/embench/patches"
 patch_series = "tdd/tset/embench/series"
-role = "IoT benchmark suite (M6 compilation-correctness tests; patch set under tdd/tset/embench)"
+role = "IoT benchmark suite (compilation-correctness tests; patch set under tdd/tset/embench)"
 
 
-# LLVM test-suite — a *benchmark/baseline suite* input for M8 (user ruling
+# LLVM test-suite — a *benchmark/baseline suite* input for (user ruling
 # 2026-10-14: source github.com/llvm/llvm-test-suite, tag 23.1.3). A reference
 # input, not a v5-patched component, so it carries NO patch set (`patchless`).
 #

@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""check-task-number-refs: task ids belong in `.tao/**` and component changelogs only.
+"""check-task-number-refs: task ids belong in the audit trail and historical exceptions only.
 
-Rule (see `AGENTS.md`「注释与出处」):
+Rule (see ``AGENTS.md``「注释与出处」 and ``sdd/process/Process-04-里程碑归档规范.md``):
   Code, tools, tests and document bodies must not cite task ids
-  (``m<NN>-<module>-<NNN>`` or the legacy uppercase ``<MODULE>-<NNN>`` form).
+  (``m<NN>-<module>-<NNN>``, the legacy uppercase ``<MODULE>-<NNN>`` form, or
+  ``ISS-m<NN>-<NNN>``).
 
-Scope:
-  ``toolchain/ sim/ kernel/ hdl/ userland/ firmware/ sdd/flow/ tdd/
-  docs/ sdd/data/ idl/ sdd/spec/``.
-  Exempt: anything under ``.tao/`` (outside the roots anyway), any
-  ``changelog.md``, ``.git`` / ``.work`` / ``.cache`` segments, and binary
-  files (NUL byte in the first block).
+Scope / whitelist (Process-04 §8):
+  Non-whitelist roots = ``Makefile``, ``.gitignore``, ``.manifests.toml``,
+  ``toolchain/``, ``sim/``, ``kernel/``, ``hdl/``, ``userland/``, ``firmware/``,
+  ``sdd/flow/``, ``sdd/tools/``, ``sdd/contracts/``, ``sdd/data/``,
+  ``sdd/spec/``, ``tdd/``, ``docs/``, ``idl/``.
+  Whitelisted (exempt): ``.tao/**``, ``**/changelog.md``, root ``README.md``,
+  ``docs/TestReports/**``, ``docs/DDLN/**``, ``tdd/data/**``, ``AGENTS.md``,
+  ``.opencode/**``, ``sdd/process/**``, ``*.patch``, and runtime segments
+  (``.git``/``.work``/``.cache``/``.dadao``/``.longrace``/``__pycache__``).
+  Binary payloads (NUL byte or invalid UTF-8) are skipped.
 
 Modes:
   * default       -> report only: per-root counts + sample hits, rc=0;
   * ``--check``   -> same report, rc=1 when hits remain;
-  * ``--self-test`` -> inject / exempt / binary branches, each able to fail.
-
-Self-test fixtures: synthetic task ids inside a ``--self-test`` function or a
-fixture assignment are marked with a ``@gate-fixture`` comment; the marked
-line span is skipped, unmarked lines are still hits.
+  * ``--self-test`` -> clean / inject / exempt / binary branches, each able to fail.
 
 Usage:
     python3 sdd/flow/check_task_number_refs.py [--root DIR] [--all] [PATH ...]
@@ -33,7 +34,6 @@ Exit codes: 0 = report mode, or --check with no hits; 1 = --check with hits;
 from __future__ import annotations
 
 import argparse
-import ast
 import os
 import re
 import sys
@@ -43,6 +43,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 SCAN_ROOTS = (
+    "Makefile",
+    ".gitignore",
+    ".manifests.toml",
     "toolchain",
     "sim",
     "kernel",
@@ -51,128 +54,153 @@ SCAN_ROOTS = (
     "firmware",
     "sdd/flow",
     "sdd/tools",
+    "sdd/contracts",
+    "sdd/data",
+    "sdd/spec",
     "tdd",
-    "docs", "sdd/data",
-    "idl", "sdd/spec",
+    "docs",
+    "idl",
 )
+FILE_ROOTS = ("Makefile", ".gitignore", ".manifests.toml")
 
-EXEMPT_SEGMENTS = (".git", ".work", ".cache", "__pycache__")
+EXEMPT_SEGMENTS = (".git", ".work", ".cache", ".dadao", ".longrace", "__pycache__")
+EXEMPT_PREFIXES = (
+    (".tao",),
+    (".opencode",),
+    ("docs", "TestReports"),
+    ("docs", "DDLN"),
+    ("tdd", "data"),
+    ("sdd", "process"),
+)
+EXEMPT_ROOT_FILES = ("AGENTS.md", "README.md")
 EXEMPT_NAMES = ("changelog.md",)
-# Self-test fixtures carry synthetic task ids; mark the enclosing function or
-# assignment with this comment and the marked line span is skipped.
-FIXTURE_MARKER = "@gate-fixture"
+EXEMPT_SUFFIXES = (".patch",)
 
 # Current task ids: m<NN>-<module>-<NNN[N]>, optional trailing task-class letter.
 MODERN_RE = re.compile(r"\bm[0-9]{2,3}-[a-z][a-z0-9_]*-[0-9]{3,4}[a-z]?\b")
-# Legacy uppercase ids from the pre-M12 ledgers.  The optional ``pre-``/``post-``
-# prefixes are part of the citation form; ADR/ISS are not task-id prefixes and
-# must not match.
+# Legacy uppercase ids from the pre-modern ledgers.  Leading-hyphen forms
+# (e.g. a ``- <MODULE>-<NNN>`` list item) are hits too; the optional
+# ``pre-``/``post-`` prefixes are part of the citation form.  ADR/ISS are not
+# task-id prefixes and must not match.
 LEGACY_RE = re.compile(
-    r"(?:(?<=\bpre-)|(?<=\bpost-)|(?<![A-Za-z0-9_-]))"
+    r"(?:(?<=\bpre-)|(?<=\bpost-)|(?<![A-Za-z0-9_]))"
     r"(?:INFRA|SPEC|TESTCASES|LLVM|QEMU|INTEG|GEM5|USERLAND|LINUX|GOLDEN)"
     r"-[0-9]{3,4}[a-z]?\b"
 )
+# Milestone-scoped issue ids (``ISS-mNN-NNN``); plain ``ISS-123`` is allowed.
+ISS_M_RE = re.compile(r"\bISS-m[0-9]{2,3}-[0-9]{3,4}[a-z]?\b")
 
 
-FIXTURE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
-                 ast.Assign, ast.AnnAssign)
-
-
-def _fixture_lines(rel: Path, text: str) -> set[int]:
-    """Line span of Python nodes marked with ``FIXTURE_MARKER``.
-
-    A node is marked when its first line carries the marker, or when the
-    previous line is a marker-only comment (for triple-quoted assignments).
-    """
-    if rel.suffix != ".py":
-        return set()
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return set()
-    src = text.splitlines()
-    span: set[int] = set()
-
-    def marked(lineno: int) -> bool:
-        if 1 <= lineno <= len(src) and FIXTURE_MARKER in src[lineno - 1]:
+def exempt_rel(rel: Path) -> bool:
+    """True when *rel* (repo-relative) is in the Process-04 §8 whitelist."""
+    parts = rel.parts
+    if not parts:
+        return True
+    if any(p in EXEMPT_SEGMENTS for p in parts):
+        return True
+    if rel.as_posix() in EXEMPT_ROOT_FILES:
+        return True
+    if parts[0] in (".tao", ".opencode"):
+        return True
+    for prefix in EXEMPT_PREFIXES:
+        if len(parts) >= len(prefix) and parts[:len(prefix)] == prefix:
             return True
-        return (2 <= lineno <= len(src)
-                and src[lineno - 2].lstrip().startswith("#")
-                and FIXTURE_MARKER in src[lineno - 2])
-
-    for node in ast.walk(tree):
-        if isinstance(node, FIXTURE_NODES) and marked(node.lineno):
-            end = getattr(node, "end_lineno", None) or node.lineno
-            span.update(range(node.lineno, end + 1))
-    return span
+    if rel.name in EXEMPT_NAMES or rel.suffix in EXEMPT_SUFFIXES:
+        return True
+    return False
 
 
-def _iter_files(root: Path, base: Path):
+def _read_text(path: Path) -> str | None:
+    """UTF-8 text, or None for binary payloads (NUL / undecodable bytes)."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if b"\x00" in data:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _exempt_dir(rel: Path) -> bool:
+    if not rel.parts:
+        return False
+    if any(p in EXEMPT_SEGMENTS for p in rel.parts):
+        return True
+    if rel.parts[0] in (".tao", ".opencode"):
+        return True
+    for prefix in EXEMPT_PREFIXES:
+        if len(rel.parts) >= len(prefix) and rel.parts[:len(prefix)] == prefix:
+            return True
+    return False
+
+
+def iter_files(root: Path, base: Path):
+    """Yield ``(rel, text)`` for readable non-exempt files under *base*."""
+    root = root.resolve()
     if base.is_file():
-        rel = base.relative_to(root)
-        if any(p in EXEMPT_SEGMENTS for p in rel.parts) or base.name in EXEMPT_NAMES:
+        rel = base.resolve().relative_to(root)
+        if exempt_rel(rel):
             return
-        try:
-            data = base.read_bytes()
-        except OSError:
-            return
-        if b"\x00" not in data:
-            yield rel, data.decode("utf-8", errors="replace")
+        text = _read_text(base)
+        if text is not None:
+            yield rel, text
         return
     for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if d not in EXEMPT_SEGMENTS)
+        dpath = Path(dirpath)
+        rel_dir = dpath.resolve().relative_to(root)
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in EXEMPT_SEGMENTS and not _exempt_dir(rel_dir / d)
+        )
         for fn in sorted(filenames):
-            path = Path(dirpath) / fn
-            rel = path.relative_to(root)
-            if any(p in EXEMPT_SEGMENTS for p in rel.parts):
+            path = dpath / fn
+            rel = path.resolve().relative_to(root)
+            if exempt_rel(rel):
                 continue
-            if fn in EXEMPT_NAMES:
-                continue
-            try:
-                data = path.read_bytes()
-            except OSError:
-                continue
-            if b"\x00" in data:
-                continue
-            yield rel, data.decode("utf-8", errors="replace")
+            text = _read_text(path)
+            if text is not None:
+                yield rel, text
 
 
-def _hits(text: str, exempt: set[int] | None = None) -> list[tuple[int, str, int]]:
+def _hits(text: str) -> list[tuple[int, str, int]]:
     out: list[tuple[int, str, int]] = []
-    exempt = exempt or set()
     for i, line in enumerate(text.splitlines(), 1):
-        if i in exempt or FIXTURE_MARKER in line:
-            continue
-        found = MODERN_RE.findall(line) + LEGACY_RE.findall(line)
-        if found:
-            out.append((i, line.strip()[:120], len(found)))
+        n = len(MODERN_RE.findall(line)) + len(LEGACY_RE.findall(line)) + len(ISS_M_RE.findall(line))
+        if n:
+            out.append((i, line.strip()[:120], n))
     return out
 
 
 def scan(root: Path, scopes: list[str] | None = None):
     """Return (per-file hits, total occurrences, per-root counts, missing roots, files read)."""
+    root = root.resolve()
     per_file: dict[str, list[tuple[int, str, int]]] = {}
     per_root: dict[str, int] = {}
     missing: list[Path] = []
     scanned = 0
     if scopes:
-        bases = []
+        bases: list[tuple[str, Path]] = []
         for scope in scopes:
             base = (root / scope).resolve()
             if not (base.is_dir() or base.is_file()):
                 missing.append(base)
                 continue
-            bases.append(base)
+            bases.append((scope, base))
     else:
-        bases = [root / name for name in SCAN_ROOTS]
-        missing = [b for b in bases if not b.is_dir()]
-        bases = [b for b in bases if b.is_dir()]
-    for base in bases:
-        key = (base.relative_to(root.resolve()).parts[0]
-               if base.is_relative_to(root.resolve()) else base.name)
-        for rel, text in _iter_files(root, base):
+        bases = []
+        for name in SCAN_ROOTS:
+            base = root / name
+            if not (base.is_dir() or base.is_file()):
+                missing.append(base)
+                continue
+            bases.append((name, base))
+    for key, base in bases:
+        for rel, text in iter_files(root, base):
             scanned += 1
-            found = _hits(text, _fixture_lines(rel, text))
+            found = _hits(text)
             if found:
                 per_file[rel.as_posix()] = found
                 per_root[key] = per_root.get(key, 0) + sum(n for _, _, n in found)
@@ -182,13 +210,13 @@ def scan(root: Path, scopes: list[str] | None = None):
 
 def report(per_file: dict[str, list[tuple[int, str, int]]], per_root: dict[str, int],
            total: int, show_all: bool) -> None:
-    print("check-task-number-refs: task ids outside .tao/ and changelog.md")
+    print("check-task-number-refs: task ids outside the Process-04 §8 whitelist")
     for name in SCAN_ROOTS:
         n = per_root.get(name, 0)
-        files = sum(1 for rel in per_file if rel.split("/", 1)[0] == name)
+        files = sum(1 for rel in per_file if rel.startswith(name))
         print(f"  {name}\tfiles={files}\toccurrences={n}")
     for name in sorted(set(per_root) - set(SCAN_ROOTS)):
-        files = sum(1 for rel in per_file if rel.split("/", 1)[0] == name)
+        files = sum(1 for rel in per_file if rel.startswith(name))
         print(f"  {name}\tfiles={files}\toccurrences={per_root[name]}")
     print(f"TOTAL\tfiles={len(per_file)}\toccurrences={total}")
     ordered = sorted(per_file.items(), key=lambda kv: (-sum(n for _, _, n in kv[1]), kv[0]))
@@ -211,7 +239,7 @@ def run(root: Path, show_all: bool, check: bool, scopes: list[str] | None = None
         print("check-task-number-refs: no files read under the scan roots", file=sys.stderr)
         return 2
     if total == 0:
-        print("check-task-number-refs: PASS (0 hits under the scan roots)")
+        print("check-task-number-refs: PASS (0 hits under the non-whitelist roots)")
         return 0
     report(per_file, per_root, total, show_all)
     if check:
@@ -233,7 +261,11 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 def _roots(root: Path) -> None:
     for name in SCAN_ROOTS:
-        (root / name).mkdir(parents=True, exist_ok=True)
+        if name in FILE_ROOTS:
+            _write(root, name, "clean\n")
+        else:
+            (root / name).mkdir(parents=True, exist_ok=True)
+            _write(root, f"{name}/clean.txt", "clean\n")
 
 
 def _sample_modern() -> str:
@@ -246,6 +278,14 @@ def _sample_legacy() -> str:
 
 def _sample_golden() -> str:
     return "GOLDEN" + "-001t"
+
+
+def _sample_hyphen_legacy() -> str:
+    return "-" + "TESTCASES" + "-" + "041"
+
+
+def _sample_iss() -> str:
+    return "ISS-" + "m20" + "-001"
 
 
 def _expect(root: Path, expected: int, label: str) -> bool:
@@ -262,18 +302,27 @@ def self_test() -> int:
         root = Path(td)
         _roots(root)
         clean = "no ids here\n"
-        for name in SCAN_ROOTS:
-            _write(root, f"{name}/clean.txt", clean)
-        # Exempt branches: changelog, .work/.cache/.git segments, binary payload.
+        # Exempt branches: changelog, whitelist prefixes, .work/.cache/.git segments, binary payload.
         _write(root, "hdl/foo/changelog.md", f"fixed in {_sample_modern()}\n")
         _write(root, "sdd/flow/.cache/x.py", f"# {_sample_modern()}\n")
         _write(root, "tdd/.work/y.txt", f"# {_sample_modern()}\n")
         _write(root, "docs/.git/z.md", f"# {_sample_modern()}\n")
-        blob = root / "sim" / "blob.bin"
-        blob.write_bytes(b"\x00\x01" + _sample_modern().encode() + b"\x00")
+        _write(root, "docs/TestReports/hist.md", f"see {_sample_modern()}\n")
+        _write(root, "docs/DDLN/hist.md", f"see {_sample_modern()}\n")
+        _write(root, "tdd/data/hist.json", f'{{"id": "{_sample_modern()}"}}\n')
+        _write(root, "sdd/process/rule.md", f"see {_sample_modern()}\n")
+        _write(root, "AGENTS.md", f"see {_sample_modern()}\n")
+        _write(root, "README.md", f"see {_sample_modern()}\n")
+        _write(root, "idl/example.patch", f"+see {_sample_modern()}\n")
+        _write(root, "hdl/foo/blob.bin", "x\x00" + _sample_modern())
+        (root / "docs/nonutf8.dat").write_bytes(b"\xff\xfe" + _sample_modern().encode())
         # Non-matching near misses must not count.
         near = "ISS-123 ADR-0012 " + "m" + "20-foo-1 foo-001\n"
         _write(root, "kernel/near.c", near)
+        # Positional scope honours the whitelist too.
+        per_file, total, _pr, _m, _s = scan(root, ["sdd/process"])
+        ok &= total == 0 and not per_file
+        print(f"  [{'PASS' if total == 0 and not per_file else 'FAIL'}] whitelisted positional scope: total={total}")
         ok &= _expect(root, 0, "clean tree (exempt + binary + near-miss)")
 
         print("self-test: inject a current-form id into sdd/flow/ -> 1")
@@ -296,6 +345,12 @@ def self_test() -> int:
         _write(root, "docs/golden.md", clean)
         ok &= _expect(root, 2, "GOLDEN line removed")
 
+        print("self-test: milestone-scoped issue id counts -> 3")
+        _write(root, "docs/iss.md", f"see {_sample_iss()}\n")
+        ok &= _expect(root, 3, "ISS-mNN-NNN injection")
+        _write(root, "docs/iss.md", clean)
+        ok &= _expect(root, 2, "ISS line removed")
+
         print("self-test: two ids on one line count as two occurrences -> 4")
         _write(root, "docs/two.txt", f"{_sample_modern()} and {_sample_legacy()}\n")
         ok &= _expect(root, 4, "two ids on one line")
@@ -306,15 +361,25 @@ def self_test() -> int:
         _write(root, "hdl/foo/changelog.md", f"fixed in {_sample_modern()} and {_sample_legacy()}\n")
         ok &= _expect(root, 2, "changelog exemption")
 
-        print("self-test: inject into each remaining root -> one hit each")
-        roots_with_hits = ("sdd/spec", "sdd/data", "idl", "firmware", "userland", "toolchain", "sim", "kernel", "tdd")
+        print("self-test: inject into every remaining root -> one hit each")
         base_total = 2
-        for name in roots_with_hits:
-            _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")
+        for name in SCAN_ROOTS:
+            if name in ("sdd/flow", "docs"):
+                continue
+            if name in FILE_ROOTS:
+                with open(root / name, "a", encoding="utf-8") as fh:
+                    fh.write(_sample_modern() + "\n")
+            else:
+                _write(root, f"{name}/hit.txt", f"{_sample_modern()}\n")
             base_total += 1
-            ok &= _expect(root, base_total, f"{name}/ counted")
-        for name in roots_with_hits:
-            _write(root, f"{name}/hit.txt", clean)
+            ok &= _expect(root, base_total, f"{name} counted")
+        for name in SCAN_ROOTS:
+            if name in ("sdd/flow", "docs"):
+                continue
+            if name in FILE_ROOTS:
+                _write(root, name, clean)
+            else:
+                _write(root, f"{name}/hit.txt", clean)
             base_total -= 1
         ok &= _expect(root, 2, "all roots reverted")
 
@@ -330,6 +395,12 @@ def self_test() -> int:
         _write(root, "docs/prepost.md", "pre-ADR-003 pre-ISS-465\n")
         ok &= _expect(root, 0, "pre-ADR / pre-ISS")
         _write(root, "docs/prepost.md", clean)
+        print("self-test: leading-hyphen legacy ids count -> 2")
+        _write(root, "docs/hyphen.md",
+               f"{_sample_hyphen_legacy()} and -{_sample_legacy()}\n")
+        ok &= _expect(root, 2, "leading-hyphen legacy forms")
+        _write(root, "docs/hyphen.md", clean)
+        ok &= _expect(root, 0, "leading-hyphen line removed")
         rc = run(root, show_all=False, check=True)
         ok &= rc == 0
         print(f"  [{'PASS' if rc == 0 else 'FAIL'}] --check after restore rc={rc} (expected 0)")
@@ -337,8 +408,6 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="check-task-number-refs-scope-") as td:
         root = Path(td)
         _roots(root)
-        for name in SCAN_ROOTS:
-            _write(root, f"{name}/clean.txt", clean)
         _write(root, "sdd/flow/scope.py", f"# {_sample_modern()}\n")
         _write(root, "docs/scope.md", f"# {_sample_modern()}\n")
         print("self-test: positional scope counts only the named directory -> 1")
@@ -355,35 +424,15 @@ def self_test() -> int:
         ok &= total == 0
         print(f"  [{'PASS' if total == 0 else 'FAIL'}] scoped restore: total={total}")
 
-    with tempfile.TemporaryDirectory(prefix="check-task-number-refs-fixture-") as td:
-        root = Path(td)
-        _roots(root)
-        for name in SCAN_ROOTS:
-            _write(root, f"{name}/clean.txt", clean)
-        marked = ("def self_test():  # " + FIXTURE_MARKER + "\n"
-                  f"    fixture = \"{_sample_modern()}\"\n")
-        _write(root, "sdd/flow/marked.py", marked)
-        print("self-test: marked self-test body is exempt -> 0")
-        ok &= _expect(root, 0, "fixture marker on the function")
-        _write(root, "sdd/flow/marked.py", marked.replace("  # " + FIXTURE_MARKER, ""))
-        print("self-test: the same fixture without the marker is a hit -> 1")
-        ok &= _expect(root, 1, "unmarked fixture")
-        _write(root, "sdd/flow/marked.py", clean)
-        assignment = ("# " + FIXTURE_MARKER + "\n"
-                      f"_FIXTURE = \"{_sample_modern()}\"\n")
-        _write(root, "sdd/flow/marked.py", assignment)
-        print("self-test: marker comment above an assignment is exempt -> 0")
-        ok &= _expect(root, 0, "fixture marker above an assignment")
-
     with tempfile.TemporaryDirectory(prefix="check-task-number-refs-missing-") as td:
         root = Path(td)
         _roots(root)
         _write(root, "sdd/flow/a.py", f"{_sample_modern()}\n")
-        (root / "sdd/spec").rmdir()
-        print("self-test: missing scan root -> rc=2")
+        (root / "Makefile").unlink()
+        print("self-test: missing file scan root -> rc=2")
         rc = run(root, show_all=False, check=True)
         ok &= rc == 2
-        print(f"  [{'PASS' if rc == 2 else 'FAIL'}] --check with a missing root rc={rc} (expected 2)")
+        print(f"  [{'PASS' if rc == 2 else 'FAIL'}] --check with a missing file root rc={rc} (expected 2)")
 
     with tempfile.TemporaryDirectory(prefix="check-task-number-refs-empty-") as td:
         print("self-test: empty tree (no scan roots) -> rc=2")
@@ -400,9 +449,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", type=Path, default=ROOT, help="repo root (default: script's repo)")
     ap.add_argument("--all", action="store_true", help="list every hit file, not just the top 20")
     ap.add_argument("--check", action="store_true", help="fail (rc=1) on hits; default is report-only")
-    ap.add_argument("--self-test", action="store_true", help="run the inject/exempt/binary self-test")
+    ap.add_argument("--self-test", action="store_true", help="run the clean/inject/exempt/binary self-test")
     ap.add_argument("paths", nargs="*", metavar="PATH",
-                    help="scan only these repo-relative paths (default: the 14 scan roots)")
+                    help="scan only these repo-relative paths (default: non-whitelist scan roots)")
     args = ap.parse_args(argv)
 
     if args.self_test:

@@ -98,7 +98,7 @@ hmon_dma_poll:
 	@@ `cg16 rc18` W1C clears it (`DADAO-12`, ADR-0064 D3); `dma_status` W1C is a
 	@@ different object.  The loader uses the DMA as a copy engine, not as an
 	@@ interrupt source, so it acks; otherwise every test body starts with
-	@@ `cfx_hart cg15 rc5` bit32 set (`ISS-m20-450`).
+	@@ `cfx_hart cg15 rc5` bit32 set .
 	set.rd rd9, 0x0000000000000001
 	cfx2rc	cfx_pmem, cg16, rc18, rd9	@@ ack PMEM_DMA pending
 

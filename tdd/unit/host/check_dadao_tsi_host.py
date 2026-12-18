@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_dadao_tsi_host -- end-to-end acceptance for the M19 Tiny host tool.
+"""check_dadao_tsi_host -- end-to-end acceptance for the Tiny host tool.
 
 Uses only the ``mock:<file>`` transport (a 256 KiB flat image), so it needs no
 board and no simulator.  The test plays the guest: it writes the tohost

@@ -579,7 +579,7 @@ def block_n_base(lines: list[str], block: dict) -> dict:
     per_beat*beats + n_base``，因此 ``n_base`` 是样本的残差。按指令族
     （助记符前缀 ``ldm`` / ``stm``）取残差：同一族的每个样本必须给出同一个
     值，否则报错——不取整、不平均、不回落。``n_base`` 由文档自己的实测
-    样本解出，不预设某族为 0：M19 在写回级/译码级各加一拍后，`ldm` 也带上了
+    样本解出，不预设某族为 0：在写回级/译码级各加一拍后，`ldm` 也带上了
     固定拍数（与 `stm` 各自实测）。
     """
     start, end = section_bounds(lines, "## 5.", "## 6.")

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M6): 64x64 signed multiply high half / full product.
+; : 64x64 signed multiply high half / full product.
 ;
 ; DADAO's `mul.so rdha, rdhb, rdhc, rdhd` produces the full 128-bit signed
 ; product (contract-isa.md: rdha:rdhb = rdhc x rdhd, rdha = high 64,

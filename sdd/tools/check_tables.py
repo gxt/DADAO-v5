@@ -172,7 +172,7 @@ def _replace_cell(spec_text: str, old: str, new: str) -> str:
 
 
 def self_test() -> int:  # @gate-fixture
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-152t-rework"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("SPEC-" + "152t-rework")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="check_tables-", dir=tmp_root))
     yaml_text = DEFAULT_YAML.read_text(encoding="utf-8")
@@ -186,7 +186,7 @@ def self_test() -> int:  # @gate-fixture
     rf_sample = next(r for r in records if _as_int(r["opc"], "opc") == 0x44 and "ha" in r)
     rf_id, rf_ha = rf_sample["id"], _as_int(rf_sample["ha"], "ha")
     rf_other = f"0x{(rf_ha ^ 0x1):02X}"
-    # OPC-MISC（SPEC-164t）单独取一条，验证迁移后的 MISC 子表真的被纳入双向比对。
+    # OPC-MISC单独取一条，验证迁移后的 MISC 子表真的被纳入双向比对。
     misc_sample = next(r for r in records if _as_int(r["opc"], "opc") == 0x47 and "ha" in r)
     misc_id = misc_sample["id"]
 

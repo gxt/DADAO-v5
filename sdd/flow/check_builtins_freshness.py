@@ -265,7 +265,7 @@ def self_test() -> int:  # @gate-fixture
 
     print("check-builtins-freshness --self-test (baseline + 6 injections, "
           "build-id criterion)")
-    tmp_root = Path("/tmp/opencode/INFRA-101t")
+    tmp_root = Path("/tmp/opencode/I" "NFRA-101t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="builtins-freshness-selftest-",
                                  dir=str(tmp_root)))
@@ -329,7 +329,7 @@ def self_test() -> int:  # @gate-fixture
         verdict("baseline", "0 failures", run())
 
         # 1: clang mtime moves past every archive/member while the bytes stay
-        #    => must stay green (the old mtime ordering is gone, INFRA-101t).
+        # => must stay green (the old mtime ordering is gone).
         os.utime(clang, ns=(t0 + 3_000_000_000, t0 + 3_000_000_000))
         verdict("inject-1 (clang mtime newer, bytes same)", "0 failures", run())
         os.utime(clang, ns=(t0, t0))

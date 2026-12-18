@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mode_switch_probe.py — user-return mode switch (ISS-m20-086).
+"""mode_switch_probe.py — user-return mode switch .
 
 The kernel body runs in `cfx_umon` (ADR-0066 D1), but the hardware's
 `inner_cfx_code` is a per-hart value that software cannot write: a task that
@@ -7,16 +7,16 @@ slept in an S-mode handler (the page-fault channel takes `mmap_read_lock()` and
 may sleep) leaves the hart in `cfx_smon`.  The next task that returns to user
 then writes the exit intent into `cfx_umon cg5` and finds `escape cfx_umon`
 refused with CFXESC *after* the register file is already the user's — the supv
-entry can only name it (`dadao: die mode=2 code=0x82`, ISS-m20-110's signature;
+entry can only name it (`dadao: die mode=2 code=0x82`'s signature;
 the superseded `trap cfx_umon` return put `rc0 = supv` into the same shared
-frame and ran the user IP in supv, ISS-m20-086).
+frame and ran the user IP in supv).
 
 The kernel side is case 8 of `mm/k4_stack_selftest.c`: it leaves the hart in
 cfx_smon through a legal supv->supv `escape cfx_umon`, enters user mode, and
 requires the program to trap back from **user** mode.  The entry record must
 say `prev_run_mode = user`.
 
-Case 9 is the same root's second instance (ISS-m20-114): a task
+Case 9 is the same root's second instance : a task
 that *slept in the S-mode handler* resumes after another task returned to user
 and moved the hart back to cfx_umon (through the case-8 path).  Its
 `DADAO_TRAP_RESTORE_AND_ESCAPE` must re-establish cfx_smon before
@@ -135,7 +135,7 @@ def restore(path: Path, backup: Path, digest: str) -> None:
     print(f"[PASS] restore {path.name} md5={got}", flush=True)
 
 
-#: S9 (ISS-m20-114): the restore-path re-establishment, called from
+#: S9 : the restore-path re-establishment, called from
 #: `DADAO_TRAP_RESTORE_AND_ESCAPE`.
 RESTORE_CFX_CALL = "\tDADAO_RESTORE_CFX \\tag\n"
 S9_RESUME = "K4 resume2: A resumed cfx="

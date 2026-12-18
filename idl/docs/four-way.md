@@ -1,6 +1,6 @@
 # IDL 四方差分口径
 
-> **定位**：M17 四方差分（IDL / QEMU / gem5 / chipyard）的判据、平台集与用例清单
+> **定位**：四方差分（IDL / QEMU / gem5 / chipyard）的判据、平台集与用例清单
 > 机制。驱动 = `idl/tools/idl_four_way.py`；门控 = `make check-idl`（L2）。
 > **不做 ISA 语义**：语义仍以 `sdd/spec/SimRISC-*` + `idl/*.idl` 为准；本文只定义
 > 「同一份 ELF 在四方之间比较什么、怎么比」。
@@ -121,7 +121,7 @@ YAML 解析失败、`slots` 结构错、同一（`case`, 平台, 槽）重复登
 其余槽位判据完全不变，不得因例外放宽。例外关闭后必须删除条目（`tdd/arch` 与
 四方共用同一份登记）。
 
-## 8. M20 基准快照
+## 8. 基准快照
 
-- 2026-11-30：`make check-idl-full` **274/274**、`make check-idl` 274/274；各引擎 md5 与已知 GAP 的完整清单见 `docs/TestReports/M20-四方差分与longrace基准.md`。
+- 2026-11-30：`make check-idl-full` **274/274**、`make check-idl` 274/274；各引擎 md5 与已知 GAP 的完整清单见 `docs/TestReports/` 下的四方差分与 longrace 基准快照。
 - 该报告同时是longrace（`make longrace`）成员与预算的书面化基准；成员真源仍是 `tdd/tools/longrace.py::DEFAULT_MEMBERS`。

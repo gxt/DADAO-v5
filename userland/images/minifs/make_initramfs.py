@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make_initramfs.py — build the M14 K0 built-in initramfs (`make linux-initramfs`).
+"""make_initramfs.py — build the K0 built-in initramfs (`make linux-initramfs`).
 
 Deliverables (all under `paths.linux_initramfs_dir()`, a disposable runtime
 directory; the *record* is the manifest, never a host path):
@@ -560,7 +560,7 @@ def verify_archive(data: bytes, init_elf: bytes, busybox: bytes) -> list[dict]:
 # ── main ────────────────────────────────────────────────────────────────────
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="build the M14 initramfs (newc)")
+    parser = argparse.ArgumentParser(description="build the initramfs (newc)")
     parser.add_argument("--inject", choices=("mtime", "mode", "applet"),
                        help="evidence only: break determinism/mode/link on purpose")
     parser.add_argument("--external-out", default=None, metavar="PATH",

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; M6: an indirect call (function pointer in a register) must lower
+; : an indirect call (function pointer in a register) must lower
 ; to the rrii `call` form `call [rbha, rdhb, imms12]` with the target address in
 ; GPRB and rdhb = rd0, imm = 0 (contract-isa.md), not a direct call.
 ;

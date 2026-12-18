@@ -2,7 +2,7 @@
 
 > **定位**：本册是 `dadao-wuqing`（`docs/core-implementation-tiers.md §2`「顺序流水线 / 单发射」）的**微架构规格**：Rocket 式五功能段流水线划分、DADAO 相对 Rocket 的结构差异、与 gem5 Minor 的**参数同源表**、结构判据与频率记录口径。
 > **真源关系**：指令**语义**以 `sdd/spec/SimRISC-0x`、`sdd/spec/DADAO-12` 为准；**wuqing 周期数值**以 `docs/core-wuqing-cycle-model.md` 为准（本册 §6.3 只保留摘要、§7 为与 Minor 的参数同源面；wuming 周期以 `docs/core-wuming-cycle-model.md` 与 `sdd/data` 契约为源）；cfx 归属以 `ADR-0053` 为准；本册只回答「wuqing 怎么搭、每级放什么、参数取什么值」，不改任何语义、不新增任何拍数，也不改 `sdd/spec/`、`sdd/contracts/`、`sdd/data/`。
-> **状态**：**规格稿（M21，2026-12-14 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要/§7 参数面））**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（旧 `auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地；MEM 迭代器新的读响应寄存边界见附录 C），045 已归档。拍数与周期已按新结构实测重标（权威见 `docs/core-wuqing-cycle-model.md`；§6.3/§7 为摘要与同源面）；频率只作记录（§6.1）。
+> **状态**：**规格稿（早期阶段 Rocket 结构重整；ID/EX 主干、MEM 拆分、WB/wbq/MDU 与 Gewu 复用/异步中断边界实现回填见附录 B/C/D/E；新结构周期重标见 `docs/core-wuqing-cycle-model.md`（§6.3 摘要/§7 参数面））**。既有 RTL（040/041/042/044/047/048 的写口/杀停结构）保留，036（ID 第二拍）与 046（旧 `auxCaptured`）已退出（分别由 ID/EX 主干重整与 MEM 拆分落地；MEM 迭代器新的读响应寄存边界见附录 C），045 已归档。拍数与周期已按新结构实测重标（权威见 `docs/core-wuqing-cycle-model.md`；§6.3/§7 为摘要与同源面）；频率只作记录（§6.1）。
 > **约束**：参考 Rocket 只作**结构**参考（`.cache/refs/**` 只读，不复制代码）；§1–§7 的度量与参数口径面向 Tiny（无 cache / 无 MMU），含 FPU（`ADR-0069` D5）；Kaiwu-Vast 的核内接入（VM/TLB/PTW、I/D L1 cache、Vast cfx 面）见附录 F，不改变 Tiny 口径与语义。
 > **门控**：§7 的同源表由运行期证据目录内的 `run.sh` 做条文/对账检查；原同源数值门控脚本随契约迁至 `sdd/data` 已不可运行（历史口径，待恢复，不声称可运行）。现场契约值以 `sdd/data/wuming-cycles.yaml` 为准（`memory_system` 块）；§3 的差异清单逐条校核语义来源文件存在性。
 
@@ -303,7 +303,7 @@
 - **异步中断协议**：`intr.valid` 为 Gewu 寄存输出（源 pending/mask 过滤后，含运行模式上限与 `entryWindow` 防重入）、`intr.ack` 为核输入、`intr.vector`/`intr.causeIp` 为接口载荷；核在指令边界满足 wbq 排空不变量后给 `intr.ack` 并以 `intr.vector` 重定向；入口帧由 Gewu 在 ack 后一拍提交；源 pending 仅软件 ack（W1C）清、硬件进入不清；`swym`/边界不变量不变（§5.5.2）。
 - **Gewu 架构写/异常与提交**：`cfx2rc`、`trap` 帧、`escape` 帧/出口意图、同步异常与异步入口统一在 **WB 提交点**完成（写 `wEn`/`wdata` 或事件经单 `addr` 端口/事件接口分时，Gewu 寄存提交）；MEM 只检测与传递所需载荷，不做 Gewu 架构写。
 - **权限/实现性检测**：`cfx` 访问权限/实现性由 Gewu 组合端口返回（`readOk`/`writeOk`/`permDenied`/`implemented`/`trapDenied`），核捕获到寄存器后于 WB 提交例外；ID 仍用指令字段判保留编码（ILLI）。
-- **对齐**：Gewu 内部结构与端口按 M22 Gewu 结构重整（Rocket 对齐）执行；wuqing 不重复修改 Gewu，按上述共享接口接核侧端口。cfx 语义（mask/pending/ack、进入/退出）以 `sdd/spec/DADAO-12 §5.3/§5.4` 与 Gewu 规格为准，本册不复制实现。
+- **对齐**：Gewu 内部结构与端口按 Gewu 结构重整（Rocket 对齐）执行；wuqing 不重复修改 Gewu，按上述共享接口接核侧端口。cfx 语义（mask/pending/ack、进入/退出）以 `sdd/spec/DADAO-12 §5.3/§5.4` 与 Gewu 规格为准，本册不复制实现。
 
 ### 5.7 RAS（架构状态）
 
@@ -353,7 +353,7 @@
 
 #### 6.4.1 引用（历史）
 
-- **M19/M21 实测基线**（合并树，同一组数字即当时的 `ADR-0069` D4 历史值）：**100 MHz WNS −1.569 / TNS −1277.536**，**50 MHz WNS +3.165 / TNS 0**；资源 **LUT 68551 / FF 37858 / BRAM36 64 / DSP 38**。
+- **/ 实测基线**（合并树，同一组数字即当时的 `ADR-0069` D4 历史值）：**100 MHz WNS −1.569 / TNS −1277.536**，**50 MHz WNS +3.165 / TNS 0**；资源 **LUT 68551 / FF 37858 / BRAM36 64 / DSP 38**。
 - **当时 100 MHz 最差路径**：`qHead_reg[0]/C → memData_reg[42]/D` **11.233 ns**（logic 2.752 / route 8.481 ≈ 75.5%，27 级 / CARRY4=3）——**队列头 → 操作数读 → memData** 族。
 - **其后限制族**：`div/aAbs → wbRaData/D`（40 级 / 26 CARRY4，≈ −1.010）与 `state → wbRbData/D`（≈ −0.974）——都是「多周期 FSM 状态 → 写回 mux」的长选择锥。
 - **历史结论**：当时 100 MHz 未达是**单时钟域组合路径**问题；旧 wuqing 每级之间有寄存器 ⇒ 同一锥被级间寄存切段。
@@ -369,11 +369,11 @@
 | EX | 余量充裕 | ALU / 地址 / 条件 / 目标 | 写回级寄存；`rrrr` 双结果在写口摊 2 拍 |
 | MEM | 余量充裕 | SRAM 往返 4 拍（每拍短） | 多元素迭代为状态推进 |
 | WB | 余量充裕 | 写口仲裁 + 特殊 0 号 + RAS 更新 + Gewu 提交 | 写回 mux 重组；`wbq` 定长队列替代深选择锥 |
-| 多周期单元 | — | mul 5 级 DSP48 / div 迭代 / fpSlow rounder `split=2` | M19 `014`/`005`/`018` 历史实现 |
+| 多周期单元 | — | mul 5 级 DSP48 / div 迭代 / fpSlow rounder `split=2` | `014`/`005`/`018` 历史实现 |
 
 - **当时 50 MHz**：单级 ≤20 ns；实测 WNS **+0.645 ns**（0 failing），瓶颈是 `RAS 条目/指针 ↔ scoreboard 忙位` 互锁锥（route 占 91%）。
 - **当时 100 MHz**：单级 ≤10 ns；风险集中在 ID（263 个 id 的译码 + 立即数分片 + 4 组读口）与 WB（写口仲裁 + 特殊 0 号 + RAS）；ID 第二拍曾启用，WB 第二拍（`wbSecondCycle`）是 `require(!…)` 守卫的占位。
-- **历史口径**：当时 wuqing RTL 建起后由 M22+ 时序任务实测 WNS（`synth=default / place=AltSpreadLogic_high / route=Default`）。
+- **历史口径**：当时 wuqing RTL 建起后由 + 时序任务实测 WNS（`synth=default / place=AltSpreadLogic_high / route=Default`）。
 
 #### 6.4.3 实测标定与时序结果（2026-12-11 及后续，历史）
 
@@ -409,7 +409,7 @@
 | 历史 50 MHz | **+0.645** / 0 | 0 / 133766 | 95183 | 47346 | 64（68） | 38 | 2596 s |
 | 历史 100 MHz | **−5.303** / −82103.805 | 32495 / 133764 | 96654 | 47344 | 64（68） | 38 | 4968 s |
 
-- **历史 wuqing 首版自身基线 = 上表 50 MHz 行**（WNS +0.645 / LUT 95183 / FF 47346 / BRAM36 64 / DSP 38）：当时迭代与它比；与 M19 wuming 基线（LUT 68551 / FF 37858 / BRAM36 64 / DSP 38）多 39% LUT、25% FF，多出来的部分是四级流水寄存器 + scoreboard（4×64 忙位 + tag）+ 写回队列 + 263 id 的译码。
+- **历史 wuqing 首版自身基线 = 上表 50 MHz 行**（WNS +0.645 / LUT 95183 / FF 47346 / BRAM36 64 / DSP 38）：当时迭代与它比；与 wuming 基线（LUT 68551 / FF 37858 / BRAM36 64 / DSP 38）多 39% LUT、25% FF，多出来的部分是四级流水寄存器 + scoreboard（4×64 忙位 + tag）+ 写回队列 + 263 id 的译码。
 - **历史 50 MHz 达标但余量薄（+0.645 ns / 3.2%）**：最差 `ras/topPtr_reg[1]/C → ntag_3_24_reg[15]/CE` 18.532 ns（logic 1.68 / route 16.85 = 91%，28 级）；top-200 Setup 组 200 条全部是 `topPtr → 忙位 tag CE` 族，Recovery 组 200 条中 194 条源为复位同步链 `sync_0_reg_rep__1/C`（`rst_sync` 仅 6 条：CLR 5 + PRE 1），同属异步复位恢复路径。当时瓶颈是 RAS 指针/条目 ↔ scoreboard 忙位互锁组合锥（route 主导）。
 - **历史 100 MHz 未达（−5.303 ns）**：最差 `ras/entries_1_reg[3]/C → ntag_3_41_reg[11]/CE` 14.756 ns（logic 1.92 / route 12.83 = 87%，30 级），其后同源族：`entries_1 → ntag_*` 81、`→ sigZ` 29、`→ remZ` 29、`→ xZ` 28、`→ rmagZ` 22、`→ rexpZ` 6、`→ step` 4、`→ signZ` 1。路径形状：RAS 条目读出（63:1）→ EX 的 call/fold 控制 → Gewu 权限判定 → MEM 例外脉冲 → `srcC` 组选择 → scoreboard 忙位 tag CE——一条跨 ID/EX/Gewu/MEM 的「例外-杀停互锁」锥。
 - **历史切段点（按当时实测）**：① `ra` 组读（RAS 63:1 读出）在 ID→EX 边界寄存；② MEM 例外→scoreboard 忙位的杀停改在 WB 提交点；③ 若①②后仍不够再置 `idSecondCycle`（当时 032 未实现，后实现并启用）。
@@ -446,7 +446,7 @@
 
 **历史 canonical 时序摘记**：
 - canonical（master `8fa93d6f3`，041 合入后，2026-12-14）：同 flow 100 MHz ⇒ WNS −0.220 / TNS −3.078 / failing 99 / LUT 88050 / FF 48171（`Design State: Routed`）——041 写口拆分 0 拍但本放置使 canonical 由 +0.054 退到 −0.220（`Process-07 §5c` candidate 对齐）；当时 100 MHz 需继续收敛。
-- canonical（master `54b93f7f2`，048 合入后，2026-12-14）：同 flow 100 MHz ⇒ WNS +0.054 / TNS 0 / failing 0 / `Design State: Routed`，当时 100 MHz 达标；但余量仅 0.054 ns，未到 M19 上板判据 ≥ +0.5 ns。后续余量任务（041/045）与 FPGA 收口任务以此为基线。
+- canonical（master `54b93f7f2`，048 合入后，2026-12-14）：同 flow 100 MHz ⇒ WNS +0.054 / TNS 0 / failing 0 / `Design State: Routed`，当时 100 MHz 达标；但余量仅 0.054 ns，未到上板判据 ≥ +0.5 ns。后续余量任务（041/045）与 FPGA 收口任务以此为基线。
 - canonical（master `e6950f247`，047 合入后，2026-12-13）：同 flow 100 MHz ⇒ WNS −1.120 / TNS −1922.713 / failing 6323；worst `id2ex_ipPlus4_reg[26] → nbusy_3_10_reg/D` 10.949 ns（logic 1.395 / route 9.554，87%），即 core scoreboard 写口；047 的 candidate +0.011 未在 canonical 复现，属放置/锥换源；当时 100 MHz 收口落在 040/041/042 的写口结构整改上。
 - canonical（master `e2aeb4d7e`，046 合入后，2026-12-13）：同 flow 重建 `WuqingTinyFPGAConfig`、server208 100 MHz ⇒ WNS −0.405 / TNS −26.766 / failing 202、`Design State: Routed`；距 100 MHz 仅 0.405 ns。后续以本条为比较基线。
 - canonical（master `b2dea79d4`，044 合入后，2026-12-13）：从 master 补丁集重建 `WuqingTinyFPGAConfig`，server208 同 flow 100 MHz ⇒ WNS −1.614 / TNS −4843.060 / failing 10944、`Design State: Routed`。044 的 candidate −2.960 属单次放置响应（039 candidate 为 −1.734），官方口径取本条；后续任务以 canonical 为比较基线。
@@ -463,7 +463,7 @@
 
 **历史 MEM 块传送辅助读口（`auxIdx` 去对齐比较器，2026-12-13）**：046 后 100 MHz（032/044 flow）的 `cur_blkAddr→dData` 族（AltSpread candidate 40 条；canonical 放置换成 `blkIdx→dData` 24 条）是块传送请求的辅助读口地址：BLK 把 `auxGrp/auxIdx` 写在 `when(!aligned)` 的 `otherwise` 里，Chisel 末尾连接把 `aligned` 并进 `auxIdx` 的优先级选择器；读地址 → RF/RAS 63:1 读出 → `auxVal` → `memReq.wdata` → 核心 lane-swap/shift → `dData` 的锥因此从地址加法器起。canonical 放置 worst（`blkIdx→dData` 10.385 ns / 21 级，logic 1.856 / route 8.529）三段：MEM 前段 4.040、RF/RAS 63:1 读出 3.552、`auxVal→dData` 尾段 2.570。
 - **历史改动**：① BLK 请求的 `when(store){auxGrp,auxIdx}` 移出 `!aligned` 分支；② 请求的 `wdata` 对非 store 置 0（`WuqingCore` 在 `we` 低时取 `getBits`，写数不进请求）。读地址取值、请求 fire 拍、`auxCaptured` 与 `stm` 的请求拍读均未变 ⇒ 0 拍。
-- **历史 100 MHz**（032/044 flow；pre = zzx202 / post = server207，同载荷族）：pre WNS −1.188 / TNS −1512.826 / failing 5284（与 046 post 臂逐位相同）、post WNS −0.424 / TNS −185.507 / failing 1610，LUT 100307→100280、FF 47680→47699。ΔWNS +0.764、failing −69%、TNS −88%。canonical −0.405 是当时 M19 flow（`synth=runtimeoptimized` / `route=Explore`）；同 flow 复测 postc（与 post 同载荷）⇒ WNS +0.011 / TNS 0 / failing 0（当时 100 MHz 达标）、LUT 102650 / FF 48125（canonical 102697 / 48122）。
+- **历史 100 MHz**（032/044 flow；pre = zzx202 / post = server207，同载荷族）：pre WNS −1.188 / TNS −1512.826 / failing 5284（与 046 post 臂逐位相同）、post WNS −0.424 / TNS −185.507 / failing 1610，LUT 100307→100280、FF 47680→47699。ΔWNS +0.764、failing −69%、TNS −88%。canonical −0.405 是当时 flow（`synth=runtimeoptimized` / `route=Explore`）；同 flow 复测 postc（与 post 同载荷）⇒ WNS +0.011 / TNS 0 / failing 0（当时 100 MHz 达标）、LUT 102650 / FF 48125（canonical 102697 / 48122）。
 - **历史 probe**：`b1 cur_blkAddr→dData` 11.240 ns / 19 级 → 7.337 ns / 6 级、`b2 cur_blkAddr→pushEntry_data` 11.131 / 19 → 无路径、`b4 blkIdx→dData` 11.216 / 19 → 9.798 / 18；`a1 wbq→pushEntry` 11.054→8.634、`a2 mem/cur→pushEntry` 11.131→9.118。
 - **历史族换源**：top-100 `cur_blkAddr→dData` 40→0；新 worst 族 `mrptrReg→sourceMask` 47 条（−0.406）与 `mrptrReg→nbusy` 31（−0.394），再次 `id2ex_ctrl_opWidth→pushEntry_data` 10（−0.424，即 WNS）——都属 RAS 状态/EX 控制扇出，不在 MEM。
 - **历史周期/功能**：同镜像 A/B（pre / post / `cp`+md5 还原三份独立重建，还原态模拟器 md5 与 pre 逐字节相同）275/275 逐镜像零拍差（exec `{0: 103262}`、gap `{0: 102987}`、合计 2804278 拍），S12–S18 20/20 且三态 asserted families 全等；275/275 签名 + 40/40 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 ldm/stm/块复制/分类/RAS（1713 检查点、321 故障槽）三态全绿。
@@ -472,29 +472,29 @@
 
 **历史 scoreboard 写口按 bank 分层（2026-12-13）**：`nbusy`/`ntag` 原来是 5 条动态 `(grp, idx)` 写（置位 dst0/dst1/块区间、WB drain 清位、`cs.*` 条件为假的 EX 出口清位、重定向整清），每条在 4x64 位前共用一棵组/索引译码树。改成 4 个独立 bank 寄存器组、每组一个写口：`grp` 2→4 一位热码，目的索引在 ID2 预译码成 64 位一位热码（随 `d1Ctrl` 寄存；`lr` 预译码 `srcAIdx`），写口只做 `bank_en & idx_onehot`；`ntag` 的 32 位属主 tag 只写被选中 bank（不进组/索引译码）；三条清位与重定向整清同拆；块目的仍是按 bank 的区间比较。
 - **历史实测**（032/044 flow，pre/post 同载荷对比，server207）：LUT 100280→94277（−6003）、FF 47699→47878（+179）、WNS −0.424→−0.653、TNS −185.5→−628.6、failing 1610→3725。
-- **历史 M19 flow**（当时 canonical flow）：postc 臂 WNS −0.847 / TNS −1723.371 / failing 6861 / LUT 97400 / FF 48248（canonical 是 Gewu 搬迁前网表的 +0.011 / 0；同 flow 对比 ⇒ 本放置下 −0.858），worst `id2ex_ipPlus4→res_redirectTarget/D` 10.732 ns / 28 级。
+- **历史 flow**（当时 canonical flow）：postc 臂 WNS −0.847 / TNS −1723.371 / failing 6861 / LUT 97400 / FF 48248（canonical 是 Gewu 搬迁前网表的 +0.011 / 0；同 flow 对比 ⇒ 本放置下 −0.858），worst `id2ex_ipPlus4→res_redirectTarget/D` 10.732 ns / 28 级。
 - **历史限制族**：仍是 RAS 状态 → EX 合法性 → MEM 例外 → 重定向整清 的杀停锥（pre 由 `mrptrReg` 发射：`→nbusy` 72 条、`→sourceMask` 76 条；post 换由 `topReg` 发射：`→escapeIp` 82、`→nbusy` 33、`→res_redirectTarget` 20）——写口译码从不在锥上，WNS 差 0.229 ns 是布局对网表扰动的响应（`Process-07 §5c` candidate），本放置下未见时序收益。
 - **历史 probe**：`nbusy` D 端点 254→256、`ntag` CE 8128→8192；`p1 ras→nbusy` 10.484/21 级 → 10.658/22、`p3 id2ex→nbusy` 10.445/24 → 10.571/25、`p4 wb→nbusy` 9.981/16 → 9.819/11、`p5 mem→nbusy` 9.566/18 → 9.398/18、`p9 id2ex→ntag CE` 9.422/13 → 10.065/14、`g2 ras→ntag CE` 8.315/12 → 8.976/16；`ntag` 的 D 从 `ras`/`id`/`wb` 三组始终无路径（tag 数据只从 `seqReg` 写入）；top-100 里终点在 `nbusy/ntag` 的条数 31→19；g1–g8：6.761/8.976/6.111/6.886/9.951/无路径/9.915/9.380（pre 7.356/8.315/7.411/8.188/8.477/无路径/9.588/8.562）。
 - **历史结论**：结构整改的收益是 LUT −6% 与「4 个 bank 各一写口、索引不进译码」，0 拍、S12–S18 不变；要动这条 WNS 需另立任务处理杀停锥本身。
 
 **历史 RAS 写口按物理槽分层（2026-12-14）**：`WuqingRas.entries`（63×64）原来由 3 条动态 6 位索引写（PUSH/SPILL/SETTOP/FOLD 写 `topPtr`/`pushPtr`，软件 `raN` 写 `phys(wIdx)`）共用一棵 6→63 译码，译码网直接扇到 4032 个 CE（probe：`topPtr` 最大 `FLAT_PIN_COUNT` 34315，CE 由 63 条译码网驱动，D 是 4032 条逐位 mux 网）。改成每个物理槽一个独立写使能 `wrEn & wrOh(i)` + 一条共享 64 位写数据总线：`selTopOh` 是 `topPtr` 的一位热码寄存器（`topPtr` 的下一拍值在本拍已知，`pushPtr` 是它的循环左移 1 位），软写 `selWrOh` 由 WB 队列的下一拍队首（`WuqingWbQueue.popNext/countNext` → `WuqingWriteback.rasWEnNext/rasWIdxNext`）与 `topPtrNext` 预译码后寄存；FOLD 写数据取影子 `topReg ± (1<<48)`，不再 63:1 回读。
 - **历史 probe**：`topPtr→entries CE` 7.723 ns / 4 级 → 无路径，`selTopOh→entries CE` 3.857 / 1 级、`selWrOh→entries CE` 3.667 / 1 级；`ras→entries D` 8.564 / 2 → 5.373 / 3、`wb→entries D` 9.629 / 2 → 9.230 / 2、`topReg→entries D`（FOLD 写数）无路径 → 5.373 / 3；entries D 网 4032 → 64、CE 网 63 不变；`topPtr` 最大 `FLAT_PIN_COUNT` 34315 → 129。g1–g8：g1 6.761→7.194、g2 8.976→7.989（16→13 级）、g3 6.111→4.984、g4 6.886→7.925、g5 9.951→8.886（19→15 级）、g6 两臂无路径、g7 9.915→9.557、g8 9.380→8.570。
-- **历史 100 MHz**（032/044 flow，zzx202 12 线程；pre = 040 post 网表同 flow）：pre WNS −0.653 / TNS −628.626 / failing 3725 / LUT 94277 / FF 47878 → post WNS −0.586 / TNS −682.332 / failing 3495 / LUT 84063 / FF 47976 ⇒ LUT −10214（−10.8%）、FF +98、WNS +0.067。canonical 最新（M19 flow，master 047 合入后）WNS −1.120 / failing 6323 / LUT 102694 / FF 48126；post 网表换到 M19 flow（runtimeoptimized / AltSpreadLogic_high / Explore，与 canonical 同 flow）复测：WNS −0.245 / TNS −18.199 / failing 312 / LUT 87729 / FF 48314 ⇒ 同 flow 比 canonical +0.875、failing −95%、LUT −15k（当时 100 MHz 仍差 0.245 ns，属 candidate）。
-- **历史族换源**：pre top-100 起点 95 条 `ras`（终点 Gewu/MEM/scoreboard，worst `topReg→nbusy_3_11/D` 10.658 ns / 22 级）；post top-100 起点 `mdu` 97 条 → `ntag_*` CE（worst `fpDone→ntag_2_17[23] CE` 10.574 ns / 23 级）；postc（M19 flow）top-100 起点 96 条 `id2ex_ipPlus4 → nbusy`（worst 9.960 ns / 26 级）⇒ 写口译码族在两种 flow 的 top-100 都消失，限制族换源到 039/040/048 已记录的 scoreboard 写口/杀停锥。
+- **历史 100 MHz**（032/044 flow，zzx202 12 线程；pre = 040 post 网表同 flow）：pre WNS −0.653 / TNS −628.626 / failing 3725 / LUT 94277 / FF 47878 → post WNS −0.586 / TNS −682.332 / failing 3495 / LUT 84063 / FF 47976 ⇒ LUT −10214（−10.8%）、FF +98、WNS +0.067。canonical 最新（flow，master 047 合入后）WNS −1.120 / failing 6323 / LUT 102694 / FF 48126；post 网表换到 flow（runtimeoptimized / AltSpreadLogic_high / Explore，与 canonical 同 flow）复测：WNS −0.245 / TNS −18.199 / failing 312 / LUT 87729 / FF 48314 ⇒ 同 flow 比 canonical +0.875、failing −95%、LUT −15k（当时 100 MHz 仍差 0.245 ns，属 candidate）。
+- **历史族换源**：pre top-100 起点 95 条 `ras`（终点 Gewu/MEM/scoreboard，worst `topReg→nbusy_3_11/D` 10.658 ns / 22 级）；post top-100 起点 `mdu` 97 条 → `ntag_*` CE（worst `fpDone→ntag_2_17[23] CE` 10.574 ns / 23 级）；postc（flow）top-100 起点 96 条 `id2ex_ipPlus4 → nbusy`（worst 9.960 ns / 26 级）⇒ 写口译码族在两种 flow 的 top-100 都消失，限制族换源到 039/040/048 已记录的 scoreboard 写口/杀停锥。
 - **历史功能/周期**：275/275 签名（golden = wuming RTL）+ 40/40 trace + RAS 专项 16 槽（三层 call/ret、软建 4 连弹、RACNT=0 写 ra62、两连 spill、FOLD@1+62 push+spill、D4b fill+62 push+spill、RASOF/RASUF、软写 ra63/62/0）在 post / 源回退 / `cp`+md5 还原三态全绿；同镜像 A/B 三态 275/275 逐镜像零拍差（exec `{0: 103262}`、gap `{0: 102987}`、合计 2804278，与 040 相同），S12–S18 20/20 且三份 `calib` 逐字节相同。注入：源回退 ⇒ `WuqingRas.sv` 回到 pre md5 `7980c573…`、载荷回 `958fc596834c`、「一位热码寄存器存在」断言红；`cp`+md5 还原 ⇒ 网表回到 `bb3e6cc7…`、载荷 `6cfe9cb278f0`、断言回绿。
 
 **历史寄存器堆写口按 bank 拆分（2026-12-14）**：`WuqingRegFile.mem`（4 bank × 64 × 64 位，bank2 = RA 不可达）原由一条动态 `when(wEn && wGrp =/= 2) mem(wGrp)(wIdx) := wData` 写：2 位 `grp` + 6 位 `idx` 直接译码到 3×64 个槽的 CE（5 级 LUT，`entries_*_idx` 最大 `FLAT_PIN_COUNT` 109）。改成三个独立数组 `rdMem/rbMem/rfMem` + 写口 `wBankOh(4)`（`grp` 2→4 一位热码）/`wIdxOh(64)`（槽一位热码）/共享 `wData`；每 bank 的 CE 只做 `bankOh & idxOh`（1 级 LUT）。一位热码在 WB 入口（`WuqingWbQueue.popNext/countNext`，即下一拍队首）预译码后寄存一拍（`rfBankOhReg/rfIdxOhReg`，68 FF），预译码谓词与 `rfWe` 同口径（`ra`、`rd0`/`rb0` 丢弃，`rf0` 接受）；`WuqingCore`/`WuqingBench`/`WuqingIdHarness` 接线同步，bench/IdHarness 预置写口保留组合译码（`wbBankOh` 与 `wbEn` 同谓词 `wrEn && wrGrp=/=RA`）。0 拍。
 - **历史 probe**（032/044 flow，pre = 048 post 网表）：`entries idx → 槽 CE` 8.378 ns / 5 级 / 源网 fanout 109 → `rfIdxOhReg → 槽 CE` 8.629 / 1 级 / fanout 2、`rfBankOhReg → 槽 CE` 9.535 / 1 级（route 主导：logic 0.31/0.30，route 8.32/9.23）；写数据 D 6.232/2 → 5.824/2；CE 引脚 12288、CE 网 192、D 网 192 两臂不变。结构判据：pre 的 6 位 idx 寄存器到 CE 有路径；post 的 `w1/w2` 目的端 12288 且均为 `NO_PATH`（非空集合），`rfIdxOhReg`/`rfBankOhReg` 到 CE 有路径。
-- **历史 100 MHz**（032/044 flow，zzx202 12 线程；pre 与 048 post 逐位相同）：pre WNS −0.212 / TNS −0.983 / failing 7 / LUT 83854 / FF 47870 → post −0.431 / −42.965 / 323 / 84873 / 47839（ΔWNS −0.219、LUT +1019、FF −31）；postc（M19 flow）−0.220 / −3.078 / 99 / 88050 / 48171（canonical +0.054 / 0 / 88012 / 48104 ⇒ 同 flow −0.274、LUT +38、FF +67）。
-- **历史族换源**：pre top-100 起点 `id2ex_ipPlus4 → escapeIp` 35 条（worst +0.019）、`→id2ex_srcA` 13 条（−0.212）；post 换成 `topReg/mrptrReg → escapeIp/escapeIntrMask/trapNum`（RAS 状态→例外锥，worst −0.431）；postc 的 M19 flow worst 是 `wbq/entries_2_grp → dData` −0.220，另有 `id2ex_ipPlus4→escape*`；写口译码族两 flow 都不在 top-100。
+- **历史 100 MHz**（032/044 flow，zzx202 12 线程；pre 与 048 post 逐位相同）：pre WNS −0.212 / TNS −0.983 / failing 7 / LUT 83854 / FF 47870 → post −0.431 / −42.965 / 323 / 84873 / 47839（ΔWNS −0.219、LUT +1019、FF −31）；postc（flow）−0.220 / −3.078 / 99 / 88050 / 48171（canonical +0.054 / 0 / 88012 / 48104 ⇒ 同 flow −0.274、LUT +38、FF +67）。
+- **历史族换源**：pre top-100 起点 `id2ex_ipPlus4 → escapeIp` 35 条（worst +0.019）、`→id2ex_srcA` 13 条（−0.212）；post 换成 `topReg/mrptrReg → escapeIp/escapeIntrMask/trapNum`（RAS 状态→例外锥，worst −0.431）；postc 的 flow worst 是 `wbq/entries_2_grp → dData` −0.220，另有 `id2ex_ipPlus4→escape*`；写口译码族两 flow 都不在 top-100。
 - **历史功能/周期/注入**：275/275 签名 + 40/40 trace + 21 检查点写回专项（rd/rb/rf 三 bank、`rf0` 掩码、`set.w`/`or.w` wyde lane、`rrrr` 双目的与 `rd0` 半丢弃、`ldm` 块写）在 post / 源回退 / `cp`+md5 还原三态全绿；同镜像 A/B 275/275 零拍差（exec `{0:103262}`、gap `{0:102987}`），S12–S18 20/20；还原态模拟器与 post 逐字节相同（`bc50f5b9…`），注入态与 pre 相同（`121db2d7…`）。注入：源回退 ⇒ `rfIdxOhReg` 标记 0、载荷回 `6bc0975b29d4`；`cp`+md5 还原 ⇒ 载荷 `b18ae5f1100a`、标记回 1。
 
-**历史 MEM 例外杀停改 WB 提交 + wbq 按 tag 丢弃**：上一版切段后两 flow 的 100 MHz top-100 都落在杀停链：M19 flow `id2ex_ipPlus4 → nbusy` 96 条（9.960 ns / 26 级），032/044 flow `mdu/fpDone → ntag_* CE` 97 条（10.574 ns / 23 级）。逐段（base routed 报告，源 Q→D 另计）：
+**历史 MEM 例外杀停改 WB 提交 + wbq 按 tag 丢弃**：上一版切段后两 flow 的 100 MHz top-100 都落在杀停链：flow `id2ex_ipPlus4 → nbusy` 96 条（9.960 ns / 26 级），032/044 flow `mdu/fpDone → ntag_* CE` 97 条（10.574 ns / 23 级）。逐段（base routed 报告，源 Q→D 另计）：
 - `id2ex_ipPlus4 → nbusy`：**S1** `ipPlus4 → callFold/rasExc` 0.94 ns / 4 CARRY4；**S2** `rasExc/res_exc → entryCauseR` 1.62 ns；**S3** `entryCauseR → gewu/cfxPermDenied` 4.38 ns；**S4** `permDenied → mem.excpValid → flushYoung` 0.92 ns；**S5** `flushYoung → id2exKill → nbusy D` 1.63 ns。
 - `fpDone → ntag CE`：**T1** `fpDone → fpReady/entries tag mux` 1.16 ns；**T2** `tag` 减法比较 `pushKilled`（7 CARRY4）2.39 ns；**T3** `pushKilled → mdu.wbqPush.valid → wb.rf0Push/rf0InFlight` 1.00 ns；**T4** `rf0InFlight → ID sbBusy/outValid` 3.54 ns；**T5** `ID → ntag CE` 1.90 ns。
 - **历史改动**：①MEM 例外只登记该指令的写回结果（`exc`/`redirectAtWb`/`curSeq`），删除 `WuqingMemory.flushYoung` 与 Core 的同拍杀停（`redirectPending`、`id2exKill` 的 MEM 项、`nbusy` 整清的 MEM 项、`ex.mcFlush`）；`id2exValid`/EX 接受只由 WB 提交重定向清。②`WuqingWriteback` 在 wbq 入队口按程序序 tag 丢弃：`wbq.push.valid = push.valid && !(redirectNow && isYounger(push.tag, commit.seq))`，重定向指令自身（含块传送的部分效果）保留。`WuqingMdu.pushKilled` 的比较不再挂在入队有效位（入队由 wbq 丢弃），只保留在 `fcsrWe`/`retired` 的副作用抑制上（`pushYoung`，队列接受被丢弃的 push，单元须自行压掉该结果的架构副作用）；`*Killed` 只做占位释放。③忙位释放在 WB drain（`ntag` 属主比较）与入队丢弃点，重定向 `nbusy` 整清留作兜底。`WuqingBench` 同步。0 拍。
-- **历史实测（100 MHz，12 线程；pre = server207，post/postc = zzx202）**：032/044 flow（`synth=default`/`AltSpreadLogic_high`/`Default`）pre WNS −0.704 / TNS −351.919 / failing 1814 / LUT 83967 / FF 47775 → post WNS −0.212 / TNS −0.983 / failing 7 / LUT 83854 / FF 47870（ΔWNS +0.492、failing −99.6%）；M19 flow（`runtimeoptimized`/`AltSpreadLogic_high`/`Explore`）postc WNS +0.054 / TNS 0 / failing 0 / LUT 88012 / FF 48104（canonical 最新 −0.245 / TNS −18.199 / failing 312 ⇒ 同 flow +0.299，当时 100 MHz 达标）。probe：`k1 ipPlus4→nbusy` 10.210（−0.350）→ 6.977（+2.959）、`k2 fpDone→ntag CE` 9.634（+0.071，pre 放置为 met）→ 9.771（+0.222）、`k3 ras→nbusy` 10.396→6.860、`k6 mem→nbusy` 9.334→7.673。
-- **历史族换源**：pre 违例 top-100 起始是 RAS 状态/杀停族——当时文档上一版基线（zzx202）`fpDone → ntag` 97；本件 pre（server207）`racntReg → {escapeIntrMask 56, syncNum 12, escapeIp 10, nbusy 7, res_redirectTarget 5}` 96。post 的违例 top-100 里 `fpDone → ntag`、`nbusy`、`ntag` 终点全为 0（`fpDone→ntag` 只剩 +0.222 的非违例路径），换源到 `id2ex_ipPlus4_reg[3] → id2ex_srcA_reg[5]_rep/D` 9.834 ns / 19 级（−0.212）；M19 postc 全设计 0 违例（pre 起始 `id2ex_ipPlus4 → nbusy` 96→0），新 worst `fbus/tsi2tl/addr → buffer RAMA_D1`（+0.054）。
+- **历史实测（100 MHz，12 线程；pre = server207，post/postc = zzx202）**：032/044 flow（`synth=default`/`AltSpreadLogic_high`/`Default`）pre WNS −0.704 / TNS −351.919 / failing 1814 / LUT 83967 / FF 47775 → post WNS −0.212 / TNS −0.983 / failing 7 / LUT 83854 / FF 47870（ΔWNS +0.492、failing −99.6%）；flow（`runtimeoptimized`/`AltSpreadLogic_high`/`Explore`）postc WNS +0.054 / TNS 0 / failing 0 / LUT 88012 / FF 48104（canonical 最新 −0.245 / TNS −18.199 / failing 312 ⇒ 同 flow +0.299，当时 100 MHz 达标）。probe：`k1 ipPlus4→nbusy` 10.210（−0.350）→ 6.977（+2.959）、`k2 fpDone→ntag CE` 9.634（+0.071，pre 放置为 met）→ 9.771（+0.222）、`k3 ras→nbusy` 10.396→6.860、`k6 mem→nbusy` 9.334→7.673。
+- **历史族换源**：pre 违例 top-100 起始是 RAS 状态/杀停族——当时文档上一版基线（zzx202）`fpDone → ntag` 97；本件 pre（server207）`racntReg → {escapeIntrMask 56, syncNum 12, escapeIp 10, nbusy 7, res_redirectTarget 5}` 96。post 的违例 top-100 里 `fpDone → ntag`、`nbusy`、`ntag` 终点全为 0（`fpDone→ntag` 只剩 +0.222 的非违例路径），换源到 `id2ex_ipPlus4_reg[3] → id2ex_srcA_reg[5]_rep/D` 9.834 ns / 19 级（−0.212）；postc 全设计 0 违例（pre 起始 `id2ex_ipPlus4 → nbusy` 96→0），新 worst `fbus/tsi2tl/addr → buffer RAMA_D1`（+0.054）。
 - **历史功能/周期**：275/275 签名（golden = wuming RTL）+ 40/40 逐字段 trace + 44 例 `cs.*`/`sc.*`/control-flow + 96 例 ldm/stm/块复制/分类/RAS（1713 检查点、321 故障槽）+ `trap`/`escape`/`cfx2rd`/`cfx2rc` 5 例在 post / 源回退 / `cp`+md5 还原三态全绿；同镜像 A/B 275/275 逐镜像零拍差（exec `{0: 103262}`、gap `{0: 102987}`、末条退休拍合计 13061617），S12–S18 20/20 且三态 asserted families 全等，还原态模拟器与 post 逐字节相同。
 
 ### 6.5 新结构频率实测记录（2026-12-15，只作记录；非目标/非判据，历史事实口径）
@@ -593,7 +593,7 @@
 - **`excp`/`escape` 与 `redirect`**：`excp`/`escape` 为提交拍事件脉冲（`excp.valid`/`escape.valid` + payload），Gewu 寄存接受并在下一拍提交帧/计数；`redirect.valid/target/cause/causeIp/info/isEscape` 为寄存输出；核在 WB 提交点发事件脉冲后进入 holding/等待状态（照 wuming `sRedir`），以 `gewu.io.redirect.valid` 为重定向输出驱动 PC/flush，不在核内自算向量/帧（`ADR-0053` D4）。
 - **异步中断协议**：`intr.valid`（源 pending/mask 过滤后的寄存输出）/`intr.ack`（核输入）/`intr.vector`/`intr.causeIp`；核在指令边界满足 wbq 排空不变量后 ack 并以 `intr.vector` 重定向，入口帧由 Gewu 在 ack 后一拍提交；源 pending 仅软件 ack（W1C）清、硬件进入不清；`swym`/边界不变量不变（§5.5.2）。
 - **Gewu 架构写/异常提交统一在 WB**：`trap` 帧写、`escape` 出口意图、`cfx2rc` 写与同步异常提交、异步中断入口均在 **WB 提交点**经单 `addr` 端口/事件接口完成（Gewu 寄存提交）；**MEM 只检测与传递**（不做 Gewu 架构写）；写 `rd` 在 WB 提交。
-- **长路径与内部**：长路径不跨模块组合直通；访存/长操作（PTW walk、cache 命中流水/refill、TLB A-D、PMA/DMA 等）由 Gewu 内部 MCP/寄存承担；Gewu 内部按 M22 Gewu 结构重整（Rocket 对齐）的模块边界/寄存/MCP 规格执行；本册只定核侧接口口径，不复制 Gewu 内部实现，也不重复修改 Gewu。
+- **长路径与内部**：长路径不跨模块组合直通；访存/长操作（PTW walk、cache 命中流水/refill、TLB A-D、PMA/DMA 等）由 Gewu 内部 MCP/寄存承担；Gewu 内部按 Gewu 结构重整（Rocket 对齐）的模块边界/寄存/MCP 规格执行；本册只定核侧接口口径，不复制 Gewu 内部实现，也不重复修改 Gewu。
 - **译码不搬**：cfx 指令类解码留在 wuqing 的 ID（`ADR-0053` D7）。
 - **异步中断与 pending/ack**：源 mask/pending/ack 归 Gewu 与 `sdd/spec/DADAO-12 §5.3/§5.4`；核侧只在 WB 提交软件 ack 写（经单 `addr` 写口、Gewu 寄存提交）；源 pending 只在软件 ack 清除，硬件异步进入不清 pending；异步入口不 flush/abort wbq，按 §5.5.2 不变量执行。
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" evidence probe: DADAO M1 ELF loader (path A) + raw-bin compat.
+""" evidence probe: DADAO ELF loader (path A) + raw-bin compat.
 
 Contract sources (spec-first; encodings NOT taken from QEMU):
   - sdd/data/opcodes.yaml            (instruction op/ha/masks)
@@ -18,7 +18,7 @@ What it checks (each printed as "[PASS]/[FAIL] name: expected -> actual"):
                REJECTED -- an ELF loaded over -kernel is a RAM image, so a
                ROM-window segment is a load-stage error (non-zero exit).
                User decision D, 2026-10-09.
-  raw-bin path (B, M1-M3):
+  raw-bin path (B, 早期阶段):
     * -bios trampoline + flat -kernel still runs and exits 0.
     * ROM blob exactly 64 KiB and RAM image exactly 16 MiB are accepted.
   Negatives (load-stage, non-zero exit):
@@ -409,7 +409,7 @@ def c_elf_fill_rom_exact():
     return ok("exit=%d (rejected as expected)" % rc)
 
 
-@check("rawbin_compat", "-bios trampoline + flat -kernel exits 0 (M1-M3 path)")
+@check("rawbin_compat", "-bios trampoline + flat -kernel exits 0 (baseline path)")
 def c_rawbin_compat():
     rom = write_tmp("tramp.bin", build_trampoline())
     ker = write_tmp("flat_ok.bin", words_to_bytes(code_exit(0)))

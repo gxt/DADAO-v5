@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_cow_probe.py — M14 K4 copy-on-write probe (W1-W5).
+"""k4_cow_probe.py — K4 copy-on-write probe (W1-W5).
 
 A fork no longer copies the address space: both processes keep pointing at the
 same physical pages with both PTEs write-protected, and the first write on

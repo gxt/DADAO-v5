@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "notneg_not", translation unit A (library).
+; L3 vector -- program "notneg_not", translation unit A (library).
 ;
 ; The `not` (bitwise complement) functionality of the deleted `not.o` pseudo is
 ; expressed with the real 64-bit instruction `xnor.o rd, rc, rd0`, i.e. IR-level

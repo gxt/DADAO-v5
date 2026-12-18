@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k1.py — M14 K1 closure gate (`make check-linux-k1`).
+"""check_k1.py — K1 closure gate (`make check-linux-k1`).
 
 K1 is the boundary the user fixed on 2026-11-14: on the Vast machine the boot
 chain hands over to the kernel and the kernel **runs and stops** before any

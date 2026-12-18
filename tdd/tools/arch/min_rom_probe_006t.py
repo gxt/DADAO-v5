@@ -229,7 +229,7 @@ def _trampoline():
 
     `-kernel` 原始镜像被装在 profile `kernel_base`（Tiny = RAM+0x2000）并直接
     执行，因此这里用 48 位常量装载器重建 rb1/rb2/rb16/rb17（旧版按 16 MiB
-    RAM 基址写死的 wyde 拼接在 M19 8 KiB BootROM 几何下已不成立）。T23 的
+    RAM 基址写死的 wyde 拼接在 8 KiB BootROM 几何下已不成立）。T23 的
     ILLI 毒饵已改为镜像内相对跳转（紧随 `jump` 之后），不在此头里。
     """
     ws = []

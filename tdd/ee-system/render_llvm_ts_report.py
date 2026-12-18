@@ -165,7 +165,7 @@ def main() -> int:
     audit = live.get("a_audit", {})
     multi = audit.get("a_multi_units", {})
     lines = [
-        "# M20 llvm-test-suite 在 qemu-system + DADAO Linux 的分层对齐报告",
+        "# llvm-test-suite 在 qemu-system + DADAO Linux 的分层对齐报告",
         "",
         f"- **生成时间**：{gen}（`tdd/ee-system/render_llvm_ts_report.py` 从"
         "运行期 JSON 现场生成；时间戳取首个 JSON 的 `generated_at`，连续两次"

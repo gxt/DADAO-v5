@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the DADAO Tiny host tool (M19 infra-003).
+# Build the DADAO Tiny host tool.
 #
 # Finds the chipyard runtime ($RISCV: include/fesvr + lib/libfesvr.a) and the
 # chipyard source tree (testchipip UART reference sources), then links the

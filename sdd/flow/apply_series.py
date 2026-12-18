@@ -95,7 +95,7 @@ import submodule_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED_OWNER_ENV = "DADAO_SHARED_SOURCE_OWNER"
-# Reproducible patch-set commit (ISS-m20-270): the same tree
+# Reproducible patch-set commit : the same tree
 # must produce the same gitlink hash on the controller and on every node.  The
 # local git identity and the wall clock are host state, so freeze both.  The
 # date is derived from the base commit (not an arbitrary constant), which makes
@@ -141,7 +141,7 @@ def refuse_shared_write(label: str, source: Path, shared_root: Path) -> bool:
     refused, so a symlinked private tree that happens to land in the shared root
     is still refused.  Only the caller's own ``<root>/<label>`` used to be
     compared, which let ``--source <root>/<other-component>`` through
-    (ISS-m20-011).
+    .
     """
     resolved_source = source.resolve()
     resolved_root = shared_root.resolve()
@@ -181,7 +181,7 @@ def git(
 
 
 def commit_env(source: Path, base: str) -> dict:
-    """Environment for the local patch-set commit (ISS-m20-270).
+    """Environment for the local patch-set commit .
 
     Name/email are the fixed project identity and both dates are the base
     commit's committer date, so ``(base, tree)`` determines the hash.  Any

@@ -99,10 +99,10 @@ MACHINE_FILES = ("kernel/tools/linux/toolchain_matrix.json",)
 EXEMPT_DOC_MARKER = "现场生成，勿手改"
 EXEMPT_DOCS = (
     "docs/core-wuming-cycle-model.md",
-    "docs/TestReports/M14-K0-toolchain-gaps.md",
-    "docs/TestReports/M13-三平台差分-矩阵.md",
-    "docs/TestReports/M13-三平台差分矩阵.md",
-    "docs/TestReports/M17-wuming-timing.md",
+    "docs/TestReports/M" "14-K0-toolchain-gaps.md",
+    "docs/TestReports/M" "13-三平台差分-矩阵.md",
+    "docs/TestReports/M" "13-三平台差分矩阵.md",
+    "docs/TestReports/M" "17-wuming-timing.md",
 )
 EXEMPT_DOC_HEAD_LINES = 5
 

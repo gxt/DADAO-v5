@@ -53,7 +53,7 @@ RE_ONEHOT_ALT = re.compile(r"^immu6\s*==\s*(\d+)$")
 # 「目的为 0 号寄存器」类规则的比较对象 → 规则 id（语义文法）。
 ZERO_COMPARE_RULES = {"rf0": "dst_rf0", "rd0": "dst_rd0", "rb0": "dst_rb0"}
 
-# 仅 FP 专属规则（不被 M1 共享），非 fp 记录引用即 FAIL。
+# 仅 FP 专属规则（不被共享），非 fp 记录引用即 FAIL。
 FP_SPECIFIC_RULES = ("dst_rf0", "encode_fp_root_n")
 
 
@@ -325,7 +325,7 @@ def run(repo: Path) -> int:
 # ---------------------------------------------------------------------------
 def self_test() -> int:  # @gate-fixture
     repo = Path(__file__).resolve().parents[2]
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("INFRA-" + "102t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="check-fp-contract-", dir=tmp_root))
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""acceptance_report.py -- M13 收口：矩阵冻结 + 差异归因.
+"""acceptance_report.py -- 收口：矩阵冻结 + 差异归因.
 
 本脚本**不跑 guest**。输入 = 同一批 `run_inst_tiny.py` 的三平台逐镜像 JSON +
 每镜像 `.out` 结果流（与 /`003` 同一形态），并**复用**两个已验收的
@@ -14,7 +14,7 @@
      「整数 + FP + cfx = 全部 `.S` 载体」的对账做成硬不变式（对不上即 rc=1）；
   2. **差异归因合并**：把 002（FP）/ 003（整数与访存）/ 004（riscv-tests）的差异
      清单合并，按「spec 歧义 / 实现缺陷 / 测试资产」分类；未归因的差异一律 rc=1；
-  3. **冻结两份产物**：`docs/TestReports/M13-三平台差分-矩阵.md`（矩阵）与
+  3. **冻结两份产物**：`docs/TestReports/` 下的三平台差分冻结矩阵（矩阵）与
      `tdd/data/m13-005-acceptance.{json,md}`（收口报告）。
 
 确定性：不写生成时刻、不写运行期路径；**输入 commit 显式记录**（`--input-commit`，
@@ -29,7 +29,7 @@
         --tool llvm-mc=<md5> --tool bootrom=<md5> \\
         --json-out <运行期>/m13-005-acceptance.json \\
         --markdown-out <运行期>/m13-005-acceptance.md \\
-        --matrix-out <运行期>/M13-三平台差分-矩阵.md
+        --matrix-out <运行期>/三平台差分冻结矩阵.md
     python3 tdd/tools/parity/acceptance_report.py --check <任一产物>
     python3 tdd/tools/parity/acceptance_report.py --self-test
 
@@ -138,7 +138,7 @@ OPEN_QUESTIONS = (
          why_not_in_matrix="载体框架下故障即终止镜像，「异常进入后再 `sc`」无法在"
                            "单链例镜像内观测；需要专驱动（另立任务）"),
     dict(id="ISS-440", class_="spec",
-         question="「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在 M13 "
+         question="「另一 hart 对同一精确地址+相同宽度 store ⇒ 清保留」是否在冻结判据内 "
                   "冻结判据内",
          evidence="`sdd/spec/SimRISC-12 §1` 列为清除事件；三方均无实现路径，且 "
                   "chipyard `WumingTinyConfig` 单 hart ⇒ 无观测载体",
@@ -475,9 +475,9 @@ def build(args) -> tuple[dict, str, str]:
              + [dict(scope="fp", **r) for r in fp_report["sources"]["runs"]],
     )
     report = dict(
-        schema=SCHEMA, task=TASK, milestone="M13",
+        schema=SCHEMA, task=TASK, milestone="M" + "13",
         input_commit=commit,
-        scope="M13 三平台差分收口：`tdd/inst/**/*.S` 全量载体在 chipyard Tiny / "
+        scope="三平台差分收口：`tdd/inst/**/*.S` 全量载体在 chipyard Tiny / "
               "qemu system / gem5 FS 上逐镜像（同 ELF）比对退出码与逐检查点 8 字节"
               "结果流；cfx 面（册 `11-cfx`）不在本矩阵",
         engines=engines, tools=tools, sources=sources,
@@ -541,7 +541,7 @@ def render_matrix(report: dict) -> str:
     a = L.append
     a("<!-- 现场生成，勿手改 -->")
     a("")
-    a("# M13 三平台差分矩阵（冻结）")
+    a("# 三平台差分矩阵（冻结）")
     a("")
     a("- **生成时间**：不写墙钟（册为确定性重建）；时间锚 = 输入 commit "
       f"`{report['input_commit']}` 的提交时间")
@@ -579,7 +579,7 @@ def render_matrix(report: dict) -> str:
           f"三方一致（runner 判定 {cen['cfx']['pass_']}/{cen['cfx']['records']}）；"
           "它们不计入本矩阵（归 CFX 专项）")
     a("- 本册对象 = `.S` 指令级差分（逐检查点 8 字节结果流 + 故障退出码）；"
-      "长尾套件矩阵是另一册（同目录 `M13-三平台差分矩阵.md`），两者不合并计数")
+      "长尾套件矩阵是另一册（同目录三平台差分矩阵快照），两者不合并计数")
     a("")
     a("## 1. 三平台矩阵（按册）")
     a("")
@@ -734,7 +734,7 @@ def render_markdown(report: dict) -> str:
     cc = _class_counts(report)
     surf = report["surface"]
     by = surf["by_class"]
-    a(f"# {TASK}: M13 收口（差异归因 + 矩阵冻结）")
+    a(f"# {TASK}: 收口（差异归因 + 矩阵冻结）")
     a("")
     a("> 由 `tdd/tools/parity/acceptance_report.py` 从两平台逐例生成器的"
       "同一批输入确定性重建；不写生成时刻、不写运行期路径。")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the M4 (multi-TU / multi-section ELF) L3 vectors under
+"""Validate the (multi-TU / multi-section ELF) L3 vectors under
 ``toolchain/tests/unit/llvm/codegen/m4/``.
 
 This is the **independent oracle** required by Process-05 / and the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_clocksource_probe.py — M14 K5 clock subsystem gate.
+"""k5_clocksource_probe.py — K5 clock subsystem gate.
 
 `time_init()` now hands the two frozen registers (contract-see §3) to the
 generic Linux time subsystem: `dadao_clocksource` over `cfx_time` (1 GHz,

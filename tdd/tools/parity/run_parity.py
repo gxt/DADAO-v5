@@ -1107,7 +1107,7 @@ def _display_path(path):
 def write_markdown(path, ident, rows, counts):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     lines = [SNAPSHOT_MARKER, "",
-             "# M11 QEMU system <-> gem5 FS parity matrix", ""]
+             "# QEMU system <-> gem5 FS parity matrix", ""]
     lines.append("- **生成时间**：%s（UTC）" % ident.get("generated_at", ""))
     lines.append("- **数据来源**：`run_parity.py` 现场运行（本册行与计数由现场 "
                  "JSON 派生；JSON/日志落运行期目录，未入库）")
@@ -1638,7 +1638,7 @@ def direct_check(args, rows):
 
     Uses the same artifacts the mapped run used (arch/embench artifacts persist
     in the driver work dirs), so a mismatch with the shim exit is a
-    mapping-layer bug. `inst` 直跑随 YAML 载体退役（ISS-m20-059）删除：现载体
+    mapping-layer bug. `inst` 直跑随 YAML 载体退役删除：现载体
     是 `.S`，由 L2 `check-inst-asm` 覆盖。
     """
     errs = []

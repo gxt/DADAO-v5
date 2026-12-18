@@ -18,7 +18,7 @@
   parse(blob, count)      -> list[int | None]（None = 未写哨兵）
   compare(got, want)      -> list[str]（每条 = 「槽 N 期望 0x… 实际 0x…」）
   unwritten(slots)        -> list[str]（只用「漏跑可见」的 scope 用）
-  is_short_or_empty(blob, count) -> bool（空/短流重试判定，`ISS-m20-005` 兜底）
+  is_short_or_empty(blob, count) -> bool（空/短流重试判定，兜底）
   capture(platform, ...)  -> (rc, blob, log_path)
   run(cmd, ...)           -> (rc, blob, log_path)
   staging_path(out)       -> Path（同目录唯一暂存名；`run` 原子 rename 用）
@@ -59,7 +59,7 @@ SYS_WRITE = 0x05
 # `sdd/contracts/contract-cfx-aliases.md`。调用点不得写裸 3。
 SEMIHOST_CFXHA = 3
 
-# 退出码的 monitor/fault 段（`sdd/spec/Kaiwu`，原 `run_qemu_test.py`；ISS-m20-059
+# 退出码的 monitor/fault 段（`sdd/spec/Kaiwu`，原 `run_qemu_test.py`
 # 随 YAML 载体退役迁入本模块，供 ee-tiny 驱动解释 guest 退出码）。
 EXIT_FAULT_MIN = 0x80
 EXIT_FAULT_MAX = 0xFF
@@ -228,7 +228,7 @@ def unwritten(slots) -> list:
 def is_short_or_empty(blob, count) -> bool:
     """空/短签名流判定：`count > 0` 且 `len(blob) < count × SLOT`。
 
-    只用于**并发偶发空/短流的有限重试**触发（`ISS-m20-005` 兜底），不替代
+    只用于**并发偶发空/短流的有限重试**触发（兜底），不替代
     `parse` 的 fail-closed 长度断言：0 槽镜像（`count == 0`）的空流是合法
     形态 ⇒ False（不重试）；满长流 ⇒ False；长流也不在此判据（由 `parse`
     判红，不重试）。
@@ -240,7 +240,7 @@ def is_short_or_empty(blob, count) -> bool:
 # 取流
 # ---------------------------------------------------------------------------
 def staging_path(out) -> Path:
-    """`out` 的同目录唯一临时名（原子 `os.replace` 的目标暂存，`ISS-m20-005`）。
+    """`out` 的同目录唯一临时名（原子 `os.replace` 的目标暂存）。
 
     同目录 ⇒ `os.replace` 不跨文件系统（原子）；名称含 pid + 12 位随机 hex ⇒ 同一路径的
     并发写者各写各的暂存，读方永远只看到「旧的完整流」或「新的完整流」，不会
@@ -260,7 +260,7 @@ def run(cmd, *, out=None, log=None, timeout=120, env=None, staging=None):
     超时 ⇒ `rc = -2`、blob 为空（区别于任何 guest 退出码）。
 
     `staging` 给定 ⇒ 命令把流写到该唯一临时路径，读完再**原子 rename** 到
-    `out`（`ISS-m20-005`）：不再起跑前 `unlink(out)`，避免并发写同一 `out` 时
+    `out`：不再起跑前 `unlink(out)`，避免并发写同一 `out` 时
     别的读方看到缺失/截断态。暂存起跑前先建成空文件，仿真器不产流时也以空流
     覆盖旧 `out`（不把上次结果当本次）。`out` 无 `staging`（旧调用方）时直接
     读 `out`，由调用方自行清理旧文件（`power_vast` 起跑前自己 unlink）。

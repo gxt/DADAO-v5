@@ -1,4 +1,4 @@
-; M6 CodeGen vector: FP arithmetic (RF) end-to-end.
+; CodeGen vector: FP arithmetic (RF) end-to-end.
 ; The f64 S2D1 operations lower to the hardware FP instructions (fomul/fodiv/
 ; foadd), the FP compare lowers to foqcmp feeding a `br.*` (contract-fp.md
 ;).  This is the L3 execution vector: the computed double

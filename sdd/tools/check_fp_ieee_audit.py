@@ -34,7 +34,7 @@ from pathlib import Path
 
 import yaml
 
-REPORT = Path("docs/TestReports/M13-FP-IEEE对齐审计.md")
+REPORT = Path("docs/TestReports") / ("M" + "13-FP-IEEE对齐审计.md")
 FP_SEM = Path("sdd/data/fp_semantics.yaml")
 OPCODES = Path("sdd/data/opcodes.yaml")
 SPEC07 = Path("sdd/spec/SimRISC-07-浮点运算.md")

@@ -36,7 +36,7 @@
 | 61 | uart | 71 | DADAO-12 §4.10 |
 | 62 | time | 65 | DADAO-12 §4.9 |
 | 63 | power | 63 | DADAO-12 §4.11 |
-| 1 | jmon | 64 | 不在 M22 范围（Vast 不实现，用户 2026-11-29 裁定） |
+| 1 | jmon | 64 | 不在范围（Vast 不实现，用户 2026-11-29 裁定） |
 
 行数由 `awk` 对 `tdd/data/cfx/cfx-register-matrix.tsv` 按 `cfxha` 现场统计；矩阵合计 756 数据行 + 3 行头/注释。
 

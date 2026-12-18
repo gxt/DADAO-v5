@@ -1,5 +1,5 @@
 /*
- * `atomics_e2e` -- compiler-level atomics on the Tiny machine (M13).
+ * `atomics_e2e` -- compiler-level atomics on the Tiny machine .
  *
  * Layer split (user ruling A, 2026-11-15): the *instruction* layer (lr/sc RMW
  * synthesis order) is carried by `tdd/inst/00-isa-design/atomic_rmw.S`

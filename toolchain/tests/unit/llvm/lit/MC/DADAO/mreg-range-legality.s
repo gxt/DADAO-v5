@@ -13,13 +13,13 @@
 @@ RUN: echo 'ldm.ub {rd0:rd63}, [rb1, rd0]' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OVF
 @@ RUN: echo 'rd2rd {rd0:rd63}, {rd8:rd12}' | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=ERR-OVF
 
-@@ Static legality rules for M1 multi-register groups
+@@ Static legality rules for multi-register groups
 @@ contract-isa.md; sdd/data/legality_rules.yaml):
 @@
 @@   mreg_range_overflow  — a `{start:end}` group names a register count stored
 @@     in the 6-bit immu6 field (valid 1..63).  A count-64 group such as
 @@     `{rd0:rd63}` (or the RB/RA analogues) would silently truncate to 0, so the
-@@     assembler MUST hard-error (Error level, never a warning).  Covers the M1
+@@ assembler MUST hard-error (Error level, never a warning). Covers the
 @@     ldm.*/stm.* loads/stores (RD/RB/RA destinations) and the orri block moves.
 @@
 @@   (shared count)       — rd2rd/rb2rb (same-bank) and rd2rb/rb2rd/rd2ra/ra2rd

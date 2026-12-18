@@ -110,10 +110,10 @@ STUB_VA = VA_BASE + STUB_PA
 # 当前无登记差异：ADWBFAIL 不做用例（用户 2026-11-25 裁定），`DIV-14` 已删除。
 RTL_DIVERGED_SLOTS = {}
 
-M1 = 0x1122_3344_5566_7788
-M2 = 0x99AA_BBCC_DDEE_FF00
-M3 = 0x0F1E_2D3C_4B5A_6978
-M4 = 0xA1B2_C3D4_E5F6_0718
+MARK1 = 0x1122_3344_5566_7788
+MARK2 = 0x99AA_BBCC_DDEE_FF00
+MARK3 = 0x0F1E_2D3C_4B5A_6978
+MARK4 = 0xA1B2_C3D4_E5F6_0718
 
 PTE_P, PTE_SP, PTE_D, PTE_A = 1, 2, 4, 8
 PTE_G, PTE_X, PTE_W, PTE_R = 0x10, 0x20, 0x40, 0x80
@@ -367,17 +367,17 @@ ILLI_TRAP_WORD = opcode_word("trap_ciii_cfx", cfxha=ILLI_TRAP_HA, immu18=0)
 def expected_slots(case: int) -> list:
     if case == 13:
         # [旁路窗口写后回读, 保留 cfx 的 cause_id（CFXMEM）, cause_info（= 访问地址）]
-        return [M1, _cause_value("CFXMEM"), RESERVED_CFX]
+        return [MARK1, _cause_value("CFXMEM"), RESERVED_CFX]
     if case == 2:
         # [填充读到的值, 命中读到的值, 被改写后的叶 PTE]
-        return [M1, M1, pte_leaf(DB)]
+        return [MARK1, MARK1, pte_leaf(DB)]
     if case == 6:
         # [clean 前 PTE(A/D=0), clean 回写后 PTE(A/D=1), invalid 后 PTE(A/D=0)]
         return [PTE_DA_A0D0, PTE_DA_A1D1, PTE_DB_A0D0]
     if case == 7:
         # [flush 回写后的 PTE, 删除后重走页表读到的值]（页表在内存里；
         # ADWBFAIL 不做用例，用户 2026-11-25 裁定）
-        return [PTE_DA_A1D1, M2]
+        return [PTE_DA_A1D1, MARK2]
     return []
 
 
@@ -422,10 +422,10 @@ def emit_inc() -> str:
         _equ("PA_DC", DC),
         _equ("VA_DD", VA_BASE + DD),
         _equ("PA_DD", DD),
-        _equ("M1", M1),
-        _equ("M2", M2),
-        _equ("M3", M3),
-        _equ("M4", M4),
+        _equ("MARK1", MARK1),
+        _equ("MARK2", MARK2),
+        _equ("MARK3", MARK3),
+        _equ("MARK4", MARK4),
         _equ("PMEM_SRAM", PMEM_SRAM),
         _equ("RESERVED_CFX", RESERVED_CFX),
         _equ("FRAME_REC", FRAME_REC_VA),

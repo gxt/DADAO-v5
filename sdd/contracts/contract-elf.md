@@ -1,16 +1,16 @@
-# SimRISC M1 ELF 合约（Object ABI）
+# SimRISC ELF 合约（Object ABI）
 
 > **状态**：Accepted
 >
-> **来源**：`.tao/adr/adr-0003-object-abi.md`（ADR-0003，`SPEC-005t` 产出，Status: Accepted，rev. 2026-09-13 `e_flags`、rev. 2026-09-14 D2 登记补充、rev. 2026-10-06 M4 ELF 路径补充〔去 `FILEHDR PHDRS` / `p_align` 目标默认 64 KiB，`SPEC-112t`〕）。本合约的 M1 决策（D1 头字段 + D5 段对齐/VA=PA/artifact pipeline）是 ADR-0003 的归一化投影；**§2–§4（重定位）另有来源 `.tao/adr/adr-0019-dadao-relocation-types.md`（ADR-0019，Status: Accepted，用户 2026-10-05 逐条确认 D1–D8；2026-10-12 就地追加 `D9`，见 `§3.3`）与 `.tao/adr/adr-0021-ldst-symbol-reloc.md`（ADR-0021，Status: Accepted，2026-10-08 用户逐条确认 D1–D3；扩展 `ld/st` 符号偏移体系 `R_DADAO_REL12` + `R_DADAO_ABS12`，rev. 2026-10-09）**；**§5/§6 的加载/启动（ELF + raw-bin 双路径）并来源 `.tao/adr/adr-0004-test-machine.md`（ADR-0004，Status: Accepted，rev. 2026-10-06，用户逐条确认，`SPEC-107t`）§D2.2/§D2.3**。
+> **来源**：`.tao/adr/adr-0003-object-abi.md`（ADR-0003，产出，Status: Accepted，rev. 2026-09-13 `e_flags`、rev. 2026-09-14 D2 登记补充、rev. 2026-10-06 ELF 路径补充〔去 `FILEHDR PHDRS` / `p_align` 目标默认 64 KiB，〕）。本合约的决策（D1 头字段 + D5 段对齐/VA=PA/artifact pipeline）是 ADR-0003 的归一化投影；**§2–§4（重定位）另有来源 `.tao/adr/adr-0019-dadao-relocation-types.md`（ADR-0019，Status: Accepted，用户 2026-10-05 逐条确认 D1–D8；2026-10-12 就地追加 `D9`，见 `§3.3`）与 `.tao/adr/adr-0021-ldst-symbol-reloc.md`（ADR-0021，Status: Accepted，2026-10-08 用户逐条确认 D1–D3；扩展 `ld/st` 符号偏移体系 `R_DADAO_REL12` + `R_DADAO_ABS12`，rev. 2026-10-09）**；**§5/§6 的加载/启动（ELF + raw-bin 双路径）并来源 `.tao/adr/adr-0004-test-machine.md`（ADR-0004，Status: Accepted，rev. 2026-10-06，用户逐条确认）§D2.2/§D2.3**。
 >
 > **引用**：指令格式/字段宽度/对齐/地址模型引用 `sdd/contracts/contract-isa.md`（SimRISC 0.5.7）；端序/指针宽度引用 `sdd/contracts/contract-abi.md`（0.9.2）。本合约不重复定义这些内容。
 >
-> **M1 范围**：§1 ELF 文件头字段、§5 段对齐与 VA=PA、§6 端到端 artifact pipeline（raw-bin 路径）。
+> **范围**：§1 ELF 文件头字段、§5 段对齐与 VA=PA、§6 端到端 artifact pipeline（raw-bin 路径）。
 >
-> **M4 范围（§2–§4）**：§2 重定位类型、§3 重定位公式与溢出策略、§4 重定位松弛——由 `ADR-0019`（M4，Accepted，用户 2026-10-05 逐条确认 D1–D8）冻结为规范正文（`§3.3` 未定义弱符号并来自 2026-10-12 就地追加的 `D9`）；`ld/st` 符号偏移体系 `R_DADAO_REL12`（`rb0`，IP 相对）+ `R_DADAO_ABS12`（`rb1–rb63`，基址相对）由 `ADR-0021` 扩展（Accepted，2026-10-08；rev. 2026-10-09 用户改判为双类型，逐条确认）。
+> **范围（§2–§4）**：§2 重定位类型、§3 重定位公式与溢出策略、§4 重定位松弛——由 `ADR-0019`（Accepted，用户 2026-10-05 逐条确认 D1–D8）冻结为规范正文（`§3.3` 未定义弱符号并来自 2026-10-12 就地追加的 `D9`）；`ld/st` 符号偏移体系 `R_DADAO_REL12`（`rb0`，IP 相对）+ `R_DADAO_ABS12`（`rb1–rb63`，基址相对）由 `ADR-0021` 扩展（Accepted，2026-10-08；rev. 2026-10-09 用户改判为双类型，逐条确认）。
 >
-> **M4 范围（§5/§6 加载/启动扩展，`SPEC-107t`）**：§5/§6 由 `ADR-0004`（rev. 2026-10-06，用户逐条确认）扩展为 **「ELF 路径 + 保留 raw-bin 路径」双路径**——新增 **ELF 加载**（读 `Ehdr`/`Phdr`、按 VA=PA 装载 `PT_LOAD` 段、跳 `e_entry`），**保留** raw-bin（`.o → objcopy .text → flat`、入口固定基址）。加载/启动约定归 `ADR-0004 §D2.2/§D2.3`。
+> **范围（§5/§6 加载/启动扩展）**：§5/§6 由 `ADR-0004`（rev. 2026-10-06，用户逐条确认）扩展为 **「ELF 路径 + 保留 raw-bin 路径」双路径**——新增 **ELF 加载**（读 `Ehdr`/`Phdr`、按 VA=PA 装载 `PT_LOAD` 段、跳 `e_entry`），**保留** raw-bin（`.o → objcopy .text → flat`、入口固定基址）。加载/启动约定归 `ADR-0004 §D2.2/§D2.3`。
 >
 > **来源标注**：每条规范性断言句末以 `[ADR-0003 §DN]`（§1/§5/§6）或 `[ADR-0019 §DN]`（§2–§4）标注来源决策点，§5/§6 的加载/启动路径另以 `[ADR-0004 §DN]`（或 `[ADR-0004 §修订 rev. 2026-10-06]`）标注；不写行号；引用合约时用 `contract-isa.md §N` / `contract-abi.md §N`。
 >
@@ -22,7 +22,7 @@
 
 ### §1.1 冻结字段
 
-M1 ELF 使用 `Elf64_*` 结构（`Elf64_Ehdr` 等），头中与架构相关的字段冻结如下：[ADR-0003 §D1]
+ ELF 使用 `Elf64_*` 结构（`Elf64_Ehdr` 等），头中与架构相关的字段冻结如下：[ADR-0003 §D1]
 
 | 字段 | 冻结值 | 含义 |
 |------|--------|------|
@@ -36,24 +36,24 @@ M1 ELF 使用 `Elf64_*` 结构（`Elf64_Ehdr` 等），头中与架构相关的�
 
 - **`EI_CLASS = ELFCLASS64 (2)`**：SimRISC 每个用户寄存器 64 位、机器字长 64 位 [contract-isa.md §1.1]；存储模型为 64 位地址空间（有效虚拟地址 48 位）[contract-isa.md §1.5]。指令字为 32 位 [contract-isa.md §2.1]，但寄存器/地址模型为 64 位，故使用 `Elf64_*` 结构。[ADR-0003 §D1]
 - **`EI_DATA = ELFDATA2MSB (2)`**：SimRISC 指令字与数据均为大端序，多字节数据的最高有效字节存放在最低地址 [contract-isa.md §1.6][contract-isa.md §2.1]；ABI 基础数据布局亦为大端序 [contract-abi.md §1.7]。[ADR-0003 §D1]
-- **`e_machine = EM_DADAO (0x0DA0)`**：**project-custom**。该值**未注册**于 IANA/SysV 公共 ELF registry，也**不存在于 LLVM 主线**；它仅存在于遗留 DADAO toolchain fork。M1 沿用该命名以保持项目生态内 machine identity 的连续，但**不声称已注册 upstream**。未正式注册带来的碰撞风险由 `e_flags` 版本字段缓解（见 §1.3）。[ADR-0003 §D1]
-- **`EI_OSABI = ELFOSABI_NONE (0)`**：M1 为 freestanding 裸机测试环境，无 OS 专用 ABI 扩展，采用通用 System V 值。[ADR-0003 §D1]
+- **`e_machine = EM_DADAO (0x0DA0)`**：**project-custom**。该值**未注册**于 IANA/SysV 公共 ELF registry，也**不存在于 LLVM 主线**；它仅存在于遗留 DADAO toolchain fork。沿用该命名以保持项目生态内 machine identity 的连续，但**不声称已注册 upstream**。未正式注册带来的碰撞风险由 `e_flags` 版本字段缓解（见 §1.3）。[ADR-0003 §D1]
+- **`EI_OSABI = ELFOSABI_NONE (0)`**：为 freestanding 裸机测试环境，无 OS 专用 ABI 扩展，采用通用 System V 值。[ADR-0003 §D1]
 
 ### §1.3 `e_flags` 对象/ABI 格式版本字段
 
-`e_flags = 0x00000001`：**bits 0–7 为对象/ABI 格式版本号**（`e_flags[7:0]`），M1 取值为 **1**；后续每当对象/ABI 格式发生不兼容变化时递增。**bits 8–31 保留**，必须为 0。[ADR-0003 §D1][ADR-0003 §修订]
+`e_flags = 0x00000001`：**bits 0–7 为对象/ABI 格式版本号**（`e_flags[7:0]`），取值为 **1**；后续每当对象/ABI 格式发生不兼容变化时递增。**bits 8–31 保留**，必须为 0。[ADR-0003 §D1][ADR-0003 §修订]
 
 | 位 | 含义 |
 |----|------|
-| 0–7 | 对象/ABI 格式版本号（M1 = 1） |
+| 0–7 | 对象/ABI 格式版本号（= 1） |
 | 8–31 | Reserved（必须为 0） |
 
 consumer 必须按版本号与保留位决定是否接受 object：[ADR-0003 §D1][ADR-0003 §修订]
 
 | `e_flags[7:0]` | 含义 | consumer 行为 |
 |---------------|------|--------------|
-| 0 | legacy DADAO object（无版本字段） | **拒绝**（非 M1） |
-| 1 | M1 对象/ABI 格式 | 接受 |
+| 0 | legacy DADAO object（无版本字段） | **拒绝**（非该版本） |
+| 1 | 基础对象/ABI 格式 | 接受 |
 | 2–255 | 未知/未来版本 | **拒绝**（consumer 无法解释） |
 | 任意（bits 8–31 ≠ 0） | 违反保留位约束 | **拒绝** |
 
@@ -65,7 +65,7 @@ consumer 必须按版本号与保留位决定是否接受 object：[ADR-0003 §D
 
 ### §2.1 ELF 重定位记录类型
 
-M4 ELF object 的重定位记录采用 **`SHT_RELA`**（`.rela.*` 段），每条记录携带**显式 `r_addend`**；否决 `SHT_REL`（隐式 addend）——`ABS48` 跨 3 条 wyde 指令构造一个地址，addend 无法就地表达。[ADR-0019 §D1]
+ ELF object 的重定位记录采用 **`SHT_RELA`**（`.rela.*` 段），每条记录携带**显式 `r_addend`**；否决 `SHT_REL`（隐式 addend）——`ABS48` 跨 3 条 wyde 指令构造一个地址，addend 无法就地表达。[ADR-0019 §D1]
 
 ### §2.2 类型与编号
 
@@ -189,19 +189,19 @@ reloc **逐指令**挂载（非逐段/逐符号）；多片时 linker 依**指�
 
 段默认布局顺序为 `.text` → `.rodata` → `.data` → `.bss`；在满足各自最小对齐的前提下允许调整顺序。[ADR-0003 §D5]
 
-该最小对齐与默认布局顺序对 **raw-bin 段拼接**（§6.1.1）与 **M4 ELF `PT_LOAD` 段装载**（§6.1.2）**均适用**；M4 ELF 的段地址由链接脚本 `dadao.lds` 给出，须满足本表对齐。[ADR-0003 §D5][ADR-0004 §D2.2]
+该最小对齐与默认布局顺序对 **raw-bin 段拼接**（§6.1.1）与 **ELF `PT_LOAD` 段装载**（§6.1.2）**均适用**；ELF 的段地址由链接脚本 `dadao.lds` 给出，须满足本表对齐。[ADR-0003 §D5][ADR-0004 §D2.2]
 
 ### §5.2 VA=PA（freestanding 无 MMU）
 
-M1 无 MMU、无页表，加载期不做地址重定位。段的虚拟地址（VMA）等于其物理加载地址（PA）；即段被放在哪个物理地址，就以该地址作为其有效虚拟地址。有效地址为 48 位，高 16 位在地址计算时被硬件忽略 [contract-isa.md §1.5]。[ADR-0003 §D5]
+ 无 MMU、无页表，加载期不做地址重定位。段的虚拟地址（VMA）等于其物理加载地址（PA）；即段被放在哪个物理地址，就以该地址作为其有效虚拟地址。有效地址为 48 位，高 16 位在地址计算时被硬件忽略 [contract-isa.md §1.5]。[ADR-0003 §D5]
 
-VA=PA 规则同时适用于 **raw-bin 路径**（段连续拼接，§6.1.1）与 **M4 ELF 路径**（`PT_LOAD` 段按 `p_vaddr` 装载，§6.1.2）：ELF 段的加载地址即 `p_vaddr`（`VA=PA`），不另做加载期地址重定位。[ADR-0004 §D2.2]
+VA=PA 规则同时适用于 **raw-bin 路径**（段连续拼接，§6.1.1）与 **ELF 路径**（`PT_LOAD` 段按 `p_vaddr` 装载，§6.1.2）：ELF 段的加载地址即 `p_vaddr`（`VA=PA`），不另做加载期地址重定位。[ADR-0004 §D2.2]
 
 **profile 限定**：`VA=PA` 只适用于**不启用 PTW** 的 `Kaiwu-Tiny`（`p_vaddr` 即核内地址）。`Kaiwu-Vast` 的 PTW 开启路径中，ELF 段的 `p_vaddr` 是**经首张页表映射的 VA**（`VA [0x0200_0000_0000, 0x0200_2000_0000)` → PA `[0, 0x2000_0000)`，PA RAM 1 GiB，见 `sdd/spec/Kaiwu §6`；首张页表由 `power → hmon → smon` 交接后的 smon 建立），加载期按该映射落到 PA；装载镜像须落在该映射区间内，否则取指/访存按 `cfx_ptw` 报页异常。[Machine-01 §6]
 
 ### §5.3 `PT_LOAD` 段对齐（`p_align`）
 
-M4 ELF 路径下 `PT_LOAD` 段的 `p_align` **目标默认 = 64 KiB**（`defaultMaxPageSize = 0x10000`；依据 DADAO 普通页 = 64 KiB，页内偏移 16 位 [DADAO-12 §2.2.2 普通页的地址转换]、`SBI_PTW_HANDLE_FAULT` 返回的页面对齐掩码 `page_mask`（如 `0xFFFFFFFFFFFF0000` = 64 KiB）[DADAO-22 §4. 地址转换（cfx_ptw）]）；**可被链接选项 `-z max-page-size` 覆写**——为**目标默认值，非硬编码不变式**。[ADR-0003 §修订 rev. 2026-10-06]
+ ELF 路径下 `PT_LOAD` 段的 `p_align` **目标默认 = 64 KiB**（`defaultMaxPageSize = 0x10000`；依据 DADAO 普通页 = 64 KiB，页内偏移 16 位 [DADAO-12 §2.2.2 普通页的地址转换]、`SBI_PTW_HANDLE_FAULT` 返回的页面对齐掩码 `page_mask`（如 `0xFFFFFFFFFFFF0000` = 64 KiB）[DADAO-22 §4. 地址转换（cfx_ptw）]）；**可被链接选项 `-z max-page-size` 覆写**——为**目标默认值，非硬编码不变式**。[ADR-0003 §修订 rev. 2026-10-06]
 
 ---
 
@@ -209,11 +209,11 @@ M4 ELF 路径下 `PT_LOAD` 段的 `p_align` **目标默认 = 64 KiB**（`default
 
 ### §6.1 路径概览
 
-本合约的 artifact pipeline **有两条路径并存**（`SPEC-107t` rev. 2026-10-06 起）：M1–M3 的 **raw-bin 路径**（§6.1.1）**保留不回归**，M4 起新增 **ELF 路径**（§6.1.2）。[ADR-0003 §D5][ADR-0004 §D2.2][ADR-0004 §D2.3]
+本合约的 artifact pipeline **有两条路径并存**（rev. 2026-10-06 起）：早期阶段的 **raw-bin 路径**（§6.1.1）**保留不回归**，新增 **ELF 路径**（§6.1.2）。[ADR-0003 §D5][ADR-0004 §D2.2][ADR-0004 §D2.3]
 
-#### §6.1.1 raw-bin 路径（M1–M3；保留）
+#### §6.1.1 raw-bin 路径（早期阶段；保留）
 
-M1 采用 **raw / section extraction** 路径，**不引入 target linker（LLD）**、不产生 `ET_EXEC`、不做跨 object 链接：[ADR-0003 §D5]
+ 采用 **raw / section extraction** 路径，**不引入 target linker（LLD）**、不产生 `ET_EXEC`、不做跨 object 链接：[ADR-0003 §D5]
 
 ```
 1. 汇编/编译（单 TU）                            →  ET_REL object  (.o)
@@ -222,13 +222,13 @@ M1 采用 **raw / section extraction** 路径，**不引入 target linker（LLD�
 ```
 
 - **步骤 1——单 TU 自包含**：步骤 1 的 `.o` 为单翻译单元、自包含；段内标签由汇编器就地解析，**不产生重定位**。[ADR-0003 §D5] 术语「单 TU 自包含」指：TU（Translation Unit，翻译单元）是汇编器/编译器的单次输入单位，一个 TU 产出恰好一个 object（`.o`）；「自包含」指该单元内所有符号/标签都在本单元内定义并**就地解析**，不引用任何外部符号。自包含的直接后果是**不产生重定位**——汇编器在汇编期即可算出全部标签地址，无需留待链接期回填的占位项。[ADR-0003 §Context]
-- **步骤 2——objcopy 段提取**：步骤 2 使用 `objcopy`（M1 用 `llvm-objcopy`）的**段提取**能力（`--only-section=.text` + `-O binary`），不经过静态链接；这是 M1 不依赖 LLD 的关键。M1 e2e 路径冻结提取 `.text`。[ADR-0003 §D5]
-- **多段提取连续拼接**：其它可分配段（若后续 M1 用例需要）以同一机制提取，其对齐要求见 §5.1。若 M1 用例需要 `.rodata`/`.data`，则以同一 `objcopy` 机制提取并按 8B 对齐**连续拼接**为单一 flat 镜像（拼接顺序沿用 §5.1 默认布局 `.text` → `.rodata` → `.data`）。[ADR-0003 §D5]
-- **步骤 3——raw-bin 路径消费 flat binary 而非 ELF**：raw-bin 路径下 QEMU 消费的是 **flat binary，不是 ELF**；`e_entry` 不被读取，入口固定为 flat binary 的加载基址。机器名、加载地址、命令行与 trampoline 由 ADR-0004（`SPEC-006t`）冻结。[ADR-0003 §D5] **不得把该 raw-bin 加载称为「ELF loader」**——raw-bin 路径不做 ELF 解析；M4 ELF 路径（§6.1.2）则**是**真正的 ELF 加载（解析 `Ehdr`/`Phdr`、跳 `e_entry`）。[ADR-0003 §D5][ADR-0004 §D2.2]
+- **步骤 2——objcopy 段提取**：步骤 2 使用 `objcopy`（用 `llvm-objcopy`）的**段提取**能力（`--only-section=.text` + `-O binary`），不经过静态链接；这是不依赖 LLD 的关键。e2e 路径冻结提取 `.text`。[ADR-0003 §D5]
+- **多段提取连续拼接**：其它可分配段（若后续用例需要）以同一机制提取，其对齐要求见 §5.1。若用例需要 `.rodata`/`.data`，则以同一 `objcopy` 机制提取并按 8B 对齐**连续拼接**为单一 flat 镜像（拼接顺序沿用 §5.1 默认布局 `.text` → `.rodata` → `.data`）。[ADR-0003 §D5]
+- **步骤 3——raw-bin 路径消费 flat binary 而非 ELF**：raw-bin 路径下 QEMU 消费的是 **flat binary，不是 ELF**；`e_entry` 不被读取，入口固定为 flat binary 的加载基址。机器名、加载地址、命令行与 trampoline 由 ADR-0004冻结。[ADR-0003 §D5] **不得把该 raw-bin 加载称为「ELF loader」**——raw-bin 路径不做 ELF 解析；ELF 路径（§6.1.2）则**是**真正的 ELF 加载（解析 `Ehdr`/`Phdr`、跳 `e_entry`）。[ADR-0003 §D5][ADR-0004 §D2.2]
 
-#### §6.1.2 ELF 路径（M4 起新增）
+#### §6.1.2 ELF 路径（新增）
 
-M4 起，跨 object 链接由 DADAO LLD（`ADR-0019`）完成，产出 **`ET_EXEC`** ELF（含 `SHT_RELA`/`R_DADAO_*` 重定位，见 §2–§4）；QEMU test machine 消费该 ELF：[ADR-0004 §D2.2][ADR-0004 §D2.3][ADR-0004 §修订 rev. 2026-10-06]
+，跨 object 链接由 DADAO LLD（`ADR-0019`）完成，产出 **`ET_EXEC`** ELF（含 `SHT_RELA`/`R_DADAO_*` 重定位，见 §2–§4）；QEMU test machine 消费该 ELF：[ADR-0004 §D2.2][ADR-0004 §D2.3][ADR-0004 §修订 rev. 2026-10-06]
 
 ```
 1. 汇编/编译（可多 TU）    →  ET_REL object(s) (.o)（含 SHT_RELA，见 §2–§4）
@@ -239,14 +239,14 @@ M4 起，跨 object 链接由 DADAO LLD（`ADR-0019`）完成，产出 **`ET_EXE
 - **装载语义**：按 VA=PA（§5.2）将 **`PT_LOAD`** 段装入其 `p_vaddr` 对应的 **RAM** 区域（**仅 RAM**；落 BootROM 区（Tiny 8 KiB `0xffff_ffff_0000`– / Vast 64 KiB `0xffff_ffff_0000`–，含复位窗口 `0xffff_ffff_0000`/64 KiB）的 `PT_LOAD` ⇒ **加载期错误并非零退出**——`-kernel` ELF 是 RAM 镜像，用户 2026-10-09 裁定 D；**无例外**（2026-11-10 修订）：`Kaiwu-Tiny` 的 BootROM 是**固定固件镜像**（power + hmon + 表，见 `Kaiwu §6.2`），宿主**不得**向其下发任何 `PT_LOAD`；应用 `crt`/启动 stub 随应用落 SRAM，入口固定 `0xffff_ff00_2000`）；`p_filesz` 字节取自文件、`p_memsz − p_filesz` 的尾部（`.bss`）**零填充**；段的顺序/对齐见 §5.1。[ADR-0004 §D2.2][ADR-0043 D1][Machine-01 §6]
 - **入口**：取 ELF **`e_entry`**（不再固定为加载基址）。[ADR-0004 §D2.2]
 - **头校验**：`EI_CLASS=ELFCLASS64`、`EI_DATA=ELFDATA2MSB`、`e_machine=EM_DADAO(0x0DA0)`、`e_flags[7:0]=1`（§1/§1.3）。[ADR-0004 §D2.2]
-- **首段与文件偏移**：M4 裸机路径 `dadao.lds` **不使用 `FILEHDR PHDRS`**——ELF 头/程序头表**只存在于文件中、不进入 guest 内存**（加载器从**文件**解析 `Ehdr`/`Phdr`）；首个 `PT_LOAD` 从 `.text` 起（VA=PA），其 `p_offset` **不做要求**（**不要求为 0、也不禁止为 0**）。[ADR-0003 §修订 rev. 2026-10-06]
+- **首段与文件偏移**：裸机路径 `dadao.lds` **不使用 `FILEHDR PHDRS`**——ELF 头/程序头表**只存在于文件中、不进入 guest 内存**（加载器从**文件**解析 `Ehdr`/`Phdr`）；首个 `PT_LOAD` 从 `.text` 起（VA=PA），其 `p_offset` **不做要求**（**不要求为 0、也不禁止为 0**）。[ADR-0003 §修订 rev. 2026-10-06]
 - **over-size / 畸形**：任一 `PT_LOAD` 段装载区间越出**所选 profile 的 RAM 区域（`Kaiwu-Tiny` 8 MiB SRAM / `Kaiwu-Vast` 1 GiB PA RAM；含落 BootROM 区者；Tiny 无例外，见 §6.1.2）**、含 `.bss` 的 `p_memsz` 超限、或畸形 ELF ⇒ **启动加载阶段报错并非零退出**（工具/加载错误层，与 guest fault 分层）。[ADR-0004 §D2.3]（**只约束「非零退出 + 工具/加载错误层分层」，不约束错误文案**——用户 2026-10-09 裁定）
 
 ### §6.2 与 ADR-0004 的加载模型统一
 
-本 pipeline 与 ADR-0004（`SPEC-006t`；`SPEC-107t` rev. 2026-10-06 调整后）的加载模型统一：ADR-0003 冻结 object → flat 的转换，ADR-0019 冻结 M4 重定位/ELF 链接，ADR-0004 冻结 QEMU 的加载/入口协议——**raw-bin 与 ELF 两条路径并存**。[ADR-0003 §D5][ADR-0004 §D2.2][ADR-0004 §修订 rev. 2026-10-06]
+本 pipeline 与 ADR-0004（rev. 2026-10-06 调整后）的加载模型统一：ADR-0003 冻结 object → flat 的转换，ADR-0019 冻结重定位/ELF 链接，ADR-0004 冻结 QEMU 的加载/入口协议——**raw-bin 与 ELF 两条路径并存**。[ADR-0003 §D5][ADR-0004 §D2.2][ADR-0004 §修订 rev. 2026-10-06]
 
-**raw-bin 路径（保留；M1–M3）**——双镜像（ROM trampoline blob 由 `-bios` 加载，测试 flat binary 由 `-kernel` 加载，**两者必须同时提供**）：[ADR-0004 §D2.3]
+**raw-bin 路径（保留；早期阶段）**——双镜像（ROM trampoline blob 由 `-bios` 加载，测试 flat binary 由 `-kernel` 加载，**两者必须同时提供**）：[ADR-0004 §D2.3]
 
 ```
 qemu-system-dadao -machine kaiwu-tiny -bios rom.bin -kernel test.bin
@@ -255,7 +255,7 @@ qemu-system-dadao -machine kaiwu-tiny -bios rom.bin -kernel test.bin
 - 测试 flat binary 由 `-kernel` 加载到所选 profile 的 raw 基址（`Kaiwu-Tiny`：raw 基址与入口统一 `0xffff_ff00_2000`、无镜像前保留字节；`Kaiwu-Vast` 测试走 ELF + 启动链），入口固定为该 profile 的应用入口；此路径下 QEMU 不做 ELF 解析、不读取 `e_entry`。[ADR-0004 §D2.2][ADR-0004 §D2.3][Machine-01 §6]
 - ROM trampoline blob 链接基址 `0xffff_ffff_0000`（所选 profile 的 BootROM 内的复位窗口：Tiny 8 KiB / Vast 64 KiB），上限 64 KiB，`-bios` 语义不变。[ADR-0004 §D2.3][ADR-0043 D1][Machine-01 §6]
 
-**ELF 路径（M4 起新增）**——单 ELF（`-kernel image.elf`，入口取 `e_entry`，不使用外部 `-bios` ROM）：[ADR-0004 §D2.2][ADR-0004 §D2.3]
+**ELF 路径（新增）**——单 ELF（`-kernel image.elf`，入口取 `e_entry`，不使用外部 `-bios` ROM）：[ADR-0004 §D2.2][ADR-0004 §D2.3]
 
 ```
 qemu-system-dadao -machine kaiwu-tiny -kernel image.elf
@@ -264,12 +264,12 @@ qemu-system-dadao -machine kaiwu-tiny -kernel image.elf
 - QEMU 解析 `Elf64_Ehdr`/`Elf64_Phdr`，按 VA=PA（§5.2；`Kaiwu-Vast` 为经第一张页表映射的 VA→PA，见 §5.2 的 profile 限定）装载 `PT_LOAD` 段（`p_filesz` 数据 + `.bss` 零填充），入口取 `e_entry`。[ADR-0004 §D2.2][Machine-01 §6]
 - 段装载越出**所选 profile 的 RAM 区域（Tiny 8 MiB / Vast 1 GiB；含落 BootROM 区者，Tiny 的 ROM stub 段除外）** 或畸形 ELF ⇒ 启动加载阶段报错并非零退出。[ADR-0004 §D2.3][ADR-0043 D1]
 
-### §6.3 M1 / raw-bin 约束
+### §6.3 / raw-bin 约束
 
-- **`.text` 自包含约束**：raw-bin 路径（M1）的 `.text` 必须单 TU 自包含（段内标签就地解析、不产生重定位）；若使用绝对地址构造，其地址须与 ADR-0004 冻结的加载基址一致。[ADR-0003 §Consequences]
-- **不引入 LLD（仅限 raw-bin 路径）**：M1 raw-bin pipeline 不依赖 target linker；M4 起 ELF 路径（§6.1.2）由 `ADR-0019` 决策并引入 DADAO LLD（`LLVM-056t`）。[ADR-0003 §Consequences]
-- **`e_entry`**：raw-bin 路径下 `e_entry` 不被消费（入口固定为加载基址）；**M4 ELF 路径下 `e_entry` 被消费为入口**（§6.1.2/§6.2）。[ADR-0003 §Consequences][ADR-0004 §D2.2]
-- **D2/D3/D4 不得在 M1 实现**：M1 不实现 ELF relocation（`LLVM-006t` 明确不实现）；M4 起由 `ADR-0019`（§2–§4）落地。[ADR-0003 §Consequences]
+- **`.text` 自包含约束**：raw-bin 路径的 `.text` 必须单 TU 自包含（段内标签就地解析、不产生重定位）；若使用绝对地址构造，其地址须与 ADR-0004 冻结的加载基址一致。[ADR-0003 §Consequences]
+- **不引入 LLD（仅限 raw-bin 路径）**：raw-bin pipeline 不依赖 target linker；ELF 路径（§6.1.2）由 `ADR-0019` 决策并引入 DADAO LLD。[ADR-0003 §Consequences]
+- **`e_entry`**：raw-bin 路径下 `e_entry` 不被消费（入口固定为加载基址）；**ELF 路径下 `e_entry` 被消费为入口**（§6.1.2/§6.2）。[ADR-0003 §Consequences][ADR-0004 §D2.2]
+- **D2/D3/D4 不得在实现**：不实现 ELF relocation（明确不实现）；由 `ADR-0019`（§2–§4）落地。[ADR-0003 §Consequences]
 
 ---
 
@@ -282,8 +282,8 @@ qemu-system-dadao -machine kaiwu-tiny -kernel image.elf
 | §3 | 重定位公式与溢出策略（无 −4、link-time error；`REL12` = `S + A − P`（rb0/IP 相对）、`ABS12` = `S + A`（rb1–rb63 基址相对）字节偏移及越界；`ABS48` 数据 8B 字段；`PCREL_HI` 舍入高段 / `PCREL_LO` 有符号余量 + 配对信息，越界·落点不符·配对悬空 ⇒ link-time error）；§3.3 未定义弱符号（IP 相对分支/call 本位自循环 + `call`→`jump`） | `ADR-0019` §D3、§D6、§D9、§D12（+ `ADR-0021` §D1、§D3；`PCREL` 公式并来自 `ADR-0029` §D2/§D3） |
 | §4 | 重定位松弛（禁用 relaxation、不做 `ABS32`、`RELA_PAGE`/`RELA_LO` 留后） | `ADR-0019` §D4、§D7–D8 |
 | §5 | 段对齐、VA=PA（raw-bin 与 ELF 路径均适用）、`PT_LOAD` 的 `p_align` 口径（目标默认 64 KiB、可覆写） | `ADR-0003` §D5（+ `ADR-0004` §D2.2 加载地址/VA=PA；`p_align` 并来自 `ADR-0003` §修订 rev. 2026-10-06） |
-| §6 | 端到端 artifact pipeline（raw-bin 路径 + M4 ELF 路径）、单 TU 自包含、多段拼接、加载/启动协议、与 ADR-0004 一致 | `ADR-0003` §D5（+ §Context、§Consequences）；§6.1.2 去 `FILEHDR PHDRS` 来自 `ADR-0003` §修订 rev. 2026-10-06；§6.1.2/§6.2 的 ELF 加载与启动并来自 `ADR-0004` §D2.2/§D2.3（`## 修订` rev. 2026-10-06） |
+| §6 | 端到端 artifact pipeline（raw-bin 路径 + ELF 路径）、单 TU 自包含、多段拼接、加载/启动协议、与 ADR-0004 一致 | `ADR-0003` §D5（+ §Context、§Consequences）；§6.1.2 去 `FILEHDR PHDRS` 来自 `ADR-0003` §修订 rev. 2026-10-06；§6.1.2/§6.2 的 ELF 加载与启动并来自 `ADR-0004` §D2.2/§D2.3（`## 修订` rev. 2026-10-06） |
 
-> §2–§4 的重定位决策点来自 ADR-0019（`SPEC-105t`）与 ADR-0021（`SPEC-122t`/`SPEC-123t`，`R_DADAO_REL12` + `R_DADAO_ABS12`，rev. 2026-10-09），非 ADR-0003 决策；`ADR-0019 §D9`（§3.3）由 `SPEC-135t` 于 2026-10-12 就地追加、用户逐条确认；`ADR-0019 §D10`（动态编号 / 公式，rev. 2026-10-14）为**就地修订 / 追加**、用户逐条确认（**原 2026-10-16 就地追加的 `§D11`〔`R_DADAO_REL32`=14 / `NUM`=15，源 = `ADR-0028`〕已随用户 2026-10-16 改线裁定撤回**——`ADR-0028` 转 `Superseded`、`ADR-0019 §D11` 已加「已撤」注记；**本册已回退至 `NUM` = `14`、无 `REL32`**）。〔**收尾注记（2026-10-16，`ADR-0019 §D12`，用户 2026-10-16 逐条确认）**：上句「本册已回退至 `NUM` = `14`」描述的是 **`ADR-0028` 撤回当时**的状态 ✗；`ADR-0029`〔`Accepted`〕的后继落纸 **`ADR-0019 §D12`** 已把 `NUM` **顺延为 `16`** 并新增 **`R_DADAO_PCREL_HI` = `14` / `R_DADAO_PCREL_LO` = `15`**（`§2.2` 终表 / `§3.1` 公式 / `§3.2` 失败面；本册**已同步** ✓、无 `REL32`）〕。
+> §2–§4 的重定位决策点来自 ADR-0019与 ADR-0021（，`R_DADAO_REL12` + `R_DADAO_ABS12`，rev. 2026-10-09），非 ADR-0003 决策；`ADR-0019 §D9`（§3.3）由于 2026-10-12 就地追加、用户逐条确认；`ADR-0019 §D10`（动态编号 / 公式，rev. 2026-10-14）为**就地修订 / 追加**、用户逐条确认（**原 2026-10-16 就地追加的 `§D11`〔`R_DADAO_REL32`=14 / `NUM`=15，源 = `ADR-0028`〕已随用户 2026-10-16 改线裁定撤回**——`ADR-0028` 转 `Superseded`、`ADR-0019 §D11` 已加「已撤」注记；**本册已回退至 `NUM` = `14`、无 `REL32`**）。〔**收尾注记（2026-10-16，`ADR-0019 §D12`，用户 2026-10-16 逐条确认）**：上句「本册已回退至 `NUM` = `14`」描述的是 **`ADR-0028` 撤回当时**的状态 ✗；`ADR-0029`〔`Accepted`〕的后继落纸 **`ADR-0019 §D12`** 已把 `NUM` **顺延为 `16`** 并新增 **`R_DADAO_PCREL_HI` = `14` / `R_DADAO_PCREL_LO` = `15`**（`§2.2` 终表 / `§3.1` 公式 / `§3.2` 失败面；本册**已同步** ✓、无 `REL32`）〕。
 
-> §6.1.1/§6.2 的 raw-bin 启动命令/镜像对来自 ADR-0004（`SPEC-006t`）§D2.2/§D2.3；§6.1.2/§6.2 的 ELF 加载/启动来自 ADR-0004 的 `## 修订` rev. 2026-10-06（`SPEC-107t`，用户逐条确认），均非 ADR-0003 决策。
+> §6.1.1/§6.2 的 raw-bin 启动命令/镜像对来自 ADR-0004§D2.2/§D2.3；§6.1.2/§6.2 的 ELF 加载/启动来自 ADR-0004 的 `## 修订` rev. 2026-10-06（用户逐条确认），均非 ADR-0003 决策。

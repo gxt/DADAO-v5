@@ -27,9 +27,9 @@ QFC 表结构（SimRISC 0.5.3）：
   1. 解析 QFC → `(op, ha_or_None)` 集合 qfc_opids
   2. 读 opcodes.yaml → `(op, ha_or_None)` 集合 yaml_opids
      （ha 统一转为整数比较；主表指令无 ha 记为 None）
-  3. 报告双向差异，并对每条差异按 M1 内/外分类
-     （M1 范围定义见 `sdd/data/opcodes.yaml` 头部与
-      `sdd/contracts/contract-isa.md`：M1 外 = 浮点 RF / 特权 cfx / LR-SC）
+  3. 报告双向差异，并对每条差异按 m1 内/外分类
+     （m1 范围定义见 `sdd/data/opcodes.yaml` 头部与
+      `sdd/contracts/contract-isa.md`：m1 外 = 浮点 RF / 特权 cfx / LR-SC）
   4. 数量汇总；exit 0（lint 警告不阻断）
 """
 
@@ -249,7 +249,7 @@ def load_yaml(yaml_path):
     return records
 
 
-# ────────────────────────────── M1 分类 ──────────────────────────────
+# ────────────────────────────── m1 分类 ──────────────────────────────
 
 # QFC 单元格名称格式为「指令-格式」，分类前剥掉格式后缀
 _QFC_FORMATS = {"rrrr", "rrii", "rrri", "riii", "iiii", "rwii",
@@ -264,13 +264,13 @@ def _strip_format(name):
 
 
 def classify_m1(op, ha, name, misc_name=None):
-    """判断一条编码是否属于 M1 范围外，并给出类别。
+    """判断一条编码是否属于 m1 范围外，并给出类别。
 
-    M1 外类别（sdd/data/opcodes.yaml 头部 + contract-isa.md）：
+    m1 外类别（sdd/data/opcodes.yaml 头部 + contract-isa.md）：
       - 浮点 RF：OPC-RF 子表，或名称含 -rf / ft*/fo* / rd2rf / rf2rd
       - 特权 cfx：cfx2rd/cfx2rc/escape/trap/fence
       - LR-SC 原子：OPC-MISC 子表的 lr_*/sc_*
-      - fence：QFC 主表的 fence（scope: m9，非 M1；ADR-0044 起为 ciii）
+      - fence：QFC 主表的 fence（scope: m9，非 m1；ADR-0044 起为 ciii）
 
     misc_name 是该 (op) 对应的 MISC 子表名（由主表指针给出，不硬编码）；
     主表指令为 None。返回 (in_m1: bool, category: str)。
@@ -281,7 +281,7 @@ def classify_m1(op, ha, name, misc_name=None):
     if misc_name == "OPC-MISC" and re.match(r"^(lr_|sc_)", n):
         return False, "LR-SC 原子"
     if n == "fence" or n.startswith("fence_"):
-        return False, "fence（非 M1，scope: m9）"
+        return False, "fence（非 m1，scope: m9）"
     if (re.match(r"^(ft|fo)", n) or "-rf-" in n or n.endswith("-rf")
             or "2rf" in n or "rf2" in n):
         return False, "浮点（RF）"
@@ -289,7 +289,7 @@ def classify_m1(op, ha, name, misc_name=None):
         return False, "特权 cfx"
     if re.match(r"^(lr_|sc_)", n):
         return False, "LR-SC 原子"
-    return True, "M1 内"
+    return True, "m1 内"
 
 
 # ────────────────────────────── 主流程 ──────────────────────────────
@@ -344,7 +344,7 @@ def main():
     print(f"  YAML-only（yaml 有、QFC 不含）: {len(yaml_only)}")
     print()
 
-    print("[差异分类]（M1 内差异 = 真实缺口/错误；M1 外差异 = 已知范围排除）")
+    print("[差异分类]（m1 内差异 = 真实缺口/错误；m1 外差异 = 已知范围排除）")
     if not qfc_only and not yaml_only:
         print("  （无差异）")
     m1_in_diffs = 0
@@ -358,7 +358,7 @@ def main():
         rec = yaml_records[(op, ha)]
         name = rec.get("id", "?")
         if rec.get("scope") != "m1":
-            in_m1, cat = False, f"M1 外（yaml scope: {rec.get('scope')}）"
+            in_m1, cat = False, f"m1 外（yaml scope: {rec.get('scope')}）"
         else:
             in_m1, cat = classify_m1(op, ha, name,
                                      misc_name=spec["pointers"].get(op))
@@ -366,7 +366,7 @@ def main():
         print(f"  YAML-only {fmt(op, ha)}  {name}  → {cat}")
     print()
 
-    # ── M1 范围说明 ──
+    # ── m1 范围说明 ──
     qfc_m1_out = []
     qfc_cats = {}
     for op, ha in qfc_opids:
@@ -376,15 +376,15 @@ def main():
             qfc_m1_out.append((op, ha))
             qfc_cats[cat] = qfc_cats.get(cat, 0) + 1
     yaml_excl = {k for k, r in yaml_records.items() if r.get("scope") != "m1"}
-    print("[M1 范围]")
-    print(f"  QFC 中 M1 外条目: {len(qfc_m1_out)}"
+    print("[m1 范围]")
+    print(f"  QFC 中 m1 外条目: {len(qfc_m1_out)}"
           + (f"（{', '.join(f'{k}={v}' for k, v in sorted(qfc_cats.items()))}）"
              if qfc_cats else ""))
     print(f"  yaml 中 scope != m1 条目: {len(yaml_excl)}")
     if set(qfc_m1_out) == yaml_excl:
-        print("  → QFC 与 yaml 的 M1 外条目集合一致")
+        print("  → QFC 与 yaml 的 m1 外条目集合一致")
     else:
-        print(f"  ! QFC 与 yaml 的 M1 外条目集合不一致: "
+        print(f"  ! QFC 与 yaml 的 m1 外条目集合不一致: "
               f"仅 QFC {len(set(qfc_m1_out) - yaml_excl)}，"
               f"仅 yaml {len(yaml_excl - set(qfc_m1_out))}")
     print()
@@ -392,14 +392,14 @@ def main():
     print("[汇总]")
     print(f"  QFC 指令数: {len(qfc_opids)}")
     print(f"  YAML 指令数: {len(yaml_opids)}")
-    print(f"  差异总数: {len(qfc_only) + len(yaml_only)}（M1 内: {m1_in_diffs}，"
-          f"M1 外: {len(qfc_only) + len(yaml_only) - m1_in_diffs}）")
+    print(f"  差异总数: {len(qfc_only) + len(yaml_only)}（m1 内: {m1_in_diffs}，"
+          f"m1 外: {len(qfc_only) + len(yaml_only) - m1_in_diffs}）")
     if m1_in_diffs:
-        print(f"  ! 存在 {m1_in_diffs} 条 M1 内差异——须人工核查编码表/规范")
+        print(f"  ! 存在 {m1_in_diffs} 条 m1 内差异——须人工核查编码表/规范")
     elif not qfc_only and not yaml_only:
         print("  OK: QFC 表与 opcodes.yaml 双向完全一致")
     else:
-        print("  OK: 所有差异均为 M1 范围外（已知排除项）")
+        print("  OK: 所有差异均为 m1 范围外（已知排除项）")
     print()
 
     print("check_qfc_coverage: done (informational, exit 0)")

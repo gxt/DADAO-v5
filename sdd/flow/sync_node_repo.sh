@@ -9,7 +9,7 @@
 #   - `.work/`、`.cache/` 是 gitignore，`clean -fd` 不会删（不加 -x）。
 #   - 节点上若有本地改动，会先打印清单再丢弃（符合「节点不承担仓库修改」）。
 #
-# 并发（ISS-m20-763）：bundle 名带 PID + 纳秒时间戳，本地与节点侧都用这个唯一名；
+# 并发：bundle 名带 PID + 纳秒时间戳，本地与节点侧都用这个唯一名；
 # 两个会话同时同步同一节点时互不覆盖（固定名会被 `git bundle` 的 `.lock` 拒绝，
 # 或多个会话 scp/fetch 同一个正在写的文件 ⇒ rc=128）。本地 bundle 退出时删除。
 # 节点侧的 fetch/reset/clean 与组件重放仍共用同一个工作树，故整段用 `flock`
@@ -68,7 +68,7 @@ HOSTS="${HOSTS_ARG:-${DADAO_NODES:-}}"
 REMOTE_REPO="${REPO:-}"
 BUNDLE_DIR="$ROOT/.work/node-sync"
 # Unique per process: concurrent sessions must never share a bundle path
-# (ISS-m20-763).  The remote name is derived from it, so the node fetch below
+# . The remote name is derived from it, so the node fetch below
 # reads this run's bundle only.
 BUNDLE_BASENAME="DADAO-v5-master.$$.$(date +%s%N).bundle"
 BUNDLE="$BUNDLE_DIR/$BUNDLE_BASENAME"
@@ -131,7 +131,7 @@ for host in "${ARR[@]}"; do
         "REMOTE_REPO='$REMOTE_REPO' WANT='$LOCAL_HEAD' BUNDLE='$BUNDLE_BASENAME' COMPONENTS='$COMPONENTS' CORPUS_COMPONENTS='$CORPUS_COMPONENTS' REBUILD='${REBUILD:-0}' bash -s" <<'EOF'
 set -euo pipefail
 # One writer per node worktree: a second concurrent sync waits here instead of
-# racing the index (`index.lock`) or a component replay (ISS-m20-763).
+# racing the index (`index.lock`) or a component replay .
 exec 9>"$HOME/.dadao-sync.lock"
 flock -w 1800 9
 target="${REMOTE_REPO:-$HOME/DADAO-v5}"

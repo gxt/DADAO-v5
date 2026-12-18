@@ -18,7 +18,7 @@
 > `toolchain/tests/unit/llvm/`；picolibc 自测入口 → `toolchain/tests/unit/picolibc/`
 > （仍只在 picolibc 构建下跑）；门控收拢为 `check-unit`（L2），旧目标名保留。
 > **P5 tset**：三个 user-mode 套件驱动 →
-> `tdd/tools/tset/{libc-test,llvm-ts,embench}/`（旧扁平路径留薄 wrapper；**M15
+> `tdd/tools/tset/{libc-test,llvm-ts,embench}/`（旧扁平路径留薄 wrapper；**
 > 再迁 `tdd/ee-user/`**）；
 > Embench 套件 glue → `tdd/tset/embench/`（`tdd/scripts/` 留符号链接，P6 已删除）；门控
 > `check-tset-{libc,llvm,embench}-smoke`（L2）。
@@ -60,7 +60,7 @@
 
 | 顶层项 | 文件数（入库） | 用途 | 层级 | 门控 / 入口 | 自动? | 覆盖对象 |
 |---|---|---|---|---|---|---|
-| `vectors/` | 25（25） | 独立 ISA 向量：22 YAML / 1,456 例；`inventory.md` 覆盖矩阵、`schema.md` 字段规范 | I | `validate-vectors`(L1)、`check-qemu-smoke`(L2 子集)、`check-qemu-semantics`(L3 全量) | 自动 | M1 152/156、`m9` 34、`m8` 7 个身份 |
+| `vectors/` | 25（25） | 独立 ISA 向量：22 YAML / 1,456 例；`inventory.md` 覆盖矩阵、`schema.md` 字段规范 | I | `validate-vectors`(L1)、`check-qemu-smoke`(L2 子集)、`check-qemu-semantics`(L3 全量) | 自动 | 152/156、`m9` 34、`m8` 7 个身份 |
 | `llvm/` | 216（214） | LLVM 三档：lit MC 汇编、lit CodeGen 结构、CodeGen 执行程序 + ir-lli 差分清单 | I + E | `check-lit`(L2)、`check-lit-full`(L3)、`test-codegen`/`test-elf`(L2) | 自动（m6 除外） | 汇编器编码、isel/帧/段结构、IR→运行 |
 | `toolchain/tests/unit/llvm/e2e/` | 45（44） | 14 个 lit E2E（`.test`）+ 29 个 C/asm 源（含 9 个无 runner 引用）；已由顶层 `e2e/` 归入 | U | `check-lit`（跑 `lit/`） | 自动（9 个源已死） | 编译→链接→运行整体链路 |
 | `scripts/` | 30（24） | 共享 harness：向量→二进制构建、QEMU 单例/批量运行、冒烟驱动、bootrom/lds/crt0、dump 校验 | U（+I/S 载体） | 被 `check-qemu-*`、`test-codegen/elf/semihost`、`semantics_gate.py` 调用 | 自动（含手工 CLI） | harness 自身正确性、测试机约定 |
@@ -79,13 +79,13 @@
 
 | 内容 | 数量 | 说明 |
 |---|---|---|
-| `isa/*.yaml` | 16 册 / 708 例 | M1 身份（`scope == m1`），`validate_vectors.py` 校验 |
+| `isa/*.yaml` | 16 册 / 708 例 | 身份（`scope == m1`），`validate_vectors.py` 校验 |
 | `rol/rol.yaml` | 1 册 / 64 例 | `rol.*`（`scope: m9`） |
 | `atomics/{lrsc,fence}.yaml` | 2 册 / 127 例 | `lr/sc` 108 + `fence` 19（`scope: m9`） |
 | `clmul/clmul.yaml` | 1 册 / 81 例 | `clmul.o`（`scope: m1`） |
 | `rev/rev.yaml` | 1 册 / 62 例 | `rev.*`（`scope: m8`）——**不在任何门控** |
 | `bitcnt/bitcnt.yaml` | 1 册 / 414 例 | `ctlz/cttz/ctpop`（`scope: m8`）——**不在任何门控** |
-| `inventory.md` | — | M1 覆盖矩阵（156 行）+ 门控覆盖表（L2/L3 逐册） |
+| `inventory.md` | — | 覆盖矩阵（156 行）+ 门控覆盖表（L2/L3 逐册） |
 | `schema.md` | — | 字段/保留编码/状态语义规范 |
 | `README.md` | — | 范围与校验入口 |
 
@@ -99,11 +99,11 @@
 | `lit/MC/DADAO-gen/` | 13 | 12 个生成 `.s`（35 条 RUN），由 `sdd/data/opcodes.yaml` 机械生成 | `check-lit-full`(L3) |
 | `lit/CodeGen/DADAO/` | 66 | 60 `.ll` + 3 `.mir`（65 条 RUN）+ cfg/README | `check-lit`(L2) |
 | `lit/tools/DADAO/` | 2 | 占位（无测试，未接门控） | 无 |
-| `codegen/`（M3） | 17 | 15 `.ll` + `expected.yaml`(15 程序) + README | `test-codegen`(L2) |
+| `codegen/` | 17 | 15 `.ll` + `expected.yaml`(15 程序) + README | `test-codegen`(L2) |
 | `codegen/m4/` | 12 | 10 `.ll`（5 程序，main+lib 成对）+ 清单 | `test-elf`(L2) |
 | `codegen/m5/` | 12 | 10 `.s`（semihost/CFX 权限）+ 清单 | `test-semihost`(L2) |
 | `codegen/m6/` | 11 | 8 `.ll`（7 raw-bin + 1 ELF）+ 2 清单 | **无 make 目标** |
-| `ir-lli/` | 2 | `manifest.yaml`：include **20** / exclude **79**（含理由分类；补齐 M10 分类） | `test-m6`(L3) |
+| `ir-lli/` | 2 | `manifest.yaml`：include **20** / exclude **79**（含理由分类；补齐分类） | `test-m6`(L3) |
 
 ### 3.3 `toolchain/tests/unit/llvm/e2e/`（45；已由顶层 `e2e/` 归入）
 
@@ -114,12 +114,12 @@
 
 | 原内容 | P6 后去向 |
 |---|---|
-| 运行/构建 harness（5：`build_test_binary`/`run_qemu_test`/`run_qemu_smoke`/`verify_harness_dump`/`test_harness_exit_path`） | `tdd/tools/{lib,inst}/`（迁移期薄 wrapper 已删；`run_qemu_test`/`verify_harness_dump`/`test_harness_exit_path` 随 YAML 载体退役删除，ISS-m20-059；旧的 trampoline 生成器已于 M13 退役） |
+| 运行/构建 harness（5：`build_test_binary`/`run_qemu_test`/`run_qemu_smoke`/`verify_harness_dump`/`test_harness_exit_path`） | `tdd/tools/{lib,inst}/`（迁移期薄 wrapper 已删；`run_qemu_test`/`verify_harness_dump`/`test_harness_exit_path` 随 YAML 载体退役删除，旧的 trampoline 生成器已于退役） |
 | 测试机夹具（bootrom 三件、`minimal_crt0.s`、`kaiwu-tiny.lds`、`dadao-dyn.lds`） | `tdd/ee-tiny/`（bootrom 三件 + Tiny bootrom 固件）；`kaiwu-tiny{,-app}.lds`/`picolibc-tiny.ld` 现于 `tdd/ee-tiny/`；`minimal_crt0.s`/`dadao-common.lds`/`dadao-dyn.lds` 现于 `tdd/ee-user/`；Vast step5 固件（`power/hmon/smon.{S,lds}`）与 `kaiwu-vast.lds` 现于 `tdd/ee-vast/`；K1 boot 链固件 `k0_*` 现于 `tdd/ee-vast/` |
-| 运行时辅助（`dadao_mem_runtime.ll`、`dadao_user_dyn_probe.c`） | `tdd/ee-user/`（M15） |
+| 运行时辅助（`dadao_mem_runtime.ll`、`dadao_user_dyn_probe.c`） | `tdd/ee-user/` |
 | Embench 套件 glue（`embench_runtime.c`/`embench_user_boardsupport.c`/`embench_include/`） | `tdd/tset/embench/` |
 
-> 启动固件（`-bios`）：旧 `trampoline.bin`（56 B 跳转桩）**已于 M13 退役**，改用
+> 启动固件（`-bios`）：旧 `trampoline.bin`（56 B 跳转桩）**已于退役**，改用
 > **64 KiB 固定固件** `bootrom/tiny/bootrom_tiny.bin`（`make build-bootrom` 产出；
 > Vast 用 `step5` BootROM）。
 
@@ -182,14 +182,14 @@
 
 | 目标 | 层 | 跑的用例 | 产物落点 | 日志 |
 |---|---|---|---|---|
-| `validate-vectors` | L1 | `tdd/inst` 载体结构 + inventory 覆盖声明（156 M1 身份） | 无 | stdout |
+| `validate-vectors` | L1 | `tdd/inst` 载体结构 + inventory 覆盖声明（156 身份） | 无 | stdout |
 | `check-case-ledger` | L1 | 清单 vs 现场（`asm` 用例行 + `lit` pattern；条数现场派生） | 无 | stdout |
 | `check-isa-coverage` | L1 | 264 身份 × 后端矩阵漂移 | 无 | stdout |
 | `check-inst-asm` | L2 | `tdd/inst/**/*.S` 全量（链例字节流 + 故障例退出码；单平台 QEMU） | `.dadao/tests/harness/inst-asm` | `.work/log/qemu/check-inst-asm.log` |
 | `check-lit` | L2 | 76 MC + 63 CodeGen + 14 E2E = 153 个 lit 用例 | `.dadao/tests/lit-output/{DADAO-MC,DADAO-CodeGen,DADAO-E2E}` | stdout（逐例） |
 | `check-lit-full` | L3 | `check_lit_gen.py` + 12 生成 MC 用例 | `.dadao/tests/lit-output/DADAO-MC-gen` | stdout |
-| `test-codegen` | L2 | M3 15 程序 | `.dadao/tests/codegen-e2e` | `.work/log/integ/test-codegen.log` |
-| `test-elf` | L2 | M4 5 程序（多 TU/段） | `.dadao/tests/elf-e2e` | `.work/log/integ/test-elf.log` |
+| `test-codegen` | L2 | 15 程序 | `.dadao/tests/codegen-e2e` | `.work/log/integ/test-codegen.log` |
+| `test-elf` | L2 | 5 程序（多 TU/段） | `.dadao/tests/elf-e2e` | `.work/log/integ/test-elf.log` |
 | `check-arch-smoke` | L2 | arch 10 程序（`tdd/arch/umon/`）+ 25 服务覆盖（原 `test-semihost`，判据未改） | `.dadao/tests/arch/m5-e2e`、`bootrom/` | `.work/log/arch/check-arch-smoke{,-svc}.log` |
 | `check-arch` | L3 | `check-arch-smoke` + cfx min-ROM 探针 044/045/049 | 同上 | `.work/log/arch/check-arch*.log` |
 | `test-semihost` | 别名 | → `check-arch-smoke`（旧前置 `test-elf`/`test-codegen`/`check` 保留） | 同上 | 同上 |

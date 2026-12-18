@@ -43,7 +43,7 @@ Coverage contract (user 2026-11-30 ruling)
   slow cases on one host and none on another.
 * **Fail-closed fan-out**: an unreachable node, a missing per-host result or a
   case-count mismatch makes the run rc!=0.  There is no silent partial pass.
-* **Cross-host toolchain identity** (``ISS-m20-340``): preflight compares every
+* **Cross-host toolchain identity** : preflight compares every
   host (controller included) against the controller baseline -- md5 of the
   binaries its jobs consume (``qemu-system-dadao``/``qemu-dadao`` always,
   ``gem5.opt``/the chipyard harness only where those jobs land) and the git
@@ -1084,7 +1084,7 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 
 # ---------------------------------------------------------------------------
-# preflight: reachability + cross-host toolchain identity (ISS-m20-340)
+# preflight: reachability + cross-host toolchain identity
 # ---------------------------------------------------------------------------
 # What a host must carry to run *its* slice.  Both qemu binaries are on every
 # host because the two QEMU cells are full; gem5/chipyard only matter where
@@ -1996,7 +1996,7 @@ def run_distributed(args) -> int:
     plan = [{"host": h["name"], "cases": h["cases"],
              "wall_est_s": round(h["wall"], 1)} for h in hosts]
     toolchain = toolchain_summary()
-    # ISS-m20-340: the controller summary stays where it was; ``hosts`` adds the
+    # : the controller summary stays where it was; hosts adds the
     # per-host identity the round actually ran on (md5 + code tree ids).
     toolchain["hosts"] = tc_block
     report_io.write_meta(report, {
@@ -2299,7 +2299,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    [host_class(h) for h in hc_hosts] == ["local64", "ssh40"],
                    str([host_class(h) for h in hc_hosts])))
 
-    # --- ISS-m20-340: cross-host toolchain identity (pure compare path) ---
+    # --- : cross-host toolchain identity (pure compare path) ---
     tc_base = {"commit": "abc123", "head": "abc123",
                "trees": {"tdd": "t1", "tools": "t2", "Makefile": "t3"},
                "md5": {rel: "m-" + rel for rel in TOOLCHAIN_BINS}}
@@ -2356,7 +2356,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    reqs["h1"] == list(TOOLCHAIN_BINS)
                    and GEM5_OPT in reqs["h2"], str(reqs)))
 
-    # --- ISS-m20-340: read-side mutual exclusion (the entry's own wiring) ---
+    # --- : read-side mutual exclusion (the entry's own wiring) ---
     gstate = base / "writers"
     held = writer_guard.begin(gstate, ["qemu"], "l3-selftest-fake-writer")
     refused = None
@@ -2382,7 +2382,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks.append(("binary replaced mid-batch => guard finish FAIL",
                    guard.finish() is False, "fake-bin v1 -> v2"))
 
-    # --- ISS-m20-340: toolchain.hosts really lands in meta.json ---
+    # --- : toolchain.hosts really lands in meta.json ---
     five = [tc_probe(name) for name in
             ("tao-clab", "ics150", "ics160", "ics170", "ics180")]
     _errs, blk5 = compare_toolchain(five, tc_base)
@@ -2457,7 +2457,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="run even though a host's toolchain md5/code tree "
                          "differs from the controller baseline; the override "
                          "and every drift item are recorded in meta.json and "
-                         "run.log (ISS-m20-340)")
+                         "run.log" )
     ap.add_argument("--skip-monolithic", action="store_true",
                     help="evidence runs: skip unit/test-m6 on the controller")
     ap.add_argument("--cap-cases", type=int, default=None,

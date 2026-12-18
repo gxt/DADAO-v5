@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """memras_probe.py — initial user stack top + 64 KiB MemRAS.
 
-The kernel side is the M20 change in `arch/dadao/kernel/setup.c`
+The kernel side is the change in `arch/dadao/kernel/setup.c`
 (`start_thread` / `arch_setup_arg_pages`), `fs/exec.c` and `mm/vma_exec.c`:
 
   * `setup_arg_pages()` places the initial stack data below

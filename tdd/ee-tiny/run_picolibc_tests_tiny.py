@@ -419,7 +419,7 @@ def builtins_archive() -> Path:
 def link_target(name, objs, prelude, defsyms, out_dir):
     elf = out_dir / f"{name}.elf"
     # libsemihost.a 在 libc.a 前：libc.a 的 sysconf 是弱兜底（返回 -1），
-    # libsemihost.a 的强 sysconf 后置时不会被拉入（ISS-m20-800）。
+    # libsemihost.a 的强 sysconf 后置时不会被拉入。
     res = run([str(LLD), "-L", str(SYSROOT / "lib"),
                "-L", str(PICOLIBC_LDS.parent), *defsyms, "-T", str(PICOLIBC_LDS),
                *[str(o) for o in prelude], *[str(o) for o in objs],

@@ -3,13 +3,13 @@
 ldm.o-ra/stm.o-ra, rd2ra/ra2rd) + MemRAS support (case 3).
 
 Tests cover:
-  M1: ld.o-ra/st.o-ra normal (RAM round-trip)
-  M2: ld.o-ra MALIGN (unaligned → 0xFC)
-  M3: ldm.o-ra normal (multi-register load from RAM)
-  M4: stm.o-ra normal (multi-register store to RAM)
-  M5: ldm.o-ra ILLI (immu6=0 → 0xF8)
-  M6: stm.o-ra ILLI (ra+immu6>64 → 0xF8)
-  M7: ldm.o-ra MALIGN (unaligned → 0xFC)
+  : ld.o-ra/st.o-ra normal (RAM round-trip)
+  : ld.o-ra MALIGN (unaligned → 0xFC)
+  : ldm.o-ra normal (multi-register load from RAM)
+  : stm.o-ra normal (multi-register store to RAM)
+  : ldm.o-ra ILLI (immu6=0 → 0xF8)
+  : stm.o-ra ILLI (ra+immu6>64 → 0xF8)
+  : ldm.o-ra MALIGN (unaligned → 0xFC)
   B1: rd2ra normal (RD→RA block copy)
   B2: ra2rd normal (RA→RD block copy)
   B3: rd2ra→ra2rd round-trip (2 registers)
@@ -302,10 +302,10 @@ def pass_fail_epilogue(offset_to_pass):
 TESTS = [
     # ── ld.o-ra / st.o-ra tests ───────────────────────────────────────
 
-    # M1: ld.o-ra/st.o-ra normal (RAM round-trip)
+    # : ld.o-ra/st.o-ra normal (RAM round-trip)
     # Construct 0xDEADBEEFCAFEBABE in rd18, rd2ra→ra10, st.o-ra to RAM,
     # ld.o-ra back to ra11, ra2rd→rd19, compare.
-    ("M1 ld.o-ra/st.o-ra normal (RAM round-trip)",
+    ("T1 ld.o-ra/st.o-ra normal (RAM round-trip)",
      [set_zw_rd(18, 0xDEAD), or_w_rd(18, 1, 0xBEEF),
       or_w_rd(18, 2, 0xCAFE), or_w_rd(18, 3, 0xBABE),
       set_zw_rd(20, 0),         # rd20=0 for PASS
@@ -320,15 +320,15 @@ TESTS = [
      PASS_EXIT,
      "ld.o-ra/st.o-ra round-trip failed"),
 
-    # M2: ld.o-ra MALIGN (unaligned → 0xFC)
-    ("M2 ld.o-ra MALIGN (unaligned → 0xFC)",
+    # : ld.o-ra MALIGN (unaligned → 0xFC)
+    ("T2 ld.o-ra MALIGN (unaligned → 0xFC)",
      [ld_o_ra(10, 17, 1),         # EA = RAM+1 → MALIGN
       set_zw_rd(18, 0x0001), *st_o_rd_pass()],
      MALIGN_EXIT,
      "ld.o-ra unaligned didn't trigger MALIGN"),
 
-    # M3: ldm.o-ra normal (multi-register load from RAM)
-    ("M3 ldm.o-ra normal (multi-register load from RAM)",
+    # : ldm.o-ra normal (multi-register load from RAM)
+    ("T3 ldm.o-ra normal (multi-register load from RAM)",
      [set_zw_rd(18, 0x00AA), st_o_rd(18, 17, 16),  # mem64[RAM+16]=0xAA
       set_zw_rd(19, 0x00BB), st_o_rd(19, 17, 24),   # mem64[RAM+24]=0xBB
       set_zw_rd(20, 16),          # rd20 = 16 (offset)
@@ -344,8 +344,8 @@ TESTS = [
      PASS_EXIT,
      "ldm.o-ra normal failed"),
 
-    # M4: stm.o-ra normal (multi-register store to RAM)
-    ("M4 stm.o-ra normal (multi-register store to RAM)",
+    # : stm.o-ra normal (multi-register store to RAM)
+    ("T4 stm.o-ra normal (multi-register store to RAM)",
      [set_zw_rd(18, 0x00CC), set_zw_rd(19, 0x00DD),
       rd2ra(10, 18, 2),           # ra10=0xCC, ra11=0xDD
       set_zw_rd(20, 32),          # offset=32
@@ -359,16 +359,16 @@ TESTS = [
      PASS_EXIT,
      "stm.o-ra normal failed"),
 
-    # M5-M7: ILLI and MALIGN
-    ("M5 ldm.o-ra ILLI (immu6=0 → 0xF8)",
+    # 早期阶段: ILLI and MALIGN
+    ("T5 ldm.o-ra ILLI (immu6=0 → 0xF8)",
      [ldm_o_ra(10, 17, 0, 0), set_zw_rd(18, 0x0001), *st_o_rd_pass()],
      ILLI_EXIT, "ldm.o-ra immu6=0 didn't trigger ILLI"),
 
-    ("M6 stm.o-ra ILLI (ra62+3>64 → 0xF8)",
+    ("T6 stm.o-ra ILLI (ra62+3>64 → 0xF8)",
      [stm_o_ra(62, 17, 0, 3), set_zw_rd(18, 0x0001), *st_o_rd_pass()],
      ILLI_EXIT, "stm.o-ra ra62+3 didn't trigger ILLI"),
 
-    ("M7 ldm.o-ra MALIGN (unaligned → 0xFC)",
+    ("T7 ldm.o-ra MALIGN (unaligned → 0xFC)",
      [set_zw_rd(18, 1), ldm_o_ra(10, 17, 18, 1),
       set_zw_rd(18, 0x0001), *st_o_rd_pass()],
      MALIGN_EXIT, "ldm.o-ra unaligned didn't trigger MALIGN"),
@@ -431,7 +431,7 @@ TESTS = [
     # NOTE (reviewer F3): rd2ra's source is RD, destination RA; ra2rd's source is RA,
     # destination RD — different register groups with NO aliasing. So 's
     # "overlapping source/destination (ascending read-before-write)" rule is
-    # VACUOUS for M1's rd2ra/ra2rd (it would apply to same-group copies). This case
+    # VACUOUS for 's rd2ra/ra2rd (it would apply to same-group copies). This case
     # only verifies that a 2-element window survives a round-trip in each direction.
     ("B9 rd2ra→ra2rd adjacent windows (aliasing not applicable)",
      [set_zw_rd(18, 0x0042), set_zw_rd(19, 0x0043),

@@ -171,7 +171,7 @@ def run_gem5(rom: bytes, work: Path, gem5: Path, config: Path, timeout: int):
            "-machine", "kaiwu-vast,bootrom-image=%s" % romp,
            "-nographic", "-semihosting-config", "enable=on,target=native"]
     # `qemu_gem5_shim` 会再起 `gem5.opt`；超时只杀 shim 会把 gem5 留成孤儿
-    # （ISS-m20-113 同型）。整组启动，超时按组杀。
+    # （同型）。整组启动，超时按组杀。
     proc = subprocess.Popen(cmd, cwd=str(_REPO), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True)

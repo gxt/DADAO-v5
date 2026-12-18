@@ -284,7 +284,7 @@ def _cache_body_cg4_reads():
 
     旧寄存器图把 `rc2` 当 cause ip；ADR-0065/§3.5 重排后 `rc2` = prev intr mask、
     `rc4` = cause id、`rc5` = cause info。读 `rc2` 等于把 prev ip/mask 当 cause
-    id，且签名仍能「通过」——故在这里做静态核对（ISS-m20-260）。
+    id，且签名仍能「通过」——故在这里做静态核对。
     """
     problems = []
     text = CACHE_BODY.read_text(encoding="utf-8")

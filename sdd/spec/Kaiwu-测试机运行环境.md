@@ -68,7 +68,7 @@ v5 测试机使用的核内地址空间按 profile 划分如下（均为 48 位�
 |------|------|------|-----------------|------|
 | **BootROM** | `0xffff_ffff_0000` | 64 KiB | 63 / `power` | 唯一非易失启动源；复位向量 = 起始 = `0xffff_ffff_0000`（镜像偏移 0） |
 | **PA RAM** | `0`（PA 空间） | 1 GiB | —（内存窗口） | 物理存储器 `[0, 1 GiB)`；CPU 只能经 PTW 从 VA 访问（§1.2），不设核内地址别名；内部分区（页表页 / boot info / 内核 / initramfs）见 `§6.3` |
-| **smon SRAM** | `0x0bff_0000_0000` | 64 KiB | 2 / `smon` | S-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM`；M11 保留不使用 |
+| **smon SRAM** | `0x0bff_0000_0000` | 64 KiB | 2 / `smon` | S-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM`；保留不使用 |
 | **hmon SRAM** | `0x0fff_0000_0000` | 64 KiB | 3 / `hmon` | H-mode 异常向量默认等于起始地址；内部布局见下表；越界 ⇒ `CFXMEM` |
 | **ptw SRAM** | `0x13ff_0000_0000` | 8 KiB | 4 / `ptw` | 内部布局见 8 KiB cfx SRAM 表；越界 ⇒ `CFXMEM` |
 | **cache SRAM** | `0x17ff_0000_0000` | 8 KiB | 5 / `cache` | 同上 |
@@ -157,7 +157,7 @@ DADAO 定义四种运行模式（两位编码）：`user`（`0b00`）、`jail`�
 - **运行模式范围（按 profile）**：`Kaiwu-Tiny` 不提供模式切换路径——复位后即在特权态（名义 `hypv`；复位时 cfxha 63 / `power`，移交后 cfxha 3 / `hmon`）执行，运行模式恒 `hypv`，**不能进入 `user`/`jail`/`supv`**，不实现 smon；`Kaiwu-Vast` 启用 `hypv`、`supv` 与 `user`，`jail` 不启用。
 - **`switch_run_mode`（按 profile）**：`Kaiwu-Vast` 取 `cfx_⟨cfxname⟩_<mode>_switch_run_mode` 的值作为异常进入后的运行模式（上段步骤 6）；`Kaiwu-Tiny`（**测试机约定**）该寄存器的**写入被忽略**（寄存器保存值保持 `3`，`hypv`），**读回为寄存器保存值**；异常进入一律强制 `hypv`（`inner_run_mode ← 3`），运行模式不变。[DADAO-12 §5.2 异常进入流程][DADAO-12 §3.4 cg3 - hypv mode 寄存器]
 - **异常承载（按 profile）**：`Kaiwu-Vast` 由 `hmon`（cfx3）承载 hypv 异常、`smon`（cfx2）承载 supv 异常；`Kaiwu-Tiny` 由 `hmon`（cfx3）承载唯一的 hypv 同步异常（无 smon），异常经 hmon 向量处理（见 `§4.4`）。
-- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像内偏移与大小由构建期常量给出）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。M11 测试不覆盖 smon。
+- **启动链（按 profile）**：`Kaiwu-Tiny` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）：BootROM 内的 power stub 把编入同一镜像的 hmon 源段（镜像内偏移与大小由构建期常量给出）复制到 hmon SRAM（`§6.2`），以 `trap cfx_hmon` 按 `DADAO-12 §5.2` 的 `CFXTRAP` 移交 hmon；hmon 入口校验 magic、按需配置权限后 `escape cfx_hmon` 返回 power stub（返回前把 `cfx_hmon_excp_escape_ip` 写为 `cfx_hmon_excp_cause_ip + 4`），power 跳固定应用入口 `0xffff_ff00_2000`（`§6.2`）。hmon 异常向量初值即 hmon SRAM 起始（`DADAO-12 §3.4`），入口内显式写入同值属幂等、不是向量可用的前提。全程运行模式为 `hypv`，不做模式切换。`Kaiwu-Vast` 为 power（hypv/cfx63）→ hmon（hypv/cfx3）→ 测试本体（hypv）；`power → hmon → smon`（supv/cfx2）路径保留：power 从 BootROM 装载 hmon 并 `trap` 移交；hmon 配置 smon 的 S-mode 向量/权限后 `trap` 移交；smon 建立第一张页表、开启 PTW 并接管运行期。测试不覆盖 smon。
 - **legacy `-bios` 路径**：按各 profile 的 BootROM 大小装载（Tiny 8 KiB、Vast 64 KiB），既有探针/e2e 语义不变。
 
 ---
@@ -368,7 +368,7 @@ semihosting 的 guest 侧返回语义统一为 **跳过 `trap` 到 `trap + 4`**�
 
 ## 6. 加载与 bootrom
 
-M5 的 QEMU 提供**新 bootrom**（固件），用于**初始权限/向量配置**；bootrom 用**自有工具链**编译（LLVM 新指令的首个真实用户）。
+QEMU 提供**新 bootrom**（固件），用于**初始权限/向量配置**；bootrom 用**自有工具链**编译（LLVM 新指令的首个真实用户）。
 
 - **BootROM（按 profile）**：`Kaiwu-Tiny` 为 8 KiB（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），内容是**固定启动固件镜像**——`power` 启动 stub 与 `hmon` 源段两段 flat binary 按 8 字节对齐顺序拼接（本章的段拼接契约与 `§6.2`）；**hmon 的代码/数据编入该镜像**，宿主不下发 hmon 段。`Kaiwu-Vast` 为 **64 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_ffff`），复位向量 = 起始；其镜像由 `power`、`hmon`、`smon` 三段 flat binary 按 8 字节对齐顺序拼接（见本章的段拼接契约），各段偏移/大小由构建器计算并写入加载代码，本册不冻结固定偏移。复位向量两 profile 均为 `0xffff_ffff_0000`（均在各自 BootROM 起始、镜像偏移 0）。[DADAO-12 §2.1 核内地址空间]
 - **装载语义 — `Kaiwu-Tiny`**：镜像 = **固定 BootROM 固件 + 应用**两件。固件经 `bootrom-image`（或 legacy `-bios`）原样装入 `0xffff_ffff_0000`，**恰好 8 KiB**；应用（raw 或 ELF）**只装 SRAM**：入口与 raw 镜像基址统一为 `0xffff_ff00_2000`（= `MAIN_SRAM_BASE + 0x2000`，`kernel_reserved = 0`，镜像前无保留字节），`.bss` 由 picolibc `__start` 在 SRAM 清零。**`crt`（启动代码）与测试程序一起链接成同一个应用 ELF，整体落在 SRAM**（BootROM 内不含 crt）；入口 **raw 与 ELF 统一 `0xffff_ff00_2000`**（即 crt 入口）、`SP = 0xffff_ff03_f000`（由 crt 在入口设置）；power stub 在 hmon 移交返回后跳到该固定入口（`§6.2`）。**宿主 loader 不得向 BootROM 或 hmon SRAM 下发 `PT_LOAD`**（前者会覆盖固件、后者会预置 hmon），`e_entry` 不等于 `0xffff_ff00_2000` 亦属装载错误；两者均须**显式失败**，不得静默忽略。主 SRAM 的头区 / DUMP / SIGNATURE / 栈 / MemRAS 固定布局见 `§1.1` 与 `§6.2.1`。Tiny 无 PTW/页表。
@@ -455,7 +455,7 @@ BootROM 为 **8 KiB**（`0xffff_ffff_0000`–`0xffff_ffff_1fff`），镜像由�
 
 **内核窗口偏置（本节硬约定）**：内核 VA 窗口内 `VA = PA + 2 TiB`（固定偏置）——内核空间**不从 0 开始**，用户空间独占低端 `[0, 2 TiB)`；`PTBR` 与页表项仍按 PA 记。[spec-decision]（用户 2026-11-13 裁定：内核空间 `[2 TiB, 3 TiB)`、四项冻结地址整体 +2 TiB）
 
-**启动模型（预建页表 + VA 入口）**：进入内核**之前**页表已**预建**——smon 预建首张页表并开启 PTW（`PTBR` 指向该表、`ptw_enable = 1`），映射 `VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`（覆盖内核窗口基址起的前 512 MiB，含本节所需的全部固定分区）；随后以 `rb16` 的 VA 入口进入内核。页表格式与地址转换按 `DADAO-12 §2.2`。页表**只由启动固件 `smon` 建立**（`§6`：`power → hmon → smon` 交接中建立首张页表并开启 PTW）；**宿主 loader 只把镜像装到对应 PA，不代写页表页**。M1 **不存在**「先关 MMU 跑一段再开」的中间态。[spec-decision]（用户 2026-11-13 裁定：M1 预建页表 + VA 入口）
+**启动模型（预建页表 + VA 入口）**：进入内核**之前**页表已**预建**——smon 预建首张页表并开启 PTW（`PTBR` 指向该表、`ptw_enable = 1`），映射 `VA [0x0200_0000_0000, 0x0200_2000_0000) → PA [0, 0x2000_0000)`（覆盖内核窗口基址起的前 512 MiB，含本节所需的全部固定分区）；随后以 `rb16` 的 VA 入口进入内核。页表格式与地址转换按 `DADAO-12 §2.2`。页表**只由启动固件 `smon` 建立**（`§6`：`power → hmon → smon` 交接中建立首张页表并开启 PTW）；**宿主 loader 只把镜像装到对应 PA，不代写页表页**。**不存在**「先关 MMU 跑一段再开」的中间态。[spec-decision]（用户 2026-11-13 裁定：预建页表 + VA 入口）
 
 **硬约束（为何必须 PTW 已开）**：DADAO 在 `ptw_enable = 0` 时对内存窗口（`addr[47:42] = 0`）的取指/访存**直接报 `CFXMEM`**（`§1.2`）——内核不可能在 MMU 关的状态下从 RAM 取指或访存。因此进入内核时 `ptw_enable` 必须为 `1`。[spec-decision]
 

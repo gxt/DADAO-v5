@@ -14,7 +14,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
   `sdd/data/opcodes.yaml`、`sdd/data/legality_rules.yaml`、
   `.tao/adr/adr-0004-test-machine.md`），**不从 LLVM 汇编输出或 QEMU 运行结果生成**。
 - 每条向量记录输入状态、编码字、期望输出状态/PC/异常，期望值可回溯到 `spec_cite`。
-- 覆盖率主键为 `id`（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。M1 scope 以
+- 覆盖率主键为 `id`（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。scope 以
   `sdd/data/opcodes.yaml` 中 `scope == "m1"` 为唯一判据（**156 条**）。
 
 ## 头注释最小字段集
@@ -39,7 +39,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 | 文件 | 说明 |
 |------|------|
 | `schema.md` | **历史**：向量 YAML 字段规范（含 `expected_pc`、class 定义、encoding 豁免、deferred 规则）；YAML 已全退役，保留作类别/故障词表与独立派生规则 |
-| `inventory.md` | M1 覆盖矩阵（以 `id` 为行，含 `format`/`file` 列与 deferred reason） |
+| `inventory.md` | 覆盖矩阵（以 `id` 为行，含 `format`/`file` 列与 deferred reason） |
 | `00-isa-design/undi_reserved.S` | **非 id 载体**（保留编码 ⇒ UNDI，3 条；逐文件登记，见 `check_tests_index.NON_ID_CARRIERS`） |
 | `00-isa-design/pseudo_set.*.S` | **非 id 载体**：7 个伪指令展开形态（`set.rd`/`set.rb` 的 imm/reg 四条 + `set.rf rf, rs` + `set.ft rf, imm32` + `set.fo rf, imm64`；逐文件登记，索引 id `inst-00-isa-design-002`…`-008`）；**写宽对照**见下节 |
 | `00-isa-design/atomic_rmw.S` | **非 id 载体**（原子 RMW 的**合成序**：`lr` → 寄存器计算 → `sc` → 失败重读重试，13 条；跨 24 条 `lr`/`sc` 身份而非单个 id，故不入 `01`–`12` 册——那 12 册保持「一个 opcode id 一个文件」；逐文件登记 + `inst-00-isa-design-009` 索引） |
@@ -58,7 +58,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 | `07-floating-point/*.S` | 已迁移的汇编载体：一个 opcode id 一个文件（`foadd/fosub/fomul/fodiv/forem`、`ftadd/ftsub/ftmul/ftdiv/ftrem`、`fofma/ftfma`、`fomin/fomax/ftmin/ftmax`、`foroot/ftroot` 18 个；转换 `f2f/f2i/i2f` 双向 18 个；分类 `ftcls/focls` 2 个；比较 `ftqcmp/ftscmp/foqcmp/foscmp` 4 个、取整/缩放/符号 `fornd/ftrnd/fosclb/ftsclb/fosgnj/fosgnn/ftsgnj/ftsgnn` 8 个 —— 共 50 个；含 FCSR 五类标志、六档舍入方向、NaN/±0/次正规/溢出/下溢边界。同组块复制不分浮点宽度 ⇒ 唯一载体 `rf2rf_orri_rf.S` 归 `02-reg-copy`） |
 | `tdd/ee-tiny/tests_inst_tiny.lds`（移入 tiny 资产目录） | **全部册（00 + 01–12）唯一**的链接布局（`ENTRY = 0xffff_ff00_2000`；`.text` ≤ 0x4000、`.faultpad` 0x4000–0x4200（≤0x200）、`TEST_FAULTV` 0x4200、`.faulttab` 0x4300–0x4780（≤0x480）、`.testdata` 0x5000–0x7000；结果缓冲 = 固定签名区 `SIGNATURE`（`MAIN_SRAM_BASE+0x1000`，0x800）、`SYS_EXIT` 参数块 = `EXIT_BLOCK`（`+0x0030`），二者运行期写、不进镜像；段上限由 ASSERT 钉住）；把原 `01-load-store/inst-tiny.lds`(0x1E00 窗口) 与 `07-floating-point/inst-tiny-fp.lds`(0x4000 窗口) 合并为这一份；加 `.faulttab`（故障例链的后继表，槽 = 点号×8 + 表尾哨兵）并把 `.faultpad` 上限放到 0x200；迁到 Tiny 新几何（entry 0x2000、签名 0x1000、EXIT 0x30、image_window 0x2_0000） |
 
-## 汇编载体（M13 起）
+## 汇编载体
 
 用户 2026-11-12 裁定：YAML 不可读、转汇编易错 ⇒ **汇编 + 宏**，期望值内联。
 一行一个用例，失败即 `SYS_EXIT(检查点号)`（`0x01`–`0x7F`）。
@@ -210,4 +210,4 @@ python3 tdd/tools/validate_vectors.py   # 或 make check（L1）
 `.S` 载体侧另有一条**身份断言**（`validate_vectors.scan_asm_carriers`）：每个
 `tdd/inst/<册>/<stem>.S` 的 `stem` 必须是 `sdd/data/opcodes.yaml` 里的 id（非 id 载体
 须在 `NON_ID_CARRIERS` 逐文件登记）—— opcodes 删除/改名而载体未跟 ⇒ `ASM CARRIER ORPHAN`
-红（M13 起，计数与 id 集合现场派生，不写死）。
+红（计数与 id 集合现场派生，不写死）。

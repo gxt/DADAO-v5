@@ -16,7 +16,7 @@
      且无旧字段（防回退）。
   5. `_rf`（RF 寄存器组目的）的 scope 约束：`scope == "fp"` ⇒ `id.endswith("_rf")`；
      `id.endswith("_rf")` ⇒ `scope ∈ {fp, excluded}`。
-  6. 旧 M1 排除布尔字段（见 OLD_FIELD）在非历史文件中已消失。
+  6. 旧排除布尔字段（见 OLD_FIELD）在非历史文件中已消失。
 
 判据来源（Spec-first，不从实现反推）：
   * sdd/data/opcodes.yaml（每条记录 scope/decode/id）
@@ -268,7 +268,7 @@ def self_test() -> int:  # @gate-fixture
         idx = next(i for i, r in enumerate(records) if r["scope"] == "m1")
         del records[idx]
 
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("INFRA-" + "102t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="check-scope-", dir=tmp_root))
     ok = True

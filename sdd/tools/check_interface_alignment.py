@@ -54,7 +54,7 @@ def load_file(rel_path: str) -> str:
 
 
 def count_inventory_m1_rows() -> tuple[Optional[int], Optional[set[str]]]:
-    """解析 tdd/inst/inventory.md 的 M1 覆盖矩阵表。
+    """解析 tdd/inst/inventory.md 的覆盖矩阵表。
 
     返回 (m1_row_count, m1_id_set)。
     解析失败时返回 (None, None)。
@@ -165,7 +165,7 @@ def check_elf_fields():
 
     # --- e_flags = 0x00000001 (真取值比对) ---
     # Source: ADR-0003 §D1, contract-elf.md
-    # bits 0–7=版本号(M1=1), bits 8–31=0
+    # bits 0–7=版本号(=1), bits 8–31=0
     # 两种实现路径均有效：
     #   (a) getEFlags() override 返回常量
     #   (b) setELFHeaderEFlags(CONST) 通过 TargetELFStreamer
@@ -307,8 +307,8 @@ def check_adr_alignment():
         with open(pf, encoding="utf-8") as f:
             patch_content += f.read()
 
-    # --- Machine names = "kaiwu-tiny" / "kaiwu-vast" (M12 split) ---
-    # Source: sdd/spec/Kaiwu; the pre-M12 single machine was renamed.
+    # --- Machine names = "kaiwu-tiny" / "kaiwu-vast" ( split) ---
+    # Source: sdd/spec/Kaiwu; the pre- single machine was renamed.
     for machine in ("kaiwu-tiny", "kaiwu-vast"):
         needles = ('MACHINE_TYPE_NAME("%s")' % machine,
                    'DADAO_MACHINE_TYPE_INFO("%s"' % machine)
@@ -714,8 +714,8 @@ def check_opcodes_cross():
         records = _yaml.safe_load(f)
 
     # --- opcodes.yaml 条目数（跨载体推导） ---
-    # Source: sdd/data/opcodes.yaml 条目总数 + M1 身份数
-    # M1 身份数与 inventory.md（独立载体）交叉校验；总计 = len(records)（契约当前值）
+    # Source: sdd/data/opcodes.yaml 条目总数 + 身份数
+    # 身份数与 inventory.md（独立载体）交叉校验；总计 = len(records)（契约当前值）
     total = len(records)
     m1_count = sum(1 for r in records if r.get("scope") == "m1")
 
@@ -723,14 +723,14 @@ def check_opcodes_cross():
     if inv_m1_count is not None:
         if m1_count == inv_m1_count:
             record(cat, "opcodes.yaml 条目数", "PASS",
-                   f"总计 {total}, M1 内 {m1_count}（inventory.md 独立计数 {inv_m1_count} 一致）")
+                   f"总计 {total}, m1 内 {m1_count}（inventory.md 独立计数 {inv_m1_count} 一致）")
         else:
             record(cat, "opcodes.yaml 条目数", "FAIL",
-                   f"opcodes.yaml M1={m1_count}，"
-                   f"inventory.md M1={inv_m1_count}（跨载体不一致）")
+                   f"opcodes.yaml m1={m1_count}，"
+                   f"inventory.md m1={inv_m1_count}（跨载体不一致）")
     else:
         record(cat, "opcodes.yaml 条目数", "FAIL",
-               "tdd/inst/inventory.md 未找到或解析失败（无法交叉校验 M1 身份数）")
+               "tdd/inst/inventory.md 未找到或解析失败（无法交叉校验 m1 身份数）")
 
     # --- 结构完整性 ---
     missing = []
@@ -782,9 +782,9 @@ def check_opcodes_cross():
     else:
         record(cat, "QEMU trans ↔ opcodes.yaml", "FAIL", out)
 
-    # --- LLVM lit format 族覆盖（跨载体交叉：opcodes.yaml M1 format 集 ↔ lit patterns） ---
-    # Source: sdd/data/opcodes.yaml M1 条目的 format 字段（契约）；toolchain/tests/unit/llvm/lit/MC/DADAO/*.s（实现）
-    # 断言：每个 M1 format 族至少有 1 条 lit @@ OBJ: pattern（其 opcode 匹配该族的 opcodes 条目）
+    # --- LLVM lit format 族覆盖（跨载体交叉：opcodes.yaml format 集 ↔ lit patterns） ---
+    # Source: sdd/data/opcodes.yaml 条目的 format 字段（契约）；toolchain/tests/unit/llvm/lit/MC/DADAO/*.s（实现）
+    # 断言：每个 format 族至少有 1 条 lit @@ OBJ: pattern（其 opcode 匹配该族的 opcodes 条目）
     # 判定法：提取 @@ OBJ: 行的 4 字节 opcode word，在 opodes.yaml 中找 (word & mask)==value
     #         的唯一匹配条目，取其 format 字段作为该 pattern 的族归属
     lit_dir = os.path.join(REPO_ROOT, "toolchain", "tests", "unit", "llvm", "lit",
@@ -793,7 +793,7 @@ def check_opcodes_cross():
         record(cat, "LLVM lit format 族覆盖", "FAIL",
                "toolchain/tests/unit/llvm/lit/MC/DADAO/ 目录不存在")
     else:
-        # 收集 M1 format 族（从契约推导）
+        # 收集 format 族（从契约推导）
         m1_formats = set(
             r["format"] for r in records if r.get("scope") == "m1"
         )
@@ -831,7 +831,7 @@ def check_opcodes_cross():
                    f"{len(covered)}/{len(m1_formats)} 族有 lit 覆盖（{summary}）")
         else:
             record(cat, "LLVM lit format 族覆盖", "FAIL",
-                   f"M1 format 族缺少 lit 覆盖: {sorted(missing)}")
+                   f"m1 format 族缺少 lit 覆盖: {sorted(missing)}")
 
     # --- QEMU trans_* 定义数（跨载体推导：应等于 opcodes.yaml 条目数） ---
     # Source: sim/qemu/patches/*.patch 中 trans_* 函数定义数

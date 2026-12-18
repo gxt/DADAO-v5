@@ -11,7 +11,7 @@
 @@ RUN: echo 'trap cfx63, 0'     | %llvm_mc --triple=dadao-unknown-elf -filetype=asm > %t.power63
 @@ RUN: cmp %t.power %t.power63
 
-@@ M20 cfx 编号迁移（定版 0.8.1）后的标量别名钉位。
+@@ cfx 编号迁移（定版 0.8.1）后的标量别名钉位。
 @@ 期望编码独立派生自 sdd/data/opcodes.yaml（trap op=0x7F、mask=0xFF000000、
 @@ immu18[17:0] 此处为 0）与 sdd/contracts/contract-cfx-aliases.md（标量表）：
 @@   cfx_uart = 61、cfx_time = 62、cfx_power = 63；33 = cfx_blk，34 归 reserved（无别名）。

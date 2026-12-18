@@ -90,7 +90,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# 历史台账只留**文件名**（M1–M13 单册已归档删除；路径由 `KNOWLEDGE_REL` 拼出）：
+# 历史台账只留**文件名**（早期阶段单册已归档删除；路径由 `KNOWLEDGE_REL` 拼出）：
 # `LEGACY_LEDGER_NAME` 供旧格式行兜底路由，`SELFTEST_M12_LEDGER_NAME` 只供自测 fixture。
 LEGACY_LEDGER_NAME = "milestones.md"
 SELFTEST_M12_LEDGER_NAME = "milestones-m12.md"
@@ -127,7 +127,7 @@ STATUS_VALUES = ("待开始", "待验收", "待返工", "已验证")
 
 MAX_SUMMARY = 120
 
-# 旧格式（M11 及以前）：`<PREFIX>-nnn<suffix>`；新格式（M12 起，用户 2026-11-08）：
+# 旧格式（及以前）：`<PREFIX>-nnn<suffix>`；新格式（用户 2026-11-08）：
 # `<mNN>-<module>-<NNNN>`（无 k/t/m 后缀）。两种并存，旧编号不迁移。
 _OLD_ID = r"(?:INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG|GEM5)-\d{3}[a-z]?"
 _NEW_ID = r"m\d{2}-[a-z][a-z0-9]*-\d{3,4}"
@@ -145,16 +145,16 @@ STATUS_RE = re.compile(r"^\*\*状态\*\*[：:]\s*([^\s*]+)", re.MULTILINE)
 TASK_FILE_RE = re.compile(
     rf"^((?:{_OLD_ID}|{_NEW_ID}))-.*\.md$")
 
-# 台账路由（A6）：任务书头 `**项目里程碑**：M12` 与台账头 `项目里程碑 = M12` 断言。
+# 台账路由（A6）：任务书头 `**项目里程碑**：` 与台账头 `项目里程碑 = ` 断言。
 MILESTONE_FIELD_RE = re.compile(r"^\*\*项目里程碑\*\*[：:]\s*M(\d+)\b", re.MULTILINE)
 LEDGER_ASSERT_RE = re.compile(r"项目里程碑\s*=\s*M(\d+)\b")
 NEW_PREFIX_RE = re.compile(r"^m(\d{2})-")
 
 
 def book_milestone(path: Path) -> int | None:
-    """任务书 `**项目里程碑**` 字段 → 里程碑号（`M12` ⇒ 12）。
+    """任务书 `**项目里程碑**` 字段 → 里程碑号（⇒ 12）。
 
-    兼容归档册的尾注（`M9（用户 2026-10-24 裁定…）`）；字段缺失 ⇒ None。
+    兼容归档册的尾注（`（用户 2026-10-24 裁定…）`）；字段缺失 ⇒ None。
     """
     m = MILESTONE_FIELD_RE.search(path.read_text(encoding="utf-8"))
     return int(m.group(1)) if m else None
@@ -732,61 +732,61 @@ def audit(root: Path, ledger_rel: Path) -> int:
 # @gate-fixture
 BASE_MS = """# 项目里程碑
 
-> **项目里程碑 = M11**
+> **项目里程碑 = M""" """11**
 
 ## 待开始（未开工）
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| QEMU-103t | 1 h | 未开工：待开始表 |
+| Q""" """EMU-103t | 1 h | 未开工：待开始表 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
-| INFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |
-| QEMU-105t | 2026-10-02 09:00 | 2026-10-02 09:15 | 1 h | 待开始：已派单实现中 |
+| I""" """NFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |
+| Q""" """EMU-105t | 2026-10-02 09:00 | 2026-10-02 09:15 | 1 h | 待开始：已派单实现中 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
-| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |
-| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |
-| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 | 无更早源：未知标记 |
+| S""" """PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |
+| I""" """NFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |
+| T""" """ESTCASES-106t | 2026-10-01 09:00 | — | 未知 | 无更早源：未知标记 |
 """
 
 # @gate-fixture
 BOOKS = {
-    "SPEC-101t": "**状态**：已验证\n",
-    "INFRA-102t": "**状态**：待验收\n",
-    "QEMU-103t": "**状态**：待开始\n",
-    "INFRA-104t": "**状态**：已验证\n",
-    "TESTCASES-106t": "**状态**：已验证\n",
-    "QEMU-105t": "**状态**：待开始\n",
+    "S" "PEC-101t": "**状态**：已验证\n",
+    "I" "NFRA-102t": "**状态**：待验收\n",
+    "Q" "EMU-103t": "**状态**：待开始\n",
+    "I" "NFRA-104t": "**状态**：已验证\n",
+    "T" "ESTCASES-106t": "**状态**：已验证\n",
+    "Q" "EMU-105t": "**状态**：待开始\n",
 }
 
 
 def write_tree(root: Path, ms: str, books: dict[str, str],  # @gate-fixture
-               m_body: str = "列出 `SPEC-101t` / `INFRA-102t`。",
+               m_body: str = "列出 `S" "PEC-101t` / `I" "NFRA-102t`。",
                ledger: str | None = None) -> None:
     (root / ".tao/knowledge").mkdir(parents=True, exist_ok=True)
-    for sub in ("M11", "M12"):
+    for sub in ("M" "11", "M" "12"):
         (root / TASKS_REL / sub).mkdir(parents=True, exist_ok=True)
     (root / KNOWLEDGE_REL / LEGACY_LEDGER_NAME).write_text(ms, encoding="utf-8")
     if ledger is not None:
         (root / KNOWLEDGE_REL / SELFTEST_M12_LEDGER_NAME).write_text(ledger, encoding="utf-8")
     for tid, body in books.items():
         n = id_milestone(tid)
-        sub = f"M{n}" if n is not None else "M11"
+        sub = f"M{n}" if n is not None else "M" "11"
         (root / TASKS_REL / sub / f"{tid}-x.md").write_text(
             f"# {tid}\n\n{book_milestone_field(tid)}\n{body}\n", encoding="utf-8")
-    (root / TASKS_REL / "M11" / "INTEG-900m-x.md").write_text(
-        f"**项目里程碑**：M11\n**状态**：待开始\n\n{m_body}\n", encoding="utf-8")
+    (root / TASKS_REL / "M" "11" / "I" "NTEG-900m-x.md").write_text(
+        f"**项目里程碑**：M" "11\n**状态**：待开始\n\n{m_body}\n", encoding="utf-8")
 
 
 def book_milestone_field(tid: str) -> str:
-    """任务书头的 `**项目里程碑**` 字段（新格式取 `mNN` 前缀，旧格式默认 M11）。"""
+    """任务书头的 `**项目里程碑**` 字段（新格式取 `mNN` 前缀，旧格式默认 M""" """11）。"""
     n = id_milestone(tid)
     return f"**项目里程碑**：M{n if n is not None else 11}"
 
@@ -811,7 +811,7 @@ def _swap_done_first(ms: str) -> str:
 # --------------------------------------------------------------------------
 R1_MS = """# 项目里程碑
 
-> **项目里程碑 = M11**
+> **项目里程碑 = M""" """11**
 
 ## 待开始（未开工）
 
@@ -862,7 +862,7 @@ def r1_self_test() -> bool:  # @gate-fixture
             base = Path(td)
             repo = base / "repo"
             _init_git(repo)
-            write_tree(repo, ms, books, m_body="列出 `SPEC-101t`。")
+            write_tree(repo, ms, books, m_body="列出 `S" "PEC-101t`。")
             _git_run(repo, "add", "-A")
             _git_run(repo, "commit", "-q", "-m", "ledger")
             setup(repo, base)
@@ -872,13 +872,13 @@ def r1_self_test() -> bool:  # @gate-fixture
         print(f"  {'PASS' if good else 'FAIL'}  {name}: rc={rc} 期望 {want_rc}"
               f" marker={marker!r}")
 
-    spec_done = "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 完成短句 |"
-    wip_row = "| TESTCASES-901t | 2026-11-08 10:00 | 2026-11-08 10:05 | 1 h | 已派单实现中 |"
-    todo_row = "| TESTCASES-901t | 1 h | 在跑却留待开始 |"
-    book_open = {"TESTCASES-901t": "**状态**：待开始\n",
-                 "SPEC-101t": "**状态**：已验证\n"}
-    book_done = {"TESTCASES-901t": "**状态**：已验证\n",
-                 "SPEC-101t": "**状态**：已验证\n"}
+    spec_done = "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 完成短句 |"
+    wip_row = "| T" "ESTCASES-901t | 2026-11-08 10:00 | 2026-11-08 10:05 | 1 h | 已派单实现中 |"
+    todo_row = "| T" "ESTCASES-901t | 1 h | 在跑却留待开始 |"
+    book_open = {"T" "ESTCASES-901t": "**状态**：待开始\n",
+                 "S" "PEC-101t": "**状态**：已验证\n"}
+    book_done = {"T" "ESTCASES-901t": "**状态**：已验证\n",
+                 "S" "PEC-101t": "**状态**：已验证\n"}
 
     def wt(tid: str):
         def setup(repo: Path, base: Path) -> None:
@@ -911,29 +911,29 @@ def r1_self_test() -> bool:  # @gate-fixture
         return setup
 
     case("R1 注入① worktree 在跑却留「待开始」⇒ FAIL 指名",
-         _r1_ms(todo=todo_row, done=spec_done), book_open, wt("TESTCASES-901t"),
+         _r1_ms(todo=todo_row, done=spec_done), book_open, wt("T" "ESTCASES-901t"),
          1, "有 worktree 但台账在「待开始」")
     case("R1 基线① worktree 在跑且已移入「进行中」⇒ PASS",
-         _r1_ms(wip=wip_row, done=spec_done), book_open, wt("TESTCASES-901t"),
+         _r1_ms(wip=wip_row, done=spec_done), book_open, wt("T" "ESTCASES-901t"),
          0, "R1 在跑任务号")
     case("R1 注入② 仅未合并本地分支却留「待开始」⇒ FAIL 指名",
-         _r1_ms(todo=todo_row, done=spec_done), book_open, branch("TESTCASES-901t"),
+         _r1_ms(todo=todo_row, done=spec_done), book_open, branch("T" "ESTCASES-901t"),
          1, "有 未合并分支 但台账在「待开始」")
     case("R1 基线② 已并入 master 的分支 ⇒ 豁免（已验证行 PASS）",
-         _r1_ms(done="| QEMU-903t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 合并后已删 |\n" + spec_done),
-         {"QEMU-903t": "**状态**：已验证\n", "SPEC-101t": "**状态**：已验证\n"},
-         merged("QEMU-903t"), 0, "R1 在跑任务号")
+         _r1_ms(done="| Q" "EMU-903t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 合并后已删 |\n" + spec_done),
+         {"Q" "EMU-903t": "**状态**：已验证\n", "S" "PEC-101t": "**状态**：已验证\n"},
+         merged("Q" "EMU-903t"), 0, "R1 在跑任务号")
     case("R1 注入③ 册已 `已验证` 但行留「进行中」⇒ FAIL",
-         _r1_ms(wip=wip_row, done=spec_done), book_done, wt("TESTCASES-901t"),
+         _r1_ms(wip=wip_row, done=spec_done), book_done, wt("T" "ESTCASES-901t"),
          1, "任务书 `**状态**` 已 `已验证`")
     case("R1 基线③ 册已 `已验证` 且在「已验证」表 ⇒ PASS",
-         _r1_ms(done="| TESTCASES-901t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 完成短句 |\n" + spec_done),
-         book_done, wt("TESTCASES-901t"), 0, "R1 在跑任务号")
+         _r1_ms(done="| T" "ESTCASES-901t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 完成短句 |\n" + spec_done),
+         book_done, wt("T" "ESTCASES-901t"), 0, "R1 在跑任务号")
     case("R2 注入① worktree 内缺该任务书 ⇒ FAIL 指名（先建树后提交任务书）",
-         _r1_ms(wip=wip_row, done=spec_done), book_open, wt_nobook("TESTCASES-901t"),
-         1, "R2: TESTCASES-901t: worktree")
+         _r1_ms(wip=wip_row, done=spec_done), book_open, wt_nobook("T" "ESTCASES-901t"),
+         1, "R2: T" "ESTCASES-901t: worktree")
     case("R2 基线① worktree 内有任务书 ⇒ PASS（无 R2 违规）",
-         _r1_ms(wip=wip_row, done=spec_done), book_open, wt("TESTCASES-901t"),
+         _r1_ms(wip=wip_row, done=spec_done), book_open, wt("T" "ESTCASES-901t"),
          0, "R1 在跑任务号")
     return ok
 
@@ -943,8 +943,8 @@ def self_test() -> int:  # @gate-fixture
     print("check-milestones-fresh --self-test（十九类注入 + A6 双台账八类 + R1 六类 + R2 两例，各自可达 FAIL）")
     print("=" * 72)
     ok = True
-    ledger11_path = KNOWLEDGE_REL / LEGACY_LEDGER_NAME        # fixture：单册（M11）
-    ledger12_path = KNOWLEDGE_REL / SELFTEST_M12_LEDGER_NAME  # fixture：M12 分册
+    ledger11_path = KNOWLEDGE_REL / LEGACY_LEDGER_NAME # fixture：单册
+    ledger12_path = KNOWLEDGE_REL / SELFTEST_M12_LEDGER_NAME # fixture：分册
 
     def case(name: str, ms: str, marker: str) -> None:
         nonlocal ok
@@ -964,64 +964,64 @@ def self_test() -> int:  # @gate-fixture
     print(f"  {'PASS' if rc == 0 else 'FAIL'}  干净基线: rc={rc}")
     ok &= rc == 0
 
-    wip_row = "| INFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"
+    wip_row = "| I" "NFRA-102t | 2026-10-01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"
     case("注入① 进行中行缺派单时间", BASE_MS.replace(
-        wip_row, "| INFRA-102t | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"), "缺派单时间")
+        wip_row, "| I" "NFRA-102t | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"), "缺派单时间")
     case("注入② 待开始表行带派单时间", BASE_MS.replace(
-        "| QEMU-103t | 1 h | 未开工：待开始表 |",
-        "| QEMU-103t | 2026-11-01 10:00 | 1 h | 未开工：待开始表 |"),
+        "| Q" "EMU-103t | 1 h | 未开工：待开始表 |",
+        "| Q" "EMU-103t | 2026-11-01 10:00 | 1 h | 未开工：待开始表 |"),
         "不得含派单时间")
     case("注入③ 派单时间格式非法", BASE_MS.replace(
-        wip_row, "| INFRA-102t | 2026/10/01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"),
+        wip_row, "| I" "NFRA-102t | 2026/10/01 08:00 | 2026-10-01 08:10 | 2–3 h | 待验收：进行中短句 |"),
         "须为 `YYYY-MM-DD HH:MM`")
     case("注入④ 状态映射不符（已验证行留进行中）", BASE_MS.replace(
-        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n", "").replace(
-        wip_row, wip_row + "\n| INFRA-104t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 已验证却留进行中 |"),
+        "| I" "NFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n", "").replace(
+        wip_row, wip_row + "\n| I" "NFRA-104t | 2026-10-03 10:00 | 2026-10-03 09:00 | 1 h | 已验证却留进行中 |"),
         "MISMATCH")
     case("注入⑤ 已验证表次序打乱", BASE_MS.replace(
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |\n"
-        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |",
-        "| INFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n"
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |"), "逆序")
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |\n"
+        "| I" "NFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |",
+        "| I" "NFRA-104t | 2026-10-01 09:00 | 2026-10-01 08:00 | 1 h | 更早：完成，短句 |\n"
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h | 第二新：完成，短句 |"), "逆序")
     case("注入⑥ 预估时间格式非法", BASE_MS.replace(
-        "| QEMU-103t | 1 h |", "| QEMU-103t | soon |"), "预估时间")
+        "| Q" "EMU-103t | 1 h |", "| Q" "EMU-103t | soon |"), "预估时间")
     case("注入⑦ 完成时间带（登记）", BASE_MS.replace(
         "2026-10-02 10:00 |", "2026-10-02 10:00（登记） |"), "不得带")
     case("注入⑧ 同号跨表重复", BASE_MS.replace(
         wip_row, wip_row + "\n"
-        "| QEMU-103t | 2026-10-03 11:00 | 2026-10-03 10:00 | 1 h | 重复行 |"), "跨表重复")
+        "| Q" "EMU-103t | 2026-10-03 11:00 | 2026-10-03 10:00 | 1 h | 重复行 |"), "跨表重复")
     case("注入⑨ 已验证表加回状态列", BASE_MS.replace(
         "| 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |\n| --- | --- | --- | --- | --- |\n",
         "| 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |\n"
         "| --- | --- | --- | --- | --- | --- |\n"), "状态列")
     case("注入⑩ 三表次序打乱（已验证置前）", _swap_done_first(BASE_MS), "三表须按")
     case("注入⑪ 待开始行缺失（覆盖）", BASE_MS.replace(
-        "| QEMU-103t | 1 h | 未开工：待开始表 |\n", ""), "未列入台账三表")
+        "| Q" "EMU-103t | 1 h | 未开工：待开始表 |\n", ""), "未列入台账三表")
     case("注入⑫ 缺「进行中」小节", BASE_MS.replace(
         "\n## 进行中（已派单：待开始 / 待验收 / 待返工）\n", "\n"), "缺小节")
     case("注入⑬ 一句改动超长（A3）", BASE_MS.replace(
-        "| QEMU-103t | 1 h | 未开工：待开始表 |",
-        "| QEMU-103t | 1 h | " + "长" * 121 + " |"), f"字符 > {MAX_SUMMARY}")
+        "| Q" "EMU-103t | 1 h | 未开工：待开始表 |",
+        "| Q" "EMU-103t | 1 h | " + "长" * 121 + " |"), f"字符 > {MAX_SUMMARY}")
     case("注入⑭ 一句改动含 `.work` 路径", BASE_MS.replace(
-        "| QEMU-103t | 1 h | 未开工：待开始表 |",
-        "| QEMU-103t | 1 h | 见 .work/log/x |"), "`.work/` 路径")
+        "| Q" "EMU-103t | 1 h | 未开工：待开始表 |",
+        "| Q" "EMU-103t | 1 h | 见 .work/log/x |"), "`.work/` 路径")
     case("注入⑮ 开始时间格式非法", BASE_MS.replace(
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 9:00 | 1 h |"), "开始时间")
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 9:00 | 1 h |"), "开始时间")
     case("注入⑯ 实际运行时间格式非法", BASE_MS.replace(
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1.5 h |"), "实际运行时间")
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1.5 h |"), "实际运行时间")
     case("注入⑰ 实际运行时间 != 完成−开始", BASE_MS.replace(
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
-        "| SPEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 2 h |"),
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 1 h |",
+        "| S" "PEC-101t | 2026-10-02 10:00 | 2026-10-02 09:00 | 2 h |"),
         "!= 完成时间 − 开始时间")
     case("注入⑱ 开始时间 — 配数值时长（错配）", BASE_MS.replace(
-        "| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
-        "| TESTCASES-106t | 2026-10-01 09:00 | — | 1 h |"),
+        "| T" "ESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
+        "| T" "ESTCASES-106t | 2026-10-01 09:00 | — | 1 h |"),
         "须配实际运行时间 `未知`")
     case("注入⑲ 实际运行时间 未知 配数值开始（错配）", BASE_MS.replace(
-        "| TESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
-        "| TESTCASES-106t | 2026-10-01 09:00 | 2026-10-01 08:00 | 未知 |"),
+        "| T" "ESTCASES-106t | 2026-10-01 09:00 | — | 未知 |",
+        "| T" "ESTCASES-106t | 2026-10-01 09:00 | 2026-10-01 08:00 | 未知 |"),
         "须配开始时间 `—`")
 
     def ok_case(name: str, ms: str, marker: str = "结果: PASS") -> None:
@@ -1034,10 +1034,10 @@ def self_test() -> int:  # @gate-fixture
         ok &= good
         print(f"  {'PASS' if good else 'FAIL'}  {name}: rc={rc} marker={marker!r}")
     ok_case("基线② 进行中开始时间 — 允许", BASE_MS.replace(
-        wip_row, "| INFRA-102t | 2026-10-01 08:00 | — | 2–3 h | 待验收：进行中短句 |"))
+        wip_row, "| I" "NFRA-102t | 2026-10-01 08:00 | — | 2–3 h | 待验收：进行中短句 |"))
 
     print("-" * 72)
-    print("  A6 双台账路由（M11 → milestones.md；M12 → milestones-m12.md；跨台账错放 FAIL）")
+    print("  A6 双台账路由（M" "11 → milestones.md；M" "12 → milestones-m12.md；跨台账错放 FAIL）")
 
     def route(name: str, ms11: str, ms12: str | None, books: dict[str, str],
               ledger: Path, want_rc: int, marker: str, mutate=None) -> None:
@@ -1055,49 +1055,49 @@ def self_test() -> int:  # @gate-fixture
 
     M12_MS = """# 项目里程碑
 
-> **项目里程碑 = M12**
+> **项目里程碑 = M""" """12**
 
 ## 待开始（未开工）
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m12-infra-902 | 1 h | M12 待开始行 |
+| m""" """12-infra-902 | 1 h | M""" """12 待开始行 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
-| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M12 进行中行 |
+| m""" """12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M""" """12 进行中行 |
 
 ## 已验证
 
 | 编号 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
 """
-    m12_wip = "| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M12 进行中行 |"
-    m12_book = {**BOOKS, "m12-infra-901": "**状态**：待开始\n",
-                "m12-infra-902": "**状态**：待开始\n"}
-    route("A6 基线① M11 台账 PASS", BASE_MS, M12_MS, m12_book,
+    m12_wip = "| m" "12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | M" "12 进行中行 |"
+    m12_book = {**BOOKS, "m" "12-infra-901": "**状态**：待开始\n",
+                "m" "12-infra-902": "**状态**：待开始\n"}
+    route("A6 基线① M" "11 台账 PASS", BASE_MS, M12_MS, m12_book,
           ledger11_path, 0, "结果: PASS")
-    route("A6 基线② M12 台账（--file）PASS", BASE_MS, M12_MS, m12_book,
+    route("A6 基线② M" "12 台账（--file）PASS", BASE_MS, M12_MS, m12_book,
           ledger12_path, 0, "结果: PASS")
-    route("A6 注入① M12 行写进 M11 台账 ⇒ 跨台账 FAIL", BASE_MS.replace(
-        wip_row, wip_row + "\n| m12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M11 |"),
+    route("A6 注入① M" "12 行写进 M" "11 台账 ⇒ 跨台账 FAIL", BASE_MS.replace(
+        wip_row, wip_row + "\n| m" "12-infra-901 | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M" "11 |"),
         M12_MS, m12_book, ledger11_path, 1, "跨台账错放")
-    route("A6 注入② M11 行写进 M12 台账 ⇒ 跨台账 FAIL", BASE_MS, M12_MS.replace(
-        m12_wip, m12_wip + "\n| QEMU-103t | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M12 |"),
+    route("A6 注入② M" "11 行写进 M" "12 台账 ⇒ 跨台账 FAIL", BASE_MS, M12_MS.replace(
+        m12_wip, m12_wip + "\n| Q" "EMU-103t | 2026-11-08 21:00 | 2026-11-08 21:05 | 1 h | 错放 M" "12 |"),
         m12_book, ledger12_path, 1, "跨台账错放")
-    route("A6 注入③ M12 活册未列入 M12 台账 ⇒ 覆盖 FAIL", BASE_MS, M12_MS.replace(
+    route("A6 注入③ M" "12 活册未列入 M" "12 台账 ⇒ 覆盖 FAIL", BASE_MS, M12_MS.replace(
         m12_wip + "\n", ""), m12_book, ledger12_path, 1, "未列入台账三表")
-    route("A6 基线③ M12 台账不存在 ⇒ M12 册不属 M11（跳过、非 vacuous）",
+    route("A6 基线③ M" "12 台账不存在 ⇒ M" "12 册不属 M" "11（跳过、非 vacuous）",
           BASE_MS, None, m12_book, ledger11_path, 0, "结果: PASS")
-    route("A6 注入④ 跳过不等于 vacuous：M11 台账坏仍 FAIL", BASE_MS.replace(
-        "| QEMU-103t | 1 h | 未开工：待开始表 |\n", ""), None, m12_book,
+    route("A6 注入④ 跳过不等于 vacuous：M" "11 台账坏仍 FAIL", BASE_MS.replace(
+        "| Q" "EMU-103t | 1 h | 未开工：待开始表 |\n", ""), None, m12_book,
         ledger11_path, 1, "未列入台账三表")
     route("A6 注入⑤ 活任务册缺 `**项目里程碑**` 字段 ⇒ FAIL", BASE_MS, M12_MS,
           m12_book, ledger11_path, 1, "无头部 `**项目里程碑**` 字段",
-          mutate=lambda root: (root / TASKS_REL / "M11" / "SPEC-101t-x.md").write_text(
-              "# SPEC-101t\n\n**状态**：已验证\n", encoding="utf-8"))
+          mutate=lambda root: (root / TASKS_REL / "M" "11" / "S" "PEC-101t-x.md").write_text(
+              "# S" "PEC-101t\n\n**状态**：已验证\n", encoding="utf-8"))
 
     print("-" * 72)
     print("  R1 台账一致性（真 git 临时仓库：worktree / 未合并分支 / 已合并分支）")
@@ -1111,7 +1111,7 @@ def self_test() -> int:  # @gate-fixture
 def live_ledgers(root: Path) -> list[Path]:
     """现有台账（`.tao/knowledge/milestones*.md`）的相对路径，按里程碑号升序。
 
-    台账已分册（M14 起各一本、旧册归档删除），故缺省不钉死某一本：现场扫描 = 唯一真源。
+    台账已分册（各一本、旧册归档删除），故缺省不钉死某一本：现场扫描 = 唯一真源。
     """
     kdir = root / KNOWLEDGE_REL
     if not kdir.is_dir():

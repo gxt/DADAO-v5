@@ -100,7 +100,7 @@ just as much as the sources do (ISS-332: libm contracted by clang's default FMA
 contraction is 3 ulp off in ``math/yn``), and ``config.mak`` records them in a
 file this digest skips; see ``source_stamp``.
 
-A fourth guard covers the *generated* build inputs (ISS-m20-511): musl's Makefile
+A fourth guard covers the *generated* build inputs : musl's Makefile
 writes ``config.mak`` (configure) and ``obj/src/internal/version.h`` (make) but
 lists neither as a prerequisite of ``obj/crt/*.o``, so a reconfigure (e.g. the
 static/shared mode switch) or a version header regeneration left ``lib/crt1.o``
@@ -346,13 +346,13 @@ BUILTINS_STAMP_REL = Path("obj") / ".dadao-builtins-stamp"
 # own input digest (configure writes config.mak; make writes obj/ and lib/).
 SOURCE_STAMP_SKIP_TOP = {".git", "obj", "lib", "config.mak"}
 
-# ── generated inputs that decide the crt objects (ISS-m20-511) ──────────────
+# ── generated inputs that decide the crt objects ──────────────
 # musl's Makefile generates config.mak (configure) and obj/src/internal/version.h
 # (make, from VERSION/.git) but lists neither as a prerequisite of obj/crt/*.o:
 # the crt rules depend only on the .c file, crt_arch.h and the GENH headers.
 # `./configure` rewrites config.mak on every mode switch/reconfigure, so an
 # incremental `make` kept the previous lib/crt1.o while the file on disk was
-# newer; the mtime freshness gate then reported it stale (ISS-m20-511).
+# newer; the mtime freshness gate then reported it stale .
 # config.mak carries CFLAGS (ISS-332), so a crt object built before it is not
 # provably the product of the current configuration -- tie the two here instead
 # of editing the upstream Makefile (the port is a patch series).  version.h is

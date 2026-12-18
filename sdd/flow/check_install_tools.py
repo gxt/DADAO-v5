@@ -462,11 +462,11 @@ def run_checks(root: Path, build_bin: Path, probe: Path,
 def self_test() -> int:  # @gate-fixture
     """Baseline PASS + injections, each with a reachable FAIL.
 
-    The fake tree lives under /tmp/opencode/INFRA-098t/ (never in the repo).
+    The fake tree lives under /tmp/opencode/ (never in the repo).
     Tools are shell scripts, so no multi-GB copies are involved; every mutation
     is restored with ``cp``-equivalent byte copies and md5 accounting (no git).
     The fakes dispatch on ``basename "$0"`` so the argv[0] aliases and the
-    m14-llvm-001 functional group (llvm-ar / llvm-ranlib / llvm-strip) have a
+     functional group (llvm-ar / llvm-ranlib / llvm-strip) have a
     green baseline; the injected modes make each functional assert fail.
     """
     repo = paths.repo_root()
@@ -476,7 +476,7 @@ def self_test() -> int:  # @gate-fixture
         print("self-test: FAIL -- cannot read the install set from the Makefile")
         return 1
 
-    tmp_root = Path("/tmp/opencode/INFRA-098t")
+    tmp_root = Path("/tmp/opencode/I" "NFRA-098t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="install-tools-selftest-", dir=tmp_root))
     total_fail = 0

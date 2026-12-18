@@ -1,14 +1,14 @@
-# 动态链接 ABI 合约（M8：无内核的 Linux 用户态栈）
+# 动态链接 ABI 合约（：无内核的 Linux 用户态栈）
 
-> **来源**：决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`–`D7`）、`.tao/adr/adr-0019-dadao-relocation-types.md`（`ADR-0019`，Accepted，`D1`–`D10`）、`.tao/adr/adr-0021-ldst-symbol-reloc.md`（`ADR-0021`，Accepted，`D1`–`D3`）、`.tao/adr/adr-0003-object-abi.md`（`ADR-0003`，Accepted，`D1`/`D5`）；上游 spec **只作指针**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（§寄存器规范 / §函数调用规范 / §数据表示）；v5 合约：`sdd/contracts/contract-elf.md`（§1 头字段、§2–§4 重定位、§5–§6 加载）、`sdd/contracts/contract-abi.md`（§1 寄存器角色与基础数据布局、§2 栈与调用）、`sdd/contracts/contract-isa.md`（§1.3.2 `rb0`、§1.5 地址模型）；并列契约 `sdd/contracts/contract-syscall.md`（M8 P0 契约①）。**类型集/公式/语义、`PT_INTERP` 命名、Hash、版本·`DT_RELR`、GOT·TP、绑定时机、越界策略** 已由**用户 2026-10-14 逐条确认**（渠道 = 经主会话问答；见 §9 裁定清单）；**2026-10-16 曾增补的 `R_DADAO_REL32`（`14`）/`R_DADAO_NUM`（`15`）与 GOT·PLT 形态（源 = `ADR-0028`）已随用户同日改线裁定撤回**——`ADR-0028` 转 `Superseded`，本册 GOT 远距离取址通道 / PLT 条目形态**当时标「待后继 ADR 定」**（`NUM` 回 `14`；见 §2.2 / §3 / §4.3 / §4.4 / §10④）——**后继 ADR = `ADR-0029`（`Accepted`）已定** ✓：通道 = `R_DADAO_PCREL_HI`/`PCREL_LO` 配对（`aip.si` + `ld.o`）、PLT = **3 条 / 12 B**（§2.2 / §3 / §10④ 已同步订正）。
+> **来源**：决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`–`D7`）、`.tao/adr/adr-0019-dadao-relocation-types.md`（`ADR-0019`，Accepted，`D1`–`D10`）、`.tao/adr/adr-0021-ldst-symbol-reloc.md`（`ADR-0021`，Accepted，`D1`–`D3`）、`.tao/adr/adr-0003-object-abi.md`（`ADR-0003`，Accepted，`D1`/`D5`）；上游 spec **只作指针**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（§寄存器规范 / §函数调用规范 / §数据表示）；v5 合约：`sdd/contracts/contract-elf.md`（§1 头字段、§2–§4 重定位、§5–§6 加载）、`sdd/contracts/contract-abi.md`（§1 寄存器角色与基础数据布局、§2 栈与调用）、`sdd/contracts/contract-isa.md`（§1.3.2 `rb0`、§1.5 地址模型）；并列契约 `sdd/contracts/contract-syscall.md`（P0 契约①）。**类型集/公式/语义、`PT_INTERP` 命名、Hash、版本·`DT_RELR`、GOT·TP、绑定时机、越界策略** 已由**用户 2026-10-14 逐条确认**（渠道 = 经主会话问答；见 §9 裁定清单）；**2026-10-16 曾增补的 `R_DADAO_REL32`（`14`）/`R_DADAO_NUM`（`15`）与 GOT·PLT 形态（源 = `ADR-0028`）已随用户同日改线裁定撤回**——`ADR-0028` 转 `Superseded`，本册 GOT 远距离取址通道 / PLT 条目形态**当时标「待后继 ADR 定」**（`NUM` 回 `14`；见 §2.2 / §3 / §4.3 / §4.4 / §10④）——**后继 ADR = `ADR-0029`（`Accepted`）已定** ✓：通道 = `R_DADAO_PCREL_HI`/`PCREL_LO` 配对（`aip.si` + `ld.o`）、PLT = **3 条 / 12 B**（§2.2 / §3 / §10④ 已同步订正）。
 >
-> **范围**：M8 P0 契约②——动态链接 ABI 的 v5 口径：角色与口径（§1）、PIC/PIE 与地址无关模型（§2）、GOT/PLT（§3）、动态重定位（§4）、动态段与符号表（§5）、`PT_INTERP` 与启动 auxv（§6）、TLS（§7）、独立 oracle 口径（§8）、裁定清单（§9，已定）、失败与越界策略（§10）。
+> **范围**：P0 契约②——动态链接 ABI 的 v5 口径：角色与口径（§1）、PIC/PIE 与地址无关模型（§2）、GOT/PLT（§3）、动态重定位（§4）、动态段与符号表（§5）、`PT_INTERP` 与启动 auxv（§6）、TLS（§7）、独立 oracle 口径（§8）、裁定清单（§9，已定）、失败与越界策略（§10）。
 >
 > **来源标注**：每条规范性断言句末以 `[DADAO-NN §章节名]` 标注 sdd/spec/ 来源（sdd/spec/ 未定者不标）；ADR 决策补足者标 `[ADR-NNNN DN]`；**ELF 动态链接通用语义**（`PT_INTERP`/`PT_DYNAMIC`/`AT_*`/GOT/PLT/`DT_*` 等，非 v5 规范正文）标 `[外部权威 …]` 并在 §1.3 给**可核出处**；sdd/spec/、ADR 均未定者标 `[spec-decision]`。**2026-10-14 用户逐条确认**的动态链接口径（类型号 / 公式 / 语义等）标 `[spec-decision]（用户 2026-10-14 逐条确认）`，其**规范正文已落地**：**类型号 / 公式 / 语义** ⇒ `[ADR-0019 D10]`；**行为类口径**（`ld.so` 用法 / `PT_INTERP` / `DT_*` / 绑定时机 / 越界）⇒ `[ADR-0026 D1–D8]`（二者均 **`Accepted`**，2026-10-14 由 architect 落地）。**2026-10-16 曾同步的 `D11`（`REL32`/`NUM`）与 `ADR-0026 D5`/`D7` 的 `REL32` 就地修订已随用户同日改线裁定撤回**（`ADR-0028` → `Superseded`；`ADR-0019 D11` 已加「已撤」注记）。不写行号。
 >
 > **说明**：本合约**不复制**上游 `sdd/spec/` 正文（只**指针**）；**外部权威**（System V ABI / ELF gABI、musl、QEMU 上游）只提供**通用语义**与**行为参照**，**不构成本项目规范正文**；与本合约或既有 ADR 冲突时阻断实现，走变更流程（`sdd/process/Process-02-合约编写规范.md`）。**不属于本合约**：`ADR-0019 D10` / `ADR-0026` 的**决策正文**（本合约只承载契约口径）、TLS 模型的**逐 arch 定值**（§7，归 musl 移植任务）、syscall 语义映射（`contract-syscall.md`）。
 >
-> **落点**：本合约暂落 `.tao/knowledge/`（`check-knowledge-dir` 白名单允许 `contract-*.md`）。若 `INFRA-071t`（`contract-*.md` → `sdd/data/`，**待用户授权**）获批，本合约随之**整体迁移**；引用方按文件名 `contract-dynlink.md` 解析，不硬编码目录。[ADR-0025]
+> **落点**：本合约暂落 `.tao/knowledge/`（`check-knowledge-dir` 白名单允许 `contract-*.md`）。若 （`contract-*.md` → `sdd/data/`，**待用户授权**）获批，本合约随之**整体迁移**；引用方按文件名 `contract-dynlink.md` 解析，不硬编码目录。[ADR-0025]
 
 ---
 
@@ -16,7 +16,7 @@
 
 ### §1.1 无内核目标
 
-- M8 只做 Linux **用户态**栈，**不引入内核**（VFS / MM / 调度 / 信号）；本合约只覆盖**用户态可见**的动态链接语义。[ADR-0025 D2]
+- 只做 Linux **用户态**栈，**不引入内核**（VFS / MM / 调度 / 信号）；本合约只覆盖**用户态可见**的动态链接语义。[ADR-0025 D2]
 - 内核层语义（页表建立、`mmap` 落盘、`open` 语义等）**不在**本合约范围；其用户态可见部分归 `contract-syscall.md`。[ADR-0025 D2]
 
 ### §1.2 角色分工（无内核下「内核 / 加载器侧」由谁扮演）
@@ -48,7 +48,7 @@
 | QEMU user-mode **行为**（auxv 注入 / `PT_INTERP` 装载 / guest-root 路径解析） | qemu commit `c3d48b7d1e89604920e5b81b91140c2ad39a1943`（= `v11.1.1`，`manifests` 锁定） | qemu 树内 `linux-user/elfload.c`、`linux-user/main.c` |
 
 - 上表引用的组件源码以 `一级 .manifests.toml` 锁为准；本地物化为组件源码检出（`.work/source/<组件>/`），其身份按锁中 `commit` 复核；上游 URL 仅作**可核出处**。[ADR-0025 D3]
-- musl 的 pin 承载：`INFRA-076t`（musl `1.2.6` 取源与锁定）落 `一级 .manifests.toml`；本合约按 tag / commit 引用，**不**按 tag 名判版本。[ADR-0025 D3]
+- musl 的 pin 承载：（musl `1.2.6` 取源与锁定）落 `一级 .manifests.toml`；本合约按 tag / commit 引用，**不**按 tag 名判版本。[ADR-0025 D3]
 
 ### §1.4 术语与公式符号
 
@@ -84,12 +84,12 @@
 
 - 三种形态均产 **`ET_DYN`**；代码与数据**不得**含链接期确定的绝对地址（除经 GOT / 动态重定位装配），因为加载偏置在链接期未知。[ADR-0025 D6][外部权威 ELF gABI 第 5 章]
 - `-pie` 的入口取 `e_entry`（相对加载偏置解释）；`-shared` 无入口语义。[外部权威 ELF gABI 第 5 章]
-- **与 M4 裸机路径并存不冲突**：M4 ELF 路径为 `ET_EXEC` + **VA=PA**、加载期不做地址重定位；动态路径要求「链接期 VMA ≠ 运行期地址」，该偏置由 QEMU user-mode 承担（§6）。[ADR-0003 D5][contract-elf.md §5.2][ADR-0025 D2]
+- **与裸机路径并存不冲突**：ELF 路径为 `ET_EXEC` + **VA=PA**、加载期不做地址重定位；动态路径要求「链接期 VMA ≠ 运行期地址」，该偏置由 QEMU user-mode 承担（§6）。[ADR-0003 D5][contract-elf.md §5.2][ADR-0025 D2]
 - **重定位记录型态承接**：动态重定位表沿用 `SHT_RELA`（显式 addend）口径——与 `ADR-0019 D1` 同型，不改记录型态。[ADR-0019 D1]
 
 ### §2.4 GOT 基址寄存器与 TP：口径（**已定：2026-10-14 用户逐条确认**）
 
-- **事实**：spec 定义 `rb2` 为 **frame pointer（无条件保留）**、`rb3`/`rbtp` 为 thread pointer，v5 M3 起二者**保留不分配**；**无 GP 寄存器**。[DADAO-21 §寄存器规范 §RB寄存器][contract-abi.md §4.5]
+- **事实**：spec 定义 `rb2` 为 **frame pointer（无条件保留）**、`rb3`/`rbtp` 为 thread pointer，v5 二者**保留不分配**；**无 GP 寄存器**。[DADAO-21 §寄存器规范 §RB寄存器][contract-abi.md §4.5]
 - **已定（裁定 8）**：**不引入 GOT 固定基址寄存器**——PIC 取 GOT 槽地址**不经**专用 GP（**无 GP 寄存器**，GOT 基址不由固定寄存器承载），改由 **IP 相对（`rb0`）+ 链接期常量偏移**定位槽地址，再以 `ld.o`/`st.o` 做 8 字节访存（§3）；**`DT_PLTGOT` 必须提供**（musl `ldso` 读 `dso->got`）。[ADR-0021 D3][外部权威 musl `ldso/dynlink.c`][spec-decision]（用户 2026-10-14 逐条确认）
 - **已定（裁定 8）**：TP（`rbtp`）的**方向与偏置**归 **musl arch 宏**（`TLS_ABOVE_TP` / `TP_OFFSET` / `DTP_OFFSET` / `__get_tp`），**逐 arch 定值归 musl 移植任务**；本合约**只记录该依赖**、不写死值。[外部权威 musl `arch/riscv64/reloc.h`][ADR-0025 D5][spec-decision]（用户 2026-10-14 逐条确认）
 
@@ -99,7 +99,7 @@
 
 - **GOT**：条目为 **8 字节指针槽**（v5 指针宽度 8 字节）；数据符号地址槽与 PLT 槽分属 `.got` / `.got.plt` 是 psABI 惯例，**节名与布局由 LLVM 侧定**，本合约只钉**槽宽 8 字节**与**访问路径**。[contract-abi.md §1.7][外部权威 ELF gABI 第 5 章][spec-decision]
 - **PLT 绑定时机（已定，裁定 9）**：**首版取 eager（立即绑定 / `BIND_NOW`）**——经 `DT_BIND_NOW` / `DF_BIND_NOW` 在**装载期**完成全部 PLT 绑定；**lazy（延迟绑定，经 `DT_JMPREL` / `DT_PLTRELSZ` / `DT_PLTREL`）留后续**（musl `ldso` 两条都实现，本合约只钉**首版口径**为 eager）。[外部权威 musl `ldso/dynlink.c`][spec-decision]（用户 2026-10-14 逐条确认）
-- **PLT 槽的填充**：由 `JUMP_SLOT` 类动态重定位（§4.3）在绑定时刻写入 GOT 槽；PLT stub 只负责「取 GOT 槽并跳转」，规范只钉**接口**（槽由动态重定位填充）。**PLT 条目形态 = 已定** ✓（`ADR-0029 D5`）：`aip.si rb4, hi` + `ld.o rb4, [rb4, lo]` + `jump [rb4, rd0, 0]` = **3 条指令 / 12 B**、条目内**无 8 字节数据槽**（`pltEntrySize` **24 → 12**、`pltDataOffset` 取消），**由链接器（LLD DADAO 后端）合成**（自身算 hi/lo、不经重定位记录；实现归 `LLVM-095t`）。**历史注记（保留）**：曾定案的「内联去槽」形态（`pltEntrySize` `24 → 16`、`pltDataOffset` 取消）**已随用户 2026-10-16 裁定撤回** ✗；后继形态以 `ADR-0029 D5` 为准。[外部权威 ELF gABI 第 5 章][ADR-0029 D5][ADR-0019 D2][spec-decision]
+- **PLT 槽的填充**：由 `JUMP_SLOT` 类动态重定位（§4.3）在绑定时刻写入 GOT 槽；PLT stub 只负责「取 GOT 槽并跳转」，规范只钉**接口**（槽由动态重定位填充）。**PLT 条目形态 = 已定** ✓（`ADR-0029 D5`）：`aip.si rb4, hi` + `ld.o rb4, [rb4, lo]` + `jump [rb4, rd0, 0]` = **3 条指令 / 12 B**、条目内**无 8 字节数据槽**（`pltEntrySize` **24 → 12**、`pltDataOffset` 取消），**由链接器（LLD DADAO 后端）合成**（自身算 hi/lo、不经重定位记录；实现归）。**历史注记（保留）**：曾定案的「内联去槽」形态（`pltEntrySize` `24 → 16`、`pltDataOffset` 取消）**已随用户 2026-10-16 裁定撤回** ✗；后继形态以 `ADR-0029 D5` 为准。[外部权威 ELF gABI 第 5 章][ADR-0029 D5][ADR-0019 D2][spec-decision]
 - **访问路径（PIC；裁定 8：不经 GP）**：取 GOT 槽地址 = **IP 相对（`aip.si`；`rb0` 读出 = 当前指令地址）+ 配对 `ld.o` 的 `imms12` 余量**，再以 `ld.o`/`st.o` 做 8 字节访存；**不需要** GOT 固定基址寄存器、**也不引入任何固定寄存器**（同一个 `rb` 既承载高段、又作基址、又收结果）；**relaxation 维持禁用**。单条 `imms12`（±2 KiB）**不足**（`ISS-230`）⇒ 宽范围取址 = **`R_DADAO_PCREL_HI`/`PCREL_LO` 配对**（可达 **±512 MiB**；`ADR-0029 D2`–`D4`）。**历史注记（保留）**：曾定案的 `R_DADAO_REL32` 3 条/次**已撤回** ✗。[ADR-0029 D4][ADR-0021 D3][ADR-0019 D7][ADR-0018 C7 D4][spec-decision]
 - **`DT_PLTGOT` 必须提供**：musl `ldso` 读 `dso->got`，构造 PLT/GOT 时必须发出 `DT_PLTGOT`。[外部权威 musl `ldso/dynlink.c`][spec-decision]（用户 2026-10-14 逐条确认）
 - **不得**把 GOT 槽地址的链接期常量偏移当作动态重定位（二者分工：**偏移**链接期定、**内容**运行期定）。[ADR-0019 D2]
@@ -225,11 +225,11 @@
 
 ---
 
-## §7 TLS（**已定：纳入 M8；2026-10-14 用户逐条确认**）
+## §7 TLS（**已定：纳入；2026-10-14 用户逐条确认**）
 
 - **事实（musl 类别层）**：musl ldso **在类别层**需要 `REL_DTPMOD` / `REL_DTPOFF` / `REL_TPOFF`（+ 可选 `REL_TLSDESC`）；各目标须在 `arch/<arch>/reloc.h` 逐项映射（未映射即该类别不可命中）。[外部权威 musl `src/internal/dynlink.h`][外部权威 musl `arch/riscv64/reloc.h`][spec-decision]
-- **事实（v5 寄存器 + `D5` 查证）**：spec 已定义 `rb3` = `rbtp`（thread pointer），v5 M3 起保留不分配；`ADR-0025 D5` 查证结论 = musl **硬依赖** TP（含 `struct pthread` 的 TCB/TLS 区**无条件**、静态单线程亦不可省）⇒ **TLS 自动纳入 M8**。[DADAO-21 §寄存器规范 §RB寄存器][contract-abi.md §4.5][ADR-0025 D5]
-- **已定（裁定 1 / 8）**：TLS **纳入 M8**，类型集含 4 个 TLS 类（`R_DADAO_TLS_DTPMOD` / `R_DADAO_TLS_DTPREL` / `R_DADAO_TLS_TPREL` / `R_DADAO_TLSDESC`，编号见 §4.3 表）。[spec-decision]（用户 2026-10-14 逐条确认）
+- **事实（v5 寄存器 + `D5` 查证）**：spec 已定义 `rb3` = `rbtp`（thread pointer），v5 保留不分配；`ADR-0025 D5` 查证结论 = musl **硬依赖** TP（含 `struct pthread` 的 TCB/TLS 区**无条件**、静态单线程亦不可省）⇒ **TLS 自动纳入**。[DADAO-21 §寄存器规范 §RB寄存器][contract-abi.md §4.5][ADR-0025 D5]
+- **已定（裁定 1 / 8）**：TLS **纳入**，类型集含 4 个 TLS 类（`R_DADAO_TLS_DTPMOD` / `R_DADAO_TLS_DTPREL` / `R_DADAO_TLS_TPREL` / `R_DADAO_TLSDESC`，编号见 §4.3 表）。[spec-decision]（用户 2026-10-14 逐条确认）
 - **依赖记录（裁定 8）**：TP 的**方向与偏置**（`TLS_ABOVE_TP` / `TP_OFFSET` / `DTP_OFFSET` / `__get_tp`）归 **musl arch 宏**，**逐 arch 定值在 musl 移植任务**；本合约**只记录该依赖**、不写死值。[外部权威 musl `arch/riscv64/reloc.h`][ADR-0025 D5][spec-decision]（用户 2026-10-14 逐条确认）
 - **禁止**：**不得**自拟 TLS 类型编号 / 模型（类型号已由 `ADR-0019 D10` 落定、用户 2026-10-14 确认，**不得增改**）。[ADR-0019 D10][spec-decision]（用户 2026-10-14 逐条确认）
 
@@ -257,7 +257,7 @@
 | 5 | 哈希表口径（SysV / GNU / 双发） | **已定**（**修订**） | **仅 GNU hash**（`--hash-style=gnu`）——**不**双发 SysV；musl `ldso` 两套均支持，只发 GNU 侧即可（§5）。**修订 2026-10-14：原「双发」→「仅 GNU」** |
 | 6 | 符号版本 / `DT_RELR` 是否纳入 | **已定** | **都不做**（不发射版本段；`DT_RELR` 默认关 = `--pack-dyn-relocs=none`）；契约留位并写明启用条件；登记 musl 不支持 glibc 式版本化解析（§5） |
 | 7 | GOT 固定基址寄存器（**无 GP 寄存器**）与 `rbtp` 的初值 / 设置者 | **已定** | **不引入** GOT 固定基址寄存器（IP 相对访问槽）；`DT_PLTGOT` 必须提供；TP 方向 / 偏置归 musl arch 宏（§2.4 / §3 / §6.5 / §7） |
-| 8 | TLS / 线程归属 ⇒ TLS 模型与类型 | **已定** | TLS **纳入 M8**（类型含 4 个 TLS 类）；TP 方向 / 偏置**逐 arch 定值**归 musl 移植任务（§7） |
+| 8 | TLS / 线程归属 ⇒ TLS 模型与类型 | **已定** | TLS **纳入**（类型含 4 个 TLS 类）；TP 方向 / 偏置**逐 arch 定值**归 musl 移植任务（§7） |
 | 9 | 延迟绑定 vs 立即绑定（默认口径） | **已定** | **首版 eager（`BIND_NOW`）**；lazy 留后续（§3） |
 | 10 | 动态重定位的越界 / 未解析策略 | **已定** | 见 **§10 失败与越界策略** |
 
@@ -292,7 +292,7 @@
 | §1.4 | 术语与公式符号（`S`/`A`/`P`/`B`） | `ADR-0019 D3`；gABI 第 5 章 |
 | §2.1 | `rb0`/`rb2`/`rbtp` 角色；48 位地址 | `DADAO-21 §寄存器规范 §RB寄存器`；`SimRISC-00 §基址寄存器`；`contract-isa.md §1.5`；`contract-abi.md §4.5`；`ADR-0015 D1` |
 | §2.2 | 两条寻址通路（IP 相对 / 绝对·基址相对）；GOT 远距离取址通道 = **`R_DADAO_PCREL_HI`/`PCREL_LO` 配对**（`aip.si` + `ld.o`；`ADR-0029`；2026-10-16 曾定案的 `R_DADAO_REL32` 已撤回） | `ADR-0029 D2`–`D4`；`ADR-0019 D2`/`D3`/`D10`/`D12`；`ADR-0021 D1`/`D3`；`ADR-0018 C7 D4` |
-| §2.3 | `ET_DYN`（`-fPIC`/`-pie`/`-shared`）；与 M4 VA=PA 路径并存 | gABI 第 5 章；`ADR-0003 D5`；`contract-elf.md §5.2` |
+| §2.3 | `ET_DYN`（`-fPIC`/`-pie`/`-shared`）；与 VA=PA 路径并存 | gABI 第 5 章；`ADR-0003 D5`；`contract-elf.md §5.2` |
 | §2.4 | GOT 基址寄存器与 TP 口径（**已定**：不引入 GOT 基址寄存器；TP 归 arch 宏） | `DADAO-21 §寄存器规范 §RB寄存器`；`contract-abi.md §4.5`；`ADR-0021 D3`；`ADR-0026 D5`；musl `ldso/dynlink.c`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
 | §3 | GOT 槽 8 字节；GOT 语义（偏移固定 / 绝对不固定）；PLT 绑定时机（**已定**：eager / `BIND_NOW`、full `RELRO`）；`DT_PLTGOT`；访问路径（不经 GP；远距离通道 = `PCREL_HI`/`PCREL_LO` 配对，`ADR-0029`）；PLT 形态（**已定**：3 条 / 12 B、无数据槽，`ADR-0029 D5`；2026-10-16 曾定案的内联去槽已撤回）；icache 澄清 | `contract-abi.md §1.7`；gABI 第 5 章；musl `ldso/dynlink.c`；`ADR-0029 D4`/`D5`；`ADR-0021 D3`；`ADR-0018 C7 D4`；`ADR-0019 D10`/`D12`；`ADR-0026 D5`/`D6`；`[spec-decision]` |
 | §4.1 | `SHT_RELA` 记录型态；`Elf64_Rela` 布局与 `r_info` 位宽 | `ADR-0019 D1`；gABI 第 4 章；musl `src/internal/dynlink.h` |
@@ -307,7 +307,7 @@
 | §6.4 | 解释器路径解析（guest-root 前缀） | `ADR-0025 D2`/`D6`；qemu `linux-user/main.c` / `elfload.c` |
 | §6.5 | 入口栈向量；SP/8B 对齐；`rb2`(FP)/`rbtp` 初值（**已定**：无 GP；TP 归 arch 宏） | musl `ldso/dlstart.c`；qemu `linux-user/elfload.c`；`contract-abi.md §2.1`；`DADAO-21 §函数调用规范 §The Stack Frame`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
 | §6.6 | P3 边界；不得作 oracle；不引入内核目标 | `ADR-0025 D2`/`D6`/`D7` |
-| §7 | TLS **已定纳入 M8**（4 个 TLS 类）；TP 方向 / 偏置归 musl arch 宏（依赖记录） | `ADR-0025 D5`；musl `reloc.h`；`DADAO-21 §寄存器规范 §RB寄存器`；`contract-abi.md §4.5`；`ADR-0019 D10`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
+| §7 | TLS **已定纳入**（4 个 TLS 类）；TP 方向 / 偏置归 musl arch 宏（依赖记录） | `ADR-0025 D5`；musl `reloc.h`；`DADAO-21 §寄存器规范 §RB寄存器`；`contract-abi.md §4.5`；`ADR-0019 D10`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
 | §8 | oracle 口径与禁止项；P4 归属 | `ADR-0025 D6`/`D7`；`ADR-0026 D8`；gABI；musl |
 | §9 | **裁定清单（已定）**与历史 / 落纸规则（裁定 5 修订为仅 GNU hash） | `ADR-0025`；`ADR-0026 D3`；`ADR-0019 D10`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
 | §10 | **失败与越界策略**（48 位约束 / 未支持类型 / 补码越界 / lld 侧 / 分层；`REL32` 通道增补 2026-10-16 **已撤回**） | `ADR-0026 D7`；`ADR-0019 D6`/`D7`；`ADR-0021 D3`；`contract-isa.md §1.5`；`[spec-decision]`（用户 2026-10-14 逐条确认） |

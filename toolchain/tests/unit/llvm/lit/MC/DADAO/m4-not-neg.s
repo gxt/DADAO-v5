@@ -5,7 +5,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ M4 L1 向量：`not`/`neg` 功能的**底层真实指令**。
+@@ L1 向量：`not`/`neg` 功能的**底层真实指令**。
 @@ 决策源 = （2026-10-06）：`not.{b,w,t,o}`/`neg.{b,w,t,o}` 已删，
 @@ 需要功能时直接书写真实指令：
 @@   * `not`（64 位按位取反）  → `xnor.o rd, rc, rd0`

@@ -7,7 +7,7 @@ Expectations are derived by hand from
   - sdd/spec/DADAO-12 // (per-cfx cg0-cg7 register rows, cause ids, the
     exception-entry flow; the monitor of the current run mode receives
     `CFXPERM` = 1<<7, `CFXREG` = 1<<2);
-  .tao/archive/M10/integ/-*.md §已裁定语义 R1-R6 (user rulings
+  .tao/archive//integ/-*.md §已裁定语义 R1-R6 (user rulings
     2026-10-31): rejection = `CFXPERM` including cg3 (no cg3 exception),
     bitmap covers all 64 cg (bit index = cg number), no self exemption,
     hypv is not constrained, user/jail keep the two-axis model, and the
@@ -32,7 +32,7 @@ the RAM window is partition 63 (power), so a supv store there would need
 `cfx_power cfxmem` bit0/bit2 - exactly the bits the power cases assert stay
 closed.  The handler runs as cfx2 (self => cfx axis bypassed) and the supv
 body gets cfx2 supv cfxmem bit0 only; that keeps every power case's
-`CFX63 M2 MEMMASK` untouched (0xffff_ffff_ffff_fff7).
+`CFX63 MEMMASK` untouched (0xffff_ffff_ffff_fff7).
 
 Every case compares exact values, so each has a reachable FAIL path (the gate
 removed / the mask opened / bit3 not forced change the observed value).

@@ -2,7 +2,7 @@
 """build-busybox: static musl busybox 1.38.0.
 
 DADAO's Linux image ships a *static* busybox (no ldso, ADR-0052).  K6 started
-with a minimal applet set; M20 (``ISS-left-028``: 「能开的 applet 全开」)
+with a minimal applet set; (ISS-left-028: 「能开的 applet 全开」)
 builds a full user land.  This script
 is the one build entry point (``make build-busybox``); the config's *source of
 truth* is ``userland/busybox/config.min`` (ADR-0071 D3: busybox is part

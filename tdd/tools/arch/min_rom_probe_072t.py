@@ -119,7 +119,7 @@ def encode_rrii(op, ha, hb, imms12):
                        (hc << 6) | hd)
 
 
-# M1 integer instructions, used only for setup / assertion (trusted)
+# integer instructions, used only for setup / assertion (trusted)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 
@@ -169,7 +169,7 @@ def fornd(hb, hc, code):
 # ── Setup helpers ──────────────────────────────────────────────────────
 
 def load_imm64_rd(rd, val):
-    """Build an arbitrary 64-bit value in rd (trusted M1 set.zw + or.w)."""
+    """Build an arbitrary 64-bit value in rd (trusted set.zw + or.w)."""
     insns = [set_zw_rd(rd, val & 0xFFFF)]
     for wp in range(1, 4):
         w = (val >> (16 * wp)) & 0xFFFF

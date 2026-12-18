@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "notneg_neg", translation unit A (library).
+; L3 vector -- program "notneg_neg", translation unit A (library).
 ;
 ; The `neg` (arithmetic negation) functionality of the deleted `neg.{b,w,t,o}`
 ; pseudo is expressed with the real signed subtract instructions:

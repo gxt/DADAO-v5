@@ -1,13 +1,13 @@
-# L3 execution vectors — M4 (multi-TU / multi-section ELF link)
+# L3 execution vectors — (multi-TU / multi-section ELF link)
 
-Source IR vectors for the **M4** end-to-end test (IR → codegen per TU → `ld.lld`
+Source IR vectors for the end-to-end test (IR → codegen per TU → `ld.lld`
 → ELF → QEMU), wired into a gate.
 
-They live under `toolchain/tests/unit/llvm/codegen/m4/`, i.e. **the same tree as the M3 L3
-vectors**, but use a **separate manifest** (`m4/expected.yaml`).  The M3 driver
+They live under `toolchain/tests/unit/llvm/codegen/m4/`, i.e. **the same tree as the L3
+vectors**, but use a **separate manifest** (`m4/expected.yaml`). The driver
 (`tdd/tools/unit/run_codegen_e2e.py`) reads only `toolchain/tests/unit/llvm/codegen/expected.yaml`
-and never recurses into `m4/`, so these vectors do **not** enter the M3 gate.
-This directory is wired through `make test-elf`; the M4 gate consumes them.
+and never recurses into `m4/`, so these vectors do **not** enter the gate.
+This directory is wired through `make test-elf`; the gate consumes them.
 
 ## Conventions
 
@@ -23,7 +23,7 @@ This directory is wired through `make test-elf`; the M4 gate consumes them.
   `0x80..0xFF` range is reserved for machine faults).
 - Programs use only globals + registers: no `alloca`, no `phi`, no aggregates,
   no varargs, no `sret`, no floating point.  This keeps the host-side oracle
-  (below) and the M4 codegen boundary both small and auditable.
+  (below) and the codegen boundary both small and auditable.
 - Loops are written with the counter in a global so the IR stays straight-line +
   branch; the host interpreter executes exactly the same arithmetic.
 
@@ -55,7 +55,7 @@ QEMU (no `subprocess`/`os.system`/`Popen` in the file).
 > vectors guarantee is that the CodeGen **instruction forms** whose fields the
 > `REL20`/`REL14` relocations patch (riii / rrii compare-branches) are executed
 > end-to-end.  The actual *relocation* emission for those types is covered by the
-> L1 MC vectors and by the M4 gate.
+> L1 MC vectors and by the gate.
 
 ## Program ↔ coverage ↔ derivation table
 
@@ -70,7 +70,7 @@ QEMU (no `subprocess`/`os.system`/`Popen` in the file).
 `*` Section mapping is the standard LLVM ELF mapping (`constant` → `.rodata`,
 non-constant non-zero init → `.data`, non-constant zero init → `.bss`), which
 matches the standard LLVM ELF mapping.  The definitive
-per-section check is the M4 gate's `llvm-readobj` assertion.
+per-section check is the gate's `llvm-readobj` assertion.
 
 ## `not` / `neg` vectors
 

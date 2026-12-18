@@ -18,7 +18,7 @@ them:
 Value channel (frozen, see toolchain/tests/unit/llvm/ir-lli/README.md): the process exit code
 == the low byte of the `i64` value returned by `@main`.  The startup stub
 `tdd/ee-user/crt0_user.s` calls `@main` and reports the returned value
-(`rd8`, the M6 ABI return register) through the semihosting `SYS_EXIT` service;
+(`rd8`, the ABI return register) through the semihosting `SYS_EXIT` service;
 `lli` runs `@main` natively and the OS truncates its `i64` return to the low
 byte.  Both sides therefore expose exactly the same value channel.
 

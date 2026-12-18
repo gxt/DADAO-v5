@@ -1,12 +1,12 @@
-; M6 runtime vector: indirect call through a function pointer.
+; runtime vector: indirect call through a function pointer.
 ;
-; Unlike the raw-binary M3 vectors (toolchain/tests/unit/llvm/codegen/*.ll, run by
+; Unlike the raw-binary vectors (toolchain/tests/unit/llvm/codegen/*.ll, run by
 ; tdd/tools/unit/run_codegen_e2e.py), this program is compiled and *linked with
 ; ld.lld* before running on QEMU.  Taking the address of a function needs the
 ; absolute 48-bit address of a text symbol, which is an R_DADAO_ABS48
 ; relocation (absolute; never resolved in place) and therefore only resolvable
 ; by the linker -- the flat-binary flow has no link step.  The ELF flow is the
-; M4 mechanism (tdd/tools/unit/run_elf_e2e.py) drives
+; mechanism (tdd/tools/unit/run_elf_e2e.py) drives
 ; it directly for this one program (its expected exit code is the low byte of
 ; @main's return value, 42).
 ;

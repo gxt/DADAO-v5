@@ -149,7 +149,7 @@ def expected(repo: Path) -> list[int]:
     scratch_n = parse_scratch_n(repo / "sdd" / "spec" / "DADAO-12-SEE-主管系统运行环境.md")
     uart_mask = parse_uart_events(repo / "sdd" / "data" / "cfx-aliases.txt")
     # `cfx_time` 在 Kaiwu-Vast 有 8 KiB SRAM⇒ `cg6` 空间块 0 =
-    # `exists|SRAM`；块 1 未实现 = 0。按 spec 派生，不按 RTL 实测抄（ISS-m20-056）。
+    # `exists|SRAM`；块 1 未实现 = 0。按 spec 派生，不按 RTL 实测抄。
     sram = parse_vast_sram_spaces(repo / "sdd" / "spec" / "Kaiwu-测试机运行环境.md")
     time_space0 = 0x3 if "time" in sram else 0
     return [

@@ -14,7 +14,7 @@
 ; The suite is wired into `make check-lit`: `lit.cfg.py` provides
 ; the `%llc`/`%FileCheck` substitutions and a build-tree `test_exec_root`.
 ;
-; The expected branch sequence is derived from the M4 branch model (see the
+; The expected branch sequence is derived from the branch model (see the
 ; task / contract-isa): unconditional = `jump_iiii`; the loop counter test
 ; lowers to a signed `br.*` on rD; the equality guard lowers to `br.nz`/`br.z`.
 ;

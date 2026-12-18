@@ -1,4 +1,4 @@
-@@ m5_perm_reserved_illi.S — M5 L3 execution vector: reserved cfxha => ILLI.
+@@ m5_perm_reserved_illi.S — L3 execution vector: reserved cfxha => ILLI.
 @@
 @@ Capability / permission counter-example: a general `trap` whose cfxha is a
 @@ reserved code (6-14, 16-31, 33-60) must fail with ILLI, redirected to the current-mode

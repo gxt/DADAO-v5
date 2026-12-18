@@ -1355,7 +1355,7 @@ def attribute_guest_exit(case, rc, stdout, stderr):
 #: expectation and not a platform default: raise-race keeps ~100 short-lived
 #: fork children alive at once while it waits for the last RT signal, and the
 #: SE atomic default of 64 thread contexts turns the 65th fork(2) into EAGAIN
-#: (ISS-m20-380).  ``pthread_cond-smasher`` starts its worker threads at phase
+#: . pthread_cond-smasher starts its worker threads at phase
 #: 0 and blocks forever when the SE configuration has only one ThreadContext
 #: (the old timed default was 1; atomic/minor now default to 64, explicitly
 #: declaring 64 here keeps the blast radius to this case).

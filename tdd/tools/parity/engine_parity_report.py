@@ -49,7 +49,7 @@ def load(name):
         return json.load(fh)
 
 
-# M12 判据（用户 2026-11-14 裁定）= engine parity：chipyard 与 qemu 用同一份
+# 判据（用户 2026-11-14 裁定）= engine parity：chipyard 与 qemu 用同一份
 # ELF，只换引擎，逐例状态必须相同；qemu 侧既有缺口登记在册、不计到 chipyard。
 # 分片 → 节点（跑批时日志按这些名字落盘；`--node-map` 可覆盖）。
 SHARD_NODE = {
@@ -562,7 +562,7 @@ def build():
     md.append("> 生成自运行期证据（`--json` / `--json-out`），可重跑复核；"
               "本页数字全部现场统计，未写死。")
     md.append("")
-    md.append("## 0. M12 判据")
+    md.append("## 0. 判据")
     md.append("")
     md.append("- **判据 = %s**（用户 2026-11-14 裁定）。" % CRITERION)
     md.append("- **状态词表**（用户 2026-11-15 裁定）：%s" % TIMEOUT_NOTE)

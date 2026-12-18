@@ -1,4 +1,4 @@
-@@ smoke_fp: minimal FP end-to-end smoke (M2 gate ④).
+@@ smoke_fp: minimal FP end-to-end smoke ( gate ④).
 @@
 @@ Pipeline under test:
 @@   RD immediates -> rd2rf -> RF

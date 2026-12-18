@@ -1,4 +1,4 @@
-@@ m5_semi_writec.S — M5 L3 execution vector: semihosting SYS_WRITEC.
+@@ m5_semi_writec.S — L3 execution vector: semihosting SYS_WRITEC.
 @@
 @@ Capability: semihosting "console" service SYS_WRITEC (0x03) writes the single
 @@ character at the argument pointer (rb16) to the semihosting console

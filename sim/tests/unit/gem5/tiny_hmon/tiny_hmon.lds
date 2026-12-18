@@ -3,7 +3,7 @@
  * (8 KiB Tiny geometry).
  *
  * One PT_LOAD, all of it inside the Tiny application image window
- * (sdd/spec/Kaiwu/, M19 geometry):
+ * (sdd/spec/Kaiwu/, geometry):
  *   SRAM   0xffff_ff00_2000  (application body/data, R-W-X; fixed entry,
  *                            `MAIN_SRAM_BASE + 0x2000`, `kernel_reserved = 0`;
  *                            image_window = 200 KiB, +0x2000..+0x33FFF)

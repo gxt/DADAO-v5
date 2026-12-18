@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """run_inst_tiny.py — 跑 `tdd/inst/<册>/*.S`（汇编 + 宏）用例，三方逐字节对照。
 
-被测对象（M13 用户裁定 2026-11-12）：`tdd/inst/01-load-store/*.S`，一行一个用例，
+被测对象（用户裁定 2026-11-12）：`tdd/inst/01-load-store/*.S`，一行一个用例，
 **期望值内联**，宏层 `tdd/inst/macros/inst_test.inc`（`TEST_LD` / `TEST_ST` /
 `TEST_FAULT` / `__CHECK_RD`；失败 ⇒ `SYS_EXIT(检查点号)`）。
 
@@ -318,7 +318,7 @@ def check_variant(task, cfg) -> dict:
         # the cases cut by the hard timeout; rc == -2 is the timeout convention
         # of tdd/tools/run_group.py.
         started = time.time()
-        # `ISS-m20-005` 兜底：chipyard 在并发下偶发 rc==0 + 0/短签名流
+        # 兜底：chipyard 在并发下偶发 rc==0 + 0/短签名流
         # （RTL dump flush 真因由修）。只对这一已知形态做
         # 有界重试；每次尝试写独立 phase 目录（attempt_0..attempt_3），保留
         # 各自日志与签名流，最后采用的那次再落回规范路径。

@@ -13,9 +13,9 @@ format: 1
 #   SUITE_ENV     the environment cannot run it yet (image contents), with the
 #                 dependency and the re-run condition named
 # A whole-boot flake (`stop_reason=idle`, random case `HOST_TIMEOUT`, no
-# `handle_softirqs`/die signature -- ISS-m18-005 family) is **not** a case
+# `handle_softirqs`/die signature -- family) is **not** a case
 # verdict: the case is rerun (<=3 per round) and the baseline is the pair of
-# clean runs whose per-case verdicts agree.  ISS-m18-006 (`die=0xe4` /
+# clean runs whose per-case verdicts agree. (`die=0xe4` /
 # `pf-va=0x10`) is counted separately too; it was 0 in this round.
 #
 # OOM panic is its own verdict (`OOM_PANIC`), not MISSING:

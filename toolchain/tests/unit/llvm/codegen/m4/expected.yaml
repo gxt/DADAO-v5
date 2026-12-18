@@ -1,12 +1,12 @@
 # toolchain/tests/unit/llvm/codegen/m4/expected.yaml
-# M4 L3 (execution) vectors -- multi-TU / multi-section ELF link.
+# L3 (execution) vectors -- multi-TU / multi-section ELF link.
 #
-# This is the **independent M4 manifest**.  It is deliberately kept in its own
-# file so the M3 driver (tdd/tools/unit/run_codegen_e2e.py, which reads only
+# This is the **independent manifest**. It is deliberately kept in its own
+# file so the driver (tdd/tools/unit/run_codegen_e2e.py, which reads only
 # toolchain/tests/unit/llvm/codegen/expected.yaml and never recurses into m4/) cannot pick these
-# programs up.  The M4 gate consumes this manifest explicitly.
+# programs up. The gate consumes this manifest explicitly.
 #
-# Entry / exit channel (frozen by the M3 gate):
+# Entry / exit channel (frozen by the gate):
 #   * every program defines `define i64 @main()`;
 #   * crt0 `_start` (linked in by ld.lld) calls it and writes the returned value
 #     through the semihosting SYS_EXIT service, then halts;

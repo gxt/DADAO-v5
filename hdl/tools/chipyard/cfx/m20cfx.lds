@@ -1,5 +1,5 @@
 /*
- * hdl/tools/chipyard/cfx/m20cfx.lds — M20 cfx 代表探针（WumingVastConfig）布局。
+ * hdl/tools/chipyard/cfx/m20cfx.lds — cfx 代表探针（WumingVastConfig）布局。
  *
  * Vast 的 H 态应用入口 = hmon mode-SRAM `base + 0x2000` = `0x0fff_0000_2000`
  * （`+loadmem` 要求 ELF e_entry 精确等于该值；窗口 = 64 KiB @ hmon SRAM，

@@ -88,7 +88,7 @@ _exit:
 	set.zw	rd16, wp0, 0x18
 	trap	cfx_hmon, 0x3FF00
 .ifdef	DADAO_SEMIHOST_TOHOST
-	@@ M19 多放核（spec §5.5）：FPGA 形态下 hmon 转发完
+	@@ 多放核（spec §5.5）：FPGA 形态下 hmon 转发完
 	@@ SYS_EXIT（EXIT_BLOCK/控制台已落定、宿主已应答）后 escape 回 trap+4；
 	@@ 此处回放核轮询等下一例，不再永久停机。仿真（未定义 TOHOST）保持停机。
 	set.rb	rb3, POWER_REARM_MAGIC

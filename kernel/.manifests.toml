@@ -1,13 +1,13 @@
 schema = 2
 
 
-# Linux kernel source — the **kernel port target** from M14 on
+# Linux kernel source — the **kernel port target** from on
 # (`arch/dadao/**`, sdd/process/Process-01 §2 tree-shaped patch set) *and* the syscall
 # number table source that the contract pins against (asm-generic/unistd.h +
 # arch/riscv/include/uapi/asm/unistd.h).
 #
-# History: up to M13 it was a *reference input* only (ADR-0025 D2: no kernel
-# target) and therefore carried no patch set (`patchless`).  M14 flips the
+# History: up to it was a *reference input* only (ADR-0025 D2: no kernel
+# target) and therefore carried no patch set (`patchless`). flips the
 # component to a patched one: the baseline below is unchanged, `patchless` is
 # gone, and the port lands as a tree-shaped patch set under kernel/linux/.
 # The patch set is deliberately **empty** at first (legal first state,
@@ -53,7 +53,7 @@ name = "kernel-org"
 url = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
 
 
-# LTP -- the Linux Test Project's system-call test suite (M18).
+# LTP -- the Linux Test Project's system-call test suite .
 # A *test corpus* component: the upstream tree is fetched read-only into
 # `.work/source/ltp` and the DADAO adaptations (64 KiB pages, big endian) live
 # in the component's own tree-shaped patch set, so every deviation from upstream
@@ -73,4 +73,4 @@ shallow = true
 shallow_ref = "20260930"
 patch_dir = "kernel/ltp/patches"
 patch_series = "kernel/ltp/series"
-role = "Linux system-call test corpus (M18 suite: syscall/ABI breadth on DADAO)"
+role = "Linux system-call test corpus (syscall/ABI breadth on DADAO)"

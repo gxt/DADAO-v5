@@ -34,7 +34,7 @@ bss_clear:
 	jump	[rb0, bss_check]
 
 bss_done:
-	@@ 3. Call the program entry point; result returns in rd8 (M6).
+	@@ 3. Call the program entry point; result returns in rd8 .
 	call	[rb0, main]
 
 	@@ 4. SYS_EXIT argument block at __exit_block:

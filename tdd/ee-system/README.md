@@ -21,7 +21,7 @@ guest 侧监督器；它**不重新定义任何语料口径**：
 | `run_system_probe.py` | 静态/动态 busybox 探针（`sh -c 'echo ok'` / `ls` / `ps`）+ 一条静态 libc-test canary；`--rename-loader` 做「动态失败、静态不受影响」注入 |
 | `run_hang_injection.py` | 单例死循环 + canary：证明 guest alarm 只终结该例、整批继续 |
 | `run_llvm_ts_system.py` | ****：llvm-test-suite 后端。import `tdd/ee-user/run_llvm_ts_user.py` 的 `discover`/`prepare_cases`（枚举、RUN_OPTIONS、oracle 同源）；按 user-mode `run_seconds` 现场分 `default`/`night`；guest 捕获每例 stdout/stderr 的 SHA-256 与非空通道 `md5(通道+exit N)`（fpcmp/raw 全量回传），宿主用与 user 驱动相同的 oracle 判定；`--refs-root` 供注入 |
-| `render_llvm_ts_report.py` | 从 040 的运行期 JSON 现场生成 `docs/TestReports/M20-testcases-040-llvm-ts-qemu-system.md`（枚举/分层/差异/耗时/注入） |
+| `render_llvm_ts_report.py` | 从 040 的运行期 JSON 现场生成 `docs/TestReports/` 下的 llvm-ts 分层对齐报告（枚举/分层/差异/耗时/注入） |
 
 ## 判据与协议
 

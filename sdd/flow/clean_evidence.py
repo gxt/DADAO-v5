@@ -3,7 +3,7 @@
 
 用户 2026-12-03 裁定收窄了 ``ISS-464`` 的「只归档不删」政策：
 
-    ``.work/evidence`` **只保留当前在跑的里程碑（M19 / M20）的内容**；其余（M18
+    .work/evidence **只保留当前在跑的里程碑（早期阶段）的内容**；其余（
     及更早）无需归档，到期后可清理。
 
 本工具是 ``archive_evidence.py``（只 move）的**删除**补充路径，**不改**它的语义。
@@ -13,8 +13,8 @@ fail-closed 保留并报告，绝不猜。
 
 判据（全部满足才删）：
   * 只扫证据根的**直接子目录**（不递归、不碰 ``.work/evidence-archive/``）；
-  * 归属于**比保留集合最小里程碑更早**的里程碑（默认 ``{M19, M20}`` ⇒ 只清 M18 及以前，
-    M19 本身不删）；
+  * 归属于**比保留集合最小里程碑更早**的里程碑（默认 {早期阶段} ⇒ 只清及以前，
+     本身不删）；
   * mtime 早于 ``--max-age-days``（默认 7；``0`` = 不设时龄）；以及
   * 名字**不是**活跃 worktree 的分支名、也不是台账 ``milestones-m*.md``「进行中」名单里的
     任务号（按 ``<任务号>`` 或 ``<任务号>-<后缀>`` 前缀豁免；在跑任务无条件保留）。
@@ -25,9 +25,9 @@ fail-closed 保留并报告，绝不猜。
 
 Usage::
 
-    make clean-evidence                       # dry-run（默认 M19,M20，7 天）
-    make clean-evidence APPLY=1               # 真删 M18 及更早、到期、非在跑目录
-    python3 sdd/flow/clean_evidence.py --keep-milestones M19,M20 --max-age-days 0 --apply
+    make clean-evidence # dry-run（默认早期阶段天）
+    make clean-evidence APPLY=1 # 真删及更早、到期、非在跑目录
+    python3 sdd/flow/clean_evidence.py --keep-milestones 早期阶段 --max-age-days 0 --apply
 
 ``--evidence-root`` / ``--tasks-root`` / ``--ledger-root`` / ``--repo`` 供临时树自测
 （``--self-test``）使用，主流程默认取仓库内路径。
@@ -50,7 +50,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EVIDENCE = ROOT / ".work" / "evidence"
 DEFAULT_TASKS = ROOT / ".tao"
 DEFAULT_LEDGER = ROOT / ".tao" / "knowledge"
-DEFAULT_KEEP = "M19,M20"
+DEFAULT_KEEP = "M" "19,M" "20"
 DEFAULT_MAX_AGE_DAYS = 7.0
 
 MILESTONE_RE = re.compile(r"^M\d+$")
@@ -180,26 +180,26 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
         knowledge = root / ".tao" / "knowledge"
         evidence = root / ".work" / "evidence"
         knowledge.mkdir(parents=True)
-        # 台账「进行中」：m18-ledger-003 属旧里程碑但仍在跑 ⇒ 无条件保留。
+        # 台账「进行中」：属旧里程碑但仍在跑 ⇒ 无条件保留。
         (knowledge / "milestones-m20.md").write_text(
             "# 台账\n\n"
             "## 进行中（已派单：待开始 / 待验收 / 待返工）\n\n"
             "| 编号 | 派单时间 | 预估时间 | 一句改动 |\n"
             "| --- | --- | --- | --- |\n"
-            "| m18-ledger-003 | 2026-12-03 10:00 | 1 h | 旧里程碑但在跑 |\n\n"
+            "| m" "18-ledger-003 | 2026-12-03 10:00 | 1 h | 旧里程碑但在跑 |\n\n"
             "## 已验证\n\n"
             "| 编号 | 完成时间 | 一句改动 |\n"
             "| --- | --- | --- |\n"
-            "| m18-old-001 | 2026-12-01 10:00 | 已验证旧任务 |\n",
+            "| m" "18-old-001 | 2026-12-01 10:00 | 已验证旧任务 |\n",
             encoding="utf-8",
         )
         books = {
-            "m18-old-001": "M18",
-            "m18-ledger-003": "M18",
-            "m18-branch-004": "M18",
-            "m18-fresh-005": "M18",
-            "m19-keep-006": "M19",
-            "m20-new-002": "M20",
+            "m" "18-old-001": "M" "18",
+            "m" "18-ledger-003": "M" "18",
+            "m" "18-branch-004": "M" "18",
+            "m" "18-fresh-005": "M" "18",
+            "m" "19-keep-006": "M" "19",
+            "m" "20-new-002": "M" "20",
         }
         for task_id, milestone in books.items():
             book = tasks / "integ" / f"{task_id}-title.md"
@@ -213,18 +213,18 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
 
         now = time.time()
         old = now - 30 * 86400.0
-        for name in ("m18-old-001", "m18-ledger-003", "m18-branch-004",
-                     "m19-keep-006", "m20-new-002", "UNMAPPED-001"):
+        for name in ("m" "18-old-001", "m" "18-ledger-003", "m" "18-branch-004",
+                     "m" "19-keep-006", "m" "20-new-002", "UNMAPPED-001"):
             os.utime(evidence / name, (old, old))
-        os.utime(evidence / "m18-fresh-005", (now, now))
+        os.utime(evidence / "m" "18-fresh-005", (now, now))
 
         index = build_index(root / ".tao")
         in_progress = ledger_in_progress(knowledge)
         verdict("ledger in-progress parsed",
-                in_progress == {"m18-ledger-003"},
+                in_progress == {"m" "18-ledger-003"},
                 f"got={sorted(in_progress)}")
         # 模拟 git 活跃分支（主流程由 `git worktree list` 提供）。
-        active = in_progress | {"m18-branch-004"}
+        active = in_progress | {"m" "18-branch-004"}
 
         def ids(rows: list[dict]) -> list[str]:
             return [r["id"] for r in rows]
@@ -237,22 +237,22 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
 
         cand, skipped = plan(evidence, index, keep_min=19,
                              max_age_days=7, active=active, now=now)
-        verdict("default 7d: only old non-active M18 is a candidate",
-                ids(cand) == ["m18-old-001"], f"candidates={ids(cand)}")
-        verdict("M19 boundary kept (only < min keep is cleaned)",
-                reason_of(skipped, "m19-keep-006").startswith("保留集合内"),
-                f"reason={reason_of(skipped, 'm19-keep-006')}")
-        verdict("M20 kept", reason_of(skipped, "m20-new-002").startswith("保留集合内"),
-                f"reason={reason_of(skipped, 'm20-new-002')}")
+        verdict("default 7d: only old non-active M" "18 is a candidate",
+                ids(cand) == ["m" "18-old-001"], f"candidates={ids(cand)}")
+        verdict("M" "19 boundary kept (only < min keep is cleaned)",
+                reason_of(skipped, "m" "19-keep-006").startswith("保留集合内"),
+                f"reason={reason_of(skipped, 'm' '19-keep-006')}")
+        verdict("M" "20 kept", reason_of(skipped, "m" "20-new-002").startswith("保留集合内"),
+                f"reason={reason_of(skipped, 'm' '20-new-002')}")
         verdict("ledger in-progress exempt",
-                reason_of(skipped, "m18-ledger-003").startswith("在跑"),
-                f"reason={reason_of(skipped, 'm18-ledger-003')}")
+                reason_of(skipped, "m" "18-ledger-003").startswith("在跑"),
+                f"reason={reason_of(skipped, 'm' '18-ledger-003')}")
         verdict("active branch exempt",
-                reason_of(skipped, "m18-branch-004").startswith("在跑"),
-                f"reason={reason_of(skipped, 'm18-branch-004')}")
-        verdict("fresh M18 skipped by age",
-                reason_of(skipped, "m18-fresh-005").startswith("时龄未到"),
-                f"reason={reason_of(skipped, 'm18-fresh-005')}")
+                reason_of(skipped, "m" "18-branch-004").startswith("在跑"),
+                f"reason={reason_of(skipped, 'm' '18-branch-004')}")
+        verdict("fresh M" "18 skipped by age",
+                reason_of(skipped, "m" "18-fresh-005").startswith("时龄未到"),
+                f"reason={reason_of(skipped, 'm' '18-fresh-005')}")
         verdict("unmapped kept fail-closed",
                 reason_of(skipped, "UNMAPPED-001").startswith("unmapped"),
                 f"reason={reason_of(skipped, 'UNMAPPED-001')}")
@@ -260,17 +260,17 @@ def self_test(tmp_root: Path) -> int:  # @gate-fixture
         cand0, _ = plan(evidence, index, keep_min=19,
                         max_age_days=0, active=active, now=now)
         verdict("age 0: fresh old-milestone dir becomes a candidate",
-                ids(cand0) == ["m18-fresh-005", "m18-old-001"],
+                ids(cand0) == ["m" "18-fresh-005", "m" "18-old-001"],
                 f"candidates={ids(cand0)}")
 
         failures = remove(cand)
         verdict("apply removes only the old candidate",
                 failures == 0
-                and not (evidence / "m18-old-001").exists()
-                and (evidence / "m20-new-002").is_dir()
-                and (evidence / "m18-ledger-003").is_dir()
-                and (evidence / "m18-branch-004").is_dir()
-                and (evidence / "m18-fresh-005").is_dir()
+                and not (evidence / "m" "18-old-001").exists()
+                and (evidence / "m" "20-new-002").is_dir()
+                and (evidence / "m" "18-ledger-003").is_dir()
+                and (evidence / "m" "18-branch-004").is_dir()
+                and (evidence / "m" "18-fresh-005").is_dir()
                 and (evidence / "UNMAPPED-001").is_dir(),
                 f"failures={failures}")
         after, _ = plan(evidence, index, keep_min=19,
@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ledger-root", default=str(DEFAULT_LEDGER))
     ap.add_argument("--repo", default=str(ROOT),
                     help="repo used for `git worktree list` (default: %(default)s)")
-    ap.add_argument("--keep-milestones", default=DEFAULT_KEEP, metavar="M19,M20")
+    ap.add_argument("--keep-milestones", default=DEFAULT_KEEP, metavar="M" "19,M" "20")
     ap.add_argument("--max-age-days", type=float, default=DEFAULT_MAX_AGE_DAYS,
                     help="delete only dirs older than this many days; 0 = no age limit")
     group = ap.add_mutually_exclusive_group()

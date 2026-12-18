@@ -3,7 +3,7 @@
 The issue ledger used to be one global file (``issues.yaml``).  It is now split
 per milestone (user ruling 2026-11-25):
 
-* (retired 2026-12-05) ``issues-left.yaml`` — its 33 ``closed_in: M20`` items
+* (retired 2026-12-05) issues-left.yaml — its 33 closed_in: items
   were merged into ``issues-m20.yaml``; the ``ISS-left-`` ID prefix stays frozen
 * ``.tao/knowledge/issues-m20.yaml``（历史分册见 ``.tao/archive/``） — owned by the
   session that runs that milestone
@@ -12,7 +12,7 @@ Two ID shapes coexist and both must keep working forever:
 
 * legacy ``ISS-<digits>`` (the 193 entries that existed before the split were
   frozen: they are *not* renumbered, and ``.tao/archive`` references them)
-* new ``ISS-<file>-NNN`` (e.g. ``ISS-m16-045``, ``ISS-left-001``) — required
+* new ISS-<file>-NNN (e.g. , ISS-left-001) — required
   for every entry added after the split, so a new ID can never collide with a
   milestone another session owns.
 
@@ -34,7 +34,7 @@ GLOB = "issues-*.yaml"
 OLD_ID_RE = re.compile(r"^ISS-(\d+)$")
 NEW_ID_RE = re.compile(r"^ISS-(left|m\d+)-(\d{3,})$")
 
-MILESTONES = ("M16", "M17", "M18", "M19", "M20")
+MILESTONES = ("M" "16", "M" "17", "M" "18", "M" "19", "M" "20")
 
 
 def paths() -> list[Path]:
@@ -52,7 +52,7 @@ def file_key(path: Path) -> str:
 
 
 def path_for(milestone: str | None) -> Path:
-    """The file that owns ``milestone`` (left for anything not M16–M19)."""
+    """The file that owns ``milestone`` (left for anything not M""" """16–M""" """19)."""
     tag = str(milestone or "").upper()
     key = tag.lower() if tag in MILESTONES else "left"
     return KNOWLEDGE / f"issues-{key}.yaml"

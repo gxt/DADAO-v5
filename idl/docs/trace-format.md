@@ -1,6 +1,6 @@
 # 逐指令 trace 格式
 
-> **定位**：一个**机器可读、模型无关**的逐指令 trace 格式，当前真源实现是 `idl/tools/idl_exec_trace.py`（IDL 执行器）与 `idl/tools/idl_qemu_trace.py`（QEMU 观测面派生）。**消费方**：QEMU 逐指令差分；gem5 Minor 与 wuqing 复用同一字段口径（M20 的 golden = wuming RTL）。
+> **定位**：一个**机器可读、模型无关**的逐指令 trace 格式，当前真源实现是 `idl/tools/idl_exec_trace.py`（IDL 执行器）与 `idl/tools/idl_qemu_trace.py`（QEMU 观测面派生）。**消费方**：QEMU 逐指令差分；gem5 Minor 与 wuqing 复用同一字段口径（的 golden = wuming RTL）。
 > **样例**：[`trace-sample.jsonl`](trace-sample.jsonl) 由脚本生成（禁止手改），生成/校验命令见 §5。
 > **不引入 ISA 语义**：本文只定义「观测到的架构变化」如何记录与比较；指令语义仍以 `sdd/spec/SimRISC-*` + `idl/*.idl` 为准。
 
@@ -38,14 +38,14 @@
 - `dst`/`val`：指令执行前后四寄存器组的差；异常进入不改寄存器组，故异常指令的写回集合通常为空。
 - `exc`：执行器取本条指令的异常帧（`cfx3`/`cfx63` 的 `cg4` 入口记录）；QEMU 侧取「记录间 `cfx3`/`cfx63` 的 `TRAPN/SYNCN/ASYNCN` 计数增量 + 新的入口记录行（`CFXnn PREVM/CID/CIP/CINFO`）」。两侧都要求 `cfx` 的大类计数确实增长，避免「帧值陈旧」误判。
 - **运行模式/cfx code**：不放进记录（字段面只到「寄存器组 + 异常」），但 QEMU 逐指令差分**逐条比较**每条指令后的 `mode` 与 `cfx`（`idl/tools/idl_check_trace.py`）。
-- **内存**：`-d cpu` 不提供内存观测，本格式暂不含内存写回字段。M20 的两个模型都能观测内存时按「新增可选字段 `mem`，缺省 = 未观测」扩展，不改既有字段语义。
+- **内存**：`-d cpu` 不提供内存观测，本格式暂不含内存写回字段。的两个模型都能观测内存时按「新增可选字段 `mem`，缺省 = 未观测」扩展，不改既有字段语义。
 
-### 2.1 已知限制（记录，M20 复用时必须知道）
+### 2.1 已知限制（记录，复用时必须知道）
 
 - **`id`/`mn` 不是独立证据**：两侧都由 `sdd/data/opcodes.yaml` 的**同一张**编码表译码（QEMU 侧不用其反汇编，见 `idl/tools/idl_qemu_trace.py`）。因此两侧 `id`/`mn` 相等只证明「同一指令字经同一张表译成同一 id」，**不能**证明编码表本身与 ISA 一致——该字段的证据力由此让位；编码表与语义的一致性由其它判据承担（`check-idl` 的签名槽对 `tdd/data/inst-signature/expected.tsv` 逐槽比对，期望值由 `.S` 内联常量派生）。
 - **E3 放宽量（`rd8` 跳过覆盖率）**：`idl_check_trace.py` 逐例打印 `rd8_skip`；全清单（274 例）在 2026-11-25 实测为 **249457 条指令记录**，其中
   - `rd8_skip` = **149766/249457 条记录（60.0%）**——链例在每个检查点用 semihosting 打印，`SYS_WRITEC` 之后 `rd8` 长期处于「不可比」态（E3 的 taint 只在非 semihosting 指令重新写入 `rd8` 且值变化时解除）；
-  - 口径：`rd8_skip` 计**记录数**，随用例集变化，引用须用脚本当次输出、不得写死。**覆盖率偏大的直接含义**：`rd8` 值证据力弱，M20 复用本格式时不得把它当独立功能证明，`rd8` 相关指令的功能判据须另配签名槽/定向用例。
+  - 口径：`rd8_skip` 计**记录数**，随用例集变化，引用须用脚本当次输出、不得写死。**覆盖率偏大的直接含义**：`rd8` 值证据力弱，复用本格式时不得把它当独立功能证明，`rd8` 相关指令的功能判据须另配签名槽/定向用例。
   - **E4 不再放宽**：全 64 槽按值比，无 `ra_skip` 统计；窗口外残留槽由统一环形约定保证一致。2026-11-25 记录的旧 `ra_skip` 数据（E4 跳过集）已作废。
 
 ### 2.2 入口态（QEMU 观测面）
@@ -84,7 +84,7 @@ QEMU 侧命令固定为 `-accel tcg,one-insn-per-tb=on -d cpu -D <log>`（QEMU 1
 
 除这四类外**不得**放宽：记录数、`pc/insn/id/mn/dst/val/exc`、每条后的 `mode`/`cfx`、退出码、semihosting 字节流都必须相等。
 
-## 4. 与 M20 的复用约定
+## 4. 与的复用约定
 
 gem5 Minor 与 wuqing（golden = wuming RTL）各自把逐指令观测**投影成同一记录字段**：
 

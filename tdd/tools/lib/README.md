@@ -6,7 +6,7 @@
 > **YAML 载体已全退役（2026-11-14）**：`tdd/inst/**/*.yaml` 已删除
 > ⇒ 本 harness 的「YAML 向量 → QEMU」入口**现场已无用例语料**。现行 inst 执行覆盖 =
 > `tdd/ee-tiny/run_inst_tiny.py`（`.S` 载体，链例比结果字节流、故障例比 monitor
-> 退出码；L2 `check-inst-asm`）。**运行器已删除（`ISS-m20-059`）**：
+> 退出码；L2 `check-inst-asm`）。**运行器已删除**：
 > `run_qemu_test.py`（YAML 载体 runner）、其自检 `test_harness_exit_path.py` 与
 > `verify_harness_dump.py` 均随 YAML 退役删除；退出码→cause 名映射迁到
 > `tdd/shared/signature.py` 的 `fault_name()`。本目录只剩 `build_test_binary.py`
@@ -24,7 +24,7 @@
 This directory contains the binary builder and spec arithmetic primitives of the
 retired QEMU ISA semantic harness for `kaiwu-tiny`. `build_test_binary.py` still
 turns vector data into loadable images (binary layout is the single source that
-gates consume); the QEMU runner was removed with the YAML carriers (`ISS-m20-059`).
+gates consume); the QEMU runner was removed with the YAML carriers .
 
 **Key design principle (D1)**: No dependency on `llvm-mc`. All instruction words are generated directly via `struct.pack('>I', encoding_word)` from the vector YAML.
 
@@ -39,7 +39,7 @@ gates consume); the QEMU runner was removed with the YAML carriers (`ISS-m20-059
 ## Quick Start
 
 YAML 向量执行入口（`run_qemu_test.py` 及其 `--case/--batch/--dump`）已随 YAML 载体
-退役删除（`ISS-m20-059`）；现行 inst 执行 = `tdd/ee-tiny/run_inst_tiny.py`（`.S`
+退役删除；现行 inst 执行 = `tdd/ee-tiny/run_inst_tiny.py`（`.S`
 载体，L2 `check-inst-asm`）。本文件其余章节只描述 `build_test_binary.py` 产出的
 二进制布局、退出码协议与寄存器约定，**不是**可执行入口。
 

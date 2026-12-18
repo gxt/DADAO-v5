@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""run_elf_e2e.py -- M4 multi-TU / multi-section ELF end-to-end gate.
+"""run_elf_e2e.py -- multi-TU / multi-section ELF end-to-end gate.
 
-Runs every program in a codegen manifest through the M4 **ELF** pipeline and
+Runs every program in a codegen manifest through the**ELF** pipeline and
 compares the **guest process exit code** against the independently-derived
 expected value (it does NOT rely on lit exit codes):
 
@@ -25,7 +25,7 @@ performs the real power -> hmon -> entry handover.
 The crt0 `_start` calls `@main` (via an R_DADAO_REL26 relocation resolved by
 ld.lld) and reports the returned value through the semihosting `SYS_EXIT`
 service (ADR-0020 D8: SYS_EXIT replaces the legacy MMIO halt device, ADR-0004 D3 superseded);
-the guest exit code is the low byte.  Unlike the M3 raw-bin pipeline
+the guest exit code is the low byte. Unlike the raw-bin pipeline
 (run_codegen_e2e.py) this links multiple objects with the target LLD and loads
 the resulting ELF directly (contract-elf.md).
 `-semihosting-config enable=on,target=native` is required so the SYS_EXIT
@@ -34,7 +34,7 @@ status reaches the host `$?` (ADR-0020 D7: the harness explicitly enables
 
 Manifest shape (both accepted):
   * multi-TU (m4):  {name, sources: [a.ll, b.ll, ...], expected_exit_code}
-  * single-TU (M3): {name: prog.ll, expected_exit_code}
+  * single-TU : {name: prog.ll, expected_exit_code}
 
 Judgement (fail-closed):
   * guest exit code == expected          -> PASS
@@ -289,7 +289,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="M4 multi-TU/multi-section ELF end-to-end gate")
+        description="multi-TU/multi-section ELF end-to-end gate")
     ap.add_argument("--llc", default=os.environ.get("LLC", DEFAULT_LLC))
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))

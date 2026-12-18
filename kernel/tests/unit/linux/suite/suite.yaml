@@ -59,7 +59,7 @@ cases:
     # futex_waitv landed once syscall 449 was added to the
     # argument-routing table (both carriers); the case also carries the
     # boundary/return-value subtests of adaptation patch 0003.
-    # the waitv ABI arm used to wedge the task (ISS-m20-111/
+    # the waitv ABI arm used to wedge the task (
     # 512). The timer-in-supv sleep was fixed (arch_cpu_idle poll);
     # the case stays in its own boot so a future wedge cannot mask the rest.
     stall: true

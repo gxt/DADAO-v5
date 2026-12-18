@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the M3 CodeGen test vectors under ``toolchain/tests/unit/llvm/codegen/``.
+"""Validate the CodeGen test vectors under ``toolchain/tests/unit/llvm/codegen/``.
 
 Checks performed (all fail-closed, exit non-zero on any failure):
 
@@ -9,8 +9,8 @@ Checks performed (all fail-closed, exit non-zero on any failure):
      ``derivation``.
   3. The declared program set matches the ``*.ll`` files on disk exactly
      (no missing, no extra, no duplicate entries).
-  4. Each program file is a valid M3 scalar program shape: it defines
-     ``i64 @main()`` and does not use constructs outside the M3 boundary
+  4. Each program file is a valid scalar program shape: it defines
+     ``i64 @main()`` and does not use constructs outside the scalar boundary
      (global variables / varargs / sret / byval / nest / invoke / callbr /
      indirect calls).
   5. Coverage: all four categories (arithmetic / memory / branch / call) are
@@ -75,12 +75,12 @@ MAIN_RE = re.compile(r"define\s+i64\s+@main\s*\(\s*\)\s*\{")
 
 IR_FORBIDDEN = [
     (re.compile(r"^\s*@[\w.$-]+\s*=\s*(?:global|constant|common)\b", re.M),
-     "global variable definition (M3 has no .data/.rodata)"),
+     "global variable definition (scalar CodeGen has no .data/.rodata)"),
     (re.compile(r"\.\.\."), "varargs"),
     (re.compile(r"\b(?:sret|byval|nest)\b"), "sret/byval/nest argument"),
     (re.compile(r"\b(?:invoke|callbr)\b"), "invoke/callbr terminator"),
     (re.compile(r"\bcall\s+(?:void|i\d+|ptr|float|double)\s+%"), "indirect call"),
-    (re.compile(r"\b(?:float|double|half|fp128|x86_fp80)\b"), "floating-point type (M3 is integer-only)"),
+    (re.compile(r"\b(?:float|double|half|fp128|x86_fp80)\b"), "floating-point type (scalar CodeGen is integer-only)"),
 ]
 
 MASK64 = (1 << 64) - 1
@@ -185,7 +185,7 @@ def oracle(name: str):
     if name == "ptr_diff_neg.ll":
         return (3 - 10) & 0x7F
 
-    if name == "m10-loop-pointer-bank.ll":
+    if name == "loop-pointer-bank.ll":
         # @walk_sum: p <- (p + 2) + i elements, element j holds 3*j + 1.
         # Count the mismatching sums for the two trip counts (n = 5, n = 3).
         def walk(n):
@@ -196,7 +196,7 @@ def oracle(name: str):
             return total
         return (walk(5) != 95) + (walk(3) != 24)
 
-    if name == "m10-i64-shift.ll":
+    if name == "i64-shift.ll":
         # 18 comparisons: shl/lshr/ashr by {0,1,31,32,63} + variable n=37.
         def s64(x):
             x &= MASK64
@@ -226,7 +226,7 @@ def oracle(name: str):
                      0xFFFFFFFFFFF6E5D4]
         return sum(1 for x, y in zip(got, expected) if x != y)
 
-    if name == "m10-narrow-neg-ext-narrow.ll":
+    if name == "narrow-neg-ext-narrow.ll":
         # 14 cases: n = (0 - trunc(<w>)(x)) at width w, then widened by
         # sext/zext to ow bits and compared against the constant written in
         # the vector.  Inputs and written constants are transcribed from the
@@ -261,7 +261,7 @@ def oracle(name: str):
             bad += e != written
         return bad
 
-    if name == "m10-narrow-extend.ll":
+    if name == "narrow-extend.ll":
         def sdiv_trunc(x, y):
             q = abs(x) // abs(y)
             return -q if (x < 0) != (y < 0) else q

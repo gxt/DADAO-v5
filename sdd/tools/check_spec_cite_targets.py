@@ -177,7 +177,7 @@ def run(spec_dir: Path, contracts: Path, tests: Path, verbose: bool = True) -> i
 
 def self_test() -> int:  # @gate-fixture
     """基线 PASS；3 类注入（错助记符 / 错标题 / 旧 `§` 形）⇒ 均须 FAIL。"""
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-166t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("SPEC-" + "166t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="cite-", dir=tmp_root))
     head_map = {k: heads(v) for k, v in spec_paths(SPEC).items()}

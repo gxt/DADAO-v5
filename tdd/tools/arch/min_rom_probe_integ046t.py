@@ -393,11 +393,11 @@ def _vectors():
                    if in_win(b.get("pc"), (smon, POWER_WINDOW))]
     return check({
         "rc": (rc, 0),
-        "cfx_hmon M3 VEC": (o.get("vec:03:3"), hmon),
-        "cfx_umon M3 VEC (reset)": (o.get("vec:00:3"), UMON_BASE),
-        "cfx_umon M3 SWMODE": (o.get("swmode:00:3"), 3),
-        "cfx_smon M3 VEC (reset)": (o.get("vec:02:3"), SMON_BASE),
-        "cfx_smon M3 SWMODE": (o.get("swmode:02:3"), 3),
+        "cfx_hmon mode3 VEC": (o.get("vec:03:3"), hmon),
+        "cfx_umon mode3 VEC (reset)": (o.get("vec:00:3"), UMON_BASE),
+        "cfx_umon mode3 SWMODE": (o.get("swmode:00:3"), 3),
+        "cfx_smon mode3 VEC (reset)": (o.get("vec:02:3"), SMON_BASE),
+        "cfx_smon mode3 SWMODE": (o.get("swmode:02:3"), 3),
         "smon never executed": (len(smon_blocks), 0),
     })
 

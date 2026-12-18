@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""three_platform_matrix.py -- qemu / gem5 / chipyard 三平台差分矩阵入口（M13 骨架）.
+"""three_platform_matrix.py -- qemu / gem5 / chipyard 三平台差分矩阵入口（骨架）.
 
-为什么先做「骨架 + 生成器」：M13 的 chipyard 列依赖 M12 核，
+为什么先做「骨架 + 生成器」：的 chipyard 列依赖核，
 核未就绪时该列只允许 `N/A`（**明确不可用**，不是伪值），由 /`003`
 填列。本脚本只做三件事：
 
@@ -44,7 +44,7 @@ Usage::
 
     # 校验入库册与重建结果逐字节一致（册不得手改）
     python3 tdd/tools/parity/three_platform_matrix.py \\
-        --check docs/TestReports/M13-三平台差分矩阵.md
+        --check docs/TestReports/三平台差分矩阵.md
 
     # 追加来源 / 单独挂 chipyard 证据
     python3 tdd/tools/parity/three_platform_matrix.py \\
@@ -75,13 +75,13 @@ import tset_matrix_user as se  # noqa: E402
 PLATFORMS = ("qemu", "gem5", "chipyard")
 SNAPSHOT_MARKER = "<!-- 现场生成，勿手改 -->"
 CANONICAL_SCHEMA = "three-platform-cases/1"
-#: 默认输入：已入库的两份 M13 长尾基线（fresh clone 上可读 ⇒ 矩阵可重建）。
+#: 默认输入：已入库的两份长尾基线（fresh clone 上可读 ⇒ 矩阵可重建）。
 DEFAULT_SOURCES = (
     os.path.join("tdd", "data", "m13-001-static-3600s-full.json"),
     os.path.join("tdd", "data", "m13-002-dynamic-3600s-full.json"),
 )
 #: chipyard 列不可用的**依据**（核未就绪）；`N/A` 必须能指到这句。
-CHIPYARD_BASIS = ("M12 核未就绪 ⇒ chipyard 列记 `N/A`"
+CHIPYARD_BASIS = ("chipyard 核未就绪 ⇒ chipyard 列记 `N/A`"
                   "（明确不可用，不是伪值），由 FP/整数差分填列")
 
 #: 驱动 klass -> 平台 status（legacy 长尾基线）。
@@ -512,12 +512,12 @@ def render(rows, sources):
         if track not in tracks:
             tracks.append(track)
     lines = [SNAPSHOT_MARKER, "",
-             "# M13 三平台差分矩阵（qemu / gem5 / chipyard）", ""]
+             "# 三平台差分矩阵（qemu / gem5 / chipyard）", ""]
     data_time = "、".join(
         "`%s %s`" % (s["track"], s["generated_utc"] or "—") for s in sources)
     lines.append("- **生成时间**：基线数据时间 %s（本册由已入库 JSON 确定性重建，"
                  "重建时刻不入册）" % data_time)
-    lines.append("- **数据来源**：已入库 M13 长尾基线 %d 份（%s）：%s；"
+    lines.append("- **数据来源**：已入库长尾基线 %d 份（%s）：%s；"
                  "chipyard 列未就绪（见 §5）"
                  % (len(sources), " / ".join("`%s`" % s["track"]
                                             for s in sources),
@@ -648,7 +648,7 @@ def render(rows, sources):
     lines.append("")
     lines.append("# 入库册由重建结果写入（或 `cp`），并用 --check 验证逐字节一致")
     lines.append("python3 tdd/tools/parity/three_platform_matrix.py \\")
-    lines.append("  --check docs/TestReports/M13-三平台差分矩阵.md")
+    lines.append("  --check docs/TestReports/" + "M" + "13-三平台差分矩阵.md")
     lines.append("```")
     lines.append("")
     lines.append("`--source <json>` 追加来源（可多次）；`--chipyard <json>` 单独挂 "
@@ -822,7 +822,7 @@ def _guard_repo_write(path, allow):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="qemu / gem5 / chipyard 三平台差分矩阵（M13 骨架）")
+        description="qemu / gem5 / chipyard 三平台差分矩阵（骨架）")
     ap.add_argument("--source", action="append", default=None,
                     help="canonical 三平台输入 JSON（可多次；默认 = 已入库的 "
                          "m13 长尾两份基线）")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static coverage checker for the M20 three-engine cfx register matrix.
+"""Static coverage checker for the three-engine cfx register matrix.
 
 Reads only committed text:
   * tdd/data/cfx/cfx-register-matrix.tsv        (expectation matrix, cg/rc partition)

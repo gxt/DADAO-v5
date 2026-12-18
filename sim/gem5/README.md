@@ -1,12 +1,12 @@
 # gem5 组件（gem5）
 
-DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
+DADAO 的 gem5 功能参考。上游基线与补丁序列由
 `一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` +
 `make apply-series` 在 `.work/source/gem5` 建立。
 
 ## 与其它 ISA 的差异盘点（参考）
 
-`gem5-diff-vs-other-isas.md`：只读盘点（M16 历史快照，四组 `atomic/旧时序 CPU` × `{tiny,vast}`）的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。现行 CPU 模型只有 `atomic`（功能）与 `minor`（Vast FS/SE 时序参考）；原时序 CPU 与 wuming-cycle 已退役（历史见 `changelog.md` 与 `gem5-diff-vs-other-isas.md` 头部说明）。
+`gem5-diff-vs-other-isas.md`：只读盘点（历史快照，四组 `atomic/旧时序 CPU` × `{tiny,vast}`）的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。现行 CPU 模型只有 `atomic`（功能）与 `minor`（Vast FS/SE 时序参考）；原时序 CPU 与 wuming-cycle 已退役（历史见 `changelog.md` 与 `gem5-diff-vs-other-isas.md` 头部说明）。
 
 ## 当前状态（B0–B7 全部落地）
 
@@ -51,7 +51,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `escape`/`cfx2rd`/`cfx2rc`（cfxha 保留 6–14/16–31/33–60 ⇒ ILLI；`escape`
   合法 `imms18 ∈ {0,1,2}`（bit1 = 帧选择位：0 = `cg5`、1 = `cg9`）、`imms18[17:2]` SBZ、
   `imms18 = 3` ⇒ ILLI；汇编层 `imms20 ∈ {0,4,8}`，`cg5` 偏移 0/4、`cg9` 偏移恒 0；
-  gem5 模型按旧编码的跟改随 M18 实现任务；`cfx2rd/cfx2rc` 未建模组合 ⇒
+  gem5 模型按旧编码的跟改随实现任务；`cfx2rd/cfx2rc` 未建模组合 ⇒
   CFXREG、`trap` 控制转移 `trapTo`、帧错误 ⇒ CFXESC；`cfx2rd` 目的 `rd0`
   丢弃写不 ILLI）；`fence`（`immu18[17:12]` SBZ、`pred/succ` 六位掩码、
   `cfxha=0` = all cfx、`pred=succ=0` 合法 no-op，`ordering()` 为平台接入点）；
@@ -519,7 +519,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   `SYS_WRITEC`/`SYS_WRITE0` 无返回，`rd8` 写无返回保留标记 `0xdeadbeef`
   （QEMU 同模式对照）；`SYS_TICKFREQ` 返回 `1e9` ticks/s，`SYS_ELAPSED`
   与之共用同一 `ticksPerSecond = 1e9` 基准（`floor(curTick() * 1e9 /
-  sim_clock::Frequency)`，128 位中间量、64 位结果；M11 用户裁定基线，
+  sim_clock::Frequency)`，128 位中间量、64 位结果；用户裁定基线，
   spec 只写「ticks/秒」）。
 - **CLI**：`--kernel`（必填）、`--bootrom`、`--semihost {on,off}`
   （**默认 `off`**，需显式开启，见下节）、`--semihost-argv`/`--semihost-arg`、
@@ -558,7 +558,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   BootROM `0xffff_ffff_0000` **恰好 64 KiB**（读/取指；写 ⇒ ILLI），复位
   `0xffff_ffff_0000`（= 起始）；PA RAM `[0, 1 GiB)`；十个核内 SRAM
   （内部偏移均为 `0x3ff_0000_0000`）：umon `0x03ff_0000_0000` /
-  smon `0x0bff_0000_0000`（保留，M11 不启动）/ hmon `0x0fff_0000_0000`
+  smon `0x0bff_0000_0000`（保留，不启动）/ hmon `0x0fff_0000_0000`
   各 64 KiB，ptw `0x13ff_0000_0000` / cache `0x17ff_0000_0000` /
   hart `0x3fff_0000_0000` / cfx_pmem `0x83ff_0000_0000` /
   uart `0xf7ff_0000_0000` / time `0xfbff_0000_0000` /
@@ -739,7 +739,7 @@ DADAO 的 gem5 功能参考（M11）。上游基线与补丁序列由
   按 **gem5 进程 cwd** 解析；需要隔离就显式设 `files_root_dir`）；时间
   （`SYS_CLOCK`/`SYS_TIME`）取**模拟时基**（`BaseSemihosting.time` 基准，默认
   2009-01-01，加模拟 tick；**不读宿主挂钟**），`SYS_ELAPSED`/`SYS_TICKFREQ` 同用
-  模拟 tick（1e9 基准，M11 裁定）；`SYS_SYSTEM` 默认 **deny**（`EPERM`、不执行
+  模拟 tick（1e9 基准，裁定）；`SYS_SYSTEM` 默认 **deny**（`EPERM`、不执行
   宿主命令），只有 `--semihost-system native` 才 `std::system()` 执行。
 - **默认关**：`configs/dadao/se.py`（仅 `--cpu-type minor` 提供该选项）与
   `configs/dadao/fs.py` 的 `--semihost` 默认都是 **`off`**（与 gem5 上游

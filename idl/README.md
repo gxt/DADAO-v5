@@ -7,7 +7,7 @@
 | `SimRISC-01.idl`…`SimRISC-12.idl` | 每册一个；每条指令一段以 `# id:` 开头的 operation（id 与 `sdd/data/opcodes.yaml` 一致） |
 | `lib/fp.idl` | 浮点语义库（ft/binary32 族移植 UDB `fp.idl`；fo/binary64 族按 IEEE 754-2019 自写） |
 | `tools/idl_render.py` | 渲染器 + 门控：按 `# id:` 切分 → 填 `sdd/spec/` 的 `<!-- IDL:<id> BEGIN/END -->` 标记 → `--check` 逐字节比对 |
-| `tools/idl_subset_stats.py` | 语法构造现场统计 + 两份盘点文档的校验（`--check`）：M17 前端实现口径的机械真源 |
+| `tools/idl_subset_stats.py` | 语法构造现场统计 + 两份盘点文档的校验（`--check`）：前端实现口径的机械真源 |
 | `tools/idl_parser.py` | IDL 子集解析器（Python 标准库）：`.idl` → AST + 构造签名门控（`--check`/`--update`/`--self-test`） |
 | `tools/idl_check_anchor.py` | 执行器「依据锁」门控：`.idl` operation 正文 + `lib/*.idl` 文件 sha256 + `@sem` 实现函数名 ↔ `data/exec_anchor.toml`（`--check`/`--update`/`--self-test`） |
 | `tools/idl_exec.py` | 执行器核心：四寄存器组 / 48 位地址 / 大端存储 / ELF 加载 / 最小 `trap`·`escape`；编码取 `sdd/data/opcodes.yaml`，语义按各 `.idl` 的 operation 正文 |
@@ -59,21 +59,21 @@ python3 idl/tools/idl_check_trace.py --images <dir> --bootrom <img>
                                      # `tdd/inst` 载体的逐指令 trace 差分（≥20 例）
 ```
 
-**M17 前端实现前先读** [`docs/syntax-subset.md`](docs/syntax-subset.md)（用到哪些语法构造）与 [`docs/width-rules.md`](docs/width-rules.md)（宽度/符号规则 + 已定义语义清单）。
+**前端实现前先读** [`docs/syntax-subset.md`](docs/syntax-subset.md)（用到哪些语法构造）与 [`docs/width-rules.md`](docs/width-rules.md)（宽度/符号规则 + 已定义语义清单）。
 
-**M17 解析器**（`tools/idl_parser.py`）只实现 `docs/syntax-subset.md` §10 的「必须覆盖」；§8 的未使用构造一律显式报错。它**不做语义**（不求值、不推导宽度）：字面量的位宽标注与原文留档，原 `U04`–`U10` 已由语言规范册 §1.1 定义。
+**解析器**（`tools/idl_parser.py`）只实现 `docs/syntax-subset.md` §10 的「必须覆盖」；§8 的未使用构造一律显式报错。它**不做语义**（不求值、不推导宽度）：字面量的位宽标注与原文留档，原 `U04`–`U10` 已由语言规范册 §1.1 定义。
 
-**M17 执行器核心**（`tools/idl_exec.py`）只有两处外部真源：编码读 `sdd/data/opcodes.yaml`（opc/mask/字段位域），机器几何与运行布局读 `tdd/tools/lib/machine_profile.py`；每条 operation 的语义按 `.idl` 正文实现（函数上方注明 id 与出处册）。驱动与判据在 `tools/`：`idl_qemu_state.py`（QEMU 入口态/末态观测面）、`idl_exec_parity.py`（`tdd/inst` 载体的最终架构状态/退出码差分）、`idl_exec_trace.py` / `idl_qemu_trace.py` / `idl_check_trace.py`（逐指令 trace 与 QEMU 按 PC 对齐差分，格式见 [`docs/trace-format.md`](docs/trace-format.md)）。
+**执行器核心**（`tools/idl_exec.py`）只有两处外部真源：编码读 `sdd/data/opcodes.yaml`（opc/mask/字段位域），机器几何与运行布局读 `tdd/tools/lib/machine_profile.py`；每条 operation 的语义按 `.idl` 正文实现（函数上方注明 id 与出处册）。驱动与判据在 `tools/`：`idl_qemu_state.py`（QEMU 入口态/末态观测面）、`idl_exec_parity.py`（`tdd/inst` 载体的最终架构状态/退出码差分）、`idl_exec_trace.py` / `idl_qemu_trace.py` / `idl_check_trace.py`（逐指令 trace 与 QEMU 按 PC 对齐差分，格式见 [`docs/trace-format.md`](docs/trace-format.md)）。
 
-**M17 执行器补齐**：`tools/idl_exec.py` 现覆盖 `tdd/inst` 的 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（访存四组与多元素、条件赋值、RAS 压弹栈、`call` 寄存器形式、`fence`）；未注册的 id 仍显式 `ExecError`，其余册按后续批次扩建与收口。
+**执行器补齐**：`tools/idl_exec.py` 现覆盖 `tdd/inst` 的 `00`/`01`/`02`/`05`/`06`/`11` 六册全部镜像（访存四组与多元素、条件赋值、RAS 压弹栈、`call` 寄存器形式、`fence`）；未注册的 id 仍显式 `ExecError`，其余册按后续批次扩建与收口。
 
-**M17 执行器补齐（续）**：`04` 整册（八元算术/位操作）、`12-misc` 整册（`lr`/`sc` 原子、`swym`、`ctlz`/`cttz`/`ctpop`）与 00 册 `atomic_rmw` 载体全部纳入主清单；原子按 `SimRISC-12 §1` 实现「精确地址 + 访问宽度」保留键、窄读保高位、异常进入清标记（单 hart 口径，`ISS-440` 的多 hart 清除不建模），`swym` 为 no-op。
+**执行器补齐（续）**：`04` 整册（八元算术/位操作）、`12-misc` 整册（`lr`/`sc` 原子、`swym`、`ctlz`/`cttz`/`ctpop`）与 00 册 `atomic_rmw` 载体全部纳入主清单；原子按 `SimRISC-12 §1` 实现「精确地址 + 访问宽度」保留键、窄读保高位、异常进入清标记（单 hart 口径，`ISS-440` 的多 hart 清除不建模），`swym` 为 no-op。
 
-**M17 执行器补齐（窄位宽 ALU）**：`08`/`09`/`10` 三册（32/16/8 位算术、比较、乘除余、移位/循环/反转）与 `03` 剩余 6 个镜像全部纳入主清单，`pending` 清零（主清单 222）；窄位宽按 `.idl` 正文的 size 截断 + `.s`/`.u` 符号/零扩展实现，orri/orrr 共用参数化路径（移位量取 `immu6` 或 `rdHD` 低位）。
+**执行器补齐（窄位宽 ALU）**：`08`/`09`/`10` 三册（32/16/8 位算术、比较、乘除余、移位/循环/反转）与 `03` 剩余 6 个镜像全部纳入主清单，`pending` 清零（主清单 222）；窄位宽按 `.idl` 正文的 size 截断 + `.s`/`.u` 符号/零扩展实现，orri/orrr 共用参数化路径（移位量取 `immu6` 或 `rdHD` 低位）。
 
-**M17 执行器补齐（浮点，阶段二）**：`07-floating-point` 整册 **50 个 op**（转换 18 / 算术 12 / 比较 4 / 符号 4 / minmax 4 / 分类 2 / 取整 2 / 开方 2 / fma 2）纳入主清单；执行器只做薄封装（合法性、`rf0[33:32]` 或 `immu6` 六档取舍入方向、ft 窄写/fo 整写、标志 sticky 并入 FCSR），值与标志由 `tools/idl_fp.py` 给出 ⇒ `SEMANTICS` **263/263**（`sdd/data/opcodes.yaml` 全覆盖）、主清单 **272**。
+**执行器补齐（浮点，阶段二）**：`07-floating-point` 整册 **50 个 op**（转换 18 / 算术 12 / 比较 4 / 符号 4 / minmax 4 / 分类 2 / 取整 2 / 开方 2 / fma 2）纳入主清单；执行器只做薄封装（合法性、`rf0[33:32]` 或 `immu6` 六档取舍入方向、ft 窄写/fo 整写、标志 sticky 并入 FCSR），值与标志由 `tools/idl_fp.py` 给出 ⇒ `SEMANTICS` **263/263**（`sdd/data/opcodes.yaml` 全覆盖）、主清单 **272**。
 
-**M17 cfx 权限轴**：执行器补齐两轴权限掩码的三条拒绝路径——`cfx2rd`/`cfx2rc` 查目标 cfx 的 `cg3[CG3_REG]`、`trap` 查 `cg3[CG3_TRAP]`（既有）、**直接跳转/取指进入其它 cfx** 查目标 cfx 的 `cg3[CG3_EXE]`（`idl_exec.py` 的 `_check_cfxexe`）；位索引 = 源 cfx（当前 `cfx_code`）、自身位忽略。拒绝 ⇒ `CFXPERM`（`1<<7`，ADR-0062 扁平位图：**不置任何子原因**，`[63:32]` 全 0），`cause_info` = 触发指令地址（cfxexe = **目标 IP**，`sdd/spec/DADAO-12 §4.1`）。新增 2 个载体（`cfxreg`/`cfxtrap` 拒绝各一）⇒ 主清单 **274**。`cfxmem`（cfx SRAM/MMIO 窗口）不在本任务、单列。ADR-0062 D3 同时删除 `[57] NONPTW`：IDL 的 `CFXMEM` 也只置 `1<<1`（`cause_info` = 被访问的核内地址，D4）。**平台现状**：IDL/QEMU/gem5 均按扁平编码且 `cause_info`=地址（`ISS-469` 已修）；**chipyard 仍红**（`DIV-07`：hypv 无来源掩码判权，等）。
+**cfx 权限轴**：执行器补齐两轴权限掩码的三条拒绝路径——`cfx2rd`/`cfx2rc` 查目标 cfx 的 `cg3[CG3_REG]`、`trap` 查 `cg3[CG3_TRAP]`（既有）、**直接跳转/取指进入其它 cfx** 查目标 cfx 的 `cg3[CG3_EXE]`（`idl_exec.py` 的 `_check_cfxexe`）；位索引 = 源 cfx（当前 `cfx_code`）、自身位忽略。拒绝 ⇒ `CFXPERM`（`1<<7`，ADR-0062 扁平位图：**不置任何子原因**，`[63:32]` 全 0），`cause_info` = 触发指令地址（cfxexe = **目标 IP**，`sdd/spec/DADAO-12 §4.1`）。新增 2 个载体（`cfxreg`/`cfxtrap` 拒绝各一）⇒ 主清单 **274**。`cfxmem`（cfx SRAM/MMIO 窗口）不在本任务、单列。ADR-0062 D3 同时删除 `[57] NONPTW`：IDL 的 `CFXMEM` 也只置 `1<<1`（`cause_info` = 被访问的核内地址，D4）。**平台现状**：IDL/QEMU/gem5 均按扁平编码且 `cause_info`=地址（`ISS-469` 已修）；**chipyard 仍红**（`DIV-07`：hypv 无来源掩码判权，等）。
 
 **执行器「依据锁」**：`data/exec_anchor.toml` 锁住 `tools/idl_exec.py` 每条 `@sem` 实现所依据的 operation 正文（`# id:` 行起、至下一条之前，切分复用 `tools/idl_render.py`）与 `idl/lib/*.idl` 文件全文；判据 = 集合相等（条数现场派生）+ sha 逐条命中 + `impl` 在 `@sem` 注册里。**改 `.idl`（含 `lib/*.idl`，FP 语义在库里）⇒ 必须 `--update`**，并在评审里说明对应实现是否跟改；不跟改也要显式更新，让「正文变了、实现没动」在 diff 里可见。
 

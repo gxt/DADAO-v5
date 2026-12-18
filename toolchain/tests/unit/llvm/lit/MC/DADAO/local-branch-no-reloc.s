@@ -2,7 +2,7 @@
 @@ interposed, so a PC-relative branch/call to a same-section STB_LOCAL /
 @@ temporary symbol is folded into the immediate and adds NO relocation
 @@ (the rule is "linker-visible" only -- forcing a relocation here
-@@ would bloat every local loop and break the raw-bin M1 pipeline,
+@@ would bloat every local loop and break the raw-bin pipeline,
 @@ contract-elf.md).
 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %s -o %t.o

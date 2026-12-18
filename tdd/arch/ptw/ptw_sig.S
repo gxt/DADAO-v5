@@ -190,32 +190,32 @@ __TEST_BEGIN
 	INVAL_ALL
 
 	@@ 数据页（经 VA = PA + 2 TiB 写入；与 QEMU 载体的 magic 相同）
-	set.rd	rd5, M1
+	set.rd	rd5, MARK1
 	STV	rd5, VA_DA
-	set.rd	rd5, M2
+	set.rd	rd5, MARK2
 	STV	rd5, VA_DB
-	set.rd	rd5, M3
+	set.rd	rd5, MARK3
 	STV	rd5, VA_DC
-	set.rd	rd5, M4
+	set.rd	rd5, MARK4
 	STV	rd5, VA_DD
 
 .if PTW_CASE == 1
 	@@ ---- 001：首次访问缺页步进+填充，第二次命中 ----
 	LDV	rd5, 0
-	__VERIFY_RD	1, rd5, M1
+	__VERIFY_RD	1, rd5, MARK1
 	LDV	rd6, 0
-	__VERIFY_RD	2, rd6, M1
+	__VERIFY_RD	2, rd6, MARK1
 	__EXIT	0
 
 .elseif PTW_CASE == 2
 	@@ ---- 002：命中不重读 PTE（改 PPN 后仍读旧 PA）----
 	SIG_BEGIN	TEST_BUF, 3
 	LDV	rd5, 0
-	__VERIFY_RD	4, rd5, M1
+	__VERIFY_RD	4, rd5, MARK1
 	SIGUPD	rd5
 	EDIT_L2	0, PTE_DB_A0D0
 	LDV	rd6, 0
-	__VERIFY_RD	5, rd6, M1
+	__VERIFY_RD	5, rd6, MARK1
 	SIGUPD	rd6
 	READ_L2	rd7, 0
 	__VERIFY_RD	6, rd7, PTE_DB_A0D0
@@ -226,34 +226,34 @@ __TEST_BEGIN
 .elseif PTW_CASE == 3
 	@@ ---- 003：invalid + scope=VA 只删包含 start 的条目 ----
 	LDV	rd5, 0
-	__VERIFY_RD	8, rd5, M1
+	__VERIFY_RD	8, rd5, MARK1
 	LDV	rd6, VA1
-	__VERIFY_RD	9, rd6, M2
+	__VERIFY_RD	9, rd6, MARK2
 	EDIT_L2	0, PTE_DC_A0D0
-	EDIT_L2	1, PTE_DD		@@ 若重走页表会读到 M4
+	EDIT_L2	1, PTE_DD		@@ 若重走页表会读到 MARK4
 	TLB_START	0x40			@@ 落在 X 页内（非页首）
 	TLB_CTL	CTL_INVALID_VA
 	LDV	rd5, 0
-	__VERIFY_RD	10, rd5, M3
+	__VERIFY_RD	10, rd5, MARK3
 	LDV	rd6, VA1
-	__VERIFY_RD	11, rd6, M2
+	__VERIFY_RD	11, rd6, MARK2
 	__EXIT	0
 
 .elseif PTW_CASE == 4
 	@@ ---- 004：invalid + range 只失效相交者；range&&size=0 / scope=11 ⇒ CFXREG ----
 	LDV	rd5, 0
-	__VERIFY_RD	12, rd5, M1
+	__VERIFY_RD	12, rd5, MARK1
 	LDV	rd6, VA1
-	__VERIFY_RD	13, rd6, M2
+	__VERIFY_RD	13, rd6, MARK2
 	EDIT_L2	0, PTE_DC_A0D0
-	EDIT_L2	1, PTE_DD		@@ 若重走页表会读到 M4
+	EDIT_L2	1, PTE_DD		@@ 若重走页表会读到 MARK4
 	TLB_START	0x8000			@@ 区间 [0x8000,0x10000) 只与 X 相交
 	TLB_SIZE	0x8000
 	TLB_CTL	CTL_INVALID_RANGE
 	LDV	rd5, 0
-	__VERIFY_RD	14, rd5, M3
+	__VERIFY_RD	14, rd5, MARK3
 	LDV	rd6, VA1
-	__VERIFY_RD	15, rd6, M2
+	__VERIFY_RD	15, rd6, MARK2
 	@@ range && size = 0 ⇒ CFXREG（TLB-24）
 	ARM_FAULT	c4a_ok
 	TLB_START	0
@@ -275,77 +275,77 @@ c4b_ok:
 	EDIT_L2	1, PTE_DB_A0D0
 	INVAL_ALL
 	LDV	rd5, 0
-	__VERIFY_RD	18, rd5, M1
+	__VERIFY_RD	18, rd5, MARK1
 	LDV	rd6, VA1
-	__VERIFY_RD	19, rd6, M2
+	__VERIFY_RD	19, rd6, MARK2
 	EDIT_L2	0, PTE_DC_A0D0
 	EDIT_L2	1, PTE_DD
 	TLB_START	0x3ffffffff000
 	TLB_SIZE	0x1000
 	TLB_CTL	CTL_INVALID_ALL
 	LDV	rd5, 0
-	__VERIFY_RD	20, rd5, M3
+	__VERIFY_RD	20, rd5, MARK3
 	LDV	rd6, VA1
-	__VERIFY_RD	21, rd6, M4
+	__VERIFY_RD	21, rd6, MARK4
 	__EXIT	0
 
 .elseif PTW_CASE == 5
 	@@ ---- 005：ASID_ANY / G ----
 	LDV	rd5, 0
-	__VERIFY_RD	18, rd5, M1
+	__VERIFY_RD	18, rd5, MARK1
 	LDV	rd6, VA1
-	__VERIFY_RD	19, rd6, M2
+	__VERIFY_RD	19, rd6, MARK2
 	EDIT_L2	0, PTE_DC_A0D0
 	EDIT_L2	1, PTE_DB_G_NEW
 	@@ (a) ASID_ANY = 0：G=0 的条目删、G=1 的保留
 	TLB_CTL	CTL_INVALID_ALL_NOANY
 	LDV	rd5, 0
-	__VERIFY_RD	20, rd5, M3
+	__VERIFY_RD	20, rd5, MARK3
 	LDV	rd6, VA1
-	__VERIFY_RD	21, rd6, M2
+	__VERIFY_RD	21, rd6, MARK2
 	@@ (b) ASID_ANY = 1：两者都删
 	TLB_CTL	CTL_INVALID_ALL
 	LDV	rd5, 0
-	__VERIFY_RD	22, rd5, M3
+	__VERIFY_RD	22, rd5, MARK3
 	LDV	rd6, VA1
-	__VERIFY_RD	23, rd6, M4
+	__VERIFY_RD	23, rd6, MARK4
 	@@ (c) G 跨 ASID：ASID 0 填 G 条目，ASID 1 仍命中
 	EDIT_L2	0, PTE_DA_A0D0
 	EDIT_L2	1, PTE_DB_G
 	TLB_CTL	CTL_INVALID_ALL
 	LDV	rd6, VA1
-	__VERIFY_RD	24, rd6, M2
+	__VERIFY_RD	24, rd6, MARK2
 	set.rd	rd6, 1
 	cfx2rc	cfx_ptw, cg12, rc1, rd6		@@ tlb_asid = 1
 	EDIT_L2	0, PTE_DC_A0D0
 	LDV	rd6, VA1
-	__VERIFY_RD	25, rd6, M2
+	__VERIFY_RD	25, rd6, MARK2
 	LDV	rd5, 0
-	__VERIFY_RD	26, rd5, M3
+	__VERIFY_RD	26, rd5, MARK3
 	__EXIT	0
 
 .elseif PTW_CASE == 6
 	@@ ---- 006：clean 原子 OR 回写 A/D 且保留条目；invalid 不回写且删除 ----
 	SIG_BEGIN	TEST_BUF, 3
 	LDV	rd5, 0
-	__VERIFY_RD	28, rd5, M1
+	__VERIFY_RD	28, rd5, MARK1
 	READ_L2	rd6, 0
 	__VERIFY_RD	29, rd6, PTE_DA_A0D0
 	SIGUPD	rd6
 	@@ store 让 D 挂起（访问本身不回写；clean 才 OR 回写 A/D）
-	set.rd	rd5, M4
+	set.rd	rd5, MARK4
 	STV	rd5, 0
 	TLB_START	0
 	TLB_CTL	CTL_CLEAN_VA
 	READ_L2	rd6, 0
 	__VERIFY_RD	30, rd6, PTE_DA_A1D1
 	SIGUPD	rd6
-	@@ clean 保留条目：改 L2 后仍读旧 PA 的数据（DA 已是 M4）
+	@@ clean 保留条目：改 L2 后仍读旧 PA 的数据（DA 已是 MARK4）
 	EDIT_L2	0, PTE_DC_A0D0
 	LDV	rd6, 0
-	__VERIFY_RD	31, rd6, M4
+	__VERIFY_RD	31, rd6, MARK4
 	@@ invalid 不回写 A/D：对 Y 做 store（D 挂起）后 invalid
-	set.rd	rd5, M4
+	set.rd	rd5, MARK4
 	STV	rd5, VA1
 	TLB_START	VA1
 	TLB_CTL	CTL_INVALID_VA
@@ -354,7 +354,7 @@ c4b_ok:
 	SIGUPD	rd6
 	EDIT_L2	1, PTE_DC_A0D0
 	LDV	rd6, VA1
-	__VERIFY_RD	33, rd6, M3
+	__VERIFY_RD	33, rd6, MARK3
 	SIG_DUMP	TEST_BUF, 3
 	__EXIT	0
 
@@ -362,8 +362,8 @@ c4b_ok:
 	@@ ---- 007：flush 回写 A/D 并删除（ADWBFAIL 不做用例，DIV-04）----
 	SIG_BEGIN	TEST_BUF, 2
 	LDV	rd5, 0
-	__VERIFY_RD	36, rd5, M1
-	set.rd	rd5, M3
+	__VERIFY_RD	36, rd5, MARK1
+	set.rd	rd5, MARK3
 	STV	rd5, 0
 	TLB_START	0
 	TLB_CTL	CTL_FLUSH_VA
@@ -372,7 +372,7 @@ c4b_ok:
 	SIGUPD	rd6
 	EDIT_L2	0, PTE_DB_A0D0
 	LDV	rd6, 0
-	__VERIFY_RD	38, rd6, M2
+	__VERIFY_RD	38, rd6, MARK2
 	SIGUPD	rd6
 	SIG_DUMP	TEST_BUF, 2
 	__EXIT	0
@@ -380,36 +380,36 @@ c4b_ok:
 .elseif PTW_CASE == 8
 	@@ ---- 008：写 PTBR（同值/异值）、ASID、ptw_enable=1 均不隐含失效 ----
 	LDV	rd5, 0
-	__VERIFY_RD	40, rd5, M1
+	__VERIFY_RD	40, rd5, MARK1
 	@@ 同值 PTBR
 	set.rd	rd6, PT_L1
 	cfx2rc	cfx_ptw, cg9, rc0, rd6
 	LDV	rd5, 0
-	__VERIFY_RD	41, rd5, M1
-	@@ 异值 PTBR：若失效会重走 L1B ⇒ 读到 DB 的 M2
+	__VERIFY_RD	41, rd5, MARK1
+	@@ 异值 PTBR：若失效会重走 L1B ⇒ 读到 DB 的 MARK2
 	set.rd	rd6, PT_L1B
 	cfx2rc	cfx_ptw, cg9, rc0, rd6
 	LDV	rd5, 0
-	__VERIFY_RD	42, rd5, M1
+	__VERIFY_RD	42, rd5, MARK1
 	@@ ASID / ptw_enable 写
 	set.rd	rd6, 0
 	cfx2rc	cfx_ptw, cg12, rc1, rd6
 	LDV	rd5, 0
-	__VERIFY_RD	43, rd5, M1
+	__VERIFY_RD	43, rd5, MARK1
 	set.rd	rd6, 1
 	cfx2rc	cfx_ptw, cg8, rc8, rd6
 	LDV	rd5, 0
-	__VERIFY_RD	44, rd5, M1
+	__VERIFY_RD	44, rd5, MARK1
 	@@ 显式 invalid 才让 PTBR 生效
 	INVAL_ALL
 	LDV	rd6, 0
-	__VERIFY_RD	45, rd6, M2
+	__VERIFY_RD	45, rd6, MARK2
 	__EXIT	0
 
 .elseif PTW_CASE == 9
 	@@ ---- 009：ptw_enable=0 ⇒ 只置 CFXMEM（无高位位图）+ info=访存地址；TLB 旁路 ----
 	LDV	rd5, 0
-	__VERIFY_RD	46, rd5, M1
+	__VERIFY_RD	46, rd5, MARK1
 	set.rd	rd6, 0
 	cfx2rc	cfx_ptw, cg8, rc8, rd6		@@ PTW off
 	ARM_FAULT	c9_ok
@@ -458,7 +458,7 @@ c10b_ok:
 	INVAL_ALL
 	ARM_FAULT	c11a_ok
 c11a_fault:
-	set.rd	rd5, M2
+	set.rd	rd5, MARK2
 	STV	rd5, 0
 c11a_ok:
 	READ_CAUSE	rd5
@@ -502,14 +502,14 @@ c11d_ok:
 .elseif PTW_CASE == 12
 	@@ ---- 012：改 PTE 不失效仍读旧页；invalid+VA 后才生效 ----
 	LDV	rd5, 0
-	__VERIFY_RD	58, rd5, M1
+	__VERIFY_RD	58, rd5, MARK1
 	EDIT_L2	0, PTE_DB_A0D0
 	LDV	rd5, 0
-	__VERIFY_RD	59, rd5, M1
+	__VERIFY_RD	59, rd5, MARK1
 	TLB_START	0
 	TLB_CTL	CTL_INVALID_VA
 	LDV	rd6, 0
-	__VERIFY_RD	60, rd6, M2
+	__VERIFY_RD	60, rd6, MARK2
 	__EXIT	0
 
 .elseif PTW_CASE == 13
@@ -531,12 +531,12 @@ c11d_ok:
 	set.rd	rd6, PT_L1B
 	cfx2rc	cfx_ptw, cg9, rc0, rd6
 
-	@@ cfx_pmem SRAM 窗口：写 M1、读回（不经页表）
-	set.rd	rd5, M1
+	@@ cfx_pmem SRAM 窗口：写 MARK1、读回（不经页表）
+	set.rd	rd5, MARK1
 	STV	rd5, PMEM_SRAM
 	LDV	rd6, PMEM_SRAM
-	__VERIFY_RD	2, rd6, M1
-	@@ 先记录回读值（槽 0 = M1）；`INVAL_ALL` 会覆写 rd6（`CTL_INVALID_ALL`）
+	__VERIFY_RD	2, rd6, MARK1
+	@@ 先记录回读值（槽 0 = MARK1）；`INVAL_ALL` 会覆写 rd6（`CTL_INVALID_ALL`）
 	SIGUPD	rd6
 
 	@@ 还原恒等表：签名区/后续访存都靠它

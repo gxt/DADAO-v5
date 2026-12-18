@@ -1,8 +1,8 @@
 # DADAO Tiny host tool (`dadao_tsi_host`)
 
-M19 `infra-003`：Kaiwu-Tiny 的宿主侧工具——经 TSI 装载镜像、放核，并按
+ Kaiwu-Tiny 的宿主侧工具——经 TSI 装载镜像、放核，并按
 semihosting-over-tohost 协议服务 guest 的 `SYS_*` 请求。协议真源是
-`sdd/spec/Kaiwu-测试机运行环境.md`（、）与 `sdd/contracts/contract-semihosting.md`；
+`sdd/spec/Kaiwu-测试机运行环境.md` 与 `sdd/contracts/contract-semihosting.md`；
 本目录只做实现，不改 fesvr、不改组件补丁。
 
 ## 构建

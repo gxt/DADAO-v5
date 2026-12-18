@@ -1,7 +1,7 @@
 # gem5 实现与其它 ISA 的差异盘点（结论索引）
 
 > **性质**：gem5 实现差异盘点的**结论汇总**（只读分析的产出），**不是实现判据**——判据在 `sdd/spec/` 与 `sdd/contracts/`。逐条原文（两侧 `文件:行号` + 影响组合 + 优先级）留档在 `.tao/`（该次盘点任务书）。
-> **状态（2026-12-16 用户裁定）**：本文是 **M16/M17 历史快照**。gem5 不再维护 wuming-cycle 与旧时序 CPU（原时序 CPU 类已删除，`--cpu-type` 现只有 `atomic` 功能与 `minor` 结构时序）；文中「四组（`atomic/timing` × `tiny/vast`）」中的两组 timing 描述与 D16/D17 的 timing 旁路均为历史记录，不代表现行实现或判据。
+> **状态（2026-12-16 用户裁定）**：本文是 **/ 历史快照**。gem5 不再维护 wuming-cycle 与旧时序 CPU（原时序 CPU 类已删除，`--cpu-type` 现只有 `atomic` 功能与 `minor` 结构时序）；文中「四组（`atomic/timing` × `tiny/vast`）」中的两组 timing 描述与 D16/D17 的 timing 旁路均为历史记录，不代表现行实现或判据。
 > **对照物**：其它 ISA 在 gem5 中的实现——主参照 `src/arch/riscv/**`，强参照 `arm/**`，补参照 `x86`/`mips`/`power`/`sparc`。
 > **范围**：**历史 2 个 CPU 类型 × 2 个机型 = 4 组**（历史 `atomic/timing` × `--profile {tiny,vast}`；现行只剩 `atomic/minor` 两类，见 `README.md`）。
 > **整改权**：由用户逐项决定；本页只做索引与分流。
@@ -50,7 +50,7 @@
 - D24 [配置⑫] `configs/dadao/se.py:285`（SE semihosting 只在 timing 分支生效，且 `:186-205` 在 atomic 下显式拒绝 `--semihost`（入表 `:195`、`parser.error` `:204`））↔ `src/arch/riscv/semihosting.hh:55`（semihosting 对象与 CPU 型号无关，FS/SE 均可挂）｜ atomic×SE ｜ P2
 - D25 [配置⑪] `configs/dadao/fs.py:113-200`（无 `--num-threads`，`system.multi_thread` 从不置位）↔ `configs/common/Options.py:114` ｜ FS 两组 ｜ P2
 
-### 五、四组配置逐一说明（M16 历史快照）
+### 五、四组配置逐一说明（历史快照）
 
 - **tiny × atomic**：CPU=`DadaoFsAtomicSimpleCPU`（`src/arch/dadao/DadaoFsCPU.py:7`）+`DadaoFsMMU/FsTLB`。**共用代码+参数**：与旧 tiny×timing 同一执行核、同一 TLB、同一 Workload，只换 CPU 模型与内存系统。访存：数据走 `xc->readMem/writeMem` 原子包过 `SystemXBar`→`SimpleMemory`（`configs/dadao/fs.py:360`），取指同路；无 cache。机型参数：64 KiB BootROM + 8 MiB SRAM + 64 KiB hmon、页 64 KiB（`src/arch/dadao/page_size.hh:18`），来自 `configs/dadao/fs.py:70-84` 且与 TLB Param 默认值重复（D08）。MMU：identity + ROM/SRAM/hmon 段检查（`src/arch/dadao/fs_tlb.cc:17-72`），**无 entry、无 PTW、`demapPage` 空**。差异：无 stage2/PMP/walker/serialize；故障直入 tiny cfx3 hmon（`src/arch/dadao/fs_machine.cc:113`），不经 gem5 异常框架。
 - **tiny × timing（已退役）**：当时 CPU=旧时序类（`configs/dadao/se.py`），`system.cpu.mmu = DadaoFsMMU` ⇒ 共用代码+参数。访存：取指经 `NoncoherentXBar`+`SimpleMemory` 真实计时；数据 functional，ld/st 周期靠 `sdd/data/wuming-cycles.yaml`；PTW 本来就没有 walker，0 延迟无意义（D17 只在 vast 侧成立）。现行由 `atomic`（功能）与 `minor`（结构时序）替代。

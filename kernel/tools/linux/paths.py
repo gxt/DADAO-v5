@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve the Linux component's runtime paths from the manifests.
 
-Single source of truth for every M14 Linux script (``kernel/tools/linux/**``): the
+Single source of truth for every Linux script (kernel/tools/linux/**): the
 source / build / initramfs trees are derived from
 ``一级 .manifests.toml 的 [[component]] 段`` (``work_root`` + the ``linux`` entry) and the
 toolchain binaries from ``userland/.manifests.toml 的 [install_dirs]`` (ADR-0016 D3/D4).

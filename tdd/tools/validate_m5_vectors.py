@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the M5 (SEE / semihosting) L3 execution vectors under
+"""Validate the (SEE / semihosting) L3 execution vectors under
 ``tdd/arch/umon/`` (moved from ``toolchain/tests/unit/llvm/codegen/m5/``).
 
 This is the **independent oracle** required by sdd/process/Process-05 / and the

@@ -122,7 +122,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-echo "== D. M12 判据 = engine parity（picolibc 逐例状态与 qemu 一致）"
+echo "== D. 判据 = engine parity（picolibc 逐例状态与 qemu 一致）"
 # 用户 2026-11-14 裁定：判据不是「全绿」（qemu 自己也 1 fail + 4 blocked），
 # 而是 (i) 逐例状态差集 = 0；(ii) qemu 侧既有缺口登记在册、不计到 chipyard；
 # (iii) host timeout 属 budget 结果，单列且不计入「chipyard 独有失败」。

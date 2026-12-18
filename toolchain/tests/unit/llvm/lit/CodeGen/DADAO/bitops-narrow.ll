@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M9): narrow (i32/i16/i8) bit counts are ONE instruction.
+; : narrow (i32/i16/i8) bit counts are ONE instruction.
 ;
 ; The `immu6 hd` operand of ctlz/cttz/ctpop is the *valid-bit upper bound*
 ; (contract-isa.md), so `hd = 7/15/31` makes the instruction operate

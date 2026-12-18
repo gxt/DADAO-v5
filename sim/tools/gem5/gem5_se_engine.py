@@ -475,7 +475,7 @@ def run_gem5_se(elf, outdir, *, gem5, config, timeout, argv=(),
                 pass
 
     # `sim_args` are simulator/configuration options of an individual case
-    # (e.g. raise-race needs more thread contexts than the default, ISS-m20-380);
+    # (e.g. raise-race needs more thread contexts than the default);
     # they are never a corpus expectation and the default run passes none.
     # The longrace orchestrator picks the SE CPU model for its atomic/minor
     # members through this opt-in environment variable (no default change).

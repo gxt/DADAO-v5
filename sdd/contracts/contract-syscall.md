@@ -1,20 +1,20 @@
-# Linux syscall 映射合约（M8 用户态映射 + M14 内核侧接口）
+# Linux syscall 映射合约（用户态映射 + 内核侧接口）
 
-> **版本：0.9.5**（随 ABI 册 `DADAO-21` 版本线；M14 的**内核侧扩展** §8–§11 属 v5 自定内容，见下方「v5 扩展」注记，不计入本版本号）[DADAO-21 §4. 系统调用规范]
+> **版本：0.9.5**（随 ABI 册 `DADAO-21` 版本线；本册的**内核侧扩展** §8–§11 属 v5 自定内容，见下方「v5 扩展」注记，不计入本版本号）[DADAO-21 §4. 系统调用规范]
 >
-> **v5 扩展（M14）**：§8–§11（`umon`/`jmon`/`smon` 入口与分工、errno 边界、`rb3=rbtp`、`lr/sc` 原子性前提）**不在 `DADAO-21` 正文内**，按 `DADAO-12/13/23`、`SimRISC-00/12`、`Kaiwu` 与 `ADR-0025` 归一化；其变更记录见 §12，版本号不随之变动（`check-spec-drift` 要求合约版本 == 上游册版本）。
+> **v5 扩展**：§8–§11（`umon`/`jmon`/`smon` 入口与分工、errno 边界、`rb3=rbtp`、`lr/sc` 原子性前提）**不在 `DADAO-21` 正文内**，按 `DADAO-12/13/23`、`SimRISC-00/12`、`Kaiwu` 与 `ADR-0025` 归一化；其变更记录见 §12，版本号不随之变动（`check-spec-drift` 要求合约版本 == 上游册版本）。
 >
-> **来源**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.5）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`sdd/spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**M14 内核侧**另引 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`sdd/spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`sdd/spec/SimRISC-00-指令系统设计.md §3.1`、`sdd/spec/SimRISC-12-其它指令.md §1`、`sdd/spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`/`D7`）；端序与 ELF machine id 引用 `sdd/contracts/contract-abi.md`（§1.7）、`sdd/contracts/contract-elf.md`；TLS 模型分工引用 `sdd/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
+> **来源**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.5）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`sdd/spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**内核侧**另引 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`sdd/spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`sdd/spec/SimRISC-00-指令系统设计.md §3.1`、`sdd/spec/SimRISC-12-其它指令.md §1`、`sdd/spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`/`D7`）；端序与 ELF machine id 引用 `sdd/contracts/contract-abi.md`（§1.7）、`sdd/contracts/contract-elf.md`；TLS 模型分工引用 `sdd/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
 >
-> **版本基准**：版本头取 **ABI 册（0.9.5）** 为投影基准（syscall 的**寄存器约定本体**在 `DADAO-21 §4`）；SBI 册（0.7.1）为**入口 / 分发**参照；M14 内核侧接口以 SEE / HEE / HBI 三册的寄存器与异常路由为**唯一真源**（本合约只归一化、不重定义）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][DADAO-12 §5. 异常进入与异常退出]
+> **版本基准**：版本头取 **ABI 册（0.9.5）** 为投影基准（syscall 的**寄存器约定本体**在 `DADAO-21 §4`）；SBI 册（0.7.1）为**入口 / 分发**参照；内核侧接口以 SEE / HEE / HBI 三册的寄存器与异常路由为**唯一真源**（本合约只归一化、不重定义）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][DADAO-12 §5. 异常进入与异常退出]
 >
-> **范围**：M8 P0 契约①——**Linux 语义映射**：号表口径与来源锁定（§1）、入口（§2）、参数与返回（§3）、errno 约定（§4）、独立 oracle 口径（§5）、QEMU user-mode 角色与范围外边界（§6）、裁定 / 锁定清单（§7）；**M14 起**增内核侧接口：内核侧入口与 `umon`/`smon`/`hmon` 分工（§8）、errno 表示与边界（§9）、TLS（`rb3 = rbtp`）维护责任（§10）、原子性前提（§11）。syscall 的**寄存器约定**不在本合约重复定义，一律**指针**到 `sdd/spec/DADAO-21-ABI §4` / `sdd/spec/DADAO-22-SBI §2`；动态链接 ABI 见 `SPEC-139t`（`contract-dynlink.md`）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）]
+> **范围**：P0 契约①——**Linux 语义映射**：号表口径与来源锁定（§1）、入口（§2）、参数与返回（§3）、errno 约定（§4）、独立 oracle 口径（§5）、QEMU user-mode 角色与范围外边界（§6）、裁定 / 锁定清单（§7）；**起**增内核侧接口：内核侧入口与 `umon`/`smon`/`hmon` 分工（§8）、errno 表示与边界（§9）、TLS（`rb3 = rbtp`）维护责任（§10）、原子性前提（§11）。syscall 的**寄存器约定**不在本合约重复定义，一律**指针**到 `sdd/spec/DADAO-21-ABI §4` / `sdd/spec/DADAO-22-SBI §2`；动态链接 ABI 见 `contract-dynlink.md`。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）]
 >
 > **来源标注**：每条规范性断言句末以 `[DADAO-NN §章节名]` 标注 sdd/spec/ 来源；ADR 决策补足者标 `[ADR-NNNN DN]`；**用户逐条裁定**者标 `[用户裁定 YYYY-MM-DD]`（写明原话 / 选项标签 + 渠道）；sdd/spec/ 与 ADR 均未定者标 `[spec-decision]` 并写明「待用户裁定」。不写行号。
 >
 > **说明**：本合约**不复制**上游 `sdd/spec/` 正文（只**指针**）；与 `sdd/spec/` 冲突时阻断实现，走变更流程（`sdd/process/Process-02-合约编写规范.md`）。[DADAO-21 §4. 系统调用规范]
 >
-> **落点**：本合约位于 `sdd/contracts/`（`INFRA-071t` Phase B 迁移落点；`check-contracts-dir` 白名单允许 `contract-*.md`）。引用方按文件名 `contract-syscall.md` 解析，不硬编码目录。[INFRA-071t]
+> **落点**：本合约位于 `sdd/contracts/`（Phase B 迁移落点；`check-contracts-dir` 白名单允许 `contract-*.md`）。引用方按文件名 `contract-syscall.md` 解析，不硬编码目录。
 
 ---
 
@@ -28,7 +28,7 @@
 
 ### §1.2 来源锁定（号表真源）
 
-- **权威来源（upstream）**：Linux 内核 **`7.2.10`**——uapi `include/uapi/asm-generic/unistd.h`（64 位通用号）+ `arch/riscv/include/uapi/asm/unistd.h`（RISC-V 增补）+ **完整号表载体 `scripts/syscall.tbl`**（含自 244 起的 arch-specific 区内的 `riscv_*`）。**版本身份 = git commit**（annotated tag `v7.2.10` 的 **peel commit**）：`7b20d05fd38de8e0be168956f6fd241d750c7d69`（tag object 自身 `57eee103859fa039a1f2bf343c4453ef40661be8` **不是** commit）；pin 由 `INFRA-075t` 承载于 `一级 .manifests.toml 的 [[component]] 段` 的 `linux` 条目（`repository` = TUNA `linux-stable.git` + `commit` + `shallow`/`shallow_ref = "v7.2.10"` + `patchless = true`；**组件源一律 git 基线**）。已验签 tarball `.cache/linux-<版本>.tar.xz`（sha256 `2feaa704…cff2ebf3` + `.tar.sign`）**只作校验物 / 下载原件，不作组件源**。[ADR-0025 D1]
+- **权威来源（upstream）**：Linux 内核 **`7.2.10`**——uapi `include/uapi/asm-generic/unistd.h`（64 位通用号）+ `arch/riscv/include/uapi/asm/unistd.h`（RISC-V 增补）+ **完整号表载体 `scripts/syscall.tbl`**（含自 244 起的 arch-specific 区内的 `riscv_*`）。**版本身份 = git commit**（annotated tag `v7.2.10` 的 **peel commit**）：`7b20d05fd38de8e0be168956f6fd241d750c7d69`（tag object 自身 `57eee103859fa039a1f2bf343c4453ef40661be8` **不是** commit）；pin 由承载于 `一级 .manifests.toml 的 [[component]] 段` 的 `linux` 条目（`repository` = TUNA `linux-stable.git` + `commit` + `shallow`/`shallow_ref = "v7.2.10"` + `patchless = true`；**组件源一律 git 基线**）。已验签 tarball `.cache/linux-<版本>.tar.xz`（sha256 `2feaa704…cff2ebf3` + `.tar.sign`）**只作校验物 / 下载原件，不作组件源**。[ADR-0025 D1]
 - **本仓已锁定快照（可核 / 可复算）= `qemu` 组件 vendored 的同一号表**：`qemu`（`一级 .manifests.toml 的 [[component]] 段`，commit `c3d48b7d1e89604920e5b81b91140c2ad39a1943` = `v11.1.1`）随源码携带：
 
   | 组件内路径（相对 qemu 树） | sha256 |
@@ -39,7 +39,7 @@
   | `linux-headers/asm-riscv/unistd_64.h`（**QEMU 侧展开派生**；内核树内无此文件） | `5845303aba2752c38a3694b7377d7c09fe5e1854d6d5210e155e6000491c2abe` |
 
   复算方式 = 按 `一级 .manifests.toml` 锁 checkout 各组件（本地物化于 `.work/source/<组件>/`，`.work/` 属可重建构建区）后重算上列 sha256；不等即快照已漂移。[ADR-0025 D1]
-- **与内核 `7.2.10` 的一致性（本任务现场复核，均可复算）**：① 内核 **git 工作树**（`.work/source/<组件>/`，按 §1.2 锁 checkout）与其**校验物** tarball `diff -rq` **0 差异**（`INFRA-075t` 现场；42 s、两侧各 94775 文件），且 `.cache/linux-<版本>.tar.xz` 的 `sha256` **重算一致**；② 内核 `include/uapi/asm-generic/unistd.h`（sha256 `9ec1fadd…`）与快照**逐字节相同**；③ 内核 `arch/riscv/include/uapi/asm/unistd.h`（sha256 `0134f2d3…`）与快照**逐字节相同**；④ 内核 `scripts/syscall.tbl` ↔ 快照 `linux-user/riscv/syscall.tbl` 在**共同名集（322 名）上号值 0 冲突**（内核多 9 条更新号）；⑤ 内核 `scripts/syscall.tbl` ↔ 快照展开头 `unistd_64.h` 共同名集（328 名）**0 冲突**。[ADR-0025 D1]
+- **与内核 `7.2.10` 的一致性（本任务现场复核，均可复算）**：① 内核 **git 工作树**（`.work/source/<组件>/`，按 §1.2 锁 checkout）与其**校验物** tarball `diff -rq` **0 差异**（现场；42 s、两侧各 94775 文件），且 `.cache/linux-<版本>.tar.xz` 的 `sha256` **重算一致**；② 内核 `include/uapi/asm-generic/unistd.h`（sha256 `9ec1fadd…`）与快照**逐字节相同**；③ 内核 `arch/riscv/include/uapi/asm/unistd.h`（sha256 `0134f2d3…`）与快照**逐字节相同**；④ 内核 `scripts/syscall.tbl` ↔ 快照 `linux-user/riscv/syscall.tbl` 在**共同名集（322 名）上号值 0 冲突**（内核多 9 条更新号）；⑤ 内核 `scripts/syscall.tbl` ↔ 快照展开头 `unistd_64.h` 共同名集（328 名）**0 冲突**。[ADR-0025 D1]
 - **交叉核验（环境相关，非锁定真源）**：宿主 `linux-libc-dev` 6.8.0-147 的 RISC-V uapi（`/usr/riscv64-linux-gnu/include/asm/unistd.h`，`riscv64-linux-gnu-cpp -D__LP64__ -dM` 取值）与快照在**共同名集上号值逐条一致**；**以独立复算为准 = 共同名集 315 名、号值 0 冲突**（两侧**名集**差异项随宿主 libc 版本与 `__NR3264_*` 别名归一方式而变，**非稳定量、不据其下判断**）。[ADR-0025 D1]
 - **上游版本已锁定**：内核 `7.2.10`（版本身份 = **git commit `7b20d05f…`**〔annotated tag `v7.2.10` peel〕，tarball `sha256` 仅作校验物）；本契约**不重抄号表正文**，取号以本节锁定来源为准。[ADR-0025 D1]
 
@@ -56,13 +56,13 @@
 - **分发入口 = SBI 的 syscall 功能号**：`umon`（`cfx0`，user 模式异常入口）以 `immu18 = 0`（`SBI_UMON_SYSCALL`）分发用户态 syscall（入参 `rd15 = nr`、出参 `rd8 = result`）；`jmon`（`cfx1`，jail 模式入口）以 `immu18 = 0`（`SBI_JMON_SYSCALL`）分发受限用户态 syscall。[DADAO-22 §2. 用户态异常处理（umon / jmon）]
 - 两条入口的 `immu18` **各自独立编号、互不冲突**（`umon` 与 `jmon` 为独立上下文）。[DADAO-22 §2. 用户态异常处理（umon / jmon）]
 - **两条路径与 §4 的关系**：`DADAO-21 §4` 定义**发起方式 / 传参 / 返回**（与 `cfxha` 取值无关）；`DADAO-22 §2` 定义 **`cfx0`/`cfx1` 的 `immu18=0` 分发入口**。同一次 `trap` 的**两层**：`immu18` 选入口（`umon`/`jmon`），`rd15` 给 Linux 号。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）]
-- **M8 口径**：M8 用户态栈的主入口取 **`umon`（`cfx0`）**；`jmon` 为受限上下文的**对等入口**，其号表 / 传参 / 返回 / errno 口径与本合约**相同**（差异仅在权限上下文）。改选入口属 P1/P3 实现选择，如需变更由用户裁定。[DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025 D2]
+- **口径**：用户态栈的主入口取 **`umon`（`cfx0`）**；`jmon` 为受限上下文的**对等入口**，其号表 / 传参 / 返回 / errno 口径与本合约**相同**（差异仅在权限上下文）。改选入口属 P1/P3 实现选择，如需变更由用户裁定。[DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025 D2]
 
 ## §3 参数与返回
 
 - **参数寄存器**：数据 `rd16–rd31`、地址 `rb16–rb31`、浮点 `rf16–rf31`；三组**各自独立计数、自 16 起**，参数按类型分配到对应组、**不共享槽位**。**指针**，不复制正文。[DADAO-21 §3.2.1 参数寄存器：Parameter registers][DADAO-21 §4. 系统调用规范]
 - **寄存器序与类型提升与 `contract-abi.md §4.1/§4.2` 同口径**（同一份 ABI 传参规则）：窄标量（`<8B`，如 `_Bool`/`char`/`short`/`int`）传递前提升为 8B canonical 且保持符号位，扩展由 **caller** 负责；指针类参数走 RB 组。**「扩展由 caller 负责」的出处 = `ADR-0018 C4`**（`contract-abi.md §4.2` 的同一口径）。[DADAO-21 §3.2.2 标量参数：Scalar type parameter][ADR-0018 C4]
-- **溢出仍按 ABI 栈规则**：某 bank 槽位用尽后该 bank 后续参数入栈，8B 对齐；M3/ABI 口径为**全局声明序单栈区**、每槽 8B。[DADAO-21 §3.2.4 栈溢出规则]
+- **溢出仍按 ABI 栈规则**：某 bank 槽位用尽后该 bank 后续参数入栈，8B 对齐；/ABI 口径为**全局声明序单栈区**、每槽 8B。[DADAO-21 §3.2.4 栈溢出规则]
 - **示例（与 ABI 正文同例）**：`read(int fd, void *buf, size_t count)` ⇒ `fd → rd16`、`buf → rb16`、`count → rd17`。[DADAO-21 §3.2.1 参数寄存器：Parameter registers]
 - **返回值 = `rd8`**：syscall 返回值统一放 `rd8`；`DADAO-22 §2` 表内出参 `rd8 = result` 与之一致。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）]
 - `rf16–rf31` 属 RF bank；浮点 syscall 参数随 RF 后端能力而定，本合约不新增口径（RF 机制见 `contract-abi.md §1.4` / `contract-fp.md`）。[DADAO-21 §3.2.1 参数寄存器：Parameter registers]
@@ -87,22 +87,22 @@
 
 ## §6 QEMU user-mode 角色与范围外边界
 
-- **无内核目标**：M8 不引入内核（VFS / MM / 调度 / 信号）；本合约只覆盖**用户态可见**的 syscall 语义映射。[ADR-0025 D2]
-- **QEMU user-mode 的角色**：`linux-user`（qemu-user）在 M8 中充当**宿主侧 syscall 转发层**（「无内核」下的语义提供方）——把 guest 的 `trap`（syscall）翻译为宿主 syscall，并按 §3 写回返回寄存器。[ADR-0025 D2][ADR-0025 D6]
+- **无内核目标**：不引入内核（VFS / MM / 调度 / 信号）；本合约只覆盖**用户态可见**的 syscall 语义映射。[ADR-0025 D2]
+- **QEMU user-mode 的角色**：`linux-user`（qemu-user）在中充当**宿主侧 syscall 转发层**（「无内核」下的语义提供方）——把 guest 的 `trap`（syscall）翻译为宿主 syscall，并按 §3 写回返回寄存器。[ADR-0025 D2][ADR-0025 D6]
 - **边界**：`linux-user` 属 **P3**；其转发实现**须遵循本合约**（入口 §2 / 传参·返回 §3 / errno §4），且**不得**充当 §5 的期望值来源。v5 现状仅有 system 模式（`qemu-system-dadao -M kaiwu-tiny` / `-M kaiwu-vast`）；`linux-user` 的 DADAO 目标是**新增工作**（非改造既有）。[ADR-0025 D6][ADR-0025 D2]
 - **停机协议不混用**：用户态进程退出由 syscall `exit` / `exit_group` 承载；测试机侧 **exit port**（`ADR-0004 D3`）与 semihosting **`SYS_EXIT`**（`ADR-0020 D8`）是**另外的**停机协议，不得与本 syscall 路径混用。[ADR-0004 D3][ADR-0020 D8]
-- **范围外（指针）**：动态链接 ABI / PIC·GOT·PLT / `PT_INTERP`·`AT_*`（→ `SPEC-139t`）；TLS/线程（`ADR-0025 D5` 先查证再定）；具体号值正文（→ §1.2 锁定来源）；内核语义本体（→ §6 首条）。[ADR-0025 D6][ADR-0025 D5]
+- **范围外（指针）**：动态链接 ABI / PIC·GOT·PLT / `PT_INTERP`·`AT_*`（→）；TLS/线程（`ADR-0025 D5` 先查证再定）；具体号值正文（→ §1.2 锁定来源）；内核语义本体（→ §6 首条）。[ADR-0025 D6][ADR-0025 D5]
 
-> **M14 注记**：本节「无内核目标」是 **M8 的历史范围**（`ADR-0025 D2`），原文与 M8 结论**不改写**；M14 引入内核后，**内核侧**入口 / errno 边界 / TLS / 原子性见 **§8–§11**。[ADR-0025 D2][DADAO-12 §5. 异常进入与异常退出]
+> **注记**：本节「无内核目标」是 **该阶段的历史范围**（`ADR-0025 D2`），原文与结论**不改写**；引入内核后，**内核侧**入口 / errno 边界 / TLS / 原子性见 **§8–§11**。[ADR-0025 D2][DADAO-12 §5. 异常进入与异常退出]
 
-## §7 裁定 / 锁定清单（原「待裁定」；#1–#4 已裁定 / 锁定，#5–#8 = M14 内核侧自决项）
+## §7 裁定 / 锁定清单（原「待裁定」；#1–#4 已裁定 / 锁定，#5–#8 = 内核侧自决项）
 
 | # | 项 | 状态 | 归属 / 指针 |
 |---|----|------|------------|
 | 1 | errno 载体（`rd8` 负值 / `rd1` rderrno / 双写） | **已裁定**：A（`rd8` 负值）〔2026-10-14〕 | §4；`ADR-0025 D7` [ADR-0025 D7] |
 | 2 | DADAO 是否另设 arch-specific 私有号 | **已裁定**：不另设，沿用 RISC-V arch-specific〔2026-10-14〕 | §1.3；`ADR-0025 D1` [ADR-0025 D1] |
 | 3 | `AUDIT_ARCH_*` 取值端序位（`__AUDIT_ARCH_LE` vs 大端） | **已裁定**：`AUDIT_ARCH_DADAO` = `EM_DADAO`\|`AUDIT_ARCH_64BIT`（BE，64 位），不带 `__AUDIT_ARCH_LE`〔2026-10-14〕 | §1.3；`ADR-0003 D1` [ADR-0003 D1] |
-| 4 | 号表快照对应的**上游内核版本** | **已锁定**：内核 `7.2.10`（身份 = git commit `7b20d05f…`；与快照 uapi 逐字节相同 / 号表 0 冲突，见 §1.2） | 本合约 §1.2；pin 承载 `INFRA-075t` [ADR-0025 D1] |
+| 4 | 号表快照对应的**上游内核版本** | **已锁定**：内核 `7.2.10`（身份 = git commit `7b20d05f…`；与快照 uapi 逐字节相同 / 号表 0 冲突，见 §1.2） | 本合约 §1.2；pin 承载 [ADR-0025 D1] |
 | 5 | 内核侧入口与三方分工（`umon` 承载 / `smon` 异常 / `hmon` 服务；cg0 进入 vs cg2 返回与异常） | **已冻结（自决，`[spec-decision]`）**：`umon` 入口 + `escape cfx_umon` 自帧返回（`cg5 rc0`–`rc3` 出口意图）；cg0 与 cg2 不得混用 | §8 [spec-decision] |
 | 6 | errno 边界与内核内部码（`[-4095, -1]`；重启码不外泄；`-ENOSYS`；不用 `rd1`） | **已冻结（自决，`[spec-decision]`）**：边界取 musl `__syscall_ret()` 判据，§4 的 A 口径不变 | §9 [spec-decision] |
 | 7 | TLS 内核侧责任（`rb3` 保存 / 恢复；`clone` SETTLS；`execve` 清零；`initial-exec` / `local-exec` 分工） | **已冻结（自决，`[spec-decision]`）**；`clone` 双返回归 musl wrapper、内核只保证子入口 `rd8 = 0`，`execve` 清零实现点由 musl 移植校准（用户裁定 2026-11-13）；TP 方向 / 偏置仍归 musl arch 宏（§10） | §10 [spec-decision] |
@@ -110,7 +110,7 @@
 
 ## §8 内核侧入口（`umon` / `smon` / `hmon` 的分工）
 
-- **用户 syscall 的路径（M14 K0 口径）**：用户态执行 `trap cfx_umon, 0`（`SBI_UMON_SYSCALL`）⇒ 目标 `cfx_umon` 收到 `excp_cause_id = CFXTRAP`（`1 << 0`）；模式切换取 **user 行（cg0）** 的 `cfx_umon_user_switch_run_mode`（复位值 `2 = supv`），向量取 `cfx_umon_user_excp_vector`（复位值 `0`，内核须改写）⇒ 内核向量**在 `supv` 模式、`cfx_umon` 上下文内**开始执行；返回 = 先把 `cfx_umon` 的 `cg5 rc3` 写为 `excp_cause_ip + 4`，再 `escape cfx_umon`，落回 `trap` 下一条。[DADAO-12 §3.1 cg0 - user mode 寄存器][DADAO-12 §5.2 同步异常进入流程][DADAO-22 §2 用户态异常处理（umon / jmon）]
+- **用户 syscall 的路径（K0 口径）**：用户态执行 `trap cfx_umon, 0`（`SBI_UMON_SYSCALL`）⇒ 目标 `cfx_umon` 收到 `excp_cause_id = CFXTRAP`（`1 << 0`）；模式切换取 **user 行（cg0）** 的 `cfx_umon_user_switch_run_mode`（复位值 `2 = supv`），向量取 `cfx_umon_user_excp_vector`（复位值 `0`，内核须改写）⇒ 内核向量**在 `supv` 模式、`cfx_umon` 上下文内**开始执行；返回 = 先把 `cfx_umon` 的 `cg5 rc3` 写为 `excp_cause_ip + 4`，再 `escape cfx_umon`，落回 `trap` 下一条。[DADAO-12 §3.1 cg0 - user mode 寄存器][DADAO-12 §5.2 同步异常进入流程][DADAO-22 §2 用户态异常处理（umon / jmon）]
 - **`jmon` 同构**：`trap cfx_jmon, 0`（`SBI_JMON_SYSCALL`）走 **jail 行（cg1）** 的 `cfx_jmon_jail_switch_run_mode` / `cfx_jmon_jail_excp_vector`；`immu18` 与 `umon` **各自独立编号**，号表 / 传参 / 返回 / errno 口径与本合约相同（§2）。[DADAO-22 §2 用户态异常处理（umon / jmon）][DADAO-12 §3.2 cg1 - jail mode 寄存器]
 - **cg0 与 cg2 的分工（不得混用）**：**进入** user→monitor 一律走 **cg0（`cfx_umon_user_switch_run_mode` / `cfx_umon_user_excp_vector`）** 行；**`supv` 期**发起的 `trap` / `escape` 与 `supv` 期同步异常走 **cg2（`cfx_umon_supv_*` / `cfx_smon_supv_*`）** 行与 `cfx_smon_supv_excp_vector`（内核提供）。`_supv_` 行**不是** user 入口配置，不得把同名 `_supv_` 当作 user 入口。[DADAO-12 §3.1 cg0 - user mode 寄存器][DADAO-12 §3.3 cg2 - supv mode 寄存器]
 - **返回路径的帧与目标**：`escape` 的 `cfxha` 必须等于当前 cfx（本路径 = `cfx_umon`），返回的 cfx / 运行模式 / `IP` 取自当前 cfx 的出口意图（`cg5 rc1`/`rc0`/`rc3`）；因源 cfx = 目标 cfx，来源掩码的**自身位**被硬件忽略 ⇒ 该路径不因掩码被拒，被拒只可能是目标错误（`cfxha` 非当前 cfx、目标 cfx 未实现、目标模式升权或目标模式无 monitor）⇒ `CFXESC`，不得与 `CFXPERM` 混同。[DADAO-12 §3.3 cg2 - supv mode 寄存器][DADAO-12 §5.1 指令行为说明][DADAO-12 §5.4 异常退出流程]
@@ -154,13 +154,13 @@
 
 ## §12 变更记录（v5 扩展；不改版本号）
 
-- **0.8.2 + `escape` 返回地址改 `cg5 rc3`（2026-12-02，`m20-spec-008`，`ADR-0065`）**：随 SEE `cg5` 现场重排，返回地址由 `cg5 rc2` 改为 `cg5 rc3`（`rc2` 改为 escape intr mask）；§1/§2 的「返回前写 `rc3`」与 §8 的 `umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §5.4 异常退出流程][DADAO-22 §1. 调用约定][ADR-0065 D3]
+- **0.8.2 + `escape` 返回地址改 `cg5 rc3`（2026-12-02，`ADR-0065`）**：随 SEE `cg5` 现场重排，返回地址由 `cg5 rc2` 改为 `cg5 rc3`（`rc2` 改为 escape intr mask）；§1/§2 的「返回前写 `rc3`」与 §8 的 `umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §5.4 异常退出流程][DADAO-22 §1. 调用约定][ADR-0065 D3]
 
-- **0.8.0 + cg5 重排与 `escape cfxHA` 返程（2026-11-26，`m18-spec-007`）**：§8 的 cg5 现场字段由 6 项改为入口记录 4 项 + cause 2 项 + 出口意图 4 项；`escape` 返回改为 `escape cfxha`（`cg5 rc10` 为返回地址，返回 `trap` 下一条前先写为 `excp_cause_ip + 4`）；`umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §5.1 指令行为说明][DADAO-22 §1. 调用约定]
+- **0.8.0 + cg5 重排与 `escape cfxHA` 返程（2026-11-26）**：§8 的 cg5 现场字段由 6 项改为入口记录 4 项 + cause 2 项 + 出口意图 4 项；`escape` 返回改为 `escape cfxha`（`cg5 rc10` 为返回地址，返回 `trap` 下一条前先写为 `excp_cause_ip + 4`）；`umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §5.1 指令行为说明][DADAO-22 §1. 调用约定]
 
-- **0.9.2 + M14 扩展（2026-11-13）**：新增 §8–§11 内核侧接口（入口与三方分工 / errno 边界 / `rb3 = rbtp` / 原子性前提）；版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量：spec-sourced 合约版本 == 上游册版本）。[DADAO-21 §4. 系统调用规范][ISS-423]
+- **0.9.2 + 扩展（2026-11-13）**：新增 §8–§11 内核侧接口（入口与三方分工 / errno 边界 / `rb3 = rbtp` / 原子性前提）；版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量：spec-sourced 合约版本 == 上游册版本）。[DADAO-21 §4. 系统调用规范][ISS-423]
 - **同笔口径补写（2026-11-13，用户裁定）**：① §8 明确「`hmon` / HBI **只放行**源位与 `hypv_cg_reg_deleg`，**入口寄存器由内核自配**」；② §8 的 `immu18 = excp_cause_info & 0x3FFFF` 记为**合约内推导**（上游未明文）；③ §10 明确 `clone` 双返回属 musl wrapper、内核只保证子进程入口 `rd8 = 0`，`execve` 的 `rbtp` 清零由 musl 移植校准。以上均不改上游 `sdd/spec/`。[用户裁定 2026-11-13][ISS-423]
-- **0.9.2 + §8 现场字段补 `excp_prev_cfx_code`（2026-11-18，`m14-spec-009`，用户裁定 B）**：`DADAO-12` 把 `cg5 rc1` 由 `reserved` 改为 `excp prev cfx code`（硬件陷入保存 `inner_cfx_code`、`escape` 恢复），故 §8 的「cg5 现场字段」清单由 5 项改为 6 项；内核侧用法不变（仍不得把 cg5 当 `pt_regs`）。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §5.4 异常退出流程]
+- **0.9.2 + §8 现场字段补 `excp_prev_cfx_code`（2026-11-18，用户裁定 B）**：`DADAO-12` 把 `cg5 rc1` 由 `reserved` 改为 `excp prev cfx code`（硬件陷入保存 `inner_cfx_code`、`escape` 恢复），故 §8 的「cg5 现场字段」清单由 5 项改为 6 项；内核侧用法不变（仍不得把 cg5 当 `pt_regs`）。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §5.4 异常退出流程]
 - **追加方式**：此后按「日期 + 改动摘要 + 落点（§）/ 关联 ADR / ISS」追加；上游 spec 正文变更仍走 `sdd/process/Process-02` 的同步流程，本记录只记 v5 扩展口径。[ISS-423]
 
 ---
@@ -176,9 +176,9 @@
 | §3 | 参数 `rd16–31`/`rb16–31`/`rf16–31`、返回 `rd8`、提升与溢出（caller 扩展 = `ADR-0018 C4`） | `DADAO-21-ABI §3.2.1`/`§3.2.2`/`§3.2.4`/`§4`；`DADAO-22-SBI §2`；`ADR-0018 C4` |
 | §4 | errno 载体 = `rd8` 负值（A，2026-10-14 已裁定）；musl/Linux 负值约定（对照证据） | `DADAO-21-ABI §4`/`§1`；musl 上游 `syscall_ret.c`；`ADR-0025 D7`；用户裁定 2026-10-14 |
 | §5 | 独立 oracle：期望值来源与禁止项；golden = RISC-V+musl | `ADR-0025 D1`/`D6`/`D7` |
-| §6 | QEMU user-mode 角色 / 边界；停机协议不混用；范围外；M14 注记指针 | `DADAO-12 §5`；`ADR-0025 D2`/`D6`；`ADR-0004 D3`；`ADR-0020 D8` |
+| §6 | QEMU user-mode 角色 / 边界；停机协议不混用；范围外；注记指针 | `DADAO-12 §5`；`ADR-0025 D2`/`D6`；`ADR-0004 D3`；`ADR-0020 D8` |
 | §8 | 内核侧入口：`umon` 入口 / 自帧返回、cg0 与 cg2 分工、cg5 现场、`smon` 同步异常、`hmon`/HBI 指针、同 cfx 嵌套、固件放行 vs 内核自配、`immu18` 合约内推导 | `DADAO-12 §3.1`/`§3.2`/`§3.3`/`§3.4`/`§3.6`/`§3.7`/`§5.1`/`§5.2`/`§5.3`/`§2.2.6`；`DADAO-22 §1`/`§2`；`DADAO-23 §1`/`§2`/`§3`；`SimRISC-00 §3.1`；`Kaiwu §1.2`；用户裁定 2026-11-13 |
 | §9 | errno `[-4095, -1]`、内部重启码不外泄、`-ENOSYS`、不用 `rd1`、结果只走 `rd8` | `contract-syscall §3`/`§4`；`DADAO-21 §1`/`§4`/`§返回值`；musl `syscall_ret.c`；Linux `errno.h`；`ADR-0025 D7` |
 | §10 | `rb3 = rbtp` 的内核侧责任；`clone` SETTLS / 双返回归 musl wrapper / 子入口 `rd8 = 0`；`execve` 清零由 musl 校准；`initial-exec` / `local-exec` 分工 | `DADAO-21 §1.2`；`contract-abi §1.3`/`§4.5`；`contract-dynlink §2.4`/`§7`；Linux `clone(2)`；musl `ldso/dynlink.c`；`ADR-0025 D5`；用户裁定 2026-11-13 |
 | §11 | 原子性：`lr`/`sc` 基线不重抄、`futex` 无丢唤醒、`clone` 原子可见、不定义 TLB / cache / 多 hart | `SimRISC-12 §1`；Linux `futex(2)`；`contract-syscall §10`；`ADR-0025 D6` |
-| §12 | 变更记录（M14 v5 扩展口径；版本号随 ABI 册不动） | `DADAO-21 §4`；`ISS-423`；用户裁定 2026-11-13 |
+| §12 | 变更记录（v5 扩展口径；版本号随 ABI 册不动） | `DADAO-21 §4`；`ISS-423`；用户裁定 2026-11-13 |

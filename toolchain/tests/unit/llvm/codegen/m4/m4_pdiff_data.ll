@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "cross_tu_pdiff", TU A (buffer + callee).
+; L3 vector -- program "cross_tu_pdiff", TU A (buffer + callee).
 ;
 ; Coverage:
 ;   * `.bss`   : @buf is a non-constant zero-initialised array -> NOBITS.

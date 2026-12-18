@@ -67,7 +67,7 @@ bss_done:
 	or.w	rd5, wp0, GUARD_SENTINEL_LO
 	st.o	rd5, [rb4, 0]
 
-	@@ 3. Call the program entry point; result returns in rd8 (M6).
+	@@ 3. Call the program entry point; result returns in rd8 .
 	call	[rb0, main]
 
 	@@ 4. Read the canary once and compare: any change means stack underflow or
@@ -101,7 +101,7 @@ guard_check_done:
 	set.zw	rd16, wp0, 0x0018
 .ifdef	DADAO_SEMIHOST_TOHOST
 	SEMI_TOHOST
-	@@ M19 多放核（spec §5.5）：EXIT_BLOCK 与控制台已在
+	@@ 多放核（spec §5.5）：EXIT_BLOCK 与控制台已在
 	@@ SYS_EXIT 请求内落定、宿主已应答（客户端返回前清 fromhost）⇒ 回放核
 	@@ 轮询等待下一例，不再永久停机。经复位向量重入 power stub（表只读，
 	@@ 重新校验无副作用），rb3 = POWER_REARM_MAGIC 让 power 走「撤销边沿」段。

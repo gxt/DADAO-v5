@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; M6 (no libc): the DADAO backend exposes the C
+; (no libc): the DADAO backend exposes the C
 ; mem* libcalls (DADAOSubtarget::initLibcallLoweringInfo).  A constant-size
 ; memcpy/memset whose octa-store count fits MaxStoresPerMem* = 16 is inlined;
 ; anything larger (and any variable size) lowers to a plain libcall that the

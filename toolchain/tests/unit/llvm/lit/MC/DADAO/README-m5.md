@@ -1,4 +1,4 @@
-# M5 L1/L3 向量对照表（`toolchain/tests/unit/llvm/lit/MC/DADAO/` + `tdd/arch/umon/`）
+# L1/L3 向量对照表（`toolchain/tests/unit/llvm/lit/MC/DADAO/` + `tdd/arch/umon/`）
 
 > L3 执行向量已由工具链层 `toolchain/tests/unit/llvm/codegen/m5/`（当时为
 > 独立目录，迁走时留作符号链接）迁至 `tdd/arch/umon/`；驱动迁至 `tdd/tools/arch/run_m5_e2e.py`
@@ -15,7 +15,7 @@
 
 ## 1. L1 MC 向量（编码/往返）— 复用既有 MC 向量产物
 
-M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**（`sdd/process/Process-05` 分阶段），
+ 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**（`sdd/process/Process-05` 分阶段），
 本任务**复用**，不再引入重复文件（DRY）：
 
 | 向量文件 | 能力 | 期望值来源（独立派生） |
@@ -41,10 +41,10 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
 
 ## 2. L3 执行向量（`tdd/arch/umon/`）— 向量 ↔ 能力 ↔ 期望值来源
 
-承载形态 = **bin**（用户 2026-10-08 M5 范围简化裁定）：`llvm-mc` → `llvm-objcopy -O binary` →
+承载形态 = **bin**（用户 2026-10-08 范围简化裁定）：`llvm-mc` → `llvm-objcopy -O binary` →
 `-kernel` 载入RAM 基址 `the profile ENTRY`（path B）→ **SEE bootrom**（`-bios`）
 在**复位 PC `0xffff_ffff_0000`** 启动、配置 cfx 向量/掩码后 **hypv→user** 跳应用
-（QEMU system / `Machine-01`）。**不经** `ld.lld` 多 TU ELF（ELF 加载归 M6）。
+（QEMU system / `Machine-01`）。**不经** `ld.lld` 多 TU ELF（ELF 加载归）。
 
 | 向量文件 | 类别 | 能力 | 期望值来源（独立派生） |
 |---|---|---|---|
@@ -55,17 +55,17 @@ M5 的 L1 向量由**前置的 MC 向量集自带并已接入 `make check-lit`**
 | `m5_semi_exit_extended.s` | semihosting | `SYS_EXIT_EXTENDED`(0x20)：带显式退出码停机 | `contract-semihosting/` → `$?=0x44` |
 | `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see`（reserved 6–14/16–31/33–34/35–60 ⇒ ILLI；`DADAO-12`）→ cause `ILLI`(1<<8)，pass token `0x50` |
 | `m5_perm_mask_cfxperm.s` | permission | 一般 `trap cfx_jmon`（目标 cfxtrap 源 mask 拒绝）⇒ `CFXPERM` | `contract-see` / `DADAO-12/`；cfxtrap 权限拒绝 = `CFXPERM`，pass token `0x51` |
-| `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随 M20 迁移） | `contract-see`（未实现 cfx ⇒ CFXREG；`DADAO-22`）→ `CFXREG`(1<<2)，pass token `0x52` |
+| `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随迁移） | `contract-see`（未实现 cfx ⇒ CFXREG；`DADAO-22`）→ `CFXREG`(1<<2)，pass token `0x52` |
 | `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg6, rc63`（超数量寄存器组合）⇒ `CFXREG` | `contract-see`（不存在组合 ⇒ CFXREG；`DADAO-12` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
 | `m5_trap_escape.s` | trap | 一般 `trap cfx_umon, 0x0123` 进向量 + bootrom handler `escape` 返回 | `contract-see`（cause `CFXTRAP`；`DADAO-12`）→ cause `CFXTRAP`(1)、`escape_num==1`，pass token `0x60` |
 
-**权限反例口径**：M5 **无 PTBR 权限层** ⇒ `NUPERM/NJPERM/NSPERM/NHPERM`
-（`DADAO-12`）**不在 M5**；本任务权限反例一律为 **cfx 级**（`ILLI`/`CFXREG`）。
+**权限反例口径**：**无 PTBR 权限层** ⇒ `NUPERM/NJPERM/NSPERM/NHPERM`
+（`DADAO-12`）**不在**；本任务权限反例一律为 **cfx 级**（`ILLI`/`CFXREG`）。
 `ILLI`/`CFXREG`/`CFXTRAP` 为 `DADAO-12` monitor 异常原因表的一位（`CID`）。
 
 ### 2.1 L3 实际 qemu 命令行
 
-> **历史记录**：M5 当时用 `-M kaiwu-tiny -bios bootrom.bin`；该 Tiny `-bios` 路径已随
+> **历史记录**：当时用 `-M kaiwu-tiny -bios bootrom.bin`；该 Tiny `-bios` 路径已随
 > `bootrom_tiny` 资产退役，现行 `check-arch` 走 Vast + step5 BootROM（见下一段）。
 
 逐例一致（`run_m5_e2e.py` 逐例打印真实命令）：

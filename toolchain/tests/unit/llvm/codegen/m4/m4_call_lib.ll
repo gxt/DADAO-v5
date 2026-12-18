@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "multi_tu_call", translation unit A (library).
+; L3 vector -- program "multi_tu_call", translation unit A (library).
 ;
 ; Coverage:
 ;   * `.text`  : @lib_mix is an exported function (no internal linkage), called

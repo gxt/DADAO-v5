@@ -54,10 +54,10 @@
   （cfx5 改为通用 `cg0`–`cg7`）：该任务之后 `cfx_access: [cache]`
   在 **hmon/smon/umon** 都能访问（证据脚本已实测三模式签名一致）。
   **（open）**：共享 `.work/source/qemu` 仍旧态（qemu 段 8 条 ⑥⑨ 未清）、构建树已是新态，但
-  **安装根**仍是 qemu-005 之前的旧态（待 `make install-host`）⇒ 证据脚本取「最新
+  **安装根**仍是旧态（待 `make install-host`）⇒ 证据脚本取「最新
   构建的那个」并按 md5 基线比对；安装根刷新后必须复跑 `run.sh` 并更新基线。
 
 ### 其它 cfx 目录
 
-`hart/`、`pmem/`、`time/`、`power/` 尚无 `tdd/arch.yaml` 用例（M16 后续任务
+`hart/`、`pmem/`、`time/`、`power/` 尚无 `tdd/arch.yaml` 用例（后续任务
 按需增建）；新增时直接按「body + env」形态落，不要复制本任务之前的单文件形态。

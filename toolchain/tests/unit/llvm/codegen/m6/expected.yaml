@@ -1,12 +1,12 @@
 # toolchain/tests/unit/llvm/codegen/m6/expected.yaml
-# M6 L3 (execution) vectors -- the complete integer calling
+# L3 (execution) vectors -- the complete integer calling
 # convention (multi-return / sret / aggregate args / varargs), large-frame
 # addressing, and FP/RF codegen.
 #
-# This is the **independent M6 manifest**, kept in its own directory (like
-# toolchain/tests/unit/llvm/codegen/m4/ and m5/) so the M3 driver
+# This is the **independent manifest**, kept in its own directory (like
+# toolchain/tests/unit/llvm/codegen/m4/ and m5) so the driver
 # (tdd/tools/unit/run_codegen_e2e.py, whose default manifest is
-# toolchain/tests/unit/llvm/codegen/expected.yaml) never picks these programs up.  The M6
+# toolchain/tests/unit/llvm/codegen/expected.yaml) never picks these programs up. The
 # raw-bin programs are run by reusing that same driver with an explicit
 # manifest:
 #
@@ -20,7 +20,7 @@
 # flat-binary flow) lives in toolchain/tests/unit/llvm/codegen/m6/expected-elf.yaml and is run
 # with tdd/tools/unit/run_elf_e2e.py against that manifest.
 #
-# Entry / exit channel (frozen by the M3 gate):
+# Entry / exit channel (frozen by the gate):
 # every program defines `define i64 @main()`; the crt0 `_start`
 # stub (tdd/shared/crt0/minimal_crt0.s) calls it, reports the returned value from
 # rd8 (contract-abi.md) through the semihosting SYS_EXIT

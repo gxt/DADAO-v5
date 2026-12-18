@@ -1,7 +1,7 @@
 # IDL 语法子集盘点（12 册 + `lib/fp.idl`）
 
 > **本册回答**：`idl/*.idl` **实际用到**了 UDB IDL 的哪些语法构造、各用多少次、首次出现在哪。
-> M17 的 Python 前端只按本册的口径实现；UDB 的 652 行 `idl.treetop` 全量语法
+> 的 Python 前端只按本册的口径实现；UDB 的 652 行 `idl.treetop` 全量语法
 > **不**重写。宽度/符号派生规则见 [`width-rules.md`](width-rules.md)。
 > **数字全部现场派生**：统计脚本 `idl/tools/idl_subset_stats.py`（`python3 idl/tools/idl_subset_stats.py` 打印，
 > `--check` 校验本册）。改 `.idl` 后本册不同步 ⇒ `--check` 红。

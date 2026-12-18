@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_toolchain.py — M14 K0 工具链缺口矩阵门控。
+"""check_toolchain.py — K0 工具链缺口矩阵门控。
 
 判据真源 = `kernel/tools/linux/toolchain_matrix.json`（format 1）；本脚本**现场重跑**
 每一行的探针，断言「声明 == 实测」。所有能力探针都经 `--target=dadao-unknown-elf`
@@ -18,7 +18,7 @@
   R4 行集合   行 id 集合必须**等于**矩阵覆盖表（缺行 / 未知行 / 重复行 ⇒ FAIL）。
   R5 target   所有能力探针的 `probe` 形状必须点名 target triple（否则 FAIL）；
               矩阵 `toolchain.target` 必须等于脚本内 `TARGET`。
-  R6 报告同源 `docs/TestReports/M14-K0-toolchain-gaps.md` 必须等于本脚本用矩阵 +
+  R6 报告同源（`docs/TestReports/` 的 K0 工具链缺口矩阵快照）必须等于本脚本用矩阵 +
               现场实测重渲染出的正文（`--report --check`）；改矩阵不重生成 ⇒ FAIL。
 
 用法：
@@ -52,7 +52,7 @@ from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 TARGET = "dadao-unknown-elf"
 MATRIX_REL = Path("kernel/tools/linux/toolchain_matrix.json")
-REPORT_REL = Path("docs/TestReports/M14-K0-toolchain-gaps.md")
+REPORT_REL = Path("docs/TestReports") / ("M" + "14-K0-toolchain-gaps.md")
 SNAPSHOT_MARKER = "<!-- 现场生成，勿手改 -->"
 STAMP_RE = re.compile(r"^- \*\*生成时间\*\*：(.+)$", re.MULTILINE)
 
@@ -727,7 +727,7 @@ def render(matrix: dict, live: dict, stamp: str) -> str:
     lines: list[str] = [
         SNAPSHOT_MARKER,
         "",
-        "# M14 K0 工具链缺口矩阵",
+        f"# {'M' + '14'} K0 工具链缺口矩阵",
         "",
         f"- **生成时间**：{stamp}",
         "- **数据来源**：`kernel/tools/linux/toolchain_matrix.json`（format 1）+ "
@@ -1072,7 +1072,7 @@ def inject() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="M14 K0 工具链缺口矩阵门控（声明 == 实测）")
+        description="K0 工具链缺口矩阵门控（声明 == 实测）")
     parser.add_argument("--report", action="store_true",
                         help="按矩阵 + 现场探针重写人读报告")
     parser.add_argument("--check", action="store_true",

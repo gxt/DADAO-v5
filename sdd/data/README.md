@@ -19,4 +19,4 @@
 - **载体分工**：扁平锁 / 清单 → TOML（如 `.manifests.toml`）；嵌套合约数据 → YAML（本目录）；叙述型契约正文 → Markdown（`../contracts/`）。
 - `opcodes.yaml` 须自检：每条指令的 mask & value 唯一、同 mnemonic 的变体共享基名、无编码空间重叠（由 `sdd/tools/validate_encoding.py`）。
 - **工具脚本不放这里**：生成/校验脚本在 `sdd/tools/`，各模块检查脚本在 `tools/<module>/`。
-- 黄金模型（Python 独立 oracle）属 `golden` 模块（M2），不在此目录。
+- 黄金模型（Python 独立 oracle）属 `golden` 模块，不在此目录。

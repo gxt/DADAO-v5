@@ -1,4 +1,4 @@
-# M4 L1 MC 向量（`toolchain/tests/unit/llvm/lit/MC/DADAO/`）— 对照表
+# L1 MC 向量（`toolchain/tests/unit/llvm/lit/MC/DADAO/`）— 对照表
 
 > 内容：L1 向量 + 独立 oracle。
 > 规范：`sdd/process/Process-05-里程碑TDD规范.md`（L1 期望值来自 ISA 编码表、期望值独立派生、

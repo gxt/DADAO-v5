@@ -2,15 +2,15 @@
 """check_syscall_contract.py — syscall 契约一致性检查器。
 
 校验对象（Spec-first；期望值一律**现场派生**，条数不写死）：
-  * `sdd/contracts/contract-syscall.md`（0.10.0；§1–§7 = M8 用户态映射，§8–§11 = M14 内核侧）
+  * `sdd/contracts/contract-syscall.md`（0.10.0；§1–§7 = 用户态映射，§8–§11 = 内核侧）
   * `sdd/contracts/contract-abi.md`（`rb3 = rbtp` 事实）
   * `sdd/contracts/contract-dynlink.md`（TLS 模型分工 / TP 方向与偏置归属）
 
 断证（任一不满足 ⇒ 非零退出）：
   1. 版本 `0.10.0`；落点段指向 `sdd/contracts/`（不得再写「暂落 `.tao/knowledge/`」）；
   2. **§1 全文与派单基线 commit 逐字节一致**（基线 = 本文件常量 `BASELINE`，
-     **不取 `HEAD`**；§1 = 号表口径 / 来源锁定 / 号段边界，M14 不得改一字）；
-  3. §4 全文与基线逐字节一致（errno A 口径不变）；§6 基线原文逐行保留 + M14 注记（含 §8）；
+     **不取 `HEAD`**；§1 = 号表口径 / 来源锁定 / 号段边界，不得改一字）；
+  3. §4 全文与基线逐字节一致（errno A 口径不变）；§6 基线原文逐行保留 + 注记（含 §8）；
   4. §8–§11 齐备；每条规范句（bullet）末带来源标注；无「待…定 / TODO / TBD」裸词；
   5. errno：`[-4095, -1]`、`-ENOSYS`、内部重启码（`ERESTARTSYS` / `ERESTARTNOINTR`）、`rd1` 不参与；
   6. `rb3` / `rbtp` 三方一致（本合约 §10 / `contract-abi` / `contract-dynlink`）；
@@ -35,7 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 
-# 派单基线 commit（**常量**；M14 派单时 master tip）。不得改成 `HEAD`。
+# 派单基线 commit（**常量**；派单时 master tip）。不得改成 `HEAD`。
 BASELINE = "174298eb"
 
 CONTRACT_REL = Path("sdd") / "contracts" / "contract-syscall.md"
@@ -180,7 +180,7 @@ def run_checks(root: Path, contracts_dir: Path | None = None) -> tuple[int, Repo
             f"cur_sha={sha256(sec1_cur)[:16]} base_sha={sha256(sec1_base)[:16]} bytes={len(sec1_cur)}",
         )
 
-    print("\n── 3. §4 / §6（A 口径不变；§6 原文保留 + M14 注记）──")
+    print("\n── 3. §4 / §6（A 口径不变；§6 原文保留 + 注记）──")
     sec4_cur = section(text, 4)
     sec4_base = section(baseline_text, 4)
     rep.check(
@@ -197,8 +197,8 @@ def run_checks(root: Path, contracts_dir: Path | None = None) -> tuple[int, Repo
         missing = [line for line in base_lines if line not in sec6_cur]
         rep.check("§6 基线原文逐行保留", not missing, f"缺失行 {len(missing)}")
         rep.check(
-            "§6 含 M14 注记指针（§8）",
-            "M14 注记" in sec6_cur and "§8" in sec6_cur,
+            "§6 含注记指针（§8）",
+            "注记" in sec6_cur and "§8" in sec6_cur,
             "注记段存在",
         )
 

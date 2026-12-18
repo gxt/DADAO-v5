@@ -215,7 +215,7 @@ def trap_sys_exit():
 
 # ── Semihosting SYS_EXIT (ADR-0020 D8: exit port removed) ──────────────
 # The exit channel is the semihosting SYS_EXIT service.  `aip.si` (op 0x5A) is
-# a live M1 instruction (ADR-0029), so this probe now runs against the current
+# a live instruction (ADR-0029), so this probe now runs against the current
 # contract (see the module docstring).
 
 SEMI_BLOCK = EXIT_BLOCK       # {reason, code} block inside RAM (16 MiB)

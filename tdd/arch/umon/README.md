@@ -1,7 +1,7 @@
-# `tdd/arch/umon/` — cfx_umon（SEE / semihosting）执行向量（M5 起）
+# `tdd/arch/umon/` — cfx_umon（SEE / semihosting）执行向量
 
 Hand-written `.S` execution vectors for the SEE/semihosting + cfx-level permission
-face, driven end-to-end by `tdd/tools/arch/run_m5_e2e.py`.  Unlike the M3/M4
+face, driven end-to-end by `tdd/tools/arch/run_m5_e2e.py`. Unlike the 早期阶段
 directories (LLVM IR `*.ll` linked to an executable) these vectors exercise the
 *system* instructions (`trap`, `escape`, `cfx2rd`, `cfx2rc`) and semihosting,
 which have no high-level IR form.
@@ -25,7 +25,7 @@ qemu-system-dadao -machine kaiwu-vast,bootrom-image=.dadao/tests/bootrom/step5/b
 The flat bin is loaded at the Vast profile ENTRY (`-kernel`); the Vast BootROM
 (`tdd/ee-vast/`) starts at reset `0xffff_ffff_0000`, power hands
 to hmon, hmon installs the page table/PTW and hands the test body to **hypv**.
-No multi-TU ELF is used (ELF loading moved to M6).
+No multi-TU ELF is used (ELF loading moved to ).
 
 ## Independent oracle
 

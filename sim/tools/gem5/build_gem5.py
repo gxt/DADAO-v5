@@ -86,7 +86,7 @@ def display_path(path: Path) -> str:
 
     ``--source`` may point at a task's private tree (``.work/private/<task>``
     in the main checkout, outside this worktree); ``Path.relative_to(ROOT)``
-    raises ``ValueError`` there (ISS-m20-461, same family as ISS-355 in
+    raises ValueError there (same family as ISS-355 in
     ``link_build_dir``).  Keep the shared-tree labels unchanged.
     """
     path = Path(os.path.abspath(str(path)))

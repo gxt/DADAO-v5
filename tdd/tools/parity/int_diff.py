@@ -101,7 +101,7 @@ EXTERNAL_ATTRIBUTIONS: dict[tuple[str, int], dict] = {}
 #: 已知项：单列，不混入平台差异计数（每条都要有可核查的适用性说明）。
 KNOWN_ITEMS = {
     "ISS-357": dict(
-        status="closed (M13)",
+        status="closed",
         applicability="not applicable: this differential uses a single "
                      "semihosting output channel and compares bytes only",
         note="SE dual-fd output capture loses fd1/fd2 order"),

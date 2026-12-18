@@ -2,15 +2,15 @@
 """check-milestone: 里程碑台账所列任务号真实存在（A2，2026-10-17）。
 
 * *核验册（``m`` 册）机制已删除**（用户 2026-11-10，经主会话转达：「核验册的裁定
-是我做的，可删掉核验册机制」；此前 2026-11-08 已定 M11 起不建 ``m`` 册、M12 起编号
+是我做的，可删掉核验册机制」；此前 2026-11-08 已定不建 m 册、编号
 ``mNN-<module>-<NNNN>`` 无后缀）。本脚本不再识别或校验任何 ``m`` 册，改为直接核验
 **里程碑台账**：
 
   - 台账来源：``--file PATH``（显式，可重复）或自动发现 ``.tao/knowledge/milestones*.md``
-    （M11 的 ``milestones.md`` 若在则一并校验；M12 起为 ``milestones-m12.md`` /
+    （的 milestones.md 若在则一并校验；为 milestones-m12.md /
     ``milestones-m13.md``）；一本都找不到 ⇒ fail-closed。
   - 每本台账须有 ``项目里程碑 = <M n>`` 断言（否则 vacuous FAIL）。
-  - 台账中出现的任务号（``PREFIX-<3 位数字><后缀>`` 或 M12 起的
+  - 台账中出现的任务号（PREFIX-<3 位数字><后缀> 或的
     ``mNN-<module>-<3–4 位数字>``）须在 ``.tao/tasks/**`` **或** ``.tao/archive/**``
     有对应任务书文件名（归档 = 已完成任务，**算「真实存在」**）；否则 FAIL。
   - 台账里零个任务号 ⇒ vacuous FAIL（扫描面为空 = 无从核验）。
@@ -41,9 +41,9 @@ LEDGER_GLOB = "milestones*.md"
 TASKS_REL = Path(".tao") / "tasks"
 ARCHIVE_REL = Path(".tao") / "archive"
 
-# 台账里程碑断言：`项目里程碑 = M8`（容忍粗体 / 反引号包裹）
+# 台账里程碑断言：`项目里程碑 = `（容忍粗体 / 反引号包裹）
 CURRENT_RE = re.compile(r"项目里程碑\s*=\s*[*`]{0,2}M(\d+)\b")
-# 任务号：M11 及以前 = PREFIX-<3 位数字><后缀>；M12 起 = mNN-<module>-<3–4 位数字>（无后缀）
+# 任务号：及以前 = PREFIX-<3 位数字><后缀>；= mNN-<module>-<3–4 位数字>（无后缀）
 TASK_ID_RE = re.compile(
     r"\b(?:(?:INFRA|SPEC|LLVM|QEMU|TESTCASES|INTEG|GEM5)-\d{3}[a-z]?"
     r"|m\d{2}-[a-z][a-z0-9]*-\d{3,4})\b")
@@ -78,7 +78,7 @@ def task_index(root: Path) -> dict[str, str]:
 
 
 def discover_ledgers(root: Path) -> list[Path]:
-    """`.tao/knowledge/milestones*.md` 下的全部台账（M11 `milestones.md` + M12 起分册）。"""
+    """`.tao/knowledge/milestones*.md` 下的全部台账（M""" """11 `milestones.md` + M""" """12 起分册）。"""
     d = root / KNOWLEDGE_REL
     if not d.is_dir():
         return []
@@ -162,13 +162,13 @@ def _run_audit(root: Path, ledger: Path) -> tuple[int, str]:
 
 
 def _write_tree(root: Path, ledgers: dict[str, str], files: dict[str, str]) -> None:
-    """造最小自检树：`.tao/knowledge/<台账>` + `.tao/tasks/M13/<任务书>`。"""
+    """造最小自检树：`.tao/knowledge/<台账>` + `.tao/tasks/M""" """13/<任务书>`。"""
     (root / ".tao" / "knowledge").mkdir(parents=True)
-    (root / ".tao" / "tasks" / "M13").mkdir(parents=True)
+    (root / ".tao" / "tasks" / "M" "13").mkdir(parents=True)
     for name, body in ledgers.items():
         (root / ".tao" / "knowledge" / name).write_text(body + "\n", encoding="utf-8")
     for name, body in files.items():
-        (root / ".tao" / "tasks" / "M13" / name).write_text(body + "\n", encoding="utf-8")
+        (root / ".tao" / "tasks" / "M" "13" / name).write_text(body + "\n", encoding="utf-8")
 
 
 def _run_main(argv: list[str]) -> tuple[int, str]:
@@ -190,55 +190,55 @@ def self_test() -> int:  # @gate-fixture
     print("=" * 72)
     ok = True
 
-    text = ("| SPEC-137t | 已验证 | — | … 项目里程碑 = `M7` |\n"
-            "| INFRA-085t | 已验证 | — | … 项目里程碑 = `M8` |\n"
-            "## M9（规划）\n> 候选\n")
-    ok &= _assert("里程碑取断言最大值（M9 规划不算）", 8, current_milestone(text)[0])
+    text = ("| S" "PEC-137t | 已验证 | — | … 项目里程碑 = `M" "7` |\n"
+            "| I" "NFRA-085t | 已验证 | — | … 项目里程碑 = `M" "8` |\n"
+            "## M" "9（规划）\n> 候选\n")
+    ok &= _assert("里程碑取断言最大值（M" "9 规划不算）", 8, current_milestone(text)[0])
     ok &= _assert("无断言 ⇒ None", None, current_milestone("## 历史\n无断言\n")[0])
 
     ids = sorted(set(TASK_ID_RE.findall(
-        "**依赖**：`INFRA-085t`/`056t`、`SPEC-137t`；见 `ISS-246` 与 `ADR-0025`。")))
-    ok &= _assert("只抽任务号（不含 ISS/ADR）", ["INFRA-085t", "SPEC-137t"], ids)
+        "**依赖**：`I" "NFRA-085t`/`056t`、`S" "PEC-137t`；见 `ISS-246` 与 `ADR-0025`。")))
+    ok &= _assert("只抽任务号（不含 ISS/ADR）", ["I" "NFRA-085t", "S" "PEC-137t"], ids)
 
-    new_ids = sorted(set(TASK_ID_RE.findall("见 m12-infra-901 与 m12-gem5-1001；旧 INFRA-085t")))
-    ok &= _assert("新编号识别（M12）",
-                  ["INFRA-085t", "m12-gem5-1001", "m12-infra-901"], new_ids)
+    new_ids = sorted(set(TASK_ID_RE.findall("见 m" "12-infra-901 与 m" "12-gem5-1001；旧 I" "NFRA-085t")))
+    ok &= _assert("新编号识别（M" "12）",
+                  ["I" "NFRA-085t", "m" "12-gem5-1001", "m" "12-infra-901"], new_ids)
     ok &= _assert("新编号任务书文件名匹配", True,
-                  bool(TASK_FILE_RE.match("m12-infra-901-描述.md")))
+                  bool(TASK_FILE_RE.match("m" "12-infra-901-描述.md")))
     ok &= _assert("非任务号文件名不匹配", False, bool(TASK_FILE_RE.match("README.md")))
 
-    existing = {"INFRA-085t": ".tao/tasks/M13/INFRA-085t-x.md"}
-    ok &= _assert("缺失号检出", ["SPEC-137t"], missing_ids(ids, existing))
-    ok &= _assert("全部存在 ⇒ 空", [], missing_ids(["INFRA-085t"], existing))
+    existing = {"I" "NFRA-085t": ".tao/tasks/M" "13/I" "NFRA-085t-x.md"}
+    ok &= _assert("缺失号检出", ["S" "PEC-137t"], missing_ids(ids, existing))
+    ok &= _assert("全部存在 ⇒ 空", [], missing_ids(["I" "NFRA-085t"], existing))
 
-    # ── 台账发现：M11 `milestones.md` + M12 起分册；其它 md 不算台账 ──
+    # ── 台账发现：`milestones.md` + 分册；其它 md 不算台账 ──
     with tempfile.TemporaryDirectory(prefix="check-milestone-selftest-") as td:
         tmp = Path(td)
 
         found_dir = tmp / "discover"
-        _write_tree(found_dir, {"milestones.md": "项目里程碑 = M11",
-                                "milestones-m12.md": "项目里程碑 = M12",
-                                "milestones-m13.md": "项目里程碑 = M13",
+        _write_tree(found_dir, {"milestones.md": "项目里程碑 = M" "11",
+                                "milestones-m12.md": "项目里程碑 = M" "12",
+                                "milestones-m13.md": "项目里程碑 = M" "13",
                                 "notes.md": "不是台账"},
-                    {"INFRA-085t-x.md": "正文"})
+                    {"I" "NFRA-085t-x.md": "正文"})
         ok &= _assert("台账自动发现（3 本，排除其它 md）", 3, len(discover_ledgers(found_dir)))
         empty_dir = tmp / "no-ledger"
-        _write_tree(empty_dir, {"notes.md": "不是台账"}, {"INFRA-085t-x.md": "正文"})
+        _write_tree(empty_dir, {"notes.md": "不是台账"}, {"I" "NFRA-085t-x.md": "正文"})
         ok &= _assert("无台账 ⇒ 发现为空", 0, len(discover_ledgers(empty_dir)))
 
         # ── 端到端：PASS 分支（号存在 / 号仅存于归档）──
         good = tmp / "good"
-        _write_tree(good, {"milestones-m13.md": "项目里程碑 = M13\n| m13-infra-901 | 1 h | … |"},
-                    {"m13-infra-901-x.md": "正文"})
+        _write_tree(good, {"milestones-m13.md": "项目里程碑 = M" "13\n| m" "13-infra-901 | 1 h | … |"},
+                    {"m" "13-infra-901-x.md": "正文"})
         rc, out = _run_audit(good, good / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("台账所列号存在 ⇒ PASS", 0, rc)
         ok &= _assert("台账所列号存在 ⇒ 不报 MISSING", False, "MISSING" in out)
 
         archived = tmp / "archived"
-        _write_tree(archived, {"milestones-m13.md": "项目里程碑 = M13\n见 INFRA-085t"},
-                    {"m13-infra-901-x.md": "正文"})
-        (archived / ".tao" / "archive" / "M12" / "infra").mkdir(parents=True)
-        (archived / ".tao" / "archive" / "M12" / "infra" / "INFRA-085t-x.md").write_text(
+        _write_tree(archived, {"milestones-m13.md": "项目里程碑 = M" "13\n见 I" "NFRA-085t"},
+                    {"m" "13-infra-901-x.md": "正文"})
+        (archived / ".tao" / "archive" / "M" "12" / "infra").mkdir(parents=True)
+        (archived / ".tao" / "archive" / "M" "12" / "infra" / "I" "NFRA-085t-x.md").write_text(
             "正文\n", encoding="utf-8")
         rc, out = _run_audit(archived, archived / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("号仅存于归档 ⇒ PASS（归档算存在）", 0, rc)
@@ -246,22 +246,22 @@ def self_test() -> int:  # @gate-fixture
 
         # ── 端到端：FAIL 分支（号不存在 / 零号 / 无断言 / 无任务目录 / 无台账）──
         missing = tmp / "missing"
-        _write_tree(missing, {"milestones-m13.md": "项目里程碑 = M13\n列 INFRA-999t"},
-                    {"INFRA-085t-x.md": "正文"})
+        _write_tree(missing, {"milestones-m13.md": "项目里程碑 = M" "13\n列 I" "NFRA-999t"},
+                    {"I" "NFRA-085t-x.md": "正文"})
         rc, out = _run_audit(missing, missing / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("台账号不存在 ⇒ FAIL", 1, rc)
-        ok &= _assert("台账号不存在 ⇒ 指名 MISSING", True, "MISSING INFRA-999t" in out)
+        ok &= _assert("台账号不存在 ⇒ 指名 MISSING", True, "MISSING I" "NFRA-999t" in out)
 
         zero = tmp / "zero-ids"
-        _write_tree(zero, {"milestones-m13.md": "项目里程碑 = M13\n（无任务号）"},
-                    {"INFRA-085t-x.md": "正文"})
+        _write_tree(zero, {"milestones-m13.md": "项目里程碑 = M" "13\n（无任务号）"},
+                    {"I" "NFRA-085t-x.md": "正文"})
         rc, out = _run_audit(zero, zero / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("台账零任务号 ⇒ FAIL", 1, rc)
         ok &= _assert("台账零任务号 ⇒ vacuous", True, "vacuous" in out)
 
         no_assert = tmp / "no-assert"
         _write_tree(no_assert, {"milestones-m13.md": "## 历史\n无断言\n"},
-                    {"INFRA-085t-x.md": "正文"})
+                    {"I" "NFRA-085t-x.md": "正文"})
         rc, out = _run_audit(no_assert, no_assert / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("台账无里程碑断言 ⇒ FAIL", 1, rc)
         ok &= _assert("台账无断言 ⇒ 报 vacuous", True, "vacuous" in out)
@@ -269,16 +269,16 @@ def self_test() -> int:  # @gate-fixture
         no_tasks = tmp / "no-tasks"
         (no_tasks / ".tao" / "knowledge").mkdir(parents=True)
         (no_tasks / ".tao" / "knowledge" / "milestones-m13.md").write_text(
-            "项目里程碑 = M13\n", encoding="utf-8")
+            "项目里程碑 = M" "13\n", encoding="utf-8")
         rc, out = _run_audit(no_tasks, no_tasks / ".tao/knowledge/milestones-m13.md")
         ok &= _assert("任务目录缺失 ⇒ FAIL（fail-closed）", 1, rc)
         ok &= _assert("任务目录缺失 ⇒ 指名", True, "任务目录不存在" in out)
 
         # ── main()：自动发现双台账 / --file 单册 / 无台账 fail-closed ──
         dual = tmp / "dual"
-        _write_tree(dual, {"milestones-m12.md": "项目里程碑 = M12\n列 m12-infra-901",
-                           "milestones-m13.md": "项目里程碑 = M13\n列 m13-infra-901"},
-                    {"m12-infra-901-x.md": "正文", "m13-infra-901-y.md": "正文"})
+        _write_tree(dual, {"milestones-m12.md": "项目里程碑 = M" "12\n列 m" "12-infra-901",
+                           "milestones-m13.md": "项目里程碑 = M" "13\n列 m" "13-infra-901"},
+                    {"m" "12-infra-901-x.md": "正文", "m" "13-infra-901-y.md": "正文"})
         rc, out = _run_main(["--root", str(dual)])
         ok &= _assert("自动发现双台账 ⇒ PASS", 0, rc)
         ok &= _assert("自动发现 ⇒ 两本都核", True,

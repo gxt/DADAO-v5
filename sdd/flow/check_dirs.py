@@ -370,7 +370,7 @@ def check_task_worktree_links(errors: list[str], strict: bool = False) -> None:
     promotes only **finished** tasks (``状态：已验证`` in
     ``.tao/tasks/**/<branch>.md``) to ERROR — those must have been cleaned by
     ``/complete``; in-flight tasks stay warnings so L1 does not fight a live
-    writer (``ISS-m20-057`` / ``ISS-389``).
+    writer ( / ISS-389).
     """
     result = subprocess.run(["git", "worktree", "list", "--porcelain"],
                             capture_output=True, text=True, cwd=ROOT)

@@ -385,7 +385,7 @@ identity-regression	0x1a000000	st.t_rrii_rd	Decoded	0x1A was add in 0.4.1; now s
 identity-regression	0x40000000	—	Illegal	0x40/0x00 was ldo in 0.4.1; the 0x40 sub-table slot is reserved
 identity-regression	0x79000000	fence_ciii_cfx	Decoded	fence moved from oiii to ciii 0x79 (ADR-0044)
 identity-regression	0x47880000	swym_oiii_imm	Decoded	swym moved from 0x77 to 0x47/0x22 sub-table slot
-identity-regression	0x56000000	clmul.o_rrrr_rd	Decoded	clmul.o is new in M9
+identity-regression	0x56000000	clmul.o_rrrr_rd	Decoded	clmul.o is new in scope m9
 identity-regression	0x440c0000	ftrnd_orri_rf	Decoded	ftrnd is new (roundint family)
 identity-regression	0x442c0000	fornd_orri_rf	Decoded	fornd is new (roundint family)
 identity-regression	0x44080000	—	Illegal	ft2ft was deleted; 0x44/0x02 is a reserved slot

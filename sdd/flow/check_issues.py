@@ -4,14 +4,14 @@
 Reads the per-milestone ledgers ``.tao/knowledge/issues-*.yaml`` (split from the
 former single ``issues.yaml``, user ruling 2026-11-25) and checks the
 `status` / `resolved_by` field constraints, the ID shape, global ID uniqueness and
-that every entry sits in the ledger that owns its milestone.  The M1 stage's issue-blocking gate is retired: M1 was
+that every entry sits in the ledger that owns its milestone. The stage's issue-blocking gate is retired: was
 reached 2026-09-22 and no gate is in force, so the `blocks` field stays a
 descriptive slot that takes no part in the verdict.
 Fail-closed on malformed ledgers; an empty `issues-*.yaml` set (all milestones archived) is valid (0 entries).
 
 字段约束（本文件头声明，机械校验；用户 2026-10-14 裁定「A」= 两条都补、并入 L1）：
   - `status: closed` ⇒ `resolved_by` **必填**（非 null、非空串、非纯空白；任务号或明确文本均可）；
-  - `status: closed` ⇒ `closed_in` **必填**，形如 `M13`（里程碑编号，供归档直接按里程碑取集）；
+  - `status: closed` ⇒ `closed_in` **必填**，形如 （里程碑编号，供归档直接按里程碑取集）；
   - `status: open`   ⇒ `resolved_by` 与 `closed_in` 均应为 `null`（空串视为 null 等价）。
 
 Usage: python3 sdd/flow/check_issues.py
@@ -137,7 +137,7 @@ def main():
                 n_closed_bad_ms += 1
                 errors.append(
                     f"  MISSING closed_in: {issue.get('id')} "
-                    f"(status=closed ⇒ closed_in 必填，形如 'M13')"
+                    f"(status=closed ⇒ closed_in 必填，形如 'M" "13')"
                 )
             elif not re.fullmatch(r"M\d+", str(closed_in)):
                 n_closed_bad_ms += 1

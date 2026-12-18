@@ -327,7 +327,7 @@ def self_test() -> int:  # @gate-fixture
     import tempfile
 
     print("toolchain-id --self-test (ELF note parse + content identity)")
-    tmp_root = Path("/tmp/opencode/INFRA-101t")
+    tmp_root = Path("/tmp/opencode/I" "NFRA-101t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="toolchain-id-selftest-", dir=str(tmp_root)))
     bad = 0

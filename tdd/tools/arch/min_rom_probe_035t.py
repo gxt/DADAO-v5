@@ -126,7 +126,7 @@ def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))
 
 
-# M1 integer instructions, used only for setup / assertion (trusted)
+# integer instructions, used only for setup / assertion (trusted)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 
@@ -208,7 +208,7 @@ def focls(hb, hc, hd):
 # ── Setup helpers ──────────────────────────────────────────────────────
 
 def load_imm64_rd(rd, val):
-    """Build an arbitrary 64-bit value in rd using set.zw + or.w (trusted M1)."""
+    """Build an arbitrary 64-bit value in rd using set.zw + or.w (trusted )."""
     insns = [set_zw_rd(rd, val & 0xFFFF)]
     for wp in range(1, 4):
         w = (val >> (16 * wp)) & 0xFFFF

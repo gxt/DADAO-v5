@@ -110,13 +110,13 @@ def run(yaml_path, src_dir, strict=False) -> int:
     found_m1 = m1_total - missing_m1
 
     for m in missing:
-        tag = " [M1]" if m["is_m1"] else ""
+        tag = " [m1]" if m["is_m1"] else ""
         print(f"MISSING: {m['insn']} -> {m['func']}{tag}")
     for name in orphans:
         print(f"ORPHAN: {name}（无对应 opcodes 记录：删指令后残留?）")
 
     print(f"check_qemu_trans: {found_total}/{total} insns have trans impl"
-          f" (M1 {found_m1}/{m1_total}); orphan trans {len(orphans)}")
+          f" (m1 {found_m1}/{m1_total}); orphan trans {len(orphans)}")
 
     if strict and (missing_total > 0 or orphans):
         print(f"check_qemu_trans: FAIL --strict（missing={missing_total}, "

@@ -2,7 +2,7 @@
 """board_app_run -- run arbitrary Tiny programs on the real Genesys2 board.
 
 `board_inst_run.py` only knows `tdd/inst` `.S` carriers (macro layer).  This
-runner is the generic path demanded for M19: Embench, ansibench, the picolibc
+runner is the generic path demanded for : Embench, ansibench, the picolibc
 self-tests and the two probes are ordinary ELFs, so the board input is a
 **flat image** (`llvm-objcopy -O binary`, loaded at `SRAM + 0x2000`) plus the
 values the program is expected to produce.

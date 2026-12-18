@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m18_supv_exit_intent_probe.py — supv exit-intent rewrite (ISS-m18-014).
+"""m18_supv_exit_intent_probe.py — supv exit-intent rewrite .
 
 The shared-frame case showed that `cfx_umon cg5` is one shared frame: a task that
 slept in the C half finds the four exit-intent words overwritten by the next

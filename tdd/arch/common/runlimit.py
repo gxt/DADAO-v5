@@ -17,7 +17,7 @@
     （并入）；
   * **进程组**：执行/组杀/遗留子进程校验统一委托 `tdd/tools/run_group.py`
     （`setsid` + SIGTERM → kill-after → SIGKILL + `/proc` 回扫，`ISS-465` /
-    `ISS-m20-050`）；`-d`/`-D` 调试 dump 缺窗口（`-dfilter` /
+    ）；`-d`/`-D` 调试 dump 缺窗口（`-dfilter` /
     `--debug-start`+`--debug-end`）⇒ `RunLimitError`，不静默放行；
   * **失败即截断**：超时/超限/非零退出后把 dump 截断到头部 `HEAD_BYTES`
     （保留最小失败现场），通过时保留完整 dump 作证据；

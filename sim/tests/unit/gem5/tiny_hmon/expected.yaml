@@ -23,7 +23,7 @@ profile:
   hmon_size: 0x2000
   entry: 0xFFFF_FF00_2000
   reset_pc: 0xFFFF_FFFF_0000
-  # sdd/spec/Kaiwu fixed main-SRAM offsets (M19 tiny geometry); the runner
+  # sdd/spec/Kaiwu fixed main-SRAM offsets ( tiny geometry); the runner
   # cross-checks each of these against `fs.py --dump-geometry`.
   dump_base: 0xFFFF_FF00_0800
   dump_size: 0x800

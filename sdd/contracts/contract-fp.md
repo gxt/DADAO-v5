@@ -2,7 +2,7 @@
 
 > **版本：0.5.7** [SimRISC-00 §浮点寄存器][SimRISC-07 §版本]
 
-本合约归一化 `scope: fp` **65 条**指令的语义（IEEE754 浮点运算、FCSR 环境、合法性），供后续 golden oracle / LLVM / QEMU / testcases 消费。§18 的取整（`ftrnd`/`fornd`）在实现落地后已由 `excluded` 转入 `fp`（`SPEC-162t`），§19 的最小/最大值（`ftmin`/`ftmax`/`fomin`/`fomax`）同样在实现落地后转入 `fp`（`SPEC-160t`），§20 的融合乘加（`ftfma`/`fofma`）亦在实现落地后转入 `fp`（`SPEC-158t`），均计入 65 条。[SimRISC-07 §取整（roundToIntegral）][SimRISC-07 §最小最大值][SimRISC-07 §融合乘加（fusedMultiplyAdd）]
+本合约归一化 `scope: fp` **65 条**指令的语义（IEEE754 浮点运算、FCSR 环境、合法性），供后续 golden oracle / LLVM / QEMU / testcases 消费。§18 的取整（`ftrnd`/`fornd`）在实现落地后已由 `excluded` 转入 `fp`，§19 的最小/最大值（`ftmin`/`ftmax`/`fomin`/`fomax`）同样在实现落地后转入 `fp`，§20 的融合乘加（`ftfma`/`fofma`）亦在实现落地后转入 `fp`，均计入 65 条。[SimRISC-07 §取整（roundToIntegral）][SimRISC-07 §最小最大值][SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 
 - **编码唯一真源**为 `sdd/data/opcodes.yaml`（本合约不复制编码）。
 - **机器可读投影**为 `sdd/data/fp_semantics.yaml`（65 条 `id→family→spec_cite→semantics_ref→legality_refs`）。
@@ -139,12 +139,12 @@
 - `encode_fp_root_n`（FP 专属）：`ftroot`/`foroot` 仅 n=2，其他 n → ILLI（2 条）。[SimRISC-07 §S1D1]
 - `encode_onehot`（与 `rev.*` 共享）：`roundint` 两条与 15 条结果依赖舍入的格式转换（`convert_f2i` 8 + `convert_i2f` 6 + `fo2ft`）的 `immu6` 非 one-hot（含 `0x00`）→ ILLI（17 条）；六档 one-hot 与 754-2019 六种 `roundToIntegral` 按位序一一对应，复用既有规则、不新增规则。[SimRISC-07 §格式转换指令][SimRISC-07 §取整（roundToIntegral）]
 - `encode_sbz`（全局共享）：3 条精确格式转换（`ft2fo`/`it2fo`/`ut2fo`）的低 6 位为 SBZ，必须为 0，非 0 → ILLI（3 条）；这些转换结果恒精确，不置 NX。[SimRISC-07 §格式转换指令]
-- `mreg_zero`（与 M1 共享，同时服务 RD/RB/RA 多寄存器）：FP `immu6` 连续个数形式 `immu6 = 0` → ILLI（9 条：`rf2rf`、`classify` 2、RF 多寄存器 4、`rd2rf`/`rf2rd`）；18 条格式转换的 `immu6` 不是个数，不适用本规则。[SimRISC-07 §格式转换指令][SimRISC-01 §存取RF寄存器][SimRISC-02 §寄存器组之间块赋值]
-- `mreg_range_overflow`（与 M1 共享）：FP `immu6` 连续个数形式起始 + `immu6 > 64` → ILLI，不环绕、不截断（9 条，清单同 `mreg_zero`）；**源与目的起始寄存器均检查**；18 条格式转换不适用。[SimRISC-07 §格式转换指令][SimRISC-01 §存取RF寄存器][SimRISC-02 §寄存器组之间块赋值]
-- `mreg_range_overlap`（与 M1 共享，M1 侧为 rd2rd/rb2rb）：FP 仅 `rf2rf` 一条源范围与目的范围有任何交集（含完全重合）→ ILLI（1 条）；其余 18 条格式转换的低 6 位是舍入档或 SBZ、不是寄存器窗口，不存在范围重叠。[SimRISC-07 §格式转换指令][SimRISC-02 §寄存器组之间块赋值]
-- `dst_rd0`（与 M1 共享）：FP 中目的为 rd 组的 15 条——orri 目的字段 `rdhb`（`convert_f2i` 8 + `classify` 2 + `rf2rd` 1）与 orrr 单目的 `rdhb`（`compare` 4）为 `rd0` → ILLI；目的为 rf 组的 FP 指令（`rd2rf` 等）不适用本规则。[SimRISC-00 §数据寄存器][SimRISC-02 §寄存器组之间块赋值]
+- `mreg_zero`（与共享，同时服务 RD/RB/RA 多寄存器）：FP `immu6` 连续个数形式 `immu6 = 0` → ILLI（9 条：`rf2rf`、`classify` 2、RF 多寄存器 4、`rd2rf`/`rf2rd`）；18 条格式转换的 `immu6` 不是个数，不适用本规则。[SimRISC-07 §格式转换指令][SimRISC-01 §存取RF寄存器][SimRISC-02 §寄存器组之间块赋值]
+- `mreg_range_overflow`（与共享）：FP `immu6` 连续个数形式起始 + `immu6 > 64` → ILLI，不环绕、不截断（9 条，清单同 `mreg_zero`）；**源与目的起始寄存器均检查**；18 条格式转换不适用。[SimRISC-07 §格式转换指令][SimRISC-01 §存取RF寄存器][SimRISC-02 §寄存器组之间块赋值]
+- `mreg_range_overlap`（与共享，侧为 rd2rd/rb2rb）：FP 仅 `rf2rf` 一条源范围与目的范围有任何交集（含完全重合）→ ILLI（1 条）；其余 18 条格式转换的低 6 位是舍入档或 SBZ、不是寄存器窗口，不存在范围重叠。[SimRISC-07 §格式转换指令][SimRISC-02 §寄存器组之间块赋值]
+- `dst_rd0`（与共享）：FP 中目的为 rd 组的 15 条——orri 目的字段 `rdhb`（`convert_f2i` 8 + `classify` 2 + `rf2rd` 1）与 orrr 单目的 `rdhb`（`compare` 4）为 `rd0` → ILLI；目的为 rf 组的 FP 指令（`rd2rf` 等）不适用本规则。[SimRISC-00 §数据寄存器][SimRISC-02 §寄存器组之间块赋值]
 - `rf0` 作目的**例外（合法）**：`rd2rf`、`rf2rd`（源）、`rf2rf`（源）、`ld.t`/`ldm.t`/`ld.o`/`ldm.o`、`st.*`/`stm.*`（源）、`set.w`。[SimRISC-02 §寄存器组之间块赋值][SimRISC-01 §存取RF寄存器][SimRISC-03 §立即数常数赋值：RF 组]
-- `dst_rf0`/`encode_fp_root_n` 为 FP 专属，FP 已实现（`LLVM-029t/030t`、`QEMU-034t`–`037t`）后均为 `active`；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/`dst_rd0` 为 `active` 且与 M1 共享。FP 记录的 `rule_refs` 由 `opcodes.yaml` 依 `legality` 回填，须与 `fp_semantics.yaml` 的 `legality_refs` **逐 id 一致**（`check-fp-contract` Check 8 机械门控）。[SimRISC-07 §版本]
+- `dst_rf0`/`encode_fp_root_n` 为 FP 专属，FP 已实现（030t`、–`037t`）后均为 `active`；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/`dst_rd0` 为 `active` 且与共享。FP 记录的 `rule_refs` 由 `opcodes.yaml` 依 `legality` 回填，须与 `fp_semantics.yaml` 的 `legality_refs` **逐 id 一致**（`check-fp-contract` Check 8 机械门控）。[SimRISC-07 §版本]
 
 ## §16 开放点（spec 未明，如实记录、不臆造）<a id="open-points"></a>
 
@@ -158,7 +158,7 @@
 
 ## §18 `roundint`（取整：roundToIntegral 六档）<a id="roundint"></a>
 
-> **范围**：本节 2 条为 `scope: fp`（`QEMU-072t`/`LLVM-125t` 落地后由 `SPEC-162t` 解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: roundint`；语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。[SimRISC-07 §取整（roundToIntegral）]
+> **范围**：本节 2 条为 `scope: fp`（/ 落地后由解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: roundint`；语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。[SimRISC-07 §取整（roundToIntegral）]
 
 - 指令：`ftrnd`/`fornd`（orri：`rfHB` 目的、`rfHC` 源、`immu6` = 取整模式）。`ftrnd` 作用于 ft（32 位，p = 24）、`fornd` 作用于 fo（64 位，p = 53）。[SimRISC-07 §取整（roundToIntegral）]
 - `immu6` 为 **one-hot 六档**（恰一位为 1），与 IEEE 754-2019 §5.3.1 的 `roundToIntegral` 六种操作**按位序一一对应**。[SimRISC-07 §取整（roundToIntegral）]
@@ -174,7 +174,7 @@
 
 ## §19 `minmax`（最小/最大值：`minimumNumber` / `maximumNumber`）<a id="minmax"></a>
 
-> **范围**：本节 4 条为 `scope: fp`（`QEMU-071t`/`LLVM-124t` 落地后由 `SPEC-160t` 解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: minmax`；语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。[SimRISC-07 §最小最大值]
+> **范围**：本节 4 条为 `scope: fp`（/ 落地后由解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: minmax`；语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。[SimRISC-07 §最小最大值]
 
 - 指令：`ftmin`/`ftmax`/`fomin`/`fomax`（orrr：`rfHB` 目的、`rfHC`/`rfHD` 源）；`ft*` 作用于 ft（32 位）、`fo*` 作用于 fo（64 位）。硬件先读全部源再写结果，源与目的允许重叠。[SimRISC-07 §最小最大值]
 - 语义 = IEEE 754-2019 §9.6 `minimumNumber`/`maximumNumber`（**严格版**，与 RISC-V `FMIN.S`/`FMAX.S` 逐条一致）：`x < y` ⇒ `min` 取 x、`max` 取 y；`y < x` ⇒ 反之。[SimRISC-07 §最小最大值]
@@ -184,11 +184,11 @@
 - 双 NaN（任意 qNaN/sNaN 组合）⇒ 返回 **canonical quiet NaN**（IEEE 754-2019 §6.2：符号位 0、payload 全零 ⇒ ft `0x7FC0_0000`、fo `0x7FF8_0000_0000_0000`）。[SimRISC-07 §最小最大值]
 - 标志：**sNaN** 作输入 ⇒ 置 **NV**（即使结果为数字）；qNaN 作输入不置；**不涉舍入、不置 NX**；不置 OF/UF。Inf 按数值序参与比较（`min(+Inf, x) = x`、`max(−Inf, x) = x`）。[SimRISC-07 §最小最大值]
 - 目的 `rfHB = rf0` ⇒ ILLI（`dst_rf0`）；源可为 `rf0`（读出 FCSR 中的 qNaN）。[SimRISC-07 §最小最大值][SimRISC-00 §浮点寄存器]
-- **负向约束**：不得实现为「返回第二操作数」（x86 `minss`/`maxss` 遗留语义），也不得按 754-2008 `minNum`/`maxNum` 的宽松处实现；不提供 NaN 传播版 `minimum`/`maximum` 硬件形态（由 LLVM 从本条展开，`LLVM-124t`），不做 `*mag` 变体、不做整数 min/max。[SimRISC-07 §最小最大值]
+- **负向约束**：不得实现为「返回第二操作数」（x86 `minss`/`maxss` 遗留语义），也不得按 754-2008 `minNum`/`maxNum` 的宽松处实现；不提供 NaN 传播版 `minimum`/`maximum` 硬件形态（由 LLVM 从本条展开），不做 `*mag` 变体、不做整数 min/max。[SimRISC-07 §最小最大值]
 
 ## §20 `fma`（融合乘加：`fusedMultiplyAdd`）<a id="fma"></a>
 
-> **范围**：本节 2 条（`ftfma`/`fofma`）为 `scope: fp`（`QEMU-070t`/`LLVM-123t` 落地后由 `SPEC-158t` 解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: fma`。语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。`spec_cite`：`SimRISC-07: ftfma`、`SimRISC-07: fofma`。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
+> **范围**：本节 2 条（`ftfma`/`fofma`）为 `scope: fp`（/ 落地后由解除 `excluded`、撤销 `decode: ILLI`），计入 `scope: fp` 65 条并投影为 `sdd/data/fp_semantics.yaml` 的 `family: fma`。语义在此冻结，供 oracle / LLVM / QEMU / testcases 消费。编码唯一真源仍为 `sdd/data/opcodes.yaml`（本节不复制编码）。`spec_cite`：`SimRISC-07: ftfma`、`SimRISC-07: fofma`。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 
 - 指令：`ftfma`/`fofma`（`rrrr`：`rfHA` 目的、`rfHB`/`rfHC`/`rfHD` 源）；`ftfma` 作用于 ft（32 位，p = 24）、`fofma` 作用于 fo（64 位，p = 53）。语义 = IEEE 754-2019 `fusedMultiplyAdd(rfHB, rfHC, rfHD)`，即 `rfHA ← rfHB × rfHC + rfHD`。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]
 - **单次舍入**：精确积 `rfHB × rfHC`（不先舍入）与 `rfHD` 相加，精确和**只舍入一次**（舍入模式 `rf0[33:32]`）；**不等价于** `ftmul`/`fomul` + `ftadd`/`foadd`（后者在积处多舍入一次）。[SimRISC-07 §融合乘加（fusedMultiplyAdd）]

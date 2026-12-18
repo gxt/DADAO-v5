@@ -30,7 +30,7 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
 
   S1  every declared batch/evidence entry still calls
       ``writer_guard.start_guard`` *and* ``writer_guard.finish_guard``; the
-      kernel suite also re-baselines *after* its own kernel build (ISS-m20-087:
+      kernel suite also re-baselines *after* its own kernel build (:
       the snapshot must not predate the build); every listed entry file still
       exists (a removed file is a stale inventory row, not a pass);
   S2  ``Makefile``'s ``WRITER_TARGET_COMPONENTS`` covers every gate-locked
@@ -49,7 +49,7 @@ Plus the wiring that keeps the above from rotting (mechanical, reachable FAIL):
       same grain to the ``linux`` component: it derives the component from the
       actual build root before registering, so ``make linux-*`` with a private
       ``DADAO_LINUX_BUILD`` root registers nothing and runs in parallel with a
-      shared writer/reader (ISS-m20-552).  Both branches are exercised live:
+      shared writer/reader . Both branches are exercised live:
       private root => no extra record, shared root => an extra record.
 
 Usage:  python3 sdd/flow/check_writer_guards.py [--keep] [--verbose]
@@ -240,7 +240,7 @@ def static_checks(rep: Report) -> None:
     rep.check("S1 guarded-reader-wiring", not missing,
               f"entries={len(READER_ENTRIES)} (live count), missing={missing or 0}")
 
-    # ISS-m20-087: the kernel suite builds its own vmlinux *after* start(), so
+    # : the kernel suite builds its own vmlinux *after* start, so
     # the read-guard baseline must be refreshed between that build and the boot;
     # otherwise every rebuild round reports "binary replaced".
     suite = _read(REPO / "kernel/tools/linux/suite/run_suite.py").splitlines()

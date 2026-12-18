@@ -1,4 +1,4 @@
-// dadao_tsi_host -- host-side TSI/semihosting tool for Kaiwu-Tiny (M19).
+// dadao_tsi_host -- host-side TSI/semihosting tool for Kaiwu-Tiny .
 //
 // Flow (spec):
 //   1. optional --load=<file>@<offset> payload writes (offset from SRAM base)

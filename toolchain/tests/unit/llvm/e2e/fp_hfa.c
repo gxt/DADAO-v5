@@ -1,4 +1,4 @@
-/* fp_hfa.c — M6 HFA (homogeneous floating-point aggregate) end-to-end program.
+/* fp_hfa.c — HFA (homogeneous floating-point aggregate) end-to-end program.
  *
  * Exercises FP argument/return registers for a `{double,double}` aggregate
  * (contract-abi.md: HFA <= 64B travels in the RF bank).  `mkd` builds an

@@ -1,4 +1,4 @@
-/* setcc_e2e.c — M6 integer compare-as-value end-to-end program.
+/* setcc_e2e.c — integer compare-as-value end-to-end program.
  *
  * Freestanding (no libc): crt0 reports the `main` return value as the guest
  * exit code (tdd/shared/crt0/minimal_crt0.s, contract-semihosting.md).

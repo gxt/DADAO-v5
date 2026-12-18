@@ -1,14 +1,14 @@
 # SimRISC 0.5.4 指令编码表（按 scope 划分范围）
 # 自动生成自 sdd/spec/SimRISC-00（QFC 主表 + MISC 子表）与 sdd/contracts/contract-isa.md
-# M1：标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统
+# 基础范围：标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统
 # scope: fp 为原生浮点范围（RF 存取/运算/转换/比较/条件赋值），已实现；
 # scope: excluded 现 0 条（cfxld/cfxst 已删除、crii 格式撤销），
 #   词表保留：编码已定义但未实现 ⇒ ILLI（decode: ILLI）；UNDI 仅用于空白单元格
-# scope: m3 为 M3 CodeGen 新增指令（ADR-0012 D9.1），非 M1 身份
-# scope: m8 为新增 ISA 指令（ADR-0012 D10 逐块反转 rev.o/.t/.w/.b + D11 位扫描/计数 ctlz/cttz/ctpop），非 M1 身份
-# scope: m9 为新增 ISA 指令（ADR-0032 D4 逻辑循环左移 rol.o/.t/.w/.b + ADR-0035 GF(2) 无进位乘 clmul.o + fence/lr/sc 原子），非 M1 身份
+# scope: m3 为 CodeGen 新增指令（ADR-0012 D9.1），非 `m1` 身份
+# scope: m8 为新增 ISA 指令（ADR-0012 D10 逐块反转 rev.o/.t/.w/.b + D11 位扫描/计数 ctlz/cttz/ctpop），非 `m1` 身份
+# scope: m9 为新增 ISA 指令（ADR-0032 D4 逻辑循环左移 rol.o/.t/.w/.b + ADR-0035 GF(2) 无进位乘 clmul.o + fence/lr/sc 原子），非 `m1` 身份
 # 保留槽位（显式登记）：OPC-RF 子表 000-xxx/xxx-010 与 001-xxx/xxx-010 空置 ⇒ 执行 UNDI；同组块复制为 rf2rf（OPC-octa 111-100）
-# 共 263 条：M1 156 条 + scope fp 65 条 + scope excluded 0 条 + scope m3 1 条 + scope m8 7 条 + scope m9 34 条
+# 共 263 条：scope m1 156 条 + scope fp 65 条 + scope excluded 0 条 + scope m3 1 条 + scope m8 7 条 + scope m9 34 条
 # 有 rule_refs 的指令：247 条
 
 - id: ld.ub_rrii_rd

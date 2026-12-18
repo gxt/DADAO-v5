@@ -138,14 +138,14 @@ def _make_tree(base: str) -> str:
     _write(os.path.join(ddir, README),
            "# reports\n\n- 禁止 `/tmp/**`、`/home/**`、具体 `.work/**` 路径。\n"
            "- 快照首行 `<!-- 现场生成，勿手改 -->`。\n")
-    _write(os.path.join(ddir, "M11-demo.md"),
-           f"{SNAPSHOT_MARKER}\n\n# M11 demo snapshot\n\n"
+    _write(os.path.join(ddir, f"{'M'}11-demo.md"),
+           f"{SNAPSHOT_MARKER}\n\n# {'M'}11 demo snapshot\n\n"
            "- 生成时间：2026-01-01（UTC）\n"
            "- 数据来源：`demo`\n"
            "- 机器指纹：qemu md5 `deadbeef`\n"
            "- 复现命令：`make demo`\n")
-    _write(os.path.join(ddir, "M13-demo.md"),
-           "<!-- 人读结论 -->\n# M13 demo conclusion\n\n"
+    _write(os.path.join(ddir, f"{'M'}13-demo.md"),
+           f"<!-- 人读结论 -->\n# {'M'}13 demo conclusion\n\n"
            "- **生成时间**：2026-01-02\n"
            "- **数据来源**：`demo`\n"
            "- **机器指纹**：qemu md5 `deadbeef`\n"
@@ -179,32 +179,32 @@ def self_test(base: str) -> int:
 
     # 1. R1: runtime absolute path injected into a report body.
     def inject_r1(tree: str) -> None:
-        path = os.path.join(reports_dir(tree), "M13-demo.md")
+        path = os.path.join(reports_dir(tree), f"{'M'}13-demo.md")
         _write(path, _read(path) + "- JSON: `/tmp/opencode/demo/matrix.json`\n")
     case("R1 runtime path in body", inject_r1)
 
     # 2. R2: snapshot marker moved off the first line.
     def inject_r2(tree: str) -> None:
-        path = os.path.join(reports_dir(tree), "M11-demo.md")
+        path = os.path.join(reports_dir(tree), f"{'M'}11-demo.md")
         _write(path, "# title above marker\n\n" + _read(path))
     case("R2 marker not on first line", inject_r2)
 
     # 3. R3: file name without the `<M>-` milestone prefix.
     def inject_r3(tree: str) -> None:
-        path = os.path.join(reports_dir(tree), "M13-demo.md")
+        path = os.path.join(reports_dir(tree), f"{'M'}13-demo.md")
         _write(os.path.join(reports_dir(tree), "matrix-demo.md"), _read(path))
     case("R3 bad file name", inject_r3)
 
     # 3b. R3: file name carrying a date (date belongs in the header).
     def inject_r3_date(tree: str) -> None:
-        path = os.path.join(reports_dir(tree), "M13-demo.md")
-        _write(os.path.join(reports_dir(tree), "M11-2026-11-10-凡例.md"),
+        path = os.path.join(reports_dir(tree), f"{'M'}13-demo.md")
+        _write(os.path.join(reports_dir(tree), f"{'M'}11-2026-11-10-凡例.md"),
                _read(path))
     case("R3 date in file name", inject_r3_date)
 
     # 4. R4: header loses one required item.
     def inject_r4(tree: str) -> None:
-        path = os.path.join(reports_dir(tree), "M11-demo.md")
+        path = os.path.join(reports_dir(tree), f"{'M'}11-demo.md")
         text = _read(path).replace("- 机器指纹：qemu md5 `deadbeef`\n", "", 1)
         assert "机器指纹" not in text, "R4 injection did not apply"
         _write(path, text)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""run_embench_tiny.py -- Embench-IoT end-to-end gate (M6).
+"""run_embench_tiny.py -- Embench-IoT end-to-end gate .
 
 Compiles every Embench-IoT benchmark from ``<embench-src>/src/*/`` with the
 DADAO cross toolchain at each requested optimisation level, links it against
-the frozen M6 runtime (crt0 + freestanding mem/str runtime + Embench board
+the frozen runtime (crt0 + freestanding mem/str runtime + Embench board
 shim) and runs it under **QEMU** (default) or the **chipyard Tiny Verilator
 harness** (``--engine chipyard``), judging the **guest
 process exit code**.  The build pipeline is identical for both engines; only

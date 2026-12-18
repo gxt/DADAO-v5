@@ -159,7 +159,7 @@ def _newest_source_mtime(src_root: Path) -> float | None:
     may already have produced the products.  Treating that generated file as a
     source input made every reconfigure -- e.g. the static<->shared mode switch
     -- report a stale ``libc.a``/``crt1.o`` even though no source changed
-    (ISS-m20-511).  Its content is an input already covered by the source stamp
+    . Its content is an input already covered by the source stamp
     (``MUSL_CFLAGS``), and ``build_musl.py`` ties the crt objects to it directly
     (``GENERATED_CRT_INPUTS``), so the generated set is skipped here exactly as
     in ``build_musl.source_stamp``.  A real source/header newer than the
@@ -430,7 +430,7 @@ def self_test() -> int:
 
         rc, _ = run_static()
         verdict("static products baseline", "0 failures", rc)
-        # ISS-m20-511: the generated config.mak must NOT count as a source
+        # : the generated config.mak must NOT count as a source
         # input.  It is written by ./configure after a build may already have
         # produced the products; a newer one says nothing about the sources.
         config_mak = src_root / "config.mak"

@@ -137,14 +137,13 @@ supv 全拒）；self 只绕过 cfx 轴，不绕过模式轴。
 
 ## 已知语义边界（实测登记，不静默降级）
 
-- **`cfx_cache`（cfx5）的三模式准入依赖 **：该任务前 cfx5 只实现
+- **`cfx_cache`（cfx5）的三模式准入依赖**：此前 cfx5 只实现
   `cg8` 寄存器面（`cg0`–`cg7` 一律 `CFXREG`）⇒ 掩码/`deleg` 写不进、supv 恒拒。
-  qemu-005 之后 cfx5 走通用 `cg0`–`cg7`，`cfx_access: [cache]` 即可在
+  此后 cfx5 走通用 `cg0`–`cg7`，`cfx_access: [cache]` 即可在
   **hmon/smon/umon** 三模式访问（证据脚本已实测三模式签名一致）。
   **（open，两句话分开）**：① 共享 **`.work/source/qemu` 旧态**仍旧态
   （`helper.c` 缺 002/003、qemu 段 8 条 ⑥⑨ 未清）、共享构建树 `.work/build/qemu/` 已重建；
-  ② **安装根** `.dadao/cross-toolchain/bin/qemu-system-dadao` 仍是 qemu-005 之前的
-  旧态，待 `make install-host`。⇒ 证据脚本取「最新构建的那个」并按
+  ② **安装根** `.dadao/cross-toolchain/bin/qemu-system-dadao` 仍是旧态，待 `make install-host`。⇒ 证据脚本取「最新构建的那个」并按
   `md5=dd831552353a3dcbb70719c3a80297fd` 基线比对（不符只 WARN 并要求复核）；
   **安装根刷新后必须复跑 `run.sh` 并更新基线**。
 - **未声明 cfx ⇒ `CFXPERM`** 由第 3 步的**收窄**保证（源 cfx3 在缺省允许集内，

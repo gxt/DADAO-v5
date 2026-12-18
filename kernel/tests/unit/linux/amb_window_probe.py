@@ -241,11 +241,11 @@ def boot_verdict(text: str, rc: int) -> tuple[bool, str]:
         why.append("no-irq-row")
     green = (not died and pf is None and rc != 124 and exitrow and done
              and irq is not None and int(irq.group(1)) > 0
-             # ADR-0066 D5 (ISS-m20-551): supv never receives asynchronous
+             # ADR-0066 D5 : supv never receives asynchronous
              # delivery, so a kernel-mode count above 0 is the broken case.
              and int(irq.group(2)) == 0)
     text_why = ",".join(why) or "ok"
-    # ISS-m18-001 has two documented shapes: the `handle_softirqs` `die 0xe4`
+    # has two documented shapes: the `handle_softirqs` `die 0xe4`
     # / `va=0x10` (or `va=0x204002130f4`) load fault, and the silent `rc=124`
     # stop (the load-spin shape this task fixed).  Keep them apart: the window
     # signature (`va=0x208`) never counts as either.
@@ -290,7 +290,7 @@ def run_case(rep: Report, case: str, boots: int) -> None:
                   f"({why}, kind={kind}, async={text.count('K2 async user')})",
                   flush=True)
         if iss:
-            print(f"[WARN] {case}: {iss} boot(s) hit the ISS-m18-001 spin "
+            print(f"[WARN] {case}: {iss} boot(s) hit the spin "
                   f"(counted separately, not a window signature)", flush=True)
         if expect_green:
             rep.check(f"{case}: 至少 1 次绿且 0 次窗口签名",
@@ -355,7 +355,7 @@ def _soak_counts(tag: str, count: int, jobs: int) -> tuple[int, int, int, int, i
 
     Returns ``(greens, reds, window_reds, silent_spins, softirq_dies)``.  The
     silent stop is the load-spin shape; the `handle_softirqs`
-    die is the pre-existing ISS-m18-001 family and is reported separately.
+    die is the pre-existing family and is reported separately.
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -414,10 +414,10 @@ def _soak_counts(tag: str, count: int, jobs: int) -> tuple[int, int, int, int, i
             pump.stop()
     if iss:
         print(f"[WARN] {tag}: {iss} boot(s) hit the silent load spin "
-              f"(ISS-m18-001 spin shape; counted separately)", flush=True)
+              f"(spin shape; counted separately)", flush=True)
     if softirq:
         print(f"[WARN] {tag}: {softirq} boot(s) hit the pre-existing "
-              f"handle_softirqs die (ISS-m18-001 die shape; separate)", flush=True)
+              f"handle_softirqs die (die shape; separate)", flush=True)
     return greens, reds, window_reds, iss, softirq
 
 
@@ -428,7 +428,7 @@ def soak(rep: Report, count: int, jobs: int, strict: bool = False) -> None:
         return
     _greens, reds, window_reds, iss, softirq = _soak_counts("soak", count, jobs)
     # The main criterion is the window signature (the master assertion was
-    # `reds == 0`; the ISS-m18-001 family is split out per user ruling and
+    # `reds == 0`; the family is split out per user ruling and
     # counted below).  A `va=0x208` red still fails this soak.
     nonwindow = reds - window_reds
     rep.check(f"soak: 窗口签名 0/{count} 启（{jobs} 并发；"
@@ -438,7 +438,7 @@ def soak(rep: Report, count: int, jobs: int, strict: bool = False) -> None:
     if strict:
         # the silent load-spin shape is what this task fixes.
         # The pre-existing `handle_softirqs` die is a separate documented
-        # ISS-m18-001 signature and is reported, not hidden; the 024/026
+        # signature and is reported, not hidden; the 024/026
         # window criterion above is unchanged and never loosened.
         spin_reds = reds - window_reds - softirq
         rep.check(f"soak-strict: 静默自旋 0/{count} 启（窗口 0、"
@@ -454,7 +454,7 @@ def soak_inject(rep: Report, name: str, count: int, jobs: int) -> None:
     rebuilt image must boot green.  Why this is a *targeted* proof and not the
     soak's own assertion: on this machine the pinned corruption stops the boot
     silently during early init (`rc=124`, before the `K4 boundary` anchor),
-    which is the same shape the documented ISS-m18-001 family produces — the
+    which is the same shape the documented family produces — the
     soak judges the window signature (`va=0x208`) and cannot turn that silent
     stop into one without inventing a signature.  The `window-reopened` case
     proves the reopen is caught by the in-stub check; this mode proves the

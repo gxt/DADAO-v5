@@ -42,7 +42,7 @@
 	cfx2rd	cfx_hmon, cg6, rc1, rd5
 	__CHECK_RD   9, rd5, (HMON_BASE - (3 * 0x40000000000))   @@ start：核内偏移 0x3FF_0000_0000
 	cfx2rd	cfx_hmon, cg6, rc2, rd5
-	__CHECK_RD  10, rd5, 0x2000                 @@ size：8 KiB（sdd/spec/Kaiwu，M19 几何）
+	__CHECK_RD 10, rd5, 0x2000 @@ size：8 KiB（sdd/spec/Kaiwu，几何）
 	cfx2rd	cfx_hmon, cg6, rc3, rd5
 	__CHECK_RD  11, rd5, 7                      @@ attr：R | W | X
 
@@ -52,7 +52,7 @@
 	cfx2rd	cfx_power, cg6, rc1, rd5
 	__CHECK_RD  13, rd5, (BOOTROM_BASE - (63 * 0x40000000000))
 	cfx2rd	cfx_power, cg6, rc2, rd5
-	__CHECK_RD  14, rd5, 0x2000                 @@ size：8 KiB（sdd/spec/Kaiwu，M19 几何）
+	__CHECK_RD 14, rd5, 0x2000 @@ size：8 KiB（sdd/spec/Kaiwu，几何）
 	cfx2rd	cfx_power, cg6, rc3, rd5
 	__CHECK_RD  15, rd5, 5                      @@ attr：R | X
 
@@ -71,7 +71,7 @@
 
 	@@ ---- overlap：目的号与 cfxha 同号（rd3 / cfx3）不改变语义，且读是幂等的 ----
 	cfx2rd	cfx_hmon, cg6, rc2, rd3
-	__CHECK_RD  20, rd3, 0x2000                 @@ size：8 KiB（M19 几何；读幂等）
+	__CHECK_RD 20, rd3, 0x2000 @@ size：8 KiB（几何；读幂等）
 	cfx2rd	cfx_hmon, cg6, rc2, rd3
 	__CHECK_RD  21, rd3, 0x2000
 

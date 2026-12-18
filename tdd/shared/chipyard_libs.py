@@ -92,7 +92,7 @@ def guard_process_group() -> None:
     `chipyard_engine.run` only kills its direct child on its **own** timeout; if
     the driver is killed from outside (manual `timeout`, reviewer SIGTERM), the
     Verilator binary inherits the driver's group and would survive as an orphan
-    (``ISS-m20-113``: two ``simulator-chipyard.harness-WumingVastConfig``
+    (: two simulator-chipyard.harness-WumingVastConfig
     processes with PPID=1, ~30 h at 99.9% CPU).  Make the driver its own group
     leader (no-op if already one) and kill that group on SIGTERM/SIGINT/SIGHUP.
 

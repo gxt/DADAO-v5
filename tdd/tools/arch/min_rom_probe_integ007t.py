@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """min_rom_probe_integ007t.py -- QEMU probe for the Tiny hmon save-and-jump handler.
 
-Oracle for the user ruling of 2026-11-11 (algorithm: the M13 archived
+Oracle for the user ruling of 2026-11-11 (algorithm: the archived
 hmon save-and-jump task book):
 
-  * hmon SRAM layout (M19): entry at 0x00 is a relative
+  * hmon SRAM layout : entry at 0x00 is a relative
     ``jump`` into the body at 0x500; the data page is 0xC00-0xCFF
     (`sdd/spec/Kaiwu-测试机运行环境.md`) holding +0x00 cause_id / +0x08 cause_ip / +0x10 cause_info /
     +0x18 return address / +0x20 saved rd63 / +0x28 saved rb63; the image

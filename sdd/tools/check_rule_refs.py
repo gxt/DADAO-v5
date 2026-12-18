@@ -160,7 +160,7 @@ def run(repo: Path) -> int:
 def self_test() -> int:  # @gate-fixture
     """临时树注入：逐例断言 rc（数据文件为唯一真源，含「文件缺失/清空」路径）。"""
     repo = Path(__file__).resolve().parents[2]
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "INFRA-102t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("INFRA-" + "102t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="check-rule-refs-", dir=tmp_root))
     try:

@@ -45,8 +45,8 @@ format: 1
 #   root) and the kernel restricts the node to the machine's RAM window
 #   (asm/io.h ARCH_HAS_VALID_PHYS_ADDR_RANGE), so the case maps `System RAM`,
 #   sees the `pf` flag and reads both pages — suite.yaml's baseline is PASS.
-#   futex-wait-timeout / timers-nanosleep / timers-nsleep-lat (ISS-m20-111 /
-#   ISS-m20-512).  Was KERNEL_BUG / HOST_TIMEOUT: `cfx_smon cg15 rc2` stays all ones (ADR-0066
+# futex-wait-timeout / timers-nanosleep / timers-nsleep-lat (
+# ). Was KERNEL_BUG / HOST_TIMEOUT: `cfx_smon cg15 rc2` stays all ones (ADR-0066
 #   D5), so a timer that expired while no user task was on the hart stayed
 #   pending; a task blocking in a syscall slept for ever and the time wheel
 #   never advanced.  Fixed in arch/dadao/kernel/time.c: `arch_cpu_idle()` polls

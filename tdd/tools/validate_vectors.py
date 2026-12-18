@@ -15,7 +15,7 @@ LLVM/QEMU 产物，不从实现反推。
       - **非 id 载体**（文件 stem 不是 opcode 身份，如保留编码）必须在
         `NON_ID_CARRIERS` **显式登记**并由 `tdd/inst.yaml` 索引（不做目录级豁免）。
   * inventory 的 `file` 列必须指向现场存在的载体（basename 在 `tdd/inst/<册>/` 下唯一命中）。
-  * inventory 的 M1 行集 == `sdd/data/opcodes.yaml` 的 `scope == "m1"` 身份集（无缺/无多/无重复）；
+  * inventory 的 m1 行集 == `sdd/data/opcodes.yaml` 的 `scope == "m1"` 身份集（无缺/无多/无重复）；
     每行至少声明一类覆盖（不得静默缺席）。
 
 YAML 逐 case 校验（schema/类级覆盖）与两条 `br.*` 守卫（PC 期望必须存在、
@@ -205,7 +205,7 @@ def main():
 
     errors = []
     for rid in dups:
-        errors.append("opcodes.yaml: duplicate M1 id '%s'" % rid)
+        errors.append("opcodes.yaml: duplicate m1 id '%s'" % rid)
     m1_keys = set(by_id)
 
     inventory_path = os.path.join(repo_dir, "tdd", "inst", "inventory.md")
@@ -245,14 +245,14 @@ def main():
             errors.append("INVENTORY DANGLING CARRIER: '%s' 的 file 列 '%s' "
                           "在 tdd/inst/<册>/ 下不存在" % (rid, f))
 
-    # inventory 同步（R2）：M1 行集 == opcodes M1 身份集
+    # inventory 同步（R2）：m1 行集 == opcodes m1 身份集
     for rid in sorted(m1_keys - inv_keys):
-        errors.append("INVENTORY MISSING: M1 id '%s' has no inventory.md row" % rid)
+        errors.append("INVENTORY MISSING: m1 id '%s' has no inventory.md row" % rid)
     for rid in sorted(inv_keys - m1_keys):
-        errors.append("INVENTORY EXTRA: inventory.md row '%s' is not an M1 "
+        errors.append("INVENTORY EXTRA: inventory.md row '%s' is not an m1 "
                       "identity" % rid)
 
-    # 覆盖率声明：每个 M1 身份须在 inventory 中声明至少一类覆盖
+    # 覆盖率声明：每个 m1 身份须在 inventory 中声明至少一类覆盖
     covered = 0
     for rid in m1_keys:
         if rid in inv_keys and declared.get(rid):
@@ -267,7 +267,7 @@ def main():
         print("validate_vectors: FAILED (%d error(s))" % len(errors), file=sys.stderr)
         sys.exit(1)
 
-    print("validate_vectors: %d/%d M1 identities covered OK "
+    print("validate_vectors: %d/%d m1 identities covered OK "
           "(inventory sync OK; %d .S carriers, %d non-id carriers)"
           % (covered, len(m1_keys), len(asm_carriers), len(NON_ID_CARRIERS)))
     sys.exit(0)

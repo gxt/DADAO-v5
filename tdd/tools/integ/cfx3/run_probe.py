@@ -96,7 +96,7 @@ def layout_for(machine: str, engine: str) -> str:
 # 把“一方静默有、另一方静默无”显式落账（用户 2026-11-29 口径）。
 # 已关闭条目不在此保留：cfx1 jmon 已裁 not-applicable、
 # gem5 Tiny 复位已修复、RTL mode rows 已随
-# 打开 commonRows 并关闭 ISS-m20-018——留着会把新回归归到已关闭 issue 下。
+# 打开 commonRows 并关闭 ——留着会把新回归归到已关闭 issue 下。
 ACCEPTED_DIFFS = ()
 
 
@@ -996,7 +996,7 @@ def render_report(results, plan_path: Path) -> str:
                  "矩阵/适用性已改 `not-applicable`。")
     lines.append("2. **RTL Vast cfx3 `hmon` / cfx4 `ptw` 与 RTL Tiny "
                  "cfx3/cfx63 的 mode rows**：已随 `commonRows` 打开 "
-                 "`commonRows`，`ISS-m20-018` 关闭。")
+                 "`commonRows` 已打开。")
     lines.append("3. **gem5 Tiny cfx3/cfx63 的 `cg0-cg2` `switch_run_mode`/"
                  "`excp_vector`**：已关闭。")
     lines.append("")

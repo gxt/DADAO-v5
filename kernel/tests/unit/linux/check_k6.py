@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k6.py — M18 K6 closure gate (`make check-linux-k6`).
+"""check_k6.py — K6 closure gate (`make check-linux-k6`).
 
 K6 is where the machine runs a *program the user recognises*: the kernel hands
 PID 1 to the initramfs `/init`, which execs busybox's `sh` on the semihosting
@@ -376,9 +376,9 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 #: Milestone probe prefixes. The delivery image boots with
 #: every probe/boundary symbol off, so none of the kernel's own milestone lines
 #: may reach the console: `^K[0-6]` covers the K1..K6 evidence lines (`K5P`
-#: included), `^M4[56]` the entry/signal probes.  Generic kernel output
+#: included), `^[56]` the entry/signal probes. Generic kernel output
 #: (`Linux version`, `Memory:`, `Run /init as init process`) does not match.
-PROBE_LINE_RE = re.compile(r"^(?:K[0-6]|M4[56])")
+PROBE_LINE_RE = re.compile(r"^(?:K[0-6]|M(?:4[56]))")
 
 
 def region(text: str, start: str, end: str) -> list[str] | None:
@@ -586,7 +586,7 @@ def judge_s(rep: Report, text: str, config: str | None,
               "Freeing unused kernel image" in text)
     # Fail-closed: every probe/boundary symbol is off in this image, so a line
     # carrying a milestone prefix means a print escaped its gate.
-    rep.check(g, "交付镜像无里程碑探针行（^K[0-6] / ^M4[56]）", [],
+    rep.check(g, "交付镜像无里程碑探针行（^K[0-6] / ^M(?:4[56])）", [],
               [line for line in text.splitlines() if PROBE_LINE_RE.match(line)])
     rep.check(g, "生成器的 /init 启动行出现且只出现一次", 1,
               len([line for line in text.splitlines() if line == marker]))
@@ -1103,7 +1103,7 @@ def selfcheck() -> int:
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M18 K6 closure gate")
+    parser = argparse.ArgumentParser(description="K6 closure gate")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove every group can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M6): boolean (i1) loads.
+; : boolean (i1) loads.
 ;
 ; An i1 in memory occupies a whole byte.  The load-extension action for the i1
 ; memory type defaults to Legal, but the DADAO byte/wyde/tetra load patterns

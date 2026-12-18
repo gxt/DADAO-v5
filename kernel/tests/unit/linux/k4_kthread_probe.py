@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_kthread_probe.py — M14 K4 kernel-thread probe.
+"""k4_kthread_probe.py — K4 kernel-thread probe.
 
 Kernel threads are the second kind of task the K4 process model has to make
 real: a task created by `kernel_thread()` that runs a kernel function, owns no

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k2.py — M14 K2 closure gate (`make check-linux-k2`).
+"""check_k2.py — K2 closure gate (`make check-linux-k2`).
 
 K2 delivered three things on Kaiwu-Vast: the supv synchronous-exception channel,
 a clock/timer (cfx_time + the cfx_hart TIMER), and the software interrupt-enable

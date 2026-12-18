@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M9): narrow integer types are legal, so the ISA's 8/16/32-bit
+; : narrow integer types are legal, so the ISA's 8/16/32-bit
 ; instructions are selected directly (contract-isa.md).
 ;
 ;   add/sub/mul.{sb,sw,st}      one destination, result sign-extended

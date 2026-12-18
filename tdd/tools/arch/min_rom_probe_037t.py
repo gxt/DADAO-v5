@@ -137,7 +137,7 @@ def encode_orrr(op, ha, hb, hc, hd):
     return encode_orri(op, ha, hb, hc, hd)
 
 
-# M1 integer instructions, used only for setup / assertion (trusted)
+# integer instructions, used only for setup / assertion (trusted)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 

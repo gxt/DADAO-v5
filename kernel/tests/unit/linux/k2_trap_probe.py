@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k2_trap_probe.py — M14 K2 supv-exception channel gate.
+"""k2_trap_probe.py — K2 supv-exception channel gate.
 
 K2 makes the supv synchronous-exception entry a channel instead of the K1
 one-shot probe: the entry captures the whole register file, the C half

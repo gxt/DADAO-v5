@@ -32,7 +32,7 @@ corpus_roots:
 
 # ---- included: self-contained single-TU, value-level, endianness/layout safe
 include:
-  # M3 scalar CodeGen value corpus
+  # scalar CodeGen value corpus
   - {name: arith_add_sub_neg.ll,     ir: toolchain/tests/unit/llvm/codegen/arith_add_sub_neg.ll,     category: arithmetic}
   - {name: arith_const_hi_wyde.ll,   ir: toolchain/tests/unit/llvm/codegen/arith_const_hi_wyde.ll,   category: arithmetic}
   - {name: branch_eq_ne.ll,          ir: toolchain/tests/unit/llvm/codegen/branch_eq_ne.ll,          category: branch}
@@ -46,15 +46,15 @@ include:
   - {name: ptr_add_offset.ll,        ir: toolchain/tests/unit/llvm/codegen/ptr_add_offset.ll,        category: memory}
   - {name: ptr_diff_neg.ll,          ir: toolchain/tests/unit/llvm/codegen/ptr_diff_neg.ll,          category: arithmetic}
   - {name: ptr_diff_pos.ll,          ir: toolchain/tests/unit/llvm/codegen/ptr_diff_pos.ll,          category: arithmetic}
-  # M6 raw-bin value corpus (single TU)
+  # raw-bin value corpus (single TU)
   - {name: m6_aggregate_arg.ll,      ir: toolchain/tests/unit/llvm/codegen/m6/m6_aggregate_arg.ll,   category: call}
   - {name: m6_fp_arith.ll,           ir: toolchain/tests/unit/llvm/codegen/m6/m6_fp_arith.ll,        category: fp}
   - {name: m6_fp_hfa.ll,             ir: toolchain/tests/unit/llvm/codegen/m6/m6_fp_hfa.ll,          category: fp}
   - {name: m6_large_frame.ll,        ir: toolchain/tests/unit/llvm/codegen/m6/m6_large_frame.ll,     category: memory}
   - {name: m6_multi_return.ll,       ir: toolchain/tests/unit/llvm/codegen/m6/m6_multi_return.ll,    category: call}
   - {name: m6_sret.ll,               ir: toolchain/tests/unit/llvm/codegen/m6/m6_sret.ll,            category: call}
-  # M10 runtime vector (self-checking: @main returns the mismatch count)
-  - {name: m10-i64-shift.ll,         ir: toolchain/tests/unit/llvm/codegen/m10-i64-shift.ll,         category: arithmetic}
+  # runtime vector (self-checking: @main returns the mismatch count)
+  - {name: i64-shift.ll,         ir: toolchain/tests/unit/llvm/codegen/i64-shift.ll,         category: arithmetic}
 
 # ---- excluded: registered with class + reason (never silently dropped)
 exclude:
@@ -62,8 +62,8 @@ exclude:
   # (RUN: llc -filetype=asm + FileCheck), not value-level `i64 @main()` kernels,
   # so there is no lli differential value channel.  They were added without the
   # manifest entry and made the structural closure check report "unclassified".
-  - {name: m20-i128-pair.ll,
-     ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m20-i128-pair.ll,
+  - {name: i128-pair.ll,
+     ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/i128-pair.ll,
      class: no-value-entry,
      reason: "lit FileCheck module (llc -filetype=asm), no i64 @main value channel"}
   - {name: blockaddress-pic.ll,
@@ -101,7 +101,7 @@ exclude:
     reason: >-
       host `lli` crashes (SIGSEGV, exit 139) on the `llvm.va_start.p0` variadic
       module, so no host value channel exists.  (The DADAO target runs it; it is
-      covered by the M6 execution vectors, not this differential driver.)
+      covered by the execution vectors, not this differential driver.)
   - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m6-varargs.ll
     class: host-unsupported
     reason: >-
@@ -113,7 +113,7 @@ exclude:
     reason: >-
       indirect call through a function pointer; the DADAO side needs the ELF/
       linker pipeline to resolve `R_DADAO_ABS48` (flat-binary flow cannot), so it
-      is out of this single-TU driver (covered by the M6 ELF vectors).
+      is out of this single-TU driver (covered by the ELF vectors).
   - ir: toolchain/tests/unit/llvm/codegen/m4/m4_call_main.ll
     class: multi-tu
     reason: "calls `@lib_mix` defined in m4_call_lib.ll; requires multi-TU linking."
@@ -175,7 +175,7 @@ exclude:
   - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m6-return-regs.ll
     class: no-value-entry
     reason: "FileCheck structural test (return-register shape); no `@main` value channel."
-  # (e) later M6 LLVM tasks (069t/071t/073t/074t/076t/077t/078t) added structural
+  # (e) later LLVM tasks (069t/071t/073t/074t/076t/077t/078t) added structural
   #     `llc | FileCheck` CodeGen tests under the corpus root without value
   #     channels; registered here so the structural-closure invariant stays green
   #     (lessons).
@@ -203,7 +203,7 @@ exclude:
   - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/umul-lohi.ll
     class: no-value-entry
     reason: "FileCheck structural test (unsigned multiply high half); no `@main` value channel."
-  # (f) later M7 LLVM tasks (079t/080t/084t/086t/087t/088t/089t) added structural
+  # (f) later LLVM tasks (079t/080t/084t/086t/087t/088t/089t) added structural
   #     `llc | FileCheck` CodeGen tests under the corpus root without value
   #     channels; registered here so the structural-closure invariant stays green
   #     (lessons).
@@ -360,39 +360,39 @@ exclude:
   - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/code-model-large.ll
     class: no-value-entry
     reason: "FileCheck structural test (code-model large ABS48 + indirect call/jump, medium rejected); no `@main` value channel."
-  # (l) M10 structural `llc | FileCheck` CodeGen tests
+  # (l) structural `llc | FileCheck` CodeGen tests
   #     under the corpus root; the matching runtime vectors are classified
-  #     above/below (`m10-i64-shift` in `include`, the narrow/loop vectors as
+  #     above/below (`i64-shift` in `include`, the narrow/loop vectors as
   #     `host-unsupported`).
-  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m10-i64-shift.ll
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/i64-shift.ll
     class: no-value-entry
     reason: "FileCheck structural test (i64 constant shift selects immu6 forms); no `@main` value channel."
-  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m10-loop-pointer-bank.ll
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/loop-pointer-bank.ll
     class: no-value-entry
     reason: "FileCheck structural test (loop pointer PHI kept in GPRB); no `@main` value channel."
-  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m10-narrow-extend.ll
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/narrow-extend.ll
     class: no-value-entry
     reason: "FileCheck structural test (narrow producer canonical-extension folding); no `@main` value channel."
-  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/m10-narrow-neg-ext-narrow.ll
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/narrow-neg-ext-narrow.ll
     class: no-value-entry
     reason: "FileCheck structural test (narrow `sub 0, x` whose extend result is narrow, i32/i16); no `@main` value channel."
 
-  # (m) M10 runtime vectors that declare the DADAO target triple, so the host
+  # (m) runtime vectors that declare the DADAO target triple, so the host
   #     X86 `lli` refuses them ("No available targets are compatible with triple
   #     dadao-unknown-elf"): there is no host value channel to compare against.
-  - ir: toolchain/tests/unit/llvm/codegen/m10-loop-pointer-bank.ll
+  - ir: toolchain/tests/unit/llvm/codegen/loop-pointer-bank.ll
     class: host-unsupported
     reason: >-
       declares `target triple = "dadao-unknown-elf"`; host `lli` exits 1 with
       "No available targets are compatible with triple", so no host value
       channel exists (target side is covered by the lit CodeGen vector).
-  - ir: toolchain/tests/unit/llvm/codegen/m10-narrow-extend.ll
+  - ir: toolchain/tests/unit/llvm/codegen/narrow-extend.ll
     class: host-unsupported
     reason: >-
       declares `target triple = "dadao-unknown-elf"`; host `lli` exits 1 with
       "No available targets are compatible with triple", so no host value
       channel exists (target side is covered by the lit CodeGen vector).
-  - ir: toolchain/tests/unit/llvm/codegen/m10-narrow-neg-ext-narrow.ll
+  - ir: toolchain/tests/unit/llvm/codegen/narrow-neg-ext-narrow.ll
     class: host-unsupported
     reason: >-
       declares `target triple = "dadao-unknown-elf"`; host `lli` exits 1 with

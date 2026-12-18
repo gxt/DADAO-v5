@@ -349,7 +349,7 @@ def main() -> int:
             sys.stdout.write("            [elapsed] FAIL：缺观测行\n")
         if status == "PASS(known-gap)":
             sys.stdout.write("            [known-gap] gem5 关闭后 WRITE(1) 未落 "
-                             "console（ISS-m20-190，P2）；CLOSE 语义已通过，"
+                             "console（P2）；CLOSE 语义已通过，"
                              "本件按口径不阻塞\n")
         for reason in reasons:
             sys.stdout.write("            [why] %s\n" % reason)

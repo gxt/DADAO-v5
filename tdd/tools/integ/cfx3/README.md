@@ -6,7 +6,7 @@
 逐行实测 Kaiwu-Vast 与 Kaiwu-Tiny。期望值只来自矩阵与 `sdd/contracts/`，
 不改三方引擎源码。
 
-主要逻辑（用户 2026-12-01 裁定，`ISS-m20-052`）：
+主要逻辑（用户 2026-12-01 裁定）：
 
 - **按 cfx 分组**：每个 cfxha 一组（`cfx0`…`cfx63`），不再把多个 cfxha 合成
   一组；`unimpl-cfx` = reserved cfxha 代表（期望 `ILLI`），`reserved` =

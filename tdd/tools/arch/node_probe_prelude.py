@@ -390,7 +390,7 @@ def hmon_segment(hmon_extra=None, entry=None):
     #    pending** (`cfx_pmem cg16 rc18` bit0).  The DMA completion sets the
     #    sticky source pending and only the source ack clears it (ADR-0064 D3;
     #    `dma_status` W1C is a different object).  Without the ack every later
-    #    probe starts with `cfx_hart cg15 rc5` bit32 set (`ISS-m20-450`).
+    # probe starts with `cfx_hart cg15 rc5` bit32 set .
     ins += load_rd(20, 0)
     for off in (0, 8, 16, 24):
         ins += [st_o(20, 2, off)]

@@ -1,16 +1,16 @@
 # tdd/arch/umon/expected.yaml
-# M5 L3 (execution) vectors -- SEE / semihosting, cfx-level
+# L3 (execution) vectors -- SEE / semihosting, cfx-level
 # permission counter-examples, and general trap + escape.
 #
-# This is the **independent M5 manifest**.  Like toolchain/tests/unit/llvm/codegen/m4/ it is
-# kept in its own directory so the M3 driver (tdd/tools/unit/run_codegen_e2e.py)
-# and the M4 driver (tdd/tools/unit/run_elf_e2e.py) never pick these programs up
+# This is the **independent manifest**. Like toolchain/tests/unit/llvm/codegen/m4/ it is
+# kept in its own directory so the driver (tdd/tools/unit/run_codegen_e2e.py)
+# and the driver (tdd/tools/unit/run_elf_e2e.py) never pick these programs up
 # (they read only their own manifests and do not recurse).  The arch driver is
 # tdd/tools/arch/run_m5_e2e.py (gated by `make check-arch-smoke`; the old
 # name `make test-semihost` is an alias). Moved here.
 # NOTE: comments only -- expectations below are unchanged.
 #
-# Load model (user decision 2026-10-08, M5 scope simplified):
+# Load model (user decision 2026-10-08, scope simplified):
 #   * every vector is a hand-written `*.s` assembled by the *own* toolchain
 #     (`llvm-mc --triple=dadao-unknown-elf -filetype=obj` then
 #     `llvm-objcopy -O binary --only-section=.text`) to a flat bin;
@@ -19,7 +19,7 @@
 #     BootROM (tdd/ee-vast/) runs power -> hmon, hmon installs
 #     the page table/PTW and hands the test body to *hypv*.
 #   * arch is Vast-only (Tiny has no cfx).
-# No multi-TU ELF is used (ELF loading moved to M6).
+# No multi-TU ELF is used (ELF loading moved to ).
 #
 # Observation channels (never "expected value from QEMU"):
 #   * semihosting console (WRITEC/WRITE0) -> the semihosting chardev captured
@@ -37,7 +37,7 @@ conventions:
   entry: "Vast only: power -> hmon (page tables/PTW) -> test body in hypv (user ruling 2026-11-02)"
   reset_pc: "0xffff_ffff_0000 (cfx_power_hypv_excp_vector; DADAO-12 §2.1)"
   semihosting: "trap cfx_hmon, 0x3FF00 (immu18[17:8]==0x3FF (0x3FF00-0x3FFFF)); rd16=service, rb16=argument block, rd8=return (contract-semihosting.md §1/§2)"
-  permission: "cfx-level (ILLI / CFXREG / CFXPERM); NUPERM/NJPERM/NSPERM/NHPERM are the PTBR layer and not in M5 (ADR-0020 D9 / ADR-0045 / contract-see.md §3)"
+  permission: "cfx-level (ILLI / CFXREG / CFXPERM); NUPERM/NJPERM/NSPERM/NHPERM are the PTBR layer and not in the baseline (ADR-0020 D9 / ADR-0045 / contract-see.md §3)"
   observe: "permission causes go to the current-mode monitor (hypv => cfx_hmon): hmon records cause id + cause ip in the profile fault-record slot (FAULT_RECORD) and resumes after the faulting instruction; vectors read that slot, or (CFXTRAP, whose frame is the accessed cfx) install that cfx's local hypv stub first (§3/§4；DADAO-12 §5.2)"
   exit: "SYS_EXIT (0x18) / SYS_EXIT_EXTENDED (0x20); host $? = guest exit code (contract-semihosting.md §5)"
   oracle: "host-side derivation from sdd/data/ + the vector's @m5 header; never llvm-mc / QEMU"
@@ -129,7 +129,7 @@ programs:
     expected_cause: CFXPERM
     coverage: [perm.cfxperm.mask, adr0020.d9]
     derivation: >-
-      Delivery source cfx = cfx_hmon (3) and J mode is out of M16 scope
+      Delivery source cfx = cfx_hmon (3) and J mode is out of scope
       (user), so the counter-example masks its own
       target: the vector first sets bit3 (source cfx_hmon) of cfx_smon's
       (cfxha 2) hypv-row cfxtrap source mask (that write is legal — cfx_smon's
@@ -152,7 +152,7 @@ programs:
     coverage: [perm.cfxreg.unimpl, adr0020.d9]
     derivation: >-
       `trap cfx_jmon, 0`; cfxha 1 is allocated by the spec but deliberately
-      not implemented by the M5 test machine (J mode is out of scope, user
+      not implemented by this test machine (J mode is out of scope, user
       ruling 2026-11-23; cfx0/2/3/4/5/15/32/61/62/63 are implemented,
       ADR-0020 D9), so access raises CFXREG
       (contract-see.md §3 / DADAO-22 §3).  The CFXREG is delivered to the

@@ -1,4 +1,4 @@
-# tdd/shared/init — M14 K0 MVP `init`
+# tdd/shared/init — K0 MVP `init`
 
 The first user program the K1 kernel runs from the built-in initramfs
 （initramfs 与 semihosting 闭环）.  It is a

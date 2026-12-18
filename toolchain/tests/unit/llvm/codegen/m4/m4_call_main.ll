@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "multi_tu_call", translation unit B (main).
+; L3 vector -- program "multi_tu_call", translation unit B (main).
 ;
 ; Coverage:
 ;   * cross-TU direct call : `call i64 @lib_mix(...)` reaches a symbol defined in

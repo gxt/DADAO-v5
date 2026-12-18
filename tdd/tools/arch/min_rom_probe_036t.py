@@ -138,7 +138,7 @@ def encode_riii(op, ha, immu18):
     return struct.pack('>I', (op << 24) | (ha << 18) | (immu18 & 0x3FFFF))
 
 
-# M1 integer instructions, used only for setup / assertion (trusted)
+# integer instructions, used only for setup / assertion (trusted)
 def set_zw_rd(rd, immu16):
     return encode_rwii(0x4C, rd, 0, immu16)
 

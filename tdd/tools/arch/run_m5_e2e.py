@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """run_m5_e2e.py -- arch（cfx_umon）Vast / semihosting 端到端驱动（迁入）。
 
-本文件由 从集成驱动目录迁入（M5 gate）——搬家不改
+本文件由从集成驱动目录迁入（gate）——搬家不改
 判据；旧薄 wrapper 已由 删除。
 
-Runs every program in ``tdd/arch/umon/expected.yaml`` through the M5
+Runs every program in tdd/arch/umon/expected.yaml through the
 flat-bin pipeline and compares the observed result against the manifest:
 
     llvm-mc --triple=dadao-unknown-elf -filetype=obj <prog.s> -> <prog>.o
@@ -459,7 +459,7 @@ def run_suite(programs, tools, work_dir, timeout, verbose=False):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="M5 SEE/semihosting end-to-end gate")
+        description="SEE/semihosting end-to-end gate")
     ap.add_argument("--llvm-mc", dest="llvm_mc",
                     default=os.environ.get("LLVM_MC", DEFAULT_LLVM_MC))
     ap.add_argument("--llvm-objcopy", dest="llvm_objcopy",

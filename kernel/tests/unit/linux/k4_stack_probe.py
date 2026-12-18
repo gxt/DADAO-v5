@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_stack_probe.py — M14 K4 user-stack growth probe (S1-S6).
+"""k4_stack_probe.py — K4 user-stack growth probe (S1-S6).
 
 The port grows a `VM_GROWSDOWN` stack inside the page-fault channel
 (`arch/dadao/mm/fault.c`): a *missing*-class fault below the VMA extends it
@@ -20,7 +20,7 @@ Cases (one image per value, because "did not grow" is a named termination):
   S6  growth that would enter `stack_guard_gap` does not happen (`die-no-vma`),
       with the neighbour placed so the gap binds before the limit;
   S7  a supv exception taken with a SP off this task's kernel stack is named by
-      the entry instead of re-entering the vector (ISS-m20-081).
+      the entry instead of re-entering the vector .
 
 Everything is derived, never restated: the page size comes from the image's own
 `.config`, the VMA edges and counters from the kernel's print, and the verdict
@@ -360,7 +360,7 @@ def judge_stop(rep: Report, text: str, rc: int, case: int) -> None:
     # (sdd/spec/Kaiwu §7.1), where `index = __ffs(cause) & 0xf`.  Derive it from
     # the console's own die line and the last fault cause instead of pinning a
     # literal: a stale `0xe1` (CFXTRAP's slot) was here for years while the
-    # actual PTWFAULT path exits `0xef` (ISS-m20-760).
+    # actual PTWFAULT path exits `0xef` .
     die = one(text, "dadao: die")
     rep.check(str(case), "die 行存在", True, die is not None)
     if die is not None:

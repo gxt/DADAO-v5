@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "notneg_not", translation unit B (main).
+; L3 vector -- program "notneg_not", translation unit B (main).
 ;
 ; Coverage:
 ;   * cross-TU direct call : `call i64 @bitnot64(...)` -> R_DADAO_REL26.

@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O0 -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M6,/ G3): a dense `switch` is lowered to a jump table.
+; (,/ G3): a dense `switch` is lowered to a jump table.
 ; Before this task the backend had no ISD::BR_JT lowering, so any program with a
 ; dense switch failed to compile ("Cannot select: ... br_jt ...").
 ;

@@ -1,4 +1,4 @@
-# semihosting 合约（M5）
+# semihosting 合约
 
 > **版本：0.8.4** [DADAO-22 §1. 调用约定][DADAO-12 §1. 运行模式与核芯功能扩展]
 >
@@ -17,7 +17,7 @@
 - **判定**：`trap cfxHA, immu18` 同时满足 **`cfxHA == 3`（`cfx_hmon`）** 与 **`immu18[17:8] == 0x3FF`**（即 `0x3FF00–0x3FFFF`）⇒ 该 `trap` 为 **semihosting 调用**；任一不满足即非 semihosting，按一般 trap 规则处理（Tiny 上 `cfxha != 3` 且未实现 ⇒ `ILLI`，Vast 上已实现 cfx ⇒ 进入该 cfx 向量）。[Machine-01 §5.1]
 - **统一写法 `trap cfx_hmon, 0x3FF00`**：`immu18[17:8] == 0x3FF` 是 **semihosting 的固定标记**，`immu18[7:0]` **不**携带服务号；**服务号由 `rd16` 给出**、参数块指针在 `rb16`、返回值在 `rd8`（见 `§2`）。（用户 2026-12-04 裁定收紧为 `cfx_hmon`）[Machine-01 §5.1]
 - **历史对照（已废止）**：旧口径「`immu18[17:8] == 0x3FF` 即 semihosting、**与 `cfxha` 无关**、任意 `cfxha` 等效」（用户 2026-10-11 裁定）不再生效；本合约不再把 `ADR-0038 D1` 的「与 `cfxha` 无关」作为现行依据。[Machine-01 §5.1]
-- **交付机制（同一 ABI，按平台实现不同；Tiny 已单形态）**：**Tiny（chipyard 仿真与 FPGA 同一条路径）**——`trap cfx_hmon` 正常进入 hmon 向量（`CFXTRAP`），`cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则按「hmon 转发四步」经 `tohost`/`fromhost` 与宿主通信，否则按正常 trap 流程处理（`m19-chipyard-030` 起仿真不再译码短路，`semiHostShortCircuit` 已删除）；**Vast**——其 hmon 无 tohost 转发器，仍由实现层**直答**（`semiHostDirect`）；**QEMU/gem5**——模拟器不跑 BootROM，直接应答。三者 guest 侧 ABI 相同。`cfx_hmon` 转发职责：从 `excp_cause_info` 取 `immu18`、服务号取 `rd16`、参数指针取 `rb16`、结果写 `rd8`、`escape cfx_hmon` 返回 `trap + 4`。[Machine-01 §5.1][Machine-01 §6.4]
+- **交付机制（同一 ABI，按平台实现不同；Tiny 已单形态）**：**Tiny（chipyard 仿真与 FPGA 同一条路径）**——`trap cfx_hmon` 正常进入 hmon 向量（`CFXTRAP`），`cfx_hmon` 判 `immu18[17:8] == 0x3FF`：是则按「hmon 转发四步」经 `tohost`/`fromhost` 与宿主通信，否则按正常 trap 流程处理（起仿真不再译码短路，`semiHostShortCircuit` 已删除）；**Vast**——其 hmon 无 tohost 转发器，仍由实现层**直答**（`semiHostDirect`）；**QEMU/gem5**——模拟器不跑 BootROM，直接应答。三者 guest 侧 ABI 相同。`cfx_hmon` 转发职责：从 `excp_cause_info` 取 `immu18`、服务号取 `rd16`、参数指针取 `rb16`、结果写 `rd8`、`escape cfx_hmon` 返回 `trap + 4`。[Machine-01 §5.1][Machine-01 §6.4]
 - 该 tag 判定**无上游 spec 依据、属架构自定义**：`DADAO-22` 只定义 `cfxha`=服务提供者、`immu18`=功能编号，`SimRISC-11 §陷入指令` 只定义 `immu18`=功能编号，二者均无 semihosting 语义。[ADR-0020 D1][DADAO-22 §1. 调用约定][SimRISC-11 §陷入指令]
 - **两条路**：semihosting（`cfxha == 3` 且 `immu18[17:8] == 0x3FF`）走本节；其余 `trap` 走一般 trap 进入 cfx 向量（Tiny 上为未实现 cfx ⇒ `ILLI`）。不得把非 semihosting 的 `trap` 短路。[Machine-01 §4]
 
@@ -85,7 +85,7 @@
 - **退出后行为（同一 ABI，按平台不同）**：**Tiny**（hmon 形态，仿真与 FPGA 相同）在 `EXIT_BLOCK`（`+0x30` 原因码 / `+0x38` 退出码）、签名与控制台输出**全部落定之后**，允许 `cfx_hmon`/runtime **返回放核轮询**（`Kaiwu §6.2.1` 的 `VERSION` + `MAILBOX` 握手）而非永久停机，由宿主撤销/重写 `MAILBOX` 触发下一例；**Vast / QEMU / gem5**（直答形态）退出即结束该例，宿主应答者收尾，不适用「返回放核轮询」。顺序硬约束：**结果先落定，再返回**。[Machine-01 §5.5][Machine-01 §6.2.1]
 - **宿主判完成**：以「`EXIT_BLOCK` 有效（`+0x30` 原因码非 0；全零 = 未写）+ 退出请求已在 `tohost`/`fromhost` 上应答」判该例完成，之后才执行 **`MAILBOX` 撤销**；重新放核前把 `EXIT_BLOCK` 清为全零（块布局不变）。[Machine-01 §5.5][Machine-01 §6.4]
 - **放核可重复（re-arm）**：一例结束后宿主清 `MAILBOX`（撤销）→ 写下一例 payload → `VERSION = 1` → 低半 → 高半（重写）；power 须先观察到撤销边沿才接受下一次放核，不得凭上一例遗留 magic 立即重放。[Machine-01 §6.2.1]
-- **迁移范围 = 全部**（M1–M4 依赖 exit port 的向量/harness 全迁 `SYS_EXIT`）；迁移完成前 exit port 过渡保留。[ADR-0020 D8][ADR-0020 D15]
+- **迁移范围 = 全部**（早期阶段依赖 exit port 的向量/harness 全迁 `SYS_EXIT`）；迁移完成前 exit port 过渡保留。[ADR-0020 D8][ADR-0020 D15]
 
 ## §6 已知风险
 
@@ -108,7 +108,7 @@
 
 ## 附录 B：变更记录（v5 扩展）
 
-- **2026-12-07**：随 `m19-chipyard-030`（semihosting 单形态收敛，已归档）对齐交付机制口径——**Tiny 仿真与 FPGA 走同一路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除）；**Vast** 其 hmon 无 tohost 转发器、仍**直答**，**QEMU/gem5** 模拟器直答；ABI 不变。`§1`/`§4`/`§5` 与索引行同步改写。**`Kaiwu §5` 正文仍写「仿真译码短路」，待升 `0.4.11 → 0.4.12-rc` 后同步（版本号须用户认可）**；本合约**版本不变**（`0.8.4`，随 spec 已发布版本）。
+- **2026-12-07**：随 （semihosting 单形态收敛，已归档）对齐交付机制口径——**Tiny 仿真与 FPGA 走同一路径**（`trap` → hmon → `tohost`/`fromhost`，`semiHostShortCircuit` 已删除）；**Vast** 其 hmon 无 tohost 转发器、仍**直答**，**QEMU/gem5** 模拟器直答；ABI 不变。`§1`/`§4`/`§5` 与索引行同步改写。**`Kaiwu §5` 正文仍写「仿真译码短路」，待升 `0.4.11 → 0.4.12-rc` 后同步（版本号须用户认可）**；本合约**版本不变**（`0.8.4`，随 spec 已发布版本）。
 - **2026-12-04**：`§5` 增「退出后行为按交付形态」——仿真形态停机语义不变；FPGA 形态在 `EXIT_BLOCK`（`+0x30`/`+0x38`）、签名与控制台输出落定后允许**返回放核轮询**（`MAILBOX` 撤销/重写触发下一例），顺序「结果先落定，再返回」，宿主以「`EXIT_BLOCK` 有效 + `tohost` 应答」判完成；正文同步 `Kaiwu §5.5`/`§6.2.1`/`§6.4`/`§7`。版本不变（用户未认可升号）。
 - **2026-12-04**：`§3` 补**未打开标准句柄 `1`/`2` 的写出 sink**：`1` → console（stdout sink，同 `SYS_WRITEC`/`SYS_WRITE0`）、`2` → 宿主 stderr；已打开句柄仍以打开者为准，`SYS_ISTTY` 语义不受影响（用户 2026-12-04 裁定 B）。正文同步 `Kaiwu §5.3`。**版本不变（用户未认可升号）**。
 - **2026-12-04**：semihosting 入口判定收紧为 **`cfxha == 3`（`cfx_hmon`）且 `immu18[17:8] == 0x3FF`**（用户 2026-12-04 裁定），旧「与 `cfxha` 无关」仅留历史对照；`§1` 增交付机制两形态（仿真译码短路 / FPGA 经 hmon 转发，含 hmon 转发四步），`§4` 补两形态返回；正文同步 `Kaiwu §4.1`/`§4.3`/`§5`/`§5.4`/`§6.4`。版本不变（用户未认可升号）。

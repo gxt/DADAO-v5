@@ -3,7 +3,7 @@
 @@ RUN: %llvm_readobj --sections %t.o | %FileCheck %s --check-prefix=SEC
 @@ RUN: %llvm_readobj -r %t.o | %FileCheck %s --check-prefix=REL
 
-@@ M4 relocations (contract-elf.md,§/§/§,§):
+@@ relocations (contract-elf.md,§/§/§,§):
 @@ references to another section produce SHT_RELA (not SHT_REL) records.
 @@ Type numbering: ABS48=6, REL26=1, REL20=2, REL14=3.
 @@   ABS48 -> set.zw / or.w / andn.w (rwii address construction)

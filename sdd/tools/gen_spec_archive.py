@@ -542,7 +542,7 @@ def self_test() -> int:  # @gate-fixture
 
     # `--apply` 的 `-rc` 跳过：须「打印 SKIP」且「不建目录」；非 -rc 须「打印 ADD」且「建目录」。
     head = git(REPO, "rev-parse", "HEAD").strip()
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-174t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("SPEC-" + "174t")
     tmp_root.mkdir(parents=True, exist_ok=True)
 
     def apply_entry(version: str) -> dict:

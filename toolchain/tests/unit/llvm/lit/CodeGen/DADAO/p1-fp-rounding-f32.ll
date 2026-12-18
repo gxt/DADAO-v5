@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M9): f32 counterpart of p1-fp-rounding.ll.  The f32 rounding
+; : f32 counterpart of p1-fp-rounding.ll. The f32 rounding
 ; intrinsics select `ftrnd` (tetra float, p = 24) with the same one-hot immu6
 ; mode encoding as `fornd` (contract-fp.md §roundint = SimRISC-07):
 ;

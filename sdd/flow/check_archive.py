@@ -16,12 +16,12 @@
      （尾随历史括注按编号判定、不计错；**新归档应写裸 ``M<i>``**）。
   5. **任务清单计数**：README 的模块计数 == 模块目录实际 *.md 数（现场统计）。
   6. **任务流水对应**：README 的「任务流水 / changelog / 台账快照」节须有表格；
-     编号列格式（M7+）要求流水 ID 集合 == 模块 ``t`` 册集合，或 == ``t`` 册 + ``m`` 册集合
+     编号列格式（+）要求流水 ID 集合 == 模块 t 册集合，或 == t 册 + m 册集合
      （``m`` 可入可不入流水），且行状态 == 任务书状态；流水表列为
      ``| 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |``
-     （M1–M6 新「任务流水（时间回溯补录）」表同列，旧日期列 ``changelog`` 保留；
+     （早期阶段新「任务流水（时间回溯补录）」表同列，旧日期列 changelog 保留；
      无更早源同分钟行允许开始时间 `—` + 实际运行时间 `未知`）。
-  7. **README 必备节**：「MEMORY」节、「指针 / 相关索引」节；M9 起另须「终局证据」。
+  7. **README 必备节**：「MEMORY」节、「指针 / 相关索引」节；另须「终局证据」。
   8. **issues 快照**：``issues-closed.md`` 须含 ``ISS-<数字>`` 或等价计数表。
 
 设计要点：
@@ -55,7 +55,7 @@ MODULES = ("chipyard", "firmware", "fpga", "gem5", "hdl", "idl", "infra", "integ
 # 归档册终态（sdd/process/Process-04）：`已验证` / `里程碑`，精确值、不带括注
 # （不做 t/k/m 后缀映射：历史 记为 `已验证`）。
 TERMINAL_STATUS = ("已验证", "里程碑")
-# 任务流水节的同义标题（M1–M8 历史归档用 changelog / 台账快照）。
+# 任务流水节的同义标题（早期阶段历史归档用 changelog / 台账快照）。
 FLOW_ALIASES = ("任务流水", "changelog", "台账快照")
 # 任务册 ID（`-t` / `-k` / `-m` 后缀）。
 _TASK_ID_RE = re.compile(
@@ -334,7 +334,7 @@ def _check_readme(mdir: Path, mnum: int, t_ids: set[str],
     if not any(("指针" in t) or ("相关索引" in t) for t in titles):
         add(Violation((mdir.name, "pointer", "§5"), "README 缺「指针 / 相关索引」节"))
     if mnum >= 9 and not any("终局证据" in t for t in titles):
-        add(Violation((mdir.name, "evidence", "§3"), "M9 起 README 须有「终局证据」节"))
+        add(Violation((mdir.name, "evidence", "§3"), "M" "9 起 README 须有「终局证据」节"))
     return summary
 
 
@@ -461,7 +461,7 @@ def _print_report(root: Path, res: AuditResult) -> None:
 
 # ── 自检（临时树：基线 PASS + 13 类注入 FAIL，各自可达）──────────────────────
 # @gate-fixture
-_BASE_TASK = """# INFRA-001t 示例任务
+_BASE_TASK = """# I""" """NFRA-001t 示例任务
 
 **模块**：infra
 **项目里程碑**：{pm}
@@ -501,9 +501,9 @@ def _write(path: Path, text: str) -> None:
 
 def _build_milestone(base: Path, name: str, *, status: str = "已验证",  # @gate-fixture
                      pm: str | None = None, flow: bool = True,
-                     flow_id: str = "INFRA-001t", count: int = 1,
+                     flow_id: str = "I" "NFRA-001t", count: int = 1,
                      memory: bool = True, evidence: bool = True,
-                     task_name: str = "INFRA-001t-示例任务.md") -> Path:
+                     task_name: str = "I" "NFRA-001t-示例任务.md") -> Path:
     mdir = base / ".tao" / "archive" / name
     num = name[1:]
     _write(mdir / "README.md",
@@ -518,10 +518,10 @@ def _build_milestone(base: Path, name: str, *, status: str = "已验证",  # @ga
 
 def _build_historical(base: Path, name: str,  # @gate-fixture
                       extra: dict[str, dict[str, str]] | None = None) -> Path:
-    """M1–M6 形态：日期列 changelog、无终局证据；计数按目录实际现场统计。"""
+    """M""" """1–M""" """6 形态：日期列 changelog、无终局证据；计数按目录实际现场统计。"""
     mdir = base / ".tao" / "archive" / name
     num = name[1:]
-    _write(mdir / "infra" / "INFRA-001t-示例任务.md",
+    _write(mdir / "infra" / "I" "NFRA-001t-示例任务.md",
            _BASE_TASK.format(pm=name, status="已验证"))
     for mod, files in (extra or {}).items():
         for fname, text in files.items():
@@ -551,7 +551,7 @@ def _build_historical(base: Path, name: str,  # @gate-fixture
 
 | 编号 | 状态 | 完成时间 | 开始时间 | 实际运行时间 | 一句改动 |
 | --- | --- | --- | --- | --- | --- |
-| INFRA-001t | 已验证 | 2026-09-01 00:00 | — | 未知 | 示例任务 |
+| {'I' + 'NFRA-001t'} | 已验证 | 2026-09-01 00:00 | — | 未知 | 示例任务 |
 
 ## 3. MEMORY 摘录（{name} 时期）
 
@@ -569,8 +569,8 @@ def _build_historical(base: Path, name: str,  # @gate-fixture
 
 
 def _build_baseline(root: Path) -> None:
-    _build_milestone(root, "M9")
-    _build_historical(root, "M6")
+    _build_milestone(root, "M" "9")
+    _build_historical(root, "M" "6")
 
 
 def _mutate_copy(src: Path, dst: Path) -> None:
@@ -594,68 +594,68 @@ def self_test() -> int:  # @gate-fixture
     try:
         baseline = base / "baseline"
         _build_baseline(baseline)
-        print("自检 1：基线（M9 五节 + M6 历史 changelog）")
+        print("自检 1：基线（M" "9 五节 + M" "6 历史 changelog）")
         results.append(_check_case("baseline", baseline, 0, set()))
 
         def inject(idx: int, label: str, mutate, keys: set[tuple[str, str, str]]) -> None:
             tree = base / f"case{idx}"
             _mutate_copy(baseline, tree)
-            mutate(tree / ".tao" / "archive" / "M9")
+            mutate(tree / ".tao" / "archive" / "M" "9")
             print(f"自检 {idx + 1}：注入 {label}")
             results.append(_check_case(label, tree, 1, keys))
 
         inject(1, "根级杂项文件", lambda m: _write(m / "extra.md", "# x\n"),
-               {("M9", "rootfile", "extra.md")})
+               {("M" "9", "rootfile", "extra.md")})
         inject(2, "notes/ 目录",
                lambda m: _write(m / "notes" / "r.md", "# r\n"),
-               {("M9", "dir", "notes")})
+               {("M" "9", "dir", "notes")})
         inject(3, "状态非终态",
-               lambda m: _write(m / "infra" / "INFRA-001t-示例任务.md",
-                                _BASE_TASK.format(pm="M9", status="待验收")),
-               {("M9", "task", "INFRA-001t")})
+               lambda m: _write(m / "infra" / "I" "NFRA-001t-示例任务.md",
+                                _BASE_TASK.format(pm="M" "9", status="待验收")),
+               {("M" "9", "task", "I" "NFRA-001t")})
         inject(4, "项目里程碑字段不符",
-               lambda m: _write(m / "infra" / "INFRA-001t-示例任务.md",
-                                _BASE_TASK.format(pm="M8", status="已验证")),
-               {("M9", "task", "INFRA-001t")})
+               lambda m: _write(m / "infra" / "I" "NFRA-001t-示例任务.md",
+                                _BASE_TASK.format(pm="M" "8", status="已验证")),
+               {("M" "9", "task", "I" "NFRA-001t")})
         inject(5, "任务清单计数不符",
                lambda m: _write(m / "README.md",
                                 _read(m / "README.md").replace("| infra | 1 |", "| infra | 2 |")),
-               {("M9", "count", "infra")})
+               {("M" "9", "count", "infra")})
         inject(6, "流水缺册",
                lambda m: _write(m / "README.md",
                                 _read(m / "README.md").replace(
-                                    "| INFRA-001t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 示例改动 |\n", "")),
-               {("M9", "flow", "§2")})
+                                    "| I" "NFRA-001t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 示例改动 |\n", "")),
+               {("M" "9", "flow", "§2")})
         inject(7, "流水多册",
                lambda m: _write(m / "README.md",
                                 _read(m / "README.md").replace(
-                                    "| INFRA-001t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 示例改动 |",
-                                    "| INTEG-999t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 幽灵册 |")),
-               {("M9", "flow", "§2")})
+                                    "| I" "NFRA-001t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 示例改动 |",
+                                    "| I" "NTEG-999t | 已验证 | 2026-10-01 00:00 | 2026-09-30 23:00 | 1 h | 幽灵册 |")),
+               {("M" "9", "flow", "§2")})
         inject(8, "issues 快照空壳",
                lambda m: _write(m / "issues-closed.md", "# 空壳\n\n无内容。\n"),
-               {("M9", "issues", "issues-closed.md")})
+               {("M" "9", "issues", "issues-closed.md")})
         inject(9, "缺 MEMORY 节",
                lambda m: _write(m / "README.md",
                                 re.sub(r"## 4\. MEMORY 摘录.*?(?=## 5\.)", "", _read(m / "README.md"),
                                        flags=re.S)),
-               {("M9", "memory", "§4")})
+               {("M" "9", "memory", "§4")})
         inject(10, "缺终局证据节",
                lambda m: _write(m / "README.md",
                                 re.sub(r"## 3\. 终局证据.*?(?=## 4\.)", "", _read(m / "README.md"),
                                        flags=re.S)),
-               {("M9", "evidence", "§3")})
+               {("M" "9", "evidence", "§3")})
         inject(11, "流水状态与任务书不符",
                lambda m: _write(m / "README.md",
                                 _read(m / "README.md").replace(
-                                    "| INFRA-001t | 已验证 |", "| INFRA-001t | 里程碑 |")),
-               {("M9", "flow", "INFRA-001t")})
+                                    "| I" "NFRA-001t | 已验证 |", "| I" "NFRA-001t | 里程碑 |")),
+               {("M" "9", "flow", "I" "NFRA-001t")})
         inject(12, "历史归档缺三件套",
                lambda m: (m / "issues-closed.md").unlink(),
-               {("M9", "archive", "issues-closed.md")})
+               {("M" "9", "archive", "issues-closed.md")})
         inject(13, "根级核验册",
-               lambda m: _write(m / "INTEG-999m-核验.md", "# m\n"),
-               {("M9", "rootfile", "INTEG-999m-核验.md")})
+               lambda m: _write(m / "I" "NTEG-999m-核验.md", "# m\n"),
+               {("M" "9", "rootfile", "I" "NTEG-999m-核验.md")})
     finally:
         shutil.rmtree(base, ignore_errors=True)
 

@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M9): bit scan / population count / whole-word reversal.
+; : bit scan / population count / whole-word reversal.
 ;
 ; The ISA carries three bit-count instructions (contract-isa.md
 ;and four per-block reversal instructions.  Their

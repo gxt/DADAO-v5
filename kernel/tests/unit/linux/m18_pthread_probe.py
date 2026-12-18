@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m18_pthread_probe.py — M18 K6 pthread create/join closure.
+"""m18_pthread_probe.py — K6 pthread create/join closure.
 
 The K6 image runs a static musl program as PID 1 from the initramfs (the same
 ``/init`` chain ``check-linux-k6`` uses, ``CONFIG_DADAO_K6_SHELL=y``).  This

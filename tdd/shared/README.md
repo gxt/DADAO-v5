@@ -13,7 +13,7 @@
 > 把**未打开**的 handle 1/2 直接映射 semihosting console（`-semihosting-config
 > chardev=` 的 sink），两者块写直接生效；gem5 仍需宿主先 `SYS_OPEN(":tt")`，未打开时块写返回
 > 「整段未写」⇒ 只有 gem5 走 `SIG_DUMP_CHARS` 式的 `SYS_WRITEC` 回退（逐字节）。两条路径**字节一致**
-> （三平台 224 B 同 md5 已验）。大签名块（M17 四方差分）在 gem5 上仍要留意逐字节回退的开销。
+> （三平台 224 B 同 md5 已验）。大签名块（四方差分）在 gem5 上仍要留意逐字节回退的开销。
 
 > **机器几何真源已迁出本目录**：几何/能力在 `sdd/data/machine.yaml`，
 > 执行环境在 `sdd/data/exec-envs.yaml`，套件开关在 `sdd/data/tests-matrix.yaml`，

@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M9;as amended 2026-10-19): the ISA has one
+; (;as amended 2026-10-19): the ISA has one
 ; single-direction rotate, `rol.o` (010-001 orrr / 011-001 orri).
 ;   * ISD::ROTL is selected directly: constant amount -> one `rol.o` (orri),
 ;     variable amount -> one `rol.o` (orrr);

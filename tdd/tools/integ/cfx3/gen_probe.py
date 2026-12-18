@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_probe.py — 从 M20 cfx 覆盖矩阵生成三方一致性探针。
+"""gen_probe.py — 从 cfx 覆盖矩阵生成三方一致性探针。
 
 输入（只读，期望值不来自引擎实现）：
   * `tdd/data/cfx/cfx-register-matrix.tsv`（的 753 行矩阵）
@@ -14,7 +14,7 @@
 各采一点（区间行取首尾，数组行取首尾元素），行级判定 = 该行所有采样点一致。
 矩阵本身仍是唯一期望源（`access`/`reset`/`arch` 与平台列原样使用）。
 
-槽位与分组（`ISS-m20-052` / 用户 2026-12-01 裁定）：
+槽位与分组（/ 用户 2026-12-01 裁定）：
   * 每个 cfxha 一组（`reserved` 代表单列 `unimpl-cfx`），不合并 cfxha；
   * 真实寄存器按 action 派生槽位（read→2、write→2、readback→2），
     `class=reserved`（未实现）的行**不占任何槽**，改由探针逐行判 `CFXREG`；

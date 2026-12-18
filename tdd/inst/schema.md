@@ -92,7 +92,7 @@
 | QFC/子表空白单元格（reserved 编码） | **UNDI** | 条款 |
 | 全零字 `0x00000000`（保留编码） | **UNDI** | 条款（OPC-MISC 编码变更后，op=0x00 为保留编码） |
 | 已定义编码 + 非法操作数/SBZ 违规 | **ILLI** | 条款 |
-| M1 排除但已定义的编码（RF/cfx/LR-SC） | **ILLI** | 设计决策 |
+| 排除但已定义的编码（RF/cfx/LR-SC） | **ILLI** | 设计决策 |
 
 ## 状态字段约定
 
@@ -203,8 +203,8 @@
 `encoding` case**。
 
 - 原专门非法指令（原 `oiii`，恒 ILLI）已于 `设计决策` 删除；`ILLI` 异常保留，
-  由非法操作数/条件/已定义未实现编码触发。故 M1 范围内**当前无**恒 fault 指令，
-  F6 豁免暂无适用对象；`fence`（`scope: m9`，已实现）不属 M1，不在此列。
+  由非法操作数/条件/已定义未实现编码触发。故范围内**当前无**恒 fault 指令，
+  F6 豁免暂无适用对象；`fence`（`scope: m9`，已实现）不属，不在此列。
 
 **例外（理由不同，不得混同）**：`ret-riii` 亦无 `encoding` case，但**并非**恒 fault
 ——`ret` 的返回目标依赖 harness 布局、单指令不可构造。其理由与处置见
@@ -230,16 +230,16 @@
 
 ## 覆盖率要求
 
-- **M1 scope**：`sdd/data/opcodes.yaml` 中 `scope == "m1"` 的 **151 条**。
+- **scope**：`sdd/data/opcodes.yaml` 中 `scope == "m1"` 的 **151 条**。
   不得排除 RA 存取/块赋值或 `swym`；`fence` 属 `scope: m9`（设计决策 起为 `ciii`）；原专门非法指令已删除（设计决策）。
 - **主键 `id`**（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）。
   `format` 保留为普通字段，不入覆盖率主键。
-- 每个 M1 身份 `id` 至少 1 条对应 class 的 case；算术/移位类还需
+- 每个身份 `id` 至少 1 条对应 class 的 case；算术/移位类还需
   `boundary`；条件赋值 `overlap` 按 C-27 deferred。
 - 载体为 `<册>/<id>.S` 时，上述类级要求由**执行**覆盖（L2 `make check-inst-asm` 逐镜像
   比字节流/退出码）；`validate_vectors.py` 对该类身份只断言载体结构（见下文「文件组织」）。
-- 覆盖率与 `inventory.md` 机械同步：`inventory.md` 的 M1 行集必须与
-  `opcodes.yaml` 的 M1 身份集一致（无缺、无多、无重复）——由
+- 覆盖率与 `inventory.md` 机械同步：`inventory.md` 的行集必须与
+  `opcodes.yaml` 的身份集一致（无缺、无多、无重复）——由
   `tdd/tools/validate_vectors.py` 校验。
 
 ## 文件组织（载体二选一：`.S` 执行型 / YAML 数据型）

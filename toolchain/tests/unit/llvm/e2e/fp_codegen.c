@@ -1,4 +1,4 @@
-/* fp_codegen.c — M6 FP/RF codegen end-to-end program.
+/* fp_codegen.c — FP/RF codegen end-to-end program.
  *
  * Freestanding (no libc): a small floating-point computation whose result
  * selects the value returned from `main`; crt0 reports that value as the

@@ -47,7 +47,7 @@ _DUAL_TARGET_MNEMONICS = frozenset({"add.uo", "add.so", "sub.uo", "sub.so", "mul
 _MULTI_REG_MNEMONICS = frozenset({
     # 寄存器复制（8 条）
     "ra2rd", "rb2rb", "rb2rd", "rd2ra", "rd2rb", "rd2rd", "rd2rf", "rf2rd",
-    # rf 组内块复制（1 条，M13 起取代已删的同组纯复制）
+    # rf 组内块复制（1 条，取代已删的同组纯复制）
     "rf2rf",
     # 浮点分类（2 条）
     "focls", "ftcls",
@@ -667,7 +667,7 @@ def main() -> int:
             # 冻结：本行是 `sdd/contracts/contract-asm-list.md` 的**生成物文本**，
             # 合约侧（本任务范围外）逐字节一致，不得随目录迁移改写。
             f"// 生成器：tools/llvm/gen_asm_list.py --plain --syntax {args.syntax}\n"
-            f"// 来源：sdd/data/opcodes.yaml（{total} 条 = M1 {n_m1} + scope fp {n_fp} + scope excluded {n_excluded} + scope m3 {n_m3} + scope m8 {n_m8} + scope m9 {n_m9}）\n"
+            f"// 来源：sdd/data/opcodes.yaml（{total} 条 = scope m1 {n_m1} + scope fp {n_fp} + scope excluded {n_excluded} + scope m3 {n_m3} + scope m8 {n_m8} + scope m9 {n_m9}）\n"
             f"// 新语法规范：sdd/spec/Toolchain-01-汇编语言.md\n\n"
         )
         text = header + "\n".join(plain_lines(entries, args.syntax)) + "\n"
@@ -744,7 +744,7 @@ def main() -> int:
     header = f"""# DADAO 汇编指令表（新语法）
 
 > **生成器**：`tools/llvm/gen_asm_list.py`（生成物，勿手工编辑；改生成器后重跑）
-> **源**：`sdd/data/opcodes.yaml`（{total} 条 = M1 {n_m1} + `scope: fp` {n_fp} + `scope: excluded` {n_excluded} + `scope: m3` {n_m3} + `scope: m8` {n_m8} + `scope: m9` {n_m9}）
+> **源**：`sdd/data/opcodes.yaml`（{total} 条 = scope m1 {n_m1} + `scope: fp` {n_fp} + `scope: excluded` {n_excluded} + `scope: m3` {n_m3} + `scope: m8` {n_m8} + `scope: m9` {n_m9}）
 > **语法**：`sdd/spec/Toolchain-01-汇编语言.md`（**v1 生效，待实现**）
 > **分章**：取数存数 / **寄存器复制**（`cs.*` 与寄存器组→寄存器组） / **16位立即数操作**（rwii 格式） / **64位数据运算** / **64位地址运算** / 控制流 / 浮点运算 / **32位数据运算** / **16位数据运算** / **8位数据运算** / 核芯功能扩展（`trap`/`escape`/`cfx2rd`/`cfx2rc`/`fence`） / 其它指令（原子 / 空转 / 位扫描与位计数）
 > **范围与状态**（用户裁定 2026-10-03：`scope` 表范围）：**浮点运算**（{_fp_chapter} 条）：{_fp_status}；`scope: m1` {n_m1} 条为当前有效书写形式；{_excluded_clause}

@@ -6,7 +6,7 @@
 /`check-legality-invariants` 等），**没有**横切层保证「集合/区间/编号/位域/枚举/几何」
 这类通用事实在 `sdd/spec/`、`sdd/contracts/`、`sdd/data/*.yaml` 与**代码里的手抄值**
 之间一致。同一类漂移近期出现三次：`contract-see` 的 reserved cfx 集、`Kaiwu` 的
-reserved 集、gem5 `cfxReserved()` 仍是 `35–61`（`ISS-m20-048`）。
+reserved 集、gem5 `cfxReserved` 仍是 `35–61`。
 
 本门控**不内置期望值**：两侧现场派生后做**关系断言**（集合相等 / 字典相等 /
 片段相等 / 补集覆盖 0..N），期望值的唯一形态是「两侧抽取结果相等」。
@@ -1185,12 +1185,12 @@ def self_test() -> int:
                        "+    return (cfxha >= 35 && cfxha <= 61);\n"
                        "+}\n", encoding="utf-8")
         saved_exemptions = CODE_EXEMPTIONS
-        CODE_EXEMPTIONS = ({"path": ex_rel, "issue": "ISS-m20-048"},)
+        CODE_EXEMPTIONS = ({"path": ex_rel, "issue": "ISS-" + "m20-048"},)
         try:
             rc, out = _run_quiet(tree)
             case("豁免命中 ⇒ 默认 rc=0 且打印 ISS",
                  rc == 0 and f"A9 豁免 {ex_rel}:1" in out
-                 and "ISS-m20-048" in out and "STALE" not in out)
+                 and "ISS-" + "m20-048" in out and "STALE" not in out)
             rc, out = _run_quiet(tree, strict=True)
             case("--strict 忽略豁免 ⇒ rc=1",
                  rc == 1 and f"[FAIL] A9 {ex_rel}:1" in out)

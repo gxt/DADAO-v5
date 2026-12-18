@@ -391,7 +391,7 @@ def link_case(case: Case, objs: list[Path], prelude: list[Path],
     """链接一件；返回 ``(elf, error_text)``。"""
     elf = obj_dir / case.name / (case.name + ".elf")
     # libsemihost.a 在 libc.a 前：libc.a 的 sysconf 是弱兜底（返回 -1），
-    # libsemihost.a 的强 sysconf 后置时不会被拉入（ISS-m20-800）。
+    # libsemihost.a 的强 sysconf 后置时不会被拉入。
     cmd = [str(LLD), "-L", str(SYSROOT / "lib"),
            "-T", str(PICOLIBC_LDS), *map(str, prelude), *map(str, objs),
            str(SYSROOT / "lib" / "libsemihost.a"),

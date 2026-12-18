@@ -13,7 +13,7 @@ and stored zero-extended to 64 bits (value semantics).
 
 `rol` identities are `scope: m9`, so they cannot live under
 `tdd/inst/base/` (validate_vectors.py requires `tdd/inst/base/*.yaml`
-ids to be M1 identities).  They live in their own directory, following the
+ids to be identities). They live in their own directory, following the
 `tdd/inst/rev/` + `tdd/inst/bitcnt/` precedent, and are wired into
 `check-inst` via `sim/tools/qemu/semantics_gate.py`.
 

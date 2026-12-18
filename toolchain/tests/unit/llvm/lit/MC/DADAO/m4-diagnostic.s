@@ -5,7 +5,7 @@
 @@ RUN: echo 'ret rd0, 5'              | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=RD0NZ
 @@ RUN: echo '#include <x>'            | %not %llvm_mc --triple=dadao-unknown-elf -filetype=obj -o /dev/null 2>&1 | %FileCheck %s --check-prefix=HASH
 
-@@ M4 L1 向量：诊断。
+@@ L1 向量：诊断。
 @@ `sdd/spec/Toolchain-01`：
 @@  - 立即数越界 MUST 报错（非静默环绕）：`imms18`/`immu12` 范围见
 @@    `contract-asm-list.md`「立即数范围速查」；

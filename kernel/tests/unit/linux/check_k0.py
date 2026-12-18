@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k0.py — M14 K0 closure gate (`make check-linux-k0`).
+"""check_k0.py — K0 closure gate (`make check-linux-k0`).
 
 Cross-product closure over the whole K0 batch: the kernel image, the initramfs,
 the toolchain matrix, the boot-ABI contract and the patch series are asserted
@@ -963,7 +963,7 @@ def phase_series(env: Env, rep: Report) -> int:
 
     # The gate itself is the sole writer while it runs (the Makefile export is
     # not inherited when check_k2.py re-runs this gate as a subprocess, which
-    # used to make K12 red only in the nested run -- ISS-m20-046).
+    # used to make K12 red only in the nested run -- ).
     series_env = dict(os.environ)
     series_env.setdefault("DADAO_SHARED_SOURCE_OWNER", "gate-sole-writer")
     pre = source_head_state(env.source, env.base_commit)
@@ -1279,7 +1279,7 @@ def inject(env: Env, scratch: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="M14 K0 closure gate: vmlinux + initramfs + matrix + boot contract + series")
+        description="K0 closure gate: vmlinux + initramfs + matrix + boot contract + series")
     parser.add_argument("--no-build", dest="build", action="store_false",
                         help="assert only; never invoke the linux / initramfs builds")
     parser.add_argument("--inject", action="store_true",

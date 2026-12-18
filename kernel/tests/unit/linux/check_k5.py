@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_k5.py — M14 K5 closure gate (`make check-linux-k5`).
+"""check_k5.py — K5 closure gate (`make check-linux-k5`).
 
 K5 is where the kernel runs a *program*: the boot hands the machine to
 `/init.musl`, user syscalls round-trip, `clone` makes threads, the clock runs,
@@ -1064,7 +1064,7 @@ def selfcheck() -> int:
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M14 K5 closure gate")
+    parser = argparse.ArgumentParser(description="K5 closure gate")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove every group can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",

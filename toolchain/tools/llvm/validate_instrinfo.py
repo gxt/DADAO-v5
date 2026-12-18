@@ -5,7 +5,7 @@
   - sdd/data/opcodes.yaml
       —— 编码真源（由 sdd/tools/generate_opcodes.py 从 sdd/spec/ 生成）。
   - toolchain/llvm-project/patches/llvm/lib/Target/DADAO/DADAOInstrInfo*.td.patch
-      —— 实际被 LLVM 编译的指令定义真源：`DADAOInstrInfo.td`（M1/M3/M8/M9 与
+      —— 实际被 LLVM 编译的指令定义真源：`DADAOInstrInfo.td`（m1/m3/m8/m9 与
          MC-only excluded）**与 `DADAOInstrInfoFP.td`（scope: fp，ISS-320）**。
          默认即校验这两个提交物（仓库内、无需 .work/source 检出，故可作为
          make check 门控）；也可用 --td 指向任意单个 .td 文件（例如 .work/source
@@ -26,7 +26,7 @@
 Checks
   1. baseline：每条 scope:m1 记录恰有一个匹配的 .td def
      （计数由 opcodes.yaml 派生，绝无硬编码 178/152）。
-  2. coverage：每条 scope:m3（M3 CodeGen 指令）/ scope:fp（FP 记录；
+  2. coverage：每条 scope:m3（m3 CodeGen 指令）/ scope:fp（FP 记录；
      ISS-320）/ scope:m8（新增 ISA 指令，ADR-0012 D10）/
      scope:m9 记录也须有匹配的 .td def。
   3. no orphan：每个 .td def 恰映射到一条 opcodes.yaml 记录
@@ -72,7 +72,7 @@ FMT_BY_CLASS = {
     "DADAORiii": "riii", "DADAOIiii": "iiii", "DADAORwii": "rwii",
     "DADAOOrrr": "orrr", "DADAOOrri": "orri", "DADAOOiii": "oiii",
     # Privileged cfx formats: .td defs for trap/escape/cfx2rd/cfx2rc.
-    # These four were re-scoped to scope:m1, so their defs are now plain M1
+    # These four were re-scoped to scope:m1, so their defs are now plain m1
     # defs (not MC-only-excluded); the crrr/ciii format mapping stays required.
     "DADAOCrrr": "crrr", "DADAOCiii": "ciii",
     # lr.* (ADR-0034 D3/D5): same encoded fields as orrr, but hb is
@@ -81,14 +81,14 @@ FMT_BY_CLASS = {
 }
 
 # Non-m1 records that are intentionally defined in DADAOInstrInfo.td:
-#   - scope:m3  -> M3 CodeGen instructions (ADR-0012 D9.1); LLVM-only, not M1.
+#   - scope:m3  -> m3 CodeGen instructions (ADR-0012 D9.1); LLVM-only, not m1.
 #   - scope:m8  -> new ISA instructions (ADR-0012 D10).
 #   - scope:m9  -> `rol` (ADR-0032 D4 as amended 2026-10-19).
 #   - scope:excluded -> still needed by the MC layer (assemble/disassemble) even
 #     though execution traps with ILLI.
 #     The four privileged cfx instructions (crrr/ciii) were defined while
 #     they were scope:excluded; they were later re-scoped to m1, so they are no
-#     longer in this allow-list and now satisfy the M1 baseline check directly.
+#     longer in this allow-list and now satisfy the m1 baseline check directly.
 MC_ONLY_EXCLUDED_IDS = frozenset({
     # ftfma/fofma: 已由 `excluded` 转入 `fp`，由 FP 覆盖检查
     # （66/66）承接，不再列入本 allow-list。
@@ -278,11 +278,11 @@ def main(argv: list[str] | None = None) -> int:
     for text, label in td_sources:
         print(f"  - {label}  ({len(parse_td_defs(text))} defs)")
     print(f"records total    : {len(records)}")
-    print(f"M1 records       : {len(m1)}  (baseline derived from opcodes.yaml)")
+    print(f"m1 records       : {len(m1)}  (baseline derived from opcodes.yaml)")
     print(f"FP records       : {len(fp)}  (ISS-320)")
-    print(f"M3 records       : {len(m3)}")
-    print(f"M8 records       : {len(m8)}")
-    print(f"M9 records       : {len(m9)}")
+    print(f"m3 records       : {len(m3)}")
+    print(f"m8 records       : {len(m8)}")
+    print(f"m9 records       : {len(m9)}")
     print(f".td instr defs   : {len(defs)}")
     print()
 
@@ -305,19 +305,19 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("PASS: mapping — join key (mnemonic, format, op, ha) 在两侧均唯一")
 
-    # Check 1: baseline — every M1 record has exactly one matching def.
+    # Check 1: baseline — every m1 record has exactly one matching def.
     matched_m1 = 0
     for r in m1:
         hits = def_idx.get(rec_key(r), [])
         if len(hits) != 1:
-            errors.append(f"M1 记录 {r['id']} 的 .td def 数 = {len(hits)}"
+            errors.append(f"m1 记录 {r['id']} 的 .td def 数 = {len(hits)}"
                           f"（期望 1；key={rec_key(r)}）")
         else:
             matched_m1 += 1
     if matched_m1 == len(m1):
-        print(f"PASS: baseline — {len(m1)}/{len(m1)} 条 M1 记录各有唯一 .td def")
+        print(f"PASS: baseline — {len(m1)}/{len(m1)} 条 m1 记录各有唯一 .td def")
     else:
-        print(f"FAIL: baseline — {matched_m1}/{len(m1)} 条 M1 记录匹配到 .td def")
+        print(f"FAIL: baseline — {matched_m1}/{len(m1)} 条 m1 记录匹配到 .td def")
 
     # Check 1b: every FP record has exactly one matching def (ISS-320).
     matched_fp = 0
@@ -333,45 +333,45 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"FAIL: coverage — {matched_fp}/{len(fp)} 条 FP 记录匹配到 .td def")
 
-    # Check 2: every M3 record has exactly one matching def.
+    # Check 2: every m3 record has exactly one matching def.
     matched_m3 = 0
     for r in m3:
         hits = def_idx.get(rec_key(r), [])
         if len(hits) != 1:
-            errors.append(f"M3 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
+            errors.append(f"m3 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
         else:
             matched_m3 += 1
     if matched_m3 == len(m3):
-        print(f"PASS: coverage — {len(m3)}/{len(m3)} 条 M3 记录各有唯一 .td def")
+        print(f"PASS: coverage — {len(m3)}/{len(m3)} 条 m3 记录各有唯一 .td def")
     else:
-        print(f"FAIL: coverage — {matched_m3}/{len(m3)} 条 M3 记录匹配到 .td def")
+        print(f"FAIL: coverage — {matched_m3}/{len(m3)} 条 m3 记录匹配到 .td def")
 
-    # Check 2b: every M8 record (new ISA instructions, ADR-0012 D10) has exactly
+    # Check 2b: every m8 record (new ISA instructions, ADR-0012 D10) has exactly
     # one matching def — they are MC-layer instructions (phase B).
     matched_m8 = 0
     for r in m8:
         hits = def_idx.get(rec_key(r), [])
         if len(hits) != 1:
-            errors.append(f"M8 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
+            errors.append(f"m8 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
         else:
             matched_m8 += 1
     if matched_m8 == len(m8):
-        print(f"PASS: coverage — {len(m8)}/{len(m8)} 条 M8 记录各有唯一 .td def")
+        print(f"PASS: coverage — {len(m8)}/{len(m8)} 条 m8 记录各有唯一 .td def")
     else:
-        print(f"FAIL: coverage — {matched_m8}/{len(m8)} 条 M8 记录匹配到 .td def")
+        print(f"FAIL: coverage — {matched_m8}/{len(m8)} 条 m8 记录匹配到 .td def")
 
-    # Check 2c: every M9 record (`rol`, ADR-0032 D4 as amended) has exactly one matching def.
+    # Check 2c: every m9 record (`rol`, ADR-0032 D4 as amended) has exactly one matching def.
     matched_m9 = 0
     for r in m9:
         hits = def_idx.get(rec_key(r), [])
         if len(hits) != 1:
-            errors.append(f"M9 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
+            errors.append(f"m9 记录 {r['id']} 的 .td def 数 = {len(hits)}（期望 1）")
         else:
             matched_m9 += 1
     if matched_m9 == len(m9):
-        print(f"PASS: coverage — {len(m9)}/{len(m9)} 条 M9 记录各有唯一 .td def")
+        print(f"PASS: coverage — {len(m9)}/{len(m9)} 条 m9 记录各有唯一 .td def")
     else:
-        print(f"FAIL: coverage — {matched_m9}/{len(m9)} 条 M9 记录匹配到 .td def")
+        print(f"FAIL: coverage — {matched_m9}/{len(m9)} 条 m9 记录匹配到 .td def")
 
     # Check 3: no orphans — every def maps to exactly one record.
     orphan = 0
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"FAIL: orphan — {orphan} 个 .td def 未匹配到唯一记录")
 
-    # Check 5: non-m1/fp（M1 与 FP 走 baseline 覆盖）defs limited to allow-list.
+    # Check 5: non-m1/fp（m1 与 FP 走 baseline 覆盖）defs limited to allow-list.
     bad_non_m1 = []
     for name, rid, scope in non_m1_defs:
         if scope in ("m3", "m8", "m9"):
@@ -418,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
             m1_def_fmts.add(d["format"])
     m1_rec_fmts = {r.get("format") for r in m1}
     if m1_def_fmts == m1_rec_fmts:
-        print(f"PASS: format — m1 def 格式类集合 == M1 记录格式集合: {sorted(m1_rec_fmts)}")
+        print(f"PASS: format — m1 def 格式类集合 == m1 记录格式集合: {sorted(m1_rec_fmts)}")
     else:
         errors.append(f"format 集合不一致: def={sorted(m1_def_fmts)} "
                       f"record={sorted(m1_rec_fmts)}")

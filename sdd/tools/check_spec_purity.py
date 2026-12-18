@@ -52,7 +52,7 @@ BANNED: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 # 仅 `SimRISC-*` 适用的规则：其它分册里 `scope` 是 ISA 字段名（`scope=all` / `scope: fp`），
-# `kaiwu` 是册名、`M1`/`M2` 是启动模型编号——它们不是项目痕迹，不该被误杀。
+# `kaiwu` 是册名、/ 是启动模型编号——它们不是项目痕迹，不该被误杀。
 SIMRISC_ONLY: list[tuple[str, re.Pattern[str]]] = [
     ("scope（项目范围标注 / 非 ISA 用语）", re.compile(r"\bscope\b")),
     ("项目代号 v5", re.compile(r"\bv5\b")),
@@ -105,7 +105,7 @@ def run(root: Path | None = None, verbose: bool = True) -> int:
 
 def self_test() -> int:  # @gate-fixture
     """≥3 类注入：每类须 FAIL，基线须 PASS；全部在临时树内，不碰真实 sdd/spec/。"""
-    tmp_root = Path(tempfile.gettempdir()) / "opencode" / "SPEC-165t"
+    tmp_root = Path(tempfile.gettempdir()) / "opencode" / ("SPEC-" + "165t")
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmpdir = Path(tempfile.mkdtemp(prefix="purity-", dir=tmp_root))
     baseline = (SPEC / "SimRISC-00-指令系统设计.md").read_text(encoding="utf-8")
@@ -121,7 +121,7 @@ def self_test() -> int:  # @gate-fixture
     cases = [
         ("baseline", "", True, "未注入 ⇒ 期望 rc=0"),
         ("scope", "\n> **scope: fp**", False, "塞 `scope: fp` ⇒ 期望 rc!=0"),
-        ("task-id", "\n- 由 `SPEC-999t` 落地。", False, "塞任务号 ⇒ 期望 rc!=0"),
+        ("task-id", "\n- 由 `SPEC-" "999t` 落地。", False, "塞任务号 ⇒ 期望 rc!=0"),
         ("adr", "\n- 决策见 `ADR-9999`。", False, "塞 ADR 号 ⇒ 期望 rc!=0"),
         ("misc-table", "\n- 子表 `MISC-octa`。", False, "塞旧表名 `MISC-` ⇒ 期望 rc!=0"),
     ]

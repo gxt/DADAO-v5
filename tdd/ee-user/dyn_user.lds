@@ -13,7 +13,7 @@
  *   `contract-dynlink.md ④`，越界**必须**是链接期报错（lld 确实报错，不静默），
  *   但那样就产不出 ET_DYN。
  *
- * 本脚本的做法 = 沿用 M4 的单一 RAM 区域模型（`R3`、`tdd/ee-tiny/tests_freestanding_tiny.lds`
+ * 本脚本的做法 = 沿用的单一 RAM 区域模型（`R3`、`tdd/ee-tiny/tests_freestanding_tiny.lds`
  * 的 `RAM (rwx)`）：把全部 allocatable 段放进**同一个 RWX PT_LOAD**，`.got` 紧随
  * `.text` ⇒ 槽落在 ±2 KiB 内。`.interp`/`.dynamic`/`.got`/`.got.plt` 另挂在
  * `PT_INTERP` / `PT_DYNAMIC` / `PT_GNU_RELRO`（eager ⇒ 装载后只读，）。
@@ -25,7 +25,7 @@
  */
 PHDRS
 {
-  all    PT_LOAD     FLAGS(7);   /* R+W+X：M4 的单一 RAM 区域模型 */
+  all PT_LOAD FLAGS(7); /* R+W+X：的单一 RAM 区域模型 */
   interp PT_INTERP;
   dyn    PT_DYNAMIC  FLAGS(6);
   relro  PT_GNU_RELRO FLAGS(4);

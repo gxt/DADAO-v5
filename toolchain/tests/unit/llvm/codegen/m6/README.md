@@ -1,12 +1,12 @@
-# M6 CodeGen test vectors (L3 execution)
+# CodeGen test vectors (L3 execution)
 
-Source IR vectors that drive the **M6 (complete integer calling convention +
+Source IR vectors that drive the **(complete integer calling convention +
 large frames + FP/RF)** end-to-end test.  They live in their own directory —
-like `../m4/` and `../m5/` — so the M3 driver
+like `../m4/` and `../m5/` — so the driver
 (`tdd/tools/unit/run_codegen_e2e.py`, whose default manifest is
 `toolchain/tests/unit/llvm/codegen/expected.yaml`) never picks them up.
 
-M6 新能力向量：L1 编码 + L3 执行。
+ 新能力向量：L1 编码 + L3 执行。
 Specs: `sdd/process/Process-05-里程碑TDD规范.md`（L1/L2/L3、一能力一向量、期望值独立派生、反例门控）。
 Contracts: `sdd/contracts/contract-abi.md`（调用约定）、`contract-elf.md–`
 （reloc）、`contract-fp.md`（FP/RF）.

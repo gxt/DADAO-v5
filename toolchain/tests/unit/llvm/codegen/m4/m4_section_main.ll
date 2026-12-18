@@ -1,4 +1,4 @@
-; M4 L3 vector -- program "multi_section_loop", TU B (main).
+; L3 vector -- program "multi_section_loop", TU B (main).
 ;
 ; Coverage:
 ;   * cross-TU direct call : `call i64 @get_ro(...)` -> R_DADAO_REL26.
@@ -17,7 +17,7 @@
 ;   so the host interpreter executes the very same straight-line + branch IR.
 ;
 ;   NOTE (backend finding, see task completion area): a *post-loop* equality
-;   guard (br.eq/br.ne on a value produced after the loop) makes the M4 backend
+; guard (br.eq/br.ne on a value produced after the loop) makes the backend
 ;   crash in the Control Flow Optimizer ("Target didn't implement
 ;   TargetInstrInfo::insertBranch!").  The REL14 branch form is therefore
 ;   exercised by `multi_tu_call` instead, and this program keeps only the

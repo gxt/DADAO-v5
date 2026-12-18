@@ -2,7 +2,7 @@
 ; Sub-8-byte scalar parameters (i8/i16/i32) are canonically extended to 8 bytes by
 ; the caller before being placed in rd16.. (C4).  The callee re-extends per its IR
 ; type (zero-extension for unsigned; the signed `sext` form lowers to
-; `sign_extend_inreg`, which the M3 backend does not select yet -- see the task's
+; `sign_extend_inreg`, which the backend does not select yet -- see the task's
 ; "新发现/坑").  Operands come from volatile loads so the call is not folded.
 ;
 ; IR semantics:

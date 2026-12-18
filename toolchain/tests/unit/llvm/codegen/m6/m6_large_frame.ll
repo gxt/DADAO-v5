@@ -1,4 +1,4 @@
-; M6 CodeGen vector: large-frame addressing forms.
+; CodeGen vector: large-frame addressing forms.
 ; `big1` has a ~60000-byte frame, whose object offset exceeds the 12-bit
 ; load/store immediate but fits the 18-bit `add.si` (form 2: rb2rb + add.si);
 ; `big2` has a ~200000-byte frame, whose offset exceeds the 18-bit `add.si`,

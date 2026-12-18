@@ -4,7 +4,7 @@
 @@ RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %t.s -o %t2
 @@ RUN: cmp %t %t2
 
-@@ M4 L1 向量：汇编 ↔ 反汇编往返。
+@@ L1 向量：汇编 ↔ 反汇编往返。
 @@ `sdd/spec/Toolchain-01`：
 @@  - `汇编 → 反汇编` 得到**语义等价**文本（允许规范化：空白统一、大小写、
 @@    `{}` 内单寄存器不带冒号）；

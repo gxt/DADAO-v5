@@ -9,7 +9,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`。
-- 内容（M12 起）：`generators/dadao-wuming/**` 新增文件（DADAO「wuming」Tile 外壳 + 最小启动执行器 + 参数/配置片段 + Tiny bootrom 的 hex 资源与解码 + `+loadmem=` 加载器）、两处上游文件修改（根 `build.sbt` 的 `wuming` 项目接线、`generators/chipyard/.../config/fragments/PeripheralFragments.scala` 的 BootROM 资源名参数）。M16 起另有 `generators/dadao-gewu/**`（cfx 寄存器堆 generator），根 `build.sbt` 的三个项目接线在同一份 `build.sbt.patch` 里。
+- 内容：`generators/dadao-wuming/**` 新增文件（DADAO「wuming」Tile 外壳 + 最小启动执行器 + 参数/配置片段 + Tiny bootrom 的 hex 资源与解码 + `+loadmem=` 加载器）、两处上游文件修改（根 `build.sbt` 的 `wuming` 项目接线、`generators/chipyard/.../config/fragments/PeripheralFragments.scala` 的 BootROM 资源名参数）。另有 `generators/dadao-gewu/**`（cfx 寄存器堆 generator），根 `build.sbt` 的三个项目接线在同一份 `build.sbt.patch` 里。
 - **子模块补丁集**：子模块自身的源码改动不在本目录，而在 `submodules/<子模块 path>/{series,patches/}`，由 `一级 .manifests.toml 的 [[component]] 段` 的 `[[component.submodule_patch]]` 声明（base = 子模块 lock 的 pin）；`make apply-series` 在子模块内生成自己的 `base+1` commit，本组件 commit 记录该 gitlink。规范见 `sdd/process/Process-01「子模块（submodule）的获取、镜像与补丁集」`。当前只有一条：`generators/testchipip`（`SimDRAM.cc` / `SimDRAM.v`，见下）。
 - 构建与调试在主控机执行（用户裁定；`.tao/knowledge/nodes.md`）；长仿真仍归节点。
 
@@ -221,7 +221,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## mode 面补齐与 index 收口
 
-- **面**（`DADAO-12「cg0 - user mode 寄存器」`–「cg3 - hypv mode 寄存器」、`ISS-m20-018`）：`GewuCfxParams.commonRows` 在每个
+- **面**（`DADAO-12「cg0 - user mode 寄存器」`–「cg3 - hypv mode 寄存器」）：`GewuCfxParams.commonRows` 在每个
   已实现 cfx 上打开 —— Vast `hmon`/`ptw`/`power`、Tiny `hmon`/`power` ⇒ `cg0`–`cg2`
   的 `rc0`–`rc3`/`rc14`/`rc15` 与 `cg3 rc12` 都可访问（此前 `hmon`/`ptw` 与 Tiny 的
   两个 cfx 返回 `CFXREG`，而 QEMU/gem5 通过）。`require` 相应接受 `cfx_ptw`。
@@ -305,7 +305,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 - **窄 `lr` 高位保持（`sdd/spec/SimRISC-12「LR-SC指令」` + 用户裁定）**：`lr.{t,w,b}`（`.nn`/`.an`/`.ar` 共 9 条）只替换 `rdHC` 的低 32/16/8 位、**高位保持原值**（既不零扩展也不符号扩展）；`lr.o` 仍整 64 位写。写在解包拍的同一拍完成：`r2` 端口读目的寄存器旧值，写回数据 = `(old & ~mask) | (elem & mask)`（`memLdElemNarrow`），不增加状态与拍数；oracle = `idl/SimRISC-12.idl` 对应 9 条 body，与 QEMU `store_rd_narrow`、gem5 `executeLr` 同式。
 - **`swym` / `fence`**：`swym N` 是 1 拍 no-op（时延由实现定义）；`fence cfxHA, immu18` 校验 `immu18[17:12]`（SBZ）与 `cfxha` 是否保留 ⇒ ILLI，合法即 no-op（顺序单周期核天然满足屏障语义，`pred = succ = 0` 合法）。
 - **杂项 / 整数补齐**（`sdd/spec/SimRISC-02`）：`cs.n/.z/.p`（第一类：**总是**把两个源之一写进目的）与 `cs.eq/.ne`（第二类：条件成立才写）与寄存器块赋值 `rd2rd`/`ra2rd`/`rd2ra`/`rb2rb`/`rd2rb`/`rb2rd`（`immu6` 个连续寄存器，一拍一个，新增 `sCopy` 状态：12 态 → 13 态）；`mreg_zero`/`mreg_range_overflow`/`mreg_range_overlap`/**`mreg_range_addr_overlap`**（`ldm`/`stm` 的地址寄存器落入传送范围；`stm` 允许、RA/RF 不适用）/`dst_rd0`/`dst_rb0` 全部静态判 ILLI。
-- **周期**：执行/写回拍数与相邻 EXEC 实测见 `docs/core-wuming-cycle-model.md`（M22 去切段后简单指令执行/写回 1 拍；`ld`/`st` 走 `MemUnit` MCP，`mul`/`div`/FP 走 `start`/`done`）。
+- **周期**：执行/写回拍数与相邻 EXEC 实测见 `docs/core-wuming-cycle-model.md`（去切段后简单指令执行/写回 1 拍；`ld`/`st` 走 `MemUnit` MCP，`mul`/`div`/FP 走 `start`/`done`）。
 
 ## FP 基础设施
 

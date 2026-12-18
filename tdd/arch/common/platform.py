@@ -333,7 +333,7 @@ def _rtl_driver(ctx, case) -> Path:
 def _chipyard_short_stream(result) -> bool:
     """chipyard 进程 rc==0 且签名流空/短（`< 期望槽数 × 8`）⇒ True。
 
-    只用于**并发偶发空/短流**的有界重试（`ISS-m20-005` 兜底）：
+    只用于**并发偶发空/短流**的有界重试（兜底）：
     `rc != 0`（含超时 -2）、无期望槽数、签名文件缺失、长流/槽值不符均不重试
     （后两者由既有判红路径处置）。
     """
@@ -351,7 +351,7 @@ def _chipyard_short_stream(result) -> bool:
 def _run_chipyard(case, ctx) -> dict:
     """RTL 承载：同一 case id、同一签名流契约。
 
-    并发下 chipyard 偶发 rc==0 + 0/短签名流（`ISS-m20-005`；根因由
+    并发下 chipyard 偶发 rc==0 + 0/短签名流（根因由
      修）：这里只对该已知形态做至多 `SIG_RETRY_LIMIT` 次
     重试，每次尝试落独立 `attempt_N/`（`run.log` + `signature.bin`），采用
     的那次再落回 `case_dir` 规范路径。
@@ -542,7 +542,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     if extra_env:
         env.update(extra_env)
     # The simulator runs in its own session so a per-case timeout cuts the
-    # whole group (ISS-465/ISS-m20-050).  The mechanism -- setsid, SIGTERM ->
+    # whole group (ISS-465). The mechanism -- setsid, SIGTERM ->
     # kill-after -> SIGKILL, `/proc` survivor re-scan -- lives in
     # `tdd/tools/run_group.py`; a bare subprocess.run() timeout used to
     # leave the chipyard binary alive after the gate moved on
@@ -703,10 +703,10 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
                           for i, v in sorted(exceptions.items()))))
     if res.survivors:
         # A live leftover is a *tooling* failure, not a test failure; it must be
-        # visible even when the carrier itself exited 0 (ISS-465/ISS-m20-050).
+        # visible even when the carrier itself exited 0 (ISS-465).
         result["verdict"] = "FAIL"
         result["reason"] = ("工具链缺陷：进程组收尾后仍有子进程 %s"
-                            "（ISS-m20-050）" % res.survivors)
+                            "（收尾缺陷）" % res.survivors)
     (case_dir / "run.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result

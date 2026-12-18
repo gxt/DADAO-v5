@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M6): FP/RF codegen.  Contracts: contract-abi.md/(FP
+; : FP/RF codegen. Contracts: contract-abi.md/(FP
 ; argument registers rf16..rf31, FP return registers rf8..rf15, HFA via RF),
 ; contract-fp.md//(format conversion, S2D1 arithmetic, compare).
 ;

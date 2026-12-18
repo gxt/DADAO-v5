@@ -71,7 +71,7 @@ RTL 的 `cfx_pmem` SRAM 窗口后，`ptw_sig.S` 加 `PTW_CASE=13`（页表整表
 `015` 的 gap 关闭（见下）。`arch-ptw-013` 的签名槽 0
 （cfx_pmem 写后回读）原先在 `SIGUPD` 前被 `INVAL_ALL` 覆写的 `rd6`
 （`CTL_INVALID_ALL`）覆盖，记成命令字而非回读值；把 `SIGUPD`
-移到回读断言之后（槽序不变），与 `expected.yaml` 的 M1 逐字节一致。
+移到回读断言之后（槽序不变），与 `expected.yaml` 的 MARK1 逐字节一致。
 
 **015 关 gap**：RTL 承载补 `PTW_CASE=15`，判据现场派生、
 **不从 RTL 观测反推**——`ILLI` 的 `cause_info` = 触发指令的 32 位编码

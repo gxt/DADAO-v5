@@ -1,7 +1,7 @@
 # `tdd/arch` 落点方案（Vast arch scope）
 
 > 任务：（盘点与方案；不建 `run_arch.py` 实现、不写新用例、不跑仿真）。
-> 上位裁定：`.tao/knowledge/discussing.md`「M16 三方差分（Vast arch）批次裁定」（用户 2026-11-22）。
+> 上位裁定：`.tao/knowledge/discussing.md`「 三方差分（Vast arch）批次裁定」（用户 2026-11-22）。
 > 盘点证据：`tdd/arch/vast-arch-inventory.md`（9 cfx × 3 平台 = 27 格）。
 > 本文件只定**落点与接口**；具体实现按批次 2 起拆任务。
 
@@ -163,7 +163,7 @@ python3 tdd/arch/run_arch.py \
   7. `firmware/build/build_tiny_bootrom.py` 的落点（定为
      `firmware/build/`）与 `Makefile` 的 `build-bootrom` 引用（只改路径，不改行为）。
 - **不动**：`firmware/tiny/cfx_hmon_tiny.S`（Tiny BootROM 共享最小编码，现属固件）；
-  `docs/TestReports/M13-*`（历史报告，路径保持原样）。
+  `docs/TestReports/` 下的历史报告（历史报告，路径保持原样）。
 - **门控影响**：`arch-hmon-001` 不在 `Makefile` 任何目标内（`check-arch*` 只跑 QEMU 探针），
   迁移**不改** L2/L3 集合；`check-tests-index` 需在改索引后复跑。
 

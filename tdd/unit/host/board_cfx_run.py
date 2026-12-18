@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """board_cfx_run -- run one Gewu cfx case on the real Kaiwu-Vast FPGA board.
 
-The reusable board entry requested by M22 (first users: cfx63 power,
+The reusable board entry requested by (first users: cfx63 power,
 cfx3 hmon, cfx62 time, cfx15 hart, cfx4 ptw). Cases are dispatched
 through a **per-cfx registry** (`REGISTRY`): each cfx registers its case ->
 kind map, payload source/generator and link script; the load/release/readback/

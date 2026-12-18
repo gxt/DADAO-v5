@@ -1,9 +1,9 @@
-"""run_group.py — one process-group runner for simulator drivers (ISS-465/ISS-m20-050).
+"""run_group.py — one process-group runner for simulator drivers (ISS-465).
 
 Why: a driver that starts a simulator with ``subprocess.run`` and a timeout only
 kills the *carrier*.  ``qemu-system-dadao -d cpu`` / ``gem5.opt`` keep running as
 orphans and keep writing their dump (``ISS-465``: a ``gem5.opt`` trace filled the
-work disk in minutes; ``ISS-m20-050``: five ``qemu … -d cpu`` processes were still
+work disk in minutes; : five qemu … -d cpu processes were still
 alive ~4 hours after the task had been merged, writing to deleted files).
 
 What this module guarantees, for drivers that start simulators (not for
@@ -209,7 +209,7 @@ def kill_group(proc: subprocess.Popen, grace: float | None = None) -> list[int]:
 
 def kill_pgid(pgid: int, grace: float | None = None,
               leader: subprocess.Popen | None = None) -> list[int]:
-    """Kill one process group; return the pids that survived (ISS-m20-050)."""
+    """Kill one process group; return the pids that survived ."""
     grace = kill_after() if grace is None else grace
     if pgid == os.getpgrp() or pgid <= 1:
         # Never signal our own group (or init): start() puts the child in a new
@@ -350,7 +350,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
     if survivors:
         # A carrier that exits while its simulator tree is still alive would
         # keep writing its dump; report the pids but do not leave them running
-        # (ISS-465/ISS-m20-050).  The caller sees the pre-clean list.
+        # (ISS-465). The caller sees the pre-clean list.
         kill_pgid(pgid)
     rc = proc.returncode
     if rss_capped:
@@ -457,7 +457,7 @@ def _self_test() -> int:  # @gate-fixture
             bool(res.survivors) and group_members(res.pgid) == [],
             f"reported={res.survivors} live={group_members(res.pgid)}")
 
-    # 7/8: RSS guard (m20-infra-039).  A throwaway "qemu-system-dadao" script
+    # 7/8: RSS guard . A throwaway "qemu-system-dadao" script
     #    grows its RSS past a tiny limit: the run must report RC_RSS_LIMIT and
     #    leave the smaps evidence *taken while the process was alive*.  The
     #    same script under the default ceiling must not be touched (the guard

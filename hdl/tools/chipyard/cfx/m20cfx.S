@@ -1,4 +1,4 @@
-@@ m20cfx.S — M20 cfx register/exception representative RTL probe
+@@ m20cfx.S — cfx register/exception representative RTL probe
 @@
 @@ 目的：在 Kaiwu-Vast RTL 上按 `DADAO-12` 0.8.1 的
 @@ cg4/cg5/cg6/cg7 重排、cfx 编号（uart=61 / time=62 / ptw=4）、UART32/33

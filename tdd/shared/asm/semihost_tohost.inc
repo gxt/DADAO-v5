@@ -1,4 +1,4 @@
-@@ semihost_tohost.inc — Kaiwu-Tiny 板上 semihosting 客户端（方案 A，M19）
+@@ semihost_tohost.inc — Kaiwu-Tiny 板上 semihosting 客户端（方案 A）
 @@
 @@ 规范：sdd/spec/Kaiwu §6.4（tohost/fromhost 结果通道与参数块协议）、
 @@       sdd/contracts/contract-semihosting.md §2/§3/§4（调用约定与服务表）。
@@ -281,7 +281,7 @@ __semi_poll:
 	.size	__semi_tohost, . - __semi_tohost
 
 @@ 终端出口桩（`SEMI_TOHOST_EXIT` 的唯一入口）：保存/恢复调用方寄存器。
-@@ M19 多放核（spec §5.5）：SYS_EXIT 已完成（EXIT_BLOCK 与
+@@ 多放核（spec §5.5）：SYS_EXIT 已完成（EXIT_BLOCK 与
 @@ 控制台在请求内落定、宿主已应答），**回放核轮询**等下一例而非永久停机；
 @@ 经复位向量重入 power stub（表只读，重新校验无副作用）。
 @@ 与每调用点桩共用 `.Lsemi_scratch`（单请求在途，不可重入）。

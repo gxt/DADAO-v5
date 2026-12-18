@@ -1,7 +1,7 @@
 ;
 ; RUN: %llc -march=dadao -O2 -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M6): real tail call.  DADAO has no tail-call *instruction* -- every
+; : real tail call. DADAO has no tail-call *instruction* -- every
 ; `call` computes a return address and pushes it on the RegRAS (`ra63`;
 ; contract-abi.md, contract-isa.md) -- but it does have a plain
 ; `jump`, which pushes *nothing* on the RegRAS (contract-isa.md).  A tail

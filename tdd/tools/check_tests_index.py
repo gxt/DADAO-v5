@@ -39,7 +39,7 @@
      该 scope 索引里同后缀的 `file:` 集合**完全相等**（`CARRIER_SUFFIXES`，目前
      `inst` 的 `.S`）。缺 = 载体未入索引（门控看不见、删索引无哨兵）；多 = 索引
      指向非载体/幽灵条目。两侧都逐条报出。
- 10. **每 id 用例数 ≤ 127**（M13-TESTCASES-042；用户 2026-11-14 裁定「每条指令的
+ 10. **每 id 用例数 ≤ 127**（用户 2026-11-14 裁定「每条指令的
      测试用例不要超过 127 个，换言之一个汇编文件」）：按 id 汇总**全部载体**的用例数
      （`tdd/inst/**/*.S` 检查点，复用 L2 `run_asm_suite.scan_source` 同一真源；
      YAML 载体已全退役）。超限报 `id / 实际 / 上限` 并 FAIL；
@@ -118,7 +118,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import machine_profile  # noqa: E402
 
 # `.S` 载体检查点计数复用 L2 `check-inst-asm` / `validate_vectors` 的同一真源
-# （`scan_source`），避免门控与执行侧各认一套语法（M13-TESTCASES-042）。
+# （`scan_source`），避免门控与执行侧各认一套语法。
 sys.path.insert(0, str(ROOT / "tdd" / "ee-tiny"))
 import run_inst_tiny as run_asm_suite  # noqa: E402
 
@@ -387,7 +387,7 @@ def check_profile_lds(root: Path):
 
 
 # ---------------------------------------------------------------------------
-# 载体↔索引双向断言（M13-TESTCASES-041）
+# 载体↔索引双向断言
 # ---------------------------------------------------------------------------
 # 040 实测：删掉一条索引后本门控仍 PASS ⇒ 缺「删除哨兵」，索引可无提示缩水。
 # 判据是**集合相等**（不是计数）：载体由文件系统现场派生，索引由 YAML 现场派生，
@@ -453,7 +453,7 @@ NON_ID_CARRIERS = {
 
 
 # ---------------------------------------------------------------------------
-# 每 id 用例数上限（M13-TESTCASES-042；用户 2026-11-14 裁定）
+# 每 id 用例数上限（用户 2026-11-14 裁定）
 # ---------------------------------------------------------------------------
 # 规则原文：「无特殊情况下，每条指令的测试用例不要超过127个，换言之，一个汇编文件」。
 # 计数 = 该 id 在**全部载体**上的用例数：YAML 用例条目 + `.S` 载体检查点（链例 +
@@ -1099,7 +1099,7 @@ def self_test() -> int:  # @gate-fixture
              "重复引用（多）: inst/01-load-store/add.S",
              extra_files={"inst/01-load-store/add.S": "nop\n"})
 
-        # `profiles`（m20-testcases-057）：inst/arch 用 `profiles`，arch 固定
+        # `profiles`：inst/arch 用 `profiles`，arch 固定
         # `[vast]`；组合规则 `user⟹vast`、`¬(tiny∧user)`；`kind` 仍 arch 必填。
         arch_asm = _empty_indexes()
         arch_asm["arch"] = VALID_ARCH_ASM_ENTRY
@@ -1112,7 +1112,7 @@ def self_test() -> int:  # @gate-fixture
              extra_files={"arch/ptw/check_tlb.py": "#!/usr/bin/env python3\n"},
              expect_rc=0)
 
-        # unit 的 `system` + `.py` 驱动（m16-testcases-008）：gem5 FS 承载只做静态
+        # unit 的 `system` + `.py` 驱动：gem5 FS 承载只做静态
         # 登记，`file` 只校验存在；改动前 `[system]` 会因平台非法而 FAIL。
         unit_driver = _empty_indexes()
         unit_driver["unit"] = VALID_UNIT_DRIVER_ENTRY
@@ -1192,7 +1192,7 @@ def self_test() -> int:  # @gate-fixture
         case("注入·kind 非法", bad, "`kind`",
              extra_files={"arch/umon/x.s": "nop\n"})
 
-        # `smoke_platforms`（m20-testcases-056，架在 profiles 之外）：每类约束
+        # `smoke_platforms`（架在 profiles 之外）：每类约束
         # 各自可达 FAIL。
         bad = dict(arch_asm)
         bad["arch"] = VALID_ARCH_ASM_ENTRY.replace(
@@ -1343,7 +1343,7 @@ def self_test() -> int:  # @gate-fixture
         print(f"  [{'PASS' if good_lds else 'FAIL'}] self-test case{case_no} "
               f"注入⑮ lds ORIGIN 篡改: rc={rc} marker={'RAM ORIGIN' in out}")
 
-        # 注入⑮b：篡改 __guard_canary ⇒ 单 canary 口径 FAIL（m19-testcases-018）
+        # 注入⑮b：篡改 __guard_canary ⇒ 单 canary 口径 FAIL
         case_no += 1
         work = tmpdir / f"case{case_no}"
         _write_tree(work, _empty_indexes())
@@ -1369,7 +1369,7 @@ def self_test() -> int:  # @gate-fixture
         print(f"  [{'PASS' if good_inc else 'FAIL'}] self-test case{case_no} "
               f"注入⑯ asm header 篡改: rc={rc} marker={'ASM HEADER DRIFT' in out}")
 
-        # 每 id 用例上限（M13-TESTCASES-042）：127 PASS / 128 FAIL，两条都跑
+        # 每 id 用例上限：127 PASS / 128 FAIL，两条都跑
         def limit_tree(work: Path, asm_n: int = 0) -> None:
             indexes = dict(_empty_indexes())
             if asm_n:
@@ -1403,7 +1403,7 @@ def self_test() -> int:  # @gate-fixture
         print(f"  [{'PASS' if ok_asm else 'FAIL'}] self-test case{case_no} "
               f"注入⑱ 用例上限 128（.S 检查点）: rc={rc} marker={ok_asm}")
 
-        # YAML 载体残留（M13-TESTCASES-043）：tdd/inst 下出现 *.yaml ⇒ FAIL
+        # YAML 载体残留：tdd/inst 下出现 *.yaml ⇒ FAIL
         case_no += 1
         work = tmpdir / f"case{case_no}"
         _write_tree(work, _empty_indexes(),
@@ -1415,7 +1415,7 @@ def self_test() -> int:  # @gate-fixture
               f"注入 YAML 载体残留: rc={rc} "
               f"marker={'YAML CARRIER RESIDUE' in out}")
 
-        # 非 id 载体显式登记（M13-TESTCASES-043）：四条，各自可达 FAIL
+        # 非 id 载体显式登记：四条，各自可达 FAIL
         reg = {"inst/00-isa-design/undi_reserved.S": "self-test 登记项"}
         ent = VALID_ASM_ENTRY.replace("inst/01-load-store/add.S",
                                       "inst/00-isa-design/undi_reserved.S").replace(

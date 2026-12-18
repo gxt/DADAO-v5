@@ -37,7 +37,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 
 ## 子集怎么选、怎么扩
 
-选型口径 = M18 出口条件点名的系统调用面（文件 I/O、`mmap/mprotect/munmap`、
+选型口径 = 出口条件点名的系统调用面（文件 I/O、`mmap/mprotect/munmap`、
 `brk`、`clone/futex`、`execve/wait4`、基本信号、`clock_*`/`timerfd`），每个面取
 代表用例，优先选**不依赖 LTP 安装树**（`LTPROOT`/`datafiles`）、不依赖帮助程序
 在 `PATH` 里的用例。`suite.yaml` 每条 `note` 写明选它的理由与**预期 TCONF 条件**。
@@ -79,7 +79,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
   `SIGUSR1` 心跳，父进程正在 `waitpid`，于是每个新接口用例都在第一条断言之前
   被记成 `TBROK: waitpid(...): EINTR`——这是**测试脚手架的等待**，不是断言，
   所以重试；缺系统调用重启本身仍作为内核缺口记录在「已知边界」，没有隐藏。
-  该内核缺口已登记 **`ISS-m18-007`**（`-ERESTARTSYS` 一律转 `-EINTR`），
+  该内核缺口已登记 （`-ERESTARTSYS` 一律转 `-EINTR`），
   复评条件 = 内核引入系统调用重启后删除本补丁；验收口径同任务书 #3：
   优先 64 KiB/大端，本子集实测无 4 KiB 假设时接受 harness 级适配，但缺口必须入 ISS。
 
@@ -94,7 +94,7 @@ supervisor 为每个用例导出 `PATH=<用例镜像目录>:/bin`（`fcntl07` �
 EOF 写、再 `msync(MS_SYNC)`，所有长度都来自 `getpagesize()`，没有 4 KiB 字面量
 可改；`munmap03` 的非法地址也由 `getpagesize()` 派生。**14 例源码里 `4096`
 字面量计数为 0**，即本子集确实没有 4 KiB 假设可适配；唯一的 `TEST_ADAPT`
-是 harness 级的 `safe_waitpid`（对应内核缺口 `ISS-m18-007`）。`brk01` 的阻塞是 musl
+是 harness 级的 `safe_waitpid`（对应内核缺口）。`brk01` 的阻塞是 musl
 `brk()` 桩（`src/linux/brk.c` 返回 `ENOMEM`），与页大小无关。
 
 ## 为什么要自己的 `config.h` / `config.mk`
@@ -152,11 +152,11 @@ LTP 的构建依赖 Autotools 生成的 `configure`，但上游**不发布**生�
   （engineer 2/4 [0.15, 0.85]、reviewer 6/9 [0.35, 0.88]）；用例名随机
   （munmap03 / mmap01×2 / fcntl07 / fstat02×3 / read01），最长连续 flake 3
   ≤ 每轮上限 3。每次 flake 都**没有** `handle_softirqs`/`die mode=` 签名，
-  `ISS-m18-006` 计数 0，归 `ISS-m18-005` 族（随机 `HOST_TIMEOUT`，已见
+   计数 0，归族（随机 `HOST_TIMEOUT`，已见
   `mm-pfnmap`/`mm-map-populate`/`futex-wait-timeout`）。套件基线取连续两次
   无停摆完整跑的逐例 verdict（两轮完全相同）。 已闭合其
-  `ISS-m18-001` 自旋根因（umon 返回路径关 supv 异步门），本项是残余的另一签名。
-- **系统调用重启未实现**（`-ERESTARTSYS` → `EINTR`，见上，`ISS-m18-007`）：
+   自旋根因（umon 返回路径关 supv 异步门），本项是残余的另一签名。
+- **系统调用重启未实现**（`-ERESTARTSYS` → `EINTR`，见上）：
   适配补丁只让 LTP 脚手架的等待重试，不是内核修复；复评条件 = 内核实现系统调用
   重启后删掉该补丁。
 - **`brk01` 不可用**：musl 的 `brk()` 是 `-ENOMEM` 桩（`src/linux/brk.c`），测试

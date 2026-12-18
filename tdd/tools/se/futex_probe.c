@@ -12,11 +12,11 @@
  *   - the timeout / invalid-timespec wait paths still return -ETIMEDOUT and
  *     -EINVAL (the branches where the simulator used to leak a waiter);
  *   - FUTEX_WAKE and both FUTEX_REQUEUE words take the futex key first, so an
- *     unmapped address is -EFAULT (ISS-m20-004);
+ * unmapped address is -EFAULT ;
  *   - waiters are proven parked with a FUTEX_REQUEUE(nr_wake=0) round-trip
  *     (no sleep window), and a per-test release flag lets a waiter that
  *     misses a wake leave on its next 50 ms poll, so no count depends on a
- *     single syscall delivery (ISS-m20-004).
+ * single syscall delivery .
  *
  * The waiter leak itself is a host-side allocation and cannot be observed from
  * the guest; the driver measures the simulator's peak RSS over `leak` loops to
@@ -124,7 +124,7 @@ waiter(void *arg)
         }
         /* EAGAIN / EINTR / ETIMEDOUT all mean "look again": the release flag
          * is the authority, so a lost or interrupted wake cannot strand a
-         * waiter (ISS-m20-004). */
+         * waiter . */
     }
 }
 
@@ -158,7 +158,7 @@ now_ms(void)
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
-/* Deterministic "all n waiters are asleep on `word`" handshake (ISS-m20-004;
+/* Deterministic "all n waiters are asleep on `word`" handshake (
  * reworked after the residual `sync.requeue-back` chase).
  *
  * FUTEX_REQUEUE with nr_wake = 0 moves sleepers without waking them and
@@ -231,7 +231,7 @@ woke_count(int *woke)
     return __atomic_load_n(woke, __ATOMIC_SEQ_CST);
 }
 
-/* Wait until `target` waiters have left (ISS-m20-004).  The release flag is
+/* Wait until `target` waiters have left . The release flag is
  * the authority: a real WAKE or the waiter's 50 ms poll both end in the same
  * atomic counter, so one lost syscall cannot leave the count short.  The
  * deadline is only a hang guard. */

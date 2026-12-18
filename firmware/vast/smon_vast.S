@@ -9,7 +9,7 @@
 @@   2. builds the first page table in cfx_pmem SRAM (four PTEs at offset 0)
 @@      and copies it to PA 0 with the cg15 DMA: PTBR=0, four 512 MiB
 @@      superpages at L1 index 0-3 mapping VA [0, 2 GiB) -> PA [0, 2 GiB)
-@@ NOTE: the clear/copy still spans the pre-M20 64 KiB pmem SRAM; the M20
+@@ NOTE: the clear/copy still spans the pre- 64 KiB pmem SRAM; the
 @@      geometry shrinks pmem SRAM to 8 KiB, so the K0/smon route needs a
 @@      chunked rewrite;
 @@   3. enables PTW and checks VA->PA in both data directions with DMA;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_pagesz_probe.py — M14 user-visible 64 KiB page ABI probe.
+"""k5_pagesz_probe.py — user-visible 64 KiB page ABI probe.
 
 The kernel half is `arch/dadao/kernel/k5_pagesz_selftest.c` (plus the trap hook
 in `kernel/process.c` and the probe-only reservation in `kernel/setup.c`),
@@ -702,7 +702,7 @@ def selfcheck() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M14 K5 page-size ABI probe")
+    parser = argparse.ArgumentParser(description="K5 page-size ABI probe")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove the judging can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",

@@ -117,7 +117,7 @@ def main() -> int:
         stamp_file.write_text(stamp + "\n", encoding="utf-8")
     cs = commits()
     lines = [
-        "# M20 qemu-system + DADAO Linux 套件对齐报告（libc-test / Embench / ansibench）",
+        "# qemu-system + DADAO Linux 套件对齐报告（libc-test / Embench / ansibench）",
         "",
         f"- **生成时间**：{stamp}"
         "（`tdd/ee-system/render_report.py` 从运行期 JSON 现场生成；"

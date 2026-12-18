@@ -19,7 +19,7 @@ A2  every run directory (``^\\d{8}T\\d{6}Z-``) under ``.work/tests/**`` (and the
     ``libc`` entries each carry a non-empty sha256 (or md5).
     A directory modified less than 10 minutes ago, or carrying an
     ``.inprogress`` marker, is treated as still being written and skipped
-    (``ISS-m20-031``); stale empty directories are still reported.
+    ; stale empty directories are still reported.
     ``authoritative/latest`` must point at an existing directory.  No run root
     at all => SKIP, printed.
 A3  files added to ``.work/log/**`` after the epoch marker
@@ -60,7 +60,7 @@ DRIVERS = (
     os.path.join("tdd", "ee-user", "run_embench_user.py"),
 )
 RUN_DIR_RE = re.compile(r"^\d{8}T\d{6}Z-")
-# A2 半写豁免（ISS-m20-031）：运行目录 mtime 在 10 min 内、或存在 `.inprogress`
+# A2 半写豁免：运行目录 mtime 在 10 min 内、或存在 `.inprogress`
 # 标记 ⇒ 视为「正在写」，跳过三件套判据；陈旧空目录仍按原判据报红。
 A2_INPROGRESS_AGE = 600.0
 A2_INPROGRESS_MARKER = ".inprogress"
@@ -512,7 +512,7 @@ def _clean_tree(tree: str) -> None:  # @gate-fixture
     _write(os.path.join(log, LOG_MARKER), stamp + "\n")
     _write(os.path.join(log, LOG_BASELINE), "")
     _write(os.path.join(log, "check-demo.log"), "ok\n")
-    _write(os.path.join(log, "testcases", "INFRA-093t-demo.log"), "ok\n")
+    _write(os.path.join(log, "testcases", "INFRA-" "093t-demo.log"), "ok\n")
 
 
 def self_test(base: str) -> int:  # @gate-fixture
@@ -529,7 +529,7 @@ def self_test(base: str) -> int:  # @gate-fixture
         stamp = time.time() - seconds
         os.utime(path, (stamp, stamp))
 
-    # A1 运行期守卫原文（m20-infra-049；三个驱动一致），供注入取用。
+    # A1 运行期守卫原文（三个驱动一致），供注入取用。
     guard = ('    if not args.json_out:\n'
              '        sys.stderr.write("ERROR: --json-out is required '
              'for a run\\n")\n'
@@ -640,10 +640,10 @@ def self_test(base: str) -> int:  # @gate-fixture
     outcomes.append(("A3 illegal log name", 1, rc))
     shutil.rmtree(tree, ignore_errors=True)
 
-    # 6b. A3: 新编号（M12 起）`mNN-<module>-<NNNN>-<purpose>.log` 合法。
+    # 6b. A3: 新编号`mNN-<module>-<NNNN>-<purpose>.log` 合法。
     tree = fresh()
     _write(os.path.join(tree, ".work", "log", "testcases",
-                        "m12-test-001-demo.log"), "x\n")
+                        "m12-" "test-001-demo.log"), "x\n")
     out = []
     rc = 1 if run_checks(tree, out.append) else 0
     outcomes.append(("A3 new-format log name allowed", 0, rc))

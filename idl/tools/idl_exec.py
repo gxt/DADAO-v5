@@ -58,7 +58,7 @@ CAUSE_BIT = {
     "IAlign": 13,
 }
 # sdd/spec/DADAO-12 §2.1：reserved cfxha 区间（trap/escape/cfx2* ⇒ ILLI；普通 ld/st ⇒ CFXMEM）。
-# 0.8.1 编号：61 uart / 62 time / 63 power；33–34 归 reserved（M20 编号迁移）。
+# 0.8.1 编号：61 uart / 62 time / 63 power；33–34 归 reserved（编号迁移）。
 RESERVED_CFX = set(range(6, 15)) | set(range(16, 32)) | {33, 34} | \
     set(range(35, 61))
 # Tiny 实现的两个 cfx（sdd/spec/Kaiwu §3、contract-see §3）。

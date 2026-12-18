@@ -3,7 +3,7 @@
 
 为什么
 ------
-M17 的执行器用 Python 重写 IDL 前端（用户 2026-11-20 定，不用 Ruby/`idlc`）。UDB 的
+ 的执行器用 Python 重写 IDL 前端（用户 2026-11-20 定，不用 Ruby/`idlc`）。UDB 的
 `idl.treetop` 有 652 行语法，但本仓只用到其中一小部分；本脚本**现场统计**这部分，
 供 `idl/docs/syntax-subset.md`（构造清单）与 `idl/docs/width-rules.md`（宽度规则）引用，
 并机械校验两份文档的数字与出处没有漂移。

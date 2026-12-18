@@ -1,4 +1,4 @@
-; M6 CodeGen vector: aggregate arguments.
+; CodeGen vector: aggregate arguments.
 ;   * `sum_small` takes a 16-byte { i64, i64 } by value: it fits <= 64 bytes, so
 ;     it is split into two 8-byte chunks passed in the RD bank (rd16, rd17);
 ;   * `sum_big` takes a 72-byte struct byval (> 64 bytes): it is passed

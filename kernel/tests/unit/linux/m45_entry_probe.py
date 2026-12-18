@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""m45_entry_probe.py — M14 entry/exit work-loop probe.
+"""m45_entry_probe.py — entry/exit work-loop probe.
 
 The kernel side is `arch/dadao/kernel/m45_entry_selftest.c` (plus the user
 program in `kernel/trap.S`), built as a probe image with
@@ -27,7 +27,7 @@ What each case proves, and where its expectation comes from:
       the handler must also publish the interrupted task's own frame
       (`get_irq_regs() == task_pt_regs(current)`).  The kernel-mode counter is
       an invariant that stays 0 — the old "both counters non-zero" shape was
-      structurally unsatisfiable (ISS-m20-551).
+      structurally unsatisfiable .
 
 The expectations that are facts about the *source* (the criterion's shape, the
 entry stubs writing `status`, the generic call sites) are asserted statically in
@@ -289,7 +289,7 @@ def judge(rep: Report, text: str, rc: int, suffix: str = "") -> None:
                   int(irq.get("irq_kernel", "0"), 0) > 0)
         rep.check(f"E4{s}", "中断取自用户态（user_mode 真）", True,
                   int(irq.get("irq_user", "0"), 0) > 0)
-        # ADR-0066 D5 (ISS-m20-551): supv never receives asynchronous
+        # ADR-0066 D5 : supv never receives asynchronous
         # delivery, so `irq_kernel > 0` is the *broken* case; the old
         # expectation (>=1) was structurally unsatisfiable.
         rep.check(f"E4{s}", "D5 不变量：没有一次投递取自内核态（user_mode 假恒 0）",
@@ -551,7 +551,7 @@ def boot_series(count: int) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M14 entry/exit work-loop probe")
+    parser = argparse.ArgumentParser(description="entry/exit work-loop probe")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove the judging can fail (no build, no boot)")
     parser.add_argument("--boots", type=int, metavar="N",

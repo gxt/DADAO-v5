@@ -1,7 +1,7 @@
 # Test Vector Inventory
 
 
-M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
+ 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 （对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）。
 `format` 保留为普通字段，不入主键。
 
@@ -14,14 +14,14 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 > 只断言载体存在且结构完好（`<id>.S` 是 `sdd/data/opcodes.yaml` 的身份、含用例行、
 > 检查点号 1..N 连续）；类级覆盖（每类 ≥1 条）由各 `.S` 的 `@@ 用例：` 头与逐点断言承担。
 >
-> `validate_vectors.py` 机械校验本表的 M1 行集与 `sdd/data/opcodes.yaml`
+> `validate_vectors.py` 机械校验本表的行集与 `sdd/data/opcodes.yaml`
 > 中 `scope == "m1"` 的身份集一致（无缺、无多、无重复），且每行至少声明一类覆盖（不得静默缺席）；
 > 另校验 `file` 列的 basename 在 `tdd/inst/<册>/` 现场存在（无悬空引用）。
 > **非 id 载体**：`tdd/inst/00-isa-design/undi_reserved.S` 承载 3 条保留编码（QFC 空白格 ⇒
 > UNDI），文件名不是 opcode id，故不在本矩阵行集内；它在 `check_tests_index.NON_ID_CARRIERS`
 > 与 `validate_vectors.NON_ID_CARRIERS` 显式登记（不是目录级豁免）。
 
-## M1 覆盖矩阵（156 条）
+## 覆盖矩阵（156 条）
 
 | id | format | file | encoding | legality | semantic | boundary | overlap | notes |
 |---|---|---|---|---|---|---|---|---|
@@ -184,10 +184,10 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 
 > 保留 cfxha（6–14、16–31、35–61）的普通 `ld/st` ⇒ `CFXMEM` 的覆盖位于 4 个访存 id 的 `.S` 故障例（`ld.ub_rrii_rd`/`ld.o_rrii_rd`/`st.b_rrii_rd`/`st.o_rrii_rd`，原 `base/reserved.yaml` 的 6 条 legality 例，已随 YAML 退役迁入；`check-inst-asm` 执行），不改变本矩阵行集与门控载体集。
 
-## 非 M1 向量（独立文件，不入本矩阵）
+## 非向量（独立文件，不入本矩阵）
 
-`rev.o`/`rev.t`/`rev.w`/`rev.b`（逐块反转）为 `scope: m8`，**不是 M1 身份**，
-故**不**在本文 M1 覆盖矩阵中登记（矩阵的 id 行集须与 `sdd/data/opcodes.yaml` 的 `scope == "m1"`
+`rev.o`/`rev.t`/`rev.w`/`rev.b`（逐块反转）为 `scope: m8`，**不是身份**，
+故**不**在本文覆盖矩阵中登记（矩阵的 id 行集须与 `sdd/data/opcodes.yaml` 的 `scope == "m1"`
 身份集**严格一致**——多一行即 `validate_vectors.py` 报 `INVENTORY EXTRA`，缺一行报
 `INVENTORY MISSING`）。
 
@@ -204,7 +204,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 > 端序：本项目为**大端**；`k = 8` 档的语义用例同时由「块内单元倒序」与「大端字节序 →
 > 块内字节倒序」两条独立派生路径给出，逐例一致；期望值内联在 `.S`，由 `check-inst-asm` 执行。
 
-`ctlz`/`cttz`/`ctpop`（位扫描 / 位计数）同为 `scope: m8`，**不是 M1 身份**（同上，
+`ctlz`/`cttz`/`ctpop`（位扫描 / 位计数）同为 `scope: m8`，**不是身份**（同上，
 不入本矩阵）。载体是 `tdd/inst/<册>/<id>.S`（每 id ≤127 例，由 `check-tests-index` 的
 `CASE_LIMIT` 门控；点号 1..N 连续）：
 
@@ -269,7 +269,7 @@ M1 覆盖矩阵。每行唯一对应一个覆盖率主键 `id`
 > - **L2** = `make check-inst-asm`：`tdd/inst/` 下**全部含 `.S` 的子目录**（现场派生），
 >   单平台 QEMU `kaiwu-tiny`，链例比结果字节流、故障例比 monitor 段退出码；
 > - **L3 不再有 inst 全量执行**：Vast 的 ISA 级执行覆盖**明确放弃**（用户 2026-11-14 裁定），
->   其 ISA 语义由 `sdd/spec/` + M13 三平台差分矩阵承担（inst 行 = `.S` 的
+> 其 ISA 语义由 `sdd/spec/` + 三平台差分矩阵承担（inst 行 = `.S` 的
 >   `run_inst_tiny.py --platforms chipyard,qemu,gem5`，Tiny）；`check-inst`/`check-inst-smoke`
 >   两个目标已删除（`sdd/process/Process-07`）。
 > - 各册见上「`.S` 载体覆盖（L2 `check-inst-asm`）」表；`00-isa-design` 是非 id 载体册。

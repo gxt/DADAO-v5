@@ -29,7 +29,7 @@ divergences:
   - id: DIV-03
     kind: permanent
     scope: [chipyard]
-    impact: "RTL 的预取/I-D 一致性不在 M16 用例范围内。"
+    impact: "RTL 的预取/I-D 一致性不在本差分用例范围内。"
     reason: "RTL 当前未实现投机预取与 I/D 一致性；相关交互另立任务（用户 2026-11-22 同意）。"
     user_ruling: "2026-11-22"
     status: active
@@ -41,7 +41,7 @@ divergences:
     reason: "用户裁定：页表必须放在内存里（PTE 一律用内存的物理地址，不得放 BootROM/只读镜像），且不构建 ADWBFAIL 的测试用例。RTL 的 `ptw_walk`（`CASE_ADWB`）/`ptw_tlb`（`CASE_OR`）注入镜像仅为实现层内部证据，不构成用例覆盖。"
     user_ruling: "2026-11-25"
     status: wont-fix
-    closed_in: M16
+    closed_in: 16
     close_when: "不适用：用户 2026-11-25 裁定 ADWBFAIL 不做用例，本条目直接关闭"
 
   - id: DIV-05

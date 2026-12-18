@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the M1 assembly test lines (new syntax) from sdd/data/opcodes.yaml.
+"""Generate the assembly test lines (new syntax) from sdd/data/opcodes.yaml.
 
 The number of lines is whatever the single source of truth (sdd/data/opcodes.yaml)
 yields; it is never hard-coded here or in the docstring.
@@ -196,7 +196,7 @@ def main():
         print(f"Wrote {len(lines)} lines to {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(text)
-    print(f"M1 count: {len(lines)}", file=sys.stderr)
+    print(f"m1 count: {len(lines)}", file=sys.stderr)
 
 
 if __name__ == '__main__':

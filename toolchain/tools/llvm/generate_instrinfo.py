@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DEPRECATED / HISTORICAL — 请勿使用（已退役，ISS-103）。
 
-本脚本是 M1 时期的 DADAOInstrInfo.td 生成器，自 opcodes.yaml 改版（2026-09-28，
+本脚本是时期的 DADAOInstrInfo.td 生成器，自 opcodes.yaml 改版（2026-09-28，
 opcodes.yaml 的 `insn` 字段被 `id`（`{mnemonic}_{format}_{feature}`）取代）起
 已 **陈旧、非真源**：
 
@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def load_m1_opcodes():
-    """Load M1 opcodes from sdd/data/opcodes.yaml, filtering non-M1."""
+    """Load opcodes from sdd/data/opcodes.yaml, filtering non-."""
     with open(ROOT / "sdd" / "data" / "opcodes.yaml") as f:
         opcodes = yaml.safe_load(f)
     return [op for op in opcodes if op.get("scope") == "m1"]
@@ -47,7 +47,7 @@ def sanitize_name(insn_name: str) -> str:
 
 
 def make_unique_names(m1_opcodes: list) -> dict[tuple[str, str], str]:
-    """Generate unique def names for all M1 opcodes."""
+    """Generate unique def names for all opcodes."""
     name_count: dict[str, int] = {}
     for op in m1_opcodes:
         base = sanitize_name(op["id"])
@@ -203,7 +203,7 @@ def generate_instrinfo_td(m1_opcodes: list) -> str:
     lines.append("//")
     lines.append("//===----------------------------------------------------------------------===//")
     lines.append("//")
-    lines.append("// DADAO M1 instruction definitions (177 instructions).")
+    lines.append("// DADAO base instruction definitions (177 instructions).")
     lines.append("// Auto-generated from sdd/data/opcodes.yaml by toolchain/tools/llvm/generate_instrinfo.py.")
     lines.append("// DO NOT EDIT MANUALLY.")
     lines.append("//")
@@ -245,7 +245,7 @@ def generate_instrinfo_td(m1_opcodes: list) -> str:
         lines.append("")
 
     lines.append("//===----------------------------------------------------------------------===//")
-    lines.append("// M1 instruction definitions (177 total)")
+    lines.append("// base instruction definitions (177 total)")
     lines.append("//===----------------------------------------------------------------------===//")
     lines.append("")
 
@@ -331,7 +331,7 @@ def main() -> int:
 
     # ---- historical implementation below (kept for provenance) ----
     m1_opcodes = load_m1_opcodes()
-    print(f"Loaded {len(m1_opcodes)} M1 opcodes")
+    print(f"Loaded {len(m1_opcodes)} m1 opcodes")
 
     by_fmt: dict[str, int] = {}
     for op in m1_opcodes:

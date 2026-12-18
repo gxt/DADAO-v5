@@ -1,4 +1,4 @@
-@@ M6 L1 MC vector: calling-convention symbol/reloc encodings.
+@@ L1 MC vector: calling-convention symbol/reloc encodings.
 @@
 @@ The complete integer calling convention does not add new
 @@ instruction encodings; its L1 surface is the *relocation* system the ABI

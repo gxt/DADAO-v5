@@ -1,4 +1,4 @@
-@@ m5_perm_unimpl_cfxreg.S — M5 L3 execution vector: unimplemented cfx => CFXREG.
+@@ m5_perm_unimpl_cfxreg.S — L3 execution vector: unimplemented cfx => CFXREG.
 @@
 @@ Capability / permission counter-example: accessing an allocated-but-unimplemented
 @@ core function extension must fail with CFXREG (not ILLI). contract-see.md:

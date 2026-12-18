@@ -165,13 +165,13 @@ def render_chapter_legality(
         if chapter in chapters:
             applicable_rules.append(rule)
 
-    # Find non-M1 entries in this chapter (not referenced by any rule), split by scope
+    # Find non- entries in this chapter (not referenced by any rule), split by scope
     fp_entries = [e for e in chapter_entries
                   if e.get("scope") == "fp" and not e.get("rule_refs")]
     excluded_entries = [e for e in chapter_entries if e.get("scope") == "excluded"]
 
-    # If no rules and no non-M1 entries, still render an empty area
-    # (per task: "该章无任何规则的 M1 指令时，仍渲染空区")
+    # If no rules and no non- entries, still render an empty area
+    # (per task: "该章无任何规则的指令时，仍渲染空区")
     if not applicable_rules and not fp_entries and not excluded_entries:
         return f"{LEGALITY_START}\n## 附录 B：合法性检查\n\n（本章无适用规则）\n{LEGALITY_END}"
 

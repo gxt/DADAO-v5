@@ -1,5 +1,5 @@
 ;
-; dadao_mem_runtime.ll — minimal freestanding mem* runtime for the M6 CodeGen
+; dadao_mem_runtime.ll — minimal freestanding mem* runtime for the CodeGen
 ; E2E gate (§A #3: no libc).
 ;
 ; The DADAO backend leaves an out-of-line `llvm.memcpy`/`memset`/`memmove`

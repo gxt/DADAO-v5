@@ -1,14 +1,14 @@
-# SimRISC ISA 规范合约（M1 范围）
+# SimRISC ISA 规范合约（基础范围）
 
 > **版本：0.5.7** [SimRISC-00 §版本]
 >
-> **范围**：M1——标量整数 + 地址/内存 RD/RB/**RA** + 控制流（`call`/`ret`、RegRAS）+ 测试机所需系统/异常。
+> **范围**：标量整数 + 地址/内存 RD/RB/**RA** + 控制流（`call`/`ret`、RegRAS）+ 测试机所需系统/异常。
 >
-> **M1 范围外**（`scope: fp`，本合约不提取其规范内容）：浮点（**RF 全部**，`scope: fp`：RF 寄存器存取与浮点运算，含 FCSR/rf0 的指令语义）。LR-SC 原子与 `fence` 已于 M9 实现并转 `scope: m9`；`scope: excluded` 现为 **0 条**（`cfxld`/`cfxst` 已从 ISA 删除，`crii` 格式一并撤销）。**（`SPEC-115t` 已将 `trap`/`escape`/`cfx2rd`/`cfx2rc` re-scope 为 `m1`，见 §13.6。）**
+> **范围外**（`scope: fp`，本合约不提取其规范内容）：浮点（**RF 全部**，`scope: fp`：RF 寄存器存取与浮点运算，含 FCSR/rf0 的指令语义）。LR-SC 原子与 `fence` 已实现并转 `scope: m9`；`scope: excluded` 现为 **0 条**（`cfxld`/`cfxst` 已从 ISA 删除，`crii` 格式一并撤销）。**（已将 `trap`/`escape`/`cfx2rd`/`cfx2rc` re-scope 为 `m1`，见 §13.6。）**
 >
-> **`scope: m8`（非 M1）**：逐块反转 `rev.o`/`rev.t`/`rev.w`/`rev.b` 4 条——编码见 §2.8 / 附录 A.8，语义见 §6.4.3；位扫描 / 位计数 `ctlz`/`cttz`/`ctpop` 3 条（**无位宽后缀**，借 `OPC-octa` 格位）——编码见 §2.8 / 附录 A.9，语义见 §6.4.4。新增指令与里程碑**无绑定**；本合约只同步其编码 / 语义 / 合法集，**不作 M1 身份**。[SimRISC-00 §OPC-octa指令编码]
+> **`scope: m8`（非 `m1`）**：逐块反转 `rev.o`/`rev.t`/`rev.w`/`rev.b` 4 条——编码见 §2.8 / 附录 A.8，语义见 §6.4.3；位扫描 / 位计数 `ctlz`/`cttz`/`ctpop` 3 条（**无位宽后缀**，借 `OPC-octa` 格位）——编码见 §2.8 / 附录 A.9，语义见 §6.4.4。新增指令与里程碑**无绑定**；本合约只同步其编码 / 语义 / 合法集，**不作 `m1` 身份**。[SimRISC-00 §OPC-octa指令编码]
 >
-> **`scope: m9`（非 M1）**：逻辑循环左移 `rol.o`/`rol.t`/`rol.w`/`rol.b` 4 条（`orrr`/`orri` 两种格式，共 8 条记录）——编码见 §2.8 / 附录 A.10，语义见 §6.4.5。**符号无关、不带 `u`/`s` 后缀**；**非 M1 身份**（`ADR-0032 D4` / `SPEC-152t`）。[SimRISC-00 §OPC-octa指令编码]
+> **`scope: m9`（非 `m1`）**：逻辑循环左移 `rol.o`/`rol.t`/`rol.w`/`rol.b` 4 条（`orrr`/`orri` 两种格式，共 8 条记录）——编码见 §2.8 / 附录 A.10，语义见 §6.4.5。**符号无关、不带 `u`/`s` 后缀**；**非 `m1` 身份**（`ADR-0032 D4`）。[SimRISC-00 §OPC-octa指令编码]
 >
 > **来源标注**：每条规范性断言在句末以 `[SimRISC-XX §章节名]` 标注来源 sdd/spec/ 章节，不写行号。SimRISC-07 仅用于确认浮点边界。
 >
@@ -19,7 +19,7 @@
 ## §0 范围表（自 sdd/spec/ 迁出的记账信息）
 
 > **为什么在本表**：`sdd/spec/SimRISC-*` 只承载规范内容（指令定义 / 编码 / 格式 / 语义 / 异常 / revision）。
-> **范围分桶、实现状态、决策与合约指针**属项目侧记账，统一归本表（`SPEC-165t`，用户裁定「方案 A 彻底清理」）。
+> **范围分桶、实现状态、决策与合约指针**属项目侧记账，统一归本表（用户裁定「方案 A 彻底清理」）。
 > **计数口径**：全部由 `sdd/data/opcodes.yaml` 现场派生（2026-11-15 实测 **263** 条），下表不写死来源之外的数。
 
 | 范围 | 条数 | 含义 | 指针 |
@@ -27,16 +27,16 @@
 | `scope: m1` | 156 | 已实现（含 `trap`/`escape`/`cfx2rd`/`cfx2rc`） | §13.6 |
 | `scope: fp` | 65 | 浮点已实现，不触发 decode ILLI（含融合乘加 `ftfma`/`fofma` 2 条）。分布：`SimRISC-07` 50（`OPC-RF` 子表）+ `SimRISC-01` 8（`ld.t`/`st.t`/`ld.o`/`st.o`/`ldm.t`/`stm.t`/`ldm.o`/`stm.o` 的 `-rf`）+ `SimRISC-02` 6（`cs.n`/`cs.z`/`cs.p` 的 `-rf`、`rd2rf`/`rf2rd`/`rf2rf`）+ `SimRISC-03` 1（`set.w-rf`） | `contract-fp.md`；`ADR-0012 §D3.1` |
 | `scope: excluded` | 0 | 现无记录（`cfxld`/`cfxst` 已删除、`crii` 格式撤销）；词表保留："编码已定义、未实现 ⇒ decode ILLI" | `sdd/data/opcodes.yaml::decode` |
-| `scope: m3` | 1 | `sub.o_orrr_dbb`（RB 算术，非 M1 身份） | `ADR-0012 §D9.1` |
+| `scope: m3` | 1 | `sub.o_orrr_dbb`（RB 算术，非 `m1` 身份） | `ADR-0012 §D9.1` |
 | `scope: m8` | 7 | `rev.*` 4 + `ctlz`/`cttz`/`ctpop` 3（**无位宽后缀**，位于 `OPC-MISC`，`opc 0x47`／`ha 0x25–0x27`） | `ADR-0012 §D10/D11` |
 | `scope: m9` | 34 | `rol.*`（8 条记录）+ `clmul.o` + `fence` + `lr`/`sc` 24 | `ADR-0032 §D4`；`ADR-0035 §D5`；`ADR-0034`（fence/lr/sc） |
 
 **编码例外与删格指针**（自 `SimRISC-00` 子表注记迁出）：
 
 - `ctpop`/`ctlz`/`cttz` 无位宽后缀、借 `OPC-octa` 格位 `011-101`/`011-110`/`011-111`（「子表 ⇔ 位宽后缀」的例外）——`ADR-0012 §D11`。
-- `OPC-tetra`/`OPC-wyde`/`OPC-byte` 的空格为已删除条目（4 逻辑 + 2 `ext`×2 格式）与 `shl` 迁出的旧格位（`010-100`/`011-100`），其 `opx` 现为 reserved（UNDI）——`ADR-0032 §D2`；`010-000`/`010-001` 与 `011-000`/`011-001` 由 `shl.*`/`rol.*` 占用（`SPEC-152t`）。
+- `OPC-tetra`/`OPC-wyde`/`OPC-byte` 的空格为已删除条目（4 逻辑 + 2 `ext`×2 格式）与 `shl` 迁出的旧格位（`010-100`/`011-100`），其 `opx` 现为 reserved（UNDI）——`ADR-0032 §D2`；`010-000`/`010-001` 与 `011-000`/`011-001` 由 `shl.*`/`rol.*` 占用。
 - 伪指令集收缩（删 `nop`/`return`/`not.*`/`neg.*` 等 1:1 别名）：`ADR-0013 §D11`；权威定义见 `sdd/spec/Toolchain-01 §6`。
-- `cs.eq_rrrr_rf`/`cs.ne_rrrr_rf` 已删除；`0x5E`/`0x5F` 现为 `ftfma`/`fofma`（融合乘加，四操作数，未实现 ⇒ decode ILLI）：`SPEC-163t` / `SPEC-157t`。
+- `cs.eq_rrrr_rf`/`cs.ne_rrrr_rf` 已删除；`0x5E`/`0x5F` 现为 `ftfma`/`fofma`（融合乘加，四操作数，未实现 ⇒ decode ILLI）。
 
 ## §1 寄存器模型
 
@@ -44,11 +44,11 @@
 
 SimRISC 提供 4 组用户可见寄存器，每组 64 个，每个寄存器 64 位（即机器字长）。[SimRISC-00 §寄存器]
 
-| 组名 | 范围 | 用途 | M1 范围 |
+| 组名 | 范围 | 用途 | 范围 |
 |------|------|------|---------|
 | 数据寄存器 (RD) | rd0–rd63 | 通用运算 | 是 |
 | 基址寄存器 (RB) | rb0–rb63 | 地址计算 | 是 |
-| 浮点寄存器 (RF) | rf0–rf63 | 浮点运算 | RF 存取与运算 `scope: fp`——语义见 `contract-fp.md`（已归一化，共 65 条，执行层已实现）；本 M1 合约仅保留 rf0（FCSR）寄存器模型/复位值（供 SPEC-006t，指令语义见 `contract-fp.md`） |
+| 浮点寄存器 (RF) | rf0–rf63 | 浮点运算 | RF 存取与运算 `scope: fp`——语义见 `contract-fp.md`（已归一化，共 65 条，执行层已实现）；本合约仅保留 rf0（FCSR）寄存器模型/复位值（供指令语义见 `contract-fp.md`） |
 | 返回地址栈 (RA) | ra0–ra63 | 函数调用/返回 | 是（RegRAS/MemRAS 模型 + RA 存取/块赋值） |
 
 ### §1.2 寄存器编号编码
@@ -73,7 +73,7 @@ SimRISC 提供 4 组用户可见寄存器，每组 64 个，每个寄存器 64 �
 
 #### §1.3.3 rf0（浮点状态寄存器，FCSR）
 
-rf0 为浮点状态寄存器（FCSR）。**FCSR 的指令语义（作为浮点操作数、读写约定）属 `scope: fp`（本合约未提取）**；此处仅保留 rf0 的**寄存器模型/位布局/复位值**（属 §1 寄存器模型，供 M1 测试机复位值 `SPEC-006t`）。[SimRISC-00 §浮点状态寄存器]
+rf0 为浮点状态寄存器（FCSR）。**FCSR 的指令语义（作为浮点操作数、读写约定）属 `scope: fp`（本合约未提取）**；此处仅保留 rf0 的**寄存器模型/位布局/复位值**（属 §1 寄存器模型，供测试机复位值）。[SimRISC-00 §浮点状态寄存器]
 
 - `rf0` 可作浮点运算的**源操作数**（含 `ftsgnj`/`fosgnj` + `rfHD=rf0` 的 `abs()` 特例）；`rf0` **不可作浮点运算的目的操作数**（目的为 rf0 → ILLI）。[SimRISC-00 §浮点寄存器]
 
@@ -240,7 +240,7 @@ SimRISC 提供四种固定数据位宽，通过指令名后缀 `.b`/`.w`/`.t`/`.
 
 SimRISC 通常将目的操作数放在最前面，然后是寄存器源操作数，立即数通常为最后一个源操作数。[SimRISC-00 §指令域说明]
 
-### §2.7 QFC 主表（op[7:0]，M1 视图）
+### §2.7 QFC 主表（op[7:0]，视图）
 
 空白单元格表示 reserved（保留未分配），执行保留编码触发 **UNDI** 异常。[SimRISC-00 §SimRISC QFC]
 
@@ -263,7 +263,7 @@ SimRISC 通常将目的操作数放在最前面，然后是寄存器源操作数
 | 0111-0xxx | jump-iiii | jump-rrii | br.z-rb | br.nz-rb | call-iiii | call-rrii | ret | — |
 | 0111-1xxx | — | fence | cfx2rd | cfx2rc | — | — | escape | trap |
 
-> Excl. = `Excluded from M1`。`fence` 位于主表 `0111-1001`（`ciii`，`cfxha` 选择资源域）；`OPC-MISC` 子表承载 `swym`、LR-SC 原子与 `ct*`（均非 M1）。[SimRISC-00 §SimRISC QFC]
+> Excl. = `Excluded`。`fence` 位于主表 `0111-1001`（`ciii`，`cfxha` 选择资源域）；`OPC-MISC` 子表承载 `swym`、LR-SC 原子与 `ct*`（均非 `m1`）。[SimRISC-00 §SimRISC QFC]
 
 ### §2.8 MISC 子表机制
 
@@ -278,10 +278,10 @@ SimRISC 通常将目的操作数放在最前面，然后是寄存器源操作数
 
 - 各子表指令的 opx 在 `ha[5:0]`，与 op 共同确定指令。[SimRISC-00 §指令域说明]
 - `OPC-MISC`（op = 0100-0111）承载 `swym`、LR-SC 原子指令与位扫描/位计数 `ct*`；`fence` 不在该子表。[SimRISC-00 §OPC-MISC 指令编码]
-- `OPC-RF`（op = 0100-0100）承载浮点指令，Excluded from M1。[SimRISC-00 §OPC-RF指令编码]
-- 各子表的 `001-100`（opx = `001100`）承载逐块反转 `rev.o`/`rev.t`/`rev.w`/`rev.b`（`scope: m8`，非 M1，见 §6.4.3）。[SimRISC-00 §OPC-octa指令编码]
+- `OPC-RF`（op = 0100-0100）承载浮点指令，Excluded。[SimRISC-00 §OPC-RF指令编码]
+- 各子表的 `001-100`（opx = `001100`）承载逐块反转 `rev.o`/`rev.t`/`rev.w`/`rev.b`（`scope: m8`，非，见 §6.4.3）。[SimRISC-00 §OPC-octa指令编码]
 - 各子表的 `010-000`（orrr）/`011-000`（orri）承载 `shl.o`/`shl.t`/`shl.w`/`shl.b`（符号无关、不带 `u` 后缀，`ADR-0032 D2/D3`）；`010-001`/`011-001` 承载 `rol.*`（`scope: m9`，见 §6.4.5）。`ext.uo`/`ext.so` 位于 `100-000`/`100-001`（orrr）与 `101-000`/`101-001`（orri）（`ADR-0032 D1`）。[SimRISC-00 §OPC-octa指令编码]
-- 位扫描 / 位计数 `ctlz`/`cttz`/`ctpop` **无位宽后缀**（指令名不指示位宽），位于 `OPC-MISC` 的 `100-101`/`100-110`/`100-111`（opx = `100101`/`100110`/`100111`）；这三条的**有效位宽**由立即数 `hd`（**有效位上界**）在运行时给出（`scope: m8`，非 M1，见 §6.4.4）。[SimRISC-00 §OPC-MISC 指令编码]
+- 位扫描 / 位计数 `ctlz`/`cttz`/`ctpop` **无位宽后缀**（指令名不指示位宽），位于 `OPC-MISC` 的 `100-101`/`100-110`/`100-111`（opx = `100101`/`100110`/`100111`）；这三条的**有效位宽**由立即数 `hd`（**有效位上界**）在运行时给出（`scope: m8`，非，见 §6.4.4）。[SimRISC-00 §OPC-MISC 指令编码]
 
 ### §2.9 保留编码
 
@@ -480,7 +480,7 @@ RA 寄存器都是 64 位，不需指定数据长度。RA 寄存器模型（ra0�
 | 伪指令 | 展开形式 | 说明 | 来源 |
 |--------|----------|------|------|
 | `set.rd rdxx, imm64` | `set.zw`/`set.ow` + `or.w`/`andn.w`（1–4 条） | 加载 64 位立即数到 rd | [Toolchain-01 §6.2.1 set.rd 伪指令] |
-| `set.rd rdxx, rs` | `rb2rd`/`rf2rd`/`ra2rd`/`rd2rd` | 从其他寄存器传值到 rd；M1 支持 `rb`/`rd`/`ra` 源（`rf` 源 Excluded） | [Toolchain-01 §6.2.1 set.rd 伪指令] |
+| `set.rd rdxx, rs` | `rb2rd`/`rf2rd`/`ra2rd`/`rd2rd` | 从其他寄存器传值到 rd；支持 `rb`/`rd`/`ra` 源（`rf` 源 Excluded） | [Toolchain-01 §6.2.1 set.rd 伪指令] |
 | `set.rb rbxx, imm64` | `set.zw-rb` + `or.w-rb` | 加载立即数到 rb | [Toolchain-01 §6.2.2 set.rb 伪指令] |
 | `set.rb rbxx, rs` | `rd2rb`/`rb2rb` | 从其他寄存器传值到 rb | [Toolchain-01 §6.2.2 set.rb 伪指令] |
 
@@ -489,7 +489,7 @@ RA 寄存器都是 64 位，不需指定数据长度。RA 寄存器模型（ra0�
 2. 若连续 wyde 值相同（如高 48 位全 0），填充初始 wyde 后 `or.w` 补充剩余差异。
 3. 一般情况：`set.zw`/`set.ow` 设置一个基数 wyde，其余 wyde 用 `or.w` 设 1、`andn.w` 清 0。
 
-> `set.rd rdxx, rs` 中源为 `rb` 时展开为 `rb2rd`（M1）、源为 `rd` 时展开为 `rd2rd`（M1）、源为 `ra` 时展开为 `ra2rd`（M1，见 §3.3.3）；源为 `rf` 展开 `rf2rd`，属 Excluded from M1（见 §9）。[Toolchain-01 §6.2.1 set.rd 伪指令]
+> `set.rd rdxx, rs` 中源为 `rb` 时展开为 `rb2rd`、源为 `rd` 时展开为 `rd2rd`、源为 `ra` 时展开为 `ra2rd`（见 §3.3.3）；源为 `rf` 展开 `rf2rd`，属 Excluded（见 §9）。[Toolchain-01 §6.2.1 set.rd 伪指令]
 
 - `set.rb` 展开为 `set.zw` 与 `or.w` 的组合（rb 无 `set.ow` 变体，无需 `andn.w`）。[Toolchain-01 §6.2.2 set.rb 伪指令]
 - 汇编器应优先通过 `set.zw` 加载地址值，利用其清零其余位的特性自动处理高 16 位。[Toolchain-01 §6.2.2 set.rb 伪指令]
@@ -638,7 +638,7 @@ rol.o: rdhb[N:0]   = rol(rdhc[N:0], shamt)               // 逻辑循环左移�
 ```
 [SimRISC-04 §Bit manipulating：位操作指令]
 
-**SPEC-069t 值语义通则**：所有移位/比较指令的结果均写满64位（零扩展或符号扩展），此前的「高位保留」语义已被值语义取代。64 位操作 N=63 自然写满；32/16/8 位操作的高位扩展规则见 §10.4.1/§11.4.1/§12.4.1。[spec-decision]
+** 值语义通则**：所有移位/比较指令的结果均写满64位（零扩展或符号扩展），此前的「高位保留」语义已被值语义取代。64 位操作 N=63 自然写满；32/16/8 位操作的高位扩展规则见 §10.4.1/§11.4.1/§12.4.1。[spec-decision]
 
 | 指令 | N | 有效 shamt 范围 | shamt 位域 |
 |------|---|----------------|-----------|
@@ -659,7 +659,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 ```
 [SimRISC-04 §Bit manipulating：位操作指令]
 
-> **SPEC-069t**：64位 ext（N=63）自然写满64位；32/16/8 位 ext 已删除（§10.4.2/§11.4.2/§12.4.2）。
+>：64位 ext（N=63）自然写满64位；32/16/8 位 ext 已删除（§10.4.2/§11.4.2/§12.4.2）。
 
 | 指令 | N | 汇编语法 | 约束 |
 |------|---|---------|------|
@@ -668,7 +668,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 
 - 32/16/8 位扩展分别见 §10.4.2、§11.4.2、§12.4.2。
 
-#### §6.4.3 逐块反转 rev.o/rev.t/rev.w/rev.b（orri 格式）— scope: m8（非 M1）
+#### §6.4.3 逐块反转 rev.o/rev.t/rev.w/rev.b（orri 格式）— scope: m8（非 `m1`）
 
 `rev` 系列提供**逐块反转**：块大小 `S` 由后缀决定（`.o` 64 / `.t` 32 / `.w` 16 / `.b` 8），一个 64 位寄存器切成 `64/S` 个块；`immu6 = k` 决定每块内部按 `k` 位切分为 `S/k` 个**单元**，然后**反转单元顺序**（单元内部位序不变），**所有块一律同样处理**（不存在"块外更高位保持/清零"的例外）。[SimRISC-04 §Bit manipulating：位操作指令]
 
@@ -688,7 +688,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 
 逐块语义的伪代码与示例见 `sdd/spec/SimRISC-04 §2.2.1`。[SimRISC-04 §Bit manipulating：位操作指令]
 
-#### §6.4.4 位扫描 / 位计数 ctlz/cttz/ctpop（orri 格式）— scope: m8（非 M1）
+#### §6.4.4 位扫描 / 位计数 ctlz/cttz/ctpop（orri 格式）— scope: m8（非 `m1`）
 
 `ctlz`/`cttz`/`ctpop` 提供**位扫描与位计数**；三者**无位宽后缀**（指令名不指示 8/16/32/64 位）。`hd`（= `orri` 的 6 位立即数 `immu6`，`bits[5:0]`，取值 `0..63`）是**有效位上界**：参与运算的是源的**低 `hd+1` 位** `rdHC[hd:0]`，`hd` 以上的位**不参与**运算。[SimRISC-04 §Bit manipulating：位操作指令]
 
@@ -706,7 +706,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 - **合法性**：`hd ∈ 0..63` **全部合法**（无非法 `hd` 值，**不新增**合法性规则）；`rdHB` 为 `rd0` → **ILLI**（规则 `dst_rd0`）；`rdHC` 可为 `rd0`（读出 0，合法）；`rdHB == rdHC` 允许（原地运算）。[SimRISC-00 §数据寄存器]
 - **用途映射**：`ctlz` ↔ LLVM `int_ctlz` ≈ C++20 `std::countl_zero`（`hd` = 7/15/31/63 ⇒ `clz8`/`clz16`/`clz32`/`clz64`，**单条**覆盖，对比 RISC-V 需 `clz` + `clzw`）；`cttz` ↔ `int_cttz` / `countr_zero`；`ctpop` ↔ `int_ctpop` / `popcount`。[SimRISC-04 §Bit manipulating：位操作指令]
 
-#### §6.4.5 逻辑循环左移 rol.o/rol.t/rol.w/rol.b（orrr / orri 格式）— scope: m9（非 M1）
+#### §6.4.5 逻辑循环左移 rol.o/rol.t/rol.w/rol.b（orrr / orri 格式）— scope: m9（非 `m1`）
 
 `rol` 系列提供**逻辑循环左移**（把寄存器低 `W` 位当作位串循环旋转）：`rdhb[W-1:0] = rol(rdhc[W-1:0], amount)`；`W` 由后缀决定（`.o` 64 / `.t` 32 / `.w` 16 / `.b` 8）。**只有一个方向**（左），**不分有符号/无符号**，**不带 `u`/`s` 后缀**（`ADR-0032 D4`）。[SimRISC-04 §Bit manipulating：位操作指令]
 
@@ -746,7 +746,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 
 ### §6.6 伪指令（64 位数据运算）— 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`not.o`/`neg.o` 等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`not.o rd, rs` → `xnor.o rd, rs, rd0`；`neg.o rd, rs` → `sub.so {rd0, rd}, rd0, rs`。[SimRISC-04 §Logic operators：逻辑运算][SimRISC-04 §加减操作]
+**`ADR-0013 D11`**：`not.o`/`neg.o` 等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`not.o rd, rs` → `xnor.o rd, rs, rd0`；`neg.o rd, rs` → `sub.so {rd0, rd}, rd0, rs`。[SimRISC-04 §Logic operators：逻辑运算][SimRISC-04 §加减操作]
 
 ---
 
@@ -908,17 +908,17 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 
 ### §8.7 伪指令（控制流）— 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`return` 已删除（1:1 助记符别名）；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要无返回值返回时直接书写 `ret rd0, 0`（`ret` 保持显式两操作数，无无参形态）。[SimRISC-06 §函数返回]
+**`ADR-0013 D11`**：`return` 已删除（1:1 助记符别名）；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要无返回值返回时直接书写 `ret rd0, 0`（`ret` 保持显式两操作数，无无参形态）。[SimRISC-06 §函数返回]
 
 ---
 
 ## §9 浮点运算指令 — scope: fp（语义见 contract-fp.md；执行层全部已实现）[SimRISC-07 §版本]
 
-浮点类指令（SimRISC-07 + 散见 SimRISC-01/02/03 的 RF 形态，共 65 条）整体为 **`scope: fp`**——**语义已归一化于 `contract-fp.md`，执行层已实现**（`QEMU-034t`~`038t`），不触发 decode ILLI；其规范内容已提取至独立叙述合约 `sdd/contracts/contract-fp.md`（机器可读投影 `sdd/data/fp_semantics.yaml`，合法性规则见 `sdd/data/legality_rules.yaml`）。[SimRISC-07 §版本]
+浮点类指令（SimRISC-07 + 散见 SimRISC-01/02/03 的 RF 形态，共 65 条）整体为 **`scope: fp`**——**语义已归一化于 `contract-fp.md`，执行层已实现**（~`038t`），不触发 decode ILLI；其规范内容已提取至独立叙述合约 `sdd/contracts/contract-fp.md`（机器可读投影 `sdd/data/fp_semantics.yaml`，合法性规则见 `sdd/data/legality_rules.yaml`）。[SimRISC-07 §版本]
 
 - 范围：`ld.t`/`st.t`/`ld.o`/`st.o`/`ldm.t`/`stm.t`/`ldm.o`/`stm.o`（RF 存取）、`rf2rd`/`rd2rf`/`rf2rf`、`set.w`、格式转换、浮点算术/符号位/比较/条件赋值/分类指令、`set.rf`/`set.ft`/`set.fo` 伪指令。
-- 唯一例外：`rf0`（FCSR）的寄存器模型/位布局属 §1.3.3，M1 测试机复位值需要，已在 §1.3.3 提取。[SimRISC-00 §浮点状态寄存器]
-- 浮点指令的 rf0 操作数约定（**目的**为 rf0 → ILLI；作**源**合法）等属浮点内容，M1 不提取。[SimRISC-00 §浮点寄存器]
+- 唯一例外：`rf0`（FCSR）的寄存器模型/位布局属 §1.3.3，测试机复位值需要，已在 §1.3.3 提取。[SimRISC-00 §浮点状态寄存器]
+- 浮点指令的 rf0 操作数约定（**目的**为 rf0 → ILLI；作**源**合法）等属浮点内容，不提取。[SimRISC-00 §浮点寄存器]
 - 完整浮点规范与编码留后续阶段（见 `.tao/knowledge/issues.yaml`）。
 
 ---
@@ -961,11 +961,11 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 
 - 汇编语法：`cmp.ut rdhb, rdhc, rdhd`。[SimRISC-08 §比较操作 — 值语义]
 - 异常条件：`rdhb` 为 `rd0` → **ILLI**。[SimRISC-08 §比较操作 — 值语义]
-- **高位规则（SPEC-069t）**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.st`/`.ut` 同值，源操作数仍按 32 位截断后比较。
+- **高位规则**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.st`/`.ut` 同值，源操作数仍按 32 位截断后比较。
 
 ### §10.3 32 位逻辑运算 — 已删除
 
-**SPEC-069t**：`and.t`/`or.t`/`xor.t`/`xnor.t` 已从指令集中删除。64 位逻辑运算见 §6.3。
+：`and.t`/`or.t`/`xor.t`/`xnor.t` 已从指令集中删除。64 位逻辑运算见 §6.3。
 
 ### §10.4 位操作
 
@@ -976,7 +976,7 @@ rdhb[63:hd+1] = sign/zero_extend(rdhc[hd])               // 符号/零扩展（N
 | `shl.t`/`rol.t`/`shr.ut`/`shr.st` | 31 | 0–31 | `hd[4:0]`，`hd[5]` 应为零 |
 [SimRISC-08 §Bit manipulating：位操作指令 — 值语义]
 
-运算公式（**SPEC-069t：值语义，写满64位**）：
+运算公式（**：值语义，写满64位**）：
 ```
 shl.t:  rdhb[31:0]  = (rdhc[31:0] << shamt)              // 左移，低位补零
         rdhb[63:32] = 0                                     // 高位零扩展
@@ -992,11 +992,11 @@ shr.st:  rdhb[31:0]  = (rdhc[31:0] >> shamt) with sign(31) // 算术右移，高
 
 #### §10.4.2 32 位符号/零扩展 — 已删除
 
-**SPEC-069t**：`ext.ut`/`ext.st` 已从指令集中删除。64 位扩展见 §6.4.2。
+：`ext.ut`/`ext.st` 已从指令集中删除。64 位扩展见 §6.4.2。
 
 ### §10.5 伪指令（32 位数据运算）— 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`neg.t`（及 `not.t`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.t rd, rs` → `sub.st rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.t` 已随 `SPEC-069t` 删除，需要 32 位取反时用 `xnor.o` 后取低 32 位）。[SimRISC-08 §加减操作]
+**`ADR-0013 D11`**：`neg.t`（及 `not.t`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.t rd, rs` → `sub.st rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.t` 已随删除，需要 32 位取反时用 `xnor.o` 后取低 32 位）。[SimRISC-08 §加减操作]
 
 ---
 
@@ -1038,11 +1038,11 @@ shr.st:  rdhb[31:0]  = (rdhc[31:0] >> shamt) with sign(31) // 算术右移，高
 
 - 汇编语法：`cmp.uw rdhb, rdhc, rdhd`。[SimRISC-09 §比较操作 — 值语义]
 - 异常条件：`rdhb` 为 `rd0` → **ILLI**。[SimRISC-09 §比较操作 — 值语义]
-- **高位规则（SPEC-069t）**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.sw`/`.uw` 同值，源操作数仍按 16 位截断后比较。
+- **高位规则**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.sw`/`.uw` 同值，源操作数仍按 16 位截断后比较。
 
 ### §11.3 16 位逻辑运算 — 已删除
 
-**SPEC-069t**：`and.w`/`or.w`/`xor.w`/`xnor.w` 已从指令集中删除。64 位逻辑运算见 §6.3。
+：`and.w`/`or.w`/`xor.w`/`xnor.w` 已从指令集中删除。64 位逻辑运算见 §6.3。
 
 ### §11.4 位操作
 
@@ -1053,7 +1053,7 @@ shr.st:  rdhb[31:0]  = (rdhc[31:0] >> shamt) with sign(31) // 算术右移，高
 | `shl.w`/`rol.w`/`shr.uw`/`shr.sw` | 15 | 0–15 | `hd[3:0]`，`hd[5:4]` 应为零 |
 [SimRISC-09 §Bit manipulating：位操作指令 — 值语义]
 
-运算公式（**SPEC-069t：值语义，写满64位**）：
+运算公式（**：值语义，写满64位**）：
 ```
 shl.w:  rdhb[15:0]  = (rdhc[15:0] << shamt)
          rdhb[63:16] = 0                                     // 高位零扩展
@@ -1069,11 +1069,11 @@ shr.sw:  rdhb[15:0]  = (rdhc[15:0] >> shamt) with sign(15)
 
 #### §11.4.2 16 位符号/零扩展 — 已删除
 
-**SPEC-069t**：`ext.uw`/`ext.sw` 已从指令集中删除。64 位扩展见 §6.4.2。
+：`ext.uw`/`ext.sw` 已从指令集中删除。64 位扩展见 §6.4.2。
 
 ### §11.5 伪指令（16 位数据运算）— 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`neg.w`（及 `not.w`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.w rd, rs` → `sub.sw rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.w` 已随 `SPEC-069t` 删除，需要 16 位取反时用 `xnor.o` 后取低 16 位）。[SimRISC-09 §加减操作]
+**`ADR-0013 D11`**：`neg.w`（及 `not.w`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.w rd, rs` → `sub.sw rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.w` 已随删除，需要 16 位取反时用 `xnor.o` 后取低 16 位）。[SimRISC-09 §加减操作]
 
 ---
 
@@ -1115,11 +1115,11 @@ shr.sw:  rdhb[15:0]  = (rdhc[15:0] >> shamt) with sign(15)
 
 - 汇编语法：`cmp.ub rdhb, rdhc, rdhd`。[SimRISC-10 §比较操作 — 值语义]
 - 异常条件：`rdhb` 为 `rd0` → **ILLI**。[SimRISC-10 §比较操作 — 值语义]
-- **高位规则（SPEC-069t）**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.sb`/`.ub` 同值，源操作数仍按 8 位截断后比较。
+- **高位规则**：比较结果写满 64 位——**−1 = `0xFFFF_FFFF_FFFF_FFFF`（64 位全 1）**、0 = `0`、+1 = `1`；`.sb`/`.ub` 同值，源操作数仍按 8 位截断后比较。
 
 ### §12.3 8 位逻辑运算 — 已删除
 
-**SPEC-069t**：`and.b`/`or.b`/`xor.b`/`xnor.b` 已从指令集中删除。64 位逻辑运算见 §6.3。
+：`and.b`/`or.b`/`xor.b`/`xnor.b` 已从指令集中删除。64 位逻辑运算见 §6.3。
 
 ### §12.4 位操作
 
@@ -1130,7 +1130,7 @@ shr.sw:  rdhb[15:0]  = (rdhc[15:0] >> shamt) with sign(15)
 | `shl.b`/`rol.b`/`shr.ub`/`shr.sb` | 7 | 0–7 | `hd[2:0]`，`hd[5:3]` 应为零 |
 [SimRISC-10 §Bit manipulating：位操作指令 — 值语义]
 
-运算公式（**SPEC-069t：值语义，写满64位**）：
+运算公式（**：值语义，写满64位**）：
 ```
 shl.b:  rdhb[7:0]   = (rdhc[7:0] << shamt)
          rdhb[63:8]  = 0                                     // 高位零扩展
@@ -1146,11 +1146,11 @@ shr.sb:  rdhb[7:0]   = (rdhc[7:0] >> shamt) with sign(7)
 
 #### §12.4.2 8 位符号/零扩展 — 已删除
 
-**SPEC-069t**：`ext.ub`/`ext.sb` 已从指令集中删除。64 位扩展见 §6.4.2。
+：`ext.ub`/`ext.sb` 已从指令集中删除。64 位扩展见 §6.4.2。
 
 ### §12.5 伪指令（8 位数据运算）— 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`neg.b`（及 `not.b`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.b rd, rs` → `sub.sb rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.b` 已随 `SPEC-069t` 删除，需要 8 位取反时用 `xnor.o` 后取低 8 位）。[SimRISC-10 §加减操作]
+**`ADR-0013 D11`**：`neg.b`（及 `not.b`）等 1:1 助记符别名已删除；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要时直接书写真实指令：`neg.b rd, rs` → `sub.sb rd, rd0, rs`；窄位宽逻辑运算无等宽替代（`xnor.b` 已随删除，需要 8 位取反时用 `xnor.o` 后取低 8 位）。[SimRISC-10 §加减操作]
 
 ---
 
@@ -1179,7 +1179,7 @@ SimRISC 0.5.4 **不再**提供专门的非法指令助记符（原 `op=0x77, ha=
 
 ### §13.3 伪指令 nop — 已删除
 
-**SPEC-069t / `ADR-0013 D11`**：`nop` 已删除（1:1 助记符别名）；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要空操作/对齐时直接书写 `swym 0`。[SimRISC-12 §空转指令]
+**`ADR-0013 D11`**：`nop` 已删除（1:1 助记符别名）；伪指令权威定义见 `sdd/spec/Toolchain-01 §6`。需要空操作/对齐时直接书写 `swym 0`。[SimRISC-12 §空转指令]
 
 ### §13.4 保留编码（UNDI）
 
@@ -1193,7 +1193,7 @@ OPC-MISC 编码变更后，32 位全零指令字（0x00000000）的 op = 0x00 �
 
 ### §13.6 核芯功能扩展（cfx）系统指令（`crrr`/`ciii`）— scope: m1
 
-`SPEC-115t` 将以下 4 条核芯功能扩展（cfx）系统指令由 `scope: excluded` re-scope 为 **`scope: m1`**（已实现：MC 层可汇编/反汇编；执行语义由各核芯功能扩展实现）。[SimRISC-11 §指令域与执行条件]
+ 将以下 4 条核芯功能扩展（cfx）系统指令由 `scope: excluded` re-scope 为 **`scope: m1`**（已实现：MC 层可汇编/反汇编；执行语义由各核芯功能扩展实现）。[SimRISC-11 §指令域与执行条件]
 
 | 指令 | 格式 | opc | 语义 | 来源 |
 |------|------|----|------|------|
@@ -1212,7 +1212,7 @@ OPC-MISC 编码变更后，32 位全零指令字（0x00000000）的 op = 0x00 �
 
 ## §14 m9 指令（已实现）
 
-> `scope: m9`（已实现，非 M1）：`fence`（`ADR-0044`；本节 §14.1）与 LR-SC 原子 24 条（§14.2）。
+> `scope: m9`（已实现，非 `m1`）：`fence`（`ADR-0044`；本节 §14.1）与 LR-SC 原子 24 条（§14.2）。
 > `scope: excluded` 现为 0 条（`cfxld`/`cfxst` 已删除；不再保留 `crii` 格式）。
 
 ### §14.1 fence 指令（ciii 格式，opc 0x79）
@@ -1241,7 +1241,7 @@ OPC-MISC 编码变更后，32 位全零指令字（0x00000000）的 op = 0x00 �
 
 ## §15 异常总结
 
-M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（call 指令）][SimRISC-00 §弹栈流程（ret 指令）][SimRISC-01 §存取RD寄存器][SimRISC-00 §非法指令]
+ 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（call 指令）][SimRISC-00 §弹栈流程（ret 指令）][SimRISC-01 §存取RD寄存器][SimRISC-00 §非法指令]
 
 | 异常 | 触发条件 | 来源 |
 |------|---------|------|
@@ -1252,9 +1252,9 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | **RASOF** | RegRAS 满栈（`RACNT == 63`）且需溢出到 MemRAS 但 `MRPTR == 0` | [SimRISC-00 §压栈流程] |
 | **RASUF** | `RACNT > 0` 且递归计数 == 0（D1）；或 `RACNT == 0` 且 `MRPTR == 0`（D4a）；或 MemRAS 条目递归计数 == 0（D4b） | [SimRISC-00 §弹栈流程] |
 
-> CFXREG 异常仅由核芯功能扩展指令（`cfx2rd`/`cfx2rc`）产生，属运行期语义，不列入本表（M1 静态异常表）。[SimRISC-11 §寄存器传输指令]
+> CFXREG 异常仅由核芯功能扩展指令（`cfx2rd`/`cfx2rc`）产生，属运行期语义，不列入本表（静态异常表）。[SimRISC-11 §寄存器传输指令]
 
-### §15.1 ILLI 触发场景（M1 汇总）
+### §15.1 ILLI 触发场景（汇总）
 
 - 目的寄存器为 `rd0`（除 rrrr 双目的指令允许一个为 rd0、`ret rd0, 0` 允许外；`st`/`stm` 的源为 rd0 允许，见 ADR-0015 D2/D3）。[SimRISC-00 §数据寄存器]
 - `ret` 的 `rdHA` 为 `rd0` 且 `imms18 != 0`（仅 `ret rd0, 0` 合法，见 §8.5）。[SimRISC-06 §函数返回]
@@ -1279,9 +1279,9 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 
 ---
 
-## 附录 A：M1 指令编码清单
+## 附录 A：指令编码清单
 
-### A.1 QFC 主表（op[7:0]，M1 指令）
+### A.1 QFC 主表（op[7:0]，指令）
 
 | op (hex) | op (bits) | 格式 | insn | 助记符 | 来源 |
 |----------|-----------|------|------|--------|------|
@@ -1430,7 +1430,7 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | 111-010 | `rem.ut` | orrr | [SimRISC-00 §OPC-tetra指令编码] |
 | 111-011 | `rem.st` | orrr | [SimRISC-00 §OPC-tetra指令编码] |
 
-> **SPEC-069t / `ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.t`/`or.t`/`xor.t`/`xnor.t`）与 0x10–0x11/0x18–0x19（`ext.ut`/`ext.st`），共 8 条；`shl.t` 迁至 0x10/0x18、`rol.t` 占 0x11/0x19（`SPEC-152t`）。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
+> **`ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.t`/`or.t`/`xor.t`/`xnor.t`）与 0x10–0x11/0x18–0x19（`ext.ut`/`ext.st`），共 8 条；`shl.t` 迁至 0x10/0x18、`rol.t` 占 0x11/0x19。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
 
 ### A.4 OPC-wyde 子表（op = 0x42）
 
@@ -1458,7 +1458,7 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | 111-010 | `rem.uw` | orrr | [SimRISC-00 §OPC-wyde指令编码] |
 | 111-011 | `rem.sw` | orrr | [SimRISC-00 §OPC-wyde指令编码] |
 
-> **SPEC-069t / `ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.w`/`or.w`/`xor.w`/`xnor.w`）与 0x10–0x11/0x18–0x19（`ext.uw`/`ext.sw`），共 8 条；`shl.w` 迁至 0x10/0x18、`rol.w` 占 0x11/0x19（`SPEC-152t`）。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
+> **`ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.w`/`or.w`/`xor.w`/`xnor.w`）与 0x10–0x11/0x18–0x19（`ext.uw`/`ext.sw`），共 8 条；`shl.w` 迁至 0x10/0x18、`rol.w` 占 0x11/0x19。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
 
 ### A.5 OPC-byte 子表（op = 0x43）
 
@@ -1486,7 +1486,7 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | 111-010 | `rem.ub` | orrr | [SimRISC-00 §OPC-byte指令编码] |
 | 111-011 | `rem.sb` | orrr | [SimRISC-00 §OPC-byte指令编码] |
 
-> **SPEC-069t / `ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.b`/`or.b`/`xor.b`/`xnor.b`）与 0x10–0x11/0x18–0x19（`ext.ub`/`ext.sb`），共 8 条；`shl.b` 迁至 0x10/0x18、`rol.b` 占 0x11/0x19（`SPEC-152t`）。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
+> **`ADR-0032` D2**：已删除 opx 0x08–0x0B（`and.b`/`or.b`/`xor.b`/`xnor.b`）与 0x10–0x11/0x18–0x19（`ext.ub`/`ext.sb`），共 8 条；`shl.b` 迁至 0x10/0x18、`rol.b` 占 0x11/0x19。`010-100`/`011-100` 因 `shl` 迁出而保留（UNDI）。
 
 ### A.6 OPC-MISC 子表（op = 0x47）
 
@@ -1497,12 +1497,12 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | 100-110 | `ctlz` | orri | [SimRISC-00 §OPC-MISC 指令编码] |
 | 100-111 | `cttz` | orri | [SimRISC-00 §OPC-MISC 指令编码] |
 
-> LR-SC 条目（`lr` = 000/001-xxx、`sc` = 010/011-xxx，共 24 条）为 `scope: m9`（`SPEC-164t` 由 `excluded` 转入）。`fence` 已迁主表 `0111-1001`（A.1）。`ct*` 为 `scope: m8`（见 A.9）。[SimRISC-00 §OPC-MISC 指令编码]
+> LR-SC 条目（`lr` = 000/001-xxx、`sc` = 010/011-xxx，共 24 条）为 `scope: m9`（由 `excluded` 转入）。`fence` 已迁主表 `0111-1001`（A.1）。`ct*` 为 `scope: m8`（见 A.9）。[SimRISC-00 §OPC-MISC 指令编码]
 
 ### A.7 `scope: fp` 编码清单
 
 > `scope: fp`（共 65 条）：RF 存取（8）、`set.w-rf`（1）、`cs.n`/`cs.z`/`cs.p`-rf（3）、RF 块赋值（3：`rd2rf`/`rf2rd`/`rf2rf`）、OPC-RF 子表（50）。
-> `scope: excluded` 现为 0 条（`cfxld`/`cfxst` 已删除、`crii` 格式撤销；`fence` 与 24 条 LR-SC 已由 `SPEC-164t` 转入 `scope: m9`）。
+> `scope: excluded` 现为 0 条（`cfxld`/`cfxst` 已删除、`crii` 格式撤销；`fence` 与 24 条 LR-SC 已由转入 `scope: m9`）。
 
 | op (hex) / 位置 | insn | 助记符 | 类别 | 来源 |
 |-----------------|------|--------|------|------|
@@ -1523,9 +1523,9 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 | OPC-octa 111-101 | rd2rf | `rd2rf` | RF 块赋值 | [SimRISC-00 §OPC-octa指令编码] |
 | OPC-octa 111-110 | rf2rd | `rf2rd` | RF 块赋值 | [SimRISC-00 §OPC-octa指令编码] |
 
-### A.8 `scope: m8` 编码清单（逐块反转 `rev.*`，非 M1）
+### A.8 `scope: m8` 编码清单（逐块反转 `rev.*`，非 `m1`）
 
-> `scope: m8`（共 4 条）：`OPC-octa`/`tetra`/`wyde`/`byte` 四子表的 `001-100`（opx = `001100`）。语义见 §6.4.3；**非 M1 身份**（与里程碑无绑定）。
+> `scope: m8`（共 4 条）：`OPC-octa`/`tetra`/`wyde`/`byte` 四子表的 `001-100`（opx = `001100`）。语义见 §6.4.3；**非 `m1` 身份**（与里程碑无绑定）。
 
 | 指令 | op (hex) | opx | 格式 | value | mask | 来源 |
 |------|----------|-----|------|-------|------|------|
@@ -1536,9 +1536,9 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 
 > `value = op << 24 | opx << 18`（opx 域占 `bits[23:18]`，与 A.2~A.5 同惯例）。`rev.o` 见 A.2、`rev.t` 见 A.3、`rev.w` 见 A.4、`rev.b` 见 A.5 的 `001-100` 单元格。
 
-### A.9 `scope: m8` 编码清单（位扫描 / 位计数 `ctlz`/`cttz`/`ctpop`，非 M1）
+### A.9 `scope: m8` 编码清单（位扫描 / 位计数 `ctlz`/`cttz`/`ctpop`，非 `m1`）
 
-> `scope: m8`（3 条；与 A.8 的 `rev.*` 合计 7 条）：`OPC-MISC` 的 `100-101`/`100-110`/`100-111`（opx = `100101`/`100110`/`100111`）。三条**无位宽后缀**（**有效位宽**由立即数 `hd` 在运行时给出）。语义见 §6.4.4；**非 M1 身份**（与里程碑无绑定）。[SimRISC-00 §OPC-MISC 指令编码]
+> `scope: m8`（3 条；与 A.8 的 `rev.*` 合计 7 条）：`OPC-MISC` 的 `100-101`/`100-110`/`100-111`（opx = `100101`/`100110`/`100111`）。三条**无位宽后缀**（**有效位宽**由立即数 `hd` 在运行时给出）。语义见 §6.4.4；**非 `m1` 身份**（与里程碑无绑定）。[SimRISC-00 §OPC-MISC 指令编码]
 
 | 指令 | op (hex) | opx | 格式 | mask | 字段 | 来源 |
 |------|----------|-----|------|------|------|------|
@@ -1548,9 +1548,9 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 
 > `value = op << 24 | opx << 18`（opx 域占 `bits[23:18]`，与 A.2~A.8 同惯例）；**不在本表复写派生值**，以 `sdd/data/opcodes.yaml`（生成器 `sdd/tools/generate_opcodes.py` 产出）为唯一真源。三条见 A.6 的 `100-101`/`100-110`/`100-111` 单元格。
 
-### A.10 `scope: m9` 编码清单（逻辑循环左移 `rol.*`，非 M1）
+### A.10 `scope: m9` 编码清单（逻辑循环左移 `rol.*`，非 `m1`）
 
-> `scope: m9`（8 条 = 4 指令 × `orrr`/`orri` 两格式）：四个位宽子表的 `010-001`（orrr）/`011-001`（orri）。语义见 §6.4.5；**非 M1 身份**（`ADR-0032 D4` / `SPEC-152t`）。[SimRISC-00 §OPC-octa指令编码]
+> `scope: m9`（8 条 = 4 指令 × `orrr`/`orri` 两格式）：四个位宽子表的 `010-001`（orrr）/`011-001`（orri）。语义见 §6.4.5；**非 `m1` 身份**（`ADR-0032 D4`）。[SimRISC-00 §OPC-octa指令编码]
 
 | 指令 | op (hex) | opx | 格式 | value | mask | 来源 |
 |------|----------|-----|------|-------|------|------|
@@ -1565,7 +1565,7 @@ M1 范围内的异常：[SimRISC-00 §指令设计][SimRISC-00 §压栈流程（
 
 > `value = op << 24 | opx << 18`（opx 域占 `bits[23:18]`）。表中 value 由 `sdd/data/opcodes.yaml` 现场核出，**唯一真源**仍是 `sdd/data/opcodes.yaml`。
 
-> `scope: m9` 现共 **34** 条：本表 8 条 + `clmul.o`（1 条，`ADR-0035`）+ `fence`（1 条）+ `lr`/`sc`（24 条，`SPEC-164t` 由 `excluded` 转入，编码见 A.6 注）。
+> `scope: m9` 现共 **34** 条：本表 8 条 + `clmul.o`（1 条，`ADR-0035`）+ `fence`（1 条）+ `lr`/`sc`（24 条，由 `excluded` 转入，编码见 A.6 注）。
 
 ---
 
@@ -1606,4 +1606,4 @@ SimRISC 不提供专门的标识位寄存器，而是根据数据寄存器所存
 - `rdha` 为 `rd0` 时，`br.z` 条件必为真，`br.nz` 条件必为假。[SimRISC-06 §条件跳转指令]
 - `br.z-rb`/`br.nz-rb` 依据 `rbha` 是否为 0 判断（rb 无对应的条件赋值指令）。[SimRISC-06 §条件跳转指令]
 
-> 浮点比较结果的条件解读属浮点内容，Excluded from M1。[SimRISC-07 §浮点比较指令]
+> 浮点比较结果的条件解读属浮点内容，Excluded。[SimRISC-07 §浮点比较指令]

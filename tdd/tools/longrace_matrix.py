@@ -3,7 +3,7 @@
 
 本模块只描述“有哪些成员、怎么跑、拿什么当单例、什么结构不适用”，
 不含执行逻辑；执行在 ``longrace.py``。矩阵真源 = 用户 2026-12-05 口径
-（``.tao/archive/M20/infra/`` 的 longrace 重建任务书第 4 条）：
+（.tao/archive//infra/ 的 longrace 重建任务书第 4 条）：
 
 * tiny  —— QEMU system / gem5 FS atomic / chipyard Tiny；
 * vast  —— QEMU system / gem5 FS minor / chipyard Vast；
@@ -364,11 +364,11 @@ def build_matrix() -> list[Member]:
     members.append(_tiny_ansibench("gem5-fs", "gem5", "gem5"))
     members.append(_tiny_inst("chipyard", "chipyard", "rtl"))
     members.append(_tiny_embench("chipyard", "rtl", "chipyard"))
-    # 用户 2026-12-09 裁定：RTL picolibc 单例 4–7 h（ISS-m20-804），
+    # 用户 2026-12-09 裁定：RTL picolibc 单例 4–7 h，
     # 常规轮次不跑，移 marathon（`make marathon` 单独执行）。
     members.append(_tiny_picolibc(
         "chipyard", "rtl", "chipyard",
-        marathon_reason="ISS-m20-804：单例 4–7 h（3000 万 cycle 级），"
+        marathon_reason="单例 4–7 h（3000 万 cycle 级），"
                         "常规轮次移 marathon（用户 2026-12-09 裁定）"))
     # IDL 四方：`--only <tdd/inst case id>` 逐 case 拆。
     # 直接调驱动（`make check-idl-full` 不接受 --only，无法逐 case 分发）；

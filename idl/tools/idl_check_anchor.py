@@ -3,7 +3,7 @@
 
 为什么
 ------
-M17 的 golden = IDL，但 `idl/tools/idl_exec.py` 是按 `.idl` 正文**手写**的（FP 走
+ 的 golden = IDL，但 `idl/tools/idl_exec.py` 是按 `.idl` 正文**手写**的（FP 走
 `idl_fp` 薄封装）。语法/渲染门控（`check-idl-parse` / `check-idl-sync`）只证明 `.idl`
 自身一致，**不保证正文改了实现也被复核**：三平台都没改时四方差分仍绿，漂移隐形。
 

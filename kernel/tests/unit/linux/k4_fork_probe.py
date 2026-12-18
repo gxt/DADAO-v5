@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_fork_probe.py — M14 K4 process-model probe.
+"""k4_fork_probe.py — K4 process-model probe.
 
 K4 is where the kernel gets a *process*: an address space of its own, a task
 created by `copy_process()`, and — for the first time — a page allocator behind

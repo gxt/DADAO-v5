@@ -34,9 +34,9 @@ va_layout:
     start: 0x20000000000
     end: 0x30000000000
 
-# 启动模型（用户 2026-11-13 裁定：M1 预建页表 + VA 入口；预建表带 +2 TiB 偏置）。
+# 启动模型（用户 2026-11-13 裁定：预建页表 + VA 入口；预建表带 +2 TiB 偏置）。
 startup_model:
-  mode: M1
+  mode: "prebuilt_page_table_va_entry"
   prebuilt_page_table: true
   page_size: 0x10000
   ptw_enable: 1

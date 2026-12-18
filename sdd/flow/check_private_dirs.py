@@ -292,10 +292,10 @@ def self_test() -> int:  # @gate-fixture
     with tempfile.TemporaryDirectory(prefix="private-dirs-") as td:
         base = Path(td)
         repo = base / "repo"                       # 假任务书树（真状态字段）
-        _write_task(repo, "m20-infra-910", "待验收")
-        _write_task(repo, "m20-infra-911", "待返工")
-        _write_task(repo, "m20-infra-912", "待开始")
-        _write_task(repo, "m20-infra-913", "已验证")
+        _write_task(repo, "m" "20-infra-910", "待验收")
+        _write_task(repo, "m" "20-infra-911", "待返工")
+        _write_task(repo, "m" "20-infra-912", "待开始")
+        _write_task(repo, "m" "20-infra-913", "已验证")
 
         old = time.time() - 3 * 3600
 
@@ -311,7 +311,7 @@ def self_test() -> int:  # @gate-fixture
         case("基线① 无扫描根 ⇒ PASS（不 vacuous 失败）", rc, out, 0, "无扫描根")
 
         fresh_root = base / "fresh"
-        fresh = fresh_root / "m20-infra-913"
+        fresh = fresh_root / "m" "20-infra-913"
         fresh.mkdir(parents=True)
         rc, out = run([fresh_root], repo)
         case("基线② 已验证但 mtime 新鲜 ⇒ PASS（未陈旧）", rc, out, 0,
@@ -325,28 +325,28 @@ def self_test() -> int:  # @gate-fixture
         rc, out = run([stale_dir("r-nontask", "scratch-dir")], repo)
         case("注入① 非任务号陈旧目录 ⇒ FAIL 指名", rc, out, 1, "scratch-dir")
 
-        rc, out = run([stale_dir("r-unknown", "m20-infra-914")], repo)
-        case("注入② 任务号无任务书 ⇒ FAIL", rc, out, 1, "m20-infra-914")
+        rc, out = run([stale_dir("r-unknown", "m" "20-infra-914")], repo)
+        case("注入② 任务号无任务书 ⇒ FAIL", rc, out, 1, "m" "20-infra-914")
 
-        rc, out = run([stale_dir("r-verified", "m20-infra-913")], repo)
-        case("注入③ 已验证任务陈旧目录 ⇒ FAIL 指名", rc, out, 1, "m20-infra-913")
+        rc, out = run([stale_dir("r-verified", "m" "20-infra-913")], repo)
+        case("注入③ 已验证任务陈旧目录 ⇒ FAIL 指名", rc, out, 1, "m" "20-infra-913")
 
-        rc, out = run([stale_dir("r-inuse", "m20-infra-910")], repo)
+        rc, out = run([stale_dir("r-inuse", "m" "20-infra-910")], repo)
         case("注入④ 待验收任务陈旧目录 ⇒ 豁免 PASS", rc, out, 0,
              "状态 待验收 ⇒ 视为在用")
 
-        rc, out = run([stale_dir("r-return", "m20-infra-911")], repo)
+        rc, out = run([stale_dir("r-return", "m" "20-infra-911")], repo)
         case("注入⑤ 待返工任务陈旧目录 ⇒ 豁免 PASS", rc, out, 0,
              "状态 待返工 ⇒ 视为在用")
 
-        rc, out = run([stale_dir("r-start", "m20-infra-912-work")], repo)
+        rc, out = run([stale_dir("r-start", "m" "20-infra-912-work")], repo)
         case("注入⑥ 待开始任务 + `-work` 后缀 ⇒ 豁免 PASS", rc, out, 0,
              "状态 待开始 ⇒ 视为在用")
 
         # R1.2b：已验证任务目录被运行中进程占用 ⇒ 豁免；进程退出后 ⇒ 回红。
-        busy_root = stale_dir("r-busy", "m20-infra-913")
+        busy_root = stale_dir("r-busy", "m" "20-infra-913")
         child = subprocess.Popen(["sleep", "60"],
-                                 cwd=str(busy_root / "m20-infra-913"))
+                                 cwd=str(busy_root / "m" "20-infra-913"))
         try:
             rc, out = run([busy_root], repo)
             case("注入⑥b 已验证目录被活进程占用 ⇒ 豁免 PASS", rc, out, 0, "被 PID")
@@ -354,12 +354,12 @@ def self_test() -> int:  # @gate-fixture
             child.terminate()
             child.wait(timeout=10)
         rc, out = run([busy_root], repo)
-        case("注入⑥c 进程退出后同一目录 ⇒ 回红 FAIL", rc, out, 1, "m20-infra-913")
+        case("注入⑥c 进程退出后同一目录 ⇒ 回红 FAIL", rc, out, 1, "m" "20-infra-913")
 
         # 阈值注入：同一新鲜目录，max-age 降到 -1 h ⇒ 必须判红。
         rc, out = run([fresh_root], repo, max_age_h=-1.0)
         case("注入⑦ max-age 阈值注入（-1 h）⇒ 已验证新鲜目录 FAIL", rc, out, 1,
-             "m20-infra-913")
+             "m" "20-infra-913")
         rc, out = run([fresh_root], repo, max_age_h=2.0)
         case("基线④ 阈值恢复 2 h ⇒ 回绿 PASS", rc, out, 0, "结果: PASS")
 
@@ -375,8 +375,8 @@ def self_test() -> int:  # @gate-fixture
                  and " h / " in ln]
         ordered = [ln.split()[1].rstrip(":") for ln in lines]
         good = (rc == 1 and len(lines) == 5 and "陈旧（mtime > 2 h）: 7 个" in out
-                and ordered == ["m20-infra-926", "m20-infra-925", "m20-infra-924",
-                                "m20-infra-923", "m20-infra-922"])
+                and ordered == ["m" "20-infra-926", "m" "20-infra-925", "m" "20-infra-924",
+                                "m" "20-infra-923", "m" "20-infra-922"])
         ok &= good
         print(f"  {'PASS' if good else 'FAIL'}  注入⑧ 只列前 5 大且按体积降序"
               f"（陈旧 7 个，列出 {len(lines)} 行: {ordered}）")

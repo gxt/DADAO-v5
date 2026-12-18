@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent encoding oracle for DADAO M1 instructions.
+Independent encoding oracle for DADAO instructions.
 Verifies that llvm-mc produces correct encodings by independent calculation.
 Covers all 9 formats and branch instructions.
 
@@ -178,7 +178,7 @@ TESTS = [
     # orrr.s: or.o rd8, rd9, rd10 (op=0x40, ha=0x09)
     ("or.o rd8, rd9, rd10", encode_orrr(0x40, 0x09, 8, 9, 10)),
 
-    # orrr.s: sub.o rd8, rb9, rb10 (M3, ADR-0012 D9.1; op=0x40, ha=0x33)
+    # orrr.s: sub.o rd8, rb9, rb10 (, ADR-0012 D9.1; op=0x40, ha=0x33)
     # dst rd8 -> hb, src rb9 -> hc, src rb10 -> hd
     ("sub.o rd8, rb9, rb10", encode_orrr(0x40, 0x33, 8, 9, 10)),
 
@@ -221,7 +221,7 @@ TESTS = [
     # (op=0x40, ha=0x2E, hb=0, hc=1, hd=63; contract-isa.md valid range
     # 1..63, start + count <= 64).  The old case here was the ILLI text
     # `ra2rd {rd63:rf61}, {ra63:rb61}`: start 63 + 63 > 64 and the two ends sit
-    # in different register banks (mreg_range_overflow, ISS-m20-001), so the
+    # in different register banks (mreg_range_overflow), so the
     # assembler must reject it -- an illegal word is pinned as `.dd.t32` in the
     # lit tests (ra.s / reg-group-bank.s), never derived from illegal text.
     ("ra2rd {rd0:rd62}, {ra1:ra63}", encode_orri(0x40, 0x2E, 0, 1, 63)),

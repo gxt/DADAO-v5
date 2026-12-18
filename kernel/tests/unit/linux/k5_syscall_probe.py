@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k5_syscall_probe.py — M14 K5 user-syscall closure probe.
+"""k5_syscall_probe.py — K5 user-syscall closure probe.
 
 The kernel side is `arch/dadao/kernel/k5_syscall_selftest.c` (+ the user program
 in `kernel/trap.S`, the dispatcher in `kernel/syscalls.c`), built as a probe
@@ -805,7 +805,7 @@ def selfcheck() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M14 K5 user-syscall probe")
+    parser = argparse.ArgumentParser(description="K5 user-syscall probe")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove the judging can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",

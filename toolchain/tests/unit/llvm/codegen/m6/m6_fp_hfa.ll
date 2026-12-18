@@ -1,4 +1,4 @@
-; M6 CodeGen vector: HFA (homogeneous floating-point
+; CodeGen vector: HFA (homogeneous floating-point
 ; aggregate) argument/return ABI.
 ; A `{double, double}` aggregate is an HFA <= 64 bytes, so it travels entirely
 ; in the RF bank: the two fields are passed in rf16/rf17 and returned in

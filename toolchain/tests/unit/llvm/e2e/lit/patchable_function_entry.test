@@ -54,19 +54,19 @@
 #
 # --- N=4, M=2: two slots before the function symbol, two after it. ---
 # RUN: %clang --target=dadao-unknown-elf -O1 -fpatchable-function-entry=4,2 -c %e2e_dir/patchable_entry.c -o %t.n42.o
-# RUN: %llvm_objdump -d %t.n42.o | %FileCheck %s --check-prefix=M2
+# RUN: %llvm_objdump -d %t.n42.o | %FileCheck %s --check-prefix=PF
 #
 # The prefix slots are the first thing in .text; the function symbol must land
 # exactly after them (the temp label names the first prefix slot, which is also
 # what the section relocation points at).
-# M2:         <.Ltmp{{[0-9]+}}>:
-# M2-NEXT:    {{[0-9a-f]+}}: 47 88 00 00  swym 0
-# M2-NEXT:    {{[0-9a-f]+}}: 47 88 00 00  swym 0
-# M2-NOT:     swym
-# M2-LABEL:   <patched>:
-# M2:         47 88 00 00  swym 0
-# M2-NEXT:    47 88 00 00  swym 0
-# M2-NEXT:    st.o
+# PF:         <.Ltmp{{[0-9]+}}>:
+# PF-NEXT:    {{[0-9a-f]+}}: 47 88 00 00  swym 0
+# PF-NEXT:    {{[0-9a-f]+}}: 47 88 00 00  swym 0
+# PF-NOT:     swym
+# PF-LABEL:   <patched>:
+# PF:         47 88 00 00  swym 0
+# PF-NEXT:    47 88 00 00  swym 0
+# PF-NEXT:    st.o
 #
 # --- `=0` and no option: no attribute, no slot, no section. ---
 # RUN: %clang --target=dadao-unknown-elf -O1 -fpatchable-function-entry=0 -c %e2e_dir/patchable_entry.c -o %t.n0.o

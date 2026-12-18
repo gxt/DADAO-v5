@@ -1,5 +1,5 @@
 /* tests_freestanding_tiny.lds — Kaiwu-Tiny contract application ELF
- * M19 Tiny geometry ).
+ * Tiny geometry ).
  *
  * Spec: sdd/spec/Kaiwu"装载语义 — Kaiwu-Tiny" (0.4.7-rc): the crt is linked
  * together with the test program, the whole application lives in SRAM, and the

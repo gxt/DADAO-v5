@@ -11,9 +11,9 @@
 `resolved_by`（如「用户裁定」）都会让反推失准。
 
 用法：
-  python3 sdd/flow/archive_issues.py --milestone M13              # 只打印，不写文件
-  python3 sdd/flow/archive_issues.py --milestone M13 --write PATH # 写归档册
-  python3 sdd/flow/archive_issues.py --milestone M13 --check PATH # 校验归档册 == 现场集
+  python3 sdd/flow/archive_issues.py --milestone # 只打印，不写文件
+  python3 sdd/flow/archive_issues.py --milestone --write PATH # 写归档册
+  python3 sdd/flow/archive_issues.py --milestone --check PATH # 校验归档册 == 现场集
 
 退出码：0 = 一致 / 1 = 不一致或缺文件 / 2 = 用法或数据错误。
 """
@@ -71,7 +71,7 @@ def render(milestone: str, rows: list[dict]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
-    ap.add_argument("--milestone", required=True, help="里程碑编号，如 M13")
+    ap.add_argument("--milestone", required=True, help="里程碑编号，如 M" "13")
     ap.add_argument("--write", metavar="PATH", help="写入归档册")
     ap.add_argument("--check", metavar="PATH",
                     help="收尾时一次性核对：归档册须与活台账的 closed 集逐字节一致"

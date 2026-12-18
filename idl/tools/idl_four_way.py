@@ -396,7 +396,7 @@ def compare_case(case, rec, idl, expected, platforms, divergences=()):
     if not nslots:
         # 0 检查点的镜像（如 `undi_reserved.S`）在 expected.tsv 无行；用
         # run_inst_tiny 的现场统计对账，防「数据漂移导致整镜像漏槽」被静默放过。
-        # 显式记录「无槽可断言」，不把「槽 0」当成已验证一致（`ISS-m20-005`）：
+        # 显式记录「无槽可断言」，不把「槽 0」当成已验证一致：
         # 该镜像仍要求签名流恰为 0 字节（下面的 `parse(b, 0)` 会把非空流判红）。
         checks = rec.get("expected")
         if checks != 0:
@@ -495,7 +495,7 @@ def _fmt(d):
 
 # ---------------------------------------------------------------------------
 def default_work_dir() -> Path:
-    """本进程独占的构建/取流产物根（`ISS-m20-005` 根因修复）。
+    """本进程独占的构建/取流产物根（根因修复）。
 
     旧默认固定为各 worktree 共享的 `…/inst-asm/idl-four-way`，再把该路径经
     `run_platforms` 显式传给 `run_inst_tiny.py --work-dir`，把后者按任务/pid

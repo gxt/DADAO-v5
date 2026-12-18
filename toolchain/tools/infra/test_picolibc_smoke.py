@@ -34,7 +34,7 @@ status 0.  Three stages:
    version 1.7 "), so the math definitions come from libc.a -- that is why
    ``nm`` on the sysroot archive, not on ``libm.a``, is the meaningful check.
 
-3. ``clock`` stage (ISS-m20-800): ``sysconf(_SC_CLK_TCK)`` must equal
+3. clock stage : sysconf(_SC_CLK_TCK) must equal
    ``CLOCKS_PER_SEC`` and ``times()`` must advance in that unit (the guest
    prints ``clk 1000000 0 …`` and returns non-zero on mismatch).  This is the
    real-product link line, so it also pins the archive order: ``libsemihost.a``
@@ -156,7 +156,7 @@ int main(void)
 LIBM_MARKER = "libm 0"
 LIBM_SYMBOLS = ("floor", "ceil", "trunc", "round", "rint", "nearbyint", "fmin", "fmax")
 
-# clock stage (ISS-m20-800): sysconf(_SC_CLK_TCK) must be CLOCKS_PER_SEC and
+# clock stage : sysconf(_SC_CLK_TCK) must be CLOCKS_PER_SEC and
 # times() must advance in that same unit.  ``volatile`` keeps the loop and the
 # library calls from being folded; the symbols are asserted as undefined below.
 PROG_CLOCK_C = """\
@@ -314,7 +314,7 @@ def main() -> int:
             return 1
 
         # libsemihost.a 在 libc.a 前：libc.a 的 sysconf 是弱兜底（返回 -1），
-        # libsemihost.a 的强 sysconf 后置时不会被拉入（ISS-m20-800）。
+        # libsemihost.a 的强 sysconf 后置时不会被拉入。
         res = run([str(TOOLCHAIN_BIN / "ld.lld"), "-L", str(LDS.parent),
                    "-T", str(LDS),
                    str(work / "crt0.o"), str(work / "crt0-semihost.o"), str(obj),

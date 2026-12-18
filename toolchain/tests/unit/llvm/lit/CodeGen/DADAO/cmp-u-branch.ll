@@ -1,6 +1,6 @@
 ; RUN: %llc -march=dadao -O2 -verify-machineinstrs -filetype=asm %s -o - | %FileCheck %s
 ;
-; (M10) -- pin the *consumer* side of.
+; -- pin the *consumer* side of.
 ;
 ;`cmp.{ut,uw,ub}` write -1 as 64-bit all-ones (0xFFFF_FFFF_FFFF_FFFF),
 ; 0 as 0 and +1 as 1 -- exactly the i64 {-1,0,1} value the backend already assumes

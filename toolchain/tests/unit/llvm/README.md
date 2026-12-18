@@ -12,7 +12,7 @@
 | `lit/CodeGen/DADAO/` | IR→汇编/MIR 结构断言（`.ll` + `.mir`） | `make check-lit`（L2） |
 | `lit/tools/DADAO/` | 占位（无测试） | — |
 | `e2e/lit/` | 工具链 E2E：编译/汇编→链接→`qemu-system-dadao` 运行（14 个 `.test`） | `make check-lit`（L2；`check-unit` 成员） |
-| `codegen/`（M3） | 单 TU IR→运行程序（15） | `make test-codegen`（L2；`check-unit` 成员） |
+| `codegen/` | 单 TU IR→运行程序（15） | `make test-codegen`（L2；`check-unit` 成员） |
 | `codegen/m4/` | 多 TU/多段 ELF（5 程序） | `make test-elf`（L2；`check-unit` 成员） |
 | `codegen/m6/` | 调用约定/大帧/FP（8 程序） | **手工**（见 `codegen/m6/README.md`） |
 | `ir-lli/` | host `lli` vs DADAO 值级差分清单 | `make check-unit`（L2）/ `make test-m6`（L3） |

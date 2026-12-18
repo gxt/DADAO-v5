@@ -931,7 +931,7 @@ def build(args) -> tuple[dict, str]:
                by_id=by_id,
                known_items=dict(
                    **{"ISS-357": dict(
-                       status="closed (M13)",
+                       status="closed",
                        applicability="not applicable: this "
                        "differential uses a single semihosting output channel "
                        "and compares bytes only",

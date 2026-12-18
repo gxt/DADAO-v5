@@ -1,4 +1,4 @@
-@@ M6 L1 MC vector: ld/st symbol-offset relocations.
+@@ L1 MC vector: ld/st symbol-offset relocations.
 @@
 @@ `ld.*` / `st.*` (rrii) with a *symbol* offset is the reloc surface for
 @@ global-variable access with a single in-place displacement.  Per

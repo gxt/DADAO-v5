@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test that every M1 instruction (as generated from sdd/data/opcodes.yaml, the
+Test that every instruction (as generated from sdd/data/opcodes.yaml, the
 single source of truth) can be assembled by llvm-mc.
 Exit code 0 if all pass, 1 if any fail.
 """
@@ -61,7 +61,7 @@ def main():
             print(f"  {idx}: {line}", file=sys.stderr)
         sys.exit(1)
     else:
-        print("All M1 instructions assembled successfully!", file=sys.stderr)
+        print("All m1 instructions assembled successfully!", file=sys.stderr)
         sys.exit(0)
 
 if __name__ == '__main__':

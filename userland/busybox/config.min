@@ -5,7 +5,7 @@
 # Kconfig 解析 `select`/依赖，并**再断言**每个符号仍为请求值（依赖不满足时
 # busybox 会把它悄悄关掉，必须显式失败）。
 #
-# 口径（M20 `ISS-left-028`：「能开的 applet 全开、做比较完整的文件系统」）：
+# 口径（`ISS-left-028`：「能开的 applet 全开、做比较完整的文件系统」）：
 # 基线 defconfig 的全部 applet + 逐条补开的 applet 全在下面列出；
 # 总量由 `applets.txt` 现场派生，本文不写死。**唯一例外**（见文末）：`tc`
 # 依赖已从锁定内核 uapi 移除的 CBQ 常量；SELinux applet 需要 libselinux；

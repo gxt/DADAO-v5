@@ -157,7 +157,7 @@
 	.equ SYS_EXIT,     0x18
 	.equ ADP_STOPPED_APP_EXIT, 0x20026
 
-@@ 板上 semihosting 客户端（方案 A，M19）：仅在 `DADAO_SEMIHOST_TOHOST` 定义时
+@@ 板上 semihosting 客户端（方案 A）：仅在 `DADAO_SEMIHOST_TOHOST` 定义时
 @@ 产码；未定义时该文件不产生任何字节 ⇒ 仿真镜像逐字节不变。
 	.include "tdd/shared/asm/semihost_tohost.inc"
 
@@ -190,7 +190,7 @@
 @@ 的**非 0 退出**不产码 ⇒ 判红点继续跑到收尾，host 侧仍能拿到完整签名流做
 @@ 「槽 N 期望/实际」诊断（`make check-inst-sig` 只在正常镜像失败时另编一份诊断
 @@ 镜像）；`SYS_EXIT(0)` 仍照常退出。未定义 `SIG_CONTINUE` 时展开与旧版逐字节相同
-@@ （M16 周期基线不变；全量 272 镜像 `.text` md5 对账）。
+@@ （周期基线不变；全量 272 镜像 `.text` md5 对账）。
 .macro __EXIT code
 	.ifndef	SIG_CONTINUE
 	.set	__exit_now, 1

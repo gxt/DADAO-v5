@@ -2,10 +2,10 @@
 """从 SimRISC 0.5.4 规范生成范围机器可读编码表 sdd/data/opcodes.yaml。
 
 每条记录带 `scope` 字段（互斥、穷尽，用户裁定 2026-10-03）：
-  - `scope: m1`（156 条）——M1 身份（标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统 + 特权 cfx `trap`/`escape`/`cfx2rd`/`cfx2rc`）；
+  - `scope: m1`（156 条）—— 身份（标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统 + 特权 cfx `trap`/`escape`/`cfx2rd`/`cfx2rc`）；
   - `scope: fp`（65 条）——原生浮点范围（RF 存取/搬移/条件赋值 + OPC-RF 运算/转换/比较
     + 取整 `ftrnd`/`fornd` + 最小最大值 `ftmin`/`ftmax`/`fomin`/`fomax`
-    + 融合乘加 `ftfma`/`fofma`），独立于 M1，
+    + 融合乘加 `ftfma`/`fofma`），独立于，
     **已实现**（取整、最小最大值、融合乘加均已落地）；
   - `scope: excluded`（现 0 条）——"编码已定义、尚未实现"词表保留备用；`cfxld`/`cfxst`
     已从 ISA 删除（`crii` 格式一并撤销），故现行无此分区记录
@@ -15,21 +15,21 @@
     实现落地后将其由 `excluded` 转入 `fp`；将 `fence` 与 24 条
     `lr/sc` 由 `excluded` 转入 `m9`（`fence` 编码由 ADR-0044 改为 ciii/0x79）；删 `cs.eq`/`cs.ne` 的 `rf` 变体，腾出
     `0x5E`/`0x5F`）；
-  - `scope: m3`（1 条）——M3 CodeGen 新增指令（ADR-0012 D9.1 `sub.o_orrr_dbb`），
-    **非 M1 身份**，不要求 M1 向量覆盖；
+  - `scope: m3`（1 条）—— CodeGen 新增指令（ADR-0012 D9.1 `sub.o_orrr_dbb`），
+    **非身份**，不要求向量覆盖；
   - `scope: m8`（7 条）——新增 ISA 指令（ADR-0012 D10 逐块反转 `rev.o`/`rev.t`/`rev.w`/`rev.b`
     + D11 位扫描/计数 `ctlz`/`cttz`/`ctpop`，其中 `ct*` 位于 `OPC-MISC`），
-    **非 M1 身份**，与里程碑无绑定（用户 2026-10-14：新增指令与里程碑无绑定关系），不要求 M1 向量覆盖。
+    **非身份**，与里程碑无绑定（用户 2026-10-14：新增指令与里程碑无绑定关系），不要求向量覆盖。
   - `scope: m9`（34 条）——新增 ISA 指令 `rol.o`/`rol.t`/`rol.w`/`rol.b`（逻辑循环左移，
     `orrr`/`orri` 两种格式；`ADR-0032` `D4`/）+ `clmul.o`（GF(2) 无进位乘，`rrrr`；
     `ADR-0035`，实现落地后由 `excluded` 转入）+ `fence` 与 24 条 `lr/sc`（实现已落地，
-    由 `excluded` 转入），**非 M1 身份**，不要求 M1 向量覆盖。
+    由 `excluded` 转入），**非身份**，不要求向量覆盖。
 约定 `scope == "excluded"` ⇒ `decode: ILLI`——编码已定义但尚未实现，执行即非法指令；
 `m1`/`fp`/`m3`/`m8`/`m9` 不携带 `decode`（已实现或按各自里程碑实现）；UNDI 仅用于架构显式留空的编码（空白单元格）。
 
 来源：
   - sdd/spec/SimRISC-00-指令系统设计.md  （QFC 主表 + 6 个 MISC 子表：编码权威）
-  - sdd/contracts/contract-isa.md   （M1 范围与字段/legality 语义）
+  - sdd/contracts/contract-isa.md （范围与字段/legality 语义）
 
 单一写者（ISS-416 收口）：`sdd/data/opcodes.yaml` 是**生成物**，只由本脚本
 产出；`--check` 重新渲染并与入库文件**逐字节**比较（`make check-opcodes-repro`，
@@ -608,7 +608,7 @@ def build_main_table(records):
     # ADR-0044：fence 从 OPC-MISC 迁到主表 0111-1001（SimRISC-11）。编码字段
     # ha = cfxha（0 = all cfx，汇编别名 cfx0 / cfx_umon），hb/hc/hd 由 immu18 拆出。
     # hb = immu18[17:12] 为 SBZ；cfxha 落在保留集合 ⇒ ILLI（D8）。scope: m9
-    # （已实现，非 M1 身份）。
+    # （已实现，非身份）。
     records.append(rec("fence", "fence", "ciii", 0x79, f_ciii("immu18"),
                        ["immu18[17:12] == 0", CFX_RESERVED_EXPR],
                        S11_FENCE, scope="m9"))
@@ -644,7 +644,7 @@ def build_misc_amo(records):
     # 用户 2026-10-22 裁定「ctpop/ctlz/cttz 从 OPC-octa 改为 OPC-MISC，opx 100-101/100-110/100-111」
     # ⇒ op 0x47、ha 0x25/0x26/0x27（原 0x40 / 0x1D/0x1E/0x1F）。三条**无位宽后缀**，
     # 有效位宽由操作数的 `hd` 字段在运行时给出（见 SimRISC-04）。
-    # scope: m8（新增 ISA 指令，与里程碑无绑定；非 M1 身份，不要求 M1 向量覆盖）
+    # scope: m8（新增 ISA 指令，与里程碑无绑定；非身份，不要求向量覆盖）
     # 合法性：hd ∈ 0..63 全部合法 ⇒ 不新增规则；沿用 dst_rd0（rdhb != rd0）。
     for mnem, ha in (("ctpop", 0x25), ("ctlz", 0x26), ("cttz", 0x27)):
         records.append(rec(mnem, mnem, "orri", op, f_orri("rdhb", "rdhc", "immu6"),
@@ -686,7 +686,7 @@ def build_misc_octa(records):
                        f_orrr("rdhb", "rbhc", "rbhd"), ["rdhb != rd0"],
                        S05_CMP, ha=0x32))
     # D9.1：新增 sub.o rdhb, rbhc, rbhd（RB − RB → RD，orrr，dbb 形态）
-    # scope: m3（M3 CodeGen 新增，非 M1 身份，不要求 M1 向量覆盖）
+    # scope: m3（CodeGen 新增，非身份，不要求向量覆盖）
     records.append(rec("sub.o-dbb", "sub.o", "orrr", op,
                        f_orrr("rdhb", "rbhc", "rbhd"), ["rdhb != rd0"],
                        S05_ADD, ha=0x33, scope="m3"))
@@ -729,14 +729,14 @@ def build_misc_octa(records):
                        ["rdhb != rd0", LEG_IMMU6, "rdhb + immu6 <= 64",
                         "rfhc + immu6 <= 64"],
                        S00_MISCRF, ha=0x3E, scope="fp"))
-    # rf 组内块复制（M13）：目的 rf0 ⇒ ILLI（与 rd2rf 允许 rf0 作目的不同）；
+    # rf 组内块复制：目的 rf0 ⇒ ILLI（与 rd2rf 允许 rf0 作目的不同）；
     # 同组块复制故须禁源/目的范围重叠（mreg_range_overlap）。
     records.append(rec("rf2rf", "rf2rf", "orri", op, f_orri("rfhb", "rfhc", "immu6"),
                        ["rfhb != rf0", LEG_IMMU6, "rfhb + immu6 <= 64",
                         "rfhc + immu6 <= 64", "no_overlap(rfhb, rfhc, immu6)"],
                        S02_BLK, ha=0x3C, scope="fp"))
     # ADR-0012 D10：新增 rev.o（逐块反转；orri，ha=0x0C → opx `001-100`）
-    # scope: m8（新增 ISA 指令，与里程碑无绑定；非 M1 身份，不要求 M1 向量覆盖）
+    # scope: m8（新增 ISA 指令，与里程碑无绑定；非身份，不要求向量覆盖）
     records.append(rec("rev.o", "rev.o", "orri", op, f_orri("rdhb", "rdhc", "immu6"),
                        ["rdhb != rd0", onehot_expr(64)], S04_BIT,
                        ha=0x0C, scope="m8"))
@@ -790,7 +790,7 @@ def build_misc_fixed_width(records, op, suffix, nbits, sdoc):
         records.append(rec(mnem, mnem, "orrr", op, f_orrr("rdhb", "rdhc", "rdhd"),
                            ["rdhb != rd0"], cite_mul, ha=0x38 + i))
     # ADR-0012 D10：新增 rev.<suffix>（逐块反转；orri，ha=0x0C → opx `001-100`）
-    # scope: m8（新增 ISA 指令，与里程碑无绑定；非 M1 身份，不要求 M1 向量覆盖）
+    # scope: m8（新增 ISA 指令，与里程碑无绑定；非身份，不要求向量覆盖）
     records.append(rec(f"rev.{suffix}", f"rev.{suffix}", "orri", op,
                        f_orri("rdhb", "rdhc", "immu6"),
                        ["rdhb != rd0", onehot_expr(nbits + 1)], cite_bit,
@@ -889,7 +889,7 @@ def build_misc_rf(records):
 
 # legality 表达式 → legality_rules.yaml id 的完整映射。
 # 来源：sdd/data/legality_rules.yaml（定稿 15 条 + 新增 dst_rd0_nonzero = 16 条；
-# M13 新增 mreg_range_addr_overlap = 18 条）。
+# 新增 mreg_range_addr_overlap = 18 条）。
 # 仅映射 opcodes.yaml legality 中实际出现的表达式；
 # 运行时/兜底规则（excp_ialign/excp_rasof/excp_rasuf/excp_undi）不由 legality 表达式触发，
 # 在 check_rule_refs.py 中通过显式豁免清单处理。
@@ -1000,7 +1000,7 @@ def _counts(records):
 
 def _summary(records):
     c = _counts(records)
-    return (f"{len(records)} 条（M1 {c['m1']}，scope fp {c['fp']}，"
+    return (f"{len(records)} 条（scope m1 {c['m1']}，scope fp {c['fp']}，"
             f"scope excluded {c['excluded']}，scope m3 {c['m3']}，"
             f"scope m8 {c['m8']}，scope m9 {c['m9']}，"
             f"有 rule_refs {c['with_refs']}）")
@@ -1028,18 +1028,18 @@ def render(records):
     out = io.StringIO()
     out.write("# SimRISC 0.5.4 指令编码表（按 scope 划分范围）\n")
     out.write("# 自动生成自 sdd/spec/SimRISC-00（QFC 主表 + MISC 子表）与 sdd/contracts/contract-isa.md\n")
-    out.write("# M1：标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统\n")
+    out.write("# 基础范围：标量整数 + 地址/内存 RD/RB/RA + 控制流 + 测试机所需系统\n")
     out.write("# scope: fp 为原生浮点范围（RF 存取/运算/转换/比较/条件赋值），已实现；\n")
     out.write("# scope: excluded 现 0 条（cfxld/cfxst 已删除、crii 格式撤销），\n")
     out.write("#   词表保留：编码已定义但未实现 ⇒ ILLI（decode: ILLI）；UNDI 仅用于空白单元格\n")
-    out.write("# scope: m3 为 M3 CodeGen 新增指令（ADR-0012 D9.1），非 M1 身份\n")
+    out.write("# scope: m3 为 CodeGen 新增指令（ADR-0012 D9.1），非 `m1` 身份\n")
     out.write("# scope: m8 为新增 ISA 指令（ADR-0012 D10 逐块反转 rev.o/.t/.w/.b + "
-              "D11 位扫描/计数 ctlz/cttz/ctpop），非 M1 身份\n")
+              "D11 位扫描/计数 ctlz/cttz/ctpop），非 `m1` 身份\n")
     out.write("# scope: m9 为新增 ISA 指令（ADR-0032 D4 逻辑循环左移 rol.o/.t/.w/.b"
-              " + ADR-0035 GF(2) 无进位乘 clmul.o + fence/lr/sc 原子），非 M1 身份\n")
+              " + ADR-0035 GF(2) 无进位乘 clmul.o + fence/lr/sc 原子），非 `m1` 身份\n")
     out.write("# 保留槽位（显式登记）：OPC-RF 子表 000-xxx/xxx-010 与 001-xxx/xxx-010 空置"
               " ⇒ 执行 UNDI；同组块复制为 rf2rf（OPC-octa 111-100）\n")
-    out.write(f"# 共 {len(records)} 条：M1 {counts['m1']} 条 + scope fp {counts['fp']} 条"
+    out.write(f"# 共 {len(records)} 条：scope m1 {counts['m1']} 条 + scope fp {counts['fp']} 条"
               f" + scope excluded {counts['excluded']} 条 + scope m3 {counts['m3']} 条"
               f" + scope m8 {counts['m8']} 条 + scope m9 {counts['m9']} 条\n")
     out.write(f"# 有 rule_refs 的指令：{counts['with_refs']} 条\n\n")

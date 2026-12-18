@@ -1,4 +1,4 @@
-# Upstream IR ↔ `lli` value-level differential corpus (M6)
+# Upstream IR ↔ `lli` value-level differential corpus
 
 Driver: `tdd/tools/diff_ir_lli.py`.
 
@@ -18,7 +18,7 @@ returned by `@main`**:
 - host: `lli` runs `@main` natively and the OS truncates its `i64` return to the
   low byte (verified: `ret i64 300` ⇒ exit `44` = `300 & 0xFF`);
 - target: the startup stub `tdd/ee-user/crt0_user.s` calls `@main`, then
-  reports the returned value (`rd8`, the M6 ABI return register) through the
+  reports the returned value (`rd8`, the ABI return register) through the
   semihosting `SYS_EXIT` service and QEMU propagates it to the host `$?` (low
   byte).
 

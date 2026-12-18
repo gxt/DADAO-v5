@@ -6,12 +6,12 @@
     `Makefile` 与本脚本**均不写死册名/册数**）；
   - 非 `base/` 的既有载体目录：`tdd/inst/rol/*.yaml`（`rol.*`
     scope = m9，故不在 `base/`）与 `tdd/inst/atomics/*.yaml`
-    （`fence`/`lr`/`sc` 已实现原子语义，非 M1 身份）与
+    （`fence`/`lr`/`sc` 已实现原子语义，非身份）与
     `tdd/inst/fp/*.yaml`（`ftsclb`/`fosclb` 为 scope fp，
-    非 M1 身份）。`clmul` 的 YAML 载体已全量退役、C/IR 探针与目录已删除
+    非身份）。`clmul` 的 YAML 载体已全量退役、C/IR 探针与目录已删除
     ⇒ **现场已无该目录**。
-  - **不在**本门控：`tdd/inst/rev/`、`tdd/inst/bitcnt/`（M8 scope，
-    2 册；见 `tdd/inst/inventory.md`「非 M1 向量」）。
+  - **不在**本门控：`tdd/inst/rev/`、`tdd/inst/bitcnt/`（scope，
+    2 册；见 `tdd/inst/inventory.md`「非向量」）。
 
 结构性断言（fail-closed，禁静默跳过）：
   - 每个载体目录（`base`/`rol`/`atomics`/`clmul`/`fp`；`clmul` 目录已删除）非空 —— 0 册 ⇒ FAIL；
@@ -41,7 +41,7 @@ Usage:
 **历史状态**：本脚本的 YAML 向量派生与
 执行模式（原 L3 `make check-inst` / L2 `make check-inst-smoke`）**已退役** —— 载体
 `tdd/inst/**/*.yaml` 全部删除，`check-inst`/`check-inst-smoke` 两个 Makefile 目标同步
-删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `sdd/spec/` + M13 三平台差分
+删除，Vast 的 ISA 级执行覆盖**明确放弃**（Vast 的 ISA 语义由 `sdd/spec/` + 三平台差分
 矩阵承担；inst 执行覆盖 = L2 `check-inst-asm` 的 `.S` 载体）。
 **现行用途只有一个**：`--form-check`（QEMU 形态断言，ISS-225；L1 `check-qemu-forms`）。
 不带 `--form-check` 调用会**显式失败**（不静默成功、不重建已退役语料）。
@@ -66,7 +66,7 @@ sys.path.insert(0, os.path.join(_REPO_ROOT, "sdd", "flow"))
 import writer_guard  # noqa: E402
 
 # 载体目录（相对 --vectors）。`base` = 全量现场派生；其余为非 base 载体。
-# `fp`：`ftsclb`/`fosclb` 属 scope fp，validator 的 M1 身份
+# `fp`：`ftsclb`/`fosclb` 属 scope fp，validator 的身份
 # 约束使其不能进 `base/`，故单列载体目录（同 rol/atomics/clmul 口径）。
 CARRIER_DIRS = ("base", "rol", "atomics", "clmul", "fp")
 

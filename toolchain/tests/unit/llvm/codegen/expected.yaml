@@ -1,5 +1,5 @@
 # toolchain/tests/unit/llvm/codegen/expected.yaml
-# expected results for the M3 CodeGen scalar programs.
+# expected results for the CodeGen scalar programs.
 #
 # Entry / exit channel (MMIO halt device -> SYS_EXIT):
 #   * every program defines `i64 @main()`;
@@ -176,7 +176,7 @@ programs:
       what `sub.o_orrr_dbb` must produce.
 
 
-  - name: m10-i64-shift.ll
+  - name: i64-shift.ll
     category: arithmetic
     expected_exit_code: 0
     coverage: [arith.i64-shift, shift.imm-orri, shift.register]
@@ -188,7 +188,7 @@ programs:
       (Python `>>` on the two's-complement value, then `& 0xFFFF...`).
       @main returns the number of mismatches; the oracle's expected count is 0,
       so any wrong immediate or register shift makes the exit code non-zero.
-  - name: m10-narrow-extend.ll
+  - name: narrow-extend.ll
     category: arithmetic
     expected_exit_code: 0
     coverage: [arith.narrow-extend, ext.canonical-sext, ext.canonical-zext]
@@ -202,7 +202,7 @@ programs:
       bits (sdiv/srem truncate toward zero).  @main returns the number of
       mismatches, so the expected count is 0 and any wrong canonical
       direction, width or extension makes the exit code non-zero.
-  - name: m10-loop-pointer-bank.ll
+  - name: loop-pointer-bank.ll
     category: memory
     expected_exit_code: 0
     coverage: [C14, ptr.add-offset, ptr.loop-bank]
@@ -216,7 +216,7 @@ programs:
       not from llc or QEMU.  @main returns the number of mismatching sums, so
       the expected count is 0 and a wrong element offset, scaled-index shift or
       backedge makes the exit code non-zero.
-  - name: m10-narrow-neg-ext-narrow.ll
+  - name: narrow-neg-ext-narrow.ll
     category: arithmetic
     expected_exit_code: 0
     coverage: [arith.narrow-extend, ext.canonical-sext, ext.canonical-zext]

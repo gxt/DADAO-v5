@@ -5,7 +5,7 @@
 本合约把 v5 自定规范 `sdd/spec/Toolchain-01-汇编语言.md`（0.5.3，语法已定稿；实现待安排）归一化为可精确消费的断言；规范叙述与理由留在该规范正文，本合约只提取可机械/agent 消费的约束。
 
 - **投影关系**：本合约为投影类型①（叙述合约）；②机器数据 = `sdd/data/opcodes.yaml`（`format`/汇编形式列）；③机械门控 = `sdd/tools/check_asm_prose.py`、`check_asm_list_consistency.py`、`check_asm_list_drift.py`；④可执行 = `tests/unit/llvm/lit/MC/DADAO`。[Toolchain-01 §12]
-- **指令全表**：指令全表为生成投影 `sdd/contracts/contract-asm-list.md`（条数由该生成投影派生自 `sdd/data/opcodes.yaml`），本合约不重抄；指令编码身份以 `sdd/data/opcodes.yaml` 为准，指令语义见 `contract-isa.md`（M1）/`contract-fp.md`（`scope: fp`）。[Toolchain-01 §1]
+- **指令全表**：指令全表为生成投影 `sdd/contracts/contract-asm-list.md`（条数由该生成投影派生自 `sdd/data/opcodes.yaml`），本合约不重抄；指令编码身份以 `sdd/data/opcodes.yaml` 为准，指令语义见 `contract-isa.md`/`contract-fp.md`（`scope: fp`）。[Toolchain-01 §1]
 - **来源标注**：每条规范性断言以 `[Toolchain-01 §x]` 标注主来源；凡书写形式决策并标其冻结依据 `ADR-0013`（cfx 记法见 `ADR-0013 D8`），cfx 别名约定并标 `ADR-0017`，上游可溯源者并标 `SimRISC-0x`/`DADAO-11` 的对应章节。
 - **冲突处理**：本合约与 `sdd/spec/` 冲突时阻断实现，走变更流程（`sdd/process/Process-02-合约编写规范.md`），由规范而非实现裁定。[Toolchain-01 §附：与上游 spec/ 的关系]
 
@@ -13,9 +13,9 @@
 
 ## §1 范围与术语
 
-- 适用范围：DADAO M1 汇编语言——词法、记号、指令书写、指导符、选项、诊断、往返。[Toolchain-01 §1]
+- 适用范围：DADAO 汇编语言——词法、记号、指令书写、指导符、选项、诊断、往返。[Toolchain-01 §1]
 - 指令集权威：编码与身份以 `sdd/data/opcodes.yaml` 为准，语义以 `contract-isa.md` 为准；本合约只规定书写形式。[Toolchain-01 §1]
-- M1 格式类（`Toolchain-01 §1` 定义；格式类清单与各指令 `scope` 归属以 `sdd/data/opcodes.yaml` 为准）：`rrrr`、`rrri`、`rrii`、`riii`、`iiii`、`rwii`、`orrr`、`orri`、`oiii`、`crrr`、`ciii`。[Toolchain-01 §1]
+- 格式类（`Toolchain-01 §1` 定义；格式类清单与各指令 `scope` 归属以 `sdd/data/opcodes.yaml` 为准）：`rrrr`、`rrri`、`rrii`、`riii`、`iiii`、`rwii`、`orrr`、`orri`、`oiii`、`crrr`、`ciii`。[Toolchain-01 §1]
 - `crrr`/`ciii` 属特权 cfx：`cfx2rd`/`cfx2rc`（crrr）与 `trap`/`escape`/`fence`（ciii）为已实现指令；`crii` 格式已随 `cfxld`/`cfxst` 删除而撤销。[Toolchain-01 §1]
 - 术语：地址表达式、寄存器组、条件寄存器、地址立即数（字节）。[Toolchain-01 §1]
 
@@ -26,7 +26,7 @@
 ### §2.1 空白与大小写
 
 - 空白（空格、制表）MAY 出现在记号之间任意位置，MUST NOT 改变记号序列。[Toolchain-01 §2.1][ADR-0013]
-- 助记符、寄存器名、伪指令、指导符等记号**区分大小写**（**大小写敏感**，`add.si` ≠ `ADD.SI`）；规范书写范式为**小写**。规范文档在**叙述**中出现的 `ADD.UO` 等大写**仅为示例**，**不构成**与对应小写形式等价的书写形式；原「`ADD.SI` ≡ `add.si`」的**等价**规定经用户授权**撤销**（2026-10-08，`INTEG-019k D16`）。[Toolchain-01 §2.1]
+- 助记符、寄存器名、伪指令、指导符等记号**区分大小写**（**大小写敏感**，`add.si` ≠ `ADD.SI`）；规范书写范式为**小写**。规范文档在**叙述**中出现的 `ADD.UO` 等大写**仅为示例**，**不构成**与对应小写形式等价的书写形式；原「`ADD.SI` ≡ `add.si`」的**等价**规定经用户授权**撤销**（2026-10-08，` D16`）。[Toolchain-01 §2.1]
 
 ### §2.2 注释
 
@@ -240,7 +240,7 @@
 
 | 项 | 状态 |
 |---|---|
-| M1 格式类与 M1 指令（含 `SPEC-115t` re-scope 的特权 cfx；格式类数/指令条数以 `sdd/data/opcodes.yaml` 为准） | 已实现（旧语法） |
+| 格式类与指令（含 re-scope 的特权 cfx；格式类数/指令条数以 `sdd/data/opcodes.yaml` 为准） | 已实现（旧语法） |
 | 本规范的新记法（`[]`/`{}`/`?`/`:`） | 待实现（parser/printer/disassembler） |
 | 双目的/多寄存器新记法（`{rdHA,rdHB}`/`{start:end}`） | 待实现 |
 | 伪指令（合成型） | 待实现 |
@@ -263,7 +263,7 @@
 
 ## §13 cfx 别名约定
 
-本节承载 cfx 系列别名的**书写约定**（规范正文「怎么写」）；决策与理由见 `ADR-0017`。**别名表**为机械生成投影 `sdd/contracts/contract-cfx-aliases.md`（生成器 `sdd/tools/gen_cfx_aliases.py`；门控 `sdd/tools/check_cfx_aliases.py`），不属于规范正文。cfx 中 `cfx2rd`/`cfx2rc`/`trap`/`escape` 已 `SPEC-115t` re-scope 为 `scope: m1`（MC 可汇编）；`cfxld`/`cfxst` 已从 ISA 删除（`crii` 格式一并撤销）。[Toolchain-01 §13][ADR-0017]
+本节承载 cfx 系列别名的**书写约定**（规范正文「怎么写」）；决策与理由见 `ADR-0017`。**别名表**为机械生成投影 `sdd/contracts/contract-cfx-aliases.md`（生成器 `sdd/tools/gen_cfx_aliases.py`；门控 `sdd/tools/check_cfx_aliases.py`），不属于规范正文。cfx 中 `cfx2rd`/`cfx2rc`/`trap`/`escape` 已 re-scope 为 `scope: m1`（MC 可汇编）；`cfxld`/`cfxst` 已从 ISA 删除（`crii` 格式一并撤销）。[Toolchain-01 §13][ADR-0017]
 
 ### §13.1 归属与形态（D1/D2）
 

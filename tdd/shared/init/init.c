@@ -1,5 +1,5 @@
 /*
- * init.c — DADAO Linux M14 K0 MVP init (static musl user program).
+ * init.c — DADAO Linux K0 MVP init (static musl user program).
  *
  * Purpose: the first user program the K1 kernel must be able to run from the
  * built-in initramfs.  It exercises exactly the four syscalls the K0 MVP is

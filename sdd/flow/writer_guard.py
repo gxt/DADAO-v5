@@ -148,7 +148,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
                  ".work/source/musl", ".work/source/picolibc")),
     # The tree itself is fixed here; the `run` path narrows the component to the
     # *actual* build root before registering (private `DADAO_LINUX_BUILD` root =>
-    # component_of() is None => nothing registered, ISS-m20-552).
+    # component_of is None => nothing registered).
     "linux": ("Linux kernel build tree",
               (".work/build/linux",)),
     # the busybox build is in-tree (kbuild), so the source tree
@@ -1000,7 +1000,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         _say("run: no command given")
         return 2
     comps = _clean_components(args.component)
-    # ISS-m20-552: the Makefile keeps `linux` in WRITER_TARGET_COMPONENTS for the
+    # : the Makefile keeps `linux` in WRITER_TARGET_COMPONENTS for the
     # three kernel targets (one table, no Makefile change), but what gets
     # *registered* must follow the build root the command actually writes --
     # the same grain as the three self-registering entries (ISS-462): shared
@@ -1299,7 +1299,7 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
                f"rc={p.returncode}, nested={'nested:' in p.stderr}, "
                f"leftover={(state / 'gem5.json').exists()}")
 
-        # 8) content-digest cache (m20-infra-056): warm hit, invalidation on
+        # 8) content-digest cache : warm hit, invalidation on
         #    content change, touch (metadata only) keeps the digest, corrupt
         #    cache falls back, forced refresh bypasses a poisoned entry.
         _reset_digest_state(state / "digests")

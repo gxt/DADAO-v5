@@ -1,4 +1,4 @@
-@@ m5_perm_badcombo_cfxreg.S — M5 L3 execution vector: out-of-range cfx register combo => CFXREG.
+@@ m5_perm_badcombo_cfxreg.S — L3 execution vector: out-of-range cfx register combo => CFXREG.
 @@
 @@ Capability / permission counter-example: reading a non-existent / over-count
 @@ cfx register combination must fail with CFXREG. contract-see.md (SimRISC-11

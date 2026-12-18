@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""k4_switch_probe.py — M14 K4 context-switch probe.
+"""k4_switch_probe.py — K4 context-switch probe.
 
 The kernel side is `arch/dadao/kernel/k4_switch_selftest.c` (+ the register half
 in `k4_switch_asm.S`), built as a probe image with
@@ -715,7 +715,7 @@ def run_ra0_injection(rep: Report, name: str, rom: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="M14 K4 context-switch probe")
+    parser = argparse.ArgumentParser(description="K4 context-switch probe")
     parser.add_argument("--selfcheck", action="store_true",
                         help="prove the judging can fail (no build, no boot)")
     parser.add_argument("--inject", action="append", default=[], metavar="NAME",

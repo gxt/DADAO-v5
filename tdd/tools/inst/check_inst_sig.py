@@ -164,7 +164,7 @@ def run_image(task, cfg) -> dict:
     work.mkdir(parents=True, exist_ok=True)
     rec = {"image": img.path, "status": "PASS", "slots": len(img.slots),
            "exact": 0, "relation": 0, "problems": []}
-    # `tdd/inst` **不**用 `SIG_BEGIN` 预填（预填会改指令流，M16 周期基线不允许），
+    # `tdd/inst` **不**用 `SIG_BEGIN` 预填（预填会改指令流，周期基线不允许），
     # 且合法期望本身可为 `0x00000000deadbeef`（见 08 册 rol.t 两例）⇒ 解析必须
     # `sentinel=False`（`signature.py` 的 inst 口径）；「漏跑」由**静态派生**判
     # （`__NCHECK` 加一但无 `SIGUPD` ⇒ kind=unwritten），不靠哨兵猜。

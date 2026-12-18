@@ -1,23 +1,23 @@
-# DADAO SimRISC 0.5.4 — 合法性规则目录（M1）
+# DADAO SimRISC 0.5.4 — 合法性规则目录
 #
 # 来源：sdd/spec/ 规范文档（SimRISC-00~04）经 sdd/contracts/contract-isa.md 归一化投影，
-#       不从实现反推；M1 范围见 contract-isa.md §6/§7.4/§7.5 与附录 A。
+# 不从实现反推；范围见 contract-isa.md §6/§7.4/§7.5 与附录 A。
 #
 # 每条规则：
 #   id          : 稳定标识符
 #   fault       : 异常类型（ILLI/UNDI/MALIGN/IALIGN/RASOF/RASUF）
 #   kind        : 检查类型（static/dynamic）
 #   spec_cite   : 规范引用（只写章节号，不写行号）
-#   status      : active/deferred（deferred = 该特性属 M1 范围外，留后续阶段）
+# status : active/deferred（deferred = 该特性属范围外，留后续阶段）
 #   description : 规则描述
 #
 # 字段引用约定：description 中引用的寄存器字段名与 sdd/data/opcodes.yaml 的
 #   fields[].name 一致（例如块赋值目的字段为 rdhb/rbhb/rahb，而非 rdha/rbha）。
 #
 # 范围：
-#   - M1 指令 = contract-isa.md 附录 A.1~A.6；编码见 sdd/data/opcodes.yaml（231 条：
-#     155 条 M1 + 60 条 scope: fp + 11 条 scope: excluded + 1 条 scope: m3 + 4 条 scope: m8）
-#   - M1 范围外（deferred）：LR-SC 原子（SimRISC-12 LR-SC指令）、核芯功能扩展指令（SimRISC-11 核芯功能扩展指令）；
+# - 指令 = contract-isa.md 附录 A.1~A.6；编码见 sdd/data/opcodes.yaml（231 条：
+# 155 条 + 60 条 scope: fp + 11 条 scope: excluded + 1 条 scope: m3 + 4 条 scope: m8）
+# - 范围外（deferred）：LR-SC 原子（SimRISC-12 LR-SC指令）、核芯功能扩展指令（SimRISC-11 核芯功能扩展指令）；
 #     按 ADR-0004 D5 执行这些编码触发 ILLI；RF 浮点已实现（scope: fp，60 条）
 #   - SBZ 非零 → ILLI 由 ADR-0004 D5.3 冻结（架构自定义；spec 未规定 fault 类型）
 
@@ -95,7 +95,7 @@ rules:
       roundint 2（ftrnd/fornd 的目的 rfHB 翻转）、
       minmax 4（ftmin/ftmax/fomin/fomax 的目的 rfHB 翻转）、
       fma 2（ftfma/fofma 的目的 rfHA 翻转）、
-      rf 组内块复制 1（rf2rf 的目的 rfhb，`M13` 起；与 rd2rf 允许 rf0 作目的不同）。
+      rf 组内块复制 1（rf2rf 的目的 rfhb；与 rd2rf 允许 rf0 作目的不同）。
       **不适用（该指令无 rf 目的字段，rf 仅作源）**：rf2rd、st.t/st.o、stm.t/stm.o（-rf）；
       只读类 14 条（convert_f2i 8、classify 2、compare 4，目的均为 rd）亦无 rf 目的字段，不涉及。
       **例外（rf0 作目的合法）**：rd2rf（含 {rf0:rf0+immu6-1}，immu6≥2 允许）、

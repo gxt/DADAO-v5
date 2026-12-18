@@ -14,7 +14,7 @@
 #   .work/source/gem5/build/DADAO/gem5.opt
 #   .longrace/build/linux/vmlinux              （suite 节点腿 --reuse-kernel 的内核）
 #   .dadao/tests/linux-suite/image/ （Linux 套件引导镜像；049 落点）
-#   chipyard 运行库（ISS-m20-140）：libriscv.so / libdramsim.so / libatomic.so.1*
+# chipyard 运行库：libriscv.so / libdramsim.so / libatomic.so.1*
 #     主控机在 .work/conda/chipyard/{riscv-tools/lib,lib}；节点可能在树内
 # .conda-env/…⇒ 逐节点探测后落到该节点实际用的那个根。
 #   .dadao/cross-toolchain/{bin,lib,share/dadao}（默认同步；TOOLCHAIN=0 可跳过；
@@ -64,7 +64,7 @@ FILES=(
   ".work/build/qemu/qemu-system-dadao"
   ".work/source/gem5/build/DADAO/gem5.opt"
   # BootROM 是**生成物**且 `.dadao/` 被 gitignore：仓库同步带不过去，
-  # 不同步就会让节点用旧几何固件（ISS-m20-181）。
+  # 不同步就会让节点用旧几何固件。
   ".dadao/tests/bootrom/tiny/bootrom_tiny.bin"
   ".dadao/tests/bootrom/step5/bootrom_step5.bin"
   ".dadao/tests/bootrom/step5/bootrom_step5_inst.bin"
@@ -175,7 +175,7 @@ sync_one() {
         [ -d "$d" ] || { echo "  skip (missing dir): $d"; continue; }
         if [ "$DRY" = "1" ]; then echo "  [dry-run] rsync $d/ -> $host:$REMOTE_REPO/$d/"; continue; fi
         # 排除 atomic-install 的中断残留（`clang.tmp.<pid>` 之类，见过 2.4 GB）：
-        # 它们不是产物，同步过去只会拖慢节点（ISS-m20-180）。
+        # 它们不是产物，同步过去只会拖慢节点。
         if rsync -a --checksum --delete "${RSYNC_EXCLUDES[@]}" "$d/" "$host:$REMOTE_REPO/$d/" >/dev/null 2>&1; then
             echo "  synced dir: $d"
         else

@@ -76,7 +76,7 @@ component: it prints HEAD / commit count / cleanliness and exits non-zero unless
 the E1 invariant holds **and** the patch set, applied to the base in a scratch
 index, reproduces the source worktree path by path.  State alone is not enough:
 a clean ``base+1`` tree that is missing part of the master patch set used to
-pass (``ISS-m20-762``), so the content verdict is now part of E7.  It takes an
+pass , so the content verdict is now part of E7. It takes an
 optional component name (``--source-state <component>``) so a
 merge replay can check just the component it touched.  ``DADAO_SOURCE_ROOT``
 overrides the source root (private-tree checks); without it the root is exactly
@@ -463,7 +463,7 @@ def content_consistency_problems(
     check without per-file notices.
 
     Returns the problem strings (empty = OK); shared by ``check_patch_set``
-    (assertions ④/⑥) and ``--source-state`` (E7), ``ISS-m20-762``.
+    (assertions ④/⑥) and --source-state (E7), .
     """
     problems: list[str] = []
     with tempfile.TemporaryDirectory() as scratch:
@@ -510,7 +510,7 @@ def content_consistency_problems(
 
         # One `ls-files` + one `cat-file --batch` for the whole set: spawning
         # `cat-file` per path made the content check ~10 s on 12 sets
-        # (ISS-m20-762), so the blobs are fetched in a single process.
+        # , so the blobs are fetched in a single process.
         listed = subprocess.run(
             ["git", "-C", str(source), "ls-files", "-s", "-z", "--", *affected_paths],
             env=env, capture_output=True,
@@ -677,7 +677,7 @@ def check_patch_set(
         return
 
     # assertions 4 & 6: apply to the pinned base and compare content
-    # (shared with ``--source-state``, ISS-m20-762).
+    # (shared with --source-state).
     for problem in content_consistency_problems(
         label, entries, patches_dir, source, base, structure=True
     ):
@@ -742,7 +742,7 @@ def patch_count(component: dict) -> int:
 def source_state_verdict(
     label: str, source: Path, base: str, series_rel: str | None, patch_dir: str | None
 ) -> tuple[bool, int, bool, str, list[str], str]:
-    """E1 + content verdict for one patch set (``ISS-m20-762``).
+    """E1 + content verdict for one patch set .
 
     Returns ``(clean, count, expected, head, content_problems, porcelain)``.  Content is
     only compared when the state already holds (clean + ``base+expected``);
@@ -791,7 +791,7 @@ def report_source_state(
 def run_source_state(enabled: list[dict], root: Path) -> int:
     """E7: report the E1 invariant (clean + base+expected + **content**) per component.
 
-    ``ISS-m20-762``: clean + count alone let a base+1 tree that lacks part of the
+    : clean + count alone let a base+1 tree that lacks part of the
     master patch set pass (ics160 qemu: 66 vs 72 files), so the content check is
     now part of the verdict.  Problems are named on stderr; rc is non-zero.
     """

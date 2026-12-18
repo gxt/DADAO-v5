@@ -1,8 +1,8 @@
 schema = 2
 
 
-# busybox -- K6 (M14) user-space shell + core applets, statically linked
-# against musl (ADR-0052 D5 as revised 2026-11-17: M14 exit extends to K6).
+# busybox -- K6 user-space shell + core applets, statically linked
+# against musl (ADR-0052 D5 as revised 2026-11-17: exit extends to K6).
 # Version 1.38.0 was chosen by the user (2026-11-17); the pinned identity is the
 # 40-char commit, never the tag.
 #
@@ -52,7 +52,7 @@ shallow_ref = "1_38_0"
 # apply_series / make_patch / check_patch_tree; only the manifest paths move).
 patch_dir = "userland/busybox/patches"
 patch_series = "userland/busybox/series"
-role = "Linux user-space shell + core applets (M14 K6: static /init, sh + ls/cat/echo/mkdir/rm/cp/mv/grep/ps); minimal config in userland/busybox/config.min"
+role = "Linux user-space shell + core applets (K6: static /init, sh + ls/cat/echo/mkdir/rm/cp/mv/grep/ps); minimal config in userland/busybox/config.min"
 
 [[component.source]]
 name = "official"
