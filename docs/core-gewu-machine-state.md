@@ -30,7 +30,7 @@
 | `cfx_pmem` SRAM 寄存器面、DMA 引擎与完成状态 | `GewuFile` + `GewuPmem` | `sdd/spec/DADAO-12`「cfx_pmem - physical memory management」；`contract-see`「cfx_pmem DMA 控制/状态与中断面」 |
 | `cfx_blk` 几何/命令/中断面 | `GewuFile` + `GewuBlk`（预留） | `sdd/spec/DADAO-12`「cfx_blk - block device」；`contract-see`「cfx_blk（cfxha 33，块设备）」 |
 | 每源中断 pending/mask/ack、monitor 异步掩码、`cfx_hart` 异步帧 | `GewuFile` | `contract-see`「统一异步中断（测试机约定，hart-first）」「cfx_hart（cfxha 15，单 hart）」 |
-| 时间基状态与接口（tick 源未定）、`cycle` 读数 | `GewuTime` + `GewuFile` | `sdd/spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
+| 时间基状态与接口（tick 源 = 核 cycle）、`cycle` 读数 | `GewuTime` + `GewuFile` | `sdd/spec/DADAO-12`「cfx_time - 全局时间计数器」「cfx_hart - hart management」；`contract-see`「cfx_hart（cfxha 15，单 hart）」 |
 | UART32/UART33 寄存器面与中断面 | `GewuFile` + `GewuUart`（预留） | `sdd/spec/DADAO-12`「cfx_uart - uart」；`contract-see`「统一异步中断（测试机约定，hart-first）」 |
 
 ### 1.3 不归 Gewu
@@ -208,7 +208,7 @@
 **端口**：`timeValue`（out，64；来自计数寄存器 `count`）。
 **状态机**：无；自由运行计数器。
 **MCP 预算**：0（读数来自计数寄存器）。
-**参数**：`GewuTimeParams(cfxId, freq, tickSource)`；`tickSource = GewuTimeCoreCycle`（默认，每核时钟 1 count，保持历史行为）或 `GewuTimeDivider(n)`（每 n 拍 1 count 的专用计数器）。两种取值都不改变 `time_freq`/1 count = 1 ns 的软件口径；平台时钟不是 1 GHz 时须由平台改 `time_freq` 或选合适 divider。最终 tick 上游仍由用户裁定（第 10 节）。
+**参数**：`GewuTimeParams(cfxId, freq, tickSource)`；最终时间源定为核 cycle：`tickSource = GewuTimeCoreCycle`（每核时钟 1 count）。`GewuTimeDivider(n)`（每 n 拍 1 count 的专用计数器）仅保留为参数化备选，任何配置不启用。两种取值都不改变 `time_freq`/1 count = 1 ns 的软件口径；单 hart 下 `cfx_time_value` 与 `cfx_hart cycle` 同源同基准，多核共享时间基准后续处理（第 10 节）。
 
 ### 2.12 `GewuUart` / `GewuBlk` / `GewuLlc`（预留）
 
@@ -427,11 +427,10 @@
 
 - **中断收敛**：TIMER（源 cfxha 15）、PMEM_DMA（32）、BLK（33）、UART（61）各自有 `cg16 rc16` mask / `rc17` pending / `rc18` ack；monitor 的 `cg15 rc2` 是运行模式掩码；所有源合并为**一次** `cfx_hart` 异步进入。核只看到一根线：`intr.valid`/`intr.vector`/`intr.ack`，不接每个外设的独立中断。
 - **判定**：逐源 `(pending & ~源mask) != 0` 且当前运行模式 ≤ `cfx_hart cg15 rc14` 且当前 monitor `cg15 rc2[源cfxha] == 0`（timer 另需 `ENABLE=1`）；同一指令边界多源合并为一帧（`contract-see`「统一异步中断（测试机约定，hart-first）」）。
-- **时间基（实现默认 + 备选，最终上游仍待用户裁定）**：`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 共用 `GewuTime` 的计数器（tile 内实例化，`GewuFile` 只读 `timeValue`）；核不再直接驱动 `cfx_time`，也不持有架构时间状态（本地 `traceCycle` 只服务 trace/延迟测量）。
-  - **默认 `GewuTimeCoreCycle`**：每核时钟 1 count，保持既有仿真行为（`time_value` 与原核 `cycles` 同值）。
-  - **备选 `GewuTimeDivider(n)`**：每 n 拍 1 count 的专用计数器；适合平台参考时钟低于契约 1 GHz 基准时把 count 拉回原时间单位，或由平台自行提供计数使能。
-- **两种方案的影响**：默认方案无额外路由、仿真与历史读数一致；专用计数器把时间状态与核时钟解耦，但需要平台确定分频/`time_freq` 的对应关系，否则 1 count = 1 ns 的口径会漂移。`ADR-0069` D3 已写「时间基状态与接口（`GewuTime`，tick 源参数化）」，未指定 tick 上游；本实现保留两种参数，不替用户选定最终时间源。
-- **口径**：测试机 1 count = 1 ns，`time_freq` 以 Hz 表示；两种取值都不改变该软件口径。
+- **时间基（最终：核 cycle = `GewuTimeCoreCycle`）**：`cfx_time cg10 rc1 time_value` 与 `cfx_hart cg8 rc4 cycle` 共用 `GewuTime` 的计数器（tile 内实例化，`GewuFile` 只读 `timeValue`）；核不再直接驱动 `cfx_time`，也不持有架构时间状态（本地 `traceCycle` 只服务 trace/延迟测量）。
+  - **核 cycle（`GewuTimeCoreCycle`）**：最终时间源，每核时钟 1 count；单 hart 下 `cfx_time_value` 与 `cfx_hart cycle` 同源同基准，多核共享时间基准后续处理。
+  - **专用计数器（`GewuTimeDivider(n)`）**：参数化备选，仅保留接口，任何配置不启用（每 n 拍 1 count）。若启用会把时间状态与核时钟解耦，需要平台确定分频/`time_freq` 的对应关系，否则 1 count = 1 ns 的口径会漂移。
+- **口径与依据**：最终时间源已定为核 cycle；`GewuTime` 内部保留 tick 源参数化（`GewuTimeTickSource`），`ADR-0069` D3 的「tick 源参数化」接口不变。测试机 1 count = 1 ns，`time_freq` 以 Hz 表示。
 
 ## 11. 搬运清单与 RTL 对账
 
@@ -443,7 +442,7 @@
 | `WumingTlb` + `WumingTlbRules`（`WumingTlb.scala`） | `GewuTlb` + `GewuTlbRules` | I/D 两实例参数化；规则单副本 |
 | `WumingCache`（`WumingCache.scala`，只剩转发注释） | `GewuCache` + `GewuCacheArray`/`GewuCacheRefill`/`GewuCacheWriteback`/`GewuCacheMaint` | 阵列/填充/回写/维护分开（已完成） |
 | `WumingPmemDma`（已删除） | `GewuPmem`（`GewuPmem.scala`） | 字节搬运引擎与物理主口一起迁入 `dadao-gewu`，tile 实例化 |
-| `WumingCore.cycles` 时基（已删除） | `GewuTime`（`GewuTime.scala`，tick 源参数化） | 计数器归 tile；核只给 trace 拍号；来源见第 10 节 |
+| `WumingCore.cycles` 时基（已删除） | `GewuTime`（`GewuTime.scala`，tick 源 = 核 cycle） | 计数器归 tile；核只给 trace 拍号；来源见第 10 节 |
 | `WumingCore.CacheMaint` | `GewuCacheMaint` | 维护序列从核内移出 |
 | `WumingCore.pmemDma` 接线（已删除） | `GewuPmem` | 核只留 `io.pmem` 命令/状态线 |
 | `WumingCache.sHitWr` 与 `hitWr*` | 删除（已完成） | 命中在 `sS1` 用寄存器响应、store hit 同拍写一个 beat，不再有 store-only 寄存级 |
@@ -457,7 +456,7 @@
 - 8-beat 取指队列（`fetchDepth = 8` 及其 `qBeat`/`qData`/`qDesc`/预取状态）。
 - `WumingCache` 的 `sHitWr` 状态与 `hitWrWay`/`hitWrBeat`/`hitWrData` 寄存器（已删）。
 - `WumingCache` 的 `pre`/`pa` 输入、`preAbort`/`preCancel` 输出与 `sPreWaitPa` 状态（已删）。
-- `WumingCore` 内联的 `pmemDma` 引擎；`cycles` 时基接线是否移除随第 10 节时间源裁定。
+- `WumingCore` 内联的 `pmemDma` 引擎；`cycles` 时基接线（已移除，时间源 = 核 cycle）。
 
 ### 11.3 RTL 现状对账（机器可读）
 
@@ -507,7 +506,7 @@
 | pmem 命令寄存与引擎 `Decoupled` | `pmemCmdValidR` / `pmemCmdR`；`GewuPmem.start`（Flipped Decoupled）+ `respValidR` | GewuFile.scala / GewuPmem.scala |
 | 预留 LLC 维护边界（不实例化；Kaiwu 无系统 LLC） | `GewuLlcIO.maint`（Flipped Decoupled）+ 寄存 `done` | GewuPeripherals.scala |
 
-对照结论：TLB 与 cache 的阵列、填充/回写、维护命令已搬到 Gewu（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`/`GewuTlbAd`/`GewuCache*`），核只留 `req`/`resp` 与 `cfx5` 定序器；DMA 引擎已迁为 tile 侧 `GewuPmem`，时间基已迁为 tile 侧 `GewuTime`，核只保留命令/状态线与 trace 拍号（时间源见第 10 节）。
+对照结论：TLB 与 cache 的阵列、填充/回写、维护命令已搬到 Gewu（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`/`GewuTlbAd`/`GewuCache*`），核只留 `req`/`resp` 与 `cfx5` 定序器；DMA 引擎已迁为 tile 侧 `GewuPmem`，时间基已迁为 tile 侧 `GewuTime`，核只保留命令/状态线与 trace 拍号（时间源 = 核 cycle，第 10 节）。
 
 ## 12. 评测与定频方法
 
@@ -526,7 +525,7 @@
 5. `GewuTlb`/`GewuWalker`/`GewuTlbCmd`：匹配、走查、A/D、维护命令
 6. `GewuCache`/`GewuLlc`：VIPT 结构、填充/回写、维护
 7. `GewuPmem`/`GewuBlk`/`GewuUart`：物理主口、DMA 一致性、外设寄存器面
-8. `GewuTime`：时间源未定（核 `cycles` / 专用计数器）与 `cycle`/`time_value` 口径
+8. `GewuTime`：时间源定为核 cycle（`GewuTimeCoreCycle`；`GewuTimeDivider` 仅备选未启用）与 `cycle`/`time_value` 口径
 9. 三核参数面：wuming/wuqing/wuxing 的能力位
 10. wuming 重整：取指、寄存器端口、访存 MCP、简单指令拍数
 11. 维护命令与流水冲刷：术语、范围、失败语义
@@ -535,12 +534,12 @@
 
 ## 14. 待裁定
 
-共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。其中已定 5 项、待定 2 项。
+共 7 项（与任务书「待裁定」7 项、附录 A 的 7 项确认项分别计数）；`rf` 并入端口面，`PTE` 标为增补。其中已定 7 项、待定 0 项。
 
 1. **8-beat 删除后的取指（已定）**：选 0 项直接取指，无缓冲、每指令直接取指；实测相邻 EXEC Tiny 5–6 / Vast 6 拍/条（旧核内窗口口径；执行/写回 1 拍，取指往返 Tiny 2–3 / Vast I-cache 命中 2）。1 项无预取、2 项双缓冲、8-beat 队列只作对照。
 2. **寄存器端口面（已定）**：`rd`/`rf` 均 2R1W；`cs.n/z/p` 两次单读共 2 拍，`cs.eq/ne` 源与条件重合时 1 拍、否则 2 拍，`rrrr` 两个目的都非 `rd0` 时多一拍，`ftfma`/`fofma` 三源读多一拍；见第 5 节。
 3. **访存完成语义（已定）**：核 stall 到 `resp`；wuqing 用 `maxOutstandingLoads` 参数化。
-4. **时间基来源（待定；实现已默认核时钟并保留备选）**：`GewuTime` 默认 `GewuTimeCoreCycle`（每核时钟 1 count），备选 `GewuTimeDivider(n)`（专用计数器）；最终 tick 上游仍由用户裁定，两种方案的影响见第 10 节。
+4. **时间基来源（已定：核 cycle）**：`GewuTime` 的 `tickSource = GewuTimeCoreCycle`（每核时钟 1 count）；`GewuTimeDivider(n)`（专用计数器）仅保留为参数化备选，任何配置不启用；单 hart 下 `cfx_time_value` 与 `cfx_hart cycle` 同源同基准，多核共享时间基准后续处理。
 5. **本期范围（已定）**：`GewuUart`/`GewuBlk`/`GewuLlc` 只定义端口与参数，不实现数据面。
 6. **ADR 修订方式（已定）**：就地修订 `ADR-0069` D3 并保留修订记录。
 7. **增补：`PTE` 缓存（已定）**：按机型——Kaiwu-Tiny 无 PTW/MMU ⇒ 无 PTE 缓存；Kaiwu-Vast 的 `GewuPtw` 有独立 PTE 缓存（**2 组 × 8 路、PLRU、只叶子 PTE**，**不是 Rocket L2TLB**，无 non-leaf `pte_cache`/多级结构）。wuming/wuqing/wuxing 的核类型不改变该事实。
@@ -563,6 +562,6 @@
 2. `GewuCache` 的命中拍数允许回到 2–3 拍（不再追提前查表的 −2 拍）？
 3. 维护命令仍保持「写指令同步完成」，Gewu 内部多拍但不向软件暴露 busy/done？
 4. `GewuPmem`/`GewuBlk` 的物理主口不参与 cache 一致性，软件 `clean`/`invalidate` 责任写入规格？
-5. 时间基：tick 源未定（核 `cycles` 或专用计数器）；Gewu 只拥有时间状态与接口？
+5. 时间基（已定）：tick 源 = 核 cycle（`GewuTimeCoreCycle`；`GewuTimeDivider` 仅备选未启用）；Gewu 只拥有时间状态与接口。
 6. `GewuUart`/`GewuBlk`/`GewuLlc` 本期只定义端口/参数，不实现数据面？
 7. 修订就地写入 `ADR-0069` D3（保留修订记录），还是新立 ADR？

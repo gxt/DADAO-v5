@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
 new file mode 100644
-index 0000000..b0b2d6e
+index 0000000..3d239cd
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,56 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_time`'s per-system global time counter.
@@ -15,12 +15,13 @@ index 0000000..b0b2d6e
 +//
 +// The tick source is a build-time choice, not a software-visible one:
 +//
-+//   * `GewuTimeCoreCycle` (default) advances one count per core clock, which is
-+//     the historical behaviour (`cfx_time_value` == the old core `cycles`);
-+//   * `GewuTimeDivider(n)` advances one count every `n` clocks, i.e. a dedicated
-+//     counter derived from the clock.  A platform whose reference clock is not
-+//     the contract's 1 GHz base must either pick the divider that restores the
-+//     unit or supply its own tick; `time_freq` stays the platform constant.
++//   * `GewuTimeCoreCycle` — the machine time source: one count per core clock,
++//     so `cfx_time_value` and `cfx_hart cycle` share the core cycle base;
++//   * `GewuTimeDivider(n)` — parameterised alternative, not selected by any
++//     machine configuration: one count every `n` clocks, a dedicated counter
++//     derived from the clock.
++//
++// `time_freq` stays the platform constant.
 +//
 +// The counter has no compare, no interrupt and no write path; `cfx_time` is
 +// read-only (`DADAO-12「cfx_time - 全局时间计数器」`).
@@ -31,9 +32,9 @@ index 0000000..b0b2d6e
 +import chisel3.util._
 +
 +sealed trait GewuTimeTickSource
-+/** One count per core clock: the simulation/test-machine default. */
++/** One count per core clock: the machine time source. */
 +case object GewuTimeCoreCycle extends GewuTimeTickSource
-+/** One count every `divider` clocks: a dedicated counter derived from the clock. */
++/** One count every `divider` clocks: alternative dedicated counter, not selected by any configuration. */
 +final case class GewuTimeDivider(divider: Int) extends GewuTimeTickSource {
 +  require(divider >= 1, "GewuTime: the divider must be at least one clock")
 +}

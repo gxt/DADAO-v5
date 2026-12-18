@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WumingConfigs.scala b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
 new file mode 100644
-index 0000000..57debcb
+index 0000000..d337d71
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WumingConfigs.scala
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,187 @@
 +// See LICENSE for license details.
 +//
 +// Wuming (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
@@ -156,7 +156,8 @@ index 0000000..57debcb
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,
-+    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)))) ++
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)),
++    timeTickSource = gewu.GewuTimeCoreCycle)) ++
 +  new chipyard.config.AbstractConfig)
 +
 +class WumingVastConfig extends WumingVastBaseConfig(true)

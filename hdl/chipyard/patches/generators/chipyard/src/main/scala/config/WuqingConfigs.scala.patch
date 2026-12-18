@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..6d18567
+index 0000000..0d8fa37
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,163 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
@@ -150,7 +150,8 @@ index 0000000..6d18567
 +    bootromBase = WumingVastAddressMap.bootROMBase,
 +    bootromSize = WumingVastAddressMap.bootROMSize,
 +    paRamBase = WumingVastAddressMap.paRamBase,
-+    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)))) ++
++    paRamSize = (if (withPaRam) WumingVastAddressMap.paRamSize else BigInt(0)),
++    timeTickSource = gewu.GewuTimeCoreCycle)) ++
 +  new chipyard.config.AbstractConfig)
 +
 +class WuqingVastConfig extends WuqingVastBaseConfig(true)

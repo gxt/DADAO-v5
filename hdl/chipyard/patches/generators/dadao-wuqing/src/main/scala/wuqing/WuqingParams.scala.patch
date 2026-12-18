@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..6db2cc5
+index 0000000..955170d
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,555 @@
+@@ -0,0 +1,557 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" core parameters.
@@ -136,7 +136,9 @@ index 0000000..6db2cc5
 +  /** cfx_power's 8 KiB SRAM second block (Vast only). */
 +  powerBase: Option[BigInt] = None,
 +  powerSize: Option[BigInt] = None,
-+  /** `cfx_time` tick source (`GewuTime` counter). */
++  /** `cfx_time` tick source (`GewuTime` counter): the machine time source is
++    * `GewuTimeCoreCycle`; `GewuTimeDivider(n)` is an alternative, not selected
++    * by any configuration. */
 +  timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle,
 +  /** Vast direct semihosting answer channel (`contract-semihosting`). */
 +  semiHostDirect: Boolean = false,

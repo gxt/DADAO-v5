@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..b6b4986
+index 0000000..fdeeb30
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,233 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile shell.
@@ -171,9 +171,10 @@ index 0000000..b6b4986
 +  val semi = outer.semi.module
 +
 +  // Architectural time base (`cfx_time` / `cfx_hart cycle`): a bus-side
-+  // `GewuTime` counter, not the core's own cycle.  The default tick is one
-+  // count per core clock; `WumingParams.timeTickSource` selects the dedicated
-+  // divider form instead (`GewuTimeTickSource`).
++  // `GewuTime` counter, not the core's own cycle.  The machine time source is
++  // the core cycle (`GewuTimeCoreCycle`); `WumingParams.timeTickSource` keeps
++  // the divider alternative (`GewuTimeTickSource`), which no configuration
++  // selects.
 +  private val gewuParams = WumingGewuParams(outer.wumingTileParams.wumingParams)
 +  val timeGen: Option[GewuTime] =
 +    if (outer.wumingTileParams.wumingParams.useVM)

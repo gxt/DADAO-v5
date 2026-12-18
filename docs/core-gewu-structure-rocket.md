@@ -83,7 +83,7 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 
 - **Rocket 对照**：`CSR.scala` 的寄存器面读组合、写在时钟沿提交；`reg_cycle`/`reg_instret` 是自由运行计数器寄存器；中断 pending/mask 为寄存状态（`reg_mip`/`interrupts`）。Rocket 的 TileLink 客户端与从设备边界统一使用 `Decoupled` A/D 通道与 `Valid` 响应；外设输出与中断状态在寄存器后参与合并。
 - **`GewuPmem`**：`start`/`src`/`dst`/`size`/`dir` 与 `GewuFile` 命令寄存器之间加寄存/握手边界（`GewuFile` 的命令输出寄存，`GewuPmem` 在 `start` 接受拍捕获 `srcR`/`dstR`/`sizeR`/`idx`）；`busy`/`done`/`error` 全部从寄存器输出（保持单拍 `done`/`error` 脉冲、`BUSY` 期间写忽略、`DONE/ERROR` W1C 语义）；TileLink A 通道只由寄存状态驱动，D 通道响应先入寄存器再推进状态。搬运仍是 MCP（按 `size` 正比），不参与 cache 一致性。
-- **`GewuTime`**：`timeValue` 从计数寄存器输出（可选再加输出寄存边界），`cfx_time`/`cfx_hart cycle` 通过 `GewuFile` 组合读计数器寄存器；tick 源保持参数化（`GewuTimeCoreCycle` 默认、`GewuTimeDivider(n)` 备选），最终上源仍按既有待裁定项处理，本册不替用户裁定时间源。无 MCP，计数固定每拍/每 divider 拍。
+- **`GewuTime`**：`timeValue` 从计数寄存器输出（可选再加输出寄存边界），`cfx_time`/`cfx_hart cycle` 通过 `GewuFile` 组合读计数器寄存器；tick 源定为核 cycle（`GewuTimeCoreCycle`），`GewuTimeDivider(n)` 仅保留为参数化备选、任何配置不启用。无 MCP，计数固定每拍加 1。
 - **`GewuUart`（预留）**：端口仍为 `exist`/`regs[2][64]`/`regsWrite*`/`irqMask`/`irqPending`/`irqAck`/`irqEvent`；目标形态为寄存器写经寄存提交、`regs`/`irqMask` 寄存输出、平台中断事件先经同步/寄存级再进 `GewuFile` pending（跨时钟域同步留在平台外设壳，不在 Gewu 核心内建异步 FIFO）；数据面 TX/RX 本期不实现，仍只定义端口/参数。
 - **`GewuBlk`（预留）**：`exists`/几何/命令/状态/中断端口不变；目标形态为 `cmdOp`/`start` 与地址/长度经命令寄存器 + `Decoupled`/握手捕获，`busy`/`done`/`error`/`errCode` 寄存输出，`irqEvent` 同步/寄存后进 pending；实现时状态机按 `sIdle`/`sInfo`/`sRead`/`sWrite`/`sFlush`/`sDone`，搬运为 MCP；本期仍只定义端口/参数与布局常量，不实现数据面。
 - **`GewuLlc`（预留）**：`maint` 改为 `Decoupled`/`Valid` 边界（`valid`/`op`/`addr`/`size` 入寄存器，`done` 寄存输出），`stat` 的命中/缺失/回写计数为寄存计数；无 `cfx` 映射，维护/统计按 LLC 行操作（MCP，预算不设固定值）；本期仍只定义端口/参数。
@@ -113,7 +113,7 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 | `GewuCacheWriteback` | Gewu 缓存子引擎 | `NBDcache.scala` 的 `s_writeback_req`/`s_writeback_resp` 与 `release` 写回通道 | `start` 寄存捕获行基址与行数据；TL A 请求由寄存状态发出；D 响应寄存；`done`/`error` 寄存输出 | 8 beat 行回写（MCP，含总线延迟） | MCP（失败保留行与脏位并报错） |
 | `GewuCacheMaint` | Gewu 缓存子引擎 | `NBDcache.scala` 的 probe/release/meta 操作与 `ICache.scala` 的失效/维护动作（Rocket `CSR.scala` 的 `flush` 控制由核发起） | `maint.cmd` 寄存接受；`arr.read`/`arr.tagWrite` 由寄存扫描索引驱动；单行/区间/全部三档；脏项写回经寄存 `wb.start`/`wb.done`；`done`/`error`/`errorAddr` 寄存输出 | 单行 2 拍查表 + 必要时 8 beat 回写；扫描每项 2 拍；对外同步完成 | MCP（内部多拍扫描/回写，外部无 busy/done） |
 | `GewuPmem` | Gewu 外设 | `CSR.scala` 的寄存器/状态提交与 `TileLink` 主口 `Decoupled` A/D 通道 | `GewuFile` 命令输出寄存、`GewuPmem` 在 `start` 捕获 `src/dst/size/idx`；TL A 由寄存状态发出、D 响应寄存；`busy`/`done`/`error` 寄存输出 | 多拍 MCP：每 8 B 目标 beat 一次读 + 按需源 beat 读 + 一次写，随 `size` 线性增长 | MCP（`start`/`busy`/`done`/`error`；不参与 cache 一致性） |
-| `GewuTime` | Gewu 时间基 | `CSR.scala` 的 `reg_cycle`/`reg_instret` 自由运行计数寄存器 | `timeValue` 从计数寄存器输出；`GewuFile` 组合读计数器寄存器；tick 源参数化（`GewuTimeCoreCycle`/`GewuTimeDivider`） | 固定拍：每核时钟或每 divider 拍加 1；无 compare/中断 | 无 MCP |
+| `GewuTime` | Gewu 时间基 | `CSR.scala` 的 `reg_cycle`/`reg_instret` 自由运行计数寄存器 | `timeValue` 从计数寄存器输出；`GewuFile` 组合读计数器寄存器；tick 源 = 核 cycle（`GewuTimeCoreCycle`；`GewuTimeDivider` 备选未启用） | 固定拍：每核时钟加 1；无 compare/中断 | 无 MCP |
 | `GewuUart` | Gewu 外设（预留） | `CSR.scala` 的寄存器面与中断 pending/mask 寄存、Rocket 外设 `Decoupled`/`Valid` 端口形态 | 端口 `exist`/`regs[2][64]`/`regsWrite*`/`irqMask`/`irqPending`/`irqAck`/`irqEvent`；写提交与输出寄存，`irqEvent` 同步/寄存后进 pending；TX/RX 不实现 | 寄存器读写固定 1 拍；数据面本期无 | 无 MCP（纯寄存器+中断壳，预留） |
 | `GewuBlk` | Gewu 外设（预留） | `CSR.scala` 的寄存器面与中断 pending/mask 寄存、Rocket 外设 `Decoupled`/`Valid` DMA 端口形态 | `GewuBlkIO` 与 `GewuBlkLayout` 现有端口；命令/地址/长度寄存捕获，`busy`/`done`/`error`/`errCode` 寄存输出，`irqEvent` 同步后再进 pending；数据面不实现 | 寄存器 1 拍；实现时扇区传输为 MCP（`sIdle`/`sInfo`/`sRead`/`sWrite`/`sFlush`/`sDone`） | 本期无；实现时为 MCP（预留） |
 | `GewuLlc` | Gewu 系统 LLC（预留） | `CSR.scala` 的寄存状态/中断合并形态与 TileLink `Decoupled`/`Valid` 维护端口 | `GewuLlcIO` 的 `maint.valid/op/addr/size/done` 与 `stat.*`；目标为 `Decoupled`/`Valid` 维护输入与寄存 `done`/统计计数；无 cfx | 按 LLC 行操作，预算不设固定值 | MCP（按行维护，预算由系统缓存参数定；本期只定义） |
@@ -134,7 +134,7 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 | 006 规格（`docs/core-gewu-machine-state.md`） | `Gewu` 非流水级；cache 命中固定 3 拍；PTE 缓存 2×8 PLRU、只叶子；walk 经 `GewuPtw` 仲裁页表端口；维护同步完成；`MemUnit` stall 到 `resp` | 保持功能边界与语义、维护同步完成与单 outstanding；新增模块内部 `s1/s2` 寄存、引擎请求/响应寄存、TLB 查表寄存边界、PTE 缓存命中寄存级、`GewuFile` 副作用寄存/握手、外设输出寄存与中断同步、`MemUnit.resp` 寄存；cache 命中拍数允许按结构实测（建议 3–4 拍）并在实现任务回填 |
 | 007 PTW 拆分实现（`GewuTlb`/`GewuWalker`/`GewuTlbCmd`/`GewuTlbAd`/`GewuPtw`） | walker 的 `l1PaNow` 直接由活的 `io.ptbr` 计算；`mem.req` 由 `sL1Req`/`sL2Req` 组合驱动；PTE 缓存 `l1Hit`/`l2Hit` 由该组合地址查；`GewuTlbAd.mem.req` 的 `wdata` 由 `orValue(cur,...)` 组合生成；`GewuPtw` 组合 mux walker/A-D；`GewuPtw.req`/`resp` 已有寄存 | walker 加 `walkCtx` 寄存器；PTE 缓存查 tag/PLRU 与命中判断分寄存级；walker 出口加 `memReq` 寄存/Queue，A-D 的 Get/Put 独立请求寄存器，walker/A-D 的 `mem.resp` 寄存；`GewuTlb` 查表请求/响应寄存边界；`GewuPtw` 仅仲裁寄存请求；PTE 读与 A-D 是否共用 cache 队列列入第 8 节待确认 |
 | 008 Cache 拆分实现（`GewuCache`/`GewuCacheArray`/`Refill`/`Writeback`/`Maint`） | 命中固定 3 拍（`sIdle`/`sLook`/`sResp`）；`takePtw`/`takeCore` 接受后把 `takeBits` 组合写入 `reqAddr` 等，`ownReadSet` 用 `takeBits.vaddr`；`array.io.read.set` 由该组合量直接驱动；`victimLine`/`refill.line` 组合回写阵列与响应；`maint.io.start.bits := io.maint.cmd.bits` 同拍；`writeback.start.bits.line` 来自组合 `victimLine`；`respond` 在状态拍组合输出 `io.core.resp`/`io.ptw.resp` | 加 `s1_req`/`s1_valid` 接收寄存器与 `s2` 比较/响应寄存器；阵列/tag 读只由 `s1` 寄存器驱动；响应再寄存；`Refill`/`Writeback`/`Maint` 各自 `Decoupled` 请求与寄存 `done`/`line`/`error`；维护命令先寄存再扫描；没有从 `ptw`/`core` 请求或引擎输出到核 `memData` 的组合直连 |
-| 009 外设搬迁实现（`GewuPmem`/`GewuTime`/`GewuUart`/`GewuBlk`/`GewuLlc`/`WumingMemUnit`/核） | `GewuPmem` 的 `start`/`src`/`dst`/`size`/`dir` 从 `GewuFile` 寄存器直入，`busy`/`done`/`error` 为寄存器/脉冲（`donePulse`/`errPulse`）；`GewuTime.timeValue` 直接输出计数寄存器；`GewuUart`/`GewuBlk`/`GewuLlc` 只定义 IO/参数/布局；`WumingMemUnit` 的 `resp`/`exc` 由 cache/直接 TL 响应组合驱动；核 `memData := dataRespBeat` 同拍捕获；`GewuFile` 的 `trapNum`/`syncNum` CE 与帧写由核 `io.excp.valid` 同拍驱动；`redirect` 组合输出 | 外设命令/状态加寄存或 `Decoupled`/`Valid` 边界，输出寄存；中断事件同步/寄存后进 pending；`WumingMemUnit.resp`/`exc` 寄存输出；`memData` 从寄存响应捕获；`GewuFile` 异常/`escape` 输入寄存或握手、计数器 CE/帧/`redirect` 从寄存事件驱动；时间源参数化与既有待裁定项不变 |
+| 009 外设搬迁实现（`GewuPmem`/`GewuTime`/`GewuUart`/`GewuBlk`/`GewuLlc`/`WumingMemUnit`/核） | `GewuPmem` 的 `start`/`src`/`dst`/`size`/`dir` 从 `GewuFile` 寄存器直入，`busy`/`done`/`error` 为寄存器/脉冲（`donePulse`/`errPulse`）；`GewuTime.timeValue` 直接输出计数寄存器；`GewuUart`/`GewuBlk`/`GewuLlc` 只定义 IO/参数/布局；`WumingMemUnit` 的 `resp`/`exc` 由 cache/直接 TL 响应组合驱动；核 `memData := dataRespBeat` 同拍捕获；`GewuFile` 的 `trapNum`/`syncNum` CE 与帧写由核 `io.excp.valid` 同拍驱动；`redirect` 组合输出 | 外设命令/状态加寄存或 `Decoupled`/`Valid` 边界，输出寄存；中断事件同步/寄存后进 pending；`WumingMemUnit.resp`/`exc` 寄存输出；`memData` 从寄存响应捕获；`GewuFile` 异常/`escape` 输入寄存或握手、计数器 CE/帧/`redirect` 从寄存事件驱动；时间源参数化与已定核 cycle 口径不变 |
 
 ## 5. 拆分任务与回归判据
 
@@ -167,7 +167,7 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 | 2.8 子引擎 | `GewuCacheArray`/`GewuCacheRefill`/`GewuCacheWriteback`/`GewuCacheMaint`/`GewuTlbAd` 各加寄存请求/响应边界；状态列表按实现更新 | 改端口、状态与 MCP |
 | 2.9 GewuLlc | 维护端口 `Decoupled`/`Valid` 与寄存 `done`/统计；仍无 cfx、只定义不实现 | 改预留端口口径 |
 | 2.10 GewuPmem | 命令输出寄存、`start` 捕获、TL 请求/响应寄存、`busy`/`done`/`error` 寄存；DMA 一致性与 MCP 语义不变 | 改端口与拍型 |
-| 2.11 GewuTime | `timeValue` 从计数寄存器输出；tick 源参数化与「时间源待用户裁定」不改 | 仅补输出寄存口径 |
+| 2.11 GewuTime | `timeValue` 从计数寄存器输出；tick 源参数化与已定核 cycle 口径（`GewuTimeCoreCycle`，`GewuTimeDivider` 仅备选未启用）不改 | 仅补输出寄存口径 |
 | 2.12 GewuUart / GewuBlk / GewuLlc（预留） | 补目标输出寄存、命令握手与中断同步级；本期仍只定义端口/参数，不实现数据面 | 改预留形态说明 |
 | 3. 三核参数面 | 参数与目标能力位不变；备注 wuming 单 outstanding 的寄存实现不扩展 MSHR/多 walk | 备注，不改参数表 |
 | 6. 访存与 MemUnit | `WumingMemUnit` `req` 寄存、`resp`/`exc` 增加输出寄存；`memData` 从寄存响应捕获；cache 命中拍数按实现回填；stall 到 `resp` 不变 | 改端口、拍数表与实现事实 |
@@ -184,7 +184,7 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 3. **`GewuCache`：两级读/比较/响应与独立引擎**：`s1_req`/`s2`、阵列/tag 读、`resp` 寄存；refill/writeback/maint 各自请求寄存器与仲裁；单 outstanding 与命中拍数取舍。
 4. **`GewuPtw`：走查上下文、页表端口与 PTE 缓存**：`walkCtx` 寄存；walker 出口 Queue 与 A-D 独立 `Decoupled` 请求；TLB 查表寄存边界；PTE 缓存 2×8 PLRU 只叶子与寄存级命中；与 Rocket L2TLB 的异同边界。
 5. **`GewuFile`：组合读与寄存副作用**：寄存器读译码；异常/`escape` 输入寄存或握手；计数器 CE/帧/`redirect` 提交；异步中断 pending/ack 同步。
-6. **外设与时间模块**：`GewuPmem`/`GewuTime`/`GewuUart`/`GewuBlk`/`GewuLlc` 的 `Decoupled`/`Valid`、输出寄存、中断同步；DMA 一致性与时间源待裁定边界。
+6. **外设与时间模块**：`GewuPmem`/`GewuTime`/`GewuUart`/`GewuBlk`/`GewuLlc` 的 `Decoupled`/`Valid`、输出寄存、中断同步；DMA 一致性与时间源（核 cycle）边界。
 7. **核侧接入：`WumingMemUnit`/LSU 与 `memData`**：请求/响应全寄存；`memData` 捕获来自寄存响应；`ras/memData` 路径与 `ip` 异常事件边界。
 8. **MCP 与固定拍流水口径**：哪些是固定拍（cache 命中、TLB 查表、寄存器读、计数），哪些是 MCP（walk、fill、writeback、maint、A/D 回写、DMA、访存）；同步完成维护命令的内部多拍边界；与既有规格/实现的差异。
 9. **拆分实施与回归判据**：PTW（016）→ Cache（017）→ 其余模块与核接入（018）→ 时序与板上（019）；每件验收、回归集与可达 FAIL。
@@ -195,4 +195,4 @@ Vast 50 MHz 约束（20 ns）下，Gewu 现有 RTL 的最差路径落在跨模�
 
 1. **GewuCache 流水形态（规格待裁定）**：是否引入与 Rocket 相同的两级 `s1/s2` 流水，还是只加请求/响应寄存边界（wuming 单 outstanding 下不出多请求）。本册默认按 Rocket 两级形态设计；只加边界可少 0–1 拍命中延迟，但跨模块组合锥的切断深度较浅。需用户确认后由 017 落地。
 2. **GewuPtw 的 PTE 读 / A-D 是否共用 GewuCache 同一请求队列（规格待裁定）**：Rocket PTW 经 `HellaCache` 同口；本册默认 walker 与 A-D 各自独立 `Decoupled` 请求、在 `GewuPtw` 仲裁后共用 `GewuCache.ptw` 寄存请求口。若要求两条独立队列，需增加 cache 侧第二请求寄存器/仲裁级。
-3. **结构重整的拍数后果（需确认，非语义变更）**：cache 命中从固定 3 拍可能变为 3–4 拍（由实现实测）；PTW walk、TLB 查表、A-D 回写、维护命令、`WumingMemUnit` 访问与异常/`escape` 入口分别增加寄存边界拍数。请确认接受这些延迟以换取跨模块路径切断与 50 MHz 收敛；本册不改变 `docs/core-gewu-machine-state.md` 的既有语义口径与时间源待裁定项。
+3. **结构重整的拍数后果（需确认，非语义变更）**：cache 命中从固定 3 拍可能变为 3–4 拍（由实现实测）；PTW walk、TLB 查表、A-D 回写、维护命令、`WumingMemUnit` 访问与异常/`escape` 入口分别增加寄存边界拍数。请确认接受这些延迟以换取跨模块路径切断与 50 MHz 收敛；本册不改变 `docs/core-gewu-machine-state.md` 的既有语义口径与已定时间源口径（核 cycle）。

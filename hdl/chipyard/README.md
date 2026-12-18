@@ -164,14 +164,11 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1
 
 ## cfx_time 的寄存器面
 
-- **面**：`DADAO-12「cfx_uart - uart」` —— `cg10 rc0 = time_freq`（RO，测试机 1 GHz ⇒ 1 count =
+- **面**：`DADAO-12「cfx_time - 全局时间计数器」` —— `cg10 rc0 = time_freq`（RO，测试机 1 GHz ⇒ 1 count =
   1 ns，`contract-see「cfx 与权限」`）、`cg10 rc1 = time_value`（RO，64 位自由运行）、
   `rc2`–`rc63` 保留（读写 ⇒ `CFXREG`）。**没有中断**：per-hart 的比较/`TIMER`
   仍在 `cfx_hart`，本 cfx 不 arming、不比较、不投递。
-- **实现方式 = 计数器不是 cfx 状态**：`GewuTimeParams(cfxId, freq)` 只带频率常量；
-  `time_value` 由核经 `GewuFileIO.time.timeValue` 注入（`WumingCore` 用与
-  `cfx_hart cg8 rc2 cycle` **同一个** `cycles` 计数器 ⇒ 「同基准、单 hart 下读数
-  相等」是构造性的）。Tiny 不实例化（`time = None` ⇒ 行 `CFXREG`、无端口无触发器）。
+- **实现方式 = 计数器不是 cfx 状态**：`GewuTimeParams(cfxId, freq, tickSource)` 带频率常量与 tick 源；`GewuTime` 在 tile 内实例化并把计数器的 `timeValue` 注入 `GewuFile`，`WumingCore`/`WuqingCore` 只经 `io.timeValue` 接线。**时间源定为核 cycle（`GewuTimeCoreCycle`）**：每核时钟 1 count，单 hart 下 `cfx_time_value` 与 `cfx_hart cg8 rc4 cycle` 同源同基准，多核共享时间基准后续处理；`GewuTimeDivider(n)` 仅保留为参数化备选，任何配置不启用。Tiny 不实例化（`time = None` ⇒ 行 `CFXREG`、无端口无触发器）。
 - **权限面**：`cfx_time` 打开 `commonRows`（`cg0`–`cg2` 模式行、`cg3 rc12`、
   `cg4`/`cg6`…），U/S 的两轴判定才有行可开（`DIV-09` 的 cfx34 部分由此关闭）；
   与 QEMU/gem5「每个 cfx 都有通用 `cg0`–`cg7` 面」一致。

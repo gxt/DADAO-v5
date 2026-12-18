@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..03cfb81
+index 0000000..34b1181
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2667 @@
+@@ -0,0 +1,2668 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -408,10 +408,10 @@ index 0000000..03cfb81
 +  * Only two read-only registers: `cg10 rc0` = `time_freq` (the machine's
 +  * counting frequency in Hz) and `cg10 rc1` = `time_value` (free-running
 +  * 64-bit count).  The counter itself is **not** state of this module: like
-+  * `cycle`, it is an architectural time input driven by the core, because the
-+  * same time base also serves `cfx_hart cg8 rc4` (`contract-see`「cfx 与权限」: 1 count =
-+  * 1 ns on the test machine, `cfx_time_value` and the single hart's `cycle`
-+  * read the same value).
++  * `cycle`, it is an architectural time input supplied by the tile's `GewuTime`,
++  * because the same time base also serves `cfx_hart cg8 rc4`
++  * (`contract-see`「cfx 与权限」: 1 count = 1 ns on the test machine,
++  * `cfx_time_value` and the single hart's `cycle` read the same value).
 +  *
 +  * There is **no** `timer_cmp`/`timer_ctrl` and **no** interrupt here: the
 +  * per-hart compare/interrupt is `cfx_hart`'s .  `freq` is a machine
@@ -861,7 +861,8 @@ index 0000000..03cfb81
 +  // ---- `cfx_time` state (`DADAO-12`「cfx_time - 全局时间计数器」) --------------------------------
 +  //
 +  // `time_value` is **not** cfx state: it is the per-system global count, an
-+  // architectural time input driven by the core (the same base as `cycle`).
++  // architectural time input supplied by the tile's `GewuTime` (the same base
++  // as `cycle`).
 +  // The group is absent on a machine without `cfx_time` (Kaiwu-Tiny), so Tiny
 +  // neither sees these ports nor pays for the flops.
 +  val time: Option[TimeState] = gp.time.map(_ => new TimeState(gp.dataBits))

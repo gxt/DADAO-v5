@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 new file mode 100644
-index 0000000..7e57a86
+index 0000000..96ba0de
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala
 @@ -0,0 +1,684 @@
@@ -128,9 +128,9 @@ index 0000000..7e57a86
 +  // (`spec/Kaiwu「cfx 与权限」`).  Tiny leaves both None ⇒ no second block.
 +  powerBase: Option[BigInt] = None,
 +  powerSize: Option[BigInt] = None,
-+  // `cfx_time`'s tick source: the test machine keeps one count per core clock
-+  // (the historical behaviour); a dedicated divider is the alternative form
-+  // (`GewuTimeTickSource`).  The choice is a machine parameter, not a
++  // `cfx_time`'s tick source: the machine time source is the core cycle
++  // (`GewuTimeCoreCycle`); `GewuTimeDivider(n)` is the alternative form
++  // (`GewuTimeTickSource`) and no configuration selects it.  Not a
 +  // software-visible register.
 +  timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle
 +)
