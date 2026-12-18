@@ -2273,6 +2273,7 @@ asm	tdd/inst/06-control-flow/br.n_riii_rd.S	TEST_BR1	7, br.n, rd5, 0x00000000FFF
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	TEST_BR1	8, br.n, rd5, 0x7FFFFFFFFFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	TEST_BR1       10, br.n, rd0, 0xFFFFFFFFFFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0xFFFFFFFFFFFFFFFF, CFXMEM, 0x68060000	1
+asm	tdd/inst/06-control-flow/br.n_riii_rd.S	TEST_FAULT_CF1      15, rd1, 0xFFFFFFFFFFFFFFFF, CFXMEM, 0x6805FFFF	1
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.n_riii_rd.S	__CHECK_RD         11, rd24, (ENTRY + 0x1600)	1
@@ -2286,13 +2287,14 @@ asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_BR2            6, br.ne, rd0, 
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_BR2            7, br.ne, rd5, 0x0000000000000042, rd6, 0x8000000000000042, 1	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_BR2            8, br.ne, rd5, 0x0123456789ABCDEF, rd5, 0x0000000000000000, 0	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_BR2            9, br.ne, rd0, 0xFFFFFFFFFFFFFFFF, rd0, 0x0000000000000000, 0	1
-asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_FAULT_BR2      14, br.ne, rd5, 0x42, rd6, 0x99, UNDI, __rsvd14	1
+asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	TEST_FAULT_BR2      15, br.ne, rd5, 0x42, rd6, 0x99, UNDI, __rsvd15	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD          2, rd24, 1	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         10, rd24, (ENTRY + 0x1400)	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         11, rd24, (ENTRY + 0x800)	1
 asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         12, rd24, (ENTRY + 0x1B00)	1
-asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         13, rd24, (ENTRY + 0x1C00)	1
+asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         13, rd24, (ENTRY + 0x1C10)	1
+asm	tdd/inst/06-control-flow/br.ne_rrii_rd.S	__CHECK_RD         14, rd24, (ENTRY + 0x3BFC)	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1	3, br.nn, rd5, 0x0000000000000000, 1	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1	4, br.nn, rd5, 0x7FFFFFFFFFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1	5, br.nn, rd5, 0xFFFFFFFFFFFFFFFF, 0	1
@@ -2301,6 +2303,7 @@ asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1	7, br.nn, rd5, 0x00000000F
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1	8, br.nn, rd5, 0x0000000000000001, 1	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_BR1       10, br.nn, rd0, 0xFFFFFFFFFFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0x0000000000000001, CFXMEM, 0x69060000	1
+asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	TEST_FAULT_CF1      15, rd1, 0x0000000000000001, CFXMEM, 0x6905FFFF	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nn_riii_rd.S	__CHECK_RD         11, rd24, (ENTRY + 0x1600)	1
@@ -2314,6 +2317,7 @@ asm	tdd/inst/06-control-flow/br.np_riii_rd.S	TEST_BR1	6, br.np, rd5, 0x000000000
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	TEST_BR1	7, br.np, rd5, 0x00000000FFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	TEST_BR1       9, br.np, rd0, 0xFFFFFFFFFFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	TEST_FAULT_CF1      13, rd1, 0x0000000000000000, CFXMEM, 0x6D060000	1
+asm	tdd/inst/06-control-flow/br.np_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0x0000000000000000, CFXMEM, 0x6D05FFFF	1
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.np_riii_rd.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1
@@ -2327,6 +2331,7 @@ asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	TEST_BR1_RB	6, br.nz, rb5, 0x800000
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	TEST_BR1_RB	7, br.nz, rb5, 0x00000000FFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	TEST_BR1_RB       9, br.nz, rb0, 0xFFFFFFFFFFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	TEST_FAULT_CF1      13, rb1, 0x0000000000000001, CFXMEM, 0x73060000	1
+asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	TEST_FAULT_CF1      14, rb1, 0x0000000000000001, CFXMEM, 0x7305FFFF	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rb.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1
@@ -2340,6 +2345,7 @@ asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	TEST_BR1	6, br.nz, rd5, 0x800000000
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	TEST_BR1	7, br.nz, rd5, 0x00000000FFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	TEST_BR1       9, br.nz, rd0, 0xFFFFFFFFFFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	TEST_FAULT_CF1      13, rd1, 0x0000000000000001, CFXMEM, 0x6B060000	1
+asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0x0000000000000001, CFXMEM, 0x6B05FFFF	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.nz_riii_rd.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1
@@ -2353,6 +2359,7 @@ asm	tdd/inst/06-control-flow/br.p_riii_rd.S	TEST_BR1	6, br.p, rd5, 0xFFFFFFFFFFF
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	TEST_BR1	7, br.p, rd5, 0x00000000FFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	TEST_BR1       9, br.p, rd0, 0xFFFFFFFFFFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	TEST_FAULT_CF1      13, rd1, 0x0000000000000001, CFXMEM, 0x6C060000	1
+asm	tdd/inst/06-control-flow/br.p_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0x0000000000000001, CFXMEM, 0x6C05FFFF	1
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.p_riii_rd.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1
@@ -2366,6 +2373,7 @@ asm	tdd/inst/06-control-flow/br.z_riii_rb.S	TEST_BR1_RB	6, br.z, rb5, 0x80000000
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	TEST_BR1_RB	7, br.z, rb5, 0x00000000FFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	TEST_BR1_RB       9, br.z, rb0, 0xFFFFFFFFFFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	TEST_FAULT_CF1      13, rb1, 0x0000000000000000, CFXMEM, 0x72060000	1
+asm	tdd/inst/06-control-flow/br.z_riii_rb.S	TEST_FAULT_CF1      14, rb1, 0x0000000000000000, CFXMEM, 0x7205FFFF	1
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rb.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1
@@ -2379,6 +2387,7 @@ asm	tdd/inst/06-control-flow/br.z_riii_rd.S	TEST_BR1	6, br.z, rd5, 0x80000000000
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	TEST_BR1	7, br.z, rd5, 0x00000000FFFFFFFF, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	TEST_BR1       9, br.z, rd0, 0xFFFFFFFFFFFFFFFF, 1	1
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	TEST_FAULT_CF1      13, rd1, 0x0000000000000000, CFXMEM, 0x6A060000	1
+asm	tdd/inst/06-control-flow/br.z_riii_rd.S	TEST_FAULT_CF1      14, rd1, 0x0000000000000000, CFXMEM, 0x6A05FFFF	1
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	__CHECK_RD          1, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	__CHECK_RD          2, rd24, 0	1
 asm	tdd/inst/06-control-flow/br.z_riii_rd.S	__CHECK_RD         10, rd24, (ENTRY + 0x1600)	1

@@ -83,28 +83,38 @@ __d_l3:                                  @@ 0x1B00：大距离落点
 __d_ck_l:
 	__CHECK_RD         12, rd24, (ENTRY + 0x1B00)
 
-	@@ ---- boundary：最大负编码偏移（imms12 = -2048 ⇒ -0x2000；0x3C00 ⇒ 落点 0x1C00）----
+	@@ ---- boundary：最大编码偏移（imms12 = -2048 ~ +2047 ⇒ 字节 -8192 / +8188，即 -0x2000 / +0x1FFC）----
+	@@ 后向：0x3C10 - 0x2000 ⇒ 落点 0x1C10；前向：0x1C00 + 0x1FFC ⇒ 落点 0x3BFC
 	set.rd	rd5, 0x42
 	set.rd	rd6, 0x99
 	set.rd	rd24, 0
 	jump	[rb0, __m_b]
 	.org	0x1C00
+__m_f:
+	br.ne	{rd5, rd6}?, [rb0, 0x1FFC]
+	.org	0x1C10
 __m_b_land:
-	__PREP_LAND_JUMP	__m_ck
-	.org	0x3C00
+	__PREP_LAND_JUMP	__m_ck_b
+	.org	0x3BFC
+__m_f_land:
+	__PREP_LAND_JUMP	__m_ck_f
+	.org	0x3C10
 __m_b:
 	br.ne	{rd5, rd6}?, [rb0, -0x2000]
 	.org	0x3C20
-__m_ck:
-	__CHECK_RD         13, rd24, (ENTRY + 0x1C00)
+__m_ck_b:
+	__CHECK_RD         13, rd24, (ENTRY + 0x1C10)
+	jump	[rb0, __m_f]
+__m_ck_f:
+	__CHECK_RD         14, rd24, (ENTRY + 0x3BFC)
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ 目标落在紧随的保留编码字（零字，非代码）⇒ 取指读到保留编码 ⇒ UNDI
-	TEST_FAULT_BR2      14, br.ne, rd5, 0x42, rd6, 0x99, UNDI, __rsvd14
-__rsvd14:
+	TEST_FAULT_BR2      15, br.ne, rd5, 0x42, rd6, 0x99, UNDI, __rsvd15
+__rsvd15:
 	.dd.t32	0
 
 	__TEST_SECTIONS

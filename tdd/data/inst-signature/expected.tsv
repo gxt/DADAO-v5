@@ -1978,7 +1978,8 @@ tdd/inst/06-control-flow/br.ne_rrii_rd.S	9	value	0x0000000000000000	0	tdd/inst/0
 tdd/inst/06-control-flow/br.ne_rrii_rd.S	10	value	0x0000ffffff003400	(ENTRY + 0x1400)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:74
 tdd/inst/06-control-flow/br.ne_rrii_rd.S	11	value	0x0000ffffff002800	(ENTRY + 0x800)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:77
 tdd/inst/06-control-flow/br.ne_rrii_rd.S	12	value	0x0000ffffff003b00	(ENTRY + 0x1B00)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:84
-tdd/inst/06-control-flow/br.ne_rrii_rd.S	13	value	0x0000ffffff003c00	(ENTRY + 0x1C00)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:99
+tdd/inst/06-control-flow/br.ne_rrii_rd.S	13	value	0x0000ffffff003c10	(ENTRY + 0x1C10)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:106
+tdd/inst/06-control-flow/br.ne_rrii_rd.S	14	value	0x0000ffffff005bfc	(ENTRY + 0x3BFC)	tdd/inst/06-control-flow/br.ne_rrii_rd.S:109
 tdd/inst/06-control-flow/br.nn_riii_rd.S	1	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.nn_riii_rd.S:17
 tdd/inst/06-control-flow/br.nn_riii_rd.S	2	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.nn_riii_rd.S:24
 tdd/inst/06-control-flow/br.nn_riii_rd.S	3	value	0x0000000000000001	1	tdd/inst/06-control-flow/br.nn_riii_rd.S:28
