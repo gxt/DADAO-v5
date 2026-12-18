@@ -150,10 +150,16 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 ---
 
 
-### §2.4 进程初始上下文（Kaiwu-Vast Linux）
+### §2.4 进程与线程初始上下文（Kaiwu-Vast Linux）
 
-- `sp_top` = 内核/加载器给出的初始栈顶（含栈随机化；ASLR 关闭时 `TASK_SIZE`）；MemRAS = `[sp_top-0x10000, sp_top)`；`ra0`：`RACNT=0`、`MRPTR=sp_top-8`、`[63:54]=0`；`sp_top-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）。[DADAO-21 §3.5]
-- 初始栈数据（argc/argv/envp/auxv/字符串）全部位于 MemRAS 之下（最高地址 ≤ `sp_top-0x10000`）；`SP` 指向 argc，栈向下长；不复制初始向量；MemRAS 随 `sp_top` 随机化移动。[DADAO-21 §3.5]
+- **`sp_top` 定义**：栈映射上界（exclusive），必须 16 字节对齐；MemRAS = `[sp_top-0x10000, sp_top)`（顶下 64 KiB，可读写、8 字节槽），随 `sp_top`（含栈随机化）移动；不是固定在 `TASK_SIZE` 或映射基址。[DADAO-21 §3.5]
+- **进程初始上下文**：`sp_top` = 内核/加载器给出的初始栈顶（含栈随机化；ASLR 关闭时 `TASK_SIZE`）；`ra0`：`RACNT=0`、`MRPTR=sp_top-8`、`[63:54]=0`；`sp_top-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）；`ra1`–`ra63` 全 0。[DADAO-21 §3.5]
+- 初始栈数据（argc/argv/envp/auxv/字符串）全部位于 MemRAS 之下（最高地址 ≤ `sp_top-0x10000`）；`SP` 指向 argc，栈向下长；不复制初始向量。[DADAO-21 §3.5]
+- **线程栈与 MemRAS**：线程栈分配器为线程分配栈映射时，顶端 64 KiB `[sp_top-0x10000, sp_top)` 保留为该线程 MemRAS（可读写）；线程栈数据（向下长）、`func`/`arg` 等启动参数、TCB/TLS、guard 等均位于 `sp_top-0x10000` 以下（不得与 MemRAS 重叠）；`sp_top` 随分配地址/栈随机化移动。[DADAO-21 §3.5]
+- **`sp_top` 与 `newsp` 换算**：`sp_top` 是线程栈/MemRAS 上界，不是子线程初始 `SP`；libc `__clone` 的 `stack` 实参取 `sp_top-0x10000`（16 字节对齐），向下对齐并预留 16 字节 `func`/`arg` 槽后传 `newsp = sp_top-0x10010` 给 `clone`（子线程初始 `SP = newsp`）；带新栈 `CLONE_THREAD` 线程的 `sp_top = newsp + 0x10010`，`sp_top`/`newsp` 均 16 字节对齐；非对齐/非约定偏移不属本 ABI（实现不得猜测 8/16 字节误差）。[DADAO-21 §3.5]
+- **新线程 `ra` 初值**：带新栈 `CLONE_THREAD` 子线程 `RACNT=0`、`MRPTR=sp_top-8`、`ra0[63:54]=0`、`sp_top-8` 槽为 0、`ra1`–`ra63` 全 0；父线程 `ra` 不变。[DADAO-21 §3.5]
+- **职责边界**：libc/线程栈分配器负责分配映射线程栈及顶端 64 KiB MemRAS（可读写、初始 `sp_top-8` 槽为 0，如匿名零填映射）；内核 `clone`/线程创建路径（及 qemu-user/gem5-se 对应 `clone` 路径）负责为带新栈 `CLONE_THREAD` 子线程按 `sp_top = newsp + 0x10010` 初始化 `ra0` 与 `ra1`–`ra63`（保持 `sp_top-8` 槽为 0），不替用户映射 MemRAS 内存。[DADAO-21 §3.5]
+- **fork / 非线程 clone 边界**：fork 子进程与不带新栈的 `clone`/vfork（`newsp == 0`）不换栈，复制/继承父全部 `ra`（含 `ra0`，其 MemRAS 在子地址空间中原样有效）；非 `CLONE_THREAD` 的 `clone`（如 `posix_spawn` 的 `CLONE_VM|CLONE_VFORK` 或其它临时新栈但不创建线程的路径）不套用新线程栈 MemRAS 初始化，沿用父 `ra`。[DADAO-21 §3.5][contract-syscall §10]
 - 内核入口保存用户 `ra0` 到 `pt_regs.ra[0]`，内核 `ra0=0`；`escape` 恢复。[DADAO-21 §3.5]
 - Tiny 默认不设 MemRAS（仅 RAS 专项测试例外）；qemu-user/gem5-se 镜像同一布局。[DADAO-21 §3.5]
 
@@ -374,3 +380,9 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 | §4.8 | prologue / epilogue（SP-only + FP 两套） | `DADAO-21-ABI §函数调用规范 §The Stack Frame`、`§传参 §栈溢出规则`；`ADR-0018`（C7） |
 | §6.3 | `__int128` 传参 / 返回 / `va_arg`（16 字节值口径） | `DADAO-21-ABI §传参 §聚合类型参数`、`§返回值 §标量类型返回值`、`§可变参数` |
 | §6.4 | 聚合传参 / HFA / HPA（统一 ≤8 槽位 / 64B；>64B 间接指针） | `DADAO-21-ABI §传参 §聚合类型参数` |
+
+---
+
+## 附录 B：变更记录（版本不变）
+
+- **版本仍 0.9.5**：§2.4 扩展为进程与线程初始上下文投影——线程栈顶端 64 KiB `[sp_top-0x10000, sp_top)` 为 MemRAS（随 `sp_top` 随机化）、`sp_top = newsp + 0x10010`（`__clone` 预留 16 字节 `func`/`arg` 槽在 MemRAS 之下）、带新栈 `CLONE_THREAD` 子线程 `ra0`/`ra1`–`ra63` 初值、libc/内核/模拟器职责边界、fork 与非 `CLONE_THREAD` clone 的继承边界；与 `DADAO-21 §3.5` 同步。[DADAO-21 §3.5]

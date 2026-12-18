@@ -388,16 +388,29 @@ void make_big(struct Big* sret_ptr, int a)
 // a        → RD16
 ```
 
-### 3.5 进程初始上下文（Kaiwu-Vast Linux）
+### 3.5 进程与线程初始上下文（Kaiwu-Vast Linux）
 
-Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；记 `sp_top` 为内核/加载器给出的**初始栈顶**（`randomize_stack_top(STACK_TOP)` 的结果，含栈随机化；ASLR 关闭时 `sp_top = TASK_SIZE`）。初始用户上下文（exec；fork 子进程继承父帧）按**地址从高到低**布局：
+Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`。本节的 `sp_top` 一律指栈映射的上界（exclusive），且必须 **16 字节对齐**。MemRAS 为该上界下方 64 KiB：`[sp_top - 0x10000, sp_top)`，可读写、按 8 字节槽访问，**随 `sp_top`（含栈随机化）一起移动**，不固定在 `TASK_SIZE` 或映射基址。
 
-- **MemRAS**：`[sp_top - 0x10000, sp_top)`（栈顶下方 64 KiB，**随 `sp_top` 随机化**，不是固定在 `TASK_SIZE`）；`ra0`：`RACNT = 0`，`MRPTR = sp_top - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`sp_top - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理。
+**进程初始上下文**（exec；fork 子进程继承父帧）
+
+记 `sp_top` 为内核/加载器给出的**初始栈顶**（`randomize_stack_top(STACK_TOP)` 的结果，含栈随机化；ASLR 关闭时 `sp_top = TASK_SIZE`；页对齐自然满足 16 字节对齐）。按**地址从高到低**布局：
+
+- **MemRAS**：`[sp_top - 0x10000, sp_top)`（栈顶下方 64 KiB）；`ra0`：`RACNT = 0`，`MRPTR = sp_top - 8`（8 字节对齐，MemRAS 栈顶槽），`ra0[63:54] = 0`；`sp_top - 8` 槽写 0（无效条目），使 `RACNT == 0` 的 `ret` 读该槽时按 `RASUF` 处理；`ra1`–`ra63` 全 0。
 - **初始栈数据**：`argc/argv/envp/auxv/字符串` 全部放在 MemRAS **之下**（最高地址不超过 `sp_top - 0x10000`）；`SP` 指向 `argc`，栈继续向下增长。**不需要复制**已有的初始向量。
 - **映射**：MemRAS 必须可读写（专用映射或由 stack VMA 覆盖）；顶端 64 KiB 与栈数据不重叠。
 - 内核异常入口把用户 `ra0` 保存到 `pt_regs.ra[0]`，内核上下文 `ra0 = 0`；`escape` 时恢复用户值。
 - **Tiny 默认不设 MemRAS**（`MRPTR=0`），只有**专门测试 RAS** 的用例可以显式设 MemRAS；`tests/arch` 维持不设。
 - qemu-user 与 gem5-se 的用户态执行器必须按同一约定：以各自的初始栈顶为 `sp_top`，栈数据放在 `sp_top-0x10000` 以下，顶端 64 KiB 作 MemRAS，`ra0.MRPTR = sp_top-8`；栈随机化开启时 MemRAS 同步移动。
+
+**线程栈与 MemRAS**（新栈线程）
+
+- **布局**：线程栈分配器为该线程分配栈映射时，以映射上界 `sp_top` 为基准，在顶端保留 **64 KiB `[sp_top - 0x10000, sp_top)`** 作为该线程的 MemRAS（可读写，布局与进程初始上下文同构：MemRAS 在顶、线程栈内容在其下方）。线程栈数据（向下增长）、`func`/`arg` 等启动参数、TCB/TLS、guard 等所有其它内容均不得与该 64 KiB 重叠且不占用它；这些内容位于栈映射内时均在 `sp_top - 0x10000` 以下（TCB/TLS 等也可位于独立映射）。
+- **`sp_top` 与 `clone`/`__clone` 的 `newsp`**：`sp_top` 是线程栈/MemRAS 的上界（exclusive），**不是**子线程初始 `SP`。libc 线程创建包装器把可用栈顶（`sp_top - 0x10000`，16 字节对齐）作为 `__clone` 的 `stack` 实参；`__clone` 将 `stack` 对齐到 16 字节并向下预留 16 字节存放 `func`/`arg`，得到 `newsp = (stack & ~15) - 16 = sp_top - 0x10010` 并传给 `clone`，子线程初始 `SP = newsp`；`[newsp, newsp + 16)` 位于 MemRAS 之下，供包装器存放 `func`/`arg`。因此对遵循本约定的**带新栈 `CLONE_THREAD` 线程**，`sp_top = newsp + 0x10010`，且 `sp_top`/`newsp` 均为 16 字节对齐；不符合该对齐/偏移约定的 `newsp` 不属本 ABI，实现不得猜测 8/16 字节误差。
+- **`ra` 初值**：带新栈 `CLONE_THREAD` 线程子线程初始 `RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`，`sp_top - 8` 槽为 0（无效条目，供 `RACNT == 0` 的 `ret` 按 `RASUF` 处理），`ra1`–`ra63` 全 0；父线程 `ra0` 及 `ra1`–`ra63` 不变。
+- **随机化**：`sp_top` 随线程栈分配/随机化移动时，MemRAS 的 `[sp_top - 0x10000, sp_top)` 同步移动；不得固定在 `TASK_SIZE` 或映射基址。
+- **职责边界**：libc/线程栈分配器负责分配并映射线程栈及顶端 64 KiB MemRAS（可读写、初始 `sp_top - 8` 槽为 0，例如匿名零填映射）；内核 `clone`/线程创建路径（及 qemu-user、gem5-se 的对应 `clone` 路径）负责为带新栈的 `CLONE_THREAD` 子线程按 `sp_top = newsp + 0x10010` 初始化 `ra0` 与 `ra1`–`ra63`（并保持 `sp_top - 8` 槽为 0，不破坏/必要时写 0），不替用户映射 MemRAS 内存。
+- **与 fork / 非线程 clone 的边界**：fork 子进程与不带新栈的 `clone`/vfork（`newsp == 0`）不换栈，复制/继承父进程的全部 `ra` 寄存器（含 `ra0`，其 MemRAS 仍在子地址空间中原样有效）；非 `CLONE_THREAD` 的 `clone`（如 `posix_spawn` 的 `CLONE_VM|CLONE_VFORK` 或其它提供临时新栈但不创建线程的路径）不套用新线程栈 MemRAS 初始化，沿用父 `ra`（其临时栈无需按 64 KiB MemRAS 预留）。只有带新栈的 `CLONE_THREAD` 线程按新 `sp_top` 初始化 `ra0`/`ra1`–`ra63`。
 
 ## 4. 系统调用规范
 
@@ -419,6 +432,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`；记 `sp_top` 为内核/加�
 
 ### 0.9.5（2026-12-03）
 
+- **（内容改，版本仍 0.9.5）**：扩展进程初始上下文为进程与线程初始上下文——线程栈分配器在栈顶 `sp_top` 下方保留 64 KiB `[sp_top - 0x10000, sp_top)` 作为该线程 MemRAS（可读写、随 `sp_top` 随机化移动），线程栈数据/`func`/`arg`/TCB/TLS/guard 等不得与 MemRAS 重叠；带新栈 `CLONE_THREAD` 线程按 `sp_top = newsp + 0x10010`（`__clone` 在 MemRAS 之下预留 16 字节 `func`/`arg` 槽）初始化 `ra0`（`RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`、`sp_top - 8` 槽为 0）与 `ra1`–`ra63` 全 0；libc/线程栈分配器负责分配映射 MemRAS，内核/模拟器 `clone` 路径负责初始化子线程 `ra`；fork 与不带新栈或非 `CLONE_THREAD` 的 `clone` 仍复制/继承父 `ra`。
 - 与 AEE 同步版本号（互锁组一致）。
 - `struct stat` 家族类型 `nlink_t` / `blksize_t` / `blkcnt_t` / `ino_t` / `dev_t` / `off_t` 统一为 8 字节（64 位）、8 字节对齐；相应结构大小与成员偏移按此宽度和自然对齐计算。
 - `size_t` 文字口径明确为 `unsigned long`（8 字节，LP64）；`unsigned long long` 保留为等价的兼容写法。
