@@ -6,7 +6,7 @@
 **可并行分片**：否（单文件 `.tao/knowledge/MEMORY.md`）
 **预估**：30–60 min
 **档位**：小改（复核 ≤20 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -47,8 +47,37 @@
 
 ## 完成区
 
-（待填写）
+**测试结果**：运行期证据目录内 `run.sh` 默认段 + 注入段 23/23 PASS，脚本 rc=0；默认段 MEMORY 结构/平台锚点/门控全 PASS，主工作树拒绝 rc=2，变更集 = 未提交 ∪ `$BASE..HEAD` 精确等于 MEMORY + 本任务书；注入段（独立 phase）删 `WuqingVastConfig` 行 / 追加 `M24 m24-infra-999` ⇒ 检查 rc=1，`cp`+md5 还原回绿。
+**修改文件**：`.tao/knowledge/MEMORY.md`、本任务书（运行期证据脚本在运行期证据目录，不入库）。
+**验收结果**：`make check-knowledge-refs` rc=0（悬空 0）；`make check-dirs` rc=0；`make check-manifests-guard` rc=0；`python3 sdd/flow/check_task_number_refs.py --check` rc=0（0 hits）；MEMORY 全文具体 `M<nn>`/任务号命中 0；`当前交接` 8 行；平台表含 `AtomicSimpleCPU`/`MinorCPU`（FS/SE）、`Wuming*`/`Wuqing*` 四 Config、`Genesys2` 与四个 `FPGAConfig`；`TimingSimpleCPU` 仅标「已退役」；`历史与归档` 统一指向 `.tao/archive/`（Process-04）。
+**新发现/坑**：① `check-knowledge-refs` 校验 `ADR-*`/`contract-* §N` 目标存在，改写引用须核真源小节（`contract-semihosting §2` 已核）；② 核对旧交接：`ISS-left-003`/`check_power_rtl` 已在归档 M20 收口、`check-arch-self-test` 门控已删，未发现其它待建任务 bug；`docs/core-*` 陈旧内容由已立任务 `m24-chipyard-005`（待开始）负责，未越界；无新增 `discussing.md` 项；③ 证据脚本注入在独立 phase 目录对副本操作并校验 cp+md5，入库文件不被触碰。
+**遗留问题**：无。
 
 ## 审阅记录
 
-（待填写）
+### 第 1 轮 engineer 自审
+
+- 逐行核对 MEMORY.md：交接 8 行、无过期快照/队列/基线红/环境 hash；入口指针无逐里程碑归档行与 `M<nn>`/任务名；平台表覆盖 QEMU、gem5 FS/SE 的 `AtomicSimpleCPU`/`MinorCPU`、chipyard `wuming`/`wuqing`、FPGA `Genesys2` 四个 FPGAConfig；历史与归档统一指向 `.tao/archive/`。
+- 事实核对来源：`sdd/data/machine.yaml`、`sim/gem5/README.md` 与 `configs/dadao/{fs,se}.py.patch`、`hdl/chipyard/README.md` 与 `WumingConfigs.scala.patch`/`WuqingConfigs.scala.patch`、`hdl/README.md` 与 `hdl/board-genesys2/`（50 MHz、Vast DDR3/MIG）。
+- 发现与处置：
+
+| finding | 处置 | 改了什么 | 复验证据 |
+| --- | --- | --- | --- |
+| 旧交接口径行含任务号且指向已删 discussing 条目 | ✅已修 | 改写为真源指针（`DADAO-12`/`contract-semihosting §2`/`ADR-0056`/`SimRISC-12`） | check-knowledge-refs 悬空 0；任务号命中 0 |
+| 平台表 gem5 只列一个入口且「minor 待扩」注记过期 | ✅已修 | FS/SE 各拆 atomic/minor 两行，注记 `TimingSimpleCPU` 已退役 | 证据脚本锚点检查 PASS |
+| `docs/core-*` 陈旧内容（越界范围） | ⏸延后 | 归已立任务 `m24-chipyard-005` | 任务书存在（待开始） |
+| 证据脚本 `handoff_lines<=12` 判据写错（期望/实际同支写法导致恒 FAIL） | ✅已修 | 改 `record_pred` 自定义判据并保留实际行数打印 | 默认段 `actual=8 rc=0`（>12/0 可达 FAIL） |
+
+### 第 1 轮 reviewer 验收
+
+**重跑记录**（仓库根执行运行期证据目录内的 `run.sh`）：
+- `git status --short -uall` 空；`git diff --name-only c4547cb3e..HEAD` = MEMORY.md + 本任务书（2 文件）。
+- `run.sh` 默认段+注入段：`RESULT: PASS (23 checks)`，rc=0；主工作树拒绝 rc=2；变更集 = 未提交 ∪ `$BASE..HEAD` 精确等于 MEMORY + 本任务书；注入段（独立 phase 目录）删 `WuqingVastConfig` 行 / 追加 `M24 m24-infra-999` ⇒ 检查 rc=1，`cp`+md5 还原回绿，仓库 MEMORY.md md5 不变。
+- 独立门控：`make check-knowledge-refs` rc=0、`make check-dirs` rc=0、`make check-manifests-guard` rc=0、`python3 sdd/flow/check_task_number_refs.py --check` rc=0、`python3 tdd/tools/check_run_artifacts.py` rc=0（10510 文件 0 illegal）。
+- MEMORY 独立扫描：`当前交接` 8 行（≤12）；全文 `M<nn>`/任务号命中 0；`ISS-left-003`/`check-arch-self-test`/`m20-linux-013`/`基线红`/`环境（` 命中 0；入口指针无逐里程碑归档行；平台表含 `AtomicSimpleCPU`/`MinorCPU`（FS/SE 各两行）、`WumingTinyConfig`/`WumingVastConfig`、`WuqingTinyConfig`/`WuqingVastConfig`、`Genesys2` 与四个 FPGAConfig；`TimingSimpleCPU` 仅以「已退役」出现；历史与归档指向 `.tao/archive/`。
+
+**约束核验**：只改 MEMORY.md + 本任务书 ✅；无 `.work/**`/宿主路径 ✅；不 commit/push ✅；`discussing.md` 未改（无新增不确定项）✅；`docs/core-*` 陈旧内容归 `m24-chipyard-005`（任务书存在，待开始）✅。
+
+**finding**（文档级，不阻断）：MEMORY 第 16 行称 `docs/core-*` 中「gem5 CPU 型号 / Wuqing RTL 状态」旧描述已由 `m24-chipyard-005` 负责，但该任务书范围为平台存储与拍数区分，未显式覆盖这两项；`docs/core-implementation-tiers.md` 第 6/38 行仍存「wuqing 无 RTL」「gem5 只有 AtomicSimpleCPU」旧描述。建议 architect 收尾时核对 `m24-chipyard-005` 范围或另立任务。
+
+**判决**：Accepted。
