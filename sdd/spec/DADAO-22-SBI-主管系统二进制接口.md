@@ -202,7 +202,7 @@ cfx_ptw_handle_fault:
     escape cfx_ptw
 ```
 
-各 cfx 之间的委托关系：页表异常由当前运行模式 monitor 接收——统一为同步 cause `PTWFAULT`（`1<<15`），细节在 `cfx_ptw cg8 rc4` 的 one-hot 位图（缺失/权限/`PTWACCERR`），`CFXMEM`/`CFXPERM` = 0；monitor 可经 `SBI_PTW_*` 服务委托 `cfx_ptw` 完成页表步进与缺页处理，`cfx_ptw` 委托 `cfx_pmem` 申请物理页。
+各 cfx 之间的委托关系：页表异常由当前运行模式 monitor 接收，统一为同步 cause `PTWFAULT`（`1<<15`），细节与 `cause_info` 见 `DADAO-12 §3.5`、`§4.5`；monitor 可经 `SBI_PTW_*` 服务委托 `cfx_ptw` 完成页表步进与缺页处理，`cfx_ptw` 委托 `cfx_pmem` 申请物理页。
 
 ## 5. TLB维护（cfx_ptw）
 
@@ -219,7 +219,7 @@ TLB 并入 `cfx_ptw`（DADAO-12 §4.5），没有独立的 TLB 核芯功能扩�
 
 - 三个维度正交，匹配条件 = `(ASID 匹配) AND (地址匹配)`：`all` 忽略 start/size；`VA` 只匹配包含 start 的条目；`range` 匹配与 `[start, start+size)` 相交的条目；`地址范围 = 11`，或 `range` 且 `size = 0` ⇒ `CFXREG`（**仅** `clean`/`invalid`/`flush`；`op = none` 优先按 no-op，不报异常）。
 - ASID 维度：`ASID_ANY = 1` 包含 `G = 1` 的条目；`ASID_ANY = 0` 只处理 `G = 0` 且 ASID 等于 `cfx_ptw_tlb_asid` 的条目（不碰 `G` 条目）。
-- 操作：`clean` 回写 A/D 并保留条目；`invalid` 只删除、不回写；`flush` 回写后删除（回写失败保留条目，为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`，`CFXMEM` = 0）；`none` 为无操作。
+- 操作：`clean` 回写 A/D 并保留条目；`invalid` 只删除、不回写；`flush` 回写后删除（回写失败保留条目，按 `DADAO-12 §4.5` 置 `PTWFAULT` + `PTWACCERR`）；`none` 为无操作。
 - 写 PTBR、写 ASID、写 `cfx_ptw_enable` 都不隐含 TLB 失效，软件须显式失效。
 
 ### 5.2 失效示例
@@ -248,7 +248,7 @@ cfx2rc  cfx_ptw_tlb_control, rd2
 
 ### 5.3 PTE 物理访问/回写失败（`PTWACCERR`）
 
-页表页不可写导致 A/D 回写失败时，`clean`/`flush` 置同步 cause `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15），`CFXMEM`/`CFXPERM` = 0，并进入当前运行模式 monitor，`excp_cause_info` = 出错的 PTE 物理地址，且失败条目保留（不静默丢弃 A/D）；不再进入 `cfx_ptw` 异常入口。`invalid` 不回写，不受影响。
+页表页不可写导致 A/D 回写失败时，`clean`/`flush` 按 `DADAO-12 §4.5` 置同步 cause `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`，进入当前运行模式 monitor，`excp_cause_info` = PTE 物理地址，且失败条目保留（不静默丢弃 A/D）；`invalid` 不回写，不受影响。
 
 ## 6. Cache管理（cfx_cache）
 
@@ -728,6 +728,7 @@ syscall_handler、illi_handler 等具体处理函数由操作系统实现。
 
 ### 0.8.5-rc（未发布）
 
+- **PTWFAULT/PTWACCERR 描述去重（内容改，版本仍 0.8.5-rc）**：委托段与 TLB 维护章节对页表故障改引 `DADAO-12` 权威定义，删除重复位号、长括号与告诫；SBI 功能码、入参、返回值与调用约定不变。
 - **随 SEE/SBI 互锁组升 0.8.5-rc**：`cfx_blk`（cfxha 33）的寄存器面与命令语义由 SEE 册定义，本册不新增服务；SBI 功能码、入参、返回值与调用约定不变。
 
 ### 0.8.4（2026-12-04）

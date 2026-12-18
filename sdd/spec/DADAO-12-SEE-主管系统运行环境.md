@@ -38,7 +38,7 @@ DADAO定义了四种运行模式，用两位编码：
 每个核芯功能扩展提供自己特有的功能调用，并负责响应和处理所管理设备的中断，因此，异常的进入和退出也都隶属于某个核芯功能扩展：
 
 - 执行期同步异常先进入当前运行模式的 monitor（`cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon`），由 monitor 自行处理或 `trap` 分发到源 cfx；显式 `trap` 仍隶属目标 cfx，`escape` 仍隶属当前 cfx
-- 地址转换过程中触发的异常（页表步进与 TLB 命中）先进入当前运行模式 monitor：统一使用同步 cause `PTWFAULT`（`1<<15`）；缺失、权限拒绝与 PTE 物理访问/回写失败只体现在 `cfx_ptw cg8 rc4` 的 one-hot 细节位图（§4.5），`cause_info` 为地址（§3.5），`CFXMEM`/`CFXPERM` 均为 0；不再由 `cfx_ptw` 处理
+- 地址转换过程中触发的异常（页表步进与 TLB 命中）先进入当前运行模式 monitor：同步 cause `PTWFAULT`（`1<<15`），细节位、`cause_info` 与归属见 §3.5、§4.5
 - 异步中断统一进入 `cfx_hart`（cfxha 15，hart-first），与同步异常分流：不进入当前运行模式 monitor，也不直接进入源 cfx；异步源以**源 cfxha** 标识（TIMER=15、PMEM_DMA=32、BLK=33、UART=61），不占 `excp_cause_id`；每个源在自身 cfx 的 `cg16` 提供 `mask`/`pending`/`ack`（`rc16`/`rc17`/`rc18`，位 = 该源子事件），`cfx_hart cg15` 是异步进入瞬间的**捕获缓冲**（`rc0`–`rc5` 入口记录，每次进入覆盖），运行模式放行掩码在**当前运行模式 monitor** 的 `cg15 rc2`（§4.1–§4.4）；入口为 `cfx_hart` 的 supv 单向量（运行模式上限 = `cg15 rc14`，默认 2 ⇒ 默认不打断 `hypv`），随后由软件在关中断窗口把 `cg15` 与 GPR 搬入本任务现场并进入 `cfx_smon`；处理后可用 `cfx_hart cg5 rc0`–`rc3` 出口意图 `escape cfx_hart` 返回（§5.4）
 
 多核系统中各资源的作用域：
@@ -108,18 +108,18 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 
 - TLB 属于 `cfx_ptw`，没有独立的 TLB 使能位：`ptw_enable = 1` 即参与查找，`ptw_enable = 0` 时地址转换整体旁路（见第一步）。
 - TLB 按「虚拟地址所在页 + ASID」匹配：条目的虚拟页必须覆盖本次访问地址，且条目 `G = 0` 时条目 ASID 等于 `cfx_ptw_tlb_asid`，`G = 1` 时跨 ASID 匹配（见 §2.2.5）。
-- TLB 命中时不重读 PTE，直接用条目中的 SPF/GPF、HSJU 与 R/W/X 检查：小页标记位为 0 或 HSJU/R/W/X 不符 ⇒ 同步 cause `PTWFAULT`（`1<<15`），细节位（`MISSISPF`/`MISSDSPF`、`NUPERM`–`NXPERM`）写入 `cfx_ptw cg8 rc4`；检查顺序与 §2.2.6 相同。TLB 命中产生的异常按当前运行模式 monitor 路由（见 §2.2.6、§5.2）。
+- TLB 命中时不重读 PTE，直接用条目中的 SPF/GPF、HSJU 与 R/W/X 检查：小页标记位为 0 或 HSJU/R/W/X 不符 ⇒ `PTWFAULT`，细节位见 §4.5（`cfx_ptw cg8 rc4`）；检查顺序与 §2.2.6 相同（路由见 §5.2）。
 - 命中且权限符合时跳过第三步（页表步进），更新 A/D（见 §4.5）后进入第四步（形成最终物理地址）。
 - 未命中时继续执行第三步；只有步进得到的 PTE 有效且全部检查通过后才把结果填入 TLB（缺页/权限失败不填充，也不更新 A/D）。替换策略由实现决定；替换或失效带未回写 A/D 的条目时须回写（§4.5）。
 
 **第三步：页表步进**
 
 - 用 `VA[41:29]` × 8 计算 L1 页表项偏移，从 PTBR 基址读取 8 字节 PTE。
-- 若 Present 位为 0（`P = 0`）且 Superpage 位为 1（`SP = 1`），则为超页缺失：`PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `MISSISP`（取指）/`MISSDSP`（数据）位置位（当前运行模式 monitor）。
+- 若 Present 位为 0（`P = 0`）且 Superpage 位为 1（`SP = 1`），则为超页缺失：`PTWFAULT` + `MISSISP`（取指）/`MISSDSP`（数据）（细节见 §4.5）。
 - 若 Present 位为 0（`P = 0`）且 Superpage 位为 0（`SP = 0`），则该条目不是超页，按 §2.2.2 报普通页缺失。
 - 若 Present 位为 1 且 Superpage 位为 0（`SP = 0`），则该条目不是超页，按 §2.2.2 走二级页表。
-- 若 Present 位为 1 且 Superpage 位为 1（`SP = 1`），则检查 SPF 字段中对应小页的标记位（`VA[28:26]` 选位；见 §2.2.3）；若对应位为 0，则为超页小页缺失：`PTWFAULT` + `cfx_ptw cg8 rc4` 的 `MISSISPF`（取指）/`MISSDSPF`（数据）位置位（当前运行模式 monitor）。
-- 小页存在时依次检查 HSJU 与读/写/执行权限（见 §2.2.5），任一不符为 `PTWFAULT` + `NUPERM`–`NXPERM` 中对应的一位（当前运行模式 monitor）。
+- 若 Present 位为 1 且 Superpage 位为 1（`SP = 1`），则检查 SPF 字段中对应小页的标记位（`VA[28:26]` 选位；见 §2.2.3）；若对应位为 0，则为超页小页缺失：`PTWFAULT` + `MISSISPF`（取指）/`MISSDSPF`（数据）（细节见 §4.5）。
+- 小页存在时依次检查 HSJU 与读/写/执行权限（见 §2.2.5），任一不符为 `PTWFAULT` + `NUPERM`–`NXPERM` 中对应的一位（细节见 §4.5）。
 
 **第四步：形成最终物理地址**
 
@@ -157,9 +157,9 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 - 若 Present 位为 1 且 Superpage 位为 0（`SP = 0`），生成二级页表的访问地址并读取 8 字节 L2 PTE：
   - 一级页表项给出的物理页号作为二级页表基址 `PA[55:16]`
   - 用 `VA[28:16]` × 8 计算二级页表的索引，即 L2 页表项偏移 `L2PA[15:3]`
-- 若 L2 表项 Present 位为 0，则为普通页缺失：`PTWFAULT` + `MISSIGP`（取指）/`MISSDGP`（数据）（当前运行模式 monitor）。
-- 若 L2 表项 Present 位为 1，则检查 GPF 字段中对应小页的标记位（`VA[15:13]` 选位；见 §2.2.4）；若对应位为 0，则为普通页小页缺失：`PTWFAULT` + `MISSIGPF`（取指）/`MISSDGPF`（数据）。
-- 小页存在时依次检查 HSJU 与读/写/执行权限（见 §2.2.5），任一不符为 `PTWFAULT` + `NUPERM`–`NXPERM` 中对应的一位（当前运行模式 monitor）。
+- 若 L2 表项 Present 位为 0，则为普通页缺失：`PTWFAULT` + `MISSIGP`（取指）/`MISSDGP`（数据）（细节见 §4.5）。
+- 若 L2 表项 Present 位为 1，则检查 GPF 字段中对应小页的标记位（`VA[15:13]` 选位；见 §2.2.4）；若对应位为 0，则为普通页小页缺失：`PTWFAULT` + `MISSIGPF`（取指）/`MISSDGPF`（数据）（细节见 §4.5）。
+- 小页存在时依次检查 HSJU 与读/写/执行权限（见 §2.2.5），任一不符为 `PTWFAULT` + `NUPERM`–`NXPERM` 中对应的一位（细节见 §4.5）。
 
 **第四步：形成最终物理地址**
 
@@ -226,8 +226,8 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 
 **页访问权限（HSJU / R / W / X）**
 
-- `HSJU` 是当前运行模式的访问许可掩码：U-mode 对应 `bit60`、J-mode 对应 `bit61`、S-mode 对应 `bit62`、H-mode 对应 `bit63`。当前运行模式对应的位为 1 才允许访问，否则为 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `NUPERM`–`NHPERM` 中对应的一位（当前运行模式 monitor；`CFXPERM` = 0）。硬件不做「S 模式自动覆盖 U 页」「H 模式自动覆盖 S 页」之类的隐含放宽；用户页/内核页的组合策略由操作系统决定，架构不强制。
-- `R`/`W`/`X` 与 HSJU 正交：取指要求 `X = 1`（否则 `NXPERM`），读要求 `R = 1`（否则 `NRPERM`），写要求 `W = 1`（否则 `NWPERM`）——均为 `PTWFAULT` + `cfx_ptw cg8 rc4` 对应细节位。
+- `HSJU` 是当前运行模式的访问许可掩码：U-mode 对应 `bit60`、J-mode 对应 `bit61`、S-mode 对应 `bit62`、H-mode 对应 `bit63`。当前运行模式对应的位为 1 才允许访问，否则为 `PTWFAULT` + `NUPERM`–`NHPERM` 中对应的一位（§4.5）。硬件不做「S 模式自动覆盖 U 页」「H 模式自动覆盖 S 页」之类的隐含放宽；用户页/内核页的组合策略由操作系统决定，架构不强制。
+- `R`/`W`/`X` 与 HSJU 正交：取指要求 `X = 1`（否则 `NXPERM`），读要求 `R = 1`（否则 `NRPERM`），写要求 `W = 1`（否则 `NWPERM`）——均为 `PTWFAULT` + 对应细节位（§4.5）。
 - 同一访问可同时违反多个条件时，只报 §2.2.6 规定的最高优先级异常。
 
 **A/D 位**
@@ -238,7 +238,7 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 - 权限通过的访问：读/取指在 `A_local = 0` 时置 `A_local = 1`、`A_dirty = 1`；写在置 `A` 的同时，`D_local = 0` 时置 `D_local = 1`、`D_dirty = 1`。该规则对「命中」与「本次访问触发填充」同样适用（填充只拷贝 PTE 的 `A`/`D`，本次访问随即按访问类型置位）。
 - 缺页/权限失败：不更新 A/D，也不填充条目。
 - `CLEAN`/`FLUSH`/条目替换：只把挂起的 `A`/`D` 位原子 OR 回写 PTE（保留其他字段），回写后清挂起位；`CLEAN` 保留条目，`FLUSH` 回写后删除条目，`INVALID` 不写回直接删除。
-- 回写失败按 `PTWFAULT`（`1<<15`）+ `cfx_ptw cg8 rc4` 的 `PTWACCERR`（bit15）处理（`CFXMEM` = 0，`cause_info` = PTE 物理地址，见 §4.5）；页表页必须可写。软件清 `A`/`D` 后必须显式 invalidate 对应条目。
+- 回写失败按 §4.5 置 `PTWFAULT` + `PTWACCERR`（`cause_info` = PTE 物理地址），失败条目保留；页表页必须可写。软件清 `A`/`D` 后必须显式 invalidate 对应条目。
 
 **Global 位**
 
@@ -274,7 +274,7 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 3. MALIGN——地址计算后、访存前
 4. 页表异常——TLB/PTW 访存阶段（以下细表）
 
-**页表步进内部优先级**（`P = 0` / 超页缺失 → SPF/GPF 对应位 = 0 → HSJU 不符 → R/W/X 不符；同步 cause 一律 `PTWFAULT`（`1<<15`），每步给出的细节位写入 `cfx_ptw cg8 rc4`（§4.5），`CFXPERM`/`CFXMEM` 不置位）：
+**页表步进内部优先级**（`P = 0` / 超页缺失 → SPF/GPF 对应位 = 0 → HSJU 不符 → R/W/X 不符；同步 cause 一律 `PTWFAULT`，细节位见 §4.5）：
 
 1. `ptw_enable = 0` → `CFXMEM`（不发生页表步进；**非 PTW 类**）
 2. L1 `P = 0`：`SP = 1`（超页缺失）→ `MISSISP`/`MISSDSP`；`SP = 0` → `MISSIGP`/`MISSDGP`
@@ -284,7 +284,7 @@ CPU 地址固定为 48 位。高 6 位 `addr[47:42]` 是地址空间分区键：
 6. HSJU 不符 → `NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`（按当前运行模式选取其一）
 7. R/W/X 不符 → `NRPERM`/`NWPERM`/`NXPERM`（按访问类型选取其一：读/写/取指）
 
-取指用 `I` 前缀的细节位、数据读写用 `D` 前缀的细节位。仅触发优先级最高的异常，后续检查不再执行；`excp_cause_id` 为**同步 cause one-hot**：PTW 缺失/权限拒绝恒置 `PTWFAULT`（`1<<15`），细节位在 `cfx_ptw cg8 rc4` 的 16 位 one-hot 位图中（独立寄存器，不占 `excp_cause_id`）。`CFXMEM` 的非页表来源（`ptw_enable = 0`、cfx 空间非法访问/取指、未实现 cfx 的普通 `ld/st`、存储块故障）只置 `CFXMEM`；A/D 回写失败按 §2.2.5 与 §4.5 置 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`（`CFXMEM` = 0），`cause_info` = PTE 物理地址。cfx 访问被来源掩码拒绝（`cfxtrap`/`cfxreg`/`cfxexe`）只置 `CFXPERM`。页表未映射/小页缺失/权限拒绝的 `cause_info` = 访问的 VA，目标均为当前运行模式 monitor（§5.2）；细节位表见 §4.5。
+取指用 `I` 前缀的细节位、数据读写用 `D` 前缀的细节位。仅触发优先级最高的异常，后续检查不再执行；`excp_cause_id` 为同步 cause one-hot（`PTWFAULT` = `1<<15`，细节位在 `cfx_ptw cg8 rc4`，见 §4.5）。`CFXMEM` 的非页表来源（`ptw_enable = 0`、cfx 空间非法访问/取指、未实现 cfx 的普通 `ld/st`、存储块故障）只置 `CFXMEM`；cfx 访问被来源掩码拒绝（`cfxtrap`/`cfxreg`/`cfxexe`）只置 `CFXPERM`；A/D 回写失败按 §4.5 置 `PTWFAULT` + `PTWACCERR`。页表故障的 `cause_info` 与目标见 §3.5、§4.5。
 
 ## 3. 共有寄存器设计规范
 
@@ -387,15 +387,15 @@ jail mode 为受限用户模式，MVP 阶段与 user mode 行为一致。受限�
 
 - `[15:0]`：**同步 cause one-hot**。每个**非保留** cfx 统一包含 `1<<0 CFXTRAP`、`1<<1 CFXMEM`、`1<<2 CFXREG`、`1<<3 CFXESC`、`1<<7 CFXPERM`；`cfx0`–`cfx3`（monitor）另有 `1<<8 ILLI`、`1<<9 UNDI`、`1<<10 RASOF`、`1<<11 RASUF`、`1<<12 MALIGN`、`1<<13 IALIGN`。`1<<15 PTWFAULT` 为**页表故障的同步 cause**（不属于各 cfx 的固定五项），目标为当前运行模式 monitor（细节见 §4.5）。`1<<4`–`1<<6`、`1<<14` 保留。表中未列出的位若被硬件错误触发，表示该核芯功能扩展出现不可恢复的错误。
 - `[31:16]`：保留（异步源标识不占 `excp_cause_id`，源身份 = 源 cfxha）。
-- `[63:32]`：保留，必须全 0。PTW 故障的细节不在本寄存器，而在 `cfx_ptw cg8 rc4`（§4.5）。
+- `[63:32]`：保留，必须全 0；PTW 故障细节在 `cfx_ptw cg8 rc4`（§4.5）。
 
-**`PTWFAULT` 与 `PTWACCERR` 的分工**：`PTWFAULT` = `excp_cause_id` 的 `1<<15`（同步原因）；`PTWACCERR` = `cfx_ptw cg8 rc4` 的 bit15（PTE 物理访问/回写失败子原因）。二者不得互换或混写：不得把 `PTWACCERR` 写进异常原因表，也不得把 `PTWFAULT` 当作 `cg8 rc4` 的位名。
+**`PTWFAULT` 与 `PTWACCERR` 的分工**：`PTWFAULT` = `excp_cause_id` 的 `1<<15`（同步原因）；`PTWACCERR` = `cfx_ptw cg8 rc4` 的 bit15（PTE 物理访问/回写失败子原因）；二者不得互换或混写。
 
 **地址类原因的 `excp_cause_info` 恒为地址**（一个 cause 只有一种 info 类型，处理程序不按位再分支）：
 
 - `CFXMEM`（非 PTW 核内访存）：**被访问的核内地址**。
 - `PTWFAULT`：缺失/小页缺失/权限拒绝 = **访问的 VA**；`cfx_ptw cg8 rc4` 的 `PTWACCERR` = **PTE 物理地址**。
-- `CFXPERM`（cfx 来源掩码拒绝）：`cfxmem` 轴拒绝 = **访存地址**；`cfxexe` 拒绝 = **目标 IP**；`cfxtrap`/`cfx2rd`/`cfx2rc` 的来源掩码拒绝 = **触发指令的地址**，与 `excp_cause_ip` 同值——这是**刻意的统一**（不是冗余或错误），使处理程序在任一 `CFXPERM` 下都按地址解释 `info`。
+- `CFXPERM`（cfx 来源掩码拒绝）：`cfxmem` 轴拒绝 = **访存地址**；`cfxexe` 拒绝 = **目标 IP**；`cfxtrap`/`cfx2rd`/`cfx2rc` 的来源掩码拒绝 = **触发指令的地址**，与 `excp_cause_ip` 同值。
 
 其它 cause 的 `cause_info` 语义见各核芯功能扩展的异常原因表。
 
@@ -539,7 +539,7 @@ hmon 为 hypv 下的同步异常处理核芯功能扩展，处理 hypv 下的同
 | 12 | 3 | tlb addr size | cfx_ptw_tlb_addr_size | 0 | RW | 失效操作的地址范围大小（字节） |
 | 8 | 4 | ptw fault detail | — | 0 | HW | PTW 故障细节（16 位 one-hot，`[63:16]` 保留读 0）；硬件在 PTW 故障时写入，软件只读；按 `cfx2rd cfx_ptw, cg8, rc4` 访问；位映射见下 |
 
-PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.2.1–§2.2.6。TLB 并入本核芯功能扩展：没有独立的 TLB 核芯功能扩展，也没有 `tlb_enable`/`tlb_exist`；TLB 命中时产生的异常按当前运行模式 monitor 路由（见 §2.2.6、§5.2）。所有 PTW 故障统一为同步 cause `PTWFAULT`（`1<<15`），细节位在本 cfx 的 `cg8 rc4`；不得把 `PTWFAULT` 当作 `cg8 rc4` 的位名，也不得把 `PTWACCERR` 写进异常原因表。
+PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.2.1–§2.2.6。TLB 并入本核芯功能扩展：没有独立的 TLB 核芯功能扩展，也没有 `tlb_enable`/`tlb_exist`。所有 PTW 故障统一为同步 cause `PTWFAULT`（`1<<15`），进入当前运行模式 monitor，细节位在本 cfx 的 `cg8 rc4`；`CFXMEM`/`CFXPERM` = 0，`cause_info` 见 §3.5。
 
 **PTW 故障细节（`cg8 rc4`，one-hot）**
 
@@ -577,14 +577,14 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 - 条目填充：`A_local = PTE.A`、`D_local = PTE.D`、`A_dirty = D_dirty = 0`（填充本身不产生回写）。
 - 读/取指命中且权限通过：`A_local = 0` ⇒ `A_local = 1`、`A_dirty = 1`；写命中且权限通过：`A_local = 0` ⇒ `A_local = 1`、`A_dirty = 1`，且 `D_local = 0` ⇒ `D_local = 1`、`D_dirty = 1`。
 - 缺页/权限失败：不更新 A/D，不填充条目。
-- 回写只把挂起的 `A`/`D` 位做**原子 OR** 写入 PTE（保留其他字段）；回写成功后清挂起位。页表页必须可写；回写失败（PTE 物理访问/写失败）为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`（`CFXMEM` = 0），`cause_info` = PTE 物理地址，失败条目保留。软件清 A/D 后必须显式失效对应条目。
+- 回写只把挂起的 `A`/`D` 位做**原子 OR** 写入 PTE（保留其他字段）；回写成功后清挂起位。页表页必须可写；回写失败（PTE 物理访问/写失败）按上表置 `PTWFAULT` + `PTWACCERR`，`cause_info` = PTE 物理地址，失败条目保留。软件清 A/D 后必须显式失效对应条目。
 
 **失效接口（正交语义）**
 
 - `cfx_ptw_tlb_control` 的三个维度互相独立：操作（`[1:0]`）、地址范围（`[3:2]`）、ASID（`bit4` = `ASID_ANY`，`1` = 所有 ASID，`0` = 匹配 `cfx_ptw_tlb_asid`）。
 - **判序**：先判操作（`[1:0]`），再判地址范围与操作数。
   - `00 = none`：**无条件 no-op**——不报异常，且不检查地址范围编码与 `size`（`地址范围 = 11` 或 `range` 且 `size = 0` 在该操作下同样不报异常）；`ASID_ANY`/start/size 均被忽略。
-  - `01 = clean`：回写 A/D，保留条目。`10 = invalid`：只删除条目，不回写。`11 = flush`：回写 A/D 后删除条目；回写失败时**不删除该条目**，为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`（`CFXMEM` = 0，`cause_info` = PTE 物理地址）。这三种操作才校验地址范围编码。
+  - `01 = clean`：回写 A/D，保留条目。`10 = invalid`：只删除条目，不回写。`11 = flush`：回写 A/D 后删除条目；回写失败时**不删除该条目**，为 `PTWFAULT` + `PTWACCERR`（`cause_info` = PTE 物理地址）。这三种操作才校验地址范围编码。
 - 地址范围（仅 `clean`/`invalid`/`flush` 生效）：`00 = all` 忽略 start/size；`01 = VA` 只匹配包含 `tlb_addr_start` 的条目（忽略 size）；`10 = range` 匹配与 `[start, start+size)` 相交的条目；`11 = reserved` 或 `range` 且 `size = 0` ⇒ `CFXREG`（非法操作数）。
 - ASID 维度与 `G`：`ASID_ANY = 1` 时包含 `G = 1` 的条目；`ASID_ANY = 0` 时只处理 `G = 0` 且 ASID 匹配的条目，**不碰 `G` 条目**。
 - 正常完成（含 `none`）不产生异常；只有 `clean`/`invalid`/`flush` 的非法编码/操作数触发 `CFXREG`。
@@ -599,7 +599,7 @@ PTE 格式、两级页表步进、HSJU/R/W/X 页权限与异常优先级见 §2.
 | `1 << 3`   | CFXESC   | escape 帧或目标错误 | 否 | 指令编码         |
 | `1 << 7`   | CFXPERM  | cfx 来源掩码拒绝 | 否 | 地址（同 §3.5） |
 
-`cfx_ptw` 的页表故障不进入本表：统一为同步 cause `PTWFAULT`（`1<<15`）进入当前运行模式 monitor，细节位在 `cg8 rc4`（见上），`cause_info` 恒为地址；`CFXMEM`/`CFXPERM` 均为 0。表中未列出的位为保留。
+`cfx_ptw` 的页表故障不进入本表，按 §3.5/§4.5 置 `PTWFAULT` 并进入当前运行模式 monitor；表中未列出的位为保留。
 
 ### 4.6 cfx_cache - cache organization
 
@@ -987,7 +987,7 @@ INFO/几何（`cg8`，全部只读）：
 
 **重要**：异常原因编码（`excp cause id`）分层——`[15:0]` **同步 cause one-hot** 在各核芯功能扩展间 **独立编址**（例如 `1<<8` 在 `cfx_umon`/`cfx_jmon`/`cfx_smon`/`cfx_hmon` 中为 `ILLI`，在其它 cfx 为保留位，互不干扰）；`[31:16]` 与 `[63:32]` **保留**，**异步源不占 `excp_cause_id`**（源身份 = 源 cfxha，见 §5.3）。每个 cfx 的同步 cause 空间为 0-15，硬件通过 cfxha 区分目标。
 
-**精确异常**：除下段的**多元素内存指令例外**外，所有同步异常和异步中断均为精确异常——同步异常的 `cause_ip` 指向触发指令、指令未完成（目标寄存器/内存/RA 未更新，无副作用）；异步中断在**指令边界**识别、被中断指令**已提交**（`rb0` 已更新；`call` 已写 `ra63`、`ret` 已弹栈），返回点是提交后的 `rb0`（§5.4）。页表步进异常（同步 cause `PTWFAULT`、细节在 `cfx_ptw cg8 rc4`）同为精确——访存未执行。IALIGN 为精确异常——取指前检测 IP[1:0] ≠ 00，IP 停留在非法地址。浮点指令不触发异常，始终按 IEEE 754 标准返回结果，异常状态记录在 rf0[4:0] 中。
+**精确异常**：除下段的**多元素内存指令例外**外，所有同步异常和异步中断均为精确异常——同步异常的 `cause_ip` 指向触发指令、指令未完成（目标寄存器/内存/RA 未更新，无副作用）；异步中断在**指令边界**识别、被中断指令**已提交**（`rb0` 已更新；`call` 已写 `ra63`、`ret` 已弹栈），返回点是提交后的 `rb0`（§5.4）。页表步进异常（`PTWFAULT`，细节见 §4.5）同为精确——访存未执行。IALIGN 为精确异常——取指前检测 IP[1:0] ≠ 00，IP 停留在非法地址。浮点指令不触发异常，始终按 IEEE 754 标准返回结果，异常状态记录在 rf0[4:0] 中。
 
 **多元素内存指令例外（允许部分生效）**：取数存数类的多元素内存指令 `ldm.*`/`stm.*`（含 rf 形式 `ldm.t`/`ldm.o`/`stm.t`/`stm.o`，见 SimRISC-01）——**不要求**无副作用：处理多个元素的过程中若触发同步异常（如 `MALIGN`/`CFXMEM`/`CFXPERM`/`PTWFAULT`），异常进入时**允许此前已处理的元素已经生效**，即目的寄存器或内存可能已被部分更新。本条只解除「无副作用」要求，**不改变**异常原因、触发条件与 `excp_cause_ip`：**异常原因码必须与触发元素一致**，`excp_cause_ip` 仍指向该指令；软件因此不得假定这类指令异常时目的寄存器/内存保持原状。本例外成立的前提是**地址寄存器不被传送过程改写**：`ldm` 的基址/索引寄存器落入传送范围已被禁止（违反 ⇒ `ILLI`，见 SimRISC-01），`stm` 不写寄存器 ⇒ 无论异常落在哪个元素，地址都不随已生效元素改变。**单元素** `ld`/`st`（`rrii` 形式）仍须精确，本例外不适用；多元素指令即使异常源自页表步进或地址窗口检查，也按本条允许部分生效，而非按上段「页表步进异常访存未执行」处理。
 
@@ -1033,15 +1033,13 @@ X-mode（任意运行模式）下发生同步异常时，硬件自动执行以�
 | `cfx2rd`/`cfx2rc` 合法且被允许 | 无（正常寄存器访问） | 不进入本流程 |
 | 非法核芯功能扩展寄存器访问 | `CFXREG` | 当前运行模式 monitor（不进入被访问的核芯功能扩展） |
 | cfx 来源掩码拒绝（`cfxtrap`/`cfxmem`/`cfxreg`/`cfxexe`） | `CFXPERM` | 当前运行模式 monitor |
-| 页表权限拒绝 / 小页缺失 / 页表缺失（`PTWFAULT`，细节 `cfx_ptw cg8 rc4`） | `PTWFAULT`（`1<<15`） | 当前运行模式 monitor |
+| 页表权限拒绝 / 小页缺失 / 页表缺失 | `PTWFAULT`（`1<<15`） | 当前运行模式 monitor |
 | 核内地址空间或内部存储故障（非 PTW） | `CFXMEM` | 当前运行模式 monitor |
-| PTE 物理访问/回写失败 | `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR` | 当前运行模式 monitor |
+| PTE 物理访问/回写失败（细节 `PTWACCERR`） | `PTWFAULT`（`1<<15`） | 当前运行模式 monitor |
 | 非 `trap`/`escape`/`cfx2*` 路径的 `ILLI`/`UNDI`/`RASOF`/`RASUF`/`MALIGN`/`IALIGN` | 同名原因 | 当前运行模式 monitor |
 | `escape` 帧错误或目标错误 | `CFXESC` | 当前核芯功能扩展（保持既有语义，不属于 monitor 路由） |
 
 - `CFXMEM` 覆盖：`ptw_enable = 0` 且 `addr[47:42] = 0` 的普通访存；reserved cfx（`6–14`、`16–31`、`34–60`）的普通 `ld/st`；SRAM/MMIO 越界或非法核内偏移；**不含**页表缺失/权限拒绝与 PTE 访问失败。
-- PTE 物理访问/回写失败为 `PTWFAULT` + `cfx_ptw cg8 rc4` 的 `PTWACCERR`（`CFXMEM` = 0，`cause_info` = PTE 物理地址）；不进入 `cfx_ptw` 自己的异常入口，也不归 `CFXPERM`。
-- 页表**缺失**（L1/L2 `P = 0`、SPF/GPF 对应小页位为 0）与页表**权限**拒绝（HSJU 或 R/W/X 不符）统一为 `PTWFAULT`，细节位（`MISS*`/`NUPERM`–`NXPERM`）写入 `cfx_ptw cg8 rc4`，目标均为当前运行模式 monitor。
 - reserved cfx 的普通 `ld/st` 归 `CFXMEM`，`trap`/`escape` 归 `ILLI`，两者目标均为当前运行模式 monitor。
 
 **（二）monitor 异常编号**
@@ -1063,7 +1061,7 @@ monitor 的异常原因使用 DADAO 位索引（`excp_cause_id = 1 << n`）：
 | `IALIGN` | 13 |
 | `PTWFAULT` | 15 |
 
-上表覆盖 `[15:0]` 同步 cause；`PTWFAULT` 的细节不在 `excp_cause_id`，而在 `cfx_ptw cg8 rc4` 的 16 位 one-hot 位图（§4.5）；`cause_info` 恒为地址。
+上表覆盖 `[15:0]` 同步 cause；`PTWFAULT` 的细节与 `cause_info` 见 §3.5、§4.5。
 
 **（三）异常进入步骤**
 
@@ -1114,7 +1112,7 @@ elif sync_cause ∈ {CFXREG, CFXPERM, CFXMEM, ILLI, UNDI, RASOF, RASUF, MALIGN, 
     ; 同步异常（非 trap/escape/cfx2* 路径）一律进入当前运行模式 monitor
     temp_cfx_code  <= temp_monitor_code
 elif sync_cause == PTWFAULT:
-    ; 页表缺失/权限拒绝/PTE 访问失败：cause = PTWFAULT，细节在 cfx_ptw cg8 rc4
+    ; 页表缺失/权限拒绝/PTE 访问失败：cause = PTWFAULT，细节见 §4.5
     ; 与普通同步异常同规则进入当前运行模式 monitor
     temp_cfx_code  <= temp_monitor_code
 
@@ -1331,6 +1329,7 @@ temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
 
 ### 0.8.5-rc（未发布）
 
+- **PTWFAULT/PTWACCERR 描述去重（内容改，版本仍 0.8.5-rc）**：权威定义保留在 cg4 同步异常现场寄存器与 cfx_ptw 专有寄存器表中；其余位置重复位号、`CFXMEM`/`CFXPERM`/`cause_info`/monitor 复述与告诫句删除或收为引用，语义不变；页表步进与同步异常路由章节删除的行为性复述由权威定义与路由表覆盖，「页表页必须可写」「失败条目保留」保留在页访问权限与 cfx_ptw 专有节。
 - **新增 `cfx_blk`（cfxha 33）块设备专有节**：`INFO`/`READ`/`WRITE`/`FLUSH` 单请求命令；`cg8` 上报 `exist`、扇区大小、总扇区数、flags（只读/可移除/写保护）与单次最大传输扇区数；`cg15` 提供 LBA（64 位，`lo`/`hi` 两个 rc）、扇区数、DMA 地址（56 位 PA、8 字节对齐）、命令+START、状态（BUSY/DONE/ERROR）与 `ERR_CODE`（bit0–7 请求错误、bit8–15 介质错误，各段 one-hot）；`cg16` 提供命令完成的 mask/pending/ack，与 `cfx_pmem` 同构；版本号沿用通用寄存器。内容同步。
 - **DMA 条款增加 `cfx_blk` 例外**：保留「各 cfx 不设通用的 per-cfx DMA」，`cfx_blk` 自带 DMA 与 `cfx_pmem` 同套 D-cache 一致性规则——硬件不 snoop；`START` 前 `clean`、完成后 `invalidate`；`BUSY` 期间中间内容无保证；`fence` 不替代维护。
 - **保留 cfx 区间由 `33–60` 改为 `34–60`**（`cfx_blk` 占用 33）；异步源新增块设备命令完成（源 cfxha 33）。
@@ -1366,7 +1365,7 @@ temp_monitor.cg15_rc2    <= cfx_⟨cfxname⟩_excp_escape_intr_mask
 
 - **scratch 数量与分配**：`scratch_regs_num` = N，范围 **2..16**（原 2..64 收窄）；N 为 scratch 总数，从 `rc63` 向下连续分配（N=2 ⇒ `rc63`/`rc62`，N=16 ⇒ `rc63..rc48`）；访问未分配槽或 `rc7`–`rc47` ⇒ `CFXREG`。内容同步。
 
-- **PTW 故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`**：同步异常表只保留一个 `PTWFAULT`（`1<<15`）；缺失、权限拒绝与 PTE 物理访问/回写失败的细节改为 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`bit0`–`bit7` `MISSIGP`/`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDGP`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`、`bit8`–`bit14` `NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`/`NRPERM`/`NWPERM`/`NXPERM`、`bit15` **`PTWACCERR`**）。删除 `excp_cause_id` 的高位位图（`[32..38]`/`[48..56]`）；`PTWFAULT` 与 `PTWACCERR` 不得互换或混写。内容同步。
+- **PTW 故障统一为 `PTWFAULT` + `cfx_ptw cg8 rc4`**：同步异常表只保留一个 `PTWFAULT`（`1<<15`）；缺失、权限拒绝与 PTE 物理访问/回写失败的细节改为 `cfx_ptw cg8 rc4` 的 16 位 one-hot（`bit0`–`bit7` `MISSIGP`/`MISSISP`/`MISSIGPF`/`MISSISPF`/`MISSDGP`/`MISSDSP`/`MISSDGPF`/`MISSDSPF`、`bit8`–`bit14` `NUPERM`/`NJPERM`/`NSPERM`/`NHPERM`/`NRPERM`/`NWPERM`/`NXPERM`、`bit15` **`PTWACCERR`**）。删除 `excp_cause_id` 的高位位图（`[32..38]`/`[48..56]`）。内容同步。
 
 - **cfx 编号迁移**：删除 `cfx_llc`，原 **33/34 归 reserved**；`cfx_time` = **62**、`cfx_uart` = **61**、`cfx_power` = 63；保留集改为 **`6–14`、`16–31`、`33–34`、`35–60`**；不保留旧编号别名。内容同步。
 
