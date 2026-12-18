@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/early_console.c b/arch/dadao/kernel/early_console.c
 new file mode 100644
-index 000000000..3cb6a6091
+index 000000000..33b8a5d84
 --- /dev/null
 +++ b/arch/dadao/kernel/early_console.c
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,291 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO semihosting console — K1 early console (contract-semihosting -).
@@ -240,12 +240,18 @@ index 000000000..3cb6a6091
 + * PID 1 ended (K6). The generic exit path would `panic` on
 + * "Attempted to kill init"; with a shell as PID 1 that is the *normal* end of
 + * the session (`exit`), so hand the machine back to the semihosting host with
-+ * the exit status instead.  `do_exit`'s code is the wait(2) status word
-+ * (exit code << 8), which is what the host process sees.
++ * the exit status instead.
++ *
++ * do_exit()'s code is a wait(2)-style status: a normal exit carries the exit
++ * code in bits 8..15, while a fatal signal exit carries the signal number in
++ * the low 7 bits.  The host sees the value passed to SYS_EXIT, so signal death
++ * uses the shell convention 128 + signal and cannot collapse to success 0.
 + */
 +void __noreturn dadao_init_exit(int status)
 +{
-+	dadao_early_exit((status >> 8) & 0xff);
++	int sig = status & 0x7f;
++
++	dadao_early_exit(sig ? 128 + sig : (status >> 8) & 0xff);
 +}
 +
 +void __init __noreturn dadao_bootinfo_reject(unsigned int code,

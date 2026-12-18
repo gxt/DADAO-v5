@@ -449,6 +449,22 @@ def run_scenario(host: Console, checks: Checks) -> None:
     checks.check("canonical VEOF echo ab", True, b"ab" in seg)
     checks.check("canonical VEOF not echoed as ^D", False, b"^D" in seg)
 
+    host.wait_text("PROBE canon-eof-reread-ready")
+    host.write(b"cd\n")
+    seg = host.wait_ok("P1 eof-reread")
+    checks.check("canonical read after VEOF gets new line", True,
+                 b"cd" in seg)
+
+    host.wait_text("PROBE canon-eof-empty-ready")
+    host.write(b"\x04")
+    host.wait_ok("P1 eof-empty")
+
+    host.wait_text("PROBE canon-eof-after-empty-ready")
+    host.write(b"ef\n")
+    seg = host.wait_ok("P1 eof-after-empty")
+    checks.check("canonical read after empty VEOF gets new line", True,
+                 b"ef" in seg)
+
     m = host._read_until(re.compile(rb"PROBE end fails=(\d+)"),
                          TIMEOUT_STEP, "PROBE end fails=")
     end_fails = int(m.group(1))

@@ -94,14 +94,30 @@ static void phase_canon_eof(void)
 {
 	char buf[8];
 	char b2[8];
-	ssize_t n1, n2;
+	char b3[8];
+	char b4[8];
+	ssize_t n1, n2, n3, n4;
 
 	say("PROBE canon-eof-ready\n");
 	n1 = read(0, buf, sizeof(buf));
+	report("P1 eof", n1 == 2 && memcmp(buf, "ab", 2) == 0, "");
+	sayf("P1 eof-len n1=%d\n", (int)n1);
+
+	say("PROBE canon-eof-reread-ready\n");
 	n2 = read(0, b2, sizeof(b2));
-	report("P1 eof",
-	       n1 == 2 && memcmp(buf, "ab", 2) == 0 && n2 == 0, "");
-	sayf("P1 eof-len n1=%d n2=%d\n", (int)n1, (int)n2);
+	report("P1 eof-reread", n2 == 3 && memcmp(b2, "cd\n", 3) == 0, "");
+	sayf("P1 eof-reread-len n2=%d\n", (int)n2);
+
+	say("PROBE canon-eof-empty-ready\n");
+	n3 = read(0, b3, sizeof(b3));
+	report("P1 eof-empty", n3 == 0, "");
+	sayf("P1 eof-empty-len n3=%d\n", (int)n3);
+
+	say("PROBE canon-eof-after-empty-ready\n");
+	n4 = read(0, b4, sizeof(b4));
+	report("P1 eof-after-empty",
+	       n4 == 3 && memcmp(b4, "ef\n", 3) == 0, "");
+	sayf("P1 eof-after-empty-len n4=%d\n", (int)n4);
 }
 
 static void phase_canon_int(struct termios *initial)

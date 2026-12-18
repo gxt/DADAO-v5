@@ -285,3 +285,7 @@
 - **2026-12-19 `m24-linux-005`**
   - 摘要：**块设备拒绝非整扇区分段并设 `dma_alignment = sector_size - 1`**。`arch/dadao/drivers/dadao_blk.c` 的 `dadao_blk_rw()` 拒绝起始 LBA（512 字节单位折算到设备扇区）、每个 segment 的长度与物理地址不是整扇区的请求（`BLK_STS_IOERR`），不再把 LBA/count 向下取整后静默读写错数据；队列 `dma_alignment` 由 `CFX_BLK_DMA_ALIGN - 1` 改为 `sector_size - 1`，使块层保证 bvec 偏移与长度为整扇区。新增 `kernel/tests/unit/linux/blk_sector_probe.py`（QEMU Vast + `blk-drive`，O_DIRECT 合法单/多扇区读写与回读、非整扇区长度/偏移/缓冲/多 iovec 拒绝且介质不变、越界写失败、`dma_alignment` sysfs 断言）。补丁改 1（`series` 112 不变）。
   - 执行者：engineer
+
+- **2026-12-19 `m24-linux-006`**
+  - 摘要：**内核剩余审查修复（PID 1 信号退出编码、套件内核输入指纹、终端 VEOF 不粘滞）**。① `arch/dadao/kernel/early_console.c` 的 `dadao_init_exit()` 按 Linux wait 状态编码区分正常退出与致命信号退出（低 7 位非零即信号），信号终止映射为 shell 约定 `128 + signal` 写入 semihosting `SYS_EXIT`，不再折叠成 0；正常 `exit N` 仍返回 `N`。② `kernel/tools/linux/suite/run_suite.py` 的 `kernel-image.json` 记录新增 `input_fingerprint`（内核源码 git 状态含跟踪改动与未跟踪文件内容、构建树 `.config` sha256、构建驱动脚本与工具链状态/路径/ccache），任一输入变化均使跳过判定失效并重建，旧记录文件同样触发重建。③ `arch/dadao/kernel/semihost_tty.c` 的 canonical `read()` 在返回 VEOF 行数据或零长度 EOF 后清除 `semihost_eof`，后续 `read()` 等待新输入（VEOF 不再粘滞）。新增/扩展探针：`kernel/tests/unit/linux/pid1_signal_exit_probe.py`（PID 1 `_exit(7)`→7、无 VMA 读触 SIGSEGV→139）、`kernel/tests/unit/linux/suite_rebuild_probe.py`（源码/配置/构建输入变化重建与未变跳过）、`console_termios_probe.c`/`.py`（`ab^D` 后重读新行、空行 `^D` 返回 0 后重读新行）。补丁改 2（`series` 112 不变）。
+  - 执行者：engineer

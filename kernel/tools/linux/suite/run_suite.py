@@ -95,6 +95,105 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+#: Build-driver files whose content defines the kernel build inputs.
+_BUILD_INPUT_SCRIPTS = (
+    "kernel/tools/linux/make_vmlinux.py",
+    "kernel/tools/linux/make_defconfig.py",
+    "kernel/tools/linux/paths.py",
+    "kernel/tools/linux/config_pins.py",
+    "kernel/tools/linux/suite/suite_config.py",
+)
+
+#: Installed toolchain tools whose state is a kernel build input.
+_BUILD_INPUT_TOOLS = (
+    "clang", "ld.lld", "llvm-ar", "llvm-nm", "llvm-objcopy",
+    "llvm-readelf", "llvm-objdump",
+)
+
+
+def _git_capture(source: Path, *args: str) -> bytes:
+    proc = subprocess.run(
+        ["git", "-C", str(source), "-c", "core.quotepath=false", *args],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        raise SetupError(
+            f"git {' '.join(args)} failed in {source}: "
+            f"{proc.stderr.decode('utf-8', 'replace').strip()}")
+    return proc.stdout
+
+
+def _source_tree_fingerprint(source: Path) -> str:
+    """Hash the kernel source tree state (HEAD, tracked and untracked changes)."""
+    if not (source / ".git").exists():
+        raise SetupError(f"kernel source is not a git worktree: {source}")
+    digest = hashlib.sha256()
+    digest.update(_git_capture(source, "rev-parse", "HEAD").strip())
+    digest.update(b"\0")
+    digest.update(_git_capture(source, "diff", "HEAD", "--binary",
+                               "--no-ext-diff"))
+    digest.update(b"\0")
+    for raw in sorted(_git_capture(source, "ls-files", "--others",
+                                   "--exclude-standard", "-z").split(b"\0")):
+        if not raw:
+            continue
+        rel = raw.decode("utf-8", "surrogateescape")
+        path = source / rel
+        if path.is_file():
+            digest.update(rel.encode("utf-8", "surrogateescape"))
+            digest.update(b"\0")
+            digest.update(_sha256_file(path).encode())
+            digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def build_inputs_fingerprint() -> dict:
+    """Hash the build driver scripts, toolchain state and build locations."""
+    scripts = {}
+    for rel in _BUILD_INPUT_SCRIPTS:
+        path = _REPO_ROOT / rel
+        scripts[rel] = _sha256_file(path) if path.is_file() else "missing"
+    tool_bin = linux_paths.toolchain_bin()
+    tools = {}
+    for name in _BUILD_INPUT_TOOLS:
+        path = tool_bin / name
+        try:
+            st = path.stat()
+        except OSError:
+            tools[name] = None
+            continue
+        tools[name] = {
+            "resolved": str(path.resolve()),
+            "size": st.st_size,
+            "mtime_ns": st.st_mtime_ns,
+            "ctime_ns": st.st_ctime_ns,
+        }
+    return {
+        "source_dir": str(linux_paths.linux_source_dir()),
+        "build_dir": str(linux_paths.linux_build_dir()),
+        "scripts": scripts,
+        "toolchain": tools,
+        "ccache": defconfig.resolve_ccache(),
+        "target": defconfig.TARGET,
+    }
+
+
+def kernel_input_fingerprint() -> dict:
+    """All inputs whose change must invalidate a recorded kernel build."""
+    source = linux_paths.linux_source_dir()
+    if not source.is_dir():
+        raise SetupError(
+            f"kernel source tree missing at {source}; run `make fetch`")
+    config = linux_paths.linux_build_dir() / ".config"
+    if not config.is_file():
+        raise SetupError(
+            f"kernel .config missing at {config}; run `make linux-defconfig`")
+    return {
+        "source_tree": _source_tree_fingerprint(source),
+        "config_sha256": _sha256_file(config),
+        "build_inputs": build_inputs_fingerprint(),
+    }
+
+
 # ---------------------------------------------------------------------------
 # kernel image
 # ---------------------------------------------------------------------------
@@ -201,25 +300,36 @@ def build_kernel(cpio_sha: str, initrd_mode: str = "embedded") -> int:
     per-run archive in external mode never relinks vmlinux.
     """
     record = suite_paths.suite_root() / KERNEL_RECORD
+    fingerprint = kernel_input_fingerprint()
     if record.is_file() and VMLINUX.is_file():
         saved = json.loads(record.read_text(encoding="utf-8"))
         if saved.get("cpio_sha256") == cpio_sha and \
                 saved.get("initrd_mode") == initrd_mode and \
                 saved.get("vmlinux_sha256") == _sha256_file(VMLINUX):
-            print(f"[INFO] kernel: unchanged since the last suite image "
-                  f"(embedded cpio sha256={cpio_sha[:12]}, "
-                  f"initrd-mode={initrd_mode}) — skipped rebuild")
-            return 0
+            saved_inputs = saved.get("input_fingerprint")
+            if saved_inputs == fingerprint:
+                print(f"[INFO] kernel: unchanged since the last suite image "
+                      f"(embedded cpio sha256={cpio_sha[:12]}, "
+                      f"initrd-mode={initrd_mode}) — skipped rebuild")
+                return 0
+            changed = sorted(
+                key for key in (set(saved_inputs) if isinstance(saved_inputs, dict)
+                                else set()) | set(fingerprint)
+                if (saved_inputs or {}).get(key) != fingerprint.get(key))
+            print(f"[INFO] kernel: build inputs changed "
+                  f"({', '.join(changed) or 'no fingerprint in record'}) — "
+                  f"rebuilding")
     rc = subprocess.call([sys.executable,
                           str(_REPO_ROOT / "kernel" / "tools" / "linux" / "make_vmlinux.py"),
                           "--jobs", JOBS, "--skip-code-range"])
     if rc != 0:
         return rc
     record.write_text(json.dumps({
-        "format": 1,
+        "format": 2,
         "cpio_sha256": cpio_sha,
         "initrd_mode": initrd_mode,
         "vmlinux_sha256": _sha256_file(VMLINUX),
+        "input_fingerprint": fingerprint,
         "jobs": JOBS,
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0

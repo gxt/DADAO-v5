@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/semihost_tty.c b/arch/dadao/kernel/semihost_tty.c
 new file mode 100644
-index 000000000..ae2aa0f87
+index 000000000..a30931bc2
 --- /dev/null
 +++ b/arch/dadao/kernel/semihost_tty.c
-@@ -0,0 +1,657 @@
+@@ -0,0 +1,663 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Semihosting console character device (K6).
@@ -418,6 +418,11 @@ index 000000000..ae2aa0f87
 +	}
 +
 +	if (!semihost_in_len) {
++		/*
++		 * VEOF ended an empty line: one zero-length read, then the
++		 * next read waits for new input (EOF is not sticky).
++		 */
++		semihost_eof = false;
 +		ret = 0;
 +		goto out;
 +	}
@@ -429,6 +434,7 @@ index 000000000..ae2aa0f87
 +	if (n < semihost_in_len)
 +		memmove(semihost_in, semihost_in + n, semihost_in_len - n);
 +	semihost_in_len -= n;
++	semihost_eof = false;
 +	ret = (ssize_t)n;
 +out:
 +	mutex_unlock(&semihost_console_lock);
