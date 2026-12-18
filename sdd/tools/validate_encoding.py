@@ -8,11 +8,12 @@
   2. value 与编码字段自洽：`value == (op << 24) | (ha << 18)`（MISC 子表）
      或无 `ha` 的主表记录 `value == op << 24`（补位：只写 op/ha 而
      忘改 value 的漂移此前无门控可判）
-  3. 记录内的字段不重叠且覆盖 [mask] 中所有为 1 的位
+  3. 记录内的字段位域合法（[31:0]）、互不重叠、不占用 mask 固定位，
+     且覆盖 mask 未固定的全部 32 位操作数位（无遗漏）
   4. 没有两条指令共享相同的 (mask, value) 编码空间
-   4. 保留编码（reserved）未被意外分配
-   5. 字段 bank 标记与指令名称一致
-   6. legality 引用的标识符都是该记录的字段名（或允许的常量/函数）
+  5. 保留编码（reserved）未被意外分配
+  6. 字段 bank 标记与指令名称一致
+  7. legality 引用的标识符都是该记录的字段名（或允许的常量/函数）
 """
 
 import sys
@@ -92,7 +93,10 @@ def check_op_ha_value(rec):
 def check_fields_non_overlapping(fields):
     occupied = {}
     for f in fields:
-        high, low = parse_bitrange(f["bits"])
+        try:
+            high, low = parse_bitrange(f["bits"])
+        except (ValueError, KeyError):
+            continue
         for b in range(low, high + 1):
             if b in occupied:
                 return (False, f"位 {b} 重叠: 字段 "
@@ -100,6 +104,40 @@ def check_fields_non_overlapping(fields):
                         f"{occupied[b]} 冲突")
             occupied[b] = f"{f['name']} ({f['bits']})"
     return (True, "")
+
+
+def _format_bit_ranges(bits):
+    ranges = []
+    for b in sorted(bits, reverse=True):
+        if ranges and b == ranges[-1][1] - 1:
+            ranges[-1][1] = b
+        else:
+            ranges.append([b, b])
+    return ", ".join(f"[{hi}:{lo}]" for hi, lo in ranges)
+
+
+def check_fields_coverage(fields, mask):
+    """字段位域须覆盖 mask 未固定的全部 32 位，且不得占用 mask 固定位。"""
+    fixed = {b for b in range(32) if (mask >> b) & 1}
+    covered = set()
+    errors = []
+    for f in fields:
+        name = f.get("name", "?")
+        try:
+            high, low = parse_bitrange(f["bits"])
+        except (ValueError, KeyError):
+            continue
+        bits = set(range(low, high + 1))
+        on_fixed = bits & fixed
+        if on_fixed:
+            errors.append(f"字段 {name} ({f['bits']}) 占用 mask 固定位 "
+                          f"{_format_bit_ranges(on_fixed)}")
+        covered |= bits
+    missing = (set(range(32)) - fixed) - covered
+    if missing:
+        errors.append(f"字段覆盖遗漏位 {_format_bit_ranges(missing)}"
+                      f"（mask=0x{mask:08X} 未固定这些位）")
+    return errors
 
 
 def check_bank_consistency(rec):
@@ -182,7 +220,7 @@ def main():
     records = _load(path)
 
     if not isinstance(records, list):
-        print("ERROR: 顶层必须是列表", file=sys.stderr)
+        print(f"{path}: ERROR: 顶层必须是列表", file=sys.stderr)
         sys.exit(1)
 
     errors = []
@@ -248,6 +286,10 @@ def main():
                 errors.append(f"ERROR: {tag} {mnem}({fmt}): 字段 "
                               f"{f.get('name', '?')}: {e}")
 
+        # 检查字段覆盖非固定位且不占用固定位
+        for msg in check_fields_coverage(fields, _to_int(rec["mask"])):
+            errors.append(f"ERROR: {tag} {mnem}({fmt}): {msg}")
+
         # 检查 bank 一致性
         bank_errors = check_bank_consistency(rec)
         errors.extend([f"ERROR: {e}" for e in bank_errors])
@@ -262,7 +304,7 @@ def main():
 
     if errors:
         for e in errors:
-            print(e, file=sys.stderr)
+            print(f"{path}: {e}", file=sys.stderr)
         print(f"\n验证失败: {len(errors)} 个错误", file=sys.stderr)
         sys.exit(1)
 
