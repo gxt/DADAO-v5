@@ -1,0 +1,105 @@
+diff --git a/src/linux/prctl.c b/src/linux/prctl.c
+index 19f4267..6f0298d 100644
+--- a/src/linux/prctl.c
++++ b/src/linux/prctl.c
+@@ -2,13 +2,99 @@
+ #include <stdarg.h>
+ #include "syscall.h"
+ 
++/* Linux UAPI values not named by <sys/prctl.h>. */
++#ifndef PR_SCHED_CORE
++#define PR_SCHED_CORE 62
++#define PR_SCHED_CORE_GET 0
++#endif
++#ifndef PR_GET_SHADOW_STACK_STATUS
++#define PR_GET_SHADOW_STACK_STATUS 74
++#endif
++#ifndef PR_GET_CFI
++#define PR_GET_CFI 80
++#endif
++#ifndef PR_GET_AUXV
++#define PR_GET_AUXV 0x41555856
++#endif
++#ifndef PR_SET_VMA
++#define PR_SET_VMA 0x53564d41
++#define PR_SET_VMA_ANON_NAME 0
++#endif
++#ifndef SECCOMP_MODE_FILTER
++#define SECCOMP_MODE_FILTER 2
++#endif
++
++/* ADR-0031 D1/D3: pointer arguments travel in RB and integers in RD.
++ * Linux prctl(2) is variadic and the argument types depend on the option
++ * (SYSCALL_DEFINE5(prctl) reads arg2..arg5 as unsigned long), so each slot
++ * must be fetched with the C type the caller passed. */
++static int prctl_arg2_is_ptr(int op)
++{
++	switch (op) {
++	case PR_GET_PDEATHSIG:
++	case PR_GET_UNALIGN:
++	case PR_GET_FPEMU:
++	case PR_GET_FPEXC:
++	case PR_SET_NAME:
++	case PR_GET_NAME:
++	case PR_GET_ENDIAN:
++	case PR_GET_TSC:
++	case PR_GET_CHILD_SUBREAPER:
++	case PR_GET_TID_ADDRESS:
++	case PR_GET_AUXV:
++	case PR_GET_SHADOW_STACK_STATUS:
++		return 1;
++	default:
++		return 0;
++	}
++}
++
++/* Bit i set => argument x[i+1] (arg3, arg4, arg5) is an address. */
++static unsigned prctl_rest_ptr_mask(int op, unsigned long arg2)
++{
++	switch (op) {
++	case PR_SET_SECCOMP:
++		return arg2 == SECCOMP_MODE_FILTER ? 0x1u : 0;
++	case PR_SET_MM:
++		switch (arg2) {
++		case PR_SET_MM_AUXV:
++		case PR_SET_MM_MAP:
++		case PR_SET_MM_MAP_SIZE:
++			return 0x1u;
++		default:
++			return 0;
++		}
++	case PR_GET_CFI:
++		return 0x1u;
++	case PR_SET_SYSCALL_USER_DISPATCH:
++		return arg2 == PR_SYS_DISPATCH_ON ? 0x4u : 0;
++	case PR_SCHED_CORE:
++		return arg2 == PR_SCHED_CORE_GET ? 0x4u : 0;
++	case PR_SET_VMA:
++		return arg2 == PR_SET_VMA_ANON_NAME ? 0x4u : 0;
++	default:
++		return 0;
++	}
++}
++
+ int prctl(int op, ...)
+ {
+ 	unsigned long x[4];
++	unsigned mask;
+ 	int i;
+ 	va_list ap;
+ 	va_start(ap, op);
+-	for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
++	if (prctl_arg2_is_ptr(op))
++		x[0] = (unsigned long)va_arg(ap, void *);
++	else
++		x[0] = va_arg(ap, unsigned long);
++	mask = prctl_rest_ptr_mask(op, x[0]);
++	for (i = 1; i < 4; i++) {
++		if (mask & (1u << (i - 1)))
++			x[i] = (unsigned long)va_arg(ap, void *);
++		else
++			x[i] = va_arg(ap, unsigned long);
++	}
+ 	va_end(ap);
+ 	return syscall(SYS_prctl, op, x[0], x[1], x[2], x[3]);
+ }

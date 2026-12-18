@@ -15,6 +15,7 @@ configure.patch
 ldso/dlstart.c.patch
 src/fcntl/fcntl.c.patch
 src/ipc/semctl.c.patch
+src/linux/prctl.c.patch
 src/locale/catclose.c.patch
 src/misc/getrlimit.c.patch
 src/misc/syscall.c.patch

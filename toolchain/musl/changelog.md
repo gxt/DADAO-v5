@@ -138,3 +138,9 @@
 - **2026-12-15 `m21-testcases-019`**
   - 摘要：**POSIX `ucontext_t.uc_mcontext` 类型恢复为 `mcontext_t`（`api/main` 恢复 PASS）**。`arch/dadao/bits/signal.h`：2048 B 寄存器文件改名为 `__dadao_user_regs`，`struct sigcontext`（寄存器文件 + 4 个保留字，2080 B）的别名为 `mcontext_t`，`ucontext_t.uc_mcontext` 的类型由 `struct sigcontext` 改为 `mcontext_t`。布局零变化：`sizeof(struct sigcontext)` = 2080、`uc_mcontext` 偏移 168、`sizeof(ucontext_t)` = 2248（与内核 `struct ucontext` 一致）；`pthread_cancel.c` 的 `uc_mcontext.regs.MC_PC` 不变。`series` 29 不变。
   - 执行者：engineer
+
+## M24
+
+- **2026-12-18 `m24-toolchain-001`**
+  - 摘要：**新增 `src/linux/prctl.c` 补丁（`series` 29 → 30），可变参数按 `op` 区分指针/整数寄存器组**。`prctl` 原用 `unsigned long` 读全部四个变参，指针实参由 caller 放在 RB 组而 `va_arg` 从 RD 组读出 0（`PR_SET_NAME`/`PR_GET_NAME` 报 `EFAULT`）；改为槽位 0（arg2）按 `op` 选 `void *`/`unsigned long`，槽位 1–3 按 `op` 与 arg2 选择（`PR_SET_SECCOMP` 过滤器、`PR_SET_MM_{AUXV,MAP,MAP_SIZE}`、`PR_GET_CFI`、`PR_SET_SYSCALL_USER_DISPATCH` 开启、`PR_SCHED_CORE_GET`、`PR_SET_VMA_ANON_NAME` 的指针槽位）。`PR_GET_PDEATHSIG`/`PR_GET_UNALIGN`/`PR_GET_FPEMU`/`PR_GET_FPEXC`/`PR_GET_NAME`/`PR_GET_ENDIAN`/`PR_GET_TSC`/`PR_GET_CHILD_SUBREAPER`/`PR_GET_TID_ADDRESS`/`PR_GET_AUXV`/`PR_GET_SHADOW_STACK_STATUS` 的 arg2 按指针取。实测 QEMU user O0/O2：`prctl set=0 get=0 name=hello OK`；整数类 `PR_GET_DUMPABLE`/`PR_GET_TIMERSLACK`/`PR_SET_SYSCALL_USER_DISPATCH(OFF)` 与指针写回 `PR_GET_PDEATHSIG`/`PR_GET_CHILD_SUBREAPER` 对照通过。
+  - 执行者：engineer
