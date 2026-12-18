@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/mm/fault.c b/arch/dadao/mm/fault.c
 new file mode 100644
-index 000000000..e92162835
+index 000000000..6bdd0c215
 --- /dev/null
 +++ b/arch/dadao/mm/fault.c
-@@ -0,0 +1,1178 @@
+@@ -0,0 +1,1243 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO demand paging: the page-table fault channel (K3).
@@ -75,6 +75,7 @@ index 000000000..e92162835
 +#include <linux/sched/signal.h>
 +#include <linux/string.h>
 +#include <linux/types.h>
++#include <linux/uaccess.h>
 +
 +#include <asm/cause-sub.h>
 +#include <asm/mmu_context.h>
@@ -546,12 +547,23 @@ index 000000000..e92162835
 +static inline void k4s_pf_dump(unsigned long va) { }
 +#endif
 +
-+/* Same (address, id) this many times in a row: the handler is not making
-+ * progress.  Reported, not ignored — an injected "retry without installing"
-+ * must end the boot instead of spinning (task rule). */
++/* Same task and mm, same (address, id) this many times in a row: the handler is
++ * not making progress.  Reported, not ignored — an injected "retry without
++ * installing" must end the boot instead of spinning (task rule). */
++static struct task_struct *dadao_pf_last_task;
++static struct mm_struct *dadao_pf_last_mm;
 +static unsigned long dadao_pf_last_va;
 +static unsigned long dadao_pf_last_detail;
 +static unsigned long dadao_pf_streak;
++
++static void dadao_pf_reset_streak(void)
++{
++	dadao_pf_last_task = NULL;
++	dadao_pf_last_mm = NULL;
++	dadao_pf_last_va = 0;
++	dadao_pf_last_detail = 0;
++	dadao_pf_streak = 0;
++}
 +
 +/* The leaf value the walker would see for @addr (the L2 PTE when it exists,
 + * otherwise the L1 entry itself), for the one-line report only. */
@@ -804,14 +816,23 @@ index 000000000..e92162835
 +		}
 +		if (fault & VM_FAULT_ERROR) {
 +			mmap_read_unlock(mm);
-+			return (fault & VM_FAULT_OOM) ? "die-oom" : "die-fault";
++			if (fault & VM_FAULT_OOM)
++				return "die-oom";
++			if (fault & (VM_FAULT_SIGBUS | VM_FAULT_HWPOISON |
++				     VM_FAULT_HWPOISON_LARGE))
++				return "die-sigbus";
++			return "die-fault";
 +		}
 +		if (fault & VM_FAULT_NOPAGE) {
-+			/* "Present but I made no progress": never retried here —
-+			 * the fault would come back for ever (mm/gup.c's retry
-+			 * loop is the same trap). */
++			/*
++			 * The generic path installed the PTE (or returned to
++			 * user mode to retry): not an error, and the PTE need
++			 * not exist yet.  Re-execute the instruction.
++			 */
++			new_pte = dadao_pf_peek(mm, addr);
 +			mmap_read_unlock(mm);
-+			return "die-nopage";
++			*rep_pte = new_pte;
++			return "retry-nopage";
 +		}
 +
 +		new_pte = dadao_pf_peek(mm, addr);
@@ -916,15 +937,22 @@ index 000000000..e92162835
 +	/* What the one-line report prints (`vma` is not valid after the mmap
 +	 * lock is dropped, so the generic arm hands the numbers over). */
 +	unsigned long rep_start = 0, rep_end = 0, rep_pte = 0;
++	bool pf_disabled = pagefault_disabled();
 +
 +	dadao_pf_entries++;
 +
-+	if (info == dadao_pf_last_va && pos == dadao_pf_last_detail) {
-+		dadao_pf_streak++;
-+	} else {
-+		dadao_pf_last_va = info;
-+		dadao_pf_last_detail = pos;
-+		dadao_pf_streak = 1;
++	if (!pf_disabled) {
++		if (current == dadao_pf_last_task &&
++		    current->mm == dadao_pf_last_mm &&
++		    info == dadao_pf_last_va && pos == dadao_pf_last_detail) {
++			dadao_pf_streak++;
++		} else {
++			dadao_pf_last_task = current;
++			dadao_pf_last_mm = current->mm;
++			dadao_pf_last_va = info;
++			dadao_pf_last_detail = pos;
++			dadao_pf_streak = 1;
++		}
 +	}
 +
 +	/*
@@ -939,7 +967,14 @@ index 000000000..e92162835
 +	 * attached but PTBR still points at the kernel's table, so the walker
 +	 * reads hand-built tables).
 +	 */
-+	if (dadao_pf_streak > DADAO_PF_RETRY_BUDGET) {
++	if (pf_disabled) {
++		/*
++		 * A user access with pagefaults disabled must go straight to
++		 * the exception table (`fixup_exception()` in traps.c); the
++		 * fault channel may sleep and must not run here.
++		 */
++		result = "die-pf-disabled";
++	} else if (dadao_pf_streak > DADAO_PF_RETRY_BUDGET) {
 +		result = "die-budget";
 +	} else if (pos == DADAO_PTW_PTWACCERR) {
 +		result = "die-ptwacc";
@@ -991,8 +1026,14 @@ index 000000000..e92162835
 +	if (!strcmp(result, "fill-zero") || !strcmp(result, "fill-code") ||
 +	    !strcmp(result, "fill-file") || !strcmp(result, "fill-anon") ||
 +	    !strcmp(result, "replace-zero") || !strcmp(result, "cow-copy") ||
-+	    !strcmp(result, "cow-write"))
++	    !strcmp(result, "cow-write")) {
 +		policy = DADAO_PF_RETRY;
++		dadao_pf_reset_streak();
++	} else if (!strcmp(result, "retry-nopage")) {
++		policy = DADAO_PF_RETRY;
++		if (pte_present(__pte(rep_pte)))
++			dadao_pf_reset_streak();
++	}
 +
 +	/*
 +	 * A fault the channel cannot serve. *Whose* access it
@@ -1017,11 +1058,19 @@ index 000000000..e92162835
 +	 * `do_exit()`.
 +	 */
 +	if (policy == DADAO_PF_FATAL && from_user) {
-+		force_sig_fault(SIGSEGV,
-+				!strcmp(result, "die-perm") ? SEGV_ACCERR
-+							    : SEGV_MAPERR,
-+				(void __user *)info);
-+		policy = DADAO_PF_SEGV;
++		if (!strcmp(result, "die-oom")) {
++			pagefault_out_of_memory();
++			policy = DADAO_PF_RETRY;
++		} else if (!strcmp(result, "die-sigbus")) {
++			force_sig_fault(SIGBUS, BUS_ADRERR, (void __user *)info);
++			policy = DADAO_PF_SEGV;
++		} else {
++			force_sig_fault(SIGSEGV,
++					!strcmp(result, "die-perm") ? SEGV_ACCERR
++								    : SEGV_MAPERR,
++					(void __user *)info);
++			policy = DADAO_PF_SEGV;
++		}
 +	}
 +	dadao_pf_last_name = result;
 +
@@ -1089,18 +1138,19 @@ index 000000000..e92162835
 + * A user-fault hand-over runs on the static supv frame and must not sleep; the
 + * generic COW may allocate.  Copy every present private writable user page into
 + * the child here (kernel context, where sleeping is legal) and re-enable the
-+ * parent's PTE once the child owns a different PFN (`parent_cow_page()` decides
-+ * which pages that may be), so neither side takes a COW fault after the fork.
++ * parent's PTE once the child owns a different PFN and the page has no other
++ * mapping (`parent_cow_page()` decides which pages that may be), so neither
++ * side takes a COW fault after the fork.
 + */
 +
 +/*
 + * May the parent's PTE be handed back its write permission?
 + *
-+ * Only for a page the parent owns *privately*: present, read-only, not the
-+ * shared zero page, and an anonymous folio (which is what a private COW page
-+ * is).  @cptep is the child's entry; it must already be a private writable page
-+ * on a *different* physical page, i.e. the child really copied instead of
-+ * still sharing the parent's.
++ * Only for a page the parent owns *exclusively*: present, read-only, not the
++ * shared zero page, an anonymous folio with a single reference (no earlier
++ * child still maps it), and @cptep already a private writable page on a
++ * *different* physical page, i.e. the child really copied instead of still
++ * sharing the parent's.
 + *
 + * A read-only PTE is not by itself evidence of a COW share: `protection_map[]`
 + * maps a writable *private* mapping read-only, so the parent's PTE for a
@@ -1118,12 +1168,14 @@ index 000000000..e92162835
 +static bool parent_cow_page(pte_t *ptep, pte_t *cptep)
 +{
 +	pte_t optent = *ptep;
++	struct page *page;
 +
 +	if (!pte_present(optent) || pte_write(optent))
 +		return false;
 +	if (is_zero_pfn(pte_pfn(optent)) || !pfn_valid(pte_pfn(optent)))
 +		return false;
-+	if (!PageAnon(pfn_to_page(pte_pfn(optent))))
++	page = pfn_to_page(pte_pfn(optent));
++	if (!PageAnon(page) || page_count(page) != 1)
 +		return false;
 +	return pte_pfn(*cptep) != pte_pfn(optent);
 +}
@@ -1144,7 +1196,11 @@ index 000000000..e92162835
 +			continue;
 +		for (addr = vma->vm_start; addr < vma->vm_end;
 +		     addr += PAGE_SIZE) {
-+			ptep = pte_offset_kernel(pmd_off(mm, addr), addr);
++			pmd_t *pmd = pmd_off(mm, addr);
++
++			if (pmd_none(*pmd) || (pmd_val(*pmd) & _PAGE_SUPER))
++				continue;
++			ptep = pte_offset_kernel(pmd, addr);
 +			if (!pte_present(*ptep))
 +				continue;
 +			handle_mm_fault(vma, addr, FAULT_FLAG_WRITE, NULL);
@@ -1162,7 +1218,13 @@ index 000000000..e92162835
 +			continue;
 +		for (addr = vma->vm_start; addr < vma->vm_end;
 +		     addr += PAGE_SIZE) {
-+			pte_t *cptep = pte_offset_kernel(pmd_off(mm, addr), addr);
++			pmd_t *cpmd = pmd_off(mm, addr);
++			pmd_t *opmd;
++			pte_t *cptep;
++
++			if (pmd_none(*cpmd) || (pmd_val(*cpmd) & _PAGE_SUPER))
++				continue;
++			cptep = pte_offset_kernel(cpmd, addr);
 +
 +			/*
 +			 * Only drop the parent's COW when the child really got its
@@ -1172,7 +1234,10 @@ index 000000000..e92162835
 +			 */
 +			if (!pte_present(*cptep) || !pte_write(*cptep))
 +				continue;
-+			ptep = pte_offset_kernel(pmd_off(oldmm, addr), addr);
++			opmd = pmd_off(oldmm, addr);
++			if (pmd_none(*opmd) || (pmd_val(*opmd) & _PAGE_SUPER))
++				continue;
++			ptep = pte_offset_kernel(opmd, addr);
 +			if (!parent_cow_page(ptep, cptep))
 +				continue;
 +			set_pte_at(oldmm, addr, ptep,

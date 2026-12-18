@@ -273,3 +273,7 @@
 - **2026-12-18 `m24-linux-002`**
   - 摘要：**futex 内联原子补 `__ex_table` 异常表项**。`arch/dadao/include/asm/futex.h` 的 `dadao_futex_lr32`/`dadao_futex_sc32` 为 `lr.t`/`sc.t` 各加一条 `__ex_table` 项，故障经 fixup 在结果操作数上标定并回灌：`futex_atomic_cmpxchg_inatomic()`/`arch_futex_atomic_op_inuser()` 返回 `-EFAULT`；只读页 `FUTEX_WAKE_OP`/`FUTEX_LOCK_PI` 不再走 `dadao: die mode=2 code=0xef`，复现程序返回 `-1`/`errno=14` 并继续输出 `ALIVE`，可写页对照仍返回 0。补丁改 1（`series` 112 不变）。
   - 执行者：engineer
+
+- **2026-12-18 `m24-linux-003`**
+  - 摘要：**缺页通道修复：重试计数、二次 fork 隔离、信号类型、原子区缺页与 `VM_FAULT_NOPAGE`**。`arch/dadao/mm/fault.c`：① `dadao_pf_streak` 以「当前任务 + mm + 地址 + 子原因」为键，成功安装映射或 `VM_FAULT_NOPAGE` 带 PTE 后清零（`reread`/`refault` 20 次不再误报 `die-budget`）；② `parent_cow_page()` 仅在父页独占（`page_count == 1`）时恢复写权限，`dadao_fork_stack()` 两处页表遍历补空/超页 pmd 检查（二次 fork 子 1 读到 1）；③ `VM_FAULT_ERROR` 区分 `VM_FAULT_OOM`（`pagefault_out_of_memory()` 后重试）、`VM_FAULT_SIGBUS`/HWPOISON（`SIGBUS`/`BUS_ADRERR`）与其余 `SIGSEGV`（越界文件映射收到信号 7）；④ 入口检测 `pagefault_disabled()` 直接返回 `die-pf-disabled` 交 `traps.c` 走 `fixup_exception()`，不在禁止缺页上下文进入可睡眠缺页处理（futex 缺失页不再填充、只读/COW 页联调通过）；⑤ `VM_FAULT_NOPAGE` 返回 `retry-nopage`/`DADAO_PF_RETRY` 而不再误判致命。新增 `kernel/tests/unit/linux/pf_regress_probe.py`/`.c`（10 用例：reread/refault/fork2/sigbus/futexrw/futexro/futexcx/futexcow/pfdisabled/nopage；`nopage` 用 debugfs `fault_around_bytes` 触发 fault-around 的 NOPAGE）。补丁改 1（`series` 112 不变）。
+  - 执行者：engineer
