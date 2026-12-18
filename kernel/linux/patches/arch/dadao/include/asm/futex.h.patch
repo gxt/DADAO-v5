@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/include/asm/futex.h b/arch/dadao/include/asm/futex.h
 new file mode 100644
-index 000000000..085e8d223
+index 000000000..dc8903e8c
 --- /dev/null
 +++ b/arch/dadao/include/asm/futex.h
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,221 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * DADAO futex atomics (contract-syscall).
@@ -59,21 +59,45 @@ index 000000000..085e8d223
 + * half of the destination untouched, so it is masked here).  The address has
 + * to sit in an RB register, which is what the fixed-register variable is for —
 + * the same idiom as asm/cfx.h.
++ *
++ * Both `lr.t` and `sc.t` carry an __ex_table entry (the same table
++ * lib/copy_user.S fills): a fault the page-fault channel cannot serve resumes
++ * at the out-of-line fixup label, which marks the fault in the result operand
++ * instead of leaving the faulting instruction to be retried.
++ *
++ * Returns 0 on success (value in @val) and -EFAULT on a faulting `lr.t`.
 + */
-+static inline void dadao_futex_lr32(u32 __user *uaddr, u32 *val)
++static inline int dadao_futex_lr32(u32 __user *uaddr, u32 *val)
 +{
 +	register unsigned long addr __asm__("rb18") = (unsigned long)uaddr;
 +	register unsigned long v __asm__("rd16");
++	register unsigned long err __asm__("rd17") = 0;
 +
-+	__asm__ __volatile__("lr.t.nn\t%0, [%1]"
-+			     : "=r"(v) : "r"(addr) : "memory");
++	__asm__ __volatile__(
++		"1:\tlr.t.nn\t%0, [%2]\n"
++		"jump\t[rb0, 2f]\n"
++		"3:\tset.rd\t%1, 1\n"
++		"2:\n"
++		".pushsection __ex_table,\"a\"\n"
++		".p2align 3\n"
++		".dd.o64\t1b\n"
++		".dd.o64\t3b\n"
++		".popsection\n"
++		: "=r"(v), "+r"(err)
++		: "r"(addr)
++		: "memory");
++	if (err)
++		return -EFAULT;
 +	*val = (u32)v;
++	return 0;
 +}
 +
 +/*
 + * One `sc.t` of @val to @uaddr.  Returns 0 on success and 1 on failure, the
 + * values spec/SimRISC-12 assigns to `rdHB`; every `sc` consumes the
-+ * reservation.
++ * reservation.  A faulting `sc.t` resumes at the fixup label with the result
++ * operand set to 2, which this wrapper reports as -EFAULT (`sc.t` itself only
++ * produces 0 or 1).
 + */
 +static inline int dadao_futex_sc32(u32 __user *uaddr, u32 val)
 +{
@@ -81,8 +105,21 @@ index 000000000..085e8d223
 +	register unsigned long v __asm__("rd18") = (unsigned long)val;
 +	register unsigned long st __asm__("rd17");
 +
-+	__asm__ __volatile__("sc.t.nn\t%0, %1, [%2]"
-+			     : "=r"(st) : "r"(v), "r"(addr) : "memory");
++	__asm__ __volatile__(
++		"1:\tsc.t.nn\t%0, %1, [%2]\n"
++		"jump\t[rb0, 2f]\n"
++		"3:\tset.rd\t%0, 2\n"
++		"2:\n"
++		".pushsection __ex_table,\"a\"\n"
++		".p2align 3\n"
++		".dd.o64\t1b\n"
++		".dd.o64\t3b\n"
++		".popsection\n"
++		: "=r"(st)
++		: "r"(v), "r"(addr)
++		: "memory");
++	if ((u32)st == 2)
++		return -EFAULT;
 +	return (int)st;
 +}
 +
@@ -113,15 +150,20 @@ index 000000000..085e8d223
 +		return -EFAULT;
 +
 +	for (attempt = 0; attempt < DADAO_FUTEX_SC_RETRIES; attempt++) {
-+		dadao_futex_lr32(uaddr, &val);
++		ret = dadao_futex_lr32(uaddr, &val);
++		if (ret)
++			return ret;
 +		if (val != oldval) {
 +			*uval = val;
 +			return 0;
 +		}
-+		if (dadao_futex_sc32(uaddr, newval) == 0) {
++		ret = dadao_futex_sc32(uaddr, newval);
++		if (ret == 0) {
 +			*uval = val;
 +			return 0;
 +		}
++		if (ret < 0)
++			return ret;
 +		/* Spurious failure (an entry cleared the reservation): re-read. */
 +	}
 +	ret = -EAGAIN;
@@ -147,7 +189,10 @@ index 000000000..085e8d223
 +		return -EFAULT;
 +
 +	for (attempt = 0; attempt < DADAO_FUTEX_SC_RETRIES; attempt++) {
-+		dadao_futex_lr32(uaddr, &old);
++		int st;
++
++		if (dadao_futex_lr32(uaddr, &old))
++			return -EFAULT;
 +		switch (op) {
 +		case FUTEX_OP_SET:
 +			newval = oparg;
@@ -167,11 +212,14 @@ index 000000000..085e8d223
 +		default:
 +			return -ENOSYS;
 +		}
-+		if (dadao_futex_sc32(uaddr, (u32)newval) == 0) {
++		st = dadao_futex_sc32(uaddr, (u32)newval);
++		if (st == 0) {
 +			*oval = (int)old;
 +			ret = 0;
 +			break;
 +		}
++		if (st < 0)
++			return st;
 +	}
 +	return ret;
 +}

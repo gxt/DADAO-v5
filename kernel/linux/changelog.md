@@ -267,3 +267,9 @@
 - **2026-12-09 `m23-linux-001`**
   - 摘要：**cfx_blk 块设备驱动（cfxha 33，`spec/DADAO-12 §4.12`）**。新增 `arch/dadao/drivers/dadao_blk.c` + `arch/dadao/include/asm/blk.h`：blk-mq 单队列 gendisk `/dev/dadao-blk0`，`device_initcall` 先发 `INFO` 取扇区大小/总扇区数/flags/`max_transfer` 与 `exist`；`READ`/`WRITE` 按 `rq_for_each_segment` 逐页映射 LBA/count/PA（设备 DMA，D-cache 关闭时不做维护），`FLUSH` 走 `REQ_OP_FLUSH`；完成以 `BUSY`/`DONE`/`ERROR` 轮询（1 s 有界，`cg16` 完成中断保持屏蔽），每次启动前 W1C 旧 `DONE/ERROR`，`ERR_CODE` 两段映射为 `BLK_STS_MEDIUM`/`BLK_STS_IOERR`。`arch/dadao/kernel/process.c` 在 umon 上下文建立时 `DADAO_OPEN_SUPV(cfx_blk)`（内核主体在 cfx_umon，须开 source 0；`CONFIG_DADAO_BLK` 门控）。defconfig 打开 `CONFIG_DADAO_BLK`/`CONFIG_EROFS_FS`/`CONFIG_OVERLAY_FS`。补丁 108→111（`series` +3）。**BootROM 前置**：`tests/ee-vast/hmon_k0_vast.S` 的 `OPEN_SUPV_REGS cfx_blk` 由 `m23-testcases-003`（master `f3a519d73`）补入；本分支变基后 K6 111/111 rc=0。
   - 执行者：engineer
+
+## M24
+
+- **2026-12-18 `m24-linux-002`**
+  - 摘要：**futex 内联原子补 `__ex_table` 异常表项**。`arch/dadao/include/asm/futex.h` 的 `dadao_futex_lr32`/`dadao_futex_sc32` 为 `lr.t`/`sc.t` 各加一条 `__ex_table` 项，故障经 fixup 在结果操作数上标定并回灌：`futex_atomic_cmpxchg_inatomic()`/`arch_futex_atomic_op_inuser()` 返回 `-EFAULT`；只读页 `FUTEX_WAKE_OP`/`FUTEX_LOCK_PI` 不再走 `dadao: die mode=2 code=0xef`，复现程序返回 `-1`/`errno=14` 并继续输出 `ALIVE`，可写页对照仍返回 0。补丁改 1（`series` 112 不变）。
+  - 执行者：engineer
