@@ -64,6 +64,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -73,6 +74,7 @@ from typing import NamedTuple
 _REPO_ROOT = Path(__file__).resolve().parents[3]  # userland/images/minifs/<this file>
 sys.path.insert(0, str(_REPO_ROOT))
 
+from sdd.flow import paths as flow_paths  # noqa: E402
 from sdd.flow import writer_guard  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
@@ -85,11 +87,12 @@ TARGET = "dadao-unknown-elf"
 #: ; value comes from the kernel table, never from this list).
 SYSCALL_NAMES = ("write", "getpid", "brk", "exit_group")
 
-#: libc entry points init.o may reference.  `___errno_location` is compiler
-#: generated (the `errno` macro); `syscall`/`write`/`getpid`/`_Exit` are the
-#: musl API calls the source makes.  Anything else means init grew a new
-#: dependency (open/mmap/execve/stdio/malloc …) and must fail loudly.
-ALLOWED_IMPORTS = {"_Exit", "___errno_location", "getpid", "syscall", "write"}
+#: libc entry points init.o may reference.  ``__errno_location`` is compiler
+#: generated (the public ``errno`` macro); ``syscall``/``write``/``getpid``/
+#: ``_Exit`` are the musl API calls the source makes.  Anything else means init
+#: grew a new dependency (open/mmap/execve/stdio/malloc …) and must fail loudly.
+ALLOWED_IMPORTS = {"_Exit", "__errno_location", "___errno_location", "getpid",
+                   "syscall", "write"}
 
 #: applet links the K6 image ships next to `/bin/busybox`.  Each one is a
 #: relative symlink `-> busybox`;
@@ -185,16 +188,99 @@ def _run(cmd: list[str], *, env: dict[str, str] | None = None) -> subprocess.Com
 def _musl_dir() -> Path:
     # work_root/source/musl — derived from the component lock, not a literal.
     musl = linux_paths.linux_source_dir().parent / "musl"
-    for rel in ("lib/crt1.o", "lib/libc.a"):
-        if not (musl / rel).is_file():
-            raise SetupError(f"{musl / rel} not found — run 'make build-musl' first")
+    if not musl.is_dir():
+        raise SetupError(f"{musl} not found — run 'make build-musl' first")
     return musl
 
 
-def _musl_include_flags(musl: Path) -> list[str]:
-    dirs = ("arch/dadao", "arch/generic", "obj/src/internal",
-            "src/include", "src/internal", "obj/include", "include")
-    return [f"-I{musl / d}" for d in dirs]
+def _musl_lib_dir(musl: Path) -> Path:
+    """The directory carrying musl's ``crt1.o``/``libc.a``.
+
+    A private source-only tree (``private_source.sh musl``) has no build
+    products; the installed target sysroot provides them while the headers
+    still come from the tree's own ``.in`` sources.
+    """
+    candidates = [musl / "lib", flow_paths.target_sysroot_dir() / "lib"]
+    for libdir in candidates:
+        if all((libdir / name).is_file() for name in ("crt1.o", "libc.a")):
+            return libdir
+    raise SetupError(
+        f"{musl / 'lib' / 'crt1.o'} and libc.a not found in {musl / 'lib'} "
+        f"or the installed musl sysroot — run 'make build-musl' first")
+
+
+def _musl_include_flags(musl: Path, generated: Path | None = None) -> list[str]:
+    # Public header view (+ generated dir): musl's internal headers bind
+    # errno/stdio to hidden symbols.
+    dirs: list[Path] = []
+    if generated is not None:
+        dirs.append(generated)
+    dirs.extend(musl / d for d in ("arch/dadao", "arch/generic",
+                                   "obj/include", "include"))
+    return [f"-I{d}" for d in dirs]
+
+
+def _prepare_musl_headers(musl: Path, outdir: Path) -> tuple[list[str], Path]:
+    """Generate ``bits/alltypes.h`` and ``bits/syscall.h`` under *outdir*.
+
+    Uses musl's own Makefile rules (mkalltypes.sed over the two ``.in``
+    files; syscall.h.in plus the ``__NR_ -> SYS_`` sed pass).  The musl tree
+    is only read, so a clean source checkout with no generated headers works.
+    A pre-generated header is used only when the ``.in`` inputs are absent
+    (install-only sysroot).
+    """
+    gen = outdir / "musl-include"
+    if gen.exists():
+        shutil.rmtree(gen)
+    bits = gen / "bits"
+    bits.mkdir(parents=True)
+
+    alltypes_dest = bits / "alltypes.h"
+    arch_in = musl / "arch" / "dadao" / "bits" / "alltypes.h.in"
+    inc_in = musl / "include" / "alltypes.h.in"
+    sed_script = musl / "tools" / "mkalltypes.sed"
+    if arch_in.is_file() and inc_in.is_file() and sed_script.is_file():
+        proc = subprocess.run(
+            ["sed", "-f", str(sed_script), str(arch_in), str(inc_in)],
+            capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise SetupError(
+                f"sed failed (rc={proc.returncode}) generating bits/alltypes.h: "
+                f"{proc.stderr}")
+        alltypes_dest.write_text(proc.stdout, encoding="utf-8")
+    else:
+        prebuilt = next((path for path in (
+            musl / "obj" / "include" / "bits" / "alltypes.h",
+            musl / "include" / "bits" / "alltypes.h") if path.is_file()), None)
+        if prebuilt is None:
+            raise SetupError(
+                f"cannot generate bits/alltypes.h: missing {arch_in}, {inc_in} "
+                f"or {sed_script}, and no pre-generated header")
+        shutil.copyfile(prebuilt, alltypes_dest)
+
+    syscall_dest = bits / "syscall.h"
+    syscall_in = musl / "arch" / "dadao" / "bits" / "syscall.h.in"
+    if syscall_in.is_file():
+        shutil.copyfile(syscall_in, syscall_dest)
+        proc = subprocess.run(
+            ["sed", "-n", "-e", "s/__NR_/SYS_/p", str(syscall_in)],
+            capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise SetupError(
+                f"sed failed (rc={proc.returncode}) generating bits/syscall.h: "
+                f"{proc.stderr}")
+        with syscall_dest.open("a", encoding="utf-8") as stream:
+            stream.write(proc.stdout)
+    else:
+        prebuilt = next((path for path in (
+            musl / "obj" / "include" / "bits" / "syscall.h",
+            musl / "include" / "bits" / "syscall.h") if path.is_file()), None)
+        if prebuilt is None:
+            raise SetupError(
+                f"cannot generate bits/syscall.h: missing {syscall_in} and no "
+                f"pre-generated header")
+        shutil.copyfile(prebuilt, syscall_dest)
+    return _musl_include_flags(musl, gen), syscall_dest
 
 
 # ── busybox build product (owned by userland/busybox/build.py) ──────────────
@@ -272,11 +358,7 @@ def kernel_syscall_numbers() -> dict[str, int]:
     return {name: numbers[name] for name in SYSCALL_NAMES}
 
 
-def musl_syscall_numbers(musl: Path) -> dict[str, int]:
-    """Numbers from the musl-generated header the compiler actually sees."""
-    header = musl / "obj" / "include" / "bits" / "syscall.h"
-    if not header.is_file():
-        raise SetupError(f"{header} not found — run 'make build-musl' first")
+def _syscall_numbers_from_header(header: Path) -> dict[str, int]:
     text = header.read_text(encoding="utf-8", errors="replace")
     found: dict[str, int] = {}
     for name in SYSCALL_NAMES:
@@ -285,6 +367,23 @@ def musl_syscall_numbers(musl: Path) -> dict[str, int]:
             raise CheckError(f"SYS_{name} not defined in {header}")
         found[name] = int(match.group(1))
     return found
+
+
+def musl_syscall_numbers(musl: Path) -> dict[str, int]:
+    """Numbers from the musl-generated header the compiler actually sees.
+
+    The musl tree is either the source checkout (generated header under
+    ``obj/include``) or the installed target sysroot (headers under
+    ``include``).
+    """
+    candidates = (musl / "obj" / "include" / "bits" / "syscall.h",
+                  musl / "include" / "bits" / "syscall.h")
+    header = next((path for path in candidates if path.is_file()), None)
+    if header is None:
+        raise SetupError(
+            f"{candidates[0]} and {candidates[1]} not found — "
+            f"run 'make build-musl' first")
+    return _syscall_numbers_from_header(header)
 
 
 def cross_check_numbers(kernel: dict[str, int], musl: dict[str, int]) -> None:
@@ -301,7 +400,9 @@ def build_init(outdir: Path) -> tuple[Path, Path]:
     clang = _tool("clang")
     ld_lld = _tool("ld.lld")
     musl = _musl_dir()
+    lib_dir = _musl_lib_dir(musl)
     outdir.mkdir(parents=True, exist_ok=True)
+    include_flags, _header = _prepare_musl_headers(musl, outdir)
     obj = outdir / "init.o"
     # `init` itself is the `/init` script now; the K0 ELF keeps
     # its own name in the image so nothing that referenced it goes dangling.
@@ -311,10 +412,10 @@ def build_init(outdir: Path) -> tuple[Path, Path]:
     env["SOURCE_DATE_EPOCH"] = "0"  # no build-time stamping
     _run([clang, f"--target={TARGET}", "-O2", "-nostdinc", "-fno-ident",
           f"-ffile-prefix-map={_REPO_ROOT}=.",
-          *_musl_include_flags(musl), "-c", INIT_SOURCE, "-o", obj], env=env)
+          *include_flags, "-c", INIT_SOURCE, "-o", obj], env=env)
 
-    _run([ld_lld, musl / "lib" / "crt1.o", obj,
-          "--start-group", musl / "lib" / "libc.a", _builtins_archive(clang),
+    _run([ld_lld, lib_dir / "crt1.o", obj,
+          "--start-group", lib_dir / "libc.a", _builtins_archive(clang),
           "--end-group", "--build-id=none", "-o", elf])
     elf.chmod(0o755)
     return obj, elf
@@ -580,13 +681,18 @@ def main() -> int:
         "linux-initramfs")
 
     try:
+        musl = _musl_dir()
+        outdir = linux_paths.linux_initramfs_dir()
+        outdir.mkdir(parents=True, exist_ok=True)
+        _include_flags, syscall_header = _prepare_musl_headers(musl, outdir)
         kernel = kernel_syscall_numbers()
-        cross_check_numbers(kernel, musl_syscall_numbers(_musl_dir()))
+        cross_check_numbers(kernel, _syscall_numbers_from_header(syscall_header))
         print(f"[PASS] syscall numbers agree: kernel syscall.tbl == musl bits/syscall.h")
+        print("[PASS] musl headers: bits/alltypes.h + bits/syscall.h generated "
+              "from source .in")
         busybox_applets()
         busybox_bytes = busybox_product().read_bytes()
 
-        outdir = linux_paths.linux_initramfs_dir()
         obj, elf = build_init(outdir)
         check_imports(obj)
         elf_bytes = elf.read_bytes()

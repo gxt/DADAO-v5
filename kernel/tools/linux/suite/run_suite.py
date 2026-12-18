@@ -48,7 +48,6 @@ if str(_REPO_ROOT) not in sys.path:
 
 from sdd.flow import heartbeat                    # noqa: E402
 from sdd.flow import writer_guard                 # noqa: E402
-from kernel.tools.linux import config_pins                  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from kernel.tools.linux import paths as linux_paths         # noqa: E402
 from kernel.tools.linux.suite import build_ltp               # noqa: E402
@@ -56,6 +55,7 @@ from kernel.tools.linux.suite import build_suite             # noqa: E402
 from kernel.tools.linux.suite import make_image              # noqa: E402
 from kernel.tools.linux.suite import suite_cases             # noqa: E402
 from kernel.tools.linux.suite import suite_checks            # noqa: E402
+from kernel.tools.linux.suite import suite_config            # noqa: E402
 from kernel.tools.linux.suite import suite_paths             # noqa: E402
 from sim.tools.qemu import k0_boot_probe as k0           # noqa: E402
 from tdd.tools import rss_guard                # noqa: E402
@@ -76,19 +76,6 @@ _ACTIVE = {"hb": None, "case": "-", "semiout": None, "semiout_stream": None}
 BUILD = linux_paths.linux_build_dir()
 VMLINUX = BUILD / "vmlinux"
 KERNEL_RECORD = "kernel-image.json"
-
-#: The K6 continuation symbol lives in ``arch/dadao/Kconfig`` (not
-#: ``Kconfig.debug``), so it is not part of the pin set; it is kept as a name,
-#: never as a hand-written ``CONFIG_DADAO_X=v`` container element
-#: (``check-config-pins`` C4), and it is what lets the boot reach ``/init``.
-SUITE_SHELL_LINE = "CONFIG_DADAO_K6_SHELL=y"
-
-#: shmem/tmpfs backs ``memfd_create`` (TMPFS selects MEMFD_CREATE); the
-#: kselftest mm/mremap ``MREMAP_DONTUNMAP`` shmem arm needs it.  The arch
-#: defconfig carries the same value, so a fresh tree already has it; this line
-#: is what makes an *existing* shared build tree converge, and it is the single
-#: line the evidence script flips to prove the memfd case can fail.
-SUITE_TMPFS_LINE = "CONFIG_TMPFS=y"
 
 AUTO_MARKER = "SUITE START"
 DONE_MARKER = "SUITE DONE"
@@ -176,12 +163,7 @@ def kernel_image_config(initrd_mode: str = "embedded") -> int:
     source = embedded_archive(initrd_mode)
     print(f"[INFO] kernel built-in initramfs: {source} "
           f"(initrd-mode={initrd_mode})", flush=True)
-    lines = config_pins.config_lines(build_suite.CONFIG_PINS) + [
-        SUITE_SHELL_LINE,
-        SUITE_TMPFS_LINE,
-        f'CONFIG_INITRAMFS_SOURCE="{source}"',
-    ]
-    return defconfig.apply_config_lines(lines)
+    return defconfig.apply_config_lines(suite_config.suite_config_lines(source))
 
 
 def restore_default_initramfs() -> None:
@@ -276,6 +258,28 @@ def gem5_paths() -> tuple[Path, Path]:
     return gem5, config
 
 
+def validate_kernel_image() -> None:
+    """Fail closed unless the build tree holds the K6 suite kernel image."""
+    if not VMLINUX.is_file():
+        raise SetupError(
+            f"{VMLINUX} missing — build the kernel (`make linux-vmlinux`) or "
+            f"run a node leg with --reuse-kernel against the synced kernel "
+            f"(DADAO_LINUX_BUILD points at the tree it lives in)")
+    config = BUILD / ".config"
+    if not config.is_file():
+        raise SetupError(
+            f"{config} missing — cannot verify that {VMLINUX} is the K6 suite "
+            f"image; rebuild it with the linux-vmlinux prebuild")
+    problems = suite_config.k6_config_problems(
+        config.read_text(encoding="utf-8"))
+    if problems:
+        raise SetupError(
+            f"the kernel in {BUILD} is not the K6 suite image:\n  "
+            + "\n  ".join(problems)
+            + "\n  rebuild it with the linux-vmlinux prebuild (or "
+              "`make linux-defconfig` with the suite K6 slice)")
+
+
 def boot(host_timeout: int,
          initrd: Path | None = None,
          smaps_out: Path | None = None,
@@ -290,11 +294,7 @@ def boot(host_timeout: int,
     # used is recorded in ``results.json`` (``qemu_cmd``) — never silent.
     # Default stays the install root, so the day the kernel decodes the bitmap
     # this override can be dropped without touching the suite.
-    if not VMLINUX.is_file():
-        raise SetupError(
-            f"{VMLINUX} missing — build the kernel (`make linux-vmlinux`) or "
-            f"run a node leg with --reuse-kernel against the synced kernel "
-            f"(DADAO_LINUX_BUILD points at the tree it lives in)")
+    validate_kernel_image()
     if platform == "gem5":
         # gem5 FS (atomic) boots the same firmware/kernel/initrd as qemu; its
         # semihosting console defaults to stdout, so the reader below sees the
@@ -557,6 +557,8 @@ def _run_boots(args, groups, run_dir: Path, guard=None) -> tuple[list[dict], lis
     records: list[dict] = []
     boots: list[dict] = []
     reuse = bool(getattr(args, "reuse_kernel", False))
+    if reuse:
+        validate_kernel_image()
     for index, group in enumerate(groups, start=1):
         label = "+".join(case.id for case in group)
         kinds = {case.kind for case in group}

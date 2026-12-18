@@ -1670,6 +1670,22 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks: list[tuple[str, bool, str]] = []
     repo = _selftest_repo(base)
 
+    # linux-vmlinux prebuild must build the initramfs first, apply the shared
+    # K6 suite slice, and verify the product is a K6 image.
+    linux_row = next(r for r in matrix.PREBUILD if r["name"] == "linux-vmlinux")
+    linux_cmd = linux_row["cmd"]
+    try:
+        order = [linux_cmd.index(token) for token in (
+            "make_initramfs.py",
+            "make_defconfig.py --suite-k6",
+            "make_vmlinux.py --require-k6-suite")]
+        ordering_ok = order == sorted(order)
+    except ValueError:
+        ordering_ok = False
+    checks.append(("linux-vmlinux prebuild applies+checks the K6 suite slice",
+                   ordering_ok and "--suite-k6" in linux_cmd,
+                   linux_cmd[:160]))
+
     # the report reader must not re-spell an embench case id; a
     # record without one gets the canonical embench/<bench>-<opt> form.
     ecols = collect_cases_doc("embench", {"cases": [

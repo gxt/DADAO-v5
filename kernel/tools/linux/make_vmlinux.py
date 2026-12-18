@@ -41,6 +41,7 @@ if str(_REPO_ROOT) not in sys.path:
 from sdd.flow import writer_guard  # noqa: E402
 from kernel.tools.linux import make_defconfig as defconfig  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux.suite import suite_config            # noqa: E402
 
 KERNEL_BASE = 0x0000_0200_0010_0000
 KERNEL_END = 0x0000_0200_0400_0000
@@ -223,6 +224,10 @@ def main() -> int:
                         help="parallel make jobs (default: JOBS or nproc/2)")
     parser.add_argument("--skip-code-range", action="store_true",
                         help="skip the relink-based code-range guard (evidence only)")
+    parser.add_argument("--require-k6-suite", action="store_true",
+                        help="fail unless the built kernel's config is the K6 "
+                             "suite image (probe pins off, K6_SHELL=y, "
+                             "initramfs cpio embedded)")
     args = parser.parse_args()
 
     # ISS-462: `make vmlinux` writes the shared kernel build tree; a probe that
@@ -256,6 +261,18 @@ def main() -> int:
         verify_vmlinux(elf, tools)
         print(f"[PASS] vmlinux ELF: entry=0x{KERNEL_BASE:016x}, "
               f"size={elf.stat().st_size} B")
+
+        if args.require_k6_suite:
+            config = linux_paths.linux_build_dir() / ".config"
+            problems = suite_config.k6_config_problems(
+                config.read_text(encoding="utf-8"),
+                linux_paths.linux_initramfs_dir() / "initramfs.cpio")
+            if problems:
+                raise CheckError(
+                    "the kernel is not the K6 suite image:\n  "
+                    + "\n  ".join(problems))
+            print("[PASS] kernel config: K6 suite image "
+                  "(probe pins off, K6_SHELL=y, TMPFS=y, initramfs embedded)")
 
         if args.skip_code_range:
             print("[INFO] code-range guard skipped on request")

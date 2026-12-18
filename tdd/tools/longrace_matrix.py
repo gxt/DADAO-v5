@@ -492,13 +492,13 @@ PREBUILD_COMPONENTS = (
      "cmd": (f"DADAO_PRIVATE_ROOT=.longrace sdd/flow/private_source.sh linux {_SESSION} && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 kernel/tools/linux/make_defconfig.py && "
+             "python3 userland/images/minifs/make_initramfs.py && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 kernel/tools/linux/make_vmlinux.py && "
+             "python3 kernel/tools/linux/make_defconfig.py --suite-k6 && "
              "DADAO_LINUX_SOURCE=" + PRIVATE + "/source/linux "
              "DADAO_LINUX_BUILD=" + PRIVATE + "/build/linux "
-             "python3 userland/images/minifs/make_initramfs.py"),
+             "python3 kernel/tools/linux/make_vmlinux.py --require-k6-suite"),
      "artifacts": [f"{PRIVATE}/build/linux/vmlinux",
                    f"{PRIVATE}/build/linux/initramfs/initramfs.cpio"],
      "rebuilt_by": "linux-kselftest,linux-ltp"},

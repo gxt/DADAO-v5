@@ -15,10 +15,11 @@ It is mechanically decidable: the Kconfig fragment is the source of truth for
   C1  the Kconfig source parses to a non-empty symbol set (fail-closed: an empty
       or unreadable fragment is FAIL, never a vacuous PASS), and every symbol has
       a type;
-  C2  every script that calls ``apply_config_lines`` declares ``CONFIG_PINS``
-      (a new gate cannot escape), every declared dict is actually used, and its
-      slice is produced by ``config_pins.config_lines(...)`` rather than by
-      hand-written literals (a declared-but-unused dict would pin nothing);
+  C2  every script that calls ``apply_config_lines`` either declares a literal
+      ``CONFIG_PINS`` or passes a slice from a module that does; every declared
+      dict is actually used (directly or by a caller), and its slice is produced
+      by ``config_pins.config_lines(...)`` rather than by hand-written literals
+      (a declared-but-unused dict would pin nothing);
   C3  for the script's image (and each ``IMAGE_PINS`` image) the pinned key set
       **equals** the Kconfig set -- a missing symbol names the script and the
       symbol, an unknown symbol names the typo.  Values are legal for the
@@ -260,36 +261,87 @@ def _value_problem(symbol: str, value: str, pins: dict[str, str],
     return None if value else f"{symbol} 取值为空"
 
 
+def _imported_module_stems(tree: ast.Module) -> dict[str, str]:
+    """Local import name -> module stem (``from pkg import m as x`` => ``x -> m``)."""
+    stems: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                stems[alias.asname or alias.name] = alias.name.split(".")[-1]
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".")[0]
+                stems[local] = alias.name.split(".")[-1]
+    return stems
+
+
+def _slice_functions(tree: ast.Module) -> set[str]:
+    """Functions whose body calls ``config_lines(...)``."""
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if _calls(node, "config_lines"):
+                names.add(node.name)
+    return names
+
+
+def _consumed_by_apply(consumer_tree: ast.Module, owner_stem: str,
+                       owner_functions: set[str]) -> bool:
+    """True when a consumer passes the owner's slice into ``apply_config_lines``."""
+    aliases = {name for name, stem in _imported_module_stems(consumer_tree).items()
+               if stem == owner_stem}
+    if not aliases:
+        return False
+    for node in ast.walk(consumer_tree):
+        if not (isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "apply_config_lines"):
+            continue
+        arguments = list(node.args) + [kw.value for kw in node.keywords]
+        for argument in arguments:
+            for sub in ast.walk(argument):
+                if not (isinstance(sub, ast.Call)
+                        and isinstance(sub.func, ast.Attribute)):
+                    continue
+                func = sub.func
+                if not (isinstance(func.value, ast.Name)
+                        and func.value.id in aliases):
+                    continue
+                if not owner_functions or func.attr in owner_functions:
+                    return True
+    return False
+
+
+def _hand_written_check(rel: str, tree: ast.Module, rep: Report) -> None:
+    bad = _hand_written_elements(tree)
+    rep.check("C4", f"{rel} 无手写切片字面量", not bad,
+              "切片来自 CONFIG_PINS", bad or "无")
+
+
 def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
     """Return (scripts with pins, images, symbols)."""
     symbols = config_pins.parse_kconfig(config_pins.kconfig_path(root))
     known = config_pins.known_symbols(root)
     expected = set(symbols)
     pinned, images_seen = 0, 0
-    script_paths = []
+    parsed: list[tuple[str, Path, ast.Module]] = []
     for scripts_dir in SCRIPTS_DIRS:
-        script_paths += [(scripts_dir, p) for p in sorted((root / scripts_dir).glob("*.py"))]
-    for scripts_dir, path in script_paths:
-        rel = f"{scripts_dir.as_posix()}/{path.name}"
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError as exc:
-            rep.check("C2", f"{path.name} 可解析", False, "语法合法", str(exc))
-            continue
-        slices = _calls(tree, "apply_config_lines")
+        for path in sorted((root / scripts_dir).rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            rel = path.relative_to(root).as_posix()
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                rep.check("C2", f"{path.name} 可解析", False, "语法合法", str(exc))
+                continue
+            parsed.append((rel, path, tree))
+
+    owners: dict[str, tuple[dict[str, str], ast.Module, set[str]]] = {}
+    for rel, path, tree in parsed:
         assign = _module_assign(tree, "CONFIG_PINS")
-        if slices and assign is None:
-            rep.check("C2", f"{rel} 切片脚本声明 CONFIG_PINS", False,
-                      "一个模块级 CONFIG_PINS 字典", "未声明（新增门控不能逃逸）")
-            continue
         if assign is None:
             continue
-        rep.check("C2", f"{rel} 切片脚本声明 CONFIG_PINS", slices,
-                  "该脚本调用 apply_config_lines（不然钉子无从落地）",
-                  "是" if slices else "否")
-        if not slices:
-            continue
-
         try:
             base = ast.literal_eval(assign.value)
         except ValueError:
@@ -300,6 +352,36 @@ def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
             rep.check("C2", f"{rel} CONFIG_PINS 是字面量字典", False,
                       "非空 dict[str, str] 字面量", "无法静态求值/形状不对")
             continue
+        owners[rel] = (base, tree, _slice_functions(tree))
+
+    for rel, path, tree in parsed:
+        slices = _calls(tree, "apply_config_lines")
+        assign = _module_assign(tree, "CONFIG_PINS")
+        if assign is not None and rel not in owners:
+            _hand_written_check(rel, tree, rep)
+            continue
+        if assign is None:
+            if slices:
+                consumers = [
+                    owner for owner, (_base, _tree, functions) in owners.items()
+                    if _consumed_by_apply(tree, Path(owner).stem, functions)]
+                rep.check("C2", f"{rel} 切片脚本声明 CONFIG_PINS",
+                          bool(consumers),
+                          "自身声明 CONFIG_PINS 或调用已声明模块的切片函数",
+                          "是" if consumers else "未声明且未委托（新增门控不能逃逸）")
+            _hand_written_check(rel, tree, rep)
+            continue
+
+        base, owner_tree, owner_functions = owners[rel]
+        consumed = any(
+            other_rel != rel
+            and _consumed_by_apply(other_tree, path.stem, owner_functions)
+            for other_rel, _other_path, other_tree in parsed)
+        # A slice source module may hand its lines to a caller that calls
+        # apply_config_lines; suite_config is such a module.
+        rep.check("C2", f"{rel} 切片脚本声明 CONFIG_PINS", slices or consumed,
+                  "该脚本调用 apply_config_lines 或由调用方交给 apply_config_lines",
+                  "是" if slices or consumed else "否")
         rep.check("C2", f"{rel} 切片由 config_lines 派生",
                   _calls(tree, "config_lines"),
                   "调用 config_pins.config_lines(...)",
@@ -373,9 +455,7 @@ def audit_scripts(root: Path, rep: Report) -> tuple[int, int, int]:
                   "每镜像键集合 == Kconfig 且取值合法",
                   "全部通过" if not problems else "；".join(problems))
 
-        bad = _hand_written_elements(tree)
-        rep.check("C4", f"{rel} 无手写切片字面量", not bad,
-                  "切片来自 CONFIG_PINS", bad or "无")
+        _hand_written_check(rel, tree, rep)
 
         for lineno, table in _expectation_dicts(tree):
             drift = []
@@ -472,8 +552,8 @@ def _self_test() -> int:
              'EXTRA = ["CONFIG_DADAO_K1_EARLY_STOP=y"]\n',
              lambda rep: mentions(rep, "手写切片", "CONFIG_DADAO_K1_EARLY_STOP=y")),
             ("int 钉 n 但依赖满足", k2,
-             '    "CONFIG_DADAO_K2_TIME_CASE": "0",\n',
-             '    "CONFIG_DADAO_K2_TIME_CASE": "n",\n',
+             '    "CONFIG_DADAO_K2_TIME_STOP": "n",\n',
+             '    "CONFIG_DADAO_K2_TIME_STOP": "y",\n',
              lambda rep: mentions(rep, "CONFIG_DADAO_K2_TIME_CASE", "必须给具体值")),
         ]
         failures = 0

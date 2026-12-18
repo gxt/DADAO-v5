@@ -49,6 +49,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from sdd.flow import writer_guard  # noqa: E402
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
+from kernel.tools.linux.suite import suite_config     # noqa: E402
 
 TARGET = "dadao-unknown-elf"
 ARCH = "dadao"
@@ -308,6 +309,10 @@ def main() -> int:
                         help="config slice applied after `make defconfig` "
                              "(repeatable); `=n` writes Kconfig's "
                              "`# CONFIG_SYM is not set`")
+    parser.add_argument("--suite-k6", action="store_true",
+                        help="apply the Linux suite K6 slice (probe pins off, "
+                             "CONFIG_DADAO_K6_SHELL=y, CONFIG_TMPFS=y, "
+                             "CONFIG_INITRAMFS_SOURCE=initramfs cpio)")
     args = parser.parse_args()
 
     # ISS-462: same registration as `apply_config_lines` -- `make defconfig`
@@ -358,7 +363,16 @@ def main() -> int:
         # `/init`, `/init.musl` and the build artefacts, so pointing Kbuild at
         # the directory would silently ship a rootfs without a shell.
         initramfs_line = [f'CONFIG_INITRAMFS_SOURCE="{initramfs_cpio}"']
-    rc = apply_config_lines(initramfs_line + list(args.extra_config))
+    if args.suite_k6:
+        if not initramfs_cpio.is_file():
+            print("make_defconfig: SETUP ERROR: no initramfs archive "
+                  f"({initramfs_cpio}); run the initramfs builder first",
+                  file=sys.stderr)
+            return 2
+        slice_lines = suite_config.suite_config_lines(initramfs_cpio)
+    else:
+        slice_lines = initramfs_line
+    rc = apply_config_lines(slice_lines + list(args.extra_config))
     if rc != 0:
         print("make_defconfig: FAIL: the config slice did not apply",
               file=sys.stderr)
@@ -367,6 +381,15 @@ def main() -> int:
         print("make_defconfig: WARN: no initramfs archive "
               f"({initramfs_cpio}); the image will have an empty rootfs",
               file=sys.stderr)
+    if args.suite_k6:
+        problems = suite_config.k6_config_problems(
+            config.read_text(encoding="utf-8"), initramfs_cpio)
+        if problems:
+            print("make_defconfig: FAIL: the suite K6 slice did not converge:",
+                  file=sys.stderr)
+            for problem in problems:
+                print(f"  {problem}", file=sys.stderr)
+            return 1
 
     if False:
         rc = apply_config_lines(args.extra_config)

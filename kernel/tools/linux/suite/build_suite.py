@@ -51,35 +51,6 @@ from kernel.tools.linux import paths as linux_paths        # noqa: E402
 from kernel.tools.linux.suite import suite_cases           # noqa: E402
 from kernel.tools.linux.suite import suite_paths           # noqa: E402
 
-#: Every ``CONFIG_DADAO_*`` symbol of ``Kconfig.debug`` pinned off: the suite
-#: image is a production boot, so no milestone probe may run inside it
-#: (``check-config-pins`` C3 requires the key set to equal the Kconfig set).
-CONFIG_PINS = {
-    "CONFIG_DADAO_MEMRAS_SELFTEST": "n",
-    "CONFIG_DADAO_K1_EARLY_STOP": "n",
-    "CONFIG_DADAO_K2_EARLY_STOP": "n",
-    "CONFIG_DADAO_K2_TIME_STOP": "n",
-    "CONFIG_DADAO_K2_TIME_CASE": "n",
-    "CONFIG_DADAO_K2_IRQ_TEST": "n",
-    "CONFIG_DADAO_K2_TRAP_SELFTEST": "n",
-    "CONFIG_DADAO_K2_SELFTEST_REENTRY": "n",
-    "CONFIG_DADAO_K2_SELFTEST_CFXTRAP": "n",
-    "CONFIG_DADAO_K2_SELFTEST_CFXESC": "n",
-    "CONFIG_DADAO_K2_SELFTEST_UNKNOWN": "n",
-    "CONFIG_DADAO_K4_STACK_SELFTEST": "0",
-    "CONFIG_DADAO_K4_COW_SELFTEST": "0",
-    "CONFIG_DADAO_K4_SELFTEST": "n",
-    "CONFIG_DADAO_K4_SWITCH_SELFTEST": "n",
-    "CONFIG_DADAO_K4_KTHREAD_SELFTEST": "n",
-    "CONFIG_DADAO_K5_SYSCALL_SELFTEST": "n",
-    "CONFIG_DADAO_K5_CLONE_SELFTEST": "n",
-    "CONFIG_DADAO_K5_FUTEX_SELFTEST": "n",
-    "CONFIG_DADAO_M45_ENTRY_SELFTEST": "n",
-    "CONFIG_DADAO_K5_SIGNAL_SELFTEST": "n",
-    "CONFIG_DADAO_K5_CLOCK_SELFTEST": "n",
-    "CONFIG_DADAO_K5_PAGESZ_SELFTEST": "n",
-}
-
 TARGET = "dadao-unknown-elf"
 ARCH = "dadao"
 
