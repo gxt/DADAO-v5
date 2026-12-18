@@ -18,7 +18,6 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- |
-| m24-testcases-013 | 30–60 min | 测试环境 ENV_PERM_SAVE 避开 Vast semihost 邮箱 +0x1800–+0x1827 |
 | m24-chipyard-005 | 1–2 h | docs/core-* 区分 Kaiwu-Tiny/Kaiwu-Vast 存储差异与指令实际拍数 |
 | m24-chipyard-004 | 1–2 h | cfx_time 时基定为核 cycle（口径固化/文档同步） |
 | m24-fpga-001 | 2–4 h | Wuqing Vast 200 MHz MIG/AXI 时序诊断与实现重跑 |
@@ -27,6 +26,7 @@
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
+| m24-testcases-013 | 2026-12-18 08:57 | 2026-12-18 08:57 | 30–60 min | 测试环境 ENV_PERM_SAVE 避开 Vast semihost 邮箱 +0x1800–+0x1827 |
 | m24-chipyard-003 | 2026-12-18 08:41 | 2026-12-18 08:41 | 2–4 h | wuming 回正轨窄档 1 拍运算（整数 ALU+乘 1 拍） |
 | m24-infra-016 | 2026-12-18 08:16 | 2026-12-18 08:16 | 1–2 h | 同步 7 节点仓库到 master（旧布局缺 sdd/flow 测试脚本致 longrace 预检红）并恢复 longrace 分发 |
 
