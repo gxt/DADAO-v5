@@ -1,0 +1,167 @@
+diff --git a/src/thread/pthread_create.c b/src/thread/pthread_create.c
+index 087f620..b2ef82a 100644
+--- a/src/thread/pthread_create.c
++++ b/src/thread/pthread_create.c
+@@ -7,6 +7,10 @@
+ #include <string.h>
+ #include <stddef.h>
+ 
++#ifndef PTHREAD_MEMRAS_SIZE
++#define PTHREAD_MEMRAS_SIZE 0
++#endif
++
+ static void dummy_0()
+ {
+ }
+@@ -237,9 +241,16 @@ static void init_file_lock(FILE *f)
+ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict attrp, void *(*entry)(void *), void *restrict arg)
+ {
+ 	int ret, c11 = (attrp == __ATTRP_C11_THREAD);
+-	size_t size, guard;
++	size_t size, guard = 0, map_size = 0;
+ 	struct pthread *self, *new;
+-	unsigned char *map = 0, *stack = 0, *tsd = 0, *stack_limit;
++	unsigned char *map = 0, *meta, *sp_top, *stack_top, *stack_limit;
++	void **tsd;
++	struct start_args *args;
++	const size_t memras = PTHREAD_MEMRAS_SIZE;
++	const size_t tls_align = libc.tls_align > 16 ? libc.tls_align : 16;
++	const size_t meta_need = 2*tls_align + libc.tls_size
++		+ __pthread_tsd_size + sizeof(struct start_args) + 16;
++	const size_t meta_alloc = ROUND(meta_need);
+ 	unsigned flags = CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND
+ 		| CLONE_THREAD | CLONE_SYSVSEM | CLONE_SETTLS
+ 		| CLONE_PARENT_SETTID | CLONE_CHILD_CLEARTID | CLONE_DETACHED;
+@@ -269,32 +280,33 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 	}
+ 
+ 	if (attr._a_stackaddr) {
+-		size_t need = libc.tls_size + __pthread_tsd_size;
+-		size = attr._a_stacksize;
+-		stack = (void *)(attr._a_stackaddr & -16);
+-		stack_limit = (void *)(attr._a_stackaddr - size);
+-		/* Use application-provided stack for TLS only when
+-		 * it does not take more than ~12% or 2k of the
+-		 * application's stack space. */
+-		if (need < size/8 && need < 2048) {
+-			tsd = stack - __pthread_tsd_size;
+-			stack = tsd - libc.tls_size;
+-			memset(stack, 0, need);
+-		} else {
+-			size = ROUND(need);
++		if (attr._a_stacksize < memras + PTHREAD_STACK_MIN
++		    || ((uintptr_t)attr._a_stackaddr & 15)) {
++			__release_ptc();
++			return EINVAL;
+ 		}
++		sp_top = (unsigned char *)attr._a_stackaddr;
++		stack_top = sp_top - memras;
++		stack_limit = sp_top - attr._a_stacksize;
+ 		guard = 0;
++		map_size = meta_alloc;
++		map = __mmap(0, map_size, PROT_READ|PROT_WRITE,
++			MAP_PRIVATE|MAP_ANON, -1, 0);
++		if (map == MAP_FAILED) goto fail;
++		meta = map;
++		/* A custom stack is not anonymous-zeroed memory. */
++		if (memras) memset(stack_top, 0, memras);
+ 	} else {
+ 		guard = ROUND(attr._a_guardsize);
+-		size = guard + ROUND(attr._a_stacksize
+-			+ libc.tls_size +  __pthread_tsd_size);
+-	}
+-
+-	if (!tsd) {
++		size = meta_alloc + guard + ROUND(attr._a_stacksize) + memras;
++		map_size = size;
+ 		if (guard) {
+ 			map = __mmap(0, size, PROT_NONE, MAP_PRIVATE|MAP_ANON, -1, 0);
+ 			if (map == MAP_FAILED) goto fail;
+-			if (__mprotect(map+guard, size-guard, PROT_READ|PROT_WRITE)
++			if ((__mprotect(map, meta_alloc, PROT_READ|PROT_WRITE)
++			     || __mprotect(map + meta_alloc + guard,
++			                   size - meta_alloc - guard,
++			                   PROT_READ|PROT_WRITE))
+ 			    && errno != ENOSYS) {
+ 				__munmap(map, size);
+ 				goto fail;
+@@ -303,18 +315,33 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 			map = __mmap(0, size, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANON, -1, 0);
+ 			if (map == MAP_FAILED) goto fail;
+ 		}
+-		tsd = map + size - __pthread_tsd_size;
+-		if (!stack) {
+-			stack = tsd - libc.tls_size;
+-			stack_limit = map + guard;
+-		}
++		sp_top = map + size;
++		stack_top = sp_top - memras;
++		/* Metadata below the guard page, stack above it, MemRAS on top:
++		 * stack growth hits the guard before TCB/TLS/start_args. */
++		meta = map;
++		stack_limit = map + meta_alloc + guard;
++	}
++
++	/* TCB/TLS/TSD/start_args live below sp_top - PTHREAD_MEMRAS_SIZE. */
++	{
++		unsigned char *tls_mem = (unsigned char *)
++			((((uintptr_t)meta + tls_align) + tls_align - 1) & -(uintptr_t)tls_align);
++		unsigned char *p = tls_mem + libc.tls_size;
++		p = (unsigned char *)(((uintptr_t)p + 7) & -(uintptr_t)8);
++		tsd = (void **)p;
++		p += __pthread_tsd_size;
++		p = (unsigned char *)(((uintptr_t)p + 7) & -(uintptr_t)8);
++		args = (struct start_args *)p;
++		p += sizeof(struct start_args);
++		memset(meta, 0, p - meta);
++		new = __copy_tls(tls_mem);
+ 	}
+ 
+-	new = __copy_tls(tsd - libc.tls_size);
+ 	new->map_base = map;
+-	new->map_size = size;
+-	new->stack = stack;
+-	new->stack_size = stack - stack_limit;
++	new->map_size = map_size;
++	new->stack = stack_top;
++	new->stack_size = stack_top - stack_limit;
+ 	new->guard_size = guard;
+ 	new->self = new;
+ 	new->tsd = (void *)tsd;
+@@ -328,12 +355,9 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 	new->canary = self->canary;
+ 	new->sysinfo = self->sysinfo;
+ 
+-	/* Setup argument structure for the new thread on its stack.
+-	 * It's safe to access from the caller only until the thread
+-	 * list is unlocked. */
+-	stack -= (uintptr_t)stack % sizeof(uintptr_t);
+-	stack -= sizeof(struct start_args);
+-	struct start_args *args = (void *)stack;
++	/* Setup argument structure for the new thread.  It is kept in the
++	 * metadata area (not on the thread stack), so it never overlaps the
++	 * MemRAS window and stays valid until the child reads it. */
+ 	args->start_func = entry;
+ 	args->start_arg = arg;
+ 	args->control = attr._a_sched ? 1 : 0;
+@@ -352,7 +376,10 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 
+ 	__tl_lock();
+ 	if (!libc.threads_minus_1++) libc.need_locks = 1;
+-	ret = __clone((c11 ? start_c11 : start), stack, flags, args, &new->tid, TP_ADJ(new), &__thread_list_lock);
++	/* stack_top is sp_top - PTHREAD_MEMRAS_SIZE; __clone aligns it down
++	 * and reserves 16 B of func/arg below it, so the child's newsp is
++	 * sp_top - PTHREAD_MEMRAS_SIZE - 16 (DADAO-21「进程与线程初始上下文」). */
++	ret = __clone((c11 ? start_c11 : start), stack_top, flags, args, &new->tid, TP_ADJ(new), &__thread_list_lock);
+ 
+ 	/* All clone failures translate to EAGAIN. If explicit scheduling
+ 	 * was requested, attempt it before unlocking the thread list so
+@@ -382,7 +409,7 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 	__release_ptc();
+ 
+ 	if (ret < 0) {
+-		if (map) __munmap(map, size);
++		if (map) __munmap(map, map_size);
+ 		return -ret;
+ 	}
+ 

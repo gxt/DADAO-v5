@@ -1,0 +1,17 @@
+diff --git a/src/thread/pthread_attr_setstack.c b/src/thread/pthread_attr_setstack.c
+index 1eddcbd..dd1485e 100644
+--- a/src/thread/pthread_attr_setstack.c
++++ b/src/thread/pthread_attr_setstack.c
+@@ -3,6 +3,12 @@
+ int pthread_attr_setstack(pthread_attr_t *a, void *addr, size_t size)
+ {
+ 	if (size-PTHREAD_STACK_MIN > SIZE_MAX/4) return EINVAL;
++	/* contract-abi.md「进程与线程初始上下文（Kaiwu-Vast Linux）」:
++	 * sp_top = addr+size is 16-byte aligned and the top
++	 * PTHREAD_MEMRAS_SIZE bytes are reserved for MemRAS, so a custom stack
++	 * must leave room for that window plus a usable stack. */
++	if (((uintptr_t)addr + size) & 15) return EINVAL;
++	if (size < PTHREAD_MEMRAS_SIZE + PTHREAD_STACK_MIN) return EINVAL;
+ 	a->_a_stackaddr = (size_t)addr + size;
+ 	a->_a_stacksize = size;
+ 	return 0;
