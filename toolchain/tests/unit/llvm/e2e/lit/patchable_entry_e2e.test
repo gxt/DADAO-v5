@@ -38,10 +38,12 @@
 # SLOT-LABEL: <patched>:
 # SLOT:       47 88 00 00  swym 0
 # SLOT-NEXT:  47 88 00 00  swym 0
+# SLOT-NEXT:  add.si rb1, -
 # SLOT-NEXT:  st.o
 # SLOT-LABEL: <patched2>:
 # SLOT:       47 88 00 00  swym 0
 # SLOT-NEXT:  47 88 00 00  swym 0
+# SLOT-NEXT:  add.si rb1, -
 # SLOT-NEXT:  st.o
 #
 # The section content must be exactly the first-slot address of each function

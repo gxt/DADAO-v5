@@ -1,0 +1,10 @@
+# Frame-pointer runtime probe: VLA, over-aligned and large frames must save and
+# restore the caller's FP correctly at -O0 and -O2.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -fno-omit-frame-pointer -O0 -c %e2e_dir/fp_frame_e2e.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -fno-omit-frame-pointer -O2 -c %e2e_dir/fp_frame_e2e.c -o %t.o2.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic

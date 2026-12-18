@@ -6,9 +6,9 @@
 ; prologue saves (at entry SP - 16) and restores in the epilogue.
 
 ; CHECK-LABEL: vla_align:
-; CHECK:       st.o rb2, [rb1, -8]
-; CHECK:       st.o rb63, [rb1, -16]
 ; CHECK:       add.si rb1, -128
+; CHECK-NEXT:  st.o rb2, [rb1, 120]
+; CHECK-NEXT:  st.o rb63, [rb1, 112]
 ; CHECK:       rb2rb {rb2}, {rb1}
 ; CHECK:       add.si rb2, 128
 ; CHECK:       rb2rd {rd4}, {rb1}
@@ -17,9 +17,10 @@
 ; CHECK:       rd2rb {rb1}, {rd4}
 ; CHECK:       rb2rb {rb63}, {rb1}
 ; CHECK:       st.b rd4, [rb63, 0]
-; CHECK:       rb2rb {rb1}, {rb2}
-; CHECK:       ld.o rb2, [rb1, -8]
-; CHECK:       ld.o rb63, [rb1, -16]
+; CHECK:       ld.o rb7, [rb2, -8]
+; CHECK-NEXT:  ld.o rb63, [rb2, -16]
+; CHECK-NEXT:  rb2rb {rb1}, {rb2}
+; CHECK-NEXT:  rb2rb {rb2}, {rb7}
 define i64 @vla_align(i64 %n, ptr %p) {
 entry:
   %dyn = alloca i8, i64 %n, align 16
