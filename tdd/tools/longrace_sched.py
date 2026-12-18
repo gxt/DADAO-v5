@@ -1232,17 +1232,29 @@ def _pool(argv):
                 repo = str(REPO)
                 cargv = [str(a).replace("@REPO@", repo) for a in cmd["argv"]]
                 json_out = str(cmd.get("json_out", "")).replace("@REPO@", repo)
+                if json_out:
+                    stale = Path(json_out)
+                    if not stale.is_absolute():
+                        stale = Path(repo) / stale
+                    try:
+                        stale.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        pass
                 lf.write("==== %s cmd %d/%d: %s\n"
                          % (job["job_id"], n, len(job["commands"]),
                             " ".join(cargv)))
                 lf.flush()
+                run_started = time.time()
                 rc, _wall, _cut, _leaks = run_job_cmd(cargv, REPO, env, lf,
                                                       cmd.get("timeout", 1800))
                 lf.flush()
                 leaks.extend(_leaks)
                 rc_all = rc_all or rc
                 cases.extend(parse(cmd.get("kind"), json_out,
-                                   cmd.get("case_ids") or [], _wall))
+                                   cmd.get("case_ids") or [], _wall,
+                                   not_before=run_started))
                 if rc != 0 and not not_applicable:
                     reason = _missing_source_reason(log)
                     if reason:
@@ -3800,6 +3812,29 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     checks.append(("worker serves the next case after a timeout",
                    bool(aft) and aft[0]["rc"] == 0,
                    str([(r["rc"], r["timeout"]) for r in aft])))
+
+    # 6b) stale artifact JSON: a crashing worker command must not be judged
+    #     from the previous round's JSON (worker deletes + freshness-checks it).
+    stale_json = repo / "stale-artifact.json"
+    stale_json.write_text(json.dumps(
+        {"cases": [{"name": "c", "klass": "pass", "run_seconds": 1.0}]}))
+    stale_sched = Scheduler(resolve_nodes("stale-node:local@1"), repo,
+                            "selftest-stale-json", heartbeat_interval=5,
+                            stagger_s=0.0)
+    stale_item = Item(item_id="stale", scope="s", suite="s", cases=["c"],
+                      est_s=1,
+                      commands=[_cmd("false --json-out %s" % stale_json, 10,
+                                     kind="ansibench")],
+                      timeout_s=10)
+    stale_report = stale_sched.run([stale_item])
+    stale_rec = stale_report["results"][0] if stale_report["results"] else {}
+    stale_cases = stale_rec.get("cases") or []
+    checks.append(("stale JSON after crashing worker cmd => no PASS case",
+                   stale_rec.get("rc") == 1
+                   and not any(c.get("ok") or str(c.get("verdict", "")).upper()
+                               in ("PASS", "PASSED")
+                               for c in stale_cases),
+                   "rc=%s cases=%s" % (stale_rec.get("rc"), stale_cases)))
 
     # 7) l3 worker parse() is still the artifact parser (protocol unchanged).
     worker_ns: dict = {"__name__": "longrace-worker-selftest"}

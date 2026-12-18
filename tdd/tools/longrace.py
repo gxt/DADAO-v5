@@ -66,6 +66,7 @@ import case_ids  # noqa: E402
 import longrace_matrix as matrix  # noqa: E402
 import longrace_sched  # noqa: E402
 import report_io  # noqa: E402
+import run_group  # noqa: E402
 import writer_guard  # noqa: E402
 
 HEADER = report_io.HEADER
@@ -118,7 +119,8 @@ def dirty_entries(repo: Path) -> list[str]:
     return [ln for ln in res.stdout.splitlines() if ln.strip()]
 
 
-def run_cmd(cmd: str, repo: Path, log: Path, timeout: int | None = None) -> int:
+def run_cmd(cmd: str, repo: Path, log: Path, timeout: int | None = None,
+            leaks: list[int] | None = None) -> int:
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("w") as fh:
         if timeout is None:
@@ -130,12 +132,17 @@ def run_cmd(cmd: str, repo: Path, log: Path, timeout: int | None = None) -> int:
         try:
             return proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
+            survivors = run_group.kill_tree(proc.pid, 2.0, proc)
             try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
                 pass
-            proc.wait()
-            fh.write(f"\nlongrace: TIMEOUT after {timeout}s\n")
+            if leaks is not None:
+                leaks.extend(survivors)
+            fh.write(f"\nlongrace: TIMEOUT after {timeout}s "
+                     f"(process tree killed)\n")
+            if survivors:
+                fh.write("longrace: LEAK leftover pid(s) %s\n" % survivors)
             fh.flush()
             return TIMEOUT_RC
 
@@ -168,10 +175,21 @@ def _num(value) -> float | None:
         return None
 
 
-def collect_cases(schema: str, path: Path) -> list[dict]:
-    """Read one member's per-case JSON; never invent a verdict or a wall."""
+def collect_cases(schema: str, path: Path,
+                  not_before: float | None = None) -> list[dict]:
+    """Read one member's per-case JSON; never invent a verdict or a wall.
+
+    ``not_before`` rejects an artifact that predates this run: a stale JSON
+    left by an earlier round must never be judged as this round's result.
+    """
     if not path.is_file():
         return []
+    if not_before is not None:
+        try:
+            if path.stat().st_mtime_ns < int(float(not_before) * 1_000_000_000) - 1_000_000:
+                return []
+        except (OSError, ValueError):
+            return []
     try:
         doc = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
@@ -856,15 +874,25 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
         print(f"check-longrace: [{m.scope}:{m.suite}] $ {m.cmd}  (log {log})",
               flush=True)
         timeout_s, timeout_basis = member_timeout(m, history, timeout_factor)
-        t0 = time.monotonic()
-        rc = run_cmd(m.cmd, repo, log, timeout=timeout_s)
-        wall = round(time.monotonic() - t0, 3)
-        cases = []
+        src = None
         if m.case_source:
             src = Path(m.case_source)
             if not src.is_absolute():
                 src = repo / m.case_source
-            cases = collect_cases(m.case_schema, src)
+            try:
+                src.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
+        leaks: list[int] = []
+        t0 = time.monotonic()
+        run_started = time.time()
+        rc = run_cmd(m.cmd, repo, log, timeout=timeout_s, leaks=leaks)
+        wall = round(time.monotonic() - t0, 3)
+        cases = []
+        if src is not None:
+            cases = collect_cases(m.case_schema, src, not_before=run_started)
         walls = [c["wall_s"] for c in cases if c["wall_s"] is not None]
         for c in cases:
             case_rows.append([m.env, m.engine, m.suite, c["case"],
@@ -875,10 +903,15 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
         status = (longrace_sched.member_status(counts) if cases
                   else ("PASS" if rc == 0 else
                         ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")))
-        if rc == TIMEOUT_RC:
+        if leaks:
+            status = "FAIL"
+        elif rc == TIMEOUT_RC:
             status = "TIMEOUT"
         elif rc not in (0, 1):
             # 驱动 rc=2 = setup error；即便留下了部分 PASS 产物也必须红。
+            status = "FAIL"
+        elif m.case_source and not cases:
+            # 声明了 per-case 产物却在本轮没有新结果：不得把空集当 PASS。
             status = "FAIL"
         manifest_rc = (TIMEOUT_RC if status == "TIMEOUT"
                        else (1 if status == "FAIL" else 0))
@@ -2086,6 +2119,65 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                        [{"rc": 2, "timeout": False,
                          "not_applicable": "缺源树"}])
                    == "NOT-APPLICABLE", "na => NOT-APPLICABLE"))
+
+    # 7) stale per-case JSON: a crashing driver must not be judged from the
+    #    previous round's artifact.
+    stale_member = matrix.Member(
+        env="selftest", engine="fake", suite="stale",
+        cmd="false", singleton_cmd="true", engine_class="qemu",
+        singleton_case="fake-case", case_source="stale.json",
+        case_schema="ansibench")
+    (repo / "stale.json").write_text(json.dumps(
+        {"cases": [{"case": "fake-case", "klass": "pass",
+                    "run_seconds": 1.0}]}))
+    stale_report = base / "reports" / "longrace" / "2026-12-05-20"
+    rc_st = run_longrace(
+        repo, stale_report, [stale_member], {("selftest-fake", "stale")},
+        thresholds, 3600, None, "", "selftest", base / "logs-stale", True, [])
+    m_st = (stale_report / "members.tsv").read_text().splitlines()[1].split("\t")
+    rows_st = (stale_report / "cases.tsv").read_text().splitlines()[1:]
+    checks.append(("stale JSON after crashing driver => FAIL (not PASS)",
+                   rc_st != 0 and m_st[-1] == "FAIL"
+                   and not any("\tfake-case\t" in row for row in rows_st),
+                   "rc=%d status=%s rows=%d"
+                   % (rc_st, m_st[-1], len(rows_st))))
+
+    # 8) timeout of a driver that spawns a setsid grandchild (simulator shape)
+    spawn = repo / "spawn_driver.py"
+    spawn.write_text(
+        "import subprocess, sys, time\n"
+        "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+        "open(sys.argv[1], 'w').write(str(child.pid))\n"
+        "time.sleep(300)\n", encoding="utf-8")
+    spawn_pid = base / "lr-spawn.pid"
+    spawn_log = base / "lr-spawn.log"
+    spawn_leaks: list[int] = []
+    rc_sp = run_cmd("python3 spawn_driver.py %s" % spawn_pid, repo,
+                    spawn_log, timeout=1, leaks=spawn_leaks)
+    child_pid = 0
+    if spawn_pid.is_file():
+        try:
+            child_pid = int(spawn_pid.read_text().strip())
+        except ValueError:
+            child_pid = 0
+    alive = False
+    if child_pid:
+        try:
+            os.kill(child_pid, 0)
+            alive = True
+        except (ProcessLookupError, PermissionError):
+            alive = False
+    if alive:
+        try:
+            os.kill(child_pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    log_size = spawn_log.stat().st_size if spawn_log.is_file() else 0
+    checks.append(("timeout kills setsid grandchild + non-empty failure log",
+                   rc_sp == TIMEOUT_RC and child_pid > 0 and not alive
+                   and spawn_leaks == [] and log_size > 0,
+                   "rc=%s pid=%s alive=%s leaks=%s log=%d"
+                   % (rc_sp, child_pid, alive, spawn_leaks, log_size)))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:

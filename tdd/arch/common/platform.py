@@ -381,7 +381,7 @@ def _run_chipyard(case, ctx) -> dict:
                "--sim", str(Path(sim).resolve()),
                "--work-dir", str(attempt_dir / "driver"),
                "--signature-out", str(signature),
-               "--timeout", str(ctx.timeout)]
+               "--timeout", str(max(1, int(_inner_timeout(ctx.timeout))))]
         # 运行模式（与 qemu/gem5 同一门槛）：只有**声明了多个允许模式**的 driver 才收
         # `--mode`，单模式 RTL 承载的命令行因此不变。cfx4 的 RTL 承载收 `--mode` 但
         # 只出 hmon（`DIV-09` ⇒ smon/umon 记 GAP），见 `check_ptw_rtl.py`
@@ -533,6 +533,17 @@ def _registered_slots_check(raw, problems, exceptions, rc):
     return ok, hit, fail
 
 
+def _inner_timeout(outer: float) -> float:
+    """Driver-side simulator deadline, strictly shorter than the outer one.
+
+    The outer ``run_group`` deadline then only fires when the driver itself is
+    stuck; a normal inner timeout lets the driver report FAIL and clean its own
+    simulator tree before the outer kill.
+    """
+    outer = float(outer)
+    return max(1.0, outer - max(1.0, min(10.0, outer * 0.2)))
+
+
 def _collect(case, ctx, case_dir, cmd, signature, note,
              signature_count=None, platform="qemu", extra_env=None,
              signature_note=None) -> dict:
@@ -541,6 +552,7 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
     env = dict(os.environ)
     if extra_env:
         env.update(extra_env)
+    env["DADAO_ARCH_TIMEOUT"] = str(max(1, int(_inner_timeout(ctx.timeout))))
     # The simulator runs in its own session so a per-case timeout cuts the
     # whole group (ISS-465). The mechanism -- setsid, SIGTERM ->
     # kill-after -> SIGKILL, `/proc` survivor re-scan -- lives in
@@ -707,6 +719,86 @@ def _collect(case, ctx, case_dir, cmd, signature, note,
         result["verdict"] = "FAIL"
         result["reason"] = ("工具链缺陷：进程组收尾后仍有子进程 %s"
                             "（收尾缺陷）" % res.survivors)
+    if result["verdict"] == "FAIL":
+        try:
+            empty = not log.is_file() or log.stat().st_size == 0
+        except OSError:
+            empty = True
+        if empty:
+            with log.open("a", encoding="utf-8", errors="replace") as fh:
+                fh.write("platform: %s rc=%s timed_out=%s survivors=%s "
+                         "reason=%s\n" % (case["id"], rc, res.timed_out,
+                                          res.survivors, result["reason"]))
     (case_dir / "run.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
+
+
+def self_test(work: str | os.PathLike | None = None) -> list[str]:
+    """Isolated regression: outer timeout kills a setsid simulator tree and
+    leaves a non-empty failure report.  Returns problem strings ([] = PASS)."""
+    import tempfile
+
+    problems: list[str] = []
+    tmp_ctx = tempfile.TemporaryDirectory() if work is None else None
+    base = Path(work) if work is not None else Path(tmp_ctx.name)
+    try:
+        case_dir = base / "case-timeout"
+        case_dir.mkdir(parents=True, exist_ok=True)
+        pidfile = case_dir / "sim.pid"
+        driver = base / "fake_driver.py"
+        driver.write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "time.sleep(300)\n", encoding="utf-8")
+        ctx = type("Ctx", (), {
+            "timeout": 1.2,
+            "work": str(base),
+        })()
+        case = {"id": "selftest-timeout", "kind": "driver"}
+        signature = case_dir / "signature.bin"
+        res = _collect(case, ctx, case_dir,
+                       [sys.executable, str(driver), str(pidfile)],
+                       signature, "selftest", signature_count=0,
+                       platform="qemu")
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, 9)
+            except ProcessLookupError:
+                pass
+        log = case_dir / "run.log"
+        log_size = log.stat().st_size if log.is_file() else 0
+        if not (res.get("rc") == -2 and res.get("verdict") == "FAIL"):
+            problems.append("outer timeout verdict: rc=%r verdict=%r"
+                            % (res.get("rc"), res.get("verdict")))
+        if child_pid <= 0 or alive:
+            problems.append("setsid grandchild survived: pid=%d alive=%s"
+                            % (child_pid, alive))
+        if log_size <= 0:
+            problems.append("failure report log is empty")
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
+    return problems
+
+
+if __name__ == "__main__":
+    issues = self_test()
+    for issue in issues:
+        print(f"[FAIL] {issue}")
+    print("platform --self-test: %s" % ("FAIL" if issues else "PASS"))
+    raise SystemExit(1 if issues else 0)

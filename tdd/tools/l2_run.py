@@ -43,6 +43,7 @@ import time
 from pathlib import Path
 
 import report_io
+import run_group
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sdd" / "flow"))
@@ -79,15 +80,16 @@ def _run(argv: list[str], log: Path, env: dict | None = None,
     full_env = dict(os.environ)
     full_env.update(env or {})
     try:
-        with log.open("w") as fh:
-            rc = subprocess.call(argv, cwd=REPO_ROOT, env=full_env,
-                                 stdin=subprocess.DEVNULL, stdout=fh,
-                                 stderr=subprocess.STDOUT, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        rc = 124
+        res = run_group.run(argv, timeout=timeout, log=log, env=full_env,
+                            cwd=REPO_ROOT, require_debug_window=False)
     except OSError as exc:
         log.write_text("l2_run: %s: %s\n" % (type(exc).__name__, exc))
-        rc = 127
+        return 127, time.time() - started
+    rc = 124 if res.timed_out else res.rc
+    if res.survivors:
+        rc = rc or 1
+        with log.open("a", encoding="utf-8", errors="replace") as fh:
+            fh.write("l2_run: LEAK leftover pid(s) %s\n" % res.survivors)
     return rc, time.time() - started
 
 
@@ -317,6 +319,46 @@ def cmd_selftest(args) -> int:
     # budget guard is reachable: a zero budget marks the wall as over.
     over = 2 > 0
     checks.append(("budget guard reachable (wall > 0 budget)", over, "2 > 0"))
+    # timeout path clears a simulator-shaped setsid grandchild and keeps a
+    # non-empty failure log (own process group, no name-based kill).
+    import signal as _signal
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        pidfile = tdir / "grandchild.pid"
+        stub = tdir / "stub.py"
+        stub.write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "time.sleep(300)\n", encoding="utf-8")
+        log = tdir / "timeout.log"
+        rc_t, _ = _run([sys.executable, str(stub), str(pidfile)], log,
+                       timeout=1)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, _signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        log_size = log.stat().st_size if log.is_file() else 0
+        checks.append(("timeout kills setsid grandchild + non-empty log",
+                       rc_t == 124 and child_pid > 0 and not alive
+                       and log_size > 0,
+                       "rc=%s child=%s alive=%s log=%d"
+                       % (rc_t, child_pid, alive, log_size)))
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print("  [%s] %s (%s)" % ("PASS" if ok else "FAIL", name, detail))

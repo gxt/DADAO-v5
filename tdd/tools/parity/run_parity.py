@@ -62,6 +62,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
@@ -156,6 +157,26 @@ def _run_logged(cmd, log_path, env=None, timeout=None):
     with open(log_path, "a", encoding="utf-8") as log:
         log.write(f"\n[PARITY_EXIT] rc={rc}\n")
     return rc
+
+
+def _prepare_json(path):
+    """Remove a previous result file before running; return its freshness mark."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    return time.time_ns()
+
+
+def _fresh_json(path, since_ns):
+    """True only for a result file written during this run."""
+    if not os.path.isfile(path):
+        return False
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return st.st_mtime_ns >= since_ns - 1_000_000
 
 
 def _cache_by_case(path, scope):
@@ -318,9 +339,10 @@ def _semantics_run(args, profile, engine, out_json, log_path):
            "--qemu", _gem5_cmd(args) if engine == "gem5" else _qemu_cmd(args),
            "--bootrom", bootrom,
            "--jobs", str(args.jobs), "--json-out", out_json]
+    since = _prepare_json(out_json)
     rc = _run_logged(cmd, log_path, env=env, timeout=args.scope_timeout)
-    if not os.path.isfile(out_json):
-        raise SetupError(f"inst {profile}/{engine}: no JSON (rc={rc}); "
+    if not _fresh_json(out_json, since):
+        raise SetupError(f"inst {profile}/{engine}: no fresh JSON (rc={rc}); "
                          f"log {log_path}")
     return rc, _cache_by_case(out_json, "inst")
 
@@ -334,9 +356,10 @@ def _arch_smoke_run(args, profile, engine, out_json, log_path):
                                       "arch-%s-%s" % (profile, engine)),
            "--timeout", str(min(args.timeout, 120)),
            "--json-out", out_json]
+    since = _prepare_json(out_json)
     rc = _run_logged(cmd, log_path, env=env, timeout=args.scope_timeout)
-    if not os.path.isfile(out_json):
-        raise SetupError(f"arch {profile}/{engine}: no JSON (rc={rc}); "
+    if not _fresh_json(out_json, since):
+        raise SetupError(f"arch {profile}/{engine}: no fresh JSON (rc={rc}); "
                          f"log {log_path}")
     return rc, _cache_by_case(out_json, "arch")
 
@@ -372,9 +395,10 @@ def _embench_run(args, profile, engine, out_json, log_path, wrapper_log):
            "--work-dir", os.path.join(args.work_dir,
                                       "emb-%s-%s" % (profile, engine)),
            "--timeout", str(args.timeout), "--json-out", out_json]
+    since = _prepare_json(out_json)
     rc = _run_logged(cmd, log_path, env=env, timeout=args.scope_timeout)
-    if not os.path.isfile(out_json):
-        raise SetupError(f"embench {profile}/{engine}: no JSON (rc={rc}); "
+    if not _fresh_json(out_json, since):
+        raise SetupError(f"embench {profile}/{engine}: no fresh JSON (rc={rc}); "
                          f"log {log_path}")
     return rc, _cache_by_case(out_json, "embench")
 
@@ -446,9 +470,11 @@ def _picolibc_run(args, log_path):
     cmd = [sys.executable, PICOLIBC_TESTS, "--stage", "fast",
            "--profile", "tiny", "--work-dir", qwork, "--jobs",
            str(args.jobs), "--json", qjson]
+    since = _prepare_json(qjson)
     rc = _run_logged(cmd, log_path, env=env, timeout=args.scope_timeout)
-    if not os.path.isfile(qjson):
-        raise SetupError(f"picolibc QEMU: no JSON (rc={rc}); log {log_path}")
+    if not _fresh_json(qjson, since):
+        raise SetupError(f"picolibc QEMU: no fresh JSON (rc={rc}); "
+                         f"log {log_path}")
     with open(qjson, "r", encoding="utf-8") as fh:
         doc = json.load(fh)
     results = doc.get("results")
@@ -1381,6 +1407,85 @@ def run_inject(doc, live):
     return 0
 
 
+def _selftest_stale_json() -> list[str]:
+    """Isolated regression: a crashing sub-runner must not fall back to a
+    pre-existing JSON from the previous round."""
+    import argparse as _argparse
+    import pathlib
+    import tempfile
+
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        base = pathlib.Path(tmp)
+        crash = base / "crash.py"
+        crash.write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+        writer = base / "writer.py"
+        writer.write_text(
+            "import json, sys\n"
+            "out = sys.argv[sys.argv.index('--json-out') + 1]\n"
+            "if 'picolibc' in sys.argv[0]:\n"
+            "    doc = {'results': [{'name': 'x', 'status': 'pass'}]}\n"
+            "else:\n"
+            "    doc = {'cases': [{'case_id': 'x', 'status': 'PASS'}]}\n"
+            "json.dump(doc, open(out, 'w'))\n", encoding="utf-8")
+        (base / "results.json").write_text(json.dumps(
+            {"cases": [{"case_id": "x", "status": "PASS"}],
+             "results": [{"name": "x", "status": "pass"}]}))
+        args = _argparse.Namespace(
+            qemu=str(crash), gem5=str(crash), gem5_config=str(crash),
+            bootrom_tiny=str(crash), bootrom_vast=str(crash),
+            bootrom_vast_inst=str(crash), work_dir=str(base), jobs=1,
+            scope_timeout=5)
+        out_json = str(base / "stale-inst.json")
+        open(out_json, "w").write(json.dumps(
+            {"cases": [{"case_id": "x", "status": "PASS"}]}))
+        saved = SEMANTICS_GATE
+        try:
+            globals()["SEMANTICS_GATE"] = str(crash)
+            try:
+                _semantics_run(args, "tiny", "qemu", out_json,
+                               str(base / "crash.log"))
+                raised = False
+            except SetupError:
+                raised = True
+        finally:
+            globals()["SEMANTICS_GATE"] = saved
+        if not raised:
+            problems.append("crashed inst runner still judged from stale JSON")
+        open(out_json, "w").write(json.dumps(
+            {"cases": [{"case_id": "x", "status": "PASS"}]}))
+        saved = SEMANTICS_GATE
+        try:
+            globals()["SEMANTICS_GATE"] = str(writer)
+            rc, rows = _semantics_run(args, "tiny", "qemu", out_json,
+                                      str(base / "fresh.log"))
+            ok = rc == 0 and "x" in rows
+        except SetupError as exc:
+            ok = False
+            problems.append("fresh JSON rejected: %s" % exc)
+        finally:
+            globals()["SEMANTICS_GATE"] = saved
+        if not ok and not problems:
+            problems.append("fresh inst JSON not accepted")
+
+        qjson = base / "picolibc-qemu.json"
+        qjson.write_text(json.dumps({"results": [{"name": "x",
+                                                   "status": "pass"}]}))
+        saved = PICOLIBC_TESTS
+        try:
+            globals()["PICOLIBC_TESTS"] = str(crash)
+            try:
+                _picolibc_run(args, str(base / "picolibc-crash.log"))
+                raised = False
+            except SetupError:
+                raised = True
+        finally:
+            globals()["PICOLIBC_TESTS"] = saved
+        if not raised:
+            problems.append("crashed picolibc runner still judged from stale JSON")
+    return problems
+
+
 def self_test():
     rows = _synth_rows()
     live = {}
@@ -1394,9 +1499,12 @@ def self_test():
         return 1
     doc = {"cases": rows}
     rc = run_inject(doc, live)
-    if rc == 0:
+    stale = _selftest_stale_json()
+    for problem in stale:
+        print("SELF-TEST: FAIL -- %s" % problem)
+    if rc == 0 and not stale:
         print("SELF-TEST: PASS")
-    return rc
+    return rc or (1 if stale else 0)
 
 
 def matrix_only(args):

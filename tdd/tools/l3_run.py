@@ -750,17 +750,26 @@ from pathlib import Path
 REPO = Path(os.environ.get("L3_REPO", ".")).resolve()
 
 
-def parse(kind, path, ids, cmd_wall=0.0):
+def parse(kind, path, ids, cmd_wall=0.0, not_before=None):
     """Per-case outcome from a runner artifact; returns list of dicts.
 
     The suite runners emit several artifact schemas (``inst`` records,
     ``results`` with ``status``/``verdict``, and ``cases`` keyed by
     ``benchmark``/``name``/``case``/``case_id``).  Recognize them all so a
-    member-level run yields per-case rows.
+    member-level run yields per-case rows.  ``not_before`` rejects an artifact
+    that predates this command (a stale JSON must never be judged).
     """
     p = Path(path)
+    if not p.is_absolute():
+        p = REPO / p
     if not p.is_file():
         return []
+    if not_before is not None:
+        try:
+            if p.stat().st_mtime_ns < int(float(not_before) * 1_000_000_000) - 1_000_000:
+                return []
+        except (OSError, ValueError):
+            return []
     try:
         data = json.loads(p.read_text())
     except Exception:
@@ -1023,17 +1032,29 @@ def main(argv):
                     repo = str(REPO)
                     cargv = [str(a).replace("@REPO@", repo) for a in cmd["argv"]]
                     json_out = str(cmd.get("json_out", "")).replace("@REPO@", repo)
+                    if json_out:
+                        stale = Path(json_out)
+                        if not stale.is_absolute():
+                            stale = Path(repo) / stale
+                        try:
+                            stale.unlink()
+                        except FileNotFoundError:
+                            pass
+                        except OSError:
+                            pass
                     lf.write("==== %s cmd %d/%d: %s\n"
                              % (job["job_id"], n, len(job["commands"]),
                                 " ".join(cargv)))
                     lf.flush()
+                    run_started = time.time()
                     rc, _wall, _cut, _leaks = run_cmd(cargv, REPO, env, lf,
                                                       cmd.get("timeout", 1800))
                     lf.flush()
                     leaks.extend(_leaks)
                     rc_all = rc_all or rc
                     cases.extend(parse(cmd.get("kind"), json_out,
-                                       cmd.get("case_ids") or [], _wall))
+                                       cmd.get("case_ids") or [], _wall,
+                                       not_before=run_started))
             rec = {"job_id": job["job_id"], "member": job["member"],
                    "host": job["host"], "case_ids": job["case_ids"],
                    "rc": rc_all, "wall_s": round(time.time() - started, 2),
@@ -1065,22 +1086,15 @@ def _remote_path(host: dict, rel: str) -> str:
     return REMOTE_REPO.rstrip("/") + "/" + rel
 
 
-def _kill_group(proc: subprocess.Popen) -> None:
-    """Kill *our own* child process group (never a name-based ``pkill``)."""
-    try:
-        pgid = os.getpgid(proc.pid)
-    except ProcessLookupError:
-        return
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(pgid, sig)
-        except ProcessLookupError:
-            return
-        try:
-            proc.wait(timeout=5)
-            return
-        except subprocess.TimeoutExpired:
-            continue
+def _kill_group(proc: subprocess.Popen) -> list[int]:
+    """Kill *our own* child process tree (never a name-based ``pkill``).
+
+    The worker may have started its driver simulators in their own sessions
+    (``setsid``), so a pgid-only kill would orphan them.  Returns survivors.
+    """
+    sys.path.insert(0, str(REPO_ROOT / "tdd" / "tools"))
+    import run_group
+    return run_group.kill_tree(proc.pid, 2.0, proc)
 
 
 # ---------------------------------------------------------------------------
@@ -1444,10 +1458,14 @@ def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
                     start_new_session=True)
                 _stdout, stderr = proc.communicate(timeout=7200)
             except subprocess.TimeoutExpired:
+                leaks = _kill_group(proc) if proc is not None else []
                 if proc is not None:
-                    _kill_group(proc)
-                errs.append("%s: local worker timed out; process group killed"
-                            % host["name"])
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                errs.append("%s: local worker timed out; process tree killed"
+                            " (survivors=%s)" % (host["name"], leaks))
                 return host["name"], [], errs
             except OSError as exc:
                 errs.append("%s: local worker failed: %s" % (host["name"], exc))
@@ -1505,30 +1523,85 @@ def _read_jsonl(path: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 # aggregation
 # ---------------------------------------------------------------------------
+def _member_key(member: str) -> tuple[str, str]:
+    scope, _, suite = str(member).partition(":")
+    return (scope, suite)
+
+
 def aggregate(cells: dict, jobs: list[dict], results: dict[str, list[dict]],
               hosts: list[dict], active_members: set[tuple[str, str]] | None = None
               ) -> tuple[list[dict], list[str], dict]:
-    """Reconcile per-case outcomes; returns (member rows, errors, host stats)."""
+    """Reconcile per-case outcomes; returns (member rows, errors, host stats).
+
+    Every dispatched job must return exactly one record with rc=0 and no
+    process leaks; missing shards, duplicate/missing cases and leaked pids are
+    all errors (never a silent green member row).
+    """
     errors: list[str] = []
     seen: dict[str, dict] = {}
+    member_bad: set[tuple[str, str]] = set()
+    by_job: dict[str, dict] = {}
+    for job in jobs:
+        jid = job.get("job_id")
+        if jid in by_job:
+            errors.append("duplicate job_id in dispatch plan: %s" % jid)
+        by_job[jid] = job
+    seen_jobs: set[str] = set()
     host_stats = {h["name"]: {"jobs": 0, "cases": 0, "ran": 0,
                               "pass": 0, "fail": 0, "wall_s": 0.0}
                   for h in hosts}
     for host_name, records in results.items():
         for rec in records:
+            jid = rec.get("job_id")
+            job = by_job.get(jid)
+            if job is None:
+                errors.append("%s: unexpected job record %r"
+                              % (host_name, jid))
+            if jid in seen_jobs:
+                errors.append("%s: duplicate result record for job %s"
+                              % (host_name, jid))
+                member_bad.add(_member_key(rec.get("member", "")))
+            seen_jobs.add(jid)
+            member = rec.get("member", "")
+            mkey = _member_key(member)
             stats = host_stats.setdefault(host_name, {"jobs": 0, "cases": 0,
                                                       "ran": 0, "pass": 0,
                                                       "fail": 0, "wall_s": 0.0})
             stats["jobs"] += 1
             stats["cases"] += len(rec.get("case_ids") or [])
             stats["wall_s"] += float(rec.get("wall_s", 0))
+            rc_rec = int(rec.get("rc", 0) or 0)
+            if rc_rec != 0:
+                errors.append("%s: job %s rc=%d" % (host_name, jid, rc_rec))
+                member_bad.add(mkey)
+            leaks = rec.get("leaks") or []
+            if leaks:
+                errors.append("%s: job %s leaked pid(s): %s"
+                              % (host_name, jid, leaks))
+                member_bad.add(mkey)
             for case in rec.get("cases") or []:
                 stats["ran"] += 1
                 if case.get("ok"):
                     stats["pass"] += 1
                 else:
                     stats["fail"] += 1
-                seen.setdefault("%s|%s" % (rec["member"], case.get("id")), case)
+                cid = case.get("id")
+                if cid is None:
+                    errors.append("%s: job %s case without id" % (host_name, jid))
+                    member_bad.add(mkey)
+                    continue
+                key = "%s|%s" % (member, cid)
+                if key in seen:
+                    errors.append("%s: duplicate case %s in member %s"
+                                  % (host_name, cid, member))
+                    member_bad.add(mkey)
+                    continue
+                seen[key] = case
+    for jid, job in by_job.items():
+        if jid not in seen_jobs:
+            errors.append("missing shard result for job %s (%s)"
+                          % (jid, job.get("member", "?")))
+            member_bad.add(_member_key(job.get("member", "")))
     rows = []
     for scope, suite, _cmd in DEFAULT_MEMBERS:
         if suite not in CELL_SUITES:
@@ -1555,7 +1628,8 @@ def aggregate(cells: dict, jobs: list[dict], results: dict[str, list[dict]],
                           % (scope, suite, len(extra), " ".join(extra[:8])))
         cases = [seen[k] for k in seen if k.startswith("%s:%s|" % (scope, suite))]
         fails = [c for c in cases if not c.get("ok")]
-        rc = 1 if (fails or missing or extra or not want) else 0
+        bad = (scope, suite) in member_bad
+        rc = 1 if (fails or missing or extra or not want or bad) else 0
         rows.append({"scope": scope, "suite": suite, "rc": rc,
                      "cases": len(cases), "pass": len(cases) - len(fails),
                      "fail": len(fails), "expected": len(want)})
@@ -2414,6 +2488,103 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    and len(hm.get("drift") or []) == 1,
                    "allow=%s drift=%d" % (hm.get("allow_drift"),
                                           len(hm.get("drift") or []))))
+
+    # --- aggregate: missing shard / non-zero rc / leaks / duplicate case ---
+    agg_hosts = parse_hosts("h1:local@4")
+    agg_cells = {("inst", "qemu", "system"): {"applies": True,
+                                              "ids": ["c1", "c2"]}}
+    agg_job = {"job_id": "j1", "member": "inst:qemu-system", "host": "h1",
+               "case_ids": ["c1", "c2"], "commands": []}
+    active = {("inst", "qemu-system")}
+
+    def agg_rec(**overrides):
+        rec = {"job_id": "j1", "member": "inst:qemu-system", "host": "h1",
+               "case_ids": ["c1", "c2"], "rc": 0, "leaks": [],
+               "wall_s": 0.1, "log": "",
+               "cases": [{"id": "c1", "ok": True},
+                         {"id": "c2", "ok": True}]}
+        rec.update(overrides)
+        return rec
+
+    rows, errs, _ = aggregate(agg_cells, [agg_job], {"h1": [agg_rec()]},
+                              agg_hosts, active_members=active)
+    checks.append(("aggregate green shard => rc=0 no errors",
+                   not errs and len(rows) == 1 and rows[0]["rc"] == 0,
+                   "errs=%s rc=%s" % (errs, rows[0]["rc"] if rows else "-")))
+    rows, errs, _ = aggregate(agg_cells, [agg_job],
+                              {"h1": [agg_rec(rc=1)]},
+                              agg_hosts, active_members=active)
+    checks.append(("aggregate non-zero worker rc => FAIL",
+                   bool(errs) and rows and rows[0]["rc"] == 1
+                   and any("rc=1" in e for e in errs),
+                   "errs=%s" % errs))
+    rows, errs, _ = aggregate(agg_cells, [agg_job],
+                              {"h1": [agg_rec(leaks=[4321])]},
+                              agg_hosts, active_members=active)
+    checks.append(("aggregate leaked pid => FAIL",
+                   bool(errs) and rows and rows[0]["rc"] == 1
+                   and any("leak" in e for e in errs), "errs=%s" % errs))
+    job2 = dict(agg_job, job_id="j2", case_ids=["c3"])
+    rows, errs, _ = aggregate(agg_cells, [agg_job, job2],
+                              {"h1": [agg_rec()]},
+                              agg_hosts, active_members=active)
+    checks.append(("aggregate missing shard result => FAIL",
+                   bool(errs) and rows and rows[0]["rc"] == 1
+                   and any("missing shard" in e for e in errs),
+                   "errs=%s" % errs))
+    rows, errs, _ = aggregate(
+        agg_cells, [agg_job],
+        {"h1": [agg_rec(cases=[{"id": "c1", "ok": True},
+                              {"id": "c1", "ok": True},
+                              {"id": "c2", "ok": True}])]},
+        agg_hosts, active_members=active)
+    checks.append(("aggregate duplicate case => FAIL",
+                   bool(errs) and rows and rows[0]["rc"] == 1
+                   and any("duplicate case" in e for e in errs),
+                   "errs=%s" % errs))
+
+    # --- _kill_group: local worker timeout must clear its setsid children ---
+    kill_driver = base / "kill-driver.py"
+    kill_pid = base / "kill-child.pid"
+    kill_driver.write_text(
+        "import subprocess, sys, time\n"
+        "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+        "open(sys.argv[1], 'w').write(str(child.pid))\n"
+        "time.sleep(300)\n", encoding="utf-8")
+    proc = subprocess.Popen(
+        [sys.executable, str(kill_driver), str(kill_pid)],
+        start_new_session=True)
+    child_pid = 0
+    deadline = time.time() + 3
+    while time.time() < deadline:
+        if kill_pid.is_file() and kill_pid.read_text().strip():
+            try:
+                child_pid = int(kill_pid.read_text().strip())
+                break
+            except ValueError:
+                pass
+        time.sleep(0.05)
+    survivors = _kill_group(proc)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    alive = False
+    if child_pid:
+        try:
+            os.kill(child_pid, 0)
+            alive = True
+        except (ProcessLookupError, PermissionError):
+            alive = False
+    if alive:
+        try:
+            os.kill(child_pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    checks.append(("_kill_group clears worker's setsid grandchild",
+                   child_pid > 0 and not alive and survivors == [],
+                   "child=%s alive=%s survivors=%s"
+                   % (child_pid, alive, survivors)))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:

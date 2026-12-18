@@ -148,15 +148,15 @@ def check_debug_window(cmd: list[str]) -> None:
             + " ".join(args))
 
 
-def group_members(pgid: int) -> list[int]:
-    """Live (non-zombie) pids whose process group is *pgid*."""
+def _proc_rows() -> dict[int, dict]:
+    """pid -> {ppid, pgrp, sid, start, state} from /proc (empty without it)."""
     if not HAS_PROC:
-        return []
-    members = []
+        return {}
+    rows: dict[int, dict] = {}
     try:
         names = os.listdir("/proc")
     except OSError:
-        return []
+        return rows
     for name in names:
         if not name.isdigit():
             continue
@@ -170,17 +170,21 @@ def group_members(pgid: int) -> list[int]:
         if close < 0:
             continue
         fields = data[close + 2:].split()
-        if len(fields) < 3:
-            continue
-        state, pgrp = fields[0], fields[2]
-        if state == "Z":
+        if len(fields) < 20:
             continue
         try:
-            if int(pgrp) == pgid:
-                members.append(pid)
+            rows[pid] = {"state": fields[0], "ppid": int(fields[1]),
+                         "pgrp": int(fields[2]), "sid": int(fields[3]),
+                         "start": int(fields[19])}
         except ValueError:
             continue
-    return sorted(members)
+    return rows
+
+
+def group_members(pgid: int) -> list[int]:
+    """Live (non-zombie) pids whose process group is *pgid*."""
+    return sorted(pid for pid, rec in _proc_rows().items()
+                  if rec["pgrp"] == pgid and rec["state"] != "Z")
 
 
 def start(cmd: list[str], **kwargs) -> subprocess.Popen:
@@ -190,26 +194,143 @@ def start(cmd: list[str], **kwargs) -> subprocess.Popen:
                             **kwargs)
 
 
+def _tree_targets(pid: int) -> dict[int, dict]:
+    """Snapshot *pid*'s descendants plus every process sharing their
+    process-group or session.
+
+    A simulator launched with ``setsid`` by its driver has its own pgrp/sid;
+    ``killpg(driver)`` alone leaves it alive.  The snapshot is taken before
+    any signal so the ancestry is still visible; the caller's own process
+    group and session are never included.
+    """
+    rows = _proc_rows()
+    if not rows:
+        return {}
+    own_pgrp = os.getpgrp()
+    try:
+        own_sid = os.getsid(os.getpid())
+    except OSError:
+        own_sid = -1
+    children: dict[int, list[int]] = {}
+    for p, rec in rows.items():
+        children.setdefault(rec["ppid"], []).append(p)
+    targets: dict[int, dict] = {}
+    stack = [pid]
+    while stack:
+        cur = stack.pop()
+        if cur in targets or cur not in rows:
+            continue
+        rec = rows[cur]
+        if cur == os.getpid() or rec["pgrp"] == own_pgrp \
+                or rec["sid"] == own_sid:
+            continue
+        targets[cur] = rec
+        stack.extend(children.get(cur, ()))
+    groups = {rec["pgrp"] for rec in targets.values()
+              if rec["pgrp"] > 1 and rec["pgrp"] != own_pgrp}
+    sessions = {rec["sid"] for rec in targets.values()
+                if rec["sid"] > 1 and rec["sid"] != own_sid}
+    changed = True
+    while changed:
+        changed = False
+        for p, rec in rows.items():
+            if p in targets or p == os.getpid():
+                continue
+            if rec["pgrp"] in groups or rec["sid"] in sessions:
+                if rec["pgrp"] == own_pgrp or rec["sid"] == own_sid:
+                    continue
+                targets[p] = rec
+                changed = True
+                if rec["pgrp"] > 1 and rec["pgrp"] != own_pgrp:
+                    groups.add(rec["pgrp"])
+                if rec["sid"] > 1 and rec["sid"] != own_sid:
+                    sessions.add(rec["sid"])
+    return targets
+
+
+def _live_targets(targets: dict[int, dict], groups: set[int],
+                  sessions: set[int]) -> list[int]:
+    rows = _proc_rows()
+    live = []
+    for p, rec in rows.items():
+        if rec["state"] == "Z":
+            continue
+        old = targets.get(p)
+        if old is not None and old.get("start") != rec["start"]:
+            continue
+        if old is not None or rec["pgrp"] in groups or rec["sid"] in sessions:
+            live.append(p)
+    return sorted(live)
+
+
+def kill_tree(pid: int, grace: float | None = None,
+              leader: subprocess.Popen | None = None) -> list[int]:
+    """Kill *pid*'s whole descendant group/session tree; return live survivors.
+
+    Every target's process group receives ``SIGTERM`` then ``SIGKILL`` after
+    *grace* seconds; individual targets in a group are signalled too.  The
+    caller's own group/session is never signalled.
+    """
+    grace = kill_after() if grace is None else grace
+    targets = _tree_targets(pid)
+    if not targets:
+        if HAS_PROC:
+            return []
+        try:
+            pgid = os.getpgid(pid)
+        except ProcessLookupError:
+            return []
+        return kill_pgid(pgid, grace, leader)
+    own_pgrp = os.getpgrp()
+    try:
+        own_sid = os.getsid(os.getpid())
+    except OSError:
+        own_sid = -1
+    groups = {rec["pgrp"] for rec in targets.values()
+              if rec["pgrp"] > 1 and rec["pgrp"] != own_pgrp}
+    sessions = {rec["sid"] for rec in targets.values()
+                if rec["sid"] > 1 and rec["sid"] != own_sid}
+    pids = [p for p in targets if p != os.getpid()]
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 2.0)):
+        for pgid in sorted(groups):
+            try:
+                os.killpg(pgid, sig)
+            except OSError:
+                pass
+        for p in pids:
+            try:
+                os.kill(p, sig)
+            except OSError:
+                pass
+        deadline = time.monotonic() + max(0.0, wait)
+        while time.monotonic() < deadline:
+            if leader is not None:
+                leader.poll()
+            if not _live_targets(targets, groups, sessions):
+                break
+            time.sleep(min(POLL_SECONDS, 0.1))
+    deadline = time.monotonic() + SURVIVOR_GRACE
+    survivors = _live_targets(targets, groups, sessions)
+    while survivors and time.monotonic() < deadline:
+        time.sleep(POLL_SECONDS)
+        survivors = _live_targets(targets, groups, sessions)
+    return survivors
+
+
 def kill_group(proc: subprocess.Popen, grace: float | None = None) -> list[int]:
-    """Kill *proc*'s whole group; return the pids that survived.
+    """Kill *proc*'s whole group/session tree; return live survivors.
 
     ``SIGTERM`` first (so QEMU/gem5 can flush and exit), ``SIGKILL`` after
-    *grace* seconds (``kill_after()``), then a bounded wait on the leader and a
-    re-scan of the group.  The driver's own group is never signalled: the child
-    was started with ``start_new_session=True``.  When the leader is already
-    reaped its group id is the leader pid (it was the session/group leader), so
-    the group is still addressable.
+    *grace* seconds (``kill_after()``), then a bounded scan.  The driver's own
+    group is never signalled: the child was started with
+    ``start_new_session=True``.
     """
-    try:
-        pgid = os.getpgid(proc.pid)
-    except ProcessLookupError:
-        pgid = proc.pid
-    return kill_pgid(pgid, grace, proc)
+    return kill_tree(proc.pid, grace, proc)
 
 
 def kill_pgid(pgid: int, grace: float | None = None,
               leader: subprocess.Popen | None = None) -> list[int]:
-    """Kill one process group; return the pids that survived ."""
+    """Kill one process group; return the pids that survived."""
     grace = kill_after() if grace is None else grace
     if pgid == os.getpgrp() or pgid <= 1:
         # Never signal our own group (or init): start() puts the child in a new
@@ -286,6 +407,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
     dump_capped = False
     rss_capped = False
     log_file = None
+    log_path = None
     if log is not None:
         log_path = Path(log)
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -294,6 +416,7 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
     else:
         out_file = tempfile.TemporaryFile()
     proc = None
+    kill_survivors: list[int] = []
     try:
         # defence in depth: a qemu console stdin that is a closed
         # /dev/null makes an idle guest read hit EOF; ``console_stdin`` keeps a
@@ -318,16 +441,16 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
                     if smaps_path is not None:
                         # First the evidence -- a dead process has no /proc.
                         rss_guard.capture_smaps(proc.pid, smaps_path)
-                    kill_group(proc, kill_after_s)
+                    kill_survivors = kill_group(proc, kill_after_s)
                     break
             if (dump_path is not None and dump_path.is_file()
                     and dump_path.stat().st_size > limit):
                 dump_capped = True
-                kill_group(proc, kill_after_s)
+                kill_survivors = kill_group(proc, kill_after_s)
                 break
             if time.monotonic() >= deadline:
                 timed_out = True
-                kill_group(proc, kill_after_s)
+                kill_survivors = kill_group(proc, kill_after_s)
                 break
             time.sleep(POLL_SECONDS)
         proc.wait()
@@ -346,8 +469,9 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
             out_file.close()
         else:
             log_file.close()
-    survivors = group_members(pgid) if pgid is not None else []
-    if survivors:
+    group_live = group_members(pgid) if pgid is not None else []
+    survivors = sorted(set(kill_survivors) | set(group_live))
+    if group_live:
         # A carrier that exits while its simulator tree is still alive would
         # keep writing its dump; report the pids but do not leave them running
         # (ISS-465). The caller sees the pre-clean list.
@@ -359,6 +483,26 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         rc = RC_DUMP_CAPPED
     elif timed_out:
         rc = RC_TIMEOUT
+    if log_path is not None:
+        need_note = (timed_out or dump_capped or rss_capped
+                     or bool(survivors))
+        try:
+            empty = (not log_path.is_file()
+                     or log_path.stat().st_size == 0)
+        except OSError:
+            empty = True
+        if need_note or (rc != 0 and empty):
+            with log_path.open("a", encoding="utf-8", errors="replace") as fh:
+                if timed_out:
+                    state = "TIMEOUT"
+                elif dump_capped:
+                    state = "DUMP_CAPPED"
+                elif rss_capped:
+                    state = "RSS_LIMIT"
+                else:
+                    state = "EXIT"
+                fh.write(f"\nrun_group: {state} rc={rc} timeout={timeout}s "
+                         f"survivors={survivors}\n")
     dump_bytes = (dump_path.stat().st_size
                   if dump_path is not None and dump_path.is_file() else 0)
     return GroupResult(rc=rc, output=output, timed_out=timed_out,
@@ -491,6 +635,45 @@ def _self_test() -> int:  # @gate-fixture
                 res.timed_out and res.rc == RC_TIMEOUT and not res.rss_capped,
                 f"rc={res.rc} timed_out={res.timed_out} "
                 f"capped={res.rss_capped} after={time.monotonic()-before:.2f}s")
+
+    # 9: the simulator shape -- a driver starts a setsid grandchild; the
+    #    outer timeout must kill that session tree and leave a non-empty log.
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        driver = tdir / "driver.py"
+        pidfile = tdir / "child.pid"
+        driver.write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "time.sleep(300)\n", encoding="utf-8")
+        log = tdir / "run.log"
+        res = run([sys.executable, str(driver), str(pidfile)], timeout=1.0,
+                  log=log, require_debug_window=False)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        log_size = log.stat().st_size if log.is_file() else 0
+        verdict("outer timeout kills setsid grandchild + non-empty log",
+                res.timed_out and res.rc == RC_TIMEOUT and child_pid > 0
+                and not alive and res.survivors == [] and log_size > 0,
+                f"rc={res.rc} timed_out={res.timed_out} child={child_pid} "
+                f"alive={alive} survivors={res.survivors} log_bytes={log_size}")
 
     print(f"run-group: --self-test {'PASS' if bad == 0 else 'FAIL'} "
           f"({bad} unexpected outcome(s))")
