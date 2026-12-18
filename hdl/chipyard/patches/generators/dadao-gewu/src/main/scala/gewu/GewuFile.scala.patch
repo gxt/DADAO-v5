@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..34b1181
+index 0000000..c1563ce
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
-@@ -0,0 +1,2668 @@
+@@ -0,0 +1,2671 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `gewu` generator — Gewu ≡ cfx 寄存器堆（类比 Rocket `CSRFile`）。
@@ -1099,9 +1099,9 @@ index 0000000..34b1181
 +    val timerPending = RegInit(false.B)          // rc17 bit0, ack-only clear
 +    /** Entry-probe arming: source pending is sticky, so probing unconditionally
 +      * would re-enter at every boundary before the handler can ack (`ADR-0064`
-+      * D4).  Set by a new source event or by a write that can unblock one
-+      * (masks/config/`escape`), cleared only by an entry (`gem5`/QEMU use the
-+      * same one-shot kick). */
++      * D4).  Set by a new source event or by a write/`escape` that can unblock
++      * one, held until an entry (`gem5`/QEMU use the same one-shot kick); a
++      * same-cycle entry ack wins over the unblocking write/`escape` kick. */
 +    val asyncKick = RegInit(false.B)
 +    val insn = RegInit(0.U(gp.dataBits.W))       // cg8 rc5 retired instructions
 +    /** Last cycle's compare condition: the expiry is an *event* (one pending
@@ -2452,11 +2452,13 @@ index 0000000..34b1181
 +    * (mask/config/`escape`).  Without this the core would re-enter at every
 +    * boundary before the handler can ack. */
 +  /** `escape` restores the target monitor's `cg15 rc2` and may unblock a
-+    * pending source; the one-cycle registered kick follows the commit beat
-+    * of the registered escape event. */
++    * pending source; the registered kick follows the commit beat of the
++    * registered escape event and is latched into `asyncKick`, so a kick
++    * arriving while the core is in the redirect state is not lost. */
 +  private val escapeKick: Bool = RegNext(escapeCommit, false.B)
++  private val probeKick: Bool = hartKickWrite || escapeKick
 +  private val asyncKickNow: Bool = hartOpt.map { r =>
-+    timerEvent || pmemEvent || hartKickWrite || escapeKick || r.asyncKick
++    timerEvent || pmemEvent || probeKick || r.asyncKick
 +  }.getOrElse(false.B)
 +  private val asyncEntryNow: Bool = asyncModel.B && asyncKickNow &&
 +    asyncAllowed =/= 0.U && asyncModeAllowed
@@ -2626,13 +2628,14 @@ index 0000000..34b1181
 +    }
 +  }
 +  // A new source event in the same cycle as an entry re-arms the probe so the
-+  // fresh event is not lost (`ADR-0064` D4).  The config write that caused
-+  // this entry must NOT re-arm, or it would re-enter before the handler acks.
++  // fresh event is not lost (`ADR-0064` D4).  The config write / `escape` that
++  // caused this entry must NOT re-arm it, or the core would re-enter before
++  // the handler acks; a kick arriving while the core is not at an instruction
++  // boundary stays latched until the next entry.
 +  for (r <- hartOpt) {
-+    when(intrAckFire) { r.asyncKick := false.B }
-+    when(timerEvent || pmemEvent) {
-+      r.asyncKick := true.B
-+    }
++    when(timerEvent || pmemEvent) { r.asyncKick := true.B }
++      .elsewhen(intrAckFire) { r.asyncKick := false.B }
++      .elsewhen(probeKick) { r.asyncKick := true.B }
 +  }
 +
 +  // ---- cfx config counters (`DADAO-12「cg7 - 核芯功能扩展配置与暂存寄存器」`) ------------------------------
