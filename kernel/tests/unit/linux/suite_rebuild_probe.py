@@ -16,7 +16,8 @@ only the ``make_vmlinux.py`` subprocess with a recorder that writes a new
   * a ``.config`` change rebuilds;
   * a tracked source change (worktree edit and a new commit) rebuilds;
   * an untracked source change rebuilds;
-  * a build-input change (toolchain file state) rebuilds;
+  * a build-input change (toolchain file state, source or build path)
+    rebuilds;
   * changing the archive/initrd mode, the vmlinux bytes or removing the
     vmlinux still rebuilds;
   * a legacy record without an input fingerprint rebuilds.
@@ -119,19 +120,19 @@ def run() -> int:
     with tempfile.TemporaryDirectory(prefix="run-", dir=str(root)) as tmp:
         base = Path(tmp)
         source = base / "source" / "linux"
-        build = base / "build" / "linux"
+        build_dir = base / "build" / "linux"
         suite = base / "suite"
         toolbin = base / "toolchain" / "bin"
         source.mkdir(parents=True)
-        build.mkdir(parents=True)
+        build_dir.mkdir(parents=True)
         suite.mkdir(parents=True)
         init_fake_source(source)
         init_fake_toolchain(toolbin)
-        config = build / ".config"
+        config = build_dir / ".config"
         config.write_text("CONFIG_PROBE=y\n", encoding="utf-8")
 
         os.environ["DADAO_LINUX_SOURCE"] = str(source)
-        os.environ["DADAO_LINUX_BUILD"] = str(build)
+        os.environ["DADAO_LINUX_BUILD"] = str(build_dir)
         os.environ["DADAO_SUITE_ROOT"] = str(suite)
 
         from kernel.tools.linux import paths as linux_paths
@@ -224,6 +225,33 @@ def run() -> int:
             json.dumps(saved, indent=2, sort_keys=True) + "\n",
             encoding="utf-8")
         step("legacy record", True, cpio="b" * 64, mode="external")
+
+        saved = json.loads(record.read_text(encoding="utf-8"))
+        saved_fp = saved.get("input_fingerprint")
+        build_inputs = saved_fp.get("build_inputs") \
+            if isinstance(saved_fp, dict) else None
+        rep.check("fingerprint build_inputs has path fields", True,
+                  isinstance(build_inputs, dict) and
+                  {"source_dir", "build_dir"} <= set(build_inputs))
+        rep.check("fingerprint source_dir value", str(source.resolve()),
+                  build_inputs.get("source_dir")
+                  if isinstance(build_inputs, dict) else None)
+        rep.check("fingerprint build_dir value", str(build_dir.resolve()),
+                  build_inputs.get("build_dir")
+                  if isinstance(build_inputs, dict) else None)
+
+        moved_source = base / "source" / "linux-moved"
+        source.rename(moved_source)
+        os.environ["DADAO_LINUX_SOURCE"] = str(moved_source)
+        step("source path change", True, cpio="b" * 64, mode="external")
+        step("source path unchanged", False, cpio="b" * 64, mode="external")
+
+        moved_build = base / "build" / "linux-moved"
+        build_dir.rename(moved_build)
+        os.environ["DADAO_LINUX_BUILD"] = str(moved_build)
+        run_suite.VMLINUX = moved_build / "vmlinux"
+        step("build path change", True, cpio="b" * 64, mode="external")
+        step("build path unchanged", False, cpio="b" * 64, mode="external")
 
         run_suite.subprocess.call = orig_call
 
