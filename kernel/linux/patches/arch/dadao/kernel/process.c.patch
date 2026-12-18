@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/kernel/process.c b/arch/dadao/kernel/process.c
 new file mode 100644
-index 000000000..974164c2a
+index 000000000..b32f2faed
 --- /dev/null
 +++ b/arch/dadao/kernel/process.c
-@@ -0,0 +1,917 @@
+@@ -0,0 +1,951 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * DADAO process model (K4).
@@ -24,6 +24,9 @@ index 000000000..974164c2a
 + *    the parent's TLS block is shared until execve).  A kernel thread has no
 + *    user address space at all: the reference `copy_mm` took
 + *    for `kernel_thread()`'s CLONE_VM is dropped here and `rb3` stays 0.
++ *    A CLONE_THREAD child on a new stack starts with that stack's MemRAS
++ *    (contract-abi: RACNT = 0, MRPTR = sp_top - 8, `ra1`–`ra63` zero), while
++ *    a fork or non-thread clone keeps the parent's `ra` registers.
 + *
 + *  - `start_thread()` (kernel/setup.c): the execve side — clear every register,
 + *    user entry IP and SP, `rbtp = 0`, `status = 0`.
@@ -59,6 +62,7 @@ index 000000000..974164c2a
 +#include <linux/sched/task_stack.h>
 +#include <linux/string.h>
 +#include <linux/types.h>
++#include <linux/uaccess.h>
 +
 +#include <asm/cfx.h>
 +#include <asm/irqflags.h>
@@ -299,8 +303,38 @@ index 000000000..974164c2a
 +	 * caller passed one (args->stack); a fork keeps the parent's SP so the
 +	 * child continues in the same frame.
 +	 */
-+	if (args->stack)
++	if (args->stack) {
 +		childregs->rb[1] = args->stack;
++
++		/*
++		 * contract-abi / DADAO-21: a CLONE_THREAD child on a new stack
++		 * owns that stack's MemRAS.  `sp_top` is the stack mapping's
++		 * exclusive upper bound, and `__clone` leaves the 16-byte
++		 * func/arg slots below the 64 KiB MemRAS, so
++		 * `sp_top = newsp + 0x10010`.  A non-conforming newsp is not
++		 * this ABI; fail explicitly rather than guess a correction.
++		 */
++		if (args->flags & CLONE_THREAD) {
++			unsigned long newsp = args->stack;
++			unsigned long sp_top;
++
++			if ((newsp & 15) || newsp > TASK_SIZE - 0x10010)
++				return -EINVAL;
++
++			sp_top = newsp + 0x10010;
++			childregs->ra[0] = sp_top - 8;
++			memset(&childregs->ra[1], 0,
++			       sizeof(childregs->ra) - sizeof(childregs->ra[0]));
++			/*
++			 * The top slot is an invalid entry (zero) so a `ret` at
++			 * RACNT == 0 raises RASUF.  The thread stack allocator
++			 * owns the mapping; without one there is no slot to
++			 * seed, and the clone stays valid.
++			 */
++			(void)put_user(0UL,
++				       (unsigned long __user *)(sp_top - 8));
++		}
++	}
 +	t->sp = (unsigned long)childregs;
 +	t->tp = childregs->rb[3];
 +	return 0;

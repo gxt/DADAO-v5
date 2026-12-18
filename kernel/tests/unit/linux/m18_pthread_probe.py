@@ -106,16 +106,27 @@ CONFIG_PINS = {
 K6_SHELL_LINE = "CONFIG_DADAO_K6_SHELL=y"
 
 PTHREAD_C = r"""
+#define _GNU_SOURCE
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
-#include <sys/resource.h>
+#include <signal.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
 
 #define N 4
 #define NBAR (N + 2)            /* workers + detached + main */
+#define PG 65536UL
+#define MEMRAS_SIZE 0x10000UL
+#define MEMRAS_GAP 0x10010UL
+#define RA0_MASK ((1UL << 48) - 1)
+#define PREFILL 0xdeadbeefcafebabeUL
 
 static __thread int tls_v;
 static pthread_t main_tid;
@@ -125,14 +136,247 @@ struct arg {
     int idx;
     int detached;
     pthread_t self;
+    unsigned long sp_top;
+    int mrptr_ok;
+    int slot_ok;
+    int hi_ok;
 };
+
+static inline unsigned long read_ra0(void)
+{
+    register unsigned long v __asm__("rd8");
+    __asm__ __volatile__("ra2rd {rd8}, {ra0}" : "=r"(v) : : "memory");
+    return v;
+}
+
+struct raw_res {
+    unsigned long child[64];         /* offset 0 */
+    unsigned long parent_before[64]; /* offset 512 */
+    unsigned long parent_after[64];  /* offset 1024 */
+    unsigned long done;              /* offset 1536 */
+    unsigned int ctid;               /* offset 1544 (int TID word) */
+};
+_Static_assert(offsetof(struct raw_res, parent_before) == 512, "raw_res layout");
+_Static_assert(offsetof(struct raw_res, parent_after) == 1024, "raw_res layout");
+_Static_assert(offsetof(struct raw_res, done) == 1536, "raw_res layout");
+
+extern long raw_clone_probe(struct raw_res *out, void *newsp, void *ctid,
+                            unsigned long flags);
+/* Dump the current RA bank to out->{child,parent_before,parent_after} around
+ * the clone syscall; the child sets done and exits through syscall 93. */
+__asm__(
+    ".text\n"
+    ".p2align 2\n"
+    ".globl raw_clone_probe\n"
+    ".type raw_clone_probe, %function\n"
+    "raw_clone_probe:\n"
+    "  rb2rb {rb4}, {rb16}\n"
+    "  rb2rb {rb5}, {rb17}\n"
+    "  rd2rd rd6, rd16, 1\n"
+    "  set.rd rd14, 512\n"
+    "  stm.o {ra0:ra62}, [rb4, rd14]\n"
+    "  set.rd rd14, 1016\n"
+    "  stm.o {ra63:ra63}, [rb4, rd14]\n"
+    "  set.rd rd14, 0\n"
+    "  rd2rb rb16, rd14, 1\n"
+    "  rb2rb {rb17}, {rb18}\n"
+    "  set.rd rd18, 0\n"
+    "  rd2rd rd16, rd6, 1\n"
+    "  rb2rd {rd17}, {rb5}\n"
+    "  set.rd rd15, 220\n"
+    "  trap cfx_umon, 0\n"
+    "  br.nz {rd8}?, [rb0, .Lraw_clone_parent]\n"
+    "  set.rd rd14, 0\n"
+    "  stm.o {ra0:ra62}, [rb4, rd14]\n"
+    "  set.rd rd14, 504\n"
+    "  stm.o {ra63:ra63}, [rb4, rd14]\n"
+    "  set.rd rd14, 1\n"
+    "  st.o rd14, [rb4, 1536]\n"
+    "  set.rd rd16, 0\n"
+    "  set.rd rd15, 93\n"
+    "  trap cfx_umon, 0\n"
+    ".Lraw_clone_park:\n"
+    "  jump [rb0, .Lraw_clone_park]\n"
+    ".Lraw_clone_parent:\n"
+    "  set.rd rd14, 1024\n"
+    "  stm.o {ra0:ra62}, [rb4, rd14]\n"
+    "  set.rd rd14, 1528\n"
+    "  stm.o {ra63:ra63}, [rb4, rd14]\n"
+    "  ret rd0, 0\n"
+    ".size raw_clone_probe, .-raw_clone_probe\n"
+);
+
+static void raw_res_init(struct raw_res *res)
+{
+    int i;
+    memset(res, 0, sizeof(*res));
+    for (i = 0; i < 64; i++) {
+        res->child[i] = 0xa5;
+        res->parent_before[i] = 0xa5;
+        res->parent_after[i] = 0xa5;
+    }
+    res->done = 0;
+    res->ctid = 1;
+}
+
+static void *raw_stack(void)
+{
+    void *p = mmap(0, 2 * PG, PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return p == MAP_FAILED ? 0 : p;
+}
+
+static int raw_wait(struct raw_res *res, long tid, int is_thread,
+                    int wait_ctid, int *status)
+{
+    int i;
+    for (i = 0; i < 3000; i++) {
+        if (*(volatile unsigned long *)&res->done == 1 &&
+            (!wait_ctid || *(volatile unsigned int *)&res->ctid == 0))
+            break;
+        usleep(1000);
+    }
+    if (!is_thread && tid > 0) {
+        int st = -1;
+        if (waitpid((pid_t)tid, &st, 0) != (pid_t)tid)
+            return 0;
+        *status = st;
+    }
+    return *(volatile unsigned long *)&res->done == 1 &&
+           (!wait_ctid || *(volatile unsigned int *)&res->ctid == 0);
+}
+
+static void raw_tests(void)
+{
+    struct raw_res *res = mmap(0, PG, PROT_READ | PROT_WRITE,
+                               MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (res == MAP_FAILED) {
+        printf("RA0 raw mmap-fail\n");
+        return;
+    }
+    const unsigned long flags_thread = CLONE_VM | CLONE_FS | CLONE_FILES |
+        CLONE_SIGHAND | CLONE_THREAD | CLONE_SYSVSEM | CLONE_CHILD_CLEARTID;
+    {
+        void *stk = raw_stack();
+        unsigned long top, news, p0, p1;
+        unsigned long ra0, mrptr, racnt, hi, slot;
+        int ra_z = 1, i, wait_ok, status = 0, psame, parent_same;
+        long tid;
+
+        p0 = read_ra0();
+        top = (unsigned long)stk + 2 * PG;
+        news = top - MEMRAS_GAP;
+        *(volatile unsigned long *)(top - 8) = PREFILL;
+        raw_res_init(res);
+        tid = raw_clone_probe(res, (void *)news, &res->ctid, flags_thread);
+        p1 = read_ra0();
+        wait_ok = raw_wait(res, tid, 1, 1, &status);
+        slot = *(volatile unsigned long *)(top - 8);
+        ra0 = res->child[0];
+        mrptr = ra0 & RA0_MASK;
+        racnt = (ra0 >> 48) & 0x3fUL;
+        hi = ra0 >> 54;
+        for (i = 1; i < 64; i++)
+            if (res->child[i])
+                ra_z = 0;
+        psame = p0 == p1;
+        parent_same = memcmp(res->parent_before, res->parent_after,
+                             sizeof(res->parent_before)) == 0;
+        printf("RA0 raw-thread tid=%ld wait=%d sp_top=0x%lx news=0x%lx "
+               "ra0=0x%lx mrptr=0x%lx racnt=%lu hi=0x%lx ra_zero=%d "
+               "parent_same=%d top_slot=0x%lx p_same=%d\n",
+               tid, wait_ok, top, news, ra0, mrptr, racnt, hi, ra_z,
+               parent_same, slot, psame);
+        munmap(stk, 2 * PG);
+    }
+    /* fork(): no CLONE_THREAD, no new stack */
+    {
+        unsigned long p0 = read_ra0(), p1;
+        int wait_ok, status = 0, eq, parent_same, psame;
+        long tid;
+
+        raw_res_init(res);
+        tid = raw_clone_probe(res, 0, &res->ctid,
+                              SIGCHLD | CLONE_CHILD_CLEARTID);
+        p1 = read_ra0();
+        wait_ok = raw_wait(res, tid, 0, 0, &status);
+        eq = memcmp(res->child, res->parent_before,
+                    sizeof(res->child)) == 0;
+        parent_same = memcmp(res->parent_before, res->parent_after,
+                             sizeof(res->parent_before)) == 0;
+        psame = p0 == p1;
+        printf("RA0 raw-fork tid=%ld wait=%d status=%d child_eq_parent=%d "
+               "parent_same=%d p_same=%d child_ra0=0x%lx parent_ra0=0x%lx\n",
+               tid, wait_ok, status, eq, parent_same, psame,
+               res->child[0], res->parent_before[0]);
+    }
+    /* clone(CLONE_VM) without CLONE_THREAD but with a new stack */
+    {
+        void *stk = raw_stack();
+        unsigned long top = (unsigned long)stk + 2 * PG;
+        unsigned long news = top - MEMRAS_GAP;
+        unsigned long p0 = read_ra0(), p1, slot;
+        int wait_ok, status = 0, eq, parent_same, kept, psame;
+        long tid;
+
+        *(volatile unsigned long *)(top - 8) = PREFILL;
+        raw_res_init(res);
+        tid = raw_clone_probe(res, (void *)news, &res->ctid,
+                              CLONE_VM | SIGCHLD | CLONE_CHILD_CLEARTID);
+        p1 = read_ra0();
+        wait_ok = raw_wait(res, tid, 0, 1, &status);
+        slot = *(volatile unsigned long *)(top - 8);
+        eq = memcmp(res->child, res->parent_before,
+                    sizeof(res->child)) == 0;
+        parent_same = memcmp(res->parent_before, res->parent_after,
+                             sizeof(res->parent_before)) == 0;
+        kept = slot == PREFILL;
+        psame = p0 == p1;
+        printf("RA0 raw-nonthread tid=%ld wait=%d status=%d "
+               "child_eq_parent=%d parent_same=%d slot_kept=%d p_same=%d\n",
+               tid, wait_ok, status, eq, parent_same, kept, psame);
+        munmap(stk, 2 * PG);
+    }
+    /* CLONE_THREAD with a 16-byte-misaligned newsp: not this ABI */
+    {
+        void *stk = raw_stack();
+        unsigned long top = (unsigned long)stk + 2 * PG;
+        unsigned long bad = top - MEMRAS_GAP + 8;
+        unsigned long slot;
+        int kept;
+        long tid;
+
+        *(volatile unsigned long *)(top - 8) = PREFILL;
+        raw_res_init(res);
+        tid = raw_clone_probe(res, (void *)bad, &res->ctid, flags_thread);
+        slot = *(volatile unsigned long *)(top - 8);
+        kept = slot == PREFILL;
+        printf("RA0 raw-unaligned rc=%ld slot_kept=%d\n", tid, kept);
+        munmap(stk, 2 * PG);
+    }
+    munmap(res, PG);
+}
 
 static void *worker(void *p)
 {
     struct arg *a = p;
+    unsigned long ra0 = read_ra0();
+    pthread_attr_t attr;
+    void *stkaddr = 0;
+    size_t stksize = 0;
     pthread_t s1 = pthread_self();
     pthread_t s2 = pthread_self();
 
+    if (pthread_getattr_np(pthread_self(), &attr) == 0 &&
+        pthread_attr_getstack(&attr, &stkaddr, &stksize) == 0) {
+        unsigned long expect_mrptr;
+        a->sp_top = (unsigned long)stkaddr + stksize + MEMRAS_SIZE;
+        expect_mrptr = a->sp_top - 8;
+        a->mrptr_ok = (ra0 & RA0_MASK) == expect_mrptr;
+        a->hi_ok = (ra0 >> 54) == 0;
+        if (a->mrptr_ok)
+            a->slot_ok = *(volatile unsigned long *)expect_mrptr == 0;
+    }
     a->self = s1;
     tls_v = a->idx * 10 + 1;
     pthread_barrier_wait(&barrier1);
@@ -140,6 +384,8 @@ static void *worker(void *p)
     int tls2 = tls_v;
     int self_eq = pthread_equal(s1, s2) && pthread_equal(s1, a->self);
     int main_diff = !pthread_equal(s1, main_tid);
+    printf("RA0 pthread idx=%d mrptr_ok=%d slot_ok=%d hi_ok=%d\n",
+           a->idx, a->mrptr_ok, a->slot_ok, a->hi_ok);
     printf("PTHREAD worker idx=%d detach=%d self-eq=%d main-diff=%d "
            "tls=%d tls2=%d\n", a->idx, a->detached, self_eq, main_diff,
            tls_v, tls2);
@@ -162,6 +408,7 @@ int main(void)
 
     setvbuf(stdout, 0, _IONBF, 0);
     main_tid = pthread_self();
+    unsigned long main_ra0_before = read_ra0();
     printf("PTHREAD begin n=%d\n", N);
 
     if (pthread_barrier_init(&barrier1, 0, NBAR) ||
@@ -231,6 +478,28 @@ int main(void)
         if (neg != EAGAIN)
             fails++;
     }
+
+    {
+        unsigned long main_ra0_after = read_ra0();
+        int ok = 0, distinct = 0;
+        for (i = 0; i < N; i++) {
+            int j, seen = 0;
+            if (args[i].mrptr_ok && args[i].slot_ok && args[i].hi_ok)
+                ok++;
+            for (j = 0; j < i; j++)
+                if (args[j].sp_top == args[i].sp_top)
+                    seen = 1;
+            if (!seen && args[i].sp_top)
+                distinct++;
+        }
+        printf("RA0 pthread summary ok=%d distinct=%d\n", ok, distinct);
+        printf("RA0 pthread parent_same=%d mrptr_same=%d\n",
+               main_ra0_before == main_ra0_after,
+               (main_ra0_before & RA0_MASK) == (main_ra0_after & RA0_MASK));
+        if (ok != N || distinct != N)
+            fails++;
+    }
+    raw_tests();
 
     printf("PTHREAD end fails=%d\n", fails);
     return fails ? 1 : 0;
@@ -336,18 +605,18 @@ def check_static_elf(elf: Path, musl: Path) -> list[tuple[str, str, str, bool]]:
     ]
 
 
-def errno_eagain(musl: Path) -> int:
-    """``EAGAIN`` from the generated target header (never written here)."""
+def errno_value(musl: Path, name: str) -> int:
+    """An errno value from the generated target header (never written here)."""
     for rel in ("obj/include/bits/errno.h", "arch/dadao/bits/errno.h",
                 "arch/generic/bits/errno.h"):
         path = musl / rel
         if not path.is_file():
             continue
-        m = re.search(r"^#define\s+EAGAIN\s+(\d+)", path.read_text(encoding="utf-8"),
-                      re.M)
+        m = re.search(rf"^#define\s+{name}\s+(\d+)",
+                      path.read_text(encoding="utf-8"), re.M)
         if m:
             return int(m.group(1))
-    raise SetupError("cannot derive EAGAIN from the musl headers")
+    raise SetupError(f"cannot derive {name} from the musl headers")
 
 
 def build_cpio(elf_bytes: bytes) -> bytes:
@@ -429,7 +698,8 @@ def build_image() -> dict:
             "sha256": hashlib.sha256(cpio).hexdigest(),
         },
         "vmlinux": str(linux_paths.linux_build_dir() / "vmlinux"),
-        "eagain": errno_eagain(musl),
+        "eagain": errno_value(musl, "EAGAIN"),
+        "einval": errno_value(musl, "EINVAL"),
     }
     import json
     (image_dir() / "manifest.json").write_text(
@@ -486,6 +756,10 @@ def expected_lines(eagain: int) -> list[str]:
     lines.append(f"PTHREAD worker idx={NTHREADS} detach=1 self-eq=1 "
                  f"main-diff=1 tls={NTHREADS * 10 + 1} "
                  f"tls2={NTHREADS * 10 + 1}")
+    for idx in range(NTHREADS + 1):
+        lines.append(f"RA0 pthread idx={idx} mrptr_ok=1 slot_ok=1 hi_ok=1")
+    lines += [f"RA0 pthread summary ok={NTHREADS} distinct={NTHREADS}",
+              "RA0 pthread parent_same=1 mrptr_same=1"]
     for idx in range(NTHREADS):
         lines.append(f"PTHREAD join idx={idx} self-same=1 rc=0 "
                      f"ret=0x{0x100 + idx:x}")
@@ -495,7 +769,110 @@ def expected_lines(eagain: int) -> list[str]:
     return lines
 
 
-def judge(tag: str, rc: int, text: str, eagain: int) -> list[tuple[str, str, str, bool]]:
+RAW_THREAD_RE = re.compile(
+    r"^RA0 raw-thread tid=(-?\d+) wait=(\d+) sp_top=0x([0-9a-f]+) "
+    r"news=0x([0-9a-f]+) ra0=0x([0-9a-f]+) mrptr=0x([0-9a-f]+) "
+    r"racnt=(\d+) hi=0x([0-9a-f]+) ra_zero=(\d+) parent_same=(\d+) "
+    r"top_slot=0x([0-9a-f]+) p_same=(\d+)$", re.MULTILINE)
+RAW_FORK_RE = re.compile(
+    r"^RA0 raw-fork tid=(-?\d+) wait=(\d+) status=(-?\d+) "
+    r"child_eq_parent=(\d+) parent_same=(\d+) p_same=(\d+) "
+    r"child_ra0=0x([0-9a-f]+) parent_ra0=0x([0-9a-f]+)$", re.MULTILINE)
+RAW_NONTHREAD_RE = re.compile(
+    r"^RA0 raw-nonthread tid=(-?\d+) wait=(\d+) status=(-?\d+) "
+    r"child_eq_parent=(\d+) parent_same=(\d+) slot_kept=(\d+) "
+    r"p_same=(\d+)$", re.MULTILINE)
+RAW_UNALIGNED_RE = re.compile(
+    r"^RA0 raw-unaligned rc=(-?\d+) slot_kept=(\d+)$", re.MULTILINE)
+MEMRAS_SIZE = 0x10000
+MEMRAS_GAP = 0x10010
+RA0_MASK = (1 << 48) - 1
+
+
+def judge_raw(tag: str, text: str, einval: int) -> list[tuple[str, str, str, bool]]:
+    checks: list[tuple[str, str, str, bool]] = []
+    rows = RAW_THREAD_RE.findall(text)
+    checks.append((f"{tag}: raw-thread line count", 1, len(rows), len(rows) == 1))
+    if rows:
+        (tid, wait, top_s, news_s, ra0_s, mrptr_s, racnt_s, hi_s, ra_z,
+         parent_same, slot_s, p_same) = rows[0]
+        top, news = int(top_s, 16), int(news_s, 16)
+        ra0, mrptr = int(ra0_s, 16), int(mrptr_s, 16)
+        hi, slot = int(hi_s, 16), int(slot_s, 16)
+        checks += [
+            (f"{tag}: raw-thread tid > 0", True, int(tid) > 0, int(tid) > 0),
+            (f"{tag}: raw-thread wait", "1", wait, wait == "1"),
+            (f"{tag}: raw-thread news == sp_top - 0x10010",
+             hex(top - MEMRAS_GAP), news_s,
+             news == top - MEMRAS_GAP),
+            (f"{tag}: raw-thread mrptr == sp_top - 8",
+             hex(top - 8), mrptr_s, mrptr == top - 8),
+            (f"{tag}: raw-thread ra0 == sp_top - 8", hex(top - 8), ra0_s,
+             ra0 == top - 8),
+            (f"{tag}: raw-thread ra0 RACNT == 0", "0", racnt_s, racnt_s == "0"),
+            (f"{tag}: raw-thread ra0[63:54] == 0", "0x0", hi_s, hi == 0),
+            (f"{tag}: raw-thread ra1..ra63 == 0", "1", ra_z, ra_z == "1"),
+            (f"{tag}: raw-thread top slot == 0", "0x0", slot_s, slot == 0),
+            (f"{tag}: raw-thread parent ra unchanged", "1", parent_same,
+             parent_same == "1"),
+            (f"{tag}: raw-thread parent C ra0 unchanged", "1", p_same,
+             p_same == "1"),
+        ]
+    rows = RAW_FORK_RE.findall(text)
+    checks.append((f"{tag}: raw-fork line count", 1, len(rows), len(rows) == 1))
+    if rows:
+        (tid, wait, status, eq, parent_same, p_same, cra0, pra0) = rows[0]
+        cav, pav = int(cra0, 16), int(pra0, 16)
+        checks += [
+            (f"{tag}: raw-fork tid > 0", True, int(tid) > 0, int(tid) > 0),
+            (f"{tag}: raw-fork wait", "1", wait, wait == "1"),
+            (f"{tag}: raw-fork child exit status 0", "0", status, status == "0"),
+            (f"{tag}: raw-fork child ra == parent ra", "1", eq, eq == "1"),
+            (f"{tag}: raw-fork child ra0 == parent ra0", hex(pav), cra0,
+             cav == pav),
+            (f"{tag}: raw-fork parent ra0 has MRPTR", True, pav & RA0_MASK != 0,
+             pav & RA0_MASK != 0),
+            (f"{tag}: raw-fork parent ra unchanged", "1", parent_same,
+             parent_same == "1"),
+            (f"{tag}: raw-fork parent C ra0 unchanged", "1", p_same,
+             p_same == "1"),
+        ]
+    rows = RAW_NONTHREAD_RE.findall(text)
+    checks.append((f"{tag}: raw-nonthread line count", 1, len(rows),
+                   len(rows) == 1))
+    if rows:
+        (tid, wait, status, eq, parent_same, kept, p_same) = rows[0]
+        checks += [
+            (f"{tag}: raw-nonthread tid > 0", True, int(tid) > 0,
+             int(tid) > 0),
+            (f"{tag}: raw-nonthread wait", "1", wait, wait == "1"),
+            (f"{tag}: raw-nonthread child exit status 0", "0", status,
+             status == "0"),
+            (f"{tag}: raw-nonthread child ra == parent ra", "1", eq,
+             eq == "1"),
+            (f"{tag}: raw-nonthread top slot untouched", "1", kept,
+             kept == "1"),
+            (f"{tag}: raw-nonthread parent ra unchanged", "1", parent_same,
+             parent_same == "1"),
+            (f"{tag}: raw-nonthread parent C ra0 unchanged", "1", p_same,
+             p_same == "1"),
+        ]
+    rows = RAW_UNALIGNED_RE.findall(text)
+    checks.append((f"{tag}: raw-unaligned line count", 1, len(rows),
+                   len(rows) == 1))
+    if rows:
+        rc_s, kept = rows[0]
+        checks += [
+            (f"{tag}: raw-unaligned rc == -EINVAL", str(-einval), rc_s,
+             int(rc_s) == -einval),
+            (f"{tag}: raw-unaligned top slot untouched", "1", kept,
+             kept == "1"),
+        ]
+    return checks
+
+
+def judge(tag: str, rc: int, text: str, eagain: int,
+          einval: int) -> list[tuple[str, str, str, bool]]:
     checks: list[tuple[str, str, str, bool]] = []
     checks.append((f"{tag}: kernel ran /init as init", "present",
                    "present" if "Run /init as init process" in text else "absent",
@@ -514,6 +891,7 @@ def judge(tag: str, rc: int, text: str, eagain: int) -> list[tuple[str, str, str
     counts = len(re.findall(r"^PTHREAD worker idx=[0-3] ", text, re.M))
     checks.append((f"{tag}: {NTHREADS} worker lines present", NTHREADS, counts,
                    counts == NTHREADS))
+    checks += judge_raw(tag, text, einval)
     return checks
 
 
@@ -545,7 +923,8 @@ def main() -> int:
         for index in range(args.boots):
             tag = f"{args.tag}-{index + 1}"
             rc, text = boot(tag)
-            checks = judge(tag, rc, text, manifest["eagain"])
+            checks = judge(tag, rc, text, manifest["eagain"],
+                           manifest["einval"])
             bad = report(checks)
             print(f"[INFO] {tag}: qemu rc={rc}; "
                   f"{len(checks) - bad}/{len(checks)} checks passed; "
