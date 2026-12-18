@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/atomic_arch.h b/arch/dadao/atomic_arch.h
 new file mode 100644
-index 0000000..671a75f
+index 0000000..02f4ebf
 --- /dev/null
 +++ b/arch/dadao/atomic_arch.h
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,167 @@
 +/*
 + * DADAO atomic primitives -- real atomics built from lr/sc + fence.
 + *
@@ -70,7 +70,9 @@ index 0000000..671a75f
 + *    compiler "memory" clobber.  The immediate is the one the backend uses
 + *    for acquire-release/seq-cst (the backend emits `fence cfx_umon, 4095`
 + *    for them), keeping inline asm and compiler-generated barriers identical.
-+ *    Device I/O ordering has no execution surface on this machine.
++ *    a_cas also issues it before returning on the compare-fail path: that path
++ *    returns after a plain load, while only the success path reaches lr's
++ *    acquire.  Device I/O ordering has no execution surface on this machine.
 + * 5. `int` CAS uses the containing 8-byte word.  The machine's
 + *    reservation is per naturally aligned 8-byte word (see point 2), and a
 + *    *narrow* 4-byte `lr.t`/`sc.t` pair is not a dependable CAS for an `int`
@@ -86,6 +88,13 @@ index 0000000..671a75f
 + *    half selection: the int at word offset 0 is the high half (shift 32),
 + *    the one at offset 4 the low half (shift 0).
 + */
++
++#define a_barrier a_barrier
++static inline void a_barrier(void)
++{
++	/* full hardware fence: cfx0 (all cfx), pred = succ = all six classes */
++	__asm__ __volatile__("fence cfx_umon, 4095" : : : "memory");
++}
 +
 +/* 8-byte word CAS: the one primitive every lr/sc user in this port needs.
 + * Operands follow a_cas_p's style (see the comment there). */
@@ -122,7 +131,10 @@ index 0000000..671a75f
 +	for (;;) {
 +		unsigned long w = (unsigned long)*word;
 +		int cur = (int)((w & mask) >> shift);
-+		if (cur != t) return cur;
++		if (cur != t) {
++			a_barrier();
++			return cur;
++		}
 +		unsigned long nw = (w & ~mask)
 +			| (((unsigned long)(unsigned)s << shift) & mask);
 +		if ((unsigned long)a_cas_word(word, (long)w, (long)nw) == w)
@@ -159,9 +171,3 @@ index 0000000..671a75f
 +	return old;
 +}
 +
-+#define a_barrier a_barrier
-+static inline void a_barrier(void)
-+{
-+	/* full hardware fence: cfx0 (all cfx), pred = succ = all six classes */
-+	__asm__ __volatile__("fence cfx_umon, 4095" : : : "memory");
-+}
