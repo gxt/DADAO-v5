@@ -30,6 +30,7 @@
 | m24-infra-021 | 2–4 h | 修复 Makefile 路径戳记与写者告警（#38/#39/#63/#64） |
 | m24-infra-022 | 3–5 h | 修复流程脚本清理/补丁/安装/节点问题（#36/#37/#40/#41/#62） |
 | m24-infra-023 | 1–2 h | 修复 longrace Linux 预构建缺 K6 配置与 initramfs 依赖（run2 Linux 套件全 MISSING） |
+| m24-spec-008 | 1–2 h | 精简 spec 中 PTWFAULT/PTWACCERR 重复描述，仅保留必要清晰定义（不升版） |
 | m24-testcases-016 | 2–4 h | 修复 tdd 工具假绿与签名宏（#57/#58/#59/#60/#61） |
 | m24-spec-006 | 30–60 min | 补齐 validate_encoding 字段覆盖检查（#65） |
 | m24-linux-005 | 1–2 h | 块设备拒绝非整扇区分段并设 dma_alignment（审查 #10） |
