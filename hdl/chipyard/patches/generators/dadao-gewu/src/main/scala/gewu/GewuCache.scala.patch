@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
 new file mode 100644
-index 0000000..a02515b
+index 0000000..dc1f6cb
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
-@@ -0,0 +1,639 @@
+@@ -0,0 +1,625 @@
 +// See LICENSE for license details.
 +//
 +// DADAO first-level cache (`contract-cache` CACHE-01…CACHE-30).
@@ -172,19 +172,14 @@ index 0000000..a02515b
 +      val tags = Output(Vec(p.ways, new GewuCacheTag(p.tagBits, p.withDirty)))
 +      val lines = Output(Vec(p.ways, Vec(p.beats, UInt(64.W))))
 +    }
-+    /** One 64-bit beat write (store hit). */
++    /** Single data-array write port.  `beatMask` selects the beat banks
++      * written (`lines(b)` is the value for bank b): a store hit asserts one
++      * bit, a fill commit asserts every bit. */
 +    val write = new Bundle {
 +      val en = Input(Bool())
 +      val set = Input(UInt(p.indexBits.W))
 +      val way = Input(UInt(p.wayBits.W))
-+      val beat = Input(UInt(p.beatBits.W))
-+      val data = Input(UInt(64.W))
-+    }
-+    /** Whole-line write committed after a completed fill. */
-+    val lineWrite = new Bundle {
-+      val en = Input(Bool())
-+      val set = Input(UInt(p.indexBits.W))
-+      val way = Input(UInt(p.wayBits.W))
++      val beatMask = Input(UInt(p.beats.W))
 +      val lines = Input(Vec(p.beats, UInt(64.W)))
 +    }
 +    /** Tag/valid/dirty update (fill or maintenance). */
@@ -245,17 +240,11 @@ index 0000000..a02515b
 +  private val dataRdata = dataArrays.map(_.read(io.read.set, io.read.en))
 +
 +  for (b <- 0 until p.beats) {
-+    when(io.write.en && io.write.beat === b.U) {
++    when(io.write.en && io.write.beatMask(b)) {
 +      dataArrays(b).write(
 +        io.write.set,
-+        VecInit(Seq.fill(p.ways)(io.write.data)),
++        VecInit(Seq.fill(p.ways)(io.write.lines(b))),
 +        VecInit((0 until p.ways).map(w => io.write.way === w.U)))
-+    }
-+    when(io.lineWrite.en) {
-+      dataArrays(b).write(
-+        io.lineWrite.set,
-+        VecInit(Seq.fill(p.ways)(io.lineWrite.lines(b))),
-+        VecInit((0 until p.ways).map(w => io.lineWrite.way === w.U)))
 +    }
 +  }
 +
@@ -408,12 +397,8 @@ index 0000000..a02515b
 +  array.io.write.en := false.B
 +  array.io.write.set := 0.U
 +  array.io.write.way := 0.U
-+  array.io.write.beat := 0.U
-+  array.io.write.data := 0.U
-+  array.io.lineWrite.en := false.B
-+  array.io.lineWrite.set := 0.U
-+  array.io.lineWrite.way := 0.U
-+  array.io.lineWrite.lines := 0.U.asTypeOf(Vec(p.beats, UInt(64.W)))
++  array.io.write.beatMask := 0.U
++  array.io.write.lines := 0.U.asTypeOf(Vec(p.beats, UInt(64.W)))
 +  array.io.tagWrite.en := false.B
 +  array.io.tagWrite.set := 0.U
 +  array.io.tagWrite.way := 0.U
@@ -436,8 +421,8 @@ index 0000000..a02515b
 +    array.io.write.en := true.B
 +    array.io.write.set := set
 +    array.io.write.way := way
-+    array.io.write.beat := beat
-+    array.io.write.data := data
++    array.io.write.beatMask := UIntToOH(beat, p.beats)
++    array.io.write.lines := VecInit(Seq.fill(p.beats)(data))
 +  }
 +  private def writeTag(set: UInt, way: UInt, valid: Bool, dirty: Bool,
 +                       tagValue: UInt): Unit = {
@@ -587,10 +572,11 @@ index 0000000..a02515b
 +          Mux(s1Req.write && b.U === s1Beat,
 +            mergeBeat(refill.io.line(b)), refill.io.line(b))
 +        })
-+        array.io.lineWrite.en := true.B
-+        array.io.lineWrite.set := s1Idx
-+        array.io.lineWrite.way := victimWay
-+        array.io.lineWrite.lines := commitLine
++        array.io.write.en := true.B
++        array.io.write.set := s1Idx
++        array.io.write.way := victimWay
++        array.io.write.beatMask := Fill(p.beats, 1.U(1.W))
++        array.io.write.lines := commitLine
 +        writeTag(s1Idx, victimWay, true.B,
 +          if (p.withDirty) s1Req.write else false.B, s1Tag)
 +        touch(s1Idx, victimWay)
