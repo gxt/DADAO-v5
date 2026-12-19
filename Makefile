@@ -70,7 +70,7 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help manifest-check doctor status fetch fetch-refs apply-series prepare sync-node-repo \
+.PHONY: help check-manifest doctor status fetch fetch-refs apply-series prepare sync-node-repo \
         clean-work clean-evidence build-mc build-mc-lite build-mc-reconfig build-lld \
         build-builtins build-qemu build-qemu-reconfig build-gem5 check-gem5-decode check-chipyard-decode check-tiny-hmon build-bootrom build-picolibc \
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
@@ -86,14 +86,15 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
-        validate-vectors check-spec-refs check-spec-drift check-asm-list \
-        check-legality-drift check-interface validate-encoding check-opcodes-repro check-scope \
+        check-vectors check-spec-refs check-spec-drift check-asm-list \
+        check-legality-drift check-interface check-encoding check-opcodes-repro check-scope \
         check-rule-refs check-fp-contract check-instrinfo \
         check-dirs check-root-entries check-no-residue check-manifests-guard check-cfx-aliases check-asm-prose check-lit \
         check-idl-parse check-idl check-idl-full \
         check-cfx-alias-table check-cfx-alias-install check-cfx-vectors \
         check-lit-full \
         check-run-artifacts \
+        check-gate-naming \
         check-test-reports \
         check-test-artifacts \
         check-temp-dirs \
@@ -262,7 +263,7 @@ help:
 	@echo "DADAO-v5 orchestration"
 	@echo ""
 	@echo "  make help            Show this help"
-	@echo "  make manifest-check  Validate specification/component/reference locks"
+	@echo "  make check-manifest  Validate specification/component/reference locks"
 	@echo "  make doctor          Check host or container build prerequisites"
 	@echo "  make status          Show locked components and references"
 	@echo "  make fetch           Fetch enabled components at exact commits"
@@ -317,7 +318,7 @@ help:
 	@echo "  make install-cfx-aliases  Copy sdd/data/cfx-aliases.txt to the build tree + install root only (no rebuild)"
 	@echo "  make clean-work      Remove generated .work content only"
 	@echo "  make clean-evidence  Retire old-milestone run evidence (keep current; dry-run by default, APPLY=1 deletes)"
-	@echo "  make validate-vectors  Validate tdd/inst vectors schema/inventory/coverage (L1)"
+	@echo "  make check-vectors  Validate tdd/inst vectors schema/inventory/coverage (L1)"
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
 	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0"
 	@echo "  make check-full      Run L3 = QEMU full (inst+arch) + sampled gem5/chipyard + check-unit-full + test-m6, fanned out to 8 hosts (weighted LPT, case-level shards), report .dadao/tests/l3/<UTC>/"
@@ -340,6 +341,7 @@ help:
 	@echo "  make check-task-number-refs  Task ids outside the Process-04 whitelist (L1; AGENTS 'comments and provenance')"
 	@echo "  make check-milestone-residue  Milestone numbers (M<nn>) and milestone-prefixed paths outside the whitelist (L1)"
 	@echo "  make check-run-artifacts  Run-directory three-piece set + .work/log new-name gate (L1)"
+	@echo "  make check-gate-naming  Gate/test target naming rules: L1 all check-*, no validate-*/*-check, test-* ⊆ whitelist, old names absent (L1)"
 	@echo "  make check-test-reports  docs/TestReports/ naming/layout + no runtime paths + snapshot marker + header four items gate (L1)"
 	@echo "  make check-test-artifacts  Test programs/artifacts land under .dadao/tests (picolibc/ansibench/linux-suite defaults + scope registration; L1)"
 	@echo "  make check-temp-dirs  Stale task temp dirs (non-active worktree, in-use task exempt, mtime > 2 h) + stale large files (> 100 MiB) + /tmp usage > 70% gate; report only, never delete (L1)"
@@ -365,7 +367,7 @@ help:
 	@echo "  make check-milestone  Milestone closure: SIMRISC archive + sha + sync-nonmaskable + ledger-listed task ids exist (m-book mechanism removed 2026-11-10) + L3 report + check-tasks --strict (not L1; longrace run is observation only)"
 	@echo "  make check-sync-nonmaskable  Sync exception causes must not be maskable (only IPI/TIMER/UART*/… may; not L1)"
 	@echo "  make check-interface  Check cross-module interface alignment (L1)"
-	@echo "  make validate-encoding  Validate opcodes.yaml encoding consistency"
+	@echo "  make check-encoding  Validate opcodes.yaml encoding consistency"
 	@echo "  make check-opcodes-repro  Re-render opcodes.yaml from sdd/tools/generate_opcodes.py and compare byte for byte (L1; ISS-416)"
 	@echo "  make check-scope     Check opcodes.yaml scope partition (m1/fp/excluded)"
 	@echo "  make check-spec-drift  Audit contract provenance against README versions"
@@ -410,7 +412,7 @@ help:
 	@echo "  make size-report  Report added-component-file sizes (advisory, not a gate)"
 	@echo "  make check-tasks  Report tasks with filled 完成区 but status still 待验收 (advisory; --strict to fail)"
 
-manifest-check:
+check-manifest:
 	@$(PYTHON) sdd/flow/manifest_check.py
 
 doctor:
@@ -419,15 +421,15 @@ doctor:
 status:
 	@$(PYTHON) sdd/flow/status.py
 
-fetch: manifest-check
+fetch: check-manifest
 	@$(PYTHON) sdd/flow/fetch.py
 
-fetch-refs: manifest-check
+fetch-refs: check-manifest
 	@$(PYTHON) sdd/flow/fetch_refs.py
 
 # E5: after applying, apply_series.py commits locally (message
 # "dadao: <component> patch series") so the worktree ends clean at base+1.
-apply-series: manifest-check
+apply-series: check-manifest
 	@$(SOURCE_ROOT_ENV)$(PYTHON) sdd/flow/apply_series.py
 
 # 节点仓库同步（用户 2026-11-09）：每次远程任务后把 master 推到节点并恢复干净工作树。
@@ -474,7 +476,7 @@ LLVM_CONFIGURE = echo '$(LLVM_BUILD_CONFIG)' | cmp -s - $(LLVM_BUILD)/.dadao-llv
 LLVM_MC_FULL_TARGETS = llvm-mc llvm-objdump llvm-objcopy llvm-readobj llvm-nm llvm-readelf llvm-dwarfdump FileCheck not LLVMDADAOCodeGen llc lli clang llvm-ar llvm-ranlib llvm-strip llvm-link llvm-config llvm-profdata llvm-size llvm-cov
 LLVM_MC_LITE_TARGETS = llvm-mc llvm-objdump FileCheck not
 
-_locked-build-mc: manifest-check
+_locked-build-mc: check-manifest
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-mc: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
@@ -486,7 +488,7 @@ _locked-build-mc: manifest-check
 # build-mc-lite: same as build-mc but omits llvm-objcopy, llvm-readobj,
 # LLVMDADAOCodeGen, lli and clang.  Sufficient for lit MC tests + encoding
 # oracle + FileCheck.  Shares the one-shot configuration above.
-_locked-build-mc-lite: manifest-check
+_locked-build-mc-lite: check-manifest
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-mc-lite: component 'llvm-project' is not enabled / commit pending; refusing to fake success"; \
 	  exit 1; \
@@ -496,7 +498,7 @@ _locked-build-mc-lite: manifest-check
 	@echo "build-mc-lite: PASS"
 
 # build-mc-reconfig: force a cmake re-run (drops the config stamp first).
-_locked-build-mc-reconfig: manifest-check
+_locked-build-mc-reconfig: check-manifest
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-mc-reconfig: component 'llvm-project' is not enabled / commit pending; refusing to fake success"; \
 	  exit 1; \
@@ -519,7 +521,7 @@ _locked-build-mc-reconfig: manifest-check
 # target named ld.lld exists.  Building `lld` writes bin/ld.lld.
 LLD_TARGETS = lld
 
-_locked-build-lld: manifest-check
+_locked-build-lld: check-manifest
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-lld: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
@@ -547,7 +549,7 @@ QEMU_STAMP = $(abspath $(QEMU_BUILD)/.dadao-qemu-config)
 # A failing configure aborts before the stamp is written.
 QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/null || { echo "qemu: configuring $(QEMU_BUILD) [$(QEMU_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; mkdir -p $(QEMU_BUILD) && cd $(QEMU_BUILD) && $(if $(CCACHE),CC="$(CCACHE) gcc" CXX="$(CCACHE) g++") $(abspath $(QEMU_SRC))/configure $(QEMU_CONFIGURE_ARGS) || exit 1; echo '$(QEMU_BUILD_CONFIG)' > $(QEMU_STAMP); }
 
-_locked-build-qemu: manifest-check
+_locked-build-qemu: check-manifest
 	@$(call component-enabled,qemu) || { \
 	  echo "build-qemu: component 'qemu' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
@@ -557,7 +559,7 @@ _locked-build-qemu: manifest-check
 	@echo "build-qemu: PASS"
 
 # build-qemu-reconfig: always re-run configure (for when meson.build changes).
-_locked-build-qemu-reconfig: manifest-check
+_locked-build-qemu-reconfig: check-manifest
 	@$(call component-enabled,qemu) || { \
 	  echo "build-qemu-reconfig: component 'qemu' is not enabled / commit pending; refusing to fake success"; \
 	  exit 1; \
@@ -570,7 +572,7 @@ _locked-build-qemu-reconfig: manifest-check
 # build-gem5 : compile the DADAO arch skeleton with gem5's own
 # SCons build (build_opts/DADAO).  Missing SCons => rc=2 (BLOCKED), never a
 # fake PASS.  See sim/tools/gem5/build_gem5.py.
-_locked-build-gem5: manifest-check
+_locked-build-gem5: check-manifest
 	@$(call component-enabled,gem5) || { \
 	  echo "build-gem5: component 'gem5' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
@@ -778,7 +780,7 @@ BUILTINS_ARCHIVE_SRC   = $(if $(BUILTINS_BUILD_REL),$(COMPILER_RT_BUILD)/$(BUILT
 # the tree already built those prerequisites are no-ops.  build-lld is here, not
 # only in install-host's list, because -jN would otherwise start builtins
 # concurrently with lld and hit "ld.lld not found" on a cold tree (ISS-513).
-_locked-build-builtins: manifest-check build-mc build-lld
+_locked-build-builtins: check-manifest build-mc build-lld
 	@$(call component-enabled,llvm-project) || { \
 	  echo "build-builtins: component 'llvm-project' is not enabled / commit pending (its [[component]] entry); refusing to fake success"; \
 	  exit 1; \
@@ -1363,7 +1365,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: manifest-check validate-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants validate-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-milestone-residue check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-temp-dirs check-private-dirs
+_locked-check: check-manifest check-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants check-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-milestone-residue check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-gate-naming check-temp-dirs check-private-dirs
 	@$(PYTHON) sdd/flow/check_issues.py
 	@$(PYTHON) -m compileall -q sdd/flow
 	@echo "repository checks (L1): PASS"
@@ -1426,8 +1428,15 @@ _locked-check-full:
 
 # Vector schema/inventory/coverage gate . Requires the
 # encoding table (sdd/data/opcodes.yaml) to exist.
-validate-vectors: sdd/data/opcodes.yaml
+check-vectors: sdd/data/opcodes.yaml
 	@$(PYTHON) tdd/tools/validate_vectors.py
+
+# 门控/测试目标命名规范门控 (L1): 解析 Makefile 断言 L1 依赖全为 check-*
+# 且非空无重复、顶层无 validate-* 或 *-check、test-* 仅现役白名单、旧名不回潮、
+# 三个归一目标在 L1；`--self-test` 内置 good fixture + 逐类注入各达 FAIL。
+# 规则见 sdd/process/Process-07「门控与测试目标命名 / 脚本落点规范」。
+check-gate-naming:
+	@$(PYTHON) sdd/flow/check_gate_naming.py
 
 # spec drift check : fail-closed provenance audit for contract-*.md.
 check-spec-drift:
@@ -2301,7 +2310,7 @@ check-interface:
 
 # Encoding validation gate : opcodes.yaml encoding consistency
 # (value/mask, field overlap, bank, legality refs, decode conflicts).
-validate-encoding: sdd/data/opcodes.yaml
+check-encoding: sdd/data/opcodes.yaml
 	@$(PYTHON) sdd/tools/validate_encoding.py sdd/data/opcodes.yaml
 
 # opcodes.yaml 生成一致性门控 (ISS-416, L1): `sdd/data/opcodes.yaml` 是

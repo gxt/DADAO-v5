@@ -113,7 +113,7 @@ CODE_EXEMPTIONS = ()
 # 14 份正文 + 生成投影逐条登记，避免「只扫了 contract-see」的静默漏扫。
 CONTRACT_COVERAGE = (
     ("contract-see.md", "本件 A1–A9"),
-    ("contract-isa.md", "check-rule-refs / check-opcodes-repro / validate-encoding / check-legality-invariants"),
+    ("contract-isa.md", "check-rule-refs / check-opcodes-repro / check-encoding / check-legality-invariants"),
     ("contract-elf.md", "check-contract-relocs（与 contract-dynlink 双向）"),
     ("contract-dynlink.md", "check-contract-relocs"),
     ("contract-fp.md", "check-fp-contract"),

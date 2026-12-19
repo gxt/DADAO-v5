@@ -392,7 +392,7 @@ def check_profile_lds(root: Path):
 # 040 实测：删掉一条索引后本门控仍 PASS ⇒ 缺「删除哨兵」，索引可无提示缩水。
 # 判据是**集合相等**（不是计数）：载体由文件系统现场派生，索引由 YAML 现场派生，
 # 两侧差集都逐条报出。只纳入「一载体一索引」的 scope：
-#   * inst 的执行型载体 = `tdd/inst/<册>/<id>.S`（与 validate-vectors 同一现场扫描）；
+#   * inst 的执行型载体 = `tdd/inst/<册>/<id>.S`（与 check-vectors 同一现场扫描）；
 #   * arch/unit 的载体模型不同（unit 的 `.s` 多为 `.ll` 派生、arch 有辅助 `.S` 头），
 #     其覆盖由各自门控承担，不在此处按后缀断言。
 CARRIER_SUFFIXES = {"inst": (".S",)}

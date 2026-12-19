@@ -50,6 +50,7 @@
 | `make check-temp-dirs` | **L1** | 陈旧任务临时目录 / 陈旧大文件 + 占用门控：扫 `/tmp/opencode` 与 `$TMPDIR/opencode` 的**直接子目录**，排除 `git worktree list --porcelain` 的活动 worktree（由任务收尾清理）；**在用任务豁免**：目录名以任务号开头（允许 `-<后缀>`）且 `.tao/tasks/**` 任务书 `**状态**` ∈ {`待开始`,`待验收`,`待返工`} ⇒ 视为在用；其余目录（`已验证`/任务号不存在/非任务号名）**mtime > 2 h** ⇒ FAIL（`du` 体积前 5 大 + 陈旧总数/总体积）；根**直接子文件** **> 100 MiB 且 mtime > 2 h** ⇒ 列清单后 FAIL（`--large-file-mib` 可参数化）；根所在文件系统**占用 > 70%** ⇒ FAIL（`df` 实测、容量不写死）；**只报告不删除**；无任何扫描根 ⇒ PASS（不 vacuous 失败）；`--root` 可指向临时树自检。`--self-test` 覆盖陈旧 FAIL / 活动 worktree 豁免 / 在用任务豁免 / 已验证任务 FAIL / 未知任务号 FAIL / 非任务号 FAIL / 大文件 FAIL / 缺根 PASS / 占用阈值注入 / 只列前 5 大 / 只报告不删除。清单口径： 清理清单 119 行 = 116 行带时龄路径 + 3 行裸名（完成区「116」只计带时龄目录；共清理 116 个目录，裸名行为同批无时龄记录项）。 |
 | `make check-root-entries` | **L1** | 仓库根**直接条目**必须来自「`git ls-files -z` 现场派生的跟踪集合 ∪ `根 .manifests.toml 的 [gate].repo_root_allow` 白名单」，否则逐条点名 FAIL；条目名含 `:` 或 `/` **无条件 FAIL**（远端 `host:path` 误落特征，白名单也不能豁免）；白名单缺文件/缺 `reason` ⇒ 配置错误 rc=2（不 vacuous PASS）；白名单声明但磁盘缺失 ⇒ 默认 WARN（`--strict` 转 FAIL）；只报告、不删除。`--self-test` 覆盖未跟踪目录/含冒号名（含白名单内）/白名单缺失/过期条目四类注入。源 = （2026-12-04 `mkdir host:path` 事故）。 |
 | `make check-writer-guards` | **L1** | 共享构建树/安装根的写者护栏自测（`ISS-373`；机制与边界 =「共享构建树/安装根的写者护栏」，实现 = `sdd/flow/writer_guard.py`）：临时树 + stub 二进制跑四类真实验 —— ① 活跃写者 ⇒ **真实**跑批入口拒绝（rc=75）且不执行二进制；② 跑批期间替换二进制 ⇒ FAIL（"二进制在跑批期间被替换"）；③ stale（pid 不在 / pid 被复用 / JSON 不可解析）可检测、不拦读方、`clean` 可清且幂等、下个写者自动清；④ 正常路径与"读方嵌在自己写者内部"（同 make 树）不误伤；⑤ 状态目录覆盖（`--state-dir`/`DADAO_WRITER_STATE_DIR`）**必告警**（stderr + `state-dir-override.log`），默认路径不告警。接线断言：每个登记的读入口仍调 `start_guard`+`finish_guard`（清单 = `check_writer_guards.READER_ENTRIES`，现场计数），且清单里列的文件必须存在（删文件不删条目 ⇒ 红）；`Makefile` 的 `WRITER_TARGET_COMPONENTS` 覆盖所有 `build-*`/`install-*` 门控目标、只登记门控目标、组件名 ∈ `writer_guard.COMPONENTS`；`make` 真把写者目标展开成 `writer_guard.py run --component …`（探针 makefile，不跑构建）；linux 构建树入口自登记且组件从 build root 派生（S5），`run` 路径按实际 build root 收窄 `linux` 组件（S6，私有 `DADAO_LINUX_BUILD` ⇒ 不登记）；本目标在 `_locked-check` 里。不写仓库状态、不碰真实 registry、不跑构建 ⇒ L1。可达 FAIL 的注入方式：删掉任一读入口的 guard 调用（S1 红）、从 `WRITER_TARGET_COMPONENTS` 删一行或写错组件名（S2 红）、让写者目标不再被 `writer-guard`（S3 红）。 |
+| `make check-gate-naming` | **L1** | 门控/测试目标命名规范（「门控与测试目标命名 / 脚本落点规范」）：现场解析 `Makefile`（显式目标 + `.PHONY` 字面项 + `GATE_LOCKED_TARGETS` 生成目标，不写死清单）——① `_locked-check` 依赖非空、无重复、全部匹配 `check-*`；② 顶层无 `validate-*` 与 `*-check`（无兼容 alias）；③ 顶层 `test-*` ⊆ 现役白名单 `test-codegen test-elf test-m6 test-picolibc-smoke test-repro`；④ 旧名 `manifest-check`/`validate-vectors`/`validate-encoding` 不得作为目标存在；⑤ `check-manifest`/`check-vectors`/`check-encoding` 作为显式目标存在且在 `_locked-check` 依赖中。`--self-test` 内置 good fixture + 16 类反例注入 + 1 类合法追加，共 18/18（L1 非 `check-*` / 重复、顶层 `test-foo`/`validate-foo`/`foo-check`、旧名回潮、新目标缺失或不在 L1、`GATE_LOCKED_TARGETS` 重复项 N6 / 不支持目标类别 N7），各自可达 FAIL、good 回绿；判定归 `sdd/flow/check_gate_naming.py`。 |
 | `make check-runner-reap` | **L1** | 合成驱动下外部 `SIGTERM`/`SIGINT`/`SIGHUP` 后子进程（own-session + 同组 + 超时路径）全部回收、诱饵进程存活；不跑 qemu/编译；`proc_reap` 清理钩子被禁用 ⇒ 残留 ⇒ 可达 FAIL（证据脚本注入）。 |
 | `make check-longrace-report` | **按需诊断**（观测口径；**不随** `check-milestone`，不阻断收口；**不入** L1/L2/L3） | `.dadao/tests/longrace/<最新日期>/` 的三件套（`manifest.tsv`/`meta.json`/`run.log`）存在且非空；`manifest.tsv` 表头 `scope<TAB>suite<TAB>rc<TAB>log` + 数据行 ≥1 + 四列 + `rc` 整数；覆盖 `tset` 三个套件（libc-test/llvm-ts/embench）与 `arch` 行；**任一 rc≠0 ⇒ FAIL**。**未跑回归运行 ⇒ 明确 FAIL**（不是 SKIP）。`--self-test` 八类注入。回归运行 = 观测/按需消费，成员与期望随演进调整（2026-11-06 用户裁定 A）。 |
 | `make check-l3-report` | **里程碑收尾专项**（随 `check-milestone`；**不入** L1/L2/L3） | `.dadao/tests/l3/<最新 UTC 戳>/` 的三件套存在且非空；`meta.json` 的 `entrypoint=check-full`（`l3_run` 直调 argv 记在 `command`/`argv`，旧报告用 `command` 含 check-full 兼容）/`started_utc`/`finished_utc`/`commit` 非空 + `toolchain.{clang,qemu}` 有非空 content id（libc/lld 记录但非必需）；`manifest.tsv` 表头 `scope<TAB>suite<TAB>rc<TAB>log` + 四列 + `rc` 整数 + **`log` 文件真实存在且非空**；覆盖 L3 成员表所列 scope（按 `l3_run.DEFAULT_MEMBERS` **现场派生**，非写死四 scope）与 `l3_run.DEFAULT_MEMBERS` 全部成员；**任一 rc≠0 ⇒ FAIL**；`run.log` 的 `[exit marker] rc=N` 须与 manifest 一致（防伪造全绿）。**未跑 L3 ⇒ 明确 FAIL**（不是 SKIP）。`--self-test` 十三类注入。 |
@@ -69,6 +70,13 @@
 - 各检查均 **fail-closed**（扫描面为空 / 有 `m` 册而当前册缺失或册内零任务号 / 表被删空 ⇒ FAIL），可达 FAIL 见各脚本 `--self-test`。
 - `check-milestone` 的层归属按「新检查进哪一层的归属规则」判据定位：它**不跑被测语义**，但**只在里程碑收尾时成立**（归档 / L3 报告等收口产物日常不存在），故登记为 **L2 层 / 收尾专项**、不并入日常 `check-modules`（否则 L2 常态红）；触发点 = 里程碑收尾。**`m` 册自 M11 起可选**（用户 2026-11-08 裁定），是否建册不再构成本目标红的理由。
 - `check-spec-archive` / `check-spec-archive-verify` 同属**收尾专项**：归档是只读历史快照，只在发布/里程碑边界变化（用户 2026-10-25 裁定：结构与 sha 都只在里程碑收尾做一次）⇒ 由 `check-milestone` 前置承载，**不入 L1**（前 `check-spec-archive` 在 L1）。
+
+### 1.2 门控与测试目标命名 / 脚本落点规范（MUST）
+
+- **`check-*`**：门控/验证入口（静态一致性、执行收口或观测报告谓词），可单独 `make`，有明确退出码判据；**L1 `_locked-check` 依赖必须全部为 `check-*`**；新建门控一律 `check-<对象>`。
+- **`test-*`**：测试驱动/执行套件（供 `check-*` / L2 / L3 聚合调用或手动调试），**不是独立门控名、不得进入 L1 `_locked-check`**；现役白名单 `test-codegen`、`test-elf`、`test-m6`、`test-picolibc-smoke`、`test-repro`；新增正式门控用 `check-*`，新增纯测试驱动须显式更新白名单与本规范。
+- **禁止门控名**：`validate-*`、`<对象>-check`（如 `manifest-check`）；旧名直接删除，**不保留兼容 alias**。三个已归一的 L1 目标为 `check-manifest`、`check-vectors`、`check-encoding`。
+- **脚本落点**：跨组件/通用静态门控 → `sdd/tools/check_*.py`；仓库/流程/清单/目录/新鲜度/运行产物门控 → `sdd/flow/check_*.py`；组件专用探针/测试驱动可留在组件目录（`sim/tools`、`tdd/tools`、`hdl/tools`、`kernel/tests`、`toolchain/tools` 等）；跨组件门控（如 syscall ABI 检查）应放 `sdd/tools`。新门控须在本规范的 gate 表登记层次/脚本实际路径，归属 L1 则同时入 `_locked-check`。
 
 ## 2. 触发点（MUST）
 
@@ -365,7 +373,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-qemu-forms` | L1 | `sim/qemu/patches` `helper.c.patch` | — | 一致性（符号 0 命中哨兵） | `sim/tools/qemu/semantics_gate.py:28-34` | 无 |
 | `check-scope` | L1 | `opcodes.yaml` scope 分区 | — | 一致性（分区不变量） | `sdd/tools/check_scope.py:6-19` | 无 |
 | `check-rule-refs` | L1 | `opcodes.yaml` ↔ `legality_rules.yaml` | — | 一致性（双向 + 豁免文件） | `sdd/tools/check_rule_refs.py:4-17` | 无 |
-| `check-opcodes-repro` | L1 | `sdd/data/opcodes.yaml` ↔ `sdd/tools/generate_opcodes.py` 现场渲染 | — | 逐字节（重生成比对；`opcodes.yaml` 单一写者 = 生成器） | `sdd/tools/generate_opcodes.py:1021-1058`（`render`/`main --check`） | 只防 yaml 手改/漏重跑，不判表本身的语义正确性（那由 `validate-encoding`/`check-fp-contract` 等承担） |
+| `check-opcodes-repro` | L1 | `sdd/data/opcodes.yaml` ↔ `sdd/tools/generate_opcodes.py` 现场渲染 | — | 逐字节（重生成比对；`opcodes.yaml` 单一写者 = 生成器） | `sdd/tools/generate_opcodes.py:1021-1058`（`render`/`main --check`） | 只防 yaml 手改/漏重跑，不判表本身的语义正确性（那由 `check-encoding`/`check-fp-contract` 等承担） |
 | `check-fp-contract` | L1 | `fp_semantics.yaml` ↔ `opcodes.yaml` ↔ `contract-fp.md` | — | 一致性（三方 + 规则派生） | `sdd/tools/check_fp_contract.py:4-22` | 无 |
 | `check-longrace-report` | 按需诊断（观测） | `.dadao/tests/longrace/<date>/` 三件套 | — | 一致性（rc==0，不阻断收口） | `tdd/tools/check_longrace_report.py:8-20` | 观测不阻断 |
 | `check-l3-report` | 里程碑 | `.dadao/tests/l3/<UTC>/` 三件套 | — | 一致性（rc + exit marker 防伪造） | `tdd/tools/check_l3_report.py:10-23` | 无 |
@@ -381,8 +389,8 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 - `.tao/tasks/` —— **无白名单**（可任意新增任务书），但 `check-milestones-fresh` 的 **A2 覆盖**会拦「有任务书但未入台账三表」的新任务书；`.tao/adr/` 仅做悬空引用解析。
 - `docs/` —— **无白名单**：`check-test-reports` 只约束 `docs/TestReports/`；`docs/` 其余（Process-0x、DDLN、`core-wuming-cycle-model.md` 等）新增文件无门控。
 - `.tao/` —— **部分约束**：`knowledge/`/`sdd/data/` 顶层白名单 + `archive/M<i>/` 结构封闭（`.tao/` 与 `.tao/knowledge/` 顶层改由 `.manifests.toml` 双向约束，`knowledge/` 白名单脚本已删）；但 **`.tao/adr/` 与 `.tao/tasks/` 无白名单**（任务书命名由 `check-tasks` 报告型 + `check-milestones-fresh` 覆盖承担，不拦命名）。
-- `hdl/` —— **无白名单**：`check-patch-tree` 只约束 `patches/` 纯镜像 + `series`，`check-component-changelog` 只约束 `changelog.md` 形态，`manifest-check` 只查 `patch_dir`/`series` 存在。**`hdl/<name>/` 下新增任意文件（非补丁、非 changelog）无门控**。
-- 根/一级 `.manifests.toml` —— **无白名单**：`manifest-check` 校验 `install_dirs`/`component`/`reference` 内容，但**不防新增 `.manifests.toml`**。
+- `hdl/` —— **无白名单**：`check-patch-tree` 只约束 `patches/` 纯镜像 + `series`，`check-component-changelog` 只约束 `changelog.md` 形态，`check-manifest` 只查 `patch_dir`/`series` 存在。**`hdl/<name>/` 下新增任意文件（非补丁、非 changelog）无门控**。
+- 根/一级 `.manifests.toml` —— **无白名单**：`check-manifest` 校验 `install_dirs`/`component`/`reference` 内容，但**不防新增 `.manifests.toml`**。
 - `sdd/data/` —— **顶层有白名单**（`*.yaml`/`README.md`/`cfx-aliases.txt`），但 **`sdd/data/` 子目录不限**。
 
 **② 只靠「人不改」（无哈希/blob 校验）的受保护文件清单**：

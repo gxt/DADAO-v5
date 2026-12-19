@@ -60,7 +60,7 @@
 
 | 顶层项 | 文件数（入库） | 用途 | 层级 | 门控 / 入口 | 自动? | 覆盖对象 |
 |---|---|---|---|---|---|---|
-| `vectors/` | 25（25） | 独立 ISA 向量：22 YAML / 1,456 例；`inventory.md` 覆盖矩阵、`schema.md` 字段规范 | I | `validate-vectors`(L1)、`check-qemu-smoke`(L2 子集)、`check-qemu-semantics`(L3 全量) | 自动 | 152/156、`m9` 34、`m8` 7 个身份 |
+| `vectors/` | 25（25） | 独立 ISA 向量：22 YAML / 1,456 例；`inventory.md` 覆盖矩阵、`schema.md` 字段规范 | I | `check-vectors`(L1)、`check-qemu-smoke`(L2 子集)、`check-qemu-semantics`(L3 全量) | 自动 | 152/156、`m9` 34、`m8` 7 个身份 |
 | `llvm/` | 216（214） | LLVM 三档：lit MC 汇编、lit CodeGen 结构、CodeGen 执行程序 + ir-lli 差分清单 | I + E | `check-lit`(L2)、`check-lit-full`(L3)、`test-codegen`/`test-elf`(L2) | 自动（m6 除外） | 汇编器编码、isel/帧/段结构、IR→运行 |
 | `toolchain/tests/unit/llvm/e2e/` | 45（44） | 14 个 lit E2E（`.test`）+ 29 个 C/asm 源（含 9 个无 runner 引用）；已由顶层 `e2e/` 归入 | U | `check-lit`（跑 `lit/`） | 自动（9 个源已死） | 编译→链接→运行整体链路 |
 | `scripts/` | 30（24） | 共享 harness：向量→二进制构建、QEMU 单例/批量运行、冒烟驱动、bootrom/lds/crt0、dump 校验 | U（+I/S 载体） | 被 `check-qemu-*`、`test-codegen/elf/semihost`、`semantics_gate.py` 调用 | 自动（含手工 CLI） | harness 自身正确性、测试机约定 |
@@ -182,7 +182,7 @@
 
 | 目标 | 层 | 跑的用例 | 产物落点 | 日志 |
 |---|---|---|---|---|
-| `validate-vectors` | L1 | `tdd/inst` 载体结构 + inventory 覆盖声明（156 身份） | 无 | stdout |
+| `check-vectors` | L1 | `tdd/inst` 载体结构 + inventory 覆盖声明（156 身份） | 无 | stdout |
 | `check-case-ledger` | L1 | 清单 vs 现场（`asm` 用例行 + `lit` pattern；条数现场派生） | 无 | stdout |
 | `check-isa-coverage` | L1 | 264 身份 × 后端矩阵漂移 | 无 | stdout |
 | `check-inst-asm` | L2 | `tdd/inst/**/*.S` 全量（链例字节流 + 故障例退出码；单平台 QEMU） | `.dadao/tests/harness/inst-asm` | `.work/log/qemu/check-inst-asm.log` |

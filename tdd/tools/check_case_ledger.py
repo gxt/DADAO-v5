@@ -16,7 +16,7 @@
 的 `@@ OBJ:` pattern）重新派生一份**逐条身份清单**（不含任何计数），与入库的
 `tdd/case-ledger.tsv` 逐字节比对（YAML 载体已全退役，
 vector 侧改由 `.S` 用例行承担；用例行判定复用 `run_asm_suite.scan_source` 的同一组
-正则 —— 与 L2 `check-inst-asm` / `validate-vectors` 同源，不另认一套语法）：
+正则 —— 与 L2 `check-inst-asm` / `check-vectors` 同源，不另认一套语法）：
   * 删任一 `.S` 用例行 / 任一 lit pattern ⇒ 清单少一行 ⇒ FAIL（定位到具体行）；
   * 增/改用例 ⇒ 重跑 `--write` 重新生成（生成物，非手写期望）。
 身份 = 内容（`.S` 用例行文本 / lit 的 mnemonic+word）+ 同内容出现序号；

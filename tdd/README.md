@@ -61,8 +61,8 @@
 | 路径 | 层 | 是什么 | 自动入口 |
 |---|---|---|---|
 | `inst/<册>/*.S` | I | 指令执行向量（**唯一**载体模型；一行一用例、期望内联；原 YAML 载体已全退役） | `make check-inst-asm`（**L2**，`.S` 全量、单平台 QEMU） |
-| `inst/00-isa-design/undi_reserved.S` | I | 保留编码（QFC 空白格）⇒ UNDI；**非 id 载体**（逐文件登记） | 同上（`check-inst-asm` 执行；`validate-vectors`/`check-tests-index` 显式登记） |
-| `inst/{inventory.md,schema.md,README.md}` | — | 覆盖矩阵（156 行）、inst scope 说明、迁移台账（`schema.md` 的 YAML 字段规范为**历史**） | `make validate-vectors`（L1） |
+| `inst/00-isa-design/undi_reserved.S` | I | 保留编码（QFC 空白格）⇒ UNDI；**非 id 载体**（逐文件登记） | 同上（`check-inst-asm` 执行；`check-vectors`/`check-tests-index` 显式登记） |
+| `inst/{inventory.md,schema.md,README.md}` | — | 覆盖矩阵（156 行）、inst scope 说明、迁移台账（`schema.md` 的 YAML 字段规范为**历史**） | `make check-vectors`（L1） |
 | `toolchain/tests/unit/llvm/lit/MC/{DADAO,DADAO-gen}/` | U | 汇编器编码 lit 用例（77 + 12；原 `llvm/lit/MC/`，旧路径为符号链接） | `make check-lit` / `make check-lit-full`；`check-unit` |
 | `toolchain/tests/unit/llvm/lit/CodeGen/DADAO/` | U | IR→汇编/MIR **结构**断言（63） | `make check-lit`；`check-unit` |
 | `toolchain/tests/unit/llvm/codegen/` | U | IR→运行（15 程序） | `make test-codegen`；`check-unit` |
@@ -216,7 +216,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 
 | 想知道 | 看哪里 |
 |---|---|
-| 每个身份有没有向量、哪一册、deferred 原因 | `tdd/inst/inventory.md`（156 行；`make validate-vectors` 守护） |
+| 每个身份有没有向量、哪一册、deferred 原因 | `tdd/inst/inventory.md`（156 行；`make check-vectors` 守护） |
 | 每个身份在 LLVM 后端到哪一步（td/isel/编码/汇编） | `toolchain/tools/llvm/llvm-isa-backend-matrix.tsv`（266 行；`make check-isa-coverage` 守护） |
 | 有没有「被删掉的用例/pattern」 | `tdd/case-ledger.tsv`（1,958 条；`make check-case-ledger` 守护） |
 | IR 差分语料的准入/排除理由 | `toolchain/tests/unit/llvm/ir-lli/manifest.yaml`（19 include / 72 exclude，按类登记） |
