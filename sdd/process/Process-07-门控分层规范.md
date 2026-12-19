@@ -329,7 +329,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-idl` | L2 | `idl/data/idl_exec_cases.toml` 主清单镜像 + `tdd/inst/**` 现场派生集 | —（主清单须 == 现场派生 − `07-floating-point` − `pending`） | 一致性（IDL/QEMU 签名槽流逐槽 + 退出码；每方再对 `tdd/data/inst-signature/expected.tsv` 逐槽） | `idl/tools/idl_four_way.py` | 默认两方（`--platforms qemu`）；全四方是 longrace 成员 `check-idl-full` |
 | `check-idl-full` | **longrace**（`longrace` 成员；**不入** L1/L2/L3） | 同 `check-idl` 的主清单 + 现场派生集 | —（同 `check-idl`；缺主清单/派生不一致 ⇒ rc=2） | 一致性（IDL/QEMU/gem5/chipyard 四方签名槽流逐槽 + 退出码；每方再对 `expected.tsv` 逐槽） | `idl/tools/idl_four_way.py --platforms qemu,gem5,chipyard` | 缺任一引擎/固件 ⇒ rc=2（不静默跳过）；只读产物 ⇒ 不在 `GATE_LOCKED_TARGETS`； |
 | `check-contracts-dir` | L1 | `sdd/contracts/` + `sdd/data/` 顶层 | 白名单（glob + 显式名） | — | `sdd/tools/check_contracts_dir.py:41-50` | **子目录不限** |
-| `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `sim/tools/qemu/check_syscall_abi.py:6-40` | 无 |
+| `check-syscall-abi` | L1 | musl/QEMU/gem5 参数寄存器组表 + `syscall.tbl` | — | sha256 锁（syscall.tbl）+ 一致性（四载体逐项） | `sdd/tools/check_syscall_abi.py:6-40` | 无 |
 | `check-musl-freshness` | L1 | musl 构建树 + 安装根 | — | sha256 锁 + 戳记（源/toolchain/builtins） | `toolchain/tools/infra/check_musl_freshness.py:16-36,160` | 无 |
 | `check-builtins-freshness` | L1 | compiler-rt 归档三副本 + sidecar | — | sha256 锁 + 逐成员 `.c.o` | `sdd/flow/check_builtins_freshness.py:27-48` | 无 |
 | `check-install-tools` | 按需（install-host 收尾） | 安装根 `HOST_LLVM_TOOLS` + symlinks | — | sha256（`--sha`，默认 size+version） | `sdd/flow/check_install_tools.py:21-43` | 默认只比 size，`--sha` 按需 |

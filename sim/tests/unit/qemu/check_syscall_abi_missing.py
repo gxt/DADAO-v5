@@ -23,7 +23,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[4]
-SCRIPT = _REPO / "sim" / "tools" / "qemu" / "check_syscall_abi.py"
+SCRIPT = _REPO / "sdd" / "tools" / "check_syscall_abi.py"
 CONTRACT = _REPO / "sdd" / "contracts" / "contract-syscall.md"
 LINK_DIRS = (
     ("sim", "qemu"),
@@ -34,9 +34,9 @@ KERNEL_PATCH = Path("arch/dadao/include/asm/syscall.h.patch")
 
 
 def make_root(work: Path, script: Path, with_syscall_patch: bool) -> None:
-    (work / "sim" / "tools" / "qemu").mkdir(parents=True)
+    (work / "sdd" / "tools").mkdir(parents=True)
     (work / "sdd" / "contracts").mkdir(parents=True)
-    shutil.copyfile(script, work / "sim" / "tools" / "qemu" / SCRIPT.name)
+    shutil.copyfile(script, work / "sdd" / "tools" / SCRIPT.name)
     shutil.copyfile(CONTRACT, work / "sdd" / "contracts" / CONTRACT.name)
     for parts in LINK_DIRS:
         parent = work.joinpath(*parts[:-1])
@@ -53,7 +53,7 @@ def make_root(work: Path, script: Path, with_syscall_patch: bool) -> None:
 
 def run_case(work: Path):
     r = subprocess.run(
-        [sys.executable, str(work / "sim" / "tools" / "qemu" / SCRIPT.name)],
+        [sys.executable, str(work / "sdd" / "tools" / SCRIPT.name)],
         cwd=work, capture_output=True, text=True, timeout=60)
     return r.returncode, r.stdout, r.stderr
 

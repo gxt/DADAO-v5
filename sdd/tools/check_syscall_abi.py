@@ -66,7 +66,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 QEMU = ROOT / ".work" / "source" / "qemu"
 MUSL = ROOT / ".work" / "source" / "musl"
 CONTRACT = ROOT / "sdd" / "contracts" / "contract-syscall.md"

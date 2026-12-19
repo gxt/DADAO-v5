@@ -1743,7 +1743,7 @@ check-contracts-dir:
 # 有 .work/source 时读工作树，否则退回工具链层的补丁树（toolchain/musl/patches）
 # ——新克隆也能跑。
 check-syscall-abi:
-	@$(PYTHON) sim/tools/qemu/check_syscall_abi.py
+	@$(PYTHON) sdd/tools/check_syscall_abi.py
 
 # musl 产物新鲜度 (ISS-258): 安装根 libc.so 必须由当前 musl 源 + 工具链构建
 # （build_musl.py 成功构建后在 obj/ 落 toolchain/source 戳记；源 digest 变即

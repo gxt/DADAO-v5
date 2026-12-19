@@ -194,7 +194,7 @@ def musl_argmask() -> dict[str, int]:
     """`musl arch/dadao/syscall_arch.h:__dadao_argmask()`: name -> mask.
 
     The kernel's own table is a copy of this fact (and
-    `sim/tools/qemu/check_syscall_abi.py` compares all carriers); the probe reads it
+    `sdd/tools/check_syscall_abi.py` compares all carriers); the probe reads it
     here to state the two rows the review named as live expectations.
     """
     patch = _REPO / "toolchain" / "musl" / "patches" / "arch" / "dadao" / \
