@@ -23,11 +23,12 @@
 2. 私有源/构建验证（不写共享源/共享安装根；用 `sdd/flow/private_source.sh llvm-project m24-llvm-009` 或等价隔离构建）：重建 clang/llvm 相关工具（真实日志/EXIT），编译 `pad.c`/`ret.c` 等复审复现程序确认 `Pad`/`Pad8`/位域/union 返回寄存器/sret 与规范一致，O0/O1/O2 的 QEMU/gem5 运行或等价独立验证；独立注入至少 1 路（如把填充再次计入/改坏分类→红灯→`cp`+md5 还原重建回绿；禁 git checkout/restore/stash）。
 3. 门控：`check_patch_tree`（私有源口径与共享未 replay 归因）、`check_spec_*` 相关（spec/contract 改动须同步 `.manifests.toml` sha 与契约版本不升）、`make check`（L1；环境基线红逐行归因）；证据脚本落运行期证据目录内 `run.sh`（默认+注入、主工作树拒绝 rc=2、变更集口径）；完成区≤30 行、无运行期/宿主路径；第 1 轮自审写任务书；`**状态**` 改 `待验收`；不 commit/push。
 
-## 待裁定（用户确认后才改语义）
+## 用户裁定（2026-12-19，方案 A）
 
-位域与 union 的返回分类（需用户确认；推荐方案 A，与 §3.2.3 参数分类一致）：
-- A（推荐）：struct/array 按 C 声明顺序递归遍历，跳过编译器填充；具名位域按其声明类型作为一个成员占对应 bank 槽（匿名/零宽位域不占槽）；union 不展开，按 `sizeof(T)` 向上取整 8 B 块全部进 RD（≤64 B）或 sret（>64 B）。
-- B：其它口径（例如位域按存储单元合并、union 按最大成员类型分 bank），待用户指定后按 B 实现并写入 spec。
+位域与 union 的返回分类采用方案 A（与 §3.2.3 参数分类一致）：
+- struct/array 按 C 声明顺序递归遍历，跳过编译器填充；
+- 具名位域按其声明类型作为一个成员占对应 bank 槽；匿名/零宽位域不占槽；
+- union 不展开，按 `sizeof(T)` 向上取整 8 B 块全部进 RD（≤64 B），>64 B 用 sret。
 
 ## 验收标准
 
