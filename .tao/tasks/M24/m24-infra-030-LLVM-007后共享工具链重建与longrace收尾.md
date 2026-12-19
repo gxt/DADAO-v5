@@ -11,7 +11,7 @@
 
 ## 背景
 
-- `m24-llvm-007`（通用聚合返回按每 bank K=8 寄存器承载）、`m24-toolchain-004`（musl TLS/栈最小值）、`m24-qemu-006`（QEMU PI futex/SRAM）等已合入 master 并 replay 共享源树（llvm/musl/qemu 均 `--source-state` content=OK），但共享安装根 clang/ld.lld/llc、qemu 二进制与下游 musl/picolibc/BusyBox/bootrom/内核产物仍为旧代码；按 `Process-01` 与 LLVM ABI 修复合入后全链重建口径，需刷新安装根、重编 qemu 与 musl/picolibc/BusyBox/bootrom/内核并回归（含 `check_pi_futex`/`check_sram_oob` 等新 QEMU 回归与 `m24-toolchain-004` 线程栈/`PTHREAD_STACK_MIN` 验证）。
+- `m24-llvm-007`（通用聚合返回按每 bank K=8 寄存器承载）、`m24-llvm-008`（栈重对齐/帧指针间接尾调用/sret 尾调用等复审修复）、`m24-toolchain-004`（musl TLS/栈最小值）、`m24-qemu-006`（QEMU PI futex/SRAM）等已合入 master 并 replay 共享源树（llvm/musl/qemu 均 `--source-state` content=OK），但共享安装根 clang/ld.lld/llc、qemu 二进制与下游 musl/picolibc/BusyBox/bootrom/内核产物仍为旧代码；按 `Process-01` 与 LLVM ABI 修复合入后全链重建口径，需刷新安装根、重编 qemu 与 musl/picolibc/BusyBox/bootrom/内核并回归（含 `m24-llvm-007/008` 新向量、`check_pi_futex`/`check_sram_oob` 等新 QEMU 回归与 `m24-toolchain-004` 线程栈/`PTHREAD_STACK_MIN` 验证）。
 - `m24-infra-027` 启动的 longrace run1 仍在后台运行（使用共享安装根与共享产物）；在长跑运行中替换共享安装根会干扰在跑评测，故先等长跑结束（记录 EXIT/报告，红项按规则分诊/立任务），再执行重建与节点同步。
 - `m24-infra-027` 记录遗留：longrace 结束后需补一次 `sync_node_repo.sh` 使 7 节点 HEAD 与 master 一致（当前节点 `5700602db`，落后多个文档/工具/LLVM 补丁提交）。
 
