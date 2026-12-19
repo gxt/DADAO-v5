@@ -30,7 +30,10 @@
    - `.tao/knowledge/MEMORY.md` 补充/核对：组件基线与上游身份以 `.manifests.toml` 为唯一真源，不按模块另立 baseline/upstream ADR；组件基线变更只改清单 + 组件 changelog；
    - 若合适，在 `AGENTS.md` ADR 政策段补一条最小规则（不超过 1–2 行）：组件基线与上游锁定以 `.manifests.toml` 为唯一真源，不再按模块单立 baseline/upstream ADR（若改动 AGENTS，须保持与现有 ADR 政策一致，不扩范围）。
    - 保持 `ADR-0005`（组件锁多源 schema/选源规则）、`ADR-0002`、`ADR-0016`、`ADR-0027` 等非 baseline/upstream 政策类 ADR 不动。
-4. **验证与证据**：
+4. **清理 `m24-spec-011` 移交的非阻断残留**（不阻断该任务，但随本次归档/规范同步一并收口）：
+   - **F-A（旧 ADR 直链）**：将活跃文档中的 `.tao/adr/adr-0004-test-machine.md` 等已归档 ADR 直链改为归档路径或稳定 `ADR-NNNN` 引用（按门控可解析口径）；至少包括 `sdd/contracts/contract-see.md`、`sdd/contracts/contract-elf.md`、`sdd/contracts/contract-linux-boot.md`、`sdd/process/Process-03-ADR编写规范.md`、`tdd/inst/README.md`、`tdd/inst/schema.md`、`tdd/tools/arch/min_rom_probe_042t.py`；全仓 grep 上述 5 份已归档 ADR 及其他已归档 ADR 的直链，只改活跃文档（历史 `.tao/archive/**`/changelog 不改）；同步检查相关契约来源头/版本不变。
+   - **F-B（`-multiple-to-single` 旧状态）**：更新 `sdd/contracts/contract-asm.md` §8/§11 的「尚未实现/未实现」表述为与 `sdd/spec/Toolchain-02-工具链约定.md` 一致的现行状态（已实现、默认关闭、四条拒绝规则、补丁/lit 指针；版本号保持不变，按需在变更记录记内容改）；`Toolchain-01` §8 若仍有旧状态句，仅记入任务书「待裁定/遗留」不越权改 spec（需用户另行授权改册）。
+5. **验证与证据**：
    - 运行期证据脚本置于运行期证据目录内 `run.sh`：默认段核 7 份归档 blob 与迁移前一致、`README` 索引 48/23 双向一致、独有内容落点存在、受影响门控（`check_archive`、`check_knowledge_refs`、`check_manifests_guard`、`check_dirs`、`check_task_number_refs --check`、`check_milestone_residue --check`、`make check` L1）全 PASS、变更集口径、主工作树拒绝 rc=2；注入段 ≥2 路（如临时删除/改坏归档索引或迁移落点段落→FAIL→`cp`+md5 还原→回绿；禁 `git checkout/restore/stash`）。
    - 完成区≤30 行、无运行期/宿主路径；`**状态**` 改 `待验收`；第 1 轮自审写入任务书；只改任务书、ADR/归档索引、组件 README/changelog、MEMORY/AGENTS（必要）、清单注释（仅必要）、运行期证据；不改代码/补丁/spec/contracts/版本号/组件 pin；不 commit/push（提交权归 architect）。
 
@@ -42,7 +45,7 @@
 
 ## 约束
 
-- 允许改：本任务书、`.tao/adr/`（7 份移出）、`.tao/archive/adr/`（7 份移入 + `README.md`）、`.tao/knowledge/MEMORY.md`、`AGENTS.md`（仅必要最小规则）、相关组件 `README.md`/`changelog.md`、对应 `.manifests.toml` 注释（仅必要，不改 pin/结构）、运行期证据目录。
+- 允许改：本任务书、`.tao/adr/`（7 份移出）、`.tao/archive/adr/`（7 份移入 + `README.md`）、`.tao/knowledge/MEMORY.md`、`AGENTS.md`（仅必要最小规则）、相关组件 `README.md`/`changelog.md`、对应 `.manifests.toml` 注释（仅必要，不改 pin/结构）、`sdd/contracts/contract-{see,elf,linux-boot,asm}.md`（仅 F-A/F-B 链接/状态同步，不改语义/版本）、`sdd/process/Process-03-ADR编写规范.md`、`tdd/inst/{README,schema}.md`、`tdd/tools/arch/min_rom_probe_042t.py`（仅 F-A 链接）、运行期证据目录。
 - 不合并/不 push/不物理硬件操作；临时目录按 `AGENTS.md §8`；日志命名按 `AGENTS.md`；勿用 `git add -A` 或 `git checkout/restore/stash` 还原。
 
 ## 完成区
