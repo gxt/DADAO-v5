@@ -1042,12 +1042,90 @@ def _signal_group(pgid: int, signum: int) -> None:
         pass
 
 
+def _proc_stat(pid: int) -> tuple[str, int, int] | None:
+    """(state, ppid, pgrp) from /proc/<pid>/stat, or None when gone/unreadable."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        fields = stat.rsplit(")", 1)[1].split()
+        return fields[0], int(fields[1]), int(fields[2])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _descendant_tree(root_pid: int) -> set[int]:
+    """Live processes below ROOT_PID or inside its process group.
+
+    A nested wrapper starts its own session (``start_new_session=True``), so
+    signalling only ROOT_PID's process group misses those descendants.
+    """
+    if not PROC_AVAILABLE:
+        return set()
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return set()
+    children: dict[int, list[int]] = {}
+    members: list[int] = []
+    for name in entries:
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        info = _proc_stat(pid)
+        if info is None:
+            continue
+        state, ppid, pgrp = info
+        if state in ("Z", "X"):
+            continue
+        children.setdefault(ppid, []).append(pid)
+        if pgrp == root_pid:
+            members.append(pid)
+    found: set[int] = set()
+    stack = [root_pid] + members
+    while stack:
+        pid = stack.pop()
+        for child in children.get(pid, ()):
+            if child not in found and child != root_pid:
+                found.add(child)
+                stack.append(child)
+    found.update(pid for pid in members if pid != root_pid)
+    return found
+
+
+def _signal_tree(root_pid: int, signum: int, extra: set[int] | None = None) -> set[int]:
+    """Signal ROOT_PID's group, its descendants and ``extra`` pids."""
+    found = _descendant_tree(root_pid)
+    if extra:
+        found = found | extra
+    _signal_group(root_pid, signum)
+    for pid in found:
+        try:
+            os.kill(pid, signum)
+        except OSError:
+            pass
+    return found
+
+
+def _tree_alive(root_pgid: int, tracked: set[int]) -> bool:
+    if _group_alive(root_pgid):
+        return True
+    for pid in tracked:
+        if PROC_AVAILABLE:
+            info = _proc_stat(pid)
+            if info is not None and info[0] not in ("Z", "X"):
+                return True
+        elif _pid_alive(pid):
+            return True
+    return False
+
+
 def _run_child(cmd: list[str], env: dict, close_fds: bool = False,
                on_spawn=None) -> tuple[int, int | None]:
-    """Run CMD in its own process group; forward TERM/INT/HUP to the group.
+    """Run CMD in its own process group; forward TERM/INT/HUP to the child tree.
 
+    Signals inherited as SIG_IGN (e.g. SIGHUP under ``nohup``) stay ignored.
     Returns (child_rc, signal_received); the caller removes the writer record
-    only after the whole child group has drained (bounded by SIGNAL_GRACE).
+    only after the whole descendant tree (nested sessions included) has drained
+    or been force-killed after SIGNAL_GRACE.
     """
     received: list[int | None] = [None]
     deadline = [0.0]
@@ -1058,11 +1136,14 @@ def _run_child(cmd: list[str], env: dict, close_fds: bool = False,
             received[0] = signum
             deadline[0] = time.monotonic() + SIGNAL_GRACE
         if proc is not None and proc.returncode is None:
-            _signal_group(proc.pid, signum)
+            _signal_tree(proc.pid, signum)
 
     previous = {}
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        previous[sig] = signal.getsignal(sig)
+        current = signal.getsignal(sig)
+        if current == signal.SIG_IGN:
+            continue
+        previous[sig] = current
         signal.signal(sig, forward)
     try:
         proc = subprocess.Popen(cmd, env=env, close_fds=close_fds,
@@ -1070,9 +1151,12 @@ def _run_child(cmd: list[str], env: dict, close_fds: bool = False,
         if on_spawn is not None:
             on_spawn(proc)
         if received[0] is not None:
-            _signal_group(proc.pid, received[0])
+            _signal_tree(proc.pid, received[0])
         escalated = False
+        tracked: set[int] = set()
         while True:
+            if received[0] is not None:
+                tracked.update(_descendant_tree(proc.pid))
             try:
                 rc = proc.wait(timeout=0.05)
                 break
@@ -1081,17 +1165,21 @@ def _run_child(cmd: list[str], env: dict, close_fds: bool = False,
             if (received[0] is not None and not escalated
                     and time.monotonic() >= deadline[0]):
                 escalated = True
-                _signal_group(proc.pid, signal.SIGKILL)
+                tracked |= _signal_tree(proc.pid, signal.SIGKILL, tracked)
         if received[0] is not None:
+            tracked.update(_descendant_tree(proc.pid))
             kill_sent = False
             drain_deadline = time.monotonic() + SIGNAL_GRACE
-            while _group_alive(proc.pid):
+            while True:
+                tracked.update(_descendant_tree(proc.pid))
+                if not _tree_alive(proc.pid, tracked):
+                    break
                 if time.monotonic() >= drain_deadline:
                     if kill_sent:
-                        _say(f"warning: child process group {proc.pid} still alive "
+                        _say(f"warning: child process tree {proc.pid} still alive "
                              f"after SIGKILL; continuing cleanup")
                         break
-                    _signal_group(proc.pid, signal.SIGKILL)
+                    tracked |= _signal_tree(proc.pid, signal.SIGKILL, tracked)
                     kill_sent = True
                     drain_deadline = time.monotonic() + SIGNAL_GRACE
                 time.sleep(0.02)
@@ -1299,7 +1387,12 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
     env = {k: v for k, v in os.environ.items() if k != ENV_STATE_DIR}
     env[ENV_STATE_DIR] = str(state)
 
+    def reset_signals() -> None:
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(sig, signal.SIG_DFL)
+
     def run(args: list[str], **kw) -> subprocess.CompletedProcess:
+        kw.setdefault("preexec_fn", reset_signals)
         return subprocess.run([sys.executable, str(Path(__file__).resolve())]
                               + args, capture_output=True, text=True, env=env,
                               **kw)
@@ -1310,7 +1403,8 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
             [sys.executable, str(Path(__file__).resolve()), "run",
              "--component", component, "--target", "holder", "--",
              sys.executable, "-c", f"import time; time.sleep({seconds})"],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline:
             if any(p.name.startswith(component) for p in state.glob("*.json")):
@@ -1523,7 +1617,8 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
             [sys.executable, str(Path(__file__).resolve()), "run",
              "--component", "qemu", "--target", "sig-delay", "--",
              sys.executable, "-c", delay_code],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
         started = wait_for(ready1)
         if started:
             child_pid, child_pgid = note_pid(ready1)
@@ -1564,7 +1659,8 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
             [sys.executable, str(Path(__file__).resolve()), "run",
              "--component", "qemu", "--target", "sig-ignore", "--",
              sys.executable, "-c", ignore_code],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
         started = wait_for(ready2)
         if started:
             child_pid2, pgid2 = note_pid(ready2)
@@ -1605,7 +1701,8 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
             [sys.executable, str(Path(__file__).resolve()), "run",
              "--component", "qemu", "--target", "sig-hup", "--",
              sys.executable, "-c", hup_code],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
         started = wait_for(ready3)
         if started:
             child_pid3, pgid3 = note_pid(ready3)
@@ -1643,7 +1740,8 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
             [sys.executable, str(Path(__file__).resolve()), "run",
              "--component", "qemu", "--target", "sig-kill", "--",
              sys.executable, "-c", kill_code],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
         started = wait_for(ready4) and wait_child_record(record)
         if started:
             child_pid4, pgid4 = note_pid(ready4)
@@ -1668,6 +1766,170 @@ def cmd_self_test(keep: bool) -> int:  # @gate-fixture
                f"child-done={child_done}, dead-rc={while_dead.returncode}, "
                f"stale-status={'stale' in status.stdout}, "
                f"clean={clean.stdout.strip()!r}")
+
+        # 14) inherited SIG_IGN (nohup) is preserved: SIGHUP is not forwarded.
+        # Launcher ignores SIGHUP before exec; child + delayed grandchild must
+        # inherit SIG_IGN and survive SIGHUP to the wrapper's session group.
+        ready5 = tmp / "nohup-ready"
+        gc_ready5 = tmp / "nohup-gc-ready"
+        exited5 = tmp / "nohup-exited"
+        beats5 = tmp / "nohup-beats"
+        launcher5 = tmp / "nohup_launcher.py"
+        launcher5.write_text(
+            "import os, signal, sys\n"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+            "os.execv(sys.argv[1], sys.argv[1:])\n",
+            encoding="utf-8",
+        )
+        gc_code5 = (
+            "import signal, sys, time\n"
+            "if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:\n"
+            "    sys.exit(6)\n"
+            "out = open(sys.argv[1], 'ab', buffering=0)\n"
+            "out.write(b'.')\n"
+            "open(sys.argv[2], 'w').write('ignored')\n"
+            "t0 = time.monotonic()\n"
+            "while time.monotonic() - t0 < 1.5:\n"
+            "    out.write(b'.')\n"
+            "    time.sleep(0.05)\n"
+            "sys.exit(0)\n"
+        )
+        nohup_code5 = (
+            "import os, signal, subprocess, sys, time\n"
+            "ready, gc_ready, beats, exited = %r, %r, %r, %r\n"
+            % (str(ready5), str(gc_ready5), str(beats5), str(exited5))
+            + f"gc_code = {gc_code5!r}\n"
+            "if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:\n"
+            "    sys.exit(5)\n"
+            "gc = subprocess.Popen([sys.executable, '-c', gc_code, beats, gc_ready])\n"
+            "t0 = time.monotonic()\n"
+            "while not os.path.exists(gc_ready) and time.monotonic() - t0 < 5:\n"
+            "    time.sleep(0.01)\n"
+            "if not os.path.exists(gc_ready):\n"
+            "    sys.exit(7)\n"
+            "open(ready, 'w').write('%d %d %d' % (os.getpid(), os.getpgrp(), gc.pid))\n"
+            "time.sleep(1.2)\n"
+            "gc_rc = gc.wait(timeout=5)\n"
+            "open(exited, 'w').write('ignored=%s gc_rc=%d' % "
+            "(signal.getsignal(signal.SIGHUP) == signal.SIG_IGN, gc_rc))\n"
+            "sys.exit(0 if gc_rc == 0 else 8)\n"
+        )
+        holder = subprocess.Popen(
+            [sys.executable, str(launcher5), sys.executable,
+             str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-nohup", "--",
+             sys.executable, "-c", nohup_code5],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            start_new_session=True)
+        started = wait_for(ready5)
+        pid5 = pgid5 = gc_pid5 = 0
+        if started:
+            pid5, pgid5, gc_pid5 = (int(x) for x in ready5.read_text().split())
+            cleanup.append((pid5, pgid5))
+            cleanup.append((gc_pid5, 0))
+        beat0 = beats5.stat().st_size if beats5.exists() else 0
+        try:
+            os.killpg(holder.pid, signal.SIGHUP)
+        except OSError:
+            pass
+        time.sleep(0.3)
+        survived = holder.poll() is None
+        beat1 = beats5.stat().st_size if beats5.exists() else 0
+        holder_rc = holder.wait(timeout=10)
+        exited_text = exited5.read_text() if exited5.is_file() else ""
+        exited_ok = ("ignored=True" in exited_text
+                     and "gc_rc=0" in exited_text)
+        child_info = _proc_stat(pid5) if pid5 > 0 else None
+        child_gone = child_info is None or child_info[0] in ("Z", "X")
+        gc_info = _proc_stat(gc_pid5) if gc_pid5 > 0 else None
+        gc_gone = gc_info is None or gc_info[0] in ("Z", "X")
+        report("inherited-sigignore-sighup-preserved",
+               started and survived and beat1 > beat0 and holder_rc == 0
+               and exited_ok and child_gone and gc_gone and not record.exists(),
+               f"started={started}, survived-hup={survived}, "
+               f"beats={beat0}->{beat1}, holder-rc={holder_rc} (want 0), "
+               f"exited={exited_text!r}, child-gone={child_gone}, "
+               f"gc-gone={gc_gone}, record-gone={not record.exists()}")
+
+        # 15) a descendant that starts its own session is cleaned up too; the
+        # task exits early so the writer is reparented before the wrapper's
+        # grace expires.
+        ready6 = tmp / "sig-tree-ready"
+        bg_ready6 = tmp / "sig-tree-bg-ready"
+        beats = tmp / "sig-tree-beats"
+        child_code = (
+            "import os, signal, sys, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+            "out = open(sys.argv[1], 'ab', buffering=0)\n"
+            "out.write(b'.')\n"
+            "open(sys.argv[2], 'w').write('%d' % os.getpid())\n"
+            "t0 = time.monotonic()\n"
+            "while time.monotonic() - t0 < 20:\n"
+            "    out.write(b'.')\n"
+            "    time.sleep(0.05)\n"
+        )
+        tree_code = (
+            "import os, signal, subprocess, sys, time\n"
+            "got = []\n"
+            "signal.signal(signal.SIGTERM, lambda *_: got.append(1))\n"
+            "signal.signal(signal.SIGINT, lambda *_: got.append(1))\n"
+            f"child_code = {child_code!r}\n"
+            f"bg = subprocess.Popen([sys.executable, '-c', child_code, "
+            f"{str(beats)!r}, {str(bg_ready6)!r}], start_new_session=True)\n"
+            "t0 = time.monotonic()\n"
+            f"while not os.path.exists({str(bg_ready6)!r}) and "
+            "time.monotonic() - t0 < 5:\n"
+            "    time.sleep(0.01)\n"
+            f"if not os.path.exists({str(bg_ready6)!r}):\n"
+            "    sys.exit(9)\n"
+            f"open({str(ready6)!r}, 'w').write('%d %d %d' % "
+            "(os.getpid(), bg.pid, os.getpgrp()))\n"
+            "while not got:\n"
+            "    time.sleep(0.01)\n"
+            "time.sleep(0.5)\n"
+        )
+        holder = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "run",
+             "--component", "qemu", "--target", "sig-tree", "--",
+             sys.executable, "-c", tree_code],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=reset_signals)
+        started = wait_for(ready6)
+        child_pid6 = bg_pid6 = child_pgid6 = 0
+        if started:
+            child_pid6, bg_pid6, child_pgid6 = (
+                int(x) for x in ready6.read_text().split())
+            cleanup.append((child_pid6, child_pgid6))
+            cleanup.append((bg_pid6, bg_pid6))
+        beat_start = beats.stat().st_size if beats.exists() else 0
+        t0 = time.monotonic()
+        holder.send_signal(signal.SIGTERM)
+        reparent_ok = False
+        while time.monotonic() - t0 < 1.8:
+            tinfo = _proc_stat(child_pid6) if child_pid6 > 0 else None
+            binfo = _proc_stat(bg_pid6) if bg_pid6 > 0 else None
+            if (tinfo is None or tinfo[0] in ("Z", "X")) and binfo is not None \
+                    and binfo[0] not in ("Z", "X") and binfo[1] != child_pid6:
+                reparent_ok = True
+                break
+            time.sleep(0.02)
+        holder_rc = holder.wait(timeout=15)
+        elapsed = time.monotonic() - t0
+        beat1 = beats.stat().st_size if beats.exists() else 0
+        time.sleep(0.3)
+        beat2 = beats.stat().st_size if beats.exists() else 0
+        info = _proc_stat(bg_pid6) if bg_pid6 > 0 else None
+        bg_alive = info is not None and info[0] not in ("Z", "X")
+        report("term-kills-reparented-descendant-session",
+               started and reparent_ok and holder_rc == 128 + signal.SIGTERM
+               and not bg_alive and beat_start > 0 and beat1 == beat2
+               and beat1 >= beat_start and elapsed < 8.0 and not record.exists(),
+               f"started={started}, reparented={reparent_ok}, "
+               f"holder-rc={holder_rc} (want {128 + signal.SIGTERM}), "
+               f"bg-alive={bg_alive}, beats={beat_start}->{beat1}->{beat2}, "
+               f"elapsed={elapsed:.2f}s, record-gone={not record.exists()}")
     finally:
         for pid, pgid in cleanup:
             reap(pid, pgid)
