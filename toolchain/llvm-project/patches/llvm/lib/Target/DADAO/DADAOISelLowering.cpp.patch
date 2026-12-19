@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..09eed8621
+index 000000000..8c5a03cc2
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 @@ -0,0 +1,3312 @@
@@ -1595,9 +1595,9 @@ index 000000000..09eed8621
 +    //     `Indirect` (large aggregate) argument is a pointer to a caller-local
 +    //     temporary -- both become dangling once the epilogue deallocates the
 +    //     frame (same guards as RISCV/AArch64);
-+    //   - an `sret` argument (callee returns through a pointer) points into the
-+    //     caller's frame too.
-+    bool Eligible = !IsVarArg && ArgStackSize == 0;
++    //   - a hidden sret result in this function must restore rb16 on return.
++    bool Eligible = !IsVarArg && ArgStackSize == 0 &&
++                    MF.getInfo<DADAOMachineFunctionInfo>()->SRetSaveFI == -1;
 +    for (const ISD::OutputArg &Arg : Outs)
 +      if (Arg.Flags.isByVal() || Arg.Flags.isSRet())
 +        Eligible = false;
@@ -1741,7 +1741,7 @@ index 000000000..09eed8621
 +        DAG.getConstant(Size, DL, getPointerTy(DAG.getDataLayout()));
 +    Chain = DAG.getMemcpy(Chain, DL, FIPtr, OutVals[I], SizeNode, Alignment,
 +                          Alignment, /*isVolatile=*/false,
-+                          /*AlwaysInline=*/true, /*CI=*/nullptr, std::nullopt,
++                          /*AlwaysInline=*/false, /*CI=*/nullptr, std::nullopt,
 +                          MachinePointerInfo(), MachinePointerInfo());
 +    OutVals[I] = FIPtr;
 +  }

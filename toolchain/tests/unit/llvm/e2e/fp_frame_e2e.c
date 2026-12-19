@@ -8,6 +8,12 @@
 
 static volatile long sink;
 
+__attribute__((noinline)) static unsigned long opaque_addr(volatile void *p) {
+  unsigned long v;
+  __asm__ volatile("" : "=r"(v) : "0"((unsigned long)p));
+  return v;
+}
+
 __attribute__((noinline)) static int check_vla(int n) {
   volatile char vla[n];
   for (int i = 0; i < n; i++)
@@ -23,7 +29,7 @@ __attribute__((noinline)) static int check_big(void) {
   big[0] = 11;
   big[2999] = 22;
   sink = big[0] + big[2999];
-  if (((unsigned long)&big[0] & 63UL) != 0)
+  if ((opaque_addr(&big[0]) & 63UL) != 0)
     return 2;
   return (big[0] == 11 && big[2999] == 22) ? 0 : 3;
 }
@@ -38,7 +44,7 @@ __attribute__((noinline)) static int recurse_fp(int depth) {
   }
   if (buf[0] != (char)depth)
     return 4;
-  if (((unsigned long)&buf[0] & 63UL) != 0)
+  if ((opaque_addr(&buf[0]) & 63UL) != 0)
     return 5;
   return 0;
 }
@@ -49,7 +55,7 @@ __attribute__((noinline)) static int check_vla_align(int n) {
   buf[0] = 7;
   vla[n - 1] = 9;
   sink = buf[0] + vla[n - 1];
-  if (((unsigned long)&buf[0] & 63UL) != 0)
+  if ((opaque_addr(&buf[0]) & 63UL) != 0)
     return 6;
   return (buf[0] == 7 && vla[n - 1] == 9) ? 0 : 7;
 }

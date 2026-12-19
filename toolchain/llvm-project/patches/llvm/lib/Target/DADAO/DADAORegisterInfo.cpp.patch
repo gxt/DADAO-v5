@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 new file mode 100644
-index 000000000..8633e4476
+index 000000000..29f72a137
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAORegisterInfo.cpp
 @@ -0,0 +1,287 @@
@@ -142,8 +142,8 @@ index 000000000..8633e4476
 +  // 候，建议不做分配" — user ruling 2026-10-19).  rb2 has no ABI name alias.
 +  Reserved.set(DADAO::rb2);
 +  // rb63 is normally an ordinary callee-saved member of the rb32..rb63 pool;
-+  // it becomes the frame lowering's base pointer only for a re-aligned stack
-+  // with variable-sized objects (the prologue saves and restores it).
++  // it becomes the frame lowering's base pointer for a re-aligned stack (the
++  // prologue saves and restores it).
 +  if (MF.getSubtarget<DADAOSubtarget>().getFrameLowering()->hasBasePointer(MF))
 +    Reserved.set(DADAO::rb63);
 +  // rb3 = TP (thread pointer): reserved, not allocatable (contract-abi.md).

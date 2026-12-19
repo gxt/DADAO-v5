@@ -10,9 +10,9 @@
 ; CHECK:       rb2rb {rb2}, {rb1}
 ; CHECK-NEXT:  add.si rb2, 16
 ; CHECK-NOT:   st.o rb2, [rb1, -8]
-; CHECK:       ld.o rb7, [rb2, -8]
+; CHECK:       ld.o rd4, [rb2, -8]
 ; CHECK-NEXT:  rb2rb {rb1}, {rb2}
-; CHECK-NEXT:  rb2rb {rb2}, {rb7}
+; CHECK-NEXT:  rd2rb {rb2}, {rd4}
 define i64 @plain_fp(i64 %x) {
 entry:
   %p = alloca i64, align 8
@@ -30,9 +30,9 @@ entry:
 ; CHECK-NEXT:  st.o rb2, [rb7, 0]
 ; CHECK:       rb2rb {rb2}, {rb1}
 ; CHECK-NEXT:  add.si rb2, 2064
-; CHECK:       ld.o rb7, [rb2, -8]
+; CHECK:       ld.o rd4, [rb2, -8]
 ; CHECK-NEXT:  rb2rb {rb1}, {rb2}
-; CHECK-NEXT:  rb2rb {rb2}, {rb7}
+; CHECK-NEXT:  rd2rb {rb2}, {rd4}
 define i64 @large_fp(i64 %x) {
 entry:
   %buf = alloca [2048 x i8], align 1

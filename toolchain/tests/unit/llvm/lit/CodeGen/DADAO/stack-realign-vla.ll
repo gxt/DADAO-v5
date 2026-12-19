@@ -17,10 +17,10 @@
 ; CHECK:       rd2rb {rb1}, {rd4}
 ; CHECK:       rb2rb {rb63}, {rb1}
 ; CHECK:       st.b rd4, [rb63, 0]
-; CHECK:       ld.o rb7, [rb2, -8]
+; CHECK:       ld.o rd4, [rb2, -8]
 ; CHECK-NEXT:  ld.o rb63, [rb2, -16]
 ; CHECK-NEXT:  rb2rb {rb1}, {rb2}
-; CHECK-NEXT:  rb2rb {rb2}, {rb7}
+; CHECK-NEXT:  rd2rb {rb2}, {rd4}
 define i64 @vla_align(i64 %n, ptr %p) {
 entry:
   %dyn = alloca i8, i64 %n, align 16

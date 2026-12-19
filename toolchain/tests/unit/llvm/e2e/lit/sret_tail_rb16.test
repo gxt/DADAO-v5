@@ -1,0 +1,13 @@
+# An sret function whose body ends in a tail call must still restore rb16 to
+# the hidden return pointer before returning (DADAO-21 sret return contract).
+# Both -O0 and -O2 must exit 0; the assembly probe returns 1 when rb16 drifted.
+#
+# RUN: %clang -x ir -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/sret_tail_rb16.ll -o %t.ll.o0.o
+# RUN: %clang -x ir -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/sret_tail_rb16.ll -o %t.ll.o2.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/sret_tail_rb16_main.c -o %t.main.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/sret_tail_rb16_check.s -o %t.check.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.ll.o0.o %t.main.o %t.check.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.ll.o2.o %t.main.o %t.check.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic

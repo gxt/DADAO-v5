@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 new file mode 100644
-index 000000000..e042c9d55
+index 000000000..6efe1cc5b
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOFrameLowering.cpp
 @@ -0,0 +1,601 @@
@@ -28,15 +28,15 @@ index 000000000..e042c9d55
 +//                      add.si rb2, StackSize
 +// Prologue (realign):  SP &= -MaxAlign            ; locals shift to aligned base
 +// Epilogue (SP-only):  add.si rbsp, +StackSize
-+// Epilogue (FP):       ld.o rb7, [rb2, -8]        ; restore the caller's FP
++// Epilogue (FP):       ld.o rd4, [rb2, -8]        ; restore the caller's FP
 +//                      rb2rb rbsp, rb2            ; rbsp = entry SP
-+//                      rb2rb rb2, rb7
++//                      rd2rb rb2, rd4
 +//
 +// Callee-saved register sets (CSR) are not allocated here; only the frame
 +// pointer is
 +// saved here (rb2, reserved unconditionally — see DADAORegisterInfo).  rb63 is
 +// an ordinary callee-saved member of the rb32..rb63 pool (ADR-0018 C7 D3/D6
-+// rev. 2026-10-19).
++// rev. 2026-10-19), reserved only for stack realignment.
 +//
 +// Large-frame addressing (ADR-0018 C7 D4) is
 +// cost-driven, with four forms selected by the compiler (all in
@@ -91,8 +91,8 @@ index 000000000..e042c9d55
 +// below SP (contract-abi.md: no red zone).
 +static constexpr int64_t FPSaveSlotOffset = -8;
 +
-+// When a stable base pointer is required (over-aligned stack plus variable
-+// sized objects) it is saved at [entry SP - 16], below the saved FP.
++// Stack realignment uses rb63 as the stable base pointer; it is saved at
++// [entry SP - 16], below the saved FP.
 +static constexpr int64_t BPSaveSlotOffset = -16;
 +static constexpr uint64_t BasePointerHeaderSize = 16;
 +
@@ -112,8 +112,8 @@ index 000000000..e042c9d55
 +
 +bool DADAOFrameLowering::hasBasePointer(const MachineFunction &MF) const {
 +  const MachineFrameInfo &MFI = MF.getFrameInfo();
-+  return MFI.shouldRealignStack() && MFI.isStackRealignable() &&
-+         MFI.hasVarSizedObjects();
++  // Realignment moves SP in the prologue and around calls; use the base pointer.
++  return MFI.shouldRealignStack() && MFI.isStackRealignable();
 +}
 +
 +StackOffset DADAOFrameLowering::getFrameIndexReference(
@@ -129,8 +129,8 @@ index 000000000..e042c9d55
 +  }
 +  if (hasFP(MF) && Realign) {
 +    // Fixed objects (incoming stack arguments) stay relative to entry SP;
-+    // locals and spill slots are relative to the re-aligned base (SP, or the
-+    // base pointer when variable-sized objects make SP dynamic).
++    // locals and spill slots are relative to the re-aligned base held in the
++    // base pointer rb63 (saved/restored by the prologue/epilogue).
 +    if (MFI.isFixedObjectIndex(FI)) {
 +      FrameReg = TRI->getFrameRegister(MF);
 +      return StackOffset::getFixed(MFI.getObjectOffset(FI));
@@ -467,7 +467,7 @@ index 000000000..e042c9d55
 +      }
 +    } else {
 +      // The SP-relative save offset does not fit simm12; form the shared FP/BP
-+      // slot address in the caller-saved RB scratch rb7 (no argument live-in).
++      // slot address in rb7 (no live-in: ABI argument regs start at index 16).
 +      BuildMI(MBB, MBBI, DL, TII.get(DADAO::rb2rb), DADAO::rb7)
 +          .addReg(DADAO::rb1)
 +          .addImm(1)
@@ -548,10 +548,10 @@ index 000000000..e042c9d55
 +  emitCalleeSavedRegs(MF, MBB, MBBI, /*IsEpilogue=*/true);
 +
 +  if (hasFP(MF)) {
-+    // Read the caller's FP/BP back before SP moves: raising SP first would put
-+    // the saved slots below SP, exposed to an asynchronous frame.  rb2 still
-+    // holds entry SP, so [rb2 - 8] / [rb2 - 16] are inside the frame.
-+    BuildMI(MBB, MBBI, DL, TII.get(DADAO::ld_o_rb), DADAO::rb7)
++    // Read the caller's FP/BP back before SP moves (no red zone): rb2 holds
++    // entry SP so [rb2 - 8] / [rb2 - 16] stay in-frame.  The FP swap uses rd4
++    // (not a return/arg range or GPRBTC tail target; rb7 is a normal member).
++    BuildMI(MBB, MBBI, DL, TII.get(DADAO::ld_o_rd), DADAO::rd4)
 +        .addReg(DADAO::rb2)
 +        .addImm(FPSaveSlotOffset)
 +        .setMIFlag(MachineInstr::FrameDestroy);
@@ -566,8 +566,8 @@ index 000000000..e042c9d55
 +        .addReg(DADAO::rb2)
 +        .addImm(1)
 +        .setMIFlag(MachineInstr::FrameDestroy);
-+    BuildMI(MBB, MBBI, DL, TII.get(DADAO::rb2rb), DADAO::rb2)
-+        .addReg(DADAO::rb7)
++    BuildMI(MBB, MBBI, DL, TII.get(DADAO::rd2rb), DADAO::rb2)
++        .addReg(DADAO::rd4)
 +        .addImm(1)
 +        .setMIFlag(MachineInstr::FrameDestroy);
 +  } else {
