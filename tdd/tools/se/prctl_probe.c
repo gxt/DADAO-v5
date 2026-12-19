@@ -15,17 +15,26 @@
  *       secureexec);
  *   S*  PR_SET_CHILD_SUBREAPER is process-wide (a thread shares it), a fork
  *       child starts false, and execve(2) preserves it;
- *   X*  `exec <self>` sets pdeathsig and child-subreaper and execve(2)s the
- *       same image with `after-exec`, which reads both values back.
+ *   X*  `exec <self>` sets dumpable=0, pdeathsig and child-subreaper and
+ *       execve(2)s the same image with `after-exec`, which reads all three
+ *       back: a normal execve(2) resets dumpable to 1 and preserves both
+ *       pdeathsig and child-subreaper;
+ *   V*  a raw clone(CLONE_VM|SIGCHLD) child (separate process, shared mm)
+ *       shares the parent's dumpable value: PR_SET_DUMPABLE in the child is
+ *       visible to the parent (Linux per-mm dumpability).
  *
  * Every mode prints "PASS/FAIL <id> expected=<e> actual=<a>" and ends with
  * "SUMMARY fails=N".  The check mode never calls execve(2); the driver runs
- * the exec mode separately because qemu-user cannot re-exec a target ELF.
+ * the exec mode separately because qemu-user cannot re-exec a target ELF,
+ * and the clonevm mode separately because qemu-user rejects a non-thread
+ * CLONE_VM clone with EINVAL.
  */
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,8 +102,11 @@ struct thread_result
     int dumpable;
     int subreaper;
     int set_dump_rc;
+    int set_dump_errno;
     int set_sub_rc;
+    int set_sub_errno;
     int set_pdeath_rc;
+    int set_pdeath_errno;
 };
 
 static void *
@@ -112,15 +124,21 @@ thread_probe(void *arg)
     r->dumpable = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
     if (prctl(PR_GET_CHILD_SUBREAPER, &sub, 0, 0, 0) == 0)
         r->subreaper = sub;
+    errno = 0;
     r->set_dump_rc = prctl(PR_SET_DUMPABLE, (unsigned long)1, 0, 0, 0);
+    r->set_dump_errno = r->set_dump_rc < 0 ? errno : 0;
+    errno = 0;
     r->set_sub_rc =
         prctl(PR_SET_CHILD_SUBREAPER, (unsigned long)0, 0, 0, 0);
+    r->set_sub_errno = r->set_sub_rc < 0 ? errno : 0;
+    errno = 0;
     r->set_pdeath_rc =
         prctl(PR_SET_PDEATHSIG, (unsigned long)SIGUSR2, 0, 0, 0);
+    r->set_pdeath_errno = r->set_pdeath_rc < 0 ? errno : 0;
     return NULL;
 }
 
-/* The image after execve(2): pdeathsig and child-subreaper must be intact. */
+/* The image after execve(2): dumpable resets to 1, the other two stay. */
 static int
 after_exec(void)
 {
@@ -128,6 +146,8 @@ after_exec(void)
     int sub = -1;
     int rc;
 
+    report_int("execve-dumpable-reset", 1,
+               prctl(PR_GET_DUMPABLE, 0, 0, 0, 0));
     rc = prctl(PR_GET_PDEATHSIG, &sig, 0, 0, 0);
     report_rc("execve-pdeathsig-rc", "0", rc, errno);
     report_int("execve-pdeathsig-value", 10, sig);
@@ -139,23 +159,97 @@ after_exec(void)
     return fails ? 1 : 0;
 }
 
-/* Set both attributes and replace the image with itself (execve(2)). */
+/* Set all three attributes and replace the image with itself (execve(2)). */
 static int
 exec_main(const char *self)
 {
     int rc;
+    int err;
     char *eargv[3];
 
+    errno = 0;
+    rc = prctl(PR_SET_DUMPABLE, (unsigned long)0, 0, 0, 0);
+    err = errno;
+    report_rc("execve-set-dumpable-0-rc", "0", rc, err);
+    errno = 0;
     rc = prctl(PR_SET_PDEATHSIG, (unsigned long)10, 0, 0, 0);
-    report_rc("execve-set-pdeathsig-rc", "0", rc, errno);
+    err = errno;
+    report_rc("execve-set-pdeathsig-rc", "0", rc, err);
+    errno = 0;
     rc = prctl(PR_SET_CHILD_SUBREAPER, (unsigned long)1, 0, 0, 0);
-    report_rc("execve-set-subreaper-rc", "0", rc, errno);
+    err = errno;
+    report_rc("execve-set-subreaper-rc", "0", rc, err);
     fflush(stdout);
     eargv[0] = (char *)self;
     eargv[1] = (char *)"after-exec";
     eargv[2] = NULL;
     execv(self, eargv);
     report("execve-execv-failed", "0", "errno %d", errno);
+    printf("SUMMARY fails=%d\n", fails);
+    fflush(stdout);
+    return fails ? 1 : 0;
+}
+
+static volatile int clone_ready;
+static volatile int clone_set_rc = -1;
+static volatile int clone_set_errno = -1;
+
+static int
+clone_child(void *arg)
+{
+    int rc;
+    int err;
+
+    (void)arg;
+    errno = 0;
+    rc = prctl(PR_SET_DUMPABLE, (unsigned long)1, 0, 0, 0);
+    err = rc < 0 ? errno : 0;
+    clone_set_rc = rc;
+    clone_set_errno = err;
+    __atomic_store_n(&clone_ready, 1, __ATOMIC_SEQ_CST);
+    return 0;
+}
+
+/* CLONE_VM without CLONE_THREAD: a separate process sharing the mm. */
+static int
+clonevm_main(void)
+{
+    const size_t stack_size = 128 * 1024;
+    unsigned char *raw;
+    uintptr_t top;
+    pid_t pid;
+    int rc;
+    int err;
+    int st = -1;
+    int wr;
+
+    rc = prctl(PR_SET_DUMPABLE, (unsigned long)0, 0, 0, 0);
+    report_rc("clonevm-parent-set-0-rc", "0", rc, errno);
+    raw = malloc(stack_size);
+    if (raw == NULL) {
+        report("clonevm-malloc", "0", "errno %d", errno);
+    } else {
+        top = ((uintptr_t)raw + stack_size) & ~(uintptr_t)0xffff;
+        errno = 0;
+        pid = clone(clone_child, (void *)top, CLONE_VM | SIGCHLD, NULL);
+        err = errno;
+        if (pid < 0) {
+            report_rc("clonevm-clone-rc", "0", -1, err);
+        } else {
+            report_rc("clonevm-clone-rc", "0", 0, 0);
+            while (!__atomic_load_n(&clone_ready, __ATOMIC_SEQ_CST))
+                ;
+            wr = waitpid(pid, &st, 0);
+            report_rc("clonevm-waitpid-rc", "0", wr < 0 ? -1 : 0, errno);
+            report_int("clonevm-child-status", 0,
+                       (wr == pid && WIFEXITED(st)) ? WEXITSTATUS(st) : -1);
+        }
+        report_rc("clonevm-child-set-dumpable-rc", "0", clone_set_rc,
+                  clone_set_errno);
+        report_int("clonevm-parent-sees-shared-dumpable", 1,
+                   prctl(PR_GET_DUMPABLE, 0, 0, 0, 0));
+        free(raw);
+    }
     printf("SUMMARY fails=%d\n", fails);
     fflush(stdout);
     return fails ? 1 : 0;
@@ -177,8 +271,11 @@ main(int argc, char **argv)
         return after_exec();
     if (argc >= 3 && strcmp(argv[1], "exec") == 0)
         return exec_main(argv[2]);
+    if (argc >= 2 && strcmp(argv[1], "clonevm") == 0)
+        return clonevm_main();
     if (argc < 2 || strcmp(argv[1], "check") != 0) {
-        fprintf(stderr, "usage: %s check | exec <self-path>\n", argv[0]);
+        fprintf(stderr,
+                "usage: %s check | exec <self-path> | clonevm\n", argv[0]);
         return 2;
     }
     fflush(stdout);
@@ -274,15 +371,18 @@ main(int argc, char **argv)
     /* --- CLONE_THREAD: pdeathsig per task, dumpable/subreaper shared ----- */
     memset(&tr, 0, sizeof(tr));
     rc = pthread_create(&th, NULL, thread_probe, &tr);
-    report_rc("T1-thread-create-rc", "0", rc, rc ? errno : 0);
+    report_int("T1-thread-create-rc", 0, rc);
     if (rc == 0)
         pthread_join(th, NULL);
     report_int("T2-thread-pdeathsig-cleared", 0, tr.pdeath);
     report_int("T3-thread-dumpable-shared-read", 0, tr.dumpable);
     report_int("T4-thread-subreaper-shared-read", 1, tr.subreaper);
-    report_rc("T5-thread-set-dumpable-rc", "0", tr.set_dump_rc, errno);
-    report_rc("T6-thread-set-subreaper-rc", "0", tr.set_sub_rc, errno);
-    report_rc("T7-thread-set-pdeathsig-rc", "0", tr.set_pdeath_rc, errno);
+    report_rc("T5-thread-set-dumpable-rc", "0", tr.set_dump_rc,
+              tr.set_dump_errno);
+    report_rc("T6-thread-set-subreaper-rc", "0", tr.set_sub_rc,
+              tr.set_sub_errno);
+    report_rc("T7-thread-set-pdeathsig-rc", "0", tr.set_pdeath_rc,
+              tr.set_pdeath_errno);
     report_int("T8-thread-set-dumpable-shared",
                1, prctl(PR_GET_DUMPABLE, 0, 0, 0, 0));
     sub = -1;

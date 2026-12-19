@@ -11,7 +11,8 @@ assertion.  This driver builds the probe, runs it on:
 
 and requires every engine to reproduce the *host*'s assertion lines in order
 and to end with ``SUMMARY fails=0``.  The probe receives its own executable
-path so the execve(2) preservation check runs the same image on every engine.
+path so the execve(2) check runs the same image on every engine: dumpable is
+reset to 1, while pdeathsig and child-subreaper are preserved.
 
 Exit status: 0 only when every check passes; 2 on a setup error.
 """
@@ -47,10 +48,10 @@ BUILTINS = (
 
 ASSERTION_RE = re.compile(r"^(PASS|FAIL|SKIP) (\S+) ")
 SUMMARY_RE = re.compile(r"^SUMMARY fails=(\d+)$", re.MULTILINE)
-# Every non-exec report() call site is exercised once by one `check` run
-# (main image + fork child + thread).  The execve(2) mode is counted through
-# its own reference run instead.
-CALL_RE = re.compile(r'\breport(?:_rc|_int)?\("(?!exec)', re.MULTILINE)
+# Every report() call site outside the execve(2) and clone(CLONE_VM) modes is
+# exercised once by one `check` run (main image + fork child + thread).  Those
+# two modes are counted through their own reference runs instead.
+CALL_RE = re.compile(r'\breport(?:_rc|_int)?\("(?!exec|clonevm)', re.MULTILINE)
 
 failures = 0
 checks = 0
@@ -207,8 +208,9 @@ def main() -> int:
         rc = run(cmd, cwd, sim_out, sim_err, args.timeout)
         evaluate(engine, rc, out, ref)
 
-    # execve(2) preservation: host and gem5 SE only -- qemu-user has no
-    # guest-binary execve (it returns ENOEXEC), so it is not an oracle here.
+    # execve(2) dumpable reset and preservation: host and gem5 SE only --
+    # qemu-user has no guest-binary execve (it returns ENOEXEC), so it is not
+    # an oracle here.
     host_exec_out = work / "host-exec.out"
     rc = run([str(host_elf), "exec", str(host_elf)], work, host_exec_out,
              work / "host-exec.err", args.timeout)
@@ -227,6 +229,26 @@ def main() -> int:
         work, work / "gem5-exec.sim.out", work / "gem5-exec.sim.err",
         args.timeout)
     evaluate("gem5-exec", rc, gem5_exec_out, exec_ref)
+
+    # clone(CLONE_VM) without CLONE_THREAD shares the mm: host and gem5 SE
+    # only -- qemu-user rejects that clone with EINVAL, so it is not an oracle.
+    host_clonevm_out = work / "host-clonevm.out"
+    rc = run([str(host_elf), "clonevm"], work, host_clonevm_out,
+             work / "host-clonevm.err", args.timeout)
+    clonevm_ref = shared(host_clonevm_out)
+    evaluate("host-clonevm", rc, host_clonevm_out, floor_check=False)
+    if not clonevm_ref:
+        raise SetupError("the host clonevm run produced no assertion lines")
+    gem5_clonevm_out = work / "gem5-clonevm.out"
+    rc = run([
+        str(gem5), "--outdir", str(work / "m5-clonevm"), str(se),
+        "--binary", str(guest_elf),
+        "--guest-stdout", str(gem5_clonevm_out),
+        "--guest-stderr", str(work / "gem5-clonevm.err"),
+        "--guest-stdin", "/dev/null", "--args", "clonevm"],
+        work, work / "gem5-clonevm.sim.out", work / "gem5-clonevm.sim.err",
+        args.timeout)
+    evaluate("gem5-clonevm", rc, gem5_clonevm_out, clonevm_ref)
 
     print(f"\n{checks - failures}/{checks} checks passed")
     return 1 if failures else 0

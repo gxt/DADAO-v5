@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..0b2828a
+index 0000000..3491062
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8859 @@
+@@ -0,0 +1,8868 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -3012,11 +3012,11 @@ index 0000000..0b2828a
 +        return 0;
 +      }
 +      case 3: // PR_GET_DUMPABLE
-+        return process->dumpable;
++        return *process->dumpable;
 +      case 4: // PR_SET_DUMPABLE
 +        if (arg2 != 0 && arg2 != 1)
 +            return static_cast<RegVal>(-EINVAL);
-+        process->dumpable = static_cast<int>(arg2);
++        *process->dumpable = static_cast<int>(arg2);
 +        return 0;
 +      case 1: { // PR_SET_PDEATHSIG
 +        if (arg2 > 64)
@@ -6856,7 +6856,12 @@ index 0000000..0b2828a
 +    process->clone(tc, ctc, child, flags);
 +
 +    child->parentProcess = process;
-+    child->dumpable = process->dumpable;
++    // Linux mm state: CLONE_VM shares the parent's mm (dumpable included);
++    // a fork gets an independent copy of the current value.
++    if (flags & CloneVm)
++        child->dumpable = process->dumpable;
++    else
++        child->dumpable = std::make_shared<int>(*process->dumpable);
 +    process->children.push_back(child);
 +    child->signals = process->signals; // dispositions are process-wide
 +    {
@@ -7110,7 +7115,11 @@ index 0000000..0b2828a
 +    }
 +    newProcess->parentProcess = process->parentProcess;
 +    newProcess->childSubreaper = process->childSubreaper;
-+    newProcess->dumpable = process->dumpable;
++    // A normal execve(2) resets mm->dumpable to 1 (SUID_DUMP_USER).  The
++    // privileged exec branch (setuid/setgid or file capabilities ->
++    // suid_dumpable) is not modeled: this loader keeps credentials and
++    // AT_SECURE is 0.
++    newProcess->dumpable = std::make_shared<int>(1);
 +    newProcess->sharesFdTable = process->sharesFdTable;
 +    *newProcess->sigchld = true;
 +    if (auto *parent = process->parentProcess) {
