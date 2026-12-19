@@ -8,8 +8,7 @@
 
 ## M24 待裁事项
 
-- **RTL CFXMEM 报告口径（2026-12-19 复审 #24，待裁）**：QEMU/gem5 已将越界访问按 DADAO-12 处理，RTL `GewuWalker.scala.patch:345,362,390` 仍报 `CFXMEM`，其注释引用 `ADR-0062 D3` 与现行 `DADAO-12` 冲突；需裁定以现行 `DADAO-12` 为准改 RTL（及是否同步 ADR 注记）。
-- **线程栈最小尺寸 ABI 规范补写（2026-12-19 复审小项，待确认）**：自备线程栈当前至少 64 KiB + 2048 字节，但 `PTHREAD_STACK_MIN` 仍 2048，且 `sdd/spec/DADAO-21` 未写该最小尺寸；`m24-toolchain-004` 修 musl 侧时不含 spec 文字，是否补写 ABI 规范条待用户确认（不升版本）。
+
 
 ## 跨里程碑待裁事项
 
