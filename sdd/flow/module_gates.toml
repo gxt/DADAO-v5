@@ -12,7 +12,7 @@
 #           (sdd/data/cfx-aliases.txt == spec projection).
 #   qemu  — check-inst-asm (inst .S, single-platform QEMU via llvm-mc+qemu),
 #           check-idl (IDL+QEMU, reads $(QEMU_BIN)) and check-qemu-regressions
-#           (the five sim/tests/unit/qemu probes: system qemu-system-dadao +
+#           (the sim/tests/unit/qemu probes: system qemu-system-dadao +
 #           user qemu-dadao, both resolved from the private install root).
 #   gem5  — the two on-demand gem5 gates (decode 264-line assert, Tiny FS
 #           hmon).

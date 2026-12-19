@@ -327,7 +327,7 @@ help:
 	@echo "  make clean-evidence  Retire old-milestone run evidence (keep current; dry-run by default, APPLY=1 deletes)"
 	@echo "  make check-vectors  Validate tdd/inst vectors schema/inventory/coverage (L1)"
 	@echo "  make check           Run repository-level structural checks (L1: static + component smoke)"
-	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + existing scope smoke (idl/unit/tset/linux); total <=300 s at 48 jobs, over-budget rc!=0"
+	@echo "  make check-modules   Run L2 = four engine paths (qemu/gem5-SE/gem5-FS/chipyard) with seeded corpus samples + check-qemu-regressions (QEMU unit probes; L2 smoke target); total <=300 s at 48 jobs, over-budget rc!=0"
 	@echo "  make check-full      Run L3 = QEMU full (inst+arch) + sampled gem5/chipyard + check-unit-full + test-m6, fanned out to 8 hosts (weighted LPT, case-level shards), report .dadao/tests/l3/<UTC>/"
 	@echo "  make longrace       Run the regression set (tset full x3 + long arch: QEMU system cfx + gem5 FS inst/arch; gem5 SE static x3) into .dadao/tests/longrace/<date>/ under its own lock; workspace .longrace (fresh rebuild each launch; LONGRACE_KEEP=1 to reuse); member timeout = last PASS wall x3 (LONGRACE_TIMEOUT_FACTOR 2-3; first run 4 h); observation only (setsid nohup)"
 	@echo "  make marathon       MARATHON_MODE=list|run: list or run only the singleton-over-threshold long-tail set (user-started; shares --singleton-json/--threshold with longrace)"
@@ -339,7 +339,7 @@ help:
 	@echo "  make test-repro      Prove build products regenerate byte-identically (SCOPE=...)"
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2)"
-	@echo "  make check-qemu-regressions  QEMU unit probes: gpf_fragment/ptw_oob/ret_precise (system) + pi_futex/sigframe_ra (user); qemu module gate (on-demand)"
+	@echo "  make check-qemu-regressions  QEMU unit probes: gpf_fragment/ptw_oob/ret_precise/sram_oob (system) + pi_futex/sigframe_ra (user); L2 automatic via check-modules (smoke target) and qemu module gate"
 	@echo "  make check-isa-fuzz    Random instruction stream IDL<->QEMU differential smoke (100 cases, fixed seed)"
 	@echo "  make inst-signature-data  Regenerate tdd/data/inst-signature/ from tdd/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1)"
@@ -1392,13 +1392,14 @@ _locked-check: check-manifest check-vectors check-spec-drift check-patch-tree ch
 #         只读产物 + 增量构建，秒级）。K1/K2/K5/K6 端到端全量已在本件
 #         移入 L3（`l3_run.DEFAULT_MEMBERS` 的 linux 成员），不在 L2 预算内。
 # L2= **四引擎路径**（qemu / gem5-SE / gem5-FS / chipyard）按 seed
-# 抽样（四条路径全部，无额外 scope smoke）。预算不够
+# 抽样（四条路径全部）+ QEMU unit regressions（`L2_SMOKE_TARGETS` 经既有
+# smoke_phase 在四路之后执行，计入 300 s 总预算，失败 ⇒ rc≠0）。预算不够
 # 只压每路条数、不减路数；总量护栏 300 s（48 jobs，超时 rc≠0）。inst/arch 的 qemu
 # 全量在 L3（`check-arch` / `l3_run` 的 qemu 成员）承担，L2 这里只抽代表集。
 # 报告/seed 落 `<TESTS_ROOT>/l2/<UTC>/`（seed.json 可复现）。
 L2_SEED ?= 20261201
 L2_BUDGET_S ?= 300
-L2_SMOKE_TARGETS ?=
+L2_SMOKE_TARGETS ?= check-qemu-regressions
 _locked-check-modules:
 	@$(PYTHON) tdd/tools/l2_run.py --seed "$(L2_SEED)" \
 	  --budget-s $(L2_BUDGET_S) --jobs 12 \
@@ -2439,18 +2440,22 @@ _locked-check-inst-asm:
 	  if [ $$rc -ne 0 ]; then echo "check-inst-asm: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	  echo "check-inst-asm: PASS"
 
-# QEMU 单元回归门控（qemu 模块门控成员；按需，不入 L1/L2/L3）：
-# `sim/tests/unit/qemu/` 的 5 个回归探针。系统探针跑 `qemu-system-dadao`
-# （Vast profile：gpf_fragment / ptw_oob / ret_precise），用户态探针跑
+# QEMU 单元回归门控（L2 自动入口 = check-modules 的 `L2_SMOKE_TARGETS`；
+# 另为 qemu 模块门控成员；不入 L1）：
+# `sim/tests/unit/qemu/` 的回归探针。系统探针跑 `qemu-system-dadao`
+# （Vast profile：gpf_fragment / ptw_oob / ret_precise / sram_oob），用户态探针跑
 # `qemu-dadao`（pi_futex / sigframe_ra）；判据在各脚本内（guest 退出码 +
 # 断言计数，期望值独立派生自规范），任一失败或缺失二进制 ⇒ ERROR/非零。
-# 前置只要求已存在的安装根二进制（不挂 build），读方由 gate.lock 串行化。
-QEMU_UNIT_PROBES_SYS = check_gpf_fragment check_ptw_oob check_ret_precise
+# 前置只要求已存在的安装根二进制（不挂 build），读方由 gate.lock 串行化；
+# 工作目录在已归属的 `unit` scope 下（避免在测试产物根留下未归属顶层目录）。
+QEMU_UNIT_PROBES_SYS = check_gpf_fragment check_ptw_oob check_ret_precise check_sram_oob
 QEMU_UNIT_PROBES_USER = check_pi_futex check_sigframe_ra
-QEMU_UNIT_WORK = $(TEST_ARTIFACTS_DIR)/qemu/unit-regressions
+QEMU_UNIT_PROBES_TOTAL = $(words $(QEMU_UNIT_PROBES_SYS) $(QEMU_UNIT_PROBES_USER))
+QEMU_UNIT_WORK = $(TEST_ARTIFACTS_DIR)/unit/qemu-unit-regressions
 QEMU_UNIT_LOG = .work/log/qemu/check-qemu-regressions.log
 _locked-check-qemu-regressions:
-	@mkdir -p .work/log/qemu
+	@test $(QEMU_UNIT_PROBES_TOTAL) -gt 0 || { echo "check-qemu-regressions: ERROR: probe list is empty"; exit 1; }
+	@mkdir -p $(dir $(QEMU_UNIT_LOG))
 	@test -x $(QEMU_BIN) || { echo "check-qemu-regressions: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
 	@test -x $(HOST_TOOLCHAIN_BIN)/qemu-dadao || { echo "check-qemu-regressions: ERROR: $(HOST_TOOLCHAIN_BIN)/qemu-dadao not found — run 'make install-host' first"; exit 1; }
 	@work=$(QEMU_UNIT_WORK)/$$$$; mkdir -p "$$work"; \
@@ -2478,7 +2483,7 @@ _locked-check-qemu-regressions:
 	done; \
 	if [ $$rc -ne 0 ]; then echo "check-qemu-regressions: FAIL ($$failed; workdir kept: $$work)"; exit $$rc; fi; \
 	rm -rf "$$work"; \
-	echo "check-qemu-regressions: PASS (5 probes; log $(QEMU_UNIT_LOG))"
+	echo "check-qemu-regressions: PASS ($(QEMU_UNIT_PROBES_TOTAL) probes; log $(QEMU_UNIT_LOG))"
 
 # 随机指令流差分冒烟：固定种子 100 例，QEMU system 跑同一份
 # 随机镜像，与 IDL 参考执行器（种子到 QEMU 观测的入口态）按 `seq` 逐字段比；
