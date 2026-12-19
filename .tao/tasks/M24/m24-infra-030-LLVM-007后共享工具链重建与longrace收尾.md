@@ -11,7 +11,7 @@
 
 ## 背景
 
-- `m24-llvm-007`（通用聚合返回按每 bank K=8 寄存器承载）已合入 master 并执行 `replay_source.sh llvm-project`（共享源树 `--source-state` content=OK），但共享安装根 clang/ld.lld/llc 与下游产物仍为 `m24-infra-024` 时构建的旧代码；按 `Process-01` 与 LLVM ABI 修复合入后全链重建口径，需刷新安装根并重编受影响的 musl/picolibc/BusyBox/bootrom/内核并回归。
+- `m24-llvm-007`（通用聚合返回按每 bank K=8 寄存器承载）、`m24-toolchain-004`（musl TLS/栈最小值）、`m24-qemu-006`（QEMU PI futex/SRAM）等已合入 master 并 replay 共享源树（llvm/musl/qemu 均 `--source-state` content=OK），但共享安装根 clang/ld.lld/llc、qemu 二进制与下游 musl/picolibc/BusyBox/bootrom/内核产物仍为旧代码；按 `Process-01` 与 LLVM ABI 修复合入后全链重建口径，需刷新安装根、重编 qemu 与 musl/picolibc/BusyBox/bootrom/内核并回归（含 `check_pi_futex`/`check_sram_oob` 等新 QEMU 回归与 `m24-toolchain-004` 线程栈/`PTHREAD_STACK_MIN` 验证）。
 - `m24-infra-027` 启动的 longrace run1 仍在后台运行（使用共享安装根与共享产物）；在长跑运行中替换共享安装根会干扰在跑评测，故先等长跑结束（记录 EXIT/报告，红项按规则分诊/立任务），再执行重建与节点同步。
 - `m24-infra-027` 记录遗留：longrace 结束后需补一次 `sync_node_repo.sh` 使 7 节点 HEAD 与 master 一致（当前节点 `5700602db`，落后多个文档/工具/LLVM 补丁提交）。
 
@@ -20,7 +20,7 @@
 1. 等待 longrace run1 结束：读取 EXIT 与 `.dadao/tests/longrace/2026-12-19-*` 报告，记录通过/失败/TIMEOUT 成员；若有红项，按 `AGENTS.md §4` 当日立任务或在本任务内修（仅当根因简单且明确属本任务范围，否则立新任务）。**不得在 EXIT 生成前执行 install-host**。
 2. 节点同步：`sdd/flow/sync_node_repo.sh` 同步 7 节点到当前 master，核 `head=master`、`dirty=0`、无 `[fail]`；复核 `preflight_nodes_source_state` 无 FAIL（期望计数现场派生），必要冒烟（不改节点仓库外内容）。
 3. 共享工具链重建：
-   - `make install-host JOBS=32`（llvm-007 后 clang/llc/ld.lld/llvm-mc/llvm-lit 等，核 build-tree == install-root md5/build-id，`check_install_tools.py` 全 PASS，`llvm-lit --version` 正常且 launcher `main()`）；
+   - `make install-host JOBS=32`（llvm-007 后 clang/llc/ld.lld/llvm-mc/llvm-lit 等，核 build-tree == install-root md5/build-id，`check_install_tools.py` 全 PASS，`llvm-lit --version` 正常且 launcher `main()`）；重建共享 QEMU（`build-qemu` 及安装根副本，核 `.work/build/qemu` 与 `.dadao/cross-toolchain/bin` 下 qemu 二进制一致）；
    - 用新 clang 干净重建受影响下游：`build-musl`、`build-musl-shared`、`build-picolibc`、`build-busybox`、`build-bootrom`、内核清空构建树后 `linux-initramfs`→`linux-defconfig`→`linux-vmlinux`（按 `m24-infra-024` 相同口径；每步真实 rc/日志/EXIT，共享门锁串行）。
 4. 回归与新鲜度：
    - `check-musl-freshness`/`check-builtins-freshness`/picolibc stamp/sysroot digest/busybox stamp/initramfs manifest/内核对象重建标记全 PASS；
