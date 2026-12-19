@@ -10,7 +10,11 @@ drives ``/dev/dadao-blk0`` with ``O_DIRECT`` and proves:
     ``logical_block_size - 1`` (the queue contract the block layer relies on to
     only hand the driver sector-aligned bvecs);
   * legal single-sector and multi-sector writes/readbacks and reads match the
-    image pattern on both the guest and the host side;
+    image pattern on both the guest and the host side, including a 129-sector
+    cross-page write (two aligned bvecs) and a two-iovec read;
+  * boundary requests: zero-length read/write return 0, an overlong read is
+    clamped to the device size with the full image hash, and a read at the end
+    of the device returns 0;
   * requests whose length, offset, buffer address or iovec segments are not
     whole sectors are rejected (``EINVAL``) and leave the medium untouched;
   * writes past the end of the device fail.
@@ -181,7 +185,7 @@ int main(void)
           dma_align == (lbs > 0 ? lbs - 1 : -2));
     check("size-sectors", size == NSECTORS);
 
-    map = mmap(NULL, 4 * PAGE, PROT_READ | PROT_WRITE,
+    map = mmap(NULL, 6 * PAGE, PROT_READ | PROT_WRITE,
                MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (map == MAP_FAILED) {
         printf("BLK FAIL mmap errno=%d\n", errno);
@@ -203,6 +207,26 @@ int main(void)
     printf("BLK read8 ret=%zd hash=0x%016llx\n", r,
            (unsigned long long)h2);
 
+    /* Zero-length read/write and an overlong read are VFS/device boundaries:
+     * zero bytes move no data; a read past the end is clamped to capacity. */
+    memset(buf, 0, PAGE);
+    errno = 0;
+    r = pread(fd, buf, 0, 4 * SECTOR);
+    printf("BLK zero-read ret=%zd errno=%d\n", r, errno);
+    check("zero-read-ok", r == 0 && errno == 0);
+
+    memset(buf, 0xa5, 2 * SECTOR);
+    errno = 0;
+    r = pwrite(fd, buf, 0, 4 * SECTOR);
+    printf("BLK zero-write ret=%zd errno=%d\n", r, errno);
+    check("zero-write-ok", r == 0 && errno == 0);
+
+    memset(buf, 0, 4 * PAGE);
+    r = pread(fd, buf, (NSECTORS + 1) * SECTOR, 0);
+    h1 = fnv1a(buf, NSECTORS * SECTOR);
+    printf("BLK read-overlong ret=%zd hash=0x%016llx\n", r,
+           (unsigned long long)h1);
+
     for (i = 0; i < (int)SECTOR; i++)
         buf[i] = (unsigned char)((i * 29 + 7) & 0xff);
     r = pwrite(fd, buf, SECTOR, 10 * SECTOR);
@@ -221,6 +245,38 @@ int main(void)
           memcmp(buf, buf2, 4 * SECTOR) == 0);
 
     check("fsync", fsync(fd) == 0);
+
+    /* 129 sectors from a page-aligned buffer: the first bvec ends at the 64 KiB
+     * page boundary and the second is the remainder, both whole sectors. */
+    for (i = 0; i < 129 * (int)SECTOR; i++)
+        buf[i] = (unsigned char)((i * 71 + 23) & 0xff);
+    r = pwrite(fd, buf, 129 * SECTOR, 64 * SECTOR);
+    memset(buf2, 0, 3 * PAGE);
+    rr = pread(fd, buf2, 129 * SECTOR, 64 * SECTOR);
+    printf("BLK long-cross-write ret=%zd read=%zd match=%d\n", r, rr,
+           (r == (ssize_t)(129 * SECTOR) && rr == (ssize_t)(129 * SECTOR) &&
+            memcmp(buf, buf2, 129 * SECTOR) == 0) ? 1 : 0);
+    check("long-cross-write",
+          r == (ssize_t)(129 * SECTOR) && rr == (ssize_t)(129 * SECTOR) &&
+          memcmp(buf, buf2, 129 * SECTOR) == 0);
+
+    {
+        struct iovec riov[2];
+        memset(map + 4 * PAGE, 0, 2 * PAGE);
+        riov[0].iov_base = map + 4 * PAGE;
+        riov[0].iov_len = SECTOR;
+        riov[1].iov_base = map + 5 * PAGE;
+        riov[1].iov_len = 2 * SECTOR;
+        r = preadv(fd, riov, 2, 64 * SECTOR);
+        printf("BLK legal-preadv ret=%zd match=%d\n", r,
+               (r == (ssize_t)(3 * SECTOR) &&
+                memcmp(riov[0].iov_base, buf, SECTOR) == 0 &&
+                memcmp(riov[1].iov_base, buf + SECTOR, 2 * SECTOR) == 0) ? 1 : 0);
+        check("legal-preadv",
+              r == (ssize_t)(3 * SECTOR) &&
+              memcmp(riov[0].iov_base, buf, SECTOR) == 0 &&
+              memcmp(riov[1].iov_base, buf + SECTOR, 2 * SECTOR) == 0);
+    }
 
     memset(buf, 0xa5, 2 * SECTOR);
     errno = 0;
@@ -242,6 +298,38 @@ int main(void)
     r = pread(fd, buf, SECTOR, 256);
     printf("BLK bad-pos-read ret=%zd errno=%d\n", r, errno);
     check("bad-pos-read-einval", r == -1 && errno == EINVAL);
+
+    /* Unaligned write offset spanning sectors 4 and 5: rejected, unchanged. */
+    {
+        uint64_t b4 = 0, b5 = 0, a4 = 0, a5 = 0;
+        int werr;
+
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 4 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            b4 = fnv1a(buf2, SECTOR);
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 5 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            b5 = fnv1a(buf2, SECTOR);
+        memset(buf, 0xa5, SECTOR);
+        errno = 0;
+        r = pwrite(fd, buf, SECTOR, 4 * SECTOR + 256);
+        werr = errno;
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 4 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            a4 = fnv1a(buf2, SECTOR);
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 5 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            a5 = fnv1a(buf2, SECTOR);
+        printf("BLK bad-pos-write ret=%zd errno=%d unchanged=%d\n", r, werr,
+               (b4 != 0 && b4 == a4 && b5 != 0 && b5 == a5) ? 1 : 0);
+        check("bad-pos-write-einval", r == -1 && werr == EINVAL);
+        check("bad-pos-write-untouched",
+              b4 != 0 && b4 == a4 && b5 != 0 && b5 == a5);
+    }
 
     /* Misaligned buffer (8-byte aligned, not sector aligned) spanning two
      * 64 KiB pages: 65528 bytes in the first bvec and 520 in the second,
@@ -285,7 +373,12 @@ int main(void)
      * sector. */
     {
         struct iovec iov[2];
+        uint64_t before = 0, after = 0;
 
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 160 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            before = fnv1a(buf2, SECTOR);
         memset(buf, 0x5c, 2 * SECTOR);
         memset(buf2, 0x5c, 2 * SECTOR);
         iov[0].iov_base = buf;
@@ -295,16 +388,27 @@ int main(void)
         errno = 0;
         r = pwritev(fd, iov, 2, 160 * SECTOR);
         int werr = errno;
+        memset(buf2, 0, PAGE);
+        rr = pread(fd, buf2, SECTOR, 160 * SECTOR);
+        if (rr == (ssize_t)SECTOR)
+            after = fnv1a(buf2, SECTOR);
         printf("BLK split-iov-write ret=%zd errno=%d\n", r, werr);
         check("split-iov-write-einval", r == -1 && werr == EINVAL);
+        check("split-iov-write-untouched", before != 0 && before == after);
     }
 
-    /* Out-of-range write must fail (device capacity is 256 sectors). */
+    /* Out-of-range write must fail and a read at the end returns 0. */
     memset(buf, 0x3c, 4 * SECTOR);
     errno = 0;
     r = pwrite(fd, buf, 2 * SECTOR, NSECTORS * SECTOR);
     printf("BLK eod-write ret=%zd errno=%d\n", r, errno);
     check("eod-write-fails", r == -1);
+
+    memset(buf, 0, PAGE);
+    errno = 0;
+    r = pread(fd, buf, SECTOR, NSECTORS * SECTOR);
+    printf("BLK eod-read ret=%zd errno=%d\n", r, errno);
+    check("eod-read-zero", r == 0);
 
     printf("BLK end fails=%d\n", fails);
     close(fd);
@@ -606,15 +710,54 @@ def judge(tag: str, rc: int, text: str, manifest: dict) -> list[tuple[str, str, 
                    f"0x{read8.get('hash', -1) & 0xffffffffffffffff:016x}",
                    read8.get("hash") == fnv1a(pattern[2 * SECTOR:10 * SECTOR])))
 
+    zero_read = parse_fields(text, "BLK zero-read")
+    checks.append((f"{tag}: zero-read ret=0 errno=0", "0/0",
+                   f"{zero_read.get('ret', 'missing')}/"
+                   f"{zero_read.get('errno', 'missing')}",
+                   zero_read.get("ret") == 0 and zero_read.get("errno") == 0))
+    zero_write = parse_fields(text, "BLK zero-write")
+    checks.append((f"{tag}: zero-write ret=0 errno=0", "0/0",
+                   f"{zero_write.get('ret', 'missing')}/"
+                   f"{zero_write.get('errno', 'missing')}",
+                   zero_write.get("ret") == 0 and zero_write.get("errno") == 0))
+    overlong = parse_fields(text, "BLK read-overlong")
+    checks.append((f"{tag}: overlong read clamped to capacity", NSECTORS * SECTOR,
+                   str(overlong.get("ret", "missing")),
+                   overlong.get("ret") == NSECTORS * SECTOR))
+    checks.append((f"{tag}: overlong read full image hash",
+                   f"0x{fnv1a(pattern):016x}",
+                   f"0x{overlong.get('hash', -1) & 0xffffffffffffffff:016x}",
+                   overlong.get("hash") == fnv1a(pattern)))
+
     check_map = parse_fields(text, "BLK check")
     for name in ("dma-alignment-is-lbs-minus-1", "size-sectors", "write1",
-                 "write4", "fsync", "bad-len-write-einval",
-                 "bad-len-read-einval", "bad-pos-read-einval",
+                 "write4", "fsync", "zero-read-ok", "zero-write-ok",
+                 "long-cross-write", "legal-preadv",
+                 "bad-len-write-einval", "bad-len-read-einval",
+                 "bad-pos-read-einval", "bad-pos-write-einval",
+                 "bad-pos-write-untouched",
                  "bad-buf-write-einval", "bad-buf-write-untouched",
-                 "split-iov-write-einval", "eod-write-fails"):
+                 "split-iov-write-einval", "split-iov-write-untouched",
+                 "eod-write-fails", "eod-read-zero"):
         checks.append((f"{tag}: check {name}", 1,
                        str(check_map.get(name, "missing")),
                        check_map.get(name) == 1))
+
+    long_write = parse_fields(text, "BLK long-cross-write")
+    checks.append((f"{tag}: long-cross-write ret/read/match",
+                   f"{129 * SECTOR}/{129 * SECTOR}/1",
+                   f"{long_write.get('ret', 'missing')}/"
+                   f"{long_write.get('read', 'missing')}/"
+                   f"{long_write.get('match', 'missing')}",
+                   long_write.get("ret") == 129 * SECTOR and
+                   long_write.get("read") == 129 * SECTOR and
+                   long_write.get("match") == 1))
+    preadv = parse_fields(text, "BLK legal-preadv")
+    checks.append((f"{tag}: legal-preadv ret/match", f"{3 * SECTOR}/1",
+                   f"{preadv.get('ret', 'missing')}/"
+                   f"{preadv.get('match', 'missing')}",
+                   preadv.get("ret") == 3 * SECTOR and
+                   preadv.get("match") == 1))
 
     einval = manifest["einval"]
     for line_name in ("bad-len-write", "bad-len-read", "bad-pos-read"):
@@ -623,6 +766,15 @@ def judge(tag: str, rc: int, text: str, manifest: dict) -> list[tuple[str, str, 
                        f"-1/{einval}",
                        f"{f.get('ret', 'missing')}/{f.get('errno', 'missing')}",
                        f.get("ret") == -1 and f.get("errno") == einval))
+    bad_pos_w = parse_fields(text, "BLK bad-pos-write")
+    checks.append((f"{tag}: bad-pos-write ret=-1 errno=EINVAL/untouched",
+                   f"-1/{einval}/1",
+                   f"{bad_pos_w.get('ret', 'missing')}/"
+                   f"{bad_pos_w.get('errno', 'missing')}/"
+                   f"{bad_pos_w.get('unchanged', 'missing')}",
+                   bad_pos_w.get("ret") == -1 and
+                   bad_pos_w.get("errno") == einval and
+                   bad_pos_w.get("unchanged") == 1))
     bad_buf = parse_fields(text, "BLK bad-buf-write")
     checks.append((f"{tag}: bad-buf-write ret=-1 errno=EINVAL and untouched",
                    f"-1/{einval}/1",
@@ -667,7 +819,12 @@ def judge(tag: str, rc: int, text: str, manifest: dict) -> list[tuple[str, str, 
     checks.append((f"{tag}: host sectors 12..15 written", "match",
                    "match" if raw[12 * SECTOR:16 * SECTOR] == want12 else "diff",
                    raw[12 * SECTOR:16 * SECTOR] == want12))
-    keep = [(0, 10), (11, 12), (16, NSECTORS)]
+    want_long = bytes((i * 71 + 23) & 0xff for i in range(129 * SECTOR))
+    checks.append((f"{tag}: host sectors 64..192 written", "match",
+                   "match" if raw[64 * SECTOR:193 * SECTOR] == want_long
+                   else "diff",
+                   raw[64 * SECTOR:193 * SECTOR] == want_long))
+    keep = [(0, 10), (11, 12), (16, 64), (193, NSECTORS)]
     for start, end in keep:
         checks.append((f"{tag}: host sectors {start}..{end - 1} untouched",
                        "match",
