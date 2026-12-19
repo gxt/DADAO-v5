@@ -1,6 +1,12 @@
 # chipyard 组件（chipyard）
 
-Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（`ADR-0024 D1`，就地修订：不再 `patchless`）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（主仓 commit + `hdl/.manifests.toml 的 [submodules]` 子模块快照，`ADR-0024 D2`）；工作树由 `make fetch` + `make apply-series` 在运行期组件源目录建立。
+Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（带 v5 补丁集，非 `patchless`）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（主仓 commit + `hdl/.manifests.toml` 的 `[submodules]` 子模块快照）；工作树由 `make fetch` + `make apply-series` 在运行期组件源目录建立。基线变更只改清单 + 本组件 `changelog.md`。
+
+## 基线策略
+
+- **锁定方式**：主仓锁精确 commit（`shallow_ref` 只用不可变 tag），子模块快照独立成册；tag 可 force-move 且不含子模块 SHA，而上游要求 fresh clone。全部身份值以 `.manifests.toml` 为唯一真源。
+- **lite 子集**：只初始化所需子模块，禁止全量 `--recursive`；实装集合由首次成功构建现场导出后固定（`[submodules]` 的 `lite` / `dadao_extra` 标记决定实装项），不预先写死。
+- **工具链隔离**：v5 的 `gcc`/`llvm`/`picolibc` 与 Chipyard conda 工具链互不替换——构建 Chipyard 时只在子壳内前置其 conda `PATH`/`RISCV`，不得改写 v5 默认 `PATH` 或覆盖 v5 工具链；Verilator 由我方安装 ≥ `5.022` 并随环境记录（apt 5.020 不满足），环境版本清点见 `.tao/knowledge/nodes.md`。
 
 ## 与其它 generator 的差异盘点（参考）
 

@@ -6,7 +6,7 @@
 **可并行分片**：否（共享 `.tao/adr/`、`.tao/archive/adr/README.md`、`.tao/knowledge/MEMORY.md`）
 **预估**：1–2 h
 **档位**：中改（≤40 min）
-**状态**：待开始
+**状态**：已验证
 **执行环境**：本地
 
 ## 背景
@@ -50,11 +50,66 @@
 
 ## 完成区
 
-**测试结果**：待填。
-**修改文件**：待填。
-**验收结果**：待填。
-**遗留问题**：待填。
+**测试结果**：通过；运行期证据目录内的 `run.sh` 默认段 17/17 PASS、注入段 16/16 PASS（4 路注入均 FAIL→`cp`+md5 还原→回绿）；`make check`（L1）rc=0。
+**修改文件**：
+- 移动 7 份 ADR：`adr-0006-llvm-baseline.md`、`adr-0008-qemu-baseline.md`、`adr-0022-embench-upstream.md`、`adr-0023-picolibc-upstream.md`、`adr-0024-chipyard-baseline.md`、`adr-0033-ansibench-corpus.md`、`adr-0047-gem5-baseline.md` 由 `.tao/adr/` 移至 `.tao/archive/adr/`（正文 blob 逐字节不变）。
+- 归档索引/知识/规则：`.tao/archive/adr/README.md`、`.tao/knowledge/MEMORY.md`、`AGENTS.md`、`sdd/process/Process-03-ADR编写规范.md`。
+- 组件/测试文档：`toolchain/picolibc/README.md`、`toolchain/musl/README.md`、`kernel/linux/README.md`、`hdl/chipyard/README.md`、`sim/gem5/README.md`、`tdd/README.md`、`tdd/tset/embench/README.md`。
+- F-A：`sdd/contracts/contract-see.md`、`sdd/contracts/contract-elf.md`、`sdd/contracts/contract-linux-boot.md`、`tdd/inst/README.md`、`tdd/inst/schema.md`、`tdd/tools/arch/min_rom_probe_042t.py`。
+- F-B：`sdd/contracts/contract-asm.md`（§8/§11 与变更记录附录）。
+**验收结果**：7 份归档正文 blob 与 BASE 一致；归档索引 48 归档 + 23 保留双向一致（C 判据 7 行）；7 份独有决策落点存在且未抄 manifest 基线值；F-A 活跃文档无悬空直链；F-B 与 `Toolchain-02 §4.2` 一致、版本不变；`check_archive`、`check_knowledge_refs`、`check_manifests_guard`、`check_dirs`、`check_task_number_refs --check`、`check_milestone_residue --check`、`check_spec_drift`、`check_spec_refs`、`check_component_changelog`、`check_private_dirs`、`make check` 全绿；证据脚本在主工作树拒绝 rc=2。
+**新发现/坑**：① 7 份独有内容落点：0006/0008 → `.tao/knowledge/MEMORY.md` + `.tao/knowledge/mirrors.md`（浅镜像边界原已记载）；0022 → `tdd/tset/embench/README.md`；0023 → `toolchain/picolibc/README.md`；0024 → `hdl/chipyard/README.md`；0033 → `tdd/README.md` §1.1；0047 → `sim/gem5/README.md`。② `.tao/knowledge/mirrors.md`「当前浅取组件」列表仍是旧版本基线值（本任务未改，建议后续改由清单派生）。③ `sim/qemu/patches/target/dadao/common-semi-target.c.patch` 注释保留 `.tao/adr/adr-0020-see-semihosting.md` 历史直链（组件补丁不可改，已由证据断言列为唯一例外）。
+**遗留问题**：`sdd/spec/Toolchain-01-汇编语言.md` §8 仍写 `-multiple-to-single`「尚未实现」；本任务不改 spec，留待用户授权改册（F-B 仅同步 `contract-asm`，`Toolchain-02 §4.2` 已是现行口径）。
 
 ## 审阅记录
 
-（待填）
+### 第 1 轮 engineer 自审
+
+**判决**：通过（无未修 finding）。
+
+- 逐项核对 7 份 ADR：清单已有的 repository/commit/shallow/shallow_ref/role/submodules 字段未重复抄录；独有选择理由/范围边界已落到上述 7 处；归档判据仅最小补充 C（清单/组件文档已承载），A/B 未弱化。
+- F-A：3 份契约 + Process-03（改现役示例）+ tdd 三文件已改归档路径或现役示例；全仓活跃直链仅剩 1 处组件补丁历史注释；受影响契约版本号与 Toolchain-01 spec blob 未变。
+- F-B：`contract-asm` §8/§11 改为已实现、默认关闭、四条拒绝规则并补补丁/lit 指针，与 `Toolchain-02 §4.2` 一致；版本仍 0.5.3，按既有格式补变更记录附录；Toolchain-01 §8 未改并记入遗留。
+- 证据：`run.sh` 默认 17/17、注入 4 路（索引计数篡改/归档正文篡改/§8 旧状态回退/删除被引用归档 ADR）均可达 FAIL→还原→回绿；主工作树 rc=2；变更集全在允许清单；未改清单/源码/补丁/测试/spec 语义与版本。
+- 自查修正：embench README「上游选择」误插入补丁集列表（已移至节末）；MEMORY「本地上游」笔误（已改）；Process-03 判据 4 仍引上游 commit（已改为接口/契约约定并注明基线归清单）。
+- 备查：`mirrors.md` 旧版本列表与组件补丁历史直链属越权范围外未改，已记新发现/坑。
+
+### 第 1 轮 architect 提交审核
+
+**档位**：WIP（reviewer 尚未验收，状态 `待验收`）。首个提交 hash：`c3843e73126b8096f6c8901adb9cbe657ef3c7f0`（`git rev-parse HEAD` 逐字）。
+
+**文件集对账**：显式 staging（禁 `git add -A`）26 文件 = 7 份 `R100` 移动 + 19 份修改；与完成区「修改文件」逐项一致，无漏提/多提/越界。`toolchain/musl/README.md`、`kernel/linux/README.md` 属 F-A 类 `ADR-0006`（浅裸镜像）直链修正（改指 `.tao/knowledge/mirrors.md`），落在任务书「相关组件 README」允许清单且完成区已声明，判定为合理最小修正，无需补声明。
+
+**关键核验**：7 份归档正文 blob 与 BASE 逐字节相同；归档索引 48 归档 + 23 保留与磁盘双向一致；判据 C 表述未弱化 A/B；独有内容落点（MEMORY/mirrors、embench、picolibc、chipyard、gem5、tdd §1.1）无重复抄 manifest 基线值；`contract-see/elf/linux-boot` 仅路径改、版本未升；`contract-asm` §8/§11 与 `Toolchain-02 §4.2` 一致、版本仍 0.5.3、变更记录附录合规；F-A 活跃文档无悬空直链（仅任务书历史文字与组件补丁注释例外）。
+
+**门控抽查**：`make check`（L1）EXIT=0；`check_archive`、`check_knowledge_refs`、`check_manifests_guard`、`check_spec_refs`、`check_spec_drift`、`check_task_number_refs --check`、`check_milestone_residue --check`、`check_component_changelog` 全 PASS。任务书合规（无 `.work/**`/宿主路径，完成区 12 行 ≤30）。
+
+**finding 处置**：无阻断。非阻断观察——`tdd/tset/embench/README.md` 第 11/20 行残留空引用（`（P6）`、`（+ ， 重写）`），系基线既有、非本任务引入，未越界修改。
+
+### 第 1 轮 reviewer 验收
+
+**判决**：**Accepted**（仅「工程师达标」证据；终审归 architect）。
+
+**输入绑定与变更集**（`BASE=$(git merge-base HEAD master)`）：`BASE=a078ba98eec9ccf3c62f4179ad195cdd3ab75db8`、`HEAD=f6ed3e0374f8de9e28cf190dea3a1d04ec7b9911`、任务 WIP 提交 `c3843e73126b8096f6c8901adb9cbe657ef3c7f0`（`git cat-file -t` = commit，逐字一致）；`git status --porcelain -uall` 空（未提交为空），`git diff --name-status $BASE..HEAD` = 26 = 7 份 `R100` + 19 修改，与完成区「修改文件」逐项一致；无 spec/清单/pin/源码/补丁/测试改动。
+
+**快检查重跑（我本机真实输出/退出码）**：`check_archive.py` rc=0；`check_archive.py --self-test` rc=0（15/15 用例）；`check_knowledge_refs.py` rc=0（0 悬空，0 具体运行期引用）；`check_manifests_guard.py` rc=0；`check_dirs.py` rc=0；`check_task_number_refs.py --check` rc=0；`check_milestone_residue.py --check` rc=0；`check_spec_drift.py` rc=0（12 合约/0 错误）；`check_spec_refs.py` rc=0；`check_component_changelog.py` rc=0；`check_private_dirs.py` rc=0；`check_patch_tree.py` rc=0（14 补丁集/555 OK，0 problem）；`--source-state` llvm-project/qemu/embench-iot/picolibc/chipyard(testchipip,rocket-chip)/gem5/linux/musl 全 OK；`make check`（L1）rc=0（repository checks (L1): PASS）。
+
+**证据脚本重跑**：仓库根执行运行期证据目录内 `run.sh`，全量 rc=0、`[SUMMARY] pass=33 fail=0 known_red=0`（默认 17/17 + 注入 16/16）；主工作树直接执行 `run.sh` ⇒ `run.sh: refusing to run in the main worktree (…)`、rc=2（拒绝路径可达）。
+
+**独立反例注入（我自选，非工程师 4 路点位）**：① 删归档索引 `adr-0023-picolibc-upstream.md` 行 ⇒ `run.sh --inject` rc=1、`注入1 还原后 archive-index 断言 -> PASS expected=green; actual=rc=1`；`cp`+md5 还原（`7cbb40c0463b20325a0e27091cc6d899` 前后相等）。② 改坏迁移落点（删 `tdd/README.md` §1.1 的 `CoreMark 自带 CRC` 串）⇒ `run.sh --default` rc=1、`unique rationale migrated … missing=['tdd/README.md:CoreMark 自带 CRC']`；`cp`+md5 还原（`4213243c5c2247a64d91c3701005627e` 前后相等）。还原后全量 `run.sh` rc=0（33/33）。
+
+**内容核验**：7 份归档 blob 与 `$BASE` 逐字节相同（`git hash-object` BASE/HEAD/工作树三者相等）；索引 48 归档 + 23 保留与目录双向一致；判据 C 新增且 A/B 未弱化；独有决策落点齐全（0006/0008 → MEMORY + mirrors；0022 → embench README；0023 → picolibc README 选版口径；0024 → chipyard README 基线策略；0033 → tdd §1.1；0047 → gem5 README 定位与基线），未抄清单基线值（无 40-hex commit/URL）；F-A 活跃文档无悬空直链（仅组件补丁历史注释例外，证据断言已列白名单）；`contract-see/elf/linux-boot` 仅链接路径改、版本不变（0.8.4/0.2.2）；`contract-asm` §8/§11 与 `Toolchain-02 §4.2` 一致、版本仍 0.5.3、变更记录附录合规；`Toolchain-01` blob 未变。
+
+**非阻断 finding**：① 代码/清单注释仍引已归档 ADR（`sdd/flow/fetch.py:366`、`tdd/.manifests.toml:79`、`toolchain/.manifests.toml:94` 的 `ADR-0006 D2`；`sdd/flow/{apply_series,check_patch_tree,manifest_check}.py` 的 `ADR-0024 D1`），属「归档正文/changelog/历史注释不改」的范围外，由证据脚本排除规则放行，建议后续顺手改指 `mirrors.md` 或清单；② `adr-0006/0008` 的 Rationale（否决 22.1.8/v10.2.4 等）随正文归档未迁移，已按用户裁定「正文不改」处置，建议后续把「被否版本理由」并入 `mirrors.md`；③ `mirrors.md`「当前浅取组件」旧基线值未改（范围外，已由完成区记新发现）；④ embench README 既有空引用系 `$BASE` 既有（`git show $BASE:…` 逐字相同），非本任务引入，不阻断；⑤ `contract-elf.md` 无 `**版本**` 行，但改动仅一处链接路径（`git diff` 逐行核对 + 证据脚本 `cur.replace(new, old) == old` 断言 PASS），无语义变化。
+
+**约束核验**：仅改允许清单文件（任务书/ADR 移动/归档索引/MEMORY/AGENTS/Process-03/组件 README/F-A 链接/contract-asm/运行期证据）；未 commit/push；未用 `git checkout/restore/stash` 还原（一律 `cp`+md5）；工作树 `.work`/`.dadao` 为主树软链；临时目录仅任务专属目录。
+
+### 第 1 轮 architect 交叉复核（/complete 步骤 2.5）
+
+**判决**：**Accepted**（交叉复核通过，可提交）。
+
+**关键核验（本机独立重跑）**：`BASE=a078ba98e`（= merge-base）；`git diff --name-status master...HEAD` = 26 = 7 份 `R100` + 19 修改，与完成区「修改文件」逐项一致；7 份归档 blob `git rev-parse $BASE:… == HEAD:… == 工作树 hash-object` 三方逐字节一致；归档索引 README 表（48 归档 + 23 保留）与磁盘 `adr-*.md` 集合**双向**一致（Python 集合比对，非计数）；7 份独有内容落点（picolibc 选版口径 / chipyard lite+工具链隔离 / tdd §1.1 CoreMark CRC / gem5 定位 / embench 上游选择 / MEMORY+mirrors）存在且 `git diff` 新增行无 40-hex commit 抄录；F-A 活跃文档无残留已归档 ADR 直链（grep 排除 archive/changelog/patches/任务书历史后为空）；F-B `contract-asm` §8/§11 改「已实现、默认关闭、四条拒绝规则」+ 变更记录附录，版本仍 0.5.3；`contract-see` 0.8.4、`contract-linux-boot` 0.2.2 仅链接路径改、版本未升；AGENTS/MEMORY/Process-03 规则同步与任务书范围一致且未扩范围。门控：`check_archive.py` rc=0、`check_knowledge_refs.py` rc=0（0 悬空）、`check_manifests_guard.py` rc=0 本机重跑通过。提交号真实：`c3843e731`（engineer WIP，26 文件）、`f6ed3e037`（architect 提交审核），与 reviewer 记录逐字一致。
+
+**非阻断项处置**：reviewer 5 条非阻断 finding 全部认可、属范围外/基线既有，无需本任务处置——① 代码/清单注释仍引已归档 `ADR-0006 D2`/`ADR-0024 D1`（`sdd/flow/*.py`、`*.manifests.toml` 注释），属「归档正文/历史注释不改」且改清单注释违反「清单只写数据」，建议后续任务改指 `mirrors.md`；② `adr-0006/0008` Rationale 随正文归档（用户裁定「正文不改」）；③ `mirrors.md` 旧浅取列表范围外；④ embench 空引用经 `git show $BASE` 逐字核对为基线既有；⑤ `contract-elf` 无版本行、仅链接改。以上均不违反验收标准、未越界、未升版本、未改 pin/源码/补丁/测试。
+
+**文件集对账**：本次仅 `git add .tao/tasks/M24/m24-spec-012-清理模块基线upstream-ADR并归位清单与文档.md`（reviewer 第 1 轮验收记录 + 本交叉复核记录），无漏提/多提/越界。

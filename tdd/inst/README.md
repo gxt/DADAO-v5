@@ -12,7 +12,7 @@ C/IR 探针已**全部退役**、目录已删：`atomics` 五探针、`fma`/`min
 
 - 向量**独立派生自锁定的规范与合约**（`sdd/spec/`、`sdd/contracts/contract-isa.md`、
   `sdd/data/opcodes.yaml`、`sdd/data/legality_rules.yaml`、
-  `.tao/adr/adr-0004-test-machine.md`），**不从 LLVM 汇编输出或 QEMU 运行结果生成**。
+  `.tao/archive/adr/adr-0004-test-machine.md`），**不从 LLVM 汇编输出或 QEMU 运行结果生成**。
 - 每条向量记录输入状态、编码字、期望输出状态/PC/异常，期望值可回溯到 `spec_cite`。
 - 覆盖率主键为 `id`（对应 `sdd/data/opcodes.yaml` 的 `id`，**唯一**）；`format` 为普通字段，不入主键。scope 以
   `sdd/data/opcodes.yaml` 中 `scope == "m1"` 为唯一判据（**156 条**）。

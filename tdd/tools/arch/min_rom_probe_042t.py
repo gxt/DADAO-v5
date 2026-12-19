@@ -4,7 +4,7 @@
 Contract sources (spec-first; encodings NOT taken from QEMU):
   - sdd/data/opcodes.yaml            (instruction op/ha/masks)
   - sdd/contracts/contract-elf.md
-  - .tao/adr/adr-0004-test-machine.md (D1 memory map, D2.2/D2.3 load paths)
+  - .tao/archive/adr/adr-0004-test-machine.md (D1 memory map, D2.2/D2.3 load paths)
 
 What it checks (each printed as "[PASS]/[FAIL] name: expected -> actual"):
   ELF path (A):

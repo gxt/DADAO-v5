@@ -14,9 +14,8 @@
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`；
-  规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：``、``。
-- 上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（上游
-  `embench/embench-iot`，精确 commit）；`make fetch` + `make apply-series` 在
+  规范见 `sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0005`（组件锁多源）。
+- 上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定；`make fetch` + `make apply-series` 在
   `.work/source/embench-iot` 建档。
 - 现行补丁（+ ， 重写）：**DADAO 板级接入** ——
   `examples/dadao/{README.md,boardsupport.c,boardsupport.h}`（board shim 3 函数）+
@@ -25,6 +24,12 @@
 
 本目录的 `embench_*.c` / `embench_include/` 是**套件 glue**，不入上游树、不进补丁集；
 补丁只改上游语料。补丁集归位到本目录（上游 commit 不变）。
+
+## 上游选择
+
+- 上游身份与精确 commit 以 `一级 .manifests.toml 的 [[component]] 段` 为唯一真源；基线变更只改清单 + 本套件 `changelog.md`。
+- 选正式上游仓库，并按用户裁定「按正式镜像走，直接最新版本即可」锁定其最新 `master` tip 的精确 commit；镜像内已有 tag 只作溯源、不作基线（用 commit 不用 tag）。
+- 不引入 Embench 之外的基准套件。
 
 ## 入口
 

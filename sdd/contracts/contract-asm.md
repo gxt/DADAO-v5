@@ -212,7 +212,9 @@
 ## §8 汇编器选项
 
 - 上游 `DADAO-11 §汇编兼容性` 规定 `-multiple-to-single`——将多寄存器指令转换为一系列单寄存器指令，转换过程保持助记符不变。[Toolchain-01 §8][DADAO-11 §汇编器选项]
-- 当前状态：v5 汇编器尚未实现（`Unknown command line argument`）。[Toolchain-01 §8]
+- 当前状态：**已实现、默认关闭**（关闭时保持多寄存器指令为单条指令；启用时展开为同助记符的单寄存器指令序列），与 `Toolchain-02 §4.2` 一致。[Toolchain-01 §8][Toolchain-02 §4.2]
+- 启用时四条 MUST 报错拒绝的规则：`rb0` 作基址、偏移寄存器为 `rd0`、偏移寄存器落在被访问寄存器区间内、`ldm.*` 基址落在被写入的目的寄存器区间内。[Toolchain-02 §4.2]
+- 实现与用例：`toolchain/llvm-project/patches/llvm/tools/llvm-mc/llvm-mc.cpp.patch`、`toolchain/llvm-project/patches/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp.patch`；lit `toolchain/tests/unit/llvm/lit/MC/DADAO/multiple-to-single-{ldm,orri,reject}.s` 与 `m4-option-mts.s`。
 
 ---
 
@@ -245,7 +247,7 @@
 | 双目的/多寄存器新记法（`{rdHA,rdHB}`/`{start:end}`） | 待实现 |
 | 伪指令（合成型） | 待实现 |
 | `.dd.*` 指导符 | 已受理（`llvm-mc` 受理 `.dd.b08/.dd.w16/.dd.t32/.dd.o64`；`llc` 生成侧只发 `.dd.*`；GAS 数据指示符与 `.align` 被拒） |
-| `-multiple-to-single` | 未实现 |
+| `-multiple-to-single` | 已实现（默认关闭；启用时四条拒绝规则，见 §8） |
 | ABI 寄存器别名 | 未实现（`DwarfRegAlias` 不可用于汇编） |
 | 越界立即数静默环绕 | 缺陷——MUST 报错 [Toolchain-01 §11][ADR-0013 D3] |
 
@@ -319,3 +321,9 @@ escape cfx_smon, [excp_cause_ip, 4]          @@ cfxha 写作标量别名
 ## 附：与上游 `sdd/spec/` 的关系
 
 本合约的规范真源是 v5 自定规范 `Toolchain-01`；上游 `sdd/spec/`（SimRISC 系列）可由 spec 模块任务按 `ADR-0012 D4` 修改。在两者并存期间，**指令语义与编码**以 `contract-isa.md`/`sdd/data/opcodes.yaml` 为准，**书写形式**以本合约/[`Toolchain-01`] 为准。[Toolchain-01 §附：与上游 spec/ 的关系]
+
+---
+
+## 附录：变更记录（版本不变）
+
+- **版本仍 0.5.3（内容改，2026-12-19）**：§8/§11 将 `-multiple-to-single` 的「尚未实现/未实现」更新为现行状态（已实现、默认关闭、四条拒绝规则），并补补丁/lit 指针；与 `Toolchain-02 §4.2` 一致，语义与版本不变。[Toolchain-02 §4.2]

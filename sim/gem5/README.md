@@ -4,6 +4,11 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
 `一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` +
 `make apply-series` 在 `.work/source/gem5` 建立。
 
+## 定位与基线
+
+- 上游身份、版本与角色以 `一级 .manifests.toml 的 [[component]] 段` 为唯一真源（`role`：功能第二参考，FS + SE，功能参考 CPU = `AtomicSimpleCPU`）；基线变更只改清单 + 本组件 `changelog.md` 并重跑对应门控。
+- FS + SE 是同一 ISA 核心的两种系统模式，按任务书分开验收、不互相冒充；性能/时序另属时序参考（`MinorCPU`，见 `MEMORY.md` 机型表与下文），不作功能验收判据。
+
 ## 与其它 ISA 的差异盘点（参考）
 
 `gem5-diff-vs-other-isas.md`：只读盘点（历史快照，四组 `atomic/旧时序 CPU` × `{tiny,vast}`）的结论索引——按 `src/arch/riscv`（主）/`arm`（强）/`x86` 等逐机制对比。**只读分析的结论汇总，不是实现判据**（判据在 `sdd/spec/` 与 `sdd/contracts/`）。现行 CPU 模型只有 `atomic`（功能）与 `minor`（Vast FS/SE 时序参考）；原时序 CPU 与 wuming-cycle 已退役（历史见 `changelog.md` 与 `gem5-diff-vs-other-isas.md` 头部说明）。

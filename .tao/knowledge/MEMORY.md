@@ -21,7 +21,8 @@
 | --- | --- |
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
 | 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m24.md`（活册） |
-| 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/`（现役）；`archive/adr/`（已失效或 spec 已覆盖语义的归档，仅历史索引） |
+| 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/`（现役）；`archive/adr/`（已失效、spec 已覆盖语义或清单/组件文档已承载的归档，仅历史索引） |
+| 组件基线与上游身份（唯一真源） | 根与分目录 `.manifests.toml` 的 `[[component]]`（含 `[submodules]` 等）；基线变更只改清单 + 组件 `changelog.md` |
 | 交互目录（`$TAO_ROOT` / 结构 / 模块表） | `.tao/README.md` |
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
 | 任务文件 | `.tao/tasks/`（按里程碑分目录） |
@@ -114,7 +115,8 @@
 ### .tao/adr/ 与 .tao/archive/adr/ — 决策与理由
 
 - 现役 ADR 在 `.tao/adr/`，承载 spec 未覆盖的架构/契约/流程决策；`Accepted` 决策有约束力。
-- 已失效或规范性语义已由 `sdd/spec/`（含派生契约）完整覆盖、只剩历史理由的 ADR 归档在 `.tao/archive/adr/`（索引 `.tao/archive/adr/README.md`）；spec 覆盖的语义不另立 ADR。
+- **组件基线与上游以 `.manifests.toml` 为唯一真源，不再按模块单立 baseline/upstream ADR**：选版须独立验证、锁定完整 commit、优先 release 稳定版；基线变更只改清单 + 组件 `changelog.md`（浅镜像限制见 `.tao/knowledge/mirrors.md`）。
+- 已失效、规范性语义已由 `sdd/spec/`（含派生契约）完整覆盖、或基线/上游信息已由清单/组件文档承载的 ADR 归档在 `.tao/archive/adr/`（索引 `.tao/archive/adr/README.md`）；spec 覆盖的语义不另立 ADR。
 - 决策变更按 `sdd/process/Process-03`：新增 ADR、标 `Superseded`，或经用户授权的就地修订。
 - ADR 与 sdd/spec/contract 冲突、或 ADR 本身不明时：**停下问用户**，不自行裁决。
 

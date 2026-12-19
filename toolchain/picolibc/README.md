@@ -1,11 +1,18 @@
 # Picolibc 组件（picolibc）
 
-DADAO 的 C 库组件（**test 重心**：picolibc 自带 test 套件）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定（`shallow_ref = "1.8.12"`，精确 commit `2ae376c6…`）；工作树由 `make fetch` + `make apply-series` 在 `.work/source/picolibc` 建立（**浅裸镜像** `.cache/picolibc.git`）。
+DADAO 的 C 库组件（**test 重心**：picolibc 自带 test 套件）。上游基线与补丁序列由 `一级 .manifests.toml 的 [[component]] 段` 锁定；工作树由 `make fetch` + `make apply-series` 在 `.work/source/picolibc` 建立（**浅裸镜像** `.cache/picolibc.git`）。
+
+## 选版口径
+
+- 上游身份、精确 commit 与 `shallow_ref` 以 `一级 .manifests.toml 的 [[component]] 段` 为唯一真源；基线变更只改清单 + 本组件 `changelog.md`。
+- 选 1.8.12 release 而不取 `main`：`main` 为开发分支、无 release 保证（当时领先 156 个 commit，多为 math/stdlib/stdio 修复与脚本/CI 现代化）。
+- 不取 lightweight tag `1.8.12-1`：其相对 1.8.12 的差异绝大多数为 Debian 打包内容与 2018 年老历史，非上游 release 语义。
+- `shallow_ref` 取不可变 tag（分支名可被上游移动）；锁值仍是精确 commit。
 
 ## 补丁集
 
 - 形态：**树形补丁集**（`patches/<上游相对路径>.patch`，一文件一补丁），清单见 `series`。
-- 规范：`sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0005`（多源锁）、`ADR-0006`（浅裸镜像）、`adr-0023`（picolibc 上游）。
+- 规范：`sdd/process/Process-01-组件补丁组织与构建编排.md`；上位决策：`ADR-0005`（多源锁）；浅镜像规则见 `.tao/knowledge/mirrors.md`。
 - 现状：**真移植**——cross file（`scripts/cross-dadao.txt`）、machine/board 目录（`libc/machine/dadao/**`）、semihosting syscall stub（`libos/semihost/machine/dadao/semihost-dadao.S` + 复用 `libos/semihost/common/` 的 25 服务客户端）、大端/`jmp_buf`/位操作配置（`libc/include/machine/{ieeefp,setjmp,endian}.h`、`libc/include/sys/cdefs.h`、`libc/string/fls*.c`）。
 
 ### 移植要点

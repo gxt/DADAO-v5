@@ -82,6 +82,14 @@
 | `ee-system/` | S 执行环境 | qemu-system + DADAO Linux 资产：guest 监督器 `system_init.c` + 公共层 `system_lib.py` + 三套件驱动（`run_libc_test_system.py` / `run_embench_system.py` / `run_ansibench_linux.py`）；枚举与编译复用 `ee-user/`、`ee-tiny/` 驱动。增补 llvm-test-suite 后端（`run_llvm_ts_system.py`）：import `ee-user/run_llvm_ts_user.py` 的枚举/RUN_OPTIONS/oracle，guest 捕获两通道 SHA-256 + md5，按 user-mode 实测耗时分 `default`/`night` | 手工 `run.sh`（不新增 make 门控）；报告见 `docs/TestReports/` |
 | `case-ledger.tsv` | — | 逐条身份清单（1,962 行含表头；生成物） | `make check-case-ledger`（L1） |
 
+### 1.1 ansibench 语料边界
+
+- 上游身份与精确 commit 以 `一级 .manifests.toml 的 [[component]] 段` 为准（纯语料参考输入、`patchless`）；基线变更只改清单 + 组件变更记录。
+- **仅作计时/冒烟语料，不作正确性 oracle**；其余基准只打印计时数字（只能判跑完/崩/超时）；qemu 用户态计时不代表真机性能、只可相对比较，性能数字须标注环境与方法。实测自校验项为 2 个：CoreMark 自带 CRC 与 STREAM `Solution Validates`。
+- **语料改动边界**：原则上保持上游原样（`make CC=<安装根 clang>` 驱动）；允许最小必要补丁（一文件一补丁 + `series`），**仅限** bank 分离 ABI / C90 UB 导致的 `int`↔指针失配，且每个补丁须写明原代码为何违 C 标准或与 ABI 不兼容。
+- **失败归因**：逐条分三类且不得混类——① 编译器/后端缺陷 ② 语料 UB（含隐式声明、无原型）③ `rd`/`rb` bank 失配；不得把 ②③ 记成 ①。
+- 不纳入 L1/L2/L3 门控（直到基线分析结论确定，纳入须另立决策）；与 `llvm-test-suite`（编译器正确性/回归）、`libc-test`（C 库一致性）分工不重叠。
+
 ---
 
 ## 2. 怎么跑

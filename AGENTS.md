@@ -80,7 +80,7 @@
 - **组件技术分析放 `hdl/<c>/`**，不放 `.tao/knowledge/`。
 - **`lessons.md` 已退役（`0186dbb98`），不得重建**：教训落点 = 可执行规则 → 本文件，状态/口径 → `.tao/knowledge/MEMORY.md`，讲义/方法论 → `docs/DDLN/`，待裁定 → `discussing.md`。已关闭 issue 的一句话结论进对应台账/知识条目，不再单开「教训册」。
 - **清单/锁只写数据**：`.manifests.toml` 等不写日期/任务号/缘由，变更依据看 `git log`。
-- **ADR**：已有 `sdd/spec/` 覆盖的语义以 spec 为唯一真源，**尽量不另立 ADR**（避免第二真源引发歧义；用户 2026-12-19）；命中判据（高代价/跨模块/多方案/外部契约/结论固化/定位）且 spec 未覆盖时仍须主动提醒用户是否立 ADR，由用户决定；decision 逐条确认后才可 `Accepted`。现役 ADR 在 `.tao/adr/`，已失效或 spec 已覆盖语义的归档在 `.tao/archive/adr/`。
+- **ADR**：已有 `sdd/spec/` 覆盖的语义以 spec 为唯一真源，**尽量不另立 ADR**（避免第二真源引发歧义；用户 2026-12-19）；命中判据（高代价/跨模块/多方案/外部契约/结论固化/定位）且 spec 未覆盖时仍须主动提醒用户是否立 ADR，由用户决定；decision 逐条确认后才可 `Accepted`。现役 ADR 在 `.tao/adr/`，已失效、spec 已覆盖语义或清单/组件文档已承载的归档在 `.tao/archive/adr/`。**组件基线与上游锁定以 `.manifests.toml` 为唯一真源，不按模块单立 baseline/upstream ADR；基线变更只改清单 + 组件 `changelog.md`。**
 
 ## 6. 里程碑与台账
 
