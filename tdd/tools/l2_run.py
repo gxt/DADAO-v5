@@ -36,9 +36,11 @@ import concurrent.futures
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -57,6 +59,44 @@ SE_PROBES = {
     "chmod": "tdd/tools/se/check_se_chmod.py",
     "futex": "tdd/tools/se/check_se_futex.py",
 }
+_ABORT = threading.Event()
+_ABORT_SIGNO = {"value": 0}
+_INTERRUPT_SIGNOS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+class _Interrupted(BaseException):
+    def __init__(self, signo):
+        super().__init__(signo)
+        self.signo = signo
+
+
+def _on_signal(signo, frame):
+    _ABORT_SIGNO["value"] = signo
+    _ABORT.set()
+    run_group.terminate_active(grace=0.5)
+    raise _Interrupted(signo)
+
+
+def _install_signal_handlers():
+    saved = {}
+    for sig in _INTERRUPT_SIGNOS:
+        try:
+            prev = signal.getsignal(sig)
+            if prev == signal.SIG_IGN:
+                continue
+            signal.signal(sig, _on_signal)
+            saved[sig] = prev
+        except (OSError, ValueError):
+            continue
+    return saved
+
+
+def _restore_signal_handlers(saved):
+    for sig, prev in (saved or {}).items():
+        try:
+            signal.signal(sig, prev)
+        except (OSError, ValueError):
+            pass
 
 
 def _abs(path: str) -> str:
@@ -75,16 +115,24 @@ def _chipyard(config: str) -> str:
 
 def _run(argv: list[str], log: Path, env: dict | None = None,
          timeout: int = 1800) -> tuple[int, float]:
+    if _ABORT.is_set():
+        return 128 + _ABORT_SIGNO["value"], 0.0
     log.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
     full_env = dict(os.environ)
     full_env.update(env or {})
     try:
         res = run_group.run(argv, timeout=timeout, log=log, env=full_env,
-                            cwd=REPO_ROOT, require_debug_window=False)
+                            cwd=REPO_ROOT, require_debug_window=False,
+                            cancel_event=_ABORT)
     except OSError as exc:
         log.write_text("l2_run: %s: %s\n" % (type(exc).__name__, exc))
         return 127, time.time() - started
+    if _ABORT.is_set():
+        rc = 128 + _ABORT_SIGNO["value"]
+        with log.open("a", encoding="utf-8", errors="replace") as fh:
+            fh.write("l2_run: INTERRUPTED (member tree terminated)\n")
+        return rc, time.time() - started
     rc = 124 if res.timed_out else res.rc
     if res.survivors:
         rc = rc or 1
@@ -359,6 +407,113 @@ def cmd_selftest(args) -> int:
                        and log_size > 0,
                        "rc=%s child=%s alive=%s log=%d"
                        % (rc_t, child_pid, alive, log_size)))
+        # Signal interrupt (SIGTERM) with an active worker: the member tree
+        # must be killed before the driver exits.
+        pidfile2 = tdir / "int.pid"
+        script = tdir / "int_driver.py"
+        script.write_text(
+            "import os, signal, sys, threading, time\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, %r)\n"
+            "import l2_run\n"
+            "saved = l2_run._install_signal_handlers()\n"
+            "res = {}\n"
+            "def work():\n"
+            "    res['rc'] = l2_run._run(['bash', '-c', "
+            "'echo $$ > %s; exec sleep 300'], Path(%r), timeout=60)[0]\n"
+            "t = threading.Thread(target=work)\n"
+            "t.start()\n"
+            "for _ in range(100):\n"
+            "    if os.path.exists(%r): break\n"
+            "    time.sleep(0.05)\n"
+            "time.sleep(0.1)\n"
+            "try:\n"
+            "    os.kill(os.getpid(), signal.SIGTERM)\n"
+            "except l2_run._Interrupted as exc:\n"
+            "    l2_run._restore_signal_handlers(saved)\n"
+            "    t.join(timeout=10)\n"
+            "    print('caught', exc.signo, res.get('rc'))\n"
+            "    sys.exit(143)\n"
+            % (str(Path(__file__).resolve().parent),
+               str(pidfile2), str(tdir / "int.log"), str(pidfile2)),
+            encoding="utf-8")
+        p = subprocess.run([sys.executable, str(script)],
+                           capture_output=True, text=True, timeout=30)
+        child2 = 0
+        if pidfile2.is_file():
+            try:
+                child2 = int(pidfile2.read_text().strip())
+            except ValueError:
+                child2 = 0
+        alive2 = False
+        if child2:
+            try:
+                os.kill(child2, 0)
+                alive2 = True
+            except (ProcessLookupError, PermissionError):
+                alive2 = False
+        if alive2:
+            try:
+                os.kill(child2, _signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        checks.append(("SIGTERM interrupt kills active member tree",
+                       p.returncode == 143 and child2 > 0 and not alive2
+                       and "caught 15" in p.stdout,
+                       "rc=%s child=%s alive=%s out=%r"
+                       % (p.returncode, child2, alive2, p.stdout.strip()[-40:])))
+        # Abort arriving after the entry check but before run_group registers
+        # the member must still kill it promptly (cancel_event check after start).
+        pidfile3 = tdir / "race.pid"
+        script3 = tdir / "race_driver.py"
+        script3.write_text(
+            "import os, sys, time\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, %r)\n"
+            "import l2_run\n"
+            "pidfile = %r\n"
+            "orig_start = l2_run.run_group.start\n"
+            "def fake_start(cmd, **kw):\n"
+            "    l2_run._ABORT_SIGNO['value'] = 15\n"
+            "    l2_run._ABORT.set()\n"
+            "    return orig_start(cmd, **kw)\n"
+            "l2_run.run_group.start = fake_start\n"
+            "t0 = time.monotonic()\n"
+            "rc, _ = l2_run._run(['bash', '-c', "
+            "'echo $$ > ' + pidfile + '; exec sleep 300'], "
+            "Path(%r), timeout=5)\n"
+            "dt = time.monotonic() - t0\n"
+            "l2_run.run_group.start = orig_start\n"
+            "print('rc', rc, 'dt', round(dt, 2))\n"
+            "sys.exit(0 if rc == 143 and dt < 2.0 else 5)\n"
+            % (str(Path(__file__).resolve().parent), str(pidfile3),
+               str(tdir / "race.log")), encoding="utf-8")
+        p3 = subprocess.run([sys.executable, str(script3)],
+                            capture_output=True, text=True, timeout=30)
+        child3 = 0
+        if pidfile3.is_file():
+            try:
+                child3 = int(pidfile3.read_text().strip())
+            except ValueError:
+                child3 = 0
+        alive3 = False
+        if child3:
+            try:
+                os.kill(child3, 0)
+                alive3 = True
+            except (ProcessLookupError, PermissionError):
+                alive3 = False
+        if alive3:
+            try:
+                os.kill(child3, _signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        checks.append(("abort-before-register race kills member promptly",
+                       p3.returncode == 0 and child3 > 0 and not alive3
+                       and "rc 143" in p3.stdout,
+                       "rc=%s child=%s alive=%s out=%r"
+                       % (p3.returncode, child3, alive3,
+                          p3.stdout.strip()[-40:])))
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:
         print("  [%s] %s (%s)" % ("PASS" if ok else "FAIL", name, detail))
@@ -385,6 +540,8 @@ def main(argv=None) -> int:
     if args.self_test:
         return cmd_selftest(args)
 
+    _ABORT.clear()
+    _ABORT_SIGNO["value"] = 0
     stamp = report_io.utc_stamp()
     report = Path(args.report_dir) if args.report_dir else (
         REPO_ROOT / ".dadao" / "tests" / "l2" / stamp)
@@ -410,31 +567,48 @@ def main(argv=None) -> int:
             elif isinstance(p, list):
                 print("  %s probes: %s" % (path, " ".join(p)))
 
-    guard = writer_guard.start_guard(args, writer_guard.default_reader_paths(),
-                                     label="l2_run")
-    t0 = time.time()
-    results = {}
-    if not args.skip_paths:
-        results = run_paths(plan, logs, args.jobs, args.seed)
-    targets = [t for t in args.smoke_targets.split(",") if t]
-    smoke_rows = smoke_phase(targets, logs) if targets else []
-    elapsed = time.time() - t0
-    (report / "plan.json").write_text(json.dumps(
-        {"seed": args.seed, "scale": args.scale, "plan": plan,
-         "paths": results, "smoke": smoke_rows, "wall_s": round(elapsed, 1),
-         "budget_s": args.budget_s}, ensure_ascii=False, indent=2) + "\n")
-    path_rc = sum(1 for r in results.values() if r["rc"] != 0)
-    smoke_rc = sum(1 for r in smoke_rows if r["rc"] != 0)
-    over = elapsed > args.budget_s
-    if over:
-        print("l2_run: FAIL budget exceeded: %.1fs > %ss"
-              % (elapsed, args.budget_s))
-    print("l2_run: wall=%.1fs (budget %ss) paths_red=%d smoke_red=%d"
-          % (elapsed, args.budget_s, path_rc, smoke_rc))
-    print("l2_run: report %s" % report)
-    rc = 1 if (over or path_rc or smoke_rc) else 0
-    if not writer_guard.finish_guard(guard):
-        rc = rc or 1
+    saved_signals = _install_signal_handlers()
+    guard = None
+    rc = 0
+    try:
+        guard = writer_guard.start_guard(
+            args, writer_guard.default_reader_paths(), label="l2_run")
+        t0 = time.time()
+        results = {}
+        if not args.skip_paths:
+            results = run_paths(plan, logs, args.jobs, args.seed)
+        targets = [t for t in args.smoke_targets.split(",") if t]
+        smoke_rows = smoke_phase(targets, logs) if targets else []
+        elapsed = time.time() - t0
+        (report / "plan.json").write_text(json.dumps(
+            {"seed": args.seed, "scale": args.scale, "plan": plan,
+             "paths": results, "smoke": smoke_rows, "wall_s": round(elapsed, 1),
+             "budget_s": args.budget_s}, ensure_ascii=False, indent=2) + "\n")
+        path_rc = sum(1 for r in results.values() if r["rc"] != 0)
+        smoke_rc = sum(1 for r in smoke_rows if r["rc"] != 0)
+        over = elapsed > args.budget_s
+        if over:
+            print("l2_run: FAIL budget exceeded: %.1fs > %ss"
+                  % (elapsed, args.budget_s))
+        print("l2_run: wall=%.1fs (budget %ss) paths_red=%d smoke_red=%d"
+              % (elapsed, args.budget_s, path_rc, smoke_rc))
+        print("l2_run: report %s" % report)
+        rc = 1 if (over or path_rc or smoke_rc) else 0
+    except _Interrupted as exc:
+        _ABORT.set()
+        try:
+            run_group.terminate_active(grace=0.5)
+        except Exception:
+            pass
+        name = signal.Signals(exc.signo).name
+        print("l2_run: INTERRUPTED by %s; active member trees terminated"
+              % name, flush=True)
+        rc = 128 + exc.signo
+    finally:
+        _restore_signal_handlers(saved_signals)
+    if guard is not None:
+        if not writer_guard.finish_guard(guard):
+            rc = rc or 1
     print("[exit marker] rc=%d" % rc)
     return rc
 

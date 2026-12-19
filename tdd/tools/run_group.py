@@ -48,6 +48,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,12 +64,15 @@ DEFAULT_MAX_DUMP = 128 << 20
 DUMP_ENV = "DADAO_ARCH_DUMP_MAX"
 POLL_SECONDS = 0.05
 SURVIVOR_GRACE = 1.0
+TOKEN_ENV = "DADAO_RUN_GROUP_TOKENS"
 
 RC_TIMEOUT = -2
 RC_DUMP_CAPPED = -3
 RC_RSS_LIMIT = -4
 
 HAS_PROC = os.path.isdir("/proc")
+_ACTIVE_LOCK = threading.RLock()
+_ACTIVE: dict[str, tuple[subprocess.Popen, str]] = {}
 
 
 class RunGroupError(RuntimeError):
@@ -185,6 +189,131 @@ def group_members(pgid: int) -> list[int]:
     """Live (non-zombie) pids whose process group is *pgid*."""
     return sorted(pid for pid, rec in _proc_rows().items()
                   if rec["pgrp"] == pgid and rec["state"] != "Z")
+
+
+def _own_starttime() -> int | None:
+    rec = _proc_rows().get(os.getpid())
+    return rec["start"] if rec else None
+
+
+def _token_members(token: str, own_start: int | None = None) -> list[int]:
+    """Live processes carrying ``token`` in their inherited token list.
+
+    The token is injected into every child env and inherited across ``exec``;
+    this finds a simulator whose driver exited first and was reparented to
+    init, where process-tree ancestry is no longer readable.
+    """
+    if not HAS_PROC or not token:
+        return []
+    rows = _proc_rows()
+    own_pgrp = os.getpgrp()
+    try:
+        own_sid = os.getsid(os.getpid())
+    except OSError:
+        own_sid = -1
+    prefix = (TOKEN_ENV + "=").encode()
+    out: list[int] = []
+    for pid, rec in rows.items():
+        if pid == os.getpid() or rec["state"] == "Z":
+            continue
+        if rec["pgrp"] == own_pgrp or rec["sid"] == own_sid:
+            continue
+        if own_start is not None and rec["start"] < own_start - 1:
+            continue
+        try:
+            with open(f"/proc/{pid}/environ", "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        for entry in data.split(b"\0"):
+            if entry.startswith(prefix):
+                values = entry[len(prefix):].decode("ascii", "ignore").split(":")
+                if token in values:
+                    out.append(pid)
+                    break
+    return sorted(out)
+
+
+def _clean_token(token: str, own_start: int | None,
+                 grace: float | None = None) -> list[int]:
+    """Kill every process carrying *token*; return the pids seen before the kill."""
+    found = _token_members(token, own_start)
+    for pid in found:
+        try:
+            kill_tree(pid, grace)
+        except Exception:
+            pass
+    return found
+
+
+def terminate_active(grace: float | None = None) -> list[int]:
+    """Kill every in-flight ``run()`` tree in this process; return survivors.
+
+    Safe to call from a signal handler: it only snapshots the registry and uses
+    pid-based tree cleanup, never Popen methods owned by worker threads.
+    """
+    with _ACTIVE_LOCK:
+        items = list(_ACTIVE.values())
+    survivors: list[int] = []
+    for proc, token in items:
+        try:
+            survivors.extend(kill_tree(proc.pid, grace))
+        except Exception:
+            pass
+        try:
+            survivors.extend(_clean_token(token, _own_starttime(), grace))
+        except Exception:
+            pass
+    return sorted(set(survivors))
+
+
+def _signal_handlers():
+    """Temporary SIGTERM/SIGHUP cleanup for a main-thread ``run()``."""
+    if threading.current_thread() is not threading.main_thread():
+        return None
+    saved: dict[int, object] = {}
+
+    def handler(signo, frame):
+        try:
+            terminate_active()
+        except Exception:
+            pass
+        previous = saved.get(signo, signal.SIG_DFL)
+        for sig, prev in saved.items():
+            try:
+                signal.signal(sig, prev)
+            except (OSError, ValueError):
+                pass
+        if callable(previous):
+            try:
+                previous(signo, frame)
+            except Exception:
+                pass
+            return
+        if previous == signal.SIG_DFL:
+            try:
+                os.kill(os.getpid(), signo)
+            except OSError:
+                pass
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            prev = signal.getsignal(sig)
+            if prev == signal.SIG_IGN:
+                continue
+            signal.signal(sig, handler)
+            saved[sig] = prev
+        except (OSError, ValueError):
+            continue
+    return saved
+
+
+def _restore_signal_handlers(saved: dict[int, object] | None) -> None:
+    for sig, prev in (saved or {}).items():
+        try:
+            signal.signal(sig, prev)
+        except (OSError, ValueError):
+            pass
 
 
 def start(cmd: list[str], **kwargs) -> subprocess.Popen:
@@ -364,13 +493,18 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         log: str | os.PathLike | None = None,
         preexec_fn=None,
         rss_limit_mb: int | None = None,
-        smaps_out: str | os.PathLike | None = None) -> GroupResult:
+        smaps_out: str | os.PathLike | None = None,
+        cancel_event=None) -> GroupResult:
     """Run *cmd* in its own group with a hard deadline and a survivor check.
 
     ``log`` (when given) receives stdout+stderr; ``output`` is then empty and the
     caller reads the file.  Without ``log`` the combined output is returned.
     ``preexec_fn`` is forwarded to ``Popen`` (``runlimit`` uses it for the
     ``RLIMIT_FSIZE`` hard cap that survives an externally killed driver).
+
+    ``cancel_event`` (optional ``threading.Event``): when set, the process group
+    is killed on the next poll even if the deadline has not elapsed (closes the
+    abort/registration race in the L2 interrupt path).
 
     ``rss_limit_mb``: the qemu RSS ceiling in MiB; ``None`` (default) reads
     ``DADAO_QEMU_RSS_LIMIT_MB`` (16384, ``0``/negative disables).  The guard
@@ -416,21 +550,37 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
     else:
         out_file = tempfile.TemporaryFile()
     proc = None
+    pgid = None
     kill_survivors: list[int] = []
+    run_token = os.urandom(16).hex()
+    own_start = _own_starttime()
+    saved_signals = None
     try:
+        base_env = os.environ if env is None else env
+        child_env = dict(base_env)
+        inherited = [t for t in str(child_env.get(TOKEN_ENV, "")).split(":")
+                     if t]
+        child_env[TOKEN_ENV] = ":".join(inherited + [run_token])
         # defence in depth: a qemu console stdin that is a closed
         # /dev/null makes an idle guest read hit EOF; ``console_stdin`` keeps a
         # pipe open so the read blocks instead.  The root fix is the dadao
         # ``.cpu_exec_halt``.
         proc = start(cmd, stdout=out_file, stderr=subprocess.STDOUT,
-                     stdin=rss_guard.console_stdin(cmd), env=env, cwd=cwd,
-                     preexec_fn=preexec_fn)
+                     stdin=rss_guard.console_stdin(cmd), env=child_env,
+                     cwd=cwd, preexec_fn=preexec_fn)
+        with _ACTIVE_LOCK:
+            _ACTIVE[run_token] = (proc, run_token)
+        saved_signals = _signal_handlers()
         try:
             pgid = os.getpgid(proc.pid)
         except ProcessLookupError:
             pgid = None
         deadline = time.monotonic() + timeout
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                if proc.poll() is None:
+                    kill_survivors = kill_group(proc, kill_after_s)
+                break
             if proc.poll() is not None:
                 break
             if guard:
@@ -459,7 +609,23 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
             output = out_file.read()
         else:
             output = b""
+    except BaseException:
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    kill_survivors = kill_group(proc, kill_after_s)
+                _clean_token(run_token, own_start, kill_after_s)
+                try:
+                    proc.wait(timeout=2)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+        raise
     finally:
+        _restore_signal_handlers(saved_signals)
+        with _ACTIVE_LOCK:
+            _ACTIVE.pop(run_token, None)
         if proc is not None and proc.stdin is not None:
             try:
                 proc.stdin.close()
@@ -470,12 +636,19 @@ def run(cmd: list[str], *, timeout: float, kill_after_s: float | None = None,
         else:
             log_file.close()
     group_live = group_members(pgid) if pgid is not None else []
-    survivors = sorted(set(kill_survivors) | set(group_live))
+    token_live = _token_members(run_token, own_start)
+    survivors = sorted(set(kill_survivors) | set(group_live) | set(token_live))
     if group_live:
         # A carrier that exits while its simulator tree is still alive would
         # keep writing its dump; report the pids but do not leave them running
         # (ISS-465). The caller sees the pre-clean list.
-        kill_pgid(pgid)
+        kill_pgid(pgid, kill_after_s)
+    for pid in token_live:
+        if pid not in group_live:
+            kill_tree(pid, kill_after_s)
+    leftover = _token_members(run_token, own_start)
+    if leftover:
+        survivors = sorted(set(survivors) | set(leftover))
     rc = proc.returncode
     if rss_capped:
         rc = RC_RSS_LIMIT
@@ -674,6 +847,193 @@ def _self_test() -> int:  # @gate-fixture
                 and not alive and res.survivors == [] and log_size > 0,
                 f"rc={res.rc} timed_out={res.timed_out} child={child_pid} "
                 f"alive={alive} survivors={res.survivors} log_bytes={log_size}")
+
+    # 10: an exception/interrupt inside run() must kill the child tree.
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        pidfile = tdir / "child.pid"
+        repo_root = Path(__file__).resolve().parents[2]
+        code = (
+            "import sys\n"
+            "sys.path.insert(0, %r)\n"
+            "from tdd.tools import run_group\n"
+            "run_group.run(['bash', '-c', "
+            "'echo $$ > %s; exec sleep 300'], timeout=30, "
+            "require_debug_window=False)\n" % (str(repo_root), str(pidfile)))
+        proc = subprocess.Popen([sys.executable, "-c", code])
+        deadline = time.monotonic() + 5
+        while not pidfile.is_file() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        time.sleep(0.1)
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        verdict("exception/SIGINT inside run() kills child",
+                child_pid > 0 and not alive,
+                f"child={child_pid} alive={alive}")
+
+    # 11: a driver that exits first leaving a setsid simulator is cleaned and
+    #     reported (the simulator is not in the driver's process group).
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        driver = tdir / "driver.py"
+        pidfile = tdir / "child.pid"
+        driver.write_text(
+            "import subprocess, sys\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "sys.exit(0)\n", encoding="utf-8")
+        res = run([sys.executable, str(driver), str(pidfile)], timeout=5,
+                  require_debug_window=False)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        verdict("driver exits first: setsid simulator cleaned + reported",
+                res.rc == 0 and child_pid > 0 and not alive
+                and res.survivors == [child_pid],
+                f"rc={res.rc} child={child_pid} alive={alive} "
+                f"survivors={res.survivors}")
+
+    # 12: a driver killed by a signal after spawning a setsid simulator is
+    #     covered by the same token sweep.
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        driver = tdir / "driver.py"
+        pidfile = tdir / "child.pid"
+        driver.write_text(
+            "import os, signal, subprocess, sys\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "os.kill(os.getpid(), signal.SIGKILL)\n", encoding="utf-8")
+        res = run([sys.executable, str(driver), str(pidfile)], timeout=5,
+                  require_debug_window=False)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        verdict("driver killed by SIGKILL: setsid simulator cleaned + reported",
+                res.rc == -signal.SIGKILL and child_pid > 0 and not alive
+                and res.survivors == [child_pid],
+                f"rc={res.rc} child={child_pid} alive={alive} "
+                f"survivors={res.survivors}")
+
+    # 13: SIGTERM delivered while the main thread holds _ACTIVE_LOCK must not
+    #     self-deadlock in terminate_active(), and must clean the active child.
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = Path(tmp)
+        pidfile = tdir / "child.pid"
+        repo_root = Path(__file__).resolve().parents[2]
+        script = (
+            "import os, signal, sys, threading, time\n"
+            "sys.path.insert(0, %r)\n"
+            "from tdd.tools import run_group\n"
+            "pidfile = %r\n"
+            "handled = []\n"
+            "def on_term(signo, frame):\n"
+            "    run_group.terminate_active(grace=0.2)\n"
+            "    handled.append(1)\n"
+            "signal.signal(signal.SIGTERM, on_term)\n"
+            "def work():\n"
+            "    run_group.run(['bash', '-c', "
+            "'echo $$ > ' + pidfile + '; exec sleep 300'], timeout=30, "
+            "require_debug_window=False, kill_after_s=0.2)\n"
+            "t = threading.Thread(target=work)\n"
+            "t.start()\n"
+            "for _ in range(200):\n"
+            "    if os.path.exists(pidfile): break\n"
+            "    time.sleep(0.02)\n"
+            "time.sleep(0.1)\n"
+            "with run_group._ACTIVE_LOCK:\n"
+            "    os.kill(os.getpid(), signal.SIGTERM)\n"
+            "print('handled', len(handled), flush=True)\n"
+            "t.join(timeout=8)\n"
+            "print('worker_done', not t.is_alive(), flush=True)\n"
+            "sys.exit(0 if len(handled) == 1 and not t.is_alive() else 3)\n"
+            % (str(repo_root), str(pidfile)))
+        timed_out = False
+        proc_rc = None
+        out = ""
+        try:
+            done = subprocess.run([sys.executable, "-c", script],
+                                  capture_output=True, text=True, timeout=8)
+            proc_rc, out = done.returncode, done.stdout
+        except subprocess.TimeoutExpired as exc:
+            timed_out = True
+            raw = exc.stdout or b""
+            out = raw.decode("utf-8", "replace") if isinstance(raw, bytes) \
+                else str(raw)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        verdict("SIGTERM while holding _ACTIVE_LOCK: no deadlock + child killed",
+                not timed_out and proc_rc == 0 and "handled 1" in out
+                and "worker_done True" in out and child_pid > 0 and not alive,
+                f"timed_out={timed_out} rc={proc_rc} child={child_pid} "
+                f"alive={alive} out={out.strip()[-60:]!r}")
 
     print(f"run-group: --self-test {'PASS' if bad == 0 else 'FAIL'} "
           f"({bad} unexpected outcome(s))")

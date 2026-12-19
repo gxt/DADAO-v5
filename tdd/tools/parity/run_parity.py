@@ -58,6 +58,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -75,6 +76,7 @@ for _sub in (("tdd", "tools", "lib"), ("tdd", "tools"),
 
 import machine_profile  # noqa: E402
 import paths as _paths  # noqa: E402
+import run_group  # noqa: E402
 
 SHIM = os.path.join(_HERE, "qemu_gem5_shim.py")
 SEMANTICS_GATE = os.path.join(_REPO_ROOT, "tools", "qemu", "semantics_gate.py")
@@ -141,21 +143,43 @@ def _require_exec(path, what):
 def _run_logged(cmd, log_path, env=None, timeout=None):
     """Run ``cmd`` with combined output in ``log_path``; return rc (124 timeout)."""
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    with open(log_path, "w", encoding="utf-8") as log:
-        log.write("$ " + " ".join(cmd) + "\n")
-        log.flush()
+    timeout_s = float("inf") if timeout is None else float(timeout)
+    tmp_log = log_path + ".run_group.tmp"
+    res = None
+    error = None
+    try:
+        res = run_group.run(cmd, timeout=timeout_s, log=tmp_log, env=env,
+                            require_debug_window=False)
+    except OSError as exc:
+        error = exc
+    try:
+        with open(log_path, "w", encoding="utf-8") as log:
+            log.write("$ " + " ".join(cmd) + "\n")
+            if os.path.isfile(tmp_log):
+                with open(tmp_log, "rb") as src:
+                    while True:
+                        chunk = src.read(1 << 20)
+                        if not chunk:
+                            break
+                        log.write(chunk.decode("utf-8", "replace"))
+            if error is not None:
+                log.write(f"\n[PARITY] OSError: {error}\n")
+                rc = 127
+            else:
+                rc = 124 if res.timed_out else res.rc
+                if res.survivors and rc == 0:
+                    rc = 1
+                if res.timed_out:
+                    log.write(f"\n[PARITY] TIMEOUT after {timeout}s\n")
+                if res.survivors:
+                    log.write(f"\n[PARITY] LEAK leftover pid(s) "
+                              f"{res.survivors}\n")
+            log.write(f"\n[PARITY_EXIT] rc={rc}\n")
+    finally:
         try:
-            proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT,
-                                  env=env, timeout=timeout)
-            rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            log.write(f"\n[PARITY] TIMEOUT after {timeout}s\n")
-            rc = 124
-        except OSError as exc:
-            log.write(f"\n[PARITY] OSError: {exc}\n")
-            rc = 127
-    with open(log_path, "a", encoding="utf-8") as log:
-        log.write(f"\n[PARITY_EXIT] rc={rc}\n")
+            os.remove(tmp_log)
+        except OSError:
+            pass
     return rc
 
 
@@ -1486,6 +1510,55 @@ def _selftest_stale_json() -> list[str]:
     return problems
 
 
+def _selftest_timeout() -> list[str]:
+    """Timeout must kill the whole tree (a setsid grandchild must not survive)."""
+    import signal as _signal
+    import tempfile
+
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        base = pathlib.Path(tmp)
+        stub = base / "stub_driver.py"
+        pidfile = base / "grandchild.pid"
+        stub.write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "time.sleep(300)\n", encoding="utf-8")
+        log_path = str(base / "timeout.log")
+        rc = _run_logged([sys.executable, str(stub), str(pidfile)],
+                         log_path, timeout=1)
+        child_pid = 0
+        if pidfile.is_file():
+            try:
+                child_pid = int(pidfile.read_text().strip())
+            except ValueError:
+                child_pid = 0
+        alive = False
+        if child_pid:
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except (ProcessLookupError, PermissionError):
+                alive = False
+        if alive:
+            try:
+                os.kill(child_pid, _signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        log_text = (pathlib.Path(log_path).read_text(encoding="utf-8",
+                                                     errors="replace")
+                    if os.path.isfile(log_path) else "")
+        if rc != 124:
+            problems.append("timeout rc=%r (want 124)" % rc)
+        if child_pid <= 0 or alive:
+            problems.append("setsid grandchild survived: pid=%d alive=%s"
+                            % (child_pid, alive))
+        if "[PARITY] TIMEOUT" not in log_text:
+            problems.append("timeout note missing from log")
+    return problems
+
+
 def self_test():
     rows = _synth_rows()
     live = {}
@@ -1500,11 +1573,14 @@ def self_test():
     doc = {"cases": rows}
     rc = run_inject(doc, live)
     stale = _selftest_stale_json()
+    timeout_problems = _selftest_timeout()
     for problem in stale:
         print("SELF-TEST: FAIL -- %s" % problem)
-    if rc == 0 and not stale:
+    for problem in timeout_problems:
+        print("SELF-TEST: FAIL -- %s" % problem)
+    if rc == 0 and not stale and not timeout_problems:
         print("SELF-TEST: PASS")
-    return rc or (1 if stale else 0)
+    return rc or (1 if (stale or timeout_problems) else 0)
 
 
 def matrix_only(args):

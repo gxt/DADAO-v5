@@ -57,7 +57,7 @@ def main() -> int:
     ap.add_argument("--cfx-access", default=None)
     ap.add_argument("--toolchain-bin", default=None)
     ap.add_argument("--bootrom", default=None)
-    ap.add_argument("--cache-model", default=None)
+    ap.add_argument("--cache-model", default=None, choices=("on", "off"))
     ap.add_argument("--selfcheck", action="store_true")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()

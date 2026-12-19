@@ -261,15 +261,16 @@ def member_final_status(counts: dict, recs: list[dict]) -> str:
     """Member status from verdict counts + worker records (single place).
 
     * a leftover pid after the process-tree kill is a tooling failure => FAIL;
-    * driver rc outside {0,1,124} is a setup error => FAIL, unless the worker
-      explained it as NOT-APPLICABLE (missing source tree on that node).
+    * driver rc outside {0,124} is a failure => FAIL, unless the worker
+      explained it as NOT-APPLICABLE (missing source tree on that node), even
+      when every per-case artifact says PASS.
     """
     status = longrace_sched.member_status(counts)
     if any(r.get("timeout") for r in recs) and status == "PASS":
         status = "TIMEOUT"
     if any(r.get("leaks") for r in recs):
         status = "FAIL"
-    if any(int(r.get("rc", 0)) not in (0, 1, TIMEOUT_RC)
+    if any(int(r.get("rc", 0)) not in (0, TIMEOUT_RC)
            and not r.get("not_applicable") for r in recs):
         status = "FAIL"
     return status
@@ -907,12 +908,16 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
             status = "FAIL"
         elif rc == TIMEOUT_RC:
             status = "TIMEOUT"
-        elif rc not in (0, 1):
-            # 驱动 rc=2 = setup error；即便留下了部分 PASS 产物也必须红。
+        elif rc != 0:
+            # 成员 rc≠0 必须红：per-case JSON 全 PASS 也不能掩盖异常退出。
             status = "FAIL"
         elif m.case_source and not cases:
             # 声明了 per-case 产物却在本轮没有新结果：不得把空集当 PASS。
             status = "FAIL"
+        if rc not in (0, TIMEOUT_RC) and cases:
+            with log.open("a", encoding="utf-8", errors="replace") as fh:
+                fh.write("\nlongrace: member rc=%d with per-case JSON present; "
+                         "status=FAIL\n" % rc)
         manifest_rc = (TIMEOUT_RC if status == "TIMEOUT"
                        else (1 if status == "FAIL" else 0))
         manifest_rows.append([m.scope, m.suite, manifest_rc, str(log), "", "1"])
@@ -2224,6 +2229,46 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    and spawn_leaks == [] and log_size > 0,
                    "rc=%s pid=%s alive=%s leaks=%s log=%d"
                    % (rc_sp, child_pid, alive, spawn_leaks, log_size)))
+
+    # 9) member rc=1 with all-PASS JSON must be FAIL (static + workqueue).
+    rc1_runner = repo / "rc1_runner.py"
+    rc1_runner.write_text(
+        "import json, sys\n"
+        "out = sys.argv[sys.argv.index('--json-out') + 1]\n"
+        "json.dump({'cases': [{'name': 'fake-case', 'klass': 'pass', "
+        "'run_seconds': 1.0}]}, open(out, 'w'))\n"
+        "sys.exit(1)\n", encoding="utf-8")
+    git(repo, "add", "rc1_runner.py")
+    git(repo, "commit", "-qm", "rc1 runner")
+    rc1_member = matrix.Member(
+        env="selftest", engine="fake", suite="rc1",
+        cmd="python3 rc1_runner.py --json-out cases_rc1.json",
+        singleton_cmd="true", engine_class="qemu", singleton_case="fake-case",
+        case_source="cases_rc1.json", case_schema="ansibench")
+    rc1_report = base / "reports" / "longrace" / "2026-12-05-40"
+    rc1_rc = run_longrace(
+        repo, rc1_report, [rc1_member], {("selftest-fake", "rc1")},
+        thresholds, 3600, None, "", "selftest", base / "logs-rc1", True, [])
+    rc1_rows = (rc1_report / "members.tsv").read_text().splitlines()[1:]
+    rc1_manifest = (rc1_report / "manifest.tsv").read_text().splitlines()[1]
+    rc1_cases = (rc1_report / "cases.tsv").read_text()
+    rc1_logs = " ".join(
+        p.read_text(encoding="utf-8", errors="replace")
+        for p in (base / "logs-rc1").glob("*.log"))
+    checks.append(("member rc=1 with all-PASS JSON => FAIL (static)",
+                   rc1_rc == 1 and rc1_rows[0].split("\t")[-1] == "FAIL"
+                   and rc1_manifest.split("\t")[2] == "1",
+                   "rc=%d status=%s manifest_rc=%s"
+                   % (rc1_rc, rc1_rows[0].split("\t")[-1],
+                      rc1_manifest.split("\t")[2])))
+    checks.append(("rc=1 failure keeps per-case artifact as evidence",
+                   "fake-case" in rc1_cases
+                   and "member rc=1 with per-case JSON" in rc1_logs,
+                   "cases=%d" % (len(rc1_cases.splitlines()) - 1)))
+    checks.append(("member_final_status rc=1 => FAIL (workqueue)",
+                   member_final_status(pass_counts,
+                                       [{"rc": 1, "timeout": False}])
+                   == "FAIL", "rc=1 => FAIL"))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:

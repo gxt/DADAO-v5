@@ -114,6 +114,7 @@ SAVE_SLOT = 0x3ffb_0100
 HAND_OFF = 0x1800
 
 ROM_BASE = P.ROM_BASE
+CACHE_MODEL = "off"              # `--cache-model on` 透传为 `-machine ...,cache-model=on`
 # 故障路径短超时：与其它 arch 载体共用 `common/runlimit.py`
 # （默认 10 s，`DADAO_ARCH_TIMEOUT` 放宽；`-d cpu` dump 运行中即按上限截断）。
 TIMEOUT = runlimit.DEFAULT_TIMEOUT
@@ -766,9 +767,11 @@ def _parse_cpu_log(text):
 
 
 def _rom_command(engine, rom_path, console, cpu_log, body_len):
-    return [str(engine), "-machine",
-            "%s,bootrom-image=%s" % (machine_profile.machine_name(P.PROFILE),
-                                     rom_path),
+    machine = "%s,bootrom-image=%s" % (
+        machine_profile.machine_name(P.PROFILE), rom_path)
+    if CACHE_MODEL == "on":
+        machine += ",cache-model=on"
+    return [str(engine), "-machine", machine,
             "-nographic",
             "-semihosting-config", "enable=on,target=native,chardev=semi",
             "-chardev", "file,id=semi,path=%s" % console,
@@ -839,6 +842,7 @@ def run_case(case_id, mode, engine, work, timeout=TIMEOUT):
         "signature_slots": got,
         "expected_signature": want,
         "problems": problems,
+        "cache_model": CACHE_MODEL,
         "command": cmd,
         "verdict": "PASS" if not problems else "FAIL",
     }
@@ -1029,6 +1033,7 @@ def list_cases() -> int:
 
 def main(argv=None) -> int:
     import argparse
+    global CACHE_MODEL
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None)
@@ -1043,11 +1048,12 @@ def main(argv=None) -> int:
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--diagnose", action="store_true",
                     help="跑未纳入判据的差分探针（写 0/cg7 rc0/cg7 rc63），逐方报告")
-    # `run_arch` 的多模式 driver 契约会附带这三个参数；本载体不需要。
+    # `--bootrom`/`--cfx-access` 由本载体内部处理/拒绝；`--cache-model` 透传到机器属性。
     ap.add_argument("--bootrom", default=None)
-    ap.add_argument("--cache-model", default=None)
+    ap.add_argument("--cache-model", default=None, choices=("on", "off"))
     ap.add_argument("--cfx-access", default=None)
     args = ap.parse_args(argv)
+    CACHE_MODEL = args.cache_model or "off"
 
     if args.list:
         return list_cases()

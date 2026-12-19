@@ -169,8 +169,11 @@ def run_case(case_id, mode, args, tools, work):
     console = work / ("%s_%s.out" % (case_id, mode))
     if console.exists():
         console.unlink()
+    machine = "kaiwu-vast,bootrom-image=" + str(tools["bootrom"])
+    if getattr(args, "cache_model", None) == "on":
+        machine += ",cache-model=on"
     cmd = _engine(args.qemu) + [
-        "-machine", "kaiwu-vast,bootrom-image=" + str(tools["bootrom"]),
+        "-machine", machine,
         "-kernel", str(image),
         "-semihosting-config", "enable=on,target=native,chardev=semi",
         "-chardev", "file,id=semi,path=" + str(console),
@@ -199,6 +202,7 @@ def run_case(case_id, mode, args, tools, work):
         "timeout_s": res.timeout,
         "signature_slots": got, "problems": problems,
         "verdict": "PASS" if not problems else "FAIL",
+        "cache_model": getattr(args, "cache_model", None) or "off",
         "command": cmd,
     }
     (work / ("run_%s_%s.json" % (case_id, mode))).write_text(
@@ -281,10 +285,9 @@ def main():
     ap.add_argument("--work-dir")
     ap.add_argument("--signature-out")
     ap.add_argument("--bootrom", default=None)
-    # `run_arch` 的 env 载体参数；本例用独立 flat bin，不需要权限准备，显式接受
-    # 后忽略（不静默改变语义）。
+    # 独立 flat bin 不需要权限准备（cfx-access 显式接受后忽略）。
     ap.add_argument("--cfx-access", default=None)
-    ap.add_argument("--cache-model", default=None)
+    ap.add_argument("--cache-model", default=None, choices=("on", "off"))
     ap.add_argument("--timeout", type=int, default=None,
                     help="模拟器时限（秒）；缺省 = $DADAO_ARCH_TIMEOUT 或 %d"
                          % TIMEOUT)

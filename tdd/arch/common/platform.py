@@ -791,6 +791,47 @@ def self_test(work: str | os.PathLike | None = None) -> list[str]:
                             % (child_pid, alive))
         if log_size <= 0:
             problems.append("failure report log is empty")
+        # A driver that exits first leaving its setsid simulator must be
+        # reported as FAIL (leftover cleaned and named), not PASS.
+        case_dir2 = base / "case-driver-exit"
+        case_dir2.mkdir(parents=True, exist_ok=True)
+        pidfile2 = case_dir2 / "sim.pid"
+        driver2 = base / "early_exit_driver.py"
+        driver2.write_text(
+            "import subprocess, sys\n"
+            "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "sys.exit(0)\n", encoding="utf-8")
+        res2 = _collect({"id": "selftest-early-exit", "kind": "driver"},
+                        ctx, case_dir2,
+                        [sys.executable, str(driver2), str(pidfile2)],
+                        case_dir2 / "signature.bin", "selftest",
+                        signature_count=0, platform="qemu")
+        child2 = 0
+        if pidfile2.is_file():
+            try:
+                child2 = int(pidfile2.read_text().strip())
+            except ValueError:
+                child2 = 0
+        alive2 = False
+        if child2:
+            try:
+                os.kill(child2, 0)
+                alive2 = True
+            except (ProcessLookupError, PermissionError):
+                alive2 = False
+        if alive2:
+            try:
+                os.kill(child2, 9)
+            except ProcessLookupError:
+                pass
+        if res2.get("verdict") != "FAIL" or not res2.get("survivors"):
+            problems.append(
+                "driver exited first: verdict=%r survivors=%r"
+                % (res2.get("verdict"), res2.get("survivors")))
+        if child2 <= 0 or alive2:
+            problems.append("driver exited first: simulator survived pid=%d "
+                            "alive=%s" % (child2, alive2))
     finally:
         if tmp_ctx is not None:
             tmp_ctx.cleanup()

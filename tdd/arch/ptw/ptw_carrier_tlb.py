@@ -336,6 +336,7 @@ HAND_OFF = 0x2000                # handler slot, body-relative
 # ---------------------------------------------------------------------------
 MODES = ("hmon", "smon", "umon")
 MODE = "hmon"                    # 由 `--mode` 设定（`main()`）
+CACHE_MODEL = "off"              # `--cache-model on` 透传为 `-machine ...,cache-model=on`
 MODE_ROW = {"hmon": 3, "smon": 2, "umon": 0}       # `DADAO-12`–
 MONITOR_HA = {"hmon": 3, "smon": 2, "umon": 0}      # ：当前模式监视器
 MODE_CODE = {"hmon": 3, "smon": 2, "umon": 0}       # `sdd/spec/Kaiwu`
@@ -2217,8 +2218,10 @@ def run_image(image, qemu, tools, timeout):
         os.remove(console)
     except OSError:
         pass
-    cmd = [qemu, "-machine",
-           "kaiwu-vast,bootrom-image=%s" % tools["bootrom"],
+    machine = "kaiwu-vast,bootrom-image=%s" % tools["bootrom"]
+    if CACHE_MODEL == "on":
+        machine += ",cache-model=on"
+    cmd = [qemu, "-machine", machine,
            "-kernel", kernel,
            "-display", "none", "-nographic",
            "-semihosting-config", "enable=on,target=native,chardev=semi",
@@ -2484,7 +2487,7 @@ def selfcheck():
 
 
 def main():
-    global QEMU, MODE, CFX_ACCESS
+    global QEMU, MODE, CFX_ACCESS, CACHE_MODEL
     os.makedirs(WORKDIR, exist_ok=True)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", default=None,
@@ -2502,10 +2505,11 @@ def main():
     ap.add_argument("--bootrom", default=None,
                     help="Vast step5 BootROM（缺省 = 安装根的 bootrom/step5/"
                          "bootrom_step5.bin）")
-    ap.add_argument("--cache-model", default=None)
+    ap.add_argument("--cache-model", default=None, choices=("on", "off"))
     args = ap.parse_args()
 
     MODE = args.mode
+    CACHE_MODEL = args.cache_model or "off"
     if args.cfx_access:
         try:
             CFX_ACCESS = [int(x, 0) for x in args.cfx_access.split(",") if x]

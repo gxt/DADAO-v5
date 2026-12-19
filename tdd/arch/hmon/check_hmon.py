@@ -243,6 +243,8 @@ def run_mode(case_id, mode, args, tools, work):
         if stale.exists():
             stale.unlink()
     machine = "kaiwu-vast,bootrom-image=" + str(tools["bootrom"])
+    if getattr(args, "cache_model", None) == "on":
+        machine += ",cache-model=on"
     cmd = [str(args.qemu),
            "-machine", machine,
            "-kernel", str(image),
@@ -305,6 +307,7 @@ def run_mode(case_id, mode, args, tools, work):
         "expected_signature": expected,
         "slot_labels": list(oracle.slot_labels(case_id)),
         "problems": problems,
+        "cache_model": getattr(args, "cache_model", None) or "off",
         "command": cmd,
         "cpu_log": str(cpu_log),
         "verdict": "PASS" if not problems else "FAIL",
@@ -469,7 +472,7 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=None)
     ap.add_argument("--cfx-access", default=None)
     ap.add_argument("--bootrom", default=None)
-    ap.add_argument("--cache-model", default="off", choices=("on", "off"))
+    ap.add_argument("--cache-model", default=None, choices=("on", "off"))
     ap.add_argument("--selfcheck", action="store_true")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
