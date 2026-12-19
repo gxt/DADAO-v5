@@ -44,6 +44,12 @@ QEMU_SRC   ?= $(DADAO_SOURCE_ROOT)/qemu
 QEMU_BUILD ?= .work/build/qemu
 LLVM_SRC   ?= $(DADAO_SOURCE_ROOT)/llvm-project/llvm
 LLVM_BUILD ?= .work/build/llvm
+# Config stamps must name the real tree, not its path spelling: a task
+# worktree's `.work` is a symlink to the main tree, so `abspath` differs
+# between checkouts sharing one build tree and would reconfigure on every
+# path switch.  `realpath -m` resolves symlinks and accepts a leaf that does
+# not exist yet; the fallback keeps a value when realpath is unavailable.
+canonical_path = $(shell realpath -m -- '$(1)' 2>/dev/null || printf '%s\n' '$(abspath $(1))')
 # cfx alias runtime table : *data*, not code.  llvm-mc/llvm-objdump
 # (and clang's inline assembler) read <exe-dir>/../share/dadao/cfx-aliases.txt,
 # so aliases are names/numbers resolved at run time -- renaming a cfx or
@@ -76,13 +82,13 @@ CCACHE ?= $(shell command -v ccache 2>/dev/null)
         build-musl build-musl-shared test-picolibc-smoke install-host install-cfx-aliases \
         install-host-private check-module check-module-gates check \
         linux-defconfig linux-vmlinux linux-initramfs linux-shell fpga-linux-shell \
-        check-linux-toolchain check-linux-boot-contract check-config-pins \
+        check-linux-toolchain check-linux-boot-contract check-config-pins check-config-stamps \
         check-linux-k0 check-linux-k1 \
         check-linux-k2 check-linux-k5 check-linux-k6 check-linux-k6-interactive check-linux-switch-last check-linux-ra0 check-linux-memras \
         check-userland \
         check-picolibc-tests check-picolibc-tests-full \
         check-modules check-full check-components check-knowledge-refs check-comment-refs check-task-number-refs check-milestone-residue \
-        check-inst-asm check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke \
+        check-inst-asm check-qemu-regressions check-isa-fuzz inst-signature-data check-tests-index check-inst-headers check-inst-macro-scope check-arch check-arch-smoke \
         check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
         check-tset-libc-full check-tset-llvm-full check-tset-embench-full \
         clean-tests test-repro longrace marathon night-run check-longrace-report check-night-report check-l3-report \
@@ -207,7 +213,7 @@ GATE_LOCKED_TARGETS = install-host install-cfx-aliases clean-work \
                       check-linux-k0 check-linux-k1 check-linux-k2 check-linux-k5 check-linux-k6 check-linux-k6-interactive check-linux-switch-last check-linux-ra0 check-linux-memras \
                       test-codegen test-elf test-m6 test-picolibc-smoke \
                       check-lit check-lit-full \
-                      check-inst-asm check-isa-fuzz check-idl check-arch check-arch-smoke \
+                      check-inst-asm check-qemu-regressions check-isa-fuzz check-idl check-arch check-arch-smoke \
                       check-arch-smoke-gem5 check-arch-smoke-chipyard \
                       check-gem5-fs-minor \
                       check-unit check-unit-full check-tset-libc-smoke check-tset-llvm-smoke check-tset-embench-smoke \
@@ -296,6 +302,7 @@ help:
 	@echo "  make check-linux-toolchain  Check the dadao cross toolchain can build the kernel (L1)"
 	@echo "  make check-linux-boot-contract  Check the boot ABI contract against sdd/spec/Kaiwu (L1)"
 	@echo "  make check-config-pins  Every gate's CONFIG_PINS == all config DADAO_* of Kconfig.debug (slice derived from it, fail-closed; L1; ISS-470)"
+	@echo "  make check-config-stamps  LLVM/QEMU configure stamps identify the real tree across symlink/worktree path spellings; config change still reconfigures (L1)"
 	@echo "  make check-linux-k0  K0 closure gate: vmlinux ELF/boot-ABI + initramfs (reproducible, /init) + toolchain matrix + boot contract + apply-series idempotence (L2)"
 	@echo "  make check-linux-k1  K1 closure gate: Vast end-to-end power->hmon->smon->kernel->start_kernel->SYS_EXIT(0) before any clock; boot info + kernel-built PTBR (L2)"
 	@echo "  make check-linux-k2  K2 closure gate: supv exception channel (declared vs undeclared CFXMEM) + clock (freq/time/interval) + IE masking (+1 release) + K0/K1 no regression (L2)"
@@ -332,6 +339,7 @@ help:
 	@echo "  make test-repro      Prove build products regenerate byte-identically (SCOPE=...)"
 	@echo "  make check-components  Component availability smoke (llc/clang --print-targets/qemu; L1)"
 	@echo "  make check-inst-asm    inst .S carriers (all ids, QEMU only; L2)"
+	@echo "  make check-qemu-regressions  QEMU unit probes: gpf_fragment/ptw_oob/ret_precise (system) + pi_futex/sigframe_ra (user); qemu module gate (on-demand)"
 	@echo "  make check-isa-fuzz    Random instruction stream IDL<->QEMU differential smoke (100 cases, fixed seed)"
 	@echo "  make inst-signature-data  Regenerate tdd/data/inst-signature/ from tdd/inst/**/*.S (generator only; slot criteria are in check-idl)"
 	@echo "  make check-inst-headers  inst .S header minimal field set: id/语义/清单 only, fixed order (L1)"
@@ -458,11 +466,12 @@ prepare: fetch apply-series
 # because it disables PCH and hard-fails when ccache is missing).
 LLVM_TARGETS ?= DADAO;X86
 LLVM_PROJECTS ?= clang;lld
-LLVM_BUILD_CONFIG = source=$(abspath $(LLVM_SRC)) targets=$(LLVM_TARGETS) projects=$(LLVM_PROJECTS) build_type=RelWithDebInfo assertions=ON ccache=$(if $(CCACHE),$(CCACHE),off)
+LLVM_BUILD_CONFIG = source=$(call canonical_path,$(LLVM_SRC)) targets=$(LLVM_TARGETS) projects=$(LLVM_PROJECTS) build_type=RelWithDebInfo assertions=ON ccache=$(if $(CCACHE),$(CCACHE),off)
+LLVM_STAMP = $(call canonical_path,$(LLVM_BUILD))/.dadao-llvm-config
 
 # Single-line shell snippet: (re)configure $(LLVM_BUILD) only when its stamped
 # configuration differs.  A failing cmake aborts before the stamp is written.
-LLVM_CONFIGURE = echo '$(LLVM_BUILD_CONFIG)' | cmp -s - $(LLVM_BUILD)/.dadao-llvm-config 2>/dev/null || { echo "llvm: configuring $(LLVM_BUILD) [$(LLVM_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; cmake -G Ninja -B $(LLVM_BUILD) -S $(LLVM_SRC) -DLLVM_TARGETS_TO_BUILD="$(LLVM_TARGETS)" -DLLVM_ENABLE_PROJECTS="$(LLVM_PROJECTS)" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLLVM_ENABLE_ASSERTIONS=ON $(if $(CCACHE),-DCMAKE_C_COMPILER_LAUNCHER=$(CCACHE) -DCMAKE_CXX_COMPILER_LAUNCHER=$(CCACHE)) || exit 1; echo '$(LLVM_BUILD_CONFIG)' > $(LLVM_BUILD)/.dadao-llvm-config; }
+LLVM_CONFIGURE = echo '$(LLVM_BUILD_CONFIG)' | cmp -s - $(LLVM_STAMP) 2>/dev/null || { echo "llvm: configuring $(LLVM_BUILD) [$(LLVM_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; cmake -G Ninja -B $(LLVM_BUILD) -S $(call canonical_path,$(LLVM_SRC)) -DLLVM_TARGETS_TO_BUILD="$(LLVM_TARGETS)" -DLLVM_ENABLE_PROJECTS="$(LLVM_PROJECTS)" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLLVM_ENABLE_ASSERTIONS=ON $(if $(CCACHE),-DCMAKE_C_COMPILER_LAUNCHER=$(CCACHE) -DCMAKE_CXX_COMPILER_LAUNCHER=$(CCACHE)) || exit 1; echo '$(LLVM_BUILD_CONFIG)' > $(LLVM_STAMP); }
 
 #  : the kernel build needs llvm-ar/llvm-ranlib/llvm-strip
 # (plus the same-batch llvm-link/llvm-config/llvm-profdata/llvm-size/llvm-cov).
@@ -503,7 +512,7 @@ _locked-build-mc-reconfig: check-manifest
 	  echo "build-mc-reconfig: component 'llvm-project' is not enabled / commit pending; refusing to fake success"; \
 	  exit 1; \
 	}
-	@rm -f $(LLVM_BUILD)/.dadao-llvm-config
+	@rm -f $(LLVM_STAMP)
 	@$(LLVM_CONFIGURE)
 	ninja -j$(JOBS) -C $(LLVM_BUILD) $(LLVM_MC_FULL_TARGETS)
 	@echo "build-mc-reconfig: PASS"
@@ -539,15 +548,15 @@ _locked-build-lld: check-manifest
 # Use build-qemu-reconfig to force a full configure (e.g. after changing
 # meson.build or configure options).
 QEMU_CONFIGURE_ARGS = --target-list=dadao-softmmu,dadao-linux-user --enable-tcg --disable-werror
-QEMU_BUILD_CONFIG = source=$(abspath $(QEMU_SRC)) ccache=$(if $(CCACHE),$(CCACHE),off) args=$(QEMU_CONFIGURE_ARGS) cc=$(if $(CCACHE),$(CCACHE) gcc,default) cxx=$(if $(CCACHE),$(CCACHE) g++,default)
-QEMU_STAMP = $(abspath $(QEMU_BUILD)/.dadao-qemu-config)
+QEMU_BUILD_CONFIG = source=$(call canonical_path,$(QEMU_SRC)) ccache=$(if $(CCACHE),$(CCACHE),off) args=$(QEMU_CONFIGURE_ARGS) cc=$(if $(CCACHE),$(CCACHE) gcc,default) cxx=$(if $(CCACHE),$(CCACHE) g++,default)
+QEMU_STAMP = $(call canonical_path,$(QEMU_BUILD))/.dadao-qemu-config
 
 # Single-line shell snippet, same shape as $(LLVM_CONFIGURE): (re)configure
 # $(QEMU_BUILD) only when the stamped configuration differs.  ccache is passed
 # through the environment variables QEMU's configure reads (CC/CXX); its
 # meson_quote splits `ccache gcc` into ['ccache','gcc'], so no quoting trap.
 # A failing configure aborts before the stamp is written.
-QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/null || { echo "qemu: configuring $(QEMU_BUILD) [$(QEMU_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; mkdir -p $(QEMU_BUILD) && cd $(QEMU_BUILD) && $(if $(CCACHE),CC="$(CCACHE) gcc" CXX="$(CCACHE) g++") $(abspath $(QEMU_SRC))/configure $(QEMU_CONFIGURE_ARGS) || exit 1; echo '$(QEMU_BUILD_CONFIG)' > $(QEMU_STAMP); }
+QEMU_CONFIGURE = echo '$(QEMU_BUILD_CONFIG)' | cmp -s - $(QEMU_STAMP) 2>/dev/null || { echo "qemu: configuring $(QEMU_BUILD) [$(QEMU_BUILD_CONFIG)] (ccache: $(if $(CCACHE),$(CCACHE),off))"; mkdir -p $(QEMU_BUILD) && cd $(QEMU_BUILD) && $(if $(CCACHE),CC="$(CCACHE) gcc" CXX="$(CCACHE) g++") $(call canonical_path,$(QEMU_SRC))/configure $(QEMU_CONFIGURE_ARGS) || exit 1; echo '$(QEMU_BUILD_CONFIG)' > $(QEMU_STAMP); }
 
 _locked-build-qemu: check-manifest
 	@$(call component-enabled,qemu) || { \
@@ -1365,7 +1374,7 @@ _locked-clean-work:
 # 两条排在 `check-temp-dirs` **之前**：它们在 `$DADAO_TMP`（`check_toolchain.py`
 # 默认建任务临时目录）下跑探针，先跑可让该目录 mtime 保持新鲜，避免陈旧临时
 # 目录误报；`check_k0.py`（L2）另行把 DADAO_TMP 指到自己的 scratch。
-_locked-check: check-manifest check-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants check-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-milestone-residue check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-writer-guards check-gate-naming check-temp-dirs check-private-dirs
+_locked-check: check-manifest check-vectors check-spec-drift check-patch-tree check-index-blobs check-asm-list check-asm-list-drift check-asm-prose check-spec-codeblocks check-legality-drift check-legality-invariants check-encoding check-scope check-rule-refs check-fp-contract check-instrinfo check-opcodes-repro check-isa-coverage check-cfx-aliases check-cfx-alias-table check-cfx-vectors check-case-ledger check-tests-index check-inst-headers check-inst-macro-scope check-decodetree-repro check-qemu-forms check-dirs check-root-entries check-no-residue check-manifests-guard check-idl-sync check-idl-parse check-idl-exec-anchor check-spec-refs check-knowledge-refs check-task-number-refs check-milestone-residue check-contracts-dir check-spec-numbering check-spec-changelog check-spec-purity check-spec-cite-targets check-component-changelog check-chipyard-decode check-syscall-abi check-musl-freshness check-builtins-freshness check-milestones-fresh check-archive check-contracts-pending check-contract-relocs check-contract-spec-facts check-run-artifacts check-test-reports check-test-artifacts check-width-sizes check-components check-interface check-code-range check-runner-reap check-semihosting-timebase check-linux-toolchain check-linux-boot-contract check-config-pins check-config-stamps check-writer-guards check-gate-naming check-temp-dirs check-private-dirs
 	@$(PYTHON) sdd/flow/check_issues.py
 	@$(PYTHON) -m compileall -q sdd/flow
 	@echo "repository checks (L1): PASS"
@@ -1430,6 +1439,13 @@ _locked-check-full:
 # encoding table (sdd/data/opcodes.yaml) to exist.
 check-vectors: sdd/data/opcodes.yaml
 	@$(PYTHON) tdd/tools/validate_vectors.py
+
+# 配置戳记路径归一化门控 (L1): LLVM/QEMU 戳记与 configure 源路径用
+# canonical_path（realpath -m）识别真实树；同一构建树经符号链接/worktree
+# 路径访问不重配，配置真变仍重配，未创建目标目录路径仍为规范值。
+# `--self-test` 用 temp Makefile 副本把归一化换回 abspath，要求 FAIL。
+check-config-stamps:
+	@$(PYTHON) sdd/flow/check_config_stamps.py
 
 # 门控/测试目标命名规范门控 (L1): 解析 Makefile 断言 L1 依赖全为 check-*
 # 且非空无重复、顶层无 validate-* 或 *-check、test-* 仅现役白名单、旧名不回潮、
@@ -2422,6 +2438,47 @@ _locked-check-inst-asm:
 	  tail -5 $(INST_ASM_LOG); \
 	  if [ $$rc -ne 0 ]; then echo "check-inst-asm: FAIL (rc=$$rc)"; exit $$rc; fi; \
 	  echo "check-inst-asm: PASS"
+
+# QEMU 单元回归门控（qemu 模块门控成员；按需，不入 L1/L2/L3）：
+# `sim/tests/unit/qemu/` 的 5 个回归探针。系统探针跑 `qemu-system-dadao`
+# （Vast profile：gpf_fragment / ptw_oob / ret_precise），用户态探针跑
+# `qemu-dadao`（pi_futex / sigframe_ra）；判据在各脚本内（guest 退出码 +
+# 断言计数，期望值独立派生自规范），任一失败或缺失二进制 ⇒ ERROR/非零。
+# 前置只要求已存在的安装根二进制（不挂 build），读方由 gate.lock 串行化。
+QEMU_UNIT_PROBES_SYS = check_gpf_fragment check_ptw_oob check_ret_precise
+QEMU_UNIT_PROBES_USER = check_pi_futex check_sigframe_ra
+QEMU_UNIT_WORK = $(TEST_ARTIFACTS_DIR)/qemu/unit-regressions
+QEMU_UNIT_LOG = .work/log/qemu/check-qemu-regressions.log
+_locked-check-qemu-regressions:
+	@mkdir -p .work/log/qemu
+	@test -x $(QEMU_BIN) || { echo "check-qemu-regressions: ERROR: $(QEMU_BIN) not found — run 'make install-host' first"; exit 1; }
+	@test -x $(HOST_TOOLCHAIN_BIN)/qemu-dadao || { echo "check-qemu-regressions: ERROR: $(HOST_TOOLCHAIN_BIN)/qemu-dadao not found — run 'make install-host' first"; exit 1; }
+	@work=$(QEMU_UNIT_WORK)/$$$$; mkdir -p "$$work"; \
+	: > $(QEMU_UNIT_LOG); rc=0; failed=""; \
+	for probe in $(QEMU_UNIT_PROBES_SYS); do \
+	  echo "check-qemu-regressions: [$$probe] qemu-system-dadao"; \
+	  DADAO_TEST_PROFILE=vast $(PYTHON) sim/tests/unit/qemu/$$probe.py \
+	    --qemu $(QEMU_BIN) --work-dir "$$work/$$probe" \
+	    > "$$work/$$probe.log" 2>&1; \
+	  prc=$$?; \
+	  cat "$$work/$$probe.log" >> $(QEMU_UNIT_LOG); \
+	  tail -n 2 "$$work/$$probe.log"; \
+	  if [ $$prc -ne 0 ]; then failed="$$failed $$probe"; rc=$$prc; fi; \
+	done; \
+	for probe in $(QEMU_UNIT_PROBES_USER); do \
+	  echo "check-qemu-regressions: [$$probe] qemu-dadao"; \
+	  $(PYTHON) sim/tests/unit/qemu/$$probe.py \
+	    --qemu $(HOST_TOOLCHAIN_BIN)/qemu-dadao \
+	    --work-dir "$$work/$$probe" \
+	    > "$$work/$$probe.log" 2>&1; \
+	  prc=$$?; \
+	  cat "$$work/$$probe.log" >> $(QEMU_UNIT_LOG); \
+	  tail -n 2 "$$work/$$probe.log"; \
+	  if [ $$prc -ne 0 ]; then failed="$$failed $$probe"; rc=$$prc; fi; \
+	done; \
+	if [ $$rc -ne 0 ]; then echo "check-qemu-regressions: FAIL ($$failed; workdir kept: $$work)"; exit $$rc; fi; \
+	rm -rf "$$work"; \
+	echo "check-qemu-regressions: PASS (5 probes; log $(QEMU_UNIT_LOG))"
 
 # 随机指令流差分冒烟：固定种子 100 例，QEMU system 跑同一份
 # 随机镜像，与 IDL 参考执行器（种子到 QEMU 观测的入口态）按 `seq` 逐字段比；

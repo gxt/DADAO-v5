@@ -95,7 +95,27 @@ else
     cp -a "$src" "$target"/
 fi
 STUB
-    chmod +x "$stub/ssh" "$stub/rsync"
+    cat > "$stub/ldd" <<'STUB'
+#!/usr/bin/env bash
+set -u
+if [ "$#" -lt 1 ]; then
+    echo "ldd: missing file operand" >&2
+    exit 1
+fi
+if [ ! -e "$1" ]; then
+    echo "ldd: $1: No such file or directory" >&2
+    exit 1
+fi
+if [ -n "${STUB_LDD_MISSING:-}" ]; then
+    echo "	libriscv.so => not found"
+fi
+if [ -n "${STUB_LDD_FAIL_RC:-}" ]; then
+    exit "$STUB_LDD_FAIL_RC"
+fi
+echo "	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f0000000000)"
+exit 0
+STUB
+    chmod +x "$stub/ssh" "$stub/rsync" "$stub/ldd"
 
     ST_FAIL=0
     st_check() {
@@ -153,6 +173,27 @@ STUB
     rem_md5=$(md5sum "$root/state/remote/good1/.dadao/tests/bootrom/tiny/bootrom_tiny.bin" 2>/dev/null | cut -d' ' -f1 || true)
     st_check "success:remote-md5" "$loc_md5" "$rem_md5"
     st_check "success:default-dirs" yes "$([ -f "$root/state/remote/good2/.longrace/build/keep.txt" ] && [ -f "$root/state/remote/good2/.dadao/cross-toolchain/bin/keep.txt" ] && echo yes || echo no)"
+    st_check "success:runtime-libs-ok" 4 "$(st_count '  runtime libs OK:')"
+
+    root=$(st_fixture lddsshfail lddbad)
+    st_run lddsshfail "$root" lddbad STUB_ABORT_HOST=lddbad STUB_ABORT_PATTERN=' ldd '
+    st_check "ldd-ssh-fail:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "ldd-ssh-fail:no-PASS" 0 "$(st_count '^sync_node_artifacts: PASS$')"
+    st_check "ldd-ssh-fail:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+    st_check "ldd-ssh-fail:reported" 1 "$(st_count 'runtime libs FAIL: simulator-chipyard.harness-WumingTinyConfig')"
+    st_check "ldd-ssh-fail:no-OK" 0 "$(st_count '  runtime libs OK:')"
+
+    root=$(st_fixture lddmissing lddmiss)
+    st_run lddmissing "$root" lddmiss STUB_LDD_MISSING=1
+    st_check "ldd-missing:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "ldd-missing:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+    st_check "ldd-missing:reported" 2 "$(st_count 'runtime libs FAIL:.*libriscv.so => not found')"
+
+    root=$(st_fixture lddcmdrc lddrc)
+    st_run lddcmdrc "$root" lddrc STUB_LDD_FAIL_RC=2
+    st_check "ldd-cmd-fail:rc-nonzero" nonzero "$([ "$ST_RC" -ne 0 ] && echo nonzero || echo zero)"
+    st_check "ldd-cmd-fail:FAIL" 1 "$(st_count '^sync_node_artifacts: FAIL$')"
+    st_check "ldd-cmd-fail:reported" 2 "$(st_count 'runtime libs FAIL:.*ldd_rc=2')"
 
     root=$(st_fixture sshfail bad,good)
     st_run sshfail "$root" bad,good STUB_ABORT_HOST=bad STUB_ABORT_PATTERN='mkdir -p'
@@ -368,12 +409,18 @@ sync_one() {
         # 节点上必须用本机 env 目录的 LD_LIBRARY_PATH 才能解析。ldd 仍报
         # `not found` ⇒ chipyard 在 guest 跑起来前就以 rc=127 退出，arch 驱动读
         # 到空签名流（`stream truncated: got 0 slots`）。md5 相同不等于能跑。
+        # 探针须区分「ssh/命令失败」与「无缺库」：ssh 断线时无输出不能被当成 OK。
+        # 结束标记与 ldd 退出码一起回传，任一缺失/非零/命中 not found 均判 FAIL。
         for sim in "$CY/sims/verilator/simulator-chipyard.harness-WumingTinyConfig" \
                    "$CY/sims/verilator/simulator-chipyard.harness-WumingVastConfig"; do
-            miss=$(ssh -o BatchMode=yes "$host" \
-                "LD_LIBRARY_PATH='$REMOTE_REPO/$env_rel/riscv-tools/lib:$REMOTE_REPO/$env_rel/lib' ldd '$REMOTE_REPO/$sim' 2>&1 | grep -E 'not found|No such file'" || true)
-            if [ -n "$miss" ]; then
-                echo "  runtime libs FAIL: $(basename "$sim"): $miss"; node_fail=1
+            probe_rc=0
+            probe=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" \
+                "LD_LIBRARY_PATH='$REMOTE_REPO/$env_rel/riscv-tools/lib:$REMOTE_REPO/$env_rel/lib' ldd '$REMOTE_REPO/$sim' 2>&1; printf '\n__LDD_RC=%s\n' \$?" 2>&1) || probe_rc=$?
+            miss=$(printf '%s\n' "$probe" | grep -E 'not found|No such file' || true)
+            ldd_rc=$(printf '%s\n' "$probe" | sed -n 's/^__LDD_RC=\([0-9][0-9]*\)$/\1/p' | tail -n 1)
+            if [ "$probe_rc" != "0" ] || [ -z "$ldd_rc" ] || [ "$ldd_rc" != "0" ] || [ -n "$miss" ]; then
+                detail="${miss:-$(printf '%s\n' "$probe" | head -n 1)}"
+                echo "  runtime libs FAIL: $(basename "$sim"): ssh_rc=$probe_rc ldd_rc=${ldd_rc:-missing} $detail"; node_fail=1
             else
                 echo "  runtime libs OK: $(basename "$sim")"
             fi

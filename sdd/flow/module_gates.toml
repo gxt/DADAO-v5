@@ -10,8 +10,10 @@
 #           test-codegen (llc->llvm-mc->objcopy->qemu), check-instrinfo
 #           (DADAOInstrInfo*.td <-> opcodes.yaml), check-cfx-alias-table
 #           (sdd/data/cfx-aliases.txt == spec projection).
-#   qemu  — check-inst-asm (inst .S, single-platform QEMU via llvm-mc+qemu) and
-#           check-idl (IDL+QEMU, reads $(QEMU_BIN)).
+#   qemu  — check-inst-asm (inst .S, single-platform QEMU via llvm-mc+qemu),
+#           check-idl (IDL+QEMU, reads $(QEMU_BIN)) and check-qemu-regressions
+#           (the five sim/tests/unit/qemu probes: system qemu-system-dadao +
+#           user qemu-dadao, both resolved from the private install root).
 #   gem5  — the two on-demand gem5 gates (decode 264-line assert, Tiny FS
 #           hmon).
 #   chipyard — no standalone per-platform target.  The four-way IDL gem5/
@@ -35,7 +37,7 @@ prereqs = ["build-bootrom"]
 [component.qemu]
 source_component = "qemu"
 build_var = "QEMU_BUILD"
-gates = ["check-inst-asm", "check-idl"]
+gates = ["check-inst-asm", "check-idl", "check-qemu-regressions"]
 prereqs = ["build-bootrom"]
 
 [component.gem5]
