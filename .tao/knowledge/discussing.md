@@ -12,7 +12,7 @@
 
 ## 跨里程碑待裁事项
 
-- **Vast 地址图改造是否立 ADR（来源 `m16-chipyard-007`）**：PA RAM 已改 TileLink 从端口、`+loadmem` 双窗口已实现并沿用；是否立 ADR 及 D1–D3（PA RAM 接入方式 / 外设取舍 / `+loadmem` 双窗口契约）未定。
+- **Vast 地址图改造是否立 ADR（来源 `m16-chipyard-007`；后续 `m20-chipyard-004` 几何重定与 `m22-chipyard-002`/`m22-fpga-002` 已落地）**：当前事实为 PA RAM `[0,1 GiB)` 经 AXI4 `ExtMem`（仿真 `SimDRAM`、FPGA DDR3/MIG，不再用 TileLink 从端口）、BootROM 64 KiB @`0xffff_ffff_0000`、9 个核内 SRAM 按 `(cfxha<<42)|0x3ff_0000_0000`（smon/hmon 64 KiB、其余 7 个 8 KiB）、Vast 外设取舍（CLINT/PLIC 仅移址，debug/EICG/LLC/UART/bus-error/boot-addr/PRCI/tile-reset 去除或挪位）与 `+loadmem` 多窗口/多入口装载契约（`+wuming_loadmem=` 核内窗口 + `+loadmem`/`+loadmem_pa`/`+loadmem_be` PA 窗口）；是否补立 ADR 记录这组 D1–D3 结论未定。
 
 ## 方向（等里程碑）
 
