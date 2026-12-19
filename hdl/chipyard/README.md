@@ -254,7 +254,7 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（带 v5 补�
 
 ## semihosting 应答者
 
-- **通道 = DPI 导出端口**（不是预留 MMIO）。核内 `WumingCoreStub` 命中 `trap <any cfxha>, 0x3FF00+op`（判定只看 `immu18[17:8] == 0x3FF`，与 `cfxha` 无关）时，只把 `(op=immu18[7:0], arg=rb16, ret=rd8, pc=IP)` 抬到 tile 边界并等待一个 64 位标量；**核内没有任何宿主调用**。理由：请求/应答天然同步，无需地址图新增 MMIO 区间与轮询；应答者还要读 guest 内存（字符串/参数块），DPI 桥可像 `+loadmem` 加载器一样自带 TileLink 主端口，MMIO 方案仍需要这条总线且多一层协议。
+- **通道 = DPI 导出端口**（不是预留 MMIO）。核内 `WumingCoreStub` 命中 `trap cfx_hmon, 0x3FF00+op`（判定 `cfxha == 3` 且 `immu18[17:8] == 0x3FF`；其余 cfx/区间按一般 trap 进目标 cfx 向量）时，只把 `(op=immu18[7:0], arg=rb16, ret=rd8, pc=IP)` 抬到 tile 边界并等待一个 64 位标量；**核内没有任何宿主调用**。理由：请求/应答天然同步，无需地址图新增 MMIO 区间与轮询；应答者还要读 guest 内存（字符串/参数块），DPI 桥可像 `+loadmem` 加载器一样自带 TileLink 主端口，MMIO 方案仍需要这条总线且多一层协议。
 - **实现**：`WumingSemi.scala`（LazyModule + TL 读引擎）+ `wuming/vsrc/WumingSemi.v`（DPI 桥）+ `wuming/csrc/WumingSemi.cc`（宿主模型）。应答者与核、加载器共用 tile 的 TL 端口 xbar；返回写 `rd8` 后核自行 `IP += 4`（`sdd/spec/Kaiwu「返回机制」`，无 `escape`）。
 - **服务集（最小 5 个，table-driven）**：`SYS_WRITEC(0x03)` / `SYS_WRITE0(0x04)` / `SYS_WRITE(0x05)` / `SYS_CLOCK(0x10)` / `SYS_EXIT(0x18)`。
   - `SYS_WRITEC`/`SYS_WRITE0` 逐字节写 stdout（不截断、不重编码）；无定义返回值按 gem5/QEMU 约定写 `0xdeadbeef`。
@@ -648,11 +648,13 @@ make check-patch-tree
 - **范围**：`DADAO-12「cfx_time - 全局时间计数器」` 的 `cfx_pmem`（cfxha 32）——寄存器面、DMA 与完成事件；地址图取 `sdd/spec/Kaiwu「核内地址空间划分（测试机约定）」`（SRAM `0x83ff_0000_0000`、内部偏移 `0x3ff_0000_0000`）。
 - **寄存器面**（`gewu`）：`cg8 rc0 pmem_exist`（RO，64 个 PM 区域位图）；`cg12/13/14 rc0–63` 的 `pmem_start/size/attr`（RW）；`cg15 rc0–4` 的 `dma_src/dst/size/ctrl/status`（`dma_size` 只存 30 位；`dma_ctrl` 的 START 自清、DIR/IRQ_EN 读回；`dma_status` 的 BUSY 只读、DONE/ERROR 粘滞 W1C（ERROR 一并清 ERR_CODE）、ERR_CODE one-hot `[15:3]`）。`BUSY=1` 期间 cg15 的写（含 START 与 W1C）被接受但无效果；读不受影响。cg15 其余 rc 与 `cg8 rc1` 保留 ⇒ `CFXREG`。`cfx_pmem` 打开 `commonRows`（`<mode>` 掩码/deleg/cg4/cg5 rc5/cg6），否则 U/S 访问会按两轴规则 fail-closed（`DIV-09`），SBI `PMEM_DMA` 就无法从 smon 调用。
 - **DMA**：`START` 周期做四类校验（`SIZE`（0 或 >2^29）/`CFX_RANGE`/`PA_RANGE`/`PA_FAULT`），失败**不置 BUSY**、只置 ERROR+ERR_CODE；成功则把命令交给 `WumingPmemDma`（tile 的第三个 TL client，`WumingTile.pmemMasterNode`，仅 Vast 创建）。搬运逐字节：源拍按地址取 8 B，目的拍先读、只替换本次传输的字节后整拍写回 ⇒ 非对齐起点/部分拍不破坏邻居字节；PA 侧 RAM 可读可写、BootROM 只可读，其余 PA 归 `PA_FAULT`。总线拒绝/损坏 ⇒ 立即 ERROR（`PA_FAULT`）。
-- **完成投递**：`IRQ_EN=1` 时完成（DONE 或 ERROR）置 `cfx_hart cg9 rc4` 的 bit32（源身份 = 源 cfxha 32，`ADR-0061` D2）；放行由**当前运行模式** monitor 的 `cg8 rc1` bit32 求值，投递时 `src_frame` 位图 = bit32、pending 扣除；与 TIMER 同界时一次进入、`src_frame` 位并集、`excp_async_num` 每次进入 +1（R2：无帧门控、每次进入整体覆盖 `cg9`）。`dma_status` 的 W1C 是源 ack（DONE/ERROR 都清后 pending 落）；事件在 `gewu` 内打一拍（`RegNext`）以避免 `wEn → intr.valid` 组合环。
+- **完成投递**：完成（`DONE` 或 `ERROR`）置 `cfx_pmem cg16 rc17` 的 bit0（事件置位、ack 才清；源身份 = 源 cfxha 32）；放行 = `(pending & ~mask) != 0` 且当前运行模式 monitor 的 `cg15 rc2[32] == 0`；异步进入 `cfx_hart`，`cg15 rc4` = 源集合（含 bit32）、`rc5` = pending 汇总；`cfx_pmem cg16 rc18` W1C 是源 ack（`dma_status` 的 W1C 仍清 DONE/ERROR/ERR_CODE）；事件在 `gewu` 内打一拍（`RegNext`）以避免 `wEn → intr.valid` 组合环。
 - **不回归**：Tiny 不实现 cfx_pmem（`useVM=false`）：无 cfx32 行、无 pmem SRAM/端口/寄存器，`inSpecWindow` 不放行该窗口；cfx_hart 的仲裁由「仅 TIMER」扩到「TIMER|PMEM」，cfx15 三模式与 cfx5 寄存器面、PTW 15 例均不变。
 - **验证**：`tdd/arch/pmem/pmem.S` + `check_pmem.py`（H 85 槽；S/U 各 8 槽）全绿；注入「DMA 不搬运」「完成投 monitor」「pending 记 18」三路均红，`cp`+md5 还原并强制重建后回绿；Tiny `11-cfx` 4/5（`escape_ciii_cfx` 为 `DIV-11` 既有口径）、`01-load-store` 38/38。
 
-## cfx_hart 异步捕获缓冲（R2）：每次进入整体覆盖 + `escape` 不返回
+## cfx_hart 异步捕获缓冲（R2，历史）：每次进入整体覆盖 + `escape` 不返回
+
+> 本节为 R2 阶段历史记录；`cg9`/monitor `cg8 rc1` 与旧 `escape` 帧选择/偏移已被后续版本取代（现行：`cfx_hart cg15`、monitor `cg15 rc2`、源 `cg16`；`escape cfxHA` 单操作数、`imms18` 必须 0），现行口径见本节后的「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：`cg9` 是**进入瞬间的捕获缓冲**（`DADAO-12「cfx_hart - hart management」`/`「异步中断进入与退出」`）；pre-R2 的 `src_frame != 0` 防重入与 `escape` 释放帧语义不适用。
 - **仲裁去帧门控**：删除 `src_frame != 0` 的「只置 pending / 不进入」分支（`io.intr.valid` 只看 `asyncAllowed`）；同一指令边界把 `pending & ~mask` 一次投递并**整体覆盖** `cg9`（`prev_*`/`cause_ip`/`src_frame`），`src_pending` 扣除、`excp_async_num` 每次进入 +1。没有帧活动期、没有 `frame_valid`、没有软件清 `src_frame`。
@@ -661,7 +663,9 @@ make check-patch-tree
 - **不回归**：Tiny 无 cfx_hart，异步模型整体不接线；两轴判权、cfx5/cfx02 探针不变。
 - **验证**：`tdd/arch/hart/cfx15.S` + `check_cfx15.py` 改到 R2（H 74 槽 / U/S 各 34 槽；捕获快照、**覆盖语义**、`escape imms18=2 ⇒ CFXESC` 且 `cg9` 不变、`3`/`4` ⇒ `ILLI`、掩码/pending/ack、RO、三模式）；注入「恢复 `src_frame != 0` 门控」「恢复 `escape imms18=2` 的 cg9 返回」两路均红，`cp`+md5 还原并强制重建后回绿；Tiny `11-cfx`/`01-load-store` 结果字节不变。
 
-## cfx_hart 异步模型修订：cg9 七槽 + 掩码归 monitor + 源位图
+## cfx_hart 异步模型修订：cg9 七槽 + 掩码归 monitor + 源位图（历史）
+
+> 本节为 ADR-0061 阶段历史记录；`cg9`/monitor `cg8 rc1` 与旧 `escape` 帧选择/偏移已被 0.8.1-rc 取代（现行：`cfx_hart cg15`、monitor `cg15 rc2`、源 `cg16`；`escape cfxHA` 单操作数、`imms18` 必须 0），现行口径见「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：`ADR-0061`（Accepted）取代 `ADR-0060` 的 cg9 表、掩码归属与释放语义；上一节的 16 槽/五掩码/`1 << 17` 已**作废**，保留为历史记录。
 - **cg9 = 七槽**（`DADAO-12「cfx_hart - hart management」`）：`rc0 async_prev_run_mode`、`rc1 async_prev_cfx_code`、`rc2 async_cause_ip`（= 提交后的 `rb0`）、`rc3 async_src_frame`（64b，**HW/RO**，位 = 源 cfxha，非 0 = 有效帧）、`rc4 async_src_pending`（64b，**HW/RO**）、`rc5 async_excp_vector`、`rc6 async_switch_run_mode`（固定 supv = 2）；`rc7`–`rc15` reserved ⇒ `CFXREG`。删除 `async_cause_id`、`async_saved_global_intr_mask` 与五个来源掩码；两个位图的**软件写忽略、读回不变、不报异常**。
@@ -672,7 +676,9 @@ make check-patch-tree
 - **不回归**：Tiny 无 cfx_hart，异步模型整体不接线（寄存器面保持旧行为）；cfx3/4/5 的既有行与两轴判权不变。
 - **验证**：`tdd/arch/hart/cfx15.S` + `check_cfx15.py` 改到新模型（H 56 槽 / U/S 各 16 槽；掩码写各自模式 monitor 的 `cg8 rc1` 放行 bit15、七槽逐项、`src_frame`/`src_pending` 只读、ack 后 pending 落）；`tdd/arch/umon/cfx02_regs.S` 的 `cg0`/`cg3 rc4` 改为 `CFXREG` 用例；`mode_entry.S` 移除 monitor-first 异步段（DIV-10 条目删除）；注入「掩码留在 cfx_hart（投递不看 monitor 行）」「pending 位记 17」两路均红，`cp`+md5 还原并强制重建后回绿；Tiny `11-cfx`/`01-load-store` 结果字节不变。
 
-## cfx_hart：cg8 管理 + cg9 异步现场 + TIMER
+## cfx_hart：cg8 管理 + cg9 异步现场 + TIMER（历史）
+
+> 本节为 ADR-0060 阶段历史记录；`cg9` 十六槽布局与旧 `escape` 帧选择位已作废，现行口径见「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：`ADR-0060`（hart-first）的 RTL 落点。`cfx_hart`（cfxha 15）新增 `cg9` 异步现场，`cg8` 的定时器到期后**统一投 cfx_hart 的 supv 单向量**（与当前运行模式无关）。
 - **cg8**（`DADAO-12「cfx_hart - hart management」`）：`rc0 hart_id = 0`、`rc2 cycle`（= 核的 `cycles`，与 `cfx_time_value` 同基准）、`rc3 insn`（退休脉冲计数）、`rc4 timer_cmp`、`rc5 timer_ctrl`（bit0 ENABLE / bit1 IMASK / bit2 ISTATUS 只读）。`rc1`/`rc6`/`rc7` 保留。

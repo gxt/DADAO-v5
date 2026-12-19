@@ -53,10 +53,10 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
 - **B6 执行语义**（`exec/b6.{hh,cc}`，30 条系统/原子/屏障）：
   `swym`（架构 no-op；`N = immu18[11:0]` 为时延参数，总时延 2 + N 拍、执行期间不取中断，
   `immu18[17:12]` SBZ 非零 ⇒ ILLI，`swymHint` 只带 N）；`trap`/
-  `escape`/`cfx2rd`/`cfx2rc`（cfxha 保留 6–14/16–31/33–60 ⇒ ILLI；`escape`
-  合法 `imms18 ∈ {0,1,2}`（bit1 = 帧选择位：0 = `cg5`、1 = `cg9`）、`imms18[17:2]` SBZ、
-  `imms18 = 3` ⇒ ILLI；汇编层 `imms20 ∈ {0,4,8}`，`cg5` 偏移 0/4、`cg9` 偏移恒 0；
-  gem5 模型按旧编码的跟改随实现任务；`cfx2rd/cfx2rc` 未建模组合 ⇒
+  `escape`/`cfx2rd`/`cfx2rc`（cfxha 保留 6–14/16–31/33–60 ⇒ ILLI；`escape cfxHA`
+  单操作数，`imms18` 必须为 0（非 0 ⇒ ILLI），无旧偏移/帧选择位；返回模式/cfx/IP
+  取自当前 cfx 的 `cg5` 出口意图 `rc0`–`rc3`，`rc2` 整字写目标 monitor 的 `cg15 rc2`；
+  目标不得升权/未实现/无 monitor ⇒ `CFXESC`；`cfx2rd/cfx2rc` 未建模组合 ⇒
   CFXREG、`trap` 控制转移 `trapTo`、帧错误 ⇒ CFXESC；`cfx2rd` 目的 `rd0`
   丢弃写不 ILLI）；`fence`（`immu18[17:12]` SBZ、`pred/succ` 六位掩码、
   `cfxha=0` = all cfx、`pred=succ=0` 合法 no-op，`ordering()` 为平台接入点）；
@@ -515,7 +515,7 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
   `MALIGN`=12、`IALIGN`=13；未映射归 `CFXMEM`）；`CFXTRAP`/`CFXESC` 进
   目标/当前 cfx 时用其它 cfx 段 `0x80 | cfxHA`。Tiny 名义 hypv（`bit5:4=11`）。
   SE 仍保持 panic 语义（由 workload 类型判定，不用全局开关）。
-- **semihosting**：`trap <any cfxha>, 0x3FFxx` 短路（不进入向量）；号
+- **semihosting**：`trap cfx_hmon, 0x3FFxx` 短路（不进入向量）；号
   `rd16`、参数块 `rb16`、返回 `rd8`、完成 `IP += 4`；服务集 = 完整 25 个
   （含 `SYS_SYNCCACHE 0x19`，`--dump-semihost-services` 输出 C++ 表实际
   键）；控制台默认 stdout（`--console-out <path>` 可重定向）；`SYS_EXIT`/
@@ -636,12 +636,12 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
   pending / ack；到期**边沿**置 pending bit0，`ENABLE` 0→1 且
   `cfx_time >= cmp` 时立即置位一次。异步源身份 = 源 cfxha（TIMER 15、
   PMEM_DMA 32），**不占 `excp_cause_id`**；源本地 mask 在各自
-  `cg16 rc16`，运行模式 mask 在**当前运行模式 monitor** 的 `cg15 rc3`
+  `cg16 rc16`，运行模式 mask 在**当前运行模式 monitor** 的 `cg15 rc2`
   （复位全 1），进入上限 = `cfx_hart cg15 rc14`（默认 2 ⇒ `hypv` 不被
   异步打断）。`cfx_hart cg15` 是进入瞬间的捕获缓冲（`rc0`–`rc5`，每次
   进入整体覆盖），源 pending **进入不清**、只有源 `cg16 rc18` ack 才清；
   `cg15 rc5` 是源 pending 的实时汇总。每个可进入事件/放行写之后的指令
-  边界把 `(pending & ~源mask)` 且 monitor `cg15 rc3` 放行的源合并成**一次**
+  边界把 `(pending & ~源mask)` 且 monitor `cg15 rc2` 放行的源合并成**一次**
   进入（`excp_async_num` 每次 +1），入口 = `cg15 rc15` 的 supv 单向量
   （`rc14` RW、复位 2），`cause_ip` = 已提交指令之后的 `rb0`；出口意图在
   hart 自己的 `cg5 rc0`–`rc3`，`escape cfxHA` 按它返回（`imms18` 必须 0）。
@@ -716,12 +716,12 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
 
 > 语义真源是 `contract-semihosting`；本节只说明 gem5 侧「guest 怎么调到宿主」。
 
-- **触发**：guest 执行 `trap <任意 cfxha>, 0x3FFxx`（判据只看
-  `immu18[17:8] == 0x3FF`，`cfxha` 任意等效）；gem5 在 **cfx/向量处理之前**
-  短路（`IP += 4`、不进向量），QEMU 同口径。`--semihost off`（默认）或工作
-  负载无 responder 时**该 trap 行为不变**：FS 仍按 `immu18 >= 0x3FF00` ⇒
-  ILLI（tiny 走 `Kaiwu` 退出码、vast 进 monitor），SE 仍落执行核
-  panic（无静默成功桩）。
+- **触发**：guest 执行 `trap cfx_hmon, 0x3FFxx`（判据 = `cfxha == 3`（`cfx_hmon`）
+  且 `immu18[17:8] == 0x3FF`）；非 `cfx_hmon` 或不在该区间按一般 trap 走目标 cfx 向量。
+  gem5 在 **cfx/向量处理之前**短路（`IP += 4`、不进向量），QEMU 同口径。
+  `--semihost off`（默认）或工作负载无 responder 时**该 trap 行为不变**：FS 仍按
+  `cfxha == 3` 且 `immu18 >= 0x3FF00` ⇒ ILLI（tiny 走 `Kaiwu` 退出码、vast 进
+  monitor），SE 仍落执行核 panic（无静默成功桩）。
 - **传参**：服务号 `rd16`、参数块指针 `rb16`、标量返回 `rd8`
   （`contract-semihosting`）；参数块与标量恒 **64 位、大端**，指针为
   **物理地址**（不经页表翻译）。
@@ -778,7 +778,7 @@ python3 sim/tools/gem5/check_b5.py --source .work/source/gem5   # B5 执行断�
 python3 sim/tools/gem5/check_b6.py --source .work/source/gem5   # B6 执行断言（30/30）
 python3 sim/tools/gem5/check_b7.py --source .work/source/gem5   # B7 执行断言 + 3946 条 oracle 差分
 python3 sim/tools/gem5/check_node_escape_intr.py --platforms gem5,qemu --selfcheck
-                                             # 同步异常帧 escape 不改写 monitor cg15 rc3
+                                             # 同步异常帧 escape 不改写 monitor cg15 rc2
                                              # （待迁移；当前探针仍写 reserved 的 cg8 rc1，KNOWN-RED）
 python3 sim/tools/gem5/check_node_tlb_plru.py --gem5 <gem5.opt> --gem5-config <fs.py> \
                                              --source <gem5 源树>

@@ -79,7 +79,7 @@
 | 88 | wyde 移位/轮转/位操作族（shl.w/shr.uw/shr.sw/rol.… | A | 9 | 9 | 18 | 18 | 1.00 |
 | 89 | byte 算术/乘除全套（add.ub…rem.sb） | A/B2/B3 | 21 | 19 | 60 | 60 | 1.00 |
 | 90 | byte 移位/轮转/位操作族（shl.b/shr.ub/shr.sb/rol.… | A | 9 | 9 | 18 | 18 | 1.00 |
-| 91 | trap（semihosting，immu18[17:8]==0x3FF） | F | 1 | 0 | 0 | 0 | — |
+| 91 | trap（semihosting，cfxha==3 且 immu18[17:8]==0x3FF） | F | 1 | 0 | 0 | 0 | — |
 | 92 | trap cfx3（其它 immu18） | G2 | 1 | 0 | 0 | 0 | — |
 | 93 | trap 到保留/未实现 cfx ⇒ ILLI 进 hmon | G1 | 1 | 0 | 0 | 0 | — |
 | 94 | escape cfx3（旧编码形 [cause_ip, 0/4] 实测） | G3 | 1 | 0 | 0 | 0 | — |

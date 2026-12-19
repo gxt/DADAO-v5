@@ -88,7 +88,7 @@
 | 09 | wyde 移位/轮转/位操作族（`shl.w`/`shr.uw`/`shr.sw`/`rol.w`/`rev.w`） | A | 2 | 实测 |
 | 10 | byte 算术/乘除全套（`add.ub`…`rem.sb`） | A/B2/B3 | 1 / 1 / 9 | 实测 |
 | 10 | byte 移位/轮转/位操作族（`shl.b`/`shr.ub`/`shr.sb`/`rol.b`/`rev.b`） | A | 2 | 实测 |
-| 11 | `trap`（semihosting，`immu18[17:8]==0x3FF`） | F | 2 + 变长 | 实测（本 harness 一次 `SYS_WRITEC` 11 拍，见 §5） |
+| 11 | `trap`（semihosting，`cfxha==3` 且 `immu18[17:8]==0x3FF`） | F | 2 + 变长 | 实测（本 harness 一次 `SYS_WRITEC` 11 拍，见 §5） |
 | 11 | `trap cfx3`（其它 `immu18`） | G2 | 3–4 | 实测（exec 成本 3，目标取指另计） |
 | 11 | `trap` 到保留/未实现 cfx ⇒ ILLI 进 hmon | G1 | 3–4 | 实测（exec 成本 3） |
 | 11 | `escape cfx3`（旧编码形 `[cause_ip, 0\|4]` 实测） | G3 | 2–3 | 实测（重定向取指另计，见 §5） |
