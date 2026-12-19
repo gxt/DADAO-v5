@@ -12,12 +12,12 @@
 ## 背景
 
 - `m24-llvm-007`（通用聚合返回按每 bank K=8 寄存器承载）、`m24-llvm-008`（栈重对齐/帧指针间接尾调用/sret 尾调用等复审修复）、`m24-toolchain-004/005`（musl TLS/栈最小值与 `PTHREAD_STACK_MIN=64KiB` 可用栈 + MemRAS 口径）、`m24-qemu-006`（QEMU PI futex/SRAM）、`m24-gem5-011`（gem5 FP 下溢 after-rounding、LR/SC 写内存清保留、prctl 子集）、`m24-chipyard-010/011/012/013`（GewuCache BRAM 单写口、RTL FP 下溢、页表物理访问 `PTWFAULT+PTWACCERR`、RTL 注释清理）等已合入 master 并 replay 共享源树（llvm/musl/qemu/gem5/chipyard 均 `--source-state` content=OK），但共享安装根 clang/ld.lld/llc、qemu 二进制、gem5 构建产物、chipyard Vast/Tiny 生成物与下游 musl/picolibc/BusyBox/bootrom/内核产物仍为旧代码；按 `Process-01` 与 LLVM ABI 修复合入后全链重建口径，需刷新安装根、重编 qemu/gem5 与 chipyard Vast/Tiny 验证、重建 musl 静态+共享/picolibc/BusyBox/bootrom/内核并回归（含 `m24-llvm-007/008` 新向量、`check_pi_futex`/`check_sram_oob` 等新 QEMU 回归、`m24-toolchain-005` 线程栈/`PTHREAD_STACK_MIN=64KiB` 验证、gem5 FP/LR/SC 与 chipyard PTWACCERR/RTL 注释清理后的重放校验）。
-- `m24-infra-027` 启动的 longrace run1 仍在后台运行（使用共享安装根与共享产物）；在长跑运行中替换共享安装根会干扰在跑评测，故先等长跑结束（记录 EXIT/报告，红项按规则分诊/立任务），再执行重建与节点同步。
+- `m24-infra-027` 启动的 longrace run1 已于 2026-12-19 17:11 结束：`EXIT=0`，报告目录 `.dadao/tests/longrace/2026-12-19-08`；`PASS (26 member(s) green; BUDGET_OVER; timeout=2)`（总墙钟 32823.317s > 预算 28800s）；无 FAIL 成员，2 个 TIMEOUT 为 `user-gem5-se-minor:llvm-ts`（8 例）与 `user-gem5-se-minor:ansibench`（2 例）连续 32400s 被截断，属 gem5 Minor 速度/超时预算已知观测（2026-12-18-08 同 3 成员 TIMEOUT），按 `m24-infra-027` 记录属观测非红项；7 个 noted（EXCLUDED/NOT-APPLICABLE/BLOCKED）非红；`liveness: worker_dead=0 node_unreachable=0 heartbeat_lost=0`，preflight/sync rc=0；可在本任务记录分诊后执行重建与节点同步。
 - `m24-infra-027` 记录遗留：longrace 结束后需补一次 `sync_node_repo.sh` 使 7 节点 HEAD 与 master 一致（当前节点 `5700602db`，落后多个文档/工具/LLVM 补丁提交）。
 
 ## 目标 / 范围
 
-1. 等待 longrace run1 结束：读取 EXIT 与 `.dadao/tests/longrace/2026-12-19-*` 报告，记录通过/失败/TIMEOUT 成员；若有红项，按 `AGENTS.md §4` 当日立任务或在本任务内修（仅当根因简单且明确属本任务范围，否则立新任务）。**不得在 EXIT 生成前执行 install-host**。
+1. longrace run1 已结束（`EXIT=0`，报告 `.dadao/tests/longrace/2026-12-19-08`）：读取报告复核通过/失败/TIMEOUT 成员并记录分诊结论（已知 2 个 gem5 Minor TIMEOUT 属观测）；若复核发现新红项，按 `AGENTS.md §4` 当日立任务或在本任务内修（仅当根因简单且明确属本任务范围，否则立新任务）。
 2. 节点同步：`sdd/flow/sync_node_repo.sh` 同步 7 节点到当前 master，核 `head=master`、`dirty=0`、无 `[fail]`；复核 `preflight_nodes_source_state` 无 FAIL（期望计数现场派生），必要冒烟（不改节点仓库外内容）。
 3. 共享工具链重建：
    - `make install-host JOBS=32`（llvm-008 后 clang/llc/ld.lld/llvm-mc/llvm-lit 等，核 build-tree == install-root md5/build-id，`check_install_tools.py` 全 PASS，`llvm-lit --version` 正常且 launcher `main()`）；重建共享 QEMU（`build-qemu` 及安装根副本，核 `.work/build/qemu` 与 `.dadao/cross-toolchain/bin` 下 qemu 二进制一致）；重建共享 gem5（按 `sim/gem5` 既有构建口径，核二进制/依赖真实产物）；重建/验证共享 chipyard 生成物（`WumingVastConfig`/`WumingTinyConfig` `make verilog`，核 `%Error=0`、RTL 注释清理/PTWACCERR 生效）；
