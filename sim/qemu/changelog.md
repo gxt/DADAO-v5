@@ -598,3 +598,7 @@
 - **2026-12-19 `m24-qemu-003`**
   - 摘要：**linux-user 带新栈 `CLONE_THREAD` 子线程初始化 `ra0`/MemRAS（审查 #20）**。`linux-user/dadao/target_cpu.h`：`cpu_clone_regs_child` 在 `newsp != 0 && (flags & CLONE_THREAD)` 时按 `sp_top = newsp + 0x10010`（64 KiB MemRAS + 16 字节 `func`/`arg` 槽；`spec/DADAO-21「线程栈与 MemRAS」`、`contract-abi.md「进程与线程初始上下文（Kaiwu-Vast Linux）」`）设置 `ra0 = (sp_top - 8) & 0x0000FFFFFFFFFFFF`（`RACNT = 0`、`ra0[63:54] = 0`）、`ra1`–`ra63` 清 0、`ras_base = 0`，并在 `sp_top - 8` 槽所在页可写时写大端 0 哨兵；fork、vfork 与不带 `CLONE_THREAD` 的 `clone` 保持复制父 `ra`，父线程与 `CLONE_SETTLS` 行为不变。补丁 1 份改（`linux-user/dadao/target_cpu.h.patch`），`series` 72 不变。
   - 执行者：engineer
+
+- **2026-12-19 `m24-qemu-006`**
+  - 摘要：**修复 QEMU 复审 PI futex 等待者丢唤醒（审查 #46 回归）与 8 KiB SRAM 越界被同页映射掩盖（审查 #22）**。`linux-user/syscall.c`：`do_futex_pi` 记录本线程是否走过等待路径，等待过的线程重新拿锁时在锁字中置 `FUTEX_WAITERS`（解锁清锁字后只 `FUTEX_WAKE` 1；不模拟优先级继承的既有声明不变），使用户态解锁不会因缺等待者位跳过 `FUTEX_UNLOCK_PI` 而丢唤醒。`target/dadao/helper.c`：新增 `dadao_small_region_fill_size()`，核心 SRAM/BootROM 小于 `TARGET_PAGE_SIZE`（64 KiB）时按真实大小（核心 SRAM/BootROM 8 KiB）填 QEMU TLB 子页（复用 GPF 小页的重入 `tlb_fill` 机制），热/冷越界均报 `CFXMEM`，64 KiB SRAM 与超页保持整页填充。增强 `sim/tests/unit/qemu/check_pi_futex.py`（2/3 等待者经 `pthread_mutex_unlock` 链式获取）并新增 `sim/tests/unit/qemu/check_sram_oob.py`（cold/warm 读写 + in-range）。补丁 2 份改（`linux-user/syscall.c.patch`、`target/dadao/helper.c.patch`），`series` 72 不变。
+  - 执行者：engineer

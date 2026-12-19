@@ -1,9 +1,9 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..cb33c23
+index 0000000..624922c
 --- /dev/null
 +++ b/target/dadao/helper.c
-@@ -0,0 +1,4851 @@
+@@ -0,0 +1,4864 @@
 +/*
 + * DADAO CPU helpers for QEMU
 + *
@@ -427,6 +427,17 @@ index 0000000..cb33c23
 +        return 1u << DADAO_PAGE_SHIFT_FRAG;
 +    }
 +    return TARGET_PAGE_SIZE;
++}
++
++/*
++ * Fill size for a profile-backed region (core SRAM / BootROM).  A region
++ * smaller than TARGET_PAGE_SIZE (8 KiB) is filled at its real size so QEMU
++ * re-enters tlb_fill on every access and the next address in the same 64 KiB
++ * page is range-checked instead of coming from the cached page fill.
++ */
++static vaddr dadao_small_region_fill_size(uint64_t size)
++{
++    return size < TARGET_PAGE_SIZE ? (vaddr)size : TARGET_PAGE_SIZE;
 +}
 +
 +/* ── shadow D-cache data path (contract-cache CACHE-05/27/30) ──
@@ -1182,6 +1193,7 @@ index 0000000..cb33c23
 +                        (off - DADAO_SRAM_CFX_OFFSET);
 +                prot = PAGE_READ | PAGE_WRITE |
 +                       (sram->executable ? PAGE_EXEC : 0);
++                fill_size = dadao_small_region_fill_size(sram->size);
 +                goto map;
 +            }
 +            if (cfxha != DADAO_CFXHA_MEM && cfxha != DADAO_CFXHA_POWER) {
@@ -1347,6 +1359,7 @@ index 0000000..cb33c23
 +        }
 +        prot = PAGE_READ | PAGE_EXEC;
 +        paddr = addr;
++        fill_size = dadao_small_region_fill_size(prof->rom_size);
 +        goto map;
 +    }
 +

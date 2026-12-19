@@ -133,6 +133,87 @@ static void reset_waiter(void)
     waiter_owner_ok = 0;
 }
 
+/* pthread PI mutex contention: every waiter must acquire and release through
+ * pthread_mutex_unlock (the musl fast-path unlock only skips FUTEX_UNLOCK_PI
+ * while the futex word has no WAITERS bit). */
+struct pi_mtx_case {
+    pthread_mutex_t m;
+    volatile int ready;
+    volatile int got;
+};
+
+static void *pi_mtx_worker(void *arg)
+{
+    struct pi_mtx_case *c = (struct pi_mtx_case *)arg;
+    __atomic_fetch_add(&c->ready, 1, __ATOMIC_SEQ_CST);
+    if (pthread_mutex_lock(&c->m) == 0) {
+        __atomic_fetch_add(&c->got, 1, __ATOMIC_SEQ_CST);
+        pthread_mutex_unlock(&c->m);
+    }
+    return 0;
+}
+
+static void run_pi_mtx_case(const char *tag, struct pi_mtx_case *c, int nw)
+{
+    pthread_mutexattr_t attr;
+    pthread_t th[4];
+    char name[64];
+    int created = 0, e;
+    long end;
+
+    c->ready = 0;
+    c->got = 0;
+    e = pthread_mutexattr_init(&attr);
+    check("pi_mtx.attr-init", e == 0, 0, e);
+    e = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+    check("pi_mtx.setprotocol", e == 0, 0, e);
+    e = pthread_mutex_init(&c->m, &attr);
+    check("pi_mtx.init", e == 0, 0, e);
+    pthread_mutexattr_destroy(&attr);
+    e = pthread_mutex_lock(&c->m);
+    check("pi_mtx.owner-lock", e == 0, 0, e);
+    for (int i = 0; i < nw; i++) {
+        if (pthread_create(&th[i], 0, pi_mtx_worker, c) == 0) {
+            pthread_detach(th[i]);
+            created++;
+        }
+    }
+    check("pi_mtx.created", created == nw, nw, created);
+    end = now_ms() + 2000;
+    while (now_ms() < end &&
+           __atomic_load_n(&c->ready, __ATOMIC_SEQ_CST) < nw) {
+        struct timespec ts = {0, 1000000L};
+        nanosleep(&ts, 0);
+    }
+    check("pi_mtx.waiters-ready", c->ready == nw, nw, c->ready);
+    /* Wait until the futex word carries WAITERS, then let the remaining
+     * waiters queue up before the owner releases the lock.  In musl the
+     * mutex's PI futex word is the second 32-bit word of pthread_mutex_t
+     * (_m_lock at __u.__vi[1]). */
+    end = now_ms() + 2000;
+    while (now_ms() < end) {
+        uint32_t w = ((volatile uint32_t *)&c->m)[1];
+        if (w & FUTEX_WAITERS)
+            break;
+        struct timespec ts = {0, 1000000L};
+        nanosleep(&ts, 0);
+    }
+    {
+        struct timespec settle = {0, 100000000L};
+        nanosleep(&settle, 0);
+    }
+    e = pthread_mutex_unlock(&c->m);
+    check("pi_mtx.owner-unlock", e == 0, 0, e);
+    end = now_ms() + 3000;
+    while (now_ms() < end && __atomic_load_n(&c->got, __ATOMIC_SEQ_CST) < nw) {
+        struct timespec ts = {0, 1000000L};
+        nanosleep(&ts, 0);
+    }
+    int got = __atomic_load_n(&c->got, __ATOMIC_SEQ_CST);
+    snprintf(name, sizeof name, "pi_mtx.%s.all-acquired", tag);
+    check(name, got == nw, nw, got);
+}
+
 int main(int argc, char **argv)
 {
     long priv = (argc > 1 && strcmp(argv[1], "shared") == 0)
@@ -251,6 +332,13 @@ int main(int argc, char **argv)
           (uint32_t)mtid, raw);
     r = f_futex(&pi_word, FUTEX_UNLOCK_PI | priv, 0, 0, 0, 0);
     check("timeout.unlock", r == 0, 0, r);
+
+    /* pthread PI mutex: 2 and 3 waiters must all acquire/release */
+    {
+        static struct pi_mtx_case c2, c3;
+        run_pi_mtx_case("w2", &c2, 2);
+        run_pi_mtx_case("w3", &c3, 3);
+    }
 
     printf("SUMMARY checks=%d fails=%d\n", checks, fails);
     return fails ? 1 : 0;

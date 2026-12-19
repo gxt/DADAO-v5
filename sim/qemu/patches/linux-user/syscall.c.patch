@@ -1,5 +1,5 @@
 diff --git a/linux-user/syscall.c b/linux-user/syscall.c
-index cfa68df..42f25de 100644
+index cfa68df..bedd44e 100644
 --- a/linux-user/syscall.c
 +++ b/linux-user/syscall.c
 @@ -1767,7 +1767,10 @@ static inline abi_long host_to_target_sockaddr(abi_ulong target_addr,
@@ -92,7 +92,7 @@ index cfa68df..42f25de 100644
      unlock_user_struct(target_shminfo, target_addr, 1);
      return 0;
  }
-@@ -8212,6 +8234,197 @@ static int do_safe_futex(int *uaddr, int op, int val,
+@@ -8212,6 +8234,204 @@ static int do_safe_futex(int *uaddr, int op, int val,
      return -TARGET_ENOSYS;
  }
  
@@ -110,7 +110,10 @@ index cfa68df..42f25de 100644
 + *     compare-exchange;
 + *   - waiting uses the host plain FUTEX_WAIT_BITSET / FUTEX_WAKE on the same
 + *     address, whose expected value is converted (tswap32) and which never
-+ *     modifies the guest word.
++ *     modifies the guest word;
++ *   - a thread that went through the wait path acquires with FUTEX_WAITERS
++ *     set, because a userspace unlock skips FUTEX_UNLOCK_PI while the word
++ *     lacks the bit and would drop the remaining waiters.
 + * Scope: LOCK_PI, LOCK_PI2, TRYLOCK_PI, UNLOCK_PI.  FUTEX_WAIT_REQUEUE_PI and
 + * FUTEX_CMP_REQUEUE_PI are not issued by musl's PI mutexes and are left alone.
 + */
@@ -172,6 +175,7 @@ index cfa68df..42f25de 100644
 +    uint32_t my_tid = (uint32_t)sys_gettid();
 +    int priv = op & FUTEX_PRIVATE_FLAG;
 +    uint32_t uval;
++    bool waited = false;
 +    int err;
 +
 +    if (uaddr & (sizeof(uint32_t) - 1)) {
@@ -215,7 +219,8 @@ index cfa68df..42f25de 100644
 +        tid = uval & PI_FUTEX_TID_MASK;
 +        if (tid == 0) {
 +            newv = my_tid |
-+                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED));
++                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED)) |
++                   (waited ? PI_FUTEX_WAITERS : 0);
 +            err = pi_futex_cas_word(uaddr, uval, newv, &ok);
 +            if (err) {
 +                return err;
@@ -232,7 +237,8 @@ index cfa68df..42f25de 100644
 +            /* Stale state left by a dead owner: take it, keeping the flag so
 +             * the caller's trylock reports EOWNERDEAD (Linux PI futex ABI). */
 +            newv = my_tid |
-+                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED));
++                   (uval & (PI_FUTEX_WAITERS | PI_FUTEX_OWNER_DIED)) |
++                   (waited ? PI_FUTEX_WAITERS : 0);
 +            err = pi_futex_cas_word(uaddr, uval, newv, &ok);
 +            if (err) {
 +                return err;
@@ -270,6 +276,7 @@ index cfa68df..42f25de 100644
 +                (base_op == FUTEX_LOCK_PI2 && (op & FUTEX_CLOCK_REALTIME))) {
 +                wait_op |= FUTEX_CLOCK_REALTIME;
 +            }
++            waited = true;
 +            ret = do_safe_futex((int *)g2h(cpu, uaddr), wait_op,
 +                                (int)tswap32(uval), pts, NULL,
 +                                (int)PI_FUTEX_BITSET_ANY);
@@ -290,7 +297,7 @@ index cfa68df..42f25de 100644
  /* ??? Using host futex calls even when target atomic operations
     are not really atomic probably breaks things.  However implementing
     futexes locally would make futexes shared between multiple processes
-@@ -8281,6 +8494,12 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
+@@ -8281,6 +8501,12 @@ static int do_futex(CPUState *cpu, bool time64, target_ulong uaddr,
              return -TARGET_EFAULT;
          }
      }
@@ -303,7 +310,7 @@ index cfa68df..42f25de 100644
      return do_safe_futex(g2h(cpu, uaddr), op, val, pts, haddr2, val3);
  }
  #endif
-@@ -9378,7 +9597,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
+@@ -9378,7 +9604,7 @@ static int do_getdents64(abi_long dirfd, abi_long arg2, abi_long count)
  }
  #endif /* TARGET_NR_getdents64 */
  
@@ -312,7 +319,7 @@ index cfa68df..42f25de 100644
  
  #define RISCV_HWPROBE_KEY_MVENDORID     0
  #define RISCV_HWPROBE_KEY_MARCHID       1
-@@ -10973,11 +11192,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10973,11 +11199,24 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              /*
               * If we just passed through resource limit settings for memory then
               * they would also apply to QEMU's own allocations, and QEMU will
@@ -341,7 +348,7 @@ index cfa68df..42f25de 100644
              if (resource != RLIMIT_AS &&
                  resource != RLIMIT_DATA &&
                  resource != RLIMIT_STACK) {
-@@ -10993,6 +11225,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -10993,6 +11232,18 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
              int resource = target_to_host_resource(arg1);
              struct target_rlimit *target_rlim;
              struct rlimit rlim;
@@ -360,7 +367,7 @@ index cfa68df..42f25de 100644
  
              ret = get_errno(getrlimit(resource, &rlim));
              if (!is_error(ret)) {
-@@ -13550,6 +13794,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13550,6 +13801,59 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
                           target_to_host_signal(arg3)));
  
  #ifdef TARGET_NR_set_robust_list
@@ -420,7 +427,7 @@ index cfa68df..42f25de 100644
      case TARGET_NR_set_robust_list:
      case TARGET_NR_get_robust_list:
          /* The ABI for supporting robust futexes has userspace pass
-@@ -13566,6 +13863,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -13566,6 +13870,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
           */
          return -TARGET_ENOSYS;
  #endif
@@ -428,7 +435,7 @@ index cfa68df..42f25de 100644
  
  #if defined(TARGET_NR_utimensat)
      case TARGET_NR_utimensat:
-@@ -14059,6 +14357,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14059,6 +14364,51 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          struct target_rlimit64 *target_rnew, *target_rold;
          struct host_rlimit64 rnew, rold, *rnewp = 0;
          int resource = target_to_host_resource(arg2);
@@ -480,7 +487,7 @@ index cfa68df..42f25de 100644
  
          if (arg3 && (resource != RLIMIT_AS &&
                       resource != RLIMIT_DATA &&
-@@ -14477,10 +14820,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+@@ -14477,10 +14827,23 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          return ret;
  #endif
  
