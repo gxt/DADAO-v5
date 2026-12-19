@@ -1,9 +1,9 @@
 diff --git a/arch/dadao/pthread_arch.h b/arch/dadao/pthread_arch.h
 new file mode 100644
-index 0000000..336b59a
+index 0000000..555e98a
 --- /dev/null
 +++ b/arch/dadao/pthread_arch.h
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,64 @@
 +/*
 + * DADAO thread pointer.
 + *
@@ -68,10 +68,3 @@ index 0000000..336b59a
 +
 +#define MC_PC rb[0]
 +
-+/*
-+ * Top 64 KiB of every thread stack mapping below sp_top is reserved as the
-+ * thread's MemRAS (spec/DADAO-21 ABI「进程与线程初始上下文」,
-+ * contract-abi.md「进程与线程初始上下文（Kaiwu-Vast Linux）」).  It is RW,
-+ * zero-initialised, and moves with sp_top (including stack randomisation).
-+ */
-+#define PTHREAD_MEMRAS_SIZE 0x10000

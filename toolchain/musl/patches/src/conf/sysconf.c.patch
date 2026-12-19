@@ -1,0 +1,30 @@
+diff --git a/src/conf/sysconf.c b/src/conf/sysconf.c
+index 8dd5c72..64c3b77 100644
+--- a/src/conf/sysconf.c
++++ b/src/conf/sysconf.c
+@@ -22,6 +22,7 @@
+ #define JT_DELAYTIMER_MAX JT(11)
+ #define JT_MINSIGSTKSZ JT(12)
+ #define JT_SIGSTKSZ JT(13)
++#define JT_THREAD_STACK_MIN JT(14)
+ 
+ #define RLIM(x) (-32768|(RLIMIT_ ## x))
+ 
+@@ -88,7 +89,7 @@ long sysconf(int name)
+ 		[_SC_TTY_NAME_MAX] = TTY_NAME_MAX,
+ 		[_SC_THREAD_DESTRUCTOR_ITERATIONS] = PTHREAD_DESTRUCTOR_ITERATIONS,
+ 		[_SC_THREAD_KEYS_MAX] = PTHREAD_KEYS_MAX,
+-		[_SC_THREAD_STACK_MIN] = PTHREAD_STACK_MIN,
++		[_SC_THREAD_STACK_MIN] = JT_THREAD_STACK_MIN,
+ 		[_SC_THREAD_THREADS_MAX] = -1,
+ 		[_SC_THREAD_ATTR_STACKADDR] = VER,
+ 		[_SC_THREAD_ATTR_STACKSIZE] = VER,
+@@ -199,6 +200,8 @@ long sysconf(int name)
+ 		return SEM_VALUE_MAX;
+ 	case JT_DELAYTIMER_MAX & 255:
+ 		return DELAYTIMER_MAX;
++	case JT_THREAD_STACK_MIN & 255:
++		return PTHREAD_STACK_MIN;
+ 	case JT_NPROCESSORS_CONF & 255:
+ 	case JT_NPROCESSORS_ONLN & 255: ;
+ 		unsigned char set[128] = {1};

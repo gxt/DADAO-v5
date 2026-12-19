@@ -12,7 +12,9 @@ arch/dadao/pthread_arch.h.patch
 arch/dadao/reloc.h.patch
 arch/dadao/syscall_arch.h.patch
 configure.patch
+include/limits.h.patch
 ldso/dlstart.c.patch
+src/conf/sysconf.c.patch
 src/fcntl/fcntl.c.patch
 src/ipc/semctl.c.patch
 src/linux/prctl.c.patch
