@@ -8,6 +8,7 @@
 
 ## M24 待裁事项
 
+- **通用聚合返回容量口径（`m24-llvm-006` 审查观察，待裁/待立任务）**：混合聚合 `struct { double a[4]; long b[4]; void *c[4]; }`（96B，按 bank 计 4+4+4 槽，各 bank ≤K=8）当前被前端 `MaxAggregateBits=64B` 总阈值降为 sret（caller/callee 一致、非 ABI 错配）；`contract-abi.md` §6.1 / `DADAO-21` §3.4.3 的聚合返回口径为「每 bank 至多 8、超出才 sret」，两者是否需统一（改实现/补契约测试或修订口径）待用户裁定，超出 `m24-llvm-006` HFA/i128/sret 范围。
 
 ## 跨里程碑待裁事项
 
