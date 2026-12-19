@@ -1,0 +1,33 @@
+# Aggregate return classification for padding, bit-fields and unions
+# (DADAO-21 aggregate return, contract-abi.md aggregate return).
+#
+# The C + hand-written assembly probe vector is the independent oracle: the
+# expected return registers are derived from the C declarations (padding
+# skipped, named bit-fields as members, unions as RD blocks, 16-byte even/odd
+# pairs, K=8 per bank).  The program is compiled and run at -O0/-O1/-O2.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -S -emit-llvm %e2e_dir/abi_return_padding_bitfield_union.c -o %t.ll
+# RUN: %FileCheck %s --check-prefix=IR < %t.ll
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/abi_return_padding_bitfield_union.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O1 -c %e2e_dir/abi_return_padding_bitfield_union.c -o %t.o1.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/abi_return_padding_bitfield_union.c -o %t.o2.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/abi_return_padding_bitfield_union_probe.s -o %t.probe.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o %t.probe.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o1.o %t.probe.o -o %t.o1.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o %t.probe.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o1.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic
+
+# Direct returns use the flat register-value tuple; the >64 B union and the
+# nine-member padded struct use hidden sret.
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_pad8(
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_pad16(
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_bf(
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_umix(
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_u64(
+# IR: define dso_local void @ret_u72(ptr {{.*}}sret(%union.U72)
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_mixed(
+# IR-LABEL: define dso_local %dadao.ret{{.*}}@ret_pairpad(
+# IR: define dso_local void @ret_ninepad(ptr {{.*}}sret(%struct.NinePad)

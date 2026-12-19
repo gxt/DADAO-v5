@@ -335,6 +335,7 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 - **返回寄存器**：整数 `rd8`、指针 `rb8`、浮点 `rf8`（各 bank 低编号区 `rd8–rd15` / `rb8–rb15` / `rf8–rf15`），**与参数寄存器区（`rd16–rd31` / `rb16–rb31` / `rf16–rf31`）不重叠**。[DADAO-21 §返回值]
 - **顺序（ABI 可观测语义）**：多返回值 / 聚合按**声明顺序**依次占用返回寄存器，各 bank **独立、自 8 递增**：第 1 个 → `rd8`（整数）/`rb8`（指针）/`rf8`（浮点），第 2 个 → `rd9`/`rb9`/`rf9`，依次类推。例：`(int x, int y, double* p)` ⇒ `x=rd8`、`y=rd9`、`p=rb8`；`(int a, double* p, float f)` ⇒ `a=rd8`、`p=rb8`、`f=rf8`。[DADAO-21 §返回值 §多返回值]
 - **容量口径（K=8，每 bank 计数）**：任一 bank 的返回值占用**至多 8 个**（`rd8–rd15` / `rb8–rb15` / `rf8–rf15`）；**任一 bank 超过 8 个**，或无法用该规则承载 ⇒ **`sret`（隐藏指针）**。原「聚合总大小 ≤2 字 / >2 字（>64 位）」阈值表述**以本「每 bank K=8 计数」为准**（用户 2026-10-09 裁定「K=8」「最多 8 个寄存器」）。[DADAO-21 §返回值 §多返回值][DADAO-21 §返回值 §聚合类型返回值]
+- **聚合成员 / 填充 / 位域 / union 口径**：聚合返回按 **C 声明顺序**展开为返回槽序列；struct/array 递归遍历成员，编译器插入的填充（对齐空洞与尾部填充）不是成员、不占槽；指针→RB、`float`/`double`→RF、整数/枚举→RD；具名位域按声明类型作为一个成员占对应 bank 槽（槽值为该位域的声明类型值，窄位域按声明类型的符号性符号/零扩展），匿名/零宽位域不占槽；union 不展开，按 `sizeof(T)` 向上取整 8 字节块全部占 RD 槽（每块 1 槽，末块未覆盖字节以 0 填充），`sizeof(T) > 64`（超 8 块）用 sret；16 字节标量（`long double`/`__float128`、`__int128`/`unsigned __int128`）仍按偶-奇配对规则占两个连续槽。[DADAO-21 §返回值 §聚合类型返回值]
 - **`sret` 隐藏指针位置**：作为**隐藏的第一个地址参数**经 **`rb16`** 传入 callee；callee 将返回值写入 `sret_ptr` 指向的地址，返回时 **`rb16` 仍保存该地址**供 caller 读取（⇒ 该隐藏参数占用 `rb16`，后续地址参数自 **`rb17`** 起计数）。[DADAO-21 §返回值 §聚合类型返回值]
 
 ### §6.2 red zone（128B）（原 #2）
@@ -390,6 +391,7 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 
 ## 附录 B：变更记录（版本不变）
 
+- **版本仍 0.9.5**：§6.1 明确聚合返回的成员遍历口径——struct/array 按 C 声明顺序递归展开并跳过编译器填充；具名位域按声明类型作为成员占对应 bank 槽，匿名/零宽位域不占槽；union 不展开，按 `sizeof(T)` 向上取整 8 字节块全部进 RD（≤ 64 字节），> 64 字节用 sret；保留每 bank K=8、16 字节值偶-奇配对与 sret 规则；与 `DADAO-21 §3.4.3` 同步。[DADAO-21 §返回值 §聚合类型返回值]
 - **版本仍 0.9.5**：§1.7/§4.2/§6.4 同步 `long double` = IEEE binary128（16 字节、16 字节对齐；`LDBL_MANT_DIG` = 113、`LDBL_MAX_EXP` = 16384、`DECIMAL_DIG` = 36；目标预定义 `__SIZEOF_LONG_DOUBLE__` = 16、`__LDBL_MANT_DIG__` = 113、`__LDBL_MAX_EXP__` = 16384）与 `align > 8` 通用聚合 / HPA 寄存器槽自偶号槽起（跳过奇号槽）规则；与 `DADAO-21 §数据表示 §Fundamental Types`/`§传参 §聚合类型参数`/`§传参 §栈溢出规则` 同步。[DADAO-21 §数据表示 §Fundamental Types][DADAO-21 §传参 §聚合类型参数][DADAO-21 §传参 §栈溢出规则]
 - **版本仍 0.9.5**：§2.4 明确线程栈最小尺寸与可用栈——栈顶 64 KiB 为 MemRAS（不属可用栈）、最小可用栈 `PTHREAD_STACK_MIN` = 64 KiB（普通页大小）、默认分配在可用栈之外另加 MemRAS/元数据/guard、`pthread_attr_setstack` 自定义整块区域至少 128 KiB 且 `sp_top = addr+size` 16 字节对齐（否则 `EINVAL`）、`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；与 `DADAO-21 §3.5` 同步。[DADAO-21 §3.5]
 - **版本仍 0.9.5**：§2.4 扩展为进程与线程初始上下文投影——线程栈顶端 64 KiB `[sp_top-0x10000, sp_top)` 为 MemRAS（随 `sp_top` 随机化）、`sp_top = newsp + 0x10010`（`__clone` 预留 16 字节 `func`/`arg` 槽在 MemRAS 之下）、带新栈 `CLONE_THREAD` 子线程 `ra0`/`ra1`–`ra63` 初值、libc/内核/模拟器职责边界、fork 与非 `CLONE_THREAD` clone 的继承边界；与 `DADAO-21 §3.5` 同步。[DADAO-21 §3.5]

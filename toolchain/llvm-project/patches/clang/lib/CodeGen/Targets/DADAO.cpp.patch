@@ -1,9 +1,9 @@
 diff --git a/clang/lib/CodeGen/Targets/DADAO.cpp b/clang/lib/CodeGen/Targets/DADAO.cpp
 new file mode 100644
-index 000000000..8fd06b655
+index 000000000..892e9592c
 --- /dev/null
 +++ b/clang/lib/CodeGen/Targets/DADAO.cpp
-@@ -0,0 +1,641 @@
+@@ -0,0 +1,1202 @@
 +//===--- DADAO.cpp - DADAO ABI Implementation -----------------------------===//
 +//
 +// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -39,12 +39,19 @@ index 000000000..8fd06b655
 +//===----------------------------------------------------------------------===//
 +
 +#include "ABIInfoImpl.h"
++#include "CGRecordLayout.h"
 +#include "CodeGenFunction.h"
 +#include "TargetInfo.h"
++#include "clang/AST/RecordLayout.h"
 +#include "clang/Basic/TargetBuiltins.h"
++#include "llvm/ADT/APInt.h"
++#include "llvm/ADT/SmallVector.h"
++#include "llvm/IR/Constants.h"
 +#include "llvm/IR/DerivedTypes.h"
 +#include "llvm/IR/Intrinsics.h"
 +#include "llvm/IR/IntrinsicsDADAO.h"
++#include <memory>
++#include <vector>
 +
 +using namespace clang;
 +using namespace clang::CodeGen;
@@ -57,45 +64,304 @@ index 000000000..8fd06b655
 +/// Maximum number of register slots an aggregate may occupy (D3).
 +constexpr unsigned MaxAggregateSlots = 8;
 +
-+/// Count the flattened leaves of \p Ty against the per-bank return slots
-+/// (spec/DADAO-21 return values): pointers -> RB, f32/f64 -> RF, other
-+/// integers -> RD, with f128/i128 taking an even/odd pair.  Returns false
-+/// when a bank would exceed K=8 slots or an unsupported type is present.
-+bool consumeReturnBanks(const llvm::Type *Ty, unsigned Used[3]) {
-+  if (Ty->isPointerTy())
-+    return ++Used[1] <= MaxAggregateSlots;
-+  if (Ty->isFloatTy() || Ty->isDoubleTy())
-+    return ++Used[2] <= MaxAggregateSlots;
-+  if (Ty->isFP128Ty() || Ty->isIntegerTy(128)) {
-+    unsigned &N = Used[Ty->isFP128Ty() ? 2 : 0];
++/// One value carried in the register-return sequence (spec/DADAO-21 return
++/// values).  The C declaration order is preserved; compiler padding is never a
++/// piece.  A named bit-field is one piece of its declared type, and a union is
++/// split into 8-byte memory blocks in the RD bank without expanding fields.
++struct RetPiece {
++  enum class Kind : uint8_t { Scalar, BitField, Block };
++  enum class ScalarKind : uint8_t { Integer, Pointer, Float };
++
++  Kind K = Kind::Scalar;
++  llvm::Type *IRTy = nullptr;
++
++  // Scalar.
++  ScalarKind SK = ScalarKind::Integer;
++  unsigned IntBits = 0;
++  bool Signed = false;
++  bool IsBool = false;
++  CharUnits NaturalAlign = CharUnits::One();
++
++  // Scalar offset / union block offset, in bytes from the record start.
++  uint64_t ByteOffset = 0;
++
++  // Bit-field (Clang IRgen layout: Offset is from the LSB of the storage).
++  uint64_t StorageByteOffset = 0;
++  unsigned StorageSizeBits = 0;
++  unsigned FieldBitOffset = 0;
++  unsigned FieldSizeBits = 0;
++  bool FieldSigned = false;
++
++  // Union block: valid bytes in this 8-byte chunk (1..8).
++  unsigned ValidBytes = 8;
++};
++
++struct RetDescriptor {
++  llvm::StructType *CoerceTy = nullptr;
++  std::vector<RetPiece> Pieces;
++};
++
++/// True when \p P fits in the per-bank K=8 return slots, updating \p Used.
++/// 16-byte values (__int128 / binary128) take an even/odd pair and skip an odd
++/// cursor, matching RetCC_DADAO.
++bool consumeReturnPiece(const RetPiece &P, unsigned Used[3]) {
++  if (P.IRTy->isPointerTy()) {
++    if (++Used[1] > MaxAggregateSlots)
++      return false;
++    return true;
++  }
++  if (P.IRTy->isFloatTy() || P.IRTy->isDoubleTy()) {
++    if (++Used[2] > MaxAggregateSlots)
++      return false;
++    return true;
++  }
++  if (P.IRTy->isFP128Ty() || P.IRTy->isIntegerTy(128)) {
++    unsigned &N = Used[P.IRTy->isFP128Ty() ? 2 : 0];
 +    unsigned Start = (N & 1) ? N + 1 : N;
 +    if (Start + 2 > MaxAggregateSlots)
 +      return false;
 +    N = Start + 2;
 +    return true;
 +  }
-+  if (Ty->isIntegerTy()) {
-+    unsigned Bits = Ty->getIntegerBitWidth();
-+    if (Bits <= 64)
-+      return ++Used[0] <= MaxAggregateSlots;
++  if (P.IRTy->isIntegerTy()) {
++    unsigned Bits = P.IRTy->getIntegerBitWidth();
++    if (Bits <= 64) {
++      if (++Used[0] > MaxAggregateSlots)
++        return false;
++      return true;
++    }
 +    unsigned Slots = (Bits + 63) / 64;
 +    if (Used[0] + Slots > MaxAggregateSlots)
 +      return false;
 +    Used[0] += Slots;
 +    return true;
 +  }
-+  if (const auto *ST = llvm::dyn_cast<llvm::StructType>(Ty)) {
-+    for (const llvm::Type *Elem : ST->elements())
-+      if (!consumeReturnBanks(Elem, Used))
++  return false;
++}
++
++/// True when \p Ty is returned in registers (per-bank K=8).  The walk is over
++/// the C declaration (not the LLVM StructType, whose padding and collapsed
++/// bit-field units do not match the ABI).
++bool consumeReturnBanks(ASTContext &Ctx, CodeGenTypes &CGT, QualType Ty,
++                        uint64_t BaseOffset, unsigned Used[3],
++                        std::vector<RetPiece> &Pieces) {
++  Ty = Ty.getCanonicalType();
++  llvm::LLVMContext &VM = CGT.getLLVMContext();
++  llvm::Type *I64Ty = llvm::Type::getInt64Ty(VM);
++  llvm::Type *I128Ty = llvm::Type::getInt128Ty(VM);
++
++  auto add = [&](RetPiece P) {
++    if (!consumeReturnPiece(P, Used))
++      return false;
++    Pieces.push_back(P);
++    return true;
++  };
++
++  if (Ty->isPointerType()) {
++    RetPiece P;
++    P.IRTy = CGT.ConvertType(Ty);
++    P.SK = RetPiece::ScalarKind::Pointer;
++    P.IntBits = Ctx.getTypeSizeInChars(Ty).getQuantity() * 8;
++    P.NaturalAlign = Ctx.getTypeInfoInChars(Ty).Align;
++    P.ByteOffset = BaseOffset;
++    return add(P);
++  }
++
++  if (const auto *CT = Ty->getAs<ComplexType>()) {
++    QualType Elem = CT->getElementType();
++    uint64_t ElemSize = Ctx.getTypeSizeInChars(Elem).getQuantity();
++    return consumeReturnBanks(Ctx, CGT, Elem, BaseOffset, Used, Pieces) &&
++           consumeReturnBanks(Ctx, CGT, Elem, BaseOffset + ElemSize, Used,
++                              Pieces);
++  }
++
++  if (const auto *AT = Ctx.getAsConstantArrayType(Ty)) {
++    uint64_t N = AT->getZExtSize();
++    if (N == 0)
++      return true;
++    QualType Elem = AT->getElementType();
++    uint64_t ElemSize = Ctx.getTypeSizeInChars(Elem).getQuantity();
++    for (uint64_t I = 0; I != N; ++I)
++      if (!consumeReturnBanks(Ctx, CGT, Elem, BaseOffset + I * ElemSize, Used,
++                              Pieces))
 +        return false;
 +    return true;
 +  }
-+  if (const auto *AT = llvm::dyn_cast<llvm::ArrayType>(Ty)) {
-+    for (uint64_t I = 0, N = AT->getNumElements(); I != N; ++I)
-+      if (!consumeReturnBanks(AT->getElementType(), Used))
++  if (Ty->isIncompleteArrayType())
++    return true;
++  if (Ty->isVariableArrayType())
++    return false;
++
++  if (const auto *RD = Ty->getAsRecordDecl()) {
++    const RecordDecl *Def = RD->getDefinition();
++    if (!Def)
++      return false;
++    QualType CanonTy = Ty.getCanonicalType();
++    if (Def->isUnion()) {
++      uint64_t Size = Ctx.getTypeSizeInChars(CanonTy).getQuantity();
++      uint64_t Blocks = (Size + 7) / 8;
++      for (uint64_t B = 0; B != Blocks; ++B) {
++        RetPiece P;
++        P.K = RetPiece::Kind::Block;
++        P.IRTy = I64Ty;
++        P.ByteOffset = BaseOffset + B * 8;
++        P.ValidBytes = static_cast<unsigned>(std::min<uint64_t>(8, Size - B * 8));
++        if (!add(P))
++          return false;
++      }
++      return true;
++    }
++
++    if (const auto *CXXRD = dyn_cast<CXXRecordDecl>(Def)) {
++      if (CXXRD->isDynamicClass() || CXXRD->getNumVBases() != 0)
 +        return false;
++      const ASTRecordLayout &RL = Ctx.getASTRecordLayout(CXXRD);
++      for (const CXXBaseSpecifier &Base : CXXRD->bases()) {
++        if (Base.isVirtual())
++          return false;
++        const CXXRecordDecl *BaseDecl = Base.getType()->getAsCXXRecordDecl();
++        if (!BaseDecl)
++          return false;
++        uint64_t Off = RL.getBaseClassOffset(BaseDecl).getQuantity();
++        if (!consumeReturnBanks(Ctx, CGT, Base.getType(), BaseOffset + Off,
++                                Used, Pieces))
++          return false;
++      }
++    }
++
++    for (const FieldDecl *FD : Def->fields()) {
++      if (FD->isUnnamedBitField())
++        continue;
++      if (isEmptyField(Ctx, FD, /*AllowArrays=*/true))
++        continue;
++      if (FD->isBitField()) {
++        QualType FT = FD->getType();
++        if (!FT->isIntegralOrEnumerationType() && !FT->isBooleanType())
++          return false;
++        unsigned DeclBits = Ctx.getTypeSize(FT);
++        if (DeclBits > 128)
++          return false;
++        const CGRecordLayout &RL = CGT.getCGRecordLayout(Def);
++        const CGBitFieldInfo &BFI = RL.getBitFieldInfo(FD);
++        if (BFI.StorageSize == 0 || BFI.StorageSize % 8 != 0)
++          return false;
++        RetPiece P;
++        P.K = RetPiece::Kind::BitField;
++        P.IRTy = DeclBits > 64 ? I128Ty : I64Ty;
++        P.StorageByteOffset = BaseOffset + BFI.StorageOffset.getQuantity();
++        P.StorageSizeBits = BFI.StorageSize;
++        P.FieldBitOffset = BFI.Offset;
++        P.FieldSizeBits = BFI.Size;
++        P.FieldSigned = BFI.IsSigned;
++        P.IsBool = FT->isBooleanType();
++        if (!add(P))
++          return false;
++        continue;
++      }
++      uint64_t FieldOffBits = Ctx.getFieldOffset(FD);
++      if (FieldOffBits % 8 != 0)
++        return false;
++      if (!consumeReturnBanks(Ctx, CGT, FD->getType(),
++                              BaseOffset + FieldOffBits / 8, Used, Pieces))
++        return false;
++    }
 +    return true;
 +  }
++
++  if (const auto *AT = Ty->getAs<AtomicType>())
++    return consumeReturnBanks(Ctx, CGT, AT->getValueType(), BaseOffset, Used,
++                              Pieces);
++
++  if (Ty->isFloatingType()) {
++    RetPiece P;
++    P.IRTy = CGT.ConvertType(Ty);
++    P.SK = RetPiece::ScalarKind::Float;
++    P.IntBits = Ctx.getTypeSize(Ty);
++    P.NaturalAlign = Ctx.getTypeInfoInChars(Ty).Align;
++    P.ByteOffset = BaseOffset;
++    return add(P);
++  }
++
++  if (Ty->isIntegralOrEnumerationType() || Ty->isBooleanType()) {
++    unsigned Bits = Ctx.getTypeSize(Ty);
++    if (Bits > 128)
++      return false;
++    RetPiece P;
++    P.SK = RetPiece::ScalarKind::Integer;
++    P.IntBits = Bits;
++    P.IsBool = Ty->isBooleanType();
++    P.Signed = !P.IsBool && Ty->isSignedIntegerOrEnumerationType();
++    P.IRTy = Bits > 64 ? I128Ty : I64Ty;
++    P.NaturalAlign = Ctx.getTypeInfoInChars(Ty).Align;
++    P.ByteOffset = BaseOffset;
++    return add(P);
++  }
++
++  return false;
++}
++
++/// Largest power-of-two alignment \p Natural that is safe for an access at
++/// \p Offset from an object aligned to \p Base.
++CharUnits safeAccessAlign(CharUnits Natural, CharUnits Base, uint64_t Offset) {
++  uint64_t A = Natural.getQuantity();
++  uint64_t B = Base.getQuantity();
++  if (A == 0)
++    A = 1;
++  if (B == 0)
++    B = 1;
++  uint64_t N = std::min(A, B);
++  while (N > 1 && (Offset % N) != 0)
++    N >>= 1;
++  return CharUnits::fromQuantity(N ? N : 1);
++}
++
++/// True when the C declaration cannot be expressed by the record's LLVM
++/// struct elements alone: compiler padding, bit-fields or in-place unions.
++/// Those returns are coerced to the flat value sequence; a plain record keeps
++/// its natural LLVM type.
++bool returnNeedsCoercion(ASTContext &Ctx, QualType Ty) {
++  Ty = Ty.getCanonicalType();
++  if (const auto *CT = Ty->getAs<ComplexType>())
++    return returnNeedsCoercion(Ctx, CT->getElementType());
++  if (const auto *AT = Ctx.getAsConstantArrayType(Ty)) {
++    if (AT->getZExtSize() == 0)
++      return false;
++    return returnNeedsCoercion(Ctx, AT->getElementType());
++  }
++  if (Ty->isIncompleteArrayType() || Ty->isVariableArrayType())
++    return false;
++  if (const auto *RD = Ty->getAsRecordDecl()) {
++    const RecordDecl *Def = RD->getDefinition();
++    if (!Def)
++      return false;
++    if (Def->isUnion())
++      return true;
++    if (const auto *CXXRD = dyn_cast<CXXRecordDecl>(Def)) {
++      if (CXXRD->isDynamicClass() || CXXRD->getNumVBases() != 0 ||
++          !CXXRD->bases().empty())
++        return true;
++    }
++    uint64_t Expected = 0;
++    for (const FieldDecl *FD : Def->fields()) {
++      if (FD->isBitField())
++        return true;
++      if (isEmptyField(Ctx, FD, /*AllowArrays=*/true))
++        continue;
++      uint64_t OffBits = Ctx.getFieldOffset(FD);
++      if (OffBits % 8 != 0)
++        return true;
++      uint64_t Off = OffBits / 8;
++      if (Off != Expected)
++        return true;
++      if (returnNeedsCoercion(Ctx, FD->getType()))
++        return true;
++      Expected = Off + Ctx.getTypeSizeInChars(FD->getType()).getQuantity();
++    }
++    return static_cast<uint64_t>(Ctx.getTypeSizeInChars(Ty).getQuantity()) !=
++           Expected;
++  }
++  if (const auto *AT = Ty->getAs<AtomicType>())
++    return returnNeedsCoercion(Ctx, AT->getValueType());
 +  return false;
 +}
 +
@@ -276,11 +542,32 @@ index 000000000..8fd06b655
 +
 +  ABIArgInfo classifyReturnType(QualType RetTy) const {
 +    if (isAggregateTypeForABI(RetTy)) {
++      const Type *Canon = RetTy.getCanonicalType().getTypePtr();
++      auto Cached = ReturnByAST.find(Canon);
++      if (Cached != ReturnByAST.end())
++        return ABIArgInfo::getTargetSpecific(Cached->second->CoerceTy);
++
 +      unsigned Used[3] = {0, 0, 0};
-+      if (consumeReturnBanks(CGT.ConvertType(RetTy), Used))
++      std::vector<RetPiece> Pieces;
++      if (!consumeReturnBanks(getContext(), CGT, RetTy, 0, Used, Pieces))
++        return getNaturalAlignIndirect(RetTy,
++                                       getDataLayout().getAllocaAddrSpace());
++      if (Pieces.empty() || !returnNeedsCoercion(getContext(), RetTy))
 +        return ABIArgInfo::getDirect();
-+      return getNaturalAlignIndirect(RetTy,
-+                                     getDataLayout().getAllocaAddrSpace());
++
++      llvm::SmallVector<llvm::Type *, 8> ElemTys;
++      for (const RetPiece &P : Pieces)
++        ElemTys.push_back(P.IRTy);
++      llvm::StructType *CoerceTy = llvm::StructType::create(
++          getVMContext(), ElemTys, "dadao.ret");
++      auto D = std::make_unique<RetDescriptor>();
++      D->CoerceTy = CoerceTy;
++      D->Pieces = std::move(Pieces);
++      RetDescriptor *DP = D.get();
++      ReturnDescs.push_back(std::move(D));
++      ReturnByAST[Canon] = DP;
++      ReturnByCoerce[CoerceTy] = DP;
++      return ABIArgInfo::getTargetSpecific(CoerceTy);
 +    }
 +    // contract-abi.md C5: a value narrower than 8 bytes is canonicalised
 +    // by the *callee* (sign/zero extension) before `ret`, and the caller
@@ -292,6 +579,40 @@ index 000000000..8fd06b655
 +        getContext().getTypeSize(RetTy) < 64)
 +      return ABIArgInfo::getExtend(RetTy, CGT.ConvertType(RetTy));
 +    return DefaultABIInfo::classifyReturnType(RetTy);
++  }
++
++  // Return coercion for aggregates (spec/DADAO-21 aggregate return).  The
++  // front-end reads/writes the C object field by field (skipping padding,
++  // extracting named bit-fields, splitting unions into 8-byte blocks); the
++  // LLVM return type is the flat sequence of register values.
++  llvm::Value *createCoercedLoad(Address SrcAddr, const ABIArgInfo &AI,
++                                 CodeGenFunction &CGF) const override {
++    const RetDescriptor *D = lookupReturnDescriptor(AI.getCoerceToType());
++    assert(D && "DADAO return descriptor missing");
++    CGBuilderTy &B = CGF.Builder;
++    llvm::Value *BasePtr = SrcAddr.emitRawPointer(CGF);
++    CharUnits BaseAlign = SrcAddr.getAlignment();
++    llvm::Value *Agg = llvm::PoisonValue::get(D->CoerceTy);
++    for (unsigned I = 0, E = D->Pieces.size(); I != E; ++I) {
++      llvm::Value *V = emitReturnLoad(CGF, BasePtr, BaseAlign, D->Pieces[I]);
++      Agg = B.CreateInsertValue(Agg, V, I, "ret.value");
++    }
++    return Agg;
++  }
++
++  void createCoercedStore(llvm::Value *Val, Address DstAddr,
++                          const ABIArgInfo &AI, bool DestIsVolatile,
++                          CodeGenFunction &CGF) const override {
++    const RetDescriptor *D = lookupReturnDescriptor(AI.getCoerceToType());
++    assert(D && "DADAO return descriptor missing");
++    CGBuilderTy &B = CGF.Builder;
++    llvm::Value *BasePtr = DstAddr.emitRawPointer(CGF);
++    CharUnits BaseAlign = DstAddr.getAlignment();
++    for (unsigned I = 0, E = D->Pieces.size(); I != E; ++I) {
++      llvm::Value *V = B.CreateExtractValue(Val, I, "ret.part");
++      emitReturnStore(CGF, V, BasePtr, BaseAlign, D->Pieces[I],
++                      DestIsVolatile);
++    }
 +  }
 +
 +  ABIArgInfo classifyArgumentType(QualType Ty) const {
@@ -555,6 +876,246 @@ index 000000000..8fd06b655
 +  }
 +
 +private:
++  const RetDescriptor *lookupReturnDescriptor(const llvm::Type *Ty) const {
++    auto It = ReturnByCoerce.find(Ty);
++    return It == ReturnByCoerce.end() ? nullptr : It->second;
++  }
++
++  llvm::Value *loadBytesAsInt(CodeGenFunction &CGF, llvm::Value *BasePtr,
++                              uint64_t Off, unsigned NumBytes,
++                              llvm::Type *IntTy) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::Value *V = nullptr;
++    for (unsigned I = 0; I != NumBytes; ++I) {
++      llvm::Value *Ptr = B.CreateInBoundsGEP(CGF.Int8Ty, BasePtr,
++                                             B.getInt64(Off + I), "ret.byte");
++      llvm::Value *Byte = B.CreateLoad(
++          Address(Ptr, CGF.Int8Ty, CharUnits::One()), false, "ret.byte.val");
++      if (Byte->getType() != IntTy)
++        Byte = B.CreateZExt(Byte, IntTy);
++      if (!V)
++        V = Byte;
++      else
++        V = B.CreateOr(B.CreateShl(V, llvm::ConstantInt::get(IntTy, 8)),
++                       Byte, "ret.be");
++    }
++    return V ? V : llvm::ConstantInt::get(IntTy, 0);
++  }
++
++  void storeIntAsBytes(CodeGenFunction &CGF, llvm::Value *Val,
++                       llvm::Value *BasePtr, uint64_t Off, unsigned NumBytes,
++                       bool IsVolatile) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::Type *Ty = Val->getType();
++    for (unsigned I = 0; I != NumBytes; ++I) {
++      unsigned Shift = 8 * (NumBytes - 1 - I);
++      llvm::Value *Byte = Val;
++      if (Shift)
++        Byte = B.CreateLShr(Byte, llvm::ConstantInt::get(Ty, Shift), "ret.be");
++      if (Byte->getType() != CGF.Int8Ty)
++        Byte = B.CreateTrunc(Byte, CGF.Int8Ty, "ret.byte");
++      llvm::Value *Ptr = B.CreateInBoundsGEP(CGF.Int8Ty, BasePtr,
++                                             B.getInt64(Off + I), "ret.byte");
++      B.CreateStore(Byte, Address(Ptr, CGF.Int8Ty, CharUnits::One()),
++                    IsVolatile);
++    }
++  }
++
++  llvm::Value *emitScalarLoad(CodeGenFunction &CGF, llvm::Value *BasePtr,
++                              CharUnits BaseAlign,
++                              const RetPiece &P) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    CharUnits Align = safeAccessAlign(P.NaturalAlign, BaseAlign, P.ByteOffset);
++    llvm::Type *IntTy = llvm::IntegerType::get(VM, P.IntBits);
++    llvm::Value *Ptr = B.CreateInBoundsGEP(CGF.Int8Ty, BasePtr,
++                                           B.getInt64(P.ByteOffset), "ret.ptr");
++    llvm::Value *Raw = B.CreateLoad(Address(Ptr, IntTy, Align), false,
++                                    "ret.scalar");
++    switch (P.SK) {
++    case RetPiece::ScalarKind::Pointer:
++      return B.CreateIntToPtr(Raw, P.IRTy, "ret.ptrval");
++    case RetPiece::ScalarKind::Float:
++      return B.CreateBitCast(Raw, P.IRTy, "ret.fp");
++    case RetPiece::ScalarKind::Integer:
++      if (P.IsBool) {
++        llvm::Value *B1 =
++            B.CreateTrunc(Raw, llvm::Type::getInt1Ty(VM), "ret.bool");
++        return B.CreateZExt(B1, P.IRTy, "ret.bool.ext");
++      }
++      if (Raw->getType() == P.IRTy)
++        return Raw;
++      return B.CreateIntCast(Raw, P.IRTy, P.Signed, "ret.int.ext");
++    }
++    llvm_unreachable("invalid scalar return piece");
++  }
++
++  void emitScalarStore(CodeGenFunction &CGF, llvm::Value *V,
++                       llvm::Value *BasePtr, CharUnits BaseAlign,
++                       const RetPiece &P, bool IsVolatile) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    CharUnits Align = safeAccessAlign(P.NaturalAlign, BaseAlign, P.ByteOffset);
++    llvm::Type *IntTy = llvm::IntegerType::get(VM, P.IntBits);
++    llvm::Value *Raw = nullptr;
++    switch (P.SK) {
++    case RetPiece::ScalarKind::Pointer:
++      Raw = B.CreatePtrToInt(V, IntTy, "ret.ptrint");
++      break;
++    case RetPiece::ScalarKind::Float:
++      Raw = B.CreateBitCast(V, IntTy, "ret.fpint");
++      break;
++    case RetPiece::ScalarKind::Integer:
++      if (P.IsBool) {
++        llvm::Value *B1 =
++            B.CreateTrunc(V, llvm::Type::getInt1Ty(VM), "ret.bool");
++        Raw = B.CreateZExt(B1, IntTy, "ret.bool.int");
++      } else if (V->getType() == IntTy) {
++        Raw = V;
++      } else {
++        Raw = B.CreateTrunc(V, IntTy, "ret.int.trunc");
++      }
++      break;
++    }
++    llvm::Value *Ptr = B.CreateInBoundsGEP(CGF.Int8Ty, BasePtr,
++                                           B.getInt64(P.ByteOffset), "ret.ptr");
++    B.CreateStore(Raw, Address(Ptr, IntTy, Align), IsVolatile);
++  }
++
++  llvm::Value *emitBitFieldLoad(CodeGenFunction &CGF, llvm::Value *BasePtr,
++                                const RetPiece &P) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    llvm::Type *StorageTy =
++        llvm::IntegerType::get(VM, P.StorageSizeBits);
++    unsigned SBytes = P.StorageSizeBits / 8;
++    llvm::Value *Val =
++        loadBytesAsInt(CGF, BasePtr, P.StorageByteOffset, SBytes, StorageTy);
++    if (P.FieldSigned) {
++      unsigned High = P.StorageSizeBits - P.FieldBitOffset - P.FieldSizeBits;
++      if (High)
++        Val = B.CreateShl(Val, llvm::ConstantInt::get(StorageTy, High),
++                          "bf.shl");
++      unsigned RShift = P.FieldBitOffset + High;
++      if (RShift)
++        Val = B.CreateAShr(Val, llvm::ConstantInt::get(StorageTy, RShift),
++                           "bf.ashr");
++    } else {
++      if (P.FieldBitOffset)
++        Val = B.CreateLShr(Val,
++                           llvm::ConstantInt::get(StorageTy, P.FieldBitOffset),
++                           "bf.lshr");
++      if (P.FieldBitOffset + P.FieldSizeBits < P.StorageSizeBits)
++        Val = B.CreateAnd(
++            Val,
++            llvm::ConstantInt::get(
++                StorageTy,
++                llvm::APInt::getLowBitsSet(P.StorageSizeBits, P.FieldSizeBits)),
++            "bf.clear");
++    }
++    return B.CreateIntCast(Val, P.IRTy, P.FieldSigned, "bf.cast");
++  }
++
++  void emitBitFieldStore(CodeGenFunction &CGF, llvm::Value *V,
++                         llvm::Value *BasePtr, const RetPiece &P,
++                         bool IsVolatile) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    llvm::Type *StorageTy =
++        llvm::IntegerType::get(VM, P.StorageSizeBits);
++    unsigned SBytes = P.StorageSizeBits / 8;
++    llvm::Value *Old =
++        loadBytesAsInt(CGF, BasePtr, P.StorageByteOffset, SBytes, StorageTy);
++    llvm::Value *Src = B.CreateIntCast(V, StorageTy, false, "bf.trunc");
++    if (!P.IsBool)
++      Src = B.CreateAnd(
++          Src,
++          llvm::ConstantInt::get(
++              StorageTy,
++              llvm::APInt::getLowBitsSet(P.StorageSizeBits, P.FieldSizeBits)),
++          "bf.value");
++    if (P.FieldBitOffset)
++      Src = B.CreateShl(Src,
++                        llvm::ConstantInt::get(StorageTy, P.FieldBitOffset),
++                        "bf.shl");
++    llvm::APInt ClearMask = ~llvm::APInt::getBitsSet(
++        P.StorageSizeBits, P.FieldBitOffset,
++        P.FieldBitOffset + P.FieldSizeBits);
++    llvm::Value *New =
++        B.CreateOr(B.CreateAnd(Old,
++                               llvm::ConstantInt::get(StorageTy, ClearMask)),
++                   Src, "bf.set");
++    storeIntAsBytes(CGF, New, BasePtr, P.StorageByteOffset, SBytes,
++                    IsVolatile);
++  }
++
++  llvm::Value *emitBlockLoad(CodeGenFunction &CGF, llvm::Value *BasePtr,
++                             const RetPiece &P) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    llvm::Type *IntTy = llvm::IntegerType::get(VM, P.ValidBytes * 8);
++    llvm::Value *Raw =
++        loadBytesAsInt(CGF, BasePtr, P.ByteOffset, P.ValidBytes, IntTy);
++    if (P.ValidBytes < 8) {
++      Raw = B.CreateZExt(Raw, llvm::Type::getInt64Ty(VM), "ret.blk.ext");
++      Raw = B.CreateShl(Raw,
++                        llvm::ConstantInt::get(llvm::Type::getInt64Ty(VM),
++                                               (8 - P.ValidBytes) * 8),
++                        "ret.blk.pad");
++    }
++    return Raw;
++  }
++
++  void emitBlockStore(CodeGenFunction &CGF, llvm::Value *V,
++                      llvm::Value *BasePtr, const RetPiece &P,
++                      bool IsVolatile) const {
++    CGBuilderTy &B = CGF.Builder;
++    llvm::LLVMContext &VM = CGF.getLLVMContext();
++    llvm::Type *I64Ty = llvm::Type::getInt64Ty(VM);
++    if (P.ValidBytes < 8)
++      V = B.CreateLShr(V, llvm::ConstantInt::get(I64Ty,
++                                                (8 - P.ValidBytes) * 8),
++                       "ret.blk.shr");
++    llvm::Type *IntTy = llvm::IntegerType::get(VM, P.ValidBytes * 8);
++    if (V->getType() != IntTy)
++      V = B.CreateTrunc(V, IntTy, "ret.blk.trunc");
++    storeIntAsBytes(CGF, V, BasePtr, P.ByteOffset, P.ValidBytes, IsVolatile);
++  }
++
++  llvm::Value *emitReturnLoad(CodeGenFunction &CGF, llvm::Value *BasePtr,
++                              CharUnits BaseAlign, const RetPiece &P) const {
++    switch (P.K) {
++    case RetPiece::Kind::Scalar:
++      return emitScalarLoad(CGF, BasePtr, BaseAlign, P);
++    case RetPiece::Kind::BitField:
++      return emitBitFieldLoad(CGF, BasePtr, P);
++    case RetPiece::Kind::Block:
++      return emitBlockLoad(CGF, BasePtr, P);
++    }
++    llvm_unreachable("invalid return piece kind");
++  }
++
++  void emitReturnStore(CodeGenFunction &CGF, llvm::Value *V,
++                       llvm::Value *BasePtr, CharUnits BaseAlign,
++                       const RetPiece &P, bool IsVolatile) const {
++    switch (P.K) {
++    case RetPiece::Kind::Scalar:
++      emitScalarStore(CGF, V, BasePtr, BaseAlign, P, IsVolatile);
++      return;
++    case RetPiece::Kind::BitField:
++      emitBitFieldStore(CGF, V, BasePtr, P, IsVolatile);
++      return;
++    case RetPiece::Kind::Block:
++      emitBlockStore(CGF, V, BasePtr, P, IsVolatile);
++      return;
++    }
++    llvm_unreachable("invalid return piece kind");
++  }
++
++  mutable llvm::DenseMap<const clang::Type *, RetDescriptor *> ReturnByAST;
++  mutable llvm::DenseMap<const llvm::Type *, RetDescriptor *> ReturnByCoerce;
++  mutable std::vector<std::unique_ptr<RetDescriptor>> ReturnDescs;
++
 +  /// Build a temporary with the aggregate's canonical memory image from the
 +  /// per-leaf slots of an HFA's register save area (or its stack slots).  A
 +  /// float leaf lives in the low 32 bits of an RF register, which big-endian

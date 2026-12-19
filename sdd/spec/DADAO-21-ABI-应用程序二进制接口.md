@@ -387,7 +387,11 @@ Dadao 使用**固定返回寄存器组**存放返回值：整数 `rd8`、指针 
 
 #### 3.4.3 聚合类型返回值：Aggregate return
 
-聚合类型的各成员同样按上述返回寄存器规则，依**声明顺序**占用返回寄存器（每 bank 自 8 起递增，各 bank 至多 8 个）。
+聚合类型的各成员按 **C 声明顺序**展开为返回槽序列，依上述返回寄存器规则占用返回寄存器（每 bank 自 8 起递增，各 bank 至多 8 个）：
+
+- **struct / array**：按 C 声明顺序递归遍历成员（嵌套 struct、array 递归展开）；编译器插入的填充（含对齐造成的空洞与尾部填充）不是成员，不占用返回槽。每个非位域标量成员按其声明类型占用对应 bank 槽：指针 → RB、`float`/`double` → RF、整数/枚举 → RD；16 字节标量（`long double`/`__float128`、`__int128`/`unsigned __int128`）仍按 §3.2.3 的偶-奇配对规则占两个连续槽（游标在奇号槽时先跳过一个槽；所需槽位不足则整值改用 sret）。
+- **位域**：具名位域按其声明类型作为一个成员占用对应 bank 槽（槽值为该位域的声明类型值，窄位域按声明类型的符号性符号/零扩展；128 位声明类型占偶-奇对）；匿名位域与零宽位域不是成员，不占用返回槽，其位值不作规定。
+- **union**：不展开成员；按 `sizeof(T)` 向上取整为 `ceil(sizeof(T)/8)` 个 8 字节块，全部占用 RD bank 槽（每块 1 槽，按大端内存映像从低地址块到高地址块依次入低号到高号槽）；末块不足 8 字节的 `[sizeof(T), ceil)` 字节以 0 填充。`sizeof(T) > 64`（超过 8 块）或无法按上述规则分配时改用 sret。
 
 当聚合类型（或多返回值整体）无法用返回寄存器承载时——任一 bank 的占用超过 8 个（超出 `rd8-rd15` / `rb8-rb15` / `rf8-rf15`），或无法按上述规则分配——采用 **hidden sret（structure return）模式**：
 
@@ -449,6 +453,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`。本节的 `sp_top` 一律�
 
 ### 0.9.5（2026-12-03）
 
+- **（内容改，版本仍 0.9.5）**：明确聚合类型返回值的成员遍历口径：struct/array 按 C 声明顺序递归展开并跳过编译器填充；具名位域按声明类型作为成员占对应 bank 槽，匿名/零宽位域不占槽；union 不展开，按 `sizeof(T)` 向上取整 8 字节块全部进 RD（≤ 64 字节），> 64 字节用 sret；保留每 bank K=8、16 字节值偶-奇配对与 sret 规则。
 - **（内容改，版本仍 0.9.5）**：补充 `long double` = IEEE 754-2008 binary128：基本类型表增 16 字节、16 字节对齐行，规范化值 `LDBL_MANT_DIG` = 113、`LDBL_MAX_EXP` = 16384、`DECIMAL_DIG` = 36，目标预定义 `__SIZEOF_LONG_DOUBLE__` = 16、`__LDBL_MANT_DIG__` = 113、`__LDBL_MAX_EXP__` = 16384；补充 `alignof(T) > 8` 的通用聚合与 HPA 在 RD/RB 参数槽中自偶号槽起（当前为奇号时跳过奇号槽）的规则，栈上按 `max(8, align)` 对齐、大小按 8 字节向上取整。
 - **（内容改，版本仍 0.9.5）**：扩展进程初始上下文为进程与线程初始上下文——线程栈分配器在栈顶 `sp_top` 下方保留 64 KiB `[sp_top - 0x10000, sp_top)` 作为该线程 MemRAS（可读写、随 `sp_top` 随机化移动），线程栈数据/`func`/`arg`/TCB/TLS/guard 等不得与 MemRAS 重叠；带新栈 `CLONE_THREAD` 线程按 `sp_top = newsp + 0x10010`（`__clone` 在 MemRAS 之下预留 16 字节 `func`/`arg` 槽）初始化 `ra0`（`RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`、`sp_top - 8` 槽为 0）与 `ra1`–`ra63` 全 0；libc/线程栈分配器负责分配映射 MemRAS，内核/模拟器 `clone` 路径负责初始化子线程 `ra`；fork 与不带新栈或非 `CLONE_THREAD` 的 `clone` 仍复制/继承父 `ra`。
 - **（内容改，版本仍 0.9.5）**：明确线程栈最小尺寸与可用栈——栈顶 64 KiB 为 MemRAS（不属可用栈），最小可用栈 `PTHREAD_STACK_MIN` = 64 KiB（普通页大小），`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；默认/带 guard 分配在可用栈之外另加 64 KiB MemRAS 与元数据/guard；`pthread_attr_setstack`/`pthread_create` 自定义整块栈含 MemRAS，要求至少 128 KiB（`0x20000`）且 `sp_top = addr + size` 16 字节对齐（可用栈 `size - 0x10000`），否则 `EINVAL`。
