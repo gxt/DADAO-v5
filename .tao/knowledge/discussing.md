@@ -24,6 +24,14 @@
 - **待定**：编号分配（33/34 已被占用或归 reserved，是否启用 34–60 保留区）；一致性策略（硬件自动 vs 软件显式维护，及其对现有 `fence`/缓存维护语义的影响）；LLC 容量/组相联/切片与存储预算；验证载体（RTL/FPGA/gem5 Minor 的多核支持）；是否与多核启动/虚拟化任务合链。
 - **前置**：多核/SMP 需求冻结；M22 Gewu 结构重整与外设端口落地。
 
+### PTE cache（合并 L2 TLB 与 MMU cache）+ 接 L2 cache + A 位直接置 1
+
+- **方向（用户 2026-12-19）**：除 I-cache / D-cache 之外，增加一个专门的 **PTE cache**，把 **L2 TLB 与 MMU cache 合并**为同一结构；PTE cache 下面接 **L2 cache**；支持 **A 位直接改 1**。
+- **现状**：Vast 每 hart 有 64 KiB L1 I/D cache（VPO 索引、PA tag）；TLB 为每 hart I/D 两张一级 TLB；`GewuPtw` 的 PTE 缓存是独立小缓存（Vast 默认 2 组 × 8 路 = 16 项、PLRU、只叶子 PTE），规范明确**没有 Rocket 式 L2TLB/多级结构**。A/D 目前在 TLB 条目内本地维护并延迟回写 PTE（`clean`/`flush`/替换时原子 OR），不是直接置 PTE 内存的 A 位。**L2 cache 本身尚未定义**（位置/容量/与 LLC 的边界未定）。
+- **待立册范围（候选）**：统一 L2 TLB + MMU/页表缓存的结构（覆盖 leaf/non-leaf PTE、TLB 条目与 PTE cache 的分工/共享、查找与命中路径）；PTE cache 以 L2 cache 为下一级（填充、替换、回写、与 L1 I/D 及页表内存的一致性）；A 位直接置 1 的语义（walk 填充时置位 vs 现行延迟回写、D 位如何处理、页表页只读/写保护与回写失败口径、原子性/并发）；规范与契约落点（`DADAO-12`、`contract-tlb`、`cfx_ptw` 寄存器面）及 QEMU/gem5/RTL 验证载体。
+- **待定**：① PTE cache 的归属与寄存器面（仍属 `cfx_ptw`/`cfx_cache`，还是新增 cfx/编号）；② 维护命令（clean/invalid/flush）如何同时覆盖 TLB、PTE cache 与 L2 cache；③ A 位直接置 1 是改 PTE 内存还是改 PTE cache 条目，及与 D 位、回写规则的交互；④ 容量/组相联/切片与 BRAM 预算；⑤ L2 cache 与 `cfx_llc + coherence manager` 方向的边界（先定 L2 位置与形态，再定 PTE cache 下层连接）；⑥ 多核下的 TLB shootdown 范围。
+- **前置**：当前 GewuPtw/GewuCache 重构落地；L2 cache 形态与 `cfx_llc + coherence manager` 边界先定；`contract-tlb` 现行 A/D 延迟回写条款需随本方向修订。
+
 ### 架构符合性测试套件（参考 `riscv-arch-test` / ACT）
 
 - **参考对象**：`riscv-arch-test`（ACT）——每条指令一组自检用例，结果写进固定**签名区**，与参考签名比对；用例用统一宏表达，天然适配「换一个核就重跑」。
