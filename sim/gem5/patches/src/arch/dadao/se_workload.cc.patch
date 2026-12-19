@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/se_workload.cc b/src/arch/dadao/se_workload.cc
 new file mode 100644
-index 0000000..307a9f5
+index 0000000..0b2828a
 --- /dev/null
 +++ b/src/arch/dadao/se_workload.cc
-@@ -0,0 +1,8864 @@
+@@ -0,0 +1,8859 @@
 +// DADAO syscall-emulation workload -- loader hook and the G1 syscall surface.
 +#include "arch/dadao/se_workload.hh"
 +
@@ -3012,11 +3012,11 @@ index 0000000..307a9f5
 +        return 0;
 +      }
 +      case 3: // PR_GET_DUMPABLE
-+        return thread.dumpable;
++        return process->dumpable;
 +      case 4: // PR_SET_DUMPABLE
-+        if (arg2 > 2)
++        if (arg2 != 0 && arg2 != 1)
 +            return static_cast<RegVal>(-EINVAL);
-+        thread.dumpable = static_cast<int>(arg2);
++        process->dumpable = static_cast<int>(arg2);
 +        return 0;
 +      case 1: { // PR_SET_PDEATHSIG
 +        if (arg2 > 64)
@@ -3032,11 +3032,11 @@ index 0000000..307a9f5
 +        return 0;
 +      }
 +      case 36: // PR_SET_CHILD_SUBREAPER
-+        thread.childSubreaper = arg2 != 0;
++        process->childSubreaper = arg2 != 0;
 +        return 0;
 +      case 37: { // PR_GET_CHILD_SUBREAPER
 +        uint8_t raw[4];
-+        writeBigEndian32(raw, thread.childSubreaper ? 1 : 0);
++        writeBigEndian32(raw, process->childSubreaper ? 1 : 0);
 +        if (!writeGuestBlob(tc, arg2, raw, sizeof(raw)))
 +            return static_cast<RegVal>(-EFAULT);
 +        return 0;
@@ -6705,9 +6705,6 @@ index 0000000..307a9f5
 +    childThread.live = true;
 +    childThread.blocked = parentThread.blocked; // inherited; altstack is not
 +    std::memcpy(childThread.comm, parentThread.comm, sizeof(childThread.comm));
-+    childThread.dumpable = parentThread.dumpable;
-+    childThread.pdeathsig = parentThread.pdeathsig;
-+    childThread.childSubreaper = parentThread.childSubreaper;
 +    childThread.timerslack = parentThread.timerslack;
 +    if (flags & CloneChildCleartid)
 +        childThread.clearTid = childTidPtr;
@@ -6859,6 +6856,7 @@ index 0000000..307a9f5
 +    process->clone(tc, ctc, child, flags);
 +
 +    child->parentProcess = process;
++    child->dumpable = process->dumpable;
 +    process->children.push_back(child);
 +    child->signals = process->signals; // dispositions are process-wide
 +    {
@@ -6871,9 +6869,6 @@ index 0000000..307a9f5
 +        childThread.altStackSize = parentThread.altStackSize;
 +        std::memcpy(childThread.comm, parentThread.comm,
 +                    sizeof(childThread.comm));
-+        childThread.dumpable = parentThread.dumpable;
-+        childThread.pdeathsig = parentThread.pdeathsig;
-+        childThread.childSubreaper = parentThread.childSubreaper;
 +        childThread.timerslack = parentThread.timerslack;
 +    }
 +    for (unsigned i = 0; i < DadaoISA::NumResourceLimits; ++i) {
@@ -7114,6 +7109,8 @@ index 0000000..307a9f5
 +        newProcess->limitsSet[i] = process->limitsSet[i];
 +    }
 +    newProcess->parentProcess = process->parentProcess;
++    newProcess->childSubreaper = process->childSubreaper;
++    newProcess->dumpable = process->dumpable;
 +    newProcess->sharesFdTable = process->sharesFdTable;
 +    *newProcess->sigchld = true;
 +    if (auto *parent = process->parentProcess) {
@@ -7152,9 +7149,7 @@ index 0000000..307a9f5
 +        newThread.altStackSize = oldThread.altStackSize;
 +        newThread.altStackFlags = oldThread.altStackFlags;
 +        std::memcpy(newThread.comm, oldThread.comm, sizeof(newThread.comm));
-+        newThread.dumpable = oldThread.dumpable;
 +        newThread.pdeathsig = oldThread.pdeathsig;
-+        newThread.childSubreaper = oldThread.childSubreaper;
 +        newThread.timerslack = oldThread.timerslack;
 +    }
 +
