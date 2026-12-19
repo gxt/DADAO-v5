@@ -32,7 +32,7 @@
 - `shallow = true` + `shallow_ref = "<tag>"` → `git clone --bare --depth 1 --branch <tag>`
 - 未配置（或 `shallow_ref` 为空）→ 保持原有 `git clone --mirror`（全量）
 
-当前浅取组件：`llvm-project`（`llvmorg-23.1.1`）、`qemu`（`v11.1.1`）。
+浅取组件及其 `shallow_ref` 以各一级 `.manifests.toml` 的 `[[component]]` 段为准，不在此复写版本号。
 
 **浅镜像限制**：
 

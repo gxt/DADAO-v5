@@ -44,7 +44,7 @@
 
 - 立即数 MAY 写为十进制、`0x…`（十六进制）、`0b…`（二进制）、负数（前导 `-`）；下划线分隔符 MUST NOT 使用。[Toolchain-01 §2.4][ADR-0013 D3]
 - 立即数位置接受完整常量表达式（`+ - * / % & | ^ << >> == != < <= > >= && ||` 与一元 `! ~ - +`、括号分组）。[Toolchain-01 §2.4]
-- **地址立即数**：跳转/分支目标偏移与 escape 偏移单位为**字节**，不含任何单位标记；装配器将其右移 2 位写入编码字段，并对跳转/分支校验 `%4==0` 与范围、对 escape 只接受 `{0, 4, 8}`（`8` 选 `cg9` 异步现场、实际偏移 0）。[Toolchain-01 §2.4][ADR-0013 D3]
+- **地址立即数**：跳转/分支目标偏移单位为**字节**，不含任何单位标记；装配器将其右移 2 位写入编码字段，并对跳转/分支校验 `%4==0` 与范围。`escape` 没有立即数操作数（编码字段 `imms18` 必须为 0（SBZ），非 0 ⇒ ILLI），不适用本规则。[Toolchain-01 §2.4][Toolchain-01 §5][ADR-0013 D3]
 - 各立即数字段的位宽与取值范围见 `contract-asm-list.md` 的「立即数范围速查」；越界 MUST 报错。[Toolchain-01 §2.4][ADR-0013 D3]
 
 ### §2.5 寄存器名
@@ -172,8 +172,8 @@
 - `cfx2rd cfx63, cg8, rc1, rd8`、`cfx2rc …`——字段占位为 `cfxHA, cgHB, rcHC, rdHD`；中间两操作数分别是 `cg` 寄存器与 `rc` 寄存器。[Toolchain-01 §5][ADR-0013 D8]
 - `lr.o.nn rd9, [rb1]`——两个操作数：`rdHB` 固定为 `rd0`（不在汇编中出现；手工编码 `hb ≠ 0` → ILLI）。[Toolchain-01 §5][ADR-0013 D8]
 - `sc.o.nn rd8, rd9, [rb1]`——三个操作数：`rdHB`（成功/失败结果）、`rdHC`（源）、地址 `rbHD`。[Toolchain-01 §5][ADR-0013 D8]
-- `escape cfx63, [excp_cause_ip, 4]`——第二参数为字节偏移（汇编层 `imms20`，只接受 `{0, 4, 8}`）：`imms18[0]` 为 `cg5` 字节偏移 bit2、`imms18[1]` 为帧选择位（0 = `cg5` 同步帧、1 = `cg9` 异步现场），`imms18[17:2]` 为 SBZ、非零 ⇒ ILLI，`imms18 = 3` ⇒ ILLI；`cg5` 帧 `Addr = excp_cause_ip + (imms18 << 2)`，`cg9` 现场（`imms20 = 8`，偏移恒 0）`Addr = async_cause_ip`。基址为异常进入时保存的地址 `excp_cause_ip`（不在编码中，故显式写出）。[Toolchain-01 §5][ADR-0013 D8]
-- `trap cfx63, 1`——立即数与地址无关，不加 `[]`。[Toolchain-01 §5][ADR-0013 D8]
+- `escape cfx63`——`cfxha` 写作 `cfxHA`，**只有一个操作数**；编码字段 `imms18` 必须为 0（SBZ），非 0 ⇒ ILLI。返回的运行模式、cfx 与 IP 取自当前 cfx 的出口意图（`cg5 rc0`–`rc3`，`DADAO-12 §5.1`），不从指令立即数取偏移；不写 `[]`、不带偏移，旧偏移写法不合法。[Toolchain-01 §5][DADAO-12 §5.1 指令行为说明][SimRISC-11 §退出指令][ADR-0013 D8]
+- `trap cfx63, 1`——`cfxha` 写作 `cfxHA`；其立即数与地址无关，不加 `[]`。[Toolchain-01 §5][ADR-0013 D8]
 
 **特例**：
 
@@ -311,7 +311,7 @@
 cfx2rc cfx_smon_supv_excp_vector, rd2        @@ 别名形
 cfx2rc cfx_smon, cg2, rc0, rd2               @@ 规范长形（与上行等价）
 cfx2rd cfx_pmem_start[0], rd2                @@ 数组单下标
-escape cfx_smon, [excp_cause_ip, 4]          @@ cfxha 写作标量别名
+escape cfx_smon                              @@ cfxha 写作标量别名
 ```
 
 > 别名表投影（`sdd/contracts/contract-cfx-aliases.md`）随 spec 寄存器表机械重算，禁止手工维护；上述示例均由该表展开所得。[Toolchain-01 §13.8][ADR-0017 D8]
@@ -327,3 +327,4 @@ escape cfx_smon, [excp_cause_ip, 4]          @@ cfxha 写作标量别名
 ## 附录：变更记录（版本不变）
 
 - **版本仍 0.5.3（内容改，2026-12-19）**：§8/§11 将 `-multiple-to-single` 的「尚未实现/未实现」更新为现行状态（已实现、默认关闭、四条拒绝规则），并补补丁/lit 指针；与 `Toolchain-02 §4.2` 一致，语义与版本不变。[Toolchain-02 §4.2]
+- **版本仍 0.5.3（内容改，2026-12-19）**：§2.4/§5/§13.8 的 `escape` 语法同步现行 `Toolchain-01 §5`——唯一操作数 `cfxHA`、`imms18` 必须为 0（SBZ，非 0 ⇒ ILLI）、无立即数/偏移操作数，删除旧偏移与帧选择描述；`trap` 示例补 `cfxHA` 书写说明；版本与语义不变。[Toolchain-01 §5][DADAO-12 §5.1 指令行为说明]
