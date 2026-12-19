@@ -2,9 +2,9 @@
 
 # M14 K0 工具链缺口矩阵
 
-- **生成时间**：2026-12-13 11:27:14 +0800（UTC 2026-12-13T03:27:14Z）
+- **生成时间**：2026-12-19 21:00:08 +0800（UTC 2026-12-19T13:00:08Z）
 - **数据来源**：`kernel/tools/linux/toolchain_matrix.json`（format 1）+ 现场探针（本册由生成器按矩阵重跑探针后写出）
-- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (98e13a108f89)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `ae9f807c5032`
+- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (3f80a1df4de5)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `bed81f777b25`
 - **复现**：`make check-linux-toolchain`（门控）；`python3 kernel/tests/unit/linux/check_toolchain.py --report`（重新生成本册）；`python3 kernel/tests/unit/linux/check_toolchain.py --inject`（自检）
 
 ## 1. 结论
@@ -98,7 +98,7 @@
 
 - 缺口头寸只有两态：`absent`（工具链二进制缺失）与 `unsupported`（target 拒绝该能力）；没有「未测」。
 - `required_for_k0=true` = 必须原生具备、不允许替代的能力；`k0_impact=none` = 有现场验证过的规避法；`blocker` = 无规避法（K0 被阻塞）。
-- 宿主 x86 对照：同一份源码用宿主 clang 编 `-fstack-protector-strong` rc=0、`-mcmodel=kernel` rc=0（宿主天然通过），而 DADAO target 分别 unsupported ⇒ 结论由 target 决定。
+- 宿主 x86_64 对照：同一份源码用宿主 clang 加 `--target=x86_64-linux-gnu` 编 `-fstack-protector-strong` rc=0、`-mcmodel=kernel` rc=0（固定 x86_64 目标，宿主天然通过），而 DADAO target 分别 unsupported ⇒ 结论由 target 决定。
 - 工具链或矩阵一旦变化，重跑 `--report` 重写本册；`--report --check` 逐字比对正文（「生成时间」「机器指纹」两行除外）⇒ 改了矩阵不重生成即 FAIL。
 
 ## 6. 复现命令

@@ -25,7 +25,10 @@
   python3 kernel/tests/unit/linux/check_toolchain.py                  # 门控（R1-R6，`make check-linux-toolchain`）
   python3 kernel/tests/unit/linux/check_toolchain.py --report          # 重写人读报告（报告是生成物）
   python3 kernel/tests/unit/linux/check_toolchain.py --report --check  # 只断言报告与矩阵同源
-  python3 kernel/tests/unit/linux/check_toolchain.py --inject          # 自检：临时副本注入 6 类反例
+  python3 kernel/tests/unit/linux/check_toolchain.py --inject          # 自检：临时副本注入 8 类反例
+
+宿主对照固定 `--target=x86_64-linux-gnu`；缺宿主 clang 时明确报缺 clang 并失败关闭，
+不依赖宿主架构、不误报报告与矩阵不同源。
 
 退出码：0 = 通过；1 = 有 FAIL；2 = 输入缺失 / 无法解析（矩阵或安装根）。
 """
@@ -51,6 +54,7 @@ if str(ROOT) not in sys.path:
 from kernel.tools.linux import paths as linux_paths  # noqa: E402
 
 TARGET = "dadao-unknown-elf"
+HOST_TARGET = "x86_64-linux-gnu"
 MATRIX_REL = Path("kernel/tools/linux/toolchain_matrix.json")
 REPORT_REL = Path("docs/TestReports") / ("M" + "14-K0-toolchain-gaps.md")
 SNAPSHOT_MARKER = "<!-- 现场生成，勿手改 -->"
@@ -176,7 +180,7 @@ def md5(path: Path) -> str:
     return digest.hexdigest()
 
 
-def run(argv, cwd=None, timeout=180):
+def _exec(argv, cwd=None, timeout=180, env=None):
     """返回 (rc, stdout+stderr)。探针一律不吞退出码。"""
     try:
         proc = subprocess.run(
@@ -186,6 +190,7 @@ def run(argv, cwd=None, timeout=180):
             stderr=subprocess.STDOUT,
             text=True,
             timeout=timeout,
+            env=env,
         )
         return proc.returncode, proc.stdout or ""
     except subprocess.TimeoutExpired as exc:
@@ -195,6 +200,10 @@ def run(argv, cwd=None, timeout=180):
         return 124, out + f"\n<timeout {timeout}s>"
     except OSError as exc:
         return 127, f"<exec failed: {exc}>"
+
+
+def run(argv, cwd=None, timeout=180):
+    return _exec(argv, cwd=cwd, timeout=timeout)
 
 
 def scrub(text: str, tmp: Path | None = None) -> str:
@@ -528,26 +537,55 @@ def measure() -> dict:
     return live
 
 
-def host_contrast() -> dict:
-    """宿主 x86 对照（证明探针结论由 target 决定，不是宿主天然支持）。"""
-    host_clang = shutil.which("clang")
+def _host_contrast(host_clang: str | None) -> dict:
     if host_clang is None:
-        return {"available": False, "detail": "宿主 clang 不可用"}
+        return {
+            "available": False,
+            "detail": ("缺少宿主 clang：PATH 中找不到 clang，无法执行 x86_64 "
+                       "宿主对照；安装 clang 后重跑（如 'apt install clang'）"),
+        }
     tmp = Path(tempfile.mkdtemp(prefix="host-", dir=tmp_root()))
     try:
         src = tmp / "ssp.c"
         src.write_text(SRC_STACK_PROTECTOR, encoding="utf-8")
-        rc1, _ = run([host_clang, "-O1", "-fstack-protector-strong", "-S",
-                      src, "-o", tmp / "ssp.s"])
+        rc1, _ = run([host_clang, f"--target={HOST_TARGET}", "-O1",
+                      "-fstack-protector-strong", "-S", src,
+                      "-o", tmp / "ssp.s"])
         src2 = tmp / "cm.c"
         src2.write_text(SRC_SIMPLE, encoding="utf-8")
-        rc2, _ = run([host_clang, "-O1", "-mcmodel=kernel", "-S", src2,
-                      "-o", tmp / "cm.s"])
-        return {"available": True, "ssp_rc": rc1, "cmodel_rc": rc2,
-                "detail": ""}
+        rc2, _ = run([host_clang, f"--target={HOST_TARGET}", "-O1",
+                      "-mcmodel=kernel", "-S", src2, "-o", tmp / "cm.s"])
+        return {"available": True, "target": HOST_TARGET,
+                "ssp_rc": rc1, "cmodel_rc": rc2, "detail": ""}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         _prune_tmp_root()
+
+
+def host_contrast() -> dict:
+    """宿主 x86_64 对照（证明探针结论由 target 决定，不是宿主天然支持）。
+
+    固定 `--target=x86_64-linux-gnu`，不依赖宿主架构；缺 clang 时返回明确原因，
+    由 host_problems 失败关闭。
+    """
+    return _host_contrast(shutil.which("clang"))
+
+
+def host_problems(live: dict) -> list[str]:
+    """宿主对照失败关闭：缺 clang 或固定 x86_64 对照编译非 0 ⇒ FAIL。"""
+    host = live.get("_host_contrast") or {}
+    if not host.get("available"):
+        return [f"宿主对照不可用: {host.get('detail') or '宿主 clang 不可用'}"]
+    problems: list[str] = []
+    if host.get("ssp_rc") != 0:
+        problems.append(
+            f"宿主对照失败: clang --target={HOST_TARGET} "
+            f"-O1 -fstack-protector-strong rc={host.get('ssp_rc')}")
+    if host.get("cmodel_rc") != 0:
+        problems.append(
+            f"宿主对照失败: clang --target={HOST_TARGET} "
+            f"-O1 -mcmodel=kernel rc={host.get('cmodel_rc')}")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -814,12 +852,14 @@ def render(matrix: dict, live: dict, stamp: str) -> str:
     ]
     if host.get("available"):
         lines.append(
-            "- 宿主 x86 对照：同一份源码用宿主 clang 编 `-fstack-protector-strong` "
+            "- 宿主 x86_64 对照：同一份源码用宿主 clang 加 "
+            f"`--target={HOST_TARGET}` 编 `-fstack-protector-strong` "
             f"rc={host.get('ssp_rc')}、`-mcmodel=kernel` rc={host.get('cmodel_rc')}"
-            "（宿主天然通过），而 DADAO target 分别 unsupported ⇒ 结论由 target 决定。"
+            "（固定 x86_64 目标，宿主天然通过），而 DADAO target 分别 unsupported "
+            "⇒ 结论由 target 决定。"
         )
     else:
-        lines.append(f"- 宿主 x86 对照：{host.get('detail', '不可用')}")
+        lines.append(f"- 宿主 x86_64 对照：{host.get('detail', '不可用')}")
     lines += [
         "- 工具链或矩阵一旦变化，重跑 `--report` 重写本册；"
         "`--report --check` 逐字比对正文（「生成时间」「机器指纹」两行除外）"
@@ -870,7 +910,10 @@ def cmd_gate() -> int:
     matrix = load_matrix()
     live = measure()
     problems, summary = validate(matrix, live)
-    problems += check_report_sync(matrix, live)
+    host_issues = host_problems(live)
+    problems += host_issues
+    if not host_issues:
+        problems += check_report_sync(matrix, live)
     print(f"check-linux-toolchain: target={TARGET} "
           f"矩阵={MATRIX_REL.as_posix()}")
     for row in matrix.get("rows") or []:
@@ -894,10 +937,11 @@ def cmd_report(check_only: bool) -> int:
     matrix = load_matrix()
     live = measure()
     problems, summary = validate(matrix, live)
-    if problems:
-        for problem in problems:
+    host_issues = host_problems(live)
+    if problems or host_issues:
+        for problem in problems + host_issues:
             print(f"[FAIL] {problem}")
-        print("check-linux-toolchain --report: 矩阵未通过，拒绝写报告")
+        print("check-linux-toolchain --report: 矩阵或宿主对照未通过，拒绝写报告")
         return 1
     if check_only:
         problems = check_report_sync(matrix, live)
@@ -931,6 +975,7 @@ def inject() -> int:
     pristine_md5 = md5(matrix_path)
     live = measure()
     base_problems, _ = validate(pristine, live)
+    base_host = host_problems(live)
     base_report = check_report_sync(pristine, live, report_path)
 
     tmp = Path(tempfile.mkdtemp(prefix="inject-", dir=tmp_root()))
@@ -952,9 +997,10 @@ def inject() -> int:
         row["workaround_measured"] = "n/a"
 
     def drop_workaround(data: dict) -> None:
-        row = row_of(data, "llvm-strip")
-        assert row["workaround"], "llvm-strip 规避法本来就是空的"
-        row["workaround"] = ""
+        rows = [row for row in data.get("rows") or []
+                if (row.get("workaround") or "").strip()]
+        assert rows, "矩阵没有带规避法的行，无法构造 R3 反例"
+        rows[0]["workaround"] = ""
 
     def required_absent(data: dict) -> None:
         row = row_of(data, "asm-goto")
@@ -1047,6 +1093,48 @@ def inject() -> int:
         else:
             ok = False
             print("[INJECT] R6: 报告缺失，无法做漂移用例")
+
+        # 受控 PATH 缺 clang：门控与 --report --check 必须明确报缺宿主 clang，
+        # 不得误报「报告与矩阵不同源」。
+        no_clang_path = tmp / "no-clang-path"
+        no_clang_path.mkdir()
+        child_env = dict(os.environ)
+        child_env["PATH"] = str(no_clang_path)
+        child_env["DADAO_TMP"] = str(tmp / "child-tmp")
+        script = str(Path(__file__).resolve())
+        for label, extra in (("门控", []),
+                             ("--report --check", ["--report", "--check"])):
+            child_rc, child_out = _exec(
+                [sys.executable, script, *extra], timeout=180, env=child_env)
+            explicit = "缺少宿主 clang" in child_out
+            misreported = "报告与矩阵不同源" in child_out
+            good = child_rc == 1 and explicit and not misreported
+            ok = ok and good
+            print(f"[INJECT] 受控 PATH 缺 clang（{label}）: expected rc=1 + "
+                  f"明确缺 clang actual rc={child_rc} 明确={explicit} "
+                  f"误报不同源={misreported} => {'PASS' if good else 'FAIL'}")
+
+        # 宿主对照必须固定 --target=x86_64-linux-gnu：包装 clang 缺该目标即拒编。
+        real_clang = shutil.which("clang")
+        wrapper = tmp / "clang-x86-only"
+        wrapper.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            f"real = {real_clang!r}\n"
+            "if '--target=x86_64-linux-gnu' not in sys.argv:\n"
+            "    sys.stderr.write('wrapper: missing --target=x86_64-linux-gnu\\n')\n"
+            "    sys.exit(1)\n"
+            "os.execv(real, [real] + sys.argv[1:])\n",
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        fixed = _host_contrast(str(wrapper))
+        fixed_problems = host_problems({"_host_contrast": fixed})
+        got_fixed = 1 if fixed_problems else 0
+        print(f"[INJECT] 宿主对照固定 --target={HOST_TARGET}: expected rc=0 "
+              f"actual rc={got_fixed} => {'PASS' if got_fixed == 0 else 'FAIL'}"
+              f"  （首个判据: {fixed_problems[0] if fixed_problems else '无'}）")
+        ok = ok and got_fixed == 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         _prune_tmp_root()
@@ -1057,11 +1145,14 @@ def inject() -> int:
     if base_problems:
         ok = False
         print(f"[INJECT] 基线未通过: {base_problems[0]}")
+    if base_host:
+        ok = False
+        print(f"[INJECT] 基线宿主对照未通过: {base_host[0]}")
     if base_report:
         ok = False
         print(f"[INJECT] 基线报告未同步: {base_report[0]}")
     print(f"[INJECT] 真实矩阵 md5={pristine_md5[:12]} 未变；"
-          f"基线 rc={'0' if not base_problems and not base_report else '1'}")
+          f"基线 rc={'0' if not base_problems and not base_host and not base_report else '1'}")
     print("check-linux-toolchain --inject: " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 
@@ -1078,7 +1169,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true",
                         help="与 --report 连用：只断言报告与矩阵同源")
     parser.add_argument("--inject", action="store_true",
-                        help="自检：临时副本注入 6 类反例，必须各自 FAIL 后还原回绿")
+                        help="自检：临时副本注入 8 类反例，必须各自 FAIL 后还原回绿")
     args = parser.parse_args(argv)
     if args.inject:
         return inject()
