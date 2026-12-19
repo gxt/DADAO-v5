@@ -664,3 +664,7 @@
 - **2026-12-19 m24-llvm-005**
   - 摘要：**修复 128 位返回值偶/奇配对与栈上 float 右对齐位置**：① `DADAOISelLowering` 的 `retDADAOEvenPair` 改为自偶号槽起整组分配、遇到奇号游标跳槽（被跳过的奇号槽不再被后续标量回填）、高半在偶号/低半在奇号（`rd8`/`rd9`、`rf8`/`rf9` 起），无完整偶/奇对直接失败；`CanLowerReturn` 按同一规则逐 bank 模拟返回槽位，奇号跳槽后不足 2 槽或将超 8 槽时整值降级为隐藏 `sret`（不拆半）。`{i64, i128}`/`{double, __float128}` 现返回 `rd8`+`rd10`/`rd11`、`rf8`+`rf10`/`rf11`。② 栈上 `float` 统一右对齐到 8 字节槽的 bytes 4..7（DADAO-21 0.9.5）：`LowerCall` 栈参数 store 偏移 `+4`，`LowerFormalArguments` 栈参数按 4 字节固定对象建于槽偏移 `+4`；Clang `scalarFromSlot`/`emitHFATemp` 栈路径与寄存器保存区同取 `+4`，覆盖命名栈溢出、HFA float 栈叶与 `va_arg` 栈路径。测试：新增 CodeGen lit `ret-pair.ll`、`stack-f32-layout.ll` 与 E2E `ret_pair_abi.test`（C + 手写汇编探针 + 原始 IR sret 降级）、`stack_f32_abi.test`（C + 手写汇编探针）。补丁 2 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-19 m24-llvm-006**
+  - 摘要：**核对 HFA/i128 与 sret 返回 ABI 契约一致性（非缺陷，补契约对照向量）**：对照 `contract-abi.md` 返回值/多返回值/聚合返回/i128/HFA 条款与 `DADAO-21` 标量返回值/聚合返回值条款，实测 2×double / 4×float / 8×double / 8×float HFA 返回分别落 `rf8`..`rf15`（≤8 叶子/64B 直接寄存器返回），9×float（36B，9 叶子超 RF K=8）与 9×double（72B）及显式 `sret` IR 落隐藏 `rb16` 指针写回并保持 `rb16`，后续地址参数自 `rb17` 起；`__int128`/`unsigned __int128` 返回 `rd8`（高）/`rd9`（低）。无实现缺陷、无补丁改动（`series` 100 不变）；新增 CodeGen lit `abi-return-hfa-i128.ll` 与 E2E `abi_return_hfa_i128.test`（前端 IR 形状 + 汇编探针 + 显式 sret IR，O0/O2 运行检查寄存器、sret 写回与 `rb16` 保持）。
+  - 执行者：engineer

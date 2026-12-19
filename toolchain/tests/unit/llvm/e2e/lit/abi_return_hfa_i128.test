@@ -1,0 +1,35 @@
+# HFA / 128-bit / hidden-sret return ABI vectors (contract-abi.md, DADAO-21).
+#
+# The IR checks pin the front-end return shapes: <=64 B HFA aggregates are
+# direct IR returns (the backend assigns rf8..rf15 and demotes >8 RF leaves to
+# sret), >64 B aggregates are sret, and __int128/u128 are direct scalars.
+# The assembly probe + C program run the same contract at -O0 and -O2: HFA
+# return registers, i128/u128 rd8/rd9 high/low order, explicit sret writes and
+# rb16 retention.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -S -emit-llvm %e2e_dir/abi_return_hfa_i128.c -o %t.ll
+# RUN: %FileCheck %s --check-prefix=IR < %t.ll
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/abi_return_hfa_i128.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/abi_return_hfa_i128.c -o %t.o2.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -x ir -c %e2e_dir/abi_return_sret_explicit.ll -o %t.ir0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -x ir -c %e2e_dir/abi_return_sret_explicit.ll -o %t.ir2.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/abi_return_hfa_i128_probe.s -o %t.probe.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o %t.ir0.o %t.probe.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o %t.ir2.o %t.probe.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic
+
+# IR-LABEL: define dso_local %struct.HFA2D @ret_hfa2d(
+# IR-NOT: sret
+# IR-LABEL: define dso_local %struct.HFA4F @ret_hfa4f(
+# IR-NOT: sret
+# IR-LABEL: define dso_local %struct.HFA8D @ret_hfa8d(
+# IR-NOT: sret
+# IR-LABEL: define dso_local %struct.F8 @ret_f8(
+# IR-NOT: sret
+# IR-LABEL: define dso_local void @ret_hfa9d(ptr dead_on_unwind noalias writable sret(%struct.HFA9D)
+# IR-LABEL: define dso_local %struct.F9 @ret_f9(
+# IR-NOT: sret
+# IR-LABEL: define dso_local i128 @ret_i128(
+# IR-LABEL: define dso_local i128 @ret_u128(
