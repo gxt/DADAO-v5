@@ -41,6 +41,13 @@ static bool is_slow(unsigned op) {
     return (op >= 41 && op <= 46) || op == 28 || op == 32 ||
            (op >= 25 && op <= 27) || (op >= 29 && op <= 31);
 }
+// Ops 14-23 (conversion family) and 47-50 (roundToIntegral / scaleB) are
+// fixed 4-stage pipelines (`WumingFpCvtPipe.Stall`): the inputs are held and
+// the clock ticked four times before the result is sampled.  The hardfloat
+// references are combinational, so they see the same held inputs.
+static bool is_piped(unsigned op) {
+    return (op >= 14 && op <= 23) || (op >= 47 && op <= 50);
+}
 static bool has_hf(unsigned op) {
     return (op >= 41 && op <= 44) || (op >= 25 && op <= 32);
 }
@@ -132,6 +139,9 @@ int main(int argc, char **argv) {
                             op, inLo, inHi, mode, inExtra, oLo, oHi, fl,
                             hLo, hHi, hfl);
                 continue;
+            }
+            if (is_piped(op)) {
+                for (int i = 0; i < 4; i++) tick();
             }
             dut->eval();
             dut->eval();

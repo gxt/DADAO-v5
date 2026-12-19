@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
 new file mode 100644
-index 0000000..1b34acd
+index 0000000..1311995
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFP.scala
-@@ -0,0 +1,2654 @@
+@@ -0,0 +1,2680 @@
 +// See LICENSE for license details.
 +//
 +// DADAO floating-point infrastructure.
@@ -301,8 +301,13 @@ index 0000000..1b34acd
 +  * always zero" variant that hardfloat uses for some arithmetic modules is not
 +  * needed by the FP conversion family and is not implemented.
 +  *
-+  * Tininess is detected **after rounding** as spec/SimRISC-07「合法性」 requires,
-+  * so there is no `detectTininess` port.  `exceptionFlags` is in `rf0[4:0]`
++  * Tininess is detected **after rounding** as spec/SimRISC-07「异常与标志」
++  * requires: the exact value is tentatively rounded to the output precision
++  * with an unbounded exponent range, and UF needs that tentative result to be
++  * strictly below the smallest normal and the final rounding inexact.  The
++  * delivered result still uses the target format (subnormal grid), so it can
++  * be the smallest normal and still raise UF.  There is no `detectTininess`
++  * port.  `exceptionFlags` is in `rf0[4:0]`
 +  * order (`DADAO:`) and `infiniteExc` is the divide-by-zero input that the
 +  * division family drives (unused by the conversion family).
 +  *
@@ -331,6 +336,7 @@ index 0000000..1b34acd
 +  val sRoundedExp = SInt((math.max(inExpWidth, outExpWidth) + 3).W)
 +  val commonFractOut = UInt((outSigWidth - 1).W)
 +  val anyRound = Bool()
++  val tinyAfterRounding = Bool()
 +  val sign = Bool()
 +  val isZero = Bool()
 +  val isNaN = Bool()
@@ -464,6 +470,24 @@ index 0000000..1b34acd
 +  val expCarry = roundedSig(outSigWidth)
 +  val sRoundedExp: SInt = midAR.sAdjustedExp +& expCarry.asUInt.zext
 +
++  // IEEE 754-2019 after-rounding tininess (spec/SimRISC-07「异常与标志」):
++  // round the exact value once to the output precision with an unbounded
++  // exponent range (drop = 2, no subnormal spacing) and compare that
++  // tentative exponent with the smallest normal.  The final rounding above
++  // uses the subnormal grid, so it can deliver the smallest normal while the
++  // tentative result was still tiny.
++  val unbRoundPosBit = midAR.adjustedSig(1)
++  val unbAnyRound = midAR.adjustedSig(1, 0).orR
++  val unbRoundIncr =
++    (roundingMode_near_evenA && unbRoundPosBit &&
++      (midAR.adjustedSig(0) || midAR.adjustedSig(2))) ||
++      (roundingMode_near_maxMagA && unbRoundPosBit) ||
++      (roundMagUpA && unbAnyRound)
++  val unbRounded = (midAR.adjustedSig >> 2) +& unbRoundIncr.asUInt
++  val unbCarry = unbRounded(outSigWidth)
++  val sUnbRoundedExp: SInt = midAR.sAdjustedExp +& unbCarry.asUInt.zext
++  val tinyAfterRounding = sUnbRoundedExp < outMinNormExp.S
++
 +  val common_fractOut = roundedSig(outSigWidth - 2, 0)
 +
 +  // ---- second pipeline boundary -----------------------------------------
@@ -479,6 +503,7 @@ index 0000000..1b34acd
 +  mid.sRoundedExp := sRoundedExp
 +  mid.commonFractOut := common_fractOut
 +  mid.anyRound := anyRound
++  mid.tinyAfterRounding := tinyAfterRounding
 +  mid.sign := midAR.sign
 +  mid.isZero := io.in.isZero
 +  mid.isNaN := io.in.isNaN
@@ -501,10 +526,10 @@ index 0000000..1b34acd
 +    if (neverOverflows) false.B else
 +      (midR.sRoundedExp >> (outExpWidth - 1) >= 3.S)
 +  val common_inexact = common_totalUnderflow || midR.anyRound
-+  // Underflow: the *rounded* magnitude is below the smallest normal (tininess
-+  // after rounding) and the rounding dropped a nonzero part.  A value that
-+  // rounds up onto the smallest normal is therefore not tiny.
-+  val common_underflow = common_inexact && (midR.sRoundedExp < outMinNormExp.S)
++  // Underflow: the unbounded-exponent tentative rounding is tiny and the
++  // final rounding is inexact (spec/SimRISC-07「异常与标志」).  The delivered
++  // value can still be the smallest normal.
++  val common_underflow = common_inexact && midR.tinyAfterRounding
 +
 +  // ---- special values and pegging ---------------------------------------
 +  val isNaNOut = midR.invalidExc || midR.isNaN
@@ -2241,8 +2266,9 @@ index 0000000..1b34acd
 +  * whenever `2^n` itself is not representable).  Overflow, underflow and
 +  * inexact are then the primitive's IEEE rules (spec「S2D1」: "NaN/Inf/溢出/下溢
 +  * 行为遵循 IEEE 754"): a magnitude that only *rounds* back to the largest
-+  * finite value reports `NX` without `OF` (IEEE 754-2019「overflow」), and a result
-+  * that lands on the smallest normal after rounding is not tiny .
++  * finite value reports `NX` without `OF` (IEEE 754-2019「overflow」); UF follows
++  * the same after-rounding (unbounded exponent) tininess rule as the primitive,
++  * so a result that lands on the smallest normal can still be tiny.
 +  *
 +  * The exponent sum is clamped outside the range where it can still change
 +  * the result: at or below `lo` every direction yields ±0 (or the pegged

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..cde98f5
+index 0000000..01ea68c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
-@@ -0,0 +1,763 @@
+@@ -0,0 +1,765 @@
 +// See LICENSE for license details.
 +//
 +// Unit bench for the FP infrastructure.
@@ -78,7 +78,9 @@ index 0000000..cde98f5
 +// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result.  The TB holds the
 +// clock for the combinational ops and ticks it for these.  Ops 28/32 (`fma`)
 +// use the same handshake: their unit is the fixed-latency `WumingFma`
-+// pipeline, not a combinational lane.
++// pipeline, not a combinational lane.  Ops 14-23 and 47-50 are fixed 4-stage
++// pipelines (`WumingFpCvtPipe.Stall`); the TB holds their inputs and ticks
++// the clock 4 times before sampling.
 +//
 +// `hfOut`/`hfFlags` carry the hardfloat result of the same operation for ops
 +// 4-7 (its raw `exceptionFlags` order: NV, DZ, OF, UF, NX), for the conversion

@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
 sys.path.insert(0, os.path.join(REPO_ROOT, "idl", "tools"))
 sys.dont_write_bytecode = True       # idl/ 由 check-manifests-guard 做目录断言
 import idl_fp as F  # noqa: E402
@@ -180,19 +180,6 @@ def _write(args, name, lines):
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     return path
-
-
-def is_uf_boundary(out, flags, hf_flags, ew, sw):
-    """hardfloat reports `UF|NX` where sdd/spec/SimRISC-07 (tininess detected
-    *after* rounding) does not: the rounded result is exactly the smallest
-    normal, so it is not tiny.  Only that exact difference is tolerated, and
-    only when the result magnitude is the smallest normal.
-    """
-    if hf_flags != (flags | F.UF) or (flags & F.UF) or not (flags & F.NX):
-        return False
-    v = out & ((1 << (ew + sw)) - 1)
-    exp = (v >> (sw - 1)) & ((1 << ew) - 1)
-    return exp == 1
 
 
 def fn_val(x, ew, sw):
@@ -540,6 +527,94 @@ def check(args):
     summary.append(("f2f fo2ft ovf", len(got),
                     ovf_table + ovf_hf + ovf_hfflag + ovf_oracle))
 
+    # ── `fo2ft` underflow boundary (IEEE 754-2019 after rounding) ─────────
+    # The expected values are transcribed from sdd/spec/SimRISC-07「异常与标志」
+    # (IEEE 754-2019): round the exact value to ft precision as though
+    # the exponent range were unbounded; it is tiny iff that tentative result
+    # is strictly below the smallest normal, and UF needs tiny + inexact.  The
+    # final target rounding keeps the subnormal grid, so a tiny value can
+    # still be delivered as the smallest normal `0x00800000`.  The nearest
+    # directions differ at the two boundary shapes:
+    #   minnorm  = 0x380FFFFFEF800000 (tiny for RNE/RTZ/RDN/RNA; RUP's
+    #              tentative rounding reaches min normal, so NX only)
+    #   maxbelow = 0x380FFFFFFFFFFFFF (half a tentative ulp below min normal:
+    #              RNE/RNA/RUP reach min normal, RTZ/RDN stay tiny)
+    #   subexact = 2^-149 (an exact ft subnormal: tiny but exact, no flags)
+    #   minfo    = the smallest positive double (tiny; underflows to 0)
+    UF_ROWS = (
+        ("minnorm", 0x380FFFFFEF800000, (
+            (0x00800000, F.UF | F.NX), (0x007FFFFF, F.UF | F.NX),
+            (0x007FFFFF, F.UF | F.NX), (0x00800000, F.NX),
+            (0x00800000, F.UF | F.NX))),
+        ("maxbelow", 0x380FFFFFFFFFFFFF, (
+            (0x00800000, F.NX), (0x007FFFFF, F.UF | F.NX),
+            (0x007FFFFF, F.UF | F.NX), (0x00800000, F.NX),
+            (0x00800000, F.NX))),
+        ("subexact", 0x36A0000000000000, (
+            (0x00000001, 0), (0x00000001, 0), (0x00000001, 0),
+            (0x00000001, 0), (0x00000001, 0))),
+        ("zero", 0x0000000000000000, (
+            (0x00000000, 0), (0x00000000, 0), (0x00000000, 0),
+            (0x00000000, 0), (0x00000000, 0))),
+        ("minfo", 0x0000000000000001, (
+            (0x00000000, F.UF | F.NX), (0x00000000, F.UF | F.NX),
+            (0x00000000, F.UF | F.NX), (0x00000001, F.UF | F.NX),
+            (0x00000000, F.UF | F.NX))),
+        ("minnorm_neg", 0xB80FFFFFEF800000, (
+            (0x80800000, F.UF | F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.UF | F.NX))),
+        ("maxbelow_neg", 0xB80FFFFFFFFFFFFF, (
+            (0x80800000, F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.NX))),
+    )
+    uf_lines, uf_want = [], []
+    for shape, x, table in UF_ROWS:
+        for mode, (wv, wf) in zip(MODES, table):
+            uf_lines.append(f"23 {x:x} 0 {mode}")
+            uf_want.append((shape, wv, wf))
+    got = run_vectors(args.bin, _write(args, "vectors_fo2ft_uf.txt",
+                                       uf_lines))
+    if len(got) != len(uf_lines):
+        print(f"  [FAIL] f2f fo2ft uf: sent {len(uf_lines)} got {len(got)}")
+        fails += 1
+    uf_table = uf_hf = uf_hfflag = uf_oracle = 0
+    for r, (cname, wv, wf) in zip(got, uf_want):
+        mine = r["out"]
+        if (mine, r["flags"]) != (wv, wf):
+            uf_table += 1
+            if uf_table <= 8:
+                print(f"  [TABLE] {cname:12s} mode={r['mode']} "
+                      f"want={wv:08x}/{wf:02x} mine={mine:08x}/{r['flags']:02x}")
+        if fn_val(r["out"], F.FT[0], F.FT[1]) != \
+                fn_val(r["hf_out"], F.FT[0], F.FT[1]):
+            uf_hf += 1
+            if uf_hf <= 8:
+                print(f"  [DIFF] {cname} mode={r['mode']} mine={r['out']:x} "
+                      f"hf={r['hf_out']:x}")
+        if r["flags"] != r["hf_flags"]:
+            uf_hfflag += 1
+            if uf_hfflag <= 8:
+                print(f"  [FLAG] {cname} mode={r['mode']} "
+                      f"mine={r['flags']:x} hf={r['hf_flags']:x}")
+        want_rec, wflags = F.f2f_exact(F.FO[0], F.FO[1], F.FT[0], F.FT[1],
+                                       r["in_lo"], r["mode"])
+        if (mine, r["flags"]) != (F.fn_from_recfn(F.FT[0], F.FT[1], want_rec),
+                                  wflags):
+            uf_oracle += 1
+            if uf_oracle <= 8:
+                print(f"  [ORACLE] {cname} mode={r['mode']} "
+                      f"mine={mine:08x}/{r['flags']:02x} "
+                      f"oracle={F.fn_from_recfn(F.FT[0], F.FT[1], want_rec):08x}"
+                      f"/{wflags:02x}")
+    print(f"  f2f fo2ft uf: {len(got)} vectors | table-diff={uf_table} "
+          f"hf-value-diff={uf_hf} hf-flag-diff={uf_hfflag} "
+          f"oracle-diff={uf_oracle}")
+    fails += uf_table + uf_hf + uf_hfflag + uf_oracle
+    summary.append(("f2f fo2ft uf", len(got),
+                    uf_table + uf_hf + uf_hfflag + uf_oracle))
+
     # ── the divide-by-zero (`DZ`) lane of the rounding primitive ───────────
     # m12-011 tied `infiniteExc` to zero, so this lane had never been
     # compared.  With the flag raised the primitive's own output pattern for a
@@ -614,7 +689,7 @@ def check(args):
         lines = [f"{op} {a:x} {b:x} {mode} 0"
                  for (a, b) in pairs for mode in MODES]
         got = run_vectors(args.bin, _write(args, f"vectors_op{op}.txt", lines))
-        bad_hf = bad_flag = bad_oracle = uf_boundary = 0
+        bad_hf = bad_flag = bad_oracle = 0
         for r in got:
             a, b, mode = r["in_lo"], r["in_hi"], r["mode"]
             if sub is None:
@@ -632,16 +707,12 @@ def check(args):
                     print(f"  [DIFF] {name} a={a:x} b={b:x} mode={mode} "
                           f"mine={r['out']:x} hf={r['hf_out']:x}")
             if r["flags"] != r["hf_flags"]:
-                if is_uf_boundary(r["out"], r["flags"], r["hf_flags"], ew, sw):
-                    uf_boundary += 1
-                    continue
                 bad_flag += 1
                 if bad_flag <= 6:
                     print(f"  [FLAG] {name} a={a:x} b={b:x} mode={mode} "
                           f"mine={r['flags']:x} hf={r['hf_flags']:x}")
         print(f"  {name}: {len(got)} vectors | hf-value-diff={bad_hf} "
-              f"hf-flag-diff={bad_flag} uf-boundary={uf_boundary} "
-              f"oracle-diff={bad_oracle}")
+              f"hf-flag-diff={bad_flag} oracle-diff={bad_oracle}")
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
@@ -650,7 +721,7 @@ def check(args):
         lines = [f"{op} {a:x} {b:x} {mode} {c:x}"
                  for (a, b, c) in triples for mode in MODES]
         got = run_vectors(args.bin, _write(args, f"vectors_op{op}.txt", lines))
-        bad_hf = bad_flag = bad_oracle = uf_boundary = 0
+        bad_hf = bad_flag = bad_oracle = 0
         for r in got:
             a, b, c, mode = r["in_lo"], r["in_hi"], r["in_extra"], r["mode"]
             want, wflags = F.fma_exact(ew, sw, a, b, c, mode)
@@ -666,16 +737,12 @@ def check(args):
                     print(f"  [DIFF] {name} a={a:x} b={b:x} c={c:x} "
                           f"mode={mode} mine={r['out']:x} hf={r['hf_out']:x}")
             if r["flags"] != r["hf_flags"]:
-                if is_uf_boundary(r["out"], r["flags"], r["hf_flags"], ew, sw):
-                    uf_boundary += 1
-                    continue
                 bad_flag += 1
                 if bad_flag <= 6:
                     print(f"  [FLAG] {name} a={a:x} b={b:x} c={c:x} "
                           f"mode={mode} mine={r['flags']:x} hf={r['hf_flags']:x}")
         print(f"  {name}: {len(got)} vectors | hf-value-diff={bad_hf} "
-              f"hf-flag-diff={bad_flag} uf-boundary={uf_boundary} "
-              f"oracle-diff={bad_oracle}")
+              f"hf-flag-diff={bad_flag} oracle-diff={bad_oracle}")
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
 
@@ -765,6 +832,64 @@ def check(args):
     summary.append(("fma ovf", len(got),
                     ovf_table + ovf_hf + ovf_hfflag + ovf_oracle))
 
+    # ── arithmetic underflow boundary: the same after-rounding tininess rule
+    # `min_normal * (1 - 2^-24)` is exactly `min_normal - 2^-150`, a 24-bit
+    # value below min normal, so the unbounded-exponent tentative rounding is
+    # tiny for every direction; the final subnormal-grid rounding hits the
+    # half-ulp tie at `0x007FFFFF.5` (RNE goes to the even min normal).
+    # Transcribed from sdd/spec/SimRISC-07「异常与标志」 / IEEE 754-2019.
+    MUL_UF_ROWS = (
+        ("ft_pos", 0x00800000, 0x3F7FFFFF, (
+            (0x00800000, F.UF | F.NX), (0x007FFFFF, F.UF | F.NX),
+            (0x007FFFFF, F.UF | F.NX), (0x00800000, F.UF | F.NX),
+            (0x00800000, F.UF | F.NX))),
+        ("ft_neg", 0x80800000, 0x3F7FFFFF, (
+            (0x80800000, F.UF | F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.UF | F.NX), (0x807FFFFF, F.UF | F.NX),
+            (0x80800000, F.UF | F.NX))),
+    )
+    muf_lines, muf_want = [], []
+    for shape, a, b, table in MUL_UF_ROWS:
+        for mode, (wv, wf) in zip(MODES, table):
+            muf_lines.append(f"27 {a:x} {b:x} {mode} 0")
+            muf_want.append((shape, a, b, wv, wf))
+    got = run_vectors(args.bin, _write(args, "vectors_mul_uf.txt", muf_lines))
+    if len(got) != len(muf_lines):
+        print(f"  [FAIL] mul ft uf: sent {len(muf_lines)} got {len(got)}")
+        fails += 1
+    muf_table = muf_hf = muf_hfflag = muf_oracle = 0
+    for r, (cname, a, b, wv, wf) in zip(got, muf_want):
+        mine = r["out"] & 0xFFFFFFFF
+        if (mine, r["flags"]) != (wv, wf):
+            muf_table += 1
+            if muf_table <= 8:
+                print(f"  [TABLE] mul {cname:8s} mode={r['mode']} "
+                      f"want={wv:08x}/{wf:02x} mine={mine:08x}/{r['flags']:02x}")
+        if fn_val(r["out"], F.FT[0], F.FT[1]) != \
+                fn_val(r["hf_out"], F.FT[0], F.FT[1]):
+            muf_hf += 1
+            if muf_hf <= 8:
+                print(f"  [DIFF] mul {cname} mode={r['mode']} "
+                      f"mine={mine:x} hf={r['hf_out'] & 0xFFFFFFFF:x}")
+        if r["flags"] != r["hf_flags"]:
+            muf_hfflag += 1
+            if muf_hfflag <= 8:
+                print(f"  [FLAG] mul {cname} mode={r['mode']} "
+                      f"mine={r['flags']:x} hf={r['hf_flags']:x}")
+        ow, ofl = F.mul_exact(F.FT[0], F.FT[1], a, b, r["mode"])
+        if (mine, r["flags"]) != (ow & 0xFFFFFFFF, ofl):
+            muf_oracle += 1
+            if muf_oracle <= 8:
+                print(f"  [ORACLE] mul {cname} mode={r['mode']} "
+                      f"mine={mine:08x}/{r['flags']:02x} "
+                      f"oracle={ow:08x}/{ofl:02x}")
+    print(f"  mul ft uf: {len(got)} vectors | table-diff={muf_table} "
+          f"hf-value-diff={muf_hf} hf-flag-diff={muf_hfflag} "
+          f"oracle-diff={muf_oracle}")
+    fails += muf_table + muf_hf + muf_hfflag + muf_oracle
+    summary.append(("mul ft uf", len(got),
+                    muf_table + muf_hf + muf_hfflag + muf_oracle))
+
     for op, (name, (ew, sw), is_max) in MM.items():
         pairs = F.sample_pairs(ew, sw, max(1, args.n // 4), rng)
         lines = [f"{op} {a:x} {b:x} 0 0" for (a, b) in pairs]
@@ -809,7 +934,7 @@ def check(args):
             lines = [f"{op} {x:x} 0 {mode} 0" for x in vals for mode in MODES]
         got = run_vectors(args.bin, _write(args, f"vectors_op{op}.txt", lines),
                           ticks)
-        bad_hf = bad_flag = bad_oracle = uf_boundary = 0
+        bad_hf = bad_flag = bad_oracle = 0
         for r in got:
             a, b, mode = r["in_lo"], r["in_hi"], r["mode"]
             if op in SLOW_DIV:
@@ -837,16 +962,12 @@ def check(args):
                     print(f"  [DIFF] {name} a={a:x} b={b:x} mode={mode} "
                           f"mine={r['out']:x} hf={r['hf_out']:x}")
             if r["flags"] != r["hf_flags"]:
-                if is_uf_boundary(r["out"], r["flags"], r["hf_flags"], ew, sw):
-                    uf_boundary += 1
-                    continue
                 bad_flag += 1
                 if bad_flag <= 6:
                     print(f"  [FLAG] {name} a={a:x} b={b:x} mode={mode} "
                           f"mine={r['flags']:x} hf={r['hf_flags']:x}")
         print(f"  {name}: {len(got)} vectors | hf-value-diff={bad_hf} "
-              f"hf-flag-diff={bad_flag} uf-boundary={uf_boundary} "
-              f"oracle-diff={bad_oracle}")
+              f"hf-flag-diff={bad_flag} oracle-diff={bad_oracle}")
         fails += bad_hf + bad_flag + bad_oracle
         summary.append((name, len(got), bad_hf + bad_flag + bad_oracle))
     if ticks:
@@ -1039,15 +1160,11 @@ def check(args):
                         print(f"  [DIFF] {name} x={x:x} n={n} mode={mode} "
                               f"mine={r['out']:x} hf={r['hf_out']:x}")
                 if r["flags"] != r["hf_flags"]:
-                    if is_uf_boundary(r["out"], r["flags"], r["hf_flags"],
-                                      ew, sw):
-                        pass
-                    else:
-                        bad_flag += 1
-                        if bad_flag <= 8:
-                            print(f"  [FLAG] {name} x={x:x} n={n} "
-                                  f"mode={mode} mine={r['flags']:x} "
-                                  f"hf={r['hf_flags']:x}")
+                    bad_flag += 1
+                    if bad_flag <= 8:
+                        print(f"  [FLAG] {name} x={x:x} n={n} "
+                              f"mode={mode} mine={r['flags']:x} "
+                              f"hf={r['hf_flags']:x}")
         print(f"  {name}: {len(got)} vectors | hf-value-diff={bad_hf} "
               f"hf-flag-diff={bad_flag} oracle-diff={bad_oracle} "
               f"hf-cases={hf_cases}")
