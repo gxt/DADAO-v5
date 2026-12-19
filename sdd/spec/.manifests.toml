@@ -13,7 +13,7 @@ sha256 = "4d1606da0abad537ecfcbe0a592f0fca918a666bf8d420ab04679d20d92d249f"
 sha256 = "8486261469a2af0a929f090db382f002ca8ef8b37b788770681bb74d04b7ffee"
 
 [files."DADAO-21-ABI-应用程序二进制接口.md"]
-sha256 = "d5a4811dd78bebd3932ffbec931cb7a7db476f3cf6c2d95db6fcd9e8fc7eff06"
+sha256 = "637f4842f7e0ba2fd58c056709cc796a5b948ac6cc26ae6695783996f58d7f74"
 
 [files."DADAO-22-SBI-主管系统二进制接口.md"]
 sha256 = "cc4adf27e62440d80343e093554b8a97892a0adb0414c89bf7b000db6ec85a2b"

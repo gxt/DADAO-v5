@@ -412,6 +412,8 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`。本节的 `sp_top` 一律�
 **线程栈与 MemRAS**（新栈线程）
 
 - **布局**：线程栈分配器为该线程分配栈映射时，以映射上界 `sp_top` 为基准，在顶端保留 **64 KiB `[sp_top - 0x10000, sp_top)`** 作为该线程的 MemRAS（可读写，布局与进程初始上下文同构：MemRAS 在顶、线程栈内容在其下方）。线程栈数据（向下增长）、`func`/`arg` 等启动参数、TCB/TLS、guard 等所有其它内容均不得与该 64 KiB 重叠且不占用它；这些内容位于栈映射内时均在 `sp_top - 0x10000` 以下（TCB/TLS 等也可位于独立映射）。
+- **最小尺寸与可用栈**：栈顶 64 KiB MemRAS 固定为 `PTHREAD_MEMRAS_SIZE = 0x10000`，**不属可用栈**；最小可用栈 `PTHREAD_STACK_MIN = 0x10000`（64 KiB，普通页大小），`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB。`pthread_attr_setstacksize` 的最小可用栈同为 `PTHREAD_STACK_MIN`。默认/带 guard 分配路径在可用栈（`attr._a_stacksize`，至少 64 KiB）之外另加 64 KiB MemRAS 与元数据、guard，总映射大小不把 MemRAS 计入可用栈。
+- **自定义整块栈**：`pthread_attr_setstack(addr, size)` 的 `[addr, addr + size)` 是含顶部 MemRAS 的整块区域，要求 `size >= PTHREAD_MEMRAS_SIZE + PTHREAD_STACK_MIN = 0x20000`（128 KiB）且 `sp_top = addr + size` 16 字节对齐，可用栈为 `size - 0x10000`（至少 64 KiB）；`pthread_create` 自定义栈路径按同一总区域下限检查。不满足返回 `EINVAL`。
 - **`sp_top` 与 `clone`/`__clone` 的 `newsp`**：`sp_top` 是线程栈/MemRAS 的上界（exclusive），**不是**子线程初始 `SP`。libc 线程创建包装器把可用栈顶（`sp_top - 0x10000`，16 字节对齐）作为 `__clone` 的 `stack` 实参；`__clone` 将 `stack` 对齐到 16 字节并向下预留 16 字节存放 `func`/`arg`，得到 `newsp = (stack & ~15) - 16 = sp_top - 0x10010` 并传给 `clone`，子线程初始 `SP = newsp`；`[newsp, newsp + 16)` 位于 MemRAS 之下，供包装器存放 `func`/`arg`。因此对遵循本约定的**带新栈 `CLONE_THREAD` 线程**，`sp_top = newsp + 0x10010`，且 `sp_top`/`newsp` 均为 16 字节对齐；不符合该对齐/偏移约定的 `newsp` 不属本 ABI，实现不得猜测 8/16 字节误差。
 - **`ra` 初值**：带新栈 `CLONE_THREAD` 线程子线程初始 `RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`，`sp_top - 8` 槽为 0（无效条目，供 `RACNT == 0` 的 `ret` 按 `RASUF` 处理），`ra1`–`ra63` 全 0；父线程 `ra0` 及 `ra1`–`ra63` 不变。
 - **随机化**：`sp_top` 随线程栈分配/随机化移动时，MemRAS 的 `[sp_top - 0x10000, sp_top)` 同步移动；不得固定在 `TASK_SIZE` 或映射基址。
@@ -439,6 +441,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`。本节的 `sp_top` 一律�
 ### 0.9.5（2026-12-03）
 
 - **（内容改，版本仍 0.9.5）**：扩展进程初始上下文为进程与线程初始上下文——线程栈分配器在栈顶 `sp_top` 下方保留 64 KiB `[sp_top - 0x10000, sp_top)` 作为该线程 MemRAS（可读写、随 `sp_top` 随机化移动），线程栈数据/`func`/`arg`/TCB/TLS/guard 等不得与 MemRAS 重叠；带新栈 `CLONE_THREAD` 线程按 `sp_top = newsp + 0x10010`（`__clone` 在 MemRAS 之下预留 16 字节 `func`/`arg` 槽）初始化 `ra0`（`RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`、`sp_top - 8` 槽为 0）与 `ra1`–`ra63` 全 0；libc/线程栈分配器负责分配映射 MemRAS，内核/模拟器 `clone` 路径负责初始化子线程 `ra`；fork 与不带新栈或非 `CLONE_THREAD` 的 `clone` 仍复制/继承父 `ra`。
+- **（内容改，版本仍 0.9.5）**：明确线程栈最小尺寸与可用栈——栈顶 64 KiB 为 MemRAS（不属可用栈），最小可用栈 `PTHREAD_STACK_MIN` = 64 KiB（普通页大小），`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；默认/带 guard 分配在可用栈之外另加 64 KiB MemRAS 与元数据/guard；`pthread_attr_setstack`/`pthread_create` 自定义整块栈含 MemRAS，要求至少 128 KiB（`0x20000`）且 `sp_top = addr + size` 16 字节对齐（可用栈 `size - 0x10000`），否则 `EINVAL`。
 - 与 AEE 同步版本号（互锁组一致）。
 - `struct stat` 家族类型 `nlink_t` / `blksize_t` / `blkcnt_t` / `ino_t` / `dev_t` / `off_t` 统一为 8 字节（64 位）、8 字节对齐；相应结构大小与成员偏移按此宽度和自然对齐计算。
 - `size_t` 文字口径明确为 `unsigned long`（8 字节，LP64）；`unsigned long long` 保留为等价的兼容写法。

@@ -156,6 +156,7 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 - **进程初始上下文**：`sp_top` = 内核/加载器给出的初始栈顶（含栈随机化；ASLR 关闭时 `TASK_SIZE`）；`ra0`：`RACNT=0`、`MRPTR=sp_top-8`、`[63:54]=0`；`sp_top-8` 槽写 0（无效条目，供 `RACNT==0` 的 `ret` 判 `RASUF`）；`ra1`–`ra63` 全 0。[DADAO-21 §3.5]
 - 初始栈数据（argc/argv/envp/auxv/字符串）全部位于 MemRAS 之下（最高地址 ≤ `sp_top-0x10000`）；`SP` 指向 argc，栈向下长；不复制初始向量。[DADAO-21 §3.5]
 - **线程栈与 MemRAS**：线程栈分配器为线程分配栈映射时，顶端 64 KiB `[sp_top-0x10000, sp_top)` 保留为该线程 MemRAS（可读写）；线程栈数据（向下长）、`func`/`arg` 等启动参数、TCB/TLS、guard 等均位于 `sp_top-0x10000` 以下（不得与 MemRAS 重叠）；`sp_top` 随分配地址/栈随机化移动。[DADAO-21 §3.5]
+- **线程栈最小尺寸与可用栈**：栈顶 MemRAS 固定 `PTHREAD_MEMRAS_SIZE = 64 KiB`（`0x10000`），不属可用栈；最小可用栈 `PTHREAD_STACK_MIN = 64 KiB`（`0x10000`，普通页大小），`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；`pthread_attr_setstacksize` 最小可用栈亦为 64 KiB。默认/带 guard 分配路径在可用栈（`attr._a_stacksize`）之外另加 64 KiB MemRAS、元数据与 guard，总映射大小不把 MemRAS 计入可用栈。`pthread_attr_setstack(addr, size)` 的自定义整块区域含顶部 MemRAS：要求 `size >= PTHREAD_MEMRAS_SIZE + PTHREAD_STACK_MIN = 128 KiB`（`0x20000`）且 `sp_top = addr+size` 16 字节对齐，可用栈为 `size - 64 KiB`；`pthread_create` 自定义栈路径按同一总区域下限检查，不满足返回 `EINVAL`。[DADAO-21 §3.5]
 - **`sp_top` 与 `newsp` 换算**：`sp_top` 是线程栈/MemRAS 上界，不是子线程初始 `SP`；libc `__clone` 的 `stack` 实参取 `sp_top-0x10000`（16 字节对齐），向下对齐并预留 16 字节 `func`/`arg` 槽后传 `newsp = sp_top-0x10010` 给 `clone`（子线程初始 `SP = newsp`）；带新栈 `CLONE_THREAD` 线程的 `sp_top = newsp + 0x10010`，`sp_top`/`newsp` 均 16 字节对齐；非对齐/非约定偏移不属本 ABI（实现不得猜测 8/16 字节误差）。[DADAO-21 §3.5]
 - **新线程 `ra` 初值**：带新栈 `CLONE_THREAD` 子线程 `RACNT=0`、`MRPTR=sp_top-8`、`ra0[63:54]=0`、`sp_top-8` 槽为 0、`ra1`–`ra63` 全 0；父线程 `ra` 不变。[DADAO-21 §3.5]
 - **职责边界**：libc/线程栈分配器负责分配映射线程栈及顶端 64 KiB MemRAS（可读写、初始 `sp_top-8` 槽为 0，如匿名零填映射）；内核 `clone`/线程创建路径（及 qemu-user/gem5-se 对应 `clone` 路径）负责为带新栈 `CLONE_THREAD` 子线程按 `sp_top = newsp + 0x10010` 初始化 `ra0` 与 `ra1`–`ra63`（保持 `sp_top-8` 槽为 0），不替用户映射 MemRAS 内存。[DADAO-21 §3.5]
@@ -387,5 +388,6 @@ DADAO 提供四组各 64 个、每个 64 位的用户寄存器，对运行中的
 
 ## 附录 B：变更记录（版本不变）
 
+- **版本仍 0.9.5**：§2.4 明确线程栈最小尺寸与可用栈——栈顶 64 KiB 为 MemRAS（不属可用栈）、最小可用栈 `PTHREAD_STACK_MIN` = 64 KiB（普通页大小）、默认分配在可用栈之外另加 MemRAS/元数据/guard、`pthread_attr_setstack` 自定义整块区域至少 128 KiB 且 `sp_top = addr+size` 16 字节对齐（否则 `EINVAL`）、`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；与 `DADAO-21 §3.5` 同步。[DADAO-21 §3.5]
 - **版本仍 0.9.5**：§2.4 扩展为进程与线程初始上下文投影——线程栈顶端 64 KiB `[sp_top-0x10000, sp_top)` 为 MemRAS（随 `sp_top` 随机化）、`sp_top = newsp + 0x10010`（`__clone` 预留 16 字节 `func`/`arg` 槽在 MemRAS 之下）、带新栈 `CLONE_THREAD` 子线程 `ra0`/`ra1`–`ra63` 初值、libc/内核/模拟器职责边界、fork 与非 `CLONE_THREAD` clone 的继承边界；与 `DADAO-21 §3.5` 同步。[DADAO-21 §3.5]
 - **版本仍 0.9.5**：§4.2/§4.3/§6.4 同步栈上 `float` 右对齐口径——8 字节栈参数槽/保存槽内 `float`（binary32）占 `bytes 4..7`，`bytes 0..3` 为填充、不作规定；适用于命名栈溢出、HFA `float` 叶子栈槽与 `va_arg` 栈路径（C 默认提升 `float→double` 不变），与 RF 槽低 32 位经大端 `stm.o` 保存的位置一致；与 `DADAO-21` 同步。[DADAO-21 §传参 §标量参数][DADAO-21 §可变参数 §大端序 slot 布局]

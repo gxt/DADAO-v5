@@ -1,5 +1,5 @@
 diff --git a/include/limits.h b/include/limits.h
-index 53a27b9..b2f3677 100644
+index 53a27b9..5205382 100644
 --- a/include/limits.h
 +++ b/include/limits.h
 @@ -64,7 +64,11 @@
@@ -7,11 +7,11 @@ index 53a27b9..b2f3677 100644
  
  #define PTHREAD_KEYS_MAX 128
 -#define PTHREAD_STACK_MIN 2048
-+/* The top PTHREAD_MEMRAS_SIZE bytes of a thread stack are MemRAS
-+ * (DADAO-21, contract-abi.md): the minimum thread stack covers that
-+ * window plus the minimum usable stack. */
++/* Top window of every thread stack reserved for MemRAS (DADAO-21,
++ * contract-abi.md); not part of the usable stack. */
 +#define PTHREAD_MEMRAS_SIZE 0x10000
-+#define PTHREAD_STACK_MIN (PTHREAD_MEMRAS_SIZE + 2048)
++/* Minimum usable thread stack, excluding MemRAS (ordinary page size). */
++#define PTHREAD_STACK_MIN 0x10000
  #define PTHREAD_DESTRUCTOR_ITERATIONS 4
  #define SEM_VALUE_MAX 0x7fffffff
  #define SEM_NSEMS_MAX 256

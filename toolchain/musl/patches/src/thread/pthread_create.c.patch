@@ -1,5 +1,5 @@
 diff --git a/src/thread/pthread_create.c b/src/thread/pthread_create.c
-index 087f620..d743ff3 100644
+index 087f620..4d7d455 100644
 --- a/src/thread/pthread_create.c
 +++ b/src/thread/pthread_create.c
 @@ -237,9 +237,13 @@ static void init_file_lock(FILE *f)
@@ -18,7 +18,7 @@ index 087f620..d743ff3 100644
  	unsigned flags = CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND
  		| CLONE_THREAD | CLONE_SYSVSEM | CLONE_SETTLS
  		| CLONE_PARENT_SETTID | CLONE_CHILD_CLEARTID | CLONE_DETACHED;
-@@ -263,38 +267,45 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+@@ -263,38 +267,46 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
  	if (attrp && !c11) attr = *attrp;
  
  	__acquire_ptc();
@@ -47,7 +47,8 @@ index 087f620..d743ff3 100644
 -			memset(stack, 0, need);
 -		} else {
 -			size = ROUND(need);
-+		if (attr._a_stacksize < PTHREAD_STACK_MIN
++		/* A custom stack block includes the top MemRAS window. */
++		if (attr._a_stacksize < PTHREAD_MEMRAS_SIZE + PTHREAD_STACK_MIN
 +		    || ((uintptr_t)attr._a_stackaddr & 15)) {
 +			__release_ptc();
 +			return EINVAL;
@@ -83,7 +84,7 @@ index 087f620..d743ff3 100644
  			    && errno != ENOSYS) {
  				__munmap(map, size);
  				goto fail;
-@@ -303,18 +314,33 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+@@ -303,18 +315,33 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
  			map = __mmap(0, size, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANON, -1, 0);
  			if (map == MAP_FAILED) goto fail;
  		}
@@ -126,7 +127,7 @@ index 087f620..d743ff3 100644
  	new->guard_size = guard;
  	new->self = new;
  	new->tsd = (void *)tsd;
-@@ -328,12 +354,9 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+@@ -328,12 +355,9 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
  	new->canary = self->canary;
  	new->sysinfo = self->sysinfo;
  
@@ -142,7 +143,7 @@ index 087f620..d743ff3 100644
  	args->start_func = entry;
  	args->start_arg = arg;
  	args->control = attr._a_sched ? 1 : 0;
-@@ -352,7 +375,10 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+@@ -352,7 +376,10 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
  
  	__tl_lock();
  	if (!libc.threads_minus_1++) libc.need_locks = 1;
@@ -154,7 +155,7 @@ index 087f620..d743ff3 100644
  
  	/* All clone failures translate to EAGAIN. If explicit scheduling
  	 * was requested, attempt it before unlocking the thread list so
-@@ -382,7 +408,7 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+@@ -382,7 +409,7 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
  	__release_ptc();
  
  	if (ret < 0) {
