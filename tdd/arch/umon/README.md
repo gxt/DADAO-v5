@@ -54,8 +54,9 @@ line are in `toolchain/tests/unit/llvm/lit/MC/DADAO/README-m5.md`.
 
 `cfx02_regs.S` / `cfx02_regs.lds` / `check_cfx02_regs.py` 是 **Kaiwu-Vast RTL
 （chipyard `WumingVastConfig`）** 的寄存器面探针：cfx0（umon）与 cfx2（smon）的
-模式行、`cg_reg_deleg`、`cg4` 配置/计数、`cg5 rc5`、`cg6` 暂存、`cg8 rc1`、`cg7`
-空间块，以及保留 rc / 写 RO ⇒ `CFXREG`。判据现场从 `sdd/spec/DADAO-12` 与
+模式行、`cg_reg_deleg`、`cg4` 同步异常现场、`cg5` 出口意图、`cg6` 16 块内部空间描述、
+`cg7` 配置/计数与 scratch、`cg15 rc2` 异步来源掩码，以及保留 rc / 写 RO ⇒ `CFXREG`。
+判据现场从 `sdd/spec/DADAO-12` 与
 `sdd/contracts/contract-see.md` 派生，模板与 `cache/cfx5_regs.*` 相同。
 
 **运行模式（显式排除 smon/umon）**：本探针当前只跑 **hmon（hypv）**。原因：
@@ -86,7 +87,7 @@ cfx0/cfx2（以及既有 cfx4/cfx5）整体不可达。判定随 020 的进入�
 - U/S 下 `cfx2rd` 的两轴判权：目标 cfx 的 `<mode>_cfxreg` 源掩码 + `cg3 rc12`
   `cg_reg_deleg`，拒绝 ⇒ `CFXPERM` + `[39] NCFXPERM`；
 - **异步不在本探针**：起异步统一投 `cfx_hart`（位图 = 源 cfxha、
-  掩码在当前运行模式 monitor 的 `cg8 rc1`），由 `tdd/arch/hart/cfx15.S` 按
+  掩码在当前运行模式 monitor 的 `cg15 rc2`），由 `tdd/arch/hart/cfx15.S` 按
   H/S/U 三模式覆盖；020 的 monitor-first 异步段已删除，
   `DIV-10` 条目随之删除。
 

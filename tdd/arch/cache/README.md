@@ -98,9 +98,9 @@ case、同一槽序**；期望值由 `cache_oracle.py` 现场从 `contract-cache
 
 两条 case 的期望值**未改**：它们本来就从契约派生，`cache_oracle.py` 的现场派生
 不变。错的是 QEMU/gem5 载体 `cache.body.S` 的 `REC_CAUSE`——它按旧口径读
-`cg4 rc2`/`rc4`，而 `DADAO-12` 的现行布局是 `rc0`–`rc3` 入口记录
-（**`rc2` = prev ip**）、`rc4` = `excp_cause_id`、`rc5` = `excp_cause_info`。
-于是每个 `CFXREG` 对槽变成「prev ip, cause id」⇒ 自槽 1 起逐槽错位
+`cg4 rc2`/`rc4`，而 `DADAO-12` 的现行布局是 `cg4 rc0`–`rc5` 入口记录与原因
+（**`rc2` = prev intr mask**、`rc3` = `excp_cause_ip`）、`rc4` = `excp_cause_id`、`rc5` = `excp_cause_info`。
+于是旧口径（把 `rc2` 当 prev ip）与现行槽位错开，每个 `CFXREG` 对槽变成「prev ip, cause id」⇒ 自槽 1 起逐槽错位
 （003 槽 1 实得 `0x101060` = 故障指令地址，契约为 `cause_id = 4`）。现载体读
 `rc4`/`rc5`，与 `ptw_carrier_tlb.py`（`rc4`/`rc5`）、`cfx15.S` 同口径。
 

@@ -171,7 +171,7 @@ python3 tdd/arch/run_arch.py --case arch-umon-011 --mode umon --platforms qemu
   执行窗口内（`hmon/smon`：`ENTRY+0x1000`；`umon`：`0x6000_0000`）——
   运行模式由**模拟器现场观测**，不由 body/环境自述；
 - 8 槽签名逐槽比对（暂存寄存器回读、`global_cfx_intr_mask` 初值、`cfx0` 的
-  `cg7` 空空间描述；另外两槽（`excp_prev_run_mode`/`excp_cause_id`）原本读的
+  `cg6` 空空间描述；另外两槽（`excp_prev_run_mode`/`excp_cause_id`）原本读的
   是**入口 trap** 的现场，交付改为「hmon 直接跳转」后恒为 0/0
   —— 待裁定项，见该任务书）；
 - 退出码 `0`；环境的 fail-closed 退出码（`0xE0` user 故障 / `0xE1` supv

@@ -596,11 +596,12 @@ DADAO 的 gem5 功能参考。上游基线与补丁序列由
   6–14/16–31/34–60 为 reserved ⇒ `ILLI`；`cfx33`（cfx_blk）见下条）。共有
   寄存器按 0.8.1 重排：
   **cg4** = 同步异常现场（`rc0`–`rc5` 入口记录 + cause，HW/RO，写 ⇒ `CFXREG`）、
-  **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc3` 复位全 1；`rc4+` reserved）、
+  **cg5** = 出口意图（`rc0`–`rc3` HW/RW，`rc2` 复位全 1；`rc4+` reserved）、
   **cg6** = 内部空间描述（16 块 × 4 rc，只读，写 ⇒ `CFXREG`；Vast 块值：
-  umon/smon/hmon 各 64 KiB、ptw/cache/hart/uart/time 与 power SRAM 各 8 KiB、
+  smon/hmon 各 64 KiB、ptw/cache/hart/uart/time 与 power SRAM 各 8 KiB、
   pmem 8 KiB 无 X，均 `start=0x3ff_0000_0000`；power 块 0 = BootROM
-  `start=0x3ff_ffff_0000 size=0x1_0000` R|X）、
+  `start=0x3ff_ffff_0000 size=0x1_0000` R|X；umon 无内部空间（16 块全
+  `exists=0`，其 64 KiB 属内存窗口顶部保留区）、
   **cg7** = `rc0`–`rc6` 配置/计数（HW/RO）+ scratch 窗口（`rc6` = N ∈ 2..16，
   窗口 `rc=64-N..63`，复位 N=2）；`trap`/`escape`/`cfx2rd`/`cfx2rc` 与
   `switch_run_mode`/`excp_vector`/mask/deleg（`cg0`–`cg3` `rc4`–`rc13` 为

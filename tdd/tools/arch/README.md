@@ -3,6 +3,8 @@
 `sdd/process/Process-09 `：**runner/driver 全部收拢到 `tdd/tools/`**，`tdd/` 只放用例与
 `shared/`。本目录是 arch scope 的驱动与 min-ROM 场景（由集成驱动目录迁入）：
 
+> **历史口径说明**：表中旧探针（`m18qemu008/009`、`integ049t`、`integ050t`、`integ051t`、`async_094t` 等）仍按 0.8.1-rc / 旧编号实现（`cg7` 空间描述、monitor `cg15 rc3`、`cg5 rc8`–`rc11`），脚本本任务不改、下表保留其原始口径；现行 `DADAO-12`/`contract-see` 布局为 `cg4` 同步现场、`cg5` 出口意图 `rc0`–`rc3`、`cg6` 内部空间描述、`cg7` 配置/计数 + scratch、monitor `cg15 rc2`。
+
 | 文件 | 作用 |
 |------|------|
 | `run_m5_e2e.py` | SEE/semihosting + cfx 权限端到端驱动（llvm-mc → objcopy → qemu + bootrom；`--inject` 自检） |
@@ -12,7 +14,7 @@
 | `min_rom_probe_integ046t.py` | step5 BootROM 链探针（power→hmon→smon、vector/PTW/PTE/双向 VA-PA、poison、`0xB1`–`0xB7` 反例；`--qemu/--bootrom-image/--only/--list`，默认读 `.dadao/tests/bootrom/step5/`） |
 | `min_rom_probe_integ047t.py` | cfx_pmem DMA 的 SBI 契约探针（FID 6/7/8；内嵌 provider 为**测试专用，非生产实现**；`--doc` 离线表形态 + runtime 用例；`--qemu/--only/--list`） |
 | `min_rom_probe_integ048t.py` | `cfx_<name>_hypv_cg_reg_deleg` 强制检查探针（supv 按目标 cfx 的 64 位 cg 位图判定 ⇒ `CFXPERM`、cg3 无例外、bit3 恒 1、不豁免 self、hypv/user 不受约束、power BootROM 只读；`--qemu/--only/--list`） |
-| `min_rom_probe_integ049t.py` | cg7 内部空间描述探针（16×4 静态只读表：smon/hmon/pmem/power 四类空间块、`space[1..15]` 全 0、`desc`/`attr` 位规则、全 rc 可读、写任意 rc ⇒ `CFXREG`、未实现 cfx 仍 `CFXREG`；`--qemu/--only/--list`） |
+| `min_rom_probe_integ049t.py` | cg7 内部空间描述探针（历史旧编号；现行 spec 为 `cg6`；16×4 静态只读表：smon/hmon/pmem/power 四类空间块、`space[1..15]` 全 0、`desc`/`attr` 位规则、全 rc 可读、写任意 rc ⇒ `CFXREG`、未实现 cfx 仍 `CFXREG`；`--qemu/--only/--list`） |
 | `min_rom_probe_integ050t.py` | `cfx_time`（cfxha 34：`cg10 rc0` 1 GHz、`rc1` 64 位时间、`SBI_TIME_GET`）与单 hart `cfx_hart`（cfxha 15：`cg8 rc0` hart_id、`rc2/rc3` 64 位 cycle/insn、`cg16 rc1`/`rc0` timer_cmp/timer_ctrl、`SBI_HART_GET_ID`/`SBI_HART_SET_TIMER`）探针；TIMER 按 ADR-0064 投递 `cfx_hart` 的 `cg15 rc15` supv 单向量、源身份 = 源 cfxha（bit 15）、`cg15 rc4/rc5` 捕获/待投位图、来源 mask = 当前运行模式 monitor 的 `cg15 rc3`、`IMASK` 只延后到 `cg15 rc5`、源 ack（`timer_cmp` 重装）落位；内嵌 provider 为**测试专用，非生产实现**；`--doc` 离线表形态 + runtime 用例（寄存器用例走 `-d cpu` 观测；定时器/计数用例自检、无 dump：读当前 `cfx_time` 设相对 deadline 后有界轮询，断言到期前不触发 / 窗口内触发 / ISTATUS / 捕获与 pending / 单次与每次覆盖 / ack 无陈旧投递 / 单调性 / `cmp=~0` 关闭）；`--qemu/--only/--list` |
 | `min_rom_probe_async_094t.py` | 两 cfx 异步捕获最小探针（ADR-0064）：TIMER（源 cfxha 15）/PMEM_DMA（32）投递 `cfx_hart` `cg15 rc15` supv 单向量；`cg15 rc4/rc5` 捕获与待投位图 HW/RO（写忽略）；来源 mask = 当前运行模式 monitor `cg15 rc3`（屏蔽只置 pending、解除后进入）；同界多源一帧；第二次进入覆盖第一次；源 ack 落位；`escape imms18=2` ⇒ `CFXESC`、`3`/SBZ ⇒ `ILLI`；`--qemu/--only/--list` |
 | `min_rom_probe_integ051t.py` | 统一异步中断仲裁探针（ADR-0064：所有源投递 `cfx_hart` 的 `cg15 rc15` supv 单向量；源身份 = 源 cfxha（15/32）；`cg15 rc4` 捕获位图 / `rc4` 待投位图 HW/RO；来源 mask = 当前运行模式 monitor 的 `cg15 rc3`；同界多源一帧、`excp_async_num` 每帧 +1；每次进入整体覆盖、无「帧活动期」/`frame_valid`/软件清帧；TIMER `IMASK` 只延后、源 ack 落位；`escape imms18=2` ⇒ 当前 cfx `CFXESC`（不是异步返回）、`3`/SBZ ⇒ `ILLI`；`--doc` 契约条目 + 补丁树结构（无 `async_enable`/无聚合位图/单一 async 入口）；`--qemu/--only/--list`） |
@@ -23,7 +25,7 @@
   不放用例数据。
 - 探针的**模型代际**：`m18qemu009`/`m18qemu008`/`integ050t`/`integ051t`/`async_094t`/
   `integ042t` 的寄存器槽位已按 `ADR-0064` / `DADAO-12` 0.8.1-rc 迁移（源侧 `cg16`、
-  capture `cg15`、monitor `cg15 rc3`）。`integ042t`/`integ050t`/`integ051t`/`async_094t`
+  capture `cg15`、monitor `cg15 rc3`（旧，现行 `cg15 rc2`））。`integ042t`/`integ050t`/`integ051t`/`async_094t`
   的**异步返回路径**仍按 R2 的 smon 直接 `escape` 设计，与 0.8.1 的「不得升权」冲突：
   其 async 用例为 KNOWN-RED（入口/ack 语义由 `m18qemu009` 覆盖），待对应 gem5/RTL/内核
   任务统一改写。

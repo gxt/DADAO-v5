@@ -23,10 +23,10 @@
 | `cfx2-trap-escape.s` | `trap` / `escape`（ciii）+ `cfx2rd` / `cfx2rc`（crrr）的编码与**往返**；`cfx_<name>`/`cfxHA` 等价；`cfx_<cfxname>_<regname>` 简写展开；数组寄存器单下标；`escape` 的 imms18≠0 手工字解码为 `<unknown>`（ILLI） | `sdd/data/opcodes.yaml`（`value`/`mask`/`fields`，行内 `; @enc` + `; OBJ:` 双写）+ `sdd/contracts/contract-cfx-aliases.md`（别名） |
 | `cfx2-trap-escape-err.s` | 反例：`escape` 旧第二操作数、`trap` 立即数越界、`cfx2rd` 裸数字/无下标/越界下标 → **硬报错（非零退出）** | `SimRISC-11` + `sdd/data/opcodes.yaml` |
 | `cfx2-escape-frame.s` | `escape cfxHA`（只提供 cfxha，imms18=0 SBZ）在各已分配 cfx 上的编码/回显/往返；`cfx_<name>`/`cfxHA` 等价 | `sdd/data/opcodes.yaml`（`escape_ciii_cfx` legality `imms18 == 0`）+ `SimRISC-11` |
-| `cfx2-escape-frame-err.s` | 反例：旧的第二操作数（`0/4/8`、`[excp_cause_ip, …]`、非常量）与尾随记号 → **硬报错（非零退出）**，提示改用 `escape cfxHA` + `cg5 rc10` | `SimRISC-11` / `DADAO-12` |
+| `cfx2-escape-frame-err.s` | 反例：旧的第二操作数（`0/4/8`、`[excp_cause_ip, …]`、非常量）与尾随记号 → **硬报错（非零退出）**，提示改用 `escape cfxHA` + `cg5 rc3` | `SimRISC-11` / `DADAO-12` |
 | `cfx-alias-runtime.s` | cfx 别名**运行时表**（`sdd/data/cfx-aliases.txt`）：默认表名字汇编/反汇编；`DADAO_CFX_ALIAS_FILE` 改名表即时生效（不重建）；`--dadao-cfx-alias=` 优先；缺表 ⇒ 汇编名字硬报错 / 反汇编裸回退 | `sdd/data/cfx-aliases.txt` + （表由 spec 投影） |
-| `cfx2-space-stride.s` | `format=2` **stride 数组**：cg7 `space_{desc,start,size,attr}[N]` 汇编/反汇编（`[5]`⇒rc20、`[15]`⇒rc60/…/63）；连续数组不回归；旧 `format=1` 表兼容；`format=2` 改名 `array` 表数据驱动生效 | `sdd/data/opcodes.yaml` + `sdd/contracts/contract-cfx-aliases.md`（`4i+K`，`rc = rc-base + N*stride`）+ `sdd/data/cfx-aliases.txt` |
-| `cfx2-space-stride-err.s` | 反例：cg7 stride 数组下标越界（`space_desc[16]` / `space_size[16]`）⇒ 非零 + `out of range`；无下标 ⇒ 非零 + `single subscript is required` | 同上（count=16、`i=0..15`） |
+| `cfx2-space-stride.s` | `format=2` **stride 数组**：cg6 `space_{desc,start,size,attr}[N]` 汇编/反汇编（`[5]`⇒rc20、`[15]`⇒rc60/…/63）；连续数组不回归；旧 `format=1` 表兼容；`format=2` 改名 `array` 表数据驱动生效 | `sdd/data/opcodes.yaml` + `sdd/contracts/contract-cfx-aliases.md`（`4i+K`，`rc = rc-base + N*stride`）+ `sdd/data/cfx-aliases.txt` |
+| `cfx2-space-stride-err.s` | 反例：cg6 stride 数组下标越界（`space_desc[16]` / `space_size[16]`）⇒ 非零 + `out of range`；无下标 ⇒ 非零 + `single subscript is required` | 同上（count=16、`i=0..15`） |
 
 - 别名名字是**运行时数据**：`share/dadao/cfx-aliases.txt` 由
   `toolchain/tools/llvm/gen_cfx_alias_table.py` 从 spec 投影生成到 `sdd/data/cfx-aliases.txt`
@@ -56,7 +56,7 @@
 | `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see`（reserved 6–14/16–31/33–34/35–60 ⇒ ILLI；`DADAO-12`）→ cause `ILLI`(1<<8)，pass token `0x50` |
 | `m5_perm_mask_cfxperm.s` | permission | 一般 `trap cfx_jmon`（目标 cfxtrap 源 mask 拒绝）⇒ `CFXPERM` | `contract-see` / `DADAO-12/`；cfxtrap 权限拒绝 = `CFXPERM`，pass token `0x51` |
 | `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随迁移） | `contract-see`（未实现 cfx ⇒ CFXREG；`DADAO-22`）→ `CFXREG`(1<<2)，pass token `0x52` |
-| `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg6, rc63`（超数量寄存器组合）⇒ `CFXREG` | `contract-see`（不存在组合 ⇒ CFXREG；`DADAO-12` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
+| `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg7, rc61`（窗口外 scratch 槽）⇒ `CFXREG` | `contract-see`（不存在组合 ⇒ CFXREG；`DADAO-12` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
 | `m5_trap_escape.s` | trap | 一般 `trap cfx_umon, 0x0123` 进向量 + bootrom handler `escape` 返回 | `contract-see`（cause `CFXTRAP`；`DADAO-12`）→ cause `CFXTRAP`(1)、`escape_num==1`，pass token `0x60` |
 
 **权限反例口径**：**无 PTBR 权限层** ⇒ `NUPERM/NJPERM/NSPERM/NHPERM`

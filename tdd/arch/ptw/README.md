@@ -165,7 +165,7 @@ supv 行同样三条 `R/W/X` + `nsperm`（缺 `S`）+ 优先级 + `s_plus_u_allo
 **monitor 异常帧的连续/嵌套进入**：`arch-ptw-022`（连续
 两次进入：`MALIGN` 后 `ILLI`）与 `arch-ptw-023`（嵌套：外层 `PTWFAULT`，处理程序
 内再触发 `CFXTRAP`）逐帧断言 `cg4 rc0`–`rc5`（prev run mode / prev cfx code /
-cause ip / prev intr mask / cause id / cause info）与 `cg5 rc0`–`rc3`（出口意图），
+prev intr mask / cause ip / cause id / cause info）与 `cg5 rc0`–`rc3`（出口意图），
 以及 `cg7` 的 `excp_sync_num`/`trap_num`/`escape_num` 增量；嵌套用例按
 「异常嵌套由软件解决」先快照外层现场、LIFO 恢复后逐层 `escape`。判据来自
 `sdd/spec/DADAO-12`（不从平台输出反推）。两例只跑 hmon（帧在 cfx_hmon；

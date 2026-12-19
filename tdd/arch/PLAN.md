@@ -110,7 +110,7 @@ python3 tdd/arch/run_arch.py \
 | `tdd/tools/arch/min_rom_probe_044t.py`、`045t.py` | `tdd/arch/umon/` | 寄存器面/权限 |
 | `tdd/tools/arch/min_rom_probe_integ046t.py` | `tdd/arch/power/` | step5 启动链 |
 | `tdd/tools/arch/min_rom_probe_integ048t.py` | `tdd/arch/hmon/` | cg_reg_deleg |
-| `tdd/tools/arch/min_rom_probe_integ049t.py` | `tdd/arch/power/` | cg7 空间描述 |
+| `tdd/tools/arch/min_rom_probe_integ049t.py` | `tdd/arch/power/` | cg6 空间描述（脚本仍旧 cg7 编号） |
 | `tdd/tools/arch/run_m5_e2e.py` + `tdd/arch/umon/*` | `tdd/arch/run_arch.py --cfx 0` | 向量执行并入统一驱动 |
 | `tdd/tools/arch/min_rom_probe_integ007t.py` | `sim/tests/unit/gem5/` | Tiny hmon，随「Tiny hmon 迁出 arch」迁出 |
 | `tdd/arch/hmon/{tiny_hmon.*,tiny_hmon_min.S,tiny_hmon_layout.inc,expected.yaml,README.md}` | `sim/tests/unit/gem5/tiny_hmon/` | Tiny，见「Tiny hmon 迁出 arch」 |

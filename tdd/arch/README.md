@@ -172,9 +172,9 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 | case | 内容 | 模式 | 尺寸 |
 |------|------|------|------|
 | `arch-power-001` | 移交帧（`prev_cfx` = 63、`prev_mode` = hypv、`cause_id` = `CFXTRAP`、`cause_ip` 落在 BootROM 窗口）+ `cg6` 块 0 四字段 + 块 1（power SRAM）四字段 + 块 2–15 `desc` + 块 15 `start/size/attr` + `cg7` 配置面 + **`cfx_power_ctrl`（`cg8 rc1`，WO）写 0 被接受** + 收尾 `cg5 rc1` 的 RW 回读 | hmon/smon/umon 各一次 | 39 槽 |
-| `arch-power-002` | 属性拒绝面：`cg7` 写 ⇒ `CFXREG`、`cfx_power_ctrl`（`cg8 rc1`，WO）读 ⇒ `CFXREG`、`cg8 rc2` 读 ⇒ `CFXREG` | hmon（原因见 `modes.yaml`） | 3 槽 |
+| `arch-power-002` | 属性拒绝面：`cg7 rc0` 写 ⇒ `CFXREG`、`cfx_power_ctrl`（`cg8 rc1`，WO）读 ⇒ `CFXREG`、`cg8 rc2` 读 ⇒ `CFXREG` | hmon（原因见 `modes.yaml`） | 3 槽 |
 
-- 期望值全部现场派生：cfx 编号取 `contract-cfx-aliases.md`、`cg7` 位号取
+- 期望值全部现场派生：cfx 编号取 `contract-cfx-aliases.md`、`cg6` 位号取
   `DADAO-12`、`desc/start/size/attr` 取 `sdd/spec/Kaiwu` 并与
   `sdd/data/machine.yaml`（vast）双向核对、cause 编号取 `contract-see`、
   模式编码取 `sdd/spec/Kaiwu`。`expected.yaml` 只是登记，`--selfcheck` 双向核对。
@@ -209,13 +209,13 @@ QEMU 与 gem5 跑**同一份 4 MiB BootROM 字节**。
 
 **三方差异（登记在 `expected-divergences.yaml`，不静默跳过）**：
 
-- RTL 的 `cfx_power cg7` 块 0 自按 `sdd/spec/Kaiwu`
+- RTL 的 `cfx_power cg6` 块 0 自按 `sdd/spec/Kaiwu`
   描述 **4 MiB** BootROM（`start = 0x3ff_ffc0_0000`、`size = 0x40_0000`）；
   原 **DIV-12**（RTL 64 KiB vs 规范 4 MiB）已删除，`arch-power-001` 的
   `space0_start`/`space0_size` 两槽三方逐槽一致。
 - **DIV-13 已删除**：RTL 的 `cfx_power` 已在 Vast 打开
-  `commonRows`，`cg4`（`cfx_id = 63`、计数）/`cg6`（scratch RW）进入
-  `arch-power-001` 的比较面；`cg4 rc1 version` 是 HW 值（规范/合约不规定），
+  `commonRows`，`cg7`（`cfx_id = 63`、计数 / scratch RW）进入
+  `arch-power-001` 的比较面；`cg7 rc1 version` 是 HW 值（规范/合约不规定），
   不入判据，仍由 `--diagnose` 报告。
 
 **未覆盖项（显式登记，不假装全覆盖）**：

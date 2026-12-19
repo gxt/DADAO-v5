@@ -119,7 +119,7 @@
 ## 平台期望（cfx 级）
 
 - **Tiny**：仅 `cfx3 hmon` 与 `cfx63 power`；其余 cfx 不适用（`Kaiwu §3`）。
-  `hmon` 的 `cg15 rc3`（`async_intr_mask`）按 `§4.4` 寄存器表存在（无异步源
+  `hmon` 的 `cg15 rc2`（`async_intr_mask`）按 `§4.4` 寄存器表存在（无异步源
   不改变寄存器面）；`cfx_power_ctrl` 是唯一显式未实现的寄存器（`Kaiwu §3`）。
 - **Vast**：11 个非 reserved cfx 期望实现；`cfx1 jmon` 不实现（用户 2026-11-29
   裁定，寄存器访问 ⇒ `CFXREG`，依据见适用性表 `basis_vast`/`note`）。`cfx33 blk`

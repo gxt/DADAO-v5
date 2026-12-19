@@ -1,17 +1,17 @@
 # `tdd/arch/hart/` — cfx_hart（cfxha 15）arch 用例
 
-（掩码归 monitor、源索引统一 cfxha、`cg15` 七槽）把异步投递统一到
-`cfx_hart` 的 supv 单向量。落 cg8 管理寄存器与 cg15 异步现场 + TIMER，
-模型改到 **R2**，再迁到 **R3**（`cg5 rc0–rc5` 入口记录 + `rc8–rc11`
-出口意图；`cg15 rc0–rc5` + `rc14/rc15`；`escape cfxHA` 正常异步返回），
-同一份 case 接到 QEMU + RTL 两方逐槽。
+（掩码归 monitor、源索引统一 cfxha、`cg15` 捕获缓冲）把异步投递统一到
+`cfx_hart` 的 supv 单向量。落 cg8 管理寄存器与 cg15 异步入口记录 + TIMER；
+经 R2/R3 迁移到现行布局（0.8.2+：同步现场 `cg4 rc0`–`rc5`、出口意图 `cg5 rc0`–`rc3`，
+`cg15 rc0`–`rc5` + `rc14`/`rc15`，monitor 异步掩码 `cg15 rc2`、源 `cg16` mask/pending/ack，
+`escape cfxHA` 正常异步返回），同一份 case 接到 QEMU + gem5 + RTL 三方逐槽。
 
 | 文件 | 作用 |
 | --- | --- |
-| `cfx15.S` | **唯一** case 源：cg8（hart_id/cycle/insn/timer_cmp/timer_ctrl）读写与 RO/保留编码；cg15 捕获布局（`rc0`–`rc5` 入口记录 HW/RO、写忽略；`rc6`–`rc13` ⇒ `CFXREG`；`rc14` switch RW 复位 2、`rc15` vector RW 低 2 位写忽略）；`cg5 rc0`–`rc5` 入口记录写 ⇒ `CFXREG`、`rc8`–`rc11` 出口意图；屏蔽写在**当前运行模式 monitor** 的 `cg15 rc3`（bit15 = 源 cfxha 15）；TIMER 投 cfx_hart+supv、`src_frame`/`src_pending` 位 = `1 << 15`；屏蔽期只置 pending、解除后投递；源 ack 后 pending 落；**覆盖语义**；**正常异步返回** `escape cfx_hart`（`rc11` 整字写目标 monitor、在第一条返回指令前生效）；`imms18 = 3/4` ⇒ ILLI；**jump 目标精确点**；`rc14` 进入模式；**escape 判据**（升权 / 目标 cfx 未实现 / `cfxha` 不符 ⇒ CFXESC） |
+| `cfx15.S` | **唯一** case 源：cg8（current run mode/current cfx/hart_id/cycle/insn，全 RO）读写与 RO/保留编码；cg15 捕获布局（`rc0`–`rc5` 入口记录 HW/RO、写忽略；`rc6`–`rc13` ⇒ `CFXREG`；`rc14` switch RW 复位 2、`rc15` vector RW 低 2 位写忽略）；`cg4 rc0`–`rc3` 入口记录 HW/RO（写 ⇒ `CFXREG`）、`rc4`/`rc5` cause id/info、`rc6+` 保留 ⇒ `CFXREG`、`cg5 rc0`–`rc3` 出口意图（进入复制、写可改返回点）、`rc4+` 保留 ⇒ `CFXREG`；屏蔽写在**当前运行模式 monitor** 的 `cg15 rc2`（bit15 = 源 cfxha 15）；TIMER 投 cfx_hart+supv、`src_frame`/`src_pending` 位 = `1 << 15`；屏蔽期只置 pending、解除后投递；源 ack 后 pending 落；**覆盖语义**；**正常异步返回** `escape cfx_hart`（`rc2` 整字写目标 monitor、在第一条返回指令前生效）；`imms18 != 0` ⇒ ILLI；**jump 目标精确点**；`rc14` 进入模式；**escape 判据**（升权 / 目标 cfx 未实现 / `cfxha` 不符 ⇒ CFXESC） |
 | `cfx15.lds` | RTL 布局：`ENTRY` = `0xffff_ff00_2000`、`.data` = `+0x4000`、签名区 = `SIGNATURE`（`MAIN_SRAM_BASE+0x1000`）、`SYS_EXIT` 块 = `EXIT_BLOCK`（`+0x0030`）；`--defsym TMODE=<0\|2\|3>` 在**汇编期**选运行模式 |
 | `cfx15_qemu.lds` | QEMU 布局：`ENTRY` = `0x0010_0000`、`.data` = `+0x4000`；同一份 `.S` 由驱动用 `--defsym ENTRY/SIG_BUF/EXITB/HMON_BASE` 覆盖地址 |
-| `cfx15_xcut.S` | S2 跨切面 case 源：user 事件 → `cfx_hart`/supv 进入 → handler ack → **不写 `cg5 rc0`–`rc3`**、用硬件捕获的出口意图 `escape cfx_hart` 回 user；`jump` 目标精确点且目标首条指令只执行一次（不重放）；源 `cg16 rc16` 与 umon `cg15 rc3` 双掩码；pending 只由 `cg16 rc18` W1C 清 |
+| `cfx15_xcut.S` | S2 跨切面 case 源：user 事件 → `cfx_hart`/supv 进入 → handler ack → **不写 `cg5 rc0`–`rc3`**、用硬件捕获的出口意图 `escape cfx_hart` 回 user；`jump` 目标精确点且目标首条指令只执行一次（不重放）；源 `cg16 rc16` 与 umon `cg15 rc2` 双掩码；pending 只由 `cg16 rc18` W1C 清 |
 | `check_cfx15_xcut.py` | `cfx15_xcut.S` 的独立判据：复用 `check_cfx15.facts` 的真源解析，补（二）（三）（四）（七）的跨切面条目与 32 槽槽序 |
 | `cfx15_lrsc.S` | S3 `lr`→异步中断进入→`sc` case 源：user 里 `lr` 置保留标记，TIMER 在 lr→sc 之间进入 cfx_hart/supv（清标记），handler 只 ack + 硬件出口意图 `escape cfx_hart`；返回点 = `sc` 地址（提交后 rb0），`sc` 只执行一次、必败且不写内存 |
 | `check_cfx15_lrsc.py` | `cfx15_lrsc.S` 的独立判据：复用 `check_cfx15_xcut.facts`，再从 `sdd/spec/SimRISC-12` 派生「中断进入清标记 / sc 失败不写 / lr 加载」、从 `sdd/spec/DADAO-12` 派生精确点与计数（25 槽） |
@@ -24,10 +24,10 @@
 
 - **`arch-hart-001`**（hmon/hypv，124 槽）：cg8 寄存器面 + 保留/非法编码 +
   屏蔽→pending→放行 + 捕获/覆盖/RO/`escape` + jump 精确点。只 hmon：槽序含
-  `cg3`（hypv-only）与 `cfx_hmon cg15 rc3` 复位值；S/U 的同一捕获流程由 002
+  `cg3`（hypv-only）与 `cfx_hmon cg15 rc2` 复位值；S/U 的同一捕获流程由 002
   承担。
 - **`arch-hart-002`**（smon/supv、umon/user，38 槽）：同一 `cfx15.S` 的
-  `TMODE=2/0`；掩码分别取 `cfx_smon` / `cfx_umon` 的 `cg15 rc3`。hmon 由 001
+  `TMODE=2/0`；掩码分别取 `cfx_smon` / `cfx_umon` 的 `cg15 rc2`。hmon 由 001
   覆盖。
 - **`arch-hart-003`**（umon/user，32 槽，S2 跨切面）：`cfx15_xcut.S`。只补
   001/002 单源矩阵之外的跨模式进入-ack-返回（硬件捕获的 `cg5 rc0`–`rc3`）、
@@ -60,7 +60,7 @@ python3 tdd/arch/run_arch.py --case arch-hart-002 --mode smon ...   # / umon 同
 **三方逐槽**：`arch-hart-001/002` 在 QEMU、gem5、RTL 上各过本平台 oracle 后
 比较归一化签名。gem5 侧：补齐 R2 异步面，迁到
 R3 出口帧，再迁到 **0.8.1-rc 源接口**（`cfx_hart cg15`
-捕获 / monitor `cg15 rc3` 掩码 / `cg16` mask-pending-ack、pending ack
+捕获 / monitor `cg15 rc2` 掩码 / `cg16` mask-pending-ack、pending ack
 才清）；与 QEMU 同槽位、同 ELF 签名一致。
 **`cg15 rc14` 判**（RW、复位 2，既是进入目标也是运行
 模式上限）：001 写 rc14=0/1/3 读回同值；hmon 首帧把 rc14 抬到 3（hypv）
@@ -85,7 +85,7 @@ jump 精确点）与 004（`lr`→异步进入清标记→`sc` 必败不写、�
 ## 运行期证据
 
 `m18` 证据脚本：正向两方三模式、归一化流逐槽（`qemu==rtl` 字节相同）、gem5
-预期红、两条注入（“`rc11` 整字恢复” / “旧槽位进入”）先红后 `cp`+md5 还原回绿。
+预期红、两条注入（“`rc2` 整字恢复” / “旧槽位进入”）先红后 `cp`+md5 还原回绿。
  的 `run.sh`：正向三模式 `--cfx 15 --platforms
 qemu,chipyard`（4 case 逐槽/逐字节一致）、关键槽按 oracle 槽名取值、板级
 001+004、两条注入（异步捕获槽 `src_frame` 写 0 / 屏蔽期 `timerEvent` 不置
@@ -95,7 +95,7 @@ pending）先红后 `cp`+md5 还原回绿、门控 rc。注入只在任务临时
 ## RTL `escape` 判据探针
 
 `escape_escalation.S`（`check_escape_rtl.py` 驱动）在 Vast RTL 上从 supv 直接
-覆盖出口判据：`rc11` 整字写目标 monitor 的 `cg15 rc3`、目标模式升权 /
+覆盖出口判据：`rc2` 整字写目标 monitor 的 `cg15 rc2`、目标模式升权 /
 目标 cfx 未实现 ⇒ 当前 cfx 的 `CFXESC`、`imms18 != 0` ⇒ `ILLI`；成功 =
 `SYS_EXIT 0`，每个失败点有独立退出码。`cfx15.S` 的 0.8.1 载体在 RTL
 上：S/U 两模式各 38 槽 PASS；H 模式 124 槽仅

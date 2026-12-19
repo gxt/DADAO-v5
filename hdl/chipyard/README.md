@@ -175,8 +175,8 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（带 v5 补�
   `rc2`–`rc63` 保留（读写 ⇒ `CFXREG`）。**没有中断**：per-hart 的比较/`TIMER`
   仍在 `cfx_hart`，本 cfx 不 arming、不比较、不投递。
 - **实现方式 = 计数器不是 cfx 状态**：`GewuTimeParams(cfxId, freq, tickSource)` 带频率常量与 tick 源；`GewuTime` 在 tile 内实例化并把计数器的 `timeValue` 注入 `GewuFile`，`WumingCore`/`WuqingCore` 只经 `io.timeValue` 接线。**时间源定为核 cycle（`GewuTimeCoreCycle`）**：每核时钟 1 count，单 hart 下 `cfx_time_value` 与 `cfx_hart cg8 rc4 cycle` 同源同基准，多核共享时间基准后续处理；`GewuTimeDivider(n)` 仅保留为参数化备选，任何配置不启用。Tiny 不实例化（`time = None` ⇒ 行 `CFXREG`、无端口无触发器）。
-- **权限面**：`cfx_time` 打开 `commonRows`（`cg0`–`cg2` 模式行、`cg3 rc12`、
-  `cg4`/`cg6`…），U/S 的两轴判定才有行可开（`DIV-09` 的 cfx34 部分由此关闭）；
+- **权限面**：`cfx_time` 打开 `commonRows`（`cg0`–`cg2` 模式行、`cg3 rc12`），
+  并落在通用 `cg4`–`cg7` 共享面上，U/S 的两轴判定才有行可开（`DIV-09` 的 cfx34 部分由此关闭）；
   与 QEMU/gem5「每个 cfx 都有通用 `cg0`–`cg7` 面」一致。
 - **验证**：`tdd/arch/time/` —— `arch-time-001`（三模式，7 槽：freq/RO 再读/
   单调/严格递增/增量有界/epoch/与 `cycle` 同基准）与 `arch-time-002`（只 hmon，
@@ -204,7 +204,9 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（带 v5 补�
   有 `WumingCore: power` trace）。注入「写仍报 `CFXREG`」「去掉 halt」均真重建后红，
   `cp`+md5 还原重建回绿。
 
-## 缺面补齐：cfx_power 公共面 / cfx5 模式面 / 56 位 `addr_start`
+## 缺面补齐：cfx_power 公共面 / cfx5 模式面 / 56 位 `addr_start`（历史：0.8.1 布局前）
+
+> 本节为 0.8.1 布局前的历史记录（当时 `cg4` = 配置/计数、`cg6` = scratch、`cg7` = 空间描述）；现行布局见「cfx 0.8.1 迁移」与 spec。
 
 - **`cfx_power`（cfx63）公共面**（`ISS-524`、`DADAO-12「cg4 - 同步异常现场寄存器」/「cg6 - 内部空间描述寄存器」`）：Vast 上
   `GewuCfxParams.commonRows = p.useVM` ⇒ `cg4` 的 `cfx_id=63`/`version`/四个计数
@@ -222,7 +224,9 @@ Chipyard 是 DADAO 的 **RTL SoC 仿真平台 + 核迁入目标**（带 v5 补�
   断言寄存器读回与「低地址行未被别名删除」）。注入口「关掉 power/cfx5 common
   face」与「tag 截回 48 位」均红，`cp`+md5 还原重建后回绿。
 
-## mode 面补齐与 index 收口
+## mode 面补齐与 index 收口（历史：0.8.1 布局前）
+
+> 本节为 0.8.1 布局前的历史记录（`cg15 rc3` 为旧 monitor 掩码、`cg4 rc3`/`cg5 rc3` 为旧字段序）；现行口径见「cfx 0.8.1 迁移」与 spec。
 
 - **面**（`DADAO-12「cg0 - user mode 寄存器」`–「cg3 - hypv mode 寄存器」）：`GewuCfxParams.commonRows` 在每个
   已实现 cfx 上打开 —— Vast `hmon`/`ptw`/`power`、Tiny `hmon`/`power` ⇒ `cg0`–`cg2`
@@ -505,7 +509,9 @@ make check-patch-tree
 - **零增益**：`WumingTlb`/`WumingPtw` 都只在 `useVM` 时实例化，Tiny 的 FIRRTL 里两者出现 **0** 次；首册 38 个镜像在改前/改后 Tiny 二进制上仍逐字节相同。
 - **验证**：`tdd/arch/ptw/ptw_tlb.S`（+ `ptw_tlb.lds`）以 PA 固定地址放页表与数据，`gen_ptw_tlb_tables.py` 是几何、PTE 与数据 magic 的**单一真源**，`check_ptw_tlb.py` 比对 42 条 8 字节记录 + 日志（淘汰受害者序列、OR 回写次数与值、ADWBFAIL 帧结构；`--self-test` 21 条可达 FAIL）。覆盖：命中不重读 PTE（改内存 PTE 后仍读旧数据）、`invalid`+VA 后重步查、同 set 8 条共存 / 第 9 条淘汰 LRU、超页 4 条 + LRU（5 个超页交替 ⇒ 淘汰 S2 并重步查）、I 侧取指只置 A（clean 后 D 仍为 0）、I/D 双表 OR 合并（两次写回）、`invalid`/`clean`/`flush` × I/D 的 2×3 矩阵。注入：改全相联 / 去 I 侧 A 置位 / flush 只清 D 表，均判据红；ADWBFAIL 注入（D 侧命令回写不落地）⇒ 两次 `clean` 各报一次、PTE 停在 A=1/D=0、条目保留。
 
-## Kaiwu-Vast 的 cfx0/cfx2 寄存器面
+## Kaiwu-Vast 的 cfx0/cfx2 寄存器面（历史：0.8.1 布局前）
+
+> 本节记录 0.8.1 布局前的寄存器面（旧 `cg4` 配置/计数、`cg6` scratch、`cg7` 空间、monitor `cg8 rc1`）；现行布局见「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：只做 cfx0（umon）/ cfx2（smon）的**寄存器面**；U/S 模式进入路由
   与异常进入主控制流见「运行模式进入路由」。
@@ -530,7 +536,9 @@ make check-patch-tree
   `contract-see「cfx 与权限」/「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」`）；注入「Vast 去掉 cfx0」「Vast 去掉 cfx2」均判红，
   `cp`+md5 还原重建后回绿；Tiny `11-cfx`/`01-load-store` 与 cfx5 寄存器面/维护命令探针不回归。
 
-## Kaiwu-Vast 的运行模式进入路由
+## Kaiwu-Vast 的运行模式进入路由（历史：0.8.1 布局前）
+
+> 本节为 0.8.1 布局前的历史记录（旧 monitor 异步掩码 `cg8 rc1`/`cg5 rc5` 待投位与旧向量字段）；现行口径见「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：补 `DADAO-12「异常进入流程」/「异常退出流程」` 的主控制流——同步异常 / 异步中断进入
   **异常前运行模式的 monitor**（U→cfx0 umon、J→cfx1（未实现 ⇒ 回退帧
@@ -643,7 +651,9 @@ make check-patch-tree
 - **维护**：`GewuCacheMaint` 实现 `cfx5` 的 `clean`/`invalidate`/`flush` × `all`/单行/PA 区间，命令先入命令寄存器再查表/扫描，同步完成；`all`/区间按 `p.sets * p.ways`（128×8=1024）枚举全表并按行的重建 PA 过滤；维护丢弃不重排 TrueLRU 状态，无效路仍是下一次填充的首选。
 - **验证**：`hdl/tools/chipyard/dcache/vastdcache.S`（+ `vastdcache.lds`）把页表、同组 8 行数据、代码页与 PTW 新旧目标放在 PA 固定地址；`gen_vastdcache_tables.py` 是几何/PTE/magic/组索引的**单一真源**（cause one-hot 从 `contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」` 现场解析），`check_vastdcache.py` 比对 35 条 8 字节记录 + 日志事件（组索引、受害者序列、写回顺序、PTW 命中；`--self-test` 11 条可达 FAIL）。覆盖：同址 1 缺失 + 4 命中；同组 8 行共存、第 9/10 行按 LRU 淘汰（受害者 B1→B2）；写后读命中不回内存；**写回时机以取指端口为独立观测量**（写回落地后先按 LRU 把取指行挤出 I-Cache 再跳）：把 `trap cfx_hmon` 指令字经缓存写入代码页后，淘汰前取指仍读到旧值（UNDI），强制淘汰（同组 8 次填充）后取指读到 `trap`（CFXTRAP）；PTW 读到核内经缓存写入的新 PTE（改 L2 PTE → `invalid/all` → 重走查 ⇒ 新映射的数据）。注入：替换策略改 MRU / `writeBack = false` / 组索引 6 位 ⇒ 均判据红；`cp`+md5 还原并强制重建后回绿。
 
-## cfx_pmem：64 KiB SRAM + SRAM↔PA DMA + PMEM_DMA 完成投递
+## cfx_pmem：64 KiB SRAM + SRAM↔PA DMA + PMEM_DMA 完成投递（历史：0.8.1 布局前）
+
+> 本节为 0.8.1 布局前的历史记录（含旧 `commonRows` 编号与 `dma_ctrl` `IRQ_EN`）；现行布局见「cfx 0.8.1 迁移」与 spec。
 
 - **范围**：`DADAO-12「cfx_time - 全局时间计数器」` 的 `cfx_pmem`（cfxha 32）——寄存器面、DMA 与完成事件；地址图取 `sdd/spec/Kaiwu「核内地址空间划分（测试机约定）」`（SRAM `0x83ff_0000_0000`、内部偏移 `0x3ff_0000_0000`）。
 - **寄存器面**（`gewu`）：`cg8 rc0 pmem_exist`（RO，64 个 PM 区域位图）；`cg12/13/14 rc0–63` 的 `pmem_start/size/attr`（RW）；`cg15 rc0–4` 的 `dma_src/dst/size/ctrl/status`（`dma_size` 只存 30 位；`dma_ctrl` 的 START 自清、DIR/IRQ_EN 读回；`dma_status` 的 BUSY 只读、DONE/ERROR 粘滞 W1C（ERROR 一并清 ERR_CODE）、ERR_CODE one-hot `[15:3]`）。`BUSY=1` 期间 cg15 的写（含 START 与 W1C）被接受但无效果；读不受影响。cg15 其余 rc 与 `cg8 rc1` 保留 ⇒ `CFXREG`。`cfx_pmem` 打开 `commonRows`（`<mode>` 掩码/deleg/cg4/cg5 rc5/cg6），否则 U/S 访问会按两轴规则 fail-closed（`DIV-09`），SBI `PMEM_DMA` 就无法从 smon 调用。
@@ -687,7 +697,9 @@ make check-patch-tree
 - **范围**：cfx_hart 只在 `Kaiwu-Vast` 实现（Tiny 无 cfx15）；它打开公共模式行以支持 `contract-see「异步中断的内核入口（hart-first：TIMER/PMEM_DMA → cfx_hart 的 supv 单向量）」` 的两轴放行，`cg8 rc1` 仍仅 cfx0–cfx3。PMEM_DMA 源由 cfx_pmem 提供。
 - **验证**：`tdd/arch/hart/cfx15.S` + `check_cfx15.py`（`TMODE=3/2/0` 三个镜像，H 58 槽 / U/S 14 槽）；H/S/U 三模式投递目标均为 cfx_hart+supv；`cfx5_regs`/`cfx02_regs` 不回归；Tiny `11-cfx`/`01-load-store` 与此前基线逐镜像字节相同；注入 2 路（投 monitor、pending 记 cfxha 位）均红，`cp`+md5 还原并强制重建后回绿。
 
-## `excp_cause_id` 扁平位图 + 关闭 `DIV-07`
+## `excp_cause_id` 扁平位图 + 关闭 `DIV-07`（历史：0.8.1 布局前）
+
+> 本节为 0.8.1 布局前的历史记录（旧扁平 cause 位图与 `cg5 rc2` 写帧点）；现行口径见「cfx 0.8.1 迁移」与 spec。
 
 - **编码**（`ADR-0062` D1–D3；`contract-see「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」/` = `DADAO-12「cg5 - 退出异常现场寄存器」`）：一条异常在 64 位内**恰一位**。`[15:0]` 同步 cause：`CFXMEM`（1<<1）只表示**非 PTW 的核内访存故障**、`CFXPERM`（1<<7）只表示 **cfx 来源掩码拒绝**，二者置位时 `[63:32]` 全 0；PTW 权限 `[38:32]`、缺失 `[55:48]`、A/D 回写失败 `[56]` 各一位且 `[15:0]` = 0；删除 `[39] NCFXPERM` 与 `[57] NONPTW`（保留恒 0）。上一节的「大类 + wyde 子原因」已**作废**，保留为历史记录。
 - **单一真源**：`gewu.GewuCauseId` 的常量改为**绝对位号**（`[32]`–`[38]`、`[48]`–`[56]`），并持有 `wellFormed`（恰一位 + 保留位全 0）、`bit(n)` 与 `encodePtw(bitmap)`（任何 PTW 故障位——权限或缺失/回写——都单独成立、低位 cause = 0；无位 ⇒ plain `CFXMEM`）。核与 PTW/TLB 只传 64 位位图，不各自维护位号。
@@ -706,7 +718,7 @@ make check-patch-tree
 
 ## cfx 0.8.1 迁移：cg4/cg5/cg6/cg7、PTWFAULT/PTWACCERR、UART/time
 
-- **布局**（`DADAO-12「cg4 - 同步异常现场寄存器」–「cg7 - 核芯功能扩展配置与暂存寄存器」`）：`cg4` = 同步现场 `rc0`–`rc5`（prev mode/cfx/ip/intr mask + cause id/info，HW/RO）；`cg5` = 出口意图 `rc0`–`rc3`（mode/cfx/ip/intr mask，HW/RW）；`cg6` = 16 个内部空间块 × 4 字（RO，仅 block 0 有内容，其余 `exists=0`）；`cg7` = `cfx_id/version/计数×4/scratch_regs_num`（`rc0`–`rc6`，HW/RO）+ scratch 窗口（`N = rc6`，2..16，从 `rc63` 向下，索引 `63-rc`）。`cg4`–`cg7` 对**每个**已实现 cfx 生效；`commonRows` 只决定 `cg0`–`cg2`/`cg3 rc12` 是否实现。旧的 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` intr mask 不再实现（访问 ⇒ `CFXREG`）。
+- **布局**（`DADAO-12「cg4 - 同步异常现场寄存器」–「cg7 - 核芯功能扩展配置与暂存寄存器」`）：`cg4` = 同步现场 `rc0`–`rc5`（prev mode/cfx/intr mask/ip + cause id/info，HW/RO）；`cg5` = 出口意图 `rc0`–`rc3`（mode/cfx/mask/ip，HW/RW）；`cg6` = 16 个内部空间块 × 4 字（RO；块值按 cfx 而定：power 块 0 = BootROM、块 1 = SRAM，umon 16 块全 `exists=0`，其余已实现 cfx 块 0 = SRAM）；`cg7` = `cfx_id/version/计数×4/scratch_regs_num`（`rc0`–`rc6`，HW/RO）+ scratch 窗口（`N = rc6`，2..16，从 `rc63` 向下，索引 `63-rc`）。`cg4`–`cg7` 对**每个**已实现 cfx 生效；`commonRows` 只决定 `cg0`–`cg2`/`cg3 rc12` 是否实现。旧的 `cg5 rc8`–`rc11`、`cg4` 配置面、`cg3 rc4` intr mask 不再实现（访问 ⇒ `CFXREG`）。
 - **cause/PTW**：`GewuCauseId` 只保留 `[15:0]` 的五类同步 cause 与 `PTWFAULT = 1<<15`；高位位图删除，`[63:16]` 保留。PTW 细节是独立寄存器 `cfx_ptw cg8 rc4`（16 位 one-hot，`PTWACCERR = bit15`），由核在故障拍经 `GewuFileIO.ptw.faultValid/faultDetail` 写入，软件只读。`WumingPtw`/`WumingTlb` 的响应改带 16 位 detail；`WumingCore` 对 detail=0 的 walker 故障仍发 `CFXMEM`（页表页不在 backing 窗口），其余统一 `PTWFAULT` + detail。
 - **编号与 UART**：`cfx_time` = 62，新增 `cfx_uart` = 61（`cg8 rc1 exist`、`cg32`/`cg33` 各 64 个 64 位寄存器、`cg16` bit32/33 mask/pending/ack），异步源身份 = cfxha 61 并入 `cfx_hart` 的源并集；测试机无 UART 设备，pending 恒 0（寄存器面与源位仍在）。decoder 的可实现集 = `0–5/15/32/61–63`，保留集 = `6–14/16–31/33–60`（无 LLC cfx）。
 - **BootROM**：`bootrom.tiny.hex`/`bootrom.vast.hex` 跟随新槽 hmon 重生成；`firmware/vast/power_vast.S` 的 `POWER_RTL_BODY` 返回槽由 `HMON_BASE+0xF8` 修正为 `HMON_BASE+0xC18`（hmon 数据页在 `0xC00`）。

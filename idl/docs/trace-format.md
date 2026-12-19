@@ -55,7 +55,7 @@
 scratch_num, async_mask}}`。逐字段取自 dump 的**同一条** `CFXnn …` 行：
 `id/ver/trap_num/sync_num/async_num/escape_num/scratch_num` = `cg7 rc0–rc6`
 （`scratch_num` 是 JSON 键，对应寄存器 `cfx_⟨cfxname⟩_scratch_regs_num`），
-`async_mask`（QEMU 的 `GIM`）= `cg15 rc3`。
+`async_mask`（QEMU 的 `GIM`）= `cg15 rc2`。
 
 `load_state()` 只把这些值 **seed 进初态**（Tiny 观测面 = cfx3 hmon / cfx63 power；
 未实现的 cfx 不在本模型范围、跳过），运行期仍由执行器语义自行累加计数——**不得**用

@@ -371,8 +371,8 @@
 
 # cfx63 power 基础用例：载体 `arch/power/power_vast.py`
 # （4 MiB BootROM：power→hmon→body，QEMU 与 gem5 同一份字节）。001 = 寄存器面
-# （cg7 BootROM 块）+ power→hmon 移交，三模式各跑一次；002 = 属性拒绝面
-# （cg7 写 / power ctrl 读 / 未定义 rc 读 ⇒ CFXREG），只 hmon
+# （cg6 BootROM 块）+ power→hmon 移交，三模式各跑一次；002 = 属性拒绝面
+# （cg7 rc0 写 / power ctrl 读 / 未定义 rc 读 ⇒ CFXREG），只 hmon
 # （`tdd/arch/modes.yaml` 写明排除原因）。登记 `level: full`，不进 L2/L3
 # 代表集（仿真按需 `check-arch-vast`）。
 - id: arch-power-001
@@ -526,7 +526,7 @@
   - qemu
 # S2 异步跨切面：进入-ack-返回跨模式（user → cfx_hart/supv →
 # user，handler 不写 cg5 rc0–rc3、直接用硬件捕获的出口意图）、精确点/不重放
-# （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc3 双掩码、
+# （jump 目标首条指令只执行一次）、源 cg16 rc16 与 umon cg15 rc2 双掩码、
 # pending 只由源 cg16 rc18 W1C 清。载体 `arch/hart/cfx15_xcut.S`，判据
 # `arch/hart/check_cfx15_xcut.py`（32 槽）；只出 user（UMON）实例。
 - id: arch-hart-003
@@ -568,7 +568,7 @@
 # 载体 `arch/pmem/pmem_dma.S` 与 RTL 共用同一份 case 源；QEMU/gem5 用 flat bin
 # （ENTRY 0x0010_0000），RTL 用 pmem_dma.lds。001 = hmon/hypv（48 槽：DMA/一致性/
 # 捕获/多源/覆盖/escape）；002 = 同一 DMA 完成投递在 smon/supv 与 umon/user（10 槽）。
-# 只碰三承载都实现的 cg15 + cfx_hart cg9 + monitor 掩码 + cfx_cache cg8；寄存器面
+# 只碰三承载都实现的 cfx_pmem cg15 + cfx_hart cg15 + monitor 掩码 + cfx_cache cg8；寄存器面
 # （cg8/12/13/14）三承载已同口径，
 # 逐槽证据留在 RTL 探针 `pmem.S`（`DIV-06` 已删除）。
 - id: arch-pmem-001
@@ -590,7 +590,7 @@
   requires:
   - qemu
 # S2 异步跨切面：TIMER + PMEM_DMA 同界多源跨源一次捕获
-# （位图并集、excp_async_num 只 +1）、两源 cg16 rc16 mask 与 umon cg15 rc3
+# （位图并集、excp_async_num 只 +1）、两源 cg16 rc16 mask 与 umon cg15 rc2
 # 双掩码、pending 跨模式不迁移/进入不清/ack 才清、纯硬件出口意图返回 user。
 # 载体 `arch/pmem/pmem_xcut.S`，判据 `arch/pmem/pmem_xcut_oracle.py`（26 槽）。
 - id: arch-pmem-003
