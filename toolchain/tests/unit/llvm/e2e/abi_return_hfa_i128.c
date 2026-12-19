@@ -3,8 +3,8 @@
  *
  * HFA members use the RF return bank from rf8 upward and i128/u128 return in
  * rd8 (high) / rd9 (low); both are direct register returns while they fit
- * K=8 slots per bank.  A return exceeding 8 slots in a bank or 64 bytes uses
- * a hidden sret pointer in rb16, and rb16 still holds that address on return.
+ * K=8 slots per bank.  A return exceeding 8 slots in a bank uses a hidden
+ * sret pointer in rb16, and rb16 still holds that address on return.
  * The assembly probes check the return registers, sret writes and rb16
  * retention directly; main() also runs C caller -> C callee round-trips at
  * -O0 and -O2.

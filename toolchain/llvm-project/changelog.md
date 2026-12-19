@@ -668,3 +668,7 @@
 - **2026-12-19 m24-llvm-006**
   - 摘要：**核对 HFA/i128 与 sret 返回 ABI 契约一致性（非缺陷，补契约对照向量）**：对照 `contract-abi.md` 返回值/多返回值/聚合返回/i128/HFA 条款与 `DADAO-21` 标量返回值/聚合返回值条款，实测 2×double / 4×float / 8×double / 8×float HFA 返回分别落 `rf8`..`rf15`（≤8 叶子/64B 直接寄存器返回），9×float（36B，9 叶子超 RF K=8）与 9×double（72B）及显式 `sret` IR 落隐藏 `rb16` 指针写回并保持 `rb16`，后续地址参数自 `rb17` 起；`__int128`/`unsigned __int128` 返回 `rd8`（高）/`rd9`（低）。无实现缺陷、无补丁改动（`series` 100 不变）；新增 CodeGen lit `abi-return-hfa-i128.ll` 与 E2E `abi_return_hfa_i128.test`（前端 IR 形状 + 汇编探针 + 显式 sret IR，O0/O2 运行检查寄存器、sret 写回与 `rb16` 保持）。
   - 执行者：engineer
+
+- **2026-12-19 m24-llvm-007**
+  - 摘要：**通用聚合返回改为按每 bank K=8 槽位寄存器承载（用户裁定 B）**：① Clang `DADAOABIInfo::classifyReturnType` 去掉 64B 总大小阈值，改按 IR 类型递归展平叶子、逐 bank 计数（指针→RB、f32/f64→RF、其余整数→RD、f128/i128 偶/奇配对）判定 ≤K=8 即可直接返回，任一 bank 超 8 或无法承载（unions 等仍按 IR 形状）降为隐藏 sret；参数 64B/8 槽规则与 HFA/HPA/i128/f128 行为不变；9×float 前端现按同一计数判为 sret（机器 ABI 不变）。② `DADAOISelLowering` 的 `markF128Halves` 从 `OrigTy` 补回指针标志，使返回/调用结果展平成员中的指针落入 RB（此前误落 RD，HPA 返回与参数侧同修）。测试：新增 CodeGen lit `abi-return-mixed-aggregate.ll`、E2E `abi_return_mixed_aggregate.test`（C + 汇编探针 + 前端 IR 检查，O0/O2）覆盖 96B 混合聚合、跨 bank 声明序、K=8 边界、RD/RF/RB 超界 sret、HPA8、`f128/i128` 配对与参数 64B/byval 形状；更新 `abi_return_hfa_i128.test` 的 9×float 前端 IR 为 sret。补丁 2 份改，`series` 100 不变。
+  - 执行者：engineer

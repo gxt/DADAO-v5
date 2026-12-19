@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/DADAOISelLowering.cpp b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 new file mode 100644
-index 000000000..ab12c3897
+index 000000000..09eed8621
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/DADAOISelLowering.cpp
 @@ -0,0 +1,3312 @@
@@ -105,9 +105,8 @@ index 000000000..ab12c3897
 +    DADAO::rd12, DADAO::rd13, DADAO::rd14, DADAO::rd15};
 +
 +/// Rewrite the two 64-bit parts of every 128-bit scalar value to a marker VT
-+/// so CC_DADAO / RetCC_DADAO can recognise them as one value: f128 for
-+/// binary128 (RF pair) and i128 for __int128 (RD pair).  Works for both
-+/// ISD::InputArg and ISD::OutputArg (same field names).
++/// so CC_DADAO / RetCC_DADAO can recognise f128/i128 pairs and restore the
++/// pointer flag from OrigTy for flattened aggregate members.
 +template <typename ArgT>
 +static SmallVector<ArgT, 16> markF128Halves(ArrayRef<ArgT> Args) {
 +  SmallVector<ArgT, 16> Marked(Args.begin(), Args.end());
@@ -118,6 +117,7 @@ index 000000000..ab12c3897
 +      A.VT = MVT::f128;
 +    else if (A.OrigTy->isIntegerTy(128))
 +      A.VT = MVT::i128;
++    if (A.OrigTy->isPointerTy()) { A.Flags.setPointer(); }
 +  }
 +  return Marked;
 +}

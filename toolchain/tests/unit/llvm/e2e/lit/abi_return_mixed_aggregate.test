@@ -1,0 +1,29 @@
+# General aggregate return ABI vectors (contract-abi.md, DADAO-21).
+#
+# The IR checks pin the front-end classification: every-bank <= K=8 returns
+# are direct, any bank > K=8 (or no complete 16-byte pair) is sret, and the
+# 64-byte aggregate argument rule is unchanged.  The assembly probes and C
+# program check per-bank return registers, sret writeback and rb16 retention
+# at -O0 and -O2.
+#
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -S -emit-llvm %e2e_dir/abi_return_mixed_aggregate.c -o %t.ll
+# RUN: %FileCheck %s --check-prefix=IR < %t.ll
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O0 -c %e2e_dir/abi_return_mixed_aggregate.c -o %t.o0.o
+# RUN: %clang -target dadao-unknown-elf -nostdlib -O2 -c %e2e_dir/abi_return_mixed_aggregate.c -o %t.o2.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %e2e_dir/abi_return_mixed_aggregate_probe.s -o %t.probe.o
+# RUN: %llvm_mc --triple=dadao-unknown-elf -filetype=obj %crt0 -o %t.crt0.o
+# RUN: %ld -T %linker_script %t.crt0.o %t.o0.o %t.probe.o -o %t.o0.elf
+# RUN: %ld -T %linker_script %t.crt0.o %t.o2.o %t.probe.o -o %t.o2.elf
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o0.elf -semihosting-config enable=on,target=native -display none -nographic
+# RUN: timeout 60 %qemu -machine kaiwu-tiny,bootrom-image=%bootrom -kernel %t.o2.elf -semihosting-config enable=on,target=native -display none -nographic
+
+# IR-LABEL: define dso_local %struct.Mixed96 @ret_mixed96(double noundef %x)
+# IR-LABEL: define dso_local %struct.Interleaved @ret_interleaved(
+# IR-LABEL: define dso_local %struct.PtrPair @ret_ptr_pair(
+# IR-LABEL: define dso_local %struct.Mix8 @ret_mix8(double noundef %x)
+# IR-LABEL: define dso_local %struct.HPA8 @ret_hpa8(
+# IR-LABEL: define dso_local void @ret_mix9_rd(ptr dead_on_unwind {{.*}}sret(%struct.Mix9RD)
+# IR-LABEL: define dso_local void @ret_mix9_rf(ptr dead_on_unwind {{.*}}sret(%struct.Mix9RF)
+# IR-LABEL: define dso_local void @ret_mix9_rb(ptr dead_on_unwind {{.*}}sret(%struct.Mix9RB)
+# IR-LABEL: define dso_local i64 @take_p64([8 x i64] %s.coerce)
+# IR-LABEL: define dso_local i64 @take_p72(ptr noundef byval(%struct.P72) align 8 %s)

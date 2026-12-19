@@ -1,8 +1,8 @@
 # HFA / 128-bit / hidden-sret return ABI vectors (contract-abi.md, DADAO-21).
 #
-# The IR checks pin the front-end return shapes: <=64 B HFA aggregates are
-# direct IR returns (the backend assigns rf8..rf15 and demotes >8 RF leaves to
-# sret), >64 B aggregates are sret, and __int128/u128 are direct scalars.
+# The IR checks pin the front-end return shapes: HFA aggregates with <=8
+# leaves are direct IR returns (the backend assigns rf8..rf15), any return
+# exceeding K=8 slots in a bank is sret, and __int128/u128 are direct scalars.
 # The assembly probe + C program run the same contract at -O0 and -O2: HFA
 # return registers, i128/u128 rd8/rd9 high/low order, explicit sret writes and
 # rb16 retention.
@@ -29,7 +29,6 @@
 # IR-LABEL: define dso_local %struct.F8 @ret_f8(
 # IR-NOT: sret
 # IR-LABEL: define dso_local void @ret_hfa9d(ptr dead_on_unwind noalias writable sret(%struct.HFA9D)
-# IR-LABEL: define dso_local %struct.F9 @ret_f9(
-# IR-NOT: sret
+# IR-LABEL: define dso_local void @ret_f9(ptr dead_on_unwind noalias writable sret(%struct.F9)
 # IR-LABEL: define dso_local i128 @ret_i128(
 # IR-LABEL: define dso_local i128 @ret_u128(
