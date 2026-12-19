@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
 new file mode 100644
-index 0000000..c3c7825
+index 0000000..c232d01
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
-@@ -0,0 +1,438 @@
+@@ -0,0 +1,437 @@
 +// See LICENSE for license details.
 +//
 +// DADAO two-level page-table walk (`DADAO-12`「超页的地址转换」/「普通页的地址转换」,
@@ -29,9 +29,9 @@ index 0000000..c3c7825
 +//
 +// The walker only reads PTEs and decides the leaf.  It never writes back A/D
 +// and never fills a TLB: the enclosing `GewuPtw` owns the replacement
-+// write-back (TLB-12/TLB-15) and the fill.  A page-table page outside the
-+// physical windows this machine backs is reported with detail 0, which the
-+// core maps to plain `CFXMEM` (`ADR-0062` D3).
++// write-back (TLB-12/TLB-15) and the fill.  A PTE physical address outside the
++// backed windows, or a page-table read refused by memory, reports `PTWACCERR`
++// with `cause_info` = the failing PTE physical address.
 +//
 +// One walk at a time (`maxOutstandingWalks = 1`): `start` is accepted in
 +// `sIdle`, `done` marks the leaf/fault cycle.
@@ -93,11 +93,10 @@ index 0000000..c3c7825
 +class GewuWalkResult extends Bundle {
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One hot bit of the `cfx_ptw cg8 rc4` detail bitmap, or 0 for the
-+    * non-PTW core access fault. */
++  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap. */
 +  val detail = UInt(16.W)
-+  /** `excp_cause_info`: the access address (or the PTE physical address for a
-+    * write-back failure, which the caller produces). */
++  /** `excp_cause_info`: the access address, or the failing PTE physical address
++    * for `PTWACCERR`. */
 +  val info = UInt(64.W)
 +  val isFetch = Bool()
 +  val va = UInt(64.W)
@@ -343,9 +342,7 @@ index 0000000..c3c7825
 +
 +  when(state === sL1Decide) {
 +    when(!inPtwMemory(addrReg)) {
-+      // A page-table page outside the windows this machine backs is a non-PTW
-+      // core-internal access fault: plain `CFXMEM` (detail 0, `ADR-0062` D3).
-+      respond(0.U, true.B, 0.U(16.W), walkCtx.va)
++      respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR), addrReg)
 +    }.elsewhen(pteHitReg) {
 +      cacheAccess(addrReg, pteWayReg)
 +      printf(p"GewuWalker: pte-hit pa=0x${Hexadecimal(addrReg)}\n")
@@ -360,7 +357,8 @@ index 0000000..c3c7825
 +  when(state === sL1Wait) {
 +    when(memRespValid) {
 +      when(memRespError) {
-+        respond(0.U, true.B, 0.U(16.W), walkCtx.va)
++        respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR),
++          addrReg)
 +      }.otherwise {
 +        leafPte := memRespData
 +        leafPtePa := sentPa
@@ -388,7 +386,7 @@ index 0000000..c3c7825
 +
 +  when(state === sL2Decide) {
 +    when(!inPtwMemory(addrReg)) {
-+      respond(0.U, true.B, 0.U(16.W), walkCtx.va)
++      respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR), addrReg)
 +    }.elsewhen(pteHitReg) {
 +      cacheAccess(addrReg, pteWayReg)
 +      printf(p"GewuWalker: pte-hit pa=0x${Hexadecimal(addrReg)}\n")
@@ -403,7 +401,8 @@ index 0000000..c3c7825
 +  when(state === sL2Wait) {
 +    when(memRespValid) {
 +      when(memRespError) {
-+        respond(0.U, true.B, 0.U(16.W), walkCtx.va)
++        respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR),
++          addrReg)
 +      }.otherwise {
 +        leafPte := memRespData
 +        leafPtePa := sentPa

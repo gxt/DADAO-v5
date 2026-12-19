@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..ee3bb50
+index 0000000..586a2ae
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3186 @@
+@@ -0,0 +1,3180 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -1887,7 +1887,7 @@ index 0000000..ee3bb50
 +    * core-internal or unbacked access/fetch, a storage-block fault, or a
 +    * memory-window access with `ptw_enable = 0`; TLB-40/41).
 +    *
-+    * `cause_info` is the accessed address (`ADR-0062` D4).
++    * `cause_info` is the accessed address.
 +    */
 +  def enterHmonMem(causeIpValue: UInt, info: UInt): Unit =
 +    enterHmon(causeIpValue, (1.U << CFXMEM_BIT).pad(64), info)
@@ -1908,14 +1908,13 @@ index 0000000..ee3bb50
 +  }
 +
 +  /**
-+    * `CFXMEM` for an address the *route* rejects (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」): the
-+    * core-internal window, `ptw_enable = 0`, or a translated address this
-+    * machine does not back.  Every one of them is a non-PTW access fault, i.e.
-+    * plain `CFXMEM` (`ADR-0062` D3).
++    * `CFXMEM` for an address the route rejects (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」):
++    * a core-internal window access, `ptw_enable = 0`, or a translated address
++    * outside the backed physical windows.
 +    *
-+    * `excp_cause_ip` is the **faulting instruction address** (`ip`), never the
-+    * rejected address (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」; `ISS-544`); the accessed address
-+    * travels only in `cause_info` (`ADR-0062` D4).
++    * `excp_cause_ip` is the faulting instruction address (`ip`), never the
++    * rejected address (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」; `ISS-544`);
++    * the accessed address travels in `cause_info`.
 +    */
 +  def enterMemFault(addr: UInt): Unit = enterHmonMem(ip, addr)
 +
@@ -2770,14 +2769,9 @@ index 0000000..ee3bb50
 +        }.elsewhen(ptw.get.io.resp.valid) {
 +          val r = ptw.get.io.resp.bits
 +          when(r.fault) {
-+            // A walker fault with detail 0 is the non-PTW class (a page-table
-+            // page outside the backed windows): plain CFXMEM (`DADAO-12`
-+            //).  Every real PTW fault carries one 16-bit detail bit.
-+            when(r.detail === 0.U) {
-+              enterMemFault(r.info)
-+            }.otherwise {
-+              enterPtwFault(ip, r.info, r.detail)
-+            }
++            assert(r.detail =/= 0.U,
++              "WumingCore: PTW fault must carry a detail bit")
++            enterPtwFault(ip, r.info, r.detail)
 +          }.elsewhen(vx.get.kind === 0.U) {
 +            // Fetch: the walk's answer is the physical beat.  `sFreq` issues
 +            // the cache request from it (`fetchDone` skips a second walk).
@@ -2787,8 +2781,8 @@ index 0000000..ee3bb50
 +          }.otherwise {
 +            val paBeat = Cat(r.pa(63, 3), 0.U(3.W))
 +            when(Mux(vx.get.write, !paDataPutLegal(paBeat), !paDataGetLegal(paBeat))) {
-+              // The page maps to physical memory this machine does not back:
-+              // a storage fault, plain `CFXMEM` (`ADR-0062` D3).
++              // The translated page targets physical memory this machine does
++              // not back: plain `CFXMEM` with the access address.
 +              enterMemFault(vx.get.va)
 +            }.otherwise {
 +              vx.get.memPaBeat := paBeat

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 new file mode 100644
-index 0000000..c1563ce
+index 0000000..b4c8c61
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala
 @@ -0,0 +1,2671 @@
@@ -342,8 +342,8 @@ index 0000000..c1563ce
 +  * invalidation interface at `cg12 rc0-rc3` — are the *spec's*, so like
 +  * `GewuCauseId` they are fixed here rather than injected; only the `cfxha` is a
 +  * machine choice.  `paRamBase`/`paRamSize`/`romBase`/`romSize` are the
-+  * physical windows a page table may live in (`contract-tlb` TLB-16; a page
-+  * table outside them is plain `CFXMEM`).
++  * physical windows a page table may live in; a page table outside them is a
++  * `PTWACCERR` with `cause_info` = the PTE physical address.
 +  */
 +case class GewuPtwParams(
 +  cfxId: Int,

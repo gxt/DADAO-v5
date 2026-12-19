@@ -694,6 +694,11 @@
 
 ## M24
 
+- **2026-12-19 `m24-chipyard-012`**
+  - 摘要：**页表物理访问失败统一按 `PTWFAULT` + `cfx_ptw cg8 rc4` bit15 `PTWACCERR` 报告**（复审 #24、`DADAO-12` `cfx_ptw` 节/`contract-tlb` TLB-16/TLB-33）。`GewuWalker` 的 L1/L2 PTE 物理地址越出 PA RAM/BootROM 窗口与 PTE 读返回 `memRespError` 四处分支改为 `detail = GewuPtwDetail.bit(PTWACCERR)`、`cause_info` = 失败 PTE 物理地址（`addrReg`，不再用访问 VA）；`WumingCore` 删除 walker `detail === 0` → `enterMemFault` 的 CFXMEM 特例，PTW 故障统一走 `enterPtwFault`，并对 walker fault 的 detail=0 加断言；`GewuFile`/`GewuPtw`/`GewuWalker`/`WumingCore` 涉此路径的 `ADR-0062 D3`/plain CFXMEM 论证注释删除或改为契约事实。补丁由私有源树 `make_patch` 重导出，`series` 不变、版本未升。
+  - 摘要：**验证**：`tdd/arch/ptw/ptw_sig.S` 新增 `PTW_CASE=26/27`（L1/L2 页表 PTE PA 越窗，`cause_info` = PTE PA）与 `check_ptw_acc_rtl.py`；新增 `hdl/tools/chipyard/gewu_ptw/` 单元 RTL 台覆盖 L1/L2 越窗与 L1/L2 PTE 读错误（`memRespError`）及有效叶/缺页对照。私有源树 Vast 重建与单元台均通过；回归 `arch-ptw-006/007/009/010/011/013`；注入旧 `detail=0`+`info=VA` 行为重建后单元台与全片探针均红，`cp`+md5 还原重建回绿。
+  - 执行者：engineer
+
 - **2026-12-19 `m24-chipyard-011`**
   - 摘要：**RTL 浮点下溢按 IEEE 754-2019 / `spec/SimRISC-07「异常与标志」` 的 after-rounding 无界指数口径判定**（复审 #21）。`WumingRoundAnyRawFNToRecFN` 新增无界指数暂定舍入（目标精度 24/53 位、无次正规间距）判 `tinyAfterRounding`，跨第一/第二流水分界传递，`common_underflow = common_inexact && tinyAfterRounding`；最终交付仍按目标格式次正规网格舍入，故 `fo2ft(0x380FFFFFEF800000)` RNE 得 `0x00800000` 仍置 `UF|NX`，RUP 暂定舍入到最小正规数仅置 `NX`，`0x380FFFFFFFFFFFFF` RNE 仅置 `NX`。补丁由私有源树 `make_patch` 重导出（仅 `WumingFP.scala.patch` 与 `WumingFPUnitHarness.scala.patch` 注释同步），`series` 不变、版本未升。
   - 摘要：**验证**：`hdl/tools/chipyard/fp_unit/unit_run.py` 移除 `is_uf_boundary` 豁免并修正迁移后的仓库根路径，新增 `fo2ft` 下溢边界表 35 例（最小正规数/次正规/零/正负号/五档）与 `ftmul` 边界表 10 例；`tb_fp_unit.cpp` 对 4 级流水的转换/取整/scaleB op 补 4 拍时钟；私有源树全量 `unit_run.py` `TOTAL failed=0`（`f2f fo2ft uf` 35/35、`mul ft uf` 10/10，hardfloat 与 oracle 逐标志 0 差）；注入恢复旧 `sRoundedExp < outMinNormExp` 判定重建后边界表/硬浮点/oracle 均红，`cp`+md5 还原重建回绿；私有源树 WumingVastConfig 重建 rc=0，回归代表例不回归。

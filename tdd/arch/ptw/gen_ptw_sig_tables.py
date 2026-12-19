@@ -177,6 +177,22 @@ PF_WARM_VA = GEO.page_frag_va(0, PF_WARM_FRAG)
 PF_MISS_VA = GEO.page_frag_va(0, PF_MISS_FRAG)
 PF_WARM2_OFF = 0x100
 
+# 026/027：页表 PTE 物理地址落在 Vast 的 PA RAM / BootROM 窗口之外
+# （`sdd/data/machine.yaml` 的 vast 窗口）；VA 取页内索引使 `cause_info`
+# 的 PTE PA 与访问 VA 不同。
+OOB_PTBR = 0x4000_0000
+OOB_L1_VA = 0x6000_0000
+OOB_L1_INDEX = (OOB_L1_VA >> GEO.l1_field[1]) & (
+    (1 << (GEO.l1_field[0] - GEO.l1_field[1] + 1)) - 1)
+OOB_L1_PTE_PA = OOB_PTBR + OOB_L1_INDEX * 8
+OOB_L2_BASE = 0x5000_0000
+OOB_L2_VA = 0x2_0000
+L2_INDEX_BITS = (GEO.va_bits - GEO.page_shift
+                 - (GEO.l1_field[0] - GEO.l1_field[1] + 1))
+OOB_L2_INDEX = (OOB_L2_VA >> GEO.page_shift) & ((1 << L2_INDEX_BITS) - 1)
+OOB_L2_PTE_PA = OOB_L2_BASE + OOB_L2_INDEX * 8
+PTE_OOB_L2_TABLE = pte_table(OOB_L2_BASE)
+
 # 超页 PTE：P=0、SP=1（超页缺失）；P=1、SP=1 且 SS_VA 的 SPF 位为 0（小页缺失）
 PTE_SUPER_MISS = pte_super(0) & ~PTE_P
 PTE_SUPER_FRAG_MISS = pte_super(0, frags=GEO.frags("SPF", SS_VA))
@@ -240,6 +256,9 @@ L2_INIT = {
     # 024/025：普通页 GPF 仅缺失片段（warm→missing）
     24: {0: PTE_DA_GPF_WARM_MISS},
     25: {0: PTE_DA_GPF_WARM_MISS},
+    # 026/027：越窗 PTE PA（L1 用 OOB_PTBR，L2 由 L1 表项指向 OOB_L2_BASE）
+    26: {},
+    27: {},
 }
 
 CASES = tuple(sorted(L2_INIT))
@@ -478,7 +497,7 @@ def emit_inc() -> str:
     # `CAUSE_DGPTRAP`/`CAUSE_IGPTRAP`/`CAUSE_NONPTW` 随 0.8.1 删除 —— 不再发射。
     for name in ("MISSIGP", "MISSISP", "MISSIGPF", "MISSISPF",
                  "MISSDGP", "MISSDSP", "MISSDGPF", "MISSDSPF",
-                 "NWPERM", "NRPERM", "NXPERM", "NHPERM"):
+                 "NWPERM", "NRPERM", "NXPERM", "NHPERM", "PTWACCERR"):
         out.append(_equ("PTW_" + name, 1 << table["sub"][name]))
     out += [
         "",
@@ -493,6 +512,12 @@ def emit_inc() -> str:
         _equ("VA_PM", PF_MISS_VA),
         _equ("VA_DA_PW", VA_BASE + DA + PF_WARM_VA),
         _equ("PTE_DA_GPF_WARM_MISS", PTE_DA_GPF_WARM_MISS),
+        _equ("OOB_PTBR", OOB_PTBR),
+        _equ("OOB_L1_VA", OOB_L1_VA),
+        _equ("OOB_L1_PTE_PA", OOB_L1_PTE_PA),
+        _equ("OOB_L2_VA", OOB_L2_VA),
+        _equ("OOB_L2_PTE_PA", OOB_L2_PTE_PA),
+        _equ("PTE_OOB_L2_TABLE", PTE_OOB_L2_TABLE),
     ]
     out += [
         "",
@@ -637,6 +662,21 @@ def selfcheck() -> int:
             or not ((gpf_warm_miss >> warm_bit) & 1):
         problems.append("PTE_DA_GPF_WARM_MISS 的 GPF 位不符合派生: %#x"
                         % gpf_warm_miss)
+    # ②c 026/027 的 PTE PA 必须落在 Vast PA RAM / BootROM 窗口之外，且与 VA 不同。
+    machine = yaml.safe_load((_REPO / "sdd" / "data" / "machine.yaml").read_text(
+        encoding="utf-8"))
+    vast = machine["profiles"]["vast"]
+    windows = [(int(vast["ram"]["base"]), int(vast["ram"]["size"])),
+               (int(vast["bootrom"]["base"]), int(vast["bootrom"]["size"]))]
+    for name, pa, va in (("OOB_L1_PTE_PA", OOB_L1_PTE_PA, OOB_L1_VA),
+                         ("OOB_L2_PTE_PA", OOB_L2_PTE_PA, OOB_L2_VA)):
+        if any(base <= pa < base + size for base, size in windows):
+            problems.append("%s %#x 落在 Vast PA RAM/BootROM 窗口内" % (name, pa))
+        if pa == va or pa == 0:
+            problems.append("%s %#x 与 VA %#x 不能区分" % (name, pa, va))
+    if OOB_L1_INDEX != 3 or OOB_L2_INDEX != 2:
+        problems.append("026/027 的页内索引不符合场景: L1=%d L2=%d"
+                        % (OOB_L1_INDEX, OOB_L2_INDEX))
     # ③ `ptw_sig.S` 的 `PTW_CASE` 分派块 == 本文件给出页表的 case 集
     #    （一边加块、另一边忘补表 ⇒ 红；RTL 构建不会静默跑空表）。
     asm_cases = sorted(int(n) for n in re.findall(

@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
 new file mode 100644
-index 0000000..50b0da8
+index 0000000..6b5e1d5
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,511 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_ptw` top: one core-facing translation port, one page-table memory port.
@@ -62,8 +62,7 @@ index 0000000..50b0da8
 +class GewuPtwResponse extends Bundle {
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One hot bit of the `cfx_ptw cg8 rc4` detail bitmap, or 0 for the
-+    * non-PTW core access fault. */
++  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap. */
 +  val detail = UInt(16.W)
 +  /** `excp_cause_info`: the access address, or the PTE physical address for
 +    * `PTWACCERR` (`contract-tlb` TLB-33). */

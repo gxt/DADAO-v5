@@ -23,8 +23,10 @@
 @@   DA/DB/DC/DD = 0x2000_0000/0x2100_0000/0x2200_0000/0x2300_0000
 @@   数据由探针在运行期经 VA = PA + 2 TiB 写入（超页 L1[0x1001]）。
 @@
-@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..25，编号 = case 号
-@@ 001–013 / 015 / 016–025）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
+@@ 用例选择：`llvm-mc --defsym PTW_CASE=<n>`（1..13、15 与 16..27，编号 = case 号
+@@ 001–013 / 015 / 016–027）。014 已删（ADWBFAIL，用户 2026-11-25 裁定）。
+@@ 026/027 = 页表 PTE PA 越出 PA RAM/BootROM 窗口（L1/L2）：PTWFAULT +
+@@ `cfx_ptw cg8 rc4` PTWACCERR，`cause_info` = 失败 PTE 的物理地址。
 @@
 @@ 015：触发指令的 IP 落在**内存窗口页**（`VA[47:42] = 0`、
 @@ `ptw_enable = 1`）⇒ `ILLI` 的 `cause_info` = 触发指令的 32 位编码（非 0、非访存
@@ -926,8 +928,49 @@ c25_warm2_after:
 	__VERIFY_RD	7, rd6, MARK2
 	__EXIT	0
 
+.elseif PTW_CASE == 26
+	@@ ---- 026：L1 PTE 物理地址越出 PA RAM/BootROM 窗口 ----
+	@@ PTBR 指向窗外的 L1 基址；VA 的 L1 索引使失败 PTE PA = OOB_L1_PTE_PA。
+	set.rd	rd6, OOB_PTBR
+	cfx2rc	cfx_ptw, cg9, rc0, rd6
+	INVAL_ALL
+	ARM_FAULT	c26_ok
+	set.rb	rb4, OOB_L1_VA
+c26_fault:
+	ld.o	rd5, [rb4, 0]
+c26_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_PTWACCERR
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, OOB_L1_PTE_PA
+	READ_IP		rd6
+	__VERIFY_RD	4, rd6, c26_fault
+	__EXIT	0
+
+.elseif PTW_CASE == 27
+	@@ ---- 027：L2 PTE 物理地址越出 PA RAM/BootROM 窗口 ----
+	@@ L1[0] 指向窗外的 L2 表基址；VA 的 L2 索引使失败 PTE PA = OOB_L2_PTE_PA。
+	EDIT_L1	0, PTE_OOB_L2_TABLE
+	INVAL_ALL
+	ARM_FAULT	c27_ok
+	set.rb	rb4, OOB_L2_VA
+c27_fault:
+	ld.o	rd5, [rb4, 0]
+c27_ok:
+	READ_CAUSE	rd5
+	__VERIFY_RD	1, rd5, CAUSE_PTWFAULT
+	READ_DETAIL	rd6
+	__VERIFY_RD	2, rd6, PTW_PTWACCERR
+	READ_INFO	rd6
+	__VERIFY_RD	3, rd6, OOB_L2_PTE_PA
+	READ_IP		rd6
+	__VERIFY_RD	4, rd6, c27_fault
+	__EXIT	0
+
 .else
-	.error	"PTW_CASE must be 1..13, 15..25"
+	.error	"PTW_CASE must be 1..13, 15..27"
 .endif
 
 	@@ 015 的 stub：镜像装到 PA `STUB_PA`（`.ptstub` 段），经超页映射成
