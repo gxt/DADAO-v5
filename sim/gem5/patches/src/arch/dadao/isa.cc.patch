@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.cc b/src/arch/dadao/isa.cc
 new file mode 100644
-index 0000000..e8cd123
+index 0000000..753f5d5
 --- /dev/null
 +++ b/src/arch/dadao/isa.cc
-@@ -0,0 +1,609 @@
+@@ -0,0 +1,635 @@
 +// DADAO ISA object (B0 skeleton) -- implementation.
 +#include "arch/dadao/isa.hh"
 +
@@ -140,6 +140,32 @@ index 0000000..e8cd123
 +{
 +    return reservationValid && reservationAddr == addr &&
 +           reservationWidth == width;
++}
++
++bool
++ISA::reservationOverlaps(Addr addr, uint64_t size) const
++{
++    if (!reservationValid || size == 0)
++        return false;
++    const Addr end = addr + size;
++    if (end < addr) // address wrap covers every range
++        return true;
++    return reservationAddr < end &&
++           addr < reservationAddr + reservationWidth;
++}
++
++void
++ISA::handleLockedSnoop(PacketPtr pkt, Addr cacheBlockMask)
++{
++    (void)cacheBlockMask;
++    if (!reservationValid || pkt == nullptr || !pkt->isWrite())
++        return;
++    const RequestPtr &req = pkt->req;
++    if (req == nullptr)
++        return;
++    const Addr addr = req->hasVaddr() ? req->getVaddr() : pkt->getAddr();
++    if (reservationAddr == addr && reservationWidth == pkt->getSize())
++        clearReservations();
 +}
 +
 +void

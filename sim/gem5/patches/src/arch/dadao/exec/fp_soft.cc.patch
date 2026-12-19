@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/fp_soft.cc b/src/arch/dadao/exec/fp_soft.cc
 new file mode 100644
-index 0000000..3dcc514
+index 0000000..5b02a99
 --- /dev/null
 +++ b/src/arch/dadao/exec/fp_soft.cc
-@@ -0,0 +1,1056 @@
+@@ -0,0 +1,1086 @@
 +// DADAO gem5 B7 execution core -- pure-integer IEEE 754-2019 arithmetic.
 +//
 +// Every operation is a bit-exact integer algorithm; no host float/double takes
@@ -173,9 +173,12 @@ index 0000000..3dcc514
 +/** Round-and-pack, the single rounding step shared by every operation.
 + *
 + * The exact result is (-1)^sign * (sig + eps) * 2^exp with eps in [0, 1) and
-+ * eps != 0 iff `sticky`.  Rounding uses rf0[33:32]; tininess is detected after
-+ * rounding (spec/SimRISC-07) so UF is only set when the rounded result is
-+ * subnormal/zero AND the result is inexact.
++ * eps != 0 iff `sticky`.  Rounding uses rf0[33:32].  Tininess is IEEE 754-2019
++ * §7.5 after-rounding: the non-zero exact magnitude rounded to the target
++ * precision with an unbounded exponent range is strictly below the smallest
++ * normal.  That tentative rounding is separate from the delivered rounding on
++ * the target format's subnormal grid, so the delivered result can be the
++ * smallest normal while still tiny (spec/SimRISC-07, contract-fp).
 + */
 +RoundResult
 +roundPack(Fmt fmt, Mode mode, bool sign, unsigned __int128 sig, int64_t exp,
@@ -202,76 +205,107 @@ index 0000000..3dcc514
 +    if (qexp < subQuantum)
 +        qexp = subQuantum;
 +
++    auto roundAt = [&](int64_t quantum, unsigned __int128 &keptOut,
++                       bool &inexactOut, int &halfCmpOut) {
++        if (exp >= quantum) {
++            // Fewer significant bits than the precision: exact left shift
++            // plus the sticky tail (always below half a quantum).
++            keptOut = sig << unsigned(exp - quantum);
++            inexactOut = sticky;
++            halfCmpOut = -1;
++        } else {
++            int64_t diff = quantum - exp;
++            if (exp < quantum - 300)
++                diff = 300;
++            if (diff >= 128) {
++                keptOut = 0;
++                inexactOut = true;
++                if (diff > 128) {
++                    halfCmpOut = -1;  // 2^(diff-1) >= 2^128 > sig
++                } else {
++                    const unsigned __int128 half =
++                        (unsigned __int128)1 << 127;
++                    halfCmpOut = sig > half ? 1 :
++                                 (sig < half ? -1 : (sticky ? 1 : 0));
++                }
++            } else {
++                const unsigned drop = unsigned(diff);
++                keptOut = sig >> drop;
++                const unsigned __int128 lost =
++                    sig & (((unsigned __int128)1 << drop) - 1);
++                inexactOut = sticky || (lost != 0);
++                if (drop == 0) {
++                    halfCmpOut = -1;  // only the sticky tail, below half
++                } else {
++                    const unsigned __int128 half =
++                        (unsigned __int128)1 << (drop - 1);
++                    halfCmpOut = lost > half ? 1 :
++                                 (lost < half ? -1 : (sticky ? 1 : 0));
++                }
++            }
++        }
++    };
++    auto increments = [&](unsigned __int128 kept, bool inexact, int halfCmp) {
++        if (!inexact)
++            return false;
++        switch (mode) {
++          case Mode::RNE:
++            return halfCmp > 0 || (halfCmp == 0 && (kept & 1) != 0);
++          case Mode::RNA:
++            return halfCmp >= 0;
++          case Mode::RTZ:
++            return false;
++          case Mode::RDN:
++            return sign;
++          case Mode::RUP:
++            return !sign;
++        }
++        return false;
++    };
++
 +    unsigned __int128 kept = 0;
 +    bool inexact = false;
 +    int halfCmp = 0;  // remainder versus half a quantum: <0 / 0 / >0
-+
-+    if (exp >= qexp) {
-+        // Fewer significant bits than the precision: exact left shift plus the
-+        // sticky tail (which is always below half a quantum).
-+        kept = sig << unsigned(exp - qexp);
-+        inexact = sticky;
-+        halfCmp = -1;
-+    } else {
-+        int64_t diff = qexp - exp;
-+        if (exp < qexp - 300)
-+            diff = 300;
-+        if (diff >= 128) {
-+            kept = 0;
-+            inexact = true;
-+            if (diff > 128) {
-+                halfCmp = -1;  // 2^(diff-1) >= 2^128 > sig
-+            } else {
-+                const unsigned __int128 half = (unsigned __int128)1 << 127;
-+                halfCmp = sig > half ? 1 : (sig < half ? -1 : (sticky ? 1 : 0));
-+            }
-+        } else {
-+            const unsigned drop = unsigned(diff);
-+            kept = sig >> drop;
-+            const unsigned __int128 lost =
-+                sig & (((unsigned __int128)1 << drop) - 1);
-+            inexact = sticky || (lost != 0);
-+            if (drop == 0) {
-+                halfCmp = -1;  // only the sticky tail, below half a quantum
-+            } else {
-+                const unsigned __int128 half =
-+                    (unsigned __int128)1 << (drop - 1);
-+                halfCmp = lost > half ? 1 : (lost < half ? -1 : (sticky ? 1 : 0));
-+            }
-+        }
-+    }
-+
-+    bool increment = false;
-+    if (inexact) {
-+        switch (mode) {
-+          case Mode::RNE:
-+            increment = halfCmp > 0 || (halfCmp == 0 && (kept & 1) != 0);
-+            break;
-+          case Mode::RNA:
-+            increment = halfCmp >= 0;
-+            break;
-+          case Mode::RTZ:
-+            increment = false;
-+            break;
-+          case Mode::RDN:
-+            increment = sign;
-+            break;
-+          case Mode::RUP:
-+            increment = !sign;
-+            break;
-+        }
-+    }
-+    if (increment)
++    roundAt(qexp, kept, inexact, halfCmp);
++    if (increments(kept, inexact, halfCmp))
 +        ++kept;
 +    if (kept >> f.p) {  // carried into the next binade
 +        kept >>= 1;
 +        qexp += 1;
 +    }
 +
-+    if (kept == 0) {
-+        const uint8_t flags = inexact ? uint8_t(UF | NX) : uint8_t(0);
-+        return {zeroBits(fmt, sign), flags};
++    // Unbounded-exponent tentative rounding for after-rounding tininess: only
++    // the binade just below the smallest normal can round up to it.
++    bool tiny = false;
++    if (msbExp < emin - 1) {
++        tiny = true;
++    } else if (msbExp < emin) {
++        int64_t qT = msbExp - int64_t(f.p) + 1;
++        unsigned __int128 tkept = 0;
++        bool tinexact = false;
++        int thalf = 0;
++        roundAt(qT, tkept, tinexact, thalf);
++        if (increments(tkept, tinexact, thalf))
++            ++tkept;
++        if (tkept >> f.p) {
++            tkept >>= 1;
++            ++qT;
++        }
++        const int64_t eT = qT + int64_t(bitLen128(tkept)) - 1;
++        tiny = eT < emin;
 +    }
++    const bool underflow = tiny && inexact;
++    auto resultFlags = [&]() {
++        uint8_t flags = 0;
++        if (inexact)
++            flags |= NX;
++        if (underflow)
++            flags |= UF;
++        return flags;
++    };
++
++    if (kept == 0)
++        return {zeroBits(fmt, sign), resultFlags()};
 +
 +    // Only a rounded magnitude beyond max is an overflow: the "mild overflow"
 +    // band (max < |exact| < 2^(emax+1)) rounds back to max under this
@@ -280,16 +314,12 @@ index 0000000..3dcc514
 +    const int64_t e = qexp + int64_t(bitLen128(kept)) - 1;
 +    if (e > emax)
 +        return {overflowBits(fmt, sign, mode), uint8_t(OF | NX)};
-+    if (e < emin) {
-+        // Subnormal (or zero, handled above): tiny AND inexact => UF.
-+        const uint8_t flags = inexact ? uint8_t(UF | NX) : uint8_t(0);
-+        return {(sign ? signBit(fmt) : 0) | uint64_t(kept), flags};
-+    }
++    if (e < emin)
++        return {(sign ? signBit(fmt) : 0) | uint64_t(kept), resultFlags()};
 +    const uint64_t expField = uint64_t(e + int64_t(f.bias));
 +    const uint64_t frac = uint64_t(kept) - (uint64_t(1) << f.fracbits);
-+    const uint8_t flags = inexact ? uint8_t(NX) : uint8_t(0);
 +    return {(sign ? signBit(fmt) : 0) | (expField << f.fracbits) | frac,
-+            flags};
++            resultFlags()};
 +}
 +
 +Val

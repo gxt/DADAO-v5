@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/exec/b7_test.cc b/src/arch/dadao/exec/b7_test.cc
 new file mode 100644
-index 0000000..c381e35
+index 0000000..e002ae9
 --- /dev/null
 +++ b/src/arch/dadao/exec/b7_test.cc
-@@ -0,0 +1,2326 @@
+@@ -0,0 +1,2368 @@
 +/*
 + * DADAO gem5 B7 execution assertions.
 + *
@@ -1382,6 +1382,48 @@ index 0000000..c381e35
 +    (void)runWord(ctx, "fo2ft_orri_rf", w);
 +    check(flagsOf(ctx) == (kFlagUF | kFlagNX),
 +          "fo2ft tiny+inexact => UF|NX (flags 0x%" PRIx64 ")", flagsOf(ctx));
++    // fo2ft min-normal boundary (IEEE 754-2019 §7.5 after-rounding tininess,
++    // unbounded-exponent tentative rounding): 0x380FFFFFEF800000 is 0.515625
++    // tentative ulps below 2^-126, so RNE/RNA/RTZ/RDN are tiny (UF|NX) while
++    // RUP's tentative rounding reaches the smallest normal (NX only).
++    // 0x380FFFFFFFFFFFFF is not tiny (tentative rounding reaches 2^-126).
++    struct TinyCell
++    {
++        const char *name;
++        uint64_t code;
++        uint64_t value;
++        uint64_t expect;
++        uint64_t flags;
++    };
++    const TinyCell kTinyCells[] = {
++        {"boundary-RNE", 0x01, 0x380FFFFFEF800000ull, 0x00800000ull,
++         kFlagUF | kFlagNX},
++        {"boundary-RNA", 0x02, 0x380FFFFFEF800000ull, 0x00800000ull,
++         kFlagUF | kFlagNX},
++        {"boundary-RTZ", 0x04, 0x380FFFFFEF800000ull, 0x007FFFFFull,
++         kFlagUF | kFlagNX},
++        {"boundary-RUP", 0x08, 0x380FFFFFEF800000ull, 0x00800000ull,
++         kFlagNX},
++        {"boundary-RDN", 0x10, 0x380FFFFFEF800000ull, 0x007FFFFFull,
++         kFlagUF | kFlagNX},
++        {"not-tiny-RNE", 0x01, 0x380FFFFFFFFFFFFFull, 0x00800000ull,
++         kFlagNX},
++        {"exact-max-sub", 0x01, 0x380FFFFFC0000000ull, 0x007FFFFFull, 0},
++        {"exact-min-normal", 0x01, 0x3810000000000000ull, 0x00800000ull, 0},
++    };
++    for (const TinyCell &cell : kTinyCells) {
++        initContext(ctx);
++        w = WordSpec{};
++        w.rfhb = 2;
++        w.rfhc = 3;
++        w.immu6 = cell.code;
++        ctx.rf[3] = cell.value;
++        (void)runWord(ctx, "fo2ft_orri_rf", w);
++        check(ft(ctx, 2) == cell.expect && flagsOf(ctx) == cell.flags,
++              "fo2ft %s => 0x%08" PRIx64 " flags 0x%" PRIx64
++              " (r 0x%08" PRIx64 " f 0x%" PRIx64 ")",
++              cell.name, cell.expect, cell.flags, ft(ctx, 2), flagsOf(ctx));
++    }
 +    initContext(ctx);
 +    ctx.rf[3] = 0x3FF0000000000000ull;  // 1.0: exactly representable in ft
 +    (void)runWord(ctx, "fo2ft_orri_rf", w);

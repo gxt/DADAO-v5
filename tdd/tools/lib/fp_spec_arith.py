@@ -163,6 +163,18 @@ def encode(value, fmt, mode=0):
     e = floor_log2(a)
     if e > f["emax"]:
         return _overflow_bits(fmt, sign, mode), FLAG_OF | FLAG_NX
+    # IEEE 754-2019 §7.5 after-rounding tininess: round the non-zero exact
+    # magnitude to the target precision with an unbounded exponent range and
+    # compare with the smallest normal.  Separate from the delivered rounding
+    # on the target format's subnormal grid.
+    tiny = False
+    if e < f["emin"]:
+        if e < f["emin"] - 1:
+            tiny = True
+        else:
+            qexp = e - (f["p"] - 1)
+            nt, _ = _round_quantum(a / (Fraction(2) ** qexp), mode, sign)
+            tiny = nt < (1 << f["p"])
     if e >= f["emin"]:
         q = a / (Fraction(2) ** (e - f["fracbits"]))
         n, inexact = _round_quantum(q, mode, sign)
@@ -174,16 +186,15 @@ def encode(value, fmt, mode=0):
         bits = ((sign << f["signpos"]) | ((e + f["bias"]) << f["fracbits"]) |
                 (n - (1 << f["fracbits"])))
         return bits, (FLAG_NX if inexact else 0)
-    # subnormal range; tininess is detected AFTER rounding (spec)
     q = a / (Fraction(2) ** (f["emin"] - f["fracbits"]))
     n, inexact = _round_quantum(q, mode, sign)
-    if n == 0:
-        return sign << f["signpos"], FLAG_UF | FLAG_NX
-    if n >= (1 << f["fracbits"]):        # rounded up to the minimum normal
-        return (sign << f["signpos"]) | (1 << f["fracbits"]), \
+    flags = (FLAG_UF if (tiny and inexact) else 0) | \
             (FLAG_NX if inexact else 0)
-    return ((sign << f["signpos"]) | n), \
-        ((FLAG_UF | FLAG_NX) if inexact else 0)
+    if n == 0:
+        return sign << f["signpos"], flags
+    if n >= (1 << f["fracbits"]):        # rounded up to the minimum normal
+        return (sign << f["signpos"]) | (1 << f["fracbits"]), flags
+    return ((sign << f["signpos"]) | n), flags
 
 
 def _round_quantum(a, mode, sign):
@@ -759,6 +770,18 @@ def selftest():
             "0x%x" % r["out"], r["out"] == want_bits)
         add("selftest %s flags" % label, "0x%02x" % want_flags,
             "0x%02x" % r["flags"], r["flags"] == want_flags)
+
+    # min-normal after-rounding tininess boundaries (fo -> ft)
+    for label, src, rmode, want_bits, want_flags in (
+            ("tiny-RNE", 0x380FFFFFEF800000, 0, 0x00800000, 0x18),
+            ("not-tiny-RNE", 0x380FFFFFFFFFFFFF, 0, 0x00800000, 0x10),
+            ("tiny-RUP", 0x380FFFFFEF800000, 3, 0x00800000, 0x10),
+            ("tiny-RDN", 0x380FFFFFEF800000, 2, 0x007FFFFF, 0x18)):
+        out, flags = encode(classify(src, "fo")["value"], "ft", rmode)
+        add("selftest %s value" % label, "0x%x" % want_bits,
+            "0x%x" % out, out == want_bits)
+        add("selftest %s flags" % label, "0x%02x" % want_flags,
+            "0x%02x" % flags, flags == want_flags)
 
     # 3. every declared discriminator really differs
     for label, fmt, a, b, c, rmode in DISC_CASES:

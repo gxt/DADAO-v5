@@ -118,17 +118,15 @@ def classify(fmt, bits):
 
 def _round_quantum_rna(a, sign):
     """Round a >= 0 to an integer with RNA (nearest, ties away from zero)."""
+    del sign  # away from zero enlarges the magnitude for both signs
     fl = a.numerator // a.denominator
     inexact = a.denominator != 1
-    rem = a - Fraction(1, 2)
-    fl_half = fl + rem  # floor + 1/2
-    if a > fl_half:
-        n = fl + 1
-    elif a < fl_half:
-        n = fl
-    else:
-        n = fl + 1 if sign == 0 else fl
-    return n, inexact
+    if not inexact:
+        return fl, False
+    rem = a - fl
+    if rem >= Fraction(1, 2):
+        return fl + 1, True
+    return fl, True
 
 
 def _encode_rna(value, fmt):
@@ -141,6 +139,16 @@ def _encode_rna(value, fmt):
     e = fsa.floor_log2(a)
     if e > f["emax"]:
         return _overflow_bits(fmt, sign, 0), F_OF | F_NX
+    # IEEE 754-2019 §7.5 after-rounding tininess (unbounded exponent).
+    tiny = False
+    if e < f["emin"]:
+        if e < f["emin"] - 1:
+            tiny = True
+        else:
+            qexp = e - (f["p"] - 1)
+            nt, _ = _round_quantum_rna(
+                a / (Fraction(2) ** qexp), sign)
+            tiny = nt < (1 << f["p"])
     if e >= f["emin"]:
         q = a / (Fraction(2) ** (e - f["fracbits"]))
         n, inexact = _round_quantum_rna(q, sign)
@@ -154,13 +162,12 @@ def _encode_rna(value, fmt):
         return bits, (F_NX if inexact else 0)
     q = a / (Fraction(2) ** (f["emin"] - f["fracbits"]))
     n, inexact = _round_quantum_rna(q, sign)
+    flags = (F_UF if (tiny and inexact) else 0) | (F_NX if inexact else 0)
     if n == 0:
-        return sign << f["signpos"], F_UF | F_NX
+        return sign << f["signpos"], flags
     if n >= (1 << f["fracbits"]):
-        return ((sign << f["signpos"]) | (1 << f["fracbits"])), \
-            (F_NX if inexact else 0)
-    return ((sign << f["signpos"]) | n), \
-        ((F_UF | F_NX) if inexact else 0)
+        return ((sign << f["signpos"]) | (1 << f["fracbits"])), flags
+    return ((sign << f["signpos"]) | n), flags
 
 
 def encode(value, fmt, mode, zero_sign=0):
@@ -1499,6 +1506,21 @@ def edge_vectors():
             rf = {0: (RF0_RESET & ~RF0_WRITABLE) | (rf_mode << 32), 8: value}
             add("fo2ft_orri_rf", f"of-{code:02x}-{rf_mode}-{pos}",
                 {"rfhb": 2, "rfhc": 8, "immu6": code}, rf)
+    # ---- fo2ft min-normal boundary (after-rounding tininess) -------------
+    # IEEE 754-2019 §7.5: the unbounded-exponent tentative rounding decides
+    # tiny, separately from the delivered rounding on the subnormal grid.
+    for code, rf_mode, pos, value in (
+            (0x01, 0, 0, 0x380FFFFFEF800000),
+            (0x02, 0, 0, 0x380FFFFFEF800000),
+            (0x04, 1, 0, 0x380FFFFFEF800000),
+            (0x08, 3, 0, 0x380FFFFFEF800000),
+            (0x10, 2, 0, 0x380FFFFFEF800000),
+            (0x01, 0, 1, 0x380FFFFFFFFFFFFF),
+            (0x01, 0, 2, 0x380FFFFFC0000000),
+            (0x01, 0, 3, 0x3810000000000000)):
+        rf = {0: (RF0_RESET & ~RF0_WRITABLE) | (rf_mode << 32), 8: value}
+        add("fo2ft_orri_rf", f"tiny-{code:02x}-{pos}",
+            {"rfhb": 2, "rfhc": 8, "immu6": code}, rf)
     # ---- sign: abs/neg/copy/negate with a NaN payload --------------------
     for fmt, (isgnn, isgnj) in (("ft", ("ftsgnn_orrr_rf", "ftsgnj_orrr_rf")),
                                 ("fo", ("fosgnn_orrr_rf",

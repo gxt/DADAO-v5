@@ -1,9 +1,9 @@
 diff --git a/src/arch/dadao/isa.hh b/src/arch/dadao/isa.hh
 new file mode 100644
-index 0000000..d074d53
+index 0000000..ab99007
 --- /dev/null
 +++ b/src/arch/dadao/isa.hh
-@@ -0,0 +1,325 @@
+@@ -0,0 +1,331 @@
 +// DADAO ISA object (B0 skeleton + B6 LR/SC reservation state).
 +#ifndef __ARCH_DADAO_ISA_HH__
 +#define __ARCH_DADAO_ISA_HH__
@@ -181,7 +181,13 @@ index 0000000..d074d53
 +    // state: after a restore an sc simply fails (spurious failure is allowed).
 +    void setReservation(Addr addr, unsigned width);
 +    bool hasReservation(Addr addr, unsigned width) const;
++    /** True when the reserved bytes overlap [addr, addr + size). */
++    bool reservationOverlaps(Addr addr, uint64_t size) const;
 +    void clearReservations();
++    /** Snoop hook: a guest store that reaches the memory system clears this
++     *  hart's reservation for the same exact address and width (contract-isa
++     *  §LR-SC). */
++    void handleLockedSnoop(PacketPtr pkt, Addr cacheBlockMask) override;
 +
 +    /** True while any hart of this system holds a reservation.  The store
 +     *  path uses it to skip the per-store scan in the common case. */
