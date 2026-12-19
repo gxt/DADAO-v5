@@ -1,23 +1,22 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
 new file mode 100644
-index 0000000..bc6cad4
+index 0000000..bb8770a
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPmem.scala
-@@ -0,0 +1,223 @@
+@@ -0,0 +1,222 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_pmem`'s physical-master byte mover.
 +//
 +// `DADAO-12「cfx_pmem - physical memory management」` defines the DMA as a block move between the
-+// cfx's SRAM and physical memory.  The *registers* and every architecture-visible
++// cfx's SRAM and physical memory. The *registers* and every architecture-visible
 +// status value live in `GewuFile` (START, DIR, BUSY/DONE/ERROR/ERR_CODE and the
-+// START-time checks).  This module is only the byte mover: it receives a
++// START-time checks). This module is only the byte mover: it receives a
 +// validated `start` command and drives one TileLink client port.
 +//
-+// The port is a separate client from the core's data/fetch ports so a running
-+// transfer never competes with the core's poll loop (`dma_status.BUSY`) and the
-+// DMA stays outside the D-cache: no snoop, no automatic write-back/invalidate
-+// (`contract-see「cfx_pmem DMA 与 D-cache 的一致性」`).
++// Separate TileLink client from the core's data/fetch ports; the DMA stays
++// outside the D-cache (no snoop, no automatic write-back/invalidate,
++// `contract-see`「cfx_pmem DMA 与 D-cache 的一致性」).
 +//
 +// Data movement is byte-exact: the source byte is read from its
 +// address-ordered 8-byte beat, and the destination beat is read first and
@@ -25,7 +24,7 @@ index 0000000..bc6cad4
 +// and partial beats never clobber neighbouring bytes.
 +//
 +// The command enters through a `Decoupled` request whose payload is captured
-+// on `start.fire`; `busy`/`done`/`error` are registered outputs.  TileLink A is
++// on `start.fire`; `busy`/`done`/`error` are registered outputs. TileLink A is
 +// driven only by the registered state and the captured command; a D response is
 +// captured into registers before the wait state consumes it.
 +
@@ -35,23 +34,23 @@ index 0000000..bc6cad4
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +
-+/** Windows the mover needs; every value is injected from the address map. */
++/** Windows the mover needs; every value is injected from the address map.*/
 +case class GewuPmemEngineParams(
-+  /** Core address of the cfx_pmem SRAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
++  /** Core address of the cfx_pmem SRAM (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).*/
 +  sramBase: BigInt,
-+  /** cfx-internal offset of that SRAM (`DADAO-12「核内地址空间」`). */
++  /** cfx-internal offset of that SRAM (`DADAO-12「核内地址空间」`).*/
 +  sramOffset: BigInt
 +)
 +
-+/** One validated DMA command (`GewuFile` has already checked SIZE/RANGE/FAULT). */
++/** One validated DMA command (`GewuFile` has already checked SIZE/RANGE/FAULT).*/
 +class GewuPmemRequest extends Bundle {
-+  /** Raw `dma_src` register value (CFX side masks to 42 bits, PA to 56). */
++  /** Raw `dma_src` register value (CFX side masks to 42 bits, PA to 56).*/
 +  val src = UInt(64.W)
-+  /** Raw `dma_dst` register value. */
++  /** Raw `dma_dst` register value.*/
 +  val dst = UInt(64.W)
-+  /** Byte count, `1..2^29`. */
++  /** Byte count, `1..2^29`.*/
 +  val size = UInt(30.W)
-+  /** 0 = CFX→PA, 1 = PA→CFX. */
++  /** 0 = CFX→PA, 1 = PA→CFX.*/
 +  val dir = Bool()
 +}
 +
@@ -65,7 +64,7 @@ index 0000000..bc6cad4
 +  require(addrBits >= 48, "GewuPmem: the address map must negotiate >= 48 bits")
 +
 +  val io = IO(new Bundle {
-+    /** Dedicated TileLink client port. */
++    /** Dedicated TileLink client port.*/
 +    val tl = new TLBundle(edge.bundle)
 +    // Command from `cfx_pmem` (already validated by `GewuFile`).
 +    val start = Flipped(Decoupled(new GewuPmemRequest))
@@ -92,7 +91,7 @@ index 0000000..bc6cad4
 +  private val sizeR = RegInit(1.U(30.W))
 +  private val idx = RegInit(0.U(30.W))
 +
-+  // One-beat staging.  `srcBeatData` is the address-ordered bus beat of the
++  // One-beat staging. `srcBeatData` is the address-ordered bus beat of the
 +  // source; `dstBeatData` starts as the destination beat's current content so
 +  // bytes outside the transfer survive.
 +  private val srcBeatValid = RegInit(false.B)

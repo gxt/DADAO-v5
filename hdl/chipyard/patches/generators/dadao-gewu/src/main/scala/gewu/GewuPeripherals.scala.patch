@@ -1,36 +1,35 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
 new file mode 100644
-index 0000000..0ba46b9
+index 0000000..8c3c7a6
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPeripherals.scala
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,168 @@
 +// See LICENSE for license details.
 +//
-+// Reserved port/parameter declarations for the Gewu peripherals whose data
-+// plane is not part of this phase: `cfx_uart` (UART32/UART33), `cfx_blk`
-+// (block device) and the system LLC maintenance/statistics port.
++// Reserved port/parameter declarations for `cfx_uart` (UART32/UART33),
++// `cfx_blk` (block device) and the system LLC maintenance/statistics port.
 +//
-+// The register mappings are the contract's (`DADAO-12`「cfx_uart - uart」/
-+// 「cfx_blk - block device」, `contract-see「cfx_blk（cfxha 33，块设备）」`); the
-+// UART register face already lives in `GewuFile`, while the block-device rows
-+// are declared here for the next phase.  No module in this file drives a data
-+// path: TX/RX, sector transfer and LLC maintenance are absent by design.
++// Register mappings are the contract's (`DADAO-12`「cfx_uart - uart」/
++// 「cfx_blk - block device」, `contract-see`「cfx_blk（cfxha 33，块设备）」).
++// The UART register face lives in `GewuFile`; block-device rows are declared
++// here only. No module in this file drives a data path (TX/RX, sector transfer
++// and LLC maintenance are absent).
 +
 +package gewu
 +
 +import chisel3._
 +import chisel3.util._
 +
-+/** Register numbers of the `cfx_uart` face (`DADAO-12「cfx_uart - uart」`). */
++/** Register numbers of the `cfx_uart` face (`DADAO-12「cfx_uart - uart」`).*/
 +object GewuUartLayout {
 +  val cfxHa: Int = 61
-+  /** `cg8 rc1 uart_exist` (RO; bit0 = UART32, bit1 = UART33). */
++  /** `cg8 rc1 uart_exist` (RO; bit0 = UART32, bit1 = UART33).*/
 +  val cgExist: Int = 8
 +  val rcExist: Int = 1
-+  /** `cg32`/`cg33`: one 64-word register bank per instance. */
++  /** `cg32`/`cg33`: one 64-word register bank per instance.*/
 +  val cgUart32: Int = 32
 +  val cgUart33: Int = 33
-+  /** `cg16 rc16/17/18`: mask / pending / ack (sub-event bits 32/33). */
++  /** `cg16 rc16/17/18`: mask / pending / ack (sub-event bits 32/33).*/
 +  val cgIrq: Int = 16
 +  val rcIrqMask: Int = 16
 +  val rcIrqPending: Int = 17
@@ -43,11 +42,11 @@ index 0000000..0ba46b9
 +  * Target shape: register writes commit through a registered stage; `regs` and
 +  * `irqMask` are registered outputs; a platform `irqEvent` is synchronized and
 +  * registered before entering the `GewuFile` pending latch (clock-domain
-+  * synchronization stays in the platform shell). */
++  * synchronization stays in the platform shell).*/
 +class GewuUartIO extends Bundle {
-+  /** `cg8 rc1`: bit0 = UART32, bit1 = UART33. */
++  /** `cg8 rc1`: bit0 = UART32, bit1 = UART33.*/
 +  val exist = Output(UInt(2.W))
-+  /** `cg32`/`cg33` register words (index 0 = UART32, 1 = UART33). */
++  /** `cg32`/`cg33` register words (index 0 = UART32, 1 = UART33).*/
 +  val regs = Output(Vec(2, UInt(64.W)))
 +  val regsWrite = Input(Bool())
 +  val regsWriteIndex = Input(UInt(1.W))
@@ -55,11 +54,11 @@ index 0000000..0ba46b9
 +  val irqMask = Output(UInt(64.W))
 +  val irqPending = Output(UInt(64.W))
 +  val irqAck = Input(UInt(64.W))
-+  /** Platform event strobes (bits 32/33), synchronized/registered before pending. */
++  /** Platform event strobes (bits 32/33), synchronized/registered before pending.*/
 +  val irqEvent = Input(UInt(64.W))
 +}
 +
-+/** Geometry/shape of the `cfx_blk` register face (`DADAO-12「cfx_blk - block device」`). */
++/** Geometry/shape of the `cfx_blk` register face (`DADAO-12「cfx_blk - block device」`).*/
 +case class GewuBlkParams(
 +  cfxId: Int,
 +  exists: Boolean = false,
@@ -80,7 +79,7 @@ index 0000000..0ba46b9
 +  *
 +  * Target shape: command/address/length are captured into command registers
 +  * through a Decoupled handshake; `busy`/`done`/`error`/`errCode` are registered
-+  * outputs; `irqEvent` is synchronized/registered before entering pending. */
++  * outputs; `irqEvent` is synchronized/registered before entering pending.*/
 +class GewuBlkIO extends Bundle {
 +  // `cg8`: INFO geometry (RO; stable only after a completed INFO).
 +  val exists = Output(Bool())
@@ -109,7 +108,7 @@ index 0000000..0ba46b9
 +  val irqEvent = Input(Bool())
 +}
 +
-+/** Register numbers of the `cfx_blk` face. */
++/** Register numbers of the `cfx_blk` face.*/
 +object GewuBlkLayout {
 +  val cfxHa: Int = 33
 +  val cgInfo: Int = 8
@@ -139,7 +138,7 @@ index 0000000..0ba46b9
 +  val startBit: Int = 7
 +}
 +
-+/** Parameters of the reserved system-LLC maintenance/statistics port. */
++/** Parameters of the reserved system-LLC maintenance/statistics port.*/
 +case class GewuLlcParams(
 +  sets: Int,
 +  ways: Int,
@@ -152,7 +151,7 @@ index 0000000..0ba46b9
 +    "GewuLlc: line size must be a power of two")
 +}
 +
-+/** One LLC maintenance request; the request is registered before scanning. */
++/** One LLC maintenance request; the request is registered before scanning.*/
 +class GewuLlcMaintReq extends Bundle {
 +  val op = UInt(2.W)       // 0 = clean, 1 = invalidate, 2 = flush
 +  val addr = UInt(56.W)
@@ -162,7 +161,7 @@ index 0000000..0ba46b9
 +/** LLC maintenance/statistics port; there is no architectural `cfx_llc`.
 +  *
 +  * Target shape: `maint` is a Decoupled/Valid boundary (the request payload is
-+  * registered; `done` is a registered output); `stat` counters are registered. */
++  * registered; `done` is a registered output); `stat` counters are registered.*/
 +class GewuLlcIO extends Bundle {
 +  val maint = Flipped(Decoupled(new GewuLlcMaintReq))
 +  val done = Output(Bool())

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
 new file mode 100644
-index 0000000..986b134
+index 0000000..a2ed1a2
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMul.scala
 @@ -0,0 +1,68 @@
@@ -13,15 +13,15 @@ index 0000000..986b134
 +// write-back path.
 +//
 +// Semantics (spec/SimRISC-04, spec/SimRISC-08/09/10):
-+//   * `wide` (`mul.uo`/`mul.so`): full 128-bit product; `hi` is the high half,
-+//     `lo` the low half.  Signed uses the two's-complement product; unsigned
-+//     uses the zero-extended 64-bit operands.
-+//   * narrow (`mul.{u,s}{b,w,t}`): operands are the low `8 << opWidth` bits,
-+//     zero- or sign-extended to 64 bits; `lo` is the low 64 bits of the
-+//     product masked to the width and zero/sign-extended to all 64 bits; `hi`
-+//     is zero.  Reduction mod 2^64 is a ring homomorphism, so the sign-extended
-+//     operands give the same low 64 bits as the true signed product.
-+//   * `clmul.o` is not handled here: it is a GF(2) XOR tree in `WumingALU`.
++// * `wide` (`mul.uo`/`mul.so`): full 128-bit product; `hi` is the high half,
++// `lo` the low half. Signed uses the two's-complement product; unsigned
++// uses the zero-extended 64-bit operands.
++// * narrow (`mul.{u,s}{b,w,t}`): operands are the low `8 << opWidth` bits,
++// zero- or sign-extended to 64 bits; `lo` is the low 64 bits of the
++// product masked to the width and zero/sign-extended to all 64 bits; `hi`
++// is zero. Reduction mod 2^64 is a ring homomorphism, so the sign-extended
++// operands give the same low 64 bits as the true signed product.
++// * `clmul.o` is not handled here: it is a GF(2) XOR tree in `WumingALU`.
 +
 +package wuming.common
 +
@@ -41,7 +41,7 @@ index 0000000..986b134
 +    val done    = Output(Bool())
 +  })
 +
-+  /** Register boundaries between `start` and `done`; zero means same-cycle. */
++  /** Register boundaries between `start` and `done`; zero means same-cycle.*/
 +  val Latency = 0
 +
 +  val allOnes = "hffffffffffffffff".U(64.W)

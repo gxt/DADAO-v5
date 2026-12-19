@@ -1,27 +1,26 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
 new file mode 100644
-index 0000000..227f40a
+index 0000000..65dae97
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMemory.scala
-@@ -0,0 +1,1156 @@
+@@ -0,0 +1,1155 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` MEM stage,
-+// `docs/core-wuqing-microarch.md` §2.5 / §5.5.
++// DADAO `wuqing` MEM stage (`docs/core-wuqing-microarch.md`).
 +//
 +// MEM is split into three cooperating blocks:
 +//
-+//   * `WuqingMemSingle` — the single-access level: `ld.*` / `st.*`, `lr`/`sc`,
-+//     spill push, `ra0` MemRAS read and `fence`, one request/response
-+//     handshake per instruction (big-endian byte lanes, natural alignment,
-+//     the one-entry `{addr, width}` reservation),
-+//   * `WuqingMemIter` — the iterator sub-block: `ldm`/`stm` block transfers
-+//     (one SRAM beat per 8 bytes, unpacking/packing narrow elements),
-+//     block copies (`rd2rd`/`rb2rb`/`rf2rf`) and classification
-+//     (`ftcls`/`focls`), one element per cycle,
-+//   * `WuqingMemExcept` — exception detection/aggregation only; the observed
-+//     candidate is carried to WB on `mem2wb` and committed there (Gewu ports
-+//     and architecture writes live in WB).
++// * `WuqingMemSingle` — the single-access level: `ld.*` / `st.*`, `lr`/`sc`,
++// spill push, `ra0` MemRAS read and `fence`, one request/response
++// handshake per instruction (big-endian byte lanes, natural alignment,
++// the one-entry `{addr, width}` reservation),
++// * `WuqingMemIter` — the iterator sub-block: `ldm`/`stm` block transfers
++// (one SRAM beat per 8 bytes, unpacking/packing narrow elements),
++// block copies (`rd2rd`/`rb2rb`/`rf2rf`) and classification
++// (`ftcls`/`focls`), one element per cycle,
++// * `WuqingMemExcept` — exception detection/aggregation only; the observed
++// candidate is carried to WB on `mem2wb` and committed there (Gewu ports
++// and architecture writes live in WB).
 +//
 +// The top level owns the instruction acceptance, the write-back queue stream
 +// and the `mem2wb` register boundary.
@@ -38,11 +37,11 @@ index 0000000..227f40a
 +  val out = Decoupled(new WuqingMemToWb)
 +  val memReq = Decoupled(new WuqingMemReq)
 +  val memResp = Flipped(Decoupled(new WuqingMemResp))
-+  /** Direct semihosting request/answer (`Kaiwu-Vast` direct answer). */
++  /** Direct semihosting request/answer (`Kaiwu-Vast` direct answer).*/
 +  val semiReq = Output(new WumingSemiReq)
 +  val semiResp = Input(new WumingSemiResp)
 +  /** Read port of the committed-instruction result buffer (WB streams the
-+    * buffered entries into the write-port queue at commit). */
++    * buffered entries into the write-port queue at commit).*/
 +  val resIdx = Input(UInt(6.W))
 +  val resEntry = Output(new WuqingWbEntry)
 +  val wbqEmpty = Input(Bool())
@@ -50,15 +49,15 @@ index 0000000..227f40a
 +  val racnt = Input(UInt(6.W))
 +  val mrptr = Input(UInt(48.W))
 +  /** The held instruction is a cfx architectural write (`cfx2rc`/`trap`/
-+    * `escape`) that will commit at WB. */
++    * `escape`) that will commit at WB.*/
 +  val curCfxWriter = Output(Bool())
 +  /** Sequence tag of the instruction in MEM; its WB commit is the precise
-+    * redirect boundary. */
++    * redirect boundary.*/
 +  val curSeq = Output(UInt(32.W))
-+  /** The instruction in MEM writes `rf0` (FCSR serialisation). */
++  /** The instruction in MEM writes `rf0` (FCSR serialisation).*/
 +  val curRf0 = Output(Bool())
 +  val flush = Input(Bool())
-+  /** An older instruction is committing a redirect; do not start new work. */
++  /** An older instruction is committing a redirect; do not start new work.*/
 +  val hold = Input(Bool())
 +  // auxiliary register read (stm element source, ldm/narrow load old value,
 +  // block copy / classify source)
@@ -79,19 +78,19 @@ index 0000000..227f40a
 +  val dbgReqWdata = Output(UInt(64.W))
 +  /** Trace-only semihosting-exit pulse: a `trap cfx_hmon`
 +    * in the semihosting window (`immu18[17:8] == 0x3FF`) whose service number
-+    * (rd16) is `SYS_EXIT` / `SYS_EXIT_EXTENDED`.  The reference producers stop
-+    * before that instruction, so its record is dropped on every side. */
++    * (rd16) is `SYS_EXIT` / `SYS_EXIT_EXTENDED`. The reference producers stop
++    * before that instruction, so its record is dropped on every side.*/
 +  val semiExit = Output(Bool())
 +  val semiExitSeq = Output(UInt(32.W))
 +  /** MEM control-transfer redirect (target already registered in ex2mem or
-+    * resolved by the MemRAS read). */
++    * resolved by the MemRAS read).*/
 +  val ctrlRedirectValid = Output(Bool())
 +  val ctrlRedirectTarget = Output(UInt(64.W))
-+  /** Program-order tag of the redirecting control-transfer instruction. */
++  /** Program-order tag of the redirecting control-transfer instruction.*/
 +  val ctrlRedirectSeq = Output(UInt(32.W))
-+  /** The MEM stage currently holds an instruction that updates RAS state. */
++  /** The MEM stage currently holds an instruction that updates RAS state.*/
 +  val rasBusy = Output(Bool())
-+  /** A multi-cycle instruction is held in MEM with a destination. */
++  /** A multi-cycle instruction is held in MEM with a destination.*/
 +  val curValid = Output(Bool())
 +  val curDstInfo = Output(new WuqingDstInfo)
 +}
@@ -139,9 +138,9 @@ index 0000000..227f40a
 +}
 +
 +/** Shared MEM value helpers (big-endian lane slicing, write-back entries and
-+  * the `WuqingMemToWb` result builders). */
++  * the `WuqingMemToWb` result builders).*/
 +trait WuqingMemHelpers {
-+  /** Slice of a full beat at `off`, big-endian byte order. */
++  /** Slice of a full beat at `off`, big-endian byte order.*/
 +  def beatValue(data: UInt, off: UInt, size: UInt): UInt = {
 +    val shifted = (data >> (off << 3))(63, 0)
 +    val b0 = shifted(7, 0)
@@ -238,18 +237,18 @@ index 0000000..227f40a
 +    0.U -> 1.U(4.W), 1.U -> 2.U(4.W), 2.U -> 4.U(4.W), 3.U -> 8.U(4.W)))
 +
 +  /** Element value's big-endian bytes aligned to the top of a 64-bit beat
-+    * word (byte 0 at `[63:56]`). */
++    * word (byte 0 at `[63:56]`).*/
 +  def alignBeatTop(v: UInt, size: UInt): UInt = MuxLookup(size, v)(Seq(
 +    0.U -> Cat(v(7, 0), 0.U(56.W)),
 +    1.U -> Cat(v(15, 0), 0.U(48.W)),
 +    2.U -> Cat(v(31, 0), 0.U(32.W)),
 +    3.U -> v))
 +
-+  /** Place one element's big-endian bytes at beat byte offset `off`. */
++  /** Place one element's big-endian bytes at beat byte offset `off`.*/
 +  def placeBeat(v: UInt, size: UInt, off: UInt): UInt =
 +    (alignBeatTop(v, size) >> (off << 3))(63, 0)
 +
-+  /** Byte-lane mask of one element at beat byte offset `off`. */
++  /** Byte-lane mask of one element at beat byte offset `off`.*/
 +  def beatLaneMask(size: UInt, off: UInt): UInt = {
 +    val ones = ((1.U(9.W) << wBytes(size)) - 1.U)(7, 0)
 +    (ones << off)(7, 0)
@@ -257,9 +256,9 @@ index 0000000..227f40a
 +}
 +
 +/** Single-access level (`ld.*` / `st.*`, `lr`/`sc`, spill push, MemRAS read,
-+  * `fence`).  One SRAM request/response handshake per instruction; the
++  * `fence`). One SRAM request/response handshake per instruction; the
 +  * response is consumed at the register boundary and the result is registered
-+  * by the caller. */
++  * by the caller.*/
 +class WuqingMemSingleResult extends Bundle {
 +  val valid = Bool()
 +  val fault = Bool()
@@ -311,7 +310,7 @@ index 0000000..227f40a
 +  val reqSize = RegInit(0.U(2.W))
 +  val reqWe = RegInit(false.B)
 +
-+  // One-entry reservation `{addr, width}` (`spec/SimRISC-12 §1`).
++  // One-entry reservation `{addr, width}` (`spec/SimRISC-12`).
 +  val resvValid = RegInit(false.B)
 +  val resvAddr = RegInit(0.U(48.W))
 +  val resvWidth = RegInit(0.U(2.W))
@@ -382,7 +381,7 @@ index 0000000..227f40a
 +        result.faultCause := WuqingExc.RASUF.U
 +        result.faultInfo := 0.U
 +      }.otherwise {
-+        // `spec/SimRISC-00 §2.4.2 D4b`: count == 1 consumes the entry;
++        // `spec/SimRISC-00 D4b`: count == 1 consumes the entry;
 +        // count > 1 pushes it back with the count decremented.
 +        val r = baseResult(curR)
 +        val pushBack = cnt =/= 1.U
@@ -468,9 +467,9 @@ index 0000000..227f40a
 +}
 +
 +/** Iterator sub-block: `ldm`/`stm` block transfers, block copies and
-+  * classification.  Narrow elements are packed into 8-byte SRAM beats: one
++  * classification. Narrow elements are packed into 8-byte SRAM beats: one
 +  * request per beat, one element per cycle for unpacking, packing or pushing.
-+  * Elements already transferred before a fault keep their effect. */
++  * Elements already transferred before a fault keep their effect.*/
 +class WuqingMemIterIO extends Bundle {
 +  val start = Input(Bool())
 +  val startBits = Input(new WuqingExToMem)
@@ -505,7 +504,7 @@ index 0000000..227f40a
 +  val beatMask = RegInit(0.U(8.W))
 +  val beatRdata = RegInit(0.U(64.W))
 +  /** Auxiliary read response register; the classifier/packing/resBuf write
-+    * consumes this registered value on the following cycle. */
++    * consumes this registered value on the following cycle.*/
 +  val auxCaptured = RegInit(0.U(64.W))
 +  val auxReady = RegInit(false.B)
 +
@@ -695,7 +694,7 @@ index 0000000..227f40a
 +}
 +
 +/** Combinational exception candidate aggregation from EX and the MEM
-+  * single/iterator sub-blocks; all Gewu commit decisions and events live in WB. */
++  * single/iterator sub-blocks; all Gewu commit decisions and events live in WB.*/
 +class WuqingMemExceptIO extends Bundle {
 +  val accept = Input(Bool())
 +  val ib = Input(new WuqingExToMem)
@@ -737,7 +736,7 @@ index 0000000..227f40a
 +}
 +
 +/** Top-level MEM stage: instruction acceptance, SRAM port sharing, the
-+  * write-back queue push stream and the `mem2wb` register boundary. */
++  * write-back queue push stream and the `mem2wb` register boundary.*/
 +class WuqingMemory(params: WuqingParams) extends Module with WuqingMemHelpers {
 +  val io = IO(new WuqingMemoryIO(params))
 +
@@ -769,7 +768,7 @@ index 0000000..227f40a
 +  // Auxiliary read port: the iterator element source read into the iterator's
 +  // response register, or the semihosting service number read one cycle after
 +  // the trap accept; zero-register synthesis follows `spec/SimRISC-00
-+  // §2.1-§2.4`.
++  //-`.
 +  val semiWindow = ib.cfx === WuqingCfx.TRAP.U && ib.cfxHa === 3.U &&
 +    ib.inst(17, 8) === "h3ff".U
 +  val semiPending = RegInit(false.B)

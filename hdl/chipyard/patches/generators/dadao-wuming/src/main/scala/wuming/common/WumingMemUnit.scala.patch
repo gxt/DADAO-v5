@@ -1,15 +1,15 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 new file mode 100644
-index 0000000..6d8d8cc
+index 0000000..d56f02c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingMemUnit.scala
 @@ -0,0 +1,217 @@
 +// See LICENSE for license details.
 +//
 +// The wuming memory MCP boundary: one request at a time, stall until the
-+// response.  Tiny reaches the machine SRAM through the data TileLink port;
++// response. Tiny reaches the machine SRAM through the data TileLink port;
 +// Vast reaches `GewuCache` for translated beats and the same bus for
-+// core-internal beats.  The core never drives the data TileLink port or the
++// core-internal beats. The core never drives the data TileLink port or the
 +// D-cache directly.
 +package wuming.common
 +
@@ -21,12 +21,12 @@ index 0000000..6d8d8cc
 +
 +case class WumingMemUnitParams(withDcache: Boolean)
 +
-+/** One memory beat.  `addr` is the bus address (physical for a translated
++/** One memory beat. `addr` is the bus address (physical for a translated
 +  * beat, core address otherwise); `vaddr` only feeds the D-cache set index and
 +  * equals `addr` for a core-internal access. `wdata` is address-ordered and
-+  * `wmask` has bit i for the byte at address offset i.  `addrOk` is the
++  * `wmask` has bit i for the byte at address offset i. `addrOk` is the
 +  * caller's range/permission result; a false request answers `resp.error`
-+  * without touching the bus. */
++  * without touching the bus.*/
 +class WumingMemRequest extends Bundle {
 +  val addr = UInt(64.W)
 +  val vaddr = UInt(64.W)
@@ -43,7 +43,7 @@ index 0000000..6d8d8cc
 +}
 +
 +/** Address-class fault reported before any bus request (the core normally
-+  * catches it first; the port makes the boundary self-contained). */
++  * catches it first; the port makes the boundary self-contained).*/
 +class WumingMemFault extends Bundle {
 +  val cause = UInt(64.W)
 +  val info = UInt(64.W)
@@ -172,7 +172,7 @@ index 0000000..6d8d8cc
 +
 +  // ---- bus arbitration ---------------------------------------------------
 +  // The core's direct beat owns the A channel while it is outstanding; the
-+  // cache drives the port otherwise (fills and write-backs).  Only one of the
++  // cache drives the port otherwise (fills and write-backs). Only one of the
 +  // two can be outstanding: the core parks until its own beat completes and a
 +  // cache request completes before the core is released.
 +  if (dcache.isDefined) {

@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala
 new file mode 100644
-index 0000000..dde06f6
+index 0000000..496a3b0
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastFetch.scala
 @@ -0,0 +1,267 @@
 +// See LICENSE for license details.
 +//
 +// Kaiwu-Vast fetch path for `wuqing`: address-class routing, PTW translation
-+// and the shared `GewuCache` instruction side.  Core-internal windows
++// and the shared `GewuCache` instruction side. Core-internal windows
 +// (`addr[47:42] != 0`) take the same direct TileLink beat as Tiny; the memory
 +// window (`addr[47:42] = 0`) enters `GewuPtw` and then the I-cache (or a direct
 +// physical beat when the cache is disabled).

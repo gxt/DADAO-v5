@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
 new file mode 100644
-index 0000000..3d239cd
+index 0000000..708d19a
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTime.scala
 @@ -0,0 +1,56 @@
@@ -10,16 +10,16 @@ index 0000000..3d239cd
 +//
 +// `DADAO-12「cfx_time - 全局时间计数器」` defines one free-running counter shared by every hart;
 +// `cfx_hart cg8 rc4 cycle` reads the same base on the single-hart test machine
-+// (`contract-see「cfx 与权限」`: 1 count = 1 ns).  The counter is machine state and lives
++// (`contract-see「cfx 与权限」`: 1 count = 1 ns). The counter is machine state and lives
 +// here; `GewuFile` only exposes the `cg10 rc0/rc1` register view.
 +//
 +// The tick source is a build-time choice, not a software-visible one:
 +//
-+//   * `GewuTimeCoreCycle` — the machine time source: one count per core clock,
-+//     so `cfx_time_value` and `cfx_hart cycle` share the core cycle base;
-+//   * `GewuTimeDivider(n)` — parameterised alternative, not selected by any
-+//     machine configuration: one count every `n` clocks, a dedicated counter
-+//     derived from the clock.
++// * `GewuTimeCoreCycle` — the machine time source: one count per core clock,
++// so `cfx_time_value` and `cfx_hart cycle` share the core cycle base;
++// * `GewuTimeDivider(n)` — parameterised alternative, not selected by any
++// machine configuration: one count every `n` clocks, a dedicated counter
++// derived from the clock.
 +//
 +// `time_freq` stays the platform constant.
 +//
@@ -32,16 +32,16 @@ index 0000000..3d239cd
 +import chisel3.util._
 +
 +sealed trait GewuTimeTickSource
-+/** One count per core clock: the machine time source. */
++/** One count per core clock: the machine time source.*/
 +case object GewuTimeCoreCycle extends GewuTimeTickSource
-+/** One count every `divider` clocks: alternative dedicated counter, not selected by any configuration. */
++/** One count every `divider` clocks: alternative dedicated counter, not selected by any configuration.*/
 +final case class GewuTimeDivider(divider: Int) extends GewuTimeTickSource {
 +  require(divider >= 1, "GewuTime: the divider must be at least one clock")
 +}
 +
 +class GewuTime(val params: GewuTimeParams) extends Module {
 +  val io = IO(new Bundle {
-+    /** Free-running count in `cfx_time_value` units (`cg10 rc1`). */
++    /** Free-running count in `cfx_time_value` units (`cg10 rc1`).*/
 +    val timeValue = Output(UInt(64.W))
 +  })
 +

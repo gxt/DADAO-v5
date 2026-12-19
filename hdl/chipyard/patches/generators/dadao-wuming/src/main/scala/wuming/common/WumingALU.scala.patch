@@ -1,36 +1,36 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
 new file mode 100644
-index 0000000..35258c8
+index 0000000..79f46af
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingALU.scala
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,253 @@
 +// See LICENSE for license details.
 +//
 +// DADAO integer ALU.
 +//
 +// Combinational, one operation per instruction (except `div.*`/`rem.*`, which
 +// run in the iterative `WumingDiv` unit, and `mul.*`, which run in the
-+// separate combinational `WumingMul` unit in the same EXEC cycle).  Semantics are
++// separate combinational `WumingMul` unit in the same EXEC cycle). Semantics are
 +// taken from spec/SimRISC-04 (64-bit data operations), spec/SimRISC-05 (64-bit
 +// address operations), spec/SimRISC-08/09/10 (32/16/8-bit data operations) and
 +// spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」 (bit scan / bit count); nothing is borrowed from RISC-V:
 +//
-+//   * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
-+//     result: `hi` is the carry/borrow (unsigned variants) or the high 64 bits
-+//     (signed variants); `lo` is the low 64 bits.  (`mul.uo`/`mul.so` form
-+//     their product in `WumingMul`; the rules are the same.)
-+//   * narrow (byte/wyde/tetra) results are written with the value semantics of
-+//     the manual: zero/sign extension of the narrow result to all 64 bits.
-+//   * div/rem use the spec's fixed values for divide-by-zero and for the
-+//     signed INT_MIN / -1 overflow, and truncate toward zero.  The signed
-+//     overflow constant is the width's INT_MIN sign-extended to 64 bits, which
-+//     is exactly the SimRISC-04 table for every width.
-+//   * shift/rotate amounts are the low `log2(width)` bits of `shamt`; `ext`
-+//     takes the start bit in `shamt`.
-+//   * `rev` reverses the unit order inside every block (spec/SimRISC-04
-+//); `ctpop`/`ctlz`/`cttz` operate on `source[hd:0]` where `hd` is
-+//     the immediate (spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」); `clmul` is the GF(2) 128-bit
-+//     product (spec/SimRISC-04「无进位乘法」).
++// * arithmetic on the `rrrr` dual-destination forms produces a full 128-bit
++// result: `hi` is the carry/borrow (unsigned variants) or the high 64 bits
++// (signed variants); `lo` is the low 64 bits. (`mul.uo`/`mul.so` form
++// their product in `WumingMul`; the rules are the same.)
++// * narrow (byte/wyde/tetra) results are written with the value semantics of
++// the manual: zero/sign extension of the narrow result to all 64 bits.
++// * div/rem use the spec's fixed values for divide-by-zero and for the
++// signed INT_MIN / -1 overflow, and truncate toward zero. The signed
++// overflow constant is the width's INT_MIN sign-extended to 64 bits, which
++// is exactly the SimRISC-04 table for every width.
++// * shift/rotate amounts are the low `log2(width)` bits of `shamt`; `ext`
++// takes the start bit in `shamt`.
++// * `rev` reverses the unit order inside every block (spec/SimRISC-04);
++// `ctpop`/`ctlz`/`cttz` operate on `source[hd:0]` where `hd` is
++// the immediate (spec/SimRISC-12「位扫描与位计数 ctlz/cttz/ctpop（orri 格式）」); `clmul` is the GF(2) 128-bit
++// product (spec/SimRISC-04「无进位乘法」).
 +//
 +// `opWidth` is a code, not a byte count: 0 = byte (8), 1 = wyde (16),
 +// 2 = tetra (32), 3 = octa (64).
@@ -142,10 +142,8 @@ index 0000000..35258c8
 +  }.reduce(_ ^ _)
 +
 +  // ---- divide / remainder ----------------------------------------------
-+  // `div.*`/`rem.*` are NOT combinational here: the
-+  // iterative `WumingDiv` unit owns them, the core starts it in `EXEC` and
-+  // writes its result back in `sDiv`.  Keeping a `/` or `%` in this box would
-+  // put the 64-bit divide back on the EXEC critical path.
++  // `div.*`/`rem.*` are not combinational here: the iterative `WumingDiv`
++  // unit owns them (started in `EXEC`, written back in `sDiv`).
 +  val widthBits = MuxLookup(io.opWidth, 64.U(7.W))(Seq(
 +    0.U -> 8.U(7.W), 1.U -> 16.U(7.W), 2.U -> 32.U(7.W)))
 +
@@ -204,7 +202,7 @@ index 0000000..35258c8
 +
 +  // ---- floating-point sign injection (spec/SimRISC-07「浮点符号位操作指令」) --------------
 +  // Only the format's sign bit moves; every other bit comes from the first
-+  // source.  `opWidth` 2 = ft (sign at bit 31), 3 = fo (sign at bit 63).
++  // source. `opWidth` 2 = ft (sign at bit 31), 3 = fo (sign at bit 63).
 +  val sgnMask =
 +    Mux(io.opWidth === 2.U, "h0000000080000000".U(64.W),
 +      "h8000000000000000".U(64.W))
@@ -225,7 +223,7 @@ index 0000000..35258c8
 +    is(WumingAluOp.SUB128_S) { hi := subS(127, 64); lo := subS(63, 0) }
 +    is(WumingAluOp.CLMUL128) { hi := clmul(127, 64); lo := clmul(63, 0) }
 +    // MUL128_U/MUL128_S/MUL_U/MUL_S are produced by `WumingMul`;
-+    // DIV_U/DIV_S/REM_U/REM_S by `WumingDiv`.  The ALU leaves `lo`/`hi` at
++    // DIV_U/DIV_S/REM_U/REM_S by `WumingDiv`. The ALU leaves `lo`/`hi` at
 +    // their default 0.
 +    is(WumingAluOp.AND)   { lo := io.a & io.b }
 +    is(WumingAluOp.OR)    { lo := io.a | io.b }

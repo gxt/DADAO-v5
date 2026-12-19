@@ -1,16 +1,16 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 new file mode 100644
-index 0000000..915bd17
+index 0000000..2d0fc93
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWbQueue.scala
 @@ -0,0 +1,147 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` write-port queue (`wbq`),
-+// `docs/core-wuqing-microarch.md §5.2`: a `wbqDepth`-entry FIFO of committed
-+// write-port entries.  It is the **WB write-port buffer**, not a commit point:
++// `docs/core-wuqing-microarch.md`: a `wbqDepth`-entry FIFO of committed
++// write-port entries. It is the **WB write-port buffer**, not a commit point:
 +// WB commit streams the committed instruction's entries into it (one per
-+// cycle), and the write port drains one entry per cycle into one bank.  A
++// cycle), and the write port drains one entry per cycle into one bank. A
 +// precise redirect kills only entries younger than its `seq`; older entries
 +// are retained in order.
 +
@@ -23,16 +23,16 @@ index 0000000..915bd17
 +  val depth = params.wbqDepth
 +  val push = Flipped(Decoupled(new WuqingWbEntry))
 +  val pop = Decoupled(new WuqingWbEntry)
-+  /** The entry `pop` will present next cycle under this cycle's push/pop/kill. */
++  /** The entry `pop` will present next cycle under this cycle's push/pop/kill.*/
 +  val popNext = Output(new WuqingWbEntry)
 +  val countNext = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
 +  val empty = Output(Bool())
 +  val full = Output(Bool())
 +  val count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  /** Number of queued RA-bank and RF0 entries (explicit RAS / FCSR interlocks). */
++  /** Number of queued RA-bank and RF0 entries (explicit RAS / FCSR interlocks).*/
 +  val raCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
 +  val rf0Count = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  /** Precise redirect boundary: drop only entries younger than `killSeq`. */
++  /** Precise redirect boundary: drop only entries younger than `killSeq`.*/
 +  val killValid = Input(Bool())
 +  val killSeq = Input(UInt(32.W))
 +}
@@ -121,7 +121,7 @@ index 0000000..915bd17
 +  }
 +  val nextCount = prefix(depth)
 +
-+  // Structural monitors, active in every simulation.  The expected count is
++  // Structural monitors, active in every simulation. The expected count is
 +  // derived from the pre-state independently of the `keep` filter, and the
 +  // post-state must contain no entry younger than the kill boundary.
 +  assert(nextCount <= depth.U, "WuqingWbQueue: count overflow")

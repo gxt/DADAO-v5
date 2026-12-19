@@ -1,38 +1,26 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
 new file mode 100644
-index 0000000..2c04a3e
+index 0000000..b2b6944
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingLoadMem.scala
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,203 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" loadmem boot loader.
 +//
-+// `+loadmem=<elf>` has to land the application in the machine's on-chip SRAM
-+// before the core starts: Kaiwu-Tiny's 256 KiB main SRAM or, on Kaiwu-Vast, the
-+// run mode's 64 KiB SRAM (smon/hmon; the umon 64 KiB is a memory-window VA,
-+// not a loadable window).  The windows and their fixed entries always come
-+// from the SoC configuration.
-+// chipyard's stock `+loadmem=` path cannot do that here:
++// `+loadmem=<elf>` lands the application in the machine's on-chip SRAM before
++// the core starts: Kaiwu-Tiny's 256 KiB main SRAM, or on Kaiwu-Vast the run
++// mode's 64 KiB SRAM (smon/hmon; the umon 64 KiB is a memory-window VA). The
++// windows and fixed entries come from the SoC configuration.
 +//
-+//   * this SoC has **no `SimDRAM` instance**: main memory is the on-chip
-+//     `BankedScratchpadKey -> ScratchpadBank -> TLRAM` TileLink slave, and with
-+//     `ExtMem`/`ExtTLMem = None` the harness has no AXI4 memory port for
-+//     `WithBlackBoxSimMem` to bind; `+loadmem` writes SimDRAM's *host mmap
-+//     backing* (`SimDRAM.cc`'s `loadmem_memif`), which is not the SRAM; and
-+//   * fesvr's `load_elf` throws on a big-endian ELF unless the fesvr build has
-+//     `RISCV_ENABLE_DUAL_ENDIAN` (this toolchain: undefined); even with it,
-+//     `SimDRAM.cc`'s `loadmem_memif_t::get_target_endianness()` still returns
-+//     little, so the dual-endian branch still throws.  Fixing that would need
-+//     the dual-endian path patched in the testchipip submodule.
-+//
-+// This loader therefore feeds the tile's TileLink master port directly.  It
-+// parses the ELF itself (big-endian ELF64, PT_LOAD, p_memsz zero fill),
-+// validates every segment against the window table supplied by the SoC
-+// configuration (no default: `WumingCoreParams.loadWindows/loadReadOnly`), and
-+// then does a byte-exact readback pass through the same TileLink port before
-+// releasing the core.  Addresses are absolute ELF `p_paddr` values; there is
-+// no base subtraction to get wrong.
++// The stock chipyard path does not apply: this SoC has no `SimDRAM` instance
++// (main memory is the on-chip TileLink SRAM; `ExtMem`/`ExtTLMem = None`), and
++// fesvr's `load_elf` rejects a big-endian ELF without a dual-endian build.
++// This loader feeds the tile's TileLink master port directly: it parses
++// big-endian ELF64 (PT_LOAD, p_memsz zero fill), validates every segment
++// against the window table (no default: `WumingCoreParams.loadWindows/
++// loadReadOnly`), and does a byte-exact readback pass before releasing the
++// core. Addresses are absolute ELF `p_paddr` values.
 +
 +package wuming.common
 +
@@ -47,17 +35,17 @@ index 0000000..2c04a3e
 +/** One loadable window of a machine's application-load contract.
 +  *
 +  * `base`/`size` is the only range a `PT_LOAD` segment may target; `entry` is
-+  * the *fixed* entry of that window and `e_entry` must equal it exactly.  A
++  * the *fixed* entry of that window and `e_entry` must equal it exactly. A
 +  * machine may have several (Kaiwu-Vast has one per run mode SRAM:
 +  * smon/hmon), which is why the contract is a table rather than one triple.
 +  */
 +case class LoadWindow(base: BigInt, size: BigInt, entry: BigInt)
 +
 +object WumingLoadMemParams {
-+  /** Fixed table sizes of the blackbox/DPI-C signature.  The live counts travel
-+    * as `N_LOAD`/`N_RO`; unused slots are zero and ignored.  Four loadable
++  /** Fixed table sizes of the blackbox/DPI-C signature. The live counts travel
++    * as `N_LOAD`/`N_RO`; unused slots are zero and ignored. Four loadable
 +    * windows cover Kaiwu-Vast's smon/hmon plus PA RAM and a spare; eight
-+    * read-only windows cover the BootROM plus the seven 8 KiB cfx windows. */
++    * read-only windows cover the BootROM plus the seven 8 KiB cfx windows.*/
 +  val MaxWindows: Int = 4
 +  val MaxReadOnly: Int = 8
 +}
@@ -66,14 +54,14 @@ index 0000000..2c04a3e
 +  * The application-load contract (`spec/Kaiwu「加载与 bootrom」`), supplied by the SoC
 +  * configuration from the machine address map:
 +  *
-+  *   * `windows`  — every loadable window with its own fixed entry.  Each
-+  *                  `PT_LOAD` must fall inside exactly one of them and
-+  *                  `e_entry` must equal one window's `entry`;
-+  *   * `readOnly` — windows the host loader must never write (the fixed
-+  *                  firmware in the BootROM, cfx SRAMs the monitor/core owns);
-+  *   * `paBase`/`paSize` — the physical-memory window a translating machine
-+  *                  loads page tables and mapping targets into (no fixed
-+  *                  entry).  Zero on a machine without one.
++  * * `windows` — every loadable window with its own fixed entry. Each
++  * `PT_LOAD` must fall inside exactly one of them and
++  * `e_entry` must equal one window's `entry`;
++  * * `readOnly` — windows the host loader must never write (the fixed
++  * firmware in the BootROM, cfx SRAMs the monitor/core owns);
++  * * `paBase`/`paSize` — the physical-memory window a translating machine
++  * loads page tables and mapping targets into (no fixed
++  * entry). Zero on a machine without one.
 +  *
 +  * Every invariant is checked at elaboration: an empty/duplicated/overlapping
 +  * table is an error, never a silently mis-placed load.
@@ -133,7 +121,7 @@ index 0000000..2c04a3e
 +  *
 +  * The window table is flattened into fixed-size scalar parameters because a
 +  * DPI-C call cannot pass open arrays under Verilator; `N_LOAD`/`N_RO` tell the
-+  * model how many of the slots are live. */
++  * model how many of the slots are live.*/
 +class WumingLoadMemBlackBox(p: WumingLoadMemParams) extends BlackBox(
 +  Map(
 +    "N_LOAD" -> IntParam(p.windows.length),
@@ -215,7 +203,7 @@ index 0000000..2c04a3e
 +  assert(!(state === sReq) || reqLegal,
 +    "WumingLoadMem: loadmem address is not backed by a capable manager")
 +
-+  /** True only after the whole image was written and read back byte-exactly. */
++  /** True only after the whole image was written and read back byte-exactly.*/
 +  val initDone = IO(Output(Bool()))
 +  initDone := bb.io.done
 +}

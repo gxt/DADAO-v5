@@ -1,9 +1,9 @@
 diff --git a/generators/chipyard/src/main/scala/config/WuqingConfigs.scala b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
 new file mode 100644
-index 0000000..0d8fa37
+index 0000000..825eab9
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/WuqingConfigs.scala
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,141 @@
 +// See LICENSE for license details.
 +//
 +// wuqing (`Kaiwu-Tiny` / `Kaiwu-Vast`) chipyard configurations.
@@ -16,21 +16,15 @@ index 0000000..0d8fa37
 +// wuqing (sequential pipeline, Kaiwu-Tiny)
 +// ---------------------------------------------------------------------------
 +//
-+// `docs/core-wuqing-microarch.md` / ADR-0069 D2/D5: the wuqing core is the
-+// sequential five-function-stage pipeline, with the Gewu cfx register file.
-+// The Tiny configs below keep no cache / no MMU; the Vast simulation baseline
-+// is at the end of this file.
-+//
-+// The machine is the same Kaiwu-Tiny SoC the `WumingTinyConfig` uses (same
-+// address map, same SRAM geometry, same CLINT/PLIC-less interrupt topology),
-+// including the DADAO fixed firmware image behind the reset vector.
++// Sequential five-function-stage pipeline with the Gewu cfx register file.
++// Same Kaiwu-Tiny SoC address map and fixed firmware image as
++// `WumingTinyConfig`.
 +class WuqingTinyBaseConfig(traceField: Boolean, asyncIntrProfile: Boolean = false) extends Config(
 +  new chipyard.config.WithBootROM(
 +    address = WumingTinyAddressMap.bootROMBase,
 +    size = WumingTinyAddressMap.bootROMSize,
 +    hang = WumingTinyAddressMap.bootROMBase,
-+    // The DADAO fixed firmware, not chipyard's RISC-V bootrom; the front end
-+    // fetches this image from the reset vector.
++    // DADAO fixed firmware image fetched from the reset vector.
 +    contentFileName = Some(WumingTinyAddressMap.bootROMImage)) ++
 +  new chipyard.iobinders.WithWumingCeaseSuccess ++
 +  new chipyard.harness.WithTraceGenSuccess ++
@@ -45,16 +39,13 @@ index 0000000..0d8fa37
 +  // The Tiny profile requires both the translation window and the cache off.
 +  def tinyParams(asyncIntrProfile: Boolean, traceField: Boolean): wuqing.WuqingParams = {
 +    val p = wuqing.WuqingParams(
-+      // The Gewu profile's vector/space anchors come from the machine address
-+      // map (no defaults): hmon owns the exception frame, the BootROM is
-+      // cfx_power.
++      // Gewu vector/space anchors from the machine address map; hmon owns the
++      // exception frame, the BootROM is cfx_power.
 +      hmonBase = Some(WumingTinyAddressMap.hmonBase),
 +      hmonSize = Some(WumingTinyAddressMap.hmonSize),
 +      bootromBase = Some(WumingTinyAddressMap.bootROMBase),
 +      bootromSize = Some(BigInt(WumingTinyAddressMap.bootROMSize)),
-+      // The `+loadmem=` / semihosting contract reuses
-+      // `wuming.common.WumingLoadMem`/`WumingSemi`; the values are the same
-+      // Kaiwu-Tiny window table and mailbox the wuming Tiny config uses.
++      // Kaiwu-Tiny `+loadmem=` window table and semihosting mailbox.
 +      loadWindows = Some(Seq(wuming.common.LoadWindow(
 +        base = WumingTinyAddressMap.sramBase,
 +        size = WumingTinyAddressMap.sramSize,
@@ -72,27 +63,20 @@ index 0000000..0d8fa37
 +  }
 +}
 +
-+// `WuqingTinyConfig` keeps a real no-argument constructor (the generator
-+// instantiates `CONFIG=<name>` by reflection; Scala default arguments do not
-+// provide one).
++// Must keep a real no-argument constructor: the generator instantiates
++// `CONFIG=<name>` by Java reflection.
 +class WuqingTinyConfig extends WuqingTinyBaseConfig(false)
 +
-+// The same machine with the simulation-only per-instruction
-+// field trace (`pc/insn/dst/val/exc`) compiled in.  The production config keeps
-+// `traceField = false`, so neither the shadow register file nor the shadow RAS
-+// exists in the FPGA flow; run this build with `+trace-field=1` to print.
++// Simulation-only per-instruction field trace (`pc/insn/dst/val/exc`);
++// run with `+trace-field=1` to print.
 +class WuqingTinyTraceConfig extends WuqingTinyBaseConfig(true)
 +
 +// Simulation-only asynchronous-interrupt test profile: adds the shared Gewu
-+// `cfx_hart` face so the timer source / pending / ack / vector boundary can be
-+// exercised on Tiny.  Production configs keep `asyncIntrProfile = false`.
++// `cfx_hart` face on Tiny.
 +class WuqingTinyAsyncConfig extends WuqingTinyBaseConfig(true, true)
 +
-+// The same machine on the Genesys2 board (TSI-over-UART,
-+// 50 MHz core clock) — the entity the 50/100 MHz timing and resource numbers
-+// are measured on.  It is the wuqing counterpart of `WumingTinyFPGAConfig`;
-+// the production `traceField = false` keeps the simulation-only trace
-+// registers out of the netlist.
++// Genesys2 board machine (TSI-over-UART, 50 MHz core clock), wuqing
++// counterpart of `WumingTinyFPGAConfig`; production `traceField = false`.
 +class WuqingTinyFPGAConfig extends Config(
 +  new WithDadaoFPGA50MHz ++
 +  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++
@@ -102,13 +86,9 @@ index 0000000..0d8fa37
 +// wuqing (Kaiwu-Vast)
 +// ---------------------------------------------------------------------------
 +//
-+// The same Vast SoC shape `WumingVastBaseConfig` uses: Vast address map, PA RAM
-+// behind the translation window, pass-through coherence (no system LLC), the
-+// CLINT/PLIC/atomics-less interrupt topology (`WithDadaoNoAtomicNoInterrupts`,
-+// as on Wuqing Tiny), and the shared `GewuPtw`/`GewuCache` L1 path.
-+// `withPaRam` selects the AXI4 external-memory port (simulation binds
-+// `SimDRAM`, the FPGA board binds DDR3/MIG); `bootROMImage` selects the k0
-+// image (simulation service image or the single Linux FPGA board image).
++// Same Vast SoC shape as `WumingVastBaseConfig`: Vast address map, PA RAM
++// behind the translation window, pass-through coherence, no atomics/CLINT/PLIC,
++// shared `GewuPtw`/`GewuCache` L1 path.
 +class WuqingVastBaseConfig(
 +    withPaRam: Boolean,
 +    bootROMImage: String = WumingVastAddressMap.bootROMImage) extends Config(
@@ -156,11 +136,9 @@ index 0000000..0d8fa37
 +
 +class WuqingVastConfig extends WuqingVastBaseConfig(true)
 +
-+// The single Kaiwu-Vast Genesys2 profile: 50 MHz uniform bus, TSI-over-UART
-+// (50 MHz / 115200 = 434), PA `[0, 1 GiB)` on the DDR3/MIG AXI4 port, and the
-+// shared Linux k0 BootROM image (`power -> hmon_k0 -> smon_k0 -> kernel`,
-+// including the hmon `+0x2000` legacy cfx_power/hypv dispatch).  No second
-+// FPGA profile or BootROM image.
++// Single Kaiwu-Vast Genesys2 profile: 50 MHz uniform bus, TSI-over-UART
++// (50 MHz / 115200 = 434), PA `[0, 1 GiB)` on the DDR3/MIG AXI4 port, Linux
++// k0 BootROM image.
 +class WuqingVastFPGAConfig extends Config(
 +  new WithDadaoFPGA50MHz ++
 +  new testchipip.tsi.WithUARTTSIClient(initBaudRate = BigInt(115200)) ++

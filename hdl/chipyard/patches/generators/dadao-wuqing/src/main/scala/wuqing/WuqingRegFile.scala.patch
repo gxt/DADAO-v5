@@ -1,37 +1,34 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
 new file mode 100644
-index 0000000..ff1db62
+index 0000000..f06d319
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingRegFile.scala
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,93 @@
 +// See LICENSE for license details.
 +//
 +// DADAO `wuqing` register file.
 +//
 +// `rd` / `rb` / `rf` are three 64 x 64-bit arrays with the ID port budget of
-+// `docs/core-wuqing-microarch.md` W1: two combinational read ports per bank and
-+// a banked write port.  `ra` is not here: it is architectural state of the
-+// return-address stack (§2.4), read through the ID and written by the WB/RAS
-+// task, so this file only owns the three plain arrays.
++// `docs/core-wuqing-microarch.md` (W1): two combinational read ports per bank
++// and a banked write port. `ra` belongs to the return-address stack
++// (`WuqingRas`); this file owns the three plain arrays.
 +//
 +// The write port is split by bank: `wBankOh` is a one-hot bank enable and
 +// `wIdxOh` a one-hot slot select, both registered at the write-back queue
-+// entry, so no write port carries a multi-bit group/index decode.  The 64-bit
++// entry, so no write port carries a multi-bit group/index decode. The 64-bit
 +// write data bus is shared by the three banks.
 +//
 +// The special 0-register read values (`rd0` = 0, `rb0` = the instruction's own
-+// IP, `rf0` = FCSR, `ra0` = `RACNT ‖ MRPTR`) are *not* stored here — they are
-+// a read mux in the ID (`WuqingId`), because three of the four are not state of
-+// this module at all.  The array slot 0 exists but is never read through this
-+// module's ports; the `rf0` write still lands there (masked), as the FCSR
-+// read-modify-write result is queued like any other slot.
++// IP, `rf0` = FCSR, `ra0` = `RACNT ‖ MRPTR`) are not stored here; they are
++// selected in `WuqingId`. Array slot 0 is never read through this module's
++// ports; the `rf0` write still lands there (masked).
 +
 +package wuqing
 +
 +import chisel3._
 +import chisel3.util._
 +
-+/** Two reads + one banked write of the three plain register banks. */
++/** Two reads + one banked write of the three plain register banks.*/
 +class WuqingRegFileIO extends Bundle {
 +  val rdR0Idx = Input(UInt(6.W))
 +  val rdR0Data = Output(UInt(64.W))
@@ -46,20 +43,20 @@ index 0000000..ff1db62
 +  val rfR1Idx = Input(UInt(6.W))
 +  val rfR1Data = Output(UInt(64.W))
 +  /** One bank of the write port enabled; bit 2 (RA) is owned by `WuqingRas`
-+    * and never set here. */
++    * and never set here.*/
 +  val wBankOh = Input(UInt(4.W))
-+  /** Slot select of the write port, one-hot and registered at the wbq entry. */
++  /** Slot select of the write port, one-hot and registered at the wbq entry.*/
 +  val wIdxOh = Input(UInt(64.W))
 +  val wData = Input(UInt(64.W))
-+  /** WB write-port RMW old-value read (current architectural value). */
++  /** WB write-port RMW old-value read (current architectural value).*/
 +  val wOldGrp = Input(UInt(2.W))
 +  val wOldIdx = Input(UInt(6.W))
 +  val wOldData = Output(UInt(64.W))
-+  /** Auxiliary read port used by MEM (`stm` source, `ld.t` rf old value). */
++  /** Auxiliary read port used by MEM (`stm` source, `ld.t` rf old value).*/
 +  val xGrp = Input(UInt(2.W))
 +  val xIdx = Input(UInt(6.W))
 +  val xData = Output(UInt(64.W))
-+  /** Old-destination read port for `add.si`/`aip.si` read-modify-write. */
++  /** Old-destination read port for `add.si`/`aip.si` read-modify-write.*/
 +  val zGrp = Input(UInt(2.W))
 +  val zIdx = Input(UInt(6.W))
 +  val zData = Output(UInt(64.W))
@@ -69,7 +66,7 @@ index 0000000..ff1db62
 +  val io = IO(new WuqingRegFileIO)
 +
 +  // Bank index 0 = rd, 1 = rb, 3 = rf; the 64 entries of each bank are
-+  // architectural (spec/SimRISC-00 §2).  Each bank is its own array so its
++  // architectural (spec/SimRISC-00). Each bank is its own array so its
 +  // 64 x 64 registers sit next to its read mux and its write enable.
 +  val rdMem = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))
 +  val rbMem = RegInit(VecInit(Seq.fill(64)(0.U(64.W))))

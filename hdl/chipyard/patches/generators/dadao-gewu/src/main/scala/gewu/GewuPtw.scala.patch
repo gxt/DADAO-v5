@@ -1,46 +1,45 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
 new file mode 100644
-index 0000000..6b5e1d5
+index 0000000..82e0207
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuPtw.scala
-@@ -0,0 +1,511 @@
+@@ -0,0 +1,510 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_ptw` top: one core-facing translation port, one page-table memory port.
 +//
 +// The three engines are separate:
-+//   * `GewuTlb` holds the fetch/data first-level tables, the match key, the
-+//     local A/D bits and the maintenance actions;
-+//   * `GewuWalker` performs the two-level walk and decides the leaf;
-+//   * `GewuTlbCmd` runs `cfx_ptw_tlb_control` (clean/invalid/flush × all/VA/
-+//     range × ASID_ANY/G) with synchronous completion;
-+//   * `GewuTlbAd` performs the atomic A/D read-modify-write for a dirty victim
-+//     (replacement) or a maintenance command.
++// * `GewuTlb` holds the fetch/data first-level tables, the match key, the
++// local A/D bits and the maintenance actions;
++// * `GewuWalker` performs the two-level walk and decides the leaf;
++// * `GewuTlbCmd` runs `cfx_ptw_tlb_control` (clean/invalid/flush × all/VA/
++// range × ASID_ANY/G) with synchronous completion;
++// * `GewuTlbAd` performs the atomic A/D read-modify-write for a dirty victim
++// (replacement) or a maintenance command.
 +//
 +// The top arbitrates the single page-table memory port between registered
 +// requests: walker first, then the A/D engine's Get and Put request registers.
 +// The core request and command are captured into registers before any lookup,
-+// walk or scan; `resp` and `cmdDone` are driven from registers.  A core
-+// translation is answered from the TLB on a hit (no PTE read, TLB-07); a miss
-+// walks, then fills the touched side's table.  A dirty victim is written back
-+// before the fill (TLB-12/TLB-15); a refused write-back is `PTWACCERR` with
-+// `cause_info` = the PTE physical address and the victim is kept
-+// (TLB-16/TLB-37).
++// walk or scan; `resp` and `cmdDone` are driven from registers. A core
++// translation is answered from the TLB on a hit (no PTE read); a miss
++// walks, then fills the touched side's table. A dirty victim is written back
++// before the fill; a refused write-back is `PTWACCERR` with
++// `cause_info` = the PTE physical address and the victim is kept.
 +
 +package gewu
 +
 +import chisel3._
 +import chisel3.util._
 +
-+/** The walk and A/D engine use this page-table port (one 8-byte beat). */
++/** The walk and A/D engine use this page-table port (one 8-byte beat).*/
 +class GewuPtwMemReq extends Bundle {
 +  val addr = UInt(64.W)
 +  val vaddr = UInt(64.W)
 +  val write = Bool()
 +  /** Address-ordered beat (byte 0 of the address is the most significant
-+    * byte), only used for a write. */
++    * byte), only used for a write.*/
 +  val wdata = UInt(64.W)
-+  /** Byte enable: bit i = the byte at address offset i. */
++  /** Byte enable: bit i = the byte at address offset i.*/
 +  val wmask = UInt(8.W)
 +}
 +
@@ -49,27 +48,27 @@ index 0000000..6b5e1d5
 +  val error = Bool()
 +}
 +
-+/** One translation request from the core's address path. */
++/** One translation request from the core's address path.*/
 +class GewuPtwRequest extends Bundle {
 +  /** Access address (`VA[41:0]` valid; `addr[47:42] = 0` — the core has
-+    * already routed the memory window here, `contract-tlb` TLB-42). */
++    * already routed the memory window here, `contract-tlb`).*/
 +  val va = UInt(64.W)
 +  val isFetch = Bool()
 +  val isWrite = Bool()
 +}
 +
-+/** The translation answer: either a physical address or a page-table fault. */
++/** The translation answer: either a physical address or a page-table fault.*/
 +class GewuPtwResponse extends Bundle {
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap. */
++  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap.*/
 +  val detail = UInt(16.W)
 +  /** `excp_cause_info`: the access address, or the PTE physical address for
-+    * `PTWACCERR` (`contract-tlb` TLB-33). */
++    * `PTWACCERR` (`contract-tlb`).*/
 +  val info = UInt(64.W)
 +}
 +
-+/** One `cfx_ptw_tlb_control` command, already encoding-checked by the core. */
++/** One `cfx_ptw_tlb_control` command, already encoding-checked by the core.*/
 +class GewuPtwCommand extends Bundle {
 +  val op = UInt(2.W)      // 1 = clean, 2 = invalid, 3 = flush (`none` never sent)
 +  val scope = UInt(2.W)   // 0 = all, 1 = VA, 2 = range
@@ -83,29 +82,29 @@ index 0000000..6b5e1d5
 +  val info = UInt(64.W)
 +}
 +
-+/** One atomic OR read-modify-write of a PTE's pending A/D bits. */
++/** One atomic OR read-modify-write of a PTE's pending A/D bits.*/
 +class GewuTlbAdReq extends Bundle {
 +  val ptePa = UInt(64.W)
 +  val aPend = Bool()
 +  val dPend = Bool()
-+  /** 0 = replacement fill, 1 = `cfx_ptw_tlb_control` write-back. */
++  /** 0 = replacement fill, 1 = `cfx_ptw_tlb_control` write-back.*/
 +  val kind = UInt(1.W)
 +  val op = UInt(2.W)
 +}
 +
 +class GewuTlbAdDone extends Bundle {
 +  val fault = Bool()
-+  /** Physical address the engine touched (for PTE-cache invalidation). */
++  /** Physical address the engine touched (for PTE-cache invalidation).*/
 +  val pa = UInt(64.W)
 +}
 +
 +/**
-+  * Atomic A/D write-back engine (`contract-tlb` TLB-15/TLB-16).
++  * Atomic A/D write-back engine (`contract-tlb`).
 +  *
-+  * Read the PTE, OR in the pending bits, write it back.  The Get request and
++  * Read the PTE, OR in the pending bits, write it back. The Get request and
 +  * the Put request each have their own registered Decoupled output; the write
 +  * data is computed at the Put request capture from the registered read value
-+  * and pending bits.  An incoming response is registered before the wait
++  * and pending bits. An incoming response is registered before the wait
 +  * state consumes it; `done`/`fault`/`pa` are registered outputs.
 +  */
 +class GewuTlbAd extends Module {
@@ -237,16 +236,16 @@ index 0000000..6b5e1d5
 +    nRequesters = p.nRequesters)
 +
 +  val io = IO(new Bundle {
-+    /** Page-table reads and A/D read-modify-writes go through the data cache. */
++    /** Page-table reads and A/D read-modify-writes go through the data cache.*/
 +    val mem = new Bundle {
 +      val req = Decoupled(new GewuPtwMemReq)
 +      val resp = Flipped(Valid(new GewuPtwMemResp))
 +    }
-+    /** `inner_run_mode` selects the HSJU bit. */
++    /** `inner_run_mode` selects the HSJU bit.*/
 +    val runMode = Input(UInt(2.W))
-+    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`. */
++    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`.*/
 +    val ptbr = Input(UInt(40.W))
-+    /** `cfx_ptw_tlb_asid`. */
++    /** `cfx_ptw_tlb_asid`.*/
 +    val asid = Input(UInt(16.W))
 +    val req = Input(Valid(new GewuPtwRequest))
 +    val resp = Output(Valid(new GewuPtwResponse))
@@ -404,13 +403,13 @@ index 0000000..6b5e1d5
 +    val h = tlb.io.hit(0).bits
 +    when(tlb.io.hit(0).valid) {
 +      when(!h.hit) {
-+        // Miss: walk (TLB-08).
++        // Miss: walk.
 +        walker.io.start := true.B
 +        state := sWalk
 +      }.elsewhen(h.fault) {
 +        respond(0.U, true.B, h.detail, reqVa)
 +      }.otherwise {
-+        // Hit: the cached leaf answers, no PTE is read (TLB-07).
++        // Hit: the cached leaf answers, no PTE is read.
 +        tlb.io.touch.valid := true.B
 +        respond(h.pa, false.B, 0.U(16.W), reqVa)
 +      }
@@ -438,7 +437,7 @@ index 0000000..6b5e1d5
 +          printf(p"WumingPtw: tlb-fill side=${Mux(reqFetch, 0.U, 1.U)} super=${d.superpage} idx=${vic.idx} va=0x${Hexadecimal(GewuTlbRules.pageTag(d.superpage, d.va))} pte=0x${Hexadecimal(d.pte)} aPend=${d.aPend} dPend=${d.dPend}\n")
 +          respond(d.pa, false.B, 0.U(16.W), d.va)
 +        }.otherwise {
-+          // Replacement writes the old entry's A/D back first (TLB-12/TLB-15).
++          // Replacement writes the old entry's A/D back first.
 +          printf(p"WumingPtw: tlb-evict side=${Mux(reqFetch, 0.U, 1.U)} super=${d.superpage} idx=${vic.idx} va=0x${Hexadecimal(vic.vaTag)}\n")
 +          evIdx := vic.idx
 +          evPtePa := vic.ptePa
@@ -468,7 +467,7 @@ index 0000000..6b5e1d5
 +      pteInvPa := ad.io.done.bits.pa
 +      when(ad.io.done.bits.fault) {
 +        // The write-back was refused: keep the victim and report once
-+        // (`contract-tlb` TLB-16/TLB-37).
++        // (`contract-tlb`).
 +        respond(0.U, true.B, GewuPtwDetail.bit(GewuPtwDetail.PTWACCERR), evPtePa)
 +      }.otherwise {
 +        // The victim's A/D are in memory; install the leaf that was walked.

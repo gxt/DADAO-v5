@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
 new file mode 100644
-index 0000000..c19512a
+index 0000000..6661278
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecodeTable.scala
 @@ -0,0 +1,382 @@
@@ -10,7 +10,7 @@ index 0000000..c19512a
 +//
 +// GENERATED from contracts/opcodes.yaml; one row
 +// per contract entry in contract order, so the row index is the stable
-+// instruction number of the contract (the ID trace prints it).  The
++// instruction number of the contract (the ID trace prints it). The
 +// operand halves are 0 = hd, 1 = hc, 2 = hb, 3 = ha, 4 = absent; the
 +// register bank codes are 0 = rd, 1 = rb, 2 = ra, 3 = rf.
 +//
@@ -109,7 +109,7 @@ index 0000000..c19512a
 +}
 +
 +object WuqingDecodeTable {
-+  /** One instruction of the flat table. */
++  /** One instruction of the flat table.*/
 +  final case class Row(
 +    id: String, mask: BigInt, value: BigInt,
 +    alu: Int, width: Int, signed: Boolean, cond: Int,
@@ -119,7 +119,7 @@ index 0000000..c19512a
 +    wbEn: Boolean, wbCnt: Int,
 +    mem: Int, memSize: Int, ctrl: Int, cfx: Int,
 +    imm: Int, immShift: Int)
-+  /** 263 rows, contracts/opcodes.yaml order. */
++  /** 263 rows, contracts/opcodes.yaml order.*/
 +  val rows: Seq[Row] = Seq(
 +    Row("ld.ub_rrii_rd", 0xff000000L, 0x10000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 0, 0, 0, 1, 0),
 +    Row("ld.uw_rrii_rd", 0xff000000L, 0x11000000L, 0, 3, false, 0, 3, 0, 4, 0, 2, 1, 4, 0, 4, 0, true, 1, 1, 1, 0, 0, 1, 0),

@@ -1,35 +1,27 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
 new file mode 100644
-index 0000000..16b764a
+index 0000000..9cbe3fe
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingSemi.scala
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,167 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" harness-side semihosting responder.
 +//
-+// The host effect itself is unchanged: every service (console bytes, clock,
-+// process exit, guest-memory copies) lives in `WumingSemi.cc`, which is
-+// compiled into the Verilator harness like the `+loadmem=` model.  What
-+// differs between the two harness modes is *how a request reaches it*:
++// The host effect lives in `WumingSemi.cc`, compiled into the Verilator
++// harness. Delivery modes:
 +//
-+//   * `semiMailbox = Some((tohost, fromhost))` (Kaiwu-Tiny, simulation and
-+//     board alike): the core does not short-circuit the semihosting trap at
-+//     decode.  The trap enters the cfx_hmon vector, the Tiny hmon firmware
-+//     fills the SRAM parameter block and writes `tohost`; this bridge polls
-+//     `tohost` over its TileLink client, runs the service, writes the scalar
-+//     result into the block, clears `tohost` and publishes `fromhost`.  This
-+//     is the same protocol the board host (`hdl/host/dadao_tsi_host.cc`)
-+//     speaks, so the harness and the FPGA follow one delivery path.
++// * `semiMailbox = Some((tohost, fromhost))` (Kaiwu-Tiny): the trap enters the
++//   cfx_hmon vector; Tiny hmon firmware fills the SRAM parameter block and
++//   writes `tohost`; this bridge polls `tohost` over its TileLink client, runs
++//   the service, writes the scalar result into the block, clears `tohost` and
++//   publishes `fromhost` (the board host protocol).
++// * `semiMailbox = None` (Kaiwu-Vast, no tohost forwarder): the core lifts
++//   (op, argument pointer, return register, IP) and waits for a 64-bit scalar.
 +//
-+//   * `semiMailbox = None` (Kaiwu-Vast, whose hmon stage has no tohost
-+//     forwarder yet): the old direct boundary remains -- the core lifts
-+//     (op, argument pointer, return register, IP) and waits for a 64-bit
-+//     scalar.
-+//
-+// The blackbox below is only the DPI bridge and the TileLink word engine; the
-+// service dispatch (op -> action -> result) is table-driven in C++.  In
-+// mailbox mode it never answers the core's trap directly.
++// The blackbox is the DPI bridge and the TileLink word engine; service
++// dispatch is table-driven in C++. In mailbox mode it never answers the
++// core's trap directly.
 +
 +package wuming.common
 +
@@ -41,7 +33,7 @@ index 0000000..16b764a
 +import freechips.rocketchip.diplomacy._
 +import freechips.rocketchip.tilelink._
 +
-+/** Request lifted from the core to the harness (direct mode only). */
++/** Request lifted from the core to the harness (direct mode only).*/
 +class WumingSemiReq extends Bundle {
 +  val valid = Bool()
 +  val op = UInt(8.W)      // immu18[7:0] of the semihosting trap
@@ -51,7 +43,7 @@ index 0000000..16b764a
 +  val cycle = UInt(64.W)  // simulation cycle counter at the trap (evidence)
 +}
 +
-+/** Scalar answer: written by the core to `ret` (direct mode only). */
++/** Scalar answer: written by the core to `ret` (direct mode only).*/
 +class WumingSemiResp extends Bundle {
 +  val valid = Bool()
 +  val value = UInt(64.W)
@@ -71,7 +63,7 @@ index 0000000..16b764a
 +  require(size > 0, "WumingSemi: MEM_SIZE must come from the machine address map")
 +}
 +
-+/** DPI bridge + TileLink word engine; service logic is in `WumingSemi.cc`. */
++/** DPI bridge + TileLink word engine; service logic is in `WumingSemi.cc`.*/
 +class WumingSemiBlackBox(base: BigInt, size: BigInt, mailbox: Option[(BigInt, BigInt)])
 +    extends BlackBox(Map(
 +      "MEM_BASE" -> IntParam(base),

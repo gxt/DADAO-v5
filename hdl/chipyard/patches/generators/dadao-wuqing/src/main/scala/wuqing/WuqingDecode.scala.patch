@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 new file mode 100644
-index 0000000..2d66ff7
+index 0000000..7af16f8
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingDecode.scala
 @@ -0,0 +1,196 @@
@@ -9,25 +9,25 @@ index 0000000..2d66ff7
 +// DADAO `wuqing` instruction decode.
 +//
 +// The decoder is a flat table lookup over `WuqingDecodeTable` (one row per
-+// `contracts/opcodes.yaml` entry, contract order).  It produces the ID control
-+// package of `docs/core-wuqing-microarch.md` §2.4:
++// `contracts/opcodes.yaml` entry, contract order). It produces the ID control
++// package of `docs/core-wuqing-microarch.md`:
 +//
-+//   * ALU operation / width / signedness / condition code;
-+//   * destination group and count (a `rrrr` instruction retires two), write
-+//     enable, memory kind and size, control-transfer class, cfx class;
-+//   * the three source registers in contract field order (`srcA`, `srcB`,
-+//     `srcC`; `srcC` is the third source of `cs.*` / FMA, read in the
-+//     explicit third-source read cycle, §5.1);
-+//   * the immediate kind (`WuqingDecode.imm` assembles the value in EX).
++// * ALU operation / width / signedness / condition code;
++// * destination group and count (a `rrrr` instruction retires two), write
++// enable, memory kind and size, control-transfer class, cfx class;
++// * the three source registers in contract field order (`srcA`, `srcB`,
++// `srcC`; `srcC` is the third source of `cs.*` / FMA, read in the
++// explicit third-source read cycle);
++// * the immediate kind (`WuqingDecode.imm` assembles the value in EX).
 +//
-+// Immediate assembly (`spec/SimRISC-00 §3.1`, `spec/SimRISC-06`): the 6-bit
-+// halves are `ha/hb/hc/hd` (bits [23:18]/[17:12]/[11:6]/[5:0]).  Only the
++// Immediate assembly (`spec/SimRISC-00`, `spec/SimRISC-06`): the 6-bit
++// halves are `ha/hb/hc/hd` (bits [23:18]/[17:12]/[11:6]/[5:0]). Only the
 +// branch/jump/call offsets are byte offsets and shift left by two
 +// (`imms12`/`imms18`/`imms24` << 2); `add.si`/`aip.si`/`ret`/`escape` use the
 +// raw field value, and the memory `imms12` is a byte offset already.
 +//
 +// An encoding that no table row matches is an illegal instruction: the ID
-+// raises `ill` (ILLI) instead of executing a silent NOP.  The reserved-slot
++// raises `ill` (ILLI) instead of executing a silent NOP. The reserved-slot
 +// / ILLI split (`UNDI`) uses the sub-table bitmap; every
 +// `contracts/opcodes.yaml` instruction is implemented here.
 +
@@ -36,41 +36,41 @@ index 0000000..2d66ff7
 +import chisel3._
 +import chisel3.util._
 +
-+/** Control package of one decoded instruction (`docs/core-wuqing-microarch.md` §2.4). */
++/** Control package of one decoded instruction (`docs/core-wuqing-microarch.md`).*/
 +class WuqingCtrl extends Bundle {
-+  /** `WuqingDecodeTable` row index; `WuqingDecodeTable.illegal` for an unallocated word. */
++  /** `WuqingDecodeTable` row index; `WuqingDecodeTable.illegal` for an unallocated word.*/
 +  val dec = UInt(9.W)
-+  /** No table row matched: ILLI (`spec/SimRISC-00`「非法指令」). */
++  /** No table row matched: ILLI (`spec/SimRISC-00`「非法指令」).*/
 +  val ill = Bool()
 +  /** No table row matched *and* the QFC/sub-table cell is blank: UNDI
-+    * (`spec/SimRISC-00`「保留编码（UNDI）」; a defined cell is ILLI). */
++    * (`spec/SimRISC-00`「保留编码（UNDI）」; a defined cell is ILLI).*/
 +  val undi = Bool()
 +  val alu = UInt(6.W)
-+  /** 0 = byte, 1 = wyde, 2 = tetra, 3 = octa. */
++  /** 0 = byte, 1 = wyde, 2 = tetra, 3 = octa.*/
 +  val opWidth = UInt(2.W)
 +  val signed = Bool()
-+  /** 0 = none, 1 = N, 2 = NN, 3 = Z, 4 = NZ, 5 = P, 6 = NP, 7 = EQ, 8 = NE. */
++  /** 0 = none, 1 = N, 2 = NN, 3 = Z, 4 = NZ, 5 = P, 6 = NP, 7 = EQ, 8 = NE.*/
 +  val cond = UInt(4.W)
 +  val dst0 = UInt(6.W)
 +  val dst0Grp = UInt(2.W)
 +  val dst1 = UInt(6.W)
 +  val dst1Grp = UInt(2.W)
 +  val wbEn = Bool()
-+  /** Destination count (`rrrr` = 2, block transfers = the element count). */
++  /** Destination count (`rrrr` = 2, block transfers = the element count).*/
 +  val wbCnt = UInt(2.W)
 +  val mem = UInt(3.W)
 +  val memSize = UInt(2.W)
 +  val ctrl = UInt(3.W)
 +  val cfx = UInt(3.W)
-+  /** `crrr`/`ciii` cfx address fields (`ha`/`hb`/`hc`). */
++  /** `crrr`/`ciii` cfx address fields (`ha`/`hb`/`hc`).*/
 +  val cfxHa = UInt(6.W)
 +  val cfxCg = UInt(6.W)
 +  val cfxRc = UInt(6.W)
 +  val immKind = UInt(3.W)
 +  val immShift = UInt(2.W)
-+  /** `rwii` wyde position `hb[5:4]` (`spec/SimRISC-00` §3.1), 0 = wp0. */
++  /** `rwii` wyde position `hb[5:4]` (`spec/SimRISC-00`), 0 = wp0.*/
 +  val wp = UInt(2.W)
-+  /** Semantic source operands, contract field order; index 4 = absent. */
++  /** Semantic source operands, contract field order; index 4 = absent.*/
 +  val srcAIdx = UInt(6.W)
 +  val srcAGrp = UInt(2.W)
 +  val srcBIdx = UInt(6.W)
@@ -79,18 +79,18 @@ index 0000000..2d66ff7
 +  val srcCGrp = UInt(2.W)
 +  /** Source field presence (the table uses the half selector 4 for an absent
 +    * source; the 6-bit register value 4 is a real register and must not be
-+    * confused with absence). */
++    * confused with absence).*/
 +  val srcAValid = Bool()
 +  val srcBValid = Bool()
 +  val srcCValid = Bool()
 +  /** The instruction has a third source (`cs.*`, FMA): ID takes the explicit
-+    * third-source read cycle. */
++    * third-source read cycle.*/
 +  val useSrcC = Bool()
 +}
 +
-+/** Flat-table decoder.  Not a module: the ID instantiates it as a val. */
++/** Flat-table decoder. Not a module: the ID instantiates it as a val.*/
 +object WuqingDecode {
-+  /** Row index reported for an unallocated word. */
++  /** Row index reported for an unallocated word.*/
 +  val illegal = 511
 +
 +  def apply(inst: UInt): WuqingCtrl = {
@@ -174,8 +174,8 @@ index 0000000..2d66ff7
 +  /** Assemble the immediate of `ctrl` from the instruction word.
 +    *
 +    * `immu16` is the `rwii` split `hb[3:0] ‖ hc ‖ hd`
-+    * (`spec/SimRISC-00` §3.1); `imms12`/`immu12` are `hc ‖ hd`, the 18-bit
-+    * forms `hb ‖ hc ‖ hd` and the 24-bit form all four halves.  Every kind is
++    * (`spec/SimRISC-00`); `imms12`/`immu12` are `hc ‖ hd`, the 18-bit
++    * forms `hb ‖ hc ‖ hd` and the 24-bit form all four halves. Every kind is
 +    * extended statically to 64 bits and only the branch/jump byte-offset shift
 +    * (0 or 2) is applied afterwards.
 +    */

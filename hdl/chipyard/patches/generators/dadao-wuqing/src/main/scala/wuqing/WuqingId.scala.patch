@@ -1,34 +1,33 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
 new file mode 100644
-index 0000000..2376439
+index 0000000..dfe6079
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingId.scala
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,476 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` decode stage: ID,
-+// `docs/core-wuqing-microarch.md` §2.3 / §5.1.
++// DADAO `wuqing` decode stage: ID (`docs/core-wuqing-microarch.md`).
 +//
 +// Single-cycle ID does:
 +//
-+//   1. decode the instruction at the IBuf head (`WuqingDecode`) and evaluate
-+//      ILLI legality from instruction bits/control fields (`WuqingLaw`);
-+//   2. read the source registers (`rd`/`rb`/`rf` 2R, `ra` 1R) with the
-+//      architectural 0-register values (`rd0`=0, `rb0`=this instruction's IP,
-+//      `rf0`=FCSR, `ra0`=RACNT||MRPTR);
-+//   3. collect the three forwarding tiers EX/MEM/WB -> ID and perform the
-+//      explicit `id_ex` / `id_mem` / `id_wb` / `id_sboard` / `id_load_use`
-+//      hazards;
-+//   4. pass control + operands to EX.
++// 1. decode the instruction at the IBuf head (`WuqingDecode`) and evaluate
++// ILLI legality from instruction bits/control fields (`WuqingLaw`);
++// 2. read the source registers (`rd`/`rb`/`rf` 2R, `ra` 1R) with the
++// architectural 0-register values (`rd0`=0, `rb0`=this instruction's IP,
++// `rf0`=FCSR, `ra0`=RACNT||MRPTR);
++// 3. collect the three forwarding tiers EX/MEM/WB -> ID and perform the
++// explicit `id_ex` / `id_mem` / `id_wb` / `id_sboard` / `id_load_use`
++// hazards;
++// 4. pass control + operands to EX.
 +//
 +// The third source (`cs.*`, FMA) takes one explicit third-source read cycle:
 +// the first cycle reads the first two sources and latches control/values; the
-+// next cycle reads only the third source and issues.  There is no replay of
++// next cycle reads only the third source and issues. There is no replay of
 +// the first cycle and no expanded register-file read port.
 +//
 +// The EX-tier forwarding value is not read here combinationally: ID records a
 +// bypass tag (`byPassEx*`) and EX resolves it next cycle from the registered
-+// `ex2mem.res0`.  The MEM and WB tiers (`ex2mem.res0` / `mem2wb.res0`) and the
++// `ex2mem.res0`. The MEM and WB tiers (`ex2mem.res0` / `mem2wb.res0`) and the
 +// same-cycle WB write-port drain are registered values and are selected here.
 +
 +package wuqing
@@ -44,8 +43,8 @@ index 0000000..2376439
 +}
 +
 +/** FCSR (`rf0`) reset value: the two read-only quiet-NaN fields are set, the
-+  * rounding mode and the sticky flags start at 0 (`spec/SimRISC-00 §2.3.1`):
-+  * `[63:51]` = fo qNaN, `[31:22]` = ft qNaN. */
++  * rounding mode and the sticky flags start at 0 (`spec/SimRISC-00`):
++  * `[63:51]` = fo qNaN, `[31:22]` = ft qNaN.*/
 +object WuqingFcsr {
 +  val reset: BigInt = BigInt("7ff800007fc00000", 16)
 +}
@@ -70,7 +69,7 @@ index 0000000..2376439
 +  val outSrcB = Output(UInt(64.W))
 +  val outSrcC = Output(UInt(64.W))
 +  val outDstOld = Output(UInt(64.W))
-+  /** EX-tier delayed bypass tags (value resolved from `ex2mem.res0` in EX). */
++  /** EX-tier delayed bypass tags (value resolved from `ex2mem.res0` in EX).*/
 +  val outByPassExA = Output(Bool())
 +  val outByPassExB = Output(Bool())
 +  val outByPassExC = Output(Bool())
@@ -78,11 +77,11 @@ index 0000000..2376439
 +  val outExcPre = Output(UInt(16.W))
 +  val outExcInfo = Output(UInt(64.W))
 +  val outExcDetail = Output(UInt(16.W))
-+  /** ILLI legality of the instruction in this ID cycle (`WuqingLaw.ill`). */
++  /** ILLI legality of the instruction in this ID cycle (`WuqingLaw.ill`).*/
 +  val outIll = Output(Bool())
-+  /** FP form decode of the instruction in this ID cycle. */
++  /** FP form decode of the instruction in this ID cycle.*/
 +  val outFpInfo = Output(new WuqingFpInfo)
-+  /** Destination descriptor of the instruction in this ID cycle. */
++  /** Destination descriptor of the instruction in this ID cycle.*/
 +  val outDstInfo = Output(new WuqingDstInfo)
 +  // WB write port (drain) and same-cycle WB->ID bypass
 +  val wbEn = Input(Bool())
@@ -97,7 +96,7 @@ index 0000000..2376439
 +  val wbRData = Output(UInt(64.W))
 +  // special 0-register state
 +  val fcsr = Input(UInt(64.W))
-+  /** An older FCSR write or FP result is in flight (explicit FCSR hazard). */
++  /** An older FCSR write or FP result is in flight (explicit FCSR hazard).*/
 +  val fcsrBusy = Input(Bool())
 +  val racnt = Input(UInt(6.W))
 +  val mrptr = Input(UInt(48.W))
@@ -111,11 +110,11 @@ index 0000000..2376439
 +  val sbQ2Grp = Output(UInt(2.W))
 +  val sbQ2Idx = Output(UInt(6.W))
 +  val sbBusy = Input(UInt(3.W))
-+  /** Destination scoreboard busy (scoreboard is set at WB commit). */
++  /** Destination scoreboard busy (scoreboard is set at WB commit).*/
 +  val sbDstBusy = Input(Bool())
-+  /** Older RAS operation / RA write in flight (ID read RA / call/ret stall). */
++  /** Older RAS operation / RA write in flight (ID read RA / call/ret stall).*/
 +  val rasBusy = Input(Bool())
-+  // Gewu combination read (`cfx2rd`, ADR-0053 D3)
++  // Gewu combination read (`cfx2rd`)
 +  val cfxHa = Output(UInt(6.W))
 +  val cfxCg = Output(UInt(6.W))
 +  val cfxRc = Output(UInt(6.W))
@@ -125,7 +124,7 @@ index 0000000..2376439
 +  val outCfxReadOk = Output(Bool())
 +  val outCfxPermDenied = Output(Bool())
 +  val cfxPortBusy = Input(Bool())
-+  /** An older in-flight instruction writes/commits the cfx file at WB. */
++  /** An older in-flight instruction writes/commits the cfx file at WB.*/
 +  val cfxWriteBusy = Input(Bool())
 +  // auxiliary read port for MEM (`stm` element source, `ld.t` rf old value)
 +  val auxGrp = Input(UInt(2.W))
@@ -139,7 +138,7 @@ index 0000000..2376439
 +  val memValid = Input(Bool())
 +  val memDst = Input(new WuqingDstInfo)
 +  val memFwd = Input(UInt(64.W))
-+  /** Memory-held multi-cycle instruction (`cur`) destination hazard. */
++  /** Memory-held multi-cycle instruction (`cur`) destination hazard.*/
 +  val memCurValid = Input(Bool())
 +  val memCurDst = Input(new WuqingDstInfo)
 +  val wbStageValid = Input(Bool())
@@ -192,7 +191,7 @@ index 0000000..2376439
 +  val illNow = WuqingLaw.ill(dec, io.inInst, fpNow)
 +
 +  // Kaiwu-Vast semihosting trap: service number in rd16, block pointer in
-+  // rb16 (`contract-semihosting` calling convention).  The MEM SEMI state
++  // rb16 (`contract-semihosting` calling convention). The MEM SEMI state
 +  // returns the scalar result in rd8, so the trap also declares rd8 as a
 +  // non-single destination: younger instructions reading rd8 wait for the
 +  // SEMI response instead of consuming the pre-trap value.
@@ -231,7 +230,7 @@ index 0000000..2376439
 +  val phaseDstInfo = Mux(thirdPhase, qDstInfo, dstInfoNow)
 +
 +  // ---- register read ports -------------------------------------------------
-+  // Normal/first cycle: port 0 reads srcA, port 1 reads srcB.  Third-source
++  // Normal/first cycle: port 0 reads srcA, port 1 reads srcB. Third-source
 +  // cycle: port 0 reads srcC; the first two sources are already latched.
 +  val port0Grp = Mux(thirdPhase, phaseCtrl.srcCGrp, phaseCtrl.srcAGrp)
 +  val port0Idx = Mux(thirdPhase, phaseCtrl.srcCIdx, phaseCtrl.srcAIdx)
@@ -275,7 +274,7 @@ index 0000000..2376439
 +
 +  // ---- forwarding + explicit hazards --------------------------------------
 +  // Returns (value, EX-tier bypass tag, hazard, ex-hazard, mem-hazard,
-+  //          wb-hazard, sboard-hazard, load-use).
++  // wb-hazard, sboard-hazard, load-use).
 +  def resolve(valid: Bool, grp: UInt, idx: UInt, raw: UInt, ip: UInt,
 +              allowEx: Bool, sbBusyBit: Bool) = {
 +    val baseVal = readValue(grp, idx, ip, raw)
@@ -362,7 +361,7 @@ index 0000000..2376439
 +  val issueSrcHaz = Mux(thirdPhase, thirdSrcHaz, liveSrcHaz)
 +
 +  // WAW: older in-flight instructions in EX/MEM/WB write an overlapping
-+  // destination.  The scoreboard carries committed-but-not-drained writes.
++  // destination. The scoreboard carries committed-but-not-drained writes.
 +  val wawEx = io.exValid && WuqingDst.overlap(phaseDstInfo, io.exDst)
 +  val wawMem = io.memValid && WuqingDst.overlap(phaseDstInfo, io.memDst)
 +  val wawCur = io.memCurValid && WuqingDst.overlap(phaseDstInfo, io.memCurDst)

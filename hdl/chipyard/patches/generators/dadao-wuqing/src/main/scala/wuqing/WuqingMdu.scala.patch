@@ -1,44 +1,28 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
 new file mode 100644
-index 0000000..a9319ed
+index 0000000..5589e1d
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingMdu.scala
-@@ -0,0 +1,793 @@
+@@ -0,0 +1,774 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` multi-cycle unit block + scoreboard,
-+// `docs/core-wuqing-microarch.md` §5.3 / §3 W10 / §5.2.
++// DADAO `wuqing` multi-cycle unit block + scoreboard
++// (`docs/core-wuqing-microarch.md`).
 +//
-+// This file owns
++// Owns: the `sb_busy[grp][idx]` bit table (`sbEntries = wbqDepth`) queried by
++// ID for sources and EX for destinations; the integer multiply/divide/remainder
++// units (`WumingMul`/`WumingDiv`, reused read-only); the FP arithmetic/
++// conversion/compare/class/round/scale family (`WumingFp*`, reused read-only);
++// the completion handshake (unit latches operands, raises `done` at its
++// latency, result pushed into `wbq` so WB's single write port is the only
++// architectural writer); the FCSR (`rf0[4:0]`) sticky-flag update at commit;
++// and the `seq`-tagged kill of younger in-flight operations on a precise
++// redirect.
 +//
-+//   * the `sb_busy[grp][idx]` bit table (`sbEntries = wbqDepth`) that ID queries
-+//     for a source and EX queries for a destination,
-+//   * the integer multiply / divide / remainder units (`WumingMul` and
-+//     `WumingDiv`, reused read-only through `dependsOn(wuming)`),
-+//   * the FP arithmetic / conversion / compare / class / round / scale family
-+//     (`WumingFp*`, likewise reused read-only),
-+//   * the completion handshake: a unit latches its operands, raises `done` at
-+//     its calibrated latency, and the result is pushed into the write-back
-+//     queue (`wbq`) so WB's single write port stays the only architectural
-+//     writer (§5.2/§5.3),
-+//   * the FCSR (`rf0[4:0]`) sticky-flag update: flags are OR-ed in when the FP
-+//     result is committed to the wbq, which serialises every FP instruction on
-+//     the implicit `rf0` dependency,
-+//   * the `seq`-tagged kill of younger in-flight operations when a precise
-+//     exception / trap / escape redirects (an operation older than the
-+//     redirect keeps running and completes).
-+//
-+// The instruction-level latencies are the §1.3 parameter-face values carried
-+// by `WuqingParams` (`mulLatency`, `divLatency`, `fpDivLatency`, `fmaLatency`);
-+// the FP add/multiply/convert/class compare latencies that §1.3 does not name
-+// are the `docs/core-wuming-cycle-model.md §3` measured values, kept as named
-+// constants here (the four parameter-face values are never hard-coded).
-+//
-+// Only one operation per unit class is in flight.  The FP class is further
-+// serialised on `rf0` because every FP instruction reads/accumulates the one
-+// FCSR.  Independent integer instructions (and `mul`/`div` against the FP
-+// class) keep flowing through EX while a unit runs: EX only sees a unit as
-+// ready again when its destination is free (WAW) and its class is idle.
++// Instruction-level latencies are the parameter-face values (`mulLatency`,
++// `divLatency`, `fpDivLatency`, `fmaLatency`); other FP latencies are named
++// constants. Only one operation per unit class is in flight; the FP class is
++// serialised on `rf0`. Integer and FP classes run independently through EX.
 +
 +package wuqing
 +
@@ -49,12 +33,12 @@ index 0000000..a9319ed
 +
 +/** Program-order tag helpers for the precise-redirect kill boundary.
 +  *
-+  * The tag is a 32-bit counter (`seqReg` in the core / harness).  Ordering is
++  * The tag is a 32-bit counter (`seqReg` in the core / harness). Ordering is
 +  * decided on the **modular (two's-complement) distance**, not on the raw
 +  * unsigned value: an in-flight operation is younger than `base` when
-+  * `seq - base` is a small positive number.  The in-flight window is far below
++  * `seq - base` is a small positive number. The in-flight window is far below
 +  * `2^31`, so the sign bit cleanly separates "younger" from "older" and a
-+  * counter wrap cannot reverse the two. */
++  * counter wrap cannot reverse the two.*/
 +object WuqingSeq {
 +  def isYounger(seq: UInt, base: UInt): Bool = {
 +    val diff = seq - base
@@ -63,7 +47,7 @@ index 0000000..a9319ed
 +}
 +
 +/** The FP sub-operation a word denotes; decoded from the instruction's fixed
-+  * field `inst[31:18]` by [[WuqingFpDecode]]. */
++  * field `inst[31:18]` by [[WuqingFpDecode]].*/
 +object WuqingFpOp {
 +  val NONE = 0
 +  val ADD = 1
@@ -87,26 +71,26 @@ index 0000000..a9319ed
 +  val FMA = 19
 +}
 +
-+/** Decoded FP detail (one row per `contracts/opcodes.yaml` FP entry). */
++/** Decoded FP detail (one row per `contracts/opcodes.yaml` FP entry).*/
 +class WuqingFpInfo extends Bundle {
 +  val op = UInt(5.W)
 +  val isFo = Bool()
 +  /** The architectural result is an `ft` value: only the low 32 bits are
 +    * written and the high 32 bits keep their old value
-+    * (`spec/SimRISC-07`「写宽」). */
++    * (`spec/SimRISC-07`「写宽」).*/
 +  val ftMask = Bool()
-+  /** The integer side of a conversion is signed (`it2ft` vs `ut2ft`, ...). */
++  /** The integer side of a conversion is signed (`it2ft` vs `ut2ft`...).*/
 +  val signedOp = Bool()
-+  /** `WumingCvtKind` selector for `F2F`/`F2I`/`I2F`. */
++  /** `WumingCvtKind` selector for `F2F`/`F2I`/`I2F`.*/
 +  val cvtKind = UInt(4.W)
-+  /** True for the exact conversions (`ft2fo`, `*2fo`): `immu6` must be 0. */
++  /** True for the exact conversions (`ft2fo`, `*2fo`): `immu6` must be 0.*/
 +  val exact = Bool()
-+  /** True for the six-direction conversions: `immu6` is a one-hot direction. */
++  /** True for the six-direction conversions: `immu6` is a one-hot direction.*/
 +  val rounded = Bool()
 +}
 +
 +object WuqingFpDecode {
-+  /** Plain (elaboration-time) description of one FP contract row. */
++  /** Plain (elaboration-time) description of one FP contract row.*/
 +  final case class Row(op: Int, isFo: Boolean, ftMask: Boolean, signedOp: Boolean,
 +                       cvtKind: Int, exact: Boolean, rounded: Boolean)
 +
@@ -178,10 +162,10 @@ index 0000000..a9319ed
 +    }
 +  }
 +
-+  /** One `(fixed field, decoded row)` pair per FP contract row.  All FP rows
++  /** One `(fixed field, decoded row)` pair per FP contract row. All FP rows
 +    * except the `rrrr` FMA forms fix `inst[31:18]` (`mask = 0xfffc0000`); the
 +    * two FMA rows are `mask = 0xff000000` (their `ha` is the destination) and
-+    * are selected by the opcode byte instead. */
++    * are selected by the opcode byte instead.*/
 +  private val entries: Seq[(BigInt, Row)] =
 +    WuqingDecodeTable.rows
 +      .filter(r => r.alu >= WuqingAlu.FADD && r.alu <= WuqingAlu.FMA)
@@ -220,47 +204,47 @@ index 0000000..a9319ed
 +  }
 +}
 +
-+/** One instruction issued to the multi-cycle block. */
++/** One instruction issued to the multi-cycle block.*/
 +class WuqingMcIssue extends Bundle {
-+  /** `WuqingAlu` class: `MUL`, `DIV`, `REM`, or a `F*` FP class. */
++  /** `WuqingAlu` class: `MUL`, `DIV`, `REM`, or a `F*` FP class.*/
 +  val alu = UInt(6.W)
 +  val fpOp = UInt(5.W)
 +  val a = UInt(64.W)
 +  val b = UInt(64.W)
 +  val c = UInt(64.W)
 +  val imm = UInt(64.W)
-+  /** Resolved rounding direction (`WumingRoundMode`). */
++  /** Resolved rounding direction (`WumingRoundMode`).*/
 +  val mode = UInt(3.W)
-+  /** `roundToIntegralExact` (the `0x20` code). */
++  /** `roundToIntegralExact` (the `0x20` code).*/
 +  val exact = Bool()
-+  /** Signedness of the integer side of a conversion / `mul` / `div` / `rem`. */
++  /** Signedness of the integer side of a conversion / `mul` / `div` / `rem`.*/
 +  val signedOp = Bool()
 +  val opWidth = UInt(2.W)
 +  val isFo = Bool()
 +  val ftMask = Bool()
-+  /** `mul.uo`/`mul.so`: 128-bit product in two destinations. */
++  /** `mul.uo`/`mul.so`: 128-bit product in two destinations.*/
 +  val wide = Bool()
 +  val cvtKind = UInt(4.W)
 +  val dst0 = UInt(6.W)
 +  val dst0Grp = UInt(2.W)
 +  val dst1 = UInt(6.W)
 +  val dst1Grp = UInt(2.W)
-+  /** Old destination value (the high half of an `ft` result is preserved). */
++  /** Old destination value (the high half of an `ft` result is preserved).*/
 +  val dstOld = UInt(64.W)
-+  /** Program-order tag used to kill younger work on a precise redirect. */
++  /** Program-order tag used to kill younger work on a precise redirect.*/
 +  val seq = UInt(32.W)
 +}
 +
 +class WuqingMduIO(params: WuqingParams) extends Bundle {
 +  val issue = Flipped(Decoupled(new WuqingMcIssue))
-+  /** Completed result into the WB unified write-back result queue. */
++  /** Completed result into the WB unified write-back result queue.*/
 +  val result = Decoupled(new WuqingMduResult)
 +  /** Precise redirect boundary: operations younger than `killSeq` are killed;
-+    * older operations complete and commit at WB. */
++    * older operations complete and commit at WB.*/
 +  val killValid = Input(Bool())
 +  val killSeq = Input(UInt(32.W))
 +  val idle = Output(Bool())
-+  /** Pulse when a non-killed result is accepted by the WB result queue. */
++  /** Pulse when a non-killed result is accepted by the WB result queue.*/
 +  val retired = Output(Bool())
 +  val mulBusy = Output(Bool())
 +  val divBusy = Output(Bool())
@@ -273,17 +257,17 @@ index 0000000..a9319ed
 +  val io = IO(new WuqingMduIO(params))
 +  require(params.wbqDepth >= 1)
 +
-+  // ---- §1.3 latencies ------------------------------------------------------
-+  /** Instruction-level latency (issue -> result) of the integer multiply. */
++  // ---- latencies ------------------------------------------------------
++  /** Instruction-level latency (issue -> result) of the integer multiply.*/
 +  private val mulLatency = params.mulLatency
 +  /** 64-bit divide/remainder latency; narrower widths are `W + 3`
-+    * (`docs/core-wuming-cycle-model.md` §5, the same source as §7 S14). */
++    * (`docs/core-wuming-cycle-model.md`). */
 +  private val divLatency64 = params.divLatency
 +  private val fpDivFt = params.fpDivLatency._1
 +  private val fpDivFo = params.fpDivLatency._2
 +  private val fmaLatency = params.fmaLatency
-+  /** `docs/core-wuming-cycle-model.md` §3 B4 values not named by §1.3, plus
-+    * the wuqing issue-to-result register offset (2 cycles, as `WuqingParams`). */
++  /** `docs/core-wuming-cycle-model.md` values not named by the parameter
++    * face, plus the 2-cycle wuqing issue-to-result offset. */
 +  private val fpAddMulLatency = 9
 +  private val fpCvtLatency = 7
 +  private val fpClassLatency = 4
@@ -369,7 +353,7 @@ index 0000000..a9319ed
 +  val issueFire = io.issue.fire
 +  // Registered launch boundary: the issue handshake captures the request image
 +  // and launch pulse; unit `start`/operands see only the registered `busR` on
-+  // the following cycle.  The calibrated wait counters cover this cycle.
++  // the following cycle. The calibrated wait counters cover this cycle.
 +  val busR = RegInit(0.U.asTypeOf(new WuqingMcIssue))
 +  val launchR = RegInit(false.B)
 +  when(issueFire) { busR := ib }
@@ -384,7 +368,7 @@ index 0000000..a9319ed
 +    lb.fpOp === WuqingFpOp.REM.U
 +
 +  // ---- integer multiply ----------------------------------------------------
-+  /** Width-scaled divide latency: 64-bit = `divLatency`, narrow = `W + 3`. */
++  /** Width-scaled divide latency: 64-bit = `divLatency`, narrow = `W + 3`.*/
 +  def divLatencyFor(opWidth: UInt): UInt =
 +    (divLatency64.U(8.W) - 64.U(8.W)) + (8.U(8.W) << opWidth)
 +
@@ -392,12 +376,9 @@ index 0000000..a9319ed
 +  val fpLat = Mux(ib.isFo, fpDivFo.U(8.W), fpDivFt.U(8.W))
 +
 +  imul.io.start := launchR && lIsMul
-+  // `WumingMul`/`WumingDiv` latch their operands and flags at `start` but keep
-+  // using `io.opWidth` *live* for the result's width mask / sign extension, so
-+  // the bit width must stay stable until the unit reports `done`.  Driving it
-+  // from the (possibly already moved-on) issue port made a running operation
-+  // finish under the *next* instruction's width (`div.ub`
-+  // by zero returned the 16-bit mask).
++  // `WumingMul`/`WumingDiv` latch operands and flags at `start` but use
++  // `io.opWidth` live for the result width mask / sign extension, so the bit
++  // width must stay stable until `done`.
 +  val mulOpW = RegInit(0.U(2.W))
 +  val divOpW = RegInit(0.U(2.W))
 +  val mulA = RegInit(0.U(64.W))
@@ -508,7 +489,7 @@ index 0000000..a9319ed
 +  fpMisc.io.n := fpBR.asSInt
 +
 +  // `copySign` / `negate(copySign)`: magnitude of `a`, sign of `b` (inverted
-+  // for `sgnn`).  An `ft` result writes the low 32 bits only; the high half is
++  // for `sgnn`). An `ft` result writes the low 32 bits only; the high half is
 +  // restored from `dstOld` at the write.
 +  def sgnRes(inv: Bool): UInt = {
 +    val sign = Mux(fpIsFoR, fpBR(63), fpBR(31)) ^ inv
@@ -518,7 +499,7 @@ index 0000000..a9319ed
 +
 +  val sgnResNow = Mux(fpUnitOp === WuqingFpOp.SGNN.U, sgnRes(true.B), sgnRes(false.B))
 +
-+  /** The unit `done` pulse of the started FP lane. */
++  /** The unit `done` pulse of the started FP lane.*/
 +  val fpStartedDone = MuxLookup(fpUnitAlu, false.B)(Seq(
 +    WuqingAlu.FADD.U -> fpAdd.io.done,
 +    WuqingAlu.FSUB.U -> fpAdd.io.done,
@@ -571,7 +552,7 @@ index 0000000..a9319ed
 +    WuqingFpOp.SGNJ.U -> 0.U(5.W),
 +    WuqingFpOp.SGNN.U -> 0.U(5.W)))
 +
-+  /** Instruction-level latency of the shallow FP lanes. */
++  /** Instruction-level latency of the shallow FP lanes.*/
 +  def fpShallowLat(op: UInt): UInt = MuxLookup(op, fpShortLatency.U(8.W))(Seq(
 +    WuqingFpOp.CLASS.U -> fpClassLatency.U(8.W),
 +    WuqingFpOp.F2F.U -> fpCvtLatency.U(8.W),
@@ -643,7 +624,7 @@ index 0000000..a9319ed
 +      fpKilled := true.B
 +    }
 +    // A launch that coincides with the kill cycle is not visible to the
-+    // `*Pend` reads above (they are the pre-issue register values).  The kill
++    // `*Pend` reads above (they are the pre-issue register values). The kill
 +    // boundary is the WB commit redirect, which masks the EX accept, so a
 +    // launch never coincides with it; a launch one cycle earlier is already
 +    // pending here and is caught by the tests above.
@@ -718,7 +699,7 @@ index 0000000..a9319ed
 +
 +  // ---- unified write-back result ------------------------------------------
 +  // A completed unit result enters the WB result queue; no architectural
-+  // write or FCSR update happens here.  WB commits it in program order.
++  // write or FCSR update happens here. WB commits it in program order.
 +  val mulReady = mulDone && !mulKilled
 +  val divReady = divDone && !divKilled
 +  val fpReady = fpDone && !fpKilled

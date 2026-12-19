@@ -1,32 +1,28 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
 new file mode 100644
-index 0000000..ffe51b1
+index 0000000..d47aa33
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingDiv.scala
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,128 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" iterative divide/remainder unit.
 +//
-+// The combinational `/` and `%` in `WumingALU` were the only critical path of
-+// the core (1170-1206 levels, 162.8-170.5 ns).  This unit replaces them with a
-+// restoring shift/subtract loop: one quotient bit per
-+// cycle, `width` cycles per instruction (8/16/32/64 by `opWidth`), plus the
-+// core's `EXEC` start cycle; the `done` cycle is also the write-back cycle, so
-+// the instruction costs `width + 1` cycles.  It is not a radix-4
-+// unit (the user's 2026-11-28 ruling), and it keeps every value rule of
-+// spec/SimRISC-04「乘除操作」:
++// Restoring shift/subtract loop: one quotient bit per cycle, `width` cycles
++// per instruction (8/16/32/64 by `opWidth`), plus the core's `EXEC` start
++// cycle; the `done` cycle is the write-back cycle, so the instruction costs
++// `width + 1` cycles. Value rules (`spec/SimRISC-04`「乘除操作」):
 +//
-+//   * truncate toward zero; remainder sign = dividend sign;
-+//   * unsigned divide by zero  -> the width mask;
-+//   * signed   divide by zero  -> all ones, remainder -> sign-extended dividend;
-+//   * signed INT_MIN / -1      -> INT_MIN (sign-extended), remainder -> 0;
-+//   * narrow results are zero/sign extended to all 64 bits.
++// * truncate toward zero; remainder sign = dividend sign;
++// * unsigned divide by zero -> the width mask;
++// * signed divide by zero -> all ones, remainder -> sign-extended dividend;
++// * signed INT_MIN / -1 -> INT_MIN (sign-extended), remainder -> 0;
++// * narrow results are zero/sign extended to all 64 bits.
 +//
 +// `opWidth` is the ALU code (0 = byte, 1 = wyde, 2 = tetra, 3 = octa), as in
-+// `WumingALU`.  The unit starts on a one-cycle `start` pulse and raises `done`
++// `WumingALU`. The unit starts on a one-cycle `start` pulse and raises `done`
 +// in the cycle of the last (bit 0) iteration; `busy` stays high until then, so
-+// the consumer must sample `result` only with `done`.
++// the consumer samples `result` only with `done`.
 +
 +package wuming.common
 +
@@ -76,7 +72,7 @@ index 0000000..ffe51b1
 +  val bSignNow = bMasked(widthBits - 1.U)
 +
 +  // One restoring step (combinational): shift in the next dividend bit and
-+  // subtract the divisor when it fits.  The `done` cycle must present the
++  // subtract the divisor when it fits. The `done` cycle must present the
 +  // post-step quotient/remainder, so the result path uses `stepQ`/`stepR` on
 +  // that cycle (`q`/`r` are still the previous iteration's registers).
 +  val stepNext = Cat(r, aAbs(cnt))(64, 0)

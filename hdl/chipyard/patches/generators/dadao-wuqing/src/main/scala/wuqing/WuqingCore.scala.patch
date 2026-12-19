@@ -1,35 +1,32 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
 new file mode 100644
-index 0000000..7348834
+index 0000000..33eb445
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingCore.scala
-@@ -0,0 +1,1231 @@
+@@ -0,0 +1,1227 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuqing" sequential pipeline core.
 +//
-+// This file is the *structure* of `docs/core-wuqing-microarch.md` §1.2 and §2:
-+// the front end (`s0` / `s1` / `s2` / `fq`) + IBuf and the ID / EX / MEM / WB
-+// stage registers, with the inter-stage buses between them, plus the `gewu`
-+// (cfx register file) port.
++// Structure of `docs/core-wuqing-microarch.md`: front end (`s0` / `s1` / `s2`
++// / `fq`) + IBuf, ID / EX / MEM / WB stage registers, inter-stage buses and the
++// `gewu` (cfx register file) port.
 +//
 +// Boundaries:
 +//
-+//   * ADR-0053 D3 / ADR-0069 D3 — Gewu is the cfx register file, not a
-+//     pipeline stage.  ID drives the `cfx2rd` read address; WB owns the single
-+//     `addr` port for `cfx2rc` writes and the `excp`/`escape` events at the
-+//     commit beat, then holds for the registered Gewu redirect (ADR-0053 D4).
-+//     MEM only detects and forwards exception candidates; asynchronous entry
-+//     uses the same WB commit boundary (`intr.valid/ack/vector`).
-+//   * ADR-0069 D2 — five function stages (Frontend/ID/EX/MEM/WB); the
-+//     Frontend contains s0/s1/s2 + fq and IBuf is the adjacent buffer.
-+//   * W5 — `rb0` is the executing instruction's own address: the pipeline
-+//     carries `ip` (IBuf entry -> id2ex), not a live PC register.
-+//   * W6 — instructions are big-endian in memory; fq reorders the bytes and
-+//     MEM uses big-endian byte lanes.
-+//   * W9 — the Tiny machine has no cache / MMU; both ports are plain TileLink
-+//     clients, and the core denies an address outside the machine windows
-+//     itself (the interconnect has no error responder for an unmapped address).
++// * Gewu is the cfx register file, not a pipeline stage. ID drives the
++//   `cfx2rd` read address; WB owns the single `addr` port for `cfx2rc` writes
++//   and the `excp`/`escape` events at the commit beat, then holds for the
++//   registered Gewu redirect. MEM detects and forwards exception candidates;
++//   asynchronous entry uses the same WB commit boundary.
++// * Five function stages (Frontend/ID/EX/MEM/WB); Frontend contains s0/s1/s2 +
++//   fq and IBuf is the adjacent buffer.
++// * `rb0` is the executing instruction's own address: the pipeline carries
++//   `ip` (IBuf entry -> id2ex), not a live PC register.
++// * Instructions are big-endian in memory; fq reorders bytes and MEM uses
++//   big-endian byte lanes.
++// * Tiny has no cache / MMU; both ports are plain TileLink clients, and the
++//   core denies addresses outside the machine windows.
 +
 +package wuqing
 +
@@ -42,33 +39,33 @@ index 0000000..7348834
 +import wuming.common.{WumingSemiReq, WumingSemiResp}
 +
 +/** The `wuqing` core IO: two TileLink client ports, the machine handshake and
-+  * the one control output the core owns (the Gewu redirect). */
++  * the one control output the core owns (the Gewu redirect).*/
 +class WuqingCoreIO(fetchParams: TLBundleParameters, dataParams: TLBundleParameters,
 +                   hartidBits: Int, resetVectorBits: Int,
 +                   useVM: Boolean = false) extends Bundle {
 +  val imem = new TLBundle(fetchParams)
 +  val dmem = new TLBundle(dataParams)
-+  /** Architectural time base from `GewuTime` (Vast); 0 on Tiny. */
++  /** Architectural time base from `GewuTime` (Vast); 0 on Tiny.*/
 +  val timeValue = Input(UInt(64.W))
-+  /** `cfx_pmem` command/status port (Vast). */
++  /** `cfx_pmem` command/status port (Vast).*/
 +  val pmem = if (useVM) Some(new PmemState(64)) else None
 +  val hartid = Input(UInt((hartidBits max 1).W))
 +  val resetVector = Input(UInt(resetVectorBits.W))
 +  val bootEnable = Input(Bool())
 +  val halted = Output(Bool())
-+  /** Semihosting boundary reused from `wuming` (T2a): no request yet. */
++  /** Semihosting boundary reused from `wuming`: no request yet.*/
 +  val semi = new Bundle {
 +    val req = Output(new WumingSemiReq)
 +    val resp = Input(new WumingSemiResp)
 +  }
-+  /** Gewu's redirect request (ADR-0053 D4): PC and flush are driven here. */
++  /** Gewu's redirect request: PC and flush are driven here.*/
 +  val redirect = new Bundle {
 +    val valid = Output(Bool())
 +    val target = Output(UInt(64.W))
 +  }
 +}
 +
-+/** Sequential five-function-stage core. */
++/** Sequential five-function-stage core.*/
 +class WuqingCore(
 +  fetchEdge: TLEdgeOut,
 +  dataEdge: TLEdgeOut,
@@ -87,7 +84,7 @@ index 0000000..7348834
 +    hartidBits, resetVectorBits, params.useVM))
 +  dontTouch(io)
 +
-+  // ---- elaboration-time parameter dump (evidence: §1.3 values) -----------
++  // ---- elaboration-time parameter dump -----------------------------
 +  println(
 +    s"WuqingCore: params stages=${params.stages} " +
 +      s"issueWidth=${params.issueWidth} " +
@@ -107,7 +104,7 @@ index 0000000..7348834
 +      s"useVM=${params.useVM} useCache=${params.useCache} " +
 +      s"stageRegs=s0,s1,s2,fq,IBuf,ID,EX,MEM,WB,id2ex,ex2mem,mem2wb")
 +
-+  // ---- gewu (cfx register file) port (ADR-0053 D3/D5) --------------------
++  // ---- gewu (cfx register file) port --------------------
 +  private val gewuParams = WuqingGewuParams(params)
 +  val gewu = Module(new GewuFile(gewuParams))
 +  dontTouch(gewu.io)
@@ -252,8 +249,7 @@ index 0000000..7348834
 +    // Keep the front end quiescent from command acceptance through the D
 +    // side, and let any in-flight fetch finish before the I side drops
 +    // lines: otherwise a fetch in the I->D window refills an old line
-+    // before the D write-back reaches memory (`contract-cache` CACHE-21/
-+    // CACHE-24).
++    // before the D write-back reaches memory (`contract-cache`).
 +    cacheHold := cmdState =/= cmdSIdle ||
 +      (wb.io.cfxCmdValid && wb.io.cfxCmdKind && !cacheNoop)
 +    val icMaintValid =
@@ -345,7 +341,7 @@ index 0000000..7348834
 +
 +  // ---- FCSR (rf0) ---------------------------------------------------------
 +  // A normal write replaces the writable fields; a committed FP result only
-+  // ORs its accrued flags into `[4:0]` (`spec/SimRISC-07 §1.3`).
++  // ORs its accrued flags into `[4:0]` (`spec/SimRISC-07`).
 +  val fcsr = RegInit(WuqingFcsr.reset.U(64.W))
 +  val fcsrAfterWrite = Mux(wb.io.fcsrWe, wb.io.fcsrData, fcsr)
 +  val fcsrNext = Mux(wb.io.fflagsWe,
@@ -382,12 +378,12 @@ index 0000000..7348834
 +  ras.io.setMrptr := wb.io.rasSetMrptr
 +  ras.io.mrptrIn := wb.io.rasMrptr
 +
-+  // ---- §5.1 scoreboard (set at WB commit, cleared at write-port drain) ----
-+  // 040's banked structure is kept: one register group per bank, each with a
-+  // one-hot bank/slot write port.  A committed instruction sets the busy bit
-+  // for each destination that has not landed yet (single, `rrrr` pair or block
-+  // range); the write-back drain clears the bit when its owner tag matches.
-+  // The ID stage tracks instructions still in EX/MEM/WB explicitly.
++  // ---- scoreboard (set at WB commit, cleared at write-port drain) ----
++  // One register group per bank, each with a one-hot bank/slot write port. A
++  // committed instruction sets the busy bit for each destination that has not
++  // landed yet (single, `rrrr` pair or block range); the write-back drain
++  // clears the bit when its owner tag matches. ID tracks instructions still in
++  // EX/MEM/WB explicitly.
 +  val nbusy = Seq.tabulate(4) { _ =>
 +    RegInit(VecInit(Seq.fill(64)(false.B)))
 +  }
@@ -518,7 +514,7 @@ index 0000000..7348834
 +    (mem.io.curValid && rf0DstHit(mem.io.curDstInfo))
 +  id.io.fcsrBusy := fcsrBusy
 +
-+  // RAS / RA-in-flight interlock (§5.7): ID call/ret/RA read waits for older
++  // RAS / RA-in-flight interlock : ID call/ret/RA read waits for older
 +  // RAS updates or RA writes; EX call/ret waits for older stages (not self).
 +  def dstTouchesRa(d: WuqingDstInfo): Bool =
 +    d.en && (d.grp0 === WuqingRegGrp.RA.U ||
@@ -645,7 +641,7 @@ index 0000000..7348834
 +  // MDU completion enters the WB unified result queue
 +  mdu.io.result <> wb.io.mduResult
 +  // Precise redirect kill boundary: WB exception/escape redirect, the
-+  // asynchronous interrupt boundary, or a MEM control-transfer redirect.  Only
++  // asynchronous interrupt boundary, or a MEM control-transfer redirect. Only
 +  // entries younger than the boundary seq are dropped.
 +  val killSeq = Mux(wbRedirect, wb.io.redirectSeq,
 +    Mux(intrRedirect, boundarySeqR, mem.io.ctrlRedirectSeq))
@@ -655,7 +651,7 @@ index 0000000..7348834
 +  mdu.io.killSeq := killSeq
 +
 +  // ---- scoreboard clear (WB drain, owner tag match only) -------------------
-+  // 041's registered bank/slot one-hot selects drive the clear port too.
++  // Registered bank/slot one-hot selects drive the clear port.
 +  val wbTag = VecInit(ntag.map(b => b(wb.io.rfIdx)))(wb.io.rfGrp)
 +  val rasIdxOh = UIntToOH(ras.io.wIdx, 64)
 +  val wbClearA = Wire(Vec(4, Vec(64, Bool())))
@@ -1010,7 +1006,7 @@ index 0000000..7348834
 +  // ---- halt --------------------------------------------------------------
 +  // `+halt-on-exc=1` is a simulation smoke cease: the Tiny BootROM's hmon
 +  // image is a separate SRAM the bare harness does not load, so after the
-+  // power stub hands over, the hmon fault loops.  The option stops the run at
++  // power stub hands over, the hmon fault loops. The option stops the run at
 +  // the first committed exception; it is not architectural behaviour.
 +  private val haltOnExc =
 +    PlusArg("halt-on-exc", 0, "stop the simulation at the first committed exception",
@@ -1024,8 +1020,8 @@ index 0000000..7348834
 +    when(gewu.io.power.valid) { powerHaltR := true.B }
 +  }
 +  // A fetch fault is delivered to ID as a precise exception entry (see
-+  // `WuqingFrontend`), so the core no longer stops here: the trap redirect
-+  // runs the handler.  `halt-exc` remains a simulation-only debug stop.
++  // `WuqingFrontend`); the trap redirect runs the handler. `halt-exc` is a
++  // simulation-only debug stop.
 +  io.halted := haltExc || powerHaltR
 +
 +  // ---- simulation traces -------------------------------------------------
@@ -1051,13 +1047,13 @@ index 0000000..7348834
 +  // ---- simulation-only per-instruction field trace -------------------------
 +  // `pc`/`insn` at retirement, `dst`/`val` from the write events (only
 +  // value-changing writes are printed), `exc` from the WB Gewu exception
-+  // commit.  The field projection is `idl/docs/trace-format.md`; `id`/`mn`
++  // commit. The field projection is `idl/docs/trace-format.md`; `id`/`mn`
 +  // are decoded offline from `insn` with `contracts/opcodes.yaml`.
 +  //
 +  // Compiled only into `wuqing.WuqingTinyTraceConfig` (`params.traceField`) and
-+  // printed only with `+trace-field=1`.  A simulation-only shadow register file
++  // printed only with `+trace-field=1`. A simulation-only shadow register file
 +  // and a shadow RAS receive exactly the same writes, so the pre-write value is
-+  // read without touching the functional state.  Every write line carries the
++  // read without touching the functional state. Every write line carries the
 +  // writing instruction's `seq`: a multi-cycle unit's result drains from the
 +  // write-back queue after the instruction retires, so the record is assembled
 +  // by tag (the offline producer), not by print adjacency.
@@ -1065,7 +1061,7 @@ index 0000000..7348834
 +    val traceOn = PlusArg("trace-field", 0,
 +      "WuqingCore per-instruction field trace", width = 1) === 1.U
 +    // Cycle stamp for the structural-timing report (`idl/docs/trace-format.md`
-+    // §4: `cycle` is report-only and never compared).
++    //: `cycle` is report-only and never compared).
 +    val traceCycles = RegInit(0.U(64.W))
 +    traceCycles := traceCycles + 1.U
 +
@@ -1122,7 +1118,7 @@ index 0000000..7348834
 +
 +    // Return-address stack: the logical view shifts with the hidden top
 +    // pointer, so the trace compares every logical slot before/after a RAS
-+    // event (`spec/SimRISC-00 §2.4.3`), exactly like `ra0..ra63`.
++    // event (`spec/SimRISC-00`), exactly like `ra0..ra63`.
 +    val rasTrace = Module(new WuqingRas)
 +    rasTrace.io.r0Idx := 0.U
 +    rasTrace.io.r1Idx := 0.U
@@ -1146,7 +1142,7 @@ index 0000000..7348834
 +    rasTrace.io.racntIn := ras.io.racntIn
 +    rasTrace.io.setMrptr := ras.io.setMrptr
 +    rasTrace.io.mrptrIn := ras.io.mrptrIn
-+    // `setRacnt`/`setMrptr` cover the `D4b` MemRAS consume, which only advances
++    // `setRacnt`/`setMrptr` cover the MemRAS consume, which only advances
 +    // `MRPTR` (no push/pop/SETTOP).
 +    val raEv = ras.io.push || ras.io.pop || ras.io.foldInc || ras.io.foldDec ||
 +      ras.io.setTop || ras.io.wEn || ras.io.setRacnt || ras.io.setMrptr
@@ -1173,10 +1169,10 @@ index 0000000..7348834
 +      }
 +    }
 +
-+    // EX-entry stamp: the per-instruction issue cycle.  The structural-timing
++    // EX-entry stamp: the per-instruction issue cycle. The structural-timing
 +    // report reads adjacent deltas of this stamp exactly like the wuming
-+    // `exec ... cycle=` trace point (`docs/core-wuming-cycle-model.md` §5);
-+    // `cycle` is report-only and never compared (`idl/docs/trace-format.md` §4).
++    // `exec... cycle=` trace point (`docs/core-wuming-cycle-model.md`);
++    // `cycle` is report-only and never compared (`idl/docs/trace-format.md`).
 +    when(traceOn && ex.io.in.fire) {
 +      printf(p"WuqingCore: trace-ex seq=${ex.io.in.bits.seq} " +
 +        p"ip=0x${Hexadecimal(ex.io.in.bits.ip(47, 0))} " +

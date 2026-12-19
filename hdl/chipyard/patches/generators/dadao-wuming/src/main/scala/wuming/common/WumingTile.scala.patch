@@ -1,17 +1,16 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
 new file mode 100644
-index 0000000..fdeeb30
+index 0000000..9cca18d
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingTile.scala
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,232 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" tile shell.
 +//
-+// Shell option B: `WumingTile extends BaseTile` only to borrow the wiring
-+// abstractions (hartid / reset vector / interrupt / TileLink ports), while
-+// `WumingCoreParams` stays free of RISC-V fields.  The core inside is
-+// `WumingCore`.
++// `WumingTile extends BaseTile` to borrow the wiring abstractions (hartid /
++// reset vector / interrupt / TileLink ports); `WumingCoreParams` stays free of
++// RISC-V fields. The core inside is `WumingCore`.
 +
 +package wuming.common
 +
@@ -44,23 +43,23 @@ index 0000000..fdeeb30
 +
 +  // ---- ports required by BaseTile --------------------------------------
 +  // Interrupts into the tile (debug, msip, mtip; seip only with supervisor
-+  // mode, which this core does not have).  Nothing inside consumes them yet:
++  // mode, which this core does not have). Nothing inside consumes them yet:
 +  // the tile-internal xbar (BaseHierarchicalElement) aggregates every source
 +  // and the sink terminates the bundle -- no RISC-V interrupt controller.
 +  val intInwardNode = intXbar.intnode :=* IntNameNode("wuming_int_local")
 +  private val intSinkNode = IntSinkNode(IntSinkPortSimple())
 +  intSinkNode := intXbar.intnode
 +
-+  /** No interrupt sources inside the tile (no BEU / no PLIC sources yet). */
++  /** No interrupt sources inside the tile (no BEU / no PLIC sources yet).*/
 +  val intOutwardNode: Option[IntOutwardNode] = None
 +
 +  // ---- the core's two TileLink master ports ------------------------------
 +  // Declared here instead of inherited from a Rocket core: this is the one
-+  // concrete instance of what "borrow the wiring only" means.  Fetch and data
++  // concrete instance of what "borrow the wiring only" means. Fetch and data
 +  // are separate client nodes (fetch and data use two different TileLink
-+  // ports), so a data access can never block fetch progress.  Source IDs are
++  // ports), so a data access can never block fetch progress. Source IDs are
 +  // client-local and the port xbar remaps them, so the two ranges do not
-+  // collide.  The core uses source 0 for the demand fetch and 1..4 for the
++  // collide. The core uses source 0 for the demand fetch and 1..4 for the
 +  // four prefetch slots on the fetch port (`IdRange(0, 5)`), and source 0 on
 +  // the data port (see `WumingCore`).
 +  val fetchMasterNode: TLClientNode = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(
@@ -88,8 +87,8 @@ index 0000000..fdeeb30
 +  // ---- the +loadmem= boot loader (window table) --------------------------
 +  // It shares the tile's TileLink master port with the core: a tile-local TLXbar
 +  // merges the two clients, so the loader's writes and readback run over the
-+  // same bus path the core uses.  The core is only released once the loader has
-+  // written and byte-verified the image (`bootEnable`).  The window table and
++  // same bus path the core uses. The core is only released once the loader has
++  // written and byte-verified the image (`bootEnable`). The window table and
 +  // its read-only complement come from the machine address map (no default) —
 +  // see `WumingLoadMemParams`.
 +  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
@@ -110,14 +109,14 @@ index 0000000..fdeeb30
 +    paSize = paSize)))
 +
 +  // The semihosting responder is a host model
-+  // (DPI) that reads guest memory over its own TL client port.  It shares the
-+  // tile's port xbar with the core and the loader.  On Kaiwu-Tiny it polls the
++  // (DPI) that reads guest memory over its own TL client port. It shares the
++  // tile's port xbar with the core and the loader. On Kaiwu-Tiny it polls the
 +  // SRAM tohost mailbox (same protocol as the board host); on Kaiwu-Vast the
 +  // core still lifts the trap to a request/response wire pair.
 +  //
 +  // With one window per run mode the responder keeps a single window, the
 +  // bounding span of the loadable windows; the TileLink map remains the
-+  // authority on which addresses are actually backed.  On Kaiwu-Tiny the span
++  // authority on which addresses are actually backed. On Kaiwu-Tiny the span
 +  // is exactly the main SRAM; on Vast it covers the smon/hmon mode SRAMs.
 +  private val semiBase = loadWindows.map(_.base).min
 +  private val semiEnd = loadWindows.map(w => w.base + w.size).max
@@ -135,9 +134,9 @@ index 0000000..fdeeb30
 +  // tile in this tree): clients -> xbar -> visibilityNode -> identity -> port.
 +  val masterNode: TLOutwardNode = TLIdentityNode() := visibilityNode := portXbar
 +
-+  /** Slave port: the tile exposes no memory of its own.  Kaiwu-Tiny main
++  /** Slave port: the tile exposes no memory of its own. Kaiwu-Tiny main
 +    * memory (the 256 KiB SRAM) is a system-level TL slave on the memory bus,
-+    * not a tile-local port (`spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
++    * not a tile-local port (`spec/Kaiwu「核内地址空间划分（测试机约定）」`).*/
 +  val slaveNode: TLInwardNode = TLIdentityNode()
 +
 +  override lazy val module = new WumingTileModuleImp(this)
@@ -154,7 +153,7 @@ index 0000000..fdeeb30
 +  val resetVectorBits = outer.resetVectorSinkNode.bundle.getWidth
 +  // BaseTile itself only mixes in HasNonDiplomaticTileParameters; the
 +  // diplomatically-negotiated `paddrBits` lives in HasTileParameters, which is
-+  // not part of the tile class.  Read the negotiated bundle directly.
++  // not part of the tile class. Read the negotiated bundle directly.
 +  val paddrBits = p(TileVisibilityNodeKey).edges.out.head.bundle.addressBits
 +
 +  // Elaboration-time record of the negotiated physical address width, which is
@@ -171,7 +170,7 @@ index 0000000..fdeeb30
 +  val semi = outer.semi.module
 +
 +  // Architectural time base (`cfx_time` / `cfx_hart cycle`): a bus-side
-+  // `GewuTime` counter, not the core's own cycle.  The machine time source is
++  // `GewuTime` counter, not the core's own cycle. The machine time source is
 +  // the core cycle (`GewuTimeCoreCycle`); `WumingParams.timeTickSource` keeps
 +  // the divider alternative (`GewuTimeTickSource`), which no configuration
 +  // selects.
@@ -183,8 +182,8 @@ index 0000000..fdeeb30
 +  core.io.timeValue := timeGen.map(_.io.timeValue).getOrElse(0.U(64.W))
 +
 +  // cfx_pmem's byte mover: a tile-side `GewuPmem` on its own TileLink client.
-+  // The core only carries the register face's validated command and the
-+  // engine's status; it no longer instantiates or drives the DMA port.
++  // The core carries the register face's validated command and the engine's
++  // status; the tile-side engine owns the DMA port.
 +  require(pmemOut.isDefined == core.io.pmem.isDefined,
 +    "WumingTile: the cfx_pmem client and the core's command port must exist together")
 +  for ((tl, edge) <- pmemOut; port <- core.io.pmem) {
@@ -209,7 +208,7 @@ index 0000000..fdeeb30
 +  }
 +
 +  // Client-side handshake: the core drives a/d on both ports, the tile wires
-+  // are the bus side.  The two ports share no state, so a stalled data access
++  // are the bus side. The two ports share no state, so a stalled data access
 +  // leaves the fetch channel free to run.
 +  fetchTl.a.valid := core.io.imem.a.valid
 +  fetchTl.a.bits := core.io.imem.a.bits

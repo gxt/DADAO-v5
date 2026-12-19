@@ -1,18 +1,17 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
 new file mode 100644
-index 0000000..639d46a
+index 0000000..7199c33
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheRefill.scala
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,124 @@
 +// See LICENSE for license details.
 +//
 +// Line-fill engine of `GewuCache`: eight 8-byte `Get`s on the TileLink A
-+// channel, one line per fill (`CACHE-05` leaves the line size to the
-+// implementation; this machine uses 64 B).
++// channel, one line per fill; this machine uses 64 B lines.
 +//
 +// The engine owns its own A/D handshake; the enclosing cache arbitrates the
 +// channels between the fill and the write-back engine, so only one of them is
-+// active at a time.  The completed line is presented as a register (`io.line`)
++// active at a time. The completed line is presented as a register (`io.line`)
 +// together with a one-cycle `done` pulse, so the caller merges a store beat and
 +// writes the array without a combinational path back through the read output.
 +// A refused beat (`denied`/`corrupt`) fills nothing and reports the error.
@@ -23,12 +22,12 @@ index 0000000..639d46a
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLEdgeOut, TLBundleA, TLBundleD}
 +
-+/** Cache-line base (PA) of a fill request. */
++/** Cache-line base (PA) of a fill request.*/
 +class GewuCacheRefillReq extends Bundle {
 +  val base = UInt(64.W)
 +}
 +
-+/** One accepted D-channel beat of a line fill. */
++/** One accepted D-channel beat of a line fill.*/
 +class GewuCacheRefillBeat(p: GewuCacheGeometry) extends Bundle {
 +  val index = UInt(p.beatBits.W)
 +  val data = UInt(64.W)
@@ -42,13 +41,13 @@ index 0000000..639d46a
 +  private val addrBits = edge.bundle.addressBits
 +
 +  val io = IO(new Bundle {
-+    /** Cache-line base (PA), captured into the request register. */
++    /** Cache-line base (PA), captured into the request register.*/
 +    val start = Flipped(Decoupled(new GewuCacheRefillReq))
-+    /** One-cycle pulse; `bits` = a bus beat was refused. */
++    /** One-cycle pulse; `bits` = a bus beat was refused.*/
 +    val done = Output(Valid(Bool()))
-+    /** Line content of the finished fill. */
++    /** Line content of the finished fill.*/
 +    val line = Output(Vec(p.beats, UInt(64.W)))
-+    /** Streamed D-channel beat accepted this cycle. */
++    /** Streamed D-channel beat accepted this cycle.*/
 +    val beat = Output(Valid(new GewuCacheRefillBeat(p)))
 +    val busy = Output(Bool())
 +    val mem = new Bundle {

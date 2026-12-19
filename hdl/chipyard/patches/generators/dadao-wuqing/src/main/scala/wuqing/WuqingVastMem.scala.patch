@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala
 new file mode 100644
-index 0000000..88283e3
+index 0000000..ce21526
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingVastMem.scala
 @@ -0,0 +1,420 @@
@@ -8,7 +8,7 @@ index 0000000..88283e3
 +//
 +// Kaiwu-Vast data path for `wuqing`: address-class routing, PTW translation,
 +// the shared `GewuCache` data side, the PTW page-table cache port and the
-+// `cfx5` maintenance port.  The core-internal windows keep the Tiny direct
++// `cfx5` maintenance port. The core-internal windows keep the Tiny direct
 +// TileLink beat; translated beats use the cache (write-back / write-allocate)
 +// or a direct physical beat when the cache is disabled.
 +
@@ -204,7 +204,7 @@ index 0000000..88283e3
 +
 +  // ---- TileLink A/D arbiter ------------------------------------------------
 +  // One transaction at a time between the direct core beat and the auxiliary
-+  // master (D-cache fill/write-back, or the no-cache PTW beat).  The A owner
++  // master (D-cache fill/write-back, or the no-cache PTW beat). The A owner
 +  // is locked while the beat waits for `ready`, so the A payload is stable.
 +  val aLock = RegInit(0.U(2.W))
 +  val dOwner = RegInit(0.U(2.W))

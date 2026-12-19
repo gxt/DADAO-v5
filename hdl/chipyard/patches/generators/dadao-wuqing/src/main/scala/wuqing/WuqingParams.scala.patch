@@ -1,22 +1,17 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
 new file mode 100644
-index 0000000..955170d
+index 0000000..fa1ad94
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingParams.scala
-@@ -0,0 +1,557 @@
+@@ -0,0 +1,529 @@
 +// See LICENSE for license details.
 +//
-+// DADAO "wuqing" core parameters.
-+//
-+// `wuqing` is the sequential five-function-stage / single-issue core of
-+// `docs/core-wuqing-microarch.md` (ADR-0069 D2).  This file is the parameter
-+// face only: stage composition, the shared Minor/wuqing values of §1.3 and
-+// §7, the Tiny scope (no cache / no MMU, ADR-0069 D5) and the machine address
-+// map values the Gewu (cfx register file) profile needs.
-+//
-+// The values are the frozen specification initial values.  They are the RTL
-+// side of the Minor/wuqing same-source table (§7); changing one here without
-+// the matching specification change is an invariant violation.
++// DADAO "wuqing" core parameters (`docs/core-wuqing-microarch.md`).
++// Parameter face for the sequential five-function-stage / single-issue core:
++// stage composition, unit latencies, Tiny scope (no cache / no MMU) and the
++// machine address map values the Gewu (cfx register file) profile needs.
++// Values are the RTL side of the Minor/wuqing same-source table; changing one
++// without the matching specification change violates the invariant.
 +
 +package wuqing
 +
@@ -31,91 +26,80 @@ index 0000000..955170d
 +import gewu.{GewuCacheParams, GewuCfxParams, GewuCfxSpace, GewuHartParams, GewuParams, GewuPmemParams, GewuPtwParams, GewuTimeCoreCycle, GewuTimeParams, GewuTimeTickSource, GewuUartParams}
 +import wuming.common.LoadWindow
 +
-+/** DADAO `wuqing` core parameters (`docs/core-wuqing-microarch.md` §1.3).
++/** DADAO `wuqing` core parameters (`docs/core-wuqing-microarch.md`).
 +  *
-+  * `issueWidth` / `bpEnable` are the parameterised expansion points of
-+  * ADR-0069 D2: the first version is single-issue with the branch predictor
-+  * off, and a wider issue / a predictor are later parameter changes, not
-+  * structural rewrites.
-+  *
-+  * The multi-cycle unit latencies are the unit-internal delays.  The
-+  * issue-to-visible values in `docs/core-wuqing-microarch.md` §6.3/§7 are
-+  * measured on the trace config and include the WB commit / wbq drain offset.
-+  *
++  * Multi-cycle unit latencies are unit-internal delays.
 +  * `useVM` / `useCache` select the memory system: Tiny has neither the
 +  * translation window nor the L1 caches; Kaiwu-Vast enables the shared
 +  * `GewuPtw`/`GewuCache` path.
 +  */
 +case class WuqingParams(
-+  // ---- §1.3 parameter table ------------------------------------------------
-+  /** §7 S1: function-stage count (Frontend/ID/EX/MEM/WB).  Frontend contains
-+    * s0/s1/s2/fq and IBuf is the adjacent buffer (§1.2/§2.1); it is a
-+    * parameter so the same-source table can be checked from the dump. */
++  // ---- function/format parameters -----------------------------------------
++  /** Function-stage count (Frontend/ID/EX/MEM/WB); Frontend contains
++    * s0/s1/s2/fq and IBuf is the adjacent buffer.*/
 +  stages: Int = 5,
-+  /** Instructions issued per cycle; widening needs ID read ports and IBuf
-+    * dequeue width to grow with it (ADR-0069 D2). */
++  /** Instructions issued per cycle; widening requires ID read ports and IBuf
++    * dequeue width to grow with it.*/
 +  issueWidth: Int = 1,
-+  /** Branch predictor enable; off for the first version.  RAS is architectural
-+    * state and independent of this flag (§1.3). */
++  /** Branch predictor enable; RAS is architectural state, independent of this
++    * flag.*/
 +  bpEnable: Boolean = false,
-+  /** Outstanding fetch slots (`require(fetchBeats>=2)`): the wuqing front-end
-+    * structural parameter that covers the SRAM 4-cycle latency (S11 不同源,
-+    * `docs/core-wuqing-microarch.md` §7). */
++  /** Outstanding fetch slots (`require(fetchBeats>=2)`); covers the SRAM
++    * latency.*/
 +  fetchBeats: Int = 8,
-+  /** Fetch / memory bus beat width in bytes (same-source S10). */
++  /** Fetch / memory bus beat width in bytes.*/
 +  beatBytes: Int = 8,
-+  /** SRAM round-trip latency in cycles (same-source S8). */
++  /** SRAM round-trip latency in cycles.*/
 +  sramLatency: Int = 4,
-+  /** Interconnect latency parameter; wuqing RTL does not use it (S9 不同源,
-+    * `docs/core-wuqing-microarch.md` §7). */
++  /** Interconnect latency parameter; not used by wuqing RTL.*/
 +  xbarLatency: Int = 4,
-+  /** Write-back queue depth; `sbEntries = wbqDepth` (§5.2). */
++  /** Write-back queue depth; `sbEntries = wbqDepth`.*/
 +  wbqDepth: Int = 4,
-+  /** RegRAS slots (`ra1`-`ra63`, `spec/SimRISC-00 §2.4`). */
++  /** RegRAS slots (`ra1`-`ra63`, `spec/SimRISC-00`).*/
 +  rasDepth: Int = 63,
-+  // ---- multi-cycle unit latencies (§1.3 / §7 S13-S17) ---------------------
-+  /** 64-bit integer multiply latency. */
++  // ---- multi-cycle unit latencies -----------------------------------------
++  /** 64-bit integer multiply latency.*/
 +  mulLatency: Int = 9,
-+  /** 64-bit integer divide latency. */
++  /** 64-bit integer divide latency.*/
 +  divLatency: Int = 67,
-+  /** `ft` / `fo` divide and square-root latency. */
++  /** `ft` / `fo` divide and square-root latency.*/
 +  fpDivLatency: (Int, Int) = (32, 61),
-+  /** FP fused multiply-add latency. */
++  /** FP fused multiply-add latency.*/
 +  fmaLatency: Int = 13,
-+  /** `cfx2rd` / `cfx2rc` latency (same-source S17): measured `cfx2rd` gap
-+    * median on the trace config; production Tiny has no asynchronous source. */
++  /** `cfx2rd` / `cfx2rc` latency; measured `cfx2rd` gap median on the trace
++    * config.*/
 +  cfxLatency: Int = 12,
-+  /** Single load calibration (same-source S12): per-sample `first_write`
-+    * median of `ld.*` on the trace config. */
++  /** Single load latency: per-sample `first_write` median of `ld.*` on the
++    * trace config.*/
 +  ldLatency: Int = 10,
-+  /** §7 S18 block-transfer model `(per_element, per_beat, n_base)` for the MEM
++  /** Block-transfer model `(per_element, per_beat, n_base)` for the MEM
 +    * iterator: `stm` costs `1×N + 6×beats + 3` (8 B beats, narrow elements
-+    * packed); `ldm` adds 1 cycle of result-push path. */
++    * packed); `ldm` adds 1 cycle for result push.*/
 +  blockModel: (Int, Int, Int) = (1, 6, 3),
 +  // ---- single-cycle ID ----------------------------------------------------
 +  // ID is single-cycle apart from the explicit third-source read cycle.
-+  // ---- bypass / redirect design values (§5, §7 S4-S7) ---------------------
-+  /** Issue loads before the memory head; off (§7 S4). */
++  // ---- bypass / redirect values --------------------------------------------
++  /** Issue loads before the memory head; off.*/
 +  earlyMemIssue: Boolean = false,
-+  /** Redirect penalty in cycles (§5.4): measured control-transfer redirect
-+    * issue gap median; synchronous exception/escape adds the WB commit and
-+    * Gewu holding path (§5.5.1). */
++  /** Redirect penalty in cycles: measured control-transfer redirect issue gap
++    * median; synchronous exception/escape adds the WB commit and Gewu holding
++    * path.*/
 +  redirectPenalty: Int = 12,
-+  /** WB-to-ID bypass latency in cycles (§5.1): a dependent consumer issues
-+    * one cycle after the producer's write-port drain. */
++  /** WB-to-ID bypass latency in cycles: a dependent consumer issues one cycle
++    * after the producer's write-port drain.*/
 +  wbToIdBypass: Int = 1,
-+  /** EX/MEM-to-EX bypass; off (§5.1). */
++  /** EX/MEM-to-EX bypass; off.*/
 +  memToExBypass: Boolean = false,
 +  // ---- memory system -------------------------------------------------------
-+  /** Translation window enable (`cfx_ptw`, `contract-tlb`). */
++  /** Translation window enable (`cfx_ptw`, `contract-tlb`).*/
 +  useVM: Boolean = false,
-+  /** I/D L1 cache enable (`cfx_cache`, `contract-cache`). */
++  /** I/D L1 cache enable (`cfx_cache`, `contract-cache`).*/
 +  useCache: Boolean = false,
 +  // ---- machine address map for the Gewu profile (no defaults) -------------
-+  /** hmon SRAM base/size (cfx_hmon's vector/space anchor). */
++  /** hmon SRAM base/size (cfx_hmon's vector/space anchor).*/
 +  hmonBase: Option[BigInt] = None,
 +  hmonSize: Option[BigInt] = None,
-+  /** BootROM base/size (cfx_power's vector/space anchor). */
++  /** BootROM base/size (cfx_power's vector/space anchor).*/
 +  bootromBase: Option[BigInt] = None,
 +  bootromSize: Option[BigInt] = None,
 +  // ---- Kaiwu-Vast core-internal windows (no defaults) ---------------------
@@ -133,38 +117,36 @@ index 0000000..955170d
 +  uartSize: Option[BigInt] = None,
 +  timeBase: Option[BigInt] = None,
 +  timeSize: Option[BigInt] = None,
-+  /** cfx_power's 8 KiB SRAM second block (Vast only). */
++  /** cfx_power's 8 KiB SRAM second block (Vast only).*/
 +  powerBase: Option[BigInt] = None,
 +  powerSize: Option[BigInt] = None,
 +  /** `cfx_time` tick source (`GewuTime` counter): the machine time source is
 +    * `GewuTimeCoreCycle`; `GewuTimeDivider(n)` is an alternative, not selected
-+    * by any configuration. */
++    * by any configuration.*/
 +  timeTickSource: GewuTimeTickSource = GewuTimeCoreCycle,
-+  /** Vast direct semihosting answer channel (`contract-semihosting`). */
++  /** Vast direct semihosting answer channel (`contract-semihosting`).*/
 +  semiHostDirect: Boolean = false,
-+  // ---- application-load + semihosting contract (T2a: wuming reuse) --------
-+  /** Loadable windows with their fixed entries (`WumingLoadMemParams`).  No
++  // ---- application-load + semihosting contract ----------------------------
++  /** Loadable windows with their fixed entries (`WumingLoadMemParams`). No
 +    * default: an absent table is an elaboration error, never a silently
-+    * mis-placed load (`spec/Kaiwu「加载与 bootrom」`). */
++    * mis-placed load (`spec/Kaiwu「加载与 bootrom」`).*/
 +  loadWindows: Option[Seq[LoadWindow]] = None,
-+  /** Windows the host loader must never write (BootROM, monitor SRAM). */
++  /** Windows the host loader must never write (BootROM, monitor SRAM).*/
 +  loadReadOnly: Option[Seq[(BigInt, BigInt)]] = None,
 +  /** Simulation tohost/fromhost mailbox `(tohost, fromhost)` for the harness
-+    * semihosting responder; `None` selects the direct answer channel. */
++    * semihosting responder; `None` selects the direct answer channel.*/
 +  semiMailbox: Option[(BigInt, BigInt)] = None,
-+  /** Physical-memory window for a translating machine; Tiny has none. */
++  /** Physical-memory window for a translating machine; Tiny has none.*/
 +  paRamBase: Option[BigInt] = None,
 +  paRamSize: Option[BigInt] = None,
 +  /** Simulation/test profile only: add `cfx_hart` + the shared Gewu
 +    * `hart` face so the asynchronous `intr.valid/ack/vector` boundary and its
-+    * timer source can be exercised on Tiny (no async source in production). */
++    * timer source can be exercised on Tiny (no async source in production).*/
 +  asyncIntrProfile: Boolean = false,
 +  // ---- simulation-only observability --------------------------------------
 +  /** Compile in the per-instruction field trace (`pc/insn/dst/val/exc`,
-+    * `idl/docs/trace-format.md`): a shadow register file, a shadow RAS and the
-+    * trace printfs.  Production configs keep this false, so no shadow state
-+    * exists in the FPGA flow; the trace build prints only with
-+    * `+trace-field=1`. */
++    * `idl/docs/trace-format.md`); production configs keep this false. Prints
++    * only with `+trace-field=1`.*/
 +  traceField: Boolean = false,
 +  // ---- tile basics ---------------------------------------------------------
 +  xLen: Int = 64,
@@ -190,9 +172,7 @@ index 0000000..955170d
 +    "WuqingParams: the L1 cache path requires the translation window")
 +}
 +
-+/** The `cfxha` values this machine implements (`DADAO-12`「cg7 - …」).
-+  * Tiny has only the two cfx the wuming Tiny profile has: the monitor
-+  * (`cfx_hmon`, cfx3) and the reset ROM (`cfx_power`, cfx63). */
++/** The `cfxha` values this machine implements (`DADAO-12`「cg7 - 核芯功能扩展配置与暂存寄存器」).*/
 +object WuqingCfxHa {
 +  val umon: Int = 0
 +  val smon: Int = 2
@@ -206,17 +186,9 @@ index 0000000..955170d
 +  val power: Int = 63
 +}
 +
-+/** Build the `gewu` parameters of the Tiny machine.
-+  *
-+  * `gewu` carries no machine constant (ADR-0053 D5), so the whole cfx profile
-+  * is injected here from the machine address map.  There is deliberately no
-+  * default for an address: an absent base is an elaboration error instead of a
-+  * silently misplaced vector.
-+  *
-+  * The two source-mask reset values are the Tiny profile's
-+  * (`WumingGewuParams` / `ADR-0045` D4): hmon allows cfx_power and itself,
-+  * cfx_power allows itself only; the self bit is ignored by hardware.
-+  */
++/** Build the `gewu` parameters from the machine address map; all bases are
++  * required. Source-mask reset values: hmon allows cfx_power and itself,
++  * cfx_power allows cfx_power only (self bit ignored by hardware).*/
 +object WuqingGewuParams {
 +  private def required[A](opt: Option[A], what: String): A = opt.getOrElse(
 +    throw new IllegalArgumentException(
@@ -225,7 +197,7 @@ index 0000000..955170d
 +  private val maskInitHmon = BigInt("7ffffffffffffff7", 16)
 +  private val maskInitCfx = BigInt("fffffffffffffff7", 16)
 +  private val timeFreqHz = BigInt(1000000000)
-+  /** Memory-window-top umon reserved area (VA, not a cfx SRAM). */
++  /** Memory-window-top umon reserved area (VA, not a cfx SRAM).*/
 +  private val umonVectorBase = BigInt("03ff00000000", 16)
 +
 +  def apply(p: WuqingParams): GewuParams = GewuParams(
@@ -434,9 +406,9 @@ index 0000000..955170d
 +    timeTickSource = timeTickSource)
 +}
 +
-+/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`.  The core
++/** Wiring-only adapter: `TileParams.core` is typed `CoreParams`. The core
 +  * never reads it (see `WumingCompatCoreParams` for the same pattern); every
-+  * RISC-V field is a neutral placeholder, not an ISA description. */
++  * RISC-V field is a neutral placeholder, not an ISA description.*/
 +private[wuqing] case class WuqingCompatCoreParams(w: WuqingParams) extends CoreParams {
 +  val bootFreqHz = w.bootFreqHz
 +  val xLen = w.xLen
@@ -510,7 +482,7 @@ index 0000000..955170d
 +
 +  /** A CLINT-less / PLIC-less machine places the (constant) interrupt
 +    * synchronisers in the tile's own clock domain instead of the absent
-+    * device domains (same rule as `WumingTileAttachParams`). */
++    * device domains (same rule as `WumingTileAttachParams`).*/
 +  override def connectInterrupts(domain: TilePRCIDomain[TileType],
 +                                 context: TileContextType): Unit = {
 +    implicit val p: Parameters = context.p
@@ -546,7 +518,7 @@ index 0000000..955170d
 +  }
 +}
 +
-+/** Attach `n` wuqing tiles to the subsystem (single-core for now). */
++/** Attach `n` wuqing tiles to the subsystem (single-core for now).*/
 +class WithNWuqingTiles(n: Int = 1, wuqingParams: WuqingParams = WuqingParams())
 +    extends Config((site, here, up) => {
 +  case TilesLocated(InSubsystem) =>

@@ -1,18 +1,18 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
 new file mode 100644
-index 0000000..dc1f6cb
+index 0000000..f0b2af7
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCache.scala
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,624 @@
 +// See LICENSE for license details.
 +//
-+// DADAO first-level cache (`contract-cache` CACHE-01…CACHE-30).
++// DADAO first-level cache (`contract-cache`).
 +//
 +// Geometry: `sets` groups x `ways` ways x 64 B lines (default 128 x 8 x 64 B =
-+// 64 KiB per side).  A request is one 8-byte beat; the group index comes from
++// 64 KiB per side). A request is one 8-byte beat; the group index comes from
 +// the virtual page offset (VPO = PPO) and the tag is physical, so the arrays
-+// are indexed before the tag is known while the comparison stays PA-keyed
-+// (CACHE-02).  `indexBits + offsetBits < 16` keeps the group index and line
++// are indexed before the tag is known while the comparison stays PA-keyed.
++// `indexBits + offsetBits < 16` keeps the group index and line
 +// offset inside one 64 KiB page: VPO indexing introduces neither aliasing nor
 +// an ASID dependence.
 +//
@@ -20,14 +20,13 @@ index 0000000..dc1f6cb
 +// SRAM indexed by set (all ways at one address); the eight data banks are
 +// synchronous SRAMs indexed by set with one 64-bit word per way; valid/dirty
 +// are packed bitmaps; replacement is RocketChip `TrueLRU` (triangular matrix)
-+// per set.  No ECC, atomics, coherence states or probes are implemented
-+// because the contract has none of them.
++// per set. No ECC, atomics, coherence states or probes (`contract-cache`).
 +//
 +// Pipeline: a request accepted in s0 issues the tag/data SRAM read; s1
 +// compares tags, selects the way/beat and returns a hit (registered response,
 +// s2); a miss runs the refill/write-back engines and then responds from the
-+// same response register.  Hit latency is therefore 2 cycles from request
-+// acceptance to response.  A store hit writes the merged beat into its data
++// same response register. Hit latency is therefore 2 cycles from request
++// acceptance to response. A store hit writes the merged beat into its data
 +// bank in s1 (one read port for lookups and one write port for store/fill).
 +// A fill buffers the D-channel beats in `GewuCacheRefill` and commits the
 +// completed line and tag/valid state together; a failed fill leaves the
@@ -36,10 +35,10 @@ index 0000000..dc1f6cb
 +// One `GewuCache` instance per side; the side is a parameter set and never a
 +// code branch:
 +//
-+//   data side      `writeBack = true, withDirty = true`: write-back and
-+//                  write-allocate, one dirty bit per line.
-+//   instruction    `readOnly = true`: no dirty bit, no write path, no Put on
-+//                  the bus.
++// data side `writeBack = true, withDirty = true`: write-back and
++// write-allocate, one dirty bit per line.
++// instruction `readOnly = true`: no dirty bit, no write path, no Put on
++// the bus.
 +//
 +// The walker uses the second request port (`io.ptw`); the `cfx5` maintenance
 +// port (`io.maint`) keeps the synchronous completion pulse and `error`/
@@ -52,20 +51,20 @@ index 0000000..dc1f6cb
 +import freechips.rocketchip.tilelink.{TLBundle, TLEdgeOut}
 +import freechips.rocketchip.util.{DescribedSRAM, TrueLRU}
 +
-+/** Cache geometry, write policy and port count. */
++/** Cache geometry, write policy and port count.*/
 +case class GewuCacheGeometry(
-+  /** Groups (sets).  The group index is `VPO[indexBits+offsetBits-1:offsetBits]`;
++  /** Groups (sets). The group index is `VPO[indexBits+offsetBits-1:offsetBits]`;
 +    * `indexBits + offsetBits < 16` keeps every index and line offset inside one
-+    * 64 KiB page (no VIPT alias). */
++    * 64 KiB page (no VIPT alias).*/
 +  sets: Int = 128,
 +  ways: Int = 8,
 +  lineBytes: Int = 64,
 +  /** `true` = write-back: a dirty victim is written back and a write hit stays
-+    * in the line. */
++    * in the line.*/
 +  writeBack: Boolean = true,
-+  /** `true` = maintain a dirty bit per line. */
++  /** `true` = maintain a dirty bit per line.*/
 +  withDirty: Boolean = true,
-+  /** `true` = the instruction side: no dirty bit, no write path and no Put. */
++  /** `true` = the instruction side: no dirty bit, no write path and no Put.*/
 +  readOnly: Boolean = false,
 +  readPorts: Int = 1,
 +  writePorts: Int = 1,
@@ -89,29 +88,29 @@ index 0000000..dc1f6cb
 +  val offsetBits: Int = log2Ceil(lineBytes)
 +  val beatBits: Int = log2Ceil(beats)
 +  val wayBits: Int = math.max(1, log2Ceil(ways))
-+  /** Physical tag width: the full 56-bit PA (`CACHE-18`). */
++  /** Physical tag width: the full 56-bit PA. */
 +  val tagBits: Int = 56 - indexBits - offsetBits
 +  val bitCount: Int = sets * ways
 +  require(indexBits + offsetBits < 16,
 +    "GewuCache: line offset and group index must fit inside a 64 KiB page")
 +}
 +
-+/** One cache line's tag state exposed to the cache and maintenance engines. */
++/** One cache line's tag state exposed to the cache and maintenance engines.*/
 +class GewuCacheTag(tagBits: Int, withDirty: Boolean) extends Bundle {
 +  val valid = Bool()
 +  val dirty = if (withDirty) Some(Bool()) else None
 +  val tag = UInt(tagBits.W)
 +}
 +
-+/** One 8-byte-beat cache request. */
++/** One 8-byte-beat cache request.*/
 +class GewuCacheRequest extends Bundle {
 +  val addr = UInt(64.W)
 +  val vaddr = UInt(64.W)
 +  val write = Bool()
 +  /** Address-ordered beat (byte 0 of the address is the most significant
-+    * byte), only used for a write. */
++    * byte), only used for a write.*/
 +  val wdata = UInt(64.W)
-+  /** Byte enable: bit i = the byte at address offset i. */
++  /** Byte enable: bit i = the byte at address offset i.*/
 +  val wmask = UInt(8.W)
 +}
 +
@@ -120,7 +119,7 @@ index 0000000..dc1f6cb
 +  val error = Bool()
 +}
 +
-+/** One entry of the request pipeline. */
++/** One entry of the request pipeline.*/
 +class GewuCacheStageReq extends Bundle {
 +  val addr = UInt(64.W)
 +  val vaddr = UInt(64.W)
@@ -130,7 +129,7 @@ index 0000000..dc1f6cb
 +  val requester = Bool()
 +}
 +
-+/** Internal maintenance command (`cfx5`; `CACHE-09`). */
++/** Internal maintenance command (`cfx5`). */
 +class GewuCacheMaintCmd extends Bundle {
 +  val op = UInt(2.W)
 +  val scope = UInt(2.W)
@@ -139,19 +138,19 @@ index 0000000..dc1f6cb
 +}
 +
 +object GewuCacheRules {
-+  /** Turn a little-endian TileLink beat into the address-ordered form. */
++  /** Turn a little-endian TileLink beat into the address-ordered form.*/
 +  def addressOrder(value: UInt): UInt =
 +    Cat((0 until 8).map(i => value(8 * i + 7, 8 * i)))
 +
-+  /** The inverse, for a beat that goes on the bus. */
++  /** The inverse, for a beat that goes on the bus.*/
 +  def laneOrder(value: UInt): UInt =
 +    Cat((0 until 8).reverse.map(i => value(63 - 8 * i, 56 - 8 * i)))
 +
-+  /** Group index: the page offset's high bits, identical for VA and PA. */
++  /** Group index: the page offset's high bits, identical for VA and PA.*/
 +  def indexOf(p: GewuCacheGeometry, a: UInt): UInt =
 +    a(p.indexBits + p.offsetBits - 1, p.offsetBits)
 +
-+  /** Tag: `PA[55:index+offset]`. */
++  /** Tag: `PA[55:index+offset]`.*/
 +  def tagOf(p: GewuCacheGeometry, a: UInt): UInt =
 +    a(55, p.indexBits + p.offsetBits)
 +
@@ -161,7 +160,7 @@ index 0000000..dc1f6cb
 +    Cat(a(55, p.offsetBits), 0.U(p.offsetBits.W))
 +}
 +
-+/** RocketChip-shaped tag/data SRAMs, metadata bitmaps and TrueLRU state. */
++/** RocketChip-shaped tag/data SRAMs, metadata bitmaps and TrueLRU state.*/
 +class GewuCacheArray(p: GewuCacheGeometry) extends Module {
 +  require(p.beats == 8, "GewuCacheArray: line is eight 64-bit beats")
 +
@@ -172,9 +171,9 @@ index 0000000..dc1f6cb
 +      val tags = Output(Vec(p.ways, new GewuCacheTag(p.tagBits, p.withDirty)))
 +      val lines = Output(Vec(p.ways, Vec(p.beats, UInt(64.W))))
 +    }
-+    /** Single data-array write port.  `beatMask` selects the beat banks
++    /** Single data-array write port. `beatMask` selects the beat banks
 +      * written (`lines(b)` is the value for bank b): a store hit asserts one
-+      * bit, a fill commit asserts every bit. */
++      * bit, a fill commit asserts every bit.*/
 +    val write = new Bundle {
 +      val en = Input(Bool())
 +      val set = Input(UInt(p.indexBits.W))
@@ -182,7 +181,7 @@ index 0000000..dc1f6cb
 +      val beatMask = Input(UInt(p.beats.W))
 +      val lines = Input(Vec(p.beats, UInt(64.W)))
 +    }
-+    /** Tag/valid/dirty update (fill or maintenance). */
++    /** Tag/valid/dirty update (fill or maintenance).*/
 +    val tagWrite = new Bundle {
 +      val en = Input(Bool())
 +      val set = Input(UInt(p.indexBits.W))
@@ -191,7 +190,7 @@ index 0000000..dc1f6cb
 +      val dirty = Input(Bool())
 +      val tag = Input(UInt(p.tagBits.W))
 +    }
-+    /** Replacement touch on a hit or fill. */
++    /** Replacement touch on a hit or fill.*/
 +    val touch = new Bundle {
 +      val en = Input(Bool())
 +      val set = Input(UInt(p.indexBits.W))
@@ -209,7 +208,7 @@ index 0000000..dc1f6cb
 +  private def bitIndex(set: UInt, way: UInt): UInt = Cat(way, set)
 +
 +  /** Per-set valid/dirty bitmaps and TrueLRU state; the tag and data SRAMs
-+    * above are the only storage for tags and line data. */
++    * above are the only storage for tags and line data.*/
 +  private val validBits = RegInit(0.U(p.bitCount.W))
 +  private val dirtyBits =
 +    if (p.withDirty) Some(RegInit(0.U(p.bitCount.W))) else None
@@ -299,7 +298,7 @@ index 0000000..dc1f6cb
 +  io.victim.tag := Mux(anyInvalid, 0.U, tagRdata(victimWay))
 +}
 +
-+/** Cache request path, refill/write-back engines and maintenance arbitration. */
++/** Cache request path, refill/write-back engines and maintenance arbitration.*/
 +class GewuCache(
 +  params: GewuCacheGeometry,
 +  edge: TLEdgeOut,
@@ -314,24 +313,24 @@ index 0000000..dc1f6cb
 +  private val tag = s"GewuCache[${p.label}]"
 +
 +  val io = IO(new Bundle {
-+    /** Core data/instruction path (translated physical address + its VA). */
++    /** Core data/instruction path (translated physical address + its VA).*/
 +    val core = new Bundle {
 +      val req = Flipped(Decoupled(new GewuCacheRequest))
 +      val resp = Valid(new GewuCacheResponse)
 +    }
-+    /** Page-table walker port: PTE reads and A/D read-modify-writes. */
++    /** Page-table walker port: PTE reads and A/D read-modify-writes.*/
 +    val ptw = new Bundle {
 +      val req = Flipped(Decoupled(new GewuCacheRequest))
 +      val resp = Valid(new GewuCacheResponse)
 +    }
-+    /** Maintenance command from `cfx5` (`CACHE-19`/`CACHE-20`/`CACHE-24`). */
++    /** Maintenance command from `cfx5`. */
 +    val maint = new Bundle {
 +      val cmd = Flipped(Decoupled(new GewuCacheMaintCmd))
 +      val done = Output(Bool())
 +      val error = Output(Bool())
 +      val errorAddr = Output(UInt(64.W))
 +    }
-+    /** The memory-side TileLink master. */
++    /** The memory-side TileLink master.*/
 +    val tl = new TLBundle(edge.bundle)
 +  })
 +

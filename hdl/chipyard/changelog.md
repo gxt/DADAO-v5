@@ -694,6 +694,11 @@
 
 ## M24
 
+- **2026-12-19 `m24-chipyard-013`**
+  - 摘要：**RTL 注释清理（语义零变化）**：`dadao-gewu`（12）、`dadao-wuming`（15）、`dadao-wuqing`（18）与 chipyard 硬件配置 `DadaoConfigs`/`WumingConfigs`/`WuqingConfigs`（3）共 48 个 Scala 源文件按 `AGENTS.md`「注释与出处」清理论证型/历史型/辩解型长注释、`ADR-xxxx Dn` 决策点引用、`§` 数字章节引用、issue/任务编号与日期，保留外部契约/规范名称指针、不变量/前后置条件、非显然硬件/ABI/端序/对齐约束、踩坑事实与许可；仅改注释，去注释后代码流与基线逐文件零差异。补丁由私有源树 `make_patch` 重导出（48 份 `.scala.patch`），`series` 不变、版本未升。
+  - 摘要：**验证**：私有源树 `WumingTinyConfig`/`WumingVastConfig` `make verilog` 均 rc=0、`%Error` 0；运行期证据目录内的 `run.sh` 代码流比对 `code_diff=0`、注释审计 0 命中、注入注释与代码行反例均 FAIL 且 `cp`+md5 还原后回绿；`check-patch-tree`（私有源根）/`--source-state`/`make_patch` 幂等/L1 门控均 rc=0（`make check` 共享源未重放为既有基线红）。
+  - 执行者：engineer
+
 - **2026-12-19 `m24-chipyard-012`**
   - 摘要：**页表物理访问失败统一按 `PTWFAULT` + `cfx_ptw cg8 rc4` bit15 `PTWACCERR` 报告**（复审 #24、`DADAO-12` `cfx_ptw` 节/`contract-tlb` TLB-16/TLB-33）。`GewuWalker` 的 L1/L2 PTE 物理地址越出 PA RAM/BootROM 窗口与 PTE 读返回 `memRespError` 四处分支改为 `detail = GewuPtwDetail.bit(PTWACCERR)`、`cause_info` = 失败 PTE 物理地址（`addrReg`，不再用访问 VA）；`WumingCore` 删除 walker `detail === 0` → `enterMemFault` 的 CFXMEM 特例，PTW 故障统一走 `enterPtwFault`，并对 walker fault 的 detail=0 加断言；`GewuFile`/`GewuPtw`/`GewuWalker`/`WumingCore` 涉此路径的 `ADR-0062 D3`/plain CFXMEM 论证注释删除或改为契约事实。补丁由私有源树 `make_patch` 重导出，`series` 不变、版本未升。
   - 摘要：**验证**：`tdd/arch/ptw/ptw_sig.S` 新增 `PTW_CASE=26/27`（L1/L2 页表 PTE PA 越窗，`cause_info` = PTE PA）与 `check_ptw_acc_rtl.py`；新增 `hdl/tools/chipyard/gewu_ptw/` 单元 RTL 台覆盖 L1/L2 越窗与 L1/L2 PTE 读错误（`memRespError`）及有效叶/缺页对照。私有源树 Vast 重建与单元台均通过；回归 `arch-ptw-006/007/009/010/011/013`；注入旧 `detail=0`+`info=VA` 行为重建后单元台与全片探针均红，`cp`+md5 还原重建回绿。

@@ -1,34 +1,29 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
 new file mode 100644
-index 0000000..fb32c2a
+index 0000000..a861c57
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingExecute.scala
-@@ -0,0 +1,750 @@
+@@ -0,0 +1,729 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` EX stage,
-+// `docs/core-wuqing-microarch.md` §2.5 / §5.4 / §5.5.
++// DADAO `wuqing` EX stage (`docs/core-wuqing-microarch.md`).
 +//
 +// EX is combinational: it consumes the ID->EX register and produces the
-+// EX->MEM register.  It owns
++// EX->MEM register. It owns
 +//
-+//   * the integer ALU (add/sub/logic/compare/shift/rotate/bit ops/extend),
-+//   * the address generation `rb[47:0] + imms12` (and the block forms),
-+//   * the control-transfer target (`ip + (imms<<2)` / `rbHA + rdHB + (imms<<2)`),
-+//   * the eight condition codes (`spec/SimRISC-00 §3.2`),
-+//   * the RAS push/pop legality decision (`spec/SimRISC-00 §2.4.1-2.4.2`),
-+//   * the MALIGN check (the only exception test that needs an operand value).
++// * the integer ALU (add/sub/logic/compare/shift/rotate/bit ops/extend),
++// * address generation `rb[47:0] + imms12` (and block forms),
++// * control-transfer target (`ip + (imms<<2)` / `rbHA + rdHB + (imms<<2)`),
++// * the eight condition codes (`spec/SimRISC-00`),
++// * the RAS push/pop legality decision (`spec/SimRISC-00`),
++// * the MALIGN check (the only exception test that needs an operand value).
 +//
-+// The ILLI legality OR-tree itself lives in `WuqingLaw` and is evaluated in ID:
-+// none of its terms reads an operand value, so it is registered as
-+// `id2ex.lawIll` instead of sitting in front of the MEM fault dispatch and the
-+// MDU kill in the EX cycle.
-+//
-+// It does **not** write architectural state: the RAS and the register file are
-+// updated in WB, so an exception detected later (MEM) leaves them untouched.
-+// Multi-cycle units (`mul/div/fp`) are the `030` task; their decode classes are
-+// carried through but produce no result here (KNOWN-GAP, not a silent wrong
-+// value).
++// The ILLI legality OR-tree lives in `WuqingLaw` and is evaluated in ID: none
++// of its terms reads an operand value, so it is registered as `id2ex.lawIll`.
++// EX does not write architectural state: the RAS and register file are updated
++// in WB, so an exception detected later (MEM) leaves them untouched.
++// Multi-cycle units (`mul/div/fp`) run in `WuqingMdu`; their decode classes
++// are carried through but produce no result here.
 +
 +package wuqing
 +
@@ -37,7 +32,7 @@ index 0000000..fb32c2a
 +import wuming.common.WumingRoundMode
 +import freechips.rocketchip.util.PlusArg
 +
-+/** Exception cause bits (`DADAO-12`「cg4」/`contract-see`: one-hot low wyde). */
++/** Exception cause bits (`DADAO-12`「cg4」/`contract-see`: one-hot low wyde).*/
 +object WuqingExc {
 +  val NONE = 0
 +  val CFXTRAP = 1 << 0
@@ -54,31 +49,24 @@ index 0000000..fb32c2a
 +  val PTWFAULT = 1 << 15
 +}
 +
-+/** RAS operation carried EX -> MEM -> WB; WB applies it at commit. */
++/** RAS operation carried EX -> MEM -> WB; WB applies it at commit.*/
 +object WuqingRasOp {
 +  val NONE = 0
 +  val PUSH = 1
 +  val FOLD = 2
 +  val FOLDDEC = 3
 +  val POP = 4
-+  /** C3b: spill the oldest entry, `MRPTR -= 8`, push the new top. */
++  /** C3b: spill the oldest entry, `MRPTR -= 8`, push the new top.*/
 +  val SPILLPUSH = 5
-+  /** D4b: the MemRAS entry becomes the new top (`RACNT = 1`, `MRPTR += 8`). */
++  /** D4b: the MemRAS entry becomes the new top (`RACNT = 1`, `MRPTR += 8`).*/
 +  val SETTOP = 6
 +}
 +
 +/** ILLI legality of one instruction.
-+  *
-+  * Every term reads the decode control package, the FP form decode and the
-+  * immediate: register *indices* and immediate fields, never an operand
-+  * value.  The tree is therefore evaluated in the ID operand-read cycle and
-+  * registered as `id2ex.lawIll`.
-+  *
-+  * It used to be built inside the EX combinational block.  At 100 MHz that put
-+  * `id2ex_ctrl_dst0 -> legality OR-tree -> cause -> MEM fault dispatch` (the
-+  * `mem/res_redirectTarget` result) on one 12.4 ns path, every top-100 path starting at a
-+  * destination-index register.  Nothing about the check needs the EX
-+  * operand values; only MALIGN does, and that one stays in EX.
++  * Every term reads decode fields and immediate bits: register indices and
++  * immediate fields, never an operand value. Evaluated in the ID operand-read
++  * cycle and registered as `id2ex.lawIll`; only MALIGN needs an operand value
++  * and stays in EX.
 +  */
 +object WuqingLaw {
 +  def ill(c: WuqingCtrl, inst: UInt, fpInfo: WuqingFpInfo): Bool = {
@@ -155,7 +143,7 @@ index 0000000..fb32c2a
 +    val revS = MuxLookup(c.opWidth, 64.U)(Seq(
 +      0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
 +    val revIll = c.alu === WuqingAlu.REV.U && !(revKOnehot && revK < revS)
-+    // `spec/SimRISC-11 §1`: reserved cfx are 6-14, 16-31, 34-60.  A
++    // `spec/SimRISC-11`: reserved cfx are 6-14, 16-31, 34-60. A
 +    // non-reserved but unimplemented cfx is CFXREG (not ILLI).
 +    val cfxReserved = c.cfx =/= WuqingCfx.NONE.U &&
 +      ((c.cfxHa >= 6.U && c.cfxHa <= 14.U) ||
@@ -173,7 +161,7 @@ index 0000000..fb32c2a
 +      c.srcAGrp === d0g && c.srcAIdx < (d0 +& blkCount) &&
 +      d0 < (c.srcAIdx +& blkCount)
 +
-+    // Multi-cycle (FP) forms.  The rounding-direction field is a pure
++    // Multi-cycle (FP) forms. The rounding-direction field is a pure
 +    // `immu6` test (`WumingRoundMode.fromOneHot`'s legality bit does not read
 +    // the FCSR; only the chosen direction does).
 +    val isFp = c.alu >= WuqingAlu.FADD.U && c.alu <= WuqingAlu.FMA.U
@@ -200,27 +188,26 @@ index 0000000..fb32c2a
 +class WuqingExecuteIO extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingIdToEx))
 +  val out = Decoupled(new WuqingExToMem)
-+  /** Multi-cycle issue (mul/div/rem/fp/fpSlow/FMA); `030` replaces the 029
-+    * "explicit ILLI" placeholder. */
++  /** Multi-cycle issue (mul/div/rem/fp/fpSlow/FMA).*/
 +  val mc = Decoupled(new WuqingMcIssue)
-+  /** `rf0[33:32]` (the dynamic rounding direction). */
++  /** `rf0[33:32]` (the dynamic rounding direction).*/
 +  val fcsrMode = Input(UInt(2.W))
-+  /** An FP op is in flight (`rf0` is implicitly busy). */
++  /** An FP op is in flight (`rf0` is implicitly busy).*/
 +  val fpBusy = Input(Bool())
-+  /** A normal `rf0` write is in MEM / in the write-back queue. */
++  /** A normal `rf0` write is in MEM / in the write-back queue.*/
 +  val rf0InFlight = Input(Bool())
-+  /** Multi-cycle destination busy bits (WAW interlock). */
++  /** Multi-cycle destination busy bits (WAW interlock).*/
 +  val sbDst0Busy = Input(Bool())
 +  val sbDst1Busy = Input(Bool())
-+  /** This firing instruction sets a scoreboard busy bit (one ID bubble). */
++  /** This firing instruction sets a scoreboard busy bit (one ID bubble).*/
 +  val sbSet = Output(Bool())
 +  /** An older pipeline instruction has not yet committed at WB; multi-cycle
-+    * launch waits so retirement order stays program order. */
++    * launch waits so retirement order stays program order.*/
 +  val mcOlderBusy = Input(Bool())
 +  /** Registered EX result of the older id2ex instruction (EX-tier delayed
-+    * bypass value; `ex2mem.res0`). */
++    * bypass value; `ex2mem.res0`).*/
 +  val fwdExData = Input(UInt(64.W))
-+  /** This instruction writes `rf0` (normal path: FCSR serialisation). */
++  /** This instruction writes `rf0` (normal path: FCSR serialisation).*/
 +  val rf0Write = Output(Bool())
 +  // RAS state (architectural state lives in WuqingRas, updated by WB)
 +  val rasTop = Input(UInt(64.W))
@@ -249,7 +236,7 @@ index 0000000..fb32c2a
 +    c.cfx === WuqingCfx.TRAP.U && c.cfxHa === 3.U &&
 +      in.inst(17, 8) === "h3ff".U(10.W)
 +  else false.B
-+  // Immediate generation lives in EX (the ID stage no longer assembles one).
++  // Immediate generation lives in EX.
 +  val imm = WuqingDecode.imm(in.inst, c)
 +  val srcA = Mux(in.byPassExA, io.fwdExData, in.srcA)
 +  val srcB = Mux(in.byPassExB, io.fwdExData, in.srcB)
@@ -259,11 +246,11 @@ index 0000000..fb32c2a
 +  // ---- width helpers -------------------------------------------------------
 +  val widthBits = MuxLookup(c.opWidth, 64.U)(Seq(
 +    0.U -> 8.U, 1.U -> 16.U, 2.U -> 32.U, 3.U -> 64.U))
-+  /** Mask of a `bits`-wide value. */
++  /** Mask of a `bits`-wide value.*/
 +  def widthMask(bits: UInt): UInt =
 +    ((1.U(65.W) << bits)(63, 0)) - 1.U
 +  val mask = widthMask(widthBits)
-+  /** Value semantics: truncate to `bits`, then sign- or zero-extend to 64. */
++  /** Value semantics: truncate to `bits`, then sign- or zero-extend to 64.*/
 +  def extWidth(v: UInt, bits: UInt, signed: Bool): UInt = {
 +    val m = widthMask(bits)
 +    val trunc = v & m
@@ -273,15 +260,15 @@ index 0000000..fb32c2a
 +
 +  // ---- operand selection ---------------------------------------------------
 +  val srcBValid = c.srcBValid
-+  /** Second ALU operand: the second source, or the immediate when absent. */
++  /** Second ALU operand: the second source, or the immediate when absent.*/
 +  val aluB = Mux(srcBValid, srcB, imm)
 +  val shiftSrc = Mux(srcBValid, srcB, imm)
 +
 +  // ---- shift / rotate ------------------------------------------------------
 +  // `orri` takes the shift amount from `immu6` and a count >= the operand
 +  // width is ILLI; `orrr` takes it from the low bits of the third register
-+  // and folds modulo the width (`spec/SimRISC-08`: `shl.t ..., 0x20` shifts
-+  // by 0, never ILLI).  Only the immediate form is range-checked; the register
++  // and folds modulo the width (`spec/SimRISC-08`: `shl.t..., 0x20` shifts
++  // by 0, never ILLI). Only the immediate form is range-checked; the register
 +  // form is masked to log2(width) bits.
 +  val shamtRaw = shiftSrc(5, 0)
 +  val shamt = shamtRaw & (widthBits - 1.U)
@@ -300,8 +287,7 @@ index 0000000..fb32c2a
 +
 +  // ---- extend --------------------------------------------------------------
 +  // `ext.<size>` keeps bits [hd:0] and extends from bit `hd`; `+&` is required
-+  // because `hd = 63` makes `hd + 1 = 64` overflow a 6-bit field
-+  // (`ext.uo rd63, rd1, 63` returned 0 without it).
++  // because `hd = 63` makes `hd + 1 = 64` overflow a 6-bit field.
 +  val extStart = shiftSrc(5, 0)
 +  val extKeep = widthMask(extStart +& 1.U)
 +  val extBit = (srcA >> extStart)(0)
@@ -312,9 +298,9 @@ index 0000000..fb32c2a
 +  // ---- unit reverse --------------------------------------------------------
 +  // `spec/SimRISC-04/09`: split the 64-bit value into 64/S blocks of S bits
 +  // (`b`=8, `w`=16, `t`=32, `o`=64); inside every block reverse the order of
-+  // the S/k-bit units, keeping the bit order inside a unit.  `k` is the
++  // the S/k-bit units, keeping the bit order inside a unit. `k` is the
 +  // one-hot `immu6` field and must be a power of two strictly below S;
-+  // otherwise ILLI (`encode_onehot`).  All 64 bits take part.
++  // otherwise ILLI (`encode_onehot`). All 64 bits take part.
 +  def revUnits(v: UInt, blockBits: Int, unitBits: Int): UInt = {
 +    val n = blockBits / unitBits
 +    val blocks = 64 / blockBits
@@ -354,15 +340,14 @@ index 0000000..fb32c2a
 +    Mux(cmpEq, 0.U(64.W), 1.U(64.W)))
 +
 +  // ---- arithmetic ----------------------------------------------------------
-+  // `add.si`/`aip.si` are read-modify-write; the decode table keeps the 028
-+  // convention (`src0 = 4`, absent), so the old destination arrives on the
++  // `add.si`/`aip.si` are read-modify-write; the old destination arrives on the
 +  // separate `dstOld` field read by ID's auxiliary port.
 +  val modSrcA = Mux(
 +    (c.alu === WuqingAlu.ADD.U && c.immKind === WuqingImm.IMMS18.U) ||
 +      c.alu === WuqingAlu.AIP.U, dstOldV, srcA)
 +  val addRes = extWidth(modSrcA + aluB, widthBits, c.signed)
 +  val subRes = extWidth(srcA - aluB, widthBits, c.signed)
-+  /** `aip.si`: `IP + (imms18 << 12)` (4 KiB units, `spec/SimRISC-05 §4`). */
++  /** `aip.si`: `IP + (imms18 << 12)` (4 KiB units, `spec/SimRISC-05`).*/
 +  val aipRes = ip + (imm << 12)
 +
 +  // ---- set / or / andn wyde ------------------------------------------------
@@ -426,7 +411,7 @@ index 0000000..fb32c2a
 +  val callOp = Mux(callFold, WuqingRasOp.FOLD.U,
 +    Mux(callSpill, WuqingRasOp.SPILLPUSH.U, WuqingRasOp.PUSH.U))
 +
-+  // Every form test is a property of a `ret` only.  Leaving
++  // Every form test is a property of a `ret` only. Leaving
 +  // them ungated made `retMemRas` true for *any* instruction once a spill had
 +  // moved `MRPTR`, which suppressed every EX redirect (jumps fell through).
 +  val retD1 = isRet && io.racnt =/= 0.U && topCount === 0.U
@@ -456,7 +441,7 @@ index 0000000..fb32c2a
 +  val blkAddr = blkBaseSel + blkIndexSel
 +
 +  val isRrrr = c.wbCnt === 2.U
-+  /** `lr`'s architectural destination is `hc` (the table's `src0`), not `hb`. */
++  /** `lr`'s architectural destination is `hc` (the table's `src0`), not `hb`.*/
 +  val lrDest = c.srcAIdx
 +
 +  val d0 = c.dst0
@@ -466,7 +451,7 @@ index 0000000..fb32c2a
 +
 +  // ---- multi-cycle units ----------------------------------------------------
 +  // `mul`/`div`/`rem` and the whole FP family execute in the `WuqingMdu`
-+  // block (§5.3).  ID has already validated the form legality (the ILLI
++  // block. ID has already validated the form legality (the ILLI
 +  // OR-tree in `WuqingLaw`, registered as `in.lawIll`); EX resolves the
 +  // rounding direction and either hands the instruction to the unit or lets it
 +  // travel to MEM as ILLI; it never writes a silent zero.
@@ -478,9 +463,7 @@ index 0000000..fb32c2a
 +  val fetchExc = in.excPre
 +
 +  /** ILLI legality, evaluated in ID (`WuqingLaw`) and registered at the
-+    * ID->EX boundary.  Register indices and the immediate are the only inputs,
-+    * so the tree fits the ID operand-read cycle; keeping it here put it in
-+    * front of the MEM fault dispatch and the MDU kill. */
++    * ID->EX boundary; register indices and the immediate are the only inputs. */
 +  val ill = in.lawIll
 +
 +  val imm6 = imm(5, 0)
@@ -490,10 +473,7 @@ index 0000000..fb32c2a
 +  // implemented by MEM over its auxiliary `rf` read port, not by the FPU.
 +  val isClassify = isFp && fpInfo.op === WuqingFpOp.CLASS.U
 +  // An illegal multi-cycle form must travel to MEM as ILLI (precise exception),
-+  // not be issued to the unit: the unit would compute and the fault would be
-+  // lost (every `mul/div/rem ... rd0` fault case ran).
-+  // `ill` already contains every destination/FP-form term, so `!ill` subsumes
-+  // the explicit `!c.ill`/`!dstRd0Ill`/... list this test used to spell out.
++  // not be issued to the unit. `ill` contains every destination/FP-form term.
 +  val useMdu = isMc && !ill && !isClassify && fetchExc === WuqingExc.NONE.U
 +
 +  val fpMode = Mux(fpInfo.exact, WumingRoundMode.RNE,
@@ -501,12 +481,11 @@ index 0000000..fb32c2a
 +  val fpExact = fpInfo.op === WuqingFpOp.RND.U && imm6 === 0x20.U
 +
 +  // Register block copy (`rd2rd`/`rb2rb`/`rf2rf`): `PASS` with an immu6
-+  // element count and **no** memory operand.  `ldm`/`stm` rows share the
-+  // ALU/immediate pair but are memory transfers, not copies.
++  // element count and no memory operand; `ldm`/`stm` are memory transfers.
 +  val blkCopy = c.alu === WuqingAlu.PASS.U &&
 +    c.immKind === WuqingImm.IMMU6.U && c.mem === WuqingMem.NONE.U
 +
-+  /** Destination is written architecturally (0-register writes are dropped). */
++  /** Destination is written architecturally (0-register writes are dropped).*/
 +  val rf0Write = c.wbEn && !useMdu &&
 +    ((c.dst0Grp === WuqingRegGrp.RF.U && c.dst0 === 0.U) ||
 +      (c.wbCnt === 2.U && c.dst1Grp === WuqingRegGrp.RF.U && c.dst1 === 0.U) ||
@@ -567,10 +546,10 @@ index 0000000..fb32c2a
 +  // ---- output --------------------------------------------------------------
 +  // A multi-cycle instruction leaves the EX/MEM flow entirely: it is issued to
 +  // the MDU and commits when its result enters the write-back queue (it has no
-+  // IP/RAS/redirect side effect of its own).  An invalid multi-cycle op still
++  // IP/RAS/redirect side effect of its own). An invalid multi-cycle op still
 +  // travels to MEM as an ILLI so the precise-exception frame is written.
 +  //
-+  // The launch is gated by the redirect only (`flush`).  A launch in the cycle
++  // The launch is gated by the redirect only (`flush`). A launch in the cycle
 +  // a MEM fault is raised stays pending in the MDU and is killed by the
 +  // faulting instruction's WB commit redirect.
 +  val mcCan = !io.mcOlderBusy
@@ -632,14 +611,14 @@ index 0000000..fb32c2a
 +  out.seq := in.seq
 +  val cfxRead = c.cfx === WuqingCfx.CFX2RD.U
 +  // `ret rdHA, imms18` writes the sign-extended immediate to the return-value
-+  // register in the same instruction that pops the RAS (`spec/SimRISC-06 §4`).
++  // register in the same instruction that pops the RAS (`spec/SimRISC-06`).
 +  val res0Val = Mux(isRet, imm, Mux(cfxRead, srcA, Mux(isRrrr, wideHi, aluRes)))
 +  out.res0 := res0Val
 +  out.res1 := Mux(isRrrr, wideLo, aluRes)
 +  out.mdu := useMdu
 +  out.swym := (in.inst & "hfffc0000".U(32.W)) === "h47880000".U(32.W)
 +  // Partial-destination operations are merged at the WB write port against
-+  // the current architectural value (`docs/core-wuqing-microarch.md §5.2`).
++  // the current architectural value (`docs/core-wuqing-microarch.md`).
 +  val isSetw = c.alu === WuqingAlu.SETW.U
 +  val isOrw = c.alu === WuqingAlu.ORW.U
 +  val isAndNw = c.alu === WuqingAlu.ANDN.U && c.immKind === WuqingImm.IMMU16.U
@@ -699,7 +678,7 @@ index 0000000..fb32c2a
 +    Mux(rasExc =/= WuqingExc.NONE.U, rasExc,
 +      Mux(singleMalign || blkMalignNow, WuqingExc.MALIGN.U,
 +        cfxReadExc))))
-+  // `cause_info` per `spec/DADAO-12 §3.5`: instruction word for CFXREG /
++  // `cause_info` per `spec/DADAO-12`: instruction word for CFXREG /
 +  // CFXESC / ILLI, the address for MALIGN, the triggering IP for CFXPERM.
 +  val crExcInfo = Mux(ill || c.undi, in.inst.pad(64),
 +    Mux(rasExc =/= WuqingExc.NONE.U, rasExcInfo,
@@ -712,7 +691,7 @@ index 0000000..fb32c2a
 +    0.U(16.W))
 +
 +  // Destination metadata for the MEM/WB forwarding tiers, hazards and the WB
-+  // scoreboard set.  It reflects this cycle's actual suppression (`CND`
++  // scoreboard set. It reflects this cycle's actual suppression (`CND`
 +  // false, an EX-visible exception) and is only meaningful for non-MDU
 +  // instructions that leave EX through `ex2mem`.
 +  val outD0 = Mux(isLr, lrDest, d0)

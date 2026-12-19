@@ -1,24 +1,22 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
 new file mode 100644
-index 0000000..307d572
+index 0000000..f330de8
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlbCmd.scala
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,188 @@
 +// See LICENSE for license details.
 +//
-+// `cfx_ptw_tlb_control` execution (`contract-tlb` TLB-17/TLB-19/TLB-21/
-+// TLB-23/TLB-25/TLB-26/TLB-37).
++// `cfx_ptw_tlb_control` execution (`contract-tlb`).
 +//
 +// The command is captured into registers (`cmd` and the decoded `rangeEnd`)
-+// before the scan starts.  The scan visits the fetch table first, then the data
-+// table, one entry per cycle, using registered side/idx counters.  A matching
++// before the scan starts. The scan visits the fetch table first, then the data
++// table, one entry per cycle, using registered side/idx counters. A matching
 +// dirty entry under `clean`/`flush` is written back through the shared A/D
 +// engine (`GewuTlbAd`); a matching entry under `invalid` is dropped without a
-+// write-back.  The scan is entry-granular and stops at the first failed
-+// write-back: that entry keeps its state and nothing after it is processed
-+// (`TLB-37`).  `done`/`error`/`errorAddr` are registered outputs; there is no
-+// busy/done pair visible to software (the write instruction completes with
-+// it).
++// write-back. The scan is entry-granular and stops at the first failed
++// write-back: that entry keeps its state and nothing after it is processed.
++// `done`/`error`/`errorAddr` are registered outputs; no busy/done pair is
++// visible to software (the write instruction completes with it).
 +
 +package gewu
 +
@@ -26,9 +24,9 @@ index 0000000..307d572
 +import chisel3.util._
 +
 +case class GewuTlbCmdParams(
-+  /** Entries per table (normal + superpage). */
++  /** Entries per table (normal + superpage).*/
 +  entriesPerSide: Int,
-+  /** Fetch and data tables. */
++  /** Fetch and data tables.*/
 +  nSides: Int = 2
 +) {
 +  require(nSides == 2)
@@ -37,9 +35,9 @@ index 0000000..307d572
 +
 +class GewuTlbCmd(p: GewuTlbCmdParams) extends Module {
 +  val io = IO(new Bundle {
-+    /** `cfx_ptw_tlb_control` write, already encoding-checked by `GewuPtw`. */
++    /** `cfx_ptw_tlb_control` write, already encoding-checked by `GewuPtw`.*/
 +    val start = Input(Valid(new GewuPtwCommand))
-+    /** Registered completion pulse; `fault` means a write-back failed (PTWACCERR). */
++    /** Registered completion pulse; `fault` means a write-back failed (PTWACCERR).*/
 +    val done = Output(Valid(new GewuPtwCmdDone))
 +
 +    // `GewuTlb` maintenance face.
@@ -116,7 +114,7 @@ index 0000000..307d572
 +    when(io.start.valid) {
 +      cmd := io.start.bits
 +      // `[start, start + size)` saturates to the top of the 64-bit address
-+      // space on overflow (`contract-tlb` TLB-23).
++      // space on overflow (`contract-tlb`).
 +      val startLo = Cat(0.U(22.W), io.start.bits.start)
 +      val rawRangeEnd = startLo + io.start.bits.size
 +      rangeEndReg := Mux(rawRangeEnd < startLo, "hffffffffffffffff".U(64.W),
@@ -159,8 +157,8 @@ index 0000000..307d572
 +      killCurrent()
 +      advance()
 +    }.otherwise {
-+      // `clean` of a clean entry: nothing to do.  `flush` of a clean entry:
-+      // delete it.  No match: skip.
++      // `clean` of a clean entry: nothing to do. `flush` of a clean entry:
++      // delete it. No match: skip.
 +      when(r.match_ && cmd.op === 3.U) { killCurrent() }
 +      advance()
 +    }
@@ -170,7 +168,7 @@ index 0000000..307d572
 +    when(io.wbDone.valid) {
 +      when(io.wbDone.bits.fault) {
 +        // Entry-level, stop at the first failure: the entry keeps its state
-+        // and nothing after it is processed (`contract-tlb` TLB-37).
++        // and nothing after it is processed (`contract-tlb`).
 +        doneValid := true.B
 +        doneFault := true.B
 +        doneInfo := probedPa

@@ -1,13 +1,13 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 new file mode 100644
-index 0000000..c278d59
+index 0000000..f7b68cf
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBuses.scala
 @@ -0,0 +1,331 @@
 +// See LICENSE for license details.
 +//
 +// Inter-stage buses and the small memory / write-back queue records of the
-+// `wuqing` pipeline.  The bundles live in one file so the
++// `wuqing` pipeline. The bundles live in one file so the
 +// EX / MEM / WB modules and the core agree on the exact field set.
 +
 +package wuqing
@@ -15,27 +15,27 @@ index 0000000..c278d59
 +import chisel3._
 +import chisel3.util._
 +
-+/** Destination-write descriptor carried with every pipeline stage.  It is
++/** Destination-write descriptor carried with every pipeline stage. It is
 +  * the single source for explicit hazards (`id_ex`/`id_mem`/`id_wb`), the
-+  * three-tier forwarding enable and the WB scoreboard set at commit. */
++  * three-tier forwarding enable and the WB scoreboard set at commit.*/
 +class WuqingDstInfo extends Bundle {
-+  /** The instruction writes at least one architectural register. */
++  /** The instruction writes at least one architectural register.*/
 +  val en = Bool()
-+  /** A single ordinary result is available for EX/MEM/WB forwarding. */
++  /** A single ordinary result is available for EX/MEM/WB forwarding.*/
 +  val single = Bool()
-+  /** A block destination range: `blkCount` slots from `idx0` in `grp0`. */
++  /** A block destination range: `blkCount` slots from `idx0` in `grp0`.*/
 +  val block = Bool()
-+  /** Two destinations (`rrrr`): `(grp0,idx0)` and `(grp1,idx1)`. */
++  /** Two destinations (`rrrr`): `(grp0,idx0)` and `(grp1,idx1)`.*/
 +  val two = Bool()
 +  val grp0 = UInt(2.W)
 +  val idx0 = UInt(6.W)
 +  val grp1 = UInt(2.W)
 +  val idx1 = UInt(6.W)
 +  val blkCount = UInt(6.W)
-+  /** The result comes from a memory response (load-use interlock). */
++  /** The result comes from a memory response (load-use interlock).*/
 +  val load = Bool()
 +  /** The instruction changes the FCSR (FP result sticky flags); an older
-+    * instruction with this flag makes the FCSR a busy source/destination. */
++    * instruction with this flag makes the FCSR a busy source/destination.*/
 +  val fcsr = Bool()
 +}
 +
@@ -43,7 +43,7 @@ index 0000000..c278d59
 +  def drop(grp: UInt, idx: UInt): Bool =
 +    (grp === WuqingRegGrp.RD.U || grp === WuqingRegGrp.RB.U) && idx === 0.U
 +
-+  /** Whether `(grp, idx)` is one of the written destinations. */
++  /** Whether `(grp, idx)` is one of the written destinations.*/
 +  def hit(d: WuqingDstInfo, grp: UInt, idx: UInt): Bool = {
 +    val idx7 = idx.pad(7)
 +    val start7 = d.idx0.pad(7)
@@ -64,7 +64,7 @@ index 0000000..c278d59
 +    (ga === gb) && ia7 < (ib7 + cb7) && ib7 < (ia7 + ca7)
 +  }
 +
-+  /** Whether two destination descriptors write any common register. */
++  /** Whether two destination descriptors write any common register.*/
 +  def overlap(a: WuqingDstInfo, b: WuqingDstInfo): Bool = {
 +    val aTwo = a.two && !a.block
 +    val bTwo = b.two && !b.block
@@ -78,7 +78,7 @@ index 0000000..c278d59
 +    a.en && b.en && (a0b0 || a0b1 || a1b0 || a1b1)
 +  }
 +
-+  /** ID-stage planned descriptor from the decoded control package. */
++  /** ID-stage planned descriptor from the decoded control package.*/
 +  def planned(c: WuqingCtrl, inst: UInt): WuqingDstInfo = {
 +    val d = WireDefault(0.U.asTypeOf(new WuqingDstInfo))
 +    val isLr = c.mem === WuqingMem.LR.U
@@ -117,23 +117,23 @@ index 0000000..c278d59
 +  }
 +}
 +
-+/** ID -> EX (`docs/core-wuqing-microarch.md` §2.4). */
++/** ID -> EX (`docs/core-wuqing-microarch.md`).*/
 +class WuqingIdToEx extends Bundle {
 +  val ip = UInt(64.W)
-+  /** `ip + 4`: the call return address and the sequential next IP. */
++  /** `ip + 4`: the call return address and the sequential next IP.*/
 +  val ipPlus4 = UInt(64.W)
 +  val inst = UInt(32.W)
-+  /** Program-order tag (precise-redirect kill boundary). */
++  /** Program-order tag (precise-redirect kill boundary).*/
 +  val seq = UInt(32.W)
 +  val ctrl = new WuqingCtrl
 +  val srcA = UInt(64.W)
 +  val srcB = UInt(64.W)
 +  val srcC = UInt(64.W)
-+  /** Old destination value for `add.si`/`aip.si` read-modify-write. */
++  /** Old destination value for `add.si`/`aip.si` read-modify-write.*/
 +  val dstOld = UInt(64.W)
 +  /** Source selectors for the EX-stage (id2ex) forwarding tier: the value is
 +    * resolved in the EX cycle from `ex2mem.res0` (registered), never from a
-+    * combinational EX->ID path. */
++    * combinational EX->ID path.*/
 +  val byPassExA = Bool()
 +  val byPassExB = Bool()
 +  val byPassExC = Bool()
@@ -143,26 +143,26 @@ index 0000000..c278d59
 +  val dst0Grp = UInt(2.W)
 +  val dst1Grp = UInt(2.W)
 +  val wbCnt = UInt(2.W)
-+  /** Fetch-side exception candidate cause (one-hot low wyde). */
++  /** Fetch-side exception candidate cause (one-hot low wyde).*/
 +  val excPre = UInt(16.W)
 +  val excInfo = UInt(64.W)
 +  val excDetail = UInt(16.W)
-+  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID. */
++  /** FP form decode (`WuqingFpDecode`) of this instruction, pre-computed in ID.*/
 +  val fpInfo = new WuqingFpInfo
-+  /** ILLI legality pre-computed in ID from instruction bits/control fields. */
++  /** ILLI legality pre-computed in ID from instruction bits/control fields.*/
 +  val lawIll = Bool()
 +  val dstInfo = new WuqingDstInfo
 +  val cfxReadOk = Bool()
 +  val cfxPermDenied = Bool()
 +}
 +
-+/** EX -> MEM (`docs/core-wuqing-microarch.md` §2.5). */
++/** EX -> MEM (`docs/core-wuqing-microarch.md`).*/
 +class WuqingExToMem extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
-+  /** Program-order tag carried to WB for the redirect kill boundary. */
++  /** Program-order tag carried to WB for the redirect kill boundary.*/
 +  val seq = UInt(32.W)
-+  /** `rrrr` results: res0 = high half, res1 = low half. */
++  /** `rrrr` results: res0 = high half, res1 = low half.*/
 +  val res0 = UInt(64.W)
 +  val res1 = UInt(64.W)
 +  val dst0 = UInt(6.W)
@@ -172,14 +172,14 @@ index 0000000..c278d59
 +  val wbCnt = UInt(2.W)
 +  val wbEn = Bool()
 +  /** Destination metadata used by the MEM/WB forwarding tiers, hazards and the
-+    * WB scoreboard set. */
++    * WB scoreboard set.*/
 +  val dstInfo = new WuqingDstInfo
 +  /** ALU class (`WuqingAlu`); MEM needs `PASS` to recognise block copies and
-+    * `FCLASS` to classify a block of `rf` registers. */
++    * `FCLASS` to classify a block of `rf` registers.*/
 +  val alu = UInt(6.W)
-+  /** Operand width class: 2 = `ft`, 3 = `fo` for `ftcls`/`focls`. */
++  /** Operand width class: 2 = `ft`, 3 = `fo` for `ftcls`/`focls`.*/
 +  val opWidth = UInt(2.W)
-+  /** Memory kind (`WuqingMem`), element size, address operands. */
++  /** Memory kind (`WuqingMem`), element size, address operands.*/
 +  val mem = UInt(3.W)
 +  val memSize = UInt(2.W)
 +  val base = UInt(64.W)
@@ -189,17 +189,17 @@ index 0000000..c278d59
 +  val blkStart = UInt(6.W)
 +  val blkAddr = UInt(64.W)
 +  val singleAddr = UInt(48.W)
-+  /** Control transfer. */
++  /** Control transfer.*/
 +  val ctrl = UInt(3.W)
 +  val taken = Bool()
 +  val nextIp = UInt(64.W)
 +  val exRedirect = Bool()
-+  /** RAS decision; applied by WB at commit. */
++  /** RAS decision; applied by WB at commit.*/
 +  val rasOp = UInt(3.W)
 +  val rasData = UInt(64.W)
 +  val rasSpill = UInt(64.W)
 +  val rasSpillAddr = UInt(48.W)
-+  /** cfx instruction fields. */
++  /** cfx instruction fields.*/
 +  val cfx = UInt(3.W)
 +  val cfxHa = UInt(6.W)
 +  val cfxCg = UInt(6.W)
@@ -208,127 +208,127 @@ index 0000000..c278d59
 +  val cfxInfo = UInt(64.W)
 +  val cfxReadOk = Bool()
 +  val cfxPermDenied = Bool()
-+  /** First source register index/group (block store / block copy element read). */
++  /** First source register index/group (block store / block copy element read).*/
 +  val srcIdx = UInt(6.W)
 +  val srcGrp = UInt(2.W)
-+  /** Pre-detected exception (16-bit one-hot cause) and its info word. */
++  /** Pre-detected exception (16-bit one-hot cause) and its info word.*/
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
 +  val excDetail = UInt(16.W)
-+  /** The instruction executes in the multi-cycle unit and commits at WB. */
++  /** The instruction executes in the multi-cycle unit and commits at WB.*/
 +  val mdu = Bool()
-+  /** `swym`: instruction-local wait whose cycles happen in MEM (atomic). */
++  /** `swym`: instruction-local wait whose cycles happen in MEM (atomic).*/
 +  val swym = Bool()
 +  /** Destination-0 write-port operation metadata: `WuqingWbKind`, mask and
-+    * data for a partial/RMW write (`set.w`/`or.w`/`andn.w`). */
++    * data for a partial/RMW write (`set.w`/`or.w`/`andn.w`).*/
 +  val wrKind = UInt(2.W)
 +  val wrMask = UInt(64.W)
 +  val wrData = UInt(64.W)
 +}
 +
-+/** MEM -> WB (`docs/core-wuqing-microarch.md` §2.6). */
++/** MEM -> WB (`docs/core-wuqing-microarch.md`).*/
 +class WuqingMemToWb extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
-+  /** Program-order tag of this instruction (redirect kill boundary). */
++  /** Program-order tag of this instruction (redirect kill boundary).*/
 +  val seq = UInt(32.W)
 +  val exc = UInt(16.W)
 +  val excInfo = UInt(64.W)
 +  val excDetail = UInt(16.W)
-+  /** Sequential / EX-computed next IP.  Exception and escape redirect targets
-+    * come from the Gewu registered redirect output, never from MEM. */
++  /** Sequential / EX-computed next IP. Exception and escape redirect targets
++    * come from the Gewu registered redirect output, never from MEM.*/
 +  val nextIp = UInt(64.W)
-+  /** cfx instruction fields handed to the WB Gewu commit point. */
++  /** cfx instruction fields handed to the WB Gewu commit point.*/
 +  val cfx = UInt(3.W)
 +  val cfxHa = UInt(6.W)
 +  val cfxCg = UInt(6.W)
 +  val cfxRc = UInt(6.W)
 +  val cfxWdata = UInt(64.W)
 +  val cfxInfo = UInt(64.W)
-+  /** Destination descriptor and forwarded single-result value. */
++  /** Destination descriptor and forwarded single-result value.*/
 +  val dstInfo = new WuqingDstInfo
 +  val dst0Oh = UInt(64.W)
 +  val dst1Oh = UInt(64.W)
 +  val res0 = UInt(64.W)
-+  /** RAS update applied at commit. */
++  /** RAS update applied at commit.*/
 +  val rasOp = UInt(3.W)
 +  val rasData = UInt(64.W)
-+  /** Set `MRPTR` / `RACNT` explicitly (SPILLPUSH / SETTOP). */
++  /** Set `MRPTR` / `RACNT` explicitly (SPILLPUSH / SETTOP).*/
 +  val setMrptr = Bool()
 +  val mrptr = UInt(48.W)
 +  val setRacnt = Bool()
 +  val racnt = UInt(6.W)
 +  /** Number of architectural write entries buffered in MEM for this
-+    * instruction; WB commit streams them into the write-port queue. */
++    * instruction; WB commit streams them into the write-port queue.*/
 +  val wrCount = UInt(7.W)
 +  /** The instruction is a multi-cycle unit record; WB waits for its result in
-+    * the unified write-back result queue before committing. */
++    * the unified write-back result queue before committing.*/
 +  val mdu = Bool()
 +}
 +
-+/** Write-port entry operation kinds (`docs/core-wuqing-microarch.md §5.2`). */
++/** Write-port entry operation kinds (`docs/core-wuqing-microarch.md`).*/
 +object WuqingWbKind {
-+  /** Full destination overwrite. */
++  /** Full destination overwrite.*/
 +  val WRITE = 0
-+  /** Read-modify-write: `(old & ~mask) | (data & mask)`. */
++  /** Read-modify-write: `(old & ~mask) | (data & mask)`.*/
 +  val MASK = 1
-+  /** Read-modify-write: `old | data`. */
++  /** Read-modify-write: `old | data`.*/
 +  val OR = 2
-+  /** Read-modify-write: `old & ~data`. */
++  /** Read-modify-write: `old & ~data`.*/
 +  val ANDN = 3
 +}
 +
-+/** One write-back queue entry: the WB write-port buffer record. */
++/** One write-back queue entry: the WB write-port buffer record.*/
 +class WuqingWbEntry extends Bundle {
 +  val grp = UInt(2.W)
 +  val idx = UInt(6.W)
 +  val data = UInt(64.W)
 +  /** Program-order tag of the owning instruction (commit boundary, scoreboard
-+    * owner check, and field-trace attachment). */
++    * owner check, and field-trace attachment).*/
 +  val seq = UInt(32.W)
-+  /** Bit mask of a partial write (`WuqingWbKind.MASK`). */
++  /** Bit mask of a partial write (`WuqingWbKind.MASK`).*/
 +  val mask = UInt(64.W)
-+  /** Write-port RMW operation (`WuqingWbKind`). */
++  /** Write-port RMW operation (`WuqingWbKind`).*/
 +  val kind = UInt(2.W)
 +}
 +
-+/** A completed multi-cycle result accepted by the WB result queue. */
++/** A completed multi-cycle result accepted by the WB result queue.*/
 +class WuqingMduResult extends Bundle {
 +  val seq = UInt(32.W)
-+  /** FP instruction: its accrued flags commit to the FCSR at WB commit. */
++  /** FP instruction: its accrued flags commit to the FCSR at WB commit.*/
 +  val fp = Bool()
 +  val fflags = UInt(5.W)
-+  /** Number of write entries (1, or 2 for a `rrrr` wide multiply). */
++  /** Number of write entries (1, or 2 for a `rrrr` wide multiply).*/
 +  val nWr = UInt(2.W)
 +  val wr0 = new WuqingWbEntry
 +  val wr1 = new WuqingWbEntry
 +}
 +
-+/** Core-level memory request; the core wraps it into TileLink. */
++/** Core-level memory request; the core wraps it into TileLink.*/
 +class WuqingMemReq extends Bundle {
 +  val we = Bool()
 +  val size = UInt(2.W)
-+  /** Bus beat / access address. */
++  /** Bus beat / access address.*/
 +  val addr = UInt(48.W)
-+  /** Architectural access address carried for fault reporting. */
++  /** Architectural access address carried for fault reporting.*/
 +  val vaddr = UInt(48.W)
 +  val wdata = UInt(64.W)
 +  val wmask = UInt(8.W)
 +}
 +
-+/** Core-level memory response. */
++/** Core-level memory response.*/
 +class WuqingMemResp extends Bundle {
 +  val rdata = UInt(64.W)
 +  val error = Bool()
-+  /** Exception cause on error (CFXMEM or PTWFAULT). */
++  /** Exception cause on error (CFXMEM or PTWFAULT).*/
 +  val cause = UInt(16.W)
-+  /** `excp_cause_info` for that cause. */
++  /** `excp_cause_info` for that cause.*/
 +  val info = UInt(64.W)
-+  /** PTW fault detail (`cfx_ptw cg8 rc4` bitmap). */
++  /** PTW fault detail (`cfx_ptw cg8 rc4` bitmap).*/
 +  val ptwDetail = UInt(16.W)
 +}
 +
-+/** One register-file write port value (used by the WB unit). */
++/** One register-file write port value (used by the WB unit).*/
 +class WuqingWbWrite extends Bundle {
 +  val en = Bool()
 +  val grp = UInt(2.W)

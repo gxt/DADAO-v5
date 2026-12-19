@@ -1,26 +1,26 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 new file mode 100644
-index 0000000..cb5c6bd
+index 0000000..636f6bd
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingWriteback.scala
 @@ -0,0 +1,741 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md §2.6 / §5.2 /
-+// §5.3`).  WB is the only commit / retirement point of the core:
++// DADAO `wuqing` WB stage (`docs/core-wuqing-microarch.md`). WB is the only
++// commit / retirement point of the core:
 +//
-+//   * it commits the `mem2wb` instruction record in program order (ip,
-+//     synchronous exception / redirect, RAS update, FCSR sticky flags),
-+//   * it commits every Gewu architectural write / exception / escape event at
-+//     the commit beat (single `addr` port / event inputs) and waits in the
-+//     holding state for Gewu's registered `redirect.valid`,
-+//   * it streams the instruction's committed write entries into the
-+//     write-port queue `wbq` (the WB write-port buffer; not a commit point),
-+//   * the write port drains one `wbq` head entry per cycle into one bank,
-+//     performing the `rf0` / lane read-modify-write against the current
-+//     architectural value,
-+//   * a multi-cycle unit completion enters the WB result queue; the result is
-+//     only architecturally committed when its instruction retires here.
++// * it commits the `mem2wb` instruction record in program order (ip,
++// synchronous exception / redirect, RAS update, FCSR sticky flags),
++// * it commits every Gewu architectural write / exception / escape event at
++// the commit beat (single `addr` port / event inputs) and waits in the
++// holding state for Gewu's registered `redirect.valid`,
++// * it streams the instruction's committed write entries into the
++// write-port queue `wbq` (the WB write-port buffer; not a commit point),
++// * the write port drains one `wbq` head entry per cycle into one bank,
++// performing the `rf0` / lane read-modify-write against the current
++// architectural value,
++// * a multi-cycle unit completion enters the WB result queue; the result is
++// only architecturally committed when its instruction retires here.
 +//
 +// The write-port queue is what makes `rrrr` (2 destinations) and `ldm`/block
 +// copies (N destinations) possible with one write port per bank.
@@ -34,10 +34,10 @@ index 0000000..cb5c6bd
 +
 +class WuqingWritebackIO(params: WuqingParams) extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingMemToWb))
-+  /** MEM result-buffer read port (entries of the committing instruction). */
++  /** MEM result-buffer read port (entries of the committing instruction).*/
 +  val memResIdx = Output(UInt(6.W))
 +  val memResEntry = Input(new WuqingWbEntry)
-+  /** Unified MDU completion result queue input. */
++  /** Unified MDU completion result queue input.*/
 +  val mduResult = Flipped(Decoupled(new WuqingMduResult))
 +  // register file write port (logical view for bypass/scoreboard/trace)
 +  val rfWe = Output(Bool())
@@ -45,10 +45,10 @@ index 0000000..cb5c6bd
 +  val rfIdx = Output(UInt(6.W))
 +  val rfData = Output(UInt(64.W))
 +  /** Bank/slot selects of the same drain, pre-decoded one cycle ahead and
-+    * registered: the register-file array write uses only these. */
++    * registered: the register-file array write uses only these.*/
 +  val rfBankOh = Output(UInt(4.W))
 +  val rfIdxOh = Output(UInt(64.W))
-+  /** Old-value read port for write-port RMW (current architectural value). */
++  /** Old-value read port for write-port RMW (current architectural value).*/
 +  val rdGrp = Output(UInt(2.W))
 +  val rdIdx = Output(UInt(6.W))
 +  val rdData = Input(UInt(64.W))
@@ -56,12 +56,12 @@ index 0000000..cb5c6bd
 +  val fcsr = Input(UInt(64.W))
 +  val fcsrWe = Output(Bool())
 +  val fcsrData = Output(UInt(64.W))
-+  /** An FP multi-cycle result commits its accrued flags at WB commit. */
++  /** An FP multi-cycle result commits its accrued flags at WB commit.*/
 +  val fflagsWe = Output(Bool())
 +  val fflags = Output(UInt(5.W))
-+  /** A normal `rf0` write enters the queue this cycle. */
++  /** A normal `rf0` write enters the queue this cycle.*/
 +  val rf0Push = Output(Bool())
-+  /** A normal `rf0` write is queued (not yet drained). */
++  /** A normal `rf0` write is queued (not yet drained).*/
 +  val rf0Pending = Output(Bool())
 +  // RAS update ports
 +  val racnt = Input(UInt(6.W))
@@ -77,7 +77,7 @@ index 0000000..cb5c6bd
 +  val rasWIdx = Output(UInt(6.W))
 +  val rasWData = Output(UInt(64.W))
 +  /** The queue head of next cycle (the array write select is decoded from it
-+    * one cycle ahead). */
++    * one cycle ahead).*/
 +  val rasWEnNext = Output(Bool())
 +  val rasWIdxNext = Output(UInt(6.W))
 +  val rasSetRacnt = Output(Bool())
@@ -90,9 +90,9 @@ index 0000000..cb5c6bd
 +  val commitInst = Output(UInt(32.W))
 +  val commitSeq = Output(UInt(32.W))
 +  val commitNextIp = Output(UInt(64.W))
-+  /** The committing instruction enters a Gewu exception/escape redirect. */
++  /** The committing instruction enters a Gewu exception/escape redirect.*/
 +  val commitRedirecting = Output(Bool())
-+  /** The committing instruction commits a synchronous exception frame. */
++  /** The committing instruction commits a synchronous exception frame.*/
 +  val commitExc = Output(Bool())
 +  val commitExcCfx = Output(UInt(6.W))
 +  val commitExcCause = Output(UInt(64.W))
@@ -104,9 +104,9 @@ index 0000000..cb5c6bd
 +  val redirectSeq = Output(UInt(32.W))
 +  val wbqEmpty = Output(Bool())
 +  val wbqCount = Output(UInt(log2Ceil(params.wbqDepth + 1).W))
-+  /** Program-order tag of the queue head (field trace). */
++  /** Program-order tag of the queue head (field trace).*/
 +  val popTag = Output(UInt(32.W))
-+  /** Precise redirect kill boundary (only younger entries are dropped). */
++  /** Precise redirect kill boundary (only younger entries are dropped).*/
 +  val killValid = Input(Bool())
 +  val killSeq = Input(UInt(32.W))
 +  // Gewu commit interface (single `addr` port arbitration lives in the core)
@@ -137,19 +137,19 @@ index 0000000..cb5c6bd
 +  val escapeValid = Output(Bool())
 +  val escapeHa = Output(UInt(6.W))
 +  val escapeLegalLat = Output(Bool())
-+  /** Write-execute command handoff (`cfx_ptw_tlb_control` / `cfx_cache_ctrl`). */
++  /** Write-execute command handoff (`cfx_ptw_tlb_control` / `cfx_cache_ctrl`).*/
 +  val cfxCmdValid = Output(Bool())
 +  val cfxCmdKind = Output(Bool())
 +  val cfxCmdData = Output(UInt(64.W))
 +  val cfxCmdDone = Input(Bool())
 +  val cfxCmdFault = Input(Bool())
 +  val cfxCmdInfo = Input(UInt(64.W))
-+  /** PTW fault detail pulse for `cfx_ptw cg8 rc4` at exception commit. */
++  /** PTW fault detail pulse for `cfx_ptw cg8 rc4` at exception commit.*/
 +  val ptwFaultValid = Output(Bool())
 +  val ptwFaultDetail = Output(UInt(16.W))
-+  /** `cfx_ptw_tlb_addr_size` for the `tlb_control` encoding check. */
++  /** `cfx_ptw_tlb_addr_size` for the `tlb_control` encoding check.*/
 +  val tlbAddrSize = Input(UInt(64.W))
-+  /** Current run mode (cfx2 trace, matches the `cfx2 ... mode=` log face). */
++  /** Current run mode (cfx2 trace, matches the `cfx2... mode=` log face).*/
 +  val runMode = Input(UInt(2.W))
 +  // Gewu commit pending / single-port arbitration
 +  val cfxPortBusy = Output(Bool())
@@ -261,7 +261,7 @@ index 0000000..cb5c6bd
 +  io.in.ready := Mux(state === sEvent, true.B,
 +    state === sIdle && baseReady && !(io.in.valid && cWantsGewu))
 +
-+  // Record the checked/committed instruction.  `c` is MEM's mem2wb register;
++  // Record the checked/committed instruction. `c` is MEM's mem2wb register;
 +  // `cur` is the WB copy used once the check/event state owns the instruction.
 +  when(startGewu) {
 +    cur := c

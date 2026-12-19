@@ -1,35 +1,35 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
 new file mode 100644
-index 0000000..c232d01
+index 0000000..1fa73d7
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuWalker.scala
 @@ -0,0 +1,437 @@
 +// See LICENSE for license details.
 +//
 +// DADAO two-level page-table walk (`DADAO-12`「超页的地址转换」/「普通页的地址转换」,
-+// `contract-tlb` TLB-07…TLB-11).
++// `contract-tlb`).
 +//
-+//   L1 index  VA[41:29]  (8192 entries x 8 B = 64 KiB table, 512 MiB coverage)
-+//   L2 index  VA[28:16]  (8192 entries x 8 B = 64 KiB table, 64 KiB coverage)
-+//   offset    VA[28:0]   (superpage, 512 MiB) / VA[15:0] (normal page, 64 KiB)
++// L1 index VA[41:29] (8192 entries x 8 B = 64 KiB table, 512 MiB coverage)
++// L2 index VA[28:16] (8192 entries x 8 B = 64 KiB table, 64 KiB coverage)
++// offset VA[28:0] (superpage, 512 MiB) / VA[15:0] (normal page, 64 KiB)
 +//
 +// A leaf L1 entry with `SP = 1` is a 512 MiB superpage and ends the walk; the
 +// `SPF` bit selected by `VA[28:26]` says whether that 64 MiB fragment is in
-+// memory.  A normal page is reached through the L2 table; its `GPF` bit
-+// selected by `VA[15:13]` covers an 8 KiB fragment.  PTEs are big endian and
++// memory. A normal page is reached through the L2 table; its `GPF` bit
++// selected by `VA[15:13]` covers an 8 KiB fragment. PTEs are big endian and
 +// every page-table access uses a physical address.
 +//
 +// `walkCtx` captures `ptbr`/`asid`/`runMode`/`va`/`isFetch`/`isWrite` on
 +// `start`; every L1/L2 address and leaf decision is derived from those
-+// registers.  Both address registers feed the PTE cache in a register stage:
++// registers. Both address registers feed the PTE cache in a register stage:
 +// the tag/PLRU compare is captured into `pteHit`/`pteData`, and the leaf
-+// decision uses those registers.  `mem.req` is a registered Decoupled output,
++// decision uses those registers. `mem.req` is a registered Decoupled output,
 +// and the incoming `mem.resp` is registered before the wait state consumes
 +// it.
 +//
-+// The walker only reads PTEs and decides the leaf.  It never writes back A/D
++// The walker only reads PTEs and decides the leaf. It never writes back A/D
 +// and never fills a TLB: the enclosing `GewuPtw` owns the replacement
-+// write-back (TLB-12/TLB-15) and the fill.  A PTE physical address outside the
++// write-back and the fill. A PTE physical address outside the
 +// backed windows, or a page-table read refused by memory, reports `PTWACCERR`
 +// with `cause_info` = the failing PTE physical address.
 +//
@@ -42,21 +42,21 @@ index 0000000..c232d01
 +import chisel3.util._
 +import freechips.rocketchip.util.PseudoLRU
 +
-+/** Walking context taken from the machine address map. */
++/** Walking context taken from the machine address map.*/
 +case class GewuWalkerParams(
-+  /** Physical memory window a page table may live in. */
++  /** Physical memory window a page table may live in.*/
 +  paRamBase: BigInt,
 +  paRamSize: BigInt,
-+  /** Read-only BootROM window: a page table may be *read* there. */
++  /** Read-only BootROM window: a page table may be *read* there.*/
 +  romBase: BigInt,
 +  romSize: BigInt,
-+  /** Walks in flight; only 1 is implemented. */
++  /** Walks in flight; only 1 is implemented.*/
 +  maxOutstandingWalks: Int = 1,
 +  /** PTE cache (an independent small leaf cache, not an L2TLB):
 +    * `pteCacheSets` groups x `pteCacheEntries / pteCacheSets` ways, indexed by
 +    * the PTE physical address, replaced by RocketChip `PseudoLRU` with invalid
-+    * entries first.  Only leaf PTEs that pass the leaf checks are stored.
-+    * 0 disables the cache. */
++    * entries first. Only leaf PTEs that pass the leaf checks are stored.
++    * 0 disables the cache.*/
 +  pteCacheEntries: Int = 16,
 +  pteCacheSets: Int = 2
 +) {
@@ -72,13 +72,13 @@ index 0000000..c232d01
 +
 +class GewuWalkReq extends Bundle {
 +  /** Access address (`VA[41:0]` valid; the core already routed the memory
-+    * window here, `contract-tlb` TLB-42). */
++    * window here, `contract-tlb`).*/
 +  val va = UInt(64.W)
 +  val isFetch = Bool()
 +  val isWrite = Bool()
 +}
 +
-+/** Request context captured on `start`; no live port drives the walk path. */
++/** Request context captured on `start`; no live port drives the walk path.*/
 +class GewuWalkCtx extends Bundle {
 +  val ptbr = UInt(40.W)
 +  val asid = UInt(16.W)
@@ -89,14 +89,14 @@ index 0000000..c232d01
 +}
 +
 +/** The walk's answer: either a physical address or a page-table fault, plus
-+  * the leaf fields the TLB fill needs. */
++  * the leaf fields the TLB fill needs.*/
 +class GewuWalkResult extends Bundle {
 +  val pa = UInt(64.W)
 +  val fault = Bool()
-+  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap. */
++  /** One-hot bit of the `cfx_ptw cg8 rc4` detail bitmap.*/
 +  val detail = UInt(16.W)
 +  /** `excp_cause_info`: the access address, or the failing PTE physical address
-+    * for `PTWACCERR`. */
++    * for `PTWACCERR`.*/
 +  val info = UInt(64.W)
 +  val isFetch = Bool()
 +  val va = UInt(64.W)
@@ -113,19 +113,19 @@ index 0000000..c232d01
 +    val start = Input(Bool())
 +    val busy = Output(Bool())
 +    val req = Input(new GewuWalkReq)
-+    /** `inner_run_mode` selects the HSJU bit; sampled on `start`. */
++    /** `inner_run_mode` selects the HSJU bit; sampled on `start`.*/
 +    val runMode = Input(UInt(2.W))
-+    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`; sampled on `start`. */
++    /** `cfx_ptw_ptbr`: the stored `PPN[55:16]`; sampled on `start`.*/
 +    val ptbr = Input(UInt(40.W))
-+    /** `cfx_ptw_tlb_asid`; carried into the fill; sampled on `start`. */
++    /** `cfx_ptw_tlb_asid`; carried into the fill; sampled on `start`.*/
 +    val asid = Input(UInt(16.W))
 +    val done = Output(Valid(new GewuWalkResult))
 +    /** Invalidate the PTE cache entry for this physical address (a PTE the
-+      * hardware wrote, or a TLB entry that was evicted). */
++      * hardware wrote, or a TLB entry that was evicted).*/
 +    val pteInvalidate = Input(Valid(UInt(64.W)))
-+    /** Drop all cached PTEs (a `cfx_ptw_tlb_control` command). */
++    /** Drop all cached PTEs (a `cfx_ptw_tlb_control` command).*/
 +    val pteClear = Input(Bool())
-+    /** Page-table reads. */
++    /** Page-table reads.*/
 +    val mem = new Bundle {
 +      val req = Decoupled(new GewuPtwMemReq)
 +      val resp = Flipped(Valid(new GewuPtwMemResp))
@@ -186,10 +186,10 @@ index 0000000..c232d01
 +
 +  // ---- set-associative PTE cache (a small independent leaf cache) ------
 +  //
-+  // `pteCacheSets` groups x `pteCacheWays` ways.  Set index = the leaf PTE
++  // `pteCacheSets` groups x `pteCacheWays` ways. Set index = the leaf PTE
 +  // physical address bits [3 + log2(sets) - 1 : 3]; tag = the remaining high
-+  // bits; the line stores the 64-bit leaf PTE as read.  Replacement is
-+  // RocketChip `PseudoLRU` with invalid entries first.  Only leaf PTEs that
++  // bits; the line stores the 64-bit leaf PTE as read. Replacement is
++  // RocketChip `PseudoLRU` with invalid entries first. Only leaf PTEs that
 +  // pass the leaf checks are stored (non-leaf table reads are not cached).
 +  private val cachePlru = if (cacheOn) Some(new PseudoLRU(cacheWays)) else None
 +  private val pteValid =

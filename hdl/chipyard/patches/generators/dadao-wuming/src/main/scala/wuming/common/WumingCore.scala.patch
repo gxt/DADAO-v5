@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..586a2ae
+index 0000000..a69b28f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3180 @@
+@@ -0,0 +1,3111 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -11,150 +11,101 @@ index 0000000..586a2ae
 +//
 +// Structure:
 +//
-+//   * two independent TileLink client ports.  `imem` carries the demand fetch
-+//     of the instruction at `ip`; `dmem` belongs to `WumingMemUnit`, the
-+//     single memory MCP boundary (loads, stores, PTW page-table traffic and
-+//     cache maintenance share it).  A slow data access cannot stall the fetch
-+//     port.
-+//   * direct fetch: no fetch queue and no prefetch.  `sFreq` launches one
-+//     8-byte beat request for `ip`; `sFwait` latches the returned beat, decodes
-+//     the addressed 4-byte word and reads the operands in the same cycle, then
-+//     `sExec` executes and writes back.  Every instruction therefore pays one
-+//     fetch round trip (Tiny synchronous SRAM, Vast I-cache); a redirect
-+//     simply restarts at `sFreq`.
-+//   * the multi-cycle state machine: IDLE / FREQ / FWAIT / EXEC / TRAP /
-+//     SEMI / MREQ / MWAIT / SLOW / FAULT / HALT.  Cycle policy R1 = C:
-+//     shift/bit-field ops take two cycles (`EXEC` latches the operands,
-+//     `SLOW` computes and writes back), plain arithmetic takes one.  The
-+//     register file is four independent banks with 2R1W each, `ra` 1R1W
-+//     (R8 = 2R1W; `cs.*`, `rrrr` and the FMA three-source forms serialise the
-+//     over-budget access instead of adding ports).
++// * Two independent TileLink client ports. `imem` carries the demand fetch of
++//   the instruction at `ip`; `dmem` belongs to `WumingMemUnit`, the single
++//   memory MCP boundary (loads, stores, PTW page-table traffic and cache
++//   maintenance share it).
++// * Direct fetch: no fetch queue and no prefetch. `sFreq` launches one 8-byte
++//   beat request for `ip`; `sFwait` latches the returned beat, decodes the
++//   addressed 4-byte word and reads operands, then `sExec` executes and writes
++//   back. A redirect restarts at `sFreq`.
++// * State machine: IDLE / FREQ / FWAIT / EXEC / TRAP / SEMI / EXC / MREQ /
++//   MWAIT / SLOW / COPY / CLS / FPSLOW / XLATE / FAULT / HALT / SWYM / DIV /
++//   FMA / FPADD / FPMUL / FPCVT / CS / FMASRC / DUAL / REDIR. Shift/bit-field
++//   ops take two cycles (`EXEC` latches operands, `SLOW` computes and writes
++//   back); plain arithmetic takes one. The register file is four independent
++//   banks with 2R1W each (`ra` 1R1W); over-budget accesses (`cs.*`, `rrrr`,
++//   FMA) are serialized.
 +//
-+// The memory unit (spec/SimRISC-01, spec/SimRISC-05):
++// Memory unit (`spec/SimRISC-01`, `spec/SimRISC-05`):
 +//
-+//   * `ld`/`st` at every integer width (b/w/t/o, zero/sign extending) in the
-+//     rd, rb and ra banks; `ldm`/`stm` (1..63 registers) as 8-byte TileLink
-+//     beats — every element fits inside one beat (its address is width
-+//     aligned and the width divides 8), so a beat is packed from consecutive
-+//     registers and unpacked into consecutive registers without per-element
-+//     bus transactions.
-+//   * whole-transfer precheck in `EXEC` (alignment + address-map window) so a
-+//     MALIGN/CFXMEM is precise and no beat of a bad `ldm`/`stm` ever reaches
-+//     the bus.  A bus denial in the middle of a transfer raises CFXMEM into
-+//     the monitor; the instruction may be re-entered from its start.
-+//   * only 8-byte, beat-aligned TileLink accesses: loads are full-beat `Get`s
-+//     that select/extend the addressed bytes, stores are full-beat `Put`s
-+//     with a byte mask (/ of the design note).
++// * `ld`/`st` at every integer width (b/w/t/o, zero/sign extending) in the rd,
++//   rb and ra banks; `ldm`/`stm` (1..63 registers) as 8-byte TileLink beats:
++//   every element fits inside one beat (address is width aligned and width
++//   divides 8).
++// * Whole-transfer precheck in `EXEC` (alignment + address-map window): a
++//   MALIGN/CFXMEM is precise and no beat of a bad `ldm`/`stm` reaches the bus.
++//   A bus denial mid-transfer raises CFXMEM; the instruction may be re-entered
++//   from its start.
++// * Only 8-byte, beat-aligned TileLink accesses; stores carry a byte mask.
 +//
-+// The *boot handoff* half of cfx_hmon: the CFXTRAP entry
-+// produced by `trap cfx_hmon, <magic>`, the cause frame
-+// (`excp_cause_id`/`excp_cause_ip`/`excp_cause_info`), `excp_vector` (cg3
-+// rc10; reset value = hmon SRAM base, writes drop the low 2 bits) and `escape`
-+// with the fixed 0/+4 offsets.
++// Boot handoff and cfx registers: the CFXTRAP entry of `trap cfx_hmon,
++// <magic>`, the cause frame (`excp_cause_id`/`excp_cause_ip`/
++// `excp_cause_info`), `excp_vector` (cg3 rc15; reset = mon SRAM base, writes
++// drop the low 2 bits) and `escape` with fixed 0/+4 offsets. cfx_hmon and
++// cfx_power register groups (`DADAO-13`「cg3 - hypv mode 寄存器」, `DADAO-12`
++// 「共有寄存器设计规范」/「cg4 - 同步异常现场寄存器」, `spec/Kaiwu`「cfx 与权限」):
++// four synchronous source masks, `cfx_intr_mask`, `switch_run_mode`,
++// `cg6` space descriptors, `excp_prev_run_mode` and the five synchronous fault
++// classes (CFXMEM/ILLI/UNDI/MALIGN/IALIGN) enter the monitor instead of
++// terminating the core.
 +//
-+// cfx_hmon and cfx_power's register group
-+// (DADAO-13「cg3 - hypv mode 寄存器」/「cfx_hmon - hypervisor monitor」, DADAO-12「共有寄存器设计规范」/, Kaiwu「cfx 与权限」/「同步异常进入 hmon（Kaiwu-Tiny）」): the four
-+// synchronous source masks, `cfx_intr_mask`, `switch_run_mode` (Tiny keeps
-+// hypv), the cg6 space descriptors, `excp_prev_run_mode` and the five
-+// synchronous fault classes (CFXMEM/ILLI/UNDI/MALIGN/IALIGN) — each one writes
-+// the cause frame and jumps to `excp_vector` instead of terminating the core.
++// `excp_cause_id` is the low-wyde one-hot cause (`DADAO-12`「cg4 - 同步异常
++// 现场寄存器」, `contract-see`「excp_cause_info 的覆盖范围（12 项同步 cause）」):
++// one bit of `[15:0]` (`CFXPERM`, `CFXMEM`, `PTWFAULT` as appropriate),
++// `[63:16]` reserved. Kaiwu-Tiny has no page-table walk; its CFXMEM is plain
++// CFXMEM, and the cfx source-mask gate raises CFXPERM in every run mode.
 +//
-+// `excp_cause_id` is the low-wyde one-hot cause of `DADAO-12`「cg4 - 同步异常现场寄存器」
-+// (`contract-see`「excp_cause_info 的覆盖范围（12 项同步 cause；PTW 细节在 cfx_ptw cg8 rc4）」): one exception sets exactly one bit of `[15:0]`
-+// (`CFXPERM` only for a cfx source-mask denial, `CFXMEM` only for a non-PTW
-+// core access fault, `PTWFAULT` for every page-table fault); `[63:16]` is
-+// reserved.  `gewu`'s frame-write point rejects a malformed id by name.
-+// Kaiwu-Tiny has no page-table walk, so its `CFXMEM` is plain `CFXMEM`; the cfx
-+// source-mask gate runs in every run mode, so Tiny raises `CFXPERM` too
-+// (`DIV-07` closed).
++// Kaiwu-Vast address path (`useVM = true`): PTBR/ASID/`ptw_enable` are
++// `cfx_ptw` registers in `gewu` (`DADAO-12`「cfx_ptw - page table walker」);
++// routing (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」):
++// `addr[47:42] ≠ 0` is cfx core-internal space, `addr[47:42] = 0` is the memory
++// window: `ptw_enable = 0` is plain CFXMEM and never reaches memory,
++// `ptw_enable = 1` enters the walker, whose faults raise `PTWFAULT` (1<<15)
++// with the 16-bit detail in `cfx_ptw cg8 rc4`. `enterMemFault` is the single
++// non-PTW access-fault point; it records `excp_cause_ip` and the rejected
++// address in `excp_cause_info` (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」).
 +//
-+// The Kaiwu-Vast address path (`useVM = true`):
-+// `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s registers, held in `gewu`
-+// (`DADAO-12`「cfx_ptw - page table walker」), and every access is routed before it may reach a bus
-+// (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」): `addr[47:42] ≠ 0` is cfx core-internal space (the
-+// three-window test, unchanged), `addr[47:42] = 0` is the memory window — with
-+// `ptw_enable = 0` it is plain `CFXMEM` and never reaches memory, with
-+// `ptw_enable = 1` it enters the walker, whose faults raise `PTWFAULT`
-+// (`1<<15`) with the 16-bit detail in `cfx_ptw cg8 rc4` (`DADAO-12`
-+//「cfx_ptw - page table walker」).
-+// `enterMemFault` is the single place that raises a non-PTW access fault; it
-+// records the faulting instruction address in `excp_cause_ip` and the rejected
-+// address in `excp_cause_info` (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」, `ISS-544`).
++// Control flow and the return-address stack (`spec/SimRISC-06`,
++// `spec/SimRISC-00`「返回地址栈」):
 +//
-+// Control flow and the return address stack
-+// (spec/SimRISC-06, spec/SimRISC-00「返回地址栈」):
++// * `jump` (iiii, rrii), `call` (push `ip + 4`), `ret rdHA, imms18` (pop the
++//   RAS, write one rd) and `br.*` forms.
++// * RegRAS cases C1/C2/C3a and D1/D2/D3 complete in `EXEC` (1 cycle); MemRAS
++//   cases are one 8-byte store (C3b spill to `MRPTR - 8`) or load (D4b refill
++//   from `MRPTR`) through the data port.
++// * RASOF (1<<10) and RASUF (1<<11) are precise faults: no RA register,
++//   memory or `ret` rd is modified; `excp_cause_ip` stays at the instruction.
 +//
-+//   * `jump` (iiii and rrii), `call` (iiii/rrii: push `ip + 4`), `ret rdHA,
-+//     imms18` (pop the RAS, write one rd) and `br.eq`/`br.ne` alongside the
-+//     rd/rb `br.*` forms;
-+//   * RegRAS push/pop cases C1/C2/C3a and D1/D2/D3 complete combinationally in
-+//     `EXEC` (1 cycle); the MemRAS cases are one 8-byte store (C3b spill to
-+//     `MRPTR - 8`) or load (D4b refill from `MRPTR`) through the data port and
-+//     commit only after the access succeeds;
-+//   * RASOF (`1 << 10`) and RASUF (`1 << 11`) are precise synchronous faults
-+//     into the monitor: no RA register, no memory and (for `ret`) no rd is
-+//     modified, and `excp_cause_ip` stays at the `call`/`ret` instruction.
++// Other non-cfx instructions:
 +//
-+// The rest of the non-cfx set:
++// * `lr`/`sc` reuse the single-element memory path. `lr` writes rdHC and takes
++//   a reservation keyed by exact address + access width (`spec/SimRISC-12`
++//   「LR-SC指令」); `sc` stores when the reservation is held and matches,
++//   writing 0/1 to rdHB. Exception entry, `sc` and another `lr` clear it.
++// * `cs.*` computes the predicate in `EXEC`; class 1 writes a source value,
++//   class 2 gates write-back (`csTaken`) (`spec/SimRISC-02`「条件赋值」).
++// * Register-block copies run one register per cycle in `sCopy`.
++// * `fence` is a no-op; `swym N` costs 1 + N cycles (extra cycles in `sSwym`).
 +//
-+//   * `lr`/`sc` reuse the single-element memory path.  `lr` writes rdHC (the
-+//     narrow forms only replace the low W bits, `memLdElemNarrow`) and
-+//     takes a reservation keyed by the exact address + access width
-+//     (spec/SimRISC-12「LR-SC指令」 "保留标记的粒度 = 精确地址 + 访问宽度"); `sc`
-+//     stores only when the reservation is still held and its key matches,
-+//     writing 0/1 to rdHB.  The data value is never part of the decision:
-+//     a same-hart store does not clear the reservation, and a multi-hart store
-+//     to the same address+width would have to ride on a coherence event, which
-+//     the single-hart Tiny config does not model (GAP).
-+//     Exception entry, a successful/failed `sc` and another `lr` all clear it;
-+//   * `cs.*` computes the predicate in `EXEC`; class 1 always writes one of the
-+//     two source values and class 2 gates the write-back (`csTaken`), so the
-+//     value comes from rdHC/rdHD or rdHD alone (spec/SimRISC-02「条件赋值：Conditional Assignment」).  The
-+//     the FP forms add the rf-bank variants;
-+//   * register-block copies run one register per cycle in the new `sCopy`
-+//     state (12 states -> 13);
-+//   * `fence` is a recognised no-op (one cycle, no write-back); `swym N` is
-+//     the delay instruction — `swym 0` is one cycle, `swym N` costs 1 + N and
-+//     runs its N extra cycles in `sSwym`.
++// Multi-cycle units:
++// * FP `ftdiv`/`fodiv`, `ftrem`/`forem`, `ftroot`/`foroot` (`spec/SimRISC-07`
++//   「S2D1」/「S1D1」) start in `EXEC` and wait in `sFpSlow`; result and flags
++//   write back in `done`.
++// * Integer `div`/`rem` iterate in `WumingDiv` (`EXEC` -> `sDiv`; one quotient
++//   bit per cycle, `W + 1` cycles: 9/17/33/65 for width 8/16/32/64).
++// * `ftfma`/`fofma` start `WumingFma` in `EXEC` and wait in `sFma`;
++//   latency is `WumingMulAddRecFN.Latency + 1`.
++// * FP add/sub and multiply start `WumingFpAdd`/`WumingFpMul` in `EXEC` and
++//   wait in `sFpAdd`/`sFpMul`. All wait states sample no asynchronous source.
++// * Integer multiply is combinational (`WumingMul`, `done == start`) in
++//   `EXEC`; `mul.uo`/`mul.so` with two real destinations write high/low halves
++//   in `EXEC`/`sDual`.
 +//
-+// The multi-cycle FP family (spec/SimRISC-07「S2D1」/「S1D1」):
-+// `ftdiv`/`fodiv`, `ftrem`/`forem`, `ftroot`/`foroot`.  The unit is started in
-+// `EXEC` and the core waits in the new `sFpSlow` state (13 states -> 14); the
-+// result and its flags are written back in the unit's `done` cycle, so an
-+// instruction that divides costs `sigWidth + 3` cycles and a remainder costs
-+// `sigWidth + (ea - eb) + 3` (both measured, see the task's evidence script).
-+//
-+// The iterative `WumingDiv` unit replaces the combinational integer `div`/`rem`
-+// cone (the only critical path):
-+// `EXEC` starts it and the core waits in `sDiv` (17 states -> 18) for `done`,
-+// which is also the write-back cycle.  One quotient bit per cycle: width
-+// 8/16/32/64 costs 9/17/33/65 cycles (`W + 1`).  `sDiv` samples no asynchronous
-+// source, so the instruction is atomic like `sSwym`.
-+//
-+// The fused multiply-add runs as a pipeline (`WumingMulAddRecFN`, the 145-level
-+// / 63.2 ns combinational path): `ftfma`/`fofma` start
-+// `WumingFma` in `EXEC` and wait in the new `sFma` state (18 states -> 19) for
-+// `done`, which is the write-back cycle.  The pipeline latency is fixed
-+// (`WumingMulAddRecFN.Latency`), so `ftfma`/`fofma` cost `Latency + 1` cycles.
-+// `sFma` samples no asynchronous source, so the instruction is atomic like
-+// `sSwym`.
-+//
-+// The FP add/sub and multiply cones are cut the same way
-+// (`WumingFpAdd`/`WumingFpMul`) and adds `sFpAdd`/`sFpMul` (19 states -> 21);
-+// both wait states are atomic for the same reason.
-+//
-+// The integer product runs in the combinational `WumingMul` unit inside
-+// `EXEC`: integer ALU and integer multiply (all width/sign forms) write back
-+// in the same cycle.  `mul.uo`/`mul.so` with two real destinations write the
-+// high half in `EXEC` and the low half in `sDual`; single-destination and
-+// narrow forms retire in `EXEC`.
-+//
-+// The execution and write-back mux drive the register-file write port in the
-+// same cycle: an instruction that writes a register applies the write and
-+// retires in `sExec` (or in its multi-cycle unit's `done` cycle).  There is no
-+// separate write-back stage, so a simple instruction costs one execute cycle.
-+// The commit is the last cycle of the instruction, so an asynchronous source
-+// is only sampled at the next instruction boundary.
++// The execution/write-back mux writes the register file in the same cycle; an
++// instruction retires in `sExec` or in its multi-cycle unit's `done` cycle.
++// Commit is the last cycle, so an asynchronous source is sampled only at the
++// next instruction boundary.
 +
 +package wuming.common
 +
@@ -169,7 +120,7 @@ index 0000000..586a2ae
 +/** The register-file read addressing of one instruction word.
 +  *
 +  * `sFwait` projects the live decode onto this descriptor and uses it for the
-+  * read address, so every read port shares one operand view.  `aIsIp` is the
++  * read address, so every read port shares one operand view. `aIsIp` is the
 +  * `rb0 = IP` flag: the value is the current `ip` in `sFwait`, i.e. this
 +  * instruction's own address, never the next one.
 +  */
@@ -188,7 +139,7 @@ index 0000000..586a2ae
 +}
 +
 +object WumingOpndDesc {
-+  /** Project the decode bundle onto the descriptor (evaluated in a Module). */
++  /** Project the decode bundle onto the descriptor (evaluated in a Module).*/
 +  def apply(dd: WumingDecode): WumingOpndDesc = {
 +    val o = Wire(new WumingOpndDesc)
 +    o.aIdx := dd.srcAIdx
@@ -222,10 +173,10 @@ index 0000000..586a2ae
 +    val imem = new TLBundle(fetchEdge.bundle)
 +    val dmem = new TLBundle(dataEdge.bundle)
 +    /** Architectural time base from `GewuTime`; `cfx_time`/`cfx_hart cycle`
-+      * read it, and the trace stamp has its own local counter. */
++      * read it, and the trace stamp has its own local counter.*/
 +    val timeValue = Input(UInt(64.W))
 +    /** `cfx_pmem` command/status port; the byte mover is a bus-side `GewuPmem`
-+      * in the tile, absent on a machine without `cfx_pmem`. */
++      * in the tile, absent on a machine without `cfx_pmem`.*/
 +    val pmem = if (params.useVM) Some(new PmemState(64)) else None
 +    val hartid = Input(UInt((hartidBits max 1).W))
 +    val resetVector = Input(UInt(resetVectorBits.W))
@@ -253,40 +204,39 @@ index 0000000..586a2ae
 +
 +  // ---- architectural state ----------------------------------------------
 +  val ip = RegInit(0.U(64.W)) // address of the instruction being executed
-+  // The explicit next value.  The virtual `rb0` row of the
-+  // register file is written from it, so an instruction that reads `rb0` in the
-+  // cycle after a redirect sees its *own* address (the same value the former
-+  // special-case mux took from the updated `ip`).
++  // The explicit next value. The virtual `rb0` row of the register file is
++  // written from it, so an instruction that reads `rb0` in the cycle after a
++  // redirect sees its own address.
 +  val ipNext = WireDefault(ip)
 +  ip := ipNext
 +
-+  // ---- cfx register file: `gewu` (ADR-0053) -------------------------------
++  // ---- cfx register file: `gewu` -------------------------------
 +  //
 +  // cfx is the machine-level control plane — register file + authority checks
 +  // + exception frame + `escape`/`power`/`hmon` — not a pipeline unit, so it
 +  // lives in the `gewu` generator and this core only drives architectural
 +  // events into it (one `cfx2` access, one exception entry, one `escape`) and
-+  // consumes its redirect request (D4: PC/flush stay here).
++  // consumes its redirect request (PC/flush stay in the core).
 +  //
-+  //   cg3 rc0-rc3  cfxtrap / cfxmem / cfxreg / cfxexe source masks   (RW)
-+  //   cg3 rc4      cfx_intr_mask                                     (RW)
-+  //   cg3 rc14     switch_run_mode — Tiny: writes ignored, reads 3
-+  //   cg3 rc15     excp_vector — reset = the cfx's own base; writes drop the
-+  //                low 2 bits (DADAO-13「cg3 - hypv mode 寄存器」)
-+  //   cg4 rc0-rc3  prev run mode / cfx code / intr mask / excp cause ip (RO)
-+  //   cg4 rc4/rc5  excp_cause_id / excp_cause_info (hardware-written)
-+  //   cg5 rc0-rc3  escape run mode / cfx code / intr mask / ip (exit intent,
-+  //                HW-copied at entry, software writable; `escape` reads these)
-+  //   cg6 rc0-63   internal space descriptors (read-only; writes are CFXREG)
-+  //   cg7 rc0-6    configuration/counters; rc48-63 scratch window (N = rc6)
++  // cg3 rc0-rc3 cfxtrap / cfxmem / cfxreg / cfxexe source masks (RW)
++  // cg3 rc4 cfx_intr_mask (RW)
++  // cg3 rc14 switch_run_mode — Tiny: writes ignored, reads 3
++  // cg3 rc15 excp_vector — reset = the cfx's own base; writes drop the
++  // low 2 bits (DADAO-13「cg3 - hypv mode 寄存器」)
++  // cg4 rc0-rc3 prev run mode / cfx code / intr mask / excp cause ip (RO)
++  // cg4 rc4/rc5 excp_cause_id / excp_cause_info (hardware-written)
++  // cg5 rc0-rc3 escape run mode / cfx code / intr mask / ip (exit intent,
++  // HW-copied at entry, software writable; `escape` reads these)
++  // cg6 rc0-63 internal space descriptors (read-only; writes are CFXREG)
++  // cg7 rc0-6 configuration/counters; rc48-63 scratch window (N = rc6)
 +  //
 +  // The cfx profile (which cfx exist, which one owns the frame, every per-cfx
-+  // constant) is injected from the machine address map (D5).
++  // constant) is injected from the machine address map.
 +  private val gewuParams = WumingGewuParams(params)
 +  val gewu = Module(new GewuFile(gewuParams))
 +
 +  // ---- `cfx_pmem` command/status port ---------------------
-+  // The byte mover is a bus-side `GewuPmem` in the tile.  The core carries the
++  // The byte mover is a bus-side `GewuPmem` in the tile. The core carries the
 +  // register face's validated command out and the engine's busy/done/error back
 +  // in; it owns neither the TileLink port nor the transfer state.
 +  for (port <- io.pmem; regs <- gewu.io.pmem) {
@@ -301,7 +251,7 @@ index 0000000..586a2ae
 +  // ---- address-translation state (`cfx_ptw`) ------------------------------
 +  // `PTBR`/`ASID`/`ptw_enable` are `cfx_ptw`'s architectural state and live in
 +  // `gewu` (`DADAO-12`「cfx_ptw - page table walker」); the core consumes the enable for its route and
-+  // hands PTBR/ASID to the walker when it lands.  A
++  // hands PTBR/ASID to the walker when it lands. A
 +  // machine without `cfx_ptw` has no such port, so the enable is a
 +  // compile-time false and no address can enter the walker.
 +  private val ptwEnable = gewu.io.ptw.map(_.enable).getOrElse(false.B)
@@ -310,10 +260,10 @@ index 0000000..586a2ae
 +  //
 +  // The TLB arrays, the two-level walk, the A/D write-back and the
 +  // invalidation commands are `gewu`'s (`GewuTlb`/`GewuWalker`/`GewuTlbCmd`);
-+  // this core only issues a translation request and consumes its answer.  The
++  // this core only issues a translation request and consumes its answer. The
 +  // engines reach memory through the D-cache's page-table port: the core is
 +  // parked in `sXlate` while a translation or a `cfx_ptw_tlb_control` command
-+  // runs, so no data request is outstanding.  Only a translating machine
++  // runs, so no data request is outstanding. Only a translating machine
 +  // instantiates them (Tiny keeps no `ptw` in its RTL: its address path never
 +  // leaves the core-internal windows).
 +  private val ptw = if (params.useVM) {
@@ -323,12 +273,12 @@ index 0000000..586a2ae
 +  // ---- memory MCP boundary -----------------------------------------------
 +  // `WumingMemUnit` owns the data TileLink port and (Vast) the D-cache
 +  // (`GewuCache`: 8 ways x 128 groups x 64 B, VPO index / PA tag, write-back +
-+  // write-allocate, one dirty bit per line).  The core drives one beat at a
++  // write-allocate, one dirty bit per line). The core drives one beat at a
 +  // time and stalls on `resp`; the walker's page-table reads and A/D
 +  // read-modify-writes use the cache's second port, so there is exactly one
 +  // cached copy of every physical line.
 +  //
-+  // Only *translated* beats go through the cache.  The core-internal windows
++  // Only *translated* beats go through the cache. The core-internal windows
 +  // (`addr[47:42] != 0`: SRAM, hmon, BootROM) are the machine's scratch/MMIO
 +  // space and the semihosting responder reads them with its own bus master, so
 +  // caching them would make host reads stale.
@@ -339,13 +289,13 @@ index 0000000..586a2ae
 +  // ---- `cfx_cache` maintenance sequencer ---------------------------------
 +  // The `cache_ctrl` write is a write-executes register: the instruction
 +  // completes only after every selected side has run the command
-+  // (`contract-cache` CACHE-24).  `gewu` owns the register and the encoding
++  // (`contract-cache`). `gewu` owns the register and the encoding
 +  // check (an illegal encoding fails `writeOk`, so the core takes the
 +  // `CFXREG` path before any command is produced), so this sequencer only
 +  // orders the per-side commands: I first, then D when both are selected
-+  // (CACHE-21), and a side whose `cache_enable` bit is 0 is skipped
-+  // (CACHE-08).  `clean` on the instruction side is a no-op (CACHE-19) and is
-+  // not issued at all.  A machine without `cfx_cache` (Kaiwu-Tiny) creates
++  //, and a side whose `cache_enable` bit is 0 is skipped
++  //. `clean` on the instruction side is a no-op and is
++  // not issued at all. A machine without `cfx_cache` (Kaiwu-Tiny) creates
 +  // none of these registers.
 +  private class CacheMaint {
 +    val ctl = RegInit(0.U(64.W))
@@ -356,7 +306,7 @@ index 0000000..586a2ae
 +    val toI = RegInit(false.B)
 +    /** Sub-FSM phase: 0 = wait for the registered write pulse, 1 = pick the
 +      * next side, 2 = hold the command until the cache accepts it, 3 = wait
-+      * for the completion. */
++      * for the completion.*/
 +    val phase = RegInit(0.U(2.W))
 +    val cmdValid = WireDefault(false.B)
 +    val cmdBits = WireDefault(0.U.asTypeOf(new GewuCacheMaintCmd))
@@ -415,10 +365,10 @@ index 0000000..586a2ae
 +  gewu.io.excp.cause := excpCause
 +  gewu.io.excp.causeIp := excpCauseIp
 +  gewu.io.excp.info := excpInfo
-+  // Asynchronous delivery (`DADAO-12「异步中断进入与退出」`, `ADR-0061`): checked at the
-+  // instruction boundary in `sFreq`/`sExec`.  `gewu` offers one frame with
++  // Asynchronous delivery (`DADAO-12「异步中断进入与退出」`, `): checked at the
++  // instruction boundary in `sFreq`/`sExec`. `gewu` offers one frame with
 +  // every pending-and-allowed source (bits = source cfxha); acking performs
-+  // the entry (frame, supv switch, vector).  The core never sees a source or a
++  // the entry (frame, supv switch, vector). The core never sees a source or a
 +  // cause id, only the vector it must jump to.
 +  private val intrAck = WireDefault(false.B)
 +  gewu.io.intr.ack := intrAck
@@ -437,7 +387,7 @@ index 0000000..586a2ae
 +  val IALIGN_BIT  = 13
 +  val PTWFAULT_BIT = GewuCauseId.PTWFAULT_BIT
 +
-+  /** Reserved `cfxha` set (`DADAO-12`「运行模式与核芯功能扩展」: 6-14, 16-31, 34-60). */
++  /** Reserved `cfxha` set (`DADAO-12`「运行模式与核芯功能扩展」: 6-14, 16-31, 34-60).*/
 +  private def isReservedCfx(ha: UInt): Bool =
 +    (ha >= 6.U && ha <= 14.U) || (ha >= 16.U && ha <= 31.U) ||
 +      (ha >= 34.U && ha <= 60.U)
@@ -460,19 +410,19 @@ index 0000000..586a2ae
 +
 +  // `swym N` multi-cycle wait (spec/SimRISC-12「空转指令」):
 +  // N = `immu18[11:0]` extra cycles on top of the one-cycle `swym 0`, i.e. a
-+  // total of 1 + N.  `sSwym` samples no asynchronous source, so a pending
++  // total of 1 + N. `sSwym` samples no asynchronous source, so a pending
 +  // interrupt is only taken at the next instruction boundary after the last
 +  // extra cycle (the instruction is atomic and delays the response by 1 + N).
 +  val swymN = RegInit(0.U(12.W))
 +  val swymLeft = RegInit(0.U(12.W))
 +
-+  // Trace/waveform cycle stamp only.  The architectural time base
++  // Trace/waveform cycle stamp only. The architectural time base
 +  // (`cfx_hart cg8 rc4 cycle` / `cfx_time_value`) is `GewuTime`'s counter,
 +  // supplied by the tile on `io.timeValue` (`DADAO-12`「cfx_time - 全局时间计数器」).
 +  val traceCycle = RegInit(0.U(64.W))
 +  traceCycle := traceCycle + 1.U
 +
-+  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction .
++  // `cfx_hart cg8 rc5 insn`: one pulse per retired instruction.
 +  private val retirePulse = WireDefault(false.B)
 +  gewu.io.hart.foreach { h =>
 +    h.timeValue := io.timeValue
@@ -505,14 +455,14 @@ index 0000000..586a2ae
 +  // The RAS operation is committed in the producing cycle (see the
 +  // write-back port block below), so these wires drive `WumingRas` directly.
 +  // The RAS keeps the top/prev-top/oldest entries in its own
-+  // shadow registers.  The only array read it asks for is a refresh in a commit
++  // shadow registers. The only array read it asks for is a refresh in a commit
 +  // cycle, served by the (idle, see `rEn`) operand read port below; the `ra`
 +  // array itself stays at one read port.
 +  fcsr.io.fflags := 0.U(5.W)
 +
 +  // ---- direct instruction fetch ------------------------------------------
 +  // No fetch queue and no prefetch: `sFreq` launches one beat request for `ip`
-+  // and `sFwait` latches the returned beat.  The next request is launched only
++  // and `sFwait` latches the returned beat. The next request is launched only
 +  // from `sFreq` after the instruction retires, so every instruction pays its
 +  // own fetch round trip and a redirect restarts the same way.
 +  val fetchedData = RegInit(0.U(64.W)) // address-ordered 8 B beat
@@ -524,7 +474,7 @@ index 0000000..586a2ae
 +  // `gewu`'s escape legality is a pure function of its registered cfx /
 +  // run-mode / exit-intent state; evaluate it in the decode stage's live view
 +  // and latch it with the rest of the instruction, so the commit starts from
-+  // registers.  The registered redirect target comes from `gewu.io.redirect`.
++  // registers. The registered redirect target comes from `gewu.io.redirect`.
 +  val escLegalLat = RegInit(false.B)
 +
 +  // `trapDenied` is also a pure function of the registered
@@ -545,7 +495,7 @@ index 0000000..586a2ae
 +  // `EXEC` latches the response and the operand read in the same cycle the
 +  // demand fetch completes, so the instruction word must be visible to the
 +  // decoder from the response mux (`fetchRespData`), not only from the
-+  // `fetchedData` register.  The cache instance and the response view are
++  // `fetchedData` register. The cache instance and the response view are
 +  // therefore declared here; their request-side drivers stay next to the
 +  // fetch port below.
 +  val imemFire = io.imem.d.valid && io.imem.d.ready
@@ -554,11 +504,11 @@ index 0000000..586a2ae
 +    GewuCacheGeometry(sets = 128, ways = 8, lineBytes = 64, writeBack = false,
 +      withDirty = false, readOnly = true, label = "icache"),
 +    fetchEdge, srcBits))) else None
-+  /** Route of this cycle's fetch handshake, latched for the response. */
++  /** Route of this cycle's fetch handshake, latched for the response.*/
 +  private val fetchRouteReg = if (params.useVM) Some(RegInit(false.B)) else None
 +  // One response view for both routes: a cached fetch is answered by the
 +  // instruction cache (address-ordered data), a direct beat by the bus (byte
-+  // reversal).  `fetchRouteReg` is the route of the outstanding request.
++  // reversal). `fetchRouteReg` is the route of the outstanding request.
 +  val fetchResp: Bool =
 +    if (params.useVM) Mux(fetchRouteReg.get, icache.get.io.core.resp.valid, imemFire)
 +    else imemFire && imemD.source === FETCH_SRC
@@ -573,7 +523,7 @@ index 0000000..586a2ae
 +
 +  // The instruction word is the fetched beat's half selected by `ip(2)`.
 +  // During `sFwait` the beat arrives on the response path; every other state
-+  // holds it in `fetchedData`.  Decode and the register-file read use this
++  // holds it in `fetchedData`. Decode and the register-file read use this
 +  // live word, and `EXEC` latches the decode plus operands when the response
 +  // completes, so there is no separate decode/operand-read stage.
 +  val fetchWord = Mux(state === sFwait, fetchRespData, fetchedData)
@@ -583,11 +533,11 @@ index 0000000..586a2ae
 +  val dec = Module(new WumingDecoder(params.semiHostDirect))
 +  dec.io.inst := instLive
 +  val dLive = dec.io.dec
-+  // `sFwait` reads the descriptor of the live decode.  `ip(2)` selects the
++  // `sFwait` reads the descriptor of the live decode. `ip(2)` selects the
 +  // 4-byte word inside the beat, exactly like `instLive`; `rb0 = IP` keeps the
 +  // current `ip` value (the instruction's own address, not the next one).
 +  val descLive = WumingOpndDesc(dLive)
-+  // The instruction the execution stage works on.  These registers are written
++  // The instruction the execution stage works on. These registers are written
 +  // when the fetch response completes; every later state therefore sees the
 +  // instruction in flight while the live decode (`dLive`) addresses the
 +  // register-file read ports only in `sFwait`.
@@ -596,7 +546,7 @@ index 0000000..586a2ae
 +  val srcA = RegInit(0.U(64.W))
 +  val srcB = RegInit(0.U(64.W))
 +
-+  // ---- cfx register file access (ADR-0053) --------------------------------
++  // ---- cfx register file access --------------------------------
 +  // The address decode, the authority check and the read data live in `gewu`;
 +  // the core supplies the decoded address and the write data/commit strobe.
 +  // Every state after the fetch response presents the *registered* instruction
@@ -607,20 +557,20 @@ index 0000000..586a2ae
 +  gewu.io.addr.rc := d.cfxRc
 +  // `escape cfxHA` is an architectural event: the core states the instruction's
 +  // `cfxha` and `gewu` decides whether it is legal (the decoder already turned
-+  // a non-zero `imms18` into ILLI).  The fetch-response cycle also
++  // a non-zero `imms18` into ILLI). The fetch-response cycle also
 +  // asks for `escapeLegal` (to latch the decision one stage early), so during
 +  // `sFwait` the port carries the *live* decode's `cfxha`; every other state
 +  // keeps the registered `d.cfxHa` the commit uses.
 +  gewu.io.escape.ha := Mux(state === sFwait, dLive.cfxHa, d.cfxHa)
 +  // The legality decision registered at the fetch-response -> `EXEC`
-+  // boundary.  The frame capture uses it (not a live `d_cfxHa` cone) to pick
++  // boundary. The frame capture uses it (not a live `d_cfxHa` cone) to pick
 +  // the escape-restored values on the coincident IALIGN entry.
 +  gewu.io.escape.legalLat := escLegalLat
 +  gewu.io.escape.valid := false.B
 +  // Two-axis authority (`DADAO-12`「异常进入流程」 (一), in every run mode): the
 +  // target cfx's `<mode>_cfxreg` source
 +  // mask / `cg3 rc12` delegation is checked **before** the row's own validity,
-+  // and a denial is plain `CFXPERM` (`ADR-0062` D3), not `CFXREG`.
++  // and a denial is plain `CFXPERM`, not `CFXREG`.
 +  //
 +  // The check runs on the registered instruction (`d`) before any cfx
 +  // side effect; it is still a precise fault: the
@@ -633,13 +583,11 @@ index 0000000..586a2ae
 +
 +  // ---- lr/sc reservation + block copy state ------------
 +  //
-+  // The reservation key is the exact address + access width (spec/SimRISC-12
-+  //: "保留标记的粒度 = 精确地址 + 访问宽度").  `sc` succeeds iff the
-+  // reservation is still held and its key matches; the value of the word `lr`
-+  // read is **not** part of the decision (ISS-435 "严格按
-+  // spec").  A same-hart store does not clear the reservation, and a multi-hart
-+  // store to the same address+width would have to ride on a coherence event,
-+  // which the single-hart Tiny config does not model (GAP).
++  // The reservation key is exact address + access width (`spec/SimRISC-12`
++  //「LR-SC指令」: 保留标记的粒度 = 精确地址 + 访问宽度). `sc` succeeds iff
++  // the reservation is held and its key matches; the loaded word is not part
++  // of the decision. A same-hart store does not clear the reservation; multi-
++  // hart coherence is not modelled on the single-hart Tiny config.
 +  val resvValid = RegInit(false.B)
 +  val resvAddr  = RegInit(0.U(48.W))
 +  val resvWidth = RegInit(3.U(2.W))
@@ -666,10 +614,10 @@ index 0000000..586a2ae
 +
 +  // ---- operands / ALU ----------------------------------------------------
 +  // Three logical read slots (A, B, C) are routed onto the bank-dedicated
-+  // ports.  Each bank owns two ports (ra one), so a bank can serve at most
-+  // two slots per cycle.  The over-budget cases (`cs.*` three rd reads,
++  // ports. Each bank owns two ports (ra one), so a bank can serve at most
++  // two slots per cycle. The over-budget cases (`cs.*` three rd reads,
 +  // `ftfma/fofma` three rf reads) are serialized by `sCs`/`sFmaSrc`, and no
-+  // other instruction presents three slots of one bank.  The `*0` read values
++  // other instruction presents three slots of one bank. The `*0` read values
 +  // are substituted here, after the array read.
 +  val inCopy = state === sCopy
 +  val inCls  = state === sCls
@@ -682,8 +630,8 @@ index 0000000..586a2ae
 +
 +  // The A/B slots are read in the fetch-response cycle (`sFwait`) and
 +  // registered, so `sFpCvt`/`sDiv`/`sFpSlow` read stable instruction operands
-+  // (nothing writes the arrays while the instruction is in flight).  The
-+  // values are registered before `sExec`.  `cs`/FMA still read their third
++  // (nothing writes the arrays while the instruction is in flight). The
++  // values are registered before `sExec`. `cs`/FMA still read their third
 +  // source one cycle later (`sCs`/`sFmaSrc`) because rd/rf have only two read
 +  // ports, and the block loops / memory element port read per element.
 +  // The block loops read *one element ahead* (the element
@@ -691,7 +639,7 @@ index 0000000..586a2ae
 +  // third source in `sExec`; both use the port that is otherwise free there.
 +  // The semi's third operand is read in `sExec` (the C slot is free there:
 +  // it only carries `cs`/the FMA third source) and `semiArg` is taken from
-+  // `readC` in the same cycle.  Nothing writes the operand array between
++  // `readC` in the same cycle. Nothing writes the operand array between
 +  // `sFwait` and `sExec`, so the registered instruction sees the same value.
 +  val rEn = VecInit(Seq(
 +    inCopy || inCls || state === sFwait || (state === sExec && (d.isCopy || d.isCls)),
@@ -699,12 +647,11 @@ index 0000000..586a2ae
 +    state === sCs || state === sFmaSrc || r2ElemReq ||
 +      (state === sExec && (d.isCs || d.isSemi))))
 +  // A narrow `lr` needs its destination's old value for the
-+  // byte/half/word merge.  It is read in `sFwait` on the free B slot (the base
++  // byte/half/word merge. It is read in `sFwait` on the free B slot (the base
 +  // is the only other operand) and held in `lrOld`, so the write-back mux no
 +  // longer starts from the live operand read.
 +  // The read address of `sFwait` comes from the precomputed
-+  // operand descriptor (`descLive`), not from the live decode, so `dLive` is
-+  // no longer in any read-port address mux (fetch response or later).
++  // operand descriptor (`descLive`), not from the live decode.
 +  val rIdx = VecInit(Seq(
 +    Mux(state === sFwait, descLive.aIdx,
 +      Mux(inCls, (clsSrcStart + clsIdx + 1.U)(5, 0),
@@ -722,7 +669,7 @@ index 0000000..586a2ae
 +    Mux(r2ElemReq, r2ElemBank, d.srcCBank)))
 +
 +  // Assign each bank's ports in slot order (A -> B -> C) and return the data
-+  // each slot sees.  `ord` is the slot's position among the enabled requests
++  // each slot sees. `ord` is the slot's position among the enabled requests
 +  // of that bank.
 +  def bankRoute(bank: UInt, nPorts: Int): (Seq[UInt], Seq[UInt]) = {
 +    val m = (0 until 3).map(s => rEn(s) && rBank(s) === bank)
@@ -742,14 +689,14 @@ index 0000000..586a2ae
 +  val (rfPortIdx, rfOrd) = bankRoute(WumingBank.RF, 2)
 +  rf.io.rdR0Idx := rdPortIdx(0); rf.io.rdR1Idx := rdPortIdx(1)
 +  rf.io.rbR0Idx := rbPortIdx(0); rf.io.rbR1Idx := rbPortIdx(1)
-+  // Virtual row 0 of `rb`/`rf` (see WumingRegFile).  The
++  // Virtual row 0 of `rb`/`rf` (see WumingRegFile). The
 +  // write-back layer never stores index 0, so these two rows are free.
 +  rf.io.rb0 := ipNext
 +  rf.io.rf0 := fcsr.io.readNext
 +  ras.io.physRdIn := raPortIdx(0)
 +  // A RAS commit that must read an array entry (pop -> new
 +  // `ra62`, spill/full-ring push -> `ra1`, `ra0` write -> new oldest) drives the
-+  // same operand read port.  `rEn` has no commit-cycle term, so the port is
++  // same operand read port. `rEn` has no commit-cycle term, so the port is
 +  // idle when a write commits; the RAS shadows capture the read data.
 +  rf.io.raRIdx := Mux(ras.io.rdOvEn, ras.io.rdOvIdx,
 +    Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut))
@@ -763,7 +710,7 @@ index 0000000..586a2ae
 +  val raSlot = (0 until 3).map(_ => rf.io.raRData)
 +  val rfSlot = bankSlot(rfOrd, rf.io.rfR0Data, rf.io.rfR1Data)
 +
-+  // A bank can never be asked for more reads than it owns.  `cs.*`/FMA are
++  // A bank can never be asked for more reads than it owns. `cs.*`/FMA are
 +  // serialized precisely because they would otherwise violate the rd/rf limit.
 +  for (b <- 0 until 4) {
 +    val n = if (b == 2) 1 else 2 // bank 2 = ra (one operand read port)
@@ -783,7 +730,7 @@ index 0000000..586a2ae
 +    // `rd0`/`rb0`/`rf0` are virtual array row 0 inside
 +    // `WumingRegFile` (row 0 is never written by the write-back layer), so the
 +    // read returns the special value on the normal array path: `rd0 = 0`,
-+    // `rb0 = ip` (written every cycle), `rf0 = fcsr`.  `ra0` stays a RAS value
++    // `rb0 = ip` (written every cycle), `rf0 = fcsr`. `ra0` stays a RAS value
 +    // because logical RA index 0 maps into the hidden ring, not to array row 0.
 +    val v = Mux(rBank(s) === WumingBank.RA && idx === 0.U, ras.io.ra0, raw)
 +    Mux(rEn(s), v, 0.U(64.W))
@@ -792,15 +739,15 @@ index 0000000..586a2ae
 +  val readA = slotValue(0)
 +  val readB = slotValue(1)
 +  val readC = slotValue(2)
-+  // Live operand view of the decode stage.  `rb0` reads the current IP, which
++  // Live operand view of the decode stage. `rb0` reads the current IP, which
 +  // is stable from `sFwait` to `sExec` (only commit/exception redirect it).
 +  val srcALive = Mux(descLive.aIsIp, ip, readA)
 +
 +  // The write-back mux must not start from the live operand
-+  // read.  `sExec` prefetches the first block element (the operand ports are
++  // read. `sExec` prefetches the first block element (the operand ports are
 +  // free: A/B were latched in `sFwait`) and each `sCopy`/`sCls` cycle reads the
 +  // *next* element, so the element written back that cycle is a register
-+  // (`loopData`); the block loops keep one element per cycle.  The `cs` third
++  // (`loopData`); the block loops keep one element per cycle. The `cs` third
 +  // source is read in `sExec` too (also free) and consumed in `sCs`, so `cs`
 +  // keeps its two-cycle shape.
 +  val loopData = RegInit(0.U(64.W))
@@ -818,8 +765,7 @@ index 0000000..586a2ae
 +    lrOld := readB
 +  }
 +
-+  // `SLOW` latches the operands in `EXEC` and re-uses the same ALU, so the
-+  // shift/bit-field result is not on the `EXEC` critical path (R1 = C).
++  // `SLOW` latches the operands in `EXEC` and re-uses the same ALU.
 +  val slowA = RegInit(0.U(64.W))
 +  val slowB = RegInit(0.U(64.W))
 +  val slowShamt = RegInit(0.U(6.W))
@@ -836,8 +782,8 @@ index 0000000..586a2ae
 +
 +  // Serialization state.
 +  // `cs.*` reads its condition and one value in EXEC, then the third operand in
-+  // `sCs` (all `cs.*` cost 2 cycles).  FMA reads two rf sources in EXEC and the
-+  // third in `sFmaSrc` before starting the pipeline.  A dual `rrrr` write with
++  // `sCs` (all `cs.*` cost 2 cycles). FMA reads two rf sources in EXEC and the
++  // third in `sFmaSrc` before starting the pipeline. A dual `rrrr` write with
 +  // two real destinations writes one half in the producing cycle and the other
 +  // in `sDual`; a `rd0` destination is dropped and costs no extra cycle.
 +  val csTrueLat = RegInit(false.B)
@@ -851,10 +797,8 @@ index 0000000..586a2ae
 +
 +  // ---- iterative divide/remainder ----------------------
 +  // `div.*`/`rem.*` start the `WumingDiv` restoring loop in `EXEC` and wait in
-+  // `sDiv`; the result is written back in the `done` cycle.  The unit is a
-+  // multi-cycle replacement for the former combinational `/`/`%` (the only
-+  // critical path).  No asynchronous source is sampled in
-+  // `sDiv`, so the instruction is atomic like `swym`.
++  // `sDiv`; the result is written back in the `done` cycle. No asynchronous
++  // source is sampled in `sDiv`, so the instruction is atomic like `swym`.
 +  val div = Module(new WumingDiv)
 +  val divIsSlow = d.aluOp === WumingAluOp.DIV_U ||
 +    d.aluOp === WumingAluOp.DIV_S ||
@@ -882,7 +826,7 @@ index 0000000..586a2ae
 +  // ---- pipelined fused multiply-add --------------------
 +  // `ftfma`/`fofma` start the fixed-latency pipeline in `EXEC` and wait in
 +  // `sFma`; the result, its flags and the write-back port are latched with the
-+  // operation (the decode is not re-read at the `done` cycle).  No asynchronous
++  // operation (the decode is not re-read at the `done` cycle). No asynchronous
 +  // source is sampled in `sFma`, so the instruction is atomic like `sSwym`.
 +  val fma = Module(new WumingFma)
 +  val fmaOp = d.isFpArith && d.fpKind === WumingFPArithOp.FMA
@@ -901,7 +845,7 @@ index 0000000..586a2ae
 +
 +  // ---- pipelined add/sub and multiply ------------------
 +  // Same shape as the FMA: `start` in `EXEC`, wait in `sFpAdd`/`sFpMul`, and
-+  // write back in the `done` cycle.  Neither state samples an asynchronous
++  // write back in the `done` cycle. Neither state samples an asynchronous
 +  // source, so the instruction is atomic like `sSwym`.
 +  val fpa = Module(new WumingFpAdd)
 +  val addOp = d.isFpArith &&
@@ -933,7 +877,7 @@ index 0000000..586a2ae
 +
 +  // ---- combinational integer multiply ------------------
 +  // `mul.*` runs in `WumingMul` in the `EXEC` cycle (`done` == `start`) and
-+  // writes back through the EXEC write-back mux like the ALU.  A dual
++  // writes back through the EXEC write-back mux like the ALU. A dual
 +  // `mul.uo`/`mul.so` with two real destinations writes the low half in
 +  // `sDual`; `div.*`/`rem.*` remain the iterative `WumingDiv` MCP.
 +  val imul = Module(new WumingMul)
@@ -952,16 +896,13 @@ index 0000000..586a2ae
 +  imul.io.b := Mux(d.useImmB, d.imm, srcB)
 +
 +  // Every arithmetic lane that left the combinational wrapper takes the
-+  // multi-cycle path; the wrapper only serves min/max/compare now.
++  // multi-cycle path; the wrapper serves min/max/compare only.
 +  val fpPipeOp = fmaOp || addOp || mulOp
 +
-+  // The conversion family (`isCvt`, and `ftrnd`/`ftsclb`
-+  // through `WumingFpMisc`) is now a real 4-stage pipeline inside the units
-+  // (`WumingFpCvtPipe`), not a `set_multicycle_path` window: 010's MCP anchor
-+  // did not survive `opt_design` (the inlined copy escaped, 011 measured the
-+  // family still on the single-cycle `rf` write cone).  The core holds the
-+  // operands and the decode in `sFpCvt` for `Stall` cycles; no source is
-+  // written until the final cycle, so a longer window stays atomic.
++  // The conversion family (`isCvt`, and `ftrnd`/`ftsclb` through
++  // `WumingFpMisc`) is a 4-stage pipeline inside the units
++  // (`WumingFpCvtPipe`). The core holds the operands and decode in `sFpCvt` for
++  // `Stall` cycles; no source is written until the final cycle (atomic).
 +  val cvtOp = d.isCvt || d.isFpRnd || d.isFpSclb
 +  val cvtCycle = RegInit(0.U(2.W))
 +  val cvtLast = state === sFpCvt && cvtCycle === (WumingFpCvtPipe.Stall - 1).U
@@ -981,10 +922,10 @@ index 0000000..586a2ae
 +  //
 +  // One access shape covers every memory instruction: `memCount` elements of
 +  // `1 << memWidth` bytes starting at `memBase`, `memStore` selecting the
-+  // direction.  Single ld/st is count = 1; ldm/stm is count = immu6.  The
++  // direction. Single ld/st is count = 1; ldm/stm is count = immu6. The
 +  // transfer walks 8-byte beats: a store packs its beat from consecutive
 +  // registers one element per cycle, a load unpacks a received beat into
-+  // consecutive registers one element per cycle.  Elements never straddle a
++  // consecutive registers one element per cycle. Elements never straddle a
 +  // beat (a width-aligned element of 1/2/4/8 bytes always fits in its beat).
 +  val memStore = RegInit(false.B)
 +  val memMulti = RegInit(false.B)
@@ -996,7 +937,7 @@ index 0000000..586a2ae
 +  val memStart = RegInit(0.U(6.W))
 +  val memElem = RegInit(0.U(6.W))
 +  val memBeat = RegInit(0.U(64.W))
-+  // First element address of the current beat.  Kept beside
++  // First element address of the current beat. Kept beside
 +  // `memBeat` so a mid-transfer bus fault (`dataRespError` in `sMwait`) reports
 +  // the failing element's address rather than the raw 8-byte beat address.
 +  val memBeatElem = RegInit(0.U(64.W))
@@ -1019,7 +960,7 @@ index 0000000..586a2ae
 +  // the chipyard SoC also maps a debug controller at address 0 and other
 +  // peripherals that the DADAO address map does not have, so trusting the
 +  // negotiated map would silently turn an unmapped access into a bus access
-+  // instead of CFXMEM.  The manager capability check is kept on top of it.
++  // instead of CFXMEM. The manager capability check is kept on top of it.
 +  private def requiredValue[A](opt: Option[A], what: String): A = opt.getOrElse(
 +    throw new IllegalArgumentException(
 +      s"WumingCore: $what must be configured from the machine address map"))
@@ -1029,9 +970,9 @@ index 0000000..586a2ae
 +  private val bootromSizeValue = requiredValue(params.bootromSize, "bootromSize")
 +  // Every implemented cfx with an SRAM owns a core-internal block, and every
 +  // loadable window (Tiny's main
-+  // SRAM, Vast's smon/hmon mode SRAMs) is a real window too.  All of them must
++  // SRAM, Vast's smon/hmon mode SRAMs) is a real window too. All of them must
 +  // pass the architectural window test below; the per-cfx split exists only on
-+  // Vast.  `cfx0` has no internal space, so there is no umon window —
++  // Vast. `cfx0` has no internal space, so there is no umon window —
 +  // `0x03ff_0000_0000` is a memory-window VA (`addr[47:42] = 0`) and
 +  // goes through the page tables like the rest of the window.
 +  private val loadWindowValues = requiredValue(params.loadWindows, "loadWindows")
@@ -1062,15 +1003,15 @@ index 0000000..586a2ae
 +    specWindows.map { case (base, size) => inWindow(x, base, size) }
 +      .reduceLeft(_ || _)
 +
-+  // Address routing (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」 TLB-40…TLB-43).
++  // Address routing (`contract-tlb`「访存判定顺序（先地址类、再 ptw_enable）」).
 +  //
-+  //   addr[47:42] ≠ 0 → cfx core-internal space: `DADAO-12`「核内地址空间」 — never
-+  //                     translated, so only the core-internal window test
-+  //                     applies (`specWindows`);
-+  //   addr[47:42] = 0 → the memory window: with `ptw_enable = 0` the access is
-+  //                     `CFXMEM` and never reaches memory (TLB-41; the window is
-+  //                     *not* a pass-through to physical memory), with
-+  //                     `ptw_enable = 1` it enters the walker.
++  // addr[47:42] ≠ 0 → cfx core-internal space: `DADAO-12`「核内地址空间」 — never
++  // translated, so only the core-internal window test
++  // applies (`specWindows`);
++  // addr[47:42] = 0 → the memory window: with `ptw_enable = 0` the access is
++  // `CFXMEM` and never reaches memory (the window is not a pass-through to
++  // physical memory), with
++  // `ptw_enable = 1` it enters the walker.
 +  //
 +  // Until the walker lands the memory window has no
 +  // mapping, so it never reaches the bus: a Vast simulation runs out of
@@ -1083,7 +1024,7 @@ index 0000000..586a2ae
 +  // A *translated* access carries a physical address, so the
 +  // architectural backing test is the physical window a mapping may target
 +  // (PA RAM / BootROM, `spec/Kaiwu「核内地址空间划分（测试机约定）」`) plus the negotiated manager
-+  // capability.  Manager support alone is not enough: chipyard also maps debug
++  // capability. Manager support alone is not enough: chipyard also maps debug
 +  // devices the DADAO address space does not have.
 +  private def paBacked(x: UInt): Bool =
 +    if (params.useVM) {
@@ -1104,20 +1045,16 @@ index 0000000..586a2ae
 +    specBacked(x) && dataEdge.manager.supportsGetSafe(x(addrBits - 1, 0), lgSize)
 +  def dataPutLegal(x: UInt): Bool =
 +    specBacked(x) && dataEdge.manager.supportsPutPartialSafe(x(addrBits - 1, 0), lgSize)
-+  // The backing test is per **beat** of the transfer, not a
-+  // whole-range first/last check.  `advanceBeat` re-checks the beat of the next
-+  // element before the bus is touched again, so the end of a window — or any
-+  // hole between the first and last beat — faults at the first element that is
-+  // not backed, after the earlier beats have taken effect (`DADAO-12 §5` allows
-+  // partial effect; this is also what gem5/IDL do element by element).  The
-+  // exec-time test covers element 0 only, so an unbacked first element still
-+  // faults before any effect and single `ld`/`st` stays precise.
++  // The backing test is per beat of the transfer: `advanceBeat` re-checks the
++  // next element's beat before the bus is touched again, so a window end or hole
++  // faults at the first unbacked element after earlier beats took effect
++  // (`DADAO-12` allows partial effect). The exec-time test covers element 0.
 +  val memFirstLegalNow =
 +    Mux(d.isSt || d.isStm, dataPutLegal(beatOf(memAddrNow)),
 +      dataGetLegal(beatOf(memAddrNow)))
 +  // Legality of the beat an element address falls in (a beat is the unit the
 +  // bus can back; verified windows are beat-aligned, so all elements of one
-+  // beat share the answer).  `memStore` selects the read/write capability.
++  // beat share the answer). `memStore` selects the read/write capability.
 +  private def memBeatLegal(x: UInt): Bool =
 +    Mux(memStore, dataPutLegal(beatOf(x)), dataGetLegal(beatOf(x)))
 +
@@ -1155,13 +1092,13 @@ index 0000000..586a2ae
 +    *
 +    * On a translating machine the PA of the next beat is only `+8` while it
 +    * stays inside the walked page; a 64 KiB page boundary needs a fresh walk
-+    * (the next page may map anywhere).  For a superpage the boundary is a
++    * (the next page may map anywhere). For a superpage the boundary is a
 +    * 64 KiB sub-page, where the walker hits its own translation — correct, just
 +    * one extra lookup.
 +    */
 +  private def advanceBeat(): Unit = {
 +    // Before the next beat is requested (read or write),
-+    // require its first element's beat to be backed.  `memElem` is the first
++    // require its first element's beat to be backed. `memElem` is the first
 +    // element of the next beat here (the beat loop only advances past a beat
 +    // once every element of the current beat is done), so `memElemAddr` is the
 +    // **first failing element address** the CFXMEM `info` must carry.
@@ -1201,12 +1138,12 @@ index 0000000..586a2ae
 +  //
 +  // `call` pushes the return address (= the `call` instruction's own address
 +  // + 4, spec/SimRISC-06「函数调用」); `ret` pops it (spec/SimRISC-06「函数返回」) and writes one
-+  // rd with the sign-extended imms18.  The push/pop cases are those of
++  // rd with the sign-extended imms18. The push/pop cases are those of
 +  // spec/SimRISC-00「压栈流程（call 指令）」/「弹栈流程（ret 指令）」: the RegRAS cases (C1/C2/C3a, D1-D3)
 +  // complete combinationally in `EXEC` (1 cycle), while the MemRAS cases are a
 +  // single 8-byte store (C3b spill) or load (D4b refill) through the data port.
 +  // Every decision is taken before any RA register or memory is modified, so
-+  // RASOF/RASUF and a denied MemRAS access are precise ( "精确异常").
++  // RASOF/RASUF and a denied MemRAS access are precise ("精确异常").
 +  val racnt = ras.io.racnt
 +  val mrptr = ras.io.mrptr
 +  val topCount = ras.io.topCount
@@ -1241,13 +1178,13 @@ index 0000000..586a2ae
 +  val rasExecFault = Mux(d.isCall, callRasOf, d.isRet && retRasUf)
 +  val retDeferred = d.isRet && retMem
 +
-+  // Narrow the element address.  `memElem < 64` and
++  // Narrow the element address. `memElem < 64` and
 +  // `memWidthLat <= 3`, so the element offset is < 512 (9 bits): only the low
 +  // 12 bits of `memBase` can carry, and the high 52 bits of the element
-+  // address are `memBase(63,12)` plus that one carry.  The beat compare is
++  // address are `memBase(63,12)` plus that one carry. The beat compare is
 +  // therefore a 12-bit low compare plus a high-half compare that is
 +  // precomputed from the two registers (`memBaseHighEq`/`Eq1`); the carry only
-+  // selects it.  Before, a 64-bit add fed a 61-bit compare in series.
++  // selects it. Before, a 64-bit add fed a 61-bit compare in series.
 +  private val elemLowBits = 12
 +  private val memElemOffset = (memElem << memWidthLat).pad(elemLowBits)
 +  private val memElemLoSum = memBase(elemLowBits - 1, 0) +& memElemOffset
@@ -1296,15 +1233,15 @@ index 0000000..586a2ae
 +
 +  // The beat that goes on the bus: a translated access (memory window on a
 +  // Vast machine) uses its physical beat, a core-internal access its own
-+  // address (`addr[47:42] ≠ 0` is never translated, `contract-tlb` TLB-40).
++  // address (`addr[47:42] ≠ 0` is never translated, `contract-tlb`).
 +  private val memBusBeat: UInt =
 +    if (params.useVM) Mux(memWindow(memBeat), vx.get.memPaBeat, memBeat) else memBeat
 +  // A translated beat is served by the cache; a core-internal beat goes to the
-+  // bus directly.  The cache group index comes from the virtual page offset and
++  // bus directly. The cache group index comes from the virtual page offset and
 +  // the tag from the physical beat.
 +  private val memCacheRoute: Bool =
 +    if (dcOn) memWindow(memBeat) else false.B
-+  // Caller-side range/capability precheck of this beat.  `MemUnit` also receives
++  // Caller-side range/capability precheck of this beat. `MemUnit` also receives
 +  // it as `addrOk`, so an illegal beat returns `resp.error` instead of a bus
 +  // request (the core's exec-time checks normally make this unreachable).
 +  private val memBeatGetOk: Bool =
@@ -1334,22 +1271,20 @@ index 0000000..586a2ae
 +
 +  // The element source for a store beat is read combinationally on the r2
 +  // port while the beat is being packed; the element destination for a load
-+  // beat is written through w0 while the beat is being unpacked.  An `lr` load
++  // beat is written through w0 while the beat is being unpacked. An `lr` load
 +  // writes its destination (memAux 1); an `sc` reservation check (memAux 2)
 +  // and the `sc` store (memAux 3) use their own write-back paths.
 +  val memElemRead = state === sMreq && memStore && !memPacked && memElemInBeat
 +  val memElemWrite = state === sMwait && !memStore && memBeatValid && memElemInBeat &&
 +    rasMemKind === 0.U && (memAux === 0.U || memAux === 1.U)
-+  // A narrow `lr` (.b/.w/.t) only replaces the destination's low W bits and
-+  // keeps the upper bits: the loaded window is neither zero- nor sign-extended
-+  // into them (spec/SimRISC-12「LR-SC指令」; IDL `lr.{b,w,t}.{nn,an,ar}`; user ruling
-+  // 2026-11-19).  The merge reads the old destination on the r2 port in the
-+  // very cycle the beat is unpacked, so one register update writes
-+  // `(old & ~mask) | (elem & mask)`.  `lr.o` (memWidthLat 3) stays a plain
++  // A narrow `lr` (.b/.w/.t) replaces only the destination's low W bits and
++  // keeps the upper bits (neither zero- nor sign-extended; `spec/SimRISC-12`
++  // 「LR-SC指令」). The merge reads the old destination on the r2 port in the
++  // unpack cycle and writes `(old & ~mask) | (elem & mask)`; `lr.o` is a plain
 +  // 64-bit write.
 +  val lrNarrowW0 = memElemWrite && memAux === 1.U && memWidthLat =/= 3.U
-+  // `lrOld` was read in `sFwait`; nothing writes the
-+  // destination before this instruction's write-back, so the merge is exact.
++  // `lrOld` was read in `sFwait`; nothing writes the destination before this
++  // instruction's write-back, so the merge is exact.
 +  val memLdElemNarrow =
 +    (lrOld & ~memElemValueMask) | (memLdElem & memElemValueMask)
 +  r2ElemReq := memElemRead
@@ -1366,7 +1301,7 @@ index 0000000..586a2ae
 +
 +  // ---- format conversions ------------------------------
 +  // One cycle, like the plain arithmetic path: the decoder has already checked
-+  // the low 6 bits (six-direction field / SBZ) and the destination rules.  The
++  // the low 6 bits (six-direction field / SBZ) and the destination rules. The
 +  // direction of the 15 rounding conversions is decoded here because the
 +  // dynamic code `0x20` needs `rf0[33:32]`, which only the FCSR knows; the
 +  // three SBZ conversions are exact and always use RNE.
@@ -1391,14 +1326,13 @@ index 0000000..586a2ae
 +  fpArith.io.a := srcA
 +  fpArith.io.b := srcB
 +  // This unit ignores `c` (only `a`/`b` are used); the
-+  // former `readCLat` register existed solely for the semi third operand,
 +  // which is now read in `sExec` straight into `semiArg`.
 +  fpArith.io.c := 0.U(64.W)
 +
 +  // ---- divide / root / remainder ----------------------
 +  // The three multi-cycle operations share one unit: `start` is asserted for
 +  // exactly the dispatch cycle of the instruction, and the core waits in
-+  // `sFpSlow` for `done`.  The source operands are `rfHC`/`rfHD`; the
++  // `sFpSlow` for `done`. The source operands are `rfHC`/`rfHD`; the
 +  // rounding direction is `rf0[33:32]` (spec/SimRISC-07「浮点运算指令」).
 +  val fpSlow = Module(new WumingFpSlow)
 +  fpSlow.io.kind := d.fpSlowKind
@@ -1415,9 +1349,9 @@ index 0000000..586a2ae
 +    !(d.ill || d.undi) && !cfxFault && !gewu.io.intr.valid
 +
 +  // ---- roundToIntegral / scaleB -----------------------
-+  // Both are single-cycle, like the conversion and arithmetic families.  The
++  // Both are single-cycle, like the conversion and arithmetic families. The
 +  // one-hot code of `ftrnd`/`fornd` is resolved here because the dynamic code
-+  // `0x20` needs `rf0[33:32]` (ADR-0050 D2); `scaleB` always follows
++  // `0x20` needs `rf0[33:32]`; `scaleB` always follows
 +  // `rf0[33:32]`, and its integer exponent is the `rd` operand (`rd0` = 0).
 +  val fpMisc = Module(new WumingFpMisc)
 +  val (rndLegal, rndDirection) =
@@ -1433,7 +1367,7 @@ index 0000000..586a2ae
 +  // ---- write-back --------------------------------------------------------
 +  // `sFwait` raises the decode-class faults (`ILLI`/`UNDI`, two-segment
 +  // exception decision) on the fetch-response word; `sExec` raises the
-+  // execution/memory faults.  The registered view (`execFault`) is therefore
++  // execution/memory faults. The registered view (`execFault`) is therefore
 +  // only ever false in `sExec`, and stays as the execution-unit guard.
 +  val execFault = d.ill || d.undi
 +  private val execFaultLive = dLive.ill || dLive.undi
@@ -1442,7 +1376,7 @@ index 0000000..586a2ae
 +  // cfx write strobe, FP flags, reservation flag).
 +  // The instruction boundary is `sFwait` (nothing has executed
 +  // yet); `sExec` still samples once so an interrupt that arrives between the
-+  // decode and execution stages is not delayed past this instruction.  Both
++  // decode and execution stages is not delayed past this instruction. Both
 +  // points are taken before any architectural write, so either is exact.
 +  val asyncTake = state === sExec && gewu.io.intr.valid
 +  private val asyncTakeFwait = state === sFwait && fetchResp && gewu.io.intr.valid
@@ -1474,7 +1408,7 @@ index 0000000..586a2ae
 +  val aluIsSlow = slowOps.map(op => d.aluOp === op).reduce(_ || _)
 +
 +  // cs.* (spec/SimRISC-02「条件赋值：Conditional Assignment」): the value is written only when the predicate
-+  // holds.  Codes 0/1/2 read their "then" value from rdHC and their "else"
++  // holds. Codes 0/1/2 read their "then" value from rdHC and their "else"
 +  // value from rdHD; codes 3/4 assign rdHD to rdHC.
 +  val csCondTrue = MuxLookup(d.csCond, false.B)(Seq(
 +    0.U -> srcA(63),                        // cs.n
@@ -1485,12 +1419,12 @@ index 0000000..586a2ae
 +  // Class 1 (`cs.n`/`cs.z`/`cs.p`, codes 0-2) always writes one of the two
 +  // source values (spec/SimRISC-02「条件赋值：Conditional Assignment」: "if cond rdHB = rdHC; else rdHB =
 +  // rdHD"); only class 2 (`cs.eq`/`cs.ne`) is a conditional write.
-+  // All `cs.*` run in EXEC + `sCs`.  EXEC reads the
++  // All `cs.*` run in EXEC + `sCs`. EXEC reads the
 +  // condition (A) and the "then"/comparand (B); `sCs` reads the third source
 +  // (C) and commits.
 +  val csClass1 = d.csCond <= 2.U
 +  // `cs.eq`/`cs.ne` read both conditions in `sFwait`; the assigned value is the
-+  // third source (rdHD).  When that source is the same register as one of the
++  // third source (rdHD). When that source is the same register as one of the
 +  // conditions, the already-read value supplies it and no second read/cycle is
 +  // needed.
 +  private val csSameA = d.srcCIdx === d.srcAIdx && d.srcCBank === d.srcABank
@@ -1536,7 +1470,7 @@ index 0000000..586a2ae
 +  val w0EnLog = execW0 || slowW0 || divW0 || memElemWrite || semiW0 || rasRetW0 ||
 +    w0Copy || w0Cls || fpSlowW0 || fmaW0 || fpaW0 || fpmW0 || cvtW0 ||
 +    scFailExec || scStoreDone || csW0 || dualW0
-+  // Write-back selection.  The block loops (`sCopy`, `sCls`) and the memory /
++  // Write-back selection. The block loops (`sCopy`, `sCls`) and the memory /
 +  // semihosting / reservation paths take priority over the decoder's w0 fields.
 +  val w0SelData = Mux(imulOp,
 +    Mux(d.w0Sel === 1.U, imul.io.hi, imul.io.lo),
@@ -1587,17 +1521,17 @@ index 0000000..586a2ae
 +                                      w0LoopData))))))))))))))))))
 +
 +  // An ft result only writes the destination's low 32 bits
-+  // (spec/SimRISC-07「异常与标志」, `ld.t`/`ldm.t` per SimRISC-01「存取RF寄存器」).  The decoder
++  // (spec/SimRISC-07「异常与标志」, `ld.t`/`ldm.t` per SimRISC-01「存取RF寄存器」). The decoder
 +  // marks every such write (`w0Ft`); the write-back layer only merges the low
 +  // 32 bits for a stored rf destination, and `rf0` (FCSR) keeps its mode.
 +  val w0FtLog = !dualW0 && (Mux(divW0, divW0Ft,
 +    Mux(fmaW0, fmaW0Ft,
 +      Mux(fpaW0, fpaW0Ft, Mux(fpmW0, fpmW0Ft, d.w0Ft)))))
 +
-+  // rrrr: w0 = high half (w0Sel = 1), w1 = low half.  When
++  // rrrr: w0 = high half (w0Sel = 1), w1 = low half. When
 +  // both destinations are real the second write is deferred to `sDual`
 +  // (rd has a single write port); a `rd0` destination is dropped and costs no
-+  // extra cycle.  The integer multiply uses the same rule.
++  // extra cycle. The integer multiply uses the same rule.
 +  val dualBothExec = state === sExec && !execFault && !cfxFault && !aluIsSlow &&
 +    !divIsSlow && !asyncTake && d.w1En && d.w0Idx =/= 0.U && d.w1Idx =/= 0.U
 +  val slowDual = state === sSlow && slowW0En && slowW1En &&
@@ -1616,7 +1550,7 @@ index 0000000..586a2ae
 +  // (RAS pointer pair), and the RAS operations of `call`/`ret`.
 +  //
 +  // One write beat per cycle (priority second write > first write > RAS
-+  // operation).  `commitAt` retires the instruction in this cycle, so an
++  // operation). `commitAt` retires the instruction in this cycle, so an
 +  // asynchronous source is never sampled with a write in flight.
 +  def storeRd(en: Bool, idx: UInt) = en && idx =/= 0.U
 +  val rdW1 = storeRd(w1EnLog && w1BankLog === WumingBank.RD, w1IdxLog)
@@ -1645,7 +1579,7 @@ index 0000000..586a2ae
 +  val raArrIdxNow = Mux(raArrW1, w1IdxLog, w0IdxLog)
 +  val raArrDataNow = Mux(raArrW1, w1DataLog, w0DataLog)
 +
-+  // `rf0` is the FCSR, not an array element.  Only w0 carries a single-
++  // `rf0` is the FCSR, not an array element. Only w0 carries a single-
 +  // precision result, so `writeFlagsOnly` comes from w0 alone.
 +  val rf0W1 = w1EnLog && w1BankLog === WumingBank.RF && w1IdxLog === 0.U
 +  val rf0W0 = w0EnLog && w0BankLog === WumingBank.RF && w0IdxLog === 0.U
@@ -1700,7 +1634,7 @@ index 0000000..586a2ae
 +  val fetchAddr = Cat(0.U((64 - addrBits).W), ip(addrBits - 1, 3), 0.U(3.W))
 +  // On a translating machine the demand fetch of a memory-window address goes
 +  // to the physical beat the walker produced (`vx.fetchPa`); a core-internal
-+  // address keeps its own (`contract-tlb` TLB-40).
++  // address keeps its own (`contract-tlb`).
 +  private val vastFetchNow: Bool =
 +    if (params.useVM) memWindow(ip) else false.B
 +  private val fetchBusAddr: UInt =
@@ -1709,7 +1643,7 @@ index 0000000..586a2ae
 +  // `TLEdge.Get` returns the *fast* legality, which decodes only the
 +  // supported ranges and therefore presumes a legal address; an unbacked
 +  // address can come back "legal" and reach the bus (where the monitor rejects
-+  // it).  The safe variants check every manager, which is what the
++  // it). The safe variants check every manager, which is what the
 +  // architectural CFXMEM test needs (spec/Kaiwu「同步异常进入 hmon（Kaiwu-Tiny）」).
 +  private val fetchBacked: Bool =
 +    if (params.useVM) Mux(vastFetchNow, paBacked(fetchBusAddr), specBacked(fetchBusAddr))
@@ -1726,12 +1660,12 @@ index 0000000..586a2ae
 +  // ---- instruction cache -------------------------------------------------
 +  // The same `GewuCache` with `readOnly = true` (8 ways x 128 groups x 64 B =
 +  // 64 KiB, VPO index / PA tag): one 8-beat line fill on a miss, no dirty
-+  // bit, no write-back and no Put on the bus.  The cache owns the fetch
++  // bit, no write-back and no Put on the bus. The cache owns the fetch
 +  // TileLink master; the core's single demand beat becomes a cache request.
 +  // The instance itself is declared with the response view above.
-+  /** A translated demand fetch: the instruction cache answers it. */
++  /** A translated demand fetch: the instruction cache answers it.*/
 +  private val fetchCacheRoute: Bool = if (params.useVM) vastFetchNow else false.B
-+  /** The core itself drives the fetch port only for a core-internal beat. */
++  /** The core itself drives the fetch port only for a core-internal beat.*/
 +  private val directFetch: Bool = atDemand && fetchLegal && !fetchCacheRoute
 +
 +  for (ic <- icache) {
@@ -1775,7 +1709,7 @@ index 0000000..586a2ae
 +  }
 +
 +  /** Fetch request handshake: the cache for a translated beat, the bus
-+    * otherwise. */
++    * otherwise.*/
 +  val fetchFire: Bool =
 +    if (params.useVM) Mux(fetchCacheRoute, icache.get.io.core.req.fire, io.imem.a.fire)
 +    else io.imem.a.fire
@@ -1807,7 +1741,7 @@ index 0000000..586a2ae
 +  }
 +
 +  /**
-+    * Continue at `nextIp` (4-byte aligned).  Direct fetch keeps no stream, so
++    * Continue at `nextIp` (4-byte aligned). Direct fetch keeps no stream, so
 +    * every continuation — sequential or taken — pays one new demand fetch.
 +    */
 +  def continueAt(nextIp: UInt): Unit = {
@@ -1818,22 +1752,22 @@ index 0000000..586a2ae
 +
 +  /**
 +    * Synchronous exception entry into the current cfx vector (DADAO-12「异常进入流程」):
-+    * save the frame, force `hypv` and jump to `excp_vector`.  The vector is
++    * save the frame, force `hypv` and jump to `excp_vector`. The vector is
 +    * 4-byte aligned (rc10 drops the low two bits), so no further IALIGN is
-+    * possible from here.  The frame and the run mode are `gewu` state; this
++    * possible from here. The frame and the run mode are `gewu` state; this
 +    * method only declares the architectural event and drives the PC/flush it
-+    * asks for (ADR-0053 D4).
++    * asks for.
 +    *
-+    * `causeOneHot` is the `[15:0]` synchronous cause.  A page-table fault goes
++    * `causeOneHot` is the `[15:0]` synchronous cause. A page-table fault goes
 +    * through `enterPtwFault` instead, which raises `PTWFAULT` and latches the
 +    * 16-bit detail in `cfx_ptw cg8 rc4` (`DADAO-12`「cfx_ptw - page table walker」).
 +    * `gewu`'s frame-write point re-checks the finished id and fails by name if
-+    * it is malformed (`ADR-0062` D1).
++    * it is malformed.
 +    *
 +    * The entry waits in `sRedir` for `gewu`'s registered `redirect.valid` and
 +    * jumps to `redirect.target`; the exception event is captured by `gewu` on the
 +    * following cycle, so the frame and redirect commit on the same registered
-+    * beat (ADR-0053 D4).  `entryVec` below is only the trace view computed from
++    * beat. `entryVec` below is only the trace view computed from
 +    * the live event payload before the registered redirect arrives.
 +    *
 +    * `toCurrent` selects the entry target: the monitor (default, every cause on
@@ -1869,7 +1803,7 @@ index 0000000..586a2ae
 +  /**
 +    * A legal `trap cfxHA, immu18` (`DADAO-12`「异常进入流程」 step 1 "合法且被允许 →
 +    * `CFXTRAP`, 目标 `cfxha`"): the same entry as `enterHmon`, but the target is
-+    * the named cfx instead of the current-mode monitor.  The target's
++    * the named cfx instead of the current-mode monitor. The target's
 +    * `<mode>_excp_vector` / `<mode>_switch_run_mode` are selected inside
 +    * `gewu` from the exception-time run mode, so `trap cfx_umon` from hypv with
 +    * `cfx_umon.hypv_switch_run_mode = 0` lands in user mode as `cfx_umon`
@@ -1885,7 +1819,7 @@ index 0000000..586a2ae
 +  /**
 +    * A non-PTW core access fault: plain `CFXMEM` (`DADAO-12`「cg4 - 同步异常现场寄存器」 —
 +    * core-internal or unbacked access/fetch, a storage-block fault, or a
-+    * memory-window access with `ptw_enable = 0`; TLB-40/41).
++    * memory-window access with `ptw_enable = 0`; /41).
 +    *
 +    * `cause_info` is the accessed address.
 +    */
@@ -1898,8 +1832,8 @@ index 0000000..586a2ae
 +    *
 +    * The synchronous cause is always `PTWFAULT` (`1<<15`); the detail is a
 +    * separate register (`cfx_ptw cg8 rc4`) and must never be folded into
-+    * `excp_cause_id` (`「cg4 - 同步异常现场寄存器」`).  `info` is the access VA — or the PTE physical
-+    * address for `PTWACCERR` (`contract-tlb` TLB-33).
++    * `excp_cause_id` (`「cg4 - 同步异常现场寄存器」`). `info` is the access VA — or the PTE physical
++    * address for `PTWACCERR` (`contract-tlb`).
 +    */
 +  def enterPtwFault(causeIpValue: UInt, info: UInt, detail: UInt): Unit = {
 +    ptwFaultValid := true.B
@@ -1913,7 +1847,7 @@ index 0000000..586a2ae
 +    * outside the backed physical windows.
 +    *
 +    * `excp_cause_ip` is the faulting instruction address (`ip`), never the
-+    * rejected address (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」; `ISS-544`);
++    * rejected address (`DADAO-12`「专有寄存器设计规范」/「异常进入流程」);
 +    * the accessed address travels in `cause_info`.
 +    */
 +  def enterMemFault(addr: UInt): Unit = enterHmonMem(ip, addr)
@@ -1922,7 +1856,7 @@ index 0000000..586a2ae
 +    * count the retirement and continue the fetch stream (or raise the IALIGN
 +    * exception the target address asks for).
 +    *
-+    * This is the *commit* half of `finish`.  It runs in the cycle that
++    * This is the *commit* half of `finish`. It runs in the cycle that
 +    * produces the instruction's architectural write (or in the producing
 +    * cycle when the instruction writes no register), so a register write and
 +    * the instruction's retirement always happen in the same cycle.
@@ -1965,7 +1899,7 @@ index 0000000..586a2ae
 +    is(sFreq) {
 +      when(gewu.io.intr.valid) {
 +        // Instruction boundary: deliver the pending asynchronous sources as
-+        // one `cfx_hart` supv frame (`DADAO-12`「异步中断进入与退出」 (五), `ADR-0061` D1/D3).
++        // one `cfx_hart` supv frame (`DADAO-12`「异步中断进入与退出」).
 +        // `gewu` has already filtered them (running-mode monitor mask, source
 +        // gate) and owns the capture buffer/vector; every delivery overwrites
 +        // `cg15` capture group (no frame phase), and the ack consumes exactly the
@@ -1979,8 +1913,8 @@ index 0000000..586a2ae
 +        if (params.useVM) {
 +          when(vastFetchNow && !vx.get.fetchDone) {
 +            // Memory window: translate before the fetch may reach a bus
-+            // (`contract-tlb` TLB-42).  `ptw_enable = 0` has no mapping at all
-+            // (TLB-41: plain `CFXMEM`, never a pass-through).
++            // (`contract-tlb`). `ptw_enable = 0` has no mapping at all
++            // (: plain `CFXMEM`, never a pass-through).
 +            when(!ptwEnable) {
 +              enterMemFault(ip)
 +            }.otherwise {
@@ -2054,24 +1988,24 @@ index 0000000..586a2ae
 +    is(sExec) {
 +      when(asyncTake) {
 +        // Asynchronous delivery at the instruction boundary (`DADAO-12`
-+        // (四)/(五)).  `sFwait` samples as well; this second point catches a
++        // (四)/(五)). `sFwait` samples as well; this second point catches a
 +        // source that arrives between the fetch response and execution.
 +        intrAck := true.B
 +        resvValid := false.B
 +        jumpFlush(gewu.io.intr.vector)
 +      }.elsewhen(cfxFault) {
 +        // The cfx authority/validity check runs
-+        // on the registered instruction, before any cfx side effect.  It
++        // on the registered instruction, before any cfx side effect. It
 +        // stays ahead of every cfx side effect: the `d.isCfx2` branch below
 +        // never runs (no write strobe, no TLB/cache command), so the
-+        // `CACHE-11`/`CACHE-25` ordering (encoding check before any
-+        // maintenance action) still holds.  The observable exception state is
++        // `/` ordering (encoding check before any
++        // maintenance action) still holds. The observable exception state is
 +        // unchanged: same monitor, same `cause_ip`, same `cause_info`.
 +        when(cfxPermFault) {
 +          // Two-axis denial (target cfx's `<mode>_cfxreg` source mask or the
 +          // `cg3 rc12` delegation bitmap): plain `CFXPERM`, `cause_info` = the
 +          // triggering instruction address, to the current run-mode monitor
-+          // (`DADAO-12「异常进入流程」 (一)`, `ADR-0045 D6`, `ADR-0062` D3/D4).
++          // (`DADAO-12`「异常进入流程」).
 +          enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +        }.otherwise {
 +          // Unsupported cfx register access -> CFXREG to the current monitor
@@ -2086,7 +2020,7 @@ index 0000000..586a2ae
 +        // 0x3FF) is the one that goes to the host responder, every other
 +        // `trap cfx_hmon` is the CFXTRAP handoff (DADAO-12「异常进入流程」).
 +        // Service number = rd16 (scalar, contract-semihosting「调用约定」); the trap
-+        // immediate holds only the tag.  rd16 arrives on the r0 read port (see
++        // immediate holds only the tag. rd16 arrives on the r0 read port (see
 +        // WumingDecoder), the parameter pointer rb16 on r2.
 +        semiOp := srcA(7, 0)
 +        // The C slot is read here (the port is free in
@@ -2150,7 +2084,7 @@ index 0000000..586a2ae
 +        state := sDiv
 +      }.elsewhen(d.isCs) {
 +        // EXEC reads the condition and one source; `sCs` reads the third
-+        // source (rd has two operand ports) and commits.  A class-2 source
++        // source (rd has two operand ports) and commits. A class-2 source
 +        // that aliases an already-read condition commits in `sExec`.
 +        csTrueLat := csCondTrue
 +        csThenLat := srcB
@@ -2276,18 +2210,18 @@ index 0000000..586a2ae
 +          7.U -> (v =/= srcB)))       // br.ne
 +        finish(Mux(taken, (ip + d.brOff)(63, 0), ip + 4.U))
 +      }.elsewhen(d.isEscape) {
-+        // DADAO-12「指令行为说明」/「异常退出流程」 (ADR-0061 R3): `cfxha` must be the current cfx,
++        // DADAO-12「指令行为说明」/「异常退出流程」 : `cfxha` must be the current cfx,
 +        // the target mode may not escalate, and the target cfx / its monitor
 +        // must be implemented; otherwise CFXESC enters the current cfx without
-+        // switching anything.  A legal escape restores mode/cfx, jumps to the
++        // switching anything. A legal escape restores mode/cfx, jumps to the
 +        // current cfx's `cg5 rc3` and writes `rc2` whole-word into the target
-+        // monitor's `cg15 rc2`.  All checks and the restore live in `gewu`.
++        // monitor's `cg15 rc2`. All checks and the restore live in `gewu`.
 +        gewu.io.escape.valid := true.B
 +        // The legality decision was latched at the
 +        // fetch-response -> `sExec` boundary; the restore commits from the
 +        // registered escape event and the target comes from `gewu.io.redirect`.
 +        when(!escLegalLat) {
-+          // CFXESC lands in the *current* cfx ( step 0), not in the
++          // CFXESC lands in the *current* cfx (step 0), not in the
 +          // monitor: an application frame's escape error is handled by the cfx
 +          // that issued it (cfx_power for an application).
 +          enterHmon(ip, (1.U << CFXESC_BIT).pad(64), inst.pad(64),
@@ -2302,17 +2236,17 @@ index 0000000..586a2ae
 +        // sets w0En); cfx2rc is committed by the write strobe below.
 +        if (params.useVM) {
 +          // `cfx_ptw_tlb_control` (`cg12 rc0`, WO, write-executes): the
-+          // encoding check of `contract-tlb` TLB-19…TLB-24 happens here, before
-+          // the command reaches the walker.  `none` is an unconditional no-op
-+          // (TLB-22: neither scope nor `size` is even looked at).
++          // encoding check of `contract-tlb` … happens here, before
++          // the command reaches the walker. `none` is an unconditional no-op
++          // (: neither scope nor `size` is even looked at).
 +          val isTlbControl = d.cfxHa === WumingCfxHa.ptw.U(6.W) &&
 +            d.cfxCg === 12.U && d.cfxRc === 0.U && d.cfxWrite
 +          // `cfx_cache_ctrl` (`cg8 rc9`, WO, write-executes): the encoding was
-+          // checked by `gewu` (`writeOk`, CACHE-11…CACHE-14), so an illegal
++          // checked by `gewu` (`writeOk`), so an illegal
 +          // one already took the `cfxFault` path above and never reaches this
-+          // branch.  The command itself runs in the `sXlate` maintenance
++          // branch. The command itself runs in the `sXlate` maintenance
 +          // sub-FSM (`kind = 4`), which consumes the registered write pulse and
-+          // orders the per-side commands (CACHE-24).
++          // orders the per-side commands.
 +          val isCacheControl = d.cfxHa === WumingCfxHa.cache.U(6.W) &&
 +            d.cfxCg === 8.U && d.cfxRc === 9.U && d.cfxWrite
 +          val ctl = srcA
@@ -2322,7 +2256,7 @@ index 0000000..586a2ae
 +          when(isTlbControl && ctlOp =/= 0.U &&
 +            (ctlScope === 3.U || (ctlScope === 2.U && rangeSizeZero))) {
 +            // Illegal scope encoding, or `range` with `size = 0`: CFXREG with
-+            // the instruction encoding as `cause_info` (TLB-24), no command.
++            // the instruction encoding as `cause_info`, no command.
 +            enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
 +          }.elsewhen(isTlbControl && ctlOp =/= 0.U) {
 +            ptwCmdValid := true.B
@@ -2351,13 +2285,13 @@ index 0000000..586a2ae
 +      }.elsewhen(d.isLr || d.isSc) {
 +        when(lrscAlignFail) {
 +          // Natural alignment by access width, checked before any access
-+          // (spec/SimRISC-12「LR-SC指令」: .b=1 / .w=2 / .t=4 / .o=8).
++          // (spec/SimRISC-12「LR-SC指令」:.b=1 /.w=2 /.t=4 /.o=8).
 +          enterHmon(ip, (1.U << MALIGN_BIT).pad(64), lrscAddr)
 +        }.elsewhen(d.isLr && !lrscGetLegal && !xlateRoute(lrscAddr)) {
 +          enterMemFault(lrscAddr)
 +        }.elsewhen(d.isSc && scFailNow) {
 +          // Reservation miss: rdHB = 1, no memory access, and the reservation
-+          // is consumed either way (spec/SimRISC-12「LR-SC指令」).  The rd write is
++          // is consumed either way (spec/SimRISC-12「LR-SC指令」). The rd write is
 +          // the `scFailExec` write-back path.
 +          resvValid := false.B
 +          finish(ip + 4.U)
@@ -2423,7 +2357,7 @@ index 0000000..586a2ae
 +        state := sCopy
 +      }.elsewhen(d.isSwym) {
 +        // `swym N` (spec/SimRISC-12「空转指令」): `N = immu18[11:0]`,
-+        // `swym 0` stays the one-cycle no-op.  The N extra cycles run in
++        // `swym 0` stays the one-cycle no-op. The N extra cycles run in
 +        // `sSwym`; the asynchronous check lives only in `sExec`/`sFreq`, so the
 +        // instruction is atomic and a pending interrupt is taken at the next
 +        // instruction boundary (after `finish`).
@@ -2441,11 +2375,11 @@ index 0000000..586a2ae
 +          enterHmon(ip, (1.U << MALIGN_BIT).pad(64), memAddrNow)
 +        }.elsewhen(!xlateRoute(memAddrNow) && !memFirstLegalNow) {
 +          // CFXMEM: element 0 has no backing manager (a memory-window access
-+          // on a translating machine is judged by the walk instead).  The
++          // on a translating machine is judged by the walk instead). The
 +          // whole-range check is gone: later beats are
 +          // checked per element in `advanceBeat`, so an interior/end fault
 +          // reports the first failing element address after the earlier
-+          // elements took effect (`DADAO-12 §5`).  `info` here is the base
++          // elements took effect (`DADAO-12`). `info` here is the base
 +          // itself, which is element 0's address.
 +          enterMemFault(memAddrNow)
 +        }.otherwise {
@@ -2492,11 +2426,9 @@ index 0000000..586a2ae
 +      }
 +    }
 +    is(sSwym) {
-+      // `swym N` extra cycles: each cycle here is one of
-+      // the N extra cycles; the last one completes the instruction.  There is
-+      // deliberately no `gewu.io.intr` sampling and no `intrAck` in this
-+      // state, so the instruction cannot be interrupted between `sExec` and
-+      // `finish` (spec/SimRISC-12「空转指令」 atomicity).
++      // `swym N` extra cycles; the last one completes the instruction. No
++      // `gewu.io.intr` sampling or `intrAck` in this state: the instruction
++      // is atomic between `sExec` and `finish` (`spec/SimRISC-12`「空转指令」).
 +      when(swymLeft === 0.U) {
 +        finish(ip + 4.U)
 +      }.otherwise {
@@ -2505,7 +2437,7 @@ index 0000000..586a2ae
 +    }
 +    is(sTrap) {
 +      // TRAP row: the semihosting window goes to SEMI; every other
-+      // `trap` is the CFXTRAP handoff (`DADAO-12`「异常进入流程」 step 1).  Tiny keeps
++      // `trap` is the CFXTRAP handoff (`DADAO-12`「异常进入流程」 step 1). Tiny keeps
 +      // the monitor-only rule (only `cfx_hmon`; anything else is ILLI,
 +      // `spec/Kaiwu「cfx 与权限」`); the mode-routing profile follows「调用约定（传参/返回寄存器）」: reserved cfx
 +      // ⇒ ILLI, allocated-but-unimplemented ⇒ CFXREG, a target `<mode>_cfxtrap`
@@ -2515,11 +2447,11 @@ index 0000000..586a2ae
 +        state := sSemi
 +      }.otherwise {
 +        if (!params.useVM) {
-+          // ISS-433: the monitor-only simplification ("Tiny only
++          // : the monitor-only simplification ("Tiny only
 +          // routes `trap cfx_hmon`; anything else is ILLI") predates the
-+          // test-machine spec.  `spec/Kaiwu` requires `cfx_power` (cfx63) to
++          // test-machine spec. `spec/Kaiwu` requires `cfx_power` (cfx63) to
 +          // enter its own platform-defined vector through the generic
-+          // `DADAO-12 §5.2` path, exactly as qemu and gem5 do.  Keep the
++          // `DADAO-12` path, exactly as qemu and gem5 do. Keep the
 +          // monitor hop, then follow the same allocated/unimplemented/trap-mask
 +          // ladder the mode-routing profile uses; only the cfx set differs.
 +          when(d.cfxHa === gewu.io.monitorHa) {
@@ -2533,7 +2465,7 @@ index 0000000..586a2ae
 +          }.elsewhen(isReservedCfx(d.cfxHa) || !gewu.io.implemented) {
 +            // Tiny keeps the Kaiwu spec rule for every cfx it does not
 +            // implement (allocated-but-unimplemented included: cfx0/1/2/4/5/32)
-+            // -- ILLI, exactly as qemu does.  Only an implemented cfx with an
++            // -- ILLI, exactly as qemu does. Only an implemented cfx with an
 +            // allocated vector reaches the generic trap path below.
 +            enterHmon(ip, (1.U << ILLI_BIT).pad(64), inst.pad(64))
 +          }.elsewhen(trapDeniedLat) {
@@ -2548,7 +2480,7 @@ index 0000000..586a2ae
 +            enterHmon(ip, (1.U << CFXREG_BIT).pad(64), inst.pad(64))
 +          }.elsewhen(trapDeniedLat) {
 +            // `CFXPERM` with `cause_info` = the triggering instruction address
-+            // (`ADR-0062` D3/D4).
++
 +            enterHmon(ip, (1.U << CFXPERM_BIT).pad(64), ip)
 +          }.otherwise {
 +            enterTrapTo(d.cfxHa, ip, (1.U << CFXTRAP_BIT).pad(64), inst.pad(64))
@@ -2603,11 +2535,11 @@ index 0000000..586a2ae
 +      when(dataRespFire) {
 +        when(dataRespError) {
 +          // The address passed the EXEC precheck but the manager still denies
-+          // (or corrupts) the transfer.  A failure in the middle of an
++          // (or corrupts) the transfer. A failure in the middle of an
 +          // `ldm`/`stm` cannot be made precise, so it is reported as CFXMEM
-+          // (task baseline R7); the monitor may re-enter the whole
-+          // instruction.  `corrupt` is the same architectural outcome
-+          // (design note: denied/corrupt are one CFXMEM fallback).  The
++          // the monitor may re-enter the whole
++          // instruction. `corrupt` is the same architectural outcome
++          // (design note: denied/corrupt are one CFXMEM fallback). The
 +          // same holds for a MemRAS access: the RAS state is untouched.
 +          // `info` is the failing element's address
 +          // (`memBeatElem`, the first element of the beat — the element
@@ -2621,7 +2553,7 @@ index 0000000..586a2ae
 +          finish(rasNextIp)
 +        }.elsewhen(rasMemKind === 2.U) {
 +          // D4b: the entry decides between RASUF, consume (count 1) and
-+          // refill (count > 1).  `MRPTR` is only advanced on success.
++          // refill (count > 1). `MRPTR` is only advanced on success.
 +          val entry = dataRespBeat
 +          when(entry(63, 48) === 0.U) {
 +            enterHmon(ip, (1.U << RASUF_BIT).pad(64), 0.U)
@@ -2637,8 +2569,8 @@ index 0000000..586a2ae
 +        }.elsewhen(memAux === 2.U) {
 +          // `sc` after a reservation hit: the beat read on this path only runs
 +          // the memory path's read/write capability precheck — the loaded value
-+          // is **not** compared.  The key is address + width (spec/SimRISC-12
-+          //), so a changed word must not fail `sc`.
++          // is **not** compared. The key is address + width (spec/SimRISC-12),
++          // so a changed word must not fail `sc`.
 +          memStore := true.B
 +          memMulti := false.B
 +          memPacked := false.B
@@ -2686,8 +2618,8 @@ index 0000000..586a2ae
 +      if (params.useVM) {
 +        when(vx.get.kind === 3.U) {
 +          // `cfx_ptw_tlb_control`: the write instruction completes
-+          // synchronously with the command (`contract-tlb` TLB-37), and a
-+          // write-back failure is reported on it (`TLB-16`).
++          // synchronously with the command (`contract-tlb`), and a
++          // write-back failure is reported on it.
 +          when(ptw.get.io.cmdDone.valid) {
 +            when(ptw.get.io.cmdDone.bits.fault) {
 +              enterPtwFault(ip, ptw.get.io.cmdDone.bits.info,
@@ -2697,7 +2629,7 @@ index 0000000..586a2ae
 +        }.elsewhen(vx.get.kind === 4.U) {
 +          // `cfx_cache_ctrl`: the write instruction
 +          // completes only after every selected side has run the command
-+          // (`contract-cache` CACHE-24).  The registered `control` pulse from
++          // (`contract-cache`). The registered `control` pulse from
 +          // `gewu` is consumed in phase 0, so an encoding that failed
 +          // `writeOk` (CFXREG) never produces a command.
 +          val c = cm.get
@@ -2707,8 +2639,8 @@ index 0000000..586a2ae
 +              c.ctl := cs.controlData
 +              c.start := cs.addrStart
 +              c.size := cs.addrSize
-+              // Sides to visit, I before D (CACHE-21).  A disabled side is not
-+              // maintained (CACHE-08); `clean` on I is a no-op (CACHE-19).
++              // Sides to visit, I before D. A disabled side is not
++              // maintained; `clean` on I is a no-op.
 +              val op = cs.controlData(1, 0)
 +              val sel = cs.controlData(15, 14)
 +              val pendI = sel(1) && cs.enable(0) && op =/= 1.U
@@ -2717,7 +2649,7 @@ index 0000000..586a2ae
 +              c.pendD := pendD
 +              when(op === 0.U || sel === 0.U || (!pendI && !pendD)) {
 +                // `[15:14] = 00` and `op = none` are unconditional no-ops that
-+                // do not look at the range or `size` (CACHE-12/13).
++                // do not look at the range or `size` (/13).
 +                finish(ip + 4.U)
 +              }.otherwise {
 +                c.phase := 1.U
@@ -2751,8 +2683,8 @@ index 0000000..586a2ae
 +              memUnit.io.maint.get.error) else icache.get.io.maint.error
 +            when(done) {
 +              when(err) {
-+                // A maintenance write-back the bus refused.  `contract-cache`
-+                // CACHE-25 knows no command-level failure state, but a refused
++                // A maintenance write-back the bus refused. `contract-cache`
++                // knows no command-level failure state, but a refused
 +                // write-back is a storage fault on this machine (all cacheable
 +                // memory is writable PA RAM, so it is unreachable here); report
 +                // it explicitly instead of pretending the line was cleaned.
@@ -2773,7 +2705,7 @@ index 0000000..586a2ae
 +              "WumingCore: PTW fault must carry a detail bit")
 +            enterPtwFault(ip, r.info, r.detail)
 +          }.elsewhen(vx.get.kind === 0.U) {
-+            // Fetch: the walk's answer is the physical beat.  `sFreq` issues
++            // Fetch: the walk's answer is the physical beat. `sFreq` issues
 +            // the cache request from it (`fetchDone` skips a second walk).
 +            vx.get.fetchPa := r.pa
 +            vx.get.fetchDone := true.B
@@ -2818,14 +2750,14 @@ index 0000000..586a2ae
 +    }
 +    is(sDiv) {
 +      // Iterative divide/remainder: one quotient bit per cycle; the `done`
-+      // cycle is the write-back cycle (same shape as `sSlow`).  `sDiv` has no
++      // cycle is the write-back cycle (same shape as `sSlow`). `sDiv` has no
 +      // `gewu.io.intr` sampling and no `intrAck`: a pending interrupt is only
 +      // taken at the next instruction boundary (`finish`).
 +      when(div.io.done) { finish(ip + 4.U) }
 +    }
 +    is(sFma) {
 +      // Pipelined fused multiply-add: `done` marks the last stage, which is the
-+      // write-back cycle (its own w0 path).  Like `sDiv`, `sFma` has no
++      // write-back cycle (its own w0 path). Like `sDiv`, `sFma` has no
 +      // `gewu.io.intr` sampling and no `intrAck`: a pending interrupt is only
 +      // taken at the next instruction boundary (`finish`).
 +      when(fma.io.done) { finish(ip + 4.U) }
@@ -2846,7 +2778,7 @@ index 0000000..586a2ae
 +    is(sFpCvt) {
 +      // The conversion family's pipeline window: the operands and the decode
 +      // are held until the result register is valid on the last cycle, where
-+      // w0 captures it and the instruction retires.  No asynchronous source is
++      // w0 captures it and the instruction retires. No asynchronous source is
 +      // sampled here, so the longer window is still atomic.
 +      when(cvtLast) {
 +        finish(ip + 4.U)
@@ -2856,7 +2788,7 @@ index 0000000..586a2ae
 +    }
 +    is(sCopy) {
 +      // One register per cycle: the source is read on the r0 port and written
-+      // through w0 in the same cycle (spec/SimRISC-02「寄存器组之间块赋值」).  Same-bank overlap
++      // through w0 in the same cycle (spec/SimRISC-02「寄存器组之间块赋值」). Same-bank overlap
 +      // was rejected by the decoder, so source and destination never alias.
 +      copyIdx := copyIdx + 1.U
 +      when(copyIdx + 1.U === copyCount) { finish(ip + 4.U) }
@@ -2876,7 +2808,7 @@ index 0000000..586a2ae
 +
 +  // ---- `cfx_power` power-control action (`DADAO-12`) ----------------
 +  // An accepted write to `cfx_power cg8 rc1` whose bits 0-2
-+  // are non-zero raises a one-cycle action event.  The test machine has no
++  // are non-zero raises a one-cycle action event. The test machine has no
 +  // board-level power rail or reset tree, so every action ends the simulation
 +  // (`io.halted` → the harness's success line → `$finish`); a reset is
 +  // "end + harness restart", the same convention gem5 uses.
@@ -2892,7 +2824,7 @@ index 0000000..586a2ae
 +  // covers the whole transfer, so this is the belt-and-braces form.
 +  // A translated beat carries a physical address, so the backing test follows
 +  // the route: a memory-window beat is judged in the physical window, a
-+  // core-internal beat against its own window (`contract-tlb` TLB-40).
++  // core-internal beat against its own window (`contract-tlb`).
 +  private val beatBacked: Bool =
 +    if (params.useVM) Mux(memWindow(memBeat), paBacked(memBusBeat), specBacked(memBeat))
 +    else specBacked(memBeat)
@@ -2903,10 +2835,10 @@ index 0000000..586a2ae
 +  assert(!(state === sMreq) || (beatBacked && beatManagerOk),
 +    "WumingCore: load/store beat is not backed by a capable manager")
 +
-+  // ---- cfx register write commit (ADR-0053) --------------------------------
++  // ---- cfx register write commit --------------------------------
 +  // "This cycle commits a cfx register write": `gewu` applies it only when the
 +  // addressed register is writable, so a rejected write stays a precise CFXREG.
-+  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding (`CACHE-14`);
++  // `writeOk` also checks the `cfx_cache_ctrl` operand encoding.
 +  // both the check (in `sExec`) and the commit pass the registered operand, so
 +  // the check sees the same value as the instruction's own operand.
 +  gewu.io.wdata := srcA
@@ -2920,7 +2852,7 @@ index 0000000..586a2ae
 +  // are decoded offline from `insn` with `contracts/opcodes.yaml` (T2).
 +  //
 +  // Compiled only into `wuming.common.WumingTinyTraceConfig` (`params.traceField`)
-+  // and printed only with `+trace-field=1`.  方案 A: a simulation-only shadow
++  // and printed only with `+trace-field=1`. 方案 A: a simulation-only shadow
 +  // register file receives exactly the same writes as `rf`, so the pre-write
 +  // value is read without adding a port to the functional register file.
 +  if (params.traceField) {
@@ -2980,8 +2912,8 @@ index 0000000..586a2ae
 +    }
 +
 +    // RA: a RAS operation moves the hidden ring base, so the whole logical view
-+    // is compared before/after (`spec/SimRISC-00 §2.4.3`), not only the written
-+    // slot.  This is the same all-slot by-value delta as IDL/QEMU `reg_delta`.
++    // is compared before/after (`spec/SimRISC-00`), not only the written
++    // slot. This is the same all-slot by-value delta as IDL/QEMU `reg_delta`.
 +    val raWrite = rf.io.raWEn
 +    val raOldArr = rfTrace.io.dumpRa
 +    val raNewArr = VecInit((0 until 64).map(i =>
@@ -3000,16 +2932,16 @@ index 0000000..586a2ae
 +      printf(p"WumingCore: trace-wr pc=0x${Hexadecimal(tracePc)} insn=0x${Hexadecimal(traceInsn)} bank=ra idx=0 old=0x${Hexadecimal(ras.io.ra0)} val=0x${Hexadecimal(ras.io.ra0Next)} cycle=${traceCycle}\n")
 +    }
 +
-+    // One record per retirement (or per exception entry).  Fetch-side faults
++    // One record per retirement (or per exception entry). Fetch-side faults
 +    // have no instruction word and are folded into the previous record by the
 +    // trace contract (E2), so they emit nothing here.
 +    val traceExcHere = excpValid &&
 +      state =/= sFreq && state =/= sFwait && state =/= sXlate && state =/= sIdle
 +    // The terminating semihosting exit is the
 +    // *pre-execution end point* of both reference producers — IDL pops its
-+    // final exit record and QEMU has no post-state record for it.  The RTL
++    // final exit record and QEMU has no post-state record for it. The RTL
 +    // producer drops it too, so the three app traces end on the same
-+    // instruction.  Only `trap cfx_hmon, 0x3FFxx` with rd16 = SYS_EXIT
++    // instruction. Only `trap cfx_hmon, 0x3FFxx` with rd16 = SYS_EXIT
 +    // (0x18) / SYS_EXIT_EXTENDED (0x20) is affected; a real synchronous
 +    // exception (this image's CFXMEM path) is still recorded with `exc`.
 +    val traceSemiExit = d.isTrap && d.cfxHa === 3.U &&
@@ -3050,7 +2982,7 @@ index 0000000..586a2ae
 +  }
 +  when(state === sExec && (d.isLd || d.isSt || d.isLdm || d.isStm) &&
 +    !execFault && !cfxFault && !memAlignFail && memFirstLegalNow) {
-+    // Kind: 0 = ld, 1 = st, 2 = ldm, 3 = stm.  `count` is the element count
++    // Kind: 0 = ld, 1 = st, 2 = ldm, 3 = stm. `count` is the element count
 +    // (1 for single ld/st) and `width` the log2 of the access size.
 +    val kind = Mux(d.isSt, 1.U, Mux(d.isLdm, 2.U, Mux(d.isStm, 3.U, 0.U)))
 +    printf(p"WumingCore: memop ip=0x${Hexadecimal(ip(47, 0))} kind=${kind} addr=0x${Hexadecimal(memAddrNow(47, 0))} width=${d.memWidth} count=${memCountNow} cycle=${traceCycle}\n")
@@ -3082,7 +3014,7 @@ index 0000000..586a2ae
 +  }
 +  when(state === sExec && d.isSwym && !execFault) {
 +    // `n` is the 12-bit delay parameter (immu18[11:0]); the total cost is
-+    // 1 + n cycles (spec/SimRISC-12「空转指令」).  `swym-done` is
++    // 1 + n cycles (spec/SimRISC-12「空转指令」). `swym-done` is
 +    // printed in the cycle `finish` runs, so `done - start + 1` is the total.
 +    printf(p"WumingCore: swym ip=0x${Hexadecimal(ip(47, 0))} imm=0x${Hexadecimal(inst(17, 0))} n=${inst(11, 0)} cycle=${traceCycle}\n")
 +    when(inst(11, 0) === 0.U) {
@@ -3092,14 +3024,14 @@ index 0000000..586a2ae
 +  when(state === sSwym && swymLeft === 0.U) {
 +    printf(p"WumingCore: swym-done ip=0x${Hexadecimal(ip(47, 0))} n=${swymN} cycle=${traceCycle}\n")
 +  }
-+  // The commit cycle of an instruction that writes a register.  `wb-apply`
++  // The commit cycle of an instruction that writes a register. `wb-apply`
 +  // names the destination so the per-class cycle measurements can be taken
 +  // from the same trace as the other markers.
 +  when(rdWEnNow || rbWEnNow || rfWEnNow || raArrEnNow || fcsrEnNow ||
 +    ra0EnNow || rasOp =/= WumingRasOp.NONE) {
 +    printf(p"WumingCore: wb-apply ip=0x${Hexadecimal(ip(47, 0))} rd=${rdWEnNow}/${rdWIdxNow} rb=${rbWEnNow}/${rbWIdxNow} rf=${rfWEnNow}/${rfWIdxNow} ra=${raArrEnNow}/${raArrIdxNow} fcsr=${fcsrEnNow} ra0=${ra0EnNow} rasop=${rasOp} cycle=${traceCycle}\n")
 +  }
-+  // Start/done of the iterative divide/remainder.  The
++  // Start/done of the iterative divide/remainder. The
 +  // instruction's cost is `div-done.cycle - div.cycle + 1` (the start cycle is
 +  // the `EXEC` cycle, the done cycle is the `sDiv` write-back cycle).
 +  when(state === sExec && divIsSlow && !execFault && !cfxFault && !asyncTake) {
@@ -3119,7 +3051,7 @@ index 0000000..586a2ae
 +  when(state === sExec && d.isFpSlow && !execFault && !cfxFault && !asyncTake) {
 +    printf(p"WumingCore: fpslow ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} fo=${d.fpFo} start cycle=${traceCycle}\n")
 +  }
-+  // Start/done of the pipelined FMA.  The instruction's cost
++  // Start/done of the pipelined FMA. The instruction's cost
 +  // is `fma-done.cycle - fma.cycle + 1` (start cycle = the `EXEC` cycle).
 +  when(state === sExec && fmaOp && !execFault && !cfxFault && !asyncTake) {
 +    printf(p"WumingCore: fma ip=0x${Hexadecimal(ip(47, 0))} fo=${d.fpFo} a=0x${Hexadecimal(srcA)} b=0x${Hexadecimal(srcB)} c=0x${Hexadecimal(readC)} mode=${fma.io.mode} cycle=${traceCycle}\n")
@@ -3143,7 +3075,7 @@ index 0000000..586a2ae
 +  when(state === sFpSlow && fpSlow.io.done) {
 +    printf(p"WumingCore: fpslow-done ip=0x${Hexadecimal(ip(47, 0))} kind=${d.fpSlowKind} out=0x${Hexadecimal(fpSlow.io.out)} flags=0x${Hexadecimal(fpSlow.io.flags)} cycle=${traceCycle}\n")
 +  }
-+  // Start/done of the pipelined integer multiply.  The
++  // Start/done of the pipelined integer multiply. The
 +  // instruction's cost is `mul-done.cycle - mul.cycle + 1` (start cycle = the
 +  // `EXEC` cycle), and it is the same for every width/sign form.
 +  when(state === sExec && imulOp && !execFault && !cfxFault && !asyncTake) {
@@ -3153,9 +3085,8 @@ index 0000000..586a2ae
 +    printf(p"WumingCore: mul-done ip=0x${Hexadecimal(ip(47, 0))} lo=0x${Hexadecimal(imul.io.lo)} hi=0x${Hexadecimal(imul.io.hi)} writeback=${d.w0Idx} bank=${d.w0Bank} lowhalf=${d.w1En} cycle=${traceCycle}\n")
 +  }
 +  when(state === sExec && !execFault && !cfxFault && (d.isJump || d.isCall || d.isRet)) {
-+    // Control-flow trace for the timing/return-address evidence.  `target` is
-+    // the architectural next IP for `jump`/`call`; `ret` takes its target from
-+    // the RAS, so its trace carries the RAS state instead.
++    // Control-flow trace: `target` is the next IP for `jump`/`call`; `ret`
++    // takes its target from the RAS, so its trace carries the RAS state.
 +    printf(p"WumingCore: ctrl ip=0x${Hexadecimal(ip(47, 0))} call=${d.isCall} ret=${d.isRet} target=0x${Hexadecimal(jumpTarget(47, 0))} racnt=${racnt} topcnt=${topCount} mrptr=0x${Hexadecimal(mrptr)} cycle=${traceCycle}\n")
 +  }
 +  when(state === sTrap && !semiIsHost) {
@@ -3173,7 +3104,7 @@ index 0000000..586a2ae
 +    printf(p"WumingCore: fault ip=0x${Hexadecimal(ip(47, 0))} inst=0x${Hexadecimal(inst)} cycle=${traceCycle}\n")
 +  }
 +  // `cfx_power_ctrl` action (`DADAO-12`): 0 = POWEROFF, 1 = HARD_RESET,
-+  // 2 = SOFT_RESET.  Printed in the commit cycle, before the halt, so a
++  // 2 = SOFT_RESET. Printed in the commit cycle, before the halt, so a
 +  // `+verbose` run names why the simulation ended.
 +  when(state === sExec && gewu.io.power.valid) {
 +    printf(p"WumingCore: power ip=0x${Hexadecimal(ip(47, 0))} action=${gewu.io.power.action} cycle=${traceCycle}\n")
@@ -3181,6 +3112,6 @@ index 0000000..586a2ae
 +
 +  io.halted := state === sHalt
 +
-+  /** The D-cache is part of every translating machine. */
++  /** The D-cache is part of every translating machine.*/
 +  private lazy val dcOn = params.useVM
 +}

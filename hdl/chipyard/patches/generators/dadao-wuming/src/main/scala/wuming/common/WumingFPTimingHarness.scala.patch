@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
 new file mode 100644
-index 0000000..bacd0da
+index 0000000..e77d6fb
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPTimingHarness.scala
 @@ -0,0 +1,260 @@
@@ -14,7 +14,7 @@ index 0000000..bacd0da
 +// (logic + routing) with the ports out of the picture.
 +//
 +// Every wrapper is the *production* module with the parameters the core uses,
-+// so the number is the delay the same netlist has inside the SoC.  The family
++// so the number is the delay the same netlist has inside the SoC. The family
 +// wrappers (`WumingFPArith`, `WumingFPConvert`, `WumingFpMisc`) are what the
 +// core actually instantiates (all formats muxed together); the single-lane
 +// wrappers identify the worst lane inside each family.
@@ -228,7 +228,7 @@ index 0000000..bacd0da
 +  io.out := RegNext(u.io.out)
 +}
 +
-+/** Emits one SystemVerilog file per measured unit into `args(0)`. */
++/** Emits one SystemVerilog file per measured unit into `args(0)`.*/
 +object WumingFPTimingEmit extends App {
 +  val outDir = if (args.nonEmpty) args(0) else "."
 +  new java.io.File(outDir).mkdirs()

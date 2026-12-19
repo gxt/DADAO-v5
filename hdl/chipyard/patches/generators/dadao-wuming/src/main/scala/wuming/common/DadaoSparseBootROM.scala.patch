@@ -1,26 +1,22 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
 new file mode 100644
-index 0000000..2ac0b0d
+index 0000000..2ccd32f
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/DadaoSparseBootROM.scala
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,189 @@
 +// See LICENSE for license details.
 +//
 +// DADAO sparse BootROM.
 +//
-+// The Kaiwu-Vast BootROM window is 4 MiB (`spec/Kaiwu「cfx 与权限」`), but its image is
-+// sparse: the power, hmon and smon flat segments live near offset 0; the rest
-+// of the 64 KiB image is zero.  Building upstream `TLROM` from
-+// the full 4 MiB byte sequence makes firtool emit a 524288-word *packed*
-+// signal (`wire [524287:0][63:0]`), which Verilator cannot reasonably
-+// elaborate (observed: >5 h in model generation, killed by the harness
-+// restart).
-+//
-+// `SparseTLROM` keeps the same 4 MiB TileLink address range but materialises
-+// only the non-zero runs as small `Vec`s (a few thousand words).  Reads in
-+// the zero gaps return 0, which is byte-identical to the full image because
-+// those gaps are zero in the image.  The reset-vector plumbing is the same as
++// The Kaiwu-Vast BootROM window is 4 MiB (`spec/Kaiwu`「cfx 与权限」); the
++// power, hmon and smon flat segments live near offset 0 and the remaining
++// 64 KiB image is zero. Upstream `TLROM` over the full 4 MiB byte sequence
++// emits a 524288-word packed signal that Verilator cannot elaborate
++// reasonably. `SparseTLROM` keeps the same 4 MiB TileLink address range but
++// materialises only the non-zero runs; zero gaps read 0 (byte-identical to the
++// full image). Reset-vector plumbing matches
 +// `freechips.rocketchip.devices.tilelink.BootROM.attach`.
++
 +package wuming.common
 +
 +import chisel3._
@@ -41,9 +37,9 @@ index 0000000..2ac0b0d
 +
 +object SparseTLROM {
 +  /** Split a byte image into non-zero runs, aligned to `unit` and merging
-+    * runs separated by at most `mergeGap` bytes.  Everything outside the
++    * runs separated by at most `mergeGap` bytes. Everything outside the
 +    * returned runs is zero in `bytes`, so a ROM that returns 0 there is
-+    * byte-identical to the full image. */
++    * byte-identical to the full image.*/
 +  def sparseChunks(bytes: Seq[Byte], unit: Int, mergeGap: Int): Seq[(BigInt, Seq[Byte])] = {
 +    require(unit > 0 && mergeGap >= 0)
 +    val nwords = (bytes.length + unit - 1) / unit
@@ -88,7 +84,7 @@ index 0000000..2ac0b0d
 +  }
 +}
 +
-+/** A TL ROM with the full `size` address range but sparse backing. */
++/** A TL ROM with the full `size` address range but sparse backing.*/
 +class SparseTLROM(
 +  val base: BigInt,
 +  val size: Int,
@@ -136,7 +132,7 @@ index 0000000..2ac0b0d
 +    val hit = (addr >= chunkBase.U) && (addr < (chunkBase + (chunkWords.length * bytesPerWord)).U)
 +    (hit, chunkWords(offset(log2Ceil(bytesPerWord) + width - 1, log2Ceil(bytesPerWord))))
 +  }
-+  // Chunks are disjoint, so at most one select is high.  Keep the zero-gap
++  // Chunks are disjoint, so at most one select is high. Keep the zero-gap
 +  // default *outside* the one-hot mux: a `Mux1H` default that is always high
 +  // would OR with every in-chunk word (the zero default hid that bug).
 +  val data = if (selected.isEmpty) {
@@ -158,7 +154,7 @@ index 0000000..2ac0b0d
 +}
 +
 +object DadaoSparseBootROM {
-+  /** `BootROM.attach` with a sparse backing store; same reset-vector plumbing. */
++  /** `BootROM.attach` with a sparse backing store; same reset-vector plumbing.*/
 +  def attach(
 +    params: freechips.rocketchip.devices.tilelink.BootROMParams,
 +    subsystem: BaseSubsystem with HasHierarchicalElements with HasTileInputConstants,

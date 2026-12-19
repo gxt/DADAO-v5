@@ -1,37 +1,37 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
 new file mode 100644
-index 0000000..7bff6a5
+index 0000000..b0cfa59
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuTlb.scala
 @@ -0,0 +1,483 @@
 +// See LICENSE for license details.
 +//
-+// DADAO first-level TLB (`contract-tlb` TLB-01…TLB-37).
++// DADAO first-level TLB (`contract-tlb`).
 +//
-+// The TLB belongs to `cfx_ptw` and is per-hart (TLB-38).  One instance holds
++// The TLB belongs to `cfx_ptw` and is per-hart. One instance holds
 +// both access sides, each with its own table:
 +//
-+//   * normal pages: `nSets` x `nWays`, set index = VA[16] (the 64 KiB page
-+//     number's least significant bit), no sectors;
-+//   * superpages: `nSuperEntries` fully associative entries;
-+//   * both arrays replace like RocketChip: the normal pages use the
-+//     `SetAssocLRU`/`PseudoLRU` tree for 8 ways, the superpage array a
-+//     `PseudoLRU` for 4 entries; an invalid entry is always taken first
-+//     (`replacementEntry`);
-+//   * the fetch table has no D state at all; the data table adds local D and
-+//     its pending bit.
++// * normal pages: `nSets` x `nWays`, set index = VA[16] (the 64 KiB page
++// number's least significant bit), no sectors;
++// * superpages: `nSuperEntries` fully associative entries;
++// * both arrays replace like RocketChip: the normal pages use the
++// `SetAssocLRU`/`PseudoLRU` tree for 8 ways, the superpage array a
++// `PseudoLRU` for 4 entries; an invalid entry is always taken first
++// (`replacementEntry`);
++// * the fetch table has no D state at all; the data table adds local D and
++// its pending bit.
 +//
 +// A lookup request is captured into `lookReq` registers; the CAM compare runs
 +// from those registers and its result (`hit` Valid) is captured into
-+// `hitBits` before leaving the module.  `nRequesters = 1` exposes one lookup
++// `hitBits` before leaving the module. `nRequesters = 1` exposes one lookup
 +// port that selects the side with `isFetch`; `nRequesters = 2` exposes one
-+// port per side (port 0 = fetch, port 1 = data).  The walker parks the core,
++// port per side (port 0 = fetch, port 1 = data). The walker parks the core,
 +// so one request is outstanding at a time.
 +//
 +// The module owns the entries, the match key, the A/D local/pending bits and
-+// the maintenance actions.  The A/D read-modify-write itself and the walk are
++// the maintenance actions. The A/D read-modify-write itself and the walk are
 +// driven by the enclosing `GewuPtw`: a hit or a fill only updates the local
-+// copy here.  A hit never reads a PTE (TLB-07).
++// copy here. A hit never reads a PTE.
 +
 +package gewu
 +
@@ -39,15 +39,15 @@ index 0000000..7bff6a5
 +import chisel3.util._
 +import freechips.rocketchip.util.PseudoLRU
 +
-+/** TLB geometry and access-port count. */
++/** TLB geometry and access-port count.*/
 +case class GewuTlbParams(
-+  /** Normal-page groups.  Must be a power of two: the set index masks a
-+    * contiguous field of the page number starting at `setShift`. */
++  /** Normal-page groups. Must be a power of two: the set index masks a
++    * contiguous field of the page number starting at `setShift`.*/
 +  nSets: Int = 2,
 +  nWays: Int = 8,
 +  nSuperEntries: Int = 4,
 +  /** 1 = one access at a time (`isFetch` selects the side); 2 = one lookup
-+    * port per side. */
++    * port per side.*/
 +  nRequesters: Int = 1
 +) {
 +  require(nSets > 0 && (nSets & (nSets - 1)) == 0,
@@ -56,24 +56,24 @@ index 0000000..7bff6a5
 +  require(nRequesters == 1 || nRequesters == 2,
 +    "GewuTlb: nRequesters must be 1 or 2")
 +  /** LSB of the page-number field used as the group index: the 64 KiB page
-+    * number's least significant bit, i.e. VA[16]. */
++    * number's least significant bit, i.e. VA[16].*/
 +  val setShift: Int = 16
 +  val normalEntries: Int = nSets * nWays
 +  val totalEntries: Int = normalEntries + nSuperEntries
 +  val idxBits: Int = log2Ceil(totalEntries)
 +}
 +
-+/** One entry's cached leaf.  The fetch table never creates D state. */
++/** One entry's cached leaf. The fetch table never creates D state.*/
 +class GewuTlbEntry extends Bundle {
 +  val valid = Bool()
 +  val superpage = Bool()
-+  /** Page-aligned `VA[41:0]`; the bits above the page size are the match tag. */
++  /** Page-aligned `VA[41:0]`; the bits above the page size are the match tag.*/
 +  val vaTag = UInt(42.W)
-+  /** Page-aligned physical base (`PTE[55:29]` superpage / `PTE[55:16]`). */
++  /** Page-aligned physical base (`PTE[55:29]` superpage / `PTE[55:16]`).*/
 +  val pageBase = UInt(64.W)
-+  /** Physical address of the leaf PTE (the `PTWACCERR` `cause_info`). */
++  /** Physical address of the leaf PTE (the `PTWACCERRcause_info`).*/
 +  val ptePa = UInt(64.W)
-+  /** The leaf PTE as read (big endian), the base of the atomic A/D OR. */
++  /** The leaf PTE as read (big endian), the base of the atomic A/D OR.*/
 +  val pte = UInt(64.W)
 +  val g = Bool()
 +  val asid = UInt(16.W)
@@ -81,7 +81,7 @@ index 0000000..7bff6a5
 +  val aPend = Bool()
 +}
 +
-+/** Lookup request: one access's virtual address, kind and captured context. */
++/** Lookup request: one access's virtual address, kind and captured context.*/
 +class GewuTlbLookReq extends Bundle {
 +  val va = UInt(64.W)
 +  val isFetch = Bool()
@@ -90,18 +90,18 @@ index 0000000..7bff6a5
 +  val runMode = UInt(2.W)
 +}
 +
-+/** Registered hit answer. */
++/** Registered hit answer.*/
 +class GewuTlbHit extends Bundle {
 +  val hit = Bool()
 +  val idx = UInt(8.W)
 +  val pa = UInt(64.W)
 +  val fault = Bool()
 +  /** One bit of the `cfx_ptw cg8 rc4` detail bitmap
-+    * (`DADAO-12「cfx_ptw - page table walker」`). */
++    * (`DADAO-12「cfx_ptw - page table walker」`).*/
 +  val detail = UInt(16.W)
 +}
 +
-+/** Commit one successful hit's local A/D update (`「操作系统页管理」` TLB-14). */
++/** Commit one successful hit's local A/D update (`「操作系统页管理」`).*/
 +class GewuTlbTouch extends Bundle {
 +  val isFetch = Bool()
 +  val idx = UInt(8.W)
@@ -114,8 +114,8 @@ index 0000000..7bff6a5
 +  val superpage = Bool()
 +}
 +
-+/** Victim a miss would replace: invalid-first, else LRU.  A dirty victim is
-+  * written back by `GewuPtw` before the fill (TLB-12/TLB-15). */
++/** Victim a miss would replace: invalid-first, else LRU. A dirty victim is
++  * written back by `GewuPtw` before the fill.*/
 +class GewuTlbVictim extends Bundle {
 +  val valid = Bool()
 +  val dirty = Bool()
@@ -130,7 +130,7 @@ index 0000000..7bff6a5
 +}
 +
 +/** Fill after a successful walk; the access that triggered it also sets A/D
-+  * (TLB-14 applies to a fill-triggered access too). */
++  * (applies to a fill-triggered access too).*/
 +class GewuTlbFill extends Bundle {
 +  val isFetch = Bool()
 +  val idx = UInt(8.W)
@@ -151,7 +151,7 @@ index 0000000..7bff6a5
 +  val asidAny = Bool()
 +  val start = UInt(42.W)
 +  val size = UInt(64.W)
-+  /** `start` zero-extended plus `size`, decoded once at command capture. */
++  /** `start` zero-extended plus `size`, decoded once at command capture.*/
 +  val rangeEnd = UInt(64.W)
 +}
 +
@@ -176,12 +176,12 @@ index 0000000..7bff6a5
 +}
 +
 +/** Page-table rules the TLB and the walker share (one copy, so a hit and a
-+  * fill can never disagree). */
++  * fill can never disagree).*/
 +object GewuTlbRules {
 +  def fragBit(superpage: Bool, va: UInt): UInt =
 +    Mux(superpage, 8.U + va(28, 26), 8.U + va(15, 13))
 +
-+  /** Missing-page class (spec order step 2 / step 4), detail bit. */
++  /** Missing-page class (spec order step 2 / step 4), detail bit.*/
 +  def missPageDetail(isFetch: Bool, superpage: Bool): UInt =
 +    Mux(superpage,
 +      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISP),
@@ -189,7 +189,7 @@ index 0000000..7bff6a5
 +      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSIGP),
 +        GewuPtwDetail.bit(GewuPtwDetail.MISSDGP)))
 +
-+  /** Missing-fragment class (step 3 / step 5), detail bit. */
++  /** Missing-fragment class (step 3 / step 5), detail bit.*/
 +  def missFragDetail(isFetch: Bool, superpage: Bool): UInt =
 +    Mux(superpage,
 +      Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.MISSISPF),
@@ -198,15 +198,15 @@ index 0000000..7bff6a5
 +        GewuPtwDetail.bit(GewuPtwDetail.MISSDGPF)))
 +
 +  /** HSJU denial of the running mode (`DADAO-12「cfx_ptw - page table walker」`
-+    * bit8-bit11).  The PTE stores H/S/U/J in bits 63..60, so the mode index
-+    * selects the bit. */
++    * bit8-bit11). The PTE stores H/S/U/J in bits 63..60, so the mode index
++    * selects the bit.*/
 +  def hsjuDetail(runMode: UInt): UInt = VecInit(Seq(
 +    GewuPtwDetail.bit(GewuPtwDetail.NUPERM),
 +    GewuPtwDetail.bit(GewuPtwDetail.NJPERM),
 +    GewuPtwDetail.bit(GewuPtwDetail.NSPERM),
 +    GewuPtwDetail.bit(GewuPtwDetail.NHPERM)))(runMode)
 +
-+  /** R/W/X denial (`DADAO-12「cfx_ptw - page table walker」` bit12-bit14). */
++  /** R/W/X denial (`DADAO-12「cfx_ptw - page table walker」` bit12-bit14).*/
 +  def rwxDetail(isFetch: Bool, isWrite: Bool): UInt =
 +    Mux(isFetch, GewuPtwDetail.bit(GewuPtwDetail.NXPERM),
 +      Mux(isWrite, GewuPtwDetail.bit(GewuPtwDetail.NWPERM),
@@ -224,9 +224,9 @@ index 0000000..7bff6a5
 +  def pageMask(superpage: Bool): UInt =
 +    Mux(superpage, "h1fffffff".U(42.W), "hffff".U(42.W))
 +
-+  /** `pte | pending A/D` — the atomic OR of TLB-15 (only bits 3/2 change). */
++  /** `pte | pending A/D` — the atomic OR of (only bits 3/2 change).*/
 +  def orValue(pte: UInt, aPend: Bool, dPend: Bool): UInt =
-+    // `Cat` is most-significant first: bit 3 is A, bit 2 is D .
++    // `Cat` is most-significant first: bit 3 is A, bit 2 is D.
 +    Cat(pte(63, 4), aPend || pte(3), dPend || pte(2), pte(1, 0))
 +}
 +
@@ -236,23 +236,23 @@ index 0000000..7bff6a5
 +  private val nTotal = p.totalEntries
 +
 +  val io = IO(new Bundle {
-+    /** `cfx_ptw_tlb_asid` for the maintenance command probe. */
++    /** `cfx_ptw_tlb_asid` for the maintenance command probe.*/
 +    val asid = Input(UInt(16.W))
 +
 +    /** Registered lookup per requester: one-cycle Valid pulse in, one-cycle
-+      * Valid hit out two clocks later. */
++      * Valid hit out two clocks later.*/
 +    val look = Vec(p.nRequesters, Input(Valid(new GewuTlbLookReq)))
 +    val hit = Vec(p.nRequesters, Output(Valid(new GewuTlbHit)))
 +
-+    /** Local A/D update of a successful hit. */
++    /** Local A/D update of a successful hit.*/
 +    val touch = Input(Valid(new GewuTlbTouch))
 +
-+    /** Fill request for one side; `victim` is the entry the fill would replace. */
++    /** Fill request for one side; `victim` is the entry the fill would replace.*/
 +    val fillQuery = Input(Valid(new GewuTlbFillQuery))
 +    val victim = Output(new GewuTlbVictim)
 +    val fillCommit = Input(Valid(new GewuTlbFill))
 +
-+    /** `cfx_ptw_tlb_control` probing / actions. */
++    /** `cfx_ptw_tlb_control` probing / actions.*/
 +    val cmdProbe = Input(Valid(new GewuTlbCmdProbe))
 +    val cmdResult = Output(new GewuTlbCmdResult)
 +    val cmdClear = Input(Valid(new GewuTlbCmdClear))
@@ -264,7 +264,7 @@ index 0000000..7bff6a5
 +    Seq.fill(nSides)(VecInit(Seq.fill(nTotal)(0.U.asTypeOf(new GewuTlbEntry))))))
 +  // Replacement state follows RocketChip's `SetAssocLRU` with `"plru"` (the
 +  // normal pages, one PseudoLRU tree per set) and `PseudoLRU` (the 4-entry
-+  // superpage array).  Selecting the victim is `replacementEntry`: an invalid
++  // superpage array). Selecting the victim is `replacementEntry`: an invalid
 +  // entry first, the tree's way only when every candidate is valid.
 +  private val normalPlru = new PseudoLRU(p.nWays)
 +  private val superPlru = new PseudoLRU(p.nSuperEntries)
@@ -282,7 +282,7 @@ index 0000000..7bff6a5
 +  // ---- RocketChip replacement state ------------------------------------
 +  private def normalSetOf(i: UInt): UInt = i >> log2Ceil(p.nWays)
 +  private def normalWayOf(i: UInt): UInt = i(log2Ceil(p.nWays) - 1, 0)
-+  /** Mark `idx` as the most recently used entry. */
++  /** Mark `idx` as the most recently used entry.*/
 +  private def plruAccess(side: UInt, idx: UInt): Unit = {
 +    when(idx < nNormal.U) {
 +      val s = normalSetOf(idx)
@@ -350,7 +350,7 @@ index 0000000..7bff6a5
 +    res.fault := hitAny && !(hitFragOk && hitHsjuOk && hitRwxOk)
 +    // Spec order: a missing fragment is a miss class, HSJU and R/W/X are
 +    // permission classes; each produces one `cfx_ptw cg8 rc4` detail bit
-+    // (`DADAO-12「cfx_ptw - page table walker」`).  The cause is always `PTWFAULT`.
++    // (`DADAO-12「cfx_ptw - page table walker」`). The cause is always `PTWFAULT`.
 +    res.detail := Mux(!hitFragOk,
 +      GewuTlbRules.missFragDetail(isFetch, hitSuper),
 +      Mux(!hitHsjuOk, GewuTlbRules.hsjuDetail(lb.runMode),

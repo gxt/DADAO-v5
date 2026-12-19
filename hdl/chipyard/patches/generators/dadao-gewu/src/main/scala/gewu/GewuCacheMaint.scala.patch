@@ -1,21 +1,21 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
 new file mode 100644
-index 0000000..9ac533a
+index 0000000..d50cc72
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheMaint.scala
-@@ -0,0 +1,309 @@
+@@ -0,0 +1,306 @@
 +// See LICENSE for license details.
 +//
 +// `cfx_cache_ctrl` execution: `clean`/`invalidate`/`flush` over `all`, one line
-+// or a PA range (`contract-cache` CACHE-15…CACHE-21, CACHE-24).
++// or a PA range (`contract-cache`).
 +//
 +// One line is found by set/tag (a direct lookup); `all` and a PA range
 +// enumerate the table once and filter by each line's reconstructed PA — only a
 +// line that exists can be affected, so the scan never depends on the size of
-+// the address operand.  `invalidate` drops the line without a write-back (a
-+// dirty copy is discarded, `CACHE-20`); `clean` and `flush` write a dirty line
-+// back first and `flush` then drops it.  A read-only cache has no dirty bit, so
-+// `clean` keeps every line and `invalidate`/`flush` only drop (`CACHE-19`).
++// the address operand. `invalidate` drops the line without a write-back (a
++// dirty copy is discarded); `clean` and `flush` write a dirty line back first
++// and `flush` then drops it. A read-only cache has no dirty bit: `clean` keeps
++// every line and `invalidate`/`flush` only drop.
 +//
 +// The command completes synchronously with a one-cycle `done` pulse; a refused
 +// write-back reports `error` with the line base and stops the command (the
@@ -30,13 +30,13 @@ index 0000000..9ac533a
 +
 +class GewuCacheMaint(p: GewuCacheGeometry) extends Module {
 +  val io = IO(new Bundle {
-+    /** Command, already encoding-checked by the core (`CACHE-11…CACHE-14`). */
++    /** Command, already encoding-checked by the core (`…`).*/
 +    val start = Flipped(Decoupled(new GewuCacheMaintCmd))
-+    /** One-cycle completion pulse; `bits` = a write-back was refused. */
++    /** One-cycle completion pulse; `bits` = a write-back was refused.*/
 +    val done = Output(Valid(Bool()))
 +    val errorAddr = Output(UInt(64.W))
 +    val busy = Output(Bool())
-+    /** The instance's cycle stamp, shared with the request path's log. */
++    /** The instance's cycle stamp, shared with the request path's log.*/
 +    val cycle = Input(UInt(64.W))
 +
 +    // Array face; the enclosing cache muxes these onto the single read port
@@ -74,7 +74,7 @@ index 0000000..9ac533a
 +  /** Group of the array read that is being used: it stays at the command's
 +    * group (or the current scan entry) through the synchronous SRAM read
 +    * cycle so the tag/data outputs match the decision state; this is the
-+    * group sampled by the array's registered read output. */
++    * group sampled by the array's registered read output.*/
 +  private val setReg = RegInit(0.U(p.indexBits.W))
 +  private val setNow = WireDefault(setReg)
 +  private val cmdLineBase = RegInit(0.U(64.W))
@@ -117,12 +117,9 @@ index 0000000..9ac533a
 +  private val cmdHit = cmdHits.reduce(_ || _)
 +  private val cmdWay = PriorityEncoder(cmdHits)
 +
-+  /** Drop one line (invalidate / the drop half of flush): clear `valid` (and
-+    * `dirty`).  The per-set TrueLRU triangular state is left unchanged; an
-+    * invalid way is still the first fill target, and a later fill records its
-+    * recency when the line is allocated (replacement is implementation-defined,
-+    * `CACHE-05`).  Rewriting a whole set's LRU bits for a dynamic set/way
-+    * index would add logic for no architectural gain. */
++  /** Drop one line (invalidate / drop half of flush): clear `valid` and
++    * `dirty`; the per-set TrueLRU state is left unchanged (an invalid way is
++    * the first fill target and a later fill records its recency). */
 +  private def dropLine(group: UInt, way: UInt): Unit = {
 +    io.arr.tagWrite.en := true.B
 +    io.arr.tagWrite.set := group
@@ -140,7 +137,7 @@ index 0000000..9ac533a
 +    io.arr.tagWrite.tag := io.arr.tags(way).tag
 +  }
 +
-+  /** Finish the command with a one-cycle pulse. */
++  /** Finish the command with a one-cycle pulse.*/
 +  private def complete(err: Bool, addr: UInt): Unit = {
 +    doneValid := true.B
 +    doneErr := err
@@ -154,7 +151,7 @@ index 0000000..9ac533a
 +      cmdPending := false.B
 +      cmdLineBase := GewuCacheRules.lineBaseOf(p, cmd.addr)
 +      when(cmd.scope === 1.U) {
-+        // A missing line is a successful no-op (`CACHE-16`: only the line that
++        // A missing line is a successful no-op (`: only the line that
 +        // *contains* `addr` is affected, and there is none).
 +        io.arr.read.en := true.B
 +        setNow := GewuCacheRules.indexOf(p, cmd.addr)
@@ -222,15 +219,15 @@ index 0000000..9ac533a
 +  private val scanWay = idx(log2Ceil(p.ways) - 1, 0)
 +  private val scanTag = io.arr.tags(scanWay)
 +  private val scanBase = Cat(scanTag.tag, scanSet, 0.U(p.offsetBits.W))
-+  /** End of the operand range.  A 64-bit `addr + size` that wraps is clamped
-+    * to the top of the 56-bit PA space instead of silently starting over. */
++  /** End of the operand range. A 64-bit `addr + size` that wraps is clamped
++    * to the top of the 56-bit PA space instead of silently starting over.*/
 +  private val rawRangeEnd = cmd.addr + cmd.size
 +  private val rangeEnd = Mux(rawRangeEnd < cmd.addr,
 +    "h00ffffffffffffff".U(64.W), rawRangeEnd)
 +  private val inScope = cmd.scope === 0.U ||
 +    (scanBase < rangeEnd && (scanBase + p.lineBytes.U) > cmd.addr)
 +
-+  /** Next entry of the one-pass table scan. */
++  /** Next entry of the one-pass table scan.*/
 +  private def scanAdvance(): Unit = {
 +    when(idx === (scanTotal - 1).U) {
 +      printf(p"$tag: cmd op=${cmd.op} scope=${cmd.scope} done cycle=${io.cycle}\n")

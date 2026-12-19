@@ -1,35 +1,12 @@
 diff --git a/generators/chipyard/src/main/scala/config/DadaoConfigs.scala b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
 new file mode 100644
-index 0000000..1c30fc8
+index 0000000..b35934e
 --- /dev/null
 +++ b/generators/chipyard/src/main/scala/config/DadaoConfigs.scala
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,254 @@
 +// See LICENSE for license details.
 +//
 +// DADAO SoC configurations.
-+//
-+// `WumingTinyConfig` is the first DADAO configuration (one `wuming` tile,
-+// stock chipyard bus topology).  Its core-internal address map comes from
-+// `spec/Kaiwu「核内地址空间划分（测试机约定）」`:
-+//
-+//   BootROM    0xffff_ffff_0000, 8 KiB,  reset vector = base (executable)
-+//   SRAM       0xffff_ff00_0000, 256 KiB, writable main memory (TL slave port)
-+//   hmon SRAM  0x0fff_0000_0000, 8 KiB,  hmon run segment      (TL slave port)
-+//
-+// All three are 48-bit core-internal addresses.  The tile runs with
-+// `useVM=false` (no MMU/TLB) and there is no PTW in this machine; the only
-+// thing that changes versus stock chipyard is *where* the memories sit, so the
-+// TileLink address map negotiates >= 48 address bits.
-+//
-+// The hmon SRAM is a second, independent TL slave (`spec/Kaiwu`: the power
-+// SRAM and the hmon SRAM are two different SRAMs): the power stub copies the
-+// hmon segment there at reset, the core executes it, and the host loader is
-+// forbidden from writing it.
-+//
-+// No new upstream `AddressMap`: chipyard builds its map from the
-+// `BootROMLocated` and `BankedScratchpadKey` fields, plus the `ExtMem` /
-+// `ExtTLMem` backing-memory ports.  The fragment below re-points exactly those
-+// fields (`hdl/chipyard/README.md` records the choice).
 +
 +package chipyard
 +
@@ -46,69 +23,52 @@ index 0000000..1c30fc8
 +  *
 +  * Geometry: 8 KiB BootROM,
 +  * 256 KiB main SRAM, 8 KiB hmon SRAM; the application entry/raw base is
-+  * `MAIN_SRAM_BASE + 0x2000` (`kernel_reserved = 0`). */
++  * `MAIN_SRAM_BASE + 0x2000` (`kernel_reserved = 0`).*/
 +object WumingTinyAddressMap {
-+  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_1fff (8 KiB), reset vector = base.
-+    *
-+    * Tiny's ROM is 8 KiB and its reset point is the ROM *start* (a profile-level
-+    * deviation from the upstream >= 64 KiB / last-64-KiB rule, `spec/Kaiwu「核内地址空间划分（测试机约定）」`). */
++  /** BootROM: 0xffff_ffff_0000.. 0xffff_ffff_1fff (8 KiB), reset vector = base
++    * (`spec/Kaiwu`「核内地址空间划分（测试机约定）」: 8 KiB, ROM start).*/
 +  val bootROMBase: BigInt = BigInt("ffffffff0000", 16)
 +  val bootROMSize: Int = 0x2000
 +
-+  /** SRAM: 0xffff_ff00_0000 .. 0xffff_ff03_ffff (256 KiB), the only writable memory. */
++  /** SRAM: 0xffff_ff00_0000.. 0xffff_ff03_ffff (256 KiB), the only writable memory.*/
 +  val sramBase: BigInt = BigInt("ffffff000000", 16)
 +  val sramSize: BigInt = 0x4_0000
 +
-+  /** hmon SRAM: 0x0fff_0000_0000, 8 KiB (`spec/DADAO-12「核内地址空间」`). */
++  /** hmon SRAM: 0x0fff_0000_0000, 8 KiB (`DADAO-12`「核内地址空间」).*/
 +  val hmonBase: BigInt = BigInt("fff00000000", 16)
 +  val hmonSize: BigInt = 0x2000
 +
-+  /**
-+   * Fixed application entry (`spec/Kaiwu「加载与 bootrom」`): the raw image base, the ELF
-+   * `e_entry` and the power stub's jump target are all this one address
-+   * (`MAIN_SRAM_BASE + 0x2000`, `kernel_reserved = 0`).
-+   */
++  /** Fixed application entry (`spec/Kaiwu`「加载与 bootrom」): raw image base,
++    * ELF `e_entry` and power stub jump target = `MAIN_SRAM_BASE + 0x2000`
++    * (`kernel_reserved = 0`).*/
 +  val appEntry: BigInt = BigInt("ffffff002000", 16)
 +
 +  /**
 +   * Classpath resource of the Tiny bootrom image.
 +   *
-+   * The image source is a *text* hex file (`dadao/bootrom/bootrom.tiny.hex` in
-+   * the `wuming` generator) because a component patch set cannot carry binary
-+   * blobs; the `wuming` project's `resourceGenerators` decodes it into this
-+   * classpath resource at build time.  The content is the fixed firmware
-+   * packed by `tools/testcases/arch/build_tiny_bootrom.py`: 8 KiB of
-+   * power+hmon flat segments at 8-byte aligned build-time offsets
-+   * (`spec/Kaiwu §6.1`, no table).
++   * The `wuming` project's `resourceGenerators` decodes
++   * `dadao/bootrom/bootrom.tiny.hex` into this resource at build time: 8 KiB of
++   * power+hmon flat segments at 8-byte aligned build-time offsets, no table
++   * (`spec/Kaiwu`「加载与 bootrom」).
 +   */
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.tiny.img"
 +}
 +
 +/**
-+  * Kaiwu-Tiny memory map fragment.
-+  *
-+  * Replaces chipyard's stock devices instead of adding a new `AddressMap`:
-+  * the BootROM geometry comes from `WithBootROM`, the SRAM replaces the
-+  * default 64 KiB scratchpad, and the stock AXI/TL backing memory is removed
-+  * (the SRAM *is* main memory on this machine, and Tiny has no DRAM).
++  * Kaiwu-Tiny memory map fragment: BootROM geometry from `WithBootROM`, SRAM as
++  * main memory, no AXI/TL backing memory.
 +  */
 +class WithDadaoTinyAddressMap extends Config((site, here, up) => {
-+  // Tiny's BootROM is the *fixed firmware image* (flat power + hmon segments,
-+  // build-time offsets, `spec/Kaiwu §6.1`), not the stock
-+  // chipyard bootrom: no appended chipyard DTB.
++  // Tiny's BootROM is the fixed firmware image (flat power + hmon segments,
++  // no appended chipyard DTB).
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
-+  // No backing memory behind the buses; the on-chip SRAM below is the main
-+  // memory.  Both chipyard backing-memory ports must be empty.
++  // No backing memory behind the buses; the on-chip SRAM is main memory.
 +  case ExtMem => None
 +  case ExtTLMem => None
 +
-+  // SRAM as a 256 KiB TL slave port on the memory bus, at the spec address.
-+  // `dtsEnabled` keeps the `memory` node advertised in the generated DTS.
-+  //
-+  // The hmon SRAM is a separate 8 KiB TL slave at 0x0fff_0000_0000.
-+  // The power stub fills it from the BootROM image before the first `trap`
-+  // into hmon; the host loader never writes it (`WumingLoadMem` enforces that).
++  // SRAM: 256 KiB TL slave on MBUS; hmon SRAM: separate 8 KiB TL slave at
++  // 0x0fff_0000_0000, filled by the power stub, read-only for the host loader.
 +  case BankedScratchpadKey => Seq(
 +    BankedScratchpadParams(
 +      base = WumingTinyAddressMap.sramBase,
@@ -129,18 +89,9 @@ index 0000000..1c30fc8
 +})
 +
 +/**
-+  * Kaiwu coherence root (Tiny and every Vast profile).
-+  *
-+  * chipyard's `AbstractConfig` unconditionally adds `WithInclusiveCache`
-+  * (`AbstractConfig.scala:124`), so a stock config pays for a 4-bank inclusive
-+  * L2 (`nWays = 8`, 512 KiB) even though the single core and host TSI master
-+  * issue only non-coherent 8-byte Get/PutPartial beats and never probe.
-+  * Replacing the coherence manager with
-+  * `CoherenceManagerWrapper.incoherentManager` keeps the bus topology
-+  * (`TSI -> FBUS -> SBUS -> MBUS`; the SRAMs stay on the MBUS) but makes the
-+  * coherence root a `TLNameNode` pass-through: no L2/LLC storage and no
-+  * control device.  `L2ControlAddress` is therefore unmapped on both machines;
-+  * no software in the project touches it (`hdl/chipyard/README.md`).
++  * Kaiwu coherence root (Tiny and every Vast profile): pass-through coherence
++  * manager (`CoherenceManagerWrapper.incoherentManager`), no L2/LLC storage or
++  * control device. Bus topology is unchanged (`TSI -> FBUS -> SBUS -> MBUS`).
 +  */
 +class WithDadaoIncoherentCoherence extends Config((site, here, up) => {
 +  case SubsystemBankedCoherenceKey => up(SubsystemBankedCoherenceKey, site).copy(
@@ -148,21 +99,10 @@ index 0000000..1c30fc8
 +})
 +
 +/**
-+  * Kaiwu-Tiny drops the default TileLink atomics automata, the RISC-V CLINT
-+  * and the PLIC.
-+  *
-+  * The DADAO ISA has no AMO: `lr`/`sc` are core-internal reservations over
-+  * ordinary loads/stores, so nothing ever issues a TL atomic opcode.  Timers
-+  * are `cfx_hart cg16` and the asynchronous sources are the `cfx_uart`/
-+  * `cfx_pmem`/`cfx_hart` entry points — never the RISC-V CLINT/PLIC.
-+  *
-+  * `atomics = None` removes `TLAtomicAutomata` from both the cbus (control)
-+  * and pbus (periphery); `CLINTKey`/`PLICKey = None` remove the two RISC-V
-+  * interrupt devices.  `WumingVastConfig` does not mix this fragment in.
-+  *
-+  * The PLIC-less interrupt bus is terminated explicitly (see `Subsystem.scala`):
-+  * the chipyard `TLUART` still exposes its `intout`, but Tiny has no PLIC, so
-+  * its interrupt is tied off and the console is polled.
++  * Kaiwu-Tiny drops the TileLink atomics automata, the RISC-V CLINT and the
++  * PLIC. The DADAO ISA has no AMO (core-internal reservations); timers and
++  * asynchronous sources are cfx faces, never CLINT/PLIC. The PLIC-less
++  * interrupt bus is terminated in `Subsystem.scala`; UART is polled.
 +  */
 +class WithDadaoNoAtomicNoInterrupts extends Config((site, here, up) => {
 +  case PeripheryBusKey => up(PeripheryBusKey, site).copy(atomics = None)
@@ -172,9 +112,7 @@ index 0000000..1c30fc8
 +})
 +
 +/** Every bus at the Genesys2 core clock (`hdl/board-genesys2/top_genesys2.v`,
-+  * `FREQ_MHZ = 50`).  Setting all six together keeps the clock graph the same
-+  * uniform-frequency shape as `WumingTinyConfig`; only the advertised frequency
-+  * (and the DTS timebase) changes. */
++  * `FREQ_MHZ = 50`).*/
 +class WithDadaoFPGA50MHz extends Config(
 +  new chipyard.config.WithUniformBusFrequencies(50.0))
 +
@@ -182,36 +120,22 @@ index 0000000..1c30fc8
 +// Kaiwu-Vast
 +// ---------------------------------------------------------------------------
 +//
-+// Kaiwu-Vast is the same core as Kaiwu-Tiny plus a translated memory window
-+// (`WumingCoreParams.useVM = true`, `DADAO-12`「虚实地址转换」): with `cfx_ptw_enable = 0`
-+// every `addr[47:42] = 0` access is plain `CFXMEM` and cfx-space
-+// addresses are reached exactly as on Tiny, so the two profiles share the
-+// core-internal map below and are comparable byte for byte.
-+//
-+// What is *not* here yet: the physical half of the Vast machine (`spec/Kaiwu「内存映射与复位」`
-+// — a 4 MiB BootROM and 2 GiB of PA RAM behind the page tables).  Only a
-+// translating machine can reach that memory, so it comes with the walker;
-+// until then `cfx_ptw_enable = 1` faults with the missing
-+// class instead of pretending to have memory.  The map below is therefore the
-+// *groundwork* map, and the two `BankedScratchpad` device names are distinct so
-+// a DTS/log cannot confuse one profile with the other.
++// Kaiwu-Vast is Kaiwu-Tiny plus a translated memory window
++// (`WumingCoreParams.useVM = true`, `DADAO-12`「虚实地址转换」). With
++// `cfx_ptw_enable = 0` every `addr[47:42] = 0` access is `CFXMEM`.
 +
-+/** Kaiwu-Vast address map. */
++/** Kaiwu-Vast address map.*/
 +object WumingVastAddressMap {
-+  /** BootROM: 0xffff_ffff_0000 .. 0xffff_ffff_ffff (64 KiB, `spec/Kaiwu「核内地址空间划分（测试机约定）」`
-+    * Vast table); the reset vector is the ROM *start*, i.e. image offset 0.
-+    * Tiny keeps its own 8 KiB window. */
++  /** BootROM: 0xffff_ffff_0000.. 0xffff_ffff_ffff (64 KiB, `spec/Kaiwu`
++    * 「核内地址空间划分（测试机约定）」 Vast table), reset vector = ROM start.*/
 +  val bootROMBase: BigInt = BigInt("ffffffff0000", 16)
 +  val bootROMSize: Int = 0x10000
 +
-+  /** Core-internal SRAMs (`spec/Kaiwu「核内地址空间划分（测试机约定）」` Vast table): every
-+    * implemented cfx **with an SRAM** owns a window at
-+    * `(cfxha << 42) | 0x3ff_0000_0000`.  smon/hmon are the 64 KiB *mode*
-+    * SRAMs (test carriers land there, see `WumingGewuParams`); the other seven
-+    * are 8 KiB vector/data windows.  `cfx0` has no internal space: the
-+    * 64 KiB at `0x03ff_0000_0000` is the
-+    * memory-window-top umon reserved area (a VA, through the page tables), so
-+    * it is not a core-internal SRAM and has no window here. */
++  /** Core-internal SRAMs (`spec/Kaiwu`「核内地址空间划分（测试机约定）」 Vast
++    * table): every cfx with an SRAM owns a window at
++    * `(cfxha << 42) | 0x3ff_0000_0000`. smon/hmon are 64 KiB mode SRAMs; the
++    * other seven are 8 KiB vector/data windows. `cfx0` has no internal space
++    * (the 64 KiB at `0x03ff_0000_0000` is a memory-window VA).*/
 +  val smonBase: BigInt = BigInt("0bff00000000", 16)
 +  val smonSize: BigInt = 0x10000
 +  val hmonBase: BigInt = BigInt("0fff00000000", 16)
@@ -231,64 +155,36 @@ index 0000000..1c30fc8
 +  val powerBase: BigInt = BigInt("ffff00000000", 16)
 +  val powerSize: BigInt = 0x2000
 +
-+  /** Vast's 64 KiB image: power + hmon + smon flat segments at 8-byte
-+    * aligned build-time offsets (`spec/Kaiwu §6.1`, no table).  Decoded from
-+    * the sparse text hex by the `wuming` resource
-+    * generator, exactly like Tiny's. */
++  /** Vast's 64 KiB image: power + hmon + smon flat segments at 8-byte aligned
++    * build-time offsets, no table (`spec/Kaiwu`「加载与 bootrom」).*/
 +  val bootROMImage: String = "/dadao/bootrom/bootrom.vast.img"
 +
 +  /** FPGA board image: `power -> hmon_k0 -> smon_k0 -> kernel` chain with the
-+    * `VERSION`/`MAILBOX` release poll.  The single FPGA configuration uses it
-+    * for both Linux and cfx board payloads. */
++    * `VERSION`/`MAILBOX` release poll.*/
 +  val linuxFpgaBootROMImage: String = "/dadao/bootrom/bootrom.vast.linux.fpga.img"
 +
-+  /**
-+   * Physical memory behind the page tables (`spec/Kaiwu「核内地址空间划分（测试机约定）」`: PA RAM
-+   * `[0, 1 GiB)`, reachable only through the translated memory window).
-+   *
-+   * It is the SoC's TL slave on the memory bus: the host
-+   * model maps the window lazily, so the address space costs nothing until a
-+   * page is touched.  The walker's page-table accesses and every translated
-+   * data/fetch access land here; it is also the window the host loader streams
-+   * PT_LOAD segments into.
-+   */
++  /** Physical memory behind the page tables (`spec/Kaiwu`
++    * 「核内地址空间划分（测试机约定）」: PA RAM `[0, 1 GiB)`, reachable only through
++    * the translated memory window).*/
 +  val paRamBase: BigInt = 0
 +  val paRamSize: BigInt = 1L << 30
 +
-+  /** RISC-V CLINT/PLIC, kept for the SoC interrupt bus but parked outside PA
-+    * RAM (the DADAO machine does not use them). */
++  /** RISC-V CLINT/PLIC, parked outside PA RAM (the DADAO machine does not use
++    * them).*/
 +  val clintBase: BigInt = BigInt("ff0000000000", 16)
 +  val tileResetCtrlBase: BigInt = BigInt("ff0200000000", 16)
 +  val prciCtrlBase: BigInt = BigInt("ff0300000000", 16)
 +  val plicBase: BigInt = BigInt("ff0100000000", 16)
 +}
 +
-+/**
-+  * Kaiwu-Vast memory map fragment.
-+  *
-+  * Same shape as `WithDadaoTinyAddressMap` (deliberately a separate fragment
-+  * rather than a shared parameterised one: Tiny's elaboration is frozen by its
-+  * regression vectors, and Vast's geometry diverges when the PA RAM lands).
-+  */
++/** Kaiwu-Vast memory map fragment.*/
 +class WithDadaoVastAddressMap(withPaRam: Boolean = true) extends Config((site, here, up) => {
 +  case BootROMLocated(x) => up(BootROMLocated(x), site).map(_.copy(appendDTB = false))
 +
-+  // PA RAM is the SoC's AXI4 external-memory port, the same
-+  // shape as Rocket (`ExtMem` -> `TLToAXI4` -> top-level `MEM_AXI4`).  The
-+  // harness binds `WithBlackBoxSimMem`'s `SimDRAM` to it in simulation; the
-+  // FPGA backend (MIG) is its own port.  The address/extent contract is
-+  // unchanged: PA `[0, 1 GiB)` (spec/Kaiwu, `WumingVastParams.paRamBase/Size`).
-+  //
-+  // `withPaRam = false` closes the translated window (`CFXMEM`); no profile
-+  // uses it any more — the FPGA board binds this port to its DDR3/MIG
-+  // controller, so both simulation and board keep PA
-+  // `[0, 1 GiB)` backed by real memory.
-+  //
-+  // The port keeps the MBUS data width and 4 AXI ID bits.  All MBUS masters
-+  // (fetch, data, PTW, pmem DMA, host loader, semihosting) share the tile's
-+  // single `requestFifo` client, so one AXI ID would suffice; 4 matches
-+  // Rocket's default and leaves room for the Ethernet client (the board flow
-+  // owns the DDR width/clock crossing).
++  // PA RAM is the AXI4 external-memory port (`ExtMem` -> `TLToAXI4` -> top-level
++  // `MEM_AXI4`), PA `[0, 1 GiB)` (`spec/Kaiwu`). `withPaRam = false` closes
++  // the translated window (`CFXMEM`). Port keeps MBUS data width and 4 AXI ID
++  // bits.
 +  case ExtMem => if (withPaRam) Some(MemoryPortParams(MasterPortParams(
 +      base = WumingVastAddressMap.paRamBase,
 +      size = WumingVastAddressMap.paRamSize,
@@ -296,36 +192,23 @@ index 0000000..1c30fc8
 +      idBits = 4), 1, None)) else None
 +  case ExtTLMem => None
 +
-+  // The RISC-V CLINT/PLIC sit inside PA RAM at their stock addresses
-+  // (0x0200_0000 / 0x0c00_0000).  The DADAO machine never accesses them
-+  // (only its own windows reach a bus), but their address sets must not
-+  // overlap the physical memory window, so they move to the core-internal
-+  // part of the 48-bit space.
++  // RISC-V CLINT/PLIC stock addresses lie inside PA RAM, so they move to the
++  // core-internal part of the 48-bit space; the DADAO machine never uses them.
 +  case CLINTKey => up(CLINTKey, site).map(_.copy(baseAddress = WumingVastAddressMap.clintBase))
 +  case PLICKey => up(PLICKey, site).map(_.copy(baseAddress = WumingVastAddressMap.plicBase))
 +
-+  // testchipip's tile-reset control and the PRCI control block default to
-+  // 0x0010_0000, inside PA RAM.  The DADAO machine never uses them (the tile
-+  // comes out of reset through the loader handshake), so they move out of the
-+  // way instead of being disabled — the SoC clock/reset plumbing still needs
-+  // them present.
++  // tile-reset control and PRCI control default to 0x0010_0000, inside PA RAM;
++  // move them out of PA RAM (the SoC clock/reset plumbing needs them present).
 +  case TileResetCtrlKey => up(TileResetCtrlKey, site).copy(
 +    address = WumingVastAddressMap.tileResetCtrlBase)
 +  case ChipyardPRCIControlKey => up(ChipyardPRCIControlKey, site).copy(
 +    baseAddress = WumingVastAddressMap.prciCtrlBase)
-+  // The EICG clock-gate model is a simulation-only register block whose control
-+  // sits at 0x0010_0000 as well; this profile does no clock gating.
++  // EICG clock-gate model control sits at 0x0010_0000; no clock gating.
 +  case ClockGateModelFile => None
 +
-+  // Every implemented cfx **with an SRAM** owns a core-internal SRAM: the two
-+  // 64 KiB mode SRAMs plus the seven 8 KiB vector/data windows, each at
-+  // `(cfxha << 42) | 0x3ff_0000_0000`.  `cfx0` has no SRAM
-+  // so there is no umon device — the memory-window-top umon reserved area is
-+  // a VA reached through the page tables, not a
-+  // core-internal scratchpad.
-+  // None is advertised in the DTS (`dtsEnabled = false`), the same rule
-+  // hmon/smon/pmem followed before: the machine's memory is described by the
-+  // runtime layout, not by a Linux DTS `memory` node.
++  // Core-internal SRAMs: two 64 KiB mode SRAMs plus seven 8 KiB vector/data
++  // windows, each at `(cfxha << 42) | 0x3ff_0000_0000`; `cfx0` has none. Not
++  // advertised in the DTS (`dtsEnabled = false`).
 +  case BankedScratchpadKey => Seq(
 +    BankedScratchpadParams(
 +      base = WumingVastAddressMap.smonBase,
@@ -372,7 +255,6 @@ index 0000000..1c30fc8
 +      size = WumingVastAddressMap.powerSize,
 +      busWhere = MBUS, banks = 1, subBanks = 1,
 +      name = "kaiwu-vast-power-sram", dtsEnabled = false))
-+  // PA RAM is not a `kaiwu-vast-pa-ram` TL slave — it is the AXI4 `ExtMem`
-+  // port above (`MEM_AXI4`).  The nine core-internal
++  // PA RAM is the AXI4 `ExtMem` port above (`MEM_AXI4`); the nine core-internal
 +  // cfx SRAMs stay on the MBUS.
 +})

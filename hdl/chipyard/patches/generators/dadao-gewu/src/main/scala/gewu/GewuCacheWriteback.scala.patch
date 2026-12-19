@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
 new file mode 100644
-index 0000000..87e96b2
+index 0000000..f564876
 --- /dev/null
 +++ b/generators/dadao-gewu/src/main/scala/gewu/GewuCacheWriteback.scala
 @@ -0,0 +1,110 @@
@@ -12,7 +12,7 @@ index 0000000..87e96b2
 +//
 +// A refused beat (`denied`/`corrupt`) stops the write-back and reports the
 +// error; the caller keeps the line and its dirty bit instead of dropping the
-+// only copy (`CACHE-20` discards only on an explicit `invalidate`).  The engine
++// only copy (discard only on an explicit `invalidate`). The engine
 +// owns its own A/D handshake and is arbitrated against the fill engine by the
 +// enclosing cache.
 +
@@ -22,7 +22,7 @@ index 0000000..87e96b2
 +import chisel3.util._
 +import freechips.rocketchip.tilelink.{TLEdgeOut, TLBundleA, TLBundleD}
 +
-+/** A whole line to write back: its PA line base and its content. */
++/** A whole line to write back: its PA line base and its content.*/
 +class GewuCacheWritebackReq(p: GewuCacheGeometry) extends Bundle {
 +  val base = UInt(64.W)
 +  val line = Vec(p.beats, UInt(64.W))
@@ -36,9 +36,9 @@ index 0000000..87e96b2
 +  private val addrBits = edge.bundle.addressBits
 +
 +  val io = IO(new Bundle {
-+    /** Whole line to write back, captured into the request register. */
++    /** Whole line to write back, captured into the request register.*/
 +    val start = Flipped(Decoupled(new GewuCacheWritebackReq(p)))
-+    /** One-cycle pulse; `bits` = a bus beat was refused (the line is kept). */
++    /** One-cycle pulse; `bits` = a bus beat was refused (the line is kept).*/
 +    val done = Output(Valid(Bool()))
 +    val busy = Output(Bool())
 +    val mem = new Bundle {

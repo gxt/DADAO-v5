@@ -1,52 +1,38 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
 new file mode 100644
-index 0000000..b6ed4e7
+index 0000000..79fe64e
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingFrontend.scala
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,396 @@
 +// See LICENSE for license details.
 +//
-+// DADAO `wuqing` front end, `docs/core-wuqing-microarch.md` §2.1/§2.2:
++// DADAO `wuqing` front end (`docs/core-wuqing-microarch.md`):
 +//
 +//   s0 (fetch cursor / request select) -> s1 (request register) ->
 +//   s2 (response register) -> fq (ShiftQueue response queue: 32-bit word
 +//   select, big-endian byte reorder, 4-byte alignment check) -> IBuf.
 +//
-+// s0
-+//   Holds the fetch cursor and generates one `beatBytes`-wide request per
-+//   cycle while an outstanding slot and the s1 register are free.  It keeps no
-+//   architectural IP register: the architectural IP travels with the
-+//   instruction (`rb0` = the instruction's own address, W5).
++// s0 holds the fetch cursor and generates one `beatBytes`-wide request per
++// cycle while an outstanding slot and s1 are free. No architectural IP
++// register is kept: the IP travels with the instruction (`rb0`).
 +//
-+// s1
-+//   Registers the request address and its allocated source slot before the
-+//   fetch port sees it; the s0 cursor selection and the bus request are
-+//   separated by this register boundary.
++// s1 registers the request address and its source slot. s2 registers every
++// fetch response (source tag -> beat address, data, denied/corrupt); Tiny has
++// no ICache/TLB, so s2 performs no cache/TLB lookup. The SRAM latency is
++// absorbed by the outstanding slot table and fq; responses may return out of
++// order.
 +//
-+// s2
-+//   Registers every fetch response (source tag -> beat address, data,
-+//   denied/corrupt).  Tiny has no ICache/TLB, so s2 performs no cache/TLB
-+//   lookup; the SRAM's 4-cycle latency is absorbed by the outstanding slot
-+//   table below plus the fq queue, and a response may return out of order.
++// Slot table: `fetchBeats` slots are reserved by s0 and indexed by source id.
++// A reload stops issuing until stale in-flight responses drain (`drain`), so
++// source ids are not reused early.
 +//
-+// Slot table
-+//   `fetchBeats` slots are reserved by s0 and indexed by the request source
-+//   id.  A response fills its slot from s2 with the address recorded at
-+//   request time; the collector moves the next beat address's ready slot into
-+//   fq in fetch order.  A reload stops issuing until every stale in-flight
-+//   response has drained (`drain`), so source ids are never reused early.
++// fq: a ShiftQueue of fetch beats. At its head the word selected by `fqIp[2]`
++// is byte-reordered big-endian (`spec/SimRISC-00`: bits[31:24] is the lowest
++// address) and `fqIp[1:0] != 0` raises the IALIGN candidate.
 +//
-+// fq
-+//   A ShiftQueue of fetch beats.  At its head the word selected by `fqIp[2]`
-+//   is byte-reordered big-endian (`spec/SimRISC-00 §3`: bits[31:24] is the
-+//   lowest address) and `fqIp[1:0] != 0` raises the IALIGN candidate
-+//   (`spec/SimRISC-00 §3`).  The instruction stream leaves to IBuf one entry
-+//   per cycle.
-+//
-+// A redirect (control transfer / exception, driven by WB later) or a flush
-+// reloads the cursors, empties s1/s2/fq/slots and discards the responses of
-+// the old path.  A fetch bus error is handed to ID as one synthetic entry at
-+// the faulting beat address (ID/EX turn it into the precise CFXMEM frame).
++// A redirect or flush reloads cursors, empties s1/s2/fq/slots and discards old
++// responses. A fetch bus error becomes one synthetic entry at the faulting
++// beat address (precise CFXMEM frame).
 +
 +package wuqing
 +
@@ -54,24 +40,24 @@ index 0000000..b6ed4e7
 +import chisel3.util._
 +import freechips.rocketchip.util.ShiftQueue
 +
-+/** One instruction as it leaves the front end (IBuf entry). */
++/** One instruction as it leaves the front end (IBuf entry).*/
 +class WuqingFetchEntry extends Bundle {
 +  val ip = UInt(64.W)
 +  val inst = UInt(32.W)
-+  /** Pre-execution exception candidate cause (0 for a clean fetch). */
++  /** Pre-execution exception candidate cause (0 for a clean fetch).*/
 +  val excCause = UInt(16.W)
 +  val excInfo = UInt(64.W)
 +  val excDetail = UInt(16.W)
 +}
 +
-+/** Fetch request (address is the 48-bit architectural window, ADR-0012 D8.7). */
++/** Fetch request (address is the 48-bit architectural window).*/
 +class WuqingFetchReq extends Bundle {
 +  val addr = UInt(48.W)
 +  val lgSize = UInt(3.W)
 +  val source = UInt(3.W)
 +}
 +
-+/** Fetch response; `source` routes it back to its beat slot. */
++/** Fetch response; `source` routes it back to its beat slot.*/
 +class WuqingFetchResp extends Bundle {
 +  val source = UInt(3.W)
 +  val data = UInt(64.W)
@@ -82,7 +68,7 @@ index 0000000..b6ed4e7
 +  val detail = UInt(16.W)
 +}
 +
-+/** One beat held in the fq response queue. */
++/** One beat held in the fq response queue.*/
 +class WuqingFetchBeat extends Bundle {
 +  val ip = UInt(64.W)
 +  val data = UInt(64.W)
@@ -101,9 +87,9 @@ index 0000000..b6ed4e7
 +  val redirectValid = Input(Bool())
 +  val redirectTarget = Input(UInt(64.W))
 +  val flush = Input(Bool())
-+  /** Hold request issue while cache maintenance owns the I side. */
++  /** Hold request issue while cache maintenance owns the I side.*/
 +  val hold = Input(Bool())
-+  /** Every stage below the front end must drop in-flight work. */
++  /** Every stage below the front end must drop in-flight work.*/
 +  val flushAll = Output(Bool())
 +  // fetch port (the core wraps it into a TileLink Get)
 +  val reqValid = Output(Bool())
@@ -161,7 +147,7 @@ index 0000000..b6ed4e7
 +  // Next beat address expected into fq (addr[47:3]).
 +  val fqEnqIp = RegInit(0.U(45.W))
 +
-+  // Outstanding slot table, indexed by source id.  `alloc` is reserved by s0
++  // Outstanding slot table, indexed by source id. `alloc` is reserved by s0
 +  // and kept until the beat is moved into fq; `slotReady` marks a captured
 +  // response.
 +  val alloc = RegInit(VecInit(Seq.fill(depth)(false.B)))
@@ -171,7 +157,7 @@ index 0000000..b6ed4e7
 +  val slotErr = Reg(Vec(depth, Bool()))
 +
 +  // Stale responses of a reloaded path: stop issuing until `drain` responses
-+  // are discarded.  `inflight` counts every accepted bus request until its
++  // are discarded. `inflight` counts every accepted bus request until its
 +  // response lands.
 +  val drain = RegInit(0.U(log2Ceil(depth + 1).W))
 +  val inflight = RegInit(0.U(log2Ceil(depth + 2).W))
@@ -254,7 +240,7 @@ index 0000000..b6ed4e7
 +    drain := drain - 1.U
 +  }
 +
-+  // Response -> slot table.  The earliest faulting beat (lowest address) is
++  // Response -> slot table. The earliest faulting beat (lowest address) is
 +  // the precise fetch exception; later beats on the same path do not move it.
 +  when(s2Valid && !reload) {
 +    slotData(s2Source) := s2Data
@@ -302,7 +288,7 @@ index 0000000..b6ed4e7
 +
 +  // ---- fq: 32-bit word select + big-endian reorder + IALIGN check ----------
 +  val fqHead = fq.io.deq.bits
-+  // bits[31:24] of the word is the lowest address byte (`spec/SimRISC-00 §3`).
++  // bits[31:24] of the word is the lowest address byte (`spec/SimRISC-00`).
 +  val lo = Cat(fqHead.data(7, 0), fqHead.data(15, 8),
 +    fqHead.data(23, 16), fqHead.data(31, 24))
 +  val hi = Cat(fqHead.data(39, 32), fqHead.data(47, 40),
@@ -368,7 +354,7 @@ index 0000000..b6ed4e7
 +  io.fill := fill
 +}
 +
-+/** Two-entry instruction buffer, one instruction per cycle to ID. */
++/** Two-entry instruction buffer, one instruction per cycle to ID.*/
 +class WuqingIBufIO extends Bundle {
 +  val in = Flipped(Decoupled(new WuqingFetchEntry))
 +  val out = Decoupled(new WuqingFetchEntry)

@@ -1,6 +1,6 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 new file mode 100644
-index 0000000..01ea68c
+index 0000000..bed139c
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingFPUnitHarness.scala
 @@ -0,0 +1,765 @@
@@ -8,84 +8,84 @@ index 0000000..01ea68c
 +//
 +// Unit bench for the FP infrastructure.
 +//
-+// This module is **bench only**: nothing in the SoC instantiates it.  It is
++// This module is **bench only**: nothing in the SoC instantiates it. It is
 +// emitted on its own (`sbt "wuming/runMain wuming.common.WumingFPUnitEmit"`)
 +// and driven by `tools/chipyard/fp_unit/tb_fp_unit.cpp` under Verilator, which
 +// is how the rounding primitive is compared against berkeley-hardfloat's
-+// `RoundAnyRawFNToRecFN` bit for bit.  Using hardfloat here (and only here)
++// `RoundAnyRawFNToRecFN` bit for bit. Using hardfloat here (and only here)
 +// keeps the *core* free of the hardfloat dependency while still making the
 +// equivalence check a real RTL/RTL comparison instead of a model comparison.
 +//
 +// Ops (io.op):
-+//   0  recFNFromFN       ft   in = fn32              out = recFN(33)
-+//   1  fNFromRecFN       ft   in = recFN(33)         out = fn32
-+//   2  recFNFromFN       fo   in = fn64              out = recFN(65)
-+//   3  fNFromRecFN       fo   in = recFN(65)         out = fn64
-+//   4  round (8,26)->(8,24)   in = raw pack (41)     out = recFN(33)
-+//   5  round (11,55)->(11,53) in = raw pack (73)     out = recFN(65)
-+//   6  round (11,55)->(8,24)  in = raw pack (73)     out = recFN(33)
-+//   7  round (8,26)->(11,53)  in = raw pack (41)     out = recFN(65)
-+//   8  classifyFN        ft   in = fn32              out = class bits
-+//   9  classifyFN        fo   in = fn64              out = class bits
-+//  10  sgnj ft  in = {rfHD[63:0], rfHC[63:0]}        out = rfHB
-+//  11  sgnn ft
-+//  12  sgnj fo
-+//  13  sgnn fo
-+//  14  f2i  ft -> 32-bit integer   in = fn32        inHi[0] = signedOut
-+//  15  f2i  ft -> 64-bit integer
-+//  16  f2i  fo -> 32-bit integer   in = fn64
-+//  17  f2i  fo -> 64-bit integer
-+//  18  i2f  32-bit integer -> ft   in = int        inHi[0] = signedIn
-+//  19  i2f  64-bit integer -> ft
-+//  20  i2f  32-bit integer -> fo
-+//  21  i2f  64-bit integer -> fo
-+//  22  ft2fo (exact, SBZ)          in = fn32
-+//  23  fo2ft (six directions)      in = fn64
-+//  24  rounding primitive with `infiniteExc` raised (the divide-by-zero /
-+//      `DZ` lane) on a normal ft input -- every other op ties that port to 0,
-+//      so this op is the only one exercising it
-+//  25  add ft           in = a, inHi = b
-+//  26  sub ft
-+//  27  mul ft
-+//  28  fma ft           in = a, inHi = b, inExtra = c
-+//  29  add fo
-+//  30  sub fo
-+//  31  mul fo
-+//  32  fma fo
-+//  33  qcmp ft          in = a, inHi = b        (quiet compare)
-+//  34  scmp ft                                  (signalling compare)
-+//  35  qcmp fo
-+//  36  scmp fo
-+//  37  min ft
-+//  38  max ft
-+//  39  min fo
-+//  40  max fo
++// 0 recFNFromFN ft in = fn32 out = recFN(33)
++// 1 fNFromRecFN ft in = recFN(33) out = fn32
++// 2 recFNFromFN fo in = fn64 out = recFN(65)
++// 3 fNFromRecFN fo in = recFN(65) out = fn64
++// 4 round (8,26)->(8,24) in = raw pack (41) out = recFN(33)
++// 5 round (11,55)->(11,53) in = raw pack (73) out = recFN(65)
++// 6 round (11,55)->(8,24) in = raw pack (73) out = recFN(33)
++// 7 round (8,26)->(11,53) in = raw pack (41) out = recFN(65)
++// 8 classifyFN ft in = fn32 out = class bits
++// 9 classifyFN fo in = fn64 out = class bits
++// 10 sgnj ft in = {rfHD[63:0], rfHC[63:0]} out = rfHB
++// 11 sgnn ft
++// 12 sgnj fo
++// 13 sgnn fo
++// 14 f2i ft -> 32-bit integer in = fn32 inHi[0] = signedOut
++// 15 f2i ft -> 64-bit integer
++// 16 f2i fo -> 32-bit integer in = fn64
++// 17 f2i fo -> 64-bit integer
++// 18 i2f 32-bit integer -> ft in = int inHi[0] = signedIn
++// 19 i2f 64-bit integer -> ft
++// 20 i2f 32-bit integer -> fo
++// 21 i2f 64-bit integer -> fo
++// 22 ft2fo (exact, SBZ) in = fn32
++// 23 fo2ft (six directions) in = fn64
++// 24 rounding primitive with `infiniteExc` raised (the divide-by-zero /
++// `DZ` lane) on a normal ft input -- every other op ties that port to 0,
++// so this op is the only one exercising it
++// 25 add ft in = a, inHi = b
++// 26 sub ft
++// 27 mul ft
++// 28 fma ft in = a, inHi = b, inExtra = c
++// 29 add fo
++// 30 sub fo
++// 31 mul fo
++// 32 fma fo
++// 33 qcmp ft in = a, inHi = b (quiet compare)
++// 34 scmp ft (signalling compare)
++// 35 qcmp fo
++// 36 scmp fo
++// 37 min ft
++// 38 max ft
++// 39 min fo
++// 40 max fo
 +//
-+//  41  fodiv (multi-cycle)     in = a, inHi = b
-+//  42  fodiv fo
-+//  43  foroot                  in = a
-+//  44  foroot fo
-+//  45  forem                   in = a, inHi = b
-+//  46  forem fo
++// 41 fodiv (multi-cycle) in = a, inHi = b
++// 42 fodiv fo
++// 43 foroot in = a
++// 44 foroot fo
++// 45 forem in = a, inHi = b
++// 46 forem fo
 +//
-+//  47  ftrnd   in = fn32, inHi[5:0] = one-hot code, mode = rf0[33:32]
-+//  48  fornd   in = fn64, same fields
-+//  49  ftsclb  in = fn32, inHi = signed 64-bit exponent, mode = rf0[33:32]
-+//  50  fosclb  in = fn64, same fields
++// 47 ftrnd in = fn32, inHi[5:0] = one-hot code, mode = rf0[33:32]
++// 48 fornd in = fn64, same fields
++// 49 ftsclb in = fn32, inHi = signed 64-bit exponent, mode = rf0[33:32]
++// 50 fosclb in = fn64, same fields
 +//
 +// Ops 41-46 are clocked: `io.slowStart` is a one-cycle pulse and `io.slowDone`
 +// (or the hardfloat twin's `outValid`) marks the cycle whose `outLo`/`outHi`/
-+// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result.  The TB holds the
-+// clock for the combinational ops and ticks it for these.  Ops 28/32 (`fma`)
++// `flags` -- `hfOutLo`/`hfOutHi`/`hfFlags` -- are the result. The TB holds the
++// clock for the combinational ops and ticks it for these. Ops 28/32 (`fma`)
 +// use the same handshake: their unit is the fixed-latency `WumingFma`
-+// pipeline, not a combinational lane.  Ops 14-23 and 47-50 are fixed 4-stage
++// pipeline, not a combinational lane. Ops 14-23 and 47-50 are fixed 4-stage
 +// pipelines (`WumingFpCvtPipe.Stall`); the TB holds their inputs and ticks
 +// the clock 4 times before sampling.
 +//
 +// `hfOut`/`hfFlags` carry the hardfloat result of the same operation for ops
 +// 4-7 (its raw `exceptionFlags` order: NV, DZ, OF, UF, NX), for the conversion
 +// ops (already normalised) and for ops 25-36 (hardfloat's `AddRecFN`,
-+// `MulRecFN`, `MulAddRecFN` and `CompareRecFN`).  The two min/max ops have no
++// `MulRecFN`, `MulAddRecFN` and `CompareRecFN`). The two min/max ops have no
 +// hardfloat counterpart and are checked against the exact oracle only.
 +// `io.flags` uses the DADAO `rf0[4:0]` order.
 +//
@@ -194,10 +194,10 @@ index 0000000..01ea68c
 +
 +  // ---- conversions -------------------------------------------------------
 +  // Mine = the production wrapper; hardfloat's `RecFNToIN` / `INToRecFN` /
-+  // `RoundAnyRawFNToRecFN` next to it, with the same parameters.  The
++  // `RoundAnyRawFNToRecFN` next to it, with the same parameters. The
 +  // hardfloat results are normalised here so the comparison is bit-exact on
-+  // both the value and the five flags: DADAO's `rf0[4:0]` order (bit0 NV ...
-+  // bit4 NX) is the reverse of hardfloat's.  The `DADAO:` conversions match
++  // both the value and the five flags: DADAO's `rf0[4:0]` order (bit0 NV...
++  // bit4 NX) is the reverse of hardfloat's. The `DADAO:` conversions match
 +  // hardfloat value for value and flag for flag, `fo2ft` overflow included
 +  // (IEEE 754-2019「overflow」 is both engines' rule).
 +  val opKind = (io.op - 14.U)(3, 0)
@@ -299,7 +299,7 @@ index 0000000..01ea68c
 +  // ---- arithmetic family -------------------------------------------------
 +  // Mine = `WumingFPArith` (the production unit); the hardfloat counterpart of
 +  // the same operation sits next to it, so every result is an RTL/RTL
-+  // comparison.  `min`/`max` have no hardfloat module and are checked against
++  // comparison. `min`/`max` have no hardfloat module and are checked against
 +  // the exact oracle only.
 +  val arith = Module(new WumingFPArith)
 +  arith.io.a := in(63, 0)
@@ -411,7 +411,7 @@ index 0000000..01ea68c
 +  // hardfloat's quiet compare raises NV for a signalling NaN input, and its
 +  // signalling compare for any unordered pair (IEEE 754-2019「signaling 比较」 /) --
 +  // exactly the spec/SimRISC-07「浮点比较指令」 `NV` contract, so every
-+  // compare form compares flags against its own hardfloat instance.  The
++  // compare form compares flags against its own hardfloat instance. The
 +  // *value* of an unordered pair is not taken from hardfloat (which returns a
 +  // signalling NaN for its signalling form): spec/SimRISC-07「浮点比较指令」 fixes it to
 +  // the canonical quiet NaN for all four compares, so `hfCmpValue` below
@@ -499,11 +499,11 @@ index 0000000..01ea68c
 +    hfDivFt.io.outValid_div || hfDivFt.io.outValid_sqrt))
 +
 +  // ---- roundToIntegral / scaleB ------------------------------------------
-+  // Mine = `WumingFpMisc` (the production unit).  `scaleB`'s hardfloat twin is
++  // Mine = `WumingFpMisc` (the production unit). `scaleB`'s hardfloat twin is
 +  // a multiply by an exact power of two: whenever `2^n` is a normal value of
 +  // the format the multiply is exact in its operand and rounds once, which is
 +  // exactly `scaleB`; outside that range `2^n` is not representable and there
-+  // is no hardfloat reference (the oracle and QEMU decide).  The two `rnd` ops
++  // is no hardfloat reference (the oracle and QEMU decide). The two `rnd` ops
 +  // have no hardfloat counterpart at all -- berkeley-hardfloat does not
 +  // implement `roundToIntegral` -- so they are checked against the oracle (and,
 +  // on the core, against QEMU) only.
@@ -761,7 +761,7 @@ index 0000000..01ea68c
 +  io.fcsrRead := fcsr.io.read
 +}
 +
-+/** Emits the bench as a standalone SystemVerilog model. */
++/** Emits the bench as a standalone SystemVerilog model.*/
 +object WumingFPUnitEmit extends App {
 +  val outDir = if (args.nonEmpty) args(0) else "."
 +  _root_.circt.stage.ChiselStage.emitSystemVerilog(

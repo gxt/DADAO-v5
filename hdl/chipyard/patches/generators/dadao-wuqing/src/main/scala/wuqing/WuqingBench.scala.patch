@@ -1,21 +1,20 @@
 diff --git a/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
 new file mode 100644
-index 0000000..9b53317
+index 0000000..61cb74d
 --- /dev/null
 +++ b/generators/dadao-wuqing/src/main/scala/wuqing/WuqingBench.scala
-@@ -0,0 +1,317 @@
+@@ -0,0 +1,316 @@
 +// See LICENSE for license details.
 +//
 +// Bench-only harnesses for `wuqing`.
 +//
-+// Nothing in the SoC instantiates these modules.  They are emitted on their
-+// own and driven by the Verilator benches of the evidence directory:
++// Nothing in the SoC instantiates these modules. They are emitted on their
++// own and driven by the Verilator benches:
 +//
-+//   WuqingFrontHarness  Frontend s0/s1/s2/fq + IBuf + beat memory.
-+//   WuqingIdHarness     ID + the real GewuFile.
++// WuqingFrontHarness Frontend s0/s1/s2/fq + IBuf + beat memory.
++// WuqingIdHarness ID + the real GewuFile.
 +//
-+// The full pipeline is verified through the SoC simulator; the legacy
-+// single-instruction harness is retired.
++// The full pipeline is verified through the SoC simulator.
 +
 +package wuqing
 +
@@ -23,7 +22,7 @@ index 0000000..9b53317
 +import chisel3.util._
 +import gewu.GewuFile
 +
-+/** Frontend s0/s1/s2/fq + IBuf with a `sramLatency` beat memory. */
++/** Frontend s0/s1/s2/fq + IBuf with a `sramLatency` beat memory.*/
 +class WuqingFrontHarness(params: WuqingParams) extends Module {
 +  val beats = 1024
 +  val io = IO(new Bundle {
@@ -38,7 +37,7 @@ index 0000000..9b53317
 +    val flush = Input(Bool())
 +    val outReady = Input(Bool())
 +    val holdResp = Input(Bool())
-+    /** Return pending responses newest-first (out-of-order source tags). */
++    /** Return pending responses newest-first (out-of-order source tags).*/
 +    val oooResp = Input(Bool())
 +    val outValid = Output(Bool())
 +    val outIp = Output(UInt(64.W))
@@ -132,7 +131,7 @@ index 0000000..9b53317
 +  io.fqIp := fe.io.fqIp
 +}
 +
-+/** ID with the real `GewuFile`. */
++/** ID with the real `GewuFile`.*/
 +class WuqingIdHarness(params: WuqingParams) extends Module {
 +  val io = IO(new Bundle {
 +    val inValid = Input(Bool())
