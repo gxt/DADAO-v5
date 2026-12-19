@@ -11,7 +11,7 @@ QEMU implementation:
     superpage / 64 KiB page, PA 56 bits, HSJU rules, R/W/X orthogonal checks,
     exception priority P=0 → SPF/GPF → HSJU → R/W/X, page-table faults enter
     cfx_ptw, A/D fields defined but no update point without a TLB.
-  - .tao/adr/adr-0040-pte-pagewalk-permissions.md D1–D10.
+  - .tao/archive/adr/adr-0040-pte-pagewalk-permissions.md D1–D10.
   - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine scope: page tables
     live in pmem; A/D maintenance and TLB are later steps).
   - sdd/data/opcodes.yaml (ld.o/st.o/jump/set.zw/or.w/cfx2rd/cfx2rc/trap/

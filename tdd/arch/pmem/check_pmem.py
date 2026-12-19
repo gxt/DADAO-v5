@@ -40,7 +40,7 @@ SPEC = "sdd/spec/DADAO-12-SEE-主管系统运行环境.md"
 KAIWU = "sdd/spec/Kaiwu-测试机运行环境.md"
 CONTRACT = "sdd/contracts/contract-see.md"
 ALIASES = "sdd/contracts/contract-cfx-aliases.md"
-ADR = ".tao/adr/adr-0064-interrupt-source-pending-mask-ack.md"
+ADR = ".tao/archive/adr/adr-0064-interrupt-source-pending-mask-ack.md"
 
 # Probe inputs (not oracle values): patterns the probe writes and the SRAM
 # offset it uses for the 1 KiB BUSY test.

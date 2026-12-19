@@ -19,7 +19,7 @@ the QEMU implementation):
   - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine cfx set
     cfx0/1/2/3/63; hypv+user only).
   - sdd/spec/Toolchain-01 (escape byte offset is 0 or 4; assembly imms20 = imms18<<2).
-  - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11); adr-0004 (D2 reset,
+  - .tao/archive/adr/adr-0020-see-semihosting.md (D9/D10/D11); adr-0004 (D2 reset,
     D5.8 exit codes).
   - sdd/data/opcodes.yaml (trap_ciii_cfx / escape_ciii_cfx / cfx2rd_crrr_cfx /
     cfx2rc_crrr_cfx / jump_iiii_rb / st.o_rrii_rd field layouts).

@@ -11,7 +11,7 @@ QEMU implementation:
      (ADR-0061 R2: every async source is delivered to cfx_hart through
     its cg15 capture buffer; the source identity is the source cfxha 32 and the
     source mask is the running mode monitor's cg15 rc3).
-  - .tao/adr/adr-0042-cfx-internal-dma.md D3/D4/D6/D7.1-D7.4.
+  - .tao/archive/adr/adr-0042-cfx-internal-dma.md D3/D4/D6/D7.1-D7.4.
   - sdd/spec/Kaiwu-测试机运行环境.md (SRAM window 0x83ff_0000_0000)
     and (DMA may read RAM/boot ROM, may write RAM only).
   - sdd/data/cfx-aliases.txt (cfx_pmem = cfx32, cfx_cache = cfx5).

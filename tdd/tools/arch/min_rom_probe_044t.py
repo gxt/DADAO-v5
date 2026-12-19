@@ -12,7 +12,7 @@ the QEMU implementation):
     non-existent register combination => CFXREG).
   - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine cfx set cfx0/1/2/3/63;
     unimplemented cfx => CFXREG).
-  - .tao/adr/adr-0020-see-semihosting.md (D9/D10/D11), adr-0004 (D2 reset).
+  - .tao/archive/adr/adr-0020-see-semihosting.md (D9/D10/D11), adr-0004 (D2 reset).
   - sdd/data/opcodes.yaml (trap/escape/cfx2rd/cfx2rc op/mask/field layout).
 
 Observation channels:

@@ -4,7 +4,7 @@
 校验 sdd/contracts/contract-*.md 的来源与 README.md 版本表一致。
 每个合约必须被分类为以下之一，否则 ERROR：
   - spec-sourced: 含 `> **版本：X.Y.Z**` → 版本须与 README 版本表对应项一致；引用的 sdd/spec/ 文件须存在
-  - ADR-sourced:  来源标注引用 `adr-XXXX-*.md` → ADR 文件须存在且状态为 Accepted
+  - ADR-sourced:  来源标注引用 `adr-XXXX-*.md` → ADR 文件须存在（`.tao/adr` 或 `.tao/archive/adr`）且状态为 Accepted
   - 否则 → ERROR
 
 fail-closed: 缺来源 / 来源格式损坏 / 未知 ADR / 版本不匹配 → exit 非零。
@@ -133,7 +133,7 @@ def check_adr_accepted(adr_path: Path) -> tuple[bool, str]:
 def classify_contract(
     contract_path: Path,
     readme_versions: dict[str, str],
-    adr_dir: Path,
+    adr_dirs: tuple[Path, ...],
     spec_dir: Path,
 ) -> tuple[str, list[str]]:
     """分类单个合约文件. 返回 (status, details).
@@ -203,12 +203,19 @@ def classify_contract(
     if adr_refs:
         for adr_num in adr_refs:
             adr_filename = None
-            for candidate in adr_dir.glob(f"adr-{adr_num}-*.md"):
-                adr_filename = candidate.name
-                adr_path = candidate
-                break
+            adr_path = None
+            for adr_dir in adr_dirs:
+                for candidate in sorted(adr_dir.glob(f"adr-{adr_num}-*.md")):
+                    adr_filename = candidate.name
+                    adr_path = candidate
+                    break
+                if adr_filename is not None:
+                    break
             if adr_filename is None:
-                details.append(f"  ERROR: ADR 文件 adr-{adr_num}-*.md 不存在于 {adr_dir}")
+                details.append(
+                    f"  ERROR: ADR 文件 adr-{adr_num}-*.md 不存在于 "
+                    + " / ".join(str(d) for d in adr_dirs)
+                )
                 return ("error", details)
             accepted, status = check_adr_accepted(adr_path)
             if not accepted:
@@ -240,7 +247,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--adr-dir", type=Path, default=None,
-        help="ADR 目录（默认: .tao/adr）",
+        help="现役 ADR 目录（默认: .tao/adr；另并查 .tao/archive/adr）",
     )
     parser.add_argument(
         "--contract-dir", type=Path, default=None,
@@ -258,6 +265,10 @@ def main() -> int:
     knowledge_dir = args.knowledge_dir or repo_root / ".tao" / "knowledge"
     spec_dir = args.spec_dir or repo_root / "sdd" / "spec"
     adr_dir = args.adr_dir or repo_root / ".tao" / "adr"
+    adr_dirs = [adr_dir]
+    archive_adr_dir = repo_root / ".tao" / "archive" / "adr"
+    if archive_adr_dir.resolve() != adr_dir.resolve():
+        adr_dirs.append(archive_adr_dir)
     contract_dir = args.contract_dir or repo_root / "sdd" / "contracts"
 
     readme_path = repo_root / "README.md"
@@ -299,7 +310,7 @@ def main() -> int:
         checked += 1
 
         status, details = classify_contract(
-            contract_path, readme_versions, adr_dir, spec_dir
+            contract_path, readme_versions, tuple(adr_dirs), spec_dir
         )
 
         if status == "error":

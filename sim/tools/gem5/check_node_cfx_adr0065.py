@@ -2,7 +2,7 @@
 """``check_node_cfx_adr0065.py`` -- Vast FS numeric probe for ADR-0065.
 
 Independent oracle: sdd/spec/DADAO-12 /////
-(0.8.2) and ``.tao/adr/adr-0065-entry-mask-and-cfx-frame-layout.md``
+(0.8.2) and ``.tao/archive/adr/adr-0065-entry-mask-and-cfx-frame-layout.md``
 (D1-D6).  Nothing is derived from a gem5 observation.
 
 Cases (one BootROM image each, semihosting exit code 0 = pass):

@@ -6,7 +6,7 @@ Judged against the *spec*, not against the implementation:
 
   * `sdd/spec/DADAO-12` - (cg0-cg3 rc14/rc15, cg5 entry record / escape
     intent, cg15 entry record / pending, `escape` legality and rc11 restore)
-  * `.tao/adr/adr-0061-async-source-index-and-mask-ownership.md` R3
+  * `.tao/archive/adr/adr-0061-async-source-index-and-mask-ownership.md` R3
 
 Covered capability groups (task-book acceptance 1-3):
 

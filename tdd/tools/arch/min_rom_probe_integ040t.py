@@ -10,7 +10,7 @@ QEMU implementation:
     op/scope/ASID_ANY, 16-bit ASID, start/size; A/D write-back failure => monitor
     CFXMEM with cause_info
     = PTE PA).
-  - .tao/adr/adr-0041-tlb-ad.md D2-D10; .tao/adr/adr-0040-pte-pagewalk-
+  - .tao/archive/adr/adr-0041-tlb-ad.md D2-D10; .tao/archive/adr/adr-0040-pte-pagewalk-
     permissions.md D11 (G).
   - sdd/spec/Kaiwu-测试机运行环境.md /.
   - sdd/data/cfx-aliases.txt (cfx_ptw = cfx4), sdd/data/opcodes.yaml.

@@ -4,8 +4,8 @@
 Source of truth (Spec-first; nothing is read back from QEMU or LLVM):
   * sdd/data/opcodes.yaml          — encoding (opc/ha/mask/value), id, format
   * sdd/spec/SimRISC-11: fence / SimRISC-12: LR-SC指令 — fence bit fields, lr/sc semantics
-  * .tao/adr/adr-0044-fence-ciii.md — `D1`-`D8` (fence ciii encoding/legality)
-  * .tao/adr/adr-0034-atomics-encoding.md — `D6` (alignment per data width)
+  * .tao/archive/adr/adr-0044-fence-ciii.md — `D1`-`D8` (fence ciii encoding/legality)
+  * .tao/archive/adr/adr-0034-atomics-encoding.md — `D6` (alignment per data width)
   * user ruling 2026-10-21 「甲」    — alignment = per data width
     (.b=1 / .w=2 / .t=4 / .o=8)
 

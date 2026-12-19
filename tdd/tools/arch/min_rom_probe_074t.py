@@ -2,7 +2,7 @@
 """Min ROM probe for cmp.{ut,uw,ub} result is 64-bit (ADR-0037 D1).
 
 Spec sources (expectations derived from these, never from QEMU):
-  - .tao/adr/adr-0037-cmp-u-result-64bit.md D1:
+  - .tao/archive/adr/adr-0037-cmp-u-result-64bit.md D1:
         -1 = 0xFFFF_FFFF_FFFF_FFFF, 0 = 0, +1 = 1 ; sources still truncated to
         the width (32/16/8).
   - sdd/contracts/contract-isa.md (高位规则, −1 = 全 1)

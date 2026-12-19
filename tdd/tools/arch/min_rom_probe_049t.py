@@ -10,7 +10,7 @@ QEMU implementation):
     step2 removed the legacy 0xffff_0000_0000 RAM and the exit-port device)
     and (out-of-range access AND fetch both fault; CFXMEM (monitor) vs
     test-machine unmapped -> CFXMEM).
-  - .tao/adr/adr-0020-see-semihosting.md D15 and adr-0004-test-machine.md
+  - .tao/archive/adr/adr-0020-see-semihosting.md D15 and adr-0004-test-machine.md
     R3 (rev. 2026-10-11: RAM base -> RAM_BASE) + D5.8 (frozen
     fault-code table: CFXMEM monitor index 1; unmapped => CFXMEM).
   - sdd/spec/DADAO-12-SEE-主管系统运行环境.md (cfxha = addr[47:42]; illegal

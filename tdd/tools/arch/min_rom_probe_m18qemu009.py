@@ -5,7 +5,7 @@ pending/mask/ack model (`DADAO-12` 0.8.1-rc / `ADR-0064`).
 Judged against the spec, never against the implementation:
 
   * `sdd/spec/DADAO-12` / - / / /
-  * `.tao/adr/adr-0064-interrupt-source-pending-mask-ack.md`
+  * `.tao/archive/adr/adr-0064-interrupt-source-pending-mask-ack.md`
 
 Covered capability groups (task-book acceptance 1-5):
 

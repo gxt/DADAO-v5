@@ -31,7 +31,7 @@
 @@ cg15 + `cfx_hart cg15` + monitor 掩码 + `cfx_cache cg8`，故可逐槽比较。
 @@
 @@ 期望值见 `pmem_oracle.py`（现场从 `sdd/spec/DADAO-12`、
-@@ `sdd/spec/Kaiwu`、`.tao/adr/adr-0061-*.md`、`contract-see` 与
+@@ `sdd/spec/Kaiwu`、`.tao/archive/adr/adr-0061-*.md`、`contract-see` 与
 @@ `sdd/data/opcodes.yaml` 派生；`cause_ip` 用 ELF 符号精确断言）。
 @@
 @@ 寄存器约定：探针体用 rd5–rd9、rb1–rb3、rb5；handler 用 rd5/rd21–rd23、

@@ -18,7 +18,7 @@ the QEMU implementation):
   - sdd/spec/Kaiwu (semihosting: cfxha==3 (cfx_hmon) and entry tag
     immu18[17:8]==0x3FF (0x3FF00-0x3FFFF), calling convention rd16/rb16/rd8, the authoritative
     25-service table, pc+=4 return, SYS_EXIT replaces the legacy MMIO halt).
-  - .tao/adr/adr-0020-see-semihosting.md D1/D2/D3/D4/D5/D6/D8/D10/D14.
+  - .tao/archive/adr/adr-0020-see-semihosting.md D1/D2/D3/D4/D5/D6/D8/D10/D14.
   - sdd/contracts/contract-semihosting.md -.
   - sdd/contracts/contract-abi.md (SP = rb1 / rbsp), /.
   - Arm Semihosting (AArch32/AArch64, Release 2.0): service numbers and

@@ -25,7 +25,7 @@
 @@ 不能访问非 monitor 的 cfx_pmem，这是既有口径）。
 @@
 @@ 期望值见 `check_pmem.py`（现场从 `sdd/spec/DADAO-12`、
-@@ `sdd/spec/Kaiwu`、`.tao/adr/adr-0064-*.md`、`contract-see` 与
+@@ `sdd/spec/Kaiwu`、`.tao/archive/adr/adr-0064-*.md`、`contract-see` 与
 @@ `sdd/data/opcodes.yaml` 派生；`pmem_exist` 的读回值是测试机约定
 @@ 「64 个 PM 区域全部存在」，见 README）。
 @@

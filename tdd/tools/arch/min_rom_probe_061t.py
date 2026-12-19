@@ -12,7 +12,7 @@ QEMU implementation):
     * imms18 is an 18-bit SIGNED count of 4 KiB blocks (<< 12, no << 2);
     * the result is written in full 64 bits to the RB bank; destination rb0
       => ILLI.
-  - .tao/adr/adr-0029-rela-si-auipc-pairing.md D1 + §修订注记 (instruction name
+  - .tao/archive/adr/adr-0029-rela-si-auipc-pairing.md D1 + §修订注记 (instruction name
     `rela.si` -> `aip.si`; `IP` = current instruction address, not "next").
   - sdd/data/opcodes.yaml (`aip.si_riii_rb`: op=0x5A, mask=0xFF000000,
     rbha[23:18], imms18[17:0] signed).

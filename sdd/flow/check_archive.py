@@ -8,6 +8,7 @@
      存在且非空。
   2. **根文件封闭**：只允许三件套 ``README.md`` / ``m<i>-retrospective.md`` /
      ``issues-closed.md``；所有任务书（含 ``INTEG-*m`` 核验册）一律放模块子目录。
+     `.tao/archive/` 下的非 `M<i>` 子目录（如 `adr/`、`SimRISC-*`）不属本门控面。
   3. **子目录封闭**：只允许 ``MODULES`` 中列出的模块名（``chipyard``/``firmware``/``fpga``/``gem5``/
      ``hdl``/``idl``/``infra``/``integ``/``kernel``/``linux``/``llvm``/``qemu``/``sdd``/``sim``/``spec``/
      ``tdd``/``testcases``/``toolchain``/``userland``）；``notes/`` 等一律 FAIL。
@@ -33,7 +34,7 @@ Usage:
     python3 sdd/flow/check_archive.py [--root DIR] [--self-test]
 
 ``--root DIR`` 检查另一棵树（默认仓库根）；``--self-test`` 用临时树跑
-「基线 PASS + 13 类注入 FAIL」自检。
+「基线 PASS + 13 类注入 FAIL」自检（基线含 `archive/adr/` 兄弟目录并存）。
 
 Exit code: 0 = 无违规；1 = 有违规。
 """
@@ -596,6 +597,15 @@ def self_test() -> int:  # @gate-fixture
         _build_baseline(baseline)
         print("自检 1：基线（M" "9 五节 + M" "6 历史 changelog）")
         results.append(_check_case("baseline", baseline, 0, set()))
+
+        # 归档根允许并存非 M<i> 子目录（如 adr/），且不影响 M<i> 三件套检查。
+        adr_sibling = base / "case-adr-sibling"
+        _mutate_copy(baseline, adr_sibling)
+        _write(adr_sibling / ".tao" / "archive" / "adr" / "README.md", "# ADR 归档索引\n")
+        _write(adr_sibling / ".tao" / "archive" / "adr" / "adr-0001-sample.md",
+               "# ADR-0001: 示例\n")
+        print("自检 1b：archive/adr/ 并存不触发 M<i> 归档违规")
+        results.append(_check_case("archive/adr sibling", adr_sibling, 0, set()))
 
         def inject(idx: int, label: str, mutate, keys: set[tuple[str, str, str]]) -> None:
             tree = base / f"case{idx}"

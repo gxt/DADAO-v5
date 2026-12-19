@@ -10,7 +10,7 @@
 > 反例门控、落点）。
 > 契约：`sdd/data/opcodes.yaml`（L1 期望编码）、`sdd/contracts/contract-see.md`（cfx 权限）、
 > `sdd/contracts/contract-semihosting.md`（服务表/调用约定/停机）、
-> `sdd/spec/Kaiwu-测试机运行环境.md`。决策：`.tao/adr/adr-0020-see-semihosting.md`、
+> `sdd/spec/Kaiwu-测试机运行环境.md`。决策：`.tao/archive/adr/adr-0020-see-semihosting.md`、
 > `adr-0004`（`R1`/`R3`）。
 
 ## 1. L1 MC 向量（编码/往返）— 复用既有 MC 向量产物

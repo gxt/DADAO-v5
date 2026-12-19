@@ -30,7 +30,7 @@
   扫描面 = `.tao/knowledge/**/*.md` **+** `sdd/contracts/**/*.md`（后者并入：
   契约正文 13 条小节级悬空修完后纳入同一判据防回归；两个面各自空转即 FAIL）；对下列**小节级互指** token
   做目标存在性检查，目标必须是**同仓真实存在**的文档小节：
-  - `ADR-<4 位数字>` ⇒ 目标文件 `.tao/adr/adr-<NNNN>-*.md`；
+  - `ADR-<4 位数字>` ⇒ 目标文件 `.tao/adr/adr-<NNNN>-*.md` 或 `.tao/archive/adr/adr-<NNNN>-*.md`（现役优先；归档 ADR 仅作历史索引，仍可解析）；
     带**小节设计符**者还须在目标文件内找到该小节：
       - 决策设计符 `§Dn` / `Dn` / `§Cn` / `Cn`（`§` 可选）⇒ 目标文件内有该**决策标签**
         （`**Dn — <标题>**` / `### Dn <标题>` / `#### Dn.m <标题>` / `- **Dn（…）**` 等）；
@@ -53,13 +53,17 @@ fail-closed: (A) 扫描不到任何 `.work/**` 引用（扫描面为空）或 (B
 
 Usage:
     python3 sdd/flow/check_knowledge_refs.py [--root DIR]
+    python3 sdd/flow/check_knowledge_refs.py --self-test
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 # 引用 token：`.work/` 后接路径字符；遇空白 / 反引号 / CJK 等即止。
@@ -105,8 +109,8 @@ def _classify(raw: str) -> str:
 # 契约正文的 13 条小节级悬空已修，纳入同一判据以防回归；两处均为必扫面，各自空转即 FAIL）。
 _SECTION_SCAN_DIRS = (".tao/knowledge", "sdd/contracts")
 
-# 目标：ADR 文件目录 / 契约文件目录。
-_ADR_DIR = ".tao/adr"
+# 目标：ADR 文件目录（现役 + 归档）/ 契约文件目录。
+_ADR_DIRS = (".tao/adr", ".tao/archive/adr")
 _CONTRACT_DIR = "sdd/contracts"
 
 # `ADR-<4 位数字>` token。
@@ -176,8 +180,11 @@ def _adr_labels(text: str) -> tuple[set[str], set[str]]:
 
 
 def _find_adr_file(root: Path, num: str) -> Path | None:
-    cands = sorted((root / _ADR_DIR).glob(f"adr-{num}-*.md"))
-    return cands[0] if cands else None
+    for rel in _ADR_DIRS:
+        cands = sorted((root / rel).glob(f"adr-{num}-*.md"))
+        if cands:
+            return cands[0]
+    return None
 
 
 def _contract_section_ids(root: Path, name: str) -> set[str] | None:
@@ -466,7 +473,7 @@ def audit(root: Path) -> int:
 
 
 def audit_layer_refs(root: Path) -> dict:
-    """(C) ADR 全文不得引讲义；讲义正文不得引决策编号。"""
+    """(C) 现役 ADR 全文不得引讲义；讲义正文不得引决策编号（归档 ADR 属历史记录，不纳入现役层检查）。"""
     import re as _re
     ddln_in_adr = []
     adr_in_ddln = []
@@ -488,12 +495,69 @@ def audit_layer_refs(root: Path) -> dict:
     }
 
 
+def self_test() -> int:
+    """用临时树验证现役/归档 ADR 均可解析，且归档缺失可达 FAIL。"""
+    adr_active = "# ADR-0001: 示例\n\n**状态**：Accepted\n\n## Decision\n\n**D1**：示例\n"
+    adr_archive = "# ADR-0002: 示例\n\n**状态**：Accepted\n\n## Decision\n\n**D1**：示例\n"
+    knowledge = "见 ADR-0001 D1 与 ADR-0002 D1。\n"
+    contract = "> **版本：0.1** [SimRISC-00 §测试]\n\n## §1 示例\n\n见 `contract-x.md §1` 与 ADR-0001 D1。\n"
+    checks: list[tuple[str, bool, str]] = []
+
+    def record(name: str, ok: bool, detail: str) -> None:
+        checks.append((name, ok, detail))
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+    with tempfile.TemporaryDirectory(prefix="check-knowledge-refs-selftest-") as td:
+        root = Path(td)
+        (root / "AGENTS.md").parent.mkdir(parents=True, exist_ok=True)
+        (root / "AGENTS.md").write_text("`.work/log/<mod>`\n", encoding="utf-8")
+        (root / "sdd" / "contracts").mkdir(parents=True)
+        (root / "sdd" / "contracts" / "contract-x.md").write_text(contract, encoding="utf-8")
+        (root / ".tao" / "knowledge").mkdir(parents=True)
+        (root / ".tao" / "knowledge" / "x.md").write_text(knowledge, encoding="utf-8")
+        (root / ".tao" / "adr").mkdir(parents=True)
+        (root / ".tao" / "adr" / "adr-0001-alpha.md").write_text(adr_active, encoding="utf-8")
+        archived = root / ".tao" / "archive" / "adr" / "adr-0002-beta.md"
+        archived.parent.mkdir(parents=True)
+        archived.write_text(adr_archive, encoding="utf-8")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            rec = audit_section_refs(root)
+        record("现役/归档 ADR 解析", _find_adr_file(root, "0001") is not None
+               and rec["dangling"] == [] and rec["adr_checked"] >= 3,
+               f"adr_checked={rec['adr_checked']} dangling={rec['dangling']}")
+
+        # 归档目录缺失可达 FAIL（临时树内删文件，随后按备份内容还原）。
+        backup = archived.read_text(encoding="utf-8")
+        archived.unlink()
+        with contextlib.redirect_stdout(io.StringIO()):
+            rec_missing = audit_section_refs(root)
+            rc_missing = audit(root)
+        dangling_missing = any("ADR-0002" in d[2] for d in rec_missing["dangling"])
+        record("归档 ADR 缺失 -> FAIL", dangling_missing and rc_missing == 1,
+               f"rc={rc_missing} dangling={len(rec_missing['dangling'])}")
+        archived.write_text(backup, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rec_restored = audit_section_refs(root)
+            rc_restored = audit(root)
+        record("还原归档 ADR -> PASS", rec_restored["dangling"] == [] and rc_restored == 0,
+               f"rc={rc_restored} dangling={len(rec_restored['dangling'])}")
+
+    passed = sum(1 for _, ok, _ in checks if ok)
+    print(f"check-knowledge-refs self-test: {passed}/{len(checks)}")
+    return 0 if passed == len(checks) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path,
                         default=Path(__file__).resolve().parents[2],
                         help="repository root (default: repo root)")
+    parser.add_argument("--self-test", action="store_true",
+                        help="用临时树验证 ADR 引用解析（现役/归档/缺失）")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
     return audit(args.root.resolve())
 
 

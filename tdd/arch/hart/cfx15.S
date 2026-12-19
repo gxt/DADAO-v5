@@ -35,7 +35,7 @@
 @@ **一份 case、三种运行模式**：本文件是唯一载体，汇编期用 `-defsym TMODE=`
 @@ 选择目标运行模式（0 = umon/U、2 = smon/S、3 = hmon/H）；H 模式额外做寄存器面
 @@ 与非法编码探针。期望值见 `check_cfx15.py`（现场从 `sdd/spec/DADAO-12`、
-@@ `.tao/adr/adr-0061-*.md`、`contract-see` 与
+@@ `.tao/archive/adr/adr-0061-*.md`、`contract-see` 与
 @@ `sdd/data/opcodes.yaml` 派生）。
 @@
 @@ 入口约定：chipyard 固定 BootROM（`sdd/spec/Kaiwu`）以 cfx_power 在 hypv 跳到

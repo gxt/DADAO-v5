@@ -310,7 +310,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 | `check-linux-toolchain` | L1 | `kernel/tools/linux/toolchain_matrix.json` + 能力探针 | 覆盖（矩阵行集合==覆盖表） | 一致性（declared==measured==实测） | `kernel/tests/unit/linux/check_toolchain.py`（矩阵行集合断言） | 无白名单 |
 | `check-linux-boot-contract` | L1 | `sdd/spec/Kaiwu「`Kaiwu-Vast` 内核装载与启动 ABI」` ↔ `contract-linux-boot` ↔ `sdd/data/linux-boot.yaml` | — | 一致性（三方逐字段） | `kernel/tests/unit/linux/check_boot_contract.py` | 无 |
 | `check-config-pins` | L1 | `kernel/linux/patches/arch/dadao/Kconfig.debug.patch` + `kernel/tools/linux/*.py` | 覆盖（每个切片脚本的 `CONFIG_PINS` 键集合 == Kconfig 全集；调 `apply_config_lines` 的脚本必须有该字典） | 一致性（键集合 / int 的 `depends on` 可见性 / `IMAGE_CONFIG`·`IMAGE_ON` 期望表 == 钉子 / 无写死切片） | `kernel/tests/unit/linux/check_config_pins.py`（`run_checks`/`audit_scripts`） | 只扫 `kernel/tools/linux/`；不核内核侧 Kconfig 语义、不跑构建 |
-| `check-spec-drift` | L1 | `sdd/contracts/contract-*.md` + `README.md` 版本表 + `.tao/adr/` | — | 一致性（版本号/ADR 状态） | `sdd/tools/check_spec_drift.py:5-11` | 只核版本头与 ADR 状态，**不核契约正文内容** |
+| `check-spec-drift` | L1 | `sdd/contracts/contract-*.md` + `README.md` 版本表 + `.tao/adr/`、`.tao/archive/adr/` | — | 一致性（版本号/ADR 状态） | `sdd/tools/check_spec_drift.py:5-11` | 只核版本头与 ADR 状态，**不核契约正文内容** |
 | `check-spec-numbering` | L1 | `sdd/spec/*.md` 标题 | — | 一致性（章节号结构） | `sdd/tools/check_numbering.py:5-23` | 无 |
 | `check-spec-changelog` | L1 | `sdd/spec/*.md` 附录变更记录 | — | 一致性（逆序/册头一致/无表格） | `sdd/tools/check_spec_changelog.py:8-23` | 无 |
 | `check-spec-purity` | L1 | `sdd/spec/*.md` 禁用词 | **黑名单**（禁用词表，拦项目痕迹混入规范；非新增白名单） | — | `sdd/tools/check_spec_purity.py:38-45` | 只拦禁用词，**不拦新增 spec 册**（见「缺口分析」③） |
@@ -388,9 +388,9 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 
 - `tdd/` —— **部分约束**：`check-tests-index` 约束 `tdd/*.yaml` 的 scope 合法、载体↔索引双向、`tdd/inst/` 下 YAML 残留禁止、非 id 载体逐文件登记；`check-inst-macro-scope` 约束 `tdd/inst/**` 宏三层作用域。但 **`tdd/` 下新增任意新子目录/新文件（非索引条目、非载体后缀）无白名单**。
 - `sdd/flow/` —— **无白名单**：`check-dirs` 只扫 symlink 前缀违规，`check-no-residue` 只拦残留 pattern，`compileall` 只证语法。新增 `sdd/flow/xxx/foo.py` 不被任何门控拦截。「脚本入仓须在模块 `README.md` 登记」只是 `AGENTS.md` 规则，**无机械门控**。
-- `.tao/tasks/` —— **无白名单**（可任意新增任务书），但 `check-milestones-fresh` 的 **A2 覆盖**会拦「有任务书但未入台账三表」的新任务书；`.tao/adr/` 仅做悬空引用解析。
+- `.tao/tasks/` —— **无白名单**（可任意新增任务书），但 `check-milestones-fresh` 的 **A2 覆盖**会拦「有任务书但未入台账三表」的新任务书；`.tao/adr/` 与 `.tao/archive/adr/` 仅做悬空引用解析。
 - `docs/` —— **无白名单**：`check-test-reports` 只约束 `docs/TestReports/`；`docs/` 其余（Process-0x、DDLN、`core-wuming-cycle-model.md` 等）新增文件无门控。
-- `.tao/` —— **部分约束**：`knowledge/`/`sdd/data/` 顶层白名单 + `archive/M<i>/` 结构封闭（`.tao/` 与 `.tao/knowledge/` 顶层改由 `.manifests.toml` 双向约束，`knowledge/` 白名单脚本已删）；但 **`.tao/adr/` 与 `.tao/tasks/` 无白名单**（任务书命名由 `check-tasks` 报告型 + `check-milestones-fresh` 覆盖承担，不拦命名）。
+- `.tao/` —— **部分约束**：`knowledge/`/`sdd/data/` 顶层白名单 + `archive/M<i>/` 结构封闭（`archive/adr/` 不属 M<i> 归档面；`.tao/` 与 `.tao/knowledge/` 顶层改由 `.manifests.toml` 双向约束，`knowledge/` 白名单脚本已删）；但 **`.tao/adr/`、`.tao/archive/adr/` 与 `.tao/tasks/` 无白名单**（任务书命名由 `check-tasks` 报告型 + `check-milestones-fresh` 覆盖承担，不拦命名）。
 - `hdl/` —— **无白名单**：`check-patch-tree` 只约束 `patches/` 纯镜像 + `series`，`check-component-changelog` 只约束 `changelog.md` 形态，`check-manifest` 只查 `patch_dir`/`series` 存在。**`hdl/<name>/` 下新增任意文件（非补丁、非 changelog）无门控**。
 - 根/一级 `.manifests.toml` —— **无白名单**：`check-manifest` 校验 `install_dirs`/`component`/`reference` 内容，但**不防新增 `.manifests.toml`**。
 - `sdd/data/` —— **顶层有白名单**（`*.yaml`/`README.md`/`cfx-aliases.txt`），但 **`sdd/data/` 子目录不限**。
@@ -402,7 +402,7 @@ K6 门控 `check-linux-k6` 落地后，「用户态应用尚未跑通 / busybox 
 - `userland/.manifests.toml 的 [install_dirs]` —— `check_dirs.py:34-73` 只校验键值 + 相对路径，无 hash。
 - `sdd/data/*.yaml`（`opcodes.yaml` 等编码真源）—— **无 sha256 锁**；防漂移靠多路一致性门控（`check-scope`/`check-instrinfo`/`check-isa-coverage`/`check-fp-contract`/`check-rule-refs`）间接兜住，但 `opcodes.yaml` 自身**无逐字节锁**。
 - `sdd/contracts/contract-*.md`（人读契约正文）—— `check-spec-drift` 只核版本头/ADR 状态（`check_spec_drift.py:5-11`），**不核正文内容**。
-- `.tao/adr/*.md` —— 无 hash、无白名单。
+- `.tao/adr/*.md`、`.tao/archive/adr/*.md` —— 无 hash、无白名单。
 - `docs/*.md`（Process-0x / DDLN）—— 无 hash、无白名单。
 
 **③ 冗余与空白（各 ≥1 例）**：

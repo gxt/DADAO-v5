@@ -21,7 +21,7 @@
 | --- | --- |
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
 | 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m24.md`（活册） |
-| 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/` |
+| 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/`（现役）；`archive/adr/`（已失效或 spec 已覆盖语义的归档，仅历史索引） |
 | 交互目录（`$TAO_ROOT` / 结构 / 模块表） | `.tao/README.md` |
 | 角色 / 流程 / 命令 | `AGENTS.md`「角色与流程」+ `.opencode/agents/`、`.opencode/commands/` |
 | 任务文件 | `.tao/tasks/`（按里程碑分目录） |
@@ -110,9 +110,10 @@
 - 入口：`docs/README.md`、`sdd/process/Process-07-门控分层规范.md`。
 - 只回答“怎么做工程”，不回答“DADAO 语义是什么”。
 
-### .tao/adr/ — 决策与理由
+### .tao/adr/ 与 .tao/archive/adr/ — 决策与理由
 
-- 承载架构/契约/流程决策；`Accepted` 决策有约束力。
+- 现役 ADR 在 `.tao/adr/`，承载 spec 未覆盖的架构/契约/流程决策；`Accepted` 决策有约束力。
+- 已失效或规范性语义已由 `sdd/spec/`（含派生契约）完整覆盖、只剩历史理由的 ADR 归档在 `.tao/archive/adr/`（索引 `.tao/archive/adr/README.md`）；spec 覆盖的语义不另立 ADR。
 - 决策变更按 `sdd/process/Process-03`：新增 ADR、标 `Superseded`，或经用户授权的就地修订。
 - ADR 与 sdd/spec/contract 冲突、或 ADR 本身不明时：**停下问用户**，不自行裁决。
 
