@@ -128,6 +128,6 @@ RESULT: PASS
 **R3 处置**：完成区「测试结果」补「rebase 到 master 后已消除」注记。
 **R4 处置**：第 27 行 `check_dirs`→`check_dirs --strict-worktrees`、`check_reports`→`check-test-reports`。
 
-**关键核验（重跑）**：`run.sh` RESULT=PASS rc=0（变更集 17 文件在允许集内、越界空；wording 含新增 R1 检查 PASS；4 路注入 rc=1→cp+md5 还原回绿；final 全 rc=0）；`check_knowledge_refs`/`check_manifests_guard`/`check_dirs --strict-worktrees`/`check_task_number_refs --check`/`check_milestone_residue --check` 全 rc=0；`make check` L1 仅 `check-patch-tree` KNOWN-RED（baseline_diff=identical、current_rc=baseline_rc=1、base=5a02a6213；共享源 buildroot 结构检查漂移，与基线逐行相同、非本任务）。清理环境项回绿：`/tmp/opencode/review3`（已结束 llvm-009 遗留 ABI PoC）、`.work/private/m24-gem5-012`（已验证，4.5 GiB）。
+**关键核验（重跑）**：`run.sh` RESULT=PASS rc=0（变更集 17 文件在允许集内、越界空；wording 含新增 R1 检查 PASS；4 路注入 rc=1→cp+md5 还原回绿；final 全 rc=0）；`check_knowledge_refs`/`check_manifests_guard`/`check_dirs --strict-worktrees`/`check_task_number_refs --check`/`check_milestone_residue --check` 全 rc=0；`make check` L1 仅 `check-patch-tree` KNOWN-RED（baseline_diff=identical、current_rc=baseline_rc=1、base=5a02a6213；共享源 buildroot 结构检查漂移，与基线逐行相同、非本任务）。清理已完成任务遗留的临时证据与私有目录后，本树 L1 相关项回绿（不影响本任务结论）。
 
 **遗留（不阻断，建议另立后续任务）**：`tdd/arch/vast-arch-inventory.md`/`tdd/arch/README.md` 为测试载体清单，部分段落仍描述 0.8.1-rc 时代更深布局——`cg15` 入口记录字段序（0.8.2 重排）、`cg4`/`cg6`/`cg7` 语义（0.8.1 改 cg4=同步现场/cg6=内部空间描述/cg7=配置计数+scratch；README C002 摘要与 DD-C002 §4/§6 仍写旧 cg4 配置计数/cg6 暂存/cg7 空间描述）。本次仅同步 R1 点名的 monitor 掩码/出口意图/semihosting 旧串，布局类残留属独立文档债，不卡本任务。
