@@ -8,8 +8,9 @@
 #     recFNFromFN / fNFromRecFN / rawFloatFromFN / rawFloatFromRecFN);
 #   * an *exact* rounding oracle (`round_exact`) written from the IEEE 754
 #     definitions of sdd/spec/SimRISC-07 §1.4 / §1.1 (exact rational value,
-#     round the significand, tininess detected after rounding).  It is the
-#     independent oracle: it never looks at the bit-level rounding algorithm;
+#     round the significand, tininess detected after rounding with an
+#     unbounded exponent range).  It is the independent oracle: it never looks
+#     at the bit-level rounding algorithm;
 #   * the same rounding written *bit-exactly* as the RTL does it
 #     (`round_bits`, mirroring WumingRoundAnyRawFNToRecFN.scala), so the two
 #     can be cross-checked in plain Python before any RTL runs.
@@ -246,10 +247,29 @@ def round_bits(ie, isig, oe, osig, r, mode, invalid_exc=False,
     common_exp = bits(s_rounded, oe + 1)
     common_fract = bits(rounded, osig - 1)
 
+    # IEEE 754-2019 §7.5 after rounding: round the exact value to the
+    # destination precision as though the exponent range were unbounded, and
+    # test that tentative result against the smallest normal number.  This is
+    # a separate rounding from the final target-format rounding below (the
+    # latter clamps to the subnormal grid and may deliver the smallest normal
+    # while the tentative result was tiny).
+    unb_round_pos = (adj_sig >> 1) & 1
+    unb_extra = adj_sig & 1
+    unb_any_round = bool(unb_round_pos or unb_extra)
+    unb_kept = adj_sig >> 2
+    unb_inc = ((mode == RNE and unb_round_pos
+                and (unb_extra or (unb_kept & 1)))
+               or (mode == RNA and unb_round_pos)
+               or (round_mag_up and unb_any_round))
+    unb_rounded = unb_kept + (1 if unb_inc else 0)
+    unb_carry = (unb_rounded >> osig) & 1
+    unb_s = s_adj + unb_carry
+    tiny_after_rounding = unb_s < out_min_norm_exp
+
     total_under = False if never_under else s_rounded < out_min_nonzero_exp
     overflow_c = False if never_over else (s_rounded >> (oe - 1)) >= 3
     common_inexact = total_under or any_round
-    common_under = common_inexact and s_rounded < out_min_norm_exp
+    common_under = common_inexact and tiny_after_rounding
 
     is_nan_out = invalid_exc or r["is_nan"]
     not_nan_inf_out = infinite_exc or r["is_inf"]
@@ -328,6 +348,53 @@ def _round_int(num, den, mode, negative):
     return (q + 1 if q & 1 else q), True
 
 
+def _tiny_after_rounding(oe, osig, sign, e_floor, num, den, mode):
+    """IEEE 754-2019 §7.5 after-rounding tininess of the non-zero magnitude
+    ``num / den`` (``num > 0``, ``den > 0``) whose floor(log2) is ``e_floor``.
+
+    The tentative result is the value rounded to ``osig`` significant bits as
+    though the exponent range were unbounded; the result is tiny iff that
+    tentative value lies strictly below the smallest positive normal number.
+    Only the binade just below ``emin`` can round up to ``emin``; every lower
+    value remains tiny under every rounding direction.
+    """
+    emin = 2 - (1 << (oe - 1))
+    if e_floor < emin - 1:
+        return True
+    if e_floor > emin - 1:
+        return False
+    qexp = e_floor - (osig - 1)
+    if qexp >= 0:
+        mag, _ = _round_int(num, den << qexp, mode, bool(sign))
+    else:
+        mag, _ = _round_int(num << (-qexp), den, mode, bool(sign))
+    if mag == 0:
+        return True
+    return qexp + mag.bit_length() - 1 < emin
+
+
+def _round_parts(prefix, rest, den, tail, mode, negative):
+    """Round ``prefix + (rest + delta)/den`` (``0 <= rest < den``,
+    ``delta > 0`` iff ``tail``) to an integer; returns ``(mag, inexact)``."""
+    twice = 2 * rest
+    above = (twice > den) or (twice == den and tail)
+    tie = (twice == den and not tail)
+    exact = (rest == 0 and not tail)
+    if exact:
+        return prefix, False
+    if mode == RTZ:
+        return prefix, True
+    if mode == RUP:
+        return (prefix + 1 if not negative else prefix), True
+    if mode == RDN:
+        return (prefix + 1 if negative else prefix), True
+    if mode == RNA:
+        return (prefix + 1 if (above or tie) else prefix), True
+    # RNE
+    up = above or (tie and (prefix & 1))
+    return (prefix + 1 if up else prefix), True
+
+
 def round_exact(ie, isig, oe, osig, r, mode, invalid_exc=False,
                 infinite_exc=False):
     """Exact IEEE rounding oracle: same input/output contract as round_bits."""
@@ -369,6 +436,11 @@ def round_dyadic(oe, osig, sign, mant, e2, mode):
     emin = 2 - (1 << (oe - 1))              # smallest normal exponent
     emax = (1 << (oe - 1)) - 1
     e_floor = mant.bit_length() - 1 + e2    # floor(log2(value))
+    if e2 >= 0:
+        tnum, tden = mant << e2, 1
+    else:
+        tnum, tden = mant, 1 << (-e2)
+    tiny_after = _tiny_after_rounding(oe, osig, sign, e_floor, tnum, tden, mode)
 
     # quantum exponent (value of the last representable bit)
     qexp = max(e_floor, emin) - (osig - 1)
@@ -379,7 +451,7 @@ def round_dyadic(oe, osig, sign, mant, e2, mode):
     else:
         num, den = mant, 1 << (-shift)
     mag, inexact = _round_int(num, den, mode, bool(sign))
-    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode)
+    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode, tiny_after)
 
 
 def round_ratio(oe, osig, sign, num, den, mode):
@@ -400,45 +472,35 @@ def round_ratio(oe, osig, sign, num, den, mode):
             k -= 1
     elif (num << (-k)) < den:
         k -= 1
+    tiny_after = _tiny_after_rounding(oe, osig, sign, k, num, den, mode)
     qexp = max(k, emin) - (osig - 1)
     if qexp >= 0:
         n2, d2 = num, den << qexp
     else:
         n2, d2 = num << (-qexp), den
     mag, inexact = _round_int(n2, d2, mode, bool(sign))
-    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode)
+    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode, tiny_after)
 
 
-def round_prefix(oe, osig, sign, qexp, prefix, rest, den, tail, mode):
+def round_prefix(oe, osig, sign, qexp, prefix, rest, den, tail, mode,
+                 tiny_after_rounding):
     """Round ``(prefix + (rest + delta)/den) * 2^qexp`` (``0 <= rest < den``,
     ``0 <= delta < 1``, ``delta > 0`` iff ``tail``) to ``(oe, osig)``.
 
     This is the shape a square root has: the root's digits down to the quantum
     are exact integers and everything below them is known only to be "there"
     (an irrational tail).  Nearest-even needs the tie case, which is
-    ``2*rest == den and not tail`` -- an exact half.
+    ``2*rest == den and not tail`` -- an exact half.  ``tiny_after_rounding``
+    is the §7.5 after-rounding tininess computed by the caller with an
+    unbounded exponent range (the quantisation at ``qexp`` can be coarser
+    when the result is subnormal).
     """
-    twice = 2 * rest
-    above = (twice > den) or (twice == den and tail)
-    tie = (twice == den and not tail)
-    exact = (rest == 0 and not tail)
-    if exact:
-        mag, inexact = prefix, False
-    elif mode == RTZ:
-        mag, inexact = prefix, True
-    elif mode == RUP:
-        mag, inexact = ((prefix, True) if sign else (prefix + 1, True))
-    elif mode == RDN:
-        mag, inexact = ((prefix + 1, True) if sign else (prefix, True))
-    elif mode == RNA:
-        mag, inexact = (prefix + 1 if (above or tie) else prefix), True
-    else:  # RNE
-        up = above or (tie and (prefix & 1))
-        mag, inexact = (prefix + 1 if up else prefix), True
-    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode)
+    mag, inexact = _round_parts(prefix, rest, den, tail, mode, bool(sign))
+    return _round_mag(oe, osig, sign, qexp, mag, inexact, mode,
+                      tiny_after_rounding)
 
 
-def _round_mag(oe, osig, sign, qexp, mag, inexact, mode):
+def _round_mag(oe, osig, sign, qexp, mag, inexact, mode, tiny_after_rounding):
     """Turn a rounded integer magnitude at scale ``2^qexp`` into
     ``(recoded word, rf0[4:0] flags)``."""
     emin = 2 - (1 << (oe - 1))              # smallest normal exponent
@@ -451,13 +513,13 @@ def _round_mag(oe, osig, sign, qexp, mag, inexact, mode):
     res_e = e_res + (mag.bit_length() - 1) if mag else 0
 
     if mag == 0:
-        # A tiny inexact value that rounds to zero is still "tiny" (the rounded
-        # magnitude is below the smallest normal), so it reports UF as well.
+        # Non-zero exact value rounded to zero in the target format: it is
+        # below the smallest normal number in the unbounded-exponent tentative
+        # rounding as well, so a non-exact one reports UF|NX.
         return sign << (oe + osig), ((1 << 3) | (1 << 4)) if inexact else 0
 
     normal = res_e >= emin
     overflow = normal and res_e > emax
-    tiny = not normal
 
     if overflow:
         to_inf = (mode in (RNE, RNA)) or (mode == RUP and not sign) \
@@ -479,12 +541,10 @@ def _round_mag(oe, osig, sign, qexp, mag, inexact, mode):
     out = ((sign << (oe + osig)) | (s_exp << (osig - 1))
            | bits(sig_sel, osig - 1))
     flags = 0
-    if tiny and inexact:
+    if tiny_after_rounding and inexact:
         flags |= (1 << 3) | (1 << 4)
     elif inexact:
         flags |= (1 << 4)
-    if tiny and not inexact:
-        flags = 0
     return out, flags
 
 
@@ -863,8 +923,19 @@ def sqrt_exact(ew, sw, a, mode):
     if sh < 0:
         raise AssertionError("sqrt: negative rounding shift")
     prefix, rest = divmod(root, 1 << sh)
+    # §7.5 after-rounding tininess: round the exact root to `sw` significant
+    # bits with an unbounded exponent range (quantum `q_u`), independent of
+    # the possibly coarser target-format quantum `q` used for the result.
+    q_u = e_floor - (sw - 1)
+    sh_u = q_u - qexp
+    if sh_u < 0:
+        raise AssertionError("sqrt: negative unbounded rounding shift")
+    prefix_u, rest_u = divmod(root, 1 << sh_u)
+    mag_u, _ = _round_parts(prefix_u, rest_u, 1 << sh_u, rem != 0,
+                            mode, False)
+    tiny_after = (q_u + mag_u.bit_length() - 1) < emin
     rec, flags = round_prefix(ew, sw, 0, q, prefix, rest, 1 << sh,
-                              rem != 0, mode)
+                              rem != 0, mode, tiny_after)
     return fn_from_recfn(ew, sw, rec), flags
 
 
@@ -1733,6 +1804,128 @@ def selfcheck_rndsclb(n=300, seed=20260115):
     return 0 if bad == 0 else 1
 
 
+def _exact_after_rounding_tiny(oe, osig, sign, mant, e2, mode):
+    """Test-side independent §7.5 after-rounding tininess from exact rationals.
+
+    Uses `fractions.Fraction` and a local integer-rounding routine, so this is
+    not the oracle's `_tiny_after_rounding`: it derives tiny directly from the
+    IEEE definition (round to `osig` significant bits with an unbounded
+    exponent range, then test strictly below `2^emin`).
+    """
+    from fractions import Fraction
+    emin = 2 - (1 << (oe - 1))
+    v = Fraction(mant) * Fraction(2) ** e2
+    num, den = v.numerator, v.denominator
+    k = num.bit_length() - den.bit_length()
+    if k >= 0:
+        if num < (den << k):
+            k -= 1
+    elif (num << (-k)) < den:
+        k -= 1
+    qexp = k - (osig - 1)
+    x = v / (Fraction(2) ** qexp)
+    q, rem = divmod(x.numerator, x.denominator)
+    if rem:
+        twice = 2 * rem
+        if mode == RTZ:
+            pass
+        elif mode == RUP:
+            if not sign:
+                q += 1
+        elif mode == RDN:
+            if sign:
+                q += 1
+        elif mode == RNA:
+            if twice >= x.denominator:
+                q += 1
+        elif twice > x.denominator or (twice == x.denominator and (q & 1)):
+            q += 1
+    return q == 0 or (qexp + q.bit_length() - 1) < emin
+
+
+def selfcheck_tininess():
+    """Boundary anchors and property checks for IEEE 754-2019 §7.5 after-rounding
+    tininess (unbounded-exponent tentative rounding)."""
+    bad = 0
+    checks = 0
+
+    def check(name, got, want):
+        nonlocal bad, checks
+        checks += 1
+        ok = got == want
+        if not ok:
+            bad += 1
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: got {got} / want {want} "
+              f"(rc={0 if ok else 1})")
+
+    def f2f(x, mode):
+        rec, fl = f2f_exact(11, 53, 8, 24, x, mode)
+        return fn_from_recfn(8, 24, rec), fl
+
+    # Minimum-normal boundary cases (the first is the value 2^-127 x
+    # 1.111...10, where the unbounded-exponent tentative rounding is below the
+    # smallest normal while the delivered result is the smallest normal): UF|NX
+    # is raised.  The second is the Berkeley SoftFloat FAQ example.
+    for name, x, mode, want_word, want_flags in (
+            ("min-normal-boundary-RNE", 0x380fffffef800000, RNE, 0x00800000, 0x18),
+            ("min-normal-boundary-RNA", 0x380fffffef800000, RNA, 0x00800000, 0x18),
+            ("min-normal-boundary-RTZ", 0x380fffffef800000, RTZ, 0x007fffff, 0x18),
+            ("min-normal-boundary-RUP", 0x380fffffef800000, RUP, 0x00800000, 0x10),
+            ("min-normal-boundary-RDN", 0x380fffffef800000, RDN, 0x007fffff, 0x18),
+            ("softfloat-faq-boundary", 0x380fffffe1000000, RNE, 0x00800000,
+             0x18),
+            ("not-tiny-boundary-RNE", 0x380fffffffffffff, RNE, 0x00800000,
+             0x10),
+            ("exact-max-subnormal", 0x380fffffc0000000, RNE, 0x007fffff, 0x00),
+            ("exact-min-normal", 0x3810000000000000, RNE, 0x00800000, 0x00)):
+        word, fl = f2f(x, mode)
+        check(name + "-word", hex(word), hex(want_word))
+        check(name + "-flags", hex(fl), hex(want_flags))
+
+    # f64 target boundary expressed as exact dyadics: min_normal - k * ulp in
+    # the binade emin-1 (ulp = 2^-1075); 0.75 ulp is tiny, 0.25 ulp is not.
+    min_norm64 = 1 << 52
+    for name, mant, mode, want_word, want_flags in (
+            ("f64-0.75ulp-RNE", (1 << 55) - 3, RNE, min_norm64, 0x18),
+            ("f64-0.75ulp-RUP", (1 << 55) - 3, RUP, min_norm64, 0x10),
+            ("f64-0.25ulp-RNE", (1 << 55) - 1, RNE, min_norm64, 0x10),
+            ("f64-0.5ulp-RNE-tie", (1 << 55) - 2, RNE, min_norm64, 0x10),
+            ("f64-0.5ulp-RDN-tie", (1 << 55) - 2, RDN, min_norm64 - 1, 0x18)):
+        rec, fl = round_dyadic(11, 53, 0, mant, -1077, mode)
+        check(name + "-word", hex(fn_from_recfn(11, 53, rec)), hex(want_word))
+        check(name + "-flags", hex(fl), hex(want_flags))
+
+    # Property check on the two boundary binades: UF iff tiny (independent
+    # Fraction derivation) and inexact; NX iff the exact value is not on the
+    # target grid (e2 is one bit below the subnormal quantum, so odd mant is
+    # inexact).
+    rng = random.Random(20261219)
+    for (oe, osig, e2) in ((8, 24, -150), (11, 53, -1075)):
+        base = 1 << osig
+        mantissas = [base - d for d in range(1, 9)] + [
+            base - rng.randrange(1, 1024) for _ in range(24)]
+        for sign in (0, 1):
+            for mant in mantissas:
+                for mode in (RNE, RNA, RTZ, RUP, RDN):
+                    rec, fl = round_dyadic(oe, osig, sign, mant, e2, mode)
+                    tiny = _exact_after_rounding_tiny(oe, osig, sign, mant, e2,
+                                                      mode)
+                    inexact = (mant & 1) == 1
+                    want_uf = tiny and inexact
+                    checks += 1
+                    if bool(fl & (1 << 3)) != want_uf or \
+                            bool(fl & (1 << 4)) != inexact:
+                        bad += 1
+                        if bad <= 10:
+                            print(f"[FAIL] property fmt={(oe, osig)} sign={sign} "
+                                  f"mant={mant} mode={MODE_NAMES[mode]}: "
+                                  f"flags={fl:#x} want_uf={int(want_uf)} "
+                                  f"want_nx={int(inexact)} (rc=1)")
+    print(f"tininess selfcheck: checks={checks} mismatches={bad} "
+          f"(rc={0 if bad == 0 else 1})")
+    return 0 if bad == 0 else 1
+
+
 def selfcheck(n=4000, seed=20260111):
     rng = random.Random(seed)
     bad = 0
@@ -1789,6 +1982,8 @@ def main(argv):
     if len(argv) > 1 and argv[1] == "rndsclb":
         n = int(argv[2]) if len(argv) > 2 else 300
         return selfcheck_rndsclb(n)
+    if len(argv) > 1 and argv[1] == "tininess":
+        return selfcheck_tininess()
     if len(argv) > 1 and argv[1] == "roundtrip":
         bad = 0
         rng = random.Random(7)

@@ -430,9 +430,10 @@ function softfloat_roundPackToF32 {
   arguments Bits<1> sign, Bits<16> exp, Bits<32> sig, RoundingMode mode
   description {
     按 `mode` 舍入后打包成 ft 位型；置位 NX/OF/UF（sticky，写 rf0[4:0]）。
-    UF 仅在结果 tiny **且** inexact 时置位；tiny 的判据是**舍入之后**的结果
-    （IEEE 754-2019 §7.5、SimRISC-07 §1.3）——精确值等于 `min_normal − ulp/2` 且按
-    RUP/RNE/RNA 恰好舍入到 `min_normal` 时**不**置 UF。
+    UF 仅在结果 tiny **且** inexact 时置位；tiny 按 IEEE 754-2019 §7.5 的舍入后口径
+    （SimRISC-07 §1.3）：把非零精确结果按目标精度、以**无界指数范围**舍入，其结果幅度
+    严格小于最小正正规数即 tiny。该判定与下方按目标格式（含次正规间距）的最终舍入分离，
+    故最终结果可为最小正正规数而仍置 UF（如 `0x380FFFFFEF800000` → `0x00800000` + UF|NX）。
     溢出结果按舍入方向取 ±Inf 或 ±最大有限值（SimRISC-07 §1.3 表），两者都置 OF + NX。
   }
   body {
@@ -445,8 +446,10 @@ function softfloat_roundPackToF32 {
 
     if (0xFD <= exp) {
       if ($signed(exp) < 's0) {
-        # 舍入前的**必要条件**（用于 OF/次正规路径分流），不是 UF 的判据：
-        # exp < −1 ⇒ 连「进位到 2^31」都不够到 min_normal；exp == −1 ⇒ 进位可到。
+        # IEEE 754-2019 §7.5 舍入后 tininess（指数范围无界）：
+        # exp < −1 ⇒ 按目标精度（24 位）舍入也到不了最小正正规数；
+        # exp == −1 ⇒ 舍入到 24 位进位到 min_normal 当且仅当 sig + roundIncrement
+        # 达到 0x80000000；未达到则无界指数舍入结果仍严格小于 min_normal（tiny）。
         isTiny =
           ($signed(exp) < -8's1) || (sig + roundIncrement < 0x80000000);
         sig = softfloat_shiftRightJam32(sig, -exp);
@@ -475,11 +478,10 @@ function softfloat_roundPackToF32 {
     }
     Bits<32> z = 0;
     z = packToF32UI(sign, exp, sig);
-    # UF：tininess 检测点 = **舍入后**（IEEE 754-2019 §7.5、SimRISC-07 §1.3）⇒ 用打包
-    # 结果的指数域判 tiny（次正规或零），而不是只看舍入前的 `sig + roundIncrement` 预判
-    # （后者在「精确值 = min_normal − ulp/2、RUP/RNE/RNA 恰好舍入到 min_normal」时多置 UF）。
-    # 与 f64 侧 `softfloat_roundPackToF64` 同口径。
-    if (isTiny && (roundBits != 0) && (z[30:23] == 0)) {
+    # UF：tiny 取上面的无界指数舍入判定，再要求 inexact（roundBits != 0）；不得再按
+    # 最终打包结果指数域为 0 追加条件——最终舍入到最小正正规数仍可能 tiny（IEEE 754-2019
+    # §7.5「方法不影响交付的舍入结果，可为 0、次正规或 ±b^emin」）。与 f64 侧同口径。
+    if (isTiny && (roundBits != 0)) {
       set_fp_flag(FpFlag::UF);
     }
     return z;
@@ -2238,7 +2240,9 @@ function softfloat_roundPackToF64 {
   arguments Bits<1> sign, Bits<16> exp, Bits<64> sig, RoundingMode mode
   description {
     按 `mode` 舍入后打包成 fo 位型；置位 NX/OF/UF（sticky，写 rf0[4:0]）。
-    UF 仅在结果 tiny **且** inexact 时置位（tininess 检测点 = 舍入后，SimRISC-07 §1.3）。
+    UF 仅在结果 tiny **且** inexact 时置位；tiny 按 IEEE 754-2019 §7.5 的舍入后口径
+    （SimRISC-07 §1.3）：非零精确结果按目标精度、以无界指数范围舍入后严格小于最小正
+    正规数即 tiny（与最终按目标格式舍入分离）。
     溢出结果按舍入方向取 ±Inf 或 ±最大有限值（SimRISC-07 §1.3 表），两者都置 OF + NX。
     输入约定：值 = `sig` × 2^(exp − 1084)，`sig` 为 63 位（隐含位在 bit62）+ 10 位保护位。
   }
@@ -2252,6 +2256,8 @@ function softfloat_roundPackToF64 {
 
     if (0x7FD <= exp) {
       if ($signed(exp) < 's0) {
+        # IEEE 754-2019 §7.5 舍入后 tininess（指数范围无界）：exp < −1 必 tiny；
+        # exp == −1 时看按目标精度（53 位）舍入是否进位到最小正正规数。
         isTiny =
           ($signed(exp) < -16'sd1) || (sig + roundIncrement < 0x8000000000000000);
         sig = softfloat_shiftRightJam64(sig, -exp);
@@ -2279,10 +2285,9 @@ function softfloat_roundPackToF64 {
     }
     Bits<64> z = 0;
     z = packToF64UI(sign, exp, sig);
-    # UF：tininess 检测点 = **舍入后**（IEEE 754-2019 §7.5、SimRISC-07 §1.3）⇒ 用打包结果的
-    # 指数域判 tiny，而不是用舍入前的 `sig + roundIncrement` 预判（后者在「刚好舍入到最小
-    # 正规数」的平局点会多置 UF）。ft 族 `softfloat_roundPackToF32` 同口径。
-    if (isTiny && (roundBits != 0) && (z[62:52] == 0)) {
+    # UF：tiny 取上面的无界指数舍入判定，再要求 inexact（roundBits != 0）；不得再按
+    # 最终打包结果指数域为 0 追加条件。ft 族 `softfloat_roundPackToF32` 同口径。
+    if (isTiny && (roundBits != 0)) {
       set_fp_flag(FpFlag::UF);
     }
     return z;
@@ -2706,12 +2711,14 @@ function fo_to_ft {
   description {
     fo → ft（`fo2ft`，六档舍入）。NaN ⇒ canonical ft qNaN（sNaN 作输入置 NV）；±Inf ⇒ ±Inf；
     溢出按 SimRISC-07 §1.3 表（RTZ/RDN 正溢出 ⇒ +ft_max 等，两者都置 OF + NX；「轻微溢出」
-    —— 无限指数范围的舍入结果仍为 max —— 只置 NX）；下溢仅在**舍入后**结果 tiny 且 inexact
-    时置 UF + NX（SimRISC-07 §1.3 的 tininess 检测点）。
+    —— 无限指数范围的舍入结果仍为 max —— 只置 NX）；下溢仅在**舍入后** tiny 且 inexact
+    时置 UF + NX：tiny = 非零精确结果按目标精度、以无界指数范围舍入后严格小于 ft 最小正
+    正规数（SimRISC-07 §1.3 的 tininess 检测点）。
     **实现口径（不改 ft 族原语）**：位级打包用 `softfloat_roundPackToF32_no_flag`（原语的
     值路径与 ft 族共用，不重复实现舍入）；标志在**本函数内**判定：
       ① OF 用与原语相同的溢出不等式；② NX 用「转回 fo 后与原值逐位比较」判无损；
-      ③ UF = 结果 tiny（指数域 0）且 inexact。
+      ③ UF = 无界指数舍入结果 tiny（expZ < −1，或 expZ == −1 且 sigZ + roundIncrement
+         未进位到 0x80000000）且 inexact。
     理由：`fo2ft` 的 NX 口径（「转回 fo 是否无损」）与原语按 `roundBits` 判 inexact 不同
     （f64→f32 的二次舍入场景），故标志仍自判；tininess 口径与本函数自判的一致
     （ft 原语也按「舍入后」判，见 `softfloat_roundPackToF32`）。
@@ -2754,6 +2761,13 @@ function fo_to_ft {
         overflow = true;
       }
     }
+    # 无界指数舍入 tiny：expZ == −1 时按 ft 精度舍入是否进位到最小正正规数
+    Boolean tiny = false;
+    if ($signed(expZ) < -16'sd1) {
+      tiny = true;
+    } else if ($signed(expZ) == -16'sd1) {
+      tiny = (sigZ + roundIncrement < 0x80000000);
+    }
 
     Bits<32> z = 0;
     z = softfloat_roundPackToF32_no_flag(sign, expZ, sigZ, mode);
@@ -2766,8 +2780,8 @@ function fo_to_ft {
     # ② NX：f32 结果转回 fo 与原值逐位相同 ⇔ 本次转换无损（有限 ⇔ 两端都精确）
     if (ft_to_fo(z) != a) {
       set_fp_flag(FpFlag::NX);
-      # ③ UF：tininess 检测点 = 舍入后 ⇒ 结果指数域为 0（次正规或 0）才算 tiny
-      if (z[30:23] == 8'd0) {
+      # ③ UF：无界指数舍入 tiny 且 inexact（不要求最终结果指数域为 0）
+      if (tiny) {
         set_fp_flag(FpFlag::UF);
       }
     }

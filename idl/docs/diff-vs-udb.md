@@ -39,7 +39,7 @@
 - 改名 13（`f32_*`→`ft_*`、`round_f32_to_integral`→`round_ft_to_integral`、两条 `*_no_flag`）
 - 未移植 11：`mark_f_state_dirty`/`nan_box`/`check_f_ok`、F16 两条、`approxRecipSqrt32_1`、f32↔i64/u64 四条（改在 `ft2io`/`ft2uo`/`io2ft`/`ut2ft` operation 内联）、`shiftRightJam64Extra`（内联）
 - 新增 59：fo/binary64 族 45（UDB 0 个 f64 函数）+ ft 侧补齐 14（`ft_clz32/64`、`ft_isqrt64`、`ft_scale`、`ft_rem`、i32/ui32→fo、i64/ui64→fo、no_flag 舍入）
-- 口径改变（同名但语义变）：`RoundingMode` 以 RNA 取代 RMM、无 DYN（SimRISC-07 §1.1）；`rm_to_mode` 改 6 位 one-hot + `rf0[33:32]`；`set_fp_flag` 写 `rf0[4:0]`；tininess 改「舍入后」；`ft_sqrt` 用精确整数开方；5 处 UDB 转写 bug 未照抄；新增 remainder/scaleB
+- 口径改变（同名但语义变）：`RoundingMode` 以 RNA 取代 RMM、无 DYN（SimRISC-07 §1.1）；`rm_to_mode` 改 6 位 one-hot + `rf0[33:32]`；`set_fp_flag` 写 `rf0[4:0]`；tininess 改「舍入后」（按目标精度、无界指数范围舍入后判 tiny）；`ft_sqrt` 用精确整数开方；5 处 UDB 转写 bug 未照抄；新增 remainder/scaleB
 
 **3. 执行机一致性（10 条对照 / 8 个 operation + 补查）**
 - 7 个一致：`cmp.ut`、`rev.t`、`ctlz`、`ftmin`、`ldm.o`、`ftsclb`、`div.sb`（jump 的 RTL/gem5 目标计算亦一致）。

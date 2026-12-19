@@ -5649,30 +5649,31 @@
         },
         "fo_to_ft": {
           "kinds": {
-            "Assign": 7,
-            "Binary": 18,
+            "Assign": 9,
+            "Binary": 21,
             "BitsType": 10,
-            "Block": 11,
-            "BoolLit": 2,
-            "BooleanType": 1,
+            "Block": 13,
+            "BoolLit": 4,
+            "BooleanType": 2,
             "Call": 14,
             "Description": 1,
             "EnumRef": 9,
             "ExprStmt": 5,
             "FunctionDecl": 1,
-            "Ident": 39,
-            "If": 10,
+            "Ident": 45,
+            "If": 12,
             "IntLit": 24,
             "NamedType": 1,
             "Param": 2,
             "Return": 4,
-            "SignedCast": 1,
-            "Slice": 2,
+            "SignedCast": 3,
+            "Slice": 1,
             "Ternary": 2,
-            "VarDecl": 9
+            "Unary": 2,
+            "VarDecl": 10
           },
-          "nodes": 173,
-          "sha256": "1b2aeca80529fa6ccdf73deaa0f8171f946a04a36d9d6341d6e8ff3ad806fc5a"
+          "nodes": 195,
+          "sha256": "b96acd890c71f2bd58609ecbc6aba85906fd30aa7069c373fb6400bb0d6ad237"
         },
         "fo_to_i64": {
           "kinds": {
@@ -7081,7 +7082,7 @@
         "softfloat_roundPackToF32": {
           "kinds": {
             "Assign": 9,
-            "Binary": 31,
+            "Binary": 29,
             "BitsType": 7,
             "Block": 9,
             "BoolLit": 1,
@@ -7091,20 +7092,19 @@
             "EnumRef": 9,
             "ExprStmt": 4,
             "FunctionDecl": 1,
-            "Ident": 41,
+            "Ident": 40,
             "If": 8,
-            "IntLit": 29,
+            "IntLit": 26,
             "NamedType": 1,
             "Param": 4,
             "Return": 2,
             "SignedCast": 2,
-            "Slice": 1,
             "Ternary": 3,
             "Unary": 3,
             "VarDecl": 4
           },
-          "nodes": 178,
-          "sha256": "84b775ce3bc869e86fbf1d4e069f43c0426d8a643065c9fc8e6ecefcf06edd36"
+          "nodes": 171,
+          "sha256": "3c989cb92256e2918d10297cc60d4ba5eb3db6fb479651a6391cea8e7eeb4c97"
         },
         "softfloat_roundPackToF32_no_flag": {
           "kinds": {
@@ -7133,7 +7133,7 @@
         "softfloat_roundPackToF64": {
           "kinds": {
             "Assign": 9,
-            "Binary": 31,
+            "Binary": 29,
             "BitsType": 7,
             "Block": 9,
             "BoolLit": 1,
@@ -7143,20 +7143,19 @@
             "EnumRef": 9,
             "ExprStmt": 4,
             "FunctionDecl": 1,
-            "Ident": 41,
+            "Ident": 40,
             "If": 8,
-            "IntLit": 29,
+            "IntLit": 26,
             "NamedType": 1,
             "Param": 4,
             "Return": 2,
             "SignedCast": 2,
-            "Slice": 1,
             "Ternary": 3,
             "Unary": 3,
             "VarDecl": 4
           },
-          "nodes": 178,
-          "sha256": "16a9bf5f0ba238047c3889163e791d20fd7c8e6fba6fbb50683773cb95ed9210"
+          "nodes": 171,
+          "sha256": "5e51f5c741c6fa8aa1098164402a81ca912b9da5f7bc8a69cfbed4860084b900"
         },
         "softfloat_roundPackToF64_no_flag": {
           "kinds": {

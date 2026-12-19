@@ -387,9 +387,9 @@ ft 族同构（`fo_*` 指令级、`is_dp_*` 谓词、`softfloat_*` 原语）。*
 而非 softfloat 的 32 位倒数平方根近似宏（该近似在 C 里依赖 `uint_fast32_t` 的平台宽度）；
 ② `ft_muladd` 的 `op` 取反口径也贯穿「加数为 ±Inf / 乘积为 ±0」两条早退路径（UDB 只服务
 RISC-V 的 addC）；③ 标志的 tininess 口径统一为「**舍入后**检测」（IEEE 754-2019 §7.5 允许 binary 格式
-在舍入前或舍入后二者择一、同一实现须一致；本 ISA 选择舍入后，`SimRISC-07 §1.3`）：`softfloat_roundPackToF32`/`…F64` 都用打包结果的指数域判 tiny
-（f32 侧的舍入前预判已改为舍入后）；`fo_to_ft` 仍用 `softfloat_roundPackToF32_no_flag`
-再**在 fo 侧自判标志**（OF 用同一溢出不等式、UF 取「舍入后结果 tiny 且 inexact」），因为它的
+在舍入前或舍入后二者择一、同一实现须一致；本 ISA 选择舍入后，`SimRISC-07 §1.3`）：非零精确结果按目标精度、以无界指数范围舍入后
+严格小于最小正正规数即 tiny；`softfloat_roundPackToF32`/`…F64` 在 `exp < 0` 路径按输入 `exp`/`sig` 与该无界指数舍入是否进位到最小正正规数判 tiny，再以 `roundBits != 0` 置 UF（不按最终打包结果指数域判 tiny，最终结果可为最小正正规数而仍 tiny）；`fo_to_ft` 仍用 `softfloat_roundPackToF32_no_flag`
+再**在 fo 侧自判标志**（OF 用同一溢出不等式、UF 取同一无界指数舍入 tiny 且 inexact），因为它的
 NX 口径是「转回 fo 后逐位比较无损」而不是 f32 的 `roundBits` 判据；④ 精确转换 `ft_to_fo`/
 `i32_to_fo`/`ui32_to_fo` 不带 `RoundingMode` 形参、不经置标志原语（值恒精确 ⇒ 不置任何标志，
 `SimRISC-07 §1.2`）；⑤ `fo_mul` 用
@@ -452,7 +452,7 @@ UDB 本身若干转写错误（溢出判据、无符号比较、qNaN 置 NV、�
 
 ### 0.1.1-rc（未发布）
 
-- **浮点下溢 tininess 口径**：明确 IEEE 754-2019 对 binary 格式允许 tininess 在舍入前或舍入后二者择一、同一实现须一致；本 ISA 与语义库均选择舍入后检测（不改变实现行为）。
+- **浮点下溢 tininess 口径（内容改，版本仍 0.1.1-rc）**：明确 IEEE 754-2019 对 binary 格式允许 tininess 在舍入前或舍入后二者择一、同一实现须一致；本 ISA 与语义库均选择舍入后检测：非零精确结果按目标精度、以无界指数范围舍入后严格小于最小正正规数即 tiny（与最终按目标格式含次正规间距的舍入分离）；语义库按该口径修正 `softfloat_roundPackToF32`/`softfloat_roundPackToF64`/`fo_to_ft` 的 UF 判定。
 
 - **随 SEE 现场寄存器重排同步引用**：`cfx_escape_enter` 的出口意图改为 `cg5 rc0`–`rc3`（`rc0`/`rc1`/`rc2`/`rc3`），同步入口记录/原因字段为 `cg4 rc0`–`rc5`；异步源增加 `UART`（cfxha 61，`cg16` bit32/33）。语义不变，仅寄存器编号与源集合对齐 SEE 0.8.1。
 
@@ -462,7 +462,7 @@ UDB 本身若干转写错误（溢出判据、无符号比较、qNaN 置 NV、�
 
 - **控制流写回**：`jump` 把 `target` 的**完整 64 位**写回 `rb0`（`[63:48]` 保留进位、不强制清 0），取指取低 48 位；`ip()` 不再假定高 16 位为 0（与 `SimRISC-06` 及三执行机一致）。
 - **浮点库**：新增 `idl/lib/fp.idl`（ft/binary32 族）；`render.py` 的「已声明函数」扫描面加 `idl/lib/*.idl`（含 `?` 后缀的函数名）。fo/binary64 族同库追加：位操作底座 + 64 位整型转换 + `fo_to_ft`/`ft_to_fo` + `is_dp_*` 谓词；算术 `fo_add`/`fo_sub`/`fo_mul`/`fo_div`/`fo_muladd`/`fo_sqrt`、取整/缩放、以及 `ft_rem`/`fo_rem` 取余；语义库指针同步扩到两族 + 取余。
-- **ft 族补正**：f32 舍入原语的 tininess 改「舍入后」检测（IEEE 754-2019）；`ft_sqrt`/`round_ft_to_integral` 的类型层缺陷修掉（函数体 type_check 0 例外）；补 `i32_to_fo`/`ui32_to_fo`（精确转换）与 `ft_scale`（scaleB）。
+- **ft 族补正**：f32 舍入原语的 tininess 改「舍入后」检测（IEEE 754-2019，按目标精度、以无界指数范围舍入后判 tiny）；`ft_sqrt`/`round_ft_to_integral` 的类型层缺陷修掉（函数体 type_check 0 例外）；补 `i32_to_fo`/`ui32_to_fo`（精确转换）与 `ft_scale`（scaleB）。
 - **异常退出改用出口意图**：`cfx_escape_enter` 改为 `escape cfxHA`（`imms18` 必须 0，SBZ 非零 ⇒ ILLI），从当前 cfx 的 `cg5 rc8`–`rc11` 出口意图返回（`rc8`/`rc9` 恢复模式与 cfx、`rc10` 返回地址、`rc11` 整字恢复目标模式 monitor 的 `cg15 rc3`）；不设帧有效位。目标模式不得升权、目标 cfx 未实现或无 monitor ⇒ 当前 cfx 的 `CFXESC`。同步与异步共用该出口。语义库增「异步捕获」口径：源身份 = 源 cfxha（15/32）、源侧 `cg16 rc16/17/18`（mask/pending/ack，`TIMER` 另有 `rc0 ENABLE`/`rc1 cmp`）、`cfx_hart cg15 rc0`–`rc5` 入口记录 + `rc14/rc15` 配置（`rc14` 兼运行模式上限）、来源掩码在当前运行模式 monitor 的 `cg15 rc3`、逐源判定多源合并、pending 只有 ack 才清、每次进入整体覆盖；异步只写 `cg15 rc0`–`rc4` 与 hart `cg5 rc8`–`rc11`。
 
 ### 0.1.0（初版后修订）
