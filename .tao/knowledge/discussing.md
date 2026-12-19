@@ -8,8 +8,6 @@
 
 ## M24 待裁事项
 
-- **通用聚合返回容量口径（`m24-llvm-006` 审查观察，待裁/待立任务）**：混合聚合 `struct { double a[4]; long b[4]; void *c[4]; }`（96B，按 bank 计 4+4+4 槽，各 bank ≤K=8）当前被前端 `MaxAggregateBits=64B` 总阈值降为 sret（caller/callee 一致、非 ABI 错配）；`contract-abi.md` §6.1 / `DADAO-21` §3.4.3 的聚合返回口径为「每 bank 至多 8、超出才 sret」，两者是否需统一（改实现/补契约测试或修订口径）待用户裁定，超出 `m24-llvm-006` HFA/i128/sret 范围。
-- **QEMU user-mode PI futex 不模拟优先级继承（`m24-qemu-005` F2，待确认/可另立任务）**：`do_futex_pi` 在 guest 目标序字上原子维护 owner/flags、以宿主 plain `FUTEX_WAIT_BITSET`/`FUTEX_WAKE` 等待/唤醒，不模拟内核 RT-mutex 优先级继承（已在 `sim/qemu/changelog.md` 声明为用户态语义限制）；是否接受该限制或另立任务补齐待裁定。
 
 ## 跨里程碑待裁事项
 
