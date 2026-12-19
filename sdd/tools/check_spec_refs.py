@@ -2,9 +2,9 @@
 """spec 引用审计器 — Check 1 引用有效性 + Check 2 无引用规范断言.
 
 审计对象: sdd/contracts/contract-*.md
-引用目标: sdd/spec/*.md (SimRISC-00~12, DADAO-11~23, Toolchain-01, Machine-01/Kaiwu)
+引用目标: sdd/spec/*.md (SimRISC-00~12, DADAO-11~23, Toolchain-01/02, Machine-01/Kaiwu)
 
-Check 1: 每个 [SimRISC-XX §...] / [DADAO-XX §...] / [Toolchain-01 §...] /
+Check 1: 每个 [SimRISC-XX §...] / [DADAO-XX §...] / [Toolchain-01/02 §...] /
          [Machine-01 §...] / [Kaiwu §...] 可解析到 sdd/spec/ 真实内容。
          前缀集按**现场实际出现**的册登记（ISS-521：非 SimRISC 册同样纳入；
          DADAO-11~23 早已在册，缺口为 `Kaiwu` 与 `Machine-01` 同册两码）。
@@ -76,6 +76,7 @@ SPEC_PREFIX_MAP = {
     "DADAO-23":   "DADAO-23-HBI-超管系统二进制接口.md",
     # v5 自定册: 与 SimRISC-/DADAO- 同等校验（此前缺席 ⇒ 引用不可见）。
     "Toolchain-01": "Toolchain-01-汇编语言.md",
+    "Toolchain-02": "Toolchain-02-工具链约定.md",
     "Machine-01":   "Kaiwu-测试机运行环境.md",
     # ISS-521: 同一册的现场引用码是 `Kaiwu`（`sdd/spec/README.md` 册名），与
     # `Machine-01` 并存；此前不在前缀集 ⇒ 该册标题型引用不校章号。

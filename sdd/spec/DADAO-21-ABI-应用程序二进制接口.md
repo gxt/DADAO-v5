@@ -107,6 +107,9 @@ DADAO 采用大端序（big-endian），多字节数据的最高有效字节存�
 |                   | `any-type (*)()`      | 8         | 8         | unsigned octa     |
 | Floating-point    | `float`               | 4         | 4         | single(IEEE-754)  |
 |                   | `double`              | 8         | 8         | double(IEEE-754)  |
+|                   | `long double`         | 16        | 16        | binary128(IEEE-754) |
+
+`long double` 为 IEEE 754-2008 binary128：`sizeof` = 16 字节、对齐 16 字节，`LDBL_MANT_DIG` = 113、`LDBL_MAX_EXP` = 16384、`DECIMAL_DIG` = 36；目标预定义宏 `__SIZEOF_LONG_DOUBLE__` = 16、`__LDBL_MANT_DIG__` = 113、`__LDBL_MAX_EXP__` = 16384。
 
 指向任何类型的空指针，即`NULL`，的值为`0`。
 
@@ -243,6 +246,10 @@ Dadao使用以下寄存器传送参数，当参数超过寄存器数量时，使
 - ≤ 64 字节：拆分为 1-8 个 8 字节块，放入 RD bank，**低地址块先入低号寄存器**（与 `ldm.o`/`stm.o` 寄存器号递增 = 地址递增一致）
 - > 64 字节：通过指针引用（caller 在栈上分配临时空间，callee 通过 RB bank 中的指针访问）
 
+**聚合寄存器槽位对齐**
+
+`alignof(T) > 8` 的聚合在 RD bank（通用聚合）或 RB bank（HPA）的参数槽中必须自偶号槽起：当前槽位为奇号时先跳过一个槽（该槽不承载本聚合）；所需槽位不足 ⇒ 整值走栈、不拆半。RF bank 中 16 字节值的偶号配对见「16 字节值：半字顺序与配对」。
+
 **16 字节值：半字顺序与配对**
 
 binary128 浮点、`__int128` / `unsigned __int128` 整数，以及大小恰为 16 字节、按上述规则归 RD 的聚合，均占**两个连续 8 字节槽**，遵循同一半字顺序：
@@ -275,6 +282,8 @@ binary128 浮点、`__int128` / `unsigned __int128` 整数，以及大小恰为 
 call 指令执行时 sp 必须 16 字节对齐（栈区起点 16 字节对齐；上段栈参数槽宽仍为 8 字节）。变参保存区每个保存槽 8 字节、按 8 字节槽宽排列（不要求 16 字节对齐）。
 
 16 字节值（binary128 浮点、`__int128` 整数、16 字节整数类聚合）占两个连续 8 字节栈槽，**16 字节对齐**（必要时跳过一个 8 字节槽位），**高半字在低地址**（与寄存器的偶-奇对同序，见 §聚合类型参数）。在 `call` 时 `sp` 16 字节对齐的前提下，栈上 16 字节值的**绝对地址无条件 16 字节对齐**。该参数所需两个槽位若超出所属 bank 的剩余槽位，则**整值使用栈传递、不拆半**，且不消耗该 bank 的槽位（其后参数仍按各 bank 独立计数继续分配）。
+
+`align > 8` 的聚合落入栈时按 `max(8, align)` 对齐（必要时跳过 8 字节槽位），大小按 `round_up(size, 8)`；其在 RD/RB 寄存器槽中的偶号起始规则见 §聚合类型参数。
 
 ### 3.3 可变参数：Variable Arguments
 
@@ -440,6 +449,7 @@ Kaiwu-Vast 的用户地址空间顶为 `TASK_SIZE`。本节的 `sp_top` 一律�
 
 ### 0.9.5（2026-12-03）
 
+- **（内容改，版本仍 0.9.5）**：补充 `long double` = IEEE 754-2008 binary128：基本类型表增 16 字节、16 字节对齐行，规范化值 `LDBL_MANT_DIG` = 113、`LDBL_MAX_EXP` = 16384、`DECIMAL_DIG` = 36，目标预定义 `__SIZEOF_LONG_DOUBLE__` = 16、`__LDBL_MANT_DIG__` = 113、`__LDBL_MAX_EXP__` = 16384；补充 `alignof(T) > 8` 的通用聚合与 HPA 在 RD/RB 参数槽中自偶号槽起（当前为奇号时跳过奇号槽）的规则，栈上按 `max(8, align)` 对齐、大小按 8 字节向上取整。
 - **（内容改，版本仍 0.9.5）**：扩展进程初始上下文为进程与线程初始上下文——线程栈分配器在栈顶 `sp_top` 下方保留 64 KiB `[sp_top - 0x10000, sp_top)` 作为该线程 MemRAS（可读写、随 `sp_top` 随机化移动），线程栈数据/`func`/`arg`/TCB/TLS/guard 等不得与 MemRAS 重叠；带新栈 `CLONE_THREAD` 线程按 `sp_top = newsp + 0x10010`（`__clone` 在 MemRAS 之下预留 16 字节 `func`/`arg` 槽）初始化 `ra0`（`RACNT = 0`、`MRPTR = sp_top - 8`、`ra0[63:54] = 0`、`sp_top - 8` 槽为 0）与 `ra1`–`ra63` 全 0；libc/线程栈分配器负责分配映射 MemRAS，内核/模拟器 `clone` 路径负责初始化子线程 `ra`；fork 与不带新栈或非 `CLONE_THREAD` 的 `clone` 仍复制/继承父 `ra`。
 - **（内容改，版本仍 0.9.5）**：明确线程栈最小尺寸与可用栈——栈顶 64 KiB 为 MemRAS（不属可用栈），最小可用栈 `PTHREAD_STACK_MIN` = 64 KiB（普通页大小），`sysconf(_SC_THREAD_STACK_MIN)` 返回 64 KiB；默认/带 guard 分配在可用栈之外另加 64 KiB MemRAS 与元数据/guard；`pthread_attr_setstack`/`pthread_create` 自定义整块栈含 MemRAS，要求至少 128 KiB（`0x20000`）且 `sp_top = addr + size` 16 字节对齐（可用栈 `size - 0x10000`），否则 `EINVAL`。
 - 与 AEE 同步版本号（互锁组一致）。

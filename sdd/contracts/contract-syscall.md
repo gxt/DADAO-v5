@@ -4,7 +4,7 @@
 >
 > **v5 扩展**：§8–§11（`umon`/`jmon`/`smon` 入口与分工、errno 边界、`rb3=rbtp`、`lr/sc` 原子性前提）**不在 `DADAO-21` 正文内**，按 `DADAO-12/13/23`、`SimRISC-00/12`、`Kaiwu` 与 `ADR-0025` 归一化；其变更记录见 §12，版本号不随之变动（`check-spec-drift` 要求合约版本 == 上游册版本）。
 >
-> **来源**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.5）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`sdd/spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**内核侧**另引 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`sdd/spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`sdd/spec/SimRISC-00-指令系统设计.md §3.1`、`sdd/spec/SimRISC-12-其它指令.md §1`、`sdd/spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`/`D7`）；端序与 ELF machine id 引用 `sdd/contracts/contract-abi.md`（§1.7）、`sdd/contracts/contract-elf.md`；TLS 模型分工引用 `sdd/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
+> **来源**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（0.9.5）§4 系统调用规范、§1 寄存器规范、§3.2 传参、§3.4 返回值；`sdd/spec/DADAO-22-SBI-主管系统二进制接口.md`（0.8.2）§1 调用约定、§2 用户态异常处理（umon / jmon）；**内核侧**另引 `sdd/spec/DADAO-12-SEE-主管系统运行环境.md`（§3.1 / §3.2 / §3.3 / §3.4 / §3.5 / §3.8 / §5.1 / §5.2 / §5.3 / §2.2.6）、`sdd/spec/DADAO-23-HBI-超管系统二进制接口.md §1–§3`、`sdd/spec/SimRISC-00-指令系统设计.md §3.1`、`sdd/spec/SimRISC-12-其它指令.md §1`、`sdd/spec/Kaiwu-测试机运行环境.md §1.2`；决策 `.tao/archive/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`/`D2`/`D6`）；端序与 ELF machine id 引用 `sdd/contracts/contract-abi.md`（§1.7）、`sdd/contracts/contract-elf.md`；TLS 模型分工引用 `sdd/contracts/contract-dynlink.md`（§2.4 / §7）。号表口径之**上游参照** = Linux 内核 `7.2.10`（**内容溯源，非执行依赖**，锁定见 §1.2）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][ADR-0025]
 >
 > **版本基准**：版本头取 **ABI 册（0.9.5）** 为投影基准（syscall 的**寄存器约定本体**在 `DADAO-21 §4`）；SBI 册（0.7.1）为**入口 / 分发**参照；内核侧接口以 SEE / HEE / HBI 三册的寄存器与异常路由为**唯一真源**（本合约只归一化、不重定义）。[DADAO-21 §4. 系统调用规范][DADAO-22 §2. 用户态异常处理（umon / jmon）][DADAO-12 §5. 异常进入与异常退出]
 >
@@ -69,21 +69,22 @@
 
 ## §4 errno 约定（**已裁定**）
 
-- **用户裁定（2026-10-14，经主会话问答；用户原话 / 选项标签「A：`rd8` 负值（推荐）」）** ⇒ 错误以 **`rd8` 负值（`-errno`）** 承载（Linux 原生约定）；`rd1`/`rderrno` **不参与** syscall 错误路径；musl `__syscall_ret()` **零改**；与 §5 golden 对照同口径。候选 B（`rd1`）/ C（双写）**不采用**（下条保留作记录）。[ADR-0025 D7][用户裁定 2026-10-14]
+- **用户裁定（2026-10-14，经主会话问答；用户原话 / 选项标签「A：`rd8` 负值（推荐）」）** ⇒ 错误以 **`rd8` 负值（`-errno`）** 承载（Linux 原生约定）；`rd1`/`rderrno` **不参与** syscall 错误路径；musl `__syscall_ret()` **零改**。候选 B（`rd1`）/ C（双写）**不采用**（下条保留作记录）。[用户裁定 2026-10-14][spec-decision]
 - **上游 spec 的现状（事实）**：`DADAO-21 §4` 只规定返回值放 `rd8`，**未**规定错误码承载寄存器；`DADAO-21 §1` 定义 `rd1` = `rderrno`（`error number`），但 spec **未**把它与 syscall 错误路径关联。[DADAO-21 §4. 系统调用规范][DADAO-21 §1. 寄存器规范]
-- **对照侧的约定（事实，外部独立证据）**：Linux 的错误约定是**返回寄存器承载 `-errno`**——musl 的 `__syscall_ret()` 判 `r > -4096UL ⇒ errno = -r, return -1`（来源：musl 上游 `src/internal/syscall_ret.c`，`https://git.musl-libc.org/cgit/musl/plain/src/internal/syscall_ret.c`，2026-10-14 取回）；QEMU 的 RISC-V 用户态亦把负值写回参数 0 寄存器（证据：`qemu` 组件 `linux-user/riscv/cpu_loop.c` 内 `env->gpr[xA0] = ret`，`ret` 取自 `do_syscall()` 的负 errno）。[ADR-0025 D7]
-- **候选口径（三选一；2026-10-14 已定取 **A**，B/C 记录备查）**：[ADR-0025][用户裁定 2026-10-14]
-  - **A（Linux 原生）＝ 已裁定采用**：错误以 `rd8` **负值（`-errno`）** 承载；`rd1`/`rderrno` 不参与 syscall 错误路径。代价最小：musl `__syscall_ret` 零改；与 §5 golden 对照同口径。
-  - **B（DADAO 原生）**：错误码写 `rd1`（`rderrno`），`rd8` 语义另定（如成功值 / `-1`）。需改 musl 侧错误检查（读 `rd1`），并与 golden 对照产生**结构性差异**。
+- **外部参照的约定（事实，外部独立证据）**：Linux 的错误约定是**返回寄存器承载 `-errno`**——musl 的 `__syscall_ret()` 判 `r > -4096UL ⇒ errno = -r, return -1`（来源：musl 上游 `src/internal/syscall_ret.c`，`https://git.musl-libc.org/cgit/musl/plain/src/internal/syscall_ret.c`，2026-10-14 取回）；QEMU 的 RISC-V 用户态亦把负值写回参数 0 寄存器（证据：`qemu` 组件 `linux-user/riscv/cpu_loop.c` 内 `env->gpr[xA0] = ret`，`ret` 取自 `do_syscall()` 的负 errno）。[用户裁定 2026-10-14]
+- **候选口径（三选一；2026-10-14 已定取 **A**，B/C 记录备查）**：[用户裁定 2026-10-14]
+  - **A（Linux 原生）＝ 已裁定采用**：错误以 `rd8` **负值（`-errno`）** 承载；`rd1`/`rderrno` 不参与 syscall 错误路径。代价最小：musl `__syscall_ret` 零改。
+  - **B（DADAO 原生）**：错误码写 `rd1`（`rderrno`），`rd8` 语义另定（如成功值 / `-1`）。需改 musl 侧错误检查（读 `rd1`）。
   - **C（双写）**：同时写 `rd8`（负值）与 `rd1`。冗余但两套消费者皆可读；需在契约冻结后逐处同步。
-- **消解**：本节裁定**消解 §7 #1**（errno 载体）；实现侧（`musl` 端口 / `linux-user`）按 **A（`rd8` 负值）** 实现，**不得**自选 B/C。[ADR-0025 D7][用户裁定 2026-10-14]
+- **消解**：本节裁定**消解 §7 #1**（errno 载体）；实现侧（`musl` 端口 / `linux-user`）按 **A（`rd8` 负值）** 实现，**不得**自选 B/C。[用户裁定 2026-10-14]
 
 ## §5 独立 oracle 口径（不从实现反推）
 
-- **期望值来源（判据顺序）**：① 上游 spec（`DADAO-21 §4` / `DADAO-22 §2`）与 Linux 语义（号表按 §1.2 锁定来源；errno 按 §4 裁定后口径）；② **RISC-V + musl 的 golden 对照**（同程序跑对照面）；③ 对照边界项（端序 / `long double` / `fenv` / UB / 实现定义）按既有 `[spec-decision]` 登记为「非判据真源」。[ADR-0025 D7]
-- **禁止**：**不得**从 v5 自身实现反推期望值——`qemu` 的 DADAO 端口/补丁、`musl` 的 DADAO 端口、本仓工具的输出均不得作期望值来源；期望值须独立派生自 ①/②。[ADR-0025 D7][spec-decision]
-- **口径与对照面的关系**：号表沿用 RISC-V 编号（§1.1）正是为让 golden 对照**逐号可比**——对照面与 DADAO 同号，差异可归因到实现而非号表。[ADR-0025 D1][ADR-0025 D7]
-- **归属**：具体对照 harness / 判据 / 回归门控 = **P4**（`ADR-0025 D6` 顺序「契约 → musl → 动态 → linux-user」之末）；本合约只钉口径与禁止项。[ADR-0025 D6]
+- **期望值来源（判据顺序）**：① 上游 spec（`DADAO-21 §4` / `DADAO-22 §2`）与 Linux 语义（号表按 §1.2 锁定来源；errno 按 §4 裁定后口径）；② **三套大型测试（`embench-iot` / `libc-test` / `llvm-test-suite`）自带 oracle**——上游参考输出、用例自身退出码、musl 自带 test；③ 对照边界项（端序 / `long double` / `fenv` / UB / 实现定义）按既有 `[spec-decision]` 登记为「非判据真源」。[用户裁定 2026-10-18]
+- **跨 ISA 对照不作**：RISC-V 交叉对照**不作**（原 P4 不作）；不得将跨 ISA 对照列为判据；期望值由上述三套大型测试自带 oracle 承担。[用户裁定 2026-10-18]
+- **禁止**：**不得**从 v5 自身实现反推期望值——`qemu` 的 DADAO 端口/补丁、`musl` 的 DADAO 端口、本仓工具的输出均不得作期望值来源；期望值须独立派生自 ①/②。[spec-decision]
+- **号表沿用与对照判据的边界**：号表沿用 RISC-V 编号（§1.1）是号表来源，不构成跨 ISA 对照判据。[ADR-0025 D1]
+- **归属**：具体测试驱动 / 判据 / 回归门控由三套大型测试驱动承担；原 P4 **不作**（`ADR-0025 D6` 顺序「契约 → musl → 动态 → linux-user」之末）；本合约只钉口径与禁止项。[ADR-0025 D6][用户裁定 2026-10-18]
 
 ## §6 QEMU user-mode 角色与范围外边界
 
@@ -99,7 +100,7 @@
 
 | # | 项 | 状态 | 归属 / 指针 |
 |---|----|------|------------|
-| 1 | errno 载体（`rd8` 负值 / `rd1` rderrno / 双写） | **已裁定**：A（`rd8` 负值）〔2026-10-14〕 | §4；`ADR-0025 D7` [ADR-0025 D7] |
+| 1 | errno 载体（`rd8` 负值 / `rd1` rderrno / 双写） | **已裁定**：A（`rd8` 负值）〔2026-10-14〕 | §4；用户裁定 2026-10-14 |
 | 2 | DADAO 是否另设 arch-specific 私有号 | **已裁定**：不另设，沿用 RISC-V arch-specific〔2026-10-14〕 | §1.3；`ADR-0025 D1` [ADR-0025 D1] |
 | 3 | `AUDIT_ARCH_*` 取值端序位（`__AUDIT_ARCH_LE` vs 大端） | **已裁定**：`AUDIT_ARCH_DADAO` = `EM_DADAO`\|`AUDIT_ARCH_64BIT`（BE，64 位），不带 `__AUDIT_ARCH_LE`〔2026-10-14〕 | §1.3；`ADR-0003 D1` [ADR-0003 D1] |
 | 4 | 号表快照对应的**上游内核版本** | **已锁定**：内核 `7.2.10`（身份 = git commit `7b20d05f…`；与快照 uapi 逐字节相同 / 号表 0 冲突，见 §1.2） | 本合约 §1.2；pin 承载 [ADR-0025 D1] |
@@ -129,7 +130,7 @@
 - **未支持 / 参数错**：不支持的系统调用返回 **`-ENOSYS`**，参数错误返回对应 **`-EINVAL`** 等负值；两者都是 `-errno` 形态、走 `rd8`。[contract-syscall §4][DADAO-21 §4. 系统调用规范]
 - **不用 `rd1`**：不得用 `rd1`（`rderrno`）承载 syscall 错误，也不得与 `rd8` 双写；`rd1` 的 spec 语义与 syscall 错误路径无关（§4 已裁定 A）。[contract-syscall §4][DADAO-21 §1. 寄存器规范]
 - **可见返回寄存器**：用户态只从 `rd8` 取 syscall 结果；指针返回值仍按 `rb8` 的既有 ABI 规则（`DADAO-21 §返回值`），但 **syscall 的标量结果不放 `rb8`**。[DADAO-21 §返回值][contract-syscall §3]
-- **与 §4 的关系**：本节只补边界与内核侧责任，§4 的 A 口径（错误 = `rd8` 负值；`rd1` 不参与）**不变**。[contract-syscall §4][ADR-0025 D7]
+- **与 §4 的关系**：本节只补边界与内核侧责任，§4 的 A 口径（错误 = `rd8` 负值；`rd1` 不参与）**不变**。[contract-syscall §4]
 
 ## §10 TLS（`rb3 = rbtp`）
 
@@ -154,6 +155,7 @@
 
 ## §12 变更记录（v5 扩展；不改版本号）
 
+- **（内容改，版本仍 0.9.5）**：§4/§5/§7/附录按 2026-10-18 裁定改写——删除 RISC-V 交叉对照判据，跨 ISA 交叉对照不作（原 P4 不作）；oracle 由三套大型测试（`embench-iot` / `libc-test` / `llvm-test-suite`）自带（上游参考输出 / 用例自身退出码 / musl 自带 test）承担；沿用 errno `rd8` 负值口径与号表沿用 RISC-V 编号口径。
 - **0.8.2 + `escape` 返回地址改 `cg5 rc3`（2026-12-02，`ADR-0065`）**：随 SEE `cg5` 现场重排，返回地址由 `cg5 rc2` 改为 `cg5 rc3`（`rc2` 改为 escape intr mask）；§1/§2 的「返回前写 `rc3`」与 §8 的 `umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §5.4 异常退出流程][DADAO-22 §1. 调用约定][ADR-0065 D3]
 
 - **0.8.0 + cg5 重排与 `escape cfxHA` 返程（2026-11-26）**：§8 的 cg5 现场字段由 6 项改为入口记录 4 项 + cause 2 项 + 出口意图 4 项；`escape` 返回改为 `escape cfxha`（`cg5 rc10` 为返回地址，返回 `trap` 下一条前先写为 `excp_cause_ip + 4`）；`umon`/`hmon` 返程描述同步。版本号仍随 ABI 册 `DADAO-21` 为 **0.9.2**（`check-spec-drift` 不变量）。[DADAO-12 §3.5 cg4 - 同步异常现场寄存器][DADAO-12 §5.1 指令行为说明][DADAO-22 §1. 调用约定]
@@ -174,11 +176,11 @@
 | §1.3 | arch-specific 号段（沿用 RISC-V，不另设）；audit 标识 ≠ syscall 号段；`AUDIT_ARCH_DADAO` = BE64 | `ADR-0025 D1`；`ADR-0003 D1`；用户裁定 2026-10-14；Linux 内核 uapi（内容溯源） |
 | §2 | 入口 `trap cfxha, immu18` / `escape`；`umon`/`jmon` 分发 | `DADAO-21-ABI §4`；`DADAO-22-SBI §1`/`§2` |
 | §3 | 参数 `rd16–31`/`rb16–31`/`rf16–31`、返回 `rd8`、提升与溢出（caller 扩展 = `ADR-0018 C4`） | `DADAO-21-ABI §3.2.1`/`§3.2.2`/`§3.2.4`/`§4`；`DADAO-22-SBI §2`；`ADR-0018 C4` |
-| §4 | errno 载体 = `rd8` 负值（A，2026-10-14 已裁定）；musl/Linux 负值约定（对照证据） | `DADAO-21-ABI §4`/`§1`；musl 上游 `syscall_ret.c`；`ADR-0025 D7`；用户裁定 2026-10-14 |
-| §5 | 独立 oracle：期望值来源与禁止项；golden = RISC-V+musl | `ADR-0025 D1`/`D6`/`D7` |
+| §4 | errno 载体 = `rd8` 负值（A，2026-10-14 已裁定）；musl/Linux 负值约定（外部参照） | `DADAO-21-ABI §4`/`§1`；musl 上游 `syscall_ret.c`；用户裁定 2026-10-14 |
+| §5 | 独立 oracle：期望值来源与禁止项；三套大型测试自带 oracle（跨 ISA 对照不作） | `DADAO-21`/`DADAO-22`；用户裁定 2026-10-18 |
 | §6 | QEMU user-mode 角色 / 边界；停机协议不混用；范围外；注记指针 | `DADAO-12 §5`；`ADR-0025 D2`/`D6`；`ADR-0004 D3`；`ADR-0020 D8` |
 | §8 | 内核侧入口：`umon` 入口 / 自帧返回、cg0 与 cg2 分工、cg5 现场、`smon` 同步异常、`hmon`/HBI 指针、同 cfx 嵌套、固件放行 vs 内核自配、`immu18` 合约内推导 | `DADAO-12 §3.1`/`§3.2`/`§3.3`/`§3.4`/`§3.6`/`§3.7`/`§5.1`/`§5.2`/`§5.3`/`§2.2.6`；`DADAO-22 §1`/`§2`；`DADAO-23 §1`/`§2`/`§3`；`SimRISC-00 §3.1`；`Kaiwu §1.2`；用户裁定 2026-11-13 |
-| §9 | errno `[-4095, -1]`、内部重启码不外泄、`-ENOSYS`、不用 `rd1`、结果只走 `rd8` | `contract-syscall §3`/`§4`；`DADAO-21 §1`/`§4`/`§返回值`；musl `syscall_ret.c`；Linux `errno.h`；`ADR-0025 D7` |
+| §9 | errno `[-4095, -1]`、内部重启码不外泄、`-ENOSYS`、不用 `rd1`、结果只走 `rd8` | `contract-syscall §3`/`§4`；`DADAO-21 §1`/`§4`/`§返回值`；musl `syscall_ret.c`；Linux `errno.h` |
 | §10 | `rb3 = rbtp` 的内核侧责任；`clone` SETTLS / 双返回归 musl wrapper / 子入口 `rd8 = 0`；`execve` 清零由 musl 校准；`initial-exec` / `local-exec` 分工 | `DADAO-21 §1.2`；`contract-abi §1.3`/`§4.5`；`contract-dynlink §2.4`/`§7`；Linux `clone(2)`；musl `ldso/dynlink.c`；`ADR-0025 D5`；用户裁定 2026-11-13 |
 | §11 | 原子性：`lr`/`sc` 基线不重抄、`futex` 无丢唤醒、`clone` 原子可见、不定义 TLB / cache / 多 hart | `SimRISC-12 §1`；Linux `futex(2)`；`contract-syscall §10`；`ADR-0025 D6` |
 | §12 | 变更记录（v5 扩展口径；版本号随 ABI 册不动） | `DADAO-21 §4`；`ISS-423`；用户裁定 2026-11-13 |

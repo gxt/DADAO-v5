@@ -50,6 +50,7 @@ SPEC_PREFIX_TO_COMPONENT = {
     "DADAO-22":   "SEE / SBI",
     "DADAO-23":   "HEE / HBI",
     "Toolchain-01": "Toolchain",
+    "Toolchain-02": "Toolchain-02",
     "Machine-01":  "Machine",
 }
 
@@ -75,6 +76,7 @@ SPEC_PREFIX_TO_FILENAME = {
     "DADAO-22":   "DADAO-22-SBI-主管系统二进制接口.md",
     "DADAO-23":   "DADAO-23-HBI-超管系统二进制接口.md",
     "Toolchain-01": "Toolchain-01-汇编语言.md",
+    "Toolchain-02": "Toolchain-02-工具链约定.md",
     "Machine-01":  "Kaiwu-测试机运行环境.md",
 }
 

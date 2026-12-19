@@ -1,6 +1,6 @@
 # 动态链接 ABI 合约（：无内核的 Linux 用户态栈）
 
-> **来源**：决策 `.tao/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`–`D7`）、`.tao/archive/adr/adr-0019-dadao-relocation-types.md`（`ADR-0019`，Accepted，`D1`–`D10`）、`.tao/archive/adr/adr-0021-ldst-symbol-reloc.md`（`ADR-0021`，Accepted，`D1`–`D3`）、`.tao/archive/adr/adr-0003-object-abi.md`（`ADR-0003`，Accepted，`D1`/`D5`）；上游 spec **只作指针**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（§寄存器规范 / §函数调用规范 / §数据表示）；v5 合约：`sdd/contracts/contract-elf.md`（§1 头字段、§2–§4 重定位、§5–§6 加载）、`sdd/contracts/contract-abi.md`（§1 寄存器角色与基础数据布局、§2 栈与调用）、`sdd/contracts/contract-isa.md`（§1.3.2 `rb0`、§1.5 地址模型）；并列契约 `sdd/contracts/contract-syscall.md`（P0 契约①）。**类型集/公式/语义、`PT_INTERP` 命名、Hash、版本·`DT_RELR`、GOT·TP、绑定时机、越界策略** 已由**用户 2026-10-14 逐条确认**（渠道 = 经主会话问答；见 §9 裁定清单）；**2026-10-16 曾增补的 `R_DADAO_REL32`（`14`）/`R_DADAO_NUM`（`15`）与 GOT·PLT 形态（源 = `ADR-0028`）已随用户同日改线裁定撤回**——`ADR-0028` 转 `Superseded`，本册 GOT 远距离取址通道 / PLT 条目形态**当时标「待后继 ADR 定」**（`NUM` 回 `14`；见 §2.2 / §3 / §4.3 / §4.4 / §10④）——**后继 ADR = `ADR-0029`（`Accepted`）已定** ✓：通道 = `R_DADAO_PCREL_HI`/`PCREL_LO` 配对（`aip.si` + `ld.o`）、PLT = **3 条 / 12 B**（§2.2 / §3 / §10④ 已同步订正）。
+> **来源**：决策 `.tao/archive/adr/adr-0025-m8-scope-linux-compat.md`（`ADR-0025`，Accepted，`D1`–`D6`）、`.tao/archive/adr/adr-0019-dadao-relocation-types.md`（`ADR-0019`，Accepted，`D1`–`D10`）、`.tao/archive/adr/adr-0021-ldst-symbol-reloc.md`（`ADR-0021`，Accepted，`D1`–`D3`）、`.tao/archive/adr/adr-0003-object-abi.md`（`ADR-0003`，Accepted，`D1`/`D5`）；上游 spec **只作指针**：`sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（§寄存器规范 / §函数调用规范 / §数据表示）；v5 合约：`sdd/contracts/contract-elf.md`（§1 头字段、§2–§4 重定位、§5–§6 加载）、`sdd/contracts/contract-abi.md`（§1 寄存器角色与基础数据布局、§2 栈与调用）、`sdd/contracts/contract-isa.md`（§1.3.2 `rb0`、§1.5 地址模型）；并列契约 `sdd/contracts/contract-syscall.md`（P0 契约①）。**类型集/公式/语义、`PT_INTERP` 命名、Hash、版本·`DT_RELR`、GOT·TP、绑定时机、越界策略** 已由**用户 2026-10-14 逐条确认**（渠道 = 经主会话问答；见 §9 裁定清单）；**2026-10-16 曾增补的 `R_DADAO_REL32`（`14`）/`R_DADAO_NUM`（`15`）与 GOT·PLT 形态（源 = `ADR-0028`）已随用户同日改线裁定撤回**——`ADR-0028` 转 `Superseded`，本册 GOT 远距离取址通道 / PLT 条目形态**当时标「待后继 ADR 定」**（`NUM` 回 `14`；见 §2.2 / §3 / §4.3 / §4.4 / §10④）——**后继 ADR = `ADR-0029`（`Accepted`）已定** ✓：通道 = `R_DADAO_PCREL_HI`/`PCREL_LO` 配对（`aip.si` + `ld.o`）、PLT = **3 条 / 12 B**（§2.2 / §3 / §10④ 已同步订正）。
 >
 > **范围**：P0 契约②——动态链接 ABI 的 v5 口径：角色与口径（§1）、PIC/PIE 与地址无关模型（§2）、GOT/PLT（§3）、动态重定位（§4）、动态段与符号表（§5）、`PT_INTERP` 与启动 auxv（§6）、TLS（§7）、独立 oracle 口径（§8）、裁定清单（§9，已定）、失败与越界策略（§10）。
 >
@@ -29,7 +29,7 @@
 
 - `ld.so` **不得**自写（`D3` 已否「自写 `ld.so`」）；实现侧**不得**以自写 loader 替代 musl ldso。[ADR-0025 D3]
 - QEMU user-mode 属 **P3**（`D6` 顺序「契约 → musl → 动态 → linux-user」之第三步），其实现**须遵循本合约**。[ADR-0025 D6]
-- **边界**：P3 实现（`linux-user` 转发/装载）**不得**充当 §8 的期望值来源。[ADR-0025 D7]
+- **边界**：P3 实现（`linux-user` 转发/装载）**不得**充当 §8 的期望值来源。[spec-decision]
 
 ### §1.3 来源分层与外部权威出处（可核）
 
@@ -220,7 +220,7 @@
 
 ### §6.6 边界
 
-- QEMU user-mode 属 **P3**；其实现**须**遵循本合约（§6.2–§6.5），且**不得**充当 §8 的期望值来源。[ADR-0025 D6][ADR-0025 D7]
+- QEMU user-mode 属 **P3**；其实现**须**遵循本合约（§6.2–§6.5），且**不得**充当 §8 的期望值来源。[ADR-0025 D6][spec-decision]
 - 「谁扮演内核 / 加载器侧」的**唯一**承担者是 QEMU user-mode；本合约**不**引入内核目标、**不**定义内核侧接口。[ADR-0025 D2]
 
 ---
@@ -237,10 +237,11 @@
 
 ## §8 独立 oracle 口径（不从实现反推）
 
-- **期望值来源（判据顺序）**：① **ELF gABI / System V ABI** 的通用语义（记录布局、公式、`DT_*` / `AT_*` 标签、Hash 结构）；② **musl `ldso` 行为**（版本锁定 v1.2.6，见 §1.3；只读参照）；③ **RISC-V + musl golden 对照**（同一程序跑对照面，`ADR-0025 D7`）。[ADR-0025 D7][外部权威 ELF gABI 第 4/5 章][外部权威 musl `ldso/dynlink.c`]
-- **禁止**：**不得**从 v5 自身实现反推期望值——`llvm-project` 的 DADAO 后端/补丁、LLD、`qemu` 的 DADAO 端口/补丁、`linux-user`（§6.6）、本仓工具的输出**均不得**作期望值来源；期望值须独立派生自 ①/②/③。[ADR-0025 D7][spec-decision]
-- **对照边界项**（端序、`long double`、`fenv`、UB、实现定义项等）按既有 `[spec-decision]` 登记为「**非判据真源**」，不据此判红。[ADR-0025 D7]
-- **归属**：具体对照 harness / 判据 / 回归门控 = **P4**（`D6` 顺序之末）；本合约只钉口径与禁止项。[ADR-0025 D6]
+- **期望值来源（判据顺序）**：① **ELF gABI / System V ABI** 的通用语义（记录布局、公式、`DT_*` / `AT_*` 标签、Hash 结构）；② **musl `ldso` 行为**（版本锁定 v1.2.6，见 §1.3；只读参照）；③ **三套大型测试（`embench-iot` / `libc-test` / `llvm-test-suite`）自带 oracle**——上游参考输出、用例自身退出码、musl 自带 test。[用户裁定 2026-10-18][外部权威 ELF gABI 第 4/5 章][外部权威 musl `ldso/dynlink.c`]
+- **跨 ISA 对照不作**：RISC-V 交叉对照**不作**（原 P4 不作）；不得将跨 ISA 对照列为判据；期望值由上述三套大型测试自带 oracle 承担。[用户裁定 2026-10-18][spec-decision]
+- **禁止**：**不得**从 v5 自身实现反推期望值——`llvm-project` 的 DADAO 后端/补丁、LLD、`qemu` 的 DADAO 端口/补丁、`linux-user`（§6.6）、本仓工具的输出**均不得**作期望值来源；期望值须独立派生自 ①/②/③。[spec-decision]
+- **对照边界项**（端序、`long double`、`fenv`、UB、实现定义项等）按既有 `[spec-decision]` 登记为「**非判据真源**」，不据此判红。[spec-decision]
+- **归属**：具体测试驱动 / 判据 / 回归门控由三套大型测试驱动承担；原 P4 **不作**（`D6` 顺序之末）；本合约只钉口径与禁止项。[ADR-0025 D6][用户裁定 2026-10-18]
 
 ---
 
@@ -287,7 +288,7 @@
 | 本合约 § | 内容 | 来源 |
 |----------|------|------|
 | §1.1 | 无内核目标；只覆盖用户态可见语义 | `ADR-0025 D2` |
-| §1.2 | 角色分工（musl ldso / QEMU user-mode = 内核·加载器侧）；边界 | `ADR-0025 D2`/`D3`/`D6`/`D7` |
+| §1.2 | 角色分工（musl ldso / QEMU user-mode = 内核·加载器侧）；边界 | `ADR-0025 D2`/`D3`/`D6` |
 | §1.3 | 来源四分层；外部权威出处（gABI / musl / qemu，可核） | 外部权威（gABI 第4/5章、musl v1.2.6、qemu `c3d48b7d…`）；`ADR-0025 D3` |
 | §1.4 | 术语与公式符号（`S`/`A`/`P`/`B`） | `ADR-0019 D3`；gABI 第 5 章 |
 | §2.1 | `rb0`/`rb2`/`rbtp` 角色；48 位地址 | `DADAO-21 §寄存器规范 §RB寄存器`；`SimRISC-00 §基址寄存器`；`contract-isa.md §1.5`；`contract-abi.md §4.5`；`ADR-0015 D1` |
@@ -306,8 +307,8 @@
 | §6.3 | 注入者 = QEMU user-mode；`create_elf_tables` / `load_elf_interp` / `AT_BASE` | `ADR-0025 D2`/`D6`；qemu `linux-user/elfload.c` |
 | §6.4 | 解释器路径解析（guest-root 前缀） | `ADR-0025 D2`/`D6`；qemu `linux-user/main.c` / `elfload.c` |
 | §6.5 | 入口栈向量；SP/8B 对齐；`rb2`(FP)/`rbtp` 初值（**已定**：无 GP；TP 归 arch 宏） | musl `ldso/dlstart.c`；qemu `linux-user/elfload.c`；`contract-abi.md §2.1`；`DADAO-21 §函数调用规范 §The Stack Frame`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
-| §6.6 | P3 边界；不得作 oracle；不引入内核目标 | `ADR-0025 D2`/`D6`/`D7` |
+| §6.6 | P3 边界；不得作 oracle；不引入内核目标 | `ADR-0025 D2`/`D6`；用户裁定 2026-10-18 |
 | §7 | TLS **已定纳入**（4 个 TLS 类）；TP 方向 / 偏置归 musl arch 宏（依赖记录） | `ADR-0025 D5`；musl `reloc.h`；`DADAO-21 §寄存器规范 §RB寄存器`；`contract-abi.md §4.5`；`ADR-0019 D10`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
-| §8 | oracle 口径与禁止项；P4 归属 | `ADR-0025 D6`/`D7`；`ADR-0026 D8`；gABI；musl |
+| §8 | oracle 口径与禁止项；三套大型测试自带 oracle（跨 ISA 对照不作）；P4 不作 | `ADR-0025 D6`；`ADR-0026 D8`；gABI；musl；用户裁定 2026-10-18 |
 | §9 | **裁定清单（已定）**与历史 / 落纸规则（裁定 5 修订为仅 GNU hash） | `ADR-0025`；`ADR-0026 D3`；`ADR-0019 D10`；`[spec-decision]`（用户 2026-10-14 逐条确认） |
 | §10 | **失败与越界策略**（48 位约束 / 未支持类型 / 补码越界 / lld 侧 / 分层；`REL32` 通道增补 2026-10-16 **已撤回**） | `ADR-0026 D7`；`ADR-0019 D6`/`D7`；`ADR-0021 D3`；`contract-isa.md §1.5`；`[spec-decision]`（用户 2026-10-14 逐条确认） |

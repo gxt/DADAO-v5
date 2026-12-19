@@ -5,13 +5,14 @@
 判据：
 - **A（失效）**：`Deprecated` / `Superseded` / 决策对象已删除或与现行 spec 冲突不再有效。
 - **B（spec 已覆盖语义）**：决策正文的规范性语义已完整落入 `sdd/spec/` 及其派生契约/规范正文，ADR 只剩历史理由与背景。
-- **保留**：仍承载 spec 未覆盖的活跃决策（流程/工具/架构/实现取舍或 `Proposed` 未决项）；边界项按保守原则保留。
+- **保留**：仍承载 spec 未覆盖的活跃决策（流程/工具/架构/实现取舍或 `Proposed` 未决项）。
 
-## 1. 已归档（36 份）
+## 1. 已归档（41 份）
 
 | 文件 | 判据 | 一句理由 | 依据（spec / 契约） |
 | --- | --- | --- | --- |
 | `adr-0003-object-abi.md` | B | ELF 头字段、段对齐、VA=PA 与 artifact pipeline 已由契约完整投影 | `sdd/contracts/contract-elf.md` |
+| `adr-0004-test-machine.md` | B | 上电复位状态已迁入测试机规范；其余旧几何/exit-port/测试模板为历史内容（现行语义已入测试机规范与契约） | `sdd/spec/Kaiwu-测试机运行环境.md`（上电复位状态）、`sdd/contracts/contract-elf.md` |
 | `adr-0011-exit-port-halt.md` | A | exit-port 已由 `SYS_EXIT` 取代、设备已删除，决策对象失效 | `sdd/spec/Kaiwu-测试机运行环境.md`（停机/退出） |
 | `adr-0012-simrisc-0.5.4-update.md` | B | 文档分类、编码字段与各项 ISA/寄存器语义已入 SimRISC 各册、数据与契约 | `sdd/spec/SimRISC-00`…`SimRISC-12`、`sdd/data/opcodes.yaml`、`sdd/process/Process-06-*` |
 | `adr-0013-assembly-syntax.md` | B | 汇编语法、注释符、立即数单位、字段命名与伪指令集已入 Toolchain-01 | `sdd/spec/Toolchain-01-汇编语言.md` |
@@ -21,9 +22,12 @@
 | `adr-0019-dadao-relocation-types.md` | B | 重定位类型集、公式、溢出/未定义弱与动态类型编号已入契约 | `sdd/contracts/contract-elf.md`、`sdd/contracts/contract-dynlink.md` |
 | `adr-0020-see-semihosting.md` | B | SEE/HEE 运行环境与 semihosting 决策已入测试机/SEE 规范与契约（判定由 0038 修订） | `sdd/spec/Kaiwu-测试机运行环境.md`、`sdd/spec/DADAO-12-*`、`sdd/contracts/contract-see.md`、`sdd/contracts/contract-semihosting.md` |
 | `adr-0021-ldst-symbol-reloc.md` | B | `ld/st` 符号偏移重定位体系与越界策略已入契约 | `sdd/contracts/contract-elf.md`、`sdd/contracts/contract-dynlink.md` |
+| `adr-0025-m8-scope-linux-compat.md` | B | syscall 映射/动态链接口径已入契约；musl 与 picolibc 并存约定迁入知识库；跨 ISA 对照判据已撤回；路线章程为历史记录 | `sdd/contracts/contract-syscall.md`、`sdd/contracts/contract-dynlink.md`、`.tao/knowledge/MEMORY.md`（musl 与 picolibc 并存） |
 | `adr-0026-dynamic-linking-behavior.md` | B | 动态链接行为口径已由动态链接契约覆盖；改线由 0029 承接 | `sdd/contracts/contract-dynlink.md` |
 | `adr-0028-got-plt-far-addressing.md` | A | `Superseded by ADR-0029`（`rela.si` 改线），REL32 方案已撤回 | `sdd/contracts/contract-dynlink.md` |
 | `adr-0029-rela-si-auipc-pairing.md` | B | `aip.si` 语义与 PCREL 配对/PLT 形态已入规范与契约 | `sdd/spec/SimRISC-00-指令系统设计.md`、`sdd/contracts/contract-elf.md`、`sdd/contracts/contract-dynlink.md` |
+| `adr-0030-long-double-binary128.md` | B | `long double` = binary128 的类型/尺寸/对齐/宏/常量与 16 字节传参口径已入 ABI 规范与契约；实现细节留工具链变更记录 | `sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`（基本类型、聚合类型参数）、`sdd/contracts/contract-abi.md` |
+| `adr-0031-varargs-abi.md` | B | 变参 ABI 与 `align > 8` 聚合偶号槽规则已入 ABI 规范/契约；工具链默认选项与退出开关已入工具链约定规范 | `sdd/spec/DADAO-21-ABI-应用程序二进制接口.md`、`sdd/contracts/contract-abi.md`、`sdd/spec/Toolchain-02-工具链约定.md` |
 | `adr-0032-isa-encoding-reallocation-ror.md` | B | `ext`/`shl` 编码再分配与 `rol` 新增已入规范、编码表与契约 | `sdd/spec/SimRISC-00-指令系统设计.md`、`sdd/spec/SimRISC-04-*`、`sdd/data/opcodes.yaml` |
 | `adr-0034-atomics-encoding.md` | B | `fence`/`lr`/`sc` 命名、编码、保留集与语义已入规范与编码表 | `sdd/spec/SimRISC-11-*`、`sdd/spec/SimRISC-12-*`、`sdd/data/opcodes.yaml` |
 | `adr-0035-clmul.md` | B | `clmul.o` 的形态、语义与编码已入规范与编码表 | `sdd/spec/SimRISC-04-*`、`sdd/spec/SimRISC-00-*`、`sdd/data/opcodes.yaml` |
@@ -38,6 +42,7 @@
 | `adr-0046-cfx-register-profile.md` | A | 状态 `Deprecated`（用户裁定废弃） | — |
 | `adr-0050-conversion-rounding-encoding.md` | B | 转换指令舍入方向编码、NX/NV 与工具链方向口径已入浮点规范与契约 | `sdd/spec/SimRISC-07-*`、`sdd/contracts/contract-fp.md` |
 | `adr-0051-linux-boot-abi.md` | B | Vast 固定 boot info、内存分区、装载与进入状态/失败语义已入测试机规范与启动契约 | `sdd/spec/Kaiwu-测试机运行环境.md`、`sdd/contracts/contract-linux-boot.md` |
+| `adr-0055-machine-name-kaiwu.md` | B | 四层命名边界、标识小写、版本不进名与无旧名别名约定已入工具链约定规范；改名迁移历史随档 | `sdd/spec/Toolchain-02-工具链约定.md`（命名约定） |
 | `adr-0056-cause-id-subcause-encoding.md` | B | cause 位图原语义已入 SEE 规范与契约；D2/D3/D4 由 0062 取代并落现行规范 | `sdd/spec/DADAO-12-*`、`sdd/contracts/contract-see.md` |
 | `adr-0057-gem5-timing-data-two-phase.md` | A | 用户裁定后为历史决策记录：旧时序 CPU、周期表钩子与两阶段 Timing 路径已退役 | —（现行口径见 `adr-0068` 与实现层文档） |
 | `adr-0059-user-async-delivery-preemption.md` | A | `Superseded by ADR-0060`：monitor-first 投递模型已作废，异步改 hart-first | `sdd/spec/DADAO-12-*` |
@@ -48,15 +53,14 @@
 | `adr-0065-entry-mask-and-cfx-frame-layout.md` | B | 进入即屏蔽、`cg4`/`cg5`/`cg15` 帧布局与 `escape` 语义已入规范与契约 | `sdd/spec/DADAO-12-*`、`sdd/contracts/contract-see.md`、`sdd/contracts/contract-syscall.md` |
 | `adr-0067-abi-0.9.5-stat64与int128.md` | B | ABI 0.9.5 的 `stat64`/类型宽度/对齐/枚举/`__int128` 与版本互锁已入 ABI 规范与契约 | `sdd/spec/DADAO-21-*`、`sdd/contracts/contract-abi.md`、`sdd/contracts/contract-syscall.md` |
 
-## 2. 保留在 `.tao/adr/`（35 份）
+## 2. 保留在 `.tao/adr/`（30 份）
 
-保留项承载 `sdd/spec/` 未覆盖的活跃决策/流程/工具/架构/实现取舍，或仍为 `Proposed`；边界项按保守原则保留（详见任务书「待裁定」）。
+保留项承载 `sdd/spec/` 未覆盖的活跃决策/流程/工具/架构/实现取舍，或仍为 `Proposed`。
 
 | 文件 | 保留理由 |
 | --- | --- |
 | `adr-0001-greenfield-rebuild.md` | 项目方向与重建原则（工程方向，非规范语义） |
 | `adr-0002-build-orchestration.md` | 构建编排/Make/持久镜像/补丁集形态（工具与流程） |
-| `adr-0004-test-machine.md` | 仍含未入 spec 的 M1 复位值全集、SBZ→ILLI、MMIO 访问矩阵等规范语义（部分几何/停机已由现行规范覆盖） |
 | `adr-0005-component-lock-multi-source.md` | 组件锁多源 schema 与获取策略（组件基线工具） |
 | `adr-0006-llvm-baseline.md` | LLVM 上游版本与 commit 锁定（外部基线） |
 | `adr-0007-dadao-target-registration.md` | LLVM target 的 CMake 注册通道（构建集成） |
@@ -68,10 +72,7 @@
 | `adr-0022-embench-upstream.md` | Embench 上游与 commit 锁定（测试语料基线） |
 | `adr-0023-picolibc-upstream.md` | picolibc 上游与 commit 锁定（组件基线） |
 | `adr-0024-chipyard-baseline.md` | Chipyard 基线与子模块快照（组件基线） |
-| `adr-0025-m8-scope-linux-compat.md` | M8 路线章程：musl/picolibc 并存、阶段顺序、golden 对照撤回等非规范取舍（边界项） |
 | `adr-0027-compiler-rt-builtins.md` | compiler-rt builtins 范围/形态/归属策略（工具链政策） |
-| `adr-0030-long-double-binary128.md` | ABI 语义虽已入 spec，但 compiler-rt 软浮点、musl 常量、QEMU 零改动与排期等实现决策未入 spec（边界项） |
-| `adr-0031-varargs-abi.md` | ABI 主体虽已入 spec，但工具链默认 `-Werror=varargs` 等诊断/实现决策未入 spec（边界项） |
 | `adr-0033-ansibench-corpus.md` | ansibench 上游与语料改动边界（测试语料政策） |
 | `adr-0036-code-model.md` | 代码模型与 REL26/DSO 跨度规范仅存于 ADR 并驱动门控 |
 | `adr-0039-address-space-ptbr-ptw.md` | `Proposed`（地址空间/PTBR 未决项） |
@@ -81,7 +82,6 @@
 | `adr-0052-linux-bringup-charter.md` | Linux bring-up 基线、平台、控制台与阶段边界（项目章程） |
 | `adr-0053-dadao-gewu-cfx-module.md` | `dadao-gewu` generator 拆分与模块边界（RTL 组织） |
 | `adr-0054-single-hart-reservation-clear.md` | 单 hart 机型不实现与重开条件（实现范围取舍） |
-| `adr-0055-machine-name-kaiwu.md` | 三层命名与改名取舍（边界项；spec 未完整覆盖命名边界/迁移） |
 | `adr-0058-time-measurement-policy.md` | 测试计时与报告口径（测试政策，非规范语义） |
 | `adr-0063-opcodes-single-writer.md` | `opcodes.yaml` 单一写者与生成一致性门控（工具/流程） |
 | `adr-0066-kernel-monitor-model.md` | 内核 umon/smon 运行模型与软件分工（内核实现架构） |

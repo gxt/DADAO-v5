@@ -64,6 +64,7 @@
 ## 设计取向（用户 2026-11-14 裁定）
 
 - **设计选择的首要判据是「该设计是否更优秀、更符合 DADAO 理念」，不是改动代价。** 代价必须列出（供用户权衡），但**不得作为推荐或取舍的理由**；也不得因「改动少 / 三实现已一致」就把既有实现当成规范口径（既有实现与规范冲突时，以规范为准，改实现）。
+- **musl 与 picolibc 并存**：picolibc 服务 freestanding / 小 libc 场景（裸机、测试机），musl 承载 Linux 用户态栈；二者并存、互不取代。
 
 ## DADAO 反套用清单
 
@@ -83,8 +84,8 @@
 - **`rb0`/`ra0` 特殊**：`rb0` 是当前 IP，`ra0` 是 DADAO MemRAS；`ret rd0, 0` 等边界不能按其他 ISA 猜。
 - **浮点/ABI**：`rf0` 状态位、`long double = binary128`、聚合/多返回值规则按 `contract-abi`/`sdd/spec/DADAO-21` 为准。
 - **浮点行为以 IEEE-754 2019 为准（用户 2026-11-12）**：浮点设计与实现过程中出现的**任何差分**（本核 / QEMU / gem5 / hardfloat / `sdd/spec/SimRISC-07` 之间），一律以 **IEEE-754 2019** 规定的行为裁决；`SimRISC` 指令系统与各模拟器须据此**更新和修订**。**「与既有实现一致」不构成保留依据**；若确有偏离，必须在 spec 里显式写明为有意偏离并给理由。
-- **测试机不是通用平台**：BootROM/RAM/复位/地址映射按 `sdd/spec/Kaiwu` + `ADR-0004`。
-- **三层命名不互换**（`ADR-0055`）：项目/ISA = `DADAO`（三元组 `dadao-unknown-elf`）、核 = `Wuming`（generator `dadao-wuming`）、cfx 寄存器堆 = `Gewu`（generator `dadao-gewu`）、**整机 = `Kaiwu`**（机型 `tiny`/`vast`；QEMU 机器串 `kaiwu-tiny`/`kaiwu-vast`，**无旧名别名**）。改名只换名字，编码/几何/契约值不变。
+- **测试机不是通用平台**：BootROM/RAM/复位/地址映射按 `sdd/spec/Kaiwu`。
+- **四层命名不互换**（`sdd/spec/Toolchain-02-工具链约定.md`）：项目/ISA = `DADAO`（三元组 `dadao-unknown-elf`）、核 = `Wuming`（generator `dadao-wuming`）、cfx 寄存器堆 = `Gewu`（generator `dadao-gewu`）、**整机 = `Kaiwu`**（机型 `tiny`/`vast`；QEMU 机器串 `kaiwu-tiny`/`kaiwu-vast`，**无旧名别名**）。改名只换名字，编码/几何/契约值不变。
 - **不确定时**：先查 `sdd/spec/` 对应篇目；不猜；spec 冲突或语义不明，直接问用户。
 
 ## 权威文档地图
