@@ -6,7 +6,7 @@
 
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
-- **进度入口**：当前里程碑与任务台账（待开始 / 进行中 / 已验证）见 `.tao/knowledge/milestones-m24.md`；未裁 / 待办项见 `.tao/knowledge/discussing.md`；已归档里程碑与关闭 issue 快照见 `.tao/archive/`。
+- **进度入口**：全部里程碑（M1–M24）已归档，回顾与关闭 issue 快照见 `.tao/archive/`（M24 为 2026-12-21 归档）；后续方向 / 待裁项见 `.tao/knowledge/discussing.md`。
 - **组件补丁后重建**：补丁合入后必须「`replay_source.sh <c>` → 重建 → `install-host`」，否则 L2/L3 的绿红都不算证据；补丁集含 `defconfig.patch` / `Kconfig*` 时，重放后须先 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建）。
 - **LLVM 构建**：构建目标只有 `build-mc`（无 `build-llvm`）；`install-host` 会拉 `build-mc`，「install rc=0」不能单独证明构建成功，须看 ninja 输出 / 产物 mtime。
 - **补丁导出**：组件补丁只能由私有树 `make_patch` 重导出，禁手改 `.patch`（行数 / 注释错会使 replay 失败）。
@@ -20,7 +20,7 @@
 | 主题 | 真源 |
 | --- | --- |
 | 项目总览 / 里程碑 / 版本号 | 根 `README.md` |
-| 当前进度 / 任务台账（待开始·进行中·已验证） / 裁定 | `.tao/knowledge/milestones-m24.md`（活册） |
+| 当前进度 / 里程碑归档 / 裁定 | 全部里程碑（M1–M24）已归档：`.tao/archive/`（M24 见 `.tao/archive/M24/`）；未裁 / 后续方向见 `.tao/knowledge/discussing.md` |
 | 决策（ADR：架构 / 契约 / 流程） | `.tao/adr/`（现役）；`archive/adr/`（已失效、spec 已覆盖语义或清单/组件文档已承载的归档，仅历史索引） |
 | 组件基线与上游身份（唯一真源） | 根与分目录 `.manifests.toml` 的 `[[component]]`（含 `[submodules]` 等）；基线变更只改清单 + 组件 `changelog.md` |
 | 交互目录（`$TAO_ROOT` / 结构 / 模块表） | `.tao/README.md` |

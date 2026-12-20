@@ -1,6 +1,6 @@
 # DADAO for SimRISC 0.5.7
 
-基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Toolchain-02`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M23）见 `.tao/archive/`**；**当前进度见 `.tao/knowledge/milestones-m24.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
+基于 `sdd/spec/` 目录下的 19 份上游规范文档（SimRISC-00~12 + DADAO-11~23）与 v5 自定技术规范（`Toolchain-01`、`Toolchain-02`、`Kaiwu`，索引见 `sdd/spec/README.md`；工程流程规范 `Process-0x` 见 `sdd/process/`），目标是覆盖 LLVM 编译器、QEMU 模拟器、Chipyard 仿真器和 Linux 内核的全栈支持（**已完成里程碑（M1–M24）见 `.tao/archive/`**；**后续方向与未裁项见 `.tao/knowledge/discussing.md`**；**上游↔v5 偏离台账见 `.tao/knowledge/MEMORY.md`**）。
 
 ## 当前版本号
 
@@ -18,7 +18,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M23 已归档）；**进行中**：M24（仓库整理，已立册）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M24 已归档）；**进行中**：无（下一里程碑待安排，方向见 `.tao/knowledge/discussing.md`）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
@@ -45,6 +45,7 @@
 | M21 | 2026-12-16 | 流水线（gem5 Minor + rtl-wuqing）：Rocket 化五级流水线、Gewu 复用、50 MHz 上板 275/275 + fuzz 30/30、周期模型独立成册 |
 | M22 | 2026-12-17 | Gewu cfx 完善 + RTL/FPGA 验证 → Linux：Vast 去 LLC + 64 KiB L1、DDR/MIG、Vast semihosting；Wuming/Wuqing Vast FPGA 启动 Linux 到 busybox shell 与显式交互入口 |
 | M23 | 2026-12-17 | userland：`sdd/`/`tdd/` 与各层目录归位、顶层 `tools/` 消除；Buildroot rootfs（erofs+tmpfs overlay）+ minifs；busybox 交互式 shell（行编辑/补全/作业控制）；`cfx_blk` 规范/QEMU/gem5/内核驱动 |
+| M24 | 2026-12-21 | 仓库整理：第三轮复审修复、Toolchain-02 工具链约定、FPGA wuming/wuqing 验证、L3/longrace 门控与成本模型修复、Wuming 50MHz 时序回归修复、check-lit 基线修复 |
 
 ### M1（2026-09-22）MC + QEMU 标量核心 + MC↔QEMU 集成
 
@@ -245,3 +246,13 @@
 - **终局证据**：63 任务全部「已验证」；无 M23 issue 册（0 条 closed_in: M23）；`make check` L1 PASS、`check-archive` PASS、`check-patch-tree` 14 sets/550 patches OK、`check-linux-k5` 133/133、`check-linux-k6` 90/90、`check-linux-k6-interactive` 28/28。
 - **遗留/待裁**：cfx-coverage 仍 missing 3 格（Vast cfx5 board、cfx61 tests-arch/board）；`check_contract_spec_facts --strict-comments` 13 处注记性旧区间（非门控）；跨里程碑待裁见 `.tao/knowledge/discussing.md`。
 - **归档**：`.tao/archive/M23/`（三件套 + 16 模块子目录 63 册，`check-archive` PASS）。
+
+### M24（2026-12-21）仓库整理：第三轮复审修复 + FPGA 验证 + 门控/时序/基线收敛
+
+- **定位（用户 2026-12-11）**：仓库整理——按用户逐件安排的清单，补齐/收敛仓库中已发现的用例与口径缺口；不预留任务号、不预先拆全链。
+- **第三轮复审修复与规范归位**：LLVM 聚合返回 padding/位域/union ABI（`m24-llvm-009`）；QEMU SRAM 越界探针接入 L2（`m24-infra-033`）；gem5 prctl/execve/fork/CLONE_VM 语义（`m24-gem5-012/013`）；宿主 clang target 对照（`m24-linux-008`）；RTL 仿真+模块级综合（`m24-chipyard-014`）；内核多线程 MemRAS/块设备对齐（`m24-linux-009`）；48 份归档 ADR 审计与边界项迁入 spec/contracts/`Toolchain-02`（`m24-spec-011/012/013`、`m24-spec-014/015/016`）；旧口径清理与 `Toolchain-01 §3.1/§8` 授权改册（`m24-spec-017`）；`DD-F003` 状态同步（`m24-spec-018`）。
+- **FPGA 验证（用户 2026-12-20 要求，4h 限时）**：Wuqing 当前 RTL Tiny/Vast（bit `2c7092ac…` / `cf9d0d9f…`，WNS +0.593 / +0.042）与 Wuming 当前 RTL Tiny/Vast（bit `6af1259a…` / `b7f3d3ea…`，WNS +0.373 / +0.054）均完成 `tdd/inst`、`tdd/fuzz`、Linux→shell 简单脚本上板验证并全 PASS（远程 JTAG、板锁串行、无物理上下电/拔插/复位）；Wuming 50MHz 时序回归（`m24-chipyard-015`）已修复并重建当前 RTL bit，`board_linux_run.py` Wuming pin 同步。
+- **门控与收尾**：L3 `check-full` 移出已删根 `tools/`、修正 ir-lli 归类与 `install-host` 副作用（`m24-infra-035`）；longrace 成员状态规则/预构建软链修复（`m24-testcases-019`）；L3 balance 成本模型重测与投影公式修复（`m24-infra-037`）；L3 自测主工作树路径修复（`m24-infra-038`）；check-lit 唯一集诊断路径修复使 226/226 全绿（`m24-llvm-010`）；`m24-infra-036` 完成 L3 复跑 + longrace 代表子集与节点同步。
+- **终局证据**：136 任务全部「已验证」；无 M24 issue 册（0 条 closed_in: M24）；`make check` L1 rc=0、`make check-modules` L2 rc=0（47.1s）、`make check-full` L3 rc=0（报告 `20261220T172326Z`，21/21 成员全绿、415 用例全 PASS、balance ratio 1.1973 ok）、`check-patch-tree` 14 sets / 555 patches OK、`check-lit` 226/226；7 节点同步最终 master 且产物/运行库 md5 PASS。
+- **遗留/待裁**：跨里程碑方向见 `.tao/knowledge/discussing.md`；文档级注记（`contract-asm` 第 5 行 spec 版本写法、`Toolchain-01` 第 3 行实现状态表述、LLVM 补丁 3 处内部注释旧路径、DD-Z003 发展历程旧清单）非阻断、留后续统一。
+- **归档**：`.tao/archive/M24/`（三件套 + 12 模块子目录 136 册，`check-archive` PASS）。

@@ -1812,19 +1812,20 @@ check-install-tools:
 # R1 台账一致性：`git worktree list` 检出的任务分支或**未合并**本地任务分支
 # ⇒ 该任务号不得在「待开始」，须在「进行中」（册已 `已验证` 则须在「已验证」表），逐条指名。
 # 台账分册：已归档台账均已合并进 `.tao/archive/<M>/` 并删除；
-# 现只剩当前活册；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
-# 承担归档校验）；`--file` 选台账，任一红即红。
-MILESTONES_M24 := .tao/knowledge/milestones-m24.md
+# 当前无活册（已全部归档）；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
+# 承担归档校验）；新里程碑在 MILESTONES_ACTIVE 登记后自动校验；`--file` 选台账，任一红即红。
+MILESTONES_ACTIVE :=
 
 check-milestones-fresh:
-	@for f in "$(MILESTONES_M24)"; do \
+	@for f in $(MILESTONES_ACTIVE); do \
 	  if [ -f "$$f" ]; then \
 	    $(PYTHON) sdd/flow/check_milestones_fresh.py --file "$$f"; rc=$$?; \
 	    [ $$rc -eq 0 ] || exit $$rc; \
 	  else \
 	    echo "check-milestones-fresh: $$f 不存在 ⇒ 跳过（只校验存在的台账）"; \
 	  fi; \
-	done
+	done; \
+	[ -n "$(MILESTONES_ACTIVE)" ] || echo "check-milestones-fresh: 无活台账 ⇒ 跳过（只校验存在的台账）"
 
 # 归档结构门控 (L1 成员): `.tao/archive/M<i>/` 只允许三件套 + 模块子目录，
 # 每册 `**状态**` ∈ {已验证,里程碑}、`**项目里程碑**` 号 == 归档号，README §1 计数 == 目录

@@ -17,9 +17,6 @@ owner = "main-session"
 [subtree.files."discussing.md"]
 owner = "main-session"
 
-[subtree.files."milestones-m24.md"]
-owner = "main-session"
-
 [subtree.files."mirrors.md"]
 owner = "infra"
 
