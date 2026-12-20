@@ -18,19 +18,24 @@ Coverage contract (user 2026-11-30 ruling)
   by their ``cost-model`` single-case wall (slowest first) and assigned to the
   host with the lowest **projected wall** (remaining-load-max-first LPT).  The
   projection distinguishes the two carrier shapes: ``inst`` cases share one
-  batched runner process per host (``--jobs = weight``) while ``arch`` cases
-  are one process each, so a case adds ``cost/weight`` or ``cost`` seconds to
-  its host.  Capacity = 3/4 cores (48/48/48/30/30/30/30/12).  ``--no-case-shard``
-  assigns a whole member to one host on purpose; the balance guard then fails.
+  batched runner process per host (``--jobs = weight``) so a case adds
+  ``cost/weight`` (bounded below by the slowest single case) plus the host's
+  measured per-case batch overhead, while ``arch`` cases are one process each
+  and add ``cost``.  Capacity = 3/4 cores (48/48/48/30/30/30/30/12).
+  ``--no-case-shard`` assigns a whole member to one host on purpose; the
+  balance guard then fails.
   **Balance is advisory** (user ruling 2026-12-01 B): ``>1.2`` prints a
   WARNING and ``>2.0`` fails.  Cases are priced **per host class** from
-  ``tdd/data/cost-model-cases.node.yaml``; a class absent from that table
-  (``ssh64``/``ssh16``) falls back to the measured ``ssh40`` node column,
-  never to the ``local64`` controller column.  The single-core wall penalty
-  (E7-4820 vs E5-2630 v4 benchmark, 1.41x) enters the scheduling weight of
-  classes without an id-level table (``inst``): ``weight = cores*3/4 / factor``
-  for projection while the runner still gets ``--jobs = cores*3/4``.  The actual guarantee against a long case dragging the round is
-  the long-tail deferral plus the per-case hard timeout, not this ratio.
+  ``tdd/data/cost-model-cases.node.yaml`` (``local64``/``ssh40``/``ssh64``/
+  ``ssh16``); a class absent from that table falls back to the measured
+  ``ssh40`` node column scaled by the single-core wall penalty (E7-4820 vs
+  E5-2630 v4 benchmark, 1.41x), never to the ``local64`` controller column.
+  The same class factor prices each ``inst`` case on its host, and
+  ``inst_batch_overhead_s`` in ``tdd/data/cost-model.yaml`` carries the
+  measured per-case batch cost at the host's concurrency while the runner
+  still gets ``--jobs = cores*3/4``.  The actual guarantee against a long case
+  dragging the round is the long-tail deferral plus the per-case hard timeout,
+  not this ratio.
 * **Long-tail isolation**: a cell whose single-case median exceeds
   ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the longrace run and reported as
   ``deferred-longtail``; a single case's hard timeout is
@@ -38,8 +43,8 @@ Coverage contract (user 2026-11-30 ruling)
   ``tdd/data/cost-model-cases.yaml`` knows it) and a cut case is recorded as
   ``timeout``.  ``tdd/data/cost-model.yaml`` is the only model source.
 * **Per-case cost**: arch runs one process per case, so its cost table is
-  id-level (``tdd/data/cost-model-cases.yaml``, measured by
-  ``tdd/tools/measure_case_walls.py``); ``inst`` keeps the cell median
+  id-level and per host class (``tdd/data/cost-model-cases.node.yaml``, measured
+  by ``tdd/tools/measure_case_walls.py``); ``inst`` keeps the cell median
   (one batched runner per host).  Without id-level costs the LPT packs two
   slow cases on one host and none on another.
 * **Fail-closed fan-out**: an unreachable node, a missing per-host result or a
@@ -449,19 +454,25 @@ def coverage_rows(cost: dict, cells: dict, subset: str | None = None) -> list[di
 # ---------------------------------------------------------------------------
 # weighted LPT case-level sharding
 # ---------------------------------------------------------------------------
-def _job_wall(total: float, max_case: float, weight: int, corpus: str) -> float:
+def _job_wall(total: float, max_case: float, slots: int, corpus: str,
+              overhead: float = 0.0, cases: int = 0) -> float:
     """Projected wall of one host's slice for a cell.
 
     ``inst`` cases share one batched runner process on the host (``--jobs =
-    weight``), so their cost is ``total / weight`` (bounded below by the
-    slowest single case).  ``arch`` cases are one process each and run back to
-    back, so they cost ``total``.  The distinction is what made the old
-    per-cell loop push every arch cell onto two hosts while the rest idled.
+    slots``), so their parallel cost is the number of waves times the average
+    case wall (bounded below by the slowest single case) plus the measured
+    per-case batch overhead for the cases in the slice.  ``arch`` cases are
+    one process each and run back to back, so they cost ``total``.  The
+    distinction is what made the old per-cell loop push every arch cell onto
+    two hosts while the rest idled.
     """
     if total <= 0:
         return 0.0
     if corpus == "inst":
-        return max(max_case, total / max(1, weight))
+        n = max(1, cases)
+        per = max(1, slots)
+        waves = (n + per - 1) // per
+        return max(max_case, waves * (total / n)) + cases * overhead
     return total
 
 
@@ -474,17 +485,42 @@ def _reset_hosts(hosts: list[dict]) -> None:
         host["job_cost"] = {}
 
 
-# ``tdd/data/cost-model-cases.node.yaml`` measures ``local64`` (controller) and
-# ``ssh40`` (ics node).  The ``ssh64`` nodes use E7-4820 (single-core benchmark
-# 1.06 s vs the ics E5-2630 v4 0.75 s = 1.41x slower; nodes.md); an unmeasured
-# ssh class prices from the measured ``ssh40`` column and carries the
-# single-core penalty in its scheduling weight, never using ``local64``.
+# ``tdd/data/cost-model-cases.node.yaml`` measures the host classes
+# (``local64``/``ssh40``/``ssh64``/``ssh16``).  An ssh class absent from that
+# table prices from the ``ssh40`` column scaled by the single-core penalty
+# (E7-4820 vs E5-2630 v4 benchmark 1.06 s vs 0.75 s = 1.41x slower; nodes.md),
+# never from ``local64``.
 SSH_SINGLE_CORE_PENALTY = 1.41
 
 
 def host_class(host: dict) -> str:
-    """Cost-table class of a host: ``<transport><cores>`` (``local64``/``ssh40``)."""
+    """Cost-table class of a host: ``<transport><cores>``."""
     return "%s%d" % (host["transport"], host["cores"])
+
+
+def _inst_overhead_by_class(cost: dict) -> dict[str, float]:
+    """Measured per-case batch overhead at each host class's L3 concurrency."""
+    raw = (cost or {}).get("inst_batch_overhead_s") or {}
+    if not isinstance(raw, dict):
+        raise SystemExit("l3_run: ERROR: inst_batch_overhead_s must be a mapping")
+    out: dict[str, float] = {}
+    for cls, value in raw.items():
+        if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                or value < 0):
+            raise SystemExit("l3_run: ERROR: bad inst_batch_overhead_s[%r]=%r"
+                             % (cls, value))
+        out[str(cls)] = float(value)
+    return out
+
+
+def _missing_class_penalty(case_costs_by_class: dict | None,
+                           host: dict) -> float:
+    """Arch price multiplier for an ssh class absent from the measured table."""
+    if not case_costs_by_class or host_class(host) in case_costs_by_class:
+        return 1.0
+    if host_class(host).startswith("ssh") and "ssh40" in case_costs_by_class:
+        return SSH_SINGLE_CORE_PENALTY
+    return 1.0
 
 
 def _numeric_leaves(table, prefix: tuple = ()):
@@ -535,8 +571,8 @@ def host_class_factors(case_costs_by_class: dict | None,
 
     Measured classes use the median ratio of their id-level arch table over
     ``local64``; an unmeasured ssh class multiplies that ``ssh40`` factor by
-    the single-core penalty.  ``inst`` cells have no id-level table and use
-    this factor to scale their scheduling weight (runner jobs unchanged).
+    the single-core penalty.  ``inst`` cells have no id-level table and price
+    each single case by this factor (runner slots unchanged).
     """
     s40 = _measured_class_ratio(case_costs_by_class, "ssh40")
     out: dict[str, float] = {}
@@ -569,10 +605,12 @@ def _place(hosts: list[dict], key: tuple[str, str, str], price
     for host in hosts:
         case_cost = float(price(host))
         total, max_case = host["job_cost"].get(key, (0.0, 0.0))
-        weight = host.get("_sched_weight", host["weight"])
-        old = _job_wall(total, max_case, weight, corpus)
+        count = host["job_cases"].get(key, 0)
+        overhead = host.get("_inst_overhead", 0.0)
+        old = _job_wall(total, max_case, host["weight"], corpus,
+                        overhead, count)
         new = _job_wall(total + case_cost, max(max_case, case_cost),
-                        weight, corpus)
+                        host["weight"], corpus, overhead, count + 1)
         projected = host["wall"] - old + new
         score = (projected, host["cases"], host["name"])
         if best is None or score < best[0]:
@@ -593,25 +631,29 @@ def _commit(host: dict, key: tuple[str, str, str], case_cost: float,
 def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
                  case_shard: bool = True,
                  case_costs: dict | None = None,
-                 case_costs_by_class: dict | None = None) -> dict[str, list[str]]:
+                 case_costs_by_class: dict | None = None,
+                 inst_overhead_by_class: dict | None = None
+                 ) -> dict[str, list[str]]:
     """Assign one cell's cases across hosts (LPT on projected wall)."""
     median = _cost_for(cost, *cell_key)
     host_tables = {h["name"]: _host_cost_table(case_costs_by_class, h)
                    for h in hosts}
     factors = host_class_factors(case_costs_by_class, hosts)
+    overheads = (inst_overhead_by_class
+                 if inst_overhead_by_class is not None
+                 else _inst_overhead_by_class(cost))
+    penalties = {h["name"]: _missing_class_penalty(case_costs_by_class, h)
+                 for h in hosts}
     for host in hosts:
-        host["_sched_weight"] = max(1e-9, host["weight"]
-                                    / factors.get(host["name"], 1.0))
+        host["_inst_overhead"] = float(overheads.get(host_class(host), 0.0))
 
     def price(host: dict, cid: str) -> float:
         value = sampling.case_wall(host_tables.get(host["name"]) or {},
                                    *cell_key, cid)
         if value is not None:
-            return value
+            return value * penalties[host["name"]]
         base = float((case_costs or {}).get(cid, median))
-        if cell_key[0] == "arch":
-            return base * factors.get(host["name"], 1.0)
-        return base
+        return base * factors.get(host["name"], 1.0)
 
     buckets: dict[str, list[str]] = {h["name"]: [] for h in hosts}
     if not ids:
@@ -630,7 +672,8 @@ def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
 
 def assign_all(cells: dict, hosts: list[dict], cost: dict,
                case_shard: bool = True,
-               case_costs_by_class: dict | None = None
+               case_costs_by_class: dict | None = None,
+               inst_overhead_by_class: dict | None = None
                ) -> dict[tuple[str, str], list[str]]:
     """Global LPT: slowest cases first, least projected host wall next.
 
@@ -644,9 +687,13 @@ def assign_all(cells: dict, hosts: list[dict], cost: dict,
     host_tables = {h["name"]: _host_cost_table(case_costs_by_class, h)
                    for h in hosts}
     factors = host_class_factors(case_costs_by_class, hosts)
+    overheads = (inst_overhead_by_class
+                 if inst_overhead_by_class is not None
+                 else _inst_overhead_by_class(cost))
+    penalties = {h["name"]: _missing_class_penalty(case_costs_by_class, h)
+                 for h in hosts}
     for host in hosts:
-        host["_sched_weight"] = max(1e-9, host["weight"]
-                                    / factors.get(host["name"], 1.0))
+        host["_inst_overhead"] = float(overheads.get(host_class(host), 0.0))
     items: list[tuple[float, tuple[str, str, str], str, object]] = []
     for key, cell in cells.items():
         if not cell.get("applies", True) or cell.get("deferred"):
@@ -660,11 +707,9 @@ def assign_all(cells: dict, hosts: list[dict], cost: dict,
                 value = sampling.case_wall(
                     host_tables.get(host["name"]) or {}, *k, c)
                 if value is not None:
-                    return value
+                    return value * penalties[host["name"]]
                 base = float(p.get(c, med))
-                if k[0] == "arch":
-                    return base * factors.get(host["name"], 1.0)
-                return base
+                return base * factors.get(host["name"], 1.0)
             worst = max(price(h) for h in hosts)
             items.append((worst, key, cid, price))
     items.sort(key=lambda item: (-item[0], item[1], item[2]))
@@ -1972,15 +2017,19 @@ def run_distributed(args) -> int:
                         if sampling.CASE_COSTS_NODE.is_file()
                         else "tdd/data/cost-model-cases.yaml"))
     class_factors = host_class_factors(case_costs_by_class, hosts)
+    inst_overheads = _inst_overhead_by_class(cost)
     print("check-full: per-case costs: %d id(s) from %s; host classes=%s%s"
           % (priced, costs_source if case_costs_by_class
              else "cell medians (no case-costs file)", classes_used,
-             (" MISSING=%s (arch priced from ssh40; weight x 1/%.2f)"
+             (" MISSING=%s (priced from ssh40 x %.2f)"
               % (classes_missing, SSH_SINGLE_CORE_PENALTY))
              if classes_missing else ""))
     print("check-full: host class wall factors: %s"
           % " ".join("%s=%.2f" % (n, class_factors[n])
                      for n in sorted(class_factors)))
+    print("check-full: inst batch overhead per case: %s"
+          % " ".join("%s=%.2f" % (cls, inst_overheads.get(cls, 0.0))
+                     for cls in classes_used))
     if args.plan_only:
         jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
                           cell_shard=not args.no_case_shard, run_id=stamp,
@@ -2216,17 +2265,22 @@ def run_distributed(args) -> int:
                        "host_classes": classes_used,
                        "missing_classes": classes_missing,
                        "ssh_single_core_penalty": SSH_SINGLE_CORE_PENALTY,
-                       "host_class_factors": class_factors},
+                       "host_class_factors": class_factors,
+                       "inst_batch_overhead_s": {
+                           cls: inst_overheads.get(cls, 0.0)
+                           for cls in classes_used}},
         "host_stats": host_stats, "balance_ratio": ratio,
         "balance_status": balance_status,
         "balance_thresholds": {"warn": BALANCE_WARN, "fail": BALANCE_FAIL},
         "balance_advisory": True,
         "balance_note": ("advisory: cases are priced per host class from the "
                          "serially measured table; a missing ssh class uses the "
-                         "ssh40 column and scales the inst scheduling weight by "
-                         "the single-core penalty (1.41), never local64; the "
-                         "runner keeps --jobs = cores*3/4. Long-case protection "
-                         "= deferred-longtail + per-case hard timeout."),
+                         "ssh40 column scaled by the single-core penalty "
+                         "(1.41), never local64; inst cases also carry the "
+                         "measured per-case batch overhead at the host's L3 "
+                         "concurrency, while the runner keeps --jobs = "
+                         "cores*3/4. Long-case protection = deferred-longtail "
+                         "+ per-case hard timeout."),
         "balance_warning": balance_warning,
         "deferred_longtail": ["%s.%s.%s" % k for k in sorted(deferred)],
         "deferred_detail": {"%s.%s.%s" % k: {"reason": v["reason"],
@@ -2391,8 +2445,8 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
 
     # Global LPT on the real cost model: every case once, every
     # host loaded, projected wall ratio within the balance bound.
-    five = parse_hosts("tao-clab:local@64,ics150:local@40,ics160:local@40,"
-                       "ics170:local@40,ics180:local@40")
+    five = parse_hosts("tao-clab:local@64,ics150:ssh@40,ics160:ssh@40,"
+                       "ics170:ssh@40,ics180:ssh@40")
     cells = build_cells("seed-lpt", None, cost)
     assigned = assign_all(cells, five, cost)
     landed = sorted(cid for ids in assigned.values() for cid in ids)
@@ -2432,9 +2486,14 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    str(cells[("arch", "chipyard", "vast")].get("sampled"))))
 
     # Hard timeout formula min(max(60, 3*median), 120).
-    wanted = {("arch", "qemu", "system"): 60, ("inst", "chipyard", "tiny"): 84,
-              ("arch", "chipyard", "vast"): 120}
-    got = {key: case_timeout(cost, *key) for key in wanted}
+    fmt_cost = copy.deepcopy(cost)
+    fmt_cost["per_case_s"]["inst"]["qemu"]["system"] = 70.0
+    fmt_cost["per_case_s"]["inst"]["chipyard"]["tiny"] = 28.0
+    fmt_cost["per_case_s"]["arch"]["qemu"]["system"] = 10.0
+    wanted = {("inst", "qemu", "system"): 120,
+              ("inst", "chipyard", "tiny"): 84,
+              ("arch", "qemu", "system"): 60}
+    got = {key: case_timeout(fmt_cost, *key) for key in wanted}
     checks.append(("per-case timeout = min(max(60, 3*median), 120)",
                    got == wanted, str(got)))
     checks.append(("deferred long-tail cell timeout caps at 120s",
@@ -2478,8 +2537,9 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     toy = {("arch", "chipyard", "vast"): {"applies": True, "ids": ["a", "b", "c"]}}
     assign_all(toy, toy_hosts, cost)
     toy_walls = sorted(round(h["wall"], 1) for h in toy_hosts)
+    vast_median = round(_cost_for(cost, "arch", "chipyard", "vast"), 1)
     checks.append(("without per-case costs the cell median is used",
-                   toy_walls == [72.5, 72.5, 72.5], str(toy_walls)))
+                   toy_walls == [vast_median] * 3, str(toy_walls)))
 
     # Host-class pricing: the same case is priced on the host
     # it lands on, so a case that is cheap only on a node goes to the node.
@@ -2504,15 +2564,35 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    [host_class(h) for h in hc_hosts] == ["local64", "ssh40"],
                    str([host_class(h) for h in hc_hosts])))
 
-    # Missing ssh classes derive from ssh40 by the single-core penalty; they
-    # must never be priced as the faster local64 controller.
+    # Measured per-host-class tables: every current arch case must be priced
+    # on the default host classes (no silent median fallback for new cases).
     by_class = sampling.load_case_costs_by_class()
     eight = parse_hosts(None)
+    arch_all = set(sampling.enumerate_arch())
+    arch_driver = set(sampling.enumerate_arch(kind="driver"))
+    missing_cases = {}
+    for cls in ("local64", "ssh40", "ssh64", "ssh16"):
+        tbl = by_class.get(cls) or {}
+        q = set((((tbl.get("arch") or {}).get("qemu") or {})
+                 .get("system") or {}).keys())
+        g = set((((tbl.get("arch") or {}).get("gem5") or {})
+                 .get("fs-atomic") or {}).keys())
+        m = set((((tbl.get("arch") or {}).get("gem5") or {})
+                 .get("fs-minor") or {}).keys())
+        c = set((((tbl.get("arch") or {}).get("chipyard") or {})
+                 .get("vast") or {}).keys())
+        miss = sorted((arch_all - q) | (arch_driver - g)
+                      | (arch_driver - m) | (arch_driver - c))
+        if miss:
+            missing_cases[cls] = len(miss)
+    checks.append(("host-class tables cover every arch/driver case",
+                   not missing_cases,
+                   str(missing_cases) if missing_cases else
+                   "classes=%s" % sorted(by_class)))
     factors = host_class_factors(by_class, eight)
     server = next(h for h in eight if h["name"] == "server207")
     ics = next(h for h in eight if h["name"] == "ics150")
-    local = next(h for h in eight if h["name"] == "local64" or
-                 h["name"] == "tao-clab")
+    local = next(h for h in eight if h["name"] == "tao-clab")
     srv_tbl = _class_case_costs(by_class, server)
     ics_tbl = _class_case_costs(by_class, ics)
     loc_tbl = _class_case_costs(by_class, local)
@@ -2527,42 +2607,102 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
             "ics": sampling.case_wall(ics_tbl or {}, *probe_key, cid),
             "local": sampling.case_wall(loc_tbl or {}, *probe_key, cid),
         }
-    checks.append(("missing ssh64/ssh16 class derives from ssh40 x penalty",
-                   abs(factors[server["name"]] / factors[ics["name"]]
-                       - SSH_SINGLE_CORE_PENALTY) < 1e-9
-                   and factors[server["name"]] > factors[ics["name"]]
-                   and factors["zzx202"] > factors[ics["name"]],
-                   "server=%.2f ics=%.2f zzx=%.2f"
-                   % (factors[server["name"]], factors[ics["name"]],
-                      factors["zzx202"])))
-    checks.append(("missing class prices arch from ssh40, not local64",
+    checks.append(("measured host classes use their own tables",
                    bool(probe_vals)
-                   and probe_vals["server"] == probe_vals["ics"]
-                   and probe_vals["local"] < probe_vals["ics"],
-                   str(probe_vals)))
-    inst_hosts = parse_hosts("s64:ssh@64,s40:ssh@40")
-    inst_factors = host_class_factors(by_class, inst_hosts)
-    inst_costs = assign_cases(("inst", "qemu", "system"), ids,
-                              inst_hosts, cost,
-                              case_costs_by_class=by_class)
-    w64 = inst_hosts[0].get("_sched_weight", 0)
-    w40 = inst_hosts[1].get("_sched_weight", 0)
-    checks.append(("inst scheduling weight divides cores by class factor",
-                   abs(w64 - 48.0 / inst_factors["s64"]) < 1e-9
-                   and abs(w40 - 30.0 / inst_factors["s40"]) < 1e-9
-                   and len(inst_costs["s64"]) > 0
-                   and len(inst_costs["s40"]) > 0,
-                   "w64=%.1f w40=%.1f n64=%d n40=%d"
-                   % (w64, w40, len(inst_costs["s64"]),
-                      len(inst_costs["s40"]))))
+                   and probe_vals["server"] >= probe_vals["ics"]
+                   and probe_vals["ics"] > probe_vals["local"]
+                   and factors[server["name"]] > factors[ics["name"]]
+                   and factors[ics["name"]] >= 1.0,
+                   str(probe_vals) + " factors srv=%.2f ics=%.2f"
+                   % (factors[server["name"]], factors[ics["name"]])))
+
+    real_overhead = _inst_overhead_by_class(cost)
+    checks.append(("cost model carries inst batch overhead per default class",
+                   all(real_overhead.get(c, 0.0) > 0
+                       for c in ("local64", "ssh40", "ssh64", "ssh16")),
+                   str(real_overhead)))
+
+    # An ssh class absent from the table falls back to ssh40 x penalty, never
+    # to local64; the same factor prices each inst case on its host.
+    syn = {
+        "local64": {"arch": {"qemu": {"system": {"c1": 10.0}}}},
+        "ssh40": {"arch": {"qemu": {"system": {"c1": 20.0}}}},
+    }
+    miss_hosts = parse_hosts("a:local@64,b:ssh@40,c:ssh@64,d:ssh@16")
+    miss_factors = host_class_factors(syn, miss_hosts)
+    checks.append(("missing ssh class derives from ssh40 x penalty",
+                   abs(SSH_SINGLE_CORE_PENALTY - 1.41) < 1e-9
+                   and abs(miss_factors["b"] - 2.0) < 1e-9
+                   and abs(miss_factors["c"] - 2.0 * 1.41) < 1e-9
+                   and abs(miss_factors["d"] - 2.0 * 1.41) < 1e-9,
+                   str(miss_factors)))
+    miss_srv = next(h for h in miss_hosts if h["name"] == "c")
+    assign_cases(("arch", "qemu", "system"), ["c1"], [miss_srv], cost,
+                 case_costs_by_class=syn,
+                 inst_overhead_by_class={})
+    checks.append(("missing class prices arch from ssh40 x penalty, not local64",
+                   abs(miss_srv["wall"] - 20.0 * 1.41) < 1e-9,
+                   "wall=%.2f" % miss_srv["wall"]))
+
+    inst_one = next(h for h in miss_hosts if h["name"] == "b")
+    assign_cases(("inst", "qemu", "system"), ["a"], [inst_one], cost,
+                 case_costs={"a": 5.0}, case_costs_by_class=syn,
+                 inst_overhead_by_class={})
+    checks.append(("inst case wall is priced by host class factor",
+                   abs(inst_one["wall"] - 10.0) < 1e-9,
+                   "wall=%.2f factor=%.2f"
+                   % (inst_one["wall"], miss_factors["b"])))
+
+    # Measured inst batch overhead enters per case; arch ignores it.
+    ov_hosts = parse_hosts("s40:ssh@40")
+    assign_cases(("inst", "qemu", "system"), ["a", "b", "c"], ov_hosts, cost,
+                 case_costs={"a": 0.1, "b": 0.1, "c": 0.1},
+                 inst_overhead_by_class={"ssh40": 0.5})
+    ov_arch = parse_hosts("s40:ssh@40")
+    assign_cases(("arch", "qemu", "system"), ["c1"], ov_arch, cost,
+                 case_costs={"c1": 2.0}, inst_overhead_by_class={"ssh40": 5.0})
+    checks.append(("inst batch overhead adds per case; arch ignores it",
+                   abs(ov_hosts[0]["wall"] - 1.6) < 1e-9
+                   and abs(ov_arch[0]["wall"] - 2.0) < 1e-9,
+                   "inst=%.2f arch=%.2f"
+                   % (ov_hosts[0]["wall"], ov_arch[0]["wall"])))
+
+    # Real default-host plan with the measured tables/overhead: every case
+    # once, every host loaded, projected wall ratio within the warn bound.
+    default_costs = (by_class.get("local64")
+                     or by_class.get("default") or {})
+    cells8 = build_cells("seed-default8", None, cost,
+                         case_costs=default_costs)
+    assigned8 = assign_all(cells8, eight, cost,
+                           case_costs_by_class=by_class)
+    landed8 = sorted(cid for ids8 in assigned8.values() for cid in ids8)
+    want8 = sorted(cid for cell in cells8.values()
+                   if cell.get("applies") and not cell.get("deferred")
+                   for cid in cell["ids"])
+    walls8 = [h["wall"] for h in eight]
+    ratio8 = max(walls8) / max(1e-9, min(walls8))
+    checks.append(("default-host plan assigns every planned case once",
+                   landed8 == want8, "%d vs %d" % (len(landed8), len(want8))))
+    checks.append(("default-host plan loads every host with a real slice",
+                   all(h["wall"] > 0 and h["cases"] > 0 for h in eight)
+                   and ratio8 <= BALANCE_WARN,
+                   "ratio=%.3f walls=%s" % (
+                       ratio8, {h["name"]: round(h["wall"], 1) for h in eight})))
 
     r_ok, st_ok, _w, e_ok = balance_verdict({"a": 100.0, "b": 100.0})
     r_warn, st_warn, w_warn, e_warn = balance_verdict({"a": 130.0, "b": 100.0})
     r_fail, st_fail, _w2, e_fail = balance_verdict({"a": 153.1, "b": 42.0})
-    checks.append(("balance thresholds kept (1.2 warn / 2.0 fail)",
-                   (st_ok, st_warn, st_fail) == ("ok", "warn", "fail")
-                   and e_ok is None and e_warn is None and "3.65" in (e_fail or ""),
-                   "ok=%s warn=%s fail=%s" % (st_ok, st_warn, st_fail)))
+    r_old, st_old, _w3, e_old = balance_verdict({"server208": 172.77,
+                                                 "ics160": 10.43})
+    checks.append(("balance thresholds kept (1.2 warn / 2.0 fail); 16.56 fails",
+                   BALANCE_WARN == 1.2 and BALANCE_FAIL == 2.0
+                   and (st_ok, st_warn, st_fail) == ("ok", "warn", "fail")
+                   and e_ok is None and e_warn is None
+                   and "3.65" in (e_fail or "")
+                   and st_old == "fail" and "16.56" in (e_old or ""),
+                   "ok=%s warn=%s fail=%s old=%s/%.2f"
+                   % (st_ok, st_warn, st_fail, st_old,
+                      r_old if r_old is not None else -1)))
 
     # A linux monolithic member leaves the shared kernel build tree on its
     # config slice; run_monolithic must restore the default config+vmlinux.

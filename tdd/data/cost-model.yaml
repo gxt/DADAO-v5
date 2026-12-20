@@ -1,9 +1,9 @@
 # tdd/data/cost-model.yaml -- S1 measured single-case cost table + applicability
 #
-# Produced/refreshed by `tdd/tools/s1_measure.py` from live runs.  The
-# numbers below are the medians recorded by `cost-baseline` (2026-11-30,
-# tao-clab, 48 jobs, inst corpus 274 images / arch corpus 45 cases); the
-# provenance block is rewritten by the measurement driver, never hand-edited.
+# Produced/refreshed by `tdd/tools/s1_measure.py` and
+# `tdd/tools/measure_case_walls.py` from live runs.  The numbers below are
+# fresh serial (jobs=1) measurements; the provenance block is rewritten by the
+# measurement drivers, never hand-edited.
 #
 # `per_case_s` keys: <corpus>.<engine>.<variant>.  `null` means the
 # combination is structurally inapplicable (see `applicability` for the
@@ -11,25 +11,36 @@
 # main machine; L3 scales by the weighted-LPT host weight.
 schema: cost-model/1
 provenance:
-  source: cost-baseline
-  measured_on: tao-clab
-  jobs: 48
-  date: 2026-11-30
+  source: tdd/tools/s1_measure.py + tdd/tools/measure_case_walls.py
+  measured_on: tao-clab + node host classes
+  jobs: 1
+  date: 2026-12-20
   note: >-
-    medians from the full inst/arch sweep; engine ratio gem5/qemu ~1.35 (inst)
-    and ~2.1 (arch), chipyard Tiny ~3.4x gem5 and Vast ~80x gem5 on arch;
-    fs-minor per_case_s re-measured by tdd/tools/s1_measure.py (serial jobs=1,
-    seed 20261216, samples 2).
+    arch medians are the median of the full serial per-class tables in
+    tdd/data/cost-model-cases.node.yaml (local64 block); inst medians are
+    re-measured serially by tdd/tools/s1_measure.py (seed 20261220, samples 4).
+    inst_batch_overhead_s is the measured wall per qemu inst case when
+    run_inst_tiny runs a batch at the host class's L3 concurrency (--jobs =
+    cores*3/4, 30-40 ids); it covers the runner's per-case process cleanup
+    scan and is added per inst case in L3's projected wall.
 
 per_case_s:
   inst:
-    qemu: {system: 8.2, user: null}
-    gem5: {fs-atomic: 11.2, fs-minor: 0.92, se-atomic: null, se-timing: null}
-    chipyard: {tiny: 28.1, vast: null}
+    qemu: {system: 0.31, user: null}
+    gem5: {fs-atomic: 0.67, fs-minor: 0.82, se-atomic: null, se-timing: null}
+    chipyard: {tiny: 9.73, vast: null}
   arch:
-    qemu: {system: 0.43, user: null}
-    gem5: {fs-atomic: 0.9, fs-minor: 4.0, se-atomic: null, se-timing: null}
-    chipyard: {tiny: null, vast: 72.5}
+    qemu: {system: 0.66, user: null}
+    gem5: {fs-atomic: 1.17, fs-minor: 1.37, se-atomic: null, se-timing: null}
+    chipyard: {tiny: null, vast: 18.37}
+
+# Measured `inst` batch overhead (seconds per case) at each host class's L3
+# concurrency; l3_run adds it per inst case of a host's slice.
+inst_batch_overhead_s:
+  local64: 0.40
+  ssh40: 0.24
+  ssh64: 0.53
+  ssh16: 0.25
 
 # Coverage grid: one row per (corpus, engine, variant).  `applies: false`
 # rows must carry a structural reason plus `basis`; "too slow" is not a
