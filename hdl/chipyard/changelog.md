@@ -694,6 +694,11 @@
 
 ## M24
 
+- **2026-12-20 `m24-chipyard-015`**
+  - 摘要：**修复 Wuming 50 MHz 时序回归（RAS 软件写 `ra0` 与 RA 读端口的组合长路径）**。`WumingRegFile` 的 `WumingRas` 新增 `readPortFree` 输入与 `swRefreshPending` 寄存：`ra0` 软件写（`swWriteEn`）只更新 `RACNT`/`MRPTR` 并置待刷新，下一拍在 RA 读口空闲且无 RAS 操作时用已寄存的 `racnt` 读 `ra[64 - RACNT]` 刷新 `oldest` 影子；删去原先同拍用写回数据 `swWriteData[53:48]` 直接生成 `rdOvIdx` 的组合路径。该路径原把 `EXEC` 写回锥（含 `mul.*` 组合乘锥）经 `w0DataLog`/`ra0DataNow`/`swWriteData`/`rdOvIdx`/`raRIdx`/`raRData`/`readC` 连到 `memData`，预修 Tiny 综合后 WNS −2.906 ns / 678 failing；整数 `mul.*` 单拍与 `WumingCore` 周期口径不变。仅改 `dadao-wuming` 的 `WumingCore.scala`/`WumingRegFile.scala` 补丁（私有源树 `make_patch` 重导出），`series` 不变、版本未升。
+  - 摘要：**验证**：Tiny 综合后扫描 WNS −2.906 → +2.422 ns / 0 failing；当前 RTL 50 MHz 实现 Tiny WNS **+0.373**/TNS 0/0 failing（WHS +0.046/0，LUT 67091/FF 35443/BRAM 68/DSP 58，DRC 0 error/0 critical，bit 7,311,911 B md5 `6af1259a4e76f2a239a5ca331e8c23d7`，payload `1b7b55d8e8c9`，2060 s），Vast 全设计 WNS **+0.054**/TNS 0/0 failing（50 MHz 组 `mmcm_clkout0` +0.401/0 failing、200 MHz 组 `clk_pll_i` +0.117/0 failing，WHS +0.056/0，LUT 132185/FF 108652/BRAM 205/DSP 58，DRC 0 error/0 critical，bit 8,951,988 B md5 `b7f3d3ea2b86d5282a0fd3f82d613a7a`，payload `e965304216b8`，7897 s）；`tdd/unit/host/board_linux_run.py` 的 wuming profile pin 更新为新 Vast bit md5。Tiny 全册 `tdd/inst` 275/275 PASS，Vast `arch-hart-001` PASS（既有 DIV-17 白名单）；当前 RTL 新 bit 上板 Wuming `tdd/inst` 16/16、`tdd/fuzz --engine board` 10/10×repeat2、Linux shell 4/4（guest exit 7，attempts=1，bit 本地=板端 md5）；旧 RTL bit 被 pin 拒绝；注入「撤 `oldest` 刷新」`call_iiii_ra` 检查点 18 红、`cp`+md5 还原重建回绿；`check-patch-tree`（私有源根）/`--source-state`/`make_patch` 幂等/门控均 rc=0。
+  - 执行者：engineer
+
 - **2026-12-19 `m24-chipyard-013`**
   - 摘要：**RTL 注释清理（语义零变化）**：`dadao-gewu`（12）、`dadao-wuming`（15）、`dadao-wuqing`（18）与 chipyard 硬件配置 `DadaoConfigs`/`WumingConfigs`/`WuqingConfigs`（3）共 48 个 Scala 源文件按 `AGENTS.md`「注释与出处」清理论证型/历史型/辩解型长注释、`ADR-xxxx Dn` 决策点引用、`§` 数字章节引用、issue/任务编号与日期，保留外部契约/规范名称指针、不变量/前后置条件、非显然硬件/ABI/端序/对齐约束、踩坑事实与许可；仅改注释，去注释后代码流与基线逐文件零差异。补丁由私有源树 `make_patch` 重导出（48 份 `.scala.patch`），`series` 不变、版本未升。
   - 摘要：**验证**：私有源树 `WumingTinyConfig`/`WumingVastConfig` `make verilog` 均 rc=0、`%Error` 0；运行期证据目录内的 `run.sh` 代码流比对 `code_diff=0`、注释审计 0 命中、注入注释与代码行反例均 FAIL 且 `cp`+md5 还原后回绿；`check-patch-tree`（私有源根）/`--source-state`/`make_patch` 幂等/L1 门控均 rc=0（`make check` 共享源未重放为既有基线红）。

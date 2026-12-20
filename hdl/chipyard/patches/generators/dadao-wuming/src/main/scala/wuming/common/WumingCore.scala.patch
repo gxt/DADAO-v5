@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
 new file mode 100644
-index 0000000..a69b28f
+index 0000000..0c6b8cf
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingCore.scala
-@@ -0,0 +1,3111 @@
+@@ -0,0 +1,3113 @@
 +// See LICENSE for license details.
 +//
 +// DADAO "wuming" core: split fetch/data ports, direct instruction fetch and
@@ -701,6 +701,8 @@ index 0000000..a69b28f
 +  rf.io.raRIdx := Mux(ras.io.rdOvEn, ras.io.rdOvIdx,
 +    Mux(raPortIdx(0) === 0.U, 0.U(6.W), ras.io.physRdOut))
 +  ras.io.rdData := rf.io.raRData
++  ras.io.readPortFree := !((0 until 3).map(s => rEn(s) && rBank(s) === WumingBank.RA).reduce(_ || _)) &&
++    rasOp === WumingRasOp.NONE
 +  rf.io.rfR0Idx := rfPortIdx(0); rf.io.rfR1Idx := rfPortIdx(1)
 +
 +  def bankSlot(ord: Seq[UInt], data0: UInt, data1: UInt): Seq[UInt] =

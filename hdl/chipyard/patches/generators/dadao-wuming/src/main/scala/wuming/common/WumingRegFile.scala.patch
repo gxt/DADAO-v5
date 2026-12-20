@@ -1,9 +1,9 @@
 diff --git a/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
 new file mode 100644
-index 0000000..e7fce58
+index 0000000..0e4eca8
 --- /dev/null
 +++ b/generators/dadao-wuming/src/main/scala/wuming/common/WumingRegFile.scala
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,396 @@
 +// See LICENSE for license details.
 +//
 +// DADAO register file: four independent banks, each a pure 64x64 array with
@@ -96,6 +96,8 @@ index 0000000..e7fce58
 +    val rdOvEn  = Output(Bool())
 +    val rdOvIdx = Output(UInt(6.W))
 +    val rdData  = Input(UInt(64.W))
++    // Ra read port idle this cycle (no operand read and no RAS operation).
++    val readPortFree = Input(Bool())
 +
 +    // RAS operation write into the RA array.
 +    val raWEn   = Output(Bool())
@@ -258,14 +260,19 @@ index 0000000..e7fce58
 +  // with a RAS operation (the instructions that write `ra0` are not call/ret);
 +  // the core asserts that. RACNT selects the oldest logical entry, so a new
 +  // RACNT makes the shadow re-read it (the array itself is not written).
++  // The refresh read uses the registered RACNT on a later cycle when the ra
++  // read port is idle, keeping the write-back data cone off the read port.
++  val swRefreshPending = RegInit(false.B)
 +  when(io.swWriteEn) {
 +    racntNext := io.swWriteData(53, 48)
 +    mrptrNext := io.swWriteData(47, 0)
-+    when(io.swWriteData(53, 48) =/= 0.U) {
-+      rdOvEn := true.B
-+      rdOvIdx := raPhys((64.U - io.swWriteData(53, 48))(5, 0))
-+      oldestNext := io.rdData
-+    }
++    swRefreshPending := io.swWriteData(53, 48) =/= 0.U
++  }
++  when(swRefreshPending && io.readPortFree && !io.swWriteEn) {
++    rdOvEn := true.B
++    rdOvIdx := raPhys((64.U - racnt)(5, 0))
++    oldestNext := io.rdData
++    swRefreshPending := false.B
 +  }
 +
 +  // A software `ra_i` write that lands on a shadowed slot must be forwarded.

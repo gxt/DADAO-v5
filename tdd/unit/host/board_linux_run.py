@@ -73,7 +73,7 @@ PROFILES = {
         "bit_name": "top_genesys2_vast_50mhz.bit",
         "image_name": "vmlinux",
         "initramfs_name": "initramfs.cpio",
-        "bit_md5": "d05fb2a58b29e40ed00bbd4e6115c6ef",
+        "bit_md5": "b7f3d3ea2b86d5282a0fd3f82d613a7a",
         "image_md5": "61f85ccce2401f5cf2813445a8f0b226",
         "initramfs_md5": "77b655f6ebd3ed20710efa93173ff97e",
     },
