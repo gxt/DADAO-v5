@@ -408,3 +408,45 @@ exclude:
   - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/stack-protector-guard-tls.ll
     class: no-value-entry
     reason: "stack-protector 的 FileCheck 覆盖模块，无 value channel；目标侧由 lit CodeGen 覆盖。"
+  # (n) structural `llc | FileCheck` CodeGen tests under the corpus root
+  #     without value channels; registered here so the structural-closure
+  #     invariant stays green.  Each has no `@main` value entry.
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/abi-return-hfa-i128.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (aggregate return ABI: HFA/i128 return banks); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/abi-return-mixed-aggregate.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (mixed aggregate return banks + sret demotion); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/byval-copy.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (byval caller-side copy); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/byval-large.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (large byval copy -> memcpy libcall); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/fp-save-order.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (frame pointer save/restore order); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/fp-tailcall-indirect.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (indirect tail call with frame pointer); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/ret-pair.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (16-byte return even/odd slot pair); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/sret-rb16.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (hidden sret pointer kept in rb16); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/sret-tailcall-rb16.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (sret tail call demoted to call+return); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/stack-f32-layout.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (f32 stack slot byte layout); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/stack-realign-outcall.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (over-aligned local via base pointer across call); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/stack-realign-vla.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (stack realign with VLA); no `@main` value channel."
+  - ir: toolchain/tests/unit/llvm/lit/CodeGen/DADAO/stack-realign.ll
+    class: no-value-entry
+    reason: "FileCheck structural test (over-aligned locals via rb63 base pointer); no `@main` value channel."

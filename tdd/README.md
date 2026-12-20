@@ -69,7 +69,7 @@
 | `toolchain/tests/unit/llvm/codegen/m4/` | U | 多 TU/多段 ELF（5 程序） | `make test-elf`；`check-unit` |
 | `arch/umon/` | S | cfx_umon：semihosting/CFX 权限执行向量（10 程序 + 清单；原 `llvm/codegen/m5/`，旧路径为符号链接） | `make check-arch-smoke`（L2）/ `check-arch`（L3） |
 | `toolchain/tests/unit/llvm/codegen/m6/` | U | 调用约定/大帧/FP（8 程序） | **手工**（见 `toolchain/tests/unit/llvm/codegen/m6/README.md`） |
-| `toolchain/tests/unit/llvm/ir-lli/` | U | host `lli` vs DADAO 值级差分（19 include / 72 exclude） | `make check-unit`（L2）/ `make test-m6`（L3） |
+| `toolchain/tests/unit/llvm/ir-lli/` | U | host `lli` vs DADAO 值级差分（20 include / 102 exclude） | `make check-unit`（L2）/ `make test-m6`（L3） |
 | `toolchain/tests/unit/picolibc/` | U | picolibc 上游自测入口（仍只在 picolibc 构建下跑） | `make check-picolibc-tests`（L2；`check-unit` 成员） |
 | `toolchain/tests/tset/libc-test/` | T | libc-test 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-libc-smoke` |
 | `toolchain/tests/tset/llvm-ts/` | T | llvm-test-suite 套件说明 + L2 代表集规则（语料在 `.work/source/`） | `make check-tset-llvm-smoke` |
@@ -227,7 +227,7 @@ make check-picolibc-tests-full     # 全量（235，最近 1 fail / 3 blocked）
 | 每个身份有没有向量、哪一册、deferred 原因 | `tdd/inst/inventory.md`（156 行；`make check-vectors` 守护） |
 | 每个身份在 LLVM 后端到哪一步（td/isel/编码/汇编） | `toolchain/tools/llvm/llvm-isa-backend-matrix.tsv`（266 行；`make check-isa-coverage` 守护） |
 | 有没有「被删掉的用例/pattern」 | `tdd/case-ledger.tsv`（1,958 条；`make check-case-ledger` 守护） |
-| IR 差分语料的准入/排除理由 | `toolchain/tests/unit/llvm/ir-lli/manifest.yaml`（19 include / 72 exclude，按类登记） |
+| IR 差分语料的准入/排除理由 | `toolchain/tests/unit/llvm/ir-lli/manifest.yaml`（20 include / 102 exclude，按类登记） |
 | 哪些册进 L2/L3 | `tdd/inst/inventory.md` 末尾「门控覆盖」表 |
 
 **已知缺口**（详见 `INVENTORY`）：`fp` 66 个身份无向量（语义靠 lit + 4 个 probe）；`m1` 4 个 cfx 身份 deferred；`rev`/`bitcnt` 476 例不在门控。

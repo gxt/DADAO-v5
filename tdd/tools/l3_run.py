@@ -23,13 +23,14 @@ Coverage contract (user 2026-11-30 ruling)
   its host.  Capacity = 3/4 cores (48/48/48/30/30/30/30/12).  ``--no-case-shard``
   assigns a whole member to one host on purpose; the balance guard then fails.
   **Balance is advisory** (user ruling 2026-12-01 B): ``>1.2`` prints a
-  WARNING and ``>2.0`` fails.  Arch cases are priced **per host class**
-  (``local64``/``ssh40``) from ``tdd/data/cost-model-cases.node.yaml``,
-  measured serially on each class (``tdd/tools/measure_case_walls.py``);
-  the legacy ``cost-model-cases.yaml`` (controller, 8-way) is only a fallback
-  for a class the table does not know.  The actual guarantee against a long
-  case dragging the round is the long-tail deferral plus the per-case hard
-  timeout, not this ratio.
+  WARNING and ``>2.0`` fails.  Cases are priced **per host class** from
+  ``tdd/data/cost-model-cases.node.yaml``; a class absent from that table
+  (``ssh64``/``ssh16``) falls back to the measured ``ssh40`` node column,
+  never to the ``local64`` controller column.  The single-core wall penalty
+  (E7-4820 vs E5-2630 v4 benchmark, 1.41x) enters the scheduling weight of
+  classes without an id-level table (``inst``): ``weight = cores*3/4 / factor``
+  for projection while the runner still gets ``--jobs = cores*3/4``.  The actual guarantee against a long case dragging the round is
+  the long-tail deferral plus the per-case hard timeout, not this ratio.
 * **Long-tail isolation**: a cell whose single-case median exceeds
   ``LONGTAIL_MEDIAN_S`` (90 s) is *deferred* to the longrace run and reported as
   ``deferred-longtail``; a single case's hard timeout is
@@ -47,7 +48,8 @@ Coverage contract (user 2026-11-30 ruling)
   host (controller included) against the controller baseline -- md5 of the
   binaries its jobs consume (``qemu-system-dadao``/``qemu-dadao`` always,
   ``gem5.opt``/the chipyard harness only where those jobs land) and the git
-  **tree ids** of the dispatched code (``tdd``/``tools``/``Makefile``).  Any
+  **tree ids** of the dispatched code (``CODE_PATHS``: ``tdd``/``sdd``/
+  ``firmware``/``Makefile``).  Any
   difference is fail-closed; ``--allow-host-drift`` overrides it explicitly and
   records the override in ``meta.json`` + ``run.log``.  A doc-only HEAD
   divergence (same code trees) is recorded per host (``head_consistent=false``)
@@ -472,17 +474,86 @@ def _reset_hosts(hosts: list[dict]) -> None:
         host["job_cost"] = {}
 
 
+# ``tdd/data/cost-model-cases.node.yaml`` measures ``local64`` (controller) and
+# ``ssh40`` (ics node).  The ``ssh64`` nodes use E7-4820 (single-core benchmark
+# 1.06 s vs the ics E5-2630 v4 0.75 s = 1.41x slower; nodes.md); an unmeasured
+# ssh class prices from the measured ``ssh40`` column and carries the
+# single-core penalty in its scheduling weight, never using ``local64``.
+SSH_SINGLE_CORE_PENALTY = 1.41
+
+
 def host_class(host: dict) -> str:
     """Cost-table class of a host: ``<transport><cores>`` (``local64``/``ssh40``)."""
     return "%s%d" % (host["transport"], host["cores"])
 
 
-def _class_case_costs(case_costs_by_class: dict | None, host: dict):
-    """The per-case table measured for this host's class (``default`` fallback)."""
+def _numeric_leaves(table, prefix: tuple = ()):
+    if not isinstance(table, dict):
+        return
+    for key, value in table.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            yield prefix + (key,), float(value)
+        elif isinstance(value, dict):
+            yield from _numeric_leaves(value, prefix + (key,))
+
+
+def _measured_class_ratio(by_class: dict | None, cls: str,
+                          ref: str = "local64") -> float | None:
+    """Median per-case wall ratio of one measured class over another."""
+    a = dict(_numeric_leaves((by_class or {}).get(cls) or {}))
+    b = dict(_numeric_leaves((by_class or {}).get(ref) or {}))
+    ratios = sorted(a[k] / b[k] for k in a.keys() & b.keys() if b[k] > 0)
+    if not ratios:
+        return None
+    mid = len(ratios) // 2
+    return (ratios[mid] if len(ratios) % 2
+            else (ratios[mid - 1] + ratios[mid]) / 2.0)
+
+
+def _host_cost_table(case_costs_by_class: dict | None, host: dict):
+    """Cost table for one host class; missing ssh classes use the ssh40 column."""
     if not case_costs_by_class:
         return None
-    return (case_costs_by_class.get(host_class(host))
-            or case_costs_by_class.get("default"))
+    cls = host_class(host)
+    table = case_costs_by_class.get(cls)
+    if table is not None:
+        return table
+    base = case_costs_by_class.get("ssh40")
+    if base is not None and cls.startswith("ssh"):
+        return base
+    return case_costs_by_class.get("default")
+
+
+def _class_case_costs(case_costs_by_class: dict | None, host: dict):
+    """The per-host-class table (missing ssh classes use ssh40, not local64)."""
+    return _host_cost_table(case_costs_by_class, host)
+
+
+def host_class_factors(case_costs_by_class: dict | None,
+                       hosts: list[dict]) -> dict[str, float]:
+    """Per-host wall multiplier relative to the ``local64`` cell medians.
+
+    Measured classes use the median ratio of their id-level arch table over
+    ``local64``; an unmeasured ssh class multiplies that ``ssh40`` factor by
+    the single-core penalty.  ``inst`` cells have no id-level table and use
+    this factor to scale their scheduling weight (runner jobs unchanged).
+    """
+    s40 = _measured_class_ratio(case_costs_by_class, "ssh40")
+    out: dict[str, float] = {}
+    for host in hosts:
+        cls = host_class(host)
+        if cls == "local64":
+            out[host["name"]] = 1.0
+        elif cls == "ssh40":
+            out[host["name"]] = s40 if s40 is not None else 1.0
+        elif case_costs_by_class and cls in case_costs_by_class:
+            ratio = _measured_class_ratio(case_costs_by_class, cls)
+            out[host["name"]] = ratio if ratio is not None else 1.0
+        elif s40 is not None and cls.startswith("ssh"):
+            out[host["name"]] = s40 * SSH_SINGLE_CORE_PENALTY
+        else:
+            out[host["name"]] = 1.0
+    return out
 
 
 def _place(hosts: list[dict], key: tuple[str, str, str], price
@@ -498,9 +569,10 @@ def _place(hosts: list[dict], key: tuple[str, str, str], price
     for host in hosts:
         case_cost = float(price(host))
         total, max_case = host["job_cost"].get(key, (0.0, 0.0))
-        old = _job_wall(total, max_case, host["weight"], corpus)
+        weight = host.get("_sched_weight", host["weight"])
+        old = _job_wall(total, max_case, weight, corpus)
         new = _job_wall(total + case_cost, max(max_case, case_cost),
-                        host["weight"], corpus)
+                        weight, corpus)
         projected = host["wall"] - old + new
         score = (projected, host["cases"], host["name"])
         if best is None or score < best[0]:
@@ -524,13 +596,22 @@ def assign_cases(cell_key, ids: list[str], hosts: list[dict], cost: dict,
                  case_costs_by_class: dict | None = None) -> dict[str, list[str]]:
     """Assign one cell's cases across hosts (LPT on projected wall)."""
     median = _cost_for(cost, *cell_key)
+    host_tables = {h["name"]: _host_cost_table(case_costs_by_class, h)
+                   for h in hosts}
+    factors = host_class_factors(case_costs_by_class, hosts)
+    for host in hosts:
+        host["_sched_weight"] = max(1e-9, host["weight"]
+                                    / factors.get(host["name"], 1.0))
 
     def price(host: dict, cid: str) -> float:
-        value = sampling.case_wall(_class_case_costs(case_costs_by_class, host)
-                                   or {}, *cell_key, cid)
+        value = sampling.case_wall(host_tables.get(host["name"]) or {},
+                                   *cell_key, cid)
         if value is not None:
             return value
-        return (case_costs or {}).get(cid, median)
+        base = float((case_costs or {}).get(cid, median))
+        if cell_key[0] == "arch":
+            return base * factors.get(host["name"], 1.0)
+        return base
 
     buckets: dict[str, list[str]] = {h["name"]: [] for h in hosts}
     if not ids:
@@ -560,6 +641,12 @@ def assign_all(cells: dict, hosts: list[dict], cost: dict,
     wall after the assignment (printed by ``--plan-only``).
     """
     _reset_hosts(hosts)
+    host_tables = {h["name"]: _host_cost_table(case_costs_by_class, h)
+                   for h in hosts}
+    factors = host_class_factors(case_costs_by_class, hosts)
+    for host in hosts:
+        host["_sched_weight"] = max(1e-9, host["weight"]
+                                    / factors.get(host["name"], 1.0))
     items: list[tuple[float, tuple[str, str, str], str, object]] = []
     for key, cell in cells.items():
         if not cell.get("applies", True) or cell.get("deferred"):
@@ -569,13 +656,15 @@ def assign_all(cells: dict, hosts: list[dict], cost: dict,
         median = _cost_for(cost, *key)
         prices = cell.get("case_costs") or {}
         for cid in cell["ids"]:
-            def price(host, c=cid, k=key, med=median,
-                      p=prices) -> float:
+            def price(host, c=cid, k=key, med=median, p=prices) -> float:
                 value = sampling.case_wall(
-                    _class_case_costs(case_costs_by_class, host) or {}, *k, c)
+                    host_tables.get(host["name"]) or {}, *k, c)
                 if value is not None:
                     return value
-                return float(p.get(c, med))
+                base = float(p.get(c, med))
+                if k[0] == "arch":
+                    return base * factors.get(host["name"], 1.0)
+                return base
             worst = max(price(h) for h in hosts)
             items.append((worst, key, cid, price))
     items.sort(key=lambda item: (-item[0], item[1], item[2]))
@@ -1121,7 +1210,7 @@ ENGINE_BINS = {
 # that comparable even when a node's HEAD is not in the controller's object DB.
 # ``.tao/`` / ``docs/`` are deliberately excluded: a dispatch commit cannot
 # change what a case executed.
-CODE_PATHS = ("tdd", "tools", "Makefile")
+CODE_PATHS = ("tdd", "sdd", "firmware", "Makefile")
 # Existing preflight existence checks (runners + bootroms).
 NEED_PATHS = (
     "tdd/ee-tiny/run_inst_tiny.py",
@@ -1426,6 +1515,28 @@ def preflight(hosts: list[dict], jobs: list[dict] | None = None,
     return errors, block
 
 
+def balance_verdict(walls: dict[str, float]) -> tuple[float | None, str,
+                                                        str | None, str | None]:
+    """Measured host wall ratio -> (ratio, status, warning, error).
+
+    Thresholds are the documented advisory bounds (``>1.2`` warn, ``>2.0``
+    fail); a single active host is n/a.
+    """
+    if len(walls) < 2:
+        return None, "n/a", None, None
+    ratio = max(walls.values()) / max(1e-9, min(walls.values()))
+    if ratio > BALANCE_FAIL:
+        return (ratio, "fail", None,
+                "load balance FAIL: slowest/fastest = %.2f > %.2f"
+                % (ratio, BALANCE_FAIL))
+    if ratio > BALANCE_WARN:
+        return (ratio, "warn",
+                "slowest/fastest = %.2f > %.2f (heterogeneous per-core speed; "
+                "warning only, FAIL > %.2f)"
+                % (ratio, BALANCE_WARN, BALANCE_FAIL), None)
+    return ratio, "ok", None, None
+
+
 def dispatch(hosts: list[dict], jobs: list[dict], stamp: str,
              log_dir: Path) -> tuple[dict, list[str]]:
     """Run every host's slice **concurrently**; return {host: [records]} + errors.
@@ -1718,9 +1829,12 @@ def collect_member_logs(report: Path, hosts: list[dict], results: dict,
 def run_monolithic(stamp: str, report: Path) -> tuple[list[dict], list[str]]:
     """unit/full + tset/m6-integration on the controller (build/toolchain)."""
     rows, errors = [], []
+    ran_linux = False
     for scope, suite, cmd in DEFAULT_MEMBERS:
         if suite in CELL_SUITES:
             continue
+        if scope == "linux":
+            ran_linux = True
         log = report / "logs" / ("%s-%s.log" % (scope, suite))
         log.parent.mkdir(parents=True, exist_ok=True)
         started = time.time()
@@ -1732,6 +1846,22 @@ def run_monolithic(stamp: str, report: Path) -> tuple[list[dict], list[str]]:
                      "pass": 0, "fail": 0, "expected": 0, "wall_s": round(wall, 1)})
         if rc != 0:
             errors.append("%s:%s rc=%d (log %s)" % (scope, suite, rc, log))
+    if ran_linux:
+        # The Linux K gates build their config slices in the shared kernel
+        # build tree; restoring the default config+vmlinux removes that
+        # post-L3 drift (a missing restore is a failed L3).
+        restore_log = report / "logs" / "linux-restore.log"
+        restore_log.parent.mkdir(parents=True, exist_ok=True)
+        with restore_log.open("w") as fh:
+            for cmd in ("make linux-defconfig", "make linux-vmlinux"):
+                fh.write("$ %s\n" % cmd)
+                fh.flush()
+                rc = subprocess.call(["bash", "-lc", cmd], cwd=REPO_ROOT,
+                                     stdout=fh, stderr=subprocess.STDOUT)
+                if rc != 0:
+                    errors.append("linux-restore %s rc=%d (log %s)"
+                                  % (cmd, rc, restore_log))
+                    break
     return rows, errors
 
 
@@ -1841,11 +1971,16 @@ def run_distributed(args) -> int:
                     or ("tdd/data/cost-model-cases.node.yaml"
                         if sampling.CASE_COSTS_NODE.is_file()
                         else "tdd/data/cost-model-cases.yaml"))
+    class_factors = host_class_factors(case_costs_by_class, hosts)
     print("check-full: per-case costs: %d id(s) from %s; host classes=%s%s"
           % (priced, costs_source if case_costs_by_class
              else "cell medians (no case-costs file)", classes_used,
-             (" MISSING=%s (fallback)" % classes_missing)
+             (" MISSING=%s (arch priced from ssh40; weight x 1/%.2f)"
+              % (classes_missing, SSH_SINGLE_CORE_PENALTY))
              if classes_missing else ""))
+    print("check-full: host class wall factors: %s"
+          % " ".join("%s=%.2f" % (n, class_factors[n])
+                     for n in sorted(class_factors)))
     if args.plan_only:
         jobs = build_jobs(cells, hosts, cost, seed, args.jobs,
                           cell_shard=not args.no_case_shard, run_id=stamp,
@@ -2013,24 +2148,12 @@ def run_distributed(args) -> int:
     # balance: measured wall per host (only hosts that ran something)
     active = {n: s for n, s in host_stats.items() if s["ran"] > 0}
     walls = {n: s["wall_s"] for n, s in active.items() if s["wall_s"] > 0}
-    ratio = None
-    balance_warning = None
-    balance_status = "n/a"
-    if len(walls) >= 2:
-        ratio = max(walls.values()) / max(1e-9, min(walls.values()))
-        if ratio > BALANCE_FAIL:
-            balance_status = "fail"
-            errors.append("load balance FAIL: slowest/fastest = %.2f > %.2f"
-                          % (ratio, BALANCE_FAIL))
-        elif ratio > BALANCE_WARN:
-            balance_status = "warn"
-            balance_warning = ("slowest/fastest = %.2f > %.2f (heterogeneous "
-                               "per-core speed; warning only, FAIL > %.2f)"
-                               % (ratio, BALANCE_WARN, BALANCE_FAIL))
-            print("check-full: WARNING load balance %s" % balance_warning)
-        else:
-            balance_status = "ok"
-    else:
+    ratio, balance_status, balance_warning, balance_error = balance_verdict(walls)
+    if balance_error:
+        errors.append(balance_error)
+    if balance_warning:
+        print("check-full: WARNING load balance %s" % balance_warning)
+    if balance_status == "n/a":
         print("check-full: load balance n/a (single active host)")
     print("\nper-host stats:")
     for host in hosts:
@@ -2091,16 +2214,19 @@ def run_distributed(args) -> int:
                        else "cell-medians",
                        "priced_cases": priced,
                        "host_classes": classes_used,
-                       "missing_classes": classes_missing},
+                       "missing_classes": classes_missing,
+                       "ssh_single_core_penalty": SSH_SINGLE_CORE_PENALTY,
+                       "host_class_factors": class_factors},
         "host_stats": host_stats, "balance_ratio": ratio,
         "balance_status": balance_status,
         "balance_thresholds": {"warn": BALANCE_WARN, "fail": BALANCE_FAIL},
         "balance_advisory": True,
-        "balance_note": ("advisory: arch cases are priced per host class "
-                         "(local64/ssh40) from the serially measured table; "
-                         "a missing class falls back to the default column. "
-                         "Long-case protection = deferred-longtail + "
-                         "per-case hard timeout."),
+        "balance_note": ("advisory: cases are priced per host class from the "
+                         "serially measured table; a missing ssh class uses the "
+                         "ssh40 column and scales the inst scheduling weight by "
+                         "the single-core penalty (1.41), never local64; the "
+                         "runner keeps --jobs = cores*3/4. Long-case protection "
+                         "= deferred-longtail + per-case hard timeout."),
         "balance_warning": balance_warning,
         "deferred_longtail": ["%s.%s.%s" % k for k in sorted(deferred)],
         "deferred_detail": {"%s.%s.%s" % k: {"reason": v["reason"],
@@ -2217,6 +2343,11 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    "errors=" + ("; ".join(rep.errors)[:120] if rep.errors else "-")))
     rc = run_l3(tests_root, "20261027T000000Z", green, log_dir, allow_overwrite=False)
     checks.append(("same-stamp rerun refused => rc=2", rc == 2, f"rc={rc}"))
+
+    missing_code = [rel for rel in CODE_PATHS if not (REPO_ROOT / rel).exists()]
+    checks.append(("CODE_PATHS all exist in the repo (no deleted root)",
+                   not missing_code, "missing=%s paths=%s"
+                   % (missing_code, list(CODE_PATHS))))
 
     # sampling determinism (the L3 seed contract)
     a = sampling.plan("inst", 5, "seedA")
@@ -2373,9 +2504,98 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
                    [host_class(h) for h in hc_hosts] == ["local64", "ssh40"],
                    str([host_class(h) for h in hc_hosts])))
 
+    # Missing ssh classes derive from ssh40 by the single-core penalty; they
+    # must never be priced as the faster local64 controller.
+    by_class = sampling.load_case_costs_by_class()
+    eight = parse_hosts(None)
+    factors = host_class_factors(by_class, eight)
+    server = next(h for h in eight if h["name"] == "server207")
+    ics = next(h for h in eight if h["name"] == "ics150")
+    local = next(h for h in eight if h["name"] == "local64" or
+                 h["name"] == "tao-clab")
+    srv_tbl = _class_case_costs(by_class, server)
+    ics_tbl = _class_case_costs(by_class, ics)
+    loc_tbl = _class_case_costs(by_class, local)
+    probe_key = ("arch", "qemu", "system")
+    probe_id = sorted((ics_tbl.get("arch", {}).get("qemu", {})
+                       .get("system", {})).keys())[:1]
+    probe_vals = {}
+    if probe_id:
+        cid = probe_id[0]
+        probe_vals = {
+            "server": sampling.case_wall(srv_tbl or {}, *probe_key, cid),
+            "ics": sampling.case_wall(ics_tbl or {}, *probe_key, cid),
+            "local": sampling.case_wall(loc_tbl or {}, *probe_key, cid),
+        }
+    checks.append(("missing ssh64/ssh16 class derives from ssh40 x penalty",
+                   abs(factors[server["name"]] / factors[ics["name"]]
+                       - SSH_SINGLE_CORE_PENALTY) < 1e-9
+                   and factors[server["name"]] > factors[ics["name"]]
+                   and factors["zzx202"] > factors[ics["name"]],
+                   "server=%.2f ics=%.2f zzx=%.2f"
+                   % (factors[server["name"]], factors[ics["name"]],
+                      factors["zzx202"])))
+    checks.append(("missing class prices arch from ssh40, not local64",
+                   bool(probe_vals)
+                   and probe_vals["server"] == probe_vals["ics"]
+                   and probe_vals["local"] < probe_vals["ics"],
+                   str(probe_vals)))
+    inst_hosts = parse_hosts("s64:ssh@64,s40:ssh@40")
+    inst_factors = host_class_factors(by_class, inst_hosts)
+    inst_costs = assign_cases(("inst", "qemu", "system"), ids,
+                              inst_hosts, cost,
+                              case_costs_by_class=by_class)
+    w64 = inst_hosts[0].get("_sched_weight", 0)
+    w40 = inst_hosts[1].get("_sched_weight", 0)
+    checks.append(("inst scheduling weight divides cores by class factor",
+                   abs(w64 - 48.0 / inst_factors["s64"]) < 1e-9
+                   and abs(w40 - 30.0 / inst_factors["s40"]) < 1e-9
+                   and len(inst_costs["s64"]) > 0
+                   and len(inst_costs["s40"]) > 0,
+                   "w64=%.1f w40=%.1f n64=%d n40=%d"
+                   % (w64, w40, len(inst_costs["s64"]),
+                      len(inst_costs["s40"]))))
+
+    r_ok, st_ok, _w, e_ok = balance_verdict({"a": 100.0, "b": 100.0})
+    r_warn, st_warn, w_warn, e_warn = balance_verdict({"a": 130.0, "b": 100.0})
+    r_fail, st_fail, _w2, e_fail = balance_verdict({"a": 153.1, "b": 42.0})
+    checks.append(("balance thresholds kept (1.2 warn / 2.0 fail)",
+                   (st_ok, st_warn, st_fail) == ("ok", "warn", "fail")
+                   and e_ok is None and e_warn is None and "3.65" in (e_fail or ""),
+                   "ok=%s warn=%s fail=%s" % (st_ok, st_warn, st_fail)))
+
+    # A linux monolithic member leaves the shared kernel build tree on its
+    # config slice; run_monolithic must restore the default config+vmlinux.
+    fake_report = base / "mono-restore"
+    fake_report.mkdir(parents=True, exist_ok=True)
+    calls: list[list[str]] = []
+    real_call = subprocess.call
+    real_members = list(DEFAULT_MEMBERS)
+
+    def fake_call(cmd, **kwargs):
+        calls.append(list(cmd))
+        return 0
+
+    try:
+        subprocess.call = fake_call
+        DEFAULT_MEMBERS[:] = [("linux", "k0", "echo ok")]
+        mono_rows, mono_errs = run_monolithic("20261027T000009Z", fake_report)
+    finally:
+        subprocess.call = real_call
+        DEFAULT_MEMBERS[:] = real_members
+    restore_cmds = [c[-1] for c in calls if len(c) >= 3
+                    and c[0] == "bash" and c[1] == "-lc"]
+    checks.append(("linux monolithic member restores default config+vmlinux",
+                   not mono_errs and len(mono_rows) == 1
+                   and restore_cmds == ["echo ok",
+                                        "make linux-defconfig",
+                                        "make linux-vmlinux"]
+                   and (fake_report / "logs" / "linux-restore.log").is_file(),
+                   str(restore_cmds)))
+
     # --- : cross-host toolchain identity (pure compare path) ---
     tc_base = {"commit": "abc123", "head": "abc123",
-               "trees": {"tdd": "t1", "tools": "t2", "Makefile": "t3"},
+               "trees": {rel: "t%d" % i for i, rel in enumerate(CODE_PATHS, 1)},
                "md5": {rel: "m-" + rel for rel in TOOLCHAIN_BINS}}
 
     def tc_probe(name, md5=None, trees=None, head="abc123", noexec=None):
@@ -2402,10 +2622,13 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
     checks.append(("--allow-host-drift => no error but drift recorded",
                    not errs and blk["allow_drift"] and len(blk["drift"]) == 1
                    and blk["consistent_hosts"] == 1, str(blk["drift"])))
-    other_tree = tc_probe("h3", trees={**tc_base["trees"], "tools": "tX"})
+    drift_rel = "Makefile"
+    other_tree = tc_probe("h3", trees={**tc_base["trees"],
+                                        drift_rel: "tX"})
     errs, blk = compare_toolchain([other_tree], tc_base)
     checks.append(("code tree drift => FAIL even with equal binaries",
-                   len(errs) == 1 and "code tree tools" in errs[0],
+                   len(errs) == 1
+                   and ("code tree %s" % drift_rel) in errs[0],
                    str(errs)))
     errs, blk = compare_toolchain([tc_probe("h4", head="def456")], tc_base)
     checks.append(("doc-only HEAD divergence recorded, not drift",

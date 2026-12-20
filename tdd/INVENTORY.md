@@ -103,7 +103,7 @@
 | `codegen/m4/` | 12 | 10 `.ll`（5 程序，main+lib 成对）+ 清单 | `test-elf`(L2) |
 | `codegen/m5/` | 12 | 10 `.s`（semihost/CFX 权限）+ 清单 | `test-semihost`(L2) |
 | `codegen/m6/` | 11 | 8 `.ll`（7 raw-bin + 1 ELF）+ 2 清单 | **无 make 目标** |
-| `ir-lli/` | 2 | `manifest.yaml`：include **20** / exclude **79**（含理由分类；补齐分类） | `test-m6`(L3) |
+| `ir-lli/` | 2 | `manifest.yaml`：include **20** / exclude **102**（含理由分类；补齐分类） | `test-m6`(L3) |
 
 ### 3.3 `toolchain/tests/unit/llvm/e2e/`（45；已由顶层 `e2e/` 归入）
 
@@ -193,7 +193,7 @@
 | `check-arch-smoke` | L2 | arch 10 程序（`tdd/arch/umon/`）+ 25 服务覆盖（原 `test-semihost`，判据未改） | `.dadao/tests/arch/m5-e2e`、`bootrom/` | `.work/log/arch/check-arch-smoke{,-svc}.log` |
 | `check-arch` | L3 | `check-arch-smoke` + cfx min-ROM 探针 044/045/049 | 同上 | `.work/log/arch/check-arch*.log` |
 | `test-semihost` | 别名 | → `check-arch-smoke`（旧前置 `test-elf`/`test-codegen`/`check` 保留） | 同上 | 同上 |
-| `test-m6` | L3 | lit-full + ir-lli 19 + Embench 38 | `ir-lli-diff`、`m6-embench` | `.work/log/integ/test-m6-*.log` |
+| `test-m6` | L3 | lit-full + ir-lli 20 + Embench 38 | `ir-lli-diff`、`m6-embench` | `.work/log/integ/test-m6-*.log` |
 | （`clmul` 探针目标） | — | **已退役**（历史 627 例 × O0/O2）；承接方见| — | — |
 | `check-picolibc-tests` | L2 | fast 档 20（18 pass / 2 excluded） | `.work/build/picolibc*` | stdout |
 | `check-picolibc-tests-full` | opt | full 档 235（209 pass / 1 fail / 22 excluded / 3 blocked，最近日志） | 同上 | stdout |

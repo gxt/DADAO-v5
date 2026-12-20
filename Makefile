@@ -686,8 +686,11 @@ HOST_LIT_DIR = $(HOST_TOOLCHAIN_DIR)/share/lit
 # temp file + rename(2).  Idempotent and race-free (ISS-172).
 # `cp -L` dereferences a source symlink (e.g. bin/clang -> clang-NN); rename(2)
 # atomically replaces a regular/symlink destination, including a dangling one.
+# Content-aware (sdd/flow/install_stage.py): an identical destination is not
+# replaced, so an idempotent install-host leaves the tool binaries' inode/ctime
+# untouched (downstream toolchain stamps stay stable).
 define atomic-install
-cp -aL $(1) $(2).tmp.$$$$ && mv -f $(2).tmp.$$$$ $(2)
+$(PYTHON) sdd/flow/install_stage.py file $(1) $(2)
 endef
 
 # $(call atomic-install-dir,<srcdir>,<dstdir>): same temp+rename(2) convention as
@@ -696,7 +699,7 @@ endef
 # before the final rename; the staged copy is always complete before it is
 # exposed and re-runs are idempotent .
 define atomic-install-dir
-rm -rf $(2).tmp.$$$$ && cp -aL $(1) $(2).tmp.$$$$ && rm -rf $(2) && mv -f $(2).tmp.$$$$ $(2)
+$(PYTHON) sdd/flow/install_stage.py dir $(1) $(2)
 endef
 
 # clang builtin (resource-dir) headers — ISS-174.
@@ -798,12 +801,16 @@ _locked-build-builtins: check-manifest build-mc build-lld
 	@test -f $(LLVM_BUILD)/bin/ld.lld || { echo "build-builtins: ERROR: $(LLVM_BUILD)/bin/ld.lld not found -- run 'make build-lld' first (the producer sidecar records clang and ld.lld content identity)"; exit 1; }
 	@test -f $(COMPILER_RT_BUILD)/build.ninja || { echo "build-builtins: ERROR: no configured compiler-rt build tree at $(COMPILER_RT_BUILD) -- configure it once first"; exit 1; }
 	@test -n "$(BUILTINS_BUILD_DST)" || { echo "build-builtins: ERROR: cannot resolve the builtins path from '$(LLVM_BUILD)/bin/clang --target=dadao-unknown-elf -rtlib=compiler-rt -print-libgcc-file-name'"; exit 1; }
-	ninja -C $(COMPILER_RT_BUILD) -t clean
-	ninja -j$(JOBS) -C $(COMPILER_RT_BUILD) builtins
+	@if [ -f $(BUILTINS_ARCHIVE_SRC) ] && $(PYTHON) sdd/flow/check_builtins_freshness.py --build-dir $(COMPILER_RT_BUILD) >/dev/null 2>&1; then \
+	  echo "build-builtins: up to date (content identity unchanged; skipping rebuild)"; \
+	else \
+	  ninja -C $(COMPILER_RT_BUILD) -t clean || exit 1; \
+	  ninja -j$(JOBS) -C $(COMPILER_RT_BUILD) builtins || exit 1; \
+	  mkdir -p $(dir $(BUILTINS_BUILD_DST)) || exit 1; \
+	  $(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_BUILD_DST)) || exit 1; \
+	  $(PYTHON) sdd/flow/toolchain_id.py --write $(COMPILER_RT_BUILD)/.dadao-builtins-toolchain --tool-dir $(LLVM_BUILD)/bin --archive $(BUILTINS_ARCHIVE_SRC) || exit 1; \
+	fi
 	@test -f $(BUILTINS_ARCHIVE_SRC) || { echo "build-builtins: ERROR: archive not produced at $(BUILTINS_ARCHIVE_SRC)"; exit 1; }
-	@mkdir -p $(dir $(BUILTINS_BUILD_DST))
-	@$(call atomic-install,$(BUILTINS_ARCHIVE_SRC),$(BUILTINS_BUILD_DST))
-	@$(PYTHON) sdd/flow/toolchain_id.py --write $(COMPILER_RT_BUILD)/.dadao-builtins-toolchain --tool-dir $(LLVM_BUILD)/bin --archive $(BUILTINS_ARCHIVE_SRC)
 	@echo "build-builtins: PASS"
 
 # clang++ : the C++ driver is the *same binary* as the C driver
@@ -836,17 +843,19 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	done
 	@$(call atomic-install,$(LLVM_BUILD)/bin/lld,$(HOST_TOOLCHAIN_BIN)/lld)
 	@for s in $(HOST_LLVM_TOOL_SYMLINKS); do \
-	  ln -sfn $${s#*:} $(HOST_TOOLCHAIN_BIN)/$${s%%:*} || exit 1; \
+	  tgt=$${s#*:}; link=$${s%%:*}; \
+	  if [ "$$(readlink $(HOST_TOOLCHAIN_BIN)/$$link 2>/dev/null)" = "$$tgt" ]; then \
+	    :; \
+	  else \
+	    ln -sfn $$tgt $(HOST_TOOLCHAIN_BIN)/$$link || exit 1; \
+	  fi; \
 	done
 	@$(call atomic-install,$(LLVM_BUILD)/bin/lli,$(HOST_TOOLS_BIN)/lli)
 	@$(call atomic-install,$(QEMU_BUILD)/qemu-system-dadao,$(HOST_TOOLCHAIN_BIN)/qemu-system-dadao)
 	@$(call atomic-install,$(QEMU_BUILD)/qemu-dadao,$(HOST_TOOLCHAIN_BIN)/qemu-dadao)
-	@rm -rf $(HOST_LIT_DIR)
 	@mkdir -p $(HOST_LIT_DIR)
-	@cp -a $(LLVM_SRC)/utils/lit/lit $(HOST_LIT_DIR)/lit
-	@rm -rf $(HOST_LIT_DIR)/lit/__pycache__
-	@printf '%s\n' '#!/usr/bin/env python3' '# DADAO install-root lit launcher: the lit package is installed in ../share/lit' 'import os' 'import sys' '' '_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))' 'sys.path.insert(0, os.path.join(_prefix, "share", "lit"))' '' 'from lit.main import main' '' 'if __name__ == "__main__":' '    main()' > $(HOST_TOOLCHAIN_BIN)/llvm-lit
-	@chmod +x $(HOST_TOOLCHAIN_BIN)/llvm-lit
+	@$(call atomic-install-dir,$(LLVM_SRC)/utils/lit/lit,$(HOST_LIT_DIR)/lit)
+	@printf '%s\n' '#!/usr/bin/env python3' '# DADAO install-root lit launcher: the lit package is installed in ../share/lit' 'import os' 'import sys' '' '_prefix = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))' 'sys.path.insert(0, os.path.join(_prefix, "share", "lit"))' '' 'from lit.main import main' '' 'if __name__ == "__main__":' '    main()' | $(PYTHON) sdd/flow/install_stage.py stdin $(HOST_TOOLCHAIN_BIN)/llvm-lit --mode 755
 	@test -n "$(CLANG_RESOURCE_VER)" || { echo "install-host: ERROR: clang resource version not found under $(LLVM_BUILD)/lib/clang (clang not built? run 'make build-mc')"; exit 1; }
 	@test -d $(CLANG_HEADERS_SRC) || { echo "install-host: ERROR: clang builtin headers not found at $(CLANG_HEADERS_SRC) — build tree incomplete (run 'make build-mc')"; exit 1; }
 	@mkdir -p $(CLANG_RESOURCE_DIR)
@@ -858,8 +867,8 @@ _locked-install-host: install-cfx-aliases build-mc build-lld build-qemu build-bu
 	@$(PYTHON) sdd/flow/check_install_tools.py
 	@$(PYTHON) toolchain/tools/llvm/check_cfx_alias_install.py
 	@mkdir -p $(TARGET_SYSROOT_DIR)/include $(TARGET_SYSROOT_DIR)/lib $(PICOLIBC_SYSROOT_DIR)/include $(PICOLIBC_SYSROOT_DIR)/lib
-	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from userland/.manifests.toml [install_dirs] via' 'sdd/flow/paths.py (target_sysroot_dir()), never hardcode it.' > $(TARGET_SYSROOT_DIR)/README.md
-	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'userland/.manifests.toml [install_dirs] via sdd/flow/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' > $(PICOLIBC_SYSROOT_DIR)/README.md
+	@printf '%s\n' '# DADAO musl target sysroot (dadao-linux-musl)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — musl headers (the compiler input is the source tree)' '- lib/     — musl libraries (libc.a, crt1.o, libc.so, libc_pic.a, ld-musl-dadao.so.1)' '' 'Consumers resolve this path from userland/.manifests.toml [install_dirs] via' 'sdd/flow/paths.py (target_sysroot_dir()), never hardcode it.' | $(PYTHON) sdd/flow/install_stage.py stdin $(TARGET_SYSROOT_DIR)/README.md --mode 644
+	@printf '%s\n' '# DADAO picolibc target sysroot (dadao-unknown-elf)' '' 'Layout per ADR-0016 D5 (.tao/adr/adr-0016-dadao-install-layout.md):' '' '- include/ — picolibc headers' '- lib/     — picolibc libraries (libc.a, crt0*.o, picolibc*.ld, libsemihost.a)' '' "Installed by 'make build-picolibc'. Consumers resolve this path from" 'userland/.manifests.toml [install_dirs] via sdd/flow/paths.py' '(picolibc_sysroot_dir()), never hardcode it.' | $(PYTHON) sdd/flow/install_stage.py stdin $(PICOLIBC_SYSROOT_DIR)/README.md --mode 644
 	@echo "install-host: PASS"
 else
 _locked-install-host:
