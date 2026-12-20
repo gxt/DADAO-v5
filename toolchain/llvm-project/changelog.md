@@ -680,3 +680,7 @@
 - **2026-12-19 m24-llvm-009**
   - 摘要：**修复聚合返回的填充/位域/联合体 ABI 分类（用户方案 A）**：Clang `DADAOABIInfo` 返回分类改为按 C AST 声明遍历，不再遍历 LLVM `StructType` 元素导致编译器填充占槽；struct/array 按声明顺序递归并跳过填充；具名位域按声明类型作为一个成员占槽、匿名/零宽位域不占槽；union 不展开，按 `sizeof(T)` 向上取整 8 字节块全部进 RD（≤64 B），>64 B 走 sret；保留每 bank K=8、16 字节值偶-奇配对与 sret 规则；对有填充/位域/union 的聚合用 TargetSpecific 返回 coercion 逐成员读出/写回（无填充且无位域/union 的聚合保持原 IR 形态）；参数分类未改。同步 `sdd/spec/DADAO-21` §3.4.3 与 `sdd/contracts/contract-abi.md` §6.1（版本保持 0.9.5，`sdd/spec/.manifests.toml` sha 更新）。测试：新增 E2E `abi_return_padding_bitfield_union.test`（C + 手写汇编探针独立 oracle，覆盖 `Pad8`/`Pad16`、位域、32/64/72 B union、混合聚合、对齐 16B 偶奇对与 9 成员 sret 边界，O0/O1/O2）。补丁 1 份改，`series` 100 不变。
   - 执行者：engineer
+
+- **2026-12-20 m24-llvm-010**
+  - 摘要：**对齐唯一集数据指示符诊断的规范路径**：`DADAOAsmParser::parseDirective` 拒绝集外数据指示符的诊断文字由 `spec/Toolchain-01 §7.1` 改为 `sdd/spec/Toolchain-01 §7.1`，与迁移后的规范位置及 `DADAO-MC :: data-directive-unique-set.s` 期望一致；仅诊断字符串变更，拒绝集合、大小写语义与提示等价。补丁 1 份改，`series` 100 不变。
+  - 执行者：engineer

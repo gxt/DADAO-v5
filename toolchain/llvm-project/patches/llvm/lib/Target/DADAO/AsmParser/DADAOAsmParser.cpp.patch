@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 new file mode 100644
-index 000000000..379041988
+index 000000000..b44003c53
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 @@ -0,0 +1,2797 @@
@@ -1353,7 +1353,7 @@ index 000000000..379041988
 +    std::string Msg =
 +        ("unsupported directive '" + ID + "' (data directive outside the "
 +         "DADAO unique set: only '.dd.b08'/'.dd.w16'/'.dd.t32'/'.dd.o64' are "
-+         "accepted; spec/Toolchain-01 §7.1)").str();
++         "accepted; sdd/spec/Toolchain-01 §7.1)").str();
 +    if (Hint[0])
 +      Msg += std::string("; use '") + Hint + "'";
 +    else
