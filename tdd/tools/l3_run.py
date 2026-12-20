@@ -2374,7 +2374,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
 
     rc = run_l3(tests_root, "20261027T000000Z", green, log_dir, allow_overwrite=False)
     checks.append(("green L3 => rc=0", rc == 0, f"rc={rc}"))
-    rep = report_gate.check(tests_root, "20261027T000000Z", repo_root=base)
+    rep = report_gate.check(tests_root, "20261027T000000Z", repo_root=REPO_ROOT)
     checks.append(("green L3 => report gate PASS", not rep.errors,
                    "errors=" + ("; ".join(rep.errors)[:120] if rep.errors else "-")))
     man = (tests_root / "l3" / "20261027T000000Z" / "manifest.tsv").read_text()
@@ -2392,7 +2392,7 @@ def _run_selftest(args: argparse.Namespace, base: Path) -> int:
 
     rc = run_l3(tests_root, "20261027T000001Z", red, log_dir, allow_overwrite=False)
     checks.append(("red member => rc=1", rc == 1, f"rc={rc}"))
-    rep = report_gate.check(tests_root, "20261027T000001Z", repo_root=base)
+    rep = report_gate.check(tests_root, "20261027T000001Z", repo_root=REPO_ROOT)
     checks.append(("red L3 => report gate FAIL", bool(rep.errors),
                    "errors=" + ("; ".join(rep.errors)[:120] if rep.errors else "-")))
     rc = run_l3(tests_root, "20261027T000000Z", green, log_dir, allow_overwrite=False)
