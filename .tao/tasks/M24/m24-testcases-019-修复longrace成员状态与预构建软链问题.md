@@ -13,7 +13,7 @@
 
 `m24-infra-034` 的 longrace 报告 `2026-12-20-01` 出现 6 个红成员（3×`libc-test`、3×`llvm-ts`，EXIT=2/`[exit marker] rc=1`），分诊结果：
 - 6 成员**逐用例 fail=0**，非 PASS verdict 计数与 `2026-12-19-08` 基线逐项一致（仅 ltp PASS+2；case 集合差异 new=0）；红全部源于 `m24-testcases-018` 将 `member_final_status` 收紧为 driver rc∉{0,124} ⇒ FAIL，而 `libc-test`/`llvm-ts` 驱动对 blocked/known-fail 用例返回 rc=1；这是判据与驱动约定冲突，不是本轮重建回归。
-- longrace `--prebuild` 复制 chipyard-sim 组件时带入 `.conda-env` 软链（指向 `.work/conda/chipyard`），触发 `.longrace` 内 `.work` 引用硬裁定 3 ⇒ attempt1 rc=2；需在 prebuild 复制时排除该运行期软链/避免 `.longrace` 内含 `.work` 引用。
+- longrace `--prebuild` 复制 chipyard-sim 组件时带入 `.conda-env` 运行期软链（指向构建工作区组件目录），触发 longrace 运行期目录内禁止引用构建工作区的硬裁定 3 ⇒ attempt1 rc=2；需在 prebuild 复制时排除该运行期软链/避免 longrace 运行期目录内含构建工作区引用。
 
 ## 目标 / 范围
 
