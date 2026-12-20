@@ -2,9 +2,9 @@
 
 # M14 K0 工具链缺口矩阵
 
-- **生成时间**：2026-12-19 21:00:08 +0800（UTC 2026-12-19T13:00:08Z）
+- **生成时间**：2026-12-21 00:54:46 +0800（UTC 2026-12-20T16:54:46Z）
 - **数据来源**：`kernel/tools/linux/toolchain_matrix.json`（format 1）+ 现场探针（本册由生成器按矩阵重跑探针后写出）
-- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (3f80a1df4de5)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `bed81f777b25`
+- **机器指纹**：CPU `AMD EPYC 7773X 64-Core Processor`；target `dadao-unknown-elf`；clang `clang version 23.1.3 (15a634c876e6)`；llvm-mc `LLVM version 23.1.3`；工具版本摘要 md5 `5ff78b2465c3`
 - **复现**：`make check-linux-toolchain`（门控）；`python3 kernel/tests/unit/linux/check_toolchain.py --report`（重新生成本册）；`python3 kernel/tests/unit/linux/check_toolchain.py --inject`（自检）
 
 ## 1. 结论
@@ -62,7 +62,7 @@
 ### `data-directives` — unsupported
 
 - 探针：`llvm-mc -triple=dadao-unknown-elf -filetype=obj <src.s>`
-- 实测：unsupported（exit 1）；输出摘要：`llvm-mc -triple=dadao-unknown-elf rc=1; <tmp>/data_legacy.s:4:3: error: unsupported directive '.quad' (data directive outside the DADAO unique set: only '.dd.b08'/'.dd.w16'/'.dd.t32'/'.dd.o64' are accepted; spec/Toolcha…`
+- 实测：unsupported（exit 1）；输出摘要：`llvm-mc -triple=dadao-unknown-elf rc=1; <tmp>/data_legacy.s:4:3: error: unsupported directive '.quad' (data directive outside the DADAO unique set: only '.dd.b08'/'.dd.w16'/'.dd.t32'/'.dd.o64' are accepted; sdd/spec/Too…`
 - 规避法：改写为 DADAO 唯一数据伪指令 .dd.o64/.dd.t32/.dd.w16/.dd.b08（sdd/spec/Toolchain-01 §7.1；clang codegen 亦只用该组）
 - 规避法验证：verified（`.dd.* 段字节 1122334455667788aabbccddbeef5a (期望 1122334455667788aabbccddbeef5a)`）
 
