@@ -23,7 +23,7 @@
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
-| m24-infra-036 | 2026-12-20 14:08 | 2026-12-20 14:08 | ≤4 h | 修复后复跑/子集验证含wuming+wuqing FPGA inst/fuzz/Linux shell（4h内） |
+| m24-infra-036 | 2026-12-20 14:08 | 2026-12-20 14:08 | 2–4 h | 修复后复跑/子集验证含wuming+wuqing FPGA inst/fuzz/Linux shell（4h内） |
 
 ## 已验证
 
