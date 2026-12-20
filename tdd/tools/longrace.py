@@ -257,21 +257,40 @@ def _verdict_for_rc(rc: int) -> str:
     return "PASS" if rc == 0 else ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")
 
 
+def _blocked_known_fail_rc1(cases: list[dict]) -> bool:
+    """True when driver rc=1 is explained by blocked/known-fail verdicts.
+
+    blocked/known-fail cases are non-red but may make a driver exit 1; without
+    such a verdict (e.g. all-PASS JSON) rc=1 stays a failure.
+    """
+    if not cases:
+        return False
+    counts = longrace_sched.verdict_counts(cases)
+    return (counts["fail"] == 0 and counts["timeout"] == 0
+            and (counts["blocked"] > 0 or counts["known_fail"] > 0))
+
+
 def member_final_status(counts: dict, recs: list[dict]) -> str:
     """Member status from verdict counts + worker records (single place).
 
     * a leftover pid after the process-tree kill is a tooling failure => FAIL;
     * driver rc outside {0,124} is a failure => FAIL, unless the worker
-      explained it as NOT-APPLICABLE (missing source tree on that node), even
-      when every per-case artifact says PASS.
+      explained it as NOT-APPLICABLE (missing source tree on that node) or
+      rc=1 is explained by blocked/known-fail cases with no fail verdict.
     """
     status = longrace_sched.member_status(counts)
     if any(r.get("timeout") for r in recs) and status == "PASS":
         status = "TIMEOUT"
     if any(r.get("leaks") for r in recs):
         status = "FAIL"
-    if any(int(r.get("rc", 0)) not in (0, TIMEOUT_RC)
-           and not r.get("not_applicable") for r in recs):
+    for r in recs:
+        if r.get("not_applicable"):
+            continue
+        rc = int(r.get("rc", 0))
+        if rc in (0, TIMEOUT_RC):
+            continue
+        if rc == 1 and _blocked_known_fail_rc1(r.get("cases") or []):
+            continue
         status = "FAIL"
     return status
 
@@ -904,17 +923,19 @@ def _execute_static(repo: Path, report: Path, members: list[matrix.Member],
         status = (longrace_sched.member_status(counts) if cases
                   else ("PASS" if rc == 0 else
                         ("TIMEOUT" if rc == TIMEOUT_RC else "FAIL")))
+        rc_forced_fail = False
         if leaks:
             status = "FAIL"
         elif rc == TIMEOUT_RC:
             status = "TIMEOUT"
-        elif rc != 0:
+        elif rc != 0 and not (rc == 1 and _blocked_known_fail_rc1(cases)):
             # 成员 rc≠0 必须红：per-case JSON 全 PASS 也不能掩盖异常退出。
             status = "FAIL"
+            rc_forced_fail = True
         elif m.case_source and not cases:
             # 声明了 per-case 产物却在本轮没有新结果：不得把空集当 PASS。
             status = "FAIL"
-        if rc not in (0, TIMEOUT_RC) and cases:
+        if rc_forced_fail and cases:
             with log.open("a", encoding="utf-8", errors="replace") as fh:
                 fh.write("\nlongrace: member rc=%d with per-case JSON present; "
                          "status=FAIL\n" % rc)
@@ -1701,6 +1722,60 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    ordering_ok and "--suite-k6" in linux_cmd,
                    linux_cmd[:160]))
 
+    # chipyard-sim prebuild copies a source tree whose .conda-env is a symlink
+    # into .work; the copy must land inside .longrace without that reference
+    # while keeping the conda env usable for the build.
+    sim_repo = base / "chipyard-prebuild"
+    cy_src = sim_repo / ".work" / "source" / "chipyard"
+    cy_conda = sim_repo / ".work" / "conda" / "chipyard"
+    (cy_conda / "bin").mkdir(parents=True)
+    (cy_conda / "riscv-tools").mkdir(parents=True)
+    (cy_conda / "bin" / "tool").write_text("x\n")
+    cy_ver = cy_src / "sims" / "verilator"
+    cy_ver.mkdir(parents=True)
+    (cy_src / "keep.txt").write_text("keep\n")
+    (cy_src / ".conda-env").symlink_to(cy_conda)
+    (cy_ver / "Makefile").write_text(
+        "simulator-chipyard.harness-WumingTinyConfig "
+        "simulator-chipyard.harness-WumingVastConfig:\n"
+        "\t@printf '%s\\n%s\\n' \"$$PATH\" \"$$RISCV\" > make_env.txt\n"
+        "\t@touch \"$@\"\n")
+    sim_args = argparse.Namespace(
+        only="chipyard-sim", variant="opt", prebuild_plan=False, keep=False,
+        prebuild_dir=str(base / "sim-prebuild-out"),
+        log_dir=str(base / "sim-prebuild-logs"))
+    sim_out = io.StringIO()
+    with contextlib.redirect_stdout(sim_out):
+        sim_rc = cmd_prebuild(sim_args, sim_repo, "2026-12-05-00")
+    sim_ws = sim_repo / ".longrace"
+    sim_link = sim_ws / "source" / "chipyard" / ".conda-env"
+    env_copy = sim_ws / "source" / "chipyard" / "sims" / "verilator" / "make_env.txt"
+    env_text = env_copy.read_text().splitlines() if env_copy.is_file() else []
+    checks.append(("chipyard-sim prebuild copies .conda-env safely (no .work symlink)",
+                   sim_rc == 0 and sim_link.is_dir()
+                   and not sim_link.is_symlink()
+                   and (sim_link / "bin" / "tool").is_file()
+                   and (sim_ws / "source" / "chipyard" / "keep.txt").is_file(),
+                   "rc=%s link_dir=%s symlink=%s"
+                   % (sim_rc, sim_link.is_dir(), sim_link.is_symlink())))
+    checks.append(("chipyard-sim prebuild passes the .longrace conda env",
+                   len(env_text) == 2
+                   and env_text[0].startswith(str(sim_link / "bin") + ":")
+                   and env_text[1] == str(sim_link / "riscv-tools")
+                   and "/.work/" not in env_text[1],
+                   "env=%s" % env_text))
+    checks.append(("chipyard-sim prebuild workspace has no .work references",
+                   scan_no_work_refs(sim_ws) == [],
+                   str(scan_no_work_refs(sim_ws)[:3])))
+    bad_ws = base / "bad-longrace"
+    (bad_ws / "source" / "chipyard").mkdir(parents=True)
+    (bad_ws / "source" / "chipyard" / ".conda-env").symlink_to(
+        "/repo/.work/conda/chipyard")
+    bad_refs = scan_no_work_refs(bad_ws)
+    checks.append(("scan_no_work_refs still rejects a .work symlink",
+                   any(".conda-env" in item for item in bad_refs),
+                   str(bad_refs)))
+
     # the report reader must not re-spell an embench case id; a
     # record without one gets the canonical embench/<bench>-<opt> form.
     ecols = collect_cases_doc("embench", {"cases": [
@@ -2020,7 +2095,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         "if '--only' in argv:\n"
         "    want = argv[argv.index('--only') + 1]\n"
         "    cases = [c for c in cases if c['name'] == want]\n"
-        "json.dump({'cases': cases}, open(out, 'w'))\n")
+        "json.dump({'cases': cases}, open(out, 'w'))\n"
+        "sys.exit(0 if all(c['klass'] == 'pass' for c in cases) else 1)\n")
     norm_member = matrix.Member(
         env="selftest", engine="fake", suite="norm",
         cmd="python3 fake_runner.py --json-out .dadao/norm.json",
@@ -2040,11 +2116,16 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     rows7 = (report7 / "cases.tsv").read_text().splitlines()[1:]
     mhead7 = (report7 / "members.tsv").read_text().splitlines()[0].split("\t")
     m7 = (report7 / "members.tsv").read_text().splitlines()[1].split("\t")
+    sched7 = json.loads((report7 / "sched.json").read_text())
+    blocked_rc = [r.get("rc") for r in sched7.get("results", [])
+                  if r.get("case") == "gamma"]
     checks.append(("lowercase pass/blocked => member BLOCKED (not red)",
                    rc7 == 0 and m7[-1] == "BLOCKED"
                    and m7[mhead7.index("pass")] == "1"
                    and m7[mhead7.index("blocked")] == "1",
                    "rc=%d status=%s counts=%s" % (rc7, m7[-1], m7[11:])))
+    checks.append(("blocked-case driver rc=1 is not forced FAIL",
+                   blocked_rc == [1], "blocked_rc=%s" % blocked_rc))
     checks.append(("verdict_norm column normalizes lowercase classes",
                    "verdict_norm" in head7
                    and any("alpha" in row and "\tPASS\t" in row
@@ -2269,6 +2350,68 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                    member_final_status(pass_counts,
                                        [{"rc": 1, "timeout": False}])
                    == "FAIL", "rc=1 => FAIL"))
+    blocked_counts = longrace_sched.verdict_counts([{"verdict": "BLOCKED"}])
+    known_counts = longrace_sched.verdict_counts(
+        [{"verdict": "PASS"}, {"verdict": "KNOWN-FAIL"}])
+    checks.append(("member_final_status blocked rc=1 => not FAIL",
+                   member_final_status(
+                       blocked_counts,
+                       [{"rc": 1, "timeout": False,
+                         "cases": [{"verdict": "blocked"}]}])
+                   == "BLOCKED", "blocked rc=1 => BLOCKED"))
+    checks.append(("member_final_status known-fail rc=1 => not FAIL",
+                   member_final_status(
+                       known_counts,
+                       [{"rc": 1, "timeout": False,
+                         "cases": [{"verdict": "known-fail"}]}])
+                   == "PASS", "known-fail rc=1 => PASS"))
+    checks.append(("member_final_status all-PASS cases rc=1 => FAIL",
+                   member_final_status(
+                       pass_counts,
+                       [{"rc": 1, "timeout": False,
+                         "cases": [{"verdict": "pass"}]}])
+                   == "FAIL", "all-pass rc=1 => FAIL"))
+    checks.append(("member_final_status fail verdict rc=1 => FAIL",
+                   member_final_status(
+                       longrace_sched.verdict_counts([{"verdict": "FAIL"}]),
+                       [{"rc": 1, "timeout": False,
+                         "cases": [{"verdict": "fail"}]}])
+                   == "FAIL", "fail rc=1 => FAIL"))
+    checks.append(("member_final_status rc=2 blocked => FAIL",
+                   member_final_status(
+                       blocked_counts,
+                       [{"rc": 2, "timeout": False,
+                         "cases": [{"verdict": "blocked"}]}])
+                   == "FAIL", "rc=2 => FAIL"))
+    checks.append(("member_final_status empty cases rc=1 => FAIL",
+                   member_final_status(
+                       pass_counts,
+                       [{"rc": 1, "timeout": False, "cases": []}])
+                   == "FAIL", "empty cases rc=1 => FAIL"))
+
+    # 9b) static blocked rc=1 (real driver exit convention) is BLOCKED, not FAIL.
+    blk_runner = repo / "blocked_runner.py"
+    blk_runner.write_text(
+        "import json, sys\n"
+        "out = sys.argv[sys.argv.index('--json-out') + 1]\n"
+        "json.dump({'cases': [{'name': 'fake-case', 'klass': 'blocked', "
+        "'run_seconds': 1.0}]}, open(out, 'w'))\n"
+        "sys.exit(1)\n", encoding="utf-8")
+    git(repo, "add", "blocked_runner.py")
+    git(repo, "commit", "-qm", "blocked runner")
+    blk_member = matrix.Member(
+        env="selftest", engine="fake", suite="blk",
+        cmd="python3 blocked_runner.py --json-out cases_blk.json",
+        singleton_cmd="true", engine_class="qemu", singleton_case="fake-case",
+        case_source="cases_blk.json", case_schema="ansibench")
+    blk_report = base / "reports" / "longrace" / "2026-12-05-41"
+    blk_rc = run_longrace(
+        repo, blk_report, [blk_member], {("selftest-fake", "blk")},
+        thresholds, 3600, None, "", "selftest", base / "logs-blk", True, [])
+    blk_row = (blk_report / "members.tsv").read_text().splitlines()[1].split("\t")
+    checks.append(("static blocked rc=1 => status BLOCKED, not red",
+                   blk_rc == 0 and blk_row[-1] == "BLOCKED",
+                   "rc=%d status=%s" % (blk_rc, blk_row[-1])))
 
     fails = sum(0 if ok else 1 for _, ok, _ in checks)
     for name, ok, detail in checks:

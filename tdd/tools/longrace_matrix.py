@@ -480,8 +480,22 @@ PREBUILD_COMPONENTS = (
      "artifacts_fast": [f"{PRIVATE}/source/gem5/build/DADAO/gem5.fast"]},
     {"name": "chipyard-sim", "kind": "component", "private": True,
      "cmd": ("mkdir -p " + PRIVATE + "/source && cp -a .work/source/chipyard "
-             + PRIVATE + "/source/chipyard && make -C " + PRIVATE
-             + "/source/chipyard/sims/verilator -j32 "
+             + PRIVATE + "/source/chipyard && "
+             "rm -rf " + PRIVATE + "/source/chipyard/.conda-env && "
+             "conda_src=.work/conda/chipyard; "
+             "[ -d \"$conda_src\" ] || conda_src=$(realpath "
+             ".work/source/chipyard/.conda-env 2>/dev/null || true); "
+             "[ -n \"$conda_src\" ] && [ -d \"$conda_src\" ] || "
+             "{ echo 'chipyard conda env missing: .work/conda/chipyard' >&2; "
+             "exit 1; }; "
+             "cp -al \"$conda_src\" " + PRIVATE
+             + "/source/chipyard/.conda-env 2>/dev/null || "
+             "{ rm -rf " + PRIVATE + "/source/chipyard/.conda-env && "
+             "cp -a \"$conda_src\" " + PRIVATE + "/source/chipyard/.conda-env; }"
+             " && PATH=\"$PWD/" + PRIVATE + "/source/chipyard/.conda-env/bin:"
+             "$PATH\" RISCV=\"$PWD/" + PRIVATE
+             + "/source/chipyard/.conda-env/riscv-tools\" "
+             "make -C " + PRIVATE + "/source/chipyard/sims/verilator -j32 "
              "simulator-chipyard.harness-WumingTinyConfig "
              "simulator-chipyard.harness-WumingVastConfig"),
      "artifacts": [f"{PRIVATE}/source/chipyard/sims/verilator/"
