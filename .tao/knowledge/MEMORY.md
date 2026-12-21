@@ -6,7 +6,7 @@
 
 ## 当前交接（滚动；每次会话切换时更新，≤12 行）
 
-- **进度入口**：全部里程碑（M1–M24）已归档，回顾与关闭 issue 快照见 `.tao/archive/`（M24 为 2026-12-21 归档）；后续方向 / 待裁项见 `.tao/knowledge/discussing.md`。
+- **进度入口**：M1–M24 已归档（回顾与关闭 issue 快照见 `.tao/archive/`，M24 为 2026-12-21 归档）；当前里程碑 M25「继续完善测试」，活台账 `.tao/knowledge/milestones-m25.md`；后续方向 / 待裁项见 `.tao/knowledge/discussing.md`。
 - **组件补丁后重建**：补丁合入后必须「`replay_source.sh <c>` → 重建 → `install-host`」，否则 L2/L3 的绿红都不算证据；补丁集含 `defconfig.patch` / `Kconfig*` 时，重放后须先 `make linux-defconfig` 再重建（否则 `.config` 旧值 ⇒ 假重建）。
 - **LLVM 构建**：构建目标只有 `build-mc`（无 `build-llvm`）；`install-host` 会拉 `build-mc`，「install rc=0」不能单独证明构建成功，须看 ninja 输出 / 产物 mtime。
 - **补丁导出**：组件补丁只能由私有树 `make_patch` 重导出，禁手改 `.patch`（行数 / 注释错会使 replay 失败）。
