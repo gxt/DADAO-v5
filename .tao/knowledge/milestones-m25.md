@@ -18,15 +18,15 @@
 
 | 编号 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- |
-| m25-spec-001 | 1–2 h | 文档级遗留口径清理（contract-asm/Toolchain-01/LLVM注释/DDLN/历史口径） |
-| m25-infra-001 | 2–4 h | 清理check_contract_spec_facts --strict-comments旧区间注记 |
-| m25-infra-002 | 20–40 min | 旧路径与内嵌provenance只读盘点 |
-| m25-testcases-002 | 3–6 h | cfx5 cache板级验证与覆盖格补齐 |
 
 ## 进行中（已派单：待开始 / 待验收 / 待返工）
 
 | 编号 | 派单时间 | 开始时间 | 预估时间 | 一句改动 |
 | --- | --- | --- | --- | --- |
+| m25-spec-001 | 2026-12-22 06:49 | 2026-12-22 06:49 | 1–2 h | 文档级遗留口径清理（contract-asm/Toolchain-01/LLVM注释/DDLN/历史口径） |
+| m25-infra-001 | 2026-12-22 06:49 | 2026-12-22 06:49 | 2–4 h | 清理check_contract_spec_facts --strict-comments旧区间注记 |
+| m25-infra-002 | 2026-12-22 06:49 | 2026-12-22 06:49 | 20–40 min | 旧路径与内嵌provenance只读盘点 |
+| m25-testcases-002 | 2026-12-22 06:49 | 2026-12-22 06:49 | 3–6 h | cfx5 cache板级验证与覆盖格补齐 |
 
 ## 已验证
 
