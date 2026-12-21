@@ -239,6 +239,22 @@ REGISTRY = {
         "oracle": UMON_ORACLE,
         "defsyms": "umon",
     },
+    # cfx5 cache：板上走同一份 `cache_rtl.S` 的 hmon 槽体（`TBOARD=1` 时页表
+    # 经 `cfx_pmem` DMA 重建、收尾写 EXIT_BLOCK 后自锁）；期望来自
+    # `cache_oracle.py`。`arch-cache-004` 是 `cache-model=off` 机器维度，板级/RTL
+    # 无该开关（`rtl-coverage.yaml` 记 gap），不在本注册表。
+    "cache": {
+        "cases": {
+            "arch-cache-001": "signature",
+            "arch-cache-002": "signature",
+            "arch-cache-003": "signature",
+        },
+        "source": REPO / "tdd/arch/cache/cache_rtl.S",
+        "lds": REPO / "tdd/arch/cache/cache_rtl.lds",
+        "oracle": REPO / "tdd/arch/cache/cache_oracle.py",
+        "oracle_inc": "rtl",
+        "defsyms": "cache",
+    },
 }
 CASE_INDEX = {case: (cfx, kind)
               for cfx, entry in REGISTRY.items()
@@ -418,6 +434,15 @@ def _umon_defsyms(oracle, case_id, board):
         raise SetupError("umon case %r: no defsyms provider" % case_id)
     return _defsym("TBOARD", 1 if board else 0)
 
+def _cache_defsyms(oracle, case_id, board):
+    """`cache_rtl.S`: case/mode switch + board footer (EXIT_BLOCK + spin)."""
+    ccase = {"arch-cache-001": 1, "arch-cache-002": 2,
+             "arch-cache-003": 3}.get(case_id)
+    if ccase is None:
+        raise SetupError("cache case %r: no defsyms provider" % case_id)
+    return (_defsym("CCASE", ccase) + _defsym("TMODE", 3)
+            + _defsym("TBOARD", 1 if board else 0))
+
 
 def _defsyms(entry, oracle, case_id, board):
     kind = entry.get("defsyms")
@@ -438,6 +463,8 @@ def _defsyms(entry, oracle, case_id, board):
         return _smon_defsyms(oracle, case_id, board)
     if kind == "umon":
         return _umon_defsyms(oracle, case_id, board)
+    if kind == "cache":
+        return _cache_defsyms(oracle, case_id, board)
     raise SetupError("case %r: registry entry has no defsyms provider (%r)"
                      % (case_id, kind))
 
@@ -474,8 +501,14 @@ def build(case_id: str, work: Path, semihost: bool = False) -> Path:
         asm = entry.get("case_sources", {}).get(case_id, entry["source"])
         if not asm.is_file():
             raise SetupError("missing %s" % asm)
+        include_args = []
+        if entry.get("oracle_inc") == "rtl":
+            with (work / "cache_rtl_tables.inc").open(
+                    "w", encoding="utf-8") as stream:
+                oracle.emit_rtl_inc(REPO, stream)
+            include_args = ["-I", str(work)]
         mc_cmd = ([str(llvm_mc), "--triple=dadao-unknown-elf", "-filetype=obj",
-                   "-I", str(REPO)]
+                   "-I", str(REPO)] + include_args
                   + _defsyms(entry, oracle, case_id,
                              board=not semihost)
                   + [str(asm)])
@@ -895,7 +928,10 @@ def selftest() -> int:
                                     ("smon", "arch-smon-001", 15),
                                     ("smon", "arch-smon-002", 2),
                                     ("ptw", "arch-ptw-vast-001", 13),
-                                    ("umon", "arch-umon-vast-001", 5)):
+                                    ("umon", "arch-umon-vast-001", 5),
+                                    ("cache", "arch-cache-001", 10),
+                                    ("cache", "arch-cache-002", 3),
+                                    ("cache", "arch-cache-003", 1)):
         want = expected_signature(case_id)
         fb = _FakeBoard([block, want])
         rec = S.run_case(fb, _cfg(), image="a.bin", expect_exit=0,
@@ -936,9 +972,10 @@ def selftest() -> int:
     expect("abort code 126 FAIL", rec["status"] == "FAIL", rec["status"])
 
     # 注册表：各 cfx 的用例都能在 --list 的同一张表里解析。
-    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem+smon+umon",
+    expect("registry covers power+hmon+time+hart+ddr+ptw+pmem+smon+umon+cache",
            {CASE_INDEX[c][0] for c in ALL_CASES}
-           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem", "smon", "umon"},
+           == {"power", "hmon", "time", "hart", "ddr", "ptw", "pmem", "smon",
+               "umon", "cache"},
            sorted({CASE_INDEX[c][0] for c in ALL_CASES}))
 
     # cfx15 hart：raw 槽必须与 RTL 腿一样过同一 oracle（动态槽是谓词），
@@ -997,6 +1034,23 @@ def selftest() -> int:
                    rec["status"] == "FAIL", rec["status"])
     finally:
         shutil.rmtree(hart_work, ignore_errors=True)
+
+    # cfx5 cache：板/仿真镜像均用 `cache_rtl.lds`，仅 `TBOARD` 不同（板=1），期望来自
+    # `cache_oracle.expected()`。
+    cache_work = Path(tempfile.mkdtemp(prefix="board-cfx-cache-", dir=tmp_base))
+    try:
+        for case_id, slots in (("arch-cache-001", 21), ("arch-cache-002", 12),
+                               ("arch-cache-003", 16)):
+            flat = build(case_id, cache_work / case_id, semihost=False)
+            want = expected_signature(case_id)
+            expect("cache %s board image + expected (%d slots)" %
+                   (case_id, slots),
+                   flat.is_file() and 0 < flat.stat().st_size <= 0xA000
+                   and len(want) == slots * 8,
+                   (flat.stat().st_size if flat.is_file() else None,
+                    len(want)))
+    finally:
+        shutil.rmtree(cache_work, ignore_errors=True)
 
     # cfx32 pmem：期望流由 `check_pmem.expected()` 派生（cause_ip 槽取本 ELF
     # 符号），board 读回必须逐字节相等；改坏槽 0 ⇒ 必红。
@@ -1088,6 +1142,22 @@ def selftest() -> int:
     expect("umon defsyms TBOARD board/sim differ",
            "TBOARD=0x1" in umon_board and "TBOARD=0x0" in umon_sim,
            (umon_board, umon_sim))
+    cache_oracle = _load_module(REGISTRY["cache"]["oracle"],
+                                "_board_cfx_cache_oracle")
+    cache_board = _defsyms(REGISTRY["cache"], cache_oracle, "arch-cache-001",
+                           board=True)
+    cache_sim = _defsyms(REGISTRY["cache"], cache_oracle, "arch-cache-001",
+                         board=False)
+    expect("cache defsyms CCASE/TMODE/TBOARD (001 board/sim)",
+           "CCASE=0x1" in cache_board and "TMODE=0x3" in cache_board
+           and "TBOARD=0x1" in cache_board and "TBOARD=0x0" in cache_sim,
+           (cache_board, cache_sim))
+    expect("cache defsyms case map (002=2, 003=3)",
+           "CCASE=0x2" in _cache_defsyms(cache_oracle, "arch-cache-002", True)
+           and "CCASE=0x3" in _cache_defsyms(cache_oracle, "arch-cache-003",
+                                             True),
+           (_cache_defsyms(cache_oracle, "arch-cache-002", True),
+            _cache_defsyms(cache_oracle, "arch-cache-003", True)))
     expect("halt cases come last",
            list(ALL_CASES) == ([c for c in ALL_CASES
                                 if CASE_INDEX[c][1] == "signature"]

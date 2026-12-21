@@ -22,9 +22,12 @@
 @@ 每条故障例在触发前把自己的 resume 写进 `+0x18`（同 `cfx5_maint.S` 的写法）。
 @@
 @@ 只在 `WumingVastConfig` 上跑（Tiny 无 cfx5、无 S/U 模式）。
+@@
+@@ 板级复用：`--defsym TBOARD=1` 把收尾换成写 `EXIT_BLOCK` 后自锁。页表在
+@@ 运行期由 `cfx_pmem` DMA 写入 PA（板级没有 `+loadmem`）；槽体与仿真同一份。
 
 	.include "cache_rtl_tables.inc"
-	.include "signature.inc"
+	.include "tdd/shared/asm/signature.inc"
 	.include "tdd/shared/asm/perm_hypv.inc"
 	@@ hmon 帧槽常量（`sdd/spec/Kaiwu` 数据页；RTL 用共享 Tiny 固件）
 	.include "tdd/shared/asm/machine-tiny.inc"
@@ -35,6 +38,12 @@
 	.ifndef	TMODE
 	.equ	TMODE, 3
 	.endif
+	.ifndef	TBOARD
+	.equ	TBOARD, 0			@@ 0 = 仿真（SIG_DUMP + SYS_EXIT）
+	.endif
+
+	.equ	STG_L1, PMEM_BASE + 0x0000
+	.equ	STG_L2, PMEM_BASE + 0x0100
 
 	.equ	ENTRY,   0x0fff00002000
 	.equ	SIG_BUF, 0x0fff00001000
@@ -125,14 +134,71 @@
 	st.o	rd4, [rb16, 0]
 	set.rd	rd4, \code
 	st.o	rd4, [rb16, 8]
+.if TBOARD
+@@ 板上没有 semihosting：提交 EXIT_BLOCK 后自锁，宿主经 TSI 读签名。
+__board_halt_\@:
+	jump	[rb0, __board_halt_\@]
+.else
 	set.zw	rd16, wp0, 0x18
 	trap	cfx_hmon, 0x3FF18
 	swym	0
+.endif
 .endm
 
 .macro DUMP_AND_EXIT
+.if TBOARD
+	@@ 板上无 semihosting：签名直接落在 SIG_BUF，宿主读回。
+	EXIT	0
+.else
 	SIG_DUMP SIG_BUF, CSLOTS
 	EXIT	0
+.endif
+.endm
+
+.macro PMW rc, imm
+	set.rd	rd6, \imm
+	cfx2rc	cfx_pmem, cg15, rc\rc, rd6
+.endm
+
+.macro PMR rc, reg
+	cfx2rd	cfx_pmem, cg15, rc\rc, \reg
+.endm
+
+.macro ACK_DMA
+	set.rd	rd6, 1
+	cfx2rc	cfx_pmem, cg16, rc18, rd6
+.endm
+
+@@ 从 \src（cfx_pmem SRAM）DMA \size 字节到 PA \dst；非 DONE ⇒ setup fail。
+.macro PM_DMA src, dst, size
+	PMW	4, 6		@@ 清 DONE(2)/ERROR(4)
+	set.rd	rd6, \src
+	cfx2rc	cfx_pmem, cg15, rc0, rd6
+	set.rd	rd6, \dst
+	cfx2rc	cfx_pmem, cg15, rc1, rd6
+	set.rd	rd6, \size
+	cfx2rc	cfx_pmem, cg15, rc2, rd6
+	PMW	3, 1		@@ START，CFX -> PA
+	set.rd	rd10, 4096
+__pm_wait_\@:
+	swym	255
+	PMR	4, rd5
+	set.rd	rd6, 6
+	and.o	rd7, rd5, rd6
+	br.nz	{rd7}?, [rb0, __pm_done_\@]
+	add.si	rd10, -1
+	br.nz	{rd10}?, [rb0, __pm_wait_\@]
+	set.rd	rd5, 0xbad00004
+	jump	[rb0, board_setup_fail]
+__pm_done_\@:
+	PMR	4, rd5
+	ACK_DMA
+	set.rd	rd6, 2
+	cmp.uo	rd7, rd5, rd6
+	br.z	{rd7}?, [rb0, __pm_ok_\@]
+	set.rd	rd5, 0xbad00004
+	jump	[rb0, board_setup_fail]
+__pm_ok_\@:
 .endm
 
 @@ 故障例：把回落点写进固定 hmon 的 +0x18（`aip.si` 的当前 IP + 16 ⇒ resume）。
@@ -157,6 +223,25 @@ _start:
 	@@ 打开 cfx_ptw/cfx_cache 与 S/U 目标 monitor 的 hypv 源掩码，使下面的
 	@@ 「模式行」写与 `trap` 不被来源掩码拒绝。
 	PERM_MON_OPEN perm_mon
+
+	@@ 在 cfx_pmem SRAM 造页表，再 DMA 到 PA（板级没有 +loadmem）。
+	set.rb	rb16, STG_L1
+	set.rd	rd5, PTE_L1
+	st.o	rd5, [rb16, 0]
+	set.rb	rb16, STG_L2
+	set.rd	rd13, 16
+__l2_zero:
+	st.o	rd0, [rb16, 0]
+	add.si	rb16, 8
+	add.si	rd13, -1
+	br.nz	{rd13}?, [rb0, __l2_zero]
+	set.rb	rb16, STG_L2
+	set.rd	rd5, PTE_DATA
+	st.o	rd5, [rb16, 0x20]	@@ L2[4]：页 4（R0/R1/D/OUT）
+	set.rd	rd5, PTE_CODE
+	st.o	rd5, [rb16, 0x40]	@@ L2[8]：页 8（代码行）
+	PM_DMA	STG_L1, PAGE_L1E, 8
+	PM_DMA	STG_L2, PAGE_L2, 128
 
 	@@ 页表：PTBR = 0（L1 在 PA 0；其 0x1000 号项在 PA 0x8000），开 PTW
 	set.rd	rd6, 0
@@ -515,29 +600,12 @@ c_abort:
 	.text
 	.balign 4
 perm_mon:
+	PERM_OPEN	cfx_pmem
 	PERM_OPEN	cfx_ptw
 	PERM_OPEN	cfx_cache
 	PERM_OPEN_DELEG	cfx_smon
 	PERM_OPEN_DELEG	cfx_umon
 	PERM_MON_CLOSE
 
-	@@ 页表内容（+loadmem 按 p_paddr 装入）
-	.section .pt_l1,"aw"
-	.dd.o64	PTE_L1
-	.section .pt_l2,"aw"
-	.dd.o64	0			@@ L2[0]
-	.dd.o64	0			@@ L2[1]
-	.dd.o64	0			@@ L2[2]
-	.dd.o64	0			@@ L2[3]
-	.dd.o64	PTE_DATA		@@ L2[4]：页 4（R0/R1/D/OUT）
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	PTE_CODE		@@ L2[8]：页 8（代码行）
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
-	.dd.o64	0
+board_setup_fail:
+	EXIT	126

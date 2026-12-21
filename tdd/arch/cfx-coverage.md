@@ -17,10 +17,10 @@
 
 ## 结论摘要
 
-- 共 **72 格**：`implemented` **67** / `missing` **3** / `n-a` **2**（现场按 TSV 统计）。
-- 3 个 missing：Vast `board` 2（cfx5 cache / cfx61 uart 无 `board_cfx_run.py` 注册项）+ Vast `tests-arch` 1（cfx61 uart 无 `arch-uart-*`）。
-- RTL/QEMU/gem5 三引擎对 12 个 cfx 均有实现（含 cfx61 uart、cfx62 time=62）；缺口集中在 `cfx61 uart` 的专属验证载体与板级、`cfx5 cache` 的板级注册。
-- 已知漂移现场复核：`cfxha 34 vs 62` 只在文档/自检常量中，功能路径已是 62（**已由订正为 62 并加自检钉死**）；`cfx61 无 RTL 用例`成立（实现有、载体无）；`Vast 无 FPGA/板级`**已不成立**（`WumingVastFPGAConfig` 与 `board_cfx_run.py` 落地，8 个 Vast cfx 已有板级注册项）。
+- 共 **72 格**：`implemented` **68** / `missing` **2** / `n-a` **2**（现场按 TSV 统计）。
+- 2 个 missing：Vast `cfx61 uart` 的 `tests-arch`（无 `arch-uart-*` 用例/载体）与 `board`（无 `board_cfx_run.py` 注册项）。
+- RTL/QEMU/gem5 三引擎对 12 个 cfx 均有实现（含 cfx61 uart、cfx62 time=62）；缺口集中在 `cfx61 uart` 的专属验证载体与板级注册。
+- 已知漂移现场复核：`cfxha 34 vs 62` 只在文档/自检常量中，功能路径已是 62（**已由订正为 62 并加自检钉死**）；`cfx61 无 RTL 用例`成立（实现有、载体无）；`Vast 无 FPGA/板级`**已不成立**（`WumingVastFPGAConfig` 与 `board_cfx_run.py` 落地，9 个 Vast cfx 已有板级注册项）。
 
 ## 寄存器矩阵现场行数
 
@@ -46,120 +46,120 @@
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:458:cfx_umon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:22:umon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:4:cfx_umon_` | matrix_rows=64 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:141:val umon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:271:WumingCfxHa.umon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/umon/check_umon_rtl.py:2:cfx0` | WumingCfxHa=0 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:459:cfx_umon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:22:umon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:4:cfx_umon_` | matrix_rows=64 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:108:val umon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:201:WumingCfxHa.umon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/umon/check_umon_rtl.py:2:cfx0` | WumingCfxHa=0 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:143:DADAO_CFXHA_UMON` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:45:cfx_umon` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:285:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:286:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
 | `tests-arch` | implemented | `tdd/arch.yaml:24:arch-umon-001` ; `tdd/arch/umon/rtl-coverage.yaml:1:cfx0` | arch-umon-001..013；umon/rtl-coverage.yaml 记 011–013 signature |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:235:arch-umon-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-umon-vast-001 |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:235:arch-umon-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-umon-vast-001 |
 
 ### Vast cfx2 smon
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:499:cfx_smon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:24:smon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:124:cfx_smon_` | matrix_rows=64 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:142:val smon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:283:WumingCfxHa.smon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/umon/check_cfx02_regs.py:2:cfx2` | WumingCfxHa=2 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:500:cfx_smon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:24:smon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:124:cfx_smon_` | matrix_rows=64 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:109:val smon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:212:WumingCfxHa.smon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/umon/check_cfx02_regs.py:2:cfx2` | WumingCfxHa=2 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:144:DADAO_CFXHA_SMON` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:45:cfx_smon` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:285:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:402:arch-smon-001` ; `tdd/arch.yaml:410:arch-smon-002` ; `tdd/arch/smon/rtl-coverage.yaml:1:cfx2` ; `tdd/arch/smon/check_smon_rtl.py:2:cfx_smon` | arch-smon-001/002；smon/rtl-coverage.yaml 无 gap |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:222:arch-smon-001` ; `tdd/unit/host/board_cfx_run.py:223:arch-smon-002` | fpga=vast;runner=board_cfx_run;case=arch-smon-001/002 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:286:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:420:arch-smon-001` ; `tdd/arch.yaml:428:arch-smon-002` ; `tdd/arch/smon/rtl-coverage.yaml:1:cfx2` ; `tdd/arch/smon/check_smon_rtl.py:2:cfx_smon` | arch-smon-001/002；smon/rtl-coverage.yaml 无 gap |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:222:arch-smon-001` ; `tdd/unit/host/board_cfx_run.py:223:arch-smon-002` | fpga=vast;runner=board_cfx_run;case=arch-smon-001/002 |
 
 ### Vast cfx3 hmon
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:512:cfx_hmon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:25:hmon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:184:cfx_hmon_` | matrix_rows=64 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:143:val hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:230:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `hdl/tools/chipyard/excp/check_causeid.py:2:causeid` | WumingCfxHa=3 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:513:cfx_hmon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:25:hmon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:184:cfx_hmon_` | matrix_rows=64 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:110:val hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:171:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `hdl/tools/chipyard/excp/check_causeid.py:2:causeid` | WumingCfxHa=3 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:146:DADAO_CFXHA_HMON` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:45:cfx_hmon` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:285:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:383:arch-hmon-001` ; `tdd/arch.yaml:391:arch-hmon-002` ; `tdd/arch/hmon/rtl-coverage.yaml:1:cfx3` ; `tdd/arch/hmon/check_hmon_rtl.py:2:cfx_hmon` | arch-hmon-001/002；hmon/rtl-coverage.yaml 无 gap |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:139:arch-hmon-001` ; `tdd/unit/host/board_cfx_run.py:140:arch-hmon-002` | fpga=vast;runner=board_cfx_run;case=arch-hmon-001/002 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:286:monitorCfx` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:401:arch-hmon-001` ; `tdd/arch.yaml:409:arch-hmon-002` ; `tdd/arch/hmon/rtl-coverage.yaml:1:cfx3` ; `tdd/arch/hmon/check_hmon_rtl.py:2:cfx_hmon` | arch-hmon-001/002；hmon/rtl-coverage.yaml 无 gap |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:139:arch-hmon-001` ; `tdd/unit/host/board_cfx_run.py:140:arch-hmon-002` | fpga=vast;runner=board_cfx_run;case=arch-hmon-001/002 |
 
 ### Vast cfx4 ptw
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:527:cfx_ptw` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:26:ptw` ; `sdd/contracts/contract-see.md:29:cfx_ptw` ; `tdd/data/cfx/cfx-register-matrix.tsv:244:cfx_ptw_` | matrix_rows=72 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:146:val ptw` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:299:WumingCfxHa.ptw` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/ptw/check_ptw_rtl.py:2:cfx4` | WumingCfxHa=4 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:528:cfx_ptw` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:26:ptw` ; `sdd/contracts/contract-see.md:29:cfx_ptw` ; `tdd/data/cfx/cfx-register-matrix.tsv:244:cfx_ptw_` | matrix_rows=72 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:113:val ptw` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:223:WumingCfxHa.ptw` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/ptw/check_ptw_rtl.py:2:cfx4` | WumingCfxHa=4 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:453:DADAO_CFXHA_PTW` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:46:cfx_ptw` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:47:CfxhaPtw` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:47:CfxhaPtw` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
 | `tests-arch` | implemented | `tdd/arch.yaml:123:arch-ptw-001` ; `tdd/arch/ptw/rtl-coverage.yaml:1:cfx4` | arch-ptw-001..023；rtl-coverage.yaml 无 gap |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:196:arch-ptw-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-ptw-vast-001 |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:196:arch-ptw-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-ptw-vast-001 |
 
 ### Vast cfx5 cache
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:603:cfx_cache` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:27:cache` ; `sdd/contracts/contract-see.md:56:cfx5` ; `tdd/data/cfx/cfx-register-matrix.tsv:304:cfx_cache_` | matrix_rows=67 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:148:val cache` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:312:WumingCfxHa.cache` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/cache/check_cache_rtl.py:2:cfx5` | WumingCfxHa=5 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:604:cfx_cache` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:27:cache` ; `sdd/contracts/contract-see.md:56:cfx5` ; `tdd/data/cfx/cfx-register-matrix.tsv:304:cfx_cache_` | matrix_rows=67 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:115:val cache` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:233:WumingCfxHa.cache` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/cache/check_cache_rtl.py:2:cfx5` | WumingCfxHa=5 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:454:DADAO_CFXHA_CACHE` ; `sim/qemu/patches/target/dadao/cpu.c.patch:123:cache_cfx` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:46:cfx_cache` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way;mask=cfx5-by-cache_cfx |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:52:CfxhaCache` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:453:arch-cache-001` ; `tdd/arch/cache/rtl-coverage.yaml:1:cfx5` | arch-cache-001..004；004 在 RTL 记 gap（cache-model=off） |
-| `board` | missing | `absent:tdd/unit/host/board_cfx_run.py:cfx5` ; `absent:tdd/unit/host/board_cfx_run.py:cache` ; `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` | fpga=vast;runner 无 cache 注册项；cfx5 板上探针未入库 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:52:CfxhaCache` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:471:arch-cache-001` ; `tdd/arch/cache/rtl-coverage.yaml:1:cfx5` | arch-cache-001..004；004 在 RTL 记 gap（cache-model=off） |
+| `board` | implemented | `tdd/unit/host/board_cfx_run.py:246:cache` ; `tdd/unit/host/board_cfx_run.py:248:arch-cache-001` ; `tdd/unit/host/board_cfx_run.py:249:arch-cache-002` ; `tdd/unit/host/board_cfx_run.py:250:arch-cache-003` ; `tdd/arch/cache/cache_rtl.S:41:TBOARD` ; `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` | fpga=vast;runner=board_cfx_run;case=arch-cache-001/002/003;004 无板级 cache-model=off 开关（rtl-coverage gap） |
 
 ### Vast cfx15 hart
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:649:cfx_hart` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:29:hart` ; `sdd/contracts/contract-see.md:60:cfx_hart` ; `tdd/data/cfx/cfx-register-matrix.tsv:364:cfx_hart_` | matrix_rows=85 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:150:val hart` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:327:WumingCfxHa.hart` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/hart/check_hart_rtl.py:2:cfx_hart` | WumingCfxHa=15 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:650:cfx_hart` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:29:hart` ; `sdd/contracts/contract-see.md:60:cfx_hart` ; `tdd/data/cfx/cfx-register-matrix.tsv:364:cfx_hart_` | matrix_rows=85 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:117:val hart` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:244:WumingCfxHa.hart` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/hart/check_hart_rtl.py:2:cfx_hart` | WumingCfxHa=15 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:455:DADAO_CFXHA_HART` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:46:cfx_hart` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:53:CfxhaHart` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:491:arch-hart-001` ; `tdd/arch/hart/check_hart_rtl.py:2:cfx_hart` | arch-hart-001..004；QEMU/gem5/RTL 三方 |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:162:arch-hart-001` ; `tdd/unit/host/board_cfx_run.py:163:arch-hart-004` | fpga=vast;runner=board_cfx_run;case=arch-hart-001/004 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:53:CfxhaHart` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:509:arch-hart-001` ; `tdd/arch/hart/check_hart_rtl.py:2:cfx_hart` | arch-hart-001..004；QEMU/gem5/RTL 三方 |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:162:arch-hart-001` ; `tdd/unit/host/board_cfx_run.py:163:arch-hart-004` | fpga=vast;runner=board_cfx_run;case=arch-hart-001/004 |
 
 ### Vast cfx32 pmem
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:712:cfx_pmem` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:31:pmem` ; `sdd/contracts/contract-see.md:39:cfx_pmem` ; `tdd/data/cfx/cfx-register-matrix.tsv:424:cfx_pmem_` | matrix_rows=77 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:158:val pmem` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:339:WumingCfxHa.pmem` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/pmem/check_pmem_rtl.py:2:cfx32` | WumingCfxHa=32 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:713:cfx_pmem` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:31:pmem` ; `sdd/contracts/contract-see.md:39:cfx_pmem` ; `tdd/data/cfx/cfx-register-matrix.tsv:424:cfx_pmem_` | matrix_rows=77 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:122:val pmem` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:254:WumingCfxHa.pmem` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/pmem/check_pmem_rtl.py:2:cfx32` | WumingCfxHa=32 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:456:DADAO_CFXHA_PMEM` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:46:cfx_pmem` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:54:CfxhaPmem` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:556:arch-pmem-001` ; `tdd/arch/pmem/check_pmem_rtl.py:2:cfx32` | arch-pmem-001..003；板级 DDR 由 `arch-ddr-001` 覆盖 |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:209:arch-pmem-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-pmem-vast-001 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:54:CfxhaPmem` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:574:arch-pmem-001` ; `tdd/arch/pmem/check_pmem_rtl.py:2:cfx32` | arch-pmem-001..003；板级 DDR 由 `arch-ddr-001` 覆盖 |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:209:arch-pmem-vast-001` | fpga=vast;runner=board_cfx_run;case=arch-pmem-vast-001 |
 
 ### Vast cfx61 uart
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:822:cfx_uart` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:34:uart` ; `sdd/contracts/contract-see.md:62:UART` ; `tdd/data/cfx/cfx-register-matrix.tsv:484:cfx_uart_` | matrix_rows=71 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:160:val uart` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:372:WumingCfxHa.uart` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` | WumingCfxHa=61;carrier=none |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:823:cfx_uart` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:34:uart` ; `sdd/contracts/contract-see.md:62:UART` ; `tdd/data/cfx/cfx-register-matrix.tsv:484:cfx_uart_` | matrix_rows=71 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:124:val uart` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:276:WumingCfxHa.uart` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` | WumingCfxHa=61;carrier=none |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:458:DADAO_CFXHA_UART` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:47:cfx_uart` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:61:CfxhaUart` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:61:CfxhaUart` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
 | `tests-arch` | missing | `absent:tdd/arch.yaml:arch-uart` ; `tdd/arch/README.md:7:uart` | 无 arch-uart id、无 tdd/arch/uart 目录；仅三方矩阵探针覆盖 |
-| `board` | missing | `absent:tdd/unit/host/board_cfx_run.py:cfx_uart` ; `absent:tdd/unit/host/board_cfx_run.py:arch-uart` ; `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` | fpga=vast;runner 无 uart 注册项；无板上载体 |
+| `board` | missing | `absent:tdd/unit/host/board_cfx_run.py:cfx_uart` ; `absent:tdd/unit/host/board_cfx_run.py:arch-uart` ; `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` | fpga=vast;runner 无 uart 注册项；无板上载体 |
 
 ### Vast cfx62 time
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:800:cfx_time` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:35:time` ; `sdd/contracts/contract-see.md:59:cfx_time` ; `tdd/data/cfx/cfx-register-matrix.tsv:544:cfx_time_` | matrix_rows=65 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:156:val time` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:359:WumingCfxHa.time` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/time/check_time_rtl.py:2:cfx_time` | WumingCfxHa=62 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:801:cfx_time` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:35:time` ; `sdd/contracts/contract-see.md:59:cfx_time` ; `tdd/data/cfx/cfx-register-matrix.tsv:544:cfx_time_` | matrix_rows=65 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:120:val time` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:266:WumingCfxHa.time` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/time/check_time_rtl.py:2:cfx_time` | WumingCfxHa=62 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:459:DADAO_CFXHA_TIME` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:47:cfx_time` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:62:CfxhaTime` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:426:arch-time-001` ; `tdd/arch/time/check_time_rtl.py:2:cfx_time` | arch-time-001/002；编号 34→62 已订正（自检钉 62） |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:149:arch-time-001` ; `tdd/unit/host/board_cfx_run.py:150:arch-time-002` | fpga=vast;runner=board_cfx_run;case=arch-time-001/002 |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:62:CfxhaTime` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:444:arch-time-001` ; `tdd/arch/time/check_time_rtl.py:2:cfx_time` | arch-time-001/002；编号 34→62 已订正（自检钉 62） |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:149:arch-time-001` ; `tdd/unit/host/board_cfx_run.py:150:arch-time-002` | fpga=vast;runner=board_cfx_run;case=arch-time-001/002 |
 
 ### Vast cfx63 power
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:851:cfx_power` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:36:power` ; `sdd/contracts/contract-see.md:56:cfx_power` ; `tdd/data/cfx/cfx-register-matrix.tsv:604:cfx_power_` | matrix_rows=63 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:144:val power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:248:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` ; `tdd/arch/power/check_power_rtl.py:2:cfx_power` | WumingCfxHa=63 |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:852:cfx_power` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:36:power` ; `sdd/contracts/contract-see.md:56:cfx_power` ; `tdd/data/cfx/cfx-register-matrix.tsv:604:cfx_power_` | matrix_rows=63 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:111:val power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:183:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` ; `tdd/arch/power/check_power_rtl.py:2:cfx_power` | WumingCfxHa=63 |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.h.patch:145:DADAO_CFXHA_POWER` ; `sim/qemu/patches/target/dadao/cpu.c.patch:60:DADAO_CFX_IMPL_VAST` ; `tdd/tools/integ/cfx3/gen_probe.py:47:cfx_power` ; `tdd/tools/integ/cfx3/run_probe.py:10:qemu` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:63:CfxhaPower` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
-| `tests-arch` | implemented | `tdd/arch.yaml:360:arch-power-001` ; `tdd/arch/power/check_power_rtl.py:2:cfx_power` | arch-power-001/002；power_ctrl 的 Tiny 保留面由 Tiny 载体覆盖 |
-| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:186:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:128:arch-power-001` ; `tdd/unit/host/board_cfx_run.py:129:arch-power-002` ; `tdd/unit/host/board_cfx_run.py:130:poweroff` | fpga=vast;runner=board_cfx_run;case=arch-power-001/002+halt |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/src/arch/dadao/node_cfx.hh.patch:63:CfxhaPower` ; `tdd/tools/integ/cfx3/run_probe.py:10:gem5` | probe=three-way |
+| `tests-arch` | implemented | `tdd/arch.yaml:378:arch-power-001` ; `tdd/arch/power/check_power_rtl.py:2:cfx_power` | arch-power-001/002；power_ctrl 的 Tiny 保留面由 Tiny 载体覆盖 |
+| `board` | implemented | `hdl/chipyard/patches/generators/chipyard/src/main/scala/config/WumingConfigs.scala.patch:139:WumingVastFPGAConfig` ; `hdl/README.md:153:WumingVastFPGAConfig` ; `tdd/unit/host/board_common.py:95:vast` ; `tdd/unit/host/board_cfx_run.py:128:arch-power-001` ; `tdd/unit/host/board_cfx_run.py:129:arch-power-002` ; `tdd/unit/host/board_cfx_run.py:130:poweroff` | fpga=vast;runner=board_cfx_run;case=arch-power-001/002+halt |
 
 ### Tiny cfx3 hmon
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:512:cfx_hmon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:25:hmon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:184:cfx_hmon_` | matrix_rows=64 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:230:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:248:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:261:if (p.useVM) Seq` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` | Tiny=commonRows hmon/power |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:513:cfx_hmon` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:25:hmon` ; `sdd/contracts/contract-see.md:56:cfx0/2/3/63` ; `tdd/data/cfx/cfx-register-matrix.tsv:184:cfx_hmon_` | matrix_rows=64 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:171:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:183:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:196:if (p.useVM) Seq` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` | Tiny=commonRows hmon/power |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.c.patch:64:DADAO_CFX_IMPL_TINY` ; `sim/qemu/patches/target/dadao/cpu.c.patch:151:DADAO_CFX_IMPL_TINY` ; `tdd/tools/integ/cfx3/gen_probe.py:45:cfx_hmon` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/configs/dadao/fs.py.patch:177:--profile` ; `sim/tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/configs/dadao/fs.py.patch:177:--profile` ; `sim/tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
 | `tests-arch` | n-a | `tdd/arch.yaml:6:vast` ; `tdd/arch/README.md:6:0/2/3/4/5/15/32/62/63` | tdd/arch=仅 Vast；Tiny 载体在 sim/tests/unit/gem5/tiny_hmon + tdd/unit/host |
 | `board` | implemented | `hdl/README.md:21:WumingTinyFPGAConfig` ; `tdd/unit/host/board_inst_run.py:2:Genesys2` ; `firmware/tiny/cfx_hmon_tiny.S:1:cfx_hmon_tiny.S` ; `tdd/unit/host/check_board_rearm.py:4:BootROM` | runner=Tiny;cfx3=进入路径 |
 
@@ -167,10 +167,10 @@
 
 | 列 | 状态 | 证据（文件:行号:锚点） | 备注 |
 | --- | --- | --- | --- |
-| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:851:cfx_power` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:36:power` ; `sdd/contracts/contract-see.md:56:cfx_power` ; `tdd/data/cfx/cfx-register-matrix.tsv:604:cfx_power_` | matrix_rows=63 |
-| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:230:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:248:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:261:if (p.useVM) Seq` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1594:readOk` | Tiny=commonRows hmon/power |
+| `spec` | implemented | `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:852:cfx_power` ; `sdd/spec/DADAO-12-SEE-主管系统运行环境.md:36:power` ; `sdd/contracts/contract-see.md:56:cfx_power` ; `tdd/data/cfx/cfx-register-matrix.tsv:604:cfx_power_` | matrix_rows=63 |
+| `rtl` | implemented | `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:171:WumingCfxHa.hmon` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:183:WumingCfxHa.power` ; `hdl/chipyard/patches/generators/dadao-wuming/src/main/scala/wuming/common/WumingParams.scala.patch:196:if (p.useVM) Seq` ; `hdl/chipyard/patches/generators/dadao-gewu/src/main/scala/gewu/GewuFile.scala.patch:1381:readOk` | Tiny=commonRows hmon/power |
 | `qemu` | implemented | `sim/qemu/patches/target/dadao/cpu.c.patch:64:DADAO_CFX_IMPL_TINY` ; `sim/qemu/patches/target/dadao/cpu.c.patch:151:DADAO_CFX_IMPL_TINY` ; `tdd/tools/integ/cfx3/gen_probe.py:47:cfx_power` | probe=three-way |
-| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:57:kCfxhaMap` ; `sim/gem5/patches/configs/dadao/fs.py.patch:177:--profile` ; `sim/tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
+| `gem5` | implemented | `sim/gem5/patches/src/arch/dadao/node_cfx.cc.patch:58:kCfxhaMap` ; `sim/gem5/patches/configs/dadao/fs.py.patch:177:--profile` ; `sim/tests/unit/gem5/check_tiny_hmon.py:2:check_tiny_hmon` | probe=unit-gem5-hmon |
 | `tests-arch` | n-a | `tdd/arch.yaml:6:vast` ; `tdd/arch/README.md:6:0/2/3/4/5/15/32/62/63` | tdd/arch=仅 Vast；Tiny 载体在 sim/tests/unit/gem5/tiny_hmon + tdd/unit/host |
 | `board` | implemented | `hdl/README.md:21:WumingTinyFPGAConfig` ; `tdd/unit/host/board_app_run.py:2:Genesys2` ; `firmware/tiny/cfx_power_tiny.S:1:cfx_power_tiny.S` ; `tdd/unit/host/check_tiny_power_handshake.py:2:power` | runner=Tiny;cfx63=启动握手 |
 
@@ -190,8 +190,8 @@
 
 ### 3. Vast FPGA 配置与板级 runner（已落地）
 
-- **结论：旧快照「无 FPGA 配置/无板级 runner」已不成立。** `WumingVastFPGAConfig` 在 `WumingConfigs.scala.patch:186`（由 `DadaoConfigs.scala.patch` 拆出），`hdl/README.md:153` 记录 Vast 板级构建；`board_common.py:95` 支持 `profile=vast`；`board_cfx_run.py` 的 `REGISTRY` 注册 8 个 cfx（power/hmon/time/hart/ddr/ptw/pmem/smon/umon，其中 ddr 非 cfx）。
-- 仍缺：`cfx5 cache` 与 `cfx61 uart` 无 `board_cfx_run.py` 注册项（`cfx5` / `cfx_uart` 均 0 命中）；对应两格 `board=missing`。
+- **结论：旧快照「无 FPGA 配置/无板级 runner」已不成立。** `WumingVastFPGAConfig` 在 `WumingConfigs.scala.patch:139`（由 `DadaoConfigs.scala.patch` 拆出），`hdl/README.md:153` 记录 Vast 板级构建；`board_common.py:95` 支持 `profile=vast`；`board_cfx_run.py` 的 `REGISTRY` 注册 9 个 cfx（power/hmon/time/hart/cache/ddr/ptw/pmem/smon/umon，其中 ddr 非 cfx）。
+- 仍缺：仅 `cfx61 uart` 无 `board_cfx_run.py` 注册项（`cfx_uart` 0 命中）；对应 `board=missing`。`cfx5 cache` 已注册 `arch-cache-001/002/003`（`arch-cache-004` 无 `cache-model=off` 的板级开关，不纳入）。
 
 ## 其他现场发现
 
@@ -204,7 +204,7 @@
 
 | # | 缺口 | 影响 cfx | 建议归属 |
 | --- | --- | --- | --- |
-| G1 | Vast 板级：8 个 cfx 已有 `board_cfx_run.py` 注册项；仅 cfx5 cache / cfx61 uart 无注册项 | Vast 5/61 | **已大部分修**：补 cache/uart 注册项 |
+| G1 | Vast 板级：9 个 cfx 已有 `board_cfx_run.py` 注册项；仅 cfx61 uart 无注册项 | Vast 61 | **已大部分修**：cfx5 cache 已补，余 uart 注册项 |
 | G2 | `arch-uart-*` 专属用例缺失（tests-arch=missing，且无 RTL/板级载体） | Vast 61 | 阶段 1 + 阶段 2 + 板级 |
 | G3 | `arch-smon-*` 专属用例缺失（仅模式/未登记 RTL 探针） | Vast 2 | **已修**：`arch-smon-001/002` |
 | G4 | `arch-hmon-*` 专属用例缺失（仅进入路径间接覆盖） | Vast 3 | **已修**：`arch-hmon-001/002` |
