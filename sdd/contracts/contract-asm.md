@@ -1,8 +1,8 @@
 # DADAO 汇编语言合约（Toolchain-01 归一化）
 
-> **版本：0.5.3** [Toolchain-01 §附：与上游 spec/ 的关系]
+> **版本：0.5.3**（归一化源规范 `Toolchain-01`：0.5.4-rc）[Toolchain-01 §附：与上游 spec/ 的关系]
 
-本合约把 v5 自定规范 `sdd/spec/Toolchain-01-汇编语言.md`（0.5.3，语法已定稿；实现待安排）归一化为可精确消费的断言；规范叙述与理由留在该规范正文，本合约只提取可机械/agent 消费的约束。
+本合约把 v5 自定规范 `sdd/spec/Toolchain-01-汇编语言.md`（0.5.4-rc，语法已定稿；已实现）归一化为可精确消费的断言；规范叙述与理由留在该规范正文，本合约只提取可机械/agent 消费的约束。
 
 - **投影关系**：本合约为投影类型①（叙述合约）；②机器数据 = `sdd/data/opcodes.yaml`（`format`/汇编形式列）；③机械门控 = `sdd/tools/check_asm_prose.py`、`check_asm_list_consistency.py`、`check_asm_list_drift.py`；④可执行 = `tests/unit/llvm/lit/MC/DADAO`。[Toolchain-01 §12]
 - **指令全表**：指令全表为生成投影 `sdd/contracts/contract-asm-list.md`（条数由该生成投影派生自 `sdd/data/opcodes.yaml`），本合约不重抄；指令编码身份以 `sdd/data/opcodes.yaml` 为准，指令语义见 `contract-isa.md`/`contract-fp.md`（`scope: fp`）。[Toolchain-01 §1]
@@ -328,3 +328,4 @@ escape cfx_smon                              @@ cfxha 写作标量别名
 - **版本仍 0.5.3（内容改，2026-12-19）**：§8/§11 将 `-multiple-to-single` 的「尚未实现/未实现」更新为现行状态（已实现、默认关闭、四条拒绝规则），并补补丁/lit 指针；与 `Toolchain-02 §4.2` 一致，语义与版本不变。[Toolchain-02 §4.2]
 - **版本仍 0.5.3（内容改，2026-12-19）**：§2.4/§5/§13.8 的 `escape` 语法同步现行 `Toolchain-01 §5`——唯一操作数 `cfxHA`、`imms18` 必须为 0（SBZ，非 0 ⇒ ILLI）、无立即数/偏移操作数，删除旧偏移与帧选择描述；`trap` 示例补 `cfxHA` 书写说明；版本与语义不变。[Toolchain-01 §5][DADAO-12 §5.1 指令行为说明]
 - **版本仍 0.5.3（内容改，2026-12-20）**：§3.1 地址表达式基址收窄为仅 `rb寄存器`（删除旧地址基址产生式与注记）；注明 `escape` 不使用地址表达式（见 §5）；版本与语义不变。[Toolchain-01 §3.1][Toolchain-01 §5]
+- **版本仍 0.5.3（内容改，2026-12-22）**：头部同步 `Toolchain-01` 版本与状态指针（`0.5.4-rc` / 已实现）；语义与版本不变。[Toolchain-01 §附：与上游 spec/ 的关系]

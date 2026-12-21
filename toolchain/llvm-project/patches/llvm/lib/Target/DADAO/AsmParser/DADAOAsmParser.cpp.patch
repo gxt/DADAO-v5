@@ -1,6 +1,6 @@
 diff --git a/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 new file mode 100644
-index 000000000..b44003c53
+index 000000000..292021c1e
 --- /dev/null
 +++ b/llvm/lib/Target/DADAO/AsmParser/DADAOAsmParser.cpp
 @@ -0,0 +1,2797 @@
@@ -1610,7 +1610,7 @@ index 000000000..b44003c53
 +}
 +
 +//===----------------------------------------------------------------------===//
-+// Pseudo-instruction expansion (ADR-0013 D11 / spec/Toolchain-01).
++// Pseudo-instruction expansion (ADR-0013 D11 / sdd/spec/Toolchain-01).
 +//
 +// The seven retained synthetic pseudo-forms are expanded here, in the front
 +// end, into real hardware instructions; pseudo text never reaches the printer
@@ -1629,7 +1629,7 @@ index 000000000..b44003c53
 +//                      when k <= 3; 4x set.w when k == 4 (rd0 would need 5)
 +//
 +// `set.ft` / `set.fo` take an immediate only: the register-source form was
-+// merged into `set.rf` (spec/Toolchain-01) and no alias is kept.
++// merged into `set.rf` (sdd/spec/Toolchain-01) and no alias is kept.
 +//===----------------------------------------------------------------------===//
 +
 +bool DADAOAsmParser::expandPseudoInstruction(
@@ -1711,7 +1711,7 @@ index 000000000..b44003c53
 +      else if (isRFRegister(S))   Real = "rf2rf";
 +    } else {
 +      // set.ft / set.fo take an immediate only.  The register-source forms were
-+      // merged into `set.rf` (spec/Toolchain-01); refuse the old spelling
++      // merged into `set.rf` (sdd/spec/Toolchain-01); refuse the old spelling
 +      // explicitly instead of silently accepting it (no alias is kept).
 +      return Error(SrcLoc, "invalid '" + Mnem.str() +
 +                               "': this pseudo-instruction takes an immediate "
