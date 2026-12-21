@@ -11,7 +11,7 @@ from the QEMU implementation):
     reset PTBR = 0, ptw_enable = 0.
   - sdd/spec/DADAO-12 cfx_ptw register table: cfx_ptw_enable (cg8 rc8),
     cfx_ptw_ptbr (cg9 rc0); pahi/pthi/perm entries are gone.
-  - sdd/spec/DADAO-12 : reserved cfx (6-14, 16-31, 35-61) plain ld/st => CFXMEM.
+  - sdd/spec/DADAO-12 : reserved cfx (6-14, 16-31, 34-60) plain ld/st => CFXMEM.
   - .tao/adr/adr-0039-address-space-ptbr-ptw.md D1–D8（Step 1）
   - sdd/spec/Kaiwu-测试机运行环境.md / (test-machine exit codes and the
     Step 1 implementation scope).

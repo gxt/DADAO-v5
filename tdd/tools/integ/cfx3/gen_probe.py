@@ -63,7 +63,7 @@ SUBGROUP_SLOT_LIMIT = 240
 # reserved 组不占槽，按行数切子批（单行检查约 130 B 机器码，48 行 ≈ 6.5 KiB，
 # 远低于 RTL 的 40 KiB 代码窗口）。
 RESERVED_ROWS_PER_SUBGROUP = 48
-# reserved cfxha 的代表采样（DADAO-12：6-14、16-31、33-34、35-60）。
+# reserved cfxha 的代表采样（DADAO-12：6-14、16-31、34-60）。
 RESERVED_CFX_SAMPLES = (6, 16, 33, 35, 60)
 # 旧 CLI 名（的合并分组）只作 `--groups` 别名，plan 里不再出现。
 LEGACY_GROUPS = {

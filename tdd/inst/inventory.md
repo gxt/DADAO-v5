@@ -182,7 +182,7 @@
 | `escape_ciii_cfx` | `ciii` | `11-cfx/escape_ciii_cfx.S` | deferred | ✓ | deferred | deferred | deferred | 位宽：汇编层唯一操作数 `cfxHA`（无立即数/偏移操作数）⇔ 编码字段 `imms18` 必须为 0（SBZ，非 0 ⇒ ILLI）；legality = `imms18 == 0` 且 `cfxha` 非保留；返回运行模式/cfx/IP 取自当前 cfx 的 `cg5` 出口意图 `rc0`–`rc3`（返回地址精确取 `rc3`），目标不得升权/目标 cfx 未实现/目标模式无 monitor ⇒ `CFXESC`；执行期覆盖见 `min_rom_probe_integ044t.py` escape_return 与 `tdd/arch/umon/m5_trap_escape.s` |
 | `trap_ciii_cfx` | `ciii` | — | deferred | deferred | deferred | deferred | deferred | 同上 |
 
-> 保留 cfxha（6–14、16–31、35–61）的普通 `ld/st` ⇒ `CFXMEM` 的覆盖位于 4 个访存 id 的 `.S` 故障例（`ld.ub_rrii_rd`/`ld.o_rrii_rd`/`st.b_rrii_rd`/`st.o_rrii_rd`，原 `base/reserved.yaml` 的 6 条 legality 例，已随 YAML 退役迁入；`check-inst-asm` 执行），不改变本矩阵行集与门控载体集。
+> 保留 cfxha（6–14、16–31、34–60）的普通 `ld/st` ⇒ `CFXMEM` 的覆盖位于 4 个访存 id 的 `.S` 故障例（`ld.ub_rrii_rd`/`ld.o_rrii_rd`/`st.b_rrii_rd`/`st.o_rrii_rd`，原 `base/reserved.yaml` 的 6 条 legality 例，已随 YAML 退役迁入；`check-inst-asm` 执行），不改变本矩阵行集与门控载体集。
 
 ## 非向量（独立文件，不入本矩阵）
 

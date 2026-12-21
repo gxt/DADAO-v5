@@ -1,6 +1,6 @@
 diff --git a/target/dadao/helper.c b/target/dadao/helper.c
 new file mode 100644
-index 0000000..624922c
+index 0000000..8af2183
 --- /dev/null
 +++ b/target/dadao/helper.c
 @@ -0,0 +1,4864 @@
@@ -1113,7 +1113,7 @@ index 0000000..624922c
 +     *                        walk on a miss; a successful walk fills the TLB.
 +     *   high6 == 63 -> test-machine RAM/ROM (identity map); OOB is an
 +     *                  unmapped access, reported as CFXMEM.
-+     *   reserved cfx (6-14, 16-31, 35-61) plain ld/st -> CFXMEM (ADR-0039 Step 1-c).
++     *   reserved cfx (6-14, 16-31, 34-60) plain ld/st -> CFXMEM (ADR-0039 Step 1-c).
 +     *   other high6 -> unmapped access, reported as CFXMEM.
 +     */
 +    CPUDADAOState *env = cpu_env(cs);
@@ -1373,7 +1373,7 @@ index 0000000..624922c
 +     *  - a profile with no cfx segment map (Tiny) reports every unmapped
 +     *    access/fetch as CFXMEM (spec/Kaiwu「越界访问与越界取指异常（含取指路径）」) -- both the
 +     *    high6==0 window and "cfxha 63 outside BootROM/SRAM";
-+     *  - reserved cfxha (6-14, 16-31, 35-61) plain ld/st => CFXMEM (ADR-0039
++     *  - reserved cfxha (6-14, 16-31, 34-60) plain ld/st => CFXMEM (ADR-0039
 +     *    Step 1-c), routed to that cfxha (DADAO-12「异常进入流程」);
 +     *  - every other unmapped segment (incl. the power segment 63 outside
 +     *    RAM/ROM) is also CFXMEM (spec/Kaiwu「退出码（测试机约定）」).

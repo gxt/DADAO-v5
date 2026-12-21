@@ -53,7 +53,7 @@
 | `m5_semi_write.s` | semihosting | `SYS_OPEN`(0x01, mode 4) + `SYS_WRITE`(0x05)：写宿主文件 | `contract-semihosting` + 缓冲字节 `57 58 59 5a` → 文件 `m5_write.txt="WXYZ"` |
 | `m5_semi_exit.s` | semihosting | `SYS_EXIT`(0x18)：`{0x20026, code}` 停机、码传 host `$?` | `contract-semihosting`→ `$?=0x43` |
 | `m5_semi_exit_extended.s` | semihosting | `SYS_EXIT_EXTENDED`(0x20)：带显式退出码停机 | `contract-semihosting/` → `$?=0x44` |
-| `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see`（reserved 6–14/16–31/33–34/35–60 ⇒ ILLI；`DADAO-12`）→ cause `ILLI`(1<<8)，pass token `0x50` |
+| `m5_perm_reserved_illi.s` | permission | 一般 `trap cfx7`（reserved cfxha）⇒ `ILLI` | `contract-see`（reserved 6–14/16–31/34–60 ⇒ ILLI；`DADAO-12`）→ cause `ILLI`(1<<8)，pass token `0x50` |
 | `m5_perm_mask_cfxperm.s` | permission | 一般 `trap cfx_jmon`（目标 cfxtrap 源 mask 拒绝）⇒ `CFXPERM` | `contract-see` / `DADAO-12/`；cfxtrap 权限拒绝 = `CFXPERM`，pass token `0x51` |
 | `m5_perm_unimpl_cfxreg.s` | permission | `trap` 到**已分配但本 profile 未实现**的 cfx ⇒ `CFXREG`（载体的编号/写法随迁移） | `contract-see`（未实现 cfx ⇒ CFXREG；`DADAO-22`）→ `CFXREG`(1<<2)，pass token `0x52` |
 | `m5_perm_badcombo_cfxreg.s` | permission | `cfx2rd cfx_umon, cg7, rc61`（窗口外 scratch 槽）⇒ `CFXREG` | `contract-see`（不存在组合 ⇒ CFXREG；`DADAO-12` `rc≥scratch_regs_num`）→ `CFXREG`，pass token `0x53` |
