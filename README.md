@@ -254,4 +254,4 @@
 - **组件与审查修复**：gem5 时序参考统一 Minor、删 `TimingSimpleCPU`/`wuming-cycle`；LLVM 修 ABI（byval/128 位返回/聚合返回/位域联合体等）并修唯一集诊断使 `check-lit` 226/226；QEMU/gem5/内核/musl 与 RTL 修多轮审查问题（含线程 `ra0`/MemRAS、块设备、prctl、FP 下溢、PTWFAULT 等）；补齐 `rd0`/边界测试向量与 `tdd` 工具修复。
 - **RTL 与 FPGA**：Wuming 窄档 1 拍整数乘、`cfx_time` 核 cycle、Gewu/审查修复、RTL 仿真与综合；Wuqing/Wuming 当前 RTL 均完成 4h 限时 FPGA 验证（inst/fuzz/Linux shell）；`m24-chipyard-015` 修 Wuming 50MHz 时序回归并重建当前 RTL bit（WNS +0.373/+0.054）后复测全过。
 - **规范与收尾**：ADR 归位/审计（48 归档/23 保留）、新增 `Toolchain-02`、`Toolchain-01 §3.1/§8` 授权改册与旧契约/DDLN 口径同步；L3 门控/成本模型/longrace 子集/自测修复；终局 L1/L2/L3 全绿（L3 21/21、415 用例、balance 1.1973）、7 节点同步。
-- **遗留/归档**：跨里程碑方向见 `.tao/knowledge/discussing.md`；文档级注记留后续；归档 `.tao/archive/M24/`（136 册 + 三件套）。
+- **遗留/归档**：后续方向与文档级遗留清理见 `.tao/knowledge/discussing.md`；归档 `.tao/archive/M24/`（136 册 + 三件套）。

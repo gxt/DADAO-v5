@@ -29,13 +29,6 @@ M24 的定位（用户 2026-12-11 指定）：**仓库整理**——按用户逐
 ## 4 遗留与待裁
 
 - **跨里程碑方向（待用户安排）**：`.tao/knowledge/discussing.md`（cfx_blk SD 物理通道、cfx_llc + coherence manager、PTE cache 合并 L2 TLB/MMU cache + 接 L2 + A 位直接置 1、代码瘦身、架构符合性测试套件、乱序处理器核、向量支持、SBI 设计与开发）。
-- **文档级注记（非阻断，留后续统一）**：
-  - `sdd/contracts/contract-asm.md` 第 5 行仍写 spec 版本「0.5.3」（spec 现 0.5.4-rc），版本指针待统一；
-  - `sdd/spec/Toolchain-01-汇编语言.md` 第 3 行「实现待安排/当前汇编器实现的是旧语法」在 §8 改为已实现后易误导；
-  - LLVM 补丁 `DADAOAsmParser.cpp.patch` 3 处内部注释仍写旧 `spec/Toolchain-01` 路径（非诊断/非用户可见）；
-  - `docs/DDLN/Z-发展历程/DD-Z003-发展历程--用AI编程-v5.md` L57 旧清单列 `-multiple-to-single` 属历史发展历程叙事；
-  - 归档保留的旧 `docs/TestReports/M14-K0-toolchain-gaps.md` 已随工具链重建刷新（生成物）。
-- **历史遗留（不阻断归档）**：`m24-spec-015` 记录的越界口径残留（如 `docs/core-wuming-cycle-model.md`/`docs/gem5-minor-cycle-layering.md` 旧编码形 `escape` 实测行属历史测量）；`m24-spec-014` 记录的 `tdd/inst/inventory.md:182` 等既有历史说明未在本轮改写，均不影响现行 spec/门控。
 
 ## 5 指针
 

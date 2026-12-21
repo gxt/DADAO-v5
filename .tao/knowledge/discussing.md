@@ -8,6 +8,13 @@
 
 ## 跨里程碑待裁事项
 
+### 文档级遗留清理（待办）
+
+- `sdd/contracts/contract-asm.md` 第 5 行仍写 spec 版本「0.5.3」（spec 现 0.5.4-rc），版本指针待统一。
+- `sdd/spec/Toolchain-01-汇编语言.md` 第 3 行「实现待安排/当前汇编器实现的是旧语法」在 §8 改为已实现后易误导。
+- LLVM 补丁 `DADAOAsmParser.cpp.patch` 3 处内部注释仍写旧 `spec/Toolchain-01` 路径（非诊断/非用户可见）。
+- `docs/DDLN/Z-发展历程/DD-Z003-发展历程--用AI编程-v5.md` L57 旧清单列 `-multiple-to-single` 属历史发展历程叙事。
+- 历史口径残留：`docs/core-wuming-cycle-model.md`/`docs/gem5-minor-cycle-layering.md` 旧编码形 `escape` 实测行属历史测量；`tdd/inst/inventory.md:182` 等既有历史说明未改写（均不影响现行 spec/门控）。
 ## 方向（等里程碑）
 
 ### cfx_blk + SD 卡

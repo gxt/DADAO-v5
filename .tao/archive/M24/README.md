@@ -185,7 +185,7 @@
 | --- | --- |
 | M24 定位 | 仓库整理：按用户逐件安排补齐/收敛仓库用例与口径缺口，不预留任务号、不预先拆全链 |
 | 交付里程碑 | 第三轮复审修复全部落地（LLVM ABI、QEMU SRAM OOB、gem5 prctl、clang target、RTL 仿真/综合、内核 MemRAS）；边界 ADR 归位与 `Toolchain-02` 工具链约定；FPGA wuming/wuqing（inst/fuzz/Linux shell）验证；L3 门控/长跑成员规则/longrace 代表子集修复；Wuming 50MHz 时序回归修复与当前 RTL bit 重建；L3 balance 成本模型修复；check-lit 诊断路径修复；Toolchain-01 授权改册与 DDLN 同步 |
-| 遗留/待裁 | 跨里程碑方向见 `.tao/knowledge/discussing.md`（cfx_blk SD 物理通道、cfx_llc、PTE cache、代码瘦身、架构符合性测试、乱序核、向量、SBI）；文档级注记（`contract-asm` 第 5 行 spec 版本写法、`Toolchain-01` 第 3 行实现状态表述、补丁 3 处内部注释旧路径、DD-Z003 发展历程旧清单）非阻断、留后续统一 |
+| 遗留/待裁 | 跨里程碑方向与文档级遗留清理见 `.tao/knowledge/discussing.md`（cfx_blk SD 物理通道、cfx_llc、PTE cache、代码瘦身、架构符合性测试、乱序核、向量、SBI 等） |
 
 ## 5 指针
 
