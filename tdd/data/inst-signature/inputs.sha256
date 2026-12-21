@@ -122,11 +122,11 @@ e467880917c76a7561322c60fbc75273330a658362f6b82f99452f2aa01f1954  tdd/inst/06-co
 19c3d24772bb9cb62db03f938b68f0bee69832c4968153edb53299e94d1d48f8  tdd/inst/06-control-flow/br.ne_rrii_rd.S
 bdc02815fb27c2dc41ef64c1b2470c8f9902f8f61c88fd181f3e18a4e7ffde09  tdd/inst/06-control-flow/br.nn_riii_rd.S
 12b128a58c8b89743be2d8164f40693cf20f775dbe9ef977a57313cd946db525  tdd/inst/06-control-flow/br.np_riii_rd.S
-0d8cdb1e3a5ec2a0b1b7efa26fda803ab4b6a19f01c076419a6f4f6d9c39bc2e  tdd/inst/06-control-flow/br.nz_riii_rb.S
-b8b61ccafaa1a244a655beba2d349a6cf401342523c5c351f0f92e25b3f2586c  tdd/inst/06-control-flow/br.nz_riii_rd.S
-ad46b97bf6488b1cca3ef85b8ecc8596f9a2c97110a73f49411cb193a9973d78  tdd/inst/06-control-flow/br.p_riii_rd.S
-331eba59f92a44cd12452d93be204f18e427de03b3e16c43f25012ec24f9ee38  tdd/inst/06-control-flow/br.z_riii_rb.S
-16f4345d22e52eac01fd6d369659858e1965efed91f5e633d0af3769dc09d9fa  tdd/inst/06-control-flow/br.z_riii_rd.S
+444288166ed104ddd2d3515068617285c3058e425bc41f47b1f328fee52fadcf  tdd/inst/06-control-flow/br.nz_riii_rb.S
+df76258d81b0de0ef03562a37c52ec9251d2a978cac9b7c2c05be8f982d33abe  tdd/inst/06-control-flow/br.nz_riii_rd.S
+3be156205311f50538870651d754cfabe4d0c0b3a303554776689b0247e81438  tdd/inst/06-control-flow/br.p_riii_rd.S
+6be1ac0ff6552f7664fa080e75454403a8892ae55478dbcfc89e17c255a834bc  tdd/inst/06-control-flow/br.z_riii_rb.S
+11e5680e3dc92fec32bcb8dc5b97a47adedb6bee6fd7b395541b11f1d0bc46c4  tdd/inst/06-control-flow/br.z_riii_rd.S
 5047c9c176a73fe0a49c20e524763b5341dd48570a27e4931505ab6901582343  tdd/inst/06-control-flow/call_iiii_ra.S
 2312adefd07b97f129c04726ac7ca1ad795d46fe9483608f45346bcb1defdf34  tdd/inst/06-control-flow/call_rrii_ra.S
 05627f41a7afcab4993b36993275eb0ebe04f54d35aac3111155d1f11cc7dc6b  tdd/inst/06-control-flow/jump_iiii_rb.S

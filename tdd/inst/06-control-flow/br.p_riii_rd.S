@@ -34,6 +34,8 @@
 	TEST_BR1	6, br.p, rd5, 0xFFFFFFFFFFFFFFFF, 0
 	@@ 低 32 位全 1、高 32 位 0（= +4294967295）⇒ 成立
 	TEST_BR1	7, br.p, rd5, 0x00000000FFFFFFFF, 1
+	@@ INT64_MIN ⇒ 不成立
+	TEST_BR1	8, br.p, rd5, 0x8000000000000000, 0
 
 	@@ ---- overlap ----
 	@@ 同一寄存器连续两条分支：第一条跳过后寄存器未被改写 ⇒ 第二条仍按同值判（正数）
@@ -47,10 +49,10 @@ __o2:
 	br.p	{rd5}?, [rb0, __o3]
 	add.si	rd24, 1
 __o3:
-	__CHECK_RD         8, rd24, 1
+	__CHECK_RD         9, rd24, 1
 
 	@@ rd0 作条件（硬连零读出 0）：0 不成立
-	TEST_BR1       9, br.p, rd0, 0xFFFFFFFFFFFFFFFF, 0
+	TEST_BR1      10, br.p, rd0, 0xFFFFFFFFFFFFFFFF, 0
 
 	@@ ---- boundary：跳转距离（`.org` 钉住槽位；零填充只被 jump/分支跨过）----
 	set.rd	rd5, 0x0000000000000001
@@ -75,25 +77,25 @@ __d_f3:                                  @@ 0xE40：+0xBC0 ⇒ 落点 0x1A00（.
 __d_l1:                                  @@ 0x1600：第一例落点
 	__PREP_LAND_JUMP	__d_ck_f
 __d_ck_f:
-	__CHECK_RD         10, rd24, (ENTRY + 0x1600)
+	__CHECK_RD         11, rd24, (ENTRY + 0x1600)
 	jump	[rb0, __d_b2]
 __d_ck_b:
-	__CHECK_RD         11, rd24, (ENTRY + 0xA00)
+	__CHECK_RD         12, rd24, (ENTRY + 0xA00)
 	jump	[rb0, __d_f3]
 	.org	0x1A00
 __d_l3:                                  @@ 0x1A00：大距离落点
 	__PREP_LAND_JUMP	__d_ck_l
 	.org	0x1A20
 __d_ck_l:
-	__CHECK_RD         12, rd24, (ENTRY + 0x1A00)
+	__CHECK_RD         13, rd24, (ENTRY + 0x1A00)
 
 	__TEST_END
 
 	@@ ---- fault（同镜像故障链：异常不返回到被测指令之后）----
 
 	@@ 目标落在 SRAM 之下（imms18 = -0x20000 ⇒ rb0 - 0x80000）⇒ 取指 CFXMEM
-	TEST_FAULT_CF1      13, rd1, 0x0000000000000001, CFXMEM, 0x6C060000
+	TEST_FAULT_CF1      14, rd1, 0x0000000000000001, CFXMEM, 0x6C060000
 	@@ 目标越过 256 KiB SRAM 上界（imms18 = +0x1FFFF ⇒ rb0 + 0x7FFFC）⇒ 取指 CFXMEM
-	TEST_FAULT_CF1      14, rd1, 0x0000000000000001, CFXMEM, 0x6C05FFFF
+	TEST_FAULT_CF1      15, rd1, 0x0000000000000001, CFXMEM, 0x6C05FFFF
 
 	__TEST_SECTIONS

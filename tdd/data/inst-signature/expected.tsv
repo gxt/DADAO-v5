@@ -2036,11 +2036,12 @@ tdd/inst/06-control-flow/br.p_riii_rd.S	4	value	0x0000000000000001	1	tdd/inst/06
 tdd/inst/06-control-flow/br.p_riii_rd.S	5	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.p_riii_rd.S:32
 tdd/inst/06-control-flow/br.p_riii_rd.S	6	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.p_riii_rd.S:34
 tdd/inst/06-control-flow/br.p_riii_rd.S	7	value	0x0000000000000001	1	tdd/inst/06-control-flow/br.p_riii_rd.S:36
-tdd/inst/06-control-flow/br.p_riii_rd.S	8	value	0x0000000000000001	1	tdd/inst/06-control-flow/br.p_riii_rd.S:50
-tdd/inst/06-control-flow/br.p_riii_rd.S	9	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.p_riii_rd.S:53
-tdd/inst/06-control-flow/br.p_riii_rd.S	10	value	0x0000ffffff003600	(ENTRY + 0x1600)	tdd/inst/06-control-flow/br.p_riii_rd.S:78
-tdd/inst/06-control-flow/br.p_riii_rd.S	11	value	0x0000ffffff002a00	(ENTRY + 0xA00)	tdd/inst/06-control-flow/br.p_riii_rd.S:81
-tdd/inst/06-control-flow/br.p_riii_rd.S	12	value	0x0000ffffff003a00	(ENTRY + 0x1A00)	tdd/inst/06-control-flow/br.p_riii_rd.S:88
+tdd/inst/06-control-flow/br.p_riii_rd.S	8	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.p_riii_rd.S:38
+tdd/inst/06-control-flow/br.p_riii_rd.S	9	value	0x0000000000000001	1	tdd/inst/06-control-flow/br.p_riii_rd.S:52
+tdd/inst/06-control-flow/br.p_riii_rd.S	10	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.p_riii_rd.S:55
+tdd/inst/06-control-flow/br.p_riii_rd.S	11	value	0x0000ffffff003600	(ENTRY + 0x1600)	tdd/inst/06-control-flow/br.p_riii_rd.S:80
+tdd/inst/06-control-flow/br.p_riii_rd.S	12	value	0x0000ffffff002a00	(ENTRY + 0xA00)	tdd/inst/06-control-flow/br.p_riii_rd.S:83
+tdd/inst/06-control-flow/br.p_riii_rd.S	13	value	0x0000ffffff003a00	(ENTRY + 0x1A00)	tdd/inst/06-control-flow/br.p_riii_rd.S:90
 tdd/inst/06-control-flow/br.z_riii_rb.S	1	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.z_riii_rb.S:17
 tdd/inst/06-control-flow/br.z_riii_rb.S	2	value	0x0000000000000000	0	tdd/inst/06-control-flow/br.z_riii_rb.S:24
 tdd/inst/06-control-flow/br.z_riii_rb.S	3	value	0x0000000000000001	1	tdd/inst/06-control-flow/br.z_riii_rb.S:28
