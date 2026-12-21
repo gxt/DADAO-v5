@@ -8,6 +8,31 @@
 
 ## 跨里程碑待裁事项
 
+### cfx_uart 寄存器面与 UART 契约（待裁）
+
+- **来源**：M24 `m24-spec-002`（只读盘点，M24 README/任务书标「待裁」；盘点报告在运行期证据目录，未入库）。
+- **现状**：`DADAO-12 §4.10` 仅 exist + UART32/33 各 64 个「参照硬件协议」RW 槽 + `cg16` mask/pending/ack，无字段/宽度/状态/波特率/复位定义，也无 UART 契约；Vast RTL 仅寄存器壳（exist=0x3，`GewuUart` 未实现）；Linux 仅有常量与未调用 helper，无 tty/serial 驱动（控制台走 semihosting）；QEMU/gem5 仅寄存器壳、pending 无置位路径；**gem5 `exist=1` 与 Vast/QEMU `0x3` 漂移**。
+- **待裁（逐条）**：① 是否新立 `contract-uart.md` 与版本升级；② `cfx_uart_exist` 位语义（建议 bit0=UART32/bit1=UART33，修 gem5）；③ UART32/33 字段/宽度/状态/波特率/复位；④ 是否实现数据面与事件源（及板级通道）或明确「无设备、pending 恒 0」；⑤ `cg16 rc16` 复位值与 `contract-see` 子事件列表补 UART；⑥ Linux 保留 semihosting 还是补 tty 驱动；⑦ 是否补 `arch-uart-*`/板级/事件注入测试。
+
+### Wuqing 候选 bit 交付 pin 与裕量（待裁）
+
+- **来源**：M22 遗留「全设计/200 MHz MIG/AXI 组 WNS −0.182 / 11 failing 时序闭合」（M22 README/回顾）+ M24 `m24-fpga-001/002`。
+- **现状**：`m24-fpga-001` 重跑后全设计/200 MHz 组 WNS +0.028 / 0 failing、50 MHz +0.294；候选 bit md5 `25f259b0…`（含 stacked RTL，payload `1a60716d5837`）；`m24-fpga-002` 已上板验证（Linux 固定套件 20/20、CFX power/hmon PASS、md5 一致），未做可选 `arch-time-001`；`board_linux_run.py` 的 Wuqing `bit_md5` pin 仍为 `de5bffeafe…`，候选 bit 未替换交付；两档裕量均 <0.5 ns。
+- **待裁**：是否把 Wuqing 交付 pin 切到候选 bit；是否另立 RTL/约束任务提升裕量（最小方案 `top_genesys2_vast.v` 的 `u_axi_dw↔u_mig` 加 1 级 `axi_register_slice`，50 MHz 裕量属 003/004 RTL 口径）；是否补 `arch-time-001` 抽验。
+
+### 门控审计 C 类 8 项与文档同步（待裁）
+
+- **来源**：M24 `m24-infra-006`（M24 README 标「C 类 8 项待裁」/「待用户裁定」）。
+- **现状**：审计未删、交用户裁定的 C 类：`check_issues` 计数锁（`issues-counts.lock.toml`）、`check_hmon_cfx_perm`（hmon 权限宏与顺序）、`check_se_path_resolution` 的 `len(shared)>=20`、`check-pte-writeback`、`check-wuming-cycles`、`check_arch_self_test` 的 `expected.yaml`、`check_manifests_guard` 文件清单、附带候选（`check_converge.py` 硬编码 263 id、`check_k2.py` G12 `len(asserts)>=4`、`check_k0.py` PT_LOAD ≥1、`cpio` 条目 ≥2、K6 R 组 Process-07 目标-层表行锚）。部分可能已随 M24 后续任务（如 wuming 周期表退役/门控迁移）变更，需按当前树重新点算。另有 `Process-07 §4a` 静态注入描述待文档批次同步。
+- **待裁**：每项删除 / 保留 / 改写为不依赖过拟合常数的判据。
+
+### M23/M24 归档遗留的待立任务
+
+- **`tdd/arch/cfx-coverage` missing 3 格**：Vast cfx5 cache board（无 `board_cfx_run` 注册项）、Vast cfx61 uart tests-arch/board（无 `arch-uart` 用例/注册项）；当前矩阵 67 implemented / 3 missing / 2 n-a（M23 遗留）。
+- **`check_contract_spec_facts --strict-comments` 13 处注记性旧值**：默认不判红；文件如 sim/gem5 `node_cfx.hh`/`tiny_cfx.hh` `33-60`、qemu `helper.c`/`trans_ctrl.c.inc` `35-61`、tdd/tools 旧区间 `33-34`/`35-61`、tdd/inst/inventory `35–61` 等，需清注释/文档旧值或明确豁免（M23 README/回顾）。
+- **旧路径与内嵌 provenance**：`idl/SimRISC-04.idl` 注释仍写 `contracts/opcodes.yaml`（2 处）；gem5 补丁 17 个文件内含 `spec/`/`contracts/` 旧路径 provenance；M23 建议另立任务（需重锁或同批重导出）。
+- **既有历史残留清理**：M23/M24 归档扫描登记的旧式任务名/里程碑号历史提及（M23 归档时非白名单 25 文件/372 行；M24 已清部分）与 `check_milestone_residue.py` 自检夹具（保留不阻塞）；M24 记录「如需全仓清理另立任务」。
+
 ### 文档级遗留清理（待办）
 
 - `sdd/contracts/contract-asm.md` 第 5 行仍写 spec 版本「0.5.3」（spec 现 0.5.4-rc），版本指针待统一。
