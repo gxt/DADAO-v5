@@ -42,26 +42,41 @@
 - **待定**：协议栈放哪一层（`GewuBlk` 端口后是硬件 SD 控制器还是 FPGA 逻辑/软核）；与 TSI 及其它加载通道的关系；`ERR_CODE` 请求/介质错误映射；板上验证载体与运行期证据；是否先用 QEMU/gem5 的 SD 后端做等价校验。
 - **前置**：M22 GewuBlk/外设重构落地；M23 rootfs 形态（erofs + tmpfs overlay）与 `cfx_blk` 驱动口径冻结。
 
+### 完整外设（方向占位）
+
+- **现状**：目前外设方向仅 `cfx_blk + SD 卡`；其它外设（网络、GPIO、中断控制器扩展、更多 UART 等）尚未登记方向。
+- **待定**：是否列入后续里程碑、范围清单与优先级；与 `cfx_uart` 寄存器口径/UART 契约（跨里程碑待裁）和板级载体（Genesys2 引脚/时钟/TSI）的关系；是否等现有方向收口后再排。
+
+### 缓存层次（L1 I/D、L2、LLC）定义
+
+- **来源/定位**：`cfx_llc + coherence manager` 与 `PTE cache（合并 L2 TLB 与 MMU cache）` 的共同前置——两者都依赖 **L2 cache 的位置与形态**；先定层次，再分头推进，避免各自假设 L2 的样子。
+- **待立册范围（候选）**：L1 I/D、L2、LLC 三层归属与层级关系（每核/每簇/全系统；与现状 Vast 64 KiB L1 I/D、`cfx_cache` 维护命令、`cfx_llc` 方向协调）；L2 容量预算、组相联/切片；维护命令（clean/invalid/flush）如何统一覆盖 TLB、PTE cache、L2、LLC；跨层一致性与软件可见接口。
+- **待定**：是否单独立册并先于两个方向；L2 归属（per-core vs shared）与容量/存储预算（BRAM/DDR）；是否调整 `contract-cache`/`DADAO-12` 与新增寄存器面；与多核（暂不排期）的边界。
+- **前置**：用户确认缓存层次定义口径；`cfx_llc` 与 PTE cache 两个方向引用本项结果。
+
 ### cfx_llc + coherence manager
 
 - **现状**：`cfx_llc` 已从规范删除（`DADAO-12` 0.8.1：删除 LLC 管理章，原 33/34 归 reserved；33 后分给 `cfx_blk`）；当前每核缓存 `cfx_cache`（cfxha 5）按 PA 维护、per-hart，跨核一致性留待多核阶段。M22 记录 Gewu 拥有 cache/LLC 内容与维护（clean/invalid/flush），`GewuLlc` 本期只定端口；Vast 还规划 ICache（256/512 KiB）。
 - **待立册范围（候选）**：重新定义 LLC 资源（编号/作用域/寄存器面/维护命令与失效范围）；coherence manager（snoop/directory 或软件维护模型、与每核缓存交互、DMA/设备一致性、迁移与失效）；多核/SMP 边界（Vast 多核、TLB shootdown 与 LLC 失效）；`DADAO-12` / `DADAO-22` SBI 规范与 ADR 修订（旧 `cfx_llc` 小节已删，需重新落点）。
 - **待定**：编号分配（33/34 已被占用或归 reserved，是否启用 34–60 保留区）；一致性策略（硬件自动 vs 软件显式维护，及其对现有 `fence`/缓存维护语义的影响）；LLC 容量/组相联/切片与存储预算；验证载体（RTL/FPGA/gem5 Minor 的多核支持）；是否与多核启动/虚拟化任务合链。
-- **前置**：多核/SMP 需求冻结；M22 Gewu 结构重整与外设端口落地。
+- **分期（单核可做 / 等多核）**：单核可做 LLC 资源重新定义（编号/寄存器面/维护命令）与软件可见接口；coherence manager、DMA/设备一致性、多核 LLC 失效与 TLB shootdown 等多核项等多核需求排期（本节「多核/SMP 需求冻结」前置只约束这些多核项，不阻塞单核 LLC 定义）；缓存层次先按「缓存层次（L1 I/D、L2、LLC）定义」定稿。
+- **前置**：缓存层次定义先定稿；M22 Gewu 结构重整与外设端口落地；多核/SMP 需求冻结（仅约束多核项，不阻塞单核 LLC 资源定义）。
 
 ### PTE cache（合并 L2 TLB 与 MMU cache）+ 接 L2 cache + A 位直接置 1
 
 - **方向（用户 2026-12-19）**：除 I-cache / D-cache 之外，增加一个专门的 **PTE cache**，把 **L2 TLB 与 MMU cache 合并**为同一结构；PTE cache 下面接 **L2 cache**；支持 **A 位直接改 1**。
 - **现状**：Vast 每 hart 有 64 KiB L1 I/D cache（VPO 索引、PA tag）；TLB 为每 hart I/D 两张一级 TLB；`GewuPtw` 的 PTE 缓存是独立小缓存（Vast 默认 2 组 × 8 路 = 16 项、PLRU、只叶子 PTE），规范明确**没有 Rocket 式 L2TLB/多级结构**。A/D 目前在 TLB 条目内本地维护并延迟回写 PTE（`clean`/`flush`/替换时原子 OR），不是直接置 PTE 内存的 A 位。**L2 cache 本身尚未定义**（位置/容量/与 LLC 的边界未定）。
 - **待立册范围（候选）**：统一 L2 TLB + MMU/页表缓存的结构（覆盖 leaf/non-leaf PTE、TLB 条目与 PTE cache 的分工/共享、查找与命中路径）；PTE cache 以 L2 cache 为下一级（填充、替换、回写、与 L1 I/D 及页表内存的一致性）；A 位直接置 1 的语义（walk 填充时置位 vs 现行延迟回写、D 位如何处理、页表页只读/写保护与回写失败口径、原子性/并发）；规范与契约落点（`DADAO-12`、`contract-tlb`、`cfx_ptw` 寄存器面）及 QEMU/gem5/RTL 验证载体。
+- **与现行契约/已定设计的冲突（立册前须知）**：`docs/core-gewu-machine-state.md` 把「PTE 缓存只缓存叶子 PTE（2 组 × 8 路、PLRU），本项目没有 Rocket 的 L2TLB，也没有 non-leaf `pte_cache`/多级结构」列为**已定**；`contract-tlb §4（TLB-15）` 规定挂起 A/D 位以原子 OR 延迟回写 PTE。本方向（合并 L2 TLB+MMU cache、A 位直接置 1）属**契约语义变更**，须走用户确认流程，先改规范与契约（并同步上述微架构文档），再改实现。
 - **待定**：① PTE cache 的归属与寄存器面（仍属 `cfx_ptw`/`cfx_cache`，还是新增 cfx/编号）；② 维护命令（clean/invalid/flush）如何同时覆盖 TLB、PTE cache 与 L2 cache；③ A 位直接置 1 是改 PTE 内存还是改 PTE cache 条目，及与 D 位、回写规则的交互；④ 容量/组相联/切片与 BRAM 预算；⑤ L2 cache 与 `cfx_llc + coherence manager` 方向的边界（先定 L2 位置与形态，再定 PTE cache 下层连接）；⑥ 多核下的 TLB shootdown 范围。
-- **前置**：当前 GewuPtw/GewuCache 重构落地；L2 cache 形态与 `cfx_llc + coherence manager` 边界先定；`contract-tlb` 现行 A/D 延迟回写条款需随本方向修订。
+- **分期（单核可做 / 等多核）**：单核可做结构、填充/替换、A 位语义、与 L2 连接及 QEMU/gem5/RTL 载体；待定⑥ TLB shootdown 等多核项等多核排期。
+- **前置**：当前 GewuPtw/GewuCache 重构落地；先按「缓存层次（L1 I/D、L2、LLC）定义」定 L2 的位置与形态，再定 PTE cache 下层连接；`contract-tlb` 现行 A/D 延迟回写条款需随本方向经用户确认后修订（规范/契约先于实现）。
 
 ### 代码瘦身（类似 Ponytail 的最小化工具）
 
 - **方向（用户 2026-12-20）**：用类似 **Ponytail** 的工具进行**代码瘦身**。Ponytail（参考 `DietrichGebert/ponytail`，MIT）本质是给编码 agent 的最小化规则/skill——先查仓库已有实现、标准库、平台原生能力和已装依赖，最后才写最小代码，并提供 review/audit 等入口；**不是自动删代码工具**，效果依赖 agent 遵守与后续门控。
-- **待立册范围（候选）**：① **存量瘦身**：按模块对现有工具/测试/构建脚本做 audit，识别重复实现、多余抽象、死代码、冗余注释与可合并脚本；② **增量约束**：把"先复用、后新建、能删不增"的最小化规则接入 `AGENTS.md` / `.opencode` skill，避免后续任务继续堆代码；③ **等价证据**：瘦身后全套门控通过、行为与瘦身前一致，并给出 diff/行数/门控/回归证据；④ **工具选型与接入**：Ponytail 本体规则（或自写精简版 skill）在 opencode 的兼容性、成本与可控性。
-- **待定**：① 只做存量清理，还是存量 + 增量规则同时上；② 瘦身范围、分片与优先级（哪些目录/模块先做、是否单独立里程碑）；③ 等价判据（门控、行为回归、是否允许删测试/注释/依赖）；④ 工具选型（直接引入 Ponytail / 自写规则 / 配合现有 lint、重复代码或静态分析）；⑤ **红线**：门控与断言、异常/安全校验、契约与规范校验、审计链（`.tao/**`、组件 `changelog.md`）不纳入"精简"范围，不得为缩短 diff 删必要检查。
+- **待立册范围（候选）**：① **存量瘦身**：按模块对现有工具/测试/构建脚本做 audit，识别重复实现、多余抽象、死代码、冗余注释与可合并脚本；② **增量约束**：把"先复用、后新建、能删不增"的最小化规则接入 `AGENTS.md` / `.opencode` skill，避免后续任务继续堆代码；③ **等价证据**：瘦身后全套门控通过、行为与瘦身前一致，并给出 diff/行数/门控/回归证据；各门控自测的反例注入仍能报 FAIL（"验证脚本必须能失败"同样适用于瘦身后）；④ **工具选型与接入**：Ponytail 本体规则（或自写精简版 skill）在 opencode 的兼容性、成本与可控性。
+- **待定**：① 只做存量清理，还是存量 + 增量规则同时上；② 瘦身范围、分片与优先级（哪些目录/模块先做、是否单独立里程碑）；③ 等价判据（门控、行为回归、是否允许删测试/注释/依赖）；④ 工具选型（直接引入 Ponytail / 自写规则 / 配合现有 lint、重复代码或静态分析）；⑤ **红线**：门控与断言、异常/安全校验、契约与规范校验、审计链（`.tao/**`、组件 `changelog.md`）不纳入"精简"范围，不得为缩短 diff 删必要检查；**流程脚本**（门控锁、取消构建、清理、写者互斥）最容易被误当"冗余"精简，不得删掉其必要检查。
 - **前置**：用户确认存量/增量范围与工具选型。
 
 ### 架构符合性测试套件（参考 `riscv-arch-test` / ACT）
@@ -69,13 +84,14 @@
 - **参考对象**：`riscv-arch-test`（ACT）——每条指令一组自检用例，结果写进固定**签名区**，与参考签名比对；用例用统一宏表达，天然适配「换一个核就重跑」。
 - **为什么单列**：IDL reference model + `tdd/inst` 能测语义，但**缺一个「规范符合性」的对外可交付物**；ACT 的形态是现成模板。
 - **不能照搬**：ACT 的用例是 RISC-V 指令与 RISC-V 陷阱/CSR 模型，与 DADAO（四组寄存器、16 位立即数分片、`rd0/rb0`、cg/cfx 模型）全不同 ⇒ **只借方法论与框架形态**，用例须从 `sdd/data/opcodes.yaml` + `sdd/spec/SimRISC-*` 重新派生。
+- **建议前移**：以后做超标量、乱序或换核时，ACT 式签名回归最省事（换核即重跑、比对签名）；建议在超标量/乱序立项之前就绪。
 - **待定**：① 覆盖口径（全 263 id 还是按册分层）；② 签名格式与存放位置；③ 比对组合（IDL/QEMU/RTL 谁做 golden）；④ 与 `tdd/inst/**` 的分工（避免两套向量重复维护）。
 
-### 乱序处理器核（gem5-o3 / chipyard wuxing）
+### 超标量 / 乱序处理器核（gem5-o3 / chipyard wuxing）
 
-- **当前状态**：O3 与 `wuxing` 均未开始；gem5 O3 的访存两阶段与 `ADR-0057` 的 bundle 续跑模型需重新评估。
+- **当前状态**：O3 与 `wuxing` 均未开始；gem5 O3 的访存两阶段与 `ADR-0057` 的 bundle 续跑模型需重新评估；若打算先做**顺序多发射**，建议单列方向或在本节先立顺序多发射。
 - **开启条件**：`wuxing` RTL 可用。
-- **待定**：乱序下每指令延迟钩子是否还成立（钩子假设顺序退休），或改为对拍式建模。
+- **待定**：乱序/多发射下每指令延迟钩子是否还成立（钩子假设顺序退休），或改为对拍式建模。
 
 ### 向量支持
 
@@ -87,12 +103,20 @@
 - **立项时必须同时定的三件**：① **状态保存**——向量寄存器组是否进 `switch_to` 与信号帧、是否惰性保存；② **ABI**——caller/callee-saved 划分（需立 ADR）；③ **异常语义**——部分生效、越界 lane、非对齐访问的 fault 口径逐条进 spec。
 - **评价要点**：两类向量来源都只覆盖**算法结果**，不覆盖**向量 ISA 自身**（编码/掩码/越界/原子性）——后者仍须自建（一能力一向量）。Wycheproof 多落在算法 API 的输入校验层，用处是等密码库跑起来后验「拒绝路径」。
 
+### 矩阵支持（与向量同批考虑）
+
+- **当前状态**：无独立条目；与向量同属数据并行扩展，spec 尚未定义。
+- **与向量同批定三件**：寄存器状态保存（是否进 `switch_to`/信号帧）、ABI 的 caller/callee-saved 划分、异常语义（部分生效、越界 lane、非对齐）；立向量方向时一并考虑矩阵，至少不要用向量的寄存器组/ABI 设计把矩阵堵死。
+- **待定**：矩阵形态（独立 cfx/寄存器组 vs 复用向量寄存器）、用途与测试向量候选、是否与向量同里程碑。
+
 ### SBI 的设计与开发（里程碑号待用户定）
 
 - **裁定（用户 2026-11-24）**：新增里程碑「SBI（主管系统二进制接口）的设计与开发」，**参考 OpenSBI**；**号位由用户安排**。
-- **现状**：`sdd/spec/DADAO-22-SBI`（0.8.0-rc）已给出调用约定与 umon/jmon、smon、`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_llc`、`cfx_pmem`、`cfx_time`、`cfx_uart` 各节，但**只有规范 + 最小探针**；仓库无独立固件层实现，OpenSBI 仅出现在 chipyard 子模块锁与只读参考 `.cache/refs/vivado-risc-v`，**未作为 `components/` 组件接入**。
+- **现状**：`sdd/spec/DADAO-22-SBI`（0.8.5-rc）已给出调用约定与 umon/jmon、smon、`cfx_ptw`、`cfx_cache`、`cfx_hart`、`cfx_pmem`、`cfx_time`、`cfx_uart` 各节；`cfx_llc` 不在现行 SBI 中（DADAO-12 0.8.1 已删除，待 LLC 方向重新定义后再定）；但**只有规范 + 最小探针**；仓库无独立固件层实现，OpenSBI 仅出现在 chipyard 子模块锁与只读参考 `.cache/refs/vivado-risc-v`，**未作为 `components/` 组件接入**。
 - **首期范围（用户 2026-11-24 二次裁定）**：**先做扩展层，不做独立固件**——按 `DADAO-22-SBI` 把各核芯功能扩展的调用语义逐条做实，挂在现有 monitor/探针路径上验证；不做 M-mode 固件、不改引导链、不 fork OpenSBI（只作设计参考）。
-- **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_hart`/`cfx_ptw`/`cfx_cache`/`cfx_llc`）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。
+- **缩小后仍需裁定**：① 扩展优先级顺序（建议先 `cfx_time`/`cfx_uart`/`cfx_pmem`，再 `cfx_ptw`/`cfx_cache`，随后 `cfx_hart` 单核部分；`cfx_llc` 待 LLC 方向重新定义后再定）；② 每扩展的验收平台（QEMU 单平台先行，还是三方一致）；③ 与 RISC-V SBI 扩展清单的取舍。
 - **立册前仍要定**（缩小后仍悬置）：① 参考方式（fork OpenSBI / 只借分层 / 混合）；② 与 RISC-V SBI 扩展清单的关系；③ 目标平台与形态（QEMU / gem5 FS / chipyard RTL / Genesys2；tiny 与 vast 是否同源）；④ 与现有 hmon/smon 的关系（替换/并存/分阶段）；⑤ 交付与验收判据；⑥ 是否新增 `components/opensbi`（锁 + 补丁集 + `.cache` 镜像 + 节点 synced）与许可记录。
+- **分期（单核可做 / 等多核）**：单核可做 `cfx_time`、`cfx_uart`、`cfx_pmem`、`cfx_ptw`、`cfx_cache`（以及 `cfx_hart` 单核部分）；`cfx_hart` 的多核部分等多核排期（多核/虚拟化尚未排期，已知不遗漏）。
+- **维护提示**：本节已有两次用户裁定（参考 OpenSBI、首期只做扩展层），因里程碑号未定暂留；号位一定，按维护规则迁入任务书并删除本节。
 - **另挂**：只有测试专用 provider，生产 provider、`DONE/ERROR` W1C、`WAIT` 属 Linux 集成阶段（原 N9，挂本方向，不再按旧里程碑表述）。
 
