@@ -26,20 +26,13 @@
 - **现状**：审计未删、交用户裁定的 C 类：`check_issues` 计数锁（`issues-counts.lock.toml`）、`check_hmon_cfx_perm`（hmon 权限宏与顺序）、`check_se_path_resolution` 的 `len(shared)>=20`、`check-pte-writeback`、`check-wuming-cycles`、`check_arch_self_test` 的 `expected.yaml`、`check_manifests_guard` 文件清单、附带候选（`check_converge.py` 硬编码 263 id、`check_k2.py` G12 `len(asserts)>=4`、`check_k0.py` PT_LOAD ≥1、`cpio` 条目 ≥2、K6 R 组 Process-07 目标-层表行锚）。部分可能已随 M24 后续任务（如 wuming 周期表退役/门控迁移）变更，需按当前树重新点算。另有 `Process-07 §4a` 静态注入描述待文档批次同步。
 - **待裁**：每项删除 / 保留 / 改写为不依赖过拟合常数的判据。
 
-### M23/M24 归档遗留的待立任务
+### 归档遗留与后续待立任务
 
-- **`tdd/arch/cfx-coverage` missing 3 格**：Vast cfx5 cache board（无 `board_cfx_run` 注册项）、Vast cfx61 uart tests-arch/board（无 `arch-uart` 用例/注册项）；当前矩阵 67 implemented / 3 missing / 2 n-a（M23 遗留）。
-- **`check_contract_spec_facts --strict-comments` 13 处注记性旧值**：默认不判红；文件如 sim/gem5 `node_cfx.hh`/`tiny_cfx.hh` `33-60`、qemu `helper.c`/`trans_ctrl.c.inc` `35-61`、tdd/tools 旧区间 `33-34`/`35-61`、tdd/inst/inventory `35–61` 等，需清注释/文档旧值或明确豁免（M23 README/回顾）。
-- **旧路径与内嵌 provenance**：`idl/SimRISC-04.idl` 注释仍写 `contracts/opcodes.yaml`（2 处）；gem5 补丁 17 个文件内含 `spec/`/`contracts/` 旧路径 provenance；M23 建议另立任务（需重锁或同批重导出）。
-- **既有历史残留清理**：M23/M24 归档扫描登记的旧式任务名/里程碑号历史提及（M23 归档时非白名单 25 文件/372 行；M24 已清部分）与 `check_milestone_residue.py` 自检夹具（保留不阻塞）；M24 记录「如需全仓清理另立任务」。
+- **`tdd/arch/cfx-coverage` missing 2 格**：M25 已补 Vast cfx5 cache board，现为 68 implemented / 2 missing / 2 n-a；仅余 Vast cfx61 uart 的 tests-arch / board 两格，与 `cfx_uart` 契约待裁项 ⑦ 绑定（需先裁 UART 契约）。
+- **旧路径与内嵌 provenance 清理**：M25 只读盘点完成——全仓命中 1242 行 / 221 文件；指定 `idl/SimRISC-04.idl` 2 处（`contracts/opcodes.yaml` 应为 `sdd/data/opcodes.yaml`，改后须 `idl_render` + `idl_check_anchor --update`）；组件补丁命中 181 文件 / 925 行（gem5 47 / qemu 14 / chipyard 29 / linux 65 / llvm 17 / musl 3 / picolibc 4 / busybox 2；A 类注释 904、B 类诊断 14、D 类 Kconfig 7），非补丁 40 文件 / 317 行（含不拟改的 changelog / ADR / 外部 UDB 路径）。待按组件拆清理任务，改补丁走私有树重导出。
+- **`strict-comments` 盲区残留**：M25 已清零 `check_contract_spec_facts --strict-comments`，但交叉复核发现 checker 仍有未检出的旧区间注记——`tdd/tools/arch/min_rom_probe_045t.py:17`、`min_rom_probe_integ042t.py:7` 的 `35-61`（跨行漏检）与 `sim/qemu/patches/target/dadao/cpu.h.patch:139/394` 的 `35-60`（漏 34）；待立任务清理并补 checker 跨行 / 漏 reserved 检查。
+- **既有历史残留清理**：已复核 `check_milestone_residue --check` rc=0、非白名单无有效残留，销项。
 
-### 文档级遗留清理（待办）
-
-- `sdd/contracts/contract-asm.md` 第 5 行仍写 spec 版本「0.5.3」（spec 现 0.5.4-rc），版本指针待统一。
-- `sdd/spec/Toolchain-01-汇编语言.md` 第 3 行「实现待安排/当前汇编器实现的是旧语法」在 §8 改为已实现后易误导。
-- LLVM 补丁 `DADAOAsmParser.cpp.patch` 3 处内部注释仍写旧 `spec/Toolchain-01` 路径（非诊断/非用户可见）。
-- `docs/DDLN/Z-发展历程/DD-Z003-发展历程--用AI编程-v5.md` L57 旧清单列 `-multiple-to-single` 属历史发展历程叙事。
-- 历史口径残留：`docs/core-wuming-cycle-model.md`/`docs/gem5-minor-cycle-layering.md` 旧编码形 `escape` 实测行属历史测量；`tdd/inst/inventory.md:182` 等既有历史说明未改写（均不影响现行 spec/门控）。
 ## 方向（等里程碑）
 
 ### cfx_blk + SD 卡

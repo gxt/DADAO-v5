@@ -18,7 +18,7 @@
 
 ## 项目里程碑
 
-> 已完成里程碑（M1–M24 已归档）；**进行中**：无（下一里程碑待安排，方向见 `.tao/knowledge/discussing.md`）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
+> 已完成里程碑（M1–M24 已归档）；**进行中**：M25「继续完善测试」（活台账 `.tao/knowledge/milestones-m25.md`，后续方向见 `.tao/knowledge/discussing.md`）。成就事实取自 `.tao/archive/M*/m*-retrospective.md`。
 
 | 里程碑 | 达成日 | 主题 |
 | --- | --- | --- |
