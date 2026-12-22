@@ -8,21 +8,34 @@
 
 ## 跨里程碑待裁事项
 
-### M26 vector cfx（待裁）
+### M26 vector cfx（已定方向 + 待裁）
 
-- **来源 / 裁定**：用户 2026-12-22 指定 M26 里程碑主题 **vector cfx**（向量扩展以核芯功能扩展 `cfx` 承载），并决定先立项、列待裁清单、不拆任务；台账 `.tao/knowledge/milestones-m26.md`（`m26-integ-001` 待开始）。
-- **现状**：`sdd/spec/` 未定义向量扩展（无向量寄存器组、掩码、指令编码、ABI、异常语义）；`sdd/data/opcodes.yaml` 无向量指令；cfxha 6–14、16–31、34–60 为 reserved；原「向量支持」「矩阵支持」方向并入本节。
+- **来源 / 裁定**：用户 2026-12-22 指定 M26 里程碑主题 **vector cfx**，并决定先立项、不预先拆实现任务；台账 `.tao/knowledge/milestones-m26.md`（`m26-integ-001` 待开始）。本节记录 2026-12-22 讨论形成的方向与未决项；**尚未升格为 spec/契约/任务，不视为定稿**。
+- **现状**：`sdd/spec/` 无向量扩展定义；`sdd/data/opcodes.yaml` 无向量指令；`DADAO-12 §1` 的 cfxha 表把 16–31 列为 reserved（per-task 段未分配），`opcodes.yaml`/`legality_rules.yaml` 的合法 cfxha 范围同步排除 16–31；`cfx_ptw_tlb_asid`（16 位）已用于 TLB ASID。原「向量支持」「矩阵支持」方向并入本节。
 - **用户目标（2026-11-19）**：支持各类密码算法（国密 SM 系、ZUC、FIPS 系等）分组密码、杂凑、流密码、大数模运算的数据并行部分；其它候选用途未裁定（内存搬移、窄整数点积、字符串/位操作、端序转换、数据库过滤与 compress、浮点向量二期）。
-- **待裁（逐条）**：
-  1. **cfxha 与承载范围**：是否新增 cfxha（从 reserved 34–60 选，如 34 `cfx_vec`）及 cfxname；单 cfx 还是数据/状态分离多 cfx；per-hart 还是共享；tiny/vast 实现范围；若不新增 cfxha、仅以 ISA 扩展承载，则「cfx」承担什么角色需写明。
-  2. **向量寄存器组与寄存器面**：向量寄存器数量 × 位宽（如 64/128/256 位）、分组/LMUL、掩码寄存器、配置寄存器（vtype/vl 等）、元素宽度与 lane 顺序（本核大端）；是否映射到 cfx 寄存器面（`cfx2rd`/`cfx2rc` 仅 16 cg × 64 rc × 64 bit）或独立寄存器堆/内部 SRAM；哪些状态作为 cfx 寄存器暴露及其读写权限。
-  3. **指令集与编码**：新增指令编码空间/格式（新格式类还是扩展现有格式）、指令所带寄存器组/收集编号与立即数 wyde-position 规则、助记符与 opcode id 分配、首期能力集合、是否与矩阵复用编码/寄存器组、汇编别名与 legality 规则。
-  4. **ABI 与状态保存**：向量寄存器是否进 `switch_to`/信号帧、是否惰性保存/脏位、caller/callee-saved 划分（需立 ADR）、与 `f0`/浮点状态及 `long double = binary128` 的交互、`contract-abi` 落点与版本升级。
-  5. **异常语义**：部分生效/原子性（单 lane vs 整指令）、越界 lane 与非法 vtype/vl/group、非对齐访存（本核 8 字节对齐约束）、页故障的精确报告与恢复（`excp_cause_id`/`cause_info`）、未实现/保留编码与 cfxha 的 `ILLI`/`CFXREG`/`CFXPERM` 判定、异常现场是否自动保存向量状态。
-  6. **实现与验证载体**：QEMU/gem5/RTL（Vast/Tiny）实现顺序与能力矩阵；IDL operation/参考模型；测试向量来源边界（CAVP/GmSSL/Tongsuo 只覆盖算法结果，Wycheproof 覆盖拒绝路径；编码/掩码/越界/异常须自建）；LLVM MC/CodeGen 支持范围；cfx 侧与核心 decode 的同步路径。
-  7. **规范与门控落点**：新增 SimRISC 分册或扩展现有分册；`DADAO-12` cfxha 表与 `contract-see`/`contract-cfx-aliases`/`contract-isa`/`contract-abi`、`opcodes.yaml`/`legality_rules.yaml`/`machine.yaml`/`tests-matrix.yaml` 的同步；是否立 ADR（寄存器组/ABI/异常语义/矩阵边界）；版本号升级须用户明确认可；需同步的门控清单（encoding/ISA coverage/cfx aliases/qemu forms/decode tree 等）。
-  8. **矩阵支持边界**：是否与向量同批；矩阵形态（独立 cfx/寄存器组 vs 复用向量寄存器）；无论选型，向量设计不得堵死矩阵（状态保存、ABI、异常语义同口径考虑）。
-- **待定**：上述每条由用户逐条裁定；裁定后由 `m26-integ-001` 收敛为 ADR/spec/契约任务与实现链，再 `/plan` 拆解；当前不预设实现任务与里程碑内顺序。
+
+**已定方向（讨论阶段，待规范定稿）**：
+
+- **形态**：`cfx16`（cfxha 16，per-task 段）**只实现一个实例**，按 `DADAO-12 §1` 的 per-task 语义（申请后使用、用完释放；持有期间上下文切换不保存/恢复状态）。不设专用向量寄存器、不设专用向量指令；CPU 通过 `cfx2rd`/`cfx2rc` 的 cg/rc 传入配置和命令，cfx16 内部从 SRAM 读取两个源操作数、经运算单元后写回目的 SRAM。第一期**不引入微码/可写指令存储**（该问题搁置）。
+- **SRAM**：数据放 cfx16 内部 SRAM；初始 **8 个空间块 × 8 KiB**（共 64 KiB），块数/大小由平台经 `cg6` 描述（倾向架构不写死容量）。两个源操作数和一个目的操作数要求落在**两两不同的 SRAM 块**（块级约束，用于缓解 2 读 1 写的端口压力）；`BUSY` 期间 CPU 访问规则、in-place 与跨块规则等仍待细化。
+- **配置/命令**：配置寄存器与命令寄存器可借鉴 RVV 设计（`vtype`/`vl`/`vlmax` 等语义、SEW 仅 8/32/64，不需要 256 位元素），逐步细化；**第一期不做中断**，完成/错误只由状态轮询（`BUSY`/`DONE`/`ERROR`/`ERR_CODE`）；具体寄存器字段与操作集合未定。
+- **数据搬移**：小规模数据由 CPU `ld/st` 访问 SRAM；大规模数据由 **cfx16 自带 DMA** 在 SRAM 与物理内存（PA）之间搬运。相应删除 `DADAO-12 §4.8`「不设 per-cfx DMA」及 `cfx_blk`「唯一例外」的表述并同步相关引用；DMA 寄存器与操作集中在一个 cg，仅系统态可管理/设置；DMA 与 D-cache 一致性由软件负责（沿用 `cfx_pmem`/`cfx_blk` 的 `clean`/`invalidate` 规则、无硬件 snoop、`BUSY` 期间无保证）。**VA-DMA + 走 L1 D-cache 尚未裁定**（见下）。
+- **使用权限**：**不新增 `supv_cg_reg_deleg`**；改为在 cfx16 `cg8` 加入类似 ASID 的持有者/上下文标识，只有与当前上下文标识相同才允许使用 cfx16。名称不叫 ASID（避免与 `cfx_ptw_tlb_asid` 混淆），候选名为 `owner_id`/`context_id`/`task_id`（主流 ISA 类似实现：x86 PASID/PCID、Arm SID/SubstreamID/CONTEXTIDR/ASID/VMID、RISC-V ASID/VMID 等）；**比较对象从哪里来、由谁写、生命周期与宽度未定**。
+- **同步**：现状 `fence` 只约束本 hart 的顺序/可见性，**不等待 DMA/引擎完成**，不能作为完成判据；完成靠轮询状态。`START` 写入是否作为先序 SRAM/配置写对引擎可见的快照点、`DONE` 是否保证结果对 CPU 可见，以及是否需要扩展 `fence`/新增顺序条款，均**待裁**。
+
+**仍待裁（逐条）**：
+
+1. **持有者标识与访问隔离（最高优先）**：名称（`owner_id`/`context_id`/`task_id`）、位宽、由谁分配/更新；与什么比较（`cfx_ptw_tlb_asid`、新的当前上下文寄存器，还是仅内核软件租约）；比较缺失时如何定义；对 `cfx2rd`/`cfx2rc` 与 `ld/st` SRAM 的校验范围；单实例下多进程/内核态并发、任务被抢占/退出/kill 时的释放/复位/密钥清零协议；`cfx16` 由 `hmon`/`smon`/内核哪层初始化；cfx16 当前在 cfxha/合法性表中属 reserved 需正式分配（cfx17–31 是否保持 reserved）。
+2. **SRAM 几何与寻址细节**：8×8 KiB 块与 `cg6` 起始偏移 64 KiB 对齐的地址布局（64 KiB 步进形成地址空洞）；`machine.yaml`/`Kaiwu` 现为每 cfx 单块描述需扩多块；块起始偏移/属性（cacheable/shareable/volatile/X）与 `cfx_cache` 关系；软件按块号+偏移还是 42 位核内地址寻址、跨块/越界判定；块内对齐/宽度；reset 初值及释放清零责任。
+3. **DMA 信任边界与 VA-DMA**：cfx16 自带 DMA 的 PA 地址由谁提供、用户态是否只能通过内核/驱动请求搬移（否则可绕过 PTW 任意读写物理内存）；DMA cg「仅系统态可访问」在现有两轴权限下的实现方式与拒绝码；PA 对齐/范围/`PA_FAULT`/部分完成错误语义；DMA 与引擎/CPU 对 SRAM 块的互斥/并发；是否改为 **VA-DMA 并经 L1 D-cache**（可行且可借页表权限解决任意 PA 问题，但需定 PTW/页故障错误码、START 时翻译上下文快照、在途页表/页回收、缓存端口/一致性/顺序，可能作为独立 ADR 与后续阶段）；`clean`/`invalidate` 由谁做。
+4. **同步与可见性**：`START`/`DONE`/`ERROR` 与 CPU 访存、`cfx2rd`/`cfx2rc` 的顺序条款；`fence` 是否扩展及覆盖范围；`BUSY` 期间 CPU 读写参与 SRAM 与寄存器（忽略/报错/无保证/阻塞）；状态轮询可见性；PA-DMA 的 clean/invalidate 时机与责任（当前「软件负责」已定，但具体归属未定）。
+5. **异常与错误模型**：命令参数错误（非法操作码、块号相同、越界、非对齐、配置未初始化）走 `ERROR`+`ERR_CODE` 还是同步异常；`ERR_CODE` 位定义/判序/one-hot；错误后输出 SRAM 是未改/部分改/无保证；`BUSY` 期间重复 `START` 行为；未实现 cg/寄存器、权限拒绝等归 `CFXREG`/`CFXPERM`/`CFXMEM` 的判序。
+6. **操作范围与数据语义**：第一期支持哪些原语/算法（AES/SM4、SHA/SM3/SHA-3、ZUC、GHASH/CLMUL、大数运算等）、粒度（整块/单轮/流式/多块）；SRAM 中密钥/IV/计数器/状态/输入输出的大端字节布局、长度单位、填充/尾部/对齐；`vl` 与命令长度只能有一个口径；是否第一期完全不支持掩码/tail；能力/版本/操作码枚举与未知操作码行为；批量/流式命令是否第一期支持。
+7. **矩阵与其它方向边界**：是否与矩阵同批；矩阵形态及寄存器/状态保存/ABI/异常口径是否需预留（至少不得堵死）。
+8. **平台、规范与验证落点**：只 Vast 还是 Tiny 也实现；QEMU/gem5/RTL 第一阶段做到什么程度及顺序；64 KiB SRAM 的 FPGA/实现资源预算；`cfx16` 的 `cfxname` 未定；需同步修改 `DADAO-12` cfxha/专有寄存器、`Kaiwu`、`opcodes.yaml`/`legality_rules.yaml`、`contract-see`/`contract-isa`/`contract-abi`/`contract-cfx-aliases`（生成物）、`machine.yaml`/`tests-matrix.yaml`；删除「不设 per-cfx DMA」是否立 ADR、版本号升级须用户明确认可；验证口径（CAVP/GmSSL/Tongsuo 仅作算法结果参考，编码/协议/错误/权限须自建独立向量）与门控同步清单。
+9. **多核/迁移边界**：当前单 hart 暂不阻塞，但需明确 `cfx16` 单实例在多 hart 下的归属与 per-task 语义，避免后续规范冲突。
+
+- **待定**：上述待裁项逐条由用户裁定后，由 `m26-integ-001` 收敛为 ADR/spec/契约任务与实现链，再 `/plan` 拆解；当前不预设实现任务与里程碑内顺序。
 - **前置约束**：spec-first（语义先写 `sdd/spec/` 与契约，再改实现）；遵守本仓库反套用清单（大端、8 字节对齐、四组寄存器 `rd/rb/rf/ra`）；「向量支持」原测试向量候选仅作参考，不作 ISA 自身正确性判据。
 
 ### cfx_uart 寄存器面与 UART 契约（待裁）
