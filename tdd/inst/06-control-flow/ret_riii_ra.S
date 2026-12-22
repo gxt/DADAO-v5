@@ -1,5 +1,5 @@
 @@ id：ret_riii_ra.S — ret riii
-@@ 语义：从返回地址栈弹出返回地址并跳转（来源**可能不是 ra63**，取决于 RAS 状态， `sdd/spec/SimRISC-00`）；同时把 `imms18` 符号扩展到 64 位写进 rdHA（返回值） 弹栈判定：D1 计数 0 ⇒ RASUF；D2 计数 > 1 ⇒ 计数减 1、RACNT 不变；D3 计数 = 1 ⇒ 弹出栈顶、RACNT 减 1；D4 `RACNT == 0` ⇒ D4a MRPTR = 0 ⇒ RASUF / D4b 读 MemRAS 条目
+@@ 语义：从返回地址栈弹出返回地址并跳转（来源**可能不是 ra63**，取决于 RAS 状态， `sdd/spec/SimRISC-00`）；同时把 `imms18` 符号扩展到 64 位写进 rdHA（返回值） 弹栈判定：D1 RACNT > 0 且 ra63[63:48] == 0 ⇒ RASUF；D2 计数 > 1 ⇒ 计数减 1、RACNT 不变；D3 计数 = 1 ⇒ 弹出栈顶、RACNT 减 1；D4 `RACNT == 0` ⇒ D4a MRPTR = 0 ⇒ RASUF / D4b 读 MemRAS 条目
 @@ 清单：清单字段见 tdd/inst.yaml（id/file/profiles/level/requires 唯一真源）；覆盖率矩阵见 tdd/inst/inventory.md
 @@ RA 状态用 `rd2ra` 全 64 位写建立（`ra0[53:48]` = RACNT、`[47:0]` = MRPTR， `ra1`–`ra63` = 计数/返回地址）；弹出后落点 IP 用 `aip.si` 取、ra63/ra0 用 `ra2rd` 读 ⇒ 全部**只读**观测，期望值内联（链接期地址写 `ENTRY + <偏移>`）； 每个 ret 之后紧跟 `__EXIT <点号>`：ret 若未跳转（弹栈失效）→ 直接按该点号判红
 

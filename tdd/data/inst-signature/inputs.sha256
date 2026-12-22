@@ -131,7 +131,7 @@ df76258d81b0de0ef03562a37c52ec9251d2a978cac9b7c2c05be8f982d33abe  tdd/inst/06-co
 2312adefd07b97f129c04726ac7ca1ad795d46fe9483608f45346bcb1defdf34  tdd/inst/06-control-flow/call_rrii_ra.S
 05627f41a7afcab4993b36993275eb0ebe04f54d35aac3111155d1f11cc7dc6b  tdd/inst/06-control-flow/jump_iiii_rb.S
 ac6f12f40b9c3338c92122d19af66cbc6511cf00f7ac582f2334cec3e0d0fdc4  tdd/inst/06-control-flow/jump_rrii_rb.S
-71b4e4b1a6eae6fd32691e91ebad0ca1575d47471728ccaa6cf6532486c20785  tdd/inst/06-control-flow/ret_riii_ra.S
+b439cb3866a1e7e086af4dee884278e864721b1f0cad3b929ee6a6205c95de5e  tdd/inst/06-control-flow/ret_riii_ra.S
 621f7efa735d6231cda468db3979994ff23e92e3dd43d5917d4334f24d216c9f  tdd/inst/07-floating-point/07-floating-point.inc
 2a2bbaeee2036ff52c55ff3269942ba04fe919eff506f57e8500483a71bf4a0e  tdd/inst/07-floating-point/fo2ft_orri_rf.S
 2a42eea657d345118b8f0913612946e76b3f91823e661c13fb1b32e8aadd86dd  tdd/inst/07-floating-point/fo2io_orri_rf.S
