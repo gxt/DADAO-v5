@@ -20,6 +20,9 @@ owner = "main-session"
 [subtree.files."milestones-m25.md"]
 owner = "main-session"
 
+[subtree.files."milestones-m26.md"]
+owner = "main-session"
+
 [subtree.files."mirrors.md"]
 owner = "infra"
 

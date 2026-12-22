@@ -1812,9 +1812,9 @@ check-install-tools:
 # R1 台账一致性：`git worktree list` 检出的任务分支或**未合并**本地任务分支
 # ⇒ 该任务号不得在「待开始」，须在「进行中」（册已 `已验证` 则须在「已验证」表），逐条指名。
 # 台账分册：已归档台账均已合并进 `.tao/archive/<M>/` 并删除；
-# 现行活册 M25；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
+# 现行活册 M25、M26；**存在则校验**（一本都没有 ⇒ 本目标 vacuous，由 `check_archive`
 # 承担归档校验）；新里程碑在 MILESTONES_ACTIVE 登记后自动校验；`--file` 选台账，任一红即红。
-MILESTONES_ACTIVE := .tao/knowledge/milestones-m25.md
+MILESTONES_ACTIVE := .tao/knowledge/milestones-m25.md .tao/knowledge/milestones-m26.md
 
 check-milestones-fresh:
 	@for f in $(MILESTONES_ACTIVE); do \
