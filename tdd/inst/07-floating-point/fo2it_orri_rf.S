@@ -30,11 +30,11 @@
 	TEST_FPCVT_F2I	11, fo2it, rd5, rf6, 0x4004000000000000, 0x01, 3, 0x0000000000000002, 0x10
 	@@ 界内最大可表示值 → 2147483647（精确，不置标志）
 	TEST_FPCVT_F2I	12, fo2it, rd5, rf6, 0x41DFFFFFFFC00000, 0x01, 0, 0x000000007FFFFFFF, 0x00
-	@@ 越界（> 目标最大值）→ 饱和 max + NV，不置 NX
+	@@ 略超目标最大值（RNE 舍入到 max）⇒ max + 仅 NX（不置 NV）
 	TEST_FPCVT_F2I	13, fo2it, rd5, rf6, 0x41DFFFFFFFC00001, 0x01, 0, 0x000000007FFFFFFF, 0x10
 	@@ 目标最小值 -2147483648（精确）→ 不置标志
 	TEST_FPCVT_F2I	14, fo2it, rd5, rf6, 0xC1E0000000000000, 0x01, 0, 0xFFFFFFFF80000000, 0x00
-	@@ 越界（< 目标最小值）→ 饱和 min + NV
+	@@ 略低于目标最小值（RNE 舍入到 min）⇒ min + 仅 NX（不置 NV）
 	TEST_FPCVT_F2I	15, fo2it, rd5, rf6, 0xC1E0000000000001, 0x01, 0, 0xFFFFFFFF80000000, 0x10
 	@@ -0.5 RNE → 0 + NX（取整后在范围内 ⇒ 只置 NX）
 	TEST_FPCVT_F2I	16, fo2it, rd5, rf6, 0xBFE0000000000000, 0x01, 0, 0x0000000000000000, 0x10
