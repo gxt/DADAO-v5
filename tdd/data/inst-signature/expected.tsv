@@ -2330,7 +2330,7 @@ tdd/inst/07-floating-point/fodiv_orrr_rf.S	21	value	0x3ff0000000000000	0x3FF0000
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	1	value	0x4024000000000000	0x4024000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:12
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	2	value	0x0000000000000000	0x0000000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:14
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	3	value	0x4024000000000000	0x4024000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:18
-tdd/inst/07-floating-point/fofma_rrrr_rf.S	4	value	0x3c9ffffffffffffe	0x3C9FFFFFFFFFFFFE	tdd/inst/07-floating-point/fofma_rrrr_rf.S:20
+tdd/inst/07-floating-point/fofma_rrrr_rf.S	4	value	0xb970000000000000	0xB970000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:20
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	5	value	0xc014000000000000	0xC014000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:22
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	6	value	0x3fe0000000000000	0x3FE0000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:24
 tdd/inst/07-floating-point/fofma_rrrr_rf.S	7	value	0x7ff8000000000000	0x7FF8000000000000	tdd/inst/07-floating-point/fofma_rrrr_rf.S:28
