@@ -63,9 +63,13 @@
 	@@ 相等（x == y 且同号）⇒ 返回该位型：min(−2.5, −2.5) = −2.5，不置标志（§2.4 第 3 条）
 	TEST_FP3	22, fo, fomin, rf5, rf6, 0xC004000000000000, rf6, 0xC004000000000000, 0, 0xC004000000000000, 0x00
 
+	@@ ---- 双 NaN 补点：两源均为 sNaN ----
+	@@ 双 NaN（任意 qNaN/sNaN 组合）⇒ canonical qNaN；任一输入 sNaN ⇒ NV：min(sNaN, sNaN) = 0x7FF8000000000000 + NV（SimRISC-07 §2.4 第 5 条 / contract-fp §19）
+	TEST_FP3	23, fo, fomin, rf5, rf6, 0x7FF0000000000001, rf7, 0x7FF0000000000002, 0, 0x7FF8000000000000, 0x01
+
 	@@ ---- legality ----
 	@@ 目的 rf0 ⇒ ILLI（dst_rf0）
-	TEST_FAULT_FP	23, ILLI, 0x44B80083
+	TEST_FAULT_FP	24, ILLI, 0x44B80083
 
 	__TEST_END
 

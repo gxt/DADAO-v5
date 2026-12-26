@@ -2726,7 +2726,7 @@ asm	tdd/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	8, fo, fofma, rf5, rf6, 
 asm	tdd/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FP4	9, fo, fofma, rf5, rf6, 0x7FF0000000000000, rf7, 0x4000000000000000, rf8, 0x3FF0000000000000, 0, 0x7FF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FPENC4	1, fo, 0x5F1461C8, rf5, rf6, 0x4000000000000000, rf7, 0x4008000000000000, rf8, 0x4010000000000000, 0x4024000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fofma_rrrr_rf.S	TEST_FPENC4	2, fo, 0x5FFFEF7C, rf63, rf62, 0x3FF0000000000000, rf61, 0x3FF0000000000000, rf60, 0xBFF0000000000000, 0x0000000000000000, 0x00	1
-asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FAULT_FP	23, ILLI, 0x44BC0083	1
+asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FAULT_FP	24, ILLI, 0x44BC0083	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	10, fo, fomax, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF8000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	11, fo, fomax, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	12, fo, fomax, rf5, rf6, 0x7FF8000000000001, rf7, 0x7FF8000000000000, 0, 0x7FF8000000000000, 0x00	1
@@ -2740,6 +2740,7 @@ asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	19, fo, fomax, rf5, rf6,
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	20, fo, fomax, rf5, rf6, 0x7FF0000000000000, rf7, 0xFFF0000000000000, 0, 0x7FF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	21, fo, fomax, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF0000000000001, 0, 0x3FF0000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	22, fo, fomax, rf5, rf6, 0x4004000000000000, rf6, 0x4004000000000000, 0, 0x4004000000000000, 0x00	1
+asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	23, fo, fomax, rf5, rf6, 0x7FF0000000000001, rf7, 0x7FF0000000000002, 0, 0x7FF8000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	3, fo, fomax, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0, 0x4004000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	4, fo, fomax, rf5, rf6, 0xBFF8000000000000, rf7, 0xC004000000000000, 0, 0xBFF8000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	5, fo, fomax, rf5, rf6, 0x3FF8000000000000, rf7, 0x3FF8000000000000, 0, 0x3FF8000000000000, 0x00	1
@@ -2749,7 +2750,7 @@ asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	8, fo, fomax, rf5, rf6, 
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FP3	9, fo, fomax, rf5, rf6, 0x7FF8000000000000, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FPENC	1, fo, 0x44BC5187, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0x4004000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomax_orrr_rf.S	TEST_FPENC	2, fo, 0x44BFFFBD, rf63, rf62, 0xFFEFFFFFFFFFFFFF, rf61, 0x7FEFFFFFFFFFFFFF, 0x7FEFFFFFFFFFFFFF, 0x00	1
-asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FAULT_FP	23, ILLI, 0x44B80083	1
+asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FAULT_FP	24, ILLI, 0x44B80083	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	10, fo, fomin, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF8000000000000, 0, 0x3FF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	11, fo, fomin, rf5, rf6, 0x7FF0000000000001, rf7, 0x3FF0000000000000, 0, 0x3FF0000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	12, fo, fomin, rf5, rf6, 0x7FF8000000000000, rf7, 0x7FF8000000000001, 0, 0x7FF8000000000000, 0x00	1
@@ -2763,6 +2764,7 @@ asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	19, fo, fomin, rf5, rf6,
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	20, fo, fomin, rf5, rf6, 0x7FF0000000000000, rf7, 0xFFF0000000000000, 0, 0xFFF0000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	21, fo, fomin, rf5, rf6, 0x3FF0000000000000, rf7, 0x7FF0000000000001, 0, 0x3FF0000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	22, fo, fomin, rf5, rf6, 0xC004000000000000, rf6, 0xC004000000000000, 0, 0xC004000000000000, 0x00	1
+asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	23, fo, fomin, rf5, rf6, 0x7FF0000000000001, rf7, 0x7FF0000000000002, 0, 0x7FF8000000000000, 0x01	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	3, fo, fomin, rf5, rf6, 0x3FF8000000000000, rf7, 0x4004000000000000, 0, 0x3FF8000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	4, fo, fomin, rf5, rf6, 0xBFF8000000000000, rf7, 0xC004000000000000, 0, 0xC004000000000000, 0x00	1
 asm	tdd/inst/07-floating-point/fomin_orrr_rf.S	TEST_FP3	5, fo, fomin, rf5, rf6, 0x3FF8000000000000, rf7, 0x3FF8000000000000, 0, 0x3FF8000000000000, 0x00	1

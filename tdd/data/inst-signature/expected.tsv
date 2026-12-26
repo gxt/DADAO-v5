@@ -2383,6 +2383,7 @@ tdd/inst/07-floating-point/fomax_orrr_rf.S	19	value	0x0000000000000001	0x0000000
 tdd/inst/07-floating-point/fomax_orrr_rf.S	20	value	0x7ff0000000000000	0x7FF0000000000000	tdd/inst/07-floating-point/fomax_orrr_rf.S:58
 tdd/inst/07-floating-point/fomax_orrr_rf.S	21	value	0x3ff0000000000000	0x3FF0000000000000	tdd/inst/07-floating-point/fomax_orrr_rf.S:60
 tdd/inst/07-floating-point/fomax_orrr_rf.S	22	value	0x4004000000000000	0x4004000000000000	tdd/inst/07-floating-point/fomax_orrr_rf.S:64
+tdd/inst/07-floating-point/fomax_orrr_rf.S	23	value	0x7ff8000000000000	0x7FF8000000000000	tdd/inst/07-floating-point/fomax_orrr_rf.S:68
 tdd/inst/07-floating-point/fomin_orrr_rf.S	1	value	0x3ff8000000000000	0x3FF8000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:12
 tdd/inst/07-floating-point/fomin_orrr_rf.S	2	value	0xffefffffffffffff	0xFFEFFFFFFFFFFFFF	tdd/inst/07-floating-point/fomin_orrr_rf.S:14
 tdd/inst/07-floating-point/fomin_orrr_rf.S	3	value	0x3ff8000000000000	0x3FF8000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:18
@@ -2405,6 +2406,7 @@ tdd/inst/07-floating-point/fomin_orrr_rf.S	19	value	0x0000000000000000	0x0000000
 tdd/inst/07-floating-point/fomin_orrr_rf.S	20	value	0xfff0000000000000	0xFFF0000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:58
 tdd/inst/07-floating-point/fomin_orrr_rf.S	21	value	0x3ff0000000000000	0x3FF0000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:60
 tdd/inst/07-floating-point/fomin_orrr_rf.S	22	value	0xc004000000000000	0xC004000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:64
+tdd/inst/07-floating-point/fomin_orrr_rf.S	23	value	0x7ff8000000000000	0x7FF8000000000000	tdd/inst/07-floating-point/fomin_orrr_rf.S:68
 tdd/inst/07-floating-point/fomul_orrr_rf.S	1	value	0x400b000000000000	0x400B000000000000	tdd/inst/07-floating-point/fomul_orrr_rf.S:12
 tdd/inst/07-floating-point/fomul_orrr_rf.S	2	value	0xbff0000000000000	0xBFF0000000000000	tdd/inst/07-floating-point/fomul_orrr_rf.S:14
 tdd/inst/07-floating-point/fomul_orrr_rf.S	3	value	0x4008000000000000	0x4008000000000000	tdd/inst/07-floating-point/fomul_orrr_rf.S:18
